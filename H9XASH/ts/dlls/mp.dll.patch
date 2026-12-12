@@ -25,8 +25,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1249280 bytes
-SHA256        : 00EAFBDCA14DD37646039D38C928E9CF7FF0EDD802FB41B4A9C7323499EA9ADF
+Size          : 1259520 bytes
+SHA256        : 5D9B65B629BE4663E6E8D81572D3D864075D0CABF41A2F6A1779537ABFC49F2D
 client.dll    : 2460672 bytes (its own client.dll.patch)
 SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1004,3 +1004,35 @@ Built from source rather than applied as a binary patch, so this entry's hash be
 the Patched line earlier in this file.
 
 mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
+
+54. Weapons bound by AMX Mod X's plugins beside msscript's gear (2026-12-11, after item 53)
+   Interface 11 appends BindWeaponsFor(player, owner, low, high): a mask of bound weapons for each owner, 0 msscript's gear (what
+   BindWeapons of interface 10 sets, unchanged for msscript) and 1 AMX Mod X's (TSX's ts_bindweapons: Apollo RP's guns held by
+   their items, ARP_H9Guns with arp_h9_guns_held 1). A weapon is bound while either owner binds it, so neither overwrites the other.
+   ReTS_GetInterface serves 11, 10 (a prefix, for msscript) and 9 to 5 as before. Source: dlls/rets_api.h, rets_api.cpp and
+   ts_gun.cpp (TSBindWeapons). Built 1259520 bytes, SHA256 5D9B65B629BE4663E6E8D81572D3D864075D0CABF41A2F6A1779537ABFC49F2D.
+
+55. A player in noclip takes no damage (2026-12-11, after item 54)
+   Owner request 2026-12-11; msscript and RCBot CHANGE 25 also treat noclip as out of play. CBasePlayer::TakeDamage, right after
+   the race/rally early return: if (pev->movetype == MOVETYPE_NOCLIP) return false. Source: dlls/player.cpp. The same build.
+
+56. h9_realfall: fall damage by the height fallen; a mech's pilot takes no fall damage (owner request 2026-12-11, after item 55)
+   Cvars h9_realfall (0: TS's own mp_falldamage rule), h9_realfall_safe 3, h9_realfall_lethal 15, h9_realfall_curve 1.5 (game.cpp,
+   game.h). CHalfLifeMultiplay::FlPlayerFallDamage asks H9RealFall(speed) first while it is on: the height from v*v/2g at
+   sv_gravity, 39.37 units a metre (multiplay_gamerules.cpp); player.cpp works the damage out from the punch threshold (350) up
+   instead of from 580 while it is on. A mech's pilot (pev->fuser4 not 0, the mark of Apollo RP's mech and the match mode's Mech)
+   takes no fall damage under either rule; a map's hurt trigger still kills him (player.cpp, the fall block). The same build.
+
+57. A mech's pilot has superjump while piloting (owner request 2026-12-11, after item 56)
+   In any mode a pilot (the pev->fuser4 mark) gets TS's superjump while he pilots; climbing out takes it back unless he is the
+   specialist (m_iKillStreak 9 or more) or the map gives everyone superjump, and a superjump he had before boarding stays.
+   Source: dlls/player.h (m_bH9MechJump), dlls/ts_player.cpp (reset at spawn), dlls/player.cpp (H9MechJump after PlayerThink
+   in PreThink). The same build.
+
+58. A dead player's body keeps his skin: a damaged mech's corpse stays damaged (2026-12-11, after item 57)
+   TSCreateDeadCorpse copies the player's skin to the body (pBody->pev->skin = pPlayer->pev->skin). Source: dlls/ts_deadcorpse.cpp.
+   The same build.
+
+59. Running, jumping or falling into a monster hurts it no more; only a kick does (owner report 2026-12-11, after item 58)
+   The run-through sweep skips a monster (FL_MONSTER: msscript's NPCs and monsters) unless a kick's window is active, as it does
+   players: landing on an NPC's head or jumping past one no longer hurts it and starts a fight. Source: dlls/ts_stunt.cpp. The same build.

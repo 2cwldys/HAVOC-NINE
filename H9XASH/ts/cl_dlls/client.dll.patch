@@ -27,8 +27,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
                 the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
                 the build of 2026-12-10 02:59 is target client alone (item 106)
-Size          : 2477568 bytes
-SHA256        : 4D7783926500DC34512BEF28E9A558937D7FDA8F4CC618AD0ED154F8CF1ADA17
+Size          : 2544128 bytes
+SHA256        : E12FE4E9960D4ADD31E8D33216124CFDB6015B7DE843ACACE156E0BD5331F074
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2001,3 +2001,14 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     holds the other engineers' items up to 123). Not seen in a game.
 
     client.dll MD5 : 8a7e79cadf47329f0be69cb940df6a01
+
+125. Apollo RP's guns in the inventory window: each cell's own attachments, its own pictures (2026-12-11, after item 124)
+   MSInv op 8 (ATTACH: byte grid 0 his own cells or 1 the grid he searches; short first; byte count; a byte each, 128 and the
+   attachment bits) says what is mounted on each cell's own, so two of one gun that differ show apart and a searched player's
+   tiles show his; a cell another item takes forgets it; _msinv goes to 3 (ARP_Inventory sends the op to 3 or more only). An item
+   that MSInv's KINDS never named a picture for (Apollo RP's own) keeps H9's picture first, also where the server sends MSInv for
+   its marks alone. Source: cl_dll/h9_arpinv_model.h, h9_arpinv_draw.h; the check cl_dll/tests/test_arpinv.cpp TestMsAttach.
+   Built 2544128 bytes, SHA256 E12FE4E9960D4ADD31E8D33216124CFDB6015B7DE843ACACE156E0BD5331F074.
+
+126. The superjump figure is taken off by PwUp 0x8000|0x100 (a mech's pilot climbing out) (2026-12-11, after item 125)
+   cl_dll/ts_powerup_hud.cpp: a PwUp with 0x8000 and the superjump bit clears the superjump figure. The same build.
