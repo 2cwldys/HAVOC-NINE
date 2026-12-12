@@ -149,6 +149,39 @@ def sheet_sand(rng):
     return img * (1 - smooth(0.9, 0.99, np.abs(x))) * (1 - smooth(0.88, 0.98, np.abs(y)))
 
 
+def lens_body():
+    """A drop on the screen: clear in the middle, its rim the brightest, a little heavier at the bottom where the water gathers."""
+    x, y = grid(64, 64)
+    r = np.hypot(x, (y - 0.04) * 1.05)
+    rim = np.exp(-((r - 0.74) / 0.12) ** 2)
+    body = 0.32 + 0.18 * smooth(-0.6, 0.8, y)
+    return np.clip(np.maximum(body * smooth(0.95, 0.8, r), rim * (0.75 + 0.25 * smooth(-0.4, 0.9, y))), 0, 1) * smooth(0.97, 0.86, r)
+
+
+def lens_light():
+    """The light in a drop: a soft spot with a hard little core."""
+    x, y = grid(64, 64)
+    r = np.hypot(x, y)
+    return np.clip(np.exp(-(r / 0.5) ** 2) * 0.55 + np.exp(-(r / 0.16) ** 2), 0, 1) * smooth(0.98, 0.8, r)
+
+
+def lens_trail(rng):
+    """What a drop leaves as it runs down: a thin wet line, beaded here and there, fading at its ends."""
+    x, y = grid(64, 64)
+    beads = 0.75 + 0.25 * np.cos(y * 9.0 + rng.uniform(0, 6.283)) * np.cos(y * 23.0 + rng.uniform(0, 6.283))
+    return np.exp(-(x / 0.32) ** 2 * 2.0) * beads * smooth(1.0, 0.7, np.abs(y)) * smooth(1.0, 0.85, np.abs(x))
+
+
+def lens_grit(rng):
+    """Grains of sand that hit: a few hard specks."""
+    x, y = grid(64, 64)
+    f = np.zeros_like(x)
+    for _ in range(9):
+        cx, cy, r = rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(0.05, 0.13)
+        f = np.maximum(f, np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r)) * rng.uniform(0.5, 1.0))
+    return np.clip(f * 1.3, 0, 1) * smooth(0.98, 0.85, np.maximum(np.abs(x), np.abs(y)))
+
+
 # ---- sounds --------------------------------------------------------------------------------------------------------------
 
 def band_noise(rng, n, shape):
@@ -257,6 +290,17 @@ def wet_step(rng):
     return x * np.minimum(1, (t[-1] - t) / 0.05)
 
 
+def acid_hiss(rng):
+    """Acid on skin: a short sharp hiss with a crackle in it."""
+    n = int(RATE * 0.7)
+    t = np.arange(n) / RATE
+    env = np.minimum(1, t / 0.012) * np.exp(-t * 5.5)
+    x = band_noise(rng, n, lambda f: f ** -0.1 * high(2600)(f) * low(9500)(f)) * env
+    fizz = np.abs(band_noise(rng, n, low(60)))
+    x += band_noise(rng, n, lambda f: high(4200)(f) * low(10000)(f)) * fizz * env * 0.5
+    return x * np.minimum(1, (t[-1] - t) / 0.06)
+
+
 def main():
     root = sys.argv[1]
     spr, snd = os.path.join(root, "sprites", "h9"), os.path.join(root, "sound", "h9", "weather")
@@ -290,6 +334,11 @@ def main():
     s = sand(rng)
     write_wav(os.path.join(snd, "sand.wav"), s, 0.6, True)
     write_wav(os.path.join(snd, "sand_inside.wav"), filter_loop(s, low(300)), 0.45, True)
+
+    # what lands on the screen (h9_weather_screen.inl) and the hiss of acid rain (h9_weather.sma)
+    rng = np.random.default_rng(2611)
+    write_spr(os.path.join(spr, "wx_lens.spr"), [lens_body(), lens_light(), lens_trail(rng), lens_grit(rng)])
+    write_wav(os.path.join(snd, "acid_hiss.wav"), acid_hiss(rng), 0.7, False)
 
 
 if __name__ == "__main__":

@@ -8,14 +8,20 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
 1. WHAT IT DOES
 ---------------
  * The weather follows the date and the place of the server: snow in a cold winter, storms in a warm summer. It goes on over a map change.
- * The ten kinds: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm. A sandstorm comes by itself only on a map
-   that turned it on (section 3).
+ * The eleven kinds: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm, acidrain. A sandstorm comes by itself only
+   on a map that turned it on (section 3); acid rain only where h9_weather_acid is above 0 (section 5b).
  * You see drops, flakes, splashes, clouds, the light of far lightning, fog, and breath in the cold. You hear rain, wind and thunder, muffled
    under a roof.
  * Nothing falls where there is a roof overhead. A map where no player can stand under the sky shows no weather. Each game finds that out from
    the map file, so nothing has to be set for it.
  * Snow, water and sand lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
  * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
+ * Out under the open sky the weather lands on your own screen: rain drops that sit and then run down, snowflakes that melt into drops, sand
+   grit with a dusty haze. More when you look up or into the wind; none indoors, under water, in third person or from a chase camera.
+   Each player's own setting: cl_h9_weather_screen (1 on, 0 off).
+ * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
+   rain, the sky's own greyed for the rest. It is never so thick that a player close by is hidden: at its thickest a third at 700 units and
+   all of it at 1750; rain about a fifth at 1200. Indoors less of it. In the match modes a fifth as thick.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
    person shows it all as everyone else's does.
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
@@ -150,6 +156,18 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    4. otherwise a temperate climate in the north.
  configs\h9_weather_regions.ini lists the countries and the climates. Only a country's two letters are kept, never an address.
 
+5b. ACID RAIN
+-------------
+ h9_weather_acid 15 (h9_weather.cfg; the plugin's own default is 0) makes about 15 of every 100 stretches of rain acid rain: four hours at a time
+ are or are not, the same for the same hours on the same server. It goes where rain may go (a map that can have no rain has none), and is asked
+ for by the name acidrain like the others: h9_weather_set acidrain 10, h9_weather_force "acidrain", h9_weather_map acidrain, mstrig_weather.
+ * The drops, the splashes and the drops on your screen are green-tinged, the fog green. As it begins the event log says "Acid rain is
+   falling. Stay under a roof." and the screen flashes green (cl_h9_weather_notice 1).
+ * Whoever is alive and stands under the open sky in it (a line from his eyes straight up ends at the sky; no roof, door or ship of a brush on
+   the way; not in water up to the waist) takes 1 damage about every 30 seconds, 20 to 40, with a short hiss: h9_weather_acid_interval.
+   The damage is the world's: nobody gets a kill for it. A player who cannot be hurt (god mode, a frozen round) is not burnt.
+ * A game that does not know acid rain (version 1.70 and older clients) shows plain rain and still takes the damage.
+
 6. TRYING IT OUT
 ----------------
  In the server's console, in your own console when you host the game, or by rcon. Players and admins cannot use these.
@@ -157,6 +175,7 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
           h9_weather_info                  the place, the weather now, what lies on the ground, and whether the map has sandstorms
           h9_weather_set storm 30          a storm for 30 minutes
           h9_weather_set sandstorm 10      a sandstorm for 10 minutes, on any map with weather
+          h9_weather_set acidrain 10       acid rain for 10 minutes (stand outside: 1 damage in 20 to 40 seconds)
           h9_weather_set auto              by itself again
           h9_weather_debug_snow "100"      all the snow lies; "0" none; "" as the weather has it
           h9_weather_debug_water "100"     the same for water
@@ -167,7 +186,7 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
 7. THE FILES
 ------------
  h9_weather.sma, include\h9_weather_calc.inc      what the weather is; the plugin
- reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints; client.dll
- engine-h9-weather.patch                          the fog, and the snow and water on the ground; ref_gl.dll
+ reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints, the drops on the screen; client.dll
+ engine-h9-weather.patch                          the fog drawn whatever gl_fog says, and the snow and water on the ground; ref_gl.dll
  configs\h9_weather.cfg, h9_weather_maps.ini, h9_weather_regions.ini
  modelling\make-weather-art.py                    makes the pictures and the sounds
