@@ -1078,8 +1078,39 @@ Lines of the previous diff that this build replaced, kept here:
 +		h9linkBtn[i].szStatusText = h9linkHint[i];
 Diff sha256 1a433ca27e38d852ea3cbf4a8fb868faa8513762d99071aa436904a8da4a7081, the diff below.
 
+Generated Fri 12/11/2026 22:39:23.97, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Diff sha256 67bed4e44b6dde845da15eb35945ad043734c6cb2e9224704eeea2feee0b34a1, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 7b727eb..4a7cb4d 100755
+index 7b727eb..55f97c9 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
 @@ -36,6 +36,8 @@ cvar_t		*ui_show_window_stack;
@@ -1155,7 +1186,33 @@ index 7b727eb..4a7cb4d 100755
  /*
  =================
  UI_UpdateMenu
-@@ -693,7 +729,7 @@ void UI_UpdateMenu( float flTime )
+@@ -674,6 +710,25 @@ void UI_UpdateMenu( float flTime )
+ 	if( uiStatic.client.IsActive( ))
+ 		uiStatic.client.Update();
+ 
++	// H9: the start-up track again when a game ended and the menu is back with no server at all (a disconnect,
++	// a kick, a lost server, a quit to the menu). A map change or a level load keeps a server (_h9_disconnected 0,
++	// host_serverstate not 0 or the join screen up), and a game behind an open menu is still active.
++	static bool h9_hadGame = false;
++
++	if( CL_IsActive( ))
++		h9_hadGame = true;
++	else if( h9_hadGame && uiStatic.menu.IsActive( )
++		&& EngFuncs::GetCvarFloat( "_h9_disconnected" ) != 0.0f
++		&& EngFuncs::GetCvarFloat( "host_serverstate" ) == 0.0f
++		&& EngFuncs::GetCvarFloat( "_h9join" ) == 0.0f
++		&& EngFuncs::GetCvarFloat( "cl_background" ) == 0.0f
++		&& !gpGlobals->demoplayback )
++	{
++		h9_hadGame = false;
++		if( UI_HasStartupTrack( ))
++			EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
++	}
++
+ 	if( !uiStatic.menu.IsActive( ))
+ 		return;
+ 
+@@ -693,7 +748,7 @@ void UI_UpdateMenu( float flTime )
  				return;
  
  			// load background track
@@ -1164,7 +1221,7 @@ index 7b727eb..4a7cb4d 100755
  				EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
  		}
  
-@@ -703,6 +739,10 @@ void UI_UpdateMenu( float flTime )
+@@ -703,6 +758,10 @@ void UI_UpdateMenu( float flTime )
  	// draw cursor
  	UI_DrawMouseCursor();
  
@@ -1175,7 +1232,7 @@ index 7b727eb..4a7cb4d 100755
  	// background doesn't need to be drawn with transparency
  	bool enableAlphaFactor = uiStatic.enableAlphaFactor;
  	uiStatic.enableAlphaFactor = false;
-@@ -1179,6 +1219,11 @@ void UI_Init( void )
+@@ -1179,6 +1238,11 @@ void UI_Init( void )
  	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
  	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
  	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );

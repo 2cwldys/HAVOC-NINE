@@ -28,6 +28,30 @@ namespace h9gore
 {
 const int MAXBONES = 128;
 
+// A creature whose model never lies as a ragdoll (the owner, 12-11: humanoid monsters that are not bosses): a boss (a model file with
+// "boss" in its name, the Cyclopus, the Insane Cancer), and the models whose skeleton the ragdoll does not hold well (ragdoll_test
+// models: the Gargantua, the Fire Reavers, the K-Children, the skeleton). path: the model's path, as the engine has it. The game's
+// ragdolls and the server's taking of shots on bodies both ask it
+inline bool NoRagdoll(const char* path)
+{
+	if (path == nullptr)
+		return true;
+	const char* base = path;
+	for (const char* p = path; *p != 0; p++)
+		if (*p == '/' || *p == '\\')
+			base = p + 1;
+	char name[64];
+	int n = 0;
+	for (; base[n] != 0 && base[n] != '.' && n < (int)sizeof(name) - 1; n++)
+		name[n] = (char)(base[n] >= 'A' && base[n] <= 'Z' ? base[n] + 32 : base[n]);
+	name[n] = 0;
+	static const char* const none[] = {"cyclopus", "insanecancer", "garg", "firereaver", "firereaver2", "k_childre", "k_childre_black", "skeleton"};
+	for (const char* x : none)
+		if (strcmp(name, x) == 0)
+			return true;
+	return strstr(name, "boss") != nullptr;
+}
+
 enum Part
 {
 	PART_HEAD = 0,

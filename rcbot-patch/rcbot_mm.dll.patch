@@ -94,8 +94,8 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   one of its own side (this build's diff against the
                                   build before is the last below)
 
-Size   : 501248 bytes
-SHA256 : AE0E64880F6A9A70DAC8BAC60EBD14C33EF834A1B0B18B1DEBD4DDD50B58FB35
+Size   : 501760 bytes
+SHA256 : 79A13D6B6AF951F1BF283870A1453A21675DF1ACF5CD21193129B39718840A81
 Built  : 2026-12-09, from the nineteen patches as rcbot-patch\src now has them. The build before it
          (2026-12-08 21:09, 499200 bytes, SHA256
          367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D, the eighteen patches) is kept as

@@ -1874,6 +1874,37 @@ Lines of the previous diff that this build replaced, kept here:
 +	return R_GroundOn() ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
 Diff sha256 c7176e536d5364899d0724fefa2c2c9f2d0b432c5fc5288beb9b51ffaa452a48, the diff below.
 
+Generated Fri 12/11/2026 22:39:20.00, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end
++		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, 0.0f, 0.0f );
++	"	gl_FragColor = vec4(add * fogv, clamp(1.0 - fogv * (1.0 - keep), 0.0, 4.0));\n"
++	"		vec3 A = nonalb * fogv;\n"
++	"		vec3 M = vec3(1.0 - fogv * (1.0 - keep)) + fogv * albx / max(lm, vec3(0.06));\n"
+Diff sha256 d93a40a82ef1cd437c065c3ad62e50bc21f5f12b4a5d044d3b91e8dd9ebf62cd, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -2401,10 +2432,10 @@ index 4d063a62..ca2243c8 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 00000000..24898e8d
+index 00000000..aceb46d1
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
-@@ -0,0 +1,2276 @@
+@@ -0,0 +1,2282 @@
 +/*
 +gl_h9water.c - h9_newrenderer's water: reflections, refraction, ripples made by whoever moves through it
 +Copyright (C) 2026 Project HAVOC 9
@@ -2480,6 +2511,7 @@ index 00000000..24898e8d
 +CVAR_DEFINE_AUTO( h9_nr_water_ripples, "1", FCVAR_ARCHIVE, "h9_newrenderer: rings on water where players, NPCs and objects move, land or are hit (0 off, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_water_reflect, "2", FCVAR_ARCHIVE, "h9_newrenderer: water reflections (0 none, 1 the reflection probes only, 2 a mirror of the scene on the main water plane in view)" );
 +CVAR_DEFINE_AUTO( h9_nr_water_refract, "1", FCVAR_ARCHIVE, "h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on)" );
++CVAR_DEFINE_AUTO( h9_nr_ground_acid, "0", 0, "h9_nr_ground: how much of the rain is acid rain, 0 to 1: the weather's puddles turn a faint sickly green (the game sets it)" );
 +CVAR_DEFINE_AUTO( h9_nr_puddles, "0", FCVAR_ARCHIVE, "h9_newrenderer: shallow reflective puddles on outdoor floors that ripple when walked through (0 off, 1 on)" );
 +
 +#define WATER_MAX_FACES   2048
@@ -2869,7 +2901,7 @@ index 00000000..24898e8d
 +	PUDDLE_GLSL_NOISE
 +	NR_GROUND_DECL
 +	"#ifdef NR_GROUND\n"
-+	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end
++	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end, z how much of the rain is acid rain (h9_nr_ground_acid)
 +	"#endif\n"
 +	"vec3 BoxRay( vec3 R, vec3 P )\n"
 +	"{\n"
@@ -2919,6 +2951,10 @@ index 00000000..24898e8d
 +	"		vec3 refl = textureCube( uCube, BoxRay( R, vWorld )).rgb;\n"
 +	"		col = mix( col, refl, clamp( F * uPud.w + 0.12, 0.0, 1.0 ) * wet );\n"
 +	"	}\n"
++	"#ifdef NR_GROUND\n"
++	// acid rain's water: a faint sickly green, most where it stands deepest
++	"	col = mix( col, col * vec3( 0.74, 1.0, 0.5 ) + vec3( 0.012, 0.04, 0.0 ), clamp( uPudFog.z, 0.0, 1.0 ) * ( 0.2 + 0.6 * wet ));\n"
++	"#endif\n"
 +	"	gl_FragColor = vec4( col, 1.0 );\n"
 +	"}\n";
 +
@@ -4563,7 +4599,7 @@ index 00000000..24898e8d
 +	{
 +		const qboolean fog = pglIsEnabled( GL_FOG ) && RI.fogEnd > RI.fogStart;
 +
-+		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, 0.0f, 0.0f );
++		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, bound( 0.0f, h9_nr_ground_acid.value, 1.0f ), 0.0f );
 +		R_GroundBind( w.prog_rain );
 +	}
 +
@@ -4670,6 +4706,7 @@ index 00000000..24898e8d
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_reflect );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_refract );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_puddles );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_acid );
 +}
 +
 +void R_H9WaterShutdown( void )
@@ -4847,10 +4884,10 @@ index 1e4d23e9..17df0c15 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..92c77c2f
+index 00000000..47292c5b
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,8818 @@
+@@ -0,0 +1,8821 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -5971,7 +6008,8 @@ index 00000000..92c77c2f
 +	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
 +	"		add = vec3(0.0);\n"
 +	"#ifndef NR_SPLIT\n"
-+	"	gl_FragColor = vec4(add * fogv, clamp(1.0 - fogv * (1.0 - keep), 0.0, 4.0));\n"
++	// what the old path drew is fogged already: the part kept keeps its fog, the part replaced takes the fog's own colour (gl_Fog, NR_BeginPass)
++	"	gl_FragColor = vec4(add * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0))), clamp(keep, 0.0, 4.0));\n"
 +	"	if (uDebug.x > 2.5)\n"
 +	"		gl_FragColor = vec4(uDebug.yzw * (0.4 + 0.6 * clamp(lum(lm) * 2.0, 0.0, 1.0)), 0.0);\n"
 +	"	else if (uDebug.x > 1.5)\n"
@@ -5982,8 +6020,8 @@ index 00000000..92c77c2f
 +	// the scene under this pixel is about texture x lightmap: the texture-scaled light becomes a ratio to the
 +	// lightmap, multiplied with the keep factor; what does not scale with the texture is added
 +	"	{\n"
-+	"		vec3 A = nonalb * fogv;\n"
-+	"		vec3 M = vec3(1.0 - fogv * (1.0 - keep)) + fogv * albx / max(lm, vec3(0.06));\n"
++	"		vec3 A = nonalb * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0)));\n"
++	"		vec3 M = vec3(keep) + fogv * albx / max(lm, vec3(0.06));\n"
 +	"		if (!(dot(A, vec3(1.0)) < 1.0e6)) A = vec3(0.0);\n"
 +	"		if (!(dot(M, vec3(1.0)) < 1.0e6)) M = vec3(1.0);\n"
 +	"		gl_FragData[0] = vec4(max(A, vec3(-1.0)), 1.0);\n"
@@ -11953,6 +11991,8 @@ index 00000000..92c77c2f
 +	pglUniform4fvARB( nr.cur->uDlPos, 4, &nr.dlpos[0][0] );
 +	pglUniform4fvARB( nr.cur->uDlCol, 4, &nr.dlcol[0][0] );
 +	pglUniform4fvARB( nr.cur->uFog, 1, nr.fog );
++	if( nr.fog[0] > 0.0f )
++		pglFogfv( GL_FOG_COLOR, RI.fogColor ); // the fog's own colour for gl_Fog: a pass of the old path may have left it scaled
 +	Vector4Set( nr.mode, glass ? 1.0f : 0.0f, alphatest ? 1.0f : 0.0f, 0.0f, haslightmap ? 1.0f : 0.0f );
 +	pglUniform4fvARB( nr.cur->uMode, 1, nr.mode );
 +	pglUniform4fARB( nr.cur->uEmit, bound( 0.0f, h9_nr_emitters.value, 3.0f ), 0.0f, 0.0f, 0.0f );

@@ -22,8 +22,8 @@
  *	               death pose. A body that was not seen dying starts one when it is first drawn, if the death was less than FRESH ago.
  *	  a creature   (msscript's monsters and NPCs, anything drawn by StudioDrawModel) starts one when it is drawn in a death sequence
  *	               (or one that lies dead: "dead" in its name), or within CREATURE_WAITS of a killing blow the H9Gore message tells of,
- *	               and only on a skeleton of human shape (h9gore::BuildSkel finds its pelvis, neck, arms and legs); one without keeps
- *	               its animation. Its ragdoll stays while its entity does, in the packets or out of them, and ends when the creature
+ *	               and only on a skeleton of human shape (h9gore::BuildSkel finds its pelvis, neck, arms and legs) that is no boss's
+ *	               and not one h9gore::NoRagdoll names (the owner, 12-11); the others keep their animation. Its ragdoll stays while its entity does, in the packets or out of them, and ends when the creature
  *	               plays another sequence that is no death's (one that feigned death gets up again: the Revenant).
  *	  tells        a body that has come to rest is told to the server once (the command h9rp, when the server's physics key h9rp
  *	               says it takes it): its points against its entity's origin. The server then takes this player's shots, blades and
@@ -740,8 +740,9 @@ void H9Ragdoll_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[
 	const studiohdr_t* hdr = (const studiohdr_t*)header;
 	// a creature: one that has a ragdoll, or is drawn dying or dead, or a killing blow just now
 	if (player == 0 && Find(ent->index, K_CREATURE) == nullptr &&
-		(!s_allowed || (BlowFor(ent->index, now, CREATURE_WAITS) == nullptr && !Dying(hdr, ent->curstate.sequence))))
-		return;
+		(!s_allowed || h9gore::NoRagdoll(model != nullptr ? model->name : nullptr) ||
+			(BlowFor(ent->index, now, CREATURE_WAITS) == nullptr && !Dying(hdr, ent->curstate.sequence))))
+		return; // and never a boss, nor a model whose skeleton the ragdoll does not hold well (h9gore::NoRagdoll)
 	if (hdr->numbones <= 0 || hdr->numbones > MAXSTUDIOBONES)
 		return;
 	const Rigged* rig = RigOf(model, hdr);

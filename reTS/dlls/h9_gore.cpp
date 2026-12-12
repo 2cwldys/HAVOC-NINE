@@ -850,7 +850,8 @@ static void AliveHit(Victim& v, edict_t* ed)
 static const float RD_LEASH = 28.0f, RD_LEASH_UP = 24.0f, RD_LEASH_DOWN = 72.0f;
 
 // Whether the games show this body as a ragdoll (h9_ragdoll on): a dead player of human shape (his death sequence starts one), his body
-// (deadcorpse), and a creature of human shape that died (its death sequence starts one, or the killing blow)
+// (deadcorpse), and a creature of human shape that died (its death sequence starts one, or the killing blow), but no boss and none of
+// the models NoRagdoll names
 static bool Ragdolled(const Victim& v, edict_t* ed)
 {
 	if (h9_ragdoll.value == 0 || !v.dead || ed == nullptr || ed->free || (ed->v.effects & EF_NODRAW) != 0 || ed->v.modelindex == 0)
@@ -860,7 +861,7 @@ static bool Ragdolled(const Victim& v, edict_t* ed)
 		return false;
 	if (v.e >= 1 && v.e <= gpGlobals->maxClients)
 		return ed->v.deadflag != DEAD_NO;
-	return ed->v.renderfx == kRenderFxDeadPlayer || v.ragdoll;
+	return ed->v.renderfx == kRenderFxDeadPlayer || (v.ragdoll && !NoRagdoll(STRING(ed->v.model)));
 }
 
 // Where a body that lies as a ragdoll may be: a box round its entity, as wide as the leash and half the body's size each way, from the

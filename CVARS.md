@@ -58,6 +58,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_gi` | `1` | h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_glow` | `0.3` | h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ground` | `1` | h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
+| `h9_nr_ground_acid` | `0` | h9_nr_ground: how much of the rain is acid rain, 0 to 1: the weather's puddles turn a faint sickly green (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_debug` | `0` | h9_nr_ground test, bits that take parts out: 1 walls and floors, 2 glass, 4 the near grid (traces, upload), 8 puddle places, 16 the game's prints and splashes, 32 the weather's puddles (no water lying for them), 64 the rain's ... | `engine-h9-bodysand.patch` |
 | `h9_nr_ground_rain` | `0` | h9_nr_ground: rain falling now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_ready` | `0` | h9_nr_ground: the ground is drawn with what lies on it (the renderer sets it) | `engine-h9-weather.patch` |

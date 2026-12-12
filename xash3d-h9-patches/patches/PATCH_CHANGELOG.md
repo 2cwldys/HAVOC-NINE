@@ -2892,6 +2892,23 @@ main menu it was picked in (UI_IsVisible, UI_SetActiveMenu false), so the countd
 owner asked for it. Verified: the cl_main.c section of engine-h9-logout.patch (the last patch of that file) regenerated, and it reverses
 cleanly (git apply -R --check --include). Not seen in a game.
 
+### 2026-12-11 -- engine-h9-bodysand.patch (the new renderer keeps the weather's fog) and engine-h9-weather.patch (acid rain's puddles)
+
+What changed: `ref/gl/gl_newrender.c`, the surface pass (both its forms, NR_SPLIT or not): the pass is blended over what the old path
+drew, and that is fogged already. It kept `1 - fogv * (1 - keep)` of it and added its own light times fogv, so the fog counted twice in
+the part kept and not at all in the part replaced: where the pass replaces most of the light the near fog was all but gone (20 percent
+of fog came out about 4). Now it keeps `keep` of it and adds its own light times fogv plus the fog's own colour (gl_Fog.color) times
+(1 - fogv)(1 - keep): the same fog as the old path at every distance. NR_BeginPass sets GL_FOG_COLOR to RI.fogColor before the pass,
+as a multi-pass of the old path can leave it scaled. Why: the owner did not see the weather's fog close to him (the client's fog itself
+now begins round the player as well: reTS h9_weather_calc.h WeatherFog, client.dll item 128).
+`ref/gl/gl_h9water.c`: the new cvar h9_nr_ground_acid (0 to 1, not saved, the game sets it: how much of the water that lies is acid
+rain's), given to the weather's puddle program as uPudFog.z; the puddles turn a faint sickly green by it, most where they stand deepest.
+Rain's puddles stay as they were (0).
+Verified: the gl_newrender.c section of engine-h9-bodysand.patch (the last patch of that file) and the gl_h9water.c section of
+engine-h9-weather.patch (the last of that file) regenerated from the pre-edit files (the current files with that section reversed),
+with the lead's h9_nr_ground_debug and modelview hunks kept; bodysand reverses cleanly (git apply -R --check), the weather patch's
+gl_h9water.c section too (--include). Not seen in a game.
+
 ### 2026-12-11 -- engine-h9-joinscreen.patch, engine-h9-cursor.patch, mainui-h9-cursor.patch: menu music after a game, mouse look in chat
 
 Menu music: the main menu played media/gamestartup once per launch (BaseMenu.cpp UI_UpdateMenu, "static bool first"), so after a

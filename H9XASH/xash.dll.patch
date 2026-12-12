@@ -7524,6 +7524,100 @@ In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb0
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 dd1d46b5cc3bf26de5dcdbbd66c42f0a7b43764579b8d31ebc2b57e85126980f, the diff below.
 
+Generated Fri 12/11/2026 22:39:13.69, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 44481d86e1b33a6d813a6cf45be48d056c1f15afc70260630e9e6b37526356f4, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -9116,10 +9210,10 @@ index 00000000..0b1c1435
 +}
 diff --git a/engine/client/cl_h9join.c b/engine/client/cl_h9join.c
 new file mode 100644
-index 00000000..caa3a185
+index 00000000..a6aa860d
 --- /dev/null
 +++ b/engine/client/cl_h9join.c
-@@ -0,0 +1,879 @@
+@@ -0,0 +1,885 @@
 +/*
 +cl_h9join.c - H9: the join screen, the menu's connection progress while a server is joined
 +Copyright (C) 2026 HAVOC 9
@@ -9167,6 +9261,8 @@ index 00000000..caa3a185
 +  _h9join_say       what the trip is, for the panel's head ("Boarding Grey Heron"); taken from _h9join_next when
 +                    the screen comes up
 +  _h9join_loads     the map that loads, for its picture: never the one being left; empty until it is known
++  _h9_disconnected  1 while the client has no server at all (no game, no join, no map loading), 0 otherwise;
++                    the menu starts its music again with it after a game
 +_h9join_next is the one a menu or client.dll sets, right before the command that begins the trip. The menu loads the map's
 +picture when one of its hooks is called, never from a frame it draws, so each hook comes after _h9join_loads.
 +
@@ -9219,6 +9315,7 @@ index 00000000..caa3a185
 +static CVAR_DEFINE( h9join_loads, "_h9join_loads", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the map that loads, for the join screen's picture (set by the engine)" );
 +static CVAR_DEFINE( h9join_next, "_h9join_next", "", FCVAR_PRIVILEGED, "H9: what the next trip is, set by the menu or the client right before it begins" );
 +static CVAR_DEFINE( h9_drop, "_h9_drop", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last join or game ended (set by the engine)" );
++static CVAR_DEFINE( h9_disconnected, "_h9_disconnected", "1", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: 1 while the client has no server, no join and no map loading (set by the engine)" );
 +
 +static struct
 +{
@@ -9823,6 +9920,8 @@ index 00000000..caa3a185
 +	int got = 0, size = -1, remaining, n, done, total;
 +	float file_pct = -1.0f;
 +
++	H9J_Set( &h9_disconnected, cls.state == ca_disconnected ? "1" : "0" );
++
 +	// a trip that was named but never began is forgotten
 +	if( !h9join_next.string[0] )
 +		h9j.next_at = host.realtime;
@@ -9997,6 +10096,7 @@ index 00000000..caa3a185
 +	Cvar_RegisterVariable( &h9join_loads );
 +	Cvar_RegisterVariable( &h9join_next );
 +	Cvar_RegisterVariable( &h9_drop );
++	Cvar_RegisterVariable( &h9_disconnected );
 +	H9UI_AddPanel( &h9j_panel );
 +}
 diff --git a/engine/client/cl_h9link.c b/engine/client/cl_h9link.c
@@ -19447,7 +19547,7 @@ index 5ebae8b8..14f49aeb 100644
  
  /*
 diff --git a/engine/client/input/input.c b/engine/client/input/input.c
-index 09dfa2a0..81be53ab 100644
+index 09dfa2a0..a2d61733 100644
 --- a/engine/client/input/input.c
 +++ b/engine/client/input/input.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -19458,23 +19558,25 @@ index 09dfa2a0..81be53ab 100644
  
  static qboolean	in_mouseactive;				// false when not focus app
  static qboolean	in_mouseinitialized;
-@@ -42,6 +43,7 @@ static struct inputstate_s
+@@ -42,6 +43,8 @@ static struct inputstate_s
  CVAR_DEFINE_AUTO( m_pitch, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse pitch value" );
  CVAR_DEFINE_AUTO( m_yaw, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse yaw value" );
  CVAR_DEFINE_AUTO( m_ignore, DEFAULT_M_IGNORE, FCVAR_ARCHIVE | FCVAR_FILTERABLE, "ignore mouse events" );
 +CVAR_DEFINE_AUTO( h9_cursor, "1", FCVAR_ARCHIVE, "H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own)" );
++static CVAR_DEFINE_AUTO( cl_h9_chat_mouselook, "1", FCVAR_ARCHIVE, "H9: the mouse turns the view while the say or say_team line is open (0: it does not)" );
  static CVAR_DEFINE_AUTO( look_filter, "0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "filter look events making it smoother" );
  static CVAR_DEFINE_AUTO( m_rawinput, "1", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enable mouse raw input" );
  
-@@ -116,6 +118,7 @@ IN_StartupMouse
+@@ -116,6 +119,8 @@ IN_StartupMouse
  static void IN_StartupMouse( void )
  {
  	Cvar_RegisterVariable( &m_ignore );
 +	Cvar_RegisterVariable( &h9_cursor );
++	Cvar_RegisterVariable( &cl_h9_chat_mouselook );
  
  	Cvar_RegisterVariable( &m_pitch );
  	Cvar_RegisterVariable( &m_yaw );
-@@ -200,11 +203,16 @@ void IN_ToggleClientMouse( int newstate, int oldstate )
+@@ -200,11 +205,16 @@ void IN_ToggleClientMouse( int newstate, int oldstate )
  	if( m_ignore.value )
  		return;
  
@@ -19493,7 +19595,7 @@ index 09dfa2a0..81be53ab 100644
  	{
  		IN_ActivateMouse();
  	}
-@@ -305,6 +313,10 @@ void IN_ActivateMouse( void )
+@@ -305,6 +315,10 @@ void IN_ActivateMouse( void )
  	if( !in_mouseinitialized )
  		return;
  
@@ -19504,7 +19606,7 @@ index 09dfa2a0..81be53ab 100644
  	IN_CheckMouseState( true );
  	if( clgame.dllFuncs.IN_ActivateMouse )
  		clgame.dllFuncs.IN_ActivateMouse();
-@@ -381,6 +393,10 @@ void IN_MouseEvent( int key, int down )
+@@ -381,6 +395,10 @@ void IN_MouseEvent( int key, int down )
  		SetBits( in_mstate, BIT( key ));
  	else ClearBits( in_mstate, BIT( key ));
  
@@ -19515,7 +19617,7 @@ index 09dfa2a0..81be53ab 100644
  	// touch emulation overrides all input
  	if( Touch_WantVisibleCursor( ))
  	{
-@@ -664,7 +680,7 @@ static void IN_Commands( void )
+@@ -664,16 +682,34 @@ static void IN_Commands( void )
  
  		IN_CollectInput( &forward, &side, &pitch, &yaw, in_mouseinitialized && !m_ignore.value );
  
@@ -19524,7 +19626,14 @@ index 09dfa2a0..81be53ab 100644
  		{
  			clgame.dllFuncs.pfnLookEvent( yaw, pitch );
  			clgame.dllFuncs.pfnMoveEvent( forward, side );
-@@ -674,6 +690,19 @@ static void IN_Commands( void )
+ 		}
++		else if( cls.key_dest == key_message && cl_h9_chat_mouselook.value && !CL_Motd_Active( ))
++		{
++			// H9: the open chat line keeps the look (the keys still type, nothing moves the player)
++			clgame.dllFuncs.pfnLookEvent( yaw, pitch );
++		}
+ 	}
+ 
  	if( !in_mouseinitialized )
  		return;
  
@@ -19544,7 +19653,7 @@ index 09dfa2a0..81be53ab 100644
  	IN_CheckMouseState( in_mouseactive );
  }
  
-@@ -684,9 +713,13 @@ Host_InputFrame
+@@ -684,9 +720,13 @@ Host_InputFrame
  Called every frame, even if not generating commands
  ==================
  */

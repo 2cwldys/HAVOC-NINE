@@ -25,8 +25,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1259008 bytes
-SHA256        : F50FBF6F23D58ABC2154A69CA734CFEFFB8800BA4DFED7CAC1692C05201DF32B
+Size          : 1263104 bytes
+SHA256        : 83C8E4E3BA80DB5CFD42AD5D4B39D8D83BCA0502385F27BAD70EE910FF86547D
 client.dll    : 2460672 bytes (its own client.dll.patch)
 SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1047,3 +1047,24 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    item of the same day.
 
     mp.dll MD5 : 1763e7b9313055bbf93475083792dbe2
+
+61. Ragdolled bodies are as easy to gore as plain ones; every monster of human shape lies as a ragdoll; bodies last longer (2026-12-11, after item 60)
+   dlls/h9_gore.cpp: the client command h9rp (H9Gore_ClientCommand, called first in ClientCommand, dlls/client.cpp). A game whose ragdoll
+   of a body has come to rest tells where its 16 points lie against the entity's origin; that player's shots, blades and blows on the
+   body are then taken on those points with a plain body's reach (SeenBy in H9Gore_Line), the near or far joint by the half struck.
+   8 bodies a player; a point outside the ragdoll's room (16 units of slack) refuses the report; forgotten when the entity moves.
+   The physics key h9rp 1 tells the games that the server takes it (H9Gore_Frame). Bots, older games and shots before the body rests
+   in the shooter's game: the room and the death pose, as before. Api_Died: every creature of human shape that dies counts as lying
+   as a ragdoll, not only one killed by a blow. Bodies last longer (owner 2026-12-11, the lead's change): h9_corpse_dm 10 on ts_
+   maps (was 5), the new h9_corpse 15 on every other map (TS's fixed 10): dlls/game.cpp, game.h, ts_deadcorpse.cpp, player.cpp.
+   Measured on the rig with bots: the same bot fire (60 moves of the rifle at the body, 5 bodies each) counted 3 hits and took 2 parts off a plain body (h9_ragdoll 0), 51 hits and 8 parts on a ragdolled one by the room, 52 hits and 5 parts with a report sent; the server did not take the report in that run (cause not found), so the reported path is unproven; the test re-used one body entity for several runs.
+   Not seen in a game. Built with the client of the client.dll item of the same day.
+
+    mp.dll MD5 : 66b85f0129f2b8b8d111a89e260f5e2a
+
+62. No boss and no badly held skeleton lies as a ragdoll (owner 2026-12-11, after item 61)
+   h9gore::NoRagdoll (dlls/h9_gore_parts.h): a model file with "boss" in its name, and cyclopus, insanecancer, garg, firereaver,
+   firereaver2, k_childre, k_childre_black, skeleton. Ragdolled (dlls/h9_gore.cpp) asks it, so shots on those bodies are taken by
+   their death poses, as the games draw them. Tests: gore_test rules 25795 checks, 0 failed. Not seen in a game.
+
+    mp.dll MD5 : ebea9be9d9a3f8b487865c70da776835

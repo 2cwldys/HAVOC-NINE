@@ -47,6 +47,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
+extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
 extern cvar_t* tfc_newmodels;
@@ -2055,7 +2056,12 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
-		if (!m_bH9Body) // H9: what a dead player or his body lacks, and the wounds (h9_gore.cpp)
+		// H9: what a dead player or his body lacks, and the wounds and holes (h9_gore.cpp). Never on his own model while he looks out of it:
+		// the first-person body, and the whole model the renderer draws again for his own shadow or the water's mirror, whose marks the
+		// gore's pass would draw round the eyes. Others see them on him, and he does in third person
+		const cl_entity_t* h9Me = gEngfuncs.GetLocalPlayer();
+		const bool h9OwnEyes = m_bH9Body || (s_bodyLook == NULL && h9Me != NULL && m_pCurrentEntity->index == h9Me->index && !CL_IsThirdPerson());
+		if (!h9OwnEyes)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, m_nPlayerIndex + 1, s_bodyLook != NULL, m_nTopColor, m_nBottomColor);
 		if (h9Ctx)
 			H9CtxAnim_FistBegin(m_pStudioHeader);

@@ -27,8 +27,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
                 the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
                 the build of 2026-12-10 02:59 is target client alone (item 106)
-Size          : 2544128 bytes
-SHA256        : E12FE4E9960D4ADD31E8D33216124CFDB6015B7DE843ACACE156E0BD5331F074
+Size          : 2588672 bytes
+SHA256        : D9FA2ACE236C4A5F952F31EBA56DC2E845D4FB1DC1544FC3434636EF0A4C4B0B
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2043,3 +2043,38 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
    client draws changes. Tests: gore_test rules, 25793 checks, 0 failed.
 
     client.dll MD5 : 799ff2b24e2f1675fd52f4427b25610f
+
+129. The weather's fog is round the player; acid rain's water lies acid (2026-12-11, after item 128)
+
+    h9_weather_calc.h (WeatherFog), h9_weather_ground.inl, tests\weather_calc_test.cpp and tests\weather_sand_test.cpp.
+    THE FOG is round the player himself, already at his eye, and thickens with the distance: a linear fog whose start lies behind the eye
+    (FOG_NEAR 0.3 of the amount at the eye, all of the amount more every 1300 units, never all of it over less than 1200). Fog 24 percent
+    at the eye, 33 at 150 units, 67 at 700; a storm 17, 24, 49; a blizzard 28, 39, 80; a sandstorm 30, 42, 88; acid rain 14, 19, 39; rain
+    9, 12, 25. At 100 units never more than two fifths. In the match modes as before: none nearer than 200 units, a fifth as thick. With
+    h9_newrenderer 1 ref_gl.dll now draws it as the old renderer does (engine-h9-bodysand.patch, 2026-12-11).
+    ACID PUDDLES: the game tells the renderer how much of the water that lies is acid rain's (h9_nr_ground_acid, ref_gl.dll's,
+    engine-h9-weather.patch 2026-12-11): it follows the rain over half a minute while it falls and stays as long as its water lies; the
+    weather's puddles turn a faint sickly green by it, drawn by the same puddle program as rain's.
+    Tests: weather_calc_test, weather_sand_test, weather_ground_test all passed. Not seen in a game.
+
+    client.dll MD5 : 92589d0fab661fd4df67e97c040b2427
+
+130. Monsters ragdoll on every death; the bullet dance keeps a body limp; a body at rest is told to the server; no gore marks round
+   the eyes (2026-12-11, after item 129)
+   cl_dll/h9_ragdoll.cpp: a creature of human shape starts a ragdoll when it is drawn in a death sequence ("die" or "death", or
+   "dead" at the start or "_dead" in it) as well as by a killing blow; it ends when the creature plays a sequence that is no death's
+   and not its first (a feigned death gets up). A death animation that starts again on a body that was released or first seen lying,
+   or whose frame went back while it led, is a dance (h9rag::Dance, h9_ragdoll_solve.h): it pushes the points along the animation's
+   motion (DANCE 0.5 of the way in a step, at most DANCE_MOST 160 units a second) and never pulls them into its pose. A body that has
+   come to rest sends h9rp once when the server's physics key h9rp is 1, again when it rests again. StudioModelRenderer.cpp:
+   H9Gore_Pose is skipped on the local player's own model while he is in first person (the renderer's own-shadow draw and the water
+   mirror put his holes and wounds round the eyes). Tests: ragdoll_test 4581 checks, 0 failed (a dance moves a point 22 units while
+   the neck stays at z 5). Not seen in a game.
+
+    client.dll MD5 : 39cd1edc481ea739afd21ec8f487411a
+
+131. No boss and no badly held skeleton lies as a ragdoll (owner 2026-12-11, after item 130)
+   cl_dll/h9_ragdoll.cpp: a creature starts no ragdoll when h9gore::NoRagdoll names its model (mp.dll's item of the same day);
+   players and bots as before. Tests: ragdoll_test 4581 checks, 0 failed. Not seen in a game.
+
+    client.dll MD5 : 297df5a9225ca08e5ba8de678889a3af
