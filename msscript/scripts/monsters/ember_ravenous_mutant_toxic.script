@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC EMBER RAVENOUS MUTANT: the Ember Ravenous Mutant (ember_ravenous_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/ember_ravenous_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Ember Ravenous Mutant"
+	const H9V_HP 1220
+	const H9V_EXP 400
+	const H9V_SKIN 1
+}
+
+#include monsters/ember_ravenous_mutant
+#include monsters/mutant_variant_toxic

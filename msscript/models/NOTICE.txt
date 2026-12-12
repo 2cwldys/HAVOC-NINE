@@ -13,12 +13,36 @@ Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/b
       bytes are cleared. MSRevive/assets is under the GPLv3: monsters/LICENSE-MSRevive-assets-GPLv3.txt, and
       THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt.
 
+  The hive's mutants and the Tube Queen Mutant
+      Re-skins of Master Sword's and Master Sword Classic's monster models (MSRevive/assets, GPLv3; by the
+      Master Sword team and the Master Sword Classic team), each built by its own script here and painted for
+      the Mars hive by monsters/lib/hive.mjs (the huge mutant by mutant.mjs's paint), with the toxic, acid and
+      alpha kinds as tinted copies of that paint in skins 1 to 3 (monsters/lib/skins.mjs; the chumtoad's in
+      skins 3 to 11, three each for its blinking eye). Their skeletons, animations and events are kept; every
+      picture is painted again, and a picture no kept skin wears is cleared:
+        ant_mutant                ant_size1             soldier_ant_mutant        ant_size2
+        beak_mutant               Beak                  chumtoad_mutant           chumtoad
+        demonwing_mutant          demonwing             big_demonwing_mutant      demonwing_med
+        huge_demonwing_mutant     demonwing_large       fire_demonwing_mutant     demonwing_large_fancy
+        hunter_mutant             hunter1               horror_mutant             horror1_ecave
+        ravenous_mutant           skeleton_ravenous     ember_ravenous_mutant     skeleton_ravenous_ele
+        pale_ravenous_mutant      skeleton_ravenous_eth skeleton_mutant           skeleton3
+        great_shambler_mutant     shambler              tube_mutant               tube
+        huge_mutant               zombie_huge (made heavier as the mutant is)
+        boss_tubequeen            tubequeen (her neck raised and lengthened and her head made bigger, by the
+                                  bones' rest values; no variants)
+
   robot_grunt
       Our own robot (meshes and paint), built on The Specialists' player skeleton and with animations made from
       the TS "merc" player model's animations. The merc model is by Morfeo (model) and Omega (skin), The
       Specialists team; its readme is monsters/merc.txt. That readme asks that the model is not reproduced,
       modified or used in another mod without permission. No such permission is on file: this is an open
       question for the H9 maintainers and the TS authors (see LICENSE.md).
+
+  cyclopus, insanecancer
+      Not built with SMAK: Cyclopus and Insane Cancer models by Thomas von Winkler (thomasvonwinkler; signed made_by_winkler, www.specialistsmod.net.ru), provided by the owner
+      in the pack mwords.rar; only raised to stand on their feet by monsters/mwords.mjs. No licence text came with them
+      (monsters/winkler.txt, beside the installed models as winkler-models-NOTICE.txt).
 
 Items (built/msscript/: v_, p_ and w_ models)
 

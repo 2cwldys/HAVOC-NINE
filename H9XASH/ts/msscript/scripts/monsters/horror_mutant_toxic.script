@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC HORROR MUTANT: the Horror Mutant (horror_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/horror_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Horror Mutant"
+	const H9V_HP 660
+	const H9V_EXP 220
+	const H9V_SKIN 1
+}
+
+#include monsters/horror_mutant
+#include monsters/mutant_variant_toxic

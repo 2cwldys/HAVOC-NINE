@@ -1,0 +1,44 @@
+// HAVOC 9: what makes a hive monster an ALPHA. Each <kind>_mutant_alpha.script sets H9V_NAME, H9V_HP, H9V_EXP and H9V_SKIN, includes
+// its monster, then this: the name, health, worth and skin (the model's alpha one), blows 40% harder, little harm from fire and
+// acid, and as the Alpha Ravager Mutant changes between fire and acid, each blow it lands burns with one and then the other.
+#scope server
+{
+	const H9V_DOT 3 //each second, for 5 seconds
+	const H9V_DMG_MULTI 1.4
+}
+
+// its worth: a top-level block, as the monsters set theirs, and the last one read
+{
+	setvard NPC_GIVE_EXP H9V_EXP
+}
+
+{ game_precache
+	precachefile effects/dot_fire //what its blows apply: loaded as the map starts, and carried by the package
+	precachefile effects/dot_acid //what its blows apply: loaded as the map starts, and carried by the package
+}
+
+{ npc_spawn
+	name H9V_NAME
+	hp H9V_HP
+	race demon
+	setvard H9V_SKIN_BASE H9V_SKIN
+	setprop ent_me skin H9V_SKIN
+	setvard H9V_MIX 0
+}
+
+{ npc_post_spawn
+	dmgmulti H9V_DMG_MULTI
+	takedmg fire 0.25
+	takedmg acid 0.25
+}
+
+{ game_dodamage
+	if PARAM1
+	if $get(PARAM2,isalive)
+	if $get(PARAM2,relationship,ent_me) equals enemy
+	add H9V_MIX 1
+	if ( H9V_MIX == 1 ) applyeffect PARAM2 effects/dot_fire 5.0 $get(ent_me,id) H9V_DOT
+	if H9V_MIX >= 2
+	setvard H9V_MIX 0
+	applyeffect PARAM2 effects/dot_acid 5.0 $get(ent_me,id) H9V_DOT
+}

@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC HUNTER MUTANT: the Hunter Mutant (hunter_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/hunter_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Hunter Mutant"
+	const H9V_HP 740
+	const H9V_EXP 240
+	const H9V_SKIN 1
+}
+
+#include monsters/hunter_mutant
+#include monsters/mutant_variant_toxic

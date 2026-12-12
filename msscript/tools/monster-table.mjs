@@ -25,7 +25,7 @@ const TYPES = ["pierce", "slash", "blunt", "lightning", "fire", "cold", "poison"
 const world = readFileSync(join(ROOT, "src/host/world.cpp"), "latin1");
 const listed = world.slice(world.indexOf("#define MSHOST_MONSTERS"), world.indexOf("static bool s_MapStarted"));
 const monsters = [...new Set([...listed.matchAll(/monsters\/\w+/g)].map((m) => m[0]))];
-monsters.push("monsters/boss_mech"); // an info_ms_boss names it
+monsters.push("monsters/boss_mech", "monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // an info_ms_boss names them
 const kinds = new Map([...readFileSync(join(ROOT, "src/plugin/lurkers.cpp"), "latin1")
   .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));
 
@@ -98,10 +98,13 @@ function run(name) {
   return r;
 }
 
+// A toxic, acid or alpha kind of a hive mutant includes its monster and then monsters/mutant_variant_*, whose npc_spawn sets the
+// health and XP last: that script is read right after the kind's own, before the monster's
+const ordered = (scripts) => [scripts[0], ...scripts.slice(1).filter((s) => /mutant_variant_/.test(s.name)), ...scripts.slice(1).filter((s) => !/mutant_variant_/.test(s.name))];
 const rows = [];
 try {
   for (const name of monsters) {
-    const scripts = chain(name), r = run(name), said = rolled(scripts, "hp"), hp = said?.includes("-") ? said : String(+r.hp);
+    const scripts = ordered(chain(name)), r = run(name), said = rolled(scripts, "hp"), hp = said?.includes("-") ? said : String(+r.hp);
     const [low, high = low] = hp.split("-").map(Number);
     if (+r.hp < low - 1 || +r.hp > high + 1) throw new Error(`${name}: ${r.hp} health in the harness, ${hp} in the script`);
     const base = range(valueOf(scripts, "NPC_BASE_EXP") ?? "") ?? rolled(scripts, "setvard?[ \\t]+NPC_GIVE_EXP");

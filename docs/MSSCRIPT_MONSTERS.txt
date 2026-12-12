@@ -1,8 +1,16 @@
 THE MONSTERS OF HAVOC 9 -- what they do and their numbers
 =========================================================
 
-Eighteen monsters: the Mars outpost's machines and their boss, the Mutant, and twelve kinds of mutants. How to change one or add one is in
-docs\MSSCRIPT.txt, sections 4 and 5.
+Eighty-nine monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
+with their toxic, acid and alpha kinds, and three more bosses for adventure maps.
+How to change one or add one is in docs\MSSCRIPT.txt, sections 4 and 5.
+
+PLACING ONE. Every monster below can be brought into the game by an admin:
+    msscript_monster_place <name or script>   on the spot you look at; words of the name are enough (toxic ant, tube queen)
+    msscript_monster_place list               the monsters this map has loaded (only those can be placed)
+    msscript_spawn monsters/<script>          in front of you, for a test
+The name and the script of each are the first two columns of the tables in section 4. From the server console or rcon, add a
+player's number after the monster: it goes where that player looks. The commands are in docs\COMMANDS.txt.
 
 The tables in section 4 are made from the scripts by node msscript\tools\monster-table.mjs --write. Do not edit them by hand. With --check it says whether they
 are still right.
@@ -35,6 +43,45 @@ THE MUTANTS (roleplay maps and the other game modes)
     Toxic Brute Mutant     A Brute that charges, breathes fire or gas, and bursts with poison when you are close. No lightning.
     Acid Ravager Mutant    Claws, a smash that throws everybody near, balls of acid that follow you and can be shot (30 health), acid bombs, a spray.
     Alpha Ravager Mutant   The larger Ravager. Changes between acid and fire.
+
+THE HIVE'S FURTHER MUTANTS (roleplay maps and the other game modes). Each comes in four kinds, all on one model, each kind painted its own way:
+    the plain one, and
+    Toxic ...              tougher; its blows poison, and it bursts with poison as it dies.
+    Acid ...               tougher; its blows burn with acid, and now and then it throws a ball of acid that burns everyone where it lands.
+    Alpha ...              far tougher, its blows 40 percent harder, burning with fire and acid by turns.
+    Ant Mutant             Small, quick and many. Bites.
+    Soldier Ant Mutant     The larger ant. Its bite burns, and now and then it breathes fire at what is in front of it for 5 seconds.
+    Beak Mutant            Leaps about as it fights. Its bite throws you aside.
+    Chumtoad Mutant        Tiny and weak alone. Its bites hurt more the more of them bite you, up to three times. A hurt one may burst.
+    Demonwing Mutant       A small flier. Hangs from the ceiling until someone comes, dives with claws that may poison, and every half minute
+                           hovers and spits poison at everyone it can see.
+    Big Demonwing Mutant   The same at full size, tougher.
+    Huge Demonwing Mutant  A large one, slow to kill, with heavy claws. Spits poison. Needs a wide spot.
+    Fire Demonwing Mutant  The largest. Spits balls of fire, and its claws burn. Needs a wide spot.
+    Hunter Mutant          Fast. Leaps up to whoever stands above it, swipes hard enough to throw you, spits poison from afar, runs when badly hurt.
+    Horror Mutant          A flier. Spits three balls of fire, then bursts into flame round itself, then bites. Rolls at you through the air.
+    Ravenous Mutant        Bone-thin. Climbs to the ceiling where it can and drops on those below, crawls low up close, claws; every fourth
+                           blow a slam that throws you.
+    Ember Ravenous Mutant  The same in charred bone. Its claws burn, and it throws balls of fire.
+    Pale Ravenous Mutant   The same in bleached bone. Its claws poison, and it spits globs of poison.
+    Skeleton Mutant        What the hive left of a tall miner. Claws; half the time it falls as if dead and gets up again a few seconds later,
+                           once. Needs a wide spot.
+    Great Shambler Mutant  Big and slow. Slashes, and now and then crushes with a blow that throws you far. Needs a wide spot.
+    Tube Mutant            Keeps its distance. Shoots needles from afar, lobs a spread of blinding poison globs, runs from those who come close.
+    Huge Mutant            The Mutant grown huge. Swings hard, and every few seconds a blow that carries its disease. Needs a wide spot.
+
+THREE MORE BOSSES (for an adventure map's info_ms_boss; no map has them yet)
+    Cyclopus               A one-eyed giant with a blade. Phase 1: a smash at whoever is in front of it and a sweep all round it, each after its guard
+                           goes up. Under 66 percent: a leap at you that throws everyone near where it lands. Under 33 percent: calls two Crawler
+                           Mutants and a Stealth Mutant (five alive at most), and everything comes sooner.
+    Insane Cancer          A bloated mass on two legs. Phase 1: a slam all round it, and spore sacks that leave poison where they burst. Under
+                           66 percent: clouds of poison at the feet of up to three players. Under 33 percent: bursts with poison and sheds Leaper
+                           Mutants (four alive at most), and everything comes sooner.
+    Tube Queen Mutant      The mother of the tubes, huge (500 units wide, 560 tall: a big arena), and she does not walk. Phase 1: slams an
+                           arm down in front of her or to the side her target is on, hurting and throwing everyone near where it lands, and
+                           throws out Tube Mutants of any kind from her sack (three alive at most; they die with her). Under 66 percent:
+                           her sack swells, and every 30 seconds she raises her arms and lobs a glob of blinding poison at every player
+                           within 1,500 units each second for 8 seconds. Under 33 percent: everything comes sooner.
 
 Numbers that stand in the middle of a script and so are not in the table: the Stealth Mutant's fire does 22, the Toxic one's spore 18.
 
@@ -69,7 +116,7 @@ Rolled gear comes from bosses and the strike's chest there. On roleplay maps eve
 in 10%, and rolled gear now and then (MSRoll_PickDrop in msscript\src\character\rolls.cpp). Credits, fuel, grenades and health items lie in the body: search
 it with the use key. In the other game modes a kill leaves nothing.
 
-RACE. Monsters of one race leave each other alone. All twelve mutants are demon.
+RACE. Monsters of one race leave each other alone. All the mutants are demon, and so is the Tube Queen Mutant.
 
 
 3. WHERE THE MUTANTS COME FROM
@@ -91,67 +138,277 @@ Monsters and bots fight each other, and so do monsters and turrets.
 
 BODY. The script is msscript/scripts/monsters/<script>.script. XP is what a kill is worth with one player on the server.
 
-Name                                script   health  XP set     XP     credits    kind    race  wide  tall
---------------------  --------------------  -------  ------  -----  ----------  ------  ------  ----  ----
-Robot Grunt                       skeleton       90      22    138    0 or 2-6  fodder  undead    32    80
-Crawler Drone                     giantrat       28       8     48           -  fodder  vermin    32    28
-Spider Mech                         spider      450     120    726           -   tough  spider    56    64
-Flying Drone                           bat       40      10     66           -  fodder  vermin    16    16
-Mutant                              zombie  650-800     140    846       15-40   tough  undead    34    88
-Stealth Mutant              stealth_mutant      480     130    786       10-40   tough   demon    32    68
-Toxic Stealth Mutant  stealth_mutant_toxic      900     260   1566       10-40   tough   demon    32    68
-Crawler Mutant              crawler_mutant      320      70    426       10-20   tough   demon    32    48
-Toxic Crawler Mutant  crawler_mutant_toxic      560     140    846       10-20   tough   demon    32    48
-Leaper Mutant                leaper_mutant       90      40    246           -  fodder   demon    20    50
-Shambler Mutant            shambler_mutant      650     180   1086           -   tough   demon    32    96
-Burner Mutant                burner_mutant      300      70    426           -   tough   demon    32    48
-Revenant Mutant            revenant_mutant      500     160    966  0 or 20-40   tough   demon    50   100
-Brute Mutant                  brute_mutant     1200     450   2706           -   tough   demon    96    72
-Toxic Brute Mutant      brute_mutant_toxic     1400     500   3006           -   tough   demon    96    72
-Acid Ravager Mutant    ravager_mutant_acid      900     300   1806           -   tough   demon    72    64
-Alpha Ravager Mutant  ravager_mutant_alpha     1200     400   2406           -   tough   demon    72    64
-Excavator                        boss_mech     9000     300  14448     150-250    boss  undead    72   200
+Name                                              script     health  XP set     XP     credits    kind    race  wide  tall
+---------------------------  ---------------------------  ---------  ------  -----  ----------  ------  ------  ----  ----
+Robot Grunt                                     skeleton         90      22    138    0 or 2-6  fodder  undead    32    80
+Crawler Drone                                   giantrat         28       8     48           -  fodder  vermin    32    28
+Spider Mech                                       spider        450     120    726           -   tough  spider    56    64
+Flying Drone                                         bat         40      10     66           -  fodder  vermin    16    16
+Mutant                                            zombie    650-800     140    846       15-40   tough  undead    34    88
+Stealth Mutant                            stealth_mutant        480     130    786       10-40   tough   demon    32    68
+Toxic Stealth Mutant                stealth_mutant_toxic        900     260   1566       10-40   tough   demon    32    68
+Crawler Mutant                            crawler_mutant        320      70    426       10-20   tough   demon    32    48
+Toxic Crawler Mutant                crawler_mutant_toxic        560     140    846       10-20   tough   demon    32    48
+Leaper Mutant                              leaper_mutant         90      40    246           -  fodder   demon    20    50
+Shambler Mutant                          shambler_mutant        650     180   1086           -   tough   demon    32    96
+Burner Mutant                              burner_mutant        300      70    426           -   tough   demon    32    48
+Revenant Mutant                          revenant_mutant        500     160    966  0 or 20-40   tough   demon    50   100
+Brute Mutant                                brute_mutant       1200     450   2706           -   tough   demon    96    72
+Toxic Brute Mutant                    brute_mutant_toxic       1400     500   3006           -   tough   demon    96    72
+Acid Ravager Mutant                  ravager_mutant_acid        900     300   1806           -   tough   demon    72    64
+Alpha Ravager Mutant                ravager_mutant_alpha       1200     400   2406           -   tough   demon    72    64
+Ant Mutant                                    ant_mutant        120      35    216           -  fodder   demon    32    16
+Toxic Ant Mutant                        ant_mutant_toxic        210      70    426           -   tough   demon    32    16
+Acid Ant Mutant                          ant_mutant_acid        190      65    396           -  fodder   demon    32    16
+Alpha Ant Mutant                        ant_mutant_alpha        260      90    546           -   tough   demon    32    16
+Soldier Ant Mutant                    soldier_ant_mutant        260      70    426           -   tough   demon    32    16
+Toxic Soldier Ant Mutant        soldier_ant_mutant_toxic        460     140    846           -   tough   demon    32    16
+Acid Soldier Ant Mutant          soldier_ant_mutant_acid        420     135    816           -   tough   demon    32    16
+Alpha Soldier Ant Mutant        soldier_ant_mutant_alpha        570     180   1086           -   tough   demon    32    16
+Beak Mutant                                  beak_mutant        280      90    546           -   tough   demon    32    32
+Toxic Beak Mutant                      beak_mutant_toxic        490     180   1086           -   tough   demon    32    32
+Acid Beak Mutant                        beak_mutant_acid        450     170   1026           -   tough   demon    32    32
+Alpha Beak Mutant                      beak_mutant_alpha        620     235   1416           -   tough   demon    32    32
+Chumtoad Mutant                          chumtoad_mutant         60      25    156           -  fodder   demon    20     8
+Toxic Chumtoad Mutant              chumtoad_mutant_toxic        100      50    306           -  fodder   demon    20     8
+Acid Chumtoad Mutant                chumtoad_mutant_acid        100      50    306           -  fodder   demon    20     8
+Alpha Chumtoad Mutant              chumtoad_mutant_alpha        130      65    396           -  fodder   demon    20     8
+Demonwing Mutant                        demonwing_mutant        160      45    276           -  fodder   demon    24    24
+Toxic Demonwing Mutant            demonwing_mutant_toxic        280      90    546           -   tough   demon    24    24
+Acid Demonwing Mutant              demonwing_mutant_acid        260      85    516           -   tough   demon    24    24
+Alpha Demonwing Mutant            demonwing_mutant_alpha        350     115    696           -   tough   demon    24    24
+Big Demonwing Mutant                big_demonwing_mutant        300      80    486           -   tough   demon    32    32
+Toxic Big Demonwing Mutant    big_demonwing_mutant_toxic        520     160    966           -   tough   demon    32    32
+Acid Big Demonwing Mutant      big_demonwing_mutant_acid        480     150    906           -   tough   demon    32    32
+Alpha Big Demonwing Mutant    big_demonwing_mutant_alpha        660     210   1266           -   tough   demon    32    32
+Huge Demonwing Mutant              huge_demonwing_mutant        700     220   1326           -   tough   demon    64    64
+Toxic Huge Demonwing Mutant  huge_demonwing_mutant_toxic       1220     440   2646           -   tough   demon    64    64
+Acid Huge Demonwing Mutant    huge_demonwing_mutant_acid       1120     420   2526           -   tough   demon    64    64
+Alpha Huge Demonwing Mutant  huge_demonwing_mutant_alpha       1540     570   3426           -   tough   demon    64    64
+Fire Demonwing Mutant              fire_demonwing_mutant       1100     350   2106           -   tough   demon    72    72
+Toxic Fire Demonwing Mutant  fire_demonwing_mutant_toxic       1920     700   4206           -   tough   demon    72    72
+Acid Fire Demonwing Mutant    fire_demonwing_mutant_acid       1760     665   3996           -   tough   demon    72    72
+Alpha Fire Demonwing Mutant  fire_demonwing_mutant_alpha       2420     910   5466           -   tough   demon    72    72
+Hunter Mutant                              hunter_mutant        420     120    726           -   tough   demon    32    32
+Toxic Hunter Mutant                  hunter_mutant_toxic        740     240   1446           -   tough   demon    32    32
+Acid Hunter Mutant                    hunter_mutant_acid        670     230   1386           -   tough   demon    32    32
+Alpha Hunter Mutant                  hunter_mutant_alpha        920     310   1866           -   tough   demon    32    32
+Horror Mutant                              horror_mutant        380     110    666  0 or 10-30   tough   demon    32    32
+Toxic Horror Mutant                  horror_mutant_toxic        660     220   1326  0 or 10-30   tough   demon    32    32
+Acid Horror Mutant                    horror_mutant_acid        610     210   1266  0 or 10-30   tough   demon    32    32
+Alpha Horror Mutant                  horror_mutant_alpha        840     285   1716  0 or 10-30   tough   demon    32    32
+Ravenous Mutant                          ravenous_mutant        600     160    966           -   tough   demon    32    72
+Toxic Ravenous Mutant              ravenous_mutant_toxic       1050     320   1926           -   tough   demon    32    72
+Acid Ravenous Mutant                ravenous_mutant_acid        960     305   1836           -   tough   demon    32    72
+Alpha Ravenous Mutant              ravenous_mutant_alpha       1320     415   2496           -   tough   demon    32    72
+Ember Ravenous Mutant              ember_ravenous_mutant        700     200   1206           -   tough   demon    32    72
+Toxic Ember Ravenous Mutant  ember_ravenous_mutant_toxic       1220     400   2406           -   tough   demon    32    72
+Acid Ember Ravenous Mutant    ember_ravenous_mutant_acid       1120     380   2286           -   tough   demon    32    72
+Alpha Ember Ravenous Mutant  ember_ravenous_mutant_alpha       1540     520   3126           -   tough   demon    32    72
+Pale Ravenous Mutant                pale_ravenous_mutant        650     180   1086           -   tough   demon    32    72
+Toxic Pale Ravenous Mutant    pale_ravenous_mutant_toxic       1140     360   2166           -   tough   demon    32    72
+Acid Pale Ravenous Mutant      pale_ravenous_mutant_acid       1040     340   2046           -   tough   demon    32    72
+Alpha Pale Ravenous Mutant    pale_ravenous_mutant_alpha       1430     470   2826           -   tough   demon    32    72
+Skeleton Mutant                          skeleton_mutant        450     130    786   0 or 5-15   tough   demon    32    96
+Toxic Skeleton Mutant              skeleton_mutant_toxic        790     260   1566   0 or 5-15   tough   demon    32    96
+Acid Skeleton Mutant                skeleton_mutant_acid        720     245   1476   0 or 5-15   tough   demon    32    96
+Alpha Skeleton Mutant              skeleton_mutant_alpha        990     340   2046   0 or 5-15   tough   demon    32    96
+Great Shambler Mutant              great_shambler_mutant        900     250   1506           -   tough   demon    50   134
+Toxic Great Shambler Mutant  great_shambler_mutant_toxic       1580     500   3006           -   tough   demon    50   134
+Acid Great Shambler Mutant    great_shambler_mutant_acid       1440     475   2856           -   tough   demon    50   134
+Alpha Great Shambler Mutant  great_shambler_mutant_alpha       1980     650   3906           -   tough   demon    50   134
+Tube Mutant                                  tube_mutant        360     120    726           -   tough   demon    32    64
+Toxic Tube Mutant                      tube_mutant_toxic        630     240   1446           -   tough   demon    32    64
+Acid Tube Mutant                        tube_mutant_acid        580     230   1386           -   tough   demon    32    64
+Alpha Tube Mutant                      tube_mutant_alpha        790     310   1866           -   tough   demon    32    64
+Huge Mutant                                  huge_mutant  1100-1400     320   1926       20-50   tough   demon    50   120
+Toxic Huge Mutant                      huge_mutant_toxic       2190     640   3846       20-50   tough   demon    50   120
+Acid Huge Mutant                        huge_mutant_acid       2000     610   3666       20-50   tough   demon    50   120
+Alpha Huge Mutant                      huge_mutant_alpha       2750     830   4986       20-50   tough   demon    50   120
+Excavator                                      boss_mech       9000     300  14448     150-250    boss  undead    72   200
+Cyclopus                                   boss_cyclopus       8000     280  13488     150-250    boss  undead    72   104
+Insane Cancer                          boss_insanecancer       6000     240  11568     120-200    boss   demon    64    86
+Tube Queen Mutant                         boss_tubequeen       9000     300  14448     150-250    boss   demon   500   560
 
 DAMAGE TAKEN (takedmg). 1 is the full damage, 0.5 half, 2 double, 0 none.
 
-Name                  pierce  slash  blunt  shock  thermal  cryo  poison  holy
---------------------  ------  -----  -----  -----  -------  ----  ------  ----
-Robot Grunt                1      1      1    1.5     0.75     1       0     3
-Crawler Drone              1      1      1    1.5     0.75     1       0     0
-Spider Mech                1      1      1   1.25     0.75     1       0     0
-Flying Drone               1      1      1    1.5     0.75     1       0     0
-Mutant                   0.8   1.25      1      1      1.5     1     0.5     1
-Stealth Mutant           0.7    0.7    0.7    0.7        0  0.88     0.7  0.35
-Toxic Stealth Mutant     0.5    0.5    0.5      1      0.5  0.25       0   0.5
-Crawler Mutant             1      1      1      1      0.5     1       1     1
-Toxic Crawler Mutant       1      1      1      2        1   0.5     0.5     1
-Leaper Mutant              1      1      1      1        1     1       0     2
-Shambler Mutant         0.75   0.75   1.12   0.75     0.75  0.38       0  1.12
-Burner Mutant              1      1      1      1        0     1       1   0.5
-Revenant Mutant         0.65   0.65   0.65   0.65     0.65  0.65       0   1.3
-Brute Mutant            0.75   0.75   0.94   0.75     0.94  0.38       0  1.12
-Toxic Brute Mutant      0.75   0.75   0.94    1.5     0.38  0.75       0  1.12
-Acid Ravager Mutant        1      1      1      2        1     1       0   0.5
-Alpha Ravager Mutant       1      1      1   1.25        0  1.25       0   0.5
-Excavator                  1      1      1   1.25     0.75     1       0     1
+Name                         pierce  slash  blunt  shock  thermal  cryo  poison  holy
+---------------------------  ------  -----  -----  -----  -------  ----  ------  ----
+Robot Grunt                       1      1      1    1.5     0.75     1       0     3
+Crawler Drone                     1      1      1    1.5     0.75     1       0     0
+Spider Mech                       1      1      1   1.25     0.75     1       0     0
+Flying Drone                      1      1      1    1.5     0.75     1       0     0
+Mutant                          0.8   1.25      1      1      1.5     1     0.5     1
+Stealth Mutant                  0.7    0.7    0.7    0.7        0  0.88     0.7  0.35
+Toxic Stealth Mutant            0.5    0.5    0.5      1      0.5  0.25       0   0.5
+Crawler Mutant                    1      1      1      1      0.5     1       1     1
+Toxic Crawler Mutant              1      1      1      2        1   0.5     0.5     1
+Leaper Mutant                     1      1      1      1        1     1       0     2
+Shambler Mutant                0.75   0.75   1.12   0.75     0.75  0.38       0  1.12
+Burner Mutant                     1      1      1      1        0     1       1   0.5
+Revenant Mutant                0.65   0.65   0.65   0.65     0.65  0.65       0   1.3
+Brute Mutant                   0.75   0.75   0.94   0.75     0.94  0.38       0  1.12
+Toxic Brute Mutant             0.75   0.75   0.94    1.5     0.38  0.75       0  1.12
+Acid Ravager Mutant               1      1      1      2        1     1       0   0.5
+Alpha Ravager Mutant              1      1      1   1.25        0  1.25       0   0.5
+Ant Mutant                     1.25      1      1      1        1     1       1     0
+Toxic Ant Mutant               1.25      1      1      1        1     1       0     0
+Acid Ant Mutant                1.25      1      1      1        1     1     0.5     0
+Alpha Ant Mutant               1.25      1      1      1     0.25     1       1     0
+Soldier Ant Mutant             1.25      1      1      1      0.5  1.25       1     0
+Toxic Soldier Ant Mutant       1.25      1      1      1      0.5  1.25       0     0
+Acid Soldier Ant Mutant        1.25      1      1      1      0.5  1.25     0.5     0
+Alpha Soldier Ant Mutant       1.25      1      1      1     0.25  1.25       1     0
+Beak Mutant                       1      1      1      1        1     1       1     0
+Toxic Beak Mutant                 1      1      1      1        1     1       0     0
+Acid Beak Mutant                  1      1      1      1        1     1     0.5     0
+Alpha Beak Mutant                 1      1      1      1     0.25     1       1     0
+Chumtoad Mutant                   1      1      1      1        1     1       1     0
+Toxic Chumtoad Mutant             1      1      1      1        1     1       0     0
+Acid Chumtoad Mutant              1      1      1      1        1     1     0.5     0
+Alpha Chumtoad Mutant             1      1      1      1     0.25     1       1     0
+Demonwing Mutant                  1      1      1      1        1     1       1     0
+Toxic Demonwing Mutant            1      1      1      1        1     1       0     0
+Acid Demonwing Mutant             1      1      1      1        1     1     0.5     0
+Alpha Demonwing Mutant            1      1      1      1     0.25     1       1     0
+Big Demonwing Mutant              1      1      1      1        1     1       1     0
+Toxic Big Demonwing Mutant        1      1      1      1        1     1       0     0
+Acid Big Demonwing Mutant         1      1      1      1        1     1     0.5     0
+Alpha Big Demonwing Mutant        1      1      1      1     0.25     1       1     0
+Huge Demonwing Mutant             1      1      1      1        1     1       1     0
+Toxic Huge Demonwing Mutant       1      1      1      1        1     1       0     0
+Acid Huge Demonwing Mutant        1      1      1      1        1     1     0.5     0
+Alpha Huge Demonwing Mutant       1      1      1      1     0.25     1       1     0
+Fire Demonwing Mutant             1      1      1      1        1     1       1     0
+Toxic Fire Demonwing Mutant       1      1      1      1        1     1       0     0
+Acid Fire Demonwing Mutant        1      1      1      1        1     1     0.5     0
+Alpha Fire Demonwing Mutant       1      1      1      1     0.25     1       1     0
+Hunter Mutant                     1      1      1      1      0.5   0.5     0.5     0
+Toxic Hunter Mutant               1      1      1      1      0.5   0.5       0     0
+Acid Hunter Mutant                1      1      1      1      0.5   0.5     0.5     0
+Alpha Hunter Mutant               1      1      1      1     0.25   0.5     0.5     0
+Horror Mutant                     1      1      1      1        0     2       1     2
+Toxic Horror Mutant               1      1      1      1        0     2       0     2
+Acid Horror Mutant                1      1      1      1        0     2     0.5     2
+Alpha Horror Mutant               1      1      1      1     0.25     2       1     2
+Ravenous Mutant                0.75      1    1.5    0.5        1   0.5       0     2
+Toxic Ravenous Mutant          0.75      1    1.5    0.5        1   0.5       0     2
+Acid Ravenous Mutant           0.75      1    1.5    0.5        1   0.5     0.5     2
+Alpha Ravenous Mutant          0.75      1    1.5    0.5     0.25   0.5       0     2
+Ember Ravenous Mutant          0.75      1    1.5    0.5        0     1       0     2
+Toxic Ember Ravenous Mutant    0.75      1    1.5    0.5        0     1       0     2
+Acid Ember Ravenous Mutant     0.75      1    1.5    0.5        0     1     0.5     2
+Alpha Ember Ravenous Mutant    0.75      1    1.5    0.5     0.25     1       0     2
+Pale Ravenous Mutant           0.75      1    1.5    1.5        1   0.5       0     2
+Toxic Pale Ravenous Mutant     0.75      1    1.5    1.5        1   0.5       0     2
+Acid Pale Ravenous Mutant      0.75      1    1.5    1.5        1   0.5     0.5     2
+Alpha Pale Ravenous Mutant     0.75      1    1.5    1.5     0.25   0.5       0     2
+Skeleton Mutant                   1      1    1.2      1      1.5  0.25       0     3
+Toxic Skeleton Mutant             1      1    1.2      1      1.5  0.25       0     3
+Acid Skeleton Mutant              1      1    1.2      1      1.5  0.25     0.5     3
+Alpha Skeleton Mutant             1      1    1.2      1     0.25  0.25       0     3
+Great Shambler Mutant             1      1      1      1        1     1       1     0
+Toxic Great Shambler Mutant       1      1      1      1        1     1       0     0
+Acid Great Shambler Mutant        1      1      1      1        1     1     0.5     0
+Alpha Great Shambler Mutant       1      1      1      1     0.25     1       1     0
+Tube Mutant                       1      1      1      1      1.5     1       1     0
+Toxic Tube Mutant                 1      1      1      1      1.5     1       0     0
+Acid Tube Mutant                  1      1      1      1      1.5     1     0.5     0
+Alpha Tube Mutant                 1      1      1      1     0.25     1       1     0
+Huge Mutant                       1   1.25      1      1        2  0.25       0     1
+Toxic Huge Mutant                 1   1.25      1      1        2  0.25       0     1
+Acid Huge Mutant                  1   1.25      1      1        2  0.25     0.5     1
+Alpha Huge Mutant                 1   1.25      1      1     0.25  0.25       0     1
+Excavator                         1      1      1   1.25     0.75     1       0     1
+Cyclopus                          1      1      1      1     1.25  0.75     0.5     1
+Insane Cancer                   0.9      1      1      1      1.5  0.75       0     0
+Tube Queen Mutant                 1    0.5      1      1     1.25     1       0     0
 
 WHERE THE MUTANTS TURN UP BY THEMSELVES. The numbers are weights: 12 comes three times as often as 4. 0 is never.
 
-Name                  roleplay maps  other modes  needs a wide spot
---------------------  -------------  -----------  -----------------
-Mutant                            6            0                 no
-Stealth Mutant                    8            8                 no
-Toxic Stealth Mutant              2            2                 no
-Crawler Mutant                   10           10                 no
-Toxic Crawler Mutant              4            4                 no
-Leaper Mutant                    12           12                 no
-Shambler Mutant                   4            4                 no
-Burner Mutant                     0            6                 no
-Revenant Mutant                   0            4                yes
-Brute Mutant                      0            4                yes
-Toxic Brute Mutant                0            2                yes
-Acid Ravager Mutant               0            2                yes
-Alpha Ravager Mutant              0            1                yes
+Name                         roleplay maps  other modes  needs a wide spot
+---------------------------  -------------  -----------  -----------------
+Mutant                                  60            0                 no
+Stealth Mutant                          80           80                 no
+Toxic Stealth Mutant                    20           20                 no
+Crawler Mutant                         100          100                 no
+Toxic Crawler Mutant                    40           40                 no
+Leaper Mutant                          120          120                 no
+Shambler Mutant                         40           40                 no
+Burner Mutant                            0           60                 no
+Revenant Mutant                          0           40                yes
+Brute Mutant                             0           40                yes
+Toxic Brute Mutant                       0           20                yes
+Acid Ravager Mutant                      0           20                yes
+Alpha Ravager Mutant                     0           10                yes
+Ant Mutant                              16           16                 no
+Toxic Ant Mutant                         5            5                 no
+Acid Ant Mutant                          3            3                 no
+Alpha Ant Mutant                         2            2                 no
+Soldier Ant Mutant                      10           10                 no
+Toxic Soldier Ant Mutant                 3            3                 no
+Acid Soldier Ant Mutant                  2            2                 no
+Alpha Soldier Ant Mutant                 1            1                 no
+Beak Mutant                             10           10                 no
+Toxic Beak Mutant                        3            3                 no
+Acid Beak Mutant                         2            2                 no
+Alpha Beak Mutant                        1            1                 no
+Chumtoad Mutant                         12           12                 no
+Toxic Chumtoad Mutant                    4            4                 no
+Acid Chumtoad Mutant                     2            2                 no
+Alpha Chumtoad Mutant                    2            2                 no
+Demonwing Mutant                        10           10                 no
+Toxic Demonwing Mutant                   3            3                 no
+Acid Demonwing Mutant                    2            2                 no
+Alpha Demonwing Mutant                   1            1                 no
+Big Demonwing Mutant                     8            8                 no
+Toxic Big Demonwing Mutant               3            3                 no
+Acid Big Demonwing Mutant                2            2                 no
+Alpha Big Demonwing Mutant               1            1                 no
+Huge Demonwing Mutant                    3            3                yes
+Toxic Huge Demonwing Mutant              1            1                yes
+Acid Huge Demonwing Mutant               1            1                yes
+Alpha Huge Demonwing Mutant              1            1                yes
+Fire Demonwing Mutant                    2            2                yes
+Toxic Fire Demonwing Mutant              1            1                yes
+Acid Fire Demonwing Mutant               1            1                yes
+Alpha Fire Demonwing Mutant              1            1                yes
+Hunter Mutant                            8            8                 no
+Toxic Hunter Mutant                      3            3                 no
+Acid Hunter Mutant                       2            2                 no
+Alpha Hunter Mutant                      1            1                 no
+Horror Mutant                            6            6                 no
+Toxic Horror Mutant                      2            2                 no
+Acid Horror Mutant                       1            1                 no
+Alpha Horror Mutant                      1            1                 no
+Ravenous Mutant                          6            6                 no
+Toxic Ravenous Mutant                    2            2                 no
+Acid Ravenous Mutant                     1            1                 no
+Alpha Ravenous Mutant                    1            1                 no
+Ember Ravenous Mutant                    4            4                 no
+Toxic Ember Ravenous Mutant              1            1                 no
+Acid Ember Ravenous Mutant               1            1                 no
+Alpha Ember Ravenous Mutant              1            1                 no
+Pale Ravenous Mutant                     4            4                 no
+Toxic Pale Ravenous Mutant               1            1                 no
+Acid Pale Ravenous Mutant                1            1                 no
+Alpha Pale Ravenous Mutant               1            1                 no
+Skeleton Mutant                          5            5                yes
+Toxic Skeleton Mutant                    2            2                yes
+Acid Skeleton Mutant                     1            1                yes
+Alpha Skeleton Mutant                    1            1                yes
+Great Shambler Mutant                    4            4                yes
+Toxic Great Shambler Mutant              1            1                yes
+Acid Great Shambler Mutant               1            1                yes
+Alpha Great Shambler Mutant              1            1                yes
+Tube Mutant                              8            8                 no
+Toxic Tube Mutant                        3            3                 no
+Acid Tube Mutant                         2            2                 no
+Alpha Tube Mutant                        1            1                 no
+Huge Mutant                              3            3                yes
+Toxic Huge Mutant                        1            1                yes
+Acid Huge Mutant                         1            1                yes
+Alpha Huge Mutant                        1            1                yes
 
 THE ATTACKS' CONSTANTS, as they are named in the script. DMG and DAMAGE: one hit. DOT: each second or tick. FREQ: seconds between two.
 
@@ -161,8 +418,8 @@ Spider Mech             ATTACK_DAMAGE_LOW/HIGH 7-11   SPIT_FREQ 2.6   SPIT_DAMAG
                         SPIDER_LATCH_FREQ 2.5
 Flying Drone            ATTACK_DAMAGE 6
 Mutant                  ATTACK_DAMAGE 14-22   DISEASE_FREQ 12   DISEASE_DMG 1.5-2.5
-Stealth Mutant          FREQ_FADE 5-20   FREQ_FIREBALL 3-8   FREQ_RELOAD 30   DMG_SWIPE 14-24   FREQ_JUMP 2-5
-Toxic Stealth Mutant    DMG_SWIPE 18-30   FREQ_FADE 5-20   FREQ_FIREBALL 3-8   FREQ_RELOAD 30   FREQ_JUMP 2-5
+Stealth Mutant          FREQ_FIREBALL 3-8   FREQ_RELOAD 30   DMG_SWIPE 14-24   FREQ_JUMP 2-5
+Toxic Stealth Mutant    DMG_SWIPE 18-30   FREQ_FIREBALL 3-8   FREQ_RELOAD 30   FREQ_JUMP 2-5
 Crawler Mutant          DMG_LICK 6-10   DMG_CLAW1 9-16   DMG_CLAW2 9-16
 Toxic Crawler Mutant    DMG_LICK 9-14   DMG_CLAW1 13-22   DMG_CLAW2 13-22   FREQ_BARF 10-20   DOT_BARF 2
 Leaper Mutant           DMG_ATT1 6-10   DMG_CHEW 5-9   FREQ_JUMP 3-5
@@ -175,13 +432,112 @@ Acid Ravager Mutant     FREQ_FIRE_BALL 10   DMG_FIRE_BALL 10   SLASH_DAMAGE 12-2
                         FREQ_BREATH 20-30   FREQ_ACID_BOMB 5-15   DMG_ACID_BOMB 20   DOT_ACID_BOMB 2
 Alpha Ravager Mutant    DOT_DMG 3   DOT_ACID_BOMB 3   FREQ_FIRE_BALL 10   DMG_FIRE_BALL 10   SLASH_DAMAGE 12-20   SMASH_DAMAGE 24
                         FREQ_ERRUPT 30   FREQ_BREATH 20-30   FREQ_ACID_BOMB 5-15   DMG_ACID_BOMB 20
+Ant Mutant              FREQ_SWITCH_ANIM 5-15   DMG_BITE 5-9
+Toxic Ant Mutant        H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_SWITCH_ANIM 5-15   DMG_BITE 5-9
+Acid Ant Mutant         H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_SWITCH_ANIM 5-15   DMG_BITE 5-9
+Alpha Ant Mutant        H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_SWITCH_ANIM 5-15   DMG_BITE 5-9
+Soldier Ant Mutant      FREQ_SWITCH_ANIM 5-15   FREQ_BREATH 20-40   DMG_BITE 7-12   DOT_FIRE 2
+Toxic Soldier Ant Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_SWITCH_ANIM 5-15   FREQ_BREATH 20-40   DMG_BITE 7-12
+                        DOT_FIRE 2
+Acid Soldier Ant Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_SWITCH_ANIM 5-15   FREQ_BREATH 20-40   DMG_BITE 7-12
+                        DOT_FIRE 2
+Alpha Soldier Ant Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_SWITCH_ANIM 5-15   FREQ_BREATH 20-40   DMG_BITE 7-12   DOT_FIRE 2
+Beak Mutant             DMG_BITE 5-8   FREQ_JUMP 5-8
+Toxic Beak Mutant       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_BITE 5-8   FREQ_JUMP 5-8
+Acid Beak Mutant        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_BITE 5-8   FREQ_JUMP 5-8
+Alpha Beak Mutant       H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_BITE 5-8   FREQ_JUMP 5-8
+Chumtoad Mutant         BLINK_FREQ 5
+Toxic Chumtoad Mutant   H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   BLINK_FREQ 5
+Acid Chumtoad Mutant    H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   BLINK_FREQ 5
+Alpha Chumtoad Mutant   H9V_DOT 3   H9V_DMG_MULTI 1.4   BLINK_FREQ 5
+Demonwing Mutant        FREQ_SPIT_CYCLE 30   DMG_CLAW 6-10   DOT_DMG 2   FREQ_HORROR_BOOST 3-6   DMG_SPIT 6   FREQ_SWITCH_GROUND_MODE 60
+Toxic Demonwing Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_SPIT_CYCLE 30   DMG_CLAW 6-10   DOT_DMG 2
+                        FREQ_HORROR_BOOST 3-6   DMG_SPIT 6   FREQ_SWITCH_GROUND_MODE 60
+Acid Demonwing Mutant   H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_SPIT_CYCLE 30   DMG_CLAW 6-10   DOT_DMG 2
+                        FREQ_HORROR_BOOST 3-6   DMG_SPIT 6   FREQ_SWITCH_GROUND_MODE 60
+Alpha Demonwing Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_SPIT_CYCLE 30   DMG_CLAW 6-10   DOT_DMG 2   FREQ_HORROR_BOOST 3-6
+                        DMG_SPIT 6   FREQ_SWITCH_GROUND_MODE 60
+Big Demonwing Mutant    DMG_CLAW 10-16   DMG_SPIT 9   FREQ_SPIT_CYCLE 30   DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Toxic Big Demonwing Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_CLAW 10-16   DMG_SPIT 9   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Acid Big Demonwing Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_CLAW 10-16   DMG_SPIT 9   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Alpha Big Demonwing Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_CLAW 10-16   DMG_SPIT 9   FREQ_SPIT_CYCLE 30   DOT_DMG 2
+                        FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Huge Demonwing Mutant   DMG_CLAW 16-24   DMG_SPIT 14   FREQ_SPIT_CYCLE 30   DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Toxic Huge Demonwing Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_CLAW 16-24   DMG_SPIT 14   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Acid Huge Demonwing Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_CLAW 16-24   DMG_SPIT 14   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Alpha Huge Demonwing Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_CLAW 16-24   DMG_SPIT 14   FREQ_SPIT_CYCLE 30   DOT_DMG 2
+                        FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Fire Demonwing Mutant   DMG_CLAW 20-30   DMG_SPIT 18   FREQ_SPIT_CYCLE 30   DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Toxic Fire Demonwing Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_CLAW 20-30   DMG_SPIT 18   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Acid Fire Demonwing Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_CLAW 20-30   DMG_SPIT 18   FREQ_SPIT_CYCLE 30
+                        DOT_DMG 2   FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Alpha Fire Demonwing Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_CLAW 20-30   DMG_SPIT 18   FREQ_SPIT_CYCLE 30   DOT_DMG 2
+                        FREQ_HORROR_BOOST 3-6   FREQ_SWITCH_GROUND_MODE 60
+Hunter Mutant           FREQ_SPITWAD 10-20   DMG_SWIPE 12-20   DMG_SPITWAD 8
+Toxic Hunter Mutant     H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_SPITWAD 10-20   DMG_SWIPE 12-20   DMG_SPITWAD 8
+Acid Hunter Mutant      H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_SPITWAD 10-20   DMG_SWIPE 12-20   DMG_SPITWAD 8
+Alpha Hunter Mutant     H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_SPITWAD 10-20   DMG_SWIPE 12-20   DMG_SPITWAD 8
+Horror Mutant           DMG_PROJECTILE 14   DUR_DOT 5   DMG_DOT 2   DMG_BLAST 20   FREQ_HORROR_BOOST 5-10   DMG_BITE 12
+Toxic Horror Mutant     H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_PROJECTILE 14   DUR_DOT 5   DMG_DOT 2   DMG_BLAST 20
+                        FREQ_HORROR_BOOST 5-10   DMG_BITE 12
+Acid Horror Mutant      H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_PROJECTILE 14   DUR_DOT 5   DMG_DOT 2   DMG_BLAST 20
+                        FREQ_HORROR_BOOST 5-10   DMG_BITE 12
+Alpha Horror Mutant     H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_PROJECTILE 14   DUR_DOT 5   DMG_DOT 2   DMG_BLAST 20   FREQ_HORROR_BOOST 5-10
+                        DMG_BITE 12
+Ravenous Mutant         FREQ_PROJECTILE 5-10   DMG_PROJECTILE 14   FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Toxic Ravenous Mutant   H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 14
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Acid Ravenous Mutant    H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 14
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Alpha Ravenous Mutant   H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 14   FREQ_STANCE_CHANGE 20-40
+                        DMG_CLAW 14-22
+Ember Ravenous Mutant   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 16   FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Toxic Ember Ravenous Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 16
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Acid Ember Ravenous Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 16
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Alpha Ember Ravenous Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 16   FREQ_STANCE_CHANGE 20-40
+                        DMG_CLAW 14-22
+Pale Ravenous Mutant    FREQ_PROJECTILE 5-10   DMG_PROJECTILE 12   FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Toxic Pale Ravenous Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 12
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Acid Pale Ravenous Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 12
+                        FREQ_STANCE_CHANGE 20-40   DMG_CLAW 14-22
+Alpha Pale Ravenous Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_PROJECTILE 5-10   DMG_PROJECTILE 12   FREQ_STANCE_CHANGE 20-40
+                        DMG_CLAW 14-22
+Skeleton Mutant         ATTACK_DAMAGE_LOW/HIGH 12-20
+Toxic Skeleton Mutant   H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   ATTACK_DAMAGE_LOW/HIGH 12-20
+Acid Skeleton Mutant    H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   ATTACK_DAMAGE_LOW/HIGH 12-20
+Alpha Skeleton Mutant   H9V_DOT 3   H9V_DMG_MULTI 1.4   ATTACK_DAMAGE_LOW/HIGH 12-20
+Great Shambler Mutant   DMG_SLASH 14-22   DMG_CRUSH 28-40
+Toxic Great Shambler Mutant  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_SLASH 14-22   DMG_CRUSH 28-40
+Acid Great Shambler Mutant  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_SLASH 14-22   DMG_CRUSH 28-40
+Alpha Great Shambler Mutant  H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_SLASH 14-22   DMG_CRUSH 28-40
+Tube Mutant             FREQ_MORTAR 10   DMG_GLOB 16   DOT_GLOB 2   DMG_NEEDLE 12
+Toxic Tube Mutant       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   FREQ_MORTAR 10   DMG_GLOB 16   DOT_GLOB 2   DMG_NEEDLE 12
+Acid Tube Mutant        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   FREQ_MORTAR 10   DMG_GLOB 16   DOT_GLOB 2   DMG_NEEDLE 12
+Alpha Tube Mutant       H9V_DOT 3   H9V_DMG_MULTI 1.4   FREQ_MORTAR 10   DMG_GLOB 16   DOT_GLOB 2   DMG_NEEDLE 12
+Huge Mutant             ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
+Toxic Huge Mutant       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
+Acid Huge Mutant        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
+Alpha Huge Mutant       H9V_DOT 3   H9V_DMG_MULTI 1.4   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Excavator               SWEEP_FREQ 4.5   SWEEP_DMG_LOW/HIGH 5-8   STOMP_FREQ 6   STOMP_DMG 30   ROCKET_FREQ 10   ROCKET_DMG 34
                         CHARGE_FREQ 14   CHARGE_DMG 28   DRONE_FREQ 22
+Cyclopus                SMASH_FREQ 3.5   SMASH_DMG 32   SWEEP_FREQ 6   SWEEP_DMG 22   LEAP_FREQ 11   LEAP_DMG 30   SUMMON_FREQ 25
+Insane Cancer           SLAM_FREQ 4   SLAM_DMG 26   SPORE_FREQ 7   SPORE_DMG 14   CLOUD_FREQ 12   DOT_CLOUD 3   BURST_FREQ 12
+                        BURST_DMG 14   DOT_BURST 2   SUMMON_FREQ 20
+Tube Queen Mutant       SLAM_FREQ 4   SLAM_DMG 30   TUBE_FREQ 18   RAIN_FREQ 30   RAIN_DMG 14
 
 ---- END OF THE TABLE ----
 
 
 5. ADD ONE TO THIS FILE
 -----------------------
-A monster in MSHOST_MONSTERS or MSHOST_MUTANTS (msscript\src\host\world.cpp) is in the tables after --write. Write what it does into section 1 by hand.
+A monster in MSHOST_MONSTERS or MSHOST_MUTANTS (msscript\src\host\world.cpp), or among the bosses monster-table.mjs names, is in the
+tables after --write. Write what it does into section 1 by hand.
 The attack table shows the script's constants with DMG, DOT, DAMAGE or FREQ in their name: name new ones like that.

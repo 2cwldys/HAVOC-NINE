@@ -1,0 +1,12 @@
+// HAVOC 9: the ACID HUNTER MUTANT: the Hunter Mutant (hunter_mutant), tougher; its blows burn with acid, and now and then it throws a ball of acid (monsters/mutant_variant_acid).
+// Its model's skin 2 is its own paint (models/monsters/hunter_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Acid Hunter Mutant"
+	const H9V_HP 670
+	const H9V_EXP 230
+	const H9V_SKIN 2
+}
+
+#include monsters/hunter_mutant
+#include monsters/mutant_variant_acid

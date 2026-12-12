@@ -1,0 +1,601 @@
+// HAVOC 9 adventure: THE INSANE CANCER, a boss for an adventure map's info_ms_boss (monster monsters/boss_insanecancer). A bloated
+// mass of sick flesh on two legs. Model by Thomas von Winkler (msscript/models/monsters/winkler.txt), a player model of The
+// Specialists, raised to stand on its feet by models/monsters/mwords.mjs. It plays TS's sequences; its model has no events, so every blow here is timed.
+// Built on Classic's base_monster_new as the Excavator (boss_mech) is: the base walks it to its target, boss_think below attacks.
+//
+// THE FIGHT, by its health:
+//   Phase 1 (100% to 66%): the slam (a gurgle and 0.7 s, then its bulk against everyone within 150 units: a blow and a push)
+//     and the spores (a retch and 0.8 s, then 2 spore sacks at its target, 0.35 s apart: 14 a hit, and each leaves a
+//     cloud of poison where it bursts).
+//   Phase 2 (66% to 33%): poison clouds (a hiss and 1 s, then a cloud of poison at up to 3 players' feet, 3 a second for 6 s).
+//   Phase 3 (under 33%): it bursts (a poison blast round it, 200 units, every 12 s) and sheds Leaper Mutants (2 at a time,
+//     4 alive at most, every 20 s); everything comes 35% sooner.
+//   Health: 6000 for one player (or the info_ms_boss health key), 75% more for each other player within 3000 units when it
+//   first sees one. NPC_BOSS_PHASE for the strike's bar, the G_STRIKE_BOSS globals and ext_strike_boss_* as boss_mech's.
+{
+	const BOSS_NAME "the|Insane Cancer"
+	const MONSTER_MODEL msscript/monsters/insanecancer.mdl
+
+	setvar ANIM_IDLE briefcase_idle		// two blends: blending0 128, the middle one (npc_post_spawn)
+	setvar ANIM_WALK walk2
+	setvard ANIM_RUN run2
+	setvard ANIM_DEATH die_back
+	setvard ANIM_ATTACK sidekick
+	const ANIM_GUARD kungfu_block2		// the warning before each attack
+	const ANIM_SLAM sidekick			// the bulk thrown sideways: frame 7 of 31 (33 a second)
+	const ANIM_SPIT grenade				// a throw: frame 15 of 25 (35 a second)
+
+	const BOSS_HP_SOLO 6000
+	const BOSS_HP_PER_PLAYER 0.75
+	const BOSS_SCALE_RANGE 3000
+	const BOSS_MAX_PLAYERS 4
+	const PHASE2_RATIO 0.66
+	const PHASE3_RATIO 0.33
+
+	const BOSS_GAP 1.3
+	const BOSS_FAST 0.65
+	const BOSS_FRAMERATE 0.8
+	const BOSS_MOVESPEED 1.2			// walk2 moves it 65 units/s: x 0.8 x 1.2, about 62
+	const ATTACK_FRAMERATE 0.7
+
+	// THE SLAM: all round it
+	const SLAM_FREQ 4.0
+	const SLAM_WINDUP 0.7
+	const SLAM_BLOW 0.3				// 7 / 33 / 0.7
+	const SLAM_RANGE 150
+	const SLAM_DMG 26
+	const SLAM_PUSH 600
+
+	// THE SPORES: at its target
+	const SPORE_FREQ 7.0
+	const SPORE_WINDUP 0.8
+	const SPORE_COUNT 2
+	const SPORE_GAP 0.35
+	const SPORE_SPEED 700
+	const SPORE_DMG 14
+	const SPORE_RANGE 1600
+	const SPORE_MINRANGE 200
+
+	// THE CLOUDS (phase 2): at the players' feet
+	const CLOUD_FREQ 12.0
+	const CLOUD_WINDUP 1.0
+	const CLOUD_RANGE 1200
+	const CLOUD_MOST 3
+	const DOT_CLOUD 3
+	const CLOUD_TIME 6
+
+	// THE BURST AND THE LEAPERS (phase 3)
+	const BURST_FREQ 12.0
+	const BURST_RADIUS 200
+	const BURST_DMG 14
+	const DOT_BURST 2
+	const SUMMON_SCRIPT monsters/leaper_mutant
+	const SUMMON_FREQ 20.0
+	const SUMMON_MAX 4
+	const LEASH_SCRIPT monsters/boss_mech_leash	// removes them when the boss is removed without dying (a wipe reset)
+	const CLOUD_SCRIPT monsters/summon/npc_poison_cloud2
+	const BURST_SCRIPT monsters/summon/poison_burst
+
+	const SND_GURGLE monsters/zombie1/zo_alert20.wav
+	const SND_RETCH monsters/zombie1/zo_attack2.wav
+	const SND_HISS monsters/spider/spiderhiss.wav
+	const SND_ROAR monsters/zombie1/zo_alert30.wav
+	const SND_SLAM weapons/mortarhit.wav
+	const SND_HIT zombie/claw_strike2.wav
+	const SND_STRUCK1 weapons/cbar_hitbod1.wav
+	const SND_STRUCK2 weapons/cbar_hitbod2.wav
+	const SND_PAIN1 monsters/zombie1/zo_pain1.wav
+	const SND_PAIN2 monsters/zombie1/zo_pain3.wav
+	const SND_DEATH monsters/zombie1/hitground.wav
+	const NPC_BOSS_REGEN_RATE 0
+
+	precache MONSTER_MODEL
+	precache SND_GURGLE
+	precache SND_RETCH
+	precache SND_HISS
+	precache SND_ROAR
+	precache SND_SLAM
+	precache SND_HIT
+	precache SND_STRUCK1
+	precache SND_STRUCK2
+	precache SND_PAIN1
+	precache SND_PAIN2
+	precache SND_DEATH
+
+	setvard NPC_IS_BOSS 1
+	setvard BOSS_PHASE 1
+	setvard NPC_BOSS_PHASE 1
+	setvard BOSS_ACTIVE 0
+	setvard BOSS_DEAD 0
+	setvard NPC_GIVE_EXP 240			// x 48 for a boss (base_monster_shared): about 11500
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0
+	setvard IMMUNE_STUN 100%
+	setvard IMMUNE_VAMPIRE 1
+	setvard NPC_NO_ATTACK 1			// the base never swings: boss_think does the attacks
+	setvard ATTACK_MOVERANGE 300		// it keeps a little off and spits; it closes in when a player comes near
+	setvard ATTACK_RANGE SLAM_RANGE
+	setvard ATTACK_HITRANGE SLAM_RANGE
+	setvard HEAR_RANGE_MAX 3000
+	setvard HEAR_RANGE_PLAYER 3000
+	setvard NPC_SIGHT_RANGE 3000
+	setvard CHASE_RANGE 6000
+	setvard RETALIATE_CHANCE 100%
+	setvard AS_CUSTOM_UNSTUCK 1
+}
+
+{ game_precache
+	precachefile SUMMON_SCRIPT
+	precachefile LEASH_SCRIPT
+	precachefile CLOUD_SCRIPT
+	precachefile BURST_SCRIPT
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name BOSS_NAME
+	setmodel MONSTER_MODEL
+	hp BOSS_HP_SOLO
+	width 64
+	height 86
+	setbbox npcsize
+	race demon						// the mutants' race: the Leapers' ally, the players' enemy
+	roam 0
+	fov 360
+	hearingsensitivity 10
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	gold $rand(120,200)
+
+	takedmg all 1.0
+	takedmg poison 0.0
+	takedmg fire 1.5
+	takedmg cold 0.75
+	takedmg pierce 0.9
+
+	setvard BOSS_NEXT_ACTION 0
+	setvard NEXT_SLAM 0
+	setvard NEXT_SPORES 0
+	setvard NEXT_CLOUDS 0
+	setvard NEXT_BURST 0
+	setvard NEXT_SUMMON 0
+	setvard SUMMON_LIST ''
+	setvard LEASH_ID unset
+	setvarg G_STRIKE_BOSS $get(ent_me,id)
+	setvarg G_STRIKE_BOSS_ACTIVE 0
+	setvarg G_STRIKE_BOSS_PHASE 1
+	setvarg G_STRIKE_BOSS_DEAD 0
+	callevent 1.0 boss_think
+}
+
+{ npc_post_spawn
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+	setprop ent_me blending0 128
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ npc_targetsighted
+	if !BOSS_ACTIVE
+	if !BOSS_DEAD
+	setvard BOSS_ACTIVE 1
+	callevent boss_scale
+	setvarg G_STRIKE_BOSS_ACTIVE 1
+	callexternal all ext_strike_boss_active $get(ent_me,id)
+	messageall y "The Insane Cancer stirs."
+	callevent boss_busy 1.6
+	setmovedest PARAM1 9999
+	callevent boss_warn SND_ROAR
+	callevent 1.4 attack_done
+}
+
+{ boss_scale
+	local L_NEAR $get_tsphere(player,BOSS_SCALE_RANGE)
+	local L_COUNT 1
+	if ( L_NEAR isnot none ) local L_COUNT $get_token_amt(L_NEAR)
+	if ( L_COUNT < 1 ) local L_COUNT 1
+	if ( L_COUNT > BOSS_MAX_PLAYERS ) local L_COUNT BOSS_MAX_PLAYERS
+	local L_HP L_COUNT
+	subtract L_HP 1
+	multiply L_HP BOSS_HP_PER_PLAYER
+	add L_HP 1
+	multiply L_HP $get(ent_me,maxhp)
+	hp L_HP
+	setvard BOSS_PLAYERS L_COUNT
+	dbg boss_insanecancer: scaled for L_COUNT players, hp L_HP
+}
+
+{ boss_think
+	callevent 0.2 boss_think
+	if $get(ent_me,isalive)
+	if ( LEASH_ID isnot unset ) callexternal LEASH_ID leash_beat
+	if ( NPCATK_TARGET equals unset ) callevent boss_find_player
+	if BOSS_ACTIVE
+	callevent boss_check_phase
+	if !BOSS_BUSY
+	if game.time > BOSS_NEXT_ACTION
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	callevent boss_pick_attack
+}
+
+{ boss_find_player
+	setvard FIND_LIST $get_tsphere(player,NPC_SIGHT_RANGE)
+	setvard FIND_BEST none
+	setvard FIND_DIST 99999
+	if FIND_LIST isnot none
+	calleventloop $get_token_amt(FIND_LIST) boss_find_one
+	if FIND_BEST isnot none
+	callevent npcatk_settarget FIND_BEST boss_find_player
+}
+{ boss_find_one
+	local L_ID $get_token(FIND_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_DIST $get(L_ID,range)
+	if L_DIST < FIND_DIST
+	local L_HEAD $get(ent_me,origin)
+	vectoradd L_HEAD (0,0,70)
+	local L_EYES $get(L_ID,origin)
+	vectoradd L_EYES (0,0,28)
+	local L_TRACE $get_traceline(L_HEAD,L_EYES,worldonly)
+	if $dist(L_TRACE,L_EYES) < 8
+	setvard FIND_BEST L_ID
+	setvard FIND_DIST L_DIST
+}
+
+{ boss_check_phase
+	local L_RATIO $get(ent_me,hp)
+	divide L_RATIO $get(ent_me,maxhp)
+	if ( BOSS_PHASE == 2 )
+	{
+		if ( L_RATIO <= PHASE3_RATIO ) callevent boss_enter_phase 3
+	}
+	if ( BOSS_PHASE == 1 )
+	{
+		if ( L_RATIO <= PHASE2_RATIO ) callevent boss_enter_phase 2
+	}
+}
+
+{ boss_enter_phase
+	setvard BOSS_PHASE PARAM1
+	setvard NPC_BOSS_PHASE PARAM1
+	setvarg G_STRIKE_BOSS_PHASE PARAM1
+	callexternal all ext_strike_boss_phase $get(ent_me,id) PARAM1
+	if ( PARAM1 == 2 )
+	{
+		messageall y "Poison seeps from the Insane Cancer."
+		setvard NEXT_CLOUDS game.time
+		add NEXT_CLOUDS 1.0
+	}
+	if ( PARAM1 == 3 )
+	{
+		messageall r "The Insane Cancer is bursting."
+		setvard NEXT_BURST game.time
+		setvard NEXT_SUMMON game.time
+		add NEXT_SUMMON 3.0
+	}
+	dbg boss_insanecancer: phase PARAM1 at hp $get(ent_me,hp) of $get(ent_me,maxhp)
+}
+
+{ boss_wait
+	local L_WAIT PARAM1
+	if ( BOSS_PHASE >= 3 ) multiply L_WAIT BOSS_FAST
+	local L_AT game.time
+	add L_AT L_WAIT
+	return L_AT
+}
+
+{ boss_pick_attack
+	local L_NOW game.time
+	local L_RANGE $get(NPCATK_TARGET,range)
+	local L_SEES $cansee(NPCATK_TARGET)
+	setvard BOSS_PICK none
+	if ( L_RANGE < SLAM_RANGE )
+	{
+		if ( L_NOW > NEXT_SLAM ) setvard BOSS_PICK slam
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 3 )
+		{
+			if ( L_NOW > NEXT_BURST ) setvard BOSS_PICK burst
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 3 )
+		{
+			if ( L_NOW > NEXT_SUMMON ) setvard BOSS_PICK summon
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 2 )
+		{
+			if ( L_NOW > NEXT_CLOUDS )
+			{
+				if ( L_RANGE < CLOUD_RANGE ) setvard BOSS_PICK clouds
+			}
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_NOW > NEXT_SPORES )
+		{
+			if ( L_SEES )
+			{
+				if ( L_RANGE > SPORE_MINRANGE )
+				{
+					if ( L_RANGE < SPORE_RANGE ) setvard BOSS_PICK spores
+				}
+			}
+		}
+	}
+	if BOSS_PICK isnot none
+	dbg boss_insanecancer: phase BOSS_PHASE picks BOSS_PICK at range L_RANGE
+	if ( BOSS_PICK equals slam ) callevent do_slam
+	if ( BOSS_PICK equals burst ) callevent do_burst
+	if ( BOSS_PICK equals summon ) callevent do_summon
+	if ( BOSS_PICK equals clouds ) callevent do_clouds
+	if ( BOSS_PICK equals spores ) callevent do_spores
+}
+
+{ boss_busy
+	setvard BOSS_BUSY 1
+	setvard NPC_NO_MOVE 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING PARAM1
+	setvard BOSS_BUSY_UNTIL game.time
+	add BOSS_BUSY_UNTIL PARAM1
+	add BOSS_BUSY_UNTIL 3.0
+}
+
+{ attack_done
+	setvard BOSS_BUSY 0
+	setvard NPC_NO_MOVE 0
+	setvard DOING_SLAM 0
+	setvard SPITTING 0
+	playanim break
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+	setvard BOSS_NEXT_ACTION $func(boss_wait,BOSS_GAP)
+	if NPCATK_TARGET isnot unset
+	setmovedest NPCATK_TARGET ATTACK_MOVERANGE
+}
+
+{
+	repeatdelay 1.0
+	if BOSS_BUSY
+	if game.time > BOSS_BUSY_UNTIL
+	dbg boss_insanecancer: an attack did not finish, freed
+	callevent attack_done
+}
+
+{ boss_warn
+	playanim critical ANIM_GUARD
+	setanim.framerate 0.6
+	playsound 2 10 PARAM1
+}
+
+{ boss_push
+	local L_YAW $angles($get(ent_me,origin),$get(PARAM1,origin))
+	addvelocity PARAM1 $relvel($vec(0,L_YAW,0),$vec(0,PARAM2,240))
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE SLAM: its bulk against everyone near
+{ do_slam
+	setvard NEXT_SLAM $func(boss_wait,SLAM_FREQ)
+	local L_TIME SLAM_WINDUP
+	add L_TIME SLAM_BLOW
+	add L_TIME 0.9
+	callevent boss_busy L_TIME
+	setvard DOING_SLAM 1
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_GURGLE
+	callevent SLAM_WINDUP slam_swing
+}
+
+{ slam_swing
+	if DOING_SLAM
+	if $get(ent_me,isalive)
+	playanim critical ANIM_SLAM
+	setanim.framerate ATTACK_FRAMERATE
+	callevent SLAM_BLOW slam_hit
+}
+
+{ slam_hit
+	if DOING_SLAM
+	if $get(ent_me,isalive)
+	playsound 0 10 SND_SLAM
+	effect screenshake $get(ent_me,origin) 6 90 0.6 400
+	setvard HIT_LIST $get_tsphere(player,SLAM_RANGE)
+	if ( HIT_LIST isnot none ) calleventloop $get_token_amt(HIT_LIST) slam_hit_one
+	callevent 0.9 attack_done
+}
+
+{ slam_hit_one
+	local L_ID $get_token(HIT_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct SLAM_DMG 100% ent_me blunt
+	playsound 0 10 SND_HIT
+	callevent boss_push L_ID SLAM_PUSH
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE SPORES: a retch, then spore sacks at its target (items/proj_spore: the Toxic Stealth Mutant's)
+{ do_spores
+	setvard NEXT_SPORES $func(boss_wait,SPORE_FREQ)
+	local L_TIME SPORE_COUNT
+	multiply L_TIME SPORE_GAP
+	add L_TIME SPORE_WINDUP
+	callevent boss_busy L_TIME
+	setvard SPITTING 1
+	setvard SPORES_LEFT SPORE_COUNT
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_RETCH
+	callevent SPORE_WINDUP spore_fire
+}
+
+{ spore_fire
+	if SPITTING
+	if $get(ent_me,isalive)
+	if ( $get(NPCATK_TARGET,isalive) )
+	{
+		setmovedest NPCATK_TARGET 9999
+		playanim critical ANIM_SPIT
+		setanim.framerate 1.5
+		tossprojectile NPCATK_TARGET SPORE_SPEED SPORE_DMG 2 proj_spore $vec(0,40,60)
+		playsound 1 10 SND_RETCH
+	}
+	subtract SPORES_LEFT 1
+	if ( SPORES_LEFT > 0 ) callevent SPORE_GAP spore_fire
+	else callevent 0.6 attack_done
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE CLOUDS (phase 2): poison at the feet of up to CLOUD_MOST players
+{ do_clouds
+	setvard NEXT_CLOUDS $func(boss_wait,CLOUD_FREQ)
+	callevent boss_busy 2.0
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_HISS
+	callevent CLOUD_WINDUP clouds_spawn
+}
+
+{ clouds_spawn
+	if $get(ent_me,isalive)
+	setvard CLOUDS_MADE 0
+	setvard CLOUD_LIST $get_tsphere(player,CLOUD_RANGE)
+	if ( CLOUD_LIST isnot none ) calleventloop $get_token_amt(CLOUD_LIST) cloud_one
+	callevent 0.8 attack_done
+}
+
+{ cloud_one
+	if CLOUDS_MADE < CLOUD_MOST
+	local L_ID $get_token(CLOUD_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	createnpc CLOUD_SCRIPT $get(L_ID,origin) $get(ent_me,id) DOT_CLOUD CLOUD_TIME 1
+	add CLOUDS_MADE 1
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE BURST (phase 3): a blast of poison round it (monsters/summon/poison_burst: the Toxic Stealth Mutant's)
+{ do_burst
+	setvard NEXT_BURST $func(boss_wait,BURST_FREQ)
+	callevent boss_busy 1.8
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_GURGLE
+	callevent 0.8 burst_go
+}
+
+{ burst_go
+	if $get(ent_me,isalive)
+	createnpc BURST_SCRIPT $get(ent_me,origin) $get(ent_me,id) BURST_RADIUS 1 BURST_DMG DOT_BURST
+	effect screenshake $get(ent_me,origin) 8 90 0.8 600
+	callevent 0.8 attack_done
+}
+
+// THE LEAPERS (phase 3): two Leaper Mutants torn off its body, SUMMON_MAX alive at most
+{ do_summon
+	setvard NEXT_SUMMON game.time
+	add NEXT_SUMMON SUMMON_FREQ
+	callevent boss_busy 1.8
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_ROAR
+	callevent 1.0 summon_spawn
+}
+
+{ summon_spawn
+	if $get(ent_me,isalive)
+	setvard SUMMONS_ALIVE 0
+	setvard SUMMON_KEEP ''
+	if ( SUMMON_LIST isnot '' ) calleventloop $get_token_amt(SUMMON_LIST) summon_count_one
+	setvard SUMMON_LIST SUMMON_KEEP
+	calleventloop 2 summon_one
+	callevent 0.8 attack_done
+}
+
+{ summon_count_one
+	local L_ID $get_token(SUMMON_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	add SUMMONS_ALIVE 1
+	token.add SUMMON_KEEP L_ID
+}
+
+// Beside it, left and right; one behind a wall from its middle is skipped
+{ summon_one
+	if SUMMONS_ALIVE < SUMMON_MAX
+	local L_K game.script.iteration
+	local L_YAW game.monster.angles.yaw
+	add L_YAW 90
+	local L_TURN L_K
+	multiply L_TURN 180
+	add L_YAW L_TURN
+	local L_ME $get(ent_me,origin)
+	local L_POS L_ME
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,110,0))
+	vectoradd L_POS z 24
+	local L_MID L_ME
+	vectoradd L_MID (0,0,50)
+	local L_TRACE $get_traceline(L_MID,L_POS,worldonly)
+	if $dist(L_TRACE,L_POS) < 8
+	createnpc SUMMON_SCRIPT L_POS $get(ent_me,id) NPCATK_TARGET
+	local L_ONE $get(ent_lastcreated,id)
+	token.add SUMMON_LIST L_ONE
+	add SUMMONS_ALIVE 1
+	if ( LEASH_ID equals unset )
+	{
+		createnpc LEASH_SCRIPT L_ME $get(ent_me,id)
+		setvard LEASH_ID $get(ent_lastcreated,id)
+	}
+	callexternal LEASH_ID leash_add L_ONE
+}
+
+{ npc_stuck
+	if !BOSS_BUSY
+	local L_SIDE 90
+	if ( $rand(0,1) == 1 ) local L_SIDE -90
+	local L_YAW game.monster.angles.yaw
+	add L_YAW L_SIDE
+	local L_POS $get(ent_me,origin)
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,200,0))
+	setmovedest L_POS 32
+	setvard NEXT_SPORES 0
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ game_death
+	setvard BOSS_DEAD 1
+	setvard BOSS_BUSY 1
+	setvard DOING_SLAM 0
+	setvard SPITTING 0
+	setvarg G_STRIKE_BOSS_DEAD 1
+	setvarg G_STRIKE_BOSS_ORIGIN $get(ent_me,origin)
+	callexternal all ext_strike_boss_died $get(ent_me,id) $get(ent_me,origin)
+	messageall y "The Insane Cancer is dead."
+	playsound 2 10 SND_DEATH
+	if ( SUMMON_LIST isnot '' ) calleventloop $get_token_amt(SUMMON_LIST) summon_kill_one
+}
+
+{ summon_kill_one
+	local L_ID $get_token(SUMMON_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct 9999 100% ent_me generic
+}
+
+{ game_struck
+	if ( game.time > NEXT_STRUCK_SOUND )
+	{
+		setvard NEXT_STRUCK_SOUND game.time
+		add NEXT_STRUCK_SOUND 0.4
+		playrandomsound 0 8 SND_STRUCK1 SND_STRUCK2
+	}
+	if game.time > NEXT_PAIN_SOUND
+	setvard NEXT_PAIN_SOUND game.time
+	add NEXT_PAIN_SOUND $randf(4,8)
+	playrandomsound 2 10 SND_PAIN1 SND_PAIN2
+}

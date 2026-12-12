@@ -31,7 +31,12 @@ const MONSTERS = ["monsters/skeleton", "monsters/giantrat", "monsters/spider", "
 MONSTERS.push("monsters/stealth_mutant", "monsters/stealth_mutant_toxic", "monsters/crawler_mutant", "monsters/crawler_mutant_toxic",
   "monsters/leaper_mutant", "monsters/shambler_mutant", "monsters/burner_mutant", "monsters/revenant_mutant",
   "monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha"); // the mutants, in the same default
+// the hive's further mutants, each with its toxic, acid and alpha kinds (src/host/world.cpp, MSHOST_MUTANTS)
+for (const kind of ["ant", "soldier_ant", "beak", "chumtoad", "demonwing", "big_demonwing", "huge_demonwing", "fire_demonwing", "hunter", "horror",
+  "ravenous", "ember_ravenous", "pale_ravenous", "skeleton", "great_shambler", "tube", "huge"])
+  MONSTERS.push(...["", "_toxic", "_acid", "_alpha"].map((v) => `monsters/${kind}_mutant${v}`));
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
+MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
 MONSTERS.push("h9/soldier"); // Apollo RP's soldiers, guards and hunters (src/plugin/guards.cpp)
 MONSTERS.push("h9/faction_soldier"); // and the faction soldiers with no post (guards.cpp, FACTION AI)
 // Chests (src/plugin/chests.cpp), run the same way: their model and sounds; the loot they roll is among ITEMS below
@@ -146,6 +151,8 @@ if (existsSync(monsterModels)) {
   // re-skins of Classic's models (MSRevive/assets), and the robot grunt on the TS merc model's animations (models/NOTICE.txt)
   licences.push(["models/msscript/monsters", ...MSREVIVE]);
   licences.push(["models/msscript/monsters", "TheSpecialists-merc-model-README.txt", join(ROOT, "models/monsters/merc.txt")]);
+  // the Cyclopus and the Insane Cancer, models by Thomas von Winkler
+  licences.push(["models/msscript/monsters", "winkler-models-NOTICE.txt", join(ROOT, "models/monsters/winkler.txt")]);
 } else console.log("monster models not built: node msscript/models/monsters/build.mjs");
 // The strike's boss (BO task): msscript/models/monsters/boss_mech/build.mjs makes boss_mech.mdl beside itself
 const bossModel = join(ROOT, "models/monsters/boss_mech/boss_mech.mdl");

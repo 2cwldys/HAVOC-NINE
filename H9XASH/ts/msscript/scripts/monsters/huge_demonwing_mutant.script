@@ -1,0 +1,18 @@
+// HAVOC 9: the HUGE DEMONWING MUTANT: a large one, slow to kill, with heavy claws; it spits poison as the small one does.
+// The Demonwing Mutant's script with its own constants (they stand before the #include, so they win).
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+#scope server
+{
+	const MONSTER_NAME "a|Huge Demonwing Mutant"
+	const MONSTER_HP 700 //was 3000
+	const MONSTER_EXP 220 //was 600
+	const MONSTER_MODEL msscript/monsters/huge_demonwing_mutant.mdl
+	const MONSTER_SCALE 1.0
+	const DW_WIDTH 64
+	const DW_HEIGHT 64
+	const ANIM_IDLE_HOVER Hover_slow
+	const DMG_CLAW $rand(16,24) //was 200
+	const DMG_SPIT 14 //was 50
+}
+
+#include monsters/demonwing_mutant

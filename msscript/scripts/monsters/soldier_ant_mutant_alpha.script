@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA SOLDIER ANT MUTANT: the Soldier Ant Mutant (soldier_ant_mutant), the strongest of its kind: far tougher, its blows 40% harder and burning with fire and acid by turns (monsters/mutant_variant_alpha).
+// Its model's skin 3 is its own paint (models/monsters/soldier_ant_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Alpha Soldier Ant Mutant"
+	const H9V_HP 570
+	const H9V_EXP 180
+	const H9V_SKIN 3
+}
+
+#include monsters/soldier_ant_mutant
+#include monsters/mutant_variant_alpha

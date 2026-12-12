@@ -1,0 +1,624 @@
+// HAVOC 9 adventure: THE TUBE QUEEN MUTANT, a boss for an adventure map's info_ms_boss (monster monsters/boss_tubequeen). The
+// mother of the hive's tubes: a huge thing that does not walk, with a sack of eggs on her belly and two long arms. Classic's
+// oodle-beak hivemother (hunderswamp/tubequeen, MSRevive/MSCScripts a1dbaff3) and its model (MSRevive/assets, GPLv3), painted
+// for the hive and her neck raised by models/monsters/boss_tubequeen.mjs, on the boss pattern of the Cyclopus
+// (boss_cyclopus): base_monster_new, with boss_think choosing her attacks. Her blows are timed by her model's events, as
+// Classic's were.
+//
+// THE FIGHT, by her health:
+//   Phase 1 (100% to 66%): the slam (an arm raised and brought down: in front of her, or to her left or right, by where her
+//     target stands; it hurts and throws everyone within SLAM_RADIUS of where the hand lands) and the tubes (she grabs one
+//     from her sack and throws it out: a Tube Mutant of any kind, the plain one or its toxic, acid or alpha one; TUBE_MAX
+//     alive at most; they die with her).
+//   Phase 2 (66% to 33%): her sack swells (skin 1) and the glob rain begins (she raises her arms and for RAIN_TIME seconds
+//     lobs a glob of blinding poison at everyone within RAIN_RANGE each second).
+//   Phase 3 (under 33%): her sack about to burst (skin 2), and everything comes 35% sooner.
+//   Health: 9000 for one player (or the info_ms_boss health key), 75% more for each other player within 3000 units when she
+//   first sees one. NPC_BOSS_PHASE for the strike's bar, the G_STRIKE_BOSS globals and ext_strike_boss_* as boss_mech's.
+// Classic's numbers: "was X".
+{
+	const BOSS_NAME "the|Tube Queen Mutant"
+	const MONSTER_MODEL msscript/monsters/boss_tubequeen.mdl
+
+	setvar ANIM_IDLE idle1
+	setvar ANIM_WALK idle1
+	setvard ANIM_RUN idle1
+	setvard ANIM_DEATH death
+	setvard ANIM_ATTACK clawattack
+	const ANIM_SLAM_FORWARD clawattack //frame_attack_forward_start, frame_attack_forward_land
+	const ANIM_SLAM_LEFT clawattackleft //frame_attack_left_start, frame_attack_left_land
+	const ANIM_SLAM_RIGHT clawattackright //frame_attack_right_start, frame_attack_right_land
+	const ANIM_GRAB grabtube //frame_sack_start, frame_sack_grab, frame_sack_throw
+	const ANIM_SPELL_START spell_start //frame_spell_start, frame_spell_ready
+	const ANIM_SPELL_LOOP spell_loop
+	const ANIM_HURT bellyinspect
+	const ANIM_ROAR flinchviolent
+
+	const BOSS_HP_SOLO 9000 //was 30000
+	const BOSS_HP_PER_PLAYER 0.75
+	const BOSS_SCALE_RANGE 3000
+	const BOSS_MAX_PLAYERS 4
+	const PHASE2_RATIO 0.66
+	const PHASE3_RATIO 0.33
+	const BOSS_GAP 1.0
+	const BOSS_FAST 0.65
+	const BOSS_WIDTH 500 //was 600
+	const BOSS_HEIGHT 560 //was 600
+
+	// THE SLAM
+	const SLAM_FREQ 4.0 //was 3-5
+	const SLAM_SIDE 35 //degrees each side of where she faces: past this the left or the right arm
+	const SLAM_SIDE_NEG -35
+	const SLAM_REACH 900 //her target must be this near
+	const SLAM_RADIUS 320 //was 512 forward, 384 to the sides
+	const SLAM_DMG 30 //was 800
+	const SLAM_PUSH 650 //was 1000 and a stun of 5 seconds
+	const ATTACH_RHAND 1
+	const ATTACH_LHAND 2
+
+	// THE TUBES
+	const TUBE_FREQ 18.0 //was 20 after each throw, 60 after the third
+	const TUBE_MAX 3
+	const TUBE_1 monsters/tube_mutant
+	const TUBE_2 monsters/tube_mutant_toxic
+	const TUBE_3 monsters/tube_mutant_acid
+	const TUBE_4 monsters/tube_mutant_alpha
+	const LEASH_SCRIPT monsters/boss_mech_leash //removes them when the boss is removed without dying (a wipe reset)
+
+	// THE GLOB RAIN (phase 2): Classic's globe of slime, made by her own throws
+	const RAIN_FREQ 30.0 //was 60-100
+	const RAIN_TIME 8.0 //was 12
+	const RAIN_RANGE 1500 //was 1200
+	const RAIN_SPEED 700
+	const RAIN_DMG 14 //was 300
+	setvard GLOB_EFFECT_TYPE effects/dot_poison_blind //what each glob leaves (proj_glob)
+	setvard GLOB_EFFECT_DOT 2 //was 100
+	setvard GLOB_EFFECT_DUR 4.0
+
+	const SND_RAWR monsters/tubequeen/tq_lavascream.wav
+	const SND_SMALLFLINCH1 monsters/tubequeen/tq_smallflinch.wav
+	const SND_SMALLFLINCH2 monsters/tubequeen/tq_smallflinch2.wav
+	const SND_STRUCK1 monsters/tube/TubeCritter_Hit1.wav
+	const SND_STRUCK2 monsters/tube/TuberCritter_Hit2.wav
+	const SND_STRUCK3 monsters/tube/TubeCritter_Hit3.wav
+	const SND_IDLE1 monsters/tubequeen/tq_idle1.wav
+	const SND_IDLE2 monsters/tubequeen/tq_idle1a.wav
+	const SND_IDLE3 monsters/tubequeen/tq_idle2.wav
+	const SND_SWOOP weapons/swinghuge.wav
+	const SND_ATTACK_FORWARD monsters/tubequeen/tq_clawattack.wav
+	const SND_ATTACK_RIGHT monsters/tubequeen/tq_clawattack_right.wav
+	const SND_ATTACK_LEFT monsters/tubequeen/tq_clawattack_left.wav
+	const SND_SPELL1 monsters/tubequeen/tq_mortarfire1.wav
+	const SND_SPELL2 monsters/tubequeen/tq_mortarfire2.wav
+	const SND_SPELL3 monsters/tubequeen/tq_mortarfire3.wav
+	const SND_BELLY monsters/tubequeen/tq_inspectbelly.wav
+	const SND_GRAB1 monsters/tubequeen/tq_grabtube1.wav
+	const SND_GRAB2 monsters/tubequeen/tq_grabtube2.wav
+	const SND_GRAB3 monsters/tubequeen/tq_grabtube3.wav
+	const SND_GLOB monsters/tube/Tube_Shoot.wav
+	const NPC_BOSS_REGEN_RATE 0
+
+	precache MONSTER_MODEL
+	precache SND_RAWR
+	precache SND_SMALLFLINCH1
+	precache SND_SMALLFLINCH2
+	precache SND_STRUCK1
+	precache SND_STRUCK2
+	precache SND_STRUCK3
+	precache SND_IDLE1
+	precache SND_IDLE2
+	precache SND_IDLE3
+	precache SND_SWOOP
+	precache SND_ATTACK_FORWARD
+	precache SND_ATTACK_RIGHT
+	precache SND_ATTACK_LEFT
+	precache SND_SPELL1
+	precache SND_SPELL2
+	precache SND_SPELL3
+	precache SND_BELLY
+	precache SND_GRAB1
+	precache SND_GRAB2
+	precache SND_GRAB3
+	precache SND_GLOB
+
+	setvard NPC_IS_BOSS 1
+	setvard BOSS_PHASE 1
+	setvard NPC_BOSS_PHASE 1
+	setvard BOSS_ACTIVE 0
+	setvard BOSS_DEAD 0
+	setvard NPC_GIVE_EXP 300 //x 48 for a boss (base_monster_shared); was 20000
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0
+	setvard IMMUNE_STUN 100%
+	setvard IMMUNE_VAMPIRE 1
+	setvard NPC_NO_ATTACK 1 //the base never swings: boss_think does the attacks
+	setvard NPC_NO_MOVE 1 //she does not walk
+	setvard ATTACK_MOVERANGE 9999
+	setvard ATTACK_RANGE SLAM_REACH
+	setvard ATTACK_HITRANGE SLAM_REACH
+	setvard HEAR_RANGE_MAX 3000
+	setvard HEAR_RANGE_PLAYER 3000
+	setvard NPC_SIGHT_RANGE 3000
+	setvard CHASE_RANGE 6000
+	setvard RETALIATE_CHANCE 100%
+	setvard AS_CUSTOM_UNSTUCK 1
+	setvard NO_STUCK_CHECKS 1
+}
+
+{ game_precache
+	precachefile TUBE_1
+	precachefile TUBE_2
+	precachefile TUBE_3
+	precachefile TUBE_4
+	precachefile LEASH_SCRIPT
+	precachefile items/proj_glob
+	precachefile effects/sfx_stun_burst
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name BOSS_NAME
+	setmodel MONSTER_MODEL
+	setmodelbody 1 0
+	setprop ent_me skin 0
+	hp BOSS_HP_SOLO
+	width BOSS_WIDTH
+	height BOSS_HEIGHT
+	setbbox npcsize
+	race demon //the tubes she throws are hers
+	roam 0
+	nopush 1
+	fov 360
+	hearingsensitivity 11
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_IDLE
+	gold $rand(150,250)
+
+	setvard BOSS_NEXT_ACTION 0
+	setvard NEXT_SLAM 0
+	setvard NEXT_TUBE 0
+	setvard NEXT_RAIN 0
+	setvard NEXT_IDLE_SOUND 0
+	setvard TUBE_LIST ''
+	setvard LEASH_ID unset
+	setvarg G_STRIKE_BOSS $get(ent_me,id)
+	setvarg G_STRIKE_BOSS_ACTIVE 0
+	setvarg G_STRIKE_BOSS_PHASE 1
+	setvarg G_STRIKE_BOSS_DEAD 0
+	callevent 1.0 boss_think
+}
+
+{ npc_post_spawn
+	roam 0
+	// as Classic's: hard to hurt with blades, easier with fire
+	takedmg all 1.0
+	takedmg slash 0.5 //was 0.25
+	takedmg fire 1.25
+	takedmg poison 0.0
+	takedmg acid 0.5
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ npc_targetsighted
+	if !BOSS_ACTIVE
+	if !BOSS_DEAD
+	callevent boss_wake
+}
+
+{ game_damaged
+	if ( !BOSS_ACTIVE ) callevent boss_wake
+	if ( game.time > NEXT_STRUCK_SOUND )
+	{
+		setvard NEXT_STRUCK_SOUND game.time
+		add NEXT_STRUCK_SOUND 0.4
+		playrandomsound 0 8 SND_STRUCK1 SND_STRUCK2 SND_STRUCK3
+	}
+	if game.time > NEXT_PAIN_SOUND
+	setvard NEXT_PAIN_SOUND game.time
+	add NEXT_PAIN_SOUND $randf(5,9)
+	playrandomsound 2 10 SND_SMALLFLINCH1 SND_SMALLFLINCH2
+}
+
+{ boss_wake
+	if !BOSS_ACTIVE
+	if !BOSS_DEAD
+	setvard BOSS_ACTIVE 1
+	callevent boss_scale
+	setvarg G_STRIKE_BOSS_ACTIVE 1
+	callexternal all ext_strike_boss_active $get(ent_me,id)
+	messageall y "The Tube Queen Mutant wakes."
+	callevent boss_busy 2.5
+	playanim critical ANIM_ROAR
+	playsound 2 10 SND_RAWR
+	effect screenshake $get(ent_me,origin) 12 20 3 1024
+	setvard NEXT_TUBE game.time
+	add NEXT_TUBE 4.0
+	callevent 2.4 attack_done
+}
+
+{ boss_scale
+	local L_NEAR $get_tsphere(player,BOSS_SCALE_RANGE)
+	local L_COUNT 1
+	if ( L_NEAR isnot none ) local L_COUNT $get_token_amt(L_NEAR)
+	if ( L_COUNT < 1 ) local L_COUNT 1
+	if ( L_COUNT > BOSS_MAX_PLAYERS ) local L_COUNT BOSS_MAX_PLAYERS
+	local L_HP L_COUNT
+	subtract L_HP 1
+	multiply L_HP BOSS_HP_PER_PLAYER
+	add L_HP 1
+	multiply L_HP $get(ent_me,maxhp)
+	hp L_HP
+	setvard BOSS_PLAYERS L_COUNT
+	dbg boss_tubequeen: scaled for L_COUNT players, hp L_HP
+}
+
+// The brain: five times a second, the phase, then an attack when none is running and the last one's wait is over
+{ boss_think
+	callevent 0.2 boss_think
+	if $get(ent_me,isalive)
+	if ( LEASH_ID isnot unset ) callexternal LEASH_ID leash_beat
+	if ( NPCATK_TARGET equals unset ) callevent boss_find_player
+	if ( NPCATK_TARGET isnot unset )
+	{
+		if ( !$get(NPCATK_TARGET,isalive) ) callevent boss_find_player
+	}
+	if BOSS_ACTIVE
+	callevent boss_check_phase
+	callevent boss_idle_sound
+	if !BOSS_BUSY
+	if game.time > BOSS_NEXT_ACTION
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	callevent boss_pick_attack
+}
+
+// The nearest living player in sight of her head (as the Cyclopus's)
+{ boss_find_player
+	setvard FIND_LIST $get_tsphere(player,NPC_SIGHT_RANGE)
+	setvard FIND_BEST none
+	setvard FIND_DIST 99999
+	if FIND_LIST isnot none
+	calleventloop $get_token_amt(FIND_LIST) boss_find_one
+	if FIND_BEST isnot none
+	callevent npcatk_settarget FIND_BEST boss_find_player
+}
+{ boss_find_one
+	local L_ID $get_token(FIND_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_DIST $get(L_ID,range)
+	if L_DIST < FIND_DIST
+	local L_HEAD $get(ent_me,origin)
+	vectoradd L_HEAD (0,0,300)
+	local L_EYES $get(L_ID,origin)
+	vectoradd L_EYES (0,0,28)
+	local L_TRACE $get_traceline(L_HEAD,L_EYES,worldonly)
+	if $dist(L_TRACE,L_EYES) < 8
+	setvard FIND_BEST L_ID
+	setvard FIND_DIST L_DIST
+}
+
+{ boss_idle_sound
+	if game.time > NEXT_IDLE_SOUND
+	setvard NEXT_IDLE_SOUND game.time
+	add NEXT_IDLE_SOUND $randf(10.0,20.0)
+	playrandomsound 0 10 SND_IDLE1 SND_IDLE2 SND_IDLE3
+}
+
+{ boss_check_phase
+	local L_RATIO $get(ent_me,hp)
+	divide L_RATIO $get(ent_me,maxhp)
+	if ( BOSS_PHASE == 2 )
+	{
+		if ( L_RATIO <= PHASE3_RATIO ) callevent boss_enter_phase 3
+	}
+	if ( BOSS_PHASE == 1 )
+	{
+		if ( L_RATIO <= PHASE2_RATIO ) callevent boss_enter_phase 2
+	}
+}
+
+// Each new phase: her sack swells (the next skin), she looks at it, and the next throw of a tube comes at once
+{ boss_enter_phase
+	setvard BOSS_PHASE PARAM1
+	setvard NPC_BOSS_PHASE PARAM1
+	setvarg G_STRIKE_BOSS_PHASE PARAM1
+	callexternal all ext_strike_boss_phase $get(ent_me,id) PARAM1
+	local L_SKIN PARAM1
+	subtract L_SKIN 1
+	setprop ent_me skin L_SKIN
+	setvard NEXT_TUBE game.time
+	if ( PARAM1 == 2 )
+	{
+		messageall y "The Tube Queen Mutant's sack swells."
+		setvard NEXT_RAIN game.time
+		add NEXT_RAIN 3.0
+	}
+	if ( PARAM1 == 3 )
+	{
+		messageall r "The Tube Queen Mutant's sack is about to burst."
+	}
+	dbg boss_tubequeen: phase PARAM1 at hp $get(ent_me,hp) of $get(ent_me,maxhp)
+	if !BOSS_BUSY
+	callevent boss_busy 4.5
+	playanim critical ANIM_HURT
+	playsound 0 10 SND_BELLY
+	callevent 4.2 attack_done
+}
+
+{ boss_wait
+	local L_WAIT PARAM1
+	if ( BOSS_PHASE >= 3 ) multiply L_WAIT BOSS_FAST
+	local L_AT game.time
+	add L_AT L_WAIT
+	return L_AT
+}
+
+{ boss_pick_attack
+	local L_NOW game.time
+	local L_RANGE $get(NPCATK_TARGET,range)
+	setvard BOSS_PICK none
+	if ( BOSS_PHASE >= 2 )
+	{
+		if ( L_NOW > NEXT_RAIN ) setvard BOSS_PICK rain
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_NOW > NEXT_TUBE )
+		{
+			callevent tube_count
+			if ( TUBES_ALIVE < TUBE_MAX ) setvard BOSS_PICK tube
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_RANGE < SLAM_REACH )
+		{
+			if ( L_NOW > NEXT_SLAM ) setvard BOSS_PICK slam
+		}
+	}
+	if BOSS_PICK isnot none
+	dbg boss_tubequeen: phase BOSS_PHASE picks BOSS_PICK at range L_RANGE
+	if ( BOSS_PICK equals rain ) callevent do_rain
+	if ( BOSS_PICK equals tube ) callevent do_tube
+	if ( BOSS_PICK equals slam ) callevent do_slam
+}
+
+{ boss_busy
+	setvard BOSS_BUSY 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING PARAM1
+	setvard BOSS_BUSY_UNTIL game.time
+	add BOSS_BUSY_UNTIL PARAM1
+	add BOSS_BUSY_UNTIL 3.0
+}
+
+{ attack_done
+	setvard BOSS_BUSY 0
+	setvard DOING_SLAM 0
+	setvard DOING_TUBE 0
+	setvard DOING_RAIN 0
+	setmodelbody 1 0
+	playanim break
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_IDLE
+	setvard BOSS_NEXT_ACTION $func(boss_wait,BOSS_GAP)
+}
+
+{
+	repeatdelay 1.0
+	if BOSS_BUSY
+	if game.time > BOSS_BUSY_UNTIL
+	dbg boss_tubequeen: an attack did not finish, freed
+	callevent attack_done
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE SLAM: the arm on her target's side (as Classic's picked it by where the target stood), brought down where the model's
+// event says the hand lands
+{ do_slam
+	setvard NEXT_SLAM $func(boss_wait,SLAM_FREQ)
+	callevent boss_busy 3.5
+	setvard DOING_SLAM 1
+	local L_DIFF $angles($get(ent_me,origin),$get(NPCATK_TARGET,origin))
+	subtract L_DIFF $get(ent_me,angles.yaw)
+	if ( L_DIFF > 180 ) subtract L_DIFF 360
+	if ( L_DIFF < -180 ) add L_DIFF 360
+	local L_ANIM ANIM_SLAM_FORWARD
+	if ( L_DIFF > SLAM_SIDE ) local L_ANIM ANIM_SLAM_LEFT
+	if ( L_DIFF < SLAM_SIDE_NEG ) local L_ANIM ANIM_SLAM_RIGHT
+	playanim critical L_ANIM
+	callevent 3.2 attack_done
+}
+
+{ frame_attack_forward_start
+	playsound 1 10 SND_SWOOP
+	playsound 2 10 SND_ATTACK_FORWARD
+}
+{ frame_attack_left_start
+	playsound 1 10 SND_SWOOP
+	playsound 2 10 SND_ATTACK_LEFT
+}
+{ frame_attack_right_start
+	playsound 1 10 SND_SWOOP
+	playsound 2 10 SND_ATTACK_RIGHT
+}
+
+{ frame_attack_forward_land
+	local L_LAND $get(ent_me,attachpos,ATTACH_RHAND)
+	vectoradd L_LAND $relpos(game.monster.angles,$vec(-128,0,0))
+	callevent slam_land L_LAND
+}
+{ frame_attack_right_land
+	callevent slam_land $get(ent_me,attachpos,ATTACH_RHAND)
+}
+{ frame_attack_left_land
+	callevent slam_land $get(ent_me,attachpos,ATTACH_LHAND)
+}
+
+{ slam_land
+	if DOING_SLAM
+	if $get(ent_me,isalive)
+	setvard SLAM_ORG PARAM1
+	vectorset SLAM_ORG z $get_ground_height(SLAM_ORG)
+	effect screenshake SLAM_ORG 12 20 1 600
+	clientevent new all effects/sfx_stun_burst SLAM_ORG SLAM_RADIUS 0 0
+	setvard HIT_LIST $get_tsphere(player,SLAM_RADIUS,SLAM_ORG)
+	if HIT_LIST isnot none
+	calleventloop $get_token_amt(HIT_LIST) slam_hit_one
+}
+
+{ slam_hit_one
+	local L_ID $get_token(HIT_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct SLAM_DMG 100% ent_me blunt
+	local L_YAW $angles(SLAM_ORG,$get(L_ID,origin))
+	addvelocity L_ID $relvel($vec(0,L_YAW,0),$vec(0,SLAM_PUSH,260))
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE TUBES: one grabbed from the sack and thrown out at the model's events; a Tube Mutant of any of its four kinds
+{ do_tube
+	setvard NEXT_TUBE $func(boss_wait,TUBE_FREQ)
+	callevent boss_busy 6.0
+	setvard DOING_TUBE 1
+	playanim critical ANIM_GRAB
+	callevent 5.6 attack_done
+}
+
+{ frame_sack_start
+	playsound 0 10 SND_GRAB1
+}
+
+{ frame_sack_grab
+	setmodelbody 1 1
+	playsound 0 10 SND_GRAB2
+}
+
+{ frame_sack_throw
+	setmodelbody 1 0
+	playsound 0 10 SND_GRAB3
+	if DOING_TUBE
+	if $get(ent_me,isalive)
+	callevent tube_count
+	if TUBES_ALIVE < TUBE_MAX
+	local L_KIND $rand(1,4)
+	local L_SCRIPT TUBE_1
+	if ( L_KIND == 2 ) local L_SCRIPT TUBE_2
+	if ( L_KIND == 3 ) local L_SCRIPT TUBE_3
+	if ( L_KIND == 4 ) local L_SCRIPT TUBE_4
+	local L_POS $get(ent_me,attachpos,ATTACH_RHAND)
+	createnpc L_SCRIPT L_POS $get(ent_me,id)
+	local L_ONE $get(ent_lastcreated,id)
+	token.add TUBE_LIST L_ONE
+	if ( LEASH_ID equals unset )
+	{
+		createnpc LEASH_SCRIPT $get(ent_me,origin) $get(ent_me,id)
+		setvard LEASH_ID $get(ent_lastcreated,id)
+	}
+	callexternal LEASH_ID leash_add L_ONE
+	//thrown out in front of her, to one side or the other (Classic's throw)
+	local L_YAW $get(ent_me,angles.yaw)
+	add L_YAW $randf(-65,65)
+	local L_FWD $randf(200,600) //was 200-800
+	local L_UP $randf(200,500) //was 200-900
+	addvelocity L_ONE $relvel($vec(0,L_YAW,0),$vec(0,L_FWD,L_UP))
+}
+
+{ tube_count
+	setvard TUBES_ALIVE 0
+	setvard TUBE_KEEP ''
+	if ( TUBE_LIST isnot '' ) calleventloop $get_token_amt(TUBE_LIST) tube_count_one
+	setvard TUBE_LIST TUBE_KEEP
+}
+
+{ tube_count_one
+	local L_ID $get_token(TUBE_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	add TUBES_ALIVE 1
+	token.add TUBE_KEEP L_ID
+}
+
+// a tube of hers died (tube_mutant's game_death): she counts her living ones herself (tube_count)
+{ ext_tube_died
+	dbg boss_tubequeen: a tube died
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE GLOB RAIN (phase 2 and after): her arms up, then each second a glob at every player within RAIN_RANGE
+{ do_rain
+	setvard NEXT_RAIN $func(boss_wait,RAIN_FREQ)
+	local L_TIME RAIN_TIME
+	add L_TIME 2.0
+	callevent boss_busy L_TIME
+	setvard DOING_RAIN 1
+	playanim critical ANIM_SPELL_START
+	callevent 2.0 rain_loop_start
+}
+
+{ frame_spell_start
+	playrandomsound 0 10 SND_SPELL1 SND_SPELL2 SND_SPELL3
+}
+
+{ frame_spell_ready
+	playrandomsound 0 10 SND_SPELL1 SND_SPELL2 SND_SPELL3
+}
+
+{ rain_loop_start
+	if DOING_RAIN
+	setidleanim ANIM_SPELL_LOOP
+	playanim critical ANIM_SPELL_LOOP
+	setvard RAIN_UNTIL game.time
+	add RAIN_UNTIL RAIN_TIME
+	callevent rain_loop
+}
+
+{ rain_loop
+	if DOING_RAIN
+	if $get(ent_me,isalive)
+	if ( game.time > RAIN_UNTIL )
+	{
+		callevent attack_done
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	callevent 1.0 rain_loop
+	setvard RAIN_LIST $get_tsphere(player,RAIN_RANGE)
+	if RAIN_LIST isnot none
+	playsound 2 10 SND_GLOB
+	calleventloop $get_token_amt(RAIN_LIST) rain_one
+}
+
+{ rain_one
+	local L_ID $get_token(RAIN_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_TARG $get(L_ID,origin)
+	local L_FALL $get(L_ID,range)
+	divide L_FALL RAIN_SPEED
+	multiply L_FALL L_FALL
+	multiply L_FALL 160
+	vectoradd L_TARG z L_FALL
+	tossprojectile L_TARG RAIN_SPEED RAIN_DMG 2 proj_glob $vec(0,0,420) //from above her sack; the arguments as this engine reads them
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ game_death
+	setvard BOSS_DEAD 1
+	setvard BOSS_BUSY 1
+	setvard DOING_SLAM 0
+	setvard DOING_TUBE 0
+	setvard DOING_RAIN 0
+	setvarg G_STRIKE_BOSS_DEAD 1
+	setvarg G_STRIKE_BOSS_ORIGIN $get(ent_me,origin)
+	callexternal all ext_strike_boss_died $get(ent_me,id) $get(ent_me,origin)
+	messageall y "The Tube Queen Mutant is dead."
+	playsound 2 10 SND_RAWR
+	effect screenshake $get(ent_me,origin) 12 20 5 1024
+	if ( TUBE_LIST isnot '' ) calleventloop $get_token_amt(TUBE_LIST) tube_kill_one
+}
+
+{ tube_kill_one
+	local L_ID $get_token(TUBE_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct 9999 100% ent_me generic
+}

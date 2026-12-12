@@ -1,0 +1,56 @@
+// HAVOC 9: the PALE RAVENOUS MUTANT: the Ravenous Mutant in bleached bone; its claws poison, and it spits globs of poison.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+#scope server
+{
+	const USES_PROJECTILE 1
+	const PROJECTILE_SCRIPT proj_glob //was proj_glob_guided: the Shambler Mutant's glob, poisoning where it lands
+	const FREQ_PROJECTILE $randf(5.0,10.0)
+	const DMG_PROJECTILE 12 //was 200
+	const PROJECTILE_SPEED 400 //was 200
+	const SOUND_PROJECTILE monsters/spider/spiderhiss2.wav
+	setvard GLOB_EFFECT_TYPE effects/dot_poison
+	setvard GLOB_EFFECT_DOT 2 //was 50
+	setvard GLOB_EFFECT_DUR 5.0
+
+	const CLAWFX_COLOR (0,255,0)
+
+	const DMG_CLAW_EFFECT effects/dot_poison
+	const DMG_CLAW_EFFECT_DUR 10.0
+	const DMG_CLAW_EFFECT_DOT 2 //was 50
+	
+	const MONSTER_MODEL msscript/monsters/pale_ravenous_mutant.mdl
+
+	const SOUND_ALERT1 monsters/undeadz/c_skeltwar_bat1.wav
+	const SOUND_ALERT2 monsters/undeadz/c_skeltwar_bat1.wav
+}
+
+#include monsters/ravenous_mutant
+
+// after the Ravenous Mutant's own
+{
+	setvard NPC_GIVE_EXP 180 //was 600
+}
+
+{ [override] skele_spawn
+	name a|Pale Ravenous Mutant
+	setmodelbody 0 0
+	setmodel MONSTER_MODEL
+	hp 650 //was 4000
+	width 32
+	height 72
+	race demon //was undead: every mutant is of one kind, so they do not fight each other
+	blood none
+	takedmg fire 1.0
+	takedmg poison 0.0
+	takedmg blunt 1.5
+	takedmg slash 1.0
+	takedmg pierce 0.75
+	takedmg lightning 1.5
+	takedmg cold 0.5
+	takedmg holy 2.0
+	roam 1
+	hearingsensitivity 4
+	setvard HEAR_RANGE_MAX 2500 //was 1024
+	setvard NPC_SIGHT_RANGE 2000 //Classic's Look stops at 1024
+	setvard HEAR_RANGE_PLAYER 2000 //was 800
+}

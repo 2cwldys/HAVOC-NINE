@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC HUGE MUTANT: the Huge Mutant (huge_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/huge_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Huge Mutant"
+	const H9V_HP 2190
+	const H9V_EXP 640
+	const H9V_SKIN 1
+}
+
+#include monsters/huge_mutant
+#include monsters/mutant_variant_toxic

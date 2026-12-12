@@ -16,9 +16,12 @@ red laser mg42 weapon models (view, player and world) - englishbob's mg42 (made 
 hf_officer and hf_cyberofficer player models - englishbob
 adventure mode (msscript, adv_ maps) - deoroot, with master sword classic's script engine; credits in msscript\CREDITS.md
 master sword and master sword classic - the master sword team and msrevive (github.com/msrevive); scripts from msrevive/mscscripts (licence pending with msrevive), models, sprites and sounds from msrevive/assets (gplv3)
+master sword revive (msrevive) team - github.com/msrevive: the gplv3 release of master sword's models, sprites and sounds (msrevive/assets, licence text in models\monsters\LICENSE-MSRevive-assets-GPLv3.txt), the master sword classic scripts (msrevive/mscscripts) and the master sword rebirth client
 the twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager) - scripts by the master sword classic team, thothie and greatguys1 among them (msrevive/mscscripts, licence pending with msrevive), renamed and rebalanced for havoc 9; models from msrevive/assets (gplv3)
+the hive's further monsters (ants, beak, chumtoad, demonwings, hunter, horror, ravenous skeletons, skeleton3, shambler, tube, the tube queen boss) and the huge mutant (master sword's huge zombie, painted again as a mutant for havoc 9) - models by the master sword team and the master sword classic team, released by the msrevive team in msrevive/assets (gplv3)
 master sword classic source (gplv3), from which msscript's code is copied - as published by bernta (github.com/bernta/masterswordclassic)
 master sword rebirth client (half-life sdk licence), from which the adventure's character screen is ported - msrevive (github.com/msrevive/masterswordrebirth)
 
 ship engine, cut-off, take-off and landing sounds (sound\h9\ship_thrust, ship_cutoff, ship_takeoff, ship_landing) - Qvantor, "Spaceship Engine Loop", "Spaceship Engine Stop", "Spaceship Takeoff" and "Spaceship Landing" (freesound.org/s/883844, 883845, 883858, 883859; cc0), cut, looped and levelled for havoc 9
 uniform sounds (sound\h9\uniform_on, uniform_off) - mlsulli "Clothing movement_Jacket" (freesound.org/s/234851), ChemiCatz "bag_strap_buckle" (freesound.org/s/744123), RutgerMuller "Zipper Unzip 3 (Slow)" (freesound.org/s/51176) and Joedozer "taking off a coat and tossing it on the ground" (freesound.org/s/640811); cc0, cut and joined for havoc 9
+cyclopus and insane cancer boss models - thomasvonwinkler (thomas von winkler; signed made_by_winkler, www.specialistsmod.net.ru), provided by the owner
