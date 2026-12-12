@@ -108,6 +108,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | | |
 |---|---|
 | **Roleplay** | Includes the Apollo RP scripts. H9's own additions (teams by job, property tax and a town treasury, shops, jobs and ranks) each have an `arp_h9_` cvar with a stock off, so the server can play normal Apollo RP or the H9 version. [docs/ARP_H9_ADDITIONS.txt](docs/ARP_H9_ADDITIONS.txt) |
+| **Adventure** | msscript, a scripting engine in the spirit of Master Sword: monsters, bosses, quests and story NPCs with dialog, rolled gear with grades, wear and perks, levels and skills. It plays the `adv_` maps and adds citizens, mutants and faction soldiers to the roleplay maps. With Apollo RP it shares one inventory and one wallet, so a character carries the same gear into the roleplay towns. [docs/MSSCRIPT.txt](docs/MSSCRIPT.txt) |
 | **One character everywhere** | On servers that havoc9.org authenticates, a character with its money, items, ship and faction is kept in HAVOC 9's central database and is the same on each of them. A server that wants its own sets `arp_h9_central "0"` in `arp.cfg` and changes the map. [docs/ARP_CENTRAL.txt](docs/ARP_CENTRAL.txt) |
 | **Engine** | Xash3D FWGS with the H9 patch chain (`xash3d-h9-patches/`), including the optional AMD FSR 1 upscaler. [docs/H9_UPSCALE.txt](docs/H9_UPSCALE.txt) |
 | **Mod code** | `reTS/`: the game and client libraries of the mod, rebuilt from the Half-Life SDK. |
@@ -378,8 +379,9 @@ disk. If you would rather not clone at all -- on CI, or anywhere a 2 GB checkout
 with `H9_CONTENT=release` and everything comes from the published package instead.
 
 Configure it with environment variables in `server.env`; anything you leave unset keeps the launcher's own
-default. The map chooses the game mode (`h9_te_` Team Elimination, `h9_as_` Assault, `h9_up_` Uplink,
-`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior), so there is no separate mode setting. [CVARS.md](CVARS.md)
+default. The map chooses the game mode (`h9_te_` Team Elimination, `h9_siege_` Siege, `h9_as_` Assault, `h9_up_` Uplink,
+`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_ctf_` Capture the Flag, `rc_` Race and Rally, `rp_` and `tsrp_` Roleplay,
+`adv_` Adventure), so there is no separate mode setting. [CVARS.md](CVARS.md)
 is the full index of every cvar.
 
 **The port must be UDP.** GoldSrc is UDP only, rcon included: `-p 27015:27015/udp`. Published as TCP, the
