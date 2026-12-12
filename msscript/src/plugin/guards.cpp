@@ -26,8 +26,8 @@
 //
 // ITS GUN. The script fires; a round that hits a player comes here (msscript_guard_shot <soldier> <player>) and hurts him by
 // arp_h9_guard_damage: arp_h9_guard_damage_mode 0 as a player's shot (TS's own damage, MSHost_PlayerHurt), 1 as a
-// monster's blow (MSHost_PlayerTakeDamage: the difficulty, armour, class and shield cut it). arp_h9_guard_gunmodel 1 puts
-// arp_h9_guard_gun in its hand: an entity that follows the body (MOVETYPE_FOLLOW; the client fits it to the bones).
+// monster's blow (MSHost_PlayerTakeDamage: the difficulty, armour, class and shield cut it); on an adventure map always 1.
+// arp_h9_guard_gunmodel 1 puts arp_h9_guard_gun in its hand: an entity that follows the body (MOVETYPE_FOLLOW; the client fits it to the bones).
 //
 // WHAT APOLLO RP HEARS. arp_h9_guard_hurt <side> <attacker>: a player hurt a soldier (once in GD_TELL seconds for each
 // attacker and soldier). arp_h9_guard_killed <side> <x> <y> <z> <killer> <hunted>: a soldier died (killer: the player, or
@@ -797,6 +797,7 @@ static float Damage(const soldier_t &S)
 	return pW ? Damage() * pW->Damage / 36.0f : Damage();
 }
 
+void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
 static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 {
 	CMSMonster *pBody = MSHost_SpawnMonster(GD_SCRIPT, At - Vector(0, 0, GD_MID), Vector(0, Yaw, 0));
@@ -831,6 +832,7 @@ static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 	S.GunsSet = false; // its loadout whole again, after a death
 	S.GunShown = -1;
 	Arm(S, pBody);
+	MSBeam_Arrive(pBody);
 	return true;
 }
 
@@ -2278,7 +2280,8 @@ static void Cmd_Shot()
 			ALERT(at_console, "msscript: soldier #%d's round on %d is not counted (%s)\n", Me, Him, !pVictim ? "no living player" : Him != S.Target ? "not its foe" : "too far");
 			return;
 		}
-		bool Plain = CvarNum("arp_h9_guard_damage_mode", 0) == 0;
+		// an adventure map: always a monster's blow, so the adventure's difficulty, armour, class and shield cut it
+		bool Plain = MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guard_damage_mode", 0) == 0;
 		int Melee = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) : 0; // 1 its fists, 2 its blade
 		float Dmg = Melee == 1 ? GD_PUNCH : Damage(S);
 		int Type = Melee == 1 ? DMG_CLUB : Melee == 2 ? DMG_SLASH : DMG_BULLET;

@@ -35,6 +35,7 @@ bool MSAmmo_MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker); // ammo.c
 const char *MSDifficulty_HealthDrop(CMSMonster *pMonster, int &Count);	// difficulty.cpp: a kill's health item
 int MSStrike_BossKind(void *pMonster);									// strike.cpp: 1 the final boss, 0 a mini-boss, -1 neither
 const char *MSRoll_PickDropKind();										// rolls.cpp: a kind of gear by the drop table's weights
+unsigned MSSheen_DropRoll(const msitemkind_t *pKind, int Power);		// sheen.cpp: the lowest tier of msscript_drop_draws rolls
 void MSChests_MapStart();
 void MSChests_Think();
 bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes);
@@ -283,11 +284,12 @@ static bool Gone(pickup_t &p) { return !p.pEdict || p.pEdict->free || p.pEdict->
 
 // A rolled piece of gear of this kind, rated near the player's power level: in the killed monster's body, to be searched for (the
 // search window gives it with its roll); thrown up from the body only when the body cannot hold it
-// Owner: the only player who may take it (MSLoot_OwnerFor), 0 anyone
-static void DropRolled(CMSMonster *pMonster, const char *pszDrop, CBasePlayer *pFor, const Vector &Velocity, int Owner = 0)
+// Owner: the only player who may take it (MSLoot_OwnerFor), 0 anyone. Kill: a kill's drop off an adventure map, whose tier is the lowest
+// of msscript_drop_draws rolls (sheen.cpp)
+static void DropRolled(CMSMonster *pMonster, const char *pszDrop, CBasePlayer *pFor, const Vector &Velocity, int Owner = 0, bool Kill = false)
 {
 	const msitemkind_t *pKind = pszDrop ? MSItem_Kind(pszDrop) : NULL;
-	unsigned Roll = pKind ? MSRoll_New(pKind, MSRoll_Power(pFor)) : 0;
+	unsigned Roll = !pKind ? 0 : Kill ? MSSheen_DropRoll(pKind, MSRoll_Power(pFor)) : MSRoll_New(pKind, MSRoll_Power(pFor));
 	if (!Roll)
 		return;
 	bool InBody = MSBodies_AddRolled(pMonster, pszDrop, Roll, 0, Owner);
@@ -454,7 +456,7 @@ static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 		if (Adventure)
 			BossDrops(pMonster, pPlayer);
 		else if (const char *pszDrop = MSRoll_PickDrop())
-			DropRolled(pMonster, pszDrop, pPlayer, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180));
+			DropRolled(pMonster, pszDrop, pPlayer, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180), 0, true);
 	}
 	if (Adventure && First) // a health item now and then, in its body (difficulty.cpp's table, by the monster's kind)
 	{

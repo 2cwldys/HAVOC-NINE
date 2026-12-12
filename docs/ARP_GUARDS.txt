@@ -29,7 +29,7 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
    them. The monsters (msscript's races). Never a cloaked player, nor one who is cuffed or in jail. Bots by their side alone.
  * HOW. Within arp_h9_guard_range they shoot the nearest; beyond arp_h9_guard_chase from the post they give up and walk back. Their bullet
    does arp_h9_guard_damage: with arp_h9_guard_damage_mode 0 as a player's shot (TS's own damage; combat shielding still takes it), with 1 as a
-   monster's blow, which the adventure's difficulty, armour, class and shield lessen.
+   monster's blow, which the adventure's difficulty, armour, class and shield lessen. On an adventure map it is always a monster's blow.
  * KILLED. Hurting a guard costs a bounty with his side as hurting one of its members does (arp_h9_wanted_hit), killing one as killing a
    member (arp_h9_wanted_kill); at war, nothing between the two sides is a crime. He drops nothing. He is back after arp_h9_guard_respawn
    seconds when nobody sees his post.
@@ -92,7 +92,7 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    arp_h9_guard_chase        900         how far from the post they follow a foe
    arp_h9_guard_respawn      300         seconds before a killed guard is back
    arp_h9_guard_damage       14          one bullet
-   arp_h9_guard_damage_mode  0           0 a player's shot, 1 a monster's blow
+   arp_h9_guard_damage_mode  0           0 a player's shot, 1 a monster's blow (adventure maps: always 1)
    arp_h9_guard_gunmodel     1           a gun model in the hand
    arp_h9_guard_gun          models/p_ak47.mdl
    arp_h9_hunters_kind       1           1 bots, 2 msscript's soldiers, 3 both (arp.cfg 3)

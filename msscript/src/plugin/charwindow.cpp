@@ -988,6 +988,16 @@ static void LeaveNow(CBasePlayer *pPlayer, charwin_t &Win)
 		Open(pPlayer, Win, PAGE_SLOTS);
 }
 // The seconds left, on a panel; as the game's own centre text for a game without H9's panels
+// One of our NPCs has come into the world: Apollo RP's transporter shows it arriving, as a player does (ARP_H9Beam, arp_h9_beamfx_npc 1).
+// Not in a map's first seconds, while the town fills up and nobody is there to see it
+void MSBeam_Arrive(CBaseEntity *pEnt)
+{
+	cvar_t *pOn = CVAR_GET_POINTER("arp_h9_beamfx_npc");
+	if (!pEnt || !pEnt->edict() || !pOn || pOn->value <= 0 || gpGlobals->time < 10.0f)
+		return;
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_beam_npc %d\n", pEnt->entindex()));
+}
+
 static void LeaveSay(CBasePlayer *pPlayer, charwin_t &Win, int Left)
 {
 	Win.LeaveSaid = Left;

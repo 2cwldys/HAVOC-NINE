@@ -265,6 +265,7 @@ static bool HomeFree(const salesman_t &S, edict_t *pIgnore)
 	return !tr.fStartSolid && !tr.fAllSolid;
 }
 
+void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
 static bool Spawn(salesman_t &S, edict_t *pNpc)
 {
 	CMSMonster *pBody = MSHost_SpawnMonster(SM_SCRIPT, S.Home - Vector(0, 0, SM_MID), Vector(0, S.Yaw, 0));
@@ -290,6 +291,7 @@ static bool Spawn(salesman_t &S, edict_t *pNpc)
 	pNpc->v.solid = SOLID_NOT;
 	pNpc->v.iuser2 = pBody->entindex();
 	Follow(S, pNpc, S.Home, S.Yaw);
+	MSBeam_Arrive(pBody);
 	return true;
 }
 

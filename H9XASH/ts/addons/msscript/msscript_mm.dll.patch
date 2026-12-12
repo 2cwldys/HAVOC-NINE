@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2444800 bytes
-SHA256        : 2FCB3F094851F0CFCCB6F34F7094217E8D98B18DC04D4FA241F96DE44A40D7D2
+Size          : 2536448 bytes
+SHA256        : 6145F5A96B79B09861AF3B56F215894FD148C06DE0B880D0FE428D17E4E03A09
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -356,3 +356,84 @@ History
     first, the centre line only for a game without H9's panels. Not seen in a game.
 
     msscript_mm.dll MD5 : 5667ebe8eea2b5f75bc59d327f1b4371
+
+40. The rarity sheen, and lower grades and less wear in what is found (2026-12-11, after item 39)
+
+    plugin\sheen.cpp (new): every H9 game that says _msslots 2 is told, in MSSlots op 3, what each player holds in his hands: the
+    grade (tier) and the wear of a rolled weapon, so client.dll (item 122) draws its rarity sheen. A player: the gear in his hands
+    (equip.cpp MSEquip_HandCell). A bot: each TS gun it holds that becomes an item when picked up (equip.cpp MSEquip_Adoptable) is
+    rolled the first time it is seen in its hands in a life; when it dies the roll stays with its gun for 180 s, and a player who picks
+    that gun up within 400 units of where it died gets the item of that grade and wear (equip.cpp AdoptThink, MSSheen_Found). The
+    whole list 1.5 s after a game joins, then only what changed, at most every 0.25 s, 60 players a message. msscript_sheen (1).
+    The odds of a found gun (one picked up on a roleplay map that becomes an item, and a bot's gun): before, always Sound, wear evenly
+    3 to 12 (condition 80% to 20%, mean 50%). Now msscript_found_tiers "60 28 9 3 0" (Worn 60%, Sound 28%, Fine 9%, Prized 3%,
+    Singular none) and msscript_found_wear_draws 2 (the lowest of two draws: wear 3 19%, wear 12 1%, mean condition 61%).
+    A monster's rolled drop off an adventure map (pickups.cpp DropRolled from MonsterDied): msscript_drop_draws 2, the lowest grade of
+    two rolls (at power 0: Worn 64%, Sound 28%, Fine 7%, Prized 1%, Singular 0%, was 40/32/18/8/2; at power 100: 25/45/24/6/0.4, was
+    13/32/30/19/6). The adventure's bosses and chests are not changed. plugin.cpp: the hooks. Not seen in a game.
+
+    msscript_mm.dll MD5 : 7208b93151c49c73eca18f7348c5aeb5
+
+41. NPCs arrive in the transporter's light (2026-12-11, in the same build as item 40)
+    plugin\charwindow.cpp MSBeam_Arrive: one of our NPCs coming into the world asks Apollo RP for its arrival light, the server command
+    arp_h9_beam_npc <entity> (ARP_H9Beam, arp_h9_beamfx_npc 1: the light closes over the place with its sound, a shimmer stays on it and
+    goes out), not in a map's first 10 seconds. Called as a citizen (civilians.cpp), a soldier (guards.cpp: guards, hunters, faction AI)
+    or a salesman (salesmen.cpp) is spawned, a respawn too. Without ARP_H9Beam or with the cvar at 0 nothing is asked. Not seen in a game.
+
+    msscript_mm.dll MD5 : 7208b93151c49c73eca18f7348c5aeb5
+
+42. The hive's five mutants on zombie models (2026-12-11, after item 41)
+
+    host\world.cpp: MSHOST_HIVE_MUTANTS, five more mutants (scripts monsters/zombie_male01, zombie_formann, zombie_demon, zombie_evil,
+    zombie_nemesis: the Rotting, Twisted, Horned, Tendril and Hulking Mutant, race demon), loaded as a map starts besides the others
+    only on a map with mutants whose name begins with a word of the new cvar msscript_mutants_hive (default "h9_tsrp_hive"; "" none),
+    and not when ms_dynamicnpc names the monsters. plugin\lurkers.cpp: the five in s_Kinds (weights 6, 6, 5, 3, 2, on roleplay maps
+    and elsewhere alike), and a kind that was not loaded as the map started is never picked (Weight; none loaded: none comes). The cvar
+    is registered here. plugin\knockaway.cpp: monsters/zombie_... count as mutants for the weapon knocked away. Their models are player
+    models of The Specialists from the owner's pack mwords.rar (msscript\models\monsters\mwords.txt), raised to stand on their feet and
+    given blow events by msscript\models\monsters\mwords.mjs. The bosses monsters/boss_cyclopus and boss_insanecancer need no plugin
+    change (an info_ms_boss precaches its own). Run in the harness; not seen in a game.
+
+    msscript_mm.dll MD5 : b747f1b80eb9af00d936a62a137a3a04
+
+43. Item 42 taken out again: the owner dropped the zombie models (2026-12-11, after item 42)
+
+    The owner kept only the models by Thomas von Winkler (the Cyclopus and the Insane Cancer bosses) and dropped the five zombie models
+    of the pack mwords.rar. Everything item 42 added is gone: host\world.cpp (MSHOST_HIVE_MUTANTS and its precache), plugin\lurkers.cpp
+    (the five kinds, the cvar msscript_mutants_hive, and the check that a kind not loaded as the map started is never picked: it served
+    only them, and without them an unloaded kind is still reported as before), plugin\knockaway.cpp (monsters/zombie_...). The source
+    is again item 41's; this build of it has its own MD5. The two bosses need nothing of the plugin. Run in the harness; not seen in a game.
+
+    msscript_mm.dll MD5 : 000dfdab05864582a0d93402b927ff47
+
+44. The hive's further mutants (2026-12-11, after item 43)
+
+    host\world.cpp: MSHOST_MUTANTS names 68 more mutants: the Ant, Soldier Ant, Beak, Chumtoad, Demonwing, Big, Huge and Fire
+    Demonwing, Hunter, Horror, Ravenous, Ember and Pale Ravenous, Skeleton, Great Shambler, Tube and Huge Mutants
+    (monsters/<kind>_mutant), each with its toxic, acid and alpha kind (<kind>_mutant_toxic, _acid, _alpha), race demon, so they
+    load wherever the mutants load. plugin\lurkers.cpp: s_Kinds' weights are ten times what they were (the same shares among the
+    first thirteen), and the 68 join them on roleplay maps and in the other modes alike, each variant rarer than its own kind: about
+    a third of what comes in a city, a quarter elsewhere; the wide and tall ones only at a big spot. Their scripts are Classic's,
+    renamed and rebalanced (msscript\scripts-classic\README.txt), and their models Classic's painted again for the hive
+    (msscript\models\monsters\lib\hive.mjs). The Tube Queen Mutant (monsters/boss_tubequeen) is a boss for an adventure map's
+    info_ms_boss only and needs nothing of the plugin. Run in the harness; not seen in a game.
+
+    msscript_mm.dll MD5 : 9ee133683fb8c47c3b30ba7c8ec7251e
+
+
+45. Soldiers hit as monsters on an adventure map; noclip is out of play (2026-12-11, after item 44)
+
+    plugin\guards.cpp: a soldier's round on an adventure map (msscript mode adventure) always hurts as a monster's blow
+    (MSHost_PlayerTakeDamage), so the adventure's difficulty, armour, class and shield cut it; elsewhere
+    arp_h9_guard_damage_mode decides as before. host\world.cpp: MSHost_OutOfPlay counts a player in noclip
+    (MOVETYPE_NOCLIP), so no monster, mutant, guard or hunter targets him and RCBot's monster list leaves him out.
+
+    msscript_mm.dll MD5 : f3dd4e4d6e8c9b7cb3f2eba602beefc0
+
+46. A salesman trades across his counter (2026-12-11, after item 45)
+
+    plugin\chests.cpp: the trade window of one who serves alive stays open within 220 units across the floor and 120 up
+    or down (VENDOR_RANGE, VENDOR_RISE); a body or a chest keeps CHEST_RANGE, 150 straight. Behind a counter the salesman
+    stood past 150 and the window closed at once ("you moved away").
+
+    msscript_mm.dll MD5 : fdc00b7a132e9f8d0b06af26f7d269a0

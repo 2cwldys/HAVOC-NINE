@@ -65,6 +65,8 @@
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
 extern gamedll_funcs_t *gpGamedllFuncs;
+int MSSheen_Found(edict_t *pEdict, int Weapon, int &Tier, int &Wear); // sheen.cpp: a found gun's tier and wear
+void MSSheen_Taken(int Drop);
 float MSClassFx_DamageDealt(CBasePlayer *pPlayer, int bitsDamageType);
 float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage, int bitsDamageType, const char *pszType); // tsgame.cpp
 void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter); // gore.cpp
@@ -1531,6 +1533,16 @@ int MSEquip_HandCell(CBasePlayer *pPlayer)
 	return pPlayer->m_SlotCell[Slot];
 }
 
+// sheen.cpp: a TS gun that becomes an item of the inventory when a player picks it up on a roleplay map (AdoptThink's rule): a bot's
+// gun of these is rolled
+bool MSEquip_Adoptable(int Weapon)
+{
+	const msitemkind_t *pKind = Weapon > TSW_KUNGFU && Weapon < TSW_COUNT && s_GearItem[Weapon] ? MSItem_Kind(s_GearItem[Weapon]) : NULL;
+	return pKind && pKind->Blade <= 0 && CaliberOf(Weapon) > 0 && StandIn(pKind) == Weapon && MSRoll_Rollable(pKind);
+}
+// MSSlots, which sheen.cpp's messages ride on (op 3)
+int MSEquip_SlotsMsg() { return s_MsgSlots; }
+
 // The TS weapons that are the gear's, each with a space before and after. pPlayer is NULL for one who is leaving
 msstring MSEquip_GearWeapons(int idx, CBasePlayer *pPlayer)
 {
@@ -1679,16 +1691,18 @@ static void AdoptThink(CBasePlayer *pPlayer, equipstate_t &St)
 		int Slot = MSInv_FreeSlot(pPlayer, pKind), Was[RETS_WS_COUNT] = {};
 		if (Slot < 0 || CaliberClash(pPlayer, Slot, pKind) || !pReTS->WeaponState(pEdict, w, Was))
 			continue;
-		int From = 3, To = 12;
-		sscanf(CVAR_GET_STRING("msscript_found_wear"), "%d %d", &From, &To);
-		From = max(0, min(From, MSSTATE_WEAR_MAX)), To = max(From, min(To, MSSTATE_WEAR_MAX));
-		unsigned State = (unsigned)ItemAttach(w, Was[RETS_WS_ATTACH]) | ((unsigned)RANDOM_LONG(From, To) << MSSTATE_WEAR_SHIFT);
-		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State);
+		// the tier and wear a dead bot's gun had in its hands, or new ones by the odds of a found gun (sheen.cpp: msscript_found_tiers,
+		// msscript_found_wear, msscript_found_wear_draws)
+		int Tier = MSTIER_SOUND, Wear = 0;
+		int Drop = MSSheen_Found(pEdict, w, Tier, Wear);
+		unsigned State = (unsigned)ItemAttach(w, Was[RETS_WS_ATTACH]) | ((unsigned)Wear << MSSTATE_WEAR_SHIFT);
+		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), Tier), State);
 		if (Cell < 0)
 		{
 			St.NextAdopt = gpGlobals->time + 3;
 			return;
 		}
+		MSSheen_Taken(Drop);
 		pPlayer->m_SlotCell[Slot] = Cell;
 		St.Given[Slot] = true;
 		St.Caliber[Slot] = 0;

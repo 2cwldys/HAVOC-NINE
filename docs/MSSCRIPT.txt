@@ -285,6 +285,7 @@ A gun copies scripts\items\gun_ak47.script; its comments explain each line. A ne
                           in waves), info_ms_boss, info_ms_objective, info_ms_hold, info_ms_cache. Every key is explained at the top of
                           src\plugin\strike.cpp. The key "monster" is the script: monsters/shock_crawler
     By themselves         mutants on roleplay maps and in the other modes (MSSCRIPT_MONSTERS.txt, 3)
+    Bosses                info_ms_boss's monster: monsters/boss_mech (adv_mars's), monsters/boss_cyclopus, monsters/boss_insanecancer, monsters/boss_tubequeen
     By an admin           msscript_monster_place shock crawler      on the spot you look at
     For a test            msscript_spawn monsters/shock_crawler     in front of you
 
@@ -376,6 +377,8 @@ living salesman. Every NPC of Apollo RP that wears a player model counts, except
  * Further than 640 units from his place, or stuck for 8 seconds on his way back, he is put back there while nobody within 1500 units sees it, or at once when
    that has not been so for 30 seconds.
  * His place is the NPC's origin, read again every time: when Apollo RP moves the NPC (arp_h9_npcmove, the Black Market and the Scrap Dealer) the body goes there.
+ * His trade window stays open across his counter: within 220 units across the floor and 120 up or down (src\plugin\chests.cpp VENDOR_RANGE, VENDOR_RISE);
+   a body or a chest closes past 150 units.
 Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another model of
 arp_h9_salesmen_models when his own is in that list. Apollo RP hears who killed him (arp_h9_salesman_killed, the server's console: ARP_H9Wanted gives five stars in a
 town, from the faction that holds it). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were. docs\ARP_H9_ADDITIONS.txt, 2.9, says what the dealers sell.

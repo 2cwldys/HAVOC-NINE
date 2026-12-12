@@ -45,6 +45,8 @@ bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // pickups.cpp: a boss's p
 #define SEARCH_SLOTS_MSG 40 // cells in one SLOTS message
 #define CHEST_REACH 112		// the use key reaches a chest this far from the eyes, as an item on the ground
 #define CHEST_RANGE 150		// the window closes farther than this from it (Apollo RP's arp_h9_search_range)
+#define VENDOR_RANGE 220	// one who serves alive (a salesman behind his counter): this far across the floor
+#define VENDOR_RISE 120		// and this far up or down
 // CLOSE's reasons, as the search's (section 9)
 #define CLOSED_BY_PLAYER 0
 #define CLOSED_CHEST_GONE 2
@@ -76,6 +78,7 @@ static int s_Msg;
 
 static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, int Flags, const char *pszCallback);
 static Vector PlaceOf(CMSMonster *pVendor);
+static bool InRange(CMSMonster *pVendor, CBasePlayer *pPlayer);
 static void Carry(CMSMonster *pMonster, const char *pszItem, int Count);
 static void BodiesReset();
 extern void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count); // npcscript.cpp: giveitem
@@ -407,7 +410,7 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		MSChests_Close(pPlayer, !pPlayer->IsAlive() ? CLOSED_PLAYER_DEAD : Win.Body ? CLOSED_BODY_GONE : CLOSED_CHEST_GONE);
 		return;
 	}
-	if ((PlaceOf(pVendor) - pPlayer->pev->origin).Length() > CHEST_RANGE)
+	if (!InRange(pVendor, pPlayer))
 	{
 		MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		return;
@@ -607,7 +610,7 @@ void MSChests_Think()
 			MSChests_Close(pPlayer, CLOSED_PLAYER_DEAD);
 		else if (!pVendor || !pStore || pVendor->IsAlive() == Win.Body) // a body that got up again is no body
 			MSChests_Close(pPlayer, Win.Body ? CLOSED_BODY_GONE : CLOSED_CHEST_GONE);
-		else if ((PlaceOf(pVendor) - pPlayer->pev->origin).Length() > CHEST_RANGE)
+		else if (!InRange(pVendor, pPlayer))
 			MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		else
 		{
@@ -805,6 +808,16 @@ static void FitBody(body_t &B, CMSMonster *pMonster)
 
 static body_t *BodyOf(CMSMonster *pMonster, bool Make);
 // What the window's distance is measured to: the middle of a corpse, or the chest
+// Whether the window stays open: a body on the ground within CHEST_RANGE; one who serves alive across his counter, the floor's
+// distance up to VENDOR_RANGE and the height up to VENDOR_RISE (the counter's depth and his raised place put him past CHEST_RANGE)
+static bool InRange(CMSMonster *pVendor, CBasePlayer *pPlayer)
+{
+	const Vector d = PlaceOf(pVendor) - pPlayer->pev->origin;
+	if (pVendor->IsAlive())
+		return d.Length2D() <= VENDOR_RANGE && fabs(d.z) <= VENDOR_RISE;
+	return d.Length() <= CHEST_RANGE;
+}
+
 static Vector PlaceOf(CMSMonster *pVendor)
 {
 	body_t *pBody = pVendor->IsAlive() ? NULL : BodyOf(pVendor, false);
