@@ -13,7 +13,7 @@
 //  - the passives: an aura that heals the other players near (a class's own regeneration is off: health never comes back by
 //    itself, the shield does, src/character/shieldcore.cpp), a
 //    bullet's damage on a monster (MSEquip_HitDamage, equip.cpp);
-//  - the player model: the class's for the armour worn (classes off: the plain one of the character's gender), written into the player's "model" key as HAVOC 9's ARP_ForceModel writes a
+//  - the player model: the class's for the armour worn (classes off: the plain one of the character's gender and base look), written into the player's "model" key as HAVOC 9's ARP_ForceModel writes a
 //    faction's, checked once a second; the player's own goes back as the map ends;
 //  - the starting kit of a new character, given and equipped as the inventory window's "use" does.
 #include "inc_weapondefs.h"
@@ -317,8 +317,11 @@ void MSClassFx_MapStart()
 {
 	if (!MSHost_Adventure())
 		return;
-	LoadLook(MSClass_PlainModel(GENDER_MALE));
-	LoadLook(MSClass_PlainModel(GENDER_FEMALE));
+	for (int b = 0; b < MSCLASS_BASES; b++)
+	{
+		LoadLook(MSClass_PlainModel(GENDER_MALE, b));
+		LoadLook(MSClass_PlainModel(GENDER_FEMALE, b));
+	}
 	if (!CVAR_GET_FLOAT("msscript_classes"))
 		return;
 	for (int c = 0; c < MSCLASSES; c++)

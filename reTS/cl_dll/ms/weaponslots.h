@@ -15,4 +15,7 @@ void MSSlots_VidInit();
 // The bar's column and row for weapon t, given TS's own.
 int MSSlots_Column(int t, int tsColumn);
 int MSSlots_Row(int t, int tsRow);
+// The name of the item in the hands when weapon t is what it is held as (the Combat Machete held as TS's katana), else nullptr: the
+// weapon box names it (ts_ammo.cpp). The server says it in MSSlots op 4, to a game with _msslots 3 or more.
+const char* MSSlots_HeldName(int t);
 // ---- end MS weapon slots -----------------------------------------------------------------------------------------------------------

@@ -175,6 +175,8 @@ struct equipstate_t
 	int Refused[MSSLOTS];		 // gives the game refused in a row (logged once, then tried less often)
 	int SlotsSig;				 // MSSlots: what was last sent (0: nothing yet), and when
 	float SlotsAt;
+	unsigned NameSig;			 // MSSlots op 4 (NameThink): what was last sent (0: nothing yet), and when
+	float NameAt;
 	int KnockWeapon; // the equipped weapon that was knocked out of the hands (0: none), until when it stays away
 	float KnockUntil;
 	edict_t *pKnockGun; // on the ground, and its object (the edict may be another thing's by then)
@@ -1533,6 +1535,45 @@ int MSEquip_HandCell(CBasePlayer *pPlayer)
 	return pPlayer->m_SlotCell[Slot];
 }
 
+// MSSlots op 4: the name of the item in the hands and the TS weapon it is held as (the Combat Machete as TS's katana), so an H9
+// client's weapon box names the item (reTS cl_dll/ms/weaponslots.cpp, ts_ammo.cpp). byte 4, byte the weapon (0: none), the name
+// ended by a zero. Sent to a game with _msslots 3 or more, on every map the plugin runs, when it changes and every SLOTS_RESEND s
+#define NAME_PROTOCOL 3
+static void NameThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	edict_t *pEdict = pPlayer->edict();
+	if (!SlotsSupported(pEdict))
+		return;
+	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
+	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	if (!psz || atoi(psz) < NAME_PROTOCOL)
+		return;
+	int Weapon = InHand(pPlayer), Cell = MSEquip_HandCell(pPlayer);
+	const msitemkind_t *pKind = Weapon > TSW_KUNGFU && Weapon < 256 && Cell >= 0 ? CellKind(pPlayer, Cell) : NULL;
+	const char *pszName = pKind ? Str(pKind->Name) : "";
+	if (!pszName[0])
+		Weapon = 0;
+	unsigned Sig = 2166136261u ^ (unsigned)(Weapon + 1);
+	for (const char *c = pszName; *c; c++)
+		Sig = (Sig ^ (unsigned char)*c) * 16777619u;
+	if (!Sig)
+		Sig = 1;
+	if (St.NameAt > gpGlobals->time) // a new map's clock
+		St.NameAt = 0;
+	if (Sig == St.NameSig && gpGlobals->time < St.NameAt + SLOTS_RESEND)
+		return;
+	char Name[48];
+	strncpy(Name, pszName, sizeof(Name) - 1);
+	Name[sizeof(Name) - 1] = 0;
+	MESSAGE_BEGIN(MSG_ONE, s_MsgSlots, NULL, pEdict);
+	WRITE_BYTE(4);
+	WRITE_BYTE(Weapon > 0 ? Weapon : 0);
+	WRITE_STRING(Name);
+	MESSAGE_END();
+	St.NameSig = Sig;
+	St.NameAt = gpGlobals->time;
+}
+
 // sheen.cpp: a TS gun that becomes an item of the inventory when a player picks it up on a roleplay map (AdoptThink's rule): a bot's
 // gun of these is rolled
 bool MSEquip_Adoptable(int Weapon)
@@ -2033,6 +2074,7 @@ void MSEquip_Think()
 			pPlayer->m_SlotCell[s] = -1; // a roleplay map's: what does not fit under the keys is carried
 		WearThink(pPlayer, St);
 		AttachThink(pPlayer, St);
+		NameThink(pPlayer, St);
 		// A rolled armour's regen stat (rolls.h). On an adventure map health never comes back by itself: the stat is the
 		// shield's recovery there (sooner and faster, shieldcore.cpp). On the other maps it is health back each second,
 		// 4 s after a monster's last blow

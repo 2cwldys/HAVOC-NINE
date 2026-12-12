@@ -460,3 +460,26 @@ History
     grenade stays for a game library without the quick throw.
 
     msscript_mm.dll MD5 : 9fab289482912b07657bf4acb70a9244
+
+49. A new character's base look: a man as proletarian_healthy or proletarian, a woman as prole_fem or prole_bfem (owner 2026-12-12, after item 48)
+
+    character\classes.cpp, .h: MSClass_PlainModel(Gender, Base) has two plain models for each gender (MSCLASS_BASES): male
+    proletarian_healthy (0) or proletarian (1), female prole_fem (0) or prole_bfem (1). The base look is kept with the character as
+    the quest H9BASE ("1"; none or "0" is the first look, so a character made before the choice keeps its old look; nothing is
+    migrated). MSClass_Model, the plain look wherever one is used (the model written on adventure maps, the look given once on
+    Apollo RP's maps, which Apollo RP then keeps as the player's own and gives back after a uniform), follows it. All four are
+    precached on adventure maps. character\character.cpp, .h: MSChar_NewInSlot and the slots' figures take it (mscharslot_t Base);
+    a central character's part says it after "look ": "base 0" or "base 1"; MSChar_CentralLoad takes the database's when it is
+    given. plugin\charwindow.cpp: the client's screen is told it may pick one (MSCHAR_OPEN flags bit 8, while msscript_classes is 0)
+    and answers ms_charsel new <slot> <class> <gender> "<name>" <base>; the panel has four rows (Male, healthy; Male, plain;
+    Female; Female, blonde); a new central character asks arp_h9_central_new ... "<name>" <base> and gets its base look once it is
+    loaded. plugin\central.cpp: msscript_central_load ... "<name>" [<base>]. Bots and NPCs are unchanged. Harness: persisttest
+    41 of 41 (the base look goes and comes back with a central part, the four models). Not seen in a game.
+
+50. The name of the item in the hands for the weapon box (2026-12-12). plugin\equip.cpp NameThink, four times a second on every
+    map the plugin runs: MSSlots op 4 (byte 4, byte the TS weapon it is held as, the item's name ended by a zero) to a game whose
+    _msslots is 3 or more, when the name or the weapon changes and every 5 s, so an H9 client names the Combat Machete in its
+    weapon box in place of TS's Katana (reTS cl_dll ms\weaponslots.cpp, ts_ammo.cpp). Weapon 0 and no name: nothing held of ours.
+    Not seen in a game.
+
+    msscript_mm.dll MD5 : 07ac4aac14fd71fd8ad5229348ca5d91

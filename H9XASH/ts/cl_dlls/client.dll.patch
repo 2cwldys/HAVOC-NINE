@@ -925,8 +925,8 @@ unchanged.
 
 Original file : client.dll.original (stock client.dll)
 Patched file  : client_patched_cloak.dll
-Original MD5  : cfc60e4e96c51903e6ef7d2b9839b3b7
-Patched MD5   : 74fc8b3039032a31f7d81440bbde0e80
+Original MD5  : acc028e5ab3e6f866f0058b44ca761da
+Patched MD5   : acc028e5ab3e6f866f0058b44ca761da
 Original size : 861184 bytes
 Patched size  : 865280 bytes (+4096)
 
@@ -1048,7 +1048,7 @@ Source: reTS dlls/ts_weapon_info.cpp (the TSW_MECHROCKET row) and dlls/ts_gun.cp
 Built from source rather than applied as a binary patch, so this entry's hash below supersedes
 the Patched line earlier in this file.
 
-client.dll MD5 : a8fdbfbbc69347deeae451f3725ad5b4
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 Your own legs and lower body in first person, cl_h9_body (2026-12-01)
 -------------------------------------------------------------
@@ -1082,7 +1082,7 @@ renderer side (no shadow casting, nothing in the mirror) is in engine-h9-newrend
 Source: reTS cl_dll/h9_body.cpp and h9_body.h (new), StudioModelRenderer.cpp/.h, entity.cpp, view.cpp, hud.cpp,
 CMakeLists.txt. Built from source, so this entry's hash supersedes the Patched lines earlier in this file.
 
-client.dll MD5 : 7c9b78cc73222b1f984dfb9149b8b58c
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 First-person body, round 2: the body's own legs kick, from the lower chest down (2026-12-01)
 -------------------------------------------------------------
@@ -1111,7 +1111,7 @@ out of the view's lower edge.
 Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp. Built from source, so this entry's hash
 supersedes the earlier ones.
 
-client.dll MD5 : 9ebaac469eaf5499c0422d27a17840ee
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 First-person body, round 3: every kick is TS's own first-person kick (2026-12-01)
 -------------------------------------------------------------
@@ -1138,7 +1138,7 @@ sequence drives the legs (dives, rolls, jumps).
 Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp, ev_ts.cpp. Built from source, so this entry's
 hash supersedes the earlier ones.
 
-client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 48. The first-person hands, sleeves and kick legs baked from each player model's own texture (2026-12-01)
 
@@ -1171,7 +1171,7 @@ client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
       divided by its mean, held to 0.6..1.15, at 0.6 strength) is multiplied back on the hands and forearms. The texels no
       triangle covers take the final colour of the nearest covered one (no rim in the filtering and the mipmaps).
 
-    client.dll MD5 : 2f9ff3da449076252effb45d2621e849
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 First-person body, round 4: the kick is v_melee's, on the player's own legs (2026-12-01)
 -------------------------------------------------------------
@@ -1206,7 +1206,7 @@ Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h (the solver, plai
 the solver's test is cl_dll/tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the
 earlier ones.
 
-client.dll MD5 : c16c1f58eb68958ada885cf2fc035d8c
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 Item 48, the bake off the drawing thread (2026-12-01):
     The bake runs on a worker thread (h9_handsbake.cpp): the model files are read through the C runtime, the player model analysed
@@ -1256,7 +1256,7 @@ Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, ev_ts.cpp (the c
 test, tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the earlier ones.
 
 The build in this folder (main's siege notice lines, item 46, merged with the first-person body and the baked hands, item 48):
-client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
+client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 49. A player's own weapon models over the server's custom hands copies, cl_h9_ownweapons (2026-12-02)
 
@@ -1272,39 +1272,39 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     precaches the stock file of each copy it sends, and CL_LoadModel finds it. Each copy is decided once a map (its file read
     once, at its first draw); a new map decides again. 0 draws the server's copies, as before.
 
-    client.dll MD5 : b1789979e584e208363ca0d47bc20542
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 50. Standing up from a duck where the standing and ducking hulls disagree (2026-12-03). The report: in front of the Alexandria MSR steps on h9_tsrp_hive, after a stunt the player stays crouched until +jump. The map's standing hull rests an origin at floor + 36.034 there, its ducking hull at floor + 18: PM_UnDuck's standing test 18 above the ducked origin was solid by 0.003 units, forever. On the ground PM_UnDuck now tries up to 1 unit higher in 1/32 steps (pm_shared\pm_shared.cpp, in both the server and the client's prediction; reTS\reference\DEVIATIONS.md). The Linux ts_i386.so is not rebuilt in this change.
 
-    client.dll MD5 : 1e657253c0e9e629e1f0ca1e5bc14166
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 51. The red laser MG42, weapon 42 (2026-12-05). The client half of mp.dll item 23: the shared weapon table and the prediction of its mount (the server's verdict and the mounted stance carried from command to command, cl_dll\hl\hl_weapons.cpp), the 45-degree turn limit (input.cpp CL_CreateMove), the plasma in two styles, the laser rifle's green and the MG42's red (ts_bullets.cpp: the tint, the lights and the sprites mg42_trail/bolt/hit/muzzle by the round's caliber, 16), the fire sound, the bipod's sound to other players (EV_TSReload phases 20 and 21), the buy menu (Special Purpose, the sprite weapons\mg42.spr, caliber 16), the weapon bar (column 4, row 14), the spectator's lookup of p_mg42_mounted and h9\v_mg42.mdl in the stock table of cl_h9_ownweapons. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : d533a07c115c00f6d45dc04df2b6b03c
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 
 52. The red laser MG42, the owner's test (2026-12-05, after item 51): the prediction's half of mp.dll item 24 (the unmounted shot's spread and kick, the gunbash folding the bipod); the shooter in third person hears the bipod fold and unfold (EV_TSReload's bipod phases, as other players do: his view model's sequence event plays only in first person); h9\v_mg42.mdl's size and FNV-1a 64 in the cl_h9_ownweapons table follow the model with its own reload; the buy menu queued no ammo of caliber 16 (its ammo loops and arrays stopped at 15: now TS_NUM_CALIBERS, m_ammoRounds/m_ammoUnits 17). The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : 62bc080133cafeae1da39719f39ecec1
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 
 53. The red laser MG42's reload done in place (2026-12-05, after item 52): h9\v_mg42.mdl's size and FNV-1a 64 in the cl_h9_ownweapons table follow the model, whose two reloads now keep the gun where it is (no turn toward the player) and do every step in place. Nothing else changed. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : c0abcd37b3d0f600614fffc87a76823d
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 
 54. The red laser MG42's reload by the right hand (2026-12-05, after item 53): h9\v_mg42.mdl's size and FNV-1a 64 in the cl_h9_ownweapons table follow the model, whose two reloads are now worked by the right hand while the left hand, the arm the player sees, stays on the gun (the gun held where it is). Nothing else changed. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : bf51d297363924c824023939f7a8dac6
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 
 55. Arm gestures on players' models (2026-12-05, after item 54): the new file h9_gestures.cpp, cvar cl_h9_gestures (1; 0 off). With the red laser MG42 the left arm of every player model the client draws (other players, and the shooter in third person; not the first-person body) moves on top of its pose, the lying mount included: on the reload event the hand goes down to the drum and back, then up to the cover and back, over the reload's length; on the bipod's unfold or fold event it goes forward under the barrel and back, over MG42_DEPLOY_TIME. The arms are found from the skeleton's shape (H9Body_Skeleton's neck), never from bone names; hooked in StudioDrawPlayer after StudioSetupBones, started from EV_TSReload, the cvar created in CHud::Init. Nothing else changed. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : 0e2f5cde52564de356a9f50bc0b7f4bc
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 56. Your own chat line over your own head (2026-12-05, after item 55): cl_h9_chatbubble_own (now 1 by default) shows the player's own line in a box over his own head, drawn exactly as every other speaker's box is (the same Show over his located head: art, text, pointer, fade, the lift over the typing sprite), seen while his view is in third person; the box near the top of the screen is gone. The switch still asks the server for his own line (userinfo _h9chatbubble 1s). Nothing else changed. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : 6ee90038f01682fba0167255baf88df2
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 57. The adventure mode's client: msscript's screens and HUD (2026-12-06, after item 56)
 
@@ -1334,7 +1334,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     counts; tests\test_arpinv.cpp has 4324 checks and 2 fail, because one of the five MG42 names upstream added to
     sprites\h9_arpicons.txt is no longer drawn whole on the 1920x1080 and 2560x1440 screens (105 of 106 names whole).
 
-    client.dll MD5 : cd8f026f913a509b51929477329b0ef6
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 58. The character screen: up to eight characters, in H9's look (2026-12-08, after item 57)
 
@@ -1485,7 +1485,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Items 58 to 72 are one build, with the game library of mp.dll items 26 to 36. The code in cl_dll\ms\ is under the Half-Life
     SDK licence, as the rest of reTS. The client.so is not rebuilt in this change (the Linux build has no client).
 
-    client.dll MD5 : 9bcc8f2b060b0a45dda912f5156fe04e
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 73. The factions page and relations (2026-12-08, after item 72)
 
@@ -1523,7 +1523,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     Items 73 to 79 are one build. mp.dll is not rebuilt for it.
 
-    client.dll MD5 : 7c6a4ec53adb9d9e5b127902bf2c2970
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 80. Gore, the client's half (2026-12-08, after item 79)
 
@@ -1550,7 +1550,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     Items 80 to 84 are one build, with the mp.dll of its items 37 to 39.
 
-    client.dll MD5 : 0e959d71c4748d3bd62791725a156fa3
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 85. What the weather leaves on the ground (2026-12-08, after item 84)
 
@@ -1563,7 +1563,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     Items 85 and 86 are one build. mp.dll is not rebuilt for it.
 
-    client.dll MD5 : d558173fae905b49fd2b9c4eb5eb7e43
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 87. Snow and water on people and creatures (2026-12-08, after item 86)
 
@@ -1582,7 +1582,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     Items 87 to 89 are one build, with the mp.dll of its item 40.
 
-    client.dll MD5 : 039eae19996042346acbd4fc2ac7bd9d
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 90. Snow, water and sand on glass (2026-12-08, after item 89)
 
@@ -1590,35 +1590,35 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     the map's glass, and when a pane breaks what lay on it falls and the weather comes in until the pane is back. The renderer draws what
     lies on it (h9_nr_ground, engine-h9-weather.patch).
 
-    client.dll MD5 : 32eaf4b572ab04f376ddacebb5cb5dc1
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 91. The weather finds the sky (2026-12-08, after item 90)
 
     h9_weather.cpp: a line goes through the sky and ends at the solid behind it, so the sky is the first of the map's faces on the way.
     Before, nothing fell where the map goes on behind its sky, as on h9_tsrp_hive. The clouds' dome is finer and stands behind everything.
 
-    client.dll MD5 : 7e5d0752f825e86f8b8a8ac90f134089
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 92. The weather says when it turns (2026-12-08, after item 91)
 
     h9_weather.cpp, h9_weather_calc.h, ms/eventlog.cpp, hud_redraw.cpp: a line in the event log and a short flash of the screen, on roleplay
     and adventure maps with a sky (cl_h9_weather_notice).
 
-    client.dll MD5 : b505262af572d83532d646c19f0b88b7
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 93. Rain and snow stay out of rooms and are seen from further away (2026-12-08, after item 92)
 
     h9_weather.cpp, h9_weather_calc.h: the pictures of far rain are cut where a wall or a roof begins; rain and snow are drawn up to
     2950 units away (it was 900); a part of a map whose sky is lower than the rest has its rain on the roofs.
 
-    client.dll MD5 : 5083d8c176d7c927a73c58fbd8420168
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 94. A new choice in a conversation cuts the line that is being spoken (2026-12-09, after item 93)
 
     h9_tts.cpp, h9_tts_platform.h, h9_tts_mix.h, h9_tts_win.cpp, h9_tts_web.cpp: a line sent with the flag 16 (the server's
     h9_tts_replace, which the dialog of msscript uses) stops what that speaker is saying and what of his waits, and is spoken at once.
 
-    client.dll MD5 : 971f802918e204f3e8df255c7101f2eb
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 95. The blood lasts half as long on a ts_ map (2026-12-09, after item 94)
 
@@ -1626,7 +1626,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     marks, pools and streams (45 s) and lumps (30 s) last that many percent of their time. h9_gore_blood.h: BloodShow.life scales
     them. Other maps as before. With mp.dll item 42 (the body).
 
-    client.dll MD5 : 514e289ccb7d456c5552a12f0467f7cf
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 96. A body keeps the look its player had (2026-12-09, after item 95)
 
@@ -1634,7 +1634,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     takes them for the body at its first drawing, so the body is drawn in that model whoever has its slot, or nobody. A note not used
     in 90 s is dropped. The cvar _h9corpse (userinfo, 1) tells the server this game reads it. hud.cpp calls H9Corpse_Init.
 
-    client.dll MD5 : 7c617979b3d7452302aa574436e6cdd5
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 97. The gate of a city starts the player's own game on an adventure map (2026-12-09, after item 96)
 
@@ -1643,7 +1643,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     The cvar cl_h9_gatetravel (default 1, saved): 0 and the game stays, with a line in the console. The browser game cannot follow.
     With xash.dll (engine-h9-ships.patch) and menu.dll (mainui-h9-ships.patch).
 
-    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 98. The system voice no longer speaks over a Kokoro line that is still playing (2026-12-09, after item 97)
 
@@ -1651,7 +1651,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     goes to the system voice only once no Kokoro voice is sounding (6.5 s from its arrival at the most); a slow helper gets 4.5 s to start
     a line instead of 3; a cancel that is still draining is waited for. Tests: tests/ttsfallback_test.cpp. Not heard in a game.
 
-    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 99. A body keeps its player's look after he leaves (2026-12-09, after item 98)
 
@@ -1663,7 +1663,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     for the same entity. Also h9_handsbake.cpp: the browser build has no worker thread and no exceptions, so the hands bake is off
     there (#ifdef __EMSCRIPTEN__); the PC build is unchanged.
 
-    client.dll MD5 : 8cf810d95764187162701d4a4d12b583
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 100. A burst head throws gibs (2026-12-09, after item 99)
 
@@ -1671,7 +1671,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     (a skull, bones and meat; agibs.mdl for green blood), cl_h9_gore_headgibs of them (8; 0 none, at most 16), out along the blow, by the
     engine's R_BreakModel with the sounds of flesh. Nothing for a droid's oil or a bloodless body, or when the game has no such model.
 
-    client.dll MD5 : 4783bc13e91933ede93c0c47c4a7496d
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 101. Not used (2026-12-09, after item 100)
 
@@ -1683,7 +1683,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     line under them says "PgUp: older  PgDn: newer". cl_h9_log_keys (default 1, saved): 0 gives PgUp and PgDn their binds back
     (+lookup, +lookdown). Tests: eventlog_test (777 checks). This is the build of item 103.
 
-    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 103. Armed walkers (2026-12-09, after item 102)
 
@@ -1698,7 +1698,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     cl_h9_npc_gait (default 1, saved): 0 draws them as the server plays them. Tests: tests/npcgait_test.cpp (18 checks; 215 of 219
     player models carry the split). This build also has mp.dll item 46's ts_gun.cpp (a holster clears the grip). Not seen in a game.
 
-    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 104. The search plaque comes back (2026-12-10, after item 103)
 
@@ -1709,7 +1709,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     was drawing (m_pPlayerInfo) when it culls one or draws one with no body parts, and the cl_h9_npc_gait comment that
     tools\gen_cvar_index.py reads.
 
-    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 105. Chat bubbles stand over the group arrow (2026-12-10, after item 104)
 
@@ -1718,7 +1718,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     arrow's entity is noted per player slot in H9ChatBubble_NoteEntity and forgotten in InitHUDData. Not seen in a game. The build of
     item 104.
 
-    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 106. Following the leader into his own game (2026-12-10, after item 105)
 
@@ -1727,7 +1727,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     says whether his game lets you in, and your game comes in through the relay once his is up. cl_h9_gatetravel 0 keeps your game
     where it is; the browser game cannot follow. h9travel_test checks the word (32 checks). Not seen in a game.
 
-    client.dll MD5 : d3444c00fcb53c3f241fc39fc7c3961b
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 107. The weather's traces give the trace hull back, the view log, smaller gibs, minimized windows (2026-12-10, after item 106)
 
@@ -1740,7 +1740,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     minimized ("_", or h9_minimize) and comes back from the strip under the inventory window (cl_h9_minimize 0: none of it).
     tests/minimize_test.cpp: 344 passed. Not seen in a game.
 
-    client.dll MD5 : 7177f0393929e77a8352b80316e98644
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 108. A tile moves inside a container (2026-12-10, after item 107)
 
@@ -1748,7 +1748,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     when the server's search window says it knows the command (H9Search OPEN flags, bit 4: ARP_Inventory with ARP_H9Homes, ARP_H9Ships,
     ARP_H9Vault, ARP_H9Trash). Item 107's changes are in it too. Not seen in a game.
 
-    client.dll MD5 : 39c895c8614fa1904af812233afe0296
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 109. The voices are muted while the game is in the background (2026-12-10, after item 108)
 
@@ -1756,14 +1756,14 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     engine's snd_mute_losefocus never reached: they were heard over other windows. Now that stream plays silence while another window
     is in front and snd_mute_losefocus is on (the lines go on, unheard). Item 108's changes are in it too. Not seen in a game.
 
-    client.dll MD5 : eb2f32bca651f2f1f3504e8f5f3de6db
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 110. The view log sees the renderer's camera (2026-12-10, after item 109)
 
     h9_viewlog.cpp: as the view model is drawn, a point 128 units straight ahead of the camera is put through the renderer's matrices
     (TriAPI WorldToScreen); off the middle of the screen it is logged. cl_h9_viewlog 2 logs every tenth of a second. Item 109's changes are in it too.
 
-    client.dll MD5 : 0a6f6f34d22dc3ff76bb8283c0d8811f
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 111. Snow and water on your own body in third person (2026-12-10, after item 110)
 
@@ -1773,7 +1773,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     he is now drawn as kRenderNormal, which looks the same; the fade while aiming and the cloak are as before, and the stock
     renderer keeps TS's transColor 255. Built with mp.dll item 51. Not seen in a game.
 
-    client.dll MD5 : d42bc35c9c53cd4cb9d0b1e09900f4f7
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 112. Sand on people and creatures (2026-12-10, after item 111)
 
@@ -1784,7 +1784,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     (engine-h9-bodysand.patch, ref_gl.dll; h9_newrenderer 1, h9_nr_wetmodels). weather_ground_test: ALL PASSED (the sand
     checks are new). Not seen in a game.
 
-    client.dll MD5 : 733f94af987c8aecbc07dbe3dfe2f02f
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 113. ARP windows roll up in place, and minimized ones come back from tabs at the top of the screen (2026-12-10, after item 112)
 
@@ -1813,7 +1813,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     The roll-up button and the inventory's scroll buttons draw their arrow as a triangle (h9_arpinv_draw.h Arrow, h9_faction_ui.h
     Arrow, vgui_H9Panel.cpp): the window fonts have no caret, so "^" showed as a dot near the top or as nothing.
 
-    client.dll MD5 : 074e76d139ba1c13f4badb2c8466ca16
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 114. A roll-up on the ARP HUD panels (2026-12-10, after item 113)
 
@@ -1830,7 +1830,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     map change and forgotten when it does not come back, a full set, cl_h9_minimize 0). Item 113's changes are in it too. Not
     seen in a game.
 
-    client.dll MD5 : 7a0132b1faf4ae01f5366c031b9ed991
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 115. A rolled-up HUD panel ends at the rail under its title (2026-12-10, after item 114)
 
@@ -1841,7 +1841,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     gave back. Without the art (a plain box) it is the title row as before. The triangle shows how the panel is: point down while
     it is rolled down, point up while it is rolled up (item 114 had them the other way). Not seen in a game.
 
-    client.dll MD5 : 55217efb0dfa2fedd03c7b75a3f6ed47
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 116. What is left rolled up or minimized is kept for the next time (2026-12-10, after item 115)
 
@@ -1854,7 +1854,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     cl_h9_minimize 0 shows everything and keeps the memo. tests\minimize_test.cpp: 4034 passed, 0 failed (the marks, a window's key,
     what a key leaves out, the text and back, a typed text, a short text, a full memo). Not seen in a game.
 
-    client.dll MD5 : e2a3ded21d8bb8a9d557b179f10f4a48
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 117. What is mounted on a gun, on its tile and in its panel (2026-12-10, after item 116)
 
@@ -1869,7 +1869,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     before this sends 0: nothing is drawn. tests\test_arpinv.cpp: 4786 checks, 0 failed (the byte, the cached description, the
     words, the spots on the 96, 80 and 48 pixel tiles, the window with and without the sheet, the shipped sheet). Not seen in a game.
 
-    client.dll MD5 : 1fc9d3ab71e5d6cca7704e85e51595e3
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 118. The HUD panels' X, the HUD options and the MECH panel (2026-12-10, after item 117)
 
@@ -1887,7 +1887,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     dead or spectating; cl_h9_arphud_mech (1, saved) switches it, H9 window key "mech". tests\minimize_test.cpp: 4059 passed, 0 failed
     (the closed mark apart from the roll-up, its text and back, a typed text with 'c', ClearMark, the scale steps). Not seen in a game.
 
-    client.dll MD5 : 11514dbdc59aa43b49bbd1e9f63a3c43
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 119. The check mark of an equipped item (2026-12-11, after item 118)
 
@@ -1915,7 +1915,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     and 21000+ layouts at 7 screen sizes with every panel at random places and sizes: none overlaps). tests\minimize_test.cpp: 4059 passed.
     Not seen in a game.
 
-    client.dll MD5 : 0089b3f0af81d6df9ea192da2420fc30
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 121. Ragdolls come back (2026-12-11, after item 120)
 
@@ -1947,7 +1947,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     only their own state and the drawn model's bones. docs\RAGDOLLS.txt. Tests: tests\ragdoll_test.cpp 4578/4578 (the view box checks
     new). Not seen in a game.
 
-    client.dll MD5 : 1d82f18a609a99a78ea9b28088984e29
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 122. The rarity sheen (2026-12-11, after item 121)
 
@@ -1964,7 +1964,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     to the light of the weapon's vertices where the band is. Colour only: nothing moves, no bone, origin, angle or view is touched.
     cl_h9_rarity_sheen (1, saved): 0 none, up to 3 stronger, below 1 fainter. Tests: sheen_test 367 passed, 0 failed (the message read and refused, grades, wear and colours, the timing of a pass, two players apart). Not seen in a game.
 
-    client.dll MD5 : 3740eb62285ae53546f6e6e0b46713d8
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 123. The weather's fog is seen, the weather lands on the screen, acid rain (2026-12-11, after item 122)
 
@@ -1991,7 +1991,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Tests: weather_calc_test, weather_ground_test, weather_sand_test all passed (the fog's limits and colours, acid rain's message and
     notice, the screen's rates, a running drop, a melting flake). Not seen in a game.
 
-    client.dll MD5 : 315265fe239f28ba2f2d1e2ae6c22e00
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 124. The gore code gives the trace hull back (2026-12-11, after item 123)
     h9_gore.cpp: the five places that set the point hull for a gore trace (a gore message, a body's pool, the drips, a
@@ -2000,7 +2000,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     (the kind of leak fixed for the weather in item 107). Built with the client in the shared tree as it stood (it also
     holds the other engineers' items up to 123). Not seen in a game.
 
-    client.dll MD5 : 8a7e79cadf47329f0be69cb940df6a01
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 125. Apollo RP's guns in the inventory window: each cell's own attachments, its own pictures (2026-12-11, after item 124)
    MSInv op 8 (ATTACH: byte grid 0 his own cells or 1 the grid he searches; short first; byte count; a byte each, 128 and the
@@ -2036,13 +2036,13 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     modes from 200 units, 22 percent at 1500.
     Tests: weather_calc_test, weather_sand_test, weather_ground_test all passed. Not seen in a game.
 
-    client.dll MD5 : d10be09587c48461cd765a679481b368
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 128. The gore rule knows falls (2026-12-11, after item 127)
    cl_dll/h9_gore_fly.h includes dlls/h9_gore_rule.h, which has the fall's kind now (mp.dll's item of the same day); nothing the
    client draws changes. Tests: gore_test rules, 25793 checks, 0 failed.
 
-    client.dll MD5 : 799ff2b24e2f1675fd52f4427b25610f
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 129. The weather's fog is round the player; acid rain's water lies acid (2026-12-11, after item 128)
 
@@ -2057,7 +2057,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     weather's puddles turn a faint sickly green by it, drawn by the same puddle program as rain's.
     Tests: weather_calc_test, weather_sand_test, weather_ground_test all passed. Not seen in a game.
 
-    client.dll MD5 : 92589d0fab661fd4df67e97c040b2427
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 130. Monsters ragdoll on every death; the bullet dance keeps a body limp; a body at rest is told to the server; no gore marks round
    the eyes (2026-12-11, after item 129)
@@ -2071,20 +2071,20 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
    mirror put his holes and wounds round the eyes). Tests: ragdoll_test 4581 checks, 0 failed (a dance moves a point 22 units while
    the neck stays at z 5). Not seen in a game.
 
-    client.dll MD5 : 39cd1edc481ea739afd21ec8f487411a
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 131. No boss and no badly held skeleton lies as a ragdoll (owner 2026-12-11, after item 130)
    cl_dll/h9_ragdoll.cpp: a creature starts no ragdoll when h9gore::NoRagdoll names its model (mp.dll's item of the same day);
    players and bots as before. Tests: ragdoll_test 4581 checks, 0 failed. Not seen in a game.
 
-    client.dll MD5 : 297df5a9225ca08e5ba8de678889a3af
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 132. Every monster of human shape lies as a ragdoll but those on ts\ragdoll_blacklist.txt (owner 2026-12-11, after item 131)
    cl_dll/h9_ragdoll.cpp: H9Ragdoll_VidInit reads the game folder's ragdoll_blacklist.txt (COM_LoadFile) into h9gore::SetBlacklist,
    as the server does at its map start; a creature whose model is on it starts no ragdoll. The file ships from
    xash3d-h9-patches\overlay\ts. Players and bots as before. Tests: ragdoll_test 4581 checks, 0 failed. Not seen in a game.
 
-    client.dll MD5 : 7cff1ca430b97532d162f2e701776e59
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 133. The quick throw's view (owner 2026-12-11, grenade parity; with mp.dll item 64)
    cl_dll/h9_quickthrow.cpp, .h (new): H9QThrow (sent only to a game that says _h9qt 1, a userinfo cvar it registers) makes the view
@@ -2096,7 +2096,7 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
    no key and no config.cfg, userconfig.cfg or autoexec.cfg binds J (MSKeys_GiveFree); bit 4 of cl_h9_freekeys remembers it, as
    ms/objpanel.cpp's key list does on adventure and roleplay maps. Not seen in a game.
 
-    client.dll MD5 : c63d2f15b91b26420be6ccf0664cf227
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
 134. The quick throw in first person: the weapon stays raised, the left arm tosses the grenade (owner 2026-12-12, after item 133)
    In place of item 133's view model swap and draw: H9QThrow starts the left arm of the contextual animations (the wrist's mechanism,
@@ -2107,4 +2107,34 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
    swapped and the weapon's anims no longer wait (com_weapons.cpp and ev_ts.cpp back as before). Tests: ctxanim_test view, 380
    models, 372 with a hand to raise, 0 failures. Not seen in a game.
 
-    client.dll MD5 : be349d8eb8b2308663f68c98592711f3
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
+
+135. The character screen: a new character picks a man or a woman in one of two plain looks (owner 2026-12-12, after item 134)
+   cl_dll/ms/ms_charsel_calc.h, ms_charsel.cpp: while the server says it takes a base look (MSChar op 4, flags bit 8: msscript with
+   msscript_classes 0), the new character's page shows four figures in place of two: MALE Healthy (proletarian_healthy), MALE Plain
+   (proletarian), FEMALE Plain (prole_fem), FEMALE Blonde (prole_bfem), each figure in its own model (PlainModel, LookName; LookPage,
+   ColumnGender, ColumnLook). The first of each gender is the old default, and picked until another is clicked. CREATE sends
+   ms_charsel new <slot> <class> <gender> "<name>" <look>, look 0 or 1 (CmdNew); a server without bit 8 gets the old two figures and
+   the old command. h9_charsel_demo <n> 3 shows the page with the blonde woman picked. Tests: ms_charsel_test 2655 passed, 0 failed.
+   Not seen in a game.
+
+136. The OXYGEN panel (owner 2026-12-12, the space suit's air while a suit is worn, and on a vacuum map; ARP_Uniforms)
+   cl_dll/h9_arphud.cpp: the second HUD's lines of kinds 22 (HUDK_OXYGEN_HEAD, "Space suit" or "No space suit") and 23 (HUDK_OXYGEN_BAR,
+   "Air: <value> / <full>") go into a panel of their own, "OXYGEN" (H9ARP_OXYGEN, a seventh panel), as the mech's lines go into the MECH one:
+   the row and a meter bar with its numbers (CollectMech with the bar's kind and the title). It stands in the middle column at the second
+   HUD's height (x -1), after the MECH panel in the stacking order, has the "^" and the "X" of every HUD panel, is a window of its own
+   ("oxygen", h9_windows) and goes while dead or spectating. cl_h9_arphud_oxygen (1, saved) switches it. An older client shows the lines
+   as text. docs\ARP_UNIFORMS.txt, 12; docs\H9_VGUI.txt. Not seen in a game.
+
+137. The character screen's slots: a double click plays (owner 2026-12-12, after item 135)
+   cl_dll/ms/ms_charsel.cpp, Click(), HIT_COLUMN: on the slots page one click on a character only selects it; it is played by a double
+   click (two clicks on the same one within 0.4 s), by PLAY, or by its number key. Not seen in a game.
+
+138. The weapon box names the item in the hands (owner 2026-12-12; with msscript_mm.dll's equip.cpp NameThink)
+   cl_dll/ms/weaponslots.cpp, weaponslots.h, weaponslots_calc.h, ts_ammo.cpp: MSSlots op 4 carries the name of the item in the hands, and the
+   bottom-right weapon box shows it ("Combat Machete" in place of "Katana"); msslots::PROTOCOL 2 -> 3 (_msslots 3). Not seen in a game.
+
+139. A smaller plaque for msscript monsters (2026-12-12). h9_arphud.cpp: the kind 24 (KIND_PLQ_SMALL, HUDK_PLAQUE_SMALL) is the heading of a plaque drawn
+    at 0.7 of the art scale and width with its font one step smaller; the rows are the plaque's kinds. Not seen in a game.
+
+    client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da

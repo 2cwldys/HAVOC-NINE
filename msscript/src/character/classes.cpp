@@ -73,8 +73,13 @@ const msclass_t g_MSClasses[MSCLASSES] = {
 
 bool g_MSClassesOn = true;
 
-// A plain character: the Proletarians' models, which Apollo RP lets a citizen wear (arp_h9_models_pro)
-const char *MSClass_PlainModel(int Gender) { return Gender == GENDER_FEMALE ? "prole_fem" : "proletarian_healthy"; }
+// A plain character: the Proletarians' models, which Apollo RP lets a citizen wear (arp_h9_models_pro). Each gender has two,
+// chosen as the character is made (its base look, MSCLASS_BASES); 0, the first, is the one of a character made before the choice
+const char *MSClass_PlainModel(int Gender, int Base)
+{
+	static const char *const s_Plain[2][MSCLASS_BASES] = {{"proletarian_healthy", "proletarian"}, {"prole_fem", "prole_bfem"}};
+	return s_Plain[Gender == GENDER_FEMALE ? 1 : 0][Base == 1 ? 1 : 0];
+}
 
 static const char *const s_PlainKit[] = {"gun_beretta", "gun_m3", "smallarms_knife", NULL};
 const char *const *MSClass_Kit(int Class) { return Class >= 0 && Class < MSCLASSES ? g_MSClasses[Class].Kit : s_PlainKit; }
@@ -109,7 +114,7 @@ const char *MSClass_Model(CBasePlayer *pPlayer)
 {
 	int Class = MSClass_Of(pPlayer);
 	if (Class < 0)
-		return g_MSClassesOn ? "" : MSClass_PlainModel(pPlayer->m_Gender);
+		return g_MSClassesOn ? "" : MSClass_PlainModel(pPlayer->m_Gender, MSClass_BaseOf(pPlayer));
 	const msclass_t &C = g_MSClasses[Class];
 	int Cell = pPlayer->m_WornCell;
 	if (Cell < 0 || Cell >= pPlayer->m_Inventory.size() || pPlayer->m_Inventory[Cell].Count < 1)
@@ -146,6 +151,20 @@ void MSClass_Set(CBasePlayer *pPlayer, int Class)
 	if (!pPlayer || Class < 0 || Class >= MSCLASSES)
 		return;
 	SetQuestData(pPlayer, QUEST_CLASS, g_MSClasses[Class].Id);
+}
+
+// The base look (a quest, H9BASE, saved with the character): "1" the gender's second plain model; no quest, the first
+#define QUEST_BASE "H9BASE"
+int MSClass_BaseFromQuests(mslist<quest_t> &Quests)
+{
+	msstring *pData = QuestData(Quests, QUEST_BASE);
+	return pData && *pData == "1" ? 1 : 0;
+}
+int MSClass_BaseOf(CBasePlayer *pPlayer) { return pPlayer ? MSClass_BaseFromQuests(pPlayer->m_Quests) : 0; }
+void MSClass_SetBase(CBasePlayer *pPlayer, int Base)
+{
+	if (pPlayer)
+		SetQuestData(pPlayer, QUEST_BASE, Base == 1 ? "1" : "0");
 }
 
 // The kit mark (a quest, h9_kit, saved with the character): its weapon slots were filled once from the class kit

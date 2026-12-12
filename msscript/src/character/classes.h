@@ -52,7 +52,8 @@ extern const msclass_t g_MSClasses[MSCLASSES];
 // stays in its save and counts again once they are on
 extern bool g_MSClassesOn;
 int MSClass_ById(const char *pszId); // MSCLASS_NONE when none is called that
-const char *MSClass_PlainModel(int Gender);		  // a plain character's player model, by gender_e
+#define MSCLASS_BASES 2 // the plain models a gender has: male proletarian_healthy, proletarian; female prole_fem, prole_bfem
+const char *MSClass_PlainModel(int Gender, int Base = 0); // a plain character's player model, by gender_e and base look (0 or 1)
 const char *const *MSClass_Kit(int Class);		  // a class's starting items, or a plain character's; NULL ends them
 // The class a character carries: kept as one of its quests (h9_class), which Classic's character file already saves
 // and an older save simply lacks
@@ -63,6 +64,10 @@ class CBasePlayer;
 int MSClass_Of(CBasePlayer *pPlayer);
 const char *MSClass_Model(CBasePlayer *pPlayer); // the class's model for the armour worn; classes off: the plain one; else ""
 void MSClass_Set(CBasePlayer *pPlayer, int Class);
+// The base look chosen as the character was made (MSClass_PlainModel's Base): a quest (H9BASE); a character made before the choice has none, 0
+int MSClass_BaseFromQuests(mslist<quest_t> &Quests);
+int MSClass_BaseOf(CBasePlayer *pPlayer);
+void MSClass_SetBase(CBasePlayer *pPlayer, int Base);
 // Whether the character's weapon slots were filled from its class kit (equip.cpp MSEquip_FillKit), once
 bool MSClass_KitDone(CBasePlayer *pPlayer);
 void MSClass_SetKitDone(CBasePlayer *pPlayer, bool Done = true);

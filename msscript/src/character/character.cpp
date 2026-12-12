@@ -219,6 +219,7 @@ bool MSChar_SlotInfo(CBasePlayer *pPlayer, int Slot, mscharslot_t &Info)
 	Info.Level = 0;
 	Info.Class = MSCLASS_NONE;
 	Info.Gender = GENDER_MALE;
+	Info.Base = 0;
 	Info.Title = "";
 	Info.Name = Info.Map = Info.Worn = Info.Hand = Info.Id = Info.Look = "";
 	Info.Wielded.clearitems();
@@ -237,6 +238,7 @@ bool MSChar_SlotInfo(CBasePlayer *pPlayer, int Slot, mscharslot_t &Info)
 		return Info.Exists;
 	Info.Class = MSClass_FromQuests(Data.m_Quests);
 	Info.Gender = Data.Gender == GENDER_FEMALE ? GENDER_FEMALE : GENDER_MALE;
+	Info.Base = MSClass_BaseFromQuests(Data.m_Quests);
 	Info.Name = Data.Name[0] ? msstring(Data.Name) : msstring("");
 	Info.Map = Data.MapName[0] ? msstring(Data.MapName) : msstring("");
 	for (int i = 0; i < Data.m_Items.size(); i++) // the armour worn, the weapons held (inventory.cpp's MSInv_WriteSave)
@@ -315,10 +317,12 @@ bool MSChar_LoadSlot(CBasePlayer *pPlayer, int Slot)
 
 // A new character in a slot, saved at once (the caller gives it its class first when it has one: MSClass_Set, then
 // MSHost_CharacterSave again)
-void MSChar_NewInSlot(CBasePlayer *pPlayer, int Slot, const char *pszName, int Gender)
+void MSChar_NewInSlot(CBasePlayer *pPlayer, int Slot, const char *pszName, int Gender, int Base)
 {
 	Blank(pPlayer);
 	pPlayer->m_Gender = Gender == GENDER_FEMALE ? GENDER_FEMALE : GENDER_MALE;
+	if (Base == 1)
+		MSClass_SetBase(pPlayer, Base); // the first look keeps no quest, as a character made before the choice
 	pPlayer->m_DisplayName = (pszName && pszName[0]) ? pszName : STRING(pPlayer->pev->netname); // the save's Name, as Classic's
 	pPlayer->m_CharacterNum = max(0, min(Slot, MSCHAR_SLOTS - 1));
 	pPlayer->m_CharacterState = CHARSTATE_LOADED;
@@ -447,6 +451,7 @@ static void CentralSave(CBasePlayer *pPlayer, mscharcentral_t &Central)
 		}
 		fputs(Col ? "\nend\n" : "end\n", f);
 		fprintf(f, "look %.31s\n", Look(pPlayer->m_Quests));
+		fprintf(f, "base %d\n", MSClass_BaseOf(pPlayer));
 		fclose(f);
 	}
 	else
@@ -499,7 +504,7 @@ void MSChar_Unload(CBasePlayer *pPlayer)
 	pPlayer->m_CharacterState = CHARSTATE_UNLOADED;
 }
 
-int MSChar_CentralLoad(CBasePlayer *pPlayer, int Slot, const char *pszToken, const char *pszName, int Gender, int Gold)
+int MSChar_CentralLoad(CBasePlayer *pPlayer, int Slot, const char *pszToken, const char *pszName, int Gender, int Gold, int Base)
 {
 	mscharcentral_t *pCentral = MSChar_Central(pPlayer);
 	if (!pCentral || Slot < 0 || Slot >= MSCHAR_SLOTS_MAX)
@@ -552,6 +557,8 @@ int MSChar_CentralLoad(CBasePlayer *pPlayer, int Slot, const char *pszToken, con
 		Blank(pPlayer);
 	pPlayer->m_fIsElite = false;
 	pPlayer->m_Gender = Gender == GENDER_FEMALE ? GENDER_FEMALE : GENDER_MALE; // the database's, as the name
+	if (Base == 0 || Base == 1)
+		MSClass_SetBase(pPlayer, Base); // the database's too, when it has one
 	pPlayer->m_DisplayName = pszName && pszName[0] ? pszName : STRING(pPlayer->pev->netname);
 	pPlayer->m_CharacterNum = Slot;
 	pPlayer->m_CharacterState = CHARSTATE_LOADED;
