@@ -129,6 +129,7 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
 new g_cv_acid, g_cv_acid_every, g_cv_acid_damage;
+new g_spr_acid; // the steam of an acid burn (sprites/steam1.spr), 0 when the game has none
 new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
 new g_debugged[64];            // the debug values the games were last told with
 new g_msg;
@@ -199,6 +200,10 @@ public plugin_precache()
 	// registered whatever the cvars say, so that every game learns the message at connect
 	g_msg = engfunc(EngFunc_RegUserMsg, "H9Weather", 13);
 	precache_sound(ACID_HISS);
+	if (file_exists("sprites/steam1.spr", true))
+	{
+		g_spr_acid = precache_model("sprites/steam1.spr");
+	}
 }
 
 public plugin_init()
@@ -837,6 +842,7 @@ public task_acid()
 		}
 		new before = get_user_health(id);
 		emit_sound(id, CHAN_BODY, ACID_HISS, 0.7, ATTN_NORM, 0, PITCH_NORM + random_num(-8, 8));
+		acid_burn_fx(id);
 		ExecuteHamB(Ham_TakeDamage, id, 0, 0, damage, ACID_DMG); // the world's: nobody is credited
 		if (get_pcvar_num(g_cv_debug) != 0)
 		{
@@ -845,6 +851,56 @@ public task_acid()
 			log_amx("[WEATHER] acid rain burns %s: health %d -> %d", name, before, is_user_connected(id) ? get_user_health(id) : 0);
 		}
 	}
+}
+
+/// What a burn shows on his body, to everybody who can see him (himself too, in third person): steam rising off him, a short
+/// spray of yellow-green droplets fizzing off the skin, and a faint green light on him for a moment.
+acid_burn_fx(id)
+{
+	new Float:o[3];
+	pev(id, pev_origin, o);
+	new at[3];
+	at[0] = floatround(o[0]);
+	at[1] = floatround(o[1]);
+	at[2] = floatround(o[2]);
+	if (g_spr_acid)
+	{
+		for (new i = 0; i < 2; i++)
+		{
+			message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+			write_byte(TE_SMOKE);
+			write_coord(at[0] + random_num(-10, 10));
+			write_coord(at[1] + random_num(-10, 10));
+			write_coord(at[2] + random_num(-18, 22));
+			write_short(g_spr_acid);
+			write_byte(random_num(3, 5)); // scale, in tenths
+			write_byte(18); // frame rate
+			message_end();
+		}
+	}
+	message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+	write_byte(TE_BLOODSTREAM);
+	write_coord(at[0]);
+	write_coord(at[1]);
+	write_coord(at[2] + random_num(0, 24));
+	write_coord(random_num(-10, 10)); // the way it sprays: mostly up
+	write_coord(random_num(-10, 10));
+	write_coord(18);
+	write_byte(195); // the palette's yellow-green (an alien's blood)
+	write_byte(random_num(35, 60));
+	message_end();
+	message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+	write_byte(TE_DLIGHT);
+	write_coord(at[0]);
+	write_coord(at[1]);
+	write_coord(at[2] + 16);
+	write_byte(7); // radius, in tens of units
+	write_byte(90);
+	write_byte(230);
+	write_byte(70);
+	write_byte(3); // life, in tenths of a second
+	write_byte(40); // decay
+	message_end();
 }
 
 /// Out under the open sky: the line from his eyes straight up ends at the sky, with no roof, door or ship of a brush on the way, and he is not

@@ -173,7 +173,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    falling. Stay under a roof." and the screen flashes green (cl_h9_weather_notice 1).
  * Whoever is alive and stands under the open sky in it (a line from his eyes straight up ends at the sky; no roof, door or ship of a brush on
    the way; not in water up to the waist) takes h9_weather_acid_damage (1) about every h9_weather_acid_interval seconds (5, a third more
-   or less), the first a second or two after he steps out, with a short hiss and a faint green pulse. Kevlar does not stop it. The damage
+   or less), the first a second or two after he steps out, with a short hiss and a faint green pulse. On his body everybody near sees it (he too, in third person): steam rising off him, a
+   short spray of yellow-green droplets and a faint green light. Kevlar does not stop it. The damage
    is the world's: nobody gets a kill for it. A player who cannot be hurt (god mode, a frozen round) is not burnt. h9_weather_debug 1 logs
    each burn with the health before and after.
  * A game that does not know acid rain (version 1.70 and older clients) shows plain rain and still takes the damage.
