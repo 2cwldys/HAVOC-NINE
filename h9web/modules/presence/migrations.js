@@ -1291,4 +1291,13 @@ export const MIGRATIONS = [
       db.exec(`ALTER TABLE arp_characters ADD COLUMN unsafe_exit INTEGER NOT NULL DEFAULT 0 CHECK (unsafe_exit IN (0, 1, 2));`);
     },
   },
+  {
+    version: 39,
+    description: "arp: the host of a local game holds his character until he leaves it the clean way (arp.js, the lease)",
+    up(db) {
+      // host_held: 1 the character was claimed by the host of a local game and not let go the clean way since; the next claim that
+      // is not a map change's reload counts it as an unsafe exit (closing the game takes its release down with it)
+      db.exec(`ALTER TABLE arp_characters ADD COLUMN host_held INTEGER NOT NULL DEFAULT 0 CHECK (host_held IN (0, 1));`);
+    },
+  },
 ];

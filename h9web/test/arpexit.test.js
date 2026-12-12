@@ -7,8 +7,8 @@ import { signup } from "./helpers.js";
 import { A, B, app, call as signed, report, player, pidOf, clientIdFor } from "./arp-helpers.js";
 
 const HIVE = "h9_tsrp_hive";
-const NAMES = ["Neo", "Trinity", "Morpheus", "Niobe", "Tank", "Dozer", "Switch", "Apoc"];
-const DEV = Object.fromEntries(NAMES.map((n, i) => [n, String(i + 1).repeat(32)]));
+const NAMES = ["Neo", "Trinity", "Morpheus", "Niobe", "Tank", "Dozer", "Switch", "Apoc", "Ghost", "Mouse"];
+const DEV = Object.fromEntries(NAMES.map((n, i) => [n, String(i + 1).padStart(2, "0").repeat(16)]));
 
 let t;
 let seq = 0;
@@ -109,5 +109,32 @@ describe("an unsafe end of a character's last session, told at the next claim", 
     t.advance(200);
     await here(B, NAMES);
     for (const n of ["Dozer", "Switch", "Apoc"]) assert.equal((await claim(n, B)).unsafeExit, undefined, n);
+  });
+
+  test("the host of a local game who closes it: his next claim says unsafeExit, though no release came", async () => {
+    await here(A, NAMES);
+    await claim("Ghost", A, { host: true });
+    // the game closed and took its release down with it; he starts it again at once, the lease still his server's
+    assert.equal((await claim("Ghost", A, { host: true })).unsafeExit, true);
+    // and once more, after a clean leave: nothing
+    await release("Ghost", A, { clean: true });
+    assert.equal((await claim("Ghost", A, { host: true })).unsafeExit, undefined);
+    // closed again; this time he comes back after the lease ran out
+    t.advance(200);
+    await here(A, NAMES);
+    assert.equal((await claim("Ghost", A)).unsafeExit, true);
+    assert.equal((await claim("Ghost", A)).unsafeExit, undefined, "told once");
+  });
+
+  test("the host's map change (a release that says nothing, then the reload) is not an unsafe exit", async () => {
+    await here(A, NAMES);
+    await claim("Mouse", A, { host: true });
+    await release("Mouse", A);
+    assert.equal((await claim("Mouse", A, { host: true, reload: true })).unsafeExit, undefined);
+    // his release says clean false when the game saw him go: that is told too
+    await release("Mouse", A, { clean: false });
+    assert.equal((await claim("Mouse", A, { host: true })).unsafeExit, true);
+    await release("Mouse", A, { clean: true });
+    assert.equal((await claim("Mouse", A)).unsafeExit, undefined);
   });
 });
