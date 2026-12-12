@@ -1022,6 +1022,48 @@ def water_bottle(p):
     p.line(12, 25.6, 12, 27.6, 0.9, WHITE)
 
 
+def electronic_lockpick(p):
+    """The Electronic Lockpick: a handheld drill with a pistol grip, a small green screen and a red LED, a drill bit throwing sparks, and a probe on a cable."""
+    lit = (110, 246, 140)
+    p.path([(11.6, 28), (13, 30.6), (18, 30.6), (20.4, 27.4), (23.6, 27)], 0.9, (90, 200, 255))
+    p.rect(23.2, 25.4, 28.6, 29.2, ORANGE, r=0.6, w=0.5)
+    p.line(28.6, 27.3, 30.6, 27.3, 0.6, SILV)
+    p.poly([(9, 18), (15.4, 18), (13.6, 28.6), (7.6, 28.6)], BLACK)
+    p.line(9.4, 21, 13.6, 21, 0.5, DGRAY)
+    p.rect(3.4, 7.6, 21.2, 18.8, DGRAY, r=2)
+    p.rect(5, 8.8, 19.6, 9.8, GRAY, ol=None)
+    p.rect(5.8, 11, 14.4, 16.6, (8, 30, 16), r=0.6, w=0.5)
+    for x0, x1, y in ((7, 9.4, 12.8), (10.2, 13, 12.8), (7, 12, 14.8)):
+        p.line(x0, y, x1, y, 0.6, lit)
+    p.ell(15.8, 11, 18.6, 13.8, RED, w=0.5)
+    p.ell(16.6, 11.6, 17.4, 12.4, (255, 190, 180), ol=None)
+    p.rect(15.8, 15, 19, 16.8, SILV, w=0.4)
+    p.rect(21.2, 10, 24.8, 16.4, SILV, r=0.6)
+    p.line(22.4, 10.6, 22.4, 15.8, 0.5, GRAY)
+    p.poly([(24.8, 11.4), (30, 13.2), (24.8, 15)], GRAY)
+    p.line(25.6, 12, 28.2, 14.2, 0.4, SILV)
+    for x0, y0, x1, y1 in ((28.6, 10.4, 30.4, 8), (29.8, 12, 31.4, 11.2), (29, 15.8, 30.8, 18)):
+        p.line(x0, y0, x1, y1, 0.9, YEL)
+
+
+def cloning_insurance(p):
+    """Cloning Insurance: a medical policy card, a red cross on its left and a DNA helix on its right, under a blue band."""
+    p.rect(2.6, 6, 29.4, 26.4, CREAM, r=2)
+    p.rect(3.3, 6.7, 28.7, 10.2, BLU, ol=None)
+    for x in (5, 7.4, 9.8):
+        p.rect(x, 7.8, x + 1.6, 9.2, WHITE, ol=None)
+    p.rect(7.2, 12.4, 10.6, 23.6, RED, w=0.5)
+    p.rect(3.3, 16.3, 14.5, 19.7, RED, w=0.5)
+    p.rect(7.6, 16.7, 10.2, 19.3, RED, ol=None)
+    a = [(16.6 + i * 0.5, 18 + 3.6 * math.sin(i * 0.5 * math.pi / 3.0)) for i in range(23)]
+    b = [(x, 36 - y) for x, y in a]
+    for i in range(1, 22, 3):
+        p.line(a[i][0], a[i][1], b[i][0], b[i][1], 0.5, GRAY)
+    p.path(a, 0.9, DBLU)
+    p.path(b, 0.9, PURP)
+    p.line(16.6, 24.4, 27.4, 24.4, 0.5, DGRAY)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1062,6 +1104,10 @@ LATER = {
     "7.62x25mm Ammo": lambda p: ammo(p, "7.62x25", tip=(206, 116, 64)),
     "Plasma Cells Ammo": lambda p: cell_ammo(p, "PLASMA", (86, 190, 255), (220, 246, 255)),
     "Red Energy Cells Ammo": lambda p: cell_ammo(p, "RED", (230, 52, 48), (255, 190, 170)),
+    # The Electronic Lockpick (ARP_H9Lockpick)
+    "Electronic Lockpick": electronic_lockpick,
+    # Cloning Insurance (ARP_Items, arp_h9_cloning)
+    "Cloning Insurance": cloning_insurance,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

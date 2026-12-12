@@ -1373,7 +1373,7 @@ void CBasePlayer::PlayerDeathThink()
 		{
 			{
 				extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
-				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, TS's 10 elsewhere
+				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, h9_corpse elsewhere
 				TSCreateDeadCorpse(this, TSCorpseLife());
 			}
 			TSEnterSpectate();   // observer + buy menu; fire-to-respawn via the respawn cmd

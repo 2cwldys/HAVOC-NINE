@@ -27,9 +27,11 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    The water bends a copy of the picture made on the graphics card (one copy a frame, only while something is on the lens). Where that
    cannot be made (the web game) only the beads' edges and glints show.
  * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
-   rain, the sky's own greyed for the rest. It begins at the player and hangs round him, but never hides someone close by: at its
-   thickest a quarter at 300 units, three fifths at 700, all of it at 1170; rain 7 percent at 300 and about a third at 1200. Indoors less of
-   it. In the match modes it begins at 200 units and is a fifth as thick.
+   rain, the sky's own greyed for the rest. It is round the player himself, already at his eye, and thickens with the distance, but never
+   hides someone close by. Fog: a quarter at the eye, a third at 150 units, two thirds at 700. A storm: a sixth at the eye, a quarter at 200.
+   A blizzard or a sandstorm: 30 percent at the eye, 45 at 200, all of it at about 900. Rain: a tenth at the eye, a quarter at 700. Indoors
+   less of it. In the match modes none nearer than 200 units, and a fifth as thick. The new renderer (h9_newrenderer 1) shows it as the
+   old one does.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
    person shows it all as everyone else's does.
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
@@ -177,6 +179,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    short spray of yellow-green droplets and a faint green light. Kevlar does not stop it. The damage
    is the world's: nobody gets a kill for it. A player who cannot be hurt (god mode, a frozen round) is not burnt. h9_weather_debug 1 logs
    each burn with the health before and after.
+ * With h9_newrenderer 1 and h9_nr_ground 1 acid rain lays puddles like rain, turning a faint sickly green as it goes on falling; they stay
+   green until they dry. Rain's puddles stay as they are.
  * A game that does not know acid rain (version 1.70 and older clients) shows plain rain and still takes the damage.
 
 6. TRYING IT OUT

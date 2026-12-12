@@ -235,6 +235,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     3     ARP_H9Shielding (combat shielding in three colours, while arp_h9_shielding is 1)
     1     ARP_H9Turrets (the faction turret, while arp_h9_turrets is 1)
     1     ARP_H9Cloak (the cloaking device, while arp_h9_cloak is 1)
+    1     ARP_H9Lockpick (the Electronic Lockpick, while arp_h9_elockpick is 1)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
@@ -273,7 +274,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Flashlight 40, Bug Scanner 700
 
   Black Market (shop)
-    Flashbang 200, Combat Shielding (Blue) 150000, Cloaking Device 500000, Tazer 500, Lockpick 1000,
+    Flashbang 200, Combat Shielding (Blue) 150000, Cloaking Device 500000, Electronic Lockpick 100000 (arp_h9_elockpick_price), Tazer 500, Lockpick 1000,
     Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug 800, Spray Can 50, Permitted License 2000,
     Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500, 7.62x25mm Ammo 120,
     Plasma Cells Ammo 260, Red Energy Cells Ammo 260, 7.62mm Soviet Ammo 100, .50 BMG Ammo 220, 7.62mm NATO Ammo 120,

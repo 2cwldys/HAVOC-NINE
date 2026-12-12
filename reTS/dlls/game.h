@@ -46,6 +46,7 @@ extern cvar_t h9_mechrocket_damage, h9_mechrocket_radius, h9_mechrocket_speed, h
 	h9_mechrocket_nodrop, h9_mechrocket_selfdamage, h9_mechrocket_push, h9_mechrocket_lift,
 	h9_mechrocket_side; // the Mech rocket launcher (ts_mechrocket.cpp)
 extern cvar_t h9_corpse_dm; // how long a body lies on a ts_ map (player.cpp)
+extern cvar_t h9_corpse; // how long a body lies on every other map (ts_deadcorpse.cpp)
 extern cvar_t h9_pvp_plain; // a player's or a bot's blow on a player is TS's own (player.cpp)
 extern cvar_t teamoverride;
 extern cvar_t defaultteam;

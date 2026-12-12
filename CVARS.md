@@ -28,6 +28,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | Cvar | Default | What it does | Patch |
 |---|---|---|---|
 | `cl_h9_avatars` | `1` | H9: show players' havoc9.org pictures on the scoreboard (cl_avatar.c) | `engine-h9-avatars.patch` |
+| `cl_h9_chat_mouselook` | `1` | H9: the mouse turns the view while the say or say_team line is open (0: it does not) | `engine-h9-cursor.patch` |
 | `cl_h9_cloakfix` | `1` | H9: show a server-side cloak on your own model instead of the client dll's own third person transparency | `engine-h9-cloak.patch` |
 | `cl_h9_joinscreen` | `1` | H9: the menu's join screen while a server is joined (0: the console, as upstream) | `engine-h9-joinscreen.patch` |
 | `cl_h9_menuversion` | `0` | H9: the engine's own version line in the main menu's corner (0 hidden: the menu shows the game's build there; 1 drawn, under scr_drawversion) | `engine-h9-menuversion.patch` |
@@ -115,6 +116,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 
 | Cvar | Default | What it holds | Patch |
 |---|---|---|---|
+| `_h9_disconnected` | `1` | H9: 1 while the client has no server, no join and no map loading (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9_drop` | (empty) | H9: why the last join or game ended (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9_logout_wait` | `0` | H9: seconds this server counts down before a disconnect leaves it (set by the server, ARP_H9Logout) | `engine-h9-logout.patch` |
 | `_h9idl` | `0` | H9: 1 in a game that answers its own listen server's h9_idlisten (set by the engine, cl_h9listen.c) | `engine-h9-listen.patch` |
@@ -268,7 +270,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
-| `h9_corpse_dm` | `5` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
+| `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
+| `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
@@ -1304,6 +1307,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_homes` | `0` | Home storage (ARP_H9Homes). |
 | `arp_h9_homes_slots` | `48` | The cells of one container. |
+
+#### ARP_H9Lockpick
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Lockpick.sma`. Config: `arp.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_elockpick` | `0` | The Electronic Lockpick (ARP_H9Lockpick, docs/APOLLO_RP.txt): an item that forces open any door one looks at, sold by black markets (npcs.ini). |
+| `arp_h9_elockpick_price` | `100000` | What it costs at every salesman who sells it, in credits. |
+| `arp_h9_elockpick_stars` | `4` | The stars, 1 to 5, the town's holder wants him with after it (with the bounty they take, ARP_H9Wanted); he keeps more when he has more. |
+| `arp_h9_elockpick_time` | `10` | The seconds the drilling takes. |
 
 #### ARP_H9Logout
 

@@ -29,7 +29,10 @@
 // body plays its animation, kept out of walls and floors, nudged by hits. When the animation is over (Release) the body takes over
 // from the pose and the speeds the animation left it in: the joints' limits and the leash are taken from that pose, and the
 // animation's hold fades out over LEAD_OUT seconds (the cones and the chest's turn widened as far as it left them, the elbows' and
-// knees' bends and the trunk's shape from that pose). An animation that starts again (TS's bullet dance) leads again (LEAD_IN).
+// knees' bends and the trunk's shape from that pose). An animation that starts again (TS's bullet dance) after the body was released,
+// or that jumps back while it plays, leads by its motion alone (Dance): every point is pushed along the way the animation moves it, up
+// to the animation's speed (at most DANCE_MOST), DANCE of the way in a step; its pose never pulls the body, so the body stays limp and
+// dances where it lies and never springs back into the animation's stiff pose.
 //
 // A frame steps a body at most MOST_STEPS times; time owed beyond that is dropped (a slow frame makes the body slower, never the next
 // frame slower). It is drawn between its last two steps (Drawn), by how much of the next step the time owed already is.
@@ -84,6 +87,7 @@ const float ANG_DAMP_LYING = 0.2f;                        // and besides, times 
 const int MOST_STEPS = 3;                                 // a frame's at most
 const float LEAD = 0.85f;                                 // of the way to the animation's pose, every step, while it plays
 const float LEAD_IN = 0.1f, LEAD_OUT = 0.2f;              // seconds for the animation to take the lead, and to give it up
+const float DANCE = 0.5f, DANCE_MOST = 160.0f;             // a dance's push: of the way to the animation's speed in a step, and its most
 const float TARGET_AHEAD = 0.1f;                          // the animation's pose is carried on at its speed for at most this long
 const int ITERATIONS = 8;
 const int STILL_STEPS = 30;                               // a body lies still when no point has gone STILL_MOVE in this many steps
@@ -195,6 +199,7 @@ struct Body
 	float targetTime, targetAge;
 	bool hasTarget, playing;
 	bool rebase; // the joints' limits are to be taken from the pose at the next step (Release)
+	bool dance;  // an animation that leads now leads by its motion alone (Dance)
 	float lead;
 };
 
@@ -683,6 +688,13 @@ inline void Wake(Body& b)
 	b.time = b.time > SETTLE - 1.5f ? SETTLE - 1.5f : b.time;
 }
 
+// The death animation jumped back while it played (a new one over it): from now on it leads by its motion alone
+inline void Dance(Body& b)
+{
+	b.dance = true;
+	b.targetTime = -1.0f; // the jump is no speed
+}
+
 // The death animation plays (again): it takes the lead
 inline void Lead(Body& b)
 {
@@ -707,6 +719,7 @@ inline void Release(Body& b, V3 origin)
 	b.leash = Sub(b.pos[P_PELVIS], origin);
 	b.leash.z = 0;
 	b.rebase = true;
+	b.dance = true; // a death animation that plays again from here is a dance
 	b.time = 0.0f;
 	b.settled = false;
 	b.still = 0;
@@ -969,7 +982,28 @@ inline void StepOnce(Body& b, const Rig& r, V3 origin, Trace& trace)
 	float allow[P_N];
 	for (int i = 0; i < P_N; i++)
 		allow[i] = 0.0f;
-	if (b.lead > 0.0f && b.hasTarget)
+	if (b.lead > 0.0f && b.hasTarget && b.dance)
+	{
+		for (int i = 0; i < P_N; i++)
+		{
+			if (!b.on[i])
+				continue;
+			V3 want = Mul(b.targetVel[i], STEP);
+			float wl = Len(want);
+			if (wl > DANCE_MOST * STEP)
+				want = Mul(want, DANCE_MOST * STEP / wl), wl = DANCE_MOST * STEP;
+			if (wl > 1e-4f)
+			{
+				const V3 u = Mul(want, 1.0f / wl);
+				const float along = Dot(Sub(b.pos[i], b.old[i]), u);
+				if (along < wl)
+					b.old[i] = Sub(b.old[i], Mul(u, (wl - along) * DANCE * b.lead / LEAD));
+			}
+			allow[i] = Len(Sub(b.pos[i], b.old[i]));
+		}
+		b.targetAge += STEP;
+	}
+	else if (b.lead > 0.0f && b.hasTarget)
 	{
 		const float ahead = b.targetAge < TARGET_AHEAD ? b.targetAge : TARGET_AHEAD;
 		for (int i = 0; i < P_N; i++)

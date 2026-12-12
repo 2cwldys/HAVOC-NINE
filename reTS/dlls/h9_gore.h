@@ -17,6 +17,7 @@ bool H9Gore_MachineHit(CBasePlayer* pPlayer, const Vector& vecAt, const Vector& 
 void H9Gore_Corpse(CBasePlayer* pPlayer, CBaseEntity* pCorpse); // his body takes over what he lost
 
 // A bullet's or a blade's way, and a blast: bodies on the ground are not solid, so the game's own trace does not find them
+bool H9Gore_ClientCommand(edict_t* pEntity); // client.cpp, ClientCommand: h9rp, where a game's ragdoll lies; true when it was that
 void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttacker, float flDamage, int bitsDamageType);
 void H9Gore_Blast(const Vector& vecAt, float flDamage, float flInner, float flOuter);
 

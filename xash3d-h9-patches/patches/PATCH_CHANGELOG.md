@@ -2891,3 +2891,20 @@ engine/client/cl_main.c, CL_H9DisconnectCmd_f: a disconnect held for the server'
 main menu it was picked in (UI_IsVisible, UI_SetActiveMenu false), so the countdown's bar and the transporter's light are seen; the
 owner asked for it. Verified: the cl_main.c section of engine-h9-logout.patch (the last patch of that file) regenerated, and it reverses
 cleanly (git apply -R --check --include). Not seen in a game.
+
+### 2026-12-11 -- engine-h9-joinscreen.patch, engine-h9-cursor.patch, mainui-h9-cursor.patch: menu music after a game, mouse look in chat
+
+Menu music: the main menu played media/gamestartup once per launch (BaseMenu.cpp UI_UpdateMenu, "static bool first"), so after a
+game it stayed silent (the owner's report). `engine/client/cl_h9join.c` (engine-h9-joinscreen.patch, its new-file section): the new
+read-only private cvar _h9_disconnected, 1 while cls.state is ca_disconnected (no game, no join, no map loading), set every frame in
+H9J_Frame. `BaseMenu.cpp` UI_UpdateMenu (mainui-h9-cursor.patch, the last patch of that file): every frame, before the early return
+for a closed menu, a running game (CL_IsActive) is remembered; once the menu is up again with _h9_disconnected 1, host_serverstate 0,
+_h9join 0, cl_background 0 and no demo, the start-up track plays once (UI_HasStartupTrack) and the memory is cleared. A map change or
+a level load keeps a client state or a server, and a game behind an open menu is still active, so neither starts it. CL_Disconnect
+stops the track before, so a playing one is not restarted.
+Mouse look in chat: `engine/client/input/input.c` (engine-h9-cursor.patch, the last patch of that file), IN_Commands: the client's
+pfnLookEvent (The Specialists' IN_ClientLookEvent, its only mouse path on this engine) was sent only with key_dest key_game, so the
+open say / say_team line (key_message) dropped the mouse; engine-h9-chatmouse.patch already kept the mouse grabbed. Now key_message
+sends the look too, not the move, with the new cvar cl_h9_chat_mouselook (default 1, archived; 0 as before).
+Verified: the three sections regenerated (regen_section.py; the new-file section rewritten whole) and each reverses cleanly (git
+apply -R --check --include). Not seen in a game.

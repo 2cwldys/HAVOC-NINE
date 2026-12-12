@@ -259,7 +259,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 131
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 132
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -615,6 +615,10 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     the bots (docs\ARP_CLOAK.txt)
     ARP_H9Cloak: the scanning device, which shows     arp_h9_scan (0; arp.cfg 1)             0: no such item; what players have stays saved
     up the cloaked near its user (docs\ARP_CLOAK.txt, 3)
+    ARP_H9Lockpick: the Electronic Lockpick, which   arp_h9_elockpick (0; arp.cfg 1),       0: no such item; what players have stays saved
+    forces open any door (docs\ARP_WANTED.txt)       arp_h9_elockpick_price (100000),
+                                                     arp_h9_elockpick_time (10),
+                                                     arp_h9_elockpick_stars (4)
     ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
     of npc_lines.txt (docs\TEXT_TO_SPEECH.txt, 3f)   arp_h9_npcvoice_idle (150)
     ARP_H9Travel: characters and ships are saved     none: it works only when an exit of    nothing happens without the adventure plugin

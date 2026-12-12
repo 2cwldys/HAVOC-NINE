@@ -66,12 +66,12 @@ void CTSDeadCorpse::WaitThink()
 	pev->renderamt = amt;
 }
 
-// H9: how long a body lies: h9_corpse_dm seconds (at least one) on a map of TS's own deathmatch (ts_), TS's 10 everywhere else
+// H9: how long a body lies: h9_corpse_dm seconds (at least one) on a map of TS's own deathmatch (ts_), h9_corpse (TS's own was 10) everywhere else
 float TSCorpseLife()
 {
 	if (0 == strnicmp(STRING(gpGlobals->mapname), "ts_", 3))
 		return h9_corpse_dm.value < 1.0f ? 1.0f : h9_corpse_dm.value;
-	return 10.0f;
+	return h9_corpse.value < 1.0f ? 1.0f : h9_corpse.value;
 }
 
 // H9: the look a body had, to the games that read it (the userinfo key _h9corpse): by the time one first sees the body, its slot may be

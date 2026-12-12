@@ -139,7 +139,7 @@ new g_job[MAXPL][33], g_jobHere[MAXPL]   // a central job this map does not offe
 new Array:g_keep[MAXPL]            // the items this map does not have
 new g_bar[MAXPL][3][144]           // why the Republic (1) and the Insurrection (2) do not take the character in play, "": they do
 new Trie:g_last                    // player id -> the slot he had in play as the last map ended
-new g_spotHere[MAXPL][64]          // where the character in play left this map: "x y z yaw time", "" none
+new g_spotHere[MAXPL][64]          // where the character in play left this map: "x y z yaw time", "" none, "elsewhere": on another map since (out of the gate)
 new g_spotOld[MAXPL][SPOT_OLD][48] // the keys of its places on other maps that have run out
 new g_lastFile[128]
 new g_adv[ADV_MAX + 8], g_advLevel, g_advGold, g_advTitle[41], g_advMap[33], g_advWorn[65], g_advHeld[160]
@@ -1551,9 +1551,16 @@ spot_read(id, EzJSON:data)
 	g_spotHere[id][0] = 0
 	for (new i = 0; i < SPOT_OLD; i++)
 		g_spotOld[id][i][0] = 0
-	if (data == EzInvalid_JSON || !g_mapSum[0])
+	if (!g_mapSum[0])
 		return
+	// a new character, with nothing kept yet: it comes out of the adventure gate too
+	if (data == EzInvalid_JSON)
+	{
+		copy(g_spotHere[id], charsmax(g_spotHere[]), "elsewhere")
+		return
+	}
 	new here[72], key[72], text[160], sum[68], x[16], y[16], z[16], yaw[16], when[16], n = 0, old = get_systime() - SPOT_DAYS * 86400
+	new hereWhen = 0, elseWhen = 0 // when it last left this map, and any other
 	formatex(here, charsmax(here), "spot:%s", g_map)
 	new count = ezjson_object_get_count(data)
 	for (new i = 0; i < count; i++)
@@ -1566,12 +1573,20 @@ spot_read(id, EzJSON:data)
 			continue
 		if (equal(key, here))
 		{
+			hereWhen = str_to_num(when)
 			if (equali(sum, g_mapSum))
 				formatex(g_spotHere[id], charsmax(g_spotHere[]), "%s %s %s %s %s", x, y, z, yaw, when)
 		}
-		else if (n < SPOT_OLD && str_to_num(when) < old && strlen(key) < charsmax(g_spotOld[][]))
+		else if (str_to_num(when) > elseWhen)
+			elseWhen = str_to_num(when)
+		if (!equal(key, here) && n < SPOT_OLD && str_to_num(when) < old && strlen(key) < charsmax(g_spotOld[][]))
 			copy(g_spotOld[id][n++], charsmax(g_spotOld[][]), key)
 	}
+	// it has been on another map (this server's or another's) since it left this one, or it has no place here at all (a new character,
+	// or it left this map dead or aboard): it comes in from elsewhere, and ARP_H9Gate brings it out of the adventure gate rather than
+	// where it stood here long ago (a ship still brings it aboard)
+	if (elseWhen > hereWhen || !g_spotHere[id][0])
+		copy(g_spotHere[id], charsmax(g_spotHere[]), "elsewhere")
 }
 
 // Its place on this map now, from ARP_H9Gate, into a save's data; and the places elsewhere that have run out, taken out

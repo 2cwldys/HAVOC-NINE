@@ -637,6 +637,8 @@ void ClientCommand(edict_t* pEntity)
 
 	auto player = GetClassPtr<CBasePlayer>(reinterpret_cast<CBasePlayer*>(&pEntity->v));
 
+	if (H9Gore_ClientCommand(pEntity)) // H9: where a game's ragdoll of a body lies (h9_gore.cpp)
+		return;
 	if (FStrEq(pcmd, "say"))
 	{
 		Host_Say(pEntity, false);

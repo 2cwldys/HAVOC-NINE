@@ -1642,6 +1642,15 @@ public H9Gate_Loaded(id,const spot[])
 		return
 
 	g_Spotted[id] = false
+	// ARP_H9Central: the character has been on another map since it left this one; it comes out of the adventure gate, as a traveller does
+	if(equal(spot,"elsewhere"))
+	{
+		g_Came[id] = g_Arrive
+		if(riding(id) || coming(id))
+			g_Came[id] = false
+		arrive(id)
+		return
+	}
 	new x[16],y[16],z[16],yaw[16],when[16]
 	if(spot[0] && g_SpotOn && get_pcvar_num(p_Spot) && parse(spot,x,charsmax(x),y,charsmax(y),z,charsmax(z),yaw,charsmax(yaw),when,charsmax(when)) == 5
 	&& str_to_num(when) + SPOT_DAYS * 86400 >= get_systime())

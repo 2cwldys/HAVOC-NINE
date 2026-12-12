@@ -13,15 +13,21 @@
  *	  the animation  while the entity's death sequence plays (to its last frame, by its frames, fps and frame rate against animtime),
  *	               it leads the ragdoll (h9rag::Lead): the body plays it, kept out of walls and floors and nudged by hits. When it is
  *	               over the ragdoll has the body, from the pose and the speeds the animation left (h9rag::Release). A death sequence
- *	               that starts again (TS's bullet dance: a new normal_die while he dies) leads again until it is over. A body first
- *	               seen after its death sequence was over is a ragdoll from the start. A creature: the same, with its sequence.
+ *	               that starts again (TS's bullet dance: a new normal_die while he dies, or a body's) leads again until it is over,
+ *	               by its motion alone (h9rag::Dance): the body stays limp and dances where it lies, and never springs back into the
+ *	               animation's pose. A body first seen after its death sequence was over is a ragdoll from the start. A creature: the
+ *	               same, with its sequence.
  *	  his body     TS keeps the dying player for some seconds (the death camera), then makes his body (deadcorpse) and hides him. The
  *	               ragdoll is the player's until then, and goes to the body that is drawn as him near it: it never jumps back to the
  *	               death pose. A body that was not seen dying starts one when it is first drawn, if the death was less than FRESH ago.
- *	  a creature   (msscript's monsters, anything drawn by StudioDrawModel) starts one only from a killing blow the H9Gore message tells
- *	               of, when it is drawn within CREATURE_WAITS of it, and only on a skeleton of human shape (h9gore::BuildSkel finds its
- *	               pelvis, neck, arms and legs). A death sequence alone does not: a creature that feigns death gets up again. Its
- *	               ragdoll stays while its entity does, in the packets or out of them.
+ *	  a creature   (msscript's monsters and NPCs, anything drawn by StudioDrawModel) starts one when it is drawn in a death sequence
+ *	               (or one that lies dead: "dead" in its name), or within CREATURE_WAITS of a killing blow the H9Gore message tells of,
+ *	               and only on a skeleton of human shape (h9gore::BuildSkel finds its pelvis, neck, arms and legs); one without keeps
+ *	               its animation. Its ragdoll stays while its entity does, in the packets or out of them, and ends when the creature
+ *	               plays another sequence that is no death's (one that feigned death gets up again: the Revenant).
+ *	  tells        a body that has come to rest is told to the server once (the command h9rp, when the server's physics key h9rp
+ *	               says it takes it): its points against its entity's origin. The server then takes this player's shots, blades and
+ *	               blows on that body where his game has it lie (dlls/h9_gore.cpp, SeenBy). Again after it was pushed and came to rest.
  *	  the steps    in HUD_CreateEntities, of the newest cl_h9_ragdoll_max that still fall within FAR_AWAY of the view; at most
  *	               h9rag::MOST_STEPS of each in a frame, time beyond them dropped. The others wait where they are. A body is drawn
  *	               between its last two steps, and every draw of a frame (a shadow's, a mirror's) draws the same pose.
@@ -92,12 +98,15 @@ V3 From(const float* p) { return Vec(p[0], p[1], p[2]); }
 
 bool On() { return s_cvOn != nullptr && s_cvOn->value != 0; }
 
-// the server's word, read once a frame: "0" no ragdolls; anything else, or nothing, allows them
-bool s_allowed = true;
+// the server's word, read once a frame: "0" no ragdolls; anything else, or nothing, allows them. And whether it takes h9rp
+bool s_allowed = true, s_tells = false;
+float s_toldAt;
 void ReadAllowed()
 {
 	const char* v = gEngfuncs.PhysInfo_ValueForKey("h9rd");
 	s_allowed = v == nullptr || v[0] != '0';
+	const char* t = gEngfuncs.PhysInfo_ValueForKey("h9rp");
+	s_tells = t != nullptr && t[0] == '1';
 }
 
 // ---- the world -----------------------------------------------------------------------------------------------------------------------------
@@ -213,7 +222,8 @@ const Rigged* RigOf(model_t* model, const studiohdr_t* hdr)
 	return s_rigs.back()->rig.ok ? s_rigs.back().get() : nullptr;
 }
 
-// a death sequence: TS's die_spin and normal_die1..3, Half-Life's die_simple, die_backwards and the like
+// a death sequence: TS's die_spin and normal_die1..3, Half-Life's die_simple, die_backwards and the like; and one that lies dead (a
+// creature's deadground, dead_on_stomach)
 bool Dying(const studiohdr_t* hdr, int seq)
 {
 	if (hdr == nullptr || seq < 0 || seq >= hdr->numseq)
@@ -224,7 +234,8 @@ bool Dying(const studiohdr_t* hdr, int seq)
 	for (; n < 32 && d->label[n] != 0; n++)
 		name[n] = (char)(d->label[n] >= 'A' && d->label[n] <= 'Z' ? d->label[n] + 32 : d->label[n]);
 	name[n] = 0;
-	return strncmp(name, "die", 3) == 0 || strstr(name, "_die") != nullptr || strstr(name, "death") != nullptr;
+	return strncmp(name, "die", 3) == 0 || strstr(name, "_die") != nullptr || strstr(name, "death") != nullptr || strncmp(name, "dead", 4) == 0 ||
+		   strstr(name, "_dead") != nullptr;
 }
 
 // Whether the entity's sequence is a death animation that is still playing: a death sequence (or, for a creature, the one it had when
@@ -243,6 +254,17 @@ bool Playing(const studiohdr_t* hdr, const cl_entity_t* ent, int startSeq, bool 
 	const float since = now > ent->curstate.animtime ? now - ent->curstate.animtime : 0.0f;
 	const float frame = ent->curstate.frame * (d->numframes - 1) / 256.0f + since * ent->curstate.framerate * d->fps;
 	return frame < d->numframes - 1.0f;
+}
+
+// The frame of the entity's sequence now, as Playing works it out; -1 when it has none
+float FrameNow(const studiohdr_t* hdr, const cl_entity_t* ent, float now)
+{
+	const int seq = ent->curstate.sequence;
+	if (hdr == nullptr || seq < 0 || seq >= hdr->numseq)
+		return -1.0f;
+	const mstudioseqdesc_t* d = (const mstudioseqdesc_t*)((const byte*)hdr + hdr->seqindex) + seq;
+	const float since = now > ent->curstate.animtime ? now - ent->curstate.animtime : 0.0f;
+	return ent->curstate.frame * (d->numframes - 1) / 256.0f + since * ent->curstate.framerate * d->fps;
 }
 
 // the player a dead player's body (kRenderFxDeadPlayer) is drawn as: as StudioDrawModel works it out
@@ -347,6 +369,9 @@ struct Doll
 	bool off;     // ended (the model changed): kept so that it does not start again
 	bool pile;    // gore left a pile of it: it moves no more, and is drawn as it lies for the pile's place
 	bool pushOut; // made while it was drawn: its points are put out of the walls at its first step
+	bool told;    // its rest told to the server (h9rp)
+	int lastSeq;  // the entity's sequence and frame when it was last led: a frame that goes back is a new animation over it
+	float lastFrame;
 	int kind;
 	int ent;      // the entity it is drawn on
 	int player;   // whose (a player's and his body's); 0 a creature's
@@ -433,6 +458,23 @@ void Strike(Doll& d, const Blow& b)
 		Wake(d.body);
 }
 
+// A body at rest, told to the server: where its points lie against its entity's origin, in whole units, as one argument
+void Tell(const Doll& d, const cl_entity_t* e)
+{
+	char cmd[512];
+	int n = snprintf(cmd, sizeof(cmd), "h9rp \"%d %.1f %.1f %.1f", d.ent, e->origin[0], e->origin[1], e->origin[2]);
+	for (int i = 0; i < P_N && n > 0 && n < (int)sizeof(cmd) - 40; i++)
+	{
+		const V3 p = Sub(d.body.pos[i], From(e->origin));
+		n += snprintf(cmd + n, sizeof(cmd) - n, " %d %d %d", (int)floorf(p.x + 0.5f), (int)floorf(p.y + 0.5f), (int)floorf(p.z + 0.5f));
+	}
+	if (n <= 0 || n >= (int)sizeof(cmd) - 2)
+		return;
+	cmd[n++] = '"';
+	cmd[n] = 0;
+	gEngfuncs.pfnServerCmd(cmd);
+}
+
 Doll* Start(cl_entity_t* ent, int kind, int player, const Rigged* rig, model_t* model, const studiohdr_t* hdr, const Mat* drawn, float now)
 {
 	Doll* d = &s_dolls[0];
@@ -464,6 +506,7 @@ Doll* Start(cl_entity_t* ent, int kind, int player, const Rigged* rig, model_t* 
 	// while the death animation plays it starts from the animation's pose (it leads from there), else from the last pose alive
 	const bool playing = Playing(hdr, ent, d->startSeq, kind == K_CREATURE, now);
 	Seed(d->body, d->rig, trail && !playing ? alive : drawn, hdr->numbones, trail ? vel : nullptr, d->origin, NoTrace);
+	d->body.dance = !playing; // a body first seen lying: an animation that plays on it later is a dance
 	d->pushOut = true;
 	Blow* b = BlowFor(kind == K_DYING ? player : ent->index, now, kind == K_CREATURE ? CREATURE_WAITS : BLOW_WAITS);
 	if (b != nullptr && b->what == h9gore::GOREMSG_DEATH)
@@ -549,6 +592,14 @@ void H9Ragdoll_Step()
 		}
 		any = true;
 		d.origin = From(e->origin);
+		if (!d.body.settled)
+			d.told = false;
+		else if (!d.told && !d.off && !d.pile && s_tells && s_allowed && now - s_toldAt >= 0.1f)
+		{
+			Tell(d, e);
+			d.told = true;
+			s_toldAt = now;
+		}
 		if (d.off || d.pile || d.body.settled || Len(Sub(Middle(d.body), eye)) > FAR_AWAY)
 			continue;
 		// the newest first
@@ -686,10 +737,11 @@ void H9Ragdoll_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[
 	if (player == 0 ? ent->index <= gEngfuncs.GetMaxClients() : (corpse ? ent->curstate.rendercolor.b != 0 : ent->index != player))
 		return; // a player not drawn as one; a slow motion ghost; the first-person body
 	const float now = gEngfuncs.GetClientTime();
-	// a creature: only one that has a ragdoll, or a killing blow just now
-	if (player == 0 && Find(ent->index, K_CREATURE) == nullptr && (!s_allowed || BlowFor(ent->index, now, CREATURE_WAITS) == nullptr))
-		return;
 	const studiohdr_t* hdr = (const studiohdr_t*)header;
+	// a creature: one that has a ragdoll, or is drawn dying or dead, or a killing blow just now
+	if (player == 0 && Find(ent->index, K_CREATURE) == nullptr &&
+		(!s_allowed || (BlowFor(ent->index, now, CREATURE_WAITS) == nullptr && !Dying(hdr, ent->curstate.sequence))))
+		return;
 	if (hdr->numbones <= 0 || hdr->numbones > MAXSTUDIOBONES)
 		return;
 	const Rigged* rig = RigOf(model, hdr);
@@ -701,6 +753,11 @@ void H9Ragdoll_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[
 	if (player == 0)
 	{
 		d = Find(ent->index, K_CREATURE);
+		if (d != nullptr && !Dying(hdr, ent->curstate.sequence) && ent->curstate.sequence != d->startSeq)
+		{
+			d->used = false; // it lives again (it feigned death) or is another now
+			return;
+		}
 		if (d == nullptr)
 			d = Start(ent, K_CREATURE, 0, rig, model, hdr, b, now);
 	}
@@ -769,11 +826,17 @@ void H9Ragdoll_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[
 	// ragdoll takes the body from there
 	if (!d->pile && s_allowed && Playing(hdr, ent, d->startSeq, d->kind == K_CREATURE, now))
 	{
+		// a new death animation over the last one (the bullet dance): its frame went back, or the sequence changed while it led
+		const float f = FrameNow(hdr, ent, now);
+		if (d->body.playing && (ent->curstate.sequence != d->lastSeq || f < d->lastFrame - 0.5f))
+			Dance(d->body);
+		d->lastSeq = ent->curstate.sequence;
+		d->lastFrame = f;
 		V3 target[P_N];
 		Points(d->rig, b, target);
 		SetTarget(d->body, target, now);
 		Lead(d->body);
-		if (now - d->stepped > 0.1f)
+		if (now - d->stepped > 0.1f && !d->body.dance)
 		{
 			// not stepped of late (too far, or too many fall): it is the animation as the engine has it, and goes on from there
 			memcpy(d->body.pos, target, sizeof(target));

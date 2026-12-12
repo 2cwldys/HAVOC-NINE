@@ -645,19 +645,29 @@ struct FogLine
 	float At(float dist) const { return On() ? Clamp((dist - start) / (end - start), 0.0f, 1.0f) : 0.0f; }
 };
 
-// amount 0 to 1 (the message's fog: 0.8 for fog, about 0.3 for rain, 0.58 a storm, 0.95 a blizzard). Out of a match it begins almost at the eye
-// (FOG_START), so that it hangs round the player, and is whole FOG_SPAN / amount further on: at its thickest a quarter at 300 units, three fifths
-// at 700, all at 1170; never whole nearer than FOG_START + FOG_NEAREST, so that nobody vanishes at close range. `sand`: how much of a sandstorm
-// it is, 0 to 1; out of a match that is a tenth thicker. In a match: from 200 units, a fifth as thick, and sand is no thicker.
-const float FOG_START = 24.0f, FOG_SPAN = 1150.0f, FOG_NEAREST = 900.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f;
+// amount 0 to 1 (the message's fog: 0.8 for fog, about 0.3 for rain, 0.58 a storm, 0.95 a blizzard). Out of a match it is round the player
+// himself: FOG_NEAR times the amount of it already at his eye, thickening by the amount every FOG_SPAN units (a linear fog whose start lies
+// behind the eye), never faster than all of it over FOG_NEAREST. At its thickest 30 percent at the eye, 45 at 200 units, 84 at 700, all at 910;
+// fog 24, 36 and 67 percent, a storm 17, 26 and 48, rain 9, 14 and 25. Nobody close by is hidden: at 100 units at most two fifths. `sand`: how much
+// of a sandstorm it is, 0 to 1; out of a match that is a tenth thicker. In a match: none nearer than 200 units, a fifth as thick, sand no thicker.
+const float FOG_NEAR = 0.30f, FOG_SPAN = 1300.0f, FOG_NEAREST = 1200.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f;
 inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
 {
 	FogLine f;
 	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.1f * Clamp(sand, 0.0f, 1.0f));
 	if (thick < 0.02f)
 		return f;
-	f.start = match ? MATCH_FOG_START : FOG_START;
-	f.end = f.start + fmaxf((match ? MATCH_FOG_SPAN : FOG_SPAN) / thick, FOG_NEAREST);
+	if (match)
+	{
+		f.start = MATCH_FOG_START;
+		f.end = f.start + MATCH_FOG_SPAN / thick;
+	}
+	else
+	{
+		const float slope = fminf(thick / FOG_SPAN, 1.0f / FOG_NEAREST), near = FOG_NEAR * fminf(thick, 1.0f);
+		f.start = -near / slope;
+		f.end = f.start + 1.0f / slope;
+	}
 	for (int i = 0; i < 3; i++)
 		f.color[i] = color[i];
 	return f;

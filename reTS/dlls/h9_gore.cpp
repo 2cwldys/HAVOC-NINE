@@ -30,6 +30,7 @@
 #include "h9_gore_wire.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include <vector>
 
 using namespace h9gore;
@@ -177,6 +178,10 @@ void H9Gore_Frame()
 		const char* has = g_engfuncs.pfnGetPhysicsKeyValue(ent, "h9rd");
 		if (has == nullptr || has[0] != want || has[1] != 0)
 			g_engfuncs.pfnSetPhysicsKeyValue(ent, "h9rd", wants);
+		// and that it takes the command h9rp (where a game's ragdoll lies)
+		const char* tells = g_engfuncs.pfnGetPhysicsKeyValue(ent, "h9rp");
+		if (tells == nullptr || tells[0] != '1' || tells[1] != 0)
+			g_engfuncs.pfnSetPhysicsKeyValue(ent, "h9rp", "1");
 		s_triedUser[i] = user;
 		s_triedWant[i] = want;
 	}
@@ -845,7 +850,7 @@ static void AliveHit(Victim& v, edict_t* ed)
 static const float RD_LEASH = 28.0f, RD_LEASH_UP = 24.0f, RD_LEASH_DOWN = 72.0f;
 
 // Whether the games show this body as a ragdoll (h9_ragdoll on): a dead player of human shape (his death sequence starts one), his body
-// (deadcorpse), and a creature of human shape killed by a blow
+// (deadcorpse), and a creature of human shape that died (its death sequence starts one, or the killing blow)
 static bool Ragdolled(const Victim& v, edict_t* ed)
 {
 	if (h9_ragdoll.value == 0 || !v.dead || ed == nullptr || ed->free || (ed->v.effects & EF_NODRAW) != 0 || ed->v.modelindex == 0)
@@ -1149,6 +1154,100 @@ static edict_t* BodyOf(const Victim& v)
 	return ed;
 }
 
+// ---- where a player's game has a body that lies as its ragdoll ---------------------------------------------------------------------------
+
+// A game whose ragdoll of a body has come to rest tells the server where its points lie (the command h9rp, cl_dll/h9_ragdoll.cpp): 16
+// points (h9rag's Point: pelvis, spine, neck, head, shoulders, elbows, wrists, hips, knees, ankles) against the entity's origin then. That
+// player's shots, blades and blows on the body are then taken on those points, as a body's death pose is taken, while the entity is
+// where it was. Every game's ragdoll lies a little otherwise, so each player's own; a bot's, and a game that tells nothing, are taken by
+// the room (H9Gore_Line). Points out of the room the ragdoll may be in are not taken
+static const int SEEN_POINTS = 16, SEEN_PER = 8;
+enum
+{
+	SP_PELVIS = 0, SP_SPINE, SP_NECK, SP_HEAD, SP_SHOULDER_L, SP_SHOULDER_R, SP_ELBOW_L, SP_ELBOW_R, SP_WRIST_L, SP_WRIST_R, SP_HIP_L, SP_HIP_R,
+	SP_KNEE_L, SP_KNEE_R, SP_ANKLE_L, SP_ANKLE_R
+};
+struct Seen
+{
+	int e, serial;
+	float time;
+	V3 origin;
+	V3 pt[SEEN_POINTS];
+};
+static Seen s_seen[MAX_PLAYERS + 1][SEEN_PER];
+
+// The body e as player me's game has it, if the entity is where it was then
+static const Seen* SeenBy(entvars_t* pevAttacker, edict_t* ed)
+{
+	const int me = pevAttacker != nullptr ? ENTINDEX(ENT(pevAttacker)) : 0;
+	if (me < 1 || me > gpGlobals->maxClients || me > MAX_PLAYERS)
+		return nullptr;
+	for (const Seen& s : s_seen[me])
+		if (s.time > 0 && s.e == IndexOf(ed) && s.serial == ed->serialnumber && Len(Sub(s.origin, From(ed->v.origin))) <= 2.0f)
+			return &s;
+	return nullptr;
+}
+
+bool H9Gore_ClientCommand(edict_t* pEntity)
+{
+	if (strcmp(CMD_ARGV(0), "h9rp") != 0)
+		return false;
+	const int me = IndexOf(pEntity);
+	if (!On() || h9_ragdoll.value == 0 || CMD_ARGC() < 2 || me < 1 || me > MAX_PLAYERS)
+		return true;
+	// one argument: the entity, its origin, then the points (whole units against the origin)
+	const int count = 4 + 3 * SEEN_POINTS;
+	float n[count];
+	int got = 0;
+	for (const char* s = CMD_ARGV(1); got < count;)
+	{
+		char* end;
+		const float f = strtof(s, &end);
+		if (end == s)
+			break;
+		n[got++] = f;
+		s = end;
+	}
+	const int e = (int)n[0];
+	if (got != count || e <= 0 || e >= gpGlobals->maxEntities)
+		return true;
+	edict_t* ed = INDEXENT(e);
+	Victim* v = ed != nullptr && !ed->free ? Find(ed) : nullptr;
+	const Places* pl = v != nullptr && Ragdolled(*v, ed) ? PlacesOf(ed) : nullptr;
+	const V3 origin = Vec(n[1], n[2], n[3]);
+	if (pl == nullptr || Len(Sub(origin, From(ed->v.origin))) > 2.0f)
+		return true;
+	V3 lo, hi;
+	Room(*v, ed, pl->skel->height * pl->scale, lo, hi);
+	Seen got1;
+	got1.e = e;
+	got1.serial = ed->serialnumber;
+	got1.time = gpGlobals->time;
+	got1.origin = origin;
+	for (int i = 0; i < SEEN_POINTS; i++)
+	{
+		got1.pt[i] = Add(origin, Vec(n[4 + 3 * i], n[5 + 3 * i], n[6 + 3 * i]));
+		const V3& p = got1.pt[i];
+		if (p.x < lo.x - 16 || p.y < lo.y - 16 || p.z < lo.z - 16 || p.x > hi.x + 16 || p.y > hi.y + 16 || p.z > hi.z + 16)
+			return true;
+	}
+	Seen* to = &s_seen[me][0];
+	for (Seen& s : s_seen[me])
+	{
+		if (s.e == e)
+		{
+			to = &s;
+			break;
+		}
+		if (s.time < to->time)
+			to = &s;
+	}
+	*to = got1;
+	if (h9_gore_log.value != 0)
+		g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_gore: player %d sees body %d lie, pelvis at %.0f %.0f %.0f\n", me, e, got1.pt[0].x, got1.pt[0].y, got1.pt[0].z));
+	return true;
+}
+
 void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (!On() || flDamage <= 0)
@@ -1159,6 +1258,8 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 	int bestPart = -1;
 	float bestOn = 2;
 	V3 bestAt = from;
+	const Seen* bestSeen = nullptr; // the best is on the points a game told of
+	bool seenFar = false;
 	// the dead players who still lie there themselves (the death camera) only while ragdolls are on: else their hit boxes have the shot
 	const int first = h9_ragdoll.value != 0 ? 1 : MAX_PLAYERS + 1;
 	for (int i = first; i < MAX_PLAYERS + 1 + MAX_OTHERS; i++)
@@ -1183,6 +1284,44 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 			continue;
 		const float size = pl->skel->height * pl->scale, reach = size * (blade ? 0.14f : 0.055f);
 		float on;
+		const Seen* seen = Ragdolled(v, ed) ? SeenBy(pevAttacker, ed) : nullptr;
+		if (seen != nullptr)
+		{
+			// where the shooter's own game has it lie: as a body's death pose, on its points
+			static const int limb[PART_N][3] = {{SP_NECK, SP_HEAD, -1}, {SP_SHOULDER_L, SP_ELBOW_L, SP_WRIST_L}, {SP_SHOULDER_R, SP_ELBOW_R, SP_WRIST_R},
+				{SP_HIP_L, SP_KNEE_L, SP_ANKLE_L}, {SP_HIP_R, SP_KNEE_R, SP_ANKLE_R}};
+			const V3* q = seen->pt;
+			float on2 = 2;
+			const float lower = Between(from, to, q[SP_PELVIS], q[SP_SPINE], on), upper = Between(from, to, q[SP_SPINE], q[SP_NECK], on2);
+			const float trunk = lower < upper ? lower : upper;
+			on = lower < upper ? on : on2;
+			if (trunk < reach * 1.6f && on < bestOn)
+			{
+				best = &v;
+				bestPart = -1;
+				bestOn = on;
+				bestAt = Add(from, Mul(Sub(to, from), on));
+				seenFar = false;
+			}
+			for (int p = 0; p < PART_N; p++)
+			{
+				if (v.st.pile || !pl->has[p] || v.st.level[p] == LEVEL_NEAR || (p == PART_HEAD && v.st.level[p] != 0))
+					continue;
+				const V3 a1 = q[limb[p][0]], b1 = q[limb[p][1]], c1 = limb[p][2] >= 0 ? q[limb[p][2]] : Add(b1, Mul(Sub(b1, a1), 0.6f));
+				const float a = Between(from, to, a1, b1, on), b = Between(from, to, b1, c1, on2);
+				const bool far2 = b < a;
+				if ((far2 ? b : a) < reach && (far2 ? on2 : on) < bestOn)
+				{
+					best = &v;
+					bestPart = p;
+					bestOn = far2 ? on2 : on;
+					bestAt = Add(from, Mul(Sub(to, from), bestOn));
+					seenFar = far2;
+				}
+			}
+			bestSeen = best == &v ? seen : bestSeen;
+			continue;
+		}
 		if (Ragdolled(v, ed))
 		{
 			// it lies where each game's ragdoll has it: a line through the room the ragdoll may be in is a hit, on the part of the server's
@@ -1208,6 +1347,7 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 				}
 			}
 			at = at < in ? in : (at > out ? out : at);
+			bestSeen = nullptr;
 			best = &v;
 			bestPart = part;
 			bestOn = in;
@@ -1244,7 +1384,10 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 	best->at = bestAt;
 	best->dir = Unit(Sub(to, from));
 	best->used = gpGlobals->time;
-	Joint(best->blow, PlacesOf(ed), bestPart, best->at);
+	if (bestSeen != nullptr && bestSeen->e == best->e && bestPart > PART_HEAD)
+		best->blow.joint[bestPart] = seenFar ? LEVEL_FAR : LEVEL_NEAR;
+	else
+		Joint(best->blow, PlacesOf(ed), bestPart, best->at);
 	float parts[PART_N] = {0, 0, 0, 0, 0};
 	if (bestPart >= 0)
 		parts[bestPart] = flDamage;
@@ -1347,7 +1490,7 @@ static void Api_Died(const h9gore_victim_t* victim)
 	v->st.bled = blow && v->st.bled && Allowed("violence_hblood", "violence_ablood", v->st.blood) && v->st.blood != BLOOD_NONE;
 	if (blow)
 		Decide(*v, victim->ent, GOREMSG_DEATH);
-	v->ragdoll = blow;
+	v->ragdoll = true;
 	v->dead = true;
 	v->diedTime = gpGlobals->time;
 }

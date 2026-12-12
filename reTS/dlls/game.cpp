@@ -89,7 +89,8 @@ cvar_t h9_mechrocket_lift = {"h9_mechrocket_lift", "250", FCVAR_SERVER};
 // 1: a blow of a player or a bot on a player is TS's own: the adventure's worn gear, difficulty, armour, class and shield leave it be (msscript reads it); combat shielding still takes it
 cvar_t h9_pvp_plain = {"h9_pvp_plain", "1", FCVAR_SERVER};
 // the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_); on every other map TS's 10 (player.cpp)
-cvar_t h9_corpse_dm = {"h9_corpse_dm", "5", FCVAR_SERVER};
+cvar_t h9_corpse_dm = {"h9_corpse_dm", "10", FCVAR_SERVER};
+cvar_t h9_corpse = {"h9_corpse", "15", FCVAR_SERVER}; // how long a body lies on every map but a ts_ one (ts_deadcorpse.cpp)
 // Where a rocket leaves the Mech, sideways from the middle of it: the launcher is on its LEFT arm,
 // and the player's gun position is the eye, dead centre, so without this a rocket comes out of the
 // middle of its chest. Negative is the Mech's left, positive its right, 0 the centre as before.
@@ -350,6 +351,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_mechrocket_lift);
 	CVAR_REGISTER(&h9_pvp_plain);
 	CVAR_REGISTER(&h9_corpse_dm);
+	CVAR_REGISTER(&h9_corpse);
 	CVAR_REGISTER(&h9_mechrocket_side);
 	CVAR_REGISTER(&teamoverride);
 	CVAR_REGISTER(&defaultteam);

@@ -193,14 +193,17 @@ int main()
 		for (int k = 0; k < 5; k++)
 		{
 			const FogLine w = WeatherFog(kinds[k], false, grey);
-			printf("  (%s, %.2f: %.0f%% at 300, %.0f%% at 700, %.0f%% at 1200, all at %.0f)\n", names[k], kinds[k], w.At(300) * 100, w.At(700) * 100, w.At(1200) * 100, w.end);
-			seen = seen && w.At(1200) >= 0.18f && w.At(300) >= 0.05f;
-			near = near && w.At(300) <= 0.33f;
+			printf("  (%s, %.2f: %.0f%% at the eye, %.0f%% at 150, %.0f%% at 300, %.0f%% at 700, %.0f%% at 1200, all at %.0f)\n", names[k], kinds[k], w.At(0) * 100,
+				w.At(150) * 100, w.At(300) * 100, w.At(700) * 100, w.At(1200) * 100, w.end);
+			seen = seen && w.At(1200) >= 0.18f && w.At(150) >= 0.08f && w.At(0) > 0;
+			near = near && w.At(100) <= 0.4f;
 		}
 		const FogLine sand = WeatherFog(1, false, grey, 1);
-		printf("  (sandstorm: %.0f%% at 300, %.0f%% at 700, all at %.0f)\n", sand.At(300) * 100, sand.At(700) * 100, sand.end);
-		Check("out of a match each fog is seen from 300 units and clearly at 1200, and none is a third at 300", seen && near && sand.At(300) <= 0.33f);
-		Check("never all of it nearer than FOG_NEAREST past its start", sand.end - sand.start >= FOG_NEAREST - 0.5f && r.end - r.start >= FOG_NEAREST - 0.5f);
+		printf("  (sandstorm: %.0f%% at the eye, %.0f%% at 150, %.0f%% at 700, all at %.0f)\n", sand.At(0) * 100, sand.At(150) * 100, sand.At(700) * 100, sand.end);
+		Check("out of a match each fog is round the player already, clear at 150 units and more at 1200, and none is two fifths at 100", seen && near &&
+			sand.At(100) <= 0.4f);
+		Check("never all of it over less than FOG_NEAREST, nor nearer than 800 units", sand.end - sand.start >= FOG_NEAREST - 0.5f && r.end - r.start >= FOG_NEAREST - 0.5f &&
+			sand.end > 800 && r.end > 800);
 		Check("no weather fog: none", !none.On());
 		FogLine own;
 		own.start = 2048;

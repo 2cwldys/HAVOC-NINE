@@ -20,7 +20,15 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  
  #ifndef GL_UNSIGNED_INT_24_8
  #define GL_UNSIGNED_INT_24_8 0x84FA
-@@ -93,6 +96,9 @@ CVAR_DEFINE_AUTO( h9_nr_puddles, "0", FCVAR_ARCHIVE, "h9_newrenderer: shallow re
+@@ -70,6 +73,7 @@ CVAR_DEFINE_AUTO( h9_nr_water, "1", FCVAR_ARCHIVE, "h9_newrenderer: water that r
+ CVAR_DEFINE_AUTO( h9_nr_water_ripples, "1", FCVAR_ARCHIVE, "h9_newrenderer: rings on water where players, NPCs and objects move, land or are hit (0 off, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_water_reflect, "2", FCVAR_ARCHIVE, "h9_newrenderer: water reflections (0 none, 1 the reflection probes only, 2 a mirror of the scene on the main water plane in view)" );
+ CVAR_DEFINE_AUTO( h9_nr_water_refract, "1", FCVAR_ARCHIVE, "h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on)" );
++CVAR_DEFINE_AUTO( h9_nr_ground_acid, "0", 0, "h9_nr_ground: how much of the rain is acid rain, 0 to 1: the weather's puddles turn a faint sickly green (the game sets it)" );
+ CVAR_DEFINE_AUTO( h9_nr_puddles, "0", FCVAR_ARCHIVE, "h9_newrenderer: shallow reflective puddles on outdoor floors that ripple when walked through (0 off, 1 on)" );
+ 
+ #define WATER_MAX_FACES   2048
+@@ -93,6 +97,9 @@ CVAR_DEFINE_AUTO( h9_nr_puddles, "0", FCVAR_ARCHIVE, "h9_newrenderer: shallow re
  #define PUDDLE_RIM        0.035f    // the soft edge
  #define PUDDLE_REFLECT    0.85f
  #define PUDDLE_MAX        4096
@@ -30,7 +38,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  
  typedef struct
  {
-@@ -127,6 +133,11 @@ typedef struct
+@@ -127,6 +134,11 @@ typedef struct
  	int     index;
  } water_ent_t;
  
@@ -42,7 +50,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  static struct
  {
  	qboolean   init;
-@@ -188,12 +199,17 @@ static struct
+@@ -188,12 +200,17 @@ static struct
  
  	// puddles: the world's outdoor floors that may hold one, found once a map
  	GLhandleARB prog_puddle;
@@ -62,18 +70,18 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  
  	// probe cache
  	struct { msurface_t *surf; GLuint cube; vec3_t o, mn, mx; double when; qboolean ok; } probes[512];
-@@ -444,6 +460,10 @@ static const char puddle_fs[] =
+@@ -444,6 +461,10 @@ static const char puddle_fs[] =
  	"uniform vec4 uPud;\n"     // noise scale, threshold, rim width, reflection strength
  	"varying vec3 vWorld;\n"
  	PUDDLE_GLSL_NOISE
 +	NR_GROUND_DECL
 +	"#ifdef NR_GROUND\n"
-+	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end
++	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end, z how much of the rain is acid rain (h9_nr_ground_acid)
 +	"#endif\n"
  	"vec3 BoxRay( vec3 R, vec3 P )\n"
  	"{\n"
  	"	vec3 ins = min( P - uPrbMin, uPrbMax - P );\n"
-@@ -462,6 +482,12 @@ static const char puddle_fs[] =
+@@ -462,6 +483,12 @@ static const char puddle_fs[] =
  	"	if( damp <= 0.0 ) discard;\n"
  	"	vec3 toEye = uEye - vWorld;\n"
  	"	float dist = length( toEye );\n"
@@ -86,7 +94,18 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	"	vec3 V = toEye / max( dist, 0.001 );\n"
  	"	vec2 g = vec2( 0.0 );\n"
  	"	if( uRipO.w > 0.5 )\n"
-@@ -632,7 +658,9 @@ static void Water_FreeAll( void )
+@@ -486,6 +513,10 @@ static const char puddle_fs[] =
+ 	"		vec3 refl = textureCube( uCube, BoxRay( R, vWorld )).rgb;\n"
+ 	"		col = mix( col, refl, clamp( F * uPud.w + 0.12, 0.0, 1.0 ) * wet );\n"
+ 	"	}\n"
++	"#ifdef NR_GROUND\n"
++	// acid rain's water: a faint sickly green, most where it stands deepest
++	"	col = mix( col, col * vec3( 0.74, 1.0, 0.5 ) + vec3( 0.012, 0.04, 0.0 ), clamp( uPudFog.z, 0.0, 1.0 ) * ( 0.2 + 0.6 * wet ));\n"
++	"#endif\n"
+ 	"	gl_FragColor = vec4( col, 1.0 );\n"
+ 	"}\n";
+ 
+@@ -632,7 +663,9 @@ static void Water_FreeAll( void )
  		pglDeleteObjectARB( w.prog_sim );
  	if( w.prog_puddle )
  		pglDeleteObjectARB( w.prog_puddle );
@@ -97,7 +116,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	w.init = false;
  }
  
-@@ -643,6 +671,15 @@ static qboolean Water_FboDone( void )
+@@ -643,6 +676,15 @@ static qboolean Water_FboDone( void )
  	return status == GL_FRAMEBUFFER_COMPLETE;
  }
  
@@ -113,7 +132,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  // the programs and the ripple field, once; false: the water is drawn as before
  static qboolean Water_Init( void )
  {
-@@ -679,19 +716,22 @@ static qboolean Water_Init( void )
+@@ -679,19 +721,22 @@ static qboolean Water_Init( void )
  	w.sInfo = pglGetUniformLocationARB( w.prog_sim, "uInfo" );
  	w.sDrop = pglGetUniformLocationARB( w.prog_sim, "uDrop" );
  	w.sNumDrops = pglGetUniformLocationARB( w.prog_sim, "uNumDrops" );
@@ -141,7 +160,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  }
  
  static qboolean Water_Water( void )
-@@ -701,7 +741,7 @@ static qboolean Water_Water( void )
+@@ -701,7 +746,7 @@ static qboolean Water_Water( void )
  
  static qboolean Water_Puddles( void )
  {
@@ -150,7 +169,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  }
  
  /*
-@@ -1025,6 +1065,9 @@ static void Pud_Free( void )
+@@ -1025,6 +1070,9 @@ static void Pud_Free( void )
  	if( w.pud_faces ) Mem_Free( w.pud_faces );
  	if( w.pud_bounds ) Mem_Free( w.pud_bounds );
  	if( w.pud_z ) Mem_Free( w.pud_z );
@@ -160,7 +179,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	w.pud_faces = NULL;
  	w.pud_bounds = NULL;
  	w.pud_z = NULL;
-@@ -1032,30 +1075,41 @@ static void Pud_Free( void )
+@@ -1032,30 +1080,41 @@ static void Pud_Free( void )
  	w.pud_world = NULL;
  }
  
@@ -205,7 +224,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  
  		if( !surf->polys || !surf->plane || !surf->texinfo || !surf->texinfo->texture )
  			continue;
-@@ -1065,7 +1119,8 @@ static void Pud_Find( void )
+@@ -1065,7 +1124,8 @@ static void Pud_Find( void )
  		VectorCopy( surf->plane->normal, n );
  		if( FBitSet( surf->flags, SURF_PLANEBACK ))
  			VectorNegate( n, n );
@@ -215,7 +234,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  			continue;
  
  		ClearBounds( mins, maxs );
-@@ -1077,9 +1132,11 @@ static void Pud_Find( void )
+@@ -1077,9 +1137,11 @@ static void Pud_Find( void )
  
  		VectorAverage( mins, maxs, c );
  		c[2] = maxs[2] + 2.0f;
@@ -228,7 +247,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  		w.pud_faces[w.pud_num] = surf;
  		Vector4Set( w.pud_bounds[w.pud_num], mins[0], mins[1], maxs[0], maxs[1] );
  		w.pud_z[w.pud_num] = ( mins[2] + maxs[2] ) * 0.5f;
-@@ -1089,16 +1146,34 @@ static void Pud_Find( void )
+@@ -1089,16 +1151,34 @@ static void Pud_Find( void )
  	gEngfuncs.Con_Reportf( "h9_nr_puddles: %d outdoor floors may hold puddles\n", w.pud_num );
  }
  
@@ -264,7 +283,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  		if( x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && fabs( w.pud_z[i] - feet ) < 6.0f )
  		{
  			*z = w.pud_z[i];
-@@ -1243,6 +1318,26 @@ static void Water_Bodies( void )
+@@ -1243,6 +1323,26 @@ static void Water_Bodies( void )
  	}
  }
  
@@ -291,7 +310,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  // explosions: a new bright dynamic light near a water surface
  static void Water_Flashes( void )
  {
-@@ -1585,6 +1680,7 @@ void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp )
+@@ -1585,6 +1685,7 @@ void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp )
  	{
  		Water_Bodies();
  		Water_Flashes();
@@ -299,7 +318,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  		Water_StepRipples( rvp->vieworigin );
  	}
  	else if( h9_nr_water_ripples.value <= 0.0f )
-@@ -1908,6 +2004,7 @@ static void Water_DrawFace( const water_face_t *f )
+@@ -1908,6 +2009,7 @@ static void Water_DrawFace( const water_face_t *f )
  
  static void Water_FlushFaces( int from )
  {
@@ -307,7 +326,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	GLboolean blend, depthmask, alphatest, fog;
  	int oldcull = glState.faceCull;
  	float m[16];
-@@ -1921,6 +2018,11 @@ static void Water_FlushFaces( int from )
+@@ -1921,6 +2023,11 @@ static void Water_FlushFaces( int from )
  	if( !w.copied )
  		Water_CopyScene();
  
@@ -319,7 +338,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	blend = pglIsEnabled( GL_BLEND );
  	alphatest = pglIsEnabled( GL_ALPHA_TEST );
  	fog = pglIsEnabled( GL_FOG );
-@@ -1989,7 +2091,7 @@ static void Water_FlushFaces( int from )
+@@ -1989,7 +2096,7 @@ static void Water_FlushFaces( int from )
  	Water_RestoreUnits();
  
  	pglMatrixMode( GL_MODELVIEW );
@@ -328,7 +347,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  
  	if( blend ) pglEnable( GL_BLEND );
  	else pglDisable( GL_BLEND );
-@@ -1999,30 +2101,64 @@ static void Water_FlushFaces( int from )
+@@ -1999,30 +2106,64 @@ static void Water_FlushFaces( int from )
  	GL_Cull( oldcull );
  }
  
@@ -397,13 +416,13 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 +	{
 +		const qboolean fog = pglIsEnabled( GL_FOG ) && RI.fogEnd > RI.fogStart;
 +
-+		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, 0.0f, 0.0f );
++		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, bound( 0.0f, h9_nr_ground_acid.value, 1.0f ), 0.0f );
 +		R_GroundBind( w.prog_rain );
 +	}
  
  	Water_SaveUnits();
  	Water_BindRaw( 1, GL_TEXTURE_2D, w.copy_tex );
-@@ -2045,7 +2181,7 @@ static void Water_DrawPuddles( void )
+@@ -2045,7 +2186,7 @@ static void Water_DrawPuddles( void )
  		GLuint cube = 0;
  		qboolean probe;
  
@@ -412,7 +431,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  			continue;
  
  		mins[0] = w.pud_bounds[i][0]; mins[1] = w.pud_bounds[i][1]; mins[2] = w.pud_z[i] - 1.0f;
-@@ -2054,13 +2190,14 @@ static void Water_DrawPuddles( void )
+@@ -2054,13 +2195,14 @@ static void Water_DrawPuddles( void )
  			continue;
  
  		probe = Water_ProbeAt( surf, mins, maxs, &cube, po, pmin, pmax );
@@ -431,7 +450,7 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  		}
  
  		for( glpoly2_t *p = surf->polys; p; p = p->next )
-@@ -2079,7 +2216,7 @@ static void Water_DrawPuddles( void )
+@@ -2079,7 +2221,7 @@ static void Water_DrawPuddles( void )
  	pglUseProgramObjectARB( 0 );
  	Water_RestoreUnits();
  	pglMatrixMode( GL_MODELVIEW );
@@ -440,6 +459,14 @@ diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
  	pglDepthMask( depthmask );
  	if( blend ) pglEnable( GL_BLEND );
  	GL_Cull( oldcull );
+@@ -2126,6 +2268,7 @@ void R_H9WaterRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_reflect );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_refract );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_puddles );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_acid );
+ }
+ 
+ void R_H9WaterShutdown( void )
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 index a6b9828..17df0c1 100644
 --- a/ref/gl/gl_local.h

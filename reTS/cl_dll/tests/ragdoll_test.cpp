@@ -825,6 +825,34 @@ static void LedAgain(const Skel& s, const Rig& r)
 	CHECK(late < 20.0f);
 }
 
+// the same, as the game has it: the body lay after its own death animation (Release) or was first seen lying, so the animation that
+// starts again is a dance (Dance): it moves the body by its motion, it never stands it up into its pose
+static void Danced(const Skel& s, const Rig& r)
+{
+	Mat bones[h9gore::MAXBONES];
+	Posed(s, About(Vec(0, 1, 0), -1.5708f, Vec(0, 0, 38)), Vec(0, 0, -31), bones);
+	const V3 origin = Vec(0, 0, 36);
+	Body b;
+	Seed(b, r, bones, NB, nullptr, origin, World);
+	for (int i = 0; i < 600 && !b.settled; i++)
+		Step(b, r, STEP, origin, World);
+	V3 lay[P_N];
+	memcpy(lay, b.pos, sizeof(lay));
+	b.dance = true;
+	float off, before, after;
+	PlayAnim(b, s, r, 0.0f, 0.6f, 0.5f, origin, off, before, after);
+	float moved = 0;
+	for (int i = 0; i < P_N; i++)
+		moved = fmaxf(moved, Len(Sub(b.pos[i], lay[i])));
+	const float raised = b.pos[P_NECK].z;
+	for (int i = 0; i < 900 && !b.settled; i++)
+		Step(b, r, STEP, origin, World);
+	printf("danced: a point moved %.1f with the dance, the neck at z %.1f (led fully it rises over 40); it lay again after %.2f s\n", moved, raised, b.time);
+	CHECK(Finite(b) && b.settled);
+	CHECK(moved > 1.0f && raised < 30.0f);
+	CHECK(b.pos[P_PELVIS].z < 16.0f && PastLimits(b) < 0.05f && Stretched(b) < 0.02f);
+}
+
 // the animation starts again half way through (a new normal_die while dying): the body is led back by it at once, then to its end
 static void Restarted(const Skel& s, const Rig& r)
 {
@@ -988,6 +1016,7 @@ int main(int argc, char** argv)
 	Hits(s, r);
 	Led(s, r);
 	LedAgain(s, r);
+	Danced(s, r);
 	Restarted(s, r);
 	LedCut(s, r);
 	Mismatch(s, r);

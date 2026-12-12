@@ -13,9 +13,10 @@ const float WET_STEP_SPEED = 170.0f; // who goes slower is not heard in a puddle
 
 struct
 {
-	cvar_t *weather, *snow, *water, *sand, *rain, *ready;
+	cvar_t *weather, *snow, *water, *sand, *rain, *ready, *acid;
 } s_gnd; // null in a renderer without them
 float s_lieSnow = 0, s_lieWater = 0, s_lieSand = 0; // as they are shown
+float s_lieAcid = 0; // how much of the water that lies is acid rain's: it follows the rain while it falls, and stays as long as its water lies
 float s_sandOut = 0; // the sand before a match makes less of it
 bool s_lieKnown = false;
 
@@ -38,6 +39,8 @@ void TellRenderer(bool here, float snow, float water, float sand, float rain)
 	s_gnd.rain->value = rain;
 	if (s_gnd.sand != nullptr)
 		s_gnd.sand->value = sand;
+	if (s_gnd.acid != nullptr)
+		s_gnd.acid->value = here ? s_lieAcid : 0.0f; // the puddles a faint sickly green (gl_h9water.c)
 }
 
 void FindGround()
@@ -48,12 +51,13 @@ void FindGround()
 	s_gnd.sand = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_sand");
 	s_gnd.rain = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_rain");
 	s_gnd.ready = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_ready");
+	s_gnd.acid = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_acid");
 }
 
 void ForgetGround()
 {
 	TellRenderer(false, 0, 0, 0, 0);
-	s_lieSnow = s_lieWater = s_lieSand = s_sandOut = 0;
+	s_lieSnow = s_lieWater = s_lieSand = s_sandOut = s_lieAcid = 0;
 	s_lieKnown = false;
 	s_steps = 0;
 	for (auto& p : s_print)
@@ -176,6 +180,10 @@ void GroundFrame(const struct ref_params_s* pparams, EngineTracer& tr)
 	s_lieWater = s_lieKnown ? wxground::Follow(s_lieWater, water, s_dt) : water;
 	s_sandOut = s_lieKnown ? wxglass::SandLies(s_sandOut, s_now.sand, s_now.rain, s_dt) : 0.6f * s_now.sand; // who joins in a storm: it has blown for a while
 	s_lieSand = s_sandOut * (IsMatch() ? wxground::MATCH_LYING_SNOW : 1.0f);
+	if (s_now.rain > 0.05f) // while it rains the water that lies turns as acid as the rain, over half a minute
+		s_lieAcid += (Clamp(s_now.acid, 0.0f, 1.0f) - s_lieAcid) * Clamp(s_dt / 30.0f, 0.0f, 1.0f);
+	if (!s_lieKnown)
+		s_lieAcid = Clamp(s_now.acid, 0.0f, 1.0f);
 	s_lieKnown = true;
 	TellRenderer(true, s_lieSnow, s_lieWater, s_lieSand, OthersFall() && s_now.rain <= 0 ? 0.0f : s_now.rain);
 

@@ -212,6 +212,7 @@ new p_MktTrade
 new p_MktFixed
 new p_ClonePrice
 new g_CloneItem               // H9: Cloning Insurance (ARP_Items, arp_h9_cloning); 0: this map has no such item
+new g_PickItem                // H9: the Electronic Lockpick (ARP_H9Lockpick, arp_h9_elockpick); 0: this map has no such item
 // the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
 new bool:g_Front[MAX_PLAYERS + 1]
 new g_PayRow[MAX_PLAYERS + 1]                    // what a Black Market dealer asks to pay off his bounties; 0 when the shop shows no such row
@@ -360,6 +361,7 @@ public ARP_Init()
 	
 	new Clone[1]
 	g_CloneItem = ARP_FindItemId("Cloning Insurance",Clone,1) > 0 ? Clone[0] : 0
+	g_PickItem = ARP_FindItemId("Electronic Lockpick",Clone,1) > 0 ? Clone[0] : 0
 
 	new File = ARP_FileOpen("npcs.ini","r"),Buffer[128]
 	if(!File)
@@ -2590,7 +2592,7 @@ bool:mkt_fixed(Item)
 	new Words[192],Word[40],Name[33]
 	if(Item < 1)
 		return false
-	if(Item == g_CloneItem)
+	if(Item == g_CloneItem || Item == g_PickItem)
 		return true
 	get_pcvar_string(p_MktFixed,Words,191)
 	ARP_GetItemName(Item,Name,32)
@@ -2629,6 +2631,9 @@ mkt_price(Npc,Item,Normal)
 	// H9: Cloning Insurance costs arp_h9_cloning_price wherever it is sold
 	if(Item > 0 && Item == g_CloneItem && Normal > 0)
 		return max(1,get_pcvar_num(p_ClonePrice))
+	// H9: the Electronic Lockpick costs arp_h9_elockpick_price wherever it is sold
+	if(Item > 0 && Item == g_PickItem && Normal > 0)
+		return max(1,get_cvar_num("arp_h9_elockpick_price"))
 
 	return Normal > 0 ? max(1,floatround(Normal * mkt_level(Npc,Item))) : Normal
 }

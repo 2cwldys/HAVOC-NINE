@@ -175,7 +175,28 @@ diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
-@@ -1628,11 +1628,13 @@ static qboolean NR_BuildGround( int i )
+@@ -1118,7 +1118,8 @@ static const char nr_surface_fs[] =
+ 	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
+ 	"		add = vec3(0.0);\n"
+ 	"#ifndef NR_SPLIT\n"
+-	"	gl_FragColor = vec4(add * fogv, clamp(1.0 - fogv * (1.0 - keep), 0.0, 4.0));\n"
++	// what the old path drew is fogged already: the part kept keeps its fog, the part replaced takes the fog's own colour (gl_Fog, NR_BeginPass)
++	"	gl_FragColor = vec4(add * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0))), clamp(keep, 0.0, 4.0));\n"
+ 	"	if (uDebug.x > 2.5)\n"
+ 	"		gl_FragColor = vec4(uDebug.yzw * (0.4 + 0.6 * clamp(lum(lm) * 2.0, 0.0, 1.0)), 0.0);\n"
+ 	"	else if (uDebug.x > 1.5)\n"
+@@ -1129,8 +1130,8 @@ static const char nr_surface_fs[] =
+ 	// the scene under this pixel is about texture x lightmap: the texture-scaled light becomes a ratio to the
+ 	// lightmap, multiplied with the keep factor; what does not scale with the texture is added
+ 	"	{\n"
+-	"		vec3 A = nonalb * fogv;\n"
+-	"		vec3 M = vec3(1.0 - fogv * (1.0 - keep)) + fogv * albx / max(lm, vec3(0.06));\n"
++	"		vec3 A = nonalb * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0)));\n"
++	"		vec3 M = vec3(keep) + fogv * albx / max(lm, vec3(0.06));\n"
+ 	"		if (!(dot(A, vec3(1.0)) < 1.0e6)) A = vec3(0.0);\n"
+ 	"		if (!(dot(M, vec3(1.0)) < 1.0e6)) M = vec3(1.0);\n"
+ 	"		gl_FragData[0] = vec4(max(A, vec3(-1.0)), 1.0);\n"
+@@ -1628,11 +1629,13 @@ static qboolean NR_BuildGround( int i )
  }
  
  // the program for a pass: sp, or while something lies on the ground the one that draws it too
@@ -190,7 +211,16 @@ diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
  }
  
  static qboolean NR_BuildPrograms( void )
-@@ -8540,8 +8542,8 @@ static struct
+@@ -7098,6 +7101,8 @@ static void NR_BeginPass( qboolean glass, qboolean alphatest, qboolean haslightm
+ 	pglUniform4fvARB( nr.cur->uDlPos, 4, &nr.dlpos[0][0] );
+ 	pglUniform4fvARB( nr.cur->uDlCol, 4, &nr.dlcol[0][0] );
+ 	pglUniform4fvARB( nr.cur->uFog, 1, nr.fog );
++	if( nr.fog[0] > 0.0f )
++		pglFogfv( GL_FOG_COLOR, RI.fogColor ); // the fog's own colour for gl_Fog: a pass of the old path may have left it scaled
+ 	Vector4Set( nr.mode, glass ? 1.0f : 0.0f, alphatest ? 1.0f : 0.0f, 0.0f, haslightmap ? 1.0f : 0.0f );
+ 	pglUniform4fvARB( nr.cur->uMode, 1, nr.mode );
+ 	pglUniform4fARB( nr.cur->uEmit, bound( 0.0f, h9_nr_emitters.value, 3.0f ), 0.0f, 0.0f, 0.0f );
+@@ -8540,8 +8545,8 @@ static struct
  	int lights[NR_SURF_LIGHTS];
  	int numlights;
  	int probe;
@@ -201,7 +231,7 @@ diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
  } nrm;
  
  qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
-@@ -8571,7 +8573,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -8571,7 +8576,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
  		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
  		nrm.probe = NR_FindProbe( origin, true );
  	}
@@ -210,7 +240,7 @@ diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
  	return true;
  }
  
-@@ -8606,7 +8608,7 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+@@ -8606,7 +8611,7 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
  	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
  	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
  	if( nrm.cover )
