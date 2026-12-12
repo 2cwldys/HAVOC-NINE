@@ -2,8 +2,56 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.73)
------------------------------------
+Build 1.74
+----------
+  2026-12-12  53342ee0  Space suit, vacuum maps and oxygen; open robberies; monster plaque; more
+  2026-12-12  45971b02  Character creator looks, item name in the weapon box, double-click to play
+  2026-12-12  31d3fdc6  Menu music plays again after a game (HAVOC 9's own track)
+  2026-12-12  3bef058c  Female medic heavy: repuheavy_fem_m and its variants
+  2026-12-12  a7ce5649  proletarian_bf_space: joints closed at knees, elbows and shoulders, neck covered from below, helmet lined, rounded seat
+  2026-12-12  963a6ee0  proletarian_fem_space: joints closed at knees, elbows and shoulders, neck covered from below, helmet lined, rounded seat
+  2026-12-12  92cd93ee  proletarian_h_space: joints closed at knees, elbows and shoulders, neck covered from below, helmet lined, rounded seat
+  2026-12-12  d554fd4e  proletarian_space: joints closed at knees, elbows and shoulders, neck covered from below, helmet lined, rounded seat
+  2026-12-12  34413ba6  Spacesuit builder: joint balls, round shoulder pads, domed seat, helmet lining and bottom plate, smooth hands
+  2026-12-12  38ecb77c  Spacesuit player model proletarian_bf_space (prole_bfem head)
+  2026-12-12  8882ccd8  Spacesuit player model proletarian_fem_space (prole_fem)
+  2026-12-12  8cd34fe7  Spacesuit player model proletarian_h_space (proletarian_healthy)
+  2026-12-12  6b27a7d0  Spacesuit player model proletarian_space (proletarian)
+  2026-12-12  66275907  Spacesuit builder: make-spacesuit.mjs, faceplate helmet, hoses, tanks on the proletarian donors
+  2026-12-12  a89e7fb9  Grenade parity, the J quick throw, the ragdoll blacklist, the gate before its door
+  2026-12-11  63d9e7e7  Ragdolls, weather round 3, the engine round, the gate door aligned
+  2026-12-11  8ee2d0ac  Electronic lockpick, arriving at the gate, the gate's blast door, longer-lasting bodies
+  2026-12-11  c0f2c7fb  Cloning insurance: a policy against permanent death, and the Medical Division's Cloning Officer
+  2026-12-11  8e902500  Gore: a fatal fall takes a leg off, both on a much harder fall
+  2026-12-11  3e1f1385  Weather: an acid burn shows on the body
+  2026-12-11  88101c3c  Weather round 2: lens water that refracts, acid that burns through kevlar, fog around the player
+  2026-12-11  4170371f  reTS and TSX built: mp.dll, client.dll and tsx_amxx.dll with this round's changes
+  2026-12-11  fc7fa717  Docs, configs and the command reference for this round
+  2026-12-11  0b06c6a4  Apollo RP: ranks, names, sit, guns held as items, travel and the rest of this round
+  2026-12-11  6e43a190  Mechs: two health pools, damage you can see in every mode, travel refused
+  2026-12-11  5baadf7f  Weather: acid rain, fogs for every weather, drops on the screen
+  2026-12-11  870a9cba  reTS and TSX: ragdolls, gore, sheen, weather on the screen, guns held as items, noclip, falls and the mech's jump
+  2026-12-11  2d408924  README: Adventure among what is in it, the full list of modes; ship and ignore notes
+  2026-12-11  2be19162  Hive: the vent recruiter's guard on his west side, and the port's people with their own lines
+  2026-12-11  50b65160  Site: a host who closes his own local game leaves unsafely
+  2026-12-11  6d19b092  Engine: the hands fix, the sheen, the host's quit and the menu at the logout countdown
+  2026-12-11  da842bc3  RCBot CHANGE 25: a joining bot reads nothing from the disk, and noclip is out of play
+  2026-12-11  387a8cd9  msscript: the hive's mutants in every mode, NPC arrivals, sheen, counters, noclip and soldiers on adventure maps
+  2026-12-11  a96f3af5  Hive mutants from Master Sword Revive, and the Winkler bosses
+  2026-12-11  a1fa155a  Main menu: a third background video, the Republic holding the steps
+  2026-12-11  7821ff21  Main menu: a second background video, the hive's Paradise City street
+  2026-12-11  9c2c6e70  Renderer: the ground's roof trace skips models (hands flying in tight ramps)
+  2026-12-11  5bb77931  arp.cfg: the OOC box is titled [OUT OF CHARACTER]; arp_h9_mech_smoke 100
+  2026-12-11  1b91999c  Mech: sparks, crackle and black smoke when badly damaged (arp_h9_mech_smoke 100)
+  2026-12-11  d58a61db  Float fields read by reference: pev() with two arguments cut them to whole numbers
+  2026-12-11  10ab0474  Hive property prices doubled (PRICE_MULTIPLIER 6, Cult Gate 30,000)
+  2026-12-11  4e6c9f11  msscript: hints on H9 panels instead of the centre of the screen
+  2026-12-11  a5fa2896  Inventory: an item's grade colour shows without a click
+  2026-12-11  6f9c26d7  Faction guards: a hit from their own side no longer makes a foe
+  2026-12-11  3d4248dc  Siege console: no answer to the use key while its town is not in siege
+  2026-12-11  5ad317c2  Mech: separate health pools for the mech and its pilot; ammo share named as ammo; VGUI hint
+  2026-12-11  45d69900  Release 1.73 shadow patch: changelog, web client build, egg (deployed 2026-12-11 06:33 UTC, verified 0 FAIL 0 WARN, game server updated)
+  2026-12-11  43611c72  stage-h9xash: stop when VERSION.txt and h9_release.txt name different builds
   2026-12-11  0f6824fd  VERSION.txt: build 1.73 (the stage reads the build from it)
   2026-12-11  33709095  ARP: 5-second OOC cooldown, worn uniform marked equipped
   2026-12-11  696fb526  Client: equipped icon on item tiles, OOC panel as a fixed frame

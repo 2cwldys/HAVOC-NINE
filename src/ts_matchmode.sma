@@ -81,7 +81,7 @@ stock Float:pev_f(ent, field)
 }
 
 #define PLUGIN  "TS Match Mode"
-#define VERSION "1.73"
+#define VERSION "1.74"
 #define AUTHOR  "tsm"
 
 // Player slots this plugin is built for: AMX Mod X's MAX_PLAYERS (amxconst.inc), which
