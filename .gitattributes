@@ -1,3 +1,10 @@
+# Line endings, the same on every PC whatever its core.autocrlf says. Text is stored LF in git and git
+# decides which files are text. Without this line each PC's own setting decided, and a fresh clone on a
+# new PC could show every text file as changed. The rules below override it where a file needs exact bytes.
+* text=auto
+# cmd.exe misreads labels and GOTO in a batch file with LF endings, so these are always CRLF on disk.
+*.bat text eol=crlf
+*.cmd text eol=crlf
 *.bsp.ztmp filter=lfs diff=lfs merge=lfs -text
 *.bsp filter=lfs diff=lfs merge=lfs -text
 *.mdl filter=lfs diff=lfs merge=lfs -text

@@ -43,3 +43,10 @@
 	path = nodemod-goldsrc
 	url = https://github.com/nodemod/nodemod-goldsrc
 	ignore = dirty
+	# Reference only (docs/NODEMOD_H9_IDENTITY.txt: NodeMod itself, upstream, unchanged): nothing here builds from it.
+	# Its own submodules (packages/admin, packages/examples) have git@github.com: SSH addresses, so a recursive clone or pull
+	# on a PC without a GitHub SSH key waits forever on a host-key question that GitHub Desktop never shows. These two
+	# lines keep clones and pulls out of it. To check it out on purpose (HTTPS in place of SSH, no key needed):
+	#     git -c url."https://github.com/".insteadOf=git@github.com: submodule update --init --recursive --checkout nodemod-goldsrc
+	update = none
+	fetchRecurseSubmodules = false
