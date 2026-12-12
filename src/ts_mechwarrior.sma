@@ -37,6 +37,16 @@
  * tsm_mw_landdust turn the two halves off; tsm_mw_thruster_max caps how many thrusters are drawn
  * in one pass, because every bot plays a Mech and a round of them all stunting at once would
  * otherwise be a temp entity each.
+ *
+ * THE DAMAGED MECH. A Mech that is hurt looks it, in the same pass and on the same players: under
+ * tsm_mech_wear percent of his class's health he wears the model's damaged skin (1: scraped,
+ * dented, scorched), under half of that its wrecked one (2: burnt, torn open on its wiring), and at
+ * or over it he is whole (0), which a new life always is. The skins are the mech models' own
+ * families (modelling\make-mech-damage.mjs); a model without them draws whole. Under
+ * tsm_mech_smoke percent he sparks and smokes as the Apollo RP mech does under arp_h9_mech_smoke
+ * (ARP_H9Mech.sma, wreck_tick: the same sparks, sprites and short-circuit crackle), the more often
+ * and the thicker the less he has. A player this plugin put a skin on who is no longer a Mech gets
+ * skin 0 back; no one else's skin is touched, so the Apollo RP mech keeps its own.
  */
 
 #include <amxmodx>
@@ -72,21 +82,28 @@
 // would have to be stopped on death, on a disconnect and at the round's end to be safe.
 #define MW_SND_THRUST  "weapons/rocketfire1.wav"
 #define MW_SND_FILE    "sound/weapons/rocketfire1.wav"
+// The damaged Mech's crackle of a short circuit: the welding sparks ARP_H9Mech.sma's wreck_tick plays.
+new const g_wreck_snd[][] = { "buttons/spark1.wav", "buttons/spark3.wav", "buttons/spark4.wav", "buttons/spark5.wav", "buttons/spark6.wav" };
 
 new g_cv_mode, g_cv_desc, g_cv_officers, g_cv_officer_lives, g_cv_mechs, g_cv_mech_lives;
 new g_cv_engineer;
 new g_cv_thruster, g_cv_landdust, g_cv_thruster_max;
+new g_cv_wear, g_cv_smoke;
 
 // The sprites, 0 when the file is not installed: an effect whose sprite is missing is skipped
 // rather than precached blind, which would take the server down on a map change.
 new g_spr_flash, g_spr_smoke, g_spr_dust, g_spr_bigdust, g_spr_billow;
 new bool:g_snd_thrust = false;
+new g_wreck_ok[sizeof g_wreck_snd]; // the crackles that are installed, and so precached
+new g_wreck_n;                      // how many of them
 
 new bool:g_was_stunt[MAXPL];   // was this player stunting last pass, for the two edges
 new bool:g_was_air[MAXPL];     // was it off the ground last pass, for the landing edge
 new bool:g_stunt_air[MAXPL];   // a stunt carried it off the ground, so its touchdown is a stunt landing
 new Float:g_fall_z[MAXPL];     // the speed it was last coming down at, kept while it is airborne
 new bool:g_thrust_flip[MAXPL]; // every other pass draws the thruster, so one sprite per 0.2 s
+new bool:g_skinned[MAXPL];     // this plugin put a damaged skin on this player, so it takes it off again
+new Float:g_smoke_at[MAXPL];   // when a badly damaged Mech next sparks and smokes
 
 new bool:g_have_core = true;   // cleared by the native filter when ts_matchmode is not loaded
 new bool:g_active = false;     // this map is claimed for Mech Warrior
@@ -158,6 +175,16 @@ public plugin_precache()
 		precache_sound(MW_SND_THRUST);
 		g_snd_thrust = true;
 	}
+	for (new i = 0; i < sizeof g_wreck_snd; i++)
+	{
+		new path[64];
+		formatex(path, charsmax(path), "sound/%s", g_wreck_snd[i]);
+		if (file_exists(path, true))
+		{
+			precache_sound(g_wreck_snd[i]);
+			g_wreck_ok[g_wreck_n++] = i;
+		}
+	}
 }
 
 public plugin_init()
@@ -178,6 +205,11 @@ public plugin_init()
 	// 0 is no cap. Every bot plays a Mech, so a round of them stunting together is this many
 	// sprites a pass and no more.
 	g_cv_thruster_max  = register_cvar("tsm_mw_thruster_max",      "6");
+
+	// The damaged Mech, in percent of his class's health: the damaged skin under tsm_mech_wear (the
+	// wrecked one under half of it), the sparks and smoke under tsm_mech_smoke. 0 turns either off.
+	g_cv_wear          = register_cvar("tsm_mech_wear",            "66");
+	g_cv_smoke         = register_cvar("tsm_mech_smoke",           "33");
 
 	register_concmd("amx_tsm_mw", "cmd_mw_dump", ADMIN_CFG, " - the Mech Warrior mode's whole state");
 }
@@ -390,10 +422,18 @@ public task_fx()
 	{
 		maxpl = MAX_PLAYERS;
 	}
+	new Float:now = get_gametime();
 	for (new id = 1; id <= maxpl; id++)
 	{
 		if (!is_user_alive(id) || tsm_class_of(id) != g_mech)
 		{
+			// a dead Mech keeps his look until he is back; one alive in another class is whole
+			if (g_skinned[id] && is_user_alive(id))
+			{
+				set_pev(id, pev_skin, 0);
+				g_skinned[id] = false;
+			}
+			g_smoke_at[id] = 0.0;
 			g_was_stunt[id] = false;
 			g_was_air[id] = false;
 			g_stunt_air[id] = false;
@@ -405,6 +445,9 @@ public task_fx()
 		new Float:origin[3], Float:vel[3];
 		pev(id, pev_origin, origin);
 		pev(id, pev_velocity, vel);
+
+		mw_wear(id);
+		mw_wreck(id, origin, now);
 		new bool:onground = (pev(id, pev_flags) & FL_ONGROUND) != 0;
 		new bool:stunting = (pev(id, pev_iuser4) & MW_STUNT_MASK) != 0;
 
@@ -451,6 +494,77 @@ public task_fx()
 			g_stunt_air[id] = false;
 		}
 		g_was_air[id] = !onground;
+	}
+}
+
+/// A Mech's share of his class's health, in percent.
+Float:mw_health_pct(id)
+{
+	new Float:hp;
+	pev(id, pev_health, hp);
+	new full = tsm_class_hp(id);
+	return hp * 100.0 / float(full > 0 ? full : 100);
+}
+
+/// The skin his health asks for (tsm_mech_wear), put on him when it is not the one he wears.
+mw_wear(id)
+{
+	new Float:share = get_pcvar_float(g_cv_wear);
+	new skin = 0;
+	if (share > 0.0)
+	{
+		new Float:pct = mw_health_pct(id);
+		skin = pct < share * 0.5 ? 2 : (pct < share ? 1 : 0);
+	}
+	if (pev(id, pev_skin) != skin)
+	{
+		set_pev(id, pev_skin, skin);
+	}
+	g_skinned[id] = skin != 0;
+}
+
+/// Under tsm_mech_smoke percent: sparks at a point of his body, now and then a puff of smoke there,
+/// black smoke rising off his back and now and then the crackle of a short circuit, from once in
+/// 0.9 seconds just under it to once in 0.3 near nothing (ARP_H9Mech.sma, wreck_tick).
+mw_wreck(id, Float:origin[3], Float:now)
+{
+	new Float:under = get_pcvar_float(g_cv_smoke);
+	if (under <= 0.0 || now < g_smoke_at[id])
+	{
+		return;
+	}
+	new Float:pct = mw_health_pct(id);
+	if (pct >= under || pct <= 0.0)
+	{
+		return;
+	}
+	new Float:hurt = 1.0 - pct / under;
+	g_smoke_at[id] = now + 0.9 - 0.6 * hurt + random_float(0.0, 0.2);
+
+	new Float:p[3];
+	p[0] = origin[0] + random_float(-16.0, 16.0);
+	p[1] = origin[1] + random_float(-16.0, 16.0);
+	p[2] = origin[2] + random_float(-10.0, 40.0);
+	message_begin_f(MSG_PVS, SVC_TEMPENTITY, p);
+	write_byte(TE_SPARKS);
+	write_coord(floatround(p[0]));
+	write_coord(floatround(p[1]));
+	write_coord(floatround(p[2]));
+	message_end();
+	if (!random(3))
+	{
+		mw_sprite(p, g_spr_smoke, 3, 90);
+	}
+
+	new Float:up[3];
+	up[0] = origin[0] + random_float(-8.0, 8.0);
+	up[1] = origin[1] + random_float(-8.0, 8.0);
+	up[2] = origin[2] + 48.0;
+	mw_sprite(up, g_spr_billow, 6 + floatround(hurt * 6.0), 120);
+
+	if (g_wreck_n && !random(3))
+	{
+		emit_sound(id, CHAN_AUTO, g_wreck_snd[g_wreck_ok[random(g_wreck_n)]], 0.6, ATTN_NORM, 0, random_num(90, 110));
 	}
 }
 
@@ -597,6 +711,8 @@ public cmd_mw_dump(id, level, cid)
 		g_engineer, (g_engineer && get_pcvar_num(g_cv_engineer)) ? "played" : "not played", g_engineer ? engineer_limit() : 0);
 	console_print(id, "[MECHWARRIOR] Every class but those is not played, and every bot plays the Mech.  Side 1 in the round %d, side 2 %d.",
 		tsm_side_alive(1), tsm_side_alive(2));
+	console_print(id, "[MECHWARRIOR] Damaged Mech: damaged skin under %d%% of his class's health (wrecked under half of it), sparks and smoke under %d%%, crackles %d.",
+		get_pcvar_num(g_cv_wear), get_pcvar_num(g_cv_smoke), g_wreck_n);
 	console_print(id, "[MECHWARRIOR] Effects: thruster %d (max %d a pass), landing dust %d.  Sprites flash=%d smoke=%d dust=%d bigdust=%d billow=%d, thrust sound %d.",
 		get_pcvar_num(g_cv_thruster), get_pcvar_num(g_cv_thruster_max), get_pcvar_num(g_cv_landdust),
 		g_spr_flash, g_spr_smoke, g_spr_dust, g_spr_bigdust, g_spr_billow, g_snd_thrust ? 1 : 0);

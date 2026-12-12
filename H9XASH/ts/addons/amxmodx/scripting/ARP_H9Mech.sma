@@ -104,6 +104,10 @@
 // arp_h9_mech_resist from its health, with sparks and the metal clang of a mech's hit. At 0 it explodes as a mech does (the explosion sprite, the boom, the
 // power-down and its metal debris) and is gone for good; its owner is told. A mech destroyed with its pilot in it kills him (his death is the explosion).
 //
+// HURT, IT LOOKS IT: under arp_h9_mech_wear percent of its full health a mech wears its damaged skin (1: scraped, dented, scorched), under half of that its
+// wrecked one (2: burnt, torn open on its wiring), standing or piloted; at or over it, and after a repair, it is whole again (skin 0). The skins are the
+// models' own families (modelling\make-mech-damage.mjs); a model without them draws whole. Under arp_h9_mech_smoke health it also sparks and smokes.
+//
 // KEPT: data\arp_h9_mech.txt, one line for each mech of every map: its number, map, place, facing, health, kind, side, the M60's state, the bay, the rockets,
 // its owner's character key and name. Written at every change, with a pilot's place at every ARP save of him and every arp_h9_mech_save seconds, and at the
 // map's end. A mech whose pilot leaves stands where he was. The file outlives restarts; a mech is gone only when it is packed or destroyed.
@@ -223,6 +227,7 @@ new p_ModelFree
 new p_Save
 new p_Fx
 new p_Smoke
+new p_Wear
 new Float:g_SmokeAt[MX_MAX]                 // when a badly damaged mech next sparks and smokes (wreck_tick)
 new p_Cooldown
 new p_BuyBack
@@ -428,6 +433,7 @@ public plugin_init()
 	p_Save = register_cvar("arp_h9_mech_save","30")
 	p_Fx = register_cvar("arp_h9_mech_fx","1")
 	p_Smoke = register_cvar("arp_h9_mech_smoke","100")
+	p_Wear = register_cvar("arp_h9_mech_wear","0")
 	p_Cooldown = register_cvar("arp_h9_mech_cooldown","180")
 	p_BuyBack = register_cvar("arp_h9_mech_buyback","50000")
 	p_BuyBackBm = register_cvar("arp_h9_mech_buyback_bm","125000")
@@ -1301,6 +1307,7 @@ ent_make(r)
 
 	set_pev(ent,pev_takedamage,DAMAGE_YES)
 	set_pev(ent,pev_health,g_Hp[r])
+	set_pev(ent,pev_skin,wear_skin(g_Hp[r]))
 	set_pev(ent,pev_iuser1,r)
 	set_pev(ent,pev_iuser2,MX_MAGIC)
 
@@ -2144,6 +2151,42 @@ wreck_tick(r,Float:now)
 	}
 }
 
+// the skin for a mech's health: 0 whole, 1 damaged under arp_h9_mech_wear percent of its full health, 2 wrecked under half of that; 0 with the cvar at 0
+wear_skin(Float:hp)
+{
+	new Float:share = get_pcvar_float(p_Wear)
+	if(share <= 0.0)
+		return 0
+	new Float:pct = hp * 100.0 / floatmax(full_hp(),1.0)
+	if(pct < share * 0.5)
+		return 2
+	return pct < share ? 1 : 0
+}
+
+// the skin of a mech, on the standing entity or on its pilot, when it is not the one its health asks for
+wear_tick(r)
+{
+	new id = g_Pilot[r],ent
+	new Float:hp
+	if(id)
+	{
+		if(!is_user_alive(id))
+			return
+		ent = id
+		hp = health_of(id)
+	}
+	else
+	{
+		if(!g_Ent[r] || !pev_valid(g_Ent[r]))
+			return
+		ent = g_Ent[r]
+		hp = g_Hp[r]
+	}
+	new skin = wear_skin(hp)
+	if(pev(ent,pev_skin) != skin)
+		set_pev(ent,pev_skin,skin)
+}
+
 rep_quiet(r)
 {
 	if(g_SndHammer && g_Ent[r] && pev_valid(g_Ent[r]))
@@ -2550,6 +2593,8 @@ model_off(id)
 	}
 	g_ModelWay[id] = 0
 	set_pev(id,pev_model,g_PevModel[id][0] ? g_PevModel[id] : MX_PLAYER_MDL)
+	// the mech's damaged skin (wear_tick) is not his own model's
+	set_pev(id,pev_skin,0)
 }
 
 // once a tick: the mech's model is on its pilot
@@ -2843,6 +2888,8 @@ public Tick()
 			rep_tick(r,now)
 		else if(g_Used[r])
 			wreck_tick(r,now)
+		if(g_Used[r])
+			wear_tick(r)
 	}
 
 	for(new id = 1;id <= MAX_PLAYERS && any;id++)
