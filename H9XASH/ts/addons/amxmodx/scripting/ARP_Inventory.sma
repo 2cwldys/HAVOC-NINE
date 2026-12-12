@@ -622,7 +622,7 @@ inv_send_open(id)
 }
 
 // CATALOG: byte op, byte n, then n of { short kind, short stack limit, byte flags, string name }; as many messages as the kinds need. flags: bits 0 to 3 what is
-// mounted on a gun of the gear (gear_attach: silencer 1, laser sight 2, flashlight 4, scope 8), bits 4 to 7 are 0.
+// mounted on a gun of the gear or of Apollo RP's (gear_tile_attach: silencer 1, laser sight 2, flashlight 4, scope 8), bits 4 to 7 are 0.
 // Returns how many kinds were sent (fewer than n only when the frame's messages ran out).
 inv_send_catalog(id,const kinds[],n)
 {
@@ -655,12 +655,14 @@ inv_send_catalog(id,const kinds[],n)
 		{
 			inv_item_name(kinds[k],name,INV_NAME_LEN)
 
+			new attach = gear_tile_attach(id,kinds[k])
 			write_short(kinds[k])
 			write_short(inv_stackmax(kinds[k]))
-			write_byte(gear_attach(kinds[k]))
+			write_byte(attach)
 			write_string(name)
 
 			g_CatSent[id][kinds[k]] = 1
+			g_GearAttSent[id][kinds[k]] = attach
 		}
 		message_end()
 
@@ -1639,6 +1641,13 @@ stock inv_op_info(id,kind)
 	{
 		new text[96]
 		formatex(text,95,"Quest item. %s",desc)
+		inv_send_desc(id,kind,text)
+	}
+	else if(gear_attach_words(gear_tile_attach(id,kind),name,32))
+	{
+		// a gun of Apollo RP's says what is mounted on it first, as gear does
+		new text[120]
+		formatex(text,119,"With %s. %s",name,desc)
 		inv_send_desc(id,kind,text)
 	}
 	else
@@ -3224,7 +3233,7 @@ stock sr_flush(s)
 	if(!t || !sr_window(s))
 		return
 
-	new shown = sr_shown(t),flags = sr_flags(t),bool:more,bool:fresh
+	new shown = sr_shown(t),flags = sr_flags(t),bool:more,bool:fresh,bool:sent
 
 	if(g_SrPending[s] || shown != g_SrShown[s] || flags != g_SrFlags[s])
 	{
@@ -3299,7 +3308,12 @@ stock sr_flush(s)
 		}
 
 		sr_send_slots(s,t,first,count)
+		sent = true
 	}
+
+	// what is mounted on the own of each of his cells (a game that reads MS_ATTACH): his, not the searcher's
+	if(sent || fresh)
+		gear_send_cell_attach(s,t,1,shown)
 
 	// a player with nothing on him: the window opens all the same, and says so
 	if(fresh && !more && !inv_used(g_CK[t]))
@@ -4896,6 +4910,11 @@ public plugin_precache()
 	g_MsgInv = engfunc(EngFunc_RegUserMsg,"H9Inv",-1)
 	g_MsgTrade = engfunc(EngFunc_RegUserMsg,"H9Trade",-1)
 	g_MsgSearch = engfunc(EngFunc_RegUserMsg,"H9Search",-1)
+
+	// msscript's MSInv carries the marks of the cells (ApolloRP_H9Gear.inc); where Apollo RP's guns are held by their items it is registered here too, for a server
+	// without msscript (the same name gives the same message)
+	if(h9_cfg_num("arp_h9_guns_held",0) && h9_cfg_num("arp_h9_guns",0))
+		g_MsgMs = engfunc(EngFunc_RegUserMsg,"MSInv",-1)
 }
 
 public ARP_Init()

@@ -1180,6 +1180,35 @@ pickup_tell(i,const who[],const where[])
 	}
 }
 
+// whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting; false without that plugin)
+bool:mech_piloting(id)
+{
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
+
+// what keeps a ship from leaving with a mech (ARP_H9Mech) aboard: 1 a pilot in his mech (who), 2 a mech standing in it, 0 none
+mech_aboard(const Float:lo[3],const Float:hi[3],&who)
+{
+	who = 0
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && inside(id,lo,hi) && mech_piloting(id))
+		{
+			who = id
+			return 1
+		}
+	new ent = -1,Float:o[3]
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","arp_h9_mech")) > 0)
+	{
+		pev(ent,pev_origin,o)
+		if(o[0] >= lo[0] && o[0] <= hi[0] && o[1] >= lo[1] && o[1] <= hi[1] && o[2] >= lo[2] && o[2] <= hi[2])
+			return 2
+	}
+	return 0
+}
+
 bool:inside(id,const Float:lo[3],const Float:hi[3])
 {
 	new Float:a[3],Float:b[3]
@@ -8215,6 +8244,16 @@ trip_leave(now)
 	if(!here || !pilot || !is_user_alive(pilot) || !inside(pilot,lo,hi))
 	{
 		trip_off(here ? "The pilot has left the ship. %s stays." : "%s cannot leave now.")
+		return
+	}
+	// a mech travels with nobody: the ship stays while one is aboard, piloted or standing, and its pilot is told to have them packed
+	new mechWho,mech = mech_aboard(lo,hi,mechWho)
+	if(mech)
+	{
+		trip_off("A mech is aboard. %s stays.")
+		say(pilot,"A mech is aboard: tell your crew to climb out of their mechs and stash them, then take off again.")
+		if(mechWho && mechWho != pilot)
+			say(mechWho,"The ship does not take off with a mech aboard. Climb out and pack your mech.")
 		return
 	}
 

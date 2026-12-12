@@ -58,7 +58,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "46c9d4c74a594d531825c72f6713ee6ff012dd52a422a4e165d37abecd3b2519",
+      "sha256": "5d4f4873c4e8a7b5f9ddde74a63e5d096ba728a002dab3b174ba95b785d7db4d",
       "note": "build 1.73"
     },
     {
@@ -76,19 +76,19 @@
     {
       "kind": "amxx",
       "file": "ARP_HungerMod.amxx",
-      "sha256": "5f02b6edecd4d89caeca3fd32ef5298cdef653747e169673e19688ec9fbb5320",
+      "sha256": "3e955a640e38410377ef6188765096572a098f6f89bec23d356a5fec7093cfb9",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_Items.amxx",
-      "sha256": "843b844da51e44867f4b41c6c0ee3f4c91f7f6f0c4b9371f1d2208abe669773b",
+      "sha256": "8d86a5f33b79d440f4954d09f08fd8c094e446bfdde63b3e4097c70b006ae9bf",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "80887f26c85caee149b9063097d150541b7b77405a961ab59f6173f7b91fe219",
+      "sha256": "5c71d0fae99cdb667399505ced99a6a7f3ae0c9875303346a17526f4efdb0962",
       "note": "build 1.73"
     },
     {
@@ -112,13 +112,13 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "5869d8d0163ebe8a32b8b5c613319e96e325616c2f96d42973216868b22421f8",
+      "sha256": "92f84368d1e444dcf82d43f282b4a40412a34a8d58a9b970540055c5b80db2ae",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_Zones.amxx",
-      "sha256": "b2a840e177fd4f47fb54f26d7f0511efe8123855815b1413540f8bf771d10d50",
+      "sha256": "113e14b7aae7ec5b5b518f60703102fb3eac15c7f3a085bde69740c4ff961106",
       "note": "build 1.73"
     },
     {
@@ -274,7 +274,7 @@
     {
       "kind": "amxx",
       "file": "ts_mechwarrior.amxx",
-      "sha256": "cb595a07ce616a65d58a8f8e2fb751d3f12aff0aa0369076a7f841201fcf08b0",
+      "sha256": "e6574700ba126e30618d6f2b07d942c0e3c2ade3aebfda940a40b48a3d513729",
       "note": "build 1.73"
     },
     {
@@ -334,7 +334,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "ec4c68c45bf9b45d6a6ca6481d9dc53bfaa63cc8839fbbe4a48d26d5b7684063",
+      "sha256": "6145f5a96b79b09861af3b56f215894fd148c06de0b880d0fe428d17e4e03a09",
       "note": "build 1.73"
     },
     {

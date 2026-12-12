@@ -15,6 +15,8 @@
 //   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
 //   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
+//   arp_h9_beam_npc <entity>   msscript: one of its NPCs comes into the world (arp_h9_beamfx_npc 1): the light closes over the place with its sound and a
+//                              shimmer stays on it and goes out, as on a player who arrives. Up to NPC_ARRIVALS at once; the oldest gives way
 //
 // arp_h9_beamfx 0: none of it, and nothing is precached. The sprite and the sounds are made by modelling\make-beam-effect.py.
 
@@ -26,6 +28,7 @@
 #define WATCH 0.2
 #define SETTLE 0.3               // seconds from coming alive to the light: he is put in his place meanwhile
 #define COME 2.6                 // seconds the shimmer stays on who has arrived
+#define NPC_ARRIVALS 16          // NPC arrivals in the light at once (arp_h9_beam_npc)
 
 new const g_Sprite[] = "sprites/h9_beam.spr"
 enum
@@ -38,6 +41,7 @@ new const g_Sounds[][] = {"h9/beam/hold.wav","h9/beam/go.wav","h9/beam/lost.wav"
 
 new p_On
 new p_Spawn
+new p_Npc
 new bool:g_Up
 new g_MsgFade
 new bool:g_Runs
@@ -61,6 +65,10 @@ new bool:g_Away[MAX_PLAYERS + 1]             // not in the world at the last loo
 new Float:g_ComeAt[MAX_PLAYERS + 1]          // when he is to arrive, 0.0: he has
 new Float:g_Came[MAX_PLAYERS + 1]
 new g_ComeEnt[MAX_PLAYERS + 1]               // the shimmer on who has arrived
+new g_NpcBody[NPC_ARRIVALS]                  // an NPC arriving: its entity, the light over its place, the shimmer on it, when
+new g_NpcGone[NPC_ARRIVALS]
+new g_NpcCome[NPC_ARRIVALS]
+new Float:g_NpcAt[NPC_ARRIVALS]
 
 public plugin_precache()
 {
@@ -88,7 +96,10 @@ public plugin_init()
 	register_plugin("ARP - H9 Beam","1.0","HAVOC 9")
 	p_On = register_cvar("arp_h9_beamfx","0")
 	p_Spawn = register_cvar("arp_h9_beamfx_spawn","0")
+	// 1: msscript's NPCs arrive in the transporter's light as players do (arp_h9_beam_npc)
+	p_Npc = register_cvar("arp_h9_beamfx_npc","0")
 	register_srvcmd("arp_h9_beam","CmdBeam")
+	register_srvcmd("arp_h9_beam_npc","CmdBeamNpc")
 	g_MsgFade = get_user_msgid("ScreenFade")
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
@@ -163,6 +174,87 @@ come_tick(id,Float:now)
 	}
 	pev(id,pev_origin,at)
 	light_set(g_ComeEnt[id],at,255.0 * (1.0 - part) * (1.0 - part),0.46 - 0.1 * part,now)
+}
+
+// msscript: one of its NPCs has come into the world
+public CmdBeamNpc()
+{
+	new arg[8]
+	read_argv(1,arg,charsmax(arg))
+	new ent = str_to_num(arg)
+	if(!works() || !get_pcvar_num(p_Npc) || ent <= MAX_PLAYERS || !pev_valid(ent))
+		return PLUGIN_HANDLED
+
+	// a free place, else the oldest arrival gives way
+	new slot = -1,Float:now = get_gametime(),Float:at[3]
+	for(new i;i < NPC_ARRIVALS && slot < 0;i++)
+		if(!g_NpcGone[i] && !g_NpcCome[i])
+			slot = i
+	if(slot < 0)
+	{
+		slot = 0
+		for(new i = 1;i < NPC_ARRIVALS;i++)
+			if(g_NpcAt[i] < g_NpcAt[slot])
+				slot = i
+	}
+	npc_end(slot)
+
+	pev(ent,pev_origin,at)
+	g_NpcBody[slot] = ent
+	g_NpcAt[slot] = now
+	g_NpcGone[slot] = light_make(at)
+	g_NpcCome[slot] = light_make(at)
+	engfunc(EngFunc_EmitAmbientSound,0,at,g_Sounds[SND_GO],0.9,ATTN_NORM,0,PITCH_NORM)
+	shine(at,30,10)
+	runs()
+
+	return PLUGIN_HANDLED
+}
+
+npc_end(i)
+{
+	if(g_NpcGone[i] && pev_valid(g_NpcGone[i]))
+		engfunc(EngFunc_RemoveEntity,g_NpcGone[i])
+	if(g_NpcCome[i] && pev_valid(g_NpcCome[i]))
+		engfunc(EngFunc_RemoveEntity,g_NpcCome[i])
+	g_NpcGone[i] = g_NpcCome[i] = g_NpcBody[i] = 0
+}
+
+// the light over its place goes out in 1.4 seconds; the shimmer on it follows it, fainter and fainter, for COME seconds
+npc_tick(i,Float:now)
+{
+	new Float:age = now - g_NpcAt[i],Float:at[3]
+	if(g_NpcGone[i])
+	{
+		if(age >= 1.4 || !pev_valid(g_NpcGone[i]))
+		{
+			if(pev_valid(g_NpcGone[i]))
+				engfunc(EngFunc_RemoveEntity,g_NpcGone[i])
+			g_NpcGone[i] = 0
+		}
+		else
+		{
+			pev(g_NpcGone[i],pev_origin,at)
+			light_set(g_NpcGone[i],at,255.0 * (1.0 - age / 1.4),0.48 - 0.1 * age,now)
+		}
+	}
+	if(g_NpcCome[i])
+	{
+		new Float:part = age / COME
+		if(part >= 1.0 || !pev_valid(g_NpcCome[i]) || !pev_valid(g_NpcBody[i]))
+		{
+			if(pev_valid(g_NpcCome[i]))
+				engfunc(EngFunc_RemoveEntity,g_NpcCome[i])
+			g_NpcCome[i] = 0
+		}
+		else
+		{
+			pev(g_NpcBody[i],pev_origin,at)
+			light_set(g_NpcCome[i],at,255.0 * (1.0 - part) * (1.0 - part),0.46 - 0.1 * part,now)
+		}
+	}
+	if(!g_NpcGone[i] && !g_NpcCome[i])
+		g_NpcBody[i] = 0
 }
 
 public CmdBeam()
@@ -300,6 +392,12 @@ public Tick()
 			come_tick(id,now)
 		}
 	}
+	for(new i;i < NPC_ARRIVALS;i++)
+		if(g_NpcGone[i] || g_NpcCome[i])
+		{
+			any = true
+			npc_tick(i,now)
+		}
 	if(!any)
 	{
 		g_Runs = false

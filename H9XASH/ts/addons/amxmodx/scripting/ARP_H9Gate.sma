@@ -632,6 +632,15 @@ confirm(id)
 	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_MenuName,"arpgate.go",g_Name)
 }
 
+// whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting; false without that plugin)
+bool:mech_piloting(id)
+{
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
+
 public GateKey(id,key)
 {
 	if(key != 0 || !get_pcvar_num(p_On) || !is_user_alive(id) || g_Go[id])
@@ -643,6 +652,12 @@ public GateKey(id,key)
 	if(!near(id))
 	{
 		say(id,"You are too far from the gate.")
+		return PLUGIN_HANDLED
+	}
+	// a mech does not go through: he climbs out and packs it first
+	if(mech_piloting(id))
+	{
+		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
 		return PLUGIN_HANDLED
 	}
 
@@ -1270,6 +1285,11 @@ public ServerMenu(id,menu,item)
 // He stands still for the seconds of "Return to ship", in the transporter's light
 back_begin(id)
 {
+	if(mech_piloting(id))
+	{
+		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
+		return
+	}
 	new wait = back_seconds()
 	if(wait < 1)
 	{

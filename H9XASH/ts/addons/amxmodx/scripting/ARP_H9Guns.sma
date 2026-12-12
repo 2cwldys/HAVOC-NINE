@@ -5,6 +5,13 @@
 #include <tsx>
 #include <tsfun>
 #include <sqlx>
+#include <fakemeta>
+#include <hamsandwich>
+
+// H9's TSX (reTS interface 11): the weapons in the hands that belong to items of AMX Mod X's plugins, a bit for each (low: 0 to 31, high: 32 and up). The game
+// never drops, disarms or scatters such a weapon, and ts_takeweapon refuses it; msscript's gear has a mask of its own beside it. 0 with an older TSX or game library.
+// Declared here, not in tsfun.inc, so that no other plugin has to be built again for it; an older TSX leaves it unresolved (gun_native_filter).
+native ts_bindweapons(index,low,high)
 
 // H9: ARP_H9Guns -- a weapon keeps its rounds, its fire mode and its attachments (arp_h9_guns 1; needs H9's reTS and TSX).
 //
@@ -26,6 +33,22 @@
 //
 // A MECH'S PILOT (ARP_H9Mech, H9Mech_Piloting): the weapons in his hands are the mech's. /store refuses them, they are not kept with the character, and nothing is handed
 // back to him while he pilots. As he climbs in, ARP_H9Mech has every weapon he carries put away as /store does it (H9Guns_StowAll).
+//
+// HELD BY ITS ITEM (arp_h9_guns_held 1, needs arp_h9_guns 1), as the adventure's gear is: a gun an item gives (ARP_TS calls H9Guns_Hold, or H9Guns_Use gives a stored
+// one) stays in its cell while it is in the hands, and the window marks it wielded (ARP_Inventory asks H9Guns_HeldItems). One item holds one weapon (g_H): its state is
+// the weapon's, looked at ten times a second. Using the item again, /store or the key O put it away into the item; cuffs (Player_Cuffed) put it away too. Whatever
+// takes the item from him takes the weapon from his hands, with its state, the way a stored state goes (a drop, a gift, an exchange, a sale, a search, a body, a
+// container): of several of one item the stored states go first, the one in his hands last. The drop key (drop, drop_<n>) drops the item as the window does
+// (ARP_Inventory's H9Inv_DropOne). What the game throws of it on its own (a death, a disarm, a drop not seen here) does not stay on the ground: it goes back into
+// the item with the state last seen; one that somebody took first uses its item up. A gun that becomes a pair with one from the ground, and every held gun when the
+// switch goes off, is TS's own again and its item is used up, as stock ARP. Blades and the grenade are never held. A held gun is kept at leaving as "w" with its
+// state and handed back held at the next join, while the item is still there.
+// The game binds a held gun to its item (ts_bindweapons, H9's TSX and reTS interface 11): it is never dropped, disarmed or scattered, and is gone at a death; the
+// look for what the game threw stays for an older game library. A gun picked up off the ground (TS's WorldGun, Ham_Use) becomes its item, held, with the rounds
+// and attachments it has, when the inventory has room, as the adventure's gear does; a gun a job or a spawn gives never comes that way and stays TS's own. The
+// window shows what is mounted on each one (H9Guns_UnitAttach), without what TS mounts by itself (the AUG's, the Barrett's and the laser rifle's scope, the
+// MP5SD's and the Ruger's silencer). So does every other gun he carries that is TS's own once a second (gun_adopt): what TS's spawn or a job handed him, what a
+// mech he climbs out of gives back; one of the item he has that has no state holds it, else a new one, so the spawns of a life do not pile items up.
 
 #pragma dynamic 32768
 
@@ -38,6 +61,9 @@
 #define GUN_TEXT 2560
 #define GUN_TASK 73811
 #define GUN_TRIES 10        // seconds a weapon the game refuses is tried again
+#define GUN_HELD 8          // the weapons of one player that their items hold (arp_h9_guns_held)
+#define GUN_HELD_TASK 73812
+#define GUN_GROUND 200.0    // how far from him what the game threw of a held weapon is looked for
 
 enum { R_WEAPON = 0, R_ITEM, R_STATE }
 
@@ -49,6 +75,7 @@ enum _:GUNBOX
 }
 
 new p_On
+new p_Held
 new p_TeamplayOn
 
 new g_S[MAX_PLAYERS + 1][GUN_STATES][GUN_ROW]        // the states of the stored weapons
@@ -73,6 +100,15 @@ new g_ClaimKey[GUN_KEY]
 new g_IntoId,g_IntoItem,Float:g_IntoAt               // the item is being put into a container
 new g_IntoKey[GUN_KEY]
 new g_GoneId,g_GoneItem,Float:g_GoneAt               // the item is being taken out of the game
+new g_PutId,g_PutItem,Float:g_PutAt                  // the item whose weapon is in his hands is given back as its use ends: no state comes with it
+
+new g_H[MAX_PLAYERS + 1][GUN_HELD][GUN_ROW]          // the weapons in his hands that their items hold, with the state last seen
+new g_HN[MAX_PLAYERS + 1]
+new g_HAll                                           // how many there are in all
+new g_WItem[TS_MAX_WEAPONS]                          // the item of each weapon as ARP_TS said it, -1: not asked yet
+new bool:g_NoBind                                    // the TSX has no ts_bindweapons
+new g_PickHad[MAX_PLAYERS + 1][2]                    // the weapons he carried as he used a gun on the ground, a bit for each
+new g_PickGun[MAX_PLAYERS + 1]                       // that gun's entity, 0: none
 
 new Array:g_Box                                      // GUNBOX, oldest first
 new g_BoxSeq
@@ -88,6 +124,17 @@ new const g_DbBoxes[] = "arp_h9_guns_box"
 // the pairs without an item of their own, and the single weapon of each
 new const g_Pairs[][2] = {{10,9},{16,3},{30,14},{37,17},{8,2}}
 
+// what the game throws a weapon as (H9's reTS, ts_weapon_info.cpp: the world model); a pair is thrown as two of its single
+new const g_WorldModel[TS_MAX_WEAPONS][] =
+{
+	"","models/w_glock18.mdl","models/w_berettas.mdl","models/w_uzi.mdl","models/w_m3.mdl","models/w_m4.mdl","models/w_mp5sd.mdl","models/w_mp5k.mdl",
+	"models/w_berettas.mdl","models/w_mk23.mdl","models/w_mk23.mdl","models/w_usas.mdl","models/w_desert.mdl","models/w_ak47.mdl","models/w_fnh.mdl",
+	"models/w_aug.mdl","models/w_uzi.mdl","models/w_skorpion.mdl","models/w_m82.mdl","models/w_pdw.mdl","models/w_spas12.mdl","models/w_gold.mdl",
+	"models/w_glock22.mdl","models/w_ump.mdl","","","models/w_mossberg.mdl","models/w_m16.mdl","models/w_ruger.mdl","","models/w_fnh.mdl",
+	"models/w_bull.mdl","models/w_m60.mdl","models/w_sawedoff.mdl","","","models/w_contender.mdl","models/w_skorpion.mdl","",
+	"models/h9/w_ppsh41.mdl","models/h9/w_laserrifle.mdl","","models/h9/w_mg42.mdl"
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- the plugin
 
 public ARP_Init()
@@ -96,21 +143,58 @@ public ARP_Init()
 
 	g_Box = ArrayCreate(GUNBOX)
 	p_On = register_cvar("arp_h9_guns","0")
+	p_Held = register_cvar("arp_h9_guns_held","0")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
 	ARP_RegisterEvent("Item_Pickup","EventPickup")
+	ARP_RegisterEvent("Player_Cuffed","EventCuffed")
+}
+
+public plugin_natives()
+	set_native_filter("gun_native_filter")
+
+// an older TSX has no ts_bindweapons: the plugin loads without it (trap 0) and a call of it, should one still come, does nothing and says nothing (trap 1)
+public gun_native_filter(const name[],index,trap)
+{
+	#pragma unused index
+
+	if(!equal(name,"ts_bindweapons"))
+		return PLUGIN_CONTINUE
+
+	if(!trap)
+		g_NoBind = true
+
+	return PLUGIN_HANDLED
 }
 
 public plugin_init()
 {
+	// a gun picked up off the ground: TS's WorldGun hands it over when the player uses it
+	RegisterHam(Ham_Use,"TSWorldGun","GunGroundUse",0)
+	RegisterHam(Ham_Use,"TSWorldGun","GunGroundUsed",1)
+
 	ARP_RegisterCmd("arp_storegun","CmdStore","- puts the weapon in your hands into your inventory, with its rounds and attachments")
 	ARP_RegisterChat("/store","CmdStore","- puts the weapon in your hands into your inventory")
 	register_srvcmd("arp_h9_guns_list","CmdList")
 
+	// TS's drop key and the weapon bar's right click (drop_<n>), for a gun its item holds
+	new cmd[16]
+	register_clcmd("drop","CmdDrop")
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+	{
+		formatex(cmd,15,"drop_%d",weapon)
+		register_clcmd(cmd,"CmdDrop")
+	}
+	register_event("DeathMsg","EventDeath","a")
+
 	p_TeamplayOn = get_cvar_pointer("arp_teamplay_on")
 
+	for(new weapon;weapon < TS_MAX_WEAPONS;weapon++)
+		g_WItem[weapon] = -1
+
 	set_task(1.0,"gun_tick",GUN_TASK,_,_,"b")
+	set_task(0.1,"gun_held_tick",GUN_HELD_TASK,_,_,"b")
 }
 
 public ARP_Error(const Reason[])
@@ -118,6 +202,7 @@ public ARP_Error(const Reason[])
 	#pragma unused Reason
 
 	remove_task(GUN_TASK)
+	remove_task(GUN_HELD_TASK)
 	pause("d")
 }
 
@@ -135,6 +220,20 @@ public client_putinserver(id)
 	g_NextAt[id] = 0.0
 	g_DbKey[id][0] = 0
 	g_DbSeq[id]++
+	g_HAll -= g_HN[id]
+	g_HN[id] = 0
+	g_PickGun[id] = 0
+	gun_bind(id)
+}
+
+public client_disconnected(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return
+
+	g_HAll -= g_HN[id]
+	g_HN[id] = 0
+	gun_bind(id)
 }
 
 public ARP_H9_TeamChanged(id,oldteam,newteam)
@@ -148,20 +247,114 @@ public ARP_H9_TeamChanged(id,oldteam,newteam)
 bool:gun_on()
 	return get_pcvar_num(p_On) != 0
 
-// the item ARP_TS registered for a weapon, 0 without one
+// the item ARP_TS registered for a weapon, 0 without one; the items are registered as the map starts, so each answer holds for the map
 gun_item(weapon)
 {
-	if(weapon < 1 || weapon >= TS_MAX_WEAPONS || callfunc_begin("H9_WeaponItem","ARP_TS.amxx") != 1)
+	if(weapon < 1 || weapon >= TS_MAX_WEAPONS)
+		return 0
+
+	if(g_WItem[weapon] >= 0)
+		return g_WItem[weapon]
+
+	if(!gun_call("H9_WeaponItem","ARP_TS.amxx"))
 		return 0
 
 	callfunc_push_int(weapon)
+	g_WItem[weapon] = max(callfunc_end(),0)
 
-	return callfunc_end()
+	return g_WItem[weapon]
+}
+
+bool:gun_held_on()
+	return gun_on() && get_pcvar_num(p_Held) != 0
+
+// callfunc_begin into a plugin that runs: it takes a plugin that failed to load or is paused as well, and the call then fails with run time error 19.
+// Which plugins run is looked at once a second at most
+bool:gun_call(const func[],const file[])
+{
+	static names[8][32],states[8],Float:at[8],n
+	new k
+	while(k < n && !equal(names[k],file))
+		k++
+	if(k == n && n < sizeof(names))
+		copy(names[n++],31,file)
+
+	if(k >= n || get_gametime() >= at[k] || at[k] > get_gametime() + 2.0)
+	{
+		new plugin = is_plugin_loaded(file,true),t[2],status[16]
+		if(plugin >= 0)
+			get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+		else
+			status[0] = 0
+		if(k < sizeof(names))
+		{
+			states[k] = equal(status,"running") || equal(status,"debug")
+			at[k] = get_gametime() + 1.0
+		}
+		else if(!equal(status,"running") && !equal(status,"debug"))
+			return false
+	}
+
+	return (k >= sizeof(names) || states[k]) && callfunc_begin(func,file) == 1
+}
+
+// a weapon its item may hold: one that has an item, not a blade or the grenade, which are thrown and stay TS's own
+bool:gun_holdable(weapon)
+{
+	switch(weapon)
+	{
+		case 24,25,29,34,35,38,41: return false
+	}
+
+	return gun_item(weapon) > 0
+}
+
+// the weapon of an item, 0 for an item that is none
+gun_weapon_of(item)
+{
+	for(new weapon = 1;item > 0 && weapon < TS_MAX_WEAPONS;weapon++)
+		if(gun_item(weapon) == item)
+			return weapon
+
+	return 0
+}
+
+// the other weapon of a pair: of a single the pair, of a pair its single; 0 for none
+gun_partner(weapon)
+{
+	for(new i;i < sizeof(g_Pairs);i++)
+	{
+		if(g_Pairs[i][0] == weapon)
+			return g_Pairs[i][1]
+		if(g_Pairs[i][1] == weapon)
+			return g_Pairs[i][0]
+	}
+
+	return 0
+}
+
+// he carries the weapon, or its pair or single
+bool:gun_owns(id,weapon)
+{
+	new info[TSWS_SIZE],other = gun_partner(weapon)
+
+	return ts_weaponstate(id,weapon,info) || (other && ts_weaponstate(id,other,info))
+}
+
+// a single he holds by its item has become a pair with one from the ground
+bool:gun_paired(id,weapon)
+{
+	new info[TSWS_SIZE]
+	for(new i;i < sizeof(g_Pairs);i++)
+		if(g_Pairs[i][1] == weapon && ts_weaponstate(id,g_Pairs[i][0],info))
+			return true
+
+	return false
 }
 
 bool:gun_restrained(id)
 {
-	if(callfunc_begin("H9_Restrained","ARP_JailMod.amxx") != 1)
+	if(!gun_call("H9_Restrained","ARP_JailMod.amxx"))
 		return false
 
 	callfunc_push_int(id)
@@ -172,7 +365,7 @@ bool:gun_restrained(id)
 // the central database keeps the characters of this server
 bool:gun_central()
 {
-	if(callfunc_begin("H9Central_Keeps","ARP_H9Central.amxx") != 1)
+	if(!gun_call("H9Central_Keeps","ARP_H9Central.amxx"))
 		return false
 
 	return callfunc_end() != 0
@@ -181,7 +374,7 @@ bool:gun_central()
 // a stored weapon becomes gear where there is one inventory (ARP_TS, H9_GearGun): 0: no gear is made of it, 1: done, 2: not now
 gun_gear_make(id,weapon,attach)
 {
-	if(!cvar_exists("arp_h9_gear_on") || !get_cvar_num("arp_h9_gear_on") || callfunc_begin("H9_GearGun","ARP_TS.amxx") != 1)
+	if(!cvar_exists("arp_h9_gear_on") || !get_cvar_num("arp_h9_gear_on") || !gun_call("H9_GearGun","ARP_TS.amxx"))
 		return 0
 
 	callfunc_push_int(id)
@@ -198,7 +391,7 @@ gun_copy(to[GUN_ROW],const from[GUN_ROW])
 // he pilots a mech (ARP_H9Mech): what he carries is the mech's
 bool:gun_mech(id)
 {
-	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+	if(!gun_call("H9Mech_Piloting","ARP_H9Mech.amxx"))
 		return false
 
 	callfunc_push_int(id)
@@ -273,7 +466,13 @@ public CmdStore(id)
 		return PLUGIN_HANDLED
 	}
 
-	gun_store(id,weapon,true)
+	// one that its item holds goes back into the item
+	gun_held_check(id)
+	new h = gun_held_weapon(id,weapon)
+	if(h >= 0)
+		gun_put_away(id,h,true)
+	else
+		gun_store(id,weapon,true)
 	ARP_SaveUser(id)
 
 	return PLUGIN_HANDLED
@@ -393,6 +592,16 @@ public H9Guns_StowAll(id,items[],max)
 		return -1
 
 	new gear[160],one[8],info[TSWS_SIZE],n,item
+
+	// what an item holds goes back into it first
+	gun_held_check(id)
+	for(new h = g_HN[id] - 1;h >= 0;h--)
+	{
+		item = g_H[id][h][R_ITEM]
+		if(gun_put_away(id,h,false) && n < max)
+			items[n++] = item
+	}
+
 	gun_gear(gear,159,"msscript_gear_guns",id)
 	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
 	{
@@ -428,6 +637,17 @@ gun_keep(id,weapon,item,const info[TSWS_SIZE])
 	return 1
 }
 
+// the states the player has of an item: stored, and the one in his hands that the item holds
+gun_kept_of(id,item)
+{
+	new kept = gun_held_find(id,item) >= 0 ? 1 : 0
+	for(new n;n < g_SN[id];n++)
+		if(g_S[id][n][R_ITEM] == item)
+			kept++
+
+	return kept
+}
+
 gun_forget(id,n)
 {
 	g_SN[id]--
@@ -436,11 +656,37 @@ gun_forget(id,n)
 }
 
 // ARP_TS: the player uses a weapon's item. 0: it has no state, a new weapon is given; 1: done. The core takes one item as the handler returns, so a weapon the game
-// refuses is put back here.
+// refuses is put back here, and so is the item that holds the weapon in his hands (arp_h9_guns_held).
 public H9Guns_Use(id,item)
 {
 	if(id < 1 || id > MAX_PLAYERS || !gun_on() || !is_user_alive(id))
 		return 0
+
+	new bool:held = gun_held_on() && g_Loaded[id]
+	if(held)
+	{
+		// the item that holds the weapon in his hands puts it away
+		gun_held_check(id)
+		new h = gun_held_find(id,item)
+		if(h >= 0)
+		{
+			gun_put_away(id,h,true)
+			gun_put_back(id,item)
+			ARP_SaveUser(id)
+			return 1
+		}
+
+		// a weapon like it that is TS's own is in his hands or at his belt: one item, one weapon
+		new weapon = gun_weapon_of(item)
+		if(gun_holdable(weapon) && gun_owns(id,weapon))
+		{
+			new name[33]
+			ARP_GetItemName(item,name,32)
+			client_print(id,print_chat,"[ARP] You carry a weapon like the %s already. Store that one first.",name)
+			gun_put_back(id,item)
+			return 1
+		}
+	}
 
 	for(new n;n < g_SN[id];n++)
 	{
@@ -454,8 +700,19 @@ public H9Guns_Use(id,item)
 		new made = gun_gear_make(id,g_S[id][n][R_WEAPON],info[TSWS_ATTACH])
 		if(made == 2)
 			ARP_SetUserItemNum(id,item,ARP_GetUserItemNum(id,item) + 1)
-		else if(made == 1 || ts_putweapon(id,g_S[id][n][R_WEAPON],info,TSPUT_HOLD))
+		else if(made == 1)
 			gun_forget(id,n)
+		else if(ts_putweapon(id,g_S[id][n][R_WEAPON],info,TSPUT_HOLD))
+		{
+			// its item holds it: the state is the weapon's from now on
+			if(held && gun_holdable(g_S[id][n][R_WEAPON]) && g_HN[id] < GUN_HELD && !gun_paired(id,g_S[id][n][R_WEAPON]))
+			{
+				gun_link(id,g_S[id][n][R_WEAPON],item,info)
+				if(!gun_put_back(id,item))
+					gun_unlink(id,g_HN[id] - 1)
+			}
+			gun_forget(id,n)
+		}
 		else
 		{
 			ARP_SetUserItemNum(id,item,ARP_GetUserItemNum(id,item) + 1)
@@ -473,13 +730,20 @@ public H9Guns_Use(id,item)
 // ARP_Core: the player's count of an item changed
 public ARP_H9_ItemCount(id,item,old,num)
 {
-	if(id < 1 || id > MAX_PLAYERS || (!g_SN[id] && !g_LSeq && num <= old))
+	if(id < 1 || id > MAX_PLAYERS || (!g_SN[id] && !g_HN[id] && !g_LSeq && num <= old))
 		return
 
 	new Float:now = get_gametime()
 
 	if(num > old)
 	{
+		// the item that holds the weapon in his hands, given back as its use ends
+		if(g_PutId == id && g_PutItem == item && g_PutAt == now)
+		{
+			g_PutId = 0
+			return
+		}
+
 		new bool:claim = g_ClaimId == id && g_ClaimItem == item && g_ClaimAt == now,left = num - old
 		if(claim)
 			g_ClaimId = 0
@@ -514,27 +778,47 @@ public ARP_H9_ItemCount(id,item,old,num)
 		if(g_S[id][n][R_ITEM] == item)
 			kept++
 
-	for(new n = g_SN[id] - 1;n >= 0 && kept > num;n--)
+	// the one its item holds in his hands counts, and goes last
+	new h = gun_held_find(id,item),hand = h >= 0 ? 1 : 0
+	for(new n = g_SN[id] - 1;n >= 0 && kept + hand > num;n--)
 	{
 		if(g_S[id][n][R_ITEM] != item)
 			continue
 
-		if(gone || (into && gun_box_in(g_S[id][n])))
+		if(gun_leave(id,g_S[id][n],gone,into,now))
 			went = true
-		else if(g_RiseNum > 0 && g_RiseId != id && g_RiseItem == item && g_RiseAt == now && g_SN[g_RiseId] < GUN_STATES)
-		{
-			g_RiseNum--
-			gun_copy(g_S[g_RiseId][g_SN[g_RiseId]++],g_S[id][n])
-		}
-		else
-			gun_loose(id,g_S[id][n],now)
 
 		gun_forget(id,n)
 		kept--
 	}
 
+	if(hand && kept + hand > num)
+	{
+		new row[GUN_ROW]
+		gun_unhold(id,h,row)
+		if(gun_leave(id,row,gone,into,now))
+			went = true
+	}
+
 	if(went)
 		gun_write(id)
+}
+
+// a state leaves the player with its item: for good, into a container that lasts, to the one whose count of it rose in this moment, or loose. True for the first two
+bool:gun_leave(id,const row[GUN_ROW],bool:gone,bool:into,Float:now)
+{
+	if(gone || (into && gun_box_in(row)))
+		return true
+
+	if(g_RiseNum > 0 && g_RiseId != id && g_RiseItem == row[R_ITEM] && g_RiseAt == now && g_SN[g_RiseId] < GUN_STATES)
+	{
+		g_RiseNum--
+		gun_copy(g_S[g_RiseId][g_SN[g_RiseId]++],row)
+	}
+	else
+		gun_loose(id,row,now)
+
+	return false
 }
 
 gun_loose(id,const row[GUN_ROW],Float:now)
@@ -609,6 +893,559 @@ public EventPickup(Name[],Data[],Len)
 	H9Guns_Claim(Data[0],Data[1],"")
 
 	return PLUGIN_CONTINUE
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- held by its item (arp_h9_guns_held)
+
+gun_held_find(id,item)
+{
+	for(new h;h < g_HN[id];h++)
+		if(g_H[id][h][R_ITEM] == item)
+			return h
+
+	return -1
+}
+
+gun_held_weapon(id,weapon)
+{
+	for(new h;weapon > 0 && h < g_HN[id];h++)
+		if(g_H[id][h][R_WEAPON] == weapon)
+			return h
+
+	return -1
+}
+
+gun_link(id,weapon,item,const info[TSWS_SIZE])
+{
+	if(g_HN[id] >= GUN_HELD)
+		return
+
+	new h = g_HN[id]++
+	g_H[id][h][R_WEAPON] = weapon
+	g_H[id][h][R_ITEM] = item
+	for(new i;i < TSWS_SIZE;i++)
+		g_H[id][h][R_STATE + i] = info[i]
+	g_HAll++
+	gun_bind(id)
+}
+
+// The game is told which weapons in his hands their items hold (ts_bindweapons); unbind: none, before the game is asked to take one (it refuses a bound weapon)
+gun_bind(id,bool:unbind = false)
+{
+	// a mech's pilot: the game library keeps his weapons by the mech's own mark (ARP_H9Mech), and his mask is left as it is
+	if(g_NoBind || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || (is_user_alive(id) && gun_mech(id)))
+		return
+
+	new low,high
+	for(new h;!unbind && h < g_HN[id];h++)
+	{
+		new weapon = g_H[id][h][R_WEAPON]
+		if(weapon < 32)
+			low |= 1 << weapon
+		else
+			high |= 1 << (weapon - 32)
+	}
+
+	ts_bindweapons(id,low,high)
+}
+
+// what TS mounts on a weapon by itself (msscript's MSEquip_Builtin): never the item's, never on its tile
+gun_builtin(weapon)
+{
+	switch(weapon)
+	{
+		case 6,28: return TSA_SILENCER
+		case 15,18,40: return TSA_SCOPE
+	}
+
+	return 0
+}
+
+gun_unlink(id,h)
+{
+	if(h < 0 || h >= g_HN[id])
+		return
+
+	g_HN[id]--
+	g_HAll--
+	for(new i = h;i < g_HN[id];i++)
+		gun_copy(g_H[id][i],g_H[id][i + 1])
+	gun_bind(id)
+}
+
+// The core takes one of the item as its use ends: the one that holds the weapon in his hands is given back first, with no state. False when it did not come back
+bool:gun_put_back(id,item)
+{
+	new had = ARP_GetUserItemNum(id,item)
+	g_PutId = id
+	g_PutItem = item
+	g_PutAt = get_gametime()
+	ARP_SetUserItemNum(id,item,had + 1)
+	g_PutId = 0
+
+	return ARP_GetUserItemNum(id,item) > had
+}
+
+// The weapon goes from his hands back into the item that holds it, which keeps its state. False when it stays: no room for its state, or the game kept it
+bool:gun_put_away(id,h,bool:tell)
+{
+	new weapon = g_H[id][h][R_WEAPON],item = g_H[id][h][R_ITEM],info[TSWS_SIZE]
+	if(g_SN[id] >= GUN_STATES)
+	{
+		if(tell)
+			client_print(id,print_chat,"[ARP] You cannot store more weapons.")
+		return false
+	}
+
+	gun_bind(id,true)
+	if(!ts_takeweapon(id,weapon,info))
+	{
+		gun_bind(id)
+		if(tell)
+			client_print(id,print_chat,"[ARP] You cannot store it now.")
+		return false
+	}
+
+	gun_unlink(id,h)
+	gun_keep(id,weapon,item,info)
+
+	if(tell)
+	{
+		new name[33]
+		ARP_GetItemName(item,name,32)
+		if(info[TSWS_RESERVE] || info[TSWS_CLIP] > 1)
+			client_print(id,print_chat,"[ARP] You put away the %s: %d rounds in it, %d spare.",name,info[TSWS_CLIP],info[TSWS_RESERVE])
+		else
+			client_print(id,print_chat,"[ARP] You put away the %s.",name)
+	}
+
+	return true
+}
+
+// The item that holds the weapon leaves him, and the weapon his hands: row is its state, as it is now, or as it was last seen when the game threw it
+gun_unhold(id,h,row[GUN_ROW])
+{
+	new info[TSWS_SIZE],weapon = g_H[id][h][R_WEAPON]
+	gun_copy(row,g_H[id][h])
+	gun_bind(id,true)
+	if(ts_takeweapon(id,weapon,info))
+	{
+		for(new i;i < TSWS_SIZE;i++)
+			row[R_STATE + i] = info[i]
+	}
+	else
+		gun_ground(id,weapon)
+
+	gun_unlink(id,h)
+}
+
+// The weapon stays in his hands as TS's own and its item is used up, as stock ARP has it
+gun_release(id,h)
+{
+	new item = g_H[id][h][R_ITEM]
+	gun_unlink(id,h)
+	H9Guns_Gone(id,item)
+	ARP_SetUserItemNum(id,item,max(ARP_GetUserItemNum(id,item) - 1,0))
+}
+
+// The weapon is no longer in his hands: back into its item with the state last seen
+gun_stow_seen(id,h)
+{
+	new info[TSWS_SIZE]
+	for(new i;i < TSWS_SIZE;i++)
+		info[i] = g_H[id][h][R_STATE + i]
+
+	new weapon = g_H[id][h][R_WEAPON],item = g_H[id][h][R_ITEM]
+	gun_unlink(id,h)
+	gun_keep(id,weapon,item,info)
+}
+
+// What the game threw of a held weapon near him (TS's WorldGun: a death, a disarm, a drop not seen here) does not stay on the ground. True when it was there
+bool:gun_ground(id,weapon)
+{
+	if(weapon < 1 || weapon >= TS_MAX_WEAPONS || !g_WorldModel[weapon][0])
+		return false
+
+	// a pair is thrown as two of its single
+	new want = 1
+	for(new i;i < sizeof(g_Pairs);i++)
+		if(g_Pairs[i][0] == weapon)
+			want = 2
+
+	new ent,found,model[64],Float:here[3],Float:there[3]
+	pev(id,pev_origin,here)
+	while(found < want && (ent = engfunc(EngFunc_FindEntityByString,ent,"classname","WorldGun")) > 0)
+	{
+		// the game clears a thrown gun's owner as it lands
+		new owner = pev(ent,pev_owner)
+		if((owner && owner != id) || (pev(ent,pev_flags) & FL_KILLME))
+			continue
+
+		pev(ent,pev_model,model,63)
+		pev(ent,pev_origin,there)
+		if(!equal(model,g_WorldModel[weapon]) || get_distance_f(here,there) > GUN_GROUND)
+			continue
+
+		set_pev(ent,pev_solid,SOLID_NOT)
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | EF_NODRAW)
+		set_pev(ent,pev_flags,pev(ent,pev_flags) | FL_KILLME)
+		found++
+	}
+
+	return found > 0
+}
+
+// Each weapon its item holds is still in his hands, or is settled now: the switch went off, or it became a pair with one from the ground (TS's own, its item used
+// up); he is cuffed or jailed (put away); it is gone from him (back into the item, or the item used up when somebody else has it)
+gun_held_check(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_HN[id])
+		return
+
+	if(!is_user_connected(id))
+	{
+		g_HAll -= g_HN[id]
+		g_HN[id] = 0
+		return
+	}
+
+	new bool:alive = is_user_alive(id) != 0,bool:on = gun_held_on(),info[TSWS_SIZE]
+	if(alive && gun_mech(id))
+		return
+
+	for(new h = g_HN[id] - 1;h >= 0;h--)
+	{
+		new weapon = g_H[id][h][R_WEAPON]
+		if(alive && ts_weaponstate(id,weapon,info))
+		{
+			for(new i;i < TSWS_SIZE;i++)
+				g_H[id][h][R_STATE + i] = info[i]
+
+			if(!on || gun_paired(id,weapon))
+				gun_release(id,h)
+			else if(gun_restrained(id) && !gun_put_away(id,h,false))
+				gun_release(id,h)
+			continue
+		}
+
+		if(gun_ground(id,weapon) || !alive)
+			gun_stow_seen(id,h)
+		else
+			gun_release(id,h)
+	}
+}
+
+public gun_held_tick()
+{
+	if(g_HAll <= 0)
+		return
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_HN[id])
+			gun_held_check(id)
+}
+
+// TS's drop key (the weapon in his hands) and the weapon bar's right click (drop_<n>): a weapon its item holds is dropped as that item, out of the hands and out of
+// the inventory in one step, as the window drops it; a cuffed or jailed player puts it away
+public CmdDrop(id)
+{
+	// a mech's pilot: his weapons are the mech's, and ARP_H9Mech answers his drop key
+	if(id < 1 || id > MAX_PLAYERS || !g_HN[id] || !is_user_alive(id) || gun_mech(id))
+		return PLUGIN_CONTINUE
+
+	new cmd[16],weapon,dummy
+	read_argv(0,cmd,15)
+	if(equal(cmd,"drop_",5))
+		weapon = str_to_num(cmd[5])
+	else
+		weapon = ts_getuserwpn(id,dummy,dummy,dummy,dummy)
+
+	gun_held_check(id)
+	new h = gun_held_weapon(id,weapon)
+	if(h < 0)
+		return PLUGIN_CONTINUE
+
+	if(gun_restrained(id))
+	{
+		gun_put_away(id,h,false)
+		return PLUGIN_HANDLED
+	}
+
+	// the window's drop says why it could not; ARP's own drop where his items are in no cells
+	new item = g_H[id][h][R_ITEM],done = -1
+	if(gun_call("H9Inv_DropOne","ARP_Inventory.amxx"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(item)
+		done = callfunc_end()
+	}
+
+	if(done < 0 && ARP_UserDropItem(id,item,1) != ARP_ITEM_OK)
+		client_print(id,print_chat,"[ARP] You cannot drop that now.")
+
+	return PLUGIN_HANDLED
+}
+
+// cuffs go on: what his items hold goes back into them before Apollo RP has him drop his weapons
+public EventCuffed(Name[],Data[],Len)
+{
+	#pragma unused Name
+
+	new id = Len >= 3 ? Data[0] : 0
+	if(id < 1 || id > MAX_PLAYERS || !Data[2] || !g_HN[id])
+		return PLUGIN_CONTINUE
+
+	gun_held_check(id)
+	for(new h = g_HN[id] - 1;h >= 0;h--)
+		if(!gun_put_away(id,h,false))
+			gun_release(id,h)
+
+	return PLUGIN_CONTINUE
+}
+
+// what the game threw of a held weapon as he died goes back into its item (the body has his items when arp_h9_deathloot is on: ARP_H9_ItemCount took them first)
+public EventDeath()
+{
+	new id = read_data(2)
+	if(id >= 1 && id <= MAX_PLAYERS && g_HN[id])
+		gun_held_check(id)
+}
+
+// ARP_TS (callfunc): an item gave a weapon, which is in his hands now. With arp_h9_guns_held 1 the item stays in its cell while it is there and holds it.
+// 1: done; 0: not here (the item is used up, as stock ARP); 2: the game did not give the weapon, and the item is to be given back
+public H9Guns_Hold(id,weapon,item)
+{
+	if(id < 1 || id > MAX_PLAYERS || !gun_held_on() || !g_Loaded[id] || !is_user_alive(id) || !gun_holdable(weapon) || gun_item(weapon) != item)
+		return 0
+
+	new info[TSWS_SIZE]
+	if(!ts_weaponstate(id,weapon,info))
+		return 2
+
+	if(g_HN[id] >= GUN_HELD || gun_held_find(id,item) >= 0 || gun_held_weapon(id,weapon) >= 0 || gun_paired(id,weapon) || gun_mech(id))
+		return 0
+
+	gun_link(id,weapon,item,info)
+	if(!gun_put_back(id,item))
+	{
+		gun_unlink(id,g_HN[id] - 1)
+		return 0
+	}
+
+	return 1
+}
+
+// A gun on the ground (TS's WorldGun) is used: what he carries now, to see after the game's own use which weapon it gave him
+public GunGroundUse(ent,caller,activator,type,Float:value)
+{
+	#pragma unused caller,type,value
+
+	new id = activator
+	if(id < 1 || id > MAX_PLAYERS || !gun_held_on() || !g_Loaded[id] || !is_user_alive(id) || gun_mech(id) || gun_restrained(id))
+		return HAM_IGNORED
+
+	gun_carried(id,g_PickHad[id])
+	g_PickGun[id] = ent
+
+	return HAM_IGNORED
+}
+
+// ... and after it: a single new weapon, with an item, that is no pair, becomes that item, held as it was handed over, when the inventory has room for it
+public GunGroundUsed(ent,caller,activator,type,Float:value)
+{
+	#pragma unused caller,type,value
+
+	new id = activator
+	if(id < 1 || id > MAX_PLAYERS || g_PickGun[id] != ent)
+		return HAM_IGNORED
+
+	g_PickGun[id] = 0
+	if(!gun_held_on() || !is_user_alive(id))
+		return HAM_IGNORED
+
+	new now[2],got
+	gun_carried(id,now)
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+	{
+		new bit = weapon < 32 ? 1 << weapon : 1 << (weapon - 32),word = weapon < 32 ? 0 : 1
+		if((now[word] & bit) && !(g_PickHad[id][word] & bit))
+		{
+			if(got)
+				return HAM_IGNORED // two came (a pair): TS's own
+			got = weapon
+		}
+	}
+
+	if(got && gun_adopt(id,got,true))
+	{
+		new name[33]
+		ARP_GetItemName(gun_item(got),name,32)
+		client_print(id,print_chat,"[ARP] The %s is in your inventory, in your hands.",name)
+		ARP_SaveUser(id)
+	}
+
+	return HAM_IGNORED
+}
+
+// A gun he carries that is TS's own becomes the item that holds it: one picked up off the ground (fresh: a new one of the item), or one TS's spawn,
+// a job, a mech he climbs out of or any other give handed him (not fresh: one of the item he has that has no state of its own holds it, and only when
+// none is free a new one comes, so that the spawns of a life do not pile items up). Nothing for a gun with no item, a blade, the grenade, a pair, one
+// held already, or no room. True when it is held now
+bool:gun_adopt(id,weapon,bool:fresh)
+{
+	new item = gun_item(weapon),info[TSWS_SIZE]
+	if(!gun_holdable(weapon) || !item || gun_paired(id,weapon) || gun_held_find(id,item) >= 0 || gun_held_weapon(id,weapon) >= 0 || g_HN[id] >= GUN_HELD)
+		return false
+	if(!ts_weaponstate(id,weapon,info))
+		return false
+
+	if(!fresh && gun_kept_of(id,item) < ARP_GetUserItemNum(id,item))
+	{
+		gun_link(id,weapon,item,info)
+		return true
+	}
+
+	if(ARP_InvRoom(id,item,1) < 1)
+		return false
+
+	gun_link(id,weapon,item,info)
+	if(!gun_put_back(id,item))
+	{
+		gun_unlink(id,g_HN[id] - 1)
+		return false
+	}
+
+	return true
+}
+
+// the weapons he carries, a bit for each (two words)
+gun_carried(id,out[2])
+{
+	new info[TSWS_SIZE]
+	out[0] = 0
+	out[1] = 0
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+		if(weapon != GUN_FLAG && ts_weaponstate(id,weapon,info))
+		{
+			if(weapon < 32)
+				out[0] |= 1 << weapon
+			else
+				out[1] |= 1 << (weapon - 32)
+		}
+}
+
+// ARP_TS (callfunc): the item that holds this weapon in his hands, 0 for none
+public H9Guns_HeldItem(id,weapon)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new h = gun_held_weapon(id,weapon)
+
+	return h >= 0 ? g_H[id][h][R_ITEM] : 0
+}
+
+// ARP_Inventory (callfunc): the items that hold the weapons in his hands, for the window's marks. How many went into items
+public H9Guns_HeldItems(id,items[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new n
+	for(new h;h < g_HN[id] && n < max;h++)
+		items[n++] = g_H[id][h][R_ITEM]
+
+	return n
+}
+
+// ARP_Inventory (callfunc): what is mounted on the guns of an item, for the window to draw on its tile as it does for gear (silencer 1, laser sight 2, flashlight 4,
+// scope 8: TS's TSA_* bits are the same): what every one of them that has a state agrees on, 0 when they differ; 0 without arp_h9_guns_held
+public H9Guns_Attach(id,item)
+{
+	if(id < 1 || id > MAX_PLAYERS || item < 1 || !gun_held_on())
+		return 0
+
+	new attach = -1,num = ARP_GetUserItemNum(id,item),states
+	for(new h;h < g_HN[id];h++)
+		if(g_H[id][h][R_ITEM] == item)
+		{
+			states++
+			attach = gun_attach_join(attach,gun_row_attach(g_H[id][h]))
+		}
+	for(new n;n < g_SN[id];n++)
+		if(g_S[id][n][R_ITEM] == item)
+		{
+			states++
+			attach = gun_attach_join(attach,gun_row_attach(g_S[id][n]))
+		}
+
+	// one without a state is a new one, with nothing on it
+	if(states < num)
+		attach = gun_attach_join(attach,0)
+
+	return attach > 0 ? attach & 15 : 0
+}
+
+gun_attach_join(was,attach)
+	return was < 0 || was == (attach & 15) ? attach & 15 : 0
+
+// what is mounted on a state's weapon that is the item's (not what TS mounts by itself)
+gun_row_attach(const row[GUN_ROW])
+	return row[R_STATE + TSWS_ATTACH] & 15 & ~(gun_builtin(row[R_WEAPON]) | gun_builtin(gun_partner(row[R_WEAPON])))
+
+// ARP_Inventory (callfunc): what is mounted on each one of an item he has, in the order his cells hold them: the one in his hands first, then the stored ones,
+// then 0 for each new one. How many went into out
+public H9Guns_UnitAttach(id,item,out[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS || item < 1 || !gun_held_on())
+		return 0
+
+	new num = min(ARP_GetUserItemNum(id,item),max),n
+	for(new h;h < g_HN[id] && n < num;h++)
+		if(g_H[id][h][R_ITEM] == item)
+			out[n++] = gun_row_attach(g_H[id][h])
+	for(new s;s < g_SN[id] && n < num;s++)
+		if(g_S[id][s][R_ITEM] == item)
+			out[n++] = gun_row_attach(g_S[id][s])
+	while(n < num)
+		out[n++] = 0
+
+	return n
+}
+
+// ARP_Inventory (callfunc): a number that changes when what is mounted on the guns of his items changes, asked four times a second for an open window
+public H9Guns_AttachSign(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !gun_held_on())
+		return 0
+
+	new sign = g_HN[id] * 7919 + g_SN[id]
+	for(new h;h < g_HN[id];h++)
+		sign = sign * 31 + g_H[id][h][R_ITEM] * 16 + gun_row_attach(g_H[id][h])
+	for(new n;n < g_SN[id];n++)
+		sign = sign * 31 + g_S[id][n][R_ITEM] * 16 + gun_row_attach(g_S[id][n])
+
+	return sign
+}
+
+// ARP_TS (callfunc, ARP_H9Wanted's seizure): a weapon its item holds is taken for good with its item. 1 when it was one
+public H9Guns_Take(id,weapon)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new h = gun_held_weapon(id,weapon)
+	if(h < 0)
+		return 0
+
+	new item = g_H[id][h][R_ITEM],info[TSWS_SIZE]
+	gun_bind(id,true)
+	ts_takeweapon(id,weapon,info)
+	gun_unlink(id,h)
+	H9Guns_Gone(id,item)
+	ARP_SetUserItemNum(id,item,max(ARP_GetUserItemNum(id,item) - 1,0))
+
+	return 1
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the containers that last
@@ -724,13 +1561,25 @@ public gun_tick()
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
-		if(!g_PN[id] || g_PTries[id] >= GUN_TRIES || !g_Loaded[id] || !is_user_connected(id) || !is_user_alive(id))
+		if(!g_Loaded[id] || !is_user_connected(id) || !is_user_alive(id))
 			continue
 
 		if((p_TeamplayOn && get_pcvar_num(p_TeamplayOn) && !g_Placed[id]) || gun_restrained(id) || gun_mech(id))
 			continue
 
-		gun_back(id)
+		if(g_PN[id] && g_PTries[id] < GUN_TRIES)
+			gun_back(id)
+
+		// the guns TS's spawn or a job gave him are items too, as bought ones (arp_h9_guns_held)
+		if(gun_held_on())
+		{
+			new info[TSWS_SIZE],adopted
+			for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+				if(weapon != GUN_FLAG && gun_held_weapon(id,weapon) < 0 && !gun_pending(id,weapon) && ts_weaponstate(id,weapon,info) && gun_adopt(id,weapon,false))
+					adopted++
+			if(adopted)
+				ARP_SaveUser(id)
+		}
 	}
 }
 
@@ -750,8 +1599,21 @@ gun_back(id)
 			for(new i;i < TSWS_SIZE;i++)
 				info[i] = g_P[id][n][R_STATE + i]
 
+			// one its item held: nothing while the item is not there any more; held again, or else the item keeps its state
+			new item = g_P[id][n][R_ITEM]
+			if(item && (gun_kept_of(id,item) >= ARP_GetUserItemNum(id,item) || !gun_held_on() || g_HN[id] >= GUN_HELD || gun_held_find(id,item) >= 0 ||
+				gun_owns(id,weapon)))
+			{
+				if(gun_kept_of(id,item) < ARP_GetUserItemNum(id,item))
+					gun_keep(id,weapon,item,info)
+				g_P[id][n][R_WEAPON] = 0
+				continue
+			}
+
 			if(ts_putweapon(id,weapon,info,hold ? TSPUT_ASWAS|TSPUT_HOLD : TSPUT_ASWAS))
 			{
+				if(item)
+					gun_link(id,weapon,item,info)
 				g_P[id][n][R_WEAPON] = 0
 				given++
 			}
@@ -771,7 +1633,8 @@ gun_back(id)
 
 // ---------------------------------------------------------------------------------------------------------------------- as text
 //
-// one entry per weapon, ";" between them: c (carried) or s (stored), the weapon's number and its state; h and the number of the one in the hands
+// one entry per weapon, ";" between them: w (held by its item, arp_h9_guns_held), s (stored) or c (carried), the weapon's number and its state; h and the number
+// of the one in the hands
 
 gun_row(text[],len,pos,tag,const row[GUN_ROW])
 {
@@ -785,14 +1648,29 @@ gun_row(text[],len,pos,tag,const row[GUN_ROW])
 
 gun_text(id,text[],len)
 {
-	new pos,row[GUN_ROW],info[TSWS_SIZE],hold = g_PHold[id]
+	new pos,row[GUN_ROW],info[TSWS_SIZE],hold = g_PHold[id],bool:alive = is_user_alive(id) != 0
 	text[0] = 0
+
+	// the held ones first, so that they come before the stored ones of their item when its count is shared out; a dead player's is its item's state
+	for(new h;h < g_HN[id];h++)
+	{
+		gun_copy(row,g_H[id][h])
+		if(alive && ts_weaponstate(id,row[R_WEAPON],info))
+			for(new i;i < TSWS_SIZE;i++)
+				row[R_STATE + i] = info[i]
+		pos = gun_row(text,len,pos,alive ? 'w' : 's',row)
+	}
+
+	for(new n;n < g_PN[id];n++)
+		if(g_P[id][n][R_ITEM])
+			pos = gun_row(text,len,pos,'w',g_P[id][n])
 
 	for(new n;n < g_SN[id];n++)
 		pos = gun_row(text,len,pos,'s',g_S[id][n])
 
 	for(new n;n < g_PN[id];n++)
-		pos = gun_row(text,len,pos,'c',g_P[id][n])
+		if(!g_P[id][n][R_ITEM])
+			pos = gun_row(text,len,pos,'c',g_P[id][n])
 
 	// a mech's pilot carries the mech's weapons, which are not his
 	if(gun_on() && is_user_alive(id) && !gun_mech(id))
@@ -803,7 +1681,7 @@ gun_text(id,text[],len)
 
 		for(new weapon = 1,n;weapon < TS_MAX_WEAPONS && n < GUN_CARRY;weapon++)
 		{
-			if(weapon == GUN_FLAG || gun_pending(id,weapon) || !ts_weaponstate(id,weapon,info))
+			if(weapon == GUN_FLAG || gun_pending(id,weapon) || gun_held_weapon(id,weapon) >= 0 || !ts_weaponstate(id,weapon,info))
 				continue
 
 			formatex(one,7," %d ",weapon)
@@ -867,7 +1745,15 @@ gun_parse(const text[],row[GUN_ROW])
 gun_read(id,const text[])
 {
 	static entry[200],rest[GUN_TEXT]
-	new row[GUN_ROW],tag,items[GUN_STATES][2],kinds
+	new row[GUN_ROW],tag,items[GUN_STATES + GUN_CARRY][2],kinds,info[TSWS_SIZE]
+
+	// what the items of the character before held goes with them
+	for(new h = g_HN[id] - 1;h >= 0;h--)
+	{
+		gun_bind(id,true)
+		ts_takeweapon(id,g_H[id][h][R_WEAPON],info)
+		gun_unlink(id,h)
+	}
 
 	g_SN[id] = 0
 	g_PN[id] = 0
@@ -889,9 +1775,9 @@ gun_read(id,const text[])
 			g_PHold[id] = row[R_WEAPON]
 		else if(tag == 'c' && g_PN[id] < GUN_CARRY && !gun_pending(id,row[R_WEAPON]))
 			gun_copy(g_P[id][g_PN[id]++],row)
-		else if(tag == 's' && g_SN[id] < GUN_STATES)
+		else if((tag == 's' && g_SN[id] < GUN_STATES) || (tag == 'w' && g_PN[id] < GUN_CARRY && !gun_pending(id,row[R_WEAPON])))
 		{
-			// never more states than the player has of the item
+			// never more states than the player has of the item; a held one is handed back held (gun_back)
 			row[R_ITEM] = gun_item(row[R_WEAPON])
 			if(!row[R_ITEM])
 				continue
@@ -906,7 +1792,12 @@ gun_read(id,const text[])
 				kinds++
 			}
 
-			if(items[k][1]-- > 0)
+			if(items[k][1]-- <= 0)
+				continue
+
+			if(tag == 'w')
+				gun_copy(g_P[id][g_PN[id]++],row)
+			else
 				gun_copy(g_S[id][g_SN[id]++],row)
 		}
 	}
@@ -1157,18 +2048,18 @@ public CmdList()
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
-		if(!is_user_connected(id) || (!g_Loaded[id] && !g_SN[id]))
+		if(!is_user_connected(id) || (!g_Loaded[id] && !g_SN[id] && !g_HN[id]))
 			continue
 
 		get_user_name(id,name,32)
 		gun_text(id,text,charsmax(text))
-		server_print("#%d %s: loaded %d, stored %d, to hand back %d: %s",id,name,g_Loaded[id],g_SN[id],g_PN[id],text)
+		server_print("#%d %s: loaded %d, stored %d, held by their items %d, to hand back %d: %s",id,name,g_Loaded[id],g_SN[id],g_HN[id],g_PN[id],text)
 	}
 
 	for(new i;i < GUN_LOOSE;i++)
 		if(g_LOrder[i])
 			loose++
-	server_print("arp_h9_guns %d, loose states %d, in containers %d",get_pcvar_num(p_On),loose,ArraySize(g_Box))
+	server_print("arp_h9_guns %d, arp_h9_guns_held %d, loose states %d, in containers %d",get_pcvar_num(p_On),get_pcvar_num(p_Held),loose,ArraySize(g_Box))
 
 	return PLUGIN_HANDLED
 }

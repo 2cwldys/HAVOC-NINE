@@ -175,7 +175,11 @@ new Float:g_cleanAt[MAXPL]         // when another plugin said he leaves the cle
 new Float:g_moveAt[MAXPL]          // when his game last sent a move (FM_CmdStart)
 new bool:g_noCountdown[MAXPL]      // his game has no logout countdown (no cvar _h9_logout_wait): a disconnect is all it has
 new g_exit[MAXPL]                  // how he left, read as he disconnects
+new bool:g_reload[MAXPL]           // his claim now is the reload after a map change (havoc9.org: a local host's mark stays unread)
 new p_unsafe                       // arp_h9_central_unsafe_notice
+new p_names                        // arp_h9_central_names
+new g_realName[MAXPL][33]          // his own name while his character's is his name on the server (arp_h9_central_names); "" for none
+new bool:g_keepName                // a claim's answer unloads the last character before the next: the name is not given back between them
 new bool:g_unsafe[MAXPL], Float:g_unsafeAt[MAXPL]   // the claim said his character's last session ended unsafely: he is to be told, then
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
 new bool:g_checking                // because a commit was refused for a ship
@@ -218,6 +222,9 @@ public plugin_init()
 	register_clcmd("arp_h9_charname", "CmdName")
 	p_leave = register_cvar("arp_h9_central_leavetime", "30")
 	p_unsafe = register_cvar("arp_h9_central_unsafe_notice", "0")
+	// 1: while a central character is in play its name is the player's name on the server (what admin commands, the scoreboard and the console
+	// find him by); his own comes back when he leaves it. 0 (the plugin's own default): his own name stays
+	p_names = register_cvar("arp_h9_central_names", "0")
 	if (g_use)
 		register_forward(FM_CmdStart, "FwCmdStart")
 	ARP_RegisterChat("/characters", "CmdScreen", "- your central characters")
@@ -340,6 +347,8 @@ public ARP_Event(name[], data[], len)
 
 public client_disconnected(id)
 {
+	if (id >= 1 && id < MAXPL)
+		g_realName[id][0] = 0
 	// the last save and the release go out from Player_Save (ARP saves on disconnect); what is left is forgotten here
 	if (id < MAXPL && g_state[id] != ST_LOADED)
 		g_state[id] = ST_NONE
@@ -350,6 +359,7 @@ public client_disconnected(id)
 		remove_task(id + COUNT_TASK)
 		g_cleanAt[id] = 0.0
 		g_unsafe[id] = false
+		g_reload[id] = false
 	}
 }
 
@@ -380,6 +390,9 @@ exit_kind(id)
 	new Float:now = get_gametime()
 	if (g_cleanAt[id] > 0.0 && now - g_cleanAt[id] <= CLEAN_SECONDS)
 		return EXIT_CLEAN
+	// the host of a local game closed it without the countdown (the H9 engine sets _h9_quitting as it quits)
+	if (host_quitting(id))
+		return EXIT_UNSAFE
 	if (g_moveAt[id] > 0.0 && now - g_moveAt[id] >= SILENT_SECONDS)
 		return EXIT_UNSAFE
 	new cmd[16]
@@ -388,6 +401,11 @@ exit_kind(id)
 		return countdown(id) ? EXIT_UNSAFE : EXIT_CLEAN
 	return EXIT_UNSAID
 }
+
+// The host of this local game (player 1 of a listen server) is closing it: the H9 engine sets _h9_quitting as the game quits
+// (engine-h9-logout.patch). A map change looks the same to this plugin (every player leaves and comes back) but sets nothing
+bool:host_quitting(id)
+	return id == 1 && !is_dedicated_server() && get_cvar_num("_h9_quitting") > 0
 
 // Whether he could have left by the logout countdown here: ARP_H9Logout runs with arp_h9_logout_wait above 0, and his game has the countdown
 bool:countdown(id)
@@ -1045,6 +1063,13 @@ claim(id, slot)
 	app_num(slot)
 	if (ships_do("H9Ships_InSpace") > 0)
 		app_raw(",^"space^":true")   // nobody plays here who was not let aboard
+	// the host of a local game: havoc9.org marks the character until he leaves the clean way, so that closing the game is an
+	// unsafe exit even when the release never goes out; a map change's reload does not read the mark (h9web arp.js, the lease)
+	if (id == 1 && !is_dedicated_server())
+		app_raw(",^"host^":true")
+	if (g_reload[id])
+		app_raw(",^"reload^":true")
+	g_reload[id] = false
 	app_raw("}")
 	if (!post_call(id, CALL_CLAIM, "/arp/claim"))
 	{
@@ -1780,6 +1805,10 @@ public H9Central_Slot(id)
 	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && !g_dead[id] ? g_slot[id] : 0
 
 // ARP_H9Vault: this character is loaded, and may be changed
+// ARP_H9Ranks (callfunc): whether he is a central admin, his character in play here: 1, else 0
+public H9Central_IsAdmin(id)
+	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && g_adminBits[id] ? 1 : 0
+
 public H9Central_InPlay(id)
 	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && !g_dead[id] ? 1 : 0
 
@@ -2537,7 +2566,8 @@ commit(leaver, bool:gone)
 	{
 		if (gone)
 		{
-			last_write(leaver)
+			if (!host_quitting(leaver))
+				last_write(leaver)
 			unload(leaver)
 			g_state[leaver] = ST_NONE
 		}
@@ -2990,8 +3020,51 @@ complain(const text[], any:...)
 }
 
 // This server has no character of his in play any more
+// ---- the character's name is his name on the server (arp_h9_central_names) -----------------------------------------------
+
+// his character came into play: its name becomes his, his own is kept for when he leaves it
+name_take(id)
+{
+	if (!get_pcvar_num(p_names) || id < 1 || id >= MAXPL || !is_user_connected(id) || is_user_bot(id) || !g_charName[id][0])
+		return
+	new now[33]
+	get_user_name(id, now, charsmax(now))
+	if (containi(now, g_charName[id]) != -1)
+		return
+	if (!g_realName[id][0])
+		copy(g_realName[id], charsmax(g_realName[]), now)
+	set_user_info(id, "name", g_charName[id])
+}
+
+// his character is put away: his own name again
+name_back(id)
+{
+	if (id < 1 || id >= MAXPL || !g_realName[id][0])
+		return
+	if (is_user_connected(id) && !is_user_bot(id))
+		set_user_info(id, "name", g_realName[id])
+	g_realName[id][0] = 0
+}
+
+// a name he sets while his character is in play is kept as his own, for later, and the character's stays. A name the engine made
+// from it (another player has it: "(1)<name>") is let be
+public client_infochanged(id)
+{
+	if (id < 1 || id >= MAXPL || !get_pcvar_num(p_names) || g_state[id] != ST_LOADED || !g_charName[id][0] || is_user_bot(id) || !is_user_connected(id))
+		return PLUGIN_CONTINUE
+	new now[33]
+	get_user_info(id, "name", now, charsmax(now))
+	if (!now[0] || containi(now, g_charName[id]) != -1)
+		return PLUGIN_CONTINUE
+	copy(g_realName[id], charsmax(g_realName[]), now)
+	set_user_info(id, "name", g_charName[id])
+	return PLUGIN_CONTINUE
+}
+
 unload(id)
 {
+	if (!g_keepName)
+		name_back(id)
 	g_want[id] = 0
 	g_sent[id] = 0
 	g_plan[id] = false
@@ -4855,6 +4928,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			{
 				g_asked[id] = true
 				TrieDeleteKey(g_last, g_cid[id])
+				g_reload[id] = true
 				claim(id, slot)
 				return
 			}
@@ -4904,7 +4978,9 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			}
 			if (code == 200)
 			{
+				g_keepName = true
 				unload(id)
+				g_keepName = false
 				// the ships first: each makes its deed an item of this map
 				ships_of(root)
 				new EzJSON:ch = ezjson_object_get_value(root, "character")
@@ -4918,6 +4994,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				ck_of(root)
 				g_state[id] = ST_LOADED
 				g_tries[id] = 0
+				name_take(id)
 				g_opN[id] = ezjson_object_has_value(root, "opN", EzJSONNumber) ? ezjson_object_get_number(root, "opN") : 0
 				g_opSeen[id] = g_opN[id]
 				hold(id, false)
