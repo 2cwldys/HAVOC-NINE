@@ -1,6 +1,6 @@
 H9 rcbot_mm.dll -- built from patched source
 
-Built from APGRoboCop/rcbotold at v1.51b13 (43ecb57) with the eighteen patches in
+Built from APGRoboCop/rcbotold at v1.51b13 (43ecb57) with the patches in
 rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
 
   1. rcbot-ts-teams.patch         CHANGES 1-4: TS teams from pev->team, nopowerup
@@ -7452,3 +7452,168 @@ index 6d87794..1371e41 100644
  	}
  	break;
  	default:
+
+# CHANGE 25: a joining bot reads nothing from the disk, and noclip is out of play (rcbot-ts-joinload.patch); rcbot_mm.dll MD5 ad897b7ceb5d5a3f60809593aaa3d25b
+# The twenty-one patches. rcbot_mm.dll 501760 bytes, SHA256 79A13D6B6AF951F1BF283870A1453A21675DF1ACF5CD21193129B39718840A81
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 1371e41..a9f9627 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -12122,6 +12122,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 	if (pEntity == m_pEdict)
+ 		return false; // can't shoot self...!
+ 
++	// a player in noclip is out of play: nobody's enemy (CHANGE 25)
++	if ((pEntity->v.flags & FL_CLIENT) && pEntity->v.movetype == MOVETYPE_NOCLIP)
++		return false;
++
+ 	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
+ 	if (EntityIsHostileMonster(pEntity))
+ 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+diff --git a/dlls/bot.h b/dlls/bot.h
+index 04f044c..96dab45 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -354,6 +354,8 @@ private:
+ 	int m_iRep;
+ };
+ 
++void BotRepPreload(int iBotProfile); // bot_rep.cpp (CHANGE 25)
++
+ class CBotReputations
+ {
+ public:
+@@ -6723,6 +6725,7 @@ public:
+ 	char* m_szFaces[MAP_FACES];
+ 	int m_iFaces;
+ 	void LoadFaces();
++	void WarmProfiles(); // H9 (CHANGE 25): the bot profiles' files read as the map starts
+ 
+ 	float m_fAutoBuildTime;
+ 	bool m_bAutoBuilt;
+diff --git a/dlls/bot_rep.cpp b/dlls/bot_rep.cpp
+index 0bad7a0..66270d1 100644
+--- a/dlls/bot_rep.cpp
++++ b/dlls/bot_rep.cpp
+@@ -202,6 +202,12 @@ static std::vector<CBotReputation>& RepFile(const int iBotProfile)
+ 	return reps;
+ }
+ 
++// H9 (CHANGE 25): a profile's reputation file into the cache before any of its bots joins (CBotGlobals::WarmProfiles)
++void BotRepPreload(const int iBotProfile)
++{
++	RepFile(iBotProfile);
++}
++
+ void CBotReputations::AddLoadRep(const int iBotProfile, const int iPlayerRepId)
+ {
+ 	for (CBotReputation& Rep : RepFile(iBotProfile))
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index 2214786..879adbe 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -1929,8 +1929,13 @@ void BotFunc_ReadProfile(std::FILE* fp, bot_profile_t* bpBotProfile)
+ 		}
+ 	}
+ 
+-	const bool bPreTrain = PrepareHALBrainForPersonality(bpBotProfile); // check the bot HAL brain
+-	LoadHALBrainForPersonality(bpBotProfile, bPreTrain); // wake the bot's HAL brain up
++	// H9: the HAL brain is read from the disk only while bots chat (config chatting); with chatting off a joining bot
++	// reads no brain file in the frame it joins, and m_HAL stays nullptr (every use of it checks)
++	if (gBotGlobals.IsConfigSettingOn(BOT_CONFIG_CHATTING))
++	{
++		const bool bPreTrain = PrepareHALBrainForPersonality(bpBotProfile); // check the bot HAL brain
++		LoadHALBrainForPersonality(bpBotProfile, bPreTrain); // wake the bot's HAL brain up
++	}
+ 
+ 	// Also read bots rep with other players on the server
+ 
+diff --git a/dlls/globals.cpp b/dlls/globals.cpp
+index f8f9c0e..cdc3452 100644
+--- a/dlls/globals.cpp
++++ b/dlls/globals.cpp
+@@ -1251,6 +1251,7 @@ void CBotGlobals::MapInit()
+ 
+ 	PRECACHE_MODEL("models/mechgibs.mdl");
+ 	LoadFaces();
++	WarmProfiles();
+ 
+ 	m_sModelIndexFireball = PRECACHE_MODEL("sprites/zerogxplode.spr");
+ 
+@@ -1387,6 +1388,48 @@ void CBotGlobals::LoadFaces()
+ 	}
+ }
+ 
++// H9 (CHANGE 25): every bot profile's files read once as the map starts (the profile, its learned data, and its reputation
++// file into the cache AddLoadRep reads), so a bot that joins later opens files the system holds in memory: a cold file
++// cost a joining bot 10 to 40 ms of its frame on a slow disk.
++void CBotGlobals::WarmProfiles()
++{
++	static char buffer[16384];
++	char szName[32], szPath[256];
++	// the list a joining bot's profile is picked from (BotFunc_AddBot opens it for every bot)
++	UTIL_BuildFileName(szPath, BOT_PROFILES_FILE);
++	if (std::FILE* fpList = std::fopen(szPath, "rb"))
++	{
++		while (std::fread(buffer, 1, sizeof(buffer), fpList) == sizeof(buffer))
++		{
++		}
++		std::fclose(fpList);
++	}
++	for (int iId = 1; iId <= 256; iId++)
++	{
++		snprintf(szName, sizeof(szName), "%d.ini", iId);
++		UTIL_BuildFileName(szPath, BOT_PROFILES_FOLDER, szName);
++		std::FILE* fp = std::fopen(szPath, "rb");
++		if (fp == nullptr)
++			continue;
++		while (std::fread(buffer, 1, sizeof(buffer), fp) == sizeof(buffer))
++		{
++		}
++		std::fclose(fp);
++
++		snprintf(szName, sizeof(szName), "%d.rld", iId);
++		UTIL_BuildFileName(szPath, BOT_PROFILES_FOLDER, szName);
++		if ((fp = std::fopen(szPath, "rb")) != nullptr)
++		{
++			while (std::fread(buffer, 1, sizeof(buffer), fp) == sizeof(buffer))
++			{
++			}
++			std::fclose(fp);
++		}
++
++		BotRepPreload(iId);
++	}
++}
++
+ void CBotGlobals::LoadBotModels()
+ // Load bot model names in bot globals botModels array
+ // Most done By Botman :-)
+diff --git a/dlls/megahal.cpp b/dlls/megahal.cpp
+index 4c64256..c400413 100644
+--- a/dlls/megahal.cpp
++++ b/dlls/megahal.cpp
+@@ -106,8 +106,9 @@ void BotChatReply(CBot* pBot, char* szMsg, edict_t* pSender, char* szReplyMsg)
+ 	if (!szMsg || !*szMsg)
+ 		return;
+ 
+-	// is bot chat allowed AND this message is not from this bot itself ?
+-	if (gBotGlobals.IsConfigSettingOn(BOT_CONFIG_CHATTING) && pSender != pBot->m_pEdict)
++	// is bot chat allowed AND this message is not from this bot itself ? (H9: and the bot has a brain: one that joined while
++	// chatting was off has none)
++	if (gBotGlobals.IsConfigSettingOn(BOT_CONFIG_CHATTING) && pSender != pBot->m_pEdict && pBot->m_Profile.m_HAL != nullptr && pBot->m_Profile.m_HAL->bot_model != nullptr)
+ 	{
+ 		const size_t iNameLength = std::strlen(pBot->m_szBotName);
+ 		char* szName = new char[sizeof(char) * (iNameLength + 1)];
+@@ -2089,6 +2090,10 @@ void SaveHALBrainForPersonality(const bot_profile_t* pBotProfile)
+ {
+ 	// this function saves the current state to a HAL brain file
+ 
++	// H9: a bot that joined while chatting was off has no brain to save
++	if (pBotProfile->m_HAL == nullptr || pBotProfile->m_HAL->bot_model == nullptr)
++		return;
++
+ 	char file[256];
+ 	char filename[256];
+ 
