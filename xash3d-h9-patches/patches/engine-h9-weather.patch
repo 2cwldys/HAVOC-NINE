@@ -1,5 +1,4 @@
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
-index 1352026..0b1d1c4 100644
 --- a/ref/gl/gl_h9water.c
 +++ b/ref/gl/gl_h9water.c
 @@ -45,7 +45,9 @@ ripples        (h9_nr_water_ripples) a height field simulated on the GPU each fr
@@ -300,7 +299,36 @@ index 1352026..0b1d1c4 100644
  		Water_StepRipples( rvp->vieworigin );
  	}
  	else if( h9_nr_water_ripples.value <= 0.0f )
-@@ -1999,30 +2095,61 @@ static void Water_FlushFaces( int from )
+@@ -1908,6 +2004,7 @@ static void Water_DrawFace( const water_face_t *f )
+ 
+ static void Water_FlushFaces( int from )
+ {
++	GLfloat savedmv[16];
+ 	GLboolean blend, depthmask, alphatest, fog;
+ 	int oldcull = glState.faceCull;
+ 	float m[16];
+@@ -1921,6 +2018,11 @@ static void Water_FlushFaces( int from )
+ 	if( !w.copied )
+ 		Water_CopyScene();
+ 
++	// the modelview as the frame has it: given back exactly at the end. RI.modelviewMatrix may still be the last entity's (a door, a body,
++	// the local shadow), and loading it left what is drawn after the water (the view model, the game's triangles: blood pools, bodies)
++	// following that matrix, which looked like things moving with the camera
++	pglGetFloatv( GL_MODELVIEW_MATRIX, savedmv );
++
+ 	blend = pglIsEnabled( GL_BLEND );
+ 	alphatest = pglIsEnabled( GL_ALPHA_TEST );
+ 	fog = pglIsEnabled( GL_FOG );
+@@ -1989,7 +2091,7 @@ static void Water_FlushFaces( int from )
+ 	Water_RestoreUnits();
+ 
+ 	pglMatrixMode( GL_MODELVIEW );
+-	GL_LoadMatrix( RI.modelviewMatrix );
++	pglLoadMatrixf( savedmv );
+ 
+ 	if( blend ) pglEnable( GL_BLEND );
+ 	else pglDisable( GL_BLEND );
+@@ -1999,30 +2101,64 @@ static void Water_FlushFaces( int from )
  	GL_Cull( oldcull );
  }
  
@@ -336,11 +364,14 @@ index 1352026..0b1d1c4 100644
  	int oldcull = glState.faceCull;
  	int sw = 1, sh = 1;
  	int drawn = 0;
++	GLfloat savedmv[16];
  
 -	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || w.pud_world != WORLDMODEL )
 +	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || !Pud_Found() || ( rain && !Pud_RainProgram( )))
  		return;
  
++	pglGetFloatv( GL_MODELVIEW_MATRIX, savedmv ); // given back exactly at the end, as in Water_FlushFaces
++
  	pglGetBooleanv( GL_DEPTH_WRITEMASK, &depthmask );
  	blend = pglIsEnabled( GL_BLEND );
  	GL_GetSceneTargetSize( &sw, &sh );
@@ -372,7 +403,7 @@ index 1352026..0b1d1c4 100644
  
  	Water_SaveUnits();
  	Water_BindRaw( 1, GL_TEXTURE_2D, w.copy_tex );
-@@ -2045,7 +2172,7 @@ static void Water_DrawPuddles( void )
+@@ -2045,7 +2181,7 @@ static void Water_DrawPuddles( void )
  		GLuint cube = 0;
  		qboolean probe;
  
@@ -381,7 +412,7 @@ index 1352026..0b1d1c4 100644
  			continue;
  
  		mins[0] = w.pud_bounds[i][0]; mins[1] = w.pud_bounds[i][1]; mins[2] = w.pud_z[i] - 1.0f;
-@@ -2054,13 +2181,14 @@ static void Water_DrawPuddles( void )
+@@ -2054,13 +2190,14 @@ static void Water_DrawPuddles( void )
  			continue;
  
  		probe = Water_ProbeAt( surf, mins, maxs, &cube, po, pmin, pmax );
@@ -400,6 +431,15 @@ index 1352026..0b1d1c4 100644
  		}
  
  		for( glpoly2_t *p = surf->polys; p; p = p->next )
+@@ -2079,7 +2216,7 @@ static void Water_DrawPuddles( void )
+ 	pglUseProgramObjectARB( 0 );
+ 	Water_RestoreUnits();
+ 	pglMatrixMode( GL_MODELVIEW );
+-	GL_LoadMatrix( RI.modelviewMatrix );
++	pglLoadMatrixf( savedmv );
+ 	pglDepthMask( depthmask );
+ 	if( blend ) pglEnable( GL_BLEND );
+ 	GL_Cull( oldcull );
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 index a6b9828..17df0c1 100644
 --- a/ref/gl/gl_local.h
@@ -1871,10 +1911,146 @@ index da1ad5e..8ad4b24 100644
  	GL_CheckForErrors();
  
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 23b9fc6..50d7354 100644
+index 23b9fc6..f132748 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
-@@ -1982,8 +1982,55 @@ R_StudioDrawPoints
+@@ -1446,6 +1446,126 @@ static float R_StudioFlow( const short *ptricmds )
+ 	return ( 0.3f + 0.7f * wave ) * flicker;
+ }
+ 
++/*
++H9: the rarity sheen (client.dll's h9_sheen.cpp): now and then a brief band of light in a rolled weapon's tier colour passes along
++the weapon in someone's hands, on the view model and on the weapon model others see. The client marks the entity for the one draw
++(and takes the mark off right after): curstate.fuser4 H9_SHEEN_MAGIC, curstate.vuser4 = { the colour 0xRRGGBB, the strength now
++0..1.5, the band's place 0..1 along the weapon }. Colour only: the light each vertex of the weapon is drawn with gets the colour
++added where the band is; no vertex moves. The band goes along the entity's forward axis, tilted a little up, over the part of the
++model the sheen is on; the arms, hands, gloves and sleeves of a view model, skin, and what glows (additive, fullbright) are left out.
++Not on a translucent entity (a cloak), a glow shell or the shadow casters' pass. h9_newrenderer's model pass takes the vertex light
++as its own (R_StudioDrawNewRender), so the sheen is on both renderers. Neither entity_state field is sent by the server (delta.lst).
++*/
++#define H9_SHEEN_MAGIC 9219.0f
++#define H9_SHEEN_GAIN  0.5f   // at the band's middle and strength 1, so much of the colour is added to the light (0..255)
++#define H9_SHEEN_HALF  0.16f  // the band's half width, of the weapon's length
++
++static struct
++{
++	qboolean on;    // this draw has a sheen
++	qboolean mesh;  // the mesh being drawn takes it
++	vec3_t add;     // what the band's middle adds, 0..255 a channel
++	float pos;      // the band's middle, 0..1
++	float lo, inv;  // the weapon's extent along the axis: 0..1 = ( proj - lo ) * inv
++	vec3_t axis;
++} g_sheen;
++static float g_sheen_proj[MAXSTUDIOVERTS];
++
++// whether a texture of the weapon takes the sheen
++static qboolean R_StudioSheenTexture( const mstudiotexture_t *ptexture, int flags )
++{
++	static const char *const skin[] = { "arm", "hand", "glove", "sleeve", "finger", "skin", "body", "face", "head", "flesh" };
++
++	if( FBitSet( flags, STUDIO_NF_ADDITIVE|STUDIO_NF_FULLBRIGHT ))
++		return false;
++
++	for( int i = 0; i < ARRAYSIZE( skin ); i++ )
++	{
++		if( Q_stristr( ptexture->name, skin[i] ))
++			return false;
++	}
++	return true;
++}
++
++// before the meshes are drawn: whether the entity is marked, and the weapon's extent along the band's axis
++static void R_StudioSheenBegin( mstudiotexture_t *ptexture, short *pskinref, mstudiomesh_t *pmesh, int numverts )
++{
++	const entity_state_t *s = &RI.currententity->curstate;
++	int rgb;
++
++	g_sheen.on = g_sheen.mesh = false;
++	if( s->fuser4 != H9_SHEEN_MAGIC || s->vuser4[1] <= 0.0f || nr_casters_only || s->renderfx == kRenderFxGlowShell )
++		return;
++	if( s->rendermode != kRenderNormal && s->rendermode != kRenderTransAlpha )
++		return;
++
++	rgb = (int)s->vuser4[0];
++	rgb = bound( 0, rgb, 0xFFFFFF );
++	VectorSet( g_sheen.add, ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255 );
++	VectorScale( g_sheen.add, H9_SHEEN_GAIN * Q_min( s->vuser4[1], 1.5f ), g_sheen.add );
++	g_sheen.pos = s->vuser4[2];
++
++	// the entity's forward (the barrel of a view model, and of a gun a player holds before him), a little up: a slanted band
++	VectorSet( g_sheen.axis, g_studio.rotationmatrix[0][0] + 0.35f * g_studio.rotationmatrix[0][2],
++		g_studio.rotationmatrix[1][0] + 0.35f * g_studio.rotationmatrix[1][2], g_studio.rotationmatrix[2][0] + 0.35f * g_studio.rotationmatrix[2][2] );
++	if( VectorNormalizeLength( g_sheen.axis ) <= 0.0f )
++		return;
++
++	float lo = 0.0f, hi = 0.0f;
++	qboolean any = false;
++
++	for( int j = 0; j < m_pSubModel->nummesh; j++ )
++	{
++		int flags = ptexture[pskinref[pmesh[j].skinref]].flags | g_nForceFaceFlags;
++		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh[j].triindex);
++		int i;
++
++		if( !R_StudioSheenTexture( &ptexture[pskinref[pmesh[j].skinref]], flags ))
++			continue;
++
++		while(( i = *( ptricmds++ )))
++		{
++			for( i = abs( i ); i > 0; i--, ptricmds += 4 )
++			{
++				int v = ptricmds[0];
++				float p;
++
++				if( v < 0 || v >= numverts || v >= MAXSTUDIOVERTS )
++					continue;
++				p = g_sheen_proj[v] = DotProduct( g_studio.verts[v], g_sheen.axis );
++				if( !any || p < lo ) lo = p;
++				if( !any || p > hi ) hi = p;
++				any = true;
++			}
++		}
++	}
++
++	if( !any || hi - lo < 1.0f )
++		return;
++	g_sheen.lo = lo;
++	g_sheen.inv = 1.0f / ( hi - lo );
++	g_sheen.on = true;
++}
++
++// the band's light on a vertex of a mesh that takes it
++static void R_StudioSheenAdd( int v, byte *color )
++{
++	float d, b;
++
++	if( v < 0 || v >= MAXSTUDIOVERTS )
++		return;
++	d = (( g_sheen_proj[v] - g_sheen.lo ) * g_sheen.inv - g_sheen.pos ) * ( 1.0f / H9_SHEEN_HALF );
++	if( d <= -1.0f || d >= 1.0f )
++		return;
++	b = 1.0f - d * d;
++	b *= b;
++	for( int i = 0; i < 3; i++ )
++	{
++		int c = color[i] + (int)( g_sheen.add[i] * b );
++		color[i] = c > 255 ? 255 : c;
++	}
++}
++
+ static void R_StudioSetColorArray( short *ptricmds, vec3_t *pstudionorms, byte *color )
+ {
+ 	float	*lv = (float *)g_studio.lightvalues[ptricmds[1]];
+@@ -1459,6 +1579,8 @@ static void R_StudioSetColorArray( short *ptricmds, vec3_t *pstudionorms, byte *
+ 		return;
+ 	}
+ 	R_LightLambert( g_studio.lightpos[ptricmds[0]], pstudionorms[ptricmds[1]], lv, color );
++	if( g_sheen.mesh ) // H9: the rarity sheen
++		R_StudioSheenAdd( ptricmds[0], color );
+ }
+ 
+ static void R_StudioSetColorBegin( short *ptricmds, vec3_t *pstudionorms )
+@@ -1982,8 +2104,55 @@ R_StudioDrawPoints
  // H9: h9_newrenderer's pass over a mesh just drawn: the same vertices and their light, their normals in world space and a tangent frame
  static vec3_t nr_studio_norms[MAXSTUDIOVERTS];
  
@@ -1930,7 +2106,7 @@ index 23b9fc6..50d7354 100644
  	int i;
  
  	while(( i = *( ptricmds++ )))
-@@ -2009,6 +2056,10 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
+@@ -2009,6 +2178,10 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
  			CrossProduct( n, tan, bit );
  
  			pglNormal3fv( n );
@@ -1941,6 +2117,32 @@ index 23b9fc6..50d7354 100644
  			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 2, tan[0], tan[1], tan[2] );
  			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 3, bit[0], bit[1], bit[2] );
  			R_StudioSetColorArray( ptricmds, pstudionorms, light );
+@@ -2132,6 +2305,9 @@ static void R_StudioDrawPoints( void )
+ 	// NOTE: rewind normals at start
+ 	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
+ 
++	// H9: the rarity sheen, when the client marked this entity for it
++	R_StudioSheenBegin( ptexture, pskinref, pmesh, numverts );
++
+ 	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
+ 	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, RI.currententity == tr.viewent );
+ 	if( nr_model )
+@@ -2215,6 +2391,7 @@ static void R_StudioDrawPoints( void )
+ 			g_flow_s = s;
+ 			g_flow_t = t;
+ 		}
++		g_sheen.mesh = g_sheen.on && R_StudioSheenTexture( &ptexture[pskinref[pmesh->skinref]], g_nFaceFlags );
+ 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
+ 		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
+ 		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
+@@ -2224,6 +2401,7 @@ static void R_StudioDrawPoints( void )
+ 			R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
+ 			R_NewRenderStudioMeshEnd();
+ 		}
++		g_sheen.mesh = false;
+ 		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
+ 		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
+ 		{
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
 index 1b9748c..15e374c 100644
 --- a/ref/gl/gl_triapi.c

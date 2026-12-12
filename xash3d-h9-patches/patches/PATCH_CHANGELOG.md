@@ -2838,3 +2838,56 @@ the screen in tight ramp corridors with the new renderer and weather, and only w
 mirror, h9_nr_water_reflect, does not matter); this trace is the only thing the ground layer does to the game's state. The
 change sits in the last patch that edits the file (engine-h9-weather.patch makes it): made with git diff --no-index from the file
 as the weather patch leaves it to the working file; it reverses cleanly off the working tree (git apply -R --check).
+
+### 2026-12-11 -- engine-h9-logout.patch (changed)
+
+What changed: `engine/client/cl_main.c` CL_Quit_f and CL_RequestQuit (the window's close button without a quit menu) set the cvar
+_h9_quitting to 1 before the game shuts down. A local server's plugins read it as their host leaves: ARP_H9Central counts the host
+closing his own game as an unsafe exit (the owner asked for the "you left unsafely" notice on a local server too), where before the
+shutdown looked the same as a map change to them. Why: the owner closed his hosted game and was never told. Verified: the cl_main.c
+section regenerated (the file before the edit with this patch's section reversed, to the working file); the patch reverses cleanly
+off the working tree (git apply -R --check). It is the last patch in the chain to touch cl_main.c.
+
+### 2026-12-11 -- engine-h9-weather.patch (changed: the rarity sheen)
+
+What changed: `ref/gl/gl_studio.c`: the rarity sheen. R_StudioSheenBegin (from R_StudioDrawPoints, before the meshes are drawn)
+reads a mark the client puts on the entity for one draw (client.dll item 122, h9_sheen.cpp): curstate.fuser4 9219.0
+(H9_SHEEN_MAGIC) and curstate.vuser4 = { colour 0xRRGGBB, strength 0..1.5, the band's place 0..1 }; neither field is sent by the
+server (delta.lst). It projects the vertices of the meshes that take it on the entity's forward axis tilted a little up, and
+R_StudioSetColorArray adds the colour to a vertex's light where the band is (R_StudioSheenAdd; half width 0.16 of the weapon's
+length, at most half the colour at strength 1). Left out: textures named arm, hand, glove, sleeve, finger, skin, body, face, head,
+flesh (a view model's arms), additive and fullbright meshes, a translucent entity, a glow shell, the shadow casters' pass.
+Colour only: no vertex, bone, origin or view moves. h9_newrenderer's model pass reads the same vertex light
+(R_StudioDrawNewRender), so both renderers show it. Why: the owner asked for a brief, very subtle coloured shimmer on rolled
+weapons by their rarity, on the view model and on the weapon others hold. It is in the last patch that edits gl_studio.c.
+Verified: the gl_studio.c section regenerated (git diff --no-index from the file as engine-h9-newrenderer.patch leaves it, that
+is the working file with this patch's old section reversed, to the working file); it applies forward on that base and reverses
+off the working tree (git apply -R --check --include=ref/gl/gl_studio.c). The patch's other sections are unchanged (as before,
+its gl_newrender.c and gl_nrground.* sections do not reverse on their own over the later patches' changes).
+
+### 2026-12-11 -- engine-h9-bodysand.patch (changed, a test switch)
+
+What changed: `ref/gl/gl_nrground.c` and `gl_newrender.c`: the cvar h9_nr_ground_debug (not saved, 0), whose bits take parts of the ground
+out while the rest stays: 1 the ground programs on walls and floors (NR_WithGround), 2 the glass panes (R_PaneCover), 4 the near grid
+(Ground_Near: the roof traces and the texture upload), 8 the puddles' places (R_GroundOpenAt/In), 16 h9_nr_ground_ready kept 0 (the
+game's prints and splashes). Why: the view model hands still fly in tight ramps with h9_nr_ground 1 after the roof trace change, the
+view log shows the client places them right, so the owner bisects in game which part does it. To be taken out again with the fix.
+Verified: both sections regenerated from the pre-edit files; the patch reverses cleanly off the working tree.
+
+### 2026-12-11 -- engine-h9-weather.patch (changed: the water's modelview) and engine-h9-bodysand.patch (h9_nr_ground_debug 32, 64)
+
+What changed: `ref/gl/gl_h9water.c` Water_FlushFaces and Water_DrawPuddles read the GL modelview as they begin (pglGetFloatv) and
+load exactly that back as they end, where they loaded RI.modelviewMatrix. At that point of the frame RI.modelviewMatrix can still be
+the last entity's (a door, a body, the local shadow's set-up), so everything drawn after the water and the weather's puddles (the
+view model, the game's triangles: blood pools; translucent entities: bodies) followed that matrix: the owner's "hands fly off the
+screen in tight ramps", "the blood pool and the ragdoll move with the camera", only with h9_nr_ground 1 (the weather's puddles).
+gl_nrground.c: h9_nr_ground_debug 32 (R_GroundWater 0: no weather puddles) and 64 (R_GroundRain 0: no rain rings), for the test.
+Verified: the gl_h9water.c section of engine-h9-weather.patch regenerated (the last patch of that file) and reverses cleanly
+(git apply -R --check --include); bodysand regenerated and reverses cleanly. Not seen in a game.
+
+### 2026-12-11 -- engine-h9-logout.patch: the menu closes as the logout countdown starts
+
+engine/client/cl_main.c, CL_H9DisconnectCmd_f: a disconnect held for the server's countdown (ARP_H9Logout, the adventure's) closes the
+main menu it was picked in (UI_IsVisible, UI_SetActiveMenu false), so the countdown's bar and the transporter's light are seen; the
+owner asked for it. Verified: the cl_main.c section of engine-h9-logout.patch (the last patch of that file) regenerated, and it reverses
+cleanly (git apply -R --check --include). Not seen in a game.

@@ -1812,6 +1812,68 @@ Lines of the previous diff that this build replaced, kept here:
 +			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
 Diff sha256 9b89a02730aab1c1665630c344687a0ca6e7d7b363a4b96f7fcd028f7e4da36c, the diff below.
 
+Generated Fri 12/11/2026 14:40:35.30, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	return R_GroundOn() && NR_BuildGround( i ) ? &nr_ground[i] : sp;
++	return g.ready && Ground_In( Ground_Cell( x, y ), z, z );
++		Ground_Near();
++		h9_nr_ground_ready.value = g.fade;
++	if( !R_GroundOn() || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
+Diff sha256 f34438e21797a9301102a863d10eb43b5188cd5ede1c7457424209fcce877c1e, the diff below.
+
+Generated Fri 12/11/2026 15:24:24.43, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	GL_LoadMatrix( RI.modelviewMatrix );
++	GL_LoadMatrix( RI.modelviewMatrix );
++CVAR_DEFINE_AUTO( h9_nr_ground_debug, "0", 0, "h9_nr_ground test, bits that take parts out: 1 walls and floors, 2 glass, 4 the near grid (traces, upload), 8 puddle places, 16 the game's prints and splashes" );
++	return R_GroundOn() ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
++	return R_GroundOn() ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
+Diff sha256 c7176e536d5364899d0724fefa2c2c9f2d0b432c5fc5288beb9b51ffaa452a48, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -2339,10 +2401,10 @@ index 4d063a62..ca2243c8 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 00000000..0b1d1c4d
+index 00000000..24898e8d
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
-@@ -0,0 +1,2267 @@
+@@ -0,0 +1,2276 @@
 +/*
 +gl_h9water.c - h9_newrenderer's water: reflections, refraction, ripples made by whoever moves through it
 +Copyright (C) 2026 Project HAVOC 9
@@ -4349,6 +4411,7 @@ index 00000000..0b1d1c4d
 +
 +static void Water_FlushFaces( int from )
 +{
++	GLfloat savedmv[16];
 +	GLboolean blend, depthmask, alphatest, fog;
 +	int oldcull = glState.faceCull;
 +	float m[16];
@@ -4361,6 +4424,11 @@ index 00000000..0b1d1c4d
 +
 +	if( !w.copied )
 +		Water_CopyScene();
++
++	// the modelview as the frame has it: given back exactly at the end. RI.modelviewMatrix may still be the last entity's (a door, a body,
++	// the local shadow), and loading it left what is drawn after the water (the view model, the game's triangles: blood pools, bodies)
++	// following that matrix, which looked like things moving with the camera
++	pglGetFloatv( GL_MODELVIEW_MATRIX, savedmv );
 +
 +	blend = pglIsEnabled( GL_BLEND );
 +	alphatest = pglIsEnabled( GL_ALPHA_TEST );
@@ -4430,7 +4498,7 @@ index 00000000..0b1d1c4d
 +	Water_RestoreUnits();
 +
 +	pglMatrixMode( GL_MODELVIEW );
-+	GL_LoadMatrix( RI.modelviewMatrix );
++	pglLoadMatrixf( savedmv );
 +
 +	if( blend ) pglEnable( GL_BLEND );
 +	else pglDisable( GL_BLEND );
@@ -4472,9 +4540,12 @@ index 00000000..0b1d1c4d
 +	int oldcull = glState.faceCull;
 +	int sw = 1, sh = 1;
 +	int drawn = 0;
++	GLfloat savedmv[16];
 +
 +	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || !Pud_Found() || ( rain && !Pud_RainProgram( )))
 +		return;
++
++	pglGetFloatv( GL_MODELVIEW_MATRIX, savedmv ); // given back exactly at the end, as in Water_FlushFaces
 +
 +	pglGetBooleanv( GL_DEPTH_WRITEMASK, &depthmask );
 +	blend = pglIsEnabled( GL_BLEND );
@@ -4552,7 +4623,7 @@ index 00000000..0b1d1c4d
 +	pglUseProgramObjectARB( 0 );
 +	Water_RestoreUnits();
 +	pglMatrixMode( GL_MODELVIEW );
-+	GL_LoadMatrix( RI.modelviewMatrix );
++	pglLoadMatrixf( savedmv );
 +	pglDepthMask( depthmask );
 +	if( blend ) pglEnable( GL_BLEND );
 +	GL_Cull( oldcull );
@@ -4776,10 +4847,10 @@ index 1e4d23e9..17df0c15 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..0cd1bd13
+index 00000000..92c77c2f
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,8816 @@
+@@ -0,0 +1,8818 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -6410,11 +6481,13 @@ index 00000000..0cd1bd13
 +}
 +
 +// the program for a pass: sp, or while something lies on the ground the one that draws it too
++qboolean R_GroundDebug( int bit ); // gl_nrground.c: h9_nr_ground_debug
++
 +static nr_surface_program_t *NR_WithGround( nr_surface_program_t *sp )
 +{
 +	const int i = sp == &nr.split;
 +
-+	return R_GroundOn() && NR_BuildGround( i ) ? &nr_ground[i] : sp;
++	return R_GroundOn() && !R_GroundDebug( 1 ) && NR_BuildGround( i ) ? &nr_ground[i] : sp;
 +}
 +
 +static qboolean NR_BuildPrograms( void )
@@ -13598,10 +13671,10 @@ index 00000000..0cd1bd13
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..d5d485f3
+index 00000000..5415d8f4
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,801 @@
 +/*
 +gl_nrground.c - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
@@ -13671,6 +13744,8 @@ index 00000000..d5d485f3
 +CVAR_DEFINE_AUTO( h9_nr_ground, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on)" );
 +
 +CVAR_DEFINE_AUTO( h9_nr_wetmodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on)" );
++// a test: parts of the ground taken out one by one, everything else as it is (not saved)
++CVAR_DEFINE_AUTO( h9_nr_ground_debug, "0", 0, "h9_nr_ground test, bits that take parts out: 1 walls and floors, 2 glass, 4 the near grid (traces, upload), 8 puddle places, 16 the game's prints and splashes, 32 the weather's puddles (no water lying for them), 64 the rain's rings on water" );
 +
 +#if !XASH_GLES
 +
@@ -13727,6 +13802,7 @@ index 00000000..d5d485f3
 +{
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_wetmodels );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_debug );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_ready );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_weather );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_snow );
@@ -13765,14 +13841,16 @@ index 00000000..d5d485f3
 +	return g.ready && g.open && g.fade > 0.0f && g.world == WORLDMODEL && Ground_Wanted();
 +}
 +
++qboolean R_GroundDebug( int bit ); // h9_nr_ground_debug, below
++
 +float R_GroundWater( void )
 +{
-+	return R_GroundOn() ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
++	return R_GroundOn() && !R_GroundDebug( 32 ) ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
 +}
 +
 +float R_GroundRain( void )
 +{
-+	return R_GroundOn() ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
++	return R_GroundOn() && !R_GroundDebug( 64 ) ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
 +}
 +
 +/*
@@ -14054,14 +14132,20 @@ index 00000000..d5d485f3
 +	return false;
 +}
 +
++// h9_nr_ground_debug: whether a part is taken out
++qboolean R_GroundDebug( int bit )
++{
++	return ((int)h9_nr_ground_debug.value & bit ) != 0;
++}
++
 +qboolean R_GroundOpenAt( float x, float y, float z )
 +{
-+	return g.ready && Ground_In( Ground_Cell( x, y ), z, z );
++	return g.ready && !R_GroundDebug( 8 ) && Ground_In( Ground_Cell( x, y ), z, z );
 +}
 +
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs )
 +{
-+	if( !g.ready )
++	if( !g.ready || R_GroundDebug( 8 ))
 +		return false;
 +
 +	for( float y = mins[1]; ; y = Q_min( y + g.cell, maxs[1] ))
@@ -14265,9 +14349,10 @@ index 00000000..d5d485f3
 +		Ground_Make();
 +	else if( g.open && Ground_Wanted( ))
 +	{
-+		Ground_Near();
++		if( !R_GroundDebug( 4 ))
++			Ground_Near();
 +		g.fade = Q_min( 1.0f, g.fade + (float)dt * 0.5f );
-+		h9_nr_ground_ready.value = g.fade;
++		h9_nr_ground_ready.value = R_GroundDebug( 16 ) ? 0.0f : g.fade;
 +	}
 +}
 +
@@ -14351,7 +14436,7 @@ index 00000000..d5d485f3
 +{
 +	int v;
 +
-+	if( !R_GroundOn() || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
++	if( !R_GroundOn() || R_GroundDebug( 2 ) || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
 +		return false;
 +
 +	v = (int)e->syncbase;
@@ -14380,6 +14465,7 @@ index 00000000..d5d485f3
 +qboolean R_GroundOn( void ) { return false; }
 +float R_GroundWater( void ) { return 0.0f; }
 +float R_GroundRain( void ) { return 0.0f; }
++qboolean R_GroundDebug( int bit ) { (void)bit; return false; }
 +qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z; return false; }
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
 +void R_GroundBind( GLhandleARB program ) { (void)program; }
@@ -15010,7 +15096,7 @@ index 18dea062..8604e3af 100644
  
  		for( int j = 0; j < m->numsurfaces; j++ )
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..50d7354d 100644
+index 39873fb4..f1327488 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -15022,7 +15108,7 @@ index 39873fb4..50d7354d 100644
  static void R_StudioSetupTimings( void )
  {
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
-@@ -1428,11 +1430,34 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
+@@ -1428,12 +1430,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
  	}
  }
  
@@ -15042,6 +15128,126 @@ index 39873fb4..50d7354d 100644
 +	return ( 0.3f + 0.7f * wave ) * flicker;
 +}
 +
++/*
++H9: the rarity sheen (client.dll's h9_sheen.cpp): now and then a brief band of light in a rolled weapon's tier colour passes along
++the weapon in someone's hands, on the view model and on the weapon model others see. The client marks the entity for the one draw
++(and takes the mark off right after): curstate.fuser4 H9_SHEEN_MAGIC, curstate.vuser4 = { the colour 0xRRGGBB, the strength now
++0..1.5, the band's place 0..1 along the weapon }. Colour only: the light each vertex of the weapon is drawn with gets the colour
++added where the band is; no vertex moves. The band goes along the entity's forward axis, tilted a little up, over the part of the
++model the sheen is on; the arms, hands, gloves and sleeves of a view model, skin, and what glows (additive, fullbright) are left out.
++Not on a translucent entity (a cloak), a glow shell or the shadow casters' pass. h9_newrenderer's model pass takes the vertex light
++as its own (R_StudioDrawNewRender), so the sheen is on both renderers. Neither entity_state field is sent by the server (delta.lst).
++*/
++#define H9_SHEEN_MAGIC 9219.0f
++#define H9_SHEEN_GAIN  0.5f   // at the band's middle and strength 1, so much of the colour is added to the light (0..255)
++#define H9_SHEEN_HALF  0.16f  // the band's half width, of the weapon's length
++
++static struct
++{
++	qboolean on;    // this draw has a sheen
++	qboolean mesh;  // the mesh being drawn takes it
++	vec3_t add;     // what the band's middle adds, 0..255 a channel
++	float pos;      // the band's middle, 0..1
++	float lo, inv;  // the weapon's extent along the axis: 0..1 = ( proj - lo ) * inv
++	vec3_t axis;
++} g_sheen;
++static float g_sheen_proj[MAXSTUDIOVERTS];
++
++// whether a texture of the weapon takes the sheen
++static qboolean R_StudioSheenTexture( const mstudiotexture_t *ptexture, int flags )
++{
++	static const char *const skin[] = { "arm", "hand", "glove", "sleeve", "finger", "skin", "body", "face", "head", "flesh" };
++
++	if( FBitSet( flags, STUDIO_NF_ADDITIVE|STUDIO_NF_FULLBRIGHT ))
++		return false;
++
++	for( int i = 0; i < ARRAYSIZE( skin ); i++ )
++	{
++		if( Q_stristr( ptexture->name, skin[i] ))
++			return false;
++	}
++	return true;
++}
++
++// before the meshes are drawn: whether the entity is marked, and the weapon's extent along the band's axis
++static void R_StudioSheenBegin( mstudiotexture_t *ptexture, short *pskinref, mstudiomesh_t *pmesh, int numverts )
++{
++	const entity_state_t *s = &RI.currententity->curstate;
++	int rgb;
++
++	g_sheen.on = g_sheen.mesh = false;
++	if( s->fuser4 != H9_SHEEN_MAGIC || s->vuser4[1] <= 0.0f || nr_casters_only || s->renderfx == kRenderFxGlowShell )
++		return;
++	if( s->rendermode != kRenderNormal && s->rendermode != kRenderTransAlpha )
++		return;
++
++	rgb = (int)s->vuser4[0];
++	rgb = bound( 0, rgb, 0xFFFFFF );
++	VectorSet( g_sheen.add, ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255 );
++	VectorScale( g_sheen.add, H9_SHEEN_GAIN * Q_min( s->vuser4[1], 1.5f ), g_sheen.add );
++	g_sheen.pos = s->vuser4[2];
++
++	// the entity's forward (the barrel of a view model, and of a gun a player holds before him), a little up: a slanted band
++	VectorSet( g_sheen.axis, g_studio.rotationmatrix[0][0] + 0.35f * g_studio.rotationmatrix[0][2],
++		g_studio.rotationmatrix[1][0] + 0.35f * g_studio.rotationmatrix[1][2], g_studio.rotationmatrix[2][0] + 0.35f * g_studio.rotationmatrix[2][2] );
++	if( VectorNormalizeLength( g_sheen.axis ) <= 0.0f )
++		return;
++
++	float lo = 0.0f, hi = 0.0f;
++	qboolean any = false;
++
++	for( int j = 0; j < m_pSubModel->nummesh; j++ )
++	{
++		int flags = ptexture[pskinref[pmesh[j].skinref]].flags | g_nForceFaceFlags;
++		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh[j].triindex);
++		int i;
++
++		if( !R_StudioSheenTexture( &ptexture[pskinref[pmesh[j].skinref]], flags ))
++			continue;
++
++		while(( i = *( ptricmds++ )))
++		{
++			for( i = abs( i ); i > 0; i--, ptricmds += 4 )
++			{
++				int v = ptricmds[0];
++				float p;
++
++				if( v < 0 || v >= numverts || v >= MAXSTUDIOVERTS )
++					continue;
++				p = g_sheen_proj[v] = DotProduct( g_studio.verts[v], g_sheen.axis );
++				if( !any || p < lo ) lo = p;
++				if( !any || p > hi ) hi = p;
++				any = true;
++			}
++		}
++	}
++
++	if( !any || hi - lo < 1.0f )
++		return;
++	g_sheen.lo = lo;
++	g_sheen.inv = 1.0f / ( hi - lo );
++	g_sheen.on = true;
++}
++
++// the band's light on a vertex of a mesh that takes it
++static void R_StudioSheenAdd( int v, byte *color )
++{
++	float d, b;
++
++	if( v < 0 || v >= MAXSTUDIOVERTS )
++		return;
++	d = (( g_sheen_proj[v] - g_sheen.lo ) * g_sheen.inv - g_sheen.pos ) * ( 1.0f / H9_SHEEN_HALF );
++	if( d <= -1.0f || d >= 1.0f )
++		return;
++	b = 1.0f - d * d;
++	b *= b;
++	for( int i = 0; i < 3; i++ )
++	{
++		int c = color[i] + (int)( g_sheen.add[i] * b );
++		color[i] = c > 255 ? 255 : c;
++	}
++}
++
  static void R_StudioSetColorArray( short *ptricmds, vec3_t *pstudionorms, byte *color )
  {
  	float	*lv = (float *)g_studio.lightvalues[ptricmds[1]];
@@ -15055,9 +15261,12 @@ index 39873fb4..50d7354d 100644
 +		return;
 +	}
  	R_LightLambert( g_studio.lightpos[ptricmds[0]], pstudionorms[ptricmds[1]], lv, color );
++	if( g_sheen.mesh ) // H9: the rarity sheen
++		R_StudioSheenAdd( ptricmds[0], color );
  }
  
-@@ -1481,7 +1506,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
+ static void R_StudioSetColorBegin( short *ptricmds, vec3_t *pstudionorms )
+@@ -1481,7 +1628,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
  	mstudiotexture_t	*ptexture = NULL;
  
  	if( FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ))
@@ -15074,7 +15283,7 @@ index 39873fb4..50d7354d 100644
  
  	if( ptexturehdr == NULL )
  		return;
-@@ -1945,6 +1979,101 @@ R_StudioDrawPoints
+@@ -1945,6 +2101,101 @@ R_StudioDrawPoints
  
  ===============
  */
@@ -15176,10 +15385,13 @@ index 39873fb4..50d7354d 100644
  static void R_StudioDrawPoints( void )
  {
  	float		shellscale = 0.0f;
-@@ -2054,6 +2183,21 @@ static void R_StudioDrawPoints( void )
+@@ -2054,6 +2305,24 @@ static void R_StudioDrawPoints( void )
  	// NOTE: rewind normals at start
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
++	// H9: the rarity sheen, when the client marked this entity for it
++	R_StudioSheenBegin( ptexture, pskinref, pmesh, numverts );
++
 +	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
 +	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, RI.currententity == tr.viewent );
 +	if( nr_model )
@@ -15198,7 +15410,7 @@ index 39873fb4..50d7354d 100644
  	// backface culling for left-handed weapons
  	//
  	// there is a bug in GoldSrc that sets backface culling to GL_FRONT
-@@ -2084,6 +2228,14 @@ static void R_StudioDrawPoints( void )
+@@ -2084,6 +2353,14 @@ static void R_StudioDrawPoints( void )
  
  		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
  
@@ -15213,7 +15425,7 @@ index 39873fb4..50d7354d 100644
  		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
  		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
  
-@@ -2109,7 +2261,27 @@ static void R_StudioDrawPoints( void )
+@@ -2109,7 +2386,29 @@ static void R_StudioDrawPoints( void )
  
  		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
  
@@ -15222,6 +15434,7 @@ index 39873fb4..50d7354d 100644
 +			g_flow_s = s;
 +			g_flow_t = t;
 +		}
++		g_sheen.mesh = g_sheen.on && R_StudioSheenTexture( &ptexture[pskinref[pmesh->skinref]], g_nFaceFlags );
  		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
 +		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
 +		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
@@ -15231,6 +15444,7 @@ index 39873fb4..50d7354d 100644
 +			R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
 +			R_NewRenderStudioMeshEnd();
 +		}
++		g_sheen.mesh = false;
 +		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
 +		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
 +		{
@@ -15241,7 +15455,7 @@ index 39873fb4..50d7354d 100644
  
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
  		{
-@@ -2569,6 +2741,69 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2569,6 +2868,69 @@ static void R_StudioSetupRenderer( int rendermode )
  	}
  }
  
@@ -15311,7 +15525,7 @@ index 39873fb4..50d7354d 100644
  /*
  ===============
  R_StudioRestoreRenderer
-@@ -2586,6 +2821,13 @@ static void R_StudioRestoreRenderer( void )
+@@ -2586,6 +2948,13 @@ static void R_StudioRestoreRenderer( void )
  	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  	pglShadeModel( GL_FLAT );
  	m_fDoRemap = false;
@@ -15325,7 +15539,7 @@ index 39873fb4..50d7354d 100644
  }
  
  /*
-@@ -3242,16 +3484,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3242,16 +3611,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -15404,7 +15618,7 @@ index 39873fb4..50d7354d 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3265,6 +3567,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3694,10 @@ void R_DrawStudioModel( cl_entity_t *e )
  		if( !parent )
  			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
  
@@ -15415,7 +15629,7 @@ index 39873fb4..50d7354d 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3579,20 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3706,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  

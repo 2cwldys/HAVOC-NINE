@@ -7336,6 +7336,194 @@ Lines of the previous diff that this build replaced, kept here:
 +  _h9upd        "" not asked yet; 0 this game is the published build; 1 havoc9.org publishes another build;
 Diff sha256 b17c52a863e49dc698506df0e320102d40617c25544a756abb6c6ac44f2feceb, the diff below.
 
+Generated Fri 12/11/2026 13:38:31.85, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 fc99391428cf97045ea8b2552decaf40f087da218b61fb100aad2a893b15c525, the diff below.
+
+Generated Fri 12/11/2026 18:47:18.82, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 dd1d46b5cc3bf26de5dcdbbd66c42f0a7b43764579b8d31ebc2b57e85126980f, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -13441,7 +13629,7 @@ index 00000000..d88a23a2
 +#endif // XASH_EMSCRIPTEN
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..d02ee9bf 100644
+index 39e4f9c2..bf528429 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -13626,7 +13814,24 @@ index 39e4f9c2..d02ee9bf 100644
  	// we create commands even if a demo is playing,
  	CL_CreateCmd();
  
-@@ -1177,7 +1276,41 @@ static void CL_GetCDKey( char *protinfo, size_t protinfosize )
+@@ -1122,6 +1221,8 @@ CL_Quit_f
+ */
+ void CL_Quit_f( void )
+ {
++	// H9: the game is closing: a local server's plugins read it as their host leaves (engine-h9-logout.patch, ARP_H9Central)
++	Cvar_FullSet( "_h9_quitting", "1", 0 );
+ 	CL_Disconnect();
+ 	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
+ }
+@@ -1143,6 +1244,7 @@ void CL_RequestQuit( const char *reason )
+ 		return;
+ 	}
+ 
++	Cvar_FullSet( "_h9_quitting", "1", 0 ); // H9: as CL_Quit_f
+ 	Sys_Quit( reason );
+ }
+ 
+@@ -1177,7 +1279,41 @@ static void CL_GetCDKey( char *protinfo, size_t protinfosize )
  	Info_SetValueForKey( protinfo, "cdkey", key, protinfosize );
  }
  
@@ -13669,7 +13874,7 @@ index 39e4f9c2..d02ee9bf 100644
  {
  	string key;
  	netadr_t adr = { .type = NA_LOOPBACK, }; // goldsrc servers don't get unique key as xashid isn't sent raw to them
-@@ -1191,6 +1324,9 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
+@@ -1191,6 +1327,9 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
  		return;
  	}
  
@@ -13679,7 +13884,7 @@ index 39e4f9c2..d02ee9bf 100644
  	ID_GetMD5ForAddress( key, adr, sizeof( key ));
  	CRC32_Init( &crc );
  	CRC32_ProcessBuffer( &crc, key, Q_strlen( key ));
-@@ -1203,6 +1339,134 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
+@@ -1203,6 +1342,134 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
  	*(uint32_t*)(cls.steamid + 4) = LittleLong( ((uint32_t*)buf)[5] );
  }
  
@@ -13814,7 +14019,7 @@ index 39e4f9c2..d02ee9bf 100644
  void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticket, size_t ticketlen )
  {
  	sizebuf_t send;
-@@ -1219,13 +1483,18 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -1219,13 +1486,18 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  	if( cl_advertise_engine_in_name.value && Q_strnicmp( name, "[Xash3D]", 8 ))
  		Info_SetValueForKeyf( cls.userinfo, "name", sizeof( cls.userinfo ), "[Xash3D]%s", name );
  
@@ -13834,7 +14039,7 @@ index 39e4f9c2..d02ee9bf 100644
  	else
  		MSG_WriteBytes( &send, ticket, ticketlen );
  
-@@ -1234,6 +1503,8 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -1234,6 +1506,8 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  
  	NET_SendPacket( NS_CLIENT, MSG_GetNumBytesWritten( &send ), MSG_GetData( &send ), adr );
  	Con_Printf( "Trying to connect with GoldSrc 48 protocol\n" );
@@ -13843,7 +14048,7 @@ index 39e4f9c2..d02ee9bf 100644
  }
  
  /*
-@@ -1298,7 +1569,7 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1298,7 +1572,7 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  	else
  	{
  		const char *qport = Cvar_VariableString( "net_qport" );
@@ -13852,7 +14057,7 @@ index 39e4f9c2..d02ee9bf 100644
  		string key;
  
  		ID_GetMD5ForAddress( key, adr, sizeof( key ));
-@@ -1310,6 +1581,20 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1310,6 +1584,20 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  			Cvar_DirectSetValue( &cl_dlmax, FRAGMENT_DEFAULT_SIZE );
  
  		Info_SetValueForKey( protinfo, "uuid", key, sizeof( protinfo ));
@@ -13873,7 +14078,7 @@ index 39e4f9c2..d02ee9bf 100644
  		Info_SetValueForKey( protinfo, "qport", qport, sizeof( protinfo ));
  		Info_SetValueForKeyf( protinfo, "ext", sizeof( protinfo ), "%d", extensions );
  
-@@ -1323,7 +1608,8 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1323,7 +1611,8 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  			Info_SetValueForKeyf( protinfo, "cookie", sizeof( protinfo ), "%016"PRIx64, cls.netchan_pending_cookie );
  		}
  
@@ -13883,7 +14088,7 @@ index 39e4f9c2..d02ee9bf 100644
  		Con_Printf( "Trying to connect with modern protocol\n" );
  	}
  
-@@ -1393,6 +1679,7 @@ static void CL_CheckForResend( void )
+@@ -1393,6 +1682,7 @@ static void CL_CheckForResend( void )
  	// if the local server is running and we aren't then connect
  	if( cls.state == ca_disconnected && SV_Active( ))
  	{
@@ -13891,7 +14096,7 @@ index 39e4f9c2..d02ee9bf 100644
  		cls.signon = 0;
  		cls.state = ca_connecting;
  		Q_strncpy( cls.servername, "localhost", sizeof( cls.servername ));
-@@ -1426,6 +1713,7 @@ static void CL_CheckForResend( void )
+@@ -1426,6 +1716,7 @@ static void CL_CheckForResend( void )
  
  	if( res == NET_EAI_NONAME )
  	{
@@ -13899,7 +14104,7 @@ index 39e4f9c2..d02ee9bf 100644
  		CL_Disconnect();
  		return;
  	}
-@@ -1443,6 +1731,7 @@ static void CL_CheckForResend( void )
+@@ -1443,6 +1734,7 @@ static void CL_CheckForResend( void )
  		if( cls.bandwidth_test.retry >= CL_TEST_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -13907,7 +14112,7 @@ index 39e4f9c2..d02ee9bf 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -1455,11 +1744,13 @@ static void CL_CheckForResend( void )
+@@ -1455,11 +1747,13 @@ static void CL_CheckForResend( void )
  		if( cls.connect_retry >= CL_CONNECTION_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -13921,7 +14126,7 @@ index 39e4f9c2..d02ee9bf 100644
  	}
  
  	cls.serveradr = adr;
-@@ -1512,6 +1803,7 @@ static void CL_Connect_f( void )
+@@ -1512,6 +1806,7 @@ static void CL_Connect_f( void )
  {
  	string	server;
  	connprotocol_t proto = PROTO_CURRENT;
@@ -13929,7 +14134,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	// hint to connect by using legacy protocol
  	if( Cmd_Argc() == 3 && !CL_StringToProtocol( Cmd_Argv( 2 ), &proto ) && Cmd_Argc() != 2 )
-@@ -1522,6 +1814,10 @@ static void CL_Connect_f( void )
+@@ -1522,6 +1817,10 @@ static void CL_Connect_f( void )
  
  	Q_strncpy( server, Cmd_Argv( 1 ), sizeof( server ));
  
@@ -13940,7 +14145,7 @@ index 39e4f9c2..d02ee9bf 100644
  	// if running a local server, kill it and reissue
  	if( SV_Active( ))
  		SV_Shutdown( "Server was killed due to connection to remote server\n" );
-@@ -1529,10 +1825,15 @@ static void CL_Connect_f( void )
+@@ -1529,10 +1828,15 @@ static void CL_Connect_f( void )
  
  	Con_Printf( "server %s\n", server );
  	CL_Disconnect();
@@ -13959,7 +14164,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	cls.state = ca_connecting;
  	cls.net_protocol = proto;
-@@ -1648,6 +1949,7 @@ void CL_ClearState( void )
+@@ -1648,6 +1952,7 @@ void CL_ClearState( void )
  	Cvar_SetValue( "scr_loading", 0.0f );
  	host.allow_console = host.allow_console_init;
  	HTTP_ClearCustomServers();
@@ -13967,7 +14172,7 @@ index 39e4f9c2..d02ee9bf 100644
  }
  
  /*
-@@ -1773,11 +2075,19 @@ Sends a disconnect message to the server
+@@ -1773,11 +2078,19 @@ Sends a disconnect message to the server
  This is also called on Host_Error, so it shouldn't cause any errors
  =====================
  */
@@ -13987,7 +14192,7 @@ index 39e4f9c2..d02ee9bf 100644
  	cls.connect_time = 0;
  	cls.changedemo = false;
  	cls.max_fragment_size = FRAGMENT_MAX_SIZE; // reset fragment size
-@@ -1798,12 +2108,14 @@ void CL_Disconnect( void )
+@@ -1798,12 +2111,14 @@ void CL_Disconnect( void )
  	IN_LockInputDevices( false ); // unlock input devices
  
  	cls.state = ca_disconnected;
@@ -14002,7 +14207,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	// back to menu in non-developer mode
  	if( host_developer.value || cls.key_dest == key_menu )
-@@ -1819,6 +2131,58 @@ void CL_Disconnect_f( void )
+@@ -1819,6 +2134,61 @@ void CL_Disconnect_f( void )
  	else CL_Disconnect();
  }
  
@@ -14031,6 +14236,9 @@ index 39e4f9c2..d02ee9bf 100644
 +	}
 +	cl_h9_logout_until = host.realtime + Q_min( wait, 300 ) + 10.0;
 +	CL_ServerCommand( true, "h9_logout" );
++	// the menu it was picked in goes, so the countdown's bar and the transporter's light are seen
++	if( UI_IsVisible( ))
++		UI_SetActiveMenu( false );
 +}
 +
 +static void CL_H9DisconnectNow_f( void )
@@ -14061,7 +14269,7 @@ index 39e4f9c2..d02ee9bf 100644
  void CL_Crashed( void )
  {
  	// already freed
-@@ -1931,6 +2295,7 @@ static void CL_Reconnect_f( void )
+@@ -1931,6 +2301,7 @@ static void CL_Reconnect_f( void )
  
  	if( cls.state == ca_connected )
  	{
@@ -14069,7 +14277,7 @@ index 39e4f9c2..d02ee9bf 100644
  		CL_Reconnect( false );
  		return;
  	}
-@@ -1939,8 +2304,11 @@ static void CL_Reconnect_f( void )
+@@ -1939,8 +2310,11 @@ static void CL_Reconnect_f( void )
  	{
  		connprotocol_t proto = cls.net_protocol;
  
@@ -14081,7 +14289,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  		cls.connect_time = MAX_HEARTBEAT;	// fire immediately
  		cls.demonum = cls.movienum = -1;	// not in the demo loop now
-@@ -1979,8 +2347,12 @@ static void CL_Retry_f( void )
+@@ -1979,8 +2353,12 @@ static void CL_Retry_f( void )
  	Con_Printf( "Commencing connection retry to %s\n", cls.servername );
  	CL_Disconnect();
  
@@ -14096,7 +14304,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	cls.state = ca_connecting;
  	cls.connect_time = MAX_HEARTBEAT; // CL_CheckForResend() will fire immediately
-@@ -2092,6 +2464,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
+@@ -2092,6 +2470,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
  	if( maxcl > MAX_CLIENTS || numcl > MAX_CLIENTS || numcl > maxcl || i != PROTOCOL_VERSION )
  		return;
  
@@ -14105,7 +14313,7 @@ index 39e4f9c2..d02ee9bf 100644
  	UI_AddServerToList( from, infostring );
  }
  
-@@ -2135,7 +2509,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2135,7 +2515,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  {
  	static char	s[512+8];
  	int p, numcl, maxcl, password, bots;
@@ -14114,7 +14322,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	// set to beginning but skip header
  	MSG_SeekToBit( msg, (sizeof( uint32_t ) + sizeof( uint8_t )) << 3, SEEK_SET );
-@@ -2153,7 +2527,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2153,7 +2533,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -14123,7 +14331,7 @@ index 39e4f9c2..d02ee9bf 100644
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
  		MSG_ReadByte( msg ); // protocol version
-@@ -2185,7 +2559,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2185,7 +2565,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -14132,7 +14340,7 @@ index 39e4f9c2..d02ee9bf 100644
  		MSG_ReadShort( msg ); // app id
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
-@@ -2213,10 +2587,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2213,10 +2593,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  	Info_SetValueForKey( s, "dm", "0", sizeof( s )); // obsolete keys
  	Info_SetValueForKey( s, "team", "0", sizeof( s ));
  	Info_SetValueForKey( s, "coop", "0", sizeof( s ));
@@ -14149,7 +14357,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	// write host last so we can try to cut off too long hostnames
  	// TODO: value size limit for infostrings
-@@ -2666,7 +3045,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
+@@ -2666,7 +3051,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
  	}
  
  	CL_Reconnect( true );
@@ -14161,7 +14369,7 @@ index 39e4f9c2..d02ee9bf 100644
  }
  
  static void CL_Print( const char *c, const char *args, netadr_t from, sizebuf_t *msg )
-@@ -2745,6 +3127,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2745,6 +3133,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  	if( !CL_IsFromConnectingServer( from ))
  		return;
  
@@ -14169,7 +14377,7 @@ index 39e4f9c2..d02ee9bf 100644
  	if( msg != NULL && !Q_strcmp( c, S2C_ERRORMSG ))
  	{
  		const char *s = MSG_ReadString( msg );
-@@ -2762,8 +3145,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2762,8 +3151,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  			Q_snprintf( formatted_msg, sizeof( formatted_msg ), "^3Server message^7\n%s", args + 1 );
  	}
  
@@ -14188,7 +14396,7 @@ index 39e4f9c2..d02ee9bf 100644
  		Msg( "%s\n", formatted_msg );
  
  	// don't disconnect, errormsg is a FWGS extension and
-@@ -3139,9 +3531,16 @@ static void CL_ReadPackets( void )
+@@ -3139,9 +3537,16 @@ static void CL_ReadPackets( void )
  	// check timeout
  	if( cls.state >= ca_connected && cls.state != ca_cinematic && !cls.demoplayback )
  	{
@@ -14205,7 +14413,7 @@ index 39e4f9c2..d02ee9bf 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -3221,6 +3620,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3221,6 +3626,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  	else if( !successfully_received )
  	{
  		Con_Printf( S_ERROR "server failed to transmit file '%s'\n", CL_CleanFileName( filename ));
@@ -14213,7 +14421,7 @@ index 39e4f9c2..d02ee9bf 100644
  	}
  
  	for( p = cl.resourcesneeded.pNext; p != &cl.resourcesneeded; p = p->pNext )
-@@ -3298,7 +3698,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3298,7 +3704,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  
  			MSG_Init( &msg, "Resource Registration", msg_buf, sizeof( msg_buf ));
  
@@ -14222,7 +14430,7 @@ index 39e4f9c2..d02ee9bf 100644
  				CL_RegisterResources( &msg, cls.net_protocol );
  
  			if( MSG_GetNumBytesWritten( &msg ) > 0 )
-@@ -3456,6 +3856,8 @@ qboolean CL_PrecacheResources( void )
+@@ -3456,6 +3862,8 @@ qboolean CL_PrecacheResources( void )
  {
  	resource_t	*pRes;
  
@@ -14231,7 +14439,7 @@ index 39e4f9c2..d02ee9bf 100644
  	// if we downloaded new WAD files or any other archives they must be added to searchpath
  	if( CL_ShouldRescanFilesystem( ))
  		FS_Rescan_f();
-@@ -3469,6 +3871,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3469,6 +3877,7 @@ qboolean CL_PrecacheResources( void )
  		if( pRes->type != t_model || pRes->nIndex != WORLD_INDEX )
  			continue;
  
@@ -14239,7 +14447,7 @@ index 39e4f9c2..d02ee9bf 100644
  		cl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );
  		SetBits( pRes->ucFlags, RES_PRECACHED );
  		cl.nummodels = 1;
-@@ -3493,6 +3896,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3493,6 +3902,7 @@ qboolean CL_PrecacheResources( void )
  
  				if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  				{
@@ -14247,7 +14455,7 @@ index 39e4f9c2..d02ee9bf 100644
  					CL_Disconnect_f();
  					return false;
  				}
-@@ -3509,6 +3913,12 @@ qboolean CL_PrecacheResources( void )
+@@ -3509,6 +3919,12 @@ qboolean CL_PrecacheResources( void )
  		if( FBitSet( pRes->ucFlags, RES_PRECACHED ))
  			continue;
  
@@ -14260,7 +14468,7 @@ index 39e4f9c2..d02ee9bf 100644
  		switch( pRes->type )
  		{
  		case t_sound:
-@@ -3529,6 +3939,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3529,6 +3945,7 @@ qboolean CL_PrecacheResources( void )
  					{
  						if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  						{
@@ -14268,7 +14476,7 @@ index 39e4f9c2..d02ee9bf 100644
  							S_EndRegistration();
  							CL_Disconnect_f();
  							return false;
-@@ -3558,6 +3969,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3558,6 +3975,7 @@ qboolean CL_PrecacheResources( void )
  						{
  							if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  							{
@@ -14276,7 +14484,7 @@ index 39e4f9c2..d02ee9bf 100644
  								S_EndRegistration();
  								CL_Disconnect_f();
  								return false;
-@@ -3675,9 +4087,11 @@ static void CL_InitLocal( void )
+@@ -3675,9 +4093,11 @@ static void CL_InitLocal( void )
  	cl.resourcesonhand.pNext = cl.resourcesonhand.pPrev = &cl.resourcesonhand;
  
  	Cvar_RegisterVariable( &cl_ticket_generator );
@@ -14288,7 +14496,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	Cvar_RegisterVariable( &showpause );
  	Cvar_RegisterVariable( &mp_decals );
-@@ -3688,9 +4102,11 @@ static void CL_InitLocal( void )
+@@ -3688,9 +4108,11 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_download_ingame );
  	Cvar_RegisterVariable( &cl_logofile );
  	Cvar_RegisterVariable( &cl_logocolor );
@@ -14300,7 +14508,7 @@ index 39e4f9c2..d02ee9bf 100644
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
  
-@@ -3708,6 +4124,7 @@ static void CL_InitLocal( void )
+@@ -3708,6 +4130,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &hud_utf8 );
  
  	Cvar_RegisterVariable( &rcon_address );
@@ -14308,7 +14516,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	Cvar_RegisterVariable( &cl_trace_consistency );
  	Cvar_RegisterVariable( &cl_trace_stufftext );
-@@ -3746,6 +4163,7 @@ static void CL_InitLocal( void )
+@@ -3746,6 +4169,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_bmodelinterp );
  	Cvar_RegisterVariable( &cl_clockreset );
  	Cvar_RegisterVariable( &cl_fixtimerate );
@@ -14316,7 +14524,7 @@ index 39e4f9c2..d02ee9bf 100644
  	Cvar_RegisterVariable( &hud_fontscale );
  	Cvar_RegisterVariable( &hud_fontrender );
  	Cvar_RegisterVariable( &hud_scale );
-@@ -3785,7 +4203,10 @@ static void CL_InitLocal( void )
+@@ -3785,7 +4209,10 @@ static void CL_InitLocal( void )
  	Cmd_AddRestrictedCommand ("setinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of userinfo)" );
  	Cmd_AddRestrictedCommand ("userinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of setinfo)" );
  	Cmd_AddCommand ("physinfo", CL_Physinfo_f, "print current client physinfo" );
@@ -14328,7 +14536,7 @@ index 39e4f9c2..d02ee9bf 100644
  	Cmd_AddRestrictedCommand( "record", CL_Record_f, "record a demo" );
  	Cmd_AddCommand ("playdemo", CL_PlayDemo_f, "play a demo" );
  	Cmd_AddCommand ("timedemo", CL_TimeDemo_f, "demo benchmark" );
-@@ -3825,6 +4246,7 @@ static void CL_InitLocal( void )
+@@ -3825,6 +4252,7 @@ static void CL_InitLocal( void )
  	Cmd_AddCommand( "richpresence_update", Cmd_Null_f, "compatibility command, does nothing" );
  
  	Cmd_AddCommand( "cl_list_messages", CL_ListMessages_f, "list registered user messages" );
@@ -14336,7 +14544,7 @@ index 39e4f9c2..d02ee9bf 100644
  }
  
  //============================================================================
-@@ -3941,6 +4363,13 @@ void Host_ClientFrame( void )
+@@ -3941,6 +4369,13 @@ void Host_ClientFrame( void )
  	// handle spectator movement
  	CL_MoveSpectatorCamera();
  
@@ -14350,7 +14558,7 @@ index 39e4f9c2..d02ee9bf 100644
  	// catch changes video settings
  	VID_CheckChanges();
  
-@@ -3974,6 +4403,7 @@ void CL_Init( void )
+@@ -3974,6 +4409,7 @@ void CL_Init( void )
  	CL_InitLocal();
  
  	VID_Init();	// init video
@@ -14358,7 +14566,7 @@ index 39e4f9c2..d02ee9bf 100644
  
  	// unreliable buffer. unsed for unreliable commands and voice stream
  	MSG_Init( &cls.datagram, "cls.datagram", cls.datagram_buf, sizeof( cls.datagram_buf ));
-@@ -3981,20 +4411,26 @@ void CL_Init( void )
+@@ -3981,20 +4417,26 @@ void CL_Init( void )
  	COM_GetCommonLibraryPath( LIBRARY_CLIENT, libpath, sizeof( libpath ));
  
  	S_Init();	// init sound
@@ -14385,7 +14593,7 @@ index 39e4f9c2..d02ee9bf 100644
  }
  
  /*
-@@ -4005,6 +4441,7 @@ CL_Shutdown
+@@ -4005,6 +4447,7 @@ CL_Shutdown
  */
  void CL_Shutdown( void )
  {
@@ -14393,7 +14601,7 @@ index 39e4f9c2..d02ee9bf 100644
  	Con_Printf( "%s()\n", __func__ );
  
  	if( host.status != HOST_CRASHED && cls.initialized )
-@@ -4014,6 +4451,7 @@ void CL_Shutdown( void )
+@@ -4014,6 +4457,7 @@ void CL_Shutdown( void )
  		Touch_WriteConfig();
  	}
  
