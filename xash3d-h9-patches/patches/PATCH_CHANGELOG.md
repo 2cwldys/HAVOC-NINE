@@ -2925,3 +2925,11 @@ open say / say_team line (key_message) dropped the mouse; engine-h9-chatmouse.pa
 sends the look too, not the move, with the new cvar cl_h9_chat_mouselook (default 1, archived; 0 as before).
 Verified: the three sections regenerated (regen_section.py; the new-file section rewritten whole) and each reverses cleanly (git
 apply -R --check --include). Not seen in a game.
+
+### 2026-12-12 -- mainui-h9-cursor.patch: menu music after a game, the HAVOC 9 track
+
+The 12-11 fix played media/gamestartup after a game, which HAVOC 9 does not ship: its menu music is the track h9xash.bat picks from
+ts\menu_music.txt and writes to ts\menu_music_resolved.cfg (`mp3 loop sound/music/<track>.mp3`), which userconfig.cfg runs at start.
+So after a game the menu stayed silent (the owner's report, 12-12). `BaseMenu.cpp` UI_UpdateMenu: when there is no start-up track,
+the same moment now runs `exec menu_music_resolved.cfg` when that file exists. Verified: the section regenerated (regen_section.py)
+and reverses cleanly (git apply -R --check --include). Not seen in a game.

@@ -13,7 +13,7 @@ diff --git a/BaseMenu.cpp b/BaseMenu.cpp
  /*
  =================
  UI_DrawMouseCursor
-@@ -705,6 +710,25 @@ void UI_UpdateMenu( float flTime )
+@@ -705,6 +710,28 @@ void UI_UpdateMenu( float flTime )
  	if( uiStatic.client.IsActive( ))
  		uiStatic.client.Update();
  
@@ -34,6 +34,9 @@ diff --git a/BaseMenu.cpp b/BaseMenu.cpp
 +		h9_hadGame = false;
 +		if( UI_HasStartupTrack( ))
 +			EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
++		// HAVOC 9 has no media/gamestartup: its menu music is the track h9xash.bat picked, which the config it wrote starts
++		else if( EngFuncs::FileExists( "menu_music_resolved.cfg" ))
++			EngFuncs::ClientCmd( false, "exec menu_music_resolved.cfg\n" );
 +	}
 +
  	if( !uiStatic.menu.IsActive( ))
