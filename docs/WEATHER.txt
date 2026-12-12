@@ -80,7 +80,10 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
 
  By itself, there is none on a map in space:
    - "space" is a word of the map's name: h9_tsrp_space, but not h9_tsrp_spaceport;
-   - or the name of its sky has space, star, nebula, galaxy, cosmos or orbit in it, or is neb with a number.
+   - or the name of its sky has space, star, nebula, galaxy, cosmos or orbit in it, or is neb with a number;
+   - or it is one of Apollo RP's vacuum maps, where a player without a space suit chokes: its name begins with arp_h9_vacuum_prefix (adv_space_),
+     or configs\arp\space_maps.ini has it (a derelict, an asteroid, an underwater map; docs\ARP_UNIFORMS.txt). This holds whether or not
+     arp_h9_spacesuit is on, and on a server without Apollo RP the list is still read.
 
  h9_weather_info in the server's console says what the map can have, or why it has none:
           [WEATHER] this map can have: rain storm snow blizzard fog (not listed)

@@ -14,7 +14,8 @@
  * Only a country's two letters are kept, never an address, and nothing here asks anybody outside.
  *
  * THE MAP. No weather on a map in space: "space" as a word of its name (h9_tsrp_space, not a spaceport), a sky named for
- * space or stars, or "off" in one of the two lists below. A map with rain or snow of its own (a ts_particle or a sprite named
+ * space or stars, an Apollo RP vacuum map (its name begins with arp_h9_vacuum_prefix, stock adv_space_, or it is in
+ * configs/arp/space_maps.ini: a derelict, an asteroid, an underwater map), or "off" in one of the two lists below. A map with rain or snow of its own (a ts_particle or a sprite named
  * for it) is held to that sort, and the game draws no second set of drops there.
  *
  * WHAT A MAP CAN HAVE: configs/h9_weather_maps.ini, a line "<map> <words>" for a map, or the same words in the worldspawn key
@@ -72,6 +73,8 @@ stock Float:Wx_Cos(Float:v)
 	return floatcos(v, radian);
 }
 #include <h9_weather_calc>
+// Apollo RP's one test of an airless map (configs/arp/space_maps.ini), so weather and the choking agree on which maps those are
+#include <ApolloRP_H9Vacuum>
 
 #define PLUGIN  "H9 Weather"
 #define VERSION "1.0"
@@ -1233,11 +1236,38 @@ read_map()
 		copy(g_off_why, charsmax(g_off_why), "its name says space");
 		return;
 	}
+	if (vacuum_map())
+	{
+		copy(g_off_why, charsmax(g_off_why), "a vacuum map (arp/space_maps.ini)");
+		return;
+	}
 	read_maps();
 	if (!g_off_why[0])
 	{
 		read_entities();
 	}
+}
+
+/// Whether Apollo RP takes this map for an airless one: its name begins with arp_h9_vacuum_prefix (adv_space_ when Apollo RP
+/// is not loaded and the cvar does not exist) or configs/arp/space_maps.ini has it. Unlike the choking, this does not wait for
+/// arp_h9_spacesuit: a map with no air has no rain, whether or not suits are in use.
+bool:vacuum_map()
+{
+	new prefix[64];
+	if (cvar_exists("arp_h9_vacuum_prefix"))
+	{
+		get_cvar_string("arp_h9_vacuum_prefix", prefix, charsmax(prefix));
+		trim(prefix);
+	}
+	else
+	{
+		copy(prefix, charsmax(prefix), "adv_space_");
+	}
+	if (prefix[0] && equali(g_map, prefix, strlen(prefix)))
+	{
+		return true;
+	}
+	return h9_vacuum_listed(g_map);
 }
 
 /// The first line of h9_weather_maps.ini that this map's name fits.
