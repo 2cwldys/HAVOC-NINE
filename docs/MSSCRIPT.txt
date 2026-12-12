@@ -65,8 +65,20 @@ Classic's. Never change a file in scripts-classic: copy it to the same path in s
     how hard adventure maps are        src\plugin\difficulty.cpp, cvar msscript_difficulty
     classes and what they start with   src\character\classes.cpp
     abilities of the classes           src\plugin\abilities.cpp
+    the grenade key J (every map)      src\plugin\abilities.cpp, and the game's quick throw: reTS dlls\h9_quickthrow.cpp
     a system of our own                a new file in src\plugin, called from src\plugin\plugin.cpp
     what is installed                  tools\package.mjs
+
+THE GRENADE KEY. J runs ms_ability grenade, a quick throw: the grenade leaves the hand and the weapon stays in it. A TS grenade the
+player carries in his weapon slots goes first (the game's, H9QuickThrow_GetInterface ThrowCarried). Without one: on an adventure or a
+roleplay map an "M61 Grenade" of the Apollo RP inventory (12 s apart), or on an adventure map a class's own grenade. Using the item
+in the inventory puts TS's grenade into the weapon slots on both kinds of map (ARP_TS). Every grenade is TS's own (ThrowTS: 3 s fuse,
+TS's blast), thrown by hand or by J. On adventure and roleplay maps (GrenadeMap) it hurts enemies only (the game's
+h9_grenade_enemiesonly 1: never the thrower, his team as the game rules count it, Apollo RP's factions included, or his squad,
+ARP_H9Tags' h9grp), and our monsters take the adventure grenade's damage from it (GrenadeBlast, the game's SetGrenadeHooks: 140
+Thermal within 64 units, none past 256, the super charged) while TS's blast leaves them alone. On survival maps and the game's own
+maps it is TS's blast for everything. The game shows every throw (his model's throw, his view's, the grenade from his hand). On any other map
+msscript leaves the command to the game.
 
 In the game the scripts are in ts\msscript\scripts. They are plain text there too. A change in that folder is the quickest way to try
 a number, but the next install writes over it: bring it back to msscript\scripts.

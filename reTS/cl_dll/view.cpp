@@ -50,6 +50,7 @@ void VectorAngles(const float* forward, float* angles);
 #include "ts_recoil.h"
 #include "../dlls/ts_weapon_info.h"
 #include "ts_emitter.h"
+#include "h9_quickthrow.h"
 
 extern engine_studio_api_t IEngineStudio;
 
@@ -856,6 +857,8 @@ void V_CalcNormalRefdef(struct ref_params_s* pparams)
 		extern int TS_PredictedViewmodelBody();
 		view->curstate.body = TS_PredictedViewmodelBody();
 	}
+	// H9: the key J given once where it is free (h9_quickthrow.cpp)
+	H9QuickThrow_Frame();
 
 	// transform the view offset by the model's matrix to get the offset from
 	// model origin for the view

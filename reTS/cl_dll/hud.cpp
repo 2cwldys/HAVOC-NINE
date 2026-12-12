@@ -402,6 +402,8 @@ void CHud::Init()
 	{
 		extern void H9Gestures_Init();
 		H9Gestures_Init(); // H9: cl_h9_gestures, the MG42's arm gestures on players' models (h9_gestures.cpp)
+		extern void H9QuickThrow_Init();
+		H9QuickThrow_Init(); // H9: cl_h9_quickthrow_view, the key J's grenade throw in the view (h9_quickthrow.cpp)
 	}
 	H9Travel_Init(); // H9: cl_h9_shiptravel, this game follows the ship it is aboard (h9_travel.cpp)
 	H9CtxAnim_Init(); // H9: cl_h9_wrist, the wrist that comes up with an Apollo RP window (h9_ctxanim.cpp)

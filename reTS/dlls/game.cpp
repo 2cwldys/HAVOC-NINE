@@ -272,6 +272,7 @@ void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_s
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
+void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 
 void GameDLLInit()
 {
@@ -282,6 +283,7 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Attach_Init();
+	H9QuickThrow_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);

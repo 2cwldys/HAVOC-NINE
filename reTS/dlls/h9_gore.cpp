@@ -204,6 +204,12 @@ static void ForgetSkeletons();
 
 void H9Gore_MapStart()
 {
+	// the ragdolls' blacklist (h9gore::NoRagdoll): the game folder's ragdoll_blacklist.txt, as every game reads it
+	int length = 0;
+	byte* text = LOAD_FILE_FOR_ME((char*)"ragdoll_blacklist.txt", &length);
+	SetBlacklist((const char*)text, text != nullptr ? length : 0);
+	if (text != nullptr)
+		FREE_FILE(text);
 	for (Victim& v : s_victims)
 		Forget(v);
 	s_slotOf.assign(gpGlobals->maxEntities + 1, -1);
@@ -850,8 +856,8 @@ static void AliveHit(Victim& v, edict_t* ed)
 static const float RD_LEASH = 28.0f, RD_LEASH_UP = 24.0f, RD_LEASH_DOWN = 72.0f;
 
 // Whether the games show this body as a ragdoll (h9_ragdoll on): a dead player of human shape (his death sequence starts one), his body
-// (deadcorpse), and a creature of human shape that died (its death sequence starts one, or the killing blow), but no boss and none of
-// the models NoRagdoll names
+// (deadcorpse), and a creature of human shape that died (its death sequence starts one, or the killing blow), but none whose model is
+// on the ragdolls' blacklist (NoRagdoll)
 static bool Ragdolled(const Victim& v, edict_t* ed)
 {
 	if (h9_ragdoll.value == 0 || !v.dead || ed == nullptr || ed->free || (ed->v.effects & EF_NODRAW) != 0 || ed->v.modelindex == 0)

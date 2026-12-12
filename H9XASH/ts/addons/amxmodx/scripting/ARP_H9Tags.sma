@@ -41,6 +41,9 @@
 //   H9Tags_LeaderOf(id)        the leader he is tagged to, 0 for none
 //   H9Tags_Count(leader)       how many are tagged to him
 //   H9Tags_Untag(id)           he is untagged (he went somewhere his leader did not)
+//
+// For the game: each player's group number here (H9Tags_GroupOf, 0 none) in his physics key h9grp, once a second when it changed; the
+// game's grenade never hurts a player of the thrower's group (reTS h9_quickthrow.cpp).
 
 #define TAGS_KEEP 600            // seconds a group is kept over a map change
 #define SQ_MAX 8                 // a squad with its leader (arpsquads.js)
@@ -68,6 +71,7 @@ new g_SqMember[MAX_PLAYERS + 1][SQ_MAX][24]
 new g_SqName[MAX_PLAYERS + 1][SQ_MAX][33]
 new g_SqWhere[MAX_PLAYERS + 1][SQ_MAX][40]   // "" logged off, "here", or the server that holds him
 new bool:g_SqShow[MAX_PLAYERS + 1]           // the window opens with the answer
+new g_GrpKey[MAX_PLAYERS + 1]                // the group number last put into his physics key h9grp, -1 none put yet
 new g_SqOther[MAX_PLAYERS + 1][24]           // the member named in what he asked (send away, lead)
 
 public plugin_natives()
@@ -350,6 +354,7 @@ untag(id)
 
 public client_putinserver(id)
 {
+	g_GrpKey[id] = -1
 	g_Lead[id] = 0
 	g_Asker[id] = 0
 	g_TagKey[id][0] = 0
@@ -454,6 +459,25 @@ public TagsTick()
 				sq_ask(p,2,"")
 			untag(p)
 		}
+	}
+	grp_keys()
+}
+
+// The game's grenade never hurts the thrower's squad (reTS h9_quickthrow.cpp): each player's group here (H9Tags_GroupOf, 0 none) goes into
+// his physics key h9grp, which the game reads; put only when it changed
+grp_keys()
+{
+	new num[12]
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_connected(id))
+			continue
+		new grp = H9Tags_GroupOf(id)
+		if(grp == g_GrpKey[id])
+			continue
+		g_GrpKey[id] = grp
+		num_to_str(grp,num,charsmax(num))
+		engfunc(EngFunc_SetPhysicsKeyValue,id,"h9grp",num)
 	}
 }
 

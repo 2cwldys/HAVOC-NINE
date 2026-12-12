@@ -2152,6 +2152,20 @@ void CTSGun::GrenadeFire()
 	m_flGrenadeCook = gpGlobals->time + 5.0f; // gun+0xa0c, written here only and read nowhere
 }
 
+// The throw's aim and force, GrenadeIdle's and the quick throw's (h9_quickthrow.cpp): pitch-shaped, shaped = pitch*(up 1.111 /
+// down 0.888) - 10, into gpGlobals->v_forward; the force (90 - shaped) * 7, capped 750 (aim up = harder throw).
+float TSGrenadeThrowAim(CBasePlayer *pPlayer)
+{
+	Vector ang = pPlayer->pev->v_angle;
+	const float px = ang.x;
+	ang.x = px * ((px < 0.0f) ? (float)(10.0 / 9.0) : (float)(8.0 / 9.0)) - 10.0f;
+	float force = (90.0f - ang.x) * 7.0f;
+	if (force > 750.0f)
+		force = 750.0f;
+	UTIL_MakeVectors(ang);
+	return force;
+}
+
 // @ GrenadeIdle__6CTSGuni @0x74f18 — the cook machine (decompile-exact). Phase 1 (cooked):
 // while ATTACK or ATTACK2 is held (and not forced) keep cooking; on release THROW — pitch-shaped
 // force (90 - shapedPitch)*7 capped 750; overhand (altMode 0) from the eyes at full force with
@@ -2174,15 +2188,7 @@ void CTSGun::GrenadeIdle(int fForce)
 		if ((m_pPlayer->pev->button & (IN_ATTACK | IN_ATTACK2)) && fForce == 0)
 			return; // still cooking
 
-		// pitch-shaped throw force: shaped = pitch*(up 1.111 / down 0.888) - 10;
-		// force = (90 - shaped) * 7, capped 750 (aim up = harder throw).
-		Vector ang = m_pPlayer->pev->v_angle;
-		const float px = ang.x;
-		ang.x = px * ((px < 0.0f) ? (float)(10.0 / 9.0) : (float)(8.0 / 9.0)) - 10.0f;
-		float force = (90.0f - ang.x) * 7.0f;
-		if (force > 750.0f)
-			force = 750.0f;
-		UTIL_MakeVectors(ang);
+		const float force = TSGrenadeThrowAim(m_pPlayer);
 
 		Vector vecSrc, vecVel;
 		if (it.altMode == 0)

@@ -215,6 +215,7 @@ target_sources(client PRIVATE
 	h9_viewlog.cpp
 	h9_npcgait.cpp
 	h9_gestures.cpp
+	h9_quickthrow.cpp
 	h9_ctxanim.cpp
 	h9_shielding.cpp
 	h9_travel.cpp

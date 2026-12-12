@@ -87,6 +87,7 @@ target_sources(hl PRIVATE
 	h9_factions.cpp
 	h9_shielding.cpp
 	h9_gore.cpp
+	h9_quickthrow.cpp
 	h9_shiptrip.cpp
 	h9_subbsp.cpp
 	race.cpp

@@ -7,6 +7,12 @@ comes up as if to look at a watch, the fist closed, a purple light on the wrist 
 goes down when the last one closes. A soft sound goes with each way; the others hear it quietly from where he stands, up
 to about 400 units away.
 
+The THROW uses the same arm: the key J's quick throw (ms_ability grenade, reTS dlls\h9_quickthrow.cpp) brings the left
+hand up at the left of the view with the grenade in the fist, the grenade leaves it, and it goes down again, about half a
+second, while the weapon stays raised and only sways a little. It is the thrower's own view alone, on every map, whatever
+h9_anim says: the server's message H9QThrow starts it (cl_dll\h9_quickthrow.cpp, H9QuickThrow_ArmUp), nothing is sent back,
+and the others see his model's TS throw. Its switch is cl_h9_quickthrow_view, not cl_h9_wrist. No light, no sound of its own.
+
 
 1. SWITCHES
 -----------

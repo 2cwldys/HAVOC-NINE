@@ -1,0 +1,19 @@
+; ragdoll_blacklist.txt -- monsters that never lie as ragdolls.
+;
+; Every monster or NPC whose skeleton the ragdoll can be built on (a pelvis, a neck, two arms and two legs) falls as a ragdoll when it
+; dies, except those whose model is named here. One model a line: its file name without the folder and without ".mdl", in any case
+; (garg for models\monsters\garg.mdl). What follows a semicolon is a comment. The server reads this file at every map start and
+; every game when it joins a map, so both agree; a model added here holds from the next map. Without this file the names below
+; hold, built into mp.dll and client.dll. Players and bots are not on it: they always fall as ragdolls (cl_h9_ragdoll, h9_ragdoll).
+; docs\RAGDOLLS.txt has the rest.
+
+boss_mech          ; the Excavator, a boss (owner, 2026-12-11: no ragdolls for bosses)
+boss_tubequeen     ; the Tube Queen Mutant, a boss
+cyclopus           ; the Cyclopus, a boss
+insanecancer       ; the Insane Cancer, a boss
+garg               ; its skeleton stretches and spins as a ragdoll (ragdoll_test models)
+firereaver         ; turns about as a ragdoll (ragdoll_test models)
+firereaver2        ; turns about as a ragdoll (ragdoll_test models)
+k_childre          ; turns about as a ragdoll (ragdoll_test models)
+k_childre_black    ; turns about as a ragdoll (ragdoll_test models)
+skeleton           ; turns about as a ragdoll (ragdoll_test models)

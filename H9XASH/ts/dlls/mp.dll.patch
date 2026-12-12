@@ -25,8 +25,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1263104 bytes
-SHA256        : 83C8E4E3BA80DB5CFD42AD5D4B39D8D83BCA0502385F27BAD70EE910FF86547D
+Size          : 1263616 bytes
+SHA256        : 4EA9D72FB676362D81463A513DBE942C1C7D3CEC60D5B19E8A980A71A3377733
 client.dll    : 2460672 bytes (its own client.dll.patch)
 SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1068,3 +1068,42 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    their death poses, as the games draw them. Tests: gore_test rules 25795 checks, 0 failed. Not seen in a game.
 
     mp.dll MD5 : ebea9be9d9a3f8b487865c70da776835
+
+63. Every monster of human shape lies as a ragdoll but those on ts\ragdoll_blacklist.txt (owner 2026-12-11, after item 62)
+   h9gore::NoRagdoll (dlls/h9_gore_parts.h) asks the blacklist only: the rule by "boss" in a model's name is gone. The list is the
+   game folder's ragdoll_blacklist.txt (a model's file name a line, ';' comments), read at every map start (H9Gore_MapStart,
+   LOAD_FILE_FOR_ME); without it the names in BLACKLIST_BUILT_IN: boss_mech, boss_tubequeen, cyclopus, insanecancer, garg,
+   firereaver, firereaver2, k_childre, k_childre_black, skeleton. Shots on a listed creature's body are taken by its death pose.
+   Tests: gore_test rules 25796 checks, 0 failed (the built-in names, a file's lines and comments). Not seen in a game.
+
+    mp.dll MD5 : 7de206fbf0f85216084ece4891dae352
+
+64. The quick throw: the key J throws a grenade while the weapon stays in the hands, in every mode (owner 2026-12-11, grenade parity)
+   dlls/h9_quickthrow.cpp, .h (new): ms_ability grenade, where no Metamod plugin took it (TS and match maps; msscript takes it on its
+   own maps), throws the TS grenade the player carries (TS's grenade weapon, in hand or not), one of them used up (the last one leaves
+   his weapons, as after TS's last hand throw; the weapon bar's count is sent, WStatus); none carried: "You carry no grenade.". The
+   grenade is TS's own, TSThrowM61 (CM61Grenade) with TS's overhand aim and force (TSGrenadeThrowAim, now shared with
+   CTSGun::GrenadeIdle in ts_gun.cpp), its 200 tumble and 3 s fuse, so TSExplosion's 110 damage, full to 300 units, none past 1024,
+   the thrower and friendly fire by the game's rules, as a hand throw. It leaves from his hand (16 forward, 8 right, 4 down of the
+   eyes; the eyes against a wall). His model plays TS's throw (TSA_GRENADE), the weapon is held still 0.5 s (m_flNextAttack), the
+   pin is heard (weapons/gr_pull.wav, now precached in PrecacheAllTSWeapons), and a game that says _h9qt 1 gets the new message
+   H9QThrow (byte: the draw sequence of the weapon in hand, TSDrawSequence). Refused (silently) dead, spectating, a Mech (fuser4),
+   frozen, a grenade of his own hand cooking or thrown, a throw or switch not over. Exported for msscript:
+   H9QuickThrow_GetInterface(1): ThrowCarried, ThrowTS (TS's grenade from the hand, not from his weapons), Show (the look and the
+   hand only). TS's own hand throw is unchanged. Not seen in a game.
+
+    mp.dll MD5 : 1e92518bdcceccfb280472e699442bbe
+
+65. TS's grenade hurts enemies only; the quick throw from the left hand, the weapon never held (owner 2026-12-12, after item 64)
+   dlls/h9_quickthrow.cpp, ts_grenades.cpp: on roleplay and adventure maps alone (the owner: "just apollo rp and adventure"; msscript's
+   blast hook answers H9QT_BLAST_ENEMIESONLY there; TS and match maps keep TS's own blast) a thrown M61 that goes off (by hand or by
+   the key J) spares, with the new cvar h9_grenade_enemiesonly 1 (default; 0 is TS's own blast there too), the thrower, every player the game rules call his teammate
+   (PlayerRelationship: a team game's teams, Apollo RP's job teams and its player-made factions, h9_factions.cpp) and every player of
+   his squad (the physics key h9grp, the group number ARP_H9Tags sets, the same and not 0). H9Grenade_BlastBegin/Spares/End around
+   CM61Grenade's TSExplosion, tied to that grenade's own blast (a breakable it sets off is not it). The interface H9QuickThrow (now
+   version 2, 1 still served) has SetGrenadeHooks: a plugin's own creatures take the plugin's damage (msscript: the adventure
+   grenade's) and TS's blast leaves them alone. The quick throw leaves from the left hand (16 forward, 8 left, 4 down of the eyes),
+   the weapon is no longer held (no m_flNextAttack), one quick throw at most every 0.6 s; H9QThrow's byte is 0, reserved;
+   TSDrawSequence is gone. Not seen in a game.
+
+    mp.dll MD5 : 45b36368afb29b0e844cbce3190efad6

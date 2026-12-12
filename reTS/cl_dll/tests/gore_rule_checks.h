@@ -140,9 +140,17 @@ static void RuleItself()
 	CHECK(MachineOf("msrdroid_bot") == MACHINE_DROID && MachineOf("InsDroid_Bot") == MACHINE_DROID && MachineOf("robocop") == MACHINE_DROID && MachineOf("hitman") == MACHINE_NOT);
 	CHECK(MachineOf("mech_msr_bot") == MACHINE_MECH && MachineOf("ed209_ts") == MACHINE_MECH && MachineOf("sentry") == MACHINE_MECH && MachineOf("MCPDgunship") == MACHINE_MECH && MachineOf("heavy") == MACHINE_NOT && MachineOf("HF_CyberOfficer") == MACHINE_NOT && MachineOf("mechanic") == MACHINE_NOT && MachineOf(nullptr) == MACHINE_NOT);
 
+	// the ragdolls' blacklist: the names built in without a file, a file's lines with their comments, and no rule by the name's words
+	SetBlacklist(nullptr, 0);
 	CHECK(NoRagdoll("models/msscript/monsters/boss_mech.mdl") && NoRagdoll("models/msscript/monsters/cyclopus.mdl") && NoRagdoll("models/monsters/garg.mdl") &&
 		NoRagdoll("models/monsters/K_Childre_Black.mdl") && NoRagdoll("models/monsters/skeleton.mdl") && NoRagdoll(nullptr));
-	CHECK(!NoRagdoll("models/monsters/zombie.mdl") && !NoRagdoll("models/player/gordon/gordon.mdl") && !NoRagdoll("models/msscript/monsters/revenant.mdl"));
+	CHECK(!NoRagdoll("models/monsters/zombie.mdl") && !NoRagdoll("models/player/gordon/gordon.mdl") && !NoRagdoll("models/msscript/monsters/boss_new.mdl"));
+	{
+		const char text[] = "; a comment\r\n  Zombie   ; the zombie\r\n\r\nmodels/monsters/garg.mdl\nboss_mech";
+		SetBlacklist(text, (int)strlen(text));
+		CHECK(NoRagdoll("models/monsters/zombie.mdl") && NoRagdoll("models/monsters/garg.mdl") && NoRagdoll("x/boss_mech.mdl") && !NoRagdoll("models/monsters/skeleton.mdl"));
+		SetBlacklist(nullptr, 0);
+	}
 
 	// how the head goes
 	int level = 0;

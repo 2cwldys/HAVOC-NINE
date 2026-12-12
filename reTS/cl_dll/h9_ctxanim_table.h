@@ -42,5 +42,24 @@ static const Kind kKinds[H9CA_COUNT] = {
 		{150, 70, 225}, 3.0f, 5.5f, true,
 		"h9/ctx/wrist_up.wav", "h9/ctx/wrist_down.wav", 0.4f, 0.25f, 2.5f,
 	},
+	{
+		// the key J's grenade: the left hand comes up at the left with the grenade in the fist, the palm to the front as it leaves, and
+		// goes down; the weapon stays raised, only swaying a little. The player's own view only (h9_quickthrow.cpp), so the player pose
+		// is the wrist's and never shown; no light, no sound (the pin is the server's)
+		"throw", 0.16f, 0.24f,
+		{
+			{15.0f, 7.5f, -4.5f}, {0.55f, -0.20f, 0.80f}, {-0.85f, 0.25f, 0.30f}, 10.0f, {72, 98, 62},
+			{{0.75f, -0.45f, -0.45f}, {0.45f, 0.35f, -0.85f}, {0.10f, 0.90f, -0.45f}},
+			{4, 11, -26}, {8, 12, -24},
+			{-0.3f, -0.4f, -0.9f}, 3, -3,
+		},
+		{
+			{0.50f, -0.34f, -0.05f}, {0.10f, 0.80f, -0.60f}, 14, {62, 78, 50}, 245,
+			{{0.75f, -0.45f, -0.45f}, {0.45f, 0.35f, -0.85f}, {0.10f, 0.90f, -0.45f}},
+			16, 6,
+		},
+		{0, 0, 0}, 0.0f, 0.0f, false,
+		nullptr, nullptr, 0.0f, 0.0f, 1.0f,
+	},
 };
 } // namespace h9ca

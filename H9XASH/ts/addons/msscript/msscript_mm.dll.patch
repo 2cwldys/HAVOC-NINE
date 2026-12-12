@@ -437,3 +437,26 @@ History
     stood past 150 and the window closed at once ("you moved away").
 
     msscript_mm.dll MD5 : fdc00b7a132e9f8d0b06af26f7d269a0
+
+47. The grenade key on every map, the grenade carried first, TS's own grenade on roleplay maps (owner 2026-12-11, grenade parity)
+
+    plugin\abilities.cpp: asks the game for its quick throw (reTS H9QuickThrow_GetInterface, mp.dll item 64). ms_ability grenade
+    throws a TS grenade the player carries in his weapon slots first (ThrowCarried, one used up, the inventory untouched); only when
+    he carries none an "M61 Grenade" of the Apollo RP inventory, or a class's own grenade, as before. On a roleplay map that grenade
+    is TS's own (ThrowTS: CM61Grenade, 3 s fuse, TS's blast and damage, players and monsters), as the item handed by the inventory
+    and thrown by hand; on an adventure map it stays the adventure's (2 s fuse, 140 Thermal within 256 units, monsters only), now
+    shown by the game (Show: his model's and his view's throw) and leaving from his hand. On any other map (TS, match) the command
+    is left to the game. Refusals: "You cannot throw now." in place of "Too many grenades in the air". With an older game library
+    all is as before.
+
+    msscript_mm.dll MD5 : 14997a5669445315e18be7f4bb0f5c74
+
+48. Every grenade TS's own, enemies only, our monsters by the adventure's damage (owner 2026-12-12, after item 47)
+
+    plugin\abilities.cpp: with the game's quick throw (version 2) every throw of ours is TS's own grenade (ThrowTS), on adventure
+    maps too: the inventory's and the class's. Its hooks (SetGrenadeHooks, asked at the map's start): when any TS grenade goes off,
+    by hand or by the key, on an adventure or a roleplay map alone (GrenadeMap; survival maps keep TS's blast), our monsters take the adventure grenade's damage (GrenadeBlast: 140 Thermal within 64 units, none past
+    256, the super charged) and TS's blast leaves them alone (GrenadeOwns); players are the game's affair, enemies only (H9QT_BLAST_ENEMIESONLY). Our own
+    grenade stays for a game library without the quick throw.
+
+    msscript_mm.dll MD5 : 9fab289482912b07657bf4acb70a9244

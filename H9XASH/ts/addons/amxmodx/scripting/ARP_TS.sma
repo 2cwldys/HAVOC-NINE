@@ -811,19 +811,11 @@ GiveWeapon(id)
 	
 	new Item = g_GunStats[g_Cell[id]][ITEMID],bool:Adventure = TeamAdventure()
 
-	// H9: on an adventure map a grenade is thrown as the grenade key throws it; on a roleplay map it is TS's own, held in the hand
+	// H9: the grenade is TS's own, put into his weapon slots and thrown by hand, on an adventure map as on a roleplay map (the key J throws
+	// one he carries first: msscript abilities.cpp, reTS h9_quickthrow.cpp); it is never adventure gear
 	if(Adventure && g_Cell[id] == 24)
 	{
-		new Text[160],Cmd[64]
-		formatex(Cmd,63,"msscript_gear_throw %d",id)
-		if(GearAsk(Text,159,Cmd) && Text[0] == '0')
-			return
-
-		if(!Text[0] || !Text[1])
-			copy(Text,159,"1 You cannot use that now.")
-
-		GunBack(id,Item)
-		ARP_ClientPrint(id,"%s",Text[2])
+		ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 		return
 	}
 

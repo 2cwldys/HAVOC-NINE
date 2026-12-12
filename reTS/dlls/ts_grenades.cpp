@@ -22,6 +22,7 @@
 #include "ts_gamerules.h"       // DoSpectacularNess
 #include "game.h"               // g_flWeaponCheat (sv_cheats as the map started)
 #include "ts_worldgun.h"         // CTSWorldGun (a blast throws dropped guns)
+#include "h9_quickthrow.h"       // H9: who a thrown M61's blast spares (H9Grenade_*)
 
 //============================================================================
 // CTSPhysicObject (@0x7ba54) — slow-motion-aware physics base for CTSGrenade + CTSWorldGun.
@@ -253,7 +254,8 @@ void TSExplosion(Vector &origin, entvars_t *pevInflictor, entvars_t *pevAttacker
 		if (pEntity->pev == pevInflictor)
 			continue;
 
-		if (pEntity->pev->takedamage != DAMAGE_NO && pEntity->pev->deadflag != DEAD_DEAD)
+		// H9: a thrown M61's blast spares the thrower, his team and his squad, and leaves a plugin's creatures to the plugin (h9_quickthrow.cpp)
+		if (pEntity->pev->takedamage != DAMAGE_NO && pEntity->pev->deadflag != DEAD_DEAD && !H9Grenade_Spares(pEntity, pevInflictor))
 		{
 			if (pEntity->IsAlive() && pEntity->IsPlayer())
 				UTIL_ScreenFade(pEntity, Vector(222, 227, 189), 0.1f, 0.05f, 75, 0); // @0x6d25c
@@ -454,8 +456,10 @@ void CM61Grenade::WaitThink()
 			// @0x6cb5d: a copy of the origin; 110 damage (and shake), DMG_BLAST | DMG_NEVERGIB, full
 			// out to 300 units, nothing past 1024
 			Vector vecOrigin = pev->origin;
+			H9Grenade_BlastBegin(this, vecOrigin + Vector(0, 0, 1)); // H9: who it spares, a plugin's creatures' own damage
 			TSExplosion(vecOrigin, pev, pev->owner ? VARS(pev->owner) : NULL, 110.0f, DMG_BLAST | DMG_NEVERGIB,
 				300.0f, 1024.0f);
+			H9Grenade_BlastEnd();
 		}
 		RemoveEntityFromSlowedArray(this); // WaitThink__11CM61Grenade @0x6cb9f — scrub the packed slowed array before removal
 		UTIL_Remove(this);

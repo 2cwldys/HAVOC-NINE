@@ -28,28 +28,96 @@ namespace h9gore
 {
 const int MAXBONES = 128;
 
-// A creature whose model never lies as a ragdoll (the owner, 12-11: humanoid monsters that are not bosses): a boss (a model file with
-// "boss" in its name, the Cyclopus, the Insane Cancer), and the models whose skeleton the ragdoll does not hold well (ragdoll_test
-// models: the Gargantua, the Fire Reavers, the K-Children, the skeleton). path: the model's path, as the engine has it. The game's
-// ragdolls and the server's taking of shots on bodies both ask it
-inline bool NoRagdoll(const char* path)
+// The ragdolls' blacklist: every creature whose skeleton the ragdoll can be built on lies as a ragdoll when it dies, but those whose
+// model is on this list (the owner, 12-11). The list is the game folder's ragdoll_blacklist.txt, a model's file name a line (without
+// its folder or ".mdl"; any case), what follows ';' a comment. The server reads it at every map start (h9_gore.cpp, H9Gore_MapStart),
+// every game at every map it joins (h9_ragdoll.cpp, H9Ragdoll_VidInit), so both take shots on a body as the body is drawn. Without the
+// file the names in BLACKLIST_BUILT_IN hold
+const int BLACKLIST_MOST = 256;
+static const char* const BLACKLIST_BUILT_IN[] = {"boss_mech", "boss_tubequeen", "cyclopus", "insanecancer", "garg", "firereaver", "firereaver2",
+	"k_childre", "k_childre_black", "skeleton"};
+
+struct Blacklist
 {
-	if (path == nullptr)
-		return true;
+	char name[BLACKLIST_MOST][32];
+	int n;
+	bool set;
+};
+
+inline Blacklist& TheBlacklist()
+{
+	static Blacklist s_list;
+	return s_list;
+}
+
+// a model's file name, lower case, without folder and extension
+inline void ModelName(const char* path, char* name, int size)
+{
 	const char* base = path;
 	for (const char* p = path; *p != 0; p++)
 		if (*p == '/' || *p == '\\')
 			base = p + 1;
-	char name[64];
 	int n = 0;
-	for (; base[n] != 0 && base[n] != '.' && n < (int)sizeof(name) - 1; n++)
+	for (; base[n] != 0 && base[n] != '.' && n < size - 1; n++)
 		name[n] = (char)(base[n] >= 'A' && base[n] <= 'Z' ? base[n] + 32 : base[n]);
 	name[n] = 0;
-	static const char* const none[] = {"cyclopus", "insanecancer", "garg", "firereaver", "firereaver2", "k_childre", "k_childre_black", "skeleton"};
-	for (const char* x : none)
-		if (strcmp(name, x) == 0)
+}
+
+// The list from the file's text (nullptr: no file, the names built in)
+inline void SetBlacklist(const char* text, int length)
+{
+	Blacklist& l = TheBlacklist();
+	l.n = 0;
+	l.set = true;
+	if (text == nullptr)
+	{
+		for (const char* x : BLACKLIST_BUILT_IN)
+			ModelName(x, l.name[l.n++], 32);
+		return;
+	}
+	for (int i = 0; i < length && l.n < BLACKLIST_MOST;)
+	{
+		int end = i;
+		while (end < length && text[end] != '\n' && text[end] != '\r')
+			end++;
+		int a = i, b = end;
+		for (int k = i; k < end; k++)
+			if (text[k] == ';')
+			{
+				b = k;
+				break;
+			}
+		while (a < b && (text[a] == ' ' || text[a] == '\t'))
+			a++;
+		while (b > a && (text[b - 1] == ' ' || text[b - 1] == '\t'))
+			b--;
+		if (b > a && b - a < 64)
+		{
+			char line[64];
+			memcpy(line, text + a, b - a);
+			line[b - a] = 0;
+			ModelName(line, l.name[l.n], 32);
+			if (l.name[l.n][0] != 0)
+				l.n++;
+		}
+		i = end + 1;
+	}
+}
+
+// Whether a creature of this model lies as a ragdoll no matter its skeleton. path: the model's path, as the engine has it
+inline bool NoRagdoll(const char* path)
+{
+	if (path == nullptr)
+		return true;
+	if (!TheBlacklist().set)
+		SetBlacklist(nullptr, 0);
+	char name[32];
+	ModelName(path, name, sizeof(name));
+	const Blacklist& l = TheBlacklist();
+	for (int i = 0; i < l.n; i++)
+		if (strcmp(name, l.name[i]) == 0)
 			return true;
-	return strstr(name, "boss") != nullptr;
+	return false;
 }
 
 enum Part

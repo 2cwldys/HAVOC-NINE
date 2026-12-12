@@ -904,6 +904,29 @@
      config.cfg, userconfig.cfg or autoexec.cfg uses, and never changes a key
      the player bound (cl_ms_abilitybinds). In the Controls menu, under
      ADVENTURE.
+     ms_ability grenade (key J) is a quick throw on EVERY map: the grenade
+     leaves your left hand while your weapon stays raised and ready in
+     your right (its clip, rounds and attachments as they were; one throw
+     every 0.6 s at most). A TS grenade you carry in your weapon slots goes first, one
+     of them used up. When you carry none: on adventure and roleplay maps
+     one "M61 Grenade" of the Apollo RP inventory (12 s between such
+     throws), or a class's own grenade on an adventure map; on TS and match
+     maps "You carry no grenade." Using an "M61 Grenade" in the inventory
+     puts TS's grenade into your weapon slots, on adventure maps as on
+     roleplay maps. Every grenade is TS's own, thrown by hand or by J (its
+     3 s fuse and blast). On roleplay and adventure maps it hurts enemies
+     only (h9_grenade_enemiesonly): never you, a player of your team
+     (Apollo RP's job teams and player-made factions) or of your squad
+     (ARP_H9Tags); monsters there take the adventure grenade's damage
+     from it (fire, 140 within 64 units, none past 256). On TS and match
+     maps it is TS's grenade as ever (friendly fire as the server says,
+     the thrower hurt too). Your model
+     plays TS's throw; in your view your left arm comes up with the
+     grenade and tosses it, as the wrist comes up for an Apollo RP window
+     (cl_h9_quickthrow_view). reTS dlls\h9_quickthrow.cpp.
+     New players have J in the stock config; H9's client.dll gives J once
+     to a player who has no key for it and no config binding J
+     (cl_h9_freekeys 4).
 
  ts_character   (also ms_character; /character or !character in chat)
      Player command on an adventure (adv_) map, msscript
@@ -4953,6 +4976,28 @@
                                  config binds i). The cursor is the player's
                                  until the window is closed: its X, ESC, or
                                  this key again
+ h9_grenade_enemiesonly 0|1      server: on roleplay and adventure maps
+                                 (msscript's), TS's grenade, thrown by hand
+                                 or by the key J, hurts enemies only (1,
+                                 default): never the thrower, a player of his
+                                 team (Apollo RP's job teams and player-made
+                                 factions) or of his squad (ARP_H9Tags'
+                                 groups). 0: TS's own blast there too,
+                                 everyone in reach as friendly fire says, the
+                                 thrower too. TS and match maps always have
+                                 TS's own. reTS
+ cl_h9_quickthrow_view 0|1       the key J's quick throw (ms_ability grenade)
+                                 in your view (1): your left arm comes up
+                                 with the grenade and tosses it beside your
+                                 raised weapon (the wrist's mechanism,
+                                 docs\CONTEXT_ANIMATIONS.txt). 0: no arm;
+                                 others see your model throw either way.
+                                 Saved. H9's client.dll
+ cl_h9_freekeys N                which newer commands have been given their
+                                 key where it was free: 1 ts_stats (P), 2
+                                 arp_storegun (O), 4 ms_ability grenade (J,
+                                 on any map). 0 gives them again; a key the
+                                 player bound is never changed. Saved
  cl_ms_abilitybinds 0|1          1 once H9's client.dll has given the ability
                                  keys their defaults (J, L, N for ms_ability
                                  grenade, class, super) where no config uses

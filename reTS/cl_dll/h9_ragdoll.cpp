@@ -22,8 +22,9 @@
  *	               death pose. A body that was not seen dying starts one when it is first drawn, if the death was less than FRESH ago.
  *	  a creature   (msscript's monsters and NPCs, anything drawn by StudioDrawModel) starts one when it is drawn in a death sequence
  *	               (or one that lies dead: "dead" in its name), or within CREATURE_WAITS of a killing blow the H9Gore message tells of,
- *	               and only on a skeleton of human shape (h9gore::BuildSkel finds its pelvis, neck, arms and legs) that is no boss's
- *	               and not one h9gore::NoRagdoll names (the owner, 12-11); the others keep their animation. Its ragdoll stays while its entity does, in the packets or out of them, and ends when the creature
+ *	               and only on a skeleton of human shape (h9gore::BuildSkel finds its pelvis, neck, arms and legs) whose model is not
+ *	               on the ragdolls' blacklist (the game folder's ragdoll_blacklist.txt, h9gore::NoRagdoll); the others keep their
+ *	               animation. Its ragdoll stays while its entity does, in the packets or out of them, and ends when the creature
  *	               plays another sequence that is no death's (one that feigned death gets up again: the Revenant).
  *	  tells        a body that has come to rest is told to the server once (the command h9rp, when the server's physics key h9rp
  *	               says it takes it): its points against its entity's origin. The server then takes this player's shots, blades and
@@ -533,6 +534,12 @@ void H9Ragdoll_Init()
 
 void H9Ragdoll_VidInit()
 {
+	// the ragdolls' blacklist, as the server reads it at its map start
+	int length = 0;
+	char* text = (char*)gEngfuncs.COM_LoadFile((char*)"ragdoll_blacklist.txt", 5, &length);
+	h9gore::SetBlacklist(text, text != nullptr ? length : 0);
+	if (text != nullptr)
+		gEngfuncs.COM_FreeFile(text);
 	s_rigs.clear();
 	memset(s_dolls, 0, sizeof(s_dolls));
 	memset(s_trails, 0, sizeof(s_trails));
@@ -742,7 +749,7 @@ void H9Ragdoll_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[
 	if (player == 0 && Find(ent->index, K_CREATURE) == nullptr &&
 		(!s_allowed || h9gore::NoRagdoll(model != nullptr ? model->name : nullptr) ||
 			(BlowFor(ent->index, now, CREATURE_WAITS) == nullptr && !Dying(hdr, ent->curstate.sequence))))
-		return; // and never a boss, nor a model whose skeleton the ragdoll does not hold well (h9gore::NoRagdoll)
+		return; // and never one whose model is on the ragdolls' blacklist (h9gore::NoRagdoll, ragdoll_blacklist.txt)
 	if (hdr->numbones <= 0 || hdr->numbones > MAXSTUDIOBONES)
 		return;
 	const Rigged* rig = RigOf(model, hdr);

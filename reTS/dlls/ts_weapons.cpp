@@ -53,6 +53,7 @@ void PrecacheAllTSWeapons()
 	PRECACHE_SOUND("debris/ric3.wav");
 	PRECACHE_SOUND("debris/ric4.wav");
 	PRECACHE_SOUND("debris/ric5.wav");
+	PRECACHE_SOUND("weapons/gr_pull.wav"); // H9: the quick throw's pin, heard by those near (h9_quickthrow.cpp)
 	// the dynamic deathmatch powerup spawner (CTSGameRules::PutPowerUp) creates ts_powerup at
 	// runtime — precache its model here so a DM map with no ts_powerup placements doesn't
 	// PRECACHE_MODEL after spawn (Host_Error, seen on ts_dust2).

@@ -57,15 +57,28 @@ What starts one
                        and two legs found by h9gore::BuildSkel). The adventure's humans,
                        soldiers, zombies and mutants of human shape do; Mars machines, the
                        Spider Mech, the Crawler Drone and creatures with no such skeleton keep
-                       their death animations. No boss does, and none of the models whose
-                       skeleton the ragdoll does not hold well (the owner, 12-11: humanoid
-                       monsters that are not bosses): h9gore::NoRagdoll (dlls/h9_gore_parts.h)
-                       leaves out a model file with "boss" in its name (boss_mech, the Tube
-                       Queen) and cyclopus, insanecancer, garg, firereaver, firereaver2,
-                       k_childre, k_childre_black and skeleton. The server takes shots on
-                       their bodies by their death poses, as before. A monster that a map
-                       makes a boss (info_ms_boss) with an ordinary model is not known to the
-                       game as one, and still gets a ragdoll. Its ragdoll stays on its own entity while the
+                       their death animations. Every other one does, bosses too, unless its
+                       model is on the blacklist (below).
+
+
+The blacklist
+-------------
+
+ts\ragdoll_blacklist.txt (the owner, 12-11: "make them all ragdoll, except for the ones we keep in a
+list") names the monsters' models that never lie as ragdolls: one a line, the model's file name
+without its folder and ".mdl", in any case; what follows a semicolon is a comment. The server reads
+it at every map start (dlls/h9_gore.cpp, H9Gore_MapStart) and every game when it joins a map
+(cl_dll/h9_ragdoll.cpp, H9Ragdoll_VidInit), so both agree: a creature on it keeps its death
+animation, and the server takes shots on its body by its death pose. Without the file the same names
+hold, built into both DLLs (h9gore::BLACKLIST_BUILT_IN in dlls/h9_gore_parts.h).
+
+It ships with the bosses (boss_mech, boss_tubequeen, cyclopus, insanecancer) and the six whose
+skeleton the ragdoll does not hold well (ragdoll_test models: garg, firereaver, firereaver2,
+k_childre, k_childre_black, skeleton). To leave another model out: add its name on a line of its
+own with a comment why, in TSM\xash3d-h9-patches\overlay\ts\ragdoll_blacklist.txt (xash.bat copies
+it into H9XASH\ts, from where it ships), or in a server's and its players' ts folder by hand; it
+holds from the next map. A server and a game with different lists disagree only on those models.
+Players and bots are never on it. Its ragdoll stays on its own entity while the
                        entity is there (also while it is out of sight and out of the packets,
                        up to 30 seconds), and keeps its last pose while the body fades.
 

@@ -2078,3 +2078,33 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
    players and bots as before. Tests: ragdoll_test 4581 checks, 0 failed. Not seen in a game.
 
     client.dll MD5 : 297df5a9225ca08e5ba8de678889a3af
+
+132. Every monster of human shape lies as a ragdoll but those on ts\ragdoll_blacklist.txt (owner 2026-12-11, after item 131)
+   cl_dll/h9_ragdoll.cpp: H9Ragdoll_VidInit reads the game folder's ragdoll_blacklist.txt (COM_LoadFile) into h9gore::SetBlacklist,
+   as the server does at its map start; a creature whose model is on it starts no ragdoll. The file ships from
+   xash3d-h9-patches\overlay\ts. Players and bots as before. Tests: ragdoll_test 4581 checks, 0 failed. Not seen in a game.
+
+    client.dll MD5 : 7cff1ca430b97532d162f2e701776e59
+
+133. The quick throw's view (owner 2026-12-11, grenade parity; with mp.dll item 64)
+   cl_dll/h9_quickthrow.cpp, .h (new): H9QThrow (sent only to a game that says _h9qt 1, a userinfo cvar it registers) makes the view
+   model TS's M61 for its throw (v_m61.mdl sequence 3, 0.4 s; view.cpp V_CalcNormalRefdef calls H9QuickThrow_View), then plays the
+   draw sequence of the weapon in the hands; the weapon's own view anims meanwhile (HUD_SendWeaponAnim, ev_ts.cpp TS_EvWeaponAnim)
+   wait and the last one asked for is played in place of the draw. The weapon's clip, rounds, mode and attachments are the
+   server's and never change. cl_h9_quickthrow_view 0 (saved, default 1): no throw in the view. Ends at once on a death, spectating
+   or no view model (a scope). The key: once on any map, a second into play, J is bound to ms_ability grenade when that command has
+   no key and no config.cfg, userconfig.cfg or autoexec.cfg binds J (MSKeys_GiveFree); bit 4 of cl_h9_freekeys remembers it, as
+   ms/objpanel.cpp's key list does on adventure and roleplay maps. Not seen in a game.
+
+    client.dll MD5 : c63d2f15b91b26420be6ccf0664cf227
+
+134. The quick throw in first person: the weapon stays raised, the left arm tosses the grenade (owner 2026-12-12, after item 133)
+   In place of item 133's view model swap and draw: H9QThrow starts the left arm of the contextual animations (the wrist's mechanism,
+   cl_dll/h9_ctxanim.cpp) with a new row, H9CA_THROW "throw" (common/h9_ctxanim_kinds.h, cl_dll/h9_ctxanim_table.h): the hand comes up
+   at the left of the view with the grenade in the fist (0.16 s), stays 0.3 s from the start, goes down (0.24 s); the weapon only
+   sways a little. Mine() takes it before the server's key (every map, nothing sent to the server); it is never drawn on a player
+   model (the others see the TS throw). cl_h9_quickthrow_view 0 leaves it out (cl_h9_wrist does not). The view model is no longer
+   swapped and the weapon's anims no longer wait (com_weapons.cpp and ev_ts.cpp back as before). Tests: ctxanim_test view, 380
+   models, 372 with a hand to raise, 0 failures. Not seen in a game.
+
+    client.dll MD5 : be349d8eb8b2308663f68c98592711f3
