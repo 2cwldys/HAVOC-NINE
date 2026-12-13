@@ -73,6 +73,9 @@ Main menu music
          stops the playing track before it opens a new one. TS has no
          media/gamestartup, so the menu went silent. mainui-h9-gamestartup.patch
          asks for it only when the game has one.
+         A game's music stopped under the ESC menu and the console.
+         engine-h9-gamemusic.patch plays it on; the menu's own track plays only
+         while no game is joined, and starts again after one.
 
 Sounds
   Steam  Entity sounds go out unreliably. The reliable part of a packet is read

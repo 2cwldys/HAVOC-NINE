@@ -42,6 +42,7 @@ engine-h9-cursor.patch (HAVOC 9's mouse cursor in menus and windows, h9_cursor; 
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor and -update.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update and -follow.patch (PATCH_CHANGELOG.md)
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow and -gamemusic.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -7617,6 +7618,110 @@ Commits on h9 since upstream that touch these paths, oldest first:
 In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 44481d86e1b33a6d813a6cf45be48d056c1f15afc70260630e9e6b37526356f4, the diff below.
+
+Generated Sat 12/12/2026 22:35:19.00, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++	// is the menu's: the key destination then is the movie's, and the music would stay paused once the menu shows
++	s_bgTrack.source = ( cls.state == ca_cinematic ) ? key_menu : cls.key_dest;
+ 	if( !s_musicvolume.value || cl.paused || snd.stream_paused )
++	// pause music by source type. H9: the console opened over the menu is still the menu, so the
++	// menu's music plays on under it, on a background map too
+ 	if( !cl.background )
+ 		if( s_bgTrack.source == key_game && cls.key_dest == key_menu ) return;
++		if( s_bgTrack.source == key_menu && cls.key_dest != key_menu && cls.key_dest != key_console ) return;
+-		return;
+Diff sha256 597d49698dbbd536421b0f667f1407fca9f6736ea7a0ee8f65e0b2c18aad488a, the diff below.
 
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
@@ -19901,38 +20006,64 @@ index 2cd7030b..0be3c374 100644
  
  	if((int)(endtime - snd.soundtime) > samps )
 diff --git a/engine/client/sound/s_stream.c b/engine/client/sound/s_stream.c
-index e74a4d26..f352ff50 100644
+index e74a4d26..ac14789b 100644
 --- a/engine/client/sound/s_stream.c
 +++ b/engine/client/sound/s_stream.c
-@@ -121,7 +121,9 @@ void S_StartBackgroundTrack( const char *introTrack, const char *mainTrack, int
+@@ -88,6 +88,19 @@ float S_GetMusicVolume( void )
+ 	return s_musicvolume.value * scale;
+ }
+ 
++/*
++=================
++S_MusicInGame
++
++H9: whose music this is goes by whether a game is joined, not by what is on the screen: ESC, the console and the chat
++line are all opened over a running game. A background map is the main menu's
++=================
++*/
++static qboolean S_MusicInGame( void )
++{
++	return cls.state >= ca_connected && cls.state != ca_cinematic && !cl.background;
++}
++
+ /*
+ =================
+ S_StartBackgroundTrack
+@@ -121,7 +134,9 @@ void S_StartBackgroundTrack( const char *introTrack, const char *mainTrack, int
  
  	Q_strncpy( s_bgTrack.current, introTrack, sizeof( s_bgTrack.current ));
  	memset( &musicfade, 0, sizeof( musicfade )); // clear any soundfade
 -	s_bgTrack.source = cls.key_dest;
 +	// H9: a track a config starts while a startup video plays (userconfig.cfg's menu music, a few frames after the intro starts)
-+	// is the menu's: the key destination then is the movie's, and the music would stay paused once the menu shows
-+	s_bgTrack.source = ( cls.state == ca_cinematic ) ? key_menu : cls.key_dest;
++	// is the menu's too: no game is joined then
++	s_bgTrack.source = S_MusicInGame() ? key_game : key_menu;
  
  	if( position != 0 )
  	{
-@@ -233,14 +235,13 @@ void S_StreamBackgroundTrack( void )
- 	if( !s_musicvolume.value || cl.paused || snd.stream_paused )
+@@ -230,16 +245,15 @@ void S_StreamBackgroundTrack( void )
+ 	}
+ 
+ 	// don't bother playing anything if musicvolume is 0
+-	if( !s_musicvolume.value || cl.paused || snd.stream_paused )
++	if( !s_musicvolume.value || snd.stream_paused )
  		return;
  
-+	// pause music by source type. H9: the console opened over the menu is still the menu, so the
-+	// menu's music plays on under it, on a background map too
- 	if( !cl.background )
- 	{
+-	if( !cl.background )
+-	{
 -		// pause music by source type
- 		if( s_bgTrack.source == key_game && cls.key_dest == key_menu ) return;
+-		if( s_bgTrack.source == key_game && cls.key_dest == key_menu ) return;
 -		if( s_bgTrack.source == key_menu && cls.key_dest != key_menu ) return;
-+		if( s_bgTrack.source == key_menu && cls.key_dest != key_menu && cls.key_dest != key_console ) return;
- 	}
+-	}
 -	else if( cls.key_dest == key_console )
--		return;
++	// H9: a paused game is silent, but not when ESC or the console is what paused it
++	if( cl.paused && cls.key_dest == key_game )
++		return;
++
++	// H9: a game's music plays on under ESC and the console; the main menu's plays only while no game is joined
++	if( s_bgTrack.source == key_menu && S_MusicInGame( ))
+ 		return;
  
  	rawchan_t *ch = S_FindRawChannel( S_RAW_SOUND_BACKGROUNDTRACK, true );
- 
 diff --git a/engine/client/soundlib/snd_http.c b/engine/client/soundlib/snd_http.c
 new file mode 100644
 index 00000000..c1e125b6

@@ -129,6 +129,7 @@ about the first kind:
 | 80 | `engine-h9-subbspkeep.patch` | `engine/common/model.c` (`Mod_PurgeStudioCache`) | at a new map only the last map's own `*N` are freed; a sub-BSP's `maps/x.bsp*N` stay with their BSP, which the next map keeps without reading it again, and are freed as unused with it otherwise. Ships kept from the last map had empty submodels (no textures). After #79 |
 | 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
 | 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
+| 83 | `engine-h9-gamemusic.patch` | `engine/client/sound/s_stream.c` (`S_MusicInGame`, `S_StartBackgroundTrack`, `S_StreamBackgroundTrack`) | a game's music plays on under ESC and the console, and the main menu's plays only while no game is joined: whose track it is goes by the connection, not by the screen that is open. After #82 and engine-h9-consolemusic, which it replaces
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2933,3 +2934,17 @@ ts\menu_music.txt and writes to ts\menu_music_resolved.cfg (`mp3 loop sound/musi
 So after a game the menu stayed silent (the owner's report, 12-12). `BaseMenu.cpp` UI_UpdateMenu: when there is no start-up track,
 the same moment now runs `exec menu_music_resolved.cfg` when that file exists. Verified: the section regenerated (regen_section.py)
 and reverses cleanly (git apply -R --check --include). Not seen in a game.
+
+### 2026-12-12 -- engine-h9-gamemusic.patch (new)
+
+The ambient music of a game stopped whenever ESC or the console was open (the owner's report): a track was marked the game's or the
+menu's by the key destination as it started, and was silent while the other kind of screen was up. `engine/client/sound/s_stream.c`:
+S_MusicInGame() is true while a server is joined (cls.state from ca_connected, no startup video, no background map); a track started
+then is the game's and plays whatever screen is open; one started otherwise is the menu's and is silent while a game is joined. A
+paused game (cl.paused) is silent only on the game screen, so ESC in a game that pauses does not stop its music. The menu's track
+after a game is started by the menu as before (mainui-h9-cursor.patch).
+Verified in a listen server on ts_awaken, with a log line each second (not in the shipped DLL): the game's track plays in the game,
+under the ESC menu and under the console; leaving from the ESC menu runs menu_music_resolved.cfg and its track plays. The rest of the
+engine was built from the chain as shipped, whose source matches xash.dll.patch line for line.
+It changes lines engine-h9-consolemusic.patch and engine-h9-intro.patch added: a tree already patched by hand or by an earlier build
+is built with H9_SKIP_PATCH_VERIFY=1, a fresh one without.
