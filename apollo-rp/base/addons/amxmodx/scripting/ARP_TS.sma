@@ -193,8 +193,12 @@ new Handle:g_SqlHandle
 
 new g_WeaponTable[] = "arp_weapons"
 
+// H9: what a box of ammunition sounds like as it is loaded, the game's own sound of one picked up or bought
+new const g_AmmoSound[] = "items/9mmclip1.wav"
+
 public plugin_precache()
 {
+	precache_sound(g_AmmoSound)
 	arpvgui_precache()
 }
 
@@ -906,13 +910,18 @@ public _Ammo(id,ItemId)
 	{
 		if(Text[0] != '0')
 			GunBack(id,ItemId)
+		else
+			emit_sound(id,CHAN_ITEM,g_AmmoSound,VOL_NORM,ATTN_NORM,0,PITCH_NORM)
 
 		return Text[1] ? ARP_ClientPrint(id,"%s",Text[2]) : PLUGIN_HANDLED
 	}
 
 	new Dummy,Wpn = ts_getuserwpn(id,Dummy,Dummy,Dummy,Dummy)
 	if(Mode == g_AmmoTypes[Wpn] && ts_setuserammo(id,Wpn,g_WeaponAmmo[Wpn]))
+	{
+		emit_sound(id,CHAN_ITEM,g_AmmoSound,VOL_NORM,ATTN_NORM,0,PITCH_NORM)
 		return ARP_ClientPrint(id,"You loaded up on ammo.")
+	}
 
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 	return ARP_ClientPrint(id,"You are not wielding any weapon with this ammo type.")
