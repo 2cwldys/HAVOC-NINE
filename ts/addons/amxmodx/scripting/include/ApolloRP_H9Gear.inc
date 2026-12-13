@@ -1125,6 +1125,20 @@ public CmdGearWindow()
 	return gear_answer(g_Open[id] ? (g_PendOpen[id] ? 1 : 2) : 0)
 }
 
+// ARP_H9Mech (callfunc): the gear he wields and wears now, as msscript marks it. How many went into items
+public H9Inv_GearOn(id,items[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new n
+	for(new i;i < GEAR_MARKS && n < max;i++)
+		if(g_GearMarkKind[id][i] > 0)
+			items[n++] = g_GearMarkKind[id][i]
+
+	return n
+}
+
 public CmdGearMarks()
 {
 	new id = gear_player()

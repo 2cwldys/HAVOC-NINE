@@ -136,11 +136,14 @@
 #define MX_M60         32
 #define MX_ROCKET      41
 #define MX_FLAG        29            // TS's briefcase: never put away
+#define MX_LEAP_UP     250.0         // units a second upward as he leaves the ground that are a superjump (400), not a plain jump (237)
+#define MX_RUN_MAX     330.0         // TS's own fastest run: msscript raises sv_maxspeed past it for its classes
 #define MX_STUNT_MASK  0x10c10       // TS's own "is stunting" bits in pev iuser4 (reTS player.cpp)
 #define MX_LAND_Z      -300.0
 #define MX_LAND_Z_FULL -900.0
 #define MX_KEEP        24            // weapons this plugin holds for one pilot
 #define MX_STOW        24
+#define MX_GEAR        10            // what a character can have equipped at a time (include\ApolloRP_H9Gear.inc, GEAR_MARKS)
 #define MX_REP_MOVE    32.0          // how far the repairer may move from where he stood
 
 #define KIND_FREE      0
@@ -202,6 +205,9 @@ new const g_PowerOff[][STEP] =
 new const g_RepSnd[][] = {"buttons/spark1.wav","buttons/spark3.wav","buttons/spark4.wav","buttons/spark5.wav","buttons/spark6.wav","items/9mmclip1.wav","buttons/lever1.wav","debris/metal2.wav","debris/metal4.wav"}
 #define SND_HAMMER "ambience/hammer.wav"
 new bool:g_RepOk[sizeof g_RepSnd]
+// loading ammunition: the first as it begins, the last as it is done, the rest in between; from the mech, so everybody near hears them
+new const g_LoadSnd[][] = {"weapons/m60/open.wav","weapons/m60/ammo_belt.wav","items/9mmclip1.wav","buttons/lever1.wav","weapons/m60/close.wav"}
+new bool:g_LoadOk[sizeof g_LoadSnd]
 new bool:g_SndHammer
 
 new bool:g_OnOk[sizeof g_PowerOn]
@@ -220,6 +226,7 @@ new p_Bay
 new p_Reach
 new p_Repair
 new p_RepairTime
+new p_AmmoTime
 new p_Sounds
 new p_ModelMsr
 new p_ModelIns
@@ -265,6 +272,8 @@ new g_OKey[MX_MAX][36]
 new g_OName[MX_MAX][33]
 new Float:g_HurtAt[MX_MAX]
 new g_RepBy[MX_MAX]                          // the player repairing it, 0 none
+new bool:g_RepLoad[MX_MAX]                   // it is no repair: he loads ammunition into it, under the same bar and the same rules (arp_h9_mech_ammo_time)
+new Float:g_LoadAt[MX_MAX]                   // when the next sound of the loading is heard
 new Float:g_RepFrom[MX_MAX][3]               // where he stood as he began
 new Float:g_RepStart[MX_MAX]
 new Float:g_RepEnd[MX_MAX]
@@ -293,6 +302,8 @@ new g_Stowed[MAX_PLAYERS + 1][MX_STOW]       // the items his weapons became
 new g_StowN[MAX_PLAYERS + 1]
 new g_Kept[MAX_PLAYERS + 1][MX_KEEP][TSWS_SIZE + 1]   // the weapons this plugin holds for him: the weapon, then its state
 new g_KeptN[MAX_PLAYERS + 1]
+new g_GearOn[MAX_PLAYERS + 1][MX_GEAR]           // the adventure's gear he wielded and wore as he climbed in, equipped again as he climbs out: the one in his hands first
+new g_GearOnN[MAX_PLAYERS + 1]
 new bool:g_Bound[MAX_PLAYERS + 1]            // msscript has his gear out of his hands
 new g_Debt[MAX_PLAYERS + 1]                  // rockets the launcher was given beyond what the mech had
 new bool:g_GotRocket[MAX_PLAYERS + 1]        // the launcher was given to him with this mech
@@ -320,6 +331,7 @@ new Array:g_RjUntil                          // and until when he is put back in
 new g_SprFlash,g_SprSmoke,g_SprDust,g_SprBillow,g_SprBoom,g_MdlGibs,g_SprSpark
 new bool:g_SndThrust,bool:g_SndLeap,bool:g_SndLand,bool:g_SndLand2,bool:g_SndBoom,bool:g_SndDown,bool:g_SndSteps,bool:g_SndLoop
 new bool:g_HitOk[sizeof g_HitSnd]
+new bool:g_Leap[MAX_PLAYERS + 1]              // he is on his way up in a superjump: the thruster burns as it does in a stunt
 new bool:g_WasStunt[MAX_PLAYERS + 1],bool:g_WasAir[MAX_PLAYERS + 1],bool:g_StuntAir[MAX_PLAYERS + 1],Float:g_FallZ[MAX_PLAYERS + 1],bool:g_Flip[MAX_PLAYERS + 1]
 new g_IdxM60,g_IdxMinigun
 
@@ -379,6 +391,8 @@ public plugin_precache()
 		g_HitOk[i] = mx_sound(g_HitSnd[i])
 	for(new i;i < sizeof g_RepSnd;i++)
 		g_RepOk[i] = mx_sound(g_RepSnd[i])
+	for(new i;i < sizeof g_LoadSnd;i++)
+		g_LoadOk[i] = mx_sound(g_LoadSnd[i])
 	g_SndHammer = mx_sound(SND_HAMMER)
 	for(new i;i < sizeof g_PowerOn;i++)
 		g_OnOk[i] = mx_sound(g_PowerOn[i][ST_SND])
@@ -426,6 +440,7 @@ public plugin_init()
 	p_Reach = register_cvar("arp_h9_mech_reach","120")
 	p_Repair = register_cvar("arp_h9_mech_repair_price","10000")
 	p_RepairTime = register_cvar("arp_h9_mech_repair_time","30")
+	p_AmmoTime = register_cvar("arp_h9_mech_ammo_time","30")
 	p_Sounds = register_cvar("arp_h9_mech_sounds","1")
 	p_ModelMsr = register_cvar("arp_h9_mech_model_msr","mech_msr_bot")
 	p_ModelIns = register_cvar("arp_h9_mech_model_ins","mech_ins_bot")
@@ -856,6 +871,32 @@ bool:in_squad(id,const key[])
 	callfunc_push_str(key,false)
 
 	return callfunc_end() > 0
+}
+
+// the gear he has equipped, before it goes out of his hands: the one in them first
+gear_note(id)
+{
+	g_GearOnN[id] = 0
+	if(!runs("ARP_Inventory.amxx") || callfunc_begin("H9Inv_GearOn","ARP_Inventory.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_array(g_GearOn[id],MX_GEAR,true)
+	callfunc_push_int(MX_GEAR)
+	g_GearOnN[id] = clamp(callfunc_end(),0,MX_GEAR)
+
+	new dummy,hand = ts_getuserwpn(id,dummy,dummy,dummy,dummy)
+	for(new e = 1;e < g_GearOnN[id] && hand > 0;e++)
+	{
+		if(!runs("ARP_TS.amxx") || callfunc_begin("H9_WeaponOfItem","ARP_TS.amxx") != 1)
+			return
+		callfunc_push_int(g_GearOn[id][e])
+		if(callfunc_end() != hand)
+			continue
+		new first = g_GearOn[id][0]
+		g_GearOn[id][0] = g_GearOn[id][e]
+		g_GearOn[id][e] = first
+		return
+	}
 }
 
 // msscript's gear: free 0 takes what is equipped out of his hands and lets nothing be equipped (and no weapon of his become gear); 1 lets go again
@@ -1825,7 +1866,7 @@ menu_parked(id,r)
 
 	new price = max(get_pcvar_num(p_Repair),0)
 	if(g_RepBy[r])
-		len += formatex(text[len],charsmax(text) - len,"\d2. Repair  under way^n")
+		len += formatex(text[len],charsmax(text) - len,"\d2. Repair  %s^n",g_RepLoad[r] ? "ammunition is being loaded" : "under way")
 	else if(!full)
 	{
 		len += formatex(text[len],charsmax(text) - len,"\w2. Repair - $%d  %d s^n",price,max(get_pcvar_num(p_RepairTime),0))
@@ -1846,9 +1887,11 @@ menu_parked(id,r)
 		len += formatex(text[len],charsmax(text) - len,"\d4. Load ammunition  full^n")
 	else if(have < 1)
 		len += formatex(text[len],charsmax(text) - len,"\d4. Load ammunition  no special ammo^n")
+	else if(g_RepBy[r])
+		len += formatex(text[len],charsmax(text) - len,"\d4. Load ammunition  %s^n",g_RepLoad[r] ? "under way" : "it is being repaired")
 	else
 	{
-		len += formatex(text[len],charsmax(text) - len,"\w4. Load ammunition  %d special^n",have)
+		len += formatex(text[len],charsmax(text) - len,"\w4. Load ammunition  %d special, %d s^n",have,max(get_pcvar_num(p_AmmoTime),0))
 		keys |= MENU_KEY_4
 	}
 	len += formatex(text[len],charsmax(text) - len,"\d   Ammo %d / %d rounds, %d / %d rockets^n",rounds,full_rounds(),g_Rockets[r],full_rockets())
@@ -1863,7 +1906,7 @@ menu_parked(id,r)
 special_item()
 	return ARP_ItemByKey(MX_SPECIAL)
 
-// "Load ammunition": special ammunition from his inventory, one at a time, each adding its share, until the mech is full or he has none left
+// "Load ammunition", its time over (rep_done): special ammunition from his inventory, one at a time, each adding its share, until the mech is full or he has none left
 load_ammo(id,r)
 {
 	new special = special_item()
@@ -1897,7 +1940,9 @@ load_ammo(id,r)
 	file_save()
 	ARP_SaveUser(id)
 	ARP_ClientPrint(id,"You load the mech: %d special ammunition used, +%d rounds, +%d rockets.",used,addr,addk)
-	h9vgui_notice(id,"mech.note",H9V_NOTICE_BANNER,"Ammunition loaded",3.0,0.5,150,220,150,-1.0,0.45)
+	h9vgui_notice_bar(id,"mech.repair","Ammunition loaded",1000,3.0,150,220,150,-1.0,0.3)
+	if(g_LoadOk[sizeof g_LoadSnd - 1] && g_Ent[r])
+		emit_sound(g_Ent[r],CHAN_ITEM,g_LoadSnd[sizeof g_LoadSnd - 1],0.9,ATTN_NORM,0,PITCH_NORM)
 }
 
 menu_pilot(id)
@@ -1952,7 +1997,7 @@ public MenuKey(id,key)
 		case 0: climb_in(id,r)
 		case 1: rep_start(id,r)
 		case 2: pack(id,r)
-		case 3: load_ammo(id,r)
+		case 3: rep_start(id,r,true)
 	}
 
 	return PLUGIN_HANDLED
@@ -1963,34 +2008,50 @@ public MenuKey(id,key)
 bool:can_pay(id,cost)
 	return cost <= max(ARP_GetUserWallet(id),0) + max(ARP_GetUserBank(id),0)
 
-rep_start(id,r)
+// load: ammunition is loaded instead, and what it takes is taken when it is done
+rep_start(id,r,bool:load = false)
 {
 	if(g_Repairing[id])
 	{
-		ARP_ClientPrint(id,"You are repairing a mech already.")
+		ARP_ClientPrint(id,"You are at work on a mech already.")
 		return
 	}
 	if(g_RepBy[r])
 	{
-		say_red(id,"Somebody is repairing it already.")
+		say_red(id,"Somebody is at work on it already.")
 		return
 	}
-	if(hp_full(r))
+	if(load)
+	{
+		new special = special_item()
+		if(mech_rounds(r) >= full_rounds() && g_Rockets[r] >= full_rockets())
+		{
+			say_red(id,"The mech is full of ammunition.")
+			return
+		}
+		if(special < 1 || ARP_GetUserItemNum(id,special) < 1)
+		{
+			say_red(id,"You have no special ammunition.")
+			return
+		}
+	}
+	else if(hp_full(r))
 	{
 		ARP_ClientPrint(id,"The mech is at full health.")
 		return
 	}
 
 	new cost = max(get_pcvar_num(p_Repair),0)
-	if(!can_pay(id,cost))
+	if(!load && !can_pay(id,cost))
 	{
 		ARP_ClientPrint(id,"Repairing the mech costs $%d, which you do not have.",cost)
 		say_red(id,"You cannot pay for the repair.")
 		return
 	}
 
-	new secs = clamp(get_pcvar_num(p_RepairTime),0,600)
+	new secs = clamp(get_pcvar_num(load ? p_AmmoTime : p_RepairTime),0,600)
 	g_RepBy[r] = id
+	g_RepLoad[r] = load
 	g_Repairing[id] = r + 1
 	pev(id,pev_origin,g_RepFrom[r])
 	g_RepStart[r] = get_gametime()
@@ -2001,6 +2062,16 @@ rep_start(id,r)
 	if(!secs)
 	{
 		rep_done(r)
+		return
+	}
+
+	if(load)
+	{
+		if(g_LoadOk[0] && g_Ent[r])
+			emit_sound(g_Ent[r],CHAN_ITEM,g_LoadSnd[0],0.9,ATTN_NORM,0,PITCH_NORM)
+		g_LoadAt[r] = get_gametime() + 2.0
+		ARP_ClientPrint(id,"You load the mech: %d seconds. The ammunition is used when it is done. Moving away, attacking or getting hurt stops it.",secs)
+		rep_tick(r,get_gametime())
 		return
 	}
 
@@ -2016,7 +2087,7 @@ rep_tick(r,Float:now)
 	new id = g_RepBy[r]
 	if(!is_user_alive(id))
 	{
-		rep_stop(r,"The repair stopped^nNothing was paid")
+		rep_stop(r,"The work stopped^nNothing was paid")
 		return
 	}
 	if(!g_Ent[r] || g_Pilot[r])
@@ -2057,8 +2128,23 @@ rep_tick(r,Float:now)
 	{
 		g_RepLeft[r] = left
 		new text[96]
-		formatex(text,95,"Repairing the mech: %d s^nHealth %d%%",left,hp_percent(r))
+		if(g_RepLoad[r])
+			formatex(text,95,"Loading the mech: %d s^nAmmo %d / %d rounds, %d / %d rockets",left,mech_rounds(r),full_rounds(),g_Rockets[r],full_rockets())
+		else
+			formatex(text,95,"Repairing the mech: %d s^nHealth %d%%",left,hp_percent(r))
 		h9vgui_notice_bar(id,"mech.repair",text,(secs - left) * 1000 / secs,1.6,200,200,120,-1.0,0.3)
+	}
+
+	// belts and clips going in, every two or three seconds: no sparks
+	if(g_RepLoad[r])
+	{
+		if(now < g_LoadAt[r])
+			return
+		g_LoadAt[r] = now + random_float(1.8,3.2)
+		new s = random_num(1,sizeof g_LoadSnd - 2)
+		if(g_LoadOk[s])
+			emit_sound(g_Ent[r],CHAN_ITEM,g_LoadSnd[s],0.9,ATTN_NORM,0,random_num(95,105))
+		return
 	}
 
 	// the work on the mech: sparks at points of its body, now and then a little smoke and a sound
@@ -2204,8 +2290,13 @@ rep_stop(r,const why[])
 		g_Repairing[id] = 0
 		if(why[0] && is_user_connected(id))
 		{
-			h9vgui_notice_bar(id,"mech.repair",why,0,2.5,255,120,100,-1.0,0.3)
-			ARP_ClientPrint(id,"The repair stopped. Nothing was paid.")
+			// the reasons are the repair's: of loading, nothing was used
+			new text[96]
+			copy(text,95,why)
+			if(g_RepLoad[r])
+				replace(text,95,"Nothing was paid","Nothing was used")
+			h9vgui_notice_bar(id,"mech.repair",text,0,2.5,255,120,100,-1.0,0.3)
+			ARP_ClientPrint(id,g_RepLoad[r] ? "The loading stopped. Nothing was used." : "The repair stopped. Nothing was paid.")
 		}
 	}
 }
@@ -2217,6 +2308,12 @@ rep_done(r)
 	rep_quiet(r)
 	g_RepBy[r] = 0
 	g_Repairing[id] = 0
+
+	if(g_RepLoad[r])
+	{
+		load_ammo(id,r)
+		return
+	}
 
 	if(!can_pay(id,cost))
 	{
@@ -2309,6 +2406,7 @@ climb_in(id,r)
 	}
 
 	// his weapons into the inventory: the gear by msscript, the rest by ARP_H9Guns, what neither takes held here
+	gear_note(id)
 	gear_free(id,0)
 	g_Bound[id] = true
 	g_StowN[id] = 0
@@ -2512,6 +2610,11 @@ pilot_leave(id,bool:out,const Float:spot[3] = {0.0,0.0,0.0},bool:back = true)
 // the weapons he had: those this plugin held, then the items ARP_H9Guns made of them, the first one he carried last, so that it is in his hands
 weapons_back(id)
 {
+	// his hands are free first: msscript gives nothing into hands that are not, and every weapon stayed in the inventory
+	if(g_Bound[id])
+		gear_free(id,1)
+	g_Bound[id] = false
+
 	for(new k = g_KeptN[id] - 1;k >= 0;k--)
 	{
 		new info[TSWS_SIZE]
@@ -2526,6 +2629,12 @@ weapons_back(id)
 		if(ARP_GetUserItemNum(id,g_Stowed[id][s]) < 1 || ARP_UserUseItem(id,g_Stowed[id][s]) != ARP_ITEM_OK)
 			missed++
 	g_StowN[id] = 0
+
+	// and what he had equipped of the adventure's gear: the first one last, so that it is in his hands
+	for(new e = g_GearOnN[id] - 1;e >= 0;e--)
+		if(ARP_GetUserItemNum(id,g_GearOn[id][e]) < 1 || ARP_UserUseItem(id,g_GearOn[id][e]) != ARP_ITEM_OK)
+			missed++
+	g_GearOnN[id] = 0
 
 	if(missed)
 		ARP_ClientPrint(id,"Some of your weapons stay in your inventory: use them to take them out.")
@@ -2759,6 +2868,8 @@ public fw_prethink_post(id)
 	new Float:run = get_cvar_float("sv_maxspeed")
 	if(run <= 1.0)
 		run = 320.0
+	// the match mode's Mech goes by a server at 330; msscript has sv_maxspeed at 490 on its maps, which made this one half as fast again
+	run = floatmin(run,MX_RUN_MAX)
 	set_pev(id,pev_maxspeed,run * floatclamp(get_pcvar_float(p_Speed),0.05,2.0))
 
 	return FMRES_IGNORED
@@ -3187,6 +3298,7 @@ public TaskFx()
 		if(!g_In[id] || !is_user_alive(id) || !on)
 		{
 			g_WasStunt[id] = false
+			g_Leap[id] = false
 			g_WasAir[id] = false
 			g_StuntAir[id] = false
 			g_Flip[id] = false
@@ -3200,9 +3312,16 @@ public TaskFx()
 		new bool:ground = (pev(id,pev_flags) & FL_ONGROUND) != 0
 		new bool:stunting = (pev(id,pev_iuser4) & MX_STUNT_MASK) != 0
 
-		if(stunting)
+		// a superjump is no stunt to TS: the thruster burns from the take-off until he stops rising
+		new bool:off
+		if(ground || stunting || vel[2] <= 0.0)
+			g_Leap[id] = false
+		else if(!g_WasAir[id] && vel[2] >= MX_LEAP_UP)
+			g_Leap[id] = off = true
+
+		if(stunting || g_Leap[id])
 		{
-			if(!g_WasStunt[id])
+			if(off || (stunting && !g_WasStunt[id]))
 			{
 				if(g_SndThrust)
 					emit_sound(id,CHAN_AUTO,SND_THRUST,0.7,ATTN_NORM,0,70)

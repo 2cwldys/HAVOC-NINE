@@ -3273,6 +3273,9 @@
        items (inventory.ini) stay with him. 0: a dead player keeps his items, as stock ARP.
    arp_h9_deathloot_time  (cvar, default 150; configs\arp\arp.cfg)
        The seconds a body can be searched (10 to 3600). After that it is gone, with what nobody took.
+   arp_h9_deathloot_glow  (cvar, plugin default 0; configs\arp\arp.cfg ships "8")
+       A soft shimmer of the transporter's purple light over what a body carried, as soon as it lies there and then every so many seconds (3 or more) while something is left
+       in it: the body a player sees fall can end up far from the place where the use key finds it. Needs arp_h9_beamfx 1. 0: none.
  ITS CONTAINERS (docs\ARP_INVENTORY.txt).
    arp_h9_boxglow  (cvar, default 1; configs\arp\arp.cfg)
        1: containers that stay (a home's storage, a ship's crates) have a soft light in the colour above, drawn by an up-to-date HAVOC 9 game. 0: none.
@@ -3567,7 +3570,7 @@
    arp_h9_mech_resist  (cvar, default 0.25; configs\arp\arp.cfg)
        The share of a hit a mech takes, piloted or standing (0.25: the Mech class's 75 percent off).
    arp_h9_mech_speed  (cvar, default 0.60; configs\arp\arp.cfg)
-       A pilot's speed, as a share of sv_maxspeed.
+       A pilot's speed, as a share of sv_maxspeed, counted as 330 where it is higher (msscript raises it on its maps).
    arp_h9_mech_rockets  (cvar, default 12; configs\arp\arp.cfg)
        A new mech's rockets: the launcher's clip and spare together.
    arp_h9_mech_m60_reserve  (cvar, default 120; configs\arp\arp.cfg)
@@ -3583,7 +3586,7 @@
    arp_h9_mech_sounds  (cvar, default 1; configs\arp\arp.cfg)
        1: the power-on sequence as a pilot climbs in and the power-down as he climbs out, heard by all near. 0: none.
    arp_h9_mech_fx  (cvar, default 1; configs\arp\arp.cfg)
-       1: the thruster flame while a pilot stunts and the dust where he lands. 0: none.
+       1: the thruster flame while a pilot stunts or rises in a superjump, and the dust where he lands. 0: none.
    arp_h9_mech_smoke  (cvar, default 100; configs\arp\arp.cfg)
        Under this much health a mech sparks, crackles and trails black smoke, standing or piloted, the more the less health it has. 0: never.
    arp_h9_mech_wear  (cvar, default 0; configs\arp\arp.cfg 66)
@@ -3605,6 +3608,9 @@
        The M60 rounds one special ammunition (ammo_special#0) loads into a standing mech ("4. Load ammunition" of its menu), up to full. The only refill.
    arp_h9_mech_ammo_rockets  (cvar, default 4; configs\arp\arp.cfg)
        The rockets one special ammunition loads, up to full.
+   arp_h9_mech_ammo_time  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds loading ammunition into a standing mech takes, under a bar as a repair, with sounds all near hear. What stops a repair stops it, and
+       no ammunition is used. 0: at once.
    arp_h9_mech_laser_mult  (cvar, default 1.15; configs\arp\arp.cfg)
        A hit of the laser rifle or the red laser MG42 on a mech, standing or piloted, is multiplied by this before the mech's share (ts_matchmode's
        tsm_mech_laser_mult). 1.0: no more.

@@ -68,6 +68,7 @@ new p_SearchRange
 new p_SearchMoney
 new p_DeathLoot
 new p_DeathTime
+new p_DeathGlow
 new p_WalletDeath
 
 new g_MsgInv
@@ -235,6 +236,7 @@ new g_BxFwdMenu
 new g_BxFwdMove
 new Float:g_BxUntil[INV_BOXES]
 new Float:g_BxSeen[INV_BOXES]                   // when there last was a body to lie in
+new Float:g_BxShimmer[INV_BOXES]                   // when the transporter's shimmer shows its place again (arp_h9_deathloot_glow)
 
 new g_LastSlots = -1
 new g_LastStack = -1
@@ -3879,6 +3881,31 @@ stock bx_find_body(b)
 	return 0
 }
 
+// arp_h9_deathloot_glow: a soft shimmer of the transporter's light (ARP_H9Beam) over the container, at once and then every so many seconds for as long as there is something in
+// it. A ragdoll is each game's own and can end up far from the server's body, which is where the container lies and where the use key finds it
+stock bx_shimmer(b,Float:now)
+{
+	new Float:every = get_pcvar_float(p_DeathGlow)
+	if(every <= 0.0 || now < g_BxShimmer[b])
+		return
+
+	g_BxShimmer[b] = now + floatmax(every,3.0)
+
+	new h = bx_holder(b),bool:left = g_BxMoney[b] > 0
+	for(new c;c < INV_MAX_CELLS && !left;c++)
+		left = g_CN[h][c] > 0
+
+	if(!left || callfunc_begin("H9Beam_Spot","ARP_H9Beam.amxx") != 1)
+		return
+
+	new Float:at[3]
+	pev(g_BxEnt[b],pev_origin,at)
+	callfunc_push_float(at[0])
+	callfunc_push_float(at[1])
+	callfunc_push_float(at[2] + 14.0)
+	callfunc_end()
+}
+
 // every pass: the containers whose time is over go, the others follow their body
 stock bx_tick()
 {
@@ -3898,7 +3925,11 @@ stock bx_tick()
 		}
 
 		if(g_BxPack[b])
+		{
+			bx_shimmer(b,now)
+
 			continue
+		}
 
 		if(g_BxBody[b])
 		{
@@ -3909,6 +3940,7 @@ stock bx_tick()
 			if(equal(name,"deadcorpse"))
 			{
 				bx_follow(b,g_BxBody[b])
+				bx_shimmer(b,now)
 
 				continue
 			}
@@ -4006,6 +4038,7 @@ stock bx_body(b,id)
 	g_BxPack[b] = 0
 	g_BxMoney[b] = 0
 	g_BxUntil[b] = get_gametime() + floatclamp(get_pcvar_float(p_DeathTime),10.0,3600.0)
+	g_BxShimmer[b] = 0.0
 	formatex(g_BxName[b],INV_NAME_LEN - 1,"Body of %s",name)
 
 	set_pev(ent,pev_classname,BX_CLASS)
@@ -4975,6 +5008,7 @@ public ARP_Init()
 	g_BxFwdMenu = CreateMultiForward("ARP_BoxMenu",ET_IGNORE,FP_CELL,FP_CELL)
 	g_BxFwdMove = CreateMultiForward("ARP_BoxMove",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
 	p_DeathTime = register_cvar("arp_h9_deathloot_time","150")
+	p_DeathGlow = register_cvar("arp_h9_deathloot_glow","0")
 
 	// the soft light of the containers that stay: homes, crates (0: none)
 	p_BoxGlow = register_cvar("arp_h9_boxglow","1")

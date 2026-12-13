@@ -1341,6 +1341,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech` | `0` | 1: pilotable mechs (ARP_H9Mech, docs\ARP_MECH.txt), items of the inventory. |
 | `arp_h9_mech_ammo_rockets` | `4` | rockets one special ammunition loads |
 | `arp_h9_mech_ammo_rounds` | `120` | M60 rounds one special ammunition loads |
+| `arp_h9_mech_ammo_time` | `30` | the seconds loading special ammunition into it takes; 0 at once |
 | `arp_h9_mech_bay` | `240` | a new mech's ammo bay |
 | `arp_h9_mech_buyback` | `50000` | what a dealer pays for a packed side's mech |
 | `arp_h9_mech_buyback_bm` | `125000` | what a dealer pays for a packed plain Mech |
@@ -1365,7 +1366,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech_silent` | `5` | seconds with no command from a pilot's game before his mech parks; 0: never |
 | `arp_h9_mech_smoke` | `100` | under this much health it sparks and smokes; 0 never |
 | `arp_h9_mech_sounds` | `1` | the power sequences |
-| `arp_h9_mech_speed` | `0.60` | its speed, a share of sv_maxspeed |
+| `arp_h9_mech_speed` | `0.60` | its speed, a share of sv_maxspeed (330 at most) |
 | `arp_h9_mech_wear` | `0` | under this percent of full health the damaged skin, under half of it the wrecked one; 0 always whole (arp.cfg: 66) |
 | `tsm_mech_nodrop` | `1` | 1: the game library lets a marked Mech (a pilot here) drop no weapon, by no route; ts_matchmode registers it where it runs |
 
@@ -1630,6 +1631,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_credits` | `1` | What the money is called in the inventory and exchange windows and in the messages ARP_Inventory prints: 1 is credits (1,250 credits), 0 is cash ($1,250). |
 | `arp_h9_deathloot` | `1` | The bodies of the dead: 1 leaves everything a player carried, and the wallet that arp_wallet_death empties, in his body, where anyone can take it with the use key. |
 | `arp_h9_deathloot_time` | `150` | The seconds a body can be searched (10 to 3600). |
+| `arp_h9_deathloot_glow` | `0` | Seconds between two shimmers of the transporter's light over what lies in a body (3 or more), while something is left in it; 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 8. |
 | `arp_h9_inv_persist` | `1` | 1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join |
 | `arp_h9_inv_slots` | `32` | 32 live, once a second |
 | `arp_h9_inv_stack` | `20` | 20 live, once a second |

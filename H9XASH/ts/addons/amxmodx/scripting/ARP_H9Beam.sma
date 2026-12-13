@@ -14,6 +14,8 @@
 //
 //   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
+//   H9Beam_Spot(x,y,z)         by callfunc: a soft shimmer over a place, SPOT_TIME seconds, with no sound and nobody's view tinted: where a body's things lie (ARP_Inventory,
+//                              arp_h9_deathloot_glow). Up to SPOTS at once; the oldest gives way
 //   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
 //   arp_h9_beam_npc <entity>   msscript: one of its NPCs comes into the world (arp_h9_beamfx_npc 1): the light closes over the place with its sound and a
 //                              shimmer stays on it and goes out, as on a player who arrives. Up to NPC_ARRIVALS at once; the oldest gives way
@@ -29,6 +31,8 @@
 #define SETTLE 0.3               // seconds from coming alive to the light: he is put in his place meanwhile
 #define COME 2.6                 // seconds the shimmer stays on who has arrived
 #define NPC_ARRIVALS 16          // NPC arrivals in the light at once (arp_h9_beam_npc)
+#define SPOTS 16                 // places in a soft shimmer at once (H9Beam_Spot)
+#define SPOT_TIME 2.2            // seconds one of them comes and goes
 
 new const g_Sprite[] = "sprites/h9_beam.spr"
 enum
@@ -69,6 +73,8 @@ new g_NpcBody[NPC_ARRIVALS]                  // an NPC arriving: its entity, the
 new g_NpcGone[NPC_ARRIVALS]
 new g_NpcCome[NPC_ARRIVALS]
 new Float:g_NpcAt[NPC_ARRIVALS]
+new g_SpotEnt[SPOTS]                         // a shimmer over a place, and since when
+new Float:g_SpotAt[SPOTS]
 
 public plugin_precache()
 {
@@ -257,6 +263,55 @@ npc_tick(i,Float:now)
 		g_NpcBody[i] = 0
 }
 
+// a soft shimmer over a place: it comes up, stands and goes out
+public H9Beam_Spot(Float:x,Float:y,Float:z)
+{
+	if(!works())
+		return 0
+
+	// a free one, else the oldest gives way
+	new slot = -1,Float:at[3]
+	for(new i;i < SPOTS && slot < 0;i++)
+		if(!g_SpotEnt[i])
+			slot = i
+	if(slot < 0)
+	{
+		slot = 0
+		for(new i = 1;i < SPOTS;i++)
+			if(g_SpotAt[i] < g_SpotAt[slot])
+				slot = i
+		if(pev_valid(g_SpotEnt[slot]))
+			engfunc(EngFunc_RemoveEntity,g_SpotEnt[slot])
+	}
+
+	at[0] = x
+	at[1] = y
+	at[2] = z
+	g_SpotEnt[slot] = light_make(at)
+	if(!g_SpotEnt[slot])
+		return 0
+	g_SpotAt[slot] = get_gametime()
+	light_set(g_SpotEnt[slot],at,1.0,0.3,g_SpotAt[slot])
+	shine(at,12,floatround(SPOT_TIME * 10.0))
+	runs()
+
+	return 1
+}
+
+spot_tick(i,Float:now)
+{
+	new Float:part = (now - g_SpotAt[i]) / SPOT_TIME,Float:at[3]
+	if(part >= 1.0 || !pev_valid(g_SpotEnt[i]))
+	{
+		if(pev_valid(g_SpotEnt[i]))
+			engfunc(EngFunc_RemoveEntity,g_SpotEnt[i])
+		g_SpotEnt[i] = 0
+		return
+	}
+	pev(g_SpotEnt[i],pev_origin,at)
+	light_set(g_SpotEnt[i],at,190.0 * floatsin(part * 180.0,degrees),0.3,now)
+}
+
 public CmdBeam()
 {
 	new arg[8],what[8]
@@ -397,6 +452,12 @@ public Tick()
 		{
 			any = true
 			npc_tick(i,now)
+		}
+	for(new i;i < SPOTS;i++)
+		if(g_SpotEnt[i])
+		{
+			any = true
+			spot_tick(i,now)
 		}
 	if(!any)
 	{

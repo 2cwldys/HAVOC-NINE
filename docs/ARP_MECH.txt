@@ -69,7 +69,8 @@ the ammo bay, and 1. Climb out.
    the same mesh, bones and sequences) (arp_h9_mech_model_*).
  * Your health IS the mech's health (its own pool, 300 when new: arp_h9_mech_health), with no armour. Every hit on you is taken times 0.25
    (arp_h9_mech_resist: the Mech class's 75 percent off). Nothing heals you while you pilot: no kit, no medic, no stim. Only Repair heals a mech.
- * You move at 0.60 of the run speed (arp_h9_mech_speed). Jumps and stunts are the game's own.
+ * You move at 0.60 of the run speed (arp_h9_mech_speed), the match modes' Mech's speed: 198 units a second. The run speed is sv_maxspeed, counted as
+   330 where it is higher: msscript raises it to about 490 on its maps for its fastest class. Jumps and stunts are the game's own.
  * Your weapons are the mech's: its M60 (weapon 32) in your hands with what was left in it, and its rocket launcher (weapon 41), 12 rockets in a new
    mech (arp_h9_mech_rockets: the clip of 4 and 8 spare). The M60's spare rounds are 120 when new (arp_h9_mech_m60_reserve), and its ammo bay
    (arp_h9_mech_bay, 240 rounds) refills them as they run down: "Ammo bay: +N rounds, M left in the bay." Refilled with special ammunition alone (8c).
@@ -83,7 +84,7 @@ the ammo bay, and 1. Climb out.
    using the item, /shield or arp_shield inside is refused ("Not in a mech: it has its own armour."). After you climb out you switch it on again
    yourself.
  * The Mech's effects: no weapon is drawn in your hands (the guns are part of the model) and the M60 is drawn as the minigun in your view; a thruster
-   flame on your back and the rocket sound while you stunt, the hydraulic surge as a stunt starts, the stomp and a ring of dust where a stunt or a hard
+   flame on your back and the rocket sound while you stunt or rise in a superjump, the hydraulic surge as either starts, the stomp and a ring of dust where a stunt or a hard
    fall lands (arp_h9_mech_fx). Your footsteps, the idle hum and the metal clang when you are hit are the Mech's: ts_matchmode plays them where it runs
    (its tsm_rp_sounds on a roleplay map), this plugin elsewhere.
  * Badly damaged, under 100 health (arp_h9_mech_smoke), a mech sparks, crackles and trails black smoke off its back, standing or piloted, the more
@@ -123,6 +124,7 @@ A sound whose file is not installed is left out.
  * The mech stands where you stood, facing the way you faced, with the health you had left and what is left in its guns and its bay. Your own health and
    armour come back as they were when you climbed in, your model comes back (your uniform too), and your weapons come back into your hands from the
    inventory, the one you held last in your hands. One that cannot be taken out stays in the inventory ("use them to take them out").
+   Weapons equipped from the inventory as gear go back into the same hands as the same items: climbing in and out makes no second copy of any.
  * A standing mech is solid: nobody walks through it. It is drawn as the mech's model in its idle pose.
  * It can be shot, stabbed and blown up while nobody is in it: each hit takes its damage times 0.25 from the mech's health, with sparks and a metal
    clang. At 0 it explodes as a Mech dies (the explosion, the boom, the power-down and its metal debris) and is gone for good; its owner is told
@@ -182,7 +184,9 @@ shot, with its own health and what is left in its guns. He is held out of it: hi
  * The only refill is SPECIAL AMMUNITION (the item ammo_special#0, which the shops of npcs.ini sell as "ammo_special#0"): "4. Load ammunition" of a
    standing mech's menu takes them from your inventory one by one, each adding 120 rounds (arp_h9_mech_ammo_rounds) and 4 rockets
    (arp_h9_mech_ammo_rockets), up to full: an empty mech takes four. Refused, in red, when the mech is full or you have none. Anybody who may pilot it may
-   load it.
+   load it. The loading takes 30 seconds (arp_h9_mech_ammo_time) under a bar, however much goes in, with the sounds of the belts and clips going in
+   (weapons/m60/open.wav, ammo_belt.wav and close.wav, items/9mmclip1.wav, buttons/lever1.wav) heard by all near. The ammunition is used only when it
+   is done; what stops a repair (8) stops it, and nothing is used. No repair and no second loading of the same mech meanwhile.
  * A pilot uses no item at all (ARP's item use is refused: "Not while you pilot a mech."), so no other ammunition reaches the mech's guns.
  * A pilot has TS's superjump while he pilots, in any mode (the game library, by the mech's mark): climbing out takes it away again
    unless he is the specialist (a streak of 9 kills, which gives superjump itself) or had superjump before he climbed in.
@@ -229,7 +233,7 @@ read is left out and logged; more than 64 mechs on one map: the rest stay in the
    arp_h9_mech_dealers        "Black Market"   the dealers: an NPC whose name holds this
    arp_h9_mech_health         300      full health
    arp_h9_mech_resist         0.25     the share of a hit the mech takes, piloted or standing
-   arp_h9_mech_speed          0.60     its speed, a share of sv_maxspeed
+   arp_h9_mech_speed          0.60     its speed, a share of sv_maxspeed (330 at most)
    arp_h9_mech_rockets        12       a new mech's rockets
    arp_h9_mech_m60_reserve    120      the M60's spare rounds, and the level the bay keeps them at
    arp_h9_mech_bay            240      a new mech's ammo bay
@@ -247,6 +251,7 @@ read is left out and logged; more than 64 mechs on one map: the rest stay in the
    arp_h9_mech_rejoin         120      seconds a parked pilot has to come back into it
    arp_h9_mech_ammo_rounds    120      M60 rounds one special ammunition loads
    arp_h9_mech_ammo_rockets   4        rockets one special ammunition loads
+   arp_h9_mech_ammo_time      30       the seconds loading it takes
    arp_h9_mech_laser_mult     1.15     a laser's hit on a mech, multiplied
    arp_h9_mech_model_msr      mech_msr_bot   the models (folders of models\player), read when a map loads
    arp_h9_mech_model_ins      mech_ins_bot

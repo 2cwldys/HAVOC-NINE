@@ -113,6 +113,7 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
   arp_h9_search_range  150  (the search, section 9: how near the searcher must stay once the window is open; a limit, not a switch)
   arp_h9_deathloot     1    what a dead player carried lies in his body (section 11); 0: he keeps his items, as stock ARP
   arp_h9_deathloot_time 150 the seconds a body can be searched (10 to 3600)
+  arp_h9_deathloot_glow 0/8 the seconds between two shimmers of light over what lies in a body (section 11); 0: none (the plugin's own default is 0, arp.cfg ships 8)
   arp_h9_ctxmenu       0/1  the context menu of the use key on a player (section 10; the plugin's own default is 0, arp.cfg ships 1), with arp_h9_ctx_range, arp_h9_ctx_cuff,
                             arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and arp_h9_ctx_give_amounts
   arp_h9_guns_held     0/1  Apollo RP's guns stay in their cells while they are in the hands, marked wielded (section 14; ARP_H9Guns, needs arp_h9_guns 1; the plugin's
@@ -567,6 +568,10 @@ took is gone; a log line says how much that was.
 THE BODY is TS's own (classname deadcorpse). It lasts ten seconds in TS; the plugin writes the game time it has to last until in its pev_fuser1 and reTS keeps it (dlls\ts_deadcorpse.cpp). It is
 drawn as the player it was of; H9's client keeps the model and the colours he had when the body was first seen, so it does not change its clothes with him. Until TS has left the body, during the
 death camera, the container lies where the player does. A player who leaves the game before that, or who has no body, leaves a pack.
+
+WHERE IT IS. The container lies where the server's body does. The ragdoll is each game's own and can slide or fall a long way from there, so with arp_h9_deathloot_glow above 0 a soft shimmer of the
+transporter's purple light (ARP_H9Beam, H9Beam_Spot) shows the place: about two seconds of it as soon as the body has been left, then again every that many seconds while something is in it. It has no
+sound and needs arp_h9_beamfx 1. A pack has it too.
 
 TAKING. The search window (9) shows the body's cells, with "Body of <name>" for the name, and the commands are the same (h9inv s take, s all, s money, s close). Several people can have the same body open.
 A count larger than the cell's takes what is there. The window closes when the body is gone (CLOSE 7), when he goes farther than arp_h9_search_range, dies or is handcuffed. A game that does not
