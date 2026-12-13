@@ -63,6 +63,7 @@ native ts_bindweapons(index,low,high)
 #define GUN_TRIES 10        // seconds a weapon the game refuses is tried again
 #define GUN_HELD 8          // the weapons of one player that their items hold (arp_h9_guns_held)
 #define GUN_HELD_TASK 73812
+#define GUN_OWED_TASK 73813
 #define GUN_GROUND 200.0    // how far from him what the game threw of a held weapon is looked for
 
 enum { R_WEAPON = 0, R_ITEM, R_STATE }
@@ -109,6 +110,7 @@ new g_WItem[TS_MAX_WEAPONS]                          // the item of each weapon 
 new bool:g_NoBind                                    // the TSX has no ts_bindweapons
 new g_PickHad[MAX_PLAYERS + 1][2]                    // the weapons he carried as he used a gun on the ground, a bit for each
 new g_PickGun[MAX_PLAYERS + 1]                       // that gun's entity, 0: none
+new g_Owed[MAX_PLAYERS + 1][2]                       // the weapons whose item has left him and which the game has not let go of yet, a bit for each: never made an item of
 
 new Array:g_Box                                      // GUNBOX, oldest first
 new g_BoxSeq
@@ -195,6 +197,7 @@ public plugin_init()
 
 	set_task(1.0,"gun_tick",GUN_TASK,_,_,"b")
 	set_task(0.1,"gun_held_tick",GUN_HELD_TASK,_,_,"b")
+	set_task(0.1,"gun_owed_task",GUN_OWED_TASK,_,_,"b")
 }
 
 public ARP_Error(const Reason[])
@@ -203,6 +206,7 @@ public ARP_Error(const Reason[])
 
 	remove_task(GUN_TASK)
 	remove_task(GUN_HELD_TASK)
+	remove_task(GUN_OWED_TASK)
 	pause("d")
 }
 
@@ -223,6 +227,7 @@ public client_putinserver(id)
 	g_HAll -= g_HN[id]
 	g_HN[id] = 0
 	g_PickGun[id] = 0
+	g_Owed[id][0] = g_Owed[id][1] = 0
 	gun_bind(id)
 }
 
@@ -414,6 +419,46 @@ bool:gun_gear(out[],len,const cmd[],id)
 	get_cvar_string("msscript_gear_got",out,len)
 
 	return true
+}
+
+// the weapons he carries that are msscript's gear, a bit for each (two words): each has an item of its own already, and the game lets nobody but msscript take it
+gun_gear_mask(id,out[2])
+{
+	new gear[160],one[8]
+	out[0] = out[1] = 0
+	if(!gun_gear(gear,159,"msscript_gear_guns",id))
+		return
+
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+	{
+		formatex(one,7," %d ",weapon)
+		if(contain(gear,one) >= 0)
+			out[weapon / 32] |= 1 << (weapon % 32)
+	}
+}
+
+// The item of a weapon has left him, and the game would not let go of the weapon: it is asked for again ten times a second, and until it is gone no item is made of it.
+// One that is gear by now is msscript's, with its own item
+gun_owed_tick(id)
+{
+	new info[TSWS_SIZE],gear[2],bool:asked
+	if(gun_mech(id))
+		return
+
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+	{
+		new word = weapon / 32,bit = 1 << (weapon % 32)
+		if(!(g_Owed[id][word] & bit))
+			continue
+
+		if(!asked)
+		{
+			gun_gear_mask(id,gear)
+			asked = true
+		}
+		if((gear[word] & bit) || !is_user_alive(id) || !ts_weaponstate(id,weapon,info) || ts_takeweapon(id,weapon,info))
+			g_Owed[id][word] &= ~bit
+	}
 }
 
 public CmdStore(id)
@@ -1034,7 +1079,12 @@ gun_unhold(id,h,row[GUN_ROW])
 			row[R_STATE + i] = info[i]
 	}
 	else
+	{
 		gun_ground(id,weapon)
+		// refused, and still in his hands: without this gun_tick made a new item of it every second, and each could be dropped in turn
+		if(is_user_alive(id) && ts_weaponstate(id,weapon,info))
+			g_Owed[id][weapon / 32] |= 1 << (weapon % 32)
+	}
 
 	gun_unlink(id,h)
 }
@@ -1143,6 +1193,13 @@ public gun_held_tick()
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_HN[id])
 			gun_held_check(id)
+}
+
+public gun_owed_task()
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if((g_Owed[id][0] || g_Owed[id][1]) && is_user_connected(id))
+			gun_owed_tick(id)
 }
 
 // TS's drop key (the weapon in his hands) and the weapon bar's right click (drop_<n>): a weapon its item holds is dropped as that item, out of the hands and out of
@@ -1276,7 +1333,10 @@ public GunGroundUsed(ent,caller,activator,type,Float:value)
 		}
 	}
 
-	if(got && gun_adopt(id,got,true))
+	new gear[2]
+	if(got)
+		gun_gear_mask(id,gear)
+	if(got && !(gear[got / 32] & (1 << (got % 32))) && gun_adopt(id,got,true))
 	{
 		new name[33]
 		ARP_GetItemName(gun_item(got),name,32)
@@ -1573,10 +1633,25 @@ public gun_tick()
 		// the guns TS's spawn or a job gave him are items too, as bought ones (arp_h9_guns_held)
 		if(gun_held_on())
 		{
-			new info[TSWS_SIZE],adopted
-			for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
-				if(weapon != GUN_FLAG && gun_held_weapon(id,weapon) < 0 && !gun_pending(id,weapon) && ts_weaponstate(id,weapon,info) && gun_adopt(id,weapon,false))
+			new carried[2],gear[2],adopted
+			gun_carried(id,carried)
+			if(carried[0] || carried[1])
+				gun_gear_mask(id,gear)
+
+			// one that is gear has its item: what was made of it here before is taken back
+			for(new h = g_HN[id] - 1;h >= 0;h--)
+				if(gear[g_H[id][h][R_WEAPON] / 32] & (1 << (g_H[id][h][R_WEAPON] % 32)))
+				{
+					gun_release(id,h)
 					adopted++
+				}
+
+			for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+			{
+				new word = weapon / 32,bit = 1 << (weapon % 32)
+				if((carried[word] & bit) && !((gear[word] | g_Owed[id][word]) & bit) && gun_held_weapon(id,weapon) < 0 && !gun_pending(id,weapon) && gun_adopt(id,weapon,false))
+					adopted++
+			}
 			if(adopted)
 				ARP_SaveUser(id)
 		}
