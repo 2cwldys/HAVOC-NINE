@@ -11,6 +11,8 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
 
+#define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
+
 #define NPC_TYPES 6
 #define GUNSHOP_MODES 3
 #define MAX_NPCS 50
@@ -756,7 +758,7 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(ARP_ValidProperty(Property))
 		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 	
-	client_print(id,print_chat,"[ARP] You have bought %d %s.",Bundle,ItemName)
+	Bought(id,"You have bought %d %s.",Bundle,ItemName)
 	npc_tells(id,TELL_SALE)
 }
 
@@ -1126,7 +1128,7 @@ public DoctorMenuHandle(id,Menu,Item)
 	ARP_SetUserWallet(id,Cash - Cost)
 	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
-	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	Bought(id,"You have bought 1 %s.",ItemName)
 	npc_tells(id,TELL_SALE)
 }
 
@@ -1655,7 +1657,7 @@ GunshopMenuHandle2(id,Key)
 			if(ARP_ValidProperty(Property))
 				ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 			
-			client_print(id,print_chat,"[ARP] Your ammo has been refilled.")
+			Bought(id,"Your ammo has been refilled.")
 			
 			return
 		}
@@ -1784,7 +1786,7 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 	
-	client_print(id,print_chat,"[ARP] You have purchased a %s.",ItemName)
+	Bought(id,"You have purchased a %s.",ItemName)
 	npc_tells(id,TELL_SALE)
 	
 	ARP_SetUserWallet(id,Total)
@@ -2019,6 +2021,15 @@ bool:RecruitJob(id,Npc,Ent,Results[1])
 	return true
 }
 
+// H9: something was bought: the line in his log, and a banner on his screen. It stands high, clear of the plaque of the one he is buying from
+Bought(id,const Fmt[],any:...)
+{
+	new Text[160]
+	vformat(Text,159,Fmt,3)
+	client_print(id,print_chat,"[ARP] %s",Text)
+	h9vgui_notice(id,"arp.bought",H9V_NOTICE_BANNER,Text,3.0,0.5,150,235,160,-1.0,NOTICE_Y)
+}
+
 // H9: what a recruiter says to a player: a banner on his screen (h9vgui_notice) and the line in his log
 RecruitSay(id,const Fmt[],any:...)
 {
@@ -2027,7 +2038,7 @@ RecruitSay(id,const Fmt[],any:...)
 	if(Text[0] >= 'a' && Text[0] <= 'z')
 		Text[0] -= 32
 	client_print(id,print_chat,"[ARP] %s",Text)
-	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,Text,4.0,0.5,255,190,120,-1.0,0.45)
+	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,Text,4.0,0.5,255,190,120,-1.0,NOTICE_Y)
 }
 
 // H9: whether the player stands on a side the office's is against: the other one of the Republic and the Insurrection, or a side at war with it
@@ -2388,7 +2399,7 @@ EnlistGive(id)
 	get_user_name(id,Name,32)
 	get_user_authid(id,Authid,35)
 	ARP_Log("Recruit: ^"%s<%d><%s><>^" is given the enlistment equipment",Name,get_user_userid(id),Authid)
-	client_print(id,print_chat,"[ARP] Your equipment is in your inventory. You can have more in %d minutes.",get_pcvar_num(p_Enlist))
+	Bought(id,"Your equipment is in your inventory. You can have more in %d minutes.",get_pcvar_num(p_Enlist))
 }
 
 // the key of his character in this server's tables, ready for a query; false for an authid ARP saves no character under
