@@ -3961,10 +3961,10 @@
        1: the menu of the use key has "Remove from MSR" or "Remove from Insurgency" on a member of one's own side with a lower rank. It asks once. The removed one is unemployed, keeps his
        reputation, and is not taken back by a recruiter of that side for arp_h9_ranks_removed days (0: at once). Needs arp_h9_ranks 1 and arp_h9_ctxmenu 1. 0: no such entry. Live.
    arp_h9_ranks_officers  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
-       1: an officer of the Republic or the Insurrection (a rank above all that recruiters give, from the Captain and the Colonel on) demotes a member below him to any lower rank or removes
-       him, wherever both are: /members, or his side's line in the faction window. A removed one waits arp_h9_ranks_removed days. Needs arp_h9_ranks 1. 0: no such menu. Live.
+       1: an officer of the Republic or the Insurrection (a rank above all that recruiters give, from the Captain and the Colonel on) promotes a member below him to any rank below his own, demotes or removes
+       him, wherever both are: "Promote and demote" in /menu, /members, or his side's line in the faction window. A removed one waits arp_h9_ranks_removed days. Needs arp_h9_ranks 1. 0: no such menu. Live.
    /members  (chat)
-       An officer's list of the members below him who are on the server: demote or remove.
+       An officer's list of the members below him who are on the server: promote, demote or remove.
    arp_h9_ranks_innocent  (cvar, default 5)  arp_h9_ranks_strikes  (cvar, default 3)  arp_h9_ranks_days  (cvar, default 3)
        The reputation an innocent costs; how many innocents cost a rank, from the lowest one the place (0: none is lost); the days a dismissed member is not taken back, and the days
        without another innocent after which the count begins again. Those days do not hold for a central admin, nor for anybody on a server

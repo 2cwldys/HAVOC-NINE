@@ -539,8 +539,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     their recruiters (docs\ARP_FACTIONS.txt, 1b; 94)
     a higher rank removes a lower one from his       arp_h9_ranks_remove (0; arp.cfg 1),   0: no such entry in the use key's menu; a time
     side with the use key's menu (ARP_H9Ranks)       arp_h9_ranks_removed (7 days)         that runs already goes on
-    an officer demotes and removes the members       arp_h9_ranks_officers (0; arp.cfg 1)  0: no such menu
-    below him: faction window, /members
+    an officer promotes, demotes and removes the     arp_h9_ranks_officers (0; arp.cfg 1)  0: no such menu
+    members below him: /menu, /members
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same

@@ -117,13 +117,15 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    the Republic, the Captain, the Major, the Guardian, the Legate, the Lord Minister and the Lord Commander; in the Insurrection the
    Colonel, the Marshal, the Tribune, the Strategist, the Hetman and the Liberator. The lines "officer" of ranks.ini say that order, and it
    counts whatever each is paid. Any other rank that is paid better than all the recruiters' is an officer's too, placed by its pay. In the faction window his side's line says "MEMBERS  >"; in the menu it
-   is "Members of ...", and /members opens it too. It lists the members below him who are on the server, however far away:
+   is "Members of ...". "Promote and demote" in /menu (arp_menu) and /members open it too. It lists the members below him who are on the server, however far away:
+       Promote   to any rank between his and the officer's own, whatever his reputation. A Lord Commander can make a Lord Minister; only an
+                 administrator (arp_setjob) makes a Lord Commander or a Liberator. He needs no right to employ (arp_setjobright) for it.
        Demote    to any lower rank: of his own ladder, or, when his rank is not in the list above, any rank of the side that is lower. His
                  reputation falls to what that rank needs, so a recruiter does not give the old one back at once. The fine of arp_h9_ranks_fine is
                  taken once in a day, however often he is demoted. He loses the right to employ others (arp_employ).
        Remove    as with the use key above: unemployed, his reputation is kept, and the recruiters do not take him back for 7 days.
    Each is asked once, both are told, and the server's log has it. Officers of the same rank cannot touch each other. An officer who is
-   disguised or in cuffs cannot do it, and a member in disguise is not listed. Somebody who is not on the server cannot be demoted or removed.
+   disguised or in cuffs cannot do it, and a member in disguise is not listed. Somebody who is not on the server cannot be promoted, demoted or removed.
  * WHO IS NOT TAKEN IN: the recruiter, the list and the window say why and for how long. Dismissed, removed, or barred by the central database
    ("You are barred from the Middle Sea Republic."). A superior (arp_employ) or an administrator can still take in who was dismissed or removed.
  * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
@@ -167,7 +169,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
    arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
    arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
-   arp_h9_ranks_officers 0 / 1     1: the officers of both sides demote and remove the members below them (1b); 0: no such menu
+   arp_h9_ranks_officers 0 / 1     1: the officers of both sides promote, demote and remove the members below them (1b); 0: no such menu
    arp_h9_ranks_fine     0         the percent of his bank that a demotion costs (arp.cfg has 5); 0: none
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   30000     the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept

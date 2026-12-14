@@ -27,8 +27,8 @@
 // With arp_h9_ranks_remove 1 a member removes one of a lower rank from his side with the menu of the use key (ARP_H9CtxBuild). The removed one keeps his reputation, and this side's
 // recruiters do not take him back for arp_h9_ranks_removed days.
 //
-// With arp_h9_ranks_officers 1 an officer, whose rank is above every one that a recruiter gives (from the Captain and the Colonel on), demotes a member below him to any lower rank, or
-// removes him, wherever both are: /members, and the faction window and menu (ARP_H9Factions asks H9Rank_Officer and opens it with H9Rank_Members).
+// With arp_h9_ranks_officers 1 an officer, whose rank is above every one that a recruiter gives (from the Captain and the Colonel on), promotes a member below him to any rank below his own, demotes
+// him to any lower one, or removes him, wherever both are: /members, /menu, and the faction window and menu (ARP_H9Factions asks H9Rank_Officer and opens it with H9Rank_Members).
 //
 // H9Rank_Join says whether a side takes a player in, and if not why: the recruiters, the list and the window ask it.
 //
@@ -108,6 +108,7 @@ new Float:g_AskTill[MAX_PLAYERS + 1]
 new g_OffTarget[MAX_PLAYERS + 1]
 new g_OffUser[MAX_PLAYERS + 1]
 new g_OffJob[MAX_PLAYERS + 1]
+new bool:g_OffUp[MAX_PLAYERS + 1]                       // ... or rises to
 new g_FinedAt[MAX_PLAYERS + 1]                          // when an officer's demotion last cost him a fine (get_systime)
 
 enum _:WIN
@@ -170,9 +171,10 @@ public plugin_init()
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
 	ARP_RegisterChat("/rank","SayRank","- says your reputation with your faction and what the next rank needs")
 
-	ARP_RegisterChat("/members","SayMembers","- for officers of the Republic and the Insurrection: demote or remove a member")
+	ARP_RegisterChat("/members","SayMembers","- for officers of the Republic and the Insurrection: promote, demote or remove a member")
 
 	ranks_read()
 }
@@ -327,9 +329,12 @@ bool:appointed(id,side)
 
 // the line of ranks.ini that is his job, -1 for none
 rank_of(id,side)
+	return rank_line(ARP_GetUserJobId(id),side)
+
+rank_line(jobid,side)
 {
 	new job[33]
-	ARP_GetJobName(ARP_GetUserJobId(id),job,32)
+	ARP_GetJobName(jobid,job,32)
 	for(new i;i < g_Ranks;i++)
 		if(g_Rank[i][RK_SIDE] == side && equali(g_Rank[i][RK_JOB],job))
 			return i
@@ -874,6 +879,29 @@ bool:below(target,side,job)
 	return false
 }
 
+// Whether a job is a rank that the officer can promote him to: above the member's and below the officer's own
+bool:rise(id,target,side,job)
+{
+	if(!ARP_ValidJobId(job) || side_of_access(ARP_GetJobAccess(job)) != side || !job_above(ARP_GetUserJobId(id),job,side))
+		return false
+
+	new now = rank_of(target,side),then = rank_line(job,side)
+	if(now >= 0 && then >= 0)
+		return rank_rung(then) > rank_rung(now)
+
+	return job_above(job,ARP_GetUserJobId(target),side)
+}
+
+// an officer's entry of ARP's menu (/menu, arp_menu)
+public EventMenu(Name[],Data[],Len)
+{
+	if(Data[0] >= 1 && Data[0] <= MAX_PLAYERS && officer(Data[0]))
+		ARP_AddMenuItem(Data[0],"Promote and demote","MenuMembers")
+}
+
+public MenuMembers(id)
+	H9Rank_Members(id)
+
 // ARP_H9Factions (callfunc): the side whose people he can demote and remove, 0 none
 public H9Rank_Officer(id)
 	return officer(id)
@@ -997,6 +1025,7 @@ off_menu(id)
 		return
 	off_title(id,title,79)
 	new menu = menu_create(title,"MemberHandle")
+	menu_additem(menu,"Promote","4")
 	menu_additem(menu,"Demote","1")
 	if(days)
 		formatex(line,63,"Remove, barred for %d day%s",days,days == 1 ? "" : "s")
@@ -1011,7 +1040,8 @@ public MemberHandle(id,menu,item)
 {
 	switch(picked(menu,item))
 	{
-		case 1: off_ranks(id)
+		case 1: off_ranks(id,false)
+		case 4: off_ranks(id,true)
 		case 2: off_ask(id,0)
 		case 3: H9Rank_Members(id)
 	}
@@ -1019,30 +1049,31 @@ public MemberHandle(id,menu,item)
 	return PLUGIN_HANDLED
 }
 
-// the ranks below his, the highest first
-off_ranks(id)
+// the ranks below his, the highest first. up: those between his and the officer's, the next one first
+off_ranks(id,bool:up)
 {
 	new side = off_side(id),title[80],line[64],name[33],info[12],target = g_OffTarget[id],num,list[128]
 	if(!side)
 		return
 	for(new job = 1,most = ARP_GetJobsNum();job <= most && num < sizeof list;job++)
-		if(below(target,side,job))
+		if(up ? rise(id,target,side,job) : below(target,side,job))
 			list[num++] = job
 	if(!num)
 	{
-		ARP_ClientPrint(id,"There is no rank below that one. You can only remove this member.")
+		ARP_ClientPrint(id,up ? "There is no rank between that one and yours." : "There is no rank below that one. You can only remove this member.")
 		off_menu(id)
 
 		return
 	}
 	for(new i = 1;i < num;i++)
-		for(new k = i;k > 0 && job_above(list[k],list[k - 1],side);k--)
+		for(new k = i;k > 0 && (up ? job_above(list[k - 1],list[k],side) : job_above(list[k],list[k - 1],side));k--)
 		{
 			new t = list[k]
 			list[k] = list[k - 1]
 			list[k - 1] = t
 		}
 
+	g_OffUp[id] = up
 	off_title(id,title,79)
 	new menu = menu_create(title,"DemoteHandle")
 	for(new i;i < num;i++)
@@ -1064,19 +1095,22 @@ public DemoteHandle(id,menu,item)
 	return PLUGIN_HANDLED
 }
 
+bool:off_can(id,side,job)
+	return g_OffUp[id] ? rise(id,g_OffTarget[id],side,job) : below(g_OffTarget[id],side,job)
+
 // the one question before it is done. job 0: he is removed
 off_ask(id,job)
 {
 	new side = off_side(id),title[96],name[33],rank[33],line[64]
-	if(!side || (job && !below(g_OffTarget[id],side,job)))
+	if(!side || (job && !off_can(id,side,job)))
 		return
 	g_OffJob[id] = job
 	get_user_name(g_OffTarget[id],name,32)
 	if(job)
 	{
 		ARP_GetJobName(job,rank,32)
-		formatex(title,95,"Demote %s to %s?",name,rank)
-		formatex(line,63,"Demote to %s",rank)
+		formatex(title,95,"%s %s to %s?",g_OffUp[id] ? "Promote" : "Demote",name,rank)
+		formatex(line,63,"%s to %s",g_OffUp[id] ? "Promote" : "Demote",rank)
 	}
 	else
 	{
@@ -1102,16 +1136,16 @@ public OfficerHandle(id,menu,item)
 		return PLUGIN_HANDLED
 	if(!job)
 		remove_do(id,target,side)
-	else if(below(target,side,job))
-		demote_to(id,target,side,job)
+	else if(off_can(id,side,job))
+		move_to(id,target,side,job,g_OffUp[id])
 	else
 		ARP_ClientPrint(id,"You cannot do that now.")
 
 	return PLUGIN_HANDLED
 }
 
-// An officer demotes him. His reputation falls to what the rank needs, so that he does not take the old one back at a recruiter; the fine is a demotion's, once in a day
-demote_to(id,target,side,job)
+// An officer promotes or demotes him. Demoted, his reputation falls to what the rank needs, so that he does not take the old one back at a recruiter, and he pays a demotion's fine, once in a day
+move_to(id,target,side,job,bool:up)
 {
 	new name[33],authid[36],hisname[33],hisauthid[36],was[33],rank[33],title[40],text[96],now = get_systime()
 	get_user_name(id,name,32)
@@ -1125,21 +1159,21 @@ demote_to(id,target,side,job)
 	ARP_SetUserJobId(target,job)
 	ARP_SetUserJobRight(target,0)
 	new line = rank_of(target,side)
-	if(line >= 0)
+	if(!up && line >= 0)
 		g_Rep[target][side] = min(g_Rep[target][side],g_Rank[line][RK_NEED])
 
-	ARP_ClientPrint(id,"You demoted %s to %s.",hisname,rank)
-	ARP_ClientPrint(target,"%s demoted you to %s.",name,rank)
-	formatex(text,95,"You are demoted^nYou are %s now",rank)
-	h9vgui_notice(target,"rank.strike",H9V_NOTICE_BANNER,text,5.0,1.0,255,170,90,-1.0,0.32)
-	if(now - g_FinedAt[target] >= 86400)
+	ARP_ClientPrint(id,"You %s %s to %s.",up ? "promoted" : "demoted",hisname,rank)
+	ARP_ClientPrint(target,"%s %s you to %s.",name,up ? "promoted" : "demoted",rank)
+	formatex(text,95,"You are %s^nYou are %s now",up ? "promoted" : "demoted",rank)
+	h9vgui_notice(target,"rank.strike",H9V_NOTICE_BANNER,text,5.0,1.0,up ? 145 : 255,up ? 215 : 170,up ? 140 : 90,-1.0,0.32)
+	if(!up && now - g_FinedAt[target] >= 86400)
 	{
 		g_FinedAt[target] = now
 		fine_pay(target,side,title)
 	}
 	rank_save(target)
 	ARP_SaveUser(target)
-	ARP_Log("Ranks: ^"%s<%d><%s><>^" demoted ^"%s<%d><%s><>^" from %s to %s",name,get_user_userid(id),authid,hisname,get_user_userid(target),hisauthid,was,rank)
+	ARP_Log("Ranks: ^"%s<%d><%s><>^" %s ^"%s<%d><%s><>^" from %s to %s",name,get_user_userid(id),authid,up ? "promoted" : "demoted",hisname,get_user_userid(target),hisauthid,was,rank)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- the recruiter
