@@ -123,12 +123,16 @@ public WaitTick(task)
 	{
 		remove_task(task)
 		beam(id,0)
+		leaving(id,0)
 		client_cmd(id,"h9_logout_cancel")
 		h9vgui_notice_bar(id,"logout.beam","You stay on the server",0,2.0,255,200,120,-1.0,0.3)
 		return
 	}
 	if(--g_Left[id] > 0)
 	{
+		// the host's own game closes with him and takes his last save down: havoc9.org hears it a moment before
+		if(g_Left[id] == 3 && id == 1 && !is_dedicated_server())
+			leaving(id,30)
 		bar_say(id,g_Left[id])
 		return
 	}
@@ -162,6 +166,16 @@ leave(id)
 		callfunc_end()
 	}
 	client_cmd(id,"h9_disconnect_now")
+}
+
+// ARP_H9Central: he leaves within these seconds, the clean way; 0: he stays
+leaving(id,seconds)
+{
+	if(callfunc_begin("H9Central_Leaving","ARP_H9Central.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(seconds)
+	callfunc_end()
 }
 
 beam(id,seconds)

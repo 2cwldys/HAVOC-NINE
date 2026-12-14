@@ -29,6 +29,8 @@ The adventure maps themselves go on from one to the next as they always did; the
    characters only: without HAVOC 9's central database you pick the character there).
  * It is your own game: a server can name a map of your own game and never an address. cl_h9_gatetravel 0 keeps your game on the server when the gate
    sends you out (the console says so). The browser game cannot follow.
+ * YOUR SQUAD AND YOUR SHIP'S CREW come along by themselves, both ways: whoever of them is within 600 units as you step into the light is held in it
+   with you, and everybody tagged to you from anywhere on the map. Whoever moves stays. Seven at most.
  * With arp_h9_gate 0 the gate is not there and E at its place does nothing.
  * THE WAY BACK. In your own game on an adventure map that you came to by the gate, /menu has "Return to the hive" (next to "Return to ship", which stays
    ARP_H9Ships'). It asks havoc9.org which roleplay servers are open and lists them with how many are on: the one you left first, marked. Pick one and
@@ -41,6 +43,7 @@ The adventure maps themselves go on from one to the next as they always did; the
    A central character that has been on another map since it left this one (this server's or another's, by the places its data keeps) comes
    out of the gate's [arrive] spot too, not where it stood here long ago (ARP_H9Central hands ARP_H9Gate "elsewhere"); back on the same
    map it stands where it left it, a ship still brings it aboard. A new character, or one that left this map dead or aboard, comes out of the gate as well.
+   So does a character of the server's own database (no havoc9.org) with no place kept on this map, with arp_h9_logoff_spot 1.
 
 2. HOW IT GOES, FOR A SERVER AND A PLUGIN
 -----------------------------------------

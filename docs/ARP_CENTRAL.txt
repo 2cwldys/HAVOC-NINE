@@ -488,8 +488,11 @@ mark is gone.
                        arp_h9_logout_wait); another character taken at the character screen,
                        or "Leave the world"; an ordinary disconnect on a server without a
                        countdown (arp_h9_logout_wait 0, ARP_H9Logout not running), or from a
-                       game that has no countdown
-  unsafe, a mark       his game went silent for 10 seconds or more before the server let him
+                       game that has no countdown; any leave at all, a crash and a closed game
+                       too, while he is aboard a ship he may board (its owner, its crew, its
+                       guests), and everywhere in open space; a city's gate, out and
+                       back, and a ship that takes him to another server
+  unsafe, a mark       anywhere else: his game went silent for 10 seconds or more before the server let him
                        go (a crash, a lost connection: the timeout); he quit the game, typed
                        disconnect, or joined another server without waiting out the countdown
                        on a server that has one

@@ -50,6 +50,9 @@ public EventMenuDisplay(Name[],Data[],Len)
 	get_mapname(Map,7)
 	if(!equali(Map,"adv_",4))
 		ARP_AddMenuItem(id,"Jobs on this map","MenuJobs")
+	// and has objectives: their window comes back after its X (msscript's command; a game without the window reads them)
+	else
+		ARP_AddMenuItem(id,"Objectives","MenuObjectives")
 	// the attachments of the weapon in his hands (h9_attachments, while its cvar h9_attachments is on)
 	if(cvar_exists("h9_attachments") && get_cvar_num("h9_attachments"))
 		ARP_AddMenuItem(id,"Weapon attachments","MenuAttachments")
@@ -76,6 +79,9 @@ public MenuInventory(id)
 
 public MenuJobs(id)
 	client_cmd(id,"arp_joblist")
+
+public MenuObjectives(id)
+	client_cmd(id,"ms_objective")
 
 public MenuAttachments(id)
 	client_cmd(id,"attachment")

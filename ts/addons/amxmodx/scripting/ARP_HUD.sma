@@ -88,7 +88,7 @@ public EventHudRender(Name[],Data[],Len)
 	replace_all(Title,255,"#hostname#",Hostname)
 	replace_all(Title,255,"\n","^n")
 	
-	// H9: on an adventure map: who he is, his money and his rank
+	// H9: on an adventure map: who he is, his money and his rank. No payday and no salary: an adventure pays none
 	if(!p_Adventure)
 		p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
 	if(p_Adventure && get_pcvar_num(p_Adventure))
@@ -99,6 +99,7 @@ public EventHudRender(Name[],Data[],Len)
 		get_user_name(id,Temp,63)
 		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,"%s",Temp)
 		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_WALLET,"Credits: $%d",ARP_GetUserWallet(id))
+		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_BANK,"Bank: $%d",ARP_GetUserBank(id))
 		
 		ARP_H9_JobShown(id,Temp,63)
 		if(Temp[0])

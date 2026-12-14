@@ -28,6 +28,9 @@
 // him and those tagged to him) and sends him to one of them at random. When none is open, or havoc9.org does not answer, his game starts an adventure map
 // picked at random, as his own game, as if he had picked it.
 //
+// HIS SQUAD AND HIS CREW go with him too, whoever of them steps into the light first: the other members of his squad and the owner and crew of a ship he is
+// of, when they are within WITH_REACH of him. Who does not want to come moves, as anybody held does.
+//
 // TAGGED PLAYERS (ARP_H9Tags) go with him: as he steps into the light, every player tagged to him is held in it too (each must stand still as he must), and
 // they go where he goes. Into his own game they follow him through havoc9.org's relay: this server tells havoc9.org who they are (ARP_H9Central's
 // H9Central_Follow, h9web arpfollow.js) and holds them until it answers, his game waits for that answer (HOST_LATE at most), and each of them is sent
@@ -56,6 +59,8 @@
 #define GLOW_EVERY 0.5
 #define GLOW_RING 2.0                    // seconds between two rings
 #define GLOW_NEAR 1500.0                 // who is sent the light
+#define WITH_REACH 600.0                 // how near to him his squad and his ship's crew go with him without being tagged to him
+#define WITH_MAX 7                       // the most who go with one (h9web arpfollow.js, MAX_FOLLOWERS)
 #define GATE_REACH 150.0                 // how far from the gate he may be to confirm and to wait
 #define STILL 24.0                       // how far he may move while he waits
 #define OUT_DAYS 3                       // how long a note of somebody who went through the gate counts
@@ -624,12 +629,12 @@ public MapMenu(id,menu,item)
 confirm(id)
 {
 	static text[320]
-	new m = g_Pick[id],with[64],n = tags_count(id)
+	new m = g_Pick[id],with[64],n = with_count(id)
 	if(m != PICK_RANDOM && (m < 0 || m >= g_MapNum))
 		return
 
 	if(n)
-		formatex(with,charsmax(with),"^n^n\w%d tagged to you go%s with you.",n,n == 1 ? "es" : "")
+		formatex(with,charsmax(with),"^n^n\w%d of your squad and crew go%s with you.",n,n == 1 ? "es" : "")
 	if(m == PICK_RANDOM)
 		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
 	else
@@ -690,24 +695,61 @@ tags_leader(id)
 	return callfunc_end()
 }
 
-tags_count(id)
+with_count(id)
 {
 	new n
 	for(new p = 1;p <= MAX_PLAYERS;p++)
-		if(p != id && is_user_alive(p) && !is_user_bot(p) && tags_leader(p) == id)
+		if(g_Go[p] && g_Mode[p] == MODE_FOLLOW ? g_Lead[p] == id : goes_with(id,p))
 			n++
-	return n
+	return min(n,WITH_MAX)
+}
+
+// Whether p goes along when id does: tagged to him, wherever p is on the map; else of his squad or of his ship's crew, and near him
+bool:goes_with(id,p)
+{
+	if(p == id || !is_user_alive(p) || is_user_bot(p) || pev(p,pev_iuser1))
+		return false
+	if(tags_leader(p) == id)
+		return true
+
+	new Float:a[3],Float:b[3]
+	pev(id,pev_origin,a)
+	pev(p,pev_origin,b)
+	if(get_distance_f(a,b) > WITH_REACH)
+		return false
+
+	new group = tags_group(id)
+	return (group && group == tags_group(p)) || crewmates(id,p)
+}
+
+// the number his squad shares here, 0 for none
+tags_group(id)
+{
+	if(is_plugin_loaded("ARP_H9Tags.amxx",true) < 0 || callfunc_begin("H9Tags_GroupOf","ARP_H9Tags.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	return callfunc_end()
+}
+
+bool:crewmates(id,p)
+{
+	if(is_plugin_loaded("ARP_H9Ships.amxx",true) < 0 || callfunc_begin("H9Ships_Crewmates","ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_int(p)
+	return callfunc_end() == 1
 }
 
 // They step into the light with him, wherever they are on the map
 follow_hold(id,wait)
 {
-	new name[33],text[96]
+	new name[33],text[96],n
 	get_user_name(id,name,charsmax(name))
-	for(new p = 1;p <= MAX_PLAYERS;p++)
+	for(new p = 1;p <= MAX_PLAYERS && n < WITH_MAX;p++)
 	{
-		if(p == id || !is_user_alive(p) || is_user_bot(p) || g_Go[p] || tags_leader(p) != id)
+		if(g_Go[p] || !goes_with(id,p))
 			continue
+		n++
 		g_Mode[p] = MODE_FOLLOW
 		g_Lead[p] = id
 		g_Go[p] = true
@@ -746,6 +788,7 @@ follow_send(id,const to[],const title[],bool:own)
 		g_Go[p] = false
 		remove_task(GATE_TASK + p)
 		beam_flash(p)
+		leaving(p,200)
 		client_print(p,print_center,"With %s to %s",name,title)
 		log_amx("[ARP] gate: %N goes with %N to %s",p,id,to)
 		out_mark(p)
@@ -837,6 +880,16 @@ follow_answer(uid,code,followers)
 bool:hosting(id)
 	return id == 1 && !is_dedicated_server()
 
+// ARP_H9Central: he leaves this server in the next seconds and it is not his doing; 0: he stays
+leaving(id,seconds)
+{
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) < 0 || callfunc_begin("H9Central_Leaving","ARP_H9Central.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(seconds)
+	callfunc_end()
+}
+
 // His game goes to that server. In his own game, after the others he takes along, so that it does not close under them
 leader_go(id,const to[],const title[],others)
 {
@@ -860,6 +913,9 @@ public LateGo(task)
 
 go_message(id,const to[],const title[])
 {
+	// the gate sends him away: that is no unsafe leave ("follow" waits up to three minutes for the leader's game)
+	if(!equal(to,"aboard"))
+		leaving(id,200)
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
 	write_string(to)
 	write_string(title)
@@ -912,6 +968,8 @@ go_off(id,const why[],r,g,b)
 	g_FollowOf[id] = 0
 	remove_task(GATE_TASK + id)
 	beam_fx(id,0)
+	if(hosting(id))
+		leaving(id,0)
 	if(is_user_connected(id))
 		h9vgui_notice_bar(id,"gate.beam",why,0,2.0,r,g,b,-1.0,0.3)
 	if(g_Mode[id] != MODE_FOLLOW)
@@ -995,7 +1053,7 @@ go(id)
 		g_Asking[id] = true
 		h9vgui_notice_bar(id,"gate.beam","Finding an open adventure...",1000,8.0,200,160,255,-1.0,0.3)
 		callfunc_push_int(id)
-		callfunc_push_int(1 + tags_count(id))
+		callfunc_push_int(1 + with_count(id))
 		callfunc_push_int(0)
 		callfunc_end()
 		return
@@ -1313,6 +1371,9 @@ back_begin(id)
 		return
 	}
 
+	// his own game closes as he goes and takes his last save down with it: havoc9.org hears it now
+	if(hosting(id))
+		leaving(id,wait + 60)
 	g_Mode[id] = MODE_BACK
 	g_Go[id] = true
 	g_GoWait[id] = wait
@@ -1456,8 +1517,22 @@ public EventReady(const name[],const data[],len)
 	spot_ready(id)
 	if(riding(id) || coming(id))
 		g_Spotted[id] = false
+	// a new character of this server, or one with no place kept on this map: out of the gate, as a central one
+	else if(g_SpotOn && get_pcvar_num(p_Spot) && !g_Spotted[id] && !g_Came[id])
+		came_set(id)
 	arrive(id)
 	return PLUGIN_CONTINUE
+}
+
+// He comes out at the gate's [arrive] spot as he comes into the world. The time is kept with it: CameTick drops a mark that is CAME_GIVE old
+came_set(id)
+{
+	if(!g_Up || !g_Has || !g_Arrive || !get_pcvar_num(p_On))
+		return
+
+	g_Came[id] = true
+	g_CameSince[id] = get_gametime()
+	g_CameWake[id] = g_CameSince[id]
 }
 
 // He went through the gate of this server and is back: he comes out at its [arrive] spot
@@ -1661,9 +1736,9 @@ public H9Gate_Loaded(id,const spot[])
 	// ARP_H9Central: the character has been on another map since it left this one; it comes out of the adventure gate, as a traveller does
 	if(equal(spot,"elsewhere"))
 	{
-		g_Came[id] = g_Arrive
-		if(riding(id) || coming(id))
-			g_Came[id] = false
+		g_Came[id] = false
+		if(!riding(id) && !coming(id))
+			came_set(id)
 		arrive(id)
 		return
 	}
@@ -1975,7 +2050,7 @@ public CameTick()
 			g_Came[id] = false
 			continue
 		}
-		if(now < g_CameWake[id] || !is_user_alive(id))
+		if(now < g_CameWake[id] || !g_Seen[id] || !is_user_alive(id) || pev(id,pev_iuser1))
 			continue
 
 		g_Came[id] = false

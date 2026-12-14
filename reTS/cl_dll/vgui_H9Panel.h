@@ -25,15 +25,28 @@ struct CH9Art
 	static const CH9Art* Find(const char* name);
 };
 
-// An art resampled to a size in pixels through its nine-slice: the corners at the art's scale,
-// the edges stretched along their length, the middle both ways. Nearest-neighbour, the art being
-// pixel art. Each is kept for the life of the client, per art and size (H9ArtBitmap), since
-// VGUI1 frees no texture; NULL once 64 sizes are made.
-class CH9ArtBitmap : public vgui::Bitmap
+// An art stretched to a panel of any size as a nine-slice: the corners keep their shape, the edges are stretched along their length, the
+// middle both ways. The nine pieces are textures made once (H9ArtBitmap), since VGUI1 frees none. Draw it right after H9ArtBitmap gave it:
+// there is one of each art, fitted to the size asked for last.
+class CH9ArtBitmap : public vgui::Image
 {
 public:
-	CH9ArtBitmap(const CH9Art* art, int wide, int tall, float scale);
+	explicit CH9ArtBitmap(const CH9Art* art);
+	void Fit(int wide, int tall, float scale);
+	void Remake() { m_bMade = false; } // in the player's new colour, at the next paint
 	void SetAlpha(int alpha); // 255 opaque
+
+protected:
+	void paint(vgui::Panel* panel) override;
+
+private:
+	int Corner() const;
+	bool Make(vgui::Panel* panel);
+
+	const CH9Art* m_pArt;
+	int m_iIds[9];
+	bool m_bMade;
+	int m_iDcx, m_iDcy; // a corner on the panel
 };
 CH9ArtBitmap* H9ArtBitmap(const CH9Art* art, int wide, int tall, float scale);
 

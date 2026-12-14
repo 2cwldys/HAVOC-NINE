@@ -100,6 +100,7 @@ With msscript_difficulty 2 these are doubled. msscript_difficulty_show prints th
 
 XP. "XP set" is the number in the script (NPC_GIVE_EXP or NPC_BASE_EXP). Classic's base makes more of it: x 4, then x 1.5 with one player on the
 server and 0.5 more for each further one. A boss gets x 8 besides. "XP" in the table is the result for one player. It is shared by the damage each player did.
+A killed player is worth experience too: arp_h9_kill_xp (300) and arp_h9_kill_xp_level (50) for each level of his (ARP_H9Ranks, docs\COMMANDS.txt).
 
 KIND decides what a kill may leave. Fodder is under 200 health, tough from 200, a boss from 3,000 (msscript\src\plugin\ammo.cpp).
 

@@ -98,7 +98,8 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    havoc9.org's relay; the site keeps it in memory only while the relay carries the game, and gives it only with the answer that lets
    somebody in (crew, guests, the owner's squad, those who follow him; h9web arpspace.js and arpfollow.js). The engine sets it as the
    cvar password before it connects, and takes it out when the relay's way ends. The player of the game needs none. On any other map
-   the game has the password it had before again.
+   the game has the password it had before again. A password the player set for his game himself is passed on in the same way, when it is
+   up to 32 letters and digits: who follows him through a city's gate need not know it. With another one his chat says that they cannot.
  * THE AIR OF OPEN SPACE (arp_h9_ships_ambience, 25 percent in arp.cfg; 0 = none). A quiet loop of air and the hum of the ship's machines
    (sound\h9\space_ambience.wav, made by modelling\make-ship-sounds.py) plays everywhere on the open-space map, for everybody who joins.
  * THE SOUNDS OF A TAKE-OFF AND A LANDING (arp_h9_ships_flight_sounds, 1 in arp.cfg; 0 = none). A take-off and a landing that fly play

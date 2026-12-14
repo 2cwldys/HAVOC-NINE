@@ -2197,3 +2197,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    sides and as a Lieutenant.
 
     client.dll MD5 : fb866e7d940facd94a3840960142c7fa
+
+145. The panels' art never runs out, and "Objectives" brings the list back (2026-12-14; docs\H9_VGUI.txt)
+   cl_dll/vgui_H9Panel.cpp, .h: each art is cut into nine pieces once, which every size of panel stretches. Before, each size was a picture of
+   its own, 64 at most, as VGUI1 frees none: in a long game they ran out, and every new size was a see-through box after that.
+   cl_dll/ms/objpanel.cpp: a list the player asked for (ms_objective, /objective, "Objectives" in /menu) shows again after its X, unrolled.
+   cl_dll/ms/objpanel_calc.h: the window of the keys names the roleplay menu on adventure maps too. Tests: objpanel_test. Seen in a game: solid panels, and the list by the menu.
+
+    client.dll MD5 : 8fbfd06d0696ae178d93d875a50c84ce

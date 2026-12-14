@@ -228,13 +228,15 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      last lines sent. The HUD is a panel at the top left. cl_h9_arphud 0 gives him the text HUD (arp_hudstate says TEXT HUD
      within two seconds), arp_hud_panel 0 on the server gives everyone it, and each cl_h9_arphud_* set to 0 takes that part
      off. cl_h9_arphud_list says what the game holds and why. A player on any other client is a TEXT HUD in arp_hudstate.
-     On an adventure map (arp_h9_adventure_on) the panel is cut to what counts there: the character's name, Credits and Job
-     (ARP_HUD), and the lines of what he wears or uses (faction, uniform, cloak, items, wanted); no Location (ARP_Zones), no Held
-     by (ARP_SiegeDoors), no bank, salary or payday.
+     On an adventure map (arp_h9_adventure_on) the panel is cut to what counts there: the character's name, Credits, Bank and
+     Job (ARP_HUD), and the lines of what he wears or uses (faction, uniform, cloak, items, wanted); no Location (ARP_Zones), no Held
+     by (ARP_SiegeDoors), no salary or payday, as an adventure pays none. The needs and the OOC box are there too, as on a
+     roleplay map; the needs do not grow there.
   3. With content: /items and /menu show their entries, each NPC opens its menu, as H9 panels with cl_h9_arpvgui 1 and as
      text menus with 0 (the other H9 panels unchanged), and h9_vgui 0 on the server gives text menus to everyone.
   3a. arp_menu (or say /menu) opens the ARP Client Menu: Inventory (runs say /items), My money and job (a chat
-     line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist; not on an adventure map), Weapon
+     line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist; on an adventure map it
+     is Objectives instead: the objectives' window, also after its X closed it), Weapon
      attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on), Your mech (while you pilot one: its menu, with
      Climb out; docs\ARP_MECH.txt), HUD options (for a game that draws the HUD as panels, the H9 client: 1. Show closed HUD panels
      (h9_hud_reopen), 2. HUD bigger, 3. HUD smaller, 4. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
@@ -677,7 +679,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     (the Dock Master stashes a ship in space), arp_h9_ships_own_game (the terminal names the player's own game), arp_h9_ships_keep_course (the central books keep
     where a ship in space waits or goes), arp_h9_ships_password (a ship's own game has a password); docs\ARP_SHIPS.txt.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
-    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_boss, arp_h9_ranks_innocent, arp_h9_ranks_mutant, arp_h9_ranks_officers, arp_h9_ranks_prole_kills, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    Ranks: arp_h9_kill_xp, arp_h9_kill_xp_again, arp_h9_kill_xp_level, arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_boss, arp_h9_ranks_innocent, arp_h9_ranks_mutant, arp_h9_ranks_mutant_kills, arp_h9_ranks_officers, arp_h9_ranks_prole_kills, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_civil_people, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_payoff, arp_h9_wanted_payoff_pct, arp_h9_wanted_reward, arp_h9_wanted_sink.

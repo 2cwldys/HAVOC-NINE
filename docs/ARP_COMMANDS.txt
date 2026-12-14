@@ -67,7 +67,7 @@
                           On a roleplay map an H9 game also draws it over your head in red, as well as in chat.
    /shout <text>  (/s)    speaks twice as far as normal.
    /whisper <text>  (/quiet, /w, /q)   speaks half as far.
-   /ooc <text>            out of character, to everybody (arp_ooc: 0 off, 1 in chat, 2 in a box on the right of the screen).
+   /ooc <text>            out of character, to everybody (arp_ooc: 0 off, 1 in chat, 2 in a box on the right of the screen). On adventure maps too.
    /cnn <text>            a news headline to everybody, once every arp_cnn seconds per server (0 turns it off).
    /advert <text>         an advertisement to everybody, once every arp_advert seconds (0 turns it off).
    /com <text>            police only: a message to every police officer.
@@ -175,7 +175,7 @@
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
    Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave; with arp_h9_siege_writ 1 they sell the Writ of Cassus Belli), arp_h9_recruit_wait 300 (seconds before a player may join or leave again), arp_h9_enlist 30 (minutes between two free issues of equipment to a member; 0: none), arp_h9_enlist_kit (what it is).
    Ranks        arp_h9_ranks 1 (plugin 0; reputation with the Republic and the Insurrection opens the jobs of configs\arp\ranks.ini at their recruiters), arp_h9_ranks_wanted 5,
-                arp_h9_ranks_enemy 5 and arp_h9_ranks_soldier 1 (the reputation for a wanted player, an enemy player, an enemy soldier), arp_h9_ranks_mutant 1 and
+                arp_h9_ranks_enemy 5 and arp_h9_ranks_soldier 1 (the reputation for a wanted player, an enemy player, an enemy soldier), arp_h9_ranks_mutant 1 (at every arp_h9_ranks_mutant_kills, 25) and
                 arp_h9_ranks_boss 10 (plugin 0; a mutant and a boss of msscript's, with his own side; msscript tells it with arp_h9_mutant_killed), arp_h9_ranks_again 1440 (minutes in which the
                 same player counts once), arp_h9_ranks_innocent 5 (what an innocent of one's own town costs; nothing for the holder of an office no recruiter gives), arp_h9_ranks_prole_kills 1 (a Proletarian player counts as an innocent; 0: only msscript's citizens and bots), arp_h9_ranks_strikes 3 (how many cost a rank), arp_h9_ranks_days 3 (how
                 long a dismissed member is not taken back), arp_h9_ranks_window 1 (plugin 0; the ranks as a window, 0: the menu), arp_h9_ranks_remove 1 (plugin 0; a higher rank removes a lower one with the use key's menu) and arp_h9_ranks_removed 7 (the days the recruiters do not take him back), arp_h9_ranks_officers 1 (plugin 0; officers promote, demote and remove the members below them with /menu, the faction window or /members), arp_h9_ranks_fine 5 (plugin 0; the percent of his bank that a demotion or a dismissal costs, paid into a town's treasury or the faction's bank). /rank, chat: your reputation and the next rank. docs\ARP_FACTIONS.txt 1b.

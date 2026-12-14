@@ -577,8 +577,16 @@ void CmdKeys()
 int __MsgFunc_MSObj(const char* pszName, int iSize, void* pbuf)
 {
 	(void)pszName;
-	if (Decode((const unsigned char*)pbuf, iSize, gHUD.m_flTime, s_state))
+	const unsigned char* buf = (const unsigned char*)pbuf;
+	if (Decode(buf, iSize, gHUD.m_flTime, s_state))
 		s_listDirty = true;
+	// he asked for the list (ms_objective, /objective, "Objectives" in /menu): it comes back after its X, and unrolled
+	if (iSize > 2 && buf[0] == OP_LIST && (buf[1] & PART_ASKED) && (buf[1] & PART_LAST) && H9Min_On())
+	{
+		H9Min_Remember(h9min::MARK_CLOSED, KEY_LIST, false);
+		H9Min_Remember(h9min::MARK_HUD, KEY_LIST, false);
+		s_listDirty = true;
+	}
 	return 1;
 }
 

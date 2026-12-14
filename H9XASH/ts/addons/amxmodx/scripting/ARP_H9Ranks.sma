@@ -56,7 +56,13 @@ new g_OffName[RK_OFFMAX][33],g_OffSide[RK_OFFMAX],g_OffNum      // the officers 
 new p_On
 new p_Wanted
 new p_RepMutant
+new p_RepMutants
+new g_Mutants[MAX_PLAYERS + 1]                 // the mutants he has killed since his last reputation for them
 new p_RepBoss
+new p_KillXp
+new p_KillXpLevel
+new p_KillXpAgain
+new Trie:g_KillXp                                // "<who killed> <whom>": when that kill last gave experience on this map (get_systime)
 new p_Enemy
 new p_Bot
 new p_Again
@@ -146,8 +152,17 @@ public plugin_init()
 	p_Bot = register_cvar("arp_h9_ranks_soldier","1")
 	// the reputation for killing a mutant, and a boss (a mini-boss its killer, the final boss everyone in play), msscript's word
 	p_RepMutant = register_cvar("arp_h9_ranks_mutant","0")
+	// how many mutants he kills for it, counted while he is on the map
+	p_RepMutants = register_cvar("arp_h9_ranks_mutant_kills","1")
 	p_RepBoss = register_cvar("arp_h9_ranks_boss","0")
 	register_srvcmd("arp_h9_mutant_killed","CmdMutantKilled")
+	// the experience for killing a player, in the skill of the weapon (msscript_kill_xp): so much (0: none), so much more for each level of his, and
+	// the minutes in which the same player gives it once
+	p_KillXp = register_cvar("arp_h9_kill_xp","0")
+	p_KillXpLevel = register_cvar("arp_h9_kill_xp_level","50")
+	p_KillXpAgain = register_cvar("arp_h9_kill_xp_again","30")
+	g_KillXp = TrieCreate()
+	register_event("DeathMsg","EventKillXp","a")
 	// the minutes in which the same player counts once
 	p_Again = register_cvar("arp_h9_ranks_again","1440")
 	// innocents in a town of one's own: the reputation each costs, how many cost a rank (0: none do), the days a dismissed member is not taken back
@@ -197,6 +212,7 @@ public client_disconnected(id)
 
 rank_clear(id)
 {
+	g_Mutants[id] = 0
 	win_shut(id,true)
 	g_Seq[id]++
 	g_Loaded[id] = false
@@ -1800,6 +1816,46 @@ public H9Central_RankLoad(id,const text[])
 	return 1
 }
 
+// A player killed a player, on a roleplay or an adventure map: experience for his character, whatever side he is on. Not for one of his own
+// faction or a friend of it, nor of his own squad, and once in arp_h9_kill_xp_again minutes for the same one. Bots and soldiers give none.
+public EventKillXp()
+{
+	new by = read_data(1),id = read_data(2),base = get_pcvar_num(p_KillXp)
+	if(base < 1 || by == id || !person(by) || !person(id) || !cvar_exists("msscript_skill_got"))
+		return
+
+	new side = ARP_H9_SideOf(by),other = ARP_H9_SideOf(id)
+	if(side > ARP_H9_TEAM_NONE && other > ARP_H9_TEAM_NONE && side != ARP_H9_TEAM_PROLETARIAN && other != ARP_H9_TEAM_PROLETARIAN
+	&& (side == other || ARP_H9_Relation(side,other) == H9_REL_FRIENDS))
+		return
+	new group = squad_of(by)
+	if(group && group == squad_of(id))
+		return
+
+	new one[36],two[36],pair[76],at,now = get_systime()
+	get_user_authid(by,one,charsmax(one))
+	get_user_authid(id,two,charsmax(two))
+	formatex(pair,charsmax(pair),"%s %s",one,two)
+	if(TrieGetCell(g_KillXp,pair,at) && now - at < get_pcvar_num(p_KillXpAgain) * 60)
+		return
+	TrieSetCell(g_KillXp,pair,now)
+
+	new weapon[40]
+	read_data(3,weapon,charsmax(weapon))
+	replace_all(weapon,charsmax(weapon),"^"","")
+	replace_all(weapon,charsmax(weapon),";","")
+	server_cmd("msscript_kill_xp %d %d %d %d ^"%s^"",by,id,base,max(get_pcvar_num(p_KillXpLevel),0),weapon)
+}
+
+// ARP_H9Tags: the number his squad shares here, 0 for none
+squad_of(id)
+{
+	if(is_plugin_loaded("ARP_H9Tags.amxx",true) < 0 || callfunc_begin("H9Tags_GroupOf","ARP_H9Tags.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	return callfunc_end()
+}
+
 // msscript (pickups.cpp ReportMutantKill): a player killed a monster that is an enemy of players. kind 0 a monster (arp_h9_ranks_mutant),
 // 1 a mini-boss or a boss-sized monster, 2 the final boss, for which every player in play is told (arp_h9_ranks_boss). Reputation with his
 // own side; a Proletarian, a player of no side and one not loaded yet get none.
@@ -1814,8 +1870,15 @@ public CmdMutantKilled()
 		return PLUGIN_HANDLED
 
 	new side = ARP_H9_SideOf(id),gain = get_pcvar_num(kind > 0 ? p_RepBoss : p_RepMutant)
-	if(side >= 1 && side <= RK_SIDES && gain > 0)
-		rep_add(id,side,gain)
+	if(side < 1 || side > RK_SIDES || gain <= 0)
+		return PLUGIN_HANDLED
+	if(kind <= 0)
+	{
+		if(++g_Mutants[id] < get_pcvar_num(p_RepMutants))
+			return PLUGIN_HANDLED
+		g_Mutants[id] = 0
+	}
+	rep_add(id,side,gain)
 
 	return PLUGIN_HANDLED
 }

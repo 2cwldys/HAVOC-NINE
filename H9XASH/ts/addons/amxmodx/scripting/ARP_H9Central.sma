@@ -194,6 +194,8 @@ new p_unsafe                       // arp_h9_central_unsafe_notice
 new p_names                        // arp_h9_central_names
 new g_realName[MAXPL][33]          // his own name while his character's is his name on the server (arp_h9_central_names); "" for none
 new bool:g_keepName                // a claim's answer unloads the last character before the next: the name is not given back between them
+new bool:g_hostHeld                // the host of this local game: the mark havoc9.org holds on his character (host_mark)
+new g_whyNot[176]                  // what havoc9.org said when it refused this server
 new bool:g_unsafe[MAXPL], Float:g_unsafeAt[MAXPL]   // the claim said his character's last session ended unsafely: he is to be told, then
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
 new bool:g_checking                // because a commit was refused for a ship
@@ -397,6 +399,29 @@ public H9Central_CleanExit(id)
 		g_cleanAt[id] = get_gametime()
 }
 
+// The game itself sends him off this server (a gate, a ship, the last moments of the logout countdown): a leave within that many
+// seconds is a clean one. 0: he stays after all (callfunc)
+public H9Central_Leaving(id, seconds)
+{
+	if (id < 1 || id >= MAXPL)
+		return
+	g_cleanAt[id] = seconds > 0 ? get_gametime() + float(seconds) - CLEAN_SECONDS : 0.0
+	host_mark()
+}
+
+bool:sent_off(id)
+	return g_cleanAt[id] > 0.0 && get_gametime() - g_cleanAt[id] <= CLEAN_SECONDS
+
+// The host of a local game takes his last save down with him when he leaves, so havoc9.org holds a mark on his character meanwhile (claim,
+// "host"). It hears at once when leaving becomes safe (aboard a ship, on his way through a gate) and when it is not any more ("hold")
+host_mark()
+{
+	if (is_dedicated_server() || !is_user_connected(1) || g_state[1] != ST_LOADED)
+		return
+	if ((sent_off(1) || aboard_ship(1)) == g_hostHeld)
+		want(1, W_SAVE)
+}
+
 public FwCmdStart(id)
 {
 	if (id >= 1 && id < MAXPL)
@@ -407,13 +432,16 @@ public FwCmdStart(id)
 // How he leaves the server, read as he disconnects: EXIT_CLEAN by the logout countdown (H9Central_CleanExit), or by an ordinary
 // disconnect where there is no countdown for him; EXIT_UNSAFE when his game went silent (a crash, a lost connection: the timeout)
 // or he left without the countdown (quit, disconnect typed, another server joined); EXIT_UNSAID for a kick (an admin's, h9_presence's),
-// which is not his doing, and for a leave the server makes for its own reasons. On Xash3D AMX Mod X gets no reason for a leave
+// which is not his doing, and for a leave the server makes for its own reasons. Aboard a ship he may board (ARP_H9Ships: its owner,
+// crew and guests, and everybody in open space) every leave is EXIT_CLEAN: a ship is a safe place to log off. On Xash3D AMX Mod X gets no reason for a leave
 // (client_disconnected's drop is false and its message empty for every one), so the command the engine runs as it drops him says
 // it: "disconnect" (the H9 game's own) or "dropclient" from his game, "kick", "banid" or "addip" from the server.
 exit_kind(id)
 {
 	new Float:now = get_gametime()
-	if (g_cleanAt[id] > 0.0 && now - g_cleanAt[id] <= CLEAN_SECONDS)
+	if (sent_off(id))
+		return EXIT_CLEAN
+	if (aboard_ship(id))
 		return EXIT_CLEAN
 	// the host of a local game closed it without the countdown (the H9 engine sets _h9_quitting as it quits)
 	if (host_quitting(id))
@@ -431,6 +459,15 @@ exit_kind(id)
 // (engine-h9-logout.patch). A map change looks the same to this plugin (every player leaves and comes back) but sets nothing
 bool:host_quitting(id)
 	return id == 1 && !is_dedicated_server() && get_cvar_num("_h9_quitting") > 0
+
+// Whether he is aboard a ship he may board, or anywhere in open space (ARP_H9Ships)
+bool:aboard_ship(id)
+{
+	if (callfunc_begin("H9Ships_OnShip", "ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
 
 // Whether he could have left by the logout countdown here: ARP_H9Logout runs with arp_h9_logout_wait above 0, and his game has the countdown
 bool:countdown(id)
@@ -1159,11 +1196,15 @@ claim(id, slot)
 	app_str(g_cid[id])
 	app_raw(",^"slot^":")
 	app_num(slot)
-	if (ships_do("H9Ships_InSpace") > 0)
+	new bool:space = ships_do("H9Ships_InSpace") > 0
+	if (space)
 		app_raw(",^"space^":true")   // nobody plays here who was not let aboard
 	// the host of a local game: havoc9.org marks the character until he leaves the clean way, so that closing the game is an
-	// unsafe exit even when the release never goes out; a map change's reload does not read the mark (h9web arp.js, the lease)
-	if (id == 1 && !is_dedicated_server())
+	// unsafe exit even when the release never goes out; a map change's reload does not read the mark (h9web arp.js, the lease).
+	// In open space he is aboard his ship, where every leave is a clean one (exit_kind)
+	if (id == 1)
+		g_hostHeld = !is_dedicated_server() && !space
+	if (id == 1 && g_hostHeld)
 		app_raw(",^"host^":true")
 	if (g_reload[id])
 		app_raw(",^"reload^":true")
@@ -2785,6 +2826,11 @@ bool:put_save(id, bool:adventure, bool:release, number, &n, limit)
 		if (how != EXIT_UNSAID)
 			app_raw(how == EXIT_CLEAN ? "^"clean^":true," : "^"clean^":false,")
 	}
+	else if (id == 1 && !is_dedicated_server())
+	{
+		g_hostHeld = !(sent_off(id) || aboard_ship(id))
+		app_raw(g_hostHeld ? "^"hold^":true," : "^"hold^":false,")
+	}
 	if (g_dead[id])
 	{
 		app_raw("^"dead^":")
@@ -3256,6 +3302,11 @@ unload(id)
 		callfunc_push_int(id)
 		callfunc_end()
 	}
+	if (tags_begin("H9Tags_Gone"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 }
 
 // ---- the factions (ARP_H9Factions, the last part of that plugin) -----------------------------------------------------
@@ -3336,6 +3387,16 @@ op_answer(id, EzJSON:a)
 facs_ready(id)
 {
 	if (!facs_begin("H9Factions_Ready"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(g_member[id], false)
+	callfunc_end()
+}
+
+// ARP_H9Tags: which character he plays now, and that he plays none of these any more. Its squad comes from havoc9.org
+tags_ready(id)
+{
+	if (!tags_begin("H9Tags_Ready"))
 		return
 	callfunc_push_int(id)
 	callfunc_push_str(g_member[id], false)
@@ -4342,9 +4403,27 @@ public H9Central_Relay(id)
 	if (ship_call(id))
 	{
 		// the password of a ship's own game (ARP_H9Ships, arp_h9_ships_password): havoc9.org gives it only to those it lets in, and keeps it no longer than the relay
-		new pw[24]
+		new pw[64]
 		if (cvar_exists("_h9_shippw"))
 			get_cvar_string("_h9_shippw", pw, charsmax(pw))
+		// else the one the player gave his game himself, so that who follows him in needs not know it. Their games take up to 32 letters and digits
+		if (!pw[0])
+		{
+			get_cvar_string("sv_password", pw, charsmax(pw))
+			if (equali(pw, "none"))
+				pw[0] = 0
+			new bool:fits = strlen(pw) <= 32
+			for (new i = 0; pw[i] && fits; i++)
+				fits = isalnum(pw[i]) != 0
+			if (!fits)
+			{
+				static bool:said
+				if (!said && is_user_connected(id))
+					client_print(id, print_chat, "[HAVOC 9] Your game's password has more than 32 characters, or others than letters and digits: your friends cannot come in by themselves.")
+				said = true
+				pw[0] = 0
+			}
+		}
 		if (pw[0])
 		{
 			app_raw(",^"password^":")
@@ -4929,7 +5008,11 @@ go_local()
 	if (g_offList)
 		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
 	else
+	{
 		log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
+		if (g_whyNot[0])
+			log_amx("[arp_h9_central] havoc9.org: %s", g_whyNot)
+	}
 	for (new p = 1; p < MAXPL; p++)
 	{
 		if (g_state[p] == ST_NONE || !is_user_connected(p))
@@ -4991,6 +5074,9 @@ public Answer(EzHttpRequest:request)
 		ezjson_object_get_string(root, "reason", reason, charsmax(reason))
 		offList = bool:equal(reason, "map")
 	}
+	// why, for the log and for the host of a local game (go_local, Notices)
+	if (refused && !offList && ezjson_object_has_value(root, "message", EzJSONString))
+		ezjson_object_get_string(root, "message", g_whyNot, charsmax(g_whyNot))
 	if (refused)
 		refused_again(err)
 	else if (code == 200)
@@ -5303,6 +5389,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 					ezjson_free(f)
 				}
 				facs_ready(id)
+				tags_ready(id)
 				bars_of(root, id)
 				ask_admin(id)
 				client_print(id, print_chat, "[HAVOC 9] Loaded from HAVOC 9's central database.")
@@ -5396,7 +5483,17 @@ Notices()
 		switch (where)
 		{
 			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
-			case SAID_LOCAL: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
+			case SAID_LOCAL:
+			{
+				notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
+				// his own game: he is the one who can do something about it
+				if (id == 1 && !is_dedicated_server() && g_whyNot[0])
+				{
+					client_print(id, print_chat, "[HAVOC 9] %s", g_whyNot)
+					client_print(id, print_chat, "[HAVOC 9] Until then your ship stays in this game: nobody can follow you or come aboard from another server.")
+					client_print(id, print_chat, "[HAVOC 9] Permanent death does not count in this game either.")
+				}
+			}
 			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", CENTRAL_HOLD, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
@@ -5464,6 +5561,7 @@ public Enforce()
 		use_look()   // arp.cfg has been run by then
 	ms_tell_mode()
 	map_close_look()
+	host_mark()
 	Notices()
 	UnsafeNotices()
 	WebNotices()

@@ -56,7 +56,8 @@
 
 	if( $get(ent_me,isplayer) ) svplaysound game.sound.body game.sound.maxvol $get(ent_me,scriptvar,'PLR_SOUND_STOMACHHIT1')
 
-	playermessage $get(ent_me,id) You have been EFFECT_DESC_ED BE_RESIST_STRING
+	//H9: without BE_RESIST_STRING: who has no resistance rolls none, and read the name of the variable
+	playermessage $get(ent_me,id) You have been EFFECT_DESC_ED
 
 	callevent local.effect.duration effect_die
 

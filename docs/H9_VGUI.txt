@@ -1394,6 +1394,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  The cvars are read through a settle time of 0.4 seconds, so a colour typed as three commands is one change, and a change is made once
  (h9theme::Generation counts them). VGUI1 frees no texture, so the old art stays with the engine when a new colour makes it again: no more than twelve
  colours do that in one game, and then the art keeps the colour it has until the game is restarted (the rest follows the cvars as ever).
+ The art itself is nine textures of each sprite, made once and stretched to a panel of any size (CH9ArtBitmap). Until client.dll item 145 each
+ size of a panel was a texture of its own, 64 at most: in a long game they ran out, and every new size was a see-through box with no frame.
  Check, in a game with the new client.dll: cl_h9_vgui_color 40 160 255 and open a menu, take a notice (a mode's banner), look at Apollo RP's
  HUD and the inventory window: all blue, the art and the text and the rails, the red warning rows still red, the need bars still green to
  red. cl_h9_vgui_color default: the purple again. cl_h9_vgui_color 128 128 128: grey. cl_h9_vgui_color with no argument prints what it is.

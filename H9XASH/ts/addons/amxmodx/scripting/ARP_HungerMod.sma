@@ -102,7 +102,8 @@ public plugin_precache()
 
 public plugin_init() register_event("DeathMsg","EventDeathMsg","a")
 
-// Hunger and thirst grow, slow and starve on roleplay maps only. On an adventure map the food is there, and eating it counts for the character all the same
+// Hunger and thirst grow, slow and starve on roleplay maps only. On an adventure map the food is there, and eating it counts for the character all the same,
+// so what he has of both is on his screen there too (EventHudRender)
 bool:HungerHere()
 	return !cvar_exists("arp_h9_adventure_on") || !get_cvar_num("arp_h9_adventure_on")
 
@@ -332,7 +333,7 @@ public ARP_Salary(id)
 public EventHudRender(Name[],Data[],Len)
 {
 	new id = Data[0]
-	if(!is_user_alive(id) || Data[1] != HUD_SEC || !HungerHere() || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
+	if(!is_user_alive(id) || Data[1] != HUD_SEC || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
 		return
 	
 	new Hungry = get_pcvar_num(p_HungerEnabled),Thirsty = get_pcvar_num(p_ThirstEnabled) && g_ThirstKnown[id] != 1

@@ -14,7 +14,7 @@
 
 new g_OOCText[MAX_LINES][129]
 
-// H9: an adventure map (arp_h9_adventure_on, ARP_Core): the chat commands of the ARP plugins, the phones and the bugs work here; talk and voice are the game's own
+// H9: an adventure map (arp_h9_adventure_on, ARP_Core): the chat commands of the ARP plugins, the phones, the bugs and out of character chat work here; talk and voice are the game's own
 new bool:g_Adventure
 //new g_Counter = REFRESH_TIME
 
@@ -135,17 +135,18 @@ public plugin_init()
 	register_event("DeathMsg","EventDeathMsg","a")
 
 	ARP_AddCommand("say /hangup","- hangs up phone")
+	ARP_AddCommand("say /me","<action> - performs action")
+
+	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
+	ARP_RegisterEvent("HUD_Render","EventHudRender")
+	set_task(get_pcvar_float(p_OocRefresh),"HudRefresh")
 
 	if(g_Adventure)
 		return
-
-	ARP_RegisterEvent("HUD_Render","EventHudRender")
 	
 	ARP_AddCommand("say /shout","<message> - shouts message")
 	ARP_AddCommand("say /cnn","<message> - sends news headline")
 	ARP_AddCommand("say /advert","<message> - advertises message")
-	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
-	ARP_AddCommand("say /me","<action> - performs action")
 	ARP_AddCommand("say /com","(COP) <message> - sends message to all cops")
 	ARP_AddCommand("say /911","<message> - summons police/medical")
 
@@ -155,8 +156,6 @@ public plugin_init()
 	register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
 	//register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
 	//register_forward(FM_Voice_SetClientListening,"ForwardSetClientListening")
-
-	set_task(get_pcvar_float(p_OocRefresh),"HudRefresh")
 }
 
 public ARP_Init()
@@ -565,7 +564,7 @@ public CmdSay(id)
 	}
 	DestroyTravTrieIterator(Iter)
 	
-	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5))
+	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5) && !equali(Args,"/me ",4) && !equali(Args,"/ooc ",5) && !equali(Args,"//",2))
 		return PLUGIN_CONTINUE
 
 	//while(replace(Args,255,"%s","") || replace(Args,255,"%d","") || replace(Args,255,"%i","") || replace(Args,255,"%f","") || replace(Args,255,"%c","")) { }

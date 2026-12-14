@@ -6088,6 +6088,29 @@ public H9Ships_Has(num)
 public H9Ships_Riding(id)
 	return id >= 1 && id <= MAX_PLAYERS && rider_find(id) >= 0 ? 1 : 0
 
+// ARP_H9Central: whether he is aboard a ship he may board (its owner, crew, guests), or anywhere in open space: leaving there is safe
+public H9Ships_OnShip(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !get_pcvar_num(p_On))
+		return 0
+	if(g_Space)
+		return 1
+
+	new sh[SHIP],Float:lo[3],Float:hi[3]
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_Ships,i,sh)
+		if(!sh[S_ENT] || !pev_valid(sh[S_ENT]) || !(rights_of(id,sh) & RIGHT_BOARD))
+			continue
+		pev(sh[S_ENT],pev_absmin,lo)
+		pev(sh[S_ENT],pev_absmax,hi)
+		if(inside(id,lo,hi))
+			return 1
+	}
+
+	return 0
+}
+
 // ARP_H9Gate: his character is on its way aboard a ship (it came with one, or the transporter takes it up), so his log-off place is not used
 public H9Ships_Bringing(id)
 	return id >= 1 && id <= MAX_PLAYERS && (g_SShip[id] || g_BShip[id]) ? 1 : 0
@@ -8005,6 +8028,21 @@ over_host_go()
 		game_to(1,g_OverTo,g_OverName)
 }
 
+// ARP_H9Gate: whether both own or crew the same ship of those known here, wherever it and they are
+public H9Ships_Crewmates(id,p)
+{
+	if(id < 1 || id > MAX_PLAYERS || p < 1 || p > MAX_PLAYERS || id == p || !g_StKnown[id] || !g_StKnown[p])
+		return 0
+	new sh[SHIP]
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_Ships,i,sh)
+		if(crew_rights(id,sh) && crew_rights(p,sh))
+			return 1
+	}
+	return 0
+}
+
 // ARP_H9Tags' "Invite my crew": whether id stands in a docked ship that p is crew of (has a right on), wherever p is on the map
 public H9Ships_CrewHere(id,p)
 {
@@ -9537,6 +9575,14 @@ game_to(id,const to[],const name[])
 {
 	if(is_user_bot(id))
 		return
+
+	// the ship takes him away: that is no unsafe leave
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Leaving","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(200)
+		callfunc_end()
+	}
 
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
 	write_string(to)

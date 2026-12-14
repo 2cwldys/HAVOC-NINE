@@ -59,25 +59,25 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "ec893f7535ad55adafa7f7b5563a2d4e547e1bb270934e2a2bdfe1b697f3f748",
+      "sha256": "b23a669532085245412638edf50763465868a82371eb91eb0f40fb1d816761bf",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "ARP_H9Menu.amxx",
-      "sha256": "9692be5cfb7d91ed1ac20f462d50bf1678f88a73915653d382aba7443abbd88a",
+      "sha256": "18afbedc52b920d64c526bdd3d0ad273012b1a5edbe6bc4f8731f87a0499ae6a",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "ARP_HUD.amxx",
-      "sha256": "b9712d5bb5d6b3302c2555544431731156e70d7a9040a266dd3ab55cb7222d72",
+      "sha256": "65c30b6d2eb9f2730f2825d5fd07741ca3bfcb5c77c33d485800fb95495ea3de",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "ARP_HungerMod.amxx",
-      "sha256": "705edfc92d4613722e4e000faaa1af656b11a07b16905e2e01b8af90de84af39",
+      "sha256": "9b28a8208cf089a0dae2d8913eacc8bd989db75e9b647806c4b36064430c5a65",
       "note": "build 1.74"
     },
     {
@@ -107,7 +107,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "b271ad21b10931a120870aee23f1a7a09079211326fc2fc208c0c5079a2f9841",
+      "sha256": "98a513699c60c996f4586ae623067284253a1b6ab3b94c6f716479312b12a9b1",
       "note": "build 1.74"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "1c821fcba28b54ea4329e96614776b6eb533d64fa801618068ffebc31489dfe8",
+      "sha256": "3e980f8b0058060db97bf1909b8705ff96dcc89aaa63bf84cfb496568ba7fdfe",
       "note": "build 1.74"
     },
     {
@@ -311,31 +311,31 @@
     {
       "kind": "meta",
       "file": "EntMod_i386.so",
-      "sha256": "9ac40cdef66840bac423d0c6e65e7cdbdb4acf6b76a1171a4a5084a46b30092b",
+      "sha256": "5c3ee0ae6f2d586ca8a7c5846657cb611ea945bcd1be15c3a97424b5c281ee58",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "EntMod_MM.dll",
-      "sha256": "92180790891f8273fac8f29814d9a0ff770f94fdca025bad3ffd0995829bc2cb",
+      "sha256": "0ccf015434874621d2cecc69c0e72d2fbb6dbc45cc051fafa18733a48a3c8c2c",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "HookMod_i386.so",
-      "sha256": "dbaac07299a3f82a141ee3cfc89a51607569016d3751b22d05f448d87d7dbef0",
+      "sha256": "4ed60c1be0baabacc179d754768fece1c12ea4f9837625282301ea3ae61853ba",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "HookMod_MM.dll",
-      "sha256": "235341592f053068492634c5f2ad6a395a5e36954508de6c9e6ca8160c171a36",
+      "sha256": "af76d7b7cad95f1b83dddbdad614edcf78adbb9070467c9b5e18711a7fec5c5d",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "92db6292f98b8c908d96a01507d4833ddf06e98868d84d806d0f25b26154de9c",
+      "sha256": "8357f828582e9ab19e8ff8b22fb8e1f3ef8170169c6072c394fab5f310a6aeb8",
       "note": "build 1.74"
     },
     {

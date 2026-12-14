@@ -524,3 +524,12 @@ History
     shielding 29, msharness --selftest 233, all passing.
 
     msscript_mm.dll MD5 : 389f02cec82a0beab9066f062e65cc73
+
+54. Experience for killing a player (2026-12-14; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt)
+
+    plugin\skillset.cpp: the server command msscript_kill_xp <killer> <victim> <base> <per level> [weapon], which Apollo RP's
+    ARP_H9Ranks gives at a player's death (arp_h9_kill_xp): base and so much for each level of the victim, in the skill of the
+    weapon (the death message's "Kung Fu" and "... Stock": Martial Arts; "Throwing ...": Small Arms; else what is in the hands),
+    shared out over its parts; a part rises by one level at most. The player's event log says it. Not seen in a game.
+
+    msscript_mm.dll MD5 : b9bf3865f9a16ba0a2007c46271df84b

@@ -305,6 +305,8 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_enlist_kit",H9OFF_DETAIL},
 	{"arp_h9_ranks","0"},
 	{"arp_h9_ranks_mutant","0"},
+	{"arp_h9_ranks_mutant_kills","1"},
+	{"arp_h9_kill_xp","0"},
 	{"arp_h9_ranks_boss","0"},
 	{"arp_h9_ranks_wanted",H9OFF_DETAIL},
 	{"arp_h9_ranks_enemy",H9OFF_DETAIL},
