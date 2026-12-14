@@ -790,6 +790,16 @@ int main(int argc, char** argv)
 			bu.cSelected = 0;
 			Scene(dir, "45_bench_1280x720", 1280, 720, b, bu, 50.0f, true);
 			Scene(dir, "46_bench_800x600", 800, 600, b, bu, 50.0f, true);
+			// crafted gear: the most there is to say of a result
+			Craft& g = b.craft;
+			strcpy(g.what, "Rebuild: Laser Rifle");
+			strcpy(g.effect, "FINE 40% / PRIZED 60%, CONDITION 85%");
+			g.needLevel = 8;
+			g.price = 250;
+			g.secs = 25;
+			Scene(dir, "47_bench_gear_1920x1080", 1920, 1080, b, bu, 50.0f, true);
+			Scene(dir, "48_bench_gear_1280x720", 1280, 720, b, bu, 50.0f, true);
+			Scene(dir, "49_bench_gear_800x600", 800, 600, b, bu, 50.0f, true);
 		}
 		ui.selected = 2;
 		Scene(dir, "35_adventure_armour_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);

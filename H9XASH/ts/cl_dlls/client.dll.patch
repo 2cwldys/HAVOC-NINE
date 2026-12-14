@@ -29,6 +29,7 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-10 02:59 is target client alone (item 106)
                 the build of 2026-12-13 22:34 is both targets, cmake --build reTS\build-win32 --config Release (items 140 and 141)
                 the build of 2026-12-14 is target client alone, cmake 4.5.1, Visual Studio Build Tools 2022 (item 142)
+                the build of 2026-12-14 01:23 is target client alone (item 143)
 Size          : 2657792 bytes
 SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -2177,3 +2178,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    in a game on adv_mars: the skills, the objectives and the key list, each box pressed; the travel vote and the talk not.
 
     client.dll MD5 : ba935839bf9ea8ce8caf7229e5035480
+
+143. The crafting benches' window (2026-12-14; docs\ARP_CRAFTING.txt; with ARP_H9Craft and ARP_Inventory)
+   _h9vgui 12 (cl_dll/h9_vgui.h). cl_dll/h9_arpinv_model.h reads the message H9Craft (the bench's name, the nine places, the result, the
+   recipes with what is missing, the bar); h9_arpinv_ui.h, h9_arpinv_draw.h and h9_arpinv.cpp draw it beside the inventory: tiles dragged
+   onto the bench, CRAFT ONE, CRAFT ALL, CLEAR, the list, its "^" and X; the client command is "h9inv c ...". What lies on the bench is
+   greyed in the inventory. sprites/h9_arpicons.spr has the pictures of the benches and the materials. An older server sends no H9Craft.
+   Tests: test_arpinv 35284 passed, test_arpctx 41031 passed, 0 failed; test_noticelines as before. Seen in a game on h9_tsrp_hive: the
+   three benches, a pattern, a craft done and one that failed, a full inventory, too few credits.
+
+    client.dll MD5 : df325f1e9da7c0f675ea474e3344877d

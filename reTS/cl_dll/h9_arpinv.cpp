@@ -169,22 +169,22 @@ int MeasureHook(const char* s)
 
 InvLayout CurrentLayout()
 {
-	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll, &s_ui.win);
+	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll, &s_ui.win, s_ui.cScroll);
 }
 
 // ---- the place among H9's other windows ----------------------------------------------------------------------------------------------
 
-int s_iWins[3] = {-1, -1, -1}; // H9Win_Add: the inventory, the exchange, the search
+int s_iWins[WINS] = {-1, -1, -1, -1}; // H9Win_Add: the inventory, the exchange, the search, the crafting bench
 
 const IRect& WindowOf(const InvLayout& L, int which)
 {
-	return which == 0 ? L.win : (which == 1 ? L.twin : L.swin);
+	return which == 0 ? L.win : (which == 1 ? L.twin : (which == 3 ? L.cwin : L.swin));
 }
 
 // The window beside the inventory window, 0 for none
 int Beside(const InvLayout& L)
 {
-	return L.trade ? 1 : (L.search ? 2 : 0);
+	return L.Beside();
 }
 
 // Once a frame while the window is open: where it and the one beside it lie. While the player has put neither anywhere they look for room as one.
@@ -195,7 +195,7 @@ void PlaceWindows()
 	if (s_ui.winDrag >= 0)
 	{
 		const InvLayout L = CurrentLayout();
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < WINS; i++)
 		{
 			IRect r = WindowOf(L, i);
 			if (i == 0 || i == Beside(L))
@@ -203,7 +203,7 @@ void PlaceWindows()
 		}
 		return;
 	}
-	InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll, nullptr, s_ui.cScroll);
 	ApplyRolls(L, s_ui.win); // a window rolled up takes the room of its title bar alone
 	const int other = Beside(L);
 	const IRect own[2] = {L.win, WindowOf(L, other)};
@@ -247,7 +247,7 @@ void MouseTo(int mx, int my)
 	const IRect &a = WindowOf(L, held), &b = WindowOf(N, held);
 	if (a.x == b.x && a.y == b.y)
 		return;
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < WINS; i++)
 		if (i == 0 || i == Beside(N))
 		{
 			const IRect& r = WindowOf(N, i);
@@ -299,6 +299,7 @@ void CloseWindow(bool tell)
 		SendNow("h9inv close"); // the server ends a search that was open with it
 	s_md.open = false;
 	s_md.ClearSearch();
+	s_md.ClearCraft();
 	s_ui.Reset();
 	s_ui.win.Forget(false, false, false);
 	s_iPrevButtons = 0;
@@ -322,6 +323,11 @@ void ProcessUi()
 		s_ui.wantSearchClose = false;
 		s_md.ClearSearch();
 		s_ui.EndSearch();
+	}
+	if (s_ui.wantCraftClose)
+	{
+		s_md.ClearCraft();
+		s_ui.EndCraft();
 	}
 	FlushCommands();
 }
@@ -403,6 +409,16 @@ int __MsgFunc_H9Search(const char* pszName, int iSize, void* pbuf)
 	{
 		s_ui.EndSearch(); // a CLOSE
 	}
+	return 1;
+}
+
+int __MsgFunc_H9Craft(const char* pszName, int iSize, void* pbuf)
+{
+	if (!MessageAllowed(iSize) || !H9ArpInv_Wanted())
+		return 1;
+	const bool was = s_md.craft.open;
+	if (s_md.OnCraft(pbuf, iSize, gHUD.m_flTime) || (was && !s_md.craft.open))
+		s_ui.EndCraft();
 	return 1;
 }
 
@@ -571,7 +587,7 @@ public:
 		s_ui.win.rollable = H9Min_On();
 		if (!H9Min_On())
 			s_ui.win.Forget(false, false, false);
-		s_ui.win.Forget(s_md.open, s_md.trade.open && !s_md.search.open, s_md.search.open);
+		s_ui.win.Forget(s_md.open, s_md.trade.open && !s_md.search.open, s_md.search.open, s_md.craft.open);
 		if (s_md.open)
 		{
 			// the window is not for the dead, the spectators or an intermission
@@ -645,6 +661,7 @@ void RollTo(const char* id, bool rolled)
 	s_ui.Roll(0, rolled);
 	s_ui.Roll(1, rolled && s_md.trade.open && !s_md.search.open);
 	s_ui.Roll(2, rolled && s_md.search.open);
+	s_ui.Roll(3, rolled && s_md.craft.open && !s_md.search.open && !s_md.trade.open);
 }
 
 const char* RollTitle(const char* id)
@@ -822,6 +839,8 @@ void CmdState()
 	if (s_md.search.open)
 		gEngfuncs.Con_Printf(" (%d cells, %d with something%s)", s_md.search.cells, s_md.SearchUsed(), s_md.search.over ? ", over capacity" : "");
 	gEngfuncs.Con_Printf("; last H9Search op %d\n", s_md.lastOpSearch);
+	gEngfuncs.Con_Printf("  crafting bench: %s; %d H9Craft message(s), last op %d; %d recipe(s), %d tile(s) used, makes \"%s\" x%d (%s) %s\n", s_md.craft.open ? "OPEN" : "none", s_md.msgsCraft,
+		s_md.lastOpCraft, s_md.craft.nrecipes, s_md.CraftUsed(), s_md.craft.match ? s_md.craft.what : "", s_md.craft.times, s_md.craft.effect, s_md.craft.why);
 }
 
 // cl_h9_arpinv_test [seconds]: see TestWindow
@@ -877,6 +896,7 @@ void H9ArpInv_Init()
 	gEngfuncs.pfnHookUserMsg("MSInv", __MsgFunc_MSInv);
 	gEngfuncs.pfnHookUserMsg("H9Trade", __MsgFunc_H9Trade);
 	gEngfuncs.pfnHookUserMsg("H9Search", __MsgFunc_H9Search);
+	gEngfuncs.pfnHookUserMsg("H9Craft", __MsgFunc_H9Craft);
 	gEngfuncs.pfnAddCommand("cl_h9_inventory", CmdToggle);
 	gEngfuncs.pfnAddCommand("cl_h9_trade_accept", CmdAccept);
 	gEngfuncs.pfnAddCommand("cl_h9_trade_decline", CmdDecline);
@@ -885,6 +905,7 @@ void H9ArpInv_Init()
 	s_iWins[0] = H9Win_Add("inv", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[1] = H9Win_Add("trade", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[2] = H9Win_Add("search", h9win::WINDOW, h9win::GRIP_OWN, 1);
+	s_iWins[3] = H9Win_Add("craft", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	const H9MinOwner inv = {nullptr, RollUp, RollTitle, RollIs, RollTo}; // rolled up, never minimized
 	H9Min_Register(h9min::INVENTORY, inv);
 	s_Hud.Init();
@@ -986,12 +1007,13 @@ bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 		return false;
 
 	// rolled up with the window beside it, it takes ESC alone, which closes it; the number keys and the wheel are the game's
-	const bool besideRolled = (s_md.search.open || s_md.trade.open) ? (s_md.search.open ? s_ui.win.rolled[2] : s_ui.win.rolled[1]) : true;
+	const int beside = s_md.search.open ? 2 : s_md.trade.open ? 1 : s_md.craft.open ? 3 : 0;
+	const bool besideRolled = beside == 0 || s_ui.win.rolled[beside];
 	if (s_ui.win.rolled[0] && besideRolled && s_ui.popup == POP_NONE && keynum != K_ESCAPE)
 		return false;
 
-	// the use key opened the body, the container or the search: pressed again it closes the window
-	if (down && s_md.search.open && !s_ui.editMoney && s_ui.popup == POP_NONE && binding && !strcmp(binding, "+use"))
+	// the use key opened the body, the container, the search or the bench: pressed again it closes the window
+	if (down && (s_md.search.open || s_md.craft.open) && !s_ui.editMoney && s_ui.popup == POP_NONE && binding && !strcmp(binding, "+use"))
 	{
 		s_ui.wantClose = true;
 		ProcessUi();

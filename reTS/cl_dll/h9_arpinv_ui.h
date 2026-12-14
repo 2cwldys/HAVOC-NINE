@@ -790,6 +790,8 @@ struct Ui
 	bool invFront; // the inventory window is drawn over the one beside it
 	// the body's column (MSInv IMPLANTS): the slot under the cursor, pressed, dragged (install mode only), and the slot a popup is about
 	int hoverSlot, pressSlot, dragSlot, popupSlot;
+	int pressCraft, dragCraft; // a tile of the bench pressed, dragged
+	bool wantCraftClose;	   // the bench's X or ESC: the command is in out, and the engine part forgets the bench
 
 	Ui() { Reset(); }
 
@@ -828,17 +830,27 @@ struct Ui
 		winLastX = winLastY = 0;
 		invFront = false;
 		hoverSlot = pressSlot = dragSlot = popupSlot = -1;
+		EndCraft();
 		nout = 0;
 		wantClose = false;
 		wantOpenTrade = false;
 		wantSearchClose = false;
 	}
 
-	// A window rolled up to its title bar where it stands (0 the inventory, 1 the exchange, 2 the search), or down again: a popup that was
+	// The bench has gone, closed by the player or by the server, or another one is opened
+	void EndCraft()
+	{
+		cScroll = 0;
+		cSelected = cHover = -1;
+		pressCraft = dragCraft = -1;
+		wantCraftClose = false;
+	}
+
+	// A window rolled up to its title bar where it stands (0 the inventory, 1 the exchange, 2 the search, 3 the bench), or down again: a popup that was
 	// open goes, and so does the money that was being typed into the exchange
 	void Roll(int which, bool on)
 	{
-		if (which < 0 || which > 2)
+		if (which < 0 || which >= WINS)
 			return;
 		if (on && !win.rolled[which])
 		{
@@ -1093,6 +1105,30 @@ struct Ui
 		wantSearchClose = true;
 	}
 
+	void CloseCraft()
+	{
+		Say("h9inv c close");
+		wantCraftClose = true;
+	}
+
+	// What is free of a cell goes on the bench (one of it with shift): on a tile, 255: where there is room for it
+	void PutOnBench(const Model& md, int cell, int tile)
+	{
+		const Cell& c = md.cells[cell];
+		const int free = c.n - c.reserved;
+		if (c.kind == 0 || free <= 0)
+			return;
+		Say("h9inv c put %d %d %d", cell, shift ? 1 : free, tile);
+		cSelected = -1;
+	}
+
+	void ScrollRecipes(const Model& md, const InvLayout& L, int rows)
+	{
+		const int maxFirst = md.craft.nrecipes > L.cvisRows ? md.craft.nrecipes - L.cvisRows : 0;
+		int s = L.cfirstRow + rows;
+		cScroll = s < 0 ? 0 : (s > maxFirst ? maxFirst : s);
+	}
+
 	// The count a split box holds, clamped to 1..splitMax.
 	int SplitValue() const
 	{
@@ -1145,7 +1181,7 @@ struct Ui
 
 	// ---- the mouse
 
-	// The window whose title bar is at a point (not the button in it that closes the window): 0 the inventory, 1 the exchange, 2 the search, -1 none.
+	// The window whose title bar is at a point (not the button in it that closes the window): 0 the inventory, 1 the exchange, 2 the search, 3 the bench, -1 none.
 	// The windows beside the inventory are drawn over it, so they answer first.
 	int TitleAt(const InvLayout& L, int x, int y) const
 	{
@@ -1154,6 +1190,8 @@ struct Ui
 			return 2;
 		if (L.trade && IRect(L.twin.x, L.twin.y, L.twin.w, th).Has(x, y) && !L.tx.Has(x, y))
 			return 1;
+		if (L.craft && IRect(L.cwin.x, L.cwin.y, L.cwin.w, th).Has(x, y) && !L.cx.Has(x, y))
+			return 3;
 		if (IRect(L.win.x, L.win.y, L.win.w, th).Has(x, y) && !L.xBtn.Has(x, y))
 			return 0;
 		return -1;
@@ -1162,7 +1200,7 @@ struct Ui
 	// The held window follows the cursor: its offset changes by what the cursor moved, and ShiftWindow keeps it on the screen.
 	void MoveWindow(const InvLayout& L, int which, int ddx, int ddy)
 	{
-		const IRect& r = which == 0 ? L.win : (which == 1 ? L.twin : L.swin);
+		const IRect& r = which == 0 ? L.win : (which == 1 ? L.twin : (which == 3 ? L.cwin : L.swin));
 		int nx = r.x + ddx, ny = r.y + ddy;
 		const int maxX = L.sw - r.w, maxY = L.sh - r.h;
 		if (nx > maxX)
@@ -1196,6 +1234,7 @@ struct Ui
 		hover = L.CellAt(x, y, md.slots);
 		sHover = L.SCellAt(x, y, md.search.cells);
 		hoverSlot = L.SlotAt(x, y);
+		cHover = L.CraftAt(x, y);
 		if (popup == POP_CONTEXT || popup == POP_PLAYERS)
 		{
 			popupHover = -1;
@@ -1207,7 +1246,7 @@ struct Ui
 					popupHover = i;
 			}
 		}
-		if (down && !dragging && (pressCell >= 0 || pressOffer >= 0 || sPressCell >= 0 || pressSlot >= 0))
+		if (down && !dragging && (pressCell >= 0 || pressOffer >= 0 || sPressCell >= 0 || pressSlot >= 0 || pressCraft >= 0))
 		{
 			const int dx = x - pressX, dy = y - pressY;
 			if (dx * dx + dy * dy >= DRAG_START * DRAG_START)
@@ -1226,6 +1265,11 @@ struct Ui
 				{
 					dragging = true;
 					sDragCell = sPressCell;
+				}
+				else if (pressCraft >= 0 && md.craft.grid[pressCraft].kind != 0)
+				{
+					dragging = true;
+					dragCraft = pressCraft;
 				}
 				else if (pressSlot >= 0 && pressSlot < IMP_SLOTS && md.ms.imp.doctor && md.SlotFilled(pressSlot))
 				{
@@ -1291,10 +1335,10 @@ struct Ui
 		down = true;
 		pressX = x;
 		pressY = y;
-		pressCell = pressOffer = sPressCell = pressSlot = -1;
+		pressCell = pressOffer = sPressCell = pressSlot = pressCraft = -1;
 		dragging = false;
 
-		for (int w = 0; w < 3; w++)
+		for (int w = 0; w < WINS; w++)
 		{
 			if (!L.roll[w].Has(x, y))
 				continue;
@@ -1426,6 +1470,48 @@ struct Ui
 				return;
 			}
 		}
+		if (L.craft && L.cwin.Has(x, y))
+		{
+			const bool working = md.craft.workTo > md.craft.workFrom && now < md.craft.workTo;
+			pressCraft = L.CraftAt(x, y);
+			if (pressCraft >= 0)
+				return; // taken back when it is let go, or dragged
+			down = false;
+			if (L.cx.Has(x, y))
+				CloseCraft();
+			else if (L.cone.Has(x, y))
+			{
+				if (working)
+					Say("h9inv c stop");
+				else if (md.craft.match && md.craft.times > 0)
+					Say("h9inv c craft 1");
+			}
+			else if (L.call.Has(x, y))
+			{
+				if (!working && md.craft.match && md.craft.times > 0)
+					Say("h9inv c craft %d", md.craft.times);
+			}
+			else if (L.cclear.Has(x, y))
+			{
+				if (!working && md.CraftUsed() > 0)
+					Say("h9inv c clear");
+				cSelected = -1;
+			}
+			else if (md.craft.nrecipes > L.cvisRows && L.cscrollUp.Has(x, y))
+				ScrollRecipes(md, L, -1);
+			else if (md.craft.nrecipes > L.cvisRows && L.cscrollDn.Has(x, y))
+				ScrollRecipes(md, L, 1);
+			else
+			{
+				const int i = L.RecipeAt(x, y, md.craft.nrecipes);
+				if (i >= 0 && !working)
+				{
+					cSelected = i;
+					Say("h9inv c recipe %d", i);
+				}
+			}
+			return;
+		}
 		if (!L.trade)
 		{
 			for (int i = 0; i < ACT_BUTTONS; i++)
@@ -1507,10 +1593,13 @@ struct Ui
 		{
 			pressCell = cell;
 			selected = cell;
-			// a second click on the same cell in a moment uses it
+			// a second click on the same cell in a moment uses it; at a bench it goes on it
 			if (cell == lastClickCell && now - lastClickAt < 0.35f && md.cells[cell].kind != 0)
 			{
-				Say("h9inv use %d", cell);
+				if (L.craft)
+					PutOnBench(md, cell, 255);
+				else
+					Say("h9inv use %d", cell);
 				lastClickCell = -1;
 				down = false;
 				pressCell = -1;
@@ -1542,10 +1631,17 @@ struct Ui
 		const bool was = dragging;
 		dragging = false;
 		const int fromCell = dragCell, fromOffer = dragOffer, fromTheirs = sDragCell, clickedOffer = pressOffer, fromSlot = dragSlot;
-		dragCell = dragOffer = sDragCell = dragSlot = -1;
-		pressCell = pressOffer = sPressCell = pressSlot = -1;
+		const int clickedCraft = pressCraft, fromCraft = dragCraft;
+		dragCell = dragOffer = sDragCell = dragSlot = dragCraft = -1;
+		pressCell = pressOffer = sPressCell = pressSlot = pressCraft = -1;
 		if (!was)
 		{
+			// a click on a tile of the bench takes what lies there back (shift: one of it)
+			if (clickedCraft >= 0 && md.craft.grid[clickedCraft].kind != 0)
+			{
+				Say("h9inv c back %d %d", clickedCraft, shift ? 1 : 0);
+				cSelected = -1;
+			}
 			// a click on one of my own offered cells takes it back
 			if (clickedOffer >= 0 && md.trade.mine[clickedOffer].kind != 0)
 				Say("h9inv x take %d", clickedOffer);
@@ -1557,6 +1653,20 @@ struct Ui
 			// an installed implant dropped on the grid comes out, in install mode; anywhere else the drag is given up
 			if (fromSlot < IMP_SLOTS && md.ms.imp.doctor && md.SlotFilled(fromSlot) && L.grid.Has(x, y))
 				Say("ms_implant remove %d", fromSlot);
+			return;
+		}
+
+		if (fromCraft >= 0)
+		{
+			// a tile of the bench dropped on another one goes there (shift: one of it); anywhere else it comes back
+			const int to = L.CraftAt(x, y);
+			if (md.craft.grid[fromCraft].kind == 0 || to == fromCraft)
+				return;
+			if (to >= 0)
+				Say("h9inv c move %d %d %d", fromCraft, to, shift ? 1 : 0);
+			else
+				Say("h9inv c back %d %d", fromCraft, shift ? 1 : 0);
+			cSelected = -1;
 			return;
 		}
 
@@ -1606,6 +1716,12 @@ struct Ui
 			if (L.search && md.search.store && L.swin.Has(x, y))
 			{
 				Say("h9inv s put %d %d", fromCell, shift ? 1 : c.n);
+				return;
+			}
+			if (L.craft && L.cwin.Has(x, y))
+			{
+				const int to = L.CraftAt(x, y);
+				PutOnBench(md, fromCell, to >= 0 ? to : 255);
 				return;
 			}
 			const bool insideWindow = L.win.Has(x, y) || (L.trade && L.twin.Has(x, y)) || (L.search && L.swin.Has(x, y));
@@ -1753,6 +1869,11 @@ struct Ui
 				Say("h9inv x cancel");
 				return true;
 			}
+			if (L.craft)
+			{
+				CloseCraft(); // as the search: the bench first
+				return true;
+			}
 			wantClose = true;
 			return true;
 		}
@@ -1761,6 +1882,11 @@ struct Ui
 			if (L.search && L.stotalRows > L.svisRows && L.swin.Has(mx, my))
 			{
 				ScrollTheirs(md, L, key == IK_WHEEL_UP ? -1 : 1);
+				return true;
+			}
+			if (L.craft && md.craft.nrecipes > L.cvisRows && L.cwin.Has(mx, my))
+			{
+				ScrollRecipes(md, L, key == IK_WHEEL_UP ? -1 : 1);
 				return true;
 			}
 			if (L.totalRows > L.visRows && L.win.Has(mx, my))

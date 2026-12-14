@@ -358,6 +358,16 @@ struct Trade
 const int CRAFT_CELLS = 9;     // three by three
 const int CRAFT_RECIPES = 64;  // a bench's recipes at most
 const int CRAFT_NEED_LEN = 48; // what is missing for one
+enum CraftOp // H9Craft's first byte
+{
+	CO_OPEN = 1,
+	CO_RECIPES = 2,
+	CO_GRID = 3,
+	CO_RESULT = 4,
+	CO_WORK = 5,
+	CO_CLOSE = 6,
+	CO_SKILL = 7
+};
 enum CraftState
 {
 	CR_READY = 0,   // everything is at hand
@@ -434,6 +444,7 @@ struct Model
 
 	// what a test or the command can say of the messages read
 	int msgsInv, msgsTrade, msgsSearch, msgsBad;
+	int msgsCraft, lastOpCraft;
 	int lastOpInv, lastOpTrade, lastOpSearch;
 	int msgsMs, lastOpMs;
 
@@ -1282,6 +1293,130 @@ struct Model
 			msgsBad++;
 			return false;
 		}
+	}
+
+	// H9Craft (ARP_H9Craft.sma has the form of every op). Returns true for an OPEN.
+	bool OnCraft(const void* buf, int size, float now)
+	{
+		Reader r(buf, size);
+		const int op = r.Byte();
+		if (!r.ok || (op != CO_OPEN && !craft.open && op != CO_CLOSE))
+		{
+			msgsBad += !r.ok;
+			return false;
+		}
+		msgsCraft++;
+		lastOpCraft = op;
+		switch (op)
+		{
+		case CO_OPEN:
+		{
+			r.Byte(); // flags: none yet
+			const int level = r.Short(), pct = r.Byte(), n = r.Byte();
+			char nm[NAME_LEN];
+			r.String(nm, sizeof(nm));
+			if (!r.ok)
+				break;
+			ClearCraft();
+			craft.open = true;
+			craft.level = level;
+			craft.levelPct = ClampInt(pct, 0, 100);
+			craft.nrecipes = ClampInt(n, 0, CRAFT_RECIPES);
+			memcpy(craft.name, nm, sizeof(craft.name));
+			return true;
+		}
+		case CO_RECIPES:
+		{
+			const int first = r.Byte(), count = r.Byte();
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				CraftRecipe e;
+				memset(&e, 0, sizeof(e));
+				e.kind = r.Short();
+				const int state = r.Byte();
+				e.state = ClampInt(state & 15, CR_READY, CR_LEVEL);
+				e.pattern = (state & 16) != 0;
+				r.String(e.name, sizeof(e.name));
+				r.String(e.need, sizeof(e.need));
+				if (r.ok && first + k < craft.nrecipes)
+					craft.recipes[first + k] = e;
+			}
+			if (r.ok)
+				return false;
+			break;
+		}
+		case CO_GRID:
+		{
+			Cell grid[CRAFT_CELLS];
+			memset(grid, 0, sizeof(grid));
+			for (int i = 0; i < CRAFT_CELLS; i++)
+			{
+				const int kind = r.Short(), n = r.Short();
+				grid[i].kind = (kind > 0 && n > 0) ? kind : 0;
+				grid[i].n = grid[i].kind ? ClampInt(n, 1, MAX_COUNT) : 0;
+			}
+			if (!r.ok)
+				break;
+			memcpy(craft.grid, grid, sizeof(craft.grid));
+			return false;
+		}
+		case CO_RESULT:
+		{
+			const bool any = (r.Byte() & 1) != 0;
+			if (!r.ok)
+				break;
+			if (!any)
+			{
+				craft.match = false;
+				craft.times = 0;
+				craft.why[0] = craft.what[0] = craft.effect[0] = 0;
+				return false;
+			}
+			const int kind = r.Short(), n = r.Short(), times = r.Short(), secs = r.Short(), chance = r.Byte(), price = r.Long(), level = r.Byte();
+			char what[NAME_LEN], effect[CRAFT_NEED_LEN], why[CRAFT_NEED_LEN];
+			r.String(what, sizeof(what));
+			r.String(effect, sizeof(effect));
+			r.String(why, sizeof(why));
+			if (!r.ok)
+				break;
+			craft.match = true;
+			craft.outKind = kind > 0 ? kind : 0;
+			craft.outN = ClampInt(n, 0, MAX_COUNT);
+			craft.times = times < 0 ? 0 : times;
+			craft.secs = secs;
+			craft.chance = ClampInt(chance, 0, 100);
+			craft.price = price < 0 ? 0 : price;
+			craft.needLevel = level;
+			memcpy(craft.what, what, sizeof(craft.what));
+			memcpy(craft.effect, effect, sizeof(craft.effect));
+			memcpy(craft.why, why, sizeof(craft.why));
+			return false;
+		}
+		case CO_WORK:
+		{
+			const int all = r.Short(), done = r.Short(), left = r.Byte();
+			if (!r.ok)
+				break;
+			craft.workFrom = all > 0 ? now - done / 10.0f : 0.0f;
+			craft.workTo = all > 0 ? craft.workFrom + all / 10.0f : 0.0f;
+			craft.workLeft = all > 0 ? left : 0;
+			return false;
+		}
+		case CO_CLOSE:
+			ClearCraft();
+			return false;
+		case CO_SKILL:
+		{
+			const int level = r.Short(), pct = r.Byte();
+			if (!r.ok)
+				break;
+			craft.level = level;
+			craft.levelPct = ClampInt(pct, 0, 100);
+			return false;
+		}
+		}
+		msgsBad++;
+		return false;
 	}
 };
 

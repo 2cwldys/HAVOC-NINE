@@ -744,7 +744,12 @@ struct InvPainter
 		const char* title = bags ? "" : "INVENTORY";
 		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
 		const int titleEnd = countX + cv.TextW(count) + 16;
-		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, ChromeX(0, L.xBtn) - 12 - titleEnd), 0);
+		// a window narrow beside a bench on a small screen: the sum alone, or nothing, rather than words over the title
+		const int roomR = ChromeX(0, L.xBtn) - 12 - titleEnd;
+		const char* tell = FitText(ropts, 4, roomR);
+		if (cv.TextW(tell) > roomR)
+			tell = cv.TextW(wal) <= roomR ? wal : "";
+		DrawTitle(L.win, L.xBtn, title, tell, 0);
 		for (int b = 0; bags && b < 2; b++)
 		{
 			const bool on = b == md.ms.bag;
@@ -1181,31 +1186,90 @@ struct InvPainter
 				Txt(bx, y + 2, line, c.times > 0 ? DET : WARN, right);
 		}
 		int y = L.cinfo.y;
+		// what is said of it, gathered first: how much stands on a line depends on how many lines there are
+		struct Said
+		{
+			const char* label;
+			char value[48];
+			Col c;
+		} said[10];
+		int nsaid = 0;
 		auto row = [&](const char* label, const char* value, const Col& vc) {
-			if (y + m.ch > L.cinfo.B())
+			if (nsaid >= 10)
 				return;
-			Txt(L.cinfo.x, y, label, DET, right);
-			TxtRight(right, y, value, vc);
-			y += m.ch + 2;
+			said[nsaid].label = label;
+			snprintf(said[nsaid].value, sizeof(said[nsaid].value), "%s", value);
+			said[nsaid++].c = vc;
 		};
 		if (c.match)
 		{
 			char v[48];
-			if (c.effect[0])
-				row("EFFECT", c.effect, OKC);
+			// "SOUND 40% / FINE 60%, CONDITION 85%, HEALTH +20": a row for each part, the grade and the condition of crafted gear by their names
+			for (const char* p = c.effect; *p;)
+			{
+				const char* end = strstr(p, ", ");
+				const int len = end ? (int)(end - p) : (int)strlen(p);
+				snprintf(v, sizeof(v), "%.*s", len, p);
+				if (!strncmp(v, "CONDITION ", 10))
+					row("CONDITION", v + 10, OKC);
+				else
+					row(p == c.effect && !strpbrk(v, "+-") ? "GRADE" : "EFFECT", v, OKC);
+				p = end ? end + 2 : p + len;
+			}
 			snprintf(v, sizeof(v), "%d S", c.secs);
 			row("TIME", v, TXT);
 			snprintf(v, sizeof(v), "%d%%", c.chance);
 			row("SUCCEEDS", v, c.chance >= 100 ? OKC : (c.chance < 50 ? BAD : TXT));
 			if (c.needLevel > 0)
 			{
-				snprintf(v, sizeof(v), "%d", c.needLevel);
-				row("LEVEL", v, c.level >= c.needLevel ? TXT : BAD);
+				snprintf(v, sizeof(v), "LEVEL %d", c.needLevel);
+				row("NEEDS", v, c.level >= c.needLevel ? TXT : BAD);
 			}
 			if (c.price > 0)
 			{
 				FormatMoney(v, sizeof(v), c.price, md.credits);
 				row("COSTS", v, md.wallet >= c.price ? TXT : BAD);
+			}
+			// a label and its value never meet: a value too long to stand beside its label stands alone, and one too long for the line goes on in the next
+			const int wide = right - L.cinfo.x, step = m.ch + 2, room = (L.cinfo.h + 2) / step;
+			auto beside = [&](const Said& s) { return cv.TextW(s.label) + 12 + cv.TextW(s.value) <= wide; };
+			int lines = 0;
+			for (int i = 0; i < nsaid; i++)
+				lines += !beside(said[i]) && cv.TextW(said[i].value) > wide ? 2 : 1;
+			for (int i = 0; i < nsaid && y + m.ch <= L.cinfo.B(); i++, y += step)
+			{
+				const Said& s = said[i];
+				// too many lines: two of them on one, as "TIME 25 S      SUCCEEDS 90%"
+				if (lines > room && i + 1 < nsaid && beside(s) && beside(said[i + 1]))
+				{
+					const Said& t = said[i + 1];
+					const int a = cv.TextW(s.label) + 6, b = cv.TextW(t.value), tl = cv.TextW(t.label);
+					if (a + cv.TextW(s.value) + 12 + b <= wide)
+					{
+						Txt(L.cinfo.x, y, s.label, DET, right);
+						Txt(L.cinfo.x + a, y, s.value, s.c, right);
+						if (a + cv.TextW(s.value) + 12 + tl + 6 + b <= wide)
+							Txt(right - b - 6 - tl, y, t.label, DET, right);
+						TxtRight(right, y, t.value, t.c);
+						lines--;
+						i++;
+						continue;
+					}
+				}
+				if (beside(s))
+				{
+					Txt(L.cinfo.x, y, s.label, DET, right);
+					TxtRight(right, y, s.value, s.c);
+					continue;
+				}
+				char parts[2][100];
+				const int n = Wrap(s.value, wide, parts, 2);
+				for (int k = 0; k < n && y + m.ch <= L.cinfo.B(); k++)
+				{
+					if (k)
+						y += step;
+					Txt(L.cinfo.x, y, parts[k], s.c, right);
+				}
 			}
 		}
 		else
@@ -1442,6 +1506,19 @@ struct InvPainter
 			}
 			return;
 		}
+		if (ui.dragCraft >= 0)
+		{
+			// a tile of the bench: another tile of it, or back to the cells it is held in
+			const Cell& c = md.craft.grid[ui.dragCraft];
+			const int to = L.CraftAt(ui.mx, ui.my);
+			if (to >= 0 && to != ui.dragCraft)
+				FrameBox(L.CraftRect(to), OKC, 255, 2);
+			if (c.kind != 0)
+				DrawTile(IRect(ui.mx - m.craftTile / 2, ui.my - m.craftTile / 2, m.craftTile, m.craftTile), c.kind, c.n, 0, true, false, true);
+			if (to < 0)
+				Txt(ui.mx + m.craftTile / 2 + 8, ui.my - m.ch / 2, ui.shift ? "ONE BACK" : "BACK", WARN);
+			return;
+		}
 		// where it would land: a cell, the offer, the world
 		if (ui.dragCell >= 0)
 		{
@@ -1465,6 +1542,11 @@ struct InvPainter
 			{
 				FrameBox(L.swin, OKC, 255, 2);
 				Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, ui.shift ? "PUT ONE" : "PUT IN", OKC);
+			}
+			else if (L.craft && L.cwin.Has(ui.mx, ui.my))
+			{
+				const int to = L.CraftAt(ui.mx, ui.my);
+				FrameBox(to >= 0 ? L.CraftRect(to) : L.cgrid, OKC, 255, 2);
 			}
 			else if (!L.win.Has(ui.mx, ui.my) && !(L.trade && L.twin.Has(ui.mx, ui.my)) && !(L.search && L.swin.Has(ui.mx, ui.my)))
 				Txt(ui.mx + 14, ui.my + 14, ui.shift ? "DROP ONE" : "DROP", BAD);

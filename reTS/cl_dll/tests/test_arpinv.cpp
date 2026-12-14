@@ -3374,6 +3374,272 @@ static void TestEquipOldSheet()
 	}
 }
 
+// ---- the crafting bench (H9Craft) -------------------------------------------------------------------------------------------------
+
+static Model AtBench(int recipes = 20)
+{
+	Model md = Stocked();
+	Msg o;
+	o.Byte(CO_OPEN).Byte(0).Short(3).Byte(40).Byte(recipes).Str("Crafting Bench");
+	CHECK(md.OnCraft(o.data(), o.size(), 5.0f));
+	for (int i = 0; i < recipes; i += 2)
+	{
+		Msg r;
+		r.Byte(CO_RECIPES).Byte(i).Byte(2).Short(SOUP).Byte(CR_READY).Str("Soup").Str("").Short(0).Byte(CR_MISSING | 16).Str("Dressing").Str("2 Clean Cloth");
+		CHECK(!md.OnCraft(r.data(), r.size(), 5.0f));
+	}
+	Msg g;
+	g.Byte(CO_GRID).Short(SOUP).Short(4);
+	for (int i = 1; i < CRAFT_CELLS; i++)
+		g.Short(0).Short(0);
+	md.OnCraft(g.data(), g.size(), 5.0f);
+	Msg e;
+	e.Byte(CO_RESULT).Byte(1).Short(KEY).Short(1).Short(2).Short(8).Byte(90).Long(50).Byte(2).Str("Rope").Str("SOUND 40% / FINE 60%, CONDITION 85%").Str("");
+	md.OnCraft(e.data(), e.size(), 5.0f);
+	return md;
+}
+
+static void TestCraftWire()
+{
+	Model md = AtBench();
+	CHECK(md.msgsBad == 0 && md.craft.open && md.craft.level == 3 && md.craft.levelPct == 40 && md.craft.nrecipes == 20);
+	CHECK(!strcmp(md.craft.recipes[19].name, "Dressing") && md.craft.recipes[19].state == CR_MISSING && md.craft.recipes[19].pattern);
+	CHECK(md.craft.grid[0].kind == SOUP && md.craft.grid[0].n == 4 && md.CraftUsed() == 1);
+	CHECK(md.craft.match && md.craft.outKind == KEY && md.craft.times == 2 && md.craft.chance == 90 && md.craft.price == 50 && md.craft.needLevel == 2);
+	CHECK(!strcmp(md.craft.effect, "SOUND 40% / FINE 60%, CONDITION 85%"));
+	// the work: ten seconds, two and a half of them done
+	Msg w;
+	w.Byte(CO_WORK).Short(100).Short(25).Byte(2);
+	md.OnCraft(w.data(), w.size(), 20.0f);
+	CHECK(md.craft.workFrom > 17.4f && md.craft.workFrom < 17.6f && md.craft.workTo > 27.4f && md.craft.workTo < 27.6f && md.craft.workLeft == 2);
+	Msg none;
+	none.Byte(CO_WORK).Short(0).Short(0).Byte(0);
+	md.OnCraft(none.data(), none.size(), 21.0f);
+	CHECK(md.craft.workTo == 0.0f);
+	Msg k;
+	k.Byte(CO_SKILL).Short(4).Byte(0);
+	md.OnCraft(k.data(), k.size(), 21.0f);
+	CHECK(md.craft.level == 4 && md.craft.levelPct == 0);
+	// a recipe past the ones announced is left out, and a message that ends early changes nothing
+	Msg far_;
+	far_.Byte(CO_RECIPES).Byte(19).Byte(2).Short(1).Byte(0).Str("A").Str("").Short(1).Byte(0).Str("B").Str("");
+	md.OnCraft(far_.data(), far_.size(), 21.0f);
+	CHECK(md.msgsBad == 0 && !strcmp(md.craft.recipes[19].name, "A") && md.craft.recipes[20].name[0] == 0);
+	Msg cut;
+	cut.Byte(CO_GRID).Short(PIZZA).Short(1);
+	md.OnCraft(cut.data(), cut.size(), 21.0f);
+	CHECK(md.msgsBad == 1 && md.craft.grid[0].kind == SOUP);
+	Msg c;
+	c.Byte(CO_CLOSE).Byte(1);
+	md.OnCraft(c.data(), c.size(), 22.0f);
+	CHECK(!md.craft.open && md.craft.nrecipes == 0);
+	// what comes after it is of no bench
+	Msg g;
+	g.Byte(CO_GRID);
+	for (int i = 0; i < CRAFT_CELLS; i++)
+		g.Short(SOUP).Short(1);
+	md.OnCraft(g.data(), g.size(), 23.0f);
+	CHECK(md.CraftUsed() == 0 && md.msgsBad == 1);
+}
+
+// no two texts of the bench's window lie over each other, with the most there can be to say, on every screen, in a narrow and in a wide font
+struct PlaceCanvas : CountCanvas
+{
+	struct At
+	{
+		int x, y, w;
+		std::string s;
+	};
+	std::vector<At> at;
+	int per = 8;
+	PlaceCanvas(int W, int H, int CH) : CountCanvas(W, H, CH, true) {}
+	int TextW(const char* s) override { return (int)strlen(s) * per; }
+	void Text(int x, int y, int maxX, const char* s, int, int, int) override { at.push_back({x, y, std::min(TextW(s), std::max(0, maxX - x)), s}); }
+};
+
+static void TestCraftTextApart()
+{
+	const int screens[][3] = {{800, 600, 16}, {1024, 768, 16}, {1280, 720, 19}, {1920, 1080, 19}, {2560, 1440, 19}};
+	const char* effects[] = {"BY MATERIALS", "SOUND 40% / FINE 60%, CONDITION 85%", "PRIZED 50% / SINGULAR 50%, CONDITION 100%, HEALTH +20", "HUNGER +30", ""};
+	for (const auto& scr : screens)
+		for (const char* e : effects)
+			for (int per = 7; per <= 10; per++)
+			{
+				Model md = AtBench();
+				Msg r;
+				r.Byte(CO_RESULT).Byte(1).Short(KEY).Short(1).Short(2).Short(25).Byte(90).Long(250).Byte(8).Str("Rebuild: Laser Rifle").Str(e).Str("");
+				md.OnCraft(r.data(), r.size(), 5.0f);
+				PlaceCanvas cv(scr[0], scr[1], scr[2]);
+				cv.per = per;
+				Ui ui;
+				InvPainter p(cv, md, ui, 5.0f);
+				const InvLayout& L = p.L;
+				p.DrawCraft();
+				int seen = 0;
+				for (size_t i = 0; i < cv.at.size(); i++)
+				{
+					const auto& a = cv.at[i];
+					if (a.x + a.w <= L.cinfo.x || a.x >= L.cinfo.R() || a.y < L.cinfo.y || a.y >= L.cinfo.B())
+						continue;
+					seen++;
+					for (size_t j = i + 1; j < cv.at.size(); j++)
+					{
+						const auto& b = cv.at[j];
+						const bool over = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + scr[2] && b.y < a.y + scr[2] && !(a.s == b.s && a.y == b.y);
+						if (over)
+							printf("%dx%d, %d a letter: \"%s\" over \"%s\"\n", scr[0], scr[1], per, a.s.c_str(), b.s.c_str());
+						CHECK(!over);
+					}
+				}
+				CHECK(seen >= 3);
+				// nor do the words in the two title bars
+				cv.at.clear();
+				p.DrawInventory();
+				for (size_t i = 0; i < cv.at.size(); i++)
+					for (size_t j = i + 1; j < cv.at.size(); j++)
+					{
+						const auto &a = cv.at[i], &b = cv.at[j];
+						const int top = L.win.y + L.m.titleH - 8;
+						if (a.y < top && b.y < top && a.w && b.w && a.s != b.s)
+							CHECK(a.x + a.w <= b.x || b.x + b.w <= a.x);
+					}
+			}
+}
+
+static void TestCraftClicks()
+{
+	const int screens[][2] = {{800, 600}, {1280, 720}, {1920, 1080}};
+	for (const auto& scr : screens)
+	{
+		Model md = AtBench();
+		Ui ui;
+		auto lay = [&]() { return BuildLayout(md, scr[0], scr[1], 12, ui.scroll, ui.sScroll, &ui.win, ui.cScroll); };
+		float at = 100.0f;
+		auto click = [&](int x, int y) {
+			const InvLayout L = lay();
+			at += 5.0f;
+			ui.MouseMove(md, L, x, y);
+			ui.MouseDown(md, L, 0, x, y, at);
+			ui.MouseUp(md, L, 0, x, y, at);
+		};
+		auto drag = [&](int x0, int y0, int x1, int y1) {
+			const InvLayout L = lay();
+			at += 5.0f;
+			ui.MouseMove(md, L, x0, y0);
+			ui.MouseDown(md, L, 0, x0, y0, at);
+			ui.MouseMove(md, L, x1, y1);
+			ui.MouseUp(md, L, 0, x1, y1, at);
+		};
+		auto said = [&](const char* what) {
+			auto o = Drain(ui);
+			const bool ok = what[0] ? o.size() == 1 && o[0] == what : o.empty();
+			if (!ok)
+				printf("at %dx%d: wanted \"%s\", said %d: \"%s\"\n", scr[0], scr[1], what, (int)o.size(), o.empty() ? "" : o[0].c_str());
+			CHECK(ok);
+		};
+		InvLayout L = lay();
+		CHECK(L.craft && L.cwin.w > 0 && L.Beside() == 3);
+		int x, y, tx, ty;
+		// the recipes: a click lays one out, the wheel and the buttons go through them
+		Center(L.RecipeRect(1), x, y);
+		click(x, y);
+		said("h9inv c recipe 1");
+		CHECK(ui.cSelected == 1);
+		if (md.craft.nrecipes > L.cvisRows)
+		{
+			Center(L.cscrollDn, x, y);
+			click(x, y);
+			said("");
+			CHECK(ui.cScroll == 1 && lay().cfirstRow == 1);
+			ui.mx = L.clist.x + 5;
+			ui.my = L.clist.y + 5;
+			for (int i = 0; i < 40; i++)
+				CHECK(ui.Key(md, lay(), IK_WHEEL_DOWN, 0));
+			CHECK(lay().cfirstRow == md.craft.nrecipes - L.cvisRows);
+			for (int i = 0; i < 40; i++)
+				ui.Key(md, lay(), IK_WHEEL_UP, 0);
+			CHECK(lay().cfirstRow == 0);
+		}
+		// a thing from the inventory onto a tile; onto the window beside the tiles: where there is room; with shift one of it
+		Center(L.CellRect(1), x, y);
+		Center(L.CraftRect(4), tx, ty);
+		drag(x, y, tx, ty);
+		said("h9inv c put 1 2 4");
+		Center(L.chead, tx, ty);
+		drag(x, y, tx, ty);
+		said("h9inv c put 1 2 255");
+		ui.shift = true;
+		Center(L.CraftRect(8), tx, ty);
+		drag(x, y, tx, ty);
+		said("h9inv c put 1 1 8");
+		ui.shift = false;
+		// what is held already is not put there again
+		md.cells[1].reserved = 2;
+		drag(x, y, tx, ty);
+		said("");
+		md.cells[1].reserved = 1;
+		// a double click puts it there too, and uses nothing
+		{
+			const InvLayout N = lay();
+			ui.MouseDown(md, N, 0, x, y, at + 10.0f);
+			ui.MouseUp(md, N, 0, x, y, at + 10.0f);
+			ui.MouseDown(md, N, 0, x, y, at + 10.2f);
+			ui.MouseUp(md, N, 0, x, y, at + 10.2f);
+			said("h9inv c put 1 1 255");
+			at += 20.0f;
+		}
+		// the tiles: a click takes back, a drag moves, a drag out takes back; an empty tile says nothing
+		Center(L.CraftRect(0), x, y);
+		click(x, y);
+		said("h9inv c back 0 0");
+		Center(L.CraftRect(5), tx, ty);
+		drag(x, y, tx, ty);
+		said("h9inv c move 0 5 0");
+		Center(L.CellRect(9), tx, ty);
+		drag(x, y, tx, ty);
+		said("h9inv c back 0 0");
+		CHECK(ui.dragCraft == -1 && ui.pressCraft == -1 && !ui.dragging);
+		Center(L.CraftRect(3), x, y);
+		click(x, y);
+		said("");
+		// the buttons
+		Center(L.cone, x, y);
+		click(x, y);
+		said("h9inv c craft 1");
+		Center(L.call, x, y);
+		click(x, y);
+		said("h9inv c craft 2");
+		Center(L.cclear, x, y);
+		click(x, y);
+		said("h9inv c clear");
+		// while it is made: the first one stops it, the others and the recipes do nothing
+		md.craft.workFrom = 0.0f;
+		md.craft.workTo = 10000.0f;
+		Center(L.call, x, y);
+		click(x, y);
+		Center(L.cclear, x, y);
+		click(x, y);
+		Center(L.RecipeRect(0), x, y);
+		click(x, y);
+		said("");
+		Center(L.cone, x, y);
+		click(x, y);
+		said("h9inv c stop");
+		md.craft.workTo = 0.0f;
+		// its title bar moves it and nothing else, "^" rolls it up
+		drag(L.cwin.x + 30, L.cwin.y + 4, L.cwin.x + 30, L.cwin.y + 4 + (L.cwin.B() + 10 < scr[1] ? 8 : 0));
+		said("");
+		// ESC ends the bench and leaves the inventory; its X does the same
+		CHECK(ui.Key(md, lay(), IK_ESC, 0) && ui.wantCraftClose && !ui.wantClose);
+		said("h9inv c close");
+		ui.wantCraftClose = false;
+		Center(lay().cx, x, y);
+		click(x, y);
+		CHECK(ui.wantCraftClose);
+		said("h9inv c close");
+	}
+}
+
 int main()
 {
 	TestHeaderWords();
@@ -3413,6 +3679,9 @@ int main()
 	TestAttachLayout();
 	TestAttachSheet();
 	TestEquipIcon();
+	TestCraftWire();
+	TestCraftTextApart();
+	TestCraftClicks();
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }
