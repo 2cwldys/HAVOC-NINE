@@ -985,7 +985,7 @@
      empties a player's shield (the health untouched), as a blow would.
      fill: fills it.
 
- msscript_implant [status|test|give <player> <script> [<tier>]|doctor <player> <0|1>|load <player> <n>]
+ msscript_implant [status|test|give|install <player> <script> [<tier>]|doctor <player> <0|1>|load <player> <n>]
      Server console, msscript's implants (msscript\src\plugin\implants.cpp;
      the rules and their numbers are msscript\src\character\implants.cpp).
      status, the default: each player's capacity used and the most, the
@@ -996,7 +996,9 @@
      FAIL a line; node msscript\test\hitmath.mjs runs the same checks in the
      harness. give: a rolled copy of an implant script (implant_scanner)
      into a player's inventory, of that tier (0 Worn to 4 Singular) or one
-     rolled by the player's power. doctor: opens (1) or closes (0) a
+     rolled by the player's power. install: the same, installed at once
+     with no doctor (for tests). <player> is a slot, #userid or part of a
+     name. doctor: opens (1) or closes (0) a
      doctor's install mode for a player, as an NPC doctor would. load: sets
      a player's neural load; 100 or more overloads him.
 
@@ -5682,6 +5684,11 @@
                                       set by the library
  h9_laserrifle             1          the same for the laser rifle (weapon 40)
  h9_mg42                   1          the same for the red laser MG42 (weapon 42)
+ h9_smartpistol            1          the same for the smart pistol (weapon 43)
+ h9_smartsmg               1          the same for the smart SMG (weapon 44). The
+                                      two smart guns are in no buy menu and no
+                                      match mode class: Apollo RP's dealers sell
+                                      them and the adventure drops them
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it

@@ -101,6 +101,18 @@ Numbers are for a plain copy. A rolled copy changes the load and the length by u
                         A hit that leaves you under a quarter of your health, from above it, slows what you see to 30 percent
                         for 1 second while you keep your own speed. Adds 12 load and rests 30 seconds.
 
+    Smart Link          Arms, cost 3, passive.
+                        Works while you hold a smart gun (the smart pistol or the smart SMG). Monsters near the crosshair, within
+                        15 degrees and 1800 units and in clear sight, lock one by one. A lock takes 0.3 seconds to build and you can
+                        hold three. A lock drops when its monster dies, or a second after it leaves the cone (45 degrees to keep a
+                        lock) or goes out of sight. A shot that would miss bends to the lock nearest its line and does 60 percent of the gun's damage.
+                        Players are never locked. It adds no neural load. A rolled copy builds locks up to 40 percent quicker
+                        and keeps up to 30 points more of the damage (Singular, the most). It bends nothing with any other gun.
+                        Your screen shows an amber bracket closing in on the monster being locked and a red numbered bracket
+                        (1 to 3) on each lock, through walls. A short two-tone beep sounds when a lock completes. On the
+                        ground it is a small armoured module with a green lens and two braided leads.
+                        The guns, where they are sold and how a bent shot works: SMART_WEAPONS.md.
+
 Kerenzikov and the Reflex Tuner wait while your implants are locked or you are stunned. A Chrono Core of your own takes over when
 you use it.
 
@@ -132,6 +144,7 @@ Other commands (they are sent by the inventory window, so you rarely type them):
                         counts down while the effect runs and again while it rests.
     Load bar            A thin bar over the meters. It reddens near 100 and flashes, with the seconds left, during an overload.
     Scan card           Beside the crosshair while the Scanner Eye marks an enemy.
+    Lock brackets       On the monsters the Smart Link is locking or has locked.
 
 If you want the screen effects fainter, set cl_h9_implantfx between 0 and 1 (0 is off, 1 is full). The tint and the trail at the
 screen's edges need OpenGL, so the browser client has the sounds and afterimages only.
@@ -143,9 +156,10 @@ screen's edges need OpenGL, so the browser client has the sounds and afterimages
     msscript_sandevistan_players 0|1|2    who the Chrono Core slows besides monsters. 1, players of another team in a team game and
                                           nobody in a free-for-all (the default). 2, every other player. 0, none.
     arp_h9_implant_price N                what a visit to the Cloning Officer costs, in credits (5000). 0 is free.
-    msscript_implant [status|test|give|doctor|load]
+    msscript_implant [status|test|give|install|doctor|load]
                                           the console tool for tests. give PLAYER implant_scanner [tier] puts a rolled copy in a
-                                          pack. doctor PLAYER 1 opens a doctor's mode with no NPC. load PLAYER N sets the neural load.
+                                          pack; install does the same and installs it at once, no doctor needed. PLAYER is a
+                                          slot, #userid or part of a name. doctor PLAYER 1 opens a doctor's mode with no NPC. load PLAYER N sets the neural load.
     msscript_sandevistan PLAYER [seconds] [rate]
                                           starts the Chrono Core's effect on a player with no item.
 
