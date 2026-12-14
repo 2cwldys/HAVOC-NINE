@@ -543,6 +543,7 @@ THE TITLE AND THE LOADING PICTURE
   The loading screen shows ts\gfx\h9maps\<map>.png. For h9_<mode>_<place> a <place>.png does
   for all its modes (hive.png). About the shape of the window is best: it fills the screen.
   A map without a picture has the menu's background.
+  How to make one: docs\LOADING_PICTURES.txt.
 
 
 4. PER-MAP CONFIGS
