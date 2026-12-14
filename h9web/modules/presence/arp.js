@@ -63,7 +63,8 @@
 // counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody, but for its host: the host of a local game
 // (claim body host: true) is held (host_held 1) from his claim until a release that says how he left (clean true or false); the next
 // claim that is not a map change's reload (body reload: true) counts the hold as a mark, so closing his own game is told although the
-// game took its release down with it. The next claim answers
+// game took its release down with it. A save of his that is no release may say hold false, while leaving is safe (aboard a ship, on
+// his way through a gate, at the end of the logout countdown), and true again (arpships.js). The next claim answers
 // unsafeExit: true for a marked character, unless it came by ship or followed its leader (the game moved it), and clears the mark:
 // it is told once.
 //

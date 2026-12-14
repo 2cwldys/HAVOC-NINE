@@ -3,6 +3,7 @@
 //
 //   POST /api/presence/arp/commit         { seq, saves: [{ id, slot, ...a save's fields, release, clean, seen, op, dead }], ships: [ship] }
 //                                                             clean: with release, how the player left (arp.js, the lease)
+//                                                             hold: without it, from the host of a local game: false while he may close it safely
 //                                                             seen and op: a change to a faction (arpfactions.js)
 //                                                             dead: the character has died for good (arpdeaths.js)
 //   POST /api/presence/arp/ships/here     { start }             the ships docked at this server, and those it holds: held from now on.
@@ -427,6 +428,8 @@ export function createArpShips(c) {
             c.exited(ch, b.clean);
             record(account, ch, server, "release", { slot: ch.slot, ...(typeof b.clean === "boolean" ? { clean: b.clean } : {}) });
           }
+          // the host of a local game: whether closing it now would be an unsafe leave (arp.js, the lease)
+          else if (typeof b.hold === "boolean" && (b.hold ? 1 : 0) !== (ch.host_held || 0)) c.q.heldPut.run(b.hold ? 1 : 0, ch.id);
           wrote("c" + ch.id, server, seq);
           if (dead) {
             c.deaths.bury(account, ch.id, server, t);

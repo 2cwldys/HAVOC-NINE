@@ -88,6 +88,10 @@ describe("tagged players follow their leader into his own game", () => {
     silent = 0;
     assert.deepEqual(await ask("Trinity"), ["H9JOIN", "1", "relay", "relay.test:27248", "9", "cd".repeat(32), "240.72.57.1:2000", "Neo"]);
     assert.deepEqual(joins.pop(), [NEO, "Trinity"]);
+    // a password he set for his game himself, a short one too: she gets it with the way in
+    assert.equal((await call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), slot: 1, password: "abc12" })).status, 200);
+    assert.equal((await ask("Trinity")).at(-1), "abc12");
+    assert.deepEqual(joins.pop(), [NEO, "Trinity"]);
     // in his game she comes as the character she played
     await release("Trinity", A);
     await on(NEO, ADV, "Neo", "Trinity");
