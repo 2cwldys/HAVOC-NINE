@@ -7,7 +7,7 @@
 -- To be run by itself every statement must be  INSERT OR IGNORE INTO arp_jobs (or arp_property, arp_doors) VALUES (...);  one to a line, the table name in
 -- lower case, nothing after the ;  (docs\ARP_CONTENT.txt, section 2, has the whole rule). A line that starts with - ; or # is skipped.
 -- Columns: name, salary paid every 60 seconds into the bank, access letters (a police, b medical, z ARP admin: the
--- Administrator job only; c d e f are the hiring tiers and g is the Lord Minister's own letter: see ARP_CONTENT.txt, section 4).
+-- Administrator job only; c d e f are the hiring tiers and g is the Lord Commander's and the Lord Minister's own letter: see ARP_CONTENT.txt, section 4).
 -- Unemployed pays 0, so that a character takes a job to be paid. pay.ini, in this folder, sets what a job is paid in place of what its row says, in a database that has the row
 -- already too (docs\ARP_CONTENT.txt, section 3).
 
@@ -39,9 +39,9 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Major',80,'abe');
 -- Ministry of Defense: high command
 INSERT OR IGNORE INTO arp_jobs VALUES ('Guardian',90,'abf');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Legate',100,'abf');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Commander',120,'abf');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Commander',167,'abfg');
 -- Ministry of Defense: the head. No job right holds g, so only an admin can offer this job
-INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Minister',150,'abg');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Minister',120,'abg');
 -- ARP administration: the one job with z. An admin gives it with arp_setjob; nobody's job right holds z, so no one can offer it
 INSERT OR IGNORE INTO arp_jobs VALUES ('Administrator',0,'z');
 -- The Insurrection: the junior ranks, the NCOs, the officers, the high command and the head, lowest rank first, after the jobs above. Every job holds i (arp_h9_insurgent_access: the
@@ -97,7 +97,7 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Chief of Protection',90,'or');
 -- (t|<targetname>), every one an entity of the compiled map. Property columns: internalname, externalname (what the plaque shows), ownername,
 -- ownerauth, price, locked, access letters, profit. No owner and price 0 is state property; a price and no owner is for sale (say /buy). Every property of this map has a price but the state properties (price 0): the guard posts, the throne room, the Ministry of Defense's own buildings and the MSR gate, sealed to their letter, and the ways through that a whole city uses (docs\ARP_CONTENT.txt, 9 lists them), which stand open to everyone; each of the others is for sale until somebody has it.
 -- locked 1 keeps a door as the map has it and leaves it to the owner, a key holder or the access letters (a Ministry of Defense, b Medical
--- Division, g the Lord Minister's own); locked 0 is open to anyone. The affiliation the plaque shows comes from the access letters.
+-- Division, g the Lord Commander's and the Lord Minister's own); locked 0 is open to anyone. The affiliation the plaque shows comes from the access letters.
 -- A property may have several doors, but its lock is one: a shop whose front door starts open and whose back door is shut is two properties with one name.
 -- Doors the map did not name cannot be bound here (docs\ARP_CONTENT.txt, section 9). The four wall panels of the jails (h9_jail) are made by
 -- ARP_JailMod, not by this file.
@@ -232,7 +232,7 @@ INSERT OR IGNORE INTO arp_doors VALUES ('t|al_labentbutton','h9_al_midgar_lab');
 INSERT OR IGNORE INTO arp_property VALUES ('h9_al_detention','Ministry Detention Facility','','',0,1,'a',0);
 INSERT OR IGNORE INTO arp_doors VALUES ('t|al_prisongate','h9_al_detention');
 INSERT OR IGNORE INTO arp_doors VALUES ('t|al_armorygate','h9_al_detention');
--- Throne Room: the throne room: the Lord Minister's own letter g
+-- Throne Room: the throne room: the Lord Commander's and the Lord Minister's own letter g
 INSERT OR IGNORE INTO arp_property VALUES ('h9_al_throne_room','Throne Room','','',0,1,'g',0);
 INSERT OR IGNORE INTO arp_doors VALUES ('t|al_throneroom','h9_al_throne_room');
 INSERT OR IGNORE INTO arp_doors VALUES ('t|al_thronegate','h9_al_throne_room');

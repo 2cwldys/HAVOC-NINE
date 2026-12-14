@@ -270,7 +270,7 @@ def main():
 
     # ---- the PRICES paragraph
     pp = join_paragraph(content, lambda l: l.startswith("  PRICES are one geometric scale"), lambda l: l.rstrip().endswith("at most 5:"))
-    pay = {k: sql["jobs"][k] * 3600 // 60 for k in ("Citizen", "Merchant", "Legate", "Lord Minister")}
+    pay = {k: sql["jobs"][k] * 3600 // 60 for k in ("Citizen", "Merchant", "Legate", "Lord Commander")}
     perhour = TAXP * 60.0 / TAXM
     taxh = [int(math.ceil(p * TAXP / 100.0)) * (60 // TAXM) for p in scale]
     exp_list = "  ".join("{:,}".format(p) for p in scale)
@@ -279,12 +279,12 @@ def main():
         v = round(x * 10) / 10.0
         return ("%d" % v) if v == int(v) else ("%.1f" % v)
     need =["The base, {:,}, is {} hours of a Citizen's pay".format(scale[0], h(scale[0] / pay["Citizen"])),
-            "The dearest, {:,}, is {} hours of a Lord Minister's pay".format(scale[5], h(scale[5] / pay["Lord Minister"])),
+            "The dearest, {:,}, is {} hours of a Lord Commander's pay".format(scale[5], h(scale[5] / pay["Lord Commander"])),
             "and {} of a Legate's".format(h(scale[5] / pay["Legate"])),
             "a Citizen needs {} hours of pay".format(int(round(scale[5] / float(pay["Citizen"])))),
             "tier 0 costs {:,} an hour ({} percent of a Citizen's pay)".format(taxh[0], int(round(100.0 * taxh[0] / pay["Citizen"]))),
             "tier 3 ({:,}) {:,} ({} percent of a Merchant's)".format(scale[3], taxh[3], int(round(100.0 * taxh[3] / pay["Merchant"]))),
-            "tier 5 {:,} ({} percent of a Lord Minister's)".format(taxh[5], int(round(100.0 * taxh[5] / pay["Lord Minister"]))),
+            "tier 5 {:,} ({} percent of a Lord Commander's)".format(taxh[5], int(round(100.0 * taxh[5] / pay["Lord Commander"]))),
             "(%g percent an hour" % perhour, "costs the owner %g percent of the price every %d minutes" % (TAXP, TAXM)]
     miss = [x for x in need if x not in pp]
     check("doc prices: hours of pay and the tax per hour of each tier", not miss, str(miss[:3]))

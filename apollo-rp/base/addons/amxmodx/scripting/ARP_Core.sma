@@ -248,7 +248,7 @@ new g_PanelNum
 // include\ApolloRP_HUD.inc). A player who keeps looking at the same thing is left alone for PLAQUE_REBUILD seconds, then it is built again.
 #define PLAQUE_LINES 8
 #define PLAQUE_REBUILD 0.25
-#define H9_ACCESS_G (1<<6)     // the access letter g, the Lord Minister's own
+#define H9_ACCESS_G (1<<6)     // the access letter g, the Lord Commander's and the Lord Minister's own
 new const g_H9InsurgentAccessCvar[] = "arp_h9_insurgent_access"   // the access letters of the Insurgency's jobs and properties
 new g_PlaqueKind[PLAQUE_LINES]
 new g_PlaqueText[PLAQUE_LINES][HUDP_LINE_LEN]
@@ -1806,6 +1806,28 @@ H9_JobWas(const Values[],Statement[],Len)
 	return 0
 }
 
+// H9: a job whose letters the file has changed since: a row that still holds the old ones gets the new ones, one that an administrator gave other letters stays.
+new const g_JobLetters[][][] = {{"Lord Commander","abf","abfg"}}	// the job, the letters it had, its letters
+
+H9_JobLettersWas(const Values[],Statement[],Len)
+{
+	new Name[33],At = contain(Values,"'")
+	if(At == -1)
+		return 0
+
+	copyc(Name,32,Values[At + 1],39)
+
+	for(new Count;Count < sizeof g_JobLetters;Count++)
+		if(equal(Name,g_JobLetters[Count][0]))
+		{
+			format(Statement,Len,"UPDATE %s SET access='%s' WHERE name='%s' AND access='%s'",g_JobsTable,g_JobLetters[Count][2],Name,g_JobLetters[Count][1])
+
+			return 1
+		}
+
+	return 0
+}
+
 // Runs the map's SQL file. The whole file is read against the rule first and a file with one line the rule does not allow is
 // not run at all; then every statement goes to the database in the file's order. With nobody in the game each runs in line and
 // its answer is in before the next goes; with players the module's one worker keeps the order, so the reads in SqlInit see the
@@ -1884,6 +1906,13 @@ LoadMapSql()
 			continue
 
 		if(Table == H9_MAPSQL_JOBS && H9_JobWas(Line[After],Statement,sizeof Statement - 1))
+		{
+			Data[0] = Number
+			g_MapSqlAsk++
+			UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
+		}
+
+		if(Table == H9_MAPSQL_JOBS && H9_JobLettersWas(Line[After],Statement,sizeof Statement - 1))
 		{
 			Data[0] = Number
 			g_MapSqlAsk++
@@ -3595,7 +3624,7 @@ H9_AccessWho(Access,Out[],Len)
 	}
 
 	if(!Out[0] && (Access & H9_ACCESS_G))
-		copy(Out,Len,"the Lord Minister")
+		copy(Out,Len,"the Lord Commander / the Lord Minister")
 
 	if(!Out[0] && Access)
 		copy(Out,Len,"authorised personnel")

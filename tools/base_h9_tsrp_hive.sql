@@ -37,9 +37,9 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Major',80,'abe');
 -- Ministry of Defense: high command
 INSERT OR IGNORE INTO arp_jobs VALUES ('Guardian',90,'abf');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Legate',100,'abf');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Commander',120,'abf');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Commander',167,'abfg');
 -- Ministry of Defense: the head. No job right holds g, so only an admin can offer this job
-INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Minister',150,'abg');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Minister',120,'abg');
 -- ARP administration: the one job with z. An admin gives it with arp_setjob; nobody's job right holds z, so no one can offer it
 INSERT OR IGNORE INTO arp_jobs VALUES ('Administrator',0,'z');
 -- The Insurrection: the junior ranks, the NCOs, the officers, the high command and the head, lowest rank first, after the jobs above. Every job holds i (arp_h9_insurgent_access: the
