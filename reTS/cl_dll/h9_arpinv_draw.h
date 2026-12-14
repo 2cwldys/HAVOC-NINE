@@ -148,7 +148,7 @@ struct InvPainter
 	InvLayout L;
 	float now;
 
-	InvPainter(InvCanvas& c, const Model& m, const Ui& u, float t) : cv(c), md(m), ui(u), L(BuildLayout(m, c.Width(), c.Height(), c.CharH(), u.scroll, u.sScroll, &u.win)), now(t) {}
+	InvPainter(InvCanvas& c, const Model& m, const Ui& u, float t) : cv(c), md(m), ui(u), L(BuildLayout(m, c.Width(), c.Height(), c.CharH(), u.scroll, u.sScroll, &u.win, u.cScroll)), now(t) {}
 
 	// ---- text
 	void Txt(int x, int y, const char* s, const Col& c, int maxX = 0) { cv.Text(x, y, maxX > 0 ? maxX : cv.Width(), s, c.r, c.g, c.b); }
@@ -540,7 +540,7 @@ struct InvPainter
 		if (reserved > 0)
 		{
 			FillBox(r, DARK, 140);
-			Txt(r.x + 4, r.y + 4, "HELD", WARN, r.R() - 2);
+			Txt(r.x + 4, r.y + 4, md.craft.open && cv.TextW("BENCH") < r.w - 34 ? "BENCH" : "HELD", WARN, r.R() - 2);
 		}
 		else
 		{
@@ -565,7 +565,7 @@ struct InvPainter
 	}
 
 	// ---- the windows
-	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: 0 the inventory, 1 the exchange, 2 the search
+	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: WINS
 	int ChromeX(int which, const IRect& xBtn) const { return L.roll[which].w > 0 ? L.roll[which].x : xBtn.x; }
 
 	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right, int which)
@@ -854,7 +854,8 @@ struct InvPainter
 		const char* shints[3] = {md.search.body ? "DRAG THE BODY'S TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH",
 			md.search.body ? "DRAG TILES HERE   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE   ESC ENDS THE SEARCH", "ESC ENDS THE SEARCH"};
 		const char* sthints[3] = {"DRAG TILES ACROSS TO PUT THEM IN   SHIFT-DRAG PUTS ONE   ESC CLOSES", "DRAG TILES ACROSS TO PUT THEM IN   ESC CLOSES", "ESC CLOSES"};
-		const char* hint = L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
+		const char* chints[3] = {"DRAG TILES ONTO THE BENCH   SHIFT-DRAG PUTS ONE   DOUBLE-CLICK PUTS THE STACK   ESC CLOSES", "DRAG TILES ONTO THE BENCH   ESC CLOSES", "ESC CLOSES"};
+		const char* hint = L.craft ? FitText(chints, 3, L.win.w - 2 * m.pad) : L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
 		Txt(L.hint.x, L.hint.y + 1, hint, DET, L.win.R() - m.pad);
 	}
 
@@ -1114,6 +1115,176 @@ struct InvPainter
 			"DRAG A TILE TO YOUR INVENTORY   DOUBLE-CLICK TAKES ALL   ESC ENDS IT", "DOUBLE-CLICK TAKES ALL   ESC ENDS IT"};
 		const char* sthints[3] = {"DRAG TILES ACROSS   SHIFT-DRAG MOVES ONE   DOUBLE-CLICK TAKES ALL   ESC CLOSES", "DRAG TILES ACROSS   DOUBLE-CLICK TAKES ALL   ESC CLOSES", "ESC CLOSES"};
 		Txt(L.shint.x, L.shint.y + 1, FitText(s.store ? sthints : hints, 3, L.swin.w - 2 * m.pad), DET, L.swin.R() - m.pad);
+	}
+
+	// The crafting bench: its nine tiles, the arrow to what they make, what there is to say of it, the bar of the work, the buttons, and the recipes
+	// with what is missing for each. A click on a recipe has the server lay its things on the tiles.
+	void DrawCraft()
+	{
+		const InvMetrics& m = L.m;
+		const Craft& c = md.craft;
+		PanelBox(L.cwin);
+		char lvl[48], lvlShort[16], title[NAME_LEN];
+		snprintf(lvl, sizeof(lvl), "CRAFTING %d  (%d%%)", c.level, c.levelPct);
+		snprintf(lvlShort, sizeof(lvlShort), "LEVEL %d", c.level);
+		const char* ropts[3] = {lvl, lvlShort, ""};
+		int k = 0;
+		for (; c.name[k] && k < NAME_LEN - 1; k++)
+			title[k] = (char)toupper((unsigned char)c.name[k]);
+		title[k] = 0;
+		DrawTitle(L.cwin, L.cx, title, c.level < 0 ? "" : FitText(ropts, 3, ChromeX(3, L.cx) - 12 - (L.cwin.x + m.pad + cv.TextW(title) + 16)), 3);
+		if (ui.win.rolled[3])
+			return; // rolled up: the title bar alone
+		const bool free = ui.popup == POP_NONE;
+		const bool working = c.workTo > c.workFrom && now < c.workTo;
+
+		// the tiles
+		const int over = L.CraftAt(ui.mx, ui.my);
+		for (int i = 0; i < CRAFT_CELLS; i++)
+			DrawTile(L.CraftRect(i), c.grid[i].kind, c.grid[i].n, 0, false, i == over && free && !working, true);
+		if (md.CraftUsed() == 0)
+		{
+			const char* none[2] = {"PUT THINGS HERE", "EMPTY"};
+			const char* word = FitText(none, 2, L.cgrid.w - 30);
+			const int w = cv.TextW(word) + 24, h = m.ch + 12;
+			const IRect cap(L.cgrid.x + (L.cgrid.w - w) / 2, L.cgrid.y + (L.cgrid.h - h) / 2, w, h);
+			FillBox(cap, DARK, 235);
+			FrameBox(cap, RAIL, 200);
+			TxtCentre(cap, word, DET);
+		}
+
+		// the arrow: lit while the tiles make something
+		{
+			const Col& ac = c.match ? (c.why[0] ? WARN : OKC) : RAIL;
+			const int cy = L.carrow.y + L.carrow.h / 2, x0 = L.carrow.x + 6, x1 = L.carrow.R() - 8, half = L.carrow.w / 5 + 2;
+			cv.Fill(x0, cy - 2, x1 - half - x0, 4, ac.r, ac.g, ac.b, c.match ? 255 : 120);
+			for (int i = 0; i < half; i++)
+				cv.Fill(x1 - half + i, cy - (half - i), 1, 2 * (half - i), ac.r, ac.g, ac.b, c.match ? 255 : 120);
+		}
+
+		// what they make
+		DrawTile(L.cout, c.match ? c.outKind : 0, c.outN, 0, false, false, true);
+		if (c.match && !c.outKind)
+			TxtCentre(L.cout, "EFFECT", TXT);
+		FrameBox(L.cout, c.match ? (c.why[0] ? WARN : OKC) : RAIL, c.match ? 255 : 120, 2);
+		const int bx = L.cout.R() + 10, right = L.cwin.R() - m.pad;
+		if (c.match)
+		{
+			char lines[3][100];
+			const int nl = WrapName(c.what, right - bx, 2, lines);
+			int y = L.cout.y + 2;
+			for (int i = 0; i < nl; i++, y += m.ch)
+				TxtBold(bx, y, lines[i], TXT, right);
+			char line[64];
+			snprintf(line, sizeof(line), c.times == 1 ? "ENOUGH FOR 1" : "ENOUGH FOR %d", c.times);
+			if (y + m.ch <= L.cout.B())
+				Txt(bx, y + 2, line, c.times > 0 ? DET : WARN, right);
+		}
+		int y = L.cinfo.y;
+		auto row = [&](const char* label, const char* value, const Col& vc) {
+			if (y + m.ch > L.cinfo.B())
+				return;
+			Txt(L.cinfo.x, y, label, DET, right);
+			TxtRight(right, y, value, vc);
+			y += m.ch + 2;
+		};
+		if (c.match)
+		{
+			char v[48];
+			if (c.effect[0])
+				row("EFFECT", c.effect, OKC);
+			snprintf(v, sizeof(v), "%d S", c.secs);
+			row("TIME", v, TXT);
+			snprintf(v, sizeof(v), "%d%%", c.chance);
+			row("SUCCEEDS", v, c.chance >= 100 ? OKC : (c.chance < 50 ? BAD : TXT));
+			if (c.needLevel > 0)
+			{
+				snprintf(v, sizeof(v), "%d", c.needLevel);
+				row("LEVEL", v, c.level >= c.needLevel ? TXT : BAD);
+			}
+			if (c.price > 0)
+			{
+				FormatMoney(v, sizeof(v), c.price, md.credits);
+				row("COSTS", v, md.wallet >= c.price ? TXT : BAD);
+			}
+		}
+		else
+		{
+			char lines[4][100];
+			const int nl = Wrap(md.CraftUsed() ? "THESE THINGS MAKE NOTHING TOGETHER." : "PICK A RECIPE BELOW, OR TRY THINGS OUT ON THE TILES.", right - L.cinfo.x, lines, 4);
+			for (int i = 0; i < nl && y + m.ch <= L.cinfo.B(); i++, y += m.ch)
+				Txt(L.cinfo.x, y, lines[i], DET, right);
+		}
+
+		// the bar of the work
+		const Col dark = {10, 8, 18};
+		FillBox(L.cbar, dark, 210);
+		if (working)
+		{
+			float part = (now - c.workFrom) / (c.workTo - c.workFrom);
+			part = part < 0.0f ? 0.0f : part > 1.0f ? 1.0f : part;
+			FillBox(IRect(L.cbar.x, L.cbar.y, (int)(L.cbar.w * part), L.cbar.h), OKC, 110);
+			char line[96];
+			if (c.workLeft > 1)
+				snprintf(line, sizeof(line), "MAKING %s   %d LEFT   %d S", c.what, c.workLeft, (int)(c.workTo - now) + 1);
+			else
+				snprintf(line, sizeof(line), "MAKING %s   %d S", c.what, (int)(c.workTo - now) + 1);
+			TxtCentre(L.cbar, line, TXT);
+		}
+		else if (c.match && c.why[0])
+			TxtCentre(L.cbar, c.why, WARN);
+		FrameBox(L.cbar, RAIL, 160);
+
+		// the buttons; while the work goes on the first one stops it
+		const bool can = c.match && !c.why[0] && c.times > 0 && !working;
+		auto button = [&](const IRect& r, const char* const* words, int n, bool on) { PushButton(r, FitText(words, n, r.w - 8), on, on && free && r.Has(ui.mx, ui.my)); };
+		const char* one[2] = {"CRAFT ONE", "CRAFT 1"};
+		const char* stop[1] = {"STOP"};
+		char allw[24];
+		snprintf(allw, sizeof(allw), "CRAFT ALL (%d)", c.times);
+		const char* all[2] = {c.times > 1 ? allw : "CRAFT ALL", "ALL"};
+		const char* clear[1] = {"CLEAR"};
+		button(L.cone, working ? stop : one, working ? 1 : 2, can || working);
+		button(L.call, all, 2, can && c.times > 1);
+		button(L.cclear, clear, 1, md.CraftUsed() > 0 && !working);
+
+		// the recipes: what can be made now first, as the server sorts them
+		cv.Fill(L.chead.x, L.chead.y, L.cwin.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 160);
+		char head[48];
+		int ready = 0;
+		for (int i = 0; i < c.nrecipes; i++)
+			ready += c.recipes[i].state == CR_READY;
+		TxtBold(L.chead.x, L.chead.y + 6, "RECIPES", LIT);
+		snprintf(head, sizeof(head), "%d OF %d READY", ready, c.nrecipes);
+		TxtRight(right, L.chead.y + 6, head, DET);
+		const int on = L.RecipeAt(ui.mx, ui.my, c.nrecipes);
+		for (int i = L.cfirstRow; i < c.nrecipes && i < L.cfirstRow + L.cvisRows; i++)
+		{
+			const CraftRecipe& e = c.recipes[i];
+			const IRect r = L.RecipeRect(i);
+			if (i == ui.cSelected)
+				FillBox(r, LIT, 60);
+			else if (i == on && free)
+				FillBox(r, LIT, 30);
+			const Col& dot = e.state == CR_READY ? OKC : e.state == CR_LEVEL ? BAD : RAIL;
+			const int side = m.ch / 2, ry = r.y + (r.h - m.ch) / 2;
+			FillBox(IRect(r.x + 4, r.y + (r.h - side) / 2, side, side), dot, 255);
+			const int nx = r.x + side + 12;
+			const char* words[2] = {e.state == CR_READY ? "READY" : e.need, e.state == CR_LEVEL ? "LEVEL TOO LOW" : "MISSING"};
+			const char* need = FitText(words, e.state == CR_READY ? 1 : 2, r.w * 58 / 100);
+			Txt(nx, ry, e.name, e.state == CR_READY ? TXT : DET, r.R() - cv.TextW(need) - 14);
+			TxtRight(r.R() - 6, ry, need, e.state == CR_READY ? OKC : e.state == CR_LEVEL ? BAD : DET);
+		}
+		if (c.nrecipes > L.cvisRows)
+		{
+			PushButton(L.cscrollUp, "^", L.cfirstRow > 0, false);
+			PushButton(L.cscrollDn, "v", L.cfirstRow + L.cvisRows < c.nrecipes, false);
+		}
+
+		if (now < md.noteUntil && md.note[0])
+			Txt(L.cstatus.x, L.cstatus.y + 2, md.note, md.noteLevel ? WARN : TXT, L.cstatus.R());
+		const char* hints[3] = {"CLICK A RECIPE TO LAY IT OUT   CLICK A TILE TO TAKE IT BACK", "CLICK A RECIPE TO LAY IT OUT", "CLICK A RECIPE"};
+		Txt(L.chint.x, L.chint.y + 1, FitText(hints, 3, L.chint.w), DET, right);
 	}
 
 	void DrawTrade()
@@ -1377,6 +1548,8 @@ struct InvPainter
 				DrawTrade();
 			else if (L.search)
 				DrawSearch();
+			else if (L.craft)
+				DrawCraft();
 			if (ui.invFront)
 				DrawInventory();
 			DrawPopup();

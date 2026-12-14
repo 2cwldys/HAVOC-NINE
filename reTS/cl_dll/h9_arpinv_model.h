@@ -353,6 +353,46 @@ struct Trade
 };
 
 // The search of a handcuffed player: his cells, as he sees them in his own window, beside the searcher's own.
+// A crafting bench (ARP_H9Craft, docs\ARP_CRAFTING.txt): what lies on its nine tiles, what that makes, and the bench's recipes. The things on the tiles
+// stay in the inventory, held (Cell::reserved), until the server says that the work is done.
+const int CRAFT_CELLS = 9;     // three by three
+const int CRAFT_RECIPES = 64;  // a bench's recipes at most
+const int CRAFT_NEED_LEN = 48; // what is missing for one
+enum CraftState
+{
+	CR_READY = 0,   // everything is at hand
+	CR_MISSING = 1, // something is missing
+	CR_LEVEL = 2    // the Crafting level is too low
+};
+struct CraftRecipe
+{
+	char name[NAME_LEN];
+	int kind;  // the item it makes, 0 for one that has an effect alone
+	int state; // CraftState
+	bool pattern; // its things have to lie in its pattern
+	char need[CRAFT_NEED_LEN];
+};
+struct Craft
+{
+	bool open;
+	char name[NAME_LEN]; // the bench's
+	int level, levelPct; // the player's Crafting level, and how far he is to the next (0 to 100); level -1: the server has none
+	Cell grid[CRAFT_CELLS];
+	// what the tiles make now
+	bool match;
+	char what[NAME_LEN]; // the recipe's name
+	int outKind, outN;
+	char effect[CRAFT_NEED_LEN]; // what it does beside the item or in its place
+	int times;           // how often the tiles' stacks are enough for it
+	int secs, chance, price, needLevel;
+	char why[CRAFT_NEED_LEN]; // why it cannot be made now; empty when it can
+	// the work
+	float workFrom, workTo; // its bar; workTo 0: none
+	int workLeft;           // how many are still to be made, this one among them
+	CraftRecipe recipes[CRAFT_RECIPES];
+	int nrecipes;
+};
+
 struct Search
 {
 	bool open;
@@ -383,6 +423,7 @@ struct Model
 	Kind kinds[MAX_KINDS];
 	Trade trade;
 	Search search;
+	Craft craft;
 	MsState ms;
 	MsDetail msDetails[MS_DETAILS];
 	int msDetailNext;
@@ -404,6 +445,18 @@ struct Model
 		trade.cells = OFFER_CELLS;
 	}
 
+	void ClearCraft()
+	{
+		memset(&craft, 0, sizeof(craft));
+	}
+	int CraftUsed() const // the tiles of the bench that hold something
+	{
+		int n = 0;
+		for (int i = 0; i < CRAFT_CELLS; i++)
+			if (craft.grid[i].kind != 0)
+				n++;
+		return n;
+	}
 	void ClearSearch()
 	{
 		memset(&search, 0, sizeof(search));
@@ -463,7 +516,7 @@ struct Model
 		ClearCells();
 		memset(kinds, 0, sizeof(kinds));
 		ClearTrade();
-		ClearSearch();
+		ClearSearch(); ClearCraft();
 		memset(&ms, 0, sizeof(ms));
 		ms.cls = -1;
 		ClearImplants();
@@ -974,7 +1027,7 @@ struct Model
 		}
 		case INV_CLOSE:
 			open = false;
-			ClearSearch(); // the search stands beside the inventory window: it goes with it
+			ClearSearch(); ClearCraft(); // the search stands beside the inventory window: it goes with it
 			return false;
 		case INV_RESERVE:
 		{

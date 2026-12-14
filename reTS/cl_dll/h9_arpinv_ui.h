@@ -47,6 +47,7 @@ struct InvMetrics
 	int btnH;
 	int titleH;
 	int infoW;
+	int craftTile; // a tile of a crafting bench
 };
 
 inline InvMetrics MetricsFor(int sh, int charH)
@@ -64,11 +65,13 @@ inline InvMetrics MetricsFor(int sh, int charH)
 	m.btnH = m.ch + 12;
 	m.titleH = m.ch + 26;
 	m.infoW = big ? 270 : 210;
+	m.craftTile = sh >= 1000 ? 84 : (big ? 66 : 44);
 	return m;
 }
 
 const int ACT_BUTTONS = 5; // USE, DROP ONE, DROP ALL, SPLIT, SHOW TO (goods change hands by an exchange: E on the player)
 const int MENU_MAX = 9;
+const int WINS = 4; // the windows: 0 the inventory, and beside it 1 the exchange, 2 the search, 3 the crafting bench
 
 struct InvLayout
 {
@@ -76,6 +79,7 @@ struct InvLayout
 	int sw, sh;
 	bool trade;      // an exchange window stands beside the inventory
 	bool search;     // a search window does (the two are never up together for one player: the search takes the place)
+	bool craft;      // a crafting bench does (only with neither of the two)
 	int cols, totalRows, visRows, firstRow;
 	int scols, stotalRows, svisRows, sfirstRow; // the same of the search window's grid
 	// the inventory window
@@ -89,22 +93,50 @@ struct InvLayout
 	// his money: the row that says what his wallet holds and the buttons that take 10, 100 or all of it (only when the server has told his wallet)
 	bool smoneyOn;
 	IRect smoney, smoneyBtn[3];
+	// the crafting bench: the tiles, what they make, what is said of it, the bar, the buttons and the recipes
+	IRect cwin, cx, cgrid, carrow, cout, cinfo, cbar, cone, call, cclear, chead, clist, cscrollUp, cscrollDn, cstatus, chint;
+	int crowH, cvisRows, cfirstRow;
 	// the invitation
 	IRect invite, accept, decline;
 	// each window's "^" left of its X, which rolls it up to its title bar (h9_minimize.h); empty without one
-	IRect roll[3];
+	IRect roll[WINS];
 	// the body's column at the left of the inventory window (MSInv IMPLANTS, an adventure with implants; never beside another window): the
 	// outline, a row for each slot (by the server's slot number), the capacity and the line under it
 	bool bodyOn;
 	IRect body, bodyFig, bodySlot[IMP_SLOTS], bodyCap, bodyNote;
 
-	InvLayout() : sw(0), sh(0), trade(false), search(false), cols(8), totalRows(0), visRows(0), firstRow(0), scols(6), stotalRows(0), svisRows(0), sfirstRow(0), smoneyOn(false), bodyOn(false)
+	InvLayout() : sw(0), sh(0), trade(false), search(false), craft(false), cols(8), totalRows(0), visRows(0), firstRow(0), scols(6), stotalRows(0), svisRows(0), sfirstRow(0), smoneyOn(false), crowH(0), cvisRows(0), cfirstRow(0), bodyOn(false)
 	{
 		memset(&m, 0, sizeof(m));
 	}
 
 	// the inventory window has no panel of the selected item beside its grid while another window stands beside it
-	bool Compact() const { return trade || search; }
+	bool Compact() const { return trade || search || craft; }
+	// The number of the window beside the inventory, 0 for none, and whether one of the windows is there
+	int Beside() const { return trade ? 1 : search ? 2 : craft ? 3 : 0; }
+	bool Up(int which) const { return which == 0 || which == Beside(); }
+
+	// A tile of the bench, the one at a point (-1 none), a row of its recipes by its place in the list, and the one at a point
+	IRect CraftRect(int i) const
+	{
+		return IRect(cgrid.x + i % 3 * (m.craftTile + m.gap), cgrid.y + i / 3 * (m.craftTile + m.gap), m.craftTile, m.craftTile);
+	}
+	int CraftAt(int px, int py) const
+	{
+		if (craft && cgrid.Has(px, py))
+			for (int i = 0; i < CRAFT_CELLS; i++)
+				if (CraftRect(i).Has(px, py))
+					return i;
+		return -1;
+	}
+	IRect RecipeRect(int i) const { return IRect(clist.x, clist.y + (i - cfirstRow) * crowH, clist.w, crowH); }
+	int RecipeAt(int px, int py, int recipes) const
+	{
+		if (!craft || crowH <= 0 || !clist.Has(px, py))
+			return -1;
+		const int i = cfirstRow + (py - clist.y) / crowH;
+		return i < recipes && i < cfirstRow + cvisRows ? i : -1;
+	}
 
 	IRect SCellRect(int idx) const
 	{
@@ -201,16 +233,16 @@ inline int BodyNeedH(const InvMetrics& m)
 	return (m.ch + 8) + IMP_SLOTS * (m.ch + 6) + 2 * (m.ch + 4) + 10;
 }
 
-// How far the player has dragged each window from where BuildLayout puts it: 0 the inventory window, 1 the exchange window, 2 the search window.
+// How far the player has dragged each window (WINS) from where BuildLayout puts it.
 // And which of them he has rolled up to its title bar (h9_minimize.h): rollable says that each has the "^" that does it (cl_h9_minimize).
 struct WinOffsets
 {
-	int dx[3], dy[3];
-	bool rolled[3];
+	int dx[WINS], dy[WINS];
+	bool rolled[WINS];
 	bool rollable;
 	WinOffsets()
 	{
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < WINS; i++)
 		{
 			dx[i] = dy[i] = 0;
 			rolled[i] = false;
@@ -218,8 +250,10 @@ struct WinOffsets
 		rollable = false;
 	}
 	// A window that has closed forgets that it was rolled up: all of them with the inventory window, else the one beside it that is gone
-	void Forget(bool open, bool trade, bool search)
+	void Forget(bool open, bool trade, bool search, bool craft = false)
 	{
+		if (!open || !craft)
+			rolled[3] = false;
 		if (!open)
 			rolled[0] = false;
 		if (!open || !trade)
@@ -275,6 +309,12 @@ inline void WithParts(InvLayout& L, int which, F f)
 						  &L.sealBtn, &L.withdrawBtn, &L.mySeal, &L.theirSeal, &L.tstatus, &L.roll[1]};
 		f(L.twin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
+	else if (which == 3)
+	{
+		IRect* parts[] = {&L.cx, &L.cgrid, &L.carrow, &L.cout, &L.cinfo, &L.cbar, &L.cone, &L.call, &L.cclear, &L.chead, &L.clist, &L.cscrollUp,
+						  &L.cscrollDn, &L.cstatus, &L.chint, &L.roll[3]};
+		f(L.cwin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
+	}
 	else
 	{
 		IRect* parts[] = {&L.sx, &L.sgrid, &L.sscrollUp, &L.sscrollDn, &L.stakeOne, &L.stakeAll, &L.sclose, &L.sstatus, &L.shint,
@@ -285,8 +325,8 @@ inline void WithParts(InvLayout& L, int which, F f)
 
 inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
 {
-	for (int i = 0; i < 3; i++)
-		if (i == 0 || (i == 1 ? L.trade : L.search))
+	for (int i = 0; i < WINS; i++)
+		if (L.Up(i))
 			WithParts(L, i, [&](IRect& win, IRect* const* parts, int n) { ShiftWindow(win, parts, n, L.sw, L.sh, o.dx[i], o.dy[i]); });
 }
 
@@ -294,9 +334,9 @@ inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
 // Its X, its "^" and an adventure's two bags stay.
 inline void ApplyRolls(InvLayout& L, const WinOffsets& o)
 {
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < WINS; i++)
 	{
-		if (!o.rolled[i] || !(i == 0 || (i == 1 ? L.trade : L.search)))
+		if (!o.rolled[i] || !L.Up(i))
 			continue;
 		WithParts(L, i, [&](IRect& win, IRect* const* parts, int n) {
 			if (win.h > L.m.titleH)
@@ -304,7 +344,7 @@ inline void ApplyRolls(InvLayout& L, const WinOffsets& o)
 			for (int k = 0; k < n; k++)
 			{
 				const IRect* p = parts[k];
-				if (p != &L.xBtn && p != &L.tx && p != &L.sx && p != &L.roll[i] && p != &L.bag[0] && p != &L.bag[1])
+				if (p != &L.xBtn && p != &L.tx && p != &L.sx && p != &L.cx && p != &L.roll[i] && p != &L.bag[0] && p != &L.bag[1])
 					*parts[k] = IRect();
 			}
 		});
@@ -315,9 +355,9 @@ inline void ApplyRolls(InvLayout& L, const WinOffsets& o)
 inline InvLayout LayoutAt(const InvLayout& L, bool invFront, int x, int y)
 {
 	InvLayout T = L;
-	const IRect& other = L.trade ? L.twin : L.swin;
+	const IRect& other = L.trade ? L.twin : L.craft ? L.cwin : L.swin;
 	if (L.Compact() && L.win.Has(x, y) && other.Has(x, y))
-		WithParts(T, invFront ? (L.trade ? 1 : 2) : 0, [&](IRect& win, IRect* const* parts, int n) {
+		WithParts(T, invFront ? L.Beside() : 0, [&](IRect& win, IRect* const* parts, int n) {
 			ShiftRect(win, 4 * L.sw, 0);
 			for (int i = 0; i < n; i++)
 				ShiftRect(*parts[i], 4 * L.sw, 0);
@@ -326,7 +366,7 @@ inline InvLayout LayoutAt(const InvLayout& L, bool invFront, int x, int y)
 }
 
 // The geometry for this model, screen and scroll. slots is the number of cells to lay out. off, when given, is where the player dragged the windows to.
-inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scroll, int sscroll = 0, const WinOffsets* off = nullptr)
+inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scroll, int sscroll = 0, const WinOffsets* off = nullptr, int cscroll = 0)
 {
 	InvLayout L;
 	L.m = MetricsFor(sh, charH);
@@ -335,7 +375,11 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	const InvMetrics& m = L.m;
 	L.search = md.search.open;
 	L.trade = md.trade.open && !L.search;
-	const bool compact = L.trade || L.search;
+	L.craft = md.craft.open && !L.search && !L.trade;
+	const bool compact = L.Compact();
+	// the bench: its tiles, the arrow, and beside it what they make and what there is to say of it
+	const int cgridW = 3 * m.craftTile + 2 * m.gap, carrowW = m.craftTile / 2, cinfoW = sh >= 1000 ? 250 : (sh >= 700 ? 206 : 158);
+	const int cwW = m.pad * 2 + cgridW + carrowW + cinfoW;
 
 	// as many columns as fit the screen beside the exchange or the search window, down to four (three beside either)
 	const int twW = m.pad * 2 + OfferGridW(m) * 2 + 44;
@@ -358,7 +402,7 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 		const int rest = sw - 8 - (m.pad * 2 + bodyX + GridW(m, c) + (infoW ? m.gap * 2 + infoW : 0));
 		if (!L.search)
 		{
-			if (rest >= (L.trade ? 12 + twW : 0))
+			if (rest >= (L.trade ? 12 + twW : L.craft ? 12 + cwW : 0))
 			{
 				cols = c;
 				break;
@@ -385,7 +429,7 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	{
 		invW = m.pad * 2 + bodyX + GridW(m, cols) + (infoW ? m.gap * 2 + infoW : 0);
 		swW = m.pad * 2 + GridW(m, scols);
-		const int total = invW + (L.trade ? 12 + twW : (L.search ? 12 + swW : 0));
+		const int total = invW + (L.trade ? 12 + twW : (L.search ? 12 + swW : (L.craft ? 12 + cwW : 0)));
 		if (total <= sw - 8)
 			break;
 		if (L.search)
@@ -401,7 +445,7 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 				break;
 			continue;
 		}
-		if (cols <= (L.trade ? 3 : 4))
+		if (cols <= (L.trade || L.craft ? 3 : 4))
 			break;
 		cols--;
 	}
@@ -454,12 +498,31 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 			swinH = winH;
 	}
 
+	// the bench's height: as many of its recipes as stand beside the inventory's height, four at least, eight where the screen has the room
+	const int cgridH = cgridW, cbarH = m.ch + 6;
+	int cwinH = 0;
+	if (L.craft)
+	{
+		L.crowH = m.ch + 8;
+		const int above = m.titleH + 8 + cgridH + 8 + cbarH + 8 + m.btnH + 10 + (m.ch + 8), below = 8 + statusH + hintH + m.pad;
+		int rows = (winH - above - below) / L.crowH;
+		const int most = (sh - 16 - above - below) / L.crowH, want = sh >= 1000 ? 8 : 5;
+		rows = rows < want ? want : rows;
+		rows = rows > most ? most : rows;
+		rows = rows < 1 ? 1 : rows;
+		L.cvisRows = rows;
+		const int maxFirst = md.craft.nrecipes > rows ? md.craft.nrecipes - rows : 0;
+		L.cfirstRow = cscroll < 0 ? 0 : (cscroll > maxFirst ? maxFirst : cscroll);
+		cwinH = above + rows * L.crowH + below;
+		cwinH = cwinH < winH ? winH : cwinH;
+	}
+
 	// the pair of windows is centred together
-	const int totalW = invW + (L.trade ? 12 + twW : (L.search ? 12 + swW : 0));
+	const int totalW = invW + (L.trade ? 12 + twW : (L.search ? 12 + swW : (L.craft ? 12 + cwW : 0)));
 	int wx = (sw - totalW) / 2;
 	if (wx < 4)
 		wx = 4;
-	int wy = (sh - (swinH > winH ? swinH : winH)) / 2;
+	int wy = (sh - (swinH > winH ? swinH : cwinH > winH ? cwinH : winH)) / 2;
 	if (wy < 8)
 		wy = 8;
 	L.win = IRect(wx, wy, invW, winH);
@@ -575,6 +638,35 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 		L.shint = IRect(L.swin.x + m.pad, L.sstatus.B(), inner, hintH);
 	}
 
+	if (L.craft)
+	{
+		L.cwin = IRect(L.win.R() + 12, wy, cwW, cwinH);
+		L.cx = IRect(L.cwin.R() - m.pad - xs + 6, L.cwin.y + 8, xs, xs);
+		if (rolls)
+			L.roll[3] = IRect(L.cx.x - xs - 4, L.cx.y, xs, xs);
+		const int x0 = L.cwin.x + m.pad, inner = cwW - m.pad * 2;
+		L.cgrid = IRect(x0, L.cwin.y + m.titleH + 8, cgridW, cgridH);
+		L.carrow = IRect(L.cgrid.R(), L.cgrid.y, carrowW, m.craftTile + 8);
+		// the result stands at the top right, what is said of it under it
+		L.cout = IRect(L.carrow.R(), L.cgrid.y, m.craftTile + 8, m.craftTile + 8);
+		L.cinfo = IRect(L.cout.x, L.cout.B() + 6, cinfoW, L.cgrid.B() - L.cout.B() - 6);
+		L.cbar = IRect(x0, L.cgrid.B() + 8, inner, cbarH);
+		const int bw = (inner - 2 * m.gap) / 3, by = L.cbar.B() + 8;
+		L.cone = IRect(x0, by, bw, m.btnH);
+		L.call = IRect(L.cone.R() + m.gap, by, bw, m.btnH);
+		L.cclear = IRect(L.call.R() + m.gap, by, inner - 2 * bw - 2 * m.gap, m.btnH);
+		L.chead = IRect(x0, by + m.btnH + 10, inner, m.ch + 8);
+		L.clist = IRect(x0, L.chead.B(), inner, L.cvisRows * L.crowH);
+		if (md.craft.nrecipes > L.cvisRows)
+		{
+			L.cscrollUp = IRect(L.clist.R() - 18, L.clist.y, 18, 18);
+			L.cscrollDn = IRect(L.clist.R() - 18, L.clist.B() - 18, 18, 18);
+			L.clist.w -= 22;
+		}
+		L.cstatus = IRect(x0, L.clist.B() + 8, inner, statusH);
+		L.chint = IRect(x0, L.cstatus.B(), inner, hintH);
+	}
+
 	if (off)
 	{
 		ApplyOffsets(L, *off);
@@ -684,6 +776,7 @@ struct Ui
 	int sPressCell, sDragCell;
 	int sLastClickCell;
 	float sLastClickAt;
+	int cScroll = 0, cSelected = -1, cHover = -1; // the bench: the first recipe shown, the one picked, the one under the cursor
 	bool popupTheirs;
 	// outputs
 	Out out[10];
