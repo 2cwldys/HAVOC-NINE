@@ -338,6 +338,25 @@ stock gear_unused()
 	return 0
 }
 
+// An implant that is installed (msscript's implants: the script is implant_<name>, and bit 0 of the state after the "-" is "installed", inventory.h
+// MSSTATE_INSTALLED) is bound to its owner like Cloning Insurance: the window and the drop key cannot drop it, and it cannot be given, exchanged, sold, stored or
+// taken out of a container, until a doctor removes it. Removing it makes it another key, which is not bound.
+stock bool:gear_installed(const key[])
+{
+	if(strncmp(key,"implant_",8))
+		return false
+
+	new at = contain(key,"-"),last
+	if(at < 0)
+		return false
+
+	for(;key[at + 1];at++)
+		last = key[at + 1]
+
+	// the state's last hex digit: bit 0 is set for 1 3 5 7 9 b d f
+	return (last >= '0' && last <= '9' ? (last - '0') : ((last | 32) - 'a' + 10)) & 1 ? true : false
+}
+
 // ARP_Core: an item of this key is wanted, and is not in its table
 public ARP_H9_GearMake(const key[])
 {
@@ -391,7 +410,7 @@ public ARP_H9_GearMake(const key[])
 	g_GearPlain[kind] = equal(key[roll + 1],"0")
 	g_GearAt[kind] = get_gametime()
 	g_StackOf[kind] = stack
-	g_Quest[kind] = 0
+	g_Quest[kind] = gear_installed(key) ? 2 : 0
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		g_CatSent[id][kind] = 0
