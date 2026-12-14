@@ -643,6 +643,103 @@ void CH9Surface::Frame(int x0, int y0, int x1, int y1, int r, int g, int b, int 
 	drawOutlinedRect(x0, y0, x1, y1);
 }
 
+// ---- the boxes of a title's row ---------------------------------------------------------------------
+
+void CH9Surface::SetTitleBoxes(int boxes, int rowTall, bool rolled, bool window)
+{
+	m_iTb = H9Min_On() ? boxes : 0;
+	m_iTbRow = H9Max(10, rowTall);
+	m_bTbRolled = rolled;
+	m_bTbWindow = window;
+	if (!m_iTb)
+		m_iTbHot = 0;
+}
+
+bool CH9Surface::TitleBoxAt(int box, int& x0, int& y0, int& x1, int& y1)
+{
+	if (!(m_iTb & box))
+		return false;
+	int cx0, cy0, cx1, cy1, at = 0;
+	ContentBox(cx0, cy0, cx1, cy1);
+	for (int b = TB_CLOSE; b < box; b <<= 1) // the ones right of it
+		if (m_iTb & b)
+			at++;
+	const int side = H9Max(8, m_iTbRow - 2);
+	const h9min::Rect r = h9min::ChromeBox({cx1 - side, cy0 + (m_iTbRow - side) / 2, side, side}, at, H9Max(2, side / 4));
+	x0 = r.x;
+	y0 = r.y;
+	x1 = r.x + r.w;
+	y1 = r.y + r.h;
+	return true;
+}
+
+int CH9Surface::TitleBoxesWide() const
+{
+	const int side = H9Max(8, m_iTbRow - 2);
+	int n = 0;
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+		if (m_iTb & b)
+			n++;
+	return n ? m_iTbRow / 2 + n * side + (n - 1) * H9Max(2, side / 4) : 0;
+}
+
+int CH9Surface::TitleBoxHit(int mx, int my)
+{
+	int px = 0, py = 0, x0, y0, x1, y1;
+	if (!m_iTb || !isVisible())
+		return 0;
+	getPos(px, py);
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+		if (TitleBoxAt(b, x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1)
+			return b;
+	return 0;
+}
+
+// Framed as the windows' X is, brighter under the mouse. The fonts have no caret: the "^" is a triangle. On a window its point is up while a press
+// rolls it up, as on an ARP menu; on a HUD panel it shows how the panel is, as on Apollo RP's (h9_arphud.cpp).
+void CH9Surface::PaintTitleBoxes()
+{
+	const int line = H9Max(1, m_iTbRow / 14);
+	int tr, tg, tb;
+	H9TextColour(tr, tg, tb);
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+	{
+		int x0, y0, x1, y1;
+		if (!TitleBoxAt(b, x0, y0, x1, y1))
+			continue;
+		Box(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, m_iTbHot == b ? 110 : 40);
+		Box(x0, y0, x1, y0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y1 - line, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y0, x0 + line, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x1 - line, y0, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+		const int side = x1 - x0, arm = H9Max(3, side / 2);
+		if (b == TB_CLOSE)
+		{
+			const int dot = H9Max(1, side / 10), ax = (x0 + x1 - arm) / 2, ay = (y0 + y1 - arm) / 2;
+			for (int k = 0; k < arm; k++)
+			{
+				Box(ax + k, ay + k, ax + k + dot + 1, ay + k + dot + 1, tr, tg, tb, 255);
+				Box(ax + arm - 1 - k - dot, ay + k, ax + arm - k, ay + k + dot + 1, tr, tg, tb, 255);
+			}
+		}
+		else if (b == TB_MIN)
+		{
+			const int bar = H9Max(2, side / 7), pad = side / 4;
+			Box(x0 + pad, y1 - pad - bar, x1 - pad, y1 - pad, tr, tg, tb, 255);
+		}
+		else
+		{
+			const int th = arm / 2 + 1, cx = (x0 + x1) / 2, top = (y0 + y1 - th) / 2;
+			const bool up = m_bTbWindow ? !m_bTbRolled : m_bTbRolled;
+			for (int row = 0; row < th; row++)
+			{
+				const int k = up ? row : th - 1 - row, half = (arm / 2) * (k + 1) / th;
+				Box(cx - half, top + row, cx + half + 1, top + row + 1, tr, tg, tb, 255);
+			}
+		}
+	}
+}
+
 // ---- the pictures of items --------------------------------------------------------------------
 
 int H9ItemPicture(const char* itemName)
@@ -1130,6 +1227,36 @@ void CH9ServerPanel::Layout()
 	setSize(wide, tall);
 	Place(x, y, wide, tall);
 	setPos(x, y);
+
+	const H9CtrlDef* title = TitleCtrl();
+	const int row = title ? H9Round(title->h * m_flUnit) : 0;
+	SetTitleBoxes(title ? m_iBoxes : 0, row, m_bRolled, true);
+	if (m_bRolled && title)
+	{
+		int cx0, cy0, cx1, cy1;
+		ContentBox(cx0, cy0, cx1, cy1);
+		setSize(wide, h9min::RolledTall(tall, cy0 + row + (tall - cy1)));
+	}
+}
+
+const H9CtrlDef* CH9ServerPanel::TitleCtrl() const
+{
+	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
+	{
+		const H9CtrlDef& c = m_Def.ctrls[i];
+		if (c.used && c.type == H9V_CTRL_LABEL && c.font == H9V_FONT_TITLE && c.y == 0 && c.anchor <= 2)
+			return &c;
+	}
+	return nullptr;
+}
+
+void CH9ServerPanel::SetChrome(int boxes, bool rolled)
+{
+	if (boxes == m_iBoxes && rolled == m_bRolled)
+		return;
+	m_iBoxes = boxes;
+	m_bRolled = rolled;
+	Layout();
 }
 
 void CH9ServerPanel::CtrlRect(const H9CtrlDef& c, int& x0, int& y0, int& x1, int& y1)
@@ -1173,10 +1300,12 @@ void CH9ServerPanel::paint()
 {
 	int tr, tg, tb;
 	H9TextColour(tr, tg, tb);
+	const H9CtrlDef* title = TitleCtrl();
+	PaintTitleBoxes();
 	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
 	{
 		const H9CtrlDef& c = m_Def.ctrls[i];
-		if (!c.used || (c.flags & 1))
+		if (!c.used || (c.flags & 1) || (m_bRolled && title && &c != title))
 			continue;
 		const bool disabled = (c.flags & 2) != 0;
 		int x0, y0, x1, y1;
@@ -1218,6 +1347,24 @@ void CH9ServerPanel::paint()
 				Frame(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, disabled ? 120 : 255);
 			}
 			vgui::Font* font = H9Font(c.font == H9V_FONT_TITLE ? H9V_FONT_TEXT : c.font, 0);
+			if (&c == title && TitleBoxesWide() > 0)
+			{
+				// the title ends where its boxes begin
+				const int room = x1 - x0 - TitleBoxesWide();
+				int n = (int)strlen(text);
+				if (H9TextWide(font, text) > room)
+					while (n > 1)
+					{
+						text[--n] = 0;
+						char cut[H9V_CTRL_TEXT + 12];
+						snprintf(cut, sizeof(cut), "%s...", text);
+						if (H9TextWide(font, cut) <= room)
+						{
+							snprintf(text, sizeof(text), "%s", cut);
+							break;
+						}
+					}
+			}
 			const int w = H9TextWide(font, text);
 			const int th = H9FontTall(font);
 			int x = x0 + (c.type == H9V_CTRL_BUTTON ? 4 : 0);

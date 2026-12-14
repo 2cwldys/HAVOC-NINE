@@ -50,14 +50,28 @@ public:
 	// Never under the cursor, so a click always reaches what is behind it.
 	vgui::Panel* isWithinTraverse(int x, int y) override;
 
+	// H9: the boxes at the right of a title's row (h9_minimize.h), each a bit: the "X" rightmost, the "_" and the "^" left of it. A panel that
+	// wants them says which, how tall its title's row is, and whether it is rolled up; paints them last; and asks which one a point of the
+	// screen is on (0 none). hot: that box is lit, the mouse is on it.
+	enum { TB_CLOSE = 1, TB_MIN = 2, TB_ROLL = 4 };
+	void SetTitleBoxes(int boxes, int rowTall, bool rolled, bool window);
+	int TitleBoxHit(int mx, int my);
+	void SetTitleBoxHot(int box) { m_iTbHot = box; }
+	// What the boxes take of the row's width, with the room before them
+	int TitleBoxesWide() const;
+
 protected:
 	void paintBackground() override;
 
 	void Text(vgui::Font* font, int x, int y, const char* text, int r, int g, int b);
 	void Box(int x0, int y0, int x1, int y1, int r, int g, int b, int alpha);
 	void Frame(int x0, int y0, int x1, int y1, int r, int g, int b, int alpha);
+	void PaintTitleBoxes();
+	bool TitleBoxAt(int box, int& x0, int& y0, int& x1, int& y1);
 
 	const CH9Art* m_pArt;
+	int m_iTb = 0, m_iTbRow = 16, m_iTbHot = 0; // the title's boxes, its row's height, the lit box
+	bool m_bTbRolled = false, m_bTbWindow = false;
 	float m_flScale;
 	int m_iAlpha;
 	bool m_bPlainBox; // without art: a dark box behind (a menu, a panel), or nothing (a notice)
@@ -155,6 +169,8 @@ public:
 	CH9ServerPanel();
 	void SetDef(const H9PanelDef& def);
 	void Layout();
+	// H9: rolled up, the panel is its title's row alone, where it stands; boxes: CH9Surface's title boxes it has
+	void SetChrome(int boxes, bool rolled);
 	const H9PanelDef& Def() const { return m_Def; }
 	H9PanelDef& EditDef() { return m_Def; }
 
@@ -163,7 +179,10 @@ protected:
 
 private:
 	void CtrlRect(const H9CtrlDef& c, int& x0, int& y0, int& x1, int& y1);
+	const H9CtrlDef* TitleCtrl() const; // the label its title is
 	H9PanelDef m_Def;
 	float m_flUnit; // pixels a virtual unit
+	int m_iBoxes = 0;
+	bool m_bRolled = false;
 };
 // ---- end H9 VGUI ------------------------------------------------------------------------------

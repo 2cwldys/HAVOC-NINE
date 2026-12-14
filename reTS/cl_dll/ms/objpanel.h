@@ -7,6 +7,9 @@
 // The same panel lists the keys of the mode for a short time, the first time an adventure or a roleplay map is played in a run of the
 // game (cl_h9_keyhelp 0: not by itself); the command h9_keys shows it again, or takes it away.
 //
+// The objectives and the key list have the "^" and the "X" of Apollo RP's HUD panels (h9_minimize.h), clicked while a cursor is up: the "^" rolls one up
+// to its title, kept in cl_h9_minimized; the "X" hides the objectives until h9_hud_reopen (their popups still come), and ends the key list.
+//
 // The server (msscript's strike.cpp) sends the user message MSObj only to a game that says it reads it in the userinfo key _msobj (the
 // protocol, 1): an unknown user message drops a TS client. A game without it gets the objectives as HUD text, as before.
 #pragma once
@@ -19,4 +22,6 @@ void MSObjPanel_VidInit();
 void MSObjPanel_Mode(int mode);
 // A roleplay map (by its name, as Apollo RP has it) or one msscript plays: a player has a character there, not a team to pick.
 bool MSObjPanel_CharacterMap();
+// A press of the left button while the cursor is up (H9Vgui_MinClick): true when it was on a box of one of the two panels.
+bool MSObjPanel_Click(int mx, int my);
 // ---- end MS objective panel -------------------------------------------------------------------------------------------------------

@@ -1866,6 +1866,14 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     every server, through map changes and in later games (KEPT, below). h9_rollup leaves the panels alone
                     (they do not open and close as windows do). The short notices and the plaque of what you look at, which last a
                     few seconds, have neither box.
+   ADVENTURE        The adventure's windows: the skills, the travel vote and the talk with somebody have a "^", a "_" and an "X" in
+                    their title's row, as an ARP window has; the "X" does what ESC does, and while one is rolled up or minimized its
+                    number keys are the weapons'. The skills stay rolled up the next time; a vote or a talk always comes up whole,
+                    and none of the three comes up minimized. The objectives and the key list have the "^" and the "X" of the HUD
+                    panels: the objectives closed by the "X" stay hidden until h9_hud_reopen (a new one still comes up as a popup),
+                    the key list is gone until h9_keys. All of them can be moved (4m). The character window has no box (something
+                    has to be chosen there), nor have the boss's bar, the shield bar, the ability meters and the event log, which
+                    have no title; those are moved like the others.
    CLOSED PANELS    The "X" closes a HUD panel: it is hidden, and the panels under it in its column move up. Its lines are
                     still read and laid out while it is closed, so it comes back current. It stays closed by its title, as a
                     rolled-up panel stays rolled up (KEPT, below), apart from its roll-up: a panel closed while rolled up

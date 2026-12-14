@@ -72,6 +72,11 @@ void KeyOf(int kind, const char* id, char* out, int size)
 	h9min::WindowKey(kind, o.title ? o.title(id ? id : "") : "", out, size);
 }
 
+bool Keeps(int kind, const char* id, int what)
+{
+	return !s_Owners[kind].keeps || (s_Owners[kind].keeps(id ? id : "") & what) != 0;
+}
+
 // The one at i on the strip is shown again; forget: the player restored it (not cl_h9_minimize 0), so it is no longer kept minimized
 void RestoreAt(int i, bool forget)
 {
@@ -109,12 +114,12 @@ void ApplyMemo()
 		{
 			s_bWasUp[k] = true;
 			s_iApplied[k] = s_iOpened[k];
-			if (o.show && s_Memo.Has(h9min::MARK_MINIMIZED, key) && H9Min_Minimize(k, id))
+			if (o.show && Keeps(k, id, 1) && s_Memo.Has(h9min::MARK_MINIMIZED, key) && H9Min_Minimize(k, id))
 			{
 				s_bWasUp[k] = false;
 				continue;
 			}
-			if (o.roll && o.rolled && s_Memo.Has(h9min::MARK_ROLLED, key) && !o.rolled(id))
+			if (o.roll && o.rolled && Keeps(k, id, 2) && s_Memo.Has(h9min::MARK_ROLLED, key) && !o.rolled(id))
 				o.roll(id, true);
 			s_bWasRolled[k] = o.rolled && o.rolled(id);
 			continue;
@@ -123,7 +128,8 @@ void ApplyMemo()
 		if (rolled != s_bWasRolled[k])
 		{
 			s_bWasRolled[k] = rolled;
-			H9Min_Remember(h9min::MARK_ROLLED, key, rolled);
+			if (Keeps(k, id, 2))
+				H9Min_Remember(h9min::MARK_ROLLED, key, rolled);
 		}
 	}
 }
@@ -323,7 +329,8 @@ bool H9Min_Minimize(int kind, const char* id)
 		return false;
 	char key[h9min::MEMO_KEY];
 	h9min::WindowKey(kind, title, key, sizeof(key));
-	H9Min_Remember(h9min::MARK_MINIMIZED, key, true);
+	if (Keeps(kind, id, 1))
+		H9Min_Remember(h9min::MARK_MINIMIZED, key, true);
 	s_Owners[kind].show(id ? id : "", false);
 	return true;
 }

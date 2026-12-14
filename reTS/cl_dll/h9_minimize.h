@@ -13,6 +13,8 @@
 // a "^" at the right of their title row and an "X" right of it, clicked while a cursor is up: the "^" rolls the panel up to that row, the
 // "X" closes it (hidden, its rows still kept current) until h9_hud_reopen; h9_rollup leaves the panels alone. The short notices and the
 // plaque have neither.
+// An adventure's windows have them too: the skills, the travel vote and the talk with somebody (a server's panels "ms.*", h9_vgui.cpp) a "^", a
+// "_" and an "X"; the objectives and the key list (ms/objpanel.cpp) the "^" and the "X" of a HUD panel.
 // What the player leaves rolled up, closed or minimized is kept in the archived cvar cl_h9_minimized (h9min::Memo): a HUD panel by its
 // title, a window by its kind and title. It holds on every server, through map changes and in later games: a panel comes up rolled up, and a window
 // that comes up is minimized (to its tab) or rolled up at once, until the player rolls it down or restores it. h9_windows_reset forgets it.
@@ -33,6 +35,8 @@ struct H9MinOwner
 	const char* (*title)(const char* id);
 	bool (*rolled)(const char* id);
 	void (*roll)(const char* id, bool rolled);
+	// What is kept of it for the next time one comes up: 1 minimized, 2 rolled up. null: both
+	int (*keeps)(const char* id) = nullptr;
 };
 
 // From CHud::Init: cl_h9_minimize, the commands h9_minimize, h9_rollup and h9_restore, and the tabs at the top of the screen.

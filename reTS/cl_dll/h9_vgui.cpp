@@ -17,6 +17,7 @@
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
 #include "h9_minimize.h" // a menu's "_": minimized, and its tab at the top brings it back; its "^": rolled up
 #include "h9_arphud.h" // H9ArpHud_RollClick: the "^" of the ARP HUD panels
+#include "ms/objpanel.h" // MSObjPanel_Click: the "^" and the "X" of an adventure's objectives
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
 
 #include <string.h>
@@ -105,7 +106,9 @@ struct PanelSlot
 	float opened;
 	int order;
 	int win;  // H9Win_Add
+	bool min, rolled; // minimized, rolled up (h9_minimize.h): Windowed() ones alone
 	int x, y; // its own place
+	int rx, ry; // where it stood as it was rolled up: it stays there
 	H9PanelDef live;
 	H9PanelDef build;
 };
@@ -497,8 +500,18 @@ PanelSlot* FindPanel(const char* id)
 	return nullptr;
 }
 
+// A server's panel that is a window, with a "^", a "_" and an "X": the adventure's skills, its travel vote and the talk with somebody. Its character
+// window is not one: something has to be chosen there.
+bool Windowed(const char* id)
+{
+	return 0 == strncmp(id, "ms.", 3) && 0 != strcmp(id, "ms.char");
+}
+
 void ClosePanel(PanelSlot& p)
 {
+	if (p.used)
+		H9Min_Gone(h9min::PANEL, p.live.id);
+	p.min = p.rolled = false;
 	p.used = false;
 	p.committed = false;
 	p.building = false;
@@ -724,6 +737,8 @@ void OpCommit()
 	{
 		p->opened = gHUD.m_flTime;
 		p->order = NextOrder();
+		if (Windowed(id))
+			H9Min_Opened(h9min::PANEL, id);
 	}
 	p->committed = true;
 	p->shown = true;
@@ -1216,16 +1231,22 @@ void Frame()
 			p->getPos(s.x, s.y);
 			s.dirty = false;
 		}
+		const bool window = Windowed(s.live.id) && H9Min_On();
+		p->SetChrome(window ? CH9Surface::TB_CLOSE | CH9Surface::TB_MIN | CH9Surface::TB_ROLL : 0, window && s.rolled);
 		// cl_h9_show_reinforce 0: the list of teammates waiting for the wave (the server's "tsm.wait" panel) stays hidden
-		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait");
+		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait") || s.min;
 		p->setVisible(shown && !noHud && s.shown && !hidden);
 		if (shown && !noHud && s.shown && !hidden)
 		{
-			int x = s.x, y = s.y, w, h;
+			const bool stands = s.rolled && s.rx >= 0;
+			int x = stands ? s.rx : s.x, y = stands ? s.ry : s.y, w, h;
 			p->getSize(w, h);
 			H9Win_Panel(s.win, p);
 			H9Win_Show(s.win, w, h, x, y);
 			p->setPos(x, y);
+			int mx = 0, my = 0;
+			IN_GetMousePos(&mx, &my);
+			p->SetTitleBoxHot(g_iVisibleMouse ? p->TitleBoxHit(mx, my) : 0);
 		}
 		// A panel anchored along the top, still in the top quarter and reaching into the middle half of the screen, where the stack is
 		// centred, belongs to the top stack. One in a corner that stops short of the middle half (the Officer's waiting list at the top
@@ -1578,6 +1599,106 @@ void MenuRoll(const char* id, bool rolled)
 	MenuKeys(h9min::MenuTakesKeys(true, rolled, false));
 }
 
+// ---- a minimized or rolled-up window of the server's (Windowed). It is told nothing: it goes on as it was, and its number keys are the weapons'
+// meanwhile. A panel is known by its id.
+PanelSlot* UpPanel(const char* id)
+{
+	PanelSlot* p = id && id[0] ? FindPanel(id) : nullptr;
+	return p && p->committed && p->shown && Windowed(id) ? p : nullptr;
+}
+
+void PanelMinShow(const char* id, bool shown)
+{
+	PanelSlot* p = UpPanel(id);
+	if (!p)
+		return;
+	p->min = !shown;
+	if (shown)
+		p->order = NextOrder();
+}
+
+bool PanelMinUp(const char* id)
+{
+	const PanelSlot* p = UpPanel(id);
+	return p && !p->min && Enabled();
+}
+
+const char* PanelMinTitle(const char* id)
+{
+	if (0 == strcmp(id, "ms.stats"))
+		return "Skills";
+	if (0 == strcmp(id, "ms.travel"))
+		return "Travel";
+	if (0 == strcmp(id, "ms.talk"))
+		return "Talk";
+	// another one: what its title says
+	const PanelSlot* p = FindPanel(id);
+	for (int i = 1; p && i <= H9V_MAX_CTRLS; i++)
+		if (p->live.ctrls[i].used && p->live.ctrls[i].type == H9V_CTRL_LABEL && p->live.ctrls[i].font == H9V_FONT_TITLE)
+			return p->live.ctrls[i].text;
+	return id;
+}
+
+bool PanelRolled(const char* id)
+{
+	const PanelSlot* p = UpPanel(id);
+	return p && p->rolled;
+}
+
+void PanelRoll(const char* id, bool rolled)
+{
+	PanelSlot* p = UpPanel(id);
+	if (!p)
+		return;
+	p->rolled = rolled;
+	p->rx = p->ry = -1; // its own place, when it has not been drawn yet
+	CH9ServerPanel* panel = s_pServerPanels[p - s_Panels];
+	if (panel && panel->isVisible() && !p->dirty)
+		panel->getPos(p->rx, p->ry);
+}
+
+// The skills stay rolled up the next time; never minimized, as the key that opens them would show nothing. A vote or a talk always comes up whole:
+// it waits for an answer.
+int PanelKeeps(const char* id)
+{
+	return 0 == strcmp(id, "ms.stats") ? 2 : 0;
+}
+
+bool PanelClick(int mx, int my)
+{
+	for (int i = 0; i < H9V_MAX_PANELS; i++)
+	{
+		PanelSlot& s = s_Panels[i];
+		if (!s.used || !s.committed || !s.shown || s.min || !s_pServerPanels[i])
+			continue;
+		const int box = s_pServerPanels[i]->TitleBoxHit(mx, my);
+		if (!box)
+			continue;
+		char id[H9V_ID_LEN];
+		memcpy(id, s.live.id, sizeof(id));
+		if (box == CH9Surface::TB_ROLL)
+		{
+			H9Min_Opened(h9min::PANEL, id); // the newest: what is kept is kept of this one
+			PanelRoll(id, !s.rolled);
+			if (PanelKeeps(id) & 2)
+			{
+				char key[h9min::MEMO_KEY];
+				h9min::WindowKey(h9min::PANEL, PanelMinTitle(id), key, sizeof(key));
+				H9Min_Remember(h9min::MARK_ROLLED, key, s.rolled);
+			}
+		}
+		else if (box == CH9Surface::TB_MIN)
+			H9Min_Minimize(h9min::PANEL, id);
+		else
+		{
+			ClosePanel(s); // as ESC closes it
+			SendReply(id, 0, "close");
+		}
+		return true;
+	}
+	return false;
+}
+
 // The point is on a box of the menu panel
 bool OnBox(bool have, int x0, int y0, int x1, int y1, int mx, int my)
 {
@@ -1591,6 +1712,8 @@ void H9Vgui_MinRegister()
 {
 	const H9MinOwner menu = {MenuMinShow, MenuMinUp, MenuMinTitle, MenuRolled, MenuRoll};
 	H9Min_Register(h9min::MENU, menu);
+	const H9MinOwner panel = {PanelMinShow, PanelMinUp, PanelMinTitle, PanelRolled, PanelRoll, PanelKeeps};
+	H9Min_Register(h9min::PANEL, panel);
 }
 
 bool H9Vgui_MinClick(int buttons)
@@ -1616,8 +1739,8 @@ bool H9Vgui_MinClick(int buttons)
 		if (OnBox(have, x0, y0, x1, y1, mx, my))
 			return H9Min_Minimize(h9min::MENU, "");
 	}
-	// the "^" of the ARP HUD panels
-	return g_iVisibleMouse && H9ArpHud_RollClick(mx, my);
+	// the boxes of the adventure's windows, its objectives and the key list, and the "^" of the ARP HUD panels
+	return g_iVisibleMouse && (PanelClick(mx, my) || MSObjPanel_Click(mx, my) || H9ArpHud_RollClick(mx, my));
 }
 
 bool H9Vgui_MenuSkinned()
@@ -1649,7 +1772,7 @@ bool H9Vgui_KeyInput(bool down, int keynum)
 	for (int i = 0; i < H9V_MAX_PANELS; i++)
 	{
 		const PanelSlot& p = s_Panels[i];
-		if (p.used && p.committed && p.shown && (best < 0 || p.order > bestOrder))
+		if (p.used && p.committed && p.shown && !p.min && (best < 0 || p.order > bestOrder))
 		{
 			best = i;
 			bestOrder = p.order;
@@ -1686,6 +1809,8 @@ bool H9Vgui_TakesSlot(int slot)
 		const PanelSlot& p = s_Panels[i];
 		if (!p.used || !p.committed || !p.shown || (best >= 0 && p.order < bestOrder))
 			continue;
+		if (p.min || p.rolled)
+			continue; // its buttons are not seen: the keys are the weapons' (h9min::MenuTakesKeys)
 		if (!s_pServerPanels[i] || !s_pServerPanels[i]->isVisible())
 			continue;
 		for (int c = 1; c <= H9V_MAX_CTRLS; c++)
