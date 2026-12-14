@@ -68,6 +68,8 @@ Reflections and water
                                          default, 1 as strong as the floors, up to 3)
   h9_nr_probes               64          most reflection probes a map gets (0 none, up to 128)
   h9_nr_probe_size           128         a probe cubemap's face size (32 to 512)
+  h9_nr_probe_blend          1           reflections and lamps run on over the seams between brushes (0 a hard line
+                                         at some of them, 1 on)
   h9_nr_ssr                  1           screen-space reflections of what is on screen, over the probes (0 off, 1 on)
   h9_nr_water                1           water that reflects, shows what lies under it and ripples where someone moves
                                          through it (0 drawn as before, 1 on)
@@ -122,7 +124,10 @@ Looking for faults
   h9_nr_debug                0           show what the pass gives each face (0 off, 1 reflection strength, 2 lamp
                                          light gain, 3 material class); a face the pass does not draw keeps its
                                          texture
+  h9_nr_info                             (a command) what was built for this map; h9_nr_info seams: where the parts of
+                                         its floors meet; h9_nr_info face: what the faces in the middle of the view
+                                         are lit by
 
 
-The code is the engine's patches engine-h9-newrenderer.patch, engine-h9-shiplight.patch and engine-h9-weather.patch
+The code is the engine's patches engine-h9-newrenderer.patch, engine-h9-shiplight.patch, engine-h9-weather.patch and engine-h9-seams.patch
 (xash3d-h9-patches\patches).

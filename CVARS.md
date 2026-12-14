@@ -82,6 +82,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_post_red` | `1` | h9_newrenderer colour pass: red level (0 to 3, 1 none) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_saturation` | `1` | h9_newrenderer colour pass: saturation (0 grey to 3, 1 none) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_vignette` | `0.22` | h9_newrenderer colour pass: how much the corners darken (0 none to 1) | `engine-h9-newrenderer.patch` |
+| `h9_nr_probe_blend` | `1` | h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on) | `engine-h9-seams.patch` |
 | `h9_nr_probe_size` | `128` | h9_newrenderer: a probe cubemap's face size (32 to 512) | `engine-h9-newrenderer.patch` |
 | `h9_nr_probes` | `64` | h9_newrenderer: most reflection probes a map gets (0 none, up to 128) | `engine-h9-newrenderer.patch` |
 | `h9_nr_puddles` | `0` | h9_newrenderer: shallow reflective puddles on outdoor floors that ripple when walked through (0 off, 1 on) | `engine-h9-newrenderer.patch` |

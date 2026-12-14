@@ -130,6 +130,7 @@ about the first kind:
 | 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
 | 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
 | 83 | `engine-h9-gamemusic.patch` | `engine/client/sound/s_stream.c` (`S_MusicInGame`, `S_StartBackgroundTrack`, `S_StreamBackgroundTrack`) | a game's music plays on under ESC and the console, and the main menu's plays only while no game is joined: whose track it is goes by the connection, not by the screen that is open. After #82 and engine-h9-consolemusic, which it replaces
+| 84 | `engine-h9-seams.patch` | `ref/gl/gl_newrender.c` (`NR_BuildBlends`, `NR_SetBlend`, `NR_LightRect`, `NR_SameSquare`, the shader's `groupw`, `lampw`, `probetap`) | with h9_newrenderer 1 a reflection or a lamp's shine is no longer cut where two brushes meet: faces near a seam fade between the groups of faces there, and the slope of the baked light is read on the face alone (h9_nr_probe_blend, 1). After #83
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2948,3 +2949,22 @@ under the ESC menu and under the console; leaving from the ESC menu runs menu_mu
 engine was built from the chain as shipped, whose source matches xash.dll.patch line for line.
 It changes lines engine-h9-consolemusic.patch and engine-h9-intro.patch added: a tree already patched by hand or by an earlier build
 is built with H9_SKIP_PATCH_VERIFY=1, a fresh one without.
+
+### 2026-12-13 -- engine-h9-seams.patch (new)
+
+Reflections and highlights of the new renderer ended in a hard line where two brushes of one floor or wall meet (the owner's
+report). Two causes, both in `ref/gl/gl_newrender.c`:
+1. The slope of the baked light, which the shader takes the light's direction from, was read 0.75 of a luxel to each side of the
+pixel. At the edge of a face that is another face's part of the lightmap page, so a false direction gave a bright false highlight
+along the brush's edge. Each face now has the bounds of its part of the page (texture coordinate 5, NR_LightRect; the vertex buffer
+has 20 floats a vertex), the taps stay inside them, and a shorter tap is made good by its length.
+2. Faces of one plane share one reflection probe and four lamps by group, and both changed at once at a group's edge. Groups are now
+squares of 768 units of their plane (NR_SameSquare), a piece under 160 units joins the group it touches, and the faces of brush
+entities are grouped too. A face that other groups come near (128 units, through groups that touch) has up to 8 of them with their 4
+probes and 12 lamps (NR_BuildBlends), and the shader weights each by the pixel's distance to the group's box, which both sides of a
+seam work out alike. Every other face is drawn by the path it had. Needs 12 texture units; without them the groups' edges stay.
+h9_nr_probe_blend 0 turns both off. `h9_nr_info` says how many faces fade; `h9_nr_info seams` lists the long seams of the floors and
+`h9_nr_info face` what the faces down the middle of the view are lit by.
+Seen in a game on h9_tsrp_hive (before and after from the same places: the road by Snack Archive, the shop's door sill at -760 2826,
+the lounge of the Black Lion), and started on ts_awaken, adv_mars and h9_tsrp_newbyzantium, with no GL error (gl_check_errors 1).
+Frames a second at r_scene_scale 3 on an RTX 5060 Ti, off and on: 77/77, 100/99, 73/71, 56/52.
