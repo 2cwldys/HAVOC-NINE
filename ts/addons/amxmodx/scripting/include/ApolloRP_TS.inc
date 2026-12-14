@@ -4,7 +4,7 @@
 
 #define _ApolloRP_TS_included
 
-#define TS_MAX_WEAPONS 43   // H9: 39 the PPSh-41, 40 the laser rifle, 41 the Mech rocket launcher and 42 the red laser MG42 of H9's reTS, after TS 3.0's own
+#define TS_MAX_WEAPONS 45   // H9: 39 the PPSh-41, 40 the laser rifle, 41 the Mech rocket launcher, 42 the red laser MG42, 43 the smart pistol and 44 the smart SMG of H9's reTS, after TS 3.0's own
 
 stock ts_giveweapon(id,weapon,clip,extra)
 {

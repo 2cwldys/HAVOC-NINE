@@ -464,7 +464,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           43
+#define TSM_HANDS           45
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -1189,6 +1189,8 @@ new bool:g_has_ppsh;    // the game library has the PPSh-41 (weapon 39): reTS re
 new bool:g_has_laser;   // the game library has the laser rifle (weapon 40): reTS registers h9_laserrifle
 new bool:g_has_mechrocket; // the game library has the Mech's rocket launcher (weapon 41): reTS registers h9_mechrocket
 new bool:g_has_mg42;    // the game library has the red laser MG42 (weapon 42): reTS registers h9_mg42
+new bool:g_has_smartpistol; // the game library has the smart pistol (weapon 43): reTS registers h9_smartpistol
+new bool:g_has_smartsmg;    // the game library has the smart SMG (weapon 44): reTS registers h9_smartsmg
 new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the PPSh-41 and the laser rifle, 0 is TS 3.0's own roster); 0 where the library has none
 
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
@@ -1290,35 +1292,36 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 /* ---- the loadout rework (tsm_loadoutrework): state ------------------------------------------------------------------------ */
 
 // The default TS equipment menu's own figures for the weapons it sells, indexed by TS weapon id (0 = not sold): the price, the slots a weapon
-// takes of the 81 a player carries, and the attachments it mounts (1 silencer, 2 laser, 4 light, 8 scope).
-new const TSM_LR_PRICE[43] =
+// takes of the 81 a player carries, and the attachments it mounts (1 silencer, 2 laser, 4 light, 8 scope). The smart pistol (43) and
+// the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns.
+new const TSM_LR_PRICE[45] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0
 };
-new const TSM_LR_SLOTS[43] =
+new const TSM_LR_SLOTS[45] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25
 };
-new const TSM_LR_SUPPORT[43] =
+new const TSM_LR_SUPPORT[45] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[43][] =
+new const TSM_LR_NAME[45][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42"
+	"Red Laser MG42", "Smart Pistol", "Smart SMG"
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -3260,6 +3263,7 @@ parse_weapon_list(idx, team, const field[])
 
 		strtok(pair, wpart, charsmax(wpart), cpart, charsmax(cpart), ':', 0);
 		new wid = str_to_num(wpart);
+		// the smart pistol (43) and the smart SMG (44) are in no class (the owner's decision, 2026-12-13): refused here
 		if (wid < 1 || (wid > 36 && wid != TSW_PPSH41 && wid != TSW_LASERRIFLE && wid != TSM_WPN_ROCKET && wid != TSW_MG42))
 		{
 			tlog("[TSM] class %d team %d: ignoring out-of-range weapon id %d", idx + 1, team, wid);
@@ -4657,7 +4661,8 @@ precache_models_in_spec(const spec[])
  * hands while every other weapon shows the matchmode set: add its path to this table,
  * raise TSM_HANDS, and run modelling/team-hands.mjs, which makes one copy for each set of
  * every v_*.mdl it finds in models/ and models/h9/. The H9 weapons are precached
- * only on a game library that has them (g_has_ppsh, g_has_laser, g_has_mechrocket, g_has_mg42). The Mech's minigun
+ * only on a game library that has them (g_has_ppsh, g_has_laser, g_has_mechrocket, g_has_mg42, g_has_smartpistol,
+ * g_has_smartsmg). The Mech's minigun
  * (models/h9/v_mechminigun.mdl) replaces the M60's viewmodel for the Mech only, see
  * fw_updateclientdata_post; it is precached when the file is there. Its world model
  * (models/h9/w_mechminigun.mdl, precache_mech_gun_world) is what an M60 a Mech throws to the floor lies there as,
@@ -4708,7 +4713,9 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_laserrifle.mdl",
 	"h9/v_mechminigun.mdl",
 	"h9/v_mechrocket.mdl",
-	"h9/v_mg42.mdl"
+	"h9/v_mg42.mdl",
+	"h9/v_smartpistol.mdl",
+	"h9/v_smartsmg.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -4793,6 +4800,11 @@ precache_hands()
 		}
 
 		if ((equal(g_hand_files[i], "h9/v_mechrocket.mdl") && !g_has_mechrocket) || (equal(g_hand_files[i], "h9/v_mg42.mdl") && !g_has_mg42))
+		{
+			continue;
+		}
+
+		if ((equal(g_hand_files[i], "h9/v_smartpistol.mdl") && !g_has_smartpistol) || (equal(g_hand_files[i], "h9/v_smartsmg.mdl") && !g_has_smartsmg))
 		{
 			continue;
 		}
@@ -5326,6 +5338,8 @@ public plugin_precache()
 	g_has_laser = cvar_exists("h9_laserrifle") != 0;
 	g_has_mechrocket = cvar_exists("h9_mechrocket") != 0;
 	g_has_mg42 = cvar_exists("h9_mg42") != 0;
+	g_has_smartpistol = cvar_exists("h9_smartpistol") != 0;
+	g_has_smartsmg = cvar_exists("h9_smartsmg") != 0;
 	g_pc_customweapons = get_cvar_pointer("h9_customweapons");
 	if (g_xash && !cvar_exists("sv_visiblemaxplayers"))
 	{
@@ -11584,6 +11598,14 @@ custom_standin(w)
 		{
 			return TSW_M60E3;
 		}
+		case TSW_SMARTPISTOL:
+		{
+			return TSW_GLOCK18;
+		}
+		case TSW_SMARTSMG:
+		{
+			return TSW_MP7;
+		}
 	}
 	return 0;
 }
@@ -11613,6 +11635,14 @@ custom_present(w)
 		{
 			return g_has_mg42 ? 1 : 0;
 		}
+		case TSW_SMARTPISTOL:
+		{
+			return g_has_smartpistol ? 1 : 0;
+		}
+		case TSW_SMARTSMG:
+		{
+			return g_has_smartsmg ? 1 : 0;
+		}
 	}
 	return 0;
 }
@@ -11632,11 +11662,15 @@ lo_wpn(id, ci, team, i)
 	return w;
 }
 
-/// The highest weapon id a TSX native may be asked about on this game library: the MG42's, the laser rifle's or the
-/// PPSh-41's where there is one, else the thrown knife's (which is_gun_id passes over). The Mech's rocket launcher (41)
-/// is passed over by is_gun_id: no ammo native is asked about it.
+/// The highest weapon id a TSX native may be asked about on this game library: the smart SMG's, the MG42's, the laser
+/// rifle's or the PPSh-41's where there is one, else the thrown knife's (which is_gun_id passes over). The Mech's rocket
+/// launcher (41) is passed over by is_gun_id: no ammo native is asked about it.
 top_weapon_id()
 {
+	if (g_has_smartsmg)
+	{
+		return TSW_SMARTSMG;
+	}
 	if (g_has_mg42)
 	{
 		return TSW_MG42;
@@ -12702,7 +12736,7 @@ top_up_reserve(target, rounds)
 
 	// Pass 1: the baseline, read BEFORE any write. That is what makes one
 	// caliber gain exactly `rounds` however many guns of it are carried.
-	new pre[TSW_MG42 + 1];
+	new pre[TSW_SMARTSMG + 1];
 	new top = top_weapon_id();
 	for (new w = 1; w <= top; w++)
 	{
@@ -14048,7 +14082,7 @@ public cmd_ammo(id)
 
 	// Pass 1: the baseline, read BEFORE any write. Shared calibers therefore
 	// share one baseline, which is what keeps the +25 per-caliber once.
-	new pre[TSW_MG42 + 1];
+	new pre[TSW_SMARTSMG + 1];
 	new top = top_weapon_id();
 	for (new w = 1; w <= top; w++)
 	{
@@ -31456,17 +31490,17 @@ refresh_player_flags()
 
 lr_price(w)
 {
-	return (w >= 1 && w <= TSW_MG42) ? TSM_LR_PRICE[w] : 0;
+	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_PRICE[w] : 0;
 }
 
 lr_slots(w)
 {
-	return (w >= 1 && w <= TSW_MG42) ? TSM_LR_SLOTS[w] : 0;
+	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_SLOTS[w] : 0;
 }
 
 lr_support(w)
 {
-	return (w >= 1 && w <= TSW_MG42) ? TSM_LR_SUPPORT[w] : 0;
+	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_SUPPORT[w] : 0;
 }
 
 /// How many of a weapon one purchase may carry: 2 frag grenades, 5 combat knives, 10 seal knives. 0 for everything that is not a stack.
