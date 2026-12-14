@@ -35,6 +35,7 @@
 // It is kept with the character: in the table arp_h9_ranks of the server, or with its central data (H9Central_RankGet, H9Central_RankLoad).
 
 #define RK_MAX     64           // lines of ranks.ini
+#define RK_OFFMAX  32           // ... and its lines of officers
 #define RK_SIDES   2            // the Republic 1, the Insurrection 2: ARP_H9_SideOf's numbers
 #define RK_VICTIMS 8            // the players whose death last counted, for arp_h9_ranks_again
 #define RK_TEXT    224
@@ -50,6 +51,7 @@ enum _:RANK
 }
 
 new g_Rank[RK_MAX][RANK],g_Ranks
+new g_OffName[RK_OFFMAX][33],g_OffSide[RK_OFFMAX],g_OffNum      // the officers of ranks.ini, the lowest of each side first
 
 new p_On
 new p_Wanted
@@ -278,7 +280,15 @@ ranks_read()
 		job[0] = 0
 		need[0] = 0
 		ladder[0] = 0
-		new side = parse(line,word,15,job,32,need,15,ladder,32) < 3 || !is_str_num(need) ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
+		new side = parse(line,word,15,job,32,need,15,ladder,32) < 3 ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
+		if(side && equali(need,"officer") && g_OffNum < RK_OFFMAX)
+		{
+			g_OffSide[g_OffNum] = side
+			copy(g_OffName[g_OffNum++],32,job)
+			continue
+		}
+		if(!is_str_num(need))
+			side = 0
 		if(!side)
 		{
 			log_amx("[ARP] ranks.ini: this line is left out: %s",line)
@@ -653,9 +663,29 @@ bool:rank_above(id,target,side)
 	if(a >= 0 && b >= 0)
 		return rank_rung(a) > rank_rung(b)
 
-	new high = ARP_GetJobSalary(ARP_GetUserJobId(id)),low = ARP_GetJobSalary(ARP_GetUserJobId(target))
+	return job_above(ARP_GetUserJobId(id),ARP_GetUserJobId(target),side)
+}
 
-	return low > 0 && high > low
+// the place of a job among the officers of ranks.ini, -1: it is not there
+off_place(job,side)
+{
+	new name[33]
+	ARP_GetJobName(job,name,32)
+	for(new i;i < g_OffNum;i++)
+		if(g_OffSide[i] == side && equali(g_OffName[i],name))
+			return i
+
+	return -1
+}
+
+// Whether a job is higher than another, when not both are on the ladders: two officers of ranks.ini by their order there (a Lord Commander is above a Lord Minister, who is paid more), else by the pay
+bool:job_above(high,low,side)
+{
+	new a = off_place(high,side),b = off_place(low,side)
+	if(a >= 0 && b >= 0)
+		return a > b
+
+	return 0 < ARP_GetJobSalary(low) < ARP_GetJobSalary(high)
 }
 
 // The side he can remove the other from, 0 for none. Both have their place by their job: who is on a side by letters an administrator gave him has no rank, and would still be on it without
@@ -811,7 +841,7 @@ officer(id)
 	if(side < 1 || side > RK_SIDES || side_of_access(ARP_GetJobAccess(job)) != side || !appointed(id,side))
 		return 0
 
-	return ARP_GetJobSalary(job) > top_pay(side) ? side : 0
+	return off_place(job,side) >= 0 || ARP_GetJobSalary(job) > top_pay(side) ? side : 0
 }
 
 // Whether the officer may demote or remove the other: a member of his side by his job, below him, and not in a disguise (as in remove_side)
@@ -826,15 +856,15 @@ bool:under(id,target,side)
 	return rank_above(id,target,side)
 }
 
-// Whether a job is a rank that he can be demoted to: on a ladder of ranks.ini the ranks of that ladder below his, for anybody above them every rank of the side that is paid less
+// Whether a job is a rank that he can be demoted to: on a ladder of ranks.ini the ranks of that ladder below his, for anybody above them every rank of the side that is lower
 bool:below(target,side,job)
 {
 	if(!ARP_ValidJobId(job) || side_of_access(ARP_GetJobAccess(job)) != side)
 		return false
 
-	new now = rank_of(target,side),name[33],pay = ARP_GetJobSalary(job)
+	new now = rank_of(target,side),name[33]
 	if(now < 0)
-		return pay > 0 && pay < ARP_GetJobSalary(ARP_GetUserJobId(target))
+		return job_above(ARP_GetUserJobId(target),job,side)
 
 	ARP_GetJobName(job,name,32)
 	for(new i = now;i > 0 && g_Rank[i][RK_NEED] && g_Rank[i - 1][RK_SIDE] == side;i--)
@@ -989,7 +1019,7 @@ public MemberHandle(id,menu,item)
 	return PLUGIN_HANDLED
 }
 
-// the ranks below his, the best paid first
+// the ranks below his, the highest first
 off_ranks(id)
 {
 	new side = off_side(id),title[80],line[64],name[33],info[12],target = g_OffTarget[id],num,list[128]
@@ -1006,7 +1036,7 @@ off_ranks(id)
 		return
 	}
 	for(new i = 1;i < num;i++)
-		for(new k = i;k > 0 && ARP_GetJobSalary(list[k]) > ARP_GetJobSalary(list[k - 1]);k--)
+		for(new k = i;k > 0 && job_above(list[k],list[k - 1],side);k--)
 		{
 			new t = list[k]
 			list[k] = list[k - 1]

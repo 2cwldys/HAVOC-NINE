@@ -110,18 +110,19 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    "Remove from Insurgency". After one question he is unemployed and his uniform comes off. He keeps his reputation. The recruiters of that side
    do not take him back for 7 days (arp_h9_ranks_removed); a longer time that runs already stays. Both are told, and the server's log has it.
    Who is higher: two ranks of the list above by their places in their ladders, so an Ensign and an M-Ensign are equals. With a rank that is not
-   in the list (Captain, M-Sergeant I, Colonel) the job with the higher pay is higher. Equals cannot remove each other.
+   in the list: two officers by their order in ranks.ini (below), any other by the pay. Equals cannot remove each other.
    Who is on a side by letters an administrator gave him, and not by a job, removes nobody and is not removed.
    A disguised player never has the entry on him: he passes for a soldier, who has none either. Who is disguised himself cannot remove anybody.
- * THE OFFICERS (arp_h9_ranks_officers 1). An officer has a rank that no recruiter gives, with better pay than all that they do: in the
-   Republic the Captain, the Major, the Guardian, the Legate, the Lord Commander and the Lord Minister, in the Insurrection the Colonel, the
-   Marshal, the Tribune, the Strategist, the Hetman and the Liberator. In the faction window his side's line says "MEMBERS  >"; in the menu it
+ * THE OFFICERS (arp_h9_ranks_officers 1). An officer has a rank that no recruiter gives. From the lowest to the highest they are, in
+   the Republic, the Captain, the Major, the Guardian, the Legate, the Lord Minister and the Lord Commander; in the Insurrection the
+   Colonel, the Marshal, the Tribune, the Strategist, the Hetman and the Liberator. The lines "officer" of ranks.ini say that order, and it
+   counts whatever each is paid. Any other rank that is paid better than all the recruiters' is an officer's too, placed by its pay. In the faction window his side's line says "MEMBERS  >"; in the menu it
    is "Members of ...", and /members opens it too. It lists the members below him who are on the server, however far away:
-       Demote    to any lower rank: of his own ladder, or, when his rank is not in the list above, any rank of the side that is paid less. His
+       Demote    to any lower rank: of his own ladder, or, when his rank is not in the list above, any rank of the side that is lower. His
                  reputation falls to what that rank needs, so a recruiter does not give the old one back at once. The fine of arp_h9_ranks_fine is
                  taken once in a day, however often he is demoted. He loses the right to employ others (arp_employ).
        Remove    as with the use key above: unemployed, his reputation is kept, and the recruiters do not take him back for 7 days.
-   Each is asked once, both are told, and the server's log has it. Officers of the same pay cannot touch each other. An officer who is
+   Each is asked once, both are told, and the server's log has it. Officers of the same rank cannot touch each other. An officer who is
    disguised or in cuffs cannot do it, and a member in disguise is not listed. Somebody who is not on the server cannot be demoted or removed.
  * WHO IS NOT TAKEN IN: the recruiter, the list and the window say why and for how long. Dismissed, removed, or barred by the central database
    ("You are barred from the Middle Sea Republic."). A superior (arp_employ) or an administrator can still take in who was dismissed or removed.
