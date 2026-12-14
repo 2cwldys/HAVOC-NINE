@@ -86,6 +86,17 @@ float MSImplant_Duration(const msitemkind_t *pKind, unsigned Roll)
 		return 0;
 	return pKind->ImplantDuration * (1.0f + MSRoll_Stat(pKind, Roll, MSRSTAT_DURATION));
 }
+float MSImplant_SmartLockTime(const msitemkind_t *pKind, unsigned Roll)
+{
+	float Quicker = pKind ? MSRoll_Stat(pKind, Roll, MSRSTAT_LOCK) * 2.0f : 0; // 0 to 0.4
+	return MSSMART_LOCK_TIME * (1.0f - (Quicker < 0.6f ? Quicker : 0.6f));
+}
+float MSImplant_SmartScale(const msitemkind_t *pKind, unsigned Roll)
+{
+	float More = pKind ? MSRoll_Stat(pKind, Roll, MSRSTAT_BEND) * 1.5f : 0; // 0 to 0.3
+	float Scale = MSSMART_SCALE + More;
+	return Scale < 1.0f ? Scale : 1.0f;
+}
 msstring MSImplant_KindText(const msitemkind_t *pKind)
 {
 	if (!pKind || pKind->ImplantSlot < 0)
@@ -235,6 +246,21 @@ void MSImplant_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 	msitemkind_t Gun = Kind;
 	Gun.Type = MSITEM_WEAPON;
 	Check(!MSState_Installed(&Gun, MSSTATE_INSTALLED), "implants: a gun's bit 0 is its silencer, never installed");
+	// the Smart Link's rolled numbers
+	msitemkind_t Link = Kind;
+	Link.ImplantSlot = MSIMP_SLOT_ARMS;
+	Link.ImplantCost = 3;
+	Link.ImplantActive = false;
+	Link.ImplantLoad = Link.ImplantCooldown = Link.ImplantDuration = 0;
+	Link.ImplantEffect = "smartlink";
+	MSRoll_ReadKind(&Link, "lock;bend", "", "", 0);
+	Check(Link.RollStat[0] == MSRSTAT_LOCK && Link.RollStat[1] == MSRSTAT_BEND && !Link.RollStat[2], "implants: the Smart Link's ROLL_STATS lock;bend");
+	MSIMP_NUM(MSImplant_SmartLockTime(&Link, 0), 0.3f, "a plain Smart Link's lock time");
+	MSIMP_NUM(MSImplant_SmartScale(&Link, 0), 0.6f, "a plain Smart Link's bent shot");
+	r.Stat[0] = r.Stat[1] = 15;
+	MSIMP_NUM(MSImplant_SmartLockTime(&Link, MSRoll_Pack(r)), 0.3f * (1 - 2 * g_MSTiers[MSTIER_SINGULAR].StatBonus), "a Singular Smart Link's lock time, the least");
+	MSIMP_NUM(MSImplant_SmartScale(&Link, MSRoll_Pack(r)), 0.6f + 1.5f * g_MSTiers[MSTIER_SINGULAR].StatBonus, "a Singular Smart Link's bent shot, the most");
+	Check(MSImplant_SmartLockTime(&Link, MSRoll_Pack(r)) < 0.3f && MSImplant_SmartScale(&Link, MSRoll_Pack(r)) > 0.6f && MSImplant_SmartScale(&Link, MSRoll_Pack(r)) <= 1.0f, "implants: a better Smart Link locks quicker and bends harder, never over a full hit");
 	Check(!strcmp(MSState_Text(&Kind, MSSTATE_INSTALLED).c_str(), "Installed. ") && !MSState_Text(&Kind, 0).len(), "implants: the state's words");
 
 	// the neural load

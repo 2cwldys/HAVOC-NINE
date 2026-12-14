@@ -43,7 +43,7 @@ static const msdrop_t s_Drops[] = {
 	{"gun_beretta", 6}, {"gun_ak47", 4}, {"gun_m3", 4}, {"gun_laserrifle", 2}, {"gun_m60", 2},
 	{"armor_leather", 6}, {"swords_shortsword", 2}, {"smallarms_knife", 2}, {"blunt_club", 2},
 	// the implants (msscript/design/implants.md): one drop in seven or so
-	{"implant_sandevistan", 1}, {"implant_scanner", 1}, {"implant_plating", 1}, {"implant_kerenzikov", 1}, {"implant_reflextuner", 1},
+	{"implant_sandevistan", 1}, {"implant_scanner", 1}, {"implant_plating", 1}, {"implant_kerenzikov", 1}, {"implant_reflextuner", 1}, {"implant_smartlink", 1},
 };
 #define MSROLL_DROPS (int)(sizeof(s_Drops) / sizeof(s_Drops[0]))
 
@@ -64,7 +64,7 @@ static const msperkinfo_t s_Perks[MSPERKS] = {
 	{"bulwark", "Bulwark", "-10% damage taken"},
 	{"fortune", "Fortune", "+50% credits from kills"},
 };
-static const char *s_StatIds[MSRSTATS] = {"", "damage", "protection", "regen", "duration", "load", "shield"};
+static const char *s_StatIds[MSRSTATS] = {"", "damage", "protection", "regen", "duration", "load", "shield", "lock", "bend"};
 
 const char *MSPerk_Name(int Perk) { return Perk > 0 && Perk < MSPERKS ? s_Perks[Perk].Name : ""; }
 const char *MSPerk_Id(int Perk) { return Perk > 0 && Perk < MSPERKS ? s_Perks[Perk].Id : ""; }
@@ -337,6 +337,10 @@ msstring MSRoll_Desc(const msitemkind_t *pKind, unsigned Roll)
 			Desc += UTIL_VarArgs(" %.0f%% less neural load.", v * 100);
 		else if (Stat == MSRSTAT_DURATION)
 			Desc += UTIL_VarArgs(" Lasts %.0f%% longer.", v * 100);
+		else if (Stat == MSRSTAT_LOCK)
+			Desc += UTIL_VarArgs(" Locks build %.0f%% quicker.", v * 200);
+		else if (Stat == MSRSTAT_BEND)
+			Desc += UTIL_VarArgs(" Bent shots keep %.0f%% more damage.", v * 150);
 		else if (Stat)
 			Desc += UTIL_VarArgs(" +%.0f%% %s.", v * 100, s_StatIds[Stat]);
 	}

@@ -169,7 +169,34 @@ function tuner(side) {
   return render(side, L);
 }
 
-const SHAPES = { chip, eye, plate, nerve, tuner };
+// ---- the Smart Link: a dark plate with a target's lock brackets and a curved line bending in to it, the red a lock has
+function link(side) {
+  const L = [];
+  const red = [255, 80, 70], plateC = [40, 44, 54];
+  L.push({ d: (x, y) => box(x, y, 0.5, 0.5, 0.4, 0.4, 0.06), c: flat([8, 10, 14]) });
+  L.push({ d: (x, y) => box(x, y, 0.5, 0.5, 0.385, 0.385, 0.05), c: slab(plateC, 0.9) });
+  L.push({ d: (x, y) => box(x, y, 0.5, 0.5, 0.33, 0.33, 0.035), c: flat([14, 16, 22]) });
+  // four corner brackets round the target on the upper right
+  const cx = 0.64, cy = 0.36, h = 0.15, t = 0.018, a = 0.07;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const px = cx + sx * h, py = cy + sy * h;
+    L.push({ d: (x, y) => box(x, y, px - sx * a / 2, py, a / 2 + t, t), c: flat(red) });
+    L.push({ d: (x, y) => box(x, y, px, py - sy * a / 2, t, a / 2 + t), c: flat(red) });
+  }
+  L.push({ d: (x, y) => circle(x, y, cx, cy, 0.035), c: flat([255, 200, 190]) });
+  // the curve: a quadratic from the lower left, bent, ending at the target
+  let prev = [0.2, 0.8];
+  for (let i = 1; i <= 16; i++) {
+    const u = i / 16, px = (1 - u) * (1 - u) * 0.2 + 2 * u * (1 - u) * 0.66 + u * u * (cx - 0.04), py = (1 - u) * (1 - u) * 0.8 + 2 * u * (1 - u) * 0.62 + u * u * (cy + 0.04);
+    const A = prev, B = [px, py];
+    L.push({ d: (x, y) => seg(x, y, A[0], A[1], B[0], B[1], 0.016), c: flat([92, 236, 160]) });
+    prev = B;
+  }
+  L.push({ d: (x, y) => circle(x, y, 0.2, 0.8, 0.032), c: flat([220, 255, 235]) });
+  return render(side, L);
+}
+
+const SHAPES = { chip, eye, plate, nerve, tuner, link };
 export const shapeNames = Object.keys(SHAPES);
 export function drawShape(name, side) {
   if (!SHAPES[name]) throw new Error(`no shape "${name}" (${shapeNames.join(", ")})`);

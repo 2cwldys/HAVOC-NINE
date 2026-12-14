@@ -12,6 +12,7 @@
 #include "guards_calc.h"
 #include "salecalc.h"
 #include "looks.h"
+#include "smartlink_calc.h"
 #include "../host/msscript_sounds.h"
 #include "../character/implants.h" // MSImplant_SelfTest: implants' slots, capacity, cost and neural load
 
@@ -25,6 +26,7 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 	MSSale_SelfTest(Check);   // what a salesman pays for gear by its rating and condition (salecalc.h)
 	MSLook_SelfTest(Check);   // the look a character keeps for the character screen, and the figure it wears there (looks.h)
 	MSImplant_SelfTest(Check); // implants' rules (src/character/implants.cpp)
+	MSSmart_SelfTest(Check);  // the Smart Link's lock rule (smartlink_calc.h)
 #define MSST_NUM(got, want, text)                                                                                       \
 	do                                                                                                                  \
 	{                                                                                                                   \

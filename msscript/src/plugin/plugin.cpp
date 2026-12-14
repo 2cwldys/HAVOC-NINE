@@ -181,6 +181,7 @@ void MSPlace_Think();
 void MSPlace_Register();
 void MSSandevistan_MapStart(), MSSandevistan_Think(), MSSandevistan_MapEnd(), MSSandevistan_Register(); // sandevistan.cpp: the Chrono Core
 void MSScanner_MapStart(), MSScanner_Think(), MSScanner_MapEnd(); // implants_basic.cpp: the Scanner Eye
+void MSSmartLink_MapStart(), MSSmartLink_Think(), MSSmartLink_MapEnd(); // smartlink.cpp: the Smart Link's locks
 extern bool g_MSCharSlotsOn;
 #include "../character/inventory.h"
 
@@ -271,6 +272,7 @@ static int Spawn(edict_t *pent)
 		MSNpcVoice_MapStart(); // npcvoice.cpp
 		MSSandevistan_MapStart(); // MSImpGhost (sandevistan.cpp)
 		MSScanner_MapStart(); // MSScan (implants_basic.cpp)
+		MSSmartLink_MapStart(); // MSSmart (smartlink.cpp)
 	}
 	else if (pent && MSHost_MapStarted())
 		MSPickups_Spawn(pent); // an entity with msscript_ keys: a spot for an item or a monster
@@ -300,6 +302,7 @@ static void ServerDeactivate()
 	MSShield_MapEnd(); // shield.cpp
 	MSSandevistan_MapEnd(); // sandevistan.cpp
 	MSScanner_MapEnd(); // implants_basic.cpp
+	MSSmartLink_MapEnd(); // smartlink.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
 }
@@ -578,6 +581,7 @@ static void StartFrame()
 		MSNpcVoice_Think(); // after the monsters' scripts (npcvoice.cpp)
 		MSSandevistan_Think(); // sandevistan.cpp
 		MSScanner_Think(); // implants_basic.cpp
+		MSSmartLink_Think(); // smartlink.cpp
 		RunAfterCommands();
 		for (int i = 1; i <= gpGlobals->maxClients; i++)
 		{

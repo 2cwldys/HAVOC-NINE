@@ -1,0 +1,20 @@
+// HAVOC 9 adventure: the Smart Link, a passive implant of the arms slot. An implant item (docs: msscript/design/implants.md, section 8, "The item"). msscript reads this
+// script (src/character/inventory.cpp), it does not run it. IMPLANT_SLOT is the body slot (os, optics, arms, legs,
+// nervous, circulatory or skeleton), IMPLANT_COST the capacity points it takes before its tier, IMPLANT_ACTIVE 1 when it
+// has a key, IMPLANT_EFFECT the effect the plugin runs, IMPLANT_LOAD the neural load a use adds (percent of the bar),
+// IMPLANT_COOLDOWN and IMPLANT_DURATION in seconds
+const IMPLANT_SLOT arms
+const IMPLANT_COST 3
+const IMPLANT_ACTIVE 0
+const IMPLANT_EFFECT smartlink
+// passive: no load, cooldown or duration
+// The Smart Link's own ground model: a generated, decimated and baked prop of 420 triangles (models/lib/smartlink_bake.py)
+const MODEL_WORLD msscript/w_smartlink.mdl
+const MODEL_BODY_OFS 0
+// Rolled like gear: a better copy builds its locks quicker (lock) and a bent shot keeps more of the damage (bend), see src/plugin/smartlink.cpp
+const ROLL_STATS lock;bend
+
+{ game_spawn
+   name a|Smart Link
+   desc Ties your arm to a smart gun. Enemies near the crosshair lock one by one, up to three, and a shot that would miss bends to a lock for less damage.
+}

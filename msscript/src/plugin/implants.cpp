@@ -97,6 +97,45 @@ static bool Alive(CBasePlayer *pPlayer)
 	return pev->deadflag == DEAD_NO && pev->health > 0 && !pev->iuser1 && !(pev->effects & EF_NODRAW);
 }
 static bool HasCharacter(CBasePlayer *pPlayer) { return pPlayer && pPlayer->m_Inventory.size() > 0; }
+// The console's player: a slot number, #userid, or part of a name (one player only)
+static CBasePlayer *FindPlayer(const char *psz)
+{
+	if (!psz || !*psz)
+		return NULL;
+	bool Digits = true;
+	for (const char *p = psz; *p; p++)
+		if (*p < '0' || *p > '9')
+			Digits = false;
+	if (Digits)
+		return ImpPlayer(atoi(psz));
+	CBasePlayer *pFound = NULL;
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
+	{
+		CBasePlayer *pPlayer = ImpPlayer(idx);
+		if (!pPlayer)
+			continue;
+		if (psz[0] == '#' && psz[1])
+		{
+			if (GETPLAYERUSERID(pPlayer->edict()) == atoi(psz + 1))
+				return pPlayer;
+			continue;
+		}
+		char Name[64], Want[64];
+		strncpy(Name, STRING(pPlayer->pev->netname), sizeof(Name) - 1);
+		strncpy(Want, psz, sizeof(Want) - 1);
+		Name[sizeof(Name) - 1] = Want[sizeof(Want) - 1] = 0;
+		for (char *p = Name; *p; p++)
+			*p = (char)tolower((unsigned char)*p);
+		for (char *p = Want; *p; p++)
+			*p = (char)tolower((unsigned char)*p);
+		if (!strstr(Name, Want))
+			continue;
+		if (pFound)
+			return NULL; // more than one player has that in his name
+		pFound = pPlayer;
+	}
+	return pFound;
+}
 static impstate_t *State(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer ? pPlayer->entindex() : 0;
@@ -685,7 +724,7 @@ void MSImplant_Left(edict_t *pEdict)
 }
 
 //
-// msscript_implant status|test|give <player> <script> [tier]|doctor <player> <0|1>|load <player> <n>
+// msscript_implant status|test|give|install <player> <script> [tier]|doctor <player> <0|1>|load <player> <n>
 //
 static void SelfCheck(bool Ok, const char *pszWhat)
 {
@@ -747,15 +786,16 @@ static void Cmd_Implant()
 		SERVER_PRINT(UTIL_VarArgs("msscript: implants test, %d of %d pass\n", s_TestPass, s_TestPass + s_TestFail));
 		return;
 	}
-	CBasePlayer *pPlayer = CMD_ARGC() >= 3 ? ImpPlayer(atoi(CMD_ARGV(2))) : NULL;
+	CBasePlayer *pPlayer = CMD_ARGC() >= 3 ? FindPlayer(CMD_ARGV(2)) : NULL;
 	impstate_t *St = pPlayer ? State(pPlayer) : NULL;
 	if (!St || !HasCharacter(pPlayer))
 	{
-		SERVER_PRINT("usage: msscript_implant status|test|give <player> <script> [tier 0-4]|doctor <player> <0|1>|load <player> <n> (a player with a character)\n");
+		SERVER_PRINT("usage: msscript_implant status|test|give|install <player> <script> [tier 0-4]|doctor <player> <0|1>|load <player> <n> (player: a slot, #userid or part of a name; a player with a character)\n");
 		return;
 	}
-	if (!stricmp(What.c_str(), "give") && CMD_ARGC() >= 4)
+	if ((!stricmp(What.c_str(), "give") || !stricmp(What.c_str(), "install")) && CMD_ARGC() >= 4)
 	{
+		bool AndInstall = !stricmp(What.c_str(), "install");
 		msstring Script = CMD_ARGV(3);
 		const msitemkind_t *pKind = MSItem_Kind(Script.c_str());
 		if (!pKind || pKind->Type != MSITEM_IMPLANT)
@@ -767,6 +807,18 @@ static void Cmd_Implant()
 		unsigned Roll = MSRoll_Rollable(pKind) ? MSRoll_New(pKind, MSRoll_Power(pPlayer), Tier) : 0;
 		int Cell = MSInv_GiveRolled(pPlayer, Script.c_str(), Roll, 0);
 		SERVER_PRINT(Cell >= 0 ? UTIL_VarArgs("msscript: %s gets %s in cell %d\n", STRING(pPlayer->pev->netname), MSRoll_Name(pKind, Roll).c_str(), Cell) : "msscript: no room for it\n");
+		if (AndInstall && Cell >= 0)
+		{
+			// a test's shortcut: installed at once, as with a doctor's window open for this one install
+			bool WasDoctor = St->Doctor;
+			St->Doctor = true;
+			msstring Why;
+			bool Done = MSImplant_Install(pPlayer, Cell, Why);
+			St->Doctor = WasDoctor;
+			if (Done)
+				MSInvWindow_Implants(pPlayer);
+			SERVER_PRINT(Done ? "msscript: installed\n" : UTIL_VarArgs("msscript: not installed: %s\n", Why.c_str()));
+		}
 	}
 	else if (!stricmp(What.c_str(), "doctor") && CMD_ARGC() >= 4)
 	{
@@ -791,7 +843,7 @@ static void Cmd_Implant()
 		SERVER_PRINT(UTIL_VarArgs("msscript: %s's load %.0f\n", STRING(pPlayer->pev->netname), St->Load.Load));
 	}
 	else
-		SERVER_PRINT("usage: msscript_implant status|test|give <player> <script> [tier 0-4]|doctor <player> <0|1>|load <player> <n>\n");
+		SERVER_PRINT("usage: msscript_implant status|test|give|install <player> <script> [tier 0-4]|doctor <player> <0|1>|load <player> <n>\n");
 }
 // "msscript_implant_open P" (ARP_NPCs, the Cloning Officer's "Implants" entry): the install mode opens for the player. The answer is in
 // msscript_implant_got: "0" it has just opened (the visit is paid), "2" it was open already (nothing to pay), "1 text" it cannot be opened

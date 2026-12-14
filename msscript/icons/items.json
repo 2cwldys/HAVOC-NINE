@@ -29,6 +29,7 @@
     { "script": "implant_scanner", "shape": "eye" },
     { "script": "implant_plating", "shape": "plate" },
     { "script": "implant_kerenzikov", "shape": "nerve" },
-    { "script": "implant_reflextuner", "shape": "tuner" }
+    { "script": "implant_reflextuner", "shape": "tuner" },
+    { "script": "implant_smartlink", "shape": "link" }
   ]
 }

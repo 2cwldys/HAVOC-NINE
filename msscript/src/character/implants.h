@@ -39,6 +39,13 @@ float MSImplant_Load(const msitemkind_t *pKind, unsigned Roll);
 float MSImplant_Duration(const msitemkind_t *pKind, unsigned Roll);
 // The sentence the item's description ends with: "Fits the optics slot and takes 3 capacity." and an active's load and wait
 msstring MSImplant_KindText(const msitemkind_t *pKind);
+// The Smart Link (src/plugin/smartlink.cpp): the seconds a lock takes to build and the part of a gun's damage a bent shot keeps. A
+// plain copy MSSMART_LOCK_TIME and MSSMART_SCALE; a roll's lock stat (twice its bonus) shortens the first and its bend stat (one and
+// a half times) raises the second
+#define MSSMART_LOCK_TIME 0.3f
+#define MSSMART_SCALE 0.6f
+float MSImplant_SmartLockTime(const msitemkind_t *pKind, unsigned Roll);
+float MSImplant_SmartScale(const msitemkind_t *pKind, unsigned Roll);
 
 // The neural load, 0 to 100: a use adds the implant's load; it drains MSIMP_DRAIN a second from MSIMP_DRAIN_DELAY after the last
 // use. Reaching 100 overloads: the player is stunned MSIMP_STUN seconds, takes MSIMP_OVERLOAD_DAMAGE past the shield, every

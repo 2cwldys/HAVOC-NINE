@@ -438,6 +438,8 @@ void MSImplant_Passive(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned
 {
 	if (pPlayer && MSKerenzikov_Passive(pPlayer, pKind, Roll, Event)) // sandevistan.cpp: Kerenzikov and the reflex tuner
 		return;
+	if (MSSmartLink_Passive(pPlayer, pKind, Roll, Event)) // smartlink.cpp: the Smart Link
+		return;
 	if (!pPlayer || !IsPlating(pKind))
 		return;
 	PlatingSet(pPlayer, pKind, Roll, Event != MSIMP_PASSIVE_OFF);

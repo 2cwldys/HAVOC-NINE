@@ -1,0 +1,22 @@
+// HAVOC 9 adventure: the Scanner Eye. An implant item (docs: msscript/design/implants.md, section 8, "The item"). msscript reads this
+// script (src/character/inventory.cpp), it does not run it. IMPLANT_SLOT is the body slot (os, optics, arms, legs,
+// nervous, circulatory or skeleton), IMPLANT_COST the capacity points it takes before its tier, IMPLANT_ACTIVE 1 when it
+// has a key, IMPLANT_EFFECT the effect the plugin runs, IMPLANT_LOAD the neural load a use adds (percent of the bar),
+// IMPLANT_COOLDOWN and IMPLANT_DURATION in seconds
+const IMPLANT_SLOT optics
+const IMPLANT_COST 2
+const IMPLANT_ACTIVE 1
+const IMPLANT_EFFECT scanner
+const IMPLANT_LOAD 10
+const IMPLANT_COOLDOWN 12
+const IMPLANT_DURATION 10
+// A placeholder ground model shared by every implant, the bypass tool's, until the Blender models exist
+const MODEL_WORLD msscript/w_bypass.mdl
+const MODEL_BODY_OFS 0
+// Rolled like gear: a better copy marks for longer and loads the mind less (ids IM1 adds to rolls.h: duration, load)
+const ROLL_STATS duration;load
+
+{ game_spawn
+   name a|Scanner Eye
+   desc Marks enemies in sight through walls and shows what they are.
+}

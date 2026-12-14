@@ -10,9 +10,10 @@
 	const ANIM_OPEN open
 	const LOOT_RESTOCK 120.0
 
-	const LOOT_GUNS gun_beretta;gun_ak47;gun_m3;gun_laserrifle;gun_m60
+	const LOOT_GUNS gun_beretta;gun_ak47;gun_m3;gun_laserrifle;gun_m60;gun_smartpistol;gun_smartsmg
 	const LOOT_DRINKS health_apple;health_lpotion;health_mpotion;health_spotion
 	const LOOT_MELEE swords_shortsword;smallarms_knife;blunt_club
+	const LOOT_IMPLANTS implant_sandevistan;implant_scanner;implant_plating;implant_kerenzikov;implant_reflextuner;implant_smartlink
 }
 
 { game_spawn
@@ -64,7 +65,7 @@
 	//A gun, one roll in three
 	if ( $rand(1,100) <= 35 )
 	{
-		local L_GUN $get_token(LOOT_GUNS,$rand(0,4))
+		local L_GUN $get_token(LOOT_GUNS,$rand(0,6))
 		addstoreitem STORENAME L_GUN 1 0
 	}
 
@@ -82,6 +83,13 @@
 		local L_FUEL 1
 		if ( $rand(1,100) <= 30 ) local L_FUEL $rand(2,5)
 		addstoreitem STORENAME ship_fuel L_FUEL 0
+	}
+
+	//An implant, one roll in three, so that the first slice can be found in play
+	if ( $rand(1,100) <= 35 )
+	{
+		local L_IMPLANT $get_token(LOOT_IMPLANTS,$rand(0,5))
+		addstoreitem STORENAME L_IMPLANT 1 0
 	}
 
 	//Armour and a melee weapon, now and then

@@ -1,3 +1,4 @@
+maps/adv_mars_doctors.txt
 models/LICENSE-MSRevive-assets-GPLv3.txt
 models/misc/LICENSE-MSRevive-assets-GPLv3.txt
 models/misc/p_misc.mdl
@@ -49,6 +50,7 @@ models/msscript/w_machete.mdl
 models/msscript/w_medkit.mdl
 models/msscript/w_platecarrier.mdl
 models/msscript/w_ration.mdl
+models/msscript/w_smartlink.mdl
 models/msscript/w_stim.mdl
 models/msscript/w_thermalcell.mdl
 models/msscript/w_traumakit.mdl

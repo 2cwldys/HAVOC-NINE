@@ -364,6 +364,10 @@ static void SendDetail(CBasePlayer *pPlayer, int Number, const msitemkind_t *pKi
 			Stats[nStats++] = UTIL_VarArgs("%.0f%% less neural load", v * 100);
 		else if (Stat == MSRSTAT_SHIELD)
 			Stats[nStats++] = UTIL_VarArgs("+%.0f%% shield", v * 100);
+		else if (Stat == MSRSTAT_LOCK)
+			Stats[nStats++] = UTIL_VarArgs("locks build %.0f%% quicker", v * 200);
+		else if (Stat == MSRSTAT_BEND)
+			Stats[nStats++] = UTIL_VarArgs("bent shots keep %.0f%% more damage", v * 150);
 	}
 	BeginExt(pEdict, MSI_DETAIL);
 	WRITE_SHORT(Number);

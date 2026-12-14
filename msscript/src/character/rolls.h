@@ -72,6 +72,8 @@ enum
 	MSRSTAT_DURATION,	// an active implant's effect lasts this much longer (implants.h MSImplant_Duration)
 	MSRSTAT_LOAD,		// an active implant's use adds this much less neural load (implants.h MSImplant_Load)
 	MSRSTAT_SHIELD,		// a passive implant's (the plating's) shield, this much more: its effect reads it (implants_fx.h)
+	MSRSTAT_LOCK,		// the Smart Link's locks build this much quicker, twice the bonus (implants.h MSImplant_SmartLockTime)
+	MSRSTAT_BEND,		// the Smart Link's bent shots keep this much more of the damage, one and a half times the bonus (MSImplant_SmartScale)
 	MSRSTATS
 };
 

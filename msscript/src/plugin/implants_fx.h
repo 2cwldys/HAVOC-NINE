@@ -29,6 +29,8 @@ bool MSKerenzikov_Passive(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsig
 // A passive's part of the move speed (the plating's "a little slower"): multiplied into it with every other installed
 // passive's. 1: none
 float MSImplant_PassiveSpeed(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll); // implants_basic.cpp (IM5)
+// The arms slot's Smart Link (IMPLANT_EFFECT smartlink, smartlink.cpp, SW3): true when the passive is it. MSImplant_Passive asks it first
+bool MSSmartLink_Passive(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll, int Event);
 
 //
 // What implants.cpp offers
