@@ -62,9 +62,9 @@ H9's changes in it
           it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 497152 bytes
-SHA256        : 5947B59C186E0191F9B8A585716E73186FF3809AA1CEB28E2E12571C91F5996E
-Built         : 2026-12-07 (the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+Size          : 499200 bytes
+SHA256        : 08035F22E295FAACD96562956CF700A7EECE043C7B7F779631B748BAE0BD5657
+Built         : 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
@@ -92,3 +92,7 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           (reTS interface 11, BindWeaponsFor, owner 1; msscript's gear keeps its own mask). 1, or 0 with a reTS before 11.
           The module asks for interface 11, then 10 and 9 before 8 to 5. rets_api.h is reTS's as of version 11.
           Built 497152 bytes, SHA256 5947B59C186E0191F9B8A585716E73186FF3809AA1CEB28E2E12571C91F5996E.
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp, rets_api.h (2026-12-13)
+          Weapons 43 (smart pistol) and 44 (smart SMG): the weapon and ammo tables, kung fu's stats slot now 45, the first custom
+          weapon id 46; rets_api.h is reTS's as of version 12. Built with VS 2022 Build Tools, toolset v143, from the SDK commits
+          in AMXMODX\H9-SOURCE.txt; 499200 bytes, SHA256 08035F22E295FAACD96562956CF700A7EECE043C7B7F779631B748BAE0BD5657.

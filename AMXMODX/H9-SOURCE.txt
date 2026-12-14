@@ -47,8 +47,8 @@ H9's changes
    include\h9_community.inc, copied in by TSM\build.bat on every run from TSM's own copies, which are
    the source of truth.
 5. TSX's reTS backend (H9's own; see TSX and reTS below):
-     modules\ts\tsx\rets_api.h (new)   reTS\dlls\rets_api.h as of interface version 9. reTS has 10, which only
-                             appends entries that TSX does not use, and answers 9 too
+     modules\ts\tsx\rets_api.h (new)   a copy of reTS\dlls\rets_api.h, kept identical (interface version 12;
+                             10 to 12 only append entries that TSX does not use, and reTS answers 5 to 12)
      modules\ts\tsx\moduleconfig.cpp   ReTS(): the game library's ReTS_GetInterface, found as the core's
                              gamedll_export condition finds an export; version 6, else 5
      modules\ts\tsx\tsx.h       ReTS() and RETS_REQUIRE
@@ -83,6 +83,13 @@ H9's changes
                              kung fu's own stats slot moves from 41 to 43, TSMAX_WEAPONS is 44 + the custom weapons
                              (the first custom weapon id is 44 now); a shot of 39 to 42 counts for its own weapon.
      plugins\include\tsconst.inc   TSW_MECHROCKET = 41, TSW_MG42 = 42, TSMAX_WEAPONS 49 (it said 45)
+11. TSX knows the smart pistol (43) and the smart SMG (44) of H9's reTS (2026-12-13), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has them at 43 and 44, the ammo tables caliber 1 (9 mm) and 7 (5.7 mm);
+                             kung fu's own stats slot moves from 43 to 45, TSMAX_WEAPONS is 46 + the custom weapons
+                             (the first custom weapon id is 46 now: rank data kept by slot moves); a shot of 39 to
+                             44 counts for its own weapon.
+     plugins\include\tsconst.inc   TSW_SMARTPISTOL = 43, TSW_SMARTSMG = 44, TSMAX_WEAPONS 51
 
 TSX and reTS
 ------------
@@ -118,3 +125,16 @@ The msvc12 projects lag AMBuild's (the AMBuilder files), so the copy's projects 
 mysqlx also links MySQL's C connector from a mysql-5.5 folder beside the tree (the CI downloads
 mysql-connector-c 6.1.1).
 H9's build of 2026-11-02: hlsdk dd2c6d61, metamod-hl1 18a10db6; every project H9 ships but mysqlx.
+
+Reproducible build of tsx_amxx.dll (2026-12-13, VS 2022 Build Tools, toolset v143, Windows SDK 10.0.26100)
+----------------------------------------------------------------------------------------------------------
+Fetch the two SDKs at the commits above (a shallow clone's tip is the commit; verify with git log):
+  git clone --depth 1 -b 64bit https://github.com/goldsrc-net/hlsdk        (dd2c6d6105c3; Valve's HL SDK licence, LICENSE)
+  git clone --depth 1 https://github.com/alliedmodders/metamod-hl1         (18a10db68670; GNU GPL v2 with the Half-Life linking exception)
+Copy AMXMODX\public, AMXMODX\modules\ts\tsx and AMXMODX\third_party to a scratch folder and, in the copy's tsx.vcxproj,
+set PlatformToolset v143, define HAVE_STDINT_H and drop <StructMemberAlignment>4Bytes (the three adjustments above; the
+repository's project stays as it is, with its $(HLSDK) and $(METAMOD) variables). Then:
+  set HLSDK=<clones>\hlsdk
+  set METAMOD=<clones>\metamod-hl1
+  MSBuild modules\ts\tsx\msvc12\tsx.vcxproj -p:Configuration=Release -p:Platform=Win32 -p:PlatformToolset=v143 -p:OutDir=<out>\
+Result: 32-bit (x86) DLL, depends on KERNEL32.dll only (static CRT), the same 20 exports as the shipped module.
