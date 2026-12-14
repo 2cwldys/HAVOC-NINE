@@ -1099,6 +1099,155 @@ def oxygen_tank(p):
     p.line(9.4, 26.4, 22.6, 26.4, 0.6, shade(body, 0.6))
 
 
+def crafting_bench(p):
+    """A crafting bench: a heavy wooden top on steel legs, a vice at its corner, a drawer and a hammer on it."""
+    p.rect(4.6, 17, 8, 30, GRAY)
+    p.rect(24, 17, 27.4, 30, GRAY)
+    p.rect(7, 25, 25, 27.4, DGRAY, w=0.5)
+    p.rect(11.4, 18, 23, 23.6, DGRAY, r=0.6)
+    p.rect(15.4, 20, 19, 21.4, SILV, ol=None)
+    p.rect(2, 13.6, 30, 18.4, TAN, r=0.8)
+    p.rect(3, 14.4, 29, 15.6, shade(TAN, 1.25), ol=None)
+    p.line(6, 17, 20, 17, 0.6, BRN)
+    # the vice
+    p.rect(4, 10.6, 12, 14, DGRAY, w=0.5)
+    p.rect(3.4, 5.4, 7, 11.4, BLU)
+    p.rect(9, 5.4, 12.4, 11.4, BLU)
+    p.rect(12, 7.6, 16, 9.2, SILV, w=0.5)
+    p.line(15.6, 5.4, 15.6, 11.4, 1.1, SILV)
+    # the hammer
+    ax = Axis((17.6, 12.6), (27.4, 5.4))
+    ax.band(p, 0, ax.len, -0.9, 0.9, BRN, w=0.5)
+    p.poly([(23.4, 3.6), (26, 2), (30.4, 8), (27.8, 9.8)], SILV)
+
+
+def _bench(p, top, frame, drawer):
+    p.rect(4.6, 17, 8, 30, frame)
+    p.rect(24, 17, 27.4, 30, frame)
+    p.rect(7, 25, 25, 27.4, shade(frame, 0.7), w=0.5)
+    p.rect(11.4, 18, 23, 23.6, drawer, r=0.6)
+    p.rect(15.4, 20, 19, 21.4, SILV, ol=None)
+    p.rect(2, 13.6, 30, 18.4, top, r=0.8)
+    p.rect(3, 14.4, 29, 15.6, shade(top, 1.25), ol=None)
+
+
+def gun_bench(p):
+    """A gun bench: olive steel, a barrel in the vice, cartridges standing on it."""
+    _bench(p, BRN, OLIVE, DGRN)
+    p.rect(6, 8.4, 11, 14, OLIVE, w=0.5)
+    p.poly([(2, 7.4), (17, 5), (17.4, 7.8), (2.4, 10.2)], DGRAY)
+    p.line(4, 8, 16, 6.2, 0.7, SILV)
+    for x in (19.4, 23, 26.6):
+        p.poly([(x, 13.6), (x, 8), (x + 1.2, 5), (x + 2.4, 8), (x + 2.4, 13.6)], GOLD, w=0.5)
+
+
+def medical_bench(p):
+    """A medical bench: white enamel, a bottle, and a box with a red cross."""
+    _bench(p, SILV, WHITE, (120, 176, 172))
+    p.rect(16, 4, 28.4, 14, WHITE, r=0.8)
+    p.rect(21, 5.6, 23.4, 12.4, RED, ol=None)
+    p.rect(18.8, 7.8, 25.6, 10.2, RED, ol=None)
+    p.rect(5, 7, 11, 14, AMBER, r=1)
+    p.rect(6.6, 3.4, 9.4, 7, BLACK, w=0.5)
+    p.rect(5.6, 9, 10.4, 11.8, CREAM, ol=None)
+
+
+def steel_plate(p):
+    """Steel plates: two of them, clean and bright, with a rivet in each corner."""
+    p.poly([(7, 4), (30, 8), (26, 25), (3.4, 20.4)], GRAY)
+    p.poly([(5, 8.4), (28.4, 12.4), (24.4, 29.4), (2, 25)], SILV)
+    p.poly([(6.4, 10.2), (26.6, 13.6), (25.9, 16.6), (5.6, 13.2)], WHITE, ol=None)
+    p.line(6, 21.4, 20, 23.9, 0.8, GRAY)
+    for x, y in ((6.9, 11.6), (25.2, 15), (22.8, 26.2), (5, 22.8)):
+        p.ell(x - 1, y - 1, x + 1, y + 1, DGRAY, ol=None)
+
+
+def clean_cloth(p):
+    """Clean cloth, folded, with a blue hem."""
+    p.poly([(3, 19), (19, 25.4), (29.6, 18.6), (29.6, 22.8), (19, 30), (3, 23.2)], SILV)
+    p.poly([(3, 13.4), (19, 19.8), (29.6, 13), (29.6, 17.2), (19, 24.2), (3, 17.6)], WHITE)
+    p.poly([(13.4, 4.4), (29.6, 10.4), (19, 17.6), (3, 11.2)], WHITE)
+    p.poly([(3, 11.2), (19, 17.6), (19, 19.6), (3, 13.2)], SILV, w=0.5)
+    p.line(6, 10.4, 19.2, 15.8, 1.2, BLU)
+    p.line(19.2, 15.8, 26.8, 10.8, 1.2, BLU)
+
+
+def antiseptic(p):
+    """A brown bottle of spirit with a white label and a red cross."""
+    p.rect(8, 12, 24, 30, AMBER, r=2)
+    p.rect(12.4, 6, 19.6, 13, AMBER, w=0.6)
+    p.rect(11.4, 2, 20.6, 7, WHITE, r=0.6)
+    p.rect(9, 15.4, 23, 26.6, CREAM, ol=None)
+    p.rect(14.8, 16.6, 17.2, 25.4, RED, ol=None)
+    p.rect(11.6, 19.8, 20.4, 22.2, RED, ol=None)
+
+
+def weapon_grip(p):
+    """A pistol grip wrapped in cloth and tape."""
+    p.poly([(9, 3), (25, 3), (25, 9), (21, 10), (17, 29.4), (7, 27), (11.4, 10), (9, 9)], BRN)
+    for y in (12, 16.4, 20.8, 25):
+        x = 11 - (y - 12) * 0.24
+        p.line(x, y + 1.6, x + 9, y - 0.8, 1.7, CREAM)
+    p.rect(8, 3, 26, 8, DGRAY, r=0.8)
+    p.rect(9.4, 4, 24.6, 5, GRAY, ol=None)
+
+
+def spring_set(p):
+    """Two springs, a long one and a short one."""
+    for x0, x1, y0, n in ((4, 15, 4, 8), (18.6, 28, 11.6, 6)):
+        for i in range(n):
+            y = y0 + i * 2.9
+            p.line(x0, y + 1.8, x1, y + 0.2, 2.2, OL)
+            p.line(x0 + 0.4, y + 1.7, x1 - 0.4, y + 0.3, 1.2, SILV)
+
+
+def gun_barrel(p):
+    """A plain barrel, lying from corner to corner, its mouth towards us."""
+    p.poly([(3, 23.4), (22.4, 4), (27.6, 9.2), (8.2, 28.6)], DGRAY)
+    p.poly([(5.2, 23), (22.6, 5.6), (24, 7), (6.6, 24.4)], GRAY, ol=None)
+    p.ell(20.4, 2.6, 29.4, 11.6, GRAY)
+    p.ell(22.8, 5, 27, 9.2, BLACK, ol=None)
+    p.poly([(2.6, 21), (5.6, 18), (13.4, 25.8), (10.4, 28.8)], DGRAY)
+
+
+def rifled_barrel(p):
+    """A better one: bright steel, ribs on it, and rifling in its mouth."""
+    p.poly([(3, 23.4), (22.4, 4), (27.6, 9.2), (8.2, 28.6)], GRAY)
+    p.poly([(5.2, 23), (22.6, 5.6), (24.2, 7.2), (6.8, 24.6)], WHITE, ol=None)
+    for k in (0, 4, 8):
+        p.line(9.4 + k, 17.4 - k, 14.4 + k, 22.4 - k, 0.9, DGRAY)
+    p.ell(19.6, 1.8, 30.2, 12.4, SILV)
+    p.ell(22, 4.2, 27.8, 10, BLACK, ol=None)
+    for a in range(0, 360, 60):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        p.line(24.9 + 2.9 * c, 7.1 + 2.9 * s, 24.9 + 1.5 * c, 7.1 + 1.5 * s, 0.8, GOLD)
+    p.poly([(2.6, 21), (5.6, 18), (13.4, 25.8), (10.4, 28.8)], GOLD)
+
+
+def _action(p, body, light, trigger):
+    p.poly([(2.6, 9), (27, 9), (29.4, 12), (29.4, 18), (19, 18), (17, 21), (9, 21), (7, 18), (2.6, 18)], body)
+    p.rect(4, 10.4, 26.6, 12, light, ol=None)
+    p.rect(12, 13.2, 22, 16, BLACK, w=0.4)
+    p.line(23, 9, 28, 3.6, 2.4, OL)
+    p.line(23.2, 8.8, 27.6, 4, 1.3, light)
+    p.line(10, 21, 10, 27.4, 0.9, OL)
+    p.line(10, 27.4, 18, 27.4, 0.9, OL)
+    p.line(18, 27.4, 18.6, 19.6, 0.9, OL)
+    p.line(14, 20.4, 13, 25.4, 1.7, trigger)
+
+
+def gun_action(p):
+    """The action of a gun: its housing, the hammer up, a trigger in its guard."""
+    _action(p, DGRAY, GRAY, SILV)
+
+
+def fitted_action(p):
+    """The same, filed and polished."""
+    _action(p, SILV, WHITE, GOLD)
+    for x in (5.4, 26.4):
+        p.ell(x - 1, 14, x + 1, 16, GOLD, w=0.4)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1146,6 +1295,19 @@ LATER = {
     # Space suits and their air (ARP_Uniforms: the Space Suit of uniforms.ini, the Oxygen Tank)
     "Space Suit": space_suit,
     "Oxygen Tank": oxygen_tank,
+    # Crafting (ARP_H9Craft, configs\arp\crafting.ini)
+    "Crafting Bench": crafting_bench,
+    "Steel Plate": steel_plate,
+    "Clean Cloth": clean_cloth,
+    "Weapon Grip": weapon_grip,
+    "Spring Set": spring_set,
+    "Gun Barrel": gun_barrel,
+    "Rifled Barrel": rifled_barrel,
+    "Gun Action": gun_action,
+    "Fitted Action": fitted_action,
+    "Gun Bench": gun_bench,
+    "Medical Bench": medical_bench,
+    "Antiseptic": antiseptic,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

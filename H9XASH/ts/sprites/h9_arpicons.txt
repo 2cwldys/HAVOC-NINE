@@ -128,25 +128,37 @@ Electronic Lockpick|124
 Cloning Insurance|125
 Space Suit|126
 Oxygen Tank|127
-Beretta 92F|128
-Bypass Tool|129
-Can of Beer|130
-Canteen of Rotgut|131
-Combat Machete|132
-Field Medkit|133
-Heavy Ammo|134
-Light Plate Carrier|135
-Mech Rocket|136
-Primary Ammo|137
-Ration Bar|138
-Shock Baton|139
-Special Ammo|140
-Stim Injector|141
-Thermal Shield Cell|142
-Trauma Kit|143
-Mech|144
-Mech (Republic)|145
-Mech (Insurrection)|146
+Crafting Bench|128
+Steel Plate|129
+Clean Cloth|130
+Weapon Grip|131
+Spring Set|132
+Gun Barrel|133
+Rifled Barrel|134
+Gun Action|135
+Fitted Action|136
+Gun Bench|137
+Medical Bench|138
+Antiseptic|139
+Beretta 92F|140
+Bypass Tool|141
+Can of Beer|142
+Canteen of Rotgut|143
+Combat Machete|144
+Field Medkit|145
+Heavy Ammo|146
+Light Plate Carrier|147
+Mech Rocket|148
+Primary Ammo|149
+Ration Bar|150
+Shock Baton|151
+Special Ammo|152
+Stim Injector|153
+Thermal Shield Cell|154
+Trauma Kit|155
+Mech|156
+Mech (Republic)|157
+Mech (Insurrection)|158
 PPSH-41|92
 PPSh41|92
 PPSH41|92
