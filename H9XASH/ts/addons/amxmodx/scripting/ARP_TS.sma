@@ -90,6 +90,9 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	// H9: 41 the Mech rocket launcher (no item) and 42 the red laser MG42 (no attachments)
 	{0,0},
+	{0,0},
+	// H9: 43 the smart pistol and 44 the smart SMG (no attachments)
+	{0,0},
 	{0,0}
 }
 
@@ -138,7 +141,9 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	213,//"ppsh41" (H9: 39, 7.62 x 25mm: three 71-round drums)
 	90,//"laserrifle" (H9: 40, a copy of the M4A1's row)
 	0,//"mechrocket" (H9: 41, no item)
-	90//"mg42" (H9: 42, red energy cells: a copy of the M60E3's row)
+	90,//"mg42" (H9: 42, red energy cells: a copy of the M60E3's row)
+	210,//"smartpistol" (H9: 43, 9mm Parabellum as the Glock-18)
+	200//"smartsmg" (H9: 44, 5.7mm as the MP7)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -186,7 +191,9 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	14,//"ppsh41" (H9: 39, 7.62 x 25mm)
 	15,//"laserrifle" (H9: 40, plasma cells)
 	0,//"mechrocket" (H9: 41, no item)
-	16//"mg42" (H9: 42, red energy cells)
+	16,//"mg42" (H9: 42, red energy cells)
+	1,//"smartpistol" (H9: 43, 9mm Parabellum)
+	7//"smartsmg" (H9: 44, 5.7mm FN)
 }
 
 new Handle:g_SqlHandle
@@ -347,7 +354,10 @@ public ARP_RegisterItems()
 		{"PPSh-41","Sub-machine Gun; Prohibited; 7.62 x 25mm"},
 		{"Laser Rifle","Rifle; Prohibited; Plasma cell"},
 		{"",""},
-		{"Red Laser MG42","Machine-gun; Prohibited; Red energy cell"}
+		{"Red Laser MG42","Machine-gun; Prohibited; Red energy cell"},
+		// H9: the smart guns (msscript/design/smartweapons.md). Their names are saved with every copy a player owns: never rename them
+		{"Smart Pistol","Handgun; Restricted; 9mm Parabellum"},
+		{"Smart SMG","Sub-machine Gun; Restricted; 5.7mm"}
 	}
 	
 	for(new Count;Count < TS_MAX_WEAPONS;Count++)

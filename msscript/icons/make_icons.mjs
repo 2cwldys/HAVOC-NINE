@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { paths, scriptDirs } from "../paths.mjs";
+import { drawShape } from "./shapes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -119,6 +120,23 @@ for (const it of manifest.items.slice(0, MAX_PICTURES)) {
   const ours = ourTable.get(it.script);
   const name = (ours?.name ?? (f.get("name") ?? it.script).split("|").pop().trim()).slice(0, 32);
   if (ours?.world && !it.ground) it.ground = ours.world;
+  // "shape": a picture drawn by shapes.mjs (the implants, until they have models of their own), not a rendered model
+  if (it.shape) {
+    let r;
+    try { r = drawShape(it.shape, DRAWN); } catch (e) { report.push(`FAILED ${it.script}: ${e.message}`); continue; }
+    const sizes = SIZES.map((s) => {
+      const rgb = reducedPicture(r, DRAWN, DRAWN / s);
+      const rgba = new Uint8Array(s * s * 4);
+      for (let p = 0; p < s * s; p++) {
+        const R = Math.round(rgb[p * 3]), G = Math.round(rgb[p * 3 + 1]), B = Math.round(rgb[p * 3 + 2]);
+        rgba.set([R, G, B, R + G + B > 6 ? 255 : 0], p * 4);
+      }
+      return { side: s, rgba };
+    });
+    pictures.push({ name, sizes, rgba: sizes[0].rgba });
+    report.push(`${String(pictures.length - 1).padStart(2)} ${name}  (${it.script}: drawn as ${it.shape})`);
+    continue;
+  }
   let rel = it.model ?? f.get("MODEL_WORLD") ?? FALLBACK.model;
   let body = it.body ?? (it.model || f.has("MODEL_WORLD") ? Number(f.get("MODEL_BODY_OFS") ?? 0) || 0 : FALLBACK.body);
   let view = it.view ?? {};

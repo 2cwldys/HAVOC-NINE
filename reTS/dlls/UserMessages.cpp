@@ -22,6 +22,7 @@
 #include "h9_rally_srv.h" // H9: H9RallyLinkUserMessages
 #include "h9_factions.h"
 #include "h9_shielding.h"
+#include "h9_smartlink.h"
 #include "h9_gore.h"
 #include "h9_quickthrow.h"
 
@@ -134,6 +135,7 @@ void LinkUserMessages()
 	H9Shielding_Messages(); // H9Shld
 	H9Gore_Messages(); // H9Gore
 	H9QuickThrow_Messages(); // H9QThrow
+	H9Smart_Messages(); // TSSmart (the smart guns' bent shots, h9_smartlink.cpp)
 }
 
 // Declared-only DEAD globals in the original (present in .data, ZERO references — no relocs,

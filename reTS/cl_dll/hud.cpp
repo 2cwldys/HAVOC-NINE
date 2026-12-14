@@ -40,6 +40,10 @@
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
+#include "ms/implanthud.h" // H9 adventure: MSImplantHud_Init, the implant meters and the neural load bar
+#include "ms/scancard.h" // H9 adventure: MSScanCard_Init, the Scanner Eye's brackets and card
+#include "ms/smartlock.h" // H9 adventure: MSSmartLock_Init, the Smart Link's lock brackets
+#include "h9_implantfx.h" // H9 adventure: H9ImplantFx_Init, the Sandevistan's look and sound
 #include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
 #include "ms/bossbar.h" // H9 adventure: MSBossBar_Init, a strike boss's health bar
 #include "ms/shieldbar.h" // H9 adventure: MSShieldBar_Init, the player's shield bar
@@ -408,6 +412,7 @@ void CHud::Init()
 	H9Travel_Init(); // H9: cl_h9_shiptravel, this game follows the ship it is aboard (h9_travel.cpp)
 	H9CtxAnim_Init(); // H9: cl_h9_wrist, the wrist that comes up with an Apollo RP window (h9_ctxanim.cpp)
 	H9Shielding_Init(); // H9: cl_h9_shield, the shells of combat shielding and the wearer's bar (h9_shielding.cpp)
+	TSSmart_Init(); // H9: the smart guns' curved tracers, the message TSSmart (ts_bullets.cpp)
 	{
 		extern void H9OwnWeapons_Init();
 		H9OwnWeapons_Init(); // H9: cl_h9_ownweapons, your own weapon models over the server's custom hands copies (h9_ownweapons.cpp)
@@ -506,6 +511,10 @@ void CHud::Init()
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
+	MSImplantHud_Init(); // H9 adventure: the implant meters and the neural load bar, MSImp and the userinfo key _msimp (ms/implanthud.cpp)
+	MSScanCard_Init(); // H9 adventure: the Scanner Eye's brackets and card, MSScan (ms/scancard.cpp)
+	MSSmartLock_Init(); // H9 adventure: the Smart Link's lock brackets, MSSmart (ms/smartlock.cpp)
+	H9ImplantFx_Init(); // H9 adventure: the Sandevistan's tint, pitch, screen trail and afterimages, MSImp FX, MSImpGhost, cl_h9_implantfx (h9_implantfx.cpp)
 	MSBossBar_Init(); // H9 adventure: a strike boss's health bar, MSBoss and the userinfo key _msboss (ms/bossbar.cpp)
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
 	MSEventLog_Init(); // H9 adventure: the event log at the bottom left, MSLog and the userinfo key _mslog (ms/eventlog.cpp)
@@ -685,6 +694,10 @@ void CHud::VidInit()
 	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)
 	MSAbilityHud_VidInit(); // H9 adventure: the ability meters go with the last map; the same bridge (ms/abilityhud.cpp)
+	MSImplantHud_VidInit(); // H9 adventure: the implant meters go with the last map; the same bridge (ms/implanthud.cpp)
+	MSScanCard_VidInit(); // H9 adventure: the scan marks go with the last map (ms/scancard.cpp)
+	MSSmartLock_VidInit(); // H9 adventure: the locks go with it (ms/smartlock.cpp)
+	H9ImplantFx_VidInit(); // H9 adventure: no Sandevistan run or afterimage trail carries over to the next map (h9_implantfx.cpp)
 	MSBossBar_VidInit(); // H9 adventure: the boss bar goes with the last map; the same bridge (ms/bossbar.cpp)
 	MSShieldBar_VidInit(); // H9 adventure: the shield bar goes with the last map; the same bridge (ms/shieldbar.cpp)
 	MSEventLog_VidInit(); // H9 adventure: the event log empties with the last map; the same bridge (ms/eventlog.cpp)

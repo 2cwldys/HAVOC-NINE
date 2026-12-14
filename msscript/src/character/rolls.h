@@ -69,6 +69,11 @@ enum
 	MSRSTAT_DAMAGE,		// a weapon's damage on monsters
 	MSRSTAT_PROTECTION, // an armour's protection
 	MSRSTAT_REGEN,		// an armour's health back each second, after 4 s unhurt; on an adventure map the shield's recovery
+	MSRSTAT_DURATION,	// an active implant's effect lasts this much longer (implants.h MSImplant_Duration)
+	MSRSTAT_LOAD,		// an active implant's use adds this much less neural load (implants.h MSImplant_Load)
+	MSRSTAT_SHIELD,		// a passive implant's (the plating's) shield, this much more: its effect reads it (implants_fx.h)
+	MSRSTAT_LOCK,		// the Smart Link's locks build this much quicker, twice the bonus (implants.h MSImplant_SmartLockTime)
+	MSRSTAT_BEND,		// the Smart Link's bent shots keep this much more of the damage, one and a half times the bonus (MSImplant_SmartScale)
 	MSRSTATS
 };
 
@@ -82,7 +87,7 @@ int MSRoll_Tier(unsigned Roll);					  // -1: plain
 const char *MSRoll_TierName(unsigned Roll);		  // "" for plain
 
 struct msitemkind_t;
-// Whether copies of a kind are rolled: a weapon or armour that does not stack, unless its script says ROLL_STATS none
+// Whether copies of a kind are rolled: a weapon, armour or implant that does not stack, unless its script says ROLL_STATS none
 bool MSRoll_Rollable(const msitemkind_t *pKind);
 // The kind's ROLL_* lines (inventory.cpp's MSItem_Kind, after its type is known): Rollable and what it may roll
 void MSRoll_ReadKind(msitemkind_t *pKind, const char *pszStats, const char *pszPerks, const char *pszExotic, int Base);

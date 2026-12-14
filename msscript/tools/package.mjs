@@ -39,6 +39,7 @@ MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its ro
 MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
 MONSTERS.push("h9/soldier"); // Apollo RP's soldiers, guards and hunters (src/plugin/guards.cpp)
 MONSTERS.push("h9/faction_soldier"); // and the faction soldiers with no post (guards.cpp, FACTION AI)
+MONSTERS.push("h9/doctor"); // the field doctors who install implants (src/plugin/doctor.cpp, info_ms_doctor)
 // Chests (src/plugin/chests.cpp), run the same way: their model and sounds; the loot they roll is among ITEMS below
 const CHESTS = ["chests/h9_testchest"];
 // The inventory's items (msscript_give, the window, adv_test's spots): their scripts are read, not run, for a name,
@@ -50,8 +51,9 @@ const ITEMS = ["health_apple", "health_lpotion", "health_mpotion", "health_spoti
 ITEMS.push("ship_fuel", "m61_grenade"); // items of Apollo RP's that monsters carry (src/plugin/pickups.cpp)
 ITEMS.push("food_water", "food_soda", "food_fries", "food_hotdog", "food_hamburger"); // and Apollo RP's food, in bodies and chests
 ITEMS.push("ammo_primary"); // the ammo economy (src/plugin/ammo.cpp): a gun naming it is fed from it; its pickups are TS's own models
-ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
+ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
 ITEMS.push("gun_mp5sd", "gun_m82", "gun_ump45", "gun_mechrocket"); // the class kits' guns (src/character/classes.cpp)
+ITEMS.push("implant_sandevistan", "implant_scanner", "implant_plating", "implant_kerenzikov", "implant_reflextuner", "implant_smartlink"); // the implants (src/plugin/implants.cpp); the chest above can roll them
 SCRIPTS.push(...ITEMS.map((i) => "items/" + i));
 // Items on the ground: the models their scripts name (MODEL_WORLD), and the bag any other item lies as
 FILES.push("models/misc/p_misc.mdl", "models/weapons/p_weapons1.mdl", "models/weapons/p_weapons2.mdl");
@@ -164,6 +166,13 @@ if (existsSync(bossModel)) {
 for (const f of ["ms_icons.spr", "ms_icons.txt"]) {
   put(join(ROOT, "icons", f), join(ts, "sprites", f));
   added.add("sprites/" + f);
+}
+// The field doctors of a map whose BSP has none (src/plugin/doctor.cpp reads maps/<map>_doctors.txt): each map's sheet writes its own
+for (const d of readdirSync(join(ROOT, "maps"), { withFileTypes: true }).filter((e) => e.isDirectory())) {
+  for (const f of readdirSync(join(ROOT, "maps", d.name)).filter((n) => n.endsWith("_doctors.txt"))) {
+    put(join(ROOT, "maps", d.name, f), join(ts, "maps", f));
+    added.add("maps/" + f);
+  }
 }
 // Our own sounds (msscript/sounds: node msscript/sounds/make_sounds.mjs makes them again): the shield's cues, which H9's
 // client plays to the shielded player (reTS/cl_dll/ms/shieldbar.cpp) and the plugin precaches so that a client downloads them

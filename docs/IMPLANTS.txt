@@ -1,0 +1,170 @@
+IMPLANTS -- the player's page
+=============================
+
+Implants are chips and parts fitted into your body. They work beside your gun. You press a key and the world slows down, or you walk
+past a hit that would have hurt more. They belong to adventure mode, and they travel with your character to the Hive and back.
+
+    1. What an implant is
+    2. Where to get them
+    3. Slots and capacity
+    4. Neural load and overload
+    5. The implants so far
+    6. Keys
+    7. The panels
+    8. For server owners
+
+1. WHAT AN IMPLANT IS
+---------------------
+An implant is an item in your inventory, like a gun or a suit, and it is rolled like them. It has a tier from Worn to Singular. A better
+tier costs less capacity, and a better roll makes an active implant run longer and load your mind less.
+
+An implant does nothing in your pack. It has to be installed in its slot. An installed implant cannot be dropped, given or sold. Remove it
+first.
+
+Some implants are active. They have a key, and each use adds neural load. Others are passive and work all the time, or start by
+themselves when something happens (a dive, a hard hit).
+
+2. WHERE TO GET THEM
+--------------------
+Finding them. Implants are loot, rolled like other gear. About one rolled drop in seven is an implant. On an adventure the rolled drops are
+a strike boss's and the strike's end chest's. Off adventures, a killed monster's rare drop is one too. The test chest (scripts\chests\h9_testchest.script) gives one now
+and then.
+
+Installing them takes a doctor. Nothing can be installed or removed out in the field, away from one.
+
+    The Cloning Officer     The Medical Division's officer on h9_tsrp_hive, outside Alexandria's Midgar Lab. Use him and choose
+                            Implants. A visit costs 5000 credits, paid once when his window opens, however many implants you change.
+    Field doctors           A doctor found on some adventure maps (on adv_mars, in the armoury off the west ring). Look at him and
+                            press use. He opens the same window, so you can change your build in the middle of a strike.
+
+While a doctor's window is open, drag an implant from your inventory onto its slot to install it, or drag one out of its slot to remove
+it. Installing into a taken slot sends the old implant back to your pack. The window closes when you walk about 160 units away from the
+doctor, when you die, or when you close it.
+
+Messages about what you cannot do (no room, no doctor, not while dead) appear in the event log at the bottom left.
+
+3. SLOTS AND CAPACITY
+---------------------
+There are seven slots and each holds one implant.
+
+    Slot                  Kind of implant
+    Operating system      The big one that shapes a build (the Chrono Core)
+    Optics                Eyes (the Scanner Eye)
+    Arms                  Not used yet
+    Legs                  Not used yet
+    Nervous system        Reflexes (Kerenzikov, the Reflex Tuner)
+    Circulatory system    Not used yet
+    Skeleton              Skin and bone (Subdermal Plating)
+
+Each implant takes capacity points. Your capacity is 10 plus half your level, up to 35 at level 50. The inventory window shows the points
+used and the points you have. A Fine or Prized copy costs 1 point less than listed, and a Singular copy costs 2 less. No implant costs
+less than 1.
+
+If your capacity ever falls under what is installed (a server owner changed the rules), nothing is removed, but active implants stay off
+until it fits again.
+
+4. NEURAL LOAD AND OVERLOAD
+---------------------------
+One bar, from 0 to 100, shared by all your implants.
+
+    * Each use of an active implant adds load. Some passives add a little when they trigger.
+    * Two seconds after your last use the bar drains at 4 points a second.
+    * Over 75 the bar turns red as a warning.
+    * At 100 you overload. You are stunned to a crawl for 3 seconds. You lose 15 health that goes past the shield, though never your
+      last point. Every active implant is locked for 8 seconds. The bar drops to 50 and then drains again.
+
+So the question in a fight is whether you can afford one more use.
+
+5. THE IMPLANTS SO FAR
+----------------------
+Numbers are for a plain copy. A rolled copy changes the load and the length by up to 3% (Worn) and 20% (Singular).
+
+    Chrono Core         Operating system, cost 6, active.
+                        Everything you can see slows to a fifth of its speed for 4 seconds while you stay at full speed. That
+                        covers monsters, what they throw and shoot, and enemy players. Your teammates and you are never slowed.
+                        Adds 45 load and rests 30 seconds. Your screen turns green and the world's sounds drop in pitch.
+                        Others see green afterimages follow you.
+
+    Scanner Eye         Optics, cost 2, active.
+                        Marks the enemies in front of you, up to 2000 units away, for 10 seconds. They show through walls, and
+                        a card beside the crosshair gives their name and health. A marked enemy is 10 percent more likely to take a crit
+                        from you. Adds 10 load and rests 12 seconds.
+
+    Subdermal Plating   Skeleton, cost 3, passive.
+                        Your shield holds 30 percent more (the Heavy's 150 becomes 195), and you move at 95 percent of your speed.
+
+    Kerenzikov          Nervous system, cost 4, passive with a trigger.
+                        When you start a dive, a wheel, a wall jump or a wall climb, what you see slows to 40 percent for 1.5
+                        seconds while you keep your own speed. Adds 8 load and rests 8 seconds.
+
+    Reflex Tuner        Nervous system, cost 3, passive with a trigger.
+                        A hit that leaves you under a quarter of your health, from above it, slows what you see to 30 percent
+                        for 1 second while you keep your own speed. Adds 12 load and rests 30 seconds.
+
+    Smart Link          Arms, cost 3, passive.
+                        Works while you hold a smart gun (the smart pistol or the smart SMG). Monsters near the crosshair, within
+                        15 degrees and 1800 units and in clear sight, lock one by one. A lock takes 0.3 seconds to build and you can
+                        hold three. A lock drops when its monster dies, or a second after it leaves the cone (45 degrees to keep a
+                        lock) or goes out of sight. A shot that would miss bends to the lock nearest its line and does 60 percent of the gun's damage.
+                        Players are never locked. It adds no neural load. A rolled copy builds locks up to 40 percent quicker
+                        and keeps up to 30 points more of the damage (Singular, the most). It bends nothing with any other gun.
+                        Your screen shows an amber bracket closing in on the monster being locked and a red numbered bracket
+                        (1 to 3) on each lock, through walls. A short two-tone beep sounds when a lock completes. On the
+                        ground it is a small armoured module with a green lens and two braided leads.
+                        The guns, where they are sold and how a bent shot works: SMART_WEAPONS.md.
+
+Kerenzikov and the Reflex Tuner wait while your implants are locked or you are stunned. A Chrono Core of your own takes over when
+you use it.
+
+On roleplay maps (the city) active implants are refused, so the Chrono Core and the Scanner Eye stay off. Passive implants work
+everywhere.
+
+6. KEYS
+-------
+    MOUSE4      ms_implant use 1    the first active implant installed, in slot order
+    MOUSE5      ms_implant use 2    the second
+
+H9's client gives you these keys once, the first time an adventure map shows you your implants, and only where the key is free. It never
+changes a key you have bound. Change them in the Controls menu, under ADVENTURE ("Implant 1" and "Implant 2"), or in the console:
+
+    bind "MOUSE4" "ms_implant use 1"
+
+Typing cl_ms_implantbinds 0 in the console gives the defaults again at the next adventure map.
+
+Other commands (they are sent by the inventory window, so you rarely type them):
+
+    ms_implant install <cell>       installs the implant in that inventory cell, with a doctor's window open
+    ms_implant remove <slot>        takes out that slot's implant (0 to 6, or os, optics, arms, legs, nervous, circulatory, skeleton)
+
+7. THE PANELS
+-------------
+    Inventory window    A column of the seven slots, with the capacity used and the total. Drag into it when a doctor's window is
+                        open. An installed implant has a mark on its cell.
+    Meters              At the right end of the ability row, one meter for each active implant (up to two), with its key. A meter
+                        counts down while the effect runs and again while it rests.
+    Load bar            A thin bar over the meters. It reddens near 100 and flashes, with the seconds left, during an overload.
+    Scan card           Beside the crosshair while the Scanner Eye marks an enemy.
+    Lock brackets       On the monsters the Smart Link is locking or has locked.
+
+If you want the screen effects fainter, set cl_h9_implantfx between 0 and 1 (0 is off, 1 is full). The tint and the trail at the
+screen's edges need OpenGL, so the browser client has the sounds and afterimages only.
+
+8. FOR SERVER OWNERS
+--------------------
+    msscript_implant_anywhere 0|1         1: players install and remove implants anywhere, with no doctor. For tests. Default 0.
+    msscript_implant_rp_actives 0|1       1: active implants work on roleplay maps too. Default 0.
+    msscript_sandevistan_players 0|1|2    who the Chrono Core slows besides monsters. 1, players of another team in a team game and
+                                          nobody in a free-for-all (the default). 2, every other player. 0, none.
+    arp_h9_implant_price N                what a visit to the Cloning Officer costs, in credits (5000). 0 is free.
+    msscript_implant [status|test|give|install|doctor|load]
+                                          the console tool for tests. give PLAYER implant_scanner [tier] puts a rolled copy in a
+                                          pack; install does the same and installs it at once, no doctor needed. PLAYER is a
+                                          slot, #userid or part of a name. doctor PLAYER 1 opens a doctor's mode with no NPC. load PLAYER N sets the neural load.
+    msscript_sandevistan PLAYER [seconds] [rate]
+                                          starts the Chrono Core's effect on a player with no item.
+
+A game must say _msimp 1 (H9's client does) to be sent the implant meters and window. Older clients are sent nothing, so none of this
+drops them from the server.
+
+Every command and cvar is in docs\COMMANDS.txt. The design and the numbers' source are msscript\design\implants.md and
+msscript\src\character\implants.cpp (capacity, cost, load, overload), and msscript\scripts\items\implant_*.script (each implant).

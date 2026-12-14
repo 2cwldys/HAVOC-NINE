@@ -23,6 +23,7 @@
 #include "h9_rallycar.h" // H9RallyCam_LocalIsCar
 #include "h9_ctxanim.h" // H9CtxAnim_DrawBeam
 #include "h9_weather.h" // H9Weather_DrawHud
+#include "h9_implantfx.h" // H9ImplantFx_DrawScreen
 
 #define MAX_LOGO_FRAMES 56
 
@@ -179,6 +180,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 
 	if (!intermission)
 		H9Weather_DrawHud(); // H9: the flash as the weather turns (h9_weather.cpp)
+	if (!intermission)
+		H9ImplantFx_DrawScreen(); // H9 adventure: the Sandevistan's green tint and the trail at the screen's edges (h9_implantfx.cpp)
 	if (!intermission)
 		H9CtxAnim_DrawBeam(); // H9: the light from the wrist to the window, under every element (h9_ctxanim.cpp)
 

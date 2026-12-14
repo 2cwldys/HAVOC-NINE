@@ -19,8 +19,9 @@ bool TSBullets_RealBullet();
 // FUN_10035c20: queue a round fired by entity `owner` from `src` along `dir`. Full (256): dropped.
 // A plasma round (an energy caliber: TS_CALIBER_PLASMA or TS_CALIBER_REDCELL) is drawn from `visualStart` (the muzzle)
 // when one is given, while it is simulated from `src`.
+// H9: `target` (an entity index, 0 none) is the Smart Link lock a smart gun's round homes on (dlls/h9_smartlink_calc.h).
 void TSBullets_Fire(int owner, const float* src, const float* dir, float damage, int caliber, int mode,
-	const float* visualStart = nullptr);
+	const float* visualStart = nullptr, int target = 0);
 
 // FUN_10034e60: step and draw every queued round. Called last in HUD_DrawTransparentTriangles.
 void TSBullets_Update();
@@ -42,3 +43,10 @@ const char* TSPlasma_HitSound(int style);     // the landing sound, a format wit
 void TSPlasma_Bolt(const float* from, const float* to, int style);
 void TSPlasma_MuzzleLight(int shooter, const float* pos, int style);
 void TSPlasma_Impact(const float* pos, int style);
+
+// H9: the smart guns' bent shots (dlls/h9_smartlink.cpp; the rule in dlls/h9_smartlink_calc.h).
+void TSSmart_Init();                                                // CHud::Init: hooks the message TSSmart
+void TSSmart_Curve(const float* start, const float* dir, const float* hit); // the curved tracer of a bent shot, seen by everyone
+void TSSmart_NoteOwnBend(); // the local player's fire core bent a shot of his own: the server's TSSmart for it is not drawn again
+// a lock's middle and box (relative) as this client has it; false when it is not in view this frame, has no model or is a player
+bool TSSmart_TargetMiddle(int entindex, float* middle, float* mins, float* maxs);

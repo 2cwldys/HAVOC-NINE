@@ -151,8 +151,43 @@ CBasePlayer *MSHost_PlayerJoined(edict_t *pEdict)
 		ALERT(at_console, "msscript: %s.script not found\n", MSHOST_PLAYER_SCRIPT);
 	return pPlayer;
 }
+// A player who leaves keeps his edict and its serial number, so a monster's handle on him still reads as set
+// while it now converts to NULL (his stand-in is deleted below): forget him everywhere a monster holds him
+static void MSHost_ForgetPlayer(edict_t *pEdict)
+{
+	edict_t *pFirst = INDEXENT(0);
+	for (int i = 1; i < gpGlobals->maxEntities; i++)
+	{
+		edict_t *pEd = pFirst + i;
+		if (pEd->free || pEd == pEdict)
+			continue;
+		CBaseEntity *pEnt = (CBaseEntity *)MSHost_Private(pEd);
+		if (!pEnt || pEnt->IsPlayer())
+			continue;
+		CBaseMonster *pMon = pEnt->MyMonsterPointer();
+		if (!pMon)
+			continue;
+		if (pMon->m_hEnemy.Get() == pEdict)
+			pMon->m_hEnemy = NULL;
+		if (pMon->m_hTargetEnt.Get() == pEdict)
+			pMon->m_hTargetEnt = NULL;
+		for (int k = 0; k < MAX_OLD_ENEMIES; k++)
+			if (pMon->m_hOldEnemy[k].Get() == pEdict)
+				pMon->m_hOldEnemy[k] = NULL;
+		if (pEnt->IsMSMonster())
+		{
+			CMSMonster *pMS = (CMSMonster *)pEnt;
+			if (pMS->m_LastEnemy.Get() == pEdict)
+				pMS->m_LastEnemy = NULL;
+			for (int k = 0; k < MAX_ENEMYLIST; k++)
+				if (pMS->m_hEnemyList[k].Get() == pEdict)
+					pMS->m_hEnemyList[k] = NULL;
+		}
+	}
+}
 void MSHost_PlayerLeft(edict_t *pEdict)
 {
+	MSHost_ForgetPlayer(pEdict);
 	CBaseEntity *pEnt = (CBaseEntity *)MSHost_Private(pEdict);
 	if (pEnt && pEnt->IsPlayer())
 		MSHost_CharacterSave((CBasePlayer *)pEnt);

@@ -123,6 +123,7 @@ heavy-job lock first (CLAUDE.md).
   economy, the shields, the damage elements and the difficulty. Each has a `status` and most a `test`.
 
 `docs/COMMANDS.txt` has every command and cvar with its arguments.
+`docs/IMPLANTS.txt` is the players' page on implants.
 
 ## The client's keys
 

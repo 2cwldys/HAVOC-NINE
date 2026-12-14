@@ -28,6 +28,8 @@
 #include "ts_weapons.h"
 #include "ts_weapon_info.h" // get_ammo_info (the caliber speed unit) // TSSlowPitch (slow-world sound pitch)
 #include "ts_bullet.h"
+#include "h9_smartlink.h"      // H9: a smart gun's round homes on a lock
+#include "h9_smartlink_calc.h"
 #include "ts_gun.h" // GetPlayerTSGun (the fire-time weapon-id capture)
 #include "h9_gore.h"
 #include "ts_shared.h"   // GetBulletVelocityMult (the slow-motion bullet math, original TS_shared.cpp)
@@ -113,6 +115,18 @@ void CBulletManager::FireBullet(CBasePlayer *owner, const Vector &src, const Vec
 				CTSGun *pGun = GetPlayerTSGun(owner);
 				b.weaponId = pGun ? pGun->m_weaponType : -1; // rec+0x30 — captured at fire time
 			}
+			// H9: a smart gun's round that would miss homes on a Smart Link lock, for its share of the damage (h9_smartlink.cpp)
+			b.target = nullptr;
+			if (mode != 2 && TS_IsSmartWeapon(b.weaponId))
+			{
+				float scale = 1.0f;
+				CBaseEntity *target = H9Smart_SlowTarget(owner, src, dir, (float)get_ammo_info(caliber)->iMaxTravel, &scale);
+				if (target)
+				{
+					b.target = target;
+					b.damage = damage * scale;
+				}
+			}
 			m_iActive++; // @0x5ef32
 			return;
 		}
@@ -182,6 +196,19 @@ void CBulletManager::UpdateBullet(int slot, TraceResult *ptr)
 	if (dt < 0.001f)
 		dt = gpGlobals->frametime;
 	float speed = b.fullSpeed * velMult;
+	// H9: a smart gun's round turns toward its lock's middle by an angle for the distance it goes (h9_smartlink_calc.h); a lock
+	// that died or went leaves it flying straight on
+	if ((CBaseEntity *)b.target != nullptr)
+	{
+		Vector mid;
+		if (H9Smart_TargetMiddle(b.target, mid))
+		{
+			const Vector want = mid - b.pos;
+			h9smart::Turn(b.dir, want, h9smart::TurnFor(b.dir.Length() * speed * dt));
+		}
+		else
+			b.target = nullptr;
+	}
 	Vector newpos = b.pos + b.dir * (speed * dt);
 
 	TraceResult &tr = *ptr;
@@ -199,6 +226,7 @@ void CBulletManager::UpdateBullet(int slot, TraceResult *ptr)
 
 	// Hit something — apply the pellet's damage; then it pierces on, or stops.
 	b.pos = tr.vecEndPos;
+	b.target = nullptr; // H9: a smart round homes no further once it has hit something
 
 	CBaseEntity *pHit = CBaseEntity::Instance(tr.pHit);
 	bool pierced = false;

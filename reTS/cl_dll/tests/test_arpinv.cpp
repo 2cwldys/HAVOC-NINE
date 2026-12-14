@@ -5,6 +5,7 @@
 #include "../h9_arpinv_icons.h"
 
 #include <stdio.h>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -2485,18 +2486,17 @@ static void TestIconStar()
 	CHECK(l.Find("Ship Fuels") == -1 && l.Find("Ship") == -1 && l.Find("") == -1);
 }
 
-// An adventure's two bags: the switch in the title's place, and nothing of one bag left in the other
+// An adventure's two bags: the switch in the title's place. Their op (7) is IMPLANTS now and no server ever sent it, so a model that has
+// them is set by hand here: the switch is drawn and clicked as it was
 static void TestMsBags()
 {
 	Model md = Adventure();
 	md.open = true;
 	CHECK(BuildLayout(md, 1280, 720, 16, 0).bag[0].w == 0); // not told of two: no switch
-	{
-		Msg m;
-		m.Byte(MS_BAGS).Byte(0).Str("GEAR").Str("BELONGINGS");
-		md.OnMs(m.data(), m.size(), 1.0f);
-	}
-	CHECK(md.ms.bags && md.ms.bag == 0 && md.ms.head && md.FindKind(AK) && md.cells[0].kind == SWORD); // the bag it shows: nothing is lost
+	md.ms.bags = true;
+	md.ms.bag = 0;
+	snprintf(md.ms.bagName[0], MS_TIER_LEN, "GEAR");
+	snprintf(md.ms.bagName[1], MS_TIER_LEN, "BELONGINGS");
 	InvLayout L = BuildLayout(md, 1280, 720, 16, 0);
 	CHECK(L.bag[0].w > 0 && L.bag[1].x >= L.bag[0].R() && L.bag[1].R() < L.xBtn.x && L.bag[1].B() <= L.grid.y);
 	Ui ui;
@@ -2507,26 +2507,342 @@ static void TestMsBags()
 	CHECK(ui.nout == 1 && ui.winDrag < 0);
 	if (ui.nout == 1)
 		CHECK_STR(ui.out[0].text, "h9inv bag 1");
-	{
-		Msg m;
-		m.Byte(MS_BAGS).Byte(1).Str("GEAR").Str("BELONGINGS");
-		md.OnMs(m.data(), m.size(), 2.0f);
-	}
-	CHECK(md.open && md.ms.bag == 1 && !md.ms.head && md.ms.tiers == 0 && !md.FindKind(AK) && md.Used() == 0);
 	md.search.open = true; // a window beside it: the switch is away
 	CHECK(BuildLayout(md, 1280, 720, 16, 0).bag[0].w == 0);
-	const int bad = md.msgsBad;
-	{
-		Msg m;
-		m.Byte(MS_BAGS).Byte(2).Str("A").Str("B");
-		md.OnMs(m.data(), m.size(), 3.0f);
-		Msg n;
-		n.Byte(MS_BAGS).Byte(0).Str("A"); // cut short
-		md.OnMs(n.data(), n.size(), 3.0f);
-	}
-	CHECK(md.msgsBad == bad + 2 && md.ms.bag == 1);
 	md.Clear();
 	CHECK(!md.ms.bags && md.ms.bag == 0);
+}
+
+// ---- implants (MSInv IMPLANTS, msscript/design/implants.md section 8): the body's column of the inventory window
+// the window's model is large (its catalog): the tests below keep theirs on the heap
+typedef std::unique_ptr<Model> PM;
+static const int SANDY = 1101, SCANNER = 1102, PLATING = 1103;
+
+// The IMPLANTS message: doctor, capacity, used, then the seven slots' cell and item
+static Msg ImplantsMsg(int doctor, int capacity, int used, std::vector<std::pair<int, int>> slots)
+{
+	Msg m;
+	m.Byte(MS_IMPLANTS).Byte(doctor).Byte(capacity).Byte(used);
+	for (int k = 0; k < IMP_SLOTS; k++)
+	{
+		const std::pair<int, int> s = k < (int)slots.size() ? slots[k] : std::make_pair(-1, 0);
+		m.Short(s.first).Short(s.second);
+	}
+	return m;
+}
+
+// The adventure's window with three implants in the cells: the Sandevistan (cell 4) installed in the operating system's slot, the
+// plating (cell 5) in the skeleton's, the scanner (cell 6) not installed
+static void SetAdventure(Model& m)
+{
+	m = Adventure();
+}
+static void SetStocked(Model& m)
+{
+	m = Stocked();
+}
+static void Implanted(Model& md, int doctor)
+{
+	SetAdventure(md);
+	Catalog(md, {{SANDY, "Fine Sandevistan"}, {SCANNER, "Scanner"}, {PLATING, "Subdermal Plating"}});
+	{
+		Msg k;
+		k.Byte(MS_KINDS).Byte(3).Short(SANDY).Byte(3).Str("Sandevistan").Short(SCANNER).Byte(0).Str("Scanner").Short(PLATING).Byte(0).Str("Plating");
+		md.OnMs(k.data(), k.size(), 1.0f);
+	}
+	Slots(md, 4, {{SANDY, 1}, {PLATING, 1}, {SCANNER, 1}});
+	{
+		Msg m;
+		m.Byte(MS_MARKS).Short(4).Byte(3).Byte(MARK_INSTALLED).Byte(MARK_INSTALLED).Byte(0);
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	Msg i = ImplantsMsg(doctor, 11, 6, {{4, SANDY}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {5, PLATING}});
+	md.OnMs(i.data(), i.size(), 1.0f);
+	md.open = true;
+}
+
+static void TestMsImplantsWire()
+{
+	// a roleplay map's window, and an adventure's before IMPLANTS: no column, the layout as it always was
+	{
+		PM rp_p(new Model); Model& rp = *rp_p; SetStocked(rp);
+		CHECK(!rp.ms.imp.told && rp.SlotOfCell(0) == -1);
+		const InvLayout a = BuildLayout(rp, 1920, 1080, 19, 0);
+		CHECK(!a.bodyOn && a.body.w == 0 && a.grid.x == a.win.x + a.m.pad);
+		PM adv_p(new Model); Model& adv = *adv_p; SetAdventure(adv);
+		const InvLayout b = BuildLayout(adv, 1920, 1080, 19, 0);
+		CHECK(!b.bodyOn && b.grid.x == b.win.x + b.m.pad);
+	}
+	PM md_p(new Model); Model& md = *md_p; Implanted(md, 0);
+	CHECK(md.msgsBad == 0 && md.ms.imp.told && !md.ms.imp.doctor);
+	CHECK(md.ms.imp.capacity == 11 && md.ms.imp.used == 6);
+	CHECK(md.ms.imp.cell[0] == 4 && md.ms.imp.item[0] == SANDY && md.ms.imp.cell[6] == 5 && md.ms.imp.item[6] == PLATING);
+	for (int k = 1; k < 6; k++)
+		CHECK(md.ms.imp.cell[k] == -1 && md.ms.imp.item[k] == 0);
+	CHECK(md.SlotOfCell(4) == 0 && md.SlotOfCell(5) == 6 && md.SlotOfCell(6) == -1 && md.SlotOfCell(-1) == -1);
+	// the installed mark is kept beside the others
+	CHECK(md.cells[4].marks == MARK_INSTALLED && md.cells[5].marks == MARK_INSTALLED && md.cells[6].marks == 0);
+	{
+		Msg m;
+		m.Byte(MS_MARKS).Short(4).Byte(1).Byte(MARK_INSTALLED | MARK_WIELDED | 64);
+		PM t_p(new Model(md)); Model& t = *t_p;
+		t.OnMs(m.data(), m.size(), 1.0f);
+		CHECK(t.cells[4].marks == (MARK_INSTALLED | MARK_WIELDED));
+	}
+	// the doctor's window opens: install mode
+	{
+		Msg d = ImplantsMsg(1, 11, 6, {{4, SANDY}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {5, PLATING}});
+		md.OnMs(d.data(), d.size(), 2.0f);
+		CHECK(md.ms.imp.doctor && md.msgsBad == 0);
+	}
+	// a cell past those the window holds, or an item in no cell (-1), fills nothing; a real cell with item 0 (Apollo RP's own window in
+	// use) is filled, and the cell's kind says what it is
+	{
+		Msg d = ImplantsMsg(1, 11, 6, {{MAX_CELLS, SANDY}, {-1, SCANNER}, {6, 0}, {-5, PLATING}});
+		PM t_p(new Model(md)); Model& t = *t_p;
+		t.OnMs(d.data(), d.size(), 2.0f);
+		CHECK(t.ms.imp.told && t.msgsBad == md.msgsBad);
+		for (int k = 0; k < IMP_SLOTS; k++)
+			if (k != 2)
+				CHECK(t.ms.imp.cell[k] == -1 && t.ms.imp.item[k] == 0 && !t.SlotFilled(k) && t.SlotKind(k) == 0);
+		CHECK(t.ms.imp.cell[2] == 6 && t.ms.imp.item[2] == 0 && t.SlotFilled(2) && t.SlotKind(2) == SCANNER && t.SlotOfCell(6) == 2);
+		CHECK(t.SlotOfCell(4) == -1);
+		// it is shown, dragged out and removed like any other
+		const InvLayout L = BuildLayout(t, 1920, 1080, 19, 0);
+		Ui ui;
+		const IRect arms = L.bodySlot[2];
+		ui.MouseDown(t, L, 0, arms.x + 5, arms.y + 5, 1.0f);
+		CHECK(ui.selected == 6);
+		ui.MouseMove(t, L, arms.x + 30, arms.y + 20);
+		CHECK(ui.dragging && ui.dragSlot == 2);
+		ui.MouseUp(t, L, 0, L.CellRect(10).x + 5, L.CellRect(10).y + 5, 1.1f);
+		auto out = Drain(ui);
+		CHECK(out.size() == 1 && out[0] == "ms_implant remove 2");
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, t, ui, 6.0f);
+		p.DrawAll();
+		int scanners = 0;
+		for (const std::string& x : cv.texts)
+			if (x == "Scanner")
+				scanners++;
+		CHECK(scanners >= 2); // its tile in the grid and its row in the column
+	}
+	// cut short: refused, nothing changed
+	{
+		Msg d = ImplantsMsg(0, 3, 1, {});
+		for (int cut = 1; cut < d.size(); cut++)
+		{
+			PM t_p(new Model(md)); Model& t = *t_p;
+			const int bad = t.msgsBad;
+			t.OnMs(d.data(), cut, 3.0f);
+			CHECK(t.msgsBad == bad + 1 && t.ms.imp.doctor && t.ms.imp.capacity == 11 && t.ms.imp.item[0] == SANDY);
+		}
+	}
+	// a new map forgets them
+	md.Clear();
+	CHECK(!md.ms.imp.told && !md.ms.imp.doctor && md.ms.imp.cell[0] == -1 && md.SlotOfCell(4) == -1);
+}
+
+static void TestMsImplantsLayout()
+{
+	const int screens[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}};
+	for (const auto& sc : screens)
+	{
+		const int sw = sc[0], sh = sc[1];
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 1);
+		const InvLayout L = BuildLayout(md, sw, sh, sh >= 700 ? 19 : 14, 0);
+		CHECK(L.bodyOn && L.body.w > 0);
+		// on the screen, inside the window, left of the grid and never over it or the panel of the selected item
+		CHECK(L.win.x >= 0 && L.win.R() <= sw && L.win.y >= 0 && L.win.B() <= sh);
+		CHECK(L.body.x >= L.win.x && L.body.R() < L.grid.x && L.body.y >= L.win.y + L.m.titleH && L.body.B() <= L.status.y);
+		CHECK(L.info.w == 0 || L.info.x >= L.grid.R());
+		// the figure and the seven rows inside it, the rows apart and top to bottom as on a body: head, eyes, nerves, heart, arms, hips, legs
+		CHECK(L.bodyFig.x >= L.body.x && L.bodyFig.R() < L.bodySlot[0].x && L.bodyFig.B() <= L.bodyCap.y);
+		for (int k = 0; k < IMP_SLOTS; k++)
+		{
+			const IRect& r = L.bodySlot[k];
+			CHECK(r.w > 40 && r.h >= L.m.ch && r.x >= L.body.x && r.R() <= L.body.R() && r.y > L.body.y && r.B() <= L.bodyCap.y);
+			for (int j = k + 1; j < IMP_SLOTS; j++)
+				CHECK(r.B() <= L.bodySlot[j].y || L.bodySlot[j].B() <= r.y);
+		}
+		for (int row = 0; row + 1 < IMP_SLOTS; row++)
+			CHECK(L.bodySlot[BodyRowSlot(row)].y < L.bodySlot[BodyRowSlot(row + 1)].y);
+		CHECK(L.bodyCap.B() <= L.bodyNote.y && L.bodyNote.B() <= L.body.B());
+		// each row is found at its middle
+		for (int k = 0; k < IMP_SLOTS; k++)
+			CHECK(L.SlotAt(L.bodySlot[k].x + L.bodySlot[k].w / 2, L.bodySlot[k].y + L.bodySlot[k].h / 2) == k);
+		CHECK(L.SlotAt(L.grid.x + 2, L.grid.y + 2) == -1 && L.CellAt(L.body.x + 2, L.body.y + 2, md.slots) == -1);
+	}
+	// beside an exchange or a search the column is away, as the panel of the selected item is
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 1);
+		md.search.open = true;
+		md.search.cells = 12;
+		const InvLayout L = BuildLayout(md, 1920, 1080, 19, 0);
+		CHECK(!L.bodyOn && L.body.w == 0 && L.SlotAt(L.win.x + 30, L.grid.y + 30) == -1);
+	}
+	// rolled up: the column goes with the rest under the title bar; dragged: it goes with the window
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 1);
+		WinOffsets off;
+		off.rollable = true;
+		off.rolled[0] = true;
+		InvLayout L = BuildLayout(md, 1920, 1080, 19, 0, 0, &off);
+		CHECK(L.body.w == 0 && L.bodySlot[0].w == 0);
+		const InvLayout A = BuildLayout(md, 1920, 1080, 19, 0);
+		WinOffsets mv;
+		mv.dx[0] = -40;
+		mv.dy[0] = 25;
+		const InvLayout B = BuildLayout(md, 1920, 1080, 19, 0, 0, &mv);
+		CHECK(B.body.x == A.body.x - 40 && B.body.y == A.body.y + 25 && B.bodySlot[3].y == A.bodySlot[3].y + 25 && B.grid.x - B.body.x == A.grid.x - A.body.x);
+	}
+}
+
+static void TestMsImplantsClicks()
+{
+	// install mode: a tile dragged onto the body is installed, an installed one dragged onto the grid comes out, REMOVE in its menu
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 1);
+		const InvLayout L = BuildLayout(md, 1920, 1080, 19, 0);
+		Ui ui;
+		const IRect from = L.CellRect(6); // the scanner
+		ui.MouseDown(md, L, 0, from.x + 10, from.y + 10, 1.0f);
+		ui.MouseMove(md, L, from.x + 30, from.y + 30);
+		CHECK(ui.dragging && ui.dragCell == 6);
+		ui.MouseMove(md, L, L.bodySlot[1].x + 5, L.bodySlot[1].y + 5);
+		ui.MouseUp(md, L, 0, L.bodySlot[1].x + 5, L.bodySlot[1].y + 5, 1.1f);
+		auto out = Drain(ui);
+		CHECK(out.size() == 1 && out[0] == "ms_implant install 6");
+		// onto the figure, not a row: the body takes it too
+		ui.MouseDown(md, L, 0, from.x + 10, from.y + 10, 2.0f);
+		ui.MouseMove(md, L, from.x + 30, from.y + 30);
+		ui.MouseUp(md, L, 0, L.bodyFig.x + L.bodyFig.w / 2, L.bodyFig.y + L.bodyFig.h / 2, 2.1f);
+		out = Drain(ui);
+		CHECK(out.size() == 1 && out[0] == "ms_implant install 6");
+		// an installed one dragged onto the body is already in: nothing
+		const IRect inst = L.CellRect(4);
+		ui.MouseDown(md, L, 0, inst.x + 10, inst.y + 10, 3.0f);
+		ui.MouseMove(md, L, inst.x + 30, inst.y + 30);
+		ui.MouseUp(md, L, 0, L.bodySlot[0].x + 5, L.bodySlot[0].y + 5, 3.1f);
+		CHECK(Drain(ui).empty());
+		// the operating system's implant dragged out onto the grid
+		const IRect os = L.bodySlot[0];
+		ui.MouseDown(md, L, 0, os.x + 5, os.y + 5, 4.0f);
+		CHECK(ui.selected == 4 && ui.pressSlot == 0); // its cell selected: the panel says what it is
+		ui.MouseMove(md, L, os.x + 30, os.y + 20);
+		CHECK(ui.dragging && ui.dragSlot == 0);
+		ui.MouseUp(md, L, 0, L.CellRect(10).x + 5, L.CellRect(10).y + 5, 4.1f);
+		out = Drain(ui);
+		CHECK(out.size() == 1 && out[0] == "ms_implant remove 0");
+		CHECK(ui.dragSlot == -1 && ui.pressSlot == -1 && !ui.dragging);
+		// dragged out to nowhere: given up, never dropped
+		ui.MouseDown(md, L, 0, os.x + 5, os.y + 5, 5.0f);
+		ui.MouseMove(md, L, os.x + 30, os.y + 20);
+		ui.MouseUp(md, L, 0, 2, 2, 5.1f);
+		CHECK(Drain(ui).empty());
+		// an empty slot cannot be dragged
+		const IRect legs = L.bodySlot[3];
+		ui.MouseDown(md, L, 0, legs.x + 5, legs.y + 5, 6.0f);
+		ui.MouseMove(md, L, legs.x + 40, legs.y + 20);
+		CHECK(!ui.dragging);
+		ui.MouseUp(md, L, 0, L.grid.x + 5, L.grid.y + 5, 6.1f);
+		CHECK(Drain(ui).empty());
+		// the right click: REMOVE
+		const IRect sk = L.bodySlot[6];
+		ui.MouseDown(md, L, 1, sk.x + 5, sk.y + 5, 7.0f);
+		CHECK(ui.popup == POP_CONTEXT && ui.popupSlot == 6 && ui.popupCount == 1 && ui.popupItems[0] == MI_REMOVE);
+		ui.MouseDown(md, L, 0, ui.popupRect.x + 10, ui.popupRect.y + 10, 7.2f);
+		out = Drain(ui);
+		CHECK(out.size() == 1 && out[0] == "ms_implant remove 6");
+		CHECK(ui.popup == POP_NONE && ui.popupSlot == -1);
+		// on an empty slot: no menu
+		ui.MouseDown(md, L, 1, legs.x + 5, legs.y + 5, 8.0f);
+		CHECK(ui.popup == POP_NONE);
+		// a right click on a cell still opens the cell's menu, which knows nothing of slots
+		ui.MouseDown(md, L, 1, from.x + 5, from.y + 5, 9.0f);
+		CHECK(ui.popup == POP_CONTEXT && ui.popupSlot == -1 && ui.popupCell == 6);
+	}
+	// no doctor: the column says what is in it and does nothing else
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 0);
+		const InvLayout L = BuildLayout(md, 1920, 1080, 19, 0);
+		Ui ui;
+		const IRect from = L.CellRect(6);
+		ui.MouseDown(md, L, 0, from.x + 10, from.y + 10, 1.0f);
+		ui.MouseMove(md, L, from.x + 30, from.y + 30);
+		ui.MouseUp(md, L, 0, L.bodySlot[1].x + 5, L.bodySlot[1].y + 5, 1.1f);
+		CHECK(Drain(ui).empty()); // not dropped either: the body is in the window
+		const IRect os = L.bodySlot[0];
+		ui.MouseDown(md, L, 0, os.x + 5, os.y + 5, 2.0f);
+		CHECK(ui.selected == 4);
+		ui.MouseMove(md, L, os.x + 30, os.y + 20);
+		CHECK(!ui.dragging);
+		ui.MouseUp(md, L, 0, L.grid.x + 5, L.grid.y + 5, 2.1f);
+		CHECK(Drain(ui).empty());
+		ui.MouseDown(md, L, 1, os.x + 5, os.y + 5, 3.0f);
+		CHECK(ui.popup == POP_NONE);
+		// a stale menu from install mode does nothing once the doctor is gone
+		PM doc_p(new Model); Model& doc = *doc_p; Implanted(doc, 1);
+		ui.MouseDown(doc, L, 1, os.x + 5, os.y + 5, 4.0f);
+		CHECK(ui.popup == POP_CONTEXT && ui.popupSlot == 0);
+		ui.MouseDown(md, L, 0, ui.popupRect.x + 10, ui.popupRect.y + 10, 4.2f);
+		CHECK(Drain(ui).empty() && ui.popup == POP_NONE);
+	}
+}
+
+static void TestMsImplantsDrawing()
+{
+	// install mode, the operating system's slot under the cursor
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 1);
+		Ui ui;
+		const InvLayout L = BuildLayout(md, 1920, 1080, 19, 0);
+		ui.MouseMove(md, L, L.bodySlot[0].x + 5, L.bodySlot[0].y + 5);
+		CHECK(ui.hoverSlot == 0);
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.Has("IMPLANTS") && cv.Has("CAPACITY 6 / 11") && cv.Has("DRAG AN IMPLANT HERE"));
+		CHECK(cv.Has("OPERATING SYSTEM") && cv.Has("SKELETON") && cv.Has("OPTICS") && cv.Has("EMPTY"));
+		CHECK(cv.Has("Sandevistan") && cv.Has("Subdermal Plating"));
+		CHECK(!cv.Has("A DOCTOR INSTALLS IMPLANTS"));
+		// the installed tiles' marker, beside the picture: the word or its letter
+		bool mark = false;
+		for (const std::string& t : cv.texts)
+			if (t == "I" || t == "INSTALLED")
+				mark = true;
+		CHECK(mark);
+	}
+	// no doctor, and more installed than the capacity (a cvar change): the line says who installs, the capacity in the warning's colour
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 0);
+		Msg i = ImplantsMsg(0, 4, 6, {{4, SANDY}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {5, PLATING}});
+		md.OnMs(i.data(), i.size(), 1.0f);
+		Ui ui;
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.Has("A DOCTOR INSTALLS IMPLANTS") && cv.Has("CAPACITY 6 / 4"));
+		CHECK(!cv.Has("DRAG AN IMPLANT") && !cv.Has("DRAG ONE"));
+	}
+	// a small screen: the words that fit
+	{
+		PM md_p(new Model); Model& md = *md_p; Implanted(md, 0);
+		Ui ui;
+		MsCanvas cv(640, 480);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.Has("6 / 11") && cv.Has("NERVES") && !cv.Has("NERVOUS SYSTEM") && cv.Has("SEE A DOCTOR"));
+	}
+	// Apollo RP's window: none of it
+	{
+		PM md_p(new Model); Model& md = *md_p; SetStocked(md);
+		Ui ui;
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(!cv.Has("IMPLANTS") && !cv.Has("CAPACITY") && !cv.Has("DOCTOR"));
+	}
 }
 
 static void TestMsDrawing()
@@ -3088,6 +3404,10 @@ int main()
 	TestMsAttach();
 	TestIconStar();
 	TestMsBags();
+	TestMsImplantsWire();
+	TestMsImplantsLayout();
+	TestMsImplantsClicks();
+	TestMsImplantsDrawing();
 	TestMsDrawing();
 	TestAttachByte();
 	TestAttachLayout();

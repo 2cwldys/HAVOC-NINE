@@ -102,9 +102,10 @@ static const TSWeapon* WeaponInfo(int id)
 
 // Per-weapon ammo caliber (weapon_info byte +0x08), read from the live weapon table. 0 = melee/no
 // ammo. reference/MENUS.md. Indexed by tsweapon_t id.
-static const signed char s_weaponCaliber[43] = {
+static const signed char s_weaponCaliber[45] = {
 	/*0*/ 0, 1, 1, 1, 3, 4, 1, 1, 1, 2, 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
-	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13, 16};
+	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13, 16,
+	/*43*/ 1, 7}; // the smart pistol (9 mm) and the smart SMG (5.7 mm): not in s_weapons or s_roster, so never on the menu
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 

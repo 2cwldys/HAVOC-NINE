@@ -221,12 +221,12 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 123, all registered in code, none by this content:
+  what using it does. There are 125, all registered in code, none by this content:
     9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
-    50    ARP_TS (34 guns, three of them H9's own, and 16 ammunition kinds)
+    52    ARP_TS (36 guns, five of them H9's own, and 16 ammunition kinds)
     3     ARP_H9Ships (ship fuel, the smuggler's transponder and ship scrap, while arp_h9_ships is 1)
     1     ARP_Inventory (the Repair Kit, while arp_h9_gear is 1)
     1     ARP_Siege (the Writ of Cassus Belli, while arp_h9_siege_writ is 1)

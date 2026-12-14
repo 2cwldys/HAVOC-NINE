@@ -5030,7 +5030,7 @@ bool CScript::ScriptCmd_RepeatDelay(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstr
 	if (Params.size() >= 1)
 	{
 		Event.fRepeatDelay = atof(Params[0]);
-		Event.fNextExecutionTime = gpGlobals->time + Event.fRepeatDelay;
+		Event.fNextExecutionTime = gpGlobals->time + Event.fRepeatDelay / TimerRate(); // msscript: slower on a slowed entity
 	}
 	else
 		ERROR_MISSING_PARMS;

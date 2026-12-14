@@ -1,0 +1,21 @@
+// HAVOC 9 adventure: the Reflex Tuner, a passive implant of the nervous system. An implant item (docs: msscript/design/implants.md, section 8, "The item"). msscript reads this
+// script (src/character/inventory.cpp), it does not run it. A passive with a trigger: the plugin (src/plugin/sandevistan.cpp,
+// MSKerenzikov_Passive) starts a short slow of what you see when a hit leaves you under a quarter of your health. IMPLANT_DURATION
+// is how long it slows, IMPLANT_COOLDOWN how long it rests, IMPLANT_LOAD the neural load a trigger adds (percent of the bar)
+const IMPLANT_SLOT nervous
+const IMPLANT_COST 3
+const IMPLANT_ACTIVE 0
+const IMPLANT_EFFECT reflextuner
+const IMPLANT_LOAD 12
+const IMPLANT_COOLDOWN 30
+const IMPLANT_DURATION 1
+// A placeholder ground model shared by every implant, the bypass tool's, until the Blender models exist
+const MODEL_WORLD msscript/w_bypass.mdl
+const MODEL_BODY_OFS 0
+// Rolled like gear: a better copy slows for longer and loads the mind less
+const ROLL_STATS duration;load
+
+{ game_spawn
+   name a|Reflex Tuner
+   desc Fine-tuned reflexes. A hit that leaves you under a quarter of your health slows what you see for a second, and you keep your own speed. It rests half a minute and adds neural load.
+}

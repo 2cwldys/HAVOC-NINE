@@ -30,7 +30,7 @@ const mstier_t g_MSTiers[MSTIERS] = {
 #define MSROLL_SCALE_PER_POINT (1.0f / 360.0f)
 #define MSROLL_VERSION 1
 // A monster a player kills drops a rolled piece of gear this often, in percent, one of these, by weight (the adventure's
-// guns, Classic's leather armour and three melee weapons). On an adventure map (adv_) a kill drops none: gear comes from
+// guns, Classic's leather armour, three melee weapons and the implants). On an adventure map (adv_) a kill drops none: gear comes from
 // the strike's bosses (MSRoll_PickDropKind, by these weights) and its end chest (pickups.cpp, strike.cpp); the chance
 // is for the other modes' kills
 #define MSROLL_DROP_CHANCE 12
@@ -40,8 +40,10 @@ struct msdrop_t
 	int Weight;
 };
 static const msdrop_t s_Drops[] = {
-	{"gun_beretta", 3}, {"gun_ak47", 2}, {"gun_m3", 2}, {"gun_laserrifle", 1}, {"gun_m60", 1},
-	{"armor_leather", 3}, {"swords_shortsword", 1}, {"smallarms_knife", 1}, {"blunt_club", 1},
+	{"gun_beretta", 6}, {"gun_ak47", 4}, {"gun_m3", 4}, {"gun_laserrifle", 2}, {"gun_m60", 2},
+	{"armor_leather", 6}, {"swords_shortsword", 2}, {"smallarms_knife", 2}, {"blunt_club", 2},
+	// the implants (msscript/design/implants.md): one drop in seven or so
+	{"implant_sandevistan", 1}, {"implant_scanner", 1}, {"implant_plating", 1}, {"implant_kerenzikov", 1}, {"implant_reflextuner", 1}, {"implant_smartlink", 1},
 };
 #define MSROLL_DROPS (int)(sizeof(s_Drops) / sizeof(s_Drops[0]))
 
@@ -62,7 +64,7 @@ static const msperkinfo_t s_Perks[MSPERKS] = {
 	{"bulwark", "Bulwark", "-10% damage taken"},
 	{"fortune", "Fortune", "+50% credits from kills"},
 };
-static const char *s_StatIds[MSRSTATS] = {"", "damage", "protection", "regen"};
+static const char *s_StatIds[MSRSTATS] = {"", "damage", "protection", "regen", "duration", "load", "shield", "lock", "bend"};
 
 const char *MSPerk_Name(int Perk) { return Perk > 0 && Perk < MSPERKS ? s_Perks[Perk].Name : ""; }
 const char *MSPerk_Id(int Perk) { return Perk > 0 && Perk < MSPERKS ? s_Perks[Perk].Id : ""; }
@@ -144,7 +146,7 @@ void MSRoll_ReadKind(msitemkind_t *pKind, const char *pszStats, const char *pszP
 	pKind->RollPerks = 0;
 	pKind->RollExotic = MSPerk_ById(pszExotic);
 	pKind->RollBase = max(0, Base);
-	pKind->Rollable = (pKind->Type == MSITEM_WEAPON || pKind->Type == MSITEM_ARMOR) && pKind->Stack <= 1 && stricmp(pszStats, "none");
+	pKind->Rollable = (pKind->Type == MSITEM_WEAPON || pKind->Type == MSITEM_ARMOR || pKind->Type == MSITEM_IMPLANT) && pKind->Stack <= 1 && stricmp(pszStats, "none");
 	if (!pKind->Rollable)
 		return;
 	msstringlist Stats, Perks;
@@ -152,6 +154,25 @@ void MSRoll_ReadKind(msitemkind_t *pKind, const char *pszStats, const char *pszP
 	Words(pszPerks, Perks);
 	bool Gun = pKind->TSWeapon > 0;
 	bool Fed = Gun && pKind->Ammo.len() && MSItem_Slot(pKind) != MSSLOT_PRIMARY; // as equip.cpp's Fed
+	if (pKind->Type == MSITEM_IMPLANT)
+	{
+		// an implant: its tier lowers its cost (implants.h); an active's roll may lengthen its effect and lighten its load.
+		// No perk of the guns' and armour's applies to it, so it rolls none unless its script names some
+		if (!Stats.size() && pKind->ImplantActive)
+		{
+			if (pKind->ImplantDuration > 0)
+				Stats.add("duration");
+			if (pKind->ImplantLoad > 0)
+				Stats.add("load");
+		}
+		for (int i = 0, n = 0; i < Stats.size() && n < 3; i++)
+			if (int s = StatById(Stats[i]))
+				pKind->RollStat[n++] = s;
+		for (int i = 0; i < Perks.size() && pKind->RollPerks < 16; i++)
+			if (int p = MSPerk_ById(Perks[i]))
+				pKind->RollPerk[pKind->RollPerks++] = p;
+		return;
+	}
 	if (!Stats.size())
 	{
 		if (pKind->Type == MSITEM_WEAPON)
@@ -312,6 +333,14 @@ msstring MSRoll_Desc(const msitemkind_t *pKind, unsigned Roll)
 		}
 		else if (Stat == MSRSTAT_REGEN)
 			Desc += UTIL_VarArgs(" Regen %.1f/s.", v);
+		else if (Stat == MSRSTAT_LOAD)
+			Desc += UTIL_VarArgs(" %.0f%% less neural load.", v * 100);
+		else if (Stat == MSRSTAT_DURATION)
+			Desc += UTIL_VarArgs(" Lasts %.0f%% longer.", v * 100);
+		else if (Stat == MSRSTAT_LOCK)
+			Desc += UTIL_VarArgs(" Locks build %.0f%% quicker.", v * 200);
+		else if (Stat == MSRSTAT_BEND)
+			Desc += UTIL_VarArgs(" Bent shots keep %.0f%% more damage.", v * 150);
 		else if (Stat)
 			Desc += UTIL_VarArgs(" +%.0f%% %s.", v * 100, s_StatIds[Stat]);
 	}

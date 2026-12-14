@@ -1964,6 +1964,12 @@
 	]
 	uses(string) : "Uses" : "player" : "player: once for each character; or a number of uses in all"
 ]
+@PointClass size(-16 -16 -36, 16 16 36) color(120 200 255) base(Targetname, Angles) studio("models/player/ins_medic/ins_medic.mdl") = info_ms_doctor : "Adventure field doctor (msscript): an NPC standing here that opens the implant install mode for a player who uses it. Not attacked by monsters. A map built before it can list it in maps/<map>_doctors.txt instead"
+[
+	model(string) : "Model" : "player/ins_medic/ins_medic.mdl" : "A player model under models/ (default the Insurgent medic)"
+	title(string) : "Name shown" : "Field doctor" : "The name when a player looks at it"
+	fee(integer) : "Fee (credits)" : 0 : "Credits taken each time the install mode is opened; 0 is free"
+]
 // Ships (docs\ARP_SHIPS.txt, docs\SPACEDOCK_MEASUREMENTS.txt). What has no class of its own:
 //   in the BSP that info_h9_subbsp places: the key h9_when on any entity: docked (only while the ship stands in a bay), sealed (in
 //   flight, or placed outside a bay), flight (in flight only). A name that begins with @ is one of the host map's

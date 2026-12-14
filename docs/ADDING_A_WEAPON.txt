@@ -1,8 +1,8 @@
 ADDING A WEAPON -- the one process for every weapon H9 adds to The Specialists
 =============================================================================
 
-H9's weapons so far: the PPSh-41 (39), the laser rifle (40), the Mech's rocket launcher (41) and the red laser MG42
-(42). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
+H9's weapons so far: the PPSh-41 (39), the laser rifle (40), the Mech's rocket launcher (41), the red laser MG42
+(42), the smart pistol (43) and the smart SMG (44). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
 with the files and the names in each, and the traps the MG42 found. The folders of the last two (laserrifle\,
 mg42\, each with a README and build\ scripts) are the worked examples.
 
@@ -120,6 +120,23 @@ mg42\, each with a README and build\ scripts) are the worked examples.
       python reTS\cl_dll\tests\check_arpicons.py
   Docs: docs\ARP_CONTENT.txt, ARP_H9_ADDITIONS.txt, APOLLO_RP.txt, ARP_INVENTORY_WINDOW.txt (the item counts too),
   ARP_ITEMS.txt by tools\gen_items.py --doc.
+  The smart guns' shops (npcs.ini, both copies): the Black Market sells them as Prohibited (Smart_Pistol 4500, Smart_SMG 10500,
+      bought back at 1800 and 4200), the two gunshops sell them with a licence (addgun, restricted: 1800 and 4200), and the two
+      ammunition counters sell the adventure gear (gun_smartpistol#0 1800, gun_smartsmg#0 4200).
+  Sounds by arithmetic: export-weapons\smartpistol\build\make_sounds.py (and smartsmg's; lock beep: make_lock_beep.py).
+  ARP_H9Guns.sma     g_WorldModel (the model the game throws each id as)
+
+
+7b. MSSCRIPT (the adventure, msscript\)
+---------------------------------------
+
+  src\plugin\equip.cpp   TSW_COUNT, s_Caliber (its caliber), s_GearItem (the gear script Apollo RP's item of that id becomes
+                         on an adventure), s_ViewModel (its v_ model, the name after models/), MSEquip_Builtin if it has a
+                         built-in attachment
+  src\plugin\ammo.cpp    s_Weapons (id, name, caliber, clip, ammo class) and AMMO_TSW_MAX
+  scripts\items\gun_<name>.script   TS_WEAPON <id>, GUN_CLASS, GUN_ELEMENT, MODEL_WORLD, ROLL_EXOTIC (gun_ak47.script says
+                         what each is); and its name in tools\package.mjs's ITEMS
+  Then node build.mjs plugin and the harness tests (msscript\README). The checker knows equip.cpp's tables and the two counts.
 
 
 8. THE ASSETS

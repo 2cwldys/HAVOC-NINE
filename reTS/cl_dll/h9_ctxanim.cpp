@@ -48,6 +48,8 @@ to raise (a gun or a claw for a forearm, h9_ctxanim_pose.h) is left alone too, a
 #include "h9_ctxanim.h"
 #include "h9_ctxanim_table.h"
 #include "h9_quickthrow.h" // H9QuickThrow_ArmUp: the key J's grenade in my own view
+#include "h9_implantpose.h" // H9ImplantPose_Want: the left hand's gesture when an implant is used
+#include "h9_implantpose_table.h" // its rows, above the network's kinds
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,6 +74,12 @@ const float QUIET = 1.5f;
 const int kLights = 8;           // players whose glow lights their model, and how near they are
 const float LIGHT_NEAR = 700.0f;
 const char* const kGlowSprite = "sprites/h9_ctxglow.spr";
+
+// a row of the table, or an implant gesture's (h9_implantpose_table.h, kinds above the network's 15)
+const Kind& KindOf(int kind)
+{
+	return h9ip::IsKind(kind) ? h9ip::kRows[h9ip::GestureOf(kind)].kind : kKinds[kind];
+}
 
 struct Hand
 {
@@ -231,7 +239,7 @@ bool Step(Hand& h, int want, float dt)
 	}
 	if (h.kind == H9CA_NONE)
 		return false;
-	const Kind& k = kKinds[h.kind];
+	const Kind& k = KindOf(h.kind);
 	h.p += h.up ? dt / k.up : -dt / k.down;
 	if (h.p >= 1.0f)
 		h.p = 1.0f;
@@ -257,6 +265,18 @@ void Mine(int me, float now, float dt)
 		return;
 	}
 	if (h.kind == H9CA_THROW)
+	{
+		Step(h, H9CA_NONE, dt);
+		return;
+	}
+	// an implant used: my left hand makes its gesture (h9_implantpose.cpp), on every map, nothing told to the server
+	const int gesture = H9ImplantPose_Want(me);
+	if (gesture != H9CA_NONE && HasHand(me))
+	{
+		Step(h, gesture, dt);
+		return;
+	}
+	if (h9ip::IsKind(h.kind))
 	{
 		Step(h, H9CA_NONE, dt);
 		return;
@@ -309,7 +329,7 @@ void Mine(int me, float now, float dt)
 	// a hand that a shot or a hit takes down and lets up again is silent: the sounds are the window's
 	const bool wanted = s_wanted || started != H9CA_NONE;
 	if (turned && On(s_cvWrist) && (h.up ? !s_sounded : !wanted))
-		Play(me, kKinds[kind], h.up, true);
+		Play(me, KindOf(kind), h.up, true);
 	s_sounded = wanted && (s_sounded || h.up);
 }
 
@@ -324,13 +344,20 @@ void Others(int me, float now, float dt)
 			continue;
 		Hand& h = s_hand[i];
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(i);
-		const bool seen = on && ent != nullptr && local != nullptr && ent->player && ent->curstate.messagenum >= local->curstate.messagenum;
+		const int gesture = H9ImplantPose_Want(i); // an implant's gesture (his Sandevistan): on any map, whatever h9_anim says
+		const bool seen = (on || gesture != H9CA_NONE || h9ip::IsKind(h.kind)) && ent != nullptr && local != nullptr && ent->player && ent->curstate.messagenum >= local->curstate.messagenum;
 		if (!seen)
 		{
 			h.seen = false;
 			h.kind = H9CA_NONE;
 			h.up = false;
 			h.p = 0.0f;
+			continue;
+		}
+		if (gesture != H9CA_NONE || h9ip::IsKind(h.kind))
+		{
+			h.seen = true;
+			Step(h, gesture != H9CA_NONE && HasHand(i) ? gesture : (int)H9CA_NONE, dt);
 			continue;
 		}
 		const entity_state_t* st = IEngineStudio.GetPlayerState(i - 1);
@@ -349,7 +376,7 @@ void Others(int me, float now, float dt)
 		if (Step(h, want, dt) && On(s_cvGestures) && (now - h.sound >= QUIET || now < h.sound))
 		{
 			h.sound = now;
-			Play(i, kKinds[kind], h.up, false);
+			Play(i, KindOf(kind), h.up, false);
 		}
 	}
 }
@@ -445,6 +472,7 @@ void H9CtxAnim_Init()
 {
 	s_cvWrist = CVAR_CREATE("cl_h9_wrist", "1", FCVAR_ARCHIVE); // H9: my left wrist comes up with its light while an Apollo RP window or menu is open (0: only the others see it)
 	s_cvGestures = gEngfuncs.pfnGetCvarPointer("cl_h9_gestures");
+	H9ImplantPose_Init(); // cl_h9_implantpose, its test command and MSImp's listeners (h9_implantpose.cpp)
 }
 
 void H9CtxAnim_VidInit()
@@ -461,6 +489,7 @@ void H9CtxAnim_VidInit()
 	s_sent = -1;
 	s_key = 0;
 	s_sounded = false;
+	H9ImplantPose_VidInit();
 }
 
 void H9CtxAnim_Frame()
@@ -485,7 +514,7 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	if (me == 0 || studiohdr == nullptr || g_iUser1 != 0)
 		return;
 	const Hand& h = s_hand[me];
-	if (h.kind != H9CA_THROW && !On(s_cvWrist)) // the throw's own switch is cl_h9_quickthrow_view (h9_quickthrow.cpp)
+	if (h.kind != H9CA_THROW && !h9ip::IsKind(h.kind) && !On(s_cvWrist)) // the throw's own switch is cl_h9_quickthrow_view (h9_quickthrow.cpp), a gesture's cl_h9_implantpose
 		return;
 	if (h.kind == H9CA_NONE || h.p <= 0.0f)
 		return;
@@ -502,9 +531,11 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	const Vec o = V(model[0][3], model[1][3], model[2][3]);
 	for (int i = 0; i < arm.n; i++)
 		Set(bones[i], inv * Rot(bones[i]), inv * (Org(bones[i]) - o));
-	const Kind& k = kKinds[h.kind];
+	const Kind& k = KindOf(h.kind);
 	Vec glow;
 	const bool shows = arm.Apply(k.view, h.p, bones, glow);
+	if (shows && h9ip::IsKind(h.kind))
+		h9ip::View(arm, h9ip::GestureOf(h.kind), bones); // each finger its own
 	for (int i = 0; i < arm.n; i++)
 	{
 		Set(bones[i], m * Rot(bones[i]), m * Org(bones[i]) + o);
@@ -527,7 +558,7 @@ void H9CtxAnim_ViewGlow()
 {
 	const int me = Local();
 	if (me != 0 && s_viewUp && s_hand[me].kind != H9CA_NONE)
-		Sprite(kKinds[s_hand[me].kind], s_viewAt, kKinds[s_hand[me].kind].viewGlow, 0.7f * s_viewStrength);
+		Sprite(KindOf(s_hand[me].kind), s_viewAt, KindOf(s_hand[me].kind).viewGlow, 0.7f * s_viewStrength);
 }
 
 void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], float yaw)
@@ -539,11 +570,13 @@ void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4],
 	if (h.kind == H9CA_NONE || h.kind == H9CA_THROW || h.p <= 0.0f || H9Gestures_On(entindex))
 		return; // the throw is my view's alone: my model throws as TS throws (the server's TSA_GRENADE)
 	const PlayerArm& arm = s_playerArms.Get(studiohdr);
-	const Kind& k = kKinds[h.kind];
+	const Kind& k = KindOf(h.kind);
 	const float q = Ease(h.p);
 	Vec glow;
 	if (!arm.Apply(k.player, q, yaw, bones, glow))
 		return;
+	if (h9ip::IsKind(h.kind))
+		h9ip::Player(arm, h9ip::GestureOf(h.kind), q, bones); // the forearm turned, each finger its own
 	if (light != nullptr && light != bones)
 		for (int i = 0; i < arm.n; i++)
 			if (arm.subUpper[i] != 0 || arm.subHead[i] != 0)
@@ -567,7 +600,7 @@ void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4],
 
 void H9CtxAnim_FistBegin(void* studiohdr)
 {
-	if (s_fistArm != nullptr && !s_fistArm->FistBegin((unsigned char*)studiohdr, kKinds[s_fistKind].player, s_fistQ))
+	if (s_fistArm != nullptr && !s_fistArm->FistBegin((unsigned char*)studiohdr, KindOf(s_fistKind).player, s_fistQ))
 		s_fistArm = nullptr;
 }
 
@@ -587,7 +620,7 @@ void H9CtxAnim_DrawGlows()
 		const Glow& g = s_glow[i];
 		if (g.frame != s_frame || g.strength <= 0.0f || s_hand[i].kind == H9CA_NONE)
 			continue;
-		const Kind& k = kKinds[s_hand[i].kind];
+		const Kind& k = KindOf(s_hand[i].kind);
 		Sprite(k, g.at, g.size, g.strength);
 		if (lights < kLights && local != nullptr && Len(V(g.at) - V((float*)local->origin)) < LIGHT_NEAR)
 		{
@@ -607,7 +640,7 @@ void H9CtxAnim_DrawBeam()
 	const int me = Local();
 	int id;
 	h9win::Box win;
-	if (me == 0 || !s_viewUp || 0 != CL_IsThirdPerson() || !kKinds[s_hand[me].kind].beam || !H9Win_Lit(id, win))
+	if (me == 0 || !s_viewUp || 0 != CL_IsThirdPerson() || !KindOf(s_hand[me].kind).beam || !H9Win_Lit(id, win))
 	{
 		follow.Out();
 		return;
@@ -620,6 +653,6 @@ void H9CtxAnim_DrawBeam()
 	if (sy > ScreenHeight + 200)
 		return;
 	int r, g, b;
-	Colour(kKinds[s_hand[me].kind], r, g, b);
+	Colour(KindOf(s_hand[me].kind), r, g, b);
 	h9win::Beam(sx, sy, win, ScreenWidth / 9, s_viewStrength, [&](int x, int y, int w, int h, int a) { FillRGBA(x, y, w, h, r, g, b, a); });
 }

@@ -1,0 +1,14 @@
+// HAVOC 9 adventure: the smart pistol, held as H9's own weapon 43 (the Glock-18's row; design/smartweapons.md): what Apollo RP's
+// item of that weapon becomes when it is used (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what
+// each constant is. With the Smart Link implant its shots that would miss bend to a locked monster
+const TS_WEAPON 43
+const GUN_CLASS sidearm
+const GUN_ELEMENT pierce
+// no GUN_AMMO: a primary-slot gun never runs dry (src/plugin/equip.cpp)
+const MODEL_WORLD h9/w_smartpistol.mdl
+const ROLL_EXOTIC rhythm
+
+{ game_spawn
+   name a|Smart Pistol
+   desc A pistol that steers its rounds to targets a Smart Link has locked. Seventeen rounds.
+}

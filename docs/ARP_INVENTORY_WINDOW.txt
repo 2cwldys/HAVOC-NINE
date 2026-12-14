@@ -243,7 +243,7 @@ name the server sent), the names under the pictures (every name the game ships w
 line centred), the reading of the picture list (IconList in
 h9_arpinv_icons.h: comments, CRLF, a name too long, a list too long, a frame the sheet does not have; and the shipped sprites\h9_arpicons.txt against the shipped sheet), and
 a check of the source that CHud::VidInit calls H9ArpInv_VidInit and that this reads the pictures.
-Build and run: cl /std:c++17 /EHsc /I.. test_arpinv.cpp. The checks of the pictures and of the names read H9XASH\ts\sprites\h9_arpicons.txt and .spr and H9XASH\valve\gfx.wad
+Build and run: cl /std:c++17 /EHsc /I.. test_arpinv.cpp /link /STACK:16000000 (with the default 1 MB stack the run ends in a stack overflow). The checks of the pictures and of the names read H9XASH\ts\sprites\h9_arpicons.txt and .spr and H9XASH\valve\gfx.wad
 (the game's own font, its lump CREDITSFONT) and print SKIP when they are not beside the tests.
 reTS\cl_dll\tests\render_arpinv.cpp and tools\render_arpinv.py draw the windows for twenty-seven situations (15 to 23 are the search: four screens, the menu,
 the TAKE box, a drag, nothing on him, a long grid over capacity; 29 to 32 are the owner's 1920 x 1080 screen, an 800 x 600 one and an exchange, measured and cut with the game's own

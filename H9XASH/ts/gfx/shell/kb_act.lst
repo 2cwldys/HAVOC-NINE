@@ -60,6 +60,8 @@
 "ms_ability grenade"		"Quick throw grenade (every map)"
 "ms_ability class"		"Class ability"
 "ms_ability super"		"Super"
+"ms_implant use 1"		"Implant 1"
+"ms_implant use 2"		"Implant 2"
 "ts_character"			"Character screen"
 "ts_stats"			"Character sheet (skills)"
 "objective"			"Show the objectives"

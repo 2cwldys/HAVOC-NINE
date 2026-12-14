@@ -1,5 +1,5 @@
 {
-  "about": "The items msscript's sheet (sprites/ms_icons.spr) has a picture of, in frame order. make_icons.mjs reads each item's script for its name and its world model (MODEL_WORLD, MODEL_BODY_OFS, as src/character/inventory.cpp reads them), and src/plugin/itemmodels.cpp's table for HAVOC 9's own name and ground model of a Classic item (both win: the window names the picture by the kind's name). ground names a ground model by hand (under models/). The ground model is drawn from groundView, else yaw 30 pitch 15, for a thing that stands. model and body override the script. lie diagonal lays a long thing from the lower left to the upper right (flip: the other end up; roll and lean turn it); without lie the thing is seen as it stands, from view's yaw and pitch.",
+  "about": "The items msscript's sheet (sprites/ms_icons.spr) has a picture of, in frame order. make_icons.mjs reads each item's script for its name and its world model (MODEL_WORLD, MODEL_BODY_OFS, as src/character/inventory.cpp reads them), and src/plugin/itemmodels.cpp's table for HAVOC 9's own name and ground model of a Classic item (both win: the window names the picture by the kind's name). ground names a ground model by hand (under models/). The ground model is drawn from groundView, else yaw 30 pitch 15, for a thing that stands. model and body override the script. shape draws a picture by hand (shapes.mjs: chip, eye, plate) for an item with no model of its own yet. lie diagonal lays a long thing from the lower left to the upper right (flip: the other end up; roll and lean turn it); without lie the thing is seen as it stands, from view's yaw and pitch.",
   "items": [
     { "script": "swords_shortsword", "lie": "diagonal" },
     { "script": "smallarms_knife", "lie": "diagonal" },
@@ -24,6 +24,12 @@
     { "script": "item_lockpick", "groundView": { "yaw": 30, "pitch": 35 } },
     { "script": "ammo_primary", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } },
     { "script": "ammo_special", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } },
-    { "script": "ammo_heavy", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } }
+    { "script": "ammo_heavy", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } },
+    { "script": "implant_sandevistan", "shape": "chip" },
+    { "script": "implant_scanner", "shape": "eye" },
+    { "script": "implant_plating", "shape": "plate" },
+    { "script": "implant_kerenzikov", "shape": "nerve" },
+    { "script": "implant_reflextuner", "shape": "tuner" },
+    { "script": "implant_smartlink", "shape": "link" }
   ]
 }

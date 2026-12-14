@@ -95,56 +95,58 @@ Steel Axe|91
 PPSh-41|92
 Laser Rifle|93
 Red Laser MG42|94
-Cuffs|95
-MSR Uniform|96
-Insurgent Uniform|97
-Smuggler's MSR Uniform|98
-Smuggler's Insurgent Uniform|99
-Ship Deed|100
-Ship Fuel|101
-Ship Scrap|102
-Scrap Metal|103
-Waste Oil|104
-Repair Kit|105
-Smuggler's Transponder|106
-Empty Can|107
-Broken Bottle|108
-Old Newspaper|109
-Dirty Rag|110
-Rotten Food|111
-Dead Battery|112
-Writ of Cassus Belli|113
-Combat Shielding (Yellow)|114
-Combat Shielding (Green)|115
-Combat Shielding (Blue)|116
-Cloaking Device|117
-Water Bottle|118
-7.62x25mm Ammo|119
-Plasma Cells Ammo|120
-Red Energy Cells Ammo|121
-Electronic Lockpick|122
-Cloning Insurance|123
-Space Suit|124
-Oxygen Tank|125
-Beretta 92F|126
-Bypass Tool|127
-Can of Beer|128
-Canteen of Rotgut|129
-Combat Machete|130
-Field Medkit|131
-Heavy Ammo|132
-Light Plate Carrier|133
-Mech Rocket|134
-Primary Ammo|135
-Ration Bar|136
-Shock Baton|137
-Special Ammo|138
-Stim Injector|139
-Thermal Shield Cell|140
-Trauma Kit|141
-Mech|142
-Mech (Republic)|143
-Mech (Insurrection)|144
+Smart Pistol|95
+Smart SMG|96
+Cuffs|97
+MSR Uniform|98
+Insurgent Uniform|99
+Smuggler's MSR Uniform|100
+Smuggler's Insurgent Uniform|101
+Ship Deed|102
+Ship Fuel|103
+Ship Scrap|104
+Scrap Metal|105
+Waste Oil|106
+Repair Kit|107
+Smuggler's Transponder|108
+Empty Can|109
+Broken Bottle|110
+Old Newspaper|111
+Dirty Rag|112
+Rotten Food|113
+Dead Battery|114
+Writ of Cassus Belli|115
+Combat Shielding (Yellow)|116
+Combat Shielding (Green)|117
+Combat Shielding (Blue)|118
+Cloaking Device|119
+Water Bottle|120
+7.62x25mm Ammo|121
+Plasma Cells Ammo|122
+Red Energy Cells Ammo|123
+Electronic Lockpick|124
+Cloning Insurance|125
+Space Suit|126
+Oxygen Tank|127
+Beretta 92F|128
+Bypass Tool|129
+Can of Beer|130
+Canteen of Rotgut|131
+Combat Machete|132
+Field Medkit|133
+Heavy Ammo|134
+Light Plate Carrier|135
+Mech Rocket|136
+Primary Ammo|137
+Ration Bar|138
+Shock Baton|139
+Special Ammo|140
+Stim Injector|141
+Thermal Shield Cell|142
+Trauma Kit|143
+Mech|144
+Mech (Republic)|145
+Mech (Insurrection)|146
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -155,13 +157,19 @@ RED LASER MG42|94
 Red laser MG42|94
 RedLaserMG42|94
 MG42|94
+SMART PISTOL|95
+Smart pistol|95
+SmartPistol|95
+SMART SMG|96
+Smart smg|96
+SmartSMG|96
 vz. 61 Skorpion|30
 AK47|18
 Barrett M82|1
 M60E3|29
 MP5SD|13
 UMP45|16
-Ship Deed *|100
-Combat Shielding (Yellow) *|114
-Combat Shielding (Green) *|115
-Combat Shielding (Blue) *|116
+Ship Deed *|102
+Combat Shielding (Yellow) *|116
+Combat Shielding (Green) *|117
+Combat Shielding (Blue) *|118

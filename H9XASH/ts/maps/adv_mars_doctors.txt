@@ -1,0 +1,6 @@
+{
+"classname" "info_ms_doctor"
+"origin" "-760 -400 16"
+"angles" "0 0 0"
+"title" "Field doctor"
+}

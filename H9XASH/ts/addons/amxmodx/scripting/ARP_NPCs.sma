@@ -45,9 +45,9 @@ enum SELLING
 	LICENSE
 }
 
-// H9: H9's TSX numbers 0 to 42 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
-// launcher 41 and red laser MG42 42
-#define MAX_WEAPONS 43
+// H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
+// launcher 41, red laser MG42 42, smart pistol 43 and smart SMG 44
+#define MAX_WEAPONS 45
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -93,7 +93,9 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	213,//"ppsh41" (H9: 39, 7.62 x 25mm: three 71-round drums)
 	90,//"laserrifle" (H9: 40, a copy of the M4A1's row)
 	0,//"mechrocket" (H9: 41, sold by no shop)
-	90//"mg42" (H9: 42, a copy of the M60E3's row)
+	90,//"mg42" (H9: 42, a copy of the M60E3's row)
+	210,//"smartpistol" (H9: 43, as the Glock-18)
+	200//"smartsmg" (H9: 44, as the MP7)
 }
 
 // the max possible in any given area is 44 assuming
@@ -107,6 +109,8 @@ new g_RobProfile[50][33]
 // H9: the post a recruiting office (type "recruiter") offers, by its npcs.ini line  hirejob "<job>"
 new g_HireJob[50][33]
 new g_Heal[50] = {-1,...}
+// H9: 1 on a doctor whose npcs.ini block has the line  implants "1": the Cloning Officer, whose menu has the Implants entry
+new g_Implants[50]
 
 new g_Selling[50][50][SELLING]
 new g_NpcNum
@@ -213,6 +217,7 @@ new p_MktEvery
 new p_MktTrade
 new p_MktFixed
 new p_ClonePrice
+new p_ImplantPrice            // H9: arp_h9_implant_price, the fee for opening the Cloning Officer's install mode
 new g_CloneItem               // H9: Cloning Insurance (ARP_Items, arp_h9_cloning); 0: this map has no such item
 new g_PickItem                // H9: the Electronic Lockpick (ARP_H9Lockpick, arp_h9_elockpick); 0: this map has no such item
 // the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
@@ -300,6 +305,8 @@ public plugin_init()
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
 	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
+	// the fee of one visit to the Cloning Officer's Implants entry (charged when his install mode opens, not for each implant); 0: free
+	p_ImplantPrice = register_cvar("arp_h9_implant_price","5000")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
 	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a fifth more or less), at times wearing
@@ -548,6 +555,13 @@ public ARP_Init()
 			parse(Buffer,ConfigsDir,1,g_RobProfile[g_NpcNum],63)
 			remove_quotes(g_RobProfile[g_NpcNum])
 			trim(g_RobProfile[g_NpcNum])
+		}
+		else if(containi(Buffer,"implants") != -1)
+		{
+			// H9: a doctor who installs implants (msscript implants.cpp); none of the words above is in it
+			parse(Buffer,ConfigsDir,1,FileName,63)
+			remove_quotes(FileName)
+			g_Implants[g_NpcNum] = str_to_num(FileName) ? 1 : 0
 		}
 		else if(containi(Buffer,"hirejob") != -1)
 		{
@@ -1053,16 +1067,42 @@ Doctor(id,Ent)
 		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
 		menu_additem(Menu,Command,ItemNum)
 	}
+
+	// H9: the Cloning Officer's install mode (msscript's implants), after the items so that their places in the menu do not move
+	if(g_Implants[Npc] && !g_Front[id])
+	{
+		new Line[64],Price = max(0,get_pcvar_num(p_ImplantPrice))
+		if(Price > 0)
+			format(Line,63,"Implants - $%d",Price)
+		else
+			copy(Line,63,"Implants")
+		menu_additem(Menu,Line,"-2")
+	}
 	
 	arpvgui_menu_display(id,Menu,"arpnpc.doctor","ARP Doctor","DoctorMenuHandle")
 }
 
 public DoctorMenuHandle(id,Menu,Item)	
 {
+	// H9: the Implants entry is the one whose info is -2
+	new Implants
+	if(Item != MENU_EXIT)
+	{
+		new Access,Info[8],Name[2],Callback
+		menu_item_getinfo(Menu,Item,Access,Info,7,Name,1,Callback)
+		Implants = equal(Info,"-2")
+	}
+
 	menu_destroy(Menu)
 	
 	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
+
+	if(Implants)
+	{
+		ImplantsOpen(id)
+		return
+	}
 		
 	//new Item = g_MenuPage[id] * 7 + Key,Cash = ARP_GetUserWallet(id)
 	new Cash = ARP_GetUserWallet(id)
@@ -1130,6 +1170,48 @@ public DoctorMenuHandle(id,Menu,Item)
 	
 	Bought(id,"You have bought 1 %s.",ItemName)
 	npc_tells(id,TELL_SALE)
+}
+
+// H9: the Cloning Officer opens the install mode of msscript's implants (msscript_implant_open; its answer is in msscript_implant_got) and the player's
+// inventory window, where an implant is dragged onto its slot. The fee is for the visit: it is charged when the mode opens and not for each implant, because the
+// installs happen in msscript. A mode that is open already (the player has not walked away) costs nothing more. msscript closes it 160 units from where it opened.
+ImplantsOpen(id)
+{
+	if(!cvar_exists("msscript_implant_got"))
+	{
+		client_print(id,print_chat,"[ARP] The doctor cannot install implants here.")
+		return
+	}
+
+	new Price = max(0,get_pcvar_num(p_ImplantPrice)),Cash = ARP_GetUserWallet(id),Answer[96],Said[96]
+	if(Cash < Price)
+	{
+		client_print(id,print_chat,"[ARP] You don't have enough money for that.")
+		npc_tells(id,TELL_POOR)
+		return
+	}
+
+	set_cvar_string("msscript_implant_got","")
+	server_cmd("msscript_implant_open %d",id)
+	server_exec()
+	get_cvar_string("msscript_implant_got",Answer,95)
+
+	if(Answer[0] == '1')
+	{
+		copy(Said,95,Answer[2])
+		client_print(id,print_chat,"[ARP] %s",Said[0] ? Said : "The doctor cannot install implants now.")
+		return
+	}
+
+	if(Answer[0] == '0' && Price > 0)
+	{
+		ARP_SetUserWallet(id,Cash - Price)
+		Bought(id,"You paid $%d to the doctor.",Price)
+	}
+
+	// the inventory window, with the slots the install mode opened
+	server_cmd("arp_h9_gear_window %d",id)
+	server_exec()
 }
 
 DoctorHeal(id)

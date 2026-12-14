@@ -21,5 +21,9 @@ float MSSlow_Rate(const CBaseEntity *pEnt);
 // Who reads a player's slow motion: the rate he slows others to (0: none), and the rate he is at himself
 typedef void (*slowread_f)(edict_s *pPlayer, float &Others, float &Own);
 void MSSlow_SetReader(slowread_f pfnRead);
+// A slow of others the plugin runs itself for a player (the Sandevistan, plugin/sandevistan.cpp): the monsters he sees and what
+// they throw go to Rate, as with his slow motion, until it is set to 0. Not gated by msscript_slowmonsters
+void MSSlow_SetSource(int Player, float Rate);
+float MSSlow_Source(int Player);
 
 #endif

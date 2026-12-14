@@ -16,6 +16,7 @@
 #include "ts_gamerules.h" // CTSGameRules::m_iSrvRealBullet (the realbullet cache, rules+0x578)
 #include "game.h"         // g_flWeaponCheat (sv_cheats as the map started)
 #include "h9_gore.h"
+#include "h9_smartlink.h" // H9: a smart gun's miss bent to a lock
 
 // @ ShootBulletsPlayer__11CBasePlayerUcG6VectorN22fiii (@0x5f69c, decompile-exact) — fire cShots
 // pellets with the TS spread/falloff/penetration model. Returns the LAST pellet's spread offsets
@@ -109,13 +110,17 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		{
 			// the TS bullet trace (player absboxes inflated +/-32u)
 			UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
+			// H9: a smart gun's miss is bent to a Smart Link lock (h9_smartlink.cpp, rets_api v12 SetSmartLocks): vecDir and tr
+			// become the bent shot's and its damage a share of the gun's; the rest of the block runs on them as on any hit
+			float flPelletDamage = flDamage;
+			H9Smart_Bend(this, vecSrc, vecDir, tr, flPelletDamage, (float)ai->iMaxTravel);
 			if (tr.flFraction != 1.0f)
 			{
 				CBaseEntity *pEntity = CBaseEntity::Instance(tr.pHit);
 				const float dist = (vecSrc - tr.vecEndPos).Length();
 				const int idx = (ai->iRangeUnit > 0) // truncated (fistp, chop, @0x5fdbb)
 					? (int)((dist / (10.0f * (float)ai->iRangeUnit)) * 10.0f) : 0;
-				flDamageAmount = get_range_multipler(idx) * flDamage;
+				flDamageAmount = get_range_multipler(idx) * flPelletDamage;
 				// `damagemult` — CHEAT-GATED global damage multiplier (@0x5fb04)
 				const float dmgMult = CVAR_GET_FLOAT("damagemult");
 				if (dmgMult > 0.0f && g_flWeaponCheat != 0) // @0x5fdf7

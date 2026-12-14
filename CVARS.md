@@ -198,6 +198,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_gibscale` | `0.5` | the size of a burst head's gibs (1: Half-Life's own) | client library |
 | `cl_h9_gore_headgibs` | `8` | the gibs a burst head throws besides its own pieces (8): a skull, bones and meat. | client library |
 | `cl_h9_gore_log` | `0` | each of its messages in the console (0) | client library |
+| `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
+| `cl_h9_implantpose` | `1` | H9: the left hand's gesture when an implant is used, mine and the others' (0 off) | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
@@ -341,6 +343,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
 | `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
+| `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
+| `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
 | `mp_racewarmup` | `10` | Seconds before a race's countdown begins. | server library |
@@ -1668,7 +1672,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 19 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1677,6 +1681,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_cloning_price` | `250000` | What it costs at every salesman who sells it, in credits. |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
+| `arp_h9_implant_price` | `5000` | what a visit to the Cloning Officer costs, in credits (5000). |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |
 | `arp_h9_market_every` | `600` | Seconds between two steps of the drift. |
 | `arp_h9_market_fixed` | `Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking` | An item whose name holds one of these words keeps npcs.ini's price. |
@@ -2049,6 +2054,9 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_gear_got` | (empty) | the answer to the msscript_gear commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/gearshare.cpp` |
 | `msscript_grenades` | `100` | how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never | `msscript/src/plugin/pickups.cpp` |
 | `msscript_hostiles` | `0` | set by msscript, not by hand: how many monsters that fight players are alive | `msscript/src/plugin/botfoes.cpp` |
+| `msscript_implant_anywhere` | `0` | 1, a player installs and removes implants anywhere, with no doctor (for tests). | `msscript/src/plugin/implants.cpp` |
+| `msscript_implant_got` | (empty) | the answer of msscript_implant_open | `msscript/src/plugin/implants.cpp` |
+| `msscript_implant_rp_actives` | `0` | 1, active implants (ms_implant use) work on roleplay maps too. | `msscript/src/plugin/implants.cpp` |
 | `msscript_knockaway` | `2` | the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_knockaway_gap` | `60` | seconds in which a mutant's blow takes a player's weapon once at most | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_leavetime` | `30` | seconds a player stands still before his character is saved and leaves the world; 0: at once | `msscript/src/plugin/charwindow.cpp` |
@@ -2065,6 +2073,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
 | `msscript_patrols_alive` | (empty) | The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read. | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
+| `msscript_sandevistan_players` | `1` | the players the Sandevistan slows, 1 those of another team in a team game and nobody in a free-for-all, 2 every other player, 0 none. | `msscript/src/plugin/sandevistan.cpp` |
 | `msscript_sheen` | `1` | the H9 games are told the grade and wear of the weapon in each player's hands, for its rarity sheen; 0: none | `msscript/src/plugin/sheen.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |

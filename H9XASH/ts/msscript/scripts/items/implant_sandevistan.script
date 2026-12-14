@@ -1,0 +1,22 @@
+// HAVOC 9 adventure: the Chrono Core (the Sandevistan of the design; the file keeps that name as the effect's). An implant item (docs: msscript/design/implants.md, section 8, "The item"). msscript reads this
+// script (src/character/inventory.cpp), it does not run it. IMPLANT_SLOT is the body slot (os, optics, arms, legs,
+// nervous, circulatory or skeleton), IMPLANT_COST the capacity points it takes before its tier, IMPLANT_ACTIVE 1 when it
+// has a key, IMPLANT_EFFECT the effect the plugin runs, IMPLANT_LOAD the neural load a use adds (percent of the bar),
+// IMPLANT_COOLDOWN and IMPLANT_DURATION in seconds
+const IMPLANT_SLOT os
+const IMPLANT_COST 6
+const IMPLANT_ACTIVE 1
+const IMPLANT_EFFECT sandevistan
+const IMPLANT_LOAD 45
+const IMPLANT_COOLDOWN 30
+const IMPLANT_DURATION 4
+// A placeholder ground model shared by every implant, the bypass tool's, until the Blender models exist
+const MODEL_WORLD msscript/w_bypass.mdl
+const MODEL_BODY_OFS 0
+// Rolled like gear: a better copy runs longer and loads the mind less (ids IM1 adds to rolls.h: duration, load)
+const ROLL_STATS duration;load
+
+{ game_spawn
+   name a|Chrono Core
+   desc Slows all you can see to a crawl while you stay quick.
+}

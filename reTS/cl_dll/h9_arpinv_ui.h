@@ -93,8 +93,12 @@ struct InvLayout
 	IRect invite, accept, decline;
 	// each window's "^" left of its X, which rolls it up to its title bar (h9_minimize.h); empty without one
 	IRect roll[3];
+	// the body's column at the left of the inventory window (MSInv IMPLANTS, an adventure with implants; never beside another window): the
+	// outline, a row for each slot (by the server's slot number), the capacity and the line under it
+	bool bodyOn;
+	IRect body, bodyFig, bodySlot[IMP_SLOTS], bodyCap, bodyNote;
 
-	InvLayout() : sw(0), sh(0), trade(false), search(false), cols(8), totalRows(0), visRows(0), firstRow(0), scols(6), stotalRows(0), svisRows(0), sfirstRow(0), smoneyOn(false)
+	InvLayout() : sw(0), sh(0), trade(false), search(false), cols(8), totalRows(0), visRows(0), firstRow(0), scols(6), stotalRows(0), svisRows(0), sfirstRow(0), smoneyOn(false), bodyOn(false)
 	{
 		memset(&m, 0, sizeof(m));
 	}
@@ -120,6 +124,17 @@ struct InvLayout
 		if (idx >= cells || !SCellRect(idx).Has(px, py))
 			return -1;
 		return idx;
+	}
+
+	// The body slot (the server's number) whose row is at a point, -1 for none
+	int SlotAt(int px, int py) const
+	{
+		if (!bodyOn || !body.Has(px, py))
+			return -1;
+		for (int k = 0; k < IMP_SLOTS; k++)
+			if (bodySlot[k].Has(px, py))
+				return k;
+		return -1;
 	}
 
 	IRect CellRect(int idx) const
@@ -167,6 +182,23 @@ inline int GridW(const InvMetrics& m, int cols)
 inline int OfferGridW(const InvMetrics& m)
 {
 	return 4 * m.offerTile + 3 * m.gap;
+}
+
+// The body's column: its rows top to bottom, as the slots lie on a body (head, eyes, nerves, heart, arms, hips, legs); the server's numbers
+// are os 0, optics 1, arms 2, legs 3, nervous 4, circulatory 5, skeleton 6
+inline int BodyRowSlot(int row)
+{
+	static const int order[IMP_SLOTS] = {0, 1, 4, 5, 2, 6, 3};
+	return row >= 0 && row < IMP_SLOTS ? order[row] : -1;
+}
+inline int BodyW(const InvMetrics& m, int sw)
+{
+	return sw < 1000 ? 170 : (m.tile >= 80 ? 260 : 200);
+}
+// The height the column needs at least: the title, a line for each slot, and the capacity and the line under it
+inline int BodyNeedH(const InvMetrics& m)
+{
+	return (m.ch + 8) + IMP_SLOTS * (m.ch + 6) + 2 * (m.ch + 4) + 10;
 }
 
 // How far the player has dragged each window from where BuildLayout puts it: 0 the inventory window, 1 the exchange window, 2 the search window.
@@ -232,7 +264,9 @@ inline void WithParts(InvLayout& L, int which, F f)
 	if (which == 0)
 	{
 		IRect* parts[] = {&L.xBtn, &L.grid, &L.info, &L.status, &L.hint, &L.tidy, &L.scrollUp, &L.scrollDn,
-						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1], &L.roll[0]};
+						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1], &L.roll[0],
+						  &L.body, &L.bodyFig, &L.bodySlot[0], &L.bodySlot[1], &L.bodySlot[2], &L.bodySlot[3], &L.bodySlot[4], &L.bodySlot[5],
+						  &L.bodySlot[6], &L.bodyCap, &L.bodyNote};
 		f(L.win, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
 	else if (which == 1)
@@ -306,6 +340,10 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	// as many columns as fit the screen beside the exchange or the search window, down to four (three beside either)
 	const int twW = m.pad * 2 + OfferGridW(m) * 2 + 44;
 	const int infoW = compact ? 0 : (sw < 800 ? m.infoW - 20 : m.infoW);
+	// the body's column, left of the grid, on an adventure whose server told the implants
+	L.bodyOn = md.ms.imp.told && !compact;
+	const int bodyW = L.bodyOn ? BodyW(m, sw) : 0;
+	const int bodyX = bodyW ? bodyW + m.gap * 2 : 0;
 	int cols = 8;
 	int scols = 6;
 	int invW = 0;
@@ -317,7 +355,7 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	{
 		if (md.slots > c && md.slots % c)
 			continue;
-		const int rest = sw - 8 - (m.pad * 2 + GridW(m, c) + (infoW ? m.gap * 2 + infoW : 0));
+		const int rest = sw - 8 - (m.pad * 2 + bodyX + GridW(m, c) + (infoW ? m.gap * 2 + infoW : 0));
 		if (!L.search)
 		{
 			if (rest >= (L.trade ? 12 + twW : 0))
@@ -345,7 +383,7 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	// else as many columns as fit
 	for (;;)
 	{
-		invW = m.pad * 2 + GridW(m, cols) + (infoW ? m.gap * 2 + infoW : 0);
+		invW = m.pad * 2 + bodyX + GridW(m, cols) + (infoW ? m.gap * 2 + infoW : 0);
 		swW = m.pad * 2 + GridW(m, scols);
 		const int total = invW + (L.trade ? 12 + twW : (L.search ? 12 + swW : 0));
 		if (total <= sw - 8)
@@ -387,7 +425,9 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 
 	const int gridH = L.visRows * (m.tile + m.gap) - m.gap;
 	const int infoNeed = (sh >= 700) ? 250 : 220;
-	const int innerH = (infoW && gridH < infoNeed) ? infoNeed : gridH;
+	int innerH = (infoW && gridH < infoNeed) ? infoNeed : gridH;
+	if (bodyW && innerH < BodyNeedH(m))
+		innerH = BodyNeedH(m);
 	const int statusH = m.ch + 8;
 	const int hintH = m.ch + 6;
 	const int winH = m.titleH + 8 + innerH + 8 + statusH + hintH + m.pad;
@@ -434,7 +474,22 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 		L.bag[0] = IRect(L.win.x + m.pad, L.xBtn.y, bw, xs);
 		L.bag[1] = IRect(L.bag[0].R() + m.gap, L.xBtn.y, bw, xs);
 	}
-	L.grid = IRect(L.win.x + m.pad, L.win.y + m.titleH + 8, GridW(m, cols), gridH);
+	L.grid = IRect(L.win.x + m.pad + bodyX, L.win.y + m.titleH + 8, GridW(m, cols), gridH);
+	if (bodyW)
+	{
+		L.body = IRect(L.win.x + m.pad, L.grid.y, bodyW, innerH);
+		const int top = L.body.y + m.ch + 8, bottomH = 2 * (m.ch + 4) + 10;
+		const int rowsH = L.body.B() - bottomH - top;
+		int figW = bodyW * 28 / 100;
+		figW = figW < 36 ? 36 : (figW > 56 ? 56 : figW);
+		L.bodyFig = IRect(L.body.x + 8, top, figW, rowsH);
+		const int sx = L.bodyFig.R() + 8, sw2 = L.body.R() - 6 - sx;
+		const int rowH = (rowsH - (IMP_SLOTS - 1) * 2) / IMP_SLOTS;
+		for (int row = 0; row < IMP_SLOTS; row++)
+			L.bodySlot[BodyRowSlot(row)] = IRect(sx, top + row * (rowH + 2), sw2, rowH);
+		L.bodyCap = IRect(L.body.x + 8, L.body.B() - bottomH + 4, bodyW - 16, m.ch + 4);
+		L.bodyNote = IRect(L.body.x + 8, L.bodyCap.B(), bodyW - 16, m.ch + 4);
+	}
 	if (infoW)
 		L.info = IRect(L.grid.R() + m.gap * 2, L.grid.y, infoW, innerH);
 	L.status = IRect(L.win.x + m.pad, L.grid.y + innerH + 8, invW - m.pad * 2 - 76, statusH);
@@ -560,7 +615,8 @@ enum Item // a line of the context menu
 	MI_OFFER,
 	MI_TAKE1,   // the lines of the menu of a cell of the searched player's grid
 	MI_TAKEALL,
-	MI_TAKEN
+	MI_TAKEN,
+	MI_REMOVE   // the menu of a body slot, in install mode: the implant back to the cells
 };
 
 inline const char* ItemText(int m)
@@ -577,6 +633,7 @@ inline const char* ItemText(int m)
 	case MI_TAKE1: return "TAKE ONE";
 	case MI_TAKEALL: return "TAKE ALL";
 	case MI_TAKEN: return "TAKE ...";
+	case MI_REMOVE: return "REMOVE";
 	default: return "";
 	}
 }
@@ -638,6 +695,8 @@ struct Ui
 	WinOffsets win;
 	int winDrag, winLastX, winLastY;
 	bool invFront; // the inventory window is drawn over the one beside it
+	// the body's column (MSInv IMPLANTS): the slot under the cursor, pressed, dragged (install mode only), and the slot a popup is about
+	int hoverSlot, pressSlot, dragSlot, popupSlot;
 
 	Ui() { Reset(); }
 
@@ -675,6 +734,7 @@ struct Ui
 		winDrag = -1;
 		winLastX = winLastY = 0;
 		invFront = false;
+		hoverSlot = pressSlot = dragSlot = popupSlot = -1;
 		nout = 0;
 		wantClose = false;
 		wantOpenTrade = false;
@@ -733,6 +793,22 @@ struct Ui
 		popup = POP_NONE;
 		popupHover = -1;
 		popupTheirs = false;
+		popupSlot = -1;
+	}
+
+	// The menu of a body slot: REMOVE, while a doctor's window is open (install mode) and the slot holds an implant; else no menu
+	void OpenSlotContext(const Model& md, const InvLayout& L, int slot, int x, int y)
+	{
+		ClosePopup();
+		if (slot < 0 || slot >= IMP_SLOTS || !md.ms.imp.doctor || !md.SlotFilled(slot))
+			return;
+		popup = POP_CONTEXT;
+		popupSlot = slot;
+		popupCell = md.ms.imp.cell[slot];
+		popupCount = 0;
+		popupItems[popupCount++] = MI_REMOVE;
+		popupRect = FitPopup(L, x, y, popupCount, TextW(ItemText(MI_REMOVE)));
+		popupHover = -1;
 	}
 
 	// The lines the menu of a cell has.
@@ -780,6 +856,7 @@ struct Ui
 		selected = cell;
 		popup = POP_CONTEXT;
 		popupCell = cell;
+		popupSlot = -1;
 		popupCount = BuildMenu(md, cell, popupItems);
 		int widest = 0;
 		for (int i = 0; i < popupCount; i++)
@@ -850,6 +927,7 @@ struct Ui
 		sSelected = cell;
 		popup = POP_CONTEXT;
 		popupTheirs = true;
+		popupSlot = -1;
 		popupCell = cell;
 		popupCount = BuildMenuTheirs(md, cell, popupItems);
 		int widest = 0;
@@ -1024,6 +1102,7 @@ struct Ui
 		}
 		hover = L.CellAt(x, y, md.slots);
 		sHover = L.SCellAt(x, y, md.search.cells);
+		hoverSlot = L.SlotAt(x, y);
 		if (popup == POP_CONTEXT || popup == POP_PLAYERS)
 		{
 			popupHover = -1;
@@ -1035,7 +1114,7 @@ struct Ui
 					popupHover = i;
 			}
 		}
-		if (down && !dragging && (pressCell >= 0 || pressOffer >= 0 || sPressCell >= 0))
+		if (down && !dragging && (pressCell >= 0 || pressOffer >= 0 || sPressCell >= 0 || pressSlot >= 0))
 		{
 			const int dx = x - pressX, dy = y - pressY;
 			if (dx * dx + dy * dy >= DRAG_START * DRAG_START)
@@ -1054,6 +1133,12 @@ struct Ui
 				{
 					dragging = true;
 					sDragCell = sPressCell;
+				}
+				else if (pressSlot >= 0 && pressSlot < IMP_SLOTS && md.ms.imp.doctor && md.SlotFilled(pressSlot))
+				{
+					// an installed implant is taken out of its slot only in install mode
+					dragging = true;
+					dragSlot = pressSlot;
 				}
 			}
 		}
@@ -1090,6 +1175,12 @@ struct Ui
 
 		if (button == 1)
 		{
+			const int slot = L.SlotAt(x, y);
+			if (slot >= 0)
+			{
+				OpenSlotContext(md, L, slot, x, y);
+				return;
+			}
 			const int cell = L.CellAt(x, y, md.slots);
 			if (cell >= 0)
 			{
@@ -1107,7 +1198,7 @@ struct Ui
 		down = true;
 		pressX = x;
 		pressY = y;
-		pressCell = pressOffer = sPressCell = -1;
+		pressCell = pressOffer = sPressCell = pressSlot = -1;
 		dragging = false;
 
 		for (int w = 0; w < 3; w++)
@@ -1308,6 +1399,16 @@ struct Ui
 			}
 		}
 
+		// a body slot: its implant's cell is selected (the panel says what it is), and in install mode it can be dragged out
+		const int slot = L.SlotAt(x, y);
+		if (slot >= 0)
+		{
+			pressSlot = slot;
+			const int c = md.ms.imp.cell[slot];
+			if (md.SlotFilled(slot) && md.cells[c].kind != 0)
+				selected = c;
+			return;
+		}
 		const int cell = L.CellAt(x, y, md.slots);
 		if (cell >= 0)
 		{
@@ -1347,14 +1448,22 @@ struct Ui
 		down = false;
 		const bool was = dragging;
 		dragging = false;
-		const int fromCell = dragCell, fromOffer = dragOffer, fromTheirs = sDragCell, clickedOffer = pressOffer;
-		dragCell = dragOffer = sDragCell = -1;
-		pressCell = pressOffer = sPressCell = -1;
+		const int fromCell = dragCell, fromOffer = dragOffer, fromTheirs = sDragCell, clickedOffer = pressOffer, fromSlot = dragSlot;
+		dragCell = dragOffer = sDragCell = dragSlot = -1;
+		pressCell = pressOffer = sPressCell = pressSlot = -1;
 		if (!was)
 		{
 			// a click on one of my own offered cells takes it back
 			if (clickedOffer >= 0 && md.trade.mine[clickedOffer].kind != 0)
 				Say("h9inv x take %d", clickedOffer);
+			return;
+		}
+
+		if (fromSlot >= 0)
+		{
+			// an installed implant dropped on the grid comes out, in install mode; anywhere else the drag is given up
+			if (fromSlot < IMP_SLOTS && md.ms.imp.doctor && md.SlotFilled(fromSlot) && L.grid.Has(x, y))
+				Say("ms_implant remove %d", fromSlot);
 			return;
 		}
 
@@ -1376,6 +1485,14 @@ struct Ui
 		if (fromCell >= 0)
 		{
 			const Cell& c = md.cells[fromCell];
+			if (L.bodyOn && L.body.Has(x, y))
+			{
+				// a tile dropped on the body is installed, in install mode (the server finds its slot and says when it is not an implant); one
+				// already installed stays where it is
+				if (md.ms.imp.doctor && md.SlotOfCell(fromCell) < 0)
+					Say("ms_implant install %d", fromCell);
+				return;
+			}
 			const int target = L.CellAt(x, y, md.slots);
 			if (target >= 0 && target != fromCell)
 			{
@@ -1423,6 +1540,13 @@ struct Ui
 				const IRect r(popupRect.x + 4, popupRect.y + 6 + i * (L.m.ch + 8), popupRect.w - 8, L.m.ch + 8);
 				if (r.Has(x, y))
 				{
+					if (popupSlot >= 0)
+					{
+						if (popupItems[i] == MI_REMOVE && md.ms.imp.doctor && md.SlotFilled(popupSlot))
+							Say("ms_implant remove %d", popupSlot);
+						ClosePopup();
+						return;
+					}
 					if (popupTheirs)
 						RunTheirs(md, L, popupItems[i], popupCell);
 					else

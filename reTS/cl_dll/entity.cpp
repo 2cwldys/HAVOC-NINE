@@ -15,6 +15,7 @@
 #include "pm_shared.h"
 #include "Exports.h"
 #include "ts_motionblur.h" // TS_UpdateMotionBlur (the TSMBlur ghost spawner)
+#include "h9_implantfx.h" // H9ImplantFx_CreateEntities (the Sandevistan's afterimages)
 #include "h9_chatbubble.h" // H9ChatBubble_HideEntity, H9ChatBubble_NoteEntity (the typing sprite over a player writing)
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
@@ -443,6 +444,9 @@ void DLLEXPORT HUD_CreateEntities()
 	// TS slow-motion ghost trails — the original calls its blur spawner from here
 	// (HUD_CreateEntities export @0x1bce0 → FUN_10034e80 → FUN_10029780).
 	TS_UpdateMotionBlur();
+
+	// H9 adventure: the Sandevistan's afterimages of the players the server says run it (h9_implantfx.cpp, MSImpGhost)
+	H9ImplantFx_CreateEntities();
 
 	GetClientVoiceMgr()->CreateEntities();
 }

@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 49	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-42 + kung fu stats (43) + 5 custom weapon slots (44-48)
+#define TSMAX_WEAPONS 51	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-44 + kung fu stats (45) + 5 custom weapon slots (46-50)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -105,6 +105,8 @@ enum {
   TSW_LASERRIFLE,// 40: the laser rifle of H9's reTS (not in TS 3.0)
   TSW_MECHROCKET,// 41: the Mech rocket launcher of H9's reTS (not in TS 3.0, not in the buy menu)
   TSW_MG42,      // 42: the red laser MG42 of H9's reTS (not in TS 3.0)
+  TSW_SMARTPISTOL,// 43: the smart pistol of H9's reTS (not in TS 3.0, not in the buy menu)
+  TSW_SMARTSMG,  // 44: the smart SMG of H9's reTS (not in TS 3.0, not in the buy menu)
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -151,6 +153,8 @@ valid tsweaponid in TS_GiveWeapon
 40: "Laser Rifle" (H9's reTS only)
 41: "Mech Rocket" (H9's reTS only)
 42: "Red Laser MG42" (H9's reTS only)
+43: "Smart Pistol" (H9's reTS only)
+44: "Smart SMG" (H9's reTS only)
 
 valid pwuptype in TS_GivePwUp
 

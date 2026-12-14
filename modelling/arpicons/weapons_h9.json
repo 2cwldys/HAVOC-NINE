@@ -33,5 +33,25 @@
    "MG42"
   ],
   "roll": 0
+ },
+ {
+  "name": "Smart Pistol",
+  "model": "@repo/H9XASH/ts/models/h9/w_smartpistol.mdl",
+  "flip": true,
+  "aliases": [
+   "SMART PISTOL",
+   "Smart pistol",
+   "SmartPistol"
+  ]
+ },
+ {
+  "name": "Smart SMG",
+  "model": "@repo/H9XASH/ts/models/h9/w_smartsmg.mdl",
+  "flip": true,
+  "aliases": [
+   "SMART SMG",
+   "Smart smg",
+   "SmartSMG"
+  ]
  }
 ]

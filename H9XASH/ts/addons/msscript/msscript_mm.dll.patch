@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2536448 bytes
-SHA256        : 6145F5A96B79B09861AF3B56F215894FD148C06DE0B880D0FE428D17E4E03A09
+Size          : 2827264 bytes
+SHA256        : 567FF0A77D5132F7CEB9E8AF4F28EAF0E3B3B28268753E599BB4D05E06AA3838
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -483,3 +483,32 @@ History
     Not seen in a game.
 
     msscript_mm.dll MD5 : 07ac4aac14fd71fd8ad5229348ca5d91
+
+51. Implants, the adventure's magic (2026-12-13; docs\IMPLANTS.txt, design\implants.md)
+
+    character\implants.cpp, .h, plugin\implants.cpp, implants_basic.cpp, implants_fx.h, sandevistan.cpp (new): seven body slots,
+    a capacity of 10 plus half the level, neural load and overload; implants are installed and removed by a doctor: a field doctor
+    (info_ms_doctor, plugin\doctor.cpp, maps\<map>_doctors.txt; one in adv_mars's armoury) or, on Apollo RP's maps, the Cloning
+    Officer (msscript_implant_open, answered in the cvar msscript_implant_got; ARP_NPCs.sma). Five implants: the Chrono Core (a
+    Sandevistan: enemies in sight slow to 0.2, their script timers too; msscript_sandevistan_players), the Scanner Eye (marks
+    enemies, a small crit bonus), Subdermal Plating (more shield, a little slower), the Kerenzikov (a dive slows them briefly) and
+    the Reflex Tuner (low health slows them briefly); ms_implant use 1 and 2. They are in the drop table and the test chest. The
+    messages MSImp, MSImpGhost and MSScan, and MSInv's op 7, go only to a game that says _msimp 1 (reTS cl_dll, client.dll.patch
+    item 140). msscript_implant_anywhere, msscript_implant_rp_actives. Monsters forget a player who leaves (the crash in
+    CMSMonster::Think on a stale m_hEnemy). Apollo RP keeps an installed implant bound (ApolloRP_H9Gear.inc).
+
+52. The Smart Link and the smart guns (2026-12-13; docs\SMART_WEAPONS.md, design\smartweapons.md)
+
+    plugin\smartlink.cpp, smartlink_calc.h (new): while a player holds a smart gun (TS weapons 43 and 44) with the Smart Link
+    (items\implant_smartlink.script, an arms-slot passive, cost 3) installed, the monsters round his crosshair lock one by one
+    (a cone of 15 degrees, 1800 units, in sight; three at most, never a player), ten looks a second; a lock is let go when the
+    monster dies, leaves the keeping cone or is out of sight a second. Each change goes to the game library (rets_api version 12,
+    SetSmartLocks: its smart guns bend a shot that would miss to the nearest lock, mp.dll change 66) and to the client (MSSmart
+    op 1 SHOW and op 2 HIDE, to a game that says _msimp 1; reTS cl_dll\ms\smartlock.cpp). character\rolls.cpp, .h: the rolled
+    stats MSRSTAT_LOCK (the lock builds quicker, 0.3 s down to 0.18 s) and MSRSTAT_BEND (a bent shot keeps 0.6 of the damage, up to
+    0.9). plugin\equip.cpp, ammo.cpp, invwindow.cpp: weapons 43 and 44 (TSW_COUNT 45), their calibers (9 mm, 5.7 mm) and the items
+    gun_smartpistol and gun_smartsmg (Apollo RP's Smart Pistol and Smart SMG). plugin\rets_api.h: reTS's as of version 12; the
+    plugin asks for 12, then 10, 9, 8 and 6. Tests: msharness --selftest (the Smart Link's ROLL_STATS, its plain lock time and bent
+    share), test\hitmath 233, elements 40, lang 72 as Classic, persist 41, shielding 29, all passing.
+
+    msscript_mm.dll MD5 : a837584080e1a602f75ac300b1a11b6f

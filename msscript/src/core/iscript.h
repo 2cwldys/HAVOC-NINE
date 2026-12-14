@@ -146,6 +146,7 @@ public:
 	virtual bool Script_ExecuteCmds(CScript *Script, SCRIPT_EVENT &Event, scriptcmd_list &Cmds) { return false; }				   //Runs all commands in an event
 	virtual bool Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlist &Params) { return false; } //Runs a single command
 	virtual void CallScriptEventTimed(msstring_ref EventName, float Delay);														   //Call all events with name after a delay
+	void Script_StretchTimers(float Factor); // msscript: every script's waiting timers, as the entity's rate changes (host/slowmo.cpp)
 	virtual void CallScriptEvent(msstring_ref EventName, msstringlist *Parameters = NULL);										   //Call all events with name right now
 	virtual bool GetScriptVar(msstring &ParserName, msstringlist &Params, CScript *BaseScript, msstring &Return) { return false; } //Get script var from derived class
 	virtual msstring_ref GetFirstScriptVar(msstring_ref EventName);																   //Get script var from first script

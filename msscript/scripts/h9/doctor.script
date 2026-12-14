@@ -1,0 +1,19 @@
+//A field doctor of an adventure map (info_ms_doctor). src/plugin/doctor.cpp spawns him where the map puts him, gives him the model and the name
+//the entity asks for, and opens the implant install mode for a player who uses him. Nothing hurts him and he stays where he stands.
+#scope server
+
+{ game_spawn
+	name |Field doctor
+	hp 100
+	invincible 1
+	race beloved
+	nopush 1
+	gold 0
+	width 32
+	height 72
+	roam 0
+	setmodel player/ins_medic/ins_medic.mdl
+	setidleanim standard_idle
+	setmoveanim walk2
+	setvard IMMUNE_PUSH 1
+}

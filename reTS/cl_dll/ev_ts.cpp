@@ -44,6 +44,10 @@
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 #include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_implantfx.h" // H9 adventure: H9ImplantFx_SoundSlow, the world's sounds pitched down under the Sandevistan
+#include "h9_smartlink_client.h" // H9: the local player's Smart Link locks
+#include "h9_smartlink_calc.h"   // H9: the smart guns' bend rule, the server's own (dlls/)
+#include "com_model.h"           // mod_brush (a smart shot on a brush entity is a miss)
 
 #include <string.h>
 #include <math.h>
@@ -68,6 +72,8 @@ static const char* const s_fireSound[] = {
 	/*40*/ "h9/laserrifle/fire.wav",
 	/*41*/ nullptr, // the Mech rocket launcher: its launch sound is the server's (CTSGun::MechRocketFire)
 	/*42*/ "h9/mg42/fire.wav",
+	/*43*/ "h9/smartpistol/fire.wav", // the smart pistol's own report (export-weapons/smartpistol/build/make_sounds.py)
+	/*44*/ "h9/smartsmg/fire.wav",    // the smart SMG's own report (export-weapons/smartsmg/build/make_sounds.py)
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -93,6 +99,8 @@ static const char* const s_fireSilSound[] = {
 	/*40*/ nullptr,
 	/*41*/ nullptr,
 	/*42*/ nullptr,
+	/*43*/ nullptr, // the smart pistol takes no silencer
+	/*44*/ nullptr, // nor the smart SMG
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -354,8 +362,8 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		if (chType != CHAR_TEX_FLESH)
 		{
 			extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp — smoothed slow factor
-			// unclamped, as client.dll 0x10044db7 passes it
-			const int pitch = 100 + (int)(300.0f * g_flClientSlow);
+			// unclamped, as client.dll 0x10044db7 passes it; H9: lower while the user's Sandevistan slows the shooter (h9_implantfx.cpp)
+			const int pitch = 100 + (int)(300.0f * H9ImplantFx_SoundSlow(idx));
 			char ric[32];
 			if (energy)
 				sprintf(ric, TSPlasma_HitSound(style), gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
@@ -392,6 +400,52 @@ static bool s_havePlasmaMuzzle;
 static float s_flCoreDamage;  // 0x1018a164: what is left of the last pellet that hit, for the pierce
 static Vector s_vecCoreDir;   // 0x1018a1a8: the last pellet's direction
 static int s_iWhizzCount;     // 0x1018a1c4: flips the whizz channel between 503 and 504
+static int s_iCoreWeapon = -1; // H9: the weapon of the shot the fire core runs for (the fire event sets it), for the smart guns
+
+// H9: the smart guns (dlls/h9_smartlink.cpp). The local player's own smart shot that would miss is bent here as the server bends
+// it, to the lock of his (H9Smart_GetClientLocks) nearest its line, so that he never sees a miss the server turned into a hit:
+// the entity index of the lock and where the bent shot lands, or 0. Trace with the PM states pushed (pushed by the caller).
+static bool TS_SmartMiss(const pmtrace_t& tr)
+{
+	if (tr.fraction == 1.0f)
+		return true;
+	const int hit = gEngfuncs.pEventAPI->EV_IndexFromTrace((pmtrace_t*)&tr);
+	if (hit <= 0)
+		return true;
+	cl_entity_t* e = gEngfuncs.GetEntityByIndex(hit);
+	return !e || !e->model || e->model->type == mod_brush;
+}
+
+static int TS_SmartBend(int idx, const Vector& src, const Vector& dir, float travel, Vector& hit)
+{
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (!local || idx != local->index || !TS_IsSmartWeapon(s_iCoreWeapon))
+		return 0;
+	int ents[H9SMART_CLIENT_LOCKS];
+	float scale;
+	const int n = H9Smart_GetClientLocks(ents, &scale);
+	if (n <= 0)
+		return 0;
+	float middles[H9SMART_CLIENT_LOCKS][3], mins[H9SMART_CLIENT_LOCKS][3], maxs[H9SMART_CLIENT_LOCKS][3];
+	bool alive[H9SMART_CLIENT_LOCKS];
+	for (int i = 0; i < n; i++)
+		alive[i] = TSSmart_TargetMiddle(ents[i], middles[i], mins[i], maxs[i]);
+	const int pick = h9smart::Pick(src, dir, middles, alive, n);
+	float aim[3];
+	if (pick < 0 || !h9smart::Aim(src, middles[pick], aim))
+		return 0;
+	pmtrace_t bent;
+	Vector end = src + Vector(aim[0], aim[1], aim[2]) * travel;
+	gEngfuncs.pEventAPI->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &bent);
+	const int on = (bent.fraction != 1.0f) ? gEngfuncs.pEventAPI->EV_IndexFromTrace(&bent) : -1;
+	if (on == ents[pick])
+		hit = bent.endpos;
+	else if (bent.fraction == 1.0f || h9smart::Reached(src, bent.endpos, middles[pick], mins[pick], maxs[pick]))
+		hit = Vector(middles[pick][0], middles[pick][1], middles[pick][2]); // the lock is not solid to this client's trace
+	else
+		return 0; // the world or something else is in the way: still a miss, as on the server
+	return ents[pick];
+}
 
 // The fire core, client.dll FUN_100450c0, called by every fire event with the shooter, its view basis,
 // the weapon's pellets (wi+0x24), the gun position, the aim, the spread across and up (fparam1 and
@@ -465,8 +519,8 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 			float vol = 1.0f / (d + 0.1f) * 2.0f;
 			if (1.0f < vol)
 				vol = 1.0f;
-			extern float g_flClientSlow;
-			const int pitch = gEngfuncs.pfnRandomLong(-5, 5) + 25 - (int)(g_flClientSlow * -75.0f);
+			// H9: lower while the user's Sandevistan slows the shooter (h9_implantfx.cpp)
+			const int pitch = gEngfuncs.pfnRandomLong(-5, 5) + 25 - (int)(H9ImplantFx_SoundSlow(idx) * -75.0f);
 			const int channel = 503 + s_iWhizzCount % 2;
 			s_iWhizzCount++;
 			ev->EV_PlaySound(-1, v_origin, channel, sample, vol, 0.8f, 0, pitch);
@@ -492,8 +546,27 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		end = src + s_vecCoreDir * (float)ai->iMaxTravel;
 		if (real)
 		{
+			// H9: the local player's own smart round that would miss homes on a lock (the server's FireBullet does the same)
+			int homing = 0;
+			if (mode != 2 && TS_IsSmartWeapon(s_iCoreWeapon) && local && idx == local->index)
+			{
+				ev->EV_SetUpPlayerPrediction(0, 1);
+				ev->EV_PushPMStates();
+				ev->EV_SetSolidPlayers(idx - 1);
+				ev->EV_SetTraceHull(2);
+				pmtrace_t straight;
+				ev->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &straight);
+				Vector unit = s_vecCoreDir;
+				unit = unit.Normalize();
+				Vector smartHit;
+				if (TS_SmartMiss(straight))
+					homing = TS_SmartBend(idx, src, unit, (float)ai->iMaxTravel, smartHit);
+				ev->EV_PopPMStates();
+				if (homing)
+					TSSmart_NoteOwnBend();
+			}
 			TSBullets_Fire(idx, src, s_vecCoreDir, damage, caliber, mode,
-				(TS_IsEnergyCaliber(caliber) && s_havePlasmaMuzzle) ? s_plasmaMuzzle : nullptr);
+				(TS_IsEnergyCaliber(caliber) && s_havePlasmaMuzzle) ? s_plasmaMuzzle : nullptr, homing);
 			continue;
 		}
 		ev->EV_SetUpPlayerPrediction(0, 1);
@@ -501,6 +574,20 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		ev->EV_SetSolidPlayers(idx - 1);
 		ev->EV_SetTraceHull(2);
 		ev->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &tr);
+		// H9: the local player's own smart shot that would miss is bent to a lock, as the server bends it: the curved tracer to
+		// where it lands and no impact on the wall it missed (the server's damage draws the blood); it pierces nothing here
+		if (mode != 2 && TS_IsSmartWeapon(s_iCoreWeapon) && TS_SmartMiss(tr))
+		{
+			Vector smartHit;
+			if (TS_SmartBend(idx, src, s_vecCoreDir, (float)ai->iMaxTravel, smartHit))
+			{
+				TSSmart_Curve(src, s_vecCoreDir, smartHit);
+				TSSmart_NoteOwnBend();
+				s_flCoreDamage = 0.0f;
+				ev->EV_PopPMStates();
+				continue;
+			}
+		}
 		if (TS_IsEnergyCaliber(caliber))
 		{
 			// an energy weapon's shot at normal speed: the bolt runs from the muzzle to where it lands (4096 out when
@@ -1270,8 +1357,10 @@ void EV_TSFire(event_args_t* args)
 	{
 		Vector vecSrc;
 		EV_GetGunPosition(args, vecSrc, origin);
+		s_iCoreWeapon = weaponType; // H9: the smart guns' bend (TS_SmartBend)
 		TS_FireCore(idx, fwd, right, up, (unsigned char)wi->iPellets, vecSrc, fwd, args->fparam1, args->fparam2,
 			wi->flDamage, wi->iKnifeType, (unsigned char)wi->iCaliber, args->bparam2);
+		s_iCoreWeapon = -1;
 	}
 
 	// The silenced flag = iparam2 & 1 (dossier-attachments §1b/§5 — the fire-sound alt branch
@@ -1290,9 +1379,10 @@ void EV_TSFire(event_args_t* args)
 		// (1.0 normal → pitch 400). Slow-motion lowers `slow` → the gunshots deepen toward 100.
 		// Passed unclamped, as the original does: neither GoldSrc's S_StartDynamicSound nor Xash caps
 		// pitch, so 400 plays at 4x. A cap at 255 played normal fire at 2.55x, audibly slowed.
-		extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp — current smoothed slow factor
-		// the Mech's sounds are made for normal speed (pitch 100) and only deepen in slow motion
-		const int pitch = mechSnd ? 25 + (int)(75.0f * g_flClientSlow) : 100 + (int)(300.0f * g_flClientSlow);
+		// the Mech's sounds are made for normal speed (pitch 100) and only deepen in slow motion. H9: the slow factor is lower while the
+		// user's Sandevistan slows the shooter (h9_implantfx.cpp)
+		const float slow = H9ImplantFx_SoundSlow(idx);
+		const int pitch = mechSnd ? 25 + (int)(75.0f * slow) : 100 + (int)(300.0f * slow);
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);
@@ -1386,8 +1476,7 @@ void EV_TSFireLinked(event_args_t* args)
 	const char* snd = silShot ? wi->pszAltSound : s_fireSound[weaponType];
 	if (snd)
 	{
-		extern float g_flClientSlow;
-		const int pitch = 100 + (int)(300.0f * g_flClientSlow); // unclamped, as EV_TSFire
+		const int pitch = 100 + (int)(300.0f * H9ImplantFx_SoundSlow(idx)); // unclamped, as EV_TSFire; H9: the Sandevistan's (h9_implantfx.cpp)
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);

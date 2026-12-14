@@ -25,6 +25,7 @@ float MSEquip_Protection(CBasePlayer *pPlayer);
 int MSEquip_HitSkill(CBasePlayer *pPlayer, int bitsDamageType);
 void MSEquip_HitDamage(CBasePlayer *pPlayer, int bitsDamageType, float &flDamage);
 bool MSEquip_CritRoll(CBasePlayer *pPlayer, int Skill, int bitsDamageType); // critical hits (equip.cpp, hitmath.h)
+bool MSScanner_CritRoll(CBasePlayer *pBy, CBaseEntity *pVictim); // the Scanner Eye's extra chance on a marked target (implants_basic.cpp)
 void MSEquip_CritLanded(CBasePlayer *pPlayer);
 const char *MSEquip_HitElement(CBasePlayer *pPlayer, int bitsDamageType); // the weapon's element (Shock: lightning...)
 float MSClassFx_DamageTaken(CBasePlayer *pPlayer);
@@ -165,6 +166,8 @@ static void __fastcall Hook_TraceAttack(void *pThis, void *, entvars_t *pevAttac
 	// a critical hit, by that skill (hitmath.h): before the monster's takedmg weighs the element, so a crit Shock hit on a
 	// robot is 1.5 x 1.5. An explosion (DMG_BLAST) teaches nothing and never crits
 	bool Crit = pBy && MSEquip_CritRoll(pBy, ExpStat, bitsDamageType);
+	if (!Crit && pBy && ExpStat >= 0 && !(bitsDamageType & DMG_BLAST))
+		Crit = MSScanner_CritRoll(pBy, pMonster); // the Scanner Eye: marked targets crit a little more
 	if (Crit)
 		flDamage *= CRIT_WEAPON_MULT;
 

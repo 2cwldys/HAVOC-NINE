@@ -134,7 +134,7 @@ new const g_WorldModel[TS_MAX_WEAPONS][] =
 	"models/w_aug.mdl","models/w_uzi.mdl","models/w_skorpion.mdl","models/w_m82.mdl","models/w_pdw.mdl","models/w_spas12.mdl","models/w_gold.mdl",
 	"models/w_glock22.mdl","models/w_ump.mdl","","","models/w_mossberg.mdl","models/w_m16.mdl","models/w_ruger.mdl","","models/w_fnh.mdl",
 	"models/w_bull.mdl","models/w_m60.mdl","models/w_sawedoff.mdl","","","models/w_contender.mdl","models/w_skorpion.mdl","",
-	"models/h9/w_ppsh41.mdl","models/h9/w_laserrifle.mdl","","models/h9/w_mg42.mdl"
+	"models/h9/w_ppsh41.mdl","models/h9/w_laserrifle.mdl","","models/h9/w_mg42.mdl","models/h9/w_smartpistol.mdl","models/h9/w_smartsmg.mdl"
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the plugin

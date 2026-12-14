@@ -28,6 +28,8 @@
 #include "ts_shared.h"      // GetBulletVelocityMult, FixedSlowMul
 #include "ts_particles.h"   // the pool's sprite table, the bullet trail
 #include "ts_bullets.h"
+#include "parsemsg.h"         // H9: the message TSSmart
+#include "h9_smartlink_calc.h" // H9: the smart guns' curve and homing (dlls/)
 
 #include <string.h>
 #include <math.h>
@@ -54,6 +56,7 @@ struct TSClientBullet
 	float nextStep;  // +0x50
 	int mode;        // +0x54 the shot mode (wi+0x20); 2 = a pierce leg
 	int unused58;    // +0x58 cleared on queue, never read
+	int target;      // H9: the entity a smart gun's round homes on (h9_smartlink_calc.h), 0 none; cleared when it hits something
 };
 
 #define TSB_MAX_BULLETS 256
@@ -102,12 +105,15 @@ struct TSPlasmaStyle
 	unsigned char muzzle[3], land[3];
 	const char *trail, *head, *hit, *flash, *sound;
 };
-#define TSPLASMA_STYLES 2
+#define TSPLASMA_STYLES 3
 static const TSPlasmaStyle s_plasmaStyles[TSPLASMA_STYLES] = {
 	{0.16f, 1.0f, 0.50f, {12, 110, 48}, {16, 125, 54}, "sprites/laserrifle_trail.spr", "sprites/laserrifle_bolt.spr",
 		"sprites/laserrifle_hit.spr", "sprites/laserrifle_muzzle.spr", "h9/laserrifle/hit%d.wav"},
 	{1.0f, 0.24f, 0.18f, {120, 12, 8}, {130, 16, 10}, "sprites/mg42_trail.spr", "sprites/mg42_bolt.spr",
 		"sprites/mg42_hit.spr", "sprites/mg42_muzzle.spr", "h9/mg42/hit%d.wav"},
+	// H9: a smart gun's bent shot (TSSmart_Curve): a pale blue streak on the stock white bullet trail and glow (no hit sound)
+	{0.35f, 0.80f, 1.0f, {10, 40, 70}, {12, 50, 80}, "sprites/bullet_trail.spr", "sprites/glow01.spr", "sprites/glow01.spr",
+		"sprites/glow01.spr", nullptr},
 };
 static int PlasmaStyleIndex(int style)
 {
@@ -196,6 +202,42 @@ void TSPlasma_Bolt(const float* a, const float* b, int style)
 	s->len = len;
 	s->hold = PLASMA_HOLD;
 	s->fade = PLASMA_FADE;
+}
+
+// H9: a smart gun's bent shot (dlls/h9_smartlink.cpp): a curve from start, leaving along dir (the shot's first line), to hit
+// (h9smart::Control, h9smart::Curve), drawn as pieces of the smart style whose head runs on from one to the next, each piece
+// begun when the head reaches it. A light at the landing.
+#define TSSMART_PIECES 12
+void TSSmart_Curve(const float* start, const float* dir, const float* hit)
+{
+	float control[3];
+	h9smart::Control(start, dir, hit, control);
+	const float now = gEngfuncs.GetClientTime();
+	float run = 0.0f;
+	Vector last(start[0], start[1], start[2]);
+	for (int k = 1; k <= TSSMART_PIECES; k++)
+	{
+		float p[3];
+		h9smart::Curve(start, control, hit, (float)k / (float)TSSMART_PIECES, p);
+		const Vector next(p[0], p[1], p[2]);
+		const float len = (next - last).Length();
+		if (len >= 1.0f)
+		{
+			TSPlasmaBeam* s = PlasmaBeamSlot();
+			s->used = true;
+			s->style = 2;
+			s->run = true;
+			s->a = last;
+			s->b = next;
+			s->born = now + run / PLASMA_SPEED;
+			s->len = len;
+			s->hold = PLASMA_HOLD;
+			s->fade = PLASMA_FADE;
+			run += len;
+			last = next;
+		}
+	}
+	TSPlasma_Impact(hit, 2);
 }
 
 // One piece of the trail of a flying round, from where the last piece ended: it only fades.
@@ -404,11 +446,13 @@ static void TSPlasma_Draw()
 			continue;
 		const float age = now - s->born;
 		const float over = (s->run ? s->len / PLASMA_SPEED : 0.0f) + s->hold + s->fade;
-		if (age < 0.0f || age > over)
+		if (age > over)
 		{
 			s->used = false;
 			continue;
 		}
+		if (age < 0.0f) // H9: a later piece of a curve (TSSmart_Curve), not begun yet
+			continue;
 		anyOf[s->style] = true;
 	}
 	for (int style = 0; style < TSPLASMA_STYLES; style++)
@@ -428,6 +472,8 @@ static void TSPlasma_Draw()
 				if (!s->used || s->style != style)
 					continue;
 				const float age = now - s->born;
+				if (age < 0.0f)
+					continue;
 				if (s->run)
 				{
 					// the head has run PLASMA_SPEED x age; a point x along the shot is full until `hold` after the head
@@ -468,6 +514,8 @@ static void TSPlasma_Draw()
 		if (!s->used || !s->run)
 			continue;
 		const float age = now - s->born;
+		if (age < 0.0f)
+			continue;
 		const Vector dir = (s->b - s->a) * (1.0f / s->len);
 		const float run = PLASMA_SPEED * age;
 		if (run < s->len)
@@ -520,8 +568,29 @@ void TSBullets_Reset()
 }
 
 // FUN_10035c20: the first free slot takes the round; with none free it is dropped.
+// H9: TSSmart for a slow round of another player's smart gun that may come before the round's own event: kept a moment for
+// the round it names (the shooter, where it starts and its way)
+struct TSSmartPending
+{
+	int owner, target;
+	float start[3], dir[3];
+	float until;
+};
+#define TSSMART_PENDING 8
+static TSSmartPending s_smartPending[TSSMART_PENDING];
+
+static bool TSSmart_Matches(int owner, const float* start, const float* dir, const TSClientBullet* b)
+{
+	if (b->owner != owner || b->target != 0 || b->mode == 2)
+		return false;
+	if ((b->start - Vector(start[0], start[1], start[2])).Length() > 4.0f)
+		return false;
+	const float bl = b->dir.Length(), dl = h9smart::Len(dir);
+	return bl > 0.0f && dl > 0.0f && h9smart::Dot(b->dir, dir) / (bl * dl) > 0.999f;
+}
+
 void TSBullets_Fire(int owner, const float* src, const float* dir, float damage, int caliber, int mode,
-	const float* visualStart)
+	const float* visualStart, int target)
 {
 	for (int i = 0; i < TSB_MAX_BULLETS; i++)
 	{
@@ -545,6 +614,18 @@ void TSBullets_Fire(int owner, const float* src, const float* dir, float damage,
 		b->nextStep = 0.0f;
 		b->mode = mode;
 		b->unused58 = 0;
+		b->target = target;
+		// H9: a TSSmart that came before this round
+		const float now = gEngfuncs.GetClientTime();
+		for (int k = 0; b->target == 0 && k < TSSMART_PENDING; k++)
+		{
+			TSSmartPending* p = &s_smartPending[k];
+			if (p->owner != 0 && p->until >= now && TSSmart_Matches(p->owner, p->start, p->dir, b))
+			{
+				b->target = p->target;
+				p->owner = 0;
+			}
+		}
 		s_count++;
 		return;
 	}
@@ -562,6 +643,28 @@ static void TSB_Step(TSClientBullet* b, pmtrace_t* tr)
 	float dt = b->nextStep - gEngfuncs.GetClientTime();
 	if (dt < 0.001f)
 		dt = v_frametime;
+	// H9: a smart gun's round turns toward its lock by an angle for the distance it goes, as the server's (dlls/ts_bullet.cpp);
+	// it ends at the lock (the server's damage draws the blood), a lock gone leaves it flying straight
+	if (b->target > 0)
+	{
+		float mid[3], mins[3], maxs[3];
+		if (TSSmart_TargetMiddle(b->target, mid, mins, maxs))
+		{
+			const float want[3] = {mid[0] - b->pos[0], mid[1] - b->pos[1], mid[2] - b->pos[2]};
+			const float step = b->dir.Length() * ((float)ai->iSpeedUnit * 40.0f) * dt * velMult;
+			h9smart::Turn(b->dir, want, h9smart::TurnFor(step));
+			const float d[3] = {maxs[0] - mins[0], maxs[1] - mins[1], maxs[2] - mins[2]};
+			if (h9smart::Len(want) <= step + h9smart::Len(d) * 0.5f)
+			{
+				if (TS_IsEnergyCaliber(b->caliber))
+					TSPlasma_Piece(b->trailPos, Vector(mid[0], mid[1], mid[2]), TSPlasma_StyleOf(b->caliber));
+				memset(b, 0, sizeof(*b));
+				return;
+			}
+		}
+		else
+			b->target = 0;
+	}
 	const Vector vel = b->dir * ((float)ai->iSpeedUnit * 40.0f) * dt * velMult;
 
 	event_api_t* ev = gEngfuncs.pEventAPI;
@@ -582,6 +685,7 @@ static void TSB_Step(TSClientBullet* b, pmtrace_t* tr)
 	{
 		done = true;
 		b->pos = tr->endpos;
+		b->target = 0; // H9: homes no further once it has hit something
 		const float dist = (b->start - b->pos).Length();
 		// a pierce leg falls off over 300 units, any other shot over its caliber's range unit
 		const float idx = (b->mode == 2) ? dist * (1.0f / 300.0f) * 10.0f
@@ -774,4 +878,93 @@ void TSBullets_Update()
 			TSB_Draw(b, sprite, fwd, right, up);
 		s_count++;
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// H9: the smart guns' bent shots (dlls/h9_smartlink.cpp, the message TSSmart; the rule in dlls/h9_smartlink_calc.h).
+// ---------------------------------------------------------------------------------------------------------
+static float s_smartOwnBend; // when the local player's fire core last bent a shot of his own (TSSmart_NoteOwnBend)
+
+void TSSmart_NoteOwnBend()
+{
+	s_smartOwnBend = gEngfuncs.GetClientTime();
+}
+
+bool TSSmart_TargetMiddle(int entindex, float* middle, float* mins, float* maxs)
+{
+	cl_entity_t* e = gEngfuncs.GetEntityByIndex(entindex);
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (!e || !e->model || e->player || (local && e->curstate.messagenum != local->curstate.messagenum))
+		return false;
+	Vector lo = e->curstate.mins, hi = e->curstate.maxs;
+	if (lo == hi) // no box in the entity's state: the model's
+	{
+		lo = e->model->mins;
+		hi = e->model->maxs;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		mins[i] = lo[i];
+		maxs[i] = hi[i];
+	}
+	h9smart::Middle(e->origin, mins, maxs, middle);
+	return true;
+}
+
+// TSSmart: byte shooter, byte flags (1 a slow round), short target, coord x3 start, coord x3 hit, short x3 dir x 32000
+static int MsgTSSmart(const char* name, int size, void* buf)
+{
+	(void)name;
+	BEGIN_READ(buf, size);
+	const int shooter = READ_BYTE();
+	const int flags = READ_BYTE();
+	const int target = READ_SHORT();
+	float start[3], hit[3], dir[3];
+	for (int i = 0; i < 3; i++)
+		start[i] = READ_COORD();
+	for (int i = 0; i < 3; i++)
+		hit[i] = READ_COORD();
+	for (int i = 0; i < 3; i++)
+		dir[i] = (float)READ_SHORT() * (1.0f / 32000.0f);
+	if (shooter <= 0 || target <= 0)
+		return 1;
+	// the shooter's own client bent its prediction by the same rule (ev_ts.cpp); the server's word is drawn only when it did not
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	const bool own = local && shooter == local->index;
+	if (own && gEngfuncs.GetClientTime() - s_smartOwnBend < 0.3f)
+		return 1;
+	if ((flags & 1) == 0)
+	{
+		TSSmart_Curve(start, dir, hit);
+		return 1;
+	}
+	// a slow round: the client's own copy of it homes too; its event may come after this message
+	for (int i = 0; i < TSB_MAX_BULLETS; i++)
+		if (TSSmart_Matches(shooter, start, dir, &s_bullets[i]))
+		{
+			s_bullets[i].target = target;
+			return 1;
+		}
+	TSSmartPending* p = &s_smartPending[0];
+	for (int k = 0; k < TSSMART_PENDING; k++)
+		if (s_smartPending[k].owner == 0 || s_smartPending[k].until < p->until)
+		{
+			p = &s_smartPending[k];
+			if (p->owner == 0)
+				break;
+		}
+	p->owner = shooter;
+	p->target = target;
+	for (int i = 0; i < 3; i++)
+	{
+		p->start[i] = start[i];
+		p->dir[i] = dir[i];
+	}
+	p->until = gEngfuncs.GetClientTime() + 0.5f;
+	return 1;
+}
+
+void TSSmart_Init()
+{
+	gEngfuncs.pfnHookUserMsg("TSSmart", MsgTSSmart);
 }

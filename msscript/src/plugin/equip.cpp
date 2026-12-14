@@ -77,15 +77,17 @@ void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter
 #define TSW_SEALKNIFE 35
 #define TSW_MECHROCKET 41 // HAVOC 9's Mech rocket launcher: its rocket's blast is a TraceAttack of DMG_BLAST by its owner
 #define TSW_COMBATKNIFE 25
-#define TSW_COUNT 43 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42
+#define TSW_SMARTPISTOL 43 // HAVOC 9's smart guns (design/smartweapons.md): the Glock-18's and the MP7's rows
+#define TSW_SMARTSMG 44
+#define TSW_COUNT 45 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42, smart pistol 43, smart SMG 44
 
-// Each TS weapon's caliber, the reserve it draws from (reTS's ts_weapon_info.cpp kCaliber, and H9's 39..41); 0: none
+// Each TS weapon's caliber, the reserve it draws from (reTS's ts_weapon_info.cpp kCaliber, and H9's 39..44); 0: none
 static const int s_Caliber[TSW_COUNT] = {
 	/* 0*/ 0, 1, 1, 1, 3, 4, 1, 1, 1, 2,
 	/*10*/ 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	/*30*/ 7, 11, 4, 3, 0, 0, 13, 12, 0, 14,
-	/*40*/ 15, 8, 16};
+	/*40*/ 15, 8, 16, 1, 7};
 
 // The item each TS weapon is as gear: what Apollo RP's item of that weapon becomes when it is used (MSEquip_ItemOf)
 static const char *s_GearItem[TSW_COUNT] = {
@@ -93,7 +95,7 @@ static const char *s_GearItem[TSW_COUNT] = {
 	NULL, "gun_usas", "gun_deagle", "gun_ak47", "gun_fiveseven", "gun_aug", NULL, "gun_skorpion", "gun_m82", "gun_mp7",
 	"gun_spas12", "gun_colts", "gun_glock20", "gun_ump45", NULL, "blade_combatknife", "gun_mossberg", "gun_m16", "gun_ruger", NULL,
 	NULL, "gun_bull", "gun_m60", "gun_sawedoff", "blade_katana", "blade_sealknife", "gun_contender", NULL, NULL,
-	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42"};
+	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42", "gun_smartpistol", "gun_smartsmg"};
 
 // The pair TS makes of two of a weapon, 0: none; and the one a pair is made of
 static int PairOf(int Weapon)
@@ -151,7 +153,7 @@ static const char *s_ViewModel[TSW_COUNT] = {
 	"v_mk23_akimbo", "v_usas", "v_desert", "v_ak47", "v_fnh", "v_aug", "v_uzi_akimbo", "v_skorpion", "v_m82", "v_pdw",
 	"v_spas12", "v_gold", "v_glock22", "v_ump", "v_m61", "v_knife", "v_mossberg", "v_m16", "v_ruger", "v_knife",
 	"v_fnh_akimbo", "v_bull", "v_m60", "v_sawedoff", "v_katana", "v_sealknife", "v_contender", "v_skorpion_ak", "",
-	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42"};
+	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42", "h9/v_smartpistol", "h9/v_smartsmg"};
 
 struct equipstate_t
 {

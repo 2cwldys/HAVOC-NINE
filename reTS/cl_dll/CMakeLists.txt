@@ -203,12 +203,16 @@ target_sources(client PRIVATE
 	ms/ms_charsel.cpp
 	ms/ms_charsel_figure.cpp
 	ms/abilityhud.cpp
+	ms/implanthud.cpp
+	ms/scancard.cpp
+	ms/smartlock.cpp
 	ms/bossbar.cpp
 	ms/shieldbar.cpp
 	ms/eventlog.cpp
 	ms/objpanel.cpp
 	ms/weaponslots.cpp
 	h9_sheen.cpp
+	h9_implantfx.cpp
 	h9_body.cpp
 	h9_gore.cpp
 	h9_ragdoll.cpp
@@ -217,12 +221,14 @@ target_sources(client PRIVATE
 	h9_gestures.cpp
 	h9_quickthrow.cpp
 	h9_ctxanim.cpp
+	h9_implantpose.cpp
 	h9_shielding.cpp
 	h9_travel.cpp
 	h9_handsgen.cpp
 	h9_handsbake.cpp
 	h9_hands.cpp
 	h9_ownweapons.cpp
+	h9_smartlink_client.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
 	h9_tts_kokoro_link.cpp
@@ -339,6 +345,8 @@ target_sources(client PRIVATE
 	h9_ctxanim.h
 	h9_shielding.h
 	h9_shielding_calc.h
+	h9_smartlink_client.h
+	../dlls/h9_smartlink_calc.h
 	h9_ctxanim_pose.h
 	h9_ctxanim_table.h
 	h9_arpinv.h
@@ -407,6 +415,12 @@ target_sources(client PRIVATE
 	ms/ms_charsel_calc.h
 	ms/abilityhud.h
 	ms/abilityhud_calc.h
+	ms/implanthud.h
+	ms/implanthud_calc.h
+	ms/scancard.h
+	ms/scancard_calc.h
+	ms/smartlock.h
+	ms/smartlock_calc.h
 	ms/bossbar.h
 	ms/bossbar_calc.h
 	ms/shieldbar.h
@@ -417,6 +431,11 @@ target_sources(client PRIVATE
 	ms/weaponslots_calc.h
 	h9_sheen.h
 	h9_sheen_calc.h
+	h9_implantfx.h
+	h9_implantfx_calc.h
+	h9_implantpose.h
+	h9_implantpose_calc.h
+	h9_implantpose_table.h
 	health.h
 	hud.h
 	hud_spectator.h
@@ -678,6 +697,28 @@ add_executable(abilityhud_test EXCLUDE_FROM_ALL
 	ms/abilityhud_test.cpp
 	ms/abilityhud_calc.h)
 
+# The MS implant meters' rules alone (ms/implanthud_calc.h): the MSImp message read from its bytes (and refused when bad), FX handed on,
+# what each meter and the neural load bar show as the clock runs, and where they stand beside the ability meters at several screen sizes.
+#   cmake --build <dir> --target implanthud_test --config Release, then run implanthud_test
+add_executable(implanthud_test EXCLUDE_FROM_ALL
+	ms/implanthud_test.cpp
+	ms/implanthud_calc.h
+	ms/abilityhud_calc.h)
+
+# The MS scan card's rules alone (ms/scancard_calc.h): the MSScan message read from its bytes (and refused when bad), the fade, the marked
+# one nearest the crosshair, and where the card and the brackets stand at several screen sizes.
+#   cmake --build <dir> --target scancard_test --config Release, then run scancard_test
+add_executable(scancard_test EXCLUDE_FROM_ALL
+	ms/scancard_test.cpp
+	ms/scancard_calc.h)
+
+# The MS smart lock's rules alone (ms/smartlock_calc.h): the MSSmart message read from its bytes (and refused when bad), the lock being
+# built carried on by the client's clock, the stale timer, and the brackets' size, growth and colour.
+#   cmake --build <dir> --target smartlock_test --config Release, then run smartlock_test
+add_executable(smartlock_test EXCLUDE_FROM_ALL
+	ms/smartlock_test.cpp
+	ms/smartlock_calc.h)
+
 # The MS boss bar's rules alone (ms/bossbar_calc.h): the MSBoss message read from its bytes (and refused when bad), the trail of the
 # health just lost, the percent shown, and where the bar stands at several screen sizes.
 #   cmake --build <dir> --target bossbar_test --config Release, then run bossbar_test
@@ -719,3 +760,21 @@ add_executable(weaponslots_test EXCLUDE_FROM_ALL
 add_executable(sheen_test EXCLUDE_FROM_ALL
 	tests/sheen_test.cpp
 	h9_sheen_calc.h)
+
+# The implant effects' rules alone (h9_implantfx_calc.h): MSImpGhost read from its bytes (and refused when bad), the Sandevistan's run
+# easing in and out, the world's sound factor and whose sounds it takes, the tint and the edge trail, the afterimages' timing, fading and
+# frozen frame, and the test command's numbers.
+#   cmake --build <dir> --target implantfx_test --config Release, then run implantfx_test
+add_executable(implantfx_test EXCLUDE_FROM_ALL
+	tests/implantfx_test.cpp
+	h9_implantfx_calc.h)
+
+# The implant gestures (h9_implantpose_calc.h, h9_implantpose_table.h): a use read from two MSImp SHOWs, the slot's gesture, the debounce
+# and the timing; with a folder, each gesture swept on every view or player model's left arm; "pose" writes one out for a picture.
+#   cmake --build <dir> --target implantpose_test --config Release, then run implantpose_test [view <game>/models | player <game>/models/player]
+add_executable(implantpose_test EXCLUDE_FROM_ALL
+	tests/implantpose_test.cpp
+	h9_implantpose_calc.h
+	h9_implantpose_table.h)
+target_include_directories(implantpose_test PRIVATE . ../common)
+set_target_properties(implantpose_test PROPERTIES CXX_STANDARD 17)

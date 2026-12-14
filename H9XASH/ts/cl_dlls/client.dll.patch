@@ -27,8 +27,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
                 the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
                 the build of 2026-12-10 02:59 is target client alone (item 106)
-Size          : 2588672 bytes
-SHA256        : D9FA2ACE236C4A5F952F31EBA56DC2E845D4FB1DC1544FC3434636EF0A4C4B0B
+                the build of 2026-12-13 22:34 is both targets, cmake --build reTS\build-win32 --config Release (items 140 and 141)
+Size          : 2657792 bytes
+SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2138,3 +2139,29 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
     at 0.7 of the art scale and width with its font one step smaller; the rows are the plaque's kinds. Not seen in a game.
 
     client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
+
+140. Implants, the adventure's client (2026-12-13; with msscript_mm.dll's implants, docs\IMPLANTS.txt)
+   cl_dll/h9_arpinv_draw.h, h9_arpinv_model.h, h9_arpinv_ui.h: the inventory window's body column, MSInv op 7 (IMPLANTS) and the
+   installed mark; an implant is dragged onto its body slot while a doctor's install mode is open. cl_dll/ms/implanthud.cpp,
+   implanthud_calc.h (new): the implant meters and the neural load bar (MSImp, sent to a game that says _msimp 1), and the
+   default keys MOUSE4 and MOUSE5 for ms_implant use 1 and 2, given once where no config binds them (cl_ms_implantbinds).
+   cl_dll/h9_implantfx.cpp, h9_implantfx_calc.h (new): the Chrono Core's (Sandevistan's) and the Kerenzikov's screen tint, the
+   trail at the screen's edges, the enemies' sounds pitched down and their afterimages (MSImpGhost); cl_h9_implantfx (1, saved;
+   0 off, between them fainter). cl_dll/ms/scancard.cpp, scancard_calc.h (new): the Scanner Eye's brackets and scan card
+   (MSScan). cl_dll/h9_implantpose.cpp, h9_implantpose_calc.h, h9_implantpose_table.h (new), h9_ctxanim.cpp: the left hand's
+   short gesture (temple, palm, fist, chest by the implant's body slot) when an implant is used, in first and third person;
+   cl_h9_implantpose (1, saved), cl_h9_implantpose_test. The Controls menu lists Implant 1 and 2 under ADVENTURE. Tests:
+   implanthud_test 301 passed, implantfx_test 103 passed, scancard_test 68 passed, implantpose_test all passed, 0 failed.
+
+141. The smart guns and the Smart Link's locks (2026-12-13; with mp.dll's change 66 and msscript_mm.dll's item 52; docs\SMART_WEAPONS.md)
+   cl_dll/ev_ts.cpp, ts_bullets.cpp, .h, h9_smartlink_client.cpp, .h (new): weapons 43 and 44 fire with their own sounds and no
+   silencer; the local player's own smart shot that would miss is bent here by the server's rule (dlls/h9_smartlink_calc.h) to
+   the lock nearest its line, so he never sees a miss the server turned into a hit, and a slow round of his homes as the
+   server's does; the message TSSmart draws another player's bent shot as a curved pale blue tracer with a light where it lands.
+   cl_dll/ms/smartlock.cpp, smartlock_calc.h (new): the Smart Link's lock brackets from msscript's MSSmart (an amber bracket
+   closing in while a lock builds, red with its number once locked, a short beep) and the locks handed to the fire core.
+   ts_weaponbar.cpp, h9_ownweapons.cpp: the guns' pictures (sprites\weapons\smartpistol.spr, smartsmg.spr) and their view
+   models (export-weapons\smartpistol, smartsmg); ts_buymenu.cpp, .h: never on the buy menu (their ammunition rows, 1 and 7).
+   Tests: smartlock_test 57 passed, 0 failed; handsgen_test 136 checks, 0 failed (45 view models).
+
+    client.dll MD5 : dcdbea58ef5670dcdba71eb148d4c929

@@ -928,6 +928,32 @@
      to a player who has no key for it and no config binding J
      (cl_h9_freekeys 4).
 
+ ms_implant use 1|2
+ ms_implant install <cell>
+ ms_implant remove <slot>
+     Player command on adventure and roleplay maps, msscript
+     (msscript\src\plugin\implants.cpp; design: msscript\design\implants.md).
+     use 1 and use 2 use the first and the second active implant
+     installed, in slot order (operating system, optics, arms, legs,
+     nervous system, circulatory system, skeleton), once it is ready: each
+     use adds its neural load, and at 100% the player overloads (stunned to
+     a crawl for 3 s, 15 health lost past the shield, never the last point,
+     every active locked for 8 s, the load back to 50%). The load drains 4%
+     a second from 2 s after the last use. Actives are refused on roleplay
+     maps unless msscript_implant_rp_actives is 1, and while the installed
+     implants take more capacity than the character has (10 + level / 2).
+     Keys: MOUSE4 and MOUSE5, given once by H9's client.dll where the key is
+     free (cl_ms_implantbinds); in the Controls menu, under ADVENTURE.
+     install and remove are sent by the inventory window (drag onto a body
+     slot, or use an implant): install puts the implant of that inventory
+     cell into its slot, the one already there going back to the cells;
+     remove takes a slot's implant out (slot 0 to 6, or its name: os,
+     optics, arms, legs, nervous, circulatory, skeleton). Both are refused
+     unless a doctor's install mode is open for you (the Cloning Officer, a
+     field doctor, msscript_implant doctor) or msscript_implant_anywhere is
+     1. An installed implant cannot be dropped until it is removed. A
+     refusal says why in the event log.
+
  ts_character   (also ms_character; /character or !character in chat)
      Player command on an adventure (adv_) map, msscript
      (msscript\src\plugin\charwindow.cpp): opens or closes the character
@@ -958,6 +984,55 @@
      a clock of their own, PASS or FAIL a line (it needs no map). break:
      empties a player's shield (the health untouched), as a blow would.
      fill: fills it.
+
+ msscript_implant [status|test|give|install <player> <script> [<tier>]|doctor <player> <0|1>|load <player> <n>]
+     Server console, msscript's implants (msscript\src\plugin\implants.cpp;
+     the rules and their numbers are msscript\src\character\implants.cpp).
+     status, the default: each player's capacity used and the most, the
+     neural load, overloads, the doctor's mode, whether the client reads
+     MSImp (_msimp), and each implant carried, installed or not. test: the
+     rules checked with no map (slots, capacity by level, cost by tier,
+     the rolls' duration and load, the load's drain and overload), PASS or
+     FAIL a line; node msscript\test\hitmath.mjs runs the same checks in the
+     harness. give: a rolled copy of an implant script (implant_scanner)
+     into a player's inventory, of that tier (0 Worn to 4 Singular) or one
+     rolled by the player's power. install: the same, installed at once
+     with no doctor (for tests). <player> is a slot, #userid or part of a
+     name. doctor: opens (1) or closes (0) a
+     doctor's install mode for a player, as an NPC doctor would. load: sets
+     a player's neural load; 100 or more overloads him.
+
+ msscript_implant_open <player>
+     Server console, for Apollo RP's plugin (ARP_NPCs, the Cloning Officer's
+     Implants entry; msscript\src\plugin\implants.cpp). Opens a player's
+     install mode as msscript_implant doctor does (it closes when he walks 160
+     units away) and answers in the cvar msscript_implant_got: "0" it has just
+     opened, "2" it was open already, "1 <text>" it cannot be opened (no
+     character, dead).
+
+ msscript_implant_got   (cvar, empty)
+     Server cvar: the answer to msscript_implant_open, for Apollo RP's plugin;
+     not a setting.
+
+ msscript_implant_anywhere <0|1>   (cvar, default 0)
+     Server cvar: 1, a player installs and removes implants anywhere, with no
+     doctor (for tests). 0: only while a doctor's install mode is open
+     (msscript\src\plugin\implants.cpp).
+
+ msscript_implant_rp_actives <0|1>   (cvar, default 0)
+     Server cvar: 1, active implants (ms_implant use) work on roleplay maps
+     too. 0: they are refused there; passive implants work everywhere
+     (msscript\src\plugin\implants.cpp).
+
+ msscript_doctors
+     Server console, on an adventure (adv_) map: lists the field doctors, the
+     map's info_ms_doctor entities (read from its BSP, and from
+     maps\<map>_doctors.txt in the entity lump's own text form): where each
+     stands, his fee and model, and whether he stands now. A player who uses a
+     doctor (the use key, looking at him) has the implant install mode opened;
+     a fee, if the entity has one, is taken from the character's credits each
+     time it opens, and using the doctor again closes it (msscript\src\plugin\
+     doctor.cpp, msscript\scripts\h9\doctor.script).
 
  msscript_element [status|test|hit <player> <monster> <how> [<damage>]]
      Server console, msscript's damage elements on an adventure (adv_) map
@@ -1045,6 +1120,31 @@
      Server cvar: a player's slow motion or slow pause also slows the
      monsters he sees and what they throw, to the rate it slows other players
      to (msscript\src\host\slowmo.cpp). 0: monsters keep their own speed.
+     A slowed monster's script timers (repeatdelay, callevent's delays)
+     slow with it, so its attacks keep pace with its animation.
+
+ msscript_sandevistan <player> [<seconds>] [<rate>]
+ msscript_sandevistan stop <player>
+ msscript_sandevistan status
+     Server console, a test tool (msscript\src\plugin\sandevistan.cpp): the
+     Sandevistan implant's slow (the Chrono Core, ms_implant use) started on
+     a player (index or part of the name) with no item, for that many
+     seconds (default 4, at most 30) with the others at that rate (default
+     0.2). The player stays at full speed; the monsters he sees and what they
+     throw, and the enemy players he sees (msscript_sandevistan_players), go
+     to the rate until it ends, and their bullets crawl as under slow pause
+     at 0.25 or under. A player who runs it is nobody's victim; of two
+     users, a monster takes the stronger slow. It ends on time, on death, on
+     an overload's stun, when the player leaves and at the map's end. stop
+     ends it now. status: who runs it and for how long, each player's rate,
+     and every slowed monster with its rate and who slows it.
+
+ msscript_sandevistan_players <0|1|2>   (cvar, default 1)
+     Server cvar: the players the Sandevistan slows, 1 those of another team
+     in a team game and nobody in a free-for-all, 2 every other player, 0
+     none (msscript\src\plugin\sandevistan.cpp). At 1 a player's team is his
+     team key; in a free-for-all the adventure's players are on one side. 2
+     is for tests with bots. Never the user or another user.
 
  msscript_classes <0|1>   (cvar, default 0)
      Server cvar: 1, a character of the adventure has a class (Heavy, Recon or
@@ -3223,6 +3323,10 @@
        0: no such item.
    arp_h9_cloning_price  (cvar, default 250000; configs\arp\arp.cfg)
        What Cloning Insurance costs at every salesman who sells it, in credits. The number of his npcs.ini sell line is not used, and the market does not move it. Live.
+   arp_h9_implant_price  (cvar, default 5000; configs\arp\arp.cfg)
+       What a visit to the Implants entry of a doctor whose npcs.ini block has the line  implants "1"  (on h9_tsrp_hive the Medical Division Cloning Officer) costs, in credits (ARP_NPCs).
+       Charged once when his install mode opens (msscript_implant_open), not for each implant, and not again while the mode is still open; msscript closes it when the player walks 160 units
+       away. 0: free. Live.
    arp_h9_cloning_spot  (cvar, default ""; configs\arp\arp.cfg)
        "<map> <x> <y> <z> [<yaw>]": a character that Cloning Insurance saved comes back there, on that map (a standing player's origin). Empty, or another map: where TS spawns him. Live.
    arp_h9_combatlog  (cvar, plugin default 0; configs\arp\arp.cfg ships "30")
@@ -5056,6 +5160,12 @@
                                  them; set 0 to have it done again at the next
                                  adventure map. A key the player bound is never
                                  changed. Saved
+ cl_ms_implantbinds 0|1          1 once H9's client.dll has given the implant
+                                 keys their defaults (MOUSE4, MOUSE5 for
+                                 ms_implant use 1, use 2) where no config uses
+                                 them; set 0 to have it done again at the next
+                                 adventure map that shows you implants. A key
+                                 the player bound is never changed. Saved
  cl_ms_objectives 0|1|2          an adventure map's objectives in H9's
                                  client.dll. 1 (default): a panel at the right
                                  with a bar for a count, and a popup at the top
@@ -5064,6 +5174,38 @@
                                  shows only for 12 seconds after a change or
                                  the command objective. 0: the server's plain
                                  text (also with cl_h9_vgui 0). Saved
+ cl_h9_implantfx <0-1>           how strong the implants' screen effects are
+                                 for you (1): while your Sandevistan runs, the
+                                 green tint and the trail at the screen's
+                                 edges (the trail needs OpenGL: not in the
+                                 browser client). 0 off, between 0 and 1
+                                 fainter. The world's sounds pitched down and
+                                 the green afterimages of a player running it
+                                 stay either way. Saved. H9's client.dll
+ cl_h9_implantfx_test <seconds> <rate> [entindex]
+                                 runs the Sandevistan's effects on your own
+                                 game with no server: the tint, the trail and
+                                 the world's sounds pitched down for that many
+                                 seconds (5) with the world at rate percent
+                                 (30), your own afterimages (seen in third
+                                 person) and, given an entindex, those of that
+                                 player or bot. Others see nothing. H9's
+                                 client.dll
+ cl_h9_implantpose 0|1           1 (default): when you use an implant your left
+                                 hand makes a short gesture (about half a
+                                 second) while the weapon stays in the right:
+                                 two fingers to the temple (operating system,
+                                 optics), the palm out (legs, nervous system),
+                                 a fist (arms), the hand to the chest
+                                 (circulatory, skeleton). In your view and on
+                                 your model in third person; others see it on
+                                 a player whose Sandevistan starts. 0: no
+                                 gesture, yours or theirs. Saved. H9's
+                                 client.dll
+ cl_h9_implantpose_test [slot 0-6|temple|palm|fist|chest] [entindex]
+                                 plays one gesture now with no server, yours
+                                 or that player's (seen in third person).
+                                 Others see nothing. H9's client.dll
  h9_keys                         shows the keys of the mode you play (adventure
                                  or roleplay) at the left for 12 seconds, as
                                  you have them bound; again takes them away
@@ -5542,6 +5684,11 @@
                                       set by the library
  h9_laserrifle             1          the same for the laser rifle (weapon 40)
  h9_mg42                   1          the same for the red laser MG42 (weapon 42)
+ h9_smartpistol            1          the same for the smart pistol (weapon 43)
+ h9_smartsmg               1          the same for the smart SMG (weapon 44). The
+                                      two smart guns are in no buy menu and no
+                                      match mode class: Apollo RP's dealers sell
+                                      them and the adventure drops them
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it

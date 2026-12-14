@@ -86,6 +86,7 @@ target_sources(hl PRIVATE
 	h9_ctxanim.cpp
 	h9_factions.cpp
 	h9_shielding.cpp
+	h9_smartlink.cpp
 	h9_gore.cpp
 	h9_quickthrow.cpp
 	h9_shiptrip.cpp
@@ -232,6 +233,13 @@ add_executable(race_test EXCLUDE_FROM_ALL
 	race_rally.h
 	race_rally.h
 	../pm_shared/h9_rally.h)
+
+# The smart guns' bend rule alone, with no engine (h9_smartlink_calc.h, shared with the client): which lock a miss goes to,
+# the aim, the damage share, the curved tracer, the homing turn of a slow round, the client's reach test.
+#   cmake --build <dir> --target smartlink_test --config Release, then run smartlink_test
+add_executable(smartlink_test EXCLUDE_FROM_ALL
+	tests/smartlink_test.cpp
+	h9_smartlink_calc.h)
 
 # Rally mode handling maths alone, with no engine (pm_shared/h9_rally.h): top speeds by surface, slides, the
 # handbrake, stopping, symmetry, the texture-name rules.
