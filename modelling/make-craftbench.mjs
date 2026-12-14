@@ -7,12 +7,14 @@
 //
 //   node modelling/make-craftbench.mjs [output folder, default H9XASH/ts/models/arp] [craft, gun or med: that one alone]     (needs smak beside modelling)
 //
-// One sequence, "idle". It also writes out/<name>_sheet.png to look at.
+// Three skins: 0 whole, 1 damaged (shot at, scorched, its lamp failing), 2 wrecked (burnt, splintered and torn open, its lamp dead). ARP_H9Craft puts
+// them on by what is left of the bench (arp_h9_craft_wear). One sequence, "idle". It also writes out/<name>_sheet.png to look at.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { buildMdl, indexed, check, render, tile, png, workshop } from "../smak/src/index.mjs";
+import { withFamilies } from "./skin-families.mjs";
 
 const HERE = join(fileURLToPath(import.meta.url), "..");
 const OUT = process.argv[2] ?? join(HERE, "..", "H9XASH", "ts", "models", "arp");
@@ -287,6 +289,66 @@ canvas.zone(CASE, (u, v) => times(metal(u, v, 401, 0.16, own([0.115, 0.115, 0.11
 // the tube of the lamp: full bright, white at its middle, and round it the purple of the HAVOC 9 menus, amber, or a cold green
 const glow = workshop.sheet(32, 32);
 glow.zone({ x: 0, y: 0, w: 32, h: 32 }, (u, v) => mix(own([0.5, 0.24, 0.78], [0.85, 0.42, 0.1], [0.2, 0.68, 0.6]), own([1, 0.95, 1], [1, 0.95, 0.8], [0.94, 1, 1]), bell(v - 15.5, 7) * (1 - 0.6 * bell(Math.min(u, 31 - u), 2))), 0);
+
+// ---- the damage: the same picture shot at and burnt. Every mark is a function of the place, with lower thresholds for the second step, so that the
+// damage grows where it was and nothing moves
+const HURT = [
+  { scorch: 0.62, hole: 0.3, scratch: 0.55, open: 1, dark: 0.93 },
+  { scorch: 0.545, hole: 0.42, scratch: 0.48, open: 0.64, dark: 0.74 },
+];
+const WOODEN = KIND === "med" ? [] : [TOP, EDGE, CRATE, GRIP];
+const inZone = (z, u, v) => u >= z.x && u < z.x + z.w && v >= z.y && v < z.y + z.h;
+/** The nearest shot hole of a grid of cells: how far, in pixels, and where it lies from (u, v). */
+function shot(u, v, chance, seed) {
+  const CELL = 34;
+  let best = { d: 99, x: 0, y: 0, r: 1 };
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++) {
+      const [a, b] = [Math.floor(u / CELL) + i, Math.floor(v / CELL) + j];
+      if (workshop.rand(a, b, seed) > chance) continue;
+      const [x, y] = [u - (a + workshop.rand(a, b, seed + 1)) * CELL, v - (b + workshop.rand(a, b, seed + 2)) * CELL];
+      const d = Math.hypot(x, y);
+      if (d < best.d) best = { d, x, y, r: 2 + 1.6 * workshop.rand(a, b, seed + 3) };
+    }
+  return best;
+}
+function hurt(c, u, v, L) {
+  const wooden = WOODEN.some((z) => inZone(z, u, v));
+  const fresh = wooden ? [0.56, 0.42, 0.26] : [0.52, 0.52, 0.5]; // what shows where it broke just now
+  c = times(c, L.dark);
+  // scratches and grazes, all along one way in each patch
+  const where = fbm(u / 40, v / 34, 701);
+  if (where > L.scratch) {
+    const a = 6 * fbm(u / 90, v / 80, 702);
+    const line = fbm((u * Math.cos(a) + v * Math.sin(a)) / 46, (v * Math.cos(a) - u * Math.sin(a)) / 1.5, 703);
+    c = mix(c, fresh, 0.75 * step(0.66, 0.74, line) * step(L.scratch, L.scratch + 0.06, where));
+  }
+  // broken away: splinters of wood and the dark behind them, or sheet metal torn open
+  const gone = wooden ? 0.6 * fbm(u / 34, v / 10, 711) + 0.4 * fbm(u / 12, v / 2.2, 712) : 0.75 * fbm(u / 26, v / 24, 713) + 0.25 * fbm(u / 4, v / 4, 714);
+  if (gone > L.open) c = mix(times(SOOT, 0.6 + 0.8 * fbm(u / 5, v / 5, 715)), [0.14, 0.08, 0.05], 0.4 * step(0.5, 0.7, fbm(u / 9, v / 2, 716)));
+  else if (gone > L.open - 0.028) c = times(fresh, 0.75 + 0.5 * fbm(u / 6, v / 1.6, 717));
+  // burnt: brown at the rim, soot within
+  const burn = 0.8 * fbm(u / 44, v / 38, 721) + 0.2 * fbm(u / 8, v / 8, 722);
+  c = mix(c, times([0.3, 0.18, 0.1], 0.5 + 0.8 * fbm(u / 7, v / 7, 723)), 0.65 * step(L.scorch - 0.07, L.scorch, burn));
+  c = mix(c, times(SOOT, 0.7 + 0.7 * fbm(u / 6, v / 6, 724)), 0.86 * step(L.scorch, L.scorch + 0.06, burn));
+  // shot holes: black, with a torn bright rim; in wood with splinters along the grain, in metal in a dent
+  const s = shot(u, v, L.hole, 731);
+  if (s.d < s.r * 0.95) return times(SOOT, 0.45);
+  if (wooden && Math.abs(s.y) < s.r * 1.1 && Math.abs(s.x) < s.r * 5) return mix(c, fresh, 0.85 * step(0.4, 0.6, fbm(u / 9, v / 1.1, 733)) * (1 - Math.abs(s.x) / (s.r * 5)));
+  if (s.d < s.r * 1.7) return mix(c, fresh, 0.8 * (1 - (s.d - s.r) / (s.r * 0.8)));
+  if (!wooden && s.d < s.r * 3) return times(c, 1 + (0.5 * -s.y / s.d - 0.15) * (1 - (s.d - s.r * 1.7) / (s.r * 1.3)));
+  return c;
+}
+/** A picture ({ width, height, rgb }) with `fn(colour, u, v)` done to every pixel. */
+function redo(image, fn) {
+  const rgb = Uint8Array.from(image.rgb);
+  for (let v = 0; v < image.height; v++)
+    for (let u = 0; u < image.width; u++) {
+      const at = (v * image.width + u) * 3;
+      fn([rgb[at] / 255, rgb[at + 1] / 255, rgb[at + 2] / 255], u, v).forEach((x, i) => (rgb[at + i] = Math.max(0, Math.min(255, Math.round(x * 255)))));
+    }
+  return { ...image, rgb };
+}
 
 // ---- the shape
 const mesh = workshop.shape(SIZE, SIZE);
@@ -718,19 +780,26 @@ for (const r of [2.9, 2.2]) {
 const texture = indexed(canvas.image(), `${NAME}.bmp`);
 const light = { ...indexed(glow.image(), `${NAME}_lamp.bmp`), flags: 4 };
 const on = (tris) => tris.map((t) => t.map((p) => ({ ...p, bone: 0 })));
-const mdl = buildMdl({
+const whole = buildMdl({
   name: `${NAME}.mdl`,
   bones: [{ name: "bench", parent: -1 }],
   bodyparts: [{ name: "body", models: [{ name: NAME, meshes: [{ tris: on(mesh.tris), texture }, { tris: on(lamp.tris), texture: light }] }] }],
   sequences: [{ name: "idle", fps: 10, loops: true, frames: [[[0, 0, 0, 0, 0, 0]]] }],
   smooth: 34,
 });
+// the lamp of a damaged bench is dim and dark at one end, that of a wrecked one is dead
+const DIM = [(c, u) => times(c, 0.2 + 0.42 * step(6, 22, u)), (c, u, v) => times([0.1, 0.1, 0.105], 0.5 + 0.8 * fbm(u / 4, v / 4, 741))];
+const mdl = withFamilies(whole, HURT.map((L, i) => ({
+  [`${NAME}.bmp`]: indexed(redo(canvas.image(), (c, u, v) => hurt(c, u, v, L)), `${NAME}_d${i + 1}.bmp`),
+  [`${NAME}_lamp.bmp`]: indexed(redo(glow.image(), DIM[i]), `${NAME}_lamp_d${i + 1}.bmp`),
+})));
 const report = check(mdl, "goldsrc");
 for (const line of [...report.facts, ...report.warnings.map((w) => `WARN ${w}`), ...report.errors.map((e) => `ERROR ${e}`)]) console.log(line);
 if (report.errors.length) process.exit(1);
 writeFileSync(join(OUT, `${NAME}.mdl`), mdl);
 const shots = [];
 for (const [yaw, pitch] of [[30, 18], [0, 6], [-40, 30], [0, 50], [180, 12], [75, 10]]) shots.push(render(mdl, { seq: 0, frame: 0, yaw, pitch, width: 640, height: 480 }));
+for (const skin of [1, 2]) for (const [yaw, pitch] of [[30, 18], [-40, 30]]) shots.push(render(mdl, { seq: 0, frame: 0, yaw, pitch, skin, width: 640, height: 480 }));
 const views = tile(shots, 2, []);
 writeFileSync(join(HERE, "out", `${NAME}_sheet.png`), png(views.width, views.height, views.rgba));
 console.log(`${join(OUT, `${NAME}.mdl`)} (${mdl.length} bytes, ${mesh.tris.length + lamp.tris.length} triangles)`);

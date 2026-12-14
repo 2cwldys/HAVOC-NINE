@@ -3633,6 +3633,15 @@
        Percent less experience for each such level, down to a tenth. 0: always the same.
    arp_h9_craft_resale  (cvar, default 15; configs\arp\arp.cfg)
        What a salesman pays for gear made at a bench, in percent of what he pays for the same gear found. 100: no difference.
+   arp_h9_craft_health  (cvar, default 1000; configs\arp\arp.cfg)
+       Benches can be shot and blown up: the damage that breaks a whole one. 0: nothing hurts a bench.
+   arp_h9_craft_wear, arp_h9_craft_smoke  (cvars, defaults 66 and 33; configs\arp\arp.cfg)
+       Percent of a bench left: under the first it looks damaged and under half of that wrecked, under the second it sparks and smokes.
+   arp_h9_craft_destroy  (cvar, default 1; configs\arp\arp.cfg)
+       A player's bench with nothing left. 1: gone for good when its owner is on the server, else out of order until somebody repairs it. 0: always out of order.
+       2: always gone. A bench an admin put up is never gone.
+   arp_h9_craft_repair_price, arp_h9_craft_repair_time  (cvars, defaults 5000 and 20; configs\arp\arp.cfg)
+       What repairing a bench from nothing costs, and the seconds it takes. A less damaged one costs and takes less.
    arp_h9_bench_add [craft|gun|medical]  (an admin of letter z, or the server's console)
        Puts up a bench before you that is nobody's, for good. Without a word: the Crafting Bench.
    arp_h9_bench_turn [number], arp_h9_bench_remove [number]  (the same)

@@ -374,7 +374,7 @@
    Scan         arp_h9_scan 1 (The Scanning Device (ARP_H9Cloak). 1: an item that shows up the cloaked near its user); arp_h9_scan_radius 1024 (How far
                 it reaches); arp_h9_scan_time 10 (The seconds it shows them up); arp_h9_scan_wait 30 (The seconds before the next scan). /scan, chat, and
                 arp_scan, console. docs\ARP_CLOAK.txt, 3.
-   Crafting     arp_h9_craft 1 (plugin 0): Crafting Bench, Gun Bench and Medical Bench (ARP_H9Craft): E at one crafts, CTRL+E at your own turns it or packs it up. Admins:
+   Crafting     arp_h9_craft 1 (plugin 0): Crafting Bench, Gun Bench and Medical Bench (ARP_H9Craft): E at one crafts, CTRL+E at your own turns it or packs it up, CTRL+E at a damaged one repairs it. Admins:
                 arp_h9_bench_add [craft|gun|medical], arp_h9_bench_turn [number], arp_h9_bench_remove [number], arp_h9_bench_list. The server's console: arp_h9_craft_reload,
                 arp_h9_craft_list. arp_h9_craft_own 1 (of each kind on a map), arp_h9_craft_map 24 (on a map in all), arp_h9_craft_resale 15 (percent a salesman pays for gear from
                 a bench). The recipes and the other settings: docs\ARP_CRAFTING.txt.

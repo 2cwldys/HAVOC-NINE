@@ -4,6 +4,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <hamsandwich>
 #include <sqlx>
 #include <ApolloRP>
 #include <ApolloRP_Items>
@@ -25,6 +26,10 @@
 //
 // BENCHES stand where an admin or a player put them, and stay. Where they are kept: the table arp_h9_benches of ARP's database, or on a central server HAVOC 9's
 // (h9web arpbenches.js), the same on every such server. ARP_H9Central asks for them and calls H9Craft_BenchBegin, H9Craft_BenchAdd, H9Craft_BenchEnd and H9Craft_Answer.
+//
+// DAMAGE. A bench can be shot, blown up and broken (arp_h9_craft_health). What is left of it is kept in percent, for this map: under arp_h9_craft_wear it wears its model's
+// skin 1, under half of that skin 2, under arp_h9_craft_smoke it sparks and smokes. At 0 it is out of order until somebody repairs it, or it is gone for good
+// (arp_h9_craft_destroy): never one an admin put up, and one whose owner is not on the server only when the cvar says so.
 //
 // THE SKILL is msscript's Crafting (msscript_craft). Without msscript there is none, and what a recipe asks of it is not asked.
 //
@@ -70,6 +75,7 @@ new const g_EfShow[][] = {"HEALTH +%d","ARMOR +%d","HUNGER -%d","THIRST -%d","CR
 
 enum { BOOKS_WAIT, BOOKS_LOCAL, BOOKS_CENTRAL }
 enum { ASK_NONE, ASK_PUT, ASK_TAKE, ASK_TURN }
+enum { OWN_CRAFT, OWN_TURN, OWN_PACK, OWN_FIX }
 
 new const BN_CLASS[] = "arp_h9_bench"
 #define BN_MAGIC 0x43524654
@@ -85,6 +91,12 @@ new p_Best
 new p_Fade
 new p_Gear
 new p_Got
+new p_Health
+new p_Wear
+new p_SmokeAt
+new p_Destroy
+new p_FixPrice
+new p_FixTime
 
 new g_Msg
 
@@ -191,6 +203,29 @@ new g_Waiting[MAX_PLAYERS + 1]       // what he asked of the central books (ASK_
 new g_WaitKind[MAX_PLAYERS + 1]      // ... about a bench of this kind
 new g_Asker                          // the admin who asked for a bench last
 
+// ---- what is left of them, and who repairs one
+new Float:g_BHp[BENCHES]             // percent, 0: out of order
+new Float:g_BSmoke[BENCHES]          // when it next sparks and smokes
+new Float:g_BTold[BENCHES]           // when its owner was last told that it is hit
+new g_BFix[BENCHES]                  // who repairs it, 0 nobody
+new Float:g_FixFrom[BENCHES]
+new Float:g_FixTo[BENCHES]
+new Float:g_FixNext[BENCHES]         // the next spark and sound of it
+new Float:g_FixSpot[BENCHES][3]
+new Float:g_FixHp[BENCHES]
+new g_FixLeft[BENCHES]
+new g_Fixing[MAX_PLAYERS + 1]        // the bench he repairs + 1
+new const g_FixSnd[][] = {"buttons/spark1.wav","buttons/spark5.wav","buttons/lever1.wav","debris/metal2.wav","debris/metal4.wav"}
+new const g_HitSnd[][] = {"debris/metal1.wav","debris/metal3.wav","debris/wood1.wav","debris/wood2.wav"}
+new const g_GoneSnd[][] = {"debris/bustmetal1.wav","debris/bustcrate2.wav"}
+new bool:g_FixOk[sizeof g_FixSnd]
+new bool:g_HitOk[sizeof g_HitSnd]
+new bool:g_GoneOk[sizeof g_GoneSnd]
+new g_Black                          // black smoke
+new g_Boom
+new g_GibMetal
+new g_GibWood
+
 // ---- who is at one
 new g_At[MAX_PLAYERS + 1]            // the bench + 1
 new bool:g_Win[MAX_PLAYERS + 1]      // in the window, not the menu
@@ -256,8 +291,33 @@ public plugin_precache()
 	}
 
 	g_Smoke = engfunc(EngFunc_PrecacheModel,"sprites/steam1.spr")
+	g_Black = extra("sprites/black_smoke1.spr")
+	g_Boom = extra("sprites/zerogxplode.spr")
+	g_GibMetal = extra("models/metalplategibs.mdl")
+	g_GibWood = extra("models/woodgibs.mdl")
+	for(new i;i < sizeof g_FixSnd;i++)
+		g_FixOk[i] = heard(g_FixSnd[i])
+	for(new i;i < sizeof g_HitSnd;i++)
+		g_HitOk[i] = heard(g_HitSnd[i])
+	for(new i;i < sizeof g_GoneSnd;i++)
+		g_GoneOk[i] = heard(g_GoneSnd[i])
 
 	sounds_read()
+}
+
+// a sprite, a model or a sound that may be missing
+extra(const file[])
+	return file_exists(file,true) ? engfunc(EngFunc_PrecacheModel,file) : 0
+
+bool:heard(const sample[])
+{
+	new path[80]
+	formatex(path,charsmax(path),"sound/%s",sample)
+	if(!file_exists(path,true))
+		return false
+	engfunc(EngFunc_PrecacheSound,sample)
+
+	return true
 }
 
 public plugin_init()
@@ -281,6 +341,19 @@ public plugin_init()
 	p_Best = register_cvar("arp_h9_craft_best","3")
 	// percent less experience for each Crafting level above what a recipe asks, down to a tenth
 	p_Fade = register_cvar("arp_h9_craft_xp_fade","15")
+
+	// the damage that breaks a whole bench, 0: nothing hurts one
+	p_Health = register_cvar("arp_h9_craft_health","1000")
+	// percent of it left: under this it looks damaged, under half of this wrecked; and under which it sparks and smokes. 0: never
+	p_Wear = register_cvar("arp_h9_craft_wear","66")
+	p_SmokeAt = register_cvar("arp_h9_craft_smoke","33")
+	// a player's bench at 0: 0 it only breaks down, 1 it is gone for good while its owner is on the server and else breaks down, 2 it is always gone
+	p_Destroy = register_cvar("arp_h9_craft_destroy","1")
+	// what repairing one from 0 costs (less of it, less), and the seconds that takes
+	p_FixPrice = register_cvar("arp_h9_craft_repair_price","5000")
+	p_FixTime = register_cvar("arp_h9_craft_repair_time","20")
+	RegisterHam(Ham_TakeDamage,"info_target","BenchHurt")
+	RegisterHam(Ham_TraceAttack,"info_target","BenchTraced",1)
 
 	register_concmd("arp_h9_bench_add","CmdAdd",_,"[kind] - puts a bench up before you, for good: craft, gun, medical (crafting.ini)")
 	register_concmd("arp_h9_bench_remove","CmdRemove",_,"[number] - takes the bench you look at away, or the one with this number")
@@ -1752,6 +1825,13 @@ begin(id,b)
 		leave(id,0)
 	if(!LibraryExists("arp_inventory",LibType_Library))
 		return
+	if(g_BHp[b] <= 0.0)
+	{
+		ARP_ClientPrint(id,"This bench is out of order. It has to be repaired first.")
+		return
+	}
+	if(g_Fixing[id])
+		fix_stop(g_Fixing[id] - 1,"The repair stopped^nNothing was paid")
 
 	new window = h9vgui_protocol(id) >= CRAFT_PROTOCOL && arpvgui_wanted(id)
 	if(!ARP_CraftBegin(id,window))
@@ -1842,6 +1922,8 @@ public client_disconnect(id)
 
 forget(id)
 {
+	if(g_Fixing[id])
+		fix_stop(g_Fixing[id] - 1,"")
 	g_At[id] = 0
 	g_Left[id] = 0
 	g_Waiting[id] = ASK_NONE
@@ -2578,7 +2660,9 @@ public client_PreThink(id)
 		if(!g_Left[id])
 			leave(id,0)
 	}
-	else if((pev(id,pev_button) & IN_DUCK) && owns(id,b))
+	else if(g_Fixing[id])
+		fix_stop(g_Fixing[id] - 1,"The repair stopped^nNothing was paid")
+	else if(g_BHp[b] <= 0.0 || ((pev(id,pev_button) & IN_DUCK) && (owns(id,b) || hurt(b))))
 		menu_owner(id,b)
 	else
 		begin(id,b)
@@ -2592,10 +2676,22 @@ public Tick()
 	if(!on())
 	{
 		for(new id = 1;id <= MAX_PLAYERS;id++)
+		{
 			if(g_At[id])
 				leave(id,0)
+			if(g_Fixing[id])
+				fix_stop(g_Fixing[id] - 1,"")
+		}
 		return
 	}
+	for(new b;b < BENCHES;b++)
+		if(g_BOn[b])
+		{
+			if(g_BFix[b])
+				fix_tick(b,now)
+			else
+				smoulder(b,now)
+		}
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
@@ -2638,7 +2734,7 @@ public Tick()
 // what he looks at
 hint(id,Float:now)
 {
-	new b = aimed(id),text[96]
+	new b = aimed(id),text[128],left[32],bool:bad
 	if(b < 0)
 	{
 		g_LookAt[id] = 0
@@ -2649,8 +2745,19 @@ hint(id,Float:now)
 
 	g_LookAt[id] = b + 1
 	g_Look[id] = now + 0.5
-	formatex(text,charsmax(text),"%s^nE: craft%s",g_KName[g_BK[b]],owns(id,b) ? "   CTRL+E: turn it or pack it up" : "")
-	h9vgui_notice(id,"arpcraft.hint",H9V_NOTICE_BANNER,text,0.8,0.2,200,200,255,-1.0,0.62)
+	bad = hurt(b)
+	if(g_BHp[b] <= 0.0)
+		formatex(text,charsmax(text),"%s: out of order^nE: repair it",g_KName[g_BK[b]])
+	else
+	{
+		if(bad)
+			formatex(left,charsmax(left),": %d%% left",whole(b))
+		formatex(text,charsmax(text),"%s%s^nE: craft%s",g_KName[g_BK[b]],left,bad ? (owns(id,b) ? "   CTRL+E: repair it, turn it" : "   CTRL+E: repair it") : owns(id,b) ? "   CTRL+E: turn it or pack it up" : "")
+	}
+	if(g_BHp[b] < 33.0)
+		h9vgui_notice(id,"arpcraft.hint",H9V_NOTICE_BANNER,text,0.8,0.2,255,140,110,-1.0,0.62)
+	else
+		h9vgui_notice(id,"arpcraft.hint",H9V_NOTICE_BANNER,text,0.8,0.2,200,200,255,-1.0,0.62)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the benches in the world
@@ -2679,6 +2786,7 @@ ent_make(b)
 	set_pev(ent,pev_iuser2,BN_MAGIC)
 	g_BEnt[b] = ent
 	ent_stand(b)
+	wear(b)
 }
 
 // it stands as g_BAt and g_BYaw say: its box lies along the map's axes, so a bench is turned by quarters
@@ -2742,6 +2850,10 @@ bench_new(num,const Float:at[3],yaw,const kind[],const owner[],const name[])
 	copy(g_BName[b],charsmax(g_BName[]),name)
 	g_BEnt[b] = 0
 	g_BSeen[b] = true
+	g_BHp[b] = 100.0
+	g_BSmoke[b] = 0.0
+	g_BTold[b] = 0.0
+	g_BFix[b] = 0
 	ent_make(b)
 
 	return b
@@ -2752,6 +2864,8 @@ bench_off(b)
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_At[id] == b + 1)
 			leave(id,1)
+	if(g_BFix[b])
+		fix_stop(b,"The bench is gone^nNothing was paid")
 
 	new ent = g_BEnt[b]
 	g_BEnt[b] = 0
@@ -2972,38 +3086,69 @@ stands(id)
 	h9vgui_notice(id,"arpcraft.note",H9V_NOTICE_BANNER,"Your bench stands^nE on it opens it",4.0,0.5,150,220,150,-1.0,0.45)
 }
 
+// a line of the menu below: the bench's number and what to do with it
+menu_line(m,b,const text[],what)
+{
+	new info[16]
+	formatex(info,charsmax(info),"%d %d",g_BNum[b],what)
+	menu_additem(m,text,info)
+}
+
+// of a bench: its owner's, and anybody's when it is damaged
 menu_owner(id,b)
 {
-	new k = g_BK[b],m = menu_create(g_KName[k],"MenuOwner"),info[12]
-	num_to_str(g_BNum[b],info,charsmax(info))
-	menu_additem(m,"Craft",info)
-	menu_additem(m,"Turn it",info)
-	menu_additem(m,"Pack it up",info)
-	arpvgui_menu_display(id,m,"arpcraft.own",g_KName[k],"MenuOwner")
+	new k = g_BK[b],head[64],text[64],bool:bad = hurt(b)
+	if(bad)
+		formatex(head,charsmax(head),"%s: %s",g_KName[k],g_BHp[b] <= 0.0 ? "out of order" : "damaged")
+	else
+		copy(head,charsmax(head),g_KName[k])
+
+	new m = menu_create(head,"MenuOwner")
+	if(g_BHp[b] > 0.0)
+		menu_line(m,b,"Craft",OWN_CRAFT)
+	if(bad)
+	{
+		formatex(text,charsmax(text),"Repair it: $%d, %d seconds",fix_cost(b),fix_secs(b))
+		menu_line(m,b,text,OWN_FIX)
+	}
+	if(owns(id,b))
+	{
+		menu_line(m,b,"Turn it",OWN_TURN)
+		menu_line(m,b,bad ? "Pack it up (repair it first)" : "Pack it up",OWN_PACK)
+	}
+	arpvgui_menu_display(id,m,"arpcraft.own",head,"MenuOwner")
 }
 
 public MenuOwner(id,menu,item)
 {
-	new access,info[12],text[4],callback
+	new access,info[16],text[4],callback,num[12],act[4]
 	if(item != MENU_EXIT)
 		menu_item_getinfo(menu,item,access,info,charsmax(info),text,charsmax(text),callback)
 	menu_destroy(menu)
 	if(item == MENU_EXIT || !is_user_alive(id) || !on())
 		return PLUGIN_HANDLED
 
-	new b = by_num(str_to_num(info))
-	if(b < 0 || !owns(id,b) || away(id,b) > get_pcvar_float(p_Reach))
+	parse(info,num,charsmax(num),act,charsmax(act))
+	new b = by_num(str_to_num(num)),what = str_to_num(act)
+	if(b < 0 || away(id,b) > get_pcvar_float(p_Reach))
 		return PLUGIN_HANDLED
-	if(!item)
+	if(what == OWN_CRAFT)
 	{
 		begin(id,b)
 		return PLUGIN_HANDLED
 	}
+	if(what == OWN_FIX)
+	{
+		fix_start(id,b)
+		return PLUGIN_HANDLED
+	}
+	if(!owns(id,b))
+		return PLUGIN_HANDLED
 
 	new thing = g_KItem[g_BK[b]],had = ARP_GetUserItemNum(id,thing)
 	if(g_Waiting[id])
 		return PLUGIN_HANDLED
-	if(item == 1)
+	if(what == OWN_TURN)
 	{
 		new yaw = turn_to(id,b,false)
 		if(yaw < 0)
@@ -3022,6 +3167,12 @@ public MenuOwner(id,menu,item)
 		// again, until it stands as he wants it
 		if(yaw >= 0)
 			menu_owner(id,b)
+		return PLUGIN_HANDLED
+	}
+	// else packing it up would be a repair for nothing
+	if(hurt(b))
+	{
+		ARP_ClientPrint(id,"Repair it first: a damaged bench is not packed up.")
 		return PLUGIN_HANDLED
 	}
 	if(ARP_InvRoom(id,thing,1) < 1)
@@ -3050,6 +3201,351 @@ public MenuOwner(id,menu,item)
 	ARP_ClientPrint(id,"You packed your bench up.")
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- damage and repair
+
+bool:hurt(b)
+	return g_BHp[b] < 99.5
+
+// what is left of it, in whole percent: 1 as long as it works
+whole(b)
+	return g_BHp[b] <= 0.0 ? 0 : clamp(floatround(g_BHp[b]),1,100)
+
+// its looks and whether it can be hit, by what is left of it
+wear(b)
+{
+	new ent = g_BEnt[b],Float:under = get_pcvar_float(p_Wear)
+	if(!ent || !pev_valid(ent))
+		return
+	set_pev(ent,pev_skin,g_BHp[b] <= 0.0 || g_BHp[b] < under * 0.5 ? 2 : g_BHp[b] < under ? 1 : 0)
+	set_pev(ent,pev_takedamage,g_BHp[b] > 0.0 && get_pcvar_float(p_Health) > 0.0 ? DAMAGE_YES : DAMAGE_NO)
+	set_pev(ent,pev_health,floatmax(g_BHp[b],1.0))
+}
+
+spark(const Float:at[3])
+{
+	engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
+	write_byte(TE_SPARKS)
+	engfunc(EngFunc_WriteCoord,at[0])
+	engfunc(EngFunc_WriteCoord,at[1])
+	engfunc(EngFunc_WriteCoord,at[2])
+	message_end()
+}
+
+// a place on it: above its floor, anywhere along it
+place(b,Float:up,Float:out[3])
+{
+	new Float:along = random_float(-26.0,26.0),Float:off = random_float(-12.0,12.0)
+	out[0] = g_BAt[b][0] + (g_BYaw[b] % 180 ? along : off)
+	out[1] = g_BAt[b][1] + (g_BYaw[b] % 180 ? off : along)
+	out[2] = g_BAt[b][2] + up
+}
+
+// one of the sounds that are there, from the bench
+clang(b,const sounds[][],const bool:ok[],count,Float:loud)
+{
+	new pick = random(count)
+	for(new i;i < count && !ok[pick];i++)
+		pick = (pick + 1) % count
+	if(ok[pick] && g_BEnt[b] && pev_valid(g_BEnt[b]))
+		engfunc(EngFunc_EmitSound,g_BEnt[b],CHAN_BODY,sounds[pick],loud,ATTN_NORM,0,random_num(92,108))
+}
+
+public BenchTraced(ent,attacker,Float:damage,Float:dir[3],tr,bits)
+{
+	new Float:at[3]
+	if(bench_of(ent) < 0)
+		return HAM_IGNORED
+	get_tr2(tr,TR_vecEndPos,at)
+	spark(at)
+
+	return HAM_IGNORED
+}
+
+public BenchHurt(ent,inflictor,attacker,Float:damage,bits)
+{
+	new b = bench_of(ent),Float:now = get_gametime(),Float:full = get_pcvar_float(p_Health)
+	if(b < 0)
+		return HAM_IGNORED
+	if(!on() || damage <= 0.0 || full <= 0.0 || g_BHp[b] <= 0.0)
+		return HAM_SUPERCEDE
+
+	g_BHp[b] = floatmax(g_BHp[b] - damage * 100.0 / full,0.0)
+	if(g_BFix[b])
+		fix_stop(b,"The bench was hit^nNothing was paid")
+	clang(b,g_HitSnd,g_HitOk,sizeof g_HitSnd,0.9)
+	if(g_BHp[b] <= 0.0)
+		broken(b,attacker)
+	else
+	{
+		wear(b)
+		if(now >= g_BTold[b])
+		{
+			g_BTold[b] = now + 20.0
+			owner_tell(b,"is being damaged")
+		}
+	}
+
+	return HAM_SUPERCEDE
+}
+
+// the player whose bench it is, 0 when he is not here
+owner_of(b)
+{
+	if(g_BOwner[b][0])
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(is_user_connected(id) && !is_user_bot(id) && owns(id,b))
+				return id
+
+	return 0
+}
+
+owner_tell(b,const what[])
+{
+	new id = owner_of(b),text[96]
+	if(!id)
+		return
+	formatex(text,charsmax(text),"Your %s %s",g_KName[g_BK[b]],what)
+	ARP_ClientPrint(id,"%s.",text)
+	h9vgui_notice(id,"arpcraft.note",H9V_NOTICE_BANNER,text,4.0,0.5,255,90,90,-1.0,0.45)
+}
+
+// nothing is left of it: out of order, or gone for good
+broken(b,attacker)
+{
+	new mode = get_pcvar_num(p_Destroy),bool:gone = g_BOwner[b][0] && (mode > 1 || (mode == 1 && owner_of(b))),by[33] = "something",Float:none[3],num = g_BNum[b]
+	if(attacker >= 1 && attacker <= MAX_PLAYERS && is_user_connected(attacker))
+		get_user_name(attacker,by,charsmax(by))
+
+	// what the central books do not hear of stays: it would stand there again in a minute
+	if(gone && g_Books == BOOKS_CENTRAL && !central_ask(0,num,"",none,-1))
+		gone = false
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_At[id] == b + 1)
+		{
+			ARP_ClientPrint(id,"The bench is broken.%s",g_Left[id] ? " Nothing was used up." : "")
+			leave(id,1)
+		}
+	ARP_Log("Crafting on %s: bench %d (%s) of %s %s by ^"%s^"",g_Map,num,g_BKind[b],g_BOwner[b][0] ? g_BName[b] : "the server",gone ? "destroyed" : "broken down",by)
+	owner_tell(b,gone ? "was destroyed" : "broke down")
+	burst(b,gone)
+	if(!gone)
+	{
+		wear(b)
+		return
+	}
+	if(g_Books == BOOKS_LOCAL)
+		row_del(num)
+	bench_off(b)
+}
+
+burst(b,bool:gone)
+{
+	new Float:at[3]
+	at[0] = g_BAt[b][0]
+	at[1] = g_BAt[b][1]
+	at[2] = g_BAt[b][2] + 30.0
+	if(g_Boom)
+	{
+		engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
+		write_byte(TE_EXPLOSION)
+		engfunc(EngFunc_WriteCoord,at[0])
+		engfunc(EngFunc_WriteCoord,at[1])
+		engfunc(EngFunc_WriteCoord,at[2] + 8.0)
+		write_short(g_Boom)
+		write_byte(gone ? 14 : 8)
+		write_byte(20)
+		write_byte(TE_EXPLFLAG_NOSOUND)
+		message_end()
+	}
+	gibs(b,at,g_GibMetal,gone ? 10 : 4,0x02)
+	gibs(b,at,g_GibWood,gone ? 10 : 4,0x08)
+
+	// the sound from a spot of its own: the bench goes now
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return
+	engfunc(EngFunc_SetOrigin,ent,at)
+	for(new i;i < sizeof g_GoneSnd;i++)
+		if(g_GoneOk[i])
+			engfunc(EngFunc_EmitSound,ent,i ? CHAN_ITEM : CHAN_BODY,g_GoneSnd[i],1.0,ATTN_NORM,0,random_num(88,100))
+	set_pev(ent,pev_iuser2,BN_MAGIC + 1)
+	set_task(4.0,"SpotGone",ent)
+}
+
+public SpotGone(ent)
+	if(pev_valid(ent) && pev(ent,pev_iuser2) == BN_MAGIC + 1)
+		engfunc(EngFunc_RemoveEntity,ent)
+
+gibs(b,const Float:at[3],model,count,flags)
+{
+	if(!model)
+		return
+	new bool:along = bool:(g_BYaw[b] % 180)
+	engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
+	write_byte(TE_BREAKMODEL)
+	engfunc(EngFunc_WriteCoord,at[0])
+	engfunc(EngFunc_WriteCoord,at[1])
+	engfunc(EngFunc_WriteCoord,at[2])
+	engfunc(EngFunc_WriteCoord,along ? 56.0 : 26.0)
+	engfunc(EngFunc_WriteCoord,along ? 26.0 : 56.0)
+	engfunc(EngFunc_WriteCoord,36.0)
+	engfunc(EngFunc_WriteCoord,0.0)
+	engfunc(EngFunc_WriteCoord,0.0)
+	engfunc(EngFunc_WriteCoord,90.0)
+	write_byte(16)
+	write_short(model)
+	write_byte(count)
+	write_byte(50)
+	write_byte(flags)
+	message_end()
+}
+
+// a badly damaged bench sparks and smokes, the more often and the thicker the less is left of it
+smoulder(b,Float:now)
+{
+	new Float:under = get_pcvar_float(p_SmokeAt),Float:at[3]
+	if(under <= 0.0 || g_BHp[b] >= under || now < g_BSmoke[b])
+		return
+	new Float:bad = 1.0 - g_BHp[b] / under
+	g_BSmoke[b] = now + 1.8 - bad + random_float(0.0,0.4)
+	if(!random(2))
+	{
+		place(b,random_float(34.0,56.0),at)
+		spark(at)
+		clang(b,g_FixSnd,g_FixOk,2,0.4)
+	}
+	if(!g_Black)
+		return
+	place(b,44.0,at)
+	engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
+	write_byte(TE_SPRITE)
+	engfunc(EngFunc_WriteCoord,at[0])
+	engfunc(EngFunc_WriteCoord,at[1])
+	engfunc(EngFunc_WriteCoord,at[2] + 14.0)
+	write_short(g_Black)
+	write_byte(4 + floatround(bad * 4.0))
+	write_byte(100)
+	message_end()
+}
+
+// what repairing it costs and how long that takes, by what is missing of it
+fix_cost(b)
+	return floatround(max(get_pcvar_num(p_FixPrice),0) * (100.0 - g_BHp[b]) / 100.0,floatround_ceil)
+
+fix_secs(b)
+	return get_pcvar_num(p_FixTime) < 1 ? 0 : max(floatround(min(get_pcvar_num(p_FixTime),600) * (100.0 - g_BHp[b]) / 100.0,floatround_ceil),2)
+
+bool:can_pay(id,cost)
+	return cost <= max(ARP_GetUserWallet(id),0) + max(ARP_GetUserBank(id),0)
+
+// anybody repairs a bench, as anybody crafts at one; he pays when it is done
+fix_start(id,b)
+{
+	if(g_Fixing[id] || !hurt(b))
+		return
+	if(g_BFix[b])
+	{
+		ARP_ClientPrint(id,"Somebody repairs it already.")
+		return
+	}
+	if(!can_pay(id,fix_cost(b)))
+	{
+		ARP_ClientPrint(id,"Repairing it costs $%d, which you do not have.",fix_cost(b))
+		return
+	}
+	if(g_At[id])
+		leave(id,1)
+
+	new Float:now = get_gametime()
+	g_BFix[b] = id
+	g_Fixing[id] = b + 1
+	g_FixFrom[b] = now
+	g_FixTo[b] = now + float(fix_secs(b))
+	g_FixNext[b] = now
+	g_FixLeft[b] = -1
+	pev(id,pev_origin,g_FixSpot[b])
+	pev(id,pev_health,g_FixHp[b])
+	ARP_ClientPrint(id,"You repair the bench. It costs $%d, paid when it is done. Moving away, attacking or getting hurt stops it.",fix_cost(b))
+}
+
+// text "": he is told nothing
+fix_stop(b,const text[])
+{
+	new id = g_BFix[b]
+	g_BFix[b] = 0
+	if(id < 1 || id > MAX_PLAYERS)
+		return
+	g_Fixing[id] = 0
+	if(!text[0] || !is_user_connected(id))
+		return
+	h9vgui_notice_bar(id,"arpcraft.fix",text,0,2.5,255,120,100,-1.0,0.3)
+	ARP_ClientPrint(id,"The repair stopped. Nothing was paid.")
+}
+
+fix_tick(b,Float:now)
+{
+	new id = g_BFix[b],Float:at[3],Float:hp
+	if(!is_user_alive(id))
+	{
+		fix_stop(b,"The repair stopped^nNothing was paid")
+		return
+	}
+	pev(id,pev_origin,at)
+	pev(id,pev_health,hp)
+	if(get_distance_f(at,g_FixSpot[b]) > 32.0)
+		fix_stop(b,"You moved away^nNothing was paid")
+	else if(pev(id,pev_button) & (IN_ATTACK | IN_ATTACK2))
+		fix_stop(b,"You attacked^nNothing was paid")
+	else if(hp < g_FixHp[b] - 0.5)
+		fix_stop(b,"You were hurt^nNothing was paid")
+	if(!g_BFix[b])
+		return
+	g_FixHp[b] = hp
+	if(now >= g_FixTo[b])
+	{
+		fix_done(b)
+		return
+	}
+
+	new left = floatround(g_FixTo[b] - now,floatround_ceil)
+	if(left != g_FixLeft[b])
+	{
+		new text[64]
+		g_FixLeft[b] = left
+		formatex(text,charsmax(text),"Repairing the bench: %d s",left)
+		h9vgui_notice_bar(id,"arpcraft.fix",text,floatround((now - g_FixFrom[b]) * 1000.0 / floatmax(g_FixTo[b] - g_FixFrom[b],0.1)),1.6,200,200,120,-1.0,0.3)
+	}
+	if(now >= g_FixNext[b])
+	{
+		g_FixNext[b] = now + random_float(0.4,0.9)
+		place(b,random_float(20.0,50.0),at)
+		spark(at)
+		clang(b,g_FixSnd,g_FixOk,sizeof g_FixSnd,0.8)
+	}
+}
+
+fix_done(b)
+{
+	new id = g_BFix[b],cost = fix_cost(b)
+	if(!can_pay(id,cost))
+	{
+		fix_stop(b,"You cannot pay for the repair^nIt is not done")
+		return
+	}
+	g_BFix[b] = 0
+	g_Fixing[id] = 0
+	new wallet = ARP_GetUserWallet(id),cash = min(cost,max(wallet,0))
+	if(cash)
+		ARP_SetUserWallet(id,wallet - cash)
+	if(cost > cash)
+		ARP_SetUserBank(id,ARP_GetUserBank(id) - (cost - cash))
+	ARP_SaveUser(id)
+	g_BHp[b] = 100.0
+	wear(b)
+	ARP_ClientPrint(id,"The bench is repaired. It cost $%d.",cost)
+	h9vgui_notice_bar(id,"arpcraft.fix","The bench is repaired",1000,3.0,150,220,150,-1.0,0.3)
 }
 
 // ---- admins
@@ -3161,7 +3657,7 @@ public CmdList(id,level,cid)
 		return PLUGIN_HANDLED
 	for(new b;b < BENCHES;b++)
 		if(g_BOn[b])
-			console_print(id,"%d  %s  at %.0f %.0f %.0f, %d degrees, kind %s%s",g_BNum[b],g_BOwner[b][0] ? g_BName[b] : "(the server's)",g_BAt[b][0],g_BAt[b][1],g_BAt[b][2],g_BYaw[b],g_BKind[b],g_BEnt[b] ? "" : ", NOT STANDING")
+			console_print(id,"%d  %s  at %.0f %.0f %.0f, %d degrees, kind %s, health %d of 100%s",g_BNum[b],g_BOwner[b][0] ? g_BName[b] : "(the server's)",g_BAt[b][0],g_BAt[b][1],g_BAt[b][2],g_BYaw[b],g_BKind[b],whole(b),g_BEnt[b] ? "" : ", NOT STANDING")
 	console_print(id,"[ARP] %d benches, kept %s",benches(),g_Books == BOOKS_CENTRAL ? "by HAVOC 9's server" : g_Books == BOOKS_LOCAL ? "in this server's database" : "(not known yet)")
 
 	return PLUGIN_HANDLED

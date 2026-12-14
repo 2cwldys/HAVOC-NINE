@@ -442,6 +442,7 @@ CONTENTS
      What     things are made at benches that players and admins set down: a Crafting Bench (the Scrap Dealer sells it), a Gun Bench and a Medical Bench (built).
      You see  E at a bench opens its window beside your inventory: nine places, the recipes, what is missing, the chance. A bar, sounds and sparks, and the thing is made.
               Nothing is used up before the bar is full. The skill Crafting grows with it. A gun from a bench says "Bench-made" and sells for little.
+              A bench can be shot to pieces and repaired: damaged and wrecked it looks it.
      Switch   arp_h9_craft (plugin 0, arp.cfg 1) and the arp_h9_craft_ settings. The recipes: configs\arp\crafting_craft.ini, crafting_gun.ini, crafting_medical.ini.
 
 5. TEAMS, DOORS AND THE WORLD

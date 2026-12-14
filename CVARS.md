@@ -1225,19 +1225,25 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Craft
 
-`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Craft.sma`. Config: `arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\ARP_CRAFTING.txt). 10 cvars.
+`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Craft.sma`. Config: `arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\ARP_CRAFTING.txt). 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_craft` | `0` | 1: crafting benches. arp.cfg ships 1. A change needs a map change. |
 | `arp_h9_craft_apart` | `128` | units between two benches |
 | `arp_h9_craft_best` | `3` | the best grade a bench makes of worse things: 0 Worn to 4 Singular |
+| `arp_h9_craft_destroy` | `1` | a player's bench with nothing left: 1 gone for good while its owner is on the server, else out of order; 0 always out of order; 2 always gone |
+| `arp_h9_craft_health` | `1000` | the damage that breaks a whole bench; 0: nothing hurts one |
 | `arp_h9_craft_map` | `24` | benches on a map in all |
 | `arp_h9_craft_own` | `1` | benches of each kind of one character on a map |
 | `arp_h9_craft_reach` | `110` | how far from the bench somebody may be who crafts at it |
+| `arp_h9_craft_repair_price` | `5000` | what repairing a bench from nothing costs; a less damaged one costs less |
+| `arp_h9_craft_repair_time` | `20` | the seconds that takes |
 | `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
 | `arp_h9_craft_skill_bonus` | `1` | percent more chance for each Crafting level above what a recipe asks |
 | `arp_h9_craft_skill_grade` | `5` | hundredths of a grade more for each such level |
+| `arp_h9_craft_smoke` | `33` | percent of a bench left under which it sparks and smokes; 0: never |
+| `arp_h9_craft_wear` | `66` | percent left under which it looks damaged, and under half of which wrecked; 0: only when broken |
 | `arp_h9_craft_xp_fade` | `15` | percent less experience for each such level, down to a tenth |
 
 #### ARP_H9Ctx

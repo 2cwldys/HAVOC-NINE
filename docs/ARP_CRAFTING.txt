@@ -36,6 +36,14 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    * CTRL+E on your bench opens its menu: Craft, Turn it (a quarter each time), Pack it up.
    * One of each kind on a map. Packing it up gives the item back; there has to be room for it.
 
+ DAMAGE AND REPAIR. Benches can be shot, stabbed and blown up, by anybody. Three magazines of a machine pistol break one.
+   * A damaged bench looks it: shot holes and burns first, then burnt and splintered with its lamp out. Badly damaged it sparks and smokes. It still works.
+   * Anybody can repair it: CTRL+E, "Repair it". From nothing that is 5000 credits and 20 seconds, less when less is broken. Paid when it is done; walking off, attacking,
+     being hurt, or a hit on the bench stops it.
+   * With nothing left it bursts. YOUR BENCH IS GONE FOR GOOD IF YOU ARE ON THE SERVER. If you are not, it only breaks down and stands there until somebody repairs it (E).
+   * You are told when your bench is hit. What somebody was crafting there is not used up.
+   * A damaged bench cannot be packed up. A map change leaves every bench whole.
+
  BUYING OR BUILDING a Crafting Bench. Building one takes 30 steel plates, 100 scrap metal, 20 waste oil, 10 spring sets, 6 ropes, 5 repair kits and 10000 credits,
  at skill 8: about 480 things out of the trash. Buying it costs 50000 and no work. The other two are only built:
    Gun Bench        a Crafting Bench, ship scrap, 20 steel plates, 10 spring sets, 3 repair kits, 15000 credits; skill 10. One try in five fails.
@@ -52,7 +60,8 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    arp_h9_bench_add [kind]          puts up a bench before you that is nobody's: craft (also without a word), gun, medical
    arp_h9_bench_turn [number]       turns the one you look at, or the one with that number, by a quarter. Also a player's
    arp_h9_bench_remove [number]     takes it away. Also a player's: the player does not get the item back
-   arp_h9_bench_list                the benches of this map, with their numbers, kinds, places and owners
+   arp_h9_bench_list                the benches of this map, with their numbers, kinds, places, owners and health
+ A bench that you put up can be broken but is never gone: it is out of order until somebody repairs it, or until the map changes. Who broke or destroyed a bench is in the log.
 
  In the server's console:
    arp_h9_craft_reload              reads the recipes again. Whoever is at a bench has to open it again
@@ -150,7 +159,7 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
   1. A line in [benches] of crafting.ini:   kitchen = Field Kitchen, models/arp/kitchen.mdl
      The word is up to 15 small letters or digits. It must not change later: the benches that stand are remembered by it.
   2. The model. modelling\make-craftbench.mjs makes the three that there are and shows how: about 60 x 30 units, 40 high, the front toward +X. Without the file no
-     such bench can stand, and the log says so.
+     such bench can stand, and the log says so. Its skins 1 and 2 are the damaged and the wrecked look; a model without them always looks whole.
   3. Its recipes: crafting_kitchen.ini.
   4. The item "Field Kitchen" is made by itself. Give it out, sell it (a line  sell "Field_Kitchen 20000"  in npcs.ini), or write a recipe for it.
   5. A picture for the inventory, if you like: modelling\arpicons (docs\ARP_INVENTORY_WINDOW.txt). Without one the tile has its name.
@@ -170,6 +179,12 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    arp_h9_craft_best          3     the best grade a bench makes out of worse things
    arp_h9_craft_xp_fade      15     percent less experience for each such level, down to a tenth
    arp_h9_craft_resale       15     percent of its worth that a salesman pays for gear from a bench
+   arp_h9_craft_health     1000     the damage that breaks a whole bench, 0: nothing hurts one
+   arp_h9_craft_wear         66     percent left under which it looks damaged, and under half of which wrecked
+   arp_h9_craft_smoke        33     percent left under which it sparks and smokes
+   arp_h9_craft_destroy       1     a player's bench with nothing left: 1 gone if the owner is on the server, else out of order; 0 always out of order; 2 always gone
+   arp_h9_craft_repair_price 5000   credits for a repair from nothing
+   arp_h9_craft_repair_time  20     seconds for that
  How many of an item make a stack: configs\arp\inventory.ini.
 
 
@@ -186,6 +201,9 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
  packing it up is one step with the character's save, so it can neither be doubled nor lost. The site has limits of its own for all servers together: benchOwn (1, of
  each kind, for an account) and benchMap (48), on the Central settings page. A character that is deleted takes its benches along. A server without central
  keeps its benches in its own database.
+
+ The damage of a bench is each server's own and lasts until the map changes. A destroyed one is gone on every server: the game's server tells the site, and when the site
+ does not answer the bench only breaks down.
 
  ONLY THE OFFICIAL RECIPES. Whoever writes the recipes decides what characters can get. So h9_presence reports the crafting files with the plugins (kind "config": the
  name and the SHA-256), and the site compares them with the official preset (docs\H9_PRESENCE.txt, 4d). With recipes of its own a server is not authenticated for
@@ -233,4 +251,5 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    [ ] a bench set down stands after a map change, CTRL+E turns it and packs it up
    [ ] a second bench of the same kind is refused, one of another kind is not
    [ ] a gun from a bench says "Bench-made" and sells for far less
+   [ ] shot at, a bench looks damaged, then wrecked, smokes, and is gone; with arp_h9_craft_destroy 0 it is out of order and E repairs it
    [ ] with cl_h9_arpvgui 0: the text menu
