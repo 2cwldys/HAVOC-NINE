@@ -13,6 +13,7 @@
 #include "salecalc.h"
 #include "looks.h"
 #include "../host/msscript_sounds.h"
+#include "../character/implants.h" // MSImplant_SelfTest: implants' slots, capacity, cost and neural load
 
 static inline bool MSSelfTest_Near(float a, float b) { return fabs(a - b) < 0.0005f; }
 
@@ -23,6 +24,7 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 	MSGuard_SelfTest(Check);  // the soldiers' foes, chase, posts and models (guards_calc.h)
 	MSSale_SelfTest(Check);   // what a salesman pays for gear by its rating and condition (salecalc.h)
 	MSLook_SelfTest(Check);   // the look a character keeps for the character screen, and the figure it wears there (looks.h)
+	MSImplant_SelfTest(Check); // implants' rules (src/character/implants.cpp)
 #define MSST_NUM(got, want, text)                                                                                       \
 	do                                                                                                                  \
 	{                                                                                                                   \

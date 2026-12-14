@@ -96,6 +96,11 @@ public:
 	void SendScript(scriptsendcmd_t &SendCmd); //Send script to client
 	CBaseEntity *RetrieveEntity(msstring_ref Name);
 	void CallEventTimed(msstring_ref EventName, float Delay);
+	// msscript: a slowed entity's timers (host/slowmo.cpp). A new delay is stretched by the rate the entity runs at now, and
+	// a change of rate stretches every waiting one by Factor (old rate / new rate), so a slowed monster's events keep pace
+	// with its animation
+	float TimerRate();
+	void StretchTimers(float Factor);
 
 	//IScripted - Don't make CScript a part of IScripted or they allocate each other in a recursive loop
 	//			  These functions are just imitating IScripted

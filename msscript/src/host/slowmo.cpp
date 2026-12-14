@@ -4,9 +4,13 @@
 // A monster is no player to TS, so that rate is applied here: to the animation (which the walk and the blows follow), and
 // to a flight, where velocity goes with the rate and gravity with its square, so the curve stays the same. As with the
 // players, whoever was seen stays slowed until that slow motion ends; of two, the stronger counts. The map's own slow
-// motion, which has no player behind it, reaches every monster. A script's timers run on as they are.
+// motion, which has no player behind it, reaches every monster.
+// A plugin's own slow of others (MSSlow_SetSource: the Sandevistan, plugin/sandevistan.cpp) counts as that player's slow motion here,
+// whatever msscript_slowmonsters says. A change of rate also stretches the entity's script timers (CScript::StretchTimers), and a
+// timer set while slowed waits longer (CScript::TimerRate), so a slowed monster's attacks keep pace with its animation.
 #include "MSDLLHeaders.h"
 #include "slowmo.h"
+#include "Script.h"
 
 static slowread_f s_pfnRead; // the plugin's, from reTS's interface; the harness has its own
 void MSSlow_SetReader(slowread_f pfnRead) { s_pfnRead = pfnRead; }
@@ -15,12 +19,22 @@ void MSSlow_SetReader(slowread_f pfnRead) { s_pfnRead = pfnRead; }
 #define SLOW_LOOK_INTERVAL 0.25f // how often one monster is looked for
 
 static float s_Rate[129]; // by player (TS takes up to 128): the rate he slows others to, 0 when he does not
+static float s_Source[129]; // by player: a plugin's slow of others (MSSlow_SetSource), 0: none
 static float s_MapRate;		  // the map's, 0 when there is none
 static bool s_Any;
+static float s_Next; // when the players are read again
+
+void MSSlow_SetSource(int Player, float Rate)
+{
+	if (Player < 1 || Player >= ARRAYSIZE(s_Source))
+		return;
+	s_Source[Player] = (Rate > 0 && Rate < 1) ? Rate : 0;
+	s_Next = 0; // read at the next think
+}
+float MSSlow_Source(int Player) { return (Player >= 1 && Player < ARRAYSIZE(s_Source)) ? s_Source[Player] : 0; }
 
 static void ReadPlayers()
 {
-	static float s_Next;
 	if (gpGlobals->time < s_Next && gpGlobals->time > s_Next - 1) // (a new map's clock)
 		return;
 	s_Next = gpGlobals->time + SLOW_READ_INTERVAL;
@@ -31,11 +45,14 @@ static void ReadPlayers()
 	for (int i = 1; i <= gpGlobals->maxClients && i < ARRAYSIZE(s_Rate); i++)
 	{
 		s_Rate[i] = 0;
-		edict_t *pPlayer = On ? INDEXENT(i) : NULL;
+		edict_t *pPlayer = INDEXENT(i);
 		if (!pPlayer || pPlayer->free || !(pPlayer->v.flags & FL_CLIENT))
 			continue;
 		float Others = 0, Own = 0;
-		s_pfnRead(pPlayer, Others, Own);
+		if (On)
+			s_pfnRead(pPlayer, Others, Own);
+		if (s_Source[i] && (!(Others > 0 && Others < 1) || s_Source[i] < Others))
+			Others = s_Source[i]; // of his two, the stronger
 		if (Others > 0 && Others < 1)
 		{
 			s_Rate[i] = Others;
@@ -89,6 +106,8 @@ float MSSlow_Update(CBaseEntity *pEnt)
 		pEnt->pev->velocity = pEnt->pev->velocity * (Rate / Was);
 		pEnt->pev->gravity = Rate == 1.0f ? S.Gravity : (S.Gravity ? S.Gravity : 1.0f) * Rate * Rate; // (the engine reads 0 as 1)
 		S.Rate = Rate == 1.0f ? 0 : Rate;
+		if (IScripted *pScripted = pEnt->GetScripted())
+			pScripted->Script_StretchTimers(Was / Rate); // its waiting events, at the new pace
 	}
 	return Rate;
 }

@@ -37,6 +37,11 @@ bool MSPickups_Drop(CBasePlayer *pPlayer, int Cell, int Count, msstring &Why);
 void MSChests_Command(CBasePlayer *pPlayer);
 void MSChests_Close(CBasePlayer *pPlayer, int Reason);
 bool MSChests_Open(CBasePlayer *pPlayer);
+// implants.cpp: the body's slots (MSI_IMPLANTS), the doctor's install mode, installing from the window
+bool MSImplant_Layout(CBasePlayer *pPlayer, int Cells[7], int &Capacity, int &Used);
+bool MSImplant_ClientReads(edict_t *pEdict);
+void MSImplant_Doctor(CBasePlayer *pPlayer, bool On);
+bool MSImplant_Install(CBasePlayer *pPlayer, int Cell, msstring &Why);
 
 #define INV_OPEN 1
 #define INV_CATALOG 2
@@ -58,9 +63,13 @@ enum
 	MSI_MARKS,	   // short first cell; byte count; count of { byte flags (1 wielded, 2 worn) }: after each SLOTS
 	MSI_DETAIL,	   // short item; byte tier; short rating; byte n; n of { string stat }: a rolled item's, before its DESC
 	MSI_PERK,	   // short item; byte index (0, 1); string name; string what it does: after the DETAIL
+	MSI_IMPLANTS,  // byte doctor (1: install mode); byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) }:
+				   // after each MARKS and when one of these changes, to a game that also says _msimp 1 (implants.md section 8)
 };
 #define MSI_MARK_WIELDED 1
 #define MSI_MARK_WORN 2
+#define MSI_MARK_INSTALLED 4 // an installed implant (inventory.h MSSTATE_INSTALLED), to a game that says _msimp 1
+#define MSI_IMPLANT_SLOTS 7	 // implants.h MSIMP_SLOTS
 
 struct invwindow_t
 {
@@ -76,6 +85,7 @@ struct invwindow_t
 	// MSInv's, for a game that reads it: the markers and the title as last sent
 	unsigned char Marks[MSINV_CELLS];
 	int Level, Power, Class;
+	int ImpSig; // MSI_IMPLANTS as last sent (0: not yet)
 };
 static invwindow_t s_Window[MAXPLAYERS + 1];
 static int s_Msg, s_MsgExt;
@@ -247,8 +257,46 @@ static unsigned char MarksOf(CBasePlayer *pPlayer, int i)
 				Marks |= MSI_MARK_WIELDED;
 		if (pPlayer->m_WornCell == i)
 			Marks |= MSI_MARK_WORN;
+		if (MSInv_Installed(pPlayer, i) && MSImplant_ClientReads(pPlayer->edict()))
+			Marks |= MSI_MARK_INSTALLED;
 	}
 	return Marks;
+}
+// MSI_IMPLANTS: the doctor's mode, the capacity and the slots, each its installed cell and the window's item for it. The item is
+// our window's number; while Apollo RP's window is open in its place, 0 with the cell given (its numbers are its own: the client
+// finds the cell's item in its own SLOTS)
+static bool IsImplant(CBasePlayer *pPlayer, int Cell)
+{
+	const msitemkind_t *pKind = Cell >= 0 && Cell < (int)pPlayer->m_Inventory.size() && pPlayer->m_Inventory[Cell].Count > 0 ? MSItem_Kind(pPlayer->m_Inventory[Cell].Kind) : NULL;
+	return pKind && pKind->Type == MSITEM_IMPLANT;
+}
+static int ImplantsSig(CBasePlayer *pPlayer, invwindow_t &Win, int Cells[MSI_IMPLANT_SLOTS], int Items[MSI_IMPLANT_SLOTS], int &Doctor, int &Cap, int &Used)
+{
+	Doctor = MSImplant_Layout(pPlayer, Cells, Cap, Used) ? 1 : 0;
+	int Sig = 1 + Doctor * 3 + Cap * 17 + Used * 257;
+	for (int s = 0; s < MSI_IMPLANT_SLOTS; s++)
+	{
+		Items[s] = Cells[s] >= 0 && Win.Open && Cells[s] < MSINV_CELLS ? ItemNumber(pPlayer, Cells[s]) : 0;
+		Sig = Sig * 31 + (Cells[s] + 2) * 7 + Items[s];
+	}
+	return Sig ? Sig : 1;
+}
+static void SendImplants(CBasePlayer *pPlayer, invwindow_t &Win)
+{
+	if (!MSImplant_ClientReads(pPlayer->edict()))
+		return;
+	int Cells[MSI_IMPLANT_SLOTS], Items[MSI_IMPLANT_SLOTS], Doctor, Cap, Used;
+	Win.ImpSig = ImplantsSig(pPlayer, Win, Cells, Items, Doctor, Cap, Used);
+	BeginExt(pPlayer->edict(), MSI_IMPLANTS);
+	WRITE_BYTE(Doctor);
+	WRITE_BYTE(max(0, min(Cap, 255)));
+	WRITE_BYTE(max(0, min(Used, 255)));
+	for (int s = 0; s < MSI_IMPLANT_SLOTS; s++)
+	{
+		WRITE_SHORT(Cells[s]);
+		WRITE_SHORT(Items[s]);
+	}
+	MESSAGE_END();
 }
 
 static void SendTiers(edict_t *pEdict)
@@ -310,6 +358,12 @@ static void SendDetail(CBasePlayer *pPlayer, int Number, const msitemkind_t *pKi
 			Stats[nStats++] = UTIL_VarArgs("+%.0f%% damage", v * 100);
 		else if (Stat == MSRSTAT_PROTECTION)
 			Stats[nStats++] = UTIL_VarArgs("+%.0f%% protection", v * 100);
+		else if (Stat == MSRSTAT_DURATION)
+			Stats[nStats++] = UTIL_VarArgs("lasts %.0f%% longer", v * 100);
+		else if (Stat == MSRSTAT_LOAD)
+			Stats[nStats++] = UTIL_VarArgs("%.0f%% less neural load", v * 100);
+		else if (Stat == MSRSTAT_SHIELD)
+			Stats[nStats++] = UTIL_VarArgs("+%.0f%% shield", v * 100);
 	}
 	BeginExt(pEdict, MSI_DETAIL);
 	WRITE_SHORT(Number);
@@ -410,7 +464,10 @@ static void SendCells(CBasePlayer *pPlayer, invwindow_t &Win)
 	}
 	MESSAGE_END();
 	if (Ext(pEdict))
+	{
 		SendMarks(pPlayer, Win, Cells);
+		SendImplants(pPlayer, Win);
+	}
 }
 
 static void SendMoney(CBasePlayer *pPlayer, invwindow_t &Win)
@@ -432,6 +489,20 @@ void MSInvWindow_Opened(CBasePlayer *pPlayer)
 	s_Window[idx].Theirs = true;
 	SendTiers(pPlayer->edict());
 	SendHead(pPlayer, s_Window[idx]);
+	SendImplants(pPlayer, s_Window[idx]);
+}
+// implants.cpp: something MSI_IMPLANTS says changed (installed, removed, the doctor's mode): sent now to an open window, ours or
+// Apollo RP's
+void MSInvWindow_Implants(CBasePlayer *pPlayer)
+{
+	int idx = pPlayer->entindex();
+	if (idx >= 1 && idx <= MAXPLAYERS && (s_Window[idx].Open || s_Window[idx].Theirs) && Ext(pPlayer->edict()))
+	{
+		if (s_Window[idx].Open)
+			SendCells(pPlayer, s_Window[idx]); // the cells' marks too; MSI_IMPLANTS follows them
+		else
+			SendImplants(pPlayer, s_Window[idx]);
+	}
 }
 // Its window takes the place of ours
 void MSInvWindow_LetGo(CBasePlayer *pPlayer)
@@ -533,7 +604,7 @@ bool MSInvWindow_Command(edict_t *pEdict)
 			if (Opens || Closes)
 				MSChests_Close(pPlayer, -1);
 			if (Closes)
-				Win.Theirs = false;
+				Win.Theirs = false, MSImplant_Doctor(pPlayer, false); // the doctor's mode ends with the window
 			Win.Open = false;
 			return false;
 		}
@@ -562,6 +633,7 @@ static void Command(edict_t *pEdict, CBasePlayer *pPlayer, invwindow_t &Win)
 	if (!stricmp(pszOp, "close"))
 	{
 		Win.Open = false;
+		MSImplant_Doctor(pPlayer, false); // the doctor's mode ends with the window
 		MSChests_Close(pPlayer, -1); // the search window beside it goes too, silently
 		return;
 	}
@@ -604,12 +676,18 @@ static void Command(edict_t *pEdict, CBasePlayer *pPlayer, invwindow_t &Win)
 		MESSAGE_END();
 		return;
 	}
+	else if (!stricmp(pszOp, "use") && CMD_ARGC() >= 3 && MSInv_Installed(pPlayer, atoi(CMD_ARGV(2))))
+		Why = "It is installed. A doctor can remove it.";
+	else if (!stricmp(pszOp, "use") && CMD_ARGC() >= 3 && IsImplant(pPlayer, atoi(CMD_ARGV(2))))
+		Changed = MSImplant_Install(pPlayer, atoi(CMD_ARGV(2)), Why); // an implant's use is its install (implants.cpp)
 	else if (!stricmp(pszOp, "use") && CMD_ARGC() >= 3)
 	{
 		Changed = MSEquip_Use(pPlayer, atoi(CMD_ARGV(2)), Why);
 		if (Changed && Why.len())
 			SendCells(pPlayer, Win), Note(pEdict, Why, 0), Changed = false, Why = "";
 	}
+	else if (!stricmp(pszOp, "drop") && CMD_ARGC() >= 3 && MSInv_Installed(pPlayer, atoi(CMD_ARGV(2))))
+		Why = "It is installed. A doctor can remove it first.";
 	else if (!stricmp(pszOp, "drop") && CMD_ARGC() >= 3)
 		Changed = MSPickups_Drop(pPlayer, atoi(CMD_ARGV(2)), CMD_ARGC() >= 4 ? atoi(CMD_ARGV(3)) : 1, Why);
 	else if (!stricmp(pszOp, "give") || !stricmp(pszOp, "show") || !stricmp(pszOp, "x"))
@@ -666,6 +744,9 @@ void MSInvWindow_Think()
 				Marked = MarksOf(pPlayer, i) != Win.Marks[i];
 			if (Marked)
 				SendMarks(pPlayer, Win, Cells);
+			int ICells[MSI_IMPLANT_SLOTS], IItems[MSI_IMPLANT_SLOTS], Doctor, Cap, Used;
+			if (Marked || ImplantsSig(pPlayer, Win, ICells, IItems, Doctor, Cap, Used) != Win.ImpSig)
+				SendImplants(pPlayer, Win); // after the MARKS, and when the slots, capacity or doctor changed
 			if (max(0, min(pPlayer->SkillAvg(), 255)) != Win.Level || max(0, min(MSRoll_Power(pPlayer), 32767)) != Win.Power ||
 				MSClass_Of(pPlayer) != Win.Class)
 				SendHead(pPlayer, Win);

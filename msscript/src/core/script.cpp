@@ -5164,7 +5164,7 @@ CBaseEntity *CScript::RetrieveEntity(msstring_ref Name)
 }
 void CScript::CallEventTimed(msstring_ref EventName, float Delay)
 {
-	float Time = gpGlobals->time + Delay;
+	float Time = gpGlobals->time + Delay / TimerRate(); // msscript: a slowed entity waits longer
 	for (int e = 0; e < m.Events.size(); e++)
 	{
 		SCRIPT_EVENT &seEvent = m.Events[e];
@@ -5172,6 +5172,28 @@ void CScript::CallEventTimed(msstring_ref EventName, float Delay)
 			continue;
 
 		seEvent.TimedExecutions.add(Time);
+	}
+}
+// msscript: TS's slow motion on the scripted entity (host/slowmo.cpp): 1 when it is not slowed, and for a script with no entity
+float CScript::TimerRate()
+{
+	float Rate = m.pScriptedEnt ? MSSlow_Rate(m.pScriptedEnt) : 1.0f;
+	return Rate > 0.01f ? Rate : 0.01f;
+}
+// Every timer still waiting (repeatdelay's next run, callevent's delays) takes Factor times as long from now on
+void CScript::StretchTimers(float Factor)
+{
+	if (Factor <= 0 || Factor == 1.0f)
+		return;
+	float Now = gpGlobals->time;
+	for (int e = 0; e < m.Events.size(); e++)
+	{
+		SCRIPT_EVENT &Event = m.Events[e];
+		if (Event.fNextExecutionTime > Now)
+			Event.fNextExecutionTime = Now + (Event.fNextExecutionTime - Now) * Factor;
+		for (int t = 0; t < Event.TimedExecutions.size(); t++)
+			if (Event.TimedExecutions[t] > Now)
+				Event.TimedExecutions[t] = Now + (Event.TimedExecutions[t] - Now) * Factor;
 	}
 }
 
@@ -5262,6 +5284,11 @@ void IScripted::CallScriptEventTimed(msstring_ref EventName, float Delay)
 {
 	for (int i = 0; i < m_Scripts.size(); i++)
 		m_Scripts[i]->CallEventTimed(EventName, Delay);
+}
+void IScripted::Script_StretchTimers(float Factor)
+{
+	for (int i = 0; i < m_Scripts.size(); i++)
+		m_Scripts[i]->StretchTimers(Factor);
 }
 void IScripted::CallScriptEvent(msstring_ref EventName, msstringlist *Parameters)
 {

@@ -13,6 +13,7 @@ enum msitemtype_e
 	MSITEM_WEAPON, // its script names the skill it is used with (MELEE_STAT)
 	MSITEM_ARMOR,  // a protection (BARMOR_PROTECTION)
 	MSITEM_DRINK,  // what drinking it gives (DRINK_TYPE: givehealth, givemana)
+	MSITEM_IMPLANT, // an implant: its script has IMPLANT_SLOT (design/implants.md section 8; src/character/implants.h)
 };
 struct msitemkind_t
 {
@@ -55,6 +56,14 @@ struct msitemkind_t
 	int RollExotic;
 	int RollBase;
 	msstring Belonging; // BELONGING: the Apollo RP item it is. It goes into the belongings, never into a cell here
+	// An implant's (MSITEM_IMPLANT; implants.h): IMPLANT_SLOT as a slot number (MSIMP_SLOT_*, -1: not an implant),
+	// IMPLANT_COST, IMPLANT_ACTIVE, IMPLANT_EFFECT, IMPLANT_LOAD (percent of the bar a use adds), IMPLANT_COOLDOWN and
+	// IMPLANT_DURATION (seconds)
+	int ImplantSlot;
+	int ImplantCost;
+	bool ImplantActive;
+	msstring ImplantEffect;
+	float ImplantLoad, ImplantCooldown, ImplantDuration;
 };
 // Items into the belongings (Apollo RP's inventory) of a player: how many fit, -1 when Apollo RP is not on this map. NULL, or
 // a NULL player to ask only whether it is there (plugin/invwindow.cpp)
@@ -70,6 +79,10 @@ extern bool g_MSGearOn; // Apollo RP keeps the characters' items on this map: a 
 #define MSSTATE_WEAR_SHIFT 4	// how worn it is: 0 as new, 15 broken
 #define MSSTATE_WEAR_MAX 15
 #define MSSTATE_WEAR(State) (((State) >> MSSTATE_WEAR_SHIFT) & MSSTATE_WEAR_MAX)
+// An implant (MSITEM_IMPLANT) has no attachments and never wears: bit 0 says it is installed (implants.h). Apollo RP keeps
+// it in the item's key with the rest of the state, so it follows the character between the Hive and the adventure
+#define MSSTATE_INSTALLED 0x01
+inline bool MSState_Installed(const msitemkind_t *pKind, unsigned State) { return pKind && pKind->Type == MSITEM_IMPLANT && (State & MSSTATE_INSTALLED); }
 // Its condition in percent, and what is left of what it does: all of it down to half, then less, half of it when broken
 inline int MSState_Condition(unsigned State) { return (MSSTATE_WEAR_MAX - (int)MSSTATE_WEAR(State)) * 100 / MSSTATE_WEAR_MAX; }
 inline float MSState_Factor(unsigned State)
@@ -77,8 +90,9 @@ inline float MSState_Factor(unsigned State)
 	float Left = (MSSTATE_WEAR_MAX - (int)MSSTATE_WEAR(State)) / (float)MSSTATE_WEAR_MAX;
 	return Left >= 0.5f ? 1.0f : 0.5f + Left;
 }
-msstring MSState_Text(const msitemkind_t *pKind, unsigned State); // "Condition 80%. Silencer, scope. ", "" for one as new
+msstring MSState_Text(const msitemkind_t *pKind, unsigned State); // "Condition 80%. Silencer, scope. ", "Installed. ", "" for one as new
 unsigned MSInv_State(CBasePlayer *pPlayer, int Cell);
+bool MSInv_Installed(CBasePlayer *pPlayer, int Cell); // an installed implant: never dropped, given or sold until it is removed
 const msitemkind_t *MSItem_Kind(const char *pszScript); // NULL when there is no such item script
 // The kind of damage (Classic's name, which monsters' takedmg weighs) a hit by this weapon deals, given TS's damage bits:
 // its element for a gun's bullet or explosion and for a melee item's blade or club blow; NULL when the item says nothing

@@ -622,7 +622,10 @@ void CMSMonster ::Think()
 
 	if (m_hEnemy != NULL)
 	{
-		if (!FVisible(m_hEnemy))
+		// msscript: the handle checks the edict only; a player who left keeps his edict while his stand-in is gone (host.cpp
+		// MSHost_PlayerLeft), so the entity may be NULL here
+		CBaseEntity *pEnemy = m_hEnemy;
+		if (!pEnemy || !FVisible(pEnemy))
 			m_hEnemy = NULL;
 	}
 

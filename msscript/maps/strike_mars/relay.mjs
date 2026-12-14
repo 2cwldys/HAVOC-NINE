@@ -720,3 +720,12 @@ const out = join(HERE, "relay.json");
 writeFileSync(out, JSON.stringify(sheet, null, 1) + "\n");
 const n = (k) => (goldsrc[k] ?? []).length;
 console.log(`wrote ${out}: ${rooms.length} rooms, ${doors.length} doors; ${n("placed")} placed, ${n("spawns")} spawns, ${n("triggers")} triggers, ${n("buttons")} buttons, ${n("objectives")} objectives, ${n("caches")} caches, ${n("checkpoints")} checkpoints`);
+
+// The field doctor (implants, msscript/src/plugin/doctor.cpp): an info_ms_doctor in the armoury, a side room off the west ring, a little
+// way from cache C1. The forge has no such entity, so the plugin reads it from maps/adv_mars_doctors.txt, in the entity lump's own text
+// form, which is written here and goes into the game's maps folder beside adv_mars.bsp: no new BSP is needed. Keys: title, model
+// (default player/ins_medic/ins_medic.mdl), fee (credits; none here), angles. Sheet x, z become the map's x, -y (z south).
+const DOCTORS = [{ room: "armoury", x: -760, z: 400, heading: 0, title: "Field doctor" }];
+const lump = DOCTORS.map((d) => `{\n"classname" "info_ms_doctor"\n"origin" "${d.x} ${-d.z} 16"\n"angles" "0 ${d.heading} 0"\n"title" "${d.title}"\n}\n`).join("");
+writeFileSync(join(HERE, "adv_mars_doctors.txt"), lump);
+console.log(`wrote adv_mars_doctors.txt: ${DOCTORS.length} doctors (copy it to <game>/ts/maps/)`);

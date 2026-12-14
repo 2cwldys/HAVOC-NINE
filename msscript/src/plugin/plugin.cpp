@@ -99,6 +99,12 @@ void MSAbility_MapEnd();
 bool MSAbility_Command(edict_t *pEdict);
 void MSAbility_Left(edict_t *pEdict);
 void MSAbility_Register();
+void MSImplant_MapStart(); // implants.cpp: implants, their commands, MSImp and msscript_implant
+void MSImplant_Think();
+void MSImplant_MapEnd();
+bool MSImplant_Command(edict_t *pEdict);
+void MSImplant_Left(edict_t *pEdict);
+void MSImplant_Register();
 void MSStrike_MapStart(); // strike.cpp: arenas, waves, the boss and its bar, the end chest
 void MSStrike_Think();
 void MSStrike_MapEnd();
@@ -114,6 +120,9 @@ void MSSalesmen_Register(); // salesmen.cpp: Apollo RP's salesmen, alive
 void MSSalesmen_MapStart();
 void MSSalesmen_MapEnd();
 void MSSalesmen_Think();
+void MSDoctor_MapStart(); // doctor.cpp: the field doctors (info_ms_doctor)
+void MSDoctor_MapEnd();
+void MSDoctor_Think();
 void MSCivilians_Register(); // civilians.cpp: citizens on foot
 void MSCivilians_MapStart();
 void MSCivilians_MapEnd();
@@ -170,6 +179,8 @@ void MSSkillSet_Register(); // skillset.cpp
 void MSPlace_MapStart();	// place.cpp: monsters placed by an admin, and noclip
 void MSPlace_Think();
 void MSPlace_Register();
+void MSSandevistan_MapStart(), MSSandevistan_Think(), MSSandevistan_MapEnd(), MSSandevistan_Register(); // sandevistan.cpp: the Chrono Core
+void MSScanner_MapStart(), MSScanner_Think(), MSScanner_MapEnd(); // implants_basic.cpp: the Scanner Eye
 extern bool g_MSCharSlotsOn;
 #include "../character/inventory.h"
 
@@ -237,10 +248,12 @@ static int Spawn(edict_t *pent)
 		MSPickups_MapStart(); // after the mode is decided
 		MSClassFx_MapStart(); // the characters' models (classplay.cpp)
 		MSAbility_MapStart(); // MSAbil and the abilities' precaches (abilities.cpp)
+		MSImplant_MapStart(); // MSImp (implants.cpp)
 		MSStrike_MapStart(); // MSBoss, the map's strike entities and their monsters' precaches (strike.cpp)
 		MSDialog_MapStart(); // dialog.cpp
 		MSQuests_MapStart(); // the stories and their NPCs' precaches (quests.cpp), after the mode is decided
 		MSSalesmen_MapStart(); // the salesman's script and his other models (salesmen.cpp)
+		MSDoctor_MapStart(); // the map's info_ms_doctor entities (doctor.cpp)
 		MSTravel_MapStart(); // the map's exits and entrances (travel.cpp)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
@@ -256,6 +269,8 @@ static int Spawn(edict_t *pent)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
 		MSMartial_MapStart(); // the level unlocks the bare hands' moves (martial.cpp)
 		MSNpcVoice_MapStart(); // npcvoice.cpp
+		MSSandevistan_MapStart(); // MSImpGhost (sandevistan.cpp)
+		MSScanner_MapStart(); // MSScan (implants_basic.cpp)
 	}
 	else if (pent && MSHost_MapStarted())
 		MSPickups_Spawn(pent); // an entity with msscript_ keys: a spot for an item or a monster
@@ -275,12 +290,16 @@ static void ServerDeactivate()
 {
 	MSClassFx_MapEnd(); // the players' own models back, and sv_maxspeed (classplay.cpp)
 	MSAbility_MapEnd(); // the shells' looks back (abilities.cpp)
+	MSImplant_MapEnd(); // the passives told they are off (implants.cpp)
 	MSStrike_MapEnd(); // strike.cpp
 	MSQuests_MapEnd(); // quests.cpp
 	MSSalesmen_MapEnd(); // salesmen.cpp
+	MSDoctor_MapEnd(); // doctor.cpp
 	MSCivilians_MapEnd(); // civilians.cpp
 	MSGuards_MapEnd(); // guards.cpp
 	MSShield_MapEnd(); // shield.cpp
+	MSSandevistan_MapEnd(); // sandevistan.cpp
+	MSScanner_MapEnd(); // implants_basic.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
 }
@@ -385,6 +404,8 @@ static void ClientCommand(edict_t *pEntity)
 		RETURN_META(MRES_SUPERCEDE); // respawn: not before the death's wait is over (death.cpp)
 	if (MSAbility_Command(pEntity))
 		RETURN_META(MRES_SUPERCEDE); // ms_ability grenade|class|super (abilities.cpp)
+	if (MSImplant_Command(pEntity))
+		RETURN_META(MRES_SUPERCEDE); // ms_implant use|install|remove (implants.cpp)
 	if (MSEquip_Command(pEntity))
 		RETURN_META(MRES_SUPERCEDE); // TS's drop of an equipped weapon, on adv_ maps (equip.cpp)
 	const char *pszCmd = CMD_ARGV(0);
@@ -467,6 +488,7 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSDeath_Left(pEntity);
 	MSClassFx_Left(pEntity);
 	MSAbility_Left(pEntity);
+	MSImplant_Left(pEntity);
 	MSStrike_Left(pEntity);
 	MSDialog_Left(pEntity);
 	MSQuests_Left(pEntity);
@@ -536,9 +558,11 @@ static void StartFrame()
 		MSDeath_Think();
 		MSClassFx_Think();
 		MSAbility_Think();
+		MSImplant_Think(); // implants.cpp
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
 		MSQuests_Think(); // quests.cpp, and the conversations
 		MSSalesmen_Think(); // salesmen.cpp
+		MSDoctor_Think(); // doctor.cpp
 		MSCivilians_Think(); // civilians.cpp
 		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
@@ -552,6 +576,8 @@ static void StartFrame()
 		MSEventLog_Think(); // the player's hits summed, told once their window is over (eventlog.cpp)
 		MSMartial_Think(); // the moves each level has (martial.cpp)
 		MSNpcVoice_Think(); // after the monsters' scripts (npcvoice.cpp)
+		MSSandevistan_Think(); // sandevistan.cpp
+		MSScanner_Think(); // implants_basic.cpp
 		RunAfterCommands();
 		for (int i = 1; i <= gpGlobals->maxClients; i++)
 		{
@@ -874,6 +900,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSPickups_RegisterGrenades();
 	MSPickups_RegisterFood();
 	MSAbility_Register(); // msscript_ability (abilities.cpp)
+	MSImplant_Register(); // msscript_implant and its cvars (implants.cpp)
 	MSStrike_Register(); // msscript_strike (strike.cpp)
 	MSDialog_Register(); // dialog.cpp
 	MSQuests_Register(); // msscript_stories, msscript_story (quests.cpp)
@@ -895,6 +922,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSSkillSet_Register(); // msscript_skill (skillset.cpp)
 	MSPlace_Register(); // msscript_monster_place, msscript_noclip_hide (place.cpp)
 	MSMartial_Register(); // msscript_martial, msscript_martial_show (martial.cpp)
+	MSSandevistan_Register(); // msscript_sandevistan (sandevistan.cpp)
 	SERVER_PRINT("msscript: Master Sword Classic's script engine loaded\n");
 	return TRUE;
 }

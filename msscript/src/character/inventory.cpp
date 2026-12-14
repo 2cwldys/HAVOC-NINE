@@ -10,6 +10,7 @@
 #include "Stats/statdefs.h"
 #include "inventory.h"
 #include "rolls.h"
+#include "implants.h"
 #include <string>
 #include <map>
 
@@ -206,6 +207,16 @@ const msitemkind_t *MSItem_Kind(const char *pszScript)
 		pKind->GunClass = Word(Fields, "GUN_CLASS");
 		pKind->ArmorLook = Word(Fields, "ARMOR_LOOK");
 		pKind->Belonging = Fields.count("BELONGING") ? Fields["BELONGING"].c_str() : "";
+		// an implant's (implants.h): its script names its slot
+		pKind->ImplantSlot = Fields.count("IMPLANT_SLOT") ? MSImplant_SlotById(Word(Fields, "IMPLANT_SLOT").c_str()) : -1;
+		pKind->ImplantCost = max(1, (int)Number(Fields, "IMPLANT_COST", 1));
+		pKind->ImplantActive = Number(Fields, "IMPLANT_ACTIVE") != 0;
+		pKind->ImplantEffect = Word(Fields, "IMPLANT_EFFECT");
+		pKind->ImplantLoad = max(0.0f, Number(Fields, "IMPLANT_LOAD"));
+		pKind->ImplantCooldown = max(0.0f, Number(Fields, "IMPLANT_COOLDOWN"));
+		pKind->ImplantDuration = max(0.0f, Number(Fields, "IMPLANT_DURATION"));
+		if (Fields.count("IMPLANT_SLOT") && pKind->ImplantSlot < 0)
+			ALERT(at_console, "msscript: items/%s names no slot msscript knows (IMPLANT_SLOT %s)\n", Key.c_str(), Fields["IMPLANT_SLOT"].c_str());
 		if (pKind->TSWeapon > 0)
 		{
 			pKind->Skill = Word(Fields, "GUN_STAT");
@@ -215,7 +226,9 @@ const msitemkind_t *MSItem_Kind(const char *pszScript)
 				pKind->Skill = SkillStatList[(GunSkill >= 0 ? GunSkill : SKILL_PRIMARIES) - SKILL_FIRSTSKILL].DllName;
 			}
 		}
-		if (pKind->Skill.len() && pKind->Skill != "unused")
+		if (pKind->ImplantSlot >= 0)
+			pKind->Type = MSITEM_IMPLANT;
+		else if (pKind->Skill.len() && pKind->Skill != "unused")
 			pKind->Type = MSITEM_WEAPON;
 		else if (pKind->Protection > 0)
 			pKind->Type = MSITEM_ARMOR;
@@ -239,6 +252,14 @@ const msitemkind_t *MSItem_Kind(const char *pszScript)
 					Desc += ".";
 				pKind->Desc = (Desc.substr(0, 120 - Said.size()) + Said).c_str();
 			}
+		}
+		// An implant's slot and cost, and an active's load and wait, at the description's end (implants.cpp)
+		if (pKind->Type == MSITEM_IMPLANT)
+		{
+			std::string Said = std::string(" ") + MSImplant_KindText(pKind).c_str();
+			if (Desc.size() && !strchr(".!?", Desc[Desc.size() - 1]))
+				Desc += ".";
+			pKind->Desc = (Desc.substr(0, Said.size() < 120 ? 120 - Said.size() : 0) + Said).substr(0, 120).c_str();
 		}
 		// What its copies may roll (rolls.cpp): ROLL_STATS, ROLL_PERKS, ROLL_EXOTIC, ROLL_BASE
 		MSRoll_ReadKind(pKind, Word(Fields, "ROLL_STATS"), Word(Fields, "ROLL_PERKS"), Word(Fields, "ROLL_EXOTIC"), (int)Number(Fields, "ROLL_BASE"));
@@ -338,6 +359,8 @@ msstring MSState_Text(const msitemkind_t *pKind, unsigned State)
 {
 	static const char *Mounted[4] = {"silencer", "laser sight", "flashlight", "scope"};
 	std::string Text;
+	if (pKind && pKind->Type == MSITEM_IMPLANT) // no wear, no attachments: bit 0 is whether it is installed
+		return MSState_Installed(pKind, State) ? "Installed. " : "";
 	if (pKind && MSSTATE_WEAR(State))
 		Text = "Condition " + std::to_string(MSState_Condition(State)) + "%. ";
 	std::string With;
@@ -347,6 +370,11 @@ msstring MSState_Text(const msitemkind_t *pKind, unsigned State)
 	if (!With.empty())
 		Text += With + ". ";
 	return Text.c_str();
+}
+
+bool MSInv_Installed(CBasePlayer *pPlayer, int Cell)
+{
+	return Valid(pPlayer, Cell) && pPlayer->m_Inventory[Cell].Count > 0 && MSState_Installed(MSItem_Kind(pPlayer->m_Inventory[Cell].Kind), pPlayer->m_Inventory[Cell].State);
 }
 
 bool MSInv_Equipped(CBasePlayer *pPlayer, int Cell)
@@ -813,8 +841,8 @@ static void Restore(CBasePlayer *pPlayer, genericitem_full_t &Item)
 	// Its state, in Classic's hand byte, which is at most 4 in a file of Classic's: only a gun has attachments
 	const msitemkind_t *pSaved = MSItem_Kind(Kind);
 	unsigned State = FBitSet(Item.Properties, ITEM_GROUPABLE) ? 0 : (unsigned)Item.Hand;
-	if (!FBitSet(Item.Location, MSINV_SAVED_OURS) || (pSaved && pSaved->TSWeapon <= 0))
-		State &= ~(unsigned)MSSTATE_ATTACH;
+	if (!FBitSet(Item.Location, MSINV_SAVED_OURS) || (pSaved && pSaved->TSWeapon <= 0 && pSaved->Type != MSITEM_IMPLANT))
+		State &= ~(unsigned)MSSTATE_ATTACH; // an implant keeps bit 0, installed (MSSTATE_INSTALLED)
 	int Shared = FBitSet(Item.Location, MSINV_SAVED_OURS) ? min((Item.Location >> MSINV_SAVED_SHARED_SHIFT) & MSINV_SAVED_SHARED_MAX, Count) : 0;
 	if (Roll)
 	{
