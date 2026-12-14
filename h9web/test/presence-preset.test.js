@@ -237,6 +237,22 @@ describe("preset: the verdict and the browser's list", () => {
     assert.equal((await chains(t))[A], "ok");
   });
 
+  test("the crafting benches' recipe files are judged like the plugins: recipes of its own take a server off central", async () => {
+    const RECIPES = [{ k: "config", f: "crafting.ini", v: "", h: hash("shared") }, { k: "config", f: "crafting_gun.ini", v: "", h: hash("guns") }];
+    const r = await post(t, cookie, "import", { entries: asEntries(RECIPES) });
+    assert.equal(r.status, 200, r.text);
+    await report(t, A, { plugins: [...OFFICIAL, ...RECIPES] });
+    assert.equal((await chains(t))[A], "ok");
+    assert.equal(t.p.preset.official(A).ok, true);
+    await report(t, A, { map: "h9_tsrp_hive", plugins: [...OFFICIAL, RECIPES[0], { ...RECIPES[1], h: hash("a free AK47") }] });
+    assert.equal(t.p.preset.official(A).ok, false, "on a roleplay map too");
+    const view = (await request(t.base, "GET", "/api/presence/admin/preset", { cookie })).json;
+    assert.ok(view.entries.some((e) => e.kind === "config" && e.file === "crafting_gun.ini"));
+    await report(t, A, { plugins: OFFICIAL });
+    assert.equal((await chains(t))[A], "ok", "a server without crafting lists none of them");
+    for (const c of RECIPES) assert.equal((await post(t, cookie, "remove", { kind: "config", file: c.f, sha256: c.h })).status, 200);
+  });
+
   test("a server that never listed anything is mod while a preset is kept", async () => {
     t.app.db.prepare("UPDATE presence_servers SET plugins = NULL, plugins_at = NULL WHERE server = ?").run(A);
     assert.equal((await chains(t))[A], "mod");
@@ -355,6 +371,20 @@ describe("preset: the seed tool", () => {
     assert.equal(JSON.parse(run("--h9xash", build, "--game-mode", "Assault").stdout).gameMode, "Assault");
     assert.equal(JSON.parse(run("--h9xash", build, "--game-mode", "*").stdout).gameMode, undefined);
     assert.equal(run("--h9xash", build, "--game-mode", "../x").status, 2);
+  });
+
+  test("the recipe files of the crafting benches come with the plugin that reads them, and only with it", () => {
+    const shared = put("ts/addons/amxmodx/configs/arp/crafting.ini", "[benches]\r\n"), gun = put("ts/addons/amxmodx/configs/arp/crafting_gun.ini", "[AK]\r\n");
+    put("ts/addons/amxmodx/configs/arp/crafting_gun.ini.bak", "old");
+    put("ts/addons/amxmodx/plugins/ARP_H9Craft.amxx", "craft");
+    put("ts/addons/amxmodx/configs/plugins.ini", "ARP_H9Craft.amxx\n");
+    const lists = (file) => JSON.parse(fs.readFileSync(file, "utf8")).lists;
+    const out = path.join(build, "bundle.json");
+    assert.equal(run("--h9xash", build, "--live", "--bundle", out).status, 0);
+    const config = Object.fromEntries(lists(out).map((l) => [l.gameMode, l.entries.filter((e) => e.kind === "config").map((e) => [e.file, e.sha256])]));
+    assert.deepEqual(config, { Siege: [], Other: [], "*": [["crafting_gun.ini", gun], ["crafting.ini", shared]] });
+    fs.rmSync(path.join(build, "ts/addons/amxmodx/configs"), { recursive: true, force: true });
+    fs.rmSync(path.join(build, "ts/addons/amxmodx/plugins/ARP_H9Craft.amxx"));
   });
 
   test("--import writes them into the site's database, the running site sees them without a restart, and the audit log says so", async () => {

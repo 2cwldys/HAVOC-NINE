@@ -1300,4 +1300,52 @@ export const MIGRATIONS = [
       db.exec(`ALTER TABLE arp_characters ADD COLUMN host_held INTEGER NOT NULL DEFAULT 0 CHECK (host_held IN (0, 1));`);
     },
   },
+  {
+    version: 40,
+    description: "arp: the crafting benches on the maps, the same on every server (arpbenches.js)",
+    up(db) {
+      // owner_id: the character whose bench it is, NULL an admin's. It goes with the character. num is never used again
+      db.exec(`
+        CREATE TABLE arp_benches (
+          num INTEGER PRIMARY KEY AUTOINCREMENT,
+          map TEXT NOT NULL,
+          x INTEGER NOT NULL,
+          y INTEGER NOT NULL,
+          z INTEGER NOT NULL,
+          yaw INTEGER NOT NULL,
+          kind TEXT NOT NULL DEFAULT 'craft',
+          owner_id INTEGER REFERENCES arp_characters(id) ON DELETE CASCADE,
+          server TEXT,
+          at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_benches_map ON arp_benches (map);
+        CREATE INDEX arp_benches_owner ON arp_benches (owner_id);
+      `);
+    },
+  },
+  {
+    version: 41,
+    description: "presence: config files on the official preset, for the recipes of the crafting benches (preset.js)",
+    up(db) {
+      // the kind's CHECK gains 'config', which SQLite does by a new table; nothing points at this one
+      db.exec(`
+        CREATE TABLE presence_preset_v41 (
+          kind TEXT NOT NULL CHECK (kind IN ('amxx', 'module', 'meta', 'config')),
+          file TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          game_mode TEXT NOT NULL DEFAULT '*' COLLATE NOCASE,
+          version TEXT,
+          optional INTEGER NOT NULL DEFAULT 0 CHECK (optional IN (0, 1)),
+          note TEXT,
+          added_by INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          added_at INTEGER NOT NULL,
+          PRIMARY KEY (kind, file, sha256, game_mode)
+        );
+        INSERT INTO presence_preset_v41 (kind, file, sha256, game_mode, version, optional, note, added_by, added_at)
+          SELECT kind, file, sha256, game_mode, version, optional, note, added_by, added_at FROM presence_preset;
+        DROP TABLE presence_preset;
+        ALTER TABLE presence_preset_v41 RENAME TO presence_preset;
+      `);
+    },
+  },
 ];

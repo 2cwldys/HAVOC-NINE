@@ -10,6 +10,7 @@ imports it with h9web's preset-seed.js --import-bundle.
 
 What goes in, per game mode (the tags of presets\\plugins.<tag>.ini): that mode's plugins, every module and every Metamod plugin
 of the Windows build (H9XASH) and, with --linux, of the native Linux build (its .so files; its plugins are the same .amxx files).
+The recipes of the crafting benches (configs\\arp\\crafting*.ini) go with ARP_H9Craft.amxx.
 On the shared list every mode accepts: the plugins configs\\plugins.ini switches on, the build's own default set (--live), which no
 preset names in full: the Apollo RP plugins, the P2P helper, the stats and prop plugins. Only files of the build, never of the PC.
 It copies the files preset-seed.js reads into a scratch folder first, so the Linux build needs no presets folder of its own.
@@ -53,6 +54,10 @@ def skeleton(root, presets_from, plugins_from, out):
     live = os.path.join(plug_src, amx, "configs", "plugins.ini")
     if os.path.exists(live):
         put(os.path.join(amx, "configs", "plugins.ini"), live)
+    arp = os.path.join(plug_src, amx, "configs", "arp")
+    for f in sorted(os.listdir(arp)) if os.path.isdir(arp) else []:
+        if re.match(r"^crafting(_[a-z0-9_]+)?\.ini$", f):
+            put(os.path.join(amx, "configs", "arp", f), os.path.join(arp, f))
     mods = os.path.join(root, amx, "modules")
     if os.path.isdir(mods):
         for f in os.listdir(mods):

@@ -483,6 +483,11 @@
    k "module"  every *_amxx.dll, *_amxx.so and *_amxx_i386.so in the modules
                folder
    k "meta"    every file that Metamod's plugins.ini names and that is there
+   k "config"  (from h9_presence 1.16) config files that a plugin names, because they
+               decide what central characters can get: the recipes of the crafting
+               benches, crafting.ini and crafting_<bench>.ini (ARP_H9Craft calls
+               H9Presence_FilesBegin and H9Presence_File as it reads them). A site
+               before migration 41 does not know the kind and cannot read the list
  h9web keeps the last list a server gave. A list is the server's own word: it
  catches unofficial setups and mistakes, not a determined operator with a
  modified h9_presence.
@@ -503,6 +508,10 @@
  modified until the allowlist has that file's hash: re-seed it from the build (the
  command below, mode "add"). Servers that have not updated run without the plugin and
  stay authenticated. The same holds for a rebuilt ts_matchmode.amxx or h9_presence.amxx.
+
+ THE RECIPES. preset-seed.js lists configs\arp\crafting*.ini with every list that has
+ ARP_H9Craft.amxx (the shared one, through --live: a release's preset_bundle.py does
+ it). Any changed byte is another hash; .gitattributes keeps them the same everywhere.
 
  PER GAME MODE. Beside official-preset.json (everything every mode ships) the folder holds one
  official-preset-<Mode>.json for each presets\plugins.<Mode>.ini (Assault, Siege, TeamElimination): what that one mode
@@ -534,7 +543,7 @@
  putting a site up, or of a local test copy.
 
  THE ALLOWLIST (an H9 site admin's)
- presence_preset (migrations 12 and 15): the kind, the file's name, the SHA-256 of
+ presence_preset (migrations 12, 15 and 41): the kind, the file's name, the SHA-256 of
  its bytes and the game mode whose list it is on, one row per file an
  authenticated server may run on that list. It is made from a build's own files:
    node modules/presence/bin/preset-seed.js --h9xash <the build's H9XASH folder>

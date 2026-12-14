@@ -21,6 +21,7 @@
 //   POST /api/presence/arp/admin       { id }                          the account's central admin flags
 //   POST /api/presence/arp/commit, /ships/...                          several characters and ships in one step (arpships.js); a ship flies to another server (arptravel.js)
 //   POST /api/presence/arp/space/..., /my/...                          a ship in open space, guests, and boarding from the game's menu (arpspace.js)
+//   POST /api/presence/arp/benches, /benches/set                       the crafting benches on a map (arpbenches.js)
 //   POST /api/presence/arp/graves                                      which characters are dead for good (arpdeaths.js)
 // and for H9's site admins on the site:
 //   GET    /api/presence/arp/admins
@@ -117,6 +118,7 @@ import path from "node:path";
 import { cleanText } from "./modes.js";
 import { ArpSettingsFile, ARP_SETTINGS_FILE, SLOT_LIMIT } from "./arpsettings.js";
 import { createArpFactions } from "./arpfactions.js";
+import { createArpBenches } from "./arpbenches.js";
 import { createArpShips } from "./arpships.js";
 import { createArpTravel } from "./arptravel.js";
 import { createArpSquads } from "./arpsquads.js";
@@ -156,6 +158,8 @@ export const ARP_DEFAULTS = Object.freeze({
   // permanent death (arpdeaths.js)
   ck: 1, // 1: a character that dies is deleted (0: off, in tools\central_debug, The dead)
   ckClaimHours: 24, // how long the crew of its ship can claim the ship, before it is removed
+  benchOwn: 1, // crafting benches of each kind of one account on one map (arpbenches.js)
+  benchMap: 48, // and on a map in all
   mapList: 1, // 1: only on the maps of the central lists (arpmaps.js); 0: on every map
 });
 
@@ -783,7 +787,9 @@ export function createArp(deps) {
 
   const bars = createArpBars({ db, router, tx, HttpError, accounts, now, iso, record, siteAdmin, audit });
 
-  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
+  const benches = createArpBenches({ db, router, tx, HttpError, s, now, record, serverCall, listed: maps.listed });
+
+  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall, benches });
 
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),

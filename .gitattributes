@@ -31,6 +31,12 @@
 H9XASH/ts/h9tts/** -text
 h9tts/** -text
 
+# The recipes of the crafting benches: havoc9.org compares their SHA-256 with the official preset's (docs/ARP_CRAFTING.txt), so they are
+# the same bytes in every checkout.
+H9XASH/ts/addons/amxmodx/configs/arp/crafting*.ini -text
+apollo-rp/base/addons/amxmodx/configs/arp/crafting*.ini -text
+ts/addons/amxmodx/configs/arp/crafting*.ini -text
+
 # Shell scripts run on Linux, where a shebang ending in a carriage return makes the system look
 # for an interpreter literally named bash followed by that carriage return:
 #     /usr/bin/env: 'bash^M': No such file or directory

@@ -31,6 +31,8 @@
 //   relation { with, act, was }         the leader, towards another side: war, friends, peace, end, accept or refuse (Relations, below)
 // and one that is about no faction, for a player who pays somebody who is not in the game (ARP_Core, a property that is sold):
 //   owe     { to, amount }              to: "c" and the character's number. It is in that bank account when the character is loaded next
+// and one about a crafting bench (arpbenches.js), whose answer names it, "bench":
+//   bench   { act, map, at } or { act, bench }
 //
 // The money. What an op costs (found, pay, owe: amount) is gone from the player already, in the save it travels in. delta is what
 // the player gets: taken out of the bank, or given back because the op was refused. It is in the character's bank account
@@ -83,7 +85,7 @@ class Refused extends Error {
 }
 
 export function createArpFactions(c) {
-  const { db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall } = c;
+  const { db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall, benches } = c;
   const q = {
     byId: db.prepare("SELECT * FROM arp_factions WHERE id = ?"),
     byName: db.prepare("SELECT id FROM arp_factions WHERE gone = 0 AND name = ? COLLATE NOCASE"),
@@ -399,6 +401,9 @@ export function createArpFactions(c) {
       if (there && op.amount) q.owe.run(op.to, op.amount, "property sold", t);
       return { id: 0, action: "owe", log: { to: op.to, amount: op.amount, ...(there ? {} : { gone: true }) } };
     },
+    bench(ch, op, server, t) {
+      return { id: 0, action: "bench", ...benches.op(ch, op, server, t, refuse) };
+    },
     end(ch, op, server, t) {
       const { f } = leads(ch);
       if (typeof op.name !== "string" || op.name.toLowerCase() !== f.name.toLowerCase()) refuse("confirm", "That is not its name. Nothing has changed.");
@@ -407,6 +412,7 @@ export function createArpFactions(c) {
     },
   };
   const COSTS = ["found", "pay", "owe"];
+  const NO_FACTION = ["owe", "bench"]; // are about none
   const SUMS = ["pay", "take"];
 
   // What a save of the commit says about ops, checked before anything is written. bank: the character's bank account with
@@ -444,11 +450,11 @@ export function createArpFactions(c) {
         q.touch.run(t, r.also);
         changed.add(r.also);
       }
-      a = { n: op.n, ok: true, delta: r.delta || 0, ...(r.id ? { faction: r.id } : {}) };
+      a = { n: op.n, ok: true, delta: r.delta || 0, ...(r.id ? { faction: r.id } : {}), ...(r.bench ? { bench: r.bench } : {}) };
       record(account, ch, server, r.action || "faction", r.id ? { do: op.do, faction: r.id, ...r.log } : r.log);
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
-      const m = op.do === "owe" ? null : q.member.get(ch.id);
+      const m = NO_FACTION.includes(op.do) ? null : q.member.get(ch.id);
       if (m) changed.add(m.faction_id);
       a = { n: op.n, ok: false, error: e.code, message: e.message, delta: COSTS.includes(op.do) ? op.amount : 0, ...(m ? { faction: m.faction_id } : {}) };
     }
