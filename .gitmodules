@@ -30,7 +30,7 @@
 	path = sdhlt
 	url = https://github.com/2cwldys/sdhlt
 	ignore = dirty
-	branch = main
+	branch = goldsrc
 [submodule "ES"]
 	path = ES
 	url = https://github.com/voidtools/ES.git
