@@ -3611,6 +3611,38 @@
        The seconds a scan shows somebody up.
    arp_h9_scan_wait  (cvar, default 30; configs\arp\arp.cfg)
        The seconds before the scanning device can scan again.
+ ITS CRAFTING BENCHES (docs\ARP_CRAFTING.txt: the recipes and how to write them).
+   arp_h9_craft  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; read from the file when the items are registered, so a change needs a map change)
+       Crafting (ARP_H9Craft). 1: the Crafting Bench, Gun Bench and Medical Bench are items that stand where they are set down; E at one opens its window, and anybody
+       can make things there. The recipes are in configs\arp\crafting_craft.ini, crafting_gun.ini and crafting_medical.ini. 0: no benches.
+   arp_h9_craft_own  (cvar, default 1; configs\arp\arp.cfg)
+       Benches of each kind one character may have on a map.
+   arp_h9_craft_map  (cvar, default 24; configs\arp\arp.cfg)
+       Benches on a map in all.
+   arp_h9_craft_apart  (cvar, default 128; configs\arp\arp.cfg)
+       The least units between two benches.
+   arp_h9_craft_reach  (cvar, default 110; configs\arp\arp.cfg)
+       How far from the bench somebody may be who crafts at it.
+   arp_h9_craft_skill_bonus  (cvar, default 1; configs\arp\arp.cfg)
+       Percent more chance for each Crafting level above what a recipe asks.
+   arp_h9_craft_skill_grade  (cvar, default 5; configs\arp\arp.cfg)
+       Hundredths of a grade more for each such level, for guns, armour and implants.
+   arp_h9_craft_best  (cvar, default 3; configs\arp\arp.cfg)
+       The best grade a bench makes out of worse things: 0 Worn, 1 Sound, 2 Fine, 3 Prized, 4 Singular.
+   arp_h9_craft_xp_fade  (cvar, default 15; configs\arp\arp.cfg)
+       Percent less experience for each such level, down to a tenth. 0: always the same.
+   arp_h9_craft_resale  (cvar, default 15; configs\arp\arp.cfg)
+       What a salesman pays for gear made at a bench, in percent of what he pays for the same gear found. 100: no difference.
+   arp_h9_bench_add [craft|gun|medical]  (an admin of letter z, or the server's console)
+       Puts up a bench before you that is nobody's, for good. Without a word: the Crafting Bench.
+   arp_h9_bench_turn [number], arp_h9_bench_remove [number]  (the same)
+       Turns the bench you look at (or the one with the number) by a quarter, or takes it away: anybody's. A player does not get a removed one back.
+   arp_h9_bench_list  (the same)
+       The benches of this map: number, kind, place, owner.
+   arp_h9_craft_reload, arp_h9_craft_list  (server console)
+       Reads the recipes again; prints them as they were read.
+   msscript_craft <player index> <experience>  (server console, msscript's)
+       Gives the Crafting skill experience (0: none) and answers level x 1000 + percent into the next; ARP_H9Craft asks with it.
  ITS ELECTRONIC LOCKPICK (docs\APOLLO_RP.txt).
    arp_h9_elockpick  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; read from the file when the items are registered, so a change needs a map change)
        The Electronic Lockpick (ARP_H9Lockpick), sold by black markets. 1: an item that forces open any door you look at, of any kind: hold still while a bar

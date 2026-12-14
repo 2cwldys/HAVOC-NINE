@@ -1223,6 +1223,23 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_combatlog_bank` | `10` | 10 live, when it is paid |
 | `arp_h9_combatlog_skills` | `3` | 3 live, when it is paid |
 
+#### ARP_H9Craft
+
+`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Craft.sma`. Config: `arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\ARP_CRAFTING.txt). 10 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_craft` | `0` | 1: crafting benches. arp.cfg ships 1. A change needs a map change. |
+| `arp_h9_craft_apart` | `128` | units between two benches |
+| `arp_h9_craft_best` | `3` | the best grade a bench makes of worse things: 0 Worn to 4 Singular |
+| `arp_h9_craft_map` | `24` | benches on a map in all |
+| `arp_h9_craft_own` | `1` | benches of each kind of one character on a map |
+| `arp_h9_craft_reach` | `110` | how far from the bench somebody may be who crafts at it |
+| `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
+| `arp_h9_craft_skill_bonus` | `1` | percent more chance for each Crafting level above what a recipe asks |
+| `arp_h9_craft_skill_grade` | `5` | hundredths of a grade more for each such level |
+| `arp_h9_craft_xp_fade` | `15` | percent less experience for each such level, down to a tenth |
+
 #### ARP_H9Ctx
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ctx.sma`. Config: `arp.cfg`. 9 cvars.

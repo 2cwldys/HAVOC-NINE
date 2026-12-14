@@ -162,7 +162,7 @@ new g_advSent[MAXPL]               // the commit his adventure part was last sen
 new g_again[MAXPL]                 // he was in a commit refused because of this ship
 new Float:g_skip[MAXPL]            // the database refused his save: not sent before then
 new g_member[MAXPL][24], g_account[MAXPL][24], g_charName[MAXPL][33]   // the character in play: c<character>, a<account>, its name
-new g_op[MAXPL][192]               // what he changes about a faction, until it is answered
+new g_op[MAXPL][192]               // what he changes about a faction or a crafting bench, until it is answered
 new g_opN[MAXPL], g_opSeen[MAXPL]  // its number, and the last one whose answer is in his money
 new g_aboard[MAXPL], g_place[MAXPL][6], g_aboardCid[MAXPL][40]   // the ship he came here with, until his character is loaded
 new g_course[MAXPL], g_courseTo[MAXPL][32], g_courseName[MAXPL][48]   // and the course his ship flies on in open space (arptravel.js)
@@ -203,7 +203,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET }
 
 public plugin_precache()
 {
@@ -3243,6 +3243,11 @@ unload(id)
 	g_again[id] = 0
 	g_next[id] = 0
 	g_skip[id] = 0.0
+	if (bench_op(id) && craft_begin("H9Craft_Forget"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 	g_op[id][0] = 0
 	vault_off(id)
 	ships_gone(id)
@@ -3288,16 +3293,30 @@ op_answer(id, EzJSON:a)
 {
 	new EzJSON:op = ezjson_object_get_value(a, "op"), message[160]
 	new n = ezjson_object_get_number(op, "n"), delta = ezjson_object_get_number(op, "delta")
-	new ok = ezjson_object_get_bool(op, "ok") ? 1 : 0, faction = 0
+	new ok = ezjson_object_get_bool(op, "ok") ? 1 : 0, faction = 0, num = 0
 	if (ezjson_object_has_value(op, "faction", EzJSONNumber))
 		faction = ezjson_object_get_number(op, "faction")
+	if (ezjson_object_has_value(op, "bench", EzJSONNumber))
+		num = ezjson_object_get_number(op, "bench")
 	if (ezjson_object_has_value(op, "message", EzJSONString))
 		ezjson_object_get_string(op, "message", message, charsmax(message))
 	ezjson_free(op)
 	if (n != g_opN[id] || !g_op[id][0])
 		return   // answered before: he was in two commits with it
+	new bool:bench = bench_op(id)
 	g_op[id][0] = 0
 	g_opSeen[id] = n
+	if (bench)
+	{
+		if (!craft_begin("H9Craft_Answer"))
+			return
+		callfunc_push_int(id)
+		callfunc_push_int(ok)
+		callfunc_push_int(num)
+		callfunc_push_str(message, false)
+		callfunc_end()
+		return
+	}
 	if (delta)
 	{
 		ARP_SetUserBank(id, ARP_GetUserBank(id) + delta)
@@ -3426,6 +3445,107 @@ fac_rel(with, stand, asked)
 	callfunc_push_int(stand)
 	callfunc_push_int(asked)
 	callfunc_end()
+}
+
+// ---- the crafting benches (ARP_H9Craft; h9web arpbenches.js) ---------------------------------------------------------
+
+bool:craft_begin(const func[])
+	return callfunc_begin(func, "ARP_H9Craft.amxx") == 1
+
+// What he waits for is about a bench (H9Central_Op of ARP_H9Craft)
+bool:bench_op(id)
+	return bool:equal(g_op[id], "^"do^":^"bench^"", 12)
+
+// The benches of this map: H9Craft_BenchBegin, H9Craft_BenchAdd for each, H9Craft_BenchEnd. 1: they are asked for
+public H9Central_Benches()
+{
+	if (!central_on())
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw("}")
+	return post_call(0, CALL_BENCHES, "/arp/benches") ? 1 : 0
+}
+
+// An admin of this server: num 0 puts one up that is nobody's, else that one is turned to yaw, or taken away with yaw -1. 1: it is on its way, and the list comes after it
+public H9Central_BenchSet(num, const kind[], x, y, z, yaw)
+{
+	if (!central_on())
+		return 0
+	new text[96]
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw(",^"num^":")
+	app_num(num)
+	if (!num)
+	{
+		app_raw(",^"kind^":")
+		app_str(kind)
+		formatex(text, charsmax(text), ",^"at^":[%d,%d,%d,%d]", x, y, z, yaw)
+		app_raw(text)
+	}
+	else if (yaw >= 0)
+	{
+		app_raw(",^"yaw^":")
+		app_num(yaw)
+	}
+	app_raw("}")
+	return post_call(0, CALL_BENCHSET, "/arp/benches/set", num) ? 1 : 0
+}
+
+benches_answer(code, EzJSON:root)
+{
+	if (code != 200 || root == EzInvalid_JSON || !ezjson_object_has_value(root, "benches", EzJSONArray) || !craft_begin("H9Craft_BenchBegin"))
+		return
+	callfunc_end()
+	new EzJSON:list = ezjson_object_get_value(root, "benches"), v[5], kind[16], member[24], owner[36], name[33]
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:b = ezjson_array_get_value(list, i)
+		for (new j = 0; j < 5; j++)
+			v[j] = ezjson_array_get_number(b, j)
+		ezjson_array_get_string(b, 5, kind, charsmax(kind))
+		ezjson_array_get_string(b, 6, member, charsmax(member))
+		ezjson_array_get_string(b, 7, name, charsmax(name))
+		ezjson_free(b)
+		owner[0] = 0
+		if (member[0])
+			formatex(owner, charsmax(owner), "%s%s", KEY, member)
+		if (!craft_begin("H9Craft_BenchAdd"))
+			break
+		for (new j = 0; j < 5; j++)
+			callfunc_push_int(v[j])
+		callfunc_push_str(kind, false)
+		callfunc_push_str(owner, false)
+		callfunc_push_str(name, false)
+		callfunc_end()
+	}
+	ezjson_free(list)
+	if (craft_begin("H9Craft_BenchEnd"))
+		callfunc_end()
+}
+
+benchset_answer(code, EzJSON:root, num)
+{
+	new why[160]
+	if (code != 200)
+	{
+		copy(why, charsmax(why), "no answer")
+		if (root != EzInvalid_JSON && ezjson_object_has_value(root, "message", EzJSONString))
+			ezjson_object_get_string(root, "message", why, charsmax(why))
+		log_amx("[arp_h9_central] bench %d: %s", num, why)
+	}
+	if (craft_begin("H9Craft_SetAnswer"))
+	{
+		callfunc_push_int(code == 200 ? 1 : 0)
+		callfunc_push_int(num)
+		callfunc_push_str(why, false)
+		callfunc_end()
+	}
+	H9Central_Benches()
 }
 
 // The factions changed on other servers are asked for now and not at the next renew
@@ -4925,6 +5045,10 @@ public Answer(EzHttpRequest:request)
 	}
 	else if (what == CALL_FACTIONS)
 		factions_answer(code, root, ud[3])
+	else if (what == CALL_BENCHES)
+		benches_answer(code, root)
+	else if (what == CALL_BENCHSET)
+		benchset_answer(code, root, ud[3])
 	else if (what >= CALL_HERE)
 		ship_answer(id, what, code, err, root, ud[3], ud[4])
 	else if (id)

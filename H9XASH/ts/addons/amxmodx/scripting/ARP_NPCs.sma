@@ -215,6 +215,7 @@ new p_MktMin
 new p_MktMax
 new p_MktEvery
 new p_MktTrade
+new p_CraftPart
 new p_MktFixed
 new p_ClonePrice
 new p_ImplantPrice            // H9: arp_h9_implant_price, the fee for opening the Cloning Officer's install mode
@@ -302,6 +303,8 @@ public plugin_init()
 	p_MktMax = register_cvar("arp_h9_market_max","140")
 	p_MktEvery = register_cvar("arp_h9_market_every","600")
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
+	// percent of its worth that a salesman pays for a gun made at a crafting bench (ARP_H9Craft). 100: as for any other
+	p_CraftPart = register_cvar("arp_h9_craft_resale","15")
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
 	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
@@ -2847,7 +2850,30 @@ bool:mkt_worth(const Key[],&Float:Worth)
 		return false
 
 	Worth = Num / 1000.0
+	// "1250 1": it was made at a crafting bench
+	if(contain(Said," 1") != -1)
+		Worth *= clamp(get_pcvar_num(p_CraftPart),0,100) / 100.0
 	return true
+}
+
+// Gear that was made at a crafting bench: msscript marks its roll for good, its fourth and fifth bit are 2 ("gun_ak47#8f3a21b4-30"; rolls.h MSRoll_BenchMade)
+bool:mkt_bench(Item)
+{
+	new Key[64],End
+	ARP_GetItemKey(Item,Key,63)
+	new Mark = contain(Key,"#")
+	if(Mark < 1)
+		return false
+
+	Key[Mark] = ' '
+	End = contain(Key,"-")
+	if(End < 0)
+		End = strlen(Key)
+	if(End - Mark < 3)
+		return false
+	Key[End] = 0
+
+	return (strtol(Key[End - 2],_,16) >> 3 & 3) == 2
 }
 
 mkt_ask(const Function[],Value)
@@ -3242,7 +3268,9 @@ SellFill(id,Menu,bool:All,&Rest)
 
 		ARP_GetItemName(Gear,Name,32)
 		mkt_mark(Npc,As,Mark,9)
-		if(Worth < 1.0)
+		if(mkt_bench(Gear))
+			format(Line,63,"%.22s (bench-made) - $%d%s",Name,Pay,Mark)
+		else if(Worth < 1.0)
 			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
 		else
 			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)

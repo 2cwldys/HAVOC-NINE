@@ -13,12 +13,14 @@ must be done before any release whose game servers use it.
   h9web\modules\presence\arpmaps.js       the maps it is open on (section "The central maps")
   h9web\modules\presence\arpbars.js       who may not serve the Republic or the Insurrection
                                           (section "Faction bars")
+  h9web\modules\presence\arpbenches.js    the crafting benches on the maps (docs\ARP_CRAFTING.txt, 8)
   h9web\modules\presence\arpsettings.js   its settings file, read live
   h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
                                           arp_containers, arp_items, arp_admins,
                                           arp_log, arp_servers, arp_flow; version 18:
                                           the levels in arp_flow; version 30: arp_maps
-                                          and arp_stays; version 31: arp_bars)
+                                          and arp_stays; version 31: arp_bars; version 40:
+                                          arp_benches)
   h9web\test\arp.test.js                  its tests (the maps': arpmaps.test.js, the bars':
                                           arpbars.test.js)
   tools\central_debug\                    a window to look at it and fix a character, and
@@ -75,7 +77,8 @@ The line is in ts\addons\amxmodx\configs\arp\arp.cfg and counts from the next ma
 It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
 server that is not authenticated uses its local database for that map. For central, what
 the server runs must be the official plugin list on every map, a roleplay map too: a
-plugin that is missing, changed or added keeps it on its local database. And the map has to
+plugin that is missing, changed or added keeps it on its local database, and so does a changed
+recipe file of the crafting benches (configs\arp\crafting*.ini). And the map has to
 be on the central list ("The central maps" below).
 
   arp_h9_central_grace 300   seconds havoc9.org may refuse this server in the middle of a

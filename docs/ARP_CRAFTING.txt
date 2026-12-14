@@ -1,0 +1,236 @@
+CRAFTING BENCHES
+================
+ARP_H9Craft.sma, arp_h9_craft. A player puts things on a bench, waits, and gets something else: an item, a gun with its own grade, or an effect such as healing.
+There are three kinds of benches, every recipe is a few lines in a text file, and how good the result is depends on what went in and on the Crafting skill.
+
+  1. For players                     5. A new kind of bench              9. The window and older games
+  2. For admins                      6. Settings                        10. For other plugins
+  3. Writing a recipe                7. Money: why guns made sell low   11. Files
+  4. Grades, condition and chance    8. The central database            12. What to look at in a game
+
+
+1. FOR PLAYERS
+--------------
+ THE BENCHES
+   Crafting Bench   materials, everyday things, plain blades and armour, and the other benches. The Scrap Dealer sells it for 50000.
+   Gun Bench        ammunition, parts of guns, guns. Sold nowhere: it is built at a Crafting Bench, out of a Crafting Bench.
+   Medical Bench    antiseptic, first aid kits, and treatment on the spot. Sold nowhere either, and built the same way.
+
+ USING ONE. Walk up to a bench and press E. It does not matter whose it is: anybody can craft at any bench. The window of the bench opens beside your inventory.
+   * Click a recipe in the list: what you have of it is laid out, and what is missing is named. Or drag tiles onto the nine places yourself. SHIFT-drag puts down
+     one, a double click the whole stack. A click on a tile of the bench takes it back.
+   * The order does not matter, except for recipes with a pattern. Those may lie anywhere on the nine places as long as the shape is right.
+   * CRAFT ONE makes one; CRAFT ALL goes on for as long as there is enough for another.
+   * A bar shows the time. Everybody near hears it, and a vice throws sparks.
+   * NOTHING IS USED UP BEFORE THE BAR IS FULL. Walking off, being hurt, attacking, closing the window, dying and losing the connection all stop it, and cost nothing.
+   * Some recipes can fail. Then the things and the price are gone, and part of the material is left. The window shows the chance before you start.
+   * A thing that a recipe only keeps (a lighter, a repair kit) has to lie there and stays yours.
+
+ THE CRAFTING SKILL is on the skills page with the others. Every recipe teaches some, a failed try a third of it. A higher level opens more recipes, makes failing
+ rarer and makes better gear. A recipe far below your level teaches less and less, down to a tenth: go on to harder things. Crafting does not count for the level
+ of your character.
+
+ YOUR OWN BENCH
+   * Use the item, and the bench stands before you. It needs free floor, some room to the next bench, the spawns and the salesmen, and it may not block a passage.
+   * It stays, also when you leave the server, and on a server with the central database it stands on this map on every server.
+   * CTRL+E on your bench opens its menu: Craft, Turn it (a quarter each time), Pack it up.
+   * One of each kind on a map. Packing it up gives the item back; there has to be room for it.
+
+ BUYING OR BUILDING a Crafting Bench. Building one takes 30 steel plates, 100 scrap metal, 20 waste oil, 10 spring sets, 6 ropes, 5 repair kits and 10000 credits,
+ at skill 8: about 480 things out of the trash. Buying it costs 50000 and no work. The other two are only built:
+   Gun Bench        a Crafting Bench, ship scrap, 20 steel plates, 10 spring sets, 3 repair kits, 15000 credits; skill 10. One try in five fails.
+   Medical Bench    a Crafting Bench, 40 clean cloths, 12 steel plates, 30 broken bottles, 6 vodka, 10 first aid kits, 10000 credits; skill 9. One try in five fails.
+ A try that fails leaves the Crafting Bench and half of the main material.
+
+ GUNS. A sawed-off shotgun is made from nothing: two barrels, an action, springs, a grip and metal, each in its place. Each of those parts is crafted too. Any other
+ gun is REBUILT: two of a kind and good parts make one better gun. What was mounted on them stays on. A gun from a bench says "Bench-made" for good and sells for
+ little (7).
+
+
+2. FOR ADMINS
+-------------
+   arp_h9_bench_add [kind]          puts up a bench before you that is nobody's: craft (also without a word), gun, medical
+   arp_h9_bench_turn [number]       turns the one you look at, or the one with that number, by a quarter. Also a player's
+   arp_h9_bench_remove [number]     takes it away. Also a player's: the player does not get the item back
+   arp_h9_bench_list                the benches of this map, with their numbers, kinds, places and owners
+
+ In the server's console:
+   arp_h9_craft_reload              reads the recipes again. Whoever is at a bench has to open it again
+   arp_h9_craft_list                every recipe as it was read
+
+ What is wrong with a recipe is in the AMX Mod X log, with the recipe's name, and only that recipe is left out.
+ Switch: arp_h9_craft 0 in configs\arp\arp.cfg. No bench stands then and none is sold; the items stay with their owners.
+
+
+3. WRITING A RECIPE
+-------------------
+ THE FILES, in configs\arp:
+   crafting.ini            what all share: the kinds of benches, the sounds, the materials
+   crafting_craft.ini      the recipes of the Crafting Bench
+   crafting_gun.ini        the recipes of the Gun Bench
+   crafting_medical.ini    the recipes of the Medical Bench
+ A roleplay map's folder may have its own copy of any of them (configs\arp\maps\<map>\crafting_gun.ini), which is used instead there. [benches] and [items] always
+ come from configs\arp.
+
+ THE SMALLEST RECIPE
+   [Rope]
+   in      = Dirty Rag x15
+   out     = Rope
+
+ WITH EVERYTHING ELSE
+   [Steel Plate]
+   in      = Scrap Metal x6         used up, up to 8 lines
+   in      = Waste Oil
+   keep    = Lighter                has to be there, is not used up
+   out     = Steel Plate            up to 4 lines
+   time    = 8                      seconds for one
+   chance  = 90                     percent that it works out
+   fail    = Scrap Metal x3         what is left when it does not
+   skill   = 2                      the Crafting level it needs
+   xp      = 15                     the experience it gives
+   price   = 50                     credits for each try
+   sounds  = metal                  a set of [sounds]
+   bench   = craft, gun             the benches it is made at, or any. Without the line: the bench whose file it is in
+
+ A PATTERN, where the place matters, instead of the "in" lines. Up to three rows of three; a dot is an empty place:
+   pattern = "CAC" / "CTC"
+   C       = Clean Cloth
+   A       = Antiseptic x2
+   T       = Tape
+
+ A GUN, AN ARMOUR OR AN IMPLANT of the adventure, instead of "out":
+   gear    = gun_ak47               its name in msscript's scripts
+   grade   = +0.5                   half a grade better than what went in
+   best    = Fine                   never better than that
+
+ AN EFFECT, instead of an item or beside it:
+   effect  = heal 20                also armor, hunger, thirst (both: that much less of it), credits, xp
+   effect  = event party            a plugin does something of its own (10)
+
+ WHAT MAY GO IN
+   Scrap Metal x4                   an Apollo RP item by its name
+   ammo_special#0 x6                an adventure item by its key
+   gun_ak47#any                     any AK47; gun_ak47#fine for Fine and better
+   metal x4                         a group of [materials]: any thing of it counts, and better ones make a better result
+
+ MATERIALS OF YOUR OWN. [items] makes a new item, [materials] a group. Both may be in any of the files:
+   [items]
+   Copper Wire = Wound off an old motor. For anything electric.
+   [materials]
+   wire = Copper Wire 1, Silver Wire 3
+ The number is how good it is, on the scale of the grades (4).
+
+ SOUNDS. A set has sounds while it lasts, one for the end and one for a failure; "sparks = yes" lets the vice throw sparks. The files are in the folder sound:
+   [sounds]
+   metal.work   = debris/metal1.wav, debris/metal2.wav
+   metal.done   = items/gunpickup2.wav
+   metal.fail   = debris/bustmetal1.wav
+   metal.sparks = yes
+
+ AFTER A CHANGE
+   node tools\check_crafting.mjs     names that do not exist, recipes that make money out of nothing, guns that are too easy
+   arp_h9_craft_reload               on the server. New benches, new [items] and new sounds need a map change
+ At most 64 recipes are read, of all files together.
+
+
+4. GRADES, CONDITION AND CHANCE
+-------------------------------
+ The grades are the adventure's: 0 Worn, 1 Sound, 2 Fine, 3 Prized, 4 Singular.
+   * Gear went in (a rebuild): the middle of its grades, and 0.15 for each grade of the other materials.
+   * No gear went in: the middle of the materials' quality.
+   * "grade" is added, and arp_h9_craft_skill_grade hundredths for each Crafting level above what the recipe asks.
+   * The rest is luck: 1.4 is Sound six times in ten and Fine four times.
+   * Never better than arp_h9_craft_best (3, Prized), unless something better went in.
+ The condition comes from the same things. An effect is stronger or weaker by the materials too: clean cloth heals more than rags.
+ The chance is the recipe's, and arp_h9_craft_skill_bonus percent for each level above what it asks.
+
+
+5. A NEW KIND OF BENCH
+----------------------
+  1. A line in [benches] of crafting.ini:   kitchen = Field Kitchen, models/arp/kitchen.mdl
+     The word is up to 15 small letters or digits. It must not change later: the benches that stand are remembered by it.
+  2. The model. modelling\make-craftbench.mjs makes the three that there are and shows how: about 60 x 30 units, 40 high, the front toward +X. Without the file no
+     such bench can stand, and the log says so.
+  3. Its recipes: crafting_kitchen.ini.
+  4. The item "Field Kitchen" is made by itself. Give it out, sell it (a line  sell "Field_Kitchen 20000"  in npcs.ini), or write a recipe for it.
+  5. A picture for the inventory, if you like: modelling\arpicons (docs\ARP_INVENTORY_WINDOW.txt). Without one the tile has its name.
+ Up to eight kinds. The map has to change once.
+
+
+6. SETTINGS
+-----------
+ configs\arp\arp.cfg:
+   arp_h9_craft               1     the switch (the plugin's own default is 0)
+   arp_h9_craft_own           1     benches of each kind of one character on a map
+   arp_h9_craft_map          24     benches on a map in all
+   arp_h9_craft_apart       128     units between two
+   arp_h9_craft_reach       110     how far away somebody may be who works at one
+   arp_h9_craft_skill_bonus   1     percent more chance for each level above the recipe's
+   arp_h9_craft_skill_grade   5     hundredths of a grade for each such level
+   arp_h9_craft_best          3     the best grade a bench makes out of worse things
+   arp_h9_craft_xp_fade      15     percent less experience for each such level, down to a tenth
+   arp_h9_craft_resale       15     percent of its worth that a salesman pays for gear from a bench
+ How many of an item make a stack: configs\arp\inventory.ini.
+
+
+7. MONEY: WHY GUNS MADE SELL LOW
+--------------------------------
+ What comes out of "gear" is marked in the item itself, so the mark goes wherever the gun goes. A salesman pays arp_h9_craft_resale percent of what he pays for the
+ same gun found in the field: a bench is for guns to use, not for printing money. Plain items (ammunition, kits) have no mark. For those the check tool compares what
+ goes in with the highest price anybody pays for what comes out, on the best day of the market.
+
+
+8. THE CENTRAL DATABASE
+-----------------------
+ With the central characters (docs\ARP_CENTRAL.txt) the benches are on havoc9.org: a bench on a map stands on every server that plays it, and setting one down or
+ packing it up is one step with the character's save, so it can neither be doubled nor lost. The site has limits of its own for all servers together: benchOwn (1, of
+ each kind, for an account) and benchMap (48), on the Central settings page. A character that is deleted takes its benches along. A server without central
+ keeps its benches in its own database.
+
+ ONLY THE OFFICIAL RECIPES. Whoever writes the recipes decides what characters can get. So h9_presence reports the crafting files with the plugins (kind "config": the
+ name and the SHA-256), and the site compares them with the official preset (docs\H9_PRESENCE.txt, 4d). With recipes of its own a server is not authenticated for
+ the central characters: everything works, with the server's own database.
+   * A recipe that H9 changes becomes official with the release, as a plugin does: deploy-vps.ps1 sends the list. By hand: tools\preset_bundle.py, then
+     preset-seed.js --import-bundle on the host.
+   * Any change counts, a comment too. .gitattributes keeps the files the same bytes everywhere.
+   * A map's own copy is reported beside the others, so it has to be on the list too. An admin can add it (kind "config").
+   * Not compared: npcs.ini and arp.cfg.
+
+ RELEASING THIS: the site first (migrations 40 and 41, after a backup), then all game servers at once. An older msscript drops the Crafting skill of a character
+ that it saves, and an older site does not know the kind "config" and calls a new server modified.
+
+
+9. THE WINDOW AND OLDER GAMES
+-----------------------------
+ A game that says _h9vgui 12 gets the window (message H9Craft; the client command h9inv c ...). Any other, and one with cl_h9_arpvgui 0, gets a text menu: the list
+ of recipes with what is missing, and a number makes one. The rules are the same: they are the server's.
+
+
+10. FOR OTHER PLUGINS
+---------------------
+ include\ApolloRP_H9Craft.inc.  "effect = event party" calls in every plugin, once for each time it is made,
+   public ARP_H9Crafted(id, const recipe[], const event[], level)
+ A plugin that gives a bench's experience or asks for the skill: the server command  msscript_craft <player> <experience>  (docs\MSSCRIPT.txt). Without msscript
+ everybody has level 0, and what needs no skill can be made.
+
+
+11. FILES
+---------
+   H9XASH\ts\addons\amxmodx\scripting\ARP_H9Craft.sma                the plugin
+   H9XASH\ts\addons\amxmodx\configs\arp\crafting*.ini               the recipes
+   H9XASH\ts\models\arp\craftbench.mdl, gunbench.mdl, medbench.mdl  the models (modelling\make-craftbench.mjs)
+   h9web\modules\presence\arpbenches.js                             the benches of the central database
+   reTS\cl_dll\h9_arpinv*                                           the window
+   tools\check_crafting.mjs                                         the check
+
+
+12. WHAT TO LOOK AT IN A GAME
+-----------------------------
+   [ ] E opens the bench, the window lists the recipes of that bench alone
+   [ ] a recipe clicked is laid out, CRAFT ONE runs the bar, the item is there, the material is gone
+   [ ] walking off half way: "You stopped crafting. Nothing was used up."
+   [ ] a full inventory and too few credits are refused before anything is used
+   [ ] a bench set down stands after a map change, CTRL+E turns it and packs it up
+   [ ] a second bench of the same kind is refused, one of another kind is not
+   [ ] a gun from a bench says "Bench-made" and sells for far less
+   [ ] with cl_h9_arpvgui 0: the text menu

@@ -438,6 +438,12 @@ CONTENTS
               Each stack stays on the cell you put it on, after a reconnect and on another server (arp_h9_vault_cells).
      Switch   arp_h9_vault (plugin 0, arp.cfg 1), arp_h9_vault_slots (32), arp_h9_vault_cells (plugin 0, arp.cfg 1).
 
+4.20 CRAFTING BENCHES  [docs\ARP_CRAFTING.txt; ORIGIN 135; ARP_H9Craft]
+     What     things are made at benches that players and admins set down: a Crafting Bench (the Scrap Dealer sells it), a Gun Bench and a Medical Bench (built).
+     You see  E at a bench opens its window beside your inventory: nine places, the recipes, what is missing, the chance. A bar, sounds and sparks, and the thing is made.
+              Nothing is used up before the bar is full. The skill Crafting grows with it. A gun from a bench says "Bench-made" and sells for little.
+     Switch   arp_h9_craft (plugin 0, arp.cfg 1) and the arp_h9_craft_ settings. The recipes: configs\arp\crafting_craft.ini, crafting_gun.ini, crafting_medical.ini.
+
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
 

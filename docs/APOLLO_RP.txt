@@ -639,6 +639,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
                                                     arp_h9_logoff_spot (0; arp.cfg 1)       0: no return to the log-off place
                                                     arp_h9_autospawn (0; arp.cfg 1)         0: Fire to play, as in TS
+    ARP_H9Craft: crafting benches, with recipes in   arp_h9_craft (0; arp.cfg 1),            0: no benches
+    text files (docs\ARP_CRAFTING.txt)              arp_h9_craft_resale (15)                percent paid for gear from a bench
     ARP_H9Tags: players tagged to a leader go with   arp_h9_tags (0; arp.cfg 1),             0: no tags
     him through gates and transporters              arp_h9_tags_max (7),                    players tagged to one leader
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits

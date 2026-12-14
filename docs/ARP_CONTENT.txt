@@ -326,6 +326,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   The recruiting offices (MSR Recruiting Office, Insurrection Recruiting Office; the hive only) sell their members, besides the job, Writ of Cassus Belli $100000, Faction Turret $10000, Combat Shielding (Green) $20000: paid from the wallet, then the bank.
 
+  The Scrap Dealer sells the Crafting Bench $50000. The Gun Bench and the Medical Bench are only built (docs\ARP_CRAFTING.txt).
+
   Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, MSR Uniform, Insurgent Uniform, Ship Fuel (a spaceport's fuel
     counter sells it), Ship Scrap, Scrap Metal, Waste Oil, Empty Can, Broken Bottle, Old Newspaper, Dirty Rag, Rotten Food, Dead Battery (the Scrap
     Dealer buys the scrap) and the five Prohibited guns that no shop sells (AK-47, Barrett M82A1, M60E3, sawed-off, Contender).

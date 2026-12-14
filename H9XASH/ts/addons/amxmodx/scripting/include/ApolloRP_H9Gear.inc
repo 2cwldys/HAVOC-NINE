@@ -1044,7 +1044,7 @@ public H9Inv_DropOne(id,kind)
 			return rc ? 0 : 1
 		}
 
-	inv_note(id,1,"That is in your exchange.")
+	inv_note(id,1,"That is held in your exchange or on the bench.")
 
 	return 0
 }
