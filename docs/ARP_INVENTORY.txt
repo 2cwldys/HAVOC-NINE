@@ -223,7 +223,7 @@ picture for: Apollo RP's own items keep H9's pictures (msscript's sheet only whe
   1 TIERS     byte 1; byte n; n times {byte r; byte g; byte b; string name}.  The tiers of rolled gear, sent when the window opens.
   2 HEAD      byte 2; byte level; short power; byte class (255: none); string class name.  For the title; sent on open and when one changes.
   3 KINDS     byte 3; byte n; n times {short item; byte tier (0 plain, 1 Worn ... 5 Singular); string picture name}.  After each CATALOG, for its items.
-  4 MARKS     byte 4; short first cell; byte count; count times byte flags (1 wielded, in any weapon slot; 2 worn).  After each SLOTS, and when
+  4 MARKS     byte 4; short first cell; byte count; count times byte flags (1 wielded, in any weapon slot; 2 worn; 4 an installed implant, msscript only).  After each SLOTS, and when
               what is equipped changes elsewhere. A marked tile has the word WIELDED or WORN (or its letter, E or W) in its top left corner and, under it,
               at the top of its left edge, a check mark (the fifth frame of sprites\h9_attach.spr), above the gun's attachment icons; a cell emptied by
               SLOTS loses its marks. ARP_Inventory marks WORN, too, the uniform its player wears (ARP_Uniforms' H9_UniformWornItem, looked at
@@ -232,7 +232,10 @@ picture for: Apollo RP's own items keep H9's pictures (msscript's sheet only whe
   5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
               before its DESC.
   6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
-  7           not sent by any server of today (the client still reads it).
+  7 IMPLANTS  byte 7; byte doctor (non-zero: install mode); byte capacity; byte used; 7 times { short cell (-1 empty); short item }.  msscript's
+              implants (msscript\design\implants.md, 8), in body-slot order, only to a game that says both _msinv and _msimp 1. Item is 0 while
+              Apollo RP's own window is the one in use; the client then names the slot from the kind its grid holds in that cell. Op 7 was once
+              the two-bag switch, which no server sent; H9's client reads it as IMPLANTS from this addition on.
   8 ATTACH    byte 8; byte grid (0 his own cells, 1 the grid he searches: a player, a body, a container); short first cell; byte count; count times
               byte (128 and the attachment bits of the CATALOG flags: what is mounted on that cell's own).  Only to a game that says _msinv 3 or more
               (H9's client from this addition on); ARP_Inventory sends it with MARKS (grid 0) and with the searched cells (grid 1). A tile whose cell

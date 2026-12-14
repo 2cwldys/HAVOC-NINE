@@ -198,6 +198,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_gibscale` | `0.5` | the size of a burst head's gibs (1: Half-Life's own) | client library |
 | `cl_h9_gore_headgibs` | `8` | the gibs a burst head throws besides its own pieces (8): a skull, bones and meat. | client library |
 | `cl_h9_gore_log` | `0` | each of its messages in the console (0) | client library |
+| `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
+| `cl_h9_implantpose` | `1` | the left hand's short gesture when an implant is used (temple, palm, fist, chest by its body slot), yours and the others'; 0 off | client library |
+| `cl_ms_implantbinds` | `0` | 1 once H9's client has given the implant keys (MOUSE4, MOUSE5 for ms_implant use 1 and 2) where no config uses them; 0 gives them again at the next adventure map that shows implants | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
@@ -1675,6 +1678,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
 | `arp_h9_bank_window` | `0` | 1 live, at each use |
 | `arp_h9_cloning_price` | `250000` | What it costs at every salesman who sells it, in credits. |
+| `arp_h9_implant_price` | `5000` | What a visit to the Cloning Officer's Implants entry costs, in credits: charged once when his install mode opens, not for each implant. 0: free. |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |
@@ -2049,6 +2053,9 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_gear_got` | (empty) | the answer to the msscript_gear commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/gearshare.cpp` |
 | `msscript_grenades` | `100` | how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never | `msscript/src/plugin/pickups.cpp` |
 | `msscript_hostiles` | `0` | set by msscript, not by hand: how many monsters that fight players are alive | `msscript/src/plugin/botfoes.cpp` |
+| `msscript_implant_anywhere` | `0` | 1, a player installs and removes implants anywhere, with no doctor (for tests). | `msscript/src/plugin/implants.cpp` |
+| `msscript_implant_got` | (empty) | the answer to msscript_implant_open for Apollo RP's plugin, not a setting | `msscript/src/plugin/implants.cpp` |
+| `msscript_implant_rp_actives` | `0` | 1, active implants (ms_implant use) work on roleplay maps too. | `msscript/src/plugin/implants.cpp` |
 | `msscript_knockaway` | `2` | the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_knockaway_gap` | `60` | seconds in which a mutant's blow takes a player's weapon once at most | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_leavetime` | `30` | seconds a player stands still before his character is saved and leaves the world; 0: at once | `msscript/src/plugin/charwindow.cpp` |
@@ -2065,6 +2072,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
 | `msscript_patrols_alive` | (empty) | The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read. | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
+| `msscript_sandevistan_players` | `1` | the players the Sandevistan slows, 1 those of another team in a team game and nobody in a free-for-all, 2 every other player, 0 none. | `msscript/src/plugin/sandevistan.cpp` |
 | `msscript_sheen` | `1` | the H9 games are told the grade and wear of the weapon in each player's hands, for its rarity sheen; 0: none | `msscript/src/plugin/sheen.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |

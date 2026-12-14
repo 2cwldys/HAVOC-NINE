@@ -70,7 +70,7 @@
    character screen, the ability meters, a strike boss's health bar, the shield bar, the event log at the bottom left (the server's MSLog lines:
    the blows dealt and taken, pickups, objectives; the chat moves up over it in saytext.cpp) and the weapon slots (keys 1 to 4 are the
    character's four slots, read by ts_weaponbar.cpp). Each is a user message the client asks for with a userinfo key (MSChar _mschar, MSAbil
-   _msabil, MSBoss _msboss, MSShield _msshield, MSLog _mslog, MSSlots _msslots), so a server never sends one to an older client; all are
+   _msabil, MSBoss _msboss, MSShield _msshield, MSLog _mslog, MSSlots _msslots; the implants' MSImp, MSImpGhost and MSScan share _msimp), so a server never sends one to an older client; all are
    plain engine-API code in cl_dll with their rules in *_calc.h headers that have no platform file and their own tests (eventlog_test and the
    others in cl_dll\CMakeLists.txt). The Wine package's client.dll has them, the web client once it is rebuilt, and a native client would build
    them with the rest of cl_dll. The plugin itself (msscript_mm.dll, built by msscript\build.mjs) is Windows only for now: no Linux .so has been
