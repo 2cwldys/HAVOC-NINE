@@ -84,6 +84,10 @@ struct msroll_t
 unsigned MSRoll_Pack(const msroll_t &Roll);
 bool MSRoll_Unpack(unsigned Roll, msroll_t &Out); // false: plain (0) or not a roll this code reads
 int MSRoll_Tier(unsigned Roll);					  // -1: plain
+// Made at one of Apollo RP's crafting benches (gearshare.cpp Cmd_Make): the roll says so in its version, for good, whoever has the
+// copy. It is as good as any other; a salesman pays little for it (ARP_NPCs, arp_h9_craft_resale)
+unsigned MSRoll_AtBench(unsigned Roll);	 // the same roll, marked
+bool MSRoll_BenchMade(unsigned Roll);
 const char *MSRoll_TierName(unsigned Roll);		  // "" for plain
 
 struct msitemkind_t;

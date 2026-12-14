@@ -512,3 +512,15 @@ History
     share), test\hitmath 233, elements 40, lang 72 as Classic, persist 41, shielding 29, all passing.
 
     msscript_mm.dll MD5 : a837584080e1a602f75ac300b1a11b6f
+
+53. The Crafting skill, and gear made at a bench (2026-12-14; docs\ARP_CRAFTING.txt)
+
+    compat\Stats\statdefs.h, core\stats.cpp: SKILL_CRAFTING after the others, one part, from 0; on the skills window (statsheet.cpp) and
+    not in the level and the title, which are the middle of the other skills. An older save loads as it is; an OLDER msscript_mm.dll that
+    saves a character drops the skill, so the servers are updated together. plugin\skillset.cpp: msscript_craft <player> <experience>,
+    answered level x 1000 + percent; several levels at once are learned one by one. character\rolls.cpp, .h: the version 2 of a roll is
+    gear made at a bench ("Bench-made." in its description); plugin\gearshare.cpp: msscript_gear_make marks what it makes, and
+    msscript_gear_worth answers " 1" behind the worth of such gear. Tests: persist 48, elements 40, hitmath 233, lang 72 as Classic,
+    shielding 29, msharness --selftest 233, all passing.
+
+    msscript_mm.dll MD5 : 389f02cec82a0beab9066f062e65cc73

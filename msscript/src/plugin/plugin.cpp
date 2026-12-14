@@ -336,7 +336,7 @@ static void ShowStats(CBasePlayer *pPlayer)
 	msstring Text = UTIL_VarArgs("%s, %s (level %d)\n", STRING(pPlayer->pev->netname), pPlayer->GetTitle(), pPlayer->SkillAvg());
 	for (int i = 0; i < SKILL_MAX_STATS; i++)
 	{
-		if (!SkillIsShown(SKILL_FIRSTSKILL + i)) // the skills a TS player trains (stats.cpp)
+		if (!SkillIsListed(SKILL_FIRSTSKILL + i)) // the skills a TS player trains, and Crafting (stats.cpp)
 			continue;
 		CStat *pStat = pPlayer->FindStat(SKILL_FIRSTSKILL + i);
 		if (!pStat)

@@ -40,6 +40,7 @@ skillstatinfo_t SkillStatList[255] =
 		"Specials", "specials", STATPROP_TOTAL,
 		"Heavy Weapons", "heavy", STATPROP_TOTAL,
 		"Energy Weapons", "energy", STATPROP_TOTAL,
+		"Crafting", "crafting", 1,
 #endif
 		//	"Spell Preparation",
 		//	"Swimming",
@@ -86,6 +87,10 @@ const char *GetSkillName(int Skill) //Name lookup by index (Any stat)
 bool SkillIsClassic(int Skill)
 {
 	// msscript: the gun skills are Classic's rules too (a weapon skill's three parts, a new character's first point)
+#ifdef MSSCRIPT
+	if (Skill == SKILL_CRAFTING) // and Crafting begins at nothing
+		return false;
+#endif
 	return Skill != SKILL_SHIELDHANDLING && Skill != SKILL_ARMORTRAINING;
 }
 #ifdef MSSCRIPT
@@ -110,6 +115,7 @@ bool SkillIsShown(int Skill)
 	}
 	return false;
 }
+bool SkillIsListed(int Skill) { return Skill == SKILL_CRAFTING || SkillIsShown(Skill); }
 int SkillOfGunClass(const char *pszClass)
 {
 	static const struct

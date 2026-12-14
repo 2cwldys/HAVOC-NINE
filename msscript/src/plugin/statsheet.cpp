@@ -27,12 +27,12 @@ bool MSCharWin_Answer(CBasePlayer *pPlayer, int Ctl, const char *pszValue);
 #define SHEET_ID "ms.stats"
 #define CHARWIN_ID "ms.char" // the character window's (charwindow.cpp): its answers come here too
 #define SHEET_W 288 // virtual units (1/480 of the screen's height): 45% of a 4:3 screen's width, the most a passive panel may take
-#define SHEET_H 250
+#define SHEET_H 268
 
-// The skills shown, in the sheet's order: the guns (the first SHEET_GUNS), then melee. Each a weapon skill of three
-// parts (STATPROP_TOTAL), so the details need no more lines than that
+// The skills shown, in the sheet's order: the guns (the first SHEET_GUNS), then melee, each a weapon skill of three parts
+// (STATPROP_TOTAL), so the details need no more lines than that; last Crafting, which has one
 static const int s_SheetOrder[] = {SKILL_SIDEARMS, SKILL_PRIMARIES, SKILL_SPECIALS, SKILL_HEAVY, SKILL_ENERGY,
-	SKILL_MARTIALARTS, SKILL_SWORDSMANSHIP, SKILL_SMALLARMS, SKILL_BLUNTARMS, SKILL_AXEHANDLING, SKILL_POLEARMS};
+	SKILL_MARTIALARTS, SKILL_SWORDSMANSHIP, SKILL_SMALLARMS, SKILL_BLUNTARMS, SKILL_AXEHANDLING, SKILL_POLEARMS, SKILL_CRAFTING};
 #define SHEET_SKILLS (int)(sizeof(s_SheetOrder) / sizeof(s_SheetOrder[0]))
 #define SHEET_GUNS 5
 #define SHEET_KEYED 9 // keys 1-9; the 0 key (10) is the next skill's
@@ -84,7 +84,7 @@ void MSSheet_MapStart()
 	memset(s_Sheet, 0, sizeof(s_Sheet)); // the client closes every server panel at a map change
 	s_SkillCount = 0;
 	for (int i = 0; i < SHEET_SKILLS; i++)
-		if (SkillIsShown(s_SheetOrder[i]))
+		if (SkillIsListed(s_SheetOrder[i]))
 			s_Skills[s_SkillCount++] = s_SheetOrder[i] - SKILL_FIRSTSKILL;
 }
 
@@ -303,6 +303,8 @@ static void Build(CBasePlayer *pPlayer, sheet_t &Sheet)
 	{
 		if (i == SHEET_GUNS)
 			y += 14; // the melee heading
+		else if (i == SHEET_SKILLS - 1)
+			y += 5; // Crafting stands apart
 		Ctrl(pEdict, C_SKILL + i, H9V_BUTTON, RightX, y, RightW, 11, H9V_FONT_TEXT, 0, i < SHEET_KEYED ? i + 1 : 0, v.Text[C_SKILL + i], !v.Visible[C_SKILL + i], v.Colour[C_SKILL + i]);
 	}
 	Ctrl(pEdict, C_NEXT, H9V_BUTTON, 0, y - 12, LeftW, 11, H9V_FONT_TEXT, 0, 10, v.Text[C_NEXT], false, 0);

@@ -789,11 +789,35 @@ static int PersistTest()
 	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN1", "Harness", 0, 1000) == 2, "a central character new to the adventure");
 	PersistCheck(MSClass_BaseOf(pPlayer) == 0, "a character with no base look has the first");
 	MSClass_SetBase(pPlayer, 1);
+	// what a bench makes is marked, and is otherwise the same roll
+	{
+		const msitemkind_t *pGun = MSItem_Kind("gun_ak47");
+		unsigned Made = MSRoll_New(pGun, 100, MSTIER_FINE), Marked = MSRoll_AtBench(Made);
+		PersistCheck(Made && !MSRoll_BenchMade(Made) && MSRoll_BenchMade(Marked) && !MSRoll_BenchMade(0) && !MSRoll_AtBench(0), "a bench's copy is marked, no other is");
+		PersistCheck(MSRoll_Tier(Marked) == MSRoll_Tier(Made) && MSRoll_Rating(pGun, Marked) == MSRoll_Rating(pGun, Made) && MSRoll_AtBench(Marked) == Marked, "the mark changes nothing else of it");
+		PersistCheck(strstr(MSRoll_Desc(pGun, Marked).c_str(), "Bench-made.") && !strstr(MSRoll_Desc(pGun, Made).c_str(), "Bench-made."), "its description says that it was made at a bench");
+	}
+	// Apollo RP's crafting benches (msscript_craft): the skill begins at nothing, grows, and is in the part with the rest
+	CStat *pCraft = pPlayer->FindStat(SKILL_CRAFTING);
+	PersistCheck(pCraft && pCraft->m_SubStats.size() == 1 && pCraft->m_SubStats[0].Value == 0, "Crafting is there and begins at 0");
+	int Craft = 0;
+	if (pCraft)
+	{
+		pPlayer->LearnSkill(SKILL_CRAFTING, STATPROP_SKILL, 2);
+		PersistCheck(pCraft->m_SubStats[0].Value == 1, "the first thing made is level 1");
+		for (int i = 0; i < 20; i++)
+			pPlayer->LearnSkill(SKILL_CRAFTING, STATPROP_SKILL, 20);
+		Craft = pCraft->m_SubStats[0].Value;
+		printf("crafting: 402 experience is level %d\n", Craft);
+	}
+	PersistCheck(Craft > 5, "Crafting grows with what is made");
 	Roll = Kit(pPlayer);
 	MSHost_CharacterSave(pPlayer);
 	PersistCheck(CentralBack(idx), "its part was written and handed back");
 	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN2", "Harness", 0, 1000) == 1, "the central character is loaded again");
 	CheckKit(pPlayer, Roll, "a central character");
+	pCraft = pPlayer->FindStat(SKILL_CRAFTING);
+	PersistCheck(pCraft && pCraft->m_SubStats[0].Value == Craft, "Crafting came back with the part");
 	PersistCheck(MSClass_BaseOf(pPlayer) == 1, "the base look came back with the part");
 	PersistCheck(!strcmp(MSClass_PlainModel(GENDER_MALE, 0), "proletarian_healthy") && !strcmp(MSClass_PlainModel(GENDER_MALE, 1), "proletarian") &&
 					 !strcmp(MSClass_PlainModel(GENDER_FEMALE, 0), "prole_fem") && !strcmp(MSClass_PlainModel(GENDER_FEMALE, 1), "prole_bfem"),

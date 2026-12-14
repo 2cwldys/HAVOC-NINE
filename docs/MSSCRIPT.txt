@@ -9,6 +9,7 @@ files that can be changed without a compiler. This guide says how the system wor
     Every command and cvar                docs\COMMANDS.txt
     The quest and dialog maker            tools\dialog_maker\README.txt, CLI.txt
     Rolled gear, the Mars strike          msscript\design\rolled-gear.md, strike-mars.md
+    The Crafting skill and the benches    docs\ARP_CRAFTING.txt
     Implants, for players                 docs\IMPLANTS.txt
 
     1. What it is and where it runs          7. Place monsters on a map

@@ -7,6 +7,9 @@
 // once while others are left. His event log says which, and the character is saved. ARP_H9CombatLog gives it to a character
 // that left in the middle of a fight. The answer: 1 done, 0 he has no trained skill, -1 and -2 as below.
 //
+// msscript_craft <player index> <experience>: Apollo RP's crafting benches (ARP_H9Craft): so much experience for his Crafting skill, 0 for none, on
+// a roleplay or an adventure map. The answer is his level and how far he is in it, level x 1000 + percent; -1 and -2 as below.
+//
 // Server commands: the console, rcon and the server's plugins give them, never a player. ARP_H9Central's arp_central_skill is
 // the players' way, for central admins. The answer for a plugin is in msscript_skill_got: 1 done, 0 no such skill, -1 no
 // character in play, -2 not an adventure map, -3 not a level.
@@ -41,6 +44,8 @@ static bool Starts(const char *pszName, const char *pszStart)
 	}
 }
 static void Answer(int Got) { CVAR_SET_FLOAT(s_Got.name, (float)Got); }
+
+long double GetExpNeeded(int StatValue); // MSMonsterShared.cpp
 
 static CBasePlayer *InPlay(int idx)
 {
@@ -115,6 +120,41 @@ static void Cmd_SkillLose()
 	Answer(Lost ? 1 : 0);
 }
 
+static void Cmd_Craft()
+{
+	if (CMD_ARGC() < 2)
+	{
+		SERVER_PRINT("usage: msscript_craft <player index> <experience>\n");
+		return;
+	}
+	int idx = atoi(CMD_ARGV(1)), Exp = CMD_ARGC() > 2 ? atoi(CMD_ARGV(2)) : 0;
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(idx);
+	CStat *pStat = pPlayer ? pPlayer->FindStat(SKILL_CRAFTING) : NULL;
+	if (!pStat || !pStat->m_SubStats.size())
+	{
+		Answer(-1);
+		return;
+	}
+	// the save that keeps it is the character's own: ARP_Inventory writes him after each thing made
+	// LearnSkill goes up one level at a time and what is over is lost: it is given what each level takes
+	for (int Left = min(Exp, 100000), Turns = 0; Left > 0 && Turns < 200; Turns++)
+	{
+		double Over = (double)GetExpNeeded(pStat->m_SubStats[0].Value) - pStat->m_SubStats[0].Exp;
+		int Part = Over < 1 ? 1 : Over >= Left ? Left : (int)ceil(Over);
+		Left -= Part;
+		pPlayer->LearnSkill(SKILL_CRAFTING, STATPROP_SKILL, Part);
+	}
+	int Level = pStat->m_SubStats[0].Value;
+	double Needed = (double)GetExpNeeded(Level);
+	int Percent = Needed > 0 ? (int)(pStat->m_SubStats[0].Exp * 100.0 / Needed) : 0;
+	Answer(Level * 1000 + max(0, min(Percent, 99)));
+}
+
 static void Cmd_Skill()
 {
 	char szSkill[32], szLevel[16]; // the arguments do not outlive another command
@@ -152,7 +192,7 @@ static void Cmd_Skill()
 	}
 	for (int i = SKILL_FIRSTSKILL; i < SKILL_FIRSTSKILL + SKILL_MAX_STATS; i++)
 	{
-		CStat *pStat = SkillIsShown(i) && (All || Starts(GetSkillName(i), szSkill)) ? pPlayer->FindStat(i) : NULL;
+		CStat *pStat = SkillIsListed(i) && (All || Starts(GetSkillName(i), szSkill)) ? pPlayer->FindStat(i) : NULL;
 		if (!pStat)
 			continue;
 		Found++;
@@ -171,7 +211,7 @@ static void Cmd_Skill()
 	{
 		SERVER_PRINT("msscript_skill: no such skill. They are:");
 		for (int i = SKILL_FIRSTSKILL; i < SKILL_FIRSTSKILL + SKILL_MAX_STATS; i++)
-			if (SkillIsShown(i))
+			if (SkillIsListed(i))
 				SERVER_PRINT(UTIL_VarArgs(" \"%s\"", GetSkillName(i)));
 		SERVER_PRINT("\n");
 	}
@@ -185,4 +225,5 @@ void MSSkillSet_Register()
 	CVAR_REGISTER(&s_Got);
 	REG_SVR_COMMAND("msscript_skill", Cmd_Skill);
 	REG_SVR_COMMAND("msscript_skill_lose", Cmd_SkillLose);
+	REG_SVR_COMMAND("msscript_craft", Cmd_Craft);
 }
