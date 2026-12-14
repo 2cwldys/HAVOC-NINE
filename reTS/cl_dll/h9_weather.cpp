@@ -38,6 +38,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_weather_sand_calc.h"
 #include "h9_weather_screen_calc.h"
 #include "h9_screencopy.h"
+#include "h9_implantfx.h" // H9ImplantFx_SoundSlow
 #include "h9_weather_sky.h"
 #include "ms/eventlog.h" // MSEventLog_Line
 
@@ -480,7 +481,7 @@ double s_flashAt = -100, s_thunderDone = -1, s_flashDone = -1;
 void Sounds()
 {
 	const float vol = s_cvVolume != nullptr ? Clamp(s_cvVolume->value, 0.0f, 1.0f) : 1.0f;
-	const int pitch = (int)Clamp(25.0f + 75.0f * g_flClientSlow, 10.0f, 100.0f);
+	const int pitch = (int)Clamp(25.0f + 75.0f * H9ImplantFx_SoundSlow(0), 10.0f, 100.0f); // the world's: lower under the Sandevistan (h9_implantfx.cpp)
 	const float water = s_wet ? 0.25f : 1.0f;
 	const float out = s_exposed * water, in = fmaxf(0.0f, s_through * (1.0f - s_exposed)) * water;
 	const bool rainHeard = (s_msg.flags & F_MAPSOUND) == 0;

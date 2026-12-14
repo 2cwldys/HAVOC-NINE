@@ -46,6 +46,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
+#include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
@@ -1443,6 +1444,20 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			s_rateAnimtime = m_pCurrentEntity->curstate.animtime;
 			s_rateFrame = m_nFrameCount;
 		}
+	}
+
+	// H9 adventure: a Sandevistan afterimage (h9_implantfx.cpp), a temporary entity drawn as its owner in the pose he had, in its green shell
+	if (H9ImplantFx_IsGhost(m_pCurrentEntity))
+	{
+		entity_state_t ghost;
+		if (!H9ImplantFx_GhostBegin(m_pCurrentEntity, m_nFrameCount, &ghost))
+			return false;
+		const bool save_interp = m_fDoInterp;
+		m_fDoInterp = false;
+		const bool result = StudioDrawPlayer(flags, &ghost);
+		m_fDoInterp = save_interp;
+		H9ImplantFx_GhostEnd();
+		return result;
 	}
 
 	if (m_pCurrentEntity->curstate.renderfx == kRenderFxDeadPlayer)

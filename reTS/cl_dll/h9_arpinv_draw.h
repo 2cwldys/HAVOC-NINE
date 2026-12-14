@@ -389,10 +389,11 @@ struct InvPainter
 			return;
 		const char* wielded[2] = {"WIELDED", "E"};
 		const char* worn[2] = {"WORN", "W"};
+		const char* installed[2] = {"INSTALLED", "I"};
 		int room = r.w - 8 - (countW ? countW + 6 : 0);
 		if (picture > 0 && room > (r.w - picture) / 2 - 3)
 			room = (r.w - picture) / 2 - 3;
-		const char* word = (marks & MARK_WORN) ? FitText(worn, 2, room - 4) : FitText(wielded, 2, room - 4);
+		const char* word = (marks & MARK_INSTALLED) ? FitText(installed, 2, room - 4) : (marks & MARK_WORN) ? FitText(worn, 2, room - 4) : FitText(wielded, 2, room - 4);
 		const int ch = cv.CharH();
 		const int w = cv.TextW(word) + 4;
 		const IRect box(r.x + 2, r.y + 2, w, ch + 2);
@@ -642,7 +643,7 @@ struct InvPainter
 		{
 			Txt(ix, y, line, DET, right);
 			if (sel.marks)
-				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
+				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_INSTALLED) ? "INSTALLED" : (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
 		}
 		y += ch + 4;
 		(void)k;
@@ -771,6 +772,7 @@ struct InvPainter
 			PushButton(L.scrollUp, "^", L.firstRow > 0, false);
 			PushButton(L.scrollDn, "v", L.firstRow + L.visRows < L.totalRows, false);
 		}
+		DrawBody();
 
 		// the selected item
 		if (!L.Compact())
@@ -854,6 +856,168 @@ struct InvPainter
 		const char* sthints[3] = {"DRAG TILES ACROSS TO PUT THEM IN   SHIFT-DRAG PUTS ONE   ESC CLOSES", "DRAG TILES ACROSS TO PUT THEM IN   ESC CLOSES", "ESC CLOSES"};
 		const char* hint = L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
 		Txt(L.hint.x, L.hint.y + 1, hint, DET, L.win.R() - m.pad);
+	}
+
+	// ---- the body's column (MSInv IMPLANTS)
+	// The outline's parts, in fractions of a figure a third as wide as it is high: x0, y0, x1, y1 in thousandths
+	struct Part
+	{
+		short x0, y0, x1, y1;
+	};
+	static IRect PartRect(const IRect& f, const Part& p)
+	{
+		const int x0 = f.x + f.w * p.x0 / 1000, x1 = f.x + f.w * p.x1 / 1000;
+		const int y0 = f.y + f.h * p.y0 / 1000, y1 = f.y + f.h * p.y1 / 1000;
+		return IRect(x0, y0, x1 - x0 < 2 ? 2 : x1 - x0, y1 - y0 < 2 ? 2 : y1 - y0);
+	}
+	// The figure in the column's left part, centred, as high as it has room for
+	static IRect FigureBox(const IRect& area)
+	{
+		int h = area.h, w = h / 3;
+		if (w > area.w)
+		{
+			w = area.w;
+			h = w * 3;
+		}
+		return IRect(area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h);
+	}
+	// The parts that light up for a slot (os the head, optics the eyes, arms, legs, nervous the spine, circulatory the heart, skeleton the hips)
+	static int SlotParts(int slot, Part out[2])
+	{
+		static const Part head = {320, 0, 680, 130}, eyes = {370, 50, 630, 80}, armL = {60, 170, 220, 520}, armR = {780, 170, 940, 520},
+						  legL = {280, 560, 470, 1000}, legR = {530, 560, 720, 1000}, spine = {480, 130, 520, 520}, heart = {530, 220, 650, 300},
+						  hips = {270, 500, 730, 560};
+		switch (slot)
+		{
+		case 0: out[0] = head; return 1;
+		case 1: out[0] = eyes; return 1;
+		case 2: out[0] = armL; out[1] = armR; return 2;
+		case 3: out[0] = legL; out[1] = legR; return 2;
+		case 4: out[0] = spine; return 1;
+		case 5: out[0] = heart; return 1;
+		case 6: out[0] = hips; return 1;
+		default: return 0;
+		}
+	}
+
+	void DrawFigure()
+	{
+		static const Part shape[] = {{320, 0, 680, 130}, {460, 130, 540, 160}, {250, 160, 750, 500}, {60, 170, 220, 520}, {780, 170, 940, 520},
+									 {270, 500, 730, 560}, {280, 560, 470, 1000}, {530, 560, 720, 1000}};
+		const IRect f = FigureBox(L.bodyFig);
+		if (f.w < 6)
+			return;
+		for (const Part& p : shape)
+		{
+			const IRect r = PartRect(f, p);
+			FillBox(r, RAIL, 45);
+			FrameBox(r, RAIL, 130);
+		}
+		// the installed slots in their tier's colour (or green), the one under the cursor lit; the small parts (eyes, spine, heart) last, over the others
+		static const int order[IMP_SLOTS] = {0, 2, 3, 6, 4, 5, 1};
+		for (int k : order)
+		{
+			const bool filled = md.SlotFilled(k);
+			const bool hot = k == ui.hoverSlot;
+			if (!filled && !hot)
+				continue;
+			Part parts[2];
+			const int n = SlotParts(k, parts);
+			const MsTier* tier = filled ? md.TierOf(md.SlotKind(k)) : nullptr;
+			for (int i = 0; i < n; i++)
+			{
+				const IRect r = PartRect(f, parts[i]);
+				if (filled && tier)
+					FillTier(r, *tier, 170);
+				else if (filled)
+					FillBox(r, OKC, 170);
+				if (hot)
+					FrameBox(r, LIT, 255);
+			}
+		}
+	}
+
+	void DrawBody()
+	{
+		if (!L.bodyOn || L.body.w <= 0)
+			return;
+		const MsImplants& imp = md.ms.imp;
+		const int ch = cv.CharH();
+		PanelBox(L.body);
+		Txt(L.body.x + 8, L.body.y + 5, "IMPLANTS", LIT, L.body.R() - 6);
+		DrawFigure();
+
+		const bool liftedSlot = ui.dragging && ui.dragSlot >= 0;
+		for (int k = 0; k < IMP_SLOTS; k++)
+		{
+			const IRect& row = L.bodySlot[k];
+			if (row.w <= 0 || row.h <= 0)
+				continue;
+			const bool lifted = liftedSlot && ui.dragSlot == k;
+			const int kind = lifted ? 0 : md.SlotKind(k);
+			const bool hot = k == ui.hoverSlot && ui.popup == POP_NONE;
+			if (hot)
+				FillBox(row, LIT, 30);
+			int side = row.h - 2;
+			if (side > 40)
+				side = 40;
+			int tx = row.x + 2;
+			if (side >= 16)
+			{
+				const IRect pic(row.x, row.y + (row.h - side) / 2, side, side);
+				const int cell = imp.cell[k];
+				DrawTile(pic, kind, 1, 0, kind && cell >= 0 && cell == ui.selected, hot && kind, false);
+				tx = pic.R() + 6;
+			}
+			const int right = row.R() - 2;
+			const char* full[2] = {ImplantSlotName(k), ImplantSlotShort(k)};
+			const char* slotWord = FitText(full, 2, right - tx);
+			char name[NAME_LEN];
+			name[0] = 0;
+			if (kind)
+				md.TileName(kind, MARK_INSTALLED, name, sizeof(name));
+			const MsTier* tier = kind ? md.TierOf(kind) : nullptr;
+			if (row.h >= 2 * ch + 2)
+			{
+				const int y = row.y + (row.h - 2 * ch) / 2;
+				Txt(tx, y, slotWord, DET, right);
+				if (kind && tier)
+					TxtTier(tx, y + ch, name, *tier, right);
+				else if (kind)
+					Txt(tx, y + ch, name, TXT, right);
+				else
+					Txt(tx, y + ch, "EMPTY", RAIL, right);
+			}
+			else
+			{
+				const int y = row.y + (row.h - ch) / 2;
+				if (kind && tier)
+					TxtTier(tx, y, name, *tier, right);
+				else if (kind)
+					Txt(tx, y, name, TXT, right);
+				else
+					Txt(tx, y, slotWord, RAIL, right);
+			}
+			if (lifted)
+				FrameBox(row, LIT, 120);
+		}
+
+		// the capacity, and what the column can do now
+		char cap[48], capShort[24];
+		snprintf(cap, sizeof(cap), "CAPACITY %d / %d", imp.used, imp.capacity);
+		snprintf(capShort, sizeof(capShort), "%d / %d", imp.used, imp.capacity);
+		const char* caps[2] = {cap, capShort};
+		Txt(L.bodyCap.x, L.bodyCap.y + 2, FitText(caps, 2, L.bodyCap.w), imp.used > imp.capacity ? WARN : TXT, L.bodyCap.R());
+		if (imp.doctor)
+		{
+			const char* lines[3] = {"DRAG AN IMPLANT HERE", "DRAG ONE HERE", "INSTALL HERE"};
+			Txt(L.bodyNote.x, L.bodyNote.y + 2, FitText(lines, 3, L.bodyNote.w), OKC, L.bodyNote.R());
+		}
+		else
+		{
+			const char* lines[3] = {"A DOCTOR INSTALLS IMPLANTS", "A DOCTOR INSTALLS THEM", "SEE A DOCTOR"};
+			Txt(L.bodyNote.x, L.bodyNote.y + 2, FitText(lines, 3, L.bodyNote.w), DET, L.bodyNote.R());
+		}
 	}
 
 	// The search window: the cells of the handcuffed player as he sees them, beside the inventory; a tile is taken by a drag onto the inventory,
@@ -1081,6 +1245,19 @@ struct InvPainter
 		if (!ui.dragging)
 			return;
 		const InvMetrics& m = L.m;
+		if (ui.dragSlot >= 0 && ui.dragSlot < IMP_SLOTS)
+		{
+			// an installed implant: the grid takes it out
+			const int kind = md.SlotKind(ui.dragSlot);
+			if (kind != 0)
+				DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), kind, 1, 0, true, false, true, nullptr, MARK_INSTALLED);
+			if (L.grid.Has(ui.mx, ui.my))
+			{
+				FrameBox(L.grid, OKC, 255, 2);
+				Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, "REMOVE", OKC);
+			}
+			return;
+		}
 		if (ui.sDragCell >= 0 && ui.sDragCell < MAX_CELLS)
 		{
 			// a tile of his: my inventory window takes it
@@ -1098,7 +1275,18 @@ struct InvPainter
 		if (ui.dragCell >= 0)
 		{
 			const int target = L.CellAt(ui.mx, ui.my, md.slots);
-			if (target >= 0 && target != ui.dragCell)
+			if (L.bodyOn && L.body.Has(ui.mx, ui.my))
+			{
+				// onto the body: installed in install mode, else a word on who installs
+				if (md.ms.imp.doctor && md.SlotOfCell(ui.dragCell) < 0)
+				{
+					FrameBox(L.body, OKC, 255, 2);
+					Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, "INSTALL", OKC);
+				}
+				else if (!md.ms.imp.doctor)
+					Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, "A DOCTOR INSTALLS IMPLANTS", WARN);
+			}
+			else if (target >= 0 && target != ui.dragCell)
 				FrameBox(L.CellRect(target), OKC, 255, 2);
 			else if (L.trade && L.offerMine.Has(ui.mx, ui.my))
 				FrameBox(L.offerMine, OKC, 255, 2);

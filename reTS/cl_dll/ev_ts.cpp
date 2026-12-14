@@ -44,6 +44,7 @@
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 #include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_implantfx.h" // H9 adventure: H9ImplantFx_SoundSlow, the world's sounds pitched down under the Sandevistan
 
 #include <string.h>
 #include <math.h>
@@ -354,8 +355,8 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		if (chType != CHAR_TEX_FLESH)
 		{
 			extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp — smoothed slow factor
-			// unclamped, as client.dll 0x10044db7 passes it
-			const int pitch = 100 + (int)(300.0f * g_flClientSlow);
+			// unclamped, as client.dll 0x10044db7 passes it; H9: lower while the user's Sandevistan slows the shooter (h9_implantfx.cpp)
+			const int pitch = 100 + (int)(300.0f * H9ImplantFx_SoundSlow(idx));
 			char ric[32];
 			if (energy)
 				sprintf(ric, TSPlasma_HitSound(style), gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
@@ -465,8 +466,8 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 			float vol = 1.0f / (d + 0.1f) * 2.0f;
 			if (1.0f < vol)
 				vol = 1.0f;
-			extern float g_flClientSlow;
-			const int pitch = gEngfuncs.pfnRandomLong(-5, 5) + 25 - (int)(g_flClientSlow * -75.0f);
+			// H9: lower while the user's Sandevistan slows the shooter (h9_implantfx.cpp)
+			const int pitch = gEngfuncs.pfnRandomLong(-5, 5) + 25 - (int)(H9ImplantFx_SoundSlow(idx) * -75.0f);
 			const int channel = 503 + s_iWhizzCount % 2;
 			s_iWhizzCount++;
 			ev->EV_PlaySound(-1, v_origin, channel, sample, vol, 0.8f, 0, pitch);
@@ -1290,9 +1291,10 @@ void EV_TSFire(event_args_t* args)
 		// (1.0 normal → pitch 400). Slow-motion lowers `slow` → the gunshots deepen toward 100.
 		// Passed unclamped, as the original does: neither GoldSrc's S_StartDynamicSound nor Xash caps
 		// pitch, so 400 plays at 4x. A cap at 255 played normal fire at 2.55x, audibly slowed.
-		extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp — current smoothed slow factor
-		// the Mech's sounds are made for normal speed (pitch 100) and only deepen in slow motion
-		const int pitch = mechSnd ? 25 + (int)(75.0f * g_flClientSlow) : 100 + (int)(300.0f * g_flClientSlow);
+		// the Mech's sounds are made for normal speed (pitch 100) and only deepen in slow motion. H9: the slow factor is lower while the
+		// user's Sandevistan slows the shooter (h9_implantfx.cpp)
+		const float slow = H9ImplantFx_SoundSlow(idx);
+		const int pitch = mechSnd ? 25 + (int)(75.0f * slow) : 100 + (int)(300.0f * slow);
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);
@@ -1386,8 +1388,7 @@ void EV_TSFireLinked(event_args_t* args)
 	const char* snd = silShot ? wi->pszAltSound : s_fireSound[weaponType];
 	if (snd)
 	{
-		extern float g_flClientSlow;
-		const int pitch = 100 + (int)(300.0f * g_flClientSlow); // unclamped, as EV_TSFire
+		const int pitch = 100 + (int)(300.0f * H9ImplantFx_SoundSlow(idx)); // unclamped, as EV_TSFire; H9: the Sandevistan's (h9_implantfx.cpp)
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);

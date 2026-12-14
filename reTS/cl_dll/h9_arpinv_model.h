@@ -45,7 +45,7 @@ enum
 	MS_MARKS = 4,  // short first; byte count; count of { byte flags }
 	MS_DETAIL = 5, // short item; byte tier; short rating; byte n; n of { string stat }
 	MS_PERK = 6,   // short item; byte index; string name; string text
-	MS_BAGS = 7,   // byte bag shown; string the first's name; string the second's
+	MS_IMPLANTS = 7, // byte doctor; byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) } (msscript/design/implants.md, 8)
 	MS_ATTACH = 8  // byte grid (0 his own cells, 1 the searched grid); short first; byte count; count of { byte: bit 7 told, bits 0 to 3 what is mounted }
 };
 const int MS_PROTOCOL = 3;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH)
@@ -57,6 +57,32 @@ const int MS_STAT_LEN = 44;  // a stat line, 43 characters
 const int MS_PERKS = 2;      // perks of a rolled item
 const int MARK_WIELDED = 1;  // a cell's markers: in a weapon slot
 const int MARK_WORN = 2;     // the armour worn
+const int MARK_INSTALLED = 4; // an implant installed in a body slot (MSInv MARKS, MSI_MARK_INSTALLED)
+
+// The body's slots for implants (MSInv IMPLANTS), in the order the server numbers them
+const int IMP_SLOTS = 7;
+inline const char* ImplantSlotName(int s)
+{
+	static const char* const names[IMP_SLOTS] = {"OPERATING SYSTEM", "OPTICS", "ARMS", "LEGS", "NERVOUS SYSTEM", "CIRCULATORY", "SKELETON"};
+	return s >= 0 && s < IMP_SLOTS ? names[s] : "";
+}
+// The shorter words where the column is narrow
+inline const char* ImplantSlotShort(int s)
+{
+	static const char* const names[IMP_SLOTS] = {"OS", "OPTICS", "ARMS", "LEGS", "NERVES", "BLOOD", "SKELETON"};
+	return s >= 0 && s < IMP_SLOTS ? names[s] : "";
+}
+
+// What msscript's server said of the implants (IMPLANTS): told once, the window has the body's column, on an adventure map with implants
+struct MsImplants
+{
+	bool told;
+	bool doctor;   // install mode: a doctor's window is open, tiles may be dragged into the slots and out
+	int capacity;
+	int used;
+	int cell[IMP_SLOTS]; // the cell each slot's implant lies in, -1 for none (the one sign of an empty slot)
+	int item[IMP_SLOTS]; // its item number (a kind of the catalog), 0 when the server did not say (SlotKind looks in the cell)
+};
 
 // What is mounted on a gun: bits 0 to 3 of a CATALOG entry's flags byte (docs\ARP_INVENTORY.txt, section 5), TS's own bits. Bits 4 to 7 are not read.
 const int ATTACH_SILENCER = 1;
@@ -107,9 +133,12 @@ struct MsState
 	int power;
 	int cls;      // the class's number, -1 none
 	char className[NAME_LEN];
-	bool bags;    // the window has two bags to switch between: the gear (msscript's) and the belongings (Apollo RP's)
+	// The window had two bags to switch between, the gear (msscript's) and the belongings (Apollo RP's), told by op 7. No server ever sent it,
+	// and op 7 is IMPLANTS now (msscript/design/implants.md, 8): the switch stays drawn and clicked for a model that sets these, as a test does.
+	bool bags;
 	int bag;      // the one it shows
 	char bagName[2][MS_TIER_LEN];
+	MsImplants imp;
 };
 
 // H9Trade ops
@@ -386,6 +415,38 @@ struct Model
 		memset(cells, 0, sizeof(cells));
 	}
 
+	void ClearImplants()
+	{
+		memset(&ms.imp, 0, sizeof(ms.imp));
+		for (int k = 0; k < IMP_SLOTS; k++)
+			ms.imp.cell[k] = -1;
+	}
+
+	// The body slot a cell's implant is installed in, -1 for none
+	int SlotOfCell(int cell) const
+	{
+		if (!ms.imp.told || cell < 0)
+			return -1;
+		for (int k = 0; k < IMP_SLOTS; k++)
+			if (ms.imp.cell[k] == cell)
+				return k;
+		return -1;
+	}
+
+	// A body slot holds an implant: its cell is told (an item number of 0 does not make it empty)
+	bool SlotFilled(int k) const
+	{
+		return ms.imp.told && k >= 0 && k < IMP_SLOTS && ms.imp.cell[k] >= 0 && ms.imp.cell[k] < MAX_CELLS;
+	}
+
+	// The kind a slot's implant is shown as: the item number the server sent, else its cell's kind; 0 for none
+	int SlotKind(int k) const
+	{
+		if (!SlotFilled(k))
+			return 0;
+		return ms.imp.item[k] > 0 ? ms.imp.item[k] : cells[ms.imp.cell[k]].kind;
+	}
+
 	// A new map or a new server: everything is forgotten.
 	void Clear()
 	{
@@ -405,6 +466,7 @@ struct Model
 		ClearSearch();
 		memset(&ms, 0, sizeof(ms));
 		ms.cls = -1;
+		ClearImplants();
 		memset(msDetails, 0, sizeof(msDetails));
 		msDetailNext = 0;
 		note[0] = 0;
@@ -600,32 +662,30 @@ struct Model
 			ms.tiers = n;
 			return;
 		}
-		case MS_BAGS:
+		case MS_IMPLANTS:
 		{
-			const int bag = r.Byte();
-			char nm[2][MS_TIER_LEN];
-			r.String(nm[0], sizeof(nm[0]));
-			r.String(nm[1], sizeof(nm[1]));
-			if (!r.ok || bag > 1)
+			MsImplants n;
+			memset(&n, 0, sizeof(n));
+			n.doctor = r.Byte() != 0;
+			n.capacity = r.Byte();
+			n.used = r.Byte();
+			for (int k = 0; k < IMP_SLOTS; k++)
+			{
+				const int cell = r.Short();
+				const int item = r.Short();
+				// a slot is filled when its cell is one the window can hold; -1 is empty. The item number may be 0 with a real cell (Apollo RP's
+				// own window in use): the cell's kind says what it is then
+				const bool filled = cell >= 0 && cell < MAX_CELLS;
+				n.cell[k] = filled ? cell : -1;
+				n.item[k] = filled && item > 0 ? item : 0;
+			}
+			if (!r.ok)
 			{
 				msgsBad++;
 				return;
 			}
-			if (bag != ms.bag)
-			{
-				// the other bag's cells and item numbers are another server plugin's: nothing of this one's holds for them
-				ClearCells();
-				ClearSearch();
-				memset(kinds, 0, sizeof(kinds));
-				memset(msDetails, 0, sizeof(msDetails));
-				msDetailNext = 0;
-				ms.head = false;
-				ms.tiers = 0;
-				note[0] = 0;
-			}
-			ms.bags = true;
-			ms.bag = bag;
-			memcpy(ms.bagName, nm, sizeof(nm));
+			n.told = true;
+			ms.imp = n;
 			return;
 		}
 		case MS_HEAD:
@@ -677,7 +737,7 @@ struct Model
 				const int m = r.Byte();
 				const int at = first + k;
 				if (r.ok && at >= 0 && at < MAX_CELLS)
-					cells[at].marks = cells[at].kind ? (m & (MARK_WIELDED | MARK_WORN)) : 0;
+					cells[at].marks = cells[at].kind ? (m & (MARK_WIELDED | MARK_WORN | MARK_INSTALLED)) : 0;
 			}
 			if (!r.ok)
 				msgsBad++;
