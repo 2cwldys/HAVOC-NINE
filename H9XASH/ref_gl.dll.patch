@@ -24,6 +24,7 @@ engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_
 engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_newrenderer 1 the snow and water that lie on the ground, h9_nr_ground, on glass too, and on people and creatures, h9_nr_wetmodels).
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground).
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-seams.patch: the reflection and the lamps' shine of the new renderer run on over the seams between brushes (h9_nr_probe_blend).
+engine-h9-fogplayers.patch (a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it).
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -1998,6 +1999,32 @@ Lines of the previous diff that this build replaced, kept here:
 +	for( int u = nrship_cur ? 4 : 3; u >= 0; u-- )
 +	gEngfuncs.Cmd_AddCommand( "h9_nr_info", NR_Info_f, "h9_newrenderer: what the new renderer built for this map (h9_nr_info all: every texture's material)" );
 Diff sha256 43732bb8e11aaf4bd97ebaf68633a5dbd37be6f180286575f5752b5fdb945d26, the diff below.
+
+Generated Mon 12/14/2026 16:25:48.00, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Diff sha256 a044dd20b6e00497269dcfa080d203af7bd5c4a98416dbd79e586fb1cdb1efce, the diff below.
 
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
@@ -4840,7 +4867,7 @@ index fb0af14f..9b7b2530 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..17df0c15 100644
+index 1e4d23e9..8f14c186 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -4887,7 +4914,7 @@ index 1e4d23e9..17df0c15 100644
  static inline void GL_CheckRenderTargets( void ) { }
  static inline void GL_FreeRenderTargets( void ) { }
  static inline void GL_BindSceneTarget( void ) { }
-@@ -367,6 +381,59 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +381,60 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -4925,6 +4952,7 @@ index 1e4d23e9..17df0c15 100644
 +qboolean R_NewRenderStudioCover( void );
 +qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
 +void R_NewRenderStudioMeshEnd( void );
++void R_NewRenderStudioFog( float start, float end );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 +qboolean R_NewRenderWantSelfShadow( void );
 +qboolean R_NewRenderCapturing( void );
@@ -4947,7 +4975,7 @@ index 1e4d23e9..17df0c15 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +486,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +487,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -4955,7 +4983,7 @@ index 1e4d23e9..17df0c15 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -776,6 +844,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +845,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -4965,7 +4993,7 @@ index 1e4d23e9..17df0c15 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -811,6 +882,10 @@ extern convar_t r_ripple_updatetime;
+@@ -811,6 +883,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -4978,10 +5006,10 @@ index 1e4d23e9..17df0c15 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..e94e4ff3
+index 00000000..dc8b7262
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,9609 @@
+@@ -0,0 +1,9620 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -13206,6 +13234,16 @@ index 00000000..e94e4ff3
 +	NR_EndPass();
 +}
 +
++// The line of the linear fog for the model that is drawn now (gl_studio.c, R_StudioFogBegin and R_StudioFogEnd)
++void R_NewRenderStudioFog( float start, float end )
++{
++	if( nr.fog[0] == 1.0f )
++	{
++		nr.fog[2] = start;
++		nr.fog[3] = end;
++	}
++}
++
 +static void NR_ReadFog( void )
 +{
 +	Vector4Set( nr.fog, 0.0f, 0.0f, 0.0f, 0.0f );
@@ -14575,6 +14613,7 @@ index 00000000..e94e4ff3
 +qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
 +qboolean R_NewRenderStudioCover( void ) { return false; }
 +void R_NewRenderStudioMeshEnd( void ) { }
++void R_NewRenderStudioFog( float start, float end ) { (void)start; (void)end; }
 +qboolean R_NewRenderSkyMask( void ) { return false; }
 +qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
 +{
@@ -16017,8 +16056,25 @@ index 18dea062..8604e3af 100644
  			continue;
  
  		for( int j = 0; j < m->numsurfaces; j++ )
+diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+index 5ae3bc3a..72e2b1fa 100644
+--- a/ref/gl/gl_sprite.c
++++ b/ref/gl/gl_sprite.c
+@@ -425,6 +425,12 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 		break;
+ 	}
+ 
++	// H9: a see-through sprite leaves no depth. Haze standing on the floor did with its whole rectangle, and a player behind
++	// that rectangle whose origin is nearer than the sprite's is drawn after it (R_TransEntityCompare): he was cut away
++	// where the haze is next to clear. The alpha tested kind keeps it, its light pass needs it (engine-h9-fogplayers.patch)
++	if(( e->curstate.rendermode == kRenderTransTexture || e->curstate.rendermode == kRenderTransColor ) && psprite->texFormat != SPR_ALPHTEST )
++		pglDepthMask( GL_FALSE );
++
+ 	// all sprites can have color
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+ 	pglEnable( GL_ALPHA_TEST );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..f1327488 100644
+index 39873fb4..b6c07472 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -16377,7 +16433,80 @@ index 39873fb4..f1327488 100644
  
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
  		{
-@@ -2569,6 +2868,69 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2538,6 +2837,64 @@ static void R_StudioSetRenderModel( model_t *model )
+ 	RI.currentmodel = model;
+ }
+ 
++/*
++===============
++R_StudioFogBegin
++
++H9: a linear fog (the weather's, a map's ts_fog) is all of its colour from its end on, and a player there had exactly the
++colour of the wall behind him: he was gone, although nothing hides him. A player or a creature keeps a part of his own
++colour at the fog's end, and loses it little by little on the way to H9_FOG_FAR times that distance. The map's fog is as
++it was. It is the same for every player: there is no switch (engine-h9-fogplayers.patch)
++===============
++*/
++#define H9_FOG_MOST	0.8f	// the most of the fog that is on him at the fog's end
++#define H9_FOG_FAR	1.75f	// so many times the fog's end away he is gone
++
++static qboolean g_studiofog;
++
++static void R_StudioFogEnd( void )
++{
++	if( !g_studiofog )
++		return;
++
++	g_studiofog = false;
++	pglFogf( GL_FOG_END, RI.fogEnd );
++	R_NewRenderStudioFog( RI.fogStart, RI.fogEnd );
++}
++
++static void R_StudioFogBegin( void )
++{
++	cl_entity_t *e = RI.currententity;
++	vec3_t dir;
++
++	R_StudioFogEnd();
++
++	// not the water's and not the server's own (RI.fogEnabled), which are no linear ones
++	if( !e || e == tr.viewent || RI.fogEnabled || !RI.fogCustom || RI.fogDensity > 0.0f || RI.fogEnd <= RI.fogStart || !pglIsEnabled( GL_FOG ))
++		return;
++
++	if( !e->player && e->curstate.movetype != MOVETYPE_STEP && e->curstate.movetype != MOVETYPE_PUSHSTEP )
++		return;
++
++	VectorSubtract( e->origin, RI.rvp.vieworigin, dir );
++
++	float dist = VectorLength( dir );
++	float most = H9_FOG_MOST;
++
++	if( dist > RI.fogEnd )
++		most += ( 1.0f - H9_FOG_MOST ) * Q_min(( dist - RI.fogEnd ) / Q_max( RI.fogEnd * ( H9_FOG_FAR - 1.0f ), 1.0f ), 1.0f );
++
++	if( most >= 1.0f || ( dist - RI.fogStart ) / ( RI.fogEnd - RI.fogStart ) <= most )
++		return;
++
++	// the same start, and the end where the fog at his distance is that much
++	float end = RI.fogStart + ( dist - RI.fogStart ) / most;
++
++	g_studiofog = true;
++	pglFogf( GL_FOG_END, end );
++	R_NewRenderStudioFog( RI.fogStart, end );
++}
++
+ /*
+ ===============
+ R_StudioSetupRenderer
+@@ -2550,6 +2907,7 @@ static void R_StudioSetupRenderer( int rendermode )
+ 
+ 	if( rendermode > kRenderTransAdd ) rendermode = 0;
+ 	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
++	R_StudioFogBegin();
+ 
+ 	if( g_studio.rendermode == kRenderTransAdd || g_studio.rendermode == kRenderGlow )
+ 		R_AllowFog( false );
+@@ -2569,6 +2927,69 @@ static void R_StudioSetupRenderer( int rendermode )
  	}
  }
  
@@ -16447,7 +16576,7 @@ index 39873fb4..f1327488 100644
  /*
  ===============
  R_StudioRestoreRenderer
-@@ -2586,6 +2948,13 @@ static void R_StudioRestoreRenderer( void )
+@@ -2586,6 +3007,14 @@ static void R_StudioRestoreRenderer( void )
  	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  	pglShadeModel( GL_FLAT );
  	m_fDoRemap = false;
@@ -16458,10 +16587,11 @@ index 39873fb4..f1327488 100644
 +		&& RI.currententity != tr.viewent && FBitSet( RI.rvp.flags, RF_DRAW_WORLD )
 +		&& m_pStudioHeader && r_drawentities->value != 2.0f && r_drawentities->value != 3.0f )
 +		R_StudioDrawXray( );
++	R_StudioFogEnd(); // after the x-ray, which sets the renderer up again
  }
  
  /*
-@@ -3242,16 +3611,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3242,16 +3671,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -16540,7 +16670,7 @@ index 39873fb4..f1327488 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3265,6 +3694,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3754,10 @@ void R_DrawStudioModel( cl_entity_t *e )
  		if( !parent )
  			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
  
@@ -16551,7 +16681,7 @@ index 39873fb4..f1327488 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3706,20 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3766,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  

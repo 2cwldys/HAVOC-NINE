@@ -1,0 +1,143 @@
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index 17df0c1..8f14c18 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -415,6 +415,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel );
+ qboolean R_NewRenderStudioCover( void );
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
+ void R_NewRenderStudioMeshEnd( void );
++void R_NewRenderStudioFog( float start, float end );
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
+ qboolean R_NewRenderWantSelfShadow( void );
+ qboolean R_NewRenderCapturing( void );
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index e94e4ff..dc8b726 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -8222,6 +8222,16 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 	NR_EndPass();
+ }
+ 
++// The line of the linear fog for the model that is drawn now (gl_studio.c, R_StudioFogBegin and R_StudioFogEnd)
++void R_NewRenderStudioFog( float start, float end )
++{
++	if( nr.fog[0] == 1.0f )
++	{
++		nr.fog[2] = start;
++		nr.fog[3] = end;
++	}
++}
++
+ static void NR_ReadFog( void )
+ {
+ 	Vector4Set( nr.fog, 0.0f, 0.0f, 0.0f, 0.0f );
+@@ -9591,6 +9601,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel ) { (void)e;
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
+ qboolean R_NewRenderStudioCover( void ) { return false; }
+ void R_NewRenderStudioMeshEnd( void ) { }
++void R_NewRenderStudioFog( float start, float end ) { (void)start; (void)end; }
+ qboolean R_NewRenderSkyMask( void ) { return false; }
+ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
+ {
+diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+index 5ae3bc3a..72e2b1fa 100644
+--- a/ref/gl/gl_sprite.c
++++ b/ref/gl/gl_sprite.c
+@@ -425,6 +425,12 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 		break;
+ 	}
+ 
++	// H9: a see-through sprite leaves no depth. Haze standing on the floor did with its whole rectangle, and a player behind
++	// that rectangle whose origin is nearer than the sprite's is drawn after it (R_TransEntityCompare): he was cut away
++	// where the haze is next to clear. The alpha tested kind keeps it, its light pass needs it (engine-h9-fogplayers.patch)
++	if(( e->curstate.rendermode == kRenderTransTexture || e->curstate.rendermode == kRenderTransColor ) && psprite->texFormat != SPR_ALPHTEST )
++		pglDepthMask( GL_FALSE );
++
+ 	// all sprites can have color
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+ 	pglEnable( GL_ALPHA_TEST );
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index f132748..b6c0747 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -2837,6 +2837,64 @@ static void R_StudioSetRenderModel( model_t *model )
+ 	RI.currentmodel = model;
+ }
+ 
++/*
++===============
++R_StudioFogBegin
++
++H9: a linear fog (the weather's, a map's ts_fog) is all of its colour from its end on, and a player there had exactly the
++colour of the wall behind him: he was gone, although nothing hides him. A player or a creature keeps a part of his own
++colour at the fog's end, and loses it little by little on the way to H9_FOG_FAR times that distance. The map's fog is as
++it was. It is the same for every player: there is no switch (engine-h9-fogplayers.patch)
++===============
++*/
++#define H9_FOG_MOST	0.8f	// the most of the fog that is on him at the fog's end
++#define H9_FOG_FAR	1.75f	// so many times the fog's end away he is gone
++
++static qboolean g_studiofog;
++
++static void R_StudioFogEnd( void )
++{
++	if( !g_studiofog )
++		return;
++
++	g_studiofog = false;
++	pglFogf( GL_FOG_END, RI.fogEnd );
++	R_NewRenderStudioFog( RI.fogStart, RI.fogEnd );
++}
++
++static void R_StudioFogBegin( void )
++{
++	cl_entity_t *e = RI.currententity;
++	vec3_t dir;
++
++	R_StudioFogEnd();
++
++	// not the water's and not the server's own (RI.fogEnabled), which are no linear ones
++	if( !e || e == tr.viewent || RI.fogEnabled || !RI.fogCustom || RI.fogDensity > 0.0f || RI.fogEnd <= RI.fogStart || !pglIsEnabled( GL_FOG ))
++		return;
++
++	if( !e->player && e->curstate.movetype != MOVETYPE_STEP && e->curstate.movetype != MOVETYPE_PUSHSTEP )
++		return;
++
++	VectorSubtract( e->origin, RI.rvp.vieworigin, dir );
++
++	float dist = VectorLength( dir );
++	float most = H9_FOG_MOST;
++
++	if( dist > RI.fogEnd )
++		most += ( 1.0f - H9_FOG_MOST ) * Q_min(( dist - RI.fogEnd ) / Q_max( RI.fogEnd * ( H9_FOG_FAR - 1.0f ), 1.0f ), 1.0f );
++
++	if( most >= 1.0f || ( dist - RI.fogStart ) / ( RI.fogEnd - RI.fogStart ) <= most )
++		return;
++
++	// the same start, and the end where the fog at his distance is that much
++	float end = RI.fogStart + ( dist - RI.fogStart ) / most;
++
++	g_studiofog = true;
++	pglFogf( GL_FOG_END, end );
++	R_NewRenderStudioFog( RI.fogStart, end );
++}
++
+ /*
+ ===============
+ R_StudioSetupRenderer
+@@ -2849,6 +2907,7 @@ static void R_StudioSetupRenderer( int rendermode )
+ 
+ 	if( rendermode > kRenderTransAdd ) rendermode = 0;
+ 	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
++	R_StudioFogBegin();
+ 
+ 	if( g_studio.rendermode == kRenderTransAdd || g_studio.rendermode == kRenderGlow )
+ 		R_AllowFog( false );
+@@ -2955,6 +3014,7 @@ static void R_StudioRestoreRenderer( void )
+ 		&& RI.currententity != tr.viewent && FBitSet( RI.rvp.flags, RF_DRAW_WORLD )
+ 		&& m_pStudioHeader && r_drawentities->value != 2.0f && r_drawentities->value != 3.0f )
+ 		R_StudioDrawXray( );
++	R_StudioFogEnd(); // after the x-ray, which sets the renderer up again
+ }
+ 
+ /*

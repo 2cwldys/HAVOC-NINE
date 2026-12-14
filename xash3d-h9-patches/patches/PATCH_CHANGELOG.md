@@ -131,6 +131,9 @@ about the first kind:
 | 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
 | 83 | `engine-h9-gamemusic.patch` | `engine/client/sound/s_stream.c` (`S_MusicInGame`, `S_StartBackgroundTrack`, `S_StreamBackgroundTrack`) | a game's music plays on under ESC and the console, and the main menu's plays only while no game is joined: whose track it is goes by the connection, not by the screen that is open. After #82 and engine-h9-consolemusic, which it replaces
 | 84 | `engine-h9-seams.patch` | `ref/gl/gl_newrender.c` (`NR_BuildBlends`, `NR_SetBlend`, `NR_LightRect`, `NR_SameSquare`, the shader's `groupw`, `lampw`, `probetap`) | with h9_newrenderer 1 a reflection or a lamp's shine is no longer cut where two brushes meet: faces near a seam fade between the groups of faces there, and the slope of the baked light is read on the face alone (h9_nr_probe_blend, 1). After #83
+| 85 | `engine-h9-sharedtex.patch` | `engine/common/model.c` (`Mod_KeepSharedTextures`, `Mod_TextureUsedByOther`, `Mod_UnloadRenderData`) | a BSP that is freed leaves the textures another loaded BSP still uses: the last one that uses a texture frees it. With host_allow_materials 1 a ship kept from the hive lost the pictures of materials\common it shares with it. After #80
+| 86 | `engine-h9-gamename.patch` | `engine/server/sv_main.c` (`SV_H9ShipName`), `engine/client/cl_h9ships.c` (`H9Ships_SetWho`, `CL_H9Ships_Who`), `client.h` | a player's own game started by a city's gate is called "<character>'s adventure", not "<player>'s ship"; a ship's game has the character's name too, where the client knows it. After #79 and #85 |
+| 87 | `engine-h9-fogplayers.patch` | `ref/gl/gl_studio.c` (`R_StudioFogBegin`, `R_StudioFogEnd`), `ref/gl/gl_newrender.c` (`R_NewRenderStudioFog`), `gl_local.h`, `ref/gl/gl_sprite.c` (`R_DrawSpriteModel`) | a player or a creature no longer vanishes in a linear fog (the weather's, a map's ts_fog): he keeps a fifth of his own colour at the fog's end and is gone at 1.75 times that distance. A see-through sprite (a map's standing haze) leaves no depth, so it no longer cuts away a glowing or half clear player drawn after it. After #84 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2968,3 +2971,39 @@ h9_nr_probe_blend 0 turns both off. `h9_nr_info` says how many faces fade; `h9_n
 Seen in a game on h9_tsrp_hive (before and after from the same places: the road by Snack Archive, the shop's door sill at -760 2826,
 the lounge of the Black Lion), and started on ts_awaken, adv_mars and h9_tsrp_newbyzantium, with no GL error (gl_check_errors 1).
 Frames a second at r_scene_scale 3 on an RTX 5060 Ti, off and on: 77/77, 100/99, 73/71, 56/52.
+
+### 2026-12-14 -- engine-h9-sharedtex.patch (new)
+
+A ship's textures were still missing in open space for a player who came there from another server (the owner's report, after
+engine-h9-subbspkeep.patch). A texture read from a file (materials\common with host_allow_materials 1, a WAD, a detail texture) is one
+for every BSP that uses its name. maps/ships/cargoship.bsp has 28 textures, and 27 of them are in materials\common and in
+h9_tsrp_hive.bsp as well. The space map keeps the ship's BSP loaded, the hive's is freed, and Mod_BrushUnloadTextures deleted those 27
+although the ship still drew with them. `engine/common/model.c`: before the renderer frees a brush model's textures,
+Mod_KeepSharedTextures takes out of it every texture that another loaded BSP uses; the last one that uses it frees it.
+
+### 2026-12-14 -- engine-h9-gamename.patch (new)
+
+A game started by the adventure gate was called "Proletarian's ship" (the owner's report). The menu starts a ship and the gate's
+adventure by the same function (menus/H9Ships.cpp, H9Ships_Start), which sets _h9_shipname to the cvar name and "'s ship", and the cvar
+is "Proletarian" for who never chose a name. `SV_H9ShipName` now ends the name with "'s adventure" when the map that starts is adv_...,
+and keeps it on the adventure maps that follow. `cl_h9ships.c` remembers whose game it is as the ship or the gate is gone to: the
+character of that slot in the list of ships, else the name the player has on the server he leaves (the character's, with
+arp_h9_central_names 1). Neither known: the player's name, as before. menu.dll is unchanged.
+
+### 2026-12-14 -- engine-h9-fogplayers.patch (new)
+
+Players vanished in fog (the owner's report). A linear fog is all of its colour from its end on, about 910 units in a blizzard and about
+1,250 in the kind "fog", and a player there had exactly the colour of the wall behind him, although nothing hid him. For a player's model
+and a creature's (movetype STEP or PUSHSTEP) `R_StudioSetupRenderer` now moves the fog's end away so that at most 80 percent of the fog
+is on it at the fog's end, rising to all of it at 1.75 times that distance; `R_StudioRestoreRenderer` puts the map's fog back. Nearer
+than where the fog is 80 percent nothing changes. The world, the water's fog and an exponential fog are as they were. Both renderers. It
+is the same for every player, so there is no cvar.
+
+The Drainage maps have no such fog: their haze is 28 sprites of 640 by 160 units (`h9_drain_fog.spr`, rendermode 2), and players vanished
+there as well. A sprite in rendermode 1 or 2 wrote its whole rectangle into the depth. The translucent list is sorted by the distance to
+the origins, so a player behind the rectangle but with the nearer origin came after it and failed the depth test, where the haze was next
+to clear as well. That is every player in that list: with a glow shell, under spawn protection, cloaked. `R_DrawSpriteModel` now turns the
+depth writes off for these two modes, except for an alpha tested sprite, whose light pass compares with its own depth. A plain solid player
+is drawn before all sprites and was not cut by this.
+
+Built, not yet seen in a game: neither the fog's part nor the sprite's.
