@@ -13,11 +13,11 @@ the same source, new to HAVOC9 (none shipped originally).
 Deployed file : addons/HookMod/dlls/HookMod_MM.dll
 Built by      : EntMod4/src/build-windows.ps1 (MSBuild, Win32, Release, PlatformToolset v143)
                 -> EntMod4/dist/HookMod_MM.dll, deployed to H9XASH/ts/addons/HookMod/dlls.
-Size          : 129024 bytes
-SHA256        : 235341592F053068492634C5F2AD6A395A5E36954508DE6C9E6CA8160C171A36
+Size          : 124928 bytes
+SHA256        : AF76D7B7CAD95F1B83DDDBDAD614EDCF78ADBB9070467C9B5E18711A7FEC5C5D
 Source base   : the shipped HookMod_MM.dll (237670 bytes, kept at EntMod4/dependencies/HookMod/),
                 reverse-engineered to source; the standalone game-DLL shim was dropped (Metamod-R only).
-Latest change : the HAVOC9 gate (item 2).
+Latest change : room for 128 players (item 3).
 
 The chain (newest last)
 -----------------------
@@ -30,3 +30,5 @@ The chain (newest last)
    entmod_maps cvar, or the operator set entmod_force 1 -- the same gate EntMod uses. DF_hook_on is the
    mod's own master switch on top of this. The decision is printed to the server console each map
    ("[HookMod] map '<name>' -> hook ON/off").
+
+3. 128 players, not 32 (HOOK_MAXPLAYERS, 2026-12-14): a server of more than 32 slots wrote past the players' table.

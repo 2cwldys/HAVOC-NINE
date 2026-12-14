@@ -13,3 +13,5 @@ HAVOC9 additions (src/HookMod/h9_gate.cpp): the same entmod / entmod_maps gate a
 the map name contains "entmap", the map is in the entmod_maps list, or "entmod 1"; inert otherwise.
 The decision is printed to the server console each map ("[HookMod] map '<name>' -> hook ON/off").
 DF_hook_on is the mod's own master switch.
+
+2026-12-14: 128 players, not 32. EntMod4/patches/HookMod_MM.dll.patch, item 3. Built by build-windows.ps1.

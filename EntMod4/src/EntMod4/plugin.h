@@ -25,7 +25,8 @@ extern char moddir[256];
 // access run off the end of the array. The entity-mover / rotate / train / multi-move / undo /
 // weapon editing fields live inside `raw` and are given names as they are reconstructed.
 // Index is ENTINDEX(player), 1..gpGlobals->maxClients.
-#define ENT_MAXPLAYERS 33
+// H9: 128 slots, not 32 (docs/PLAYER_LIMIT_128.txt)
+#define ENT_MAXPLAYERS 129
 #define ENTINFO3_STRIDE 0xfd30
 struct playerstate_t
 {

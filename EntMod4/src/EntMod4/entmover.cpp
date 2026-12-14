@@ -135,8 +135,8 @@ static void MoverTeleDeath(edict_t *victim, float coord)
 }
 
 // classname / keyvalue-text sub-fields of the es_ save table (one 0x640-byte slot per entity)
-static inline char *EntClassname(int entidx) { return &Entities[entidx * 0x640]; }
-static inline char *EntKeytext(int entidx)   { return &Entities[entidx * 0x640 + 0x40]; }
+static inline char *EntClassname(int entidx) { return EntSlot(entidx); }
+static inline char *EntKeytext(int entidx)   { return EntSlot(entidx) + 0x40; }
 
 // the blue "selected" burst es_grab draws at the trace point (two TE_BEAMENTPOINT beams)
 static void MoverSelectEffect(edict_t *player, const Vector &pos)
@@ -867,7 +867,7 @@ int DFEntMover(edict_t *player)
 			KeyValueData kvd;
 			kvd.szClassName = NULL; kvd.szKeyName = "classname"; kvd.szValue = s_msg; kvd.fHandled = 0;
 			m_DispatchKeyValue(pHit, &kvd);
-			strncpy(&Entities[EIDX(pHit) * 0x640], s_msg, 0x40);
+			strncpy(EntSlot(EIDX(pHit)), s_msg, 0x3f);
 		}
 		handled = 1; goto done;
 	}

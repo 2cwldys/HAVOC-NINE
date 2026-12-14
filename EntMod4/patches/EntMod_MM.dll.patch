@@ -15,11 +15,11 @@ Deployed file : addons/EntMod/dlls/EntMod_MM.dll
 Built by      : EntMod4/src/build-windows.ps1 (MSBuild, Win32, Release, PlatformToolset v143)
                 -> EntMod4/dist/EntMod_MM.dll, deployed to H9XASH/ts/addons/EntMod/dlls and
                 EntMod4/win/addons/EntMod/dlls.
-Size          : 218112 bytes
-SHA256        : 92180790891F8273FAC8F29814D9A0FF770F94FDCA025BAD3FFD0995829BC2CB
+Size          : 212992 bytes
+SHA256        : 0CCF015434874621D2CECC69C0E72D2FBB6DBC45CC051FAFA18733A48A3C8C2C
 Source base   : the shipped EntMod_MM.dll (295016 bytes), reverse-engineered to source; the standalone
                 game-DLL shim and entity trampolines were dropped, since H9XASH runs Metamod-R.
-Latest change : the entity mover blocks the underlying weapon's attack whenever it is equipped (item 6).
+Latest change : room for every entity and for 128 players (item 7).
 
 The chain (newest last)
 -----------------------
@@ -56,3 +56,12 @@ The chain (newest last)
    while the entmod gate was active, so with the tool equipped off an entmap (through the console) the
    held weapon still fired its normal attack: the melee "kung fu" on reTS. It now runs whenever the
    mover is out (NewWeapons id >= 0x5a), gate or not, so attacking only moves entities.
+
+7. Room for every entity and every player (2026-12-14). The entity-save table was char Entities[1024 * 0x640], as in the
+   original, and was written for every entity of every map, tools on or off, without a look at the number. Entity 1024 and
+   on wrote over the plugin's own data behind the table, and number 2,362 over its gpGlobals: h9_tsrp_hive has about that
+   many, so a server now and then crashed in EntMod_MM.dll (offset 0x42B8) while that map loaded. The table is now made as
+   large as the engine's own limit says (gpGlobals->maxEntities, which GoldSrc and Xash both have) and grows when needed
+   (EntSlot, EntSlotsClear in admintools.cpp). The players' tables had 32 slots and now have 128 (ENT_MAXPLAYERS).
+   Seen in a game: the hive loaded again and again between adventure and space maps with 64 slots; before, the fourth
+   time crashed.
