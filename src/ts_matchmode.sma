@@ -19991,7 +19991,12 @@ perk_use(id)
 
 		// A forced door is the alarm's other trigger, same rule as the
 		// objectives: the round's first one starts the siren, and that is it.
-		alarm_start(id);
+		// Only where there is something to siege: on an uplink, a flag or a
+		// deathmatch map a locked door is a way through, not an attack.
+		if (siege_count() > 0)
+		{
+			alarm_start(id);
+		}
 		dbg("breacher %d forced '%s' (ent %d, %s)", id, cls, hit, locked ? "locked" : "listed");
 		return;
 	}
