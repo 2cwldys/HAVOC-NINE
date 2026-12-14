@@ -45,6 +45,7 @@
 #include "h9_ctxanim.h" // the contextual animations
 #include "h9_factions.h" // factions that players make
 #include "h9_shielding.h" // combat shielding
+#include "h9_smartlink.h" // the smart guns' locks
 #include "h9_gore.h" // what a body lacks
 #include "h9_quickthrow.h" // the key J's grenade, in every mode
 #include "h9_rally_car.h" // H9RallyCarPrecache
@@ -134,6 +135,7 @@ void ClientDisconnect(edict_t* pEntity)
 	H9CtxAnim_Leave(ENTINDEX(pEntity)); // H9: the contextual animations (h9_ctxanim.cpp)
 	H9Factions_Leave(ENTINDEX(pEntity)); // H9: he is in no faction (h9_factions.cpp)
 	H9Shielding_Leave(ENTINDEX(pEntity)); // H9: his combat shielding goes with him (h9_shielding.cpp)
+	H9Smart_Clear(ENTINDEX(pEntity)); // H9: and his smart gun's locks (h9_smartlink.cpp)
 	H9RallyShopLeave(ENTINDEX(pEntity)); // H9 rally: his money, car and parts go with him
 
 	// TS: drive the ts_playeramount relays (per-event counter -> disconnecttarget on == clients).
@@ -264,6 +266,7 @@ void ClientPutInServer(edict_t* pEntity)
 	// H9 rally: his own money ($600 every map), no car chosen, no parts (never TS's m_iCash)
 	H9RallyShopJoin(ENTINDEX(pEntity));
 	H9CtxAnim_Leave(ENTINDEX(pEntity)); // nothing of the slot's last player
+	H9Smart_Clear(ENTINDEX(pEntity)); // nor his smart gun's locks
 
 	// @0x9cf44: a plain Spawn — the joiner is a live player until his first UpdateClientData, where
 	// CTSGameRules::InitHUD sends him to spectate (StartObserver @0x694c8). No spectate flag here,

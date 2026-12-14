@@ -29,6 +29,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "h9_shielding.h" // H9: combat shielding
+#include "h9_smartlink.h" // H9: the smart guns' locks
 #include "race.h"
 #include "h9_rally_srv.h"
 #include "h9_gore.h"
@@ -963,6 +964,8 @@ void CBasePlayer::RemoveAllItems(bool removeSuit)
 
 void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 {
+	H9Smart_Clear(entindex()); // H9: a dead player's smart gun locks nothing (h9_smartlink.cpp)
+
 	extern int gmsgTSMotionBlur; // ts_player.cpp
 
 	// @0x7ed73: the killer's screen blurs on a roll (80% after a close-combat blow, else 50%; a

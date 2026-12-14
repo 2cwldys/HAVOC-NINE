@@ -26,6 +26,7 @@ struct TSSlowBullet
 	float slow;      // rec+0x34 — the shooter's slow factor (m_flSlowMotionRamp, else GiveSlowMul),
 	                 // taken at fire time and again at each step
 	float nextUpdate; // rec+0x38 — when the bullet next moves (0 at fire; Think sets it)
+	EHANDLE target;   // H9: the Smart Link lock a smart gun's round homes on (h9_smartlink.cpp), until it hits something
 };
 
 class CBulletManager

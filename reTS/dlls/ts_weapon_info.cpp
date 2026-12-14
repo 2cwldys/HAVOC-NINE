@@ -1156,6 +1156,62 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_MG42, 0.015f, 1.5f, 0.005f, 41.25f); // the M60's, damage 33 x 1.25
   }
 
+  // The smart guns (H9 additions, TSW_SMARTPISTOL and TSW_SMARTSMG; msscript/design/smartweapons.md). With the Smart Link
+  // implant a shot that would miss is bent to a locked monster on the server; without it they are plain guns. Each row starts
+  // as its donor's, whole (the Glock-18's, the MP7-PDW's): the guns' models sit on the donor's arms (export-weapons/smart*),
+  // so every animation block, the draw and fire sequences and the shell are the donor's. Their own: name, models, fire
+  // sound, rate and kick, no silencer or other attachment (so no silenced p_ model and no -sil sound), no akimbo pair, the price.
+  // Not in the buy menu (ts_buymenu.cpp's s_roster leaves them out; BuyWeapon refuses TS_IsSmartWeapon).
+  {
+    s_weapon_info &sp = g_weaponInfo[TSW_SMARTPISTOL];
+    sp = g_weaponInfo[TSW_GLOCK18];
+    sp.pszName = "Smart Pistol";
+    sp.pszViewModel = "models/h9/v_smartpistol.mdl";
+    sp.pszPlayerModel = "models/h9/p_smartpistol.mdl";
+    sp.pszPlayerModelSil = nullptr;
+    sp.pszWorldModel = "models/h9/w_smartpistol.mdl";
+    sp.pszFireSound = "h9/smartpistol/fire.wav";
+    sp.pszAltSound = nullptr;
+    sp.iPrice = 1800;
+    sp.attachSupported = 0;
+    sp.attachBuiltin = 0;
+    sp.iBodySilencer = 0;
+    sp.iBodyLaser = 0;
+    sp.iBodyFlash = 0;
+    sp.iBodyScope = 0;
+    sp.iBodyLaserFlash = -1;
+    sp.iAkimboType = -1;
+    sp.iSingleType = TSW_SMARTPISTOL;
+    // Its own feel (owner's play test 2026-12-13: the Glock's rate and kick climbed off the locks): slower, a third of the
+    // kick, half the spread growth; the Glock's damage and base spread
+    sp.flFireRate = 0.12f;
+    SetSpartaWeapon(TSW_SMARTPISTOL, 0.01f, 0.7f, 0.003f, 24.0f);
+  }
+  {
+    s_weapon_info &sm = g_weaponInfo[TSW_SMARTSMG];
+    sm = g_weaponInfo[TSW_PDW];
+    sm.pszName = "Smart SMG";
+    sm.pszViewModel = "models/h9/v_smartsmg.mdl";
+    sm.pszPlayerModel = "models/h9/p_smartsmg.mdl";
+    sm.pszPlayerModelSil = nullptr;
+    sm.pszWorldModel = "models/h9/w_smartsmg.mdl";
+    sm.pszFireSound = "h9/smartsmg/fire.wav";
+    sm.pszAltSound = nullptr;
+    sm.iPrice = 4200;
+    sm.attachSupported = 0;
+    sm.attachBuiltin = 0;
+    sm.iBodySilencer = 0;
+    sm.iBodyLaser = 0;
+    sm.iBodyFlash = 0;
+    sm.iBodyScope = 0;
+    sm.iBodyLaserFlash = -1;
+    sm.iAkimboType = -1;
+    sm.iSingleType = TSW_SMARTSMG;
+    // Its own feel (as the pistol's): slower than the MP7, less than half the kick, half the spread growth
+    sm.flFireRate = 0.085f;
+    SetSpartaWeapon(TSW_SMARTSMG, 0.005f, 0.4f, 0.003f, 16.0f);
+  }
+
   // the original chains the ammo table + the falloff LUT off the weapon-table build:
   // compile_weapons_info -> { Write_<weapon> x38, compile_ammo_info -> Set_ammo_count(0),
   // compile_range_damage }.

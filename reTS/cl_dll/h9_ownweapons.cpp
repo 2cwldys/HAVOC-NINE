@@ -77,6 +77,8 @@ static const H9StockVm s_stock[] =
 	{"h9/v_mechminigun.mdl", 451472, 0x8C65DB0DFE8E08FFULL},
 	{"h9/v_mechrocket.mdl", 343452, 0x75C56F6F77FED1B9ULL},
 	{"h9/v_mg42.mdl", 806272, 0x8FA78800EDE34578ULL},
+	{"h9/v_smartpistol.mdl", 724596, 0x7E08251143A909FAULL}, // the smart pistol on the Glock-18's arms (export-weapons/smartpistol)
+	{"h9/v_smartsmg.mdl", 705504, 0xC30428606C75AC7AULL},    // the smart SMG on the MP7-PDW's arms (export-weapons/smartsmg)
 };
 
 struct H9OwnSlot

@@ -205,6 +205,7 @@ target_sources(client PRIVATE
 	ms/abilityhud.cpp
 	ms/implanthud.cpp
 	ms/scancard.cpp
+	ms/smartlock.cpp
 	ms/bossbar.cpp
 	ms/shieldbar.cpp
 	ms/eventlog.cpp
@@ -227,6 +228,7 @@ target_sources(client PRIVATE
 	h9_handsbake.cpp
 	h9_hands.cpp
 	h9_ownweapons.cpp
+	h9_smartlink_client.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
 	h9_tts_kokoro_link.cpp
@@ -343,6 +345,8 @@ target_sources(client PRIVATE
 	h9_ctxanim.h
 	h9_shielding.h
 	h9_shielding_calc.h
+	h9_smartlink_client.h
+	../dlls/h9_smartlink_calc.h
 	h9_ctxanim_pose.h
 	h9_ctxanim_table.h
 	h9_arpinv.h
@@ -415,6 +419,8 @@ target_sources(client PRIVATE
 	ms/implanthud_calc.h
 	ms/scancard.h
 	ms/scancard_calc.h
+	ms/smartlock.h
+	ms/smartlock_calc.h
 	ms/bossbar.h
 	ms/bossbar_calc.h
 	ms/shieldbar.h
@@ -705,6 +711,13 @@ add_executable(implanthud_test EXCLUDE_FROM_ALL
 add_executable(scancard_test EXCLUDE_FROM_ALL
 	ms/scancard_test.cpp
 	ms/scancard_calc.h)
+
+# The MS smart lock's rules alone (ms/smartlock_calc.h): the MSSmart message read from its bytes (and refused when bad), the lock being
+# built carried on by the client's clock, the stale timer, and the brackets' size, growth and colour.
+#   cmake --build <dir> --target smartlock_test --config Release, then run smartlock_test
+add_executable(smartlock_test EXCLUDE_FROM_ALL
+	ms/smartlock_test.cpp
+	ms/smartlock_calc.h)
 
 # The MS boss bar's rules alone (ms/bossbar_calc.h): the MSBoss message read from its bytes (and refused when bad), the trail of the
 # health just lost, the percent shown, and where the bar stands at several screen sizes.

@@ -5,11 +5,12 @@
 
 Reads only. Takes TSW_COUNT and TS_NUM_CALIBERS from reTS\\dlls\\ts_weapon_info.h and checks, against them:
   tables     every table indexed by weapon id or by caliber that the registry below knows (the game library and its
-             client, the TSX module, ts_matchmode, Apollo RP's TS plugins): its entries counted from its initializer
+             client, the TSX module, ts_matchmode, Apollo RP's TS plugins, msscript's equip.cpp): its entries counted from its initializer
              must be as many as the ids or calibers it stands for;
   constants  the weapon and caliber counts other projects keep for themselves (TSX's TSWEAPON_COUNT,
              TSWEAPON_KUNGFU_STATS, TSMAX_WEAPONS; tsconst.inc's TSMAX_WEAPONS in both copies; ApolloRP_TS.inc's
-             TS_MAX_WEAPONS; ARP_NPCs' MAX_WEAPONS; ts_matchmode's TSM_LR_ tables);
+             TS_MAX_WEAPONS; ARP_NPCs' MAX_WEAPONS; ts_matchmode's TSM_LR_ tables; msscript's TSW_COUNT in
+             equip.cpp and AMMO_TSW_MAX in ammo.cpp);
   bounds     a loop or a test written with a literal count near a caliber or a weapon id: "cal < 16", "[16]" beside
              ammo, "w <= 40" ... in every source file scanned, where the literal stops short of TS_NUM_CALIBERS or
              TSW_COUNT. A line that is right as it is gets an entry in ALLOW with its reason.
@@ -149,6 +150,9 @@ TABLES = [
     ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "g_AmmoTypes", TSW_COUNT, "ARP: every id's ammunition item"),
     ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "TSWeaponNames", TSW_COUNT, "ARP: every id's item name"),
     ("apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: the dealer's refill of every id"),
+    ("msscript/src/plugin/equip.cpp", "s_Caliber", TSW_COUNT, "msscript: the reserve every id draws from"),
+    ("msscript/src/plugin/equip.cpp", "s_GearItem", TSW_COUNT, "msscript: the gear item every id becomes on an adventure"),
+    ("msscript/src/plugin/equip.cpp", "s_ViewModel", TSW_COUNT, "msscript: the view model that tells which id is in hand"),
 ]
 for rel, name, want, why in TABLES:
     if not os.path.exists(path(rel)):
@@ -193,6 +197,8 @@ for inc in ("AMXMODX/plugins/include/tsconst.inc", "H9XASH/ts/addons/amxmodx/scr
         expect(inc, "TSMAX_WEAPONS", TSW_COUNT + 1 + CUSTOM_SLOTS, "as TSX's TSMAX_WEAPONS")
 expect("apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "TS_MAX_WEAPONS", TSW_COUNT, "ARP's tables by id")
 expect("apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma", "MAX_WEAPONS", TSW_COUNT, "the dealer's refill table")
+expect("msscript/src/plugin/equip.cpp", "TSW_COUNT", TSW_COUNT, "msscript's own count of the ids")
+expect("msscript/src/plugin/ammo.cpp", "AMMO_TSW_MAX", TSW_COUNT, "msscript's ammo economy: the ids it may list")
 expect("reTS/dlls/ts_groundammo.h", "TS_AMMO_CALIBERS", TS_NUM_CALIBERS, "the ground ammo's calibers") if not \
     (define("reTS/dlls/ts_groundammo.h", "TS_AMMO_CALIBERS") or "").startswith("TS_NUM_CALIBERS") else None
 
@@ -212,13 +218,16 @@ if os.path.exists(path(copy)) and read(copy) != read("AMXMODX/plugins/include/ts
 # ---- bounds written with a literal ---------------------------------------------------------------------------------
 # A line that is right as it is: (file suffix, the line's text stripped, why).
 ALLOW = [
+    ("ARP_NPCs.sma", "new Access,Info[16],Name[4],Callback,Row[8],Gear[8]",
+     "a menu item's info string of 16 characters, no caliber (the word 'Callback' carries 'cal')"),
 ]
 SOURCES = []
 for pat in ("reTS/dlls/*.cpp", "reTS/dlls/*.h", "reTS/cl_dll/*.cpp", "reTS/cl_dll/*.h", "reTS/cl_dll/hl/*.cpp", "reTS/pm_shared/*.cpp",
             "reTS/pm_shared/*.h", "AMXMODX/modules/ts/tsx/*.cpp", "AMXMODX/modules/ts/tsx/*.h", "AMXMODX/plugins/include/ts*.inc",
             "ts_matchmode.sma", "tsrp_roambots.sma", "ts_mechwarrior.sma", "ts_survival.sma", "ts_assault.sma", "ts_uplink.sma", "ts_ctf.sma",
             "apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma",
-            "apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc"):
+            "apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "msscript/src/plugin/equip.cpp",
+            "msscript/src/plugin/ammo.cpp"):
     SOURCES += sorted(glob.glob(path(pat)))
 CAL_WORD = re.compile(r"(?i)calib|\bcal\b|\bcal[A-Z_]|ammo|reserve")
 WPN_WORD = re.compile(r"(?i)weapon|wpn|\btsw|\bwid\b|\bw\b|\bwt\b|\btype\b|g_cell")

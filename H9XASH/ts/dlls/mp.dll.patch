@@ -25,10 +25,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1263616 bytes
-SHA256        : 4EA9D72FB676362D81463A513DBE942C1C7D3CEC60D5B19E8A980A71A3377733
-client.dll    : 2460672 bytes (its own client.dll.patch)
-SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
+                the build of 2026-12-13 22:34 is both, cmake --build reTS\build-win32 --config Release (change 66)
+Size          : 1272832 bytes
+SHA256        : 7E3629A724721A44B7C3D35A273D96C6F075678BF386CC650F2913A26DDDEF69
+client.dll    : 2657792 bytes (its own client.dll.patch)
+SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1107,3 +1108,23 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    TSDrawSequence is gone. Not seen in a game.
 
     mp.dll MD5 : 45b36368afb29b0e844cbce3190efad6
+
+66. The smart guns, weapons 43 and 44 (2026-12-13; docs\SMART_WEAPONS.md, msscript\design\smartweapons.md)
+   dlls/ts_weapon_info.cpp, .h: TSW_SMARTPISTOL 43, a copy of the Glock-18's row, and TSW_SMARTSMG 44, a copy of the MP7-PDW's, with
+   their own names, models (models\h9\v_, p_ and w_smartpistol.mdl, smartsmg.mdl, on the donors' arms), fire sounds
+   (h9\smartpistol\fire.wav, h9\smartsmg\fire.wav), price (1800, 4200), rate (0.12 s, 0.085 s) and a lighter kick
+   (SetSpartaWeapon); no silencer or other attachment, no akimbo pair; TSW_COUNT 45, TS_IsSmartWeapon. The weapon tables of
+   ts_gun.cpp (the slot order and the draw sequences) know them. dlls/ts_buy.cpp: BuyWeapon refuses them (a typed tkw too); the
+   buy menu leaves them out. dlls/game.cpp: the cvars h9_smartpistol and h9_smartsmg (1, set by the library: it has them).
+   dlls/h9_smartlink.cpp, .h, h9_smartlink_calc.h (new): the bend. rets_api version 12 appends SetSmartLocks(player, n, targets,
+   scale) (RETS_SMART_LOCKS 3; 11 is still served as a strict prefix): a Metamod plugin (msscript's Smart Link) says which
+   monsters a player has locked and the share of the damage a bent shot keeps. TS_combat.cpp ShootBulletsPlayer: a smart gun's
+   shot that would hit nothing that can be hurt goes to the lock nearest its line, when it can be reached in a straight line,
+   for that share of the damage (H9Smart_Bend); a shot that hits on its own keeps its damage. ts_bullet.cpp: a slow-motion round
+   of a smart gun that would miss homes on its lock, turning by an angle for the distance it goes, and homes no further once it
+   has hit something. The new message TSSmart (byte shooter, byte flags, short target, coord x3 start, coord x3 hit, short x3
+   dir) gives every client the bent shot's curved tracer. The locks are cleared when the player dies, leaves or the slot
+   changes hands (client.cpp, player.cpp). Players are never locked. Tests: smartlink_test 48 passed, 0 failed;
+   tools\weapon_tables_check.py PASS (45 weapon ids, 17 calibers).
+
+    mp.dll MD5 : 6284b2095bc5983ad6cb238062f9f241

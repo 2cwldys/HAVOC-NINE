@@ -15,6 +15,7 @@
 #include "ts_worldgun.h" // CTSWorldGun (KnockWeapon)
 #include "game.h" // H9_CustomWeaponsOn
 #include "rets_api.h"
+#include "h9_smartlink.h" // SetSmartLocks
 
 static CBasePlayer *RetsPlayer(edict_t *pEdict)
 {
@@ -266,6 +267,11 @@ static void SetHitScale(edict_t *pEdict, float scale)
 		g_flTSHitScale[player] = scale;
 }
 
+static void SetSmartLocks(edict_t *pEdict, int n, edict_t *const *targets, float scale)
+{
+	H9Smart_SetLocks(pEdict, n, targets, scale);
+}
+
 static int Spectate(edict_t *pEdict)
 {
 	CBasePlayer *pPlayer = RetsPlayer(pEdict);
@@ -462,6 +468,7 @@ static rets_interface_t BuildInterface(int version)
 	i.Spectate = Spectate;
 	i.SetHitScale = SetHitScale;
 	i.BindWeaponsFor = BindWeaponsFor;
+	i.SetSmartLocks = SetSmartLocks;
 	return i;
 }
 
@@ -488,10 +495,15 @@ static const rets_interface_t g_RetsInterfaceV9 = BuildInterface(9);
 // 10 is a strict prefix of 11, which appended BindWeaponsFor (msscript asks for 10)
 static const rets_interface_t g_RetsInterfaceV10 = BuildInterface(10);
 
+// 11 is a strict prefix of 12, which appended SetSmartLocks (TSX built before it asks for 11)
+static const rets_interface_t g_RetsInterfaceV11 = BuildInterface(11);
+
 extern "C" DLLEXPORT const rets_interface_t *ReTS_GetInterface(int version)
 {
 	if (version == RETS_INTERFACE_VERSION)
 		return &g_RetsInterface;
+	if (version == 11)
+		return &g_RetsInterfaceV11;
 	if (version == 10)
 		return &g_RetsInterfaceV10;
 	if (version == 9)

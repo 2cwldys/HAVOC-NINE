@@ -223,6 +223,52 @@ another field and `CTSGun::m_items` one more element; the ammo arrays (`CTSGun::
 stats slot is 43, the custom weapons 44 to 48, `tsconst.inc`'s TSMAX_WEAPONS 49): rank data kept by slot for kung fu and
 the custom weapons moves with it.
 
+### The smart pistol (weapon 43) and the smart SMG (weapon 44)
+
+Two more weapons TS 3.0 does not have: `TSW_SMARTPISTOL` (43) and `TSW_SMARTSMG` (44) (`dlls/ts_weapon_info.cpp`, after the
+MG42; `TSW_COUNT` is 45; `msscript/design/smartweapons.md`). Each row is its donor's taken whole, the Glock-18's and the
+MP7-PDW's: models (`models/h9/{v,p,w}_smartpistol.mdl` and `_smartsmg.mdl` are, for now, copies of the donors' own models
+under the new names), animation blocks, draw and fire sequences, shell, clip (17, 40), rate, fire modes, caliber (1, 9 mm;
+7, 5.7 mm), slot cost, fire sound and Sparta values; their own: the names "Smart Pistol" and "Smart SMG", no attachment (no
+silenced p_ model, no `-sil` sound), no akimbo pair, the prices 1800 and 4200. `TS_IsSmartWeapon(t)` in
+`dlls/ts_weapon_info.h` names them for the Smart Link's shot bend (a shot that would miss goes to a locked monster). The
+server registers read-only `h9_smartpistol` and `h9_smartsmg` cvars (1); both are behind `h9_customweapons` like the other
+weapons H9 adds.
+
+They are bought nowhere in the game itself: the client's buy menu has no row for them (`cl_dll/ts_buymenu.cpp` `s_roster`
+and `s_weapons` leave them out) and `CBasePlayer::BuyWeapon` refuses them (`dlls/ts_buy.cpp`), so a typed `tkw 43_0`
+queues nothing. Apollo RP's dealers sell them as items ("Smart Pistol", "Smart SMG"), an adventure drops them as gear
+(`gun_smartpistol`, `gun_smartsmg`), and ts_matchmode's classes refuse their ids. On the weapon bar they are in columns 2
+and 3, rows 10 and 8, with `sprites/weapons/smartpistol.spr` and `smartsmg.spr` (the donors' pictures under the new names
+for now).
+
+What it breaks, against the original and plugins built for it: the original client has no id 43 or 44; `CTSGun::m_items`
+has two more elements. H9's TSX knows 43 and 44 (kung fu's own stats slot is 45, the custom weapons 46 to 50,
+`tsconst.inc`'s TSMAX_WEAPONS 51): rank data kept by slot for kung fu and the custom weapons moves with it again.
+
+### The smart guns' bent shots (server and client)
+
+A shot of the smart pistol or the smart SMG (`TS_IsSmartWeapon`) whose player has Smart Link locks (rets_api v12
+`SetSmartLocks`, set by msscript's implant: at most 3 monsters, never a player) and that would miss (it lands nowhere, or on
+something that takes no damage) is bent in `CBasePlayer::ShootBulletsPlayer` (`dlls/TS_combat.cpp`, `H9Smart_Bend` in
+`dlls/h9_smartlink.cpp`) to the live lock whose middle is nearest its line, at most 60 degrees off: aimed at the middle of
+the lock's box and traced again, it lands on the lock for the lock's share of the damage (60% when msscript gives none, at
+most all of it), and the pierce goes on from there; blocked by the world or anything else it stays the miss it was. A slow
+round (realbullet, slow motion) that would miss homes on the lock instead (`dlls/ts_bullet.cpp`, 0.5 degrees of turn for each
+unit it flies), with the same share. The rule is `dlls/h9_smartlink_calc.h`, shared with the client and tested by
+`dlls/tests/smartlink_test.cpp`. Locks go when the player dies, leaves, or his slot is taken.
+
+The server tells the clients in the PVS with a new user message `TSSmart`, registered after every other (byte shooter, byte
+flags: 1 a slow round, short target, coord x3 start, coord x3 where it lands or the target's middle, short x3 the first
+direction x 32000). The client draws a curved tracer (a pale blue streak of the plasma ribbon code, `TSSmart_Curve` in
+`cl_dll/ts_bullets.cpp`) and turns its own copy of a slow round the same way. The shooter's own fire core (`cl_dll/ev_ts.cpp`)
+bends its predicted shot by the same rule with the locks msscript sends it (`cl_dll/h9_smartlink_client.h`), draws the curve at
+once and lays no impact on the wall it missed; the server's message is then not drawn for him again. Other players' clients
+still lay the straight shot's impact on the wall (they do not know the locks), with the curve over it.
+
+What it breaks: nothing of the original, which has no smart weapon. `TSSmart` is a message the original client does not
+know; H9's mp.dll and client.dll ship together behind the join gate, so no original client is sent it.
+
 ### A marked Mech lets go of no weapon (server)
 
 ts_matchmode sets `pev->fuser4` to 1 on a player of its Mech class each time it hands the kit over (match mode on); a library without the plugin never sees
@@ -409,9 +455,10 @@ motion, kevlar, free slots and the rest), so it does not depend on member offset
 goldsrc-net's AMX Mod X fork, uses it whenever the game library exports it. Not in the original; it exists
 because of the layout differences below. Detail: CLAUDE.md §4a, `dlls/rets_api.h`.
 
-The current struct is version 10. Every version since 5 only appended: v6 `PowerUpTouch`, v7 `GetActiveWeapon`,
-v8 `KnockWeapon`, v9 the weapon states, v10 `BindWeapons`, `Spectate` and `SetHitScale`. The shipped `tsx_amxx.dll`
-requests version 9, and an older module may request 5 to 8, so `ReTS_GetInterface` answers 5 to 9 too, with a copy of
+The current struct is version 12. Every version since 5 only appended: v6 `PowerUpTouch`, v7 `GetActiveWeapon`,
+v8 `KnockWeapon`, v9 the weapon states, v10 `BindWeapons`, `Spectate` and `SetHitScale`, v11 `BindWeaponsFor`, v12
+`SetSmartLocks` (the smart guns' locks, below). The shipped `tsx_amxx.dll` requests version 9, msscript 12 (then 10, 9, 8
+and 6 on an older library), and an older module may request 5 to 8, so `ReTS_GetInterface` answers 5 to 11 too, with a copy of
 the table whose `version` field reads what was asked for. Such a caller never reads the slots appended after its
 version, so the prefix is safe. Builds that raise the version again must keep appending, not inserting, or the older
 versions have to be dropped together with the module.

@@ -67,7 +67,9 @@ enum tsweapon_t
 	TSW_LASERRIFLE = 40,   // H9 addition: the laser rifle, an energy weapon (plasma cells: no casings, no bullets)
 	TSW_MECHROCKET = 41,   // H9 addition: the Mech's shoulder-fired rocket launcher (a rocket entity, not bullets; not in the buy menus)
 	TSW_MG42 = 42,         // H9 addition: the red laser MG42, an energy machine gun, steady only mounted (bipod, red energy cells)
-	TSW_COUNT = 43
+	TSW_SMARTPISTOL = 43,  // H9 addition: the smart pistol, the Glock-18's row (9 mm); its shots bend to Smart Link locks (TS_IsSmartWeapon)
+	TSW_SMARTSMG = 44,     // H9 addition: the smart SMG, the MP7-PDW's row (5.7 mm); likewise a smart gun
+	TSW_COUNT = 45
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -120,6 +122,11 @@ void TS_ApplyMechRocketSetting(int id, int value); // clamps it, keeps it and pu
 // The weapons H9 adds to TS 3.0's roster (ids 0..38) are the ids from TSW_PPSH41 on, and every one of them is behind the
 // server's h9_customweapons cvar: a weapon added later takes the next id and is gated with no change here.
 inline bool TS_IsCustomWeapon(int t) { return t >= TSW_PPSH41 && t < TSW_COUNT; }
+// The smart guns (msscript/design/smartweapons.md): a shot of theirs that would miss may be bent on the server to a target the
+// Smart Link implant has locked. Without the implant they are plain guns. They are not in the buy menu (s_roster leaves them
+// out, and BuyWeapon refuses them, so a typed tkw cannot buy one) nor in the match mode's classes: they are sold by Apollo
+// RP's dealers and found on an adventure.
+inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SMARTSMG; }
 
 // Weapon stats — a clean modern subset of the original 988-byte s_weapon_info,
 // holding the fields CTSGun actually uses. Values recovered from each
