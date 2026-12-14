@@ -1424,6 +1424,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ranks_prole_kills` | `1` | 1: a Proletarian PLAYER killed as an innocent costs reputation and counts towards a demotion, as a citizen of msscript does; 0: he does not. |
 | `arp_h9_ranks_remove` | `0` | 1: in the menu of the use key on a player (arp_h9_ctxmenu 1) a member of the Republic or the Insurrection can remove one of a lower rank from their side, after one question. |
 | `arp_h9_ranks_removed` | `7` | the days in which the side's recruiters do not take a removed member back; 0: at once |
+| `arp_h9_ranks_officers` | `0` | 1: an officer of the Republic or the Insurrection (a rank above all that recruiters give) demotes members below him to any lower rank or removes them, with the faction window or `/members`. arp.cfg has 1. |
 | `arp_h9_ranks_soldier` | `1` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
 | `arp_h9_ranks_strikes` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_wanted` | `5` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |

@@ -54,7 +54,8 @@ enum
 	HF_MEMBER = 4,  // the player is in a faction; else HEAD has only the fee
 	HF_JOB = 8,     // his job's side comes before his faction
 	HF_HIDDEN = 16, // who is not a member does not read the faction on a member's plaque
-	HF_RELATIONS = 32 // it is neutral, a friend or at war with each other side
+	HF_RELATIONS = 32, // it is neutral, a friend or at war with each other side
+	HF_OFFICER = 64 // he is an officer of the side his job puts him on: "h9fac side" opens its members
 };
 
 enum

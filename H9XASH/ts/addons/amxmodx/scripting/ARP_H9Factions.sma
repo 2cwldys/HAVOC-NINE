@@ -148,6 +148,7 @@ enum
 	A_MODEL,
 	A_SELF,
 	A_RELS,
+	A_SIDE,                 // the members of the Republic or the Insurrection, for its officers (ARP_H9Ranks)
 	A_REL,
 	A_RELWAR,
 	A_RELWAR_YES
@@ -1202,6 +1203,7 @@ public MenuKey(id,key)
 		case A_PLAQUE: do_plaque(id,arg)
 		case A_MODELS: list_open(id,L_MODELS)
 		case A_RELS: menu_rels(id,0)
+		case A_SIDE: side_open(id)
 		case A_REL: do_relate(id,g_MSide[id],arg,g_MWas[id])
 		case A_RELWAR: menu_war(id)
 		case A_RELWAR_YES: do_relate(id,g_MSide[id],RA_WAR,g_MWas[id])
@@ -1313,11 +1315,35 @@ menu_all(id,page)
 	}
 	if(!own)
 		menu_row(id,A_FOUND,0,"Create a faction ($%d)",max(0,get_pcvar_num(p_Fee)))
+	if(officer(id))
+		menu_row(id,A_SIDE,0,"Members of %s",g_SideName[side - 1])
 	if(page)
 		menu_row(id,A_PREV,0,"Back")
 	if((page + 1) * FC_LPAGE < num)
 		menu_row(id,A_NEXT,0,"More")
 	menu_show(id)
+}
+
+// Whether he is an officer of the Republic or the Insurrection, who demotes and removes its members (ARP_H9Ranks)
+bool:officer(id)
+{
+	if(!built_in(id) || !runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_Officer","ARP_H9Ranks.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+
+	return callfunc_end() > 0
+}
+
+// ... their menu, in place of the window
+side_open(id)
+{
+	if(!officer(id))
+		return
+	win_close(id,true)
+	if(callfunc_begin("H9Rank_Members","ARP_H9Ranks.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
 }
 
 // ---- the list of all factions: this server's own books have them all. Of the central ones a server knows those of its people, and asks for the rest
@@ -2695,6 +2721,8 @@ win_head(id,bool:send)
 		flags |= 16
 	if(i >= 0 && rel_on())
 		flags |= 32
+	if(officer(id))
+		flags |= 64
 	for(new p = 1;p <= MAX_PLAYERS && i >= 0;p++)
 		if(g_In[p] == f[F_NUM])
 			online++
@@ -3230,6 +3258,8 @@ public CmdWin(id)
 		if(a[0])
 			do_model(id,num && !k ? -1 : k)
 	}
+	else if(equal(what,"side"))
+		side_open(id)
 	else if(equal(what,"leave"))
 		do_leave(id)
 	else if(equal(what,"end"))

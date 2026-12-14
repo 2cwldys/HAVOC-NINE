@@ -123,6 +123,7 @@ enum Act
 	ACT_FOUND,
 	ACT_OWN,    // from the list of all to the player's faction
 	ACT_ALL,    // and back
+	ACT_SIDE,   // an officer: the members of the side his job puts him on
 	ACT_JOIN,   // arg: the invitation's place
 	ACT_PERSON, // arg: the person's place
 	ACT_MODELS,
@@ -672,6 +673,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		case ACT_FOUND: Open(POP_FOUND, 0, "", 0); break;
 		case ACT_OWN: own = m.In(); break;
 		case ACT_ALL: own = false; break;
+		case ACT_SIDE: snprintf(cmd, sizeof(cmd), "h9fac side"); break;
 		case ACT_JOIN:
 			if (arg < m.head.invites)
 				Open(POP_JOIN, m.head.invite[arg].num, m.head.invite[arg].title, 0);
@@ -1237,13 +1239,14 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 			const bool own = m.ownSide && k.team == m.ownSide;
 			const Col& c = tone[k.team >= 0 && k.team < 5 ? k.team : 0];
 			Fill(x, top, wide, 30, NIGHT, 150);
-			Box(x, top, wide, 30, c, own ? 96 : 40, c);
+			const bool opens = own && (m.head.flags & HF_OFFICER), hot = opens && Add(x, top, wide, 30, ACT_SIDE, 0) && !popup;
+			Box(x, top, wide, 30, c, hot ? 140 : own ? 96 : 40, c);
 			Fill(x, top, 4, 30, c, 255);
 			Text(x + 12, top + 6, k.title, c, F14B, 296 + part);
 			Text(x + 320 + part, top + 6, k.leader, DET, F14, 296 + part);
 			Count(x + m_dw, top, k.members, k.here);
 			if (own)
-				Right(x + wide - 12, top + 7, "YOURS", c, F12B);
+				Right(x + wide - 12, top + 7, opens ? "MEMBERS  >" : "YOURS", c, F12B);
 		}
 		if (m.sides)
 		{

@@ -421,6 +421,22 @@ static void All()
 	ui.Follow(m);
 	s = Paint(ui, m);
 	CHECK(At(s, "You are Soldier, Middle Sea Republic") >= 0 && At(s, "YOURS") >= 0 && Find(ui, ACT_OWN) == nullptr && Find(ui, ACT_JOIN) == nullptr && Find(ui, ACT_FOUND) == nullptr);
+	CHECK(At(s, "MEMBERS  >") < 0 && Find(ui, ACT_SIDE) == nullptr);
+
+	// an officer's opens the side's members, and only his own side's line
+	NoFaction(m, 2 | 8 | HF_OFFICER, {});
+	Sides(m, 1, "Captain", 3, 1);
+	ui.Follow(m);
+	s = Paint(ui, m);
+	CHECK(At(s, "MEMBERS  >") >= 0 && At(s, "YOURS") < 0 && Click(ui, m, ACT_SIDE) == "h9fac side");
+	int lines = 0;
+	for (int i = 0; i < ui.hits; i++)
+		lines += ui.hit[i].act == ACT_SIDE;
+	CHECK(lines == 1);
+	Sides(m, 0, "", 3, 1);
+	ui.Follow(m);
+	s = Paint(ui, m);
+	CHECK(At(s, "MEMBERS  >") < 0 && Find(ui, ACT_SIDE) == nullptr);
 
 	// a member: his own stands first, as new as his faction is, and opens
 	std::vector<FacDef> all = five;

@@ -30,6 +30,7 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-13 22:34 is both targets, cmake --build reTS\build-win32 --config Release (items 140 and 141)
                 the build of 2026-12-14 is target client alone, cmake 4.5.1, Visual Studio Build Tools 2022 (item 142)
                 the build of 2026-12-14 01:23 is target client alone (item 143)
+                the build of 2026-12-14 02:32 is target client alone (item 144)
 Size          : 2657792 bytes
 SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -2188,3 +2189,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    three benches, a pattern, a craft done and one that failed, a full inventory, too few credits.
 
     client.dll MD5 : df325f1e9da7c0f675ea474e3344877d
+
+144. An officer's line in the faction window (2026-12-14; docs\ARP_FACTIONS.txt, 1b; with ARP_H9Ranks and ARP_H9Factions)
+   cl_dll/h9_faction_model.h: flag 64 of the head (HF_OFFICER). cl_dll/h9_faction_ui.h: with it the line of the player's own side in the
+   list of all factions says "MEMBERS  >" and not "YOURS", and a click sends "h9fac side"; the server closes the window and opens its menu.
+   An older server never sets the flag. Tests: test_faction 3759842 passed, 0 failed. Seen in a game on h9_tsrp_hive, as an officer of both
+   sides and as a Lieutenant.
+
+    client.dll MD5 : fb866e7d940facd94a3840960142c7fa
