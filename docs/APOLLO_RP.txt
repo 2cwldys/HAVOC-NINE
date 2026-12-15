@@ -242,7 +242,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      the list of the members below him; docs\ARP_FACTIONS.txt, 1b), HUD options (for a game that draws the HUD as panels, the H9 client:
      1. Show closed HUD panels
      (h9_hud_reopen), 2. HUD bigger, 3. HUD smaller, 4. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
-     tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 5. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 0. Close;
+     tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 5. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 6. Text bigger,
+     7. Text smaller, 8. Text size automatic (h9_text_scale up, down, reset: cl_h9_fontscale, the text's size, by a tenth within 0.5 to 3.0,
+     or automatic, bigger on 1440p and 4K; the menu comes back a moment later in the new text), 0. Close;
      docs\H9_VGUI.txt section 10) and Commands (arp_help). Leaving the
      game and joining again brings the items back (say /items), and /items lists what was bought at a shop NPC.
   4. Earn money, leave and join again: it is there. Change the map: it is still there.

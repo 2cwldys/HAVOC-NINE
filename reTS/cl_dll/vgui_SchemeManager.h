@@ -17,6 +17,12 @@ typedef int SchemeHandle_t;
 // Register console variables, etc..
 void Scheme_Init();
 
+// H9: goes up each time the schemes' fonts are made again at a new size (CSchemeManager::H9FontPoll): a panel laid out before lays
+// itself out again.
+int H9Scheme_FontGen();
+// H9: the factor the schemes' text is drawn at on this screen (cl_h9_fontscale, or the screen's own when it is 0)
+float H9Scheme_TextScale(int xRes, int yRes);
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Handles the loading of text scheme description from disk
@@ -42,6 +48,9 @@ public:
 	void getBgMousedownColor(SchemeHandle_t schemeHandle, int& r, int& g, int& b, int& a);
 	void getBorderColor(SchemeHandle_t schemeHandle, int& r, int& g, int& b, int& a);
 
+	// H9: makes the fonts again when cl_h9_fontscale has changed since they were made; called every frame
+	void H9FontPoll();
+
 private:
 	class CScheme;
 	CScheme* m_pSchemeList;
@@ -49,6 +58,8 @@ private:
 
 	// Resolution we were initted at.
 	int m_xRes;
+	int m_yRes;		   // H9
+	float m_flFontSet; // H9: cl_h9_fontscale as the fonts were made
 
 	CScheme* getSafeScheme(SchemeHandle_t schemeHandle);
 };

@@ -48,7 +48,7 @@
 //
 // Every HUD panel but the notice has a "^" and an "X" at the right of its title row (cl_h9_minimize): the "^" rolls it up to that row, the "X" closes it. A
 // closed panel is hidden by its title (h9min::MARK_CLOSED in cl_h9_minimized) until h9_hud_reopen; its lines are still read and laid out, so it comes back
-// current. h9_hud_scale and h9_hud_toggle are the HUD options of ARP's /menu (ARP_H9Menu), which a server runs by a stuffed command.
+// current. h9_hud_scale, h9_text_scale and h9_hud_toggle are the HUD options of ARP's /menu (ARP_H9Menu), which a server runs by a stuffed command.
 //
 // A HUD too long for one message comes in parts of one content. What the client holds of a HUD changes when the last part has
 // come, and only then, so a part that was lost leaves the HUD as it was. A server is untrusted here: the size of a message, the
@@ -271,6 +271,7 @@ int s_iDropped = 0;                   // messages refused (rate, size, off)
 float s_flLastMsg = -1.0f;
 int s_iScreenWide = 0, s_iScreenTall = 0;
 float s_flScale = 0.0f;
+int s_iFontGen = 0; // H9Scheme_FontGen as the panels were laid out: the text's size changed (cl_h9_fontscale)
 unsigned int s_uiSwitches = 0xFFFFFFFFu;
 
 inline int Max(int a, int b) { return a > b ? a : b; }
@@ -2265,6 +2266,9 @@ void UpdatePicture(float userScale)
 void Frame()
 {
 	SyncUserinfo();
+	// cl_h9_fontscale changed (h9_text_scale, the console): the text is made again at its new size, here as on any server
+	if (gViewPort)
+		gViewPort->GetSchemeManager()->H9FontPoll();
 	if (!Enabled())
 		ClearAll();
 	if (!EnsurePanels())
@@ -2284,8 +2288,10 @@ void Frame()
 	const int oocWide = h9hud::OocWidePercent(s_cvOocWide ? s_cvOocWide->value : 0), oocLines = h9hud::OocLines(s_cvOocLines ? s_cvOocLines->value : 0),
 			  oocMsg = h9hud::OocMsgLines(s_cvOocMsg ? s_cvOocMsg->value : 0);
 	const int oocCfg = oocWide * 10000 + oocLines * 100 + oocMsg;
+	const int fontGen = H9Scheme_FontGen();
 	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable ||
-		rollGen != s_iRollGen || oocCfg != s_iOocCfg;
+		rollGen != s_iRollGen || oocCfg != s_iOocCfg || fontGen != s_iFontGen;
+	s_iFontGen = fontGen;
 	s_iOocCfg = oocCfg;
 	s_bRollable = rollable;
 	s_iRollGen = rollGen;
@@ -2544,6 +2550,37 @@ void CmdScale()
 	gEngfuncs.Con_Printf("cl_h9_vgui_scale is now %s.\n", value);
 }
 
+// h9_text_scale up|down|reset: cl_h9_fontscale (the size of the panels' and menus' text) a tenth bigger or smaller, from the size it is
+// drawn at now, held within 0.5 to 3.0, or back to 0 (the screen's own: bigger above 1080 lines). The text is made again at once.
+void CmdTextScale()
+{
+	const char* how = gEngfuncs.Cmd_Argc() > 1 ? gEngfuncs.Cmd_Argv(1) : "";
+	const float drawn = H9Scheme_TextScale(ScreenWidth, ScreenHeight);
+	float now;
+	if (!strcmp(how, "up") || !strcmp(how, "down"))
+	{
+		const int tenths = (int)(drawn * 10.0f + 0.5f) + (how[0] == 'u' ? 1 : -1);
+		now = (float)(tenths < 5 ? 5 : (tenths > 30 ? 30 : tenths)) / 10.0f;
+	}
+	else if (!strcmp(how, "reset"))
+		now = 0.0f;
+	else
+	{
+		gEngfuncs.Con_Printf("h9_text_scale up|down|reset: the text a tenth bigger or smaller (0.5 to 3.0), or back to the screen's own size. cl_h9_fontscale is %.1f (the text is drawn at %.1f).\n",
+			CVAR_GET_FLOAT("cl_h9_fontscale"), drawn);
+		return;
+	}
+	char value[16];
+	snprintf(value, sizeof(value), "%.1f", now);
+	gEngfuncs.Cvar_Set("cl_h9_fontscale", value);
+	if (gViewPort)
+		gViewPort->GetSchemeManager()->H9FontPoll();
+	if (now > 0.0f)
+		gEngfuncs.Con_Printf("cl_h9_fontscale is now %s.\n", value);
+	else
+		gEngfuncs.Con_Printf("cl_h9_fontscale is now 0: the screen's own size (%.1f).\n", H9Scheme_TextScale(ScreenWidth, ScreenHeight));
+}
+
 // h9_hud_toggle: cl_h9_arphud 1 to 0 (the server's text HUD) and back
 void CmdToggle()
 {
@@ -2649,6 +2686,7 @@ void H9ArpHud_Init()
 	gEngfuncs.pfnAddCommand("h9_hud_reopen", CmdReopen);
 	gEngfuncs.pfnAddCommand("h9_hud_scale", CmdScale);
 	gEngfuncs.pfnAddCommand("h9_hud_toggle", CmdToggle);
+	gEngfuncs.pfnAddCommand("h9_text_scale", CmdTextScale);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

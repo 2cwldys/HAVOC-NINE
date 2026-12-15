@@ -32,8 +32,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 01:23 is target client alone (item 143)
                 the build of 2026-12-14 02:32 is target client alone (item 144)
                 the build of 2026-12-14 21:17 is both targets, cmake -G "Visual Studio 17 2022" -A Win32 (item 146)
-Size          : 2679808 bytes
-SHA256        : 2DCE2417759132D469277EEE507723B3288AE60EB5DD1FF559567DC0A5D42909
+                the build of 2026-12-15 is target client alone (item 147)
+Size          : 2682368 bytes
+SHA256        : 48E0F7188EF4AEC464272FCAF85ED173A3333EB6F5EB95AEAD3B7AD80A4C24DB
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2216,4 +2217,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    pictures of the Mining Laser and the Mining Cells Ammo. Tests: tools\weapon_tables_check.py PASS; check_arpicons.py 0 problems.
    Not seen in a game yet.
 
-    client.dll MD5 : 66672189854cca8e8654d9042aaf63ae
+147. The text of the panels and menus grows on a tall screen: 1440p, 4K (2026-12-15; docs\H9_VGUI.txt)
+   The text scheme files stop at 1600 wide (made for 1600 x 1200), so a 1440p or 4K screen drew 1080p's text while the H9 panels,
+   which grow with the screen's height, were twice as big there. cl_dll/vgui_SchemeManager.cpp: every scheme's FontSize (and the
+   default 17) times H9FontScale: cl_h9_fontscale (new, 0, saved) 0 is automatic, on a screen taller than 1080 its height over
+   1080 but never more than its width over 1600 (the old TS menus' boxes grow with the width): 4K twice, 1440p a third bigger,
+   1080p and less as before; any other value, held within 0.5 to 3, is used as it is (1: as before).
+   A change is taken while the game runs: CSchemeManager::H9FontPoll (called each frame from cl_dll/h9_arphud.cpp) makes each scheme's
+   font again from the file's size (CScheme::baseSize) when cl_h9_fontscale has changed, keeping the old fonts alive (a label of the
+   old TS menus holds its own until the game starts again) and using a font made before at the same face, size and weight again;
+   H9Scheme_FontGen goes up, and the ARP HUD lays itself out again. New command h9_text_scale up|down|reset (h9_arphud.cpp): the
+   text a tenth bigger or smaller from the size it is drawn at, 0.5 to 3, or back to 0; ARP's /menu, HUD options 6 to 8 stuff it
+   (ARP_H9Menu). Not seen in a game yet.
+
+    client.dll MD5 : b657ee16d567b3f92a545e57b0cc6103

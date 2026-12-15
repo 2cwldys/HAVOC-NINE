@@ -723,6 +723,21 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
                               640   800  1024  1152  1280  1600+
      H9 Text 1-4              12/11/10/10  15/13/11/10  17/16/14/10  19/17/16/12
                               20/19/17/13  20/18/17/13
+
+   TEXT ON A TALL SCREEN (1440p, 4K; since 2026-12-15). The files stop at 1600 wide, so
+   a 1440p or 4K screen got the 1600 sizes above while the H9 panels, which grow with the
+   screen's height, were twice as big: the text looked tiny in them. Every FontSize (and
+   the default 17) is now multiplied by a factor, cl_h9_fontscale (0, saved):
+     0 (automatic)   on a screen taller than 1080 lines, its height over 1080, but never
+                     more than its width over 1600 (the old TS menus' boxes grow with the
+                     width): 4K (2160) twice, 1440p a third bigger; 1080p and less as
+                     before
+     0.5 to 3        that factor, on any screen (1: as before 2026-12-15)
+   A change is taken at once, while the game runs (CSchemeManager::H9FontPoll, each frame):
+   the H9 panels and menus, the ARP HUD and the notices take the new size at their next
+   layout (the ARP HUD at once). The old TS menus (scoreboard, team and class windows, buy
+   menu) keep their text until the game starts again. h9_text_scale up|down|reset steps
+   it by a tenth, or back to automatic; ARP's /menu, HUD options, 6 to 8 run it (10).
      H9 Detail 1-4            11/10/10/10  11/11/10/10  14/14/10/10  16/16/12/12
                               17/17/13/13  17/17/13/13
      H9 Flash 1-4             17/12/11/10  20/15/13/11  26/17/16/14  27/19/17/16
@@ -1902,6 +1917,13 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                                               cl_h9_vgui_scale (every H9 panel's size) a tenth bigger or smaller, held within
                                               0.5 to 2.0, or back to 1.0; prints the new value
                       h9_hud_toggle           cl_h9_arphud 1 to 0 (the server's text HUD) and back
+                      h9_text_scale up|down|reset
+                                              cl_h9_fontscale (the text's size, 3d) a tenth bigger or smaller
+                                              from the size it is drawn at, held within 0.5 to 3.0, or back to
+                                              0 (automatic: bigger on 1440p and 4K); the text is made again at once
+                    The menu: 1 Show closed HUD panels, 2 HUD bigger, 3 HUD smaller, 4 HUD size back to normal,
+                    5 HUD panels on/off, 6 Text bigger, 7 Text smaller, 8 Text size automatic. It comes back after
+                    2 to 4, and a moment after 6 to 8, in the new text.
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
