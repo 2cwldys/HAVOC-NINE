@@ -840,9 +840,9 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      "Join one first" otherwise) and uses the item up; one turret in the field at a      [hive only]; Insurrection Recruiting Office 10000
                                      time. The use key on it, or .pickup, packs it up again: a turret in the field is    (its menu, to members) [hive only]
                                      saved as its item when the player is saved. It fires at the faction's enemies and
-                                     at anyone wanted by the faction. Full description: "A sentry turret for your
-                                     faction. Use it to set it down; the use key on it or .pickup packs it up. One in
-                                     the field at a time."
+                                     at anyone wanted by the faction. Not on a ship's deck: "A turret can't stand on a
+                                     ship." Full description: "A sentry turret for your faction. Use it to set it down;
+                                     the use key on it or .pickup packs it up. One in the field at a time."
 
 
 15. ARP_H9Cloak: the cloaking device, the scanning device (2)

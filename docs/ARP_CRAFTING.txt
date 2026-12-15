@@ -42,6 +42,9 @@ There are four kinds of benches, every recipe is a few lines in a text file, and
      comes back with it. Only the ship's owner and crew with "Hold and crates" set one down there; anybody crafts at it, and its owner turns it and packs it up
      as any other. It counts for "one of each kind" with the benches you have on the map where the ship stands, but not for the map's number of benches
      (arp_h9_craft_map). At most 8 aboard one ship. It may also be set down on a ship that stands on an adventure map. The ramp of a docked ship is no deck.
+   * The ship's owner, and crew with "Manage the crew", pack up any bench aboard, also one that somebody else set down or whose owner's character is gone:
+     CTRL+E on it, "Pack it up (ship's owner)" (at full health, as always). The item goes to the bench's owner if he is on this server and has room, else into
+     a free cell of the ship's hold, else to the one who packs it up; with room nowhere nothing happens. Both are told where it went.
 
  DAMAGE AND REPAIR. Benches can be shot, stabbed and blown up, by anybody. Three magazines of a machine pistol break one.
    * A damaged bench looks it: shot holes and burns first, then burnt and splintered with its lamp out. Badly damaged it sparks and smokes. It still works.

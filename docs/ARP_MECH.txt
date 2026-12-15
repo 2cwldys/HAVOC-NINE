@@ -198,6 +198,16 @@ shot, with its own health and what is left in its guns. He is held out of it: hi
  * A pilot takes no fall damage, in any mode and whatever the fall rule (h9_realfall); a map's killbox still kills him.
  * A mech travels nowhere. The city gate refuses a pilot ("Climb out and stash your mech first."), and a ship does not take off while a
    mech is aboard, piloted or standing: the ship stays, and its pilot is told to have the crew climb out and stash their mechs.
+ * A mech is no part of a ship: it is kept by map and place, never with the ship. A ship also leaves without its pilot's take-off: stashed at
+   the Dock Master, recalled, impounded, cleared, stashed for room or because its owner is away, scuttled, or gone to another server. Then a
+   mech that STANDS on its deck is set down as the ship goes (ARP_H9Ships calls H9Mech_ShipGoes): on the bay's pad, on the free spot outside
+   the ship nearest to it, where a standing mech fits on the floor; with no such spot (open space has no pad) beside a spawn point of the map.
+   It keeps everything: owner, side, health, the M60, the bay and the rockets; a repair or a loading under way stops (nothing paid or used).
+   Its owner is told where it is; the log has the line. Should no place be found anywhere, it stays where it stood and the owner and the log
+   are told. A PILOTED mech is a player aboard, and a ship never leaves with anybody aboard: it stays, and the pilot is told to climb out and
+   pack his mech up. Where the ship is cleared first, he is put onto the pad in his mech with everybody else, and it leaves.
+   Why not with the ship, as a crafting bench aboard is: a mech has far more that would have to travel and stay right (its pilot, a pilot held
+   out of it, repairs, abandonment, the file of every map), between maps and servers; the pad keeps it safe and where its owner finds it.
 
 8d. LASERS AND THE M60
 ----------------------

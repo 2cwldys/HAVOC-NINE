@@ -1300,7 +1300,7 @@ DOES = {
     "Smuggler's Transponder": "Only says \"Have the Dock Master of a spaceport install it in a ship that is docked there.\" The Dock Master's port menu fits it (once to a ship, one used up): nobody but the "
                               "ship's crew is then told of its landings and departures. Highly illegal.",
     "Faction Turret": "Sets down a sentry turret of the user's faction (the Republic or the Insurrection: \"Join one first\" otherwise) and uses the item up; one turret in the field at a time. The use key on "
-                      "it, or .pickup, packs it up again: a turret in the field is saved as its item when the player is saved. It fires at the faction's enemies and at anyone wanted by the faction.",
+                      "it, or .pickup, packs it up again: a turret in the field is saved as its item when the player is saved. It fires at the faction's enemies and at anyone wanted by the faction. Not on a ship's deck: \"A turret can't stand on a ship.\"",
     "Repair Kit": "Mends the weapon in the user's hands, or what he wears, by arp_h9_gear_repair steps (5, at most 15): msscript does it. A kit that mended nothing is put back; any other is used up.",
     "Bug Scanner": "Scans the player in view within 100 units, or the user, for 5 seconds, then finds and removes every bug on him and tells both. Not used up.",
     "Abyss Ichor": "Only says what it is: very rare, from the asteroid's great beasts (msscript's abyss_ichor), and that a Medical Bench makes Clarity Serum of it (crafting_medical.ini).",
