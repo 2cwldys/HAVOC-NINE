@@ -26,6 +26,12 @@ player or a monster (docs\WEAPON_DAMAGES.txt). It breaks crystals; nothing else 
 
 2. WHERE IT COMES FROM
 ----------------------
+  Crystals and Spice also come from the asteroid's monsters (msscript's bridge items items\crystal_*.script and items\spice.script): a Crystal mutant
+  carries its own crystal 65 percent of the time; the Cyclopus and the Insane Cancer carry 1 to 2 Spice 35 percent of the time; the Tube Queen carries 4 to 6
+  Spice, and a Voidstone half the time; each boss chest gives every player a Pyrope and a Verdite or an Aurite, and the end chest a Voidstone and a Pyrope.
+  Where Apollo RP is not running, the bodies and chests hold none of these. Ordinary monsters never carry Spice.
+  The asteroid's places by level: the surface quartz and azurite; level 1 azurite and verdite; level 2 verdite and aurite; level 3 aurite, pyrope and
+  voidstone. Its 6 Spice nodes are in a vault behind the Tube Queen, reached only after she dies.
   The Dock Master of a spaceport whose does line has "mining" (configs\arp\maps\<map>\ports.ini; the hive's has it): Buy, "Mining laser $15000"
   (arp_h9_ships_laser_price) and "Mining cells $750 a pack" (arp_h9_ships_cells_price), one or five packs. docs\ARP_SHIPS.txt.
   The Crafting Bench: [Mining Laser] in configs\arp\crafting_craft.ini, of a barrel, an action, a lens (a Focusing or a Flawless Lens, ground from crystal at a

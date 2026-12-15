@@ -260,6 +260,14 @@
                 (GPLv3)
       Changes   renamed and rebalanced for Havoc 9
 
+  The Lobber Mutant and the Crystal Lobber Mutant
+      Master Sword Classic's Troll Lobber script by Thothie
+      (msrevive/mscscripts); the troll model and sounds from msrevive/assets
+
+      Source    msrevive/mscscripts; msrevive/assets (GPLv3)
+      Changes   renamed, the model painted again, and a crystal kind that
+                throws a mined crystal, for Havoc 9
+
   The hive's further mutants, the huge mutant and the tube queen mutant boss
       Models by the Master Sword team and the Master Sword Classic team,
       released by the MSRevive team
