@@ -119,7 +119,7 @@ const chasm = (x, y) => {
 export const LEVELS = [
   level(L1, { id: "l1", z: Z1, x0: -3840, y0: 1152, x1: 3840, y1: 5760, cell: 96, zlo: -1712, zhi: -800, seed: 101, cave: { rough: 48, size: 380, seed: 61 }, calm: [[0, 4240, 180], [0, 1152, 180]], skip: [[-480, 4224, 480, 5760]], tex: { ground: "as_floor1", rock: "as_rock1", scale: 1 } }),
   level(L2, { id: "l2", z: Z2, x0: -3840, y0: -2560, x1: 3840, y1: 256, cell: 128, zlo: -3408, zhi: -1792, seed: 202, wall: 190, dig: chasm, cave: { rough: 70, size: 520, seed: 62 }, calm: [[3232, 256, 200], [-2816, 256, 200]], skip: [], tex: { ground: "as_floor2", rock: "as_rock2", scale: 1.5 } }),
-  level(L3, { id: "l3", z: Z3, x0: -3840, y0: 1024, x1: 3840, y1: 6912, cell: 128, zlo: -4416, zhi: -2816, seed: 303, wall: 190, cave: { rough: 70, size: 520, seed: 63 }, calm: [[768, 1024, 200], [1920, 6272, 200]], skip: [[1536, 6272, 2304, 6912]], tex: { ground: "as_floor3", rock: "as_rock3", scale: 1.5 } }),
+  level(L3, { id: "l3", z: Z3, x0: -3840, y0: 1024, x1: 3840, y1: 6912, cell: 128, zlo: -4416, zhi: -2816, seed: 303, wall: 190, cave: { rough: 70, size: 520, seed: 63 }, calm: [[768, 1024, 200], [1920, 6272, 200]], skip: [[1536, 6272, 2816, 6912]], tex: { ground: "as_floor3", rock: "as_rock3", scale: 1.5 } }),
 ];
 /** Where the fights are: the arena's middle and reach, its gates (a wall across a tunnel that runs along x: x, y, floor). */
 export const ARENAS = [

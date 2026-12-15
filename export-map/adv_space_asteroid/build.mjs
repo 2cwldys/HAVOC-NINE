@@ -6,14 +6,15 @@
 //                                                          for Mech Warrior, the sides at the landing ground (south) and the mine head's clearing (north)
 // --crystals draws the crystals to mine as brushes, for pictures; in the game they are the plugin's (ARP_H9Mining), placed by out/crystals.json.
 import { heavyLock } from "../heavy.mjs";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { M, NAME, OUT, S, SKY, VHLT, WADS } from "./lib.mjs";
+import { GAME, M, NAME, OUT, REPO, S, SKY, VHLT, WADS } from "./lib.mjs";
 import { B, boulder, clamp, cluster, decline, dice, field, grown, minus, room } from "./kit.mjs";
 import * as P from "./plan.mjs";
 import { SUN } from "./sky.mjs";
 import { airlock, airIni } from "../airlock.mjs";
 import { transporter, transportersIni } from "../transporter.mjs";
+import { strikeEntities, liftButtons, placesIni, VAULT, SPICE } from "./strike.mjs";
 const { box, prism, cylinder, arch, pointEntity, brushEntity, light, spotLight, sunLight } = S;
 mkdirSync(OUT, { recursive: true });
 const flags = process.argv.slice(2);
@@ -75,6 +76,8 @@ function hang(x, y, ceiling, bright) {
 }
 
 // ======================================== THE SURFACE =================================================================================
+// what strike.mjs builds with
+const HELP = { S, B, box, ent, prop, lamp, t, obstacles: OBSTACLES, textures: { door: "door_blast2", hazard: HAZARD, dark: DARK, screen: SCREEN } };
 const r = dice(7);
 // ---- the landing deck: four pads, their frames, numbers and boards, and the masts round them
 {
@@ -115,6 +118,7 @@ if (!MW) {
     prop(lock.brushes); ent(lock.entities); AIR.locks.push(lock);
   }
   AIR.rooms.push(...[s.hall, s.west, s.east, wayW, wayE].map((b) => grown(b, 16)));
+  AIR.rooms.push(...P.LOCKS.map((q) => grown(q.inside, 16))); // the mine's rooms with air: before each level, and behind each boss
   // the air: ducts along the hall under its roof, grilles low on its walls, and the hum of the plant
   for (const x of [hx0 + 28, hx1 - 28]) prop(cylinder("y", [x, hh - 40], 14, hy0 + 16, hy1 - 16, PIPE, { sides: 10, snap: 1 }));
   for (const x of [-300, 300]) for (const [y, way] of [[hy0, 1], [hy1, -1]]) prop(B([x - 36, Math.min(y, y + way * 4), 24, x + 36, Math.max(y, y + way * 4), 60], { sides: t("gratefloor", 0.25), top: DARK, bottom: DARK }));
@@ -234,12 +238,16 @@ if (!MW) {
 }
 // ---- the lifts: a shaft each, its head on the surface, the platform (a door that rides up) at its foot
 if (!MW) for (const L of P.LIFTS) {
-  const [x0, y0, x1, y1] = L.cell, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, inner = [x0 + 16, y0 + 16, L.low, x1 - 16, y1 - 16, L.top + 208], roof = L.top + 224, rideUp = L.top - L.low - 8;
+  const [x0, y0, x1, y1] = L.cell, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, inner = [x0 + 16, y0 + 16, L.low, x1 - 16, y1 - 16, L.top + 208], roof = L.top + 224;
   const way = { e: (z) => [x1 - 24, cy - 64, z, x1 + 24, cy + 64, z + 144], s: (z) => [cx - 64, y0 - 24, z, cx + 64, y0 + 24, z + 144] };
   L.doors = [way[L.bottomSide](L.low), way[L.topSide](L.top)];
   roomAt(inner, L.doors, { wall: BOARD, floor: DIAMOND, ceiling: VENT, roof: DARK });
-  // its travel is its own height (8, less 2) less the lip
-  ent(brushEntity("func_door", [box([inner[0] + 2, inner[1] + 2, L.low], [inner[3] - 2, inner[4] - 2, L.low + 8], { top: DIAMOND, sides: HAZARD, bottom: VENT })], { targetname: `lift_${L.n}`, angles: [-90, 0, 0], speed: 360, lip: 6 - rideUp, wait: -1, spawnflags: 32, dmg: 0, movesnd: 3, stopsnd: 1 }));
+  // the platform waits at the head of the shaft, so nobody steps into an empty shaft from the surface. A button rides it down: in the shaft at its
+  // head, or in the room with air at its foot (which calls it); it waits 5 seconds at the foot and comes back up. The buttons are dead until the
+  // level's boss is dead (their master, strike.mjs). Its travel is its own height (8) less the lip: down to 2 over the shaft's floor
+  const travel = L.top - L.low - 2;
+  ent(brushEntity("func_door", [box([inner[0] + 2, inner[1] + 2, L.top - 8], [inner[3] - 2, inner[4] - 2, L.top], { top: DIAMOND, sides: HAZARD, bottom: VENT })], { targetname: `lift_${L.n}`, angles: [90, 0, 0], speed: 480, lip: 8 - travel, wait: 5, dmg: 0, movesnd: 3, stopsnd: 1 }));
+  liftButtons(HELP, L, L.cell);
   for (let z = L.low + 170; z < L.top + 100; z += 420) lamp([cx, cy, z], WARMTH, 200);
   prop(B([x0 - 20, y0 - 20, roof, x1 + 20, y1 + 20, roof + 18], { top: DARK, sides: HAZARD, bottom: DARK }));
   for (const x of [x0 - 16, x1]) for (const y of [y0 - 16, y1]) prop(B([x, y, L.top - 60, x + 16, y + 16, roof], RUST));
@@ -274,13 +282,21 @@ if (!MW) for (const L of P.LIFTS) {
 const exits = {
   p1: [[264, 4680, P.Z1, 376, 4728, P.Z1 + 128], [-80, 4216, P.Z1, 80, 4248, P.Z1 + 144]], p2: [[-80, 1128, P.Z1, 80, 1160, P.Z1 + 144], [744, 560, P.Z1, 776, 720, P.Z1 + 144]],
   p3: [[2968, 560, P.Z2, 3000, 720, P.Z2 + 144], [3152, 248, P.Z2, 3312, 280, P.Z2 + 144]], p4: [[-2896, 248, P.Z2, -2736, 280, P.Z2 + 144], [-2584, 560, P.Z2, -2552, 720, P.Z2 + 144]],
-  p5: [[440, 560, P.Z3, 472, 720, P.Z3 + 144], [688, 1000, P.Z3, 848, 1032, P.Z3 + 144]], p6: [[1840, 6264, P.Z3, 2000, 6296, P.Z3 + 144]],
+  p5: [[440, 560, P.Z3, 472, 720, P.Z3 + 144], [688, 1000, P.Z3, 848, 1032, P.Z3 + 144]], p6: [[1840, 6264, P.Z3, 2000, 6296, P.Z3 + 144], VAULT.door],
 };
 if (!MW) for (const q of P.LOCKS) {
   roomAt(q.inside, [...exits[q.id], ...P.LIFTS.flatMap((l) => l.doors)], IN);
   const [x0, y0, z, x1, y1, h] = q.inside, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   for (const y of y1 - y0 > 420 ? [y0 + (y1 - y0) * 0.25, y0 + (y1 - y0) * 0.75] : [cy]) ceilingLamp(cx, y, h, 64, 24, 260);
   for (const x of [x0 + 12, x1 - 12]) prop(B([x - 12, y0, h - 40, x + 12, y1, h - 12], { sides: PIPE, top: DARK, bottom: PIPE }));
+}
+// the Spice vault, off p6 behind the Tube Queen (strike.mjs): a store room of the old mine, its door the one from p6
+if (!MW) {
+  const [x0, y0, z, x1, y1, h] = VAULT.inside;
+  roomAt(VAULT.inside, [VAULT.door], MINE);
+  for (const x of [x0 + 128, x1 - 128]) ceilingLamp(x, (y0 + y1) / 2, h, 64, 24, 180, WARMTH);
+  for (const [x, y, w] of [[x1 - 72, y0 + 8, 56], [x1 - 72, y1 - 64, 56], [x1 - 136, y1 - 56, 48]]) prop(B([x, y, z, x + w, y + w, z + w], t("geno_wall3_1", w / 256)));
+  sign("~as_mine", [x0 + 4, (y0 + y1) / 2, z + 150], "e", 160, 40);
 }
 if (!MW) for (const d of P.DECLINES) {
   add(decline(d.x0, d.z0, d.x1, d.z1, d.y[0], d.y[1], d.h, { wall: t("as_rock1"), floor: t("as_floor1"), ceiling: t("as_rock1") }));
@@ -357,6 +373,10 @@ if (!MW) {
   for (const g of [[-1250, -1080, 240, "verdite"], [-300, -1120, 300, "verdite"], [700, -1080, 320, "aurite"], [1900, -1110, 240, "verdite"]]) stand(L.l2, g); // in the chasm: its light from below
 }
 
+// ---- the fights: monsters, bosses, checkpoints, chests (strike.mjs, msscript's strike)
+const FIGHTS = MW ? null : strikeEntities(HELP);
+if (FIGHTS) console.log(`  fights: surface ${FIGHTS.surface} placed, level 1 ${FIGHTS.l1}, level 2 ${FIGHTS.l2}, level 3 ${FIGHTS.l3} before the difficulty (${FIGHTS.spawns} groups)`);
+
 // ---- the way out from the bottom: a transporter by the Tube Queen to the gate (../transporter.mjs, ARP_H9Transporter)
 const PADS = [];
 if (!MW) {
@@ -388,6 +408,13 @@ if (!MW) {
     put(L.id, kind, x, y, c.f); n++;
   }
   writeFileSync(join(OUT, "crystals.json"), JSON.stringify(spots, null, 1));
+  // the places for ARP_H9Mining, in the agreed format (strike.mjs placesIni), into the game's configs as well (H9XASH, apollo-rp/base)
+  const places = placesIni({ crystals: spots, spice: SPICE, made: "export-map/adv_space_asteroid/build.mjs" });
+  writeFileSync(join(OUT, "crystals.ini"), places);
+  for (const base of [join(GAME, "ts"), join(REPO, "apollo-rp/base")]) {
+    const dir = join(base, "addons/amxmodx/configs/arp/maps", NAME);
+    if (existsSync(dir)) writeFileSync(join(dir, "crystals.ini"), places);
+  }
   writeFileSync(join(OUT, "transporters.ini"), transportersIni({ map: NAME, transporters: PADS, made: "export-map/adv_space_asteroid/build.mjs" }));
   writeFileSync(join(OUT, "air.ini"), airIni({ map: NAME, rooms: AIR.rooms, locks: AIR.locks, made: "export-map/adv_space_asteroid/build.mjs" }));
   for (const s of spots) lamp([s.at[0], s.at[1], s.at[2] + 46], TINT[s.kind], s.zone === "surface" ? 70 : 110);
