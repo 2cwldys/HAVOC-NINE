@@ -167,4 +167,6 @@ ONE HEAVY JOB AT A TIME
 -----------------------
  Every map build here takes heavy.mjs's lock before it compiles: a second compile started meanwhile waits
  ("waiting for the heavy job before this one: ...") and starts when the first ends. The lock is a file in the temp
- folder naming the process; one left by a process that is gone is taken over. HEAVY_LOCK=off skips it.
+ folder naming the process; one left by a process that is gone is taken over.
+ heavy.ini, beside heavy.mjs, is yours to edit: lock = off for no lock at all, wait = off to stop at once with the name of the job
+ that runs instead of waiting, every = the seconds between two looks. HEAVY_LOCK=off skips it for one run, whatever heavy.ini says.

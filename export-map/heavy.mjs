@@ -4,10 +4,12 @@
 //   heavyLock("adv_space_asteroid compile");     // waits while another heavy job holds it; let go when this process ends
 //
 // The lock is a file in the temp folder that names the process holding it. A lock whose process is gone is taken over.
-// HEAVY_LOCK=off skips it (for a job you mean to run beside another).
+// heavy.ini beside this file turns it off or makes it stop at once instead of waiting (lock, wait, every). HEAVY_LOCK=off skips it
+// for one run, whatever heavy.ini says.
 import { openSync, writeSync, closeSync, readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const LOCK = join(tmpdir(), "havoc-nine-heavy.lock");
 
@@ -21,8 +23,24 @@ const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
 
 let held = false;
 
-export function heavyLock(what, { wait = true, every = 5000 } = {}) {
-  if (held || process.env.HEAVY_LOCK === "off") return;
+/** heavy.ini: { lock, wait, every }; a missing file or key keeps its default. */
+export function heavySettings(file = join(dirname(fileURLToPath(import.meta.url)), "heavy.ini")) {
+  const out = { lock: true, wait: true, every: 5 };
+  let text = "";
+  try { text = readFileSync(file, "utf8"); } catch { return out; }
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/[;#].*$/, "").trim(), m = /^(\w+)\s*=\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const key = m[1].toLowerCase(), value = m[2].trim().toLowerCase(), yes = !/^(off|0|no|false)$/.test(value);
+    if (key === "lock" || key === "wait") out[key] = yes;
+    else if (key === "every" && Number(value) > 0) out.every = Number(value);
+  }
+  return out;
+}
+
+export function heavyLock(what, options = {}) {
+  const ini = heavySettings(), wait = options.wait ?? ini.wait, every = options.every ?? ini.every * 1000;
+  if (held || process.env.HEAVY_LOCK === "off" || !ini.lock) return;
   let told = false, blank = 0;
   for (;;) {
     try {
