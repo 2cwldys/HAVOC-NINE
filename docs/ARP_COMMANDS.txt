@@ -384,6 +384,10 @@
                 its window, CTRL+E its menu (put in, take out, prices, name, turn, pack up). Police: E, look for contraband. Admins: E, pick it up for its owner or yourself,
                 destroy it; arp_h9_stall_list, arp_h9_stall_remove [number]. arp_h9_stalls_own 1, arp_h9_stalls_map 24, arp_h9_stalls_apart 96, arp_h9_stalls_reach 110.
                 docs\ARP_STALLS.txt.
+   Piece pay    arp_h9_piecepay 1 (plugin 0): the jobs of arp_h9_piecepay_jobs "Unemployed;Laborer" (ARP_H9PiecePay) get no salary by the minute; each payday pays them for their work
+                (the trash, crafting, repairs) at the rates of configs\arp\piecepay.ini, and the HUD shows "Earned: $N (paid by work)". arp_h9_piecepay_afk 120 (seconds without
+                keys after which work is not paid), arp_h9_piecepay_cap 1500 (the most a payday pays). arp_h9_piecepay_list (admins: who earned what), arp_h9_piecepay_reload (the
+                server's console). docs\ARP_FACTORY_PAY.txt.
    Lockpick     arp_h9_elockpick 1 (The Electronic Lockpick (ARP_H9Lockpick), sold by black markets. 1: an item that forces open any door one looks at: a bar fills while
                 it drills, moving away or being hurt stops it and he keeps it, a full bar opens the door and uses it up; a change needs a map change); arp_h9_elockpick_price
                 100000 (its price at every salesman who sells it); arp_h9_elockpick_time 10 (the seconds of drilling); arp_h9_elockpick_stars 4 (the stars the holder of the

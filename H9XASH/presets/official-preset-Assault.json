@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "651c4580af57df30d5d0b953f7d821d79f1a26a4aef1ac38d63c408743b4ca70",
+      "sha256": "ce0b6fc9fa16c7c3b9e3960527f5ba83c77577a1ce53d17b528aaf0cde59cc7e",
       "note": "build 1.74"
     },
     {
@@ -71,7 +71,7 @@
     {
       "kind": "amxx",
       "file": "ARP_HUD.amxx",
-      "sha256": "65c30b6d2eb9f2730f2825d5fd07741ca3bfcb5c77c33d485800fb95495ea3de",
+      "sha256": "50b2f0778ff1af15cd53be7345a7549056dc0ed7b6589cb5d01e3406665ca7a1",
       "note": "build 1.74"
     },
     {

@@ -1,0 +1,333 @@
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <ApolloRP>
+#include <ApolloRP_H9Pay>
+
+// ARP_H9PiecePay -- H9: pay by work, for the jobs at the bottom (docs\ARP_FACTORY_PAY.txt).
+//
+// The jobs of arp_h9_piecepay_jobs (as shipped Unemployed and Laborer) get no salary by the minute. Each payday they are paid instead for what they did since
+// the last: the things they found in the trash, the seconds they crafted, the benches they repaired. Another plugin says what was done with ARP_H9AddEarned
+// (include\ApolloRP_H9Piece.inc); configs\arp\piecepay.ini says what each kind of work pays. A player who has not touched his keys for arp_h9_piecepay_afk seconds
+// is paid nothing, and a payday pays at most arp_h9_piecepay_cap. The core keeps what was earned and pays it into the bank at the payday, or when he leaves.
+//
+// THE FORWARD ARP_Salary: this plugin answers PLUGIN_HANDLED for a player of such a job, so the core adds no minute of salary. It has to be listed before
+// ARP_PayScale in plugins.ini (which would pay the minute itself) and after ARP_HungerMod and ARP_JailMod; it registers no item, so its place moves no item.
+
+#define WORKS 16                    // lines of piecepay.ini
+#define WHY_LEN 24                  // a kind of work's name, with its end
+#define UNITS_MAX 100000            // the most units one call counts
+#define LOOK 2.0                    // seconds between two looks at who is at his keys
+#define TOLD_EVERY 60.0             // seconds between two "you are away" notes
+
+new p_On                            // arp_h9_piecepay
+new p_Jobs                          // arp_h9_piecepay_jobs
+new p_Afk                           // arp_h9_piecepay_afk
+new p_Cap                           // arp_h9_piecepay_cap
+
+new g_WName[WORKS][WHY_LEN]         // the kinds of work of piecepay.ini
+new g_WPay[WORKS]                   // dollars ...
+new g_WPer[WORKS]                   // ... for so many units
+new g_Works
+new g_Unknown[WORKS][WHY_LEN]       // kinds of work that were asked for and have no line, said once in the log
+new g_Unknowns
+
+new bool:g_NoCore                   // the core has no ARP_H9_AddEarned: nothing is paid by work, and the salary stays
+
+new Float:g_Active[MAX_PLAYERS + 1] // when he last touched his keys
+new Float:g_Ang[MAX_PLAYERS + 1][3]
+new Float:g_Told[MAX_PLAYERS + 1]
+new g_Btn[MAX_PLAYERS + 1]
+new g_Rest[MAX_PLAYERS + 1][WORKS]  // what a kind of work earned below a dollar, kept for the next time
+new g_Paid[MAX_PLAYERS + 1]         // dollars by work since he came, for arp_h9_piecepay_list
+
+public plugin_natives()
+{
+	register_library("arp_h9piece")
+	register_native("ARP_H9AddEarned","_AddEarned")
+	set_native_filter("NativeFilter")
+}
+
+// a core without the natives still loads this plugin: then nothing is paid by work
+public NativeFilter(const name[],index,trap)
+{
+	if(!equal(name,"ARP_H9_AddEarned") && !equal(name,"ARP_H9_Earned"))
+		return PLUGIN_CONTINUE
+	if(!trap)
+		g_NoCore = true
+
+	return PLUGIN_HANDLED
+}
+
+public plugin_init()
+{
+	// 1: the jobs of arp_h9_piecepay_jobs are paid for their work at the payday, not by the minute. 0: every job has its salary, as in stock ARP
+	p_On = register_cvar("arp_h9_piecepay","0")
+	// the jobs paid by work, their names as the jobs have them, ; between two
+	p_Jobs = register_cvar("arp_h9_piecepay_jobs","Unemployed;Laborer")
+	// seconds without a key or a turn of the view after which a player's work is not paid; 0: always paid
+	p_Afk = register_cvar("arp_h9_piecepay_afk","120")
+	// the most a payday pays for work; 0: no limit
+	p_Cap = register_cvar("arp_h9_piecepay_cap","1500")
+
+	register_concmd("arp_h9_piecepay_list","CmdList",_,"- who is paid by work, what he has earned for the next payday, and the kinds of work of piecepay.ini")
+	register_srvcmd("arp_h9_piecepay_reload","CmdReload",_,"- reads configs\arp\piecepay.ini again")
+}
+
+public ARP_Init()
+{
+	ARP_RegisterPlugin("PiecePay",ARP_VERSION,"H9","Pays the jobs at the bottom for their work at the payday, not by the minute")
+	works_read()
+	set_task(LOOK,"Look",_,_,_,"b")
+}
+
+public ARP_Error(const reason[])
+	pause("d")
+
+public client_putinserver(id)
+{
+	g_Active[id] = get_gametime()
+	g_Told[id] = 0.0
+	g_Btn[id] = 0
+	g_Paid[id] = 0
+	for(new w;w < WORKS;w++)
+		g_Rest[id][w] = 0
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- piecepay.ini
+
+works_read()
+{
+	g_Works = 0
+	g_Unknowns = 0
+	new file = ARP_FileOpen("piecepay.ini","r")
+	if(!file)
+	{
+		log_amx("[ARP] PiecePay: there is no configs\arp\piecepay.ini: no work is paid")
+		return
+	}
+
+	new line[128],name[WHY_LEN],pay[12],per[12],no
+	while(!feof(file))
+	{
+		fgets(file,line,charsmax(line))
+		no++
+		trim(line)
+		if(!line[0] || line[0] == ';')
+			continue
+
+		name[0] = 0
+		pay[0] = 0
+		per[0] = 0
+		new n = parse(line,name,charsmax(name),pay,charsmax(pay),per,charsmax(per))
+		if(n < 2 || !is_str_num(pay) || (n > 2 && !is_str_num(per)) || str_to_num(pay) > 100000 || (n > 2 && (str_to_num(per) < 1 || str_to_num(per) > 100000)))
+		{
+			log_amx("[ARP] PiecePay: piecepay.ini line %d is not <work> <dollars> [units]: it does nothing",no)
+			continue
+		}
+		if(g_Works >= WORKS)
+		{
+			log_amx("[ARP] PiecePay: piecepay.ini has more than %d kinds of work: line %d does nothing",WORKS,no)
+			continue
+		}
+		copy(g_WName[g_Works],WHY_LEN - 1,name)
+		g_WPay[g_Works] = str_to_num(pay)
+		g_WPer[g_Works] = n > 2 ? str_to_num(per) : 1
+		g_Works++
+	}
+	fclose(file)
+}
+
+work_of(const why[])
+{
+	for(new w;w < g_Works;w++)
+		if(equali(g_WName[w],why))
+			return w
+
+	// said once in the log, so that a plugin's new kind of work is noticed
+	for(new u;u < g_Unknowns;u++)
+		if(equali(g_Unknown[u],why))
+			return -1
+	if(g_Unknowns < WORKS)
+		copy(g_Unknown[g_Unknowns++],WHY_LEN - 1,why)
+	log_amx("[ARP] PiecePay: piecepay.ini has no line for the work ^"%s^": it is not paid",why)
+
+	return -1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- who is paid
+
+bool:on()
+	return get_pcvar_num(p_On) && !g_NoCore
+
+// his job is one of arp_h9_piecepay_jobs
+bool:piece_job(id)
+{
+	if(!ARP_PlayerReady(id))
+		return false
+	new job = ARP_GetUserJobId(id)
+	if(!ARP_ValidJobId(job))
+		return false
+
+	new name[33],list[192],one[33]
+	ARP_GetJobName(job,name,charsmax(name))
+	get_pcvar_string(p_Jobs,list,charsmax(list))
+	while(list[0])
+	{
+		strtok(list,one,charsmax(one),list,charsmax(list),';')
+		trim(one)
+		if(one[0] && equali(one,name))
+			return true
+	}
+
+	return false
+}
+
+// for ARP_HUD (callfunc): 1 when he is paid by work, and the HUD shows what he has earned in the place of a salary
+public H9Piece_Job(id)
+	return id >= 1 && id <= MAX_PLAYERS && on() && is_user_connected(id) && piece_job(id) ? 1 : 0
+
+// a click in the inventory window or a bench's (h9inv) and a pick in a menu are his hands on the keys too: the view does not turn while a window is open
+public client_command(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS)
+	{
+		new cmd[12]
+		read_argv(0,cmd,charsmax(cmd))
+		if(equali(cmd,"h9inv") || equali(cmd,"menuselect"))
+			g_Active[id] = get_gametime()
+	}
+
+	return PLUGIN_CONTINUE
+}
+
+// whether he has touched his keys or turned his view lately
+public Look()
+{
+	new players[MAX_PLAYERS],num,Float:now = get_gametime(),Float:ang[3]
+	get_players(players,num,"ch")
+	for(new i;i < num;i++)
+	{
+		new id = players[i],btn = pev(id,pev_button)
+		pev(id,pev_v_angle,ang)
+		if(btn != g_Btn[id] || floatabs(ang[0] - g_Ang[id][0]) > 0.5 || floatabs(ang[1] - g_Ang[id][1]) > 0.5)
+			g_Active[id] = now
+		g_Btn[id] = btn
+		g_Ang[id] = ang
+	}
+}
+
+bool:away(id)
+{
+	new afk = get_pcvar_num(p_Afk)
+
+	return afk > 0 && get_gametime() - g_Active[id] > float(afk)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the pay
+
+// the core asks once a minute whether to pay the minute's salary: not to a job paid by work
+public ARP_Salary(id)
+{
+	if(!on() || !piece_job(id))
+		return PLUGIN_CONTINUE
+
+	if(ARP_H9_PaydayNow())
+	{
+		new earned = ARP_H9_Earned(id)
+		if(earned > 0)
+			ARP_ClientPrint(id,"Payday: $%d for your work goes into your bank.",earned)
+		else if(ARP_H9_PayMinutes())
+			ARP_ClientPrint(id,"Payday: your job pays for work done (the trash, crafting, repairs), and you did none.")
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// ARP_H9AddEarned(id,amount,const why[]): so many units of a kind of work were done; answers the dollars added to his pay
+public _AddEarned(plugin,params)
+{
+	if(params < 3)
+		return 0
+	new id = get_param(1),units = get_param(2),why[WHY_LEN]
+	get_string(3,why,charsmax(why))
+	if(id < 1 || id > MAX_PLAYERS || units < 1 || !on() || !is_user_connected(id) || is_user_bot(id) || !piece_job(id))
+		return 0
+
+	new Float:now = get_gametime()
+	if(away(id))
+	{
+		if(now - g_Told[id] >= TOLD_EVERY)
+		{
+			g_Told[id] = now
+			ARP_ClientPrint(id,"You were away from your keys: that work is not paid.")
+		}
+		return 0
+	}
+
+	new w = work_of(why)
+	if(w < 0 || !g_WPay[w])
+		return 0
+
+	// dollars for so many units, and what is below a dollar kept for the next time
+	new sum = min(units,UNITS_MAX) * g_WPay[w] + g_Rest[id][w],dollars = sum / g_WPer[w]
+	g_Rest[id][w] = sum % g_WPer[w]
+
+	new cap = get_pcvar_num(p_Cap)
+	if(cap > 0 && ARP_H9_PayMinutes())
+	{
+		new room = cap - ARP_H9_Earned(id)
+		if(room <= 0)
+		{
+			if(now - g_Told[id] >= TOLD_EVERY)
+			{
+				g_Told[id] = now
+				ARP_ClientPrint(id,"You have earned the most a payday pays ($%d). More work is paid after the payday.",cap)
+			}
+			return 0
+		}
+		dollars = min(dollars,room)
+	}
+	if(dollars < 1)
+		return 0
+
+	new added = ARP_H9_AddEarned(id,dollars)
+	g_Paid[id] += added
+
+	return added
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- consoles
+
+public CmdList(id,level,cid)
+{
+	if(!ARP_CmdAccess(id,cid,1))
+		return PLUGIN_HANDLED
+
+	new jobs[192]
+	get_pcvar_string(p_Jobs,jobs,charsmax(jobs))
+	console_print(id,"[ARP] Pay by work is %s, for %s; away after %d s; a payday pays at most %d.",on() ? "on" : g_NoCore ? "off (the core has no ARP_H9_AddEarned)" : "off",jobs,get_pcvar_num(p_Afk),get_pcvar_num(p_Cap))
+	for(new w;w < g_Works;w++)
+		console_print(id,"  %s: $%d for %d",g_WName[w],g_WPay[w],g_WPer[w])
+
+	new players[MAX_PLAYERS],num,name[33]
+	get_players(players,num,"ch")
+	for(new i;i < num;i++)
+	{
+		new p = players[i]
+		if(!piece_job(p))
+			continue
+		get_user_name(p,name,charsmax(name))
+		console_print(id,"  #%d %s: $%d for the next payday, $%d by work since he came%s",get_user_userid(p),name,ARP_H9_Earned(p),g_Paid[p],away(p) ? ", AWAY" : "")
+	}
+
+	return PLUGIN_HANDLED
+}
+
+public CmdReload()
+{
+	works_read()
+	server_print("[ARP] PiecePay: %d kinds of work read from piecepay.ini.",g_Works)
+
+	return PLUGIN_HANDLED
+}

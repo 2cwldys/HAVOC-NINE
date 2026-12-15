@@ -27,6 +27,14 @@ native ARP_H9_PayMinutes()
 // 1 while ARP_Salary is called for a payday, 0 while it is called for a minute of work before it
 native ARP_H9_PaydayNow()
 
+// Adds pay earned by work (ARP_H9PiecePay, docs\ARP_FACTORY_PAY.txt) to what the character is paid at the next payday: into his bank then, or when he leaves. With
+// arp_h9_payday 0 it goes into the bank at once. Nothing on an adventure map or for a character that has not loaded. Returns what was added.
+// Other plugins call ARP_H9AddEarned of ARP_H9PiecePay (include\ApolloRP_H9Piece.inc), which decides who is paid for what; not this.
+native ARP_H9_AddEarned(id,amount)
+
+// What the character has earned since the last payday, to be paid at the next: his salary's minutes and pay by work (0 with arp_h9_payday 0)
+native ARP_H9_Earned(id)
+
 // What a job's salary, and an amount that is paid once a payday, come to in an hour: the number for "/hr". Stock ARP's wording with arp_h9_payday 0.
 stock ARP_H9_PerHour(salary,payday = 0)
 {

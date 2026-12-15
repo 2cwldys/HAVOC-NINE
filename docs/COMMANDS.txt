@@ -3837,6 +3837,20 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        600 an hour, and the HUD, /menu and the employment offer say that. The minutes are added up and go to the bank together at the payday. Who leaves or takes another
        character before it gets what was earned until then. A minute in jail, in cuffs or starving earns nothing. What an hour pays is the same with every number here. 0 (the
        plugin's own default) is stock Apollo RP: a payday every 60 seconds that the HUD counts as "60m", and "/hr" for what one of them pays.
+   arp_h9_piecepay  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Pay by work (ARP_H9PiecePay, docs\ARP_FACTORY_PAY.txt). 1: the jobs of arp_h9_piecepay_jobs earn no salary by the minute; each payday pays them for the work they did
+       instead (the things they found in the trash, the seconds they crafted, the benches they repaired) at the rates of configs\arp\piecepay.ini, and the HUD shows what
+       they have earned for the next payday in the place of a salary. 0: every job has its salary.
+   arp_h9_piecepay_jobs  (cvar, default "Unemployed;Laborer"; configs\arp\arp.cfg)
+       The jobs paid by work, by their names as arp_joblist lists them, ; between two.
+   arp_h9_piecepay_afk  (cvar, default 120; configs\arp\arp.cfg)
+       Seconds without a key, a turn of the view, a click in a window or a pick in a menu after which a player's work is not paid. 0: always paid.
+   arp_h9_piecepay_cap  (cvar, default 1500; configs\arp\arp.cfg)
+       The most one payday pays for work. 0: no limit. Only with arp_h9_payday above 0.
+   arp_h9_piecepay_list  (an admin of letter z, or the server's console)
+       Whether pay by work is on, its rates, and each player paid by work: what he has earned for the next payday and whether he is away.
+   arp_h9_piecepay_reload  (server console)
+       Reads configs\arp\piecepay.ini again.
    /paybounty  (chat)
        Pays the bounty that the faction of the person you look at has on you.
  STORING A WEAPON (docs\ARP_INVENTORY.txt).

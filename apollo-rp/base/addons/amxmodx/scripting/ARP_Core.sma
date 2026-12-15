@@ -4812,6 +4812,8 @@ public plugin_natives()
 	register_native("ARP_H9SetJobSalary","_ARP_H9SetJobSalary")
 	register_native("ARP_H9_PayMinutes","_ARP_H9_PayMinutes")
 	register_native("ARP_H9_PaydayNow","_ARP_H9_PaydayNow")
+	register_native("ARP_H9_AddEarned","_ARP_H9_AddEarned")
+	register_native("ARP_H9_Earned","_ARP_H9_Earned")
 	
 	register_native("ARP_RegisterItem","_ARP_RegisterItem")
 	register_native("ARP_ValidItemId","_ARP_ValidItemId")
@@ -5914,6 +5916,30 @@ public _ARP_H9_PayMinutes(Plugin,Params)
 
 public _ARP_H9_PaydayNow(Plugin,Params)
 	return g_H9PaydayNow ? 1 : 0
+
+// H9: pay earned by work (ARP_H9PiecePay): added to what is paid at the next payday, or straight to the bank with arp_h9_payday 0. None on an adventure map,
+// none for a character that is not loaded. Answers what was added.
+public _ARP_H9_AddEarned(Plugin,Params)
+{
+	new id = get_param(1),Amount = get_param(2)
+	if(id < 1 || id > MAX_PLAYERS || Amount <= 0 || g_H9Adventure || g_GotInfo[id] < STD_USER_QUERIES)
+		return 0
+
+	if(!H9_PayMinutes())
+		g_BankMoney[id] = g_BankMoney[id] > 0x7FFFFFFF - Amount ? 0x7FFFFFFF : g_BankMoney[id] + Amount
+	else
+		g_H9Earned[id] = g_H9Earned[id] > 0x7FFFFFFF - Amount ? 0x7FFFFFFF : g_H9Earned[id] + Amount
+
+	return Amount
+}
+
+// H9: what a character has earned since the last payday and is paid at the next (0 with arp_h9_payday 0)
+public _ARP_H9_Earned(Plugin,Params)
+{
+	new id = get_param(1)
+
+	return id >= 1 && id <= MAX_PLAYERS ? g_H9Earned[id] : 0
+}
 
 public _ARP_Version(Plugin,Params)
 {

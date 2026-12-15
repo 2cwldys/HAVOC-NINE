@@ -1,0 +1,87 @@
+PAY BY WORK
+===========
+ARP_H9PiecePay.sma, arp_h9_piecepay. The jobs at the bottom, Unemployed and Laborer as shipped, earn no salary by the minute. Each payday pays them for the work
+they did since the last one instead: the things they found in the trash, the seconds they crafted at a bench, the benches they repaired. Standing about earns
+nothing, and a player away from his keys is not paid for what goes on around him.
+
+  1. For players            3. Settings                   5. For other plugins
+  2. What pays, and how     4. For admins                 6. What to look at in a game
+
+
+1. FOR PLAYERS
+--------------
+ The HUD of a player whose job is paid by work shows "Earned: $120 (paid by work)" where the others see "Salary: $600/hr": what he has earned for the next payday.
+ "Payday: 23m" counts down to it as for everybody. At the payday it goes into the bank, and the chat says how much. Leaving the server, or taking another
+ character, pays what was earned until then, as a salary is paid.
+
+ WHAT IS WORK
+   The trash       every thing taken out of a trash can or a dumpster (E at one: docs\ARP_INVENTORY.txt)
+   Crafting        every second at a crafting bench, also when the try fails (docs\ARP_CRAFTING.txt)
+   Repairs         every percent of a damaged bench repaired
+
+ Not paid: work done more than two minutes after the last key, turn of the view, click in a window or pick in a menu (the chat says so, once a minute): a long
+ CRAFT ALL is paid while you are at your keys. Nor anything past the most a payday pays (1500 as shipped: the chat says so too). On an adventure map nothing is
+ paid, as there is no salary there.
+
+ Another job, from a recruiting office or an employer, has its salary as before and is not paid for this work.
+
+
+2. WHAT PAYS, AND HOW
+---------------------
+ configs\arp\piecepay.ini (a map may have its own in configs\arp\maps\<map>\), one kind of work to a line:
+   <work> <dollars> [units]      so many dollars for so many units of the work (one when left out)
+ As shipped:
+   trash 5          $5 for each thing found. A can holds about three things: $15 a can
+   craft 1 4        $1 for each 4 seconds at a bench: a recipe of 60 seconds pays $15, an hour of crafting $900
+   repair 1         $1 for each percent of a bench repaired: $100 for a wrecked one (the repair itself costs $5000)
+ What is below a dollar is kept for the next time, so "craft 1 4" pays a recipe of 3 seconds nothing and the next one a dollar. A work that has no line is not paid;
+ the log says so once. A line that starts with ; is a comment. The file is read when the map loads and by arp_h9_piecepay_reload.
+
+ The rates are about what a Laborer's salary paid (12 a minute, 720 an hour) for an hour of steady work. Nothing pays more than it costs: the trash is free but
+ refills slowly (arp_h9_trash_refill), crafting uses up what goes on the bench, a repair costs fifty times what it pays.
+
+
+3. SETTINGS
+-----------
+ In configs\arp\arp.cfg, with the pay (docs\APOLLO_RP.txt, section 8):
+   arp_h9_piecepay          1 (plugin 0)               0: every job has its salary, as in stock Apollo RP
+   arp_h9_piecepay_jobs     Unemployed;Laborer         the jobs paid by work, by their names as arp_joblist lists them, ; between two
+   arp_h9_piecepay_afk      120                        seconds without a key, a turn of the view, a click in a window or a pick in a menu after which
+                                                       work is not paid; 0: always paid
+   arp_h9_piecepay_cap      1500                       the most one payday pays for work; 0: no limit. Only with arp_h9_payday above 0
+ All are read all the time. With arp_h9_payday 0 (stock Apollo RP's paydays) what is earned goes into the bank at once.
+
+ A job of the list keeps the salary of its row and of pay.ini in the database and on arp_joblist: it is only not paid. Turning arp_h9_piecepay to 0 pays it again
+ from the next minute.
+
+
+4. FOR ADMINS
+-------------
+   arp_h9_piecepay_list      (an admin of letter z, or the server's console) whether it is on, the rates, and each player paid by work: what he has earned for the next
+                             payday, what work has paid him since he came, and whether he is away
+   arp_h9_piecepay_reload    (the server's console) reads piecepay.ini again
+
+
+5. FOR OTHER PLUGINS
+--------------------
+ A plugin whose players do work says so (include\ApolloRP_H9Piece.inc):
+   h9_piece_work(id, amount, const why[])      so many units of the work why were done; it asks ARP_H9PiecePay only when that runs (library arp_h9piece)
+   native ARP_H9AddEarned(id, amount, const why[])
+ Both answer the dollars added. The plugin's native filter has to let ARP_H9AddEarned through, so that it loads without ARP_H9PiecePay (ARP_H9Trash's and
+ ARP_H9Craft's do). ARP_H9PiecePay decides the rest: the job, whether he is away, the rate and the cap. A new kind of work needs a line in piecepay.ini.
+ Mining crystals, when they are made, are meant to be one more ("mine").
+
+ ARP_Core keeps what was earned with the minutes of salary (ARP_H9_AddEarned(id, amount) and ARP_H9_Earned(id), include\ApolloRP_H9Pay.inc) and pays it at the
+ payday, when the character leaves and when the map ends. ARP_H9PiecePay answers the forward ARP_Salary with PLUGIN_HANDLED for a job paid by work, so it is
+ listed in plugins.ini before ARP_PayScale and after ARP_HungerMod and ARP_JailMod. ARP_HUD asks its public H9Piece_Job(id) which line to show.
+
+
+6. WHAT TO LOOK AT IN A GAME
+----------------------------
+   1. As a Laborer: the HUD says "Earned: $0 (paid by work)". Wait a minute: nothing comes (no salary by the minute).
+   2. Search a trash can and take what is in it: Earned goes up by $5 for each thing.
+   3. Craft at a bench: $1 for each 4 seconds of the recipe, also when it fails. Repair a damaged bench: $1 a percent.
+   4. Start CRAFT ALL on a long recipe and touch nothing for more than two minutes: what is made after that pays nothing, and the chat says why.
+   5. At the payday the chat says what goes into the bank, and the bank goes up by it. Leave before the payday: the bank has it at the next login.
+   6. As a Citizen or any other job: the salary as before, and the trash pays nothing.
+   7. arp_h9_piecepay 0: the Laborer's salary again from the next minute.

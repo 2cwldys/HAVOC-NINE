@@ -13,6 +13,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Craft>
+#include <ApolloRP_H9Piece>
 
 // H9: ARP_H9Craft -- crafting benches (arp_h9_craft 1; needs ARP_Inventory). docs\ARP_CRAFTING.txt is the guide, for players, for who writes recipes and for admins.
 //
@@ -268,8 +269,9 @@ public plugin_natives()
 public ModuleFilter(const library[])
 	return equal(library,"arp_inventory") ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
+// without ARP_H9PiecePay nobody is paid for crafting (h9_piece_work asks only when it runs)
 public NativeFilter(const name[],index,trap)
-	return (!trap && equal(name,"ARP_Craft",9)) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
+	return (!trap && (equal(name,"ARP_Craft",9) || equal(name,"ARP_H9AddEarned"))) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
 public plugin_precache()
 {
@@ -2301,6 +2303,8 @@ finish(id)
 	}
 
 	use_up(id,r)
+	// the seconds at the bench are work: a job paid by work is paid for them, a failed try too (ARP_H9PiecePay, "craft")
+	h9_piece_work(id,g_RSecs[r],"craft")
 	if(s >= 0)
 	{
 		noise(g_At[id] - 1,good ? g_SDone[s] : g_SFail[s])
@@ -3542,6 +3546,8 @@ fix_done(b)
 	if(cost > cash)
 		ARP_SetUserBank(id,ARP_GetUserBank(id) - (cost - cash))
 	ARP_SaveUser(id)
+	// a repair is work: paid by the percent of the bench repaired (ARP_H9PiecePay, "repair")
+	h9_piece_work(id,floatround(100.0 - g_BHp[b],floatround_ceil),"repair")
 	g_BHp[b] = 100.0
 	wear(b)
 	ARP_ClientPrint(id,"The bench is repaired. It cost $%d.",cost)

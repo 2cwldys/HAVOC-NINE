@@ -1417,6 +1417,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_npcvoice` | `0` | Spoken lines of the salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices; docs\TEXT_TO_SPEECH.txt). |
 | `arp_h9_npcvoice_idle` | `150` | Spoken lines of the salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices; docs\TEXT_TO_SPEECH.txt). |
 
+#### ARP_H9PiecePay
+
+`H9XASH/ts/addons/amxmodx/scripting/ARP_H9PiecePay.sma`. Config: `arp.cfg`, and the rates in `piecepay.ini` (docs\ARP_FACTORY_PAY.txt). 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_piecepay` | `0` | 1: the jobs of arp_h9_piecepay_jobs are paid for their work at the payday (configs\arp\piecepay.ini), not by the minute (ARP_H9PiecePay). arp.cfg ships 1. |
+| `arp_h9_piecepay_afk` | `120` | seconds without a key, a turn of the view, a click in a window or a pick in a menu after which work is not paid; 0: always paid |
+| `arp_h9_piecepay_cap` | `1500` | the most one payday pays for work; 0: no limit |
+| `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, ; between two |
+
 #### ARP_H9Ranks
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 15 cvars.

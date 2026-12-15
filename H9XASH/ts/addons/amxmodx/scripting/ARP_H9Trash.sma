@@ -5,6 +5,7 @@
 #include <ApolloRP_Items>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Box>
+#include <ApolloRP_H9Piece>
 
 // H9: ARP_H9Trash -- trash cans and dumpsters are searched with the use key (arp_h9_trash 1; needs ARP_Inventory).
 //
@@ -68,8 +69,9 @@ public plugin_natives()
 public ModuleFilter(const library[])
 	return equal(library,"arp_inventory") ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
+// without ARP_H9PiecePay nobody is paid for searching (h9_piece_work asks only when it runs)
 public NativeFilter(const name[],index,trap)
-	return (!trap && equal(name,"ARP_Box",7)) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
+	return (!trap && (equal(name,"ARP_Box",7) || equal(name,"ARP_H9AddEarned"))) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
 public plugin_precache()
 {
@@ -368,7 +370,12 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	}
 
 	if(cell >= 0 && cell < CELLS)
+	{
+		// what he takes out is work: a job paid by work is paid for each thing found (ARP_H9PiecePay, "trash")
+		if(what == BOX_TAKE && g_Count[c][cell] > boxnum)
+			h9_piece_work(id,g_Count[c][cell] - boxnum,"trash")
 		g_Count[c][cell] = boxnum
+	}
 	return 0
 }
 
