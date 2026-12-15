@@ -346,7 +346,7 @@ no random trip goes there (export-map\adv_space_derelict_1\README.txt). The ship
 adv_space_safeasteroid, the safe asteroid (Stonehaven Station), is a port with air: a hangar inside the rock with four bays (2 x 2, class L at most,
 maps\adv_space_safeasteroid_subbsp.txt), each under a roof of four sliding panels (its info_h9_dock's gate, as the hive's starport) and a forcefield
 that is only a picture (not solid). Its Dock Master (does = dock, fuel, suit, mining) is in the station by the concourse. Nobody needs a suit there
-(space_maps.ini: adv_space_safeasteroid air), but ARP_H9Ships, built before that word, still marks it "(vacuum)" until it is rebuilt.
+(space_maps.ini: adv_space_safeasteroid air), and the ship lists do not mark it "(vacuum)".
 Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so a ship there is sealed. The stars that pass by are
 func_conveyor entities whose targetname begins with stars_ (up to 8): ARP_H9Ships shows them only while the ship flies.
 With the characters of havoc9.org, a player who starts that map and has no ship in open space is back in the main menu after 15 seconds
