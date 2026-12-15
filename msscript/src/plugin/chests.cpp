@@ -6,7 +6,8 @@
 // store's gold, and the chest's own (Classic's chest gold is the vendor's, the store's "gold" line), is the window's money
 // row for a game that says _h9vgui 9 (h9inv s money), and is given at once to one that says 8. A game that draws no search
 // window is given all that fits, at once. Buying and selling (a vendor's store) are not on an adventure yet.
-// The bodies of dead monsters and NPCs are searched in the same window (the end of this file).
+// The bodies of dead monsters and NPCs are searched in the same window (the end of this file), and so are the plugin's own
+// chests that are no monster (strike.cpp's end chest and supply caches: MSChests_OfferPlain, a store for each player).
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -65,6 +66,9 @@ struct chestwindow_t
 	bool Waiting; // for Apollo RP's inventory window, beside which it is shown
 	float WaitUntil;
 	bool Body;	// a dead monster's body; false: a chest
+	bool Plain; // a chest of the plugin's own that is no monster (MSChests_OfferPlain): pVendor is its edict
+	msstring Title;			 // and the window's title
+	mschesttaken_f pfnTaken; // and who is told of each take
 	CBasePlayer *pPlayer;
 	edict_t *pVendor;
 	void *pVendorPrivate; // to tell a freed and reused edict from the chest
@@ -74,18 +78,22 @@ struct chestwindow_t
 	float NextCheck;
 };
 static chestwindow_t s_Chest[MAXPLAYERS + 1];
+static float s_UseClosedAt[MAXPLAYERS + 1]; // when the use key last closed the window (MSChests_UseClosedNow)
 static int s_Msg;
 
 static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, int Flags, const char *pszCallback);
 static Vector PlaceOf(CMSMonster *pVendor);
 static bool InRange(CMSMonster *pVendor, CBasePlayer *pPlayer);
+static bool WinInRange(chestwindow_t &Win, CMSMonster *pVendor, CBasePlayer *pPlayer);
 static void Carry(CMSMonster *pMonster, const char *pszItem, int Count);
 static void BodiesReset();
 extern void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count); // npcscript.cpp: giveitem
 
 static void Reset(chestwindow_t &Win)
 {
-	Win.Open = Win.Drawn = Win.Body = Win.Waiting = false;
+	Win.Open = Win.Drawn = Win.Body = Win.Waiting = Win.Plain = false;
+	Win.Title = "";
+	Win.pfnTaken = NULL;
 	Win.WaitUntil = 0;
 	Win.pPlayer = NULL;
 	Win.pVendor = NULL;
@@ -99,7 +107,7 @@ void MSChests_MapStart()
 {
 	s_Msg = REG_USER_MSG("H9Search", -1);
 	for (int i = 0; i <= MAXPLAYERS; i++)
-		Reset(s_Chest[i]);
+		Reset(s_Chest[i]), s_UseClosedAt[i] = -1;
 	MSStore_ClearAll();
 	BodiesReset();
 	g_MSStoreOffer = Offer;
@@ -144,10 +152,18 @@ static const char *NameOf(const msitemkind_t *pKind) { return const_cast<msitemk
 // The chest the window shows, while it is still there
 static CMSMonster *VendorOf(chestwindow_t &Win)
 {
-	if (!Win.pVendor || Win.pVendor->free || Win.pVendor->pvPrivateData != Win.pVendorPrivate)
+	if (Win.Plain || !Win.pVendor || Win.pVendor->free || Win.pVendor->pvPrivateData != Win.pVendorPrivate)
 		return NULL;
 	CBaseEntity *pEnt = (CBaseEntity *)MSHost_Private(Win.pVendor);
 	return (pEnt && pEnt->IsMSMonster()) ? (CMSMonster *)pEnt : NULL;
+}
+// Whether what the window shows is still there: a plain chest's edict, still its own; a chest that stands, or a body that is still
+// one (a body that got up again is no body)
+static bool StillThere(chestwindow_t &Win, CMSMonster *pVendor)
+{
+	if (Win.Plain)
+		return Win.pVendor && !Win.pVendor->free && Win.pVendor->pvPrivateData == Win.pVendorPrivate && !(Win.pVendor->v.flags & FL_KILLME);
+	return pVendor && pVendor->IsAlive() != Win.Body;
 }
 // The chest's own gold (its script's "gold"). A monster whose script never set it holds nothing sensible: m_Gold is one of
 // Classic's encrypted values (mem_encrypt.h), and a new entity's zeroed memory reads as a large number. Taken as none
@@ -268,7 +284,7 @@ static int GiveFromChest(CBasePlayer *pPlayer, const msitemkind_t *pKind, const 
 }
 
 // A game that draws no search window: all that fits, now
-static void GiveAll(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor)
+static void GiveAll(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, mschesttaken_f pfnTaken)
 {
 	msstring Got;
 	bool Full = false;
@@ -284,6 +300,8 @@ static void GiveAll(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor
 			continue;
 		Item.Count -= n;
 		pStore->Changes++;
+		if (pfnTaken)
+			pfnTaken(pPlayer, pStore, Item, n);
 		Got += msstring(Got.len() ? ", " : "") + UTIL_VarArgs("%d %s", n, NameOf(pKind));
 	}
 	int Gold = TakeGold(pStore, pVendor, GoldOf(pStore, pVendor));
@@ -308,8 +326,10 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 // "Body of a Shambler"
 static msstring BodyName(CMSMonster *pMonster) { return msstring("Body of ") + pMonster->DisplayName(); }
 
-// offerstore (stores.h): the store in the player's search window, beside their inventory
-static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, int Flags, const char *pszCallback)
+// The store in the player's search window, beside their inventory: a scripted chest's or a body's (pVendor), or a plain chest's
+// (pPlain, its title and who hears of each take)
+static bool OfferAt(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, edict_t *pPlain, const char *pszTitle, mschesttaken_f pfnTaken,
+					int Flags, const char *pszCallback)
 {
 	int idx = pPlayer->entindex();
 	if (idx < 1 || idx > MAXPLAYERS || !MSHost_Adventure() || pPlayer->m_Inventory.size() < 1 || !pPlayer->IsAlive())
@@ -319,19 +339,23 @@ static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, 
 		MSEventLog_Notice(pPlayer->edict(), MSLOG_UNABLE, "Trading comes in a later version");
 		return false;
 	}
-	if (!pStore->Opened && pVendor->IsAlive()) // a chest, whatever its script: a body had its food when it died
-		MSPickups_ChestFood(pStore);
+	if (!pStore->Opened && pVendor && pVendor->IsAlive()) // a chest, whatever its script: a body had its food when it died (a plain
+		MSPickups_ChestFood(pStore);					  // chest's store is filled by its owner)
 	pStore->Opened = true;
 	chestwindow_t &Win = s_Chest[idx];
-	if (Win.Open && (Win.pVendor != pVendor->edict() || stricmp(Win.Store, pStore->Name)))
+	edict_t *pShown = pVendor ? pVendor->edict() : pPlain;
+	if (Win.Open && (Win.pVendor != pShown || stricmp(Win.Store, pStore->Name)))
 		MSChests_Close(pPlayer, -1); // another chest's window: this one replaces it, as a new search replaces one
 	Win.Open = true;
 	Win.pPlayer = pPlayer;
-	Win.pVendor = pVendor->edict();
+	Win.pVendor = pShown;
 	Win.pVendorPrivate = Win.pVendor->pvPrivateData;
 	Win.Store = pStore->Name;
 	Win.Callback = pszCallback ? pszCallback : "";
-	Win.Body = !pVendor->IsAlive();
+	Win.Body = pVendor && !pVendor->IsAlive();
+	Win.Plain = !pVendor;
+	Win.Title = pszTitle ? pszTitle : "";
+	Win.pfnTaken = pfnTaken;
 	Win.NextCheck = gpGlobals->time + 0.25f;
 
 	int Level = Protocol(pPlayer->edict());
@@ -347,12 +371,24 @@ static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, 
 	Win.Drawn = !pPlayer->m_GearLinked && Level >= SEARCH_PROTOCOL && MSInvWindow_Ensure(pPlayer);
 	if (!Win.Drawn)
 	{
-		GiveAll(pStore, pPlayer, pVendor); // and closed at the next look, so the chest hears <callback>_done
+		GiveAll(pStore, pPlayer, pVendor, pfnTaken); // and closed at the next look, so the chest hears <callback>_done
 		Win.NextCheck = gpGlobals->time;
 		return true;
 	}
 	Show(pPlayer, Win, pStore, pVendor);
 	return true;
+}
+
+// offerstore (stores.h)
+static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, int Flags, const char *pszCallback)
+{
+	return pVendor && OfferAt(pStore, pPlayer, pVendor, NULL, NULL, NULL, Flags, pszCallback);
+}
+
+// A plain chest (stores.h): take-only, as a scripted chest's
+bool MSChests_OfferPlain(msstore_t *pStore, CBasePlayer *pPlayer, edict_t *pChest, const char *pszTitle, mschesttaken_f pfnTaken)
+{
+	return pStore && pPlayer && pChest && !pChest->free && OfferAt(pStore, pPlayer, NULL, pChest, pszTitle, pfnTaken, MSSTORE_INV, "");
 }
 
 static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CMSMonster *pVendor)
@@ -373,7 +409,7 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 	Begin(pPlayer->edict(), SEARCH_OPEN);
 	WRITE_BYTE((Win.Body ? SEARCH_FLAG_BODY : 0) | SEARCH_FLAG_ALL | SEARCH_FLAG_MOVE); // flags: within its limit, Take all and moves known
 	WRITE_SHORT(Win.Cells);
-	WRITE_STRING(Clean(Win.Body ? BodyName(pVendor).c_str() : pVendor->DisplayName(), 32));
+	WRITE_STRING(Clean(Win.Plain ? Win.Title.c_str() : Win.Body ? BodyName(pVendor).c_str() : pVendor->DisplayName(), 32));
 	MESSAGE_END();
 	SendSlots(pPlayer, Win, pStore);
 	SendMoney(pPlayer, Win, pStore, pVendor);
@@ -405,12 +441,12 @@ void MSChests_Command(CBasePlayer *pPlayer)
 	}
 	CMSMonster *pVendor = VendorOf(Win);
 	msstore_t *pStore = MSStore_Get(Win.Store);
-	if (!pVendor || !pStore || !pPlayer->IsAlive() || pVendor->IsAlive() == Win.Body)
+	if (!pStore || !pPlayer->IsAlive() || !StillThere(Win, pVendor))
 	{
 		MSChests_Close(pPlayer, !pPlayer->IsAlive() ? CLOSED_PLAYER_DEAD : Win.Body ? CLOSED_BODY_GONE : CLOSED_CHEST_GONE);
 		return;
 	}
-	if (!InRange(pVendor, pPlayer))
+	if (!WinInRange(Win, pVendor, pPlayer))
 	{
 		MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		return;
@@ -436,6 +472,8 @@ void MSChests_Command(CBasePlayer *pPlayer)
 				Item.Count -= Got;
 				Took += Got;
 				pStore->Changes++;
+				if (Win.pfnTaken)
+					Win.pfnTaken(pPlayer, pStore, Item, Got);
 			}
 		}
 		int Gold = TakeGold(pStore, pVendor, 0x7fffffff);
@@ -550,6 +588,8 @@ void MSChests_Command(CBasePlayer *pPlayer)
 	}
 	pItem->Count -= Got;
 	pStore->Changes++;
+	if (Win.pfnTaken)
+		Win.pfnTaken(pPlayer, pStore, *pItem, Got);
 	if (Got < Want)
 		Note(pPlayer, UTIL_VarArgs("You took %d of %d %s. Your inventory is full.", Got, Want, NameOf(pKind)), 0);
 	else
@@ -592,7 +632,7 @@ void MSChests_Think()
 		if (Win.Waiting)
 		{
 			Win.NextCheck = gpGlobals->time;
-			int Ready = pVendor && pStore && pPlayer->IsAlive() && pPlayer->m_GearLinked ? MSGear_Ask(UTIL_VarArgs("arp_h9_gear_window %d", idx)) : 0;
+			int Ready = StillThere(Win, pVendor) && pStore && pPlayer->IsAlive() && pPlayer->m_GearLinked ? MSGear_Ask(UTIL_VarArgs("arp_h9_gear_window %d", idx)) : 0;
 			if (Ready == 1 && gpGlobals->time < Win.WaitUntil)
 				continue;
 			Win.Waiting = false;
@@ -600,17 +640,17 @@ void MSChests_Think()
 				Show(pPlayer, Win, pStore, pVendor);
 			else
 			{
-				if (pVendor && pStore && pPlayer->IsAlive())
-					GiveAll(pStore, pPlayer, pVendor);
+				if (StillThere(Win, pVendor) && pStore && pPlayer->IsAlive())
+					GiveAll(pStore, pPlayer, pVendor, Win.pfnTaken);
 				MSChests_Close(pPlayer, -1);
 			}
 			continue;
 		}
 		if (!pPlayer->IsAlive())
 			MSChests_Close(pPlayer, CLOSED_PLAYER_DEAD);
-		else if (!pVendor || !pStore || pVendor->IsAlive() == Win.Body) // a body that got up again is no body
+		else if (!pStore || !StillThere(Win, pVendor))
 			MSChests_Close(pPlayer, Win.Body ? CLOSED_BODY_GONE : CLOSED_CHEST_GONE);
-		else if (!InRange(pVendor, pPlayer))
+		else if (!WinInRange(Win, pVendor, pPlayer))
 			MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		else
 		{
@@ -636,7 +676,15 @@ bool MSChests_UseCloses(CBasePlayer *pPlayer)
 	if (idx < 1 || idx > MAXPLAYERS || !s_Chest[idx].Open || !s_Chest[idx].Drawn)
 		return false;
 	MSChests_Close(pPlayer, CLOSED_BY_PLAYER);
+	s_UseClosedAt[idx] = gpGlobals->time;
 	return true;
+}
+
+// The use key closed this player's window in this frame (strike.cpp's chests then do not open it again)
+bool MSChests_UseClosedNow(CBasePlayer *pPlayer)
+{
+	int idx = pPlayer ? pPlayer->entindex() : 0;
+	return idx >= 1 && idx <= MAXPLAYERS && s_UseClosedAt[idx] == gpGlobals->time;
 }
 
 // The use key on a chest: the nearest scripted entity looked at, within reach and in sight, that answers it
@@ -816,6 +864,13 @@ static bool InRange(CMSMonster *pVendor, CBasePlayer *pPlayer)
 	if (pVendor->IsAlive())
 		return d.Length2D() <= VENDOR_RANGE && fabs(d.z) <= VENDOR_RISE;
 	return d.Length() <= CHEST_RANGE;
+}
+// The same for any window: a plain chest within CHEST_RANGE (its middle, a chest's height above where it stands)
+static bool WinInRange(chestwindow_t &Win, CMSMonster *pVendor, CBasePlayer *pPlayer)
+{
+	if (Win.Plain)
+		return (Win.pVendor->v.origin + Vector(0, 0, 12) - pPlayer->pev->origin).Length() <= CHEST_RANGE;
+	return InRange(pVendor, pPlayer);
 }
 
 static Vector PlaceOf(CMSMonster *pVendor)
