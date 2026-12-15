@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "7d93c5af901b0bbadf7133367ea6c3fce14421e2fe755d76acbcc863b3e5ff24",
+      "sha256": "3aab65fc9820bb32a99038872bed1333a9ed0a8b6c3d96f2921ffa38dad537b6",
       "note": "build 1.74"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "2e0f3f571a0d7b107232583107029c6ddbc0204d267976bebcbc956e29b456e7",
+      "sha256": "d3d463abac0a2fd87716020222277f62b6e86a4f864c4ac28097b53589f286fd",
       "note": "build 1.74"
     },
     {
