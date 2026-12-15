@@ -1882,6 +1882,10 @@ def parse_args(argv):
     p.add_argument('--branch', default=BRANCH, help='git branch (default %(default)s)')
     p.add_argument('--zip-url', default=ZIP_URL, help='published ZIP (default %(default)s)')
     p.add_argument('--check', action='store_true', help='show what an update would change, change nothing')
+    p.add_argument('--check-json', metavar='FILE',
+                   help='for the game\'s menu: compare the folder with the published build and write the counts to FILE '
+                        '(new, changed, removed files, the bytes to download, the build), changing nothing else; it asks '
+                        'nothing, takes no lock and runs while the game does')
     p.add_argument('--rollback', action='store_true', help='undo the last update')
     p.add_argument('--status', action='store_true', help='show what is installed, and the account link')
     p.add_argument('--link', action='store_true', help='link this install to a havoc9.org account')
@@ -1999,8 +2003,49 @@ def launch_game(install):
         LOG.say('The game did not start (%s): start it yourself.' % e, 'warn')
 
 
+def run_check_json(args, install, cache, state_dir):
+    """--check-json: the game's menu asks whether there is an update and how big, or whether the folder's files differ
+    from its build. Read-only (the manifest's cache aside): no lock, no sweep, no log, nothing installed, so it can run
+    while the game does and never stands in the way of an update. Every value is a string, for the engine's small
+    reader (cl_h9update.c). Written whole, under another name first."""
+    out = {'format': '1', 'ok': '0'}
+    try:
+        j = read_journal(state_dir) if os.path.isdir(state_dir) else None
+        if j and not j[2]:
+            out['unfinished'] = '1'
+        source = choose_source(args, cache)
+        os.makedirs(cache, exist_ok=True)
+        source.sync()
+        release, rules = read_release(source, cache)
+        state = State(state_dir)
+        plan = make_plan(release, install, state, rules)
+        info = source.info or {}
+        out.update({'ok': '1', 'build': str(info.get('build') or ''), 'published': str(info.get('published') or ''),
+                    'installed_build': str((state.source or {}).get('build') or ''),
+                    'installed_published': str((state.source or {}).get('published') or ''),
+                    'new': str(len(plan.add)), 'changed': str(len(plan.replace)), 'removed': str(len(plan.remove)),
+                    'edited': str(len(plan.overwritten_changed)), 'bytes': str(plan.copy_bytes()),
+                    'checked': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+    except Exception as e:  # anything: the game only needs to know the check said nothing
+        out['error'] = re.sub(r'[^ -~]', '?', str(e))[:200]
+    path = os.path.abspath(args.check_json)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='ascii') as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+    LOG.say('written: ' + path)
+    return 0 if out['ok'] == '1' else 1
+
+
 def run(args):
     interactive = not args.yes and sys.stdin is not None and sys.stdin.isatty()
+    if args.check_json:
+        args.check = args.yes = args.skip_link = args.no_hd = args.no_pause = True
+        args.hd = args.hd_only = args.launch = False
+        args.wait_pid = 0
+        install, cache = choose_install_dir(args, False)
+        return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
     print()
     if args.hd_only:

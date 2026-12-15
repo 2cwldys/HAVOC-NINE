@@ -4844,7 +4844,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (grey) when it is this game's build, Update
                                  Game with a waving hand when it is another,
                                  Unreachable (grey) when havoc9.org did not
-                                 answer. Not linked: Link to Update (grey),
+                                 answer, Ahead of Update (grey) when this
+                                 game's build is newer than the published
+                                 one, Repair Game when it is the published
+                                 build but files are missing or changed;
+                                 an update's hint says how big the patch is.
+                                 Not linked: Link to Update (grey),
                                  nothing asked. 0 asks nothing: Updates Off.
                                  Saved. cl_h9_site applies
  h9_update_check [open]          the command behind it; the menu runs it
@@ -4862,10 +4867,20 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  the update check for the main menu: empty
                                  not asked, 0 up to date, 1 an update is out,
                                  2 havoc9.org not reached, 3 the check is
-                                 off; the published build, this game's build
+                                 off, 4 this game's build is newer than the
+                                 published one (Ahead of Update: an
+                                 experimental build), 5 the published build
+                                 but files missing or changed (Repair Game);
+                                 the published build, this game's build
                                  (in the menu's bottom right corner), why the
                                  last h9_update did not start and how many
                                  times: set by the engine, read-only
+ _h9upd_info                     the menu's hint from the updater's check of
+                                 the files (H9XASH-Updater --check-json, run
+                                 hidden after each read of the build): how
+                                 big the patch is ("14 files, 23.1 MB"), or
+                                 what differs ("2 missing, 1 changed"). Set
+                                 by the engine, read-only
  listmasters                     the server lists the Internet tab asks
                                  (docs\NETWORKING.txt)
  h9_autoconfig 0|1               on a server running H9XASH: run the map's

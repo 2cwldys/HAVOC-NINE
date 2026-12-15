@@ -58,6 +58,14 @@ Options (H9XASH-Updater.exe --help lists them all):
                      The game menu's Update Game button runs updater\h9xash-update.exe (else H9XASH-Updater.exe):
                      --dir <folder> --yes --no-pause --skip-link --wait-pid <the game> --launch, and --no-hd,
                      --hd-only or --hd for the game, HD or both.
+  --check-json FILE  for the game's main menu: compare the folder with the published build and write the counts to FILE
+                     (format, ok, build, published, installed_build, installed_published, new, changed, removed, edited,
+                     bytes, checked, unfinished, error; every value a string), changing nothing else. It asks nothing,
+                     takes no lock, writes no log and runs while the game does. The game starts it hidden after each read
+                     of release.json (--dir <folder> --check-json .h9xash-updater\check.json) and shows the result: the
+                     patch's size beside Update Game, Repair Game when the build is current but files differ, or an
+                     update that did not finish. An older updater that does not know the option fails, and the menu
+                     goes by the build alone.
   --hd-url <url>     where the HD textures are published (default: hd/ under --web-url)
 
 

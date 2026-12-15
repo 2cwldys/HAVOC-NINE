@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..406d612
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,748 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -30,6 +30,21 @@ index 0000000..406d612
 +updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
 +is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone, as
 +numbers part by part: a game whose build is newer than the published one (a developer's, before its build is out) is up to date.
++A game whose build is newer than the published one is ahead of it: _h9upd 4, which the menu shows as Ahead of Update, an
++experimental build, and nothing is fetched or compared.
++
++THE FILES. A build number says nothing of the files: one missing, one changed by hand, an update that did not finish. So
++after each read of release.json that finds this game the published build or an older one, the engine starts the game
++folder's updater (below) hidden, at low priority, with --check-json .h9xash-updater/check.json: it compares the folder
++with the published manifest, as an update would, changes nothing and writes the counts (new, changed, removed files, the
++bytes to fetch). The menu's every-few-seconds h9_update_check reads them once it has ended (killed after ten minutes),
++when they are of the build and "published" just read:
++  - an older game: still 1, and _h9upd_info says how big the patch is (14 files, 23.1 MB): only those files are fetched
++  - the published build, every file as published: 0 (also for a build published again whose files this game has already)
++  - the published build published again with other files: still 1, with the patch's size
++  - the published build, files missing or changed: 5, Repair Game, and _h9upd_info says which (2 missing, 1 changed); an
++    update that did not finish is 5 as well
++A folder without the updater, or a check that fails, leaves what the build alone said.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
 +is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
@@ -37,7 +52,9 @@ index 0000000..406d612
 +works only for one.
 +
 +  _h9upd        "" not asked yet; 0 this game is the published build or a newer one; 1 havoc9.org publishes a newer build;
-+                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
++                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0);
++                4 this game is newer than the published build (ahead of it); 5 the published build, but files differ
++  _h9upd_info   for the menu's hint, from the updater's check: the patch's size, or what differs ("" none yet)
 +  _h9upd_build  the build havoc9.org publishes ("" until read)
 +  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
 +  _h9upd_msg    why the last h9_update could not start ("" none)
@@ -70,7 +87,10 @@ index 0000000..406d612
 +#include <direct.h>
 +#else
 +#include <unistd.h>
++#include <fcntl.h>
++#include <signal.h>
 +#include <sys/types.h>
++#include <sys/wait.h>
 +#endif
 +
 +const char *H9_Release( void ); // common/h9_release.c: the release of this game folder
@@ -82,6 +102,8 @@ index 0000000..406d612
 +#define H9UPD_EVERY     600.0                  // seconds between two checks that read a build
 +#define H9UPD_RETRY     60.0                   // and after one that did not
 +#define H9UPD_REOPEN    10.0                   // the menu opening again after a failure asks at once, at most this often
++#define H9UPD_CHECK_MAX 600.0                  // the updater's check of the files is ended after this long
++#define H9UPD_CHECKFILE ".h9xash-updater/check.json" // what it writes, in the game folder
 +
 +#if XASH_WIN32
 +#define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
@@ -101,6 +123,7 @@ index 0000000..406d612
 +static CVAR_DEFINE( cl_h9upd_have, "_h9upd_have", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_info, "_h9upd_info", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the patch's size, or what files differ, for the menu's hint (set by the engine, cl_h9update.c)" );
 +
 +static struct
 +{
@@ -108,6 +131,18 @@ index 0000000..406d612
 +	double last_at;  // and the last one went at
 +	qboolean busy;   // one is in flight
 +	int said;        // _h9upd_msgn
++
++	// the updater's check of the files: running, of which build and "published", and what the build alone said
++#if XASH_WIN32
++	HANDLE proc;
++#else
++	pid_t pid;
++#endif
++	double check_from;     // host.realtime it started at
++	char want_build[32];
++	char want_pub[32];
++	qboolean older;        // this game is an older build than the published one
++	qboolean republished;  // the same build, published again since the updater installed this folder
 +} upd;
 +
 +// a local test site: http://127.0.0.1:<port> or http://localhost:<port>, nothing more
@@ -259,6 +294,231 @@ index 0000000..406d612
 +	Cvar_DirectFullSet( &cl_h9upd_msgn, va( "%d", ++upd.said ), 0 );
 +}
 +
++static qboolean H9Upd_Runnable( const char *path );
++
++// The updater of the game folder: the copy every update keeps current, else the ZIP's own. False when neither is there.
++static qboolean H9Upd_Updater( const char *dir, char *exe, size_t size )
++{
++	Q_snprintf( exe, size, "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
++	if( H9Upd_Runnable( exe ))
++		return true;
++	Q_snprintf( exe, size, "%s%c%s", dir, H9UPD_SEP, H9UPD_EXE );
++	return H9Upd_Runnable( exe );
++}
++
++static qboolean H9Upd_GameDir( char *dir, size_t size )
++{
++#if XASH_WIN32
++	if( !_getcwd( dir, (int)size ))
++		dir[0] = 0;
++#else
++	if( !getcwd( dir, size ))
++		dir[0] = 0;
++#endif
++	return dir[0] != 0;
++}
++
++static qboolean H9Upd_Checking( void )
++{
++#if XASH_WIN32
++	return upd.proc != NULL;
++#else
++	return upd.pid > 0;
++#endif
++}
++
++// the check ends now: the game quits for an update, or it ran too long
++static void H9Upd_StopFileCheck( void )
++{
++#if XASH_WIN32
++	if( upd.proc )
++	{
++		TerminateProcess( upd.proc, 1 );
++		CloseHandle( upd.proc );
++		upd.proc = NULL;
++	}
++#else
++	if( upd.pid > 0 )
++	{
++		kill( upd.pid, SIGTERM );
++		waitpid( upd.pid, NULL, 0 );
++		upd.pid = 0;
++	}
++#endif
++}
++
++// the updater, hidden and at low priority: --check-json, which changes nothing in the folder
++static void H9Upd_StartFileCheck( void )
++{
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
++
++	if( H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
++		return;
++	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_CHECKFILE );
++	remove( out );
++#if XASH_WIN32
++	{
++		char line[MAX_SYSPATH * 3 + 96];
++		STARTUPINFOA si;
++		PROCESS_INFORMATION pi;
++
++		for( char *c = out; *c; c++ )
++			if( *c == '/' )
++				*c = '\\';
++		Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --check-json \"%s\" --no-color", exe, dir, out );
++		memset( &si, 0, sizeof( si ));
++		si.cb = sizeof( si );
++		memset( &pi, 0, sizeof( pi ));
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++		{
++			Con_Reportf( "H9 UPDATE: the updater's check could not start (%lu)\n", GetLastError( ));
++			return;
++		}
++		CloseHandle( pi.hThread );
++		upd.proc = pi.hProcess;
++	}
++#else
++	{
++		const pid_t child = fork();
++		if( child < 0 )
++			return;
++		if( child == 0 )
++		{
++			const char *argv[] = { exe, "--dir", dir, "--check-json", out, "--no-color", NULL };
++			const int null = open( "/dev/null", O_RDWR );
++			if( null >= 0 )
++			{
++				dup2( null, 0 );
++				dup2( null, 1 );
++				dup2( null, 2 );
++			}
++			setsid();
++			if( nice( 10 ) < 0 ) { }
++			execv( exe, (char **)argv );
++			_exit( 127 );
++		}
++		upd.pid = child;
++	}
++#endif
++	upd.check_from = host.realtime;
++	Con_Reportf( "H9 UPDATE: checking the files against build %s\n", upd.want_build );
++}
++
++// a whole number of the check's answer, 0 when there is none
++static long H9Upd_Num( const byte *data, size_t size, const char *key )
++{
++	char v[32];
++	return H9Upd_Key( data, size, key, v, sizeof( v )) ? strtol( v, NULL, 10 ) : 0;
++}
++
++// The check has ended: what it found, when it is of the build just read
++static void H9Upd_ReadFileCheck( void )
++{
++	char build[32], published[32], info[96];
++	long fresh, changed, removed;
++	double mb;
++	byte *data;
++	long size;
++	FILE *f = fopen( H9UPD_CHECKFILE, "rb" );
++
++	if( !f )
++		return;
++	if( fseek( f, 0, SEEK_END ) || ( size = ftell( f )) <= 0 || size > H9UPD_MAX || fseek( f, 0, SEEK_SET ))
++	{
++		fclose( f );
++		return;
++	}
++	data = (byte *)malloc( size );
++	if( !data || fread( data, 1, size, f ) != (size_t)size )
++	{
++		free( data );
++		fclose( f );
++		return;
++	}
++	fclose( f );
++
++	if( H9Upd_Num( data, size, "ok" ) != 1 || !H9Upd_Key( data, size, "build", build, sizeof( build )) || Q_strcmp( build, upd.want_build ))
++	{
++		free( data );
++		return;
++	}
++	if( !H9Upd_Key( data, size, "published", published, sizeof( published )))
++		published[0] = 0;
++	if( Q_strcmp( published, upd.want_pub ))
++	{
++		free( data );
++		return;
++	}
++	fresh = H9Upd_Num( data, size, "new" );
++	changed = H9Upd_Num( data, size, "changed" );
++	removed = H9Upd_Num( data, size, "removed" );
++	mb = H9Upd_Num( data, size, "bytes" ) / 1048576.0;
++	if( H9Upd_Num( data, size, "unfinished" ) == 1 )
++	{
++		H9Upd_State( "5" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "the last update did not finish", 0 );
++	}
++	else if( upd.older || upd.republished )
++	{
++		// a patch: only these files come down
++		if( mb >= 1024.0 )
++			Q_snprintf( info, sizeof( info ), "%ld files, %.1f GB", fresh + changed + removed, mb / 1024.0 );
++		else Q_snprintf( info, sizeof( info ), "%ld files, %.1f MB", fresh + changed + removed, mb );
++		H9Upd_State( fresh + changed + removed ? "1" : "0" );
++		Cvar_DirectFullSet( &cl_h9upd_info, fresh + changed + removed ? info : "", 0 );
++	}
++	else if( fresh + changed + removed )
++	{
++		// the build it says it is, but not its files
++		if( fresh && changed )
++			Q_snprintf( info, sizeof( info ), "%ld missing, %ld changed", fresh, changed );
++		else if( fresh )
++			Q_snprintf( info, sizeof( info ), "%ld missing", fresh );
++		else if( changed )
++			Q_snprintf( info, sizeof( info ), "%ld changed", changed );
++		else Q_snprintf( info, sizeof( info ), "%ld left over", removed );
++		H9Upd_State( "5" );
++		Cvar_DirectFullSet( &cl_h9upd_info, info, 0 );
++	}
++	else
++	{
++		H9Upd_State( "0" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++	}
++	Con_Reportf( "H9 UPDATE: the files against build %s: %ld new, %ld changed, %ld removed, %.1f MB\n", build, fresh, changed, removed, mb );
++	free( data );
++}
++
++// the menu's look every few seconds: the check, when it has ended
++static void H9Upd_PollFileCheck( void )
++{
++	qboolean ended = false;
++
++	if( !H9Upd_Checking( ))
++		return;
++#if XASH_WIN32
++	if( WaitForSingleObject( upd.proc, 0 ) == WAIT_OBJECT_0 )
++	{
++		CloseHandle( upd.proc );
++		upd.proc = NULL;
++		ended = true;
++	}
++#else
++	if( waitpid( upd.pid, NULL, WNOHANG ) == upd.pid )
++	{
++		upd.pid = 0;
++		ended = true;
++	}
++#endif
++	if( ended )
++		H9Upd_ReadFileCheck();
++	else if( host.realtime > upd.check_from + H9UPD_CHECK_MAX )
++	{
++		H9Upd_StopFileCheck();
++		Con_Reportf( "H9 UPDATE: the updater's check took too long and was ended\n" );
++	}
++}
++
 +// HTTP_GetToMemoryEx's answer
 +static void H9Upd_Received( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
 +{
@@ -300,15 +560,24 @@ index 0000000..406d612
 +	}
 +	else if( H9Upd_BuildCmp( have, build ) > 0 )
 +	{
-+		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
-+		H9Upd_State( "0" );
-+		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
++		// a newer build than the site's (a developer's game before its build is published): ahead of it, nothing to fetch
++		H9Upd_State( "4" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s: ahead of the update\n", build, have );
++		return;
 +	}
 +	else
 +	{
 +		H9Upd_State( "1" );
 +		Con_Printf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have );
 +	}
++
++	// what the build alone cannot say: the files, by the updater's check
++	upd.older = have[0] && Q_strcmp( have, build ) && H9Upd_BuildCmp( have, build ) < 0;
++	upd.republished = !upd.older && !Q_strcmp( cl_h9upd.string, "1" );
++	Q_strncpy( upd.want_build, build, sizeof( upd.want_build ));
++	Q_strncpy( upd.want_pub, published, sizeof( upd.want_pub ));
++	H9Upd_StartFileCheck();
 +}
 +
 +/*
@@ -332,6 +601,8 @@ index 0000000..406d612
 +	// only a game linked to a havoc9.org account updates from the menu; nothing is asked for one that is not
 +	if( Q_strcmp( Cvar_VariableString( "_h9lnk" ), "1" ))
 +		return;
++
++	H9Upd_PollFileCheck();
 +
 +	if( !cl_h9_updatecheck.value )
 +	{
@@ -425,6 +696,7 @@ index 0000000..406d612
 +		}
 +	}
 +
++	H9Upd_StopFileCheck(); // its check never stands in the update's way
 +	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
 +#if XASH_WIN32
 +	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s", dir, pid, what );
@@ -474,6 +746,7 @@ index 0000000..406d612
 +	Cvar_RegisterVariable( &cl_h9upd_have );
 +	Cvar_RegisterVariable( &cl_h9upd_msg );
 +	Cvar_RegisterVariable( &cl_h9upd_msgn );
++	Cvar_RegisterVariable( &cl_h9upd_info );
 +	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
 +	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
 +	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
