@@ -2,6 +2,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <hamsandwich>
+#include <ApolloRP_H9Vacuum>
 
 // H9: ARP_H9Air -- rooms with air and airlocks that cycle, on any map (docs\ARP_AIR.txt; arp_h9_air 1; the plugin's own default is 0).
 //
@@ -25,6 +26,17 @@
 //   cycle = 4                      optional: seconds to pump it, in place of arp_h9_air_cycle
 // The doors want spawnflags 32 (toggle) and wait -1. Named by netname, they open when walked into with no plugin running, as plain doors; by targetname they stay shut then.
 //
+//
+// MARKS IN THE MAP, for what is not always in the same place (a ship that lands in a bay, ARP_H9Ships and reTS's h9_subbsp: its entities come and go with it, and
+// their names begin with h9ship<number>_): func_illusionary entities, looked for every AIR_SCAN seconds, invisible whatever they were drawn as.
+//   netname ending in h9_air       a room with air: its own box. message: the netnames (their ends) of doors, near it, that must be shut for it to have any
+//                                  (a ship's stern door to the pad): while one is open the room is as airless as outside
+//   netname ending in h9_airlock   an airlock: its own box. message: "<outer> <inner>", the ends of the netnames of its doors' leaves, near it; their lights
+//                                  are env_sprite entities named <outer>_lights and <inner>_lights near it
+// Marks are used on vacuum maps only (include\ApolloRP_H9Vacuum.inc): elsewhere a ship's doors stay plain doors. A marked airlock's doors are
+// made to stay where they are put (spawnflags 32, as air.ini's want), and the lock starts from where they stand. A door's shut place is its
+// ship's origin (reTS places a ship's door there, and moves it with the ship), a map's door's 0 0 0.
+//
 // arp_h9_air_status, the server's console: the rooms, the locks and their state.
 
 #define AIR_ROOMS   64
@@ -35,6 +47,10 @@
 #define AIR_CLEAR   8.0               // a player this near the doorway stands in its way
 #define AIR_WAIT    12.0              // the longest a door is given to shut or open before the lock gives up on it
 #define AIR_SAY     2.0               // seconds between two notices to one player
+#define AIR_SCAN    2.0               // seconds between two looks for marks in the map
+#define AIR_SCAN_TASK 48811
+#define AIR_MARKS   32                // rooms marked in the map
+#define AIR_SEALS   4                 // the doors that seal one of them
 
 #define OUTER 0
 #define INNER 1
@@ -76,6 +92,15 @@ new Float:g_Till[AIR_LOCKS]
 
 new Float:g_Said[MAX_PLAYERS + 1]
 
+new g_Mark[AIR_LOCKS]                      // a lock made from a mark: its entity; 0 one of air.ini; -1 a place that is free again
+new g_MarkName[AIR_LOCKS][48]
+
+new g_MarkRoom[AIR_MARKS]                  // the rooms marked in the map, found again at each look
+new Float:g_MarkBox[AIR_MARKS][6]
+new g_Seal[AIR_MARKS][AIR_SEALS]
+new g_Seals[AIR_MARKS]
+new g_MarkRooms
+
 public plugin_precache()
 {
 	precache_sound(SND_ASK)
@@ -98,8 +123,8 @@ public plugin_init()
 public plugin_cfg()
 {
 	read_ini()
-	if(g_Locks)
-		set_task(AIR_TICK,"Tick",AIR_TASK,_,_,"b")
+	set_task(AIR_TICK,"Tick",AIR_TASK,_,_,"b")
+	set_task(AIR_SCAN,"Scan",AIR_SCAN_TASK,_,_,"b")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- air.ini
@@ -300,6 +325,9 @@ public ARP_H9_VacuumAir(id)
 	for(new i = 0;i < g_Rooms;i++)
 		if(inside(g_Room[i],at))
 			return PLUGIN_HANDLED
+	for(new m = 0;m < g_MarkRooms;m++)
+		if(inside(g_MarkBox[m],at) && sealed(m))
+			return PLUGIN_HANDLED
 	for(new l = 0;l < g_Locks;l++)
 		if(g_Leaves[l][OUTER] && g_Full[l] && g_Open[l] != OUTER && inside(g_Box[l],at))
 			return PLUGIN_HANDLED
@@ -372,12 +400,23 @@ say(id,const text[])
 	client_print(id,print_center,text)
 }
 
-// a leaf shut: back at its first place (a shut door's origin is 0); moving: it has speed
+// a leaf shut: back at its first place; moving: it has speed
 bool:leaf_shut(ent)
 {
-	new Float:v[3]
+	new Float:v[3],Float:home[3]
 	pev(ent,pev_origin,v)
-	return vector_length(v) < 0.5
+	home_of(ent,home)
+	return get_distance_f(v,home) < 0.5
+}
+
+// where a door stands shut: a map's door at origin 0; a ship's door (reTS's h9_subbsp: euser4 its ship) at its ship's origin
+home_of(ent,Float:home[3])
+{
+	new ship = pev(ent,pev_euser4)
+	if(ship > 0 && pev_valid(ship))
+		pev(ship,pev_origin,home)
+	else
+		home[0] = home[1] = home[2] = 0.0
 }
 
 bool:leaf_still(ent)
@@ -530,17 +569,211 @@ public Tick()
 			step(l)
 }
 
+// ---------------------------------------------------------------------------------------------------------------------- marks in the map
+
+bool:ends_with(const text[],const tail[])
+{
+	new a = strlen(text),b = strlen(tail)
+	return b > 0 && a >= b && equali(text[a - b],tail)
+}
+
+bool:boxes_meet(const Float:a[6],const Float:b[6],Float:grow)
+{
+	for(new k = 0;k < 3;k++)
+		if(a[k] > b[k + 3] + grow || b[k] > a[k + 3] + grow)
+			return false
+	return true
+}
+
+box_of_ent(ent,Float:b[6])
+{
+	new Float:lo[3],Float:hi[3]
+	pev(ent,pev_absmin,lo)
+	pev(ent,pev_absmax,hi)
+	for(new k = 0;k < 3;k++)
+	{
+		b[k] = lo[k]
+		b[k + 3] = hi[k]
+	}
+}
+
+// the entities of a class whose netname ends so, near a box; how many
+find_near(const classname[],const tail[],const Float:near[6],Float:grow,out[],most)
+{
+	new ent = -1,count,name[48],Float:b[6]
+	if(!tail[0])
+		return 0
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname",classname)) > 0 && count < most)
+	{
+		pev(ent,pev_netname,name,charsmax(name))
+		if(!ends_with(name,tail))
+			continue
+		box_of_ent(ent,b)
+		if(boxes_meet(b,near,grow))
+			out[count++] = ent
+	}
+	return count
+}
+
+// a marked room has air while every door that seals it is shut
+bool:sealed(m)
+{
+	for(new i = 0;i < g_Seals[m];i++)
+	{
+		new ent = g_Seal[m][i]
+		if(pev_valid(ent) && (!leaf_shut(ent) || !leaf_still(ent)))
+			return false
+	}
+	return true
+}
+
+hide(ent)
+{
+	set_pev(ent,pev_effects,pev(ent,pev_effects) | EF_NODRAW)
+	set_pev(ent,pev_rendermode,kRenderTransTexture)
+	set_pev(ent,pev_renderamt,0.0)
+}
+
+public Scan()
+{
+	new ent = -1,name[48],text[96],Float:b[6],map[64]
+	get_mapname(map,charsmax(map))
+	new bool:vacuum = h9_vacuum_map(map)
+
+	// the rooms: found again at each look
+	g_MarkRooms = 0
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","func_illusionary")) > 0 && g_MarkRooms < AIR_MARKS)
+	{
+		pev(ent,pev_netname,name,charsmax(name))
+		if(!ends_with(name,"h9_air"))
+			continue
+		hide(ent)
+		if(!vacuum)
+			continue
+		new m = g_MarkRooms++
+		g_MarkRoom[m] = ent
+		box_of_ent(ent,g_MarkBox[m])
+		g_Seals[m] = 0
+		pev(ent,pev_message,text,charsmax(text))
+		new word[32],rest[96]
+		copy(rest,charsmax(rest),text)
+		while(rest[0] && g_Seals[m] < AIR_SEALS)
+		{
+			strtok(rest,word,charsmax(word),rest,charsmax(rest),' ')
+			trim(rest)
+			new found[AIR_SEALS]
+			new n = find_near("func_door",word,g_MarkBox[m],64.0,found,AIR_SEALS - g_Seals[m])
+			for(new i = 0;i < n;i++)
+				g_Seal[m][g_Seals[m]++] = found[i]
+		}
+	}
+
+	// the locks: one gone with its mark is let go; a new mark makes one
+	for(new l = 0;l < g_Locks;l++)
+	{
+		if(g_Mark[l] <= 0)
+			continue
+		new now[48]
+		if(pev_valid(g_Mark[l]))
+			pev(g_Mark[l],pev_netname,now,charsmax(now))
+		if(!pev_valid(g_Mark[l]) || !equal(now,g_MarkName[l]))
+		{
+			g_Mark[l] = -1
+			g_Leaves[l][OUTER] = 0
+			g_Leaves[l][INNER] = 0
+			g_Lights[l][OUTER] = 0
+			g_Lights[l][INNER] = 0
+			g_Want[l] = -1
+			g_Step[l] = ST_IDLE
+			continue
+		}
+		// a ship that is still coming down takes its lock with it
+		box_of_ent(g_Mark[l],g_Box[l])
+		way_of(l,OUTER)
+		way_of(l,INNER)
+	}
+	ent = -1
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","func_illusionary")) > 0)
+	{
+		pev(ent,pev_netname,name,charsmax(name))
+		if(!ends_with(name,"h9_airlock"))
+			continue
+		hide(ent)
+		if(!vacuum)
+			continue
+		new known = false
+		for(new l = 0;l < g_Locks && !known;l++)
+			if(g_Mark[l] == ent && equal(g_MarkName[l],name))
+				known = true
+		if(known)
+			continue
+		new l = -1
+		for(new k = 0;k < g_Locks && l < 0;k++)
+			if(g_Mark[k] < 0)
+				l = k
+		if(l < 0)
+		{
+			if(g_Locks >= AIR_LOCKS)
+				break
+			l = g_Locks++
+		}
+		box_of_ent(ent,b)
+		new outer[32],inner[32],lname[40]
+		pev(ent,pev_message,text,charsmax(text))
+		parse(text,outer,charsmax(outer),inner,charsmax(inner))
+		g_Mark[l] = ent
+		copy(g_MarkName[l],charsmax(g_MarkName[]),name)
+		copy(g_Name[l],charsmax(g_Name[]),name)
+		g_Box[l] = b
+		copy(g_DoorName[l][OUTER],charsmax(g_DoorName[][]),outer)
+		copy(g_DoorName[l][INNER],charsmax(g_DoorName[][]),inner)
+		g_Cycle[l] = 0.0
+		for(new side = OUTER;side <= INNER;side++)
+		{
+			g_Leaves[l][side] = find_near("func_door",g_DoorName[l][side],b,48.0,g_Leaf[l][side],AIR_LEAVES)
+			formatex(lname,charsmax(lname),"%s_lights",g_DoorName[l][side])
+			g_Lights[l][side] = find_near("env_sprite",lname,b,96.0,g_Light[l][side],AIR_LEAVES)
+			for(new i = 0;i < g_Leaves[l][side];i++)
+				set_pev(g_Leaf[l][side][i],pev_spawnflags,pev(g_Leaf[l][side][i],pev_spawnflags) | 32) // stays where the lock puts it
+			way_of(l,side)
+		}
+		if(!g_Leaves[l][OUTER] || !g_Leaves[l][INNER])
+		{
+			log_amx("[ARP] air: the airlock marked %s has no door ^"%s^" or ^"%s^" near it",name,outer,inner)
+			g_Leaves[l][OUTER] = 0
+			g_Leaves[l][INNER] = 0
+		}
+		// from where its doors stand: one left open is the one the lock has open (the outer one: it is empty)
+		g_Open[l] = -1
+		g_Full[l] = true
+		if(g_Leaves[l][OUTER] && !door_shut(l,OUTER))
+		{
+			g_Open[l] = OUTER
+			g_Full[l] = false
+		}
+		else if(g_Leaves[l][INNER] && !door_shut(l,INNER))
+			g_Open[l] = INNER
+		g_Want[l] = -1
+		g_Step[l] = ST_IDLE
+		lights(l)
+	}
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- the console
 
 public CmdStatus()
 {
 	new map[64]
 	get_mapname(map,charsmax(map))
-	server_print("air: arp_h9_air %d on %s, %d room boxes, %d airlocks (arp_h9_air_cycle %.1f)",get_pcvar_num(p_On),map,g_Rooms,g_Locks,get_pcvar_float(p_Cycle))
+	server_print("air: arp_h9_air %d on %s, %d room boxes, %d marked rooms, %d airlocks (arp_h9_air_cycle %.1f)",get_pcvar_num(p_On),map,g_Rooms,g_MarkRooms,g_Locks,get_pcvar_float(p_Cycle))
 	for(new i = 0;i < g_Rooms;i++)
 		server_print("  room %.0f %.0f %.0f  %.0f %.0f %.0f",g_Room[i][0],g_Room[i][1],g_Room[i][2],g_Room[i][3],g_Room[i][4],g_Room[i][5])
+	for(new m = 0;m < g_MarkRooms;m++)
+		server_print("  marked room %.0f %.0f %.0f  %.0f %.0f %.0f, %d doors seal it, %s",g_MarkBox[m][0],g_MarkBox[m][1],g_MarkBox[m][2],g_MarkBox[m][3],g_MarkBox[m][4],g_MarkBox[m][5],
+			g_Seals[m],sealed(m) ? "sealed: air" : "open: no air")
 	new const steps[][] = {"idle","shutting","pumping","opening"}
 	for(new l = 0;l < g_Locks;l++)
+		if(g_Mark[l] >= 0)
 		server_print("  lock %s: outer ^"%s^" %d leaves, inner ^"%s^" %d leaves, %d+%d lights; %s, %s, open: %s, %s, wants %s",g_Name[l],g_DoorName[l][OUTER],g_Leaves[l][OUTER],g_DoorName[l][INNER],
 			g_Leaves[l][INNER],g_Lights[l][OUTER],g_Lights[l][INNER],g_Leaves[l][OUTER] ? "in use" : "LEFT OUT",steps[g_Step[l]],g_Open[l] == OUTER ? "outer" : g_Open[l] == INNER ? "inner" : "none",
 			g_Full[l] ? "has air" : "empty",g_Want[l] == OUTER ? "outer" : g_Want[l] == INNER ? "inner" : "nothing")
