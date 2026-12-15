@@ -3699,6 +3699,14 @@
        The seconds after it took him away before /stuck works for him again, kept over a reconnect. A try that was called off or found no free place does not count.
    arp_h9_stuck_spots  (the server's console)
        The places of this map, from stuck.ini and the spawn points, and whether each is free now.
+ITS AIR AND AIRLOCKS (docs\ARP_AIR.txt).
+   arp_h9_air  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: the rooms and airlocks of configs\arp\maps\<map>\air.ini (ARP_H9Air). On a vacuum map nobody chokes or uses his suit's air in a room, nor in an airlock that was
+       filled and has its outer door shut. An airlock never has both doors open: walking into a door, or E on it, shuts the other, pumps, and opens it. 0: none of it.
+   arp_h9_air_cycle  (cvar, default 4; configs\arp\arp.cfg)
+       The seconds an airlock pumps; a lock's own "cycle" in air.ini goes before it.
+   arp_h9_air_status  (the server's console)
+       The room boxes and airlocks of this map: each door's leaves and lights, and what the lock does now.
  ITS MECHS (docs\ARP_MECH.txt).
    /mech  (chat), arp_mech  (your console)
        The menu of the mech you pilot (Climb out), or of the standing mech you look at (Climb in, Repair, Pack into your inventory). E on a standing mech opens it too,

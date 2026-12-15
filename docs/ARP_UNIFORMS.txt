@@ -280,9 +280,9 @@ loaded his character, while a kept suit waits to be put on again, in god mode or
 A MECH is as good as a suit: while he is inside a mech he pilots (ARP_H9Mech's H9Mech_Piloting, the test ARP_H9Ships and ARP_H9Gate use) he takes no
 damage, makes no sound and uses no air; out of it the rules above are back at once. A mech has no other seats, so its pilot is the one aboard.
 BOTS DO NOT CHOKE: they cannot buy or wear a suit, and a bot that died every 40 seconds would be no use to anybody.
-A PRESSURISED ROOM is not there yet. The hook for it: the forward ARP_H9_VacuumAir(id) of ARP_Uniforms; a plugin that returns PLUGIN_HANDLED says he
-stands where there is air (a zones.ini box, an airlock, a map entity), and he neither chokes nor uses air there. By default the whole map is airless,
-and with a suit he roams it freely.
+A ROOM WITH AIR: where a map's air.ini says so (docs\ARP_AIR.txt; ARP_H9Air, arp_h9_air) he neither chokes nor uses air, and its airlocks
+cycle between the air and the vacuum. ARP_H9Air answers ARP_Uniforms' forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he
+stands where there is air. Elsewhere the whole map is airless, and with a suit he roams it freely.
 
 THE AIR (arp_h9_oxygen 1). A suit worn on a vacuum map uses its air: a full suit lasts arp_h9_oxygen_minutes (30). At 10 percent the chat warns him once;
 at 0 he chokes as if he wore none, until he fills it. Off vacuum maps the air stays as it is. The OXYGEN TANK (an item, tradeable, sold by the Dock

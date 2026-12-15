@@ -1,0 +1,71 @@
+AIR AND AIRLOCKS
+================
+ARP_H9Air.sma, arp_h9_air. Rooms where there is air on a vacuum map, and airlocks that cycle, on any map that has configs\arp\maps\<map>\air.ini.
+
+  1. For players       2. For mappers: air.ini       3. For SMAK-built maps       4. Settings       5. What to look at in a game
+
+
+1. FOR PLAYERS
+--------------
+ * On a vacuum map (docs\ARP_UNIFORMS.txt, 12) you need a space suit and its air outside. In a room with air you do not: you breathe, and your suit's air is
+   not used. The Cinder Station on adv_space_asteroid is such a room: the hall, the Dock Master's room and the gate's room.
+ * AN AIRLOCK has an outer door, to the vacuum, and an inner door, to the air. Both are never open at once.
+   Walk into a door, or press E on it. The lock shuts the other door, pumps the air out or in (a hiss, a few seconds), and opens the door you asked for.
+   The light over each door says what it does: GREEN it opens at once, RED it needs a cycle first, AMBER the lock is working.
+ * Nobody may stand in a doorway that has to shut: the lock waits and says "Stand clear".
+ * While the lock works for one side it refuses the other side: wait until it is done, then ask again.
+ * In the airlock itself there is air while it was last filled and its outer door is shut.
+
+
+2. FOR MAPPERS: air.ini
+-----------------------
+ configs\arp\maps\<map>\air.ini. Lines that start with ; # or // are notes.
+
+   [room]                           a part of the map that always has air; as many [room] sections as you like
+   box = x0 y0 z0 x1 y1 z1          up to 64 boxes in all. A player's origin (the middle of his body) inside one breathes
+
+   [lock south]                     an airlock, by a name of your own; up to 16
+   box = x0 y0 z0 x1 y1 z1          its inside, from the outer door to a little past the inner one
+   outer = south_outer              the outer door: every func_door whose netname or targetname this is (up to 8 leaves)
+   inner = south_inner              the inner door
+   outer_lights = south_outer_lights    optional: env_sprite entities by the outer door, coloured by the lock
+   inner_lights = south_inner_lights
+   cycle = 4                        optional: the seconds it pumps, in place of arp_h9_air_cycle
+
+ THE DOORS. Give each leaf spawnflags 32 (toggle) and wait -1, and name it by NETNAME. Then, with the plugin off or missing, the doors open when walked into
+ as plain doors, and nobody is shut in. Named by targetname they work as well with the plugin, but stay shut without it.
+ THE LIGHTS: env_sprite (sprites/glow04.spr, rendermode 5) over each door, on both faces.
+ Check it on the server: arp_h9_air_status lists the rooms and the locks, the leaves and lights found, and what each lock does. A lock whose doors are not found is
+ left out, and the log says so.
+
+
+3. FOR SMAK-BUILT MAPS
+----------------------
+ export-map\airlock.mjs makes an airlock: its two doors of two leaves each, the lights, a pump, a pipe and a vent, signs by the doors if the map has them, and its
+ [lock] section; airIni() writes the whole air.ini. The walls round it, with a doorway for each door, are the map's own.
+
+   import { airlock, airIni } from "../airlock.mjs";
+   const lock = airlock({ name: "south", axis: "y", outer: -3256, inner: -3064, across: [-80, 80], floor: 0, height: 128,
+                          chamber: [-128, -3248, 0, 128, -3072, 144], look: { signs: { outer: "~as_vacuum", inner: "~as_air" } } });
+   (lock.brushes into a func_detail, lock.entities among the entities)
+   writeFileSync("air.ini", airIni({ map, rooms: [[x0, y0, z0, x1, y1, z1]], locks: [lock] }));
+
+ export-map\adv_space_asteroid\build.mjs uses it for the station's two locks and writes out\air.ini.
+
+
+4. SETTINGS
+-----------
+ configs\arp\arp.cfg:
+   arp_h9_air          1    the switch (the plugin's own default is 0): 0 no air anywhere on a vacuum map, and the locks' doors are plain doors
+   arp_h9_air_cycle    4    the seconds a lock pumps
+ It runs on adventure maps as well (ARP_Core's list of the plugins kept there).
+
+
+5. WHAT TO LOOK AT IN A GAME
+----------------------------
+ Not yet seen in a game (2026-12-14). On adv_space_asteroid, with a suit and without:
+   * The hall, the Dock Master's room, the gate's room: no choking without a suit, the suit's air stays.
+   * Out by the south lock: inner door at once; then the outer one: the inner shuts, amber, a hiss, the outer opens, choking starts only then.
+   * In again: the outer shuts, it fills, the inner opens; the choking stops once it is filled.
+   * Somebody in the open doorway: "Stand clear", nothing moves until he steps out. A request from the other side while it pumps is refused.
+   * arp_h9_air 0: the doors open when walked into, as before.

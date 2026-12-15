@@ -59,7 +59,7 @@
 // Oxygen Tank item fills it by arp_h9_oxygen_fill percent. The air is kept with the character (the table arp_h9_oxygen, and "oxygen" in the central character's data). The
 // OXYGEN panel (HUDK_OXYGEN_HEAD and _BAR in the second HUD) shows it while a suit is worn, on any map, and on an airless map without one; arp_oxygen or
 // say /oxygen hides it and shows it again. A tank fills the air anywhere.
-// A HOOK for air inside: the forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he stands where there is air (a pressurised room); none does yet.
+// A HOOK for air inside: the forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he stands where there is air (a pressurised room): ARP_H9Air does, by configs\arp\maps\<map>\air.ini.
 
 #pragma dynamic 16384
 

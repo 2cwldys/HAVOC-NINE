@@ -7,9 +7,13 @@ under it a mine of three levels, each with a boss's arena and a lift back up. pl
   node sources.mjs                     the rock pictures out of H9XASH's specialists.wad
   python textures.py; node wad.mjs     the textures, h9asteroid.wad (needs Pillow)
   node sky.mjs                         the sky, out/gfx/env/h9aster*.tga
-  node build.mjs --compile [--draft]   out/adv_space_asteroid.map and .bsp, and out/crystals.json (the places to mine)
+  node build.mjs --compile [--draft]   out/adv_space_asteroid.map and .bsp, out/crystals.json (the places to mine) and
+                                       out/air.ini (the station's air and its two airlocks: ../airlock.mjs, docs/ARP_AIR.txt).
+                                       air.ini goes to configs/arp/maps/adv_space_asteroid/, in H9XASH and in apollo-rp/base.
                  --crystals            draws those crystals as brushes: for pictures only, the game's are the plugin's
   node shots.mjs <set> [name ...]      pictures, out/renders/<set>
+
+Map builds wait for one another: one compile at a time (../heavy.mjs).
 
 THE COMPILER: our own (the sdhlt submodule), with Xash3D's limits; the map is BSP2 and only H9's engine loads it.
   H9_VHLT = the folder with its sdHLCSG_x64.exe and the others. It needs sdhlt-more-planes.patch: the rock's 23,000

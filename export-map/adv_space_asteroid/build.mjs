@@ -3,12 +3,14 @@
 //   node build.mjs [--compile [--draft]] [--crystals]      out/adv_space_asteroid.map, and the .bsp (BSP2: docs/XASH_MAPPING_LIMITATIONS.txt)
 //   node shots.mjs <set>                                   pictures of the compiled map
 // --crystals draws the crystals to mine as brushes, for pictures; in the game they are the plugin's (ARP_H9Mining), placed by out/crystals.json.
+import { heavyLock } from "../heavy.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { M, NAME, OUT, S, SKY, VHLT, WADS } from "./lib.mjs";
 import { B, boulder, clamp, cluster, decline, dice, field, grown, minus, room } from "./kit.mjs";
 import * as P from "./plan.mjs";
 import { SUN } from "./sky.mjs";
+import { airlock, airIni } from "../airlock.mjs";
 const { box, prism, cylinder, arch, pointEntity, brushEntity, light, spotLight, sunLight } = S;
 mkdirSync(OUT, { recursive: true });
 const flags = process.argv.slice(2);
@@ -22,7 +24,7 @@ const IN = { wall: PLATE, floor: PANEL, ceiling: CEIL, roof: DARK }, MINE = { wa
 const WARMTH = [255, 206, 140], COLD = [196, 224, 255], ALERT = [255, 70, 40], GO = [90, 255, 130];
 
 // ---- what is gathered -----------------------------------------------------------------------------------------------------------------
-const world = [], detail = { surface: [], l1: [], l2: [], l3: [], built: [] }, ghost = [], ents = [], glass = [];
+const world = [], detail = { surface: [], l1: [], l2: [], l3: [], built: [] }, ghost = [], AIR = { rooms: [], locks: [] }, ents = [], glass = [];
 const add = (...l) => world.push(...l.flat(9)), prop = (...l) => detail.built.push(...l.flat(9)), ent = (...l) => ents.push(...l.flat(9));
 /** Boxes that belong to rooms and shafts: a field's own walls and fillings leave them free. */
 const OWNED = [];
@@ -98,9 +100,18 @@ const r = dice(7);
   const outS = [-80, s.south[1] - 24, 0, 80, s.south[1] + 8, 128], outN = [-80, s.north[4] - 8, 0, 80, s.north[4] + 24, 128];
   roomAt(s.hall, [doorS, doorN, wayW, wayE, sq], IN);
   roomAt(s.west, [wayW], IN); roomAt(s.east, [wayE], IN);
-  roomAt(s.south, [outS, doorS], MINE); roomAt(s.north, [outN, doorN], MINE);
-  // the air locks: the outer and the inner pair of doors
-  for (const y of [hy0 - 8, hy1 + 8, s.south[1] - 8, s.north[4] + 8]) pairDoor(-80, 80, y - 6, y + 6, 0, 128);
+  roomAt(s.south, [outS, doorS], IN); roomAt(s.north, [outN, doorN], IN);
+  // the airlocks (../airlock.mjs, ARP_H9Air): each door shuts before the other opens, and the station keeps its air
+  for (const [name, chamber, outer, inner] of [["station_south", s.south, s.south[1] - 8, hy0 - 8], ["station_north", s.north, s.north[4] + 8, hy1 + 8]]) {
+    const lock = airlock({ name, axis: "y", outer, inner, across: [-80, 80], floor: 0, height: 128, chamber, look: { signs: { outer: "~as_vacuum", inner: "~as_air" } } });
+    prop(lock.brushes); ent(lock.entities); AIR.locks.push(lock);
+  }
+  AIR.rooms.push(...[s.hall, s.west, s.east, wayW, wayE].map((b) => grown(b, 16)));
+  // the air: ducts along the hall under its roof, grilles low on its walls, and the hum of the plant
+  for (const x of [hx0 + 28, hx1 - 28]) prop(cylinder("y", [x, hh - 40], 14, hy0 + 16, hy1 - 16, PIPE, { sides: 10, snap: 1 }));
+  for (const x of [-300, 300]) for (const [y, way] of [[hy0, 1], [hy1, -1]]) prop(B([x - 36, Math.min(y, y + way * 4), 24, x + 36, Math.max(y, y + way * 4), 60], { sides: t("gratefloor", 0.25), top: DARK, bottom: DARK }));
+  for (const [x, y] of [[-972, -2470], [972, -2780]]) prop(B([x - 4, y - 30, 150, x + 4, y + 30, 180], { sides: t("gratefloor", 0.25), top: DARK, bottom: DARK }));
+  ent(pointEntity("ambient_generic", [0, my, 200], { message: "ambience/labdrone2.wav", health: 2, spawnflags: 4, pitch: 100 }));
   // the eye in the roof and its glass dome: the sky over the hall
   for (let k = 0; k < 4; k++) {
     const east = k === 0 || k === 3, north = k < 2;
@@ -137,7 +148,7 @@ const r = dice(7);
     for (const y of [my - 180, my + 180]) ceilingLamp((s.east[0] + s.east[3]) / 2, y, s.east[5]);
   }
   for (const a of [s.south, s.north]) ceilingLamp(0, (a[1] + a[4]) / 2, a[5], 64, 24, 200, WARMTH);
-  sign("~as_station", [0, s.south[1] - 20, 162], "s", 224, 56); sign("~as_mine", [0, s.north[4] + 20, 162], "n", 224, 56);
+  sign("~as_station", [0, s.south[1] - 20, 160], "s", 224, 56); sign("~as_mine", [0, s.north[4] + 20, 160], "n", 224, 56);
   sign("~as_bays", [0, hy0 + 4, 138], "n", 176, 44); sign("~as_mine", [0, hy1 - 4, 138], "s", 176, 44);
   lamp([0, s.south[1] - 70, 130], COLD, 260); lamp([0, s.north[4] + 70, 130], WARMTH, 260);
   // tanks and an aerial beside it
@@ -357,6 +368,7 @@ const spots = [];
     put(L.id, kind, x, y, c.f); n++;
   }
   writeFileSync(join(OUT, "crystals.json"), JSON.stringify(spots, null, 1));
+  writeFileSync(join(OUT, "air.ini"), airIni({ map: NAME, rooms: AIR.rooms, locks: AIR.locks, made: "export-map/adv_space_asteroid/build.mjs" }));
   for (const s of spots) lamp([s.at[0], s.at[1], s.at[2] + 46], TINT[s.kind], s.zone === "surface" ? 70 : 110);
   if (flags.includes("--crystals")) for (const s of spots) ghost.push(...cluster(s.at, 46, q, { name: `~as_${s.kind}`, scale: 0.4, align: "auto" }));
 }
@@ -381,6 +393,7 @@ for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}
 for (const w of (plan.warnings ?? []).slice(0, 8)) console.log(`  plan warn  ${w}`);
 if (flags.includes("--compile")) {
   const draft = flags.includes("--draft"), hour = 3600000;
+  heavyLock("adv_space_asteroid compile");                  // one heavy job at a time (../heavy.mjs)
   const res = M.compileMap(file, {
     wads: WADS, wadinclude: ["h9asteroid", "h9port", "paradise_missing"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
     args: { hlrad: draft ? [] : ["-chop", "128", "-texchop", "64", "-bounce", "4"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),

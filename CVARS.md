@@ -1149,6 +1149,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_uniforms_only` | `0` | 1 live, within a second |
 | `arp_h9_wears` | (empty) | whose model is kept from here, for msscript |
 
+#### ARP_H9Air
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Air.sma`. Config: `arp.cfg`, and the rooms and airlocks in `maps/<map>/air.ini` (docs\ARP_AIR.txt). 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_air` | `0` | 1: rooms with air and airlocks that cycle, where a map has an air.ini. arp.cfg ships 1. 0: no air anywhere on a vacuum map, and the locks' doors are plain doors. |
+| `arp_h9_air_cycle` | `4` | the seconds a lock pumps, where its air.ini gives no cycle |
+
 #### ARP_H9Anim
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Anim.sma`. Config: `arp.cfg`. 1 cvars.
