@@ -42,7 +42,7 @@ describe("the central maps: which servers may use the central database", () => {
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.on, true);
     assert.deepEqual(r.json.roleplay.map((m) => m.map), [HIVE, BYZ, "h9_tsrp_space"]);
-    assert.deepEqual(r.json.adventure.map((m) => m.map), ["adv_mars"]);
+    assert.deepEqual(r.json.adventure.map((m) => m.map), ["adv_mars", "adv_space_asteroid"]);
   });
 
   test("a listed map works, with a call that names it and with a plugin that does not", async () => {

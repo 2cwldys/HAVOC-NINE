@@ -1381,4 +1381,12 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 43,
+    description: "arp: adv_space_asteroid on the maps the central database is open on (arpmaps.js)",
+    up(db) {
+      // the mining asteroid: an adventure with a landing deck, where characters bring crystals home from. An admin who took it off keeps it off
+      db.prepare("INSERT OR IGNORE INTO arp_maps (map, at) VALUES (?, ?)").run("adv_space_asteroid", Math.floor(Date.now() / 1000));
+    },
+  },
 ];

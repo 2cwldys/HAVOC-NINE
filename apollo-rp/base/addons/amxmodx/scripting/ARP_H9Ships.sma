@@ -7036,7 +7036,8 @@ public H9Ships_Found(id,what,num,code,const member[],const name[])
 // The terminal in a ship's cockpit (its marker ship_terminal) flies it: to a port, to open space, or to an adventure. A trip takes fuel and, for now, stands on a map change:
 // everybody on this server comes along, so it is for a player's own game (arp_h9_ships_travel 1) or for a server that wants it (2).
 //
-// WHERE TO: every map of the maps folder that has bays (info_h9_dock) and takes ships (maps\<map>_subbsp.txt) is a port, and every adventure map (adv_) is a place to go.
+// WHERE TO: every map of the maps folder that has bays (info_h9_dock) and takes ships (maps\<map>_subbsp.txt) is a port, an adventure map (adv_) among them, and every
+// other adventure map is a place to go.
 // Nothing is listed by hand. Open space is h9_tsrp_space: one bay with the key "space", in which one ship at a time is placed. The others that are in space are only in the books.
 //
 // HOW: after a countdown the books are written (the ship is docked at the bay it flies to, its fuel is used), and only when they are written does the map change. The places of
@@ -7117,6 +7118,13 @@ public TripScan()
 			// a test map is no adventure to fly to
 			if(containi(file,"test") != -1)
 				continue
+			// an adventure with bays that takes ships (adv_space_asteroid's landing deck) is a port: a ship flies there and lands, and the
+			// adventure begins on foot from its bay
+			if(dest_kinds(d) && dest_bays(d))
+			{
+				ArrayPushArray(g_Dests,d)
+				continue
+			}
 			d[D_ADV] = 1
 			ArrayPushArray(g_Dests,d)
 		}
