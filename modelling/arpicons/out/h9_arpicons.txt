@@ -97,68 +97,70 @@ Laser Rifle|93
 Red Laser MG42|94
 Smart Pistol|95
 Smart SMG|96
-Cuffs|97
-MSR Uniform|98
-Insurgent Uniform|99
-Smuggler's MSR Uniform|100
-Smuggler's Insurgent Uniform|101
-Ship Deed|102
-Ship Fuel|103
-Ship Scrap|104
-Scrap Metal|105
-Waste Oil|106
-Repair Kit|107
-Smuggler's Transponder|108
-Empty Can|109
-Broken Bottle|110
-Old Newspaper|111
-Dirty Rag|112
-Rotten Food|113
-Dead Battery|114
-Writ of Cassus Belli|115
-Combat Shielding (Yellow)|116
-Combat Shielding (Green)|117
-Combat Shielding (Blue)|118
-Cloaking Device|119
-Water Bottle|120
-7.62x25mm Ammo|121
-Plasma Cells Ammo|122
-Red Energy Cells Ammo|123
-Electronic Lockpick|124
-Cloning Insurance|125
-Space Suit|126
-Oxygen Tank|127
-Crafting Bench|128
-Steel Plate|129
-Clean Cloth|130
-Weapon Grip|131
-Spring Set|132
-Gun Barrel|133
-Rifled Barrel|134
-Gun Action|135
-Fitted Action|136
-Gun Bench|137
-Medical Bench|138
-Antiseptic|139
-Beretta 92F|140
-Bypass Tool|141
-Can of Beer|142
-Canteen of Rotgut|143
-Combat Machete|144
-Field Medkit|145
-Heavy Ammo|146
-Light Plate Carrier|147
-Mech Rocket|148
-Primary Ammo|149
-Ration Bar|150
-Shock Baton|151
-Special Ammo|152
-Stim Injector|153
-Thermal Shield Cell|154
-Trauma Kit|155
-Mech|156
-Mech (Republic)|157
-Mech (Insurrection)|158
+Mining Laser|97
+Cuffs|98
+MSR Uniform|99
+Insurgent Uniform|100
+Smuggler's MSR Uniform|101
+Smuggler's Insurgent Uniform|102
+Ship Deed|103
+Ship Fuel|104
+Ship Scrap|105
+Scrap Metal|106
+Waste Oil|107
+Repair Kit|108
+Smuggler's Transponder|109
+Empty Can|110
+Broken Bottle|111
+Old Newspaper|112
+Dirty Rag|113
+Rotten Food|114
+Dead Battery|115
+Writ of Cassus Belli|116
+Combat Shielding (Yellow)|117
+Combat Shielding (Green)|118
+Combat Shielding (Blue)|119
+Cloaking Device|120
+Water Bottle|121
+7.62x25mm Ammo|122
+Plasma Cells Ammo|123
+Red Energy Cells Ammo|124
+Electronic Lockpick|125
+Cloning Insurance|126
+Space Suit|127
+Oxygen Tank|128
+Crafting Bench|129
+Steel Plate|130
+Clean Cloth|131
+Weapon Grip|132
+Spring Set|133
+Gun Barrel|134
+Rifled Barrel|135
+Gun Action|136
+Fitted Action|137
+Gun Bench|138
+Medical Bench|139
+Antiseptic|140
+Mining Cells Ammo|141
+Beretta 92F|142
+Bypass Tool|143
+Can of Beer|144
+Canteen of Rotgut|145
+Combat Machete|146
+Field Medkit|147
+Heavy Ammo|148
+Light Plate Carrier|149
+Mech Rocket|150
+Primary Ammo|151
+Ration Bar|152
+Shock Baton|153
+Special Ammo|154
+Stim Injector|155
+Thermal Shield Cell|156
+Trauma Kit|157
+Mech|158
+Mech (Republic)|159
+Mech (Insurrection)|160
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -175,13 +177,16 @@ SmartPistol|95
 SMART SMG|96
 Smart smg|96
 SmartSMG|96
+MINING LASER|97
+Mining laser|97
+MiningLaser|97
 vz. 61 Skorpion|30
 AK47|18
 Barrett M82|1
 M60E3|29
 MP5SD|13
 UMP45|16
-Ship Deed *|102
-Combat Shielding (Yellow) *|116
-Combat Shielding (Green) *|117
-Combat Shielding (Blue) *|118
+Ship Deed *|103
+Combat Shielding (Yellow) *|117
+Combat Shielding (Green) *|118
+Combat Shielding (Blue) *|119

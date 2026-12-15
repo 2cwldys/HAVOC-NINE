@@ -90,6 +90,13 @@ H9's changes
                              (the first custom weapon id is 46 now: rank data kept by slot moves); a shot of 39 to
                              44 counts for its own weapon.
      plugins\include\tsconst.inc   TSW_SMARTPISTOL = 43, TSW_SMARTSMG = 44, TSMAX_WEAPONS 51
+12. TSX knows the mining laser (45) of H9's reTS (2026-12-14), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has it at 45, the ammo tables caliber 17 (mining cells, its own) and no
+                             unit slots; kung fu's own stats slot moves from 45 to 46, TSMAX_WEAPONS is 47 + the
+                             custom weapons (the first custom weapon id is 47 now: rank data kept by slot moves);
+                             ts_giveweapon takes 45.
+     plugins\include\tsconst.inc   TSW_MININGLASER = 45, TSMAX_WEAPONS 52
 
 TSX and reTS
 ------------

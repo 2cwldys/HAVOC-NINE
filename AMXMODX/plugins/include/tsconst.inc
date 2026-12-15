@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 51	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-44 + kung fu stats (45) + 5 custom weapon slots (46-50)
+#define TSMAX_WEAPONS 52	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-45 + kung fu stats (46) + 5 custom weapon slots (47-51)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -107,6 +107,7 @@ enum {
   TSW_MG42,      // 42: the red laser MG42 of H9's reTS (not in TS 3.0)
   TSW_SMARTPISTOL,// 43: the smart pistol of H9's reTS (not in TS 3.0, not in the buy menu)
   TSW_SMARTSMG,  // 44: the smart SMG of H9's reTS (not in TS 3.0, not in the buy menu)
+  TSW_MININGLASER,// 45: the mining laser of H9's reTS, a tool (not in TS 3.0, not in the buy menu)
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -155,6 +156,7 @@ valid tsweaponid in TS_GiveWeapon
 42: "Red Laser MG42" (H9's reTS only)
 43: "Smart Pistol" (H9's reTS only)
 44: "Smart SMG" (H9's reTS only)
+45: "Mining Laser" (H9's reTS only)
 
 valid pwuptype in TS_GivePwUp
 

@@ -1308,6 +1308,8 @@ LATER = {
     "Gun Bench": gun_bench,
     "Medical Bench": medical_bench,
     "Antiseptic": antiseptic,
+    # The Mining Laser's cells (ARP_TS: caliber 17)
+    "Mining Cells Ammo": lambda p: cell_ammo(p, "MINING", (255, 132, 36), (255, 226, 170)),
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

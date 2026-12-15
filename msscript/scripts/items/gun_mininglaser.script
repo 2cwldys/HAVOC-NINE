@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: the Mining Laser, held as H9's own weapon 45 (the M60's row; docs/ARP_MINING.txt): what Apollo RP's item of
+// that weapon becomes when it is used (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant
+// is. A tool for mining: its beam breaks crystals and barely hurts a monster (3 a hit). No ROLL_EXOTIC: a Singular copy has no first perk of its own
+const TS_WEAPON 45
+const GUN_CLASS energy
+const GUN_ELEMENT fire
+const GUN_AMMO ammo_special
+const MODEL_WORLD h9/w_mininglaser.mdl
+
+{ game_spawn
+   name a|Mining Laser
+   desc A worn industrial cutter. Its red beam breaks crystals; it barely scratches anything alive.
+}

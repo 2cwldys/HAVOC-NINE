@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2827264 bytes
-SHA256        : 567FF0A77D5132F7CEB9E8AF4F28EAF0E3B3B28268753E599BB4D05E06AA3838
+Size          : 2538496 bytes (the build of 2026-12-14, item 55)
+SHA256        : 78B2753330D456D7EC7843D9D5CF5690C482F1ABAA69E427B0F3D7724B912C4D
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -533,3 +533,12 @@ History
     shared out over its parts; a part rises by one level at most. The player's event log says it. Not seen in a game.
 
     msscript_mm.dll MD5 : b9bf3865f9a16ba0a2007c46271df84b
+
+55. The mining laser, weapon 45 of H9's reTS (2026-12-14; docs\ARP_MINING.txt; with mp.dll change 67)
+
+    plugin\equip.cpp: TSW_MININGLASER 45, TSW_COUNT 46; caliber 17, its gear item gun_mininglaser and its view model h9/v_mininglaser.
+    plugin\ammo.cpp: its row (Mining Laser, caliber 17, 100 a clip), AMMO_TSW_MAX 46, calibers to 17. scripts\items\gun_mininglaser.script
+    (new; tools\package.mjs packs it): energy, fire, the special ammunition, its world model. Tables only: no test covers them. Not seen in a
+    game.
+
+    msscript_mm.dll MD5 : 4972005a7e6282576e8f22862f2e87fa

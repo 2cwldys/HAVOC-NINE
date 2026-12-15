@@ -17,7 +17,7 @@ const DIR = process.argv[2] ?? join(AMXX, "configs/arp");
 const read = (p) => readFileSync(p, "latin1").replace(/\r/g, "");
 const EASE = 10, GUN_PARTS = 4, GUN_STAGES = 3, GUN_JUNK = 60, GUN_SKILL = 6, REBUILD_PARTS = 2;
 // what the gun shop takes the adventure's guns for (ARP_TS H9_WeaponOfItem)
-const GUNS = { gun_sawedoff: "sawed-off shotgun", gun_beretta: "akimbo beretta 92fs", gun_ak47: "kalashnikova ak-47", gun_m3: "benelli m3", gun_m60: "u.s. ordnance m60e3", gun_laserrifle: "laser rifle", blade_combatknife: "combat knife" };
+const GUNS = { gun_sawedoff: "sawed-off shotgun", gun_beretta: "akimbo beretta 92fs", gun_ak47: "kalashnikova ak-47", gun_m3: "benelli m3", gun_m60: "u.s. ordnance m60e3", gun_laserrifle: "laser rifle", gun_mininglaser: "mining laser", blade_combatknife: "combat knife" };
 const BEST_WORTH = 2.2, WORST_WORTH = 0.75 * 0.2; // msscript's salecalc.h: a Singular gun as new, a Worn one that is broken
 const bad = [];
 const note = [];

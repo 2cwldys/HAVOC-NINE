@@ -121,7 +121,8 @@ static int PlasmaStyleIndex(int style)
 }
 int TSPlasma_StyleOf(int caliber)
 {
-	return caliber == TS_CALIBER_PLASMA ? 0 : caliber == TS_CALIBER_REDCELL ? 1 : -1;
+	// the mining laser's cells (17) are drawn as the MG42's red (style 1)
+	return caliber == TS_CALIBER_PLASMA ? 0 : (caliber == TS_CALIBER_REDCELL || caliber == TS_CALIBER_MINING) ? 1 : -1;
 }
 const char* TSPlasma_MuzzleSprite(int style)
 {

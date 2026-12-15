@@ -1,0 +1,33 @@
+ARP MINING -- the mining laser, its cells, and the crystals it breaks
+====================================================================
+
+STATUS: THE LASER IS BUILT (2026-12-14), NOT SEEN IN A GAME YET. The crystals, their prices and the asteroid map (adv_space_asteroid) come next; this file
+grows with them. docs\ARP_H9_ADDITIONS.txt lists everything else H9 added to Apollo RP.
+
+1. THE MINING LASER
+-------------------
+A worn, riveted industrial cutter, red, held as the M60 is: weapon 45 of H9's reTS (TSW_MININGLASER), with a clip of 100 Mining Cells, a shot each 0.1
+seconds, and the red laser MG42's red bolts, glow and sound. It is a tool for mining, not a weapon: a shot does 3 to a body, so it barely scratches a
+player or a monster (docs\WEAPON_DAMAGES.txt). It breaks crystals; nothing else does.
+
+  The game        reTS dlls\ts_weapon_info.cpp (its row, after the smart SMG; caliber 17, "Mining Cell", its own); the server's read-only cvar
+                  h9_mininglaser 1 says the library has it. Behind h9_customweapons like every weapon H9 adds. reTS\reference\DEVIATIONS.md.
+  Never bought    It is in no buy menu of the game and no match mode class: the client's buy menu leaves it out, and the buy command refuses it
+                  (TS_IsNotForSale). A typed "tkw 45_0" buys nothing.
+  Apollo RP       the item "Mining Laser" (ARP_TS: "Tool; Non-Restricted; Mining Cells"), using it gives the gun; the item "Mining Cells Ammo"
+                  fills the laser in hand (400 rounds at most). Dropped, it lies as models\h9\w_mininglaser.mdl (ARP_H9Guns).
+  The adventure   msscript's gear gun_mininglaser (energy, fire): what an adventure drops and a bench makes.
+  Models          export-weapons\mininglaser (README.txt): v_, p_, w_ on the M60's, the team hands, the HUD and weapon bar picture
+                  (sprites\weapons\mininglaser.spr), the inventory pictures (modelling\arpicons).
+
+2. WHERE IT COMES FROM
+----------------------
+  The Dock Master of a spaceport whose does line has "mining" (configs\arp\maps\<map>\ports.ini; the hive's has it): Buy, "Mining laser $15000"
+  (arp_h9_ships_laser_price) and "Mining cells $250 a pack" (arp_h9_ships_cells_price), one or five packs. docs\ARP_SHIPS.txt.
+  The Crafting Bench: [Mining Laser] in configs\arp\crafting_craft.ini, of a barrel, an action, a Spring Set, metal and six Dead Batteries; skill 7,
+  70 percent, $400. docs\ARP_CRAFTING.txt.
+
+3. THE CRYSTALS (next)
+----------------------
+Six kinds, white to violet, sold at the Black Markets of the roleplay maps. Mining one takes time: a few seconds of steady beam for the commonest, about
+half a minute for the rarest, with cracks that grow and progress that waits a while when the beam lets go.

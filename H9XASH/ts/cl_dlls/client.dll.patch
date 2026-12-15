@@ -31,8 +31,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 is target client alone, cmake 4.5.1, Visual Studio Build Tools 2022 (item 142)
                 the build of 2026-12-14 01:23 is target client alone (item 143)
                 the build of 2026-12-14 02:32 is target client alone (item 144)
-Size          : 2657792 bytes
-SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
+                the build of 2026-12-14 21:17 is both targets, cmake -G "Visual Studio 17 2022" -A Win32 (item 146)
+Size          : 2679808 bytes
+SHA256        : 2DCE2417759132D469277EEE507723B3288AE60EB5DD1FF559567DC0A5D42909
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2205,3 +2206,14 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    cl_dll/ms/objpanel_calc.h: the window of the keys names the roleplay menu on adventure maps too. Tests: objpanel_test. Seen in a game: solid panels, and the list by the menu.
 
     client.dll MD5 : 8fbfd06d0696ae178d93d875a50c84ce
+
+146. The mining laser, weapon 45, and its cells, caliber 17 (2026-12-14; docs\ARP_MINING.txt; with mp.dll change 67)
+   The weapon table is shared with the game library (dlls/ts_weapon_info.cpp). cl_dll/ev_ts.cpp: its fire sound, the red laser MG42's,
+   and no silenced one. cl_dll/ts_bullets.cpp, .h: a round of caliber 17 is drawn in the MG42's red plasma style. cl_dll/ts_buymenu.cpp,
+   .h: the caliber of each weapon and the ammo row of caliber 17 (the arrays 18 calibers and 46 weapons), but no row of the laser in
+   s_weapons or s_roster: it is in no buy menu. cl_dll/ts_weaponbar.cpp: column 4, row 15, sprites\weapons\mininglaser.spr.
+   cl_dll/h9_ownweapons.cpp: h9/v_mininglaser.mdl (834920 bytes) is one of H9's own weapon models. sprites\h9_arpicons.spr has the
+   pictures of the Mining Laser and the Mining Cells Ammo. Tests: tools\weapon_tables_check.py PASS; check_arpicons.py 0 problems.
+   Not seen in a game yet.
+
+    client.dll MD5 : 66672189854cca8e8654d9042aaf63ae

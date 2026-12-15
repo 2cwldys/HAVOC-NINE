@@ -84,6 +84,7 @@
 #define DOES_DOCK 2
 #define DOES_FUEL 4
 #define DOES_SUIT 8          // space suits and oxygen tanks (ARP_Uniforms' items)
+#define DOES_MINING 16       // the Mining Laser and its Mining Cells (ARP_TS' items)
 
 enum
 {
@@ -110,6 +111,8 @@ new p_Announce
 new p_Near
 new p_FuelPrice
 new p_FuelUnit
+new p_LaserPrice
+new p_CellPrice
 new p_Travel
 new p_TripFuel
 new p_SpaceFuel
@@ -441,7 +444,6 @@ enum
 	A_DEED,
 	A_DEED_YES,
 	A_SCUTTLE,
-	A_FUEL_SHOP,
 	A_FUEL,
 	A_TANK,
 	A_BOX,
@@ -482,9 +484,19 @@ enum
 	A_OVER_DOWN,
 	A_OVER_DOWN_YES,
 	A_FAR_STASH,
-	A_SUIT_SHOP,
 	A_SUIT_BUY,
-	A_PAD
+	A_PAD,
+	A_BUYS,
+	A_QTY,
+	A_GEAR
+}
+
+// what menu_qty asks how many of
+enum
+{
+	Q_FUEL = 1,
+	Q_TANK,
+	Q_CELLS
 }
 
 enum
@@ -621,6 +633,8 @@ public ARP_Init()
 	p_Near = register_cvar("arp_h9_ships_near","3000")
 	p_FuelPrice = register_cvar("arp_h9_ships_fuel_price","250")
 	p_FuelUnit = register_cvar("arp_h9_ships_fuel_unit","10")
+	p_LaserPrice = register_cvar("arp_h9_ships_laser_price","15000")
+	p_CellPrice = register_cvar("arp_h9_ships_cells_price","250")
 	p_Travel = register_cvar("arp_h9_ships_travel","1")
 	p_TripFuel = register_cvar("arp_h9_ships_trip_fuel","20")
 	// the fuel of a trip to open space alone (no course on from there), as landing from orbit takes none; -1: what any trip takes
@@ -1561,6 +1575,8 @@ ports_load()
 				g_PDoes[p] |= DOES_FUEL
 			if(in_list(value,"suit"))
 				g_PDoes[p] |= DOES_SUIT
+			if(in_list(value,"mining"))
+				g_PDoes[p] |= DOES_MINING
 		}
 		else if(equali(key,"kinds"))
 			copy(g_PKinds[p],charsmax(g_PKinds[]),value)
@@ -2481,10 +2497,11 @@ menu_act(id,act,arg)
 		case A_DEED: menu_deed(id)
 		case A_DEED_YES: do_deed(id)
 		case A_SCUTTLE: do_scuttle_ask(id)
-		case A_FUEL_SHOP: menu_fuel(id)
 		case A_FUEL: do_fuel(id,arg)
-		case A_SUIT_SHOP: menu_suit(id)
 		case A_SUIT_BUY: do_suit(id,arg)
+		case A_BUYS: menu_buys(id)
+		case A_QTY: menu_qty(id,arg)
+		case A_GEAR: do_gear(id,arg)
 		case A_TANK: do_tank(id,arg)
 		case A_BOX: menu_box(id)
 		case A_BOX_TAKE: list_open(id,L_TAKE)
@@ -2605,7 +2622,7 @@ public _Port(id,ent)
 menu_port(id)
 {
 	new p = g_MPort[id]
-	if(!at_port(id,DOES_SELL | DOES_DOCK | DOES_FUEL | DOES_SUIT))
+	if(!at_port(id,DOES_SELL | DOES_DOCK | DOES_FUEL | DOES_SUIT | DOES_MINING))
 		return
 
 	menu_begin(id,g_PName[p])
@@ -2618,14 +2635,10 @@ menu_port(id)
 		menu_line("Free bays: %d",free)
 	}
 	menu_gap()
-	if(g_PDoes[p] & DOES_SELL)
-		menu_row(id,A_SHOP,0,"Buy a ship")
+	if(port_buys(p))
+		menu_row(id,A_BUYS,0,"Buy")
 	if(g_PDoes[p] & DOES_DOCK)
 		menu_row(id,A_SHIPS,0,"My ships")
-	if(g_PDoes[p] & DOES_FUEL)
-		menu_row(id,A_FUEL_SHOP,0,"Buy ship fuel")
-	if((g_PDoes[p] & DOES_SUIT) && suit_item(0))
-		menu_row(id,A_SUIT_SHOP,0,"Buy a space suit or oxygen")
 	if((g_PDoes[p] & DOES_DOCK) && law_on())
 	{
 		if(g_Trans && ARP_GetUserItemNum(id,g_Trans) > 0)
@@ -2898,7 +2911,8 @@ list_page(id)
 		menu_row(id,A_NEXT,0,"More")
 	switch(type)
 	{
-		case L_KINDS,L_SHIPS,L_FIT,L_INSPECT: menu_row(id,A_PORT,0,"Back")
+		case L_KINDS: menu_row(id,A_BUYS,0,"Back")
+		case L_SHIPS,L_FIT,L_INSPECT: menu_row(id,A_PORT,0,"Back")
 		case L_TO:
 		{
 			if(!is_owner(id,sh) && g_LPage[id] == 0)
@@ -4768,21 +4782,6 @@ do_tank(id,count)
 	menu_tank(id)
 }
 
-menu_fuel(id)
-{
-	if(!at_port(id,DOES_FUEL))
-		return
-
-	new price = max(0,get_pcvar_num(p_FuelPrice))
-	menu_begin(id,"Ship fuel")
-	menu_line("A canister holds %d and costs $%d.",max(1,get_pcvar_num(p_FuelUnit)),price)
-	menu_gap()
-	for(new c;c < sizeof(g_FuelCounts);c++)
-		menu_row(id,A_FUEL,g_FuelCounts[c],"%d canister%s  $%d",g_FuelCounts[c],g_FuelCounts[c] == 1 ? "" : "s",g_FuelCounts[c] * price)
-	menu_row(id,A_PORT,0,"Back")
-	menu_show(id,"arpship.fuel","Ship fuel")
-}
-
 do_fuel(id,count)
 {
 	if(!at_port(id,DOES_FUEL) || count < 1)
@@ -4810,7 +4809,7 @@ do_fuel(id,count)
 	central_soon(id)
 
 	say(id,"You bought %d canister%s of ship fuel for $%d.",count,count == 1 ? "" : "s",count * price)
-	menu_fuel(id)
+	menu_qty(id,Q_FUEL)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- space suits and oxygen
@@ -4833,25 +4832,6 @@ suit_item(which)
 
 suit_price(which)
 	return clamp(get_cvar_num(which ? "arp_h9_oxygen_tank_price" : "arp_h9_spacesuit_price"),0,1000000)
-
-menu_suit(id)
-{
-	if(!at_port(id,DOES_SUIT) || !suit_item(0))
-		return
-
-	new tank = suit_item(1),price = suit_price(1)
-	menu_begin(id,"Space suits")
-	menu_line("A space suit keeps you alive where there is no air.")
-	if(tank)
-		menu_line("Its air runs out: an oxygen tank fills it again.")
-	menu_gap()
-	menu_row(id,A_SUIT_BUY,0,"Space Suit  $%d",suit_price(0))
-	if(tank)
-		for(new c;c < sizeof(g_TankCounts);c++)
-			menu_row(id,A_SUIT_BUY,g_TankCounts[c],"%d oxygen tank%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
-	menu_row(id,A_PORT,0,"Back")
-	menu_show(id,"arpship.suit","Space suits")
-}
 
 // count 0: a space suit; else that many oxygen tanks
 do_suit(id,count)
@@ -4886,7 +4866,155 @@ do_suit(id,count)
 		say(id,"You bought %d oxygen tank%s for $%d. Use one from your items to fill your suit's air.",n,n == 1 ? "" : "s",cost)
 	else
 		say(id,"You bought a space suit for $%d. Use it from your items to put it on.",cost)
-	menu_suit(id)
+	if(count)
+		menu_qty(id,Q_TANK)
+	else
+		menu_buys(id)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- mining gear
+//
+// A port with "mining" in its does line sells ARP_TS' Mining Laser (weapon 45, only where the game DLL has it: the cvar h9_mininglaser) and its Mining Cells,
+// for arp_h9_ships_laser_price and arp_h9_ships_cells_price a pack (docs\ARP_MINING.txt).
+
+// the item: 0 the Mining Laser, 1 a pack of Mining Cells; 0 when the game or ARP_TS has none
+gear_item(which)
+{
+	if(!cvar_exists("h9_mininglaser") || get_cvar_num("h9_mininglaser") < 1)
+		return 0
+
+	return item_find(which ? "Mining Cells Ammo" : "Mining Laser")
+}
+
+gear_price(which)
+	return clamp(get_pcvar_num(which ? p_CellPrice : p_LaserPrice),0,1000000)
+
+// count 0: the Mining Laser; else that many packs of Mining Cells
+do_gear(id,count)
+{
+	if(!at_port(id,DOES_MINING) || count < 0 || count > 5)
+		return
+
+	new item = gear_item(count ? 1 : 0),n = count ? count : 1,cost = n * gear_price(count ? 1 : 0),bank,wallet
+	if(!item)
+		return
+	if(!can_pay(id,cost,bank,wallet))
+	{
+		say(id,"That costs $%d. You do not have the money.",cost)
+		return
+	}
+	if(ARP_InvRoom(id,item,n) < n)
+	{
+		say(id,"Your inventory has no room for %s.",count ? "them" : "a mining laser")
+		return
+	}
+
+	new have = ARP_GetUserItemNum(id,item)
+	st_begin()
+	st_item(id,item,have + n)
+	st_money(id,bank,wallet)
+	st_commit()
+	set_money(id,bank,wallet)
+	ARP_SetUserItemNum(id,item,have + n)
+	central_soon(id)
+
+	if(count)
+		say(id,"You bought %d pack%s of mining cells for $%d.",n,n == 1 ? "" : "s",cost)
+	else
+		say(id,"You bought a mining laser for $%d. Use it from your items to hold it.",cost)
+	if(count)
+		menu_qty(id,Q_CELLS)
+	else
+		menu_buys(id)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the Buy page
+//
+// Everything a Dock Master sells on one short page, a row an item and its price; how many is asked after the pick.
+
+#define BUYS_ANY (DOES_SELL | DOES_FUEL | DOES_SUIT | DOES_MINING)
+
+bool:port_buys(p)
+{
+	new d = g_PDoes[p]
+	return (d & (DOES_SELL | DOES_FUEL)) || ((d & DOES_SUIT) && suit_item(0)) || ((d & DOES_MINING) && (gear_item(0) || gear_item(1)))
+}
+
+menu_buys(id)
+{
+	if(!at_port(id,BUYS_ANY))
+		return
+
+	new p = g_MPort[id],d = g_PDoes[p]
+	menu_begin(id,"Buy")
+	menu_gap()
+	if(d & DOES_SELL)
+		menu_row(id,A_SHOP,0,"Ships")
+	if(d & DOES_FUEL)
+		menu_row(id,A_QTY,Q_FUEL,"Ship fuel  $%d a canister",max(0,get_pcvar_num(p_FuelPrice)))
+	if((d & DOES_SUIT) && suit_item(0))
+	{
+		menu_row(id,A_SUIT_BUY,0,"Space suit  $%d",suit_price(0))
+		if(suit_item(1))
+			menu_row(id,A_QTY,Q_TANK,"Oxygen tank  $%d",suit_price(1))
+	}
+	if(d & DOES_MINING)
+	{
+		if(gear_item(0))
+			menu_row(id,A_GEAR,0,"Mining laser  $%d",gear_price(0))
+		if(gear_item(1))
+			menu_row(id,A_QTY,Q_CELLS,"Mining cells  $%d a pack",gear_price(1))
+	}
+	menu_gap()
+	menu_row(id,A_PORT,0,"Back")
+	menu_show(id,"arpship.buy","Buy")
+}
+
+// how many of a row of the Buy page
+menu_qty(id,what)
+{
+	switch(what)
+	{
+		case Q_FUEL:
+		{
+			if(!at_port(id,DOES_FUEL))
+				return
+
+			new price = max(0,get_pcvar_num(p_FuelPrice))
+			menu_begin(id,"Ship fuel")
+			menu_line("A canister holds %d and costs $%d.",max(1,get_pcvar_num(p_FuelUnit)),price)
+			menu_gap()
+			for(new c;c < sizeof(g_FuelCounts);c++)
+				menu_row(id,A_FUEL,g_FuelCounts[c],"%d canister%s  $%d",g_FuelCounts[c],g_FuelCounts[c] == 1 ? "" : "s",g_FuelCounts[c] * price)
+		}
+		case Q_TANK:
+		{
+			if(!at_port(id,DOES_SUIT) || !suit_item(1))
+				return
+
+			new price = suit_price(1)
+			menu_begin(id,"Oxygen")
+			menu_line("An oxygen tank fills a space suit's air again.")
+			menu_gap()
+			for(new c;c < sizeof(g_TankCounts);c++)
+				menu_row(id,A_SUIT_BUY,g_TankCounts[c],"%d oxygen tank%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
+		}
+		case Q_CELLS:
+		{
+			if(!at_port(id,DOES_MINING) || !gear_item(1))
+				return
+
+			new price = gear_price(1)
+			menu_begin(id,"Mining cells")
+			menu_line("Cells for the Mining Laser, $%d a pack.",price)
+			menu_gap()
+			for(new c;c < sizeof(g_TankCounts);c++)
+				menu_row(id,A_GEAR,g_TankCounts[c],"%d pack%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
+		}
+		default: return
+	}
+	menu_row(id,A_BUYS,0,"Back")
+	menu_show(id,"arpship.qty","Buy")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- smugglers and the police

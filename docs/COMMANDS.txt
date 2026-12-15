@@ -3020,6 +3020,9 @@
    arp_h9_ships_fuel_price  (cvar, default 250; configs\arp\arp.cfg)
    arp_h9_ships_fuel_unit  (cvar, default 10; configs\arp\arp.cfg)
        What a canister of ship fuel costs, in dollars, and how much it puts into a tank
+   arp_h9_ships_laser_price  (cvar, default 15000; configs\arp\arp.cfg)
+   arp_h9_ships_cells_price  (cvar, default 250; configs\arp\arp.cfg)
+       What the Dock Master of a port that sells mining gear (does = mining) asks for the Mining Laser, and for a pack of its Mining Cells
    arp_h9_ships_travel  (cvar, default 1; configs\arp\arp.cfg)
        The terminal in a ship's cockpit flies it to ports, open space and adventure maps, and the whole game changes its map for that. 0: no ship flies. 1: in a player's own
        game (not on a dedicated server). 2: on a dedicated server too.
@@ -5779,6 +5782,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       two smart guns are in no buy menu and no
                                       match mode class: Apollo RP's dealers sell
                                       them and the adventure drops them
+ h9_mininglaser            1          the same for the mining laser (weapon 45),
+                                      the tool that breaks crystals. In no buy
+                                      menu and no match mode class: a spaceport's
+                                      Dock Master sells it and its Mining Cells,
+                                      the Crafting Bench makes it
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it

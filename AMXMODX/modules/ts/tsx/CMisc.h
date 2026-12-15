@@ -23,13 +23,13 @@
 #define TSX_MAX_PLAYERS 128
 
 #define TSMAX_CUSTOMWPNS		5
-#define TSMAX_WEAPONS			46 + TSMAX_CUSTOMWPNS
+#define TSMAX_WEAPONS			47 + TSMAX_CUSTOMWPNS
 
 // The Specialists 3.0 weapon ids run 0 (kung fu) to 37; TSX adds the thrown knife, which is no game weapon, at 38.
 // H9's reTS has the PPSh-41 at 39, the laser rifle at 40, the Mech rocket launcher at 41, the red laser MG42 at 42, the
-// smart pistol at 43 and the smart SMG at 44, so no game weapon has the thrown knife's number. The stats keep every
-// weapon's totals in slot 0, so kung fu's own stats go in a slot of their own, after the game's weapons (45 since the smart
-// guns; 43 before them); the custom weapon slots follow it (46 to 50; 44 to 48 before them: rank data kept by slot moves).
+// smart pistol at 43, the smart SMG at 44 and the mining laser at 45, so no game weapon has the thrown knife's number. The stats keep every
+// weapon's totals in slot 0, so kung fu's own stats go in a slot of their own, after the game's weapons (46 since the mining
+// laser; 45 before it); the custom weapon slots follow it (47 to 51; 46 to 50 before it: rank data kept by slot moves).
 #define TSWEAPON_KUNGFU			0
 #define TSWEAPON_TKNIFE			38
 #define TSWEAPON_PPSH41			39
@@ -38,7 +38,8 @@
 #define TSWEAPON_MG42			42
 #define TSWEAPON_SMARTPISTOL	43
 #define TSWEAPON_SMARTSMG		44
-#define TSWEAPON_KUNGFU_STATS	45
+#define TSWEAPON_MININGLASER	45
+#define TSWEAPON_KUNGFU_STATS	46
 
 
 #if defined(_WIN32)
