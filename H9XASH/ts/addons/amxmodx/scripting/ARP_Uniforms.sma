@@ -2208,6 +2208,17 @@ public H9_UniformWornItem(id)
 	return g_UItem[g_Worn[id] - 1]
 }
 
+// What he wears (callfunc, ARP_H9Carry: a uniform or a space suit lets him carry more): 0 nothing, 1 a faction's uniform, 2 a space suit, 3 clothes of his own
+public H9_UniformWornKind(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Worn[id])
+		return 0
+
+	new u = g_Worn[id] - 1
+
+	return g_USpace[u] ? 2 : g_UCustom[u] ? 3 : 1
+}
+
 public H9Central_UniformGet(id,name[],namelen,model[],modellen)
 {
 	name[0] = 0

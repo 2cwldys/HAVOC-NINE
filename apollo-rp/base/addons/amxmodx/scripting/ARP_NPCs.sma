@@ -10,6 +10,7 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Carry>
 
 #define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
 
@@ -775,7 +776,9 @@ public EdekaMenuHandle(id,Menu,Item)
 	new KeyText[2],Bundle = ARP_GetItemKey(g_Selling[g_CurNpc[id]][Item][ITEMID],KeyText,1) ? max(g_Selling[g_CurNpc[id]][Item][LICENSE],1) : 1
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle) < Bundle)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}
@@ -858,7 +861,9 @@ public BankMenuHandle(id,Key)
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				BankSay(id,true,"Your inventory is full.")
+				new Full[32]
+				h9_full_text(id,Full,charsmax(Full))
+				BankSay(id,true,Full)
 				npc_tells(id,TELL_FULL)
 				return
 			}
@@ -893,7 +898,9 @@ public BankMenuHandle(id,Key)
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				BankSay(id,true,"Your inventory is full.")
+				new Full[32]
+				h9_full_text(id,Full,charsmax(Full))
+				BankSay(id,true,Full)
 				npc_tells(id,TELL_FULL)
 				return
 			}
@@ -1217,7 +1224,9 @@ public DoctorMenuHandle(id,Menu,Item)
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}
@@ -1919,7 +1928,9 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 	if(ARP_InvRoom(id,ItemId,1) < 1)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}

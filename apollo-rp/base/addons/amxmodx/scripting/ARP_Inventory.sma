@@ -374,6 +374,106 @@ stock inv_room(const ck[],const cn[],const res[],kind,cap)
 	return room
 }
 
+// ---- what a player can carry (ARP_H9Carry, docs\ARP_CARRY.txt), asked by callfunc: without that plugin nothing weighs anything. Every fit for a player
+// (inv_fit) takes the smaller of his cells' room and what his load still takes; g_Heavy says the weight cut the last one, for the words of a refusal.
+new g_Heavy[MAX_PLAYERS + 1]
+new Float:g_HeavyAt[MAX_PLAYERS + 1]
+
+// callfunc_begin into ARP_H9Carry while it runs (looked at once a second)
+stock bool:inv_carry(const func[])
+{
+	static Float:at,bool:on
+	new Float:now = get_gametime()
+	if(now >= at || at > now + 2.0)
+	{
+		new plugin = is_plugin_loaded("ARP_H9Carry.amxx",true),t[2],status[16]
+		if(plugin >= 0)
+			get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+		on = equal(status,"running") || equal(status,"debug")
+		at = now + 1.0
+	}
+
+	return on && callfunc_begin(func,"ARP_H9Carry.amxx") == 1
+}
+
+// how many of qty of a kind his load still takes
+stock inv_carry_room(id,kind,qty)
+{
+	if(qty < 1 || id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Room"))
+		return qty
+
+	callfunc_push_int(id)
+	callfunc_push_int(kind)
+	callfunc_push_int(qty)
+
+	return clamp(callfunc_end(),0,qty)
+}
+
+// grams of n of a kind
+stock inv_carry_weight(kind,n)
+{
+	if(n < 1 || !inv_carry("H9Carry_Weight"))
+		return 0
+
+	callfunc_push_int(kind)
+	callfunc_push_int(n)
+
+	return max(callfunc_end(),0)
+}
+
+// grams he can still carry (below 0: more than he can); a great number without a limit
+stock inv_carry_free(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Free"))
+		return 1000000000
+
+	callfunc_push_int(id)
+
+	return callfunc_end()
+}
+
+// the weight refused him something that was worked out here (a trade, crafting): ARP_H9Carry says so to whoever asks (h9_too_heavy)
+stock inv_heavy_mark(id)
+{
+	g_Heavy[id] = 1
+	g_HeavyAt[id] = get_gametime()
+	if(inv_carry("H9Carry_MarkCut"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+}
+
+// the weight cut what was last worked out for him, in this frame
+stock bool:inv_heavy(id)
+	return id >= 1 && id <= MAX_PLAYERS && g_Heavy[id] && g_HeavyAt[id] == get_gametime()
+
+// how many of qty of a kind the player s can take: the room of his cells (arp_h9_inv_slots) and what his load still takes
+stock inv_fit(s,kind,qty)
+{
+	new fit = qty
+	if(inv_slots())
+		fit = min(fit,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+
+	g_Heavy[s] = 0
+	if(fit > 0)
+	{
+		new w = inv_carry_room(s,kind,fit)
+		if(w < fit)
+		{
+			g_Heavy[s] = 1
+			g_HeavyAt[s] = get_gametime()
+			fit = w
+		}
+	}
+
+	return max(fit,0)
+}
+
+// the words of a refusal for want of room
+stock inv_full_text(s,out[],len)
+	copy(out,len,inv_heavy(s) ? "Too heavy to carry." : "Your inventory is full.")
+
 // puts qty of a kind in: the partial stacks in cell order, then empty cells in cell order; no more than fits. Returns how many went in.
 stock inv_place(ck[],cn[],const res[],kind,qty,cap)
 {
@@ -1592,7 +1692,7 @@ stock inv_op_give(id,cell,n,target)
 	{
 		new name[33],text[96]
 		h9_seen_name(target,name,32)
-		formatex(text,95,"%s's inventory is full.",name)
+		formatex(text,95,inv_heavy(target) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
 	}
@@ -2427,6 +2527,30 @@ stock tr_work(a,b,&fail_a,&fail_b)
 			}
 		}
 	}
+
+	// what each can carry (ARP_H9Carry): a side whose load would grow past what he can carry takes nothing in. A swap that leaves his load as it
+	// was, or lighter, is never refused for the weight
+	new ga,gb
+	for(new e;e < TR_CELLS;e++)
+	{
+		if(g_OfCell[a][e] >= 0)
+			ga += inv_carry_weight(g_OfKind[a][e],g_OfN[a][e])
+		if(g_OfCell[b][e] >= 0)
+			gb += inv_carry_weight(g_OfKind[b][e],g_OfN[b][e])
+	}
+
+	g_Heavy[a] = 0
+	g_Heavy[b] = 0
+	if(!fail_a && gb > ga && gb - ga > inv_carry_free(a))
+	{
+		fail_a = 1
+		inv_heavy_mark(a)
+	}
+	if(!fail_b && ga > gb && ga - gb > inv_carry_free(b))
+	{
+		fail_b = 1
+		inv_heavy_mark(b)
+	}
 }
 
 // the entries of one side, as "Soda x5, Pizza x2" for the log
@@ -2481,12 +2605,13 @@ stock tr_execute(a,b)
 
 	if(fail_a || fail_b)
 	{
-		tr_log(a,b,"refused (an inventory is full)")
+		new bool:heavy = fail_a ? inv_heavy(a) : inv_heavy(b)
+		tr_log(a,b,heavy ? "refused (a load is too heavy)" : "refused (an inventory is full)")
 
 		if(fail_a)
-			tr_finish(a,b,TR_YOUR_FULL,TR_THEIR_FULL,"")
+			tr_finish(a,b,TR_YOUR_FULL,TR_THEIR_FULL,heavy ? "Too heavy to carry." : "",heavy ? "The other cannot carry that much." : "")
 		else
-			tr_finish(a,b,TR_THEIR_FULL,TR_YOUR_FULL,"")
+			tr_finish(a,b,TR_THEIR_FULL,TR_YOUR_FULL,heavy ? "The other cannot carry that much." : "",heavy ? "Too heavy to carry." : "")
 
 		return
 	}
@@ -2588,13 +2713,17 @@ stock tr_op_seal(id)
 	new fail_a,fail_b
 	tr_work(id,p,fail_a,fail_b)
 	if(fail_a)
-		return inv_deny(id,"Your inventory is full.")
+	{
+		new full[32]
+		inv_full_text(id,full,charsmax(full))
+		return inv_deny(id,full)
+	}
 
 	if(fail_b)
 	{
 		new name[33],text[96]
 		h9_seen_name(p,name,32)
-		formatex(text,95,"%s's inventory is full.",name)
+		formatex(text,95,inv_heavy(p) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
 	}
@@ -3583,15 +3712,14 @@ stock sr_take(s,cell,n)
 	if(inv_quest(g_CK[t][cell]))
 		return sr_deny(s,inv_bound(g_CK[t][cell]) ? "That is bound to him: it stays with him." : "That is a quest item: it stays with him.")
 
-	new kind = g_CK[t][cell],take = n
-	if(inv_slots())
-		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+	new kind = g_CK[t][cell],take = inv_fit(s,kind,n),full[32]
+	inv_full_text(s,full,charsmax(full))
 
 	// the cells and the counts agree (the plugin's invariant), so this changes nothing: a take never goes below none for him whatever happens
 	take = min(take,ARP_GetUserItemNum(t,kind))
 
 	if(take < 1)
-		return sr_deny(s,"Your inventory is full.")
+		return sr_deny(s,full)
 
 	new item[33],sname[33],tname[33],sauth[36],tauth[36],map[33]
 	ARP_GetItemName(kind,item,32)
@@ -3619,7 +3747,7 @@ stock sr_take(s,cell,n)
 
 	new text[121]
 	if(take < n)
-		formatex(text,120,"You took %d of %d %s. Your inventory is full.",take,n,item)
+		formatex(text,120,"You took %d of %d %s. %s",take,n,item,full)
 	else
 		formatex(text,120,"You took %d %s.",take,item)
 
@@ -3720,14 +3848,16 @@ stock sr_take_all(s)
 	else
 	{
 		for(new c;c < sr_shown(t) && g_SrTarget[s] == t;c++)
-			if(g_CK[t][c] && !inv_quest(g_CK[t][c]) && (!inv_slots() || inv_room(g_CK[s],g_CN[s],g_Res[s],g_CK[t][c],inv_cap()) > 0))
+			if(g_CK[t][c] && !inv_quest(g_CK[t][c]) && inv_fit(s,g_CK[t][c],1) > 0)
 				sr_take(s,c,g_CN[t][c])
 		took = had - sr_count(t)
 	}
 
 	left = had - took
+	new full[32]
+	inv_full_text(s,full,charsmax(full))
 	if(!took && !money)
-		return sr_deny(s,left ? "Your inventory is full." : "There is nothing here.")
+		return sr_deny(s,left ? full : "There is nothing here.")
 
 	new text[121],at
 	if(took)
@@ -4278,8 +4408,7 @@ stock bx_move(s,t,cell,n)
 	new kind = g_CK[t][cell],take = min(n,g_CN[t][cell])
 	if(inv_bound(kind))
 		return 0
-	if(inv_slots())
-		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+	take = inv_fit(s,kind,take)
 
 	if(take < 1 || !bx_ask(s,t - MAX_PLAYERS - 1,BOX_TAKE,cell,kind,g_CN[t][cell] - take,ARP_GetUserItemNum(s,kind) + take))
 		return 0
@@ -4484,14 +4613,16 @@ stock bx_take(s,t,cell,n)
 	new kind = g_CK[t][cell],took = bx_move(s,t,cell,want)
 	if(took < 1 && inv_bound(kind))
 		return sr_deny(s,"That is bound to the one who bought it: nobody can take it.")
+	new full[32],room = took < want ? inv_fit(s,kind,want - took) : 1
+	inv_full_text(s,full,charsmax(full))
 	if(took < 1)
-		return sr_deny(s,inv_slots() && inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()) < 1 ? "Your inventory is full." : "You may not do that.")
+		return sr_deny(s,room < 1 ? full : "You may not do that.")
 
 	if(g_BxKeep[t - MAX_PLAYERS - 1])
 		bx_kick(t)
 
 	if(took < want)
-		formatex(text,120,"You took %d of %d %s. Your inventory is full.",took,want,item)
+		formatex(text,120,"You took %d of %d %s. %s",took,want,item,full)
 	else
 		formatex(text,120,"You took %d %s.",took,item)
 
@@ -4554,16 +4685,18 @@ stock bx_grab(id,t)
 		left += g_CN[t][c]
 	}
 
+	new full[32]
+	inv_full_text(id,full,charsmax(full))
 	if(!took && !money)
 	{
-		client_print(id,print_chat,"[ARP] %s",left ? "Your inventory is full." : "There is nothing here.")
+		client_print(id,print_chat,"[ARP] %s",left ? full : "There is nothing here.")
 
 		return
 	}
 
 	new text[48]
 	inv_money(id,money,text,47)
-	client_print(id,print_chat,"[ARP] You took %d item%s and %s.%s",took,took == 1 ? "" : "s",text,left ? " Your inventory is full." : "")
+	client_print(id,print_chat,"[ARP] You took %d item%s and %s.%s%s",took,took == 1 ? "" : "s",text,left ? " " : "",left ? full : "")
 }
 
 // ARP_Core: the use key on a container (the player, its entity)
@@ -5182,6 +5315,19 @@ public _ARP_CraftSwap(plugin,params)
 			return CRAFT_FULL
 
 		inv_fat(g_SimK[0],g_SimN[0],give[i],given[i] - placed)
+	}
+
+	// what he can carry (ARP_H9Carry): what is made may not make his load grow past it
+	new g_in,g_out
+	for(new i;i < ng;i++)
+		if(give[i] >= 1 && give[i] <= INV_MAX_KINDS && given[i] >= 1)
+			g_in += inv_carry_weight(give[i],given[i])
+	for(new i;i < nt;i++)
+		g_out += inv_carry_weight(take[i],taken[i])
+	if(g_in > g_out && g_in - g_out > inv_carry_free(id))
+	{
+		inv_heavy_mark(id)
+		return CRAFT_FULL
 	}
 
 	if(dry)
@@ -5881,10 +6027,7 @@ public ARP_InvOnRoom(id,kind,qty)
 	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || kind < 1 || kind > INV_MAX_KINDS)
 		return 0
 
-	if(!inv_slots())
-		return qty + 1
-
-	return min(inv_room(g_CK[id],g_CN[id],g_Res[id],kind,inv_cap()),qty) + 1
+	return inv_fit(id,kind,qty) + 1
 }
 
 // an item's use begins and ends
@@ -5915,7 +6058,15 @@ public ARP_InvOnNote(id,level,const text[])
 	if(id < 1 || id > MAX_PLAYERS || !g_On[id])
 		return 0
 
-	inv_note(id,level,text)
+	// the core's pick-up says the inventory is full; when the weight cut it (ARP_InvOnRoom just now) it is too heavy
+	if(inv_heavy(id) && equal(text,"Your inventory is full",22))
+	{
+		new heavy[192]
+		formatex(heavy,charsmax(heavy),"Too heavy to carry%s",text[22])
+		inv_note(id,level,heavy)
+	}
+	else
+		inv_note(id,level,text)
 
 	return 1
 }
