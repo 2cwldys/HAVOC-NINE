@@ -1389,4 +1389,12 @@ export const MIGRATIONS = [
       db.prepare("INSERT OR IGNORE INTO arp_maps (map, at) VALUES (?, ?)").run("adv_space_asteroid", Math.floor(Date.now() / 1000));
     },
   },
+  {
+    version: 45,
+    description: "arp: the crafting benches set down aboard a ship, which go where it goes (arpships.js)",
+    up(db) {
+      // benches: JSON [[slot, kind, owner, name, x, y, z, yaw]], the place from the ship's origin (ARP_H9Ships, ARP_H9Craft); NULL none
+      db.exec(`ALTER TABLE arp_ships ADD COLUMN benches TEXT;`);
+    },
+  },
 ];

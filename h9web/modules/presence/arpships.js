@@ -22,7 +22,10 @@
 //
 // A ship as the calls write it:
 //   { id, rev, kind, name, owner, ownerName, deed, state, map, bay, fuel, due, price, empty, guns,
-//     crew: [[member, name, rights]], cargo: [[box, cell, item, num]], release, note, credit }   note: who did what, for the log
+//     crew: [[member, name, rights]], cargo: [[box, cell, item, num]], benches, release, note, credit }   note: who did what, for the log
+//   benches: [[slot, kind, owner, name, x, y, z, yaw]], the crafting benches set down aboard (ARP_H9Craft), each where it stands from the ship's origin;
+//   owner c<character> or empty. A bench is its item set down: it counts as one item, so setting one down and packing it up nets to nothing.
+//   Without benches a commit leaves them as they are (an older plugin).
 // and as they answer it: that, with server and serverName (where it is docked) and held (the server that has it now, or
 // null). claim: the seconds its crew can still claim it, its owner being dead for
 // good, 0 when they are over, null otherwise (arpdeaths.js). ships/here adds kept: this server had it already, so what it has in memory is newer. owner and member are c<character>, a<account> (a person named while away), or empty for nobody;
@@ -76,6 +79,7 @@ const RIGHT_BOARD = 1, RIGHT_STASH = 8, RIGHT_LAUNCH = 16, RIGHT_CREW = 64; // A
 const STASHED = 0, DOCKED = 1, RECALLED = 2, RESERVED = 8, GONE = 9;
 const LAW_FITTED = 1, LAW_ON = 2, LAW_HELD = 4; // ApolloRP_H9ShipStore.inc
 const MAX_SAVES = 48, MAX_SHIPS = 16, MAX_CREW = 64, MAX_CELLS = 1024, NUMBERS = 8, WANTED_SECONDS = 180;
+const MAX_BENCHES = 15, FAR = 65536, BENCH_KIND = /^[a-z0-9_]{1,15}$/; // arpbenches.js
 
 export const deedName = (num) => "Ship Deed H9-" + String(num).padStart(4, "0");
 
@@ -118,6 +122,7 @@ export function createArpShips(c) {
     shipNumber: db.prepare("INSERT INTO arp_ships (state, server, created_at, updated_at) VALUES (8, ?, ?, ?)"),
     deedNumbers: db.prepare("SELECT num FROM arp_ship_deeds WHERE ship_id IS NULL AND custody = ? ORDER BY num LIMIT ?"),
     deedNumber: db.prepare("INSERT INTO arp_ship_deeds (custody) VALUES (?)"),
+    benchesPut: db.prepare("UPDATE arp_ships SET benches = ? WHERE id = ?"),
     put: db.prepare(`UPDATE arp_ships SET kind = ?, name = ?, owner = ?, owner_name = ?, deed = ?, state = ?, server = ?, map = ?, bay = ?, fuel = ?, due = ?, price = ?, empty = ?, guns = ?, orbit = ?, law = ?,
       way = ?, rev = rev + 1, updated_at = ? WHERE id = ?`),
     isPort: db.prepare("SELECT 1 FROM arp_ports WHERE server = ?"),
@@ -158,12 +163,22 @@ export function createArpShips(c) {
       claim: sh.claim_until === null ? null : Math.max(0, sh.claim_until - t),
       crew: q.crew.all(sh.id).map((w) => [w.member, w.name, w.rights]),
       cargo: q.cargo.all(sh.id).map((k) => [k.box, k.cell, k.item, k.num]),
+      benches: benchesOf(sh),
       guests: c.guests(sh, t), // [a<account>, name, seconds]: with a pass to come aboard (arpspace.js)
       law: sh.law, // 1 a transponder is installed, 2 it is on, 4 impounded
       orbit: sh.orbit ? { server: sh.orbit, name: serverName(sh.orbit) } : null, // in open space, over that server
       way: sh.way ? JSON.parse(sh.way) : null, // in open space: the place it waits over, or the course it is on (wayOf)
       held: held ? { server: held, name: serverName(held), seconds: sh.lease_until - t } : null,
     };
+  }
+
+  function benchesOf(sh) {
+    try {
+      const v = sh.benches ? JSON.parse(sh.benches) : [];
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
   }
 
   // ---- what arp.js asks ---------------------------------------------------------------------------------------------
@@ -321,10 +336,26 @@ export function createArpShips(c) {
       cargo = [...cells.values()];
       made = cargo.reduce((n, k) => n + k[3], 0) - before.reduce((n, k) => n + k.num, 0);
     }
+    // the crafting benches aboard: each one is an item set down
+    let benches = null;
+    if (b.benches !== undefined) {
+      const bad = () => new HttpError(400, "bad_ship", "benches: at most " + MAX_BENCHES + " of [slot 1 to " + MAX_BENCHES + ", kind, owner, name, x, y, z, yaw 0 to 359].");
+      if (!Array.isArray(b.benches) || b.benches.length > MAX_BENCHES) throw bad();
+      const slots = new Set();
+      benches = b.benches.map((w) => {
+        if (!Array.isArray(w) || w.length !== 8 || !Number.isSafeInteger(w[0]) || w[0] < 1 || w[0] > MAX_BENCHES || slots.has(w[0]) || !BENCH_KIND.test(String(w[1]))) throw bad();
+        if (typeof w[2] !== "string" || (w[2] && !MEMBER.test(w[2])) || !w.slice(4, 7).every((x) => Number.isSafeInteger(x) && Math.abs(x) <= FAR) || !whole(w[7], 359)) throw bad();
+        slots.add(w[0]);
+        return [w[0], w[1], w[2], text(w[3], 32, "a bench's name"), w[4], w[5], w[6], w[7]];
+      }).sort((x, y) => x[0] - y[0]);
+      made += benches.length - benchesOf(sh).length;
+    }
     if (v.state === GONE) {
       made -= cargo ? cargo.reduce((n, k) => n + k[3], 0) : q.cargo.all(sh.id).reduce((n, k) => n + k.num, 0);
+      made -= benches ? benches.length : benchesOf(sh).length;
       cargo = [];
       crew = new Map();
+      benches = [];
     }
 
     return {
@@ -358,6 +389,11 @@ export function createArpShips(c) {
           if (Object.keys(diff).length) changed.items = diff;
           q.cargoClear.run(sh.id);
           for (const k of cargo) q.cargoAdd.run(sh.id, k[0], k[1], k[2], k[3]);
+        }
+        if (benches) {
+          const was = JSON.stringify(benchesOf(sh));
+          if (was !== JSON.stringify(benches)) changed.benches = benches.map((w) => w[0] + ":" + w[1] + ":" + (w[2] || "-")).join(" ");
+          q.benchesPut.run(benches.length ? JSON.stringify(benches) : null, sh.id);
         }
         q.put.run(v.kind, v.name, v.owner, v.ownerName, v.deed, v.state, where, v.map, v.bay, v.fuel, v.due, v.price, v.empty, v.guns, orbit, law, way, t, sh.id);
         if (v.state === GONE || b.release === true) q.unlease.run(sh.id);

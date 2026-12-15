@@ -125,6 +125,49 @@ describe("central ships", () => {
     sh = { ...sh, rev: r.json.ships[0].rev, cargo: [[0, 0, "Ship Fuel", 3]] };
   });
 
+  test("a bench set down aboard: it leaves the player and joins the ship in one step, and goes wherever the ship goes", async () => {
+    let r = await call(t, "arp/commit", A, { saves: [save("Trinity", 100, { "Crafting Bench": 1 })] });
+    assert.equal(r.status, 200, r.text);
+    took(r);
+    const bench = [1, "craft", "c" + who.Trinity.ch.id, "Trinity One", 120, -64, 8, 90];
+    for (const bad of [[0, ...bench.slice(1)], [1, "Craft!", ...bench.slice(2)], [1, "craft", "Trinity", ...bench.slice(3)], [...bench.slice(0, 7), 360], [...bench.slice(0, 4), 70000, -64, 8, 90]]) {
+      r = await call(t, "arp/commit", A, { saves: [save("Trinity", 100, {})], ships: [ship(sh, { benches: [bad] })] });
+      assert.equal(r.status, 400, JSON.stringify(bad));
+    }
+    r = await call(t, "arp/commit", A, { ships: [ship(sh, { benches: [bench, bench] })] });
+    assert.equal(r.status, 400);
+    r = await call(t, "arp/commit", A, { saves: [save("Trinity", 100, {})], ships: [ship(sh, { benches: [bench] })] });
+    assert.equal(r.status, 200, r.text);
+    took(r);
+    sh.rev = r.json.ships[0].rev;
+    let v = (await call(t, "arp/ships/here", A)).json.ships[0];
+    assert.deepEqual(v.benches, [bench]);
+    assert.equal((await claim("Trinity", A)).character.containers.find((k) => k.kind === "inventory").items["Crafting Bench"], undefined);
+    // a commit without benches (an older plugin) leaves them; the ship's other server sees them with the ship
+    r = await call(t, "arp/commit", A, { ships: [ship(sh, { fuel: v.fuel })] });
+    assert.equal(r.status, 200, r.text);
+    sh.rev = r.json.ships[0].rev;
+    assert.deepEqual((await call(t, "arp/ships/list", A, { id: id("Neo", A), slot: 1 })).json.ships[0].benches, [bench]);
+    // turned where it stands, then packed up: the item is back and the bench gone, together
+    r = await call(t, "arp/commit", A, { ships: [ship(sh, { benches: [[...bench.slice(0, 7), 180]] })] });
+    assert.equal(r.status, 200, r.text);
+    sh.rev = r.json.ships[0].rev;
+    r = await call(t, "arp/commit", A, { saves: [save("Trinity", 100, { "Crafting Bench": 1 })], ships: [ship(sh, { benches: [] })] });
+    assert.equal(r.status, 200, r.text);
+    took(r);
+    sh.rev = r.json.ships[0].rev;
+    v = (await call(t, "arp/ships/here", A)).json.ships[0];
+    assert.deepEqual(v.benches, []);
+    assert.equal(t.app.db.prepare("SELECT benches FROM arp_ships WHERE id = ?").get(sh.id).benches, null);
+    const logged = t.app.db.prepare("SELECT detail FROM arp_log WHERE action = 'ship_save' ORDER BY id").all().map((l) => JSON.parse(l.detail)).filter((d) => d.benches !== undefined);
+    assert.deepEqual(logged.map((d) => d.benches), ["1:craft:c" + who.Trinity.ch.id, "1:craft:c" + who.Trinity.ch.id, ""]);
+    // one more aboard, for the scuttling below
+    r = await call(t, "arp/commit", A, { saves: [save("Trinity", 100, {})], ships: [ship(sh, { benches: [bench] })] });
+    assert.equal(r.status, 200, r.text);
+    took(r);
+    sh.rev = r.json.ships[0].rev;
+  });
+
   test("commits need not wait for each other's answers; one that was overtaken changes nothing", async () => {
     const old = ship(sh); // the rev of before all of them
     const at = seq;
@@ -485,5 +528,6 @@ describe("central ships", () => {
     r = await call(t, "arp/commit", A, { ships: [ship(sh, { state: 0 })] });
     assert.equal(r.status, 404);
     assert.equal(t.app.db.prepare("SELECT count(*) AS n FROM arp_ship_crew").get().n, 0);
+    assert.equal(t.app.db.prepare("SELECT benches FROM arp_ships WHERE id = ?").get(sh.id).benches, null);
   });
 });

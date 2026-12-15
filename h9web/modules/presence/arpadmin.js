@@ -57,6 +57,7 @@ export function createArpAdmin(c) {
     crewAdd: db.prepare("INSERT INTO arp_ship_crew (ship_id, member, name, rights) VALUES (?, ?, ?, ?)"),
     cargo: db.prepare("SELECT box, cell, item, num FROM arp_ship_cargo WHERE ship_id = ? ORDER BY box, cell"),
     cargoClear: db.prepare("DELETE FROM arp_ship_cargo WHERE ship_id = ?"),
+    benchesGone: db.prepare("UPDATE arp_ships SET benches = NULL WHERE id = ?"),
     cargoAdd: db.prepare("INSERT INTO arp_ship_cargo (ship_id, box, cell, item, num) VALUES (?, ?, ?, ?, ?)"),
     guestsGone: db.prepare("DELETE FROM arp_ship_guests WHERE ship_id = ?"),
     unclaimed: db.prepare("UPDATE arp_ships SET claim_until = NULL WHERE id = ?"),
@@ -379,6 +380,7 @@ export function createArpAdmin(c) {
       a.deedVoid.run(sh.id, 0);
       a.crewClear.run(sh.id);
       a.cargoClear.run(sh.id);
+      a.benchesGone.run(sh.id);
       a.guestsGone.run(sh.id);
       a.tripDel.run(sh.id);
       a.shipStash.run(GONE, sh.id);

@@ -591,7 +591,7 @@ export function createArp(deps) {
     q.back.run(server, server);
     if (on.stay) for (const g of q.gone.all(server, t, server)) if (claimedOn.get(g.id) === server + " " + on.stay) q.exitPut.run(2, g.id);
     const held = q.held.all(server, t);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, piecepayCap: s.piecepayCap, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, piecepayCap: s.piecepayCap, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), passes: space.passes(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.

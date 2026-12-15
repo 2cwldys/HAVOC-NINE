@@ -43,7 +43,7 @@ export function createArpDeaths(c) {
     claims: db.prepare("SELECT id, claim_until, owner FROM arp_ships WHERE state < 8 AND lease_server = ? AND claim_until IS NOT NULL ORDER BY id"),
     over: db.prepare(`SELECT * FROM arp_ships WHERE state < 8 AND claim_until <= ? AND (lease_server IS NULL OR lease_until < ?)
       AND id NOT IN (SELECT ship_id FROM arp_trips WHERE until >= ?)`),
-    gone: db.prepare(`UPDATE arp_ships SET state = 9, server = NULL, claim_until = NULL, guns = '', lease_server = NULL, lease_until = NULL, wanted_by = NULL, wanted_until = NULL,
+    gone: db.prepare(`UPDATE arp_ships SET state = 9, server = NULL, claim_until = NULL, guns = '', benches = NULL, lease_server = NULL, lease_until = NULL, wanted_by = NULL, wanted_until = NULL,
       rev = rev + 1, updated_at = ? WHERE id = ?`),
     deedVoid: db.prepare("UPDATE arp_ship_deeds SET valid = 0 WHERE ship_id = ?"),
     crew: db.prepare("DELETE FROM arp_ship_crew WHERE ship_id = ?"),
