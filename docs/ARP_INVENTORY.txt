@@ -527,6 +527,38 @@ IT CLOSES (the player is sent CLOSE with the reason, looked at every half second
 beyond arp_h9_ctx_range (150; 0 is no limit but each action's own reach); 3 a choice was carried out; 4 the player died or was cuffed. The player closes it himself with the client command
 h9ctx close <serial> (ESC, a right click, a click outside the menu). A page of the menu that has been up for 90 seconds is closed by the client, which tells the server.
 
+THE MENU OF A PROPERTY'S DOOR (arp_h9_ctx_doors). The same menu, for the same players (the gate above, and arp_h9_ctxmenu 1), on the door of an ARP property (a func_door or func_door_rotating that ARP's
+doors table binds to a property). The client is the same: it draws what the server sends and does not know what the menu is about, so no client change was needed. Its heading is the property's name, the
+line under it "Owner: <name>", "Owner: you" or "No owner". ARP_H9Ctx reads the use key on a door in its own client_PreThink, beside ARP_Core's, and looks DOOR_DECIDE (0.1 second) later at what ARP_Core
+did with the press:
+  - ARP_Core kept the door shut to him ("This door is locked.": locked, and he has no key, does not own it and has not the letters): the menu comes up at once.
+  - ARP_Core let him through (the event Property_Use), or the property is not locked, or he has a key: the press opens or shuts the door as it always did, and the menu comes up only when he goes on HOLDING
+    the use key for DOOR_HOLD (half a second) while standing at the door (no faster than 100 units a second, and within the use key's reach of the point he pressed). Walking through a door with the key held
+    is no request. So a door is never harder to open than it was.
+A bot, a game that says less than 10, a cuffed player, arp_h9_ctxmenu 0 and arp_h9_ctx_doors 0 have the use key on a door as it was. A press on a door while a menu is up opens no other.
+THE ENTRIES OF A DOOR, in this order. Each runs the stock command with the presser's aim turned toward the door (the point of it his aim met when the menu came up, or its middle), so the command's own
+rules, range and refusals apply and no rule is copied:
+  Knock                     everybody. The knock (sound\h9\ctx\knock.wav, three raps; made from scratch by tools\make-knock-sound.py, H9's own, no licence needed) is played from the door, so both sides of
+                            it hear it. Once every KNOCK_EVERY (2) seconds for a player: "You have just knocked" meanwhile. The menu stays up.
+  Buy                       everybody but the owner: /buy (ARP_Core's CmdBuy), which takes the price from his bank. The note is "for sale: <price>". 100 units. Reasons: "Not for sale", "Your bank has less",
+                            "Not in sight", "Too far".
+  Lock, or Unlock           listed for whoever has a key (ARP_H9_PropertyKey: the owner and the keyholders); /lock (ARP_Commands), which is the owner's alone. Unlock when it is locked. 200 units. The menu
+                            stays up and says the other. Reasons: "Only the owner locks it", "Not in sight", "Too far".
+  Put up for sale           the owner, when it is not for sale (the note "asks a price"); "Change the price" (the note "now <price>") and "Take off sale" when it is. Put up for sale and Change the price
+                            close the menu and open the chat line (messagemode arp_h9_sale_price): the number typed, within 60 seconds, is /sell <price> at the same door (0 takes it off sale; anything but
+                            digits is refused). Take off sale is /sell 0 and the menu stays up. 200 units.
+  Pay tax, or Tax owed      only while the tax is paid by hand (arp_h9_tax_manual 1; ARP_PropertyTax's H9Tax_Due answers -1 otherwise, and no row is listed). The owner: Pay tax, its note what is owed now
+                            ("nothing owed" when nothing is), opens his /renew menu for that property (H9Tax_Renew). An officer of the side or faction that holds the property's town (H9Tax_Officer, the
+                            officers of /seize): Tax owed, with the amount as its note; choosing it says it under the rows. Nobody else sees a row, and a property of nobody's has none.
+  Lockpick, Electric Lockpick  each listed only when he carries it; the item's own use (ARP_UserUseItem: the picking menu of the Lockpick; the Electric Lockpick forces the door, with its wanted stars
+                            in a held town), so its timing, chances and crime are the item's. Enabled on a rotating door that is locked to him within 100 units. Reasons: "Not a door that swings",
+                            "It is not locked", "You have a key", "Not in sight", "Too far".
+  Seize property            in red. Listed ONLY for an officer of the town's holder (H9Tax_Officer), never even greyed to anyone else, and only while arp_h9_town_seize is on. Enabled when /seize would be
+                            (H9Tax_SeizeWhy); greyed with the first words of its reason ("That property is yours", "That is state property", "<town> is in siege"), and a click on it says the whole
+                            sentence. Choosing it is /seize: ARP_PropertyTax's menu asks him to confirm (H9Tax_SeizeAsk).
+A door's menu closes (reason 1) when the door is no longer the property's, and (reason 2) when his eye goes further than arp_h9_ctx_range from the point of the door his aim met. The entries of other plugins
+(EXTENDING, below) are a player's menu's only. arp_h9_ctx_dump <user> door prints the menu of the property's door <user> looks at, as it would come up, and sends nothing.
+
 EXTENDING (include\ApolloRP_H9Ctx.inc). A plugin that wants an entry (a shove, a faction NPC's order, a siege claim) takes the forward
     public ARP_H9CtxBuild(id, target)
 which ARP_H9Ctx calls in every plugin that has it each time it builds the menu of id on target (when it opens and every half second), and inside it calls the native
@@ -539,16 +571,18 @@ next menu and from the one that is up within half a second, and a choice of it i
 the native filter, set_native_filter("ARP_H9CtxFilter") in plugin_natives: it then loads, and ARP_H9CtxAdd does nothing, on a server without the plugin.
 
 THE SWITCHES. arp_h9_ctxmenu (the plugin's own default is 0, arp.cfg ships 1), arp_h9_ctx_range (150), arp_h9_ctx_cuff, arp_h9_ctx_fine and arp_h9_ctx_give (1; 0 leaves the entry out of the menu and
-touches neither /cuff, /fine nor /givemoney), arp_h9_ctx_fine_amounts ("50 100 250 500 1000") and arp_h9_ctx_give_amounts ("10 50 100 500 1000") (up to 8 numbers of 1 or more). Every one is read when
+touches neither /cuff, /fine nor /givemoney), arp_h9_ctx_fine_amounts ("50 100 250 500 1000") and arp_h9_ctx_give_amounts ("10 50 100 500 1000") (up to 8 numbers of 1 or more), arp_h9_ctx_doors (the
+menu of a property's door; the plugin's own default is 0, arp.cfg ships 1; 0 closes a door's menu that is up within half a second). Every one is read when
 it is used: none needs a map change; with arp_h9_ctxmenu 0 a menu that is up is closed (reason 0) within half a second and the use key is what it was. The player's own switch is the client's cl_h9_ctxmenu
-(saved; 0 says _h9vgui 9). arp_h9_ctx_dump <user> [<target>] (the server's console, or an ARP admin's) prints the menu <user> has up (CTX user= on= level= wanted= up= serial= target= page= range=, then
-ROW lines: key, flags, keyno, label, note, and ROWS: the count and a signature of what was sent), or, with <target>, the first page the use key on <target> would give him, and sends nothing.
+(saved; 0 says _h9vgui 9). arp_h9_ctx_dump <user> [<target>|door] (the server's console, or an ARP admin's) prints the menu <user> has up (CTX user= on= level= wanted= up= serial= target= page= range=
+doors= property=, then ROW lines: key, flags, keyno, label, note, and ROWS: the count and a signature of what was sent), or, with <target>, the first page the use key on <target> would give him, or, with
+door, the menu of the property's door he looks at (CTX ... door= property= locked= price=), and sends nothing.
 
 H9Ctx, server to client, registered by ARP_H9Ctx like H9Inv (variable length), sent only to a game that says 10; the first byte is the op, and a message is at most 188 bytes (the rows of a page are
 cut into as many messages as that takes)
   1 OPEN    byte 1; byte serial (1 to 255, counting up for each menu and each page of one); byte flags (bit 0: the same menu again with its rows replaced, a refresh); byte page (0 the first page, 1 a fine,
-            2 money, 3 a show); byte rows (how many ROWS will follow, at most 12); string title (the other player's name, or the page's: "FINE", "GIVE MONEY", "SHOW"); string line under the title (the
-            other player's name on a page of choices, else empty)
+            2 money, 3 a show); byte rows (how many ROWS will follow, at most 12); string title (the other player's name, or the page's: "FINE", "GIVE MONEY", "SHOW"; a door's menu: the property's
+            name, page 0); string line under the title (the other player's name on a page of choices, a door's owner, else empty)
   2 ROWS    byte 2; byte serial; byte first row; byte count; then for each row: byte flags (bit 0 it can be chosen, bit 1 it opens a page of choices, bit 2 drawn in red, bit 3 a half row of gap above it);
             byte key (1 to 9, 10 for the 0 key, 0 for none); string label (at most 23); string note (at most 33)
   3 CLOSE   byte 3; byte serial (0: whatever is up); byte reason (above)

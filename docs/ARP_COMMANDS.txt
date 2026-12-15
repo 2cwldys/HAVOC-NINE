@@ -56,6 +56,11 @@
    Cuff (Free when he is cuffed), Tie (Untie), Tape mouth (Remove tape), Fine (police), Give money and Show license or card, and what other plugins add. A row that does not apply now is greyed
    and says why ("Bots cannot trade", "Cuff him first", "Police only"); click one or press its number; ESC, a right click or a click outside closes it. Cuff, Fine and Give money run /cuff, /fine and
    /givemoney on the player the menu is about, so their rules are the commands' own. A bot, and a game that does not draw the menu, have the use key as described above.
+   The use key (E) on a property's door: opens it if you may pass, or says "This door is locked." With arp_h9_ctx_doors 1 (and arp_h9_ctxmenu 1) the same H9 game gets the menu on a door: at once on a door
+   that is locked to you, and on any other when you stand and HOLD the use key for half a second (a press still opens it). Knock (heard on both sides; once every 2 seconds), Buy (/buy), Lock or Unlock
+   (keyholders; /lock is the owner's), Put up for sale or Change the price (the owner: type the price in the chat line; it is /sell <price>), Take off sale (/sell 0), Pay tax (the owner's /renew) or
+   Tax owed (an officer of the town's holder sees it), Lockpick and Electric Lockpick (when you carry one: the item's own use) and Seize property (only an officer of the town's holder sees it: /seize).
+   Each runs the stock command at that door, so its rules are the command's own (docs\ARP_INVENTORY.txt, 10).
    Items that do something when used (in the inventory window: double-click, or right-click Use): Cuffs (as /cuff), Tape (gags the player you look
    at, within 100 units, and is used up; he cannot talk in chat, team chat or, with arp_voice 1, by voice, until /removetape, his death or leaving),
    Rope (ties the player you look at to you; he is pulled along when he is further than arp_h9_rope_length (150) units, the rope snaps at four
@@ -142,7 +147,7 @@
      arp_getinfo            prints ARP's current state.
      arp_hudstate           prints who is sent the HUD panel and who the text HUD.
      arp_h9_inv_dump <user>, arp_h9_inv_check <user>   prints a player's inventory cells, and whether they agree with his items.
-     arp_h9_ctx_dump <user> [<target>]   prints the context menu <user> has up, or the first page the use key on <target> would give him (nothing is sent).
+     arp_h9_ctx_dump <user> [<target>|door]   prints the context menu <user> has up, or the first page the use key on <target> would give him, or with door the menu of the property's door he looks at (nothing is sent).
    Every admin command is written to ARP's log ("Cmd: ...").
 
  7. SERVER CONSOLE ONLY: THE DATABASE
@@ -220,7 +225,8 @@
                 1 popup instead of chat, 2 both), arp_h9_ctxmenu 1 (the use key on a player opens a menu with a cursor on an H9 client that draws it: 0 is the use key as it was;
                 the plugin's own default is 0), arp_h9_ctx_range 150 (the menu closes beyond this many units; 0 is no limit), arp_h9_ctx_cuff 1, arp_h9_ctx_fine 1 and arp_h9_ctx_give 1 (the
                 entries that no other switch is behind; 0 leaves one out), arp_h9_ctx_fine_amounts "50 100 250 500 1000" and arp_h9_ctx_give_amounts "10 50 100 500 1000" (up to 8 amounts each;
-                docs\ARP_INVENTORY.txt, 10), arp_h9_plaque 1 (what you look at is a plaque on an H9 client: a property door's name, owner
+                docs\ARP_INVENTORY.txt, 10), arp_h9_ctx_doors 1 (the same menu on a property's door: Knock, Buy, Lock, sale, tax, lockpicks, Seize; the plugin's own default is 0, which keeps the
+                use key on a door as it was), arp_h9_plaque 1 (what you look at is a plaque on an H9 client: a property door's name, owner
                 or FOR SALE and the price, affiliation, and OPEN or SEALED; an NPC's name and role; a player's name, job and affiliation; docs\APOLLO_RP.txt 2, docs\ARP_CONTENT.txt 9; the player's own switch is cl_h9_arphud_plaque),
                 arp_h9_plaque_level 1 (plugin 0; a player's plaque has the level and the title of the adventure character, "12 Gunslinger";
                 msscript says them with arp_h9_level <player> <level> "<title>", not typed),

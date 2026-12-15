@@ -3828,6 +3828,8 @@ stock bool:seize_check(id,property,town[],tlen,&holder,why[],wlen)
 //   H9Tax_SeizeAsk(id,property)            the same checks, then the menu that asks him to confirm (as /seize): 1 the menu is up, 0 he was told why not in chat (or the switch is off).
 //   H9Tax_Due(property)                    what the property owes in tax now, 0 for nothing; -1 while the tax is not paid by hand (arp_h9_tax_manual 0) or not loaded yet.
 //   H9Tax_Renew(id,property)               the owner's menu of /renew for that property (pay what it owes, automatic payment); anyone else is told it is not his.
+//   H9Tax_Officer(id,property)             1: he is an officer of the side or faction that holds the property's town (who may see what it owes, and take it back when the
+//                                          rest allows); 0: he is not, the property is in no town that is held, or ARP_Siege is not loaded. Whatever arp_h9_town_seize says.
 public H9Tax_SeizeWhy(id,property,why[],len)
 {
 	new town[TAX_TOWN_LEN + 1],holder,line[192]
@@ -3889,6 +3891,19 @@ public H9Tax_Renew(id,property)
 	tax_renew(id,property)
 
 	return 1
+}
+
+public H9Tax_Officer(id,property)
+{
+	new town[TAX_TOWN_LEN + 1]
+
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !ARP_PlayerReady(id) || !ARP_ValidProperty(property))
+		return 0
+
+	if(g_NoSiege || !tax_runs("ARP_Siege.amxx") || !ARP_H9_TownOfProperty(property,town,TAX_TOWN_LEN))
+		return 0
+
+	return seize_officer(id,ARP_H9_TownHolder(town),town) ? 1 : 0
 }
 
 public SaySeize(id,Mode,Args[])
