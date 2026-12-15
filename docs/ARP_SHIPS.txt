@@ -225,9 +225,9 @@ IN ORBIT OF A SERVER. A ship whose size fits no bay there, or that finds them al
  - "Go into orbit, and beam down" takes everybody aboard to that server by the transporter. The ship waits in orbit with nobody in it.
  - DOWN: the terminal, or E at the transporter pad's console, "Beam down to ...". One person goes alone. When it is the player in whose
    game the ship is, everybody goes along and the ship waits in orbit.
- - THE TRANSPORTER PAD (a ship with the marker ship_transporter; the cargo ship's is on the hold floor, port side). Whoever comes aboard
+ - THE TRANSPORTER PAD (a ship with the marker ship_transporter; the cargo ship's is in the ramp bay, by the stern). Whoever comes aboard
    arrives on it (its ship_boarding is there). Its console beams down to what the ship is in orbit of or waits over, as the terminal does;
-   in open space there is nothing below, and in a bay the doors are the way out.
+   in open space there is nothing below, and in a bay (landed) it does not beam: the doors are the way out.
  - UP: "Return to ship" in /menu, from anywhere: stand still for 30 seconds. Or at the Dock Master, My ships, the ship, "Beam up": 5 seconds.
    Whoever moves stays and has to start again; somebody in cuffs or in jail cannot go. It needs the right "Come aboard" or a guest pass. The ship opens in the game of the first one up, as it was left, and whoever
    follows joins that game. Board your ship in the main menu does the same.

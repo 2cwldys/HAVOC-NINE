@@ -163,20 +163,17 @@ for (const [x, y] of crates) add(crate([x - 32, y - 32, 0], [x + 32, y + 32, 64]
 add(crate([908, 80, 64], [972, 144, 128]));
 add(box([452, -112, 0], [460, 112, 4], { name: "stripes2", scale: 1 })); // hazard stripes at the ramp bay's mouth
 
-// ---- the transporter pad: on the hold floor, port side, between the bridge and the hull ----------------------------
+// ---- the transporter pad: in the middle of the ramp bay, where people come in by the stern, an emitter over it in the ceiling ----
 // Whoever comes aboard (boards, beams up) stands on it (ship_boarding); E at its console beams down to what the ship is in orbit of
-// (ARP_H9Ships). No sprite: a ship that lands in a running game may not find one loaded; the light is the textures' and the compile's.
-const PAD = [740, 116], PAD_R = 44;
-add(cylinder("z", PAD, PAD_R + 12, 0, 4, { top: "cyberfloor", sides: "stripes2", bottom: FRAME }, { sides: 16, snap: 1 })); // its base, striped
-add(cylinder("z", PAD, PAD_R, 4, 8, { top: { name: "gratefloorcyber", scale: 0.5 }, sides: "cyber_blue", bottom: FRAME }, { sides: 16, snap: 1 })); // the pad, its rim glowing
-for (const a of [135, 225, 315]) { // posts round it, their caps glowing
-  const px = Math.round(PAD[0] + Math.cos((a * Math.PI) / 180) * 68), py = Math.round(PAD[1] + Math.sin((a * Math.PI) / 180) * 68);
-  add(box([px - 6, py - 6, 0], [px + 6, py + 6, 88], { sides: FRAME, top: FRAME, bottom: FRAME }));
-  add(box([px - 8, py - 8, 88], [px + 8, py + 8, 96], "cyber_blue"));
-}
-// the console against the hull behind the pad, between two ribs, its screen toward the pad
-{ const min = [772, 176, 0], max = [812, 192, 44]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // its stand
-{ const min = [770, 170, 44], max = [814, 192, 68]; add(box(min, max, fitted("cypermonitorblu", [128, 96], min, max, { whole: true, faces: ["south"], rest: FRAME }))); } // its screen
+// (ARP_H9Ships). Violet, as the adventure gate and ARP_H9Beam's light: textures of the ship's own (padtex.mjs, in h9ship.wad). No sprite: a
+// ship that lands in a running game may not find one loaded. The round textures have their middle on multiples of 96 at scale 0.75.
+const PAD = [288, 0], PAD_R = 48, PADTEX = (name) => ({ name, scale: 0.75 });
+add(cylinder("z", PAD, PAD_R + 10, 0, 4, { top: FRAME, sides: FRAME, bottom: FRAME }, { sides: 24, snap: 1 })); // its base
+add(cylinder("z", PAD, PAD_R, 4, 10, { top: PADTEX("h9_padtop"), sides: { name: "h9_padrim", scale: 0.375 }, bottom: FRAME }, { sides: 24, snap: 1 })); // the pad, its edge glowing
+add(cylinder("z", PAD, PAD_R + 4, 100, 112, { top: FRAME, sides: { name: "h9_padrim", scale: 0.75 }, bottom: PADTEX("h9_padhalo") }, { sides: 24, snap: 1 })); // the emitter over it
+// the console: on the port wall, square to the pad's middle, its screen toward it
+{ const min = [264, 100, 0], max = [312, 112, 36]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // its stand
+{ const min = [260, 96, 36], max = [316, 112, 78]; add(box(min, max, fitted("h9_padscreen", [128, 96], min, max, { whole: true, faces: ["south"], rest: FRAME }))); } // its screen
 
 // ---- the engine room: core, platform ring, the fuel intake --------------------------------------------------------
 add(cylinder("z", [220, 0], 48, 128, 320, "cyberpc", { sides: 16, snap: 1 }));
@@ -249,11 +246,11 @@ add(prism("y", [[560, 470], [880, 470], [700, 640], [630, 640]], -8, 8, HULL)); 
 { const min = [628, -10, 630], max = [652, 10, 646]; add(box(min, max, fitted("cyber_white", [64, 32], min, max, { whole: true }))); } // its beacon
 
 const entities = [
-  textureLights([1600, 0, 200], { cyber_white: [235, 240, 255, 3600], cyber_blue: [120, 170, 255, 2400], lights01: [255, 235, 210, 2400], cyberlight3: [255, 60, 40, 1400], cybermon: [90, 160, 255, 140], cypermonitorblu: [90, 150, 255, 180], cyberpc: [60, 220, 200, 160], core01: [255, 200, 120, 90] }),
+  textureLights([1600, 0, 200], { cyber_white: [235, 240, 255, 3600], cyber_blue: [120, 170, 255, 2400], lights01: [255, 235, 210, 2400], cyberlight3: [255, 60, 40, 1400], cybermon: [90, 160, 255, 140], cypermonitorblu: [90, 150, 255, 180], cyberpc: [60, 220, 200, 160], core01: [255, 200, 120, 90], h9_padrim: [180, 90, 255, 260], h9_padhalo: [170, 100, 255, 320], h9_padscreen: [150, 90, 255, 60] }),
   ...[560, 700, 980, 1140].map((x) => light([x, 0, 330], { color: [200, 215, 255], brightness: 190 })),
   ...hullLightPlaces([-60, -528, -60], [1908, 528, 646]).map((o) => light(o, { color: [205, 215, 245], brightness: Number(process.env.H9_HULL ?? 250) })), // the outside, from every side
   ...[560, 840, 1120].map((x) => light([x, 0, 70], { color: [255, 210, 150], brightness: 150 })),
-  light([300, 0, 60], { color: [255, 200, 120], brightness: 170 }),
+  light([400, 0, 60], { color: [255, 200, 120], brightness: 120 }), // the ramp bay, toward the hold (the pad has its own)
   ...[1290, 1400, 1510, 420].map((x) => light([x, 0, 250], { color: [235, 240, 255], brightness: 130 })),
   light([104, 0, 90], { color: [255, 200, 120], brightness: 110 }),
   light([140, 100, 260], { color: [120, 200, 255], brightness: 190 }),
@@ -265,11 +262,13 @@ const entities = [
   pointEntity("info_target", [1790, 0, 180], { targetname: "ship_terminal" }),
   pointEntity("info_target", [1620, -140, 180], { targetname: "ship_cargo" }), // the side screen: it opens the hold
   pointEntity("info_target", [92, 0, 176], { targetname: "ship_fuel" }),
-  pointEntity("info_target", [PAD[0], PAD[1], 45], { targetname: "ship_boarding" }), // on the transporter pad: whoever comes aboard
-  pointEntity("info_target", [792, 150, 52], { targetname: "ship_transporter" }), //  at the pad's console, by the hull: E there
-  light([PAD[0], PAD[1], 150], { color: [140, 110, 255], brightness: 220 }), //       the pad's own light
-  // the pad's light in the air over it, which bodies pass through
-  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R - 8, 9, 10, "cyber_blue", { sides: 16, snap: 1 })], { rendermode: 5, renderamt: 110 }),
+  pointEntity("info_target", [PAD[0], PAD[1], 47], { targetname: "ship_boarding" }), // on the transporter pad: whoever comes aboard
+  pointEntity("info_target", [PAD[0], 90, 40], { targetname: "ship_transporter" }), //  at the pad's console: E there
+  light([PAD[0], PAD[1], 60], { color: [170, 100, 255], brightness: 200 }), //          the pad's own light
+  light([PAD[0], 84, 56], { color: [170, 110, 255], brightness: 60 }), //               the console's screen
+  // the pad's light in the air, over the pad and under the emitter, which bodies pass through (drawn additive: its dark is nothing)
+  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R - 4, 10, 11, PADTEX("h9_padglow"), { sides: 24, snap: 1 })], { rendermode: 5, renderamt: 150 }),
+  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R, 99, 100, PADTEX("h9_padglow"), { sides: 24, snap: 1 })], { rendermode: 5, renderamt: 150 }),
   ...[1, -1].map((side, i) => pointEntity("info_target", [-72, 330 * side, 220], { targetname: "ship_exhaust_" + (i + 1) })), // where the engines glow in flight
   ...crates.map(([x, y], i) => pointEntity("info_target", [x, y, 72], { targetname: "ship_crate_" + (i + 1) })),
   // the doors: one whole door picture on each face of the leaf, centred; they slide up when walked to. The airlock's inner one is named
