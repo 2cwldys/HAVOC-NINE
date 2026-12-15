@@ -3021,7 +3021,7 @@
    arp_h9_ships_fuel_unit  (cvar, default 10; configs\arp\arp.cfg)
        What a canister of ship fuel costs, in dollars, and how much it puts into a tank
    arp_h9_ships_laser_price  (cvar, default 15000; configs\arp\arp.cfg)
-   arp_h9_ships_cells_price  (cvar, default 250; configs\arp\arp.cfg)
+   arp_h9_ships_cells_price  (cvar, default 750; configs\arp\arp.cfg)
        What the Dock Master of a port that sells mining gear (does = mining) asks for the Mining Laser, and for a pack of its Mining Cells
    arp_h9_ships_travel  (cvar, default 1; configs\arp\arp.cfg)
        The terminal in a ship's cockpit flies it to ports, open space and adventure maps, and the whole game changes its map for that. 0: no ship flies. 1: in a player's own

@@ -74,7 +74,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   SMG ("Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone": gives TS weapon 45, TSW_MININGLASER, with no attachment menu), and the Mining Cells
   Ammo, after the Red Energy Cells Ammo (caliber 17, the laser's own; 400 rounds carried). Every ARP_TS item after each of them, and every item of the plugins after
   ARP_TS, is one or two numbers higher. Neither is in a shop's list: the Dock Master of a spaceport with "mining" in its does line sells them
-  (arp_h9_ships_laser_price 15000, arp_h9_ships_cells_price 250 a pack; docs\ARP_SHIPS.txt), and the Crafting Bench makes the Mining Laser (docs\ARP_MINING.txt).
+  (arp_h9_ships_laser_price 15000, arp_h9_ships_cells_price 750 a pack; docs\ARP_SHIPS.txt), and the Crafting Bench makes the Mining Laser (docs\ARP_MINING.txt).
 
   arp_h9_restraints (configs\arp\arp.cfg, 1 as shipped) decides whether Tape (40), Rope (41) and Cuffs (43) exist; ARP_Items and ARP_JailMod read it from arp.cfg when the
   items are registered, so a change needs a map change. With 0 there are 122 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the

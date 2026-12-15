@@ -328,7 +328,7 @@ and reads why. h9_ship_devtrip 1 leaves him there.
    arp_h9_ships_fuel_price 250      dollars for a canister
    arp_h9_ships_fuel_unit 10        fuel in a canister
    arp_h9_ships_laser_price 15000   dollars for the Mining Laser, where the Dock Master sells mining gear
-   arp_h9_ships_cells_price 250     dollars for a pack of its Mining Cells
+   arp_h9_ships_cells_price 750     dollars for a pack of its Mining Cells
    arp_h9_ships_travel 1            ships fly: 0 nowhere, 1 in a player's own game, 2 on a dedicated server too. Between central servers: 1 or 2
    arp_h9_ships_trip_fuel 20        fuel for a trip
    arp_h9_ships_trip_wait 10        seconds from "Leave" to the departure
@@ -346,7 +346,7 @@ price; how many is asked after the pick:
        Space suit  $25000           at once (suit)
        Oxygen tank  $2500           1 or 5 (suit)
        Mining laser  $15000         at once (mining)
-       Mining cells  $250 a pack    1 or 5 packs (mining)
+       Mining cells  $750 a pack    1 or 5 packs (mining)
 Only what his does line has is there.
 SPACE SUITS. A port NPC with "suit" in its does line (does = dock, fuel, suit, mining: the Dock Master of h9_tsrp_hive) sells the Space Suit for
 arp_h9_spacesuit_price (25000) and Oxygen Tanks, one or five, for arp_h9_oxygen_tank_price (2500) each, while arp_h9_spacesuit is 1 (the tanks while arp_h9_oxygen

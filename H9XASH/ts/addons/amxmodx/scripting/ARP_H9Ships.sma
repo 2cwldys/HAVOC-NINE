@@ -634,7 +634,7 @@ public ARP_Init()
 	p_FuelPrice = register_cvar("arp_h9_ships_fuel_price","250")
 	p_FuelUnit = register_cvar("arp_h9_ships_fuel_unit","10")
 	p_LaserPrice = register_cvar("arp_h9_ships_laser_price","15000")
-	p_CellPrice = register_cvar("arp_h9_ships_cells_price","250")
+	p_CellPrice = register_cvar("arp_h9_ships_cells_price","750")
 	p_Travel = register_cvar("arp_h9_ships_travel","1")
 	p_TripFuel = register_cvar("arp_h9_ships_trip_fuel","20")
 	// the fuel of a trip to open space alone (no course on from there), as landing from orbit takes none; -1: what any trip takes

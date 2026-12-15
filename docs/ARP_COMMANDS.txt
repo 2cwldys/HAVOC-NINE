@@ -265,7 +265,7 @@
                 left of a scuttled ship: 0: nothing. 1: money for its owner, scuttle_pct percent of what the ship cost); arp_h9_ships_clear 10 (How long people have to leave a
                 pad or a ship before they are moved, in seconds); arp_h9_ships_flight 12 (How long a landing and a take-off last, in seconds); arp_h9_ships_announce 1,
                 arp_h9_ships_near 3000 (Who is told that a ship lands, leaves or is scuttled: 0: nobody); arp_h9_ships_fuel_price 250, arp_h9_ships_fuel_unit 10 (What a
-                canister of ship fuel costs, in dollars, and how much it puts into a tank); arp_h9_ships_laser_price 15000, arp_h9_ships_cells_price 250 (What the Dock Master
+                canister of ship fuel costs, in dollars, and how much it puts into a tank); arp_h9_ships_laser_price 15000, arp_h9_ships_cells_price 750 (What the Dock Master
                 of a port that sells mining gear asks for the Mining Laser, and for a pack of its Mining Cells); arp_h9_ships_travel 1 (The terminal in a ship's cockpit flies it to ports, open
                 space and adventure maps, and the whole game changes its map for that); arp_h9_ships_trip_fuel 20, arp_h9_ships_trip_wait 10 (Fuel for a trip, and the seconds
                 from "Leave" to the departure); arp_h9_ships_cruise 30 (A flight through open space: so many seconds of engines and stars, then

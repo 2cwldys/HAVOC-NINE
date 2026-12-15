@@ -1480,7 +1480,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_fuel_price` | `250` | dollars for a canister |
 | `arp_h9_ships_fuel_unit` | `10` | fuel in a canister |
 | `arp_h9_ships_laser_price` | `15000` | dollars for the Mining Laser, where the Dock Master sells mining gear |
-| `arp_h9_ships_cells_price` | `250` | dollars for a pack of its Mining Cells |
+| `arp_h9_ships_cells_price` | `750` | dollars for a pack of its Mining Cells |
 | `arp_h9_ships_impound` | `25000` | dollars for the release of an impounded ship. |
 | `arp_h9_ships_keep_course` | `0` | 1: the central books keep where a ship in open space waits (over an adventure, or the server Join random found) or the course it is on with the time its cruise ends; when it is boarded again it is back there, and a course flies ... |
 | `arp_h9_ships_near` | `3000` | how near that is, in units from a port NPC or a bay |
