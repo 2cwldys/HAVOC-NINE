@@ -15,6 +15,10 @@
 // NOBODY'S PROPERTY (arp_h9_homes_unowned 1): when the property has no owner (the tax took it back, its owner was killed for good, it was sold) and something is still in
 // its container, the container stays and is open to everybody, until it is empty. Then it goes, until the property has an owner again. Whoever buys it finds what is left.
 //
+// BREAKING IN (arp_h9_homes_raid 1, the owner 2026-12-15): whoever gets into the building (an open door, a lockpick) can open the container and take from it, as a key
+// holder can. With arp_h9_homes_raid_online 1 only while its owner is on the server; else it is locked to all but key holders. With arp_h9_homes_raid_alarm 1 the owner
+// and the key holders who are on the server are told when somebody without a key opens it (once in 30 seconds a container).
+//
 // WHO: the property's owner and everybody with a key to it (ARP_H9_PropertyKey). The use key opens it, beside the player's own inventory.
 //
 // WHAT IS IN IT stays in it until somebody takes it out: over restarts, and when the property is sold or taken back. The next owner finds it there. The contents are in
@@ -61,6 +65,10 @@ native ARP_PropertyNum()
 new p_On
 new p_Slots
 new p_Unowned
+new p_Raid
+new p_RaidOnline
+new p_RaidAlarm
+new Float:g_AlarmAt[HOME_MAX]
 new p_Central
 
 new g_Num
@@ -131,6 +139,12 @@ public plugin_init()
 	p_Glow = register_cvar("arp_h9_homes_glow","1")
 	// 1: the container of a property nobody owns stays, open to everybody, while something is in it. 0: it goes with the owner, its contents kept for the next
 	p_Unowned = register_cvar("arp_h9_homes_unowned","1")
+	// 1: anybody who gets into the building opens its container (a break-in). 0: only key holders
+	p_Raid = register_cvar("arp_h9_homes_raid","0")
+	// 1: a break-in only while the property's owner is on the server. 0: at any time
+	p_RaidOnline = register_cvar("arp_h9_homes_raid_online","1")
+	// 1: the owner and the key holders on the server are told when somebody without a key opens it
+	p_RaidAlarm = register_cvar("arp_h9_homes_raid_alarm","1")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
 	st_order()
@@ -382,18 +396,73 @@ bool:has_stuff(h)
 	return false
 }
 
-// He may open it: he has a key to the property, or nobody owns it (arp_h9_homes_unowned 1). The owner is asked now, not at the last Owners()
-bool:may_open(h,id,&bool:open)
+enum
 {
-	open = false
+	ACC_LOCKED = 0,      // no key
+	ACC_AWAY,            // no key, and a break-in waits for the owner to be on the server
+	ACC_KEY,             // the owner or a key holder
+	ACC_NOBODY,          // nobody owns the property (arp_h9_homes_unowned 1)
+	ACC_RAID             // a break-in (arp_h9_homes_raid 1)
+}
+
+// What he may do with it. The owner is asked now, not at the last Owners()
+access_of(h,id)
+{
 	if(!g_StKnown[id] || !g_Prop[h])
-		return false
+		return ACC_LOCKED
 	new auth[36]
 	ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
-	if(auth[0])
-		return ARP_H9_PropertyKey(g_Prop[h],id) != 0
-	open = get_pcvar_num(p_Unowned) != 0
-	return open
+	if(!auth[0])
+		return get_pcvar_num(p_Unowned) ? ACC_NOBODY : ACC_LOCKED
+	if(ARP_H9_PropertyKey(g_Prop[h],id))
+		return ACC_KEY
+	if(!get_pcvar_num(p_Raid))
+		return ACC_LOCKED
+	if(get_pcvar_num(p_RaidOnline) && !online(auth))
+		return ACC_AWAY
+	return ACC_RAID
+}
+
+// the player whose character key this is is on the server
+bool:online(const auth[])
+{
+	new key[36]
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && !is_user_bot(id))
+		{
+			ARP_GetUserKey(id,key,35)
+			if(equal(key,auth))
+				return true
+		}
+	return false
+}
+
+// a break-in: the owner and the key holders on the server are told, once in 30 seconds a container
+alarm(h,thief)
+{
+	if(!get_pcvar_num(p_RaidAlarm) || get_gametime() < g_AlarmAt[h])
+		return
+	g_AlarmAt[h] = get_gametime() + 30.0
+	new name[33]
+	ARP_PropertyGetExternalName(g_Prop[h],name,charsmax(name))
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(id != thief && is_user_connected(id) && !is_user_bot(id) && g_StKnown[id] && ARP_H9_PropertyKey(g_Prop[h],id))
+		{
+			client_print(id,print_chat,"[ARP] Somebody is going through the storage of %s!",name[0] ? name : "your property")
+			client_print(id,print_center,"Somebody is going through your storage!")
+		}
+}
+
+// he cannot open it: tells him why
+bool:refused(id,acc)
+{
+	if(acc == ACC_AWAY)
+		client_print(id,print_chat,"[ARP] It is locked: its owner is away.")
+	else if(acc == ACC_LOCKED)
+		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	else
+		return false
+	return true
 }
 
 box_make(h)
@@ -652,16 +721,18 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	if(h < 0)
 		return 0
 
-	new bool:open
-	if(!may_open(h,id,open))
-	{
-		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	new acc = access_of(h,id)
+	if(refused(id,acc))
 		return 1
-	}
 	if(what == BOX_OPEN)
 	{
-		if(open)
+		if(acc == ACC_NOBODY)
 			client_print(id,print_chat,"[ARP] Nobody owns this property: its storage is open to anyone.")
+		else if(acc == ACC_RAID)
+		{
+			client_print(id,print_chat,"[ARP] This is not yours: whatever you take is stolen.")
+			alarm(h,id)
+		}
 		if(g_Lid[h] != LID_OPEN)
 			lid(h,LID_OPENS)
 		return 0
@@ -690,12 +761,8 @@ public ARP_BoxMove(id,ent,from,to,num)
 	if(h < 0)
 		return 0
 
-	new bool:open
-	if(!may_open(h,id,open))
-	{
-		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	if(refused(id,access_of(h,id)))
 		return 1
-	}
 
 	new fitem,fnum,titem,tnum
 	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)

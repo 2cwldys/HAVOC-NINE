@@ -617,8 +617,12 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     property                                         arp_h9_homes_slots (48),
                                                      arp_h9_homes_glow (1),                 0: no violet field, glow or light on the
                                                                                             containers (only owners and key holders see it)
-                                                     arp_h9_homes_unowned (1)               0: an unowned property's container goes; its
+                                                     arp_h9_homes_unowned (1),              0: an unowned property's container goes; its
                                                                                             contents wait for the next owner
+                                                     arp_h9_homes_raid (0; arp.cfg 1),      0: only the owner and key holders open it; 1: a
+                                                     arp_h9_homes_raid_online (1),          break-in (whoever gets into the building), only
+                                                     arp_h9_homes_raid_alarm (1)            while the owner is on the server, and the owner
+                                                                                            and key holders are told
     ARP_H9Vault: every character's own storage at    arp_h9_vault (0; arp.cfg 1),           0: not offered; what is in it stays saved
     the banks and ATMs                               arp_h9_vault_slots (32),               arp_h9_vault_cells 0: laid out anew at
                                                      arp_h9_vault_cells (0; arp.cfg 1)      each opening, the kinds in a row
