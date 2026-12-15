@@ -310,6 +310,7 @@ new g_ItemModel[] = "models/arp/w_backpack.mdl"
 // H9: the models of dropped items that are no backpack (arp_h9_itemmodels, H9_ItemModelsPrecache, H9_ItemModel): an item's name in lower case -> its model, as configs\arp\itemmodels.ini
 // gives it. Only models that are precached are in it; 0 when there is none.
 new Trie:g_ItemModels
+new Trie:g_ItemSkins                 // H9: ... and the skin, where itemmodels.ini gives one (a third column)
 new p_H9ItemModels
 new g_BoxClassname[] = "arp_h9_box"	// H9: a container in the world (ARP_Inventory)
 new Float:g_H9ItemScan[MAX_PLAYERS + 1]	// H9: when a player's look at the dropped items was last tried (GetMsg)
@@ -1413,7 +1414,7 @@ bool:H9_AdventureMap()
 // paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx"}
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx"}
 
 H9_AdventureStart()
 {
@@ -3022,7 +3023,7 @@ H9_MakePack(id,ItemId,Num)
 	if(get_pcvar_num(p_Performance) <= 10 || Num < 1 || !UTIL_ARP_ValidItemId(ItemId))
 		return 0
 
-	new Name[33],Shown[33],Model[64]
+	new Name[33],Shown[33],Model[64],Skin
 	H9_ItemKey(ItemId,Name,32)
 
 	// what the item looks like goes by its name, or by the picture's name for gear
@@ -3031,7 +3032,7 @@ H9_MakePack(id,ItemId,Num)
 	else
 		copy(Shown,32,Name)
 
-	H9_ItemModel(Shown,Model,63)
+	H9_ItemModel(Shown,Model,63,Skin)
 
 	new Ent = create_entity("info_target"),Float:Origin[3]
 	if(!Ent)
@@ -3042,6 +3043,7 @@ H9_MakePack(id,ItemId,Num)
 	entity_get_vector(id,EV_VEC_origin,Origin)
 	entity_set_string(Ent,EV_SZ_classname,g_ItemClassname)
 	entity_set_model(Ent,Model)
+	entity_set_int(Ent,EV_INT_skin,Skin)
 	entity_set_origin(Ent,Origin)
 	entity_set_string(Ent,EV_SZ_noise,Name)
 	//entity_set_int(Ent,EV_INT_iuser1,ItemId)
@@ -4079,8 +4081,9 @@ H9_ItemModelsPrecache()
 	}
 
 	g_ItemModels = TrieCreate()
+	g_ItemSkins = TrieCreate()
 
-	new Line[160],Name[33],Model[64]
+	new Line[160],Name[33],Model[64],Skin[8]
 	while(!feof(File))
 	{
 		Line[0] = 0
@@ -4092,7 +4095,8 @@ H9_ItemModelsPrecache()
 
 		Name[0] = 0
 		Model[0] = 0
-		parse(Line,Name,32,Model,63)
+		Skin[0] = 0
+		parse(Line,Name,32,Model,63,Skin,7)
 		strtolower(Name)
 
 		if(!Name[0] || !Model[0])
@@ -4103,15 +4107,19 @@ H9_ItemModelsPrecache()
 		{
 			precache_model(Model)
 			TrieSetString(g_ItemModels,Name,Model)
+			if(str_to_num(Skin) > 0)
+				TrieSetCell(g_ItemSkins,Name,str_to_num(Skin))
 		}
 	}
 	fclose(File)
 }
 
-// H9: the model of an item's pack: the one itemmodels.ini has for its name, else the one of the longest start of the name that has a line with a star ("Ship Deed *"), else the backpack
-H9_ItemModel(const ItemName[],Model[],Len)
+// H9: the model of an item's pack: the one itemmodels.ini has for its name, else the one of the longest start of the name that has a line with a star ("Ship Deed *"), else the backpack.
+// Skin: the skin its line gives the model, 0 without one
+H9_ItemModel(const ItemName[],Model[],Len,&Skin = 0)
 {
 	copy(Model,Len,g_ItemModel)
+	Skin = 0
 
 	if(!g_ItemModels || !get_pcvar_num(p_H9ItemModels))
 		return
@@ -4121,7 +4129,10 @@ H9_ItemModel(const ItemName[],Model[],Len)
 	strtolower(Key)
 
 	if(TrieGetString(g_ItemModels,Key,Model,Len))
+	{
+		TrieGetCell(g_ItemSkins,Key,Skin)
 		return
+	}
 
 	for(new Cut = strlen(Key) - 1;Cut > 0;Cut--)
 		if(Key[Cut] == ' ')

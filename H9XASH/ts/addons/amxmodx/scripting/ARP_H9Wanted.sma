@@ -35,6 +35,8 @@ native ARP_GetUserZone(id,zone[],len)
 // License covers the permitted ones, the Restricted License these and the restricted ones, no license the prohibited ones. Which a weapon is, the gun shops of the map's npcs.ini say
 // (addgun "item price class": 0 permitted, 1 restricted), and for a weapon no shop has, its item's description. Contraband: what the map's black market dealers sell and nobody else
 // does, and every item whose name has a piece of arp_h9_law_contraband in it, a weapon too, whatever licence he has. The shops and dealers of the maps in arp_h9_law_maps count on every map. The fine is arp_h9_law_fine for each, from the wallet, then from the bank, which may go below zero.
+// The crystals and Spice of ARP_H9Mining (docs\ARP_MINING.txt) say themselves whether they are contraband (H9Mine_Contraband) and what each unit of them is fined (H9Mine_Fine): that fine
+// for each unit found, the whole stack counted, in place of arp_h9_law_fine.
 
 #define W_SIDES      8           // the factions that can have a bounty on one player at a time; a ninth takes the place of the smallest
 #define W_TASK       5471
@@ -145,7 +147,7 @@ public plugin_init()
 	// .follow, which tsrp_roambots hears
 	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
-	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue)")
+	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet)")
 	// stars of a bounty with the town's holder for contraband a search finds: a patrol's or an NPC's (H9Law_Search, H9Law_Seize) and one by a member
 	// of the side that holds the town where he stands (ARP's Player_Search); once a minute at most for one player. 0: a search only fines and takes
 	p_LawStars = register_cvar("arp_h9_law_contraband_stars","0")
@@ -1678,9 +1680,20 @@ gun_name(gun,out[],len)
 		copy(out,len,"a weapon")
 }
 
-// contraband: only the black market has it, or its name is on the list
+// contraband: only the black market has it, or its name is on the list, or ARP_H9Mining says it is (a smuggled crystal, Spice)
 bool:contraband(item)
-	return (item < LAW_ITEMS && g_ItemDealer[item] && !g_ItemShop[item]) || named(item,p_Contraband)
+	return (item < LAW_ITEMS && g_ItemDealer[item] && !g_ItemShop[item]) || named(item,p_Contraband) || mine_ask("H9Mine_Contraband",item) > 0
+
+// ARP_H9Mining (callfunc) about one of its items: whether it is contraband, or what a search fines for each unit of it (0: arp_h9_law_fine for each piece, as anything else)
+mine_ask(const func[],item)
+{
+	if(item < 1 || !runs("ARP_H9Mining.amxx") || callfunc_begin(func,"ARP_H9Mining.amxx") != 1)
+		return 0
+
+	callfunc_push_int(item)
+
+	return callfunc_end()
+}
 
 // ARP_H9Ships (callfunc): whether an item is contraband; 0 for a number that is no item
 public H9Law_Contraband(item,unused)
@@ -1884,7 +1897,7 @@ law_found(id,text[192],num,const name[],bool:take)
 law_search(id,bool:take)
 {
 	law_load()
-	new guns[LAW_GUNS],found,name[64],text[192],num,gun
+	new guns[LAW_GUNS],found,name[64],text[192],num,gun,unit,each,units
 
 	// the items first when they are taken: gear that he wields goes out of his hands with its item, so what is on him after that is no item
 	if(!take)
@@ -1906,7 +1919,14 @@ law_search(id,bool:take)
 		if(num < 1)
 			continue
 
-		found += num
+		// what ARP_H9Mining fines by the unit is fined so, the whole stack, and not by the piece
+		if(!gun && (unit = mine_ask("H9Mine_Fine",item)) > 0)
+		{
+			each += unit * num
+			units += num
+		}
+		else
+			found += num
 		law_found(id,text,num,name,take)
 	}
 
@@ -1933,10 +1953,10 @@ law_search(id,bool:take)
 		law_found(id,text,num,name,take)
 	}
 
-	if(!found)
+	if(!found && !each)
 		return 0
 
-	new amount = found * max(get_pcvar_num(p_Fine),0)
+	new amount = found * max(get_pcvar_num(p_Fine),0) + each
 	if(amount > 0)
 		fine(id,amount)
 
@@ -1953,7 +1973,7 @@ law_search(id,bool:take)
 	if(take || amount > 0)
 	{
 		new what[96]
-		formatex(what,95,take ? "was searched by a patrol, which took %d of his things" : "was searched by a patrol, which found %d things",found)
+		formatex(what,95,take ? "was searched by a patrol, which took %d of his things" : "was searched by a patrol, which found %d things",found + units)
 		law_log(id,what,amount)
 	}
 

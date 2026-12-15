@@ -888,6 +888,10 @@ def shielding_blue(p):
     shielding(p, (84, 156, 250), 3)
 
 
+def shielding_violet(p):
+    shielding(p, (176, 96, 255), 3)
+
+
 def scrap_metal(p):
     """Scrap metal: a crushed can, a bent bar and a big nut."""
     ax = Axis((3.5, 25.5), (27.5, 12))
@@ -1248,6 +1252,63 @@ def fitted_action(p):
         p.ell(x - 1, 14, x + 1, 16, GOLD, w=0.4)
 
 
+def crystal(p, dark, mid, light, pale):
+    """A cluster of mining crystals on a lump of rock: three six-sided crystals with pointed ends, each with a dark, a light and a middle facet,
+    and a glint (the mining plugin's crystals, as crystal.mdl draws them: Quartz, Azurite, Verdite, Aurite, Pyrope, Voidstone)."""
+    def prism(a, b, w, tip):
+        ax = Axis(a, b)
+        top = ax.len - tip
+        h = w / 2.0
+        p.poly([ax.at(0, -h), ax.at(top, -h), ax.at(ax.len, 0), ax.at(top, h), ax.at(0, h)], mid, w=0.8)
+        i = 0.45   # the facets inside the edge
+        p.poly([ax.at(0.2, -h + i), ax.at(top, -h + i), ax.at(ax.len - 1.2, -0.25), ax.at(top, -h / 3)], dark, ol=None)
+        p.poly([ax.at(0.2, -h / 3), ax.at(top, -h / 3), ax.at(ax.len - 1.2, -0.25), ax.at(ax.len - 1.2, 0.25), ax.at(top, h / 3), ax.at(0.2, h / 3)], light, ol=None)
+        p.poly([ax.at(top, -h / 3), ax.at(ax.len - 0.9, 0), ax.at(top, h / 3)], pale, ol=None)
+        p.line(*ax.at(top, -h + i), *ax.at(top, h - i), 0.35, pale)
+        p.line(*ax.at(1.2, -0.1), *ax.at(top - 1.5, -0.1), 0.6, pale)
+    p.poly([(2.6, 30.4), (4.4, 26), (9, 24.2), (16, 23.6), (23.4, 24.2), (27.8, 26), (29.4, 30.4)], (92, 80, 70), w=0.8)
+    p.poly([(5.4, 29.4), (7, 26.6), (11, 25.4), (15, 25.4), (12.6, 28.2), (8.4, 29.4)], (128, 114, 98), ol=None)
+    prism((10.6, 27.6), (4.2, 9.6), 7, 4.6)
+    prism((21.8, 27.6), (28.2, 11.6), 6.6, 4.4)
+    prism((16, 28), (16.2, 1.6), 9, 6)
+    prism((20.6, 29.6), (23.2, 19.4), 4.6, 3)
+    # the glint
+    p.poly([(21.2, 4.6), (21.9, 7), (24.4, 7.7), (21.9, 8.4), (21.2, 10.8), (20.5, 8.4), (18, 7.7), (20.5, 7)], (255, 255, 255), ol=None)
+
+
+def spice(p):
+    """A lump of spice (the mining plugin's, as w_spice.mdl draws it): plates of dark rust crust with hot amber glowing in the cracks between them,
+    a few amber grains, and gold dust."""
+    p.line(2.6, 28.4, 29.4, 28.4, 1.4, (62, 50, 44))
+    p.poly([(3, 27.5), (3.6, 22), (6.4, 17.6), (8.6, 12.6), (12.8, 9.4), (16.4, 7.6), (20.8, 8.6), (24.4, 11.8), (26.6, 16.4), (28.6, 21), (29, 27.5)],
+           (255, 180, 56), w=0.8)
+    n1, n2, n3, n4, n5, a, b = (12.4, 15.8), (19.6, 14.4), (9.4, 22.4), (17.2, 21.2), (23.6, 21.8), (9.8, 18.6), (23.2, 17.2)
+    plates = [[(3, 27.5), (3.6, 22), (6.4, 17.6), a, n3, (7.4, 27.5)], [(6.4, 17.6), (8.6, 12.6), (12.8, 9.4), n1, a],
+              [(12.8, 9.4), (16.4, 7.6), (20.8, 8.6), n2, n1], [(20.8, 8.6), (24.4, 11.8), (26.6, 16.4), b, n2], [a, n1, n2, b, n4, n3],
+              [b, (26.6, 16.4), (28.6, 21), n5, n4], [(7.4, 27.5), n3, n4, (17.8, 27.5)], [(17.8, 27.5), n4, n5, (28.6, 21), (29, 27.5)]]
+    for k, pl in enumerate(plates):
+        cx, cy = sum(x for x, _ in pl) / len(pl), sum(y for _, y in pl) / len(pl)
+        inset = []
+        for x, y in pl:   # each plate drawn in from its edges: the glow shows between them
+            d = math.hypot(x - cx, y - cy)
+            f = max(0.0, 1 - 0.7 / d)
+            inset.append((cx + (x - cx) * f, min(26.8, cy + (y - cy) * f)))
+        p.poly(inset, (104, 42, 16) if k % 2 else (128, 54, 20), ol=None)
+        # the lit upper edge of the crust
+        top = min(range(len(inset)), key=lambda i: inset[i][1] + inset[(i + 1) % len(inset)][1])
+        q = inset[(top + 1) % len(inset)]
+        p.line(inset[top][0], inset[top][1], q[0], q[1], 0.6, (186, 94, 34))
+        # a pore glowing in it
+        if k % 3 == 1:
+            p.rect(cx - 0.5, cy - 0.5, cx + 0.5, cy + 0.5, (255, 196, 84), ol=None)
+    for x, y in ((6.2, 24.6), (21.4, 24.8), (15.2, 12.4), (24.6, 15.4)):
+        p.rect(x - 0.4, y - 0.4, x + 0.4, y + 0.4, (255, 228, 140), ol=None)
+    # grains on it and beside it
+    for x, y, r in ((16.2, 7.4, 1.6), (11, 9.6, 1.2), (29.4, 25.6, 1.3)):
+        p.poly([(x, y - r * 1.4), (x + r, y), (x, y + r), (x - r, y)], (220, 128, 36), w=0.5)
+        p.poly([(x, y - r * 1.4), (x + r, y), (x, y)], (255, 206, 110), ol=None)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1310,10 +1371,21 @@ LATER = {
     "Antiseptic": antiseptic,
     # The Mining Laser's cells (ARP_TS: caliber 17)
     "Mining Cells Ammo": lambda p: cell_ammo(p, "MINING", (255, 132, 36), (255, 226, 170)),
+    # The mining crystals (the mining plugin; models/h9/crystal.mdl and w_crystal.mdl, skins 0 to 5)
+    "Quartz Crystal": lambda p: crystal(p, (124, 136, 164), (190, 200, 222), (236, 242, 252), (255, 255, 255)),
+    "Azurite Crystal": lambda p: crystal(p, (24, 56, 156), (52, 116, 232), (124, 182, 255), (222, 240, 255)),
+    "Verdite Crystal": lambda p: crystal(p, (18, 106, 50), (46, 176, 90), (132, 238, 152), (224, 255, 230)),
+    "Aurite Crystal": lambda p: crystal(p, (148, 90, 10), (226, 166, 36), (255, 222, 100), (255, 248, 204)),
+    "Pyrope Crystal": lambda p: crystal(p, (118, 10, 24), (204, 34, 46), (255, 112, 106), (255, 216, 208)),
+    "Voidstone Crystal": lambda p: crystal(p, (40, 12, 64), (88, 34, 140), (176, 96, 246), (238, 210, 255)),
+    # Spice, mined in the deepest level (the mining plugin; models/h9/spice.mdl and w_spice.mdl)
+    "Spice": spice,
+    # The Voidstone shield (ARP_H9Shielding): all three cells lit, in violet
+    "Combat Shielding (Violet)": shielding_violet,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
-STARTS = ["Ship Deed", "Combat Shielding (Yellow)", "Combat Shielding (Green)", "Combat Shielding (Blue)"]
+STARTS = ["Ship Deed", "Combat Shielding (Yellow)", "Combat Shielding (Green)", "Combat Shielding (Blue)", "Combat Shielding (Violet)"]
 # other spellings of a picture's name: the adventure's weapons (msscript/scripts/items), whose names hold no quotation marks
 ALSO = {
     "vz. 61 Skorpion": 'vz. 61 "Skorpion"',

@@ -142,25 +142,33 @@ Gun Bench|138
 Medical Bench|139
 Antiseptic|140
 Mining Cells Ammo|141
-Beretta 92F|142
-Bypass Tool|143
-Can of Beer|144
-Canteen of Rotgut|145
-Combat Machete|146
-Field Medkit|147
-Heavy Ammo|148
-Light Plate Carrier|149
-Mech Rocket|150
-Primary Ammo|151
-Ration Bar|152
-Shock Baton|153
-Special Ammo|154
-Stim Injector|155
-Thermal Shield Cell|156
-Trauma Kit|157
-Mech|158
-Mech (Republic)|159
-Mech (Insurrection)|160
+Quartz Crystal|142
+Azurite Crystal|143
+Verdite Crystal|144
+Aurite Crystal|145
+Pyrope Crystal|146
+Voidstone Crystal|147
+Spice|148
+Combat Shielding (Violet)|149
+Beretta 92F|150
+Bypass Tool|151
+Can of Beer|152
+Canteen of Rotgut|153
+Combat Machete|154
+Field Medkit|155
+Heavy Ammo|156
+Light Plate Carrier|157
+Mech Rocket|158
+Primary Ammo|159
+Ration Bar|160
+Shock Baton|161
+Special Ammo|162
+Stim Injector|163
+Thermal Shield Cell|164
+Trauma Kit|165
+Mech|166
+Mech (Republic)|167
+Mech (Insurrection)|168
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -190,3 +198,4 @@ Ship Deed *|103
 Combat Shielding (Yellow) *|117
 Combat Shielding (Green) *|118
 Combat Shielding (Blue) *|119
+Combat Shielding (Violet) *|149

@@ -11,8 +11,9 @@
 
 // H9: ARP_H9Shielding -- combat shielding, a worn field that takes damage before armour and health (arp_h9_shielding 1; docs\ARP_SHIELDING.txt).
 //
-// THREE KINDS: yellow, green and blue. Using the item, /shield or the command arp_shield switches it on and off; one is on at a time, and using another changes over to it.
-// At nothing left the shell breaks and the item is used up. Blue alone comes back, while it is on and has not been hit for a time.
+// FOUR KINDS: yellow, green, blue and violet. Using the item, /shield or the command arp_shield switches it on and off; one is on at a time, and using another changes over to it.
+// At nothing left the shell breaks and the item is used up. Blue and violet come back, while on and not hit for a time. Violet is made only of Voidstone, at a Crafting Bench
+// (crafting_craft.ini); a game library without violet (the cvar h9_shielding_violet) is told it is blue, and draws it so.
 //
 // THE POINTS are counted by the game library while one is on (reTS\dlls\h9_shielding.cpp: the command h9_shielding), because every source of damage comes by there. It tells this
 // plugin of every change with arp_h9_shield_ev, and of the end. A shell is taken for switched off only when the library says so.
@@ -40,15 +41,17 @@
 #define YELLOW    0
 #define GREEN     1
 #define BLUE      2
-#define COLOURS   3
+#define VIOLET    3
+#define COLOURS   4
 
-new const g_Prefix[COLOURS][] = {"shield:yellow#","shield:green#","shield:blue#"}
-new const g_Name[COLOURS][] = {"Combat Shielding (Yellow)","Combat Shielding (Green)","Combat Shielding (Blue)"}
+new const g_Prefix[COLOURS][] = {"shield:yellow#","shield:green#","shield:blue#","shield:violet#"}
+new const g_Name[COLOURS][] = {"Combat Shielding (Yellow)","Combat Shielding (Green)","Combat Shielding (Blue)","Combat Shielding (Violet)"}
 new const g_Desc[COLOURS][] =
 {
 	"A field that stops damage. Use it to switch it on or off.",
 	"A strong field that stops damage. Use it: on or off.",
-	"The strongest field. It recharges while on. Illegal."
+	"A very strong field. It recharges while on. Illegal.",
+	"The strongest field, cut from Voidstone. It recharges. Illegal."
 }
 new const g_Sounds[][] = {"on","off","hit1","hit2","hit3","low","break","recharge"}
 
@@ -106,6 +109,7 @@ public plugin_init()
 	p_Most[YELLOW] = register_cvar("arp_h9_shielding_yellow","100")
 	p_Most[GREEN] = register_cvar("arp_h9_shielding_green","200")
 	p_Most[BLUE] = register_cvar("arp_h9_shielding_blue","350")
+	p_Most[VIOLET] = register_cvar("arp_h9_shielding_violet","500")
 	p_Rate = register_cvar("arp_h9_shielding_recharge","5")
 	p_Delay = register_cvar("arp_h9_shielding_delay","12")
 	p_Fall = register_cvar("arp_h9_shielding_fall","0")
@@ -337,7 +341,7 @@ raise(id,kind)
 	}
 
 	new colour = g_KindColour[kind],points = points_of(kind),Float:rate,Float:delay
-	if(colour == BLUE)
+	if(colour == BLUE || colour == VIOLET)
 	{
 		rate = floatmax(get_pcvar_float(p_Rate),0.0)
 		delay = floatmax(get_pcvar_float(p_Delay),0.0)
@@ -350,7 +354,8 @@ raise(id,kind)
 
 	server_cmd("h9_shielding map 1")
 	server_cmd("h9_shielding fall %d",get_pcvar_num(p_Fall) ? 1 : 0)
-	server_cmd("h9_shielding on %d %d %d %d %.2f %.2f",id,colour + 1,points,most(colour),delay,rate)
+	// violet is 4 to a game library that has it (h9_shielding_violet), blue's 3 to an older one
+	server_cmd("h9_shielding on %d %d %d %d %.2f %.2f",id,colour == VIOLET && !cvar_exists("h9_shielding_violet") ? BLUE + 1 : colour + 1,points,most(colour),delay,rate)
 	server_exec()
 
 	ARP_ClientPrint(id,"%s is on: %d of %d points.",g_Name[colour],points,most(colour))
