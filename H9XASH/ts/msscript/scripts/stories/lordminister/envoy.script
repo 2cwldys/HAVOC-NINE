@@ -1,4 +1,4 @@
-//dialog_maker lordminister db2f0d86d665234d: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
+//dialog_maker lordminister 45fbedbf4850a26a: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
 //Missions of the Lord Minister: Minister's Envoy
 //talk.* and $talk are explained in msscript/src/monsters/talk.h
 #scope server
@@ -48,6 +48,36 @@
 		talk.goto PARAM1 line_mars_ready
 		exitevent
 	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.samples) != 1 ) local L_OK 0
+	if ( $talk(PARAM1,step,lordminister.samples) isnot quartz ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_samples_quartz
+		exitevent
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.samples) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_samples_ready
+		exitevent
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.research) != 1 ) local L_OK 0
+	if ( $talk(PARAM1,step,lordminister.research) isnot verdite ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_research_verdite
+		exitevent
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.research) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_research_ready
+		exitevent
+	}
 	talk.goto PARAM1 line_hello
 }
 
@@ -84,13 +114,31 @@
 		local reg.mitem.callback answer_hello_4
 		menuitem.register
 	}
+	local L_OK 1
+	if ( $talk(PARAM1,state,lordminister.samples) isnot active ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "What about the samples?"
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_hello_5
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,state,lordminister.research) isnot active ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "What about the research?"
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_hello_6
+		menuitem.register
+	}
 	local reg.mitem.title "Who is the Lord Minister?"
 	local reg.mitem.type callback
-	local reg.mitem.callback answer_hello_5
+	local reg.mitem.callback answer_hello_7
 	menuitem.register
 	local reg.mitem.title "Goodbye."
 	local reg.mitem.type callback
-	local reg.mitem.callback answer_hello_6
+	local reg.mitem.callback answer_hello_8
 	menuitem.register
 }
 { answer_hello_1
@@ -106,9 +154,15 @@
 	talk.goto PARAM1 line_mars_on
 }
 { answer_hello_5
-	talk.goto PARAM1 line_who
+	talk.goto PARAM1 line_samples_on
 }
 { answer_hello_6
+	talk.goto PARAM1 line_research_on
+}
+{ answer_hello_7
+	talk.goto PARAM1 line_who
+}
+{ answer_hello_8
 	talk.end PARAM1
 }
 
@@ -153,13 +207,32 @@
 		local reg.mitem.callback answer_work_3
 		menuitem.register
 	}
+	local L_OK 1
+	if ( $talk(PARAM1,canstart,lordminister.samples) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "Bring crystals from the asteroid."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_work_4
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,times,lordminister.samples) < 1 ) local L_OK 0
+	if ( $talk(PARAM1,canstart,lordminister.research) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "Find rare crystals for his research."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_work_5
+		menuitem.register
+	}
 	local reg.mitem.title "Something else."
 	local reg.mitem.type callback
-	local reg.mitem.callback answer_work_4
+	local reg.mitem.callback answer_work_6
 	menuitem.register
 	local reg.mitem.title "Not today."
 	local reg.mitem.type callback
-	local reg.mitem.callback answer_work_5
+	local reg.mitem.callback answer_work_7
 	menuitem.register
 }
 { answer_work_1
@@ -172,9 +245,15 @@
 	talk.goto PARAM1 line_mars
 }
 { answer_work_4
-	talk.goto PARAM1 line_hello
+	talk.goto PARAM1 line_samples
 }
 { answer_work_5
+	talk.goto PARAM1 line_research
+}
+{ answer_work_6
+	talk.goto PARAM1 line_hello
+}
+{ answer_work_7
 	talk.end PARAM1
 }
 
@@ -342,6 +421,216 @@
 	talk.quest PARAM1 advance lordminister.mars
 	talk.deal PARAM1 line_mars_ready
 	talk.goto PARAM1 line_paid
+}
+
+{ line_samples
+	talk.say "The Ministry wants to know what the asteroid is worth. Go to Cinder Station, mine five quartz crystals and three azurite, and bring them to me as samples."
+	local reg.mitem.title "I will bring them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_1
+	menuitem.register
+	local reg.mitem.title "Let me think about it."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_2
+	menuitem.register
+}
+{ answer_samples_1
+	talk.quest PARAM1 start lordminister.samples
+	talk.deal PARAM1 line_samples
+	talk.goto PARAM1 line_samples_on
+}
+{ answer_samples_2
+	talk.goto PARAM1 line_work
+}
+
+{ line_samples_on
+	talk.say "Cinder Station on the asteroid. A ship takes you, or the gate of the hive. The Dock Master sells the laser. Five quartz, three azurite. They grow near the top."
+	local reg.mitem.title "I am on my way."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_on_1
+	menuitem.register
+	local reg.mitem.title "I give this mission up."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_on_2
+	menuitem.register
+}
+{ answer_samples_on_1
+	talk.end PARAM1
+}
+{ answer_samples_on_2
+	talk.quest PARAM1 fail lordminister.samples
+	talk.deal PARAM1 line_samples_on
+	talk.goto PARAM1 line_given_up
+}
+
+{ line_samples_quartz
+	talk.say "Quartz. Five pieces, clear and whole. The Ministry will weigh every one. Do you hand them over?"
+	local reg.mitem.title "Here they are."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_quartz_1
+	menuitem.register
+	local reg.mitem.title "I keep them for now."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_quartz_2
+	menuitem.register
+}
+{ answer_samples_quartz_1
+	talk.quest PARAM1 advance lordminister.samples
+	talk.deal PARAM1 line_samples_quartz
+	talk.goto PARAM1 line_samples_more
+}
+{ answer_samples_quartz_2
+	talk.end PARAM1
+}
+
+{ line_samples_more
+	talk.say "Good. Now the blue one: three azurite crystals, and the samples are complete."
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.samples) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "I have them here."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_samples_more_1
+		menuitem.register
+	}
+	local reg.mitem.title "I will get them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_more_2
+	menuitem.register
+}
+{ answer_samples_more_1
+	talk.quest PARAM1 advance lordminister.samples
+	talk.deal PARAM1 line_samples_more
+	talk.goto PARAM1 line_paid
+}
+{ answer_samples_more_2
+	talk.end PARAM1
+}
+
+{ line_samples_ready
+	talk.say "Azurite, three pieces, as he ordered. With these the Ministry knows what the rock holds. Do you hand them over?"
+	local reg.mitem.title "Here they are."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_ready_1
+	menuitem.register
+	local reg.mitem.title "I keep them for now."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_samples_ready_2
+	menuitem.register
+}
+{ answer_samples_ready_1
+	talk.quest PARAM1 advance lordminister.samples
+	talk.deal PARAM1 line_samples_ready
+	talk.goto PARAM1 line_paid
+}
+{ answer_samples_ready_2
+	talk.end PARAM1
+}
+
+{ line_research
+	talk.say "Your samples pleased him. Now the Ministry's research needs rarer stones: three verdite and two aurite, from deep in the asteroid. He pays well for them."
+	local reg.mitem.title "I will dig for them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_1
+	menuitem.register
+	local reg.mitem.title "Let me think about it."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_2
+	menuitem.register
+}
+{ answer_research_1
+	talk.quest PARAM1 start lordminister.research
+	talk.deal PARAM1 line_research
+	talk.goto PARAM1 line_research_on
+}
+{ answer_research_2
+	talk.goto PARAM1 line_work
+}
+
+{ line_research_on
+	talk.say "Three verdite, two aurite. The deep levels of the asteroid have them. Not the red or the violet ones: those are contraband, and the Ministry does not touch them."
+	local reg.mitem.title "I am on my way."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_on_1
+	menuitem.register
+	local reg.mitem.title "I give this mission up."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_on_2
+	menuitem.register
+}
+{ answer_research_on_1
+	talk.end PARAM1
+}
+{ answer_research_on_2
+	talk.quest PARAM1 fail lordminister.research
+	talk.deal PARAM1 line_research_on
+	talk.goto PARAM1 line_given_up
+}
+
+{ line_research_verdite
+	talk.say "Verdite. Three pieces, green as he asked. Do you hand them over?"
+	local reg.mitem.title "Here they are."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_verdite_1
+	menuitem.register
+	local reg.mitem.title "I keep them for now."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_verdite_2
+	menuitem.register
+}
+{ answer_research_verdite_1
+	talk.quest PARAM1 advance lordminister.research
+	talk.deal PARAM1 line_research_verdite
+	talk.goto PARAM1 line_research_more
+}
+{ answer_research_verdite_2
+	talk.end PARAM1
+}
+
+{ line_research_more
+	talk.say "Good. Now two aurite crystals, the golden ones, and the research can begin."
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.research) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "I have them here."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_research_more_1
+		menuitem.register
+	}
+	local reg.mitem.title "I will get them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_more_2
+	menuitem.register
+}
+{ answer_research_more_1
+	talk.quest PARAM1 advance lordminister.research
+	talk.deal PARAM1 line_research_more
+	talk.goto PARAM1 line_paid
+}
+{ answer_research_more_2
+	talk.end PARAM1
+}
+
+{ line_research_ready
+	talk.say "Aurite, two pieces. The Ministry's scholars will be glad of them. Do you hand them over?"
+	local reg.mitem.title "Here they are."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_ready_1
+	menuitem.register
+	local reg.mitem.title "I keep them for now."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_research_ready_2
+	menuitem.register
+}
+{ answer_research_ready_1
+	talk.quest PARAM1 advance lordminister.research
+	talk.deal PARAM1 line_research_ready
+	talk.goto PARAM1 line_paid
+}
+{ answer_research_ready_2
+	talk.end PARAM1
 }
 
 { line_paid

@@ -55,6 +55,11 @@ packs, are traded, stored, sold at a market stall and lost at death as anything 
               ts_metropolis_b6, iburgcity_b3v5 and iburgcity_b3v6. Nobody on the asteroid buys them. arp_h9_market moves the price between 70 and 140 percent
               and lowers it with every one sold (arp_h9_market_trade), so a big load sells for less each time. The price in crystals.ini is only what using
               the item says; the npcs.ini lines are what is paid.
+  The Ministry pays for samples: the Minister's Envoy in Alexandria (h9_tsrp_hive, msscript's story lordminister, docs\MSSCRIPT.txt section 8) gives two
+              missions, each again a day after it was done. "Samples for the Ministry": get to Cinder Station on the asteroid, then bring him 5 Quartz and
+              3 Azurite, for $2500, 2 packs of Mining Cells and 100 XP. After it, "Experimental Research": 3 Verdite and 2 Aurite, for $9000 (the Black
+              Markets pay about $6700 for them) and 250 XP. He never asks for Pyrope or Voidstone: they are contraband. The crystals are taken from the
+              belongings through ARP_H9Stories (arp_h9_stories 1).
   Carrying    50 crystals of a kind to an inventory cell, 20 Spice (inventory.ini).
   Using       a crystal: the chat says what it is, about what the Black Markets pay, and whether it is smuggled. Spice: a dose (6).
   Crafting    configs\arp\crafting.ini has the group crystal (Quartz 0.5, Azurite 1, Verdite 2, Aurite 2.5, Pyrope 3, Voidstone 4: the rarer, the better the

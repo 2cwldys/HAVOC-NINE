@@ -360,6 +360,16 @@ A line with a recorded sound plays it. Without one it is spoken by text to speec
 The server reads its stories as a map starts: an installed or changed story is played from the next map on. msscript_stories 0 takes the NPCs and quests out of
 the running map and 1 brings them back. msscript_story on the server's console lists them; /quests in chat shows a player the running quests.
 
+THE STORY THAT PLAYS: lordminister, the Minister's Envoy in Alexandria (h9_tsrp_hive). His missions, each again after its wait:
+    Clean Streets              kill 3 mutants, report                                              $400, 50 XP, an hour
+    Fuel for the Ministry      bring 2 ship_fuel                                                   $800, 50 XP, a day
+    The Silent Station         after Clean Streets: reach the relay on adv_mars, kill 5            $1500, 150 XP, a day
+    Samples for the Ministry   reach cinder, bring 5 crystal_quartz, then 3 crystal_azurite        $2500, 2 Mining Cells Ammo, 100 XP, a day
+    Experimental Research      after the samples: bring 3 crystal_verdite, then 2 crystal_aurite   $9000, 250 XP, a day
+cinder is adv_space_asteroid 0 -2624 0, radius 1024: all of Cinder Station, the gate's arrival and the Dock Master.
+The crystals are Apollo RP's (BELONGING), so the two mining missions need arp_h9_stories 1; never Pyrope or Voidstone, which are contraband.
+docs\ARP_MINING.txt.
+
 A QUEST is a list of steps, done in order:
 
     reach    get to a place. Counts by itself
