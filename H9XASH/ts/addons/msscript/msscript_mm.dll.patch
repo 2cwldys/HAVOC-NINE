@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2544640 bytes (the build of 2026-12-15, item 61)
-SHA256        : F5778770D19A8B3012BAB97B223EEE71BAD62688436750036D2589C03EAE6448
+Size          : 2545664 bytes (the build of 2026-12-15, item 62)
+SHA256        : 616D400B03F5F18119D6BD96EA760996EA5C7ADE7FD41BA31130E1E5A4E4AD84
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -604,3 +604,13 @@ History
     stopping none. A new sound of the strike first stops the lock's alarm and the boss's warning still sounding. Not seen in a game.
 
     msscript_mm.dll MD5 : 758fc80642954ba7ebcab6091186c30e
+
+62. msscript_stat: a character's natural stat for Apollo RP's carry weight (2026-12-15; docs\ARP_CARRY.txt)
+
+    plugin\skillset.cpp: the server command msscript_stat <player index> <stat> answers in msscript_skill_got with a natural stat of
+    the player's character (Strength, Agility, ... by the names of stats.cpp; GetNatStat, worked out of his skills): 0 and up, -1 no
+    character in play, -2 not an adventure map, -4 no such stat. Apollo RP's ARP_H9Carry asks it for Strength, which adds
+    arp_h9_carry_strength kg a point (at most arp_h9_carry_strength_max) to what he can carry on an adventure map. Nothing else
+    changes. Not seen in a game.
+
+    msscript_mm.dll MD5 : 4782a86bd282aa90eb08c76d64b61bae

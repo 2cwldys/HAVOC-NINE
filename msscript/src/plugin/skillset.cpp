@@ -14,6 +14,9 @@
 // decides whether the kill counts): base and so much for each level of the victim's character, in the skill of the weapon (the death message's name for
 // it), shared out over its parts as a monster's is. A part rises by one level at most. The answer is the experience; -1 and -2 as below.
 //
+// msscript_stat <player index> <stat>: a natural stat of his character, by its name in stats.cpp ("Strength", "Agility", ...). Apollo RP's ARP_H9Carry
+// reads Strength for what a player can carry on an adventure map. The answer: the stat, 0 and up; -1 and -2 as below, -4 no such stat.
+//
 // Server commands: the console, rcon and the server's plugins give them, never a player. ARP_H9Central's arp_central_skill is
 // the players' way, for central admins. The answer for a plugin is in msscript_skill_got: 1 done, 0 no such skill, -1 no
 // character in play, -2 not an adventure map, -3 not a level.
@@ -203,6 +206,36 @@ static void Cmd_KillXP()
 	Answer(Exp);
 }
 
+// msscript_stat <player index> <stat>: what a natural stat of his character is now (MSMonsterShared.cpp works it out of his skills)
+static void Cmd_Stat()
+{
+	if (CMD_ARGC() < 3)
+	{
+		SERVER_PRINT("usage: msscript_stat <player index> <Strength|Agility|Concentration|Awareness|Fitness|Wisdom>\n");
+		return;
+	}
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(atoi(CMD_ARGV(1)));
+	if (!pPlayer)
+	{
+		Answer(-1);
+		return;
+	}
+	int Stat = GetNatStatByName(CMD_ARGV(2));
+	if (Stat < 0)
+	{
+		SERVER_PRINT("msscript_stat: no such stat\n");
+		Answer(-4);
+		return;
+	}
+	int Value = pPlayer->GetNatStat(Stat);
+	Answer(Value < 0 ? 0 : Value);
+}
+
 static void Cmd_Skill()
 {
 	char szSkill[32], szLevel[16]; // the arguments do not outlive another command
@@ -275,4 +308,5 @@ void MSSkillSet_Register()
 	REG_SVR_COMMAND("msscript_skill_lose", Cmd_SkillLose);
 	REG_SVR_COMMAND("msscript_craft", Cmd_Craft);
 	REG_SVR_COMMAND("msscript_kill_xp", Cmd_KillXP);
+	REG_SVR_COMMAND("msscript_stat", Cmd_Stat);
 }

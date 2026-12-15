@@ -8,6 +8,7 @@
 // Server commands (also the route from AMXX: server_cmd("msscript_levelup %d", id)):
 //   msscript_levelup <player index|all> [<level>]      the level-up effect on a player
 //   msscript_skill <player index> <skill|all> <0-100>  sets a skill of the player's character (skillset.cpp)
+//   msscript_stat <player index> <stat>                a natural stat (Strength ...) in msscript_skill_got (skillset.cpp)
 //   msscript_event <player index|all> <event> [params]  calls an event on a player's scripts
 //   msscript_spawn <monster script> [<player index>]    a monster in front of a player (default: the first player)
 //   msscript_monster_place <monster> [<player index>]   a monster on the spot a player looks at (place.cpp)
