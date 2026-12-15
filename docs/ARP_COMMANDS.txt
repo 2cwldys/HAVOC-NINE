@@ -421,7 +421,7 @@
    Carry        arp_h9_carry 1 (plugin 0): carry weight (ARP_H9Carry). What a player carries weighs (configs\arp\weights.ini) and he can carry arp_h9_carry_base 30 kg, more
    weight       with a backpack (arp_h9_carry_backpack_small 10, arp_h9_carry_backpack_large 20; the general stores sell them), a uniform (arp_h9_carry_uniform 5), the space
                 suit (arp_h9_carry_suit 10), on Spice (arp_h9_carry_spice 20 percent) and with Strength (arp_h9_carry_strength 1 kg a point,
-                arp_h9_carry_strength_max 20; on a roleplay map the Strength the character last had on an adventure map); an item weights.ini does not name weighs arp_h9_carry_default 0.3. The load slows him from arp_h9_carry_slow 50 percent to
+                arp_h9_carry_strength_max 20); an item weights.ini does not name weighs arp_h9_carry_default 0.3. The load slows him from arp_h9_carry_slow 50 percent to
                 arp_h9_carry_slow_min 70 at a full load, lowers his jumps from arp_h9_carry_jump 75 to arp_h9_carry_jump_min 70, stops stunts from arp_h9_carry_stunts 90,
                 makes falls hurt more from arp_h9_carry_fall 50 to arp_h9_carry_fall_max 150, rattles from arp_h9_carry_noise 75 (arp_h9_carry_noise_volume 60); at a full
                 load nothing more is taken (arp_h9_carry_limit 1); arp_h9_carry_hud 1 the row in the Needs panel. /carry (anybody), arp_h9_carry_show <player> (admins,

@@ -1626,11 +1626,6 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "piecepay", piece, charsmax(piece))
 	piece_load(id, piece)
 
-	new strength[16]
-	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "strength", EzJSONString))
-		ezjson_object_get_string(data, "strength", strength, charsmax(strength))
-	strength_load(id, strength)
-
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -1906,37 +1901,6 @@ piece_get(id, text[], len)
 piece_drop(id)
 {
 	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceDrop", "ARP_H9PiecePay.amxx") != 1)
-		return
-	callfunc_push_int(id)
-	callfunc_end()
-}
-
-// ARP_H9Carry: the Strength of the character's msscript part as an adventure map last said it (the points, callfunc), so that it adds to what he can carry
-// on a roleplay map too, where msscript has no character in play. The key is left as it is where the plugin does not run or the map does not say it
-strength_load(id, const text[])
-{
-	if (!runs("ARP_H9Carry.amxx") || callfunc_begin("H9Central_StrengthLoad", "ARP_H9Carry.amxx") != 1)
-		return
-	callfunc_push_int(id)
-	callfunc_push_str(text, false)
-	callfunc_end()
-}
-
-strength_get(id, text[], len)
-{
-	text[0] = 0
-	if (!runs("ARP_H9Carry.amxx") || callfunc_begin("H9Central_StrengthGet", "ARP_H9Carry.amxx") != 1)
-		return -1
-	callfunc_push_int(id)
-	callfunc_push_array(text, len + 1, true)
-	callfunc_push_int(len)
-	return callfunc_end()
-}
-
-// ... the central character is no longer in play: the local one's is read
-strength_drop(id)
-{
-	if (!runs("ARP_H9Carry.amxx") || callfunc_begin("H9Central_StrengthDrop", "ARP_H9Carry.amxx") != 1)
 		return
 	callfunc_push_int(id)
 	callfunc_end()
@@ -2685,8 +2649,6 @@ app_save_fields(id, bool:adventure)
 	app_field("addiction", has, text)
 	has = piece_get(id, text, charsmax(text))
 	app_field("piecepay", has, text)
-	has = strength_get(id, text, charsmax(text))
-	app_field("strength", has, text)
 	app_spot(id)
 	if (adventure && g_advBase >= 0)
 	{
@@ -5292,7 +5254,6 @@ go_local()
 			fled_load(p, "")
 			addict_drop(p)
 			piece_drop(p)
-			strength_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

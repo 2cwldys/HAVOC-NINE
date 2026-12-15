@@ -14,7 +14,6 @@
 //   arp_h9_char_out <player>               the player leaves the world: the record is saved and let go, until the next arp_h9_char
 //   arp_h9_char_del <player> <character>   whether it may be deleted: 1, or 0 and the reason in arp_h9_char_why (it owns a ship, or leads a faction)
 // With the switch off, for a bot, for a player ARP saves nothing for, and while the characters are central (ARP_H9Central keeps those), the answer is always 1.
-// H9Chars_Settled (callfunc) tells ARP_H9Carry whether the record in play is the msscript character's, before it keeps that character's Strength.
 
 #define KEY_LEN 36
 #define CHAR_LEN 12
@@ -85,16 +84,6 @@ bool:chars_for(id)
 	get_user_authid(id,authid,KEY_LEN - 1)
 
 	return containi(authid,"PENDING") == -1 && containi(authid,"LAN") == -1 && !equali(authid,"STEAM_0:0") && containi(authid,"UNKNOWN") == -1
-}
-
-// ARP_H9Carry (callfunc): 1 when the record ARP has him under is that of the character msscript has in play, 0 while it is not yet (let go, another one asked
-// for, or none since he came), so that what msscript says of one character is never kept with another's record. 1 where the characters are not this plugin's
-public H9Chars_Settled(id)
-{
-	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !chars_for(id))
-		return 1
-
-	return g_Char[id][0] && !g_Out[id] && !g_Loading[id] && ARP_PlayerReady(id) ? 1 : 0
 }
 
 chars_answer(num)
