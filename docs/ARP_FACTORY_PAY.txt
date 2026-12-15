@@ -18,12 +18,13 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    The trash       every thing taken out of a trash can or a dumpster (E at one: docs\ARP_INVENTORY.txt)
    Crafting        every second at a crafting bench, also when the try fails (docs\ARP_CRAFTING.txt)
    Repairs         every percent of a damaged bench repaired
-   Mining          every second of the Mining Laser's beam on a crystal that breaks, each miner his own seconds (docs\ARP_MINING.txt). Not Spice. Only on
-                   a roleplay map with crystals: the asteroid is an adventure map, where nothing is paid
+   Mining          every point of damage the Mining Laser does to a crystal that breaks, each miner his own hits (docs\ARP_MINING.txt). Not Spice. On
+                   a roleplay map with crystals and on the asteroid too: mining is the one work paid on an adventure map
 
  Not paid: work done more than two minutes after the last key, turn of the view, click in a window or pick in a menu (the chat says so, once a minute): a long
- CRAFT ALL is paid while you are at your keys. Nor anything past the most a payday pays (1500 as shipped: the chat says so too). On an adventure map nothing is
- paid, as there is no salary there.
+ CRAFT ALL is paid while you are at your keys. Nor anything past the most a payday pays (1500 as shipped: the chat says so too). On an adventure map only the
+ mining is paid (no salary, no trash, no crafting, no repairs there); the payday's clock runs there as on a roleplay map, and at the payday the chat says what
+ goes into the bank.
 
  Another job, from a recruiting office or an employer, has its salary as before and is not paid for this work.
 
@@ -48,7 +49,10 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    trash 5          $5 for each thing found. A can holds about three things: $15 a can
    craft 1 4        $1 for each 4 seconds at a bench: a recipe of 60 seconds pays $15, an hour of crafting $900
    repair 1         $1 for each percent of a bench repaired: $100 for a wrecked one (the repair itself costs $5000)
-   mine 1           $1 for each second of beam on a crystal that broke: a Quartz Crystal 4, a Voidstone 30 (the crystals sell besides)
+   mine 1           $1 for each point of damage on a crystal that broke. The laser does 3 a shot, 30 a second of beam within about 600 units (less
+                    further off): a Quartz Crystal about $120, Azurite 210, Verdite 330, Aurite 480, Pyrope 660, a Voidstone 900, shared by damage among
+                    those who cut it (the crystals sell besides). At this rate the cap of 1500 is reached after about 50 seconds of beam; "mine 1 10" pays
+                    a tenth of it ($3 a second of beam, a Voidstone $90)
  What is below a dollar is kept for the next time, so "craft 1 4" pays a recipe of 3 seconds nothing and the next one a dollar. A work that has no line is not paid;
  the log says so once. A line that starts with ; is a comment. The file is read when the map loads and by arp_h9_piecepay_reload.
 
@@ -84,8 +88,10 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    native ARP_H9AddEarned(id, amount, const why[])
  Both answer the dollars added. The plugin's native filter has to let ARP_H9AddEarned through, so that it loads without ARP_H9PiecePay (ARP_H9Trash's and
  ARP_H9Craft's do). ARP_H9PiecePay decides the rest: the job, whether he is away, the rate and the cap. A new kind of work needs a line in piecepay.ini.
- ARP_H9Mining pays "mine", each miner's seconds of beam on a crystal that broke. On an adventure map ARP_Core pauses ARP_H9PiecePay while its library is still
- there, and a native of a paused plugin is an error: ARP_H9Mining asks whether ARP_H9PiecePay is running before it calls h9_piece_work.
+ ARP_H9Mining pays "mine", the damage each miner's laser did to a crystal that broke (the Ham_TakeDamage amount, counted for each player and crystal). On an
+ adventure map ARP_Core keeps ARP_H9PiecePay running (it pauses every ARP plugin not in its adventure list), and ARP_H9PiecePay pays there the work "mine" and
+ no other (arp_h9_adventure_on 1); the core runs the payday's clock there for this pay alone, with no salary and no ARP_Salary. ARP_H9Mining still asks whether
+ ARP_H9PiecePay is running before it calls h9_piece_work, as a native of a paused plugin is an error.
 
  ARP_Core keeps what was earned with the minutes of salary (ARP_H9_AddEarned(id, amount) and ARP_H9_Earned(id), include\ApolloRP_H9Pay.inc) and pays it at the
  payday, when the character leaves and when the map ends. ARP_H9PiecePay answers the forward ARP_Salary with PLUGIN_HANDLED for a job paid by work, so it is
@@ -97,7 +103,10 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    1. As a Laborer: the HUD says "Earned: $0 (paid by work)". Wait a minute: nothing comes (no salary by the minute).
    2. Search a trash can and take what is in it: Earned goes up by $5 for each thing.
    3. Craft at a bench: $1 for each 4 seconds of the recipe, also when it fails. Repair a damaged bench: $1 a percent. Break a crystal with the Mining Laser
-      on a roleplay map that has crystals (configs\arp\maps\<map>\crystals.ini): $1 for each second of your beam on it.
+      on a roleplay map that has crystals (configs\arp\maps\<map>\crystals.ini) or on the asteroid: $1 for each point of your laser's damage on it (a
+      Quartz Crystal about $120), and the chat says what it earned.
+   3a. On the asteroid as a Laborer: break a crystal, then wait for the payday: the chat says "Payday: $N for your work goes into your bank". Search a trash
+      can or craft there: nothing is paid.
    4. Start CRAFT ALL on a long recipe and touch nothing for more than two minutes: what is made after that pays nothing, and the chat says why.
    5. At the payday the chat says what goes into the bank, and the bank goes up by it. Leave before the payday: the bank has it at the next login.
    6. As a Citizen or any other job: the salary as before, and the trash pays nothing.

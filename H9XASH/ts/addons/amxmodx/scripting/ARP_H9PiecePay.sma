@@ -13,6 +13,9 @@
 //
 // THE FORWARD ARP_Salary: this plugin answers PLUGIN_HANDLED for a player of such a job, so the core adds no minute of salary. It has to be listed before
 // ARP_PayScale in plugins.ini (which would pay the minute itself) and after ARP_HungerMod and ARP_JailMod; it registers no item, so its place moves no item.
+//
+// AN ADVENTURE MAP (arp_h9_adventure_on 1): ARP_Core keeps this plugin running there for the mining (ARP_H9Mining's work "mine", the asteroid's crystals) and
+// for nothing else: no other work is paid there. No salary is paid there either; the core pays what was earned at the payday, or when he leaves.
 
 #define WORKS 16                    // lines of piecepay.ini
 #define WHY_LEN 24                  // a kind of work's name, with its end
@@ -24,6 +27,7 @@ new p_On                            // arp_h9_piecepay
 new p_Jobs                          // arp_h9_piecepay_jobs
 new p_Afk                           // arp_h9_piecepay_afk
 new p_Cap                           // arp_h9_piecepay_cap
+new p_Adventure                     // arp_h9_adventure_on (ARP_Core): only the mining is paid
 
 new g_WName[WORKS][WHY_LEN]         // the kinds of work of piecepay.ini
 new g_WPay[WORKS]                   // dollars ...
@@ -76,6 +80,7 @@ public plugin_init()
 
 public ARP_Init()
 {
+	p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
 	ARP_RegisterPlugin("PiecePay",ARP_VERSION,"H9","Pays the jobs at the bottom for their work at the payday, not by the minute")
 	works_read()
 	set_task(LOOK,"Look",_,_,_,"b")
@@ -238,7 +243,7 @@ public ARP_Salary(id)
 		if(earned > 0)
 			ARP_ClientPrint(id,"Payday: $%d for your work goes into your bank.",earned)
 		else if(ARP_H9_PayMinutes())
-			ARP_ClientPrint(id,"Payday: your job pays for work done (the trash, crafting, repairs), and you did none.")
+			ARP_ClientPrint(id,"Payday: your job pays for work done (the trash, crafting, repairs, mining), and you did none.")
 	}
 
 	return PLUGIN_HANDLED
@@ -252,6 +257,9 @@ public _AddEarned(plugin,params)
 	new id = get_param(1),units = get_param(2),why[WHY_LEN]
 	get_string(3,why,charsmax(why))
 	if(id < 1 || id > MAX_PLAYERS || units < 1 || !on() || !is_user_connected(id) || is_user_bot(id) || !piece_job(id))
+		return 0
+	// on an adventure map the mining alone is paid
+	if(p_Adventure && get_pcvar_num(p_Adventure) && !equali(why,"mine"))
 		return 0
 
 	new Float:now = get_gametime()

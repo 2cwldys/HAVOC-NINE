@@ -233,8 +233,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      off. cl_h9_arphud_list says what the game holds and why. A player on any other client is a TEXT HUD in arp_hudstate.
      On an adventure map (arp_h9_adventure_on) the panel is cut to what counts there: the character's name, Credits, Bank and
      Job (ARP_HUD), and the lines of what he wears or uses (faction, uniform, cloak, items, wanted); no Location (ARP_Zones), no Held
-     by (ARP_SiegeDoors), no salary or payday, as an adventure pays none. The needs and the OOC box are there too, as on a
-     roleplay map; the needs do not grow there.
+     by (ARP_SiegeDoors), no salary or payday, as an adventure pays no salary (its one pay is the mining's pay by work, paid at the payday:
+     docs\ARP_FACTORY_PAY.txt). The needs and the OOC box are there too, as on a roleplay map; the needs do not grow there.
   3. With content: /items and /menu show their entries, each NPC opens its menu, as H9 panels with cl_h9_arpvgui 1 and as
      text menus with 0 (the other H9 panels unchanged), and h9_vgui 0 on the server gives text menus to everyone.
   3a. arp_menu (or say /menu) opens the ARP Client Menu: Inventory (runs say /items), My money and job (a chat

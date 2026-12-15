@@ -29,8 +29,8 @@
 // NOISE: the laser's shots are heard by msscript's monsters as all gunfire is (msscript\src\monsters\hearing.cpp: 1024 units at the shooter, 384 where it lands). msscript
 // has no command to wake monsters, so the cracks and the break are only sounds, heard as far as the kind's loud says.
 //
-// PAY BY WORK (ARP_H9PiecePay): each player who beamed at a crystal that breaks is paid for his own seconds of beam on it, the work "mine" of piecepay.ini. Not for Spice.
-// Only where ARP_H9PiecePay runs: ARP_Core pauses it on an adventure map such as the asteroid, as no job is paid there.
+// PAY BY WORK (ARP_H9PiecePay): each player who beamed at a crystal that breaks is paid for the damage his own laser's hits did to it (3 a shot), the work
+// "mine" of piecepay.ini, a unit for each point. Not for Spice. ARP_Core keeps ARP_H9PiecePay running on an adventure map such as the asteroid for this work alone.
 //
 // THE LAW: a kind with contraband 1 in crystals.ini (Pyrope and Voidstone as shipped) and Spice always are contraband (ARP_H9Wanted asks H9Mine_Contraband): police find
 // and take them as any contraband, a stall's are seized, and a search fines each unit of them (H9Mine_Fine: the kind's fine, Spice's arp_h9_spice_fine) in place of the
@@ -154,6 +154,7 @@ new Float:g_RLast[ROCKS]               // the last hit
 new g_RStage[ROCKS]                    // the body: 0 to 3 cracks, 4 the stump
 new Float:g_RBack[ROCKS]               // the stump grows back then; 0: it stands
 new Float:g_RBy[ROCKS][MAX_PLAYERS + 1]   // each player's seconds of beam on it
+new Float:g_RDmg[ROCKS][MAX_PLAYERS + 1]  // the damage each player's laser did to it: his pay when it breaks
 new Float:g_RLit[ROCKS]                // its light was sent then
 new bool:g_RAdmin[ROCKS]               // an admin put it there (arp_h9_mining_add): not in the file
 
@@ -379,6 +380,12 @@ bool:knows_rage(id)
 public client_disconnected(id)
 {
 	g_PRock[id] = 0
+	// his work on the crystals goes with him: who comes in his place starts from nothing
+	for(new r;r < g_Rocks;r++)
+	{
+		g_RBy[r][id] = 0.0
+		g_RDmg[r][id] = 0.0
+	}
 	if(g_SpiceUntil[id] > 0.0)
 		spice_end(id,true)
 	remove_task(id + TASK_RECUT)
@@ -665,7 +672,10 @@ rock_whole(r)
 	g_RStage[r] = 0
 	g_RBack[r] = 0.0
 	for(new id;id <= MAX_PLAYERS;id++)
+	{
 		g_RBy[r][id] = 0.0
+		g_RDmg[r][id] = 0.0
+	}
 	rock_size(r)
 	rock_look(r)
 }
@@ -731,6 +741,10 @@ public RockHurt(ent,inflictor,attacker,Float:damage,bits)
 		}
 		return HAM_SUPERCEDE
 	}
+
+	// every hit's damage is paid, also one in the same moment as the last that adds no work
+	if(damage > 0.0 && g_RKind[r] != SPICE)
+		g_RDmg[r][attacker] += floatmin(damage,1000.0)
 
 	new Float:dt = FIRST_HIT
 	if(g_PRock[attacker] == r + 1 && now - g_PLast[attacker] < BEAM_GONE)
@@ -843,8 +857,9 @@ rock_break(r,by)
 		if(g_RBy[r][id] <= 0.0 || !is_user_connected(id))
 			continue
 
-		if(pay)
-			h9_piece_work(id,floatround(g_RBy[r][id]),"mine")
+		new earned = pay && g_RDmg[r][id] >= 1.0 ? h9_piece_work(id,floatround(g_RDmg[r][id]),"mine") : 0
+		if(earned > 0)
+			ARP_ClientPrint(id,"Your laser did %d damage to it: you earned $%d for your work.",floatround(g_RDmg[r][id]),earned)
 		h9vgui_notice_bar(id,"mining.bar",k == SPICE ? "Spice^nThe crust breaks open" : "The crystal breaks^nPick up the pieces (E)",1000,2.5,150,220,150,-1.0,0.62)
 	}
 	ARP_ClientPrint(most,"%s breaks: %d piece%s lie%s at its foot. E picks %s up.",g_KName[k],n,n == 1 ? "" : "s",n == 1 ? "s" : "",n == 1 ? "it" : "them")
@@ -853,12 +868,15 @@ rock_break(r,by)
 	g_RStage[r] = 4
 	g_RBack[r] = now + float(g_KRegrow[k])
 	for(new id;id <= MAX_PLAYERS;id++)
+	{
 		g_RBy[r][id] = 0.0
+		g_RDmg[r][id] = 0.0
+	}
 	rock_size(r)
 	rock_look(r)
 }
 
-// whether ARP_H9PiecePay runs: on an adventure map ARP_Core pauses it (nothing is paid by work there), and a native of a paused plugin is an error
+// whether ARP_H9PiecePay runs (a native of a paused plugin is an error): ARP_Core keeps it on an adventure map, where it pays the mining alone
 bool:paid()
 {
 	new plugin = is_plugin_loaded("ARP_H9PiecePay.amxx",true),t[2],status[16]
@@ -962,7 +980,10 @@ public Tick()
 		g_RWork[r] = floatmax(g_RWork[r] - TICK,0.0)
 		if(g_RWork[r] <= 0.0)
 			for(new id;id <= MAX_PLAYERS;id++)
+			{
 				g_RBy[r][id] = 0.0
+				g_RDmg[r][id] = 0.0
+			}
 		g_RStage[r] = stage_for(r)
 		rock_look(r)
 	}

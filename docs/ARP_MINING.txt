@@ -84,10 +84,12 @@ packs, are traded, stored, sold at a market stall and lost at death as anything 
   Noise       mining is loud. The laser's shots are heard by msscript's monsters as all gunfire is (1024 units round the shooter, 384 where it lands:
               msscript\src\monsters\hearing.cpp), so the mutants come. msscript has no command to wake monsters from a plugin, so the cracks and the break
               are only sounds, heard by players as far as the table's HEARD says.
-  Pay         pay by work (ARP_H9PiecePay, docs\ARP_FACTORY_PAY.txt): each player who beamed at a crystal that breaks earns for his own seconds of beam on it,
-              the work "mine" of piecepay.ini, $1 a second as shipped (a Voidstone Crystal pays $30, shared among those who cut it). Spice is not paid: it is a
-              drug, and its price is its own reward. Only where ARP_H9PiecePay runs: ARP_Core pauses it on an adventure map, the asteroid too, as no job has
-              a salary there. So the "mine" pay counts on a roleplay map that has crystals of its own.
+  Pay         pay by work (ARP_H9PiecePay, docs\ARP_FACTORY_PAY.txt), for the jobs it pays (Unemployed and Laborer as shipped): each player who beamed at
+              a crystal that breaks earns for the damage his own laser did to it, the work "mine" of piecepay.ini, $1 a point as shipped. The laser does 3 a
+              shot, 30 a second of beam within about 600 units, so a whole crystal is about its seconds of beam times 30: Quartz 120, Azurite 210, Verdite
+              330, Aurite 480, Pyrope 660, Voidstone 900, shared by damage among those who cut it; the chat tells each what he earned. Spice is not paid: it
+              is a drug, and its price is its own reward. On the asteroid too: ARP_Core keeps ARP_H9PiecePay running on an adventure map, where mining is the
+              only work it pays, and pays it at the payday.
 
 5. THE LAW: CONTRABAND
 ----------------------

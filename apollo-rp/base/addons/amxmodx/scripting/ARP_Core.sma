@@ -1412,9 +1412,11 @@ bool:H9_AdventureMap()
 
 // H9: what of Apollo RP plays on an adventure map: the character with his wallet, bank and items, the inventory, trading, cuffs, the ships, /menu and the salesmen and bank terminals of the map's npcs.ini. Every other ARP plugin is
 // paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
+// ARP_H9PiecePay stays for the mining's pay alone (the work "mine"; it pays no other work there), paid at the payday as on a roleplay map: no salary.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx"}
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx",
+	"ARP_H9PiecePay.amxx"}
 
 H9_AdventureStart()
 {
@@ -5962,12 +5964,12 @@ public _ARP_H9_PayMinutes(Plugin,Params)
 public _ARP_H9_PaydayNow(Plugin,Params)
 	return g_H9PaydayNow ? 1 : 0
 
-// H9: pay earned by work (ARP_H9PiecePay): added to what is paid at the next payday, or straight to the bank with arp_h9_payday 0. None on an adventure map,
-// none for a character that is not loaded. Answers what was added.
+// H9: pay earned by work (ARP_H9PiecePay): added to what is paid at the next payday, or straight to the bank with arp_h9_payday 0. On an adventure map too
+// (ARP_H9PiecePay pays only the mining there); none for a character that is not loaded. Answers what was added.
 public _ARP_H9_AddEarned(Plugin,Params)
 {
 	new id = get_param(1),Amount = get_param(2)
-	if(id < 1 || id > MAX_PLAYERS || Amount <= 0 || g_H9Adventure || g_GotInfo[id] < STD_USER_QUERIES)
+	if(id < 1 || id > MAX_PLAYERS || Amount <= 0 || g_GotInfo[id] < STD_USER_QUERIES)
 		return 0
 
 	if(!H9_PayMinutes())
@@ -8806,8 +8808,8 @@ public ShowHud()
 	if(g_Time <= 0)
 		g_Time = StartTime
 	
-	// H9: with arp_h9_payday each minute of work is counted, and paid at the payday
-	new Minutes = g_H9Adventure ? 0 : H9_PayMinutes(),Pay = Minutes ? H9_PayClock(Minutes) : (g_Time == StartTime ? 2 : 0)
+	// H9: with arp_h9_payday each minute of work is counted, and paid at the payday. Its clock runs on an adventure map too, for the pay by work alone
+	new Minutes = H9_PayMinutes(),Pay = Minutes ? H9_PayClock(Minutes) : (g_Time == StartTime ? 2 : 0),Earned
 	g_H9PaydayNow = Pay == 2
 	
 	new Players[MAX_PLAYERS],Playersnum,Player/*,Pos*/,Retn,Fwd
@@ -8853,6 +8855,9 @@ public ShowHud()
 			
 			DestroyForward(Fwd)
 		}
+		// H9: on an adventure map no salary, only what was earned by work (the mining), and no ARP_Salary to say so
+		else if(Pay == 2 && g_H9Adventure && (Earned = H9_PayOut(Player)) > 0)
+			client_print(Player,print_chat,"[ARP] Payday: $%d for your work goes into your bank.",Earned)
 		
 		// H9: whether he is sent the HUD as a panel or as the text HUD
 		ArpHudUpdate(Player)
