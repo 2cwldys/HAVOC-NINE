@@ -411,7 +411,7 @@
    Mining       arp_h9_mining 1 (plugin 0): the crystals (Quartz to Voidstone) and Spice (ARP_H9Mining): items the Black Markets buy, and crystals where a map's
                 configs\arp\maps\<map>\crystals.ini puts them, which only the Mining Laser breaks. arp_h9_mining_keep 15 (seconds the work waits after the beam lets go),
                 arp_h9_mining_light 1; Spice: arp_h9_spice_fine 1000 (a search's fine for each unit), arp_h9_spice_time 120, arp_h9_spice_health 5, arp_h9_spice_resist 5,
-                arp_h9_spice_damage 2 (percent), arp_h9_spice_haze 70 (the red rage haze's alpha). Admins (letter c): arp_h9_mining_list, arp_h9_mining_regrow,
+                arp_h9_spice_damage 2 (percent), arp_h9_spice_haze 70 (the red rage haze's alpha), arp_h9_spice_glow 1 (a beige-orange glow on him), arp_h9_spice_roar 90 (the roar of a dose, heard by all near). Admins (letter c): arp_h9_mining_list, arp_h9_mining_regrow,
                 arp_h9_mining_add <kind>, arp_h9_spice_addict <player> [addiction] [craving]; the server's console: arp_h9_mining_reload, arp_h9_spice_cure <entindex> [ask]
                 (msscript's field doctor). The kinds: configs\arp\crystals.ini. docs\ARP_MINING.txt.
    Spice        arp_h9_spice_addiction 1 (plugin 0): Spice is addictive: arp_h9_spice_addict_dose 10, arp_h9_spice_addict_min 20, arp_h9_spice_crave_time 1800,

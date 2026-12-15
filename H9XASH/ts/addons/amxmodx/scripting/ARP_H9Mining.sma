@@ -125,6 +125,7 @@ new g_Gibs
 
 new p_On,p_Keep,p_Light
 new p_SpiceFine,p_SpiceTime,p_SpiceHealth,p_SpiceResist,p_SpiceDamage,p_SpiceHaze
+new p_SpiceGlow,p_SpiceRoar
 new p_Addict,p_AddDose,p_AddMin,p_CraveTime,p_Afk,p_WdHealth,p_WdHunger,p_FitMin,p_FitMax,p_GrowlMin,p_GrowlMax,p_GrowlVol,p_CurePrice,p_CureGot
 new p_Hunger                            // ARP_HungerMod's arp_hunger_enabled, 0 when it does not run
 new g_MsgRage,g_MsgFade,g_MsgShake
@@ -231,7 +232,8 @@ public plugin_precache()
 	}
 	g_SpiceSnd = mn_sound(SND_SPICE)
 	g_CureSnd = mn_sound(SND_CURE)
-	if(h9_cfg_num("arp_h9_spice_addiction",0))
+	// the growls serve withdrawal (arp_h9_spice_addiction) and the rage roar of a dose (arp_h9_spice_roar)
+	if(h9_cfg_num("arp_h9_spice_addiction",0) || h9_cfg_num("arp_h9_spice_roar",90) > 0)
 		for(new i;i < sizeof SND_WITHDRAW;i++)
 			if((g_WithdrawOk[i] = mn_sound(SND_WITHDRAW[i])))
 				g_Withdraws++
@@ -270,6 +272,10 @@ public plugin_init()
 	p_SpiceDamage = register_cvar("arp_h9_spice_damage","2")
 	// the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again
 	p_SpiceHaze = register_cvar("arp_h9_spice_haze","70")
+	// 1: a player on Spice glows beige-orange (a glow shell on his model, seen by everybody), unless a cloak or another glow is on him. 0: no glow
+	p_SpiceGlow = register_cvar("arp_h9_spice_glow","1")
+	// how loud the rage roar is that everybody near hears when a player takes a dose, percent; 0: none (the roar is a withdrawal growl, lower)
+	p_SpiceRoar = register_cvar("arp_h9_spice_roar","90")
 	// 1: Spice is addictive (the addiction, below; its sounds need a map change). 0: no addiction, no withdrawal, no cure
 	p_Addict = register_cvar("arp_h9_spice_addiction","0")
 	// addiction (0 to 100) a dose adds; from addict_min on a craving builds
@@ -294,6 +300,7 @@ public plugin_init()
 	// the answer of arp_h9_spice_cure, for msscript: nothing to set
 	p_CureGot = register_cvar("arp_h9_spice_cure_got","0",FCVAR_SPONLY)
 
+	register_forward(FM_AddToFullPack,"SpiceGlowPost",1)
 	RegisterHam(Ham_TakeDamage,"info_target","RockHurt")
 	RegisterHam(Ham_TakeDamage,"player","PlayerHurt")
 	RegisterHam(Ham_Killed,"player","PlayerKilled",1)
@@ -1061,6 +1068,17 @@ spice_on(id)
 
 	if(g_SpiceSnd)
 		emit_sound(id,CHAN_ITEM,SND_SPICE,0.6,ATTN_STATIC,0,PITCH_NORM)
+	// the rage roar, for everybody near: a growl of withdrawal, deeper
+	new roar = clamp(get_pcvar_num(p_SpiceRoar),0,100)
+	if(roar > 0 && g_Withdraws > 0)
+	{
+		new list[sizeof SND_WITHDRAW],n
+		for(new i;i < sizeof SND_WITHDRAW;i++)
+			if(g_WithdrawOk[i])
+				list[n++] = i
+		if(n)
+			emit_sound(id,CHAN_VOICE,SND_WITHDRAW[list[random(n)]],float(roar) / 100.0,ATTN_NORM,0,random_num(82,92))
+	}
 	// the haze builds in (or holds longer, when he was on it); a game without H9Rage gets a ScreenFade that stays, sent again now and then in case another fade took its place
 	rage(id,RAGE_DOSE,haze_alpha(),floatround((g_SpiceUntil[id] - now) * 10.0),renewed ? 0.0 : 3.5)
 	remove_task(id + TASK_PULSE)
@@ -1072,6 +1090,19 @@ spice_on(id)
 
 	new ret
 	ExecuteForward(g_FwdOn,ret,id,renewed ? 1 : 0)
+}
+
+// A player on Spice glows beige-orange for everybody, as long as nothing else has a look on him (a cloak, a shield, another plugin's glow)
+public SpiceGlowPost(es,e,ent,host,hostflags,player,pSet)
+{
+	if(!player || ent < 1 || ent > MAX_PLAYERS || g_SpiceUntil[ent] <= 0.0 || !get_orig_retval() || !get_pcvar_num(p_SpiceGlow))
+		return FMRES_IGNORED
+	if(get_es(es,ES_RenderMode) != kRenderNormal || get_es(es,ES_RenderFx) != kRenderFxNone)
+		return FMRES_IGNORED
+	set_es(es,ES_RenderFx,kRenderFxGlowShell)
+	set_es(es,ES_RenderColor,{225,165,105})
+	set_es(es,ES_RenderAmt,12)
+	return FMRES_IGNORED
 }
 
 public SpicePulse(task)

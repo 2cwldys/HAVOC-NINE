@@ -1426,6 +1426,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_spice_fine` | `1000` | a search's fine for each unit of Spice, the whole stack counted, in place of arp_h9_law_fine |
 | `arp_h9_spice_health` | `5` | percent more health and most health while on Spice |
 | `arp_h9_spice_resist` | `5` | percent less damage taken while on Spice |
+| `arp_h9_spice_glow` | `1` | 1: a player on Spice glows beige-orange for everybody (not over a cloak or another glow) |
+| `arp_h9_spice_roar` | `90` | how loud the rage roar of a dose is (percent), heard by everybody near; 0: none |
 | `arp_h9_spice_haze` | `70` | the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again |
 | `arp_h9_spice_addiction` | `0` | 1: Spice is addictive: addiction, craving, withdrawal, the cure. arp.cfg ships 1. Its sounds need a map change. |
 | `arp_h9_spice_addict_dose` | `10` | addiction (0 to 100) a dose adds |
