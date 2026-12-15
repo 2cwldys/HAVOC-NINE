@@ -1390,6 +1390,14 @@ export const MIGRATIONS = [
     },
   },
   {
+    version: 44,
+    description: "arp: adv_space_derelict_1 on the maps the central database is open on (arpmaps.js)",
+    up(db) {
+      // the derelict: a dead ship reached by ship alone (space_maps.ini shiponly), its hangar a port with two bays. An admin who took it off keeps it off
+      db.prepare("INSERT OR IGNORE INTO arp_maps (map, at) VALUES (?, ?)").run("adv_space_derelict_1", Math.floor(Date.now() / 1000));
+    },
+  },
+  {
     version: 45,
     description: "arp: the crafting benches set down aboard a ship, which go where it goes (arpships.js)",
     up(db) {
