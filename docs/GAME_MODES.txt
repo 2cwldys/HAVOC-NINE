@@ -56,7 +56,7 @@ card, the website and the server list call it Capture the Briefcase (ctb_) or Ca
 
 "As the game ships" means the match mode stays out entirely: no warmup or ready-up, no
 side or class menus, no bots of its own (tsm_bots is 0 there, or tsm_briefcase_bots on a ctb_ or ctf_ map),
-TS's own cash (usecash 0),
+TS's own cash (usecash 0), no mutants (msscript's come only where the match mode plays: tsm_enabled 1),
 powerups and weapon rules (weaponrestriction 0, which H9's server.cfg sets to 1 for the match
 mode: the buy menu works, as in TS's own team deathmatch), and the server browser shows TS's
 own game name. TS's capture game (ctb_, ctf_) is such a map: team deathmatch with the flags. A map's own worldspawn

@@ -7,14 +7,17 @@
 // "link <a> <b>", a walk between two of these points. A roleplay map without the file has no mutants. Any other map without
 // it learns its points as it is played: the floor players and bots stand on, and their walks from one to the next.
 //
-// THREE SETS OF RATES. A roleplay map has few and rare ones (msscript_mutants, msscript_mutants_every). A match has many
-// (msscript_mutants_match, msscript_mutants_match_every): a third side both teams have to reckon with. Wave Survival (an h9_ws_ map,
+// THREE SETS OF RATES. A roleplay map has few and rare ones (msscript_mutants, msscript_mutants_every). A match has more
+// (msscript_mutants_match, msscript_mutants_match_every): a third side both teams have to reckon with, but not a flood (the owner,
+// 2026-12-15: 12 alive and one every 5 seconds overwhelmed the players in every mode; now 6 and one every 20). Only where the
+// match mode plays (ts_matchmode's tsm_enabled 1): a map that plays as the game ships, TS's deathmatch above all (h9_dm_, h9_tdm_,
+// the capture game's ctb_ and ctf_, ts_ and any other name: ts_matchmode turns tsm_enabled off there), has none (the owner, 2026-12-15). Wave Survival (an h9_ws_ map,
 // tsm_mutants_mode 1) has waves of its own, so it has the roleplay map's rates.
 //
 //   msscript_mutants <n>            how many may be alive at once, 0 to 32 (default 3); 0: none come in any mode, and those here go
 //   msscript_mutants_every <s>      the seconds between two of them, on average (default 240)
-//   msscript_mutants_match <n>      a match: how many may be alive at once, 0 to 32 (default 12)
-//   msscript_mutants_match_every <s>  a match: the seconds between two of them, on average (default 5)
+//   msscript_mutants_match <n>      a match: how many may be alive at once, 0 to 32 (default 6)
+//   msscript_mutants_match_every <s>  a match: the seconds between two of them, on average (default 20)
 //   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
 //                                   goes makes room at its spot
 //   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
@@ -85,8 +88,8 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 
 static cvar_t s_Most = {"msscript_mutants", "3", FCVAR_SERVER};
 static cvar_t s_Every = {"msscript_mutants_every", "240", 0};
-static cvar_t s_MatchMost = {"msscript_mutants_match", "12", FCVAR_SERVER};
-static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "5", 0};
+static cvar_t s_MatchMost = {"msscript_mutants_match", "6", FCVAR_SERVER};
+static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "20", 0};
 static cvar_t s_PerSpot = {"msscript_mutants_spot", "1", 0};
 static cvar_t s_All = {"msscript_mutants_all", "1", FCVAR_SERVER};
 static cvar_t s_Not = {"msscript_mutants_not", "ts_", 0};
@@ -365,8 +368,17 @@ static void Tell(int Level, const char *pszFormat, ...)
 // Wave Survival's waves are ts_survival's bots. Many mutants would kill them, and so clear its waves
 static bool WaveSurvival() { return !strnicmp(STRING(gpGlobals->mapname), "h9_ws_", 6) && CVAR_GET_FLOAT("tsm_mutants_mode") != 0; }
 static bool Match() { return MSHost_Mode() == MSMODE_OFF && !WaveSurvival(); }
+// Whether the match mode plays this map: ts_matchmode's tsm_enabled, which it turns off on a map that plays as the game ships. A server
+// without ts_matchmode has no match mode at all
+static bool MatchModeOn()
+{
+	cvar_t *p = CVAR_GET_POINTER("tsm_enabled");
+	return p && p->value != 0;
+}
 static int Most()
 {
+	if (Match() && !MatchModeOn())
+		return 0; // TS's deathmatch and the other modes as the game ships: no mutants
 	int n = (int)CVAR_GET_FLOAT(s_Most.name);
 	if (n > 0 && Match())
 		n = (int)CVAR_GET_FLOAT(s_MatchMost.name);

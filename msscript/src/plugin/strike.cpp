@@ -56,7 +56,7 @@
 //       target      fired when it is done
 //   info_ms_spawn: monsters that come when it starts, as a monstermaker (default when: fired).
 //       monster     the monster script (required)
-//       count       how many come at the first burst (default 1)
+//       count       how many come at the first burst (default 1), ST_BURST_MOST at most: the rest come one at a time
 //       maxlive     at most this many of its monsters alive at once; it refills (default count)
 //       interval    seconds between refills (default ST_SPAWN_INTERVAL)
 //       total       how many in all before it stops (default count); its target fires when all of them are dead
@@ -105,8 +105,10 @@
 //     died, or everyone left): its monsters go, its doors open, it waits for the next entry. Cleared arenas stay cleared, and
 //     checkpoints stay (death.cpp). Inside is the zone and ST_ZONE_MARGIN, or ST_FIGHT_REACH with a clear line to the zone
 //     (InFight): a box inset from its room's walls still holds a player by a wall.
-//   - With no player in the strike on the server for ST_EMPTY_RESET seconds, the whole strike starts over (arenas, bosses,
-//     chests, the clock). When the map's own entities were fired as well and no human is connected, the map reloads
+//   - With no player in the strike on the server for ST_EMPTY_RESET seconds, and no human connected at all, the whole strike starts
+//     over (arenas, bosses, chests, the clock). A human who is connected but has no character loaded for a while (dead, in the
+//     character window, a character changing or loading) does not start it over: what was killed stays dead (the owner, 2026-12-15:
+//     the monsters kept coming back after all were killed). When the map's own entities were fired as well and no human is connected, the map reloads
 //     (changelevel to itself: EmptyReset, ReloadDue); msscript_strike reset never reloads.
 //   - The clock runs from the first fight. The final boss's death says "Strike complete", the time, and gives ST_CREDITS.
 // A player in the strike: a human whose character is loaded (bots are left alone).
@@ -158,6 +160,8 @@ void MSDeath_Signal(const char *pszName);								   // death.cpp: a "when fired"
 void MSDeath_StrikeReset();												   // death.cpp: the fired checkpoints wait again
 void MSTravel_Signal(const char *pszName);								   // travel.cpp: an exit that waits for this name is open
 void MSTravel_StrikeReset();											   // travel.cpp: the opened exits are shut again
+void MSBeam_Arrive(CBaseEntity *pEnt);									   // charwindow.cpp: a monster arrives in the transporter's light (the owner,
+																		   // 2026-12-15: every strike monster, as the town's NPCs do; arp_h9_beamfx_npc)
 int MSAmmo_Topup(CBasePlayer *pPlayer);									   // ammo.cpp: a cache's ammo, one pickup's share for each class
 bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin); // pickups.cpp: an item lying here
 bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as players, for tests
@@ -186,7 +190,8 @@ bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as p
 #define ST_ENTER_HEIGHT 128.0f // and how far above or below it
 #define ST_SEEN_RANGE 1536.0f  // "when seen": how far a look reaches when the map gives no radius
 #define ST_SEEN_CONE 0.5f	   // and how near the middle of the view (the cosine: 60 degrees each side)
-#define ST_SPAWN_INTERVAL 2.0f // seconds between an info_ms_spawn's refills
+#define ST_SPAWN_INTERVAL 6.0f // seconds between an info_ms_spawn's refills (2 was a flood: the owner, 2026-12-15)
+#define ST_BURST_MOST 2		   // an info_ms_spawn's first burst never brings more than this at once; the rest come one at a time
 #define ST_HIDDEN_RETRY 0.5f   // seconds before a hidden spawn that found every spot in sight looks again
 #define ST_HIDDEN_REACH 4096.0f // a player farther than this from a spot does not see it
 #define ST_MONSTER_NEAR 1500.0f // a placed monster comes when a living player is this near
@@ -1484,6 +1489,7 @@ static void SpawnAt(int Arena, wavespot_t &W)
 		if (!pMonster)
 			continue;
 		Settle(pMonster); // MN
+		MSBeam_Arrive(pMonster);
 		GiveCarry(pMonster, W.Carry, W.nCarry);
 		Made++;
 		for (int l = 0; l < ST_LIVE; l++)
@@ -1953,6 +1959,7 @@ static void BossStart(int b)
 			B.State = ST_CLEARED;
 			return;
 		}
+		MSBeam_Arrive(pMonster);
 		GiveCarry(pMonster, B.Carry, B.nCarry);
 		if (B.Health > 0)
 		{
@@ -2182,7 +2189,7 @@ static void SpawnStart(int s, const char *pszWhy)
 	float Ratio = (float)MSDifficulty_Count(Base) / Base; // the total through the difficulty; maxlive and count as much
 	S.TotalNow = Scaled(S.Total, Ratio);
 	S.MaxNow = min(16, Scaled(S.MaxLive, Ratio));
-	S.BurstNow = min(S.MaxNow, Scaled(S.Count, Ratio));
+	S.BurstNow = min(ST_BURST_MOST, min(S.MaxNow, Scaled(S.Count, Ratio)));
 	S.State = ST_RUNNING;
 	S.NextAt = gpGlobals->time + S.Delay;
 	S.Made = S.Killed = 0;
@@ -2218,6 +2225,7 @@ static int SpawnOne(int s)
 		if (!pMonster)
 			return -1;
 		Settle(pMonster); // MN
+		MSBeam_Arrive(pMonster);
 		GiveCarry(pMonster, S.Carry, S.nCarry);
 		bool Kept = false;
 		for (int l = 0; l < ST_LIVE && !Kept; l++)
@@ -2309,6 +2317,7 @@ static void PlacedCome(int m, const char *pszWhy)
 		M.State = ST_CLEARED;
 		return;
 	}
+	MSBeam_Arrive(pMonster);
 	GiveCarry(pMonster, M.Carry, M.nCarry);
 	M.pEdict = pMonster->edict();
 	M.pMonster = pMonster;
@@ -3222,7 +3231,7 @@ void MSStrike_Think()
 	int Members = 0;
 	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 		Members += Member(idx) ? 1 : 0;
-	if (!Members)
+	if (!Members && !Humans())
 	{
 		if (s_Dirty)
 		{
@@ -3235,7 +3244,8 @@ void MSStrike_Think()
 	else
 	{
 		s_EmptySince = 0;
-		s_HadMember = true;
+		if (Members)
+			s_HadMember = true;
 	}
 	s_Members = Members;
 	if (!s_WatchFound)

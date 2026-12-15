@@ -629,3 +629,23 @@ History
     as before. Not seen in a game.
 
     msscript_mm.dll MD5 : 3bc03bfa540091df4f4d3db8fe672faa
+
+64. Strike monsters arrive in the transporter's light, and every spawner comes slower (2026-12-15; docs\MSSCRIPT.txt, docs\COMMANDS.txt)
+
+    plugin\strike.cpp: every monster a strike brings into the world (an arena's wave, a boss, an info_ms_spawn group, a placed
+    info_ms_monster) arrives as the town's citizens, soldiers and salesmen already do: MSBeam_Arrive, so Apollo RP's ARP_H9Beam
+    closes its violet light over the place with its sound and leaves a violet shimmer on the monster that goes out
+    (arp_h9_beam_npc; arp_h9_beamfx_npc 1, not in a map's first 10 seconds).
+    The owner found the monsters came far too fast, on the adventure maps and in the matches. plugin\strike.cpp: an info_ms_spawn's
+    first burst brings 2 at most (ST_BURST_MOST) and the rest one at a time; its refills are 6 seconds apart (ST_SPAWN_INTERVAL,
+    was 2; a map's interval key still rules). plugin\difficulty.cpp: a strike's counts are the map's own for one player (DIFF_COUNT
+    1.0, was 1.5); each player past the first still adds a quarter. plugin\lurkers.cpp: in a match (any mode but a roleplay map and
+    Wave Survival) at most 6 mutants alive at once and one every 20 seconds on average (msscript_mutants_match 6, was 12;
+    msscript_mutants_match_every 20, was 5), and only where the match mode plays (ts_matchmode's tsm_enabled 1): TS's deathmatch and
+    the other maps that play as the game ships (h9_dm_, h9_tdm_, ctb_, ctf_, ts_, any other name) have none.
+    Killed stays killed: the whole strike starts over only when no human is connected at all (and none has had a character loaded
+    for ST_EMPTY_RESET seconds), not while a connected player is dead, in the character window or loading a character; the
+    monsters came back after all were killed. More players bring more monsters, but never more than double the map's
+    (DIFF_COUNT_PLAYERS_MOST 2.0: 5 players and up). Not seen in a game.
+
+    msscript_mm.dll MD5 : cbb8bbce68e861e6e77759b817df3ef3
