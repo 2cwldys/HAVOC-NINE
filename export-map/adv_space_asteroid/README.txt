@@ -3,6 +3,7 @@ ADV_SPACE_ASTEROID -- the mining asteroid, an adventure map in the vacuum, made 
 
 Four landing bays and Cinder Station (air: the adventure gate, the Dock Master) on a dark, open surface with a crater;
 under it a mine of three levels, each with a boss's arena and a lift back up. plan.mjs has every place and height.
+The gate's room has no sign on its wall (the owner, 2026-12-15): the gate's ring and its light say what it is.
 
   node sources.mjs                     the rock pictures out of H9XASH's specialists.wad
   python textures.py; node wad.mjs     the textures, h9asteroid.wad (needs Pillow)
@@ -15,6 +16,8 @@ under it a mine of three levels, each with a boss's arena and a lift back up. pl
                                        the crystal and Spice places that ARP_H9Mining reads (below)
                  --crystals            draws those crystals as brushes: for pictures only, the game's are the plugin's
   node shots.mjs <set> [name ...]      pictures, out/renders/<set>
+  node check-walls.mjs [file.map ...]  every sign, panel, button and console against the walls (below, SIGNS ON THE WALLS);
+                                       out/adv_space_asteroid.map when no file is given. --all lists the good ones too
   node build.mjs --mw --compile        h9_mw_asteroid instead: the same surface for Mech Warrior, without the station, the pads, the
                                        mine head, the lifts, the mine or the crystals; out/h9_mw_asteroid.bsp, .res,
                                        tsm_spawns_h9_mw_asteroid.cfg and mapconfigs/h9_mw_asteroid.cfg (docs/GAME_MODES.txt, 8)
@@ -52,12 +55,26 @@ CRYSTALS.INI (configs/arp/maps/adv_space_asteroid/; the build writes it, do not 
 
 Map builds wait for one another: one compile at a time (../heavy.mjs).
 
+SIGNS ON THE WALLS (check-walls.mjs): a sign (sign() in build.mjs, the airlocks' in ../airlock.mjs), a panel with a screen, a
+  lift's button (strike.mjs liftButtons) or a transporter's console (../transporter.mjs) hangs on a wall's inner face: nothing
+  solid inside it, solid behind the whole of its back, its back on one face. The check reads the built .map back with SMAK and
+  says WRONG for one that crosses a brush, hangs past a wall's end or floats; a note for one that stands on what is under it, or
+  whose back spans brushes of one texture on one plane (no seam shows). It reads any SMAK-built .map (the cargo ship's too).
+  Fixed 2026-12-15: the airlocks' VACUUM and PRESSURISED signs were 112 long in chambers 176 long, so each ran through the end
+  wall and 8 out of its far side (into the hall beside the inner door, and outside beside the outer one); each now fills the half
+  of the chamber by its door, 76 x 19, 8 clear of the walls. CINDER STATION and DEEP MINE over the outer doors hung in the air 8
+  before the wall over the airlock's roof; they stand on the roof now, their faces on the wall's outer face.
+
 THE COMPILER: our own (the sdhlt submodule), with Xash3D's limits; the map is BSP2 and only H9's engine loads it.
   H9_VHLT = the folder with its sdHLCSG_x64.exe and the others. It needs sdhlt-more-planes.patch: the rock's 23,000
   facets overrun hlcsg's own array of planes while it works. The finished map holds 82,500 planes of 131,072.
 
 THE ROCK: heights on a grid (kit.mjs, field), in steps of 32 so that facets share their planes. Boxes round it seal it.
   Great crystals have no hull of their own for a body: a plain clip box stands in their foot.
+
+CHECKS (2026-12-15, the walls): no leak; smak map-check --engine xash PASS, as the build before with one texture fewer
+  (~as_gate); check-walls.mjs: 30 fixtures, none wrong. hlbsp's 3 "ambiguous leafnode" warnings are on the rim's rock, far from
+  the station; nothing there changed.
 
 CHECKS (2026-12-15, the fights): no leak; smak map-check --engine xash (with H9XASH/valve) PASS; smak map-reach --doors open:
   all 123 entities a player goes to (every checkpoint, boss, chest, button, spawn group and placed monster) are reached on

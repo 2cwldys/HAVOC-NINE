@@ -65,13 +65,16 @@ export function airlock(o) {
   brushes.push(B(at(am - len / 2, am + len / 2, side0 - 24, side0, cz0, cz0 + 72), { sides: t(look.pump, 0.5), top: t(look.dark), bottom: t(look.dark) }));
   brushes.push(B(at(am - len / 2 + 8, am + len / 2 - 8, side0 - 10, side0, cz0 + 72, cz1), { sides: t(look.pipe), top: t(look.dark), bottom: t(look.dark) }));
   brushes.push(B(at(am - 48, am + 48, mid - 32, mid + 32, cz1 - 4, cz1), { bottom: t(look.vent, 0.5), sides: t(look.dark), top: t(look.dark) }));
-  // the signs: on the near wall, one by each door
+  // the signs: on the near wall, one by each door, each in the half of the chamber by its door: clear of the end walls and of
+  // the other sign by 8, so that neither runs into a wall's end and out of its far side (4:1, as their pictures; 112 wide at most)
   if (look.signs) {
     const wall = axis === "y" ? cx0 : cy0;
-    for (const [which, along] of [["outer", outer + way * 40], ["inner", inner - way * 40]]) {
+    const wide = Math.min(112, Math.floor(((a1 - a0) / 2 - 12) / 4) * 4), high = Math.round(wide / 4), z0 = floor + 64 + Math.round((28 - high) / 2);
+    for (const [which, end] of [["outer", outer], ["inner", inner]]) {
       const texture = look.signs[which];
-      if (!texture) continue;
-      const lo = at(along - 56, along + 56, wall, wall + 4, floor + 64, floor + 92);
+      if (!texture || wide < 32) continue;
+      const near = Math.abs(end - a0) < Math.abs(end - a1) ? a0 : a1, along = near + (near === a0 ? 1 : -1) * (8 + wide / 2);
+      const lo = at(along - wide / 2, along + wide / 2, wall, wall + 4, z0, z0 + high);
       const face = S.fitted(texture, [256, 64], [lo[0], lo[1], lo[2]], [lo[3], lo[4], lo[5]], { whole: true });
       const looks = axis === "y" ? (n) => n[0] > 0.9 : (n) => n[1] > 0.9;
       brushes.push(box([lo[0], lo[1], lo[2]], [lo[3], lo[4], lo[5]], (n) => (looks(n) ? S.textureFor(face, n) : t(look.dark))));

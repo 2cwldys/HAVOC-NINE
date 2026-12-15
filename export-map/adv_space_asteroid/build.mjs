@@ -147,7 +147,7 @@ if (!MW) {
     for (const a of [0, 90, 180, 270]) prop(arch("x", { centre: [gy, 80], radius: 72, outer: 100, angles: [a, a + 90], pieces: 5, snap: 1 }, gx - 14, gx + 14, ring));
     prop(B([gx - 44, gy - 120, 0, gx + 44, gy + 120, 6], { top: DIAMOND, sides: HAZARD, bottom: "NULL" }));
     ent(brushEntity("func_illusionary", [cylinder("x", [gy, 80], 73, gx - 1, gx + 1, t("~as_voidstone", 0.6), { sides: 20, snap: 1 })], { rendermode: 5, renderamt: 130 }));
-    lamp([gx + 50, gy, 90], [180, 90, 255], 260); sign("~as_gate", [s.west[0] + 4, gy - 170, 110], "e", 144, 36);
+    lamp([gx + 50, gy, 90], [180, 90, 255], 260);
     for (const y of [gy - 180, gy + 180]) ceilingLamp((s.west[0] + s.west[3]) / 2, y, s.west[5]);
   }
   // east: the Dock Master's counter, his screens and his stock
@@ -160,7 +160,8 @@ if (!MW) {
     for (const y of [my - 180, my + 180]) ceilingLamp((s.east[0] + s.east[3]) / 2, y, s.east[5]);
   }
   for (const a of [s.south, s.north]) ceilingLamp(0, (a[1] + a[4]) / 2, a[5], 64, 24, 200, WARMTH);
-  sign("~as_station", [0, s.south[1] - 20, 160], "s", 224, 56); sign("~as_mine", [0, s.north[4] + 20, 160], "n", 224, 56);
+  // over each airlock's outer door: standing on its roof, the face on the wall's outer face (the wall is 16 thick), not hung in the air before it
+  sign("~as_station", [0, s.south[1] - 12, 160], "s", 224, 56); sign("~as_mine", [0, s.north[4] + 12, 160], "n", 224, 56);
   sign("~as_bays", [0, hy0 + 4, 138], "n", 176, 44); sign("~as_mine", [0, hy1 - 4, 138], "s", 176, 44);
   lamp([0, s.south[1] - 70, 130], COLD, 260); lamp([0, s.north[4] + 70, 130], WARMTH, 260);
   // tanks and an aerial beside it

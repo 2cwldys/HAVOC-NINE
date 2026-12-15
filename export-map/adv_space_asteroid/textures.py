@@ -155,7 +155,6 @@ AMBER, CYAN, RED, GREEN, VIOLET = (255, 160, 50), (80, 205, 255), (255, 70, 50),
 sign("~as_bay3", 256, 128, "BAY 3", (255, 150, 40), 86, "KEEP CLEAR OF THE PAD")
 sign("~as_bay4", 256, 128, "BAY 4", (60, 190, 255), 86, "KEEP CLEAR OF THE PAD")
 sign("~as_station", 256, 64, "CINDER STATION", CYAN, 29)
-sign("~as_gate", 256, 64, "ADVENTURE GATE", VIOLET, 28)
 sign("~as_desk", 256, 64, "DOCK MASTER", AMBER, 36)
 sign("~as_mine", 256, 64, "DEEP MINE", AMBER, 44)
 sign("~as_bays", 256, 64, "LANDING BAYS", CYAN, 34)
