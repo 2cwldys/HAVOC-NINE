@@ -58,7 +58,7 @@ THE FIGHTS (strike.mjs; msscript's strike entities, docs/MSSCRIPT.txt 7). Weaker
     reached back into the corridor and shut the gate in the players' faces: fixed 2026-12-15.)
 
 SHIPS. ARP_H9Ships lists an adventure with bays in both lists (docs/ARP_SHIPS.txt, 4): "Ports" lands in a bay, "Adventures"
-  waits over the map and beams everybody down into the shelter. havoc9.org's maps list has the map (h9web migration 44).
+  waits over the map and beams everybody down into the shelter. havoc9.org's maps list has the map (h9web migration 44; on the live site since 2026-12-15, docs\ARP_CENTRAL.txt).
 
 CHECKED 2026-12-15
   - checkPlan clean: 455 brushes, 98 entities. Compiled with no leak, BSP2; the origins past 4096 that the compiler warns of are

@@ -921,7 +921,7 @@ size; mostly vacuum.
             three airlocks). space_maps.ini marks it shiponly: no gate, no random trip, no Join random goes there.
   BUILT     Ships: its hangar is a port (maps\adv_space_derelict_1_subbsp.txt), and as an adventure the ship waits over it
             and beams everybody down into the shelter. ARP_H9Ships lists such a map as both (ARP_SHIPS.txt, 4).
-            havoc9.org's maps list has it (migration 44), so central ships fly there too.
+            havoc9.org's maps list has it (migration 44; on the live site since 2026-12-15, ARP_CENTRAL.txt), so central ships fly there too.
   BUILT     The fights (strike.mjs): plain mutants only, no toxic, acid or alpha kinds. Five placed in the hangar; six
             hidden groups in four places (cargo hold, quarters, engine room, corridor) that come out of closets when a player is near;
             checkpoints in the shelter and the med bay. One boss, The Captain (a Huge Mutant, 4000 health; the asteroid's
