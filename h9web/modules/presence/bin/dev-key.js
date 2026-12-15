@@ -9,7 +9,8 @@
 //   node dev-key.js show <the game's addons\amxmodx\data folder>
 //       prints that line again
 //
-// The site's half: the printed line, appended to <h9web data>\modules\presence\dev-keys on the site's machine (one key a line, # a
+// The site's half: the printed line, in modules\presence\dev-keys of h9web's data folder on the site's machine (C:\havoc9\data\h9web
+// on a Windows VPS, /var/lib/h9web on Linux; scripts/devkey does it; one key a line, # a
 // comment), then h9web restarted. To take a key back, delete its line there and restart.
 
 import crypto from "node:crypto";
@@ -48,5 +49,7 @@ if (what === "new") {
   }
 }
 const stamp = new Date().toISOString().slice(0, 10);
-console.log("the line for the site's <h9web data>\\modules\\presence\\dev-keys (then restart h9web):");
+console.log("the line for the file dev-keys on the site's machine (make it if it is not there), then restart h9web:");
+console.log("  Windows VPS: C:\\havoc9\\data\\h9web\\modules\\presence\\dev-keys   Linux VPS: /var/lib/h9web/modules/presence/dev-keys");
+console.log("  (scripts/devkey does all of it without showing the key: docs/CENTRAL_DEV_KEY.txt)");
 console.log(key + "  # " + stamp);
