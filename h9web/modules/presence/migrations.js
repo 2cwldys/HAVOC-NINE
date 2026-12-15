@@ -1405,4 +1405,12 @@ export const MIGRATIONS = [
       db.exec(`ALTER TABLE arp_ships ADD COLUMN benches TEXT;`);
     },
   },
+  {
+    version: 46,
+    description: "arp: adv_space_safeasteroid on the maps the central database is open on (arpmaps.js)",
+    up(db) {
+      // the safe asteroid: the MSR's mining base with air everywhere, reached by the gate and by ship, whose ore is sold at the hive. An admin who took it off keeps it off
+      db.prepare("INSERT OR IGNORE INTO arp_maps (map, at) VALUES (?, ?)").run("adv_space_safeasteroid", Math.floor(Date.now() / 1000));
+    },
+  },
 ];
