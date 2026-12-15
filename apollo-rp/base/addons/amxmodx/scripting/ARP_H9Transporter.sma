@@ -2,6 +2,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <hamsandwich>
+#include <h9_vgui>
 
 // H9: ARP_H9Transporter -- transporter pads that take players to another place on the same map (docs\ARP_TRANSPORTERS.txt; arp_h9_transporter 1; the plugin's own default is 0).
 //
@@ -56,6 +57,7 @@ new g_MsgFade
 
 public plugin_precache()
 {
+	h9vgui_precache() // its messages are H9 notices (h9vgui_center)
 	precache_sound(SND_ASK)
 	precache_sound(SND_NO)
 }
@@ -63,6 +65,7 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin("ARP - H9 Transporter","1.0","HAVOC 9")
+	h9vgui_init("arptp")
 
 	p_On = register_cvar("arp_h9_transporter","0")
 
@@ -308,7 +311,7 @@ public Tick()
 			new left = floatround(g_GoAt[t] - now,floatround_ceil)
 			if(now - g_Said[p] >= TR_SAY)
 			{
-				client_print(p,print_center,"Transporter to %s in %d^nHold still",g_Title[t],left)
+				h9vgui_center(p,"tp.count",200,160,255,1.2,"Transporter to %s in %d^nHold still",g_Title[t],left)
 				g_Said[p] = now
 			}
 		}
@@ -352,7 +355,7 @@ go(t)
 		set_pev(p,pev_v_angle,look)
 		set_pev(p,pev_fixangle,1)
 		arrived(p,g_From[p],to)
-		client_print(p,print_center,"%s",g_Title[t])
+		h9vgui_center(p,"tp.say",200,160,255,3.0,"%s",g_Title[t])
 	}
 }
 
@@ -426,7 +429,7 @@ say(id,const text[])
 	if(now - g_Said[id] < TR_SAY)
 		return
 	g_Said[id] = now
-	client_print(id,print_center,"%s",text)
+	h9vgui_center(id,"tp.say",255,200,120,3.0,"%s",text)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the console of the server

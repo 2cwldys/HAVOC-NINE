@@ -1199,7 +1199,7 @@ pickup_tell(i,const who[],const where[])
 			continue
 		say(id,"%s needs a pickup at %s.",who[0] ? who : "Your crew",where)
 		say(id,"%s stays with you. It goes there by itself once its crew has left it.",sh[S_NAME])
-		client_print(id,print_center,"%s needs a pickup^n%s",who[0] ? who : "Your crew",where)
+		h9vgui_center(id,"ship.say",255,200,120,5.0,"%s needs a pickup^n%s",who[0] ? who : "Your crew",where)
 	}
 }
 
@@ -2188,7 +2188,7 @@ clear_say(const sh[SHIP],left)
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(is_user_alive(id) && inside(id,lo,hi))
-			client_print(id,print_center,"%s",text)
+			h9vgui_center(id,"ship.bay",255,200,120,1.2,"%s",text)
 }
 
 public sh_tick()
@@ -6818,7 +6818,7 @@ public H9Ships_Off(num,const member[])
 	if(c >= 0 && who)
 	{
 		say(who,"You are off the crew of %s.",sh[S_NAME])
-		client_print(who,print_center,"You are off the crew of^n%s",sh[S_NAME])
+		h9vgui_center(who,"ship.say",255,200,120,4.0,"You are off the crew of^n%s",sh[S_NAME])
 	}
 }
 
@@ -8227,7 +8227,7 @@ over_down_go(i,const sh[SHIP],pilot,now)
 		if(!is_user_alive(id) || !inside(id,lo,hi))
 			continue
 		beam_show(id)
-		client_print(id,print_center,"Beaming down to %s",g_OverName)
+		h9vgui_center(id,"ship.say",200,160,255,3.0,"Beaming down to %s",g_OverName)
 		if(board_host(id))
 			host = true
 		else
@@ -8567,7 +8567,7 @@ trip_leave(now)
 		if(!pilot)
 			trip_off("The way up to %s is called off.")
 		else if(left > 0)
-			client_print(0,print_center,"Going aboard %s in %d",sh[S_NAME],left)
+			h9vgui_center(0,"ship.count",200,160,255,1.2,"Going aboard %s in %d",sh[S_NAME],left)
 		else
 		{
 			g_FGo = now
@@ -8717,7 +8717,7 @@ trip_go(i,pilot,now)
 				if(is_user_connected(id) && !is_user_bot(id))
 				{
 					say(id,"%s lands at %s in your own game: no server is open for it, so this game loads it.",sh[S_NAME],d[D_TITLE])
-					client_print(id,print_center,"Landing at %s^nin your own game",d[D_TITLE])
+					h9vgui_center(id,"ship.say",200,160,255,4.0,"Landing at %s^nin your own game",d[D_TITLE])
 				}
 	}
 }
@@ -9823,7 +9823,7 @@ net_left(i,now)
 	{
 		if(!is_user_alive(id) || !inside(id,lo,hi))
 			continue
-		client_print(id,print_center,g_NetWay == NET_DOWN ? "Beaming down to %s" : "Leaving for %s",g_NetName)
+		h9vgui_center(id,"ship.say",200,160,255,3.0,g_NetWay == NET_DOWN ? "Beaming down to %s" : "Leaving for %s",g_NetName)
 		if(g_NetWay == NET_DOWN)
 			beam_show(id)
 		if(!board_host(id))
@@ -9882,7 +9882,7 @@ net_leave(now)
 			if(!is_user_alive(id) || !inside(id,lo,hi))
 				continue
 			if(net_up())
-				client_print(id,print_center,"Going up to open space...^nYour game follows as soon as the ship is there")
+				h9vgui_center(id,"ship.say",200,160,255,5.0,"Going up to open space...^nYour game follows as soon as the ship is there")
 			if(tell)
 				say(id,net_up() ? "Your game has not followed the ship yet. In the main menu, Multiplayer, Board your ship takes you to it." :
 					"Your game has not followed the ship. To go after it, type this in the console: connect %s",g_NetTo)
@@ -10171,7 +10171,7 @@ public H9Ships_Down(id,num,code,const err[],const address[],const name[])
 		new title[32]
 		copy(title,charsmax(title),name)
 		clean_text(title)
-		client_print(id,print_center,"Beaming down to %s",title)
+		h9vgui_center(id,"ship.say",200,160,255,3.0,"Beaming down to %s",title)
 		beam_show(id)
 		game_to(id,address,title)
 	}
@@ -10413,7 +10413,7 @@ beam_tick(id,now)
 			for(new p = 1;p <= MAX_PLAYERS;p++)
 				if(p != id && is_user_connected(p))
 				{
-					client_print(p,print_center,"Going aboard %s in %d",sh[S_NAME],g_BAt[id] - now)
+					h9vgui_center(p,"ship.count",200,160,255,1.2,"Going aboard %s in %d",sh[S_NAME],g_BAt[id] - now)
 					beam_fx(p,g_BAt[id] - now)
 				}
 		return
@@ -10428,7 +10428,7 @@ beam_tick(id,now)
 		do_up(id,i,sh)
 		return
 	}
-	client_print(id,print_center,"Beaming up to %s",sh[S_NAME])
+	h9vgui_center(id,"ship.say",200,160,255,3.0,"Beaming up to %s",sh[S_NAME])
 	beam_show(id)
 	net_send(id,sh[S_NUM],true,sh[S_NAME])
 }

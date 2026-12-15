@@ -3,6 +3,7 @@
 #include <fakemeta>
 #include <hamsandwich>
 #include <ApolloRP_H9Vacuum>
+#include <h9_vgui>
 
 // H9: ARP_H9Air -- rooms with air and airlocks that cycle, on any map (docs\ARP_AIR.txt; arp_h9_air 1; the plugin's own default is 0).
 //
@@ -105,6 +106,7 @@ new g_MarkRooms
 
 public plugin_precache()
 {
+	h9vgui_precache() // its messages are H9 notices (h9vgui_center)
 	precache_sound(SND_ASK)
 	precache_sound(SND_PUMP)
 	precache_sound(SND_DONE)
@@ -113,6 +115,7 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin("ARP - H9 Air","1.0","HAVOC 9")
+	h9vgui_init("arpair")
 
 	p_On = register_cvar("arp_h9_air","0")
 	p_Cycle = register_cvar("arp_h9_air_cycle","4")
@@ -399,7 +402,7 @@ say(id,const text[])
 	if(now < g_Said[id])
 		return
 	g_Said[id] = now + AIR_SAY
-	client_print(id,print_center,text)
+	h9vgui_center(id,"air.say",255,200,120,3.0,"%s",text)
 }
 
 // a leaf shut: back at its first place; moving: it has speed

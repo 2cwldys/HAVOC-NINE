@@ -1119,6 +1119,14 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
        client gets a NOTICE with that colour, y, hold and fade; any
        other the show_hudmessage, so its old look is exactly what it
        was. id 0 goes to every player.
+   h9vgui_center(id, const slot[], r, g, b, Float:hold, const fmt[], any:...)
+       For what was a client_print(id, print_center, ...): formats the
+       text; an H9 client gets a NOTICE on the banner art in the slot,
+       in r, g, b, for hold seconds, centred at y 0.4; any other the
+       centre print as before. id 0 goes to every player. The gate,
+       the ships, the transporters, the airlocks and "Leaving the
+       world" use it (since 2026-12-15): a plain centre print is the
+       engine's own text, very small on a 4K screen.
    PANELs
    h9vgui_panel(id, const panel[], flags, anchor, x, y, w, h,
                 const art[], timeout = 0)

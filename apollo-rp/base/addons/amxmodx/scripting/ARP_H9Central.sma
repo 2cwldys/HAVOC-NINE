@@ -722,12 +722,12 @@ public WaitTick(task)
 	{
 		remove_task(task)
 		beam(id, 0)
-		client_print(id, print_center, "You stay in the world")
+		h9vgui_center(id,"arpcentral.leave",150,220,150,2.0,"You stay in the world")
 		return
 	}
 	if (--g_waitLeft[id] > 0)
 	{
-		client_print(id, print_center, "Leaving the world in %d. Move to stay", g_waitLeft[id])
+		h9vgui_center(id,"arpcentral.leave",200,160,255,1.2,"Leaving the world in %d. Move to stay", g_waitLeft[id])
 		return
 	}
 	remove_task(task)
