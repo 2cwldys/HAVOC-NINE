@@ -43,6 +43,8 @@ export const ARP_RANGES = Object.freeze({
   mapList: [0, 1],
   benchOwn: [0, 64],
   benchMap: [0, 64],
+  stallOwn: [0, 8],
+  stallMap: [0, 64],
   ownLevelsPerHour: [0, Number.MAX_SAFE_INTEGER],
 });
 

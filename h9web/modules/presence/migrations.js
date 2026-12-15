@@ -1348,4 +1348,37 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 42,
+    description: "arp: the market stalls that players set down on the maps, with what is for sale in them (arpstalls.js)",
+    up(db) {
+      // owner_id: the character whose stall it is; it goes with the character, and its items with it. rev: counts its changes
+      db.exec(`
+        CREATE TABLE arp_stalls (
+          num INTEGER PRIMARY KEY AUTOINCREMENT,
+          map TEXT NOT NULL,
+          x INTEGER NOT NULL,
+          y INTEGER NOT NULL,
+          z INTEGER NOT NULL,
+          yaw INTEGER NOT NULL,
+          owner_id INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          title TEXT NOT NULL DEFAULT '',
+          town TEXT NOT NULL DEFAULT '',
+          server TEXT,
+          at INTEGER NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE INDEX arp_stalls_map ON arp_stalls (map);
+        CREATE INDEX arp_stalls_owner ON arp_stalls (owner_id);
+        CREATE TABLE arp_stall_items (
+          stall INTEGER NOT NULL REFERENCES arp_stalls(num) ON DELETE CASCADE,
+          cell INTEGER NOT NULL CHECK (cell >= 0 AND cell < 24),
+          item TEXT NOT NULL,
+          num INTEGER NOT NULL CHECK (num > 0),
+          price INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
+          PRIMARY KEY (stall, cell)
+        );
+      `);
+    },
+  },
 ];

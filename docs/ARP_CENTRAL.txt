@@ -15,6 +15,8 @@ must be done before any release whose game servers use it.
                                           (section "Faction bars")
   h9web\modules\presence\arpbenches.js    the crafting benches on the maps (docs\ARP_CRAFTING.txt, 8)
   h9web\modules\presence\arpsettings.js   its settings file, read live
+  h9web\modules\presence\arpstalls.js      the market stalls on the maps (docs\ARP_STALLS.txt, 5;
+                                          migration 42: arp_stalls, arp_stall_items)
   h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
                                           arp_containers, arp_items, arp_admins,
                                           arp_log, arp_servers, arp_flow; version 18:

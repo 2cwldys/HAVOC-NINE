@@ -1519,6 +1519,20 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_spawnprotect` | `0` | The seconds nobody can hurt a player after he has come into the world: a death, a join, a map change (ARP_H9SpawnGuard). |
 
+#### ARP_H9Stalls
+
+`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Stalls.sma`. Config: `arp.cfg`, and the markets in `maps/<map>/stalls.ini` (docs\ARP_STALLS.txt). 7 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_stalls` | `0` | 1: market stalls (ARP_H9Stalls): players set them down in a market and sell from them, into their bank. arp.cfg ships 1. A change needs a map change. |
+| `arp_h9_stalls_apart` | `96` | the least units between two stalls |
+| `arp_h9_stalls_map` | `24` | stalls on a map in all (32 at most) |
+| `arp_h9_stalls_model` | `models/arp/craftbench.mdl` | what a stall looks like, read when the map loads |
+| `arp_h9_stalls_own` | `1` | stalls of one character, on all maps together |
+| `arp_h9_stalls_reach` | `110` | how far from a stall somebody may be who buys, stocks or picks it up |
+| `arp_h9_stalls_tax` | `5` | the sales tax of a sale, in percent (0 to 50), to the market's town; 0: none |
+
 #### ARP_H9Stories
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Stories.sma`. Config: `arp.cfg`. 2 cvars.

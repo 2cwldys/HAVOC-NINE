@@ -162,7 +162,7 @@ new g_advSent[MAXPL]               // the commit his adventure part was last sen
 new g_again[MAXPL]                 // he was in a commit refused because of this ship
 new Float:g_skip[MAXPL]            // the database refused his save: not sent before then
 new g_member[MAXPL][24], g_account[MAXPL][24], g_charName[MAXPL][33]   // the character in play: c<character>, a<account>, its name
-new g_op[MAXPL][192]               // what he changes about a faction or a crafting bench, until it is answered
+new g_op[MAXPL][192]               // what he changes about a faction, a crafting bench or a market stall, until it is answered
 new g_opN[MAXPL], g_opSeen[MAXPL]  // its number, and the last one whose answer is in his money
 new g_aboard[MAXPL], g_place[MAXPL][6], g_aboardCid[MAXPL][40]   // the ship he came here with, until his character is loaded
 new g_course[MAXPL], g_courseTo[MAXPL][32], g_courseName[MAXPL][48]   // and the course his ship flies on in open space (arptravel.js)
@@ -205,7 +205,8 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET,
+	CALL_STALLS, CALL_STALLSET }
 
 public plugin_precache()
 {
@@ -3294,6 +3295,11 @@ unload(id)
 		callfunc_push_int(id)
 		callfunc_end()
 	}
+	if (stall_op(id) && stalls_begin("H9Stall_Forget"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 	g_op[id][0] = 0
 	vault_off(id)
 	ships_gone(id)
@@ -3349,14 +3355,34 @@ op_answer(id, EzJSON:a)
 		faction = ezjson_object_get_number(op, "faction")
 	if (ezjson_object_has_value(op, "bench", EzJSONNumber))
 		num = ezjson_object_get_number(op, "bench")
+	if (ezjson_object_has_value(op, "stall", EzJSONNumber))
+		num = ezjson_object_get_number(op, "stall")
 	if (ezjson_object_has_value(op, "message", EzJSONString))
 		ezjson_object_get_string(op, "message", message, charsmax(message))
 	ezjson_free(op)
 	if (n != g_opN[id] || !g_op[id][0])
 		return   // answered before: he was in two commits with it
-	new bool:bench = bench_op(id)
+	new bool:bench = bench_op(id), bool:stall = stall_op(id)
 	g_op[id][0] = 0
 	g_opSeen[id] = n
+	if (stall)
+	{
+		// a purchase that was refused: its price is in his bank account already
+		if (delta)
+		{
+			ARP_SetUserBank(id, ARP_GetUserBank(id) + delta)
+			want(id, W_SAVE)
+		}
+		if (!stalls_begin("H9Stall_Answer"))
+			return
+		callfunc_push_int(id)
+		callfunc_push_int(ok)
+		callfunc_push_int(num)
+		callfunc_push_int(delta)
+		callfunc_push_str(message, false)
+		callfunc_end()
+		return
+	}
 	if (bench)
 	{
 		if (!craft_begin("H9Craft_Answer"))
@@ -3607,6 +3633,115 @@ benchset_answer(code, EzJSON:root, num)
 		callfunc_end()
 	}
 	H9Central_Benches()
+}
+
+// ---- the market stalls (ARP_H9Stalls; h9web arpstalls.js) -----------------------------------------------------------
+
+bool:stalls_begin(const func[])
+	return callfunc_begin(func, "ARP_H9Stalls.amxx") == 1
+
+// What he waits for is about a stall (H9Central_Op of ARP_H9Stalls)
+bool:stall_op(id)
+	return bool:equal(g_op[id], "^"do^":^"stall^"", 12)
+
+// The stalls of this map, with what is in them: H9Stall_Begin, H9Stall_Add for each and H9Stall_Item for each thing in it, H9Stall_End. 1: they are asked for
+public H9Central_Stalls()
+{
+	if (!central_on())
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw("}")
+	return post_call(0, CALL_STALLS, "/arp/stalls") ? 1 : 0
+}
+
+// An admin of this server destroys a stall, with what is in it. 1: it is on its way, and the list comes after it
+public H9Central_StallSet(num)
+{
+	if (!central_on() || num < 1)
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw(",^"num^":")
+	app_num(num)
+	app_raw("}")
+	return post_call(0, CALL_STALLSET, "/arp/stalls/set", num) ? 1 : 0
+}
+
+stalls_answer(code, EzJSON:root)
+{
+	if (code != 200 || root == EzInvalid_JSON || !ezjson_object_has_value(root, "stalls", EzJSONArray) || !stalls_begin("H9Stall_Begin"))
+		return
+	callfunc_end()
+	new EzJSON:list = ezjson_object_get_value(root, "stalls"), v[5], member[24], owner[36], name[33], title[33], town[12], item[64]
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:s = ezjson_array_get_value(list, i)
+		for (new j = 0; j < 5; j++)
+			v[j] = ezjson_array_get_number(s, j)
+		ezjson_array_get_string(s, 5, member, charsmax(member))
+		ezjson_array_get_string(s, 6, name, charsmax(name))
+		ezjson_array_get_string(s, 7, title, charsmax(title))
+		ezjson_array_get_string(s, 8, town, charsmax(town))
+		formatex(owner, charsmax(owner), "%s%s", KEY, member)
+		if (!stalls_begin("H9Stall_Add"))
+		{
+			ezjson_free(s)
+			break
+		}
+		for (new j = 0; j < 5; j++)
+			callfunc_push_int(v[j])
+		callfunc_push_str(owner, false)
+		callfunc_push_str(name, false)
+		callfunc_push_str(title, false)
+		callfunc_push_str(town, false)
+		callfunc_push_int(ezjson_array_get_number(s, 9))
+		callfunc_end()
+		new EzJSON:things = ezjson_array_get_value(s, 10), many = ezjson_array_get_count(things)
+		for (new k = 0; k < many; k++)
+		{
+			new EzJSON:c = ezjson_array_get_value(things, k)
+			ezjson_array_get_string(c, 1, item, charsmax(item))
+			if (stalls_begin("H9Stall_Item"))
+			{
+				callfunc_push_int(v[0])
+				callfunc_push_int(ezjson_array_get_number(c, 0))
+				callfunc_push_str(item, false)
+				callfunc_push_int(ezjson_array_get_number(c, 2))
+				callfunc_push_int(ezjson_array_get_number(c, 3))
+				callfunc_end()
+			}
+			ezjson_free(c)
+		}
+		ezjson_free(things)
+		ezjson_free(s)
+	}
+	ezjson_free(list)
+	if (stalls_begin("H9Stall_End"))
+		callfunc_end()
+}
+
+stallset_answer(code, EzJSON:root, num)
+{
+	new why[160]
+	if (code != 200)
+	{
+		copy(why, charsmax(why), "no answer")
+		if (root != EzInvalid_JSON && ezjson_object_has_value(root, "message", EzJSONString))
+			ezjson_object_get_string(root, "message", why, charsmax(why))
+		log_amx("[arp_h9_central] stall %d: %s", num, why)
+	}
+	if (stalls_begin("H9Stall_SetAnswer"))
+	{
+		callfunc_push_int(code == 200 ? 1 : 0)
+		callfunc_push_int(num)
+		callfunc_push_str(why, false)
+		callfunc_end()
+	}
+	H9Central_Stalls()
 }
 
 // The factions changed on other servers are asked for now and not at the next renew
@@ -5135,6 +5270,10 @@ public Answer(EzHttpRequest:request)
 		benches_answer(code, root)
 	else if (what == CALL_BENCHSET)
 		benchset_answer(code, root, ud[3])
+	else if (what == CALL_STALLS)
+		stalls_answer(code, root)
+	else if (what == CALL_STALLSET)
+		stallset_answer(code, root, ud[3])
 	else if (what >= CALL_HERE)
 		ship_answer(id, what, code, err, root, ud[3], ud[4])
 	else if (id)

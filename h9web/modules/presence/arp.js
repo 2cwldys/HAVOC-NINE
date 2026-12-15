@@ -22,6 +22,7 @@
 //   POST /api/presence/arp/commit, /ships/...                          several characters and ships in one step (arpships.js); a ship flies to another server (arptravel.js)
 //   POST /api/presence/arp/space/..., /my/...                          a ship in open space, guests, and boarding from the game's menu (arpspace.js)
 //   POST /api/presence/arp/benches, /benches/set                       the crafting benches on a map (arpbenches.js)
+//   POST /api/presence/arp/stalls, /stalls/set                         the market stalls on a map and what is for sale in them (arpstalls.js)
 //   POST /api/presence/arp/graves                                      which characters are dead for good (arpdeaths.js)
 // and for H9's site admins on the site:
 //   GET    /api/presence/arp/admins
@@ -120,6 +121,7 @@ import { cleanText } from "./modes.js";
 import { ArpSettingsFile, ARP_SETTINGS_FILE, SLOT_LIMIT } from "./arpsettings.js";
 import { createArpFactions } from "./arpfactions.js";
 import { createArpBenches } from "./arpbenches.js";
+import { createArpStalls } from "./arpstalls.js";
 import { createArpShips } from "./arpships.js";
 import { createArpTravel } from "./arptravel.js";
 import { createArpSquads } from "./arpsquads.js";
@@ -161,6 +163,8 @@ export const ARP_DEFAULTS = Object.freeze({
   ckClaimHours: 24, // how long the crew of its ship can claim the ship, before it is removed
   benchOwn: 1, // crafting benches of each kind of one account on one map (arpbenches.js)
   benchMap: 48, // and on a map in all
+  stallOwn: 1, // market stalls of one character, on every map together (arpstalls.js)
+  stallMap: 24, // and on a map in all
   mapList: 1, // 1: only on the maps of the central lists (arpmaps.js); 0: on every map
 });
 
@@ -790,7 +794,10 @@ export function createArp(deps) {
 
   const benches = createArpBenches({ db, router, tx, HttpError, s, now, record, serverCall, listed: maps.listed });
 
-  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall, benches });
+  const owed = db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)");
+  const stalls = createArpStalls({ db, router, tx, HttpError, s, now, record, serverCall, listed: maps.listed, owe: (member, amount, why, t) => owed.run(member, amount, why, t) });
+
+  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall, benches, stalls });
 
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),

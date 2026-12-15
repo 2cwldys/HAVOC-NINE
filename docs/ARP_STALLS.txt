@@ -1,0 +1,130 @@
+MARKET STALLS
+=============
+ARP_H9Stalls.sma, arp_h9_stalls. A player sets a stall down in a town's market, fills it with things at his own prices and gives it a name. Anybody can walk
+up, press E and buy. The money goes into the owner's bank, also while he is not on the server, less the town's sales tax. A stall cannot be shot or blown up;
+admins can pick one up or destroy it, and the police can look for contraband in it.
+
+  1. For players                     4. Settings                        7. Files
+  2. For the police and admins       5. The central database            8. What to look at in a game
+  3. Where a stall may stand         6. For other plugins
+
+
+1. FOR PLAYERS
+--------------
+ GETTING ONE. The Market Stall is built at a Crafting Bench (docs\ARP_CRAFTING.txt): 12 steel plates, 40 scrap metal, 10 clean cloths, 4 ropes, 2 spring sets and
+ 2500 credits, at Crafting skill 4. Nobody sells it.
+
+ SETTING IT DOWN. Go to a market (3) and use the item. The stall stands on the floor before you, where there is room, some way from the next stall, doors, spawns
+ and the people who work there, and not across a way. One stall for each character (arp_h9_stalls_own); it stays when you leave the server.
+
+ YOUR STALL. Press E on it and its window opens beside your inventory: 24 places.
+   * Drag things from your inventory onto it to put them in, and back to take them out. A thing that is already for sale keeps its price when you put in more.
+   * CTRL+E on it opens its menu: Put things in it, Take things out, Prices, Name it, Turn it, Pack it up. A game without the window gets this menu with E too.
+   * Prices: pick a place and type the price of ONE in the box that opens. 0 takes it off sale: it stays in the stall, and nobody can buy it.
+   * Name it: up to 32 letters, shown to everybody who walks up. Without a name it is "Market Stall".
+   * Pack it up: the stall and all that is in it go back into your items. There has to be room for it all.
+   * What cannot be sold at a stall: the gear of the adventure (each piece has its own grade), a Ship Deed, and another Market Stall.
+
+ BUYING. Walk up to somebody's stall and press E. The menu shows what is for sale, how many and the price of one. Pick a thing, then how many: 1, 5, 10, 50 or all.
+ It is paid from your wallet first and the rest from your bank. You need room for it in your items.
+
+ THE MONEY. Every sale goes into the owner's bank at once if he is on this server, and else at his next login, less the sales tax (arp_h9_stalls_tax, 5 percent).
+ The tax goes to the treasury of the town whose market it is (ARP_PropertyTax's towns), as with the property tax. An owner on the server is told what sold,
+ and for how much.
+
+ A STALL IS NOT BROKEN. Shots, blades and explosions do nothing to it. A map change leaves it where it was, full.
+
+
+2. FOR THE POLICE AND ADMINS
+----------------------------
+ THE POLICE (whoever h9_is_law says is police, with ARP_H9Wanted running): E on a stall shows "Police: look for contraband" under what is for sale. It lists what
+ in the stall is contraband in the town's law (ARP_H9Wanted, H9Law_Contraband); picking a stack seizes it all. It is gone, and the owner is told if he is here.
+
+ ADMINS (ARP's admin access): E on any stall shows, under what is for sale:
+   Admin: pick it up, for its owner      the stall and all that is in it go into its owner's items. Only while he is on the server.
+   Admin: pick it up, for yourself       the same, into your own items. There has to be room for it all.
+   Admin: destroy it                     asks again, then the stall is gone with all that was in it. Nobody gets anything back.
+ Consoles (an admin of letter z, or the server's console):
+   arp_h9_stall_list                     the stalls of this map: number, name, owner, place, town, and what is in each at what price
+   arp_h9_stall_remove [number]          destroys the stall you look at, or the one with the number, with what is in it
+
+
+3. WHERE A STALL MAY STAND
+--------------------------
+ Only in the markets of configs\arp\maps\<map>\stalls.ini, read when the map loads. A map without that file has no market: the item says so. Up to 32 lines:
+   box  <x1> <y1> <z1> <x2> <y2> <z2> [town]     two corners of a box that the origin of a standing player (36 over the floor) must be in
+   spot <x> <y> <z> <radius> [town]              or within so many units of a point
+ town: which treasury takes the sales tax: al, pc or xe on h9_tsrp_hive, "all" elsewhere and when it is left out. A line that starts with ; is a comment.
+
+ Shipped: h9_tsrp_hive has three markets (the plaza of Paradise City, the concourse of Xenon City, the main street of Alexandria) and h9_tsrp_newbyzantium one (the
+ bazaar hall). THEIR BOXES WERE WORKED OUT FROM THE MAP'S ROAM SPOTS AND NPC PLACES, NOT WALKED IN A GAME: stand where a market should be, look at your place
+ (arp_getinfo, an ARP admin's, prints Origin), and correct the box.
+
+
+4. SETTINGS
+-----------
+ In configs\arp\arp.cfg:
+   arp_h9_stalls           1 (plugin 0)   0: no stalls. The item is registered when a map starts, so a change needs a map change.
+   arp_h9_stalls_own       1              stalls one character may have, on all maps together
+   arp_h9_stalls_map       24             stalls on a map in all (32 at most)
+   arp_h9_stalls_apart     96             the least units between two stalls
+   arp_h9_stalls_reach     110            how far from the stall somebody may be who buys, stocks or picks it up
+   arp_h9_stalls_tax       5              the sales tax in percent, 0 to 50; 0: none
+   arp_h9_stalls_model     models/arp/craftbench.mdl   what a stall looks like (read when the map loads). For now the Crafting Bench's model: a rusted stall of its
+                                          own is still to be made.
+ The recipe is in configs\arp\crafting_craft.ini, [Market Stall]; change it there (docs\ARP_CRAFTING.txt, 3).
+
+
+5. THE CENTRAL DATABASE
+-----------------------
+ With the central characters (docs\ARP_CENTRAL.txt) the stalls are on havoc9.org: a stall on a map stands on every server that plays it, with the same things in it.
+ Setting one down, stocking, taking out, a sale, a seizure and packing up are each one step with the character's save (an "op" of do "stall"), so nothing can be
+ doubled or lost:
+   * The buyer's money goes with his save. The site checks that the price and the number are those of the stall, keeps the tax back and puts the rest in arp_owed for
+     the owner, who gets it at his next login on any central server. If the owner is on the same server, the server pays him at once and the site owes nothing.
+   * The site has its own limits for all servers together: stallOwn (1, for a character) and stallMap (24), on the Central settings page.
+   * A character that is deleted takes his stall and what is in it along.
+   * The server asks for the map's stalls when the map starts and every minute; a stall that another server changed shows that within a minute.
+   * Turning a stall is not kept by the site: after a map change it faces as it was set down.
+ A server without central keeps its stalls in its own database: tables arp_h9_stalls and arp_h9_stall_items. An owner who is not on the server is paid
+ straight into his row of the users table.
+
+ RELEASING THIS: the site first (migration 42, after a backup), then the game servers. An older site refuses the op "stall": the item then cannot be set down.
+
+ The site: h9web\modules\presence\arpstalls.js. Its routes, for the game servers only:
+   POST /api/presence/arp/stalls {map}            the stalls of a map, with what is in them
+   POST /api/presence/arp/stalls/set {num, map}   destroys a stall (an admin's "destroy")
+
+
+6. FOR OTHER PLUGINS
+--------------------
+ ARP_H9Central calls these publics of ARP_H9Stalls.amxx: H9Stall_Begin, H9Stall_Add, H9Stall_Item, H9Stall_End (the map's stalls), H9Stall_Answer (an op
+ answered), H9Stall_SetAnswer (a destroy answered) and H9Stall_Forget (a player gone with an op unanswered). ARP_H9Stalls calls H9Central_Stalls,
+ H9Central_StallSet, H9Central_Op and H9Central_Owe of ARP_H9Central, H9Tax_Credit of ARP_PropertyTax and H9Law_Contraband of ARP_H9Wanted; each one only if that
+ plugin runs.
+
+ A stall is two entities: the stall that is seen (an info_target, solid, never damaged, classname "arp_h9_stall") and above it the container of the inventory
+ window (ApolloRP_H9Box, key "stall:<number>"). ARP_BoxAsk decides who may open, put and take.
+
+
+7. FILES
+--------
+   addons\amxmodx\scripting\ARP_H9Stalls.sma            the plugin (after ARP_H9Craft in plugins.ini: its item is registered after all others)
+   addons\amxmodx\configs\arp\maps\<map>\stalls.ini     the markets of a map
+   addons\amxmodx\configs\arp\crafting_craft.ini        the recipe of the Market Stall
+   addons\amxmodx\configs\arp\arp.cfg                   the settings
+   h9web\modules\presence\arpstalls.js                  the site's half; migration 42 makes its tables arp_stalls and arp_stall_items
+
+
+8. WHAT TO LOOK AT IN A GAME
+----------------------------
+   1. Build a Market Stall at a Crafting Bench. Use it outside a market: it says to go to one. Use it in the plaza of Paradise City: it stands.
+   2. A second one: refused. Too close to another stall: refused.
+   3. E on it: the window. Drag things in and out. CTRL+E: Prices, give one a price; Name it; Turn it.
+   4. A second player: E shows the name and what is for sale; buy 1 and all. His wallet, then his bank, goes down; the owner's bank goes up by the price less 5 percent;
+      Paradise City's treasury by the tax.
+   5. The owner leaves; the second player buys again; the owner comes back: the money is in his bank.
+   6. Shoot it, throw a grenade at it: nothing.
+   7. A police officer: E, "look for contraband", seize something.
+   8. An admin: pick it up for its owner, for himself; destroy one; arp_h9_stall_list and arp_h9_stall_remove.
+   9. Change the map: every stall stands where it was, with what was in it. With central: the same stall on a second server.
