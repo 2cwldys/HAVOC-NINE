@@ -1202,7 +1202,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_carry_slow` | `50` | the load from which he is slower |
 | `arp_h9_carry_slow_min` | `70` | his speed at a full load, percent |
 | `arp_h9_carry_spice` | `20` | percent more of all he can carry while on Spice |
-| `arp_h9_carry_strength` | `1` | kg for each point of his msscript character's Strength, on an adventure map |
+| `arp_h9_carry_strength` | `1` | kg for each point of his msscript character's Strength; on a roleplay map the Strength the character last had on an adventure map (kept with the character) |
 | `arp_h9_carry_strength_max` | `20` | the most Strength adds, kg |
 | `arp_h9_carry_stunts` | `90` | the load from which no stunt starts (needs mp.dll change 69 for the wheel flip; 101: always stunts) |
 | `arp_h9_carry_suit` | `10` | kg the space suit worn adds |

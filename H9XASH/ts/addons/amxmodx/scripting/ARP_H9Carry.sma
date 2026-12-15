@@ -20,9 +20,15 @@
 // character is ready, when he spawns and every half minute.
 //
 // THE CAPACITY: arp_h9_carry_base kg, and the best backpack he carries (the items Small Backpack and Large Backpack, registered here: arp_h9_carry_backpack_small
-// and _large), the faction uniform he wears (arp_h9_carry_uniform; ARP_Uniforms) or the space suit (arp_h9_carry_suit), and on an adventure map the Strength of
-// his msscript character (arp_h9_carry_strength kg a point, at most arp_h9_carry_strength_max; the server command msscript_stat). All of it arp_h9_carry_spice
-// percent more while he is on Spice (ARP_H9_SpiceOn and ARP_H9_SpiceOff of ARP_H9Mining).
+// and _large), the faction uniform he wears (arp_h9_carry_uniform; ARP_Uniforms) or the space suit (arp_h9_carry_suit), and the Strength of his msscript
+// character (arp_h9_carry_strength kg a point, at most arp_h9_carry_strength_max). All of it arp_h9_carry_spice percent more while he is on Spice
+// (ARP_H9_SpiceOn and ARP_H9_SpiceOff of ARP_H9Mining).
+//
+// THE STRENGTH KEPT (below, at "the Strength kept"): on an adventure map the server command msscript_stat says it; on a roleplay map no msscript character is
+// in play, and the Strength his character last had on an adventure map counts. It is kept with the character, as ARP_H9PiecePay keeps the cap: the table
+// arp_h9_strength (authid, strength) under the key ARP keeps his rows under (Player_Ready reads it, Player_Save writes it), and a central character's data,
+// the key "strength" (the points), which ARP_H9Central reads and writes with H9Central_StrengthLoad/Get/Drop. Only a value msscript said twice in a row for
+// the same character is kept, so that a character never takes another's. A character that was never on an adventure map has none: 0.
 //
 // WHAT THE LOAD DOES (the load is the weight in hundredths of the capacity; every step is a cvar):
 //   speed    full up to arp_h9_carry_slow percent, then down evenly to arp_h9_carry_slow_min percent of it at a full load (ARP_SetUserSpeed, Speed_Mul: it is
@@ -48,6 +54,14 @@
 #define STRENGTH_EVERY 10.0
 #define MOVING        90.0               // units a second on the ground: he walks
 #define TASK_TICK     61000
+#define STR_BACKOFF   60.0               // seconds nothing is tried again after the database failed
+#define STR_MAX       100000             // the most Strength points kept
+
+#define STR_SQL_TABLE_SQLITE "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),strength INT(11),UNIQUE (authid))"
+#define STR_SQL_TABLE_MYSQL  "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),strength INT(11),UNIQUE KEY (authid))"
+#define STR_SQL_READ         "SELECT strength FROM %s WHERE authid='%s'"
+#define STR_SQL_PUT_SQLITE   "INSERT OR REPLACE INTO %s (authid,strength) VALUES ('%s',%d)"
+#define STR_SQL_PUT_MYSQL    "REPLACE INTO %s (authid,strength) VALUES ('%s',%d)"
 
 // the gun classes, the "@" lines of weights.ini
 enum
@@ -186,6 +200,19 @@ new Float:g_NoiseAt[MAX_PLAYERS + 1]
 new Float:g_CutAt[MAX_PLAYERS + 1]                // H9Carry_Room refused him something at this time
 new bool:g_HaveSound
 
+// the Strength kept: the points of the character in play, as an adventure map last said them
+new g_StrPts[MAX_PLAYERS + 1]                     // -1: none known
+new bool:g_StrDirty[MAX_PLAYERS + 1]              // changed since his row was last written
+new g_StrKey[MAX_PLAYERS + 1][36]                 // the key of the character they are of
+new g_StrKnown[MAX_PLAYERS + 1]                   // 0: his row has not been read; 1: asked for; 2: read (or he has none), or the central character's data gave it
+new g_StrSeq[MAX_PLAYERS + 1]                     // a new number for every character he takes
+new bool:g_StrCentral[MAX_PLAYERS + 1]            // his central character's data holds it, and the table is not written for him
+new g_StrSeenSeq[MAX_PLAYERS + 1]                 // the last read of msscript: under which g_StrSeq, and what it said (-1 nothing)
+new g_StrSeen[MAX_PLAYERS + 1]
+new g_StrTable[64]
+new g_StrMade
+new Float:g_StrFailUntil
+
 public plugin_precache()
 {
 	g_HaveSound = true
@@ -218,7 +245,7 @@ public plugin_init()
 	p_Suit = register_cvar("arp_h9_carry_suit","10")
 	// percent more capacity while he is on Spice
 	p_Spice = register_cvar("arp_h9_carry_spice","20")
-	// kg for each point of his msscript character's Strength on an adventure map, and the most it adds
+	// kg for each point of his msscript character's Strength (on a roleplay map the Strength it last had on an adventure map), and the most it adds
 	p_Strength = register_cvar("arp_h9_carry_strength","1")
 	p_StrengthMax = register_cvar("arp_h9_carry_strength_max","20")
 	// kg of an item weights.ini says nothing of
@@ -268,6 +295,7 @@ public ARP_Init()
 	ARP_RegisterPlugin("H9 Carry","1.0","HAVOC 9","Carry weight: what a player carries slows him, and he can carry so much")
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
 	ARP_RegisterEvent("Player_Ready","EventPlayerReady")
+	ARP_RegisterEvent("Player_Save","EventPlayerSave")
 }
 
 public ARP_Error(const Reason[])
@@ -610,17 +638,39 @@ worn_kind(id)
 	return callfunc_end()
 }
 
-// his msscript character's Strength, on an adventure map; 0 elsewhere or without msscript
-strength_of(id)
+bool:adventure_map()
+	return cvar_exists("arp_h9_adventure_on") && get_cvar_num("arp_h9_adventure_on") >= 1
+
+// his msscript character's Strength now, on an adventure map; -1 when msscript does not say it (no character in play, no msscript)
+strength_live(id)
 {
-	if(!cvar_exists("msscript_skill_got") || !cvar_exists("arp_h9_adventure_on") || get_cvar_num("arp_h9_adventure_on") < 1)
-		return 0
+	if(!cvar_exists("msscript_skill_got"))
+		return -1
 
 	set_cvar_num("msscript_skill_got",-1)
 	server_cmd("msscript_stat %d Strength",id)
 	server_exec()
 
-	return max(0,get_cvar_num("msscript_skill_got"))
+	new got = get_cvar_num("msscript_skill_got")
+
+	return got >= 0 ? min(got,STR_MAX) : -1
+}
+
+// the Strength that counts: on an adventure map what msscript says now (and it is kept), elsewhere what was kept of the character in play; 0 for none
+strength_of(id)
+{
+	if(adventure_map())
+	{
+		new got = strength_live(id)
+		if(got >= 0)
+			str_seen(id,got)
+		else
+			g_StrSeen[id] = -1
+
+		return max(got,0)
+	}
+
+	return g_StrKnown[id] == 2 ? max(g_StrPts[id],0) : 0
 }
 
 capacity_of(id)
@@ -690,6 +740,10 @@ public Tick()
 	{
 		if(!is_user_connected(id))
 			continue
+
+		// a row of the Strength kept that could not be read is asked for again (after STR_BACKOFF)
+		if(!g_StrKnown[id] && g_StrKey[id][0] && !g_StrCentral[id])
+			str_ask(id)
 
 		g_Skip[id] = skipped(id)
 		if(g_Skip[id])
@@ -873,7 +927,12 @@ public PlayerKilled(id)
 }
 
 public client_putinserver(id)
+{
 	player_reset(id)
+	str_forget(id)
+	g_StrKey[id][0] = 0
+	g_StrCentral[id] = false
+}
 
 public client_disconnected(id)
 	player_reset(id)
@@ -903,13 +962,268 @@ public EventPlayerReady(Name[],Data[],Len)
 	#pragma unused Name,Len
 
 	new id = Data[0]
-	if(id >= 1 && id <= MAX_PLAYERS)
-	{
-		g_FullAt[id] = 0.0
-		g_StrengthAt[id] = 0.0
-	}
+	if(id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_CONTINUE
+
+	g_FullAt[id] = 0.0
+	g_StrengthAt[id] = 0.0
+	// what msscript said before counts no more: the next value is said twice for this character first
+	g_StrSeen[id] = -1
+	if(g_StrCentral[id])
+		return PLUGIN_CONTINUE
+
+	// his character's row is read; the same character again keeps what it has (a row that could not be read is asked for again by Tick)
+	new key[36]
+	str_key(id,key,charsmax(key))
+	if(equal(key,g_StrKey[id]))
+		return PLUGIN_CONTINUE
+
+	str_forget(id)
+	copy(g_StrKey[id],charsmax(g_StrKey[]),key)
+	str_ask(id)
 
 	return PLUGIN_CONTINUE
+}
+
+// ARP_Core saves the character (every arp_save_interval seconds, when he leaves, at a map change, when the character is let go): his row is written with it
+public EventPlayerSave(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	str_save(Data[0])
+	return PLUGIN_CONTINUE
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------------ the Strength kept
+
+// msscript said his Strength on an adventure map: kept when it said the same for the same character the time before (a character just taken may still
+// stand beside the record of the one before for a moment), and written with his next save when it changed
+str_seen(id,pts)
+{
+	if(g_StrSeenSeq[id] != g_StrSeq[id] || g_StrSeen[id] != pts)
+	{
+		g_StrSeenSeq[id] = g_StrSeq[id]
+		g_StrSeen[id] = pts
+		return
+	}
+
+	// a local character only under the key ARP has him under now, and only when that record is the msscript character's (ARP_H9Chars)
+	if(!g_StrCentral[id])
+	{
+		new key[36]
+		str_key(id,key,charsmax(key))
+		if(!key[0] || !equal(key,g_StrKey[id]) || !chars_settled(id))
+			return
+	}
+
+	if(g_StrPts[id] != pts)
+	{
+		g_StrPts[id] = pts
+		g_StrDirty[id] = true
+	}
+	// what was said here stands over a row still asked for
+	g_StrKnown[id] = 2
+}
+
+// ARP_H9Chars: the record ARP has him under is that of the msscript character in play (1 where that plugin does not run)
+bool:chars_settled(id)
+{
+	if(!runs("ARP_H9Chars.amxx") || callfunc_begin("H9Chars_Settled","ARP_H9Chars.amxx") != 1)
+		return true
+
+	callfunc_push_int(id)
+
+	return callfunc_end() != 0
+}
+
+// nothing kept, and his row not read
+str_forget(id)
+{
+	g_StrPts[id] = -1
+	g_StrDirty[id] = false
+	g_StrKnown[id] = 0
+	g_StrSeq[id]++
+	g_StrSeen[id] = -1
+	g_StrengthAt[id] = 0.0
+}
+
+// the key of his character, the one ARP keeps his rows under; none for a bot and an authid ARP keeps no character under (as ARP_H9PiecePay's cap_key)
+str_key(id,key[],len)
+{
+	key[0] = 0
+	if(!is_user_connected(id) || is_user_bot(id))
+		return
+
+	new authid[36]
+	get_user_authid(id,authid,charsmax(authid))
+	ARP_GetUserKey(id,key,len)
+	if(equal(key,authid) && (containi(key,"PENDING") != -1 || containi(key,"LAN") != -1 || equali(key,"STEAM_0:0") || containi(key,"UNKNOWN") != -1))
+		key[0] = 0
+}
+
+str_db_fail(const what[],const why[])
+{
+	if(get_gametime() >= g_StrFailUntil)
+		log_amx("[ARP] carry: the database failed (%s: %s): the Strength of the characters is not read or stored for now",what,why)
+	g_StrFailUntil = get_gametime() + STR_BACKOFF
+}
+
+// the table, made once: arp_h9_strength, and for a map whose users table is not arp_users that table's name after it
+bool:str_db_table()
+{
+	if(g_StrMade)
+		return true
+
+	new users[64]
+	ARP_GetTable(USERS,users,charsmax(users))
+	copy(g_StrTable,charsmax(g_StrTable),"arp_h9_strength")
+	if(!equali(users,"arp_users"))
+	{
+		new n = strlen(g_StrTable)
+		g_StrTable[n++] = '_'
+		for(new i;users[i] && n < charsmax(g_StrTable);i++)
+		{
+			new c = users[i]
+			if((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')
+				g_StrTable[n++] = c
+		}
+		g_StrTable[n] = 0
+	}
+
+	new err,msg[128],Handle:db = SQL_Connect(ARP_SqlHandle(),err,msg,charsmax(msg))
+	if(db == Empty_Handle || err)
+	{
+		str_db_fail("connect",msg)
+		return false
+	}
+	new query[300]
+	formatex(query,charsmax(query),ARP_SqlMode() == MYSQL ? STR_SQL_TABLE_MYSQL : STR_SQL_TABLE_SQLITE,g_StrTable)
+	new Handle:st = SQL_PrepareQuery(db,"%s",query),bool:ok = SQL_Execute(st) ? true : false
+	if(!ok)
+		SQL_QueryError(st,msg,charsmax(msg))
+	SQL_FreeHandle(st)
+	SQL_FreeHandle(db)
+	if(!ok)
+	{
+		str_db_fail("create",msg)
+		return false
+	}
+	g_StrMade = 1
+	return true
+}
+
+// only while the carry is on
+bool:str_db_ready()
+{
+	if(!carry_on() || get_gametime() < g_StrFailUntil || ARP_SqlHandle() == Empty_Handle)
+		return false
+	return str_db_table()
+}
+
+// his row is asked for; the answer is StrDbRead
+str_ask(id)
+{
+	if(!g_StrKey[id][0] || g_StrCentral[id] || g_StrKnown[id] || !str_db_ready())
+		return
+
+	new key[72],query[200],data[3]
+	copy(key,charsmax(key),g_StrKey[id])
+	ARP_SqlEscape(key,charsmax(key))
+	formatex(query,charsmax(query),STR_SQL_READ,g_StrTable,key)
+	data[0] = id
+	data[1] = get_user_userid(id)
+	data[2] = g_StrSeq[id]
+	g_StrKnown[id] = 1
+	ARP_CleverQuery(ARP_SqlHandle(),"StrDbRead",query,data,3)
+}
+
+public StrDbRead(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	new id = data[0]
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || get_user_userid(id) != data[1] || g_StrSeq[id] != data[2] || g_StrKnown[id] != 1)
+		return PLUGIN_CONTINUE
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		g_StrKnown[id] = 0
+		str_db_fail("read",error)
+		return PLUGIN_CONTINUE
+	}
+	g_StrPts[id] = SQL_NumResults(query) > 0 ? clamp(SQL_ReadResult(query,0),0,STR_MAX) : -1
+	g_StrKnown[id] = 2
+	g_StrengthAt[id] = 0.0
+	return PLUGIN_CONTINUE
+}
+
+str_save(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || g_StrKnown[id] != 2 || g_StrCentral[id] || !g_StrDirty[id] || g_StrPts[id] < 0 || !g_StrKey[id][0] || !str_db_ready())
+		return
+
+	new key[72],query[220]
+	copy(key,charsmax(key),g_StrKey[id])
+	ARP_SqlEscape(key,charsmax(key))
+	formatex(query,charsmax(query),ARP_SqlMode() == MYSQL ? STR_SQL_PUT_MYSQL : STR_SQL_PUT_SQLITE,g_StrTable,key,g_StrPts[id])
+	g_StrDirty[id] = false
+	ARP_CleverQuery(ARP_SqlHandle(),"StrDbDone",query)
+}
+
+public StrDbDone(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused query,data,size,queuetime
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+		str_db_fail("write",error)
+	return PLUGIN_CONTINUE
+}
+
+// ARP_H9Central (callfunc): a central character is in play, and its data's "strength" is this (the points, "" for none)
+public H9Central_StrengthLoad(id,const text[])
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	str_forget(id)
+	g_StrCentral[id] = true
+	g_StrKnown[id] = 2
+	if(text[0] && is_str_num(text))
+		g_StrPts[id] = clamp(str_to_num(text),0,STR_MAX)
+	return 0
+}
+
+// ... and what to save: 1 and the text, 0 for none (the key is taken out), -1 when this map does not say it (the key is left as it is: only an adventure
+// map's msscript knows the Strength)
+public H9Central_StrengthGet(id,text[],len)
+{
+	text[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || !g_StrCentral[id] || g_StrKnown[id] != 2 || !adventure_map() || !carry_on())
+		return -1
+	if(g_StrPts[id] < 0)
+		return -1
+	if(g_StrPts[id] == 0)
+		return 0
+
+	num_to_str(g_StrPts[id],text,len)
+	return 1
+}
+
+// ... the central character is no longer in play: the player goes on with his local one, whose row is read
+public H9Central_StrengthDrop(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	str_forget(id)
+	g_StrCentral[id] = false
+	g_StrKey[id][0] = 0
+	if(is_user_connected(id) && ARP_PlayerReady(id))
+	{
+		str_key(id,g_StrKey[id],charsmax(g_StrKey[]))
+		str_ask(id)
+	}
+	return 0
 }
 
 // ARP_H9Mining: a dose of Spice begins and ends
