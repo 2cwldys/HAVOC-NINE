@@ -464,7 +464,8 @@ CONTENTS
 
 4.23 PAY BY WORK  [docs\ARP_FACTORY_PAY.txt; ORIGIN 153; ARP_H9PiecePay, ARP_Core, ARP_HUD]
      What     Unemployed and Laborer earn no salary by the minute: each payday pays them for the work they did, the trash searched, the seconds crafted, the benches
-              repaired. Nothing while they are away from their keys, and at most 1500 a payday.
+              repaired. Nothing while they are away from their keys, and at most 2500 a character a payday, on every server together (leaving, another character
+              or another server does not give it again; under central havoc9.org sets it).
      You see  "Earned: $120 (paid by work)" on the HUD in the place of the salary, and at the payday the chat says what goes into the bank.
      Switch   arp_h9_piecepay (plugin 0, arp.cfg 1), arp_h9_piecepay_jobs, _afk, _cap. The rates: configs\arp\piecepay.ini.
 

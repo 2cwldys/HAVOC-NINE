@@ -896,6 +896,16 @@ ck_of(EzJSON:root)
 {
 	if (ezjson_object_has_value(root, "ck", EzJSONNumber))
 		set_pcvar_num(p_ck, ezjson_object_get_number(root, "ck") == 1 ? 1 : 0)
+	piece_cap_of(root)
+}
+
+// The most a character earns by work in a payday's time (ARP_H9PiecePay's arp_h9_piecepay_cap), the setting piecepayCap of havoc9.org: the claim and every
+// renew say it, so that one change there is the cap of every central server
+piece_cap_of(EzJSON:root)
+{
+	new cap = get_cvar_pointer("arp_h9_piecepay_cap")
+	if (cap && ezjson_object_has_value(root, "piecepayCap", EzJSONNumber))
+		set_pcvar_num(cap, clamp(ezjson_object_get_number(root, "piecepayCap"), 0, 100000))
 }
 
 // ARP_Core and ARP_Inventory put what he carried into the body first
@@ -1611,6 +1621,11 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "addiction", addict, charsmax(addict))
 	addict_load(id, addict)
 
+	new piece[32]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "piecepay", EzJSONString))
+		ezjson_object_get_string(data, "piecepay", piece, charsmax(piece))
+	piece_load(id, piece)
+
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -1855,6 +1870,37 @@ addict_get(id, text[], len)
 addict_drop(id)
 {
 	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictDrop", "ARP_H9Mining.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9PiecePay: what the character earned by work in this payday's time, on every server together, "<period> <dollars>" (callfunc), so that the cap of
+// a payday (arp_h9_piecepay_cap) is not given again by another server or a leave. The key is left as it is where the plugin does not run or does not count it
+piece_load(id, const text[])
+{
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceLoad", "ARP_H9PiecePay.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+piece_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceGet", "ARP_H9PiecePay.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+piece_drop(id)
+{
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceDrop", "ARP_H9PiecePay.amxx") != 1)
 		return
 	callfunc_push_int(id)
 	callfunc_end()
@@ -2601,6 +2647,8 @@ app_save_fields(id, bool:adventure)
 	app_field("fled", has, text)
 	has = addict_get(id, text, charsmax(text))
 	app_field("addiction", has, text)
+	has = piece_get(id, text, charsmax(text))
+	app_field("piecepay", has, text)
 	app_spot(id)
 	if (adventure && g_advBase >= 0)
 	{
@@ -5205,6 +5253,7 @@ go_local()
 			rank_load(p, "")
 			fled_load(p, "")
 			addict_drop(p)
+			piece_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

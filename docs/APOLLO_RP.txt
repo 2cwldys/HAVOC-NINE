@@ -374,7 +374,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     console, or an ARP admin's) lists each job's row, its line, what it is paid and what the core says. With arp_h9_pay_percent 100 and no pay.ini the plugin changes nothing.
     PAY BY WORK (ARP_H9PiecePay; docs\ARP_FACTORY_PAY.txt; ORIGIN item 153). With arp_h9_piecepay 1 (arp.cfg) the jobs of arp_h9_piecepay_jobs (Unemployed and Laborer) earn no salary
     by the minute: each payday pays them for their work instead, the things they found in the trash, the seconds they crafted, the benches they repaired, at the rates of
-    configs\arp\piecepay.ini, never while they are away from their keys (arp_h9_piecepay_afk 120) and at most arp_h9_piecepay_cap (1500) a payday. The HUD shows
+    configs\arp\piecepay.ini, never while they are away from their keys (arp_h9_piecepay_afk 120) and at most arp_h9_piecepay_cap (2500) a character a payday, on every server together (set on havoc9.org under central). The HUD shows
     "Earned: $120 (paid by work)" in the place of their salary. What they find and make stays theirs: selling it is up to them, at a market stall
     (docs\ARP_STALLS.txt), to other players, or to a salesman that buys it (docs\ARP_FACTORY_PAY.txt, 1, "What they make is theirs").
 
@@ -677,7 +677,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     ARP_H9Stalls: market stalls that players fill    arp_h9_stalls (0; arp.cfg 1),           0: no stalls
     and sell from (docs\ARP_STALLS.txt)              arp_h9_stalls_tax (5)                   percent of a sale to the town
     ARP_H9PiecePay: Unemployed and Laborer are paid  arp_h9_piecepay (0; arp.cfg 1),         0: every job has its salary
-    for their work at the payday, not by the minute  arp_h9_piecepay_cap (1500)              the most a payday pays for work
+    for their work at the payday, not by the minute  arp_h9_piecepay_cap (2500)              the most a character earns by work a payday, every server together
     (docs\ARP_FACTORY_PAY.txt)
     ARP_H9Mining: the asteroid's crystals, which     arp_h9_mining (0; arp.cfg 1),           0: no crystals, no Spice
     only the Mining Laser breaks, and Spice          arp_h9_spice_fine (1000)                a search's fine for each Spice

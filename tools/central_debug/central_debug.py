@@ -72,12 +72,14 @@ MAX_SAFE = 2 ** 53 - 1
 ARP_DEFAULTS = {"slots": 4, "leaseSeconds": 180, "renewSeconds": 60, "moneyMax": 10 ** 12, "itemMax": 1000000, "itemKinds": 256,
                 "dataMax": 32768, "adventureMax": 16384, "logDays": 90, "serverMoneyPerHour": 5000000, "serverItemsPerHour": 5000,
                 "serverLevelsPerHour": 500, "ownMoneyPerHour": 500000, "ownItemsPerHour": 1000, "ownLevelsPerHour": 100,
-                "ck": 0, "ckClaimHours": 24, "mapList": 1, "benchOwn": 1, "benchMap": 48}
+                "ck": 0, "ckClaimHours": 24, "mapList": 1, "benchOwn": 1, "benchMap": 48, "stallOwn": 1, "stallMap": 24,
+                "piecepayCap": 2500}
 ARP_RANGES = {"slots": [1, 8], "leaseSeconds": [30, 86400], "renewSeconds": [5, 43200], "moneyMax": [1, MAX_SAFE],
               "itemMax": [1, 1000000000], "itemKinds": [1, 4096], "dataMax": [256, 49152], "adventureMax": [1024, 40960], "logDays": [1, 3650],
               "serverMoneyPerHour": [0, MAX_SAFE], "serverItemsPerHour": [0, MAX_SAFE], "serverLevelsPerHour": [0, MAX_SAFE],
               "ownMoneyPerHour": [0, MAX_SAFE], "ownItemsPerHour": [0, MAX_SAFE], "ownLevelsPerHour": [0, MAX_SAFE],
-              "ck": [0, 1], "ckClaimHours": [1, 8760], "mapList": [0, 1], "benchOwn": [0, 64], "benchMap": [0, 64]}
+              "ck": [0, 1], "ckClaimHours": [1, 8760], "mapList": [0, 1], "benchOwn": [0, 64], "benchMap": [0, 64],
+              "stallOwn": [0, 8], "stallMap": [0, 64], "piecepayCap": [0, 100000]}
 ARP_HELP = {
     "slots": "characters per account (raising shows more empty slots; lowering keeps every character)",
     "leaseSeconds": "a lease lasts this long from its claim and each renew",
@@ -99,6 +101,9 @@ ARP_HELP = {
     "mapList": "1: the central database is open on the maps of the page Central maps only; 0: on every map",
     "benchOwn": "crafting benches of each kind one account may have on one map",
     "benchMap": "crafting benches on one map in all, the admins' too",
+    "stallOwn": "market stalls one character may have, on every map together",
+    "stallMap": "market stalls on one map in all",
+    "piecepayCap": "the most a character earns by work (Unemployed, Laborer) in a payday's time, on every central server together (0: no limit)",
 }
 
 

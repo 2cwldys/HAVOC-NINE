@@ -1462,7 +1462,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_piecepay` | `0` | 1: the jobs of arp_h9_piecepay_jobs are paid for their work at the payday (configs\arp\piecepay.ini), not by the minute (ARP_H9PiecePay). arp.cfg ships 1. |
 | `arp_h9_piecepay_afk` | `120` | seconds without a key, a turn of the view, a click in a window or a pick in a menu after which work is not paid; 0: always paid |
-| `arp_h9_piecepay_cap` | `1500` | the most one payday pays for work; 0: no limit |
+| `arp_h9_piecepay_cap` | `2500` | the most a character earns by work in a payday's time, per character per payday on every server together (arp_h9_payday_clock 1); 0: no limit. On a central server havoc9.org sets it (the central setting piecepayCap) |
 | `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, ; between two |
 
 #### ARP_H9Ranks

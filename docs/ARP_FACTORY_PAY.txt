@@ -14,6 +14,10 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
  "Payday: 23m" counts down to it as for everybody. At the payday it goes into the bank, and the chat says how much. Leaving the server, or taking another
  character, pays what was earned until then, as a salary is paid.
 
+ THE CAP: a character earns at most 2500 by work (as shipped) from one payday to the next, on all the servers together. Leaving, a map change, another
+ character or going to another server pays what was earned into the bank, but does not give the cap again: what the character earned by work since the last
+ payday goes with it, and the next payday (the same moment on every server) starts it at none. Each character has its own.
+
  WHAT IS WORK
    The trash       every thing taken out of a trash can or a dumpster (E at one: docs\ARP_INVENTORY.txt)
    Crafting        every second at a crafting bench, also when the try fails (docs\ARP_CRAFTING.txt)
@@ -22,7 +26,7 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
                    a roleplay map with crystals and on the asteroid too: mining is the one work paid on an adventure map
 
  Not paid: work done more than two minutes after the last key, turn of the view, click in a window or pick in a menu (the chat says so, once a minute): a long
- CRAFT ALL is paid while you are at your keys. Nor anything past the most a payday pays (1500 as shipped: the chat says so too). On an adventure map only the
+ CRAFT ALL is paid while you are at your keys. Nor anything past the cap of a payday (2500 as shipped, THE CAP above: the chat says so too). On an adventure map only the
  mining is paid (no salary, no trash, no crafting, no repairs there); the payday's clock runs there as on a roleplay map, and at the payday the chat says what
  goes into the bank.
 
@@ -51,8 +55,8 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    repair 1         $1 for each percent of a bench repaired: $100 for a wrecked one (the repair itself costs $5000)
    mine 3 20        $3 for each 20 points of damage on a crystal that broke ($0.15 a point; the owner, 2026-12-15). The laser does 3 a shot, 30 a second
                     of beam within about 600 units (less further off), so $4.50 a second of beam: a Quartz Crystal about $18, Azurite 32, Verdite 50,
-                    Aurite 72, Pyrope 99, a Voidstone 135, shared by damage among those who cut it (the crystals sell besides). The cap of 1500 is reached
-                    after about 5 and a half minutes of beam
+                    Aurite 72, Pyrope 99, a Voidstone 135, shared by damage among those who cut it (the crystals sell besides). The cap of 2500 is reached
+                    after about 9 minutes of beam
  What is below a dollar is kept for the next time, so "craft 1 4" pays a recipe of 3 seconds nothing and the next one a dollar. A work that has no line is not paid;
  the log says so once. A line that starts with ; is a comment. The file is read when the map loads and by arp_h9_piecepay_reload.
 
@@ -67,8 +71,25 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
    arp_h9_piecepay_jobs     Unemployed;Laborer         the jobs paid by work, by their names as arp_joblist lists them, ; between two
    arp_h9_piecepay_afk      120                        seconds without a key, a turn of the view, a click in a window or a pick in a menu after which
                                                        work is not paid; 0: always paid
-   arp_h9_piecepay_cap      1500                       the most one payday pays for work; 0: no limit. Only with arp_h9_payday above 0
+   arp_h9_piecepay_cap      2500 (plugin 2500)         the most a character earns by work in a payday's time; 0: no limit. Only with arp_h9_payday above 0.
+                                                       On a central server havoc9.org sets it (below)
  All are read all the time. With arp_h9_payday 0 (stock Apollo RP's paydays) what is earned goes into the bank at once.
+
+ THE CAP IS THE CHARACTER'S, FOR A PAYDAY, ON EVERY SERVER. With the paydays on the real clock (arp_h9_payday above 0 and arp_h9_payday_clock 1, as shipped:
+ every server pays at the same moment) ARP_H9PiecePay counts what each character earned by work since the last payday, and keeps the count with the character:
+   a local database        the table arp_h9_piecepay (authid, period, earned), under the key ARP keeps the character's rows under (a map whose users table
+                           is not arp_users has one named after it); read when the character has loaded, written when ARP saves it (every
+                           arp_save_interval, at a leave, a map change and a change of character)
+   central                 the character's data, the key "piecepay" ("<period> <dollars>"), which ARP_H9Central reads at the claim and writes with every save,
+                           the last one at a leave and on the way to another server
+ The period is the payday's number on the clock (the minutes since 1970, UTC, divided by arp_h9_payday): a count of an earlier period is none. So leaving,
+ another character and another server pay what was earned (the core empties it into the bank) but do not give the cap again. With arp_h9_payday_clock 0 a
+ server counts its paydays on its own, and the cap is what the core holds for the next payday, as before (a leave starts it again).
+
+ ON CENTRAL the cap's value is set once, on havoc9.org, for every central server: the central setting piecepayCap (0 to 100000, default 2500), in
+ tools\central_debug, page Central settings (arp-settings.json on the service, read live, h9web modules\presence\arpsettings.js). The claim and every renew
+ send it, and ARP_H9Central puts it into arp_h9_piecepay_cap, over arp.cfg's line, within a renew (a minute). A server off central, or on its local
+ database, keeps arp.cfg's.
 
  A job of the list keeps the salary of its row and of pay.ini in the database and on arp_joblist: it is only not paid. Turning arp_h9_piecepay to 0 pays it again
  from the next minute.
@@ -77,7 +98,8 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
 4. FOR ADMINS
 -------------
    arp_h9_piecepay_list      (an admin of letter z, or the server's console) whether it is on, the rates, and each player paid by work: what he has earned for the next
-                             payday, what work has paid him since he came, and whether he is away
+                             payday, what work has paid him since he came, how much of the cap his character has used this payday (on every server together)
+                             and where that count is from (central, read, asked, not read), and whether he is away
    arp_h9_piecepay_reload    (the server's console) reads piecepay.ini again
 
 
@@ -94,7 +116,9 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
  ARP_H9PiecePay is running before it calls h9_piece_work, as a native of a paused plugin is an error.
 
  ARP_Core keeps what was earned with the minutes of salary (ARP_H9_AddEarned(id, amount) and ARP_H9_Earned(id), include\ApolloRP_H9Pay.inc) and pays it at the
- payday, when the character leaves and when the map ends. ARP_H9PiecePay answers the forward ARP_Salary with PLUGIN_HANDLED for a job paid by work, so it is
+ payday, when the character leaves and when the map ends. The cap does not count what the core holds (a leave empties it) but ARP_H9PiecePay's own count of the
+ payday's period (section 3), kept with the character: its Player_Ready and Player_Save events, and for ARP_H9Central the publics H9Central_PieceLoad(id, text[]),
+ H9Central_PieceGet(id, text[], len) and H9Central_PieceDrop(id) (callfunc), as ARP_H9Mining keeps the Spice addiction. ARP_H9PiecePay answers the forward ARP_Salary with PLUGIN_HANDLED for a job paid by work, so it is
  listed in plugins.ini before ARP_PayScale and after ARP_HungerMod and ARP_JailMod. ARP_HUD asks its public H9Piece_Job(id) which line to show.
 
 
@@ -109,5 +133,8 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
       can or craft there: nothing is paid.
    4. Start CRAFT ALL on a long recipe and touch nothing for more than two minutes: what is made after that pays nothing, and the chat says why.
    5. At the payday the chat says what goes into the bank, and the bank goes up by it. Leave before the payday: the bank has it at the next login.
+   5a. The cap: earn up to it (arp_h9_piecepay_cap, set lower to try it), then leave, come back, or go to another server, before the payday: more work pays
+      nothing ("You have earned the most a payday pays for work ..., on every server together"). Another character of yours earns its own. After the
+      payday work pays again. arp_h9_piecepay_list shows the count.
    6. As a Citizen or any other job: the salary as before, and the trash pays nothing.
    7. arp_h9_piecepay 0: the Laborer's salary again from the next minute.

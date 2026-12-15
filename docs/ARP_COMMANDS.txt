@@ -406,7 +406,7 @@
                 docs\ARP_STALLS.txt.
    Piece pay    arp_h9_piecepay 1 (plugin 0): the jobs of arp_h9_piecepay_jobs "Unemployed;Laborer" (ARP_H9PiecePay) get no salary by the minute; each payday pays them for their work
                 (the trash, crafting, repairs) at the rates of configs\arp\piecepay.ini, and the HUD shows "Earned: $N (paid by work)". arp_h9_piecepay_afk 120 (seconds without
-                keys after which work is not paid), arp_h9_piecepay_cap 1500 (the most a payday pays). arp_h9_piecepay_list (admins: who earned what), arp_h9_piecepay_reload (the
+                keys after which work is not paid), arp_h9_piecepay_cap 2500 (the most a character earns by work a payday, on every server together; on central havoc9.org's setting piecepayCap). arp_h9_piecepay_list (admins: who earned what), arp_h9_piecepay_reload (the
                 server's console). docs\ARP_FACTORY_PAY.txt.
    Mining       arp_h9_mining 1 (plugin 0): the crystals (Quartz to Voidstone) and Spice (ARP_H9Mining): items the Black Markets buy, and crystals where a map's
                 configs\arp\maps\<map>\crystals.ini puts them, which only the Mining Laser breaks. arp_h9_mining_keep 15 (seconds the work waits after the beam lets go),
