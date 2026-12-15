@@ -58,7 +58,7 @@ enum
 
 struct Worn
 {
-	int colour; // 1 to 3, 0: none
+	int colour; // 1 to 4 (4 violet), 0: none
 	float left; // of 1
 	bool recharging;
 	float since;     // when it was switched on, or off
@@ -364,7 +364,7 @@ void CmdTest()
 		else
 			AddHit(w, me, yaw, gEngfuncs.pfnRandomLong(0, 24), 0.6f);
 	}
-	else if (what[0] >= '0' && what[0] <= '3' && (s_test || w.colour == 0)) // never over the server's
+	else if (what[0] >= '0' && what[0] <= '4' && (s_test || w.colour == 0)) // never over the server's
 	{
 		s_test = what[0] != '0';
 		SetOn(me, what[0] - '0', gEngfuncs.Cmd_Argc() > 2 ? h9sh::Clamp01((float)atof(gEngfuncs.Cmd_Argv(2))) : 1.0f, false, false);

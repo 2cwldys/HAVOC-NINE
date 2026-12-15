@@ -33,8 +33,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 02:32 is target client alone (item 144)
                 the build of 2026-12-14 21:17 is both targets, cmake -G "Visual Studio 17 2022" -A Win32 (item 146)
                 the build of 2026-12-15 is target client alone (item 147)
+                the build of 2026-12-15 later is both targets, cmake --build reTS\build-win32 --config Release --target hl client (item 148)
 Size          : 2682368 bytes
-SHA256        : 48E0F7188EF4AEC464272FCAF85ED173A3333EB6F5EB95AEAD3B7AD80A4C24DB
+SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2231,3 +2232,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    (ARP_H9Menu). Not seen in a game yet.
 
     client.dll MD5 : b657ee16d567b3f92a545e57b0cc6103
+
+148. Combat shielding in violet (2026-12-15; docs\ARP_SHIELDING.txt; with mp.dll change 68)
+   cl_dll/h9_shielding_calc.h: a fourth colour, VIOLET, in the shell's colour, gain and hot tables (0.66 0.24 1.00, its hot
+   0.92 0.80 1.00); the server's colour 4 draws it, the shell, its hits, its pieces and the wearer's own bar alike.
+   cl_dll/h9_shielding.cpp: the test command takes 4 too. An older client clamps 4 to blue. Not seen in a game yet.
+
+    client.dll MD5 : a341e71f6833201f09be4f78345ca49e

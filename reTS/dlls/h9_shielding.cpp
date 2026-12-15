@@ -8,7 +8,7 @@
  *	The server command, from the plugin:
  *	  h9_shielding map <0|1>            the shells and their sounds may be used on this map (the plugin precached them); a map starts with 0
  *	  h9_shielding fall <0|1>           a fall is taken too
- *	  h9_shielding on <slot> <colour 1 yellow, 2 green, 3 blue> <points> <most> [<seconds without a hit> <points a second>]
+ *	  h9_shielding on <slot> <colour 1 yellow, 2 green, 3 blue, 4 violet> <points> <most> [<seconds without a hit> <points a second>]
  *	                                    the last two: it comes back by itself
  *	  h9_shielding off <slot>
  *	  h9_shielding hurt <slot> <damage> [<by>]   damage through TakeDamage, as a bullet's (a test)
@@ -87,6 +87,7 @@ static ShieldSlot s_slot[MAX_SLOT + 1];
 static int s_message;
 static bool s_map, s_fall;
 static cvar_t h9_shielding = {"h9_shielding_lib", "1"}; // present: this game library has the shells (ARP_H9Shielding looks for it)
+static cvar_t h9_shielding_violet = {"h9_shielding_violet", "1"}; // present: it knows colour 4, violet (else ARP_H9Shielding sends violet as blue)
 
 static edict_t* PlayerAt(int slot)
 {
@@ -255,7 +256,7 @@ float H9Shielding_Take(edict_t* ent, entvars_t* pevInflictor, entvars_t* pevAtta
 			MESSAGE_END();
 		}
 		SendMine(slot);
-		Sound(ent, SND_BREAK, 1.0f, colour == 1 ? 108 : colour == 2 ? 100 : 92);
+		Sound(ent, SND_BREAK, 1.0f, colour == 1 ? 108 : colour == 2 ? 100 : colour == 3 ? 92 : 86);
 		return rest;
 	}
 
@@ -423,7 +424,7 @@ static void CmdShielding()
 	{
 		const int colour = (int)Arg(3);
 		const float points = Arg(4), most = Arg(5);
-		if (ent == nullptr || !s_map || colour < 1 || colour > 3 || most < 1 || most > 30000 || points < 1 || ent->v.deadflag != DEAD_NO || ent->v.health <= 0)
+		if (ent == nullptr || !s_map || colour < 1 || colour > 4 || most < 1 || most > 30000 || points < 1 || ent->v.deadflag != DEAD_NO || ent->v.health <= 0)
 			return;
 		s_slot[slot] = ShieldSlot();
 		ShieldSlot& s = s_slot[slot];
@@ -435,7 +436,7 @@ static void CmdShielding()
 		s.lastHit = gpGlobals->time; // switching it on begins the wait, so switching it does not shorten one
 		SendState(slot, nullptr, 0);
 		SendMine(slot);
-		Sound(ent, SND_ON, 0.8f, colour == 1 ? 106 : colour == 2 ? 100 : 94);
+		Sound(ent, SND_ON, 0.8f, colour == 1 ? 106 : colour == 2 ? 100 : colour == 3 ? 94 : 88);
 		return;
 	}
 	if (FStrEq(what, "off"))
@@ -464,5 +465,6 @@ static void CmdShielding()
 void H9Shielding_Init()
 {
 	CVAR_REGISTER(&h9_shielding);
+	CVAR_REGISTER(&h9_shielding_violet);
 	g_engfuncs.pfnAddServerCommand("h9_shielding", CmdShielding);
 }

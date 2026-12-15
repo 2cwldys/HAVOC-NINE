@@ -33,6 +33,7 @@ enum Colour
 	YELLOW,
 	GREEN,
 	BLUE,
+	VIOLET, // H9: Voidstone's (ARP_H9Shielding, colour 4 of the server)
 	COLOURS
 };
 
@@ -43,9 +44,9 @@ const float LOWER_TIME = 0.35f; // and to go down
 const float BREAK_TIME = 1.35f; // seconds the pieces are seen
 const float CRACKS_AT = 0.45f;  // cracks show below this share of its points
 
-const float kColour[COLOURS][3] = {{1.00f, 0.74f, 0.10f}, {0.16f, 1.00f, 0.34f}, {0.18f, 0.56f, 1.00f}};
-const float kGain[COLOURS] = {1.00f, 0.95f, 1.40f}; // blue light looks weaker to the eye than the others
-const float kHot[COLOURS][3] = {{1.00f, 0.96f, 0.70f}, {0.78f, 1.00f, 0.84f}, {0.76f, 0.92f, 1.00f}}; // where it is brightest
+const float kColour[COLOURS][3] = {{1.00f, 0.74f, 0.10f}, {0.16f, 1.00f, 0.34f}, {0.18f, 0.56f, 1.00f}, {0.66f, 0.24f, 1.00f}};
+const float kGain[COLOURS] = {1.00f, 0.95f, 1.40f, 1.45f}; // blue and violet light look weaker to the eye than the others
+const float kHot[COLOURS][3] = {{1.00f, 0.96f, 0.70f}, {0.78f, 1.00f, 0.84f}, {0.76f, 0.92f, 1.00f}, {0.92f, 0.80f, 1.00f}}; // where it is brightest
 const float kRed[3] = {1.00f, 0.05f, 0.03f};
 const float kRedHot[3] = {1.00f, 0.40f, 0.28f};
 
