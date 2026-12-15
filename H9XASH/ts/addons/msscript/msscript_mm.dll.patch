@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2544128 bytes (the build of 2026-12-15, item 60)
-SHA256        : 1ADA9F9588AD96176A58326F59610C1AF4EB436E1F0AFB65EE3B2BA73451C455
+Size          : 2544640 bytes (the build of 2026-12-15, item 61)
+SHA256        : F5778770D19A8B3012BAB97B223EEE71BAD62688436750036D2589C03EAE6448
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -596,3 +596,11 @@ History
     hitmath 242, shielding 29, persist 48, all passing; the harness ran the three bosses. Not seen in a game.
 
     msscript_mm.dll MD5 : e73484a54683bd11dd1351275131834f
+
+61. The strike's alarms play once and never stack (2026-12-15)
+
+    plugin\strike.cpp: StrikeSound plays each of the strike's sounds for a player once (the engine's SND_STOP_LOOPING): the boss's
+    bigwarning.wav has a loop mark, and played plainly it sounded until the map changed, a second boss adding another and a death
+    stopping none. A new sound of the strike first stops the lock's alarm and the boss's warning still sounding. Not seen in a game.
+
+    msscript_mm.dll MD5 : 758fc80642954ba7ebcab6091186c30e

@@ -681,6 +681,16 @@ static bool AnyoneAlive()
 }
 
 // Words to the members: in the zone only (pZone), or all
+// A sound of the strike, for one player: it ends the alarms still sounding first (a second boss, a reset), so they never stack,
+// and it plays once whatever the file says (bigwarning.wav has a loop mark: played plainly it sounded until the map changed)
+#define ST_SND_ONCE (1 << 10) // the engine's SND_STOP_LOOPING (host/sounds.cpp's SND_PLAY_ONCE)
+static void StrikeSound(edict_t *pEdict, const char *pszSound)
+{
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, s_SndLock, 0, ATTN_NONE, SND_STOP, PITCH_NORM);
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, s_SndBoss, 0, ATTN_NONE, SND_STOP, PITCH_NORM);
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, ST_SND_ONCE, PITCH_NORM);
+}
+
 static void Say(const zone_t *pZone, const char *pszText, const char *pszSound, bool Urgent = false)
 {
 	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
@@ -691,7 +701,7 @@ static void Say(const zone_t *pZone, const char *pszText, const char *pszSound, 
 		if (pszText && pszText[0])
 			MSEventLog_Notice(pPlayer->edict(), MSLOG_OBJECTIVE, pszText, Urgent);
 		if (pszSound && pszSound[0])
-			EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, 0, PITCH_NORM);
+			StrikeSound(pPlayer->edict(), pszSound);
 	}
 }
 
@@ -2383,7 +2393,7 @@ static void ObjTell(int Kind, const char *pszText, const char *pszSound, int Hav
 		else if (Kind != OBJ_POP_PROGRESS)
 			MSEventLog_Notice(pPlayer->edict(), MSLOG_OBJECTIVE, pszText);
 		if (pszSound && pszSound[0])
-			EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, 0, PITCH_NORM);
+			StrikeSound(pPlayer->edict(), pszSound);
 	}
 }
 
