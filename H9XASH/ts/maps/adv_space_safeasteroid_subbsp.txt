@@ -1,0 +1,3 @@
+// the ship kinds this map takes: loaded with the map, landed and launched live (h9_subbsp.cpp). Stonehaven Station's hangar has four bays
+// (export-map/adv_space_safeasteroid/build.mjs, info_h9_dock), so ships land there and it is listed as a port (ARP_H9Ships).
+maps/ships/cargoship.bsp
