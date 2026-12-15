@@ -16,7 +16,7 @@ There are four kinds of benches, every recipe is a few lines in a text file, and
    Gun Bench        ammunition, parts of guns, guns. Sold nowhere: it is built at a Crafting Bench, out of a Crafting Bench.
    Medical Bench    antiseptic, first aid kits, treatment on the spot, and the very rare Clarity Serum (the cure of an addiction to Spice, of Abyss Ichor from the
                     asteroid's bosses; docs\ARP_MINING.txt, 6). Sold nowhere either, and built the same way.
-   Smelter          metal out of the asteroid's ore (docs\ARP_MINING.txt, 10). Sold nowhere: it is built at a Crafting Bench, of plain things.
+   Smelter          metal out of the asteroid's ore, burning Coal or Waste Oil (docs\ARP_MINING.txt, 10). Sold nowhere: it is built at a Crafting Bench, of plain things.
 
  USING ONE. Walk up to a bench and press E. It does not matter whose it is: anybody can craft at any bench. The window of the bench opens beside your inventory.
    * Click a recipe in the list: what you have of it is laid out, and what is missing is named. Or drag tiles onto the nine places yourself. SHIFT-drag puts down
@@ -82,8 +82,11 @@ There are four kinds of benches, every recipe is a few lines in a text file, and
  The guns and shields made of smuggled crystal (Pyrope, Voidstone) are made of contraband: carrying the crystals to the bench is the risk.
 
  ORE AND METAL. The asteroid's ore (docs\ARP_MINING.txt, 10) is smelted at a Smelter (crafting_smelter.ini). Each recipe takes 10 to 20 seconds, never fails and
- teaches a little: 3 Iron Ore make a Steel Plate, 2 Copper Ore Copper Wire, 2 Tin Ore Solder, 2 Silver Ore Silver Contacts (Crafting 2), 3 Titanium Ore a Titanium
- Plate (Crafting 4), 2 Iridium Ore an Iridium Ingot (Crafting 5). The metals are materials of crafting.ini's groups:
+ teaches a little, and burns fuel besides its ore: 1 Coal (ARP_H9Mining's commonest ore), or 2 Waste Oil in the recipe's "(oil)" twin, which takes half as long again
+ (15 seconds for 10). A material group cannot say "1 of this or 2 of that", nor make the time depend on what went in (a recipe's count and time are its own), so coal
+ and oil are two recipes of each metal: 12 in all, the window shows both. 3 Iron Ore make a Steel Plate, 2 Copper Ore Copper Wire, 2 Tin Ore Solder, 2 Silver Ore
+ Silver Contacts (Crafting 2), 3 Titanium Ore a Titanium Plate (Crafting 4), 2 Iridium Ore an Iridium Ingot (Crafting 5). The metals are materials of crafting.ini's
+ groups:
    metal    Scrap Metal 0, Steel Plate 2, Titanium Plate 3.5, Ship Scrap 4, Iridium Ingot 4: every recipe that asks for metal (blades, armour, guns, the Mining Laser)
             is better made of titanium or iridium. 4 is the top of the scale (Singular); a quality above it counts as 4
    wire     Copper Wire 1, Silver Contacts 3
@@ -181,7 +184,7 @@ There are four kinds of benches, every recipe is a few lines in a text file, and
  AFTER A CHANGE
    node tools\check_crafting.mjs     names that do not exist, recipes that make money out of nothing, guns that are too easy
    arp_h9_craft_reload               on the server. New benches, new [items] and new sounds need a map change
- At most 96 recipes are read, of all files together (65 as shipped), and a bench's window shows at most 64.
+ At most 96 recipes are read, of all files together (71 as shipped), and a bench's window shows at most 64.
 
 
 4. GRADES, CONDITION AND CHANCE

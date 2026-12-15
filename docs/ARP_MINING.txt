@@ -79,11 +79,11 @@ packs, are traded, stored, sold at a market stall and lost at death as anything 
 
 4. MINING A CRYSTAL
 -------------------
-  Where       configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes the asteroid's: 151 crystals, 6 Spice nodes and 116
+  Where       configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes the asteroid's: 151 crystals, 6 Spice nodes and 156
               ores, the Spice in the vault behind the Tube Queen). One a line, the point of the floor it stands on, ; for a comment:
                  crystal <kind> <x> <y> <z> [yaw]       kind: quartz azurite verdite aurite pyrope voidstone
                  spice <x> <y> <z> [yaw]
-                 ore <kind> <x> <y> <z> [yaw]           kind: iron copper tin silver titanium iridium (section 10)
+                 ore <kind> <x> <y> <z> [yaw]           kind: iron copper tin silver titanium iridium coal (section 10)
               It is set on the floor under the point if that is a little off; without a yaw it is turned at random. At most 320 on a map, of all three. Any map
               may have such a file: the plugin runs on the roleplay maps and on the adventure's. Each model is loaded only on a map whose file has its word.
   The beam    only the Mining Laser hurts a crystal. Another gun or a blow simply does nothing, and nothing is said (no chat line, no notice: a fight with
@@ -198,7 +198,7 @@ In configs\arp\arp.cfg:
    arp_h9_spice_growl_min, _growl_max  30, 90  withdrawal: seconds between two growls, at random
    arp_h9_spice_growl_volume  80          how loud a growl is, percent
    arp_h9_spice_cure_price  25000         what a doctor takes to cure the addiction
-configs\arp\crystals.ini, a [section] for each kind (quartz azurite verdite aurite pyrope voidstone spice, and the ore: iron copper tin silver titanium iridium),
+configs\arp\crystals.ini, a [section] for each kind (quartz azurite verdite aurite pyrope voidstone spice, and the ore: iron copper tin silver titanium iridium coal),
 every line optional (the ore reads no contraband and no fine: it is never either):
    price       what using the item says the Black Markets pay
    toughness   seconds of steady beam it takes
@@ -211,7 +211,7 @@ every line optional (the ore reads no contraband and no fine: it is never either
 Commands (an admin of letter c, or the server's console):
    arp_h9_mining_list          the crystals of this map: kind, place, work, regrowing
    arp_h9_mining_regrow        every broken crystal grows back now, and all work is undone
-   arp_h9_mining_add <kind>    puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium). Only a kind
+   arp_h9_mining_add <kind>    puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium, coal). Only a kind
                                of a word (crystal, ore, spice) the map's crystals.ini has, as only then is its model loaded
    arp_h9_mining_reload        (the server's console) reads crystals.ini again; the places need a map change
    arp_h9_spice_addict <player> [addiction] [craving]   says a player's addiction, craving and its threshold, withdrawal, whether he is playing or
@@ -243,16 +243,16 @@ same file, under "the addiction". ARP_H9Wanted asks H9Mine_Contraband(item) and 
    models\h9\crystal.mdl         skins 0 Quartz to 5 Voidstone; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 broken, 4 stump
    models\h9\w_crystal.mdl       the pieces in a pack, the same skins (itemmodels.ini gives each item its pack model and skin, its third column)
    models\h9\spice.mdl, w_spice.mdl
-   models\h9\ore.mdl     the ore nodes: skins 0 Iron, 1 Copper, 2 Tin, 3 Silver, 4 Titanium, 5 Iridium; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 split,
+   models\h9\ore.mdl     the ore nodes: skins 0 Iron, 1 Copper, 2 Tin, 3 Silver, 4 Titanium, 5 Iridium, 6 Coal; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 split,
                          4 stump (as crystal.mdl). About 44 x 44 across and 49 high, the origin on the floor
-   models\h9\w_ore.mdl   the chunks in a pack, the same six skins
+   models\h9\w_ore.mdl   the chunks in a pack, the same seven skins
    models\arp\smelter.mdl  the Smelter bench: skins 0 whole, 1 damaged, 2 wrecked
    configs\arp\crafting_smelter.ini   the Smelter's recipes and its metals' [items]
    modelling\make-crystals.mjs, make-spice.mjs make them, and draw their pictures into modelling\crystal-preview (not kept in git); modelling\arpicons
    has the inventory pictures. modelling\make-ores.mjs makes ore.mdl and w_ore.mdl and draws their pictures into modelling\ore-preview; modelling\make-smelter.mjs makes
 models\arp\smelter.mdl; modelling\arpicons draws the pictures of the ores, the metals and the Smelter.
 In a game: on adv_space_asteroid, a Mining Laser on a Quartz Crystal (about 4 seconds): the glow, the cracks, the bar, the pack. Let go half way and come back
-within 15 seconds. Another gun on it: the message. Two players on a Voidstone. The pack's look. Sell at a Black Market and watch the price fall; at the hive's
+within 15 seconds. Another gun on it: nothing. Two players on a Voidstone. The pack's look. Sell at a Black Market and watch the price fall; at the hive's
 Mineral Trader it stays (arp_h9_market_step 50 moves the Black Market's, not his). A patrol and a cop leave a Mining Laser alone without a licence. A search with
 Pyrope and Spice: the fine for each. A dose of Spice: the health, the haze building in over a few seconds and its throb, then its fade at the end (arp_h9_spice_time 20 makes it quick); an older
 game's red ScreenFade; cl_h9_rage 0 and 0.5; cl_h9_rage_test 10 and fit with no server. The addiction: arp_h9_spice_addict <you> 100 1400 shows the Spice row and
@@ -263,13 +263,15 @@ still there; a central character on a second server too. A doctor: the row only 
 addiction. The serum at a Medical Bench.
 The ore: an Iron Ore node on the asteroid's surface (3 seconds of beam): the dull glow, the rock's cracks and its break, the rock chunks, the pack of w_ore.mdl in
 its skin, the pay. Shoot it with another gun or hit it: nothing happens, nothing is said. Sell ore to the hive's Mineral Trader (Iron Ore $40). Build a Smelter at a
-Crafting Bench, set it down, smelt three Iron Ore into a Steel Plate. A police search with ore: nothing found, nothing fined.
+Crafting Bench, set it down, smelt three Iron Ore and a Coal into a Steel Plate,
+then with 2 Waste Oil in place of the Coal (half as long again). A police search with ore: nothing found, nothing fined.
 
 10. THE ORE AND THE SMELTER
 ---------------------------
-Six kinds of ore, items as the crystals are (ARP_H9Mining registers them), mined exactly as a crystal is: only the Mining Laser cuts it, with the cracks, the bar,
-the keep of the work, the regrow and the pay by work ("mine"); it cracks and breaks with a rock's sounds (debris\concrete, debris\bustconcrete) and a burst of rock
-chunks (models\rockgibs.mdl), and its light under the beam is a dull metallic tint of its own. Ore is never contraband and never fined: a search finds nothing in it.
+Six kinds of ore and Coal, items as the crystals are (ARP_H9Mining registers them), mined exactly as a crystal is: only the Mining Laser cuts it, with the cracks,
+the bar, the keep of the work, the regrow and the pay by work ("mine"); it cracks and breaks with a rock's sounds (debris\concrete, debris\bustconcrete) and a
+burst of rock chunks (models\rockgibs.mdl), and its light under the beam is a dull metallic tint of its own. Ore is never contraband and never fined: a search
+finds nothing in it.
 
    ITEM            SECONDS OF BEAM   PIECES   PRICE (crystals.ini)   REGROW   WHAT A SMELTER MAKES OF IT
    Iron Ore              3            2-4            40              15 min   3 Iron Ore: a Steel Plate
@@ -278,20 +280,26 @@ chunks (models\rockgibs.mdl), and its light under the beam is a dull metallic ti
    Silver Ore            8            1-3           300              15 min   2 Silver Ore: Silver Contacts
    Titanium Ore         14            1-2           600              15 min   3 Titanium Ore: a Titanium Plate
    Iridium Ore          24            1            1500              15 min   2 Iridium Ore: an Iridium Ingot
+   Coal                  2            3-5            20              10 min   nothing: it is the Smelter's fuel, one in every smelt
 
-  Where       on adv_space_asteroid for now, 116 nodes (export-map\adv_space_asteroid\plan.mjs ORES; build.mjs places them after the crystals with dice of their
+COAL is the commonest and cheapest node, with a dark, dull light. Every smelting recipe takes one Coal besides its ore. Each also has an "(oil)" twin that burns
+2 Waste Oil in place of the Coal and takes half as long again (15 seconds for 10): a material group cannot say "1 of this or 2 of that" nor change the time by what
+went in, so they are two recipes (crafting_smelter.ini; docs\ARP_CRAFTING.txt).
+
+  Where       on adv_space_asteroid for now, 156 nodes (export-map\adv_space_asteroid\plan.mjs ORES; build.mjs places them after the crystals with dice of their
               own, so no crystal moved, and clear of every crystal and of the Spice vault): the surface iron 22, copper 14, tin 12; level 1 copper 10, tin 8,
-              silver 10; level 2 silver 10, titanium 12; level 3 titanium 10, iridium 8. They have no light of their own in the map (it was compiled before them).
+              silver 10; level 2 silver 10, titanium 12; level 3 titanium 10, iridium 8. Then Coal, in a second round with dice of its own so that no metal moved:
+              the surface 20, level 1 10, level 2 6, level 3 4. They have no light of their own in the map (it was compiled before them).
               Any map's crystals.ini may have "ore" lines (section 4). Planned: a safer asteroid, an indoor mining base with air, reached by the adventure's gates
               and by ship, with the simple crystals (Quartz, Azurite) and all the ores; the rarer crystals and Spice stay on adv_space_asteroid.
-  Selling     the hive's Mineral Trader buys the six ores at the price of the table (his steady npcs.ini lines). No Black Market buys ore.
-  Using       the chat says a Smelter makes metal of it and what the Mineral Trader pays.
-  Carrying    50 of a kind to an inventory cell, each 1.5 kg (weights.ini's rule "Ore"); the metals 20 to a cell.
+  Selling     the hive's Mineral Trader buys the six ores and Coal at the price of the table (his steady npcs.ini lines). No Black Market buys ore.
+  Using       the chat says a Smelter makes metal of it (of Coal: that a Smelter burns it) and what the Mineral Trader pays.
+  Carrying    50 of a kind to an inventory cell, each 1.5 kg (weights.ini's rule "Ore"), Coal 1 kg; the metals 20 to a cell.
   Item numbers the ores and the Smelter's items are registered in a late step, after every other plugin's items (the backpacks too), so that no older number
               moved: docs\ARP_ITEMS.txt, section 1.
-  THE SMELTER is a bench of ARP_H9Craft (crafting.ini [benches]: smelter, models\arp\smelter.mdl; its recipes crafting_smelter.ini). It is sold nowhere: built at
-              a Crafting Bench of 20 Steel Plates, 40 Scrap Metal, 10 Waste Oil, 2 Repair Kits and $8000, at Crafting 6. Its recipes are short (10 to 20 seconds)
-              and never fail; titanium needs Crafting 4 and iridium 5. Its metals: Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot (and the
-              Steel Plate that is made at a Crafting Bench of scrap too). Titanium Plate and Iridium Ingot are of the group metal, the best in it; Copper Wire and
-              Silver Contacts are the group wire, Solder the group solder: the Crafting Bench makes an Electronic Lockpick, a Scanning Device and a better
-              Flashlight and Repair Kit of them. docs\ARP_CRAFTING.txt.
+  THE SMELTER is a bench of ARP_H9Craft (crafting.ini [benches]: smelter, models\arp\smelter.mdl; its recipes crafting_smelter.ini). It is sold nowhere: built at a
+              Crafting Bench of 20 Steel Plates, 40 Scrap Metal, 10 Waste Oil, 2 Repair Kits and $8000, at Crafting 6. Its recipes are short (10 to 20 seconds, half
+              as long again on oil), burn a Coal or 2 Waste Oil each, and never fail; titanium needs Crafting 4 and iridium 5. Its metals: Copper Wire, Solder,
+              Silver Contacts, Titanium Plate, Iridium Ingot (and the Steel Plate that is made at a Crafting Bench of scrap too). Titanium Plate and Iridium Ingot
+              are of the group metal, the best in it; Copper Wire and Silver Contacts are the group wire, Solder the group solder: the Crafting Bench makes an
+              Electronic Lockpick, a Scanning Device and a better Flashlight and Repair Kit of them. docs\ARP_CRAFTING.txt.

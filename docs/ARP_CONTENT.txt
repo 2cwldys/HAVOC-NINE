@@ -222,7 +222,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 174, all registered in code, none by this content:
+  what using it does. There are 175, all registered in code, none by this content:
     9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     34    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope, Cloning Insurance while arp_h9_cloning is 1)
     1     ARP_JailMod (Cuffs)
@@ -241,12 +241,12 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     20    ARP_H9Craft (the four benches and the sixteen materials of its crafting*.ini files, while arp_h9_craft is 1; docs\ARP_CRAFTING.txt; the Smelter and its
           five metals are registered in a late step, after every other item, so that no number moved: docs\ARP_ITEMS.txt, section 1)
     1     ARP_H9Stalls (the Market Stall, while arp_h9_stalls is 1)
-    15    ARP_H9Mining (six crystals, Spice, Clarity Serum, Abyss Ichor and six ores, while arp_h9_mining is 1; docs\ARP_MINING.txt; the ores in the late step, last)
+    16    ARP_H9Mining (six crystals, Spice, Clarity Serum, Abyss Ichor, six ores and Coal, while arp_h9_mining is 1; docs\ARP_MINING.txt; the ores in the late step, last)
     2     ARP_H9Carry (the Small and the Large Backpack, while arp_h9_carry is 1; docs\ARP_CARRY.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 171, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 172, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
@@ -337,13 +337,13 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   The Mineral Trader (shop; the hive's space port only) sells nothing: he buys the six crystals of the asteroid at a steady 60 percent of the
   Black Market's normal price, Quartz 90, Azurite 240, Verdite 540, Aurite 1200, Pyrope 2700, Voidstone 7200 (his npcs.ini block has
-  steady "1": arp_h9_market never moves his prices; docs\ARP_MINING.txt), and the six ores at the price of configs\arp\crystals.ini: Iron Ore 40,
-  Copper Ore 70, Tin Ore 60, Silver Ore 300, Titanium Ore 600, Iridium Ore 1500 (no Black Market buys ore). No Spice and no "*" line, so nothing else.
+  steady "1": arp_h9_market never moves his prices; docs\ARP_MINING.txt), and the six ores and Coal at the price of configs\arp\crystals.ini: Iron Ore 40,
+  Copper Ore 70, Tin Ore 60, Silver Ore 300, Titanium Ore 600, Iridium Ore 1500, Coal 20 (no Black Market buys ore). No Spice and no "*" line, so nothing else.
 
   Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, MSR Uniform, Insurgent Uniform, Ship Fuel (a spaceport's fuel
     counter sells it), Ship Scrap, Scrap Metal, Waste Oil, Empty Can, Broken Bottle, Old Newspaper, Dirty Rag, Rotten Food, Dead Battery (the Scrap
-    Dealer buys the scrap), the ore (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore: mined; the hive's Mineral Trader buys
-    it), the Smelter and its metals (Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot: built and smelted; docs\ARP_MINING.txt, 10)
+    Dealer buys the scrap), the ore (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore, Coal: mined; the hive's Mineral Trader
+    buys it), the Smelter and its metals (Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot: built and smelted; docs\ARP_MINING.txt, 10)
     and the five Prohibited guns that no shop sells (AK-47, Barrett M82A1, M60E3, sawed-off, Contender).
   A sell or addgun line names an item by any part of its name; ARP takes the shortest name that holds the text, which
   is the item itself. So Gin (also inside Taurus Raging Bull), Lighter, Lockpick and Bug (inside longer names) resolve
@@ -409,7 +409,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
     The space port (floor -803, by the Dock Master and the Ship Salesman of ports.ini, ARP_H9Ships)
     Mineral Trader                   shop     proletarian_space            -2830 980 -767    90       on the dock floor 140 east of the Dock Master, as the Ship Salesman is
-                                                                                                     140 west; he buys the six crystals and the six ores at a steady price (steady "1": arp_h9_market
+                                                                                                     140 west; he buys the six crystals, the six ores and Coal at a steady price (steady "1": arp_h9_market
                                                                                                      never moves it; docs\ARP_MINING.txt) and sells nothing
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)

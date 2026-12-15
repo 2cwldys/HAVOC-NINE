@@ -1177,6 +1177,7 @@ FACTS = [
     ("ARP_H9Craft", "_Material", [r"That is a material\. Use it at a crafting bench\."]),
     ("ARP_H9Stalls", "_Stall", [r"A stall stands in a town's market, not out here", r"A stall can only be set down in a market", r"mine >= get_pcvar_num\(p_Own\)", r"ARP_SetUserItemNum\(id,item,had - 1\)"]),
     ("ARP_H9Mining", "_Ore", [r"a Smelter makes metal of it\. The Mineral Trader of the hive's spaceport buys it, about \$%d each"]),
+    ("ARP_H9Mining", "_Coal", [r"a Smelter burns one in every smelt\. The Mineral Trader of the hive's spaceport buys it, about \$%d each"]),
     ("ARP_H9Mining", "_Crystal", [r"the Black Markets of the towns buy it, about \$%d each as the market stands", r"It is smuggled: the police take it and fine you for each"]),
     ("ARP_H9Mining", "_Spice", [r"addict_dose\(id\) spice_on\(id\)"]),
     ("ARP_H9Mining", "spice_on", [r"clamp\(get_pcvar_num\(p_SpiceTime\),5,3600\)", r"clamp\(get_pcvar_num\(p_SpiceHealth\),0,100\)"]),
@@ -1415,7 +1416,7 @@ def crystal_kinds(S):
                 cur[key.lower()] = max(str_to_num(value), 0)
             elif key.lower() == "contraband":
                 cur["contraband"] = 1 if str_to_num(value) else 0
-    ores = ("iron", "copper", "tin", "silver", "titanium", "iridium")
+    ores = ("iron", "copper", "tin", "silver", "titanium", "iridium", "coal")
     for w, k in out.items():
         if w in ores:
             # the ore is never contraband and never fined: the plugin does not read those lines for it
@@ -1474,7 +1475,7 @@ def describe(cat, S):
             for f in a["fits"]:
                 parts.append("%s %d" % (f["item"] if f["item"] else f["tsw"] + " (no item)", f["cap"]))
             it["does"] = "Refills the gun in hand to its cap when it takes this ammunition: %s. With any other gun in hand the item is kept." % ", ".join(parts)
-    crystal = crystal_kinds(S) if any(it["handler"] in ("_Crystal", "_Ore") for it in items) else {}
+    crystal = crystal_kinds(S) if any(it["handler"] in ("_Crystal", "_Ore", "_Coal") for it in items) else {}
     for it in items:
         if it["handler"] == "_Bench":
             it["does"] = ("Sets the bench down before the user, where there is room, out of the way and not too near another (not on an adventure map, unless on a ship's deck), and the item is used up. It stays, "
@@ -1494,6 +1495,13 @@ def describe(cat, S):
                 raise GenError("crystals.ini has no kind for %s" % it["name"])
             it["does"] = ("Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys it, about $%d each (crystals.ini). Broken from the asteroid's ore with the Mining "
                           "Laser; never contraband. A Smelter makes it into %s (crafting_smelter.ini)." % (k["price"], it["desc_full"].split("makes ")[-1].split(" of it")[0]))
+        elif it["handler"] == "_Coal":
+            k = crystal.get(it["name"].split(" ")[0].lower())
+            if k is None:
+                raise GenError("crystals.ini has no kind for %s" % it["name"])
+            it["does"] = ("Only says that a Smelter burns one in every smelt and that the hive's Mineral Trader buys it, about $%d each (crystals.ini). Broken from the asteroid's ore "
+                          "with the Mining Laser; never contraband. The Smelter's fuel: every smelting recipe takes one Coal, or 2 Waste Oil in its \"(oil)\" twin, which takes half as "
+                          "long again (crafting_smelter.ini)." % k["price"])
     for it in items:
         if it["handler"] == "_Scrap" and it["plugin"] == "ARP_H9Trash" and "does" not in it:
             it["does"] = "Only says \"A scrap dealer buys this.\" Found in trash cans and dumpsters (ARP_H9Trash, configs\\arp\\trash.ini); the Scrap Dealer buys it."
@@ -2010,7 +2018,7 @@ def render_doc(cat):
               "counter sells Ship Fuel (arp_h9_ships_fuel_price)%s." % ("; the Black Markets buy the six crystals and Spice, and the hive's Mineral Trader the six crystals at a steady 60 percent of the Black Market's "
                                                                        "normal price (his npcs.ini line steady \"1\": arp_h9_market never moves it); a spaceport's Dock Master sells the Space Suit, the Oxygen Tank, the Mining Laser and "
                                                                        "Mining Cells Ammo (arp_h9_spacesuit_price, arp_h9_oxygen_tank_price, arp_h9_ships_laser_price, arp_h9_ships_cells_price); "
-                                                                       + ("the hive's Mineral Trader buys the six ores at the price of crystals.ini (no Black Market buys ore); " if "Iron Ore" in cat["by_name"] else "")
+                                                                       + ("the hive's Mineral Trader buys the six ores and Coal at the price of crystals.ini (no Black Market buys ore); " if "Iron Ore" in cat["by_name"] else "")
                                                                        + "the benches' recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum"
                                                                        + (", and the Smelter the metals of the ore" if "Smelter" in cat["by_name"] else "")
                                                                        if "Spice" in cat["by_name"] else ""))
