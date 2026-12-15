@@ -33,6 +33,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <h9_mechpilot>
 #include <fun>
 #include <tsfun>
 #include <newmenus>
@@ -1978,6 +1979,10 @@ new Float:g_plant_len;        // the plant sound's own length; it is not replaye
 new Float:g_plant_done_len;   // the SUCCESS plant.wav, reported by the siege dump
 new Float:g_boom_len[3];
 new g_obj_boom_spr;   // the explosion sprite's precache index, for the TE burst
+new g_mdl_mechgibs;   // models/mechgibs.mdl, a machine's metal debris as it bursts (0: not on disk)
+new g_cv_machine_gibs;   // tsm_machine_gibs: 0 leaves the debris out
+new g_cv_mech_pilot;   // tsm_mech_pilot: seconds a Mech's dead pilot lies by its wreck (h9_mechpilot.inc), 0 none
+new bool:g_pilot_ok[3];   // the pilots' models (MSR, Insurgents, no faction) are on disk and precached
 
 /*
  * THE SIEGE'S POPUPS. An H9 game draws the siege's alerts as notices that fade (h9_vgui.inc), the way
@@ -5394,6 +5399,8 @@ public plugin_precache()
 	g_cv_rp_hands_prolehealthy = register_cvar("tsm_rp_hands_prolehealthy", "proletarian_healthy");
 	g_cv_rp_hands_prolefem = register_cvar("tsm_rp_hands_prolefem", "prole_");
 	g_cv_rp_sounds = register_cvar("tsm_rp_sounds", "1");
+	g_cv_machine_gibs = register_cvar("tsm_machine_gibs", "1");
+	g_cv_mech_pilot = register_cvar("tsm_mech_pilot", "30");
 	g_cv_rp_range = register_cvar("tsm_rp_sound_range", "1200");
 	g_cv_music_rp = register_cvar("tsm_music_rp", "1");
 
@@ -5609,6 +5616,15 @@ public plugin_precache()
 	// The sprite TE_EXPLOSION draws is not a client default -- the packet
 	// carries the index, so it is precached here and passed at every burst.
 	g_obj_boom_spr = precache_model("sprites/zerogxplode.spr");
+	// A machine's metal debris, as ARP_H9Mech throws it when a mech explodes (valve/models: found through the game's own search)
+	if (file_exists("models/mechgibs.mdl", true))
+	{
+		g_mdl_mechgibs = precache_model("models/mechgibs.mdl");
+	}
+	// A Mech's pilot, thrown dead out of the wreck (h9_mechpilot.inc): his faction's soldier
+	g_pilot_ok[0] = h9pilot_precache(H9PILOT_MSR);
+	g_pilot_ok[1] = h9pilot_precache(H9PILOT_INS);
+	g_pilot_ok[2] = h9pilot_precache(H9PILOT_FREE);
 
 	// The success sound: the server's own plant.wav. Precached plainly -- a
 	// fresh install without it simply falls to the engine's same-name stock
@@ -25467,6 +25483,50 @@ death_sound(id)
 		write_byte(20);                // framerate
 		write_byte(TE_EXPLFLAG_NONE);
 		message_end();
+
+		// and it flies apart into metal debris, as a mech does in Apollo RP and the adventure (ARP_H9Mech's boom)
+		if (g_mdl_mechgibs && get_pcvar_num(g_cv_machine_gibs))
+		{
+			message_begin_f(MSG_PVS, SVC_TEMPENTITY, dorigin);
+			write_byte(TE_BREAKMODEL);
+			write_coord(floatround(dorigin[0]));
+			write_coord(floatround(dorigin[1]));
+			write_coord(floatround(dorigin[2]));
+			write_coord(32);    // the size of the box it comes out of
+			write_coord(32);
+			write_coord(64);
+			write_coord(0);     // thrown upwards
+			write_coord(0);
+			write_coord(120);
+			write_byte(20);     // spread of the throw
+			write_short(g_mdl_mechgibs);
+			write_byte(14);     // pieces
+			write_byte(40);     // they lie 4 seconds
+			write_byte(0x02);   // BREAK_METAL: metal's bounce sounds
+			message_end();
+		}
+
+		// a Mech in a match had a pilot: his faction's soldier is thrown out dead, and his game's ragdolls let him fall as a body.
+		// Apollo RP's mechs (no match) are ARP_H9Mech's, which throws theirs itself.
+		if (get_pcvar_num(g_cv_enabled) && get_pcvar_float(g_cv_mech_pilot) > 0.0 && (containi(mdl, "mech_") != -1 || containi(g_model_chosen[id], "mech_") != -1))
+		{
+			new k = 2;
+			if (containi(mdl, "msr") != -1 || containi(g_model_chosen[id], "msr") != -1)
+			{
+				k = 0;
+			}
+			else if (containi(mdl, "ins") != -1 || containi(g_model_chosen[id], "ins") != -1)
+			{
+				k = 1;
+			}
+			if (g_pilot_ok[k])
+			{
+				new Float:ang[3], Float:at[3];
+				pev(id, pev_angles, ang);
+				pev(id, pev_origin, at);
+				h9pilot_body(k == 0 ? H9PILOT_MSR : (k == 1 ? H9PILOT_INS : H9PILOT_FREE), at, ang[1], get_pcvar_float(g_cv_mech_pilot));
+			}
+		}
 	}
 }
 

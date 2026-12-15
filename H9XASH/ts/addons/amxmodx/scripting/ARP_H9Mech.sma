@@ -1,6 +1,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <h9_mechpilot>
 #include <hamsandwich>
 #include <ApolloRP>
 #include <ApolloRP_Chat>
@@ -233,6 +234,7 @@ new p_ModelIns
 new p_ModelFree
 new p_Save
 new p_Fx
+new p_Pilot
 new p_Smoke
 new p_Wear
 new Float:g_SmokeAt[MX_MAX]                 // when a badly damaged mech next sparks and smokes (wreck_tick)
@@ -329,6 +331,7 @@ new Array:g_RjUntil                          // and until when he is put back in
 
 // the effects
 new g_SprFlash,g_SprSmoke,g_SprDust,g_SprBillow,g_SprBoom,g_MdlGibs,g_SprSpark
+new bool:g_PilotOk[3]
 new bool:g_SndThrust,bool:g_SndLeap,bool:g_SndLand,bool:g_SndLand2,bool:g_SndBoom,bool:g_SndDown,bool:g_SndSteps,bool:g_SndLoop
 new bool:g_HitOk[sizeof g_HitSnd]
 new bool:g_Leap[MAX_PLAYERS + 1]              // he is on his way up in a superjump: the thruster burns as it does in a stunt
@@ -374,6 +377,10 @@ public plugin_precache()
 	g_SprSpark = mx_sprite("sprites/richo1.spr")
 	if(file_exists(MDL_GIBS,true))
 		g_MdlGibs = precache_model(MDL_GIBS)
+	// the pilot thrown dead out of a mech destroyed with him in it (h9_mechpilot.inc): his faction's soldier
+	g_PilotOk[0] = h9pilot_precache(H9PILOT_MSR)
+	g_PilotOk[1] = h9pilot_precache(H9PILOT_INS)
+	g_PilotOk[2] = h9pilot_precache(H9PILOT_FREE)
 	if(file_exists(MDL_MINIGUN,true))
 		g_IdxMinigun = precache_model(MDL_MINIGUN)
 	if(file_exists("models/v_m60.mdl",true))
@@ -447,6 +454,7 @@ public plugin_init()
 	p_ModelFree = register_cvar("arp_h9_mech_model_free","mech_bm_bot")
 	p_Save = register_cvar("arp_h9_mech_save","30")
 	p_Fx = register_cvar("arp_h9_mech_fx","1")
+	p_Pilot = register_cvar("arp_h9_mech_pilot","30")
 	p_Smoke = register_cvar("arp_h9_mech_smoke","100")
 	p_Wear = register_cvar("arp_h9_mech_wear","0")
 	p_Cooldown = register_cvar("arp_h9_mech_cooldown","180")
@@ -2826,6 +2834,15 @@ public EvDeath()
 	if(!tsm_rp_sounds())
 		boom(at)
 	emit_sound(id,CHAN_STATIC,SND_LOOP,0.0,ATTN_NORM,SND_STOP,PITCH_NORM)
+
+	// the man inside: his faction's soldier, thrown out dead (a ragdoll in every game that has them), as the mech goes up
+	new k = g_Kind[r] == KIND_MSR ? 0 : (g_Kind[r] == KIND_INS ? 1 : 2)
+	if(get_pcvar_float(p_Pilot) > 0.0 && g_PilotOk[k])
+	{
+		new Float:ang[3]
+		pev(id,pev_angles,ang)
+		h9pilot_body(k == 0 ? H9PILOT_MSR : (k == 1 ? H9PILOT_INS : H9PILOT_FREE),at,ang[1],get_pcvar_float(p_Pilot))
+	}
 
 	log_amx("[ARP] mech %d of %s destroyed on %s with its pilot",g_Num[r],g_OName[r],g_Map)
 	owner_tell(r,"Your mech was destroyed.")

@@ -18,6 +18,9 @@
 //   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
 //                                   goes makes room at its spot
 //   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
+//   msscript_mutants_strong <pct>   (default 0) that share of those that come, 0 to 100, are of the strongest kinds (1,100 health or
+//                                   more: s_Strong), picked among them as often as they come against each other; the rest as before. A
+//                                   map's config sets it (h9_mw_asteroid's), game.cfg puts it back to 0 on the next map
 //   msscript_mutants_not <words>    (default "ts_") none on a map whose name begins with one of these words, divided by spaces;
 //                                   roleplay maps have theirs all the same. Read as a map starts
 //   msscript_mutants_log 0|1|2      (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom)
@@ -83,6 +86,7 @@ static cvar_t s_PerSpot = {"msscript_mutants_spot", "1", 0};
 static cvar_t s_All = {"msscript_mutants_all", "1", FCVAR_SERVER};
 static cvar_t s_Not = {"msscript_mutants_not", "ts_", 0};
 static cvar_t s_Log = {"msscript_mutants_log", "0", 0};
+static cvar_t s_Strong = {"msscript_mutants_strong", "0", 0};
 
 // How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
 // ones only at a big spot. One that comes on other maps must be in world.cpp's MSHOST_MUTANTS, in cities in MSHOST_MONSTERS.
@@ -178,6 +182,23 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/huge_mutant_alpha", 1, 1, true},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
+// The strongest of them, 1,100 health or more (docs/MSSCRIPT_MONSTERS.txt's table): msscript_mutants_strong's share comes from these
+static const char *s_StrongKinds[] = {
+	"monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_alpha",
+	"monsters/huge_demonwing_mutant_toxic", "monsters/huge_demonwing_mutant_acid", "monsters/huge_demonwing_mutant_alpha",
+	"monsters/fire_demonwing_mutant", "monsters/fire_demonwing_mutant_toxic", "monsters/fire_demonwing_mutant_acid", "monsters/fire_demonwing_mutant_alpha",
+	"monsters/ravenous_mutant_alpha", "monsters/ember_ravenous_mutant_toxic", "monsters/ember_ravenous_mutant_acid", "monsters/ember_ravenous_mutant_alpha",
+	"monsters/pale_ravenous_mutant_toxic", "monsters/pale_ravenous_mutant_alpha",
+	"monsters/great_shambler_mutant_toxic", "monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha",
+	"monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid", "monsters/huge_mutant_alpha",
+};
+static bool IsStrong(const char *pszScript)
+{
+	for (size_t i = 0; i < sizeof(s_StrongKinds) / sizeof(s_StrongKinds[0]); i++)
+		if (!strcmp(s_StrongKinds[i], pszScript))
+			return true;
+	return false;
+}
 
 struct lurknode_t
 {
@@ -598,17 +619,27 @@ static int Weight(const lurkkind_t &K, bool Big)
 {
 	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
 }
+// Strong: only the strongest kinds (msscript_mutants_strong's share); none of them fits this spot, then any kind
 static const char *PickKind(bool Big)
 {
-	int Sum = 0;
-	for (int i = 0; i < LURK_KINDS; i++)
-		Sum += Weight(s_Kinds[i], Big);
-	int Roll = RANDOM_LONG(1, Sum);
-	for (int i = 0; i < LURK_KINDS; i++)
+	bool Strong = s_Strong.value > 0 && RANDOM_LONG(1, 100) <= (int)s_Strong.value;
+	for (int Pass = Strong ? 0 : 1; Pass < 2; Pass++)
 	{
-		int W = Weight(s_Kinds[i], Big);
-		if (W && (Roll -= W) <= 0)
-			return s_Kinds[i].Script;
+		int Sum = 0;
+		for (int i = 0; i < LURK_KINDS; i++)
+			if (Pass || IsStrong(s_Kinds[i].Script))
+				Sum += Weight(s_Kinds[i], Big);
+		if (!Sum)
+			continue;
+		int Roll = RANDOM_LONG(1, Sum);
+		for (int i = 0; i < LURK_KINDS; i++)
+		{
+			if (!Pass && !IsStrong(s_Kinds[i].Script))
+				continue;
+			int W = Weight(s_Kinds[i], Big);
+			if (W && (Roll -= W) <= 0)
+				return s_Kinds[i].Script;
+		}
 	}
 	return s_Kinds[0].Script;
 }
@@ -1060,6 +1091,7 @@ void MSLurk_Register()
 	CVAR_REGISTER(&s_All);
 	CVAR_REGISTER(&s_Not);
 	CVAR_REGISTER(&s_Log);
+	CVAR_REGISTER(&s_Strong);
 	REG_SVR_COMMAND("msscript_mutants_show", Cmd_Show);
 	REG_SVR_COMMAND("msscript_mutants_now", Cmd_Now);
 	REG_SVR_COMMAND("msscript_mutants_clear", Cmd_Clear);

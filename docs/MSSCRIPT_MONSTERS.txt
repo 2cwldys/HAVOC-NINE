@@ -129,6 +129,7 @@ On roleplay maps at the dark spots of ts\addons\msscript\mutants\MAP.txt. In the
     msscript_mutants_every 240     seconds between two, on average
     msscript_mutants_spot 1        how many of them may have come at one spot
     msscript_mutants_all 1         0: on roleplay maps only
+    msscript_mutants_strong 0      that percent of them are of the strongest kinds (1,100 health or more); h9_mw_asteroid sets 50
 
 Monsters and bots fight each other, and so do monsters and turrets.
 

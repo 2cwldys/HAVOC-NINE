@@ -416,7 +416,11 @@ if (MW) {
     "// mine head's clearing (north), 10,000 units apart with the crater between them, and a round long enough to cross it.", "// ts_matchmode.cfg sets these back on the next map.", "",
     `echo "[h9_autoconfig] ${MAP}.cfg applied"`, "", "tsm_respawns 1", "tsm_roundtime 600", "",
     "// the asteroid's half gravity, as on adv_space_asteroid out of the air (there per player; here for the whole map). game.cfg sets 800 back on the next map.",
-    "sv_gravity 400", ""].join("\r\n"));
+    "sv_gravity 400", "",
+    "// Mechs alone (the owner, 2026-12-15): no Officer and no Combat Engineer. ts_mechwarrior.cfg sets both back on the next map.",
+    "tsm_mw_officers 0", "tsm_mw_engineer 0", "",
+    "// Half the mutants that come are of the strongest kinds (msscript's lurkers.cpp, 1,100 health or more). game.cfg sets 0 back on the next map.",
+    "msscript_mutants_strong 50", ""].join("\r\n"));
   writeFileSync(join(OUT, `${MAP}.obstacles.json`), JSON.stringify(OBSTACLES));
   writeFileSync(join(OUT, `${MAP}.res`), [`// ${MAP}: sent with the map to a player who joins without it`, ...["rt", "lf", "bk", "ft", "up", "dn"].map((side) => `gfx/env/${SKY}${side}.tga`), ""].join("\r\n"));
 }

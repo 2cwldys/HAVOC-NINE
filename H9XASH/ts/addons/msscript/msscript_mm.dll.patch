@@ -542,3 +542,12 @@ History
     game.
 
     msscript_mm.dll MD5 : 4972005a7e6282576e8f22862f2e87fa
+
+56. The strongest mutants' share (2026-12-15; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt, docs\GAME_MODES.txt)
+
+    plugin\lurkers.cpp: the cvar msscript_mutants_strong <0 to 100> (default 0): that share of the mutants that come are picked among
+    the strongest kinds (s_StrongKinds: 1,100 health or more), as often as they come against each other; none of them fits the spot,
+    then any kind. h9_mw_asteroid's map config sets 50, game.cfg 0 on every map. Tests: lang 72 as Classic, elements 40, hitmath 233,
+    all passing. Not seen in a game.
+
+    msscript_mm.dll MD5 : 89299d3328206b3037519a32a0ddee49
