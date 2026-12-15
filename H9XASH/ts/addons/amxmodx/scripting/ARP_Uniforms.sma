@@ -156,6 +156,7 @@ new p_OxyMinutes
 new p_OxyFill
 new p_VacGravity                                 // arp_h9_vacuum_gravity
 new bool:g_LowG[MAX_PLAYERS + 1]                 // out of the air on an airless map: the low gravity
+new bool:g_InAir[MAX_PLAYERS + 1]                // on an airless map, where there is air (a pressurised room, a ship): the OXYGEN panel says so
 new Float:g_LowGrav = 1.0                        // its value, rounded as the game sends it (1/32)
 new bool:g_GravHooked                            // the think forwards are registered (on an airless map alone)
 new g_Tank                                       // the Oxygen Tank item
@@ -166,8 +167,11 @@ new bool:g_VacSaid[MAX_PLAYERS + 1]
 new g_VacEnt
 new g_VacFwd
 new bool:g_VacSnd
+new bool:g_Gasping[MAX_PLAYERS + 1]             // his gasp plays: breathe2.wav is a looping sound, so it is stopped when the choking ends
 new const g_SndGasp[] = "player/breathe2.wav"
 new const g_SndPain[][] = {"player/pain1.wav","player/pain2.wav","player/pain3.wav"}
+new const g_SndTank[] = "ambience/steamburst1.wav"   // an oxygen tank fills his suit
+new bool:g_TankSnd
 new Float:g_Air[MAX_PLAYERS + 1]                 // the air of his suit, 0 to 100
 new g_AirSaved[MAX_PLAYERS + 1]                  // in tenths, as last written; -1: nothing read yet
 new g_AirSeq[MAX_PLAYERS + 1]
@@ -226,6 +230,12 @@ public plugin_precache()
 			log_amx("[ARP] uniforms: %s is not there: the vacuum is not heard.",snd)
 	}
 	new path[64]
+	formatex(path,charsmax(path),"sound/%s",g_SndTank)
+	if(h9_cfg_num("arp_h9_spacesuit",0) && file_exists(path,true))
+	{
+		precache_sound(g_SndTank)
+		g_TankSnd = true
+	}
 	formatex(path,charsmax(path),"sound/%s",g_SndOff)
 	if(h9_cfg_num("arp_h9_uniform_sounds",0) && file_exists(path))
 	{
@@ -357,6 +367,8 @@ public client_putinserver(id)
 	g_VacSaid[id] = false
 	g_VacNext[id] = 0.0
 	g_LowG[id] = false
+	g_InAir[id] = false
+	g_Gasping[id] = false
 }
 
 // nothing is forgotten here: ARP saves a leaving player after this may have run, and the save must still find what he wore. client_putinserver starts afresh.
@@ -1759,15 +1771,29 @@ public EventHud(Name[],Data[],Len)
 	if(Data[1] == HUD_PRIM && id >= 1 && id <= MAX_PLAYERS && g_Worn[id] && is_user_alive(id))
 		ARP_AddHudItem(id,HUD_PRIM,0,"%s: %s%s",g_USpace[g_Worn[id] - 1] ? "Wearing" : "Uniform",g_UName[g_Worn[id] - 1],uni_hidden(id) ? " (disguised)" : "")
 
-	// the OXYGEN panel: while he wears a space suit, on any map (the air goes on a vacuum map alone); without one on a vacuum map, where he chokes
+	// the OXYGEN panel: while he wears a space suit, on any map (the air goes on a vacuum map alone); without one on a vacuum map, where he chokes. Where there
+	// is air on a vacuum map (a pressurised room or a ship, ARP_H9Air) it says so: without a suit he breathes the room's air, a full bar.
 	if(Data[1] == HUD_SEC && id >= 1 && id <= MAX_PLAYERS && !g_AirOff[id] && is_user_alive(id) && ARP_PlayerReady(id) && get_pcvar_num(p_Space))
 	{
-		new bool:worn = g_Worn[id] && g_USpace[g_Worn[id] - 1]
-		if(worn || uni_airless())
+		new bool:worn = g_Worn[id] && g_USpace[g_Worn[id] - 1],bool:airless = uni_airless()
+		if(worn || airless)
 		{
-			new bool:suit = worn || vac_suited(id)
-			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,suit ? "Space suit" : "No space suit")
-			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",suit ? (get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100) : 0)
+			new bool:suit = worn || vac_suited(id),bool:here = airless && g_InAir[id]
+			if(suit)
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,here ? "Space suit: air here" : "Space suit")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100)
+			}
+			else if(here)
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,"No space suit: air here")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Room air: 100 / 100")
+			}
+			else
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,"No space suit")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: 0 / 100")
+			}
 		}
 	}
 
@@ -1817,6 +1843,7 @@ public uni_tick()
 		}
 
 		new bool:air = airless && vac_air(id)
+		g_InAir[id] = air
 		vac_gravity(id,airless && !air)
 
 		if(is_user_bot(id))
@@ -2269,6 +2296,7 @@ vac_player(id,Float:now,bool:air)
 {
 	if(!is_user_alive(id) || !ARP_PlayerReady(id))
 	{
+		vac_quiet(id)
 		g_VacSaid[id] = false
 		g_VacNext[id] = now + 1.0
 		return
@@ -2277,6 +2305,7 @@ vac_player(id,Float:now,bool:air)
 	// the hook: air where he stands (a pressurised room)
 	if(air)
 	{
+		vac_quiet(id)
 		g_VacNext[id] = now + 1.0
 		return
 	}
@@ -2284,6 +2313,7 @@ vac_player(id,Float:now,bool:air)
 	// inside a mech he pilots (ARP_H9Mech): as good as a suit, and his own air is not used
 	if(vac_mech(id))
 	{
+		vac_quiet(id)
 		g_VacSaid[id] = false
 		g_VacNext[id] = now + 1.0
 		return
@@ -2292,7 +2322,10 @@ vac_player(id,Float:now,bool:air)
 	if(vac_suited(id))
 	{
 		if(!get_pcvar_num(p_Oxygen) || !g_Worn[id])
+		{
+			vac_quiet(id)
 			return
+		}
 
 		new Float:minutes = floatmax(get_pcvar_float(p_OxyMinutes),0.1)
 		g_Air[id] = floatmax(g_Air[id] - 100.0 / (minutes * 60.0),0.0)
@@ -2303,6 +2336,7 @@ vac_player(id,Float:now,bool:air)
 				g_AirLow[id] = true
 				client_print(id,print_chat,"[ARP] Your suit's air is low (%d%%). Use an oxygen tank.",floatround(g_Air[id],floatround_ceil))
 			}
+			vac_quiet(id)
 			g_VacSaid[id] = false
 			return
 		}
@@ -2320,6 +2354,16 @@ vac_player(id,Float:now,bool:air)
 	}
 
 	vac_hurt(id)
+}
+
+// his gasp stops: breathe2.wav loops until it is stopped (the client's own breathing, of the melee bar, plays it the same way)
+vac_quiet(id)
+{
+	if(!g_Gasping[id])
+		return
+	g_Gasping[id] = false
+	if(g_VacSnd && is_user_connected(id))
+		emit_sound(id,CHAN_VOICE,g_SndGasp,0.0,ATTN_NORM,SND_STOP,PITCH_NORM)
 }
 
 // the hook ARP_H9_VacuumAir: whether there is air where he stands (a pressurised room, a ship: ARP_H9Air)
@@ -2395,8 +2439,12 @@ vac_hurt(id)
 
 	if(g_VacSnd && get_pcvar_num(p_VacSounds))
 	{
-		emit_sound(id,CHAN_VOICE,g_SndGasp,1.0,ATTN_NORM,0,random_num(92,108))
-		emit_sound(id,CHAN_BODY,g_SndPain[random_num(0,sizeof(g_SndPain) - 1)],0.8,ATTN_NORM,0,PITCH_NORM)
+		// one gasp and one grunt for both: a man's are pitched down (breathe2.wav alone sounds a woman's), a woman's up (the grunts are a man's)
+		new bool:woman = uni_sex(id) != 0
+		if(!g_Gasping[id])
+			emit_sound(id,CHAN_VOICE,g_SndGasp,1.0,ATTN_NORM,0,woman ? random_num(100,108) : random_num(72,80))
+		g_Gasping[id] = true
+		emit_sound(id,CHAN_BODY,g_SndPain[random_num(0,sizeof(g_SndPain) - 1)],0.8,ATTN_NORM,0,woman ? random_num(118,126) : random_num(94,102))
 	}
 
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_DeathBy","ARP_H9Central.amxx") == 1)
@@ -2434,6 +2482,8 @@ public _OxygenTank(id,ItemId)
 	g_Air[id] = floatmin(g_Air[id] + float(clamp(get_pcvar_num(p_OxyFill),1,100)),100.0)
 	g_AirLow[id] = false
 	g_VacSaid[id] = false
+	if(g_TankSnd && is_user_alive(id))
+		emit_sound(id,CHAN_ITEM,g_SndTank,0.7,ATTN_NORM,0,random_num(105,115))
 	client_print(id,print_chat,"[ARP] You fill your suit's air: %d%%.",floatround(g_Air[id],floatround_ceil))
 
 	return PLUGIN_HANDLED
