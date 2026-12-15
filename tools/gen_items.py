@@ -819,7 +819,7 @@ def parse_npcs(path, items, mode):
 # ---------------------------------------------------------------------------------------------------------------------------------------------------- roles
 # The shop roles of docs\ARP_CONTENT.txt, section 5 ("the same role sells the same list on both maps"), and the NPC names of the two maps that stand for each. A role is
 # a stock list: every NPC of a role must hold the same one (the generator says so when one does not), and an NPC with no role here stops the generator.
-ROLE_ORDER = ["General Store", "Hive General Store", "Cantina", "Tech Counter", "Black Market", "Hive Black Market", "Scrap Dealer", "Ministry Quartermaster", "Ministry Licensing Clerk",
+ROLE_ORDER = ["General Store", "Hive General Store", "Cantina", "Tech Counter", "Black Market", "Hive Black Market", "Scrap Dealer", "Mineral Trader", "Ministry Quartermaster", "Ministry Licensing Clerk",
               "Pharmacy", "Hardware Counter", "Luxury Goods", "Ammunition Counter", "Hive Ammunition Counter", "Medical Officer", "Cloning Officer", "Licensed Arms Dealer", "Hive Licensed Arms Dealer", "Bank Teller", "ATM Droid",
               "MSR Recruiting Office", "Insurrection Recruiting Office"]
 ROLE_OF = {
@@ -828,6 +828,8 @@ ROLE_OF = {
     # the hive's three general stores also sell Custom Clothing (uniforms.ini), so they are a role of their own: the other maps' general stores do not
     "Snack Archive General Store": "Hive General Store", "Xenon City Gear General Store": "Hive General Store", "K-Line Super Store": "Hive General Store",
     "Amoeba Music Tech Counter": "Tech Counter", "Black Market": "Black Market", "Scrap Dealer": "Scrap Dealer",
+    # the hive's spaceport ore buyer: buy lines only (the six crystals at a steady price), so his stock is nothing
+    "Mineral Trader": "Mineral Trader",
     "MSR Recruiting Officer": "MSR Recruiting Office", "Insurrection Recruiter": "Insurrection Recruiting Office",
     "XCCP Quartermaster": "Ministry Quartermaster", "XCCP Licensing Clerk": "Ministry Licensing Clerk",
     # the hive's arms dealers, ammunition counters and Black Market also sell the smart guns, so they are roles of their own too
@@ -1930,7 +1932,8 @@ def render_doc(cat):
         add("    %-20s%s" % (label, ", ".join(names)))
     add("")
     L += para("The Scrap Dealer buys Scrap Metal, Waste Oil, the six pieces of junk and Ship Scrap (his buy lines; a buy line is not a sale and is not listed in the shop tables); a spaceport's fuel "
-              "counter sells Ship Fuel (arp_h9_ships_fuel_price)%s." % ("; the Black Markets buy the six crystals and Spice; a spaceport's Dock Master sells the Space Suit, the Oxygen Tank, the Mining Laser and "
+              "counter sells Ship Fuel (arp_h9_ships_fuel_price)%s." % ("; the Black Markets buy the six crystals and Spice, and the hive's Mineral Trader the six crystals at a steady 60 percent of the Black Market's "
+                                                                       "normal price (his npcs.ini line steady \"1\": arp_h9_market never moves it); a spaceport's Dock Master sells the Space Suit, the Oxygen Tank, the Mining Laser and "
                                                                        "Mining Cells Ammo (arp_h9_spacesuit_price, arp_h9_oxygen_tank_price, arp_h9_ships_laser_price, arp_h9_ships_cells_price); "
                                                                        "the benches' recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum"
                                                                        if "Spice" in cat["by_name"] else ""))

@@ -1163,6 +1163,9 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     New Byzantium: Scrap Dealer
     Repair Kit 400, Crafting Bench 50000, Flashlight 100
 
+  Mineral Trader (shop)
+    hive: Mineral Trader
+
   Ministry Quartermaster (shop)
     hive: XCCP Quartermaster
     New Byzantium: Ministry Quartermaster
@@ -1272,9 +1275,10 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     The asteroid        Quartz Crystal, Azurite Crystal, Verdite Crystal, Aurite Crystal, Pyrope Crystal, Voidstone Crystal, Spice, Clarity Serum, Abyss Ichor
 
   The Scrap Dealer buys Scrap Metal, Waste Oil, the six pieces of junk and Ship Scrap (his buy lines; a buy line is not a sale and is not listed in the shop tables); a
-  spaceport's fuel counter sells Ship Fuel (arp_h9_ships_fuel_price); the Black Markets buy the six crystals and Spice; a spaceport's Dock Master sells the Space Suit,
-  the Oxygen Tank, the Mining Laser and Mining Cells Ammo (arp_h9_spacesuit_price, arp_h9_oxygen_tank_price, arp_h9_ships_laser_price, arp_h9_ships_cells_price); the
-  benches' recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum.
+  spaceport's fuel counter sells Ship Fuel (arp_h9_ships_fuel_price); the Black Markets buy the six crystals and Spice, and the hive's Mineral Trader the six crystals at
+  a steady 60 percent of the Black Market's normal price (his npcs.ini line steady "1": arp_h9_market never moves it); a spaceport's Dock Master sells the Space Suit, the
+  Oxygen Tank, the Mining Laser and Mining Cells Ammo (arp_h9_spacesuit_price, arp_h9_oxygen_tank_price, arp_h9_ships_laser_price, arp_h9_ships_cells_price); the benches'
+  recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum.
 
 
 24. ODD THINGS THE CODE DOES

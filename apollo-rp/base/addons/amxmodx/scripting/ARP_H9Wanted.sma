@@ -38,6 +38,8 @@ native ARP_GetUserZone(id,zone[],len)
 // does, and every item whose name has a piece of arp_h9_law_contraband in it, a weapon too, whatever licence he has. The shops and dealers of the maps in arp_h9_law_maps count on every map. The fine is arp_h9_law_fine for each, from the wallet, then from the bank, which may go below zero.
 // The crystals and Spice of ARP_H9Mining (docs\ARP_MINING.txt) say themselves whether they are contraband (H9Mine_Contraband) and what each unit of them is fined (H9Mine_Fine): that fine
 // for each unit found, the whole stack counted, in place of arp_h9_law_fine.
+// Tools: a weapon whose item's name has a piece of arp_h9_law_tools in it (the Mining Laser) is no weapon to the law: no licence is needed for it, a search never fines or takes it,
+// and a patrol never stops anybody for holding it (gun_covered). Listed in arp_h9_law_contraband too, it is contraband.
 //
 // MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc; docs\ARP_WANTED.txt). There anyone may fight anyone: no bounty for hurting or
 // killing a player or a bot of another side or a Proletarian, nor a citizen, a salesman or a soldier of msscript's; friends' sides and a prisoner in custody can be hurt. Within one side
@@ -77,6 +79,7 @@ new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
 new p_LawStars                    // arp_h9_law_contraband_stars: the stars a search that finds contraband puts on him
 new p_LawSeize                    // arp_h9_law_player_seize: a player cop's search fines and takes as a patrol's does
+new p_LawTools                    // arp_h9_law_tools: the weapons that are tools, which the law never fines, takes or stops anybody for
 new g_LawStarAt[MAX_PLAYERS + 1]  // when such a search last did (get_systime): once a minute at most
 new p_Payoff,p_PayoffPct                          // the Black Market pays off every bounty (payoff_cost)
 
@@ -163,6 +166,9 @@ public plugin_init()
 	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
 	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet)")
+	// tools, not weapons: a weapon whose item's name has one of these pieces in it (";" between) is covered without a licence, so a search, a patrol's seizure and
+	// a patrol that sees it in hand leave it alone (gun_covered). arp_h9_law_contraband still wins: a tool listed there is contraband
+	p_LawTools = register_cvar("arp_h9_law_tools","Mining Laser")
 	// stars of a bounty with the town's holder for contraband a search finds: a patrol's or an NPC's (H9Law_Search, H9Law_Seize) and one by a member
 	// of the side that holds the town where he stands (ARP's Player_Search); once a minute at most for one player. 0: a search only fines and takes
 	p_LawStars = register_cvar("arp_h9_law_contraband_stars","0")
@@ -1747,6 +1753,9 @@ bool:gun_covered(id,gun)
 	new item = ask_ts("H9_WeaponItem",ask_ts("H9_WeaponKin",gun))
 	if(item > 0 && named(item,p_Contraband))
 		return false
+	// arp_h9_law_tools: a tool (the Mining Laser) needs no licence
+	if(item > 0 && named(item,p_LawTools))
+		return true
 
 	new class = gun_class(gun)
 	if(class == CLASS_PROHIBITED)
@@ -2167,6 +2176,10 @@ public H9Law_Seize(id,gun)
 	law_contraband_bounty(id,law_side_here(id),0)
 	if(get_pcvar_num(p_Take) > 0)
 		return law_search(id,true)
+
+	// a weapon a licence of his covers, or a tool (arp_h9_law_tools), is never seized
+	if(gun < 1 || gun >= LAW_GUNS || gun_covered(id,gun))
+		return 0
 
 	new name[64]
 	gun_name(gun,name,63)

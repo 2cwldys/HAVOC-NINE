@@ -148,7 +148,7 @@ there. In a town a player-made faction holds no soldier stops anybody.
  * HALT (tsrp_roambots_halt). A patrol near you says Halt. Stand still and you are searched; walk away and it opens fire.
    The fine is arp_h9_law_fine (500) for each weapon you have no licence for and for each piece of contraband. It comes from the wallet,
    then from the bank, which may go below zero. With arp_h9_law_take 1 what you are fined for is taken as well, out of the inventory and
-   out of your hands, and a line says what. Licensed weapons stay. With 0 the search takes nothing but the fine.
+   out of your hands, and a line says what. Licensed weapons and tools stay. With 0 the search takes nothing but the fine.
  * SEIZING (tsrp_roambots_seize). A patrol that sees a Proletarian with a weapon in his hand that he has no licence for walks up to him,
    cuffs him, takes that weapon, fines him and lets him go. With arp_h9_law_take 1 it searches him: putting the weapon away when it calls
    does not help, and what else he may not have goes too. Nothing is fined twice.
@@ -176,6 +176,9 @@ weapon no shop sells, the description of its item says it.
 The shops of the maps in arp_h9_law_maps count on every map, also on one that has no shops.
 Contraband: what only the black market dealers sell, and every item with a piece of arp_h9_law_contraband in its name. No licence
 covers it.
+Tools: a weapon with a piece of arp_h9_law_tools in its item's name (the Mining Laser, as shipped) is a tool, not a weapon. It needs no
+licence: a search, a patrol's or a cop's, never fines or takes it, a seizure leaves it, and a patrol never stops anybody for holding it.
+Listed in arp_h9_law_contraband too, it is contraband.
 The asteroid's smuggled goods are contraband by ARP_H9Mining's word (docs\ARP_MINING.txt, section 5): Pyrope and Voidstone Crystals (contraband 1
 in configs\arp\crystals.ini) and Spice. These are fined for each unit, the whole stack counted, in place of arp_h9_law_fine for each piece: a
 crystal its fine of crystals.ini (750), Spice arp_h9_spice_fine (1000). Ten Spice cost 10000. With arp_h9_law_take 1 the whole stack is taken.
@@ -230,6 +233,7 @@ once a map. Keep the three copies alike (apollo-rp\base, ts\ and H9XASH\ts\addon
    arp_h9_law_dealers "Black Market"                  the dealers whose goods are contraband: a piece of their names
    arp_h9_law_contraband "Smuggler;M61 Grenade"       more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder,
                                                       which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP")
+   arp_h9_law_tools "Mining Laser"                    tools, not weapons: pieces of item names, ; between them (no licence, never fined or taken)
    arp_h9_law_maps ""           the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive"
 arp_h9_wanted_for and arp_h9_wanted_spare are written by the plugin for RCBot. Do not set them.
 

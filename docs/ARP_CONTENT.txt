@@ -12,7 +12,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   Per map, in apollo-rp\base\addons\amxmodx\configs\arp\maps\<map>\:
     <map>.sql   the jobs (40 rows of INSERT OR IGNORE INTO arp_jobs; the hive's 48) and the properties and doors (section 9). ARP runs it by itself at every start of the map (section 2).
-    npcs.ini    the NPCs: ARP_NPCs reads it when the map loads (hive: 29 NPCs, New Byzantium: 32).
+    npcs.ini    the NPCs: ARP_NPCs reads it when the map loads (hive: 35 NPCs, New Byzantium: 32).
     rob.ini     (the hive: 11 profiles) the robberies: ARP_RobMod reads it when the map loads; a shop whose npcs.ini block has a robprofile line naming a profile gets a "* Rob" row in its menu.
     zones.ini   the zones: ARP_Zones reads it when the map loads, and the HUD's Location line names the zone the player stands in (hive: Alexandria, Paradise City, Xenon City; New Byzantium: New Byzantium; section 7).
     arp.ini     (already there) arp_table_jobs "arp_jobs_<map>": the jobs are the map's own, in their own table.
@@ -333,6 +333,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   The Scrap Dealer sells the Crafting Bench $50000. The Gun Bench and the Medical Bench are only built (docs\ARP_CRAFTING.txt).
 
+  The Mineral Trader (shop; the hive's space port only) sells nothing: he buys the six crystals of the asteroid at a steady 60 percent of the
+  Black Market's normal price, Quartz 90, Azurite 240, Verdite 540, Aurite 1200, Pyrope 2700, Voidstone 7200 (his npcs.ini block has
+  steady "1": arp_h9_market never moves his prices; docs\ARP_MINING.txt). No Spice and no "*" line, so nothing else.
+
   Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, MSR Uniform, Insurgent Uniform, Ship Fuel (a spaceport's fuel
     counter sells it), Ship Scrap, Scrap Metal, Waste Oil, Empty Can, Broken Bottle, Old Newspaper, Dirty Rag, Rotten Food, Dead Battery (the Scrap
     Dealer buys the scrap) and the five Prohibited guns that no shop sells (AK-47, Barrett M82A1, M60E3, sawed-off, Contender).
@@ -352,7 +356,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Every spot was proved against the map (section 8). Origin is a standing player's origin (36 over the floor); "facing" is the way the
   NPC looks, which npcs.ini writes as the facing plus 180.
 
-  h9_tsrp_hive: 29 NPCs, each in a shop, bar, hall, post or kiosk of the three cities (the last column says which)
+  h9_tsrp_hive: 35 NPCs, each in a shop, bar, hall, post or kiosk of the three cities or at the space port (the last column says which; the Scrap Dealer, who
+  walks between alleys, and the K-Line's ATM Terminal are told in npcs.ini's comments)
     name                             type     model                        origin            facing   place
 
     Paradise City -- the plaza hall (floor -306, the first team's spawns): a noodle bar, a convenience store and the BANK kiosk (its Bank Terminal)
@@ -396,6 +401,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
     Alexandria -- the lower level (floor -3384)
     ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
+
+    The space port (floor -803, by the Dock Master and the Ship Salesman of ports.ini, ARP_H9Ships)
+    Mineral Trader                   shop     proletarian_space            -2830 980 -767    90       on the dock floor 140 east of the Dock Master, as the Ship Salesman is
+                                                                                                     140 west; he buys the six crystals at a steady price (steady "1": arp_h9_market
+                                                                                                     never moves it; docs\ARP_MINING.txt) and sells nothing
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
     MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
@@ -443,7 +453,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
     PROFIT, the property lines. A shop or a gun shop whose block has a line  property "<internal name>"  adds a quarter of every sale (arp_profit_fraction) to that property's profit: its owner takes it with /profit,
     and with arp_h9_tax_treasury 1 it goes to the town's treasury when the server takes the property back (docs\APOLLO_RP.txt, 11); a bank, an ATM and a doctor credit nothing. The look-at plaque of an NPC
-    shows its name, its role and the use hint, linked or not: an NPC is not a property and has no owner. The hive links nine of its sixteen shops and gun shops, each to the property that is the FRONT of the shop it stands in (the compiled map's door boxes
+    shows its name, its role and the use hint, linked or not: an NPC is not a property and has no owner. The hive links nine of its eighteen shops and gun shops, each to the property that is the FRONT of the shop it stands in (the compiled map's door boxes
     and the closed rooms of the plaque work, section 9; the distance is from the NPC's origin to that door, and no door of another establishment on the NPC's floor is nearer than 449 units, Tartec's; the one nearer door of another property, the underground distillery's xe_ug_distil, is 346 units below the Guns n Stuff pair):
       NPC                              property              its door and the distance      the shop
       Gear Guys Arms Dealer            h9_pc_gear_guys       pc_techromagna, 171            Gear Guys, behind the wood counter

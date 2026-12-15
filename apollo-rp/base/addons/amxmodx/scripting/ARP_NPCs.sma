@@ -112,6 +112,8 @@ new g_HireJob[50][33]
 new g_Heal[50] = {-1,...}
 // H9: 1 on a doctor whose npcs.ini block has the line  implants "1": the Cloning Officer, whose menu has the Implants entry
 new g_Implants[50]
+// H9: 1 on a salesman whose npcs.ini block has the line  steady "1": arp_h9_market never moves his prices, and trade with him moves no level
+new g_Steady[50]
 
 new g_Selling[50][50][SELLING]
 new g_NpcNum
@@ -397,7 +399,10 @@ public ARP_Init()
 		if(containi(Buffer,"[END]") != -1)
 		{
 			if(!file_exists(Model))
+			{
 				g_HireJob[g_NpcNum][0] = 0
+				g_Steady[g_NpcNum] = 0
+			}
 			else
 			{
 				precache_model(Model)
@@ -573,6 +578,13 @@ public ARP_Init()
 			parse(Buffer,ConfigsDir,1,g_HireJob[g_NpcNum],32)
 			remove_quotes(g_HireJob[g_NpcNum])
 			trim(g_HireJob[g_NpcNum])
+		}
+		else if(containi(Buffer,"steady") != -1)
+		{
+			// H9: a salesman whose prices arp_h9_market never moves (the hive's Mineral Trader); none of the words above is in it
+			parse(Buffer,ConfigsDir,1,FileName,63)
+			remove_quotes(FileName)
+			g_Steady[g_NpcNum] = str_to_num(FileName) ? 1 : 0
 		}
 	}
 	
@@ -2759,7 +2771,7 @@ Float:mkt_level(Npc,Item)
 		return 1.0
 
 	new Index = mkt_row(Npc,Item)
-	if(Index < 0 || mkt_fixed(Item))
+	if(Index < 0 || mkt_fixed(Item) || g_Steady[Npc])
 		return 1.0
 
 	return floatclamp(Float:ArrayGetCell(g_Mkt,Index,M_LEVEL),mkt_min(),mkt_max())
@@ -2798,7 +2810,7 @@ mkt_mark(Npc,Item,Mark[],Len)
 mkt_traded(Npc,Item,Num)
 {
 	new Index = mkt_row(Npc,Item)
-	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item))
+	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item) || g_Steady[Npc])
 		return
 
 	new Float:Level = mkt_level(Npc,Item) + Num * get_pcvar_float(p_MktTrade) / 100.0
@@ -2833,7 +2845,7 @@ mkt_pay(Npc,Item,Num)
 
 	new Pay = ArrayGetCell(g_Mkt,Index,M_PAY),Normal = mkt_normal(Npc,Item),Total
 	new Float:Level = mkt_level(Npc,Item),Float:Step
-	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item))
+	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item) && !g_Steady[Npc])
 		Step = get_pcvar_float(p_MktTrade) / 100.0
 
 	new Float:Low = floatmin(mkt_min(),Level)
@@ -2984,7 +2996,7 @@ any_pay(Npc,Item,Num)
 {
 	new Float:Worth,As = mkt_gear(Item,Worth),bool:Part,Price = any_price(As ? As : Item,Part)
 	new Float:Level = mkt_level(Npc,0),Float:Low = floatmin(mkt_min(),Level),Float:Step,Total
-	if(g_MktUp && get_pcvar_num(p_Market))
+	if(g_MktUp && get_pcvar_num(p_Market) && !g_Steady[Npc])
 		Step = get_pcvar_float(p_MktTrade) / 100.0
 
 	for(new i;i < Num;i++)
@@ -3162,14 +3174,20 @@ public CmdMktShow()
 		ARP_GetNpcName(g_NpcId[Npc],Name,32)
 		if(Want[0] && containi(Name,Want) == -1)
 			continue
+		// a steady salesman (npcs.ini's  steady "1") says steady in place of his level
+		new Level[12]
+		if(g_Steady[Npc])
+			copy(Level,11,"steady")
+		else
+			formatex(Level,11,"level %d",floatround(mkt_level(Npc,Id) * 100.0))
 		if(!Id)
 		{
-			server_print("%s: anything else level %d, pays %d percent of its price",Name,floatround(mkt_level(Npc,0) * 100.0),g_BuyAny[Npc])
+			server_print("%s: anything else %s, pays %d percent of its price",Name,Level,g_BuyAny[Npc])
 			continue
 		}
 		ARP_GetItemName(Id,Item,32)
 		new Normal = mkt_normal(Npc,Id)
-		server_print("%s: %s level %d, sells for %d (normal %d), pays %d (normal %d)",Name,Item,floatround(mkt_level(Npc,Id) * 100.0),mkt_price(Npc,Id,Normal),Normal,
+		server_print("%s: %s %s, sells for %d (normal %d), pays %d (normal %d)",Name,Item,Level,mkt_price(Npc,Id,Normal),Normal,
 			mkt_pay(Npc,Id,1),ArrayGetCell(g_Mkt,i,M_PAY))
 	}
 
