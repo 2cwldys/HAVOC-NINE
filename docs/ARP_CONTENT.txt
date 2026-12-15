@@ -222,25 +222,29 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 125, all registered in code, none by this content:
+  what using it does. There are 160, all registered in code, none by this content:
     9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
-    33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
+    34    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope, Cloning Insurance while arp_h9_cloning is 1)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
-    52    ARP_TS (36 guns, five of them H9's own, and 16 ammunition kinds)
-    3     ARP_H9Ships (ship fuel, the smuggler's transponder and ship scrap, while arp_h9_ships is 1)
+    54    ARP_TS (37 guns, six of them H9's own, and 17 ammunition kinds)
     1     ARP_Inventory (the Repair Kit, while arp_h9_gear is 1)
     1     ARP_Siege (the Writ of Cassus Belli, while arp_h9_siege_writ is 1)
-    5     ARP_Uniforms (two faction uniforms, the smugglers' copies and Custom Clothing, one a section of configs\arp\uniforms.ini; docs\ARP_UNIFORMS.txt)
+    7     ARP_Uniforms (two faction uniforms, the smugglers' copies, Custom Clothing and the Space Suit, one a section of configs\arp\uniforms.ini; the Oxygen Tank; docs\ARP_UNIFORMS.txt)
     8     ARP_H9Trash (scrap from the trash cans, while arp_h9_trash is 1)
-    3     ARP_H9Shielding (combat shielding in three colours, while arp_h9_shielding is 1)
+    4     ARP_H9Shielding (combat shielding in four colours, while arp_h9_shielding is 1)
     1     ARP_H9Turrets (the faction turret, while arp_h9_turrets is 1)
-    1     ARP_H9Cloak (the cloaking device, while arp_h9_cloak is 1)
+    2     ARP_H9Cloak (the cloaking device while arp_h9_cloak is 1, the scanning device while arp_h9_scan is 1)
+    3     ARP_H9Ships (ship fuel, the smuggler's transponder and ship scrap, while arp_h9_ships is 1)
+    3     ARP_H9Mech (the mechs of the Republic, of the Insurrection and of no side, while arp_h9_mech is 1)
     1     ARP_H9Lockpick (the Electronic Lockpick, while arp_h9_elockpick is 1)
+    14    ARP_H9Craft (the three benches and the eleven materials of its crafting*.ini files, while arp_h9_craft is 1; docs\ARP_CRAFTING.txt)
+    1     ARP_H9Stalls (the Market Stall, while arp_h9_stalls is 1)
+    9     ARP_H9Mining (six crystals, Spice, Clarity Serum and Abyss Ichor, while arp_h9_mining is 1; docs\ARP_MINING.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 120 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 157, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell the Pyrope Crystal, the shortest name left that holds the text).
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
