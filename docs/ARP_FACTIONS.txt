@@ -124,7 +124,9 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    A disguised player never has the entry on him: he passes for a soldier, who has none either. Who is disguised himself cannot remove anybody.
  * THE OFFICERS (arp_h9_ranks_officers 1). An officer has a rank that no recruiter gives. From the lowest to the highest they are, in
    the Republic, the Captain, the Major, the Guardian, the Legate, the Lord Minister and the Lord Commander; in the Insurrection the
-   Colonel, the Marshal, the Tribune, the Strategist, the Hetman and the Liberator. The lines "officer" of ranks.ini say that order, and it
+   Raid Captain, the Insurgent Captain, the Warlord, the Free Marshal, the Rebel General and the Liberator (until 2026-12-15 the Colonel, Marshal, Tribune, Strategist and Hetman: ARP_Core renames them in an
+   existing database at the next map start, and the characters who had them keep them under the new names; ARP_H9Central does the same
+   for a central character). The lines "officer" of ranks.ini say that order, and it
    counts whatever each is paid. Any other rank that is paid better than all the recruiters' is an officer's too, placed by its pay. In the faction window his side's line says "MEMBERS  >"; in the menu it
    is "Members of ...". "Promote and demote" in /menu (arp_menu) and /members open it too. It lists the members below him who are on the server, however far away:
        Promote   to any rank between his and the officer's own, whatever his reputation. A Lord Commander can make a Lord Minister; only an

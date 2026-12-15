@@ -122,11 +122,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   32     Squad Leader          40  ik      NCO                   k
   33     Cell Leader           45  ik      NCO                   k
   34     Section Leader        50  ik      NCO                   k
-  35     Colonel               60  il      Officer               l
-  36     Marshal               70  il      Officer               l
-  37     Tribune               80  im      High command          m
-  38     Strategist            90  im      High command          m
-  39     Hetman               100  im      High command          m
+  35     Raid Captain          60  il      Officer               l
+  36     Insurgent Captain     70  il      Officer               l
+  37     Warlord               80  im      High command          m
+  38     Free Marshal          90  im      High command          m
+  39     Rebel General        100  im      High command          m
   40     Liberator            130  in      Head of the Insurrection  (an admin only)
   41     Security Associate    20  op      Junior                p
   42     Patrol Officer        25  op      Junior                p
@@ -196,10 +196,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   The Insurrection hires from below the same way, with letters of its own. Give these job rights, and never i, n or a letter of the Ministry (a job right of i would let its holder
   offer every Insurrection job, and a right of n or of a, b, c, d, e, f, g or z the Liberator, a Ministry job or the Administrator):
     Squad Leader, Cell Leader, Section Leader   j       can offer and take Recruit to Partisan
-    Colonel, Marshal                            jk      and Squad Leader to Section Leader
-    Tribune, Strategist                         jkl     and Colonel, Marshal
-    Hetman                                      jklm    and Tribune, Strategist, Hetman
-    Liberator                                   jklm    the same as a Hetman; the Liberator and the Administrator are an admin's to give
+    Raid Captain, Insurgent Captain             jk      and Squad Leader to Section Leader
+    Warlord, Free Marshal                       jkl     and Raid Captain, Insurgent Captain
+    Rebel General                               jklm    and Warlord, Free Marshal, Rebel General
+    Liberator                                   jklm    the same as a Rebel General; the Liberator and the Administrator are an admin's to give
   Labor Protection (the hive) hires from below the same way. Give these job rights, and never o (it would offer every one of the eight):
     Shift Supervisor, Site Supervisor           p       can offer and take Security Associate to Senior Officer
     Security Manager, Regional Director         pq      and Shift Supervisor, Site Supervisor

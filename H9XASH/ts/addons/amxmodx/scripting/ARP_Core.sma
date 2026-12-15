@@ -1807,6 +1807,32 @@ H9_JobWas(const Values[],Statement[],Len)
 	return 0
 }
 
+// H9: a job the file has renamed since (the owner, 2026-12-15: the Insurrection's officers). The database's row takes the new name before the file's own row is added, so the
+// job keeps its place, and every character who had the old name has the new one. A database that never had the old name changes nothing.
+new const g_JobRenamed[][][] = {{"Raid Captain","Colonel"},{"Insurgent Captain","Marshal"},{"Warlord","Tribune"},{"Free Marshal","Strategist"},{"Rebel General","Hetman"}}	// its name, its old name
+
+H9_JobRenamed(const Values[],Statement[],Len,bool:Users)
+{
+	new Name[33],At = contain(Values,"'")
+	if(At == -1)
+		return 0
+
+	copyc(Name,32,Values[At + 1],39)
+
+	for(new Count;Count < sizeof g_JobRenamed;Count++)
+		if(equal(Name,g_JobRenamed[Count][0]))
+		{
+			if(Users)
+				format(Statement,Len,"UPDATE %s SET jobname='%s' WHERE jobname='%s'",g_UserTable,Name,g_JobRenamed[Count][1])
+			else
+				format(Statement,Len,"UPDATE OR IGNORE %s SET name='%s' WHERE name='%s'",g_JobsTable,Name,g_JobRenamed[Count][1])
+
+			return 1
+		}
+
+	return 0
+}
+
 // H9: a job whose letters the file has changed since: a row that still holds the old ones gets the new ones, one that an administrator gave other letters stays.
 new const g_JobLetters[][][] = {{"Lord Commander","abf","abfg"}}	// the job, the letters it had, its letters
 
@@ -1919,6 +1945,14 @@ LoadMapSql()
 			g_MapSqlAsk++
 			UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
 		}
+
+		for(new Users;Users < 2;Users++)
+			if(Table == H9_MAPSQL_JOBS && H9_JobRenamed(Line[After],Statement,sizeof Statement - 1,Users != 0))
+			{
+				Data[0] = Number
+				g_MapSqlAsk++
+				UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
+			}
 
 		H9_MapSqlBuild(Line,Table,After,Statement,sizeof Statement - 1)
 

@@ -1705,15 +1705,21 @@ gate_loaded(id)
 	callfunc_end()
 }
 
+// A job the map's .sql renamed (ARP_Core's g_JobRenamed): a character saved with the old name has the new one
+new const g_jobRenamed[][][] = {{"Raid Captain","Colonel"},{"Insurgent Captain","Marshal"},{"Warlord","Tribune"},{"Free Marshal","Strategist"},{"Rebel General","Hetman"}}
+
 job_by_name(const name[])
 {
 	new results[64], have[33], want[33]
 	copy(want, charsmax(want), name)
+	for (new r = 0; r < sizeof(g_jobRenamed); r++)
+		if (equali(want, g_jobRenamed[r][1]))
+			copy(want, charsmax(want), g_jobRenamed[r][0])
 	new n = ARP_FindJobId(want, results, sizeof(results))   // every job whose name has it in it
 	for (new i = 0; i < n && i < sizeof(results); i++)
 	{
 		ARP_GetJobName(results[i], have, charsmax(have))
-		if (equali(have, name))
+		if (equali(have, want))
 			return results[i]
 	}
 	return 0

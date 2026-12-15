@@ -59,12 +59,12 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Squad Leader',40,'ik');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Cell Leader',45,'ik');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Section Leader',50,'ik');
 -- Insurrection: officers
-INSERT OR IGNORE INTO arp_jobs VALUES ('Colonel',60,'il');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Marshal',70,'il');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Raid Captain',60,'il');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Insurgent Captain',70,'il');
 -- Insurrection: high command
-INSERT OR IGNORE INTO arp_jobs VALUES ('Tribune',80,'im');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Strategist',90,'im');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Hetman',100,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Warlord',80,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Free Marshal',90,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel General',100,'im');
 -- Insurrection: the head. No job right holds n, so only an admin can offer this job
 INSERT OR IGNORE INTO arp_jobs VALUES ('Liberator',130,'in');
 
