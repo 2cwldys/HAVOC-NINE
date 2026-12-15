@@ -23,7 +23,8 @@
  * THE MODE API. Everything comes through include\tsm_api.inc. With ts_matchmode missing, or
  * too old to take class rules, the native filter lets this plugin load, and it does nothing.
  *
- * THE MECH'S EFFECTS. A Mech stunting gets a thruster at its back and a thrust sound, and a Mech
+ * THE MECH'S EFFECTS. A Mech stunting or super-jumping gets a thruster at its back and a thrust
+ * sound (a super-jump from its take-off until it stops rising, MW_LEAP_UP, as ARP's mechs), and a Mech
  * landing from a fall gets a cloud of dust under it, so that a jump reads as a jump. The stunt is
  * the mod's own state, pev_iuser4 & 0x10c10 -- the mask reTS itself tests to take a stunting
  * player's damage down and to score a STUNT kill -- so nothing has to be told when a stunt starts
@@ -75,6 +76,10 @@
 // How fast a Mech has to be coming down for the landing to raise dust, in units a second. A step
 // off a kerb is nowhere near it; a super-jump (velocity.z 400 up) comes down well past it.
 #define MW_LAND_Z      -300.0
+// How fast a Mech has to leave the ground for its jump to be a super-jump, in units a second upward: a super-jump
+// takes off at 400, a plain jump at 237. TS does not count a super-jump as a stunt (no pev_iuser4 bit), so it is
+// told by this, as ARP_H9Mech.sma tells it (MX_LEAP_UP), and the thruster burns from the take-off until it stops rising.
+#define MW_LEAP_UP     250.0
 // The fall speed the biggest cloud is drawn at: between the two the cloud grows with the drop.
 #define MW_LAND_Z_FULL -900.0
 // The thrust: the rocket launch sample, played low, which is a thruster rather than a shot. A
@@ -102,6 +107,7 @@ new bool:g_was_air[MAXPL];     // was it off the ground last pass, for the landi
 new bool:g_stunt_air[MAXPL];   // a stunt carried it off the ground, so its touchdown is a stunt landing
 new Float:g_fall_z[MAXPL];     // the speed it was last coming down at, kept while it is airborne
 new bool:g_thrust_flip[MAXPL]; // every other pass draws the thruster, so one sprite per 0.2 s
+new bool:g_leap[MAXPL];        // on its way up in a super-jump: the thruster burns as in a stunt
 new bool:g_skinned[MAXPL];     // this plugin put a damaged skin on this player, so it takes it off again
 new Float:g_smoke_at[MAXPL];   // when a badly damaged Mech next sparks and smokes
 
@@ -438,6 +444,7 @@ public task_fx()
 			g_was_air[id] = false;
 			g_stunt_air[id] = false;
 			g_thrust_flip[id] = false;
+			g_leap[id] = false;
 			g_fall_z[id] = 0.0;
 			continue;
 		}
@@ -451,10 +458,21 @@ public task_fx()
 		new bool:onground = (pev(id, pev_flags) & FL_ONGROUND) != 0;
 		new bool:stunting = (pev(id, pev_iuser4) & MW_STUNT_MASK) != 0;
 
-		if (thrust_on && stunting)
+		// a super-jump: from the take-off (the pass it left the ground fast enough) until it stops rising
+		new bool:took_off = false;
+		if (onground || stunting || vel[2] <= 0.0)
 		{
-			// the sound once, as the stunt starts, not every pass
-			if (!g_was_stunt[id] && g_snd_thrust)
+			g_leap[id] = false;
+		}
+		else if (!g_was_air[id] && vel[2] >= MW_LEAP_UP)
+		{
+			g_leap[id] = took_off = true;
+		}
+
+		if (thrust_on && (stunting || g_leap[id]))
+		{
+			// the sound once, as the stunt or the super-jump starts, not every pass
+			if ((took_off || (stunting && !g_was_stunt[id])) && g_snd_thrust)
 			{
 				emit_sound(id, CHAN_STATIC, MW_SND_THRUST, 0.7, ATTN_NORM, 0, 70);
 				mw_puff(origin);
