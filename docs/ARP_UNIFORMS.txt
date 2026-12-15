@@ -284,6 +284,12 @@ A ROOM WITH AIR: where a map's air.ini says so (docs\ARP_AIR.txt; ARP_H9Air, arp
 cycle between the air and the vacuum. ARP_H9Air answers ARP_Uniforms' forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he
 stands where there is air. Elsewhere the whole map is airless, and with a suit he roams it freely.
 
+LOW GRAVITY (arp_h9_vacuum_gravity, 0.5 in arp.cfg). Out of the air on a vacuum map, a living player (a bot as well) who pilots no mech falls and jumps
+with that much of the gravity: half the pull, so a jump goes twice as high and a fall lands softer. In a room with air (a dome, a ship's inside, a
+cycled airlock) it is the normal gravity again. It is looked at with the air, once a second, and set every frame, before his movement and after it, so his
+game predicts the same jump; the value is rounded to 1/32, as the game sends it. A lower gravity of the game's own (the super jump, a hit that throws
+him) is kept. 1 is off.
+
 THE AIR (arp_h9_oxygen 1). A suit worn on a vacuum map uses its air: a full suit lasts arp_h9_oxygen_minutes (30). At 10 percent the chat warns him once;
 at 0 he chokes as if he wore none, until he fills it. Off vacuum maps the air stays as it is. The OXYGEN TANK (an item, tradeable, sold by the Dock
 Master for arp_h9_oxygen_tank_price, 2500, one or five at a time) fills it by arp_h9_oxygen_fill percent (100: full): use it from the items. A full suit
@@ -312,6 +318,7 @@ CVARS (plugin default / configs\arp\arp.cfg; stock Apollo RP in ApolloRP_H9Cfg.i
   arp_h9_vacuum_sounds        0 / 1            the gasps (read at map load)
   arp_h9_vacuum_prefix        adv_space_       a map whose name begins with this is a vacuum map. Empty: only space_maps.ini
   arp_h9_vacuum_force         0 / 0            1: this map is a vacuum map whatever its name (a test; with arp_h9_spacesuit 1)
+  arp_h9_vacuum_gravity       1 / 0.5          out of the air on a vacuum map: this times the gravity (0.05 to 1; 1 is off)
   arp_h9_oxygen               0 / 1            the suit's air runs out. 0: it never does, and the tank says so
   arp_h9_oxygen_minutes       30 / 30          minutes a full suit lasts on a vacuum map
   arp_h9_oxygen_fill          100 / 100        percent one tank fills

@@ -282,6 +282,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_vacuum_sounds","0"},
 	{"arp_h9_vacuum_prefix",H9OFF_DETAIL},
 	{"arp_h9_vacuum_force","0"},
+	{"arp_h9_vacuum_gravity","1"},
 	{"arp_h9_oxygen","0"},
 	{"arp_h9_oxygen_minutes",H9OFF_DETAIL},
 	{"arp_h9_oxygen_fill",H9OFF_DETAIL},

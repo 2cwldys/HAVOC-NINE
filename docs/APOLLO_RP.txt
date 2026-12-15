@@ -710,7 +710,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Citizens and soldiers out of the water, over every town: arp_h9_npc_footing, arp_h9_npc_spread. NPCs over a counter: arp_h9_npc_reach. Faction buildings' doors shut by themselves: arp_h9_doors_autoclose.
     Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Space suits and the vacuum (docs\ARP_UNIFORMS.txt, 12): arp_h9_spacesuit (the switch, stock 0), arp_h9_spacesuit_price, arp_h9_vacuum_damage, arp_h9_vacuum_every,
-    arp_h9_vacuum_sounds, arp_h9_vacuum_prefix, arp_h9_vacuum_force, arp_h9_oxygen, arp_h9_oxygen_minutes, arp_h9_oxygen_fill, arp_h9_oxygen_tank_price.
+    arp_h9_vacuum_sounds, arp_h9_vacuum_prefix, arp_h9_vacuum_force, arp_h9_vacuum_gravity, arp_h9_oxygen, arp_h9_oxygen_minutes, arp_h9_oxygen_fill, arp_h9_oxygen_tank_price.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
 11. THE PROPERTY TAX
