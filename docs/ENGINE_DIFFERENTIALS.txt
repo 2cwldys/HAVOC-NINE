@@ -67,12 +67,14 @@ Main menu and console colours
          CON_TEXT_COLOR out on purpose: set there, it makes con_color read-only,
          and the con_color line in every saved config.cfg then fails.
          The headers over each menu's options ("Multiplayer", "Internet games", "Create
-         game"...) are pictures, gfx\shell\head_*.tga, which the engine's valve\extras.pk3
-         holds in orange; they are drawn adding light, so the orange hardly showed on the
-         menu's orange background. ts\gfx\shell holds all 24 in H9's purple (since
-         2026-12-15): the same pictures with only their palettes changed, brightness
-         from the old red raised to the power 2.6 (the glow fades close to the letters),
-         the glow 110 40 180 and the core 190 150 250.
+         game"...) are pictures, gfx\shell\head_*.tga. The engine's valve\extras.pk3 holds
+         them as a blurred orange glow; the menu draws them adding light, so they hardly
+         showed on the menu's orange background. ts\gfx\shell holds all 24 drawn again
+         (since 2026-12-15): the same words, sharp, in the menu's own Square 721 Bold, in
+         lavender 200 170 255 with a thin purple glow 100 30 170, on black. Remade with
+         tools\menu_heads: heads_mask.ps1 -Font <SQR721B.TTF> -Out <folder> draws each
+         text's mask (its list of words is in it), and node heads_colour.mjs <mask> <tga>
+         200,170,255 100,30,170 2 1.0 colours one.
 
 Main menu music
   Steam  The "mp3 loop" a config starts keeps playing in the menu.
