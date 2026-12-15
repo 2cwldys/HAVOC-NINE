@@ -284,7 +284,7 @@ public ARP_RegisterItems()
 
 	// they count while he carries them: there is nothing to put on
 	g_Small = ARP_RegisterItem("Small Backpack","_Backpack","A small canvas backpack. While you carry it you can carry more.",0)
-	g_Large = ARP_RegisterItem("Large Backpack","_Backpack","A large framed backpack. While you carry it you can carry a lot more.",0)
+	g_Large = ARP_RegisterItem("Large Backpack","_Backpack","A large framed backpack. Carry it and you can carry a lot more.",0)
 }
 
 public _Backpack(id,ItemId)
