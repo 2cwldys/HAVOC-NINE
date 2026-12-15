@@ -691,6 +691,86 @@ struct InvPainter
 			Txt(ix, y, lines[i], TXT, L.info.R() - 6);
 	}
 
+	// The load in the inventory's title (H9Inv CARRY): which words, whether the bar comes after them, and how wide it all is (0: nothing)
+	struct CarryFit
+	{
+		char text[48];
+		int split;   // the characters of text drawn in DET ("Carry "), the rest in the load's colour
+		bool bar;
+		int w;
+	};
+	int CarryBarW() const { return L.m.ch * 2 > 24 ? L.m.ch * 2 : 24; }
+	// room: the pixels after the count; tellW: the shortest words of the money ("CREDITS c 1,250"), walW: the sum alone. The longest of the forms that leaves the
+	// money's words their room, else the sum's, else the longest that fits at all.
+	CarryFit FitCarry(int room, int tellW, int walW)
+	{
+		CarryFit f;
+		memset(&f, 0, sizeof(f));
+		if (!md.carry.shown)
+			return f;
+		char have[16], can[16];
+		CarryKg(have, sizeof(have), md.carry.load);
+		CarryKg(can, sizeof(can), md.carry.cap);
+		char longT[48], shortT[48];
+		snprintf(longT, sizeof(longT), "Carry %s / %s kg", have, can);
+		snprintf(shortT, sizeof(shortT), "%s/%s kg", have, can);
+		const int barW = CarryBarW() + 6;
+		struct Form
+		{
+			const char* t;
+			int split;
+			bool bar;
+		};
+		const Form forms[4] = {{longT, 6, true}, {shortT, 0, true}, {longT, 6, false}, {shortT, 0, false}};
+		const int leave[3] = {tellW + 16, walW + 16, 0};
+		for (int l = 0; l < 3; l++)
+			for (int i = 0; i < 4; i++)
+			{
+				if (i == 2)
+					continue; // the long words without the bar: the short ones with it say as much
+				const int w = cv.TextW(forms[i].t) + (forms[i].bar ? barW : 0);
+				if (w + leave[l] <= room)
+				{
+					strncpy(f.text, forms[i].t, sizeof(f.text) - 1);
+					f.split = forms[i].split;
+					f.bar = forms[i].bar;
+					f.w = w;
+					return f;
+				}
+			}
+		return f;
+	}
+	void DrawCarry(const CarryFit& f, int x, int y)
+	{
+		if (f.w <= 0)
+			return;
+		const int level = CarryLevel(md.carry);
+		const Col& c = level == 2 ? BAD : (level ? WARN : OKC);
+		char head[16];
+		const int split = f.split < (int)sizeof(head) ? f.split : (int)sizeof(head) - 1;
+		memcpy(head, f.text, split);
+		head[split] = 0;
+		if (split)
+			Txt(x, y, head, DET);
+		const int nx = x + (split ? cv.TextW(head) : 0);
+		Txt(nx, y, f.text + split, c);
+		if (!f.bar)
+			return;
+		const InvMetrics& m = L.m;
+		const int bw = CarryBarW();
+		const int bh = m.ch / 3 > 4 ? m.ch / 3 : 4;
+		IRect bar = {nx + cv.TextW(f.text + split) + 6, y + (m.ch - bh) / 2, bw, bh};
+		FillBox(bar, DARK, 200);
+		const int cap = md.carry.cap > 0 ? md.carry.cap : 1;
+		const int fill = md.carry.load >= cap ? bw : (int)((long long)bw * md.carry.load / cap);
+		IRect done = {bar.x, bar.y, fill, bh};
+		FillBox(done, c, 230);
+		// the slow point, a notch on the bar
+		if (md.carry.slow > 0 && md.carry.slow < 100)
+			cv.Fill(bar.x + bw * md.carry.slow / 100, bar.y - 1, 1, bh + 2, TXT.r, TXT.g, TXT.b, 160);
+		FrameBox(bar, RAIL, 220);
+	}
+
 	void DrawInventory()
 	{
 		const InvMetrics& m = L.m;
@@ -744,8 +824,12 @@ struct InvPainter
 		const char* title = bags ? "" : "INVENTORY";
 		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
 		const int titleEnd = countX + cv.TextW(count) + 16;
+		// the load (H9Inv CARRY) after the count: "Carry 20.5 / 55 kg" and its bar, "20.5/55 kg" and the bar where that is too long, the words alone, or nothing;
+		// it goes before the name and the job, and leaves the wallet its room where it can
+		const int room = ChromeX(0, L.xBtn) - 12 - titleEnd;
+		CarryFit cf = FitCarry(room, cv.TextW(ropts[3]), cv.TextW(wal));
 		// a window narrow beside a bench on a small screen: the sum alone, or nothing, rather than words over the title
-		const int roomR = ChromeX(0, L.xBtn) - 12 - titleEnd;
+		const int roomR = room - (cf.w > 0 ? cf.w + 16 : 0);
 		const char* tell = FitText(ropts, 4, roomR);
 		if (cv.TextW(tell) > roomR)
 			tell = cv.TextW(wal) <= roomR ? wal : "";
@@ -758,6 +842,7 @@ struct InvPainter
 			TxtCentre(L.bag[b], md.ms.bagName[b], on ? LIT : DET);
 		}
 		Txt(countX, L.win.y + 11, count, full ? WARN : DET);
+		DrawCarry(cf, titleEnd, L.win.y + 11);
 		if (ui.win.rolled[0])
 			return; // rolled up: the title bar alone
 

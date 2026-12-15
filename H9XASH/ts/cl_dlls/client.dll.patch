@@ -35,8 +35,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 is target client alone (item 147)
                 the build of 2026-12-15 later is both targets, cmake --build reTS\build-win32 --config Release --target hl client (item 148)
                 the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
-Size          : 2684928 bytes
-SHA256        : 98A87E76F278FD87311A1CA9915E80986CBEC5345E04E3EDDF117700666324D0
+                the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
+Size          : 2686976 bytes
+SHA256        : 7818B162D1730C5EFF9E14FF7CF97226831E01F7BF995ACD9D3CD3FB1B2FB67E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2254,3 +2255,19 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    from the server instead (a fade that stays, refreshed every 10 seconds). Not seen in a game yet.
 
     client.dll MD5 : aa80a7d846488c0c419e4f7e8523148d
+
+150. The load in the inventory window's title (2026-12-15; docs\ARP_INVENTORY_WINDOW.txt, 3.1; docs\ARP_CARRY.txt)
+   cl_dll/h9_arpinv_model.h: H9Inv op 9 CARRY (byte flags, bit 0 shown; short load; short capacity, both in tenths of a kg; byte slow,
+   the percent of the capacity from which the player is slower), sent by Apollo RP's ARP_Inventory with numbers from ARP_H9Carry. The
+   model keeps it (CarryLine) until the window closes; a second OPEN keeps it, a CLOSE, a new window and a map change forget it.
+   MS_PROTOCOL, the userinfo key _msinv, is 4: the server sends CARRY only to a game that says 4 or more (msscript reads 1 or more, and
+   ARP_Inventory's attachments 3 or more, so nothing else changes); h9_arpinv.cpp sets _msinv to it even where an older build left 3.
+   cl_dll/h9_arpinv_draw.h: on the title line, after the cell count, "Carry 20.5 / 55 kg" ("Carry " in the detail colour, the
+   numbers green under the slow point, yellow from it, red at a full load) and a bar of the load two characters wide with a notch at the
+   slow point; "20.5/55 kg" and the bar where the long words would crowd the money, then the words without the bar, then nothing: it
+   stays inside the title bar at 800 x 600 and 640 x 480 and leaves the wallet's words their room. The exchange and the search stand
+   beside the inventory window, so its title shows the load while they are open. cl_h9_arpinv_state prints the line it holds.
+   tests/test_arpinv.cpp: TestCarryWire and TestCarryTitle (the op read and refused, its colours, the place on the title line at four
+   screens and two font widths, with a search open): 35602 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 503951342e189767c160ca87c9c08cc7

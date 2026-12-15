@@ -822,6 +822,16 @@ void CmdState()
 	gEngfuncs.Con_Printf("  MSInv: _msinv %s; %d message(s) read%s, last op %d; %d tier(s); msscript's sheet %s: %d frame(s), %d name(s)\n",
 		(s_cvMsInfo && s_cvMsInfo->string) ? s_cvMsInfo->string : "?", s_md.msgsMs, s_md.ms.active ? " (msscript's server)" : "", s_md.lastOpMs, s_md.ms.tiers,
 		s_hMsIcons ? "loaded" : "NOT loaded", s_iMsIconFrames, s_msIcons.count);
+	// the load in the title (H9Inv CARRY, ARP_H9Carry)
+	if (s_md.carry.shown)
+	{
+		char have[16], can[16];
+		CarryKg(have, sizeof(have), s_md.carry.load);
+		CarryKg(can, sizeof(can), s_md.carry.cap);
+		gEngfuncs.Con_Printf("  carry: %s / %s kg, slower from %d%%: %s\n", have, can, s_md.carry.slow, CarryLevel(s_md.carry) == 2 ? "red" : CarryLevel(s_md.carry) ? "yellow" : "green");
+	}
+	else
+		gEngfuncs.Con_Printf("  carry: no line (the server sent none: carry weight off, an older server, or _msinv under 4)\n");
 	if (s_md.ms.head)
 		gEngfuncs.Con_Printf("  the character: %s, level %d, power %d\n", s_md.ms.className[0] ? s_md.ms.className : "(no class)", s_md.ms.level, s_md.ms.power);
 	if (asked[0] && s_hMsIcons)
@@ -890,6 +900,8 @@ void H9ArpInv_Init()
 	char ms[8];
 	snprintf(ms, sizeof(ms), "%d", MS_PROTOCOL);
 	s_cvMsInfo = CVAR_CREATE("_msinv", ms, FCVAR_USERINFO); // msscript's server sends MSInv only to a game that says this
+	if (s_cvMsInfo && (!s_cvMsInfo->string || strcmp(s_cvMsInfo->string, ms)))
+		gEngfuncs.Cvar_Set("_msinv", ms); // what this build reads, whatever an older one left (4: and H9Inv CARRY)
 	g_textW = MeasureHook;
 	g_nearPlayers = NearPlayers;
 	gEngfuncs.pfnHookUserMsg("H9Inv", __MsgFunc_H9Inv);

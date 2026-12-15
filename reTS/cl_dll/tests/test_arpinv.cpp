@@ -3640,6 +3640,169 @@ static void TestCraftClicks()
 	}
 }
 
+
+// ---- the load in the title (H9Inv CARRY, op 9): read and refused, its colour, and the words on the title line after the count, inside the bar's width
+
+static void Carry(Model& md, int flags, int load, int cap, int slow)
+{
+	Msg m;
+	m.Byte(INV_CARRY).Byte(flags).Short(load).Short(cap).Byte(slow);
+	CHECK(!md.OnInv(m.data(), m.size(), 1.0f));
+}
+
+static void TestCarryWire()
+{
+	Model md = Stocked();
+	CHECK(!md.carry.shown);
+	Carry(md, 1, 225, 500, 75);
+	CHECK(md.carry.shown && md.carry.load == 225 && md.carry.cap == 500 && md.carry.slow == 75);
+	CHECK(CarryLevel(md.carry) == 0);
+	Carry(md, 1, 375, 500, 75); // 75 percent: yellow from there
+	CHECK(CarryLevel(md.carry) == 1);
+	Carry(md, 1, 374, 500, 75);
+	CHECK(CarryLevel(md.carry) == 0);
+	Carry(md, 1, 500, 500, 75);
+	CHECK(CarryLevel(md.carry) == 2);
+	Carry(md, 1, 650, 500, 75);
+	CHECK(CarryLevel(md.carry) == 2);
+	Carry(md, 1, 100, 500, 200); // a slow point past 100: never yellow, red at a full load
+	CHECK(CarryLevel(md.carry) == 0);
+	// cut short: refused, the line as it was
+	const int bad = md.msgsBad;
+	Msg cut;
+	cut.Byte(INV_CARRY).Byte(1).Short(10);
+	md.OnInv(cut.data(), cut.size(), 1.0f);
+	CHECK(md.msgsBad == bad + 1 && md.carry.load == 100);
+	// negative and no capacity: held in range; flags 0 hides it
+	Carry(md, 1, -5, 0, 75);
+	CHECK(!md.carry.shown && md.carry.load == 0);
+	Carry(md, 1, 30, 500, 75);
+	Carry(md, 0, 30, 500, 75);
+	CHECK(!md.carry.shown);
+	// a second OPEN keeps it, a CLOSE and a new window forget it
+	Carry(md, 1, 30, 500, 75);
+	Open(md, 32);
+	CHECK(md.carry.shown);
+	Msg close;
+	close.Byte(INV_CLOSE);
+	md.OnInv(close.data(), close.size(), 1.0f);
+	CHECK(!md.carry.shown);
+	Carry(md, 1, 30, 500, 75);
+	md.Clear();
+	CHECK(!md.carry.shown);
+	char t[16];
+	CarryKg(t, sizeof(t), 225);
+	CHECK_STR(t, "22.5");
+	CarryKg(t, sizeof(t), 500);
+	CHECK_STR(t, "50");
+	CarryKg(t, sizeof(t), 3);
+	CHECK_STR(t, "0.3");
+}
+
+struct CarryCanvas : CountCanvas
+{
+	struct Put
+	{
+		int x;
+		std::string s;
+		int r, g, b;
+	};
+	std::vector<Put> puts;
+	std::vector<IRect> bars; // the dark boxes drawn on the title line: the load's bar
+	int fontW;
+	void Fill(int x, int y, int w, int h, int r, int g, int b, int a) override
+	{
+		if (r == DARK.r && g == DARK.g && b == DARK.b && a == 200 && h <= 12)
+			bars.push_back(IRect(x, y, w, h));
+	}
+	CarryCanvas(int W, int H, int fw) : CountCanvas(W, H, 19, false), fontW(fw) {}
+	int TextW(const char* s) override { return (int)strlen(s) * fontW; }
+	void Text(int x, int y, int maxX, const char* s, int r, int g, int b) override
+	{
+		puts.push_back({x, s, r, g, b});
+		CountCanvas::Text(x, y, maxX, s, r, g, b);
+	}
+	const Put* Find(const char* needle) const
+	{
+		for (const Put& p : puts)
+			if (p.s.find(needle) != std::string::npos)
+				return &p;
+		return nullptr;
+	}
+};
+
+static void TestCarryTitle()
+{
+	const int screens[4][2] = {{1920, 1080}, {1280, 720}, {800, 600}, {640, 480}};
+	for (int s = 0; s < 4; s++)
+		for (int fw = 7; fw <= 9; fw += 2)
+		{
+			Model md;
+			Open(md, 64, 4, "ADRIAN VOSS-KELLERMANN", "SENIOR SHIP ENGINEER", 1250000, 99999999);
+			Catalog(md, {{SOUP, "Soda"}, {PIZZA, "Pizza"}});
+			Slots(md, 0, {{SOUP, 6}, {PIZZA, 2}});
+			Ui ui;
+			// none sent: no line
+			{
+				CarryCanvas cv(screens[s][0], screens[s][1], fw);
+				InvPainter p(cv, md, ui, 6.0f);
+				p.DrawAll();
+				CHECK(!cv.Has(" kg"));
+			}
+			Carry(md, 1, 205, 550, 75);
+			CarryCanvas cv(screens[s][0], screens[s][1], fw);
+			InvPainter p(cv, md, ui, 6.0f);
+			p.DrawAll();
+			const CarryCanvas::Put* kg = cv.Find("20.5");
+			const CarryCanvas::Put* count = cv.Find("2 / 64");
+			CHECK(kg != nullptr && count != nullptr);
+			if (!kg || !count)
+				continue;
+			// on the title line, after the count, and ending before the window's buttons
+			CHECK(kg->x > count->x + (int)count->s.size() * fw);
+			int right = kg->x + (int)kg->s.size() * fw;
+			for (const IRect& b : cv.bars)
+				if (b.x >= right && b.x <= right + 8 && b.w == p.CarryBarW())
+					right = b.R();
+			CHECK(right <= p.ChromeX(0, p.L.xBtn) - 12);
+			if (screens[s][1] >= 600)
+				CHECK(right > kg->x + (int)kg->s.size() * fw); // the bar has its room from 800 x 600 up
+			CHECK(kg->g == OKC.g && kg->r == OKC.r); // green under 75 percent
+			if (screens[s][0] >= 1280)
+				CHECK(cv.Has("Carry ") && cv.Has("20.5 / 55 kg"));
+			// whatever the money's words, they do not run into the load
+			const CarryCanvas::Put* money = cv.Find("CREDITS");
+			if (money)
+			{
+				CHECK(money->x >= right + 16);
+			}
+			// yellow from the slow point, red at a full load
+			Carry(md, 1, 420, 550, 75);
+			CarryCanvas cy(screens[s][0], screens[s][1], fw);
+			InvPainter py(cy, md, ui, 6.0f);
+			py.DrawAll();
+			const CarryCanvas::Put* y = cy.Find("42");
+			CHECK(y && y->r == WARN.r && y->g == WARN.g);
+			Carry(md, 1, 600, 550, 75);
+			CarryCanvas cr(screens[s][0], screens[s][1], fw);
+			InvPainter pr(cr, md, ui, 6.0f);
+			pr.DrawAll();
+			const CarryCanvas::Put* r = cr.Find("60");
+			CHECK(r && r->r == BAD.r && r->g == BAD.g);
+		}
+	// with an exchange or a search open the window beside it is the inventory's, title and all
+	Model md = Stocked();
+	Carry(md, 1, 205, 550, 75);
+	Msg so;
+	so.Byte(SR_OPEN).Byte(0).Short(16).Str("KANE");
+	md.OnSearch(so.data(), so.size(), 1.0f);
+	Ui ui;
+	CarryCanvas cv(1280, 720, 7);
+	InvPainter p(cv, md, ui, 6.0f);
+	p.DrawAll();
+	CHECK(cv.Has("SEARCHING") && cv.Has("20.5"));
+}
+
 int main()
 {
 	TestHeaderWords();
@@ -3682,6 +3845,8 @@ int main()
 	TestCraftWire();
 	TestCraftTextApart();
 	TestCraftClicks();
+	TestCarryWire();
+	TestCarryTitle();
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }

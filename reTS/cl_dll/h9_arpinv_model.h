@@ -32,8 +32,39 @@ enum
 	INV_DESC = 5,
 	INV_NOTE = 6,
 	INV_CLOSE = 7,
-	INV_RESERVE = 8
+	INV_RESERVE = 8,
+	INV_CARRY = 9 // byte flags (bit 0: shown); short load; short capacity (tenths of a kg each); byte slow (the percent of the capacity from which he is slower)
 };
+
+// What he carries (H9Inv CARRY, ARP_H9Carry: docs\ARP_CARRY.txt), for the line in the window's title: sent to a game that says _msinv 4 or more
+struct CarryLine
+{
+	bool shown;   // the server has carry weight on and said so; false: no line
+	int load;     // tenths of a kg
+	int cap;      // tenths of a kg, 1 and up
+	int slow;     // percent of the capacity from which he is slower (the line is yellow from there, red at a full load)
+};
+
+// The colour of the carry line: 0 green (under the slow point), 1 yellow (from it), 2 red (at a full load or more)
+inline int CarryLevel(const CarryLine& c)
+{
+	if (c.cap <= 0)
+		return 0;
+	if (c.load >= c.cap)
+		return 2;
+	return (long long)c.load * 100 >= (long long)c.cap * c.slow ? 1 : 0;
+}
+
+// tenths of a kg as the line words them: "22.5", "50"
+inline void CarryKg(char* out, int size, int tenths)
+{
+	if (tenths < 0)
+		tenths = 0;
+	if (tenths % 10)
+		snprintf(out, size, "%d.%d", tenths / 10, tenths % 10);
+	else
+		snprintf(out, size, "%d", tenths / 10);
+}
 
 // MSInv ops: msscript's addition on an adventure map (docs\ARP_INVENTORY.txt, section 5, "MSInv"). A server sends it only to a game that says
 // _msinv 1 in its userinfo; Apollo RP's never does, so on a roleplay map none of it is ever set and the window is as it was.
@@ -48,7 +79,7 @@ enum
 	MS_IMPLANTS = 7, // byte doctor; byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) } (msscript/design/implants.md, 8)
 	MS_ATTACH = 8  // byte grid (0 his own cells, 1 the searched grid); short first; byte count; count of { byte: bit 7 told, bits 0 to 3 what is mounted }
 };
-const int MS_PROTOCOL = 3;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH)
+const int MS_PROTOCOL = 4;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH; 4: and H9Inv CARRY, the load in the window's title)
 const int CELL_ATTACH_TOLD = 0x80; // a Cell's attach: the server said what is mounted on that cell's own (MS_ATTACH)
 const int MS_TIERS_MAX = 8;  // tiers the client keeps
 const int MS_TIER_LEN = 16;  // a tier's name, 15 characters
@@ -429,6 +460,7 @@ struct Model
 	bool credits;   // the money is called credits
 	bool over;      // over capacity
 	bool unlimited;
+	CarryLine carry;  // the load, in the title (H9Inv CARRY)
 	Cell cells[MAX_CELLS];
 	Kind kinds[MAX_KINDS];
 	Trade trade;
@@ -524,6 +556,7 @@ struct Model
 		credits = true;
 		over = false;
 		unlimited = false;
+		memset(&carry, 0, sizeof(carry));
 		ClearCells();
 		memset(kinds, 0, sizeof(kinds));
 		ClearTrade();
@@ -944,6 +977,8 @@ struct Model
 			memcpy(name, nm, sizeof(name));
 			memcpy(job, jb, sizeof(job));
 			ClearCells();
+			if (!open)
+				memset(&carry, 0, sizeof(carry)); // a window that opens waits for its CARRY; a second OPEN keeps the line it has
 			open = true;
 			return true;
 		}
@@ -1038,8 +1073,26 @@ struct Model
 		}
 		case INV_CLOSE:
 			open = false;
+			memset(&carry, 0, sizeof(carry));
 			ClearSearch(); ClearCraft(); // the search stands beside the inventory window: it goes with it
 			return false;
+		case INV_CARRY:
+		{
+			const int fl = r.Byte();
+			const int load = r.Short();
+			const int cap = r.Short();
+			const int slow = r.Byte();
+			if (!r.ok)
+			{
+				msgsBad++;
+				return false;
+			}
+			carry.shown = (fl & 1) != 0 && cap > 0;
+			carry.load = ClampInt(load, 0, 32767);
+			carry.cap = ClampInt(cap, carry.shown ? 1 : 0, 32767);
+			carry.slow = ClampInt(slow, 0, 255);
+			return false;
+		}
 		case INV_RESERVE:
 		{
 			const int first = r.Short();
