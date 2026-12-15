@@ -22,7 +22,7 @@
 
   It stops at the first step that fails and says which log to read and how to continue (-From). Before anything runs it checks: PowerShell 7, the game is not running, no heavy job holds
   D:\temp\HEAVY-JOB.lock, the master's reTS and engine trees have nothing the git copy has newer (that is a merge by hand), the SSH shortcut answers. It commits nothing and pushes nothing.
-  Logs: D:\temp\ship-<time>\<step>.log.
+  Logs: D:\temp\ship-<time>\<step>.log (on a PC without a D: drive, %TEMP%\ship-<time>).
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -38,7 +38,9 @@ trap { Write-Host "[FAIL] $($_.Exception.Message) (line $($_.InvocationInfo.Scri
 $Here = $PSScriptRoot
 $DryRun = [bool]$WhatIfPreference
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$LogDir = Join-Path 'D:\temp' "ship-$Stamp"
+# the logs: D:\temp where there is a D: drive (the PC it was written on), else the temp folder
+$LogRoot = if (Test-Path -LiteralPath 'D:\') { 'D:\temp' } else { [IO.Path]::GetTempPath().TrimEnd('\') }
+$LogDir = Join-Path $LogRoot "ship-$Stamp"
 $Lock = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } elseif (Test-Path -LiteralPath 'D:\') { 'D:\temp\HEAVY-JOB.lock' } else { Join-Path ([IO.Path]::GetTempPath()) 'HEAVY-JOB.lock' }
 function Say([string]$t) { Write-Host "== $t" }
 function Fail([string]$t) { Write-Host "[FAIL] $t" -ForegroundColor Red; exit 1 }

@@ -33,12 +33,14 @@ $ErrorActionPreference = 'SilentlyContinue'
 
 $order = @('engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')
 
+# ship.ps1's logs: D:\temp where there is a D: drive, else the temp folder
+$logRoot = if (Test-Path -LiteralPath 'D:\') { 'D:\temp' } else { [IO.Path]::GetTempPath().TrimEnd('\') }
 if (-not $Dir) {
-    $newest = Get-ChildItem 'D:\temp' -Directory -Filter 'ship-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $newest = Get-ChildItem $logRoot -Directory -Filter 'ship-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($newest) { $Dir = $newest.FullName }
 }
 if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) {
-    if ($Json) { '{"state":"none","reason":"no ship run under D:\\temp\\ship-*"}' } else { Write-Output 'no ship run found under D:\temp\ship-*' }
+    if ($Json) { '{"state":"none","reason":"no ship run under ' + ($logRoot -replace '\\', '\\') + '\\ship-*"}' } else { Write-Output "no ship run found under $logRoot\ship-*" }
     exit 2
 }
 
