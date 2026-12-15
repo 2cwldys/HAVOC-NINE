@@ -21,6 +21,7 @@
 // runs only under the heavy-job lock: D:\temp\HEAVY-JOB.lock free, and no compiler or build tool running.
 //
 //   node rcbot_vis.mjs check <map>.rcw <map>.rcv2     the read-back check a deploy makes, alone
+import { lockFile } from "./heavy.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -34,7 +35,7 @@ export const TARGET_LIFT = 16;
 export const READ_VISIBILITY = 1;
 const FLAGS_AT = 12;
 
-export const HEAVY_JOB_LOCK = "D:\\temp\\HEAVY-JOB.lock";
+export const HEAVY_JOB_LOCK = lockFile(); // heavy.mjs: H9_HEAVY_LOCK, heavy.ini, D:\\temp\\HEAVY-JOB.lock, or the temp folder's
 /** What counts as another heavy job already running: compilers, build tools, encoders. */
 const HEAVY_PROCESSES = /^(sd)?hl(csg|bsp|vis|rad)(_x64)?\.exe$|^(msbuild|cl|link|clang|clang-cl|lld-link|emcc|ffmpeg|ninja|cmake)\.exe$/i;
 

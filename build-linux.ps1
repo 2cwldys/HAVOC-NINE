@@ -73,7 +73,7 @@ if ($distros -notcontains $Distro) {
     throw "No WSL distro named $Distro (wsl -l -q lists: $($distros -join ', ')). Make it with: wsl --install Ubuntu-22.04 --web-download --no-launch, then wsl --export / --import it as $Distro on the drive that has room, then run this with -Setup."
 }
 
-$lock = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } else { 'D:\temp\HEAVY-JOB.lock' }
+$lock = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } elseif (Test-Path -LiteralPath 'D:\') { 'D:\temp\HEAVY-JOB.lock' } else { Join-Path ([IO.Path]::GetTempPath()) 'HEAVY-JOB.lock' }
 if (Test-Path -LiteralPath $lock) {
     throw "$lock exists: another heavy job is running on this PC (one at a time). Wait for it, or remove the file when it is stale."
 }

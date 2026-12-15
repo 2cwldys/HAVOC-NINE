@@ -81,7 +81,7 @@ foreach ($l in $logs) {
 # The heavy lock and the active log's freshness are the signals that can be trusted. Finding the
 # ship.ps1 process is not one: when a runner starts it the script name need not appear in the command
 # line at all, which once made this report "done" while the Linux build was running perfectly well.
-$lockPath = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } else { 'D:\temp\HEAVY-JOB.lock' }
+$lockPath = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } elseif (Test-Path -LiteralPath 'D:\') { 'D:\temp\HEAVY-JOB.lock' } else { Join-Path ([IO.Path]::GetTempPath()) 'HEAVY-JOB.lock' }
 $lockHeld = Test-Path -LiteralPath $lockPath
 $lockBy   = if ($lockHeld) { (Get-Content -LiteralPath $lockPath -Raw).Trim() } else { '' }
 $fresh    = ($staleFor -lt $StaleMinutes)

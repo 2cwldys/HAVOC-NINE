@@ -39,7 +39,7 @@ $Here = $PSScriptRoot
 $DryRun = [bool]$WhatIfPreference
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $LogDir = Join-Path 'D:\temp' "ship-$Stamp"
-$Lock = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } else { 'D:\temp\HEAVY-JOB.lock' }
+$Lock = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } elseif (Test-Path -LiteralPath 'D:\') { 'D:\temp\HEAVY-JOB.lock' } else { Join-Path ([IO.Path]::GetTempPath()) 'HEAVY-JOB.lock' }
 function Say([string]$t) { Write-Host "== $t" }
 function Fail([string]$t) { Write-Host "[FAIL] $t" -ForegroundColor Red; exit 1 }
 function Warn([string]$t) { Write-Host "[WARN] $t" -ForegroundColor Yellow }
