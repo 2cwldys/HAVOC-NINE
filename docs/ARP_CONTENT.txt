@@ -244,7 +244,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 157, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell the Pyrope Crystal, the shortest name left that holds the text).
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 157, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,

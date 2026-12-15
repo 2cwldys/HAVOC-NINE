@@ -482,7 +482,7 @@ public ARP_Init()
 				{
 					while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 					
-					if(ARP_FindItemId(FileName,Results,1) < 1)
+					if((Results[0] = H9_ShopItem(FileName)) < 1)
 					{
 						ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
 						continue
@@ -512,7 +512,7 @@ public ARP_Init()
 			while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 			
 			new Results[1],License = clamp(str_to_num(Temp),0,2)
-			ARP_FindItemId(FileName,Results,1)
+			Results[0] = H9_ShopItem(FileName)
 			
 			if(!ARP_ValidItemId(Results[0]))
 			{
@@ -3674,3 +3674,18 @@ FindNpc(Ent)
 
 // TS ammo: TSX's native ts_setuserammo (tsfun.inc), which H9's AMX Mod X provides for TS 3.0 and
 // reTS alike, in place of the TS 3.0 private-data writer that stood here.
+
+// H9: the item a shop line of npcs.ini names: the shortest whose name holds it at the start of a word (no letter or digit before it), so "Rope" is never "Pyrope Crystal"
+// (ARP_FindItemId alone takes it anywhere in a name: with arp_h9_restraints 0 there is no Rope, and the Black Market sold the crystal instead)
+H9_ShopItem(Want[])
+{
+	new Found[16],Num = ARP_FindItemId(Want,Found,sizeof Found),Name[33],At
+	for(new i;i < Num && i < sizeof Found;i++)
+	{
+		ARP_GetItemName(Found[i],Name,charsmax(Name))
+		At = containi(Name,Want)
+		if(At == 0 || (At > 0 && !isalnum(Name[At - 1])))
+			return Found[i]
+	}
+	return 0
+}

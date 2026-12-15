@@ -644,6 +644,12 @@ def find_ids(items, text, mode):
     return [t[2] for t in hits]
 
 
+def shop_ids(items, text, mode):
+    """ARP_NPCs' H9_ShopItem: as find_ids, but only a name that holds the text at the start of a word, no letter or digit before it (so "Rope" is never "Pyrope Crystal")."""
+    t = text.lower()
+    return [it for it in find_ids(items, text, mode) if re.search(r"(?<![a-z0-9])" + re.escape(t), it["name"].lower())]
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------------------- TS tables
 def ts_weapon_names(S):
     src = strip_source(S.file(TSCONST))
@@ -784,7 +790,7 @@ def parse_npcs(path, items, mode):
             if re.fullmatch(r"-?\d+", text):                # a number is an item number
                 hit = [it for it in items if it[mode] == int(text)]
             else:
-                hit = find_ids(items, text, mode)
+                hit = shop_ids(items, text, mode)
             cur["sells"].append(dict(text=text, price=price, item=hit[0]["name"] if hit else None))
         elif containi(buf, "heal"):
             w = amx_parse(buf)
@@ -795,7 +801,7 @@ def parse_npcs(path, items, mode):
             text = w2[0].replace("_", " ") if w2 else ""
             price = str_to_num(w2[1]) if len(w2) > 1 else 0
             lic = min(max(str_to_num(w2[2]), 0), 2) if len(w2) > 2 else 0
-            hit = find_ids(items, text, mode)
+            hit = shop_ids(items, text, mode)
             if hit:
                 cur["guns"][lic].append(dict(text=text, price=price, item=hit[0]["name"]))
             else:

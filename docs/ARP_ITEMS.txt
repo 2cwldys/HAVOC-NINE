@@ -1115,10 +1115,9 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   Card, Subscription, Writ, Shielding, Cloaking, Scanning.
 
   Price in credits, as the npcs.ini lines say (an item by any part of its name: ARP takes the shortest name that holds the text). The same role sells the same list on
-  both maps. Where a name has a number in brackets, that many NPCs of the map carry the name. With arp_h9_restraints 0 the sell lines for Cuffs and Tape name no item and
-  the shop's menu shows "BAD ITEM ID: Contact admin" for each (Black Market: Tape; Hive Black Market: Tape; Ministry Quartermaster: Cuffs; Hardware Counter: Tape); the
-  line for Rope sells Pyrope Crystal instead, the shortest name left that holds the text (Black Market, Hardware Counter, Hive Black Market, Ministry Quartermaster). A
-  salesman's buy lines (what he pays for goods) are not sales and are not listed.
+  both maps. Where a name has a number in brackets, that many NPCs of the map carry the name. With arp_h9_restraints 0 the sell lines for Cuffs and Rope and Tape name no
+  item and the shop's menu shows "BAD ITEM ID: Contact admin" for each (Black Market: Rope, Tape; Hive Black Market: Rope, Tape; Ministry Quartermaster: Cuffs, Rope;
+  Hardware Counter: Rope, Tape). A salesman's buy lines (what he pays for goods) are not sales and are not listed.
 
   General Store (shop)
     New Byzantium: General Store, Uncle Pikkys General Store, Stacks General Store
@@ -1283,8 +1282,6 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 
   - Chlorofoam (39) is sold for $400/400 and has no handler: ARP_Items registers "_Chlorofoam" and defines no function of that name, so using it does nothing at all:
     the core finds no function to run, tells the player nothing and leaves the item in his hands.
-  - With arp_h9_restraints 0 a sell line can sell another item than it does with 1: ARP takes the shortest name that holds the text, so "Rope" sells Pyrope Crystal
-    (Black Market, Hardware Counter, Hive Black Market, Ministry Quartermaster).
   - Phone Subscription (48) and Phone Prepaid Card (49) are never read: calls need neither, and a character with one has nothing more than one without.
   - H&K MP7 (67): the description says 4.6mm, but the ammunition it takes is 5.7mm FN Ammo.
   - U.S. Ordnance M60E3 (78): the description says 7.62mm (NATO), but the ammunition it takes is 5.56mm NATO Ammo.
