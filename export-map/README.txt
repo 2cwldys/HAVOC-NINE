@@ -161,3 +161,10 @@
 
  So the pipeline is equivalent to the one that built the map in the first place.
  Anything that breaks after this is the city, not the plumbing.
+
+
+ONE HEAVY JOB AT A TIME
+-----------------------
+ Every map build here takes heavy.mjs's lock before it compiles: a second compile started meanwhile waits
+ ("waiting for the heavy job before this one: ...") and starts when the first ends. The lock is a file in the temp
+ folder naming the process; one left by a process that is gone is taken over. HEAVY_LOCK=off skips it.

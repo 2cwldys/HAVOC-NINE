@@ -30,6 +30,7 @@
 //   node lift.mjs --compile [--xash]  and compile it
 //   node lift.mjs --views             and draw the compiled map from inside, sky and all
 //   node lift.mjs deploy              copy the .bsp and .res to ts\maps, the spawn config to AMXX's configs
+import { heavyLock } from "../heavy.mjs";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1228,6 +1229,7 @@ if (flags.includes("--compile")) {
     console.log(`\ncompiling ${name}${xash ? " (Xash)" : ""}...`);
     const eng = xash ? ["-engine", "xash"] : [];
     const perTool = [...eng, "-threads", String(process.env.LIFT_THREADS ?? 6)];
+    heavyLock("h9_siege_lift compile");                  // one heavy job at a time (../heavy.mjs)
     const result = M.compileMap(join(OUT, `${name}.map`), {
       wads: [...Object.values(WADS).filter(existsSync), LIFT_WAD],
       wadinclude: true,

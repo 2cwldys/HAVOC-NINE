@@ -5,6 +5,7 @@
 // It is a sub-BSP: entities named for the ship plugin (ship_terminal, ship_fuel, ship_boarding, ship_crate_N,
 // airlock_outer, cargo_ramp). BSP2, Xash, 4 threads.   node ship.mjs   (map and pictures in out)
 // Units: x stern to bow, y port (+) / starboard (-), z: hold floor 0, main deck 128.
+import { heavyLock } from "../heavy.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
@@ -295,6 +296,7 @@ if (cut.length) process.exit(1);
 if (process.argv[2] === "check") process.exit(0);
 save("source-plan.png", planOfSource(map));
 const compilers = findCompilers({ folder: HERE + "../sdhlt-goldsrc-net/tools" });
+heavyLock("cargo ship compile");                  // one heavy job at a time (../heavy.mjs)
 const result = compileMap(file, { wads: [WAD, SHIPWAD], wadinclude: true, compilers, engine: "xash", format: "bsp2", threads: 4, vis: false, args: { hlbsp: ["-nofill"] } });
 console.log(compileSummary(result));
 if (!result.bsp) process.exit(1);

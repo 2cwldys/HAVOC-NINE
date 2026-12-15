@@ -27,6 +27,7 @@
 //   node merge.mjs --bsp      ... and compile geometry only (hlcsg + hlbsp)
 //   node merge.mjs --no-cut   keep Alexandria's slab; the stack no longer fits +/-4096
 //   --compilers <folder>      use hlcsg/hlbsp/hlvis/hlrad from that folder instead of ../compilers
+import { heavyLock } from "../heavy.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1285,6 +1286,7 @@ if (flags.includes("--compile") || flags.includes("--full") || flags.includes("-
   if (at >= 0 && !flags[at + 1]) throw new Error("--compilers needs the folder that holds your hlcsg/hlbsp/hlvis/hlrad");
   const compilerFolder = at >= 0 ? flags[at + 1] : (process.env.HIVE_COMPILERS ?? process.env.VHLT_DIR ?? COMPILERS);
   console.log(`\n  compiling ${full ? "full" : geometry ? "geometry only" : "draft"} with ${compilerFolder}${xash ? " (Xash limits, BSP2)" : ""}...`);
+  heavyLock("h9_tsrp_hive compile");                  // one heavy job at a time (../heavy.mjs)
   const result = M.compileMap(file, {
     wads: Object.values(WADS).filter(existsSync),
     wadinclude: true,

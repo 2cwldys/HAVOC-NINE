@@ -40,6 +40,7 @@
 //                                          configs to AMXX's configs (the sky goes with `node sky.mjs deploy`)
 //
 // DRAIN_ONLY=up (or ws, mw) does one map alone; DRAIN_THREADS sets the compilers' threads.
+import { heavyLock } from "../heavy.mjs";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1277,6 +1278,7 @@ if (flags.includes("--compile")) {
     console.log(`\ncompiling ${name}${xash ? " (Xash)" : ""}...`);
     const eng = xash ? ["-engine", "xash"] : [];
     const perTool = [...eng, "-threads", String(process.env.DRAIN_THREADS ?? 6)];
+    heavyLock("h9_drainage compile");                  // one heavy job at a time (../heavy.mjs)
     const result = M.compileMap(join(OUT, `${name}.map`), {
       wads: Object.values(WADS).filter(existsSync),
       wadinclude: true,
