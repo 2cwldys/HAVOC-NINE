@@ -3702,11 +3702,12 @@
 ITS AIR AND AIRLOCKS (docs\ARP_AIR.txt).
    arp_h9_air  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the rooms and airlocks of configs\arp\maps\<map>\air.ini (ARP_H9Air). On a vacuum map nobody chokes or uses his suit's air in a room, nor in an airlock that was
-       filled and has its outer door shut. An airlock never has both doors open: walking into a door, or E on it, shuts the other, pumps, and opens it. 0: none of it.
+       filled and has its outer door shut. An airlock never has both doors open: walking into a door, or E on it, shuts the other, pumps, and opens it. A ship
+       that lands on a vacuum map brings air and airlocks of its own (marks in its map: docs\ARP_AIR.txt, 3b). 0: none of it.
    arp_h9_air_cycle  (cvar, default 4; configs\arp\arp.cfg)
        The seconds an airlock pumps; a lock's own "cycle" in air.ini goes before it.
    arp_h9_air_status  (the server's console)
-       The room boxes and airlocks of this map: each door's leaves and lights, and what the lock does now.
+       The room boxes, the rooms marked in the map (ships) and whether each is sealed, and the airlocks: each door's leaves and lights, and what the lock does now.
 ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
    arp_h9_transporter  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the transporter pads of configs\arp\maps\<map>\transporters.ini (ARP_H9Transporter). E on a pad's console: whoever pressed it and everybody on the pad
