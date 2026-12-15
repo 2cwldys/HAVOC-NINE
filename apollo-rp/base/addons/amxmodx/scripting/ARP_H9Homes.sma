@@ -16,8 +16,8 @@
 // its container, the container stays and is open to everybody, until it is empty. Then it goes, until the property has an owner again. Whoever buys it finds what is left.
 //
 // BREAKING IN (arp_h9_homes_raid 1, the owner 2026-12-15): whoever gets into the building (an open door, a lockpick) can open the container and take from it, as a key
-// holder can. With arp_h9_homes_raid_online 1 only while its owner is on the server; else it is locked to all but key holders. With arp_h9_homes_raid_alarm 1 the owner
-// and the key holders who are on the server are told when somebody without a key opens it (once in 30 seconds a container).
+// holder can. With arp_h9_homes_raid_online 1 only while its owner is on the server; else it is locked to all but key holders. With arp_h9_homes_raid_alarm 1 an alarm
+// sounds from the container when somebody without a key opens it (ARP's robbery alarm, once in 30 seconds a container), for whoever is near; nobody is sent a message.
 //
 // WHO: the property's owner and everybody with a key to it (ARP_H9_PropertyKey). The use key opens it, beside the player's own inventory.
 //
@@ -36,6 +36,7 @@
 #define HOME_NAME 66
 #define HOME_PARK 1000
 #define HOME_MODEL "models/h9/homebox.mdl"
+#define HOME_ALARM "arp/alarm.wav"     // ARP_RobMod's
 #define HOME_LID 0.6         // seconds its lid takes
 #define HOME_HALF_WIDE 26.0
 #define HOME_HALF_DEEP 14.0
@@ -69,6 +70,7 @@ new p_Raid
 new p_RaidOnline
 new p_RaidAlarm
 new Float:g_AlarmAt[HOME_MAX]
+new bool:g_AlarmOk                       // HOME_ALARM precached
 new p_Central
 
 new g_Num
@@ -118,6 +120,11 @@ public plugin_precache()
 	if(!g_Num)
 		return
 
+	if(file_exists("sound/arp/alarm.wav",true))
+	{
+		precache_sound(HOME_ALARM)
+		g_AlarmOk = true
+	}
 	g_Model = file_exists(HOME_MODEL,true) ? true : false
 	if(g_Model)
 		precache_model(HOME_MODEL)
@@ -143,7 +150,7 @@ public plugin_init()
 	p_Raid = register_cvar("arp_h9_homes_raid","0")
 	// 1: a break-in only while the property's owner is on the server. 0: at any time
 	p_RaidOnline = register_cvar("arp_h9_homes_raid_online","1")
-	// 1: the owner and the key holders on the server are told when somebody without a key opens it. 0 (the default): nobody is told
+	// 1: an alarm sounds from the container when somebody without a key opens it. 0 (the default): no alarm
 	p_RaidAlarm = register_cvar("arp_h9_homes_raid_alarm","0")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
@@ -437,20 +444,13 @@ bool:online(const auth[])
 	return false
 }
 
-// a break-in: the owner and the key holders on the server are told, once in 30 seconds a container
-alarm(h,thief)
+// a break-in: the alarm sounds from the container, for whoever is near, once in 30 seconds a container
+alarm(h)
 {
-	if(!get_pcvar_num(p_RaidAlarm) || get_gametime() < g_AlarmAt[h])
+	if(!g_AlarmOk || !get_pcvar_num(p_RaidAlarm) || get_gametime() < g_AlarmAt[h] || !g_Ent[h] || !pev_valid(g_Ent[h]))
 		return
 	g_AlarmAt[h] = get_gametime() + 30.0
-	new name[33]
-	ARP_PropertyGetExternalName(g_Prop[h],name,charsmax(name))
-	for(new id = 1;id <= MAX_PLAYERS;id++)
-		if(id != thief && is_user_connected(id) && !is_user_bot(id) && g_StKnown[id] && ARP_H9_PropertyKey(g_Prop[h],id))
-		{
-			client_print(id,print_chat,"[ARP] Somebody is going through the storage of %s!",name[0] ? name : "your property")
-			client_print(id,print_center,"Somebody is going through your storage!")
-		}
+	emit_sound(g_Ent[h],CHAN_AUTO,HOME_ALARM,VOL_NORM,ATTN_NORM,0,PITCH_NORM)
 }
 
 // he cannot open it: tells him why
@@ -731,7 +731,7 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 		else if(acc == ACC_RAID)
 		{
 			client_print(id,print_chat,"[ARP] This is not yours: whatever you take is stolen.")
-			alarm(h,id)
+			alarm(h)
 		}
 		if(g_Lid[h] != LID_OPEN)
 			lid(h,LID_OPENS)
