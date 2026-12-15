@@ -1309,6 +1309,33 @@ def spice(p):
         p.poly([(x, y - r * 1.4), (x + r, y), (x, y)], (255, 206, 110), ol=None)
 
 
+def clarity_serum(p):
+    """Clarity Serum (the mining plugin's cure of a Spice addiction): a glass vial of pale, clear blue serum with a white cap, a white label with a
+    blue cross, and a glint."""
+    p.rect(10, 9, 22, 30, (196, 222, 240), r=2.6)
+    p.rect(11.2, 14, 20.8, 28.8, (104, 206, 246), r=1.8, ol=None)
+    p.rect(11.2, 14, 20.8, 15.4, (186, 240, 255), ol=None)
+    p.rect(12.4, 5.6, 19.6, 9.6, (180, 188, 204), w=0.6)
+    p.rect(11.4, 1.6, 20.6, 6.2, WHITE, r=0.8)
+    p.rect(11.6, 18.4, 20.4, 25.6, WHITE, ol=None)
+    p.rect(15, 19.2, 17, 24.8, (46, 120, 214), ol=None)
+    p.rect(13, 21, 19, 23, (46, 120, 214), ol=None)
+    p.line(12.6, 11, 12.6, 27, 0.8, (240, 252, 255))
+
+
+def abyss_ichor(p):
+    """Abyss Ichor (the asteroid's great beasts carry it): a round stoppered flask of black ichor with a violet sheen, a drop running down its neck."""
+    p.ell(5, 11, 27, 31, (150, 132, 170))
+    p.ell(6.6, 15.6, 25.4, 29.6, (34, 16, 48), ol=None)
+    p.ell(9, 17, 17, 22.4, (110, 52, 170), ol=None)
+    p.ell(10.4, 17.8, 13.4, 20.2, (196, 140, 255), ol=None)
+    p.rect(12.6, 5, 19.4, 13, (150, 132, 170), w=0.6)
+    p.rect(13.4, 8, 18.6, 13.2, (34, 16, 48), ol=None)
+    p.rect(11.8, 1.4, 20.2, 5.6, (128, 86, 54), r=0.8)
+    p.poly([(19.6, 7), (21, 10.4), (20.2, 11.6), (19, 10.6)], (60, 24, 84), w=0.4)
+    p.line(23.4, 21, 21.6, 26.6, 0.7, (200, 176, 226))
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1382,6 +1409,9 @@ LATER = {
     "Spice": spice,
     # The Voidstone shield (ARP_H9Shielding): all three cells lit, in violet
     "Combat Shielding (Violet)": shielding_violet,
+    # The cure of a Spice addiction and its rare part (the mining plugin; the Medical Bench makes the serum)
+    "Clarity Serum": clarity_serum,
+    "Abyss Ichor": abyss_ichor,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

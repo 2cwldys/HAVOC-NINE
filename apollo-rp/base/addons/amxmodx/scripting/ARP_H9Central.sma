@@ -1606,6 +1606,11 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "ranks", service, charsmax(service))
 	rank_load(id, service)
 
+	new addict[24]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "addiction", EzJSONString))
+		ezjson_object_get_string(data, "addiction", addict, charsmax(addict))
+	addict_load(id, addict)
+
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -1823,6 +1828,36 @@ fled_get(id, text[], len)
 	callfunc_push_array(text, len + 1, true)
 	callfunc_push_int(len)
 	return callfunc_end()
+}
+
+// ARP_H9Mining: the character's addiction to Spice, "<addiction> <craving>" (callfunc). The key is left as it is where the plugin does not run or has no addiction
+addict_load(id, const text[])
+{
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictLoad", "ARP_H9Mining.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+addict_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictGet", "ARP_H9Mining.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+addict_drop(id)
+{
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictDrop", "ARP_H9Mining.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
 }
 
 // ARP_H9Vault: the character's storage at the banks, a container of its own (callfunc). What this map does not have is kept there by its name
@@ -2564,6 +2599,8 @@ app_save_fields(id, bool:adventure)
 	app_field("ranks", has, service)
 	has = fled_get(id, text, charsmax(text))
 	app_field("fled", has, text)
+	has = addict_get(id, text, charsmax(text))
+	app_field("addiction", has, text)
 	app_spot(id)
 	if (adventure && g_advBase >= 0)
 	{
@@ -5167,6 +5204,7 @@ go_local()
 			enlist_load(p, "")
 			rank_load(p, "")
 			fled_load(p, "")
+			addict_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

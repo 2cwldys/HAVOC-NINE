@@ -150,25 +150,27 @@ Pyrope Crystal|146
 Voidstone Crystal|147
 Spice|148
 Combat Shielding (Violet)|149
-Beretta 92F|150
-Bypass Tool|151
-Can of Beer|152
-Canteen of Rotgut|153
-Combat Machete|154
-Field Medkit|155
-Heavy Ammo|156
-Light Plate Carrier|157
-Mech Rocket|158
-Primary Ammo|159
-Ration Bar|160
-Shock Baton|161
-Special Ammo|162
-Stim Injector|163
-Thermal Shield Cell|164
-Trauma Kit|165
-Mech|166
-Mech (Republic)|167
-Mech (Insurrection)|168
+Clarity Serum|150
+Abyss Ichor|151
+Beretta 92F|152
+Bypass Tool|153
+Can of Beer|154
+Canteen of Rotgut|155
+Combat Machete|156
+Field Medkit|157
+Heavy Ammo|158
+Light Plate Carrier|159
+Mech Rocket|160
+Primary Ammo|161
+Ration Bar|162
+Shock Baton|163
+Special Ammo|164
+Stim Injector|165
+Thermal Shield Cell|166
+Trauma Kit|167
+Mech|168
+Mech (Republic)|169
+Mech (Insurrection)|170
 PPSH-41|92
 PPSh41|92
 PPSH41|92

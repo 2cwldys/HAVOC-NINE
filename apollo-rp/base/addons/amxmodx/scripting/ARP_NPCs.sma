@@ -1082,19 +1082,56 @@ Doctor(id,Ent)
 			copy(Line,63,"Implants")
 		menu_additem(Menu,Line,"-2")
 	}
+
+	// H9: the cure of an addiction to Spice (ARP_H9Mining), for an addicted player, last
+	if(!g_Front[id])
+		CureRow(id,Menu,"-3")
 	
 	arpvgui_menu_display(id,Menu,"arpnpc.doctor","ARP Doctor","DoctorMenuHandle")
 }
 
+// H9: a doctor cures an addiction to Spice (ARP_H9Mining's H9Spice_Addiction and H9Spice_Cure, docs\ARP_MINING.txt): the row, for a player who has one
+CureRow(id,Menu,const Info[])
+{
+	if(SpiceCall("H9Spice_Addiction",id,0) <= 0)
+		return
+
+	new Line[64],Price = max(0,get_cvar_num("arp_h9_spice_cure_price"))
+	if(Price > 0)
+		format(Line,63,"Cure addiction - $%d",Price)
+	else
+		copy(Line,63,"Cure addiction")
+	menu_additem(Menu,Line,Info)
+}
+
+// ... and the cure, paid from the wallet: ARP_H9Mining says in the chat what came of it
+DoctorCure(id)
+{
+	if(SpiceCall("H9Spice_Cure",id,1) == -1)
+		npc_tells(id,TELL_POOR)
+}
+
+// a callfunc into ARP_H9Mining with the player and, for H9Spice_Cure, the pay; -2 when it does not run
+SpiceCall(const Func[],id,Pay)
+{
+	if(is_plugin_loaded("ARP_H9Mining.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin(Func,"ARP_H9Mining.amxx") != 1)
+		return -2
+	callfunc_push_int(id)
+	if(equal(Func,"H9Spice_Cure"))
+		callfunc_push_int(Pay)
+	return callfunc_end()
+}
+
 public DoctorMenuHandle(id,Menu,Item)	
 {
-	// H9: the Implants entry is the one whose info is -2
-	new Implants
+	// H9: the Implants entry is the one whose info is -2, the cure of an addiction -3
+	new Implants,Cure
 	if(Item != MENU_EXIT)
 	{
 		new Access,Info[8],Name[2],Callback
 		menu_item_getinfo(Menu,Item,Access,Info,7,Name,1,Callback)
 		Implants = equal(Info,"-2")
+		Cure = equal(Info,"-3")
 	}
 
 	menu_destroy(Menu)
@@ -1105,6 +1142,11 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(Implants)
 	{
 		ImplantsOpen(id)
+		return
+	}
+	if(Cure)
+	{
+		DoctorCure(id)
 		return
 	}
 		
@@ -3178,18 +3220,31 @@ ShopFront(id,Ent,Doc)
 	}
 	else if(!Doc && g_RobProfile[Npc][0])
 		menu_additem(Menu,"* Rob","3")
+	if(Doc)
+		CureRow(id,Menu,"4")
 
 	arpvgui_menu_display(id,Menu,"arpnpc.front",Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
 }
 
 public ShopFrontHandle(id,Menu,Item)
 {
+	// H9: the cure of an addiction is the row whose info is 4
+	new Cure
+	if(Item != MENU_EXIT)
+	{
+		new Access,Info[4],Name[2],Callback
+		menu_item_getinfo(Menu,Item,Access,Info,3,Name,1,Callback)
+		Cure = equal(Info,"4")
+	}
+
 	menu_destroy(Menu)
 
 	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 
-	if(Item == 1)
+	if(Cure)
+		DoctorCure(id)
+	else if(Item == 1)
 		SellMenu(id)
 	else if(Item == 0)
 		g_FrontDoc[id] ? Doctor(id,g_CurNpcId[id]) : Edeka(id,g_CurNpcId[id])

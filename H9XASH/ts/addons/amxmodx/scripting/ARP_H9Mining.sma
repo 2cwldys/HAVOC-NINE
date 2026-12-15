@@ -38,13 +38,20 @@
 //
 // SPICE is a drug (the item's handler _Spice). A dose lasts arp_h9_spice_time seconds: the health and its most are arp_h9_spice_health percent higher, the damage he takes
 // arp_h9_spice_resist percent lower and the damage he deals to players arp_h9_spice_damage percent higher. A dose taken while one lasts starts the time again and adds
-// nothing. When it ends the most is what it was and the health no more than that, never below 1. spice_on and spice_off are the start and the end, the screen's gold haze in
-// them; ARP_H9SpiceUntil (include\ApolloRP_H9Mining.inc) and H9Spice_Left (callfunc) say who is on it and until when.
+// nothing. When it ends the most is what it was and the health no more than that, never below 1. spice_on and spice_off are the start and the end, the screen's red rage
+// haze in them (rage: the message H9Rage to a game that reads it, the userinfo key _h9rage, which builds the haze in, holds it and fades it out; a ScreenFade that stays
+// to any other); ARP_H9SpiceUntil (include\ApolloRP_H9Mining.inc) and H9Spice_Left (callfunc) say who is on it and until when.
+//
+// THE ADDICTION (arp_h9_spice_addiction; below, at "the addiction"): each dose adds to the character's addiction, 0 to 100, kept with the character (the table arp_h9_spice
+// as thirst is kept, and the central character's data). From arp_h9_spice_addict_min a craving builds while he plays (alive, not away), and a dose stops it; past its
+// threshold comes WITHDRAWAL: less most health, more hunger, a red flicker and a jolt of the screen now and then, and a growl the players near him hear. A doctor of
+// ARP_NPCs, the adventure's field doctor (msscript, by the server command arp_h9_spice_cure) and the item Clarity Serum, made of Abyss Ichor at a Medical Bench, cure it.
 
 public plugin_natives()
 {
 	register_library("arp_h9mining")
 	register_native("ARP_H9SpiceUntil","_SpiceUntil")
+	register_native("ARP_H9SpiceAddiction","_SpiceAddiction")
 	set_native_filter("NativeFilter")
 }
 
@@ -62,12 +69,36 @@ public NativeFilter(const name[],index,trap)
 #define BEAM_GONE 0.4                // seconds without a hit after which a player no longer beams at it
 #define TASK_SPICE 52300
 #define TASK_PULSE 52400
+#define TASK_RECUT 52500
+
+// H9Rage's ops (reTS cl_dll\h9_rage_calc.h)
+#define RAGE_END   0
+#define RAGE_DOSE  1
+#define RAGE_FIT   2
+#define RAGE_CLEAR 3
+// ScreenFade's flags, for a game without H9Rage
+#define FADE_IN      0x0000
+#define FADE_OUT     0x0001
+#define FADE_STAYOUT 0x0004
+#define RAGE_R 160
+#define RAGE_G 12
+#define RAGE_B 6
+#define TOLD_CRAVE 1
+#define ADD_BACKOFF 60.0                  // seconds nothing is tried again after the database failed
+#define ADD_SQL_TABLE_SQLITE "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),addiction INT(11),craving INT(11),UNIQUE (authid))"
+#define ADD_SQL_TABLE_MYSQL  "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),addiction INT(11),craving INT(11),UNIQUE KEY (authid))"
+#define ADD_SQL_READ         "SELECT addiction,craving FROM %s WHERE authid='%s'"
+#define ADD_SQL_PUT_SQLITE   "INSERT OR REPLACE INTO %s (authid,addiction,craving) VALUES ('%s',%d,%d)"
+#define ADD_SQL_PUT_MYSQL    "REPLACE INTO %s (authid,addiction,craving) VALUES ('%s',%d,%d)"
 
 new const ROCK_CLASS[] = "arp_h9_crystal"
 new const MDL_CRYSTAL[] = "models/h9/crystal.mdl"
 new const MDL_SPICE[] = "models/h9/spice.mdl"
 new const MDL_GIBS[] = "models/glassgibs.mdl"
 new const SND_SPICE[] = "player/heartbeat_noloop.wav"
+new const SND_CURE[] = "items/smallmedkit1.wav"
+// the growls of withdrawal (modelling\make-withdrawal-sounds.py)
+new const SND_WITHDRAW[][] = {"h9/spice/withdraw1.wav","h9/spice/withdraw2.wav","h9/spice/withdraw3.wav"}
 
 // the kinds: the word of the files, the item's name and its description (these names are the msscript BELONGING scripts' too; tools\check_crafting.mjs reads them here)
 new const g_KWord[KINDS][] = {"quartz","azurite","verdite","aurite","pyrope","voidstone","spice"}
@@ -87,10 +118,16 @@ new const g_Break[][] = {"debris/bustglass1.wav","debris/bustglass2.wav","debris
 new bool:g_CrackOk[sizeof g_Crack]
 new bool:g_BreakOk[sizeof g_Break]
 new bool:g_SpiceSnd
+new bool:g_CureSnd
+new bool:g_WithdrawOk[sizeof SND_WITHDRAW]
+new g_Withdraws                         // how many of them are there
 new g_Gibs
 
 new p_On,p_Keep,p_Light
-new p_SpiceFine,p_SpiceTime,p_SpiceHealth,p_SpiceResist,p_SpiceDamage
+new p_SpiceFine,p_SpiceTime,p_SpiceHealth,p_SpiceResist,p_SpiceDamage,p_SpiceHaze
+new p_Addict,p_AddDose,p_AddMin,p_CraveTime,p_Afk,p_WdHealth,p_WdHunger,p_FitMin,p_FitMax,p_GrowlMin,p_GrowlMax,p_GrowlVol,p_CurePrice,p_CureGot
+new p_Hunger                            // ARP_HungerMod's arp_hunger_enabled, 0 when it does not run
+new g_MsgRage,g_MsgFade,g_MsgShake
 
 new g_Map[64]
 new bool:g_HasCrystal,bool:g_HasSpice         // the models are on the server and precached
@@ -130,11 +167,34 @@ new Float:g_PTold[MAX_PLAYERS + 1]     // he was told that only the laser cuts c
 new Float:g_SpiceUntil[MAX_PLAYERS + 1]
 new Float:g_SpiceBase[MAX_PLAYERS + 1] // his most health before the dose
 new g_FwdOn,g_FwdOff
+new bool:g_KnowsRage[MAX_PLAYERS + 1]  // his game reads H9Rage (_h9rage 1)
+
+// the addiction
+new g_Addict[MAX_PLAYERS + 1]          // 0 to 100
+new g_Crave[MAX_PLAYERS + 1]           // seconds of play since his last dose, while addicted
+new bool:g_Withdraw[MAX_PLAYERS + 1]
+new Float:g_Cut[MAX_PLAYERS + 1]       // what withdrawal took off his most health; 0.0: nothing
+new g_Told[MAX_PLAYERS + 1]
+new Float:g_FitAt[MAX_PLAYERS + 1]
+new Float:g_GrowlAt[MAX_PLAYERS + 1]
+new Float:g_HungerOwed[MAX_PLAYERS + 1] // the part of a point of hunger withdrawal has added and not yet given
+new Float:g_Active[MAX_PLAYERS + 1]    // when he last moved, turned or pressed a key
+new Float:g_Look[MAX_PLAYERS + 1][3]
+// ... kept in the database, as ARP_HungerMod keeps thirst
+new g_AddKey[MAX_PLAYERS + 1][36]
+new g_AddKnown[MAX_PLAYERS + 1]        // 0: his row has not been read; 1: asked for; 2: read (or he has none), or the central character's data gave it
+new g_AddSeq[MAX_PLAYERS + 1]
+new bool:g_AddCentral[MAX_PLAYERS + 1] // his central character's data holds it, and the table is not written for him
+new g_AddTable[64]
+new g_AddMade
+new Float:g_AddFailUntil
 
 public plugin_precache()
 {
 	get_mapname(g_Map,charsmax(g_Map))
 	h9vgui_precache()
+	// registered whatever the cvars say, so that every game learns the message at connect
+	g_MsgRage = engfunc(EngFunc_RegUserMsg,"H9Rage",4)
 
 	kinds_read()
 	if(!h9_cfg_num("arp_h9_mining",0))
@@ -169,6 +229,13 @@ public plugin_precache()
 			g_Gibs = precache_model(MDL_GIBS)
 	}
 	g_SpiceSnd = mn_sound(SND_SPICE)
+	g_CureSnd = mn_sound(SND_CURE)
+	if(h9_cfg_num("arp_h9_spice_addiction",0))
+		for(new i;i < sizeof SND_WITHDRAW;i++)
+			if((g_WithdrawOk[i] = mn_sound(SND_WITHDRAW[i])))
+				g_Withdraws++
+			else
+				log_amx("[ARP] mining: sound/%s is missing: withdrawal is not heard",SND_WITHDRAW[i])
 }
 
 bool:mn_sound(const sample[])
@@ -200,24 +267,61 @@ public plugin_init()
 	p_SpiceHealth = register_cvar("arp_h9_spice_health","5")
 	p_SpiceResist = register_cvar("arp_h9_spice_resist","5")
 	p_SpiceDamage = register_cvar("arp_h9_spice_damage","2")
+	// the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again
+	p_SpiceHaze = register_cvar("arp_h9_spice_haze","70")
+	// 1: Spice is addictive (the addiction, below; its sounds need a map change). 0: no addiction, no withdrawal, no cure
+	p_Addict = register_cvar("arp_h9_spice_addiction","0")
+	// addiction (0 to 100) a dose adds; from addict_min on a craving builds
+	p_AddDose = register_cvar("arp_h9_spice_addict_dose","10")
+	p_AddMin = register_cvar("arp_h9_spice_addict_min","20")
+	// seconds of play without a dose before withdrawal, at addiction 100; at a lower addiction as much longer (50: twice)
+	p_CraveTime = register_cvar("arp_h9_spice_crave_time","1800")
+	// seconds without moving, turning or a key after which a player is away, and no craving builds
+	p_Afk = register_cvar("arp_h9_spice_afk","120")
+	// withdrawal: percent less most health; hunger grows at this percent of its rate
+	p_WdHealth = register_cvar("arp_h9_spice_withdraw_health","10")
+	p_WdHunger = register_cvar("arp_h9_spice_withdraw_hunger","150")
+	// withdrawal: seconds between two fits (a red flicker and a jolt of the screen), and between two growls, at random between the least and the most
+	p_FitMin = register_cvar("arp_h9_spice_fit_min","45")
+	p_FitMax = register_cvar("arp_h9_spice_fit_max","120")
+	p_GrowlMin = register_cvar("arp_h9_spice_growl_min","30")
+	p_GrowlMax = register_cvar("arp_h9_spice_growl_max","90")
+	// how loud a growl is, percent
+	p_GrowlVol = register_cvar("arp_h9_spice_growl_volume","80")
+	// what a doctor (an NPC's or the adventure's field doctor) takes to cure the addiction
+	p_CurePrice = register_cvar("arp_h9_spice_cure_price","25000")
+	// the answer of arp_h9_spice_cure, for msscript: nothing to set
+	p_CureGot = register_cvar("arp_h9_spice_cure_got","0",FCVAR_SPONLY)
 
 	RegisterHam(Ham_TakeDamage,"info_target","RockHurt")
 	RegisterHam(Ham_TakeDamage,"player","PlayerHurt")
 	RegisterHam(Ham_Killed,"player","PlayerKilled",1)
+	RegisterHam(Ham_Spawn,"player","PlayerSpawn",1)
 
 	register_concmd("arp_h9_mining_list","CmdList",ADMIN_KICK,"- the crystals of this map: kind, place, work, regrowing")
 	register_concmd("arp_h9_mining_regrow","CmdRegrow",ADMIN_KICK,"- every broken crystal of this map grows back now, and all work is undone")
 	register_concmd("arp_h9_mining_add","CmdAdd",ADMIN_KICK,"<kind> - puts a crystal where you look until the map changes (quartz ... voidstone, spice)")
 	register_srvcmd("arp_h9_mining_reload","CmdReload",_,"- reads configs\arp\crystals.ini again (the kinds; the places need a map change)")
+	register_concmd("arp_h9_spice_addict","CmdAddict",ADMIN_KICK,"<player> [addiction] [craving seconds] - says or sets a player's addiction to Spice")
+	register_srvcmd("arp_h9_spice_cure","CmdCure",_,"<entindex> [ask] - msscript's field doctor: cures a player's addiction to Spice for arp_h9_spice_cure_price (ask: his addiction); the answer is arp_h9_spice_cure_got")
+
+	g_MsgFade = get_user_msgid("ScreenFade")
+	g_MsgShake = get_user_msgid("ScreenShake")
 
 	g_FwdOn = CreateMultiForward("ARP_H9_SpiceOn",ET_IGNORE,FP_CELL,FP_CELL)
 	g_FwdOff = CreateMultiForward("ARP_H9_SpiceOff",ET_IGNORE,FP_CELL,FP_CELL)
 
 	set_task(TICK,"Tick",_,_,_,"b")
+	set_task(1.0,"AddictTick",_,_,_,"b")
 }
 
 public ARP_Init()
+{
 	ARP_RegisterPlugin("H9 Mining","1.0","HAVOC 9","Crystals, the Mining Laser and Spice")
+	ARP_RegisterEvent("HUD_Render","EventHudRender")
+	ARP_RegisterEvent("Player_Ready","EventPlayerReady")
+	ARP_RegisterEvent("Player_Save","EventPlayerSave")
+}
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -235,16 +339,59 @@ public ARP_RegisterItems()
 	g_KItem[4] = ARP_RegisterItem("Pyrope Crystal","_Crystal","A red crystal from the asteroid's heart. Black Markets buy it.",0)
 	g_KItem[5] = ARP_RegisterItem("Voidstone Crystal","_Crystal","The rarest crystal, violet and cold. Black Markets buy it.",0)
 	g_KItem[SPICE] = ARP_RegisterItem("Spice","_Spice","An illegal drug from the asteroid's depths. Use it to take a dose.",1)
+	// the cure of the addiction, made at a Medical Bench, and its rare part, which the asteroid's great beasts carry (msscript's abyss_ichor)
+	ARP_RegisterItem("Clarity Serum","_Clarity","A rare serum that cures an addiction to Spice and its withdrawal. Made at a Medical Bench.",1)
+	ARP_RegisterItem("Abyss Ichor","_Ichor","Black ichor from the veins of the asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it.",0)
 }
 
 public plugin_cfg()
+{
 	places_read()
+	p_Hunger = get_cvar_pointer("arp_hunger_enabled")
+}
+
+public client_putinserver(id)
+{
+	g_KnowsRage[id] = knows_rage(id)
+	g_Addict[id] = g_Crave[id] = g_Told[id] = 0
+	g_Withdraw[id] = false
+	g_Cut[id] = g_HungerOwed[id] = 0.0
+	g_Active[id] = get_gametime()
+	g_AddKey[id][0] = 0
+	g_AddKnown[id] = 0
+	g_AddCentral[id] = false
+	g_AddSeq[id]++
+}
+
+public client_infochanged(id)
+	if(is_user_connected(id))
+		g_KnowsRage[id] = knows_rage(id)
+
+bool:knows_rage(id)
+{
+	if(is_user_bot(id))
+		return false
+	new v[4]
+	get_user_info(id,"_h9rage",v,charsmax(v))
+	return str_to_num(v) >= 1
+}
 
 public client_disconnected(id)
 {
 	g_PRock[id] = 0
 	if(g_SpiceUntil[id] > 0.0)
 		spice_end(id,true)
+	remove_task(id + TASK_RECUT)
+}
+
+// a menu chosen, a chat line or the inventory window: he is at his keys
+public client_command(id)
+{
+	new cmd[12]
+	read_argv(0,cmd,charsmax(cmd))
+	if(equal(cmd,"menuselect") || equal(cmd,"say") || equal(cmd,"say_team") || equal(cmd,"h9inv"))
+		g_Active[id] = get_gametime()
+	return PLUGIN_CONTINUE
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- crystals.ini: the kinds
@@ -867,10 +1014,12 @@ public _Spice(id,item)
 	if(!is_user_alive(id))
 		return
 
+	// first the addiction, which ends a withdrawal and gives back the most health it took, so that the dose counts from that
+	addict_dose(id)
 	spice_on(id)
 }
 
-// a dose starts, or starts again: the screen's gold haze, his health, the time
+// a dose starts, or starts again: the screen's red rage haze, his health, the time
 spice_on(id)
 {
 	new Float:now = get_gametime(),bool:renewed = g_SpiceUntil[id] > now
@@ -891,10 +1040,10 @@ spice_on(id)
 
 	if(g_SpiceSnd)
 		emit_sound(id,CHAN_ITEM,SND_SPICE,0.6,ATTN_STATIC,0,PITCH_NORM)
-	haze(id,200,150,40,110)
+	// the haze builds in (or holds longer, when he was on it); a game without H9Rage gets a ScreenFade that stays, sent again now and then in case another fade took its place
+	rage(id,RAGE_DOSE,haze_alpha(),floatround((g_SpiceUntil[id] - now) * 10.0),renewed ? 0.0 : 3.5)
 	remove_task(id + TASK_PULSE)
-	for(new Float:t = 2.0;t <= 8.0;t += 2.0)
-		set_task(t,"SpicePulse",id + TASK_PULSE)
+	set_task(10.0,"SpicePulse",id + TASK_PULSE,_,_,"b")
 	remove_task(id + TASK_SPICE)
 	set_task(g_SpiceUntil[id] - now,"SpiceEnd",id + TASK_SPICE)
 
@@ -907,8 +1056,8 @@ spice_on(id)
 public SpicePulse(task)
 {
 	new id = task - TASK_PULSE
-	if(is_user_alive(id) && g_SpiceUntil[id] > 0.0)
-		haze(id,200,150,40,70)
+	if(is_user_alive(id) && g_SpiceUntil[id] > 0.0 && !g_KnowsRage[id])
+		rage(id,RAGE_DOSE,haze_alpha(),0,0.0)
 }
 
 public SpiceEnd(task)
@@ -928,7 +1077,7 @@ spice_off(id)
 		set_pev(id,pev_max_health,g_SpiceBase[id])
 		if(hp > g_SpiceBase[id])
 			set_pev(id,pev_health,floatmax(g_SpiceBase[id],1.0))
-		haze(id,90,60,20,60)
+		rage(id,RAGE_END,haze_alpha(),40,4.0)
 		ARP_ClientPrint(id,"The Spice wears off.")
 	}
 	spice_end(id,false)
@@ -945,22 +1094,59 @@ spice_end(id,bool:dead)
 	ExecuteForward(g_FwdOff,ret,id,dead ? 1 : 0)
 }
 
-haze(id,r,g,b,alpha)
+haze_alpha()
+	return clamp(get_pcvar_num(p_SpiceHaze),0,160)
+
+// The red rage over his screen. A game that reads H9Rage (reTS cl_dll\h9_rage.cpp) is sent the op, the alpha and the tenths of a second (DOSE: the dose's time left,
+// END: the fade, FIT: the flicker), and builds the haze in, holds it with a throb and fades it out by itself. Any other game gets a ScreenFade: DOSE fades in over
+// `seconds` and stays (FADE_STAYOUT), END fades out over `seconds`, FIT is a flash of `seconds`, CLEAR takes it away at once.
+rage(id,op,alpha,tenths,Float:seconds)
 {
 	if(!is_user_connected(id) || is_user_bot(id))
 		return
 
-	static msg
-	if(!msg)
-		msg = get_user_msgid("ScreenFade")
-	message_begin(MSG_ONE_UNRELIABLE,msg,_,id)
-	write_short(1<<12)
-	write_short(1<<10)
-	write_short(0x0000)
-	write_byte(r)
-	write_byte(g)
-	write_byte(b)
-	write_byte(alpha)
+	if(g_KnowsRage[id] && g_MsgRage)
+	{
+		message_begin(MSG_ONE,g_MsgRage,_,id)
+		write_byte(op)
+		write_byte(clamp(alpha,0,255))
+		write_short(clamp(tenths,0,32767))
+		message_end()
+		return
+	}
+	if(!g_MsgFade)
+		return
+
+	new flags = FADE_IN,hold
+	if(op == RAGE_DOSE)
+		flags = FADE_OUT | FADE_STAYOUT
+	else if(op == RAGE_FIT)
+		hold = 1<<10
+	else if(op == RAGE_CLEAR)
+	{
+		alpha = 0
+		seconds = 0.1
+	}
+	message_begin(op == RAGE_FIT ? MSG_ONE_UNRELIABLE : MSG_ONE,g_MsgFade,_,id)
+	write_short(clamp(floatround(seconds * 4096.0),0,65535))
+	write_short(hold)
+	write_short(flags)
+	write_byte(RAGE_R)
+	write_byte(RAGE_G)
+	write_byte(RAGE_B)
+	write_byte(clamp(alpha,0,255))
+	message_end()
+}
+
+// a jolt of the screen: amplitude in units, seconds, frequency
+shake(id,Float:amplitude,Float:seconds,Float:frequency)
+{
+	if(!g_MsgShake || !is_user_connected(id) || is_user_bot(id))
+		return
+	message_begin(MSG_ONE_UNRELIABLE,g_MsgShake,_,id)
+	write_short(clamp(floatround(amplitude * 4096.0),0,65535))
+	write_short(clamp(floatround(seconds * 4096.0),0,65535))
+	write_short(clamp(floatround(frequency * 256.0),0,65535))
 	message_end()
 }
 
@@ -987,8 +1173,27 @@ public PlayerKilled(id,killer,gib)
 	{
 		set_pev(id,pev_max_health,g_SpiceBase[id])
 		spice_end(id,true)
+		rage(id,RAGE_CLEAR,0,0,0.0)
 	}
 	g_PRock[id] = 0
+	// the body is gone, and what withdrawal took of its health with it; the next body is cut again (PlayerSpawn)
+	g_Cut[id] = 0.0
+}
+
+public PlayerSpawn(id)
+{
+	if(is_user_alive(id) && g_Withdraw[id])
+	{
+		remove_task(id + TASK_RECUT)
+		set_task(0.5,"WithdrawRecut",id + TASK_RECUT)
+	}
+}
+
+public WithdrawRecut(task)
+{
+	new id = task - TASK_RECUT
+	if(g_Withdraw[id])
+		withdraw_cut(id)
 }
 
 public Float:_SpiceUntil(plugin,params)
@@ -1008,6 +1213,566 @@ public H9Spice_Left(id)
 
 	return max(floatround(g_SpiceUntil[id] - get_gametime(),floatround_ceil),0)
 }
+
+public _SpiceAddiction(plugin,params)
+	return H9Spice_Addiction(get_param(1))
+
+// ---------------------------------------------------------------------------------------------------------------------- the addiction
+//
+// arp_h9_spice_addiction 1. Each dose adds arp_h9_spice_addict_dose to the character's addiction, 0 to 100, which nothing but a cure takes away. From
+// arp_h9_spice_addict_min on he is addicted: every second he plays (alive, in the game, not spectating, and not away: he moved, turned or pressed a key within
+// arp_h9_spice_afk seconds) and is not on Spice adds a second to his craving, and a dose sets it back to 0. When the craving reaches its threshold,
+// arp_h9_spice_crave_time at addiction 100 and as much longer as the addiction is lower (50: twice), WITHDRAWAL begins: his most health is
+// arp_h9_spice_withdraw_health percent lower, his hunger grows at arp_h9_spice_withdraw_hunger percent of ARP_HungerMod's rate (where hunger grows: not on an adventure
+// map), a fit now and then (a red flicker and a jolt of the screen, every arp_h9_spice_fit_min to _max seconds) and a growl now and then that the players near him hear
+// (every arp_h9_spice_growl_min to _max seconds, at arp_h9_spice_growl_volume). It lasts until a dose, a cure or a death of the craving; a death does not end it.
+// The Needs panel has a row "Spice" with the addiction (once there is any), and "Craving Spice" from three quarters of the threshold, "Spice withdrawal" in it.
+//
+// THE CURE takes the addiction, the craving and the withdrawal away: a doctor NPC (ARP_NPCs, the row "Cure addiction"), msscript's field doctor (the server command
+// arp_h9_spice_cure), both for arp_h9_spice_cure_price from the wallet, or the item Clarity Serum.
+//
+// KEPT with the character: the table arp_h9_spice (authid, addiction, craving) under the key ARP keeps his rows under, read when he has loaded (Player_Ready) and
+// written when ARP saves him (Player_Save), as ARP_HungerMod keeps thirst (a map whose users table is not arp_users has one named after it). A central character's are
+// in its data instead, the key "addiction" ("<addiction> <craving>"), which ARP_H9Central reads and writes with H9Central_AddictLoad and H9Central_AddictGet; the table
+// is not written for him then.
+
+bool:addict_on()
+	return get_pcvar_num(p_Addict) && get_pcvar_num(p_On) ? true : false
+
+bool:addicted(id)
+	return g_Addict[id] >= max(get_pcvar_num(p_AddMin),1)
+
+// seconds of craving to withdrawal, at his addiction
+crave_limit(id)
+	return floatround(float(max(get_pcvar_num(p_CraveTime),60)) * 100.0 / float(clamp(g_Addict[id],1,100)))
+
+// a dose: more addiction, no craving, no withdrawal
+addict_dose(id)
+{
+	if(!addict_on() || g_AddKnown[id] == 1)
+		return
+
+	new bool:was = addicted(id)
+	g_Addict[id] = clamp(g_Addict[id] + max(get_pcvar_num(p_AddDose),0),0,100)
+	g_Crave[id] = 0
+	g_Told[id] &= ~TOLD_CRAVE
+	if(g_Withdraw[id])
+	{
+		withdraw_end(id)
+		ARP_ClientPrint(id,"The Spice quiets the withdrawal, for now.")
+	}
+	else if(!was && addicted(id))
+		ARP_ClientPrint(id,"The Spice has its hooks in you: you are addicted. Without a dose now and then you will crave it.")
+}
+
+public AddictTick()
+{
+	if(!addict_on())
+		return
+
+	new Float:now = get_gametime(),Float:afk = float(max(get_pcvar_num(p_Afk),10))
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_connected(id) || is_user_bot(id))
+			continue
+		look(id,now)
+		if(!is_user_alive(id) || pev(id,pev_iuser1) || !ARP_PlayerReady(id) || g_AddKnown[id] == 1)
+			continue
+
+		// a dose holds the craving back
+		if(g_SpiceUntil[id] > 0.0)
+		{
+			g_Crave[id] = 0
+			continue
+		}
+		if(!addicted(id))
+		{
+			if(g_Withdraw[id])
+				withdraw_end(id)
+			continue
+		}
+		new limit = crave_limit(id)
+		if(now - g_Active[id] <= afk && g_Crave[id] < limit * 4)
+			g_Crave[id]++
+
+		if(g_Withdraw[id])
+			withdraw_fx(id,now)
+		else if(g_Crave[id] >= limit)
+			withdraw_start(id,now)
+		else if(!(g_Told[id] & TOLD_CRAVE) && g_Crave[id] * 4 >= limit * 3)
+		{
+			g_Told[id] |= TOLD_CRAVE
+			ARP_ClientPrint(id,"You crave Spice. Without a dose withdrawal comes soon.")
+		}
+	}
+}
+
+// whether he is at his keys: a key held, or his view turned since the last look
+look(id,Float:now)
+{
+	new Float:v[3],keys = (pev(id,pev_button) | pev(id,pev_oldbuttons)) & (IN_ATTACK|IN_ATTACK2|IN_JUMP|IN_DUCK|IN_FORWARD|IN_BACK|IN_USE|IN_MOVELEFT|IN_MOVERIGHT|IN_RELOAD)
+	pev(id,pev_v_angle,v)
+	if(keys || floatabs(v[0] - g_Look[id][0]) > 0.5 || floatabs(v[1] - g_Look[id][1]) > 0.5)
+		g_Active[id] = now
+	g_Look[id] = v
+}
+
+withdraw_start(id,Float:now)
+{
+	g_Withdraw[id] = true
+	g_HungerOwed[id] = 0.0
+	withdraw_cut(id)
+	fit(id)
+	g_FitAt[id] = now + between(p_FitMin,p_FitMax)
+	g_GrowlAt[id] = now + random_float(3.0,10.0)
+	ARP_ClientPrint(id,"Spice withdrawal: less health, more hunger, and fits of rage, until a dose, a doctor's cure or a Clarity Serum.")
+}
+
+withdraw_end(id)
+{
+	if(!g_Withdraw[id])
+		return
+
+	g_Withdraw[id] = false
+	g_HungerOwed[id] = 0.0
+	remove_task(id + TASK_RECUT)
+	withdraw_uncut(id)
+}
+
+// seconds between the cvars' least and most
+Float:between(pmin,pmax)
+{
+	new lo = max(get_pcvar_num(pmin),5),hi = max(get_pcvar_num(pmax),5)
+	return random_float(float(min(lo,hi)),float(max(lo,hi)))
+}
+
+// his most health is lower, and his health no more than it
+withdraw_cut(id)
+{
+	if(!is_user_alive(id) || g_Cut[id] > 0.0)
+		return
+
+	new Float:most,Float:hp
+	pev(id,pev_max_health,most)
+	if(most <= 0.0)
+		most = 100.0
+	new Float:cut = most * float(clamp(get_pcvar_num(p_WdHealth),0,90)) / 100.0
+	if(cut <= 0.0)
+		return
+
+	g_Cut[id] = cut
+	set_pev(id,pev_max_health,most - cut)
+	pev(id,pev_health,hp)
+	if(hp > most - cut)
+		set_pev(id,pev_health,floatmax(most - cut,1.0))
+}
+
+// ... and as it was (his health is not raised)
+withdraw_uncut(id)
+{
+	if(g_Cut[id] > 0.0 && is_user_alive(id))
+	{
+		new Float:most
+		pev(id,pev_max_health,most)
+		set_pev(id,pev_max_health,most + g_Cut[id])
+	}
+	g_Cut[id] = 0.0
+}
+
+withdraw_fx(id,Float:now)
+{
+	if(now >= g_FitAt[id])
+	{
+		fit(id)
+		g_FitAt[id] = now + between(p_FitMin,p_FitMax)
+	}
+	if(now >= g_GrowlAt[id])
+	{
+		growl(id)
+		g_GrowlAt[id] = now + between(p_GrowlMin,p_GrowlMax)
+	}
+
+	// the hunger: ARP_HungerMod adds a point every 90 seconds on the average (every 15 seconds one time in six); withdrawal adds the rest of its rate
+	if(p_Hunger && get_pcvar_num(p_Hunger) && hunger_here())
+	{
+		g_HungerOwed[id] += float(max(get_pcvar_num(p_WdHunger) - 100,0)) / 100.0 / 90.0
+		if(g_HungerOwed[id] >= 1.0)
+		{
+			new n = floatround(g_HungerOwed[id],floatround_floor)
+			g_HungerOwed[id] -= float(n)
+			ARP_SetUserHunger(id,min(ARP_GetUserHunger(id) + n,100))
+		}
+	}
+}
+
+// hunger grows on roleplay maps only (ARP_HungerMod's HungerHere)
+bool:hunger_here()
+	return !cvar_exists("arp_h9_adventure_on") || !get_cvar_num("arp_h9_adventure_on")
+
+// a fit: a red flicker, and the screen jolts
+fit(id)
+{
+	rage(id,RAGE_FIT,min(haze_alpha() * 3 / 2,160),12,1.0)
+	shake(id,6.0,1.4,140.0)
+}
+
+// a growl, from him, for whoever is near
+growl(id)
+{
+	if(!g_Withdraws)
+		return
+
+	new k = random_num(0,g_Withdraws - 1)
+	for(new i;i < sizeof SND_WITHDRAW;i++)
+	{
+		if(!g_WithdrawOk[i])
+			continue
+		if(k-- == 0)
+		{
+			emit_sound(id,CHAN_VOICE,SND_WITHDRAW[i],float(clamp(get_pcvar_num(p_GrowlVol),0,100)) / 100.0,ATTN_NORM,0,random_num(92,106))
+			return
+		}
+	}
+}
+
+// the addiction, the craving and the withdrawal go
+addict_cure(id)
+{
+	withdraw_end(id)
+	g_Addict[id] = g_Crave[id] = g_Told[id] = 0
+	if(g_CureSnd && is_user_alive(id))
+		emit_sound(id,CHAN_ITEM,SND_CURE,0.8,ATTN_NORM,0,PITCH_NORM)
+}
+
+// the Clarity Serum: it cures, or is kept when there is nothing to cure
+public _Clarity(id,item)
+{
+	if(!addict_on() || g_AddKnown[id] == 1 || (g_Addict[id] <= 0 && g_Crave[id] <= 0))
+	{
+		ARP_SetUserItemNum(id,item,ARP_GetUserItemNum(id,item) + 1)
+		ARP_ClientPrint(id,"Clarity Serum cures an addiction to Spice. You have none, so you keep it.")
+		return
+	}
+
+	addict_cure(id)
+	ARP_ClientPrint(id,"The Clarity Serum burns the Spice out of your blood: the addiction and its withdrawal are gone.")
+}
+
+public _Ichor(id,item)
+	ARP_ClientPrint(id,"Abyss Ichor: very rare, from the asteroid's great beasts. A Medical Bench makes Clarity Serum of it, the cure of an addiction to Spice.")
+
+// callfunc (ARP_NPCs, the doctors) and the native ARP_H9SpiceAddiction: his addiction, 0 to 100; -1 when there is no addiction on this server
+public H9Spice_Addiction(id)
+{
+	if(!addict_on())
+		return -1
+	if(id < 1 || id > MAX_PLAYERS || g_AddKnown[id] == 1)
+		return 0
+
+	return g_Addict[id] > 0 ? g_Addict[id] : (g_Crave[id] > 0 ? 1 : 0)
+}
+
+// callfunc (ARP_NPCs, the doctors) and arp_h9_spice_cure (msscript's field doctor): a doctor's cure, paid from his wallet when pay is 1. 1: cured; 0: there was
+// nothing to cure; -1: he cannot pay (the chat says so); -2: there is no addiction on this server
+public H9Spice_Cure(id,pay)
+{
+	if(!addict_on() || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return -2
+	if(g_AddKnown[id] == 1 || (g_Addict[id] <= 0 && g_Crave[id] <= 0))
+	{
+		ARP_ClientPrint(id,"You are not addicted to anything.")
+		return 0
+	}
+	new price = max(get_pcvar_num(p_CurePrice),0)
+	if(pay && price > 0)
+	{
+		new cash = ARP_GetUserWallet(id)
+		if(cash < price)
+		{
+			ARP_ClientPrint(id,"The cure of an addiction costs $%d. You have $%d.",price,max(cash,0))
+			return -1
+		}
+		ARP_SetUserWallet(id,cash - price)
+	}
+
+	addict_cure(id)
+	ARP_ClientPrint(id,"The doctor flushes the Spice out of your blood: the addiction and its withdrawal are gone.")
+	return 1
+}
+
+// The second HUD: a row "Spice" with the addiction in the Needs panel, once there is any; under it "Spice withdrawal", or "Craving Spice" from three quarters of the way
+public EventHudRender(Name[],Data[],Len)
+{
+	new id = Data[0]
+	if(Data[1] != HUD_SEC || !addict_on() || !is_user_alive(id) || !ARP_PlayerReady(id) || g_AddKnown[id] == 1 || g_Addict[id] <= 0)
+		return
+
+	ARP_AddNeedItem(id,"Spice",g_Addict[id])
+	if(g_Withdraw[id])
+		ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_STATUS,"Spice withdrawal")
+	else if(addicted(id) && g_Crave[id] * 4 >= crave_limit(id) * 3)
+		ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_STATUS,"Craving Spice")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the addiction kept
+
+// the key of his character, the one ARP keeps his rows under; none for a bot and an authid ARP keeps no character under (as ARP_HungerMod's thirst_key)
+add_key(id,key[],len)
+{
+	key[0] = 0
+	if(!is_user_connected(id) || is_user_bot(id))
+		return
+
+	new authid[36]
+	get_user_authid(id,authid,charsmax(authid))
+	ARP_GetUserKey(id,key,len)
+	if(equal(key,authid) && (containi(key,"PENDING") != -1 || containi(key,"LAN") != -1 || equali(key,"STEAM_0:0") || containi(key,"UNKNOWN") != -1))
+		key[0] = 0
+}
+
+add_db_fail(const what[],const why[])
+{
+	if(get_gametime() >= g_AddFailUntil)
+		log_amx("[ARP] mining: the database failed (%s: %s): Spice addiction is not read or stored for now",what,why)
+	g_AddFailUntil = get_gametime() + ADD_BACKOFF
+}
+
+// the table, made once: arp_h9_spice, and for a map whose users table is not arp_users that table's name after it
+bool:add_db_table()
+{
+	if(g_AddMade)
+		return true
+
+	new users[64]
+	ARP_GetTable(USERS,users,charsmax(users))
+	copy(g_AddTable,charsmax(g_AddTable),"arp_h9_spice")
+	if(!equali(users,"arp_users"))
+	{
+		new n = strlen(g_AddTable)
+		g_AddTable[n++] = '_'
+		for(new i;users[i] && n < charsmax(g_AddTable);i++)
+		{
+			new c = users[i]
+			if((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')
+				g_AddTable[n++] = c
+		}
+		g_AddTable[n] = 0
+	}
+
+	new err,msg[128],Handle:db = SQL_Connect(ARP_SqlHandle(),err,msg,charsmax(msg))
+	if(db == Empty_Handle || err)
+	{
+		add_db_fail("connect",msg)
+		return false
+	}
+	new query[300]
+	formatex(query,charsmax(query),ARP_SqlMode() == MYSQL ? ADD_SQL_TABLE_MYSQL : ADD_SQL_TABLE_SQLITE,g_AddTable)
+	new Handle:st = SQL_PrepareQuery(db,"%s",query),bool:ok = SQL_Execute(st) ? true : false
+	if(!ok)
+		SQL_QueryError(st,msg,charsmax(msg))
+	SQL_FreeHandle(st)
+	SQL_FreeHandle(db)
+	if(!ok)
+	{
+		add_db_fail("create",msg)
+		return false
+	}
+	g_AddMade = 1
+	return true
+}
+
+bool:add_db_ready()
+{
+	if(!addict_on() || get_gametime() < g_AddFailUntil || ARP_SqlHandle() == Empty_Handle)
+		return false
+	return add_db_table()
+}
+
+// his row is asked for; the answer is AddDbRead
+add_ask(id)
+{
+	if(!g_AddKey[id][0] || g_AddCentral[id] || !add_db_ready())
+		return
+
+	new key[72],query[200],data[3]
+	copy(key,charsmax(key),g_AddKey[id])
+	ARP_SqlEscape(key,charsmax(key))
+	formatex(query,charsmax(query),ADD_SQL_READ,g_AddTable,key)
+	data[0] = id
+	data[1] = get_user_userid(id)
+	data[2] = g_AddSeq[id]
+	g_AddKnown[id] = 1
+	ARP_CleverQuery(ARP_SqlHandle(),"AddDbRead",query,data,3)
+}
+
+public AddDbRead(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	new id = data[0]
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || get_user_userid(id) != data[1] || g_AddSeq[id] != data[2] || g_AddKnown[id] != 1)
+		return PLUGIN_CONTINUE
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		g_AddKnown[id] = 0
+		add_db_fail("read",error)
+		return PLUGIN_CONTINUE
+	}
+	if(SQL_NumResults(query) > 0)
+	{
+		g_Addict[id] = clamp(SQL_ReadResult(query,0),0,100)
+		g_Crave[id] = max(SQL_ReadResult(query,1),0)
+	}
+	g_AddKnown[id] = 2
+	return PLUGIN_CONTINUE
+}
+
+add_save(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || g_AddKnown[id] != 2 || g_AddCentral[id] || !g_AddKey[id][0] || !add_db_ready())
+		return
+
+	new key[72],query[220]
+	copy(key,charsmax(key),g_AddKey[id])
+	ARP_SqlEscape(key,charsmax(key))
+	formatex(query,charsmax(query),ARP_SqlMode() == MYSQL ? ADD_SQL_PUT_MYSQL : ADD_SQL_PUT_SQLITE,g_AddTable,key,g_Addict[id],g_Crave[id])
+	ARP_CleverQuery(ARP_SqlHandle(),"AddDbDone",query)
+}
+
+public AddDbDone(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused query,data,size,queuetime
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+		add_db_fail("write",error)
+	return PLUGIN_CONTINUE
+}
+
+public EventPlayerReady(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(id < 1 || id > MAX_PLAYERS || g_AddKnown[id] || g_AddCentral[id] || !addict_on())
+		return PLUGIN_CONTINUE
+
+	add_key(id,g_AddKey[id],charsmax(g_AddKey[]))
+	add_ask(id)
+	return PLUGIN_CONTINUE
+}
+
+public EventPlayerSave(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	add_save(Data[0])
+	return PLUGIN_CONTINUE
+}
+
+// ARP_H9Central (callfunc): a central character is in play, and its data's "addiction" is this ("<addiction> <craving>", "" for none)
+public H9Central_AddictLoad(id,const text[])
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	withdraw_end(id)
+	g_AddCentral[id] = true
+	g_AddKnown[id] = 2
+	g_AddSeq[id]++
+	g_Told[id] = 0
+	new a[8],c[12]
+	parse(text,a,charsmax(a),c,charsmax(c))
+	g_Addict[id] = clamp(str_to_num(a),0,100)
+	g_Crave[id] = max(str_to_num(c),0)
+	return 0
+}
+
+// ... and what to save: 1 and the text, 0 for none (the key is taken out), -1 when this server has no addiction (the key is left as it is)
+public H9Central_AddictGet(id,text[],len)
+{
+	text[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || !addict_on() || !g_AddCentral[id])
+		return -1
+	if(g_Addict[id] <= 0 && g_Crave[id] <= 0)
+		return 0
+
+	formatex(text,len,"%d %d",g_Addict[id],g_Crave[id])
+	return 1
+}
+
+// ... the central character is no longer in play: the player goes on with his local one, whose row is read
+public H9Central_AddictDrop(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	withdraw_end(id)
+	g_AddCentral[id] = false
+	g_Addict[id] = g_Crave[id] = g_Told[id] = 0
+	g_AddKnown[id] = 0
+	g_AddSeq[id]++
+	if(addict_on() && is_user_connected(id) && ARP_PlayerReady(id))
+	{
+		add_key(id,g_AddKey[id],charsmax(g_AddKey[]))
+		add_ask(id)
+	}
+	return 0
+}
+
+// arp_h9_spice_addict <player> [addiction] [craving]: says, or sets, his addiction
+public CmdAddict(id,level,cid)
+{
+	if(!cmd_access(id,level,cid,2))
+		return PLUGIN_HANDLED
+
+	new arg[32]
+	read_argv(1,arg,charsmax(arg))
+	new who = cmd_target(id,arg,CMDTARGET_ALLOW_SELF)
+	if(!who)
+		return PLUGIN_HANDLED
+
+	if(read_argc() > 2)
+	{
+		read_argv(2,arg,charsmax(arg))
+		g_Addict[who] = clamp(str_to_num(arg),0,100)
+		if(read_argc() > 3)
+		{
+			read_argv(3,arg,charsmax(arg))
+			g_Crave[who] = max(str_to_num(arg),0)
+		}
+		if(g_AddKnown[who] == 1)
+			g_AddKnown[who] = 2
+		if(!addicted(who) || g_Crave[who] < crave_limit(who))
+			withdraw_end(who)
+		g_Told[who] = 0
+	}
+	new name[32]
+	get_user_name(who,name,charsmax(name))
+	console_print(id,"%s: arp_h9_spice_addiction %d; addiction %d (addicted from %d), craving %d of %d s, %s, %s, %s, row %s",name,get_pcvar_num(p_Addict),g_Addict[who],
+		max(get_pcvar_num(p_AddMin),1),g_Crave[who],crave_limit(who),g_Withdraw[who] ? "in withdrawal" : "no withdrawal",g_SpiceUntil[who] > 0.0 ? "on Spice" : "not on Spice",
+		get_gametime() - g_Active[who] <= float(max(get_pcvar_num(p_Afk),10)) ? "playing" : "away",g_AddCentral[who] ? "central" : g_AddKnown[who] == 2 ? "read" : g_AddKnown[who] == 1 ? "asked" : "none")
+	return PLUGIN_HANDLED
+}
+
+// arp_h9_spice_cure <entindex> [ask] (msscript's field doctor): the cure, paid from the wallet; with ask, his addiction (H9Spice_Addiction). The answer is
+// arp_h9_spice_cure_got: 1 cured, 0 nothing to cure, -1 he cannot pay, -2 no addiction on this server, -3 no such player; with ask 0 to 100, or -2
+public CmdCure()
+{
+	new arg[8],got
+	read_argv(1,arg,charsmax(arg))
+	new id = str_to_num(arg)
+	read_argv(2,arg,charsmax(arg))
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		got = -3
+	else if(equali(arg,"ask"))
+		got = H9Spice_Addiction(id) < 0 ? -2 : H9Spice_Addiction(id)
+	else
+		got = H9Spice_Cure(id,1)
+	set_pcvar_num(p_CureGot,got)
+	return PLUGIN_HANDLED
+}
+
 
 // ---------------------------------------------------------------------------------------------------------------------- admins
 
