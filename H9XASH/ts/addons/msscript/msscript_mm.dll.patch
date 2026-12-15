@@ -17,7 +17,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2538496 bytes (the build of 2026-12-14, item 55)
+Size          : 2543104 bytes (the build of 2026-12-15, item 58)
 SHA256        : 78B2753330D456D7EC7843D9D5CF5690C482F1ABAA69E427B0F3D7724B912C4D
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
@@ -561,3 +561,16 @@ History
     Tests: lang 72 as Classic, elements 40, hitmath 233, all passing. Not seen in a game.
 
     msscript_mm.dll MD5 : ae1826506c7af786740e60aeb5c8cf6a
+
+58. What the strike's monsters carry, and the boss chest's items (2026-12-15; docs\MSSCRIPT.txt, docs\MSSCRIPT_MONSTERS.txt)
+
+    plugin\strike.cpp: a map's info_ms_monster, info_ms_spawn, info_ms_boss and wave spots take "carry": items its monsters carry
+    into their bodies, "item [count|least-most] [chance%]" separated by commas (each monster rolls its own; a script that is not
+    there is left out with a console line). info_ms_strike_chest takes "items" (the same list, rolled for each player's share and
+    given into the inventory as the share is taken; a share stays untaken while the inventory is full) and "rolls" (0 to 8, the
+    treasure rolls, default as before). plugin\carry_calc.h (new): the list's reading and its rolls, host-free, with 9 checks in
+    the selftest. adv_space_asteroid uses it for its crystals (items\crystal_*.script) and Spice (items\spice.script), ARP
+    belongings. Tests: lang 72 as Classic, elements 40, hitmath 242, shielding 29, persist 48, all passing; the harness ran the
+    crystal mutants' death (their shatter). Not seen in a game.
+
+    msscript_mm.dll MD5 : a3d447bd75efe6c403abb26ff0f80d76

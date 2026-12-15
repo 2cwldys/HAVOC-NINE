@@ -1,0 +1,74 @@
+// HAVOC 9: a Crystal mutant bursts into shards as it dies (monsters/mutant_variant_crystal): a flash in the crystal's colour, a ring
+// of glints that rolls outward, shards of glass in that colour thrown about, and the sound of breaking glass. Ours.
+//params: <center_point> <color>
+#scope client
+{
+	const SHARD_MODEL glassgibs.mdl //Half-Life's, in H9's own valve folder
+	const GLINT_SPRITE glow04.spr
+	const SOUND_SHATTER1 debris/bustglass1.wav
+	const SOUND_SHATTER2 debris/bustglass2.wav
+	const SHARDS 10
+	const GLINTS 12
+	precache SHARD_MODEL
+	precache SOUND_SHATTER1
+	precache SOUND_SHATTER2
+}
+
+{ [client] client_activate //<center_point> <color>
+	setvard FX_CENTER PARAM1
+	setvard FX_COLOR PARAM2
+	cleffect light new FX_CENTER 260 FX_COLOR 1.2
+	setvard CYCLE_ANGLE 0
+	calleventloop GLINTS make_glint
+	setvard CYCLE_ANGLE 0
+	calleventloop SHARDS make_shard
+	if ( $rand(1,2) == 1 ) sound.play3d SOUND_SHATTER1 10 FX_CENTER
+	else sound.play3d SOUND_SHATTER2 10 FX_CENTER
+	callevent 3.0 remove_me
+}
+
+{ [client] remove_me
+	removescript
+}
+
+{ [client] make_glint
+	local L_POS FX_CENTER
+	vectoradd L_POS $relpos($vec(0,CYCLE_ANGLE,0),$vec(0,12,0))
+	cleffect tempent sprite GLINT_SPRITE L_POS setup_glint
+	add CYCLE_ANGLE 30
+}
+
+{ [client] setup_glint
+	cleffect tempent set_current_prop death_delay 0.9
+	cleffect tempent set_current_prop rendercolor FX_COLOR
+	cleffect tempent set_current_prop renderamt 220
+	cleffect tempent set_current_prop rendermode add
+	cleffect tempent set_current_prop scale 0.35
+	cleffect tempent set_current_prop gravity 0
+	local L_VEL $relvel($vec(0,CYCLE_ANGLE,0),$vec(0,320,40))
+	cleffect tempent set_current_prop velocity L_VEL
+	cleffect tempent set_current_prop collide none
+	cleffect tempent set_current_prop fadeout lifetime
+}
+
+{ [client] make_shard
+	cleffect tempent model SHARD_MODEL FX_CENTER setup_shard
+	add CYCLE_ANGLE 36
+}
+
+{ [client] setup_shard
+	cleffect tempent set_current_prop death_delay $randf(1.6,2.4)
+	cleffect tempent set_current_prop body $rand(0,7)
+	cleffect tempent set_current_prop renderfx glow
+	cleffect tempent set_current_prop rendercolor FX_COLOR
+	cleffect tempent set_current_prop renderamt 4
+	cleffect tempent set_current_prop gravity 0.6
+	local L_YAW CYCLE_ANGLE
+	add L_YAW $rand(-15,15)
+	local L_VEL $relvel($vec(0,L_YAW,0),$vec(0,$rand(140,280),$rand(160,300)))
+	cleffect tempent set_current_prop velocity L_VEL
+	local L_ANG $vec($rand(0,359),$rand(0,359),$rand(0,359))
+	cleffect tempent set_current_prop angles L_ANG
+	cleffect tempent set_current_prop collide world
+	cleffect tempent set_current_prop fadeout lifetime
+}

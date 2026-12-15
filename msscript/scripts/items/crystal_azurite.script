@@ -1,0 +1,11 @@
+// HAVOC 9 adventure: a Azurite Crystal (blue), mined on adv_space_asteroid. Apollo RP's item of that name (ARP_H9Mining): BELONGING puts it
+// into the character's belongings when it is taken, so it is there on every map. Crystal mutants, bosses and strike chests give it
+// (docs\MSSCRIPT_MONSTERS.txt). Read by msscript, not run
+{
+   const BELONGING "Azurite Crystal"
+}
+{ game_spawn
+   name a|Azurite Crystal
+   desc A deep blue crystal from the asteroid. The Black Market buys it.
+   groupable 50
+}

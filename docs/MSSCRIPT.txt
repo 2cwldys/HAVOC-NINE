@@ -290,6 +290,8 @@ kind:
       a monster's body            giveitem NAME in the monster's npc_spawn
       some kills                  src\plugin\pickups.cpp, as FuelDrop does it
       an adventure chest          scripts\chests\h9_testchest.script, addstoreitem
+      a map's monsters and chests the key carry of info_ms_spawn, info_ms_wave, info_ms_monster and info_ms_boss, and the key items of
+                                  info_ms_strike_chest (section 7): crystal_pyrope 1-2 30%
 
 A gun copies scripts\items\gun_ak47.script; its comments explain each line. A new TS weapon needs docs\ADDING_A_WEAPON.txt first.
 
@@ -300,10 +302,14 @@ A gun copies scripts\items\gun_ak47.script; its comments explain each line. A ne
                           in waves), info_ms_boss, info_ms_objective, info_ms_hold, info_ms_cache, info_ms_doctor (a field doctor who
                           installs implants: src\plugin\doctor.cpp, or a sidecar maps\<map>_doctors.txt). Every key is explained at the top of
                           src\plugin\strike.cpp. The key "monster" is the script: monsters/shock_crawler
+    What they carry       the key carry (info_ms_spawn, info_ms_wave, info_ms_monster, info_ms_boss): items found in each monster's body,
+                          "item [count|least-most] [chance%]" separated by commas: crystal_verdite 1 20%, spice 1-2 35%. An end chest
+                          (info_ms_strike_chest) has the key items in the same words, rolled for each player as it appears and given to him
+                          besides his rolls of gear, and the key rolls: how many rolls of gear (2; 0 none). Adventure maps only
     By themselves         mutants on roleplay maps and in the other modes (MSSCRIPT_MONSTERS.txt, 3)
     Bosses                info_ms_boss's monster: monsters/boss_mech (adv_mars's), monsters/boss_cyclopus, monsters/boss_insanecancer, monsters/boss_tubequeen
-                          (the last three are meant for the arenas of adv_space_asteroid's mine, one to a level; not placed yet. That map is a
-                          vacuum map and BSP2, for H9's engine only: docs\ARP_SPACE_ADVENTURE_PLAN.txt)
+                          (the last three are adv_space_asteroid's, one to a level of its mine, with more health by the key health. That map is
+                          a vacuum map and BSP2, for H9's engine only: export-map\adv_space_asteroid\README.txt)
     By an admin           msscript_monster_place shock crawler      on the spot you look at
     For a test            msscript_spawn monsters/shock_crawler     in front of you
 

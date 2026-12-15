@@ -1,0 +1,18 @@
+// HAVOC 9: the CRYSTAL BRUTE MUTANT: the Brute Mutant (brute_mutant: lightning round its body, a leap that throws you, a breath of blinding gas) grown through with
+// the asteroid's crystal: tougher than the Toxic Brute, glowing in its crystal's colour, bursting into shards as it dies, its body often holding that crystal
+// (monsters/mutant_variant_crystal). For adv_space_asteroid's mine.
+#scope server
+{
+	const H9V_NAME "a|Crystal Brute Mutant"
+	const H9V_HP 1900
+	const H9V_EXP 640
+	const H9V_SKIN 0
+}
+
+#include monsters/brute_mutant
+#include monsters/mutant_variant_crystal
+
+// its worth: the Brute's own is NPC_BASE_EXP, which comes before NPC_GIVE_EXP
+{
+	setvard NPC_BASE_EXP H9V_EXP
+}

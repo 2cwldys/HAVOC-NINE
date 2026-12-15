@@ -32,10 +32,17 @@
 //       health      the boss's health, over its script's (default 0: the script's own)
 //       final       1 (default): its death completes the strike; 0: a mini-boss, the bar and its chests only
 //       music       its fight's track (below, The music)
+//       carry       what lies in its body when it dies, as a wave's monster's (below)
 //   info_ms_strike_chest: where the end chest appears when its boss dies. Each player in the strike at that moment has
 //   ST_CHEST_ROLLS rolls in it, rolled better than a kill's old drop (s_ChestWeights), taken with USE.
 //       boss        the boss's targetname (default: any boss)
 //       angles      the way it faces
+//       rolls       the rolls of gear in it for each player (default ST_CHEST_ROLLS; 0: none, its items only)
+//       items       what each player takes from it besides the rolls, rolled for each player as it appears: a list as carry's
+//                   (crystal_voidstone 1-2, crystal_pyrope 2 50%); Apollo RP's items (BELONGING) go into the player's own
+//   carry (info_ms_wave, info_ms_spawn, info_ms_monster, info_ms_boss): what each of its monsters carries, found in its body
+//   when it dies (as a script's giveitem): items separated by commas, each "item [count|least-most] [chance%]", rolled for
+//   each monster as it comes (carry_calc.h): crystal_verdite 1 30%, spice 1-2 35%. Adventure maps only.
 //
 // Encounters in the manner of the co-op maps (design/coop-maps-study.md). Every one of them, and the arenas, bosses and
 // checkpoints, can be fired by name: by a game entity that targets it (reTS links the classes to CMSSignal, whose Use
@@ -133,6 +140,8 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the strike's words in the event log
+#include "carry_calc.h" // the carry and items keys
+extern void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count); // npcscript.cpp: giveitem (chests.cpp's Carry)
 bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 extern gamedll_funcs_t *gpGamedllFuncs;
@@ -294,6 +303,8 @@ struct wavespot_t
 	float Delay, Spread;
 	Vector Origin, Angles;
 	bool Done; // spawned in this run of its wave
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static wavespot_t s_Spots[ST_WAVESPOTS];
 static int s_nSpots;
@@ -312,6 +323,8 @@ struct boss_t
 	void *pMonster;
 	float MaxSeen; // the most health seen: the bar's whole
 	float EmptySince;
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static boss_t s_Bosses[ST_BOSSES];
 static int s_nBosses;
@@ -320,7 +333,8 @@ struct share_t
 {
 	char Id[64];
 	bool Taken;
-	int Left; // rolls still in it for them (ST_CHEST_ROLLS at first)
+	int Left; // rolls still in it for them (the chest's Rolls at first)
+	int ItemLeft[MSCARRY_MAX]; // of each of the chest's items, what is still in it for them (rolled as it appears)
 };
 struct chest_t
 {
@@ -330,6 +344,9 @@ struct chest_t
 	void *pPrivate;
 	share_t Shares[MAXPLAYERS];
 	int nShares;
+	int Rolls; // the rolls of gear for each player
+	mscarry_t Items[MSCARRY_MAX]; // and the items
+	int nItems;
 };
 static chest_t s_Chests[ST_CHESTS];
 static int s_nChests;
@@ -357,6 +374,8 @@ struct spawn_t // info_ms_spawn
 	int TotalNow, MaxNow, BurstNow; // this run's, through the difficulty
 	bool Stopped;					// its until came
 	bool UntilFired;				// its until's name was fired (a name no msscript entity has)
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static spawn_t s_Spawns[ST_SPAWNS];
 static int s_nSpawns;
@@ -372,6 +391,8 @@ struct placed_t // info_ms_monster
 	int State;		// ST_IDLE not there yet, ST_RUNNING there, ST_CLEARED dead
 	edict_t *pEdict;
 	void *pMonster;
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static placed_t s_Placed[ST_MONSTERS];
 static int s_nPlaced;
@@ -725,6 +746,35 @@ static void StartClock()
 }
 
 //
+// What monsters carry and chests hold besides their rolls (carry_calc.h)
+//
+// A carry or items key's list; an item that has no script is left out with a console line
+static int CarryList(const char *pszText, mscarry_t *pOut, const char *pszClass, const Vector &Origin)
+{
+	mscarry_t All[MSCARRY_MAX];
+	int n = MSCarry_Parse(pszText, All, MSCARRY_MAX), Kept = 0;
+	for (int i = 0; i < n; i++)
+		if (MSItem_Kind(All[i].Item))
+			pOut[Kept++] = All[i];
+		else
+			ALERT(at_console, "msscript: a %s at %.0f %.0f %.0f names %s, which is no item script; left out\n", pszClass, Origin.x, Origin.y, Origin.z, All[i].Item);
+	return Kept;
+}
+// A monster that came: what it carries goes into its body (chests.cpp's Carry, as a script's giveitem)
+static void GiveCarry(CMSMonster *pMonster, const mscarry_t *pList, int n)
+{
+	for (int i = 0; pMonster && g_pfnMSGiveItem && i < n; i++)
+	{
+		int Count = MSCarry_Count(pList[i], RANDOM_FLOAT(0, 100), RANDOM_FLOAT(0, 1));
+		if (Count > 0)
+		{
+			g_pfnMSGiveItem(pMonster, pList[i].Item, Count);
+			ALERT(at_aiconsole, "msscript: %s carries %d %s\n", pMonster->DisplayName(), Count, pList[i].Item);
+		}
+	}
+}
+
+//
 // Reading the map
 //
 // A brush entity's box: its model's bounds (the BSP's models lump, the 15th; 64 bytes a model, mins and maxs first)
@@ -770,7 +820,8 @@ static void ReadMap(const char *pszMap)
 		p++;
 		char Class[64] = "", Name[ST_NAME] = "", Monster[64] = "", Title[ST_NAME] = "", Message[128] = "";
 		char Until[ST_NAME] = "", Done[128] = "", HealthText[64] = "", Uses[16] = "", WhenText[16] = "", Wake[16] = "";
-		char MusicKey[ST_MUSIC_SIZE] = "";
+		char MusicKey[ST_MUSIC_SIZE] = "", CarryText[256] = "", ItemsText[256] = "";
+		int Rolls = ST_CHEST_ROLLS;
 		int MaxLive = -1, Total = -1, Need = 1, Step = 0, Hidden = 1, Ammo = 1;
 		float Interval = ST_SPAWN_INTERVAL, Seconds = ST_HOLD_SECONDS;
 		char Doors[ST_LIST] = "", Exits[ST_LIST] = "", Target[ST_NAME] = "", ArenaName[ST_NAME] = "", BossName[ST_NAME] = "";
@@ -870,6 +921,12 @@ static void ReadMap(const char *pszMap)
 				Copy(Uses, Value, sizeof(Uses));
 			else if (!stricmp(Key, "music") || !stricmp(Key, "ms_music"))
 				Copy(MusicKey, Value, sizeof(MusicKey));
+			else if (!stricmp(Key, "carry"))
+				Copy(CarryText, Value, sizeof(CarryText));
+			else if (!stricmp(Key, "items"))
+				Copy(ItemsText, Value, sizeof(ItemsText));
+			else if (!stricmp(Key, "rolls"))
+				Rolls = max(0, min(8, atoi(Value)));
 		}
 		char Music[ST_MUSIC_SIZE] = "";
 		if (MusicKey[0])
@@ -938,6 +995,7 @@ static void ReadMap(const char *pszMap)
 			W.Spread = Spread;
 			W.Origin = Origin;
 			W.Angles = Vector(0, Angles.y, 0);
+			W.nCarry = CarryList(CarryText, W.Carry, Class, Origin);
 		}
 		else if (!stricmp(Class, "info_ms_boss") && s_nBosses < ST_BOSSES)
 		{
@@ -963,6 +1021,7 @@ static void ReadMap(const char *pszMap)
 			B.Health = Health;
 			B.Final = Final;
 			B.When = ParseWhen(WhenText, ST_WHEN_ENTER) == ST_WHEN_FIRED ? ST_WHEN_FIRED : ST_WHEN_ENTER;
+			B.nCarry = CarryList(CarryText, B.Carry, Class, Origin);
 		}
 		else if (!stricmp(Class, "info_ms_spawn") && s_nSpawns < ST_SPAWNS)
 		{
@@ -990,6 +1049,7 @@ static void ReadMap(const char *pszMap)
 			S.Spread = Spread;
 			S.Interval = Interval;
 			S.Hidden = Hidden != 0;
+			S.nCarry = CarryList(CarryText, S.Carry, Class, Origin);
 			if (S.When == ST_WHEN_FIRED && !S.Name[0])
 				ALERT(at_console, "msscript: info_ms_spawn at %.0f %.0f %.0f waits for a fire but has no targetname: only the console can start it\n", Origin.x, Origin.y, Origin.z);
 		}
@@ -1009,6 +1069,7 @@ static void ReadMap(const char *pszMap)
 			M.Angles = Vector(0, Angles.y, 0);
 			M.Zone = Near;
 			M.WakeFired = !stricmp(Wake, "fired");
+			M.nCarry = CarryList(CarryText, M.Carry, Class, Origin);
 			M.When = ParseWhen(WhenText, M.WakeFired ? ST_WHEN_FIRED : ST_WHEN_ENTER);
 			if (M.When == ST_WHEN_SEEN && Radius <= 8)
 				M.Zone.Radius = ST_SEEN_RANGE;
@@ -1096,6 +1157,8 @@ static void ReadMap(const char *pszMap)
 			Copy(C.BossName, BossName, sizeof(C.BossName));
 			C.Origin = Origin;
 			C.Angles = Vector(0, Angles.y, 0);
+			C.Rolls = Rolls;
+			C.nItems = CarryList(ItemsText, C.Items, Class, Origin);
 		}
 	}
 	g_engfuncs.pfnFreeFile(pFile);
@@ -1411,6 +1474,7 @@ static void SpawnAt(int Arena, wavespot_t &W)
 		if (!pMonster)
 			continue;
 		Settle(pMonster); // MN
+		GiveCarry(pMonster, W.Carry, W.nCarry);
 		Made++;
 		for (int l = 0; l < ST_LIVE; l++)
 			if (!s_Live[l].pEdict)
@@ -1682,7 +1746,9 @@ static void ChestAppear(chest_t &C)
 		share_t &Sh = C.Shares[C.nShares++];
 		Copy(Sh.Id, Id.c_str(), sizeof(Sh.Id));
 		Sh.Taken = false;
-		Sh.Left = ST_CHEST_ROLLS;
+		Sh.Left = C.Rolls;
+		for (int i = 0; i < C.nItems; i++)
+			Sh.ItemLeft[i] = MSCarry_Count(C.Items[i], RANDOM_FLOAT(0, 100), RANDOM_FLOAT(0, 1));
 	}
 	ALERT(at_console, "msscript: the strike chest appears at %.0f %.0f %.0f with %d shares\n", C.Origin.x, C.Origin.y, C.Origin.z, C.nShares);
 }
@@ -1754,6 +1820,33 @@ static void ChestUse(chest_t &C, CBasePlayer *pPlayer)
 		}
 		MSPickups_AnnounceRolled(pPlayer, pKind, Roll);
 		ALERT(at_console, "msscript: %s takes a strike chest's %s (roll 0x%08x)\n", STRING(pPlayer->pev->netname), MSRoll_Name(pKind, Roll).c_str(), Roll);
+	}
+	for (int i = 0; i < C.nItems; i++) // its items besides the rolls (the key items)
+	{
+		int &Left = pShare->ItemLeft[i];
+		if (Left <= 0)
+			continue;
+		msitemkind_t *pKind = const_cast<msitemkind_t *>(MSItem_Kind(C.Items[i].Item));
+		// Apollo RP's item where Apollo RP is not: nothing to take (as a store leaves it out, stores.cpp)
+		bool Nowhere = !pKind || (pKind->Belonging.len() && (!g_pfnMSGiveBelonging || g_pfnMSGiveBelonging(NULL, "", 0) < 0));
+		int Got = Nowhere ? 0 : MSInv_Give(pPlayer, C.Items[i].Item, Left);
+		if (Nowhere)
+			Got = Left;
+		else if (Got > 0)
+		{
+			char Text[96];
+			_snprintf(Text, sizeof(Text) - 1, "You take %d %s", Got, pKind->Name.c_str());
+			Text[sizeof(Text) - 1] = 0;
+			MSEventLog_Notice(pEdict, MSLOG_GOOD, Text);
+			ALERT(at_console, "msscript: %s takes %d %s from a strike chest\n", STRING(pPlayer->pev->netname), Got, C.Items[i].Item);
+		}
+		Left -= max(0, Got);
+		if (Left > 0)
+		{
+			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "Your inventory is full. Make room and come back");
+			MSHost_CharacterSave(pPlayer);
+			return;
+		}
 	}
 	pShare->Taken = true;
 	MSHost_CharacterSave(pPlayer);
@@ -1850,6 +1943,7 @@ static void BossStart(int b)
 			B.State = ST_CLEARED;
 			return;
 		}
+		GiveCarry(pMonster, B.Carry, B.nCarry);
 		if (B.Health > 0)
 		{
 			pMonster->pev->health = B.Health;
@@ -2114,6 +2208,7 @@ static int SpawnOne(int s)
 		if (!pMonster)
 			return -1;
 		Settle(pMonster); // MN
+		GiveCarry(pMonster, S.Carry, S.nCarry);
 		bool Kept = false;
 		for (int l = 0; l < ST_LIVE && !Kept; l++)
 			if (!s_Live[l].pEdict)
@@ -2204,6 +2299,7 @@ static void PlacedCome(int m, const char *pszWhy)
 		M.State = ST_CLEARED;
 		return;
 	}
+	GiveCarry(pMonster, M.Carry, M.nCarry);
 	M.pEdict = pMonster->edict();
 	M.pMonster = pMonster;
 	M.State = ST_RUNNING;

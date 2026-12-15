@@ -1,0 +1,11 @@
+// HAVOC 9 adventure: Spice, the illegal drug mined behind the Tube Queen on adv_space_asteroid. Apollo RP's item of that name
+// (ARP_H9Mining): BELONGING puts it into the character's belongings when it is taken, so it is there on every map. The asteroid's
+// bosses carry it (docs\MSSCRIPT_MONSTERS.txt). Read by msscript, not run
+{
+   const BELONGING "Spice"
+}
+{ game_spawn
+   name a|Spice
+   desc An illegal drug from the asteroid's depths. The Black Market pays very well for it, if the police do not find it first.
+   groupable 50
+}
