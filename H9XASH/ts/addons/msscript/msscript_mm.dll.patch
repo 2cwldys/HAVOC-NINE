@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2543104 bytes (the build of 2026-12-15, item 59)
-SHA256        : 78B2753330D456D7EC7843D9D5CF5690C482F1ABAA69E427B0F3D7724B912C4D
+Size          : 2544128 bytes (the build of 2026-12-15, item 60)
+SHA256        : 1ADA9F9588AD96176A58326F59610C1AF4EB436E1F0AFB65EE3B2BA73451C455
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -584,3 +584,15 @@ History
     chunk's kind, colour and spin read back). Not seen in a game.
 
     msscript_mm.dll MD5 : d3c0d7b5b6db9b16c785f632e9fd2196
+
+60. The field doctor cures an addiction to Spice; the asteroid's bosses carry Abyss Ichor (2026-12-15; docs\IMPLANTS.txt, docs\ARP_MINING.txt)
+
+    plugin\doctor.cpp: on a server with Apollo RP's addiction to Spice (ARP_H9Mining, arp_h9_spice_addiction 1) an addicted player who
+    ducks and presses use before a field doctor is cured for arp_h9_spice_cure_price (25000) from his wallet, in place of the implants;
+    the doctor's hint says so to an addicted player. The plugin is asked by its server command arp_h9_spice_cure <entindex> [ask] and
+    answers in arp_h9_spice_cure_got; the money is ARP's to take, so m_Gold is not touched here. Without the cvar (no Apollo RP, or
+    an older ARP_H9Mining) nothing changes. Scripts: items\abyss_ichor.script (new, the BELONGING of ARP's Abyss Ichor), and the
+    Cyclopus, the Insane Cancer and the Tube Queen carry one in 100 / BOSS_ICHOR_CHANCE (5) each. Tests: lang 72 as Classic, elements 40,
+    hitmath 242, shielding 29, persist 48, all passing; the harness ran the three bosses. Not seen in a game.
+
+    msscript_mm.dll MD5 : e73484a54683bd11dd1351275131834f

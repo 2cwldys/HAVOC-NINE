@@ -145,7 +145,8 @@ ADDICTION (arp_h9_spice_addiction, 1 in arp.cfg, 0 in the plugin):
               * a doctor NPC (an npcs.ini block of type "doctor", such as the Romagna Clinic Medical Officer, and the Cloning Officer of h9_tsrp_hive): the row
                 "Cure addiction - $25000" (arp_h9_spice_cure_price) in his menu, or in his first menu (Buy, Sell, Heal Me) when he also buys things, shown only to
                 a player who has an addiction. It is paid from the wallet;
-              * the adventure's field doctor (msscript; docs\IMPLANTS.txt): the same price, from the wallet;
+              * the adventure's field doctor (msscript's info_ms_doctor; docs\IMPLANTS.txt): duck and press use before him; the same price, from the
+                wallet (msscript asks this plugin with arp_h9_spice_cure). His hint says so to an addicted player;
               * the item Clarity Serum: using it cures, and one is used up. Without an addiction it says so and is kept.
   The serum   CLARITY SERUM is made at a Medical Bench (configs\arp\crafting_medical.ini; docs\ARP_CRAFTING.txt): Abyss Ichor, a Voidstone Crystal, two
               Verdite Crystals, two Antiseptic and a First Aid Kit; skill 6, 75 percent, $500, 30 seconds. A failed try loses all of it. ABYSS ICHOR comes

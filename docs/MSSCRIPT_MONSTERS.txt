@@ -111,6 +111,9 @@ ON adv_space_asteroid the map gives the bosses more health than their scripts (i
 Cyclopus 11,000, Insane Cancer 9,000, Tube Queen 14,000, each then 75 percent more for each other player near, as the script counts them. Each boss's
 body holds Spice (the Cyclopus and the Insane Cancer 1 or 2 in 35 of 100, the Tube Queen 4 to 6 and a Voidstone Crystal in half), and its chest
 gives every player in the fight crystals: Pyrope from each, Voidstone from the Tube Queen's (export-map\adv_space_asteroid\strike.mjs).
+On any map, each of the three bosses' scripts also gives its body an Abyss Ichor in 5 of 100 (BOSS_ICHOR_CHANCE; items\abyss_ichor.script, Apollo RP's
+item, the rare part of the Clarity Serum that cures an addiction to Spice: docs\ARP_MINING.txt, 6). A whole strike of the asteroid, three bosses, gives
+one about one time in seven.
 
 Numbers that stand in the middle of a script and so are not in the table: the Stealth Mutant's fire does 22, the Toxic one's spore 18.
 

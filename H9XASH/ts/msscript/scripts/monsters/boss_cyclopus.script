@@ -15,6 +15,7 @@
 //   first sees one. NPC_BOSS_PHASE for the strike's bar, the G_STRIKE_BOSS globals and ext_strike_boss_* as boss_mech's.
 {
 	const BOSS_NAME "the|Cyclopus"
+	const BOSS_ICHOR_CHANCE 5 //in 100: it carries an Abyss Ichor, the rare part of the Clarity Serum that cures Spice (items/abyss_ichor; docs\ARP_MINING.txt)
 	const MONSTER_MODEL msscript/monsters/cyclopus.mdl
 
 	setvar ANIM_IDLE briefcase_idle		// two blends: blending0 128, the middle one (npc_post_spawn)
@@ -147,6 +148,7 @@
 	setidleanim ANIM_IDLE
 	setmoveanim ANIM_WALK
 	gold $rand(150,250)
+	if ( $rand(1,100) <= BOSS_ICHOR_CHANCE ) giveitem abyss_ichor 1
 
 	setvard BOSS_NEXT_ACTION 0
 	setvard NEXT_SMASH 0
