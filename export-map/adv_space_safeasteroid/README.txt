@@ -3,7 +3,7 @@ ADV_SPACE_SAFEASTEROID -- Stonehaven Station, the safe asteroid: an adventure ma
 
 A hollowed asteroid mining base, all inside: a hangar with four landing bays under a roof that opens, Stonehaven Station
 (the adventure gate, the Dock Master, a medical bay, security, a canteen with a window on to space and the planet below,
-storage, barracks) and three rock galleries to mine. No monsters at all, MSR guards and patrols everywhere. A player
+storage, barracks) and three mines in the rock. No monsters at all, MSR guards and patrols everywhere. A player
 comes by the adventure gate or by ship. plan.mjs has every place and height (the floor is z 0).
 
   python textures.py; node wad.mjs     the signs and the forcefield, h9safeast.wad (needs Pillow)
@@ -25,15 +25,15 @@ THE LAYOUT (north is +y)
     pad with its number and hazard rim and an info_h9_dock (size 2400 1056 706, class up to L, gate bay_gate_N). Over each
     pad a shaft goes up through the rock to the sky (z 1664). In it, at z 1488, a forcefield, and under it the roof: four
     panels (func_door, the hive starport's way: 1244 high, 7 s) that slide into the side wall when a ship comes or goes.
-  - The station, north of it through the link (x -160..160): the concourse (pillars, the gallery signs) with the gate room
+  - The station, north of it through the link (x -160..160): the concourse (pillars, the mines' signs) with the gate room
     (west; the ring, 8 player starts) and the Dock Master's office (east); the medical bay (west) and security (east)
     beyond them; storage / loading (the room meant for a Mineral Trader, which there is not) and the barracks either side
     of the link; the canteen north, with a window (glass func_wall and mullions) on to the cleft.
   - The cleft, behind the canteen's window (x -1024..1024, y 512..2304): open to the sky, the planet below to the north,
     a deck, a lit tower and a gun deck. Seen, not walked (glass).
-  - Three galleries in the rock, off the station's passages: g1 west, the Quartz Caves (a pit with a catwalk); g2 east to
-    the north-east, the Azurite Seam (a pit with a catwalk); g3 north-west, the Deep Seam. Work lamps all along.
-  The towns (siege.ini) are three: hangar (y < -1952), core (the station) and mines (the galleries).
+  - Three mines in the rock, off the station's passages: mine 1 west, the Quartz Caves (a pit with a catwalk); mine 2 east to
+    the north-east, the Azurite Seam (a pit with a catwalk); mine 3 north-west, the Deep Seam. Work lamps all along.
+  The towns (siege.ini) are three: hangar (y < -1952), core (the station) and mines (the three mines).
 
 THE FORCEFIELD: the hive's starport has none; this one is new. A func_illusionary in each shaft above the roof's panels,
   additive (rendermode 5, renderamt 150) with an animated texture (+0sa_field..+3sa_field, a blue lattice and a moving
@@ -54,10 +54,10 @@ THE GUARDS: configs/arp/maps/adv_space_safeasteroid/guards.ini ("noauto" and 14 
 
 MINING (crystals.ini; the build writes it, do not change it by hand): the simple crystals and all seven ores, 140 nodes.
   50 crystals: quartz 30, azurite 20. 90 ores: coal 25, iron 20, copper 15, tin 12, silver 8, titanium 6, iridium 4.
-    g1 Quartz Caves: quartz 14, azurite 3; coal 8, iron 7, copper 2, tin 2
-    g2 Azurite Seam: quartz 8, azurite 11; coal 12, iron 8, copper 8, tin 6, silver 3, titanium 2, iridium 1
-    g3 Deep Seam:    quartz 8, azurite 6;  coal 5, iron 5, copper 5, tin 4, silver 5, titanium 4, iridium 3
-  Placed on the galleries' floors (55..200 in from the walls, 110 of headroom or more, slope 0.75 or less, off the ways),
+    Mine 1, the Quartz Caves: quartz 14, azurite 3; coal 8, iron 7, copper 2, tin 2
+    Mine 2, the Azurite Seam: quartz 8, azurite 11; coal 12, iron 8, copper 8, tin 6, silver 3, titanium 2, iridium 1
+    Mine 3, the Deep Seam:    quartz 8, azurite 6;  coal 5, iron 5, copper 5, tin 4, silver 5, titanium 4, iridium 3
+  Placed on the mines' floors (55..200 in from the walls, 110 of headroom or more, slope 0.75 or less, off the ways),
   the rarest first; 200 apart for crystals, 160 for ores. Nobody buys them here: no Mineral Trader, no Black Market, no
   scrap buyer. They are sold at the hive. The Dock Master (ports.ini, does = dock, fuel, suit, mining) sells the Mining
   Laser and its cells, and buys nothing mined.
@@ -72,4 +72,4 @@ THE SKY: its own, h9safe: stars, a band, a rose and teal nebula high in the sout
 CHECKS (2026-12-15): no leak; 10,683 planes of 131,072 (no patch needed); smak map-check --engine xash PASS; check-walls.mjs:
   22 fixtures, none wrong, 3 notes; smak map-reach --doors open: every floor reached from the gate room except the 16 roof
   panels (up in the shafts) and the cleft (behind glass), as meant. Table and counter tops are for jumping. A 32-wide gap
-  under g1's catwalk is noted.
+  under mine 1's catwalk is noted.

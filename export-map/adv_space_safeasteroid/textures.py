@@ -26,6 +26,12 @@ def text(img, at, words, size, colour):
 
 def sign(name, w, h, words, colour, size, under=None):
     """a lit sign as the dangerous asteroid's: the words glow on a dark plate in a steel frame"""
+    if not size:  # 0: the largest that fits on one line, 14 clear of each side (the mines' signs)
+        size = 40
+        while size > 10:
+            f = ImageFont.truetype(FONT, size); f.set_variation_by_name("Bold")
+            if f.getlength(words) <= w - 28: break
+            size -= 1
     img = Image.new("RGB", (w, h), tuple(int(c * 0.07) + 8 for c in colour))
     glow = Image.new("RGB", (w, h))
     text(glow, (w / 2, h / 2 - (h * 0.12 if under else 0)), words, size, colour)
@@ -47,9 +53,9 @@ sign("~sa_security", 256, 64, "MSR SECURITY", RED, 33)
 sign("~sa_medbay", 256, 64, "MED BAY", GREEN, 40)
 sign("~sa_canteen", 256, 64, "CANTEEN", AMBER, 40)
 sign("~sa_storage", 256, 64, "STORAGE", AMBER, 40, "LOADING AREA")
-sign("~sa_gallery1", 256, 64, "GALLERY 1", WHITE, 32, "THE QUARTZ CAVES")
-sign("~sa_gallery2", 256, 64, "GALLERY 2", BLUE, 32, "THE AZURITE SEAM")
-sign("~sa_gallery3", 256, 64, "GALLERY 3", AMBER, 32, "THE DEEP SEAM")
+sign("~sa_gallery1", 256, 64, "MINE 1 · The Quartz Caves", WHITE, 0)
+sign("~sa_gallery2", 256, 64, "MINE 2 · The Azurite Seam", BLUE, 0)
+sign("~sa_gallery3", 256, 64, "MINE 3 · The Deep Seam", AMBER, 0)
 
 
 def field(frame, frames=4):

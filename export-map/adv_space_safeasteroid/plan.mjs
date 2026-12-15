@@ -1,12 +1,12 @@
 // THE SAFE ASTEROID'S PLAN: every place, size and height, for build.mjs (the geometry) and whatever else wants to know where things are.
-// x east, y north, z up, in map units. Every floor a player walks is at z 0, give or take the galleries' rock.
+// x east, y north, z up, in map units. Every floor a player walks is at z 0, give or take the mines' rock.
 //
 //   the hangar (south)      a cavern cut square, 5,888 x 2,592, 1,216 high: four bays for the largest ship (2 x 2), a gate of four
 //                           panels in the roof over each (the dock's key gate, as the hive's) and over the gate a forcefield, then the sky
 //   Stonehaven Station        north of it: the link from the hangar to the concourse, and round the concourse the gate room, the med bay,
 //                           the Dock Master's office, the MSR security office, the canteen with its window on space; off the hangar the
 //                           storage and loading room and the MSR barracks
-//   the galleries           three mines in the rock round the station, each off it by a passage: 1 west (the Quartz Caves), 2 east (the
+//   the mines               three mines in the rock round the station, each off it by a passage: 1 west (the Quartz Caves), 2 east (the
 //                           Azurite Seam, round to the north-east), 3 north-west (the Deep Seam), with work lamps and catwalks over pits
 //   the view                a cleft north of the canteen open to space: the rock falls away, a tower and a gun deck stand on it, and the
 //                           planet is below in the sky (sky.mjs)
@@ -34,9 +34,9 @@ export const ROOMS = {
   canteen: [-576, -96, 0, 576, 496, 256],           // and its window on space (north)
   storage: [256, -1936, 0, 1216, -1648, 192],       // storage and loading, off the hangar
   barracks: [-1216, -1936, 0, -256, -1648, 192],    // the MSR's bunks, off the hangar
-  pass1: [-1520, -1088, 0, -592, -864, 176],        // to gallery 1 (west)
-  pass2: [592, -1088, 0, 1520, -864, 176],          // to gallery 2 (east)
-  pass3: [-1520, 176, 0, -592, 400, 176],           // from the canteen to gallery 3 (north-west)
+  pass1: [-1520, -1088, 0, -592, -864, 176],        // to mine 1 (west)
+  pass2: [592, -1088, 0, 1520, -864, 176],          // to mine 2 (east)
+  pass3: [-1520, 176, 0, -592, 400, 176],           // from the canteen to mine 3 (north-west)
 };
 /** The doorways: [box, the rooms it joins]. A box goes through both walls. */
 export const DOORS = [
@@ -51,7 +51,7 @@ export const DOORS = [
 /** The canteen's window: the hole through its north wall and the cleft's, and the glass in it. */
 export const WINDOW = { hole: [-448, 488, 40, 448, 536, 224], glass: [-448, 508, 40, 448, 516, 224] };
 
-// ---- the rock: one field of heights round the station (kit.mjs field), the galleries in it ---------------------------------------------
+// ---- the rock: one field of heights round the station (kit.mjs field), the mines in it ---------------------------------------------
 export const ROCK = { x0: -4096, y0: -1920, x1: 4096, y1: 2304, cell: 128, zlo: -320, zhi: 640 };
 /** The cleft north of the canteen, open to space: what the window looks out at. Its own floor falls from the station to the edge. */
 export const CLEFT = { rect: [-1024, 512, 1024, 2304], zlo: -960, top: 1088, cell: 128 };
@@ -74,11 +74,11 @@ const G3 = [
   { from: [-2650, 620], to: [-1900, 1450], r: 180, h: 250 }, { at: [-1700, 1760], r: 360, h: 330 },
 ];
 export const GALLERIES = [
-  { id: "g1", name: "Gallery 1, the Quartz Caves", parts: G1, sign: "~sa_gallery1", door: ROOMS.pass1, lamp: [255, 214, 160] },
-  { id: "g2", name: "Gallery 2, the Azurite Seam", parts: G2, sign: "~sa_gallery2", door: ROOMS.pass2, lamp: [200, 222, 255] },
-  { id: "g3", name: "Gallery 3, the Deep Seam", parts: G3, sign: "~sa_gallery3", door: ROOMS.pass3, lamp: [255, 190, 120] },
+  { id: "g1", name: "Mine 1, the Quartz Caves", parts: G1, sign: "~sa_gallery1", door: ROOMS.pass1, lamp: [255, 214, 160] },
+  { id: "g2", name: "Mine 2, the Azurite Seam", parts: G2, sign: "~sa_gallery2", door: ROOMS.pass2, lamp: [200, 222, 255] },
+  { id: "g3", name: "Mine 3, the Deep Seam", parts: G3, sign: "~sa_gallery3", door: ROOMS.pass3, lamp: [255, 190, 120] },
 ];
-/** The pits a catwalk crosses: in the first chamber of galleries 1 and 2, along x through the middle. Shallow: nobody is hurt in one, and
+/** The pits a catwalk crosses: in the first chamber of mines 1 and 2, along x through the middle. Shallow: nobody is hurt in one, and
  *  its sides are a walk out. */
 export const PITS = [{ at: [-2600, -1120], r: 330, deep: 128, half: 56 }, { at: [2650, -1080], r: 340, deep: 128, half: 56 }];
 const pit = (x, y) => {
@@ -102,7 +102,7 @@ function raw(x, y) {
 }
 const grid = { x0: ROCK.x0, y0: ROCK.y0, cell: ROCK.cell, base: 0 };
 export const floor = meshed((x, y) => raw(x, y).f, grid), ceiling = meshed((x, y) => raw(x, y).g, grid);
-/** What the rock is at a point: its floor, its ceiling, how far inside the galleries, and which gallery (the part it is deepest in). */
+/** What the rock is at a point: its floor, its ceiling, how far inside the mines, and which mine (the part it is deepest in). */
 export function look(x, y) {
   let best = -1e9, id = null;
   for (const p of all) {
@@ -136,5 +136,5 @@ export const DOCK_MASTER = { origin: [1155, -1360, 36], angle: 180 };
 export const TOWNS = [
   { key: "hangar", name: "Stonehaven Hangar", has: (x, y) => y < -1952 },
   { key: "core", name: "Stonehaven Station", has: (x, y) => y >= -1952 && x >= STATION[0] && x <= STATION[2] && y <= STATION[3] },
-  { key: "mines", name: "Stonehaven Galleries", has: () => true },
+  { key: "mines", name: "Stonehaven Mines", has: () => true },
 ];

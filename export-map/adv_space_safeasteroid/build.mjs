@@ -257,7 +257,7 @@ const R = P.ROOMS;
     for (let y = by0 + 40; y < by1 - 120; y += 52) prop(B([bx0, y, 0, bx0 + 40, y + 48, 112], { east: t("metal_rusty5eee"), sides: DARK, top: DARK, bottom: "NULL" }));
     for (const x of [bx0 + 200, bx1 - 200]) ceilingLamp(x, (by0 + by1) / 2, bh, 64, 24, 180);
   }
-  // the passages to the galleries: a steel frame at the rock, a lamp, the rock's breath
+  // the passages to the mines: a steel frame at the rock, a lamp, the rock's breath
   for (const [name, g] of [["pass1", P.GALLERIES[0]], ["pass2", P.GALLERIES[1]], ["pass3", P.GALLERIES[2]]]) {
     const Pq = roomAt(name, WORK), [px0, py0, , px1, py1, ph] = Pq, west = px0 < 0, fx = west ? px0 : px1 - 32;
     prop(B([fx, py0, 0, fx + 32, py0 + 16, ph], HAZARD), B([fx, py1 - 16, 0, fx + 32, py1, ph], HAZARD), B([fx, py0, ph - 16, fx + 32, py1, ph], HAZARD));
@@ -266,7 +266,7 @@ const R = P.ROOMS;
   }
 }
 
-// ======================================== THE ROCK AND THE GALLERIES ==================================================================
+// ======================================== THE ROCK AND THE MINES     ==================================================================
 {
   const Rk = P.ROCK, box6 = [Rk.x0, Rk.y0, Rk.zlo, Rk.x1, Rk.y1, Rk.zhi];
   const cleftOwned = [P.CLEFT.rect[0] - 16, P.CLEFT.rect[1], P.CLEFT.zlo - 16, P.CLEFT.rect[2] + 16, P.CLEFT.rect[3] + 16, P.CLEFT.top + 16];
@@ -420,7 +420,7 @@ const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: 16000, 
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, S.writeMap(map));
 writeFileSync(join(OUT, "crystals.ini"), placesIni());
-const roamFile = `tsrp_roamspots_${NAME}.cfg`, roamText = [`// ${roamFile} -- where ARP_H9Guards' patrols and tsrp_roambots' citizens come and walk.`, `// Written by ${MADE} from its plan (the hangar's floor off the pads, the station's rooms, the galleries' floor): do not edit.`,
+const roamFile = `tsrp_roamspots_${NAME}.cfg`, roamText = [`// ${roamFile} -- where ARP_H9Guards' patrols and tsrp_roambots' citizens come and walk.`, `// Written by ${MADE} from its plan (the hangar's floor off the pads, the station's rooms, the mines' floor): do not edit.`,
   "// roamspot <district> <x> <y> <z>   (a standing player's origin; the district is <town>_<n>, the town siege.ini's)", ...ROAM.map((s) => `roamspot ${s.district} ${s.at.join(" ")}`), ""].join("\r\n");
 writeFileSync(join(OUT, roamFile), roamText);
 // into the game's configs, both copies (H9XASH, apollo-rp/base), where the folders are

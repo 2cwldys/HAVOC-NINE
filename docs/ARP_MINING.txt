@@ -293,7 +293,7 @@ went in, so they are two recipes (crafting_smelter.ini; docs\ARP_CRAFTING.txt).
               the surface 20, level 1 10, level 2 6, level 3 4. They have no light of their own in the map (it was compiled before them).
               Any map's crystals.ini may have "ore" lines (section 4).
               THE SAFE ASTEROID, adv_space_safeasteroid (Stonehaven Station; export-map\adv_space_safeasteroid\README.txt): an indoor mining base with
-              air everywhere, no monsters and MSR guards, reached by the adventure's gate and by ship. Its three rock galleries hold the simple crystals
+              air everywhere, no monsters and MSR guards, reached by the adventure's gate and by ship. Its three mines in the rock hold the simple crystals
               and all the ores, 140 nodes (its build.mjs writes its crystals.ini): Quartz 30, Azurite 20; Coal 25, iron 20, copper 15, tin 12, silver 8,
               titanium 6, iridium 4. The rarer crystals and Spice stay on adv_space_asteroid. Nobody there buys crystals or ore (no Mineral Trader, no
               Black Market): they are sold at the hive. Its Dock Master sells the Mining Laser and its cells. It is not a mining map (mining_maps.ini).
