@@ -33,6 +33,15 @@
 #define HOME_HALF_WIDE 26.0
 #define HOME_HALF_DEEP 14.0
 #define HOME_HIGH 30.0
+// The container seen by whoever has a key (the owner, 2026-12-15): the adventure gate's violet field over it, animated, a purple glow on the box and
+// its light (arp_h9_homes_glow). Nobody else is sent any of it, so a stash does not show itself to thieves
+#define GLOW_SPR "sprites/h9_beam.spr"     // ARP_H9Beam's light, the gate's field (ARP_H9Gate)
+#define GLOW_FRAMES 12
+#define GLOW_UP 34.0                       // the field's middle over the container's underside
+#define GLOW_SCALE 0.35
+#define GLOW_NEAR 1400.0                   // its light is sent to a key holder this near
+#define GLOW_MAGIC 0x48394847              // pev iuser2 of a field
+#define GLOW_ENTS 4096
 
 enum { LID_SHUT = 0, LID_OPENS, LID_OPEN, LID_SHUTS }
 
@@ -67,6 +76,12 @@ new bool:g_Up
 new g_Map[64]
 new g_MapQ[132]
 new g_Menu[MAX_PLAYERS + 1]              // the home his menu is about, -1 for none
+new p_Glow
+new bool:g_GlowSpr                       // GLOW_SPR precached
+new g_Fx[HOME_MAX]                       // the field over a container
+new g_HomeOf[GLOW_ENTS]                  // entity number -> its home + 1, for containers and fields
+new bool:g_Sees[MAX_PLAYERS + 1][HOME_MAX] // he has a key to that home: he sees its glow
+new g_GlowFrame
 
 public plugin_natives()
 {
@@ -94,6 +109,11 @@ public plugin_precache()
 	g_Model = file_exists(HOME_MODEL,true) ? true : false
 	if(g_Model)
 		precache_model(HOME_MODEL)
+	if(file_exists(GLOW_SPR,true))
+	{
+		precache_model(GLOW_SPR)
+		g_GlowSpr = true
+	}
 	else
 		log_amx("[ARP] homes: %s is not there: no containers",HOME_MODEL)
 }
@@ -103,6 +123,8 @@ public plugin_init()
 	register_plugin("ARP - H9 Home Storage","1.0","HAVOC 9")
 	p_On = register_cvar("arp_h9_homes","0")
 	p_Slots = register_cvar("arp_h9_homes_slots","48")
+	// 1: a container glows violet, with the gate's field over it, for those who have a key to its property. 0: it looks as any box
+	p_Glow = register_cvar("arp_h9_homes_glow","1")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
 	st_order()
@@ -114,6 +136,10 @@ public plugin_init()
 	{
 		set_task(2.0,"Begin",0,"",0,"b")
 		set_task(0.5,"Tick",1,"",0,"b")
+		set_task(0.1,"GlowFrame",2,"",0,"b")
+		set_task(0.5,"GlowWho",3,"",0,"b")
+		register_forward(FM_AddToFullPack,"GlowPack",0)
+		register_forward(FM_AddToFullPack,"GlowPackPost",1)
 	}
 }
 
@@ -329,6 +355,7 @@ public Owners()
 			box_make(h)
 		else if(!auth[0] && g_Ent[h])
 		{
+			glow_free(h)
 			ARP_BoxFree(g_Ent[h])
 			g_Ent[h] = 0
 		}
@@ -356,6 +383,7 @@ box_make(h)
 	g_Ent[h] = ent
 	g_Solid[h] = false
 	lid(h,LID_SHUT)
+	glow_make(h)
 
 	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
 	{
@@ -363,6 +391,129 @@ box_make(h)
 		if(row[R_HOME] == h && row[R_CELL] < HOME_PARK)
 			ARP_BoxSet(ent,row[R_CELL],item_named(row[R_ITEM]),row[R_NUM])
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the glow, for key holders
+
+glow_make(h)
+{
+	if(g_Ent[h] > 0 && g_Ent[h] < GLOW_ENTS)
+		g_HomeOf[g_Ent[h]] = h + 1
+	if(!g_GlowSpr || g_Fx[h])
+		return
+
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return
+	new Float:at[3]
+	at[0] = g_At[h][0]
+	at[1] = g_At[h][1]
+	at[2] = g_At[h][2] + GLOW_UP
+	engfunc(EngFunc_SetModel,ent,GLOW_SPR)
+	engfunc(EngFunc_SetSize,ent,Float:{-8.0,-8.0,-8.0},Float:{8.0,8.0,8.0})
+	engfunc(EngFunc_SetOrigin,ent,at)
+	set_pev(ent,pev_classname,"arp_h9_homeglow")
+	set_pev(ent,pev_iuser2,GLOW_MAGIC)
+	set_pev(ent,pev_movetype,MOVETYPE_NONE)
+	set_pev(ent,pev_solid,SOLID_NOT)
+	set_pev(ent,pev_rendermode,kRenderTransAdd)
+	set_pev(ent,pev_renderamt,170.0)
+	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
+	set_pev(ent,pev_scale,GLOW_SCALE)
+	g_Fx[h] = ent
+	if(ent < GLOW_ENTS)
+		g_HomeOf[ent] = h + 1
+}
+
+glow_free(h)
+{
+	if(g_Ent[h] > 0 && g_Ent[h] < GLOW_ENTS)
+		g_HomeOf[g_Ent[h]] = 0
+	if(g_Fx[h])
+	{
+		if(g_Fx[h] < GLOW_ENTS)
+			g_HomeOf[g_Fx[h]] = 0
+		if(pev_valid(g_Fx[h]))
+			set_pev(g_Fx[h],pev_flags,pev(g_Fx[h],pev_flags) | FL_KILLME)
+		g_Fx[h] = 0
+	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		g_Sees[id][h] = false
+}
+
+// Who has a key to which container, and its light to those near it
+public GlowWho()
+{
+	// the keys are asked every 2 seconds (each is a call into the properties for every container), the light sent every half second
+	static n
+	new bool:keys = n++ % 4 == 0
+	new bool:on = g_Up && get_pcvar_num(p_On) != 0 && get_pcvar_num(p_Glow) != 0,Float:at[3],Float:d
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		new bool:here = on && is_user_connected(id) && !is_user_bot(id) && g_StKnown[id]
+		if(here)
+			pev(id,pev_origin,at)
+		for(new h;h < g_Num;h++)
+		{
+			if(!here || !g_Ent[h])
+				g_Sees[id][h] = false
+			else if(keys)
+				g_Sees[id][h] = g_Prop[h] && ARP_H9_PropertyKey(g_Prop[h],id)
+			if(!g_Sees[id][h] || !is_user_alive(id))
+				continue
+			d = get_distance_f(at,g_At[h])
+			if(d > GLOW_NEAR)
+				continue
+			// a soft violet light, as the gate's, for him alone
+			message_begin(MSG_ONE_UNRELIABLE,SVC_TEMPENTITY,_,id)
+			write_byte(TE_DLIGHT)
+			write_coord(floatround(g_At[h][0]))
+			write_coord(floatround(g_At[h][1]))
+			write_coord(floatround(g_At[h][2] + 24.0))
+			write_byte(9)                  // radius, in tens of units
+			write_byte(150)
+			write_byte(60)
+			write_byte(255)
+			write_byte(7)                  // tenths of a second: until the next
+			write_byte(2)
+			message_end()
+		}
+	}
+}
+
+// The fields' frames, as the gate runs its own (an env_sprite's animation does not run in this game)
+public GlowFrame()
+{
+	g_GlowFrame = (g_GlowFrame + 1) % GLOW_FRAMES
+	for(new h;h < g_Num;h++)
+		if(g_Fx[h] && pev_valid(g_Fx[h]))
+			set_pev(g_Fx[h],pev_frame,float(g_GlowFrame))
+}
+
+// A field goes only to those with a key to its container
+public GlowPack(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= GLOW_ENTS || !g_HomeOf[ent] || host < 1 || host > MAX_PLAYERS)
+		return FMRES_IGNORED
+	new h = g_HomeOf[ent] - 1
+	if(ent != g_Fx[h] || g_Sees[host][h])
+		return FMRES_IGNORED
+	forward_return(FMV_CELL,0)
+	return FMRES_SUPERCEDE
+}
+
+// ... and the container glows violet for them alone
+public GlowPackPost(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= GLOW_ENTS || !g_HomeOf[ent] || host < 1 || host > MAX_PLAYERS || !get_orig_retval())
+		return FMRES_IGNORED
+	new h = g_HomeOf[ent] - 1
+	if(ent != g_Ent[h] || !g_Sees[host][h])
+		return FMRES_IGNORED
+	set_es(es,ES_RenderFx,kRenderFxGlowShell)
+	set_es(es,ES_RenderColor,{150,60,255})
+	set_es(es,ES_RenderAmt,10)
+	return FMRES_IGNORED
 }
 
 home_of(ent)
