@@ -1180,6 +1180,34 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_beamfx_npc` | `0` | msscript's citizens, soldiers and salesmen arrive in it too. |
 | `arp_h9_beamfx_spawn` | `0` | whoever comes into the world arrives in that light. |
 
+#### ARP_H9Carry
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Carry.sma`. Config: `arp.cfg`, and the weights in `weights.ini` (docs\ARP_CARRY.txt). 21 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_carry` | `0` | 1: carry weight (ARP_H9Carry, docs\ARP_CARRY.txt): what a player carries weighs (weights.ini) and he can carry so much; a heavy load slows him, lowers his jumps, stops stunts, makes falls hurt more and rattles, and a full one takes nothing more. arp.cfg ships 1. The backpacks need a map change. |
+| `arp_h9_carry_backpack_large` | `20` | kg the Large Backpack adds (only the best backpack counts) |
+| `arp_h9_carry_backpack_small` | `10` | kg the Small Backpack adds |
+| `arp_h9_carry_base` | `30` | kg everybody can carry |
+| `arp_h9_carry_default` | `0.3` | kg of an item weights.ini does not name |
+| `arp_h9_carry_fall` | `50` | the load (percent of what he can carry) from which falls hurt more |
+| `arp_h9_carry_fall_max` | `150` | how much a fall hurts at a full load, percent; arp_falldamage 0 still means none |
+| `arp_h9_carry_hud` | `1` | 1: the row "Carry x/y kg" in the Needs panel |
+| `arp_h9_carry_jump` | `75` | the load from which his jumps are lower (gravity is not touched) |
+| `arp_h9_carry_jump_min` | `70` | the upward speed of a jump at a full load, percent |
+| `arp_h9_carry_limit` | `1` | 1: at a full load nothing more is taken (pick-ups, shops before payment, trades, containers, crafting); 0: the load only slows him |
+| `arp_h9_carry_noise` | `75` | the load from which his gear rattles while he moves, heard by everybody near (101: never) |
+| `arp_h9_carry_noise_volume` | `60` | how loud, percent; a fuller load is louder, up to this |
+| `arp_h9_carry_slow` | `50` | the load from which he is slower |
+| `arp_h9_carry_slow_min` | `70` | his speed at a full load, percent |
+| `arp_h9_carry_spice` | `20` | percent more of all he can carry while on Spice |
+| `arp_h9_carry_strength` | `1` | kg for each point of his msscript character's Strength, on an adventure map |
+| `arp_h9_carry_strength_max` | `20` | the most Strength adds, kg |
+| `arp_h9_carry_stunts` | `90` | the load from which no stunt starts (needs mp.dll change 69 for the wheel flip; 101: always stunts) |
+| `arp_h9_carry_suit` | `10` | kg the space suit worn adds |
+| `arp_h9_carry_uniform` | `5` | kg a faction uniform worn adds |
+
 #### ARP_H9Central
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 13 cvars.

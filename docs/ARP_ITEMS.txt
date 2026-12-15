@@ -2,7 +2,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 ==========================================
 
   Every item a character can carry on H9's two roleplay maps (h9_tsrp_hive and h9_tsrp_newbyzantium): its number, its name, what the game's own list prints for it, what
-  using it does, and which shop sells it for how much. There are 160 (157 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
+  using it does, and which shop sells it for how much. There are 162 (159 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
   prose; this file is the catalogue.
   The tables are written by tools\gen_items.py from the plugins' sources and the two npcs.ini files, and tools\check_items.py compares them with what the game prints
   (arp_itemlist) and with docs\ARP_CONTENT.txt (section 13 says how to run both). Apollo RP's ARP_BCompat, ARP_CS and ARP_TFC register items for other games; H9 does not
@@ -31,10 +31,11 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     19. ARP_H9Craft: crafting benches and materials (14)
     20. ARP_H9Stalls: the market stall (1)
     21. ARP_H9Mining: crystals, Spice, Clarity Serum, Abyss Ichor (9)
-    22. What each shop role sells
-    23. Not sold by any NPC
-    24. Odd things the code does
-    25. Keeping this file true
+    22. ARP_H9Carry: the backpacks (2)
+    23. What each shop role sells
+    24. Not sold by any NPC
+    25. Odd things the code does
+    26. Keeping this file true
 
 
 1. LISTING ITEMS IN THE GAME, AND WHAT THE NUMBER IS
@@ -67,16 +68,16 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       ARP_ForceModel, ARP_ClaimantRank, ARP_Uniforms, ARP_H9Homes, ARP_H9Vault, ARP_H9Chars, ARP_H9NpcVoices, ARP_H9Trash, ARP_H9Stories, ARP_H9Fountains, ARP_H9Travel,
       ARP_H9Beam, ARP_H9Gate, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Guards, ARP_H9Cloak, ARP_H9SpawnGuard, ARP_H9Ranks, ARP_H9CombatLog, ARP_H9Factions, ARP_H9Ships,
       ARP_H9Central, ARP_H9Anim, ARP_H9Wanted, ARP_H9Switch, ARP_H9Guns, ARP_H9Tags, ARP_H9Logout, ARP_H9Stuck, ARP_H9Sit, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Air,
-      ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining
+      ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry
 
-  Eighteen of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 43, ARP_JailMod 44, ARP_TalkArea 45 to 51, ARP_TS 52 to 105,
+  Nineteen of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 43, ARP_JailMod 44, ARP_TalkArea 45 to 51, ARP_TS 52 to 105,
   ARP_Inventory 106, ARP_Siege 107, ARP_Uniforms 108 to 114, ARP_H9Trash 115 to 122, ARP_H9Shielding 123 to 126, ARP_H9Turrets 127, ARP_H9Cloak 128 to 129, ARP_H9Ships
-  130 to 132, ARP_H9Mech 133 to 135, ARP_H9Lockpick 136, ARP_H9Craft 137 to 150, ARP_H9Stalls 151, ARP_H9Mining 152 to 160. Moving a plugin in plugins.ini, a new plugin
-  that registers items or a new item in one renumbers what follows. A character's items are kept by name (the table arp_items holds "<character key>|<item name>"), so a
-  renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item.
+  130 to 132, ARP_H9Mech 133 to 135, ARP_H9Lockpick 136, ARP_H9Craft 137 to 150, ARP_H9Stalls 151, ARP_H9Mining 152 to 160, ARP_H9Carry 161 to 162. Moving a plugin in
+  plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by name (the table arp_items holds "<character
+  key>|<item name>"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item.
 
   arp_h9_restraints (configs\arp\arp.cfg, 1 as shipped) decides whether Tape (40), Rope (41) and Cuffs (44) exist; ARP_Items and ARP_JailMod read it from arp.cfg when the
-  items are registered, so a change needs a map change. With 0 there are 157 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
+  items are registered, so a change needs a map change. With 0 there are 159 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
   number of those missing before it (from Assassin Knife (42) on, 2 lower; from Motorola RAZR (45) on, 3 lower). Both numbers are in the tables: NO is the number with the
   shipped 1, R0 the number with 0.
 
@@ -87,10 +88,10 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   Ship Scrap; arp_h9_ships_smuggle: Smuggler's Transponder; arp_h9_mech: Mech (Republic), Mech (Insurrection), Mech; arp_h9_elockpick: Electronic Lockpick; arp_h9_craft:
   Crafting Bench, Gun Bench, Medical Bench, Steel Plate, Clean Cloth, Weapon Grip, Spring Set, Gun Barrel, Rifled Barrel, Gun Action, Fitted Action, Focusing Lens,
   Flawless Lens, Antiseptic; arp_h9_stalls: Market Stall; arp_h9_mining: Quartz Crystal, Azurite Crystal, Verdite Crystal, Aurite Crystal, Pyrope Crystal, Voidstone
-  Crystal, Spice, Clarity Serum, Abyss Ichor.
+  Crystal, Spice, Clarity Serum, Abyss Ichor; arp_h9_carry: Small Backpack, Large Backpack.
 
   Not in the catalogue: ARP_H9Ships makes one item for every ship, "Ship Deed H9-<number>" (and one for the next ship), when it reads the ships' books in ARP_Init, after
-  every item of this file, so the deeds take the numbers after 160 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
+  every item of this file, so the deeds take the numbers after 162 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
   made on demand by ARP_Inventory) is not registered at all; it is listed in docs\ARP_INVENTORY.txt, section 12.
 
 
@@ -121,7 +122,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     CUT           "cut" where the stored description is longer than the 63 characters the list prints; the whole text is in the next table.
     DESCRIPTION   as the list prints it, spelling and all.
     NOTE          what is special about the item.
-    SOLD BY       the shop role and its price in credits. A role is one stock: every NPC of a role, on both maps, sells the same things at the same prices (section 22 names the NPCs).
+    SOLD BY       the shop role and its price in credits. A role is one stock: every NPC of a role, on both maps, sells the same things at the same prices (section 23 names the NPCs).
                   "not sold by any NPC": no shop line, gun shop line or bank menu names the item. An admin gives it (arp_createitems), or players hand it on.
                   A gun shop's price comes with the licence its menu asks for; a shop (the Black Market too) asks for none.
 
@@ -1107,7 +1108,31 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it."
 
 
-22. WHAT EACH SHOP ROLE SELLS
+22. ARP_H9Carry: the backpacks (2)
+----------------------------------
+
+  Numbers 161 to 162 (with arp_h9_restraints 0: 158 to 159).
+
+   NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
+  ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
+  161  158  Small Backpack                No         A small canvas backpack. While you carry it you can carry more.  only while arp_h9_carry is 1
+  162  159  Large Backpack                No         A large framed backpack. Carry it and you can carry a lot more.  only while arp_h9_carry is 1
+
+   NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
+  ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
+  161  Small Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_small (10)    General Store 800 [New Byzantium only]; Hive General
+                                     kg more, the best backpack he carries alone counting (the Large Backpack first).    Store 800 [hive only]
+                                     Used, it says so, or that a better one counts, or with arp_h9_carry 0 that nothing
+                                     weighs anything. It weighs something itself (configs\arp\weights.ini).
+                                     docs\ARP_CARRY.txt.
+  162  Large Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_large (20)    General Store 2500 [New Byzantium only]; Hive
+                                     kg more, the best backpack he carries alone counting (the Large Backpack first).    General Store 2500 [hive only]
+                                     Used, it says so, or that a better one counts, or with arp_h9_carry 0 that nothing
+                                     weighs anything. It weighs something itself (configs\arp\weights.ini).
+                                     docs\ARP_CARRY.txt.
+
+
+23. WHAT EACH SHOP ROLE SELLS
 -----------------------------
 
   These are the normal prices, the npcs.ini lines. With arp_h9_market 1 (as shipped) what a salesman asks, and what he pays where he buys, moves between 70 and 140
@@ -1122,12 +1147,12 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   General Store (shop)
     New Byzantium: General Store, Uncle Pikkys General Store, Stacks General Store
     Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter 10, Zippo Lighter 50, Flashlight 40,
-    Spray Can 50
+    Spray Can 50, Small Backpack 800, Large Backpack 2500
 
   Hive General Store (shop)
     hive: Snack Archive General Store, Xenon City Gear General Store, K-Line Super Store
     Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter 10, Zippo Lighter 50, Flashlight 40,
-    Spray Can 50, Custom Clothing 2500
+    Spray Can 50, Custom Clothing 2500, Small Backpack 800, Large Backpack 2500
 
   Cantina (shop)
     hive: Pawn Prawn Cantina, Uncle Pikkys Pizzeria, Green Dragon Cantina, H&C Coffee Cantina, Cafe Avalon Cantina
@@ -1258,7 +1283,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     its menu joins the faction (the job in its hirejob line) or leaves it (arp_h9_recruit); to its members it also sells, paid from the wallet and then the bank:
     Writ of Cassus Belli 100000, Faction Turret 10000, Combat Shielding (Green) 20000, Mech (Insurrection) 100000
 
-23. NOT SOLD BY ANY NPC
+24. NOT SOLD BY ANY NPC
 -----------------------
 
   52 items: no shop line, gun shop line or bank menu of either map names them.
@@ -1281,7 +1306,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum.
 
 
-24. ODD THINGS THE CODE DOES
+25. ODD THINGS THE CODE DOES
 ----------------------------
 
   - Chlorofoam (39) is sold for $400/400 and has no handler: ARP_Items registers "_Chlorofoam" and defines no function of that name, so using it does nothing at all:
@@ -1294,7 +1319,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     (it can snap) and the Tazer (it can short-circuit): the column is only what the core does after the handler has run.
 
 
-25. KEEPING THIS FILE TRUE
+26. KEEPING THIS FILE TRUE
 --------------------------
 
   The tables are not typed: tools\gen_items.py rebuilds them from the plugins' sources (the plugins above and the include files they use, uniforms.ini, crafting.ini and
@@ -1303,9 +1328,9 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   generator and says which: one line in ROLE_OF of gen_items.py gives it its role):
 
       python tools\gen_items.py --doc docs\ARP_ITEMS.txt         writes this file again
-      python tools\gen_items.py --facts                           checks the facts the "what it does" lines rest on against the plugins (283 patterns); one that fails names the line to read again
+      python tools\gen_items.py --facts                           checks the facts the "what it does" lines rest on against the plugins (288 patterns); one that fails names the line to read again
       python tools\check_items.py                                 this file against the sources, against docs\ARP_CONTENT.txt (section 5) and against arp_itemlist
 
   check_items.py reads a capture of arp_itemlist: run arp_itemlist, arp_itemlist 30, arp_itemlist 60, arp_itemlist 90, arp_itemlist 120 and arp_itemlist 150 in a game's
-  console, save the text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 160 items, and
-  with 0, 157; every name, disposable flag and description must be the table's.
+  console, save the text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 162 items, and
+  with 0, 159; every name, disposable flag and description must be the table's.

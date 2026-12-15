@@ -78,6 +78,15 @@ WHEN THE INVENTORY IS FULL
   * DROP makes the pack first and takes the items from the player after it (ARP_Core made them leave before the pack existed, and made no pack at all
     when arp_performance was 10 or less). If no pack can be made the items stay: "[ARP] You cannot drop items right now."
 
+WHEN THE LOAD IS TOO HEAVY  (arp_h9_carry, ARP_H9Carry; docs\ARP_CARRY.txt)
+  Every way into a player's cells that asks for room (stock inv_fit: ARP_InvOnRoom, so ARP_InvRoom and the core's pick-ups; a search's and a body's takes, a
+  container's moves, a give from the window) takes the smaller of the room of his cells and what his load still takes (ARP_H9Carry's H9Carry_Room). The rules
+  above hold as they are, with "Too heavy to carry." in place of "Your inventory is full." when the weight is what refused it, and "<NAME> cannot carry that
+  much." for a give. An exchange of goods and a recipe (_ARP_CraftSwap) work out the weight that each side gains: a side whose load would grow past what he
+  can carry takes nothing in ("refused (a load is too heavy)" in the log); a swap that leaves a load as it was, or lighter, is never refused for the weight.
+  A non-interactive add is not cut for the weight: it may take him past a full load, and he is as slow as a full load makes him until he drops something.
+  Without ARP_H9Carry running, or with arp_h9_carry 0 or arp_h9_carry_limit 0, nothing weighs anything here.
+
 WHEN A LIMIT IS LOWERED  (once a second the plugin reads arp_h9_inv_slots and arp_h9_inv_stack: AMX Mod X cvar hooks do not fire on H9 servers)
   Nothing is cut. A stack over a lowered stack limit is split into empty cells inside the limit of cells (what cannot be split stays whole and the
   player is over capacity until he tidies); cells that lie beyond a lowered limit of cells are brought into empty cells inside it where there are some,
@@ -133,6 +142,8 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
             ARP_SaveUser(id): saves the character (wallet, bank, job, items) now.
   forwards  ARP_InvOnCount(id, item, old, new): the core is about to change a count; ARP_Inventory answers the count to keep, plus one (0: no opinion).
             ARP_InvOnRoom(id, item, qty), ARP_InvOnUse(id, item, begin), ARP_InvOnNote(id, level, text[]). Nothing but ARP_Inventory implements them.
+            ARP_InvOnRoom's answer holds the carry weight too (ARP_H9Carry, through callfunc), and ARP_InvOnNote turns a "Your inventory is full" that the
+            weight caused into "Too heavy to carry"; a plugin with words of its own uses include\ApolloRP_H9Carry.inc's h9_full_text (docs\ARP_CARRY.txt 6).
   menu      include\ApolloRP_H9Ctx.inc: the forward ARP_H9CtxBuild(id, target) and the native ARP_H9CtxAdd(label, handler, enabled, note): an entry of the context menu
             of the use key on a player (section 10).
   events    Item_Inventory (the plugin takes /items for a game with the window), Player_Ready (the cells are made), and ARP's own Item_Use, Item_Drop,

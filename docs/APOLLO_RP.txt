@@ -274,7 +274,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 132
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 155
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -683,6 +683,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     ARP_H9Mining: the asteroid's crystals, which     arp_h9_mining (0; arp.cfg 1),           0: no crystals, no Spice
     only the Mining Laser breaks, and Spice          arp_h9_spice_fine (1000)                a search's fine for each Spice
     (docs\ARP_MINING.txt)                           arp_h9_spice_addiction (0; arp.cfg 1)   0: Spice is not addictive
+    ARP_H9Carry: carry weight; a load slows a        arp_h9_carry (0; arp.cfg 1),            0: nothing weighs anything, no backpacks
+    player, and a full one takes nothing more        arp_h9_carry_limit (1)                  0: the load only slows him
+    (docs\ARP_CARRY.txt)
     ARP_H9Tags: players tagged to a leader go with   arp_h9_tags (0; arp.cfg 1),             0: no tags
     him through gates and transporters              arp_h9_tags_max (7),                    players tagged to one leader
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
@@ -737,6 +740,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Mining: arp_h9_mining_keep, arp_h9_mining_light, arp_h9_spice_damage, arp_h9_spice_fine, arp_h9_spice_health, arp_h9_spice_resist, arp_h9_spice_time, arp_h9_spice_haze;
     Spice addiction: arp_h9_spice_addict_dose, arp_h9_spice_addict_min, arp_h9_spice_afk, arp_h9_spice_crave_time, arp_h9_spice_cure_got, arp_h9_spice_cure_price, arp_h9_spice_fit_max,
     arp_h9_spice_fit_min, arp_h9_spice_growl_max, arp_h9_spice_growl_min, arp_h9_spice_growl_volume, arp_h9_spice_withdraw_health, arp_h9_spice_withdraw_hunger; docs\ARP_MINING.txt.
+    Carry weight: arp_h9_carry_base, arp_h9_carry_backpack_small, arp_h9_carry_backpack_large, arp_h9_carry_uniform, arp_h9_carry_suit, arp_h9_carry_spice,
+    arp_h9_carry_strength, arp_h9_carry_strength_max, arp_h9_carry_default, arp_h9_carry_slow, arp_h9_carry_slow_min, arp_h9_carry_jump, arp_h9_carry_jump_min,
+    arp_h9_carry_stunts, arp_h9_carry_fall, arp_h9_carry_fall_max, arp_h9_carry_noise, arp_h9_carry_noise_volume, arp_h9_carry_hud; docs\ARP_CARRY.txt.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
     Scanning device: arp_h9_scan_radius, arp_h9_scan_time, arp_h9_scan_wait.
     /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.

@@ -222,7 +222,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 160, all registered in code, none by this content:
+  what using it does. There are 162, all registered in code, none by this content:
     9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     34    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope, Cloning Insurance while arp_h9_cloning is 1)
     1     ARP_JailMod (Cuffs)
@@ -241,10 +241,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     14    ARP_H9Craft (the three benches and the eleven materials of its crafting*.ini files, while arp_h9_craft is 1; docs\ARP_CRAFTING.txt)
     1     ARP_H9Stalls (the Market Stall, while arp_h9_stalls is 1)
     9     ARP_H9Mining (six crystals, Spice, Clarity Serum and Abyss Ichor, while arp_h9_mining is 1; docs\ARP_MINING.txt)
+    2     ARP_H9Carry (the Small and the Large Backpack, while arp_h9_carry is 1; docs\ARP_CARRY.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 157, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 159, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
@@ -264,11 +265,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   General Store (shop)
     Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
-    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50
+    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50, Small Backpack 800, Large Backpack 2500
 
   Hive General Store (shop)
     Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
-    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50, Custom Clothing 2500
+    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50, Custom Clothing 2500, Small Backpack 800, Large Backpack 2500
 
   Cantina (shop)
     Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Water Bottle 5, Fries 20, Hotdog 40,
@@ -435,7 +436,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Gone from the first layout, for want of a reachable building that fits: Xenon's bank teller, doctor and black market, Paradise's quartermaster, Alexandria's quartermaster, licensing clerk
     and bank teller. The Paradise bank building (door pc_bankdoor, north east, floor -5) and Xenon's upper floors (the Xenon Clinic and Sky Bar signs) cannot be reached from the walked
     floor, and the Ministry of Defense facility (south west, gate pc_mdfacgate) never opens, so the teller stands by the BANK kiosk and the Ministry's counters are the XCCP's.
-    The stock lists are unchanged: Pawn Prawn, Uncle Pikkys, the Green Dragon and H&C Coffee sell the Cantina's; Snack Archive, Xenon City Gear and the K-Line the Hive General Store's (the General Store's and Custom Clothing at 2500); Amoeba Music
+    The stock lists are unchanged: Pawn Prawn, Uncle Pikkys, the Green Dragon and H&C Coffee sell the Cantina's; Snack Archive, Xenon City Gear and the K-Line the Hive General Store's (the General Store's and Custom Clothing at 2500; both sell the backpacks, 800 and 2500); Amoeba Music
     the Tech Counter's; Gear Guys and Guns n Stuff the Licensed Arms Dealer's and the Ammunition Counter's; the two medical officers the Medical Officer's; the XCCP pair the Ministry
     Quartermaster's and Licensing Clerk's.
 

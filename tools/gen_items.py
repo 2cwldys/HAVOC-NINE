@@ -11,7 +11,8 @@ Read only: it reads the sources, it runs no game and writes only the file you na
     H9XASH\\ts\\addons\\amxmodx\\configs\\plugins.ini                      the order the server loads the ARP plugins in (build.bat's ARP_TARGETS must agree)
     apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_*.sma, include\\*.inc  the ARP_RegisterItems of the plugins plugins.ini lists (ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_TalkArea, ARP_TS,
                                                                            ARP_H9Ships, ARP_Inventory with ApolloRP_H9Gear.inc, ARP_Siege, ARP_Uniforms, ARP_H9Trash, ARP_H9Shielding,
-                                                                           ARP_H9Turrets, ARP_H9Cloak, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining): the calls, the
+                                                                           ARP_H9Turrets, ARP_H9Cloak, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining,
+                                                                           ARP_H9Carry): the calls, the
                                                                            tables the loops read, the switches that guard them; the gun tables of ARP_TS
     apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\arp.cfg                the switches (arp_h9_water, arp_h9_ships ...) and the numbers the lines of the catalogue quote; a cvar it does not set has its plugin's default
     apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\uniforms.ini           ARP_Uniforms' items: one a section
@@ -1159,6 +1160,9 @@ FACTS = [
                                     r"attacker <= MAX_PLAYERS && attacker != victim && g_SpiceUntil\[attacker\] > now\) f \*= 1\.0 \+ float\(clamp\(get_pcvar_num\(p_SpiceDamage\),0,100\)\)"]),
     ("ARP_H9Mining", "_Clarity", [r"ARP_SetUserItemNum\(id,item,ARP_GetUserItemNum\(id,item\) \+ 1\)", r"addict_cure\(id\)"]),
     ("ARP_H9Mining", "_Ichor", [r"A Medical Bench makes Clarity Serum of it"]),
+    ("ARP_H9Carry", "_Backpack", [r"A backpack\. Nothing here weighs anything", r"You carry a better backpack: only the best one counts", r"While you carry it you can carry %d kg more"]),
+    ("ARP_H9Carry", "capacity_of", [r"pack == g_Large \? get_pcvar_num\(p_PackLarge\) : get_pcvar_num\(p_PackSmall\)"]),
+    ("ARP_H9Carry", "best_pack", [r"g_Large && ARP_GetUserItemNum\(id,g_Large\) > 0"]),
     ("ARP_Commands", "CmdChangeItems", [r"is_str_num\(Arg\) \? \(ItemId = str_to_num\(Arg\)\) : \(Num = ARP_FindItemId\(Arg,Results,2\)\)", r"Num > 1", r"Found more than one item with that name"]),
 ]
 
@@ -1354,6 +1358,12 @@ def special_does(S, items, by):
         by["Clarity Serum"]["does"] = (
             "Cures an addiction to Spice and its withdrawal, used up. With no addiction to cure (or arp_h9_spice_addiction 0) it says so and is put back. A doctor cures it too, "
             "for arp_h9_spice_cure_price (%s). Made at a Medical Bench of Abyss Ichor." % cv("ARP_H9Mining", "arp_h9_spice_cure_price"))
+    for name, cvar in (("Small Backpack", "arp_h9_carry_backpack_small"), ("Large Backpack", "arp_h9_carry_backpack_large")):
+        if name in by:
+            by[name]["does"] = (
+                "Nothing to use: carried, it lets the user carry %s (%s) kg more, the best backpack he carries alone counting (the Large Backpack first). Used, it says so, or that a "
+                "better one counts, or with arp_h9_carry 0 that nothing weighs anything. It weighs something itself (configs\\arp\\weights.ini). docs\\ARP_CARRY.txt."
+                % (cvar, cv("ARP_H9Carry", cvar)))
     if "Ship Fuel" in by:
         by["Ship Fuel"]["does"] = (
             "Only says \"A canister of ship fuel. Pour it into a ship at its fuel port.\" At the fuel port of a ship in its bay the menu loads canisters into the tank, arp_h9_ships_fuel_unit (%s) fuel each. "
@@ -1585,6 +1595,7 @@ PLUGIN_TITLE = {
     "ARP_H9Craft": "crafting benches and materials",
     "ARP_H9Stalls": "the market stall",
     "ARP_H9Mining": "crystals, Spice, Clarity Serum, Abyss Ichor",
+    "ARP_H9Carry": "the backpacks",
 }
 
 
