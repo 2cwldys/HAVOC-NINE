@@ -4163,6 +4163,32 @@ ship_push(EzJSON:sh, bool:ours)
 			ezjson_free(k)
 		}
 		ezjson_free(list)
+		// the crafting benches aboard (ARP_H9Craft): [[slot, kind, owner, name, x, y, z, yaw]]; a site without them sends none
+		if (ezjson_object_has_value(sh, "benches", EzJSONArray))
+		{
+			new kind[16]
+			list = ezjson_object_get_value(sh, "benches")
+			count = ezjson_array_get_count(list)
+			for (new i = 0; i < count; i++)
+			{
+				new EzJSON:b = ezjson_array_get_value(list, i)
+				ezjson_array_get_string(b, 1, kind, charsmax(kind))
+				ezjson_array_get_string(b, 2, owner, charsmax(owner))
+				ezjson_array_get_string(b, 3, name, charsmax(name))
+				if (ships_begin("H9Ships_InBench"))
+				{
+					callfunc_push_int(ezjson_array_get_number(b, 0))
+					callfunc_push_str(kind, false)
+					callfunc_push_str(owner, false)
+					callfunc_push_str(name, false)
+					for (new v = 4; v < 8; v++)
+						callfunc_push_int(ezjson_array_get_number(b, v))
+					callfunc_end()
+				}
+				ezjson_free(b)
+			}
+			ezjson_free(list)
+		}
 	}
 	ships_do("H9Ships_InEnd")
 }
@@ -4172,8 +4198,16 @@ guests_push(EzJSON:sh, ship)
 {
 	if (!ezjson_object_has_value(sh, "guests", EzJSONArray))
 		return
+	new EzJSON:list = ezjson_object_get_value(sh, "guests")
+	guests_list(list, ship)
+	ezjson_free(list)
+}
+
+// The passes of one ship, all of them: the ones this server knew and that are not among them are gone
+guests_list(EzJSON:list, ship)
+{
 	ships_num("H9Ships_Guests", ship)
-	new EzJSON:list = ezjson_object_get_value(sh, "guests"), member[24], name[33]
+	new member[24], name[33]
 	new count = ezjson_array_get_count(list)
 	for (new i = 0; i < count; i++)
 	{
@@ -4190,7 +4224,30 @@ guests_push(EzJSON:sh, ship)
 		}
 		ezjson_free(g)
 	}
-	ezjson_free(list)
+}
+
+// With the renew: every pass of each ship this server has, [[ship, [[member, name, seconds]]]]. A pass taken back on another server, or all
+// of them, is gone here too (h9web arpspace.js, passes)
+passes_answer(EzJSON:root)
+{
+	if (!ezjson_object_has_value(root, "passes", EzJSONArray))
+		return
+	new EzJSON:all = ezjson_object_get_value(root, "passes")
+	new count = ezjson_array_get_count(all)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:p = ezjson_array_get_value(all, i)
+		if (ezjson_array_get_count(p) == 2)
+		{
+			new EzJSON:list = ezjson_array_get_value(p, 1)
+			if (ezjson_is_array(list))
+				guests_list(list, ezjson_array_get_number(p, 0))
+			if (list != EzInvalid_JSON)
+				ezjson_free(list)
+		}
+		ezjson_free(p)
+	}
+	ezjson_free(all)
 }
 
 // The ships in an answer that concern a player
@@ -5340,6 +5397,7 @@ public Answer(EzHttpRequest:request)
 			wanted_answer(root)
 			claims_answer(root)
 			invites_answer(root)
+			passes_answer(root)
 			follows_of(root, "follows")
 			facs_of(root)
 			map_closes(bool:ezjson_object_has_value(root, "closing"))

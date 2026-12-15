@@ -467,7 +467,8 @@ enum
 	A_GUESTS,
 	A_GUEST_HERE,
 	A_GUEST_TEXT,
-	A_GUEST_OFF,
+	A_GUESTS_OFF,
+	A_GUESTS_OFF_YES,
 	A_JOIN,
 	A_CLAIM,
 	A_CLAIM_YES,
@@ -680,6 +681,7 @@ public ARP_Init()
 	g_Ships = ArrayCreate(SHIP)
 	g_Crew = ArrayCreate(CREW)
 	g_Cargo = ArrayCreate(CARGO)
+	g_SBenches = ArrayCreate(SBENCH)
 	g_Boxes = ArrayCreate()
 	g_Pads = ArrayCreate()
 
@@ -2199,6 +2201,7 @@ public sh_tick()
 		books_wait()
 	if(!g_Placed)
 		return
+	benches_tick()
 
 	new now = get_systime(),idle = get_pcvar_num(p_AutoStash) * 60,answer[128]
 
@@ -2334,7 +2337,8 @@ sh_retry()
 		next = now + 5
 }
 
-// The door between a ship and its pad: from outside it opens for the owner, crew who may board and guests, from inside for everyone
+// The door between a ship and its pad: from outside it opens for the owner, crew who may board and holders of a guest pass, from inside for everyone.
+// Being in the owner's squad (squad_guest) does not open it: the squad still comes aboard from the menu and uses the hold (rights_of).
 public TouchDoor(door,id)
 {
 	if(!g_Up || pev(door,pev_iuser4) != 1 || id < 1 || id > MAX_PLAYERS)
@@ -2350,13 +2354,13 @@ public TouchDoor(door,id)
 
 	new sh[SHIP]
 	ArrayGetArray(g_Ships,i,sh)
-	if(rights_of(id,sh) & RIGHT_BOARD)
+	if((crew_rights(id,sh) & RIGHT_BOARD) || guest_has(id,sh[S_NUM]))
 		return PLUGIN_CONTINUE
 
 	if(get_gametime() >= g_NextTouch[id])
 	{
 		g_NextTouch[id] = get_gametime() + 3.0
-		say(id,"%s is locked. Only its owner, crew and guests come aboard.",sh[S_NAME])
+		say(id,"%s is locked. Only its owner, crew and guest-pass holders come aboard.",sh[S_NAME])
 	}
 
 	return PLUGIN_HANDLED
@@ -2544,7 +2548,8 @@ menu_act(id,act,arg)
 		}
 		case A_GUEST_HERE: list_open(id,L_INVITE)
 		case A_GUEST_TEXT: ask(id,A_GUEST_TEXT,"arp_ship_guest",g_StCentral ? "Type the name of the HAVOC 9 account." : "Type the HAVOC 9 account (name or number) or xashid.")
-		case A_GUEST_OFF: do_guest_off(id)
+		case A_GUESTS_OFF: menu_guests_off(id)
+		case A_GUESTS_OFF_YES: do_guests_off(id)
 		case A_JOIN: do_join(id,arg)
 		case A_CLAIM: menu_claim(id)
 		case A_CLAIM_YES: do_claim(id)
@@ -2650,6 +2655,10 @@ menu_port(id)
 }
 
 // ---- lists: one page of SH_PAGE rows, 7 to 9 for what else the list offers
+
+// The guest list has four rows a page: under them "Remove every guest pass" and the invites still fit beside Back a page and More
+list_per(type)
+	return type == L_GUESTS ? 4 : SH_PAGE
 
 list_add(id,what)
 {
@@ -2789,7 +2798,7 @@ list_page(id)
 					list_add(id,get_user_userid(p))
 	}
 
-	new pages = max(1,(g_LNum[id] + SH_PAGE - 1) / SH_PAGE)
+	new per = list_per(type),pages = max(1,(g_LNum[id] + per - 1) / per)
 	g_LPage[id] = clamp(g_LPage[id],0,pages - 1)
 
 	new title[48]
@@ -2819,7 +2828,10 @@ list_page(id)
 	else if(type == L_FAROFF)
 		menu_line("Who is taken off the crew?")
 	if(type == L_GUESTS)
-		menu_line("A guest may come aboard and use the hold for %d hours.",GUEST_SECONDS / 3600)
+	{
+		menu_line("A guest pass lets its holder through the door and into the hold, for %d hours.",GUEST_SECONDS / 3600)
+		menu_line(g_LNum[id] ? "Pick one to take it back at once." : "Nobody has a guest pass.")
+	}
 	if(type == L_INVITE && !g_LNum[id])
 		menu_line("There is nobody else here.")
 	if((type == L_TAKE || type == L_PUT) && !g_LNum[id])
@@ -2830,7 +2842,7 @@ list_page(id)
 		menu_line("No other server is open to ships now.")
 	menu_gap()
 
-	for(new n = g_LPage[id] * SH_PAGE;n < g_LNum[id] && n < (g_LPage[id] + 1) * SH_PAGE;n++)
+	for(new n = g_LPage[id] * per;n < g_LNum[id] && n < (g_LPage[id] + 1) * per;n++)
 	{
 		new what = g_L[id][n]
 		switch(type)
@@ -2866,7 +2878,7 @@ list_page(id)
 				new u[GUEST]
 				ArrayGetArray(g_Guests,what,u)
 				new left = max(0,u[U_UNTIL] - get_systime())
-				menu_row(id,A_PICK,what,"%s  %d:%02d h left",u[U_NAME],left / 3600,left / 60 % 60)
+				menu_row(id,A_PICK,what,"Remove %s's guest pass  (%d:%02d h left)",u[U_NAME],left / 3600,left / 60 % 60)
 			}
 			case L_FIT,L_INSPECT:
 			{
@@ -2940,6 +2952,8 @@ list_page(id)
 		case L_FAROFF: menu_row(id,A_SHIP,0,"Back")
 		case L_GUESTS:
 		{
+			if(g_LNum[id])
+				menu_row(id,A_GUESTS_OFF,0,"Remove every guest pass")
 			menu_row(id,A_GUEST_HERE,0,"Invite somebody here")
 			if(g_MRow < 9)
 				menu_row(id,A_GUEST_TEXT,0,g_StCentral ? "Invite by account" : "Invite by account or xashid")
@@ -3023,7 +3037,17 @@ list_pick(id,what)
 			else
 				menu_inspect(id)
 		}
-		case L_GUESTS: menu_guest(id,what)
+		case L_GUESTS:
+		{
+			if(what < 0 || what >= ArraySize(g_Guests) || ArrayGetCell(g_Guests,what,U_SHIP) != g_MShip[id])
+			{
+				list_page(id)
+				return
+			}
+			new u[GUEST]
+			ArrayGetArray(g_Guests,what,u)
+			guest_off(id,u[U_MEMBER])
+		}
 		case L_INVITE:
 		{
 			new who = find_player("k",what)
@@ -4140,6 +4164,7 @@ ship_gone(i,id,pay,owner,const text[])
 	st_deed_void(sh[S_DEED],name)
 	st_crew_clear(sh[S_NUM])
 	st_box_clear(sh[S_NUM],-1,0x7FFFFFFF)
+	st_benches(sh[S_NUM])
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 		if(g_StKnown[p] && is_user_connected(p) && olditem && ARP_GetUserItemNum(p,olditem) > 0)
 			st_item(p,olditem,0)
@@ -4345,6 +4370,7 @@ ship_cargo_rows(i)
 {
 	new num = ArrayGetCell(g_Ships,i,S_NUM),ca[CARGO],name[68],bool:first = true
 	st_box_clear(num,-1,0x7FFFFFFF)
+	st_benches(num)
 	if(ArrayGetCell(g_Ships,i,S_STATE) == STATE_GONE)
 		return
 
@@ -4478,6 +4504,9 @@ ship_open_up(i,num)
 		}
 	}
 
+	// the crafting benches that were set down aboard stand where they were in it (ARP_H9Craft)
+	benches_show(num)
+
 	if(!g_HaveBox)
 		return
 
@@ -4568,10 +4597,12 @@ box_make(num,box,const name[],const Float:at[3],cells,const model[])
 	}
 }
 
-// The ship goes: the windows that show its hold are closed, and the containers go. What was in them is in g_Cargo and in the books.
+// The ship goes: the windows that show its hold are closed, and the containers go. What was in them is in g_Cargo and in the books. Its benches go
+// with it, and stand again where it comes to rest next.
 ship_cargo_drop(i)
 {
 	new num = ArrayGetCell(g_Ships,i,S_NUM),port = ArrayGetCell(g_Ships,i,S_PORT)
+	benches_hide(num)
 	for(new b = ArraySize(g_Boxes) - 1;b >= 0;b--)
 	{
 		new ent = ArrayGetCell(g_Boxes,b)
@@ -4604,6 +4635,7 @@ ship_cargo_lose(i)
 {
 	new num = ArrayGetCell(g_Ships,i,S_NUM)
 	ship_cargo_drop(i)
+	benches_drop(num)
 	for(new c = ArraySize(g_Cargo) - 1;c >= 0;c--)
 		if(ArrayGetCell(g_Cargo,c,G_SHIP) == num)
 			ArrayDeleteItem(g_Cargo,c)
@@ -5786,6 +5818,7 @@ ship_rows_drop(num,bool:crew)
 	for(new c = ArraySize(g_Cargo) - 1;c >= 0;c--)
 		if(ArrayGetCell(g_Cargo,c,G_SHIP) == num)
 			ArrayDeleteItem(g_Cargo,c)
+	benches_drop(num)
 }
 
 // A ship of ours is taken off the map without another word in the books
@@ -5810,7 +5843,10 @@ ship_far(i,bool:stands = false)
 		ship_off(i)
 	ArrayGetArray(g_Ships,i,sh)
 	if(stands)
+	{
 		guns_in(sh[S_NUM],"")
+		benches_hide(sh[S_NUM])
+	}
 	far[S_NUM] = sh[S_NUM]
 	far[S_DEED] = sh[S_DEED]
 	far[S_ITEM] = sh[S_ITEM]
@@ -6152,6 +6188,7 @@ public H9Ships_HereBegin()
 		ArrayClear(g_Ships)
 		ArrayClear(g_Crew)
 		ArrayClear(g_Cargo)
+		ArrayClear(g_SBenches)
 		ArrayClear(g_Guests)
 		copy(g_Tag,charsmax(g_Tag),"H9")
 		g_NextShip = 0
@@ -6220,6 +6257,7 @@ public H9Ships_CentralEnd()
 		ArrayClear(g_Ships)
 		ArrayClear(g_Crew)
 		ArrayClear(g_Cargo)
+		ArrayClear(g_SBenches)
 		ArrayClear(g_Guests)
 		g_Tag[0] = 0
 		g_NextShip = 1
@@ -6449,6 +6487,7 @@ public H9Ships_Json(i)
 		first = false
 	}
 	j_raw("]")
+	benches_json(sh[S_NUM])
 
 	static guns[12289]
 	if(guns_out(sh[S_NUM],guns,charsmax(guns)) >= 0)
@@ -10780,6 +10819,308 @@ public H9Ships_Relay(code,const udp[],const flow[],const key[])
 	g_RelaySaid = false
 }
 
+// ---------------------------------------------------------------------------------------------------------------------- crafting benches aboard
+//
+// A crafting bench that its owner or crew with "Hold and crates" sets down on a ship's deck belongs to the ship (docs\ARP_CRAFTING.txt, 1; docs\ARP_SHIPS.txt, 1). This plugin keeps
+// it with the ship, as the hold: its place from the ship's origin in g_SBenches, in the table arp_h9_ship_benches, or with the central books in the ship's record ("benches").
+// ARP_H9Craft makes it stand, takes the damage and the work, and asks here to set one down, turn it, pack it up or lose it. It stands while the ship rests where it is (in a bay,
+// in open space), as the hold does: ship_open_up shows it and ship_cargo_drop takes it away before the ship lifts off, is stashed or leaves. A ship moves only empty or
+// without its hold (h9_subbsp.cpp), so a bench never floats.
+
+new Float:g_BenchRetry       // a bench that could not be shown (ARP_H9Craft not ready) is tried again then
+
+bool:craft_begin(const func[])
+	return runs("ARP_H9Craft.amxx") && callfunc_begin(func,"ARP_H9Craft.amxx") == 1
+
+// The ship is not this server's any more, or is gone: its benches are forgotten here (the books keep them, or they are lost with it)
+benches_drop(num)
+{
+	for(new b = ArraySize(g_SBenches) - 1;b >= 0;b--)
+		if(ArrayGetCell(g_SBenches,b,B_SHIP) == num)
+			ArrayDeleteItem(g_SBenches,b)
+}
+
+bench_find(num,slot)
+{
+	for(new b = ArraySize(g_SBenches) - 1;b >= 0;b--)
+		if(ArrayGetCell(g_SBenches,b,B_SHIP) == num && ArrayGetCell(g_SBenches,b,B_SLOT) == slot)
+			return b
+
+	return -1
+}
+
+// The ship stands with its hold open: its benches stand where they were in it
+benches_show(num)
+{
+	new i = ship_find(num)
+	if(i < 0 || !ArrayGetCell(g_Ships,i,S_OPEN))
+		return
+	new ent = ArrayGetCell(g_Ships,i,S_ENT),Float:o[3],be[SBENCH]
+	if(!ent || !pev_valid(ent))
+		return
+	pev(ent,pev_origin,o)
+	for(new b,count = ArraySize(g_SBenches);b < count;b++)
+	{
+		ArrayGetArray(g_SBenches,b,be)
+		if(be[B_SHIP] != num || be[B_SHOWN])
+			continue
+		new shown
+		if(craft_begin("H9Craft_ShipShow"))
+		{
+			callfunc_push_int(num)
+			callfunc_push_int(be[B_SLOT])
+			callfunc_push_float(o[0] + float(be[B_X]))
+			callfunc_push_float(o[1] + float(be[B_Y]))
+			callfunc_push_float(o[2] + float(be[B_Z]))
+			callfunc_push_int(be[B_YAW])
+			callfunc_push_str(be[B_KIND],false)
+			callfunc_push_str(be[B_OWNER],false)
+			callfunc_push_str(be[B_NAME],false)
+			callfunc_push_int(be[B_HP])
+			shown = callfunc_end() == 1
+		}
+		if(shown)
+			ArraySetCell(g_SBenches,b,1,B_SHOWN)
+		else
+			g_BenchRetry = get_gametime() + 10.0
+	}
+}
+
+// The ship goes: so do its benches, until it rests again
+benches_hide(num)
+{
+	if(craft_begin("H9Craft_ShipHide"))
+	{
+		callfunc_push_int(num)
+		callfunc_end()
+	}
+	for(new b = ArraySize(g_SBenches) - 1;b >= 0;b--)
+		if(ArrayGetCell(g_SBenches,b,B_SHIP) == num)
+			ArraySetCell(g_SBenches,b,0,B_SHOWN)
+}
+
+// Once a second: a bench that ARP_H9Craft could not show yet (it was not ready, or arp_h9_craft was 0)
+benches_tick()
+{
+	if(!g_BenchRetry || get_gametime() < g_BenchRetry)
+		return
+	g_BenchRetry = 0.0
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+		if(ship_ours(i) && ArrayGetCell(g_Ships,i,S_OPEN))
+			benches_show(ArrayGetCell(g_Ships,i,S_NUM))
+}
+
+// The ship whose deck is under this spot, resting in a bay or in open space: its place in memory, -1 none. What is there only while it is docked (the ramp: iuser4 1,
+// h9_subbsp.cpp) is no deck: in open space it is not there
+ship_under(const Float:at[3])
+{
+	new Float:from[3],Float:to[3]
+	from = at
+	to = at
+	from[2] += 16.0
+	to[2] -= 24.0
+	engfunc(EngFunc_TraceLine,from,to,IGNORE_MONSTERS,0,0)
+	new hit = get_tr2(0,TR_pHit)
+	if(hit < 1 || !pev_valid(hit))
+		return -1
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+	{
+		if(!ship_ours(i) || !ArrayGetCell(g_Ships,i,S_OPEN))
+			continue
+		new ent = ArrayGetCell(g_Ships,i,S_ENT)
+		if(ent && pev_valid(ent) && (hit == ent || (pev(hit,pev_euser4) == ent && pev(hit,pev_iuser4) != 1)))
+			return i
+	}
+
+	return -1
+}
+
+// ARP_H9Craft: whether a bench set down at this spot (the middle of its underside) would stand in a ship. 0: not in one; the ship's number when he may set it down
+// there; -1 when he may not, and he was told why. id 0: only which ship, for an admin
+public H9Ships_BenchAt(id,Float:x,Float:y,Float:z)
+{
+	new Float:at[3],sh[SHIP],count
+	at[0] = x
+	at[1] = y
+	at[2] = z
+	if(!g_Up || g_Books == BOOKS_WAIT)
+		return 0
+	new i = ship_under(at)
+	if(i < 0)
+		return 0
+	ArrayGetArray(g_Ships,i,sh)
+	if(!id)
+		return sh[S_NUM]
+	if(!g_StKnown[id] || !(crew_rights(id,sh) & RIGHT_CARGO))
+	{
+		say(id,"Only the owner of %s, and crew who may use its hold and crates, set a bench down aboard.",sh[S_NAME])
+		return -1
+	}
+	if(sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || sh[S_AWAY] || pev(sh[S_ENT],pev_iuser2) || net_leaves(sh[S_NUM]))
+	{
+		say(id,"Not now: %s is about to leave.",sh[S_NAME])
+		return -1
+	}
+	for(new b = ArraySize(g_SBenches) - 1;b >= 0;b--)
+		if(ArrayGetCell(g_SBenches,b,B_SHIP) == sh[S_NUM])
+			count++
+	if(count >= SH_BENCHES)
+	{
+		say(id,"%s has %d benches aboard: there is no room for another.",sh[S_NAME],SH_BENCHES)
+		return -1
+	}
+
+	return sh[S_NUM]
+}
+
+// He sets the bench down: the item leaves him and the bench joins the ship in one step. Its number in the ship, 0 when it was not done
+public H9Ships_BenchPut(id,num,item,const kind[],const owner[],const name[],Float:x,Float:y,Float:z,yaw)
+{
+	new i = ship_find(num),sh[SHIP],be[SBENCH],Float:o[3],had,slot
+	if(i < 0 || id < 1 || id > MAX_PLAYERS || !g_StKnown[id] || !is_user_alive(id) || !ship_ours(i))
+		return 0
+	ArrayGetArray(g_Ships,i,sh)
+	if(!sh[S_OPEN] || !sh[S_ENT] || !pev_valid(sh[S_ENT]) || !(crew_rights(id,sh) & RIGHT_CARGO) || (had = ARP_GetUserItemNum(id,item)) < 1)
+		return 0
+	for(new s = 1;s <= SH_BENCHES && !slot;s++)
+		if(bench_find(num,s) < 0)
+			slot = s
+	if(!slot)
+		return 0
+
+	pev(sh[S_ENT],pev_origin,o)
+	be[B_SHIP] = num
+	be[B_SLOT] = slot
+	copy(be[B_KIND],charsmax(be[B_KIND]),kind)
+	copy(be[B_OWNER],charsmax(be[B_OWNER]),owner)
+	copy(be[B_NAME],charsmax(be[B_NAME]),name)
+	clean_text(be[B_NAME])
+	be[B_X] = floatround(x - o[0])
+	be[B_Y] = floatround(y - o[1])
+	be[B_Z] = floatround(z - o[2])
+	be[B_YAW] = yaw
+	be[B_HP] = -1
+	ArrayPushArray(g_SBenches,be)
+
+	new text[64]
+	formatex(text,charsmax(text),"set down a bench (%s) aboard",kind)
+	st_begin()
+	st_benches(num)
+	st_item(id,item,had - 1)
+	st_log(num,g_StKey[id],text)
+	st_commit()
+	ARP_SetUserItemNum(id,item,had - 1)
+	central_soon(id)
+	benches_show(num)
+
+	return slot
+}
+
+// He packs his bench up: it leaves the ship and the item is his again, in one step. 1 when it was done
+public H9Ships_BenchTake(id,num,slot,item)
+{
+	new b = bench_find(num,slot),had,be[SBENCH]
+	if(b < 0 || id < 1 || id > MAX_PLAYERS || !g_StKnown[id] || item < 1)
+		return 0
+	had = ARP_GetUserItemNum(id,item)
+	ArrayGetArray(g_SBenches,b,be)
+	ArrayDeleteItem(g_SBenches,b)
+
+	new text[64]
+	formatex(text,charsmax(text),"packed up a bench (%s)",be[B_KIND])
+	st_begin()
+	st_benches(num)
+	st_item(id,item,had + 1)
+	st_log(num,g_StKey[id],text)
+	st_commit()
+	ARP_SetUserItemNum(id,item,had + 1)
+	central_soon(id)
+
+	return 1
+}
+
+public H9Ships_BenchTurn(num,slot,yaw)
+{
+	new b = bench_find(num,slot)
+	if(b < 0)
+		return 0
+	ArraySetCell(g_SBenches,b,yaw,B_YAW)
+	st_begin()
+	st_benches(num)
+	st_commit()
+
+	return 1
+}
+
+// Destroyed for good, or an admin took it away: gone from the ship, with nothing given back
+public H9Ships_BenchGone(num,slot,const why[])
+{
+	new b = bench_find(num,slot)
+	if(b < 0)
+		return 0
+	ArrayDeleteItem(g_SBenches,b)
+	st_begin()
+	st_benches(num)
+	st_log(num,"",why)
+	st_commit()
+
+	return 1
+}
+
+// Its health as the ship goes, kept while this map runs
+public H9Ships_BenchHp(num,slot,hp)
+{
+	new b = bench_find(num,slot)
+	if(b >= 0)
+		ArraySetCell(g_SBenches,b,hp,B_HP)
+}
+
+// From the central books: a bench aboard the ship that comes in (H9Ships_In). owner: "c<character>"
+public H9Ships_InBench(slot,const kind[],const owner[],const name[],x,y,z,yaw)
+{
+	if(!g_InNum || !g_InOurs || slot < 1 || slot > SH_BENCHES || bench_find(g_InNum,slot) >= 0)
+		return
+	new be[SBENCH]
+	be[B_SHIP] = g_InNum
+	be[B_SLOT] = slot
+	copy(be[B_KIND],charsmax(be[B_KIND]),kind)
+	if(owner[0])
+		formatex(be[B_OWNER],charsmax(be[B_OWNER]),"H9:%s",owner)
+	copy(be[B_NAME],charsmax(be[B_NAME]),name)
+	clean_text(be[B_NAME])
+	be[B_X] = x
+	be[B_Y] = y
+	be[B_Z] = z
+	be[B_YAW] = yaw
+	be[B_HP] = -1
+	ArrayPushArray(g_SBenches,be)
+}
+
+// The benches as the commit has them: [[slot, kind, owner, name, x, y, z, yaw]], owner "c<character>" (ARP's key without "H9:") or ""
+benches_json(num)
+{
+	new be[SBENCH],bool:first = true
+	j_raw(",^"benches^":[")
+	for(new b,count = ArraySize(g_SBenches);b < count;b++)
+	{
+		ArrayGetArray(g_SBenches,b,be)
+		if(be[B_SHIP] != num)
+			continue
+		j_raw("%s[%d,",first ? "" : ",",be[B_SLOT])
+		j_str(be[B_KIND])
+		j_raw(",")
+		if(equal(be[B_OWNER],"H9:",3))
+			j_str(be[B_OWNER][3])
+		else
+			j_str("")
+		j_raw(",")
+		j_str(be[B_NAME])
+		j_raw(",%d,%d,%d,%d]",be[B_X],be[B_Y],be[B_Z],be[B_YAW])
+		first = false
+	}
+	j_raw("]")
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- guests
 //
 // A pass to come aboard and to use the hold, for GUEST_SECONDS. With the central books havoc9.org keeps it for the HAVOC 9 account, and a guest can come from anywhere: the
@@ -11000,50 +11341,103 @@ public H9Ships_Invited(id,num,code,const err[],const member[],const name[],secon
 		say(id,"HAVOC 9's register does not answer. Try again.")
 }
 
-menu_guest(id,what)
-{
-	new sh[SHIP],u[GUEST],i = menu_ship_of(id,sh)
-	if(i < 0 || !may(id,sh,RIGHT_CREW) || what < 0 || what >= ArraySize(g_Guests))
-		return
-	ArrayGetArray(g_Guests,what,u)
-	if(u[U_SHIP] != sh[S_NUM])
-	{
-		list_page(id)
-		return
-	}
-
-	copy(g_MMember[id],charsmax(g_MMember[]),u[U_MEMBER])
-	menu_begin(id,u[U_NAME])
-	menu_line("Guest of %s",sh[S_NAME])
-	menu_gap()
-	menu_row(id,A_GUEST_OFF,0,"Take the pass back")
-	menu_row(id,A_GUESTS,0,"Back")
-	menu_show(id,"arpship.guest",u[U_NAME])
-}
-
-do_guest_off(id)
+// The guest list's rows take a pass back at once: "Remove <name>'s guest pass". A guest who is aboard is told and stays; only the door no longer opens for him.
+guest_off(id,const member[])
 {
 	new sh[SHIP],u[GUEST],i = menu_ship_of(id,sh)
 	if(i < 0 || !may(id,sh,RIGHT_CREW))
 		return
-	new g = guest_find(sh[S_NUM],g_MMember[id])
+	new g = guest_find(sh[S_NUM],member)
 	if(g >= 0)
 	{
 		ArrayGetArray(g_Guests,g,u)
 		ArrayDeleteItem(g_Guests,g)
 		guests_write()
-		if(g_StCentral && central_begin("H9Central_Uninvite"))
-		{
-			callfunc_push_int(id)
-			callfunc_push_int(sh[S_NUM])
-			callfunc_push_str(u[U_MEMBER],false)
-			callfunc_end()
-		}
-		say(id,"%s is no longer a guest of %s.",u[U_NAME],sh[S_NAME])
-		new who = player_by_key(u[U_MEMBER])
-		if(who && who != id)
-			say(who,"You are no longer a guest of %s.",sh[S_NAME])
+		uninvite_central(id,sh[S_NUM],u[U_MEMBER])
+		guest_log(id,sh[S_NUM],u[U_MEMBER])
+		say(id,"%s's guest pass for %s is taken back.",u[U_NAME],sh[S_NAME])
+		guest_told(id,sh,u[U_MEMBER])
 	}
+	list_open(id,L_GUESTS)
+}
+
+// havoc9.org forgets the pass, or (member "all") every pass of the ship, on every server
+uninvite_central(id,num,const member[])
+{
+	if(!g_StCentral || !central_begin("H9Central_Uninvite"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(num)
+	callfunc_push_str(member,false)
+	callfunc_end()
+}
+
+guest_log(id,num,const member[])
+{
+	new text[96]
+	formatex(text,charsmax(text),"took back the guest pass of %s",member)
+	st_begin()
+	st_log(num,g_StKey[id],text)
+	st_commit()
+}
+
+// The one whose pass was taken back, if he plays here
+guest_told(id,const sh[SHIP],const member[])
+{
+	new who = player_by_key(member),Float:lo[3],Float:hi[3]
+	if(!who || who == id || !is_user_connected(who))
+		return
+	if(sh[S_ENT] && pev_valid(sh[S_ENT]) && is_user_alive(who))
+	{
+		pev(sh[S_ENT],pev_absmin,lo)
+		pev(sh[S_ENT],pev_absmax,hi)
+		if(inside(who,lo,hi))
+		{
+			say(who,"Your guest pass for %s was taken back. You may stay aboard, but its door no longer opens for you from outside.",sh[S_NAME])
+			return
+		}
+	}
+	say(who,"Your guest pass for %s was taken back.",sh[S_NAME])
+}
+
+menu_guests_off(id)
+{
+	new sh[SHIP],i = menu_ship_of(id,sh),count
+	if(i < 0 || !may(id,sh,RIGHT_CREW))
+		return
+	guests_old()
+	for(new g = ArraySize(g_Guests) - 1;g >= 0;g--)
+		if(ArrayGetCell(g_Guests,g,U_SHIP) == sh[S_NUM])
+			count++
+
+	menu_begin(id,"Remove every guest pass")
+	menu_line("%s: %d guest pass%s.",sh[S_NAME],count,count == 1 ? "" : "es")
+	menu_line("Every one of them is taken back, on every server. Who is aboard may stay.")
+	menu_gap()
+	menu_row(id,count || g_StCentral ? A_GUESTS_OFF_YES : A_NONE,0,"Yes, remove every guest pass")
+	menu_row(id,A_GUESTS,0,"No, back to the guests")
+	menu_show(id,"arpship.guestsoff","Remove every guest pass")
+}
+
+do_guests_off(id)
+{
+	new sh[SHIP],u[GUEST],i = menu_ship_of(id,sh),count
+	if(i < 0 || !may(id,sh,RIGHT_CREW))
+		return
+	for(new g = ArraySize(g_Guests) - 1;g >= 0;g--)
+	{
+		if(ArrayGetCell(g_Guests,g,U_SHIP) != sh[S_NUM])
+			continue
+		ArrayGetArray(g_Guests,g,u)
+		ArrayDeleteItem(g_Guests,g)
+		guest_told(id,sh,u[U_MEMBER])
+		count++
+	}
+	guests_write()
+	// with the central books also the passes this server has not heard of yet
+	uninvite_central(id,sh[S_NUM],"all")
+	guest_log(id,sh[S_NUM],"everybody")
+	say(id,count == 1 ? "The guest pass for %s is taken back." : "Every guest pass for %s is taken back (%d).",sh[S_NAME],count)
 	list_open(id,L_GUESTS)
 }
 

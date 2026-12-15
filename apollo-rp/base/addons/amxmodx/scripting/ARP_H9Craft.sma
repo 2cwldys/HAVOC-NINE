@@ -199,6 +199,8 @@ new g_BOwner[BENCHES][36]            // the owner's character key, "" for one an
 new g_BName[BENCHES][33]
 new g_BEnt[BENCHES]
 new bool:g_BSeen[BENCHES]            // while the central list comes in
+new g_BShip[BENCHES]                 // aboard the ship with this number (ARP_H9Ships keeps it, and it goes where the ship goes), 0 on the map
+new g_BSlot[BENCHES]                 // ... its number in that ship. g_BNum is then -(ship * 16 + slot)
 new g_NextNum = 1
 new g_Waiting[MAX_PLAYERS + 1]       // what he asked of the central books (ASK_...)
 new g_WaitKind[MAX_PLAYERS + 1]      // ... about a bench of this kind
@@ -2854,6 +2856,8 @@ bench_new(num,const Float:at[3],yaw,const kind[],const owner[],const name[])
 	copy(g_BName[b],charsmax(g_BName[]),name)
 	g_BEnt[b] = 0
 	g_BSeen[b] = true
+	g_BShip[b] = 0
+	g_BSlot[b] = 0
 	g_BHp[b] = 100.0
 	g_BSmoke[b] = 0.0
 	g_BTold[b] = 0.0
@@ -2878,12 +2882,120 @@ bench_off(b)
 		engfunc(EngFunc_RemoveEntity,ent)
 }
 
+// the benches that stand on the map: one aboard a ship is not counted (arp_h9_craft_map)
 benches()
+{
+	new n
+	for(new b;b < BENCHES;b++)
+		if(g_BOn[b] && !g_BShip[b])
+			n++
+
+	return n
+}
+
+// all that stand here, aboard ships too
+benches_all()
 {
 	new n
 	for(new b;b < BENCHES;b++)
 		if(g_BOn[b])
 			n++
+
+	return n
+}
+
+// ---- aboard a ship (ARP_H9Ships keeps it with the ship: docs\ARP_SHIPS.txt, 1)
+
+bool:ships_begin(const func[])
+	return runs("ARP_H9Ships.amxx") && callfunc_begin(func,"ARP_H9Ships.amxx") == 1
+
+// The ship whose deck is under this spot: its number; 0 none; -1 he may not set a bench down there (ARP_H9Ships told him why). id 0: which ship only
+ship_at(id,const Float:at[3])
+{
+	if(!ships_begin("H9Ships_BenchAt"))
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_float(at[0])
+	callfunc_push_float(at[1])
+	callfunc_push_float(at[2])
+
+	return callfunc_end()
+}
+
+// ARP_H9Ships forgets it: destroyed for good, or taken away by an admin. False: it could not be asked
+bool:ship_lost(b,const why[])
+{
+	if(!ships_begin("H9Ships_BenchGone"))
+		return false
+	callfunc_push_int(g_BShip[b])
+	callfunc_push_int(g_BSlot[b])
+	callfunc_push_str(why,false)
+
+	return callfunc_end() == 1
+}
+
+bool:ship_turned(b)
+{
+	if(!ships_begin("H9Ships_BenchTurn"))
+		return false
+	callfunc_push_int(g_BShip[b])
+	callfunc_push_int(g_BSlot[b])
+	callfunc_push_int(g_BYaw[b])
+
+	return callfunc_end() == 1
+}
+
+// ARP_H9Ships: the ship rests, and its bench stands here (health: tenths of a percent, -1 whole). Again for one that stands: it is put there. 1 when it stands
+public H9Craft_ShipShow(ship,slot,Float:x,Float:y,Float:z,yaw,const kind[],const owner[],const name[],health)
+{
+	new Float:at[3],b = -1
+	if(!on() || ship < 1 || slot < 1 || slot > 15 || kind_of(kind) < 0)
+		return 0
+	at[0] = x
+	at[1] = y
+	at[2] = z
+	for(new i;i < BENCHES && b < 0;i++)
+		if(g_BOn[i] && g_BShip[i] == ship && g_BSlot[i] == slot)
+			b = i
+	if(b >= 0)
+	{
+		g_BAt[b] = at
+		g_BYaw[b] = turned(float(yaw))
+		ent_stand(b)
+		return 1
+	}
+	b = bench_new(-(ship * 16 + slot),at,turned(float(yaw)),kind,owner,name)
+	if(b < 0)
+		return 0
+	g_BShip[b] = ship
+	g_BSlot[b] = slot
+	if(health >= 0)
+	{
+		g_BHp[b] = floatclamp(float(health) / 10.0,0.0,100.0)
+		wear(b)
+	}
+
+	return 1
+}
+
+// ARP_H9Ships: the ship goes (lifts off, is stashed, leaves). Its benches go with it, their health kept there until the map changes
+public H9Craft_ShipHide(ship)
+{
+	new n
+	for(new b;b < BENCHES;b++)
+	{
+		if(!g_BOn[b] || g_BShip[b] != ship)
+			continue
+		if(ships_begin("H9Ships_BenchHp"))
+		{
+			callfunc_push_int(ship)
+			callfunc_push_int(g_BSlot[b])
+			callfunc_push_int(hurt(b) ? floatround(g_BHp[b] * 10.0) : -1)
+			callfunc_end()
+		}
+		bench_off(b)
+		n++
+	}
 
 	return n
 }
@@ -3018,11 +3130,6 @@ public _Bench(id,item)
 		ARP_ClientPrint(id,"You cannot set it down now.")
 		return
 	}
-	if(get_cvar_num("arp_h9_adventure_on") > 0)
-	{
-		ARP_ClientPrint(id,"A bench stands in a town, not out here.")
-		return
-	}
 	if(g_Waiting[id])
 	{
 		ARP_ClientPrint(id,"One moment: what you did before is still being written.")
@@ -3039,14 +3146,28 @@ public _Bench(id,item)
 		ARP_ClientPrint(id,"You have a %s on this map already. Pack it up first: CTRL+E on it.",g_KName[k])
 		return
 	}
-	if(benches() >= min(get_pcvar_num(p_Most),BENCHES))
+	if(!(pev(id,pev_flags) & FL_ONGROUND) || !spot(id,at,yaw))
+	{
+		ARP_ClientPrint(id,"There is no room for a bench before you.")
+		return
+	}
+	// on the deck of a ship it belongs to the ship, and does not count for the map
+	new ship = ship_at(id,at)
+	if(ship < 0)
+		return
+	if(!ship && get_cvar_num("arp_h9_adventure_on") > 0)
+	{
+		ARP_ClientPrint(id,"A bench stands in a town, or aboard a ship, not out here.")
+		return
+	}
+	if(!ship && benches() >= min(get_pcvar_num(p_Most),BENCHES))
 	{
 		ARP_ClientPrint(id,"There are enough benches on this map.")
 		return
 	}
-	if(!(pev(id,pev_flags) & FL_ONGROUND) || !spot(id,at,yaw))
+	if(ship && benches_all() >= BENCHES)
 	{
-		ARP_ClientPrint(id,"There is no room for a bench before you.")
+		ARP_ClientPrint(id,"No more benches can stand here.")
 		return
 	}
 	near_what(at,what,charsmax(what))
@@ -3058,6 +3179,35 @@ public _Bench(id,item)
 	if(walls_off(at,yaw))
 	{
 		ARP_ClientPrint(id,"It would block the way here. Set it against a wall.")
+		return
+	}
+
+	// aboard: ARP_H9Ships takes the item and keeps the bench with the ship, in one step, and has it stand (H9Craft_ShipShow)
+	if(ship)
+	{
+		get_user_name(id,name,charsmax(name))
+		new slot
+		if(ships_begin("H9Ships_BenchPut"))
+		{
+			callfunc_push_int(id)
+			callfunc_push_int(ship)
+			callfunc_push_int(item)
+			callfunc_push_str(g_KWord[k],false)
+			callfunc_push_str(key,false)
+			callfunc_push_str(name,false)
+			callfunc_push_float(at[0])
+			callfunc_push_float(at[1])
+			callfunc_push_float(at[2])
+			callfunc_push_int(yaw)
+			slot = callfunc_end()
+		}
+		if(slot < 1)
+		{
+			ARP_ClientPrint(id,"That cannot be done now. Try again in a moment.")
+			return
+		}
+		ARP_ClientPrint(id,"Your bench stands aboard the ship and belongs to it: it goes wherever the ship goes. E on it opens it, CTRL+E turns it or packs it up.")
+		h9vgui_notice(id,"arpcraft.note",H9V_NOTICE_BANNER,"Your bench stands aboard^nIt goes where the ship goes",4.0,0.5,150,220,150,-1.0,0.45)
 		return
 	}
 
@@ -3157,6 +3307,12 @@ public MenuOwner(id,menu,item)
 		new yaw = turn_to(id,b,false)
 		if(yaw < 0)
 			ARP_ClientPrint(id,"There is no room to turn it here, or it would block the way.")
+		else if(g_BShip[b])
+		{
+			g_BYaw[b] = yaw
+			ent_stand(b)
+			ship_turned(b)
+		}
 		else if(g_Books == BOOKS_CENTRAL)
 		{
 			if(!op(id,ASK_TURN,"^"act^":^"turn^",^"bench^":%d,^"yaw^":%d",g_BNum[b],yaw))
@@ -3182,6 +3338,27 @@ public MenuOwner(id,menu,item)
 	if(ARP_InvRoom(id,thing,1) < 1)
 	{
 		ARP_ClientPrint(id,"Your inventory is full.")
+		return PLUGIN_HANDLED
+	}
+	// aboard: the ship lets it go and the item is his, in one step
+	if(g_BShip[b])
+	{
+		new done
+		if(ships_begin("H9Ships_BenchTake"))
+		{
+			callfunc_push_int(id)
+			callfunc_push_int(g_BShip[b])
+			callfunc_push_int(g_BSlot[b])
+			callfunc_push_int(thing)
+			done = callfunc_end()
+		}
+		if(done != 1)
+		{
+			ARP_ClientPrint(id,"That cannot be done now. Try again in a moment.")
+			return PLUGIN_HANDLED
+		}
+		bench_off(b)
+		ARP_ClientPrint(id,"You packed your bench up.")
 		return PLUGIN_HANDLED
 	}
 	if(g_Books == BOOKS_CENTRAL)
@@ -3322,8 +3499,13 @@ broken(b,attacker)
 	if(attacker >= 1 && attacker <= MAX_PLAYERS && is_user_connected(attacker))
 		get_user_name(attacker,by,charsmax(by))
 
-	// what the central books do not hear of stays: it would stand there again in a minute
-	if(gone && g_Books == BOOKS_CENTRAL && !central_ask(0,num,"",none,-1))
+	// what the books do not hear of stays: it would stand there again in a minute, or when its ship comes back
+	if(gone && g_BShip[b])
+	{
+		if(!ship_lost(b,"a bench aboard was destroyed"))
+			gone = false
+	}
+	else if(gone && g_Books == BOOKS_CENTRAL && !central_ask(0,num,"",none,-1))
 		gone = false
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_At[id] == b + 1)
@@ -3339,7 +3521,7 @@ broken(b,attacker)
 		wear(b)
 		return
 	}
-	if(g_Books == BOOKS_LOCAL)
+	if(g_Books == BOOKS_LOCAL && !g_BShip[b])
 		row_del(num)
 	bench_off(b)
 }
@@ -3580,6 +3762,11 @@ public CmdAdd(id,level,cid)
 		console_print(id,"[ARP] There is no room for a bench before you.")
 		return PLUGIN_HANDLED
 	}
+	if(ship_at(0,at) > 0)
+	{
+		console_print(id,"[ARP] That is the deck of a ship: a bench there is its owner's or crew's, set down with the item.")
+		return PLUGIN_HANDLED
+	}
 	copy(kind,charsmax(kind),g_KWord[k])
 
 	if(g_Books == BOOKS_CENTRAL)
@@ -3609,7 +3796,15 @@ public CmdRemove(id,level,cid)
 		return PLUGIN_HANDLED
 	}
 	num = g_BNum[b]
-	if(g_Books != BOOKS_CENTRAL)
+	if(g_BShip[b])
+	{
+		if(!ship_lost(b,"an admin took a bench away"))
+		{
+			console_print(id,"[ARP] The ship's books cannot be asked now.")
+			return PLUGIN_HANDLED
+		}
+	}
+	else if(g_Books != BOOKS_CENTRAL)
 		row_del(num)
 	else if(!central_ask(id,num,"",none,-1))
 	{
@@ -3640,6 +3835,12 @@ public CmdTurn(id,level,cid)
 	new yaw = turn_to(id,b,true)
 	if(yaw < 0)
 		console_print(id,"[ARP] There is no room to turn it there, or you do not see it.")
+	else if(g_BShip[b])
+	{
+		g_BYaw[b] = yaw
+		ent_stand(b)
+		ship_turned(b)
+	}
 	else if(g_Books == BOOKS_CENTRAL)
 	{
 		if(!central_ask(id,g_BNum[b],"",none,yaw))
@@ -3663,8 +3864,8 @@ public CmdList(id,level,cid)
 		return PLUGIN_HANDLED
 	for(new b;b < BENCHES;b++)
 		if(g_BOn[b])
-			console_print(id,"%d  %s  at %.0f %.0f %.0f, %d degrees, kind %s, health %d of 100%s",g_BNum[b],g_BOwner[b][0] ? g_BName[b] : "(the server's)",g_BAt[b][0],g_BAt[b][1],g_BAt[b][2],g_BYaw[b],g_BKind[b],whole(b),g_BEnt[b] ? "" : ", NOT STANDING")
-	console_print(id,"[ARP] %d benches, kept %s",benches(),g_Books == BOOKS_CENTRAL ? "by HAVOC 9's server" : g_Books == BOOKS_LOCAL ? "in this server's database" : "(not known yet)")
+			console_print(id,"%d  %s  at %.0f %.0f %.0f, %d degrees, kind %s, health %d of 100%s%s",g_BNum[b],g_BOwner[b][0] ? g_BName[b] : "(the server's)",g_BAt[b][0],g_BAt[b][1],g_BAt[b][2],g_BYaw[b],g_BKind[b],whole(b),g_BEnt[b] ? "" : ", NOT STANDING",g_BShip[b] ? ", aboard a ship (its books keep it)" : "")
+	console_print(id,"[ARP] %d benches on the map and %d aboard ships here; the map's are kept %s",benches(),benches_all() - benches(),g_Books == BOOKS_CENTRAL ? "by HAVOC 9's server" : g_Books == BOOKS_LOCAL ? "in this server's database" : "(not known yet)")
 
 	return PLUGIN_HANDLED
 }
@@ -3858,7 +4059,7 @@ public H9Craft_BenchAdd(num,x,y,z,yaw,const kind[],const owner[],const name[])
 
 public H9Craft_BenchEnd()
 	for(new b;b < BENCHES;b++)
-		if(g_BOn[b] && !g_BSeen[b] && g_Books == BOOKS_CENTRAL)
+		if(g_BOn[b] && !g_BSeen[b] && !g_BShip[b] && g_Books == BOOKS_CENTRAL)
 			bench_off(b)
 
 // His character was loaded again or let go before an answer came: what the database has is what he has

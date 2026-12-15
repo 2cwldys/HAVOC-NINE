@@ -11,6 +11,7 @@
  *       st_deed(num,ship,valid), st_deed_void(num)   a deed's number; every saved copy of a void one is deleted
  *       st_crew(...), st_crew_off(...), st_crew_clear(...)
  *       st_cell(...), st_box_clear(...)   a cell of the hold or a crate
+ *       st_benches(ship)      the crafting benches aboard (ARP_H9Craft's), as memory has them
  *       st_log(...)           a line of the ships' log
  *   st_person(id)             remembers a player's key, account and name, so that he can be named as crew while he is away
  *   st_find(...)              looks such a name up; the plugin's StFound gets the answer
@@ -107,6 +108,25 @@ enum
 #define LAW_QUIET  2         // it is switched on: only the crew is told of landings and departures
 #define LAW_HELD   4         // the police have it: it stays stashed until the fee is paid
 
+// A crafting bench set down aboard (ARP_H9Craft shows it; docs\ARP_CRAFTING.txt, 1): where it stands, from the ship's origin. Ships are never turned, so its yaw is the map's.
+enum _:SBENCH
+{
+	B_SHIP,
+	B_SLOT,                  // 1 to SH_BENCHES, its own in the ship
+	B_KIND[16],              // the word of its kind in crafting.ini
+	B_OWNER[40],             // ARP's key of the character who set it down, "" for nobody's
+	B_NAME[32],
+	B_X,
+	B_Y,
+	B_Z,
+	B_YAW,
+	// not stored
+	B_HP,                    // tenths of a percent of its health, while this map runs (-1: whole)
+	B_SHOWN                  // ARP_H9Craft has it standing
+}
+
+#define SH_BENCHES 8         // benches aboard one ship
+
 enum _:CREW
 {
 	C_SHIP,
@@ -117,6 +137,7 @@ enum _:CREW
 
 new Array:g_Ships            // SHIP
 new Array:g_Crew             // CREW
+new Array:g_SBenches         // SBENCH
 new g_NextShip = 1
 new g_NextDeed = 1
 new g_TIds[] = "arp_ids"
@@ -131,7 +152,8 @@ new const g_StTables[][] =
 	"CREATE TABLE IF NOT EXISTS arp_h9_ship_people (authid TEXT PRIMARY KEY,acct INTEGER NOT NULL,acctname TEXT NOT NULL,name TEXT NOT NULL)",
 	"CREATE TABLE IF NOT EXISTS arp_h9_ship_meta (name TEXT PRIMARY KEY,value TEXT NOT NULL)",
 	"CREATE TABLE IF NOT EXISTS arp_h9_ship_log (at INTEGER NOT NULL,ship INTEGER NOT NULL,who TEXT NOT NULL,what TEXT NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS arp_h9_ship_law (ship INTEGER PRIMARY KEY,bits INTEGER NOT NULL)"
+	"CREATE TABLE IF NOT EXISTS arp_h9_ship_law (ship INTEGER PRIMARY KEY,bits INTEGER NOT NULL)",
+	"CREATE TABLE IF NOT EXISTS arp_h9_ship_benches (ship INTEGER NOT NULL,slot INTEGER NOT NULL,kind TEXT NOT NULL,owner TEXT NOT NULL,name TEXT NOT NULL,x INTEGER NOT NULL,y INTEGER NOT NULL,z INTEGER NOT NULL,yaw INTEGER NOT NULL,PRIMARY KEY(ship,slot))"
 }
 
 // The database and its tables. False: there are no ships on this server (g_StErr says why).
@@ -214,6 +236,27 @@ stock bool:st_load(Handle:conn)
 		return false
 	if(SQL_MoreResults(q) && !SQL_IsNull(q,0))
 		g_NextDeed = SQL_ReadResult(q,0) + 1
+	SQL_FreeHandle(q)
+
+	q = st_now(conn,"SELECT ship,slot,kind,owner,name,x,y,z,yaw FROM arp_h9_ship_benches ORDER BY ship,slot")
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		new be[SBENCH]
+		be[B_SHIP] = SQL_ReadResult(q,0)
+		be[B_SLOT] = SQL_ReadResult(q,1)
+		SQL_ReadResult(q,2,be[B_KIND],charsmax(be[B_KIND]))
+		SQL_ReadResult(q,3,be[B_OWNER],charsmax(be[B_OWNER]))
+		SQL_ReadResult(q,4,be[B_NAME],charsmax(be[B_NAME]))
+		be[B_X] = SQL_ReadResult(q,5)
+		be[B_Y] = SQL_ReadResult(q,6)
+		be[B_Z] = SQL_ReadResult(q,7)
+		be[B_YAW] = SQL_ReadResult(q,8)
+		be[B_HP] = -1
+		ArrayPushArray(g_SBenches,be)
+		SQL_NextRow(q)
+	}
 	SQL_FreeHandle(q)
 
 	q = st_now(conn,"SELECT ship,member,name,rights FROM arp_h9_ship_crew ORDER BY ship,name")
@@ -322,6 +365,24 @@ stock st_box_clear(ship,box,below)
 		st_add("DELETE FROM arp_h9_ship_cargo WHERE ship=%d AND cell<%d;",ship,below)
 	else
 		st_add("DELETE FROM arp_h9_ship_cargo WHERE ship=%d AND box=%d AND cell<%d;",ship,box,below)
+}
+
+// The benches aboard a ship, written whole
+stock st_benches(ship)
+{
+	new be[SBENCH],kind[36],owner[84],name[68]
+	st_touch(ship)
+	st_add("DELETE FROM arp_h9_ship_benches WHERE ship=%d;",ship)
+	for(new i,num = ArraySize(g_SBenches);i < num;i++)
+	{
+		if(ArrayGetCell(g_SBenches,i,B_SHIP) != ship)
+			continue
+		ArrayGetArray(g_SBenches,i,be)
+		st_quote(kind,charsmax(kind),be[B_KIND])
+		st_quote(owner,charsmax(owner),be[B_OWNER])
+		st_quote(name,charsmax(name),be[B_NAME])
+		st_add("INSERT INTO arp_h9_ship_benches (ship,slot,kind,owner,name,x,y,z,yaw) VALUES (%d,%d,'%s','%s','%s',%d,%d,%d,%d);",ship,be[B_SLOT],kind,owner,name,be[B_X],be[B_Y],be[B_Z],be[B_YAW])
+	}
 }
 
 stock st_log(ship,const who[],const what[])
