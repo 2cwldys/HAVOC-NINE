@@ -1410,6 +1410,50 @@ def flawless_lens(p):
     lens(p, (214, 44, 92), (104, 40, 176), (255, 186, 214), (200, 152, 50), (250, 220, 120), True)
 
 
+def backpack(p, cloth, trim, large):
+    """A backpack (ARP_H9Carry): a canvas pack with its top flap and buckles, a pocket on its front and the straps over its shoulders. The large one is
+    taller, on a metal frame that stands out above and below, with a rolled bedroll strapped on top."""
+    top, bot = (6.4, 29.6) if large else (9.6, 29)
+    if large:
+        p.line(8.4, 3.4, 8.4, 30.6, 0.9, SILV)
+        p.line(23.6, 3.4, 23.6, 30.6, 0.9, SILV)
+        p.line(8.4, 3.6, 23.6, 3.6, 0.9, SILV)
+    # the straps, seen beside the pack
+    p.path([(10.6, top + 1.2), (7.4, top + 6), (7.6, bot - 4)], 1.3, shade(trim, 0.8))
+    p.path([(21.4, top + 1.2), (24.6, top + 6), (24.4, bot - 4)], 1.3, shade(trim, 0.8))
+    # the body
+    p.rect(8.6, top, 23.4, bot, cloth, r=3.2)
+    p.rect(10, top + 1.4, 12.2, bot - 1.6, shade(cloth, 1.18), ol=None)
+    p.rect(20.6, top + 1.4, 22.2, bot - 1.6, shade(cloth, 0.82), ol=None)
+    # the flap, its two straps and buckles
+    fl = top + (8.2 if large else 7.2)
+    p.poly([(8.8, top + 2.4), (23.2, top + 2.4), (22.4, fl), (9.6, fl)], shade(cloth, 0.86), w=0.6)
+    for x in (12.4, 19.6):
+        p.rect(x - 0.9, fl - 3, x + 0.9, fl + 3, trim, w=0.4)
+        p.rect(x - 1.5, fl + 1.2, x + 1.5, fl + 3.4, GOLD, r=0.3, w=0.4)
+    # the pocket on the front
+    py = bot - (8.4 if large else 7.6)
+    p.rect(11, py, 21, bot - 2, shade(cloth, 0.92), r=1.2, w=0.6)
+    p.line(11.6, py + 2, 20.4, py + 2, 0.5, shade(cloth, 0.7))
+    p.rect(15, py + 1.2, 17, py + 3, trim, w=0.4)
+    if large:
+        # the bedroll on top, under the frame's bar
+        p.rect(7, 1.2, 25, 6.6, (120, 88, 160), r=2.6, w=0.6)
+        p.line(11, 1.6, 11, 6.2, 0.6, BRN)
+        p.line(21, 1.6, 21, 6.2, 0.6, BRN)
+        p.ell(23.2, 1.4, 25.4, 6.4, shade((120, 88, 160), 0.7), w=0.4)
+
+
+def small_backpack(p):
+    """The Small Backpack: an olive canvas pack with brown straps."""
+    backpack(p, OLIVE, BRN, False)
+
+
+def large_backpack(p):
+    """The Large Backpack: a tan expedition pack on a metal frame, a bedroll on top."""
+    backpack(p, (176, 140, 92), DBRN, True)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1492,6 +1536,9 @@ LATER = {
     # Lenses ground from the asteroid's crystals (configs\\arp\\crafting_gun.ini)
     "Focusing Lens": focusing_lens,
     "Flawless Lens": flawless_lens,
+    # The backpacks that let a player carry more (ARP_H9Carry, docs\\ARP_CARRY.txt)
+    "Small Backpack": small_backpack,
+    "Large Backpack": large_backpack,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
