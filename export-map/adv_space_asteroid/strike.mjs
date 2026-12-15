@@ -176,9 +176,10 @@ export function liftButtons(b, L, cell) {
   else button(Object.assign([cx + 84, y0 - 22, low + 52, cx + 112, y0 - 16, low + 76], { face: { south: T.screen } }));
 }
 
-/** configs/arp/maps/adv_space_asteroid/crystals.ini: the agreed format (ARP_H9Mining reads it; docs/ARP_MINING.txt). */
-export function placesIni({ crystals, spice, made }) {
-  const n = (k) => crystals.filter((c) => c.kind === k).length;
+/** configs/arp/maps/adv_space_asteroid/crystals.ini: the agreed format (ARP_H9Mining reads it; docs/ARP_MINING.txt). The ore's lines come after all the crystals' and
+ *  the Spice's, so that those stay where they were in the file. */
+export function placesIni({ crystals, spice, ores = [], made }) {
+  const n = (k) => crystals.filter((c) => c.kind === k).length, o = (k) => ores.filter((c) => c.kind === k).length;
   return [
     "; crystals.ini of adv_space_asteroid: the places of the crystals and the Spice to mine, for ARP_H9Mining (docs/ARP_MINING.txt).",
     `; Written by ${made}: change that, not this. A rebuild writes it again.`,
@@ -191,5 +192,12 @@ export function placesIni({ crystals, spice, made }) {
     "; the Spice vault, behind the Tube Queen",
     ...spice.map((s) => `spice ${s.at.join(" ")} ${s.yaw}`),
     "",
+    ...(ores.length ? [
+      ";   ore <kind> <x> <y> <z> [yaw]         kind: iron copper tin silver titanium iridium",
+      `; ${ores.length} ores: ${["iron", "copper", "tin", "silver", "titanium", "iridium"].map((k) => `${k} ${o(k)}`).join(", ")}`,
+      "",
+      ...["surface", "l1", "l2", "l3"].flatMap((zone) => ores.some((c) => c.zone === zone) ? [`; the ore of ${{ surface: "the surface", l1: "level 1", l2: "level 2", l3: "level 3" }[zone]}`,
+        ...ores.filter((c) => c.zone === zone).map((c) => `ore ${c.kind} ${c.at.join(" ")} ${c.yaw}`), ""] : []),
+    ] : []),
   ].join("\r\n");
 }

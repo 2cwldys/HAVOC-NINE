@@ -388,9 +388,9 @@ if (!MW) {
   prop(pad.brushes); ent(pad.entities); PADS.push(pad);
 }
 
-// ======================================== THE CRYSTALS TO MINE ========================================================================
-// Their places, for the plugin: at the foot of a wall, never on a way, spread out. Each has a little light of its own colour in the map.
-const spots = [];
+// ======================================== THE CRYSTALS AND THE ORE TO MINE ============================================================
+// Their places, for the plugin: at the foot of a wall, never on a way, spread out. Each crystal has a little light of its own colour in the map.
+const spots = [], ores = [];
 if (!MW) {
   const q = dice(1234);
   const put = (zone, kind, x, y, z) => spots.push({ zone, kind, at: [Math.round(x), Math.round(y), Math.round(z)], yaw: Math.round(q(0, 360)) });
@@ -409,8 +409,28 @@ if (!MW) {
     put(L.id, kind, x, y, c.f); n++;
   }
   writeFileSync(join(OUT, "crystals.json"), JSON.stringify(spots, null, 1));
+  // ---- the ore: after the crystals, with dice of its own, so that not one crystal moves. The same rules (the foot of a wall below, off the ways above), and clear of
+  // every crystal and Spice node. No light of its own in the map: dull rock, and the map was compiled before it (the beam's light shows it)
+  const qo = dice(4321);
+  const clear = (x, y, zone, d, dc) => ores.every((s) => s.zone !== zone || Math.hypot(s.at[0] - x, s.at[1] - y) > d) && spots.every((s) => s.zone !== zone || Math.hypot(s.at[0] - x, s.at[1] - y) > dc)
+    && (zone !== "l3" || SPICE.every((s) => Math.hypot(s.at[0] - x, s.at[1] - y) > 400));
+  const dig = (zone, kind, x, y, z) => ores.push({ zone, kind, at: [Math.round(x), Math.round(y), Math.round(z)], yaw: Math.round(qo(0, 360)) });
+  for (const [kind, many] of P.ORES.surface) for (let n = 0, k = 0; n < many && k < 20000; k++) {
+    const x = qo(-6400, 6400), y = qo(-1700, 6600), z = P.ground(x, y), slope = Math.hypot(P.ground(x + 60, y) - P.ground(x - 60, y), P.ground(x, y + 60) - P.ground(x, y - 60)) / 120;
+    if (slope > 0.5 || !clear(x, y, "surface", 360, 300) || P.ROADS.some((w) => w.at.some((a) => Math.hypot(a[0] - x, a[1] - y) < 330)) || (Math.abs(x) < 900 && y > 3900 && y < 5900) || P.LIFTS.some((l) => Math.hypot(x - l.cell[0] - 128, y - l.cell[1] - 128) < 420)) continue;
+    dig("surface", kind, x, y, z); n++;
+  }
+  for (const L of P.LEVELS) for (const [kind, many] of P.ORES[L.id]) for (let n = 0, k = 0; n < many && k < 60000; k++) {
+    const x = qo(L.x0 + 100, L.x1 - 100), y = qo(L.y0 + 100, L.y1 - 100), c = L.look(x, y);
+    if (c.inside < 70 || c.inside > 190 || c.g - c.f < 110 || L.skip.some((s) => x > s[0] - 60 && x < s[2] + 60 && y > s[1] - 60 && y < s[3] + 60)) continue;
+    const slope = Math.hypot(L.floor(x + 24, y) - L.floor(x - 24, y), L.floor(x, y + 24) - L.floor(x, y - 24)) / 48;
+    if (slope > 0.75 || !clear(x, y, L.id, 240, 200)) continue;
+    dig(L.id, kind, x, y, c.f); n++;
+  }
+  for (const [zone, list] of Object.entries(P.ORES)) for (const [kind, many] of list) { const got = ores.filter((s) => s.zone === zone && s.kind === kind).length; if (got < many) console.log(`  ore: only ${got} of ${many} ${kind} on ${zone}`); }
+  writeFileSync(join(OUT, "ores.json"), JSON.stringify(ores, null, 1));
   // the places for ARP_H9Mining, in the agreed format (strike.mjs placesIni), into the game's configs as well (H9XASH, apollo-rp/base)
-  const places = placesIni({ crystals: spots, spice: SPICE, made: "export-map/adv_space_asteroid/build.mjs" });
+  const places = placesIni({ crystals: spots, spice: SPICE, ores, made: "export-map/adv_space_asteroid/build.mjs" });
   writeFileSync(join(OUT, "crystals.ini"), places);
   for (const base of [join(GAME, "ts"), join(REPO, "apollo-rp/base")]) {
     const dir = join(base, "addons/amxmodx/configs/arp/maps", NAME);
@@ -462,7 +482,7 @@ const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: 24000, 
 const file = join(OUT, `${MAP}.map`);
 writeFileSync(file, S.writeMap(map));
 const total = world.length + ents.reduce((n, e) => n + (e.brushes?.length ?? 0), 0);
-console.log(`${MAP}.map: ${total} brushes (${world.length} world; ${Object.entries(detail).map(([k, v]) => `${k} ${v.length}`).join(", ")}), ${ents.length} entities, ${spots.length} crystals`);
+console.log(`${MAP}.map: ${total} brushes (${world.length} world; ${Object.entries(detail).map(([k, v]) => `${k} ${v.length}`).join(", ")}), ${ents.length} entities, ${spots.length} crystals, ${ores.length} ores`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
 for (const w of (plan.warnings ?? []).slice(0, 8)) console.log(`  plan warn  ${w}`);

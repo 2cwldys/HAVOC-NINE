@@ -131,3 +131,7 @@ export const BRIDGES = [[1250, 520, 144], [150, 520, 144], [-750, 520, 144]];
 export const CRYSTALS = {
   surface: [["quartz", 34], ["azurite", 12]], l1: [["azurite", 22], ["verdite", 16]], l2: [["verdite", 18], ["aurite", 12]], l3: [["aurite", 18], ["pyrope", 14], ["voidstone", 5]],
 };
+/** The ore to mine (ARP_H9Mining's "ore" lines), the common metals near the top and the rare ones deep: 116 nodes, placed after the crystals and clear of them. */
+export const ORES = {
+  surface: [["iron", 22], ["copper", 14], ["tin", 12]], l1: [["copper", 10], ["tin", 8], ["silver", 10]], l2: [["silver", 10], ["titanium", 12]], l3: [["titanium", 10], ["iridium", 8]],
+};
