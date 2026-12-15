@@ -36,8 +36,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 later is both targets, cmake --build reTS\build-win32 --config Release --target hl client (item 148)
                 the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
                 the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
-Size          : 2686976 bytes
-SHA256        : 7818B162D1730C5EFF9E14FF7CF97226831E01F7BF995ACD9D3CD3FB1B2FB67E
+                the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
+Size          : 2691072 bytes
+SHA256        : 2777DEB75EA2D6C5A1AB7F0221494832E2701E98EB09B102B7023F5963099FD6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2271,3 +2272,19 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    screens and two font widths, with a search open): 35602 checks, 0 failed. Not seen in a game yet.
 
     client.dll MD5 : 503951342e189767c160ca87c9c08cc7
+
+151. Return to the hive: this game looks for an open hive server itself (2026-12-15; docs\ARP_GATE.txt; apollo-rp\ORIGIN.txt item 163)
+   cl_dll/h9_travel.cpp: H9Go "hive <n>" from Apollo RP's ARP_H9Gate, sent when the gate's "Return to the hive" found no hive and no other
+   city in the server's own list from havoc9.org (a map the site does not list, or no answer) and arp_h9_gate_home names none, and only to a
+   game that says it reads it (the userinfo key _h9hive, 1). This game asks havoc9.org's list again (h9_servers, as for a ship), asks each
+   server it authenticates (o and r of _h9srv, at most 24) for its map, players and slots through the engine's NetAPI (a details request,
+   3 seconds), and picks: the h9_tsrp_hive server with the most players that has room for n, else another city (h9_tsrp_, not
+   h9_tsrp_space, never a test map) with room, the busiest. It tells the server "h9_gate_hive <address> <name>", or "h9_gate_nohive"; the
+   server holds the player in the transporter's light and sends H9Go with that address, which this game follows as for a ship, only when
+   havoc9.org's list authenticates it, with the gate's cvar cl_h9_gatetravel and "Beaming to <name>" on the join screen. The server names
+   no address with "hive". cl_h9_gatetravel 0 and the browser game say so and answer nothing; a second "hive" within 20 seconds is not
+   followed. cl_dll/h9_travel_calc.h: HiveParse, ListAuthenticated, InfoValue, HiveMap, CityMap, PickReturn.
+   tests/h9travel_test.cpp: TestHive (the word, the list, a server's details, the maps, and the three steps of the pick: the hive, another
+   city, none): 104 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 1f5e56a021ef6629b0243459b8ec0997

@@ -1,4 +1,5 @@
-// H9: what h9_travel.cpp decides without the engine: which address or ship is one, and whether havoc9.org authenticates the address.
+// H9: what h9_travel.cpp decides without the engine: which address or ship is one, whether havoc9.org authenticates the address,
+// and which server of its list "Return to the hive" goes to.
 #pragma once
 
 #include <stdio.h>
@@ -111,5 +112,174 @@ inline void CleanName(char* out, size_t size, const char* in)
 		if (*in >= 32 && *in < 127 && *in != '%' && *in != '"' && *in != ';' && *in != '\\')
 			out[n++] = *in;
 	out[n] = 0;
+}
+
+// "hive" or "hive 3": the gate's "Return to the hive" found no server in the server's own list, and this game looks for one in havoc9.org's
+// (ARP_H9Gate). The number is how many go: the player and those who go with him (1 when it is not said, 1 to 64). false when it is no such word
+inline bool HiveParse(const char* s, int* room)
+{
+	if (!s || !room || strncmp(s, "hive", 4) != 0)
+		return false;
+	*room = 1;
+	if (!s[4])
+		return true;
+	if (s[4] != ' ' || !s[5])
+		return false;
+	int digits = 0, value = 0;
+	for (s += 5; *s; s++)
+	{
+		if (*s < '0' || *s > '9' || ++digits > 2)
+			return false;
+		value = value * 10 + *s - '0';
+	}
+	if (value < 1 || value > 64)
+		return false;
+	*room = value;
+	return true;
+}
+
+const int ADDRESS_SIZE = 24; // "255.255.255.255:65535" and its end
+
+// The addresses of _h9srv (Authenticated) that havoc9.org authenticates (o and r), in its order: at most `most`. How many
+inline int ListAuthenticated(const char* list, char (*out)[ADDRESS_SIZE], int most)
+{
+	int n = 0;
+	if (!list || !out)
+		return 0;
+	while (n < most && *list)
+	{
+		while (*list == ' ')
+			list++;
+		const char* eq = strchr(list, '=');
+		if (!*list || !eq)
+			break;
+		const char* end = strchr(eq, ' ');
+		const size_t len = (size_t)(eq - list);
+		if (len < ADDRESS_SIZE && (eq[1] == 'o' || eq[1] == 'r') && (eq[2] == ' ' || !eq[2]))
+		{
+			memcpy(out[n], list, len);
+			out[n][len] = 0;
+			int i = 0;
+			for (; i < n && strcmp(out[i], out[n]); i++)
+				;
+			if (AddressOk(out[n]) && i == n)
+				n++;
+		}
+		if (!end)
+			break;
+		list = end;
+	}
+	return n;
+}
+
+// The value of a key in an info string "\key\value\key\value" (a server's details, as the engine's NetAPI gives them). "" and false without it
+inline bool InfoValue(const char* info, const char* key, char* out, size_t size)
+{
+	if (!out || !size)
+		return false;
+	out[0] = 0;
+	if (!info || !key)
+		return false;
+	const size_t klen = strlen(key);
+	while (*info == '\\')
+	{
+		const char* k = info + 1;
+		const char* v = strchr(k, '\\');
+		if (!v)
+			return false;
+		const char* end = strchr(v + 1, '\\');
+		const size_t vlen = end ? (size_t)(end - v - 1) : strlen(v + 1);
+		if ((size_t)(v - k) == klen && !strncmp(k, key, klen))
+		{
+			const size_t n = vlen < size - 1 ? vlen : size - 1;
+			memcpy(out, v + 1, n);
+			out[n] = 0;
+			return true;
+		}
+		if (!end)
+			return false;
+		info = end;
+	}
+	return false;
+}
+
+inline bool SameNoCase(const char* a, const char* b, size_t n)
+{
+	for (size_t i = 0; i < n; i++)
+	{
+		char x = a[i], y = b[i];
+		if (x >= 'A' && x <= 'Z')
+			x += 'a' - 'A';
+		if (y >= 'A' && y <= 'Z')
+			y += 'a' - 'A';
+		if (x != y)
+			return false;
+		if (!x)
+			return true;
+	}
+	return true;
+}
+
+// the hive, where "Return to the hive" goes first
+inline bool HiveMap(const char* map)
+{
+	return map && strlen(map) == 12 && SameNoCase(map, "h9_tsrp_hive", 12);
+}
+
+// another city of the roleplay: h9_tsrp_ and a name, not open space (ships only) and never a test map
+inline bool CityMap(const char* map)
+{
+	if (!map || strlen(map) <= 8 || !SameNoCase(map, "h9_tsrp_", 8) || (strlen(map) == 13 && SameNoCase(map, "h9_tsrp_space", 13)))
+		return false;
+	for (const char* p = map; *p; p++)
+		if (SameNoCase(p, "test", 4))
+			return false;
+	return true;
+}
+
+// A server of havoc9.org's list, as it answered: its map, its players and its slots. up: it answered
+struct Srv
+{
+	char address[ADDRESS_SIZE];
+	char name[64];
+	char map[40];
+	int players;
+	int max;
+	bool up;
+};
+
+enum
+{
+	PICK_NONE = -1,
+	PICK_HIVE = 0, // a server on the hive
+	PICK_CITY = 1  // no hive: another city
+};
+
+// Where "Return to the hive" goes, in the owner's order: the hive server with the most players that has room for `room`; else any other
+// city (CityMap) with room, the one with the most players; else none (the hive in the player's own game, or nothing). Of two as full,
+// the first in the list. *which: the index, -1 for none
+inline int PickReturn(const Srv* s, int n, int room, int* which)
+{
+	int best[2] = {-1, -1};
+	if (which)
+		*which = -1;
+	if (!s)
+		return PICK_NONE;
+	for (int i = 0; i < n; i++)
+	{
+		if (!s[i].up || (s[i].max > 0 && s[i].max - s[i].players < room))
+			continue;
+		const int kind = HiveMap(s[i].map) ? PICK_HIVE : CityMap(s[i].map) ? PICK_CITY : PICK_NONE;
+		if (kind != PICK_NONE && (best[kind] < 0 || s[i].players > s[best[kind]].players))
+			best[kind] = i;
+	}
+	for (int kind = PICK_HIVE; kind <= PICK_CITY; kind++)
+		if (best[kind] >= 0)
+		{
+			if (which)
+				*which = best[kind];
+			return kind;
+		}
+	return PICK_NONE;
 }
 }
