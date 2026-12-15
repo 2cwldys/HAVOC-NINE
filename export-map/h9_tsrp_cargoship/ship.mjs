@@ -2,7 +2,7 @@
 // interior, one texture theme (the hive's cyber set, embedded). A tall vaulted hold with curved ribs, the spine bridge
 // through it and upper catwalks joined by a cross catwalk; a vaulted spine; a round engine room round its core; crew
 // rooms with cut corners and curved ceiling coves; a cockpit with a curved glass nose and a wrap-around console.
-// It is a sub-BSP: entities named for the ship plugin (ship_terminal, ship_fuel, ship_boarding, ship_crate_N,
+// It is a sub-BSP: entities named for the ship plugin (ship_terminal, ship_fuel, ship_boarding, ship_transporter, ship_crate_N,
 // airlock_outer, cargo_ramp). BSP2, Xash, 4 threads.   node ship.mjs   (map and pictures in out)
 // Air (ARP_H9Air, docs\ARP_AIR.txt): on a vacuum map the inside has air (marks named ship_h9_air) and both ways out are airlocks
 // that cycle (ship_lock: the starboard lock; ship_stern: the stern door to the pad and an inner door behind it). Elsewhere they are plain doors.
@@ -163,6 +163,20 @@ for (const [x, y] of crates) add(crate([x - 32, y - 32, 0], [x + 32, y + 32, 64]
 add(crate([908, 80, 64], [972, 144, 128]));
 add(box([452, -112, 0], [460, 112, 4], { name: "stripes2", scale: 1 })); // hazard stripes at the ramp bay's mouth
 
+// ---- the transporter pad: on the hold floor, port side, between the bridge and the hull ----------------------------
+// Whoever comes aboard (boards, beams up) stands on it (ship_boarding); E at its console beams down to what the ship is in orbit of
+// (ARP_H9Ships). No sprite: a ship that lands in a running game may not find one loaded; the light is the textures' and the compile's.
+const PAD = [740, 116], PAD_R = 44;
+add(cylinder("z", PAD, PAD_R + 12, 0, 4, { top: "cyberfloor", sides: "stripes2", bottom: FRAME }, { sides: 16, snap: 1 })); // its base, striped
+add(cylinder("z", PAD, PAD_R, 4, 8, { top: { name: "gratefloorcyber", scale: 0.5 }, sides: "cyber_blue", bottom: FRAME }, { sides: 16, snap: 1 })); // the pad, its rim glowing
+for (const a of [135, 225, 315]) { // posts round it, their caps glowing
+  const px = Math.round(PAD[0] + Math.cos((a * Math.PI) / 180) * 68), py = Math.round(PAD[1] + Math.sin((a * Math.PI) / 180) * 68);
+  add(box([px - 6, py - 6, 0], [px + 6, py + 6, 88], { sides: FRAME, top: FRAME, bottom: FRAME }));
+  add(box([px - 8, py - 8, 88], [px + 8, py + 8, 96], "cyber_blue"));
+}
+{ const min = [812, 96, 0], max = [828, 136, 44]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // the console's stand
+{ const min = [810, 94, 44], max = [830, 138, 68]; add(box(min, max, fitted("cypermonitorblu", [128, 96], min, max, { whole: true, faces: ["west"], rest: FRAME }))); } // its screen, toward the pad
+
 // ---- the engine room: core, platform ring, the fuel intake --------------------------------------------------------
 add(cylinder("z", [220, 0], 48, 128, 320, "cyberpc", { sides: 16, snap: 1 }));
 add(arch("z", { centre: [220, 0], radius: 64, outer: 80, angles: [0, 360], pieces: 16, snap: 1 }, 128, 144, FRAME)); // the ring round the core's foot
@@ -250,7 +264,11 @@ const entities = [
   pointEntity("info_target", [1790, 0, 180], { targetname: "ship_terminal" }),
   pointEntity("info_target", [1620, -140, 180], { targetname: "ship_cargo" }), // the side screen: it opens the hold
   pointEntity("info_target", [92, 0, 176], { targetname: "ship_fuel" }),
-  pointEntity("info_target", [1486, -168, 165], { targetname: "ship_boarding" }),
+  pointEntity("info_target", [PAD[0], PAD[1], 45], { targetname: "ship_boarding" }), // on the transporter pad: whoever comes aboard
+  pointEntity("info_target", [800, 116, 52], { targetname: "ship_transporter" }), //  at the pad's console: E there
+  light([PAD[0], PAD[1], 150], { color: [140, 110, 255], brightness: 220 }), //       the pad's own light
+  // the pad's light in the air over it, which bodies pass through
+  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R - 8, 9, 10, "cyber_blue", { sides: 16, snap: 1 })], { rendermode: 5, renderamt: 110 }),
   ...[1, -1].map((side, i) => pointEntity("info_target", [-72, 330 * side, 220], { targetname: "ship_exhaust_" + (i + 1) })), // where the engines glow in flight
   ...crates.map(([x, y], i) => pointEntity("info_target", [x, y, 72], { targetname: "ship_crate_" + (i + 1) })),
   // the doors: one whole door picture on each face of the leaf, centred; they slide up when walked to. The airlock's inner one is named
@@ -319,7 +337,7 @@ for (const e of plan.errors) console.log("ERROR: " + e);
 for (const w of plan.warnings) console.log("warning: " + w);
 if (plan.errors.length) process.exit(1);
 // every part of the ship is walked to from the airlock, doors open (the outer doors and the stern's stand-ins left out)
-const SPOTS = { "ramp bay": [300, 0, 10], "stern door": [84, 0, 10], "hold floor": [840, 0, 10], bridge: [700, 0, 138], "engine room": [330, 60, 138], "spine, aft": [420, 0, 138], "spine, fore": [1400, 0, 138],
+const SPOTS = { "transporter pad": [PAD[0], PAD[1], 18], "ramp bay": [300, 0, 10], "stern door": [84, 0, 10], "hold floor": [840, 0, 10], bridge: [700, 0, 138], "engine room": [330, 60, 138], "spine, aft": [420, 0, 138], "spine, fore": [1400, 0, 138],
   "starboard catwalk": [1000, -136, 250], "port catwalk": [1000, 136, 250], "cross catwalk": [840, 0, 250], "crew quarters": [1320, 150, 138], galley: [1512, 160, 138], cabin: [1320, -150, 138], cockpit: [1640, 60, 138] };
 const walk = reachOf(docked, { from: [[1486, -168, 165]], to: Object.values(SPOTS), open: ["airlock_outer"], parts: false, touch: 24 });
 const cut = Object.entries(SPOTS).filter(([, at]) => !((walk.walked(at[0], at[1], at[2] + 8) ?? -Infinity) >= at[2] - 18)).map(([name]) => name);

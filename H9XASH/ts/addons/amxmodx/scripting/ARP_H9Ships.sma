@@ -280,6 +280,8 @@ enum
 
 new Array:g_Guests                               // GUEST: who has a pass to come aboard
 new bool:g_AtTerm[MAX_PLAYERS + 1]               // his guest list was opened at the ship's terminal
+new g_AtPad[MAX_PLAYERS + 1]                     // the transporter pad's console he last pressed E on (0: the terminal, or none)
+new Array:g_Pads                                 // the consoles of the transporter pads of the ships that stand here: iuser2 the ship's number
 new g_IShip[MAX_PLAYERS + 1]                     // the ship he was invited to, until he is asked
 new g_IName[MAX_PLAYERS + 1][32]
 new g_IBy[MAX_PLAYERS + 1][32]
@@ -481,7 +483,8 @@ enum
 	A_OVER_DOWN_YES,
 	A_FAR_STASH,
 	A_SUIT_SHOP,
-	A_SUIT_BUY
+	A_SUIT_BUY,
+	A_PAD
 }
 
 enum
@@ -664,6 +667,7 @@ public ARP_Init()
 	g_Crew = ArrayCreate(CREW)
 	g_Cargo = ArrayCreate(CARGO)
 	g_Boxes = ArrayCreate()
+	g_Pads = ArrayCreate()
 
 	g_Books = h9_cfg_num("arp_h9_central",1) && is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 ? BOOKS_WAIT : BOOKS_LOCAL
 	// its own are read in any case: if they turn out to count, their deeds must be items before the first player is loaded
@@ -791,6 +795,7 @@ public client_putinserver(id)
 	g_IShip[id] = 0
 	g_BShip[id] = 0
 	g_AtTerm[id] = false
+	g_AtPad[id] = 0
 	g_CentralAt[id] = 0
 	g_Ready[id] = false
 	central_forget(id)
@@ -2512,6 +2517,7 @@ menu_act(id,act,arg)
 		case A_NET_DOWN: do_net(id,NET_DOWN)
 		case A_DOWN: menu_down(id)
 		case A_DOWN_YES: do_down(id)
+		case A_PAD: menu_pad(id)
 		case A_BEAM: beam_begin(id)
 		case A_GUESTS:
 		{
@@ -4446,6 +4452,18 @@ ship_open_up(i,num)
 		}
 	}
 
+	// the transporter pad (its marker ship_transporter: the console beside it): beams down to what the ship is in orbit of
+	if(marker(num,"ship_transporter",0,at))
+	{
+		copy(name,32,"Transporter pad")
+		new pad = ARP_RegisterNpc(name,at,0.0,g_NoModel,"_Pad",1)
+		if(pev_valid(pad))
+		{
+			set_pev(pad,pev_iuser2,num)
+			ArrayPushCell(g_Pads,pad)
+		}
+	}
+
 	if(!g_HaveBox)
 		return
 
@@ -4554,6 +4572,15 @@ ship_cargo_drop(i)
 	port = ArrayGetCell(g_Ships,i,S_TERM)
 	if(port && pev_valid(port))
 		remove_entity(port)
+	for(new p = ArraySize(g_Pads) - 1;p >= 0;p--)
+	{
+		new pad = ArrayGetCell(g_Pads,p)
+		if(pev_valid(pad) && pev(pad,pev_iuser2) != num)
+			continue
+		ArrayDeleteItem(g_Pads,p)
+		if(pev_valid(pad))
+			remove_entity(pad)
+	}
 	ArraySetCell(g_Ships,i,0,S_TERM)
 	ArraySetCell(g_Ships,i,0,S_PORT)
 	ArraySetCell(g_Ships,i,0,S_OPEN)
@@ -7167,9 +7194,71 @@ public _Terminal(id,ent)
 		return PLUGIN_HANDLED
 
 	g_MShip[id] = pev(ent,pev_iuser2)
+	g_AtPad[id] = 0
 	menu_fly(id)
 
 	return PLUGIN_HANDLED
+}
+
+// E on the console of a ship's transporter pad
+public _Pad(id,ent)
+{
+	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
+		return PLUGIN_HANDLED
+
+	g_MShip[id] = pev(ent,pev_iuser2)
+	g_AtPad[id] = ent
+	menu_pad(id)
+
+	return PLUGIN_HANDLED
+}
+
+// He stands at the terminal or at the transporter pad of his menu's ship: for the transporter. Its place in memory, or -1
+at_beam(id,sh[SHIP])
+{
+	new i = at_terminal(id,sh)
+	if(i >= 0)
+		return i
+	new pad = g_AtPad[id]
+	if(!pad || !pev_valid(pad) || !is_user_alive(id) || ship_find(g_MShip[id]) < 0)
+		return -1
+	i = menu_ship_of(id,sh)
+	if(i < 0 || pev(pad,pev_iuser2) != sh[S_NUM] || !ARP_NpcDistance(id,pad))
+		return -1
+	return i
+}
+
+// The pad's console: down to what the ship is in orbit of, the same as the terminal's transporter
+menu_pad(id)
+{
+	new sh[SHIP],i = at_beam(id,sh)
+	if(i < 0 || !g_AtPad[id])
+		return
+
+	new bool:may_fly = (rights_of(id,sh) & RIGHT_LAUNCH) != 0
+	menu_begin(id,"Transporter pad")
+	menu_line("%s",sh[S_NAME])
+	if(g_FShip == sh[S_NUM])
+		menu_line("The ship is under way. Wait until it is still.")
+	else if(g_Space && g_OverShip == sh[S_NUM])
+	{
+		menu_line("Over: %s",g_OverName)
+		menu_gap()
+		menu_row(id,may_fly && !g_FShip ? A_OVER_DOWN : A_NONE,0,"Beam down to %s",g_OverName)
+		if(!may_fly)
+			menu_line("Everybody aboard comes along: that needs the right Launch.")
+	}
+	else if(net_on() && in_space(sh) && sh[S_ORBIT][0])
+	{
+		menu_line("In orbit of %s",sh[S_ONAME])
+		menu_gap()
+		menu_row(id,sh[S_STATE] == STATE_DOCKED && !sh[S_COUNT] && !g_FShip ? A_DOWN : A_NONE,0,"Beam down to %s",sh[S_ONAME])
+	}
+	else if(in_space(sh))
+		menu_line("In open space: nothing below to beam down to.")
+	else
+		menu_line("The ship stands in a bay: go out by its doors.")
+	menu_show(id,"arpship.pad","Transporter pad")
 }
 
 // He stands at the terminal of his menu's ship, which is at rest here: its place in memory, or -1
@@ -7927,14 +8016,14 @@ over_set(i,kind,const to[],const name[])
 	for(new c;shown[c];c++)
 		if(shown[c] == '%')
 			shown[c] = '?'
-	formatex(why,charsmax(why),"%%s waits over %s. The transporter at the terminal takes everybody down.",shown)
+	formatex(why,charsmax(why),"%%s waits over %s. The transporter (the terminal, or the pad) takes everybody down.",shown)
 	trip_off(why)
 }
 
 menu_over_down(id)
 {
 	new sh[SHIP],other
-	if(at_terminal(id,sh) < 0 || !g_Space || g_OverShip != sh[S_NUM])
+	if(at_beam(id,sh) < 0 || !g_Space || g_OverShip != sh[S_NUM])
 		return
 
 	menu_begin(id,"Transporter")
@@ -7943,13 +8032,13 @@ menu_over_down(id)
 	menu_line(g_OverKind == OVER_ADV ? "The ship waits in open space: /ship brings you back." : "The ship waits in open space: Return to ship brings you back.")
 	menu_gap()
 	menu_row(id,A_OVER_DOWN_YES,0,"Beam down")
-	menu_row(id,A_FLY,0,"Back")
+	menu_row(id,g_AtPad[id] ? A_PAD : A_FLY,0,"Back")
 	menu_show(id,"arpship.overdown","Transporter")
 }
 
 over_down_begin(id)
 {
-	new sh[SHIP],i = at_terminal(id,sh)
+	new sh[SHIP],i = at_beam(id,sh)
 	if(i < 0 || !g_Space || g_OverShip != sh[S_NUM] || !may(id,sh,RIGHT_LAUNCH))
 		return
 	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
@@ -9903,7 +9992,7 @@ beam_dock()
 menu_down(id)
 {
 	new sh[SHIP],other
-	if(at_terminal(id,sh) < 0 || !in_space(sh) || !sh[S_ORBIT][0])
+	if(at_beam(id,sh) < 0 || !in_space(sh) || !sh[S_ORBIT][0])
 		return
 
 	menu_begin(id,"Transporter")
@@ -9917,14 +10006,14 @@ menu_down(id)
 		menu_line("You leave the ship and join that server.")
 	menu_gap()
 	menu_row(id,A_DOWN_YES,0,"Beam down")
-	menu_row(id,A_FLY,0,"Back")
+	menu_row(id,g_AtPad[id] ? A_PAD : A_FLY,0,"Back")
 	menu_show(id,"arpship.down","Transporter")
 }
 
 do_down(id)
 {
 	new sh[SHIP]
-	if(at_terminal(id,sh) < 0 || !in_space(sh) || !sh[S_ORBIT][0])
+	if(at_beam(id,sh) < 0 || !in_space(sh) || !sh[S_ORBIT][0])
 		return
 	if(board_host(id))
 	{
