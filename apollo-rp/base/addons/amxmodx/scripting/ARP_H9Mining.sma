@@ -11,20 +11,32 @@
 #include <ApolloRP_H9Piece>
 #include <h9_vgui>
 
-// H9: ARP_H9Mining -- the crystals of the asteroid, the Mining Laser that breaks them, and Spice (arp_h9_mining 1; docs\ARP_MINING.txt is the guide).
+// H9: ARP_H9Mining -- the crystals of the asteroid, the ore, the Mining Laser that breaks them, and Spice (arp_h9_mining 1; docs\ARP_MINING.txt is the guide).
 //
 // THE ITEMS: six crystals, Quartz Crystal (white) to Voidstone Crystal (violet), and Spice. Ordinary Apollo RP items: they stack (inventory.ini), lie in packs, are traded,
 // stored and lost at death as anything else. The Black Markets of the roleplay maps buy them (npcs.ini buy lines, which arp_h9_market moves between 70 and 140 percent and
-// lowers with every one sold). msscript gives the same items through its BELONGING scripts (msscript\scripts\items\crystal_*.script, spice.script). This plugin is the last
-// in plugins.ini that registers items, so no other item's number moves.
+// lowers with every one sold). msscript gives the same items through its BELONGING scripts (msscript\scripts\items\crystal_*.script, spice.script).
+//
+// THE ORE: six kinds, Iron Ore to Iridium Ore, mined as a crystal is (the Mining Laser alone, the cracks, the keep, the regrow, the pay of "mine"), with a rock's sounds and
+// a dull metallic light. Never contraband, never fined. The hive's Mineral Trader buys it; a Smelter (ARP_H9Craft, crafting_smelter.ini) makes metal of it.
+//
+// ITEM NUMBERS. The crystals, Spice, Clarity Serum and Abyss Ichor are registered in the forward ARP_RegisterItems, which ARP_Core runs for every plugin in the order of
+// plugins.ini; ARP_H9Carry comes after this plugin and registers the backpacks there. The ores came later, so that no item's number moves they are registered in the
+// LATE STEP, late_items(), from this plugin's plugin_precache: AMX Mod X runs it after ARP_Core's plugin_precache has run that forward for every plugin (the backpacks
+// included), and before any plugin_init (ARP_H9Ships' ship deeds, in ARP_Init, still come after them). ARP_H9Craft does the same for the Smelter and its metals, and its
+// plugin_precache runs before this one's. A character's items are kept by name, so nothing a player has depends on the number; but a number typed into
+// arp_createitems or noted down (docs\ARP_ITEMS.txt) should stay what it was. Nothing between ARP_Core's precache and this one asks for an ore by name: ARP_NPCs reads its
+// shops, ARP_H9Craft its recipes and ARP_Core its itemmodels.ini by name later or at the time of use.
 //
 // THE CRYSTALS THAT ARE MINED stand where configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes it): a line
-// "crystal <kind> <x> <y> <z> [yaw]" or "spice <x> <y> <z> [yaw]", the point of the floor it stands on. Each is an info_target with models\h9\crystal.mdl (its skin is the kind)
-// or models\h9\spice.mdl, solid, that only the Mining Laser (TS weapon 45, TSW_MININGLASER) hurts: every hit of the laser adds the time since that player's last hit on it
+// "crystal <kind> <x> <y> <z> [yaw]", "ore <kind> <x> <y> <z> [yaw]" or "spice <x> <y> <z> [yaw]", the point of the floor it stands on. Each is an info_target with
+// models\h9\crystal.mdl (its skin is the kind), models\h9\ore.mdl (its skin the ore's: 0 iron to 5 iridium) or models\h9\spice.mdl, solid, that only the Mining Laser
+// (TS weapon 45, TSW_MININGLASER) hurts; any other gun or blow does nothing, and nothing is said: every hit of the laser adds the time since that player's last hit on it
 // (at most 0.2 seconds, 0.1 for the first) to its work, and a kind's toughness (configs\arp\crystals.ini) is the seconds of steady beam it takes. Two players on one go twice
 // as fast. The cracks grow in four steps (the model's bodies 0 to 3), the beam lights it in its colour, and the bar over the middle of the screen says how far it is. When the
 // beam lets go the work waits arp_h9_mining_keep seconds, then goes back as fast as it was made. Broken, it is a stump (body 4) for its regrow seconds and then whole again.
-// The pieces lie in one ordinary pack at its foot (ARP_DropPack, moved there; its model is itemmodels.ini's, models\h9\w_crystal.mdl with the kind's skin), which E picks up.
+// The pieces lie in one ordinary pack at its foot (ARP_DropPack, moved there; its model is itemmodels.ini's, models\h9\w_crystal.mdl or w_ore.mdl with the kind's skin),
+// which E picks up.
 //
 // NOISE: the laser's shots are heard by msscript's monsters as all gunfire is (msscript\src\monsters\hearing.cpp: 1024 units at the shooter, 384 where it lands). msscript
 // has no command to wake monsters, so the cracks and the break are only sounds, heard as far as the kind's loud says.
@@ -59,9 +71,10 @@ public plugin_natives()
 public NativeFilter(const name[],index,trap)
 	return (!trap && equal(name,"ARP_H9AddEarned")) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
-#define KINDS     7
+#define KINDS     13
 #define SPICE     6                  // the kind that is Spice
-#define ROCKS     192                // crystals on a map at most
+#define ORE       7                  // the first ore: kinds ORE to KINDS - 1 are the ores, ore.mdl's skins 0 to 5
+#define ROCKS     320                // crystals, ores and Spice nodes on a map at most
 #define TICK      0.2
 #define ROCK_MAGIC 0x4D494E45        // pev iuser4 of a crystal
 #define FIRST_HIT 0.1                // the work of a player's first hit
@@ -94,34 +107,45 @@ public NativeFilter(const name[],index,trap)
 new const ROCK_CLASS[] = "arp_h9_crystal"
 new const MDL_CRYSTAL[] = "models/h9/crystal.mdl"
 new const MDL_SPICE[] = "models/h9/spice.mdl"
+new const MDL_ORE[] = "models/h9/ore.mdl"
 new const MDL_GIBS[] = "models/glassgibs.mdl"
+new const MDL_ROCKGIBS[] = "models/rockgibs.mdl"
 new const SND_SPICE[] = "player/heartbeat_noloop.wav"
 new const SND_CURE[] = "items/smallmedkit1.wav"
 // the growls of withdrawal (modelling\make-withdrawal-sounds.py)
 new const SND_WITHDRAW[][] = {"h9/spice/withdraw1.wav","h9/spice/withdraw2.wav","h9/spice/withdraw3.wav"}
 
 // the kinds: the word of the files, the item's name and its description (these names are the msscript BELONGING scripts' too; tools\check_crafting.mjs reads them here)
-new const g_KWord[KINDS][] = {"quartz","azurite","verdite","aurite","pyrope","voidstone","spice"}
-new const g_KName[KINDS][] = {"Quartz Crystal","Azurite Crystal","Verdite Crystal","Aurite Crystal","Pyrope Crystal","Voidstone Crystal","Spice"}
+// Spice keeps its place (6), and the ores follow it (ORE)
+new const g_KWord[KINDS][] = {"quartz","azurite","verdite","aurite","pyrope","voidstone","spice","iron","copper","tin","silver","titanium","iridium"}
+new const g_KName[KINDS][] = {"Quartz Crystal","Azurite Crystal","Verdite Crystal","Aurite Crystal","Pyrope Crystal","Voidstone Crystal","Spice",
+	"Iron Ore","Copper Ore","Tin Ore","Silver Ore","Titanium Ore","Iridium Ore"}
 // as shipped in crystals.ini: what it reads when the file or a line is not there
-new const g_KDefPrice[KINDS] = {150,400,900,2000,4500,12000,20000}
-new const Float:g_KDefTough[KINDS] = {4.0,7.0,11.0,16.0,22.0,30.0,40.0}
-new const g_KDefRegrow[KINDS] = {1200,1200,1200,1200,1200,1200,2400}
-new const g_KDefYield[KINDS][2] = {{2,4},{2,3},{1,3},{1,2},{1,2},{1,1},{1,3}}
-new const g_KDefLoud[KINDS] = {1000,1100,1200,1300,1400,1600,1600}
-new const g_KDefContra[KINDS] = {0,0,0,0,1,1,1}
-new const g_KDefFine[KINDS] = {0,0,0,0,750,750,0}
-new const g_KDefLight[KINDS][3] = {{220,235,255},{60,130,255},{60,255,110},{255,200,50},{255,50,40},{170,60,255},{255,140,30}}
+new const g_KDefPrice[KINDS] = {150,400,900,2000,4500,12000,20000,40,70,60,300,600,1500}
+new const Float:g_KDefTough[KINDS] = {4.0,7.0,11.0,16.0,22.0,30.0,40.0,3.0,4.0,4.0,8.0,14.0,24.0}
+new const g_KDefRegrow[KINDS] = {1200,1200,1200,1200,1200,1200,2400,900,900,900,900,900,900}
+new const g_KDefYield[KINDS][2] = {{2,4},{2,3},{1,3},{1,2},{1,2},{1,1},{1,3},{2,4},{2,4},{2,3},{1,3},{1,2},{1,1}}
+new const g_KDefLoud[KINDS] = {1000,1100,1200,1300,1400,1600,1600,1000,1000,1000,1100,1200,1300}
+new const g_KDefContra[KINDS] = {0,0,0,0,1,1,1,0,0,0,0,0,0}
+new const g_KDefFine[KINDS] = {0,0,0,0,750,750,0,0,0,0,0,0,0}
+new const g_KDefLight[KINDS][3] = {{220,235,255},{60,130,255},{60,255,110},{255,200,50},{255,50,40},{170,60,255},{255,140,30},
+	{150,135,125},{180,115,80},{160,165,170},{195,200,210},{140,150,165},{165,165,190}}
 
+// a crystal and Spice crack and break as glass, the ore as rock
 new const g_Crack[][] = {"debris/glass1.wav","debris/glass2.wav","debris/glass3.wav","debris/glass4.wav"}
 new const g_Break[][] = {"debris/bustglass1.wav","debris/bustglass2.wav","debris/bustglass3.wav"}
+new const g_OreCrack[][] = {"debris/concrete1.wav","debris/concrete2.wav","debris/concrete3.wav"}
+new const g_OreBreak[][] = {"debris/bustconcrete1.wav","debris/bustconcrete2.wav"}
 new bool:g_CrackOk[sizeof g_Crack]
 new bool:g_BreakOk[sizeof g_Break]
+new bool:g_OreCrackOk[sizeof g_OreCrack]
+new bool:g_OreBreakOk[sizeof g_OreBreak]
 new bool:g_SpiceSnd
 new bool:g_CureSnd
 new bool:g_WithdrawOk[sizeof SND_WITHDRAW]
 new g_Withdraws                         // how many of them are there
 new g_Gibs
+new g_RockGibs
 
 new p_On,p_Keep,p_Light
 new p_SpiceFine,p_SpiceTime,p_SpiceHealth,p_SpiceResist,p_SpiceDamage,p_SpiceHaze
@@ -131,7 +155,7 @@ new p_Hunger                            // ARP_HungerMod's arp_hunger_enabled, 0
 new g_MsgRage,g_MsgFade,g_MsgShake
 
 new g_Map[64]
-new bool:g_HasCrystal,bool:g_HasSpice         // the models are on the server and precached
+new bool:g_HasCrystal,bool:g_HasSpice,bool:g_HasOre   // the models are on the server and precached
 
 // the kinds as crystals.ini has them
 new g_KItem[KINDS]
@@ -163,7 +187,6 @@ new bool:g_RAdmin[ROCKS]               // an admin put it there (arp_h9_mining_a
 new g_PRock[MAX_PLAYERS + 1]           // the crystal he beams at, plus one
 new Float:g_PLast[MAX_PLAYERS + 1]     // his last hit on it
 new Float:g_PBar[MAX_PLAYERS + 1]      // his bar was sent then
-new Float:g_PTold[MAX_PLAYERS + 1]     // he was told that only the laser cuts crystal then
 
 // Spice
 new Float:g_SpiceUntil[MAX_PLAYERS + 1]
@@ -202,9 +225,11 @@ public plugin_precache()
 	if(!h9_cfg_num("arp_h9_mining",0))
 		return
 
+	late_items()
+
 	// the models only where the map has places for them
-	new bool:crystal,bool:spice
-	places_scan(crystal,spice)
+	new bool:crystal,bool:spice,bool:ore
+	places_scan(crystal,spice,ore)
 	if(crystal)
 	{
 		g_HasCrystal = bool:file_exists(MDL_CRYSTAL,true)
@@ -221,6 +246,14 @@ public plugin_precache()
 		else
 			log_amx("[ARP] mining: %s is missing: no spice stands on this map",MDL_SPICE)
 	}
+	if(ore)
+	{
+		g_HasOre = bool:file_exists(MDL_ORE,true)
+		if(g_HasOre)
+			precache_model(MDL_ORE)
+		else
+			log_amx("[ARP] mining: %s is missing: no ore stands on this map",MDL_ORE)
+	}
 	if(crystal || spice)
 	{
 		for(new i;i < sizeof g_Crack;i++)
@@ -229,6 +262,15 @@ public plugin_precache()
 			g_BreakOk[i] = mn_sound(g_Break[i])
 		if(file_exists(MDL_GIBS,true))
 			g_Gibs = precache_model(MDL_GIBS)
+	}
+	if(ore)
+	{
+		for(new i;i < sizeof g_OreCrack;i++)
+			g_OreCrackOk[i] = mn_sound(g_OreCrack[i])
+		for(new i;i < sizeof g_OreBreak;i++)
+			g_OreBreakOk[i] = mn_sound(g_OreBreak[i])
+		if(file_exists(MDL_ROCKGIBS,true))
+			g_RockGibs = precache_model(MDL_ROCKGIBS)
 	}
 	g_SpiceSnd = mn_sound(SND_SPICE)
 	g_CureSnd = mn_sound(SND_CURE)
@@ -308,7 +350,7 @@ public plugin_init()
 
 	register_concmd("arp_h9_mining_list","CmdList",ADMIN_KICK,"- the crystals of this map: kind, place, work, regrowing")
 	register_concmd("arp_h9_mining_regrow","CmdRegrow",ADMIN_KICK,"- every broken crystal of this map grows back now, and all work is undone")
-	register_concmd("arp_h9_mining_add","CmdAdd",ADMIN_KICK,"<kind> - puts a crystal where you look until the map changes (quartz ... voidstone, spice)")
+	register_concmd("arp_h9_mining_add","CmdAdd",ADMIN_KICK,"<kind> - puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium)")
 	register_srvcmd("arp_h9_mining_reload","CmdReload",_,"- reads configs\arp\crystals.ini again (the kinds; the places need a map change)")
 	register_concmd("arp_h9_spice_addict","CmdAddict",ADMIN_KICK,"<player> [addiction] [craving seconds] - says or sets a player's addiction to Spice")
 	register_srvcmd("arp_h9_spice_cure","CmdCure",_,"<entindex> [ask] - msscript's field doctor: cures a player's addiction to Spice for arp_h9_spice_cure_price (ask: his addiction); the answer is arp_h9_spice_cure_got")
@@ -350,6 +392,21 @@ public ARP_RegisterItems()
 	// the cure of the addiction, made at a Medical Bench, and its rare part, which the asteroid's great beasts carry (msscript's abyss_ichor)
 	ARP_RegisterItem("Clarity Serum","_Clarity","A rare serum that cures an addiction to Spice and its withdrawal. Made at a Medical Bench.",1)
 	ARP_RegisterItem("Abyss Ichor","_Ichor","Black ichor from the veins of the asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it.",0)
+}
+
+// THE LATE STEP (plugin_precache): the ores, after every item of the forward (the backpacks of ARP_H9Carry too), so that no item's number moves. See ITEM NUMBERS at the top
+late_items()
+{
+	if(!h9_cfg_num("arp_h9_mining",0))
+		return
+
+	// literal names, as the crystals' (tools\check_crafting.mjs, tools\gen_items.py)
+	g_KItem[ORE] = ARP_RegisterItem("Iron Ore","_Ore","Raw iron ore. A Smelter makes Steel Plate of it.",0)
+	g_KItem[ORE + 1] = ARP_RegisterItem("Copper Ore","_Ore","Raw copper ore. A Smelter makes Copper Wire of it.",0)
+	g_KItem[ORE + 2] = ARP_RegisterItem("Tin Ore","_Ore","Raw tin ore. A Smelter makes Solder of it.",0)
+	g_KItem[ORE + 3] = ARP_RegisterItem("Silver Ore","_Ore","Raw silver ore. A Smelter makes Silver Contacts of it.",0)
+	g_KItem[ORE + 4] = ARP_RegisterItem("Titanium Ore","_Ore","Raw titanium ore. A Smelter makes Titanium Plate of it.",0)
+	g_KItem[ORE + 5] = ARP_RegisterItem("Iridium Ore","_Ore","Rare iridium ore. A Smelter makes Iridium Ingot of it.",0)
 }
 
 public plugin_cfg()
@@ -494,9 +551,24 @@ kinds_read()
 	}
 	fclose(fp)
 
-	// Spice is always contraband, and its fine is arp_h9_spice_fine's
+	// Spice is always contraband, and its fine is arp_h9_spice_fine's; ore never is, and is never fined
 	g_KContra[SPICE] = 1
+	for(new k = ORE;k < KINDS;k++)
+	{
+		g_KContra[k] = 0
+		g_KFine[k] = 0
+	}
 }
+
+// the model of a kind, whether it was loaded, and its skin
+mdl_of(k,mdl[],len)
+	copy(mdl,len,k == SPICE ? MDL_SPICE : k >= ORE ? MDL_ORE : MDL_CRYSTAL)
+
+bool:has_model(k)
+	return k == SPICE ? g_HasSpice : k >= ORE ? g_HasOre : g_HasCrystal
+
+skin_of(k)
+	return k == SPICE ? 0 : k >= ORE ? k - ORE : k
 
 kind_word(const word[])
 {
@@ -526,8 +598,8 @@ places_path(path[],len)
 	format(path,len,"%s/arp/maps/%s/crystals.ini",path,g_Map)
 }
 
-// whether the map's file has crystals and spice, for the precache
-places_scan(&bool:crystal,&bool:spice)
+// whether the map's file has crystals, spice and ore, for the precache
+places_scan(&bool:crystal,&bool:spice,&bool:ore)
 {
 	new path[160],line[160],word[16]
 	places_path(path,charsmax(path))
@@ -546,13 +618,15 @@ places_scan(&bool:crystal,&bool:spice)
 			crystal = true
 		else if(equali(word,"spice"))
 			spice = true
+		else if(equali(word,"ore"))
+			ore = true
 	}
 	fclose(fp)
 }
 
 places_read()
 {
-	if(!h9_cfg_num("arp_h9_mining",0) || (!g_HasCrystal && !g_HasSpice))
+	if(!h9_cfg_num("arp_h9_mining",0) || (!g_HasCrystal && !g_HasSpice && !g_HasOre))
 		return
 
 	new path[160],line[192],word[16],kind[16],xs[16],ys[16],zs[16],yaw[16],n
@@ -577,21 +651,23 @@ places_read()
 		zs[0] = 0
 		yaw[0] = 0
 		new k = -1
-		if(equali(line,"spice",5))
+		parse(line,word,charsmax(word))
+		if(equali(word,"spice"))
 		{
 			parse(line,word,charsmax(word),xs,charsmax(xs),ys,charsmax(ys),zs,charsmax(zs),yaw,charsmax(yaw))
 			k = SPICE
 		}
-		else if(equali(line,"crystal",7))
+		else if(equali(word,"crystal") || equali(word,"ore"))
 		{
 			parse(line,word,charsmax(word),kind,charsmax(kind),xs,charsmax(xs),ys,charsmax(ys),zs,charsmax(zs),yaw,charsmax(yaw))
 			k = kind_word(kind)
-			if(k == SPICE)
+			// "crystal" names a crystal, "ore" an ore
+			if(k == SPICE || (k >= ORE) != bool:equali(word,"ore"))
 				k = -1
 		}
 		if(k < 0 || !zs[0])
 		{
-			log_amx("[ARP] mining: %s, line %d: not a crystal or spice and its place: %s",path,n,line)
+			log_amx("[ARP] mining: %s, line %d: not a crystal, ore or spice and its place: %s",path,n,line)
 			continue
 		}
 
@@ -605,7 +681,7 @@ places_read()
 	fclose(fp)
 
 	if(g_Rocks)
-		log_amx("[ARP] mining: %d crystals stand on %s",g_Rocks,g_Map)
+		log_amx("[ARP] mining: %d crystals, ores and Spice nodes stand on %s",g_Rocks,g_Map)
 }
 
 // one more crystal: its index, -1 when none can stand
@@ -613,10 +689,10 @@ rock_add(k,const Float:at[3],Float:yaw)
 {
 	if(g_Rocks >= ROCKS)
 	{
-		log_amx("[ARP] mining: more than %d crystals on %s: the rest are left out",ROCKS,g_Map)
+		log_amx("[ARP] mining: more than %d crystals, ores and Spice nodes on %s: the rest are left out",ROCKS,g_Map)
 		return -1
 	}
-	if(k == SPICE ? !g_HasSpice : !g_HasCrystal)
+	if(!has_model(k))
 		return -2
 
 	new ent = create_entity("info_target")
@@ -645,9 +721,11 @@ rock_add(k,const Float:at[3],Float:yaw)
 		g_RAt[r][2] = end[2]
 	}
 
+	new mdl[32]
+	mdl_of(k,mdl,charsmax(mdl))
 	set_pev(ent,pev_classname,ROCK_CLASS)
-	engfunc(EngFunc_SetModel,ent,k == SPICE ? MDL_SPICE : MDL_CRYSTAL)
-	set_pev(ent,pev_skin,k == SPICE ? 0 : k)
+	engfunc(EngFunc_SetModel,ent,mdl)
+	set_pev(ent,pev_skin,skin_of(k))
 	new Float:ang[3]
 	ang[1] = yaw
 	set_pev(ent,pev_angles,ang)
@@ -689,10 +767,10 @@ rock_whole(r)
 
 rock_size(r)
 {
-	// crystal.mdl: about 42 across and 56 high, its stump 19; spice.mdl lower. The box is a little inside them, so nobody sticks on an edge
-	new Float:high = g_RKind[r] == SPICE ? 30.0 : 50.0
+	// crystal.mdl: about 42 across and 56 high, its stump 19; ore.mdl 44 across and 49 high; spice.mdl lower. The box is a little inside them, so nobody sticks on an edge
+	new k = g_RKind[r],Float:high = k == SPICE ? 30.0 : k >= ORE ? 44.0 : 50.0
 	if(g_RStage[r] >= 4)
-		high = g_RKind[r] == SPICE ? 10.0 : 17.0
+		high = k == SPICE ? 10.0 : k >= ORE ? 15.0 : 17.0
 	new Float:lo[3] = {-17.0,-17.0,0.0},Float:hi[3]
 	hi[0] = 17.0
 	hi[1] = 17.0
@@ -738,16 +816,10 @@ public RockHurt(ent,inflictor,attacker,Float:damage,bits)
 	if(!get_pcvar_num(p_On) || g_RStage[r] >= 4 || attacker < 1 || attacker > MAX_PLAYERS || !is_user_alive(attacker))
 		return HAM_SUPERCEDE
 
+	// any other gun or blow does nothing, and nothing is said (a fight with monsters beside a node would fill the chat)
 	new Float:now = get_gametime(),dummy
 	if(ts_getuserwpn(attacker,dummy,dummy,dummy,dummy) != TSW_MININGLASER)
-	{
-		if(now >= g_PTold[attacker])
-		{
-			g_PTold[attacker] = now + 5.0
-			ARP_ClientPrint(attacker,"Only a Mining Laser cuts %s.",g_RKind[r] == SPICE ? "the spice crust" : "crystal")
-		}
 		return HAM_SUPERCEDE
-	}
 
 	// every hit's damage is paid, also one in the same moment as the last that adds no work
 	if(damage > 0.0 && g_RKind[r] != SPICE)
@@ -776,7 +848,12 @@ public RockHurt(ent,inflictor,attacker,Float:damage,bits)
 	if(stage != g_RStage[r])
 	{
 		if(stage > g_RStage[r])
-			rock_sound(r,g_Crack,g_CrackOk,sizeof g_Crack,0.75)
+		{
+			if(g_RKind[r] >= ORE)
+				rock_sound(r,g_OreCrack,g_OreCrackOk,sizeof g_OreCrack,0.75)
+			else
+				rock_sound(r,g_Crack,g_CrackOk,sizeof g_Crack,0.75)
+		}
 		g_RStage[r] = stage
 	}
 	rock_look(r)
@@ -846,7 +923,10 @@ bar(id,r,Float:now,bool:last)
 rock_break(r,by)
 {
 	new k = g_RKind[r],Float:now = get_gametime()
-	rock_sound(r,g_Break,g_BreakOk,sizeof g_Break,1.0)
+	if(k >= ORE)
+		rock_sound(r,g_OreBreak,g_OreBreakOk,sizeof g_OreBreak,1.0)
+	else
+		rock_sound(r,g_Break,g_BreakOk,sizeof g_Break,1.0)
 	rock_light(r,now,true)
 	gibs(r)
 
@@ -867,7 +947,7 @@ rock_break(r,by)
 		new earned = pay && g_RDmg[r][id] >= 1.0 ? h9_piece_work(id,floatround(g_RDmg[r][id]),"mine") : 0
 		if(earned > 0)
 			ARP_ClientPrint(id,"Your laser did %d damage to it: you earned $%d for your work.",floatround(g_RDmg[r][id]),earned)
-		h9vgui_notice_bar(id,"mining.bar",k == SPICE ? "Spice^nThe crust breaks open" : "The crystal breaks^nPick up the pieces (E)",1000,2.5,150,220,150,-1.0,0.62)
+		h9vgui_notice_bar(id,"mining.bar",k == SPICE ? "Spice^nThe crust breaks open" : k >= ORE ? "The ore breaks^nPick up the pieces (E)" : "The crystal breaks^nPick up the pieces (E)",1000,2.5,150,220,150,-1.0,0.62)
 	}
 	ARP_ClientPrint(most,"%s breaks: %d piece%s lie%s at its foot. E picks %s up.",g_KName[k],n,n == 1 ? "" : "s",n == 1 ? "s" : "",n == 1 ? "it" : "them")
 
@@ -923,7 +1003,7 @@ pieces(r,id,n)
 	pev(pack,pev_origin,was)
 	entity_set_origin(pack,at)
 	drop_to_floor(pack)
-	set_pev(pack,pev_skin,k == SPICE ? 0 : k)
+	set_pev(pack,pev_skin,skin_of(k))
 
 	// the picture over the pack goes with it (ARP_Core's iuser3)
 	new icon = pev(pack,pev_iuser3),Float:now[3]
@@ -940,7 +1020,8 @@ pieces(r,id,n)
 
 gibs(r)
 {
-	if(!g_Gibs)
+	new bool:ore = g_RKind[r] >= ORE,model = ore ? g_RockGibs : g_Gibs
+	if(!model)
 		return
 
 	new at[3]
@@ -959,10 +1040,10 @@ gibs(r)
 	write_coord(0)
 	write_coord(60)
 	write_byte(20)
-	write_short(g_Gibs)
+	write_short(model)
 	write_byte(14)
 	write_byte(30)
-	write_byte(0x01)        // BREAK_GLASS
+	write_byte(ore ? 0x40 : 0x01)        // BREAK_CONCRETE, BREAK_GLASS
 	message_end()
 }
 
@@ -1016,6 +1097,15 @@ public _Crystal(id,item)
 		return
 
 	ARP_ClientPrint(id,"%s: the Black Markets of the towns buy it, about $%d each as the market stands.%s",g_KName[k],g_KPrice[k],g_KContra[k] ? " It is smuggled: the police take it and fine you for each." : "")
+}
+
+public _Ore(id,item)
+{
+	new k = kind_of_item(item)
+	if(k < ORE)
+		return
+
+	ARP_ClientPrint(id,"%s: a Smelter makes metal of it. The Mineral Trader of the hive's spaceport buys it, about $%d each.",g_KName[k],g_KPrice[k])
 }
 
 // ARP_H9Wanted (callfunc): whether an item is one of the contraband kinds
@@ -1834,7 +1924,7 @@ public CmdList(id,level,cid)
 		return PLUGIN_HANDLED
 
 	new Float:now = get_gametime()
-	console_print(id,"mining: arp_h9_mining %d, %d crystals on %s",get_pcvar_num(p_On),g_Rocks,g_Map)
+	console_print(id,"mining: arp_h9_mining %d, %d crystals, ores and Spice nodes on %s",get_pcvar_num(p_On),g_Rocks,g_Map)
 	for(new r;r < g_Rocks;r++)
 	{
 		if(g_RStage[r] >= 4)
@@ -1855,7 +1945,7 @@ public CmdRegrow(id,level,cid)
 
 	for(new r;r < g_Rocks;r++)
 		rock_whole(r)
-	console_print(id,"mining: the %d crystals of %s are whole again",g_Rocks,g_Map)
+	console_print(id,"mining: the %d crystals, ores and Spice nodes of %s are whole again",g_Rocks,g_Map)
 
 	return PLUGIN_HANDLED
 }
@@ -1870,7 +1960,7 @@ public CmdAdd(id,level,cid)
 	new k = kind_word(word)
 	if(k < 0)
 	{
-		console_print(id,"mining: quartz, azurite, verdite, aurite, pyrope, voidstone or spice")
+		console_print(id,"mining: quartz, azurite, verdite, aurite, pyrope, voidstone, spice, iron, copper, tin, silver, titanium or iridium")
 		return PLUGIN_HANDLED
 	}
 	if(!get_pcvar_num(p_On))
@@ -1879,9 +1969,9 @@ public CmdAdd(id,level,cid)
 		return PLUGIN_HANDLED
 	}
 	// the models are precached only on a map whose crystals.ini has their kind
-	if(k == SPICE ? !g_HasSpice : !g_HasCrystal)
+	if(!has_model(k))
 	{
-		console_print(id,"mining: this map has no %s in configs\arp\maps\%s\crystals.ini, so its model was not loaded: add a line there and change the map",k == SPICE ? "spice" : "crystal",g_Map)
+		console_print(id,"mining: this map has no %s in configs\arp\maps\%s\crystals.ini, so its model was not loaded: add a line there and change the map",k == SPICE ? "spice" : k >= ORE ? "ore" : "crystal",g_Map)
 		return PLUGIN_HANDLED
 	}
 
@@ -1906,7 +1996,10 @@ public CmdAdd(id,level,cid)
 		return PLUGIN_HANDLED
 	}
 	g_RAdmin[r] = true
-	console_print(id,"mining: a %s stands at %.0f %.0f %.0f until the map changes. For good: crystal %s %.0f %.0f %.0f in the map's crystals.ini",g_KName[k],g_RAt[r][0],g_RAt[r][1],g_RAt[r][2],g_KWord[k],g_RAt[r][0],g_RAt[r][1],g_RAt[r][2])
+	if(k == SPICE)
+		console_print(id,"mining: Spice stands at %.0f %.0f %.0f until the map changes. For good: spice %.0f %.0f %.0f in the map's crystals.ini",g_RAt[r][0],g_RAt[r][1],g_RAt[r][2],g_RAt[r][0],g_RAt[r][1],g_RAt[r][2])
+	else
+		console_print(id,"mining: a %s stands at %.0f %.0f %.0f until the map changes. For good: %s %s %.0f %.0f %.0f in the map's crystals.ini",g_KName[k],g_RAt[r][0],g_RAt[r][1],g_RAt[r][2],k >= ORE ? "ore" : "crystal",g_KWord[k],g_RAt[r][0],g_RAt[r][1],g_RAt[r][2])
 
 	return PLUGIN_HANDLED
 }

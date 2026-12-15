@@ -25,6 +25,12 @@
 // KINDS of benches are the section [benches] of crafting.ini: each has a word, an item and a model, and recipes say at which kinds they are made ("bench ="). The first kind is
 // the one of a recipe that does not say, and of a bench whose word nobody knows any more.
 //
+// ITEM NUMBERS. The benches' items and the [items] are registered in the forward ARP_RegisterItems, which ARP_Core runs for every plugin in the order of plugins.ini, and
+// ARP_H9Stalls, ARP_H9Mining and ARP_H9Carry register theirs after this plugin. A kind added later would renumber all of theirs, so a [benches] line may end in ", late":
+// that bench's item and the [items] of its own file (crafting_<word>.ini) are registered in the LATE STEP, late_items(), from this plugin's plugin_precache, which AMX Mod X
+// runs after ARP_Core's precache has run the forward for every plugin: they come after every other item, and no number moves (the Smelter and its metals; ARP_H9Mining
+// registers the ores the same way, after them). Items are kept by name, so this is for the numbers of docs\ARP_ITEMS.txt and arp_createitems.
+//
 // BENCHES stand where an admin or a player put them, and stay. Where they are kept: the table arp_h9_benches of ARP's database, or on a central server HAVOC 9's
 // (h9web arpbenches.js), the same on every such server. ARP_H9Central asks for them and calls H9Craft_BenchBegin, H9Craft_BenchAdd, H9Craft_BenchEnd and H9Craft_Answer.
 //
@@ -44,7 +50,8 @@
 // THE WINDOW is drawn by games of _h9vgui 12 (the user message H9Craft, below); any other game gets a menu of the recipes.
 
 #define TILES 9
-#define RECIPES 64
+#define RECIPES 96                   // of all files together
+#define SHOWN 64                     // of one bench, as the window holds them (reTS h9_arpinv_model.h CRAFT_RECIPES)
 #define PARTS 8
 #define OUTS 4
 #define EFFECTS 4
@@ -108,6 +115,7 @@ new g_KName[KINDS][33]               // the item, and the name over the window
 new g_KModel[KINDS][64]
 new bool:g_KHas[KINDS]               // its model is there
 new g_KItem[KINDS]
+new bool:g_KLate[KINDS]              // ", late" in [benches]: its item and its file's [items] are registered in the late step
 
 new g_Map[64]
 new bool:g_Ready                     // ARP has registered its items: recipes can be read
@@ -285,6 +293,7 @@ public plugin_precache()
 		return
 
 	kinds_read()
+	late_items()
 	for(new k;k < g_Kinds;k++)
 	{
 		g_KHas[k] = bool:file_exists(g_KModel[k],true)
@@ -383,8 +392,21 @@ public ARP_RegisterItems()
 
 	kinds_read()
 	for(new k;k < g_Kinds;k++)
-		g_KItem[k] = ARP_RegisterItem(g_KName[k],"_Bench","Use it to set it down before you. It stays, and anybody can craft at it.",0)
-	items_read()
+		if(!g_KLate[k])
+			g_KItem[k] = ARP_RegisterItem(g_KName[k],"_Bench","Use it to set it down before you. It stays, and anybody can craft at it.",0)
+	items_read(false)
+}
+
+// THE LATE STEP (plugin_precache): the late benches and their files' [items], after every item of the forward, so that no item's number moves. See ITEM NUMBERS at the top
+late_items()
+{
+	if(!h9_cfg_num("arp_h9_craft",0))
+		return
+
+	for(new k;k < g_Kinds;k++)
+		if(g_KLate[k])
+			g_KItem[k] = ARP_RegisterItem(g_KName[k],"_Bench","Use it to set it down before you. It stays, and anybody can craft at it.",0)
+	items_read(true)
 }
 
 // "Use" on a material
@@ -585,12 +607,13 @@ sounds_from(f)
 	fclose(f)
 }
 
-// The section [benches] of the file of every map: "gun = Gun Bench, models/arp/gunbench.mdl". Once: Apollo RP may ask for the items before this plugin's own plugin_precache
+// The section [benches] of the file of every map: "gun = Gun Bench, models/arp/gunbench.mdl", and ", late" after the model for a kind registered in the late step.
+// Once: Apollo RP may ask for the items before this plugin's own plugin_precache
 kinds_read()
 {
 	if(g_Kinds)
 		return
-	new f = ini_open(0,true),line[256],word[40],value[200],name[40],model[64],bool:here
+	new f = ini_open(0,true),line[256],word[40],value[200],name[40],model[64],late[16],rest[200],bool:here
 	while(f && ini_line(f,line,charsmax(line)))
 	{
 		if(line[0] == '[')
@@ -600,18 +623,21 @@ kinds_read()
 		}
 		if(!here || !ini_split(line,word,charsmax(word),value,charsmax(value)))
 			continue
-		strtok(value,name,charsmax(name),model,charsmax(model),',',0)
+		strtok(value,name,charsmax(name),rest,charsmax(rest),',',0)
+		strtok(rest,model,charsmax(model),late,charsmax(late),',',0)
 		trim(name)
 		trim(model)
-		new bool:good = name[0] && model[0] && strlen(word) < 16 && strlen(name) < 33 && !equal(word,"any") && kind_of(word) < 0 && g_Kinds < KINDS
+		trim(late)
+		new bool:good = name[0] && model[0] && strlen(word) < 16 && strlen(name) < 33 && !equal(word,"any") && kind_of(word) < 0 && g_Kinds < KINDS && (!late[0] || equali(late,"late"))
 		for(new i;word[i];i++)
 			if(!isalnum(word[i]) && word[i] != '_')
 				good = false
 		if(!good)
 		{
-			log_amx("[ARP] crafting: [benches] %s: a word of its own of up to 15 letters = an item's name, a model; up to %d of them",word,KINDS)
+			log_amx("[ARP] crafting: [benches] %s: a word of its own of up to 15 letters = an item's name, a model[, late]; up to %d of them",word,KINDS)
 			continue
 		}
+		g_KLate[g_Kinds] = late[0] != 0
 		copy(g_KWord[g_Kinds],charsmax(g_KWord[]),word)
 		copy(g_KName[g_Kinds],charsmax(g_KName[]),name)
 		copy(g_KModel[g_Kinds++],charsmax(g_KModel[]),model)
@@ -659,12 +685,14 @@ where_read(r,const value[])
 	}
 }
 
-// The section [items] of every map's files: materials that nothing else on this server has. They are items like any other, to be given, sold and found
-items_read()
+// The section [items] of every map's files: materials that nothing else on this server has. They are items like any other, to be given, sold and found.
+// late: the files of the late kinds alone (the late step); else crafting.ini and the files of the others (the forward)
+items_read(bool:late)
 {
 	new made
 	for(new n;n <= g_Kinds;n++)
-		items_from(ini_open(n,true),made)
+		if((n > 0 && g_KLate[n - 1]) == late)
+			items_from(ini_open(n,true),made)
 }
 
 items_from(f,&made)
@@ -1870,7 +1898,7 @@ sort(id)
 	g_Orders[id] = 0
 	for(new want = ST_READY;want <= ST_LEVEL;want++)
 		for(new r;r < g_Recipes;r++)
-			if(made_here(r,g_At[id] - 1) && state_of(id,r,need,charsmax(need)) == want)
+			if(g_Orders[id] < SHOWN && made_here(r,g_At[id] - 1) && state_of(id,r,need,charsmax(need)) == want)
 				g_Order[id][g_Orders[id]++] = r
 }
 
