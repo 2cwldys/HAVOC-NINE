@@ -425,8 +425,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     exchange, for a game that says _h9vgui 10 (cl_h9_ctxmenu 1): Trade, Search, Cuff or Free, Tie or Untie, Tape mouth or Remove tape, Fine (police), Give money, Show license or card, and the entries
     other plugins add (include\ApolloRP_H9Ctx.inc). What does not apply stays on the list, greyed, with the reason; the server decides it from the rules the actions already have and decides it again when a
     choice arrives. A bot, a game that says less and a server with arp_h9_ctxmenu 0 have the use key as it was (the exchange, the search).
-    With arp_h9_ctx_doors 1 a property's door has the same menu: Knock (a knock both sides of the door hear, once every 2 seconds), Buy (/buy; greyed "Not for sale"), Lock or Unlock (for keyholders; /lock,
-    the owner's), Put up for sale or Change the price (the owner; the price is typed in the chat line and is /sell <price>) and Take off sale (/sell 0), Pay tax (the owner's /renew) or Tax owed (seen by an
+    With arp_h9_ctx_doors 1 a property's door has the same menu: Knock (a knock both sides of the door hear, once every 2 seconds), Buy (/buy; greyed "Not for sale"), Lock or Unlock (for keyholders; /lock, with
+    arp_h9_key_lock 1 any keyholder's, else the owner's), Put up for sale or Change the price (the owner; the price is typed in the chat line and is /sell <price>) and Take off sale (/sell 0), Pay tax (the owner's /renew) or Tax owed (seen by an
     officer of the town's holder), Lockpick and Electric Lockpick (when he carries one: the item's own use), and Seize property (an officer of the town's holder only: /seize). It comes up at once on a door
     that is locked to him, and on any other only when he stands and HOLDS the use key for half a second, so a press opens a door as it always did. No client change: the client draws whatever the server sends.
   * CREDITS. arp_h9_credits (1) words the money of the window and of this plugin's messages as credits ("1,250 credits"); 0 words it as cash ("$1,250"). The HUD's money line says "Credits:" with 1 where stock ARP says "Wallet:".

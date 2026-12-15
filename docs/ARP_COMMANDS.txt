@@ -58,7 +58,7 @@
    /givemoney on the player the menu is about, so their rules are the commands' own. A bot, and a game that does not draw the menu, have the use key as described above.
    The use key (E) on a property's door: opens it if you may pass, or says "This door is locked." With arp_h9_ctx_doors 1 (and arp_h9_ctxmenu 1) the same H9 game gets the menu on a door: at once on a door
    that is locked to you, and on any other when you stand and HOLD the use key for half a second (a press still opens it). Knock (heard on both sides; once every 2 seconds), Buy (/buy), Lock or Unlock
-   (keyholders; /lock is the owner's), Put up for sale or Change the price (the owner: type the price in the chat line; it is /sell <price>), Take off sale (/sell 0), Pay tax (the owner's /renew) or
+   (keyholders; with arp_h9_key_lock 0 /lock is the owner's alone), Put up for sale or Change the price (the owner: type the price in the chat line; it is /sell <price>), Take off sale (/sell 0), Pay tax (the owner's /renew) or
    Tax owed (an officer of the town's holder sees it), Lockpick and Electric Lockpick (when you carry one: the item's own use) and Seize property (only an officer of the town's holder sees it: /seize).
    Each runs the stock command at that door, so its rules are the command's own (docs\ARP_INVENTORY.txt, 10).
    Items that do something when used (in the inventory window: double-click, or right-click Use): Cuffs (as /cuff), Tape (gags the player you look
@@ -99,7 +99,7 @@
  -------------------------------------------------------
    A property is a door or group of doors with an owner, a price and a lock. Only the owner can use these.
    /sell <price>          puts the property up for sale at that price; /sell 0 (or no price) takes it off sale.
-   /lock                  locks or unlocks the property's doors.
+   /lock                  locks or unlocks the property's doors: its owner, and with arp_h9_key_lock 1 (the default) anybody with a key.
    /changename <name>     renames the property.
    /changeowner <name>    changes the owner's name that is written on it.
    /addaccess <user>      lets that player through the property's locked doors; /delaccess <user> takes it away again.

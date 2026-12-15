@@ -1280,11 +1280,14 @@ stock door_build(id,door)
 		ctx_add("buy","Buy",why,0,note)
 	}
 
-	// Lock or Unlock (/lock): listed for whoever has a key; /lock is the owner's alone
+	// Lock or Unlock (/lock): listed for whoever has a key; with ARP_Commands' arp_h9_key_lock 0 /lock is the owner's alone
 	if(key)
 	{
 		why[0] = 0
-		if(!owner)
+		static pKeyLock
+		if(!pKeyLock)
+			pKeyLock = get_cvar_pointer("arp_h9_key_lock")
+		if(!owner && !(pKeyLock && get_pcvar_num(pKeyLock)))
 			copy(why,CTX_NOTE_LEN - 1,"Only the owner locks it")
 		else
 			door_reach_why(id,door,RANGE_PROPERTY,why,CTX_NOTE_LEN - 1)

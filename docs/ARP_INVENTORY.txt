@@ -542,8 +542,8 @@ rules, range and refusals apply and no rule is copied:
                             it hear it. Once every KNOCK_EVERY (2) seconds for a player: "You have just knocked" meanwhile. The menu stays up.
   Buy                       everybody but the owner: /buy (ARP_Core's CmdBuy), which takes the price from his bank. The note is "for sale: <price>". 100 units. Reasons: "Not for sale", "Your bank has less",
                             "Not in sight", "Too far".
-  Lock, or Unlock           listed for whoever has a key (ARP_H9_PropertyKey: the owner and the keyholders); /lock (ARP_Commands), which is the owner's alone. Unlock when it is locked. 200 units. The menu
-                            stays up and says the other. Reasons: "Only the owner locks it", "Not in sight", "Too far".
+  Lock, or Unlock           listed for whoever has a key (ARP_H9_PropertyKey: the owner and the keyholders); /lock (ARP_Commands): any keyholder's with arp_h9_key_lock 1 (the default), else the owner's alone. Unlock when it is locked. 200 units. The menu
+                            stays up and says the other. Reasons: "Only the owner locks it" (arp_h9_key_lock 0), "Not in sight", "Too far".
   Put up for sale           the owner, when it is not for sale (the note "asks a price"); "Change the price" (the note "now <price>") and "Take off sale" when it is. Put up for sale and Change the price
                             close the menu and open the chat line (messagemode arp_h9_sale_price): the number typed, within 60 seconds, is /sell <price> at the same door (0 takes it off sale; anything but
                             digits is refused). Take off sale is /sell 0 and the menu stays up. 200 units.

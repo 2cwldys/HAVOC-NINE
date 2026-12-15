@@ -18,6 +18,7 @@ new g_Amount[MAX_PLAYERS + 1]
 
 // H9: the forward ARP_SiegeDoors implements when it is loaded (include\ApolloRP_H9Siege.inc): arp_employ and arp_fire ask it when the stock test says no (H9_JobRight)
 new g_H9FwdJob
+new p_H9KeyLock                  // arp_h9_key_lock: 1 a key holder locks and unlocks the doors, as the owner does
 
 public plugin_precache()
 {
@@ -27,6 +28,8 @@ public plugin_precache()
 public plugin_init()
 {	
 	arpvgui_init("arpcmd")
+	// H9 (the owner, 2026-12-15): 1: whoever has a key to a property locks and unlocks its doors with /lock (and the door menu), not its owner alone. 0: stock ARP, the owner alone
+	p_H9KeyLock = register_cvar("arp_h9_key_lock","1")
 	//register_clcmd("say","CmdSay")
 	//ARP_RegisterEvent("Player_Say","CmdSay")
 	ARP_AddChat(_,"CmdSay")
@@ -784,9 +787,9 @@ public CmdSay(id,Mode,Args[])
 		if(!Property)
 			return PLUGIN_HANDLED
 		
-		if(ARP_PropertyGetOwner(Property) != id)
+		if(ARP_PropertyGetOwner(Property) != id && !(get_pcvar_num(p_H9KeyLock) && ARP_H9_PropertyKey(Property,id)))
 		{
-			client_print(id,print_chat,"[ARP] You are not the owner of this property.")
+			client_print(id,print_chat,get_pcvar_num(p_H9KeyLock) ? "[ARP] You have no key to this property." : "[ARP] You are not the owner of this property.")
 			return PLUGIN_HANDLED
 		}
 		
