@@ -395,7 +395,7 @@ stock h9vgui_alert(id, const slot[], style, const text[], r, g, b, Float:y, Floa
 stock h9vgui_center(id, const slot[], r, g, b, Float:hold, const fmt[], any:...)
 {
 	new text[192];
-	vformat(text, charsmax(text), fmt, 7);
+	vformat(text, charsmax(text), fmt, 8); // the first argument after fmt (the 7th)
 	new first = id, last = id;
 	if (id == 0)
 	{
