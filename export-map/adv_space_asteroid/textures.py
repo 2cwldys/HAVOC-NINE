@@ -82,6 +82,10 @@ def stone(name, source, dark, light, gamma=1.0, pits=0, seed=1):
         f = [max(0.0, min(1.0, f[y * w + x] * 0.8 + 0.1 + (bump[y * w + x] - bump[(y + 1) % h * w + (x + 1) % w]) * -0.55)) for y in range(h) for x in range(w)]
     img = Image.new("RGB", (w, h))
     img.putdata([tuple(int(a + (b - a) * v) for a, b in zip(dark, light)) for v in f])
+    # sides of a power of two: the engine scales others itself (softer), and a WebGL viewer cannot repeat them
+    up = lambda n: 1 << (n - 1).bit_length()
+    if (up(w), up(h)) != (w, h):
+        img = img.resize((up(w), up(h)), Image.LANCZOS)
     save(img, name)
 
 
