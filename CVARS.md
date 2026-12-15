@@ -1669,10 +1669,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 35 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 39 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_adventure_prole_kills` | `0` | 1: a Proletarian player killed on an adventure map by the Republic or the Insurrection is an innocent (section 1); arp.cfg has 1 |
 | `arp_h9_follow` | `0` | 1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1 |
 | `arp_h9_hunters` | `0` | how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3 |
 | `arp_h9_hunters_again` | `300` | seconds from a beaten wave to the next one |
@@ -1689,6 +1690,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_law_maps` | (empty) | the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive" |
 | `arp_h9_law_player_seize` | `0` | 1: a search by a member of the side that holds the town fines and takes what a patrol's would, as it opens. |
 | `arp_h9_law_take` | `0` | 1: the search takes what it fines for; arp.cfg has 1 |
+| `arp_h9_mining_ffa` | `0` | 1: the maps of configs\arp\mining_maps.ini are free for all (section 1, MINING MAPS); arp.cfg has 1 |
+| `arp_h9_mining_ffa_ranks` | `msr` | the sides whose members still pay for innocents there: msr, ins, f, space between; "" none |
+| `arp_h9_mining_ffa_teamkill` | `1` | 1: on a mining map a blow or a kill within one side (the Republic, the Insurrection, one faction of players) keeps its rules: the bounty with the own side, and the question whether the victim forgives a team kill ... |
 | `arp_h9_town_law` | `0` | 1: the faction that holds a town is the law there (section 1); arp.cfg has 1 |
 | `arp_h9_wanted` | `0` | 1: the factions keep bounties |
 | `arp_h9_wanted_again` | `7` | the days until the same killer is paid for the same player again; 0: every time |

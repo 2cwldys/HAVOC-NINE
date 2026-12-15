@@ -112,10 +112,16 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    A Proletarian PLAYER counts as an innocent only with arp_h9_ranks_prole_kills 1 (arp.cfg has 1); with 0 only msscript's citizens and salesmen and
    Proletarian bots do. The holder of an office that no recruiter gives (a job not in ranks.ini: the Lord Minister, the Lord Commander, a Legate,
    and the Insurrection's own offices) never loses reputation or a rank for an innocent.
+   ON AN ADVENTURE MAP (no towns) with arp_h9_adventure_prole_kills 1 (arp.cfg has 1), a Proletarian player whom no side wants, killed by a member
+   of the Republic or the Insurrection, is an innocent the same way; the kill itself is allowed (docs\ARP_WANTED.txt, 1).
+   ON A MINING MAP (configs\arp\mining_maps.ini, arp_h9_mining_ffa 1; docs\ARP_WANTED.txt, 1, MINING MAPS) anyone may fight anyone, but a member
+   of a side that arp_h9_mining_ffa_ranks names (stock "msr": the Republic alone; "msr ins" adds the Insurrection) still pays for an innocent
+   there; the others do not. The Proletarian players of the rule above cost the Republic and the Insurrection there too, whatever that list says.
  * TEAM KILLS (arp_h9_forgive 1). Whoever is killed by a player of his own side is asked whether he forgives it (docs\ARP_WANTED.txt, 1). Not
    forgiven, the killer has five stars with his side and, in the Republic and the Insurrection, it is one unlawful kill exactly as an innocent:
    the reputation, the notice in the middle of the screen, and every arp_h9_ranks_strikes-th one costs a rank (needs arp_h9_ranks 1; an office
    no recruiter gives is spared, as for an innocent). A player-made faction has no reputation ranks, so there it is the stars alone.
+   On a mining map it is the same, for every side, with arp_h9_mining_ffa_teamkill 1 (the default); 0 asks nobody there.
    A demotion or a dismissal costs a fine of arp_h9_ranks_fine percent of his bank (0: none; arp.cfg has 5). It is paid into the treasury of a town
    his side holds (the one he stands in, else the first one it holds; ARP_PropertyTax), and when there is no treasury the money is gone. The same
    fine is taken from a member of a faction of players whom a manager demotes with the faction window, and goes into the faction's bank.

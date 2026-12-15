@@ -245,6 +245,11 @@
    Team kills   arp_h9_forgive 1 (plugin 0: who is killed by a player of his own side is asked "Do you forgive them?"; No gives the killer arp_h9_forgive_stars 5 stars
                 with that side and, in the Republic and the Insurrection, an unlawful kill towards demotion; docs\ARP_WANTED.txt 1), arp_h9_forgive_time 60 (seconds to
                 answer), arp_h9_forgive_timeout 0 (no answer or the victim left: 0 forgiven, 1 not).
+   Mining maps  arp_h9_mining_ffa 1 (plugin 0: a map of configs\arp\mining_maps.ini, adv_space_asteroid, is free for all: no bounty for hurting or killing a player or bot of another side,
+                a Proletarian, or msscript's citizens, salesmen and soldiers; friends' sides and prisoners can be hurt; who comes is told once), arp_h9_mining_ffa_teamkill 1 (within one
+                side a blow or a kill keeps its rules there: the bounty with the own side and the forgiveness question; 0 free too), arp_h9_mining_ffa_ranks "msr" (the sides whose members
+                still lose reputation and rank for innocents there: msr, ins, f, space between), arp_h9_adventure_prole_kills 1 (plugin 0: a member of the Republic or the Insurrection who
+                kills a Proletarian player whom no side wants on an adventure map has killed an innocent; ARP_H9Wanted). docs\ARP_WANTED.txt 1.
    Uniforms     arp_h9_uniforms 1 (the plugin's own default is 0, which is stock ARP: the items do nothing): the uniform items of configs\arp\uniforms.ini put one of their faction's models
                 on through ARP_ForceModel (needs arp_h9_forcemodel 1); arp_h9_uniforms_disguise 1 (plugin 0) lets any faction wear a uniform marked anyone
                 (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.

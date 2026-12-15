@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9MiningMaps>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Ctx>
@@ -37,6 +38,10 @@
 // killer is told. No: the side wants the killer with arp_h9_forgive_stars stars (ARP_H9Wanted, H9Wanted_SideStars), and for the Republic and the Insurrection it is one unlawful kill, as an
 // innocent is (strike: reputation, the notice, a rank every arp_h9_ranks_strikes; with arp_h9_ranks 1, and never for an office no recruiter gives). No answer in arp_h9_forgive_time seconds,
 // or the victim leaves: arp_h9_forgive_timeout decides (0 forgives, 1 does not). One question at a time; more team kills wait their turn. A victim his own side wants is not asked.
+//
+// MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc). An innocent there, of a town or one of msscript's citizens and salesmen, costs only
+// a member of a side arp_h9_mining_ffa_ranks names (stock "msr": the Republic). A team kill keeps its question with arp_h9_mining_ffa_teamkill 1 (stock); with 0 nobody is asked there.
+// A Proletarian player killed on an adventure map (ARP_H9Wanted's arp_h9_adventure_prole_kills 1: innocent 2) costs as an innocent of a town does, on a mining map too.
 //
 // It is kept with the character: in the table arp_h9_ranks of the server, or with its central data (H9Central_RankGet, H9Central_RankLoad).
 
@@ -409,7 +414,8 @@ public H9Rank_Innocent(by)
 		return 0
 
 	new side = ARP_H9_SideOf(by)
-	if(side < 1 || side > RK_SIDES || appointed(by,side))
+	// a mining map free for all: only the sides arp_h9_mining_ffa_ranks names mind it
+	if(side < 1 || side > RK_SIDES || appointed(by,side) || !h9_mining_ranks_keep(side))
 		return 0
 
 	strike(by,side)
@@ -418,7 +424,7 @@ public H9Rank_Innocent(by)
 }
 
 // ARP_H9Wanted (callfunc): a player of either side killed somebody. wanted: his faction had a bounty on the victim. innocent: the victim was a Proletarian his faction did not want, in a
-// town it holds in peace
+// town it holds in peace (1), or a Proletarian player whom no side wanted, on an adventure map (2, arp_h9_adventure_prole_kills)
 public H9Rank_Kill(by,id,wanted,innocent)
 {
 	if(!get_pcvar_num(p_On) || by == id || !person(by) || !g_Loaded[by] || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
@@ -430,8 +436,9 @@ public H9Rank_Kill(by,id,wanted,innocent)
 
 	if(innocent)
 	{
-		// a Proletarian player: only with arp_h9_ranks_prole_kills 1; an appointed office never pays for an innocent
-		if(!get_pcvar_num(p_ProleKills) || appointed(by,side))
+		// a Proletarian player: only with arp_h9_ranks_prole_kills 1; an appointed office never pays for an innocent. On a mining map free for all a town's innocent costs only
+		// the sides arp_h9_mining_ffa_ranks names; one of an adventure map (2) costs as anywhere
+		if(!get_pcvar_num(p_ProleKills) || appointed(by,side) || (innocent == 1 && !h9_mining_ranks_keep(side)))
 			return 0
 
 		strike(by,side)
@@ -1965,8 +1972,9 @@ public EventTeamKill()
 	if(!get_pcvar_num(p_Forgive) || by == id || !person(by) || !person(id) || !roleplay_map())
 		return
 
+	// a mining map free for all with arp_h9_mining_ffa_teamkill 0: a team kill is free there too
 	new side = ARP_H9_SideOf(by)
-	if(!forgive_side(side) || ARP_H9_SideOf(id) != side || wanted_ask("H9Wanted_StarsFor",id,side) > 0)
+	if(!forgive_side(side) || ARP_H9_SideOf(id) != side || h9_mining_free(side,side) || wanted_ask("H9Wanted_StarsFor",id,side) > 0)
 		return
 
 	new name[33]

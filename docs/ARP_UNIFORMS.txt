@@ -235,6 +235,7 @@ off; the H9 panel menus (arpuni.base, arpuni.variant, arpuni.worn) look like the
   build.bat                                 ARP_Uniforms at the end of the Apollo RP list (ARP_TARGETS)
   include\ApolloRP_H9Vacuum.inc (new)       h9_vacuum_map: the one test of a vacuum map (ARP_Uniforms, ARP_H9Gate, ARP_H9Ships)
   configs\arp\space_maps.ini (new)          the vacuum maps besides adv_space_
+  configs\arp\mining_maps.ini              not a vacuum list: the mining maps, free for all (ARP_H9Wanted; docs\ARP_WANTED.txt, 1, MINING MAPS)
   configs\arp\maps\h9_tsrp_hive\ports.ini   the Dock Master's "suit": he sells the Space Suit and the Oxygen Tank (ARP_H9Ships)
   ARP_H9Central.sma                         "oxygen" in the character's data; hands its "gender" to ARP_Uniforms
   ARP_Core.sma, include\ApolloRP_HUD.inc    the HUD kinds 22 and 23 (HUDK_OXYGEN_HEAD, HUDK_OXYGEN_BAR)
@@ -271,6 +272,8 @@ space, a derelict ship, a mine or an asteroid, any other airless place, and an u
 SHIP ONLY: the word shiponly after a name ("adv_space_orbital shiponly") says the map is reached by a ship alone: the adventure gate leaves it out of
 its list, its random trip and Join random, and a ship still flies there (h9_vacuum_shiponly). A map the prefix makes a vacuum map may have a line of
 its own for the word. It is read whatever arp_h9_spacesuit is.
+A MINING MAP is another list of the same form, configs\arp\mining_maps.ini (include\ApolloRP_H9MiningMaps.inc): there anyone may attack anyone
+without the law minding it (arp_h9_mining_ffa; docs\ARP_WANTED.txt, 1, MINING MAPS). adv_space_asteroid is in both. A map can be in one and not the other.
 
 ON A VACUUM MAP a living player who wears no space suit chokes: arp_h9_vacuum_damage (5) every arp_h9_vacuum_every (2) seconds, the game's own damage
 from within (as drowning and starving are: no armour or shielding stops it; nobody has a kill of it; a permanent death's notice says "Choked in the

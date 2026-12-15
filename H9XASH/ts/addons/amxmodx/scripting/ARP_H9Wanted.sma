@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Ctx>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9MiningMaps>
 
 // ARP_Zones
 native ARP_GetUserZone(id,zone[],len)
@@ -37,6 +38,14 @@ native ARP_GetUserZone(id,zone[],len)
 // does, and every item whose name has a piece of arp_h9_law_contraband in it, a weapon too, whatever licence he has. The shops and dealers of the maps in arp_h9_law_maps count on every map. The fine is arp_h9_law_fine for each, from the wallet, then from the bank, which may go below zero.
 // The crystals and Spice of ARP_H9Mining (docs\ARP_MINING.txt) say themselves whether they are contraband (H9Mine_Contraband) and what each unit of them is fined (H9Mine_Fine): that fine
 // for each unit found, the whole stack counted, in place of arp_h9_law_fine.
+//
+// MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc; docs\ARP_WANTED.txt). There anyone may fight anyone: no bounty for hurting or
+// killing a player or a bot of another side or a Proletarian, nor a citizen, a salesman or a soldier of msscript's; friends' sides and a prisoner in custody can be hurt. Within one side
+// (the Republic, the Insurrection, one faction of players) the bounty with the own side stays, with arp_h9_mining_ffa_teamkill 1 (stock). Crimes other than hurting and killing, the law's
+// searches and fines stay as they are. Who comes to such a map is told once.
+//
+// PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills 1). An adventure map has no towns, so no innocent dies there by the town's rule; with this a Proletarian player whom no
+// side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too. No bounty comes of it.
 
 #define W_SIDES      8           // the factions that can have a bounty on one player at a time; a ninth takes the place of the smallest
 #define W_TASK       5471
@@ -83,6 +92,9 @@ new bool:g_Looked[MAX_PLAYERS + 1]              // the first look since he joine
 new Float:g_Health
 new g_SinkIn = W_SINK_EVERY
 new g_ForNow[512],g_SpareNow[512]
+new p_AdvProle                     // arp_h9_adventure_prole_kills
+new bool:g_FfaTold[MAX_PLAYERS + 1] // told this map that it is a mining map, free for all
+#define W_FFA_TASK   5500          // + id: the word that this map is free for all
 
 new g_CharKey[MAX_PLAYERS + 1][36]
 new g_Seq[MAX_PLAYERS + 1]
@@ -155,6 +167,14 @@ public plugin_init()
 	// licence of his covers and the contraband, with arp_h9_law_take), as it opens; the search window shows what is left. 0: the searcher takes by hand
 	p_LawSeize = register_cvar("arp_h9_law_player_seize","0")
 	p_Maps = register_cvar("arp_h9_law_maps","")
+	// mining maps free for all (include\ApolloRP_H9MiningMaps.inc reads them, for ARP_H9Ranks too). 1: a map of configs\arp\mining_maps.ini is free for all; 0: the law holds there
+	register_cvar("arp_h9_mining_ffa","0")
+	// 1: a blow or a kill within one side keeps its rules on a mining map (the bounty with the own side, the question of arp_h9_forgive); 0: free too
+	register_cvar("arp_h9_mining_ffa_teamkill","1")
+	// the sides whose members still pay for an innocent on a mining map (ARP_H9Ranks: reputation, a strike, a demotion): msr, ins, f (a faction of players), space between
+	register_cvar("arp_h9_mining_ffa_ranks","msr")
+	// 1: a Proletarian player whom no side wants, killed on an adventure map by a member of the Republic or the Insurrection, is an innocent (ARP_H9Ranks)
+	p_AdvProle = register_cvar("arp_h9_adventure_prole_kills","0")
 
 	// set here, read by RCBot; they outlive a map
 	p_For = register_cvar("arp_h9_wanted_for","",FCVAR_SPONLY)
@@ -200,6 +220,7 @@ public ARP_Error(const Reason[])
 public client_putinserver(id)
 {
 	wanted_forget(id)
+	g_FfaTold[id] = false
 	g_Joined[id] = get_gametime()
 }
 
@@ -576,7 +597,7 @@ public HurtBefore(id,inflictor,by,Float:damage,bits)
 	pev(id,pev_health,g_Health)
 
 	new friend = striker(by)
-	if(friend && friend != id && friends_of(id,friend))
+	if(friend && friend != id && friends_of(id,friend) && !h9_mining_free(ARP_H9_SideOf(friend),ARP_H9_SideOf(id)))
 	{
 		if(!is_user_bot(friend) && get_gametime() - g_ToldAt[friend] > 3.0)
 		{
@@ -594,9 +615,9 @@ public HurtBefore(id,inflictor,by,Float:damage,bits)
 	if(!by || by == id)
 		return HAM_IGNORED
 
-	// cuffed or in jail: who has him, or wants him, does not touch him
+	// cuffed or in jail: who has him, or wants him, does not touch him. On a mining map free for all anyone does
 	new side = ARP_H9_SideOf(by)
-	if(!side_keeps(side) || (side != g_HeldBy[id] && !bounty_of(id,side)))
+	if(!side_keeps(side) || (side != g_HeldBy[id] && !bounty_of(id,side)) || h9_mining_free(side,ARP_H9_SideOf(id)))
 		return HAM_IGNORED
 
 	if(!is_user_bot(by) && get_gametime() - g_ToldAt[by] > 3.0)
@@ -644,6 +665,9 @@ blow(id,by)
 	if(!by || by == id || !person(by) || (g_HitAt[by] > 0.0 && get_gametime() - g_HitAt[by] < 1.0))
 		return
 	if(person(id) && bounty_of(id,ARP_H9_SideOf(id)) > 0)
+		return
+	// a mining map free for all: nobody minds it, but within one side
+	if(h9_mining_free(ARP_H9_SideOf(by),ARP_H9_SideOf(id)))
 		return
 
 	g_HitAt[by] = get_gametime()
@@ -770,8 +794,9 @@ public CmdCivilianKilled()
 		return PLUGIN_HANDLED
 
 	new holder = ARP_H9_TownHolder(town),side = ARP_H9_SideOf(by),amount = get_pcvar_num(p_Civil)
-	// whoever he is, the Republic and the holder's own people too: bounty_add keeps the own side's rule (arp_h9_wanted_own), as for a blow on one of its own
-	if(amount > 0)
+	// whoever he is, the Republic and the holder's own people too: bounty_add keeps the own side's rule (arp_h9_wanted_own), as for a blow on one of its own. None on a mining
+	// map free for all; ARP_H9Ranks still hears of it, and minds it for the sides arp_h9_mining_ffa_ranks names
+	if(amount > 0 && !h9_mining_ffa())
 		bounty_add(by,holder,amount,true)
 	if(side >= 1 && side != ARP_H9_TEAM_PROLETARIAN && holder == side && runs("ARP_H9Ranks.amxx") && callfunc_begin("H9Rank_Innocent","ARP_H9Ranks.amxx") == 1)
 	{
@@ -802,7 +827,7 @@ bool:civil_town(const Float:at[3],town[],len)
 // members (arp_h9_wanted_hit, arp_h9_wanted_kill), with the same exceptions (a war between the two, his own side with arp_h9_wanted_own 0). 1 when the bounty went up
 public H9Wanted_GuardBlow(by,side,killed)
 {
-	if(!get_pcvar_num(p_On) || !person(by) || !side_keeps(side))
+	if(!get_pcvar_num(p_On) || !person(by) || !side_keeps(side) || h9_mining_free(ARP_H9_SideOf(by),side))
 		return 0
 
 	new was = bounty_of(by,side)
@@ -839,6 +864,9 @@ public CmdSalesmanKilled()
 		callfunc_push_int(by)
 		callfunc_end()
 	}
+	// a mining map free for all: no bounty for it
+	if(h9_mining_ffa())
+		return PLUGIN_HANDLED
 	if(attack < 1)
 		attack = 1000
 
@@ -866,16 +894,26 @@ bool:wanted_any(id)
 	return false
 }
 
-// Whether he killed somebody innocent whom his faction protects: a Proletarian whom no side wants, in a town it holds that is not in siege
-bool:innocent_kill(by,id)
+// Whether he killed somebody innocent whom his faction protects: a Proletarian whom no side wants, in a town it holds that is not in siege (1), or with arp_h9_adventure_prole_kills 1 a
+// Proletarian player whom no side wants, on an adventure map, by a member of the Republic or the Insurrection (2). 0: none
+innocent_kill(by,id)
 {
 	new town[16],side = ARP_H9_SideOf(by)
 	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && wanted_any(id)))
-		return false
-	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
-		return false
+		return 0
+	if((town_at(id,town,15) || town_at(by,town,15)) && !ARP_H9_SiegeOn(town) && !get_cvar_num("tsrp_roambots_insurgency") && ARP_H9_TownHolder(town) == side)
+		return 1
 
-	return ARP_H9_TownHolder(town) == side
+	return get_pcvar_num(p_AdvProle) && person(id) && (side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION) && adventure_map() ? 2 : 0
+}
+
+// an adventure map (adv_), ARP_Core's rule (H9_AdventureMap); this plugin runs there only while Apollo RP does (arp_h9_adventure 1)
+bool:adventure_map()
+{
+	new map[64]
+	get_mapname(map,63)
+
+	return equali(map,"adv_",4) != 0
 }
 
 // ARP_H9Ranks (callfunc) hears of it while the bounties are still there
@@ -942,6 +980,9 @@ public EventDeath()
 		wanted_publish()
 	}
 
+	// a mining map free for all: no bounty for the kill, but within one side (arp_h9_mining_ffa_teamkill)
+	if(h9_mining_free(side,own))
+		return
 	if(person(by) && !outcast)
 		bounty_add(by,own,get_pcvar_num(p_Kill))
 	if(person(by))
@@ -1395,6 +1436,15 @@ public EventReady(Name[],Data[],Len)
 	#pragma unused Name,Len
 
 	new id = Data[0]
+	if(person(id) && !g_FfaTold[id] && h9_mining_ffa())
+	{
+		// once a map: a few seconds on, when his team has followed his job
+		g_FfaTold[id] = true
+		new user[1]
+		user[0] = get_user_userid(id)
+		remove_task(id + W_FFA_TASK)
+		set_task(5.0,"ffa_tell",id + W_FFA_TASK,user,1)
+	}
 	if(!person(id) || ARP_SqlHandle() == Empty_Handle)
 		return PLUGIN_CONTINUE
 
@@ -1426,6 +1476,28 @@ public EventReady(Name[],Data[],Len)
 	ARP_CleverQuery(ARP_SqlHandle(),"LoadHandle",query,data,3)
 
 	return PLUGIN_CONTINUE
+}
+
+// the word that this mining map is free for all, and what his own side still minds there
+public ffa_tell(const user[],task)
+{
+	new id = task - W_FFA_TASK
+	if(!person(id) || get_user_userid(id) != user[0] || !h9_mining_ffa())
+		return
+
+	client_print(id,print_chat,"[ARP] A mining zone: no law here. Anyone can attack anyone.")
+
+	new side = ARP_H9_SideOf(id),mind[96],bool:own = side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION || side > ARP_H9_SIDE_BASE
+	if(own && get_cvar_num("arp_h9_mining_ffa_teamkill") >= 1)
+		copy(mind,95,"harm to your own side")
+	if((side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION) && get_cvar_num("arp_h9_ranks") >= 1 && (h9_mining_ranks_keep(side) || (get_pcvar_num(p_AdvProle) && adventure_map())))
+	{
+		if(mind[0])
+			add(mind,95," and ")
+		add(mind,95,"killing innocents")
+	}
+	if(mind[0])
+		client_print(id,print_chat,"[ARP] Your own side still minds %s.",mind)
 }
 
 public LoadHandle(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
