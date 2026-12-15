@@ -372,7 +372,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     PAY BY WORK (ARP_H9PiecePay; docs\ARP_FACTORY_PAY.txt; ORIGIN item 153). With arp_h9_piecepay 1 (arp.cfg) the jobs of arp_h9_piecepay_jobs (Unemployed and Laborer) earn no salary
     by the minute: each payday pays them for their work instead, the things they found in the trash, the seconds they crafted, the benches they repaired, at the rates of
     configs\arp\piecepay.ini, never while they are away from their keys (arp_h9_piecepay_afk 120) and at most arp_h9_piecepay_cap (1500) a payday. The HUD shows
-    "Earned: $120 (paid by work)" in the place of their salary.
+    "Earned: $120 (paid by work)" in the place of their salary. What they find and make stays theirs: selling it is up to them, at a market stall
+    (docs\ARP_STALLS.txt), to other players, or to a salesman that buys it (docs\ARP_FACTORY_PAY.txt, 1, "What they make is theirs").
 
   WHAT A PLAYER GETS, AND A RANK ON ANOTHER MAP
     A character carries one job name. On a map whose jobs table has it, he has the job (salary, powers, the HUD line). On a

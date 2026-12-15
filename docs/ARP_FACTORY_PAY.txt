@@ -25,6 +25,18 @@ nothing, and a player away from his keys is not paid for what goes on around him
 
  Another job, from a recruiting office or an employer, has its salary as before and is not paid for this work.
 
+ WHAT THEY MAKE IS THEIRS
+   The pay is for the work alone: what an Unemployed or a Laborer finds in the trash and makes at a bench stays his, to use or to sell. Selling it is up
+   to him (the owner, 2026-12-15), in three ways:
+     at a market stall      a Market Stall, made at a Crafting Bench, set down in a town's market (docs\ARP_STALLS.txt): he fills it at his own prices,
+                            and what sells goes into his bank, less the town's sales tax (5 percent), also while he is away
+     to another player      handed over or traded, at whatever price the two agree
+     to a salesman          what an NPC buys (npcs.ini): a gun from a bench says "Bench-made" and fetches far less than one found in the field
+                            (docs\ARP_CRAFTING.txt, 7), so a bench is for goods to use and to sell to people, not for printing money
+   A stall stands only in a market, not anywhere in the street. A recipe never gives back more than it takes, at the best price anybody pays for what
+   comes out (tools\check_crafting.mjs), so the money is in the work and in finding buyers. A Laborer's day: the trash and the benches pay him by the
+   payday, and his stall in the market turns what he made into more.
+
 
 2. WHAT PAYS, AND HOW
 ---------------------
