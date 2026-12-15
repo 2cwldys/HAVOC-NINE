@@ -2,6 +2,8 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Siege>
 
 // H9: ARP_PropertyTax -- an owned property costs its owner money every few minutes, taken from his bank, or owed until he pays it by hand; a property that is not paid is taken back
 // (docs\APOLLO_RP.txt, section 11; ORIGIN.txt items 42, 44 and 45).
@@ -70,6 +72,18 @@
 // profit, and the sum is then in both places, a duplicate and never a loss (the log line of the eviction names the sum). A property with no profit credits nothing and writes nothing.
 // Nothing in this plugin takes money out of a treasury.
 //
+// A TOWN TAKES A PROPERTY BACK (arp_h9_town_seize 1; it needs arp_h9_tax 1 and ARP_Siege, whose towns and holders it reads). An officer of whoever holds a town says /seize (or picks "Take back
+// this property" in /menu) while he looks at a door of an owned property in that town, and a menu that names the property, its owner, the town and its holder asks him to confirm. Who is an
+// officer, by the holder of the town at that moment (ARP_H9_TownHolder): the Republic's and the Insurrection's, a player whose job is one of that side's "officer" lines of ranks.ini (ARP_H9Ranks
+// answers H9Rank_OfficerLine; those ranks come from superiors and admins, never from a recruiter) and whose job's letters are that side's; the Proletarians', the town's claimant while he is
+// on their side; a player-made faction's, its leader and the ranks that have the right "Leader's rooms in our towns" (FACTION_TOWN). It is refused while the town is in siege, for a property
+// in no town, one with no owner, the officer's own, one that carries job letters (state property), one whose price is not known (nobody could buy it again), one whose automatic payment is on
+// its way, and while the database cannot be used. Taken back, the property is for sale again exactly as after an eviction (no owner, no key, no keyholder, the price its owner paid, the lock it
+// had before it was first bought, its row of tax due cleared), and its profit goes to the town's treasury (with arp_h9_tax_treasury 1). arp_h9_town_seize_refund per cent of that price goes to
+// the ex-owner's bank (0, the default: nothing; it is new money, not the treasury's). The ex-owner is told at once when he is in the game, else at his next login from a row of the table
+// arp_h9_seizenote (made when first needed; it follows the users table like arp_h9_taxnote), which names the property, the holder and the officer. A log line says who took what from whom.
+// What is in a home's storage container there stays, and stays open to anyone while something is in it (ARP_H9Homes).
+//
 // The tables are made with CREATE TABLE IF NOT EXISTS when they are first needed (the two of payment by hand only while arp_h9_tax_manual is 1, the treasury's only while arp_h9_tax_treasury is 1);
 // going back is dropping them.
 
@@ -102,6 +116,10 @@
 #define TAX_MAX_TREASURY 2000000000 // the most a town's treasury holds
 #define TAX_TOWNS        3       // the towns of h9_tsrp_hive
 #define TAX_TOWN_LEN     8       // characters of a town's key
+#define TAX_SEIZE_PANEL  "arptax.seize"
+#define TAX_SEIZE_HOLDER 47      // characters of a holder's name that a notice keeps
+#define TAX_SEIZE_BY     31      // and of the officer's name
+#define TAX_MAX_BANK     2000000000 // a refund never takes a bank past this
 
 // the kinds of query whose answer TaxDbDone is given
 #define TAX_Q_RECORD     1
@@ -110,6 +128,8 @@
 #define TAX_Q_ROW        4
 #define TAX_Q_AUTO       5
 #define TAX_Q_NOTE       6
+#define TAX_Q_SEIZE      7
+#define TAX_Q_REFUND     8
 
 // the kinds of notice an owner is sent (tax_notice_add)
 #define TAX_N_WARN       1
@@ -150,6 +170,14 @@
 #define TAX_SQL_TREAS_ADD        "UPDATE %s SET balance=balance+%d WHERE tbl='%s' AND town='%s' AND balance<=%d"
 #define TAX_SQL_TREAS_READ       "SELECT town,faction,balance FROM %s WHERE tbl='%s' ORDER BY town"
 
+// the statements of a town's seizure: the notices of properties a town took back from a character who was away, and the refund of one who was away
+#define TAX_SQL_SEIZE_SQLITE   "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),tbl VARCHAR(66),name VARCHAR(66),shown VARCHAR(24),holder VARCHAR(48),officer VARCHAR(32),refund INT(11),updated INT(11),UNIQUE (authid,tbl,name))"
+#define TAX_SQL_SEIZE_MYSQL    "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),tbl VARCHAR(66),name VARCHAR(66),shown VARCHAR(24),holder VARCHAR(48),officer VARCHAR(32),refund INT(11),updated INT(11),UNIQUE KEY (authid,tbl,name))"
+#define TAX_SQL_SEIZE_PUT      "%s %s (authid,tbl,name,shown,holder,officer,refund,updated) SELECT u.authid,'%s','%s','%s','%s','%s',%d,%d FROM %s u WHERE %s"
+#define TAX_SQL_SEIZE_READ     "SELECT shown,holder,officer,refund,updated FROM %s WHERE authid='%s' ORDER BY updated LIMIT %d"
+#define TAX_SQL_SEIZE_CLEAR    "DELETE FROM %s WHERE authid='%s' AND updated<=%d"
+#define TAX_SQL_REFUND         "UPDATE %s SET bankmoney=bankmoney+%d WHERE %s AND bankmoney<=%d"
+
 // the cvars
 new p_Tax
 new p_Minutes
@@ -160,6 +188,8 @@ new p_Evict                                     // arp_h9_tax_evict: 1 lets the 
 new p_EvictTolls                                // arp_h9_tax_evict_tolls: the tolls a property may owe in a row
 new p_EvictDebt                                 // arp_h9_tax_evict_debt: the money a property may owe
 new p_Treasury                                  // arp_h9_tax_treasury: 1 sends the profit of a property that is taken back to the treasury of its town
+new p_Seize                                     // arp_h9_town_seize: 1 lets the officers of a town's holder take back an owned property there
+new p_SeizeRefund                               // arp_h9_town_seize_refund: the per cent of its price that the ex-owner gets back
 
 // the tables: ARP_GetTable gives the users table and the property table of the map (arp.ini and the map's own arp.ini name them); the record table follows the users table, so that
 // characters kept apart by a map's own users table keep their records apart too
@@ -250,6 +280,22 @@ new g_Dues[MAX_PLAYERS + 1]                     // 1: he is to be told what his 
 new g_MenuProp[MAX_PLAYERS + 1][66]             // the internal name of the property whose menu he has open ("" none)
 new g_MenuName[] = "ARP_PropertyTaxMenu"
 
+// a town's seizure: the menu an officer has open (the property's internal name, its owner's key when it was shown), the notices a player who joins is to be shown, the table and the count
+new g_SzMenuProp[MAX_PLAYERS + 1][66]
+new g_SzMenuOwner[MAX_PLAYERS + 1][36]
+new g_SzMenuName[] = "ARP_PropertySeizeMenu"
+new g_Sz[MAX_PLAYERS + 1]                       // 0 nothing, 1 his notices of properties a town took back have been asked for, 2 they are in hand and he is to be shown them
+new g_SzNum[MAX_PLAYERS + 1]
+new g_SzShown[MAX_PLAYERS + 1][TAX_NAMES][TAX_NAME_SHOWN + 4]
+new g_SzHolder[MAX_PLAYERS + 1][TAX_NAMES][TAX_SEIZE_HOLDER + 1]
+new g_SzBy[MAX_PLAYERS + 1][TAX_NAMES][TAX_SEIZE_BY + 1]
+new g_SzRefund[MAX_PLAYERS + 1][TAX_NAMES]
+new g_SzStamp[MAX_PLAYERS + 1]
+new g_SeizeTable[64]                            // arp_h9_seizenote, with the users table's name after it like g_NoteTable
+new g_DbMade4                                   // the table is there
+new g_Seized                                    // properties towns have taken back since the map began
+new g_NoSiege                                   // ARP_Siege is not loaded: its natives were missing when this plugin loaded
+
 // what each property owes (arp_h9_taxdue): its internal name, its owner's key as the core gave it, the money, the tolls owed in a row, whether it pays automatically, and the lock it had
 // before it was first bought (-1 not known)
 new g_RowName[TAX_ROWS][66]
@@ -286,6 +332,25 @@ public ARP_Init()
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Property_Buy","EventPropertyBuy")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
+}
+
+public plugin_natives()
+	set_native_filter("TaxNativeFilter")
+
+// The plugin loads without ARP_Siege: its natives answer 0 and a town's seizure is refused (g_NoSiege). Any other missing native stops the plugin as it would without the filter.
+public TaxNativeFilter(const name[],index,trap)
+{
+	#pragma unused index
+
+	if(equal(name,"ARP_H9_Siege",12) || equal(name,"ARP_H9_Town",11))
+	{
+		g_NoSiege = 1
+
+		return PLUGIN_HANDLED
+	}
+
+	return PLUGIN_CONTINUE
 }
 
 public plugin_precache()
@@ -313,9 +378,15 @@ public plugin_init()
 	// arp_h9_tax_manual 1 and arp_h9_tax_evict 1. 0 (the default): the profit stays with the property, and the table is never made
 	p_Treasury = register_cvar("arp_h9_tax_treasury","0")
 
+	// arp_h9_town_seize 1: an officer of the side or faction that holds a town takes back an owned property there with /seize, and it is for sale again (needs ARP_Siege); 0 (the default): nobody
+	// does. arp_h9_town_seize_refund: the per cent (0 to 100) of the property's price that its ex-owner gets back in his bank (0, the default: nothing)
+	p_Seize = register_cvar("arp_h9_town_seize","0")
+	p_SeizeRefund = register_cvar("arp_h9_town_seize_refund","0")
+
 	ARP_RegisterChat("/tax","SayTax","- shows what your properties cost in property tax at each toll, what they owe, and when the next toll is")
 	ARP_RegisterChat("/renew","SayRenew","- the property tax of the property whose door you look at: a menu to pay what it owes, and to turn its automatic payment on or off")
 	ARP_RegisterChat("/paytax","SayPayTax","- the same as /renew")
+	ARP_RegisterChat("/seize","SaySeize","- for an officer of the side or faction that holds the town: take back the owned property whose door you look at, so that it is for sale again")
 
 	ARP_AddCommand("arp_h9_tax_dump","(ADMIN) Shows the property tax: its switches, its clock, the last toll and the database")
 	register_concmd("arp_h9_tax_dump","CmdDump",_,"- the property tax: switches, clock, the last toll, the database")
@@ -325,6 +396,7 @@ public plugin_init()
 	register_concmd("arp_h9_tax_towns","CmdTowns",_,"- the towns of this map: key, faction, treasury")
 
 	register_menucmd(register_menuid(g_MenuName),MENU_KEY_1|MENU_KEY_2|MENU_KEY_0,"TaxMenuHandle")
+	register_menucmd(register_menuid(g_SzMenuName),MENU_KEY_1|MENU_KEY_0,"SeizeMenuHandle")
 
 	set_task(TAX_BEAT,"TaxBeat",TAX_TASK_BEAT,_,_,"b")
 }
@@ -352,6 +424,10 @@ stock tax_reset(id)
 	g_NoteNum[id] = 0
 	g_Dues[id] = 0
 	g_MenuProp[id][0] = 0
+	g_Sz[id] = 0
+	g_SzNum[id] = 0
+	g_SzMenuProp[id][0] = 0
+	g_SzMenuOwner[id][0] = 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the cvars
@@ -578,6 +654,7 @@ stock tax_tables()
 	if(equali(g_UsersTable,"arp_users"))
 	{
 		copy(g_NoteTable,63,"arp_h9_taxnote")
+		copy(g_SeizeTable,63,"arp_h9_seizenote")
 
 		return
 	}
@@ -594,6 +671,7 @@ stock tax_tables()
 
 	g_TaxTable[n] = 0
 	formatex(g_NoteTable,63,"arp_h9_taxnote%s",g_TaxTable[10])
+	formatex(g_SeizeTable,63,"arp_h9_seizenote%s",g_TaxTable[10])
 }
 
 // runs one statement on a connection that waits: the rows it changed, or -1, with the reason, when it fails
@@ -689,6 +767,8 @@ public TaxDbDone(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 			copy(what,95,"row of what a property owes")
 		case TAX_Q_NOTE:
 			copy(what,95,"notice of a property taken back")
+		case TAX_Q_SEIZE:
+			copy(what,95,"notice of a property a town took back")
 		default:
 			copy(what,95,"price")
 	}
@@ -1781,6 +1861,18 @@ public H9Tax_Vacate(property)
 	ARP_PropertyGetInternalName(property,name,65)
 	ARP_PropertyGetOwnerAuth(property,owner,35)
 
+	new lock = tax_release(property,name)
+
+	log_amx("[ARP] property tax: %s is for sale again: its owner %s is dead (it is %slocked and its price is $%d)",name,owner,lock ? "" : "un",ARP_PropertyGetPrice(property))
+	tax_treasury_take(property,name)
+
+	return 1
+}
+
+// a property is for sale again as after an eviction: nobody's name or key on it, no keyholder, the price its owner paid (a property whose price was never learned keeps the one it has), the lock
+// it had before it was first bought (sealed when that is not known), and its row of tax due cleared. Returns the lock it was given. Its profit is the caller's (tax_treasury_take)
+stock tax_release(property,const name[])
+{
 	new r = tax_row_find(name),i = tax_base_find(name),lock = r >= 0 && g_RowLock[r] >= 0 ? g_RowLock[r] : 1
 
 	ARP_PropertySetOwnerName(property,"")
@@ -1795,10 +1887,16 @@ public H9Tax_Vacate(property)
 		tax_row_blank(r)
 		tax_row_touch(r)
 	}
-	log_amx("[ARP] property tax: %s is for sale again: its owner %s is dead (it is %slocked and its price is $%d)",name,owner,lock ? "" : "un",ARP_PropertyGetPrice(property))
-	tax_treasury_take(property,name)
 
-	return 1
+	return lock
+}
+
+// the price a property is for sale at once it is released (tax_release): what its owner paid, or the price it has when that was never learned
+stock tax_release_price(property,const name[])
+{
+	new i = tax_base_find(name)
+
+	return i >= 0 && g_BasePrice[i] > 0 ? g_BasePrice[i] : ARP_PropertyGetPrice(property)
 }
 
 // a property's row after a toll added to it: its owner is warned when it has passed half or three quarters of its allowance, and the server takes it back when the allowance is used up,
@@ -2452,6 +2550,10 @@ public EventReady(Name[],Data[],Len)
 		tax_note_ask(id)
 	}
 
+	// a town's seizure: his notices of properties a town took back while he was away
+	if(get_pcvar_num(p_Seize))
+		seize_note_ask(id)
+
 	return PLUGIN_CONTINUE
 }
 
@@ -2524,10 +2626,10 @@ public TaxDbNote(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 // he was to be told has been read
 stock bool:tax_login_ready(id)
 {
-	if(g_Away[id] == 1 || g_Note[id] == 1)
+	if(g_Away[id] == 1 || g_Note[id] == 1 || g_Sz[id] == 1)
 		return false
 
-	return g_Away[id] == 2 || g_Note[id] == 2 || g_Dues[id] != 0
+	return g_Away[id] == 2 || g_Note[id] == 2 || g_Sz[id] == 2 || g_Dues[id] != 0
 }
 
 // the properties of a player's notices as a list of names: "A", "A and B", "A, B and C", and "A, B, C and 4 more"
@@ -2613,6 +2715,7 @@ stock tax_away_fail(id,const what[],const why[])
 		g_Away[id] = 0
 		g_Note[id] = 0
 		g_Dues[id] = 0
+		g_Sz[id] = 0
 
 		return
 	}
@@ -2698,6 +2801,28 @@ stock tax_away_show(id)
 
 			client_print(id,print_chat,"%s",line)
 		}
+	}
+
+	if(g_Sz[id] == 2)
+	{
+		formatex(query,299,TAX_SQL_SEIZE_CLEAR,g_SeizeTable,key,g_SzStamp[id])
+
+		rows = tax_exec(db,query,msg,127)
+
+		g_DbWrites++
+
+		if(rows < 0)
+		{
+			SQL_FreeHandle(db)
+			tax_away_fail(id,"the delete of seizure notices",msg)
+
+			return
+		}
+
+		g_Sz[id] = 0
+
+		if(rows >= 1)
+			seize_note_show(id)
 	}
 
 	SQL_FreeHandle(db)
@@ -3296,6 +3421,7 @@ public CmdDump(id,level,cid)
 	console_print(id,"LAST owners=%d properties=%d in_game=%d taken=%d unpaid=%d away=%d asked=%d left_out=%d cut_keys=%d",g_LastOwners,g_LastProps,g_LastOnline,g_LastTaken,g_LastUnpaid,g_LastOffline,g_LastAway,g_LastSkipped,g_LastCut)
 	console_print(id,"DB made=%d loaded=%d prices=%d failed=%d backoff=%d writes=%d reads=%d waiting=%d",g_DbMade,g_BaseLoaded,g_BaseNum,g_DbFails,g_DbFailUntil > now ? floatround(g_DbFailUntil - now) : 0,g_DbWrites,g_DbReads,pending)
 	console_print(id,"TABLES users=%s properties=%s record=%s prices=%s",g_UsersTable,g_PropTable,g_TaxTable,g_BaseTable)
+	console_print(id,"SEIZE on=%d refund=%d siege=%d ranks=%d seized=%d table=%s made=%d",get_pcvar_num(p_Seize),seize_refund_pct(),!g_NoSiege && tax_runs("ARP_Siege.amxx") ? 1 : 0,tax_runs("ARP_H9Ranks.amxx") ? 1 : 0,g_Seized,g_SeizeTable,g_DbMade4)
 
 	if(get_pcvar_num(p_Manual) || g_DueInited)
 	{
@@ -3508,4 +3634,678 @@ public CmdValue(id,level,cid)
 	ARP_Log("Cmd: ^"%s<%d><%s> set the tax price of property ^"%s^" (price ^"$%d^")",admin,userid,authid,name,price)
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- a town takes a property back (say /seize)
+
+// a plugin that is in the list and runs: a call into one that did not load, or that paused itself, would end the caller's function
+stock bool:tax_runs(const file[])
+{
+	new plugin = is_plugin_loaded(file,true),t[2],status[16]
+
+	if(plugin < 0)
+		return false
+
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,15)
+
+	return bool:(equal(status,"running") || equal(status,"debug"))
+}
+
+stock bool:seize_on()
+	return get_pcvar_num(p_Seize) != 0 && get_pcvar_num(p_Tax) != 0
+
+// the per cent of a property's price that its ex-owner gets back, 0 to 100
+stock seize_refund_pct()
+	return clamp(get_pcvar_num(p_SeizeRefund),0,100)
+
+// a name as a line and a notice may carry it: printable ASCII, no "%" (see tax_clean), len characters at most
+stock seize_clean(const src[],dst[],len)
+{
+	new n
+
+	for(new i;src[i] && n < len;i++)
+		dst[n++] = (src[i] < 32 || src[i] > 126 || src[i] == '%') ? '?' : src[i]
+
+	dst[n] = 0
+}
+
+// who holds a town, as a line names it: "the Middle Sea Republic", "the Insurrection", "the Proletarians", or a player-made faction's title
+stock seize_holder_name(holder,out[],len)
+{
+	new raw[64]
+
+	raw[0] = 0
+
+	if(holder > ARP_H9_SIDE_BASE)
+	{
+		if(!ARP_H9_FactionTitle(holder - ARP_H9_SIDE_BASE,raw,63))
+			copy(raw,63,"a faction")
+	}
+	else
+	{
+		new team[48]
+
+		if(ARP_H9_TeamName(holder,team,47))
+			formatex(raw,63,"the %s",team)
+		else
+			copy(raw,63,"the town's holder")
+	}
+
+	seize_clean(raw,out,len)
+}
+
+// Whether he is an officer of the town's holder. The Republic and the Insurrection: his job is one of that side's "officer" lines of ranks.ini (ARP_H9Ranks, H9Rank_OfficerLine), never a rank a
+// recruiter gives. The Proletarians: the town's claimant, while he is on their side. A player-made faction: its leader and the ranks with the right "Leader's rooms in our towns".
+stock bool:seize_officer(id,holder,const town[])
+{
+	if(holder == ARP_H9_HOLDER_MSR || holder == ARP_H9_HOLDER_INS)
+	{
+		if(!tax_runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_OfficerLine","ARP_H9Ranks.amxx") != 1)
+			return false
+
+		callfunc_push_int(id)
+
+		return callfunc_end() == holder
+	}
+
+	if(holder == ARP_H9_HOLDER_PRO)
+		return ARP_H9_TownClaimantId(town) == id && ARP_H9_SideOf(id) == ARP_H9_HOLDER_PRO
+
+	if(holder > ARP_H9_SIDE_BASE)
+		return ARP_H9_FactionOf(id) == holder - ARP_H9_SIDE_BASE && (ARP_H9_FactionRights(id) & FACTION_TOWN) != 0
+
+	return false
+}
+
+// Whether he may take this property back now: true with the town's key and its holder, else false and why says so in a line for him
+stock bool:seize_check(id,property,town[],tlen,&holder,why[],wlen)
+{
+	new name[66],owner[36],key[36],r,townName[32],holderName[TAX_SEIZE_HOLDER + 1]
+
+	holder = 0
+	town[0] = 0
+
+	if(!property)
+	{
+		copy(why,wlen,"[ARP] Look at a door of the property and say /seize.")
+
+		return false
+	}
+
+	if(g_NoSiege || !tax_runs("ARP_Siege.amxx") || !ARP_H9_TownOfProperty(property,town,tlen))
+	{
+		copy(why,wlen,"[ARP] That property is in no town that a side or a faction holds.")
+
+		return false
+	}
+
+	ARP_H9_TownName(town,townName,31)
+	holder = ARP_H9_TownHolder(town)
+
+	if(!seize_officer(id,holder,town))
+	{
+		seize_holder_name(holder,holderName,TAX_SEIZE_HOLDER)
+		formatex(why,wlen,"[ARP] Only the officers of %s, who hold %s, can take back its properties.",holderName,townName)
+
+		return false
+	}
+
+	if(ARP_H9_SiegeOn(town))
+	{
+		formatex(why,wlen,"[ARP] %s is in siege: no property there is taken back until the siege is over.",townName)
+
+		return false
+	}
+
+	ARP_PropertyGetInternalName(property,name,65)
+	ARP_PropertyGetOwnerAuth(property,owner,35)
+	tax_key(id,key,35)
+
+	if(!owner[0])
+	{
+		copy(why,wlen,"[ARP] Nobody owns that property.")
+
+		return false
+	}
+
+	if(!key[0])
+	{
+		copy(why,wlen,"[ARP] Your character has not loaded yet.")
+
+		return false
+	}
+
+	if(tax_owns(owner,key))
+	{
+		copy(why,wlen,"[ARP] That property is yours.")
+
+		return false
+	}
+
+	if(ARP_PropertyGetAccess(property))
+	{
+		copy(why,wlen,"[ARP] That is state property: no town takes it back.")
+
+		return false
+	}
+
+	if(!g_BaseLoaded || (tax_by_hand() && !g_DueLoaded))
+	{
+		copy(why,wlen,"[ARP] Property tax is not ready yet: try again in a moment.")
+
+		return false
+	}
+
+	if(tax_release_price(property,name) < 1)
+	{
+		copy(why,wlen,"[ARP] Nobody could buy that property again (its price is not known), so it is not taken back.")
+
+		return false
+	}
+
+	r = tax_row_find(name)
+
+	if(r >= 0 && g_RowPend[r])
+	{
+		copy(why,wlen,"[ARP] A tax payment for that property is on its way: try again in a few seconds.")
+
+		return false
+	}
+
+	if(!tax_db_ready())
+	{
+		copy(why,wlen,"[ARP] The database cannot be used now: try again later.")
+
+		return false
+	}
+
+	return true
+}
+
+// ANOTHER PLUGIN (callfunc, "ARP_PropertyTax.amxx"), for a menu of a property's door. property is as the property natives take it (1-based), 0 for none.
+//   H9Tax_SeizeWhy(id,property,why[],len)  1: he may take it back now; 0: he may not, and why[] (callfunc_push_str(why,true)) says why in a short sentence without the "[ARP] " prefix.
+//                                          0 and "" while arp_h9_town_seize or arp_h9_tax is 0.
+//   H9Tax_SeizeAsk(id,property)            the same checks, then the menu that asks him to confirm (as /seize): 1 the menu is up, 0 he was told why not in chat (or the switch is off).
+//   H9Tax_Due(property)                    what the property owes in tax now, 0 for nothing; -1 while the tax is not paid by hand (arp_h9_tax_manual 0) or not loaded yet.
+//   H9Tax_Renew(id,property)               the owner's menu of /renew for that property (pay what it owes, automatic payment); anyone else is told it is not his.
+public H9Tax_SeizeWhy(id,property,why[],len)
+{
+	new town[TAX_TOWN_LEN + 1],holder,line[192]
+
+	if(len > 0)
+		why[0] = 0
+
+	if(!seize_on() || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || len < 1)
+		return 0
+
+	if(!ARP_PlayerReady(id))
+	{
+		copy(why,len - 1,"Your character has not loaded yet.")
+
+		return 0
+	}
+
+	if(seize_check(id,property,town,TAX_TOWN_LEN,holder,line,191))
+		return 1
+
+	copy(why,len - 1,line[equal(line,"[ARP] ",6) ? 6 : 0])
+
+	return 0
+}
+
+public H9Tax_SeizeAsk(id,property)
+{
+	if(!seize_on() || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+
+	if(!ARP_PlayerReady(id))
+	{
+		client_print(id,print_chat,"[ARP] Your character has not loaded yet.")
+
+		return 0
+	}
+
+	return seize_ask(id,property)
+}
+
+public H9Tax_Due(property)
+{
+	if(!get_pcvar_num(p_Tax) || !tax_by_hand() || !g_DueLoaded || !ARP_ValidProperty(property))
+		return -1
+
+	new owner[36],r
+
+	ARP_PropertyGetOwnerAuth(property,owner,35)
+	r = owner[0] ? tax_row_peek(property,owner) : -1
+
+	return r >= 0 ? g_RowDue[r] : 0
+}
+
+public H9Tax_Renew(id,property)
+{
+	if(!get_pcvar_num(p_Tax) || !tax_by_hand() || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !ARP_PlayerReady(id))
+		return 0
+
+	tax_renew(id,property)
+
+	return 1
+}
+
+public SaySeize(id,Mode,Args[])
+{
+	#pragma unused Mode,Args
+
+	if(!seize_on())
+		return PLUGIN_CONTINUE
+
+	if(!ARP_PlayerReady(id))
+	{
+		client_print(id,print_chat,"[ARP] Your character has not loaded yet.")
+
+		return PLUGIN_HANDLED
+	}
+
+	seize_ask(id,is_user_alive(id) ? tax_aimed(id) : 0)
+
+	return PLUGIN_HANDLED
+}
+
+// an officer's entry of ARP's menu (/menu), while he looks at a property he may take back
+public EventMenu(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0],property,town[TAX_TOWN_LEN + 1],holder,why[2]
+
+	if(!seize_on() || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || !ARP_PlayerReady(id))
+		return PLUGIN_CONTINUE
+
+	property = tax_aimed(id)
+
+	if(property && seize_check(id,property,town,TAX_TOWN_LEN,holder,why,1))
+		ARP_AddMenuItem(id,"Take back this property","MenuSeize")
+
+	return PLUGIN_CONTINUE
+}
+
+public MenuSeize(id)
+{
+	if(seize_on() && is_user_alive(id))
+		seize_ask(id,tax_aimed(id))
+}
+
+// the check, then the menu that asks him to confirm
+stock seize_ask(id,property)
+{
+	new town[TAX_TOWN_LEN + 1],holder,why[192]
+
+	if(!seize_check(id,property,town,TAX_TOWN_LEN,holder,why,191))
+	{
+		client_print(id,print_chat,"%s",why)
+
+		return 0
+	}
+
+	ARP_PropertyGetInternalName(property,g_SzMenuProp[id],65)
+	ARP_PropertyGetOwnerAuth(property,g_SzMenuOwner[id],35)
+	seize_menu_show(id,property,town,holder)
+
+	return 1
+}
+
+// the menu: the property, its owner, the town and its holder, the price it is for sale at again and the refund, 1. take it back, 0. cancel. An H9 panel on a game that draws them, the
+// classic menu on any other
+stock seize_menu_show(id,property,const town[],holder)
+{
+	static text[600]
+	new name[TAX_NAME_SHOWN + 4],internal[66],raw[33],ownerName[33],townName[32],holderName[TAX_SEIZE_HOLDER + 1],price,refund,pos
+
+	tax_prop_name(property,name,TAX_NAME_SHOWN + 3)
+	ARP_PropertyGetInternalName(property,internal,65)
+	ARP_PropertyGetOwnerName(property,raw,32)
+	seize_clean(raw,ownerName,32)
+	if(!ownerName[0])
+		copy(ownerName,32,"(unknown)")
+	ARP_H9_TownName(town,townName,31)
+	seize_holder_name(holder,holderName,TAX_SEIZE_HOLDER)
+	price = tax_release_price(property,internal)
+	refund = seize_refund(price)
+
+	pos = formatex(text,599,"Take back a property^n^n%s^nOwner: %s^nTown: %s^nHeld by: %s^nFor sale again at: $%d^n",name,ownerName,townName,holderName,price)
+
+	if(refund > 0)
+		pos += formatex(text[pos],599 - pos,"Refund to the owner: $%d^n",refund)
+
+	formatex(text[pos],599 - pos,"^n1. Take it back^n0. Cancel")
+
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_SzMenuName,TAX_SEIZE_PANEL)
+}
+
+// what the ex-owner gets back of a price, in whole money (worked out without passing the size of a cell)
+stock seize_refund(price)
+{
+	new pct = seize_refund_pct()
+
+	if(price < 1 || pct < 1)
+		return 0
+
+	return (price / 100) * pct + (price % 100) * pct / 100
+}
+
+// 1 takes it back, 0 cancels. Everything is checked again: the menu may have been open for a while, and the property must still have the owner it showed
+public SeizeMenuHandle(id,key)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_HANDLED
+
+	new internal[66],owner[36],now[36],property,town[TAX_TOWN_LEN + 1],holder,why[192]
+
+	copy(internal,65,g_SzMenuProp[id])
+	copy(owner,35,g_SzMenuOwner[id])
+	g_SzMenuProp[id][0] = 0
+	g_SzMenuOwner[id][0] = 0
+
+	if(key != 0 || !internal[0] || !seize_on() || !is_user_alive(id) || !ARP_PlayerReady(id))
+		return PLUGIN_HANDLED
+
+	property = ARP_PropertyMatch(_,_,internal)
+
+	if(property)
+		ARP_PropertyGetOwnerAuth(property,now,35)
+
+	if(!property || !equal(now,owner))
+	{
+		client_print(id,print_chat,"[ARP] That property has changed hands since: look at its door and say /seize again.")
+
+		return PLUGIN_HANDLED
+	}
+
+	if(!seize_check(id,property,town,TAX_TOWN_LEN,holder,why,191))
+	{
+		client_print(id,print_chat,"%s",why)
+
+		return PLUGIN_HANDLED
+	}
+
+	seize_do(id,property,town,holder)
+
+	return PLUGIN_HANDLED
+}
+
+// the property is taken back: for sale again as after an eviction, its profit to the town's treasury, the refund to its ex-owner, and he is told (now, or at his next login)
+stock seize_do(id,property,const town[],holder)
+{
+	new name[66],shown[TAX_NAME_SHOWN + 4],owner[36],raw[33],ownerName[33],by[TAX_SEIZE_BY + 1],holderName[TAX_SEIZE_HOLDER + 1],townName[32],authid[36]
+	new players[MAX_PLAYERS],num,o,price,refund,lock,bank,paid
+	static line[192]
+
+	ARP_PropertyGetInternalName(property,name,65)
+	tax_prop_name(property,shown,TAX_NAME_SHOWN + 3)
+	ARP_PropertyGetOwnerAuth(property,owner,35)
+	ARP_PropertyGetOwnerName(property,raw,32)
+	seize_clean(raw,ownerName,32)
+	get_user_name(id,raw,32)
+	seize_clean(raw,by,TAX_SEIZE_BY)
+	get_user_authid(id,authid,35)
+	seize_holder_name(holder,holderName,TAX_SEIZE_HOLDER)
+	ARP_H9_TownName(town,townName,31)
+
+	price = tax_release_price(property,name)
+	refund = seize_refund(price)
+
+	tax_scan(players,num)
+	o = tax_online(owner,players,num)
+
+	if(o && !ARP_PlayerReady(o))
+		o = 0
+
+	// an owner who is away is told by a row of the notice table: it has to be there before anything changes
+	if(!o && !seize_db_table())
+	{
+		client_print(id,print_chat,"[ARP] The database cannot be used now: try again later.")
+
+		return
+	}
+
+	lock = tax_release(property,name)
+	g_Seized++
+
+	if(refund > 0)
+	{
+		if(o)
+		{
+			bank = ARP_GetUserBank(o)
+
+			if(bank <= TAX_MAX_BANK - refund)
+			{
+				ARP_SetUserBank(o,bank + refund)
+				paid = refund
+			}
+		}
+		else
+		{
+			seize_refund_away(owner,refund,name)
+			paid = refund
+		}
+	}
+
+	if(o)
+	{
+		formatex(line,191,"[ARP] %s has taken back %s for %s. It is not yours any more.",by,shown,holderName)
+		client_print(o,print_chat,"%s",line)
+
+		if(paid > 0)
+			client_print(o,print_chat,"[ARP] $%d of what it cost went to your bank.",paid)
+	}
+	else
+		seize_note_put(owner,property,shown,holderName,by,paid)
+
+	client_print(id,print_chat,"[ARP] You have taken back %s from %s for %s. It is for sale again at $%d.",shown,ownerName,holderName,ARP_PropertyGetPrice(property))
+
+	log_amx("[ARP] town seize: %s <%s> took back %s from %s <%s> in %s for %s (side %d); it is %slocked, its price is $%d, refund $%d",by,authid,name,ownerName,owner,town,holderName,holder,lock ? "" : "un",ARP_PropertyGetPrice(property),refund)
+	ARP_Log("Cmd: ^"%s<%d><%s>^" took back property ^"%s^" from ^"%s<%s>^" for %s (town %s, refund ^"$%d^")",by,get_user_userid(id),authid,name,ownerName,owner,holderName,town,refund)
+
+	tax_treasury_take(property,name)
+}
+
+// whether the table of the seizure notices is there (made once, with a query that waits, as the others are)
+stock bool:seize_db_table()
+{
+	if(g_DbMade4)
+		return true
+
+	if(!tax_db_ready())
+		return false
+
+	new err,msg[128],Handle:db = SQL_Connect(ARP_SqlHandle(),err,msg,127)
+	if(db == Empty_Handle || err)
+	{
+		tax_db_fail("connect",msg)
+
+		return false
+	}
+
+	new query[400],bool:ok
+
+	if(ARP_SqlMode() == MYSQL)
+		formatex(query,399,TAX_SQL_SEIZE_MYSQL,g_SeizeTable)
+	else
+		formatex(query,399,TAX_SQL_SEIZE_SQLITE,g_SeizeTable)
+
+	ok = tax_exec(db,query,msg,127) >= 0
+
+	SQL_FreeHandle(db)
+
+	if(!ok)
+	{
+		tax_db_fail("create",msg)
+
+		return false
+	}
+
+	g_DbMade4 = 1
+
+	return true
+}
+
+// a notice for a character who is not in the game, under the key the users table keeps him under (as tax_note_put), deleted when he is shown it
+stock seize_note_put(const owner[],property,const shown[],const holder[],const by[],refund)
+{
+	static query[1100],condU[160],tbl[140],nm[140],sh[52],hd[100],bb[68],verb[24]
+	new raw[66],data[1]
+
+	copy(tbl,139,g_PropTable)
+	ARP_SqlEscape(tbl,139)
+	ARP_PropertyGetInternalName(property,raw,65)
+	copy(nm,139,raw)
+	ARP_SqlEscape(nm,139)
+	copy(sh,51,shown)
+	ARP_SqlEscape(sh,51)
+	copy(hd,99,holder)
+	ARP_SqlEscape(hd,99)
+	copy(bb,67,by)
+	ARP_SqlEscape(bb,67)
+	tax_key_cond("u.authid",owner,condU,159)
+
+	if(ARP_SqlMode() == MYSQL)
+		copy(verb,23,"REPLACE INTO")
+	else
+		copy(verb,23,"INSERT OR REPLACE INTO")
+
+	formatex(query,1099,TAX_SQL_SEIZE_PUT,verb,g_SeizeTable,tbl,nm,sh,hd,bb,refund,get_systime(),g_UsersTable,condU)
+	data[0] = TAX_Q_SEIZE
+	g_DbWrites++
+
+	ARP_CleverQuery(ARP_SqlHandle(),"TaxDbDone",query,data,1)
+}
+
+// the refund of an owner who is away, into the bank of his character (the users table), never past TAX_MAX_BANK
+stock seize_refund_away(const owner[],refund,const name[])
+{
+	static query[400],condB[160]
+	new data[2],nm[66]
+
+	tax_key_cond("authid",owner,condB,159)
+	formatex(query,399,TAX_SQL_REFUND,g_UsersTable,refund,condB,TAX_MAX_BANK - refund)
+
+	data[0] = TAX_Q_REFUND
+	data[1] = refund
+	g_DbWrites++
+
+	copy(nm,65,name)
+	log_amx("[ARP] town seize: $%d of the price of %s is being paid back to the bank of %s, who is away",refund,nm,owner)
+
+	ARP_CleverQuery(ARP_SqlHandle(),"SeizeDbRefund",query,data,2)
+}
+
+public SeizeDbRefund(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		tax_db_fail("refund of a property a town took back",error)
+
+		return PLUGIN_CONTINUE
+	}
+
+	if(SQL_AffectedRows(query) < 1)
+		log_amx("[ARP] town seize: a refund of $%d was not paid: its owner has no row in the users table, or his bank is full",data[1])
+
+	return PLUGIN_CONTINUE
+}
+
+// the notices of properties that towns took back from him are asked for: shown with the rest, and deleted with the showing
+stock seize_note_ask(id)
+{
+	if(!seize_db_table())
+		return
+
+	new key[72],query[300],data[3]
+
+	copy(key,71,g_AwayKey[id])
+	ARP_SqlEscape(key,71)
+	formatex(query,299,TAX_SQL_SEIZE_READ,g_SeizeTable,key,TAX_NOTE_ROWS)
+
+	data[0] = id
+	data[1] = get_user_userid(id)
+	data[2] = g_Seq[id]
+
+	g_Sz[id] = 1
+	g_DbReads++
+
+	ARP_CleverQuery(ARP_SqlHandle(),"SeizeDbNote",query,data,3)
+}
+
+// the answer to the read of his seizure notices: kept for the player, unless he is gone (or another joins in his slot) meanwhile
+public SeizeDbNote(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	new id = data[0]
+
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || get_user_userid(id) != data[1] || g_Seq[id] != data[2] || g_Sz[id] != 1)
+		return PLUGIN_CONTINUE
+
+	g_Sz[id] = 0
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		tax_db_fail("seizure notices",error)
+
+		return PLUGIN_CONTINUE
+	}
+
+	new n,stamp
+
+	while(SQL_MoreResults(query))
+	{
+		if(n < TAX_NAMES)
+		{
+			SQL_ReadResult(query,0,g_SzShown[id][n],TAX_NAME_SHOWN + 3)
+			SQL_ReadResult(query,1,g_SzHolder[id][n],TAX_SEIZE_HOLDER)
+			SQL_ReadResult(query,2,g_SzBy[id][n],TAX_SEIZE_BY)
+			g_SzRefund[id][n] = SQL_ReadResult(query,3)
+		}
+
+		stamp = max(stamp,SQL_ReadResult(query,4))
+		n++
+
+		SQL_NextRow(query)
+	}
+
+	if(n < 1)
+		return PLUGIN_CONTINUE
+
+	g_SzNum[id] = n
+	g_SzStamp[id] = stamp
+	g_AwayAt[id] = 0.0
+	g_Sz[id] = 2
+
+	return PLUGIN_CONTINUE
+}
+
+// "[ARP] While you were away, Ash took back Flat A1 for the Iron Wolves. It is not yours any more." for each of the first notices, then how many more there were
+stock seize_note_show(id)
+{
+	new n = g_SzNum[id],shown[TAX_NAME_SHOWN + 4],holder[TAX_SEIZE_HOLDER + 1],by[TAX_SEIZE_BY + 1]
+	static line[192]
+
+	for(new i;i < n && i < TAX_NAMES;i++)
+	{
+		seize_clean(g_SzShown[id][i],shown,TAX_NAME_SHOWN + 3)
+		seize_clean(g_SzHolder[id][i],holder,TAX_SEIZE_HOLDER)
+		seize_clean(g_SzBy[id][i],by,TAX_SEIZE_BY)
+
+		formatex(line,191,"[ARP] While you were away, %s took back %s for %s. It is not yours any more.",by[0] ? by : "an officer",shown,holder)
+		client_print(id,print_chat,"%s",line)
+
+		if(g_SzRefund[id][i] > 0)
+			client_print(id,print_chat,"[ARP] $%d of what it cost went to your bank.",g_SzRefund[id][i])
+	}
+
+	if(n > TAX_NAMES)
+		client_print(id,print_chat,"[ARP] Towns took back %d more of your properties while you were away.",n - TAX_NAMES)
+
+	g_SzNum[id] = 0
 }

@@ -35,6 +35,7 @@
    /buy                   buys the property (door) you are looking at, if it is for sale; it takes the price from your BANK.
    /tax                   what each of your properties costs in property tax at a toll, what it owes, how long it has, and the minutes to the next toll (a line in chat or a popup, the list in your console).
    /renew, /paytax        the property tax of the property whose door you look at (arp_h9_tax_manual 1): a menu to pay what it owes and to turn its automatic payment on or off.
+   /seize                 for an officer of whoever holds the town (arp_h9_town_seize 1): takes back the owned property whose door you look at, after a menu that asks you to confirm; it is for sale again.
    /uniform, /takeoff     the menu of the uniform you wear (take it off, pick another model), and taking it off (arp_uniform, arp_uniform_off in the console; docs\ARP_UNIFORMS.txt).
    /givemoney <amount>    gives that much of your wallet to the player you are looking at.
    /withdraw <amount>     takes money out of your bank into your wallet: facing a banker NPC, or anywhere if you carry a Debit Card.
@@ -98,6 +99,9 @@
    /changeowner <name>    changes the owner's name that is written on it.
    /addaccess <user>      lets that player through the property's locked doors; /delaccess <user> takes it away again.
    /profit                takes out the money the property has earned (its shop sales times arp_profit_fraction; a shop earns for a property when its npcs.ini block names it: nine of the hive's do).
+   /seize                 not the owner's: an officer of the side or faction that holds the town takes the property back (also "Take back this property" in /menu). The officers: the Republic's
+                          and the Insurrection's "officer" ranks of ranks.ini (never a rank a recruiter gives), the Proletarians' claimant of the town, a player-made faction's leader and the
+                          ranks with "Leader's rooms in our towns". Not in a siege, not state property, not your own. docs\ARP_SIEGE.txt, section 6.
 
  6. ARP ADMIN COMMANDS (console; job access letter z, or the server's console / rcon)
  -------------------------------------------------------------------------------------
@@ -230,7 +234,8 @@
                 arp_h9_tax_flat plus arp_h9_tax_percent per cent of what it cost; 0 is stock; docs\APOLLO_RP.txt 11), arp_h9_tax_manual 1 (the tax is paid by hand with /renew, automatic
                 payment an opt-in for each property; 0 takes it from the bank at once), arp_h9_tax_evict 1, arp_h9_tax_evict_tolls 288 (72 hours at 15 minutes; 96 in the plugin), arp_h9_tax_evict_debt 0 (the server takes back
                 a property that has owed too long or too much, even while its owner is away), arp_h9_tax_treasury 1 (the profit of a property the server takes back goes to the treasury of its town, and
-                the property's profit becomes 0; needs the two above; the towns are listed by arp_h9_tax_towns).
+                the property's profit becomes 0; needs the two above; the towns are listed by arp_h9_tax_towns), arp_h9_town_seize 1 (plugin 0: the officers of a town's holder take back an owned
+                property there with /seize; docs\ARP_SIEGE.txt 6), arp_h9_town_seize_refund 0 (the per cent of its price the ex-owner gets back).
    Uniforms     arp_h9_uniforms 1 (the plugin's own default is 0, which is stock ARP: the items do nothing): the uniform items of configs\arp\uniforms.ini put one of their faction's models
                 on through ARP_ForceModel (needs arp_h9_forcemodel 1); arp_h9_uniforms_disguise 1 (plugin 0) lets any faction wear a uniform marked anyone
                 (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.

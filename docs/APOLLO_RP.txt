@@ -501,6 +501,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     property that is taken back (45)                 plugin's own default is 0), needs      treasuries is never made (the property lines of npcs.ini are data: they only make a profit
                                                      arp_h9_tax_manual 1 and                exist, arp_profit_fraction (0.25) says how much and 0 turns it off)
                                                      arp_h9_tax_evict 1
+    the officers of a town's holder take back a      arp_h9_town_seize (1; the plugin's     0: nobody takes a property back with /seize, which is chat like
+    property in that town (/seize)                   own default is 0),                     any other line, and the table of its notices is never made
+                                                     arp_h9_town_seize_refund (0)
     solid props: an invisible box on every           arp_h9_propclip (1; the plugin's      0: stock: the file is not read and no entity is made; the
     ts_model prop that a map left with no            own default is 0), and the map's      props are points again, as the map made them
     collision (48)                                   propclip.ini (a file)
@@ -809,6 +812,16 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     the money count alike: the further one wins), and his login popup says how long each of his properties has left, the nearest to being taken back first. Nothing is taken back in the first toll
     after a map began (the clock starts with the map), nor before what each property owes has been read from the database (a toll waits for it), nor while the database cannot be used (the ex-owner's
     notice is written to it): the property goes at a later toll. Switching arp_h9_tax_evict on, or lowering arp_h9_tax_evict_tolls or arp_h9_tax_evict_debt, takes back, at the next toll after the first, every property that is already over its allowance, with no warning: lower a limit only while nothing is owed.
+  * A TOWN TAKES IT BACK (arp_h9_town_seize 1; configs\arp\arp.cfg ships 1, the plugin's own default is 0; it needs arp_h9_tax 1 and ARP_Siege, and not payment by hand). An officer of whoever
+    holds the town a property is in (the Republic's and the Insurrection's: a job of the "officer" lines of ranks.ini; the Proletarians': the town's claimant; a player-made faction's: its leader
+    and the ranks with the right "Leader's rooms in our towns") says /seize while he looks at one of its doors, or picks "Take back this property" in /menu, and confirms in a menu that names the
+    property, its owner, the town, its holder, the price and any refund. Then it is for sale again exactly as after an eviction (no owner, no key, no keyholder, the price its owner paid, the lock
+    it had before its first sale, what it owed forgotten), and its profit goes to the town's treasury with arp_h9_tax_treasury 1. arp_h9_town_seize_refund (0 to 100, 0 shipped and in the plugin)
+    is the per cent of that price paid back to the ex-owner's bank: new money, not the treasury's. The ex-owner is told at once when he is in the game, else at his next login from a row of
+    arp_h9_seizenote (authid, tbl, name, shown, holder, officer, refund, updated; made with CREATE TABLE IF NOT EXISTS at the first seizure; it follows the users table like arp_h9_taxnote, and
+    a refund to one who is away is an UPDATE of his bank in the users table). Refused in a town in siege, for a property in no town of siege.ini, with no owner, of the officer's own, with job
+    letters (state property), whose price is not known, whose automatic payment is on its way, and while the tax is not loaded or the database cannot be used. One line to the AMX Mod X log and
+    one to ARP's log name the officer, the property, the owner and the town. docs\ARP_SIEGE.txt, section 6, has the whole rule.
   * MANY DOORS. A property owes one tax and is taken back as one, whatever its number of doors: the doors of a building are bound to its property by name (arp_doors), so clearing the owner clears
     it for all of them, and the menu opens from any of them (h9_pc_skytech has eight).
   * THE SHOPS' PROFIT AND THE TOWN'S TREASURY (ORIGIN item 45). A property row has a profit. ARP_NPCs adds arp_profit_fraction (0.25; 0 turns it off) of every sale of a shop or a gun shop (an item
@@ -842,7 +855,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     not listed in plugins.ini the server is stock ARP. Prices of sales made while it is 0 are not learned: those properties pay the flat sum until their price is given by hand. With arp_h9_tax 1, arp_h9_tax_manual 0 and
     arp_h9_tax_evict 0 (the plugin's own defaults) the tax is what it was before payment by hand: the two tables of payment by hand are not made, /renew and /paytax are chat like any
     other line, nothing is owed and nothing is taken back. arp_h9_tax_treasury 0 (the plugin's own default): the profit of a property that is taken back stays with it and the table of the treasuries is not made.
-  * CHAT COMMANDS: say /tax (above) and, with arp_h9_tax_manual 1, say /renew and say /paytax (the same command; PAYMENT BY HAND, above). All are in arp_help.
+  * CHAT COMMANDS: say /tax (above) and, with arp_h9_tax_manual 1, say /renew and say /paytax (the same command; PAYMENT BY HAND, above); with arp_h9_town_seize 1, say /seize (A TOWN TAKES IT
+    BACK, above). All are in arp_help. arp_h9_tax_dump's line SEIZE says the switch, the refund, whether ARP_Siege and ARP_H9Ranks run, the properties taken back since the map began and the table.
+    For other plugins (callfunc in ARP_PropertyTax.amxx): H9Tax_SeizeWhy(id,property,why[],len), H9Tax_SeizeAsk(id,property), H9Tax_Due(property), H9Tax_Renew(id,property); the plugin's source says what each answers.
   * COMMANDS (an ARP admin's console, or the server's): arp_h9_tax_value <internal name> <price> sets what a property counts as having cost; arp_h9_tax_dump prints the switches, the clock, the
     last toll (owners, how many in the game and away, what was taken, what was asked of the database) and the database (tables, prices known, failures, reads and writes) and, with arp_h9_tax_manual 1, what the
     properties owe (the lines HAND, HANDLAST and HANDDB: rows, how many owe and how much, how many pay automatically, the last toll by hand, the tables). arp_h9_tax_towns prints the towns of this map, each with

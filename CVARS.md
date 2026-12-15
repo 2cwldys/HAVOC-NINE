@@ -1790,7 +1790,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_PropertyTax
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_PropertyTax.sma`. Config: `arp.cfg`. 9 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_PropertyTax.sma`. Config: `arp.cfg`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1803,6 +1803,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_tax_minutes` | `15` | 15 live, at each toll |
 | `arp_h9_tax_percent` | `1.0` | 0.10 live, at each toll |
 | `arp_h9_tax_treasury` | `0` | 1 live, at each eviction |
+| `arp_h9_town_seize` | `0` | 1: a town can take back a property (ARP_PropertyTax, needs arp_h9_tax 1 and ARP_Siege; docs\ARP_SIEGE.txt, section 6). |
+| `arp_h9_town_seize_refund` | `0` | The per cent (0 to 100) of a property's price that its owner gets back in his bank when a town takes it back; new money, not the treasury's. |
 
 #### ARP_RobMod
 

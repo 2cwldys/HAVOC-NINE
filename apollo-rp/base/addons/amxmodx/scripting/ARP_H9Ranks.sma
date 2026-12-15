@@ -27,7 +27,7 @@
 // With arp_h9_ranks_remove 1 a member removes one of a lower rank from his side with the menu of the use key (ARP_H9CtxBuild). The removed one keeps his reputation, and this side's
 // recruiters do not take him back for arp_h9_ranks_removed days.
 //
-// With arp_h9_ranks_officers 1 an officer, whose rank is above every one that a recruiter gives (from the Captain and the Colonel on), promotes a member below him to any rank below his own, demotes
+// With arp_h9_ranks_officers 1 an officer, whose rank is above every one that a recruiter gives (from the Republic's Captain and the Insurrection's Raid Captain on), promotes a member below him to any rank below his own, demotes
 // him to any lower one, or removes him, wherever both are: /members, /menu, and the faction window and menu (ARP_H9Factions asks H9Rank_Officer and opens it with H9Rank_Members).
 //
 // H9Rank_Join says whether a side takes a player in, and if not why: the recruiters, the list and the window ask it.
@@ -921,6 +921,18 @@ public MenuMembers(id)
 // ARP_H9Factions (callfunc): the side whose people he can demote and remove, 0 none
 public H9Rank_Officer(id)
 	return officer(id)
+
+// ARP_PropertyTax (callfunc, the seizure of a property in a town): the side of which his job is an officer line of ranks.ini (republic "Captain" officer, ...), 1 or 2, when the job's letters
+// are that side's too; 0 for every other job, a rank that a recruiter gives among them. Not the switches: ranks.ini is read at every map start whatever they say
+public H9Rank_OfficerLine(id)
+{
+	if(!person(id) || !ARP_PlayerReady(id))
+		return 0
+
+	new job = ARP_GetUserJobId(id),side = side_of_access(ARP_GetJobAccess(job))
+
+	return side >= 1 && side <= RK_SIDES && off_place(job,side) >= 0 ? side : 0
+}
 
 public SayMembers(id,Mode,Args[])
 {
