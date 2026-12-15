@@ -36,6 +36,11 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    * It stays, also when you leave the server, and on a server with the central database it stands on this map on every server.
    * CTRL+E on your bench opens its menu: Craft, Turn it (a quarter each time), Pack it up.
    * One of each kind on a map. Packing it up gives the item back; there has to be room for it.
+   * ABOARD A SHIP. Set down on a ship's deck, the bench belongs to the ship (docs\ARP_SHIPS.txt, 1): it is kept with the ship, where it stands in it, and stands
+     wherever the ship rests, in any bay, on any map or server, in open space or over an adventure. It goes when the ship lifts off, is stashed or leaves, and
+     comes back with it. Only the ship's owner and crew with "Hold and crates" set one down there; anybody crafts at it, and its owner turns it and packs it up
+     as any other. It counts for "one of each kind" with the benches you have on the map where the ship stands, but not for the map's number of benches
+     (arp_h9_craft_map). At most 8 aboard one ship. It may also be set down on a ship that stands on an adventure map. The ramp of a docked ship is no deck.
 
  DAMAGE AND REPAIR. Benches can be shot, stabbed and blown up, by anybody. Three magazines of a machine pistol break one.
    * A damaged bench looks it: shot holes and burns first, then burnt and splintered with its lamp out. Badly damaged it sparks and smokes. It still works.
@@ -43,7 +48,8 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
      being hurt, or a hit on the bench stops it.
    * With nothing left it bursts. YOUR BENCH IS GONE FOR GOOD IF YOU ARE ON THE SERVER. If you are not, it only breaks down and stands there until somebody repairs it (E).
    * You are told when your bench is hit. What somebody was crafting there is not used up.
-   * A damaged bench cannot be packed up. A map change leaves every bench whole.
+   * A damaged bench cannot be packed up. A map change leaves every bench whole. A bench aboard a ship keeps its damage when the ship goes and comes back
+     while the map runs. Destroyed for good, it is gone from the ship too.
 
  BUYING OR BUILDING a Crafting Bench. Building one takes 30 steel plates, 100 scrap metal, 20 waste oil, 10 spring sets, 6 ropes, 5 repair kits and 10000 credits,
  at skill 8: about 480 things out of the trash. Buying it costs 50000 and no work. The other two are only built:
@@ -220,6 +226,8 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
  packing it up is one step with the character's save, so it can neither be doubled nor lost. The site has limits of its own for all servers together: benchOwn (1, of
  each kind, for an account) and benchMap (48), on the Central settings page. A character that is deleted takes its benches along. A server without central
  keeps its benches in its own database.
+ A bench aboard a ship is not one of those: it is part of the ship's record, as the hold is (central: "benches" of the ship, h9web arpships.js; a server's own
+ books: the table arp_h9_ship_benches), and setting it down or packing it up is one step with the character's save. benchMap does not count it.
 
  The damage of a bench is each server's own and lasts until the map changes. A destroyed one is gone on every server: the game's server tells the site, and when the site
  does not answer the bench only breaks down.

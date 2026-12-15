@@ -20,8 +20,23 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
        Come aboard, Hold and crates, Load fuel, Stash and recall, Launch, Scuttle, Manage the crew
    Nobody gives or takes a right that he does not have. "Launch" is for flying the ship (see TRAVEL).
    A player-made faction can be in the crew as one entry (docs\ARP_FACTIONS.txt, 4): "Add somebody here", "My faction".
- * COME ABOARD. The door to the pad opens for the owner and for crew who may come aboard. From inside it opens for everybody.
+ * COME ABOARD. From outside, the door to the pad opens for the owner, for crew with the right "Come aboard" and for whoever holds a guest
+   pass. Nobody else: being in the owner's squad does not open it (the squad comes aboard from the menu, below). Its words to the others:
+   "<ship> is locked. Only its owner, crew and guest-pass holders come aboard." From inside it opens for everybody, so nobody is shut in.
    Somebody can still slip in behind a person who opens it.
+ * GUEST PASSES. The owner, or crew with "Manage the crew", gives them under Guests: in the ship's menu (the Dock Master's My ships, /menu)
+   and at the terminal in the cockpit. "Invite somebody here", or by account (with the central books: the name of the HAVOC 9 account). A pass
+   lets its holder through the door and into the hold and the crates for 6 hours. The same Guests list shows every pass, four a page, each
+   as "Remove <name>'s guest pass (h:mm h left)": a click takes it back at once. "Remove every guest pass" takes them all back, after a
+   question. Who loses his pass and plays here is told; who is aboard is told too and may stay, only the door no longer opens for him from
+   outside. With the central books havoc9.org forgets the pass (or all of the ship's) at once; the server that has the ship drops it with its
+   next renew, a minute at most (renew's "passes"), and every other server when it reads the ship again.
+ * CRAFTING BENCHES ABOARD (docs\ARP_CRAFTING.txt, 1). A bench that is set down on a ship's deck belongs to the ship. The owner and crew with
+   "Hold and crates" set one down (a guest or the owner's squad does not); anybody crafts at it. It is kept with the ship, where it stands
+   from the ship's origin, like the hold: it stands wherever the ship rests (in any bay, on any map or server, in open space, or where the ship
+   waits over an adventure), goes when the ship lifts off, is stashed or leaves, and stands again when it comes back. Packed up, or
+   destroyed, it is gone for good; scuttling the ship loses it with the cargo. At most 8 aboard a ship. Its damage lasts while the map runs,
+   also when the ship goes away and comes back. A ship moves (lands, takes off) only without its hold and benches, so they never float.
  * STASH. The Dock Master stashes a ship that stands in one of his bays, and brings it out again. Every port on every map of this
    server can bring out a stashed ship. The owner does not need the deed for that.
  * SOMEBODY IS ABOARD. The ship is not stashed then. "Clear the ship and stash it" starts a countdown for the people aboard, puts
@@ -125,9 +140,10 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    With a linked havoc9.org account the list has the central ships of all your characters, and those you are a guest of. A ship docked at a
    server: your game connects there. A ship in space that somebody has in his game: yours joins that game through havoc9.org's relay.
    In space with nobody aboard: it opens in your game (not for a guest). What cannot be boarded is grey and says why.
-   THE OWNER'S SQUAD ARE GUESTS (docs\ARP_TAGS.txt): whoever is in the same squad as a ship's owner is its guest, as with a guest pass: the
-   ship is in his list, he comes aboard from the menu and plays in the game that has it in space, and in the game he may board it and use
-   its hold, but not fly it. Leaving the squad ends it. The crew are on the deed, kept by havoc9.org, as before.
+   THE OWNER'S SQUAD ARE GUESTS (docs\ARP_TAGS.txt): whoever is in the same squad as a ship's owner is its guest, much as with a guest pass: the
+   ship is in his list, he comes aboard from the menu (and Return to ship) and plays in the game that has it in space, and in the game he may
+   use its hold, but not fly it. The door to the pad does not open for him for that (COME ABOARD): for that he needs a guest pass, or to be
+   let in. Leaving the squad ends it. The crew are on the deed, kept by havoc9.org, as before.
    It knows the ships of the games that were played on this PC. They are in addons\amxmodx\data\arp_h9_myships.txt.
  * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
    smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only
@@ -180,6 +196,7 @@ The tables, in ARP's SQLite database (addons\amxmodx\data\sqlite3\arp.sq3):
    arp_h9_ship_meta     the three letters in this database's deeds
    arp_h9_ship_log      who did what to which ship
    arp_h9_ship_law      a sum: 1 a transponder is installed, 2 it is on, 4 impounded. No row: nothing of it (what it does: section 1, "THE TRANSPONDER, STEP BY STEP")
+   arp_h9_ship_benches  the crafting benches aboard: slot (1 to 8), kind, owner (ARP's key), name, x y z from the ship's origin, yaw
 MySQL is not supported: without SQLite there are no ships, and the log says so.
 Two servers must not use the same database file.
 
@@ -188,7 +205,8 @@ does not begin. The places of the people aboard are in addons\amxmodx\data\arp_h
 
 ON A CENTRAL SERVER (docs\ARP_CENTRAL.txt) the ships are in HAVOC 9's central database in place of the table above, and the same on
 every central server:
- - A stashed ship comes out at any spaceport of any of them, with its hold, crates, fuel and crew.
+ - A stashed ship comes out at any spaceport of any of them, with its hold, crates, fuel, crew and the benches aboard (the ship's record's
+   "benches", h9web arpships.js; a bench set down or packed up is one step with the character's save).
  - A ship docked at another server: its papers say where. Whoever may stash it can have it called back there for the recall's fee. The
    fee is paid when the ship has come, which can take a few minutes. While one of its crew is aboard, or it is on its way, they keep it
    and read who needs a pickup and at which server, every two minutes. It goes by itself once they have left it. When they fly it to the
@@ -389,6 +407,10 @@ ApolloRP_H9Ships.inc    ARP_ShipRight(id,ship): what a player may do. ARP_ShipNa
 ApolloRP_H9Box.inc      containers that stay and whose content another plugin keeps. ARP_Inventory has them.
 ApolloRP_H9Store.inc        a plugin's own tables, written in one step with the players' items and money. It knows no ships.
 ApolloRP_H9ShipStore.inc    the ships' tables, on top of it. A shared store for ships that travel replaces it.
+ARP_H9Craft and the benches aboard (callfunc, both ways): ARP_H9Craft asks H9Ships_BenchAt(id, x, y, z) whose deck a spot is on and whether he
+   may set a bench down there, then H9Ships_BenchPut, H9Ships_BenchTake, H9Ships_BenchTurn, H9Ships_BenchGone, and gives its health with
+   H9Ships_BenchHp. ARP_H9Ships has a bench stand with H9Craft_ShipShow(ship, slot, x, y, z, yaw, kind, owner, name, health) where the ship
+   rests (ship_open_up, with the hold) and takes them away with H9Craft_ShipHide(ship) as it goes (ship_cargo_drop).
 
 8. WHAT THE LOG SAYS
 --------------------
