@@ -193,8 +193,8 @@ export function placesIni({ crystals, spice, ores = [], made }) {
     ...spice.map((s) => `spice ${s.at.join(" ")} ${s.yaw}`),
     "",
     ...(ores.length ? [
-      ";   ore <kind> <x> <y> <z> [yaw]         kind: iron copper tin silver titanium iridium",
-      `; ${ores.length} ores: ${["iron", "copper", "tin", "silver", "titanium", "iridium"].map((k) => `${k} ${o(k)}`).join(", ")}`,
+      ";   ore <kind> <x> <y> <z> [yaw]         kind: iron copper tin silver titanium iridium coal",
+      `; ${ores.length} ores: ${["iron", "copper", "tin", "silver", "titanium", "iridium", "coal"].map((k) => `${k} ${o(k)}`).join(", ")}`,
       "",
       ...["surface", "l1", "l2", "l3"].flatMap((zone) => ores.some((c) => c.zone === zone) ? [`; the ore of ${{ surface: "the surface", l1: "level 1", l2: "level 2", l3: "level 3" }[zone]}`,
         ...ores.filter((c) => c.zone === zone).map((c) => `ore ${c.kind} ${c.at.join(" ")} ${c.yaw}`), ""] : []),

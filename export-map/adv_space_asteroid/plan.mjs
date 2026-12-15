@@ -131,7 +131,9 @@ export const BRIDGES = [[1250, 520, 144], [150, 520, 144], [-750, 520, 144]];
 export const CRYSTALS = {
   surface: [["quartz", 34], ["azurite", 12]], l1: [["azurite", 22], ["verdite", 16]], l2: [["verdite", 18], ["aurite", 12]], l3: [["aurite", 18], ["pyrope", 14], ["voidstone", 5]],
 };
-/** The ore to mine (ARP_H9Mining's "ore" lines), the common metals near the top and the rare ones deep: 116 nodes, placed after the crystals and clear of them. */
+/** The ore to mine (ARP_H9Mining's "ore" lines), the common metals near the top and the rare ones deep: 116 nodes, placed after the crystals and clear of them;
+ *  then Coal, the Smelter's fuel, commonest near the top: 40 more, placed after all the others with dice of its own (build.mjs), so that no other node moves. */
 export const ORES = {
-  surface: [["iron", 22], ["copper", 14], ["tin", 12]], l1: [["copper", 10], ["tin", 8], ["silver", 10]], l2: [["silver", 10], ["titanium", 12]], l3: [["titanium", 10], ["iridium", 8]],
+  surface: [["iron", 22], ["copper", 14], ["tin", 12], ["coal", 20]], l1: [["copper", 10], ["tin", 8], ["silver", 10], ["coal", 10]],
+  l2: [["silver", 10], ["titanium", 12], ["coal", 6]], l3: [["titanium", 10], ["iridium", 8], ["coal", 4]],
 };

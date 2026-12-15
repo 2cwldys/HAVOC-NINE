@@ -17,8 +17,9 @@
 // stored and lost at death as anything else. The Black Markets of the roleplay maps buy them (npcs.ini buy lines, which arp_h9_market moves between 70 and 140 percent and
 // lowers with every one sold). msscript gives the same items through its BELONGING scripts (msscript\scripts\items\crystal_*.script, spice.script).
 //
-// THE ORE: six kinds, Iron Ore to Iridium Ore, mined as a crystal is (the Mining Laser alone, the cracks, the keep, the regrow, the pay of "mine"), with a rock's sounds and
+// THE ORE: seven kinds, Iron Ore to Iridium Ore and Coal, mined as a crystal is (the Mining Laser alone, the cracks, the keep, the regrow, the pay of "mine"), with a rock's sounds and
 // a dull metallic light. Never contraband, never fined. The hive's Mineral Trader buys it; a Smelter (ARP_H9Craft, crafting_smelter.ini) makes metal of it.
+// Coal is the commonest and cheapest, and no metal: the Smelter burns one in every smelt (its fuel; Waste Oil does it slower).
 //
 // ITEM NUMBERS. The crystals, Spice, Clarity Serum and Abyss Ichor are registered in the forward ARP_RegisterItems, which ARP_Core runs for every plugin in the order of
 // plugins.ini; ARP_H9Carry comes after this plugin and registers the backpacks there. The ores came later, so that no item's number moves they are registered in the
@@ -30,7 +31,7 @@
 //
 // THE CRYSTALS THAT ARE MINED stand where configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes it): a line
 // "crystal <kind> <x> <y> <z> [yaw]", "ore <kind> <x> <y> <z> [yaw]" or "spice <x> <y> <z> [yaw]", the point of the floor it stands on. Each is an info_target with
-// models\h9\crystal.mdl (its skin is the kind), models\h9\ore.mdl (its skin the ore's: 0 iron to 5 iridium) or models\h9\spice.mdl, solid, that only the Mining Laser
+// models\h9\crystal.mdl (its skin is the kind), models\h9\ore.mdl (its skin the ore's: 0 iron to 5 iridium, 6 coal) or models\h9\spice.mdl, solid, that only the Mining Laser
 // (TS weapon 45, TSW_MININGLASER) hurts; any other gun or blow does nothing, and nothing is said: every hit of the laser adds the time since that player's last hit on it
 // (at most 0.2 seconds, 0.1 for the first) to its work, and a kind's toughness (configs\arp\crystals.ini) is the seconds of steady beam it takes. Two players on one go twice
 // as fast. The cracks grow in four steps (the model's bodies 0 to 3), the beam lights it in its colour, and the bar over the middle of the screen says how far it is. When the
@@ -71,9 +72,9 @@ public plugin_natives()
 public NativeFilter(const name[],index,trap)
 	return (!trap && equal(name,"ARP_H9AddEarned")) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
 
-#define KINDS     13
+#define KINDS     14
 #define SPICE     6                  // the kind that is Spice
-#define ORE       7                  // the first ore: kinds ORE to KINDS - 1 are the ores, ore.mdl's skins 0 to 5
+#define ORE       7                  // the first ore: kinds ORE to KINDS - 1 are the ores, ore.mdl's skins 0 to 6
 #define ROCKS     320                // crystals, ores and Spice nodes on a map at most
 #define TICK      0.2
 #define ROCK_MAGIC 0x4D494E45        // pev iuser4 of a crystal
@@ -117,19 +118,19 @@ new const SND_WITHDRAW[][] = {"h9/spice/withdraw1.wav","h9/spice/withdraw2.wav",
 
 // the kinds: the word of the files, the item's name and its description (these names are the msscript BELONGING scripts' too; tools\check_crafting.mjs reads them here)
 // Spice keeps its place (6), and the ores follow it (ORE)
-new const g_KWord[KINDS][] = {"quartz","azurite","verdite","aurite","pyrope","voidstone","spice","iron","copper","tin","silver","titanium","iridium"}
+new const g_KWord[KINDS][] = {"quartz","azurite","verdite","aurite","pyrope","voidstone","spice","iron","copper","tin","silver","titanium","iridium","coal"}
 new const g_KName[KINDS][] = {"Quartz Crystal","Azurite Crystal","Verdite Crystal","Aurite Crystal","Pyrope Crystal","Voidstone Crystal","Spice",
-	"Iron Ore","Copper Ore","Tin Ore","Silver Ore","Titanium Ore","Iridium Ore"}
+	"Iron Ore","Copper Ore","Tin Ore","Silver Ore","Titanium Ore","Iridium Ore","Coal"}
 // as shipped in crystals.ini: what it reads when the file or a line is not there
-new const g_KDefPrice[KINDS] = {150,400,900,2000,4500,12000,20000,40,70,60,300,600,1500}
-new const Float:g_KDefTough[KINDS] = {4.0,7.0,11.0,16.0,22.0,30.0,40.0,3.0,4.0,4.0,8.0,14.0,24.0}
-new const g_KDefRegrow[KINDS] = {1200,1200,1200,1200,1200,1200,2400,900,900,900,900,900,900}
-new const g_KDefYield[KINDS][2] = {{2,4},{2,3},{1,3},{1,2},{1,2},{1,1},{1,3},{2,4},{2,4},{2,3},{1,3},{1,2},{1,1}}
-new const g_KDefLoud[KINDS] = {1000,1100,1200,1300,1400,1600,1600,1000,1000,1000,1100,1200,1300}
-new const g_KDefContra[KINDS] = {0,0,0,0,1,1,1,0,0,0,0,0,0}
-new const g_KDefFine[KINDS] = {0,0,0,0,750,750,0,0,0,0,0,0,0}
+new const g_KDefPrice[KINDS] = {150,400,900,2000,4500,12000,20000,40,70,60,300,600,1500,20}
+new const Float:g_KDefTough[KINDS] = {4.0,7.0,11.0,16.0,22.0,30.0,40.0,3.0,4.0,4.0,8.0,14.0,24.0,2.0}
+new const g_KDefRegrow[KINDS] = {1200,1200,1200,1200,1200,1200,2400,900,900,900,900,900,900,600}
+new const g_KDefYield[KINDS][2] = {{2,4},{2,3},{1,3},{1,2},{1,2},{1,1},{1,3},{2,4},{2,4},{2,3},{1,3},{1,2},{1,1},{3,5}}
+new const g_KDefLoud[KINDS] = {1000,1100,1200,1300,1400,1600,1600,1000,1000,1000,1100,1200,1300,900}
+new const g_KDefContra[KINDS] = {0,0,0,0,1,1,1,0,0,0,0,0,0,0}
+new const g_KDefFine[KINDS] = {0,0,0,0,750,750,0,0,0,0,0,0,0,0}
 new const g_KDefLight[KINDS][3] = {{220,235,255},{60,130,255},{60,255,110},{255,200,50},{255,50,40},{170,60,255},{255,140,30},
-	{150,135,125},{180,115,80},{160,165,170},{195,200,210},{140,150,165},{165,165,190}}
+	{150,135,125},{180,115,80},{160,165,170},{195,200,210},{140,150,165},{165,165,190},{95,90,85}}
 
 // a crystal and Spice crack and break as glass, the ore as rock
 new const g_Crack[][] = {"debris/glass1.wav","debris/glass2.wav","debris/glass3.wav","debris/glass4.wav"}
@@ -350,7 +351,7 @@ public plugin_init()
 
 	register_concmd("arp_h9_mining_list","CmdList",ADMIN_KICK,"- the crystals of this map: kind, place, work, regrowing")
 	register_concmd("arp_h9_mining_regrow","CmdRegrow",ADMIN_KICK,"- every broken crystal of this map grows back now, and all work is undone")
-	register_concmd("arp_h9_mining_add","CmdAdd",ADMIN_KICK,"<kind> - puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium)")
+	register_concmd("arp_h9_mining_add","CmdAdd",ADMIN_KICK,"<kind> - puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium, coal)")
 	register_srvcmd("arp_h9_mining_reload","CmdReload",_,"- reads configs\arp\crystals.ini again (the kinds; the places need a map change)")
 	register_concmd("arp_h9_spice_addict","CmdAddict",ADMIN_KICK,"<player> [addiction] [craving seconds] - says or sets a player's addiction to Spice")
 	register_srvcmd("arp_h9_spice_cure","CmdCure",_,"<entindex> [ask] - msscript's field doctor: cures a player's addiction to Spice for arp_h9_spice_cure_price (ask: his addiction); the answer is arp_h9_spice_cure_got")
@@ -407,6 +408,7 @@ late_items()
 	g_KItem[ORE + 3] = ARP_RegisterItem("Silver Ore","_Ore","Raw silver ore. A Smelter makes Silver Contacts of it.",0)
 	g_KItem[ORE + 4] = ARP_RegisterItem("Titanium Ore","_Ore","Raw titanium ore. A Smelter makes Titanium Plate of it.",0)
 	g_KItem[ORE + 5] = ARP_RegisterItem("Iridium Ore","_Ore","Rare iridium ore. A Smelter makes Iridium Ingot of it.",0)
+	g_KItem[ORE + 6] = ARP_RegisterItem("Coal","_Coal","The Smelter's fuel: each smelt burns one.",0)
 }
 
 public plugin_cfg()
@@ -1106,6 +1108,15 @@ public _Ore(id,item)
 		return
 
 	ARP_ClientPrint(id,"%s: a Smelter makes metal of it. The Mineral Trader of the hive's spaceport buys it, about $%d each.",g_KName[k],g_KPrice[k])
+}
+
+public _Coal(id,item)
+{
+	new k = kind_of_item(item)
+	if(k < ORE)
+		return
+
+	ARP_ClientPrint(id,"%s: a Smelter burns one in every smelt. The Mineral Trader of the hive's spaceport buys it, about $%d each.",g_KName[k],g_KPrice[k])
 }
 
 // ARP_H9Wanted (callfunc): whether an item is one of the contraband kinds
@@ -1960,7 +1971,7 @@ public CmdAdd(id,level,cid)
 	new k = kind_word(word)
 	if(k < 0)
 	{
-		console_print(id,"mining: quartz, azurite, verdite, aurite, pyrope, voidstone, spice, iron, copper, tin, silver, titanium or iridium")
+		console_print(id,"mining: quartz, azurite, verdite, aurite, pyrope, voidstone, spice, iron, copper, tin, silver, titanium, iridium or coal")
 		return PLUGIN_HANDLED
 	}
 	if(!get_pcvar_num(p_On))

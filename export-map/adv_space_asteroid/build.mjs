@@ -411,21 +411,25 @@ if (!MW) {
   writeFileSync(join(OUT, "crystals.json"), JSON.stringify(spots, null, 1));
   // ---- the ore: after the crystals, with dice of its own, so that not one crystal moves. The same rules (the foot of a wall below, off the ways above), and clear of
   // every crystal and Spice node. No light of its own in the map: dull rock, and the map was compiled before it (the beam's light shows it)
-  const qo = dice(4321);
+  // Coal came after the metals: it is placed in a second round with dice of its own (4322), so that the metals stay where they were
+  let qo = dice(4321);
   const clear = (x, y, zone, d, dc) => ores.every((s) => s.zone !== zone || Math.hypot(s.at[0] - x, s.at[1] - y) > d) && spots.every((s) => s.zone !== zone || Math.hypot(s.at[0] - x, s.at[1] - y) > dc)
     && (zone !== "l3" || SPICE.every((s) => Math.hypot(s.at[0] - x, s.at[1] - y) > 400));
   const dig = (zone, kind, x, y, z) => ores.push({ zone, kind, at: [Math.round(x), Math.round(y), Math.round(z)], yaw: Math.round(qo(0, 360)) });
-  for (const [kind, many] of P.ORES.surface) for (let n = 0, k = 0; n < many && k < 20000; k++) {
+  for (const round of [(kind) => kind !== "coal", (kind) => kind === "coal"]) {
+  if (round("coal")) qo = dice(4322);
+  for (const [kind, many] of P.ORES.surface.filter(([kind]) => round(kind))) for (let n = 0, k = 0; n < many && k < 20000; k++) {
     const x = qo(-6400, 6400), y = qo(-1700, 6600), z = P.ground(x, y), slope = Math.hypot(P.ground(x + 60, y) - P.ground(x - 60, y), P.ground(x, y + 60) - P.ground(x, y - 60)) / 120;
     if (slope > 0.5 || !clear(x, y, "surface", 360, 300) || P.ROADS.some((w) => w.at.some((a) => Math.hypot(a[0] - x, a[1] - y) < 330)) || (Math.abs(x) < 900 && y > 3900 && y < 5900) || P.LIFTS.some((l) => Math.hypot(x - l.cell[0] - 128, y - l.cell[1] - 128) < 420)) continue;
     dig("surface", kind, x, y, z); n++;
   }
-  for (const L of P.LEVELS) for (const [kind, many] of P.ORES[L.id]) for (let n = 0, k = 0; n < many && k < 60000; k++) {
+  for (const L of P.LEVELS) for (const [kind, many] of P.ORES[L.id].filter(([kind]) => round(kind))) for (let n = 0, k = 0; n < many && k < 60000; k++) {
     const x = qo(L.x0 + 100, L.x1 - 100), y = qo(L.y0 + 100, L.y1 - 100), c = L.look(x, y);
     if (c.inside < 70 || c.inside > 190 || c.g - c.f < 110 || L.skip.some((s) => x > s[0] - 60 && x < s[2] + 60 && y > s[1] - 60 && y < s[3] + 60)) continue;
     const slope = Math.hypot(L.floor(x + 24, y) - L.floor(x - 24, y), L.floor(x, y + 24) - L.floor(x, y - 24)) / 48;
     if (slope > 0.75 || !clear(x, y, L.id, 240, 200)) continue;
     dig(L.id, kind, x, y, c.f); n++;
+  }
   }
   for (const [zone, list] of Object.entries(P.ORES)) for (const [kind, many] of list) { const got = ores.filter((s) => s.zone === zone && s.kind === kind).length; if (got < many) console.log(`  ore: only ${got} of ${many} ${kind} on ${zone}`); }
   writeFileSync(join(OUT, "ores.json"), JSON.stringify(ores, null, 1));
