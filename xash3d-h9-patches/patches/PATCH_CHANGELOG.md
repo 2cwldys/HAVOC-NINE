@@ -3030,3 +3030,16 @@ Verified: all 94 patches apply in xash.bat's order to xash3d-fwgs e8d773ea with 
 `cl_h9update.c` passes MSVC's syntax check (/Zs /W4) and `menus/Main.cpp` likewise (/Zs /W3, one old warning in BMPUtils.h).
 tools/updater/test_updater.py checks `--check-json` against an older install and against a folder with a file missing and one
 edited. Not yet built or seen in a game.
+
+### 2026-12-14 -- engine-h9-update.patch (changed)
+
+What changed: `H9Upd_ReadFileCheck` reads a new "dev" from the updater's check: a game folder inside a source checkout (a git
+checkout, or beside xash3d-h9-patches or export.bat) that is not older than the published build is `_h9upd` 4, Ahead of Update, when
+files differ ("12 files differ from build 1.74" in `_h9upd_info`), and 0 when none do, never Repair Game. H9XASH-Updater's
+`--check-json` now runs in such a folder (it changes nothing) and writes "dev" 1.
+
+Why: the owner's own game, inside the repository with work not yet published, said Up to Date: its build number was the published
+one, and the file check had refused the folder. Repair Game there would have offered to overwrite the work.
+
+Verified: the patch applies in xash.bat's order; test_updater.py checks a folder with a .git ("dev" 1, one changed) and one without.
+Not yet built or seen in a game.

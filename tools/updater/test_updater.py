@@ -443,6 +443,14 @@ def main():
             got = json.load(f)
         check(got.get('ok') == '1' and got.get('build') == got.get('installed_build') == 'web-2' and got.get('new') == '1' and
               got.get('changed') == '1' and got.get('removed') == '0', '--check-json: the same build, one missing, one changed')
+        check('dev' not in got, '--check-json: a player\'s folder is not a developer\'s')
+        os.mkdir(os.path.join(winst, '.git'))
+        updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json in a source checkout (the game says Ahead of Update)')
+        with open(cj, 'r', encoding='ascii') as f:
+            got = json.load(f)
+        os.rmdir(os.path.join(winst, '.git'))
+        check(got.get('ok') == '1' and got.get('dev') == '1' and got.get('changed') == '1',
+              '--check-json: a folder in a git checkout is compared and marked dev')
         updater(wcommon, cmd, 0, 'repair: the missing and the edited file put back')
         check(read(os.path.join(winst, 'ts/new.txt')) == b'new in 2\r\n' and read(os.path.join(winst, 'ts/liblist.gam')) ==
               b'game "TS" web2\r\n', 'repaired')

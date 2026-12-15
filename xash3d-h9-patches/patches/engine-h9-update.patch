@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..406d612
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,748 @@
+@@ -0,0 +1,765 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -44,6 +44,8 @@ index 0000000..406d612
 +  - the published build published again with other files: still 1, with the patch's size
 +  - the published build, files missing or changed: 5, Repair Game, and _h9upd_info says which (2 missing, 1 changed); an
 +    update that did not finish is 5 as well
++  - a game folder inside a source checkout (a developer's, "dev" in the file) that is not older: files that differ are
++    his own work, so 4, Ahead of Update, with how many in _h9upd_info; none differ: 0
 +A folder without the updater, or a check that fails, leaves what the build alone said.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
@@ -457,6 +459,21 @@ index 0000000..406d612
 +	{
 +		H9Upd_State( "5" );
 +		Cvar_DirectFullSet( &cl_h9upd_info, "the last update did not finish", 0 );
++	}
++	else if( H9Upd_Num( data, size, "dev" ) == 1 && !upd.older )
++	{
++		// a game folder in a source checkout (a developer's): files that differ from the published build are his work, ahead of it
++		if( fresh + changed + removed )
++		{
++			Q_snprintf( info, sizeof( info ), "%ld files differ from build %s", fresh + changed + removed, build );
++			H9Upd_State( "4" );
++			Cvar_DirectFullSet( &cl_h9upd_info, info, 0 );
++		}
++		else
++		{
++			H9Upd_State( "0" );
++			Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++		}
 +	}
 +	else if( upd.older || upd.republished )
 +	{

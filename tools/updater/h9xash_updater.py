@@ -2009,6 +2009,10 @@ def run_check_json(args, install, cache, state_dir):
     while the game does and never stands in the way of an update. Every value is a string, for the engine's small
     reader (cl_h9update.c). Written whole, under another name first."""
     out = {'format': '1', 'ok': '0'}
+    parent = os.path.dirname(os.path.abspath(install))
+    if git_checkout_root(install) or os.path.isdir(os.path.join(parent, 'xash3d-h9-patches')) or \
+            os.path.isfile(os.path.join(parent, 'export.bat')):
+        out['dev'] = '1'  # files that differ are the developer's own work: the game says Ahead of Update, not Repair Game
     try:
         j = read_journal(state_dir) if os.path.isdir(state_dir) else None
         if j and not j[2]:
@@ -2044,6 +2048,7 @@ def run(args):
         args.check = args.yes = args.skip_link = args.no_hd = args.no_pause = True
         args.hd = args.hd_only = args.launch = False
         args.wait_pid = 0
+        args.force = True  # it changes nothing, so a developer's folder in a source checkout may be compared too ("dev")
         install, cache = choose_install_dir(args, False)
         return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
