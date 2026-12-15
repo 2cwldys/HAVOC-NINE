@@ -8,13 +8,15 @@
    from the header (offset 28) and so does the server's world icon (ARP_Core.sma, H9_ItemIconPrecache).
 2. The list, sprites/h9_arpicons.txt, as the client reads it (reTS/cl_dll/h9_arpinv_icons.h, IconList::Parse): a name, a bar, a frame; no name of more than 32 characters, none twice
    with two frames, no frame the sheet does not have, no more than 256 names.
-3. Every item name Apollo RP's plugins register on a roleplay server of The Specialists (ARP_Items, ARP_HungerMod, ARP_JailMod, ARP_TalkArea, ARP_TS: the literals of
-   ARP_RegisterItem and the weapon table of ARP_TS) against the list. A name the list spells in another case is an ERROR (the client and the world icon would not find it by
+3. Every item name Apollo RP's plugins register on a roleplay server of The Specialists (ARP_Items, ARP_HungerMod, ARP_JailMod, ARP_TalkArea, ARP_TS and H9's own ARP_H9*: the
+   literals of ARP_RegisterItem and the weapon table of ARP_TS; and what ARP_H9Craft registers from configs/arp/crafting*.ini, the benches of [benches] and the materials of
+   [items]) against the list. A name the list spells in another case is an ERROR (the client and the world icon would not find it by
    the client's exact comparison; the server's is not case-sensitive, the window's is). An item with no picture is only listed: its tile is a monogram, and no picture is made up for
    it. --strict makes that an error too.
 The items of ARP_CS, ARP_TFC and ARP_BCompat are listed apart: those plugins are not loaded on a Specialists server.
 Exit 0: nothing wrong (items without a picture are listed); 1: something is.
 """
+import glob
 import os
 import re
 import struct
@@ -142,6 +144,27 @@ def registered(path, with_table):
     return found
 
 
+def crafted(configs):
+    """The items ARP_H9Craft registers from its files: each bench of [benches] (word = item, model) and each material of [items] (name = what it is)."""
+    found = []
+    for path in sorted(glob.glob(os.path.join(configs, "crafting*.ini"))):
+        section = ""
+        for raw in open(path, "rb").read().decode("latin-1").splitlines():
+            line = raw.strip()
+            if not line or line[0] in ";#":
+                continue
+            if line.startswith("["):
+                section = line.strip("[] \t").lower()
+                continue
+            if "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            name = value.split(",")[0].strip() if section == "benches" else key.strip() if section == "items" else ""
+            if name and name not in found:
+                found.append(name)
+    return found
+
+
 def main():
     sheet = os.path.join(SPRITES, "h9_arpicons.spr")
     lst = os.path.join(SPRITES, "h9_arpicons.txt")
@@ -154,17 +177,22 @@ def main():
     for nm in names:
         lower.setdefault(nm.lower(), nm)
 
-    groups = [("a Specialists server", ["ARP_Items.sma", "ARP_HungerMod.sma", "ARP_JailMod.sma", "ARP_TalkArea.sma", "ARP_TS.sma"], True),
+    own = sorted(os.path.basename(p) for p in glob.glob(os.path.join(SCRIPTING, "ARP_H9*.sma")))
+    groups = [("a Specialists server", ["ARP_Items.sma", "ARP_HungerMod.sma", "ARP_JailMod.sma", "ARP_TalkArea.sma", "ARP_TS.sma"] + own + ["crafting*.ini"], True),
               ("not loaded on a Specialists server", ["ARP_CS.sma", "ARP_TFC.sma", "ARP_BCompat.sma"], True)]
     nopic = []
     otherplugins = []
     seen = set()
     for label, files, table in groups:
         for fn in files:
-            p = os.path.join(SCRIPTING, fn)
-            if not os.path.exists(p):
-                continue
-            for nm in registered(p, table):
+            if fn == "crafting*.ini":
+                listed = crafted(os.path.join(SCRIPTING, "..", "configs", "arp"))
+            else:
+                p = os.path.join(SCRIPTING, fn)
+                if not os.path.exists(p):
+                    continue
+                listed = registered(p, table and not fn.startswith("ARP_H9"))
+            for nm in listed:
                 if label.startswith("not"):
                     if nm not in names and nm not in otherplugins:
                         otherplugins.append(nm)

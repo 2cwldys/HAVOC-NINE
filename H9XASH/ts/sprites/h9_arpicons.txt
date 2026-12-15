@@ -152,25 +152,29 @@ Spice|148
 Combat Shielding (Violet)|149
 Clarity Serum|150
 Abyss Ichor|151
-Beretta 92F|152
-Bypass Tool|153
-Can of Beer|154
-Canteen of Rotgut|155
-Combat Machete|156
-Field Medkit|157
-Heavy Ammo|158
-Light Plate Carrier|159
-Mech Rocket|160
-Primary Ammo|161
-Ration Bar|162
-Shock Baton|163
-Special Ammo|164
-Stim Injector|165
-Thermal Shield Cell|166
-Trauma Kit|167
-Mech|168
-Mech (Republic)|169
-Mech (Insurrection)|170
+Market Stall|152
+Scanning Device|153
+Focusing Lens|154
+Flawless Lens|155
+Beretta 92F|156
+Bypass Tool|157
+Can of Beer|158
+Canteen of Rotgut|159
+Combat Machete|160
+Field Medkit|161
+Heavy Ammo|162
+Light Plate Carrier|163
+Mech Rocket|164
+Primary Ammo|165
+Ration Bar|166
+Shock Baton|167
+Special Ammo|168
+Stim Injector|169
+Thermal Shield Cell|170
+Trauma Kit|171
+Mech|172
+Mech (Republic)|173
+Mech (Insurrection)|174
 PPSH-41|92
 PPSh41|92
 PPSH41|92

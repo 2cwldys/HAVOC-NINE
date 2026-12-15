@@ -1336,6 +1336,80 @@ def abyss_ichor(p):
     p.line(23.4, 21, 21.6, 26.6, 0.7, (200, 176, 226))
 
 
+def market_stall(p):
+    """A Market Stall (ARP_H9Stalls): a wooden counter with goods on it under a striped awning with a scalloped edge, on two posts."""
+    p.rect(4.6, 9, 6.6, 29, BRN, w=0.5)
+    p.rect(25.4, 9, 27.4, 29, BRN, w=0.5)
+    # the counter, and what is for sale on it: fruit, a crate, a bottle
+    p.rect(3, 20.4, 29, 29.6, TAN, r=0.6)
+    for x in (9.4, 16, 22.6):
+        p.line(x, 21.6, x, 28.6, 0.5, BRN)
+    p.rect(3.8, 21, 28.2, 22, shade(TAN, 1.22), ol=None)
+    for x, c in ((8, ORANGE), (10.6, RED), (9.2, YEL)):
+        p.ell(x - 1.5, 16.8 if x != 9.2 else 15.2, x + 1.5, 19.8 if x != 9.2 else 18.2, c, w=0.5)
+    p.rect(13.4, 15, 19.4, 20.4, BRN, w=0.5)
+    p.line(13.8, 17.6, 19, 17.6, 0.5, DBRN)
+    p.rect(21.6, 13.4, 24.4, 20.4, GRN, r=0.6, w=0.5)
+    p.rect(22.2, 11.4, 23.8, 13.6, DGRN, w=0.4)
+    # the awning: stripes, its scalloped edge
+    p.poly([(2, 9.6), (5.6, 3), (26.4, 3), (30, 9.6)], RED, w=0.7)
+    for k in range(1, 5, 2):
+        t0, t1, b0, b1 = 5.6 + k * 4.16, 5.6 + (k + 1) * 4.16, 2 + k * 5.6, 2 + (k + 1) * 5.6
+        p.poly([(t0, 3.4), (t1, 3.4), (b1, 9.2), (b0, 9.2)], CREAM, ol=None)
+    for k in range(5):
+        x = 2 + k * 5.6
+        p.pie(x, 7, x + 5.6, 12, 0, 180, RED if k % 2 == 0 else CREAM, w=0.5)
+
+
+def scanning_device(p):
+    """The Scanning Device (ARP_H9Cloak): a handheld scanner with an aerial, its round screen sweeping and showing a hidden figure as an outline."""
+    blue, pale = (70, 140, 250), (170, 212, 255)
+    p.line(22.6, 6.4, 26.4, 1.8, 1.2, GRAY)
+    p.ell(25.4, 0.8, 28, 3.4, RED, w=0.4)
+    p.rect(6, 5, 26, 30, DGRAY, r=2.8)
+    p.rect(7.6, 6.4, 24.4, 7.4, GRAY, ol=None)
+    p.ell(8, 7.8, 24, 23.8, (10, 18, 40), w=0.6)
+    p.ring(10.6, 10.4, 21.4, 21.2, (40, 80, 150), 0.4)
+    p.ring(13.2, 13, 18.8, 18.6, (40, 80, 150), 0.4)
+    p.pie(9, 8.8, 23, 22.8, 300, 350, (60, 120, 220), ol=None)
+    p.line(16, 15.8, 21.6, 10.2, 0.5, pale)
+    # the figure found: a dashed outline
+    p.ring(16.2, 11, 19.2, 14, pale, 0.6)
+    p.path([(15.6, 20.4), (16, 15.2), (19.4, 15.2), (19.8, 20.4)], 0.6, pale)
+    for x in (9.6, 14.6, 19.6):
+        p.rect(x, 25.4, x + 2.8, 27.6, blue if x != 14.6 else SILV, r=0.4, w=0.4)
+
+
+def lens(p, glass, deep, light, rim, rim_light, glint):
+    """A lens ground from crystal, standing turned a little away in its ring: the ring's far edge seen beyond the glass, the glass deeper towards its rim,
+    the curve of its face caught by a light crescent, and a glint."""
+    def arc(cx, cy, rx, ry, a0, a1, w, col):
+        n = 10
+        p.path([(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)], w, col)
+    p.ell(5.4, 2.6, 27.6, 29.4, rim, w=0.8)
+    p.ell(9.2, 4.4, 26.2, 27.6, shade(rim, 0.6), ol=None)     # the ring's inside, beyond the glass
+    p.ell(6.8, 4.2, 24.2, 27.8, deep, ol=None)                # the glass, deep at its rim
+    p.ell(8.4, 6.6, 22.6, 25.4, glass, ol=None)
+    p.ell(10.6, 9.6, 19.6, 21.4, shade(glass, 1.12), ol=None)
+    arc(15.5, 16, 6.4, 9.6, 195, 265, 0.9, light)             # the face's curve, lit
+    arc(15.5, 16, 7.2, 10.4, 20, 70, 0.6, shade(light, 0.85))
+    arc(16.5, 16, 10.6, 13.2, 200, 300, 0.5, rim_light)       # the ring's lit edge
+    if glint:
+        p.poly([(11.6, 5.4), (12.3, 8.6), (15.4, 9.4), (12.3, 10.2), (11.6, 13.4), (10.9, 10.2), (7.8, 9.4), (10.9, 8.6)], WHITE, ol=None)
+    else:
+        p.ell(10.4, 9, 12.8, 11.6, WHITE, ol=None)
+
+
+def focusing_lens(p):
+    """A Focusing Lens (crafting_gun.ini): pale crystal glass in a steel ring."""
+    lens(p, (150, 204, 240), (70, 120, 176), (232, 248, 255), (150, 156, 174), (214, 218, 232), False)
+
+
+def flawless_lens(p):
+    """A Flawless Lens (crafting_gun.ini): red and violet crystal without a flaw, red at its heart and violet at its rim, in a gold ring, sparkling."""
+    lens(p, (214, 44, 92), (104, 40, 176), (255, 186, 214), (200, 152, 50), (250, 220, 120), True)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1412,6 +1486,12 @@ LATER = {
     # The cure of a Spice addiction and its rare part (the mining plugin; the Medical Bench makes the serum)
     "Clarity Serum": clarity_serum,
     "Abyss Ichor": abyss_ichor,
+    # A market stall (ARP_H9Stalls) and the cloaking device's scanner (ARP_H9Cloak)
+    "Market Stall": market_stall,
+    "Scanning Device": scanning_device,
+    # Lenses ground from the asteroid's crystals (configs\\arp\\crafting_gun.ini)
+    "Focusing Lens": focusing_lens,
+    "Flawless Lens": flawless_lens,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
