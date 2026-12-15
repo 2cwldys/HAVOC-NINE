@@ -25,9 +25,14 @@
 //
 // RETURN TO THE HIVE AT A GATE. A gate on any map but the hive (h9_tsrp_hive) has "Return to the hive" in its window as well, for every player. Confirmed, it asks
 // havoc9.org for the roleplay servers that are open (H9Central_Servers, as above) and takes the one on the hive map with the most players that has room for him
-// and those who go with him (of two as full, the one arp_h9_gate_home names). None open, or no answer: the server arp_h9_gate_home names (an IPv4 a.b.c.d:port
-// that havoc9.org authenticates; "" none). Neither: in his own game (he runs it) the game changes to the hive map, everybody on it with him; anywhere else he is
-// told none is open. Then it goes as the way back above: arp_h9_ships_return seconds in the light, no mech, his squad, crew and tagged players with him.
+// and those who go with him (of two as full, the one arp_h9_gate_home names); no hive with room: another open city (h9_tsrp_, not open space, never a test map)
+// with room, the busiest. None open, or no answer: the server arp_h9_gate_home names (an IPv4 a.b.c.d:port that havoc9.org authenticates; "" none).
+// Neither, and his game reads it (the userinfo key _h9hive): his game looks for itself, in the list havoc9.org gives it (H9Go "hive <n>", n those who go;
+// reTS cl_dll\h9_travel.cpp) and says "Looking for an open hive server..." meanwhile. It answers h9_gate_hive <address> <name>, the server it picked in the
+// same order (an address the server checks the form of only: each game that is sent to it follows it only when its own list from havoc9.org authenticates
+// it), or h9_gate_nohive. An older game, or h9_gate_nohive: in his own game (he runs it) the game changes to the hive map, everybody on it with him, and he
+// is told "No hive server is open: loading the hive in your own game"; anywhere else he is told none is open. No answer in HIVE_GIVE seconds: he stays.
+// Then it goes as the way back above: arp_h9_ships_return seconds in the light, no mech, his squad, crew and tagged players with him.
 //
 // JOIN RANDOM. The gate's window starts with "Join random" and "Adventure" (the maps, to pick one). Join random asks havoc9.org for the adventure servers that
 // are open now (ARP_H9Central: H9Central_Adventures; dedicated servers first, then games players run on their own PCs, never a test map, with room for
@@ -87,6 +92,8 @@
 #define HIVE_HERE "@hive"                // g_BackTo: no server to go to, his own game changes to the hive map
 #define LATE_TASK 48300                  // the player whose own game this is goes after the others
 #define HOST_LATE 3.0                    // seconds he waits for them, so that his game does not close under them
+#define HIVE_TASK 48400                  // his game looks for the hive server (H9Go "hive"): how long it has to answer
+#define HIVE_GIVE 20.0
 
 enum _:SRV
 {
@@ -150,6 +157,7 @@ new p_Return                             // arp_h9_ships_return, the seconds of 
 new p_Home                               // arp_h9_gate_home, the hive server when havoc9.org lists none
 new bool:g_Hive                          // this map is the hive
 new bool:g_HiveAsk[MAX_PLAYERS + 1]      // the gate's "Return to the hive" asked havoc9.org for the servers
+new bool:g_HiveLook[MAX_PLAYERS + 1]     // his game looks for the hive server itself (H9Go "hive"), until it answers h9_gate_hive or h9_gate_nohive
 
 new g_Mode[MAX_PLAYERS + 1]
 new g_BackTo[MAX_PLAYERS + 1][32]
@@ -242,6 +250,8 @@ public plugin_init()
 	p_Home = register_cvar("arp_h9_gate_home","")
 
 	register_menucmd(register_menuid(g_MenuName),1023,"GateKey")
+	register_clcmd("h9_gate_hive","CmdGateHive")
+	register_clcmd("h9_gate_nohive","CmdGateNoHive")
 	g_MsgGo = engfunc(EngFunc_RegUserMsg,"H9Go",-1)
 
 	new map[32]
@@ -305,11 +315,13 @@ public client_disconnected(id)
 	g_Came[id] = false
 	g_Asking[id] = false
 	g_HiveAsk[id] = false
+	g_HiveLook[id] = false
 	g_Lead[id] = 0
 	g_LateTo[id][0] = 0
 	g_FollowOf[id] = 0
 	remove_task(GATE_TASK + id)
 	remove_task(LATE_TASK + id)
+	remove_task(HIVE_TASK + id)
 }
 
 public client_putinserver(id)
@@ -323,6 +335,8 @@ public client_putinserver(id)
 	g_Pick[id] = -1
 	g_Came[id] = false
 	g_HiveAsk[id] = false
+	g_HiveLook[id] = false
+	remove_task(HIVE_TASK + id)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the file
@@ -665,7 +679,7 @@ confirm(id)
 	if(n)
 		formatex(with,charsmax(with),"^n^n\w%d of your squad and crew go%s with you.",n,n == 1 ? "es" : "")
 	if(m == PICK_HIVE)
-		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse the home server.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
+		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city,^nelse the hive in your own game.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
 	else if(m == PICK_RANDOM)
 		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
 	else
@@ -704,7 +718,7 @@ public GateKey(id,key)
 	// Return to the hive: havoc9.org says where the hive is open (hive_answer), then the way back's hold
 	if(m == PICK_HIVE)
 	{
-		if(!g_Hive)
+		if(!g_Hive && !g_HiveLook[id])
 			hive_ask(id)
 		return PLUGIN_HANDLED
 	}
@@ -1312,7 +1326,8 @@ hive_ask(id)
 }
 
 // The hive server with the most players that has room for him and those who go with him (of two as full, the one arp_h9_gate_home
-// names); else the server arp_h9_gate_home names; else, in his own game, the hive map here. Then the way back's hold, as /menu's Return
+// names); else another open city with room, the busiest (city_map); else the server arp_h9_gate_home names; else his game looks itself
+// (hive_look); else, in his own game, the hive map here. Then the way back's hold, as /menu's Return
 hive_answer(id,code)
 {
 	if(!is_user_alive(id) || g_Go[id] || g_Hive)
@@ -1323,20 +1338,12 @@ hive_answer(id,code)
 		return
 	}
 
-	new home[32],s[SRV],best = -1,most = -1,room = 1 + with_count(id),count = ArraySize(g_Srv[id])
+	new home[32],s[SRV],best = -1,room = 1 + with_count(id)
 	get_pcvar_string(p_Home,home,charsmax(home))
 	trim(home)
-	for(new i;i < count;i++)
-	{
-		ArrayGetArray(g_Srv[id],i,s)
-		if(!equali(s[V_MAP],HIVE_MAP) || (s[V_MAX] && s[V_MAX] - s[V_HUMANS] < room))
-			continue
-		if(s[V_HUMANS] > most || (s[V_HUMANS] == most && home[0] && equal(s[V_ADDRESS],home)))
-		{
-			best = i
-			most = s[V_HUMANS]
-		}
-	}
+	best = hive_best(id,room,true,home)
+	if(best < 0)
+		best = hive_best(id,room,false,home)
 
 	if(best >= 0)
 	{
@@ -1349,18 +1356,168 @@ hive_answer(id,code)
 		copy(g_BackTo[id],31,home)
 		copy(g_BackName[id],39,"the hive")
 	}
-	else if(hosting(id) && is_map_valid(HIVE_MAP))
+	else if(reads_hive(id))
 	{
-		copy(g_BackTo[id],31,HIVE_HERE)
-		copy(g_BackName[id],39,"the hive")
+		hive_look(id,room)
+		return
 	}
-	else
+	else if(!hive_local(id))
 	{
 		say(id,code == 200 ? "No hive server is open now." : "HAVOC 9's register does not answer. Try again in a moment.")
 		return
 	}
 
 	back_begin(id)
+}
+
+// The index in his list of the server with the most players and room for `room`: on the hive map (hive), else on another city. -1 none
+hive_best(id,room,bool:hive,const home[])
+{
+	new s[SRV],best = -1,most = -1,count = ArraySize(g_Srv[id])
+	for(new i;i < count;i++)
+	{
+		ArrayGetArray(g_Srv[id],i,s)
+		if((hive ? !equali(s[V_MAP],HIVE_MAP) : !city_map(s[V_MAP])) || (s[V_MAX] && s[V_MAX] - s[V_HUMANS] < room))
+			continue
+		if(s[V_HUMANS] > most || (s[V_HUMANS] == most && home[0] && equal(s[V_ADDRESS],home)))
+		{
+			best = i
+			most = s[V_HUMANS]
+		}
+	}
+	return best
+}
+
+// another city of the roleplay: h9_tsrp_ and a name, not open space (ships only), never a test map (reTS h9_travel_calc.h, CityMap)
+bool:city_map(const map[])
+{
+	return strlen(map) > 8 && equali(map,"h9_tsrp_",8) && !equali(map,"h9_tsrp_space") && containi(map,"test") == -1
+}
+
+// whether his game looks for the hive server itself (the userinfo key _h9hive, reTS cl_dll\h9_travel.cpp)
+bool:reads_hive(id)
+{
+	if(is_user_bot(id))
+		return false
+	new v[4]
+	get_user_info(id,"_h9hive",v,charsmax(v))
+	return str_to_num(v) >= 1
+}
+
+// No server to go to: in his own game the hive map here, and he is told so. false: he does not run this game (or it has no hive map)
+bool:hive_local(id)
+{
+	if(!hosting(id) || !is_map_valid(HIVE_MAP))
+		return false
+	copy(g_BackTo[id],31,HIVE_HERE)
+	copy(g_BackName[id],39,"the hive")
+	h9vgui_center(id,"gate.say",200,160,255,4.0,"No hive server is open: loading the hive in your own game")
+	say(id,"No hive server is open: loading the hive in your own game.")
+	return true
+}
+
+// His game looks for the hive server in havoc9.org's list (H9Go "hive <n>") and answers h9_gate_hive or h9_gate_nohive
+hive_look(id,room)
+{
+	new word[16]
+	formatex(word,charsmax(word),"hive %d",clamp(room,1,64))
+	g_HiveLook[id] = true
+	remove_task(HIVE_TASK + id)
+	set_task(HIVE_GIVE,"HiveLate",HIVE_TASK + id)
+	h9vgui_notice_bar(id,"gate.beam","Looking for an open hive server...",1000,HIVE_GIVE,200,160,255,-1.0,0.3)
+	say(id,"Looking for an open hive server...")
+	log_amx("[ARP] gate: %N's game looks for an open hive server",id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
+	write_string(word)
+	write_string("the hive")
+	message_end()
+}
+
+public HiveLate(task)
+{
+	new id = task - HIVE_TASK
+	if(id < 1 || id > MAX_PLAYERS || !g_HiveLook[id])
+		return
+	g_HiveLook[id] = false
+	if(is_user_connected(id))
+	{
+		h9vgui_notice_bar(id,"gate.beam","No hive server found",0,2.0,255,200,120,-1.0,0.3)
+		say(id,"Your game did not find a hive server in time (or cl_h9_gatetravel is 0). You stay here.")
+	}
+}
+
+// the answer of his game is still wanted, and he can go: alive, at the gate, not on his way already
+bool:hive_looked(id)
+{
+	if(!g_Up || !g_Has || g_Hive || !g_HiveLook[id])
+		return false
+	g_HiveLook[id] = false
+	remove_task(HIVE_TASK + id)
+	if(!is_user_alive(id) || g_Go[id])
+		return false
+	if(!near(id))
+	{
+		say(id,"You are too far from the gate.")
+		return false
+	}
+	return true
+}
+
+// h9_gate_hive <address> <name>: the server his game picked from havoc9.org's list. Only the form of the address is checked here:
+// his game and each follower's go there only when their own list from havoc9.org authenticates it (H9Go, reTS cl_dll\h9_travel.cpp)
+public CmdGateHive(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_HiveLook[id])
+		return PLUGIN_HANDLED
+	new to[32],name[40]
+	read_argv(1,to,charsmax(to))
+	read_argv(2,name,charsmax(name))
+	if(!address_ok(to))
+	{
+		g_HiveLook[id] = false
+		remove_task(HIVE_TASK + id)
+		return PLUGIN_HANDLED
+	}
+	if(!hive_looked(id))
+		return PLUGIN_HANDLED
+	for(new i;name[i];i++)
+		if(name[i] == '%' || name[i] == '^"' || name[i] == ';' || name[i] < 32)
+			name[i] = ' '
+	trim(name)
+	copy(g_BackTo[id],31,to)
+	copy(g_BackName[id],39,name[0] ? name : "the hive")
+	log_amx("[ARP] gate: %N's game picked %s (%s) for the hive",id,g_BackName[id],to)
+	back_begin(id)
+	return PLUGIN_HANDLED
+}
+
+// h9_gate_nohive: his game found no open hive server either. In his own game the hive map here; else he is told
+public CmdGateNoHive(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !hive_looked(id))
+		return PLUGIN_HANDLED
+	if(hive_local(id))
+		back_begin(id)
+	else
+		say(id,"No hive server is open now.")
+	return PLUGIN_HANDLED
+}
+
+// "a.b.c.d:port", every number in range, and nothing else
+bool:address_ok(const s[])
+{
+	new i,group,digits,value
+	for(group = 0;group < 4;group++)
+	{
+		for(digits = 0,value = 0;s[i] >= '0' && s[i] <= '9' && digits < 3;i++,digits++)
+			value = value * 10 + s[i] - '0'
+		if(!digits || value > 255 || s[i] != (group < 3 ? '.' : ':'))
+			return false
+		i++
+	}
+	for(digits = 0,value = 0;s[i] >= '0' && s[i] <= '9' && digits < 5;i++,digits++)
+		value = value * 10 + s[i] - '0'
+	return digits > 0 && !s[i] && value >= 1 && value <= 65535
 }
 
 // No hive server to go to, in his own game: it changes to the hive map, and everybody on it comes along, those held with him too

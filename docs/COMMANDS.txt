@@ -3116,9 +3116,12 @@
        adventure map in his own game) and "Adventure" (the maps, to pick one); on every map but h9_tsrp_hive also "Return to the hive" (arp_h9_gate_home). The ship terminal has "Join random adventure" too (ARP_H9Ships).
    arp_h9_gate_home  (cvar, plugin default ""; configs\arp\arp.cfg ships "")
        The gate's "Return to the hive" (on a gate on any map but h9_tsrp_hive, for every player) goes to the server on h9_tsrp_hive with the most players that
-       havoc9.org lists open and that has room for him and those going with him. When it lists none, or does not answer: the server named here, an IPv4
-       address and port (a.b.c.d:port) that havoc9.org authenticates. "": none, and in his own game the game changes to the hive map, everybody on it with him;
-       on anybody else's server he is told no hive server is open. The hold, the squad and crew, the tags and the mech rule are those of /menu's way back.
+       havoc9.org lists open and that has room for him and those going with him; no hive with room: another open city (h9_tsrp_, not open space, never a
+       test map), the busiest. When it lists none, or does not answer: the server named here, an IPv4 address and port (a.b.c.d:port) that havoc9.org
+       authenticates. "": none, and his game looks itself in the list havoc9.org gives it, in the same order (H9Go "hive", client.dll item 151; it answers
+       h9_gate_hive or h9_gate_nohive). None there either, or an older game: in his own game the game changes to the hive map, everybody on it with him, and
+       he is told "No hive server is open: loading the hive in your own game"; on anybody else's server he is told no hive server is open. The hold, the
+       squad and crew, the tags and the mech rule are those of /menu's way back (docs\ARP_GATE.txt, 2b).
    arp_h9_tags  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: tags (ARP_H9Tags, docs\ARP_TAGS.txt). The use key on a player has "Tag to go with you"; with his yes he goes with you through the gate, by a ship's
        transporter and through the exits of an adventure, and the others of the group see a small purple arrow over him. Either side untags with the use key,
@@ -5164,6 +5167,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  follows the leader you are tagged to into
                                  his own game; 0: it stays on this server.
                                  H9's client.dll; saved (docs\ARP_GATE.txt)
+ _h9hive                         1: this game looks for an open hive server
+                                 itself when a gate's "Return to the hive"
+                                 finds none in the server's list: set by H9's
+                                 client.dll, sent to servers
+ h9_gate_hive, h9_gate_nohive    the client DLL's answer to the gate: the
+                                 server it picked from havoc9.org's list, or
+                                 none; the gate holds you in the light and
+                                 your game goes only to a server havoc9.org
+                                 authenticates. Never typed (docs\ARP_GATE.txt)
  h9_follow_join [cancel]         follow your leader into his own game through
                                  havoc9.org's relay, once it is up; the
                                  client DLL runs it when a gate takes him
