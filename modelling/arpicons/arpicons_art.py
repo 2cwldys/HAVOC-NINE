@@ -1576,6 +1576,24 @@ def smelter(p):
     p.ell(24.2, 14.8, 29.4, 16.4, YEL, ol=None)
 
 
+def coal(p):
+    """Coal (the mining plugin's coal nodes; ore.mdl and w_ore.mdl skin 6): three black lumps, each with a lighter top facet, a glossy edge and a
+    dull sheen, dark seams across the big one. Nothing glows."""
+    lumps = [((3.4, 27.4), [(3.4, 27.4), (4.2, 21), (8.6, 17.2), (13.6, 18.4), (15.8, 23.6), (14, 28.6), (7, 29.4)]),
+             ((15, 28.6), [(14.6, 28.6), (16.2, 20.2), (21.4, 15.4), (27.4, 16.8), (29.4, 23), (27.2, 29), (19, 29.6)]),
+             ((7.6, 18), [(7.4, 18.6), (9, 10.6), (14.6, 6.4), (21, 8.4), (22.4, 14.6), (19.4, 20.4), (12.6, 21.4)])]
+    for (_, pts), (top, gloss) in zip(lumps, (((70, 70, 78), (170, 172, 186)), ((64, 64, 72), (156, 158, 172)), ((78, 78, 86), (190, 192, 206)))):
+        p.poly(pts, (38, 38, 44), w=0.8)
+        n = len(pts)
+        cx, cy = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
+        upper = [pts[i] for i in range(n) if pts[i][1] <= cy] + [(cx, cy)]
+        p.poly(upper, top, ol=None)
+        a, b = upper[0], upper[1]
+        p.line(a[0], a[1], b[0], b[1], 0.55, gloss)
+        p.line(cx - 1.4, cy - 1.2, cx + 1.6, cy - 2.2, 0.5, shade(gloss, 0.7))
+    p.path([(10.6, 11.6), (14.2, 14.6), (17.4, 13.2), (20.6, 16.4)], 0.5, (10, 10, 12))
+    p.path([(19.6, 21.6), (23.4, 24.2), (27.2, 22.6)], 0.5, (10, 10, 12))
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1668,6 +1686,7 @@ LATER = {
     "Silver Ore": lambda p: ore(p, (70, 72, 80), (104, 106, 116), (210, 214, 226), (255, 255, 255)),
     "Titanium Ore": lambda p: ore(p, (72, 74, 82), (106, 110, 120), (128, 150, 184), (196, 214, 240)),
     "Iridium Ore": lambda p: ore(p, (48, 44, 56), (78, 72, 90), (170, 146, 214), (236, 226, 255)),
+    "Coal": coal,
     # What is made of the metals (ARP_H9Craft's smelter and its recipes) and the Smelter itself
     "Copper Wire": copper_wire,
     "Solder": solder,

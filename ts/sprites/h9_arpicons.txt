@@ -164,31 +164,32 @@ Tin Ore|160
 Silver Ore|161
 Titanium Ore|162
 Iridium Ore|163
-Copper Wire|164
-Solder|165
-Silver Contacts|166
-Titanium Plate|167
-Iridium Ingot|168
-Smelter|169
-Beretta 92F|170
-Bypass Tool|171
-Can of Beer|172
-Canteen of Rotgut|173
-Combat Machete|174
-Field Medkit|175
-Heavy Ammo|176
-Light Plate Carrier|177
-Mech Rocket|178
-Primary Ammo|179
-Ration Bar|180
-Shock Baton|181
-Special Ammo|182
-Stim Injector|183
-Thermal Shield Cell|184
-Trauma Kit|185
-Mech|186
-Mech (Republic)|187
-Mech (Insurrection)|188
+Coal|164
+Copper Wire|165
+Solder|166
+Silver Contacts|167
+Titanium Plate|168
+Iridium Ingot|169
+Smelter|170
+Beretta 92F|171
+Bypass Tool|172
+Can of Beer|173
+Canteen of Rotgut|174
+Combat Machete|175
+Field Medkit|176
+Heavy Ammo|177
+Light Plate Carrier|178
+Mech Rocket|179
+Primary Ammo|180
+Ration Bar|181
+Shock Baton|182
+Special Ammo|183
+Stim Injector|184
+Thermal Shield Cell|185
+Trauma Kit|186
+Mech|187
+Mech (Republic)|188
+Mech (Insurrection)|189
 PPSH-41|92
 PPSh41|92
 PPSH41|92

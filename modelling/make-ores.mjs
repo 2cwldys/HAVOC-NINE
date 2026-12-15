@@ -6,9 +6,10 @@
 //
 //   node modelling/make-ores.mjs [output folder, default H9XASH/ts/models/h9] [--look <folder, default modelling/ore-preview; "none": no pictures>]
 //
-// Six skins, the same order in both (skin = kind): 0 Iron (rust-red and brown streaks in dark grey rock), 1 Copper (copper-orange veins with green
+// Seven skins, the same order in both (skin = kind): 0 Iron (rust-red and brown streaks in dark grey rock), 1 Copper (copper-orange veins with green
 // patina), 2 Tin (pale dull-grey metallic lumps), 3 Silver (bright silver veins), 4 Titanium (blue-grey metallic sheen), 5 Iridium (dark rock with a
-// violet-silver shine). The rock is coloured by the kind too.
+// violet-silver shine), 6 Coal (black, slightly glossy rock with dark seams: its "nuggets" are glossy lumps, their full-bright facets near black, so
+// that it never glows). The rock is coloured by the kind too.
 // ore.mdl has one bodypart, "stage", of five models as crystal.mdl has: 0 whole; 1 first cracks; 2 more cracks and two chunks chipped off; 3 badly
 // cracked, its top broken off and the boulder split in two, one half leaning away; 4 the stump: a low broken base (what stands while it grows again).
 // One sequence, "idle".
@@ -47,6 +48,8 @@ export const KINDS = [
     fleck: rgb(186, 206, 236), metal: [rgb(80, 96, 124), rgb(176, 198, 228)], glint: rgb(150, 178, 218) },
   { name: "Iridium", rock: [rgb(26, 24, 30), rgb(54, 50, 60)], vein: rgb(196, 176, 228), edge: rgb(98, 70, 140), wide: 0.026,
     fleck: rgb(232, 220, 255), metal: [rgb(92, 78, 120), rgb(222, 208, 246)], glint: rgb(190, 162, 236) },
+  { name: "Coal", rock: [rgb(16, 16, 18), rgb(42, 42, 46)], vein: rgb(6, 6, 7), wide: 0.03, sheen: [rgb(30, 31, 35), rgb(66, 68, 76)],
+    fleck: rgb(96, 98, 106), metal: [rgb(12, 12, 14), rgb(62, 64, 70)], glint: rgb(64, 66, 72) },
 ];
 
 // ---- the pictures
@@ -561,10 +564,10 @@ if (MAIN) {
     const save = (file, img) => writeFileSync(join(LOOK, file), png(img.width, img.height, img.rgba));
     const names = KINDS.map((K, i) => `${i} ${K.name}`);
     const frame = framing(big, [{ body: 0 }]);
-    save("ore_skins.png", tile(KINDS.map((_, skin) => render(big, { skin, body: 0, yaw: 30, pitch: 14, width: 380, height: 400, within: frame, zoom: 1.3 })), 3, names));
-    for (const skin of [0, 1, 5]) save(`ore_stages_${KINDS[skin].name.toLowerCase()}.png`, tile(STAGES.map((_, body) => render(big, { skin, body, yaw: 30, pitch: 14, width: 300, height: 340, within: frame, zoom: 1.3 })), 5, STAGES.map((s, i) => `${i} ${s}`)));
+    save("ore_skins.png", tile(KINDS.map((_, skin) => render(big, { skin, body: 0, yaw: 30, pitch: 14, width: 380, height: 400, within: frame, zoom: 1.3 })), 4, names));
+    for (const skin of [0, 1, 5, 6]) save(`ore_stages_${KINDS[skin].name.toLowerCase()}.png`, tile(STAGES.map((_, body) => render(big, { skin, body, yaw: 30, pitch: 14, width: 300, height: 340, within: frame, zoom: 1.3 })), 5, STAGES.map((s, i) => `${i} ${s}`)));
     save("ore_sides.png", tile([0, 90, 180, 270].map((yaw) => render(big, { skin: 3, body: 3, yaw, pitch: 8, width: 300, height: 340, within: frame, zoom: 1.3 })), 4, ["front", "left", "back", "right"]));
     const pf = framing(small, [{ body: 0 }]);
-    save("w_ore_skins.png", tile(KINDS.map((_, skin) => render(small, { skin, yaw: 35, pitch: 35, width: 300, height: 240, within: pf, zoom: 1.2 })), 3, names));
+    save("w_ore_skins.png", tile(KINDS.map((_, skin) => render(small, { skin, yaw: 35, pitch: 35, width: 300, height: 240, within: pf, zoom: 1.2 })), 4, names));
   }
 }
