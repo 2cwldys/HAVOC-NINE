@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2552320 bytes (the build of 2026-12-15, item 63)
-SHA256        : 9AF126C5896C9D016DF5EFC1091B7D5A7B359FBE7746D2E4CFB0EA893690D161
+Size          : 2560000 bytes (the build of 2026-12-15, item 65)
+SHA256        : ABF8548D566E49318B10088F4B03D9BF39FCD312B26D019EA2AA57F35F0BB520
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -649,3 +649,21 @@ History
     (DIFF_COUNT_PLAYERS_MOST 2.0: 5 players and up). Not seen in a game.
 
     msscript_mm.dll MD5 : cbb8bbce68e861e6e77759b817df3ef3
+
+65. The strike's end chest and its supply caches open the search window (2026-12-15; docs\MS_CHESTS.txt, docs\MSSCRIPT.txt)
+
+    The owner wanted every msscript chest opened with USE to show what is in it, to take what he wants. plugin\strike.cpp: USE on
+    an info_ms_strike_chest no longer pushes the player's share into his inventory: it opens H9's search window (the one of the
+    scripted chests, the bodies and Apollo RP's containers) on his own share, a store of his alone (chests.cpp MSChests_OfferPlain,
+    the offerstore path). The first USE fills it: his rolls of gear (ST_CHEST_ROLLS, rolled then for his power, each in a cell of its
+    own with its roll) and the chest's key items with their counts. He takes what he wants by the window's rules; a rolled piece
+    keeps its roll, with arp_h9_gear 1 as an Apollo RP item. What he leaves stays his while the chest stands; another player never
+    sees it. "This chest holds nothing for you" and "You took your share" are as before. An info_ms_cache tops up the guns at once
+    and shows the player's share of its health items the same way (a cache of a number of uses stands until every share in it is
+    empty). Both are take-only; a game with no search window is given all that fits at once, the rest staying in the share. The
+    console's lines "takes a strike chest's ..." and "takes N ... from a strike chest" stay, said as each piece is taken, and a
+    cache's takes are said too. plugin\chests.cpp: the search window also shows a chest that is no monster (an edict, its title,
+    a hook for each take); the use key that closes the window no longer opens a strike chest again in the same frame. Scripted
+    chests and bodies are as before. Not seen in a game.
+
+    msscript_mm.dll MD5 : 1d26e10203651d3d7ebba05d5e1f5bc2
