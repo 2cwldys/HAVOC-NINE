@@ -12,6 +12,9 @@
 // WHERE: configs/arp/maps/<map>/storage.ini has a place in each property of the map. export-map\homespots.mjs finds them; nobody sets them by hand. A property has its
 // container for as long as somebody owns it.
 //
+// NOBODY'S PROPERTY (arp_h9_homes_unowned 1): when the property has no owner (the tax took it back, its owner was killed for good, it was sold) and something is still in
+// its container, the container stays and is open to everybody, until it is empty. Then it goes, until the property has an owner again. Whoever buys it finds what is left.
+//
 // WHO: the property's owner and everybody with a key to it (ARP_H9_PropertyKey). The use key opens it, beside the player's own inventory.
 //
 // WHAT IS IN IT stays in it until somebody takes it out: over restarts, and when the property is sold or taken back. The next owner finds it there. The contents are in
@@ -57,6 +60,7 @@ native ARP_PropertyNum()
 
 new p_On
 new p_Slots
+new p_Unowned
 new p_Central
 
 new g_Num
@@ -125,6 +129,8 @@ public plugin_init()
 	p_Slots = register_cvar("arp_h9_homes_slots","48")
 	// 1: a container glows violet, with the gate's field over it, for those who have a key to its property. 0: it looks as any box
 	p_Glow = register_cvar("arp_h9_homes_glow","1")
+	// 1: the container of a property nobody owns stays, open to everybody, while something is in it. 0: it goes with the owner, its contents kept for the next
+	p_Unowned = register_cvar("arp_h9_homes_unowned","1")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
 	st_order()
@@ -341,25 +347,53 @@ retry()
 
 // ---------------------------------------------------------------------------------------------------------------------- the containers
 
-// A property that got an owner gets its container, one that lost its owner loses it
+// A property that got an owner gets its container; one that lost its owner keeps it, open to all, while something is in it (arp_h9_homes_unowned), else loses it
 public Owners()
 {
-	new auth[36]
+	new auth[36],bool:on = get_pcvar_num(p_On) != 0,bool:unowned = get_pcvar_num(p_Unowned) != 0
 	for(new h;h < g_Num;h++)
 	{
 		auth[0] = 0
-		if(g_Prop[h] && get_pcvar_num(p_On))
+		if(g_Prop[h] && on)
 			ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
 
-		if(auth[0] && !g_Ent[h])
+		new bool:want = auth[0] != 0 || (on && unowned && g_Prop[h] && has_stuff(h))
+		if(want && !g_Ent[h])
 			box_make(h)
-		else if(!auth[0] && g_Ent[h])
+		else if(!want && g_Ent[h])
 		{
 			glow_free(h)
 			ARP_BoxFree(g_Ent[h])
 			g_Ent[h] = 0
 		}
 	}
+}
+
+// something is in its container that a window shows
+bool:has_stuff(h)
+{
+	new row[ROW]
+	for(new r,n = ArraySize(g_Rows);r < n;r++)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] == h && row[R_CELL] < HOME_PARK && row[R_NUM] > 0)
+			return true
+	}
+	return false
+}
+
+// He may open it: he has a key to the property, or nobody owns it (arp_h9_homes_unowned 1). The owner is asked now, not at the last Owners()
+bool:may_open(h,id,&bool:open)
+{
+	open = false
+	if(!g_StKnown[id] || !g_Prop[h])
+		return false
+	new auth[36]
+	ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
+	if(auth[0])
+		return ARP_H9_PropertyKey(g_Prop[h],id) != 0
+	open = get_pcvar_num(p_Unowned) != 0
+	return open
 }
 
 box_make(h)
@@ -618,13 +652,16 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	if(h < 0)
 		return 0
 
-	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
+	new bool:open
+	if(!may_open(h,id,open))
 	{
 		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
 		return 1
 	}
 	if(what == BOX_OPEN)
 	{
+		if(open)
+			client_print(id,print_chat,"[ARP] Nobody owns this property: its storage is open to anyone.")
 		if(g_Lid[h] != LID_OPEN)
 			lid(h,LID_OPENS)
 		return 0
@@ -653,7 +690,8 @@ public ARP_BoxMove(id,ent,from,to,num)
 	if(h < 0)
 		return 0
 
-	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
+	new bool:open
+	if(!may_open(h,id,open))
 	{
 		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
 		return 1
