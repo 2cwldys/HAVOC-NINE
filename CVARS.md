@@ -1302,12 +1302,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Gate
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 4 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_autospawn` | `0` | 1: on roleplay and adventure maps nobody presses Fire to play: he is brought into play as soon as his character is (TS's respawn gate first; not in a round-based mode's wait, not for bots). |
 | `arp_h9_gate` | `0` | 1: the gate works on a map that has a gates.ini. |
+| `arp_h9_gate_home` | (empty) | the hive server of the gate's "Return to the hive" when havoc9.org lists none open: an IPv4 address and port (a.b.c.d:port) |
 | `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
 | `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first), in the frame it comes into the world, never where it cannot stand. |
 

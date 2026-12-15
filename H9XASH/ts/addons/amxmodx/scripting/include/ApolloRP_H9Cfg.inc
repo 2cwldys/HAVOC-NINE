@@ -75,6 +75,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_ships_password","0"},
 	{"arp_h9_gate","0"},
 	{"arp_h9_gate_wait",H9OFF_DETAIL},
+	{"arp_h9_gate_home",H9OFF_DETAIL},
 	{"arp_h9_tags","0"},
 	{"arp_h9_tags_max",H9OFF_DETAIL},
 	{"arp_h9_tags_ask",H9OFF_DETAIL},

@@ -670,6 +670,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     on whoever comes into the world
     ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
     adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
+                                                    arp_h9_gate_home ("")                   "": Return to the hive has no fallback server
                                                     arp_h9_logoff_spot (0; arp.cfg 1)       0: no return to the log-off place
                                                     arp_h9_autospawn (0; arp.cfg 1)         0: Fire to play, as in TS
     ARP_H9Craft: crafting benches, with recipes in   arp_h9_craft (0; arp.cfg 1),            0: no benches

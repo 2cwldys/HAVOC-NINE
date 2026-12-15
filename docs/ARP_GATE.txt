@@ -8,7 +8,7 @@ The adventure maps themselves go on from one to the next as they always did; the
  * THE GATE is a place with no body, marked by a purple light and a ring that rise from it. On h9_tsrp_hive it stands where the owner measured it:
    92.96 167.56 -2243.97, at the end of a sewer tunnel in Alexandria, before a blast door on the tunnel's end wall that never opens (part of the map:
    export-map\h9_tsrp_hive\gatedoor.mjs). Press E at it.
- * THE WINDOW has two rows: "Join random" and "Adventure".
+ * THE WINDOW has two rows: "Join random" and "Adventure". On every map but the hive (h9_tsrp_hive) it has a third: "Return to the hive" (below).
  * JOIN RANDOM. After the stand-still (below) havoc9.org is asked which adventure servers are open now (POST /api/presence/arp/adventures: authenticated
    and listed servers on an adventure map, never one with "test" in its name, with room for you and those tagged to you; dedicated servers first, as their
    match goes on when anybody leaves, then games players run on their own PCs and announced). One of them is picked at random, a dedicated one when there
@@ -41,6 +41,14 @@ The adventure maps themselves go on from one to the next as they always did; the
    stand still for arp_h9_ships_return seconds (30; 0 = at once) in the transporter's light, with the same bar as at the gate. Move, or die, and you stay.
    At the end your game leaves for that server (only a server havoc9.org authenticates: the client refuses any other address). If havoc9.org does not
    answer, the list holds the server you left and nothing else.
+ * RETURN TO THE HIVE, AT A GATE. On a gate anywhere but on h9_tsrp_hive (the gate of adv_space_asteroid, say), for every player, not only in your own game.
+   Pick it, confirm with "1. Beam back", and havoc9.org is asked which roleplay servers are open (POST /api/presence/arp/servers, as for /menu's list).
+   Your game goes to the one on h9_tsrp_hive with the most players on it that has room for you and those going with you; of two as full, the one
+   arp_h9_gate_home names. When havoc9.org lists none, or does not answer: the server arp_h9_gate_home names (an IPv4 address and port that havoc9.org
+   authenticates; "" by default, as no official hive address is built in). When that is "" too: in your own game (you run it) the game changes to the
+   hive map, everybody on it with you; on anybody else's server you are told that no hive server is open. The travel rules are those of /menu's way
+   back: the hold of arp_h9_ships_return seconds in the transporter's light, no mech, your squad, crew and tagged players with you, and the client
+   follows only an address havoc9.org authenticates. Its log line is "returns to", below.
  * THE ARRIVAL. Come back to the server that sent you out, and you stand at the gate's [arrive] spot, in the transporter's light, instead of the usual
    place. The server remembers who went through its gate for three days (datarp_h9_gate.txt, one line a character). A ship that brings you aboard comes
    first: you are where it puts you. Any other server places you as it always does.
@@ -85,6 +93,8 @@ The hive's file has both at the owner's measured spot.
 ---------------------------------
    arp_h9_gate 0              1: the gate works on a map that has a gates.ini. The plugin's default is 0 (stock Apollo RP); arp.cfg has 1
    arp_h9_gate_wait 10        seconds to stand still before the game leaves
+   arp_h9_gate_home ""        the hive server of the gate's "Return to the hive" when havoc9.org lists none open: an IPv4 address and port (a.b.c.d:port)
+                              that havoc9.org authenticates. "": none (in a player's own game the game then changes to the hive map)
    arp_h9_logoff_spot 0       1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's
                               arrival and a ship come first), in the frame it comes into the world, never where it cannot stand. A
                               central character's place is in its data in the central database ("spot:<map>", with the SHA-256 of
@@ -92,7 +102,7 @@ The hive's file has both at the owner's measured spot.
    arp_h9_autospawn 0         1: on roleplay and adventure maps nobody presses Fire to play: he is brought into play as soon as his
                               character is (TS's respawn gate first; not in a round-based mode's wait, not for bots). The plugin's
                               default is 0; arp.cfg has 1
- The way back needs no cvar of its own: it runs on adventure maps where arp_h9_gate is on, with the hold of arp_h9_ships_return (ARP_SHIPS.txt).
+ The way back from /menu needs no cvar of its own: it runs on adventure maps where arp_h9_gate is on, with the hold of arp_h9_ships_return (ARP_SHIPS.txt).
  Client: cl_h9_gatetravel 1 (0: your game stays when a gate sends you out). Saved.
  Engine: h9_adv_start <adv_map> [slot], restricted, run by the client DLL only.
          h9_follow_join [cancel], restricted, run by the client DLL when a gate takes the leader into his own game (H9Go "follow").
@@ -101,4 +111,5 @@ The hive's file has both at the owner's measured spot.
 6. WHAT THE LOG SAYS
 --------------------
    [ARP] gate: <player> goes to <map> (slot <n>)       he went through
-   [ARP] gate: <player> returns to <name> (<address>)   he went back to a server
+   [ARP] gate: <player> returns to <name> (<address>)   he went back to a server (/menu's way back, or the gate's "Return to the hive")
+   [ARP] gate: <player> returns to the hive: this game changes to h9_tsrp_hive   the gate's "Return to the hive" in his own game, with no hive server

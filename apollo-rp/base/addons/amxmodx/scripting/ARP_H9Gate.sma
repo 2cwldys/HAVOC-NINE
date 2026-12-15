@@ -23,6 +23,12 @@
 // its address, which his game follows only for a server havoc9.org authenticates). He arrives where any character does. Where the gate that sent him out is, he comes out at its
 // [arrive] spot in the transporter's light, unless a ship brings him: the server notes who went through the gate (data\arp_h9_gate.txt, three days).
 //
+// RETURN TO THE HIVE AT A GATE. A gate on any map but the hive (h9_tsrp_hive) has "Return to the hive" in its window as well, for every player. Confirmed, it asks
+// havoc9.org for the roleplay servers that are open (H9Central_Servers, as above) and takes the one on the hive map with the most players that has room for him
+// and those who go with him (of two as full, the one arp_h9_gate_home names). None open, or no answer: the server arp_h9_gate_home names (an IPv4 a.b.c.d:port
+// that havoc9.org authenticates; "" none). Neither: in his own game (he runs it) the game changes to the hive map, everybody on it with him; anywhere else he is
+// told none is open. Then it goes as the way back above: arp_h9_ships_return seconds in the light, no mech, his squad, crew and tagged players with him.
+//
 // JOIN RANDOM. The gate's window starts with "Join random" and "Adventure" (the maps, to pick one). Join random asks havoc9.org for the adventure servers that
 // are open now (ARP_H9Central: H9Central_Adventures; dedicated servers first, then games players run on their own PCs, never a test map, with room for
 // him and those tagged to him) and sends him to one of them at random. When none is open, or havoc9.org does not answer, his game starts an adventure map
@@ -76,6 +82,9 @@
 #define SPOT_DAYS 7                      // how long the place he logged off at is kept
 #define SPOT_MAX 512
 #define PICK_RANDOM -2                   // g_Pick: Join random
+#define PICK_HIVE -3                     // g_Pick: Return to the hive
+#define HIVE_MAP "h9_tsrp_hive"          // the hive, where "Return to the hive" goes
+#define HIVE_HERE "@hive"                // g_BackTo: no server to go to, his own game changes to the hive map
 #define LATE_TASK 48300                  // the player whose own game this is goes after the others
 #define HOST_LATE 3.0                    // seconds he waits for them, so that his game does not close under them
 
@@ -138,6 +147,9 @@ new g_GoWait[MAX_PLAYERS + 1]
 new bool:g_Adv                           // this is an adventure map
 new bool:g_Up                            // the gate is on, here or as the way back from an adventure map
 new p_Return                             // arp_h9_ships_return, the seconds of the stand-still hold (ARP_H9Ships)
+new p_Home                               // arp_h9_gate_home, the hive server when havoc9.org lists none
+new bool:g_Hive                          // this map is the hive
+new bool:g_HiveAsk[MAX_PLAYERS + 1]      // the gate's "Return to the hive" asked havoc9.org for the servers
 
 new g_Mode[MAX_PLAYERS + 1]
 new g_BackTo[MAX_PLAYERS + 1][32]
@@ -227,13 +239,15 @@ public plugin_init()
 
 	p_On = register_cvar("arp_h9_gate","0")
 	p_Wait = register_cvar("arp_h9_gate_wait","10")
+	p_Home = register_cvar("arp_h9_gate_home","")
 
 	register_menucmd(register_menuid(g_MenuName),1023,"GateKey")
 	g_MsgGo = engfunc(EngFunc_RegUserMsg,"H9Go",-1)
 
-	new map[8]
+	new map[32]
 	get_mapname(map,charsmax(map))
 	g_Adv = equali(map,"adv_",4) != 0
+	g_Hive = equali(map,HIVE_MAP) != 0
 
 	p_Spot = register_cvar("arp_h9_logoff_spot","0")
 	g_SpotOn = h9_cfg_num("arp_h9_logoff_spot",0) != 0
@@ -290,6 +304,7 @@ public client_disconnected(id)
 	g_Pick[id] = -1
 	g_Came[id] = false
 	g_Asking[id] = false
+	g_HiveAsk[id] = false
 	g_Lead[id] = 0
 	g_LateTo[id][0] = 0
 	g_FollowOf[id] = 0
@@ -307,6 +322,7 @@ public client_putinserver(id)
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
+	g_HiveAsk[id] = false
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the file
@@ -547,15 +563,21 @@ public _Gate(id,ent)
 		say(id,"You are on your way. Move to stay.")
 		return PLUGIN_HANDLED
 	}
-	if(!g_MapNum)
+	if(!g_MapNum && g_Hive)
 	{
 		say(id,"This game has no adventure map to go to.")
 		return PLUGIN_HANDLED
 	}
 
 	new menu = menu_create(g_Name,"RootMenu")
-	menu_additem(menu,"Join random","r")
-	menu_additem(menu,"Adventure","a")
+	if(g_MapNum)
+	{
+		menu_additem(menu,"Join random","r")
+		menu_additem(menu,"Adventure","a")
+	}
+	// away from the hive: the way back to it
+	if(!g_Hive)
+		menu_additem(menu,"Return to the hive","h")
 	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
 
 	return PLUGIN_HANDLED
@@ -579,6 +601,13 @@ public RootMenu(id,menu,item)
 	if(info[0] == 'r')
 	{
 		g_Pick[id] = PICK_RANDOM
+		confirm(id)
+	}
+	else if(info[0] == 'h')
+	{
+		if(g_Hive)
+			return PLUGIN_HANDLED
+		g_Pick[id] = PICK_HIVE
 		confirm(id)
 	}
 	else
@@ -630,12 +659,14 @@ confirm(id)
 {
 	static text[320]
 	new m = g_Pick[id],with[64],n = with_count(id)
-	if(m != PICK_RANDOM && (m < 0 || m >= g_MapNum))
+	if(m != PICK_RANDOM && m != PICK_HIVE && (m < 0 || m >= g_MapNum))
 		return
 
 	if(n)
 		formatex(with,charsmax(with),"^n^n\w%d of your squad and crew go%s with you.",n,n == 1 ? "es" : "")
-	if(m == PICK_RANDOM)
+	if(m == PICK_HIVE)
+		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse the home server.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
+	else if(m == PICK_RANDOM)
 		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
 	else
 		formatex(text,charsmax(text),"\y%s^n^n\w%s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,g_Title[m],with,max(1,get_pcvar_num(p_Wait)))
@@ -657,7 +688,7 @@ public GateKey(id,key)
 		return PLUGIN_HANDLED
 
 	new m = g_Pick[id]
-	if(m != PICK_RANDOM && (m < 0 || m >= g_MapNum))
+	if(m != PICK_RANDOM && m != PICK_HIVE && (m < 0 || m >= g_MapNum))
 		return PLUGIN_HANDLED
 	if(!near(id))
 	{
@@ -668,6 +699,13 @@ public GateKey(id,key)
 	if(mech_piloting(id))
 	{
 		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
+		return PLUGIN_HANDLED
+	}
+	// Return to the hive: havoc9.org says where the hive is open (hive_answer), then the way back's hold
+	if(m == PICK_HIVE)
+	{
+		if(!g_Hive)
+			hive_ask(id)
 		return PLUGIN_HANDLED
 	}
 
@@ -1236,6 +1274,7 @@ public CmdReturn(id)
 	}
 
 	g_SrvAsk[id] = now + 3
+	g_HiveAsk[id] = false
 	ArrayClear(g_Srv[id])
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Servers","ARP_H9Central.amxx") == 1)
 	{
@@ -1248,6 +1287,101 @@ public CmdReturn(id)
 
 	return PLUGIN_HANDLED
 }
+
+// The gate's "Return to the hive", confirmed: havoc9.org says which servers are open, and hive_answer picks
+hive_ask(id)
+{
+	new now = get_systime()
+	if(now < g_SrvAsk[id])
+	{
+		say(id,"One moment.")
+		return
+	}
+
+	g_SrvAsk[id] = now + 3
+	g_HiveAsk[id] = true
+	ArrayClear(g_Srv[id])
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Servers","ARP_H9Central.amxx") == 1)
+	{
+		say(id,"Asking HAVOC 9 where the hive is open...")
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	else
+		H9Gate_ServersEnd(id,0)
+}
+
+// The hive server with the most players that has room for him and those who go with him (of two as full, the one arp_h9_gate_home
+// names); else the server arp_h9_gate_home names; else, in his own game, the hive map here. Then the way back's hold, as /menu's Return
+hive_answer(id,code)
+{
+	if(!is_user_alive(id) || g_Go[id] || g_Hive)
+		return
+	if(!near(id))
+	{
+		say(id,"You are too far from the gate.")
+		return
+	}
+
+	new home[32],s[SRV],best = -1,most = -1,room = 1 + with_count(id),count = ArraySize(g_Srv[id])
+	get_pcvar_string(p_Home,home,charsmax(home))
+	trim(home)
+	for(new i;i < count;i++)
+	{
+		ArrayGetArray(g_Srv[id],i,s)
+		if(!equali(s[V_MAP],HIVE_MAP) || (s[V_MAX] && s[V_MAX] - s[V_HUMANS] < room))
+			continue
+		if(s[V_HUMANS] > most || (s[V_HUMANS] == most && home[0] && equal(s[V_ADDRESS],home)))
+		{
+			best = i
+			most = s[V_HUMANS]
+		}
+	}
+
+	if(best >= 0)
+	{
+		ArrayGetArray(g_Srv[id],best,s)
+		copy(g_BackTo[id],31,s[V_ADDRESS])
+		copy(g_BackName[id],39,s[V_NAME])
+	}
+	else if(home[0])
+	{
+		copy(g_BackTo[id],31,home)
+		copy(g_BackName[id],39,"the hive")
+	}
+	else if(hosting(id) && is_map_valid(HIVE_MAP))
+	{
+		copy(g_BackTo[id],31,HIVE_HERE)
+		copy(g_BackName[id],39,"the hive")
+	}
+	else
+	{
+		say(id,code == 200 ? "No hive server is open now." : "HAVOC 9's register does not answer. Try again in a moment.")
+		return
+	}
+
+	back_begin(id)
+}
+
+// No hive server to go to, in his own game: it changes to the hive map, and everybody on it comes along, those held with him too
+hive_here(id)
+{
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
+			continue
+		g_Go[p] = false
+		remove_task(GATE_TASK + p)
+		beam_flash(p)
+	}
+	beam_flash(id)
+	h9vgui_center(id,"gate.say",200,160,255,3.0,"Beaming to the hive")
+	log_amx("[ARP] gate: %N returns to the hive: this game changes to %s",id,HIVE_MAP)
+	set_task(1.0,"HiveChange")
+}
+
+public HiveChange()
+	server_cmd("changelevel %s",HIVE_MAP)
 
 // ARP_H9Central: the answer begins, and is given one server at a time
 public H9Gate_ServersBegin(id)
@@ -1273,6 +1407,14 @@ public H9Gate_ServersAdd(id,const address[],const name[],const map[],const n[])
 // 200: the list is complete. 0: nobody answered, and the one he left is all there is
 public H9Gate_ServersEnd(id,code)
 {
+	// the gate's "Return to the hive" asked
+	if(id >= 1 && id <= MAX_PLAYERS && g_HiveAsk[id])
+	{
+		g_HiveAsk[id] = false
+		if(g_Up)
+			hive_answer(id,code)
+		return
+	}
 	if(id < 1 || id > MAX_PLAYERS || !g_Up || !is_user_alive(id) || !return_ok(id))
 		return
 
@@ -1371,8 +1513,8 @@ back_begin(id)
 		return
 	}
 
-	// his own game closes as he goes and takes his last save down with it: havoc9.org hears it now
-	if(hosting(id))
+	// his own game closes as he goes and takes his last save down with it: havoc9.org hears it now (not when it only changes to the hive map)
+	if(hosting(id) && !equal(g_BackTo[id],HIVE_HERE))
 		leaving(id,wait + 60)
 	g_Mode[id] = MODE_BACK
 	g_Go[id] = true
@@ -1393,6 +1535,11 @@ back(id)
 	remove_task(GATE_TASK + id)
 	if(!is_user_connected(id) || !g_BackTo[id][0])
 		return
+	if(equal(g_BackTo[id],HIVE_HERE))
+	{
+		hive_here(id)
+		return
+	}
 
 	beam_flash(id)
 	h9vgui_center(id,"gate.say",200,160,255,3.0,"Beaming to %s",g_BackName[id])
