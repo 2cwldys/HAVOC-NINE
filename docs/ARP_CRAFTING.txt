@@ -1,7 +1,7 @@
 CRAFTING BENCHES
 ================
 ARP_H9Craft.sma, arp_h9_craft. A player puts things on a bench, waits, and gets something else: an item, a gun with its own grade, or an effect such as healing.
-There are three kinds of benches, every recipe is a few lines in a text file, and how good the result is depends on what went in and on the Crafting skill.
+There are four kinds of benches, every recipe is a few lines in a text file, and how good the result is depends on what went in and on the Crafting skill.
 
   1. For players                     5. A new kind of bench              9. The window and older games
   2. For admins                      6. Settings                        10. For other plugins
@@ -16,6 +16,7 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    Gun Bench        ammunition, parts of guns, guns. Sold nowhere: it is built at a Crafting Bench, out of a Crafting Bench.
    Medical Bench    antiseptic, first aid kits, treatment on the spot, and the very rare Clarity Serum (the cure of an addiction to Spice, of Abyss Ichor from the
                     asteroid's bosses; docs\ARP_MINING.txt, 6). Sold nowhere either, and built the same way.
+   Smelter          metal out of the asteroid's ore (docs\ARP_MINING.txt, 10). Sold nowhere: it is built at a Crafting Bench, of plain things.
 
  USING ONE. Walk up to a bench and press E. It does not matter whose it is: anybody can craft at any bench. The window of the bench opens beside your inventory.
    * Click a recipe in the list: what you have of it is laid out, and what is missing is named. Or drag tiles onto the nine places yourself. SHIFT-drag puts down
@@ -52,9 +53,10 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
      while the map runs. Destroyed for good, it is gone from the ship too.
 
  BUYING OR BUILDING a Crafting Bench. Building one takes 30 steel plates, 100 scrap metal, 20 waste oil, 10 spring sets, 6 ropes, 5 repair kits and 10000 credits,
- at skill 8: about 480 things out of the trash. Buying it costs 50000 and no work. The other two are only built:
+ at skill 8: about 480 things out of the trash. Buying it costs 50000 and no work. The others are only built:
    Gun Bench        a Crafting Bench, ship scrap, 20 steel plates, 10 spring sets, 3 repair kits, 15000 credits; skill 10. One try in five fails.
    Medical Bench    a Crafting Bench, 40 clean cloths, 12 steel plates, 30 broken bottles, 6 vodka, 10 first aid kits, 10000 credits; skill 9. One try in five fails.
+   Smelter          20 steel plates, 40 scrap metal, 10 waste oil, 2 repair kits, 8000 credits; skill 6. One try in seven or so fails (85 percent), and leaves 10 plates.
  A try that fails leaves the Crafting Bench and half of the main material.
 
  GUNS. A sawed-off shotgun is made from nothing: two barrels, an action, springs, a grip and metal, each in its place. Each of those parts is crafted too. Any other
@@ -78,6 +80,20 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
                       Violet   3 Voidstone alone, 12 dead batteries, 8 steel plates, 3 spring sets, 2 repair kits; skill 11, $15000. Contraband; it
                                recharges as blue does, 500 points. It is sold nowhere: this is the only way to have one
  The guns and shields made of smuggled crystal (Pyrope, Voidstone) are made of contraband: carrying the crystals to the bench is the risk.
+
+ ORE AND METAL. The asteroid's ore (docs\ARP_MINING.txt, 10) is smelted at a Smelter (crafting_smelter.ini). Each recipe takes 10 to 20 seconds, never fails and
+ teaches a little: 3 Iron Ore make a Steel Plate, 2 Copper Ore Copper Wire, 2 Tin Ore Solder, 2 Silver Ore Silver Contacts (Crafting 2), 3 Titanium Ore a Titanium
+ Plate (Crafting 4), 2 Iridium Ore an Iridium Ingot (Crafting 5). The metals are materials of crafting.ini's groups:
+   metal    Scrap Metal 0, Steel Plate 2, Titanium Plate 3.5, Ship Scrap 4, Iridium Ingot 4: every recipe that asks for metal (blades, armour, guns, the Mining Laser)
+            is better made of titanium or iridium. 4 is the top of the scale (Singular); a quality above it counts as 4
+   wire     Copper Wire 1, Silver Contacts 3
+   solder   Solder 1
+   Crafting Bench   Electronic Lockpick: 2 wire, solder, 2 metal, 2 dead batteries; skill 5, 80 percent, $5000 (the lockpick sells for $100000; the price keeps
+                    tools\check_crafting.mjs from calling it a way to print money).
+                    Scanning Device: 2 Silver Contacts, 2 wire, a Focusing Lens, solder, a steel plate, 4 dead batteries; skill 6, 75 percent, $7500 (it sells for $150000).
+                    Flashlight (wired) and Repair Kit (wired): the same things as [Flashlight] and [Repair Kit], with wire (and solder) in place of some junk, and
+                    they never fail. A flashlight and a repair kit have no grade, so "better" is that.
+ The combat shieldings are plain items with no grade, so there is no titanium rebuild of them: the "Rebuild:" recipes are for gear (a gun, an armour) alone.
 
 
 2. FOR ADMINS
@@ -103,6 +119,7 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    crafting_craft.ini      the recipes of the Crafting Bench
    crafting_gun.ini        the recipes of the Gun Bench
    crafting_medical.ini    the recipes of the Medical Bench
+   crafting_smelter.ini    the recipes of the Smelter, and its metals' [items]
  A roleplay map's folder may have its own copy of any of them (configs\arp\maps\<map>\crafting_gun.ini), which is used instead there. [benches] and [items] always
  come from configs\arp.
 
@@ -164,7 +181,7 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
  AFTER A CHANGE
    node tools\check_crafting.mjs     names that do not exist, recipes that make money out of nothing, guns that are too easy
    arp_h9_craft_reload               on the server. New benches, new [items] and new sounds need a map change
- At most 64 recipes are read, of all files together (53 as shipped), and a bench's window shows at most 64.
+ At most 96 recipes are read, of all files together (65 as shipped), and a bench's window shows at most 64.
 
 
 4. GRADES, CONDITION AND CHANCE
@@ -181,8 +198,12 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
 
 5. A NEW KIND OF BENCH
 ----------------------
-  1. A line in [benches] of crafting.ini:   kitchen = Field Kitchen, models/arp/kitchen.mdl
+  1. A line in [benches] of crafting.ini:   kitchen = Field Kitchen, models/arp/kitchen.mdl, late
      The word is up to 15 small letters or digits. It must not change later: the benches that stand are remembered by it.
+     ", late" (the Smelter has it): the bench's item and the [items] of its own crafting_kitchen.ini are registered after every other plugin's items, from
+     ARP_H9Craft's plugin_precache, so that the new items take the last numbers and no item that was there before is renumbered (docs\ARP_ITEMS.txt, section 1).
+     Without it they are registered with the others of ARP_H9Craft, and every item of ARP_H9Stalls, ARP_H9Mining and ARP_H9Carry moves up. Its [items] belong in its
+     own file then, not in crafting.ini.
   2. The model. modelling\make-craftbench.mjs makes the three that there are and shows how: about 60 x 30 units, 40 high, the front toward +X. Without the file no
      such bench can stand, and the log says so. Its skins 1 and 2 are the damaged and the wrecked look; a model without them always looks whole.
   3. Its recipes: crafting_kitchen.ini.
@@ -264,6 +285,7 @@ There are three kinds of benches, every recipe is a few lines in a text file, an
    H9XASH\ts\addons\amxmodx\scripting\ARP_H9Craft.sma                the plugin
    H9XASH\ts\addons\amxmodx\configs\arp\crafting*.ini               the recipes
    H9XASH\ts\models\arp\craftbench.mdl, gunbench.mdl, medbench.mdl  the models (modelling\make-craftbench.mjs)
+   H9XASH\ts\models\arp\smelter.mdl                                 the Smelter (modelling\make-smelter.mjs)
    h9web\modules\presence\arpbenches.js                             the benches of the central database
    reTS\cl_dll\h9_arpinv*                                           the window
    tools\check_crafting.mjs                                         the check

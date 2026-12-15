@@ -163,8 +163,9 @@ for (const x of recipes) {
 
 // ---- money: the least a thing can cost, over as many recipes as it takes
 const cost = new Map([...sells].map(([k, v]) => [k, v * LOW]));
-const costOf = (what) => {
-  if (groups.has(what)) return Math.min(...groups.get(what).map(costOf));
+// a group may hold an item of its own name (solder = Solder 1): there the member is the item
+const costOf = (what, item = false) => {
+  if (!item && groups.has(what)) return Math.min(...groups.get(what).map((w) => costOf(w, w === what)));
   return cost.get(what) ?? Infinity;
 };
 for (let again = true, turns = 0; again && turns < 50; turns++) {
@@ -189,8 +190,8 @@ for (const x of recipes) {
 
 // ---- what is sold again
 // on a day like any other: the best buyer's price, else what the one who takes anything gives (5 for what nobody sells, ARP_NPCs ANY_PAY)
-const worth = (what) => {
-  if (groups.has(what)) return Math.min(...groups.get(what).map(worth));
+const worth = (what, item = false) => {
+  if (!item && groups.has(what)) return Math.min(...groups.get(what).map((w) => worth(w, w === what)));
   const gun = GUNS[what.split("#")[0]];
   if (gun) return (buys.get(gun) ?? 5) * WORST_WORTH;
   return Math.max(buys.get(what) ?? 0, sells.has(what) ? sells.get(what) * any : any ? 5 : 0);

@@ -26,6 +26,8 @@ Read only: it reads the sources, it runs no game and writes only the file you na
 
 The item numbers are the ARP core's item ids: the order ARP_RegisterItem is called in, from 1. The core calls the forward ARP_RegisterItems in its precache and
 AMX Mod X runs a forward in the order the plugins are loaded, so the number is the plugin order (plugins.ini) and, inside a plugin, the order of its calls.
+Then THE LATE STEP: a plugin with a function late_items() (ARP_H9Craft: the benches of [benches] marked ", late" and their files' [items]; ARP_H9Mining: the ores)
+calls it from its own plugin_precache, which AMX Mod X runs after the core's, so those items take the numbers after every item of the forward, again in plugin order.
 ARP_Items and ARP_JailMod register Tape, Rope and Cuffs only while arp_h9_restraints is 1 (read from arp.cfg), so the catalogue has two numberings: R1 (the shipped
 setting) and R0.
 """
@@ -343,9 +345,9 @@ def craft_lines(S, rel):
     return [craft_ini_line(ln) for ln in read_text(p).split("\n")] if os.path.exists(p) else []
 
 
-def craft_kinds(S):
+def craft_kinds(S, late=None):
     """the kinds of bench of crafting.ini's [benches] as ARP_H9Craft's kinds_read keeps them: [(word, item name)]; Crafting Bench (craft) when it keeps none.
-    [benches] always comes from configs\\arp\\crafting.ini, never from a map's own copy."""
+    [benches] always comes from configs\\arp\\crafting.ini, never from a map's own copy. late True or False: only the kinds marked ", late" (the late step) or the others."""
     src = S.plugin("ARP_H9Craft")
     most = int(re.search(r"#define\s+KINDS\s+(\d+)", src).group(1))
     m = re.search(r'g_KWord\[0\]\s*=\s*"(\w+)"\s*g_KName\[0\]\s*=\s*"([^"]+)"', src)
@@ -361,15 +363,18 @@ def craft_kinds(S):
             continue
         word, value = line[:min(39, at)].strip().lower(), line[at + 1:].strip()
         name, _, model = value.partition(",")
-        name, model = name.strip(), model.strip()
-        if (name and model and len(word) < 16 and len(name) < 33 and word != "any" and all(w.lower() != word for w, n in kinds) and len(kinds) < most
-                and all(c.isalnum() or c == "_" for c in word)):
-            kinds.append((word, name))
-    return kinds or [(m.group(1), m.group(2))]
+        model, _, mark = model.partition(",")
+        name, model, mark = name.strip(), model.strip(), mark.strip()
+        if (name and model and len(word) < 16 and len(name) < 33 and word != "any" and all(w.lower() != word for w, n, l in kinds) and len(kinds) < most
+                and all(c.isalnum() or c == "_" for c in word) and mark.lower() in ("", "late")):
+            kinds.append((word, name, bool(mark)))
+    kinds = kinds or [(m.group(1), m.group(2), False)]
+    return [(w, n) for w, n, l in kinds if late is None or l == late]
 
 
-def craft_materials(S, prior):
+def craft_materials(S, prior, late=False):
     """ARP_H9Craft's items_read: the [items] of crafting.ini and then of each kind's crafting_<word>.ini (configs\\arp, never a map's copy), in that order: [(name, about)].
+    late: items_read(true), the files of the kinds marked ", late" alone; else crafting.ini and the files of the others.
     A name is the text before the = (32 characters at most), the about the text after it (127); a name an item has already (any case: ARP_ItemByKey) is left out,
     and so is any after the first 64. prior: the names registered before, in lower case."""
     src = S.plugin("ARP_H9Craft")
@@ -379,7 +384,7 @@ def craft_materials(S, prior):
         if not re.search(rg, body):
             raise GenError("ARP_H9Craft's items_from no longer reads [items] the way this generator does: %s" % rg)
     out, seen = [], set(prior)
-    for rel in [CRAFTING_INI] + [os.path.join(CONFIGS_ARP, "crafting_%s.ini" % w) for w, n in craft_kinds(S)]:
+    for rel in ([] if late else [CRAFTING_INI]) + [os.path.join(CONFIGS_ARP, "crafting_%s.ini" % w) for w, n in craft_kinds(S, late)]:
         here = False
         for line in craft_lines(S, rel):
             if line.startswith("["):
@@ -493,17 +498,24 @@ ADVENTURE_GUARD = re.compile(r'if\s*\(\s*TeamAdventure\(\)\s*&&\s*!\s*h9_cfg_num
 COND_IF = re.compile(r'if\s*\(\s*h9_cfg_num\s*\(\s*"(\w+)"\s*,\s*(-?\d+)\s*\)\s*\)')
 
 
-def parse_registrations(S, plugin, prior=()):
+def parse_registrations(S, plugin, prior=(), late=False):
     """ARP_RegisterItem calls of one plugin's ARP_RegisterItems (in the plugin or in an include it uses), in order. The forms it reads:
     a call with literal arguments; the table registration of ARP_TS (TSWeaponNames, expanded row by row); the loops of ARP_Uniforms (uniforms.ini), ARP_H9Shielding (g_Name[c], g_Desc[c])
     and ARP_H9Trash (g_Junk[i][0], g_Junk[i][1]); ARP_H9Craft's loop over its benches (g_KName[k]: crafting.ini's [benches]) and its items_read() (the [items] of crafting.ini and
     crafting_<word>.ini; prior: the names registered before this plugin, which it leaves out). A call under `if(h9_cfg_num("NAME",D))` or after `if(!h9_cfg_num("NAME",D)) return` exists only while arp.cfg gives NAME a number
     that is not 0 (an item whose condition is off is left out and listed in S.off); arp_h9_restraints is the exception: the catalogue has both numberings, so such an item carries
-    cond 'arp_h9_restraints'. Every other condition that holds is in the item's 'conds'."""
+    cond 'arp_h9_restraints'. Every other condition that holds is in the item's 'conds'. late: the calls of the plugin's late_items() (the late step) in place of the forward's."""
     src = S.plugin_all(plugin)
-    if not re.search(r"public\s+ARP_RegisterItems\s*\(\s*\)", src):
+    if late:
+        m = re.search(r"(?m)^late_items\s*\(\s*\)\s*\{", src)
+        if not m:
+            return []
+        k = src.find("{", m.start())
+        body = src[k + 1:match_close(src, k)]
+    elif not re.search(r"public\s+ARP_RegisterItems\s*\(\s*\)", src):
         return []
-    body = registration_body(src)
+    else:
+        body = registration_body(src)
     items = []
     cond_spans = []          # (start, end, name, default) in body offsets
     for m in COND_RETURN.finditer(body):
@@ -540,18 +552,20 @@ def parse_registrations(S, plugin, prior=()):
             else:
                 items.append(it)
 
-    call = r"(\w+\s*=\s*)?ARP_RegisterItem\s*\(" + (r"|\b(items_read)\s*\(\s*\)" if plugin == "ARP_H9Craft" else "")
+    call = r"(\w+\s*=\s*)?ARP_RegisterItem\s*\(" + (r"|\b(items_read)\s*\(\s*(true|false)\s*\)" if plugin == "ARP_H9Craft" else "")
     pos = 0
     while True:
         m = re.compile(call).search(body, pos)
         if not m:
             break
-        if m.lastindex == 2 and m.group(2):
+        if m.lastindex and m.lastindex >= 2 and m.group(2):
+            if (m.group(3) == "true") != late:
+                raise GenError("ARP_H9Craft: items_read(%s) in the %s" % (m.group(3), "late step" if late else "forward"))
             # ARP_H9Craft's materials: what its files' [items] name, after everything registered before (the benches too)
             pos = m.end()
             conds = [(c, d) for a, b, c, d in cond_spans if a <= m.start() <= b]
             keep([dict(plugin=plugin, name=n, handler="_Material", description=d, disposable=0, var=None, ts_weapon=None)
-                  for n, d in craft_materials(S, [p.lower() for p in prior] + [it["name"].lower() for it in items])], conds)
+                  for n, d in craft_materials(S, [p.lower() for p in prior] + [it["name"].lower() for it in items], late)], conds)
             continue
         op = body.find("(", m.start() + (len(m.group(1)) if m.group(1) else 0))
         cl = match_close(body, op)
@@ -573,9 +587,10 @@ def parse_registrations(S, plugin, prior=()):
             for un in parse_uniforms(S):
                 made.append(dict(plugin=plugin, name=un["name"], handler="_Uniform", description=un["description"], disposable=disp, var=None, ts_weapon=None, uniform=un))
         elif plugin == "ARP_H9Craft" and args[:2] == ["g_KName[k]", '"_Bench"'] and args[2].startswith('"'):
-            if not re.search(r"for\s*\(\s*new\s+k\s*;\s*k\s*<\s*g_Kinds\s*;\s*k\+\+\s*\)\s*g_KItem\[k\]\s*=\s*$", body[:m.start() + len(m.group(1) or "")]):
-                raise GenError("ARP_H9Craft no longer registers its benches in the loop over g_Kinds this generator reads")
-            for word, name in craft_kinds(S):
+            lm = re.search(r"for\s*\(\s*new\s+k\s*;\s*k\s*<\s*g_Kinds\s*;\s*k\+\+\s*\)\s*if\s*\(\s*(!?)\s*g_KLate\[k\]\s*\)\s*g_KItem\[k\]\s*=\s*$", body[:m.start() + len(m.group(1) or "")])
+            if not lm or (lm.group(1) == "!") == late:
+                raise GenError("ARP_H9Craft no longer registers its benches in the loop over g_Kinds (late or not) this generator reads")
+            for word, name in craft_kinds(S, late):
                 made.append(dict(plugin=plugin, name=name, handler="_Bench", description=unescape(args[2]), disposable=disp, var=None, ts_weapon=None, bench=word))
         else:
             mt = re.fullmatch(r"(\w+)\[Count\]\[0\]", args[0])
@@ -614,6 +629,14 @@ def collect_items(S, order):
     for p in order:
         if re.search(r"public\s+ARP_RegisterItems", S.plugin_all(p)):
             items.extend(parse_registrations(S, p, [it["name"] for it in items]))
+    # the late step: late_items() of each plugin, from its plugin_precache, after the forward has run for all of them
+    for p in order:
+        late = parse_registrations(S, p, [it["name"] for it in items], late=True)
+        if late and not re.search(r"public\s+plugin_precache\s*\(\s*\)\s*\{[^}]*?\blate_items\s*\(\s*\)", S.plugin_all(p), re.S):
+            raise GenError("%s has a late_items() that its plugin_precache does not call" % p)
+        for it in late:
+            it["late"] = True
+        items.extend(late)
     seen = {}
     for it in items:
         key = it["name"].lower()
@@ -1150,9 +1173,10 @@ FACTS = [
     ("ARP_H9Mech", "H9Mech_Buy", [r"Mechs are for members\. Join first", r"sell\(id,office,H9Mech_Price\(\)\)"]),
     ("ARP_H9Mech", "H9Mech_DealerPrice", [r"containi\(name,dealers\) != -1 \? max\(get_pcvar_num\(p_PriceBm\),0\)"]),
     ("ARP_H9Lockpick", "_ElectronicLockpick", [r"You are drilling a lock already", r"That door stands open already", r"secs = clamp\(get_pcvar_num\(p_Time\),0,120\)"]),
-    ("ARP_H9Craft", "_Bench", [r"A bench stands in a town, not out here", r"mine >= get_pcvar_num\(p_Own\)", r"ARP_SetUserItemNum\(id,item,had - 1\)"]),
+    ("ARP_H9Craft", "_Bench", [r"A bench stands in a town, or aboard a ship, not out here", r"mine >= get_pcvar_num\(p_Own\)", r"ARP_SetUserItemNum\(id,item,had - 1\)"]),
     ("ARP_H9Craft", "_Material", [r"That is a material\. Use it at a crafting bench\."]),
     ("ARP_H9Stalls", "_Stall", [r"A stall stands in a town's market, not out here", r"A stall can only be set down in a market", r"mine >= get_pcvar_num\(p_Own\)", r"ARP_SetUserItemNum\(id,item,had - 1\)"]),
+    ("ARP_H9Mining", "_Ore", [r"a Smelter makes metal of it\. The Mineral Trader of the hive's spaceport buys it, about \$%d each"]),
     ("ARP_H9Mining", "_Crystal", [r"the Black Markets of the towns buy it, about \$%d each as the market stands", r"It is smuggled: the police take it and fine you for each"]),
     ("ARP_H9Mining", "_Spice", [r"addict_dose\(id\) spice_on\(id\)"]),
     ("ARP_H9Mining", "spice_on", [r"clamp\(get_pcvar_num\(p_SpiceTime\),5,3600\)", r"clamp\(get_pcvar_num\(p_SpiceHealth\),0,100\)"]),
@@ -1391,11 +1415,20 @@ def crystal_kinds(S):
                 cur[key.lower()] = max(str_to_num(value), 0)
             elif key.lower() == "contraband":
                 cur["contraband"] = 1 if str_to_num(value) else 0
+    ores = ("iron", "copper", "tin", "silver", "titanium", "iridium")
     for w, k in out.items():
+        if w in ores:
+            # the ore is never contraband and never fined: the plugin does not read those lines for it
+            if k["price"] is None:
+                raise GenError("crystals.ini: [%s] leaves out its price, and this generator does not read the plugin's own" % w)
+            k["contraband"], k["fine"] = 0, 0
+            continue
         if w != "spice" and (k["price"] is None or k["contraband"] is None or (k["contraband"] and k["fine"] is None)):
             raise GenError("crystals.ini: [%s] leaves out its price or its fine, and this generator does not read the plugin's own" % w)
     if not re.search(r'g_KContra\[SPICE\] = 1', src):
         raise GenError("ARP_H9Mining: Spice is no longer always contraband")
+    if not re.search(r'for\(new k = ORE;k < KINDS;k\+\+\)\s*\{\s*g_KContra\[k\] = 0\s*g_KFine\[k\] = 0', src):
+        raise GenError("ARP_H9Mining: the ore is no longer never contraband")
     return out
 
 
@@ -1441,10 +1474,10 @@ def describe(cat, S):
             for f in a["fits"]:
                 parts.append("%s %d" % (f["item"] if f["item"] else f["tsw"] + " (no item)", f["cap"]))
             it["does"] = "Refills the gun in hand to its cap when it takes this ammunition: %s. With any other gun in hand the item is kept." % ", ".join(parts)
-    crystal = crystal_kinds(S) if any(it["handler"] == "_Crystal" for it in items) else {}
+    crystal = crystal_kinds(S) if any(it["handler"] in ("_Crystal", "_Ore") for it in items) else {}
     for it in items:
         if it["handler"] == "_Bench":
-            it["does"] = ("Sets the bench down before the user, where there is room, out of the way and not too near another (not on an adventure map), and the item is used up. It stays, "
+            it["does"] = ("Sets the bench down before the user, where there is room, out of the way and not too near another (not on an adventure map, unless on a ship's deck), and the item is used up. It stays, "
                           "anybody crafts at it with E, and CTRL+E by its owner turns it or packs it up. arp_h9_craft_own (%s) bench of a kind a character on a map. Its recipes: "
                           "configs\\arp\\crafting_%s.ini." % (cvar_text(S, "ARP_H9Craft", "arp_h9_craft_own"), it["bench"]))
         elif it["handler"] == "_Material":
@@ -1455,6 +1488,12 @@ def describe(cat, S):
                 raise GenError("crystals.ini has no kind for %s" % it["name"])
             it["does"] = ("Only says what the Black Markets of the towns pay for it, about $%d each as the market stands (crystals.ini)%s. Broken from the asteroid's crystals with the "
                           "Mining Laser; crafting uses it." % (k["price"], ", and that it is smuggled: the police take it and a search fines $%d a unit" % k["fine"] if k["contraband"] else ""))
+        elif it["handler"] == "_Ore":
+            k = crystal.get(it["name"].split(" ")[0].lower())
+            if k is None:
+                raise GenError("crystals.ini has no kind for %s" % it["name"])
+            it["does"] = ("Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys it, about $%d each (crystals.ini). Broken from the asteroid's ore with the Mining "
+                          "Laser; never contraband. A Smelter makes it into %s (crafting_smelter.ini)." % (k["price"], it["desc_full"].split("makes ")[-1].split(" of it")[0]))
     for it in items:
         if it["handler"] == "_Scrap" and it["plugin"] == "ARP_H9Trash" and "does" not in it:
             it["does"] = "Only says \"A scrap dealer buys this.\" Found in trash cans and dumpsters (ARP_H9Trash, configs\\arp\\trash.ini); the Scrap Dealer buys it."
@@ -1592,20 +1631,31 @@ PLUGIN_TITLE = {
     "ARP_Inventory": "the Repair Kit",
     "ARP_H9Mech": "mechs",
     "ARP_H9Lockpick": "the Electronic Lockpick",
-    "ARP_H9Craft": "crafting benches and materials",
+    "ARP_H9Craft": "crafting benches and materials, the Smelter and its metals",
     "ARP_H9Stalls": "the market stall",
-    "ARP_H9Mining": "crystals, Spice, Clarity Serum, Abyss Ichor",
+    "ARP_H9Mining": "crystals, Spice, Clarity Serum, Abyss Ichor, the ore",
     "ARP_H9Carry": "the backpacks",
 }
 
 
+def runs(numbers):
+    """[(first, last)] of the unbroken runs of a list of numbers in order"""
+    out = []
+    for n in numbers:
+        if out and n == out[-1][1] + 1:
+            out[-1] = (out[-1][0], n)
+        else:
+            out.append((n, n))
+    return out
+
+
 def number_ranges(cat):
-    """plugin -> (first, last) of its numbers with arp_h9_restraints 1, and the same with 0 (None when it has no item then)"""
+    """plugin -> the runs of its numbers with arp_h9_restraints 1, and the same with 0 (None when it has no item then): one run, or two for a plugin with a late step"""
     out = {}
     for p in cat["register_order"]:
         a = [it["no"] for it in cat["items"] if it["plugin"] == p]
         b = [it["no_r0"] for it in cat["items"] if it["plugin"] == p and it["no_r0"] is not None]
-        out[p] = ((min(a), max(a)), (min(b), max(b)) if b else None)
+        out[p] = (runs(a), runs(b) if b else None)
     return out
 
 
@@ -1614,8 +1664,11 @@ NUMBER_WORD = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7
 
 
 def span(t):
+    """a run (first, last), or a list of runs"""
     if t is None:
         return "none"
+    if isinstance(t, list):
+        return " and ".join(span(r) for r in t)
     return "%d" % t[0] if t[0] == t[1] else "%d to %d" % t
 
 
@@ -1819,6 +1872,14 @@ def render_doc(cat):
               "items are kept by name (the table arp_items holds \"<character key>|<item name>\"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item."
               % (NUMBER_WORD.get(len(cat["register_order"]), str(len(cat["register_order"]))), ", ".join("%s %s" % (p, span(rng[p][0])) for p in cat["register_order"])))
     add("")
+    late = [it for it in items if it.get("late")]
+    if late:
+        lp = [p for p in cat["register_order"] if any(it["plugin"] == p for it in late)]
+        L += para("THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so %s register them from their own plugin_precache (the function "
+                  "late_items()), which AMX Mod X runs after ARP_Core's precache has run the forward for every plugin, and before any plugin's init: they take the numbers after every item of the "
+                  "forward, in plugin order: %s. ARP_H9Craft does so for a bench whose [benches] line ends in \", late\" and the [items] of its crafting_<word>.ini."
+                  % (" and ".join(lp), "; ".join("%s %s (%s)" % (p, span(runs([it["no"] for it in late if it["plugin"] == p])), ", ".join(it["name"] for it in late if it["plugin"] == p)) for p in lp)))
+        add("")
     gone = [it for it in items if it["no_r0"] is None]
     shifted = sorted({it["no"] - it["no_r0"] for it in items if it["no_r0"] is not None})
     first_shift = min(it["no"] for it in items if it["no_r0"] is not None and it["no"] != it["no_r0"])
@@ -1895,7 +1956,8 @@ def render_doc(cat):
         add("-" * len(title))
         add("")
         a, b = rng[p]
-        L += para((("Number %s" if a[0] == a[1] else "Numbers %s") % span(a)) + ((" (with arp_h9_restraints 0: %s)." % span(b)) if b else " (with arp_h9_restraints 0 the item does not exist)."))
+        L += para((("Number %s" if len(a) == 1 and a[0][0] == a[0][1] else "Numbers %s") % span(a)) + ((" (with arp_h9_restraints 0: %s)." % span(b)) if b else " (with arp_h9_restraints 0 the item does not exist).")
+                  + ((" The second run is the late step's (section 1): %s." % ", ".join(it["name"] for it in items if it["plugin"] == p and it.get("late"))) if len(a) > 1 else ""))
         add("")
         L += section_items(cat, p)
         add("")
@@ -1940,13 +2002,17 @@ def render_doc(cat):
     L += para("%d items: no shop line, gun shop line or bank menu of either map names them." % len(ns))
     add("")
     for label, names in not_sold_groups(cat):
-        add("    %-20s%s" % (label, ", ".join(names)))
+        # wrapped between names, the rest under the first
+        for i, ln in enumerate(textwrap.wrap(", ".join(names), 170 - 24, break_long_words=False, break_on_hyphens=False)):
+            add("    %-20s%s" % (label if i == 0 else "", ln))
     add("")
     L += para("The Scrap Dealer buys Scrap Metal, Waste Oil, the six pieces of junk and Ship Scrap (his buy lines; a buy line is not a sale and is not listed in the shop tables); a spaceport's fuel "
               "counter sells Ship Fuel (arp_h9_ships_fuel_price)%s." % ("; the Black Markets buy the six crystals and Spice, and the hive's Mineral Trader the six crystals at a steady 60 percent of the Black Market's "
                                                                        "normal price (his npcs.ini line steady \"1\": arp_h9_market never moves it); a spaceport's Dock Master sells the Space Suit, the Oxygen Tank, the Mining Laser and "
                                                                        "Mining Cells Ammo (arp_h9_spacesuit_price, arp_h9_oxygen_tank_price, arp_h9_ships_laser_price, arp_h9_ships_cells_price); "
-                                                                       "the benches' recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum"
+                                                                       + ("the hive's Mineral Trader buys the six ores at the price of crystals.ini (no Black Market buys ore); " if "Iron Ore" in cat["by_name"] else "")
+                                                                       + "the benches' recipes make the other benches, the materials, the Market Stall, the violet shielding and Clarity Serum"
+                                                                       + (", and the Smelter the metals of the ore" if "Smelter" in cat["by_name"] else "")
                                                                        if "Spice" in cat["by_name"] else ""))
     add("")
     secno += 1
