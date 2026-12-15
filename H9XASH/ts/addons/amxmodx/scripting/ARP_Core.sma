@@ -1413,7 +1413,7 @@ bool:H9_AdventureMap()
 // paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx"}
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx"}
 
 H9_AdventureStart()
 {

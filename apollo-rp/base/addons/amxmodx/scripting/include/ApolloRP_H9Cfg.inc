@@ -181,6 +181,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_stuck","0"},
 	{"arp_h9_air","0"},
 	{"arp_h9_air_cycle",H9OFF_DETAIL},
+	{"arp_h9_transporter","0"},
 	{"arp_h9_sit","0"},
 	{"arp_h9_mech","0"},
 	{"arp_h9_craft","0"},

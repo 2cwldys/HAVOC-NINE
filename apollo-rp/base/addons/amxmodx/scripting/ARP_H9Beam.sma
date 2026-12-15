@@ -14,6 +14,8 @@
 //
 //   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
+//   H9Beam_Moved(id,x,y,z)     by callfunc: he has just been moved here from x y z on the same map (a transporter, ARP_H9Transporter): the light closes over
+//                              the place he left, with its sound, and he arrives where he is now as he would coming into the world
 //   H9Beam_Spot(x,y,z)         by callfunc: a soft shimmer over a place, SPOT_TIME seconds, with no sound and nobody's view tinted: where a body's things lie (ARP_Inventory,
 //                              arp_h9_deathloot_glow). Up to SPOTS at once; the oldest gives way
 //   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
@@ -386,6 +388,33 @@ public H9Beam_Flash(id)
 
 	pev(id,pev_origin,at)
 	return flash(id,at)
+}
+
+// Moved on the same map: the light where he was, and he arrives where he is
+public H9Beam_Moved(id,Float:x,Float:y,Float:z)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+	if(g_Held[id])
+		let_go(id,false)
+	if(!works())
+		return 0
+
+	new Float:from[3],Float:at[3],Float:now = get_gametime()
+	from[0] = x
+	from[1] = y
+	from[2] = z
+	engfunc(EngFunc_EmitAmbientSound,0,from,g_Sounds[SND_GO],0.9,ATTN_NORM,0,PITCH_NORM)
+	H9Beam_Spot(x,y,z)
+	shine(from,30,10)
+	pev(id,pev_origin,at)
+	flash(id,at)
+	come_end(id)
+	g_ComeEnt[id] = light_make(at)
+	g_Came[id] = now
+	tint(id,COME,235,true)
+
+	return 1
 }
 
 flash(id,const Float:at[3])

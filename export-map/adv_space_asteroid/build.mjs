@@ -11,6 +11,7 @@ import { B, boulder, clamp, cluster, decline, dice, field, grown, minus, room } 
 import * as P from "./plan.mjs";
 import { SUN } from "./sky.mjs";
 import { airlock, airIni } from "../airlock.mjs";
+import { transporter, transportersIni } from "../transporter.mjs";
 const { box, prism, cylinder, arch, pointEntity, brushEntity, light, spotLight, sunLight } = S;
 mkdirSync(OUT, { recursive: true });
 const flags = process.argv.slice(2);
@@ -347,6 +348,16 @@ for (const L of P.LEVELS) {
   for (const g of [[-1250, -1080, 240, "verdite"], [-300, -1120, 300, "verdite"], [700, -1080, 320, "aurite"], [1900, -1110, 240, "verdite"]]) stand(L.l2, g); // in the chasm: its light from below
 }
 
+// ---- the way out from the bottom: a transporter by the Tube Queen to the gate (../transporter.mjs, ARP_H9Transporter)
+const PADS = [];
+{
+  const s = P.STATION, at = [450, 5100, Math.round(P.LEVELS[2].floor(450, 5100))];
+  // in the gate's room, in two rows before the gate and looking at it
+  const to = [-770, -690].flatMap((x) => [-2730, -2660, -2590, -2520].map((y) => [x, y, s.west[2], 180]));
+  const pad = transporter({ name: "mine", at, face: "n", to, title: "Cinder Station, by the gate", hold: 3 });
+  prop(pad.brushes); ent(pad.entities); PADS.push(pad);
+}
+
 // ======================================== THE CRYSTALS TO MINE ========================================================================
 // Their places, for the plugin: at the foot of a wall, never on a way, spread out. Each has a little light of its own colour in the map.
 const spots = [];
@@ -368,6 +379,7 @@ const spots = [];
     put(L.id, kind, x, y, c.f); n++;
   }
   writeFileSync(join(OUT, "crystals.json"), JSON.stringify(spots, null, 1));
+  writeFileSync(join(OUT, "transporters.ini"), transportersIni({ map: NAME, transporters: PADS, made: "export-map/adv_space_asteroid/build.mjs" }));
   writeFileSync(join(OUT, "air.ini"), airIni({ map: NAME, rooms: AIR.rooms, locks: AIR.locks, made: "export-map/adv_space_asteroid/build.mjs" }));
   for (const s of spots) lamp([s.at[0], s.at[1], s.at[2] + 46], TINT[s.kind], s.zone === "surface" ? 70 : 110);
   if (flags.includes("--crystals")) for (const s of spots) ghost.push(...cluster(s.at, 46, q, { name: `~as_${s.kind}`, scale: 0.4, align: "auto" }));

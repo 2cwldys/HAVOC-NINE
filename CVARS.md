@@ -1554,6 +1554,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_tags_ask` | `30` | the seconds the question waits |
 | `arp_h9_tags_max` | `7` | players tagged to one leader |
 
+#### ARP_H9Transporter
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Transporter.sma`. Config: `arp.cfg`, and the pads in `maps/<map>/transporters.ini` (docs\ARP_TRANSPORTERS.txt). 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_transporter` | `0` | 1: transporter pads, where a map has a transporters.ini: E on a pad's console takes whoever pressed it and those on the pad to the other end of the map. arp.cfg ships 1. 0: the consoles do nothing. |
+
 #### ARP_H9Trash
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Trash.sma`. Config: `arp.cfg`. 3 cvars.

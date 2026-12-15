@@ -3707,6 +3707,12 @@ ITS AIR AND AIRLOCKS (docs\ARP_AIR.txt).
        The seconds an airlock pumps; a lock's own "cycle" in air.ini goes before it.
    arp_h9_air_status  (the server's console)
        The room boxes and airlocks of this map: each door's leaves and lights, and what the lock does now.
+ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
+   arp_h9_transporter  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: the transporter pads of configs\arp\maps\<map>\transporters.ini (ARP_H9Transporter). E on a pad's console: whoever pressed it and everybody on the pad
+       hold still for its seconds (3) in the transporter's light and go to the other end, on the same map. Who moves meanwhile stays. 0: the consoles do nothing.
+   arp_h9_transporter_status  (the server's console)
+       The transporters of this map: the console found, the pad, the places to arrive, and whether it is taking riders now.
  ITS MECHS (docs\ARP_MECH.txt).
    /mech  (chat), arp_mech  (your console)
        The menu of the mech you pilot (Climb out), or of the standing mech you look at (Climb in, Repair, Pack into your inventory). E on a standing mech opens it too,

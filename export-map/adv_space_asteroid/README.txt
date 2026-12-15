@@ -8,8 +8,9 @@ under it a mine of three levels, each with a boss's arena and a lift back up. pl
   python textures.py; node wad.mjs     the textures, h9asteroid.wad (needs Pillow)
   node sky.mjs                         the sky, out/gfx/env/h9aster*.tga
   node build.mjs --compile [--draft]   out/adv_space_asteroid.map and .bsp, out/crystals.json (the places to mine) and
-                                       out/air.ini (the station's air and its two airlocks: ../airlock.mjs, docs/ARP_AIR.txt).
-                                       air.ini goes to configs/arp/maps/adv_space_asteroid/, in H9XASH and in apollo-rp/base.
+                                       out/air.ini (the station's air and its two airlocks: ../airlock.mjs, docs/ARP_AIR.txt)
+                                       and out/transporters.ini (the way out from the Tube Queen to the gate: ../transporter.mjs,
+                                       docs/ARP_TRANSPORTERS.txt). Both go to configs/arp/maps/adv_space_asteroid/, in H9XASH and in apollo-rp/base.
                  --crystals            draws those crystals as brushes: for pictures only, the game's are the plugin's
   node shots.mjs <set> [name ...]      pictures, out/renders/<set>
 
