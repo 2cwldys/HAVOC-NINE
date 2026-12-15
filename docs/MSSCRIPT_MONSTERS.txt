@@ -129,7 +129,11 @@ On roleplay maps at the dark spots of ts\addons\msscript\mutants\MAP.txt. In the
     msscript_mutants_every 240     seconds between two, on average
     msscript_mutants_spot 1        how many of them may have come at one spot
     msscript_mutants_all 1         0: on roleplay maps only
-    msscript_mutants_strong 0      that percent of them are of the strongest kinds (1,100 health or more); h9_mw_asteroid sets 50
+    msscript_mutants_strong 0      that percent of them are of the strongest kinds; h9_mw_asteroid sets 50
+
+The strongest kinds are the list in ts\addons\msscript\mutants\strong.ini: one kind a line, with how often it comes against the others
+(as shipped: every mutant of 600 health or more, each as often). A map with its own <map>.strong.ini beside it uses that instead. The
+list says who comes, not how strong: health and damage stay the script's. Read as a map starts; msscript_mutants_show names the list.
 
 Monsters and bots fight each other, and so do monsters and turrets.
 

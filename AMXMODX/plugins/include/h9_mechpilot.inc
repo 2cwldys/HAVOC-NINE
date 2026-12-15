@@ -6,7 +6,7 @@
 // h9_ragdoll 0) sees the death animation. It is solid to nothing, has nothing on it, and goes after the seconds it is given.
 //
 // ts_matchmode (a Mech's death in a match: Mech Warrior and every mode with the Mech class) and ARP_H9Mech (a piloted mech destroyed
-// in Apollo RP and the adventure) use it. A plugin calls h9pilot_precache() for each model in plugin_precache, h9pilot_body() at the
+// in Apollo RP and the adventure, in the model the pilot wore as he climbed in) use it. A plugin calls h9pilot_precache() for each model in plugin_precache, h9pilot_body() at the
 // explosion.
 #if defined _h9_mechpilot_included
 	#endinput
@@ -35,7 +35,8 @@ stock bool:h9pilot_precache(const name[])
 }
 
 // the pilot's body where the mech went up (at: the mech's origin, a player's: the middle of his hull), facing as it faced, for life
-// seconds. The model must have been precached (h9pilot_precache). The entity, or 0.
+// seconds. The model should have been precached (h9pilot_precache): H9's engine loads one that was not (a late precache), Valve's
+// engine stops the server, so a plugin that may run there passes only a precached one. The entity, or 0.
 stock h9pilot_body(const name[],const Float:at[3],Float:yaw,Float:life)
 {
 	new path[96]

@@ -299,6 +299,7 @@ new g_ModelWas[MAX_PLAYERS + 1][32]          // his userinfo model before (way 2
 new g_UniWas[MAX_PLAYERS + 1][32]            // the uniform he wore before (way 1), "" none
 new g_PevModel[MAX_PLAYERS + 1][64]          // pev model before
 new g_MechModel[MAX_PLAYERS + 1][32]
+new g_PilotWas[MAX_PLAYERS + 1][32]          // his own model as he climbed in: the dead pilot thrown out of the wreck wears it
 new g_PevKind[MAX_PLAYERS + 1]                // the kind his pev model names
 new g_Stowed[MAX_PLAYERS + 1][MX_STOW]       // the items his weapons became
 new g_StowN[MAX_PLAYERS + 1]
@@ -2655,6 +2656,7 @@ model_on(id,r)
 	new model[32]
 	kind_model(g_Kind[r],model,31)
 	copy(g_MechModel[id],31,model)
+	get_user_info(id,"model",g_PilotWas[id],31)
 	g_UniWas[id][0] = 0
 	g_ModelWas[id][0] = 0
 	g_ModelWay[id] = 0
@@ -2836,12 +2838,21 @@ public EvDeath()
 	emit_sound(id,CHAN_STATIC,SND_LOOP,0.0,ATTN_NORM,SND_STOP,PITCH_NORM)
 
 	// the man inside: his faction's soldier, thrown out dead (a ragdoll in every game that has them), as the mech goes up
+	// He wears his own model, the one he had as he climbed in, when the server has it and can load it now: H9's engine loads a model
+	// in the middle of a map (a late precache), Valve's stops the server, so there only a model loaded as the map started will do.
+	// Else his faction's soldier.
 	new k = g_Kind[r] == KIND_MSR ? 0 : (g_Kind[r] == KIND_INS ? 1 : 2)
-	if(get_pcvar_float(p_Pilot) > 0.0 && g_PilotOk[k])
+	if(get_pcvar_float(p_Pilot) > 0.0)
 	{
-		new Float:ang[3]
+		new Float:ang[3],own[96],pilot[32]
 		pev(id,pev_angles,ang)
-		h9pilot_body(k == 0 ? H9PILOT_MSR : (k == 1 ? H9PILOT_INS : H9PILOT_FREE),at,ang[1],get_pcvar_float(p_Pilot))
+		formatex(own,charsmax(own),"models/player/%s/%s.mdl",g_PilotWas[id],g_PilotWas[id])
+		if(g_PilotWas[id][0] && containi(g_PilotWas[id],"mech_") != 0 && file_exists(own,true) && cvar_exists("host_ver"))
+			copy(pilot,charsmax(pilot),g_PilotWas[id])
+		else if(g_PilotOk[k])
+			copy(pilot,charsmax(pilot),k == 0 ? H9PILOT_MSR : (k == 1 ? H9PILOT_INS : H9PILOT_FREE))
+		if(pilot[0])
+			h9pilot_body(pilot,at,ang[1],get_pcvar_float(p_Pilot))
 	}
 
 	log_amx("[ARP] mech %d of %s destroyed on %s with its pilot",g_Num[r],g_OName[r],g_Map)

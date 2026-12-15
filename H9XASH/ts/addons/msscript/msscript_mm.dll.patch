@@ -546,8 +546,18 @@ History
 56. The strongest mutants' share (2026-12-15; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt, docs\GAME_MODES.txt)
 
     plugin\lurkers.cpp: the cvar msscript_mutants_strong <0 to 100> (default 0): that share of the mutants that come are picked among
-    the strongest kinds (s_StrongKinds: 1,100 health or more), as often as they come against each other; none of them fits the spot,
+    the strongest kinds (s_StrongKinds: 1,100 health or more; item 57 makes it a list), as often as they come against each other; none of them fits the spot,
     then any kind. h9_mw_asteroid's map config sets 50, game.cfg 0 on every map. Tests: lang 72 as Classic, elements 40, hitmath 233,
     all passing. Not seen in a game.
 
     msscript_mm.dll MD5 : 89299d3328206b3037519a32a0ddee49
+
+57. The strongest mutants are a list (2026-12-15; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt)
+
+    plugin\lurkers.cpp: msscript_mutants_strong's kinds come from addons\msscript\mutants\<map>.strong.ini when the map has one, else
+    mutants\strong.ini (new, shipped: every mutant of 600 health or more, 47 kinds, each as often), else the list built in (the same
+    47). A line: a kind's script, with or without monsters/, and how often it comes against the others (left out: its own weight);
+    a name that is no mutant of the table is left out with a console line. Read as a map starts; msscript_mutants_show names the list.
+    Tests: lang 72 as Classic, elements 40, hitmath 233, all passing. Not seen in a game.
+
+    msscript_mm.dll MD5 : ae1826506c7af786740e60aeb5c8cf6a

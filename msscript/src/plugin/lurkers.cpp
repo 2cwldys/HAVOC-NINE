@@ -18,9 +18,14 @@
 //   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
 //                                   goes makes room at its spot
 //   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
-//   msscript_mutants_strong <pct>   (default 0) that share of those that come, 0 to 100, are of the strongest kinds (1,100 health or
-//                                   more: s_Strong), picked among them as often as they come against each other; the rest as before. A
-//                                   map's config sets it (h9_mw_asteroid's), game.cfg puts it back to 0 on the next map
+//   msscript_mutants_strong <pct>   (default 0) that share of those that come, 0 to 100, are of the strongest kinds (the list below),
+//                                   picked among them; the rest as before. A map's config sets it (h9_mw_asteroid's), game.cfg puts it
+//                                   back to 0 on the next map
+//
+// THE STRONGEST. addons/msscript/mutants/<map>.strong.ini when that map has one, else addons/msscript/mutants/strong.ini, else the list
+// built in here (s_StrongBuiltIn: every kind of 600 health or more). Read as a map starts. One kind a line, its script with or without
+// "monsters/", and a number after it if it is to come more or less often than its own weight (the City/Other column below); ";" and
+// "//" begin a comment. Only the kinds of s_Kinds can be named: they are the ones loaded on every map (world.cpp's MSHOST_MUTANTS).
 //   msscript_mutants_not <words>    (default "ts_") none on a map whose name begins with one of these words, divided by spaces;
 //                                   roleplay maps have theirs all the same. Read as a map starts
 //   msscript_mutants_log 0|1|2      (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom)
@@ -182,22 +187,109 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/huge_mutant_alpha", 1, 1, true},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
-// The strongest of them, 1,100 health or more (docs/MSSCRIPT_MONSTERS.txt's table): msscript_mutants_strong's share comes from these
-static const char *s_StrongKinds[] = {
-	"monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_alpha",
-	"monsters/huge_demonwing_mutant_toxic", "monsters/huge_demonwing_mutant_acid", "monsters/huge_demonwing_mutant_alpha",
-	"monsters/fire_demonwing_mutant", "monsters/fire_demonwing_mutant_toxic", "monsters/fire_demonwing_mutant_acid", "monsters/fire_demonwing_mutant_alpha",
-	"monsters/ravenous_mutant_alpha", "monsters/ember_ravenous_mutant_toxic", "monsters/ember_ravenous_mutant_acid", "monsters/ember_ravenous_mutant_alpha",
-	"monsters/pale_ravenous_mutant_toxic", "monsters/pale_ravenous_mutant_alpha",
-	"monsters/great_shambler_mutant_toxic", "monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha",
-	"monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid", "monsters/huge_mutant_alpha",
+// The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
+// strong.ini has them
+static const char *s_StrongBuiltIn[] = {
+	"monsters/shambler_mutant", "monsters/stealth_mutant_toxic", "monsters/brute_mutant", "monsters/brute_mutant_toxic",
+	"monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha", "monsters/beak_mutant_alpha",
+	"monsters/big_demonwing_mutant_alpha", "monsters/huge_demonwing_mutant", "monsters/huge_demonwing_mutant_toxic",
+	"monsters/huge_demonwing_mutant_acid", "monsters/huge_demonwing_mutant_alpha", "monsters/fire_demonwing_mutant",
+	"monsters/fire_demonwing_mutant_toxic", "monsters/fire_demonwing_mutant_acid", "monsters/fire_demonwing_mutant_alpha",
+	"monsters/hunter_mutant_toxic", "monsters/hunter_mutant_acid", "monsters/hunter_mutant_alpha", "monsters/horror_mutant_toxic",
+	"monsters/horror_mutant_acid", "monsters/horror_mutant_alpha", "monsters/ravenous_mutant", "monsters/ravenous_mutant_toxic",
+	"monsters/ravenous_mutant_acid", "monsters/ravenous_mutant_alpha", "monsters/ember_ravenous_mutant",
+	"monsters/ember_ravenous_mutant_toxic", "monsters/ember_ravenous_mutant_acid", "monsters/ember_ravenous_mutant_alpha",
+	"monsters/pale_ravenous_mutant", "monsters/pale_ravenous_mutant_toxic", "monsters/pale_ravenous_mutant_acid",
+	"monsters/pale_ravenous_mutant_alpha", "monsters/skeleton_mutant_toxic", "monsters/skeleton_mutant_acid",
+	"monsters/skeleton_mutant_alpha", "monsters/great_shambler_mutant", "monsters/great_shambler_mutant_toxic",
+	"monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha", "monsters/tube_mutant_toxic",
+	"monsters/tube_mutant_alpha", "monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid",
+	"monsters/huge_mutant_alpha",
 };
-static bool IsStrong(const char *pszScript)
+// Each kind's place among the strongest on this map: 0 not one of them, -1 with its own weight, else the weight its line gave
+static int Weight(const lurkkind_t &K, bool Big);
+static int s_StrongW[LURK_KINDS];
+static int s_nStrong;
+static char s_StrongFrom[96];
+static int KindOf(const char *pszName)
 {
-	for (size_t i = 0; i < sizeof(s_StrongKinds) / sizeof(s_StrongKinds[0]); i++)
-		if (!strcmp(s_StrongKinds[i], pszScript))
-			return true;
-	return false;
+	for (int i = 0; i < LURK_KINDS; i++)
+		if (!stricmp(s_Kinds[i].Script, pszName) || !stricmp(s_Kinds[i].Script + 9, pszName)) // + 9: after "monsters/"
+			return i;
+	return -1;
+}
+// A strong.ini: true when it named at least one kind
+static bool StrongFile(const char *pszPath)
+{
+	int Size = 0;
+	byte *pFile = g_engfuncs.pfnLoadFileForMe((char *)pszPath, &Size);
+	if (!pFile)
+		return false;
+	memset(s_StrongW, 0, sizeof(s_StrongW));
+	s_nStrong = 0;
+	const char *p = (const char *)pFile, *End = p + Size;
+	while (p < End)
+	{
+		char Line[160];
+		int n = 0;
+		for (; p < End && *p != '\n'; p++)
+			if (n < (int)sizeof(Line) - 1 && *p != '\r')
+				Line[n++] = *p;
+		Line[n] = 0;
+		p++;
+		for (char *c = Line; *c; c++)
+			if (*c == ';' || (c[0] == '/' && c[1] == '/'))
+			{
+				*c = 0;
+				break;
+			}
+		char Name[96];
+		int W = -1;
+		if (sscanf(Line, "%95s %d", Name, &W) < 1)
+			continue;
+		int k = KindOf(Name);
+		if (k < 0)
+		{
+			ALERT(at_console, "msscript: %s names %s, which is no mutant that comes (lurkers.cpp's s_Kinds): left out\n", pszPath, Name);
+			continue;
+		}
+		if (!s_StrongW[k])
+			s_nStrong++;
+		s_StrongW[k] = W < 0 ? -1 : W;
+	}
+	g_engfuncs.pfnFreeFile(pFile);
+	if (!s_nStrong)
+		return false;
+	strncpy(s_StrongFrom, pszPath, sizeof(s_StrongFrom) - 1);
+	s_StrongFrom[sizeof(s_StrongFrom) - 1] = 0;
+	return true;
+}
+static void LoadStrong(const char *pszMap)
+{
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "addons/msscript/mutants/%s.strong.ini", pszMap);
+	cPath[sizeof(cPath) - 1] = 0;
+	if (StrongFile(cPath) || StrongFile("addons/msscript/mutants/strong.ini"))
+		return;
+	memset(s_StrongW, 0, sizeof(s_StrongW));
+	s_nStrong = 0;
+	for (size_t i = 0; i < sizeof(s_StrongBuiltIn) / sizeof(s_StrongBuiltIn[0]); i++)
+	{
+		int k = KindOf(s_StrongBuiltIn[i]);
+		if (k >= 0 && !s_StrongW[k])
+		{
+			s_StrongW[k] = -1;
+			s_nStrong++;
+		}
+	}
+	strcpy(s_StrongFrom, "the built-in list");
+}
+// A kind's weight among the strongest, at this spot
+static int StrongWeight(int i, bool Big)
+{
+	if (!s_StrongW[i] || (s_Kinds[i].Big && !Big))
+		return 0;
+	return s_StrongW[i] < 0 ? Weight(s_Kinds[i], Big) : s_StrongW[i];
 }
 
 struct lurknode_t
@@ -311,6 +403,7 @@ void MSLurk_MapStart(const char *pszMap)
 	s_File = false;
 	s_NextAlso = 0;
 	s_nStarts = -1;
+	LoadStrong(pszMap);
 	if (!MSHost_Lurkers())
 		return;
 	char cPath[128];
@@ -627,16 +720,13 @@ static const char *PickKind(bool Big)
 	{
 		int Sum = 0;
 		for (int i = 0; i < LURK_KINDS; i++)
-			if (Pass || IsStrong(s_Kinds[i].Script))
-				Sum += Weight(s_Kinds[i], Big);
+			Sum += Pass ? Weight(s_Kinds[i], Big) : StrongWeight(i, Big);
 		if (!Sum)
 			continue;
 		int Roll = RANDOM_LONG(1, Sum);
 		for (int i = 0; i < LURK_KINDS; i++)
 		{
-			if (!Pass && !IsStrong(s_Kinds[i].Script))
-				continue;
-			int W = Weight(s_Kinds[i], Big);
+			int W = Pass ? Weight(s_Kinds[i], Big) : StrongWeight(i, Big);
 			if (W && (Roll -= W) <= 0)
 				return s_Kinds[i].Script;
 		}
@@ -1051,6 +1141,7 @@ static void Cmd_Show()
 	SERVER_PRINT(UTIL_VarArgs("mutants (%s): at most %d, one every %.0f s on average: %d %s spots on %s, %d points with %d links, the next one due in %.0f s\n",
 							  MSHost_Mode() == MSMODE_RP ? "roleplay" : WaveSurvival() ? "Wave Survival, the roleplay rates" : Match() ? "a match" : MSHost_ModeName(), Most(), Every(), s_nSpots,
 							  s_Learn ? "learned" : "dark", STRING(gpGlobals->mapname), s_nNodes, s_nLinks, max(0.0f, s_NextAt - gpGlobals->time)));
+	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, s_Strong.value));
 	SERVER_PRINT(UTIL_VarArgs("  in %.1f minutes: %d attempts, %d came (%.1f a minute), %d killed, %d went by themselves\n", Minutes, s_Tries, s_Came, s_Came / Minutes, s_Died, s_Went));
 	for (int i = 0; i < LURK_MAX; i++)
 		if (CMSMonster *pMonster = Living(s_Live[i]))

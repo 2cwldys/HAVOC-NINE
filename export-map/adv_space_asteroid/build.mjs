@@ -419,7 +419,7 @@ if (MW) {
     "sv_gravity 400", "",
     "// Mechs alone (the owner, 2026-12-15): no Officer and no Combat Engineer. ts_mechwarrior.cfg sets both back on the next map.",
     "tsm_mw_officers 0", "tsm_mw_engineer 0", "",
-    "// Half the mutants that come are of the strongest kinds (msscript's lurkers.cpp, 1,100 health or more). game.cfg sets 0 back on the next map.",
+    "// Half the mutants that come are of the strongest kinds (addons\\msscript\\mutants\\strong.ini). game.cfg sets 0 back on the next map.",
     "msscript_mutants_strong 50", ""].join("\r\n"));
   writeFileSync(join(OUT, `${MAP}.obstacles.json`), JSON.stringify(OBSTACLES));
   writeFileSync(join(OUT, `${MAP}.res`), [`// ${MAP}: sent with the map to a player who joins without it`, ...["rt", "lf", "bk", "ft", "up", "dn"].map((side) => `gfx/env/${SKY}${side}.tga`), ""].join("\r\n"));
