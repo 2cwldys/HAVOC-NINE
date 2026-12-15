@@ -73,27 +73,37 @@ function askForMap() {
   return run.status === 0 && run.stdout.trim() ? run.stdout.trim() : null;
 }
 
-/** Windows: the default browser's program, from the registry (the http link's choice), or null. */
+/**
+ * Windows: the default browser's program, from the registry (the http link's choice), or null. Newer Windows 11 keeps that choice in
+ * UserChoiceLatest\ProgId and leaves the older UserChoice as it was (often Edge), so UserChoiceLatest is read first.
+ */
 function defaultBrowser() {
   if (process.platform !== "win32") return null;
   const reg = (key, value) => {
     const run = spawnSync("reg.exe", ["query", key, ...(value ? ["/v", value] : ["/ve"])], { encoding: "utf8", windowsHide: true });
     return run.status === 0 ? (run.stdout.match(/REG_(?:EXPAND_)?SZ\s+(.*)/)?.[1]?.trim() ?? null) : null;
   };
-  const id = reg("HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice", "ProgId");
+  const http = "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http";
+  const id = reg(`${http}\\UserChoiceLatest\\ProgId`, "ProgId") ?? reg(`${http}\\UserChoice`, "ProgId");
   const command = id && (reg(`HKCU\\Software\\Classes\\${id}\\shell\\open\\command`) ?? reg(`HKLM\\Software\\Classes\\${id}\\shell\\open\\command`));
   const exe = command?.match(/^"([^"]+)"/)?.[1] ?? command?.split(/\s+/)[0];
   return exe && existsSync(exe) ? exe : null;
 }
 
-// Browsers that open a page as an app window (--app), and browsers that take -new-window
-const CHROMIUM = /^(msedge|chrome|chromium|brave|vivaldi|opera|thorium|yandex)\.exe$/i;
+// Browsers that open a page as an app window (--app), and browsers that take -new-window. Opera (and Opera GX) is Chromium but not
+// one of them: with a profile of its own it shows its welcome page (GX Corner) rather than the app window, so the page opens in a new
+// window of the user's own Opera (--new-window), as with any other browser.
+const CHROMIUM = /^(msedge|chrome|chromium|brave|vivaldi|thorium|yandex)\.exe$/i;
 const GECKO = /^(firefox|librewolf|waterfox|floorp|zen)\.exe$/i;
+const OPERA = /^opera\.exe$/i;
 
 /**
  * The viewer in the default browser. A Chromium browser opens it as a window of its own: resolves when that window is closed, that is
- * when its browser ends or when the page stops asking for /version (it asks every second; `asked()` is the time it last did).
- * Any other browser opens it its own way, and this never resolves (the program runs until its console is closed).
+ * when the page stops asking for /version (it asks every second; `asked()` is the time it last did).
+ * The program that was started ending says nothing: Opera's opera.exe is a launcher that starts the browser and ends at once, and a
+ * browser already running with that profile takes the window over and ends the one started. Only when it ends and the page has not
+ * asked within 20 seconds is the window taken to have failed: the page goes to a tab instead, and the program runs until its console
+ * is closed, as with any other browser.
  */
 function openWindow(url, asked) {
   const browser = defaultBrowser();
@@ -105,14 +115,27 @@ function openWindow(url, asked) {
     const child = spawn(browser, [`--app=${url}`, `--user-data-dir=${profile}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check",
       "--disable-features=Translate", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"], { stdio: "ignore" });
     return new Promise((done) => {
-      const end = () => { clearInterval(look); try { child.kill(); } catch {} done(); };
-      const look = setInterval(() => { if (asked() && Date.now() - asked() > 10000) end(); }, 1000);
-      child.once("error", () => { clearInterval(look); tab(url); console.log("  close this window to stop"); });
-      child.once("exit", end);
+      let exited = 0;
+      const stop = () => clearInterval(look);
+      const instead = () => { stop(); tab(url); console.log("  close this window to stop"); };
+      const look = setInterval(() => {
+        if (asked() && Date.now() - asked() > 10000) {
+          stop();
+          try { child.kill(); } catch {}
+          done();
+        } else if (!asked() && exited && Date.now() - exited > 20000) instead();
+      }, 1000);
+      child.once("error", instead);
+      child.once("exit", () => { exited = Date.now(); });
     });
   }
-  if (GECKO.test(name)) {
-    try { spawn(browser, ["-new-window", url], { detached: true, stdio: "ignore" }).unref(); } catch { tab(url); }
+  const own = GECKO.test(name) ? ["-new-window", url] : OPERA.test(name) ? ["--new-window", url] : null;
+  if (own) {
+    try {
+      const child = spawn(browser, own, { detached: true, stdio: "ignore" });
+      child.once("error", () => tab(url));
+      child.unref();
+    } catch { tab(url); }
   } else tab(url);
   console.log("  close this window to stop");
   return new Promise(() => {});

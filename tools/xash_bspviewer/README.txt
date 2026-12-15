@@ -15,10 +15,14 @@ walk through it. The page reloads by itself when the map is compiled again.
 Textures and models come from the map's own game: a map in <mod>\maps uses the mod and valve beside it. A map
 anywhere else uses the H9XASH found over its folder, or over the program's.
 
-It opens in the default browser. Edge, Chrome, Brave, Vivaldi, Opera and other Chromium browsers show it in a
+It opens in the default browser: the one Windows has for http links (newer Windows 11 keeps that choice in
+UserChoiceLatest, which is read first). Edge, Chrome, Brave, Vivaldi and other Chromium browsers show it in a
 window of its own, with no tabs and no address bar, and closing that window ends the program (that window keeps
-a browser profile of its own in the temp folder). Firefox opens it in a new window, others in a tab: then the
-program runs until its console window is closed.
+a browser profile of its own in the temp folder). The program goes by the page, which asks it something every
+second, and not by the browser program it started, which may end at once and leave the window to another one.
+Opera and Opera GX open it in a new window of the user's own Opera (with a profile of its own they show their
+welcome page instead), Firefox in a new window, others in a tab: then the program runs until its console window
+is closed.
 
 MAKING THE PROGRAM
 
