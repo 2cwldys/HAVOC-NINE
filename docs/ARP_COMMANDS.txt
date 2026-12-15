@@ -249,7 +249,8 @@
                 a Proletarian, or msscript's citizens, salesmen and soldiers; friends' sides and prisoners can be hurt; who comes is told once), arp_h9_mining_ffa_teamkill 1 (within one
                 side a blow or a kill keeps its rules there: the bounty with the own side and the forgiveness question; 0 free too), arp_h9_mining_ffa_ranks "msr" (the sides whose members
                 still lose reputation and rank for innocents there: msr, ins, f, space between), arp_h9_adventure_prole_kills 1 (plugin 0: a member of the Republic or the Insurrection who
-                kills a Proletarian player whom no side wants on an adventure map has killed an innocent; ARP_H9Wanted). docs\ARP_WANTED.txt 1.
+                kills a Proletarian player whom no side wants on an adventure map has killed an innocent; ARP_H9Wanted), arp_h9_adventure_prole_stars 1 (plugin 0: on an adventure map, a
+                mining map too, the Republic is the law for the Proletarians: who kills one and is not of the Republic has arp_h9_wanted_civil with it). docs\ARP_WANTED.txt 1.
    Uniforms     arp_h9_uniforms 1 (the plugin's own default is 0, which is stock ARP: the items do nothing): the uniform items of configs\arp\uniforms.ini put one of their faction's models
                 on through ARP_ForceModel (needs arp_h9_forcemodel 1); arp_h9_uniforms_disguise 1 (plugin 0) lets any faction wear a uniform marked anyone
                 (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.

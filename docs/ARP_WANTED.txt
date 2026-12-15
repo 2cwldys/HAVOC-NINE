@@ -49,15 +49,17 @@ What is no crime:
    cuffing, tying, gagging or searching somebody on whom your own faction has a bounty
    opening a lock you have a key to, and the door of a property that is not locked
    shoving somebody, whatever side he is on
-   killing a Proletarian bot outside the towns, in a town the Proletarians hold, or during a siege
+   killing a Proletarian bot outside the towns, in a town the Proletarians hold, or during a siege (on an adventure map the Republic
+   minds it, with arp_h9_adventure_prole_stars 1: PROLETARIANS ON ADVENTURE MAPS below)
 
 /wanted says who has a bounty on you and what counts.
 
 MINING MAPS (arp_h9_mining_ffa; arp.cfg 1, the plugin's own default 0). A map of configs\arp\mining_maps.ini (adv_space_asteroid) is free
 for all: anyone may attack anyone there, Proletarians included. Who comes to one is told once in chat: "[ARP] A mining zone: no law here.
-Anyone can attack anyone." (and, when it is so, "Your own side still minds harm to your own side and killing innocents.").
-   free there      no bounty for hurting or killing a player or a bot of another side or a Proletarian, nor a citizen, a salesman or a
-                   soldier of msscript's (arp_h9_wanted_hit, _kill, _civil, _civil_people, the salesman's five stars); friends' sides can
+Anyone can attack anyone." (and, when it is so, "Your own side still minds harm to your own side and killing innocents." and "The Republic is
+still the law for the Proletarians: killing one puts its bounty on you.").
+   free there      no bounty for hurting or killing a player or a bot of another side, nor a citizen, a salesman or a soldier of
+                   msscript's (arp_h9_wanted_hit, _kill, the salesman's five stars), nor for hurting a Proletarian; friends' sides can
                    hurt each other, and a prisoner in custody can be hurt by anybody
    kept there      within one side (the Republic, the Insurrection, one player-made faction; the Proletarians are none) a blow or a kill
                    is what it is on any map, with arp_h9_mining_ffa_teamkill 1 (the default): the bounty with the own side
@@ -70,15 +72,23 @@ Anyone can attack anyone." (and, when it is so, "Your own side still minds harm 
                    cuffing, tying, gagging, taking in a search, robbery and picking or forcing locks (arp_h9_wanted_crime, the lockpicks'
                    stars); the patrols' and the law's searches, contraband, fines and seizures; bounties already on a player, paid for
                    killing him as ever
+                   killing a Proletarian: the Republic's bounty for whoever is not of the Republic, as on every adventure map, with
+                   arp_h9_adventure_prole_stars 1 (PROLETARIANS ON ADVENTURE MAPS below)
 The Specialists' own rule against team kills (three within thirty seconds kick the killer) does not hold on any roleplay or adventure map
-(H9's mp.dll, reTS\reference\DEVIATIONS.md), a mining map included. A team kill on an adventure map asks no question: arp_h9_forgive asks
-on roleplay maps alone, and adv_space_asteroid is an adventure map.
+(H9's mp.dll, reTS\reference\DEVIATIONS.md), a mining map included. A team kill there is asked about as on a roleplay map while
+arp_h9_forgive_adventure is 1 (TEAM KILLS above).
 
-PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills; arp.cfg 1, the plugin's own default 0). An adventure map has no towns, so
-nobody there kills an innocent by the towns' rule. With 1, a member of the Republic or the Insurrection who kills a Proletarian player whom
-no side wants on an adventure map (adv_, a mining map too, whatever arp_h9_mining_ffa_ranks says) has killed an innocent: reputation, a
-strike and in the end his rank, as arp_h9_ranks_prole_kills, _innocent and _strikes say. The kill itself is allowed and puts no bounty
-on him that it would not off this rule (none on a mining map).
+PROLETARIANS ON ADVENTURE MAPS. An adventure map (adv_, a mining map too, free for all or not) has no towns and so no town holder; there the
+REPUBLIC is the law for the Proletarians, as a town's holder is in the hive. Two switches, arp.cfg 1 for both, the plugin's own default 0:
+   arp_h9_adventure_prole_stars    who kills a Proletarian bot, or a Proletarian player whom nobody wants (with arp_h9_wanted_civil_people
+                                   1, as in a town), and is not of the Republic, has arp_h9_wanted_civil (750) with the Republic: one of the
+                                   Insurrection, of a player-made faction (one at war with the Republic too) or a Proletarian. A member of
+                                   the Republic gets no stars for it.
+   arp_h9_adventure_prole_kills    a member of the Republic or the Insurrection who kills a Proletarian player whom no side wants has killed
+                                   an innocent: reputation, a strike and in the end his rank, as arp_h9_ranks_prole_kills, _innocent and
+                                   _strikes say (docs\ARP_FACTIONS.txt, 1b), whatever arp_h9_mining_ffa_ranks says.
+So a Republic killer loses rank and gets no stars, an Insurrection killer gets both, and anyone else gets the stars alone. Neither rule is a
+town's: nothing of it waits for a siege, a town or its holder.
 
 2. WHAT IT DOES
 ---------------
@@ -210,6 +220,8 @@ In configs\arp\arp.cfg:
    arp_h9_mining_ffa_teamkill 1 1: within one side a blow or a kill keeps its rules there; 0: free too
    arp_h9_mining_ffa_ranks "msr"   the sides whose members still pay for innocents there: msr, ins, f, space between; "" none
    arp_h9_adventure_prole_kills 0  1: a Proletarian player killed on an adventure map by the Republic or the Insurrection is an innocent
+                                (section 1); arp.cfg has 1
+   arp_h9_adventure_prole_stars 0  1: on an adventure map the Republic puts arp_h9_wanted_civil on whoever else kills a Proletarian
                                 (section 1); arp.cfg has 1
 configs\arp\mining_maps.ini: one map's name a line, without .bsp; * for any letters; letter case does not matter; ; a comment. It is read
 once a map. Keep the three copies alike (apollo-rp\base, ts\ and H9XASH\ts\addons\amxmodx\configs\arp).

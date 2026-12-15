@@ -1670,11 +1670,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 39 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 40 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_adventure_prole_kills` | `0` | 1: a Proletarian player killed on an adventure map by the Republic or the Insurrection is an innocent (section 1); arp.cfg has 1 |
+| `arp_h9_adventure_prole_stars` | `0` | 1: on an adventure map the Republic puts arp_h9_wanted_civil on whoever else kills a Proletarian (section 1); arp.cfg has 1 |
 | `arp_h9_follow` | `0` | 1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1 |
 | `arp_h9_hunters` | `0` | how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3 |
 | `arp_h9_hunters_again` | `300` | seconds from a beaten wave to the next one |

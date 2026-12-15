@@ -45,7 +45,9 @@ native ARP_GetUserZone(id,zone[],len)
 // searches and fines stay as they are. Who comes to such a map is told once.
 //
 // PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills 1). An adventure map has no towns, so no innocent dies there by the town's rule; with this a Proletarian player whom no
-// side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too. No bounty comes of it.
+// side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too.
+// With arp_h9_adventure_prole_stars 1 the Republic is the law of an adventure map, a mining map too, as a town's holder is in a town: who kills a Proletarian bot, or a
+// Proletarian player whom nobody wants (arp_h9_wanted_civil_people), and is not of the Republic, has arp_h9_wanted_civil with the Republic, a faction at war with it too.
 
 #define W_SIDES      8           // the factions that can have a bounty on one player at a time; a ninth takes the place of the smallest
 #define W_TASK       5471
@@ -93,6 +95,7 @@ new Float:g_Health
 new g_SinkIn = W_SINK_EVERY
 new g_ForNow[512],g_SpareNow[512]
 new p_AdvProle                     // arp_h9_adventure_prole_kills
+new p_AdvStars                     // arp_h9_adventure_prole_stars
 new bool:g_FfaTold[MAX_PLAYERS + 1] // told this map that it is a mining map, free for all
 #define W_FFA_TASK   5500          // + id: the word that this map is free for all
 
@@ -175,6 +178,8 @@ public plugin_init()
 	register_cvar("arp_h9_mining_ffa_ranks","msr")
 	// 1: a Proletarian player whom no side wants, killed on an adventure map by a member of the Republic or the Insurrection, is an innocent (ARP_H9Ranks)
 	p_AdvProle = register_cvar("arp_h9_adventure_prole_kills","0")
+	// 1: on an adventure map (a mining map too) the Republic is the law for the Proletarians: who kills one and is not of the Republic has arp_h9_wanted_civil with it
+	p_AdvStars = register_cvar("arp_h9_adventure_prole_stars","0")
 
 	// set here, read by RCBot; they outlive a map
 	p_For = register_cvar("arp_h9_wanted_for","",FCVAR_SPONLY)
@@ -759,13 +764,21 @@ reward(by,id)
 // A Proletarian bot, or with arp_h9_wanted_civil_people 1 a Proletarian player whom nobody wanted when he died (was_wanted, taken before his
 // bounties were paid out), was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his own side
 // as arp_h9_wanted_own says, as for a blow on one of its own). Nobody does outside the
-// towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency)
-civil_kill(by,id,bool:was_wanted)
+// towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency).
+// On an adventure map, with arp_h9_adventure_prole_stars 1, the Republic is that faction, and its own members are free of it (ARP_H9Ranks minds them); a mining map free for
+// all too. free: the kill is free here by the mining map's rule, which spares a town's holder
+civil_kill(by,id,bool:was_wanted,bool:free)
 {
 	new amount = get_pcvar_num(p_Civil),town[16]
 	if(amount < 1 || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (!is_user_bot(id) && (was_wanted || !get_pcvar_num(p_CivilPeople))))
 		return
-	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
+	if(get_pcvar_num(p_AdvStars) && adventure_map())
+	{
+		if(ARP_H9_SideOf(by) != ARP_H9_TEAM_MSR && !get_cvar_num("tsrp_roambots_insurgency"))
+			bounty_add(by,ARP_H9_TEAM_MSR,amount,true)
+		return
+	}
+	if(free || (!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
 		return
 
 	bounty_add(by,ARP_H9_TownHolder(town),amount,true)
@@ -980,13 +993,12 @@ public EventDeath()
 		wanted_publish()
 	}
 
-	// a mining map free for all: no bounty for the kill, but within one side (arp_h9_mining_ffa_teamkill)
-	if(h9_mining_free(side,own))
-		return
-	if(person(by) && !outcast)
+	// a mining map free for all: no bounty for the kill, but within one side (arp_h9_mining_ffa_teamkill), and for a Proletarian on an adventure map (civil_kill)
+	new bool:free = h9_mining_free(side,own)
+	if(person(by) && !outcast && !free)
 		bounty_add(by,own,get_pcvar_num(p_Kill))
 	if(person(by))
-		civil_kill(by,id,was_wanted)
+		civil_kill(by,id,was_wanted,free)
 }
 
 // ARP_JailMod: somebody cuffs a player (Data: him, who does it, 1 on or 0 off), or sends him to jail (who does it, him)
@@ -1498,6 +1510,8 @@ public ffa_tell(const user[],task)
 	}
 	if(mind[0])
 		client_print(id,print_chat,"[ARP] Your own side still minds %s.",mind)
+	if(side != ARP_H9_TEAM_MSR && get_pcvar_num(p_On) && get_pcvar_num(p_AdvStars) && get_pcvar_num(p_Civil) > 0 && adventure_map())
+		client_print(id,print_chat,"[ARP] The Republic is still the law for the Proletarians: killing one puts its bounty on you.")
 }
 
 public LoadHandle(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
