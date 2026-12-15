@@ -158,25 +158,37 @@ Focusing Lens|154
 Flawless Lens|155
 Small Backpack|156
 Large Backpack|157
-Beretta 92F|158
-Bypass Tool|159
-Can of Beer|160
-Canteen of Rotgut|161
-Combat Machete|162
-Field Medkit|163
-Heavy Ammo|164
-Light Plate Carrier|165
-Mech Rocket|166
-Primary Ammo|167
-Ration Bar|168
-Shock Baton|169
-Special Ammo|170
-Stim Injector|171
-Thermal Shield Cell|172
-Trauma Kit|173
-Mech|174
-Mech (Republic)|175
-Mech (Insurrection)|176
+Iron Ore|158
+Copper Ore|159
+Tin Ore|160
+Silver Ore|161
+Titanium Ore|162
+Iridium Ore|163
+Copper Wire|164
+Solder|165
+Silver Contacts|166
+Titanium Plate|167
+Iridium Ingot|168
+Smelter|169
+Beretta 92F|170
+Bypass Tool|171
+Can of Beer|172
+Canteen of Rotgut|173
+Combat Machete|174
+Field Medkit|175
+Heavy Ammo|176
+Light Plate Carrier|177
+Mech Rocket|178
+Primary Ammo|179
+Ration Bar|180
+Shock Baton|181
+Special Ammo|182
+Stim Injector|183
+Thermal Shield Cell|184
+Trauma Kit|185
+Mech|186
+Mech (Republic)|187
+Mech (Insurrection)|188
 PPSH-41|92
 PPSh41|92
 PPSH41|92

@@ -1454,6 +1454,128 @@ def large_backpack(p):
     backpack(p, (176, 140, 92), DBRN, True)
 
 
+def ore(p, rock, hi, vein, shine, halo=None, lumps=False):
+    """A lump of ore (the mining plugin's ore nodes; models/h9/ore.mdl and w_ore.mdl, skins 0 to 5): a faceted lump of rock lit from the top left,
+    veins of its metal across it (a halo about them where the metal has weathered, as copper's patina), nuggets of it standing out, a glint."""
+    dark = shade(rock, 0.7)
+    p.poly([(3.4, 25.4), (4.4, 17.6), (8.6, 10.8), (15.4, 7.4), (22.4, 8.4), (27.8, 13.2), (29.2, 21), (27, 27.4), (17, 29.6), (7.6, 29)], rock, w=0.8)
+    p.poly([(5, 16.6), (8.9, 11.4), (15.5, 8.2), (22.2, 9.2), (24.2, 12.8), (16.6, 15.6), (8.6, 15)], hi, ol=None)
+    p.poly([(24.4, 13.4), (27.2, 13.8), (28.4, 21), (26.4, 26.8), (22.6, 24.4), (21.4, 18.6)], dark, ol=None)
+    p.poly([(4.6, 25), (6.6, 21.4), (11, 24.4), (16.6, 28.8), (8, 28.4)], shade(rock, 0.85), ol=None)
+    for a, b in (((16.6, 15.6), (15.4, 28.6)), ((16.6, 15.6), (24.2, 12.8)), ((21.4, 18.6), (22.6, 24.4))):
+        p.line(a[0], a[1], b[0], b[1], 0.4, shade(rock, 0.55))
+    veins = [[(4.6, 22.4), (9.2, 19.8), (13, 21.6), (17.4, 18.8), (22, 20.4), (27.4, 17)], [(9.6, 13.6), (14.4, 12.8), (18.4, 11.6), (22.8, 12.8)]]
+    if halo:
+        for v in veins:
+            p.path(v, 3.4, halo)
+    if not lumps:
+        for v in veins:
+            p.path(v, 1.7, vein)
+            p.path([(x, y - 0.45) for x, y in v], 0.6, shine)
+    nuggets = ((9.2, 20, 2.9), (17.6, 19, 3.3), (23.6, 24.2, 2.3), (14.8, 12.6, 2.3)) + (((11.6, 25.6, 2.2), (24.2, 14.6, 2), (5.8, 23.6, 1.7)) if lumps else ())
+    for x, y, r in nuggets:
+        p.poly([(x - r, y + 0.1 * r), (x - 0.45 * r, y - r), (x + 0.7 * r, y - 0.85 * r), (x + r, y + 0.2 * r), (x + 0.35 * r, y + r), (x - 0.7 * r, y + 0.8 * r)], vein, w=0.5)
+        p.poly([(x - 0.65 * r, y), (x - 0.3 * r, y - 0.7 * r), (x + 0.5 * r, y - 0.6 * r), (x + 0.1 * r, y + 0.05 * r)], shine, ol=None)
+    # the glint
+    x, y = 21.8, 5.6
+    p.poly([(x, y - 2.6), (x + 0.6, y - 0.6), (x + 2.6, y), (x + 0.6, y + 0.6), (x, y + 2.6), (x - 0.6, y + 0.6), (x - 2.6, y), (x - 0.6, y - 0.6)], (255, 255, 255), ol=None)
+
+
+COPPER = (204, 112, 52)
+COPPER_HI = (248, 180, 116)
+COPPER_DK = (138, 66, 28)
+
+
+def copper_wire(p):
+    """Copper Wire (crafting): a spool of it seen from the side, its flanges of dark steel, the turns of bright copper, the loose end trailing."""
+    p.path([(22, 24.6), (26, 27.4), (29.6, 26.4), (30, 22)], 1.6, OL)
+    p.path([(22, 24.6), (26, 27.4), (29.6, 26.4), (30, 22)], 0.8, COPPER)
+    p.rect(7, 9.4, 25, 24.6, COPPER, w=0.7)
+    for k in range(8):
+        y = 10.6 + k * 1.75
+        p.line(7.6, y, 24.4, y + 0.9, 0.55, COPPER_DK)
+        p.line(7.6, y + 0.55, 24.4, y + 1.45, 0.4, COPPER_HI)
+    for x in (3.4, 23.4):
+        p.ell(x, 4.4, x + 5.2, 29.6, DGRAY)
+        p.ell(x + 1.3, 6.4, x + 3.9, 27.6, GRAY, ol=None)
+    p.ell(4.8, 15.4, 6.8, 18.6, BLACK, w=0.4)
+
+
+def solder(p):
+    """Solder (crafting): a reel of grey solder wire seen face on, its hub red, the end of the wire running out of it."""
+    p.path([(24.4, 22.8), (27.4, 26.6), (29.4, 30)], 1.5, OL)
+    p.path([(24.4, 22.8), (27.4, 26.6), (29.4, 30)], 0.8, SILV)
+    p.ell(2.6, 2.6, 29.4, 29.4, (150, 152, 160), w=0.8)
+    for r in (11.2, 9.4, 7.6):
+        p.ring(16 - r, 16 - r, 16 + r, 16 + r, (118, 120, 130), 0.45)
+    p.pie(4.6, 4.6, 27.4, 27.4, 200, 250, (206, 210, 222), ol=None)
+    p.ell(10.4, 10.4, 21.6, 21.6, RED, w=0.7)
+    p.ell(11.6, 11.6, 16, 16, shade(RED, 1.3), ol=None)
+    p.hole(13.6, 13.6, 18.4, 18.4)
+    p.ring(13.4, 13.4, 18.6, 18.6, OL, 0.6)
+
+
+def silver_contacts(p):
+    """Silver Contacts (crafting): three bright silver contacts riveted on a strip of board, two loose ones before it."""
+    ax = Axis((3, 14.6), (29, 7.4))
+    ax.band(p, 0, ax.len, -3.4, 3.4, DGRN)
+    ax.band(p, 0.6, ax.len - 0.6, 1.6, 2.6, shade(DGRN, 1.35), ol=None)
+    for t in (5.4, 13.4, 21.4):
+        x, y = ax.at(t, 0)
+        p.ell(x - 2.9, y - 2.6, x + 2.9, y + 2.6, (200, 204, 214))
+        p.ell(x - 1.9, y - 1.9, x + 0.6, y + 0.4, WHITE, ol=None)
+    for x, y in ((9.6, 24.6), (19.6, 26.2)):
+        p.ell(x - 3.4, y - 1.6, x + 3.4, y + 2.6, (150, 154, 166))
+        p.ell(x - 3.2, y - 3, x + 3.2, y + 1.6, (212, 216, 226))
+        p.ell(x - 2, y - 2.4, x + 0.4, y - 0.4, WHITE, ol=None)
+
+
+def titanium_plate(p):
+    """Titanium Plate (crafting): one thick plate of blue-grey titanium, its edge showing its thickness, stamped Ti."""
+    p.poly([(4.6, 11), (26.2, 5.6), (29.6, 20.4), (7.8, 26.6)], (150, 168, 196))
+    p.poly([(7.8, 26.6), (29.6, 20.4), (29.6, 23.6), (7.8, 30)], (84, 98, 126))
+    p.poly([(6.4, 12.6), (25.4, 7.8), (26.2, 10.8), (7.2, 15.6)], (204, 220, 240), ol=None)
+    p.line(9.6, 23.4, 26.8, 18.6, 0.6, (118, 136, 166))
+    for x, y in ((7.4, 12.6), (24.8, 8.2), (27.6, 19), (9.8, 24.4)):
+        p.ell(x - 0.9, y - 0.9, x + 0.9, y + 0.9, (96, 110, 140), ol=None)
+    p.text(13.2, 12.4, "Ti", (84, 98, 126), 5.2)
+
+
+def iridium_ingot(p):
+    """Iridium Ingot (crafting): a cast ingot, its top lit violet-silver, its sides darker, stamped Ir, a glint on its edge."""
+    p.poly([(2.6, 27.4), (29.4, 27.4), (25.6, 17.4), (6.4, 17.4)], (160, 140, 204))
+    p.poly([(6.4, 17.4), (25.6, 17.4), (23, 9.4), (9, 9.4)], (224, 214, 248))
+    p.poly([(25.6, 17.4), (29.4, 27.4), (28.6, 22.4), (23, 9.4)], (112, 94, 152), ol=None)
+    p.line(7.4, 16.4, 22.4, 10.6, 0.5, (250, 246, 255))
+    p.text(12.4, 18.8, "Ir", (96, 76, 136), 5.4)
+    x, y = 23, 9.6
+    p.poly([(x, y - 3.4), (x + 0.7, y - 0.7), (x + 3.4, y), (x + 0.7, y + 0.7), (x, y + 3.4), (x - 0.7, y + 0.7), (x - 3.4, y), (x - 0.7, y - 0.7)], (255, 255, 255), ol=None)
+
+
+def smelter(p):
+    """A Smelter (ARP_H9Craft's bench; models/arp/smelter.mdl): a furnace of firebrick in a steel frame, its mouth glowing orange, a chimney on it,
+    a crucible of molten metal beside it."""
+    p.rect(5.8, 1.6, 10.6, 12, DGRAY, w=0.6)
+    p.rect(5.2, 1.4, 11.2, 3, BLACK, w=0.5)
+    p.rect(2.4, 10, 22, 29.4, (150, 74, 46))
+    for k, y in enumerate((13.6, 17.2, 20.8, 24.4, 28)):
+        p.line(3, y, 21.4, y, 0.4, (96, 48, 32))
+        for x in ((7, 12.6, 18.2) if k % 2 else (4.4, 9.8, 15.4, 20.8)):
+            p.line(x, y - 3.6, x, y, 0.4, (96, 48, 32))
+    p.rect(2, 9.4, 22.4, 11.4, GRAY, w=0.5)
+    p.rect(6.4, 16.2, 17.6, 25, BLACK, w=0.6)
+    p.rect(7.6, 17.4, 16.4, 25, ORANGE, ol=None)
+    p.ell(9, 19.4, 15, 25.6, YEL, ol=None)
+    p.ell(10.6, 21.6, 13.4, 25.2, (255, 246, 196), ol=None)
+    p.rect(5.6, 15, 18.4, 16.6, DGRAY, w=0.5)
+    # the crucible on its stand
+    p.line(24, 22, 24, 30, 0.9, DGRAY)
+    p.line(29.6, 22, 29.6, 30, 0.9, DGRAY)
+    p.poly([(22.6, 15.6), (31, 15.6), (29.8, 23.4), (23.8, 23.4)], (96, 90, 92))
+    p.ell(22.6, 14.2, 31, 17.2, ORANGE, w=0.6)
+    p.ell(24.2, 14.8, 29.4, 16.4, YEL, ol=None)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1539,6 +1661,20 @@ LATER = {
     # The backpacks that let a player carry more (ARP_H9Carry, docs\\ARP_CARRY.txt)
     "Small Backpack": small_backpack,
     "Large Backpack": large_backpack,
+    # The ore nodes (the mining plugin; models/h9/ore.mdl and w_ore.mdl, skins 0 to 5), as the rock and metal of each skin
+    "Iron Ore": lambda p: ore(p, (78, 74, 72), (112, 106, 102), (150, 62, 36), (204, 116, 80), halo=(104, 66, 42)),
+    "Copper Ore": lambda p: ore(p, (96, 86, 76), (132, 120, 106), COPPER, COPPER_HI, halo=(66, 160, 124)),
+    "Tin Ore": lambda p: ore(p, (92, 90, 86), (130, 128, 122), (172, 172, 166), (224, 224, 218), lumps=True),
+    "Silver Ore": lambda p: ore(p, (70, 72, 80), (104, 106, 116), (210, 214, 226), (255, 255, 255)),
+    "Titanium Ore": lambda p: ore(p, (72, 74, 82), (106, 110, 120), (128, 150, 184), (196, 214, 240)),
+    "Iridium Ore": lambda p: ore(p, (48, 44, 56), (78, 72, 90), (170, 146, 214), (236, 226, 255)),
+    # What is made of the metals (ARP_H9Craft's smelter and its recipes) and the Smelter itself
+    "Copper Wire": copper_wire,
+    "Solder": solder,
+    "Silver Contacts": silver_contacts,
+    "Titanium Plate": titanium_plate,
+    "Iridium Ingot": iridium_ingot,
+    "Smelter": smelter,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
