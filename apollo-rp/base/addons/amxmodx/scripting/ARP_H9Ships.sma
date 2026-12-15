@@ -7116,7 +7116,8 @@ public H9Ships_Found(id,what,num,code,const member[],const name[])
 // everybody on this server comes along, so it is for a player's own game (arp_h9_ships_travel 1) or for a server that wants it (2).
 //
 // WHERE TO: every map of the maps folder that has bays (info_h9_dock) and takes ships (maps\<map>_subbsp.txt) is a port, an adventure map (adv_) among them, and every
-// other adventure map is a place to go.
+// other adventure map is a place to go. An adventure that is a port is listed twice: as a port (the ship lands in a bay) and as an adventure (it waits over it, and
+// its transporter beams everybody down to the map's player spawns); dest_of() names which of the two it wants.
 // Nothing is listed by hand. Open space is h9_tsrp_space: one bay with the key "space", in which one ship at a time is placed. The others that are in space are only in the books.
 //
 // HOW: after a countdown the books are written (the ship is docked at the bay it flies to, its fuel is used), and only when they are written does the map change. The places of
@@ -7197,13 +7198,11 @@ public TripScan()
 			// a test map is no adventure to fly to
 			if(containi(file,"test") != -1)
 				continue
-			// an adventure with bays that takes ships (adv_space_asteroid's landing deck) is a port: a ship flies there and lands, and the
-			// adventure begins on foot from its bay
+			// an adventure with bays that takes ships (adv_space_asteroid's landing deck, adv_space_derelict_1's hangar) is a port: a ship flies
+			// there and lands, and the adventure begins on foot from its bay. It is an adventure as well: the ship can wait over it instead, and
+			// beam everybody down (both entries carry the map; the lists show each in its own place, Ports or Adventures)
 			if(dest_kinds(d) && dest_bays(d))
-			{
 				ArrayPushArray(g_Dests,d)
-				continue
-			}
 			d[D_ADV] = 1
 			ArrayPushArray(g_Dests,d)
 		}
@@ -8270,7 +8269,7 @@ over_down_begin(id)
 	if(g_OverKind == OVER_ADV)
 	{
 		copy(g_FTo,charsmax(g_FTo),g_OverTo)
-		g_FDest = dest_of(g_OverTo)
+		g_FDest = dest_of(g_OverTo,1)
 		if(g_FDest < 0 || !trip_place(sh))
 		{
 			net_end()
@@ -8368,16 +8367,22 @@ public H9Ships_CrewHere(id,p)
 }
 
 // The place in g_Dests of a map, -1: none
-dest_of(const map[])
+// adv: 1 the map as an adventure (the ship waits over it), 0 as a port (it lands), -1 either. An adventure with bays is both (TripScan);
+// the kind asked for comes first, and failing it the map's other entry
+dest_of(const map[],adv = -1)
 {
-	new d[DEST]
+	new d[DEST],other = -1
 	for(new n,num = ArraySize(g_Dests);n < num;n++)
 	{
 		ArrayGetArray(g_Dests,n,d)
-		if(equali(d[D_MAP],map))
+		if(!equali(d[D_MAP],map))
+			continue
+		if(adv < 0 || (d[D_ADV] != 0) == (adv != 0))
 			return n
+		if(other < 0)
+			other = n
 	}
-	return -1
+	return other
 }
 
 key_player(const key[])
@@ -8481,7 +8486,7 @@ course_start(i,const sh[SHIP],pilot,now)
 	else
 	{
 		copy(g_FTo,charsmax(g_FTo),g_CTo)
-		g_FDest = dest_of(g_CTo)
+		g_FDest = dest_of(g_CTo,g_CKind == COURSE_ADV ? 1 : 0)
 		if(g_FDest < 0)
 		{
 			g_CKind = 0
