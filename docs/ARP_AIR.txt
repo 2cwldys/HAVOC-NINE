@@ -11,6 +11,8 @@ and inside ships (and anything else marked in a map) on a vacuum map.
 --------------
  * On a vacuum map (docs\ARP_UNIFORMS.txt, 12) you need a space suit and its air outside. In a room with air you do not: you breathe, and your suit's air is
    not used. The Cinder Station on adv_space_asteroid is such a room: the hall, the Dock Master's room and the gate's room.
+ * A map with air everywhere needs no air.ini: the word air after its name in space_maps.ini makes it no vacuum map at all
+   (docs\ARP_UNIFORMS.txt, 12). adv_space_safeasteroid, the safe asteroid, is one.
  * AN AIRLOCK has an outer door, to the vacuum, and an inner door, to the air. Both are never open at once.
    Walk into a door, or press E on it. The lock shuts the other door, pumps the air out or in (a hiss, a few seconds), and opens the door you asked for.
    The light over each door says what it does: GREEN it opens at once, RED it needs a cycle first, AMBER the lock is working.

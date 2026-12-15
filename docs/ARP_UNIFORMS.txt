@@ -272,6 +272,10 @@ space, a derelict ship, a mine or an asteroid, any other airless place, and an u
 SHIP ONLY: the word shiponly after a name ("adv_space_orbital shiponly") says the map is reached by a ship alone: the adventure gate leaves it out of
 its list, its random trip and Join random, and a ship still flies there (h9_vacuum_shiponly). A map the prefix makes a vacuum map may have a line of
 its own for the word. It is read whatever arp_h9_spacesuit is.
+AIR: the word air after a name ("adv_space_safeasteroid air") says the map has air everywhere though the prefix makes it a vacuum map: it is no vacuum
+map at all (h9_vacuum_air; h9_vacuum_map is false for it), so nobody chokes, the gravity is normal, a suit uses no air, and the adventure gate lists it
+without "(vacuum)" and may take a random trip there. It is for a place in space that is all inside, as the safe asteroid (Stonehaven Station). A plugin
+compiled before the word (ARP_H9Ships until its owner rebuilds it) still takes such a map for a vacuum map.
 A MINING MAP is another list of the same form, configs\arp\mining_maps.ini (include\ApolloRP_H9MiningMaps.inc): there anyone may attack anyone
 without the law minding it (arp_h9_mining_ffa; docs\ARP_WANTED.txt, 1, MINING MAPS). adv_space_asteroid is in both. A map can be in one and not the other.
 

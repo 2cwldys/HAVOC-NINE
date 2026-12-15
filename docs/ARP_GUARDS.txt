@@ -72,6 +72,11 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    and the box of the town's spots, and the soldier walks from spot to spot of that box along the map's net of points instead of its AI's
    walk about. When the town changes hands ARP_H9Guards sends msscript_patrol_end <town>: the old patrol walks off and goes once nobody sees
    it, and the new holder's comes at once.
+ * ON AN ADVENTURE MAP. ARP_Core pauses ARP_H9Guards on an adventure map (as ARP_SiegeDoors and ARP_Zones), unless the map has a
+   configs\arp\maps\<map>\guards.ini: then ARP_H9Guards runs, with its posts and patrols (adv_space_safeasteroid, a safe base with MSR
+   guards). Its towns come from the map's siege.ini (ARP_Siege runs there; the holder is MSR unless changed). Without ARP_SiegeDoors the
+   town of a roam spot is read from its district's name: "<town>_<n>" (hangar_3) is the town hangar. Until msscript has a net of points
+   for the map, a patrol walks straight from spot to spot.
  * FOOTING AND SPREAD. With arp_h9_npc_footing 1 msscript asks before every step of a soldier or citizen (noise1 ms_guard or ms_civ) where it
    would stand: not in water over its knees, not over a fall of more than 72 units; its walk turns aside or stops (one already in such water
    may step anywhere, to get out). No patrol soldier or citizen comes at a roam spot in water. With arp_h9_npc_spread 1 msscript's citizens

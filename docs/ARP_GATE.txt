@@ -24,6 +24,9 @@ The adventure maps themselves go on from one to the next as they always did; the
    (configs\arp\maps\adv_space_asteroid\gates.ini): the asteroid needs no ship. adv_space_derelict_1, the derelict ship, is not on the list:
    space_maps.ini marks it shiponly. It has a gate of its own all the same, in its shelter (configs\arp\maps\adv_space_derelict_1\gates.ini):
    a way out to the adventures and back to the hive, and back in for those who left by it.
+   adv_space_safeasteroid, the safe asteroid (Stonehaven Station, export-map\adv_space_safeasteroid\README.txt), has air everywhere: the word air in
+   space_maps.ini makes it no vacuum map. It is listed as "Space Safeasteroid", without "(vacuum)", and a random trip may go there. You arrive at
+   its own gate, in the station's gate room (configs\arp\maps\adv_space_safeasteroid\gates.ini), which brings you back. It has no monsters.
  * TAGGED PLAYERS (ARP_H9Tags, docs\ARP_TAGS.txt) go with you: as you step into the light they are held in it too, wherever they are on the map, each with
    a bar "Going with <you> in N". Whoever of them moves stays. They go where you go: to the server Join random found, or into your OWN game. For that this
    server tells havoc9.org who they are, and your game waits for its answer (three seconds at most); then each of their games goes into yours through

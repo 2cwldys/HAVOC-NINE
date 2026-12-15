@@ -80,7 +80,8 @@ packs, are traded, stored, sold at a market stall and lost at death as anything 
 4. MINING A CRYSTAL
 -------------------
   Where       configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes the asteroid's: 151 crystals, 6 Spice nodes and 156
-              ores, the Spice in the vault behind the Tube Queen). One a line, the point of the floor it stands on, ; for a comment:
+              ores, the Spice in the vault behind the Tube Queen; export-map\adv_space_safeasteroid\build.mjs the safe asteroid's: 50 crystals and 90
+              ores, section 10). One a line, the point of the floor it stands on, ; for a comment:
                  crystal <kind> <x> <y> <z> [yaw]       kind: quartz azurite verdite aurite pyrope voidstone
                  spice <x> <y> <z> [yaw]
                  ore <kind> <x> <y> <z> [yaw]           kind: iron copper tin silver titanium iridium coal (section 10)
@@ -290,8 +291,12 @@ went in, so they are two recipes (crafting_smelter.ini; docs\ARP_CRAFTING.txt).
               own, so no crystal moved, and clear of every crystal and of the Spice vault): the surface iron 22, copper 14, tin 12; level 1 copper 10, tin 8,
               silver 10; level 2 silver 10, titanium 12; level 3 titanium 10, iridium 8. Then Coal, in a second round with dice of its own so that no metal moved:
               the surface 20, level 1 10, level 2 6, level 3 4. They have no light of their own in the map (it was compiled before them).
-              Any map's crystals.ini may have "ore" lines (section 4). Planned: a safer asteroid, an indoor mining base with air, reached by the adventure's gates
-              and by ship, with the simple crystals (Quartz, Azurite) and all the ores; the rarer crystals and Spice stay on adv_space_asteroid.
+              Any map's crystals.ini may have "ore" lines (section 4).
+              THE SAFE ASTEROID, adv_space_safeasteroid (Stonehaven Station; export-map\adv_space_safeasteroid\README.txt): an indoor mining base with
+              air everywhere, no monsters and MSR guards, reached by the adventure's gate and by ship. Its three rock galleries hold the simple crystals
+              and all the ores, 140 nodes (its build.mjs writes its crystals.ini): Quartz 30, Azurite 20; Coal 25, iron 20, copper 15, tin 12, silver 8,
+              titanium 6, iridium 4. The rarer crystals and Spice stay on adv_space_asteroid. Nobody there buys crystals or ore (no Mineral Trader, no
+              Black Market): they are sold at the hive. Its Dock Master sells the Mining Laser and its cells. It is not a mining map (mining_maps.ini).
   Selling     the hive's Mineral Trader buys the six ores and Coal at the price of the table (his steady npcs.ini lines). No Black Market buys ore.
   Using       the chat says a Smelter makes metal of it (of Coal: that a Smelter burns it) and what the Mineral Trader pays.
   Carrying    50 of a kind to an inventory cell, each 1.5 kg (weights.ini's rule "Ore"), Coal 1 kg; the metals 20 to a cell.
