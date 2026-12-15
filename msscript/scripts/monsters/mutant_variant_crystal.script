@@ -5,6 +5,9 @@
 // whoever stands close, and its body often holds that crystal (items/crystal_*: Apollo RP's, ARP_H9Mining).
 // Which crystal: on adv_space_asteroid by the level it stands in (level 2 green or gold, level 3 gold, red or violet); on any other map
 // any of the four commoner ones. A fall as if dead and a getting up again (the Skeleton's) is no death: it bursts only at its real one.
+// A model with a skin for each crystal (the Crystal Lobber's: its crystals grow on it and fill its hands) says so with
+// const H9V_CRYSTAL_SKINS 1: its skin is then the crystal's kind, 0 quartz, 1 azurite, 2 verdite, 3 aurite, 4 pyrope, 5 voidstone (as
+// models/h9/w_crystal.mdl's, which items/proj_crystal_chunk wears).
 #scope server
 {
 	const H9V_DMG_MULTI 1.5
@@ -33,6 +36,7 @@
 	setvard H9V_SKIN_BASE H9V_SKIN
 	setprop ent_me skin H9V_SKIN
 	callevent h9v_pick_crystal
+	if ( H9V_CRYSTAL_SKINS equals 1 ) callevent h9v_crystal_skin
 	setprop ent_me renderfx 19 //kRenderFxGlowShell
 	setprop ent_me rendercolor H9V_COLOR
 	setprop ent_me renderamt H9V_GLOW_AMT
@@ -98,6 +102,18 @@
 			setvard H9V_COLOR (170,70,255)
 		}
 	}
+}
+
+// its skin, on a model with one for each crystal (H9V_CRYSTAL_SKINS): the kind's
+{ h9v_crystal_skin
+	local L_SKIN 0
+	if ( H9V_CRYSTAL equals crystal_azurite ) local L_SKIN 1
+	if ( H9V_CRYSTAL equals crystal_verdite ) local L_SKIN 2
+	if ( H9V_CRYSTAL equals crystal_aurite ) local L_SKIN 3
+	if ( H9V_CRYSTAL equals crystal_pyrope ) local L_SKIN 4
+	if ( H9V_CRYSTAL equals crystal_voidstone ) local L_SKIN 5
+	setvard H9V_SKIN_BASE L_SKIN
+	setprop ent_me skin L_SKIN
 }
 
 { npc_post_spawn

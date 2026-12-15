@@ -4,6 +4,8 @@
 //   w_crystal.mdl  the loose pieces after it breaks (an ARP item pack): four shards about 14 across and 4 high, the origin the floor under the middle
 //
 //   node modelling/make-crystals.mjs [output folder, default H9XASH/ts/models/h9] [--look <folder, default modelling/crystal-preview; "none": no pictures>]
+// Imported, it builds nothing: the Crystal Lobber Mutant (msscript/models/monsters/lobber_mutant_crystal.mjs) takes its kinds, pictures and
+// crystals from here, so that the crystal in its hand is the map's.
 //
 // Six skins, the same order in both (skin = kind): 0 Quartz (white, clear), 1 Azurite (blue), 2 Verdite (green), 3 Aurite (gold), 4 Pyrope (red),
 // 5 Voidstone (dark violet, a bright violet core). The rock is the same grey-brown in all six.
@@ -12,22 +14,23 @@
 // The faces are hard (each its own normal); the middle of each side of a crystal, its pointed end, glowing cracks and broken faces are drawn full bright
 // (texture flag 4), so that it glows in the dark; the sides about that core are lit.
 import { writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMdl, indexed, check, render, tile, png, framing, workshop } from "../smak/src/index.mjs";
 import { withFamilies } from "./skin-families.mjs";
 
 const HERE = join(fileURLToPath(import.meta.url), "..");
-const args = process.argv.slice(2);
+const MAIN = Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url); // run, not imported
+const args = MAIN ? process.argv.slice(2) : [];
 const looks = args.indexOf("--look");
 const LOOK = looks < 0 ? join(HERE, "crystal-preview") : args.splice(looks, 2)[1];
 const OUT = args[0] ?? join(HERE, "..", "H9XASH", "ts", "models", "h9");
-mkdirSync(OUT, { recursive: true });
+if (MAIN) mkdirSync(OUT, { recursive: true });
 const { fbm, bell, mix, step, times } = workshop;
 
 // ---- the kinds: from the deep of a crystal to its pale tip, and its core
 const rgb = (r, g, b) => [r / 255, g / 255, b / 255];
-const KINDS = [
+export const KINDS = [
   { name: "Quartz", deep: rgb(92, 104, 130), mid: rgb(172, 186, 210), light: rgb(226, 234, 248), pale: rgb(246, 249, 255), glow: rgb(196, 220, 255), hot: rgb(255, 255, 255) },
   { name: "Azurite", deep: rgb(8, 22, 84), mid: rgb(26, 82, 206), light: rgb(96, 160, 255), pale: rgb(206, 230, 255), glow: rgb(70, 150, 255), hot: rgb(220, 240, 255) },
   { name: "Verdite", deep: rgb(4, 52, 24), mid: rgb(22, 142, 66), light: rgb(100, 230, 130), pale: rgb(214, 255, 220), glow: rgb(70, 250, 120), hot: rgb(225, 255, 230) },
@@ -52,7 +55,7 @@ const RW = 512, RH = 256;
 const RTOP = { x: 0, y: 0, w: 256, h: 256 };
 const RSIDE = { x: 256, y: 0, w: 256, h: 256 };
 
-function bodyPicture(K) {
+export function bodyPicture(K) {
   const s = workshop.sheet(BW, BH, K.deep);
   SIDES.forEach((z, k) =>
     s.zone(z, (px, py) => {
@@ -75,7 +78,7 @@ function bodyPicture(K) {
   return s.image();
 }
 
-function glowPicture(K) {
+export function glowPicture(K) {
   const s = workshop.sheet(GW, GH, K.glow);
   CORES.forEach((z, k) =>
     s.zone(z, (px, py) => {
@@ -155,7 +158,7 @@ const newell = (pts) => {
   for (let i = 0; i < pts.length; i++) n = add(n, cross(pts[i], pts[(i + 1) % pts.length]));
   return unit(n);
 };
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -166,7 +169,7 @@ function seeded(seed) {
   };
 }
 /** A direction tilted `deg` from straight up, towards the compass `toward` (degrees about z). */
-const tilted = (deg, toward) => {
+export const tilted = (deg, toward) => {
   const a = (deg * Math.PI) / 180, b = (toward * Math.PI) / 180;
   return [Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)];
 };
@@ -206,7 +209,7 @@ function clipPoly(pts, n, d) {
  * `at` the foot of its axis (inside the rock), `dir` the axis, `r` its radius, `long` the prism's length, `tip` the point's, `seed` its own
  * irregularity. Returns { faces, ...the measures the pictures are laid by }.
  */
-function crystal({ at, dir, r, long, tip, seed, taper = 0.93, turn: given }) {
+export function crystal({ at, dir, r, long, tip, seed, taper = 0.93, turn: given }) {
   const rnd = seeded(seed);
   const axis = unit(dir);
   const e1 = unit(cross(axis, Math.abs(axis[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1]));
@@ -234,7 +237,7 @@ function crystal({ at, dir, r, long, tip, seed, taper = 0.93, turn: given }) {
   return { faces, at, axis, e1, e2, r, long, tip, B, T, A, seed, mid, caps: [], coreWide: 0.36 + 0.08 * rnd() };
 }
 /** The crystal cut by a plane: what lies on the side away from `n` is gone, and the cut is a broken face (jagged when `rough`). */
-function cut(c, n, through, rough = 1) {
+export function cut(c, n, through, rough = 1) {
   n = unit(n);
   const d = dot(n, through);
   const faces = [], edge = [];
@@ -256,7 +259,7 @@ function cut(c, n, through, rough = 1) {
   return { ...c, faces, caps };
 }
 /** The meshes of a crystal: lit sides about a full-bright core, full-bright ends and broken faces. */
-function crystalMeshes(c, M) {
+export function crystalMeshes(c, M) {
   const { B, T, A, axis, at, long } = c;
   const v = c.seed % 6;
   for (const f of c.faces) {
@@ -591,7 +594,7 @@ function shards() {
 const snapNormal = (c, lean, toward) => unit(add(c.axis, add(mul(c.e1, lean * Math.cos(toward)), mul(c.e2, lean * Math.sin(toward)))));
 
 // ---- the files
-const PICTURES = KINDS.map((K, i) => ({
+export const PICTURES = KINDS.map((K, i) => ({
   body: indexed(bodyPicture(K), i ? `crystal_body${i}.bmp` : "crystal_body.bmp"),
   glow: { ...indexed(glowPicture(K), i ? `crystal_glow${i}.bmp` : "crystal_glow.bmp"), flags: 4 },
 }));
@@ -601,7 +604,7 @@ const meshesOf = (M) => [
   ...(M.body.length ? [{ tris: M.body, texture: PICTURES[0].body }] : []),
   ...(M.glow.length ? [{ tris: M.glow, texture: PICTURES[0].glow }] : []),
 ];
-const skins = () => PICTURES.slice(1).map((P) => ({ "crystal_body.bmp": P.body, "crystal_glow.bmp": { ...P.glow } }));
+export const skins = () => PICTURES.slice(1).map((P) => ({ "crystal_body.bmp": P.body, "crystal_glow.bmp": { ...P.glow } }));
 
 function finish(name, models, bodypart) {
   const mdl = withFamilies(
@@ -627,23 +630,25 @@ function bounds(models) {
   return [lo, hi].map((v) => v.map((x) => Math.round(x * 100) / 100));
 }
 
-const STAGES = ["whole", "cracked", "chipped", "broken", "stump"];
-const stageModels = STAGES.map((name, n) => ({ name, meshes: meshesOf(stage(n)) }));
-stageModels.forEach((m, n) => console.log(`stage ${n} ${m.name}: ${m.meshes.reduce((s, x) => s + x.tris.length, 0)} triangles, bounds ${JSON.stringify(bounds([m]))}`));
-const big = finish("crystal", stageModels, "stage");
-const pieceModels = [{ name: "shards", meshes: meshesOf(shards()) }];
-console.log(`w_crystal: ${pieceModels[0].meshes.reduce((s, x) => s + x.tris.length, 0)} triangles, bounds ${JSON.stringify(bounds(pieceModels))}`);
-const small = finish("w_crystal", pieceModels, "body");
+if (MAIN) {
+  const STAGES = ["whole", "cracked", "chipped", "broken", "stump"];
+  const stageModels = STAGES.map((name, n) => ({ name, meshes: meshesOf(stage(n)) }));
+  stageModels.forEach((m, n) => console.log(`stage ${n} ${m.name}: ${m.meshes.reduce((s, x) => s + x.tris.length, 0)} triangles, bounds ${JSON.stringify(bounds([m]))}`));
+  const big = finish("crystal", stageModels, "stage");
+  const pieceModels = [{ name: "shards", meshes: meshesOf(shards()) }];
+  console.log(`w_crystal: ${pieceModels[0].meshes.reduce((s, x) => s + x.tris.length, 0)} triangles, bounds ${JSON.stringify(bounds(pieceModels))}`);
+  const small = finish("w_crystal", pieceModels, "body");
 
-// ---- the pictures to look at
-if (LOOK !== "none") {
-  mkdirSync(LOOK, { recursive: true });
-  const save = (file, img) => writeFileSync(join(LOOK, file), png(img.width, img.height, img.rgba));
-  const names = KINDS.map((K, i) => `${i} ${K.name}`);
-  const frame = framing(big, [{ body: 0 }]);
-  save("crystal_skins.png", tile(KINDS.map((_, skin) => render(big, { skin, body: 0, yaw: 30, pitch: 14, width: 380, height: 440, within: frame, zoom: 1.3 })), 3, names));
-  for (const skin of [1, 5, 4]) save(`crystal_stages_${KINDS[skin].name.toLowerCase()}.png`, tile(STAGES.map((_, body) => render(big, { skin, body, yaw: 30, pitch: 14, width: 300, height: 380, within: frame, zoom: 1.3 })), 5, STAGES.map((s, i) => `${i} ${s}`)));
-  save("crystal_sides.png", tile([0, 90, 180, 270].map((yaw) => render(big, { skin: 2, body: 3, yaw, pitch: 8, width: 300, height: 380, within: frame, zoom: 1.3 })), 4, ["front", "left", "back", "right"]));
-  const pf = framing(small, [{ body: 0 }]);
-  save("w_crystal_skins.png", tile(KINDS.map((_, skin) => render(small, { skin, yaw: 35, pitch: 35, width: 300, height: 240, within: pf, zoom: 1.2 })), 3, names));
+  // ---- the pictures to look at
+  if (LOOK !== "none") {
+    mkdirSync(LOOK, { recursive: true });
+    const save = (file, img) => writeFileSync(join(LOOK, file), png(img.width, img.height, img.rgba));
+    const names = KINDS.map((K, i) => `${i} ${K.name}`);
+    const frame = framing(big, [{ body: 0 }]);
+    save("crystal_skins.png", tile(KINDS.map((_, skin) => render(big, { skin, body: 0, yaw: 30, pitch: 14, width: 380, height: 440, within: frame, zoom: 1.3 })), 3, names));
+    for (const skin of [1, 5, 4]) save(`crystal_stages_${KINDS[skin].name.toLowerCase()}.png`, tile(STAGES.map((_, body) => render(big, { skin, body, yaw: 30, pitch: 14, width: 300, height: 380, within: frame, zoom: 1.3 })), 5, STAGES.map((s, i) => `${i} ${s}`)));
+    save("crystal_sides.png", tile([0, 90, 180, 270].map((yaw) => render(big, { skin: 2, body: 3, yaw, pitch: 8, width: 300, height: 380, within: frame, zoom: 1.3 })), 4, ["front", "left", "back", "right"]));
+    const pf = framing(small, [{ body: 0 }]);
+    save("w_crystal_skins.png", tile(KINDS.map((_, skin) => render(small, { skin, yaw: 35, pitch: 35, width: 300, height: 240, within: pf, zoom: 1.2 })), 3, names));
+  }
 }

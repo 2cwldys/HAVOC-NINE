@@ -1,22 +1,59 @@
 // HAVOC 9: the CRYSTAL LOBBER MUTANT: the Lobber Mutant (lobber_mutant) grown through with the asteroid's crystal (monsters/mutant_variant_crystal:
 // tougher than the alpha, glowing in its crystal's colour, bursting into shards as it dies, its body often holding that crystal). It throws
-// a chunk of its crystal (items/proj_crystal_chunk: a mined crystal piece of its kind, tumbling) that explodes where it lands and bursts into
-// splinters that cut everyone near, so a squad that stands together all bleed. The chunk's numbers:
+// a chunk of its crystal (items/proj_crystal_chunk: a mined crystal piece of its kind, tumbling) that explodes where it lands and throws
+// out SPLINTERS: real projectiles (items/proj_crystal_splinter), small crystal shards of its kind flying outward from the burst, each
+// hurting the one it strikes, teammates included, so where you stand matters. The chunk's numbers:
 //   DMG_CHUNK (here)                       the explosion at its middle, less out to the edge; its blows half as hard again on top (H9V_DMG_MULTI)
 //   PROJ_AOE_RANGE (proj_crystal_chunk)    the explosion's reach, the splash radius
-//   SPLINTER_RANGE, SPLINTER_DMG (there)   the splinters' reach and what each one within it takes
-// It wears its model's alpha paint (skin 3) under the crystal's glow. For adv_space_asteroid's mine.
+//   SPLINTERS, DMG_SPLINTER (here)         how many splinters fly out, evenly round, and what each does to the one it strikes (x 1.5 as well)
+//   SPLINTER_SPEED (here)                  how fast they fly, a few degrees upward (h9v_splinter): they come down a few hundred units out
+// The chunk asks its thrower for the splinters (ext_crystal_splinters), for only a monster tosses a projectile here (projectile.cpp: a
+// projectile never strikes the one that tossed it, so they pass by the Lobber); if the thrower has died meanwhile, the chunk cuts
+// everyone near as before (its SPLINTER_RANGE, SPLINTER_DMG).
+// Its model (models/monsters/lobber_mutant_crystal.mjs) is the Lobber's alpha paint with crystals of its kind growing from its back,
+// shoulders and arms and a cluster of them in its hands as it picks up and throws; the model's skin is its crystal's kind
+// (H9V_CRYSTAL_SKINS), so what it holds and grows is what it throws. For adv_space_asteroid's mine.
 #scope server
 {
 	const H9V_NAME "a|Crystal Lobber Mutant"
 	const H9V_HP 1700
 	const H9V_EXP 560
-	const H9V_SKIN 3
+	const H9V_SKIN 0 //the model's skin is its crystal's kind (H9V_CRYSTAL_SKINS)
+	const H9V_CRYSTAL_SKINS 1 //skins 0 to 5: quartz, azurite, verdite, aurite, pyrope, voidstone (mutant_variant_crystal)
+	const MONSTER_MODEL msscript/monsters/lobber_mutant_crystal.mdl //the Lobber's, with its crystals (lobber_mutant): the first one set wins
 	const PROJ_SCRIPT proj_crystal_chunk //was the Lobber's rock
 	const DMG_CHUNK '$rand(22,28)' //x 1.5 (H9V_DMG_MULTI): 33 to 42 at the middle
 	const DMG_ROCK DMG_CHUNK //the throw's damage (lobber_mutant): the first one set wins
+	const SPLINTERS 8
+	const DMG_SPLINTER '$rand(7,9)' //x 1.5 (H9V_DMG_MULTI): 10 to 13 each; one standing near the burst is struck by one, or two
+	const SPLINTER_SPEED 550
+	const SPLINTER_START 20 //they start this far out from the middle of the burst, so that one standing on it is not struck by all
+	const SPLINTER_LIFT 20 //and this far over where it landed
+	const SPLINTER_SPREAD 6 //degrees off, each way
 	precachefile items/proj_crystal_chunk
+	precachefile items/proj_crystal_splinter
 }
 
 #include monsters/lobber_mutant
 #include monsters/mutant_variant_crystal
+
+// the chunk has burst (items/proj_crystal_chunk): the splinters fly out from there, evenly round from a turn of chance
+{ ext_crystal_splinters //<where it landed>
+	local L_MID PARAM1
+	vectoradd L_MID z SPLINTER_LIFT
+	setvard SPLINTER_MID L_MID
+	setvard SPLINTER_YAW $randf(0,359)
+	setvard SPLINTER_STEP 360
+	divide SPLINTER_STEP SPLINTERS
+	calleventloop SPLINTERS h9v_splinter
+}
+
+{ h9v_splinter
+	local L_FROM SPLINTER_MID
+	vectoradd L_FROM $relpos($vec(0,SPLINTER_YAW,0),$vec(0,SPLINTER_START,0))
+	local L_RISE $randf(8,26) //aimed this far up over 100 ahead: a few degrees
+	local L_AIM SPLINTER_MID
+	vectoradd L_AIM $relpos($vec(0,SPLINTER_YAW,0),$vec(0,100,L_RISE))
+	tossprojectile L_AIM SPLINTER_SPEED DMG_SPLINTER SPLINTER_SPREAD proj_crystal_splinter L_FROM notoffset //from L_FROM itself (notoffset)
+	add SPLINTER_YAW SPLINTER_STEP
+}

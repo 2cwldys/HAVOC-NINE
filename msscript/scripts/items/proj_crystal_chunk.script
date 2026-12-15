@@ -2,9 +2,11 @@
 // tossprojectile, on Classic's arrow base), but a crystal: Apollo RP's mined crystal piece (models/h9/w_crystal.mdl, ARP_H9Mining's; its skin
 // the kind: 0 quartz, 1 azurite, 2 verdite, 3 aurite, 4 pyrope, 5 voidstone), of its thrower's kind (mutant_variant_crystal's H9V_CRYSTAL;
 // any kind when that is not known), made bigger, glowing in its colour and tumbling as it flies. Where it lands, it
-// explodes (the throw's damage at the middle, less out to PROJ_AOE_RANGE: lobber_mutant_crystal's DMG_CHUNK) and bursts into splinters
-// that cut everyone within SPLINTER_RANGE for SPLINTER_DMG each, the whole of it, so a squad that stands together all bleed
-// (effects/sfx_crystal_shatter shows the burst). On adv_ maps the difficulty raises both, as it does every monster's blow.
+// explodes (the throw's damage at the middle, less out to PROJ_AOE_RANGE: lobber_mutant_crystal's DMG_CHUNK) and throws out splinters:
+// its thrower tosses them from here (lobber_mutant_crystal's ext_crystal_splinters: items/proj_crystal_splinter, real projectiles that
+// hurt the one each strikes). If the thrower died while it flew, there is none to toss them, and the splinters cut everyone within
+// SPLINTER_RANGE for SPLINTER_DMG each instead (effects/sfx_crystal_shatter shows the burst). On adv_ maps the difficulty raises both,
+// as it does every monster's blow.
 // Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts, items/proj_troll_rock.script by Thothie).
 {
 	const MODEL_WORLD		h9/w_crystal.mdl //ARP_H9Mining's crystal piece (Apollo RP's itemmodels.ini)
@@ -17,8 +19,8 @@
 	const PROJ_DAMAGE_TYPE	blunt
 	const PROJ_AOE_RANGE	180 //the explosion's reach (the splash radius)
 	const PROJ_AOE_FALLOFF	0.5 //damage x (1 - distance / range) ^ this
-	const SPLINTER_RANGE	240 //the splinters' reach from where it lands
-	const SPLINTER_DMG		12 //each one within SPLINTER_RANGE, the same near or far; the one it hits takes it as well
+	const SPLINTER_RANGE	240 //with its thrower dead: the splinters' reach from where it lands
+	const SPLINTER_DMG		12 //and what each one within SPLINTER_RANGE takes, the same near or far
 	const PROJ_STICK_DURATION	0
 	const PROJ_COLLIDEHITBOX 0
 	const PROJ_MOTIONBLUR 0
@@ -74,9 +76,8 @@
 	playrandomsound 2 10 SOUND_BOOM1 SOUND_BOOM2
 	effect screenshake L_ORG SHAKE_AMP 5 1 SHAKE_RADIUS
 	clientevent new all effects/sfx_crystal_shatter L_ORG CHUNK_COLOR
-	// the splinters: everyone near, the full amount; the thrower's if it lives, so its kills are its own
-	local L_ATK ent_me
-	if ( $get(ent_expowner,isalive) ) local L_ATK ent_expowner
-	xdodamage L_ORG SPLINTER_RANGE SPLINTER_DMG 0 L_ATK ent_me none slash
+	// the splinters: real ones, tossed out from here by the thrower (monsters/lobber_mutant_crystal: only a monster tosses a projectile)
+	if ( $get(ent_expowner,isalive) ) callexternal ent_expowner ext_crystal_splinters L_ORG
+	else xdodamage L_ORG SPLINTER_RANGE SPLINTER_DMG 0 ent_me ent_me none slash //its thrower is dead: they cut everyone near, as they did
 	deleteme
 }

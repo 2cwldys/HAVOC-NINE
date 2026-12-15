@@ -80,9 +80,14 @@ Verdite or Aurite. The crystals are Apollo RP's items (ARP_H9Mining, docs\ARP_MI
                              it bursts only at its real one.
     Crystal Brute Mutant     The Brute Mutant, lightning, leap and gas, grown through with crystal.
     Crystal Crawler Mutant   The Crawler Mutant, its claws and tongue, grown through with crystal.
-    Crystal Lobber Mutant    The Lobber Mutant (below) grown through with crystal, in its alpha paint under the glow. It throws a chunk of its
-                             crystal (a mined crystal piece of its kind, big and tumbling: Apollo RP's models\h9\w_crystal.mdl) that explodes
-                             where it lands and bursts into splinters: everyone near is cut, so a squad that stands together all bleed.
+    Crystal Lobber Mutant    The Lobber Mutant (below) grown through with crystal, in its alpha paint under the glow, with a model of its own
+                             (models\msscript\monsters\lobber_mutant_crystal.mdl): crystals of its kind grow from its back, the tops of its
+                             shoulders and its arms, and what it picks up and holds over its head to throw is a cluster of the asteroid's
+                             crystals (the map's own, modelling\make-crystals.mjs), not a rock. Its skin is its crystal (0 Quartz, 1 Azurite,
+                             2 Verdite, 3 Aurite, 4 Pyrope, 5 Voidstone), so what it holds, grows and throws are one colour. It throws a chunk of
+                             its crystal (a mined crystal piece of its kind, big and tumbling: Apollo RP's models\h9\w_crystal.mdl) that
+                             explodes where it lands and throws out 8 splinters, real crystal shards of its kind flying outward, each hurting
+                             the one it strikes, teammates included: where you stand matters. They never strike the Lobber itself.
 
 THE LOBBER MUTANT (any map; on adv_space_asteroid two on the surface and one on level 2; its Crystal kind one on level 2 and two on level 3).
 A big hive brute that throws rock: from afar it picks up a lump and lobs it in an arc at you (it bursts where it lands, hurting everyone
@@ -91,8 +96,13 @@ Master Sword Classic's Troll Lobber (monsters\lobber_mutant.script; its rock ite
 painted again. The thrown things' numbers:
     Lobber Mutant            DMG_ROCK 20-30 at the middle of the burst, less out to the rock's PROJ_AOE_RANGE 160 (items\proj_lobber_rock)
     Crystal Lobber Mutant    DMG_CHUNK 22-28 (x 1.5, its blows half as hard again: 33-42) at the middle of the explosion, less out to the
-                             chunk's PROJ_AOE_RANGE 180, the splash radius; then splinters: SPLINTER_DMG 12 to each one within SPLINTER_RANGE
-                             240 of where it lands, near or far (items\proj_crystal_chunk). On adv_ maps the difficulty raises all of it.
+                             chunk's PROJ_AOE_RANGE 180, the splash radius (items\proj_crystal_chunk); then SPLINTERS 8 splinters
+                             (items\proj_crystal_splinter), evenly round from 20 units out and a few degrees upward at SPLINTER_SPEED 550:
+                             they come down a few hundred units away. Each does DMG_SPLINTER 7-9 (x 1.5: 10-13) to the one it strikes and no
+                             one else; one standing near the burst is struck by one, now and then two, about what the old splinter cut was
+                             (12 to everyone within 240), one further off seldom. The chunk asks the Lobber to toss them (only a monster
+                             tosses a projectile, msscript\src\monsters\projectile.cpp): if the Lobber has died while it flew, the chunk
+                             cuts everyone within SPLINTER_RANGE 240 for SPLINTER_DMG 12 instead. On adv_ maps the difficulty raises all of it.
 
 THREE MORE BOSSES (adv_space_asteroid's mine, one to a level; any adventure map's info_ms_boss can name them)
     Cyclopus               A one-eyed giant with a blade. Phase 1: a smash at whoever is in front of it and a sweep all round it, each after its guard
@@ -582,7 +592,7 @@ Crystal Brute Mutant    H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DOT_BREATH 2   DM
                         DMG_LSHIELD 1
 Crystal Crawler Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_LICK 6-10   DMG_CLAW1 9-16   DMG_CLAW2 9-16
 Lobber Mutant           DMG_ROCK 20-30   DMG_PUNCH 9-13   DMG_HAMMER 14-18
-Crystal Lobber Mutant   DMG_CHUNK 22-28   H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_PUNCH 9-13   DMG_HAMMER 14-18
+Crystal Lobber Mutant   DMG_CHUNK 22-28   DMG_SPLINTER 7-9   H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_PUNCH 9-13   DMG_HAMMER 14-18
 Excavator               SWEEP_FREQ 4.5   SWEEP_DMG_LOW/HIGH 5-8   STOMP_FREQ 6   STOMP_DMG 30   ROCKET_FREQ 10   ROCKET_DMG 34
                         CHARGE_FREQ 14   CHARGE_DMG 28   DRONE_FREQ 22
 Cyclopus                SMASH_FREQ 3.5   SMASH_DMG 32   SWEEP_FREQ 6   SWEEP_DMG 22   LEAP_FREQ 11   LEAP_DMG 30   SUMMON_FREQ 25

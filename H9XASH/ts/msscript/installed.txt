@@ -36,6 +36,7 @@ models/msscript/monsters/spider_mech.mdl
 models/msscript/monsters/tube_mutant.mdl
 models/msscript/monsters/winkler-models-NOTICE.txt
 models/msscript/monsters/lobber_mutant.mdl
+models/msscript/monsters/lobber_mutant_crystal.mdl
 models/msscript/p_baton.mdl
 models/msscript/p_combatknife.mdl
 models/msscript/p_machete.mdl

@@ -1,0 +1,60 @@
+// HAVOC 9: a SPLINTER of the Crystal Lobber's chunk (items/proj_crystal_chunk). As the chunk bursts, its thrower tosses these out from
+// where it landed, evenly round (monsters/lobber_mutant_crystal: ext_crystal_splinters, its SPLINTERS and DMG_SPLINTER). Each is a projectile
+// of its own (msscript/src/monsters/projectile.cpp, on Classic's arrow base as the chunk is): a small shard of the thrower's crystal
+// (models/h9/w_crystal.mdl, ARP_H9Mining's mined piece at its own size; its skin the kind, as the chunk's), glowing in its colour and
+// tumbling, that flies out a little upward, falls, and hurts the one it strikes, whoever that is, teammates included, for the damage it was
+// tossed with, and no one else (no burst of its own). It never strikes its thrower (projectile.cpp passes by the one that tossed it).
+// One that strikes nothing lies where it fell for a moment.
+{
+	const MODEL_WORLD		h9/w_crystal.mdl //ARP_H9Mining's crystal piece (Apollo RP's itemmodels.ini), as the chunk is
+	const ARROW_BODY_OFS	0
+	const MODEL_BODY_OFS	0
+	const PROJ_ANIM_IDLE	idle
+	const SPLINTER_SCALE	1.0 //the piece as it is, about 14 across: a handful of shards
+	const SPLINTER_SPIN		$vec($randf(-900,900),$randf(-1080,1080),$randf(-900,900)) //degrees a second: it tumbles
+	const PROJ_DAMAGE		8 //the toss gives its own (lobber_mutant_crystal's DMG_SPLINTER)
+	const PROJ_DAMAGE_TYPE	slash
+	const PROJ_AOE_RANGE	0 //the one it strikes, no one else
+	const PROJ_AOE_FALLOFF	0
+	const PROJ_STICK_DURATION	0
+	const PROJ_COLLIDEHITBOX 0
+	const PROJ_MOTIONBLUR 0
+	const ARROW_SOLIDIFY_ON_WALL	0
+	const ARROW_BREAK_CHANCE	100%
+	const ARROW_EXPIRE_DELAY	1.5 //lies where it fell this long (the arrow base's)
+	const SPLINTER_GLOW_AMT 5
+
+	precache MODEL_WORLD
+}
+
+#include items/proj_arrow_base
+
+{ arrow_spawn
+	name a|Crystal Splinter
+	desc A sharp shard of the asteroid's crystal
+	weight 0.1
+	size 1
+	value 0
+	gravity 0.6
+	groupable 25
+	setvard SPLINTER_COLOR (225,235,255)
+}
+
+{ game_tossprojectile
+	// its thrower's crystal and colour (mutant_variant_crystal's H9V_CRYSTAL and H9V_COLOR), as the chunk reads them
+	local L_KIND $get(ent_expowner,scriptvar,'H9V_CRYSTAL')
+	local L_SKIN 0
+	if ( L_KIND equals crystal_azurite ) local L_SKIN 1
+	if ( L_KIND equals crystal_verdite ) local L_SKIN 2
+	if ( L_KIND equals crystal_aurite ) local L_SKIN 3
+	if ( L_KIND equals crystal_pyrope ) local L_SKIN 4
+	if ( L_KIND equals crystal_voidstone ) local L_SKIN 5
+	local L_COLOR $get(ent_expowner,scriptvar,'H9V_COLOR')
+	if ( $len(L_COLOR) > 4 ) setvard SPLINTER_COLOR L_COLOR
+	setprop ent_me skin L_SKIN
+	setprop ent_me scale SPLINTER_SCALE
+	setprop ent_me avelocity SPLINTER_SPIN
+	setprop ent_me renderfx 19 //kRenderFxGlowShell
+	setprop ent_me rendercolor SPLINTER_COLOR
+	setprop ent_me renderamt SPLINTER_GLOW_AMT
+}

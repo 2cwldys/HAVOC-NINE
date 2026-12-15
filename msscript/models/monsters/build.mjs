@@ -46,6 +46,8 @@ const jobs = {
   tube_mutant: { body: 0, shots: [["idle", "idle", 10], ["walk", "walk", 9], ["attack", "shoot", 10], ["death", "diesimple", 17]] },
   huge_mutant: { body: 0, shots: [["idle", "idle1", 8], ["walk", "walk", 20], ["attack", "attack1", 14], ["death", "dieheadshot", 26]] },
   lobber_mutant: { body: 1, shots: [["idle", "idle0", 10], ["run", "run", 12], ["throw", "throw_rock", 30], ["death", "die_fall", 40]] },
+  // the Crystal Lobber: the Lobber's alpha paint, a cluster of the asteroid's crystals in its hand and growing from it; skins 0 to 5 the kinds
+  lobber_mutant_crystal: { body: 1, skin: 1, shots: [["idle", "idle0", 10], ["run", "run", 12], ["throw", "throw_rock", 20], ["death", "die_fall", 40]] },
   boss_tubequeen: { body: 0, shots: [["idle", "idle1", 10], ["attack", "clawattack", 20], ["spell", "spell_loop", 10], ["death", "death", 135]] },
 };
 for (const [name, job] of Object.entries(jobs)) {
@@ -69,7 +71,7 @@ for (const [name, job] of Object.entries(jobs)) {
     const seq = seqs.findIndex((s) => s.name === seqName);
     if (seq < 0) throw new Error(`${name}: no sequence ${seqName}`);
     const f = Math.min(frame, seqs[seq].frames - 1);
-    tiles.push(smak.render(clean, { view: "orbit", body: job.body, seq, frame: f, yaw: 35, pitch: 8, width: 380, height: 380, zoom: 1.15 }));
+    tiles.push(smak.render(clean, { view: "orbit", body: job.body, skin: job.skin ?? 0, seq, frame: f, yaw: 35, pitch: 8, width: 380, height: 380, zoom: 1.15 }));
   }
   writePng(join(PREV, name + ".png"), smak.tile(tiles, 4, job.shots.map(([l, s, f]) => `${l} (${s} ${f})`)));
 }
