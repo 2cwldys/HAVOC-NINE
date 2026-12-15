@@ -1418,9 +1418,21 @@ new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_
 	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx",
 	"ARP_H9PiecePay.amxx"}
 
+// H9: an adventure map with its own configs\arp\maps\<map>\guards.ini (adv_space_safeasteroid, the MSR's mining base) keeps ARP_H9Guards as well:
+// its posts and the patrols of its towns (docs\ARP_GUARDS.txt). Every other adventure map pauses it as before.
+bool:H9_AdventureGuards()
+{
+	new MapName[64],Dir[128],Path[200]
+	get_mapname(MapName,sizeof MapName - 1)
+	get_configsdir(Dir,sizeof Dir - 1)
+	formatex(Path,sizeof Path - 1,"%s/arp/maps/%s/guards.ini",Dir,MapName)
+	
+	return file_exists(Path) != 0
+}
+
 H9_AdventureStart()
 {
-	new Own[64],File[64],Temp[2],Kept,Paused
+	new Own[64],File[64],Temp[2],Kept,Paused,bool:Guards = H9_AdventureGuards()
 	get_plugin(-1,Own,sizeof Own - 1,Temp,1,Temp,1,Temp,1,Temp,1)
 	
 	for(new Plugin = get_pluginsnum() - 1,bool:Keep;Plugin >= 0;Plugin--)
@@ -1433,6 +1445,8 @@ H9_AdventureStart()
 		for(new Count;Count < sizeof g_H9AdventurePlugins;Count++)
 			if(equali(File,g_H9AdventurePlugins[Count]))
 				Keep = true
+		if(Guards && equali(File,"ARP_H9Guards.amxx"))
+			Keep = true
 		
 		if(Keep)
 			Kept++
@@ -1443,7 +1457,7 @@ H9_AdventureStart()
 		}
 	}
 	
-	log_amx("[ARP] an adventure map: the characters' wallets, items and ships are here (%d ARP plugins and the core; %d of the roleplay's are paused).",Kept,Paused)
+	log_amx("[ARP] an adventure map: the characters' wallets, items and ships are here (%d ARP plugins and the core; %d of the roleplay's are paused)%s.",Kept,Paused,Guards ? "; its guards.ini keeps ARP_H9Guards" : "")
 }
 
 // H9: off a roleplay map, every loaded ARP plugin (ARP_*.amxx) is paused, this core last.

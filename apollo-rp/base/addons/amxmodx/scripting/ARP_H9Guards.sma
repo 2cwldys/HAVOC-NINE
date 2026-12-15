@@ -47,7 +47,9 @@
 // Whoever hurts a member of a side is that side's foe for arp_h9_factionai_help seconds (ARP_H9Wanted tells: H9Guards_MemberHurt), so the
 // soldiers help their faction's people. PATROLS (arp_h9_patrols): that many free soldiers for each town, of the side that holds it, walk its
 // streets; every arp_h9_patrols_every seconds those that fell are made up (msscript_soldiers_alive), at a citizen's roam spot of the town
-// (configs\tsrp_roamspots_<map>.cfg) that no player is near.
+// (configs\tsrp_roamspots_<map>.cfg) that no player is near. A spot's town is the one whose zone box holds it (ARP_SiegeDoors); where none does
+// (an adventure map, on which ARP_SiegeDoors is paused: adv_space_safeasteroid) it is the spot's district less its last _<number>, when that
+// is a town of siege.ini ("hangar_2" is the town hangar).
 // PATROLS BY TOWN (arp_h9_patrols_towns 1): each town has its own arp_h9_patrols, of the side that holds it, counted by town
 // (msscript_patrols_alive); they walk the roam spots of that town only (msscript_patrol, given the box of the town's spots), never the
 // rest of the map. When a town changes hands its patrol walks off and goes once nobody sees it (msscript_patrol_end), and the new
@@ -809,6 +811,35 @@ public H9Guards_MemberHurt(id,by)
 	return 1
 }
 
+// the town a district of the roam spots names: its name less the last _<number>, when that is a town of siege.ini; 0: none
+town_of_district(const district[],key[],len)
+{
+	key[0] = 0
+	new cut = -1
+	for(new i;district[i];i++)
+		if(district[i] == '_')
+			cut = i
+	if(cut < 1 || !district[cut + 1] || !runs("ARP_Siege.amxx"))
+		return 0
+	for(new i = cut + 1;district[i];i++)
+		if(!isdigit(district[i]))
+			return 0
+
+	new name[16],town[16],towns = ARP_H9_TownCount()
+	copy(name,min(cut,15),district)
+	for(new t;t < towns;t++)
+	{
+		ARP_H9_TownKey(t,town,15)
+		if(equali(town,name))
+		{
+			copy(key,len,town)
+			return 1
+		}
+	}
+
+	return 0
+}
+
 // the citizens' roam spots of the map (tsrp_roambots' file) and the town each is in
 spots_load()
 {
@@ -821,7 +852,7 @@ spots_load()
 	if(!file)
 		return
 
-	new line[128],word[16],x[16],y[16],z[16]
+	new line[128],word[16],district[32],x[16],y[16],z[16]
 	while(!feof(file) && g_Spots < GU_SPOTS)
 	{
 		line[0] = 0
@@ -829,12 +860,12 @@ spots_load()
 		trim(line)
 		if(!equal(line,"roamspot ",9))
 			continue
-		parse(line,word,15,word,15,x,15,y,15,z,15)
+		parse(line,word,15,district,31,x,15,y,15,z,15)
 		new i = g_Spots
 		g_SpotAt[i][0] = str_to_float(x)
 		g_SpotAt[i][1] = str_to_float(y)
 		g_SpotAt[i][2] = str_to_float(z)
-		if(town_at_point(g_SpotAt[i],g_SpotTown[i],15))
+		if(town_at_point(g_SpotAt[i],g_SpotTown[i],15) || town_of_district(district,g_SpotTown[i],15))
 			g_Spots++
 	}
 	fclose(file)
