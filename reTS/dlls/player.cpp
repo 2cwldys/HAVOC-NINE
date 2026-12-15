@@ -1829,7 +1829,8 @@ void CBasePlayer::Jump()
 	// CTSStunt::GoWheel — a double-tap (its own m_flWheelNextTime window) that launches a front/side/back
 	// flip landing prone (backward = on feet). If it takes, the normal jump is skipped. GoWheel had no
 	// caller here, so the double-jump did nothing.
-	if (FBitSet(m_afButtonPressed, IN_JUMP) && m_TSStunt.GoWheel())
+	// H9 carry weight (ARP_H9Carry, the physics key h9ns): too heavily loaded for the flip; the plain jump below goes on
+	if (FBitSet(m_afButtonPressed, IN_JUMP) && !H9NoStunts(edict()) && m_TSStunt.GoWheel())
 		return;
 
 	// jump velocity is sqrt( height * gravity * 2)

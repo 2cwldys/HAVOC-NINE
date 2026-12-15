@@ -41,6 +41,12 @@ class CBasePlayer;
 #define TSSTUNT_DIVE_HEIGHT (TSSTUNT_DIVE_HIGH | TSSTUNT_DIVE_LOW | TSSTUNT_DIVE_MED)
 #define TSSTUNT_ACTIVE_MASK 0x130c30 // any dive/slide/wheel/walljump/climb running
 
+// H9 carry weight: the physics key "h9ns" is 1 while Apollo RP's ARP_H9Carry finds the player too heavily loaded for stunts. No stunt starts then
+// (the wheel flip of a double tap of jump, the dives, the wall jumps, dives and climbs); a jump, a kick and bullet time standing still stay.
+#define H9_NOSTUNT_KEY "h9ns"
+struct edict_s;
+bool H9NoStunts(struct edict_s* ent);
+
 class CTSStunt
 {
 	// The original writes stunt state (esp. m_flRollTime = stunt+0x4) directly from the melee/katana

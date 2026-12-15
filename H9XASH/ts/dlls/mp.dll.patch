@@ -28,8 +28,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-13 22:34 is both, cmake --build reTS\build-win32 --config Release (change 66)
                 the build of 2026-12-14 21:17 is both, cmake -G "Visual Studio 17 2022" -A Win32, VS 2022 Build Tools (MSVC 14.44) (change 67)
                 the build of 2026-12-15 is both, cmake --build reTS\build-win32 --config Release --target hl client (change 68)
-Size          : 1267712 bytes
-SHA256        : DB23BC3251DCA6F00DB3898D5D56B99CB626D5A9A5CE940260BC7802207981F7
+                the build of 2026-12-15 05:04 is target hl alone, cmake --build reTS\build-win32 --config Release --target hl (change 69)
+Size          : 1268224 bytes
+SHA256        : 916ECCBDE210F73650BF22DD3AC1DFA57AFA75C17DB86ED6D283A84847C789F2
 client.dll    : 2682368 bytes (its own client.dll.patch)
 SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1150,3 +1151,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    game yet; the Linux mp.so is not built here.
 
     mp.dll MD5 : cd68d4660f2804e5185d112cbe7d259a
+
+69. No stunt for a player too heavily loaded: the physics key h9ns (2026-12-15; docs\ARP_CARRY.txt)
+   dlls/ts_stunt.h, .cpp: H9NoStunts(ent) reads the player's physics key h9ns, which Apollo RP's ARP_H9Carry sets to 1 while his
+   load is at arp_h9_carry_stunts percent of what he can carry or more (and to 0 below it). CTSStunt::HandleStunt then starts no
+   stunt (no dive, wall jump, wall climb or roll); +alt1 standing still on the ground (slower than 80) is still bullet time.
+   dlls/player.cpp: CBasePlayer::Jump starts no wheel flip (the double tap of jump, GoWheel) for him; the jump itself stays. A
+   server without ARP_H9Carry never sets the key, and nothing changes. Built with no warning. Not seen in a game yet; the Linux
+   mp.so is not built here.
+
+    mp.dll MD5 : e7c2d7420b86629c19d04bd1c87a7e24
