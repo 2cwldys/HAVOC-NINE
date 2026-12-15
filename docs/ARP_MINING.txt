@@ -124,7 +124,7 @@ ADDICTION (arp_h9_spice_addiction, 1 in arp.cfg, 0 in the plugin):
               character: a table of its own, arp_h9_spice (authid, addiction, craving), under the key ARP keeps his rows under, read when he has loaded and
               written whenever ARP saves him, as thirst is (docs\APOLLO_RP.txt, THE NEEDS); a central character's is in its central data instead (the key
               "addiction", "<addiction> <craving>"), so it goes with him from server to server.
-  The panel   once there is any addiction, the Needs panel (the second HUD, top right) has a row "Spice" with its bar (0 to 100, green, yellow, red from 75),
+  The panel   once he is addicted (arp_h9_spice_addict_min), the Needs panel (the second HUD, top right) has a row "Spice Addiction" with its bar (0 to 100, green, yellow, red from 75),
               and under it in red "Craving Spice" from three quarters of the way to withdrawal, or "Spice withdrawal" while it lasts. The text HUD has the same
               lines. Nothing shows for a character with none.
   Craving     from arp_h9_spice_addict_min (20, two doses) he is addicted. Each second he is alive, in the game, not spectating, not on Spice and not away adds a

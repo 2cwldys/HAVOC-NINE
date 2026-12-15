@@ -1552,14 +1552,14 @@ public H9Spice_Cure(id,pay)
 	return 1
 }
 
-// The second HUD: a row "Spice" with the addiction in the Needs panel, once there is any; under it "Spice withdrawal", or "Craving Spice" from three quarters of the way
+// The second HUD: a row "Spice Addiction" with the addiction in the Needs panel, once he is addicted (arp_h9_spice_addict_min); under it "Spice withdrawal", or "Craving Spice" from three quarters of the way
 public EventHudRender(Name[],Data[],Len)
 {
 	new id = Data[0]
-	if(Data[1] != HUD_SEC || !addict_on() || !is_user_alive(id) || !ARP_PlayerReady(id) || g_AddKnown[id] == 1 || g_Addict[id] <= 0)
+	if(Data[1] != HUD_SEC || !addict_on() || !is_user_alive(id) || !ARP_PlayerReady(id) || g_AddKnown[id] == 1 || !addicted(id))
 		return
 
-	ARP_AddNeedItem(id,"Spice",g_Addict[id])
+	ARP_AddNeedItem(id,"Spice Addiction",g_Addict[id])
 	if(g_Withdraw[id])
 		ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_STATUS,"Spice withdrawal")
 	else if(addicted(id) && g_Crave[id] * 4 >= crave_limit(id) * 3)

@@ -3734,7 +3734,7 @@
    arp_h9_spice_roar  (cvar, default 90)
        How loud (percent, 0 to 100) the rage roar is that everybody near hears when a player takes a dose: one of the withdrawal growls, deeper. 0: none.
    arp_h9_spice_addiction  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; its sounds need a map change)
-       1: Spice is addictive. Each dose adds arp_h9_spice_addict_dose to the character's addiction (0 to 100, kept with the character, the row "Spice" of the
+       1: Spice is addictive. Each dose adds arp_h9_spice_addict_dose to the character's addiction (0 to 100, kept with the character, the row "Spice Addiction" of the
        Needs panel); from arp_h9_spice_addict_min a craving builds while he plays, and past its threshold comes withdrawal. 0: no addiction, no withdrawal, no
        cure.
    arp_h9_spice_addict_dose, arp_h9_spice_addict_min  (cvars, default 10, 20; configs\arp\arp.cfg)
