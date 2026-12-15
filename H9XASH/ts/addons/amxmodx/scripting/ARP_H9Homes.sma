@@ -143,8 +143,8 @@ public plugin_init()
 	p_Raid = register_cvar("arp_h9_homes_raid","0")
 	// 1: a break-in only while the property's owner is on the server. 0: at any time
 	p_RaidOnline = register_cvar("arp_h9_homes_raid_online","1")
-	// 1: the owner and the key holders on the server are told when somebody without a key opens it
-	p_RaidAlarm = register_cvar("arp_h9_homes_raid_alarm","1")
+	// 1: the owner and the key holders on the server are told when somebody without a key opens it. 0 (the default): nobody is told
+	p_RaidAlarm = register_cvar("arp_h9_homes_raid_alarm","0")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
 	st_order()
