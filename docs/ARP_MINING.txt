@@ -1,7 +1,7 @@
 ARP MINING -- the mining laser, its cells, the crystals it breaks, and Spice
 ==========================================================================
 
-STATUS: BUILT (the laser 2026-12-14, the crystals and Spice 2026-12-15), NOT SEEN IN A GAME YET. The crystals stand on the asteroid (adv_space_asteroid).
+STATUS: BUILT (the laser 2026-12-14, the crystals and Spice 2026-12-15, Spice's rage haze and its addiction 2026-12-15), NOT SEEN IN A GAME YET. The crystals stand on the asteroid (adv_space_asteroid).
 docs\ARP_H9_ADDITIONS.txt lists everything else H9 added to Apollo RP.
 
   1. The Mining Laser            4. Mining a crystal           7. Settings and commands
@@ -107,10 +107,50 @@ It is always contraband, and a drug. Using it takes one dose for arp_h9_spice_ti
   * the health and the most health are arp_h9_spice_health percent higher (5: 100 becomes 105);
   * the damage he takes is arp_h9_spice_resist percent lower (5);
   * the damage he deals to players is arp_h9_spice_damage percent higher (2);
-  * the screen pulses with a gold haze for the first seconds and a heartbeat sounds, as with ARP's other drugs.
+  * a heartbeat sounds, and a RED RAGE HAZE comes over the screen: it builds in over three and a half seconds, holds while the dose lasts with a slow throb,
+    and fades out over four seconds when it ends, as the sandstorm's haze comes and goes. Its strength is arp_h9_spice_haze (70, an alpha of at most 160).
+    It is drawn by the game (client.dll item 149: reTS cl_dll\h9_rage.cpp, the message H9Rage, which the server sends to a game whose userinfo says
+    _h9rage 1); each player can turn it down or off with cl_h9_rage (1; 0 off). A game without item 149 gets a ScreenFade in the same red instead: it fades
+    in and stays (sent again every 10 seconds, in case another fade took its place) and fades out at the end, with no throb.
 A dose taken while one lasts starts the time again and adds nothing more. When it ends the most health is what it was and the health no more than that, never
-below 1; the screen dims once and the chat says "The Spice wears off." Death or leaving ends it. There is no addiction yet and no big screen effect: another
-plugin can add them (8).
+below 1; the haze fades and the chat says "The Spice wears off." Death or leaving ends it, and death takes the haze away at once.
+
+ADDICTION (arp_h9_spice_addiction, 1 in arp.cfg, 0 in the plugin):
+  Addiction   each dose adds arp_h9_spice_addict_dose (10) to the character's addiction, 0 to 100. Nothing but a cure takes it down. It is kept with the
+              character: a table of its own, arp_h9_spice (authid, addiction, craving), under the key ARP keeps his rows under, read when he has loaded and
+              written whenever ARP saves him, as thirst is (docs\APOLLO_RP.txt, THE NEEDS); a central character's is in its central data instead (the key
+              "addiction", "<addiction> <craving>"), so it goes with him from server to server.
+  The panel   once there is any addiction, the Needs panel (the second HUD, top right) has a row "Spice" with its bar (0 to 100, green, yellow, red from 75),
+              and under it in red "Craving Spice" from three quarters of the way to withdrawal, or "Spice withdrawal" while it lasts. The text HUD has the same
+              lines. Nothing shows for a character with none.
+  Craving     from arp_h9_spice_addict_min (20, two doses) he is addicted. Each second he is alive, in the game, not spectating, not on Spice and not away adds a
+              second to his craving; a dose sets it back to 0. Away is no key, no turn of the view, no menu chosen and no chat line for arp_h9_spice_afk seconds
+              (120): the server looks at his keys and his view each second. So a player who stands AFK or sits at the character screen does not crave.
+              The threshold is arp_h9_spice_crave_time (1800 seconds, half an hour of play) at addiction 100, and as much longer as the addiction is lower:
+              at 50 an hour, at 20 two and a half hours. The chat says "You crave Spice" at three quarters of it. Craving builds on the adventure's maps too.
+  Withdrawal  past the threshold, until a dose or a cure (a death does not end it):
+              * his most health is arp_h9_spice_withdraw_health percent lower (10: 100 becomes 90), and his health no more than that; after a death the new
+                body is cut again;
+              * his hunger grows at arp_h9_spice_withdraw_hunger percent of its rate (150: half as fast again), where hunger grows (the roleplay maps, with
+                arp_hunger_enabled 1). ARP_HungerMod is not changed: this plugin adds the extra point of hunger itself, every 180 seconds on the average;
+              * a fit every arp_h9_spice_fit_min to _max seconds (45 to 120): the screen flickers red for a second and a quarter (H9Rage's FIT, or a red flash
+                with an older game) and jolts (ScreenShake);
+              * a growl every arp_h9_spice_growl_min to _max seconds (30 to 90), from the player himself (his voice channel, at arp_h9_spice_growl_volume
+                percent, 80, a little higher or lower each time), heard by the players near him as any player's sound is: a gritty growl through the teeth,
+                a snarl that rises and breaks, or short grunting snarls (sound\h9\spice\withdraw1.wav to withdraw3.wav, made by
+                modelling\make-withdrawal-sounds.py from a pulse train and noise shaped by the formants of a throat; no recording of anybody's voice). They
+                are loaded only while arp_h9_spice_addiction is 1 when the map loads.
+              A dose ends it at once and gives the health back (and its own 5 percent on top); the chat says "The Spice quiets the withdrawal, for now."
+  The cure    takes the addiction, the craving and the withdrawal away:
+              * a doctor NPC (an npcs.ini block of type "doctor", such as the Romagna Clinic Medical Officer, and the Cloning Officer of h9_tsrp_hive): the row
+                "Cure addiction - $25000" (arp_h9_spice_cure_price) in his menu, or in his first menu (Buy, Sell, Heal Me) when he also buys things, shown only to
+                a player who has an addiction. It is paid from the wallet;
+              * the adventure's field doctor (msscript; docs\IMPLANTS.txt): the same price, from the wallet;
+              * the item Clarity Serum: using it cures, and one is used up. Without an addiction it says so and is kept.
+  The serum   CLARITY SERUM is made at a Medical Bench (configs\arp\crafting_medical.ini; docs\ARP_CRAFTING.txt): Abyss Ichor, a Voidstone Crystal, two
+              Verdite Crystals, two Antiseptic and a First Aid Kit; skill 6, 75 percent, $500, 30 seconds. A failed try loses all of it. ABYSS ICHOR comes
+              only from the asteroid's great beasts: each of its three bosses (Cyclopus, the Insane Cancer and the Tube Queen) carries one now and then
+              (docs\MSSCRIPT_MONSTERS.txt). Nobody sells or buys either. A cell holds 5 serums and 10 ichor (inventory.ini).
 
 7. SETTINGS AND COMMANDS
 ------------------------
@@ -123,6 +163,18 @@ In configs\arp\arp.cfg:
    arp_h9_spice_health      5             percent more health and most health
    arp_h9_spice_resist      5             percent less damage taken
    arp_h9_spice_damage      2             percent more damage dealt to players
+   arp_h9_spice_haze        70            the alpha of the red rage haze (at most 160); withdrawal's flicker is half as strong again
+   arp_h9_spice_addiction   1 (plugin 0)  Spice is addictive. Its sounds are loaded when a map loads
+   arp_h9_spice_addict_dose 10            addiction a dose adds (0 to 100)
+   arp_h9_spice_addict_min  20            the addiction from which a craving builds
+   arp_h9_spice_crave_time  1800          seconds of play without a dose before withdrawal, at addiction 100; longer at less (50: twice)
+   arp_h9_spice_afk         120           seconds without a key or a turn of the view after which a player is away, and no craving builds
+   arp_h9_spice_withdraw_health  10       withdrawal: percent less most health
+   arp_h9_spice_withdraw_hunger  150      withdrawal: hunger grows at this percent of its rate
+   arp_h9_spice_fit_min, _fit_max  45, 120     withdrawal: seconds between two fits (flicker and jolt), at random
+   arp_h9_spice_growl_min, _growl_max  30, 90  withdrawal: seconds between two growls, at random
+   arp_h9_spice_growl_volume  80          how loud a growl is, percent
+   arp_h9_spice_cure_price  25000         what a doctor takes to cure the addiction
 configs\arp\crystals.ini, a [section] for each kind (quartz azurite verdite aurite pyrope voidstone spice), every line optional:
    price       what using the item says the Black Markets pay
    toughness   seconds of steady beam it takes
@@ -138,6 +190,10 @@ Commands (an admin of letter c, or the server's console):
    arp_h9_mining_add <kind>    puts a crystal where you look until the map changes (quartz ... voidstone, spice). Only a kind the map's crystals.ini has, as
                                only then is its model loaded
    arp_h9_mining_reload        (the server's console) reads crystals.ini again; the places need a map change
+   arp_h9_spice_addict <player> [addiction] [craving]   says a player's addiction, craving and its threshold, withdrawal, whether he is playing or
+                               away and where it is kept; with numbers, sets them (craving in seconds: past the threshold, withdrawal begins at the next second)
+   arp_h9_spice_cure <entindex> [ask]   (the server's console, for msscript's field doctor) the cure, paid from the wallet; ask: his addiction. The answer is
+                               arp_h9_spice_cure_got: 1 cured, 0 nothing to cure, -1 he cannot pay, -2 no addiction here, -3 no such player
 
 8. FOR OTHER PLUGINS
 --------------------
@@ -146,13 +202,19 @@ include\ApolloRP_H9Mining.inc:
    Float:h9_spice_until(id)              the same, and 0.0 when ARP_H9Mining is not loaded (library arp_h9mining)
    forward ARP_H9_SpiceOn(id, renewed)   a dose began; renewed 1 when it was taken again while one lasted
    forward ARP_H9_SpiceOff(id, dead)     a dose ended; dead 1 when it ended by death or leaving
+   ARP_H9SpiceAddiction(id)              the character's addiction, 0 to 100; -1 when arp_h9_spice_addiction is 0
+By callfunc into ARP_H9Mining.amxx: H9Spice_Addiction(id) (the same), H9Spice_Cure(id, pay) (a doctor's cure, from the wallet when pay is 1: 1 cured, 0
+nothing to cure, -1 he cannot pay, -2 no addiction here; ARP_NPCs' doctors use it), and for ARP_H9Central H9Central_AddictLoad(id, text),
+H9Central_AddictGet(id, text[], len) and H9Central_AddictDrop(id).
 Without the include: callfunc_begin("H9Spice_Left", "ARP_H9Mining.amxx"), push the player, and callfunc_end() is the whole seconds left (0: not on it).
-In ARP_H9Mining.sma, spice_on(id) and spice_off(id) are the start and the end of a dose, with the screen's haze in them: an addiction or a stronger screen
-belongs there. ARP_H9Wanted asks H9Mine_Contraband(item) and H9Mine_Fine(item) by callfunc, so the law plugin names no crystal and no Spice.
+In ARP_H9Mining.sma, spice_on(id) and spice_off(id) are the start and the end of a dose, with the screen's haze in them (rage()); the addiction is in the
+same file, under "the addiction". ARP_H9Wanted asks H9Mine_Contraband(item) and H9Mine_Fine(item) by callfunc, so the law plugin names no crystal and no Spice.
 
 9. FILES, AND WHAT TO LOOK AT IN A GAME
 ---------------------------------------
    ARP_H9Mining.sma, include\ApolloRP_H9Mining.inc                  the plugin
+   reTS\cl_dll\h9_rage.cpp, h9_rage_calc.h (tests\rage_test.cpp)   the red rage haze (client.dll item 149)
+   sound\h9\spice\withdraw1.wav to 3, modelling\make-withdrawal-sounds.py   withdrawal's growls
    configs\arp\crystals.ini; configs\arp\maps\<map>\crystals.ini   the kinds; the places
    models\h9\crystal.mdl         skins 0 Quartz to 5 Voidstone; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 broken, 4 stump
    models\h9\w_crystal.mdl       the pieces in a pack, the same skins (itemmodels.ini gives each item its pack model and skin, its third column)
@@ -161,4 +223,10 @@ belongs there. ARP_H9Wanted asks H9Mine_Contraband(item) and H9Mine_Fine(item) b
    has the inventory pictures.
 In a game: on adv_space_asteroid, a Mining Laser on a Quartz Crystal (about 4 seconds): the glow, the cracks, the bar, the pack. Let go half way and come back
 within 15 seconds. Another gun on it: the message. Two players on a Voidstone. The pack's look. Sell at a Black Market and watch the price fall. A search with
-Pyrope and Spice: the fine for each. A dose of Spice: the health, the haze, the end.
+Pyrope and Spice: the fine for each. A dose of Spice: the health, the haze building in over a few seconds and its throb, then its fade at the end (arp_h9_spice_time 20 makes it quick); an older
+game's red ScreenFade; cl_h9_rage 0 and 0.5; cl_h9_rage_test 10 and fit with no server. The addiction: arp_h9_spice_addict <you> 100 1400 shows the Spice row and
+"Craving Spice" in the Needs panel; arp_h9_spice_addict <you> 100 1800 starts withdrawal at the next second: the most health, the fits, the growls (a second
+player near you hears them, one far away does not), the hunger on a roleplay map. Stand still for two minutes: the craving stops (arp_h9_spice_addict <you>
+says "away"). Die and come back: still in withdrawal, the health cut again. A dose: the withdrawal ends, the health comes back. Leave and join: the addiction is
+still there; a central character on a second server too. A doctor: the row only while addicted, the cure, too little money. A Clarity Serum, with and without an
+addiction. The serum at a Medical Bench.

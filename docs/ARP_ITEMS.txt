@@ -85,6 +85,8 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   Market Stall. They are not in the tables below. Using a crystal only says what it is and what the Black Markets pay for one; using Spice takes a dose (ARP_MINING.txt,
   section 6). Every Black Market buys them (the buy lines of the npcs.ini of h9_tsrp_hive, h9_tsrp_newbyzantium, ts_metropolis_b6, iburgcity_b3v5 and iburgcity_b3v6):
   Quartz 150, Azurite 400, Verdite 900, Aurite 2000, Pyrope 4500, Voidstone 12000, Spice 20000, moved by arp_h9_market and lowered with every one sold. Nobody sells them.
+  After Spice come two more of ARP_H9Mining's: Clarity Serum (using it cures an addiction to Spice; made at a Medical Bench) and Abyss Ichor (a material of the serum,
+  which the asteroid's bosses carry now and then); nobody sells or buys them (ARP_MINING.txt, section 6). A cell holds 5 serums and 10 ichor.
   A cell holds 50 of a crystal and 20 of Spice (inventory.ini). Pyrope and Voidstone Crystals (contraband 1 in configs\arp\crystals.ini) and Spice are contraband: the
   police take them, and a search fines each unit, the whole stack counted ($750 a crystal, arp_h9_spice_fine $1000 a Spice; docs\ARP_WANTED.txt, section 4).
   ARP_H9Craft's gun bench has two materials more (Focusing Lens, Flawless Lens, docs\ARP_CRAFTING.txt), so the Market Stall and the mining items come two later.

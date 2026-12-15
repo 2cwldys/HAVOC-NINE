@@ -405,8 +405,13 @@
    Mining       arp_h9_mining 1 (plugin 0): the crystals (Quartz to Voidstone) and Spice (ARP_H9Mining): items the Black Markets buy, and crystals where a map's
                 configs\arp\maps\<map>\crystals.ini puts them, which only the Mining Laser breaks. arp_h9_mining_keep 15 (seconds the work waits after the beam lets go),
                 arp_h9_mining_light 1; Spice: arp_h9_spice_fine 1000 (a search's fine for each unit), arp_h9_spice_time 120, arp_h9_spice_health 5, arp_h9_spice_resist 5,
-                arp_h9_spice_damage 2 (percent). Admins (letter c): arp_h9_mining_list, arp_h9_mining_regrow, arp_h9_mining_add <kind>; the server's console:
-                arp_h9_mining_reload. The kinds: configs\arp\crystals.ini. docs\ARP_MINING.txt.
+                arp_h9_spice_damage 2 (percent), arp_h9_spice_haze 70 (the red rage haze's alpha). Admins (letter c): arp_h9_mining_list, arp_h9_mining_regrow,
+                arp_h9_mining_add <kind>, arp_h9_spice_addict <player> [addiction] [craving]; the server's console: arp_h9_mining_reload, arp_h9_spice_cure <entindex> [ask]
+                (msscript's field doctor). The kinds: configs\arp\crystals.ini. docs\ARP_MINING.txt.
+   Spice        arp_h9_spice_addiction 1 (plugin 0): Spice is addictive: arp_h9_spice_addict_dose 10, arp_h9_spice_addict_min 20, arp_h9_spice_crave_time 1800,
+   addiction    arp_h9_spice_afk 120; withdrawal: arp_h9_spice_withdraw_health 10, arp_h9_spice_withdraw_hunger 150, arp_h9_spice_fit_min 45, arp_h9_spice_fit_max 120,
+                arp_h9_spice_growl_min 30, arp_h9_spice_growl_max 90, arp_h9_spice_growl_volume 80; arp_h9_spice_cure_price 25000 (a doctor's cure), arp_h9_spice_cure_got (the
+                answer of arp_h9_spice_cure). docs\ARP_MINING.txt, 6.
    Lockpick     arp_h9_elockpick 1 (The Electronic Lockpick (ARP_H9Lockpick), sold by black markets. 1: an item that forces open any door one looks at: a bar fills while
                 it drills, moving away or being hurt stops it and he keeps it, a full bar opens the door and uses it up; a change needs a map change); arp_h9_elockpick_price
                 100000 (its price at every salesman who sells it); arp_h9_elockpick_time 10 (the seconds of drilling); arp_h9_elockpick_stars 4 (the stars the holder of the

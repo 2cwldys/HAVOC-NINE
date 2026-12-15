@@ -34,6 +34,8 @@ Installing them takes a doctor. Nothing can be installed or removed out in the f
 
     The Cloning Officer     The Medical Division's officer on h9_tsrp_hive, outside Alexandria's Midgar Lab. Use him and choose
                             Implants. A visit costs 5000 credits, paid once when his window opens, however many implants you change.
+                            Like every doctor NPC he also cures an addiction to Spice: the row "Cure addiction - $25000" at the end of
+                            his menu, shown only to an addicted player (arp_h9_spice_cure_price; docs\ARP_MINING.txt, 6).
     Field doctors           A doctor found on some adventure maps (on adv_mars, in the armoury off the west ring). Look at him and
                             press use. He opens the same window, so you can change your build in the middle of a strike.
 
