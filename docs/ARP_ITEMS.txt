@@ -76,11 +76,11 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   to 162. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by name (the table
   arp_items holds "<character key>|<item name>"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item.
 
-  THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so ARP_H9Craft and ARP_H9Mining register them from their own
-  plugin_precache (the function late_items()), which AMX Mod X runs after ARP_Core's precache has run the forward for every plugin, and before any plugin's init: they
-  take the numbers after every item of the forward, in plugin order: ARP_H9Craft 163 to 168 (Smelter, Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium
-  Ingot); ARP_H9Mining 169 to 175 (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore, Coal). ARP_H9Craft does so for a bench whose [benches] line ends
-  in ", late" and the [items] of its crafting_<word>.ini.
+  THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so ARP_H9Craft and ARP_H9Mining register them from the forward
+  ARP_RegisterLateItems (the function late_items()), which ARP_Core runs in its precache right after ARP_RegisterItems has run in every plugin, and before ARP_Init, where
+  ARP_NPCs reads what the salesmen of npcs.ini trade in: they take the numbers after every item of ARP_RegisterItems, in plugin order: ARP_H9Craft 163 to 168 (Smelter,
+  Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot); ARP_H9Mining 169 to 175 (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore,
+  Coal). ARP_H9Craft does so for a bench whose [benches] line ends in ", late" and the [items] of its crafting_<word>.ini.
 
   arp_h9_restraints (configs\arp\arp.cfg, 1 as shipped) decides whether Tape (40), Rope (41) and Cuffs (44) exist; ARP_Items and ARP_JailMod read it from arp.cfg when the
   items are registered, so a change needs a map change. With 0 there are 172 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the

@@ -27,9 +27,10 @@
 //
 // ITEM NUMBERS. The benches' items and the [items] are registered in the forward ARP_RegisterItems, which ARP_Core runs for every plugin in the order of plugins.ini, and
 // ARP_H9Stalls, ARP_H9Mining and ARP_H9Carry register theirs after this plugin. A kind added later would renumber all of theirs, so a [benches] line may end in ", late":
-// that bench's item and the [items] of its own file (crafting_<word>.ini) are registered in the LATE STEP, late_items(), from this plugin's plugin_precache, which AMX Mod X
-// runs after ARP_Core's precache has run the forward for every plugin: they come after every other item, and no number moves (the Smelter and its metals; ARP_H9Mining
-// registers the ores the same way, after them). Items are kept by name, so this is for the numbers of docs\ARP_ITEMS.txt and arp_createitems.
+// that bench's item and the [items] of its own file (crafting_<word>.ini) are registered in the LATE STEP, late_items(), from the forward ARP_RegisterLateItems, which
+// ARP_Core runs right after ARP_RegisterItems has run in every plugin: they come after every other item, and no number moves (the Smelter and its metals; ARP_H9Mining
+// registers the ores the same way, after them). It is still before ARP_Init, so ARP_NPCs' salesmen find them. Items are kept by name, so this is for the numbers of
+// docs\ARP_ITEMS.txt and arp_createitems.
 //
 // BENCHES stand where an admin or a player put them, and stay. Where they are kept: the table arp_h9_benches of ARP's database, or on a central server HAVOC 9's
 // (h9web arpbenches.js), the same on every such server. ARP_H9Central asks for them and calls H9Craft_BenchBegin, H9Craft_BenchAdd, H9Craft_BenchEnd and H9Craft_Answer.
@@ -293,7 +294,6 @@ public plugin_precache()
 		return
 
 	kinds_read()
-	late_items()
 	for(new k;k < g_Kinds;k++)
 	{
 		g_KHas[k] = bool:file_exists(g_KModel[k],true)
@@ -397,11 +397,18 @@ public ARP_RegisterItems()
 	items_read(false)
 }
 
-// THE LATE STEP (plugin_precache): the late benches and their files' [items], after every item of the forward, so that no item's number moves. See ITEM NUMBERS at the top
+// THE LATE STEP (ARP_Core's forward ARP_RegisterLateItems, from its precache, before this plugin's): the late benches and their files' [items], after every item of
+// ARP_RegisterItems, so that no item's number moves. See ITEM NUMBERS at the top
+public ARP_RegisterLateItems()
+	late_items()
+
 late_items()
 {
 	if(!h9_cfg_num("arp_h9_craft",0))
 		return
+
+	get_mapname(g_Map,charsmax(g_Map))
+	kinds_read()
 
 	for(new k;k < g_Kinds;k++)
 		if(g_KLate[k])

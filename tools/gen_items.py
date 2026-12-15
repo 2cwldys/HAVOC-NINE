@@ -27,7 +27,8 @@ Read only: it reads the sources, it runs no game and writes only the file you na
 The item numbers are the ARP core's item ids: the order ARP_RegisterItem is called in, from 1. The core calls the forward ARP_RegisterItems in its precache and
 AMX Mod X runs a forward in the order the plugins are loaded, so the number is the plugin order (plugins.ini) and, inside a plugin, the order of its calls.
 Then THE LATE STEP: a plugin with a function late_items() (ARP_H9Craft: the benches of [benches] marked ", late" and their files' [items]; ARP_H9Mining: the ores)
-calls it from its own plugin_precache, which AMX Mod X runs after the core's, so those items take the numbers after every item of the forward, again in plugin order.
+calls it from the forward ARP_RegisterLateItems, which the core runs right after ARP_RegisterItems, so those items take the numbers after every item of the forward,
+again in plugin order.
 ARP_Items and ARP_JailMod register Tape, Rope and Cuffs only while arp_h9_restraints is 1 (read from arp.cfg), so the catalogue has two numberings: R1 (the shipped
 setting) and R0.
 """
@@ -629,11 +630,11 @@ def collect_items(S, order):
     for p in order:
         if re.search(r"public\s+ARP_RegisterItems", S.plugin_all(p)):
             items.extend(parse_registrations(S, p, [it["name"] for it in items]))
-    # the late step: late_items() of each plugin, from its plugin_precache, after the forward has run for all of them
+    # the late step: late_items() of each plugin, from the forward ARP_RegisterLateItems, after ARP_RegisterItems has run for all of them
     for p in order:
         late = parse_registrations(S, p, [it["name"] for it in items], late=True)
-        if late and not re.search(r"public\s+plugin_precache\s*\(\s*\)\s*\{[^}]*?\blate_items\s*\(\s*\)", S.plugin_all(p), re.S):
-            raise GenError("%s has a late_items() that its plugin_precache does not call" % p)
+        if late and not re.search(r"public\s+ARP_RegisterLateItems\s*\(\s*\)\s*\{?\s*late_items\s*\(\s*\)", S.plugin_all(p)):
+            raise GenError("%s has a late_items() that its ARP_RegisterLateItems does not call" % p)
         for it in late:
             it["late"] = True
         items.extend(late)
@@ -1883,9 +1884,9 @@ def render_doc(cat):
     late = [it for it in items if it.get("late")]
     if late:
         lp = [p for p in cat["register_order"] if any(it["plugin"] == p for it in late)]
-        L += para("THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so %s register them from their own plugin_precache (the function "
-                  "late_items()), which AMX Mod X runs after ARP_Core's precache has run the forward for every plugin, and before any plugin's init: they take the numbers after every item of the "
-                  "forward, in plugin order: %s. ARP_H9Craft does so for a bench whose [benches] line ends in \", late\" and the [items] of its crafting_<word>.ini."
+        L += para("THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so %s register them from the forward ARP_RegisterLateItems (the function "
+                  "late_items()), which ARP_Core runs in its precache right after ARP_RegisterItems has run in every plugin, and before ARP_Init, where ARP_NPCs reads what the salesmen of "
+                  "npcs.ini trade in: they take the numbers after every item of ARP_RegisterItems, in plugin order: %s. ARP_H9Craft does so for a bench whose [benches] line ends in \", late\" and the [items] of its crafting_<word>.ini."
                   % (" and ".join(lp), "; ".join("%s %s (%s)" % (p, span(runs([it["no"] for it in late if it["plugin"] == p])), ", ".join(it["name"] for it in late if it["plugin"] == p)) for p in lp)))
         add("")
     gone = [it for it in items if it["no_r0"] is None]

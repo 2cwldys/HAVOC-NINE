@@ -23,11 +23,11 @@
 //
 // ITEM NUMBERS. The crystals, Spice, Clarity Serum and Abyss Ichor are registered in the forward ARP_RegisterItems, which ARP_Core runs for every plugin in the order of
 // plugins.ini; ARP_H9Carry comes after this plugin and registers the backpacks there. The ores came later, so that no item's number moves they are registered in the
-// LATE STEP, late_items(), from this plugin's plugin_precache: AMX Mod X runs it after ARP_Core's plugin_precache has run that forward for every plugin (the backpacks
-// included), and before any plugin_init (ARP_H9Ships' ship deeds, in ARP_Init, still come after them). ARP_H9Craft does the same for the Smelter and its metals, and its
-// plugin_precache runs before this one's. A character's items are kept by name, so nothing a player has depends on the number; but a number typed into
-// arp_createitems or noted down (docs\ARP_ITEMS.txt) should stay what it was. Nothing between ARP_Core's precache and this one asks for an ore by name: ARP_NPCs reads its
-// shops, ARP_H9Craft its recipes and ARP_Core its itemmodels.ini by name later or at the time of use.
+// LATE STEP, late_items(), from the forward ARP_RegisterLateItems, which ARP_Core runs right after that forward has run in every plugin (the backpacks included), and
+// before ARP_Init (ARP_H9Ships' ship deeds come after them). ARP_H9Craft does the same for the Smelter and its metals, and comes before this plugin in plugins.ini.
+// A character's items are kept by name, so nothing a player has depends on the number; but a number typed into arp_createitems or noted down (docs\ARP_ITEMS.txt)
+// should stay what it was. ARP_Init comes after the late step, so ARP_NPCs finds the ores for the salesmen of npcs.ini (the Mineral Trader buys them); ARP_H9Craft
+// reads its recipes and ARP_Core its itemmodels.ini by name later or at the time of use.
 //
 // THE CRYSTALS THAT ARE MINED stand where configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes it): a line
 // "crystal <kind> <x> <y> <z> [yaw]", "ore <kind> <x> <y> <z> [yaw]" or "spice <x> <y> <z> [yaw]", the point of the floor it stands on. Each is an info_target with
@@ -226,8 +226,6 @@ public plugin_precache()
 	if(!h9_cfg_num("arp_h9_mining",0))
 		return
 
-	late_items()
-
 	// the models only where the map has places for them
 	new bool:crystal,bool:spice,bool:ore
 	places_scan(crystal,spice,ore)
@@ -395,7 +393,11 @@ public ARP_RegisterItems()
 	ARP_RegisterItem("Abyss Ichor","_Ichor","Black ichor from the veins of the asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it.",0)
 }
 
-// THE LATE STEP (plugin_precache): the ores, after every item of the forward (the backpacks of ARP_H9Carry too), so that no item's number moves. See ITEM NUMBERS at the top
+// THE LATE STEP (ARP_Core's forward ARP_RegisterLateItems, from its precache): the ores, after every item of ARP_RegisterItems (the backpacks of ARP_H9Carry too), so
+// that no item's number moves. See ITEM NUMBERS at the top
+public ARP_RegisterLateItems()
+	late_items()
+
 late_items()
 {
 	if(!h9_cfg_num("arp_h9_mining",0))

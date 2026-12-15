@@ -1314,6 +1314,13 @@ public plugin_precache()
 	if(!Forward || !ExecuteForward(Forward,Return))
 		UTIL_ARP_ThrowError(0,0,"Could not execute ^"ARP_RegisterItems^" forward.",0)
 	DestroyForward(Forward)
+
+	// H9: the late items (ARP_H9Craft's Smelter and metals, ARP_H9Mining's ores) after all of those, and before SqlInit runs ARP_Init,
+	// where ARP_NPCs reads what the salesmen trade in
+	Forward = CreateMultiForward("ARP_RegisterLateItems",ET_IGNORE)
+	if(!Forward || !ExecuteForward(Forward,Return))
+		UTIL_ARP_ThrowError(0,0,"Could not execute ^"ARP_RegisterLateItems^" forward.",0)
+	DestroyForward(Forward)
 		
 	g_RegisterItem = 0
 	
