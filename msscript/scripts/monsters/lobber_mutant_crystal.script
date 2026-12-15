@@ -1,0 +1,22 @@
+// HAVOC 9: the CRYSTAL LOBBER MUTANT: the Lobber Mutant (lobber_mutant) grown through with the asteroid's crystal (monsters/mutant_variant_crystal:
+// tougher than the alpha, glowing in its crystal's colour, bursting into shards as it dies, its body often holding that crystal). It throws
+// a chunk of its crystal (items/proj_crystal_chunk: a mined crystal piece of its kind, tumbling) that explodes where it lands and bursts into
+// splinters that cut everyone near, so a squad that stands together all bleed. The chunk's numbers:
+//   DMG_CHUNK (here)                       the explosion at its middle, less out to the edge; its blows half as hard again on top (H9V_DMG_MULTI)
+//   PROJ_AOE_RANGE (proj_crystal_chunk)    the explosion's reach, the splash radius
+//   SPLINTER_RANGE, SPLINTER_DMG (there)   the splinters' reach and what each one within it takes
+// It wears its model's alpha paint (skin 3) under the crystal's glow. For adv_space_asteroid's mine.
+#scope server
+{
+	const H9V_NAME "a|Crystal Lobber Mutant"
+	const H9V_HP 1700
+	const H9V_EXP 560
+	const H9V_SKIN 3
+	const PROJ_SCRIPT proj_crystal_chunk //was the Lobber's rock
+	const DMG_CHUNK '$rand(22,28)' //x 1.5 (H9V_DMG_MULTI): 33 to 42 at the middle
+	const DMG_ROCK DMG_CHUNK //the throw's damage (lobber_mutant): the first one set wins
+	precachefile items/proj_crystal_chunk
+}
+
+#include monsters/lobber_mutant
+#include monsters/mutant_variant_crystal

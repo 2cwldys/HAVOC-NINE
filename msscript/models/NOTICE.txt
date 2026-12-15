@@ -31,6 +31,8 @@ Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/b
         huge_mutant               zombie_huge (made heavier as the mutant is)
         boss_tubequeen            tubequeen (her neck raised and lengthened and her head made bigger, by the
                                   bones' rest values; no variants)
+        lobber_mutant             troll (MSRevive/assets 81269112; the rock in its hand painted as dark stone, the
+                                  troll's second, stone skin cleared)
 
   robot_grunt
       Our own robot (meshes and paint), built on The Specialists' player skeleton and with animations made from

@@ -27,6 +27,7 @@ const listed = world.slice(world.indexOf("#define MSHOST_MONSTERS"), world.index
 const monsters = [...new Set([...listed.matchAll(/monsters\/\w+/g)].map((m) => m[0]))];
 // the Crystal kinds, which only a map places (adv_space_asteroid: its info_ms_spawn entities), before the bosses
 monsters.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal", "monsters/crawler_mutant_crystal");
+monsters.push("monsters/lobber_mutant", "monsters/lobber_mutant_crystal"); // the rock thrower and its Crystal kind
 monsters.push("monsters/boss_mech", "monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // an info_ms_boss names them
 const kinds = new Map([...readFileSync(join(ROOT, "src/plugin/lurkers.cpp"), "latin1")
   .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));

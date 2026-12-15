@@ -195,6 +195,8 @@ BUILDING BLOCKS that are there already. The file is where to see one at work.
                                          also dot_fire, dot_acid, dot_poison_blind              crawler_mutant, burner_mutant
     throw something                      tossprojectile TARGET SPEED DAMAGE 0 proj_fire_ball $vec(0,48,62)
                                          also proj_spore, proj_glob                             stealth_mutant, shambler_mutant
+    throw it in an arc, bursting         tossprojectile (aimed over the target) ... proj_lobber_rock (PROJ_AOE_RANGE)     lobber_mutant
+    a thrown thing that tumbles          setprop ent_me avelocity $vec(...) in its game_tossprojectile   items/proj_crystal_chunk
     a ball that follows the player       createnpc monsters/summon/acid_ball_guided ...         ravager_mutant_acid
     a cloud that stays                   createnpc monsters/summon/npc_poison_cloud2 ...        revenant_mutant
     push or throw a player               addvelocity PARAM2 $relvel(-400,-100,50)               crawler_mutant

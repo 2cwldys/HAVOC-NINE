@@ -42,6 +42,7 @@ const SURFACE = [
   [-2600, 1700, "ant_mutant"], [-2500, 1800, "ant_mutant"], [-2400, 1650, "hunter_mutant", 1, 1], [2200, 4300, "skeleton_mutant", 1, 1], [-2300, 4300, "beak_mutant"],
   [3600, -100, "hunter_mutant", 1, 1], [-3700, 500, "skeleton_mutant", 1, 1], [0, 2500, "ant_mutant"], [120, 2560, "ant_mutant"], [1200, -100, "beak_mutant"],
   [-1800, 5600, "hunter_mutant", 1, 1], [1500, 5800, "skeleton_mutant", 1, 1],
+  [3000, 2600, "lobber_mutant", 1, 1], [-3200, 2800, "lobber_mutant", 1, 1], // they throw rock across the open ground
 ];
 const MINE = {
   l1: [
@@ -59,6 +60,7 @@ const MINE = {
     [1200, -540, "huge_mutant_acid", 1, 1], [200, -1660, "skeleton_mutant_crystal", 2], [-300, -1660, "crawler_mutant_crystal", 2],
     [-600, -540, "brute_mutant_crystal", 1], [700, -1660, "soldier_ant_mutant_acid", 2],
     [1250, 10, "huge_mutant", 1, 1], [-450, 0, "crawler_mutant_crystal", 2], [560, -2230, "skeleton_mutant_alpha", 1, 1], [620, -2150, "soldier_ant_mutant_acid", 2],
+    [2400, -300, "lobber_mutant", 1, 1], [-1000, -1100, "lobber_mutant_crystal", 1],
   ],
   l3: [
     [768, 1650, "ant_mutant_alpha", 3], [860, 1560, "skeleton_mutant_crystal", 1],
@@ -67,6 +69,7 @@ const MINE = {
     [2350, 2250, "brute_mutant_crystal", 1], [2250, 2350, "beak_mutant_alpha", 2, 1],
     [2950, 3500, "ravager_mutant_acid", 1, 1], [2850, 3600, "skeleton_mutant_crystal", 2],
     [60, 2450, "huge_mutant_alpha", 1, 1], [-2000, 4600, "skeleton_mutant_alpha", 2, 1], [2000, 4600, "soldier_ant_mutant_alpha", 2, 1],
+    [-2650, 3250, "lobber_mutant_crystal", 1], [2700, 3250, "lobber_mutant_crystal", 1],
   ],
 };
 
@@ -120,7 +123,7 @@ export function strikeEntities(b) {
   for (const id of ["l1", "l2", "l3"]) {
     const L = levels[id];
     MINE[id].forEach(([x, y, kind, count, strong], i) => {
-      const big = /brute|huge|ravager/.test(kind), at = caveSpot(L, x, y, big ? { wall: 120, head: 190 } : {});
+      const big = /brute|huge|ravager|lobber/.test(kind), at = caveSpot(L, x, y, big ? { wall: 120, head: 190 } : {});
       if (!at) { console.log(`  strike: no spot for ${kind} near ${x} ${y} on ${id}`); return; }
       const crystal = /_crystal$/.test(kind);
       ent(S.pointEntity("info_ms_spawn", [at[0], at[1], at[2] + 16], {

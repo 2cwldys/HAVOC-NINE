@@ -23,11 +23,13 @@ under it a mine of three levels, each with a boss's arena and a lift back up. pl
 
 THE FIGHTS (strike.mjs; msscript's strike entities, docs/MSSCRIPT.txt 7; the monsters in docs/MSSCRIPT_MONSTERS.txt). For a
   squad of 3-4; the adventure's difficulty scales the counts and health on top.
-  - Surface: 22 placed monsters (Skeleton, Ant, Beak and Hunter Mutants) on open ground clear of the boulders.
+  - Surface: 24 placed monsters (Skeleton, Ant, Beak and Hunter Mutants, and two Lobber Mutants that throw rock across the open
+    ground) on open ground clear of the boulders.
   - Level 1: toxic and acid kinds, 29 in 17 groups; boss Cyclopus, 11,000 health.
-  - Level 2: acid and alpha kinds, Brute and Huge Mutants, 21 in 14 groups; boss Insane Cancer, 9,000 health.
-  - Level 3: alpha kinds, Ravagers and the Crystal Skeleton, Brute and Crawler Mutants, 21 in 13 groups; the final boss
-    Tube Queen, 14,000 health, and the end chest. The Crystal kinds are on levels 2 and 3 as well.
+  - Level 2: acid and alpha kinds, Brute and Huge Mutants, a Lobber and a Crystal Lobber, 23 in 16 groups; boss Insane Cancer,
+    9,000 health.
+  - Level 3: alpha kinds, Ravagers and the Crystal Skeleton, Brute, Crawler and Lobber Mutants, 23 in 15 groups; the final
+    boss Tube Queen, 14,000 health, and the end chest. The Crystal kinds are on levels 2 and 3.
   The groups (info_ms_spawn) come out of sight as a player comes within 1000. The boss's health is the map's (the scripts
   are unchanged; they scale it by the players). Each level's way in has a pressurised room (an airlock) with a checkpoint.
   An arena's gates close while its boss fights; the way on (a1_out, a2_out, a3_out) and the lift's buttons stay shut
@@ -58,7 +60,7 @@ THE ROCK: heights on a grid (kit.mjs, field), in steps of 32 so that facets shar
   Great crystals have no hull of their own for a body: a plain clip box stands in their foot.
 
 CHECKS (2026-12-15, the fights): no leak; smak map-check --engine xash (with H9XASH/valve) PASS; smak map-reach --doors open:
-  all 117 entities a player goes to (every checkpoint, boss, chest, button, spawn group and placed monster) are reached on
+  all 123 entities a player goes to (every checkpoint, boss, chest, button, spawn group and placed monster) are reached on
   foot, and the Spice vault's door is on the walked floor. Its warnings are the same as the build before (12 small one-way
   hollows, the land beyond the rim, two narrow gaps among the crags).
 

@@ -1,8 +1,8 @@
 THE MONSTERS OF HAVOC 9 -- what they do and their numbers
 =========================================================
 
-Ninety-two monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
-with their toxic, acid and alpha kinds, three Crystal mutants and three more bosses for the asteroid's mine (adv_space_asteroid).
+Ninety-four monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
+with their toxic, acid and alpha kinds, the Lobber Mutant, four Crystal mutants and three more bosses for the asteroid (adv_space_asteroid).
 How to change one or add one is in docs\MSSCRIPT.txt, sections 4 and 5.
 
 PLACING ONE. Every monster below can be brought into the game by an admin:
@@ -80,6 +80,19 @@ Verdite or Aurite. The crystals are Apollo RP's items (ARP_H9Mining, docs\ARP_MI
                              it bursts only at its real one.
     Crystal Brute Mutant     The Brute Mutant, lightning, leap and gas, grown through with crystal.
     Crystal Crawler Mutant   The Crawler Mutant, its claws and tongue, grown through with crystal.
+    Crystal Lobber Mutant    The Lobber Mutant (below) grown through with crystal, in its alpha paint under the glow. It throws a chunk of its
+                             crystal (a mined crystal piece of its kind, big and tumbling: Apollo RP's models\h9\w_crystal.mdl) that explodes
+                             where it lands and bursts into splinters: everyone near is cut, so a squad that stands together all bleed.
+
+THE LOBBER MUTANT (any map; on adv_space_asteroid two on the surface and one on level 2; its Crystal kind one on level 2 and two on level 3).
+A big hive brute that throws rock: from afar it picks up a lump and lobs it in an arc at you (it bursts where it lands, hurting everyone
+near, and shakes the ground); up close it punches and hammers. After a few throws it runs off to a new spot. Needs a wide spot.
+Master Sword Classic's Troll Lobber (monsters\lobber_mutant.script; its rock items\proj_lobber_rock.script), on Classic's troll's model
+painted again. The thrown things' numbers:
+    Lobber Mutant            DMG_ROCK 20-30 at the middle of the burst, less out to the rock's PROJ_AOE_RANGE 160 (items\proj_lobber_rock)
+    Crystal Lobber Mutant    DMG_CHUNK 22-28 (x 1.5, its blows half as hard again: 33-42) at the middle of the explosion, less out to the
+                             chunk's PROJ_AOE_RANGE 180, the splash radius; then splinters: SPLINTER_DMG 12 to each one within SPLINTER_RANGE
+                             240 of where it lands, near or far (items\proj_crystal_chunk). On adv_ maps the difficulty raises all of it.
 
 THREE MORE BOSSES (adv_space_asteroid's mine, one to a level; any adventure map's info_ms_boss can name them)
     Cyclopus               A one-eyed giant with a blade. Phase 1: a smash at whoever is in front of it and a sweep all round it, each after its guard
@@ -253,6 +266,8 @@ Alpha Huge Mutant                      huge_mutant_alpha       2750     830   49
 Crystal Skeleton Mutant          skeleton_mutant_crystal       1250     430   2586   0 or 5-15   tough   demon    32    96
 Crystal Brute Mutant                brute_mutant_crystal       1900     640   3846           -   tough   demon    96    72
 Crystal Crawler Mutant            crawler_mutant_crystal        780     200   1206       10-20   tough   demon    32    48
+Lobber Mutant                              lobber_mutant    800-950     260   1566  0 or 15-35   tough   demon    48   125
+Crystal Lobber Mutant              lobber_mutant_crystal       1700     560   3366  0 or 15-35   tough   demon    48   125
 Excavator                                      boss_mech       9000     300  14448     150-250    boss  undead    72   200
 Cyclopus                                   boss_cyclopus       8000     280  13488     150-250    boss  undead    72   104
 Insane Cancer                          boss_insanecancer       6000     240  11568     120-200    boss   demon    64    86
@@ -350,6 +365,8 @@ Alpha Huge Mutant                 1   1.25      1      1     0.25  0.25       0 
 Crystal Skeleton Mutant           1      1    1.2    1.5     0.25  0.25    0.25     3
 Crystal Brute Mutant           0.75   0.75   0.94   1.12     0.19  0.19    0.19  1.12
 Crystal Crawler Mutant            1      1      1    1.5     0.25  0.25    0.25     1
+Lobber Mutant                   0.8    0.8    0.8   0.88        1   0.8     0.4     0
+Crystal Lobber Mutant           0.8    0.8    0.8    1.2      0.2   0.2     0.2     0
 Excavator                         1      1      1   1.25     0.75     1       0     1
 Cyclopus                          1      1      1      1     1.25  0.75     0.5     1
 Insane Cancer                   0.9      1      1      1      1.5  0.75       0     0
@@ -561,6 +578,8 @@ Crystal Skeleton Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   ATTACK_DAMAGE_LO
 Crystal Brute Mutant    H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   FREQ_SPECIAL 10-20
                         DMG_LSHIELD 1
 Crystal Crawler Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_LICK 6-10   DMG_CLAW1 9-16   DMG_CLAW2 9-16
+Lobber Mutant           DMG_ROCK 20-30   DMG_PUNCH 9-13   DMG_HAMMER 14-18
+Crystal Lobber Mutant   DMG_CHUNK 22-28   H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_PUNCH 9-13   DMG_HAMMER 14-18
 Excavator               SWEEP_FREQ 4.5   SWEEP_DMG_LOW/HIGH 5-8   STOMP_FREQ 6   STOMP_DMG 30   ROCKET_FREQ 10   ROCKET_DMG 34
                         CHARGE_FREQ 14   CHARGE_DMG 28   DRONE_FREQ 22
 Cyclopus                SMASH_FREQ 3.5   SMASH_DMG 32   SWEEP_FREQ 6   SWEEP_DMG 22   LEAP_FREQ 11   LEAP_DMG 30   SUMMON_FREQ 25

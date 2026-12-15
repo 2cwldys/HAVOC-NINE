@@ -1,0 +1,47 @@
+// HAVOC 9: the LOBBER MUTANT's rock (monsters/lobber_mutant). A projectile thrown by tossprojectile (msscript/src/monsters/projectile.cpp)
+// on Classic's arrow base, as the Excavator's rocket is: it falls in an arc (gravity 0.4) and bursts where it lands, on a player, the
+// ground or cover, hurting everyone within PROJ_AOE_RANGE (the damage the throw gives, less towards the edge), with a shake and grit.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts, items/proj_troll_rock.script by Thothie). Classic's numbers: "was X".
+{
+	const MODEL_WORLD		weapons/projectiles.mdl
+	const ARROW_BODY_OFS	5 //its boulder
+	const MODEL_BODY_OFS	5
+	const PROJ_ANIM_IDLE	idle_standard
+	const PROJ_DAMAGE		25 //the throw gives its own (lobber_mutant's DMG_ROCK); was 200-300
+	const PROJ_DAMAGE_TYPE	blunt //was siege
+	const PROJ_AOE_RANGE	160 //was 200
+	const PROJ_AOE_FALLOFF	0.6 //damage x (1 - distance / range) ^ this
+	const PROJ_STICK_DURATION	0
+	const PROJ_COLLIDEHITBOX 0
+	const PROJ_MOTIONBLUR 0
+	const ARROW_SOLIDIFY_ON_WALL	0
+	const ARROW_BREAK_CHANCE	100%
+	const SOUND_HITWALL1 debris/bustconcrete1.wav //was fire.wav
+	const SOUND_HITWALL2 debris/bustconcrete2.wav
+	const SHAKE_AMP 6
+	const SHAKE_RADIUS 400
+
+	precache MODEL_WORLD
+	precache rockgibs.mdl
+	precache SOUND_HITWALL1
+	precache SOUND_HITWALL2
+}
+
+#include items/proj_arrow_base
+
+{ arrow_spawn
+	name a|Boulder
+	desc A lump of the hive's rock
+	weight 0.1
+	size 1
+	value 0
+	gravity 0.4
+	groupable 25
+}
+
+{ projectile_landed
+	playrandomsound 2 10 SOUND_HITWALL1 SOUND_HITWALL2
+	effect screenshake $get(ent_me,origin) SHAKE_AMP 5 1 SHAKE_RADIUS
+	effect tempent gibs rockgibs.mdl $get(ent_me,origin) 1.0 $relvel(0,0,10) 20 10 1
+	deleteme
+}

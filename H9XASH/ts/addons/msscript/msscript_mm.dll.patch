@@ -17,7 +17,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2543104 bytes (the build of 2026-12-15, item 58)
+Size          : 2543104 bytes (the build of 2026-12-15, item 59)
 SHA256        : 78B2753330D456D7EC7843D9D5CF5690C482F1ABAA69E427B0F3D7724B912C4D
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
@@ -574,3 +574,13 @@ History
     crystal mutants' death (their shatter). Not seen in a game.
 
     msscript_mm.dll MD5 : a3d447bd75efe6c403abb26ff0f80d76
+
+59. A projectile that spins (2026-12-15; docs\MSSCRIPT_MONSTERS.txt)
+
+    monsters\projectile.cpp, Projectile_Move: a projectile whose script set it spinning (setprop ent_me avelocity) keeps the
+    engine's turn in flight; every other one faces its way as before. For the Crystal Lobber Mutant's crystal chunk
+    (items\proj_crystal_chunk), new with the Lobber Mutant (monsters\lobber_mutant*.script, Classic's Troll Lobber). Tests: lang 72
+    as Classic, elements 40, hitmath 242, shielding 29, persist 48, all passing; the harness threw the rock and the chunk (the
+    chunk's kind, colour and spin read back). Not seen in a game.
+
+    msscript_mm.dll MD5 : d3c0d7b5b6db9b16c785f632e9fd2196

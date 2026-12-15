@@ -38,6 +38,7 @@ for (const kind of ["ant", "soldier_ant", "beak", "chumtoad", "demonwing", "big_
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
 MONSTERS.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal", "monsters/crawler_mutant_crystal"); // the Crystal kinds (adv_space_asteroid's mine places them)
+MONSTERS.push("monsters/lobber_mutant", "monsters/lobber_mutant_crystal"); // the rock thrower (Classic's troll lobber) and its Crystal kind, whose chunk is ARP_H9Mining's models/h9/w_crystal.mdl (Apollo RP ships it)
 MONSTERS.push("h9/soldier"); // Apollo RP's soldiers, guards and hunters (src/plugin/guards.cpp)
 MONSTERS.push("h9/faction_soldier"); // and the faction soldiers with no post (guards.cpp, FACTION AI)
 MONSTERS.push("h9/doctor"); // the field doctors who install implants (src/plugin/doctor.cpp, info_ms_doctor)
