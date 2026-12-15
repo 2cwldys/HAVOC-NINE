@@ -83,7 +83,7 @@ new const g_EfShow[][] = {"HEALTH +%d","ARMOR +%d","HUNGER -%d","THIRST -%d","CR
 
 enum { BOOKS_WAIT, BOOKS_LOCAL, BOOKS_CENTRAL }
 enum { ASK_NONE, ASK_PUT, ASK_TAKE, ASK_TURN }
-enum { OWN_CRAFT, OWN_TURN, OWN_PACK, OWN_FIX }
+enum { OWN_CRAFT, OWN_TURN, OWN_PACK, OWN_FIX, OWN_BOSS }
 
 new const BN_CLASS[] = "arp_h9_bench"
 #define BN_MAGIC 0x43524654
@@ -2696,7 +2696,7 @@ public client_PreThink(id)
 	}
 	else if(g_Fixing[id])
 		fix_stop(g_Fixing[id] - 1,"The repair stopped^nNothing was paid")
-	else if(g_BHp[b] <= 0.0 || ((pev(id,pev_button) & IN_DUCK) && (owns(id,b) || hurt(b))))
+	else if(g_BHp[b] <= 0.0 || ((pev(id,pev_button) & IN_DUCK) && (owns(id,b) || hurt(b) || ship_boss(id,b))))
 		menu_owner(id,b)
 	else
 		begin(id,b)
@@ -2786,7 +2786,7 @@ hint(id,Float:now)
 	{
 		if(bad)
 			formatex(left,charsmax(left),": %d%% left",whole(b))
-		formatex(text,charsmax(text),"%s%s^nE: craft%s",g_KName[g_BK[b]],left,bad ? (owns(id,b) ? "   CTRL+E: repair it, turn it" : "   CTRL+E: repair it") : owns(id,b) ? "   CTRL+E: turn it or pack it up" : "")
+		formatex(text,charsmax(text),"%s%s^nE: craft%s",g_KName[g_BK[b]],left,bad ? (owns(id,b) ? "   CTRL+E: repair it, turn it" : "   CTRL+E: repair it") : owns(id,b) ? "   CTRL+E: turn it or pack it up" : ship_boss(id,b) ? "   CTRL+E: pack it up" : "")
 	}
 	if(g_BHp[b] < 33.0)
 		h9vgui_notice(id,"arpcraft.hint",H9V_NOTICE_BANNER,text,0.8,0.2,255,140,110,-1.0,0.62)
@@ -2971,6 +2971,44 @@ bool:ship_turned(b)
 	callfunc_push_int(g_BYaw[b])
 
 	return callfunc_end() == 1
+}
+
+// Somebody else's bench aboard, and he is the ship's owner or crew who may manage the crew (ARP_H9Ships): he may pack it up as well
+bool:ship_boss(id,b)
+{
+	if(!g_BShip[b] || owns(id,b) || !ships_begin("H9Ships_BenchBoss"))
+		return false
+	callfunc_push_int(id)
+	callfunc_push_int(g_BShip[b])
+
+	return callfunc_end() == 1
+}
+
+// "Pack it up (ship's owner)": the bench leaves the ship, and ARP_H9Ships gives its item, in the same step, to the bench's owner when he plays here and has room,
+// else puts it into the ship's hold, else gives it to him; it tells them both (docs\ARP_CRAFTING.txt, 1)
+boss_pack(id,b)
+{
+	if(!ship_boss(id,b) || g_Waiting[id])
+		return
+	// else packing it up would be a repair for nothing
+	if(hurt(b))
+	{
+		ARP_ClientPrint(id,"Repair it first: a damaged bench is not packed up.")
+		return
+	}
+	new done
+	if(ships_begin("H9Ships_BenchClear"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(g_BShip[b])
+		callfunc_push_int(g_BSlot[b])
+		callfunc_push_int(g_KItem[g_BK[b]])
+		done = callfunc_end()
+	}
+	if(done > 0)
+		bench_off(b)
+	else if(!done)
+		ARP_ClientPrint(id,"That cannot be done now. Try again in a moment.")
 }
 
 // ARP_H9Ships: the ship rests, and its bench stands here (health: tenths of a percent, -1 whole). Again for one that stands: it is put there. 1 when it stands
@@ -3298,6 +3336,9 @@ menu_owner(id,b)
 		menu_line(m,b,"Turn it",OWN_TURN)
 		menu_line(m,b,bad ? "Pack it up (repair it first)" : "Pack it up",OWN_PACK)
 	}
+	// somebody else's bench aboard: the ship's owner, and crew who may manage the crew, pack it up too (ARP_H9Ships says where its item goes)
+	else if(ship_boss(id,b))
+		menu_line(m,b,"Pack it up (ship's owner)",OWN_BOSS)
 	arpvgui_menu_display(id,m,"arpcraft.own",head,"MenuOwner")
 }
 
@@ -3322,6 +3363,11 @@ public MenuOwner(id,menu,item)
 	if(what == OWN_FIX)
 	{
 		fix_start(id,b)
+		return PLUGIN_HANDLED
+	}
+	if(what == OWN_BOSS)
+	{
+		boss_pack(id,b)
 		return PLUGIN_HANDLED
 	}
 	if(!owns(id,b))

@@ -113,7 +113,8 @@
 // its owner's character key and name. Written at every change, with a pilot's place at every ARP save of him and every arp_h9_mech_save seconds, and at the
 // map's end. A mech whose pilot leaves stands where he was. The file outlives restarts; a mech is gone only when it is packed or destroyed.
 //
-// For other plugins (callfunc, "ARP_H9Mech.amxx"): H9Mech_Piloting(id); the four sales above.
+// For other plugins (callfunc, "ARP_H9Mech.amxx"): H9Mech_Piloting(id); the four sales above; H9Mech_ShipGoes (ARP_H9Ships: a ship leaves, and a mech that stood
+// on its deck is set down on the pad).
 // The server's console: arp_h9_mech_list (the mechs of this map), arp_h9_mech_remove <number> (takes a mech out of the world and the file, no item back).
 
 #pragma dynamic 16384
@@ -1018,6 +1019,182 @@ public H9Mech_OwnerGone(const key[])
 		file_save()
 	}
 	return n
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- a ship that leaves (ARP_H9Ships)
+//
+// A mech belongs to no ship: it is kept by map and place. ARP_H9Ships calls H9Mech_ShipGoes as a ship leaves its bay or open space, whichever way (stashed,
+// recalled, impounded, cleared, stashed for room or for an owner who is away, scuttled, gone to another server), with the ship's bounds, its entity and its bay:
+// a mech that stands on its deck would be left where the deck was. It is set down on the bay's pad beside the ship, on the free spot nearest to it (as
+// h9_subbsp.cpp's MoveOff puts players off a ship), else beside a spawn point, with all it has (owner, health, ammunition, its bay, its side), and its owner is
+// told. A pilot is a player: no ship leaves with him aboard (h9_ship_launch), and a clear puts him onto the pad in his mech with everybody else.
+
+#define MX_PAD_SPOTS 400
+
+// a standing mech fits here, on a floor that is not the ship's (ship: its entity; what it placed has euser4 the ship). at: where it stands then
+bool:pad_ok(ent,ship,Float:at[3])
+{
+	new tr = create_tr2(),bool:ok,Float:part,Float:down[3],Float:normal[3]
+	engfunc(EngFunc_TraceHull,at,at,DONT_IGNORE_MONSTERS,HULL_HUMAN,ent,tr)
+	ok = !get_tr2(tr,TR_StartSolid) && !get_tr2(tr,TR_AllSolid)
+	if(ok)
+	{
+		down[0] = at[0]
+		down[1] = at[1]
+		down[2] = at[2] - 64.0
+		engfunc(EngFunc_TraceHull,at,down,IGNORE_MONSTERS,HULL_HUMAN,ent,tr)
+		get_tr2(tr,TR_flFraction,part)
+		get_tr2(tr,TR_vecPlaneNormal,normal)
+		new hit = get_tr2(tr,TR_pHit)
+		ok = part < 1.0 && normal[2] >= 0.7
+		if(ok && hit > 0 && pev_valid(hit))
+			ok = !(pev(hit,pev_flags) & FL_KILLME) && (ship <= 0 || (hit != ship && pev(hit,pev_euser4) != ship))
+		if(ok)
+		{
+			get_tr2(tr,TR_vecEndPos,at)
+			at[2] += 1.0
+		}
+	}
+	free_tr2(tr)
+
+	return ok
+}
+
+// where a mech that stood aboard goes: the free spot of the pad, outside the ship, nearest to it (1), else beside a spawn point (2); 0 nowhere
+ship_spot(r,const Float:lo[3],const Float:hi[3],ship,dock,Float:to[3])
+{
+	static Float:spot[MX_PAD_SPOTS][3],Float:dist[MX_PAD_SPOTS]
+	new ent = g_Ent[r],Float:from[3],Float:mid[3],Float:size[3],Float:half[2],n
+	pev(ent,pev_origin,from)
+	if(dock > 0 && pev_valid(dock))
+	{
+		pev(dock,pev_origin,mid)
+		pev(dock,pev_vuser1,size)
+	}
+	else
+	{
+		mid[0] = (lo[0] + hi[0]) * 0.5
+		mid[1] = (lo[1] + hi[1]) * 0.5
+		mid[2] = lo[2]
+	}
+	for(new k;k < 2;k++)
+		half[k] = size[0] > 0.0 && size[1] > 0.0 ? size[k] * 0.5 : (hi[k] - lo[k]) * 0.5 + 256.0
+
+	// the pad in steps of 48 units (wider on a pad too large for MX_PAD_SPOTS), and not within 40 units of the ship
+	new Float:step = 48.0
+	while(((half[0] * 2.0 - 48.0) / step + 1.0) * ((half[1] * 2.0 - 48.0) / step + 1.0) > float(MX_PAD_SPOTS))
+		step += 16.0
+	for(new Float:dx = 24.0 - half[0];dx <= half[0] - 24.0 && n < MX_PAD_SPOTS;dx += step)
+		for(new Float:dy = 24.0 - half[1];dy <= half[1] - 24.0 && n < MX_PAD_SPOTS;dy += step)
+		{
+			new Float:x = mid[0] + dx,Float:y = mid[1] + dy
+			if(x >= lo[0] - 40.0 && x <= hi[0] + 40.0 && y >= lo[1] - 40.0 && y <= hi[1] + 40.0)
+				continue
+			spot[n][0] = x
+			spot[n][1] = y
+			spot[n][2] = mid[2] + 37.0
+			dist[n] = (x - from[0]) * (x - from[0]) + (y - from[1]) * (y - from[1])
+			n++
+		}
+	for(new k;k < n;k++)
+	{
+		new best = -1
+		for(new j;j < n;j++)
+			if(dist[j] >= 0.0 && (best < 0 || dist[j] < dist[best]))
+				best = j
+		if(best < 0)
+			break
+		dist[best] = -1.0
+		to[0] = spot[best][0]
+		to[1] = spot[best][1]
+		to[2] = spot[best][2]
+		if(pad_ok(ent,ship,to))
+			return 1
+	}
+
+	new const cls[][] = {"info_player_deathmatch","info_player_start"}
+	new const Float:around[][2] = {{0.0,0.0},{40.0,0.0},{-40.0,0.0},{0.0,40.0},{0.0,-40.0},{40.0,40.0},{-40.0,-40.0},{40.0,-40.0},{-40.0,40.0}}
+	for(new c;c < sizeof cls;c++)
+	{
+		new e = -1
+		while((e = engfunc(EngFunc_FindEntityByString,e,"classname",cls[c])) > 0)
+		{
+			pev(e,pev_origin,mid)
+			for(new k;k < sizeof around;k++)
+			{
+				to[0] = mid[0] + around[k][0]
+				to[1] = mid[1] + around[k][1]
+				to[2] = mid[2]
+				if(pad_ok(ent,ship,to))
+					return 2
+			}
+		}
+	}
+
+	return 0
+}
+
+// ARP_H9Ships (callfunc): a ship leaves (its bounds lo and hi, ship its entity, dock the entity of its bay, 0 none). The mechs that stand on it are set down beside it.
+// Returns how many
+public H9Mech_ShipGoes(Float:lx,Float:ly,Float:lz,Float:hx,Float:hy,Float:hz,ship,dock,bay,const name[])
+{
+	if(!get_pcvar_num(p_On))
+		return 0
+
+	new Float:lo[3],Float:hi[3],Float:o[3],Float:to[3],moved,text[192]
+	lo[0] = lx
+	lo[1] = ly
+	lo[2] = lz
+	hi[0] = hx
+	hi[1] = hy
+	hi[2] = hz
+	for(new r;r < MX_MAX;r++)
+	{
+		new ent = g_Ent[r]
+		if(!g_Used[r] || g_Pilot[r] || !ent || !is_mech_ent(ent))
+			continue
+		pev(ent,pev_origin,o)
+		new on = pev(ent,pev_groundentity)
+		new bool:aboard = o[0] >= lo[0] && o[0] <= hi[0] && o[1] >= lo[1] && o[1] <= hi[1] && o[2] >= lo[2] && o[2] <= hi[2]
+		if(!aboard && ship > 0 && on > 0 && pev_valid(on))
+			aboard = on == ship || pev(on,pev_euser4) == ship
+		if(!aboard)
+			continue
+
+		new where = ship_spot(r,lo,hi,ship,dock,to)
+		if(!where)
+		{
+			log_amx("[ARP] mech %d stood aboard %s as it left Bay %d, and no place was found for it: it stays at %.0f %.0f %.0f",g_Num[r],name,bay,o[0],o[1],o[2])
+			formatex(text,charsmax(text),"%s has left, and your mech stood aboard: no place was found to set it down, so it stays where the deck was.",name)
+			owner_tell(r,text)
+			continue
+		}
+
+		set_pev(ent,pev_velocity,Float:{0.0,0.0,0.0})
+		set_pev(ent,pev_flags,pev(ent,pev_flags) & ~FL_ONGROUND)
+		set_pev(ent,pev_groundentity,0)
+		engfunc(EngFunc_SetOrigin,ent,to)
+		g_Org[r] = to
+		if(g_RepBy[r])
+			rep_stop(r,"The mech was moved^nNothing was paid")
+		// a silent pilot held out of it is not put back where it stood
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(g_Held[id] == r + 1)
+				g_HeldOk[id] = false
+		g_Dirty = true
+		moved++
+
+		log_amx("[ARP] mech %d stood aboard %s as it left Bay %d: set down %s at %.0f %.0f %.0f",g_Num[r],name,bay,where == 1 ? "on the pad" : "beside a spawn point",to[0],to[1],to[2])
+		if(where == 1)
+			formatex(text,charsmax(text),"%s has left Bay %d. Your mech stood aboard: it stands on the pad beside the bay now.",name,bay)
+		else
+			formatex(text,charsmax(text),"%s has left. Your mech stood aboard: it was set down beside a spawn point of this map.",name)
+		owner_tell(r,text)
+	}
+	if(moved)
+		file_save()
+
+	return moved
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the records

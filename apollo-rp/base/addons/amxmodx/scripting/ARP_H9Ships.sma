@@ -1234,6 +1234,46 @@ mech_aboard(const Float:lo[3],const Float:hi[3],&who)
 	return 0
 }
 
+new Float:g_MechSaid[MAX_PLAYERS + 1]             // when a mech's pilot who keeps a ship in its bay was last told so
+
+// h9_ship_launch for the ship in this bay (ent: its entity, name: what it is called). A ship goes only empty (h9_subbsp.cpp): a mech's pilot aboard keeps it,
+// as anybody aboard does ("blocked"), and is told what mech_aboard tells him before a trip. A mech that stands on its deck is no player and would be left where
+// the deck was: as the ship goes it is set down on the pad of its bay, else at a spawn point, with all it has (ARP_H9Mech, H9Mech_ShipGoes; docs\ARP_MECH.txt, 8c).
+launch_cmd(answer[],len,ent,bay,seconds,const name[])
+{
+	new Float:lo[3],Float:hi[3],bool:have = ent > 0 && pev_valid(ent)
+	if(have)
+	{
+		pev(ent,pev_absmin,lo)
+		pev(ent,pev_absmax,hi)
+	}
+	ship_cmd(answer,len,"h9_ship_launch %d %d",bay,seconds)
+	if(!have)
+		return
+	if(equal(answer,"blocked",7))
+	{
+		new who,Float:now = get_gametime()
+		if(mech_aboard(lo,hi,who) == 1 && who && now >= g_MechSaid[who])
+		{
+			g_MechSaid[who] = now + 30.0
+			say(who,"%s does not leave with a mech aboard. Climb out, pack your mech up and leave the ship.",name)
+		}
+		return
+	}
+	if(!equal(answer,"ok",2) || callfunc_begin("H9Mech_ShipGoes","ARP_H9Mech.amxx") != 1)
+		return
+	new b = bay_index(bay)
+	for(new k;k < 3;k++)
+		callfunc_push_float(lo[k])
+	for(new k;k < 3;k++)
+		callfunc_push_float(hi[k])
+	callfunc_push_int(ent)
+	callfunc_push_int(b >= 0 ? g_BEnt[b] : 0)
+	callfunc_push_int(bay)
+	callfunc_push_str(name,false)
+	callfunc_end()
+}
+
 bool:inside(id,const Float:lo[3],const Float:hi[3])
 {
 	new Float:a[3],Float:b[3]
@@ -2060,7 +2100,7 @@ bool:launch(i,const who[],const what[],seconds,answer[],len)
 	new bool:here = sh[S_ENT] && pev_valid(sh[S_ENT])
 	if(here)
 	{
-		ship_cmd(answer,len,"h9_ship_launch %d %d",sh[S_BAY],g_Space ? 0 : seconds)
+		launch_cmd(answer,len,sh[S_ENT],sh[S_BAY],g_Space ? 0 : seconds,sh[S_NAME])
 		if(!equal(answer,"ok",2) && !equal(answer,"noship"))
 			return false
 		if(!g_Space && seconds > 0 && equal(answer,"ok",2))
@@ -4108,7 +4148,7 @@ do_scuttle(id,const typed[])
 		new b = bay_index(sh[S_BAY])
 		if(b >= 0)
 			pev(g_BEnt[b],pev_origin,at)
-		ship_cmd(answer,charsmax(answer),"h9_ship_launch %d 0",sh[S_BAY])
+		launch_cmd(answer,charsmax(answer),sh[S_ENT],sh[S_BAY],0,sh[S_NAME])
 		if(!equal(answer,"ok",2))
 		{
 			say(id,equal(answer,"blocked",7) ? "Somebody is aboard. A ship is only scuttled empty." : "%s cannot be scuttled right now.",sh[S_NAME])
@@ -5829,7 +5869,7 @@ ship_off(i)
 	if(sh[S_ENT] && pev_valid(sh[S_ENT]))
 	{
 		ship_cmd(answer,charsmax(answer),"h9_ship_clear %d",sh[S_BAY])
-		ship_cmd(answer,charsmax(answer),"h9_ship_launch %d 0",sh[S_BAY])
+		launch_cmd(answer,charsmax(answer),sh[S_ENT],sh[S_BAY],0,sh[S_NAME])
 	}
 	ship_cargo_drop(i)
 	guns_in(sh[S_NUM],"")
@@ -9939,7 +9979,12 @@ net_leave(now)
 
 	if(aboard(g_FEnt))
 		ship_cmd(answer,charsmax(answer),"h9_ship_clear %d",g_FBay)
-	ship_cmd(answer,charsmax(answer),"h9_ship_launch %d %d",g_FBay,g_Space || gone > wait + 20 ? 0 : max(1,get_pcvar_num(p_Flight)))
+	new fsh[SHIP],f = ship_find(g_FShip)
+	if(f >= 0)
+		ArrayGetArray(g_Ships,f,fsh)
+	else
+		copy(fsh[S_NAME],charsmax(fsh[S_NAME]),"The ship")
+	launch_cmd(answer,charsmax(answer),g_FEnt,g_FBay,g_Space || gone > wait + 20 ? 0 : max(1,get_pcvar_num(p_Flight)),fsh[S_NAME])
 	if(equal(answer,"ok",2) && !g_Space && gone <= wait + 20)
 		flight_roar(g_FEnt,true)
 	if(equal(answer,"ok",2) || equal(answer,"noship") || gone > wait + 60)
@@ -11037,6 +11082,97 @@ public H9Ships_BenchTake(id,num,slot,item)
 	central_soon(id)
 
 	return 1
+}
+
+// ARP_H9Craft: whether he may pack up any bench aboard this ship, whoever set it down: its owner, and crew who may manage the crew. 1 yes
+public H9Ships_BenchBoss(id,num)
+{
+	new i = ship_find(num),sh[SHIP]
+	if(i < 0 || id < 1 || id > MAX_PLAYERS || !g_StKnown[id] || !ship_ours(i))
+		return 0
+	ArrayGetArray(g_Ships,i,sh)
+
+	return crew_rights(id,sh) & RIGHT_CREW ? 1 : 0
+}
+
+// A free cell of the ship's hold (not a crate), -1 none
+hold_free(num)
+{
+	for(new cell,cells = box_cells(num,0);cell < cells;cell++)
+		if(!cargo_used(num,0,cell))
+			return cell
+
+	return -1
+}
+
+// The ship's owner, or crew who may manage the crew, packs up somebody else's bench aboard (also one whose owner's character is gone). It leaves the ship and its item
+// goes, in the same step: to the bench's owner when he plays on this server and has room; else into a free cell of the ship's hold, where it stays with the ship and its
+// owner or crew can take it; else to the one who packed it up. Room nowhere: nothing is done. 1, 2, 3: where it went (both were told); 0: it could not be done; -1: no room
+public H9Ships_BenchClear(id,num,slot,item)
+{
+	new b = bench_find(num,slot),i = ship_find(num),sh[SHIP],be[SBENCH]
+	if(b < 0 || i < 0 || id < 1 || id > MAX_PLAYERS || !g_StKnown[id] || !is_user_alive(id) || item < 1 || !ship_ours(i))
+		return 0
+	ArrayGetArray(g_Ships,i,sh)
+	if(!(crew_rights(id,sh) & RIGHT_CREW))
+		return 0
+	ArrayGetArray(g_SBenches,b,be)
+
+	new owner = player_by_key(be[B_OWNER]),cell = -1,to,had,key[33],whose[40]
+	if(owner && owner != id && ARP_InvRoom(owner,item,1) >= 1)
+		to = 1
+	else if((cell = hold_free(num)) >= 0)
+		to = 2
+	else if(ARP_InvRoom(id,item,1) >= 1)
+		to = 3
+	else
+	{
+		say(id,"There is no room for the bench anywhere: %s, the hold of %s is full and so is your inventory.",owner && owner != id ? "its owner's inventory is full" : "its owner is not on this server",sh[S_NAME])
+		return -1
+	}
+	if(be[B_NAME][0])
+		formatex(whose,charsmax(whose),"%s's",be[B_NAME])
+	else
+		copy(whose,charsmax(whose),"a")
+	ArrayDeleteItem(g_SBenches,b)
+
+	new text[96]
+	formatex(text,charsmax(text),"packed up %s bench (%s): %s",whose,be[B_KIND],to == 1 ? "back to its owner" : to == 2 ? "into the hold" : "to the one who packed it up")
+	ARP_GetItemKey(item,key,charsmax(key))
+	st_begin()
+	st_benches(num)
+	if(to == 2)
+	{
+		cargo_set(num,0,cell,key,1)
+		st_cell(num,0,cell,key,1)
+	}
+	else
+	{
+		new p = to == 1 ? owner : id
+		had = ARP_GetUserItemNum(p,item)
+		st_item(p,item,had + 1)
+		ARP_SetUserItemNum(p,item,had + 1)
+		central_soon(p)
+	}
+	st_log(num,g_StKey[id],text)
+	st_commit()
+	central_soon(id)
+
+	// the hold's window, while the ship stands, shows it at once
+	for(new x = ArraySize(g_Boxes) - 1;x >= 0 && to == 2;x--)
+	{
+		new ent = ArrayGetCell(g_Boxes,x)
+		if(pev_valid(ent) && pev(ent,pev_iuser2) == num && pev(ent,pev_iuser3) == 0)
+			ARP_BoxSet(ent,cell,item,1)
+	}
+
+	new name[33]
+	get_user_name(id,name,charsmax(name))
+	say(id,"You packed up %s bench aboard %s: %s.",whose,sh[S_NAME],to == 1 ? "it is back in its owner's inventory" : to == 2 ? "it is in the ship's hold" : "it is in your inventory (no room with its owner or in the hold)")
+	if(owner && owner != id)
+		say(owner,"%s packed up your bench aboard %s: %s.",name,sh[S_NAME],to == 1 ? "it is in your inventory" : to == 2 ? "it is in the ship's hold" : "it is in their inventory")
+
+	return to
 }
 
 public H9Ships_BenchTurn(num,slot,yaw)

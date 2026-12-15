@@ -12,7 +12,8 @@
 // using the item sets it down before the player, and the use key on it or .pickup (ts_matchmode) packs it up again. The turret is ts_matchmode's sentry turret
 // (TSM_RpTurretPlace), blue for the Republic and red for the Insurrection.
 //
-// THE ITEM is used up when its turret is set down, and one turret of a player stands at a time. Whenever the turret goes without being destroyed (packed up, he leaves,
+// THE ITEM is used up when its turret is set down, and one turret of a player stands at a time. Not on a ship's deck (its brush, its parts or its ramp: "A turret
+// can't stand on a ship."): a turret stays where it stands, and would hang in the air once the ship had gone. Whenever the turret goes without being destroyed (packed up, he leaves,
 // ts_matchmode clears the turrets) the item comes back (H9Turret_Back). A save while it stands counts it as the item (EventSave), so a map change or a crash leaves
 // it in his inventory. Destroyed, it is gone.
 //
@@ -141,8 +142,51 @@ public Turret(id,item)
 		return
 	}
 
+	// a turret stays where it was set down: on a ship's deck it would hang in the air once the ship has gone
+	if(ship_part(turret_floor(id)))
+	{
+		ARP_ClientPrint(id,"A turret can't stand on a ship.")
+		return
+	}
+
 	if(tsm_call("TSM_RpTurretPlace",id,side) == 1)
 		ARP_SetUserItemNum(id,item,max(ARP_GetUserItemNum(id,item) - 1,0))
+}
+
+// What ts_matchmode's turret_place would stand his turret on: 64 units ahead of him at his height, then down to the floor (up to 160 units). The entity, 0 the
+// world or nothing
+turret_floor(id)
+{
+	new Float:org[3],Float:ang[3],Float:spot[3],Float:down[3],Float:frac
+	pev(id,pev_origin,org)
+	pev(id,pev_v_angle,ang)
+	spot[0] = org[0] + floatcos(ang[1],degrees) * 64.0
+	spot[1] = org[1] + floatsin(ang[1],degrees) * 64.0
+	spot[2] = org[2]
+	down[0] = spot[0]
+	down[1] = spot[1]
+	down[2] = spot[2] - 160.0
+	engfunc(EngFunc_TraceLine,spot,down,0,id,0)
+	get_tr2(0,TR_flFraction,frac)
+
+	return frac < 1.0 ? max(get_tr2(0,TR_pHit),0) : 0
+}
+
+// A ship's own brush or a part it placed (h9_subbsp.cpp: the ship is an info_h9_subbsp, what it placed has euser4 the ship), its ramp too
+bool:ship_part(ent)
+{
+	new cls[24]
+	if(ent < 1 || !pev_valid(ent))
+		return false
+	pev(ent,pev_classname,cls,charsmax(cls))
+	if(equal(cls,"info_h9_subbsp"))
+		return true
+	new ship = pev(ent,pev_euser4)
+	if(ship < 1 || !pev_valid(ship))
+		return false
+	pev(ship,pev_classname,cls,charsmax(cls))
+
+	return equal(cls,"info_h9_subbsp") ? true : false
 }
 
 // ARP saves him (its timer, a map's end, his leaving): a turret of his in the field is saved as its item. The item is taken back a moment later, unless he is
