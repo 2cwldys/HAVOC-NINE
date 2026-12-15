@@ -34,8 +34,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 21:17 is both targets, cmake -G "Visual Studio 17 2022" -A Win32 (item 146)
                 the build of 2026-12-15 is target client alone (item 147)
                 the build of 2026-12-15 later is both targets, cmake --build reTS\build-win32 --config Release --target hl client (item 148)
-Size          : 2682368 bytes
-SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
+                the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
+Size          : 2684928 bytes
+SHA256        : 98A87E76F278FD87311A1CA9915E80986CBEC5345E04E3EDDF117700666324D0
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2239,3 +2240,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    cl_dll/h9_shielding.cpp: the test command takes 4 too. An older client clamps 4 to blue. Not seen in a game yet.
 
     client.dll MD5 : a341e71f6833201f09be4f78345ca49e
+
+149. Spice's red rage haze (2026-12-15; docs\ARP_MINING.txt, 6)
+   cl_dll/h9_rage_calc.h, h9_rage.cpp, h9_rage.h (new): the message H9Rage (byte op, byte strength, short tenths), which Apollo RP's
+   ARP_H9Mining registers and sends to a game whose userinfo says _h9rage 1 (new, set here). Op 1 DOSE: a red haze over the view
+   (FillRGBABlend, 160 12 6, as the sandstorm's haze; additive where the engine has no blend) builds in over 3.5 seconds, holds for
+   the dose's time with a slow throb (1.3 s, a fifth of its alpha), and fades out over 4 seconds at its end; taken again while it
+   holds it holds longer, and while it fades it builds in again from what shows. Op 0 END: it fades out now. Op 2 FIT: a red flicker
+   of withdrawal (nine a second, weaker towards its end). Op 3 CLEAR: gone at once (death, a cure). The alpha is never above 160.
+   cl_h9_rage (new, 1, saved): 1 full, 0 off, between them fainter; cl_h9_rage_test <seconds> | fit | 0 runs it with no server.
+   hud.cpp (H9Rage_Init, H9Rage_VidInit: nothing carries over a map change), hud_redraw.cpp (H9Rage_DrawScreen, before the implants'
+   tint, under the HUD). tests/rage_test.cpp (target rage_test): 42 checks, 0 failed. A game without this item gets a ScreenFade
+   from the server instead (a fade that stays, refreshed every 10 seconds). Not seen in a game yet.
+
+    client.dll MD5 : aa80a7d846488c0c419e4f7e8523148d
