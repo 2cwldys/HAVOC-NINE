@@ -1192,6 +1192,10 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(modeFor("tsrp_ctf_hive", ""), "Roleplay", "a roleplay name wins");
     assert.equal(modeFor("h9_ctb_flagday", ""), "Capture the Briefcase");
     assert.equal(modeFor("h9_tsrp_newbyzantium", ""), "Roleplay");
+    assert.equal(modeFor("adv_space_asteroid", ""), "Adventure", "an adventure map, not the teamplay fallback");
+    assert.equal(modeFor("ADV_Mars", "match"), "Adventure", "the map's name before match, in any case");
+    assert.equal(modeFor("adv_mars", "siege", "1/3"), "Siege", "the server's own word still wins");
+    assert.equal(modeFor("adv_rp_town", ""), "Adventure", "adv_ before the roleplay names");
     assert.equal(modeFor("rp_city", ""), "Roleplay");
     assert.equal(modeFor("tsrp_hive", ""), "Roleplay");
     assert.equal(modeFor("alexandria_msr_b5", "match"), "Match Mode");

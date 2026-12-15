@@ -6,8 +6,8 @@
 //
 // In order:
 //   1. what an H9 server says it runs (tsm_pres_mode, or the siege progress tsm_pres_siege);
-//   2. the map's name: an h9_<mode>_ prefix, then rp_ / tsrp_ at the start or _rp_ / _tsrp_
-//      anywhere for Roleplay, then ctb_ / ctf_ at the start or _ctb_ / _ctf_ anywhere for TS's
+//   2. the map's name: an h9_<mode>_ prefix, then adv_ at the start for Adventure (the city
+//      gate's maps), then rp_ / tsrp_ at the start or _rp_ / _tsrp_ anywhere for Roleplay, then ctb_ / ctf_ at the start or _ctb_ / _ctf_ anywhere for TS's
 //      own capture game (its flag is the briefcase, so both play the same; the name only
 //      decides what the card says: Capture the Briefcase or Capture the Flag);
 //   3. "match" on any other map: Match Mode;
@@ -53,6 +53,7 @@ export function modeFor(map, key = "", siege = "") {
   if (KEYS.has(k)) return KEYS.get(k);
   const name = String(map || "").toLowerCase();
   for (const [prefix, mode] of MAP_PREFIXES) if (name.startsWith(prefix)) return mode;
+  if (adventureMap(name)) return "Adventure";
   if (roleplayMap(name)) return "Roleplay";
   if (name.startsWith("ctb_") || name.includes("_ctb_")) return "Capture the Briefcase";
   if (name.startsWith("ctf_") || name.includes("_ctf_")) return "Capture the Flag";

@@ -2992,7 +2992,7 @@ pres(pcvar, out[], len)
 
 /**
  * H9P_Mode in engine/client/cl_presence.c, in Pawn: the server's own word first (tsm_pres_siege,
- * tsm_pres_mode), then the map's name (h9_<mode>_ prefixes, then rp_ / tsrp_ for Roleplay), then
+ * tsm_pres_mode), then the map's name (h9_<mode>_ prefixes, adv_ for Adventure, then rp_ / tsrp_ for Roleplay), then
  * "match" for Match Mode, else Deathmatch.
  */
 mode_name(const map[], const key[], const siege[], out[], len)
@@ -3069,6 +3069,10 @@ mode_name(const map[], const key[], const siege[], out[], len)
 	else if (equal(name, "h9_ctf_", 7))
 	{
 		copy(out, len, "Capture the Flag");
+	}
+	else if (equal(name, "adv_", 4))
+	{
+		copy(out, len, "Adventure");
 	}
 	else if (equal(name, "rp_", 3) || equal(name, "tsrp_", 5) || contain(name, "_rp_") >= 0 || contain(name, "_tsrp_") >= 0)
 	{

@@ -3043,3 +3043,19 @@ one, and the file check had refused the folder. Repair Game there would have off
 
 Verified: the patch applies in xash.bat's order; test_updater.py checks a folder with a .git ("dev" 1, one changed) and one without.
 Not yet built or seen in a game.
+
+### 2026-12-15 -- engine-h9-presence.patch and engine-h9-maptitles.patch (changed): adv_ maps are Adventure
+
+What changed: `engine/client/cl_presence.c`: `h9p_maps` has `adv_` "Adventure", after the h9_ prefixes, so `CL_H9_ModeName` names an
+adventure map (any case) before the roleplay, capture and "match" rules, and a server's own key (siege and the rest) still comes first.
+`engine/common/con_utils.c`: `h9_mapprefixes` has `adv_` "Adventure", so an adventure map with no title of its own is listed as
+"Space Asteroid -- Adventure". The new-file hunk of cl_presence.c grew by 3 lines (one in the table, two in the comment above
+`CL_H9_ModeName`); the first hunk of con_utils.c grew by 1 and the hunks after it start 1 line later.
+
+Why: the owner's report: adv_space_asteroid read Team Deathmatch in the server browser. An adventure server is a teamplay server and
+no rule named adv_, so `CL_H9_ServerMode` fell back to Team Deathmatch. h9_presence.sma's `mode_name()` (which said Deathmatch) and
+h9web's `modeFor()` name it Adventure the same way.
+
+Verified: both patches apply to the pristine files (con_utils.c from e8d773ea; cl_presence.c is the patch's own new file) and the results
+differ from the shipped engine source (xash.dll.patch) by exactly the lines above. Not yet built: the next engine build (xash.dll, and the
+web client's engine) carries it; until then the browser keeps reading Team Deathmatch for an adventure server.
