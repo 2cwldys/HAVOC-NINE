@@ -202,6 +202,9 @@ int DispatchSpawn(edict_t* pent)
 			// do level initialization stuff here...
 			gBotGlobals.MapInit();
 
+			// H9 (CHANGE 26): the engine, and on Xash the map's size, before its waypoints load
+			H9_WorldInit();
+
 			// clear waypoints
 			WaypointInit();
 			WaypointLoad(nullptr);

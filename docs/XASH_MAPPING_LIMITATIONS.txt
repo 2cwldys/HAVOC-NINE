@@ -112,6 +112,11 @@ User messages from the game DLL keep eighths, as its client reads them.
 hlcsg accepts geometry to +/-65,536 (-worldextent), so stay inside +/-32,768 yourself.
 Its "origin outside +/-4096" warnings for entities are GoldSrc's, and harmless on H9.
 
+The bots (RCBot) follow the same reach on Xash (rcbot-patch\README.txt, CHANGE 26): a
+waypoint anywhere within +/-32,768 loads, and a bot looks for its goals across the whole
+span of the map's waypoints instead of within 4,096 units. On GoldSrc they keep 4,096.
+A map's waypoint file holds at most 4,096 waypoints.
+
 
 4. What the running game holds
 ------------------------------

@@ -1058,6 +1058,43 @@ and msscript (MSHost_OutOfPlay) treat him as out of play too: nothing hurts him 
 
 
 ===============================================================================
+CHANGE 26: XASH3D, WITHOUT CHANGING GOLDSRC (rcbot-xash.patch)
+===============================================================================
+
+    H9_IsXash, H9_WorldSpan, H9_WorldInit, H9_MeasureWaypoints and WaypointLoad (waypoint.cpp, waypoint.h),
+    DispatchSpawn (dll.cpp), CBot's goal searches and m_fPrevWaypointDist (bot.cpp)
+
+One rcbot_mm.dll serves both engines, as every H9 server binary does. It tells Xash3D by its host_ver cvar, which GoldSrc
+has not (reTS's client.cpp and the TSX module tell it the same way), once, the first time it asks. On GoldSrc nothing below
+changes: every reach stays the stock 4096.
+
+On Xash a map may reach +/-32768 (engine-h9-bigworld). Upstream's limits were GoldSrc's:
+  - A waypoint past +/-16384 across or +/-4096 up and down was dropped as it loaded ("origin outside map"). On Xash a
+    waypoint anywhere within +/-32768 is kept; one past the buckets' reach goes into their edge bucket (bucketOf already
+    held every index inside the table), so the nearest-waypoint search still finds it, a little slower there.
+  - The goals (the objective, the end, a weapon, an important or a rescue waypoint) were looked for within 4096 units of
+    the bot, and the progress to a waypoint was judged against 4096 as its first distance. On h9_mw_asteroid the two
+    sides are about 10,000 apart, so a bot at its spawn found no goal on the other side. On Xash both use the span of the
+    map's waypoints, the diagonal of the box they fill, measured as they load and never under 4096 (H9_WorldSpan). Xash
+    sets the world's own bounds only after its entities spawn, too late for the waypoints, which load as worldspawn
+    spawns; and the goals are waypoints, so their box is the reach that matters.
+
+Two fixes for both engines, of upstream faults that no one would miss:
+  - The waypoint file's header keeps 31 letters of the map's name, and a map with a longer name never loaded its
+    waypoints (strcmp against the whole name). It is matched on those 31 letters now.
+  - Autowaypointing from info_node traced to the points (0,0,-4096) and (0,0,4096), across the map wherever the node
+    stood, for the floor and the ceiling. It traces straight down and up from the node now, 8192 units each way.
+
+Not changed, and why: the waypoint and visibility files are as before (an old .rcw and .rcv2 load on both engines); the
+buckets' table keeps its size (a third axis of 128 buckets would cost about 50 MB); MAX_WAYPOINTS stays 4096 (the
+visibility table is 2 MiB at that, and no H9 map needs more). RCBot reads no BSP itself, so BSP2 maps need nothing.
+
+Tested: the three programs of rcbot-patch\test (scenario, test_bot_briefcase 205 checks, test_bot_objective 80 checks,
+0 failed), and the twenty-two patches applied in order give rcbot-patch\src file for file. Not yet seen in a game: bots on
+h9_mw_asteroid crossing to the other side, and a waypoint below -4096.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1085,12 +1122,16 @@ REBUILDING
     git apply rcbot-ts-soldiers.patch
     git apply rcbot-ts-pickup.patch
     git apply rcbot-ts-joinload.patch
+    git apply rcbot-xash.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-one together give, file for file, the source in src\;
+In this order. The twenty-two together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-one, CHANGE 25 included.
+all twenty-two, CHANGE 26 included.
+
+The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
+/p:PlatformToolset=v143 (the build of 2026-12-15, CHANGE 26, was made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

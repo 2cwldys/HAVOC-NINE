@@ -68,6 +68,17 @@ constexpr float WPT_LOC_REACH_Z = 4096.0f;
 constexpr int MAX_WPT_LOCATIONS_XY = 128; // 2 * WPT_LOC_REACH_XY / WPT_LOC_SIZE
 constexpr int MAX_WPT_LOCATIONS_Z = MAX_WPT_LOCATIONS; // 2 * WPT_LOC_REACH_Z / WPT_LOC_SIZE
 
+// H9 (CHANGE 26, Xash): one rcbot_mm.dll serves GoldSrc and Xash3D. Xash is told by its host_ver cvar, which GoldSrc
+// has not (as reTS and the TSX module tell it). On GoldSrc every reach below is the stock 4096 and nothing changes. On
+// Xash a map may reach +/-32768 (engine-h9-bigworld): a waypoint is loaded anywhere within that (one past the buckets'
+// reach goes into their edge bucket, bucketOf), and the goals are looked for across the whole span of the map's
+// waypoints, the diagonal of their box, measured as they load (H9_WorldInit, then WaypointLoad). Xash sets the world's
+// own bounds only after its entities spawn, too late for the waypoints, which load as worldspawn spawns.
+constexpr float H9_XASH_COORD = 32768.0f; // the farthest a coordinate goes on H9's Xash (MAX_COORD)
+bool H9_IsXash();
+float H9_WorldSpan(); // the longest way across this map: 4096 on GoldSrc; on Xash its waypoints' span, never under 4096
+void H9_WorldInit();  // a new map: the span back to 4096 until its waypoints load
+
 class CWaypointLocations
 	// Hash table of waypoint indexes accross certian
 	// buckets in the map on X/Y Co-ords for quicker
