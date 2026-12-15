@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2545664 bytes (the build of 2026-12-15, item 62)
-SHA256        : 616D400B03F5F18119D6BD96EA760996EA5C7ADE7FD41BA31130E1E5A4E4AD84
+Size          : 2552320 bytes (the build of 2026-12-15, item 63)
+SHA256        : 9AF126C5896C9D016DF5EFC1091B7D5A7B359FBE7746D2E4CFB0EA893690D161
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -614,3 +614,18 @@ History
     changes. Not seen in a game.
 
     msscript_mm.dll MD5 : 4782a86bd282aa90eb08c76d64b61bae
+
+63. A trader's personal guard: a post's own model and gun, and neutral posts (2026-12-15; docs\ARP_GUARDS.txt, docs\MSSCRIPT.txt)
+
+    plugin\guards.cpp: POST MODELS AND POST GUNS. As the map starts the post lines of the map's guards.ini (Apollo RP's
+    configs\arp\maps\<map>\guards.ini, else configs\arp\guards.ini) are read for model <player model> and gun <weapon> (TS's
+    number or its p_ model's name), and what they name is precached; msscript_guard_post takes the gun as a last word after the
+    count. A post's gun is in its guards' hands ahead of their side's loadout, its p_ model in the hand, its stance by how it is held
+    (the M60 and the Mining Laser two-handed). The weapon table has the Mining Laser (45, models\h9\p_mininglaser.mdl, the MG42's
+    sound, the M60's damage and burst), taken only where the game library has h9_mininglaser. Side 99 is Apollo RP's neutral post:
+    its guards are named Guard and wear and carry the Proletarians' unless the post says otherwise. msscript_guards lists a post's
+    gun. plugin\salesmen.cpp: with arp_h9_guards on, a player's blow on a living salesman is told to Apollo RP once a second at most
+    (arp_h9_salesman_hurt <npc> <player>), for the neutral guards near him. A post without the new words, and every other soldier, is
+    as before. Not seen in a game.
+
+    msscript_mm.dll MD5 : 3bc03bfa540091df4f4d3db8fe672faa

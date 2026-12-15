@@ -15,13 +15,20 @@
 //
 // THE POSTS. Each recruiting office of the map gets arp_h9_guards_auto guards (0: none), standing beside the recruiter where there is room, facing as he does. A map's
 // configs\arp\maps\<map>\guards.ini adds posts and takes automatic ones away:
-//     post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|<faction number>] [count <1-4>]   a post: a standing player's origin and the way it faces
+//     post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|neutral|<faction number>] [count <1-4>] [model <player model>] [gun <weapon>]
+//                                                                                          a post: a standing player's origin and the way it faces
 //     nopost <x> <y> <z> <radius>                                                          no automatic post within the radius of the point
 //     noauto                                                                               no automatic posts on this map
 // A ; or // starts a comment. A post serves a side: the one its line pins, else the office's (ARP_NPCs H9_OfficeSide: under arp_h9_holder_recruit the town's holder),
 // else the holder of the town it stands in (its town word, else the zone box of the point: ARP_SiegeDoors SD_TownAtPoint). A post of no side has no guards. When a town
 // changes hands (ARP_H9_TownChanged) the posts are looked at again, and a post's guards take the new side and its model. A guard wears a model of its side: a player-made
 // faction's model (ARP_H9Factions), else one of arp_h9_models_msr, _ins or _pro (ARP_ForceModel's lists).
+// A post's own words: model <name> (a folder of models\player, or a path to a .mdl) dresses its guards in that model whatever their side; gun <weapon> (TS's number,
+// or the name of its p_ model: m60, mininglaser) puts that gun in their hands first, held as it is held (the M60's two-handed stance), ahead of their side's
+// loadout. msscript reads those words from guards.ini as the map starts and precaches what they name (guards.cpp POST MODELS AND POST GUNS).
+// side neutral: a post of no faction (GU_SIDE_NEUTRAL), a personal guard: its guards shoot nobody for his side, his bounty or a war, only whoever hurt one of them
+// in the last GU_ANGRY seconds, and the monsters; hurting or killing one is no crime with any side. They guard the salesmen near them as well: whoever hurts one of
+// msscript's living salesmen (arp_h9_salesmen; msscript says arp_h9_salesman_hurt <npc> <player>) within GU_WARD of a neutral post is its guards' foe as long.
 //
 // WHOM THEY SHOOT (arp_h9_guard_foes, for msscript, every half second: "side:id,id;side:..."): of another side, the other one of the Republic and the Insurrection, a side
 // at war with theirs (ARP_H9Factions' relations), and the side that besieges a town of theirs or whose town they besiege; whoever their side wants on sight (ARP_H9Wanted:
@@ -71,10 +78,13 @@
 #define GU_SPOT_CLEAR 900.0        // a patrol soldier comes where no player is this near
 #define GU_PATROL_EACH 4           // patrol soldiers sent in one look
 #define GU_TOWNS 16
+#define GU_SIDE_NEUTRAL (ARP_H9_SIDE_BASE - 1) // side neutral: a post of no faction (no team, no player-made faction has this number)
+#define GU_WARD 600.0               // a neutral post's guards guard the salesmen this near it
 
 new p_On,p_Auto,p_Foes
 new g_Posts
 new Float:g_PostAt[GU_POSTS][3],Float:g_PostYaw[GU_POSTS],g_PostPin[GU_POSTS],g_PostCount[GU_POSTS],g_PostOffice[GU_POSTS],g_PostTown[GU_POSTS][16],g_PostSide[GU_POSTS]
+new g_PostModel[GU_POSTS][48],g_PostGun[GU_POSTS][16] // a post's own model and gun words, "": its side's
 new g_Nos,Float:g_NoAt[GU_NOS][3],Float:g_NoRadius[GU_NOS]
 new bool:g_NoAuto,bool:g_Made,bool:g_WasOn
 new g_AngrySide[MAX_PLAYERS + 1][GU_ANGRY_SIDES],Float:g_AngryUntil[MAX_PLAYERS + 1][GU_ANGRY_SIDES]
@@ -133,6 +143,7 @@ public plugin_init()
 	register_srvcmd("arp_h9_guard_hurt","CmdHurt")
 	register_srvcmd("arp_h9_guard_killed","CmdKilled")
 	register_srvcmd("arp_h9_guard_gone","CmdGone")
+	register_srvcmd("arp_h9_salesman_hurt","CmdSalesmanHurt")
 	register_srvcmd("arp_h9_guards_show","CmdShow")
 }
 
@@ -273,6 +284,8 @@ side_word(const word[])
 		return ARP_H9_TEAM_INSURRECTION
 	if(equali(word,"pro"))
 		return ARP_H9_TEAM_PROLETARIAN
+	if(equali(word,"neutral"))
+		return GU_SIDE_NEUTRAL
 	new num = str_to_num(word)
 
 	return num > 0 ? ARP_H9_SIDE_BASE + num : 0
@@ -327,10 +340,16 @@ posts_load()
 				g_PostCount[i] = 1
 				g_PostOffice[i] = 0
 				g_PostTown[i][0] = 0
+				g_PostModel[i][0] = 0
+				g_PostGun[i][0] = 0
 				while(next_word(line,word,31))
 				{
 					if(equali(word,"town"))
 						next_word(line,g_PostTown[i],15)
+					else if(equali(word,"model"))
+						next_word(line,g_PostModel[i],47)
+					else if(equali(word,"gun"))
+						next_word(line,g_PostGun[i],15)
 					else if(equali(word,"side"))
 					{
 						next_word(line,word,31)
@@ -423,6 +442,8 @@ posts_auto(count)
 		g_PostPin[i] = 0
 		g_PostCount[i] = count
 		g_PostOffice[i] = ent
+		g_PostModel[i][0] = 0
+		g_PostGun[i][0] = 0
 		town_at_point(at,g_PostTown[i],15)
 	}
 }
@@ -508,8 +529,15 @@ post_send(i)
 	}
 
 	new model[96]
-	model_for(g_PostSide[i],model,95)
-	server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d ^"%s^" %d",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],model,g_PostCount[i])
+	if(!g_PostModel[i][0])
+		model_for(g_PostSide[i],model,95)
+	else if(contain(g_PostModel[i],".mdl") != -1)
+		copy(model,95,g_PostModel[i])
+	else
+		formatex(model,95,"models/player/%s/%s.mdl",g_PostModel[i],g_PostModel[i]) // as msscript precached it
+	// the gun last, and only when the post has one: msscript's older builds read no more than the count
+	server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d ^"%s^" %d%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],model,g_PostCount[i],
+		g_PostGun[i][0] ? " " : "",g_PostGun[i])
 }
 
 public ARP_H9_TownChanged(const town[],oldfaction,newfaction,claimant)
@@ -603,6 +631,9 @@ bool:foe(side,id)
 {
 	if(!is_user_alive(id) || g_Spare[id])
 		return false
+	// a post of no faction: only whoever hurt one of its guards
+	if(side == GU_SIDE_NEUTRAL)
+		return angry(id,side)
 
 	new his = g_His[id]
 	if(his != side && his > 0)
@@ -1020,6 +1051,29 @@ public CmdKilled()
 	return PLUGIN_HANDLED
 }
 
+// msscript: a player hurt a living salesman: arp_h9_salesman_hurt <npc> <player>. A neutral post near him takes the player for its guards' foe
+public CmdSalesmanHurt()
+{
+	new arg[16]
+	read_argv(1,arg,15)
+	new npc = str_to_num(arg)
+	read_argv(2,arg,15)
+	new by = str_to_num(arg)
+	if(by < 1 || by > MAX_PLAYERS || !is_user_connected(by) || npc <= MAX_PLAYERS || !pev_valid(npc))
+		return PLUGIN_HANDLED
+
+	new Float:at[3]
+	pev(npc,pev_origin,at)
+	for(new i;i < g_Posts;i++)
+		if(g_PostSide[i] == GU_SIDE_NEUTRAL && get_distance_f(at,g_PostAt[i]) <= GU_WARD)
+		{
+			angry_mark(by,GU_SIDE_NEUTRAL,GU_ANGRY)
+			break
+		}
+
+	return PLUGIN_HANDLED
+}
+
 // a hunter gave up without dying: arp_h9_guard_gone <side> <hunted>
 public CmdGone()
 {
@@ -1042,8 +1096,9 @@ public CmdShow()
 {
 	server_print("faction guards: %s, %d posts%s",get_pcvar_num(p_On) ? "on" : "off",g_Posts,msscript_here() ? "" : " (msscript does not run)")
 	for(new i;i < g_Posts;i++)
-		server_print("  %d: %.0f %.0f %.0f yaw %.0f, side %d%s, town %s, %d guard(s)%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],
-			g_PostPin[i] ? " (pinned)" : "",g_PostTown[i][0] ? g_PostTown[i] : "-",g_PostCount[i],g_PostOffice[i] ? ", beside a recruiting office" : "")
+		server_print("  %d: %.0f %.0f %.0f yaw %.0f, side %d%s, town %s, %d guard(s)%s%s%s%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],
+			g_PostPin[i] ? " (pinned)" : "",g_PostTown[i][0] ? g_PostTown[i] : "-",g_PostCount[i],g_PostOffice[i] ? ", beside a recruiting office" : "",
+			g_PostModel[i][0] ? ", model " : "",g_PostModel[i],g_PostGun[i][0] ? ", gun " : "",g_PostGun[i])
 
 	return PLUGIN_HANDLED
 }

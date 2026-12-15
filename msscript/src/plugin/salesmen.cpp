@@ -10,6 +10,8 @@
 // when that has not been so for SM_FORCE seconds. When ARP_NPCs moves its NPC (arp_h9_npcmove) his place moves with it.
 // Killed, he is back after arp_h9_salesmen_respawn seconds, a fifth more or less, one time in two in another model of arp_h9_salesmen_models when his own is of that
 // list. Apollo RP hears who killed him (arp_h9_salesman_killed: ARP_H9Wanted, five stars in a town). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were.
+// With Apollo RP's guards there (arp_h9_guards 1), it hears who hurt him too, once in SM_TELL seconds: arp_h9_salesman_hurt <npc> <player> (ARP_H9Guards: a neutral
+// post's guards near him take the player for their foe, a trader's personal guard).
 //
 // The server's console: msscript_salesmen lists them.
 #include "inc_weapondefs.h"
@@ -28,6 +30,7 @@ extern DLL_GLOBAL bool g_fInPrecache;
 
 #define SM_SCRIPT "h9/salesman"
 #define SM_MARK "ms_arp"
+#define SM_TELL 1.0f // arp_h9_salesman_hurt: once in this long for a salesman
 #define SM_LOOK_EVERY 2.0f	 // seconds between looks for Apollo RP's NPCs
 #define SM_TICK 0.1f		 // between two steps of each salesman
 #define SM_FEAR_EVERY 0.3f	 // between two looks for what he fears
@@ -80,6 +83,7 @@ struct salesman_t
 	float Away;		  // since when he waits to be put back unseen; 0: he does not
 	float Health;	  // at the last step
 	int Face;		  // the player he looks at
+	float Told;		  // when Apollo RP last heard who hurt him
 };
 static std::vector<salesman_t> s_Men;
 static std::vector<std::string> s_Looks; // the models of arp_h9_salesmen_models that this map has precached
@@ -287,6 +291,7 @@ static bool Spawn(salesman_t &S, edict_t *pNpc)
 	S.Until = gpGlobals->time + RANDOM_FLOAT(SM_STROLL_MIN, SM_STROLL_MAX);
 	S.Away = 0;
 	S.Face = 0;
+	S.Told = 0;
 	SetBits(pNpc->v.effects, EF_NODRAW);
 	pNpc->v.solid = SOLID_NOT;
 	pNpc->v.iuser2 = pBody->entindex();
@@ -458,6 +463,14 @@ static bool Afraid(salesman_t &S, CMSMonster *pBody, Vector &From)
 	{
 		edict_t *pBy = pBody->pev->dmg_inflictor;
 		From = pBy && !pBy->free ? pBy->v.origin : pBody->pev->origin + Vector(RANDOM_FLOAT(-1, 1), RANDOM_FLOAT(-1, 1), 0);
+		// the player whose blow it was (a grenade's or a rocket's thrower), for Apollo RP's guards
+		if (pBy && !pBy->free && !FBitSet(pBy->v.flags, FL_CLIENT) && pBy->v.owner)
+			pBy = pBy->v.owner;
+		if (pBy && !pBy->free && FBitSet(pBy->v.flags, FL_CLIENT) && CvarNum("arp_h9_guards", 0) != 0 && gpGlobals->time >= S.Told + SM_TELL)
+		{
+			S.Told = gpGlobals->time;
+			SERVER_COMMAND(UTIL_VarArgs("arp_h9_salesman_hurt %d %d\n", S.Npc, ENTINDEX(pBy)));
+		}
 		return true;
 	}
 	for (size_t i = 0; i < s_Hostile.size(); i++)
@@ -670,7 +683,7 @@ static void LookForNpcs()
 		S.Yaw = pEdict->v.angles.y;
 		S.Model = S.Wears = STRING(pEdict->v.model);
 		S.State = SM_AT_HOME;
-		S.Until = S.Since = S.Best = S.Away = S.Health = 0;
+		S.Until = S.Since = S.Best = S.Away = S.Health = S.Told = 0;
 		S.Face = 0;
 		if (Listed(S.Model))
 			AddLook(S.Model); // Apollo RP precached it for its NPC

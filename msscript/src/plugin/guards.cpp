@@ -3,15 +3,26 @@
 // Apollo RP says where the posts are and whom each side shoots; the soldiers do the rest.
 //
 // The server's console, from Apollo RP:
-//   msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> [count]   post n (1 to 64): a standing player's origin, the way the
-//       soldiers face, their side, their player model, how many (1 to 4, default 1). Sent again with other values, the post
-//       changes: its living soldiers take the new side and model where they stand, and go to its new place
+//   msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> [count] [gun]   post n (1 to 64): a standing player's origin, the way the
+//       soldiers face, their side, their player model, how many (1 to 4, default 1), and a gun of the post's own (POST GUNS, below).
+//       Sent again with other values, the post changes: its living soldiers take the new side, model and gun where they stand, and go
+//       to its new place
 //   msscript_guard_post <n> off     its soldiers walk off and go once nobody sees them
 //   msscript_hunt <player> <side> <count> <model>   that many soldiers (1 to 6) of the side come where the player does not see
 //       them, and go after him
 //   msscript_hunt_end <player>      his hunters walk off and go once nobody sees them
-// Sides are Apollo RP's: 1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians, 100 and over a player-made faction.
+// Sides are Apollo RP's: 1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians, 100 and over a player-made faction, 99 a
+// post of no faction (guards.ini side neutral: its guards shoot only whoever hurt one of them; they wear and carry what the
+// Proletarians' do unless the post says otherwise).
 // A model that was not precached as the map started is not worn: one of the side's list is (arp_h9_models_msr, _ins, _pro).
+//
+// POST MODELS AND POST GUNS. A post line of the map's guards.ini (Apollo RP's configs/arp/maps/<map>/guards.ini, else
+// configs/arp/guards.ini) may name its own player model (model <name>) and gun (gun <weapon>: TS's number, or the name of its p_
+// model, m60 or mininglaser). msscript reads those lines as the map starts and precaches what they name, so that msscript_guard_post
+// may name them later. A post's gun is in its soldiers' hands first, ahead of their side's loadout, its p_ model in the hand and its
+// stance by how it is held (the M60 and the mining laser two-handed: idle_twohanded, aim_twohanded, shoot_twohanded). A gun the
+// map did not precache, or that the game library lacks (the mining laser without reTS's h9_mininglaser), is left out: the side's
+// loadout alone.
 //
 // Every soldier's body: noise1 ms_guard (Apollo RP's marks and RCBot find it by that), team its side, iuser3 its post (0: a
 // hunter), iuser4 the player a hunter goes after (0: a guard). Its race (hguard) is no enemy of players, so botfoes.cpp leaves
@@ -128,6 +139,9 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define PA_LOST 3			// spots given up in a row: it is put at one of its town unseen
 #define GD_DROP 72.0f		// FOOTING: no step over a fall deeper than this
 #define GD_WADE 24.0f		// nor into water deeper than this over the floor
+#define GD_SIDE_NEUTRAL 99	// Apollo RP's post of no faction (side neutral)
+#define GD_GUARDS_INI "addons/amxmodx/configs/arp/maps/%s/guards.ini" // POST MODELS AND POST GUNS
+#define GD_GUARDS_ANY "addons/amxmodx/configs/arp/guards.ini"
 
 enum
 {
@@ -148,6 +162,7 @@ struct post_t
 	int Side;
 	std::string Model; // as Apollo RP named it
 	int Count;
+	int Gun; // its own gun (TS's number), 0: its side's loadout alone
 };
 static post_t s_Posts[GD_POSTS + 1];
 
@@ -209,11 +224,13 @@ static std::vector<soldier_t> s_Free; // the faction soldiers (FACTION AI, below
 static std::vector<EHANDLE> s_Fallen; // bodies whose mark goes once pickups.cpp has seen it
 static std::vector<std::string> s_Models[3]; // the precached models of arp_h9_models_msr, _ins and _pro
 static std::string s_Gun;					 // the precached gun, "": none
+static std::vector<std::string> s_PostModels; // POST MODELS: the models guards.ini's posts name, precached
+static std::vector<int> s_PostGuns;			 // POST GUNS: the guns they name, precached
 static bool s_Ready;						 // the script was precached on this map
 static bool s_Was, s_Told;
 static float s_NextTick;
 static string_t s_Mark;
-static string_t s_Names[4]; // the soldiers' names (Dress), made again on each map: the engine's strings go with the map
+static string_t s_Names[5]; // the soldiers' names (Dress), made again on each map: the engine's strings go with the map
 static void (*s_pfnNextDied)(CMSMonster *pMonster, entvars_t *pevAttacker);
 
 // A cvar, found once: CVAR_GET_POINTER walks the engine's whole list. One not there yet is asked for again next time.
@@ -259,7 +276,7 @@ static bool On()
 
 static const char *SideName(int Side)
 {
-	return Side == 1 ? "Middle Sea Republic soldier" : Side == 2 ? "Insurrection soldier" : Side == 3 ? "Proletarian soldier" : "Faction soldier";
+	return Side == 1 ? "Middle Sea Republic soldier" : Side == 2 ? "Insurrection soldier" : Side == 3 ? "Proletarian soldier" : Side == GD_SIDE_NEUTRAL ? "Guard" : "Faction soldier";
 }
 
 static bool FileThere(const char *pszPath)
@@ -344,6 +361,8 @@ static const gdweapon_t s_Weapons[] = {
 	{33, "models/p_sawedoff.mdl", "weapons/sawedoff/fire.wav", 2, 23, 1, 2},
 	{36, "models/p_contender.mdl", "weapons/contender/fire.wav", 1, 95, 1, 1},
 	{37, "models/p_skorpion_ak.mdl", "weapons/tmp/fire.wav", 3, 16, 5, 40},
+	// H9's reTS: the mining laser, on the M60's bones and held as it is; a player's barely hurts, a guard's hits as the M60 (POST GUNS)
+	{45, "models/h9/p_mininglaser.mdl", "h9/mg42/fire.wav", 2, 39, 5, 100},
 	{25, "models/p_knife.mdl", "", 0, 30, 0, 0}, // the melee weapons: no rounds, no end
 	{34, "models/p_katana.mdl", "", 0, 45, 0, 0},
 	{35, "models/p_sealknife.mdl", "", 0, 20, 0, 0},
@@ -364,6 +383,27 @@ static cvar_t s_LoadoutCvar[3] = {{"msscript_soldier_weapons_msr", "", FCVAR_SER
 	{"msscript_soldier_weapons_pro", "22", FCVAR_SERVER}};
 static cvar_t s_Disarm = {"msscript_soldier_disarm", "35", FCVAR_SERVER}; // percent of the near blows of bare hands or a blade that knock its weapon away
 static int LoadoutOf(int Side) { return Side == 1 ? 0 : Side == 2 ? 1 : 2; }
+
+// POST GUNS. A weapon the game library has: the mining laser (45) only with reTS's h9_mininglaser
+static bool GameHas(int Id) { return Id != 45 || CvarNum("h9_mininglaser", 0) != 0; }
+
+// A gun of guards.ini: TS's number, or the name of its p_ model (m60, mininglaser); 0: none of the table's
+static int GunWord(const char *pszWord)
+{
+	if (*pszWord >= '0' && *pszWord <= '9')
+		return WeaponOf(atoi(pszWord)) ? atoi(pszWord) : 0;
+	for (size_t i = 0; i < ARRAYSIZE(s_Weapons); i++)
+	{
+		const char *pszName = strrchr(s_Weapons[i].Model, '/');
+		pszName = pszName ? pszName + 1 : s_Weapons[i].Model;
+		if (!strnicmp(pszName, "p_", 2))
+			pszName += 2;
+		size_t Len = strlen(pszName) - 4; // its .mdl
+		if (strlen(pszWord) == Len && !strnicmp(pszName, pszWord, Len))
+			return s_Weapons[i].Id;
+	}
+	return 0;
+}
 
 // "id:magazines,id:magazines" (the bots' form) or "id,id": the weapons in it this table has, at most GD_GUNS
 static std::vector<int> ParseLoadout(const std::string &Text, std::vector<int> *pMags = NULL)
@@ -490,6 +530,9 @@ static bool Precached(const std::string &Model)
 		for (size_t i = 0; i < s_Models[l].size(); i++)
 			if (!stricmp(s_Models[l][i].c_str(), Model.c_str()))
 				return true;
+	for (size_t i = 0; i < s_PostModels.size(); i++)
+		if (!stricmp(s_PostModels[i].c_str(), Model.c_str()))
+			return true;
 	return false;
 }
 
@@ -498,7 +541,7 @@ static std::string PickModel(int Side, const std::string &Model)
 {
 	if (Precached(Model))
 		return Model;
-	int List = MSGuard_SideList(Side);
+	int List = Side == GD_SIDE_NEUTRAL ? 2 : MSGuard_SideList(Side); // a post of no faction: the Proletarians' list
 	for (int Try = 0; Try < 4; Try++)
 	{
 		int l = Try == 0 ? List : Try - 1;
@@ -638,7 +681,8 @@ static void Disarm(soldier_t &S)
 
 static float Damage(const soldier_t &S); // below, with the guards' damage
 
-// Its side's loadout once; then whenever the weapon in its hands changes, its script is told how to fire it and how to stand
+// Its side's loadout once, behind its post's own gun (POST GUNS); then whenever the weapon in its hands changes, its script is told
+// how to fire it and how to stand
 static void Equip(soldier_t &S, CMSMonster *pBody)
 {
 	if (!S.GunsSet)
@@ -646,8 +690,16 @@ static void Equip(soldier_t &S, CMSMonster *pBody)
 		S.GunsSet = true;
 		const std::vector<int> &L = s_Loadout[LoadoutOf(S.Side)], &Mags = s_Mags[LoadoutOf(S.Side)];
 		S.nGuns = 0;
+		int Own = S.Post >= 1 && S.Post <= GD_POSTS && s_Posts[S.Post].Used ? s_Posts[S.Post].Gun : 0;
+		if (const gdweapon_t *pO = WeaponOf(Own))
+		{
+			S.Ammo[S.nGuns] = pO->Hands == 0 ? -1 : pO->Clip * 4;
+			S.Guns[S.nGuns++] = Own;
+		}
 		for (size_t i = 0; i < L.size() && S.nGuns < GD_GUNS; i++)
 		{
+			if (L[i] == Own)
+				continue;
 			const gdweapon_t *pL = WeaponOf(L[i]);
 			S.Ammo[S.nGuns] = pL->Hands == 0 ? -1 : pL->Clip * (1 + (i < Mags.size() ? Mags[i] : 3));
 			S.Guns[S.nGuns++] = L[i];
@@ -779,7 +831,7 @@ static void Dress(soldier_t &S, CMSMonster *pBody)
 	pBody->m_DisplayName = SideName(S.Side);
 	pBody->pev->team = S.Side;
 	// its name and its most health for Apollo RP's look-at plaque (ARP_Core H9_PlaqueSoldier); one string a side for the map
-	int k = S.Side >= 1 && S.Side <= 3 ? S.Side : 0;
+	int k = S.Side >= 1 && S.Side <= 3 ? S.Side : S.Side == GD_SIDE_NEUTRAL ? 4 : 0;
 	if (!s_Names[k])
 		s_Names[k] = ALLOC_STRING(SideName(S.Side));
 	pBody->pev->netname = s_Names[k];
@@ -2031,6 +2083,66 @@ static void Cmd_SoldierOrder()
 		SERVER_PRINT("msscript_soldier_order <soldier> <follow|stay|free|disengage|engage> <player>\n");
 }
 
+// POST MODELS AND POST GUNS: the model and gun words of the post lines of the map's guards.ini (Apollo RP's file, as ARP_FileOpen finds
+// it: the map's folder, else configs/arp), precached while the engine takes precaches
+static void PrecachePostWords()
+{
+	int Size = 0;
+	byte *pFile = LOAD_FILE_FOR_ME((char *)UTIL_VarArgs(GD_GUARDS_INI, STRING(gpGlobals->mapname)), &Size);
+	if (!pFile)
+		pFile = LOAD_FILE_FOR_ME((char *)GD_GUARDS_ANY, &Size);
+	if (!pFile)
+		return;
+	std::string Text((const char *)pFile, Size);
+	FREE_FILE(pFile);
+	for (size_t At = 0; At < Text.size();)
+	{
+		size_t End = Text.find('\n', At);
+		if (End == std::string::npos)
+			End = Text.size();
+		std::vector<std::string> Words;
+		std::string Word;
+		for (size_t i = At; i <= End; i++)
+		{
+			char c = i < End ? Text[i] : ' ';
+			if (c == ' ' || c == '\t' || c == '\r')
+			{
+				if (!Word.empty())
+					Words.push_back(Word);
+				Word.clear();
+			}
+			else
+				Word += c;
+		}
+		At = End + 1;
+		if (Words.empty() || stricmp(Words[0].c_str(), "post"))
+			continue;
+		for (size_t w = 5; w + 1 < Words.size(); w++)
+		{
+			const std::string &Value = Words[w + 1];
+			if (!stricmp(Words[w].c_str(), "model"))
+			{
+				std::string Model = strstr(Value.c_str(), ".mdl") ? Value : "models/player/" + Value + "/" + Value + ".mdl";
+				if (Precached(Model) || !FileThere(Model.c_str()))
+					continue;
+				PRECACHE_MODEL((char *)STRING(ALLOC_STRING(Model.c_str())));
+				s_PostModels.push_back(Model);
+			}
+			else if (!stricmp(Words[w].c_str(), "gun"))
+			{
+				int Id = GunWord(Value.c_str());
+				const gdweapon_t *pW = WeaponOf(Id);
+				if (!pW || !GameHas(Id) || !FileThere(pW->Model) || std::find(s_PostGuns.begin(), s_PostGuns.end(), Id) != s_PostGuns.end())
+					continue;
+				PRECACHE_MODEL((char *)pW->Model);
+				if (*pW->Sound)
+					PRECACHE_SOUND((char *)pW->Sound);
+				s_PostGuns.push_back(Id);
+			}
+		}
+	}
+}
+
 // while the engine takes precaches: the scripts, the sides' models (the values of the map before, or of server.cfg) and the gun
 void MSGuards_MapStart()
 {
@@ -2043,10 +2155,13 @@ void MSGuards_MapStart()
 	{
 		s_Posts[n].Used = false;
 		s_Posts[n].Model.clear();
+		s_Posts[n].Gun = 0;
 	}
 	for (int l = 0; l < 3; l++)
 		s_Models[l].clear();
 	s_Gun.clear();
+	s_PostModels.clear();
+	s_PostGuns.clear();
 	s_Ready = s_Was = s_Told = false;
 	s_NextTick = 0;
 	s_Mark = ALLOC_STRING(GD_MARK);
@@ -2102,6 +2217,7 @@ void MSGuards_MapStart()
 		PRECACHE_MODEL((char *)STRING(ALLOC_STRING(Gun.c_str())));
 		s_Gun = Gun;
 	}
+	PrecachePostWords();
 }
 
 // A player left: a newcomer in the slot is nobody's attacker
@@ -2129,7 +2245,7 @@ static void Cmd_Post()
 	int n = atoi(CMD_ARGV(1));
 	if (n < 1 || n > GD_POSTS)
 	{
-		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count], or <n> off\n");
+		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun], or <n> off\n");
 		return;
 	}
 	post_t &P = s_Posts[n];
@@ -2143,7 +2259,7 @@ static void Cmd_Post()
 	}
 	if (CMD_ARGC() < 8)
 	{
-		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count], or <n> off\n");
+		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun], or <n> off\n");
 		return;
 	}
 	Vector At(atof(CMD_ARGV(2)), atof(CMD_ARGV(3)), atof(CMD_ARGV(4)));
@@ -2151,14 +2267,23 @@ static void Cmd_Post()
 	int Side = atoi(CMD_ARGV(6)), Count = CMD_ARGC() >= 9 ? atoi(CMD_ARGV(8)) : 1;
 	std::string Model = CMD_ARGV(7);
 	Count = Count < 1 ? 1 : Count > GD_EACH ? GD_EACH : Count;
+	// POST GUNS: only one the map precached for its posts
+	int Gun = CMD_ARGC() >= 10 ? GunWord(CMD_ARGV(9)) : 0;
+	if (Gun && std::find(s_PostGuns.begin(), s_PostGuns.end(), Gun) == s_PostGuns.end())
+	{
+		ALERT(at_console, "msscript: post %d's gun %s was not precached as the map started (guards.ini): its side's loadout\n", n, CMD_ARGV(9));
+		Gun = 0;
+	}
 	bool Moved = !P.Used || (P.At - At).Length() > 1.0f || fabs(UTIL_AngleDiff(P.Yaw, Yaw)) > 1.0f;
 	bool Changed = P.Used && (P.Side != Side || stricmp(P.Model.c_str(), Model.c_str()));
+	bool Rearm = P.Used && P.Gun != Gun;
 	P.Used = true;
 	P.At = At;
 	P.Yaw = Yaw;
 	P.Side = Side;
 	P.Model = Model;
 	P.Count = Count;
+	P.Gun = Gun;
 	for (size_t i = 0; i < s_Men.size(); i++)
 	{
 		soldier_t &S = s_Men[i];
@@ -2180,6 +2305,13 @@ static void Cmd_Post()
 				if (S.Target)
 					Drop(S, pBody, "h9_new_side");
 			}
+		}
+		if (Rearm)
+		{
+			// its post's gun, then its side's loadout, whole again
+			S.GunsSet = false;
+			if (pBody)
+				Arm(S, pBody);
 		}
 		if (Moved)
 		{
@@ -2324,7 +2456,8 @@ static void Cmd_Guards()
 		if (s_Posts[n].Used)
 		{
 			const post_t &P = s_Posts[n];
-			SERVER_PRINT(UTIL_VarArgs("  post %d: %.0f %.0f %.0f facing %.0f, side %d, %d soldiers, %s\n", n, P.At.x, P.At.y, P.At.z, P.Yaw, P.Side, P.Count, P.Model.c_str()));
+			SERVER_PRINT(UTIL_VarArgs("  post %d: %.0f %.0f %.0f facing %.0f, side %d, %d soldiers, %s, gun %d (0: its side's)\n", n, P.At.x, P.At.y, P.At.z, P.Yaw, P.Side, P.Count,
+									  P.Model.c_str(), P.Gun));
 		}
 	for (size_t i = 0; i < s_Men.size(); i++)
 	{

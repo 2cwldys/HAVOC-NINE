@@ -9,11 +9,20 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
 -------------
  * WHERE. Beside every recruiting office of the map (arp_h9_guards_auto of them, 1 to 4; 0: none), to the recruiter's right or else his left,
    facing as he does. A map may have configs\arp\maps\<map>\guards.ini as well:
-       post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|<faction number>] [count <1-4>]
+       post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|neutral|<faction number>] [count <1-4>] [model <player model>] [gun <weapon>]
        nopost <x> <y> <z> <radius>
        noauto
    post: a post at a standing player's origin (the numbers of the console's showpos), facing yaw. nopost: no automatic post within the radius.
    noauto: no automatic posts on this map at all. A ; or // starts a comment.
+   A post's own words, each optional; a line without them is as it always was:
+       side neutral    a post of no faction: a personal guard (WHOM THEY SHOOT). It never changes side.
+       model <name>    its guards wear this player model (a folder of models\player, proletarian_space; or a path to a .mdl) instead of their side's.
+       gun <weapon>    its guards carry this gun first, ahead of their side's weapons: TS's weapon number, or the name of its p_ model (m60, ak47,
+                       mininglaser). Its p_ model is in their hand and they stand as it is held: the M60 and the Mining Laser two-handed, the
+                       heavy guns' stance (idle_twohanded, aim_twohanded, shoot_twohanded). A guard's Mining Laser hits as the M60 does; knocked
+                       out of his hand it lies there as a Mining Laser for whoever takes it.
+   msscript reads the model and gun words from guards.ini as the map starts and precaches what they name: a change to them needs a map change.
+   A gun the game library lacks (the Mining Laser without reTS's h9_mininglaser) is left out, and the side's weapons are carried alone.
  * WHOSE. A post pinned with side serves that side. An office's post serves the side the office recruits for (under arp_h9_holder_recruit
    the holder of its town). Any other post serves the holder of the town it stands in: its town word, else the town whose zone box holds it.
    A post in no town and with no side has no guards. When a town changes hands the guards of its posts take the new side and its model.
@@ -27,6 +36,10 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
    a town of theirs, or whose town they besiege. Whoever their side wants on sight: the Republic and the Insurrection from the bounty at which
    their bots attack (arp_h9_wanted_attack), a player-made faction from four stars, their own people too. For 20 seconds whoever hurt one of
    them. The monsters (msscript's races). Never a cloaked player, nor one who is cuffed or in jail. Bots by their side alone.
+   A neutral post's guards (side neutral) shoot only whoever hurt one of them, or one of msscript's living salesmen within 600 units of their
+   post (arp_h9_salesmen 1: the trader they guard), in the last 20 seconds (player or bot), and the monsters: no side, bounty, war or siege makes
+   anybody their foe. Hurting or killing one is no crime with any side; he only fights back. They wear and carry what the Proletarians' guards do
+   unless their post says model and gun. The spaceport's Mineral Trader on h9_tsrp_hive has one.
  * HOW. Within arp_h9_guard_range they shoot the nearest; beyond arp_h9_guard_chase from the post they give up and walk back. Their bullet
    does arp_h9_guard_damage: with arp_h9_guard_damage_mode 0 as a player's shot (TS's own damage; combat shielding still takes it), with 1 as a
    monster's blow, which the adventure's difficulty, armour, class and shield lessen. On an adventure map it is always a monster's blow.
@@ -76,10 +89,11 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
 4. FOR THE SERVER'S HOST
 ------------------------
  * arp_h9_guards_show (ARP_H9Guards): the posts, their side, town and count. msscript_guards (msscript): the soldiers, their state and target.
- * Between the two halves: ARP_H9Guards tells msscript `msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count>` (or `<n> off`),
+ * Between the two halves: ARP_H9Guards tells msscript `msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun]` (or `<n> off`),
    `msscript_hunt <player> <side> <count> <model>` and `msscript_hunt_end <player>`, and publishes arp_h9_guard_foes ("side:id,id;side:...")
    twice a second. msscript answers `arp_h9_guard_hurt <side> <attacker>`, `arp_h9_guard_killed <side> <x> <y> <z> <killer> <hunted>` and
-   `arp_h9_guard_gone <side> <hunted>`. Sides: 1 the Republic, 2 the Insurrection, 3 the Proletarians, 100 + the number of a player-made faction.
+   `arp_h9_guard_gone <side> <hunted>`; its salesmen (arp_h9_salesmen) `arp_h9_salesman_hurt <npc> <player>`. Sides: 1 the Republic,
+   2 the Insurrection, 3 the Proletarians, 99 a neutral post, 100 + the number of a player-made faction.
  * The soldiers' bodies carry noise1 ms_guard and their side in the team field, so that the marks (and RCBot) know them.
  * The other plugins asked: ARP_NPCs H9_OfficeSide, ARP_SiegeDoors SD_TownAtPoint and SD_OfficeHolder, ARP_H9Turrets H9Turret_Side,
    ARP_H9Wanted H9Law_OnSight, H9Wanted_StarsFor, H9Law_Restrained and H9Wanted_GuardBlow, ARP_H9Factions H9Factions_Model.

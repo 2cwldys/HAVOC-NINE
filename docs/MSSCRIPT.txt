@@ -420,6 +420,15 @@ living salesman. Every NPC of Apollo RP that wears a player model counts, except
 Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another model of
 arp_h9_salesmen_models when his own is in that list. Apollo RP hears who killed him (arp_h9_salesman_killed, the server's console: ARP_H9Wanted gives five stars in a
 town, from the faction that holds it). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were. docs\ARP_H9_ADDITIONS.txt, 2.9, says what the dealers sell.
+With Apollo RP's guards on (arp_h9_guards 1) it hears who hurt one too, once a second at most (arp_h9_salesman_hurt <npc> <player>): the guards of a neutral post
+near him (docs\ARP_GUARDS.txt, side neutral) take that player for their foe, as a trader's personal guard does.
+
+APOLLO RP'S GUARDS. src\plugin\guards.cpp makes the soldiers of docs\ARP_GUARDS.txt (scripts\h9\soldier.script). A post of a map's guards.ini may name its own
+player model and gun (model <name>, gun <weapon>: TS's number or its p_ model's name, m60 or mininglaser). As the map starts guards.cpp reads those post lines
+(configs\arp\maps\<map>\guards.ini, else configs\arp\guards.ini) and precaches what they name; Apollo RP then sends the gun as the last word of
+msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun]. The post's gun is in its guards' hands ahead of their side's loadout, its p_ model in the
+hand, and they stand as it is held: the M60 and the Mining Laser (45, the M60's row) two-handed, idle_twohanded, aim_twohanded, shoot_twohanded. Side 99 is a
+neutral post: its guards are named Guard and wear and carry what the Proletarians' do unless the post says otherwise.
 
 
 9. QUESTS OVER SEVERAL MAPS
