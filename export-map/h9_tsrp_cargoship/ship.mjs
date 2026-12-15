@@ -262,19 +262,22 @@ const entities = [
   // the stern's inner door, at the end of the way out: with the stern door it makes the stern an airlock
   (() => { const min = [144, -64, 0], max = [160, 64, 112]; return brushEntity("func_door", [box(min, max, fitted("mtl8_cargo_door", [256, 128], min, max, { whole: true, faces: ["east", "west"], rest: FRAME }))], { netname: "ship_stern_inner", angles: [-90, 0, 0], speed: 90, wait: 4, lip: 4 }); })(),
   // air (ARP_H9Air): marks, a cube in each corner of the room they stand for (the entity's bounds are the room, less a unit), never drawn. The rooms
-  // with air leave out the two airlocks, whose air the plugin keeps; the stern's lock is only there while the stern door is (in a bay).
+  // with air leave out the two airlocks, whose air the plugin keeps. Both locks cycle only in a bay (h9_when docked): in open space or in flight
+  // there is nowhere to go, the starboard lock is a room with air like the rest, and its outer door stays shut (named, it opens to no touch).
   ...(() => {
     const mark = (min, max, keys) => brushEntity("func_illusionary", [box(min.map((v) => v + 1), min.map((v) => v + 3), "black"), box(max.map((v) => v - 3), max.map((v) => v - 1), "black")], { rendermode: 2, renderamt: 0, ...keys }); // 1 unit off the walls
-    const air = (min, max) => mark(min, max, { netname: "ship_h9_air" });
+    // a room with air is there parked (no h9_when) and, a copy, in flight (h9_when flight): reTS places nothing else while a ship flies
+    const air = (min, max) => [mark(min, max, { netname: "ship_h9_air" }), mark(min, max, { netname: "ship_h9_air", h9_when: "flight" })];
     return [
-      air([160, -192, 0], [1220, 192, 400]), //    the ramp bay, the hold, the spine aft
-      air([60, -160, 120], [380, 160, 320]), //    the engine room
-      air([1220, -88, 128], [1560, 88, 304]), //   the spine fore, to the crew rooms' doors
-      air([1240, 88, 128], [1400, 248, 288]), //   crew quarters
-      air([1416, 88, 128], [1556, 248, 288]), //   galley
-      air([1240, -248, 128], [1400, -88, 288]), // captain's cabin
-      air([1560, -152, 128], [1892, 152, 304]), // cockpit
-      mark([1416, -264, 128], [1556, -72, 288], { netname: "ship_lock_h9_airlock", message: "ship_lock_outer ship_lock_inner" }),
+      ...air([160, -192, 0], [1220, 192, 400]), //    the ramp bay, the hold, the spine aft
+      ...air([60, -160, 120], [380, 160, 320]), //    the engine room
+      ...air([1220, -88, 128], [1560, 88, 304]), //   the spine fore, to the crew rooms' doors
+      ...air([1240, 88, 128], [1400, 248, 288]), //   crew quarters
+      ...air([1416, 88, 128], [1556, 248, 288]), //   galley
+      ...air([1240, -248, 128], [1400, -88, 288]), // captain's cabin
+      ...air([1560, -152, 128], [1892, 152, 304]), // cockpit
+      mark([1416, -264, 128], [1556, -72, 288], { netname: "ship_lock_h9_airlock", message: "ship_lock_outer ship_lock_inner", h9_when: "docked" }),
+      mark([1416, -264, 128], [1556, -72, 288], { netname: "ship_lock_h9_air", h9_when: "sealed" }), // the same room away from a bay (sealed: in flight too)
       mark([44, -64, 0], [160, 64, 112], { netname: "ship_stern_h9_airlock", message: "ship_stern_outer ship_stern_inner", h9_when: "docked" }),
     ];
   })(),
@@ -310,7 +313,7 @@ writeFileSync(file, writeMap(map));
 // checked as it stands in a bay: the stand-ins for the doors ("sealed", "flight") are never there together with them
 const whenOf = (e) => e.h9_when ?? e.keys?.h9_when ?? e.properties?.h9_when;
 const docked = { ...map, entities: entities.filter((e) => !["sealed", "flight"].includes(whenOf(e))) };
-if (docked.entities.length !== entities.length - 2) throw new Error("the stand-ins were not found");
+if (docked.entities.length !== entities.length - 10) throw new Error("the stand-ins were not found"); // 2 walls, the lock's room away from a bay, 7 rooms in flight
 const plan = checkPlan(docked, { textures });
 for (const e of plan.errors) console.log("ERROR: " + e);
 for (const w of plan.warnings) console.log("warning: " + w);

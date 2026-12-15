@@ -339,7 +339,8 @@ VACUUM MAPS (docs\ARP_UNIFORMS.txt, 12: adv_space_ maps and configs\arp\space_ma
 is left out, and the random adventure of this game never is one. They are picked by hand only, and the Adventures, Ports and Other servers lists mark
 them " (vacuum)".
 AIR IN A SHIP. On a vacuum map a ship that has landed has air inside (ARP_H9Air, docs\ARP_AIR.txt, 3b): nobody chokes in it, suit or not. Its ways out
-are airlocks that cycle; on the cargo ship the starboard lock and the stern (the door to the pad, and an inner door behind it). Elsewhere they are plain doors.
+are airlocks that cycle, only while it stands in a bay; on the cargo ship the starboard lock and the stern (the door to the pad, and an inner door
+behind it). In open space and in flight nothing cycles and the outer doors stay shut. On a map that is not a vacuum map they are plain doors.
 A new ship gets it from marks: func_illusionary entities whose netnames end in h9_air (rooms) and h9_airlock (locks).
 
 6. COMMANDS

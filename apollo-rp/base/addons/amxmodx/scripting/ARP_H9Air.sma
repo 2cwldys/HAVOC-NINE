@@ -51,6 +51,8 @@
 #define AIR_SCAN_TASK 48811
 #define AIR_MARKS   32                // rooms marked in the map
 #define AIR_SEALS   4                 // the doors that seal one of them
+#define AIR_TAG     48812             // pev_iuser3 of a mark this plugin has made a lock of: a ship placed again (reTS does at every touchdown
+                                      // and take-off) has a new mark, maybe on the same entity number and with the same name, but untagged
 
 #define OUTER 0
 #define INNER 1
@@ -676,7 +678,7 @@ public Scan()
 		new now[48]
 		if(pev_valid(g_Mark[l]))
 			pev(g_Mark[l],pev_netname,now,charsmax(now))
-		if(!pev_valid(g_Mark[l]) || !equal(now,g_MarkName[l]))
+		if(!pev_valid(g_Mark[l]) || !equal(now,g_MarkName[l]) || pev(g_Mark[l],pev_iuser3) != AIR_TAG)
 		{
 			g_Mark[l] = -1
 			g_Leaves[l][OUTER] = 0
@@ -703,7 +705,7 @@ public Scan()
 			continue
 		new known = false
 		for(new l = 0;l < g_Locks && !known;l++)
-			if(g_Mark[l] == ent && equal(g_MarkName[l],name))
+			if(g_Mark[l] == ent && equal(g_MarkName[l],name) && pev(ent,pev_iuser3) == AIR_TAG)
 				known = true
 		if(known)
 			continue
@@ -722,6 +724,7 @@ public Scan()
 		pev(ent,pev_message,text,charsmax(text))
 		parse(text,outer,charsmax(outer),inner,charsmax(inner))
 		g_Mark[l] = ent
+		set_pev(ent,pev_iuser3,AIR_TAG)
 		copy(g_MarkName[l],charsmax(g_MarkName[]),name)
 		copy(g_Name[l],charsmax(g_Name[]),name)
 		g_Box[l] = b

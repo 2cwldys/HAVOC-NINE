@@ -71,11 +71,16 @@ and inside ships (and anything else marked in a map) on a vacuum map.
  where they are put (spawnflags 32), and the lock starts from where they stand. A ship's door is shut at its ship's origin (reTS places it there and moves
  it with the ship), a map's door at 0 0 0. The plugin hides every mark; give them rendermode 2 and renderamt 0 as well, so that they are never seen without it.
  A mark that goes (the ship takes off) takes its lock with it; a mark with h9_when docked is there only while the ship stands in a bay.
+ reTS places a ship's entities again at every touchdown and take-off, each time with only those of its state (no h9_when: parked, in a bay or
+ not; docked; sealed: away from a bay, and in flight; flight: in flight only). So a room needs a copy with h9_when flight to have air while the
+ ship flies, and a lock should be h9_when docked: away from a bay there is nowhere to go, and its room is a room with air (h9_when sealed).
+ The plugin tags a mark it made a lock of (pev_iuser3), so that a mark placed again on the same entity number makes a new lock.
  A cheap mark: two small cubes in opposite corners of the room, a unit off its walls. The entity's bounds are the room; it adds almost no faces.
 
- The cargo ship (export-map\h9_tsrp_cargoship\ship.mjs) has seven ship_h9_air rooms (every room but the two locks), the lock ship_lock_h9_airlock
- (doors ship_lock_outer, the hull door airlock_outer, and ship_lock_inner) and, while it is docked, ship_stern_h9_airlock (ship_stern_outer, the stern
- door to the pad, and ship_stern_inner, the door at the end of the way out). It has no lights: a sprite spawned with a ship that lands in a running game
+ The cargo ship (export-map\h9_tsrp_cargoship\ship.mjs) has seven ship_h9_air rooms (every room but the two locks; each with its flight copy) and,
+ while it is docked, two locks: ship_lock_h9_airlock (doors ship_lock_outer, the hull door airlock_outer, and ship_lock_inner) and
+ ship_stern_h9_airlock (ship_stern_outer, the stern door to the pad, and ship_stern_inner, the door at the end of the way out). Away from a bay the
+ starboard lock is the room ship_lock_h9_air, its outer door shut (named airlock_outer, it opens to no touch), and nothing cycles. It has no lights: a sprite spawned with a ship that lands in a running game
  must already be loaded, and glow04 may not be.
 
 
@@ -95,5 +100,6 @@ and inside ships (and anything else marked in a map) on a vacuum map.
    * In again: the outer shuts, it fills, the inner opens; the choking stops once it is filled.
    * Somebody in the open doorway: "Stand clear", nothing moves until he steps out. A request from the other side while it pumps is refused.
    * arp_h9_air 0: the doors open when walked into, as before.
-   * A cargo ship landed on a vacuum map: no choking inside; arp_h9_air_status lists its marked rooms and its two locks. Out by the stern: the inner door,
+   * A cargo ship landed on a vacuum map: no choking inside, also while it lands and takes off; arp_h9_air_status lists its marked rooms and
+     its two locks. Away from a bay (open space): no lock listed, the outer airlock door stays shut, no choking in the airlock. Out by the stern: the inner door,
      then the stern door, cycled. On the hive (no vacuum) the same doors open as plain doors.
