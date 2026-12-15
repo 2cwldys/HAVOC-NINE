@@ -56,6 +56,16 @@ admins can pick one up or destroy it, and the police can look for contraband in 
    spot <x> <y> <z> <radius> [town]              or within so many units of a point
  town: which treasury takes the sales tax: al, pc or xe on h9_tsrp_hive, "all" elsewhere and when it is left out. A line that starts with ; is a comment.
 
+ SEEN BY WHOEVER CARRIES A STALL. A player with a Market Stall in his inventory sees every market of the map (the owner, 2026-12-15): over its middle a
+ mark floats, a stall's striped awning over its counter with an arrow down to the floor, bobbing in a glow that breathes, three sparks circling it; along
+ its edge a line of glowing dashes runs on the floor, around the market, following the floor where it rises or falls. Purple in the faint parts, gold
+ in the bright, as the menu's headings. Nobody else sees them: once the stall is set down, or sold, or dropped, they are gone for him within half a
+ second, and they come back when he has one again. A spot line is shown as the square that is tested.
+   sprites\h9_stall_mark.spr   the mark, 16 frames played at 10 a second; sprites\h9_stall_edge.spr the dashes' texture, scrolled 60 units a second
+   (modelling\arpicons\make_stall_sprites.py makes both, out\h9_stall_mark.png and out\h9_stall_edge.png show them). The mark is an entity
+   and each piece of the edge a beam entity (at most 24 a market) made as the map loads and sent only to those who carry a stall (AddToFullPack).
+   A server without the sprites shows nothing and works as before.
+
  Shipped: h9_tsrp_hive has three markets (the plaza of Paradise City, the concourse of Xenon City, the main street of Alexandria) and h9_tsrp_newbyzantium one (the
  bazaar hall). THEIR BOXES WERE WORKED OUT FROM THE MAP'S ROAM SPOTS AND NPC PLACES, NOT WALKED IN A GAME: stand where a market should be, look at your place
  (arp_getinfo, an ARP admin's, prints Origin), and correct the box.
@@ -111,6 +121,7 @@ admins can pick one up or destroy it, and the police can look for contraband in 
 --------
    addons\amxmodx\scripting\ARP_H9Stalls.sma            the plugin (after ARP_H9Craft in plugins.ini: its item is registered after all others)
    addons\amxmodx\configs\arp\maps\<map>\stalls.ini     the markets of a map
+   sprites\h9_stall_mark.spr, sprites\h9_stall_edge.spr   the markets as a stall carrier sees them (section 3)
    addons\amxmodx\configs\arp\crafting_craft.ini        the recipe of the Market Stall
    addons\amxmodx\configs\arp\arp.cfg                   the settings
    h9web\modules\presence\arpstalls.js                  the site's half; migration 42 makes its tables arp_stalls and arp_stall_items
@@ -118,7 +129,8 @@ admins can pick one up or destroy it, and the police can look for contraband in 
 
 8. WHAT TO LOOK AT IN A GAME
 ----------------------------
-   1. Build a Market Stall at a Crafting Bench. Use it outside a market: it says to go to one. Use it in the plaza of Paradise City: it stands.
+   1. Build a Market Stall at a Crafting Bench: every market of the map shows its mark and its glowing edge, to you alone (a second player
+      without a stall sees nothing). Use it outside a market: it says to go to one. Use it in the plaza of Paradise City: it stands.
    2. A second one: refused. Too close to another stall: refused.
    3. E on it: the window. Drag things in and out. CTRL+E: Prices, give one a price; Name it; Turn it.
    4. A second player: E shows the name and what is for sale; buy 1 and all. His wallet, then his bank, goes down; the owner's bank goes up by the price less 5 percent;

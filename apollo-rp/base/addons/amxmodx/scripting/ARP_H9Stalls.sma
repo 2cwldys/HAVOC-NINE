@@ -50,6 +50,14 @@ public NativeFilter(const name[],index,trap)
 #define AREAS 32
 #define PRICE_MAX 100000000
 #define SUM_MAX 2000000000
+// the markets shown to a player who carries a Market Stall (marks_make): an animated mark over each, its edge glowing on the floor
+#define MARK_SPR "sprites/h9_stall_mark.spr"   // modelling\arpicons\make_stall_sprites.py
+#define EDGE_SPR "sprites/h9_stall_edge.spr"
+#define MARK_FRAMES 16
+#define MARK_UP 96.0                 // the mark's middle over the market's floor
+#define EDGES 24                     // beams on one market's edge at most
+#define EDGE_STEP 320.0              // the longest beam: where the floor rises or falls they follow it
+#define FX_MAGIC 0x48395354          // pev iuser2 of the marks and the edges
 
 enum { BOOKS_WAIT, BOOKS_LOCAL, BOOKS_CENTRAL }
 enum { ASK_NONE, ASK_PUT, ASK_TAKE, ASK_NAME, ASK_PRICE, ASK_STOCK, ASK_UNSTOCK, ASK_BUY, ASK_SEIZE }
@@ -77,6 +85,11 @@ new g_Areas
 new Float:g_ALo[AREAS][3]
 new Float:g_AHi[AREAS][3]
 new g_ATown[AREAS][12]
+new g_SprMark,g_SprEdge              // their precache: 0, not on disk
+new g_FxLo,g_FxHi                    // the entity numbers the marks and edges lie between (0: none)
+new g_AMark[AREAS]
+new g_MarkFrame
+new bool:g_ShowTo[MAX_PLAYERS + 1]   // he carries a Market Stall: he sees the markets
 
 // the stalls of this map
 new bool:g_SOn[STALLS]
@@ -125,6 +138,10 @@ public plugin_precache()
 
 	copy(g_Model,charsmax(g_Model),"models/arp/craftbench.mdl")
 	h9_cfg_text("arp_h9_stalls_model",g_Model,charsmax(g_Model))
+	if(file_exists(MARK_SPR,true))
+		g_SprMark = engfunc(EngFunc_PrecacheModel,MARK_SPR)
+	if(file_exists(EDGE_SPR,true))
+		g_SprEdge = engfunc(EngFunc_PrecacheModel,EDGE_SPR)
 	g_HasModel = bool:file_exists(g_Model,true)
 	if(g_HasModel)
 		engfunc(EngFunc_PrecacheModel,g_Model)
@@ -156,6 +173,9 @@ public plugin_init()
 	register_clcmd("arp_stall_name","CmdTyped")
 
 	set_task(1.0,"BooksTick",0,"",0,"b")
+	register_forward(FM_AddToFullPack,"FxFullPack",0)
+	set_task(0.5,"FxWho",0,"",0,"b")
+	set_task(0.1,"FxFrame",0,"",0,"b")
 }
 
 public ARP_Error(const Reason[])
@@ -173,7 +193,10 @@ public ARP_RegisterItems()
 }
 
 public plugin_cfg()
+{
 	areas_read()
+	marks_make()
+}
 
 bool:on()
 	return get_pcvar_num(p_On) != 0 && g_Item > 0
@@ -255,6 +278,159 @@ area_at(const Float:at[3])
 			return a
 
 	return -1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the markets, seen
+
+// The floor under a point of a market: from the top of its box down to well under its bottom. The bottom's own height when nothing is hit
+Float:floor_at(a,Float:x,Float:y)
+{
+	new Float:from[3],Float:to[3],Float:end[3],Float:frac,tr = create_tr2()
+	from[0] = x
+	from[1] = y
+	from[2] = g_AHi[a][2]
+	to[0] = x
+	to[1] = y
+	to[2] = g_ALo[a][2] - 160.0
+	engfunc(EngFunc_TraceLine,from,to,IGNORE_MONSTERS,0,tr)
+	get_tr2(tr,TR_flFraction,frac)
+	get_tr2(tr,TR_vecEndPos,end)
+	free_tr2(tr)
+	return frac < 1.0 ? end[2] : g_ALo[a][2] - 36.0
+}
+
+fx_new(const cls[])
+{
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return 0
+	set_pev(ent,pev_classname,cls)
+	set_pev(ent,pev_iuser2,FX_MAGIC)
+	set_pev(ent,pev_solid,SOLID_NOT)
+	set_pev(ent,pev_movetype,MOVETYPE_NONE)
+	if(!g_FxLo || ent < g_FxLo)
+		g_FxLo = ent
+	if(ent > g_FxHi)
+		g_FxHi = ent
+	return ent
+}
+
+// One beam of a market's edge from p to q: an entity the game draws as a beam (FL_CUSTOMENTITY, BEAM_POINTS) that scrolls its dashes along
+edge_new(const Float:p[3],const Float:q[3])
+{
+	new ent = fx_new("arp_h9_stall_edge")
+	if(!ent)
+		return
+	engfunc(EngFunc_SetModel,ent,EDGE_SPR)
+	set_pev(ent,pev_flags,pev(ent,pev_flags) | FL_CUSTOMENTITY)
+	set_pev(ent,pev_rendermode,0)            // BEAM_POINTS, no flags: from origin to angles
+	engfunc(EngFunc_SetOrigin,ent,p)
+	set_pev(ent,pev_angles,q)
+	set_pev(ent,pev_scale,40.0)              // its width: 4 units (sent in tenths)
+	set_pev(ent,pev_animtime,6.0)            // the dashes scroll 0.6 of the texture a second, 60 units (sent in tenths)
+	set_pev(ent,pev_renderamt,210.0)
+	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
+	set_pev(ent,pev_body,0)                  // no noise
+	set_pev(ent,pev_frame,0.0)
+	// its box holds both ends, so that it is sent wherever either is in sight
+	new Float:lo[3],Float:hi[3]
+	for(new i;i < 3;i++)
+	{
+		lo[i] = floatmin(p[i],q[i]) - p[i] - 8.0
+		hi[i] = floatmax(p[i],q[i]) - p[i] + 8.0
+	}
+	engfunc(EngFunc_SetSize,ent,lo,hi)
+}
+
+// As the map loads: the mark over each market and its edge on the floor, seen by nobody until FxWho says who carries a stall
+marks_make()
+{
+	// the switch from the file: arp.cfg may not have run yet as the map loads
+	if(!h9_cfg_num("arp_h9_stalls",0) || !g_SprMark || !g_SprEdge)
+		return
+
+	for(new a;a < g_Areas;a++)
+	{
+		new Float:cx = (g_ALo[a][0] + g_AHi[a][0]) / 2.0,Float:cy = (g_ALo[a][1] + g_AHi[a][1]) / 2.0,Float:at[3]
+		at[0] = cx
+		at[1] = cy
+		at[2] = floor_at(a,cx,cy) + MARK_UP
+		new m = fx_new("arp_h9_stall_mark")
+		if(m)
+		{
+			engfunc(EngFunc_SetModel,m,MARK_SPR)
+			engfunc(EngFunc_SetOrigin,m,at)
+			engfunc(EngFunc_SetSize,m,Float:{-32.0,-32.0,-32.0},Float:{32.0,32.0,32.0})
+			set_pev(m,pev_rendermode,kRenderTransAdd)
+			set_pev(m,pev_renderamt,230.0)
+			set_pev(m,pev_scale,0.9)
+			set_pev(m,pev_frame,0.0)
+			g_AMark[a] = m
+		}
+
+		// the edge: its four sides cut into beams no longer than EDGE_STEP, and fewer than EDGES in all, each end on the floor
+		new Float:cx4[5],Float:cy4[5]
+		cx4[0] = g_ALo[a][0]; cy4[0] = g_ALo[a][1]
+		cx4[1] = g_AHi[a][0]; cy4[1] = g_ALo[a][1]
+		cx4[2] = g_AHi[a][0]; cy4[2] = g_AHi[a][1]
+		cx4[3] = g_ALo[a][0]; cy4[3] = g_AHi[a][1]
+		cx4[4] = cx4[0]; cy4[4] = cy4[0]
+		new Float:around = 2.0 * ((g_AHi[a][0] - g_ALo[a][0]) + (g_AHi[a][1] - g_ALo[a][1]))
+		new Float:step = floatmax(EDGE_STEP,around / float(EDGES - 4))
+		for(new k;k < 4;k++)
+		{
+			new Float:len = floatsqroot((cx4[k + 1] - cx4[k]) * (cx4[k + 1] - cx4[k]) + (cy4[k + 1] - cy4[k]) * (cy4[k + 1] - cy4[k]))
+			new n = max(1,floatround(len / step,floatround_ceil)),Float:p[3],Float:q[3]
+			p[0] = cx4[k]
+			p[1] = cy4[k]
+			p[2] = floor_at(a,p[0],p[1]) + 3.0
+			for(new j = 1;j <= n;j++)
+			{
+				new Float:t = float(j) / float(n)
+				q[0] = cx4[k] + (cx4[k + 1] - cx4[k]) * t
+				q[1] = cy4[k] + (cy4[k + 1] - cy4[k]) * t
+				q[2] = floor_at(a,q[0],q[1]) + 3.0
+				edge_new(p,q)
+				p = q
+			}
+		}
+	}
+	log_amx("[ARP] stalls: %d markets shown to stall carriers",g_Areas)
+}
+
+// Who sees the markets: a player who carries a Market Stall, while stalls are on
+public FxWho()
+{
+	new bool:on_ = on()
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		g_ShowTo[id] = on_ && is_user_connected(id) && !is_user_bot(id) && ARP_GetUserItemNum(id,g_Item) > 0
+}
+
+// The marks turn their frames, while somebody sees them
+public FxFrame()
+{
+	if(!g_FxLo)
+		return
+	new bool:any
+	for(new id = 1;id <= MAX_PLAYERS && !any;id++)
+		any = g_ShowTo[id]
+	if(!any)
+		return
+	g_MarkFrame = (g_MarkFrame + 1) % MARK_FRAMES
+	for(new a;a < g_Areas;a++)
+		if(g_AMark[a] && pev_valid(g_AMark[a]))
+			set_pev(g_AMark[a],pev_frame,float(g_MarkFrame))
+}
+
+// A mark or an edge goes only to a player who sees the markets
+public FxFullPack(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent < g_FxLo || ent > g_FxHi || !g_FxLo || host < 1 || host > MAX_PLAYERS || g_ShowTo[host])
+		return FMRES_IGNORED
+	if(!pev_valid(ent) || pev(ent,pev_iuser2) != FX_MAGIC)
+		return FMRES_IGNORED
+	forward_return(FMV_CELL,0)
+	return FMRES_SUPERCEDE
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the stalls
@@ -1791,6 +1967,7 @@ public H9Stall_Answer(id,ok,num,delta,const message[])
 
 public client_disconnected(id)
 {
+	g_ShowTo[id] = false
 	g_Ask[id] = ASK_NONE
 	g_Gives[id] = 0
 	g_Typing[id] = TYPE_NONE
