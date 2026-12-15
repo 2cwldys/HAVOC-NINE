@@ -100,6 +100,13 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    cvar password before it connects, and takes it out when the relay's way ends. The player of the game needs none. On any other map
    the game has the password it had before again. A password the player set for his game himself is passed on in the same way, when it is
    up to 32 letters and digits: who follows him through a city's gate need not know it. With another one his chat says that they cannot.
+   That needs havoc9.org's arpspace.js of 2026-12-14 or later, which takes 1 to 32 characters (it took 8 to 32): the site goes out
+   before the plugins (apollo-rp\ORIGIN.txt, 146; docs\ARP_CENTRAL.txt, 7).
+ * THE NAME OF THE SHIP'S GAME. A player's own game that runs his ship in open space is called "<name>'s ship" in the lists of games:
+   the character's name where the game knows it (the list of ships has it for the character's slot, or it is the name he went by on
+   the roleplay server he left), else the player's. Landed on another map it has his own name for servers again; back in open space the
+   ship's name. A game a city's gate starts is "<character>'s adventure" (docs\ARP_GATE.txt). Engine: SV_H9ShipName,
+   engine-h9-gamename.patch (PATCH_CHANGELOG.md, 86).
  * THE AIR OF OPEN SPACE (arp_h9_ships_ambience, 25 percent in arp.cfg; 0 = none). A quiet loop of air and the hum of the ship's machines
    (sound\h9\space_ambience.wav, made by modelling\make-ship-sounds.py) plays everywhere on the open-space map, for everybody who joins.
  * THE SOUNDS OF A TAKE-OFF AND A LANDING (arp_h9_ships_flight_sounds, 1 in arp.cfg; 0 = none). A take-off and a landing that fly play
@@ -331,6 +338,9 @@ is 1). The items are ARP_Uniforms'; docs\ARP_UNIFORMS.txt, 12.
 VACUUM MAPS (docs\ARP_UNIFORMS.txt, 12: adv_space_ maps and configs\arp\space_maps.ini) are never the goal of "Join random adventure": an open server on one
 is left out, and the random adventure of this game never is one. They are picked by hand only, and the Adventures, Ports and Other servers lists mark
 them " (vacuum)".
+AIR IN A SHIP. On a vacuum map a ship that has landed has air inside (ARP_H9Air, docs\ARP_AIR.txt, 3b): nobody chokes in it, suit or not. Its ways out
+are airlocks that cycle; on the cargo ship the starboard lock and the stern (the door to the pad, and an inner door behind it). Elsewhere they are plain doors.
+A new ship gets it from marks: func_illusionary entities whose netnames end in h9_air (rooms) and h9_airlock (locks).
 
 6. COMMANDS
 -----------

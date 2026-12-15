@@ -76,8 +76,17 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
        a player whom his side wants                         5     arp_h9_ranks_wanted
        a player of a faction his side is at war with        5     arp_h9_ranks_enemy
        a soldier (bot) of such a faction                    1     arp_h9_ranks_soldier
+       mutants: every 25th he kills (msscript's monsters    1     arp_h9_ranks_mutant, arp_h9_ranks_mutant_kills (25; the count starts
+       that are enemies of players)                               again on every map). The plugin's own default is 0: none
+       a boss: a mini-boss to its killer, the final boss    10    arp_h9_ranks_boss, at once. The plugin's own default is 0
+       to everyone in play
+   The numbers are arp.cfg's. A Proletarian gets none for mutants and bosses.
    The same player counts once in 24 hours (arp_h9_ranks_again, minutes). The Republic and the Insurrection are always at war.
    /rank says the reputation and what the next rank needs.
+ * EXPERIENCE FOR A KILL. A player who kills another player, on roleplay and adventure maps alike, gets experience for his character
+   in the skill of the weapon (msscript's skills): 300 (arp_h9_kill_xp), and 50 more for each level of the victim (arp_h9_kill_xp_level).
+   None for one of his own faction or a friend of it, nor of his own squad, nor for bots. The same player gives it once in 30 minutes
+   (arp_h9_kill_xp_again). The plugin's own default of arp_h9_kill_xp is 0: none; arp.cfg has 300. This is not reputation.
  * PROMOTION. At any recruiter of one's side, "Ranks and promotion" lists the ranks. One that the reputation has reached is taken with a
    click; the others are grey and say what they need. The Medical Division is in the Republic's list.
    With arp_h9_ranks_window 1 the list is a window: the rank, the reputation and a bar to the next rank, and each ladder from its lowest rank

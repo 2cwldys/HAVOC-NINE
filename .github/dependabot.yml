@@ -1,11 +1,12 @@
 version: 2
 updates:
-  # SMAK is a submodule of deoroot/SMAK: a pull request moves its pointer to the newest commit of the branch main, daily
+  # SMAK (deoroot/SMAK, branch main), sdhlt (2cwldys/sdhlt, branch goldsrc) and ES (voidtools/ES, branch main): a pull request moves
+  # each pointer to the newest commit of its branch, daily
   - package-ecosystem: gitsubmodule
     directory: /
     schedule:
       interval: daily
-    # Only SMAK, which is what the line above was always meant to cover. The engine's
+    # Only SMAK, sdhlt and ES, the allow list below. The engine's
     # pin cannot move on its own: every H9 engine change is a patch applied on top of
     # pristine upstream, so a bump has to carry the re-anchored patches in the SAME
     # commit or a fresh clone stops building (docs\ADD_AN_ENGINE_CHANGE.txt, and

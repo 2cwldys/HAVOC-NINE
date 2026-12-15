@@ -120,6 +120,10 @@
    * Metamod and AMX Mod X: MAX_PLAYERS 128, and amxconst.inc for the plugins;
    * the plugins: their tables sized from it;
    * RCBot: MAX_PLAYERS 128;
+   * EntMod and HookMod: ENT_MAXPLAYERS and HOOK_MAXPLAYERS 129 (128 players).
+     EntMod's table of saved entities grows to the engine's maxEntities: its
+     old 1024 places were overrun by the hive's 2,300 and more entities, and
+     the server crashed (docs\BUILDING.txt, 6b);
    * delta.lst: iuser2 at 8 bits;
    * the wire: slot numbers as whole bytes.
  Building for 128 costs almost nothing at run time. The large costs (memory,

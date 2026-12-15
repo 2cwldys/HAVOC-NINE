@@ -27,7 +27,7 @@ the patches changed, and nothing noticed code that exists only in the native bui
      (tools\webclient-test\smoke.mjs) in a headless browser.
   4. writes webclient-bin\INPUTS.json. Nothing here commits.
 
-It is a heavy job: it takes D:\temp\HEAVY-JOB.lock for the build (--lock-held when the caller holds it already, --wait <min>
+It is a heavy job: it takes the heavy-job lock (export-map\heavy.mjs) for the build (--lock-held when the caller holds it already, --wait <min>
 to wait for another holder instead of giving up). Exit codes: 0 up to date, 1 out of date (--check), 3 parity problems,
 4 smoke test failed, 5 lock held, 6 a build step failed.
 */
@@ -37,6 +37,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { lockFile } from "../export-map/heavy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "webclient-build");
@@ -45,7 +46,7 @@ const STAGE = path.join(OUT, "stage");
 const RECORD = path.join(BIN, "INPUTS.json");
 const CACHE = path.join(OUT, ".sync-cache.json");
 const PAGE = path.join(ROOT, "havoc9.org", "webclient");
-const LOCK = process.env.H9_HEAVY_LOCK || "D:\\temp\\HEAVY-JOB.lock";
+const LOCK = lockFile(); // the shared heavy-job lock (export-map\heavy.mjs)
 const REPO = process.env.H9_REPO || "D:\\GIT Storage\\ts_h9_team_elimination";
 const HL = process.env.H9_HL || "D:\\SteamLibrary\\steamapps\\common\\Half-Life";
 const LOCAL = process.env.H9WEB_LOCAL || path.join(process.env.LOCALAPPDATA || os.homedir(), "h9web-local");

@@ -862,3 +862,37 @@ Planned for later (owner)
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
 
 Not to be released: 1.71 only on the owner's word.
+
+The mining asteroid, adv_space_asteroid (14 December)
+-----------------------------------------------------
+
+On the branch asteroid, started from crafting. The owner's order of work: 1 the map, 2 the mining laser, 3 the crystals,
+their prices and the Dock Master's menu, 4 ships and the gate on the asteroid, 5 the fights and the bosses, 6 the site,
+the docs and the presets. Made for a squad of 3 to 4.
+
+  BUILT     The map's layout, made with SMAK: export-map\adv_space_asteroid (README.txt there says how it is built,
+            plan.mjs has every place and height). Four landing bays for the largest ship and Cinder Station (air: the
+            adventure gate's room, the Dock Master's room) on a dark, open surface with a crater; under it a mine of three
+            levels, each with a boss's arena (Cyclopus, Insane Cancer, the Tube Queen) and a lift back up to the surface.
+  BUILT     A vacuum map (its name starts with adv_space_): outside the station a player needs a space suit and its air
+            (ARP_UNIFORMS.txt, 12). Join random never picks it; the gate's list shows "Space Asteroid (vacuum)" (ARP_GATE.txt).
+  BUILT     BSP2, compiled -engine xash with our own compilers, the sdhlt submodule (H9_VHLT names their folder): only H9's
+            engine loads it. They need export-map\adv_space_asteroid\sdhlt-more-planes.patch until the submodule is moved
+            past the fork's commit d676528 (XASH_MAPPING_LIMITATIONS.txt, 5b).
+  BUILT     Checked on 14 December: no leak, no brush dropped; smak map-check --engine xash passes; smak map-reach reaches
+            every door, lift and bay from the start, and nobody gets over the rim. Left: 28 small hollows among the
+            surface's crags (64 x 64 at most) that the test finds no way out of, to be tried in the game at its low gravity.
+  BUILT     Air in Cinder Station, and its two airlocks (ARP_H9Air, ARP_AIR.txt).
+  BUILT     A transporter pad in the Tube Queen's arena that takes players to Cinder Station, before the adventure gate: the
+            quick way out of the mine (ARP_H9Transporter, ARP_TRANSPORTERS.txt).
+  TODO      The compiled map is not in git yet. The owner commits it later, through Git LFS.
+  TODO      The mining laser (weapon 45) and its Mining Cells: a tool for mining only, barely any damage to people or
+            monsters, it mines every kind of crystal; on the M60's models, in a red design of our own. Sold by the Dock Master and made at the Crafting Bench.
+  TODO      Six crystals, white to violet: Quartz, Azurite, Verdite, Aurite, Pyrope, Voidstone. Planned: only the laser breaks
+            one, its pieces are ordinary items, the Black Markets of the cities buy them (nobody on the asteroid does), and
+            the Crafting Bench uses them (ARP_CRAFTING.txt). A new plugin, ARP_H9Mining, is to do it; it does not exist yet.
+            The map's build already writes the places to mine (out\crystals.json).
+  TODO      The Dock Master's menu as a tree (Buy: ships, fuel, space suits and oxygen, mining gear).
+  TODO      Ships and the gate on the asteroid: its bays as a port, and a gates.ini for the station's gate.
+  TODO      The fights: the mutants of each level, the three bosses in their arenas, the end chest, a Crystal kind of mutant.
+  TODO      The site (the map on the list of allowed maps), its picture, a document of its own, and the presets.

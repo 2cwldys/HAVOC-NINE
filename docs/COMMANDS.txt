@@ -2982,9 +2982,9 @@
    arp_h9_opendoor  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: arp_opendoor works, and tsm_opendoor says so and does nothing on these maps. 0: only tsm_opendoor, as in the match modes.
    arp_central_skill <player> <skill or all> <0-100>  (console; a central admin in the game)
-       Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee or
-       martialarts; the start of a name is enough. Saved with the character, no career XP, and written to the log. For the same admins as arp_central_model. Central servers
-       only; any other has the server console's msscript_skill.
+       Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee,
+       martialarts or crafting (the skill of the crafting benches, docs\ARP_CRAFTING.txt); the start of a name is enough. Saved with the character, no
+       career XP, and written to the log. For the same admins as arp_central_model. Central servers only; any other has the server console's msscript_skill.
    arp_h9_propclip_auto  (cvar, plugin default ""; configs\arp\arp.cfg ships "bench;atm;station_art;tablechair;cafe_bar")
        Words, split by ";": every ts_model prop whose model name holds one gets a solid box the size of its model, on any map, without a line in propclip.ini. Needs
        arp_h9_propclip 1.
@@ -6423,6 +6423,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_obj_msg_1             (empty)    side 1's round-start banner
  tsm_obj_msg_2             (empty)    side 2's
  tsm_alarm                 1          the siren from the first attack on
+                                      (a charge set on an objective, or a door a Breacher
+                                      forces; a forced door starts it only on a map with
+                                      siege objectives)
  tsm_alarm_vol             0.3        its volume, 0.0 to 1.0
  tsm_alarm_every           20         an H9 game's warning line pops up under the round
                                       timer and fades away; seconds between pops, 0 keeps it up

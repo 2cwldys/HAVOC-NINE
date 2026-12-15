@@ -19,6 +19,8 @@ The adventure maps themselves go on from one to the next as they always did; the
    shiponly is not the gate's at all: it is left out of the list below and of every random trip, and only a ship goes there.
  * ADVENTURE: PICK THE MAP. A list of every adventure map this game has (every adv_ map in maps\, in order, "adv_mars_base" shown as "Mars Base"; never one
    with "test" in its name). A vacuum map has " (vacuum)" after its name. The one picked is shown with "1. Go through the gate".
+   adv_space_asteroid, the mining asteroid, is such a map: "Space Asteroid (vacuum)". It is BSP2, so only H9's engine loads it
+   (docs\ARP_SPACE_ADVENTURE_PLAN.txt). Its own gate, in Cinder Station, is not set up yet (no gates.ini).
  * TAGGED PLAYERS (ARP_H9Tags, docs\ARP_TAGS.txt) go with you: as you step into the light they are held in it too, wherever they are on the map, each with
    a bar "Going with <you> in N". Whoever of them moves stays. They go where you go: to the server Join random found, or into your OWN game. For that this
    server tells havoc9.org who they are, and your game waits for its answer (three seconds at most); then each of their games goes into yours through
@@ -29,6 +31,8 @@ The adventure maps themselves go on from one to the next as they always did; the
    characters only: without HAVOC 9's central database you pick the character there).
  * It is your own game: a server can name a map of your own game and never an address. cl_h9_gatetravel 0 keeps your game on the server when the gate
    sends you out (the console says so). The browser game cannot follow.
+   The game is called "<character>'s adventure" in the lists of games, with the name of the character you played, on every adventure
+   map it goes on to (the engine's SV_H9ShipName, engine-h9-gamename.patch). On any other map it has your own name for servers again.
  * YOUR SQUAD AND YOUR SHIP'S CREW come along by themselves, both ways: whoever of them is within 600 units as you step into the light is held in it
    with you, and everybody tagged to you from anywhere on the map. Whoever moves stays. Seven at most.
  * With arp_h9_gate 0 the gate is not there and E at its place does nothing.
@@ -59,7 +63,8 @@ The adventure maps themselves go on from one to the next as they always did; the
         _h9_gate_from   the server he came from, "" when it is not a plain address
  5. In that game ARP_H9Central takes the character of _h9_gate_slot without asking, once (as it does for a character that came aboard a ship), and
     clears the cvar.
- The character is saved and let go by the server he leaves, as for anybody who disconnects.
+ The character is saved and let go by the server he leaves, as for anybody who disconnects. It is a clean leave: as the light closes
+ ARP_H9Gate tells ARP_H9Central so (H9Central_Leaving, docs\ARP_CENTRAL.txt, 6).
 
 3. gates.ini
 ------------

@@ -99,6 +99,10 @@ SIEGE  (ts_matchmode.amxx)
   last one falling wins the round. Every fall but the last gives lives and time back
   (tsm_siege_rewardlives, tsm_siege_extratime). A map is a siege map because it has
   objectives, whatever its name; no mode may claim one.
+  The alarm    the first attack of a round, a charge set on an objective or a door a Breacher
+               forces, starts a siren that loops until the round ends (tsm_alarm). A forced
+               door starts it only on a map with siege objectives: on an uplink, a flag or a
+               deathmatch map a locked door is a way through, not an attack.
 
 CAPTURE THE UPLINK  (ts_uplink.amxx, configs\ts_uplink.cfg)
   Both sides fight over one carried objective, the uplink.

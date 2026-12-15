@@ -238,7 +238,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist; on an adventure map it
      is Objectives instead: the objectives' window, also after its X closed it), Weapon
      attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on), Your mech (while you pilot one: its menu, with
-     Climb out; docs\ARP_MECH.txt), HUD options (for a game that draws the HUD as panels, the H9 client: 1. Show closed HUD panels
+     Climb out; docs\ARP_MECH.txt), Promote and demote (for an officer of the Republic or the Insurrection, with arp_h9_ranks_officers 1:
+     the list of the members below him; docs\ARP_FACTIONS.txt, 1b), HUD options (for a game that draws the HUD as panels, the H9 client:
+     1. Show closed HUD panels
      (h9_hud_reopen), 2. HUD bigger, 3. HUD smaller, 4. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
      tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 5. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 0. Close;
      docs\H9_VGUI.txt section 10) and Commands (arp_help). Leaving the
@@ -845,7 +847,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
 
   ARP_PropClip (ORIGIN item 48) puts an invisible solid box on each prop that has no collision of its own. On a Specialists map a ts_model is a studio-model prop (a bookshelf, a couch, a crate). The game
   library spawns it with a box of size 0 (reTS\dlls\TS_entities.cpp, CTSModel::Spawn), and the engine's player movement takes up only a solid that has a size and a model, so players and bots walk through every
-  ts_model of every map. The maps of The Specialists put invisible clip brushes round the props that must be solid; h9_tsrp_hive has none round the bookshelves of the Lord Minister's throne room. The map is
+  ts_model of every map. The maps of The Specialists put invisible clip brushes round the props that must be solid; h9_tsrp_hive has none round the bookshelves of the throne room (letter g: the Lord Commander's and the Lord Minister's). The map is
   not recompiled and the game library is not changed (that would make every ts_model of every map solid): the boxes are made at run time, from a file.
 
   * WHAT A BOX IS. An info_target (renamed arp_propclip) with SOLID_BBOX and MOVETYPE_NONE that carries the prop's own model, at the prop's own origin and angles, and the box as its size. The engine puts an

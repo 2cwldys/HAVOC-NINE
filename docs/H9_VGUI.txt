@@ -883,7 +883,10 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
  cent sign Apollo RP shows for money with arp_h9_credits 1: the single byte 0xA2 in a panel's or the HUD font's text, U+00A2 as UTF-8 in
  console, chat and centre text; include\h9_vgui.inc H9VGUI_CREDIT_PROTOCOL), "8" when it also draws the search of a handcuffed player (H9Search, docs\ARP_INVENTORY_WINDOW.txt, 3.4; ARP_Inventory
 carries the constant until include\h9_vgui.inc has it), "9" when it also takes money from the player searched (H9Search op 5, MONEY; H9VGUI_SEARCHMONEY_PROTOCOL, carried by ARP_Inventory likewise), "10" when it also draws the context menu of the use key on a player (H9Ctx,
-docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewise; a game with cl_h9_ctxmenu 0 says 9). A plugin
+docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewise; a game with cl_h9_ctxmenu 0 says 9), "11" when it
+ also reads H9FacWin and draws the faction window (H9VGUI_FACTION_PROTOCOL, carried by ARP_H9Factions; docs\ARP_FACTIONS.txt; a game with
+ cl_h9_factionwin 0 says 10), "12" when it also reads H9Craft and draws the crafting bench beside the inventory (CRAFT_PROTOCOL of
+ ARP_H9Craft; docs\ARP_CRAFTING.txt, docs\ARP_INVENTORY_WINDOW.txt 3.5; reTS cl_dll\h9_vgui.h H9V_PROTOCOL). A plugin
  sends a STATUS only to a game of protocol 2 or more (h9vgui_status says
  whether it did) and a MARK only to a game of protocol 3 or more (h9vgui_mark), and
  the rest keep the hudmessage or what the plugin gives them instead. The client registers it as a FCVAR_USERINFO cvar; FWGS puts

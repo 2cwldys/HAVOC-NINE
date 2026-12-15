@@ -501,7 +501,7 @@ CONTENTS
 5.5  SOLID PROPS  [docs\APOLLO_RP.txt 12; ORIGIN 48]
      What     an invisible solid box is put on props that the map left walk-through. It is the plugin ARP_PropClip,
               which is H9's own.
-     You see  the hive's two bookshelves of the Lord Minister's throne room and two bookcases stop players, bots and
+     You see  the hive's two bookshelves of the throne room (the Lord Commander's and the Lord Minister's) and two bookcases stop players, bots and
               most bullets. A shelf is not sure cover: some shots go through.
      Switch   arp_h9_propclip (plugin 0, arp.cfg 1; 0 = stock; live, looked at every second) and the map's
               propclip.ini (a file). tools\propclip_tool.py makes its lines and checks them against the map.
@@ -690,6 +690,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_wanted       5                      5                      live
   arp_h9_ranks_enemy        5                      5                      live
   arp_h9_ranks_soldier      1                      1                      live
+  arp_h9_ranks_mutant       0                      1                      live
+  arp_h9_ranks_mutant_kills 1                      25                     live; the count starts again on every map
+  arp_h9_ranks_boss         0                      10                     live
   arp_h9_ranks_again        1440                   1440                   live
   arp_h9_ranks_innocent     5                      5                      live
   arp_h9_ranks_prole_kills  1                      1                      live
@@ -699,6 +702,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_remove       0                      1                      live
   arp_h9_ranks_removed      7                      7                      live, for the next removal
   arp_h9_ranks_officers     0                      1                      live
+  arp_h9_kill_xp            0                      300                    live
+  arp_h9_kill_xp_level      50                     50                     live
+  arp_h9_kill_xp_again      30                     30                     live
   arp_h9_siege_writ         0                      1                      0 live; 1 from the next map (ARP_SIEGE.txt 15)
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ

@@ -21,7 +21,7 @@ plugins' hashes (the official presets) written from what H9XASH holds, and every
 
   The build is VERSION in ts_matchmode.sma ("1.60": the number after the dot goes up by one, the letter some builds carry goes). It is compiled into
   the plugin, so a bump is a build: build.bat compiles ts_matchmode with it (and writes the presets and tools\release-check.mjs --write), export.bat
-  carries the result to the export folders and the git copy; both run here under D:\temp\HEAVY-JOB.lock like every heavy job of this project, and
+  carries the result to the export folders and the git copy; both run here under the heavy-job lock (export-map\heavy.mjs) like every heavy job of this project, and
   refuse nothing but a game that is running from H9XASH. A step that fails puts the old build and the old release back.
   The hashes are the ones of tools\preset-check.mjs (docs\H9_PRESENCE.txt, 4d): a bump that changes ts_matchmode.amxx changes them, and the admin
   imports the new presets as ever.
@@ -31,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { lockFile } from "../export-map/heavy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -221,7 +222,7 @@ function main() {
   }
   if (has("no-build")) { say("--no-build: build.bat and export.bat are yours to run now; the presets are not written for it yet"); return; }
 
-  const LOCK = process.env.H9_HEAVY_LOCK || "D:/temp/HEAVY-JOB.lock";
+  const LOCK = lockFile(); // the shared heavy-job lock (export-map\heavy.mjs)
   const LOGS = process.env.H9_LOGDIR || (fs.existsSync("D:/temp") ? "D:/temp" : os.tmpdir());
   const token = "release-prepare pid " + process.pid + " | build.bat and export.bat for build " + to + " | since " + new Date().toISOString();
   let held = false;

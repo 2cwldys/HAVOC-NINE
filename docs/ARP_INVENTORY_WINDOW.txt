@@ -82,8 +82,10 @@ Server:  arp_h9_vgui, arp_h9_inv_window, arp_h9_inv_slots, arp_h9_inv_stack, arp
 ---------------
 
 A client says it can draw the window with the userinfo key _h9vgui at 6 or more (5 is H9Look, the aim plaque; 4 the buy window; 7 is 6
-and the credit sign, the cent sign Apollo RP shows for money with arp_h9_credits 1; 8 is 7 and the search window, H9Search; 9 is 8 and the money of a search; 10 is 9 and the context menu of the use key on a player, H9Ctx, section 7), and says 9 when cl_h9_ctxmenu is 0 and 5
-when cl_h9_arpinv or cl_h9_arpvgui is 0. The server sends the user messages below to such a client only (H9Search to one that says 8), and the client sends the
+and the credit sign, the cent sign Apollo RP shows for money with arp_h9_credits 1; 8 is 7 and the search window, H9Search; 9 is 8 and the money of a search; 10 is 9 and the context menu of the use key on a player, H9Ctx, section 7;
+11 is 10 and the faction window, H9FacWin; 12 is 11 and the crafting bench, H9Craft, 3.5), and says 10 when cl_h9_factionwin is 0, 9 when
+cl_h9_ctxmenu is 0 and 5 when cl_h9_arpinv or cl_h9_arpvgui is 0. The server sends the user messages below to such a client only (H9Search to one that
+says 8), and the client sends the
 console command h9inv. The layouts are the plugin's and the client's contract (the byte order is the engine's: little endian).
 
 Three plugin-registered user messages (H9Inv, H9Trade, H9Search), registered with engfunc(EngFunc_RegUserMsg, name, -1) exactly as ARP_Core registers H9ArpHud
@@ -172,6 +174,36 @@ D:\temp\wf\arpinv\DESIGN-M5.md; the plugin's own account is docs\ARP_INVENTORY.t
   it is open your own H9Inv messages keep flowing, and an H9Inv CLOSE closes the search with the window. The client's commands (through h9inv, ten a second):
   h9inv s take <cell> <n> (n of the cell <cell> of HIS grid) and h9inv s close. A take is never made by the client itself: the answer is H9Search SLOTS for his changed
   cell, H9Inv SLOTS for yours and an H9Search NOTE, and a take that cannot go on is answered by an H9Search CLOSE.
+
+3.5 H9Craft  (server -> client, to a client that says _h9vgui 12).  First byte = op. ARP_H9Craft.sma registers and sends it (its OP_ lines have
+the form of every op); reTS cl_dll\h9_arpinv_model.h reads it (CraftOp, OnCraft). The benches themselves, for players and admins: docs\ARP_CRAFTING.txt.
+  op 1 OPEN    byte 1; byte flags (0: none yet); short level (the player's Crafting level, -1 when the server has none); byte percent (how far he is
+               to the next level, 0..100); byte recipes (how many the bench has, 64 at most); string bench (its name)
+               the bench opens beside the inventory; a second OPEN starts it again
+  op 2 RECIPES byte 2; byte first; byte count; count x { short kind (the item it makes, 0 for one that has an effect alone); byte state (0 ready,
+               1 something is missing, 2 the Crafting level is too low; +16 when its things have to lie in its pattern); string name; string need
+               (what is missing, 48 at most) }
+  op 3 GRID    byte 3; 9 x { short kind; short count }   the nine tiles, three by three, kind 0 an empty one. What lies on a tile stays in the
+               player's inventory, held (the cell's reserved count), until the server says that the work is done
+  op 4 RESULT  byte 4; byte flags (bit0: the tiles make something, and the rest follows; without it nothing more); short kind; short count;
+               short times (how often the tiles' stacks are enough for it); short seconds; byte chance (percent); long price; byte level (the
+               Crafting level it needs); string what (the recipe's name); string effect (what it does beside the item or in its place); string
+               why (why it cannot be made now, "" when it can)
+  op 5 WORK    byte 5; short tenths in all (0: no work); short tenths done; byte left (how many are still to be made, this one among them): the bar
+  op 6 CLOSE   byte 6; byte why   the bench closes (the client does not read why)
+  op 7 SKILL   byte 7; short level; byte percent   the player's Crafting level, when it changes
+  The client's commands, through h9inv (ten a second, as the others; the server checks every argument):
+    h9inv c put <cell> <n> <tile>   n of an inventory cell onto a tile (the window sends 1 with shift, else all of the cell that is free);
+                                    tile 255: the first tile with that kind, else the first empty one
+    h9inv c back <tile> <n>         n of a tile back into the inventory; 0 all of it
+    h9inv c move <from> <to> <n>    n of a tile onto another; 0 all of it. A tile with another kind changes places with it
+    h9inv c recipe <row>            lays out that row's recipe from the inventory, as often as the things are there (where what is laid out
+                                    decides the grade: once, and the same row again lays out one more)
+    h9inv c craft <times>           starts the work: 1 for CRAFT ONE, RESULT's times for CRAFT ALL
+    h9inv c clear                   every tile back into the inventory
+    h9inv c stop                    stops the work; nothing is used up
+    h9inv c close                   closes the bench (a work that runs stops, nothing is used up)
+  While the work runs, every command but stop and close is refused with an H9Inv NOTE ("Stop the work first.").
 
 4. THE PICTURES
 ---------------

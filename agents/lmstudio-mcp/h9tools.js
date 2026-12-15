@@ -146,7 +146,7 @@ const ALWAYS =
     "Always, anywhere in this repo:\n" +
     "  - ASCII only in files and in commands. A non-ASCII character has broken tool calls here before.\n" +
     "  - Most files are CRLF. Edit them with an exact byte replace; sed -i rewrites the whole file to LF.\n" +
-    "  - One heavy job at a time: builds take D:/temp/HEAVY-JOB.lock. Never create that file by hand.\n" +
+    "  - One heavy job at a time: builds and map builds take the heavy-job lock (H9_HEAVY_LOCK if set, else D:/temp/HEAVY-JOB.lock where there is a D: drive, else HEAVY-JOB.lock in the temp folder). Never create that file by hand.\n" +
     "  - Never commit, branch or push unless you were asked to. No Co-Authored-By lines, ever.\n" +
     "  - CLAUDE.md in the repo root is the full set of working rules; CONTEXT.md is the map.";
 

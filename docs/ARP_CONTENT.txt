@@ -154,7 +154,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     i             the Insurrection (arp_h9_insurgent_access, i). Every Insurrection job holds it. A player whose job has it is on the Insurrection team of ARP's team play
                   (arp_teamplay 1) and shows as Insurgency on the look-at plaque. No job right holds it.
     j k l m       the Insurrection's hiring tiers, as c d e f are the Ministry's: j the junior ranks, k the NCOs, l the officers, m the high command.
-    n             the Liberator's own, as g is the Lord Minister's: no job right holds it, so only an admin can offer the job (section 4).
+    n             the Liberator's own, as g is the Lord Commander's and the Lord Minister's: no job right holds it, so only an admin can offer the job
+                  (section 4).
     o             the Proletarians' security (Labor Protection, jobs 41 to 48 of the hive). No job right holds it (a right of o would offer every one of the eight). None of o, p, q, r
                   is the police, medical or insurgent letter, so a holder stays on the Proletarians' team: never put one of them into arp_police_access, arp_medical_access or
                   arp_h9_insurgent_access (the holders would change team).
@@ -843,7 +844,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   103 of the 130 properties are for sale until somebody has one: tier 0 14, tier 1 16, tier 2 36, tier 3 21, tier 4 6, tier 5 10 (the 6 rectangular pods count in tier 0 and the Cult Gate in tier 1,
   the tiers their kinds give them, but the owner priced them by hand: 14,000 each and 30,000, marked * in the table). The other 27 are state property, which nobody can buy: no owner, price 0. 19 are
-  sealed to a letter: the guard posts and the Lord Minister's throne room (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and detention blocks), the Ministry
+  sealed to a letter: the guard posts and the throne room of the Lord Commander and the Lord Minister (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and detention blocks), the Ministry
   of Defense's own buildings of Xenon City and Alexandria (the cyber lab, the data center, generator station 5, the lab control room, the Aurora laboratories, map room and annex) and the MSR gate; 8
   stand open to everyone, so that no owner's lock can ever shut them (Paradise Bank, Tartec, Underground Public Gate, Underground Commercial Gate, Xenon Elevator, Xenon Level Doors, Maintenance Core
   Controls and Paradise Starport Gate: the ways through that a whole city uses). A shop front stays open to anyone until it is bought, and a property sealed to the Medical Division keeps that letter

@@ -422,10 +422,11 @@ use is written to the server's AMX log with both accounts.
                                                  set a skill of a player's character
 
 On adventure maps only. The skills are sidearms, primaries, specials, heavy, energy,
-swordsmanship, smallarms, bluntarms, axehandling, othermelee and martialarts; the start of a
-name is enough. It is saved with the character, gives no career XP, and is logged the same
-way. A server without the central database has the server console's msscript_skill
-<player index> <skill or all> <0-100>.
+swordsmanship, smallarms, bluntarms, axehandling, othermelee, martialarts and crafting (the
+skill of the crafting benches, ARP_CRAFTING.txt); the start of a name is enough. It is saved
+with the character, gives no career XP, and is logged the same way. A server without the
+central database has the server console's msscript_skill <player index> <skill or all>
+<0-100>.
 
 
 5. How it is kept safe
@@ -509,6 +510,25 @@ it), ARP_H9Central reads the command the engine runs as it drops the player: "di
 comes from his game, "kick" from the server. ARP_H9Logout calls H9Central_CleanExit (callfunc)
 just before its countdown lets him go.
 
+The plugins that send a player off tell ARP_H9Central so, with callfunc:
+
+  H9Central_Leaving(id, seconds)   he leaves within so many seconds, and it is not his doing, so
+                                   it is a clean leave; 0: he stays after all. ARP_H9Gate calls
+                                   it for the gate and the way back, ARP_H9Ships for a ship that
+                                   takes him to another server, ARP_H9Logout for the last
+                                   moments of its countdown.
+  H9Ships_OnShip(id)               ARP_H9Ships' answer, which ARP_H9Central asks: 1 for anybody
+                                   in open space and for who stands in a docked ship he may
+                                   board. Every leave from there is clean.
+
+The host of a local game (the player whose own PC runs it) takes his last save down with him
+when he closes it. So havoc9.org holds a mark on his character from his claim on (h9web
+host_held), and his next claim counts it as an unsafe leave unless his last save let it go.
+Each save of his that is no release says "hold": true while leaving would be unsafe, false
+while it is safe (aboard a ship, in open space, on his way through a gate, at the end of the
+logout countdown). ARP_H9Central sends a save at once when that changes, so the mark is off
+before his game closes. It needs the site of 2026-12-14 or later (section 7).
+
 
 7. Before a release
 -------------------
@@ -517,7 +537,11 @@ just before its countdown lets him go.
       test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js
       test/arpmaps.test.js test/arpbars.test.js test/arpexit.test.js passes
   [ ] backup made on the VPS, free disk space checked
-  [ ] site delivered and started before any game server is updated
+  [ ] site delivered and started before any game server is updated. The plugins of
+      2026-12-14 need its arp.js and arpships.js ("hold", host_held: section 6) and
+      arpspace.js (a password of 1 to 32 characters for the game a player follows his
+      leader into; it took 8 to 32): apollo-rp\ORIGIN.txt, 139 and 146. An older site
+      ignores "hold" and refuses the shorter password, and the relay stays shut
   [ ] central_debug connects (REMOTE) and shows the settings
   [ ] central_cli.py maps lists every roleplay and adventure map of this version that players
       shall play with central characters. A map with checksums has the new file's as well

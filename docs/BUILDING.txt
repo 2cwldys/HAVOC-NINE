@@ -160,6 +160,28 @@
    2026); its pre-build step is metamod\msvc\PreBuild.bat. Linux: CMakeLists.txt
    and build.sh.
 
+ 6b. ENTMOD AND HOOKMOD                                      EntMod4\src\
+ ---------------------------------------------------------------------------
+   EntMod and HookMod, the Metamod plugins in EntMod4\, built from their
+   source (EntMod4\src\EntMod4, HookMod and h9) with H9's changes; the .patch
+   notes are in EntMod4\patches\. Both hold 128 players. EntMod's table of
+   saved entities grows to the engine's own limit (gpGlobals->maxEntities;
+   EntSlot in EntMod4\src\EntMod4\admintools.cpp): the old table had 1024
+   places, the hive's 2,300 and more entities wrote over EntMod's own data,
+   and the server crashed as the hive loaded.
+       build-windows.ps1 [-Toolset v145]   EntMod_MM.dll, HookMod_MM.dll
+                                           (MSBuild; v143 by default)
+       build-linux.sh                      EntMod_i386.so, HookMod_i386.so
+                                           (g++ -m32, in Linux or WSL)
+       build-linux-cross.ps1 -Zig <zig.exe>
+                                           the same two .so files, made on
+                                           Windows with Zig's C++ compiler,
+                                           for glibc 2.17 or newer
+   All three are in EntMod4\src and write EntMod4\dist\. Zig without an
+   installation: python -m pip install --target C:\zig ziglang==0.13.0 gives
+   C:\zig\ziglang\zig.exe. The .so files made that way have not been run on a
+   Linux server yet.
+
  7. THE CLIENT PACKAGE                                   stage-h9xash.cmd
  ---------------------------------------------------------------------------
    H9XASH as players download it, each platform in its own ZIP from one run:
@@ -223,9 +245,10 @@
    build-linux.cmd -Setup -WithAmbuild (the h9build distro's tools; AMBuild
    is what builds AMX Mod X). Then build-linux.cmd; -Skip amxx leaves AMX Mod X
    out, -Steps rcbot,assemble runs only those, and -Stage packs dist\ after
-   the build (section 7). It refuses to start while D:\temp\HEAVY-JOB.lock
-   exists (one heavy job at a time). The steps are in linux\build-linux.sh,
-   the plan and status in docs\LINUX_SUPPORT.txt.
+   the build (section 7). It refuses to start while the heavy-job lock is
+   held (one heavy job at a time; section 10 says which file that is). The
+   steps are in linux\build-linux.sh, the plan and status in
+   docs\LINUX_SUPPORT.txt.
    The one part that is not built from source is the easy_http module that
    ts_advertise, h9_presence, h9_community, h9_compete and h9_rank need:
    assemble downloads the Next21 Team's AmxxEasyHttp 1.4.0 Linux release once
@@ -337,6 +360,35 @@
                       h9_tsrp_hive\merge.mjs, h9_tsrp_newbyzantium\city.mjs).
                       They compile with sdhlt-goldsrc-net\tools (SDHLT with
                       h9-bigcity-limits.patch). export-map\README.txt.
+                      adv_space_asteroid\build.mjs makes the mining asteroid,
+                      a BSP2 map that only H9's engine loads, with the
+                      compilers of the sdhlt submodule (below; H9_VHLT names
+                      their folder): adv_space_asteroid\README.txt.
+                      ONE HEAVY JOB AT A TIME. Every map build takes the
+                      heavy-job lock first (export-map\heavy.mjs): a second
+                      one waits ("waiting for the heavy job before this
+                      one: ...") and starts when the first ends. It is the
+                      one lock of the repository: the release and Linux
+                      builds (ship.ps1, build-linux.ps1), msscript's builds
+                      and rcbot_vis.mjs take the same file. The file is
+                      H9_HEAVY_LOCK if set, else "file =" in
+                      export-map\heavy.ini, else D:\temp\HEAVY-JOB.lock where
+                      there is a D: drive, else HEAVY-JOB.lock in the temp
+                      folder (the PowerShell builds read H9_HEAVY_LOCK, not
+                      heavy.ini: set that to move them all). It holds the
+                      job on its first line, then "pid N" and "since T". A
+                      lock whose process is gone is taken over. heavy.ini
+                      is yours to edit: lock = off (no lock), wait = off
+                      (stop at once and name the job that runs), every =
+                      the seconds between two looks. HEAVY_LOCK=off skips
+                      it for one run.
+   sdhlt\             a submodule: the owner's fork of SDHLT
+                      (github.com/2cwldys/sdhlt), the compilers with
+                      Xash3D's limits and BSP2. It follows the fork's branch
+                      goldsrc, and Dependabot moves it to that branch's
+                      newest commit, daily (.github\dependabot.yml). The
+                      asteroid needs one change it does not have yet:
+                      docs\XASH_MAPPING_LIMITATIONS.txt, 5b.
    modelling\         the player model scripts, on SMAK (modelling\README.txt).
    gfxwad-replace\    the purple gfx.wad: build.bat (it reads Half-Life's own
                       gfx.wad from your install).
