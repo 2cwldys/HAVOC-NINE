@@ -13,11 +13,17 @@ walk through it. The page reloads by itself when the map is compiled again.
       --no-open          do not open the browser (the address is printed)
 
 Textures and models come from the map's own game: a map in <mod>\maps uses the mod and valve beside it. A map
-anywhere else uses the H9XASH found over its folder, or over the program's. Close the window to stop it.
+anywhere else uses the H9XASH found over its folder, or over the program's.
+
+It opens in the default browser. Edge, Chrome, Brave, Vivaldi, Opera and other Chromium browsers show it in a
+window of its own, with no tabs and no address bar, and closing that window ends the program (that window keeps
+a browser profile of its own in the temp folder). Firefox opens it in a new window, others in a tab: then the
+program runs until its console window is closed.
 
 MAKING THE PROGRAM
 
   build.cmd       or: node tools\xash_bspviewer\build.mjs        dist\xash_bspviewer.exe, about 100 MB
+  --out <file>    builds it elsewhere, while the one in dist\ is open and cannot be replaced
 
   Needs Node 25.5 or later and nothing else: no package is fetched. The program is Node itself with the viewer and
   the 38 files of SMAK it uses inside it (Node's single executable applications); a module hook loads them from the

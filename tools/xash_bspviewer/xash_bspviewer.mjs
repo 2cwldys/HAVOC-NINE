@@ -1,6 +1,9 @@
 // Xash BSP Viewer: SMAK's map viewer (SMAK/cli/viewer) as a program of its own. It opens a compiled map, BSP2 and
 // Xash3D's large maps among them, or a map's source (.map), and shows it in 3D in the browser: textured and lit,
 // its entities as their models, walked through with the mouse and the keys. The page reloads when the file changes.
+// It opens in the default browser. When that is Edge, Chrome or another Chromium browser, in a window of its own (an app:
+// no tabs, no address bar), and closing that window ends the program. Firefox and others open it in a new window or tab,
+// and the program runs until its console is closed.
 //
 //   xash_bspviewer.exe [map.bsp | map.map] [--game <folder> ...] [--port 8099] [--no-open]
 //   node tools/xash_bspviewer/xash_bspviewer.mjs ...          the same, from the repository
@@ -12,6 +15,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
+import { tmpdir } from "node:os";
 import { readBsp } from "../../SMAK/core/maps/bsp.mjs";
 import { mapOwnFolders } from "../../SMAK/core/maps/wad.mjs";
 import { readMap } from "../../SMAK/make/maps/source.mjs";
@@ -69,10 +73,55 @@ function askForMap() {
   return run.status === 0 && run.stdout.trim() ? run.stdout.trim() : null;
 }
 
-/** The page opened in the person's browser. */
-function openPage(url) {
-  const [cmd, args] = process.platform === "win32" ? ["cmd.exe", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-  try { spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: true }).unref(); } catch { /* the address is printed */ }
+/** Windows: the default browser's program, from the registry (the http link's choice), or null. */
+function defaultBrowser() {
+  if (process.platform !== "win32") return null;
+  const reg = (key, value) => {
+    const run = spawnSync("reg.exe", ["query", key, ...(value ? ["/v", value] : ["/ve"])], { encoding: "utf8", windowsHide: true });
+    return run.status === 0 ? (run.stdout.match(/REG_(?:EXPAND_)?SZ\s+(.*)/)?.[1]?.trim() ?? null) : null;
+  };
+  const id = reg("HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice", "ProgId");
+  const command = id && (reg(`HKCU\\Software\\Classes\\${id}\\shell\\open\\command`) ?? reg(`HKLM\\Software\\Classes\\${id}\\shell\\open\\command`));
+  const exe = command?.match(/^"([^"]+)"/)?.[1] ?? command?.split(/\s+/)[0];
+  return exe && existsSync(exe) ? exe : null;
+}
+
+// Browsers that open a page as an app window (--app), and browsers that take -new-window
+const CHROMIUM = /^(msedge|chrome|chromium|brave|vivaldi|opera|thorium|yandex)\.exe$/i;
+const GECKO = /^(firefox|librewolf|waterfox|floorp|zen)\.exe$/i;
+
+/**
+ * The viewer in the default browser. A Chromium browser opens it as a window of its own: resolves when that window is closed, that is
+ * when its browser ends or when the page stops asking for /version (it asks every second; `asked()` is the time it last did).
+ * Any other browser opens it its own way, and this never resolves (the program runs until its console is closed).
+ */
+function openWindow(url, asked) {
+  const browser = defaultBrowser();
+  const name = browser ? basename(browser) : "";
+  if (CHROMIUM.test(name)) {
+    // a profile of its own, so that the browser runs as a process of its own that ends when this window closes
+    const profile = join(tmpdir(), "xash_bspviewer-window", name.replace(/\.exe$/i, ""));
+    // kept from slowing down when hidden or behind other windows, so that a page that stops asking is a closed one
+    const child = spawn(browser, [`--app=${url}`, `--user-data-dir=${profile}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check",
+      "--disable-features=Translate", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"], { stdio: "ignore" });
+    return new Promise((done) => {
+      const end = () => { clearInterval(look); try { child.kill(); } catch {} done(); };
+      const look = setInterval(() => { if (asked() && Date.now() - asked() > 10000) end(); }, 1000);
+      child.once("error", () => { clearInterval(look); tab(url); console.log("  close this window to stop"); });
+      child.once("exit", end);
+    });
+  }
+  if (GECKO.test(name)) {
+    try { spawn(browser, ["-new-window", url], { detached: true, stdio: "ignore" }).unref(); } catch { tab(url); }
+  } else tab(url);
+  console.log("  close this window to stop");
+  return new Promise(() => {});
+}
+
+/** The default browser, a tab. */
+function tab(url) {
+  const [cmd, args] = process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  try { spawn(cmd, args, { detached: true, stdio: "ignore" }).unref(); } catch { /* the address is printed */ }
 }
 
 /** Waits for Enter, so a window opened by a double-click stays to be read. */
@@ -95,10 +144,10 @@ async function main() {
   const folders = foldersFor(path, args.games);
   console.log(`${NAME}: ${path}`);
   console.log(`  textures and models from: ${folders.length ? folders.join(", ") : "nowhere (they are drawn grey: --game <mod folder>)"}`);
-  let port = args.port;
+  let port = args.port, server;
   for (;;) {
     try {
-      await serveMapViewer({ load, files: [path], name: basename(path), options: { folders }, port });
+      server = await serveMapViewer({ load, files: [path], name: basename(path), options: { folders }, port });
       break;
     } catch (error) {
       if (!/is taken/.test(error.message) || port >= args.port + 30) throw error;
@@ -106,8 +155,14 @@ async function main() {
     }
   }
   const url = `http://127.0.0.1:${port}/`;
-  if (args.open) openPage(url);
-  console.log(`  open ${url} in a browser if it did not open; close this window to stop`);
+  console.log(`  ${url}  (any browser on this PC can open it too)`);
+  if (!args.open) return console.log("  close this window to stop");
+  console.log("  opening it in the default browser");
+  let asked = 0;
+  server?.on?.("request", (request) => { if (request.url.startsWith("/version")) asked = Date.now(); });
+  await openWindow(url, () => asked);
+  console.log("  the viewer's window is closed");
+  process.exit(0);
 }
 
 main().catch(async (error) => {

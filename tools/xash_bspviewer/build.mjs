@@ -1,7 +1,7 @@
 // Makes the Xash BSP Viewer one program file: Node's own executable with the viewer and the parts of SMAK it uses
 // inside it (Node's single executable applications), so it runs on a PC with neither Node nor the repository.
 //
-//   node tools/xash_bspviewer/build.mjs        dist/xash_bspviewer.exe (xash_bspviewer elsewhere), from this Node
+//   node tools/xash_bspviewer/build.mjs [--out <file>]     dist/xash_bspviewer.exe (xash_bspviewer elsewhere), from this Node
 //
 // Needs Node 25.5 or later (--build-sea). The program is about 100 MB: Node itself. No package is fetched: the modules
 // are SMAK's files as they are, kept in the program and loaded from it by a module hook (boot.cjs, written here).
@@ -16,7 +16,8 @@ const REPO = resolve(HERE, "../..");
 const ENTRY = join(HERE, "xash_bspviewer.mjs");
 const WORK = join(HERE, "build");
 const DIST = join(HERE, "dist");
-const OUT = join(DIST, process.platform === "win32" ? "xash_bspviewer.exe" : "xash_bspviewer");
+const named = process.argv.indexOf("--out");
+const OUT = named > 0 ? resolve(process.argv[named + 1]) : join(DIST, process.platform === "win32" ? "xash_bspviewer.exe" : "xash_bspviewer"); // --out: elsewhere, while the old one runs
 const key = (file) => relative(REPO, file).split("\\").join("/");
 
 const [major, minor] = process.versions.node.split(".").map(Number);
@@ -47,7 +48,7 @@ modules.set(SERVE, served.replace(READ, `globalThis.__xashBspViewerAsset(${JSON.
 
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
-mkdirSync(DIST, { recursive: true });
+mkdirSync(dirname(OUT), { recursive: true });
 const assets = {};
 for (const [file, text] of modules) {
   const copy = join(WORK, "files", key(file));
