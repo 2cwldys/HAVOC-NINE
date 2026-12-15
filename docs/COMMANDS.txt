@@ -2962,8 +2962,13 @@
        The amounts of the page of a fine: up to 8 numbers of 1 or more, in the order written; the page greys the ones the player cannot pay.
    arp_h9_ctx_give_amounts  (cvar, default "10 50 100 500 1000"; configs\arp\arp.cfg)
        The amounts of the page of money, as above; the page greys the ones the giver's wallet cannot cover.
-   arp_h9_ctx_dump <user> [<target>]  (console command: the server's, or an ARP admin's, whose job has arp_admin_access)
-       Lists the menu <user> has up now (its page, the player it is about, and each row's key, flags, label and note), or, with <target>, the first page the use key on <target> would give him.
+   arp_h9_ctx_doors  (cvar, default 0 in the plugin, 1 in configs\arp\arp.cfg)
+       1: the same menu on the door of a property, for the same games (needs arp_h9_ctxmenu 1): Knock (heard on both sides; once every 2 seconds), Buy (/buy), Lock or Unlock (listed for keyholders;
+       /lock is the owner's), Put up for sale or Change the price (the owner types the price in the chat line, arp_h9_sale_price: it is /sell <price>), Take off sale (/sell 0), Pay tax (the owner's /renew)
+       or Tax owed (seen by an officer of the town's holder), Lockpick and Electric Lockpick (when he carries one: the item's own use) and Seize property (listed only for an officer of the town's holder: /seize).
+       It comes up at once on a door that is locked to him, and on any other only when he stands and holds the use key for half a second, so a press still opens a door. 0: the use key on a door is what it was.
+   arp_h9_ctx_dump <user> [<target>|door]  (console command: the server's, or an ARP admin's, whose job has arp_admin_access)
+       Lists the menu <user> has up now (its page, the player it is about, and each row's key, flags, label and note), or, with <target>, the first page the use key on <target> would give him, or, with door, the menu of the property's door he looks at.
        Nothing is sent. <user> and <target> are a number from 1 to the slots or a part of a name.
  ITS PROP COLLISION. ARP_PropClip (docs\APOLLO_RP.txt, section 12) puts an invisible solid box on each prop of a roleplay map that has no collision of its own. A ts_model, the studio-model prop of a
  Specialists map (a bookshelf, a couch), is spawned with a box of size 0, and the engine leaves a solid with no size out of a player's movement, so players and bots walk through it. The boxes are the
