@@ -32,6 +32,12 @@
 //
 // H9Rank_Join says whether a side takes a player in, and if not why: the recruiters, the list and the window ask it.
 //
+// TEAM KILLS (arp_h9_forgive 1). A player of a side (the Republic, the Insurrection, or a faction of players; never the Proletarians) killed by another player of the same side, neither a
+// bot, on a roleplay map with team play, is asked "<killer> killed you. Do you forgive them?" (an H9 panel, the text menu on any other game: ApolloRP_VGui.inc). Yes: nothing happens, and the
+// killer is told. No: the side wants the killer with arp_h9_forgive_stars stars (ARP_H9Wanted, H9Wanted_SideStars), and for the Republic and the Insurrection it is one unlawful kill, as an
+// innocent is (strike: reputation, the notice, a rank every arp_h9_ranks_strikes; with arp_h9_ranks 1, and never for an office no recruiter gives). No answer in arp_h9_forgive_time seconds,
+// or the victim leaves: arp_h9_forgive_timeout decides (0 forgives, 1 does not). One question at a time; more team kills wait their turn. A victim his own side wants is not asked.
+//
 // It is kept with the character: in the table arp_h9_ranks of the server, or with its central data (H9Central_RankGet, H9Central_RankLoad).
 
 #define RK_MAX     64           // lines of ranks.ini
@@ -117,6 +123,20 @@ new g_OffJob[MAX_PLAYERS + 1]
 new bool:g_OffUp[MAX_PLAYERS + 1]                       // ... or rises to
 new g_FinedAt[MAX_PLAYERS + 1]                          // when an officer's demotion last cost him a fine (get_systime)
 
+// team kills that wait for their victim's answer (arp_h9_forgive): the killer's userid, his name and the side, the first one the question that is up
+#define FG_QUEUE   8            // the team kills of one victim that wait; one more is decided at once, as an unanswered one is
+#define FG_TASK    42800        // the task that ends the question: this plus the victim
+new p_Forgive
+new p_ForgiveTime
+new p_ForgiveTimeout
+new p_ForgiveStars
+new g_FgMenu[] = "ARP_H9RankForgive"
+new g_FgUser[MAX_PLAYERS + 1][FG_QUEUE]
+new g_FgSide[MAX_PLAYERS + 1][FG_QUEUE]
+new g_FgName[MAX_PLAYERS + 1][FG_QUEUE][33]
+new g_FgNum[MAX_PLAYERS + 1]
+new bool:g_FgUp[MAX_PLAYERS + 1]                        // the question about the first one is up
+
 enum _:WIN
 {
 	W_FLAGS,
@@ -181,6 +201,13 @@ public plugin_init()
 	// the percent of his bank that a demotion or a dismissal costs; the fine goes to the treasury of a town of the side (0: no fine)
 	p_Fine = register_cvar("arp_h9_ranks_fine","0")
 	register_menucmd(register_menuid(g_AskMenu),MENU_KEY_1|MENU_KEY_2,"RemoveAnswer")
+	// 1: a player killed by one of his own side is asked whether he forgives it; no answer in so many seconds (10 to 600), or he leaves: 0 forgives, 1 does not; the stars of a kill not forgiven
+	p_Forgive = register_cvar("arp_h9_forgive","0")
+	p_ForgiveTime = register_cvar("arp_h9_forgive_time","60")
+	p_ForgiveTimeout = register_cvar("arp_h9_forgive_timeout","0")
+	p_ForgiveStars = register_cvar("arp_h9_forgive_stars","5")
+	register_menucmd(register_menuid(g_FgMenu),MENU_KEY_1|MENU_KEY_2,"ForgiveAnswer")
+	register_event("DeathMsg","EventTeamKill","a")
 	g_MsgRank = engfunc(EngFunc_RegUserMsg,"H9RankWin",-1)
 	register_clcmd("h9rank","CmdRankWindow")
 
@@ -206,6 +233,7 @@ public client_putinserver(id)
 
 public client_disconnected(id)
 {
+	forgive_leave(id)
 	win_shut(id,false)
 	rank_clear(id)
 }
@@ -222,6 +250,9 @@ rank_clear(id)
 	g_AskTarget[id] = 0
 	g_OffTarget[id] = 0
 	g_FinedAt[id] = 0
+	g_FgNum[id] = 0
+	g_FgUp[id] = false
+	remove_task(id + FG_TASK)
 	rank_zero(id)
 }
 
@@ -470,7 +501,7 @@ bool:victim_counts(by,id)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- an innocent
 
-strike(id,side)
+strike(id,side,bool:own = false)
 {
 	new now = get_systime(),every = get_pcvar_num(p_Strikes),days = max(get_pcvar_num(p_Days),1),left
 	if(now - g_StrikeAt[id][side] >= days * 86400)
@@ -480,20 +511,23 @@ strike(id,side)
 	g_Strikes[id][side]++
 	g_Rep[id][side] = max(g_Rep[id][side] - max(get_pcvar_num(p_Civil),0),0)
 
+	new what[64]
+	copy(what,63,own ? "one of your own side, who did not forgive you" : "an innocent whom your faction protects")
+
 	if(every < 1)
 	{
-		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d.",g_Rep[id][side])
+		ARP_ClientPrint(id,"You killed %s. Your reputation falls to %d.",what,g_Rep[id][side])
 		strike_notice(id,"Unlawful kill^nYour reputation falls to %d",g_Rep[id][side])
 	}
 	else if((left = every - g_Strikes[id][side]) > 0)
 	{
-		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d. %d more and you lose your rank.",g_Rep[id][side],left)
+		ARP_ClientPrint(id,"You killed %s. Your reputation falls to %d. %d more and you lose your rank.",what,g_Rep[id][side],left)
 		strike_notice(id,left == 1 ? "Unlawful kill: reputation %d^nOne more unlawful kill and you are demoted" : "Unlawful kill: reputation %d^nYou have %d unlawful kills left before you are demoted",g_Rep[id][side],left)
 	}
 	else
 	{
 		g_Strikes[id][side] = 0
-		demote(id,side)
+		demote(id,side,own)
 	}
 
 	rank_save(id)
@@ -509,7 +543,7 @@ strike_notice(id,const fmt[],any:...)
 }
 
 // one rank down: the line before his in ranks.ini. From a rank that is not in the file he falls to the highest of the first ladder, and from the lowest he is dismissed
-demote(id,side)
+demote(id,side,bool:own = false)
 {
 	new now = rank_of(id,side),down = -1,job,name[33],authid[36],title[40]
 	if(now >= 0)
@@ -533,7 +567,7 @@ demote(id,side)
 		g_Rep[id][side] = min(g_Rep[id][side],g_Rank[down][RK_NEED])
 		ARP_SetUserJobId(id,job)
 		ARP_SetUserJobRight(id,0)
-		ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are demoted to %s.",g_Rank[down][RK_JOB])
+		ARP_ClientPrint(id,own ? "You killed your own side's people, who did not forgive you. You are demoted to %s." : "You killed innocents whom your faction protects. You are demoted to %s.",g_Rank[down][RK_JOB])
 		ARP_Log("Ranks: ^"%s<%d><%s><>^" is demoted to %s by %s",name,get_user_userid(id),authid,g_Rank[down][RK_JOB],title)
 		fine_pay(id,side,title)
 
@@ -545,7 +579,7 @@ demote(id,side)
 		return
 
 	g_Rep[id][side] = 0
-	ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
+	ARP_ClientPrint(id,own ? "You killed your own side's people, who did not forgive you. You are dismissed from %s, and it does not take you back for %d days." : "You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
 	ARP_Log("Ranks: ^"%s<%d><%s><>^" is dismissed from %s for %d days",name,get_user_userid(id),authid,title,days)
 	fine_pay(id,side,title)
 }
@@ -1893,4 +1927,180 @@ public CmdMutantKilled()
 	rep_add(id,side,gain)
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------- team kills (arp_h9_forgive)
+
+// a roleplay map by its name, ARP_Core's rule (H9_RoleplayMap): never an adventure map, never a match
+bool:roleplay_map()
+{
+	new map[64]
+	get_mapname(map,63)
+
+	return equali(map,"rp_",3) || equali(map,"tsrp_",5) || containi(map,"_rp_") != -1 || containi(map,"_tsrp_") != -1
+}
+
+// the sides whose team kills are asked about: the Republic, the Insurrection and the factions of players. The Proletarians are no side that one kills his own of
+bool:forgive_side(side)
+	return side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION || side > ARP_H9_SIDE_BASE
+
+// ARP_H9Wanted (callfunc) with two or three numbers; 0 when it does not run
+wanted_ask(const func[],id,side,stars = -1)
+{
+	if(!runs("ARP_H9Wanted.amxx") || callfunc_begin(func,"ARP_H9Wanted.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(side)
+	if(stars >= 0)
+		callfunc_push_int(stars)
+
+	return callfunc_end()
+}
+
+// A death: one player of a side killed by another of the same side, neither a bot, not by himself or the world. A victim his own side wants (stars over his head) is fair game and not asked
+public EventTeamKill()
+{
+	new by = read_data(1),id = read_data(2)
+	if(!get_pcvar_num(p_Forgive) || by == id || !person(by) || !person(id) || !roleplay_map())
+		return
+
+	new side = ARP_H9_SideOf(by)
+	if(!forgive_side(side) || ARP_H9_SideOf(id) != side || wanted_ask("H9Wanted_StarsFor",id,side) > 0)
+		return
+
+	new name[33]
+	get_user_name(by,name,32)
+
+	if(g_FgNum[id] >= FG_QUEUE)
+	{
+		// no room for one more question: it is decided as an unanswered one is
+		forgive_decide(id,get_user_userid(by),side,name,get_pcvar_num(p_ForgiveTimeout) != 0,true)
+
+		return
+	}
+
+	new n = g_FgNum[id]++
+	g_FgUser[id][n] = get_user_userid(by)
+	g_FgSide[id][n] = side
+	copy(g_FgName[id][n],32,name)
+
+	if(!g_FgUp[id])
+		forgive_ask(id)
+}
+
+// the question about the first team kill that waits
+forgive_ask(id)
+{
+	if(g_FgNum[id] < 1)
+	{
+		g_FgUp[id] = false
+
+		return
+	}
+
+	new text[256],more[48],secs = clamp(get_pcvar_num(p_ForgiveTime),10,600)
+	if(g_FgNum[id] > 1)
+		formatex(more,47,"^n(%d more wait after this one)",g_FgNum[id] - 1)
+	formatex(text,255,"Team kill^n^n%s killed you.^nDo you forgive them?%s^n^n1. Yes, I forgive them^n2. No",g_FgName[id][0],more)
+
+	g_FgUp[id] = true
+	remove_task(id + FG_TASK)
+	set_task(float(secs),"ForgiveTimeout",id + FG_TASK)
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2,text,secs,g_FgMenu,"arprank.forgive","Team kill")
+}
+
+// the first team kill is decided, and the next one is asked about
+forgive_pop(id,bool:punish,bool:answered)
+{
+	if(g_FgNum[id] < 1)
+		return
+
+	new user = g_FgUser[id][0],side = g_FgSide[id][0],name[33]
+	copy(name,32,g_FgName[id][0])
+
+	for(new i = 1;i < g_FgNum[id];i++)
+	{
+		g_FgUser[id][i - 1] = g_FgUser[id][i]
+		g_FgSide[id][i - 1] = g_FgSide[id][i]
+		copy(g_FgName[id][i - 1],32,g_FgName[id][i])
+	}
+	g_FgNum[id]--
+	g_FgUp[id] = false
+	remove_task(id + FG_TASK)
+
+	forgive_decide(id,user,side,name,punish,answered)
+}
+
+public ForgiveAnswer(id,key)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_FgUp[id] || g_FgNum[id] < 1)
+		return PLUGIN_HANDLED
+
+	forgive_pop(id,key != 0,true)
+	forgive_ask(id)
+
+	return PLUGIN_HANDLED
+}
+
+public ForgiveTimeout(task)
+{
+	new id = task - FG_TASK
+	if(id < 1 || id > MAX_PLAYERS || !g_FgUp[id])
+		return
+
+	forgive_pop(id,get_pcvar_num(p_ForgiveTimeout) != 0,false)
+	forgive_ask(id)
+}
+
+// the victim leaves: every team kill that waits for him is decided as an unanswered one is
+forgive_leave(id)
+{
+	new punish = get_pcvar_num(p_ForgiveTimeout) != 0
+	while(g_FgNum[id] > 0)
+		forgive_pop(id,bool:punish,false)
+}
+
+// What a team kill comes to. Forgiven: nothing, and both are told. Not: the side wants the killer with arp_h9_forgive_stars stars (ARP_H9Wanted), and for the Republic and the Insurrection
+// it is an unlawful kill (strike), as an innocent is; a faction of players has no reputation, so only the stars. A killer who has left the server gets nothing.
+forgive_decide(id,user,side,const name[],bool:punish,bool:answered)
+{
+	new by,last = min(get_maxplayers(),MAX_PLAYERS),victim[33],authid[36]
+	for(new i = 1;i <= last;i++)
+		if(is_user_connected(i) && get_user_userid(i) == user)
+			by = i
+
+	new bool:here = is_user_connected(id) != 0
+	if(here)
+		get_user_name(id,victim,32)
+	else
+		copy(victim,32,"Your victim")
+
+	if(!by || !person(by))
+	{
+		if(here && answered)
+			ARP_ClientPrint(id,"%s has left the server: nothing happens to them.",name)
+
+		return
+	}
+
+	if(!punish)
+	{
+		ARP_ClientPrint(by,answered ? "%s has forgiven you for killing them." : "%s did not answer in time: you are forgiven for killing them.",victim)
+		if(here && answered)
+			ARP_ClientPrint(id,"You forgave %s.",name)
+
+		return
+	}
+
+	new stars = wanted_ask("H9Wanted_SideStars",by,side,clamp(get_pcvar_num(p_ForgiveStars),1,5))
+	ARP_ClientPrint(by,answered ? "%s did not forgive you for killing them." : "%s did not answer in time, and you are not forgiven for killing them.",victim)
+	if(here && answered)
+		ARP_ClientPrint(id,"You did not forgive %s.",name)
+
+	if(get_pcvar_num(p_On) && g_Loaded[by] && side >= 1 && side <= RK_SIDES && ARP_H9_SideOf(by) == side && !appointed(by,side))
+		strike(by,side,true)
+
+	get_user_authid(by,authid,35)
+	ARP_Log("Ranks: ^"%s<%d><%s><>^" was not forgiven a team kill by %s%s (stars %d)",name,user,authid,victim,answered ? "" : ", who did not answer",stars)
 }

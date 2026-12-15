@@ -29,6 +29,18 @@ faction at war with his included. A member of the faction that holds the town is
 A member of the Republic or the Insurrection who kills innocents in a town his own side holds gets no bounty from it: he loses his rank, and
 at last his place (docs\ARP_FACTIONS.txt, 1b).
 
+TEAM KILLS (arp_h9_forgive; arp.cfg 1, the plugin's own default 0; ARP_H9Ranks). On a roleplay map, a player of the Republic, the
+Insurrection or a player-made faction killed by another player of the same side (not by himself or the world, neither of them a bot) is
+asked "<killer> killed you. Do you forgive them?", Yes or No (an H9 panel; the text menu on a game without H9's client or with its panels
+off). Yes: nothing happens, and the killer is told he was forgiven. No: his side wants the killer with five stars at once
+(arp_h9_forgive_stars), wherever he is and even with arp_h9_wanted_own 0, the bounty raised to five times arp_h9_wanted_attack as for a
+robbery (one who has more keeps it); and for the Republic and the Insurrection it is one unlawful kill, as an innocent is (docs\ARP_FACTIONS.txt,
+1b). A player-made faction has no reputation ranks: only the stars. No answer within arp_h9_forgive_time seconds (60), or the victim leaves:
+arp_h9_forgive_timeout decides (0, the default: forgiven; 1: not). One question at a time: more team kills of the same victim wait their turn,
+each with its own answer (8 at most; one more is decided at once as an unanswered one). A victim whom his own side wants (stars over his
+head) is not asked. A killer who has left by the time of the answer gets nothing. The Proletarians are no side, and a team kill among them is
+not asked about. The usual arp_h9_wanted_kill bounty of a kill (with arp_h9_wanted_own 1) comes on top, as before.
+
 What is no crime:
    anything against a faction at war with yours, when at least one of the two is made by players (docs\ARP_FACTIONS.txt)
    the Republic's police cuffing, searching or jailing somebody
@@ -155,6 +167,10 @@ In configs\arp\arp.cfg:
    arp_h9_hunters_ms_share 50   with 3: the percent of a wave that is msscript's soldiers
    arp_h9_follow 0              1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1
    arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
+   arp_h9_forgive 0             1: the victim of a team kill is asked whether he forgives it (section 1); arp.cfg has 1
+   arp_h9_forgive_time 60       the seconds the question waits, 10 to 600
+   arp_h9_forgive_timeout 0     no answer, or the victim left: 0 forgiven, 1 not forgiven
+   arp_h9_forgive_stars 5       the stars a team kill that is not forgiven costs, 1 to 5
    arp_h9_law_fine 500          the fine for each thing
    arp_h9_law_take 0            1: the search takes what it fines for; arp.cfg has 1
    arp_h9_law_dealers "Black Market"                  the dealers whose goods are contraband: a piece of their names
@@ -179,6 +195,8 @@ The first two answer 1 when a bounty went up, and 0 without ARP_H9Wanted. Cuffin
 Public functions, by callfunc:
    H9Wanted_Crime(id, victim, side, kind)   what the include calls; with victim 0 the faction is side
    H9Wanted_StarsCrime(id, stars, 0)        what h9_crime_stars calls; the town is the zone box of his point (ARP_SiegeDoors), else his zone
+   H9Wanted_SideStars(id, side, stars)      that side raises its bounty on id to what so many stars take, wherever he is and even on its own member
+                                            (ARP_H9Ranks, a team kill not forgiven); answers his stars with it after, 0 when nothing changed
    H9Wanted_List(id, text[], len)           the bounties on a player, a line each, the largest first, at most 4: side|title|bounty|on sight 0 or 1
    H9Law_Contraband(item, 0)                1 when the item is contraband, 0 when it is not or there is no such item
    H9Wanted_Seen(viewer, id)                the bounty the viewer's faction has on id, 0 for a disguised one

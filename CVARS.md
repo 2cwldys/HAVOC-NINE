@@ -1430,27 +1430,31 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 15 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 24 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_forgive` | `0` | 1: the victim of a team kill is asked whether he forgives it (section 1); arp.cfg has 1 |
+| `arp_h9_forgive_stars` | `5` | the stars a team kill that is not forgiven costs, 1 to 5 |
+| `arp_h9_forgive_time` | `60` | the seconds the question waits, 10 to 600 |
+| `arp_h9_forgive_timeout` | `0` | no answer, or the victim left: 0 forgiven, 1 not forgiven |
+| `arp_h9_kill_xp` | `0` | The experience a character gets for killing another player, on roleplay and adventure maps alike, in the skill of the weapon (msscript's skills): this much, and arp_h9_kill_xp_level more for each level of the victim. |
+| `arp_h9_kill_xp_again` | `30` | The experience a character gets for killing another player, on roleplay and adventure maps alike, in the skill of the weapon (msscript's skills): this much, and arp_h9_kill_xp_level more for each level of the victim. |
+| `arp_h9_kill_xp_level` | `50` | The experience a character gets for killing another player, on roleplay and adventure maps alike, in the skill of the weapon (msscript's skills): this much, and arp_h9_kill_xp_level more for each level of the victim. |
 | `arp_h9_ranks` | `0` | 1 live; a character is read at his next join |
 | `arp_h9_ranks_again` | `1440` | The same player's death counts once in this many minutes. |
-| `arp_h9_ranks_boss` | `0` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
+| `arp_h9_ranks_boss` | `0` | How many mutants a player kills for that reputation: 25 gives it at every 25th. |
 | `arp_h9_ranks_days` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
-| `arp_h9_ranks_enemy` | `5` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
+| `arp_h9_ranks_enemy` | `5` | The experience a character gets for killing another player, on roleplay and adventure maps alike, in the skill of the weapon (msscript's skills): this much, and arp_h9_kill_xp_level more for each level of the victim. |
 | `arp_h9_ranks_fine` | `0` | the percent of his bank that a demotion costs (arp.cfg has 5); 0: none |
 | `arp_h9_ranks_innocent` | `5` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
-| `arp_h9_ranks_mutant_kills` | `1` | How many mutants a player kills for the reputation of `arp_h9_ranks_mutant`, counted afresh on every map; bosses give theirs at once. arp.cfg has 25. |
-| `arp_h9_kill_xp` | `0` | The experience a character gets for killing another player, on roleplay and adventure maps, in the skill of the weapon. None for one's own faction, its friends, one's own squad and bots. arp.cfg has 300. |
-| `arp_h9_kill_xp_level` | `50` | So much more for each level of the killed player's character. |
-| `arp_h9_kill_xp_again` | `30` | The minutes in which the same player gives it once. |
 | `arp_h9_ranks_mutant` | `0` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
+| `arp_h9_ranks_mutant_kills` | `1` | 25 live; the count starts again on every map |
+| `arp_h9_ranks_officers` | `0` | 1: an officer of the Republic or the Insurrection, whose rank is above every one that a recruiter gives (from the Republic's Captain and the Insurrection's Raid Captain on), promotes a member below him to any rank below his own ... |
 | `arp_h9_ranks_prole_kills` | `1` | 1: a Proletarian PLAYER killed as an innocent costs reputation and counts towards a demotion, as a citizen of msscript does; 0: he does not. |
 | `arp_h9_ranks_remove` | `0` | 1: in the menu of the use key on a player (arp_h9_ctxmenu 1) a member of the Republic or the Insurrection can remove one of a lower rank from their side, after one question. |
 | `arp_h9_ranks_removed` | `7` | the days in which the side's recruiters do not take a removed member back; 0: at once |
-| `arp_h9_ranks_officers` | `0` | 1: an officer of the Republic or the Insurrection (a rank above all that recruiters give) promotes members below him to any rank below his own, demotes or removes them, with `/menu`, the faction window or `/members`. arp.cfg has 1. |
-| `arp_h9_ranks_soldier` | `1` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
+| `arp_h9_ranks_soldier` | `1` | The experience a character gets for killing another player, on roleplay and adventure maps alike, in the skill of the weapon (msscript's skills): this much, and arp_h9_kill_xp_level more for each level of the victim. |
 | `arp_h9_ranks_strikes` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_wanted` | `5` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |
 | `arp_h9_ranks_window` | `0` | 1 live, at each use |

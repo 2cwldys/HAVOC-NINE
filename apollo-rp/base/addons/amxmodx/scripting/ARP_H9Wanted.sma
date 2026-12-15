@@ -323,9 +323,9 @@ bool:friends_of(id,by)
 
 // the bounty of a faction on a player goes up; he is told when it becomes one, and when its bots attack him from now on. At war nothing between the two is a crime, but for what he does
 // to others (war)
-bounty_add(id,side,amount,bool:war = false)
+bounty_add(id,side,amount,bool:war = false,bool:own = false)
 {
-	if(amount < 1 || !side_keeps(side) || !person(id) || (!get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
+	if(amount < 1 || !side_keeps(side) || !person(id) || (!own && !get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
 		return
 	if(!war && war_with(id,side))
 		return
@@ -511,7 +511,7 @@ public H9Wanted_StarsCrime(id,stars,unused)
 	if(attack < 1)
 		attack = 1000
 
-	new want = stars >= 5 ? attack * 5 : stars == 4 ? attack : stars == 3 ? max(attack / 2,1) : stars == 2 ? max(attack / 4,1) : 1
+	new want = stars_bounty(stars,attack)
 	new was = bounty_of(id,side)
 	if(was >= want)
 		return 0
@@ -527,6 +527,35 @@ public H9Wanted_StarsCrime(id,stars,unused)
 	wanted_publish()
 
 	return side
+}
+
+// the bounty that so many stars take (h9_stars), attack being arp_h9_wanted_attack (1000 when below 1)
+stars_bounty(stars,attack)
+	return stars >= 5 ? attack * 5 : stars == 4 ? attack : stars == 3 ? max(attack / 2,1) : stars == 2 ? max(attack / 4,1) : 1
+
+// ARP_H9Ranks (callfunc): a member of a side killed one of his own side and was not forgiven (arp_h9_forgive). That side raises its bounty on him to what so many stars take, as
+// H9Wanted_StarsCrime does but wherever he is, and even with arp_h9_wanted_own 0. The stars he has with it after; 0 when nothing changed (arp_h9_wanted 0, a bot, the Proletarians, who keep
+// no bounties, or as many stars already)
+public H9Wanted_SideStars(id,side,stars)
+{
+	if(!get_pcvar_num(p_On) || !person(id) || stars < 1 || !side_keeps(side))
+		return 0
+
+	new attack = get_pcvar_num(p_Attack)
+	if(attack < 1)
+		attack = 1000
+
+	new was = bounty_of(id,side),want = stars_bounty(stars,attack)
+	if(was >= want)
+		return 0
+
+	bounty_add(id,side,want - was,true,true)
+	if(bounty_of(id,side) <= was)
+		return 0
+
+	wanted_publish()
+
+	return h9_stars(bounty_of(id,side),attack)
 }
 
 // the player behind a blow: the one who struck it, or whose the thing is

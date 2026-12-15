@@ -236,6 +236,9 @@
                 a property that has owed too long or too much, even while its owner is away), arp_h9_tax_treasury 1 (the profit of a property the server takes back goes to the treasury of its town, and
                 the property's profit becomes 0; needs the two above; the towns are listed by arp_h9_tax_towns), arp_h9_town_seize 1 (plugin 0: the officers of a town's holder take back an owned
                 property there with /seize; docs\ARP_SIEGE.txt 6), arp_h9_town_seize_refund 0 (the per cent of its price the ex-owner gets back).
+   Team kills   arp_h9_forgive 1 (plugin 0: who is killed by a player of his own side is asked "Do you forgive them?"; No gives the killer arp_h9_forgive_stars 5 stars
+                with that side and, in the Republic and the Insurrection, an unlawful kill towards demotion; docs\ARP_WANTED.txt 1), arp_h9_forgive_time 60 (seconds to
+                answer), arp_h9_forgive_timeout 0 (no answer or the victim left: 0 forgiven, 1 not).
    Uniforms     arp_h9_uniforms 1 (the plugin's own default is 0, which is stock ARP: the items do nothing): the uniform items of configs\arp\uniforms.ini put one of their faction's models
                 on through ARP_ForceModel (needs arp_h9_forcemodel 1); arp_h9_uniforms_disguise 1 (plugin 0) lets any faction wear a uniform marked anyone
                 (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.
