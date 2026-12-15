@@ -410,10 +410,11 @@ CONTENTS
 
 
 4.15 COMBAT SHIELDING  [docs\ARP_SHIELDING.txt; ORIGIN 96; ARP_H9Shielding]
-     What     three items that put a field around you, which takes damage before armour and health: yellow 100 points, green 200, blue 350.
+     What     four items that put a field around you, which takes damage before armour and health: yellow 100 points, green 200, blue 350, violet 500.
      You see  the field in its colour, red at every hit, and a bar with what is left. At nothing it breaks and the item is used up. Use the item or
-              say /shield: on and off. What is left stays with the item. Only blue comes back. Gun shops sell yellow, the recruiters green to
-              their members, black markets blue, which is illegal except for the Republic.
+              say /shield: on and off. What is left stays with the item. Only blue and violet come back. Gun shops sell yellow, the recruiters
+              green to their members, black markets blue, which is illegal except for the Republic. Violet is sold nowhere: a Crafting Bench makes
+              it of Voidstone Crystals, and it is illegal too. A Crafting Bench makes each of the others of its own crystals (ORIGIN 154).
      Switch   arp_h9_shielding (plugin 0, arp.cfg 1). Points, recharge and price: arp_h9_shielding_*.
 
 4.16 THE CLOAKING DEVICE  [docs\ARP_CLOAK.txt; ORIGIN 97; ARP_H9Cloak]
@@ -466,6 +467,15 @@ CONTENTS
               repaired. Nothing while they are away from their keys, and at most 1500 a payday.
      You see  "Earned: $120 (paid by work)" on the HUD in the place of the salary, and at the payday the chat says what goes into the bank.
      Switch   arp_h9_piecepay (plugin 0, arp.cfg 1), arp_h9_piecepay_jobs, _afk, _cap. The rates: configs\arp\piecepay.ini.
+
+4.24 CRYSTALS AND SPICE  [docs\ARP_MINING.txt; ORIGIN 154; ARP_H9Mining, ARP_H9Wanted, ARP_H9Shielding, ARP_Core]
+     What     six crystals, Quartz (white) to Voidstone (violet), and Spice, a drug: items that the Black Markets buy (150 to 12000, Spice 20000), mined on the
+              asteroid from crystals that only the Mining Laser breaks and that grow back. Crystal makes lenses and energy guns at a Gun Bench and the combat
+              shieldings at a Crafting Bench. Pyrope, Voidstone and Spice are contraband, fined for each unit at a search.
+     You see  the crystal glows and cracks under the beam, a bar says how far it is, and it breaks into a pack of pieces at its foot. Spice: more health,
+              less damage taken, a gold haze, for two minutes.
+     Switch   arp_h9_mining (plugin 0, arp.cfg 1), arp_h9_mining_keep, _light, arp_h9_spice_fine, _time, _health, _resist, _damage. The kinds:
+              configs\arp\crystals.ini; the places: configs\arp\maps\<map>\crystals.ini.
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
@@ -795,6 +805,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_shielding_yellow   100                    100                    live, when one is switched on
   arp_h9_shielding_green    200                    200                    live, when one is switched on
   arp_h9_shielding_blue     350                    350                    live, when one is switched on
+  arp_h9_shielding_violet   500                    500                    live, when one is switched on
   arp_h9_shielding_recharge 5                      5                      live, when one is switched on
   arp_h9_shielding_delay    12                     12                     live, when one is switched on
   arp_h9_shielding_fall     0                      0                      live, when one is switched on
@@ -813,6 +824,14 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_vault              0                      1                      live
   arp_h9_vault_slots        32                     32                     live, when it is opened
   arp_h9_vault_cells        0                      1                      live
+  arp_h9_mining             0                      1                      at the map's start
+  arp_h9_mining_keep        15                     15                     live
+  arp_h9_mining_light       1                      1                      live
+  arp_h9_spice_fine         1000                   1000                   live
+  arp_h9_spice_time         120                    120                    live, at the next dose
+  arp_h9_spice_health       5                      5                      live, at the next dose
+  arp_h9_spice_resist       5                      5                      live
+  arp_h9_spice_damage       2                      2                      live
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

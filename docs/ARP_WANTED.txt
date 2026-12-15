@@ -137,6 +137,12 @@ weapon no shop sells, the description of its item says it.
 The shops of the maps in arp_h9_law_maps count on every map, also on one that has no shops.
 Contraband: what only the black market dealers sell, and every item with a piece of arp_h9_law_contraband in its name. No licence
 covers it.
+The asteroid's smuggled goods are contraband by ARP_H9Mining's word (docs\ARP_MINING.txt, section 5): Pyrope and Voidstone Crystals (contraband 1
+in configs\arp\crystals.ini) and Spice. These are fined for each unit, the whole stack counted, in place of arp_h9_law_fine for each piece: a
+crystal its fine of crystals.ini (750), Spice arp_h9_spice_fine (1000). Ten Spice cost 10000. With arp_h9_law_take 1 the whole stack is taken.
+The bounty and stars are those of any contraband. A crystal that is not contraband is never fined. ARP_H9Wanted asks ARP_H9Mining by callfunc
+(H9Mine_Contraband and H9Mine_Fine), so it names no crystal itself; without ARP_H9Mining nothing of this is contraband.
+At a market stall the police only seize contraband, these too; its owner is not fined (docs\ARP_STALLS.txt).
 
 5. FOR THE SERVER
 -----------------

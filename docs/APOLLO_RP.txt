@@ -670,6 +670,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     ARP_H9PiecePay: Unemployed and Laborer are paid  arp_h9_piecepay (0; arp.cfg 1),         0: every job has its salary
     for their work at the payday, not by the minute  arp_h9_piecepay_cap (1500)              the most a payday pays for work
     (docs\ARP_FACTORY_PAY.txt)
+    ARP_H9Mining: the asteroid's crystals, which     arp_h9_mining (0; arp.cfg 1),           0: no crystals, no Spice
+    only the Mining Laser breaks, and Spice          arp_h9_spice_fine (1000)                a search's fine for each Spice
+    (docs\ARP_MINING.txt)
     ARP_H9Tags: players tagged to a leader go with   arp_h9_tags (0; arp.cfg 1),             0: no tags
     him through gates and transporters              arp_h9_tags_max (7),                    players tagged to one leader
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
@@ -720,7 +723,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.
     Combat shielding: arp_h9_shielding_blue, arp_h9_shielding_delay, arp_h9_shielding_fall, arp_h9_shielding_green, arp_h9_shielding_price, arp_h9_shielding_recharge,
-    arp_h9_shielding_yellow.
+    arp_h9_shielding_violet, arp_h9_shielding_yellow.
+    Mining: arp_h9_mining_keep, arp_h9_mining_light, arp_h9_spice_damage, arp_h9_spice_fine, arp_h9_spice_health, arp_h9_spice_resist, arp_h9_spice_time; docs\ARP_MINING.txt.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
     Scanning device: arp_h9_scan_radius, arp_h9_scan_time, arp_h9_scan_wait.
     /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.

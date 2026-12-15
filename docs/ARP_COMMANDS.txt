@@ -355,7 +355,7 @@
                 arp_h9_story_ask <player> <job|team|faction|count|take|give> <count> <name>, not typed: msscript asks with it; the answer is in arp_h9_story_got.
                 MSSCRIPT.txt, 8.
    Shielding    arp_h9_shielding 1 (Combat shielding (ARP_H9Shielding). 1: items that take damage before armour and health); arp_h9_shielding_yellow 100,
-                arp_h9_shielding_green 200, arp_h9_shielding_blue 350 (The points of a full one); arp_h9_shielding_recharge 5 (The points a second that blue gains); arp_h9_shielding_delay 12 (The seconds
+                arp_h9_shielding_green 200, arp_h9_shielding_blue 350, arp_h9_shielding_violet 500 (The points of a full one; violet is only made, of Voidstone); arp_h9_shielding_recharge 5 (The points a second that blue and violet gain); arp_h9_shielding_delay 12 (The seconds
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
@@ -396,6 +396,11 @@
                 (the trash, crafting, repairs) at the rates of configs\arp\piecepay.ini, and the HUD shows "Earned: $N (paid by work)". arp_h9_piecepay_afk 120 (seconds without
                 keys after which work is not paid), arp_h9_piecepay_cap 1500 (the most a payday pays). arp_h9_piecepay_list (admins: who earned what), arp_h9_piecepay_reload (the
                 server's console). docs\ARP_FACTORY_PAY.txt.
+   Mining       arp_h9_mining 1 (plugin 0): the crystals (Quartz to Voidstone) and Spice (ARP_H9Mining): items the Black Markets buy, and crystals where a map's
+                configs\arp\maps\<map>\crystals.ini puts them, which only the Mining Laser breaks. arp_h9_mining_keep 15 (seconds the work waits after the beam lets go),
+                arp_h9_mining_light 1; Spice: arp_h9_spice_fine 1000 (a search's fine for each unit), arp_h9_spice_time 120, arp_h9_spice_health 5, arp_h9_spice_resist 5,
+                arp_h9_spice_damage 2 (percent). Admins (letter c): arp_h9_mining_list, arp_h9_mining_regrow, arp_h9_mining_add <kind>; the server's console:
+                arp_h9_mining_reload. The kinds: configs\arp\crystals.ini. docs\ARP_MINING.txt.
    Lockpick     arp_h9_elockpick 1 (The Electronic Lockpick (ARP_H9Lockpick), sold by black markets. 1: an item that forces open any door one looks at: a bar fills while
                 it drills, moving away or being hurt stops it and he keeps it, a full bar opens the door and uses it up; a change needs a map change); arp_h9_elockpick_price
                 100000 (its price at every salesman who sells it); arp_h9_elockpick_time 10 (the seconds of drilling); arp_h9_elockpick_stars 4 (the stars the holder of the

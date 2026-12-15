@@ -347,6 +347,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
+| `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
 | `mp_racewarmup` | `10` | Seconds before a race's countdown begins. | server library |
@@ -1408,6 +1409,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech_wear` | `0` | under this percent of full health the damaged skin, under half of it the wrecked one; 0 always whole (arp.cfg: 66) |
 | `tsm_mech_nodrop` | `1` | 1: the game library lets a marked Mech (a pilot here) drop no weapon, by no route; ts_matchmode registers it where it runs |
 
+#### ARP_H9Mining
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mining.sma`. Config: `arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\ARP_MINING.txt). 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_mining` | `0` | 1: the crystals and Spice (ARP_H9Mining): the items, and the crystals that only the Mining Laser breaks where a map's crystals.ini puts them. arp.cfg ships 1. A change needs a map change. |
+| `arp_h9_mining_keep` | `15` | seconds the work on a crystal waits after the beam lets go, before it goes back |
+| `arp_h9_mining_light` | `1` | 1: the beam lights the crystal's surroundings in its colour |
+| `arp_h9_spice_damage` | `2` | percent more damage a player on Spice deals to players |
+| `arp_h9_spice_fine` | `1000` | a search's fine for each unit of Spice, the whole stack counted, in place of arp_h9_law_fine |
+| `arp_h9_spice_health` | `5` | percent more health and most health while on Spice |
+| `arp_h9_spice_resist` | `5` | percent less damage taken while on Spice |
+| `arp_h9_spice_time` | `120` | seconds a dose of Spice lasts; another dose starts it again |
+
 #### ARP_H9NpcVoices
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9NpcVoices.sma`. Config: `arp.cfg`. 2 cvars.
@@ -1461,7 +1477,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Shielding
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Shielding.sma`. Config: `arp.cfg`. 8 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Shielding.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1472,6 +1488,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_shielding_green` | `200` | 200 live, when one is switched on |
 | `arp_h9_shielding_price` | `20000` | The price of the green one at the recruiters. |
 | `arp_h9_shielding_recharge` | `5` | 5 live, when one is switched on |
+| `arp_h9_shielding_violet` | `500` | the points of a full violet one (made of Voidstone), live, when one is switched on |
 | `arp_h9_shielding_yellow` | `100` | 100 live, when one is switched on |
 
 #### ARP_H9Ships
@@ -1646,7 +1663,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_hunters_ms_share` | `50` | with 3: the percent of a wave that is msscript's |
 | `arp_h9_hunters_near` | `800` | The way from where one appears to him, in units: at least and at most. |
 | `arp_h9_hunters_wait` | `60` | seconds before a hunt, at five stars again or back on his feet |
-| `arp_h9_law_contraband` | `Smuggler;M61 Grenade;Combat Shielding (Blue)` | more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder, which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP") |
+| `arp_h9_law_contraband` | `Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet)` | more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder, which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP") |
 | `arp_h9_law_contraband_stars` | `0` | Stars of a bounty with the town's holder when a search finds contraband: a patrol's, an NPC cop's, or a search by a member of the side that holds the town where he stands (once a minute at most). |
 | `arp_h9_law_dealers` | `Black Market` | the dealers whose goods are contraband: a piece of their names |
 | `arp_h9_law_fine` | `500` | the fine for each thing |
