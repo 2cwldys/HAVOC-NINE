@@ -174,8 +174,9 @@ for (const a of [135, 225, 315]) { // posts round it, their caps glowing
   add(box([px - 6, py - 6, 0], [px + 6, py + 6, 88], { sides: FRAME, top: FRAME, bottom: FRAME }));
   add(box([px - 8, py - 8, 88], [px + 8, py + 8, 96], "cyber_blue"));
 }
-{ const min = [812, 96, 0], max = [828, 136, 44]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // the console's stand
-{ const min = [810, 94, 44], max = [830, 138, 68]; add(box(min, max, fitted("cypermonitorblu", [128, 96], min, max, { whole: true, faces: ["west"], rest: FRAME }))); } // its screen, toward the pad
+// the console against the hull behind the pad, between two ribs, its screen toward the pad
+{ const min = [772, 176, 0], max = [812, 192, 44]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // its stand
+{ const min = [770, 170, 44], max = [814, 192, 68]; add(box(min, max, fitted("cypermonitorblu", [128, 96], min, max, { whole: true, faces: ["south"], rest: FRAME }))); } // its screen
 
 // ---- the engine room: core, platform ring, the fuel intake --------------------------------------------------------
 add(cylinder("z", [220, 0], 48, 128, 320, "cyberpc", { sides: 16, snap: 1 }));
@@ -265,7 +266,7 @@ const entities = [
   pointEntity("info_target", [1620, -140, 180], { targetname: "ship_cargo" }), // the side screen: it opens the hold
   pointEntity("info_target", [92, 0, 176], { targetname: "ship_fuel" }),
   pointEntity("info_target", [PAD[0], PAD[1], 45], { targetname: "ship_boarding" }), // on the transporter pad: whoever comes aboard
-  pointEntity("info_target", [800, 116, 52], { targetname: "ship_transporter" }), //  at the pad's console: E there
+  pointEntity("info_target", [792, 150, 52], { targetname: "ship_transporter" }), //  at the pad's console, by the hull: E there
   light([PAD[0], PAD[1], 150], { color: [140, 110, 255], brightness: 220 }), //       the pad's own light
   // the pad's light in the air over it, which bodies pass through
   brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R - 8, 9, 10, "cyber_blue", { sides: 16, snap: 1 })], { rendermode: 5, renderamt: 110 }),
