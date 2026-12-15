@@ -15,9 +15,11 @@
 //
 // THE LOAD: what a player's items weigh (configs\arp\weights.ini: an item's own line, else the longest of the word rules its name holds, else
 // arp_h9_carry_default kg) and the guns in his hands that no item of his stands for (a gun TS gave him, one off the ground): by their class, the "@" lines of
-// weights.ini. A gun's item weighs as its class too, so a gun weighs the same in the hands and in a cell. The money weighs nothing. Nothing is saved: the
-// load is worked out from what he carries, kept up to date with every change of a count (ARP_H9_ItemCount) and counted again from the start when his
-// character is ready, when he spawns and every half minute.
+// weights.ini. A gun's item weighs as its class too, so a gun weighs the same in the hands and in a cell; of a pair TS holds the single gun beside it (two
+// Berettas are the single and the pair), and the pair's class alone counts. What he wears weighs nothing: one of the uniform or the space suit he wears
+// (ARP_Uniforms), of the combat shielding he has on (ARP_H9Shielding) and of each piece of the adventure's gear msscript marks worn (ARP_Inventory), looked
+// at every second. The money weighs nothing. Nothing is saved: the load is worked out from what he carries, kept up to date with every change of a count
+// (ARP_H9_ItemCount) and counted again from the start when his character is ready, when he spawns and every half minute.
 //
 // THE CAPACITY: arp_h9_carry_base kg, and the best backpack he carries (the items Small Backpack and Large Backpack, registered here: arp_h9_carry_backpack_small
 // and _large), the faction uniform he wears (arp_h9_carry_uniform; ARP_Uniforms) or the space suit (arp_h9_carry_suit), and the Strength of
@@ -37,8 +39,9 @@
 //            container, a trade, a search and a crafting bench refuse, "Too heavy to carry." (arp_h9_carry_limit 0: no limit, the rest stays)
 // A mech's pilot (ARP_H9Mech), a player in a vehicle and the dead carry nothing that counts here.
 //
-// SHOWN: a row "Carry <load>/<capacity> kg" in the Needs panel (the second HUD), its bar the load, "Too heavy" under it at a full load (arp_h9_carry_hud); say
-// /carry lists the heaviest things he carries and what makes his capacity. Admins: arp_h9_carry_show <player>, arp_h9_carry_reload.
+// SHOWN: a row "Carry <load>/<capacity> kg" in the Needs panel (the second HUD), its bar the load, "Too heavy" under it at a full load (arp_h9_carry_hud); the
+// same numbers in the inventory window's title (ARP_Inventory asks H9Carry_Window and sends H9Inv CARRY); say /carry lists everything he carries, the
+// heaviest first, with what one and the stack weigh, and what makes his capacity. Admins: arp_h9_carry_show <player>, arp_h9_carry_reload.
 
 #define MAX_KINDS     2048               // the item numbers a weight is kept for (ARP_Inventory's INV_MAX_KINDS is 2047)
 #define MAX_RULES     256                // lines of weights.ini
@@ -46,6 +49,9 @@
 #define TICK          0.25
 #define FULL_EVERY    30.0               // seconds between two counts from the start
 #define STRENGTH_EVERY 10.0
+#define WORN_EVERY    1.0                // seconds between two looks at what he wears
+#define WORN_MAX      12                 // the worn items kept (a uniform, the shielding, msscript's GEAR_MARKS)
+#define LIST_CHAT     15                 // /carry: the lines of things in the chat; the rest are in the console
 #define MOVING        90.0               // units a second on the ground: he walks
 #define TASK_TICK     61000
 
@@ -123,6 +129,9 @@ new const W_CLASS[WEAPONS] =
 	GC_MININGLASER    // 45 mining laser
 }
 
+// the pairs: a single gun and the pair of it TS gives when a second one is picked up; TS holds the single beside the pair (ts_gun.cpp), which counts as the pair
+new const W_PAIR[][2] = {{2,8},{9,10},{3,16},{14,30},{17,37}}
+
 new const SND_RATTLE[][] = {"h9/carry/rattle1.wav","h9/carry/rattle2.wav","h9/carry/rattle3.wav"}
 
 // the cvars
@@ -177,6 +186,10 @@ new bool:g_Skip[MAX_PLAYERS + 1]                  // a mech's pilot, in a vehicl
 new bool:g_Spice[MAX_PLAYERS + 1]
 new g_StrengthKg[MAX_PLAYERS + 1]                 // what msscript said of his Strength, already as kg (whole)
 new g_WornKind[MAX_PLAYERS + 1]                   // ARP_Uniforms: 0 nothing, 1 a faction's uniform, 2 a space suit, 3 clothes of his own
+new g_Worn[MAX_PLAYERS + 1][WORN_MAX]             // the items he wears, one unit of each weighs nothing
+new g_WornN[MAX_PLAYERS + 1]
+new g_WornG[MAX_PLAYERS + 1]                      // what that unit of each weighs together, grams (taken off his load)
+new Float:g_WornAt[MAX_PLAYERS + 1]
 new Float:g_SpeedSet[MAX_PLAYERS + 1]             // the Speed_Mul this plugin has set for him (1.0: none)
 new g_NoStunt[MAX_PLAYERS + 1]                    // what the physics key h9ns says: 1, 0, -1 not set yet
 new bool:g_JumpUp[MAX_PLAYERS + 1]                // he takes off from the ground in this command
@@ -210,7 +223,7 @@ public plugin_init()
 	// 1: carry weight (the load, its effects, the backpacks). 0: none, stock Apollo RP (the backpacks are registered at the next map)
 	p_On = register_cvar("arp_h9_carry","0")
 	// the kg everybody can carry
-	p_Base = register_cvar("arp_h9_carry_base","30")
+	p_Base = register_cvar("arp_h9_carry_base","50")
 	// the kg a backpack adds (only the best one he carries counts), a faction uniform worn, the space suit worn
 	p_PackSmall = register_cvar("arp_h9_carry_backpack_small","10")
 	p_PackLarge = register_cvar("arp_h9_carry_backpack_large","20")
@@ -224,18 +237,18 @@ public plugin_init()
 	// kg of an item weights.ini says nothing of
 	p_Default = register_cvar("arp_h9_carry_default","0.3")
 	// the load (percent of the capacity) from which he is slower, and his speed at a full load (percent)
-	p_Slow = register_cvar("arp_h9_carry_slow","50")
-	p_SlowMin = register_cvar("arp_h9_carry_slow_min","70")
+	p_Slow = register_cvar("arp_h9_carry_slow","75")
+	p_SlowMin = register_cvar("arp_h9_carry_slow_min","80")
 	// the load from which his jumps are lower, and the upward speed of a jump at a full load (percent)
-	p_Jump = register_cvar("arp_h9_carry_jump","75")
-	p_JumpMin = register_cvar("arp_h9_carry_jump_min","70")
+	p_Jump = register_cvar("arp_h9_carry_jump","90")
+	p_JumpMin = register_cvar("arp_h9_carry_jump_min","80")
 	// the load from which no stunt starts (101 or more: stunts always)
-	p_Stunts = register_cvar("arp_h9_carry_stunts","90")
+	p_Stunts = register_cvar("arp_h9_carry_stunts","95")
 	// the load from which a fall hurts more, and how much a fall hurts at a full load (percent)
-	p_Fall = register_cvar("arp_h9_carry_fall","50")
+	p_Fall = register_cvar("arp_h9_carry_fall","75")
 	p_FallMax = register_cvar("arp_h9_carry_fall_max","150")
 	// the load from which his gear rattles as he moves (101 or more: never), and how loud (percent)
-	p_Noise = register_cvar("arp_h9_carry_noise","75")
+	p_Noise = register_cvar("arp_h9_carry_noise","90")
 	p_NoiseVol = register_cvar("arp_h9_carry_noise_volume","60")
 	// 1: at a full load nothing more is taken (a pick-up, a purchase, a container, a trade, crafting). 0: the load only slows him
 	p_Limit = register_cvar("arp_h9_carry_limit","1")
@@ -249,7 +262,7 @@ public plugin_init()
 	RegisterHam(Ham_Spawn,"player","PlayerSpawn",1)
 	RegisterHam(Ham_Killed,"player","PlayerKilled",1)
 
-	ARP_RegisterChat("/carry","CmdCarry","- what you carry: its weight, the heaviest things and what you can carry")
+	ARP_RegisterChat("/carry","CmdCarry","- what you carry: its weight, everything you carry, the heaviest first, and what you can carry")
 	register_concmd("arp_h9_carry_show","CmdShow",ADMIN_KICK,"<player> - what a player carries and can carry")
 	register_srvcmd("arp_h9_carry_reload","CmdReload",_,"- reads configs\arp\weights.ini again")
 
@@ -564,7 +577,18 @@ public ARP_H9_ItemCount(id,itemid,old,num)
 		g_GearGun[id][w] = max(0,g_GearGun[id][w] + num - old)
 }
 
-// the guns in his hands no item of his stands for: TS's own, the gear's stand in its items and a gun its item holds (ARP_H9Guns) is in its item
+// the pair of a single gun (0: it has none)
+pair_of(w)
+{
+	for(new i;i < sizeof(W_PAIR);i++)
+		if(W_PAIR[i][0] == w)
+			return W_PAIR[i][1]
+
+	return 0
+}
+
+// the guns in his hands no item of his stands for: TS's own, the gear's stand in its items and a gun its item holds (ARP_H9Guns) is in its item. A single
+// gun whose pair he has is one of the pair's two: the pair's class weighs both
 guns_count(id)
 {
 	new total,info[TSWS_SIZE],bool:guns = runs("ARP_H9Guns.amxx")
@@ -572,6 +596,10 @@ guns_count(id)
 		for(new w = 1;w < WEAPONS;w++)
 		{
 			if(W_CLASS[w] == GC_NONE || g_GearGun[id][w] > 0 || !ts_weaponstate(id,w,info))
+				continue
+
+			new pair = pair_of(w)
+			if(pair && ts_weaponstate(id,pair,info))
 				continue
 
 			if(guns && callfunc_begin("H9Guns_HeldItem","ARP_H9Guns.amxx") == 1)
@@ -608,6 +636,70 @@ worn_kind(id)
 	callfunc_push_int(id)
 
 	return callfunc_end()
+}
+
+// the items he wears: one unit of each weighs nothing. The uniform or the space suit (ARP_Uniforms), the combat shielding switched on (ARP_H9Shielding) and the
+// adventure's gear msscript marks worn (ARP_Inventory: its armour)
+worn_count(id)
+{
+	new items[WORN_MAX],n
+
+	if(runs("ARP_Uniforms.amxx") && callfunc_begin("H9_UniformWornItem","ARP_Uniforms.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		items[n] = callfunc_end()
+		if(items[n] > 0)
+			n++
+	}
+
+	if(runs("ARP_H9Shielding.amxx") && callfunc_begin("H9Shield_WornItem","ARP_H9Shielding.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		items[n] = callfunc_end()
+		if(items[n] > 0)
+			n++
+	}
+
+	if(runs("ARP_Inventory.amxx") && callfunc_begin("H9Inv_GearWorn","ARP_Inventory.amxx") == 1)
+	{
+		new gear[WORN_MAX]
+		callfunc_push_int(id)
+		callfunc_push_array(gear,WORN_MAX - 2,true)
+		callfunc_push_int(WORN_MAX - 2)
+		new got = clamp(callfunc_end(),0,WORN_MAX - 2)
+		for(new i;i < got && n < WORN_MAX;i++)
+			if(gear[i] > 0)
+				items[n++] = gear[i]
+	}
+
+	// each item once, and only while he has one of it
+	g_WornN[id] = 0
+	g_WornG[id] = 0
+	for(new i;i < n;i++)
+	{
+		new kind = items[i],seen
+		for(new j;j < g_WornN[id];j++)
+			if(g_Worn[id][j] == kind)
+				seen = 1
+
+		if(seen || kind < 1 || kind >= MAX_KINDS || !ARP_ValidItemId(kind) || ARP_GetUserItemNum(id,kind) < 1)
+			continue
+
+		g_Worn[id][g_WornN[id]++] = kind
+		g_WornG[id] += kind_grams(kind)
+	}
+
+	g_WornAt[id] = get_gametime() + WORN_EVERY
+}
+
+// 1 when he wears one of this item (it weighs nothing)
+bool:is_worn(id,kind)
+{
+	for(new i;i < g_WornN[id];i++)
+		if(g_Worn[id][i] == kind)
+			return true
+
+	return false
 }
 
 // his msscript character's Strength, on any map msscript plays a character on (adventure, roleplay and survival maps; msscript_stat answers -2 elsewhere); 0 elsewhere or without msscript
@@ -664,7 +756,7 @@ bool:skipped(id)
 }
 
 weight_of(id)
-	return g_ItemG[id] + g_GunG[id]
+	return max(0,g_ItemG[id] + g_GunG[id] - g_WornG[id])
 
 // the percent a threshold cvar gives, as thousandths of the load
 permille(pcvar)
@@ -710,6 +802,12 @@ public Tick()
 			g_StrengthKg[id] = clamp(floatround(kg,floatround_floor),0,max(0,get_pcvar_num(p_StrengthMax)))
 			g_WornKind[id] = worn_kind(id)
 			g_StrengthAt[id] = now + STRENGTH_EVERY
+		}
+
+		if(now >= g_WornAt[id] || g_WornAt[id] > now + WORN_EVERY + 1.0)
+		{
+			worn_count(id)
+			g_WornKind[id] = worn_kind(id)
 		}
 
 		guns_count(id)
@@ -895,6 +993,9 @@ player_reset(id)
 	g_StrengthAt[id] = 0.0
 	g_NoiseAt[id] = 0.0
 	g_CutAt[id] = -1.0
+	g_WornN[id] = 0
+	g_WornG[id] = 0
+	g_WornAt[id] = 0.0
 	arrayset(g_GearGun[id],0,WEAPONS)
 }
 
@@ -907,6 +1008,7 @@ public EventPlayerReady(Name[],Data[],Len)
 	{
 		g_FullAt[id] = 0.0
 		g_StrengthAt[id] = 0.0
+		g_WornAt[id] = 0.0
 	}
 
 	return PLUGIN_CONTINUE
@@ -967,6 +1069,20 @@ public H9Carry_Free(id)
 public H9Carry_Load(id)
 	return (id < 1 || id > MAX_PLAYERS || g_Skip[id]) ? 0 : g_Load[id]
 
+// ARP_Inventory: the numbers of the line in his window's title (H9Inv CARRY). out: his load and his capacity in grams, the load (percent of the capacity) from
+// which he is slower; 1 when there is a line, 0 with the carry off or while his load does not count (dead, a mech, a vehicle, not ready)
+public H9Carry_Window(id,out[3])
+{
+	if(id < 1 || id > MAX_PLAYERS || !carry_on() || g_Skip[id] || !g_CapG[id])
+		return 0
+
+	out[0] = weight_of(id)
+	out[1] = g_CapG[id]
+	out[2] = clamp(get_pcvar_num(p_Slow),0,255)
+
+	return 1
+}
+
 // the weight refused him what was asked last, in this frame
 public H9Carry_Cut(id)
 	return (id >= 1 && id <= MAX_PLAYERS && g_CutAt[id] == get_gametime()) ? 1 : 0
@@ -980,10 +1096,16 @@ public H9Carry_MarkCut(id)
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------ shown
 
-// kg with one decimal: "22.5"
+// kg with one decimal: "22.5"; what is under a tenth of a kg with two: "0.05" (a cigarette's 0.02)
 kg_text(grams,out[],len)
 {
 	grams = max(grams,0)
+	if(grams > 0 && grams < 95)
+	{
+		formatex(out,len,"0.%02d",max(1,(grams + 5) / 10))
+		return
+	}
+
 	new whole = grams / 1000,tenth = (grams % 1000 + 50) / 100
 	if(tenth >= 10)
 	{
@@ -1045,20 +1167,20 @@ carry_tell(id,target)
 	new bool:chat = id == target && id > 0,line[160]
 	if(!carry_on())
 	{
-		carry_line(id,chat,"Nothing weighs anything on this server.")
+		carry_line(id,chat,"[ARP] Nothing weighs anything on this server.")
 		return
 	}
 
 	if(g_Skip[target] || !g_CapG[target])
 	{
-		carry_line(id,chat,is_user_alive(target) ? "Your load does not count now (a mech, a vehicle, or your character is loading)." : "The dead carry nothing.")
+		carry_line(id,chat,is_user_alive(target) ? "[ARP] Your load does not count now (a mech, a vehicle, or your character is loading)." : "[ARP] The dead carry nothing.")
 		return
 	}
 
 	new have[16],can[16],pack = best_pack(target)
 	kg_text(weight_of(target),have,charsmax(have))
 	kg_text(g_CapG[target],can,charsmax(can))
-	formatex(line,charsmax(line),"You carry %s of %s kg (%d%%).",have,can,g_Load[target] / 10)
+	formatex(line,charsmax(line),"[ARP] You carry %s of %s kg (%d%%).",have,can,g_Load[target] / 10)
 	carry_line(id,chat,line)
 
 	new at = formatex(line,charsmax(line),"Capacity: %d kg",get_pcvar_num(p_Base))
@@ -1074,48 +1196,69 @@ carry_tell(id,target)
 		at += formatex(line[at],charsmax(line) - at,", Spice +%d%%",get_pcvar_num(p_Spice))
 	carry_line(id,chat,line)
 
-	// the five heaviest: items by what they weigh together, and the guns no item stands for
-	new top_kind[5],top_g[5],n
+	// everything he carries, the heaviest first: each item with what one weighs and what all of his weigh, then the guns no item stands for. The first
+	// LIST_CHAT in the chat, all of them in the console (the admin's look is all in his console)
+	static kinds[MAX_KINDS],grams[MAX_KINDS]
+	new n,rest
 	for(new kind = 1;kind < MAX_KINDS && ARP_ValidItemId(kind);kind++)
 	{
 		new num = ARP_GetUserItemNum(target,kind)
 		if(num < 1)
 			continue
 
-		new g = num * kind_grams(kind)
-		if(g < 1)
+		// what weighs nothing (a deed, a key) is left out
+		new unit = kind_grams(kind)
+		if(unit < 1)
 			continue
 
-		new slot = n < 5 ? n++ : -1
-		if(slot < 0)
-		{
-			new low = 0
-			for(new k = 1;k < 5;k++)
-				if(top_g[k] < top_g[low])
-					low = k
-			if(top_g[low] >= g)
-				continue
-			slot = low
-		}
-		top_kind[slot] = kind
-		top_g[slot] = g
+		new g = num * unit
+		if(is_worn(target,kind))
+			g -= unit
+		kinds[n] = kind
+		grams[n] = g
+		n++
 	}
 
-	for(new pass;pass < n;pass++)
+	if(!n && g_GunG[target] < 1)
 	{
-		new best = -1
-		for(new k;k < n;k++)
-			if(top_g[k] > 0 && (best < 0 || top_g[k] > top_g[best]))
-				best = k
-		if(best < 0)
-			break
+		carry_line(id,chat,"You carry nothing that weighs anything.")
+		return
+	}
 
-		new name[48],kg[16]
-		ARP_GetItemName(top_kind[best],name,charsmax(name))
-		kg_text(top_g[best],kg,charsmax(kg))
-		formatex(line,charsmax(line),"  %d %s: %s kg",ARP_GetUserItemNum(target,top_kind[best]),name,kg)
-		carry_line(id,chat,line)
-		top_g[best] = 0
+	for(new shown;shown < n;shown++)
+	{
+		new best = shown
+		for(new k = shown + 1;k < n;k++)
+			if(grams[k] > grams[best])
+				best = k
+
+		new t = kinds[shown]
+		kinds[shown] = kinds[best]
+		kinds[best] = t
+		t = grams[shown]
+		grams[shown] = grams[best]
+		grams[best] = t
+
+		new name[48],one[16],all[16],num = ARP_GetUserItemNum(target,kinds[shown]),bool:worn = is_worn(target,kinds[shown])
+		ARP_GetItemName(kinds[shown],name,charsmax(name))
+		kg_text(kind_grams(kinds[shown]),one,charsmax(one))
+		kg_text(grams[shown],all,charsmax(all))
+		if(worn && num == 1)
+			formatex(line,charsmax(line),"  %s: %s kg, worn: 0 kg",name,one)
+		else if(worn)
+			formatex(line,charsmax(line),"  %s: %s kg (x%d, one worn: %s kg)",name,one,num,all)
+		else if(num > 1)
+			formatex(line,charsmax(line),"  %s: %s kg (x%d: %s kg)",name,one,num,all)
+		else
+			formatex(line,charsmax(line),"  %s: %s kg",name,one)
+
+		if(!chat || shown < LIST_CHAT)
+			carry_line(id,chat,line)
+		else
+		{
+			console_print(id,"%s",line)
+			rest++
+		}
 	}
 
 	if(g_GunG[target] > 0)
@@ -1125,12 +1268,19 @@ carry_tell(id,target)
 		formatex(line,charsmax(line),"  guns in your hands (no item): %s kg",kg)
 		carry_line(id,chat,line)
 	}
+
+	if(rest)
+	{
+		formatex(line,charsmax(line),"...and %d lighter thing%s: the whole list is in your console.",rest,rest == 1 ? "" : "s")
+		carry_line(id,chat,line)
+	}
 }
 
+// the chat (which the game copies into his console), not ARP_ClientPrint: that is the one notice line, where each line of a list would replace the last
 carry_line(id,bool:chat,const text[])
 {
 	if(chat)
-		ARP_ClientPrint(id,"%s",text)
+		client_print(id,print_chat,"%s",text)
 	else if(id > 0)
 		console_print(id,"%s",text)
 	else

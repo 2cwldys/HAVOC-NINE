@@ -1158,6 +1158,20 @@ public H9Inv_GearOn(id,items[],max)
 	return n
 }
 
+// ARP_H9Carry (callfunc): the gear he wears now (the armour msscript marks worn, 2), one unit of each, which weighs nothing on his back. How many went into items
+public H9Inv_GearWorn(id,items[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_GearLink[id])
+		return 0
+
+	new n
+	for(new i;i < GEAR_MARKS && n < max;i++)
+		if(g_GearMarkKind[id][i] > 0 && (g_GearMarkBits[id][i] & 2))
+			items[n++] = g_GearMarkKind[id][i]
+
+	return n
+}
+
 public CmdGearMarks()
 {
 	new id = gear_player()

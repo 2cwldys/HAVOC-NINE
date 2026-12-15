@@ -54,6 +54,8 @@
 #define INV_OP_NOTE      6
 #define INV_OP_CLOSE     7
 #define INV_OP_RESERVE   8
+#define INV_OP_CARRY     9       // the load in the title (ARP_H9Carry): byte flags (bit 0 shown), short load, short capacity (tenths of a kg), byte slow (percent)
+#define INV_CARRY_PROTO  4       // the _msinv from which a game reads INV_OP_CARRY (an older one would count it a bad message: it is never sent one)
 
 #define INV_TASK_FLUSH   1000    // + the player: a flush that is due
 #define INV_TICK         0.25    // seconds between the passes over the open windows
@@ -97,6 +99,8 @@ new g_SentFlags[MAX_PLAYERS + 1]
 new g_SentWallet[MAX_PLAYERS + 1]
 new g_SentBank[MAX_PLAYERS + 1]
 new Float:g_MoneyAt[MAX_PLAYERS + 1]
+new g_SentCarry[MAX_PLAYERS + 1][4]             // the CARRY he was sent: flags, load, capacity, slow (flags -1: none yet)
+new Float:g_CarryAt[MAX_PLAYERS + 1]
 new g_FlushTask[MAX_PLAYERS + 1]
 new Float:g_FrameAt[MAX_PLAYERS + 1]            // the game time of the last message to him, and how many went in that frame
 new g_FrameMsgs[MAX_PLAYERS + 1]
@@ -442,6 +446,29 @@ stock inv_heavy_mark(id)
 		callfunc_push_int(id)
 		callfunc_end()
 	}
+}
+
+// what his window's title says of his load (H9Carry_Window): out = flags (1: shown), load and capacity in tenths of a kg, the slow point in percent;
+// flags 0 with the carry off, the plugin not running, or his load not counting now (dead, a mech, a vehicle)
+stock inv_carry_line(id,out[4])
+{
+	new grams[3]
+	out[0] = 0
+	out[1] = 0
+	out[2] = 0
+	out[3] = 0
+	if(id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Window"))
+		return
+
+	callfunc_push_int(id)
+	callfunc_push_array(grams,3,true)
+	if(callfunc_end() != 1 || grams[1] < 1)
+		return
+
+	out[0] = 1
+	out[1] = clamp((grams[0] + 50) / 100,0,32767)
+	out[2] = clamp((grams[1] + 50) / 100,1,32767)
+	out[3] = clamp(grams[2],0,255)
 }
 
 // the weight cut what was last worked out for him, in this frame
@@ -855,6 +882,49 @@ stock inv_send_close(id)
 	message_end()
 }
 
+// CARRY: byte op, byte flags (bit 0: shown), short load, short capacity (tenths of a kg), byte slow (percent of the capacity): to a game that says _msinv 4
+stock inv_send_carry(id,const line[4])
+{
+	inv_begin(id)
+	write_byte(INV_OP_CARRY)
+	write_byte(line[0])
+	write_short(line[1])
+	write_short(line[2])
+	write_byte(line[3])
+	message_end()
+
+	for(new i;i < 4;i++)
+		g_SentCarry[id][i] = line[i]
+	g_CarryAt[id] = get_gametime()
+}
+
+// the load, when it changed and a quarter of a second has gone since it was sent (a game that does not read it is sent nothing)
+stock inv_flush_carry(id)
+{
+	new says[8]
+	get_user_info(id,"_msinv",says,7)
+	if(str_to_num(says) < INV_CARRY_PROTO || is_user_bot(id))
+		return
+
+	new line[4]
+	inv_carry_line(id,line)
+	if(!line[0] && g_SentCarry[id][0] <= 0)
+	{
+		// nothing to show and nothing shown: an "off" is told once, so a line left from before goes
+		if(g_SentCarry[id][0] < 0 && inv_budget(id))
+			inv_send_carry(id,line)
+		return
+	}
+
+	new same = 1
+	for(new i;i < 4;i++)
+		if(line[i] != g_SentCarry[id][i])
+			same = 0
+
+	if(!same && get_gametime() - g_CarryAt[id] >= 0.25 && inv_budget(id))
+		inv_send_carry(id,line)
+}
+
 // RESERVE: byte op, short first cell, byte count, then count of { short n }: the count of each cell an open exchange holds
 inv_send_reserve(id,first,count)
 {
@@ -979,6 +1049,8 @@ inv_flush(id,maxmsgs = 6)
 		g_SentWallet[id] = ARP_GetUserWallet(id)
 		g_SentBank[id] = ARP_GetUserBank(id)
 		g_MoneyAt[id] = get_gametime()
+		g_SentCarry[id][0] = -1
+		g_CarryAt[id] = 0.0
 
 		for(new c;c < INV_MAX_CELLS;c++)
 		{
@@ -1099,6 +1171,10 @@ inv_flush(id,maxmsgs = 6)
 		if((wallet != g_SentWallet[id] || bank != g_SentBank[id]) && get_gametime() - g_MoneyAt[id] >= 0.25 && inv_budget(id))
 			inv_send_money(id,wallet,bank)
 	}
+
+	// the load in the title (ARP_H9Carry)
+	if(!more)
+		inv_flush_carry(id)
 
 	// the cells of the player he is searching, when his own have all gone
 	if(!more)

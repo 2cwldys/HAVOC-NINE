@@ -185,6 +185,9 @@ H9Inv, server to client; the first byte is the op
   7 CLOSE     byte 7: the server shuts the window (the player died, or the window or ARP's panels were switched off). An exchange that ends
               (a cuff, a jail, a range, a refusal) is ended by H9Trade CLOSE, below; the inventory window stays open then.
   8 RESERVE   byte 8; short first cell; byte count; count of { short n }: what an open exchange holds of each cell, 0 for free.
+  9 CARRY     byte 9; byte flags (bit 0: shown); short load; short capacity (tenths of a kg); byte slow (arp_h9_carry_slow, percent): the load in the window's
+              title, from ARP_H9Carry (H9Carry_Window), after OPEN and when it changes, at most four a second. Only to a game that says _msinv 4 or more
+              (docs\ARP_INVENTORY_WINDOW.txt 3.1, docs\ARP_CARRY.txt).
   The cells shown are `slots`, or the number of cells the player's arrangement reaches, in rows of 8, when he is over his limit; with no limit the
   grid length (never under 32).
 

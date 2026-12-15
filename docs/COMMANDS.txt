@@ -3784,8 +3784,9 @@
    arp_h9_carry  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; the backpacks are registered when a map starts, so for them a change needs a map change)
        Carry weight (ARP_H9Carry). 1: everything a player carries weighs something (configs\arp\weights.ini; the money nothing) and he can carry so much. A
        heavy load slows him, lowers his jumps, stops his stunts, makes falls hurt more and rattles; at a full load nothing more is taken ("Too heavy to carry.").
-       The items Small Backpack and Large Backpack, sold at the general stores. Not while dead, in a mech or a vehicle. 0: nothing weighs anything.
-   arp_h9_carry_base  (cvar, default 30; configs\arp\arp.cfg)
+       The items Small Backpack and Large Backpack, sold at the general stores. What he wears weighs nothing. The load shows in the Needs panel and in the
+       inventory window's title. Not while dead, in a mech or a vehicle. 0: nothing weighs anything.
+   arp_h9_carry_base  (cvar, default 50; configs\arp\arp.cfg)
        The kg everybody can carry.
    arp_h9_carry_backpack_small, arp_h9_carry_backpack_large  (cvars, default 10, 20; configs\arp\arp.cfg)
        The kg the Small and the Large Backpack add; only the best one he carries counts.
@@ -3797,15 +3798,15 @@
        On roleplay and adventure maps: kg for each point of his msscript character's Strength (msscript_stat), and the most that adds.
    arp_h9_carry_default  (cvar, default 0.3; configs\arp\arp.cfg)
        The kg of an item that weights.ini does not name.
-   arp_h9_carry_slow, arp_h9_carry_slow_min  (cvars, default 50, 70; configs\arp\arp.cfg)
+   arp_h9_carry_slow, arp_h9_carry_slow_min  (cvars, default 75, 80; configs\arp\arp.cfg)
        The load (percent of what he can carry) from which he is slower; his speed at a full load, percent. Speed_Mul: it multiplies with the others.
-   arp_h9_carry_jump, arp_h9_carry_jump_min  (cvars, default 75, 70; configs\arp\arp.cfg)
+   arp_h9_carry_jump, arp_h9_carry_jump_min  (cvars, default 90, 80; configs\arp\arp.cfg)
        The load from which his jumps are lower; the upward speed of a jump at a full load, percent. Gravity is not touched.
-   arp_h9_carry_stunts  (cvar, default 90; configs\arp\arp.cfg)
+   arp_h9_carry_stunts  (cvar, default 95; configs\arp\arp.cfg)
        The load from which no stunt starts (dives, rolls, wall jumps and climbs, the wheel flip of a double tap of jump: mp.dll change 69). 101: never refused.
-   arp_h9_carry_fall, arp_h9_carry_fall_max  (cvars, default 50, 150; configs\arp\arp.cfg)
+   arp_h9_carry_fall, arp_h9_carry_fall_max  (cvars, default 75, 150; configs\arp\arp.cfg)
        The load from which a fall hurts more; how much at a full load, percent. arp_falldamage 0 still means no fall damage.
-   arp_h9_carry_noise, arp_h9_carry_noise_volume  (cvars, default 75, 60; configs\arp\arp.cfg)
+   arp_h9_carry_noise, arp_h9_carry_noise_volume  (cvars, default 90, 60; configs\arp\arp.cfg)
        The load from which his gear rattles while he moves, heard by everybody near (101: never); how loud, percent.
    arp_h9_carry_limit  (cvar, default 1; configs\arp\arp.cfg)
        1: at a full load nothing more is taken: a pick-up leaves the rest on the floor, a shop refuses before it takes the money, a trade, a container, a
@@ -3813,7 +3814,8 @@
    arp_h9_carry_hud  (cvar, default 1; configs\arp\arp.cfg)
        1: the row "Carry x/y kg" with the load in the Needs panel (the second HUD). 0: none.
    /carry  (chat)
-       What you carry: its weight and what you can carry, why (base, backpack, uniform, Strength, Spice), and the five heaviest things.
+       What you carry: its weight and what you can carry, why (base, backpack, uniform, Strength, Spice), and everything you carry, the heaviest first,
+       with what one and the stack weigh ("Ammo: 0.1 kg (x30: 3 kg)"); the first 15 in the chat, all of them in your console.
    arp_h9_carry_show <player>  (an admin of letter c)
        The same of another player, in your console.
    arp_h9_carry_reload  (server console)
