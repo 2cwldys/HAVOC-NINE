@@ -2,6 +2,8 @@
 //   node sources.mjs && python textures.py && node wad.mjs && node sky.mjs      once, or after a change to them
 //   node build.mjs [--compile [--draft]] [--crystals]      out/adv_space_asteroid.map, and the .bsp (BSP2: docs/XASH_MAPPING_LIMITATIONS.txt)
 //   node shots.mjs <set>                                   pictures of the compiled map
+//   node build.mjs --mw [--compile [--draft]]              h9_mw_asteroid instead: the same surface without its buildings, the mine or the crystals,
+//                                                          for Mech Warrior, the sides at the landing ground (south) and the mine head's clearing (north)
 // --crystals draws the crystals to mine as brushes, for pictures; in the game they are the plugin's (ARP_H9Mining), placed by out/crystals.json.
 import { heavyLock } from "../heavy.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -15,6 +17,8 @@ import { transporter, transportersIni } from "../transporter.mjs";
 const { box, prism, cylinder, arch, pointEntity, brushEntity, light, spotLight, sunLight } = S;
 mkdirSync(OUT, { recursive: true });
 const flags = process.argv.slice(2);
+/** h9_mw_asteroid: the surface alone, for Mech Warrior (docs/GAME_MODES.txt). */
+const MW = flags.includes("--mw"), MAP = MW ? "h9_mw_asteroid" : NAME;
 
 // ---- textures ------------------------------------------------------------------------------------------------------------------------
 const t = (name, scale = 1) => ({ name, scale });
@@ -29,6 +33,8 @@ const world = [], detail = { surface: [], l1: [], l2: [], l3: [], built: [] }, g
 const add = (...l) => world.push(...l.flat(9)), prop = (...l) => detail.built.push(...l.flat(9)), ent = (...l) => ents.push(...l.flat(9));
 /** Boxes that belong to rooms and shafts: a field's own walls and fillings leave them free. */
 const OWNED = [];
+/** What stands on the open ground, [x, y, reach]: for h9_mw_asteroid's waypoints (waypoints.mjs), so that no path runs through it. */
+const OBSTACLES = [];
 const roomAt = (inner, doors, tex) => { OWNED.push(grown(inner, 16)); add(room(inner, doors, tex)); };
 const lamp = (at, color, brightness, keys = {}) => ent(light(at, { color, brightness, ...keys }));
 const glow = (at, color, scale) => ent(pointEntity("env_sprite", at, { model: "sprites/glow04.spr", rendermode: 5, renderamt: 230, rendercolor: color, scale, spawnflags: 1, framerate: 10 }));
@@ -73,8 +79,8 @@ const r = dice(7);
 // ---- the landing deck: four pads, their frames, numbers and boards, and the masts round them
 {
   const D = P.DECK, pads = P.BAYS.map((b) => [b.x0, b.y0, -24, b.x1, b.y1, 0]);
-  for (const b of minus([D[0], D[1], -24, D[2], D[3], 0], pads)) prop(B(b, { top: t("flr_grey02"), sides: HAZARD, bottom: "NULL" }));
-  for (const b of P.BAYS) {
+  if (!MW) for (const b of minus([D[0], D[1], -24, D[2], D[3], 0], pads)) prop(B(b, { top: t("flr_grey02"), sides: HAZARD, bottom: "NULL" }));
+  if (!MW) for (const b of P.BAYS) {
     const inward = b.x0 < 0, nx = inward ? b.x1 - 700 : b.x0 + 188, n = [nx, b.at[1] - 256, -24, nx + 512, b.at[1] + 256, 0];
     const inner = [b.x0 + 24, b.y0 + 24, -24, b.x1 - 24, b.y1 - 24, 0];
     for (const q of minus([b.x0, b.y0, -24, b.x1, b.y1, 0], [inner])) prop(B(q, { top: HAZARD, sides: "NULL", bottom: "NULL" }));
@@ -87,14 +93,15 @@ const r = dice(7);
   }
   for (const x of [-2816, 0, 2816]) for (const y of [-3376, -4704, -6032]) {
     if (x === 0 && y === -3376) continue;
-    prop(cylinder("z", [x, y], 20, 0, 40, DARK, { sides: 8, snap: 1 }), cylinder("z", [x, y], 9, 40, 560, RUST, { sides: 8, snap: 1 }), B([x - 60, y - 60, 560, x + 60, y + 60, 576], { top: DARK, sides: HAZARD, bottom: t(FLOOD, 1.875) }));
+    OBSTACLES.push([x, y, 24]);
+    prop(cylinder("z", [x, y], 20, MW ? -32 : 0, 40, DARK, { sides: 8, snap: 1 }), cylinder("z", [x, y], 9, 40, 560, RUST, { sides: 8, snap: 1 }), B([x - 60, y - 60, 560, x + 60, y + 60, 576], { top: DARK, sides: HAZARD, bottom: t(FLOOD, 1.875) }));
     ent(spotLight([x, y, 548], { color: COLD, brightness: 900, pitch: -90, cone: 82, inner: 30, _fade: 0.7 }));
     for (const s of x === 0 ? [-1, 1] : [x < 0 ? 1 : -1]) ent(spotLight([x + s * 40, y, 540], { color: COLD, brightness: 1300, at: [x + s * 900, y + (y < -5000 ? 420 : y > -4000 ? -420 : 0), 0], cone: 62, inner: 20, _fade: 0.6 }));
     glow([x, y, 590], ALERT, 0.6);
   }
 }
 // ---- Cinder Station
-{
+if (!MW) {
   const s = P.STATION, [hx0, hy0, , hx1, hy1, hh] = s.hall, [mx, my] = s.middle, R = s.eye;
   const sq = [mx - 420, my - 420, hh - 8, mx + 420, my + 420, hh + 24];
   const doorS = [-80, hy0 - 24, 0, 80, hy0 + 8, 128], doorN = [-80, hy1 - 8, 0, 80, hy1 + 24, 128], wayW = [hx0 - 24, my - 128, 0, hx0 + 8, my + 128, 160], wayE = [hx1 - 8, my - 128, 0, hx1 + 24, my + 128, 160];
@@ -162,12 +169,13 @@ for (const road of P.ROADS) for (let i = 0; i + 1 < road.at.length; i++) {
   for (let k = 0; k < n; k++) {
     const u = (k + 0.5) / n, side = (i + k) % 2 ? 1 : -1, x = Math.round(a[0] + (b[0] - a[0]) * u + nx * side * (road.half + 20)), y = Math.round(a[1] + (b[1] - a[1]) * u + ny * side * (road.half + 20)), z = Math.round(P.ground(x, y));
     if (Math.abs(x) < 1000 && y < -1980 && y > -3260) continue;
+    OBSTACLES.push([x, y, 10]);
     prop(cylinder("z", [x, y], 4, z - 30, z + 92, RUST, { sides: 6, snap: 0 }), B([x - 8, y - 8, z + 92, x + 8, y + 8, z + 108], t(WARM, 0.25)));
     lamp([x, y, z + 122], WARMTH, 150);
   }
 }
 // ---- the mine head: a hall round the shaft, its headframe over it
-{
+if (!MW) {
   const H = P.HEAD, z = H.z, [x0, y0, x1, y1] = H.rect, sh = P.SHAFT.inside, high = 336, roof = z + high + 16;
   const gate = [-112, y0 - 8, z, 112, y0 + 24, z + 176], hole = [sh[0], sh[1], z - 32, sh[2], sh[3], z + 8];
   roomAt([x0 + 16, y0 + 16, z, x1 - 16, y1 - 16, z + high], [gate, hole], MINE);
@@ -225,7 +233,7 @@ for (const road of P.ROADS) for (let i = 0; i + 1 < road.at.length; i++) {
   for (const q of minus([x0, y0, P.SURFACE.zlo, x1, y1, z - 16], OWNED)) add(B(q, "NULL"));
 }
 // ---- the lifts: a shaft each, its head on the surface, the platform (a door that rides up) at its foot
-for (const L of P.LIFTS) {
+if (!MW) for (const L of P.LIFTS) {
   const [x0, y0, x1, y1] = L.cell, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, inner = [x0 + 16, y0 + 16, L.low, x1 - 16, y1 - 16, L.top + 208], roof = L.top + 224, rideUp = L.top - L.low - 8;
   const way = { e: (z) => [x1 - 24, cy - 64, z, x1 + 24, cy + 64, z + 144], s: (z) => [cx - 64, y0 - 24, z, cx + 64, y0 + 24, z + 144] };
   L.doors = [way[L.bottomSide](L.low), way[L.topSide](L.top)];
@@ -242,7 +250,7 @@ for (const L of P.LIFTS) {
 // ---- the ground itself, and the sky round it
 {
   const G = P.SURFACE, E = P.EDGE, top = P.SKY_TOP, low = G.zlo;
-  detail.surface.push(...field({ ...G, x0: -E, y0: -E, x1: E, y1: E, zhi: top, floor: P.ground, ceiling: null, skip: [P.HEAD.rect, ...P.LIFTS.map((l) => l.cell)], slope: 0.83, tex: { ground: "as_dust", rock: "as_cliff", scale: 4 } }).detail);
+  detail.surface.push(...field({ ...G, x0: -E, y0: -E, x1: E, y1: E, zhi: top, floor: P.ground, ceiling: null, skip: MW ? [] : [P.HEAD.rect, ...P.LIFTS.map((l) => l.cell)], slope: 0.83, tex: { ground: "as_dust", rock: "as_cliff", scale: 4 } }).detail);
   for (const b of minus([-E - 16, -E - 16, low - 16, E + 16, E + 16, low], OWNED)) add(B(b, "NULL"));
   for (const b of [[-E - 16, -E - 16, top, E + 16, E + 16, top + 16], [-E - 16, -E - 16, low, -E, E + 16, top], [E, -E - 16, low, E + 16, E + 16, top], [-E, -E - 16, low, E, -E, top], [-E, E, low, E, E + 16, top]]) add(B(b, "sky"));
   // nobody climbs over the rim: walls along its crest, eight sides as it has
@@ -257,6 +265,7 @@ for (const L of P.LIFTS) {
     const steep = Math.hypot(P.ground(x + size, y) - P.ground(x - size, y), P.ground(x, y + size) - P.ground(x, y - size)) / (2 * size);
     if (!free(x, y, size + 40) || steep > 0.45 || stones.some((s) => Math.hypot(s[0] - x, s[1] - y) < (s[2] + size) * 1.3 + 80)) continue;
     stones.push([x, y, size]);
+    OBSTACLES.push([x, y, size]);
     n++; detail.surface.push(boulder([x, y, P.ground(x, y)], size, r, { name: "as_cliff", scale: size > 120 ? 2 : 1, align: "auto" }));
   }
 }
@@ -267,13 +276,13 @@ const exits = {
   p3: [[2968, 560, P.Z2, 3000, 720, P.Z2 + 144], [3152, 248, P.Z2, 3312, 280, P.Z2 + 144]], p4: [[-2896, 248, P.Z2, -2736, 280, P.Z2 + 144], [-2584, 560, P.Z2, -2552, 720, P.Z2 + 144]],
   p5: [[440, 560, P.Z3, 472, 720, P.Z3 + 144], [688, 1000, P.Z3, 848, 1032, P.Z3 + 144]], p6: [[1840, 6264, P.Z3, 2000, 6296, P.Z3 + 144]],
 };
-for (const q of P.LOCKS) {
+if (!MW) for (const q of P.LOCKS) {
   roomAt(q.inside, [...exits[q.id], ...P.LIFTS.flatMap((l) => l.doors)], IN);
   const [x0, y0, z, x1, y1, h] = q.inside, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   for (const y of y1 - y0 > 420 ? [y0 + (y1 - y0) * 0.25, y0 + (y1 - y0) * 0.75] : [cy]) ceilingLamp(cx, y, h, 64, 24, 260);
   for (const x of [x0 + 12, x1 - 12]) prop(B([x - 12, y0, h - 40, x + 12, y1, h - 12], { sides: PIPE, top: DARK, bottom: PIPE }));
 }
-for (const d of P.DECLINES) {
+if (!MW) for (const d of P.DECLINES) {
   add(decline(d.x0, d.z0, d.x1, d.z1, d.y[0], d.y[1], d.h, { wall: t("as_rock1"), floor: t("as_floor1"), ceiling: t("as_rock1") }));
   const cy = (d.y[0] + d.y[1]) / 2, up = (x) => d.z0 + ((x - d.x0) * (d.z1 - d.z0)) / (d.x1 - d.x0);
   for (const y of [cy - 34, cy + 34]) prop(bar([d.x0, y], [d.x1, y], d.z0 + 7, d.z1 + 7, 3, RUST));
@@ -286,7 +295,7 @@ for (const d of P.DECLINES) {
 }
 const TINT = { quartz: [225, 235, 255], azurite: [60, 140, 255], verdite: [50, 255, 130], aurite: [255, 180, 50], pyrope: [255, 50, 40], voidstone: [170, 70, 255] };
 const LAMPS = { l1: 205, l2: 125, l3: 170 };
-for (const L of P.LEVELS) {
+if (!MW) for (const L of P.LEVELS) {
   const box6 = [L.x0, L.y0, L.zlo, L.x1, L.y1, L.zhi], made = field({ ...L, slope: 0.78 }), arena = P.ARENAS.find((a) => a.id === "a" + L.id[1]);
   detail[L.id].push(...made.detail);
   for (const b of made.fill) add(B(b, "NULL"));
@@ -315,7 +324,7 @@ for (const L of P.LEVELS) {
   }
 }
 // ---- the arenas' own light, the bridges, and the great crystals of the heart
-{
+if (!MW) {
   const L = Object.fromEntries(P.LEVELS.map((l) => [l.id, l]));
   const post = (l, x, y, color, bright, tex, size) => { const z = Math.round(l.floor(x, y)); prop(cylinder("z", [x, y], 7, z - 20, z + 170, RUST, { sides: 6, snap: 1 }), B([x - 14, y - 14, z + 170, x + 14, y + 14, z + 190], t(tex, size))); lamp([x, y, z + 206], color, bright); };
   for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + 0.39; post(L.l1, Math.round(Math.cos(a) * 560), Math.round(1990 + Math.sin(a) * 560), WARMTH, 300, WARM, 0.5); }
@@ -350,7 +359,7 @@ for (const L of P.LEVELS) {
 
 // ---- the way out from the bottom: a transporter by the Tube Queen to the gate (../transporter.mjs, ARP_H9Transporter)
 const PADS = [];
-{
+if (!MW) {
   const s = P.STATION, at = [450, 5100, Math.round(P.LEVELS[2].floor(450, 5100))];
   // in the gate's room, in two rows before the gate and looking at it
   const to = [-770, -690].flatMap((x) => [-2730, -2660, -2590, -2520].map((y) => [x, y, s.west[2], 180]));
@@ -361,7 +370,7 @@ const PADS = [];
 // ======================================== THE CRYSTALS TO MINE ========================================================================
 // Their places, for the plugin: at the foot of a wall, never on a way, spread out. Each has a little light of its own colour in the map.
 const spots = [];
-{
+if (!MW) {
   const q = dice(1234);
   const put = (zone, kind, x, y, z) => spots.push({ zone, kind, at: [Math.round(x), Math.round(y), Math.round(z)], yaw: Math.round(q(0, 360)) });
   const apart = (x, y, zone, d) => spots.every((s) => s.zone !== zone || Math.hypot(s.at[0] - x, s.at[1] - y) > d);
@@ -388,27 +397,49 @@ const spots = [];
 // ======================================== THE FILE ====================================================================================
 ent(sunLight([0, -4700, 1200], { color: [255, 246, 232], brightness: 95, yaw: SUN.yaw - 180, pitch: -SUN.pitch, _diffuse_light: [40, 46, 70, 16] }));
 ent(S.textureLights([0, -2600, 250], { "~h9p_flood": [214, 232, 255, 900], "~h9p_warm": [255, 200, 130, 700], "~h9p_strip": [120, 210, 255, 260] }));
-ent(S.playerStart([-640, -2624, 2], 0), [[-640, -2700], [-640, -2548], [-700, -2780], [-700, -2468], [-580, -2780], [-580, -2468]].map(([x, y]) => S.playerStart([x, y, 2], 0, "info_player_deathmatch")));
+if (!MW) ent(S.playerStart([-640, -2624, 2], 0), [[-640, -2700], [-640, -2548], [-700, -2780], [-700, -2468], [-580, -2780], [-580, -2468]].map(([x, y]) => S.playerStart([x, y, 2], 0, "info_player_deathmatch")));
+// h9_mw_asteroid's sides: 16 each, 128 apart, on the flat landing ground (1, facing north) and the mine head's clearing (2, facing south), the crater between
+const SIDES = [{ team: 1, at: [0, -5370], yaw: 90 }, { team: 2, at: [0, 4880], yaw: 270 }];
+const spawns = MW ? SIDES.flatMap(({ team, at: [cx, cy], yaw }) => [-1.5, -0.5, 0.5, 1.5].flatMap((i) => [-1.5, -0.5, 0.5, 1.5].map((j) => {
+  const x = cx + i * 128, y = cy + j * 128;
+  return { team, at: [x, y, Math.round(P.ground(x, y))], yaw };
+}))) : [];
+if (MW) {
+  ent(S.playerStart([spawns[0].at[0], spawns[0].at[1], spawns[0].at[2] + 2], spawns[0].yaw));
+  for (const { team, at, yaw } of spawns) ent(S.playerStart([at[0], at[1], at[2] + 2], yaw, `info_player_team${team}`), S.playerStart([at[0], at[1], at[2] + 2], yaw, "info_player_deathmatch"));
+  // ts_matchmode's spawns (z the origin, 37 over the ground), the map's settings for h9_autoconfig, and what a player without the sky is sent
+  writeFileSync(join(OUT, `tsm_spawns_${MAP}.cfg`), [`// ts_matchmode spawn points for ${MAP} -- written by export-map/adv_space_asteroid/build.mjs --mw`, "// tsm_spawn <team> <x> <y> <z> <pitch> <yaw> <tier>",
+    ...spawns.map(({ team, at, yaw }) => `tsm_spawn ${team} ${at[0].toFixed(2)} ${at[1].toFixed(2)} ${(at[2] + 37).toFixed(2)} 0.00 ${yaw.toFixed(2)} 0`), ""].join("\r\n"));
+  mkdirSync(join(OUT, "mapconfigs"), { recursive: true });
+  writeFileSync(join(OUT, "mapconfigs", `${MAP}.cfg`), [`// h9_autoconfig map config for ${MAP}: Mech Warrior.`,
+    "// The Mech Warrior mode takes the map by its name (h9_mw_): the asteroid's surface without its buildings, the sides at the landing ground (south) and the",
+    "// mine head's clearing (north), 10,000 units apart with the crater between them, and a round long enough to cross it.", "// ts_matchmode.cfg sets these back on the next map.", "",
+    `echo "[h9_autoconfig] ${MAP}.cfg applied"`, "", "tsm_respawns 1", "tsm_roundtime 600", "",
+    "// the asteroid's half gravity, as on adv_space_asteroid out of the air (there per player; here for the whole map). game.cfg sets 800 back on the next map.",
+    "sv_gravity 400", ""].join("\r\n"));
+  writeFileSync(join(OUT, `${MAP}.obstacles.json`), JSON.stringify(OBSTACLES));
+  writeFileSync(join(OUT, `${MAP}.res`), [`// ${MAP}: sent with the map to a player who joins without it`, ...["rt", "lf", "bk", "ft", "up", "dn"].map((side) => `gfx/env/${SKY}${side}.tga`), ""].join("\r\n"));
+}
 for (const list of Object.values(detail)) if (list.length) ents.push(brushEntity("func_detail", list, {}));
 if (ghost.length) ents.push(brushEntity("func_detail", ghost, { zhlt_noclip: 1 }));
 // the dome's glass in eight slices: one entity over it all would touch more leaves than the engine keeps of one (48)
 const slices = Array.from({ length: 8 }, () => []);
 for (const b of glass) { const c = S.shapeOf(b), x = (c.min[0] + c.max[0]) / 2 - P.STATION.middle[0], y = (c.min[1] + c.max[1]) / 2 - P.STATION.middle[1]; slices[Math.floor(((Math.atan2(y, x) / Math.PI + 2) % 2) * 4) % 8].push(b); }
 for (const s of slices) if (s.length) ents.push(brushEntity("func_wall", s, { rendermode: 2, renderamt: 46 }));
-const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: 24000, message: "The asteroid: Cinder Station" }, brushes: world, entities: ents };
-const file = join(OUT, `${NAME}.map`);
+const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: 24000, message: MW ? "The asteroid -- Mech Warrior" : "The asteroid: Cinder Station" }, brushes: world, entities: ents };
+const file = join(OUT, `${MAP}.map`);
 writeFileSync(file, S.writeMap(map));
 const total = world.length + ents.reduce((n, e) => n + (e.brushes?.length ?? 0), 0);
-console.log(`${NAME}.map: ${total} brushes (${world.length} world; ${Object.entries(detail).map(([k, v]) => `${k} ${v.length}`).join(", ")}), ${ents.length} entities, ${spots.length} crystals`);
+console.log(`${MAP}.map: ${total} brushes (${world.length} world; ${Object.entries(detail).map(([k, v]) => `${k} ${v.length}`).join(", ")}), ${ents.length} entities, ${spots.length} crystals`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
 for (const w of (plan.warnings ?? []).slice(0, 8)) console.log(`  plan warn  ${w}`);
 if (flags.includes("--compile")) {
   const draft = flags.includes("--draft"), hour = 3600000;
-  heavyLock("adv_space_asteroid compile");                  // one heavy job at a time (../heavy.mjs)
+  heavyLock(`${MAP} compile`);                  // one heavy job at a time (../heavy.mjs)
   const res = M.compileMap(file, {
-    wads: WADS, wadinclude: ["h9asteroid", "h9port", "paradise_missing"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
-    args: { hlrad: draft ? [] : ["-chop", "128", "-texchop", "64", "-bounce", "4"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),
+    wads: WADS, wadinclude: ["h9asteroid", "h9port", "paradise_missing"], out: join(OUT, `${MAP}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
+    args: { hlrad: draft ? [] : ["-chop", "128", "-texchop", "64", "-bounce", "4"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, MW ? `compile-${MAP}.log` : "compile.log"),
   });
   for (const l of res.logs) console.log(`  ${l.tool}: ${l.code} in ${l.seconds.toFixed(0)} s`);
   for (const e of res.errors) console.log(`  ERROR ${e}`);

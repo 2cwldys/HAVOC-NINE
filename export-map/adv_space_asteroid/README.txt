@@ -13,6 +13,11 @@ under it a mine of three levels, each with a boss's arena and a lift back up. pl
                                        docs/ARP_TRANSPORTERS.txt). Both go to configs/arp/maps/adv_space_asteroid/, in H9XASH and in apollo-rp/base.
                  --crystals            draws those crystals as brushes: for pictures only, the game's are the plugin's
   node shots.mjs <set> [name ...]      pictures, out/renders/<set>
+  node build.mjs --mw --compile        h9_mw_asteroid instead: the same surface for Mech Warrior, without the station, the pads, the
+                                       mine head, the lifts, the mine or the crystals; out/h9_mw_asteroid.bsp, .res,
+                                       tsm_spawns_h9_mw_asteroid.cfg and mapconfigs/h9_mw_asteroid.cfg (docs/GAME_MODES.txt, 8)
+  node waypoints.mjs [deploy]          its bots' waypoints, out/h9_mw_asteroid.rcw: a grid on the ground of plan.mjs, around
+                                       out/h9_mw_asteroid.obstacles.json (build.mjs --mw writes it)
 
 Map builds wait for one another: one compile at a time (../heavy.mjs).
 

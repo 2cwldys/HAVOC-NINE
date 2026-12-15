@@ -700,3 +700,19 @@ quarter) and the sets placed by the same tool (--plan <folder>). They are a star
 move a point with amx_tsm_as_add <n> and amx_tsm_as_save (or edit the cfg), and run the tool again
 (docs\ai_context\ASSAULT_SPAWNS.txt). The Uplink zones and the uplink's point have not been walked either:
 amx_tsm_cap_add, amx_tsm_uplink_set and amx_tsm_uplink_save adjust them.
+
+8. THE ASTEROID  (export-map\adv_space_asteroid, node build.mjs --mw)
+--------------------------------------------------------------------
+h9_mw_asteroid is the surface of the adventure map adv_space_asteroid without its buildings: no Cinder
+Station, no landing pads, no mine head or lift heads, no mine below, no crystals; the ground is whole
+where the mine's openings were. The crater, the crags, the boulders, the light masts of the landing
+ground and the lamp stakes along the old ways stay. Mech Warrior, 16 spawn points a side, 128 apart:
+side 1 on the flat landing ground in the south, facing north; side 2 in the old mine head's clearing
+in the north, facing south: some 10,000 units apart, with the crater between them.
+  Mapconfig: tsm_respawns 1, tsm_roundtime 600, sv_gravity 400 (the asteroid's half gravity, for
+  the whole map; game.cfg sets 800 back at the start of every map, as a map config is not undone).
+  It is not a vacuum map (that needs the adv_space_ name and Apollo RP): nobody needs air here.
+  BSP2 and over the old size limit, as the adventure map: only H9's engine loads it.
+  The bots' waypoints: export-map\adv_space_asteroid\waypoints.mjs, a grid laid on the asteroid's own
+  ground (SMAK's walker lays too many on ground this open): 784 waypoints 384 apart, around the
+  boulders, masts and stakes, over no hump, both sides joined.
