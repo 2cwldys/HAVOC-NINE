@@ -14,6 +14,8 @@
 *.wad filter=lfs diff=lfs merge=lfs -text
 # The asteroid's sky (adv_space_asteroid): six 1024x1024 TGAs of 3 MB each, in LFS by the owner's choice (2026-12-14).
 H9XASH/ts/gfx/env/h9aster*.tga filter=lfs diff=lfs merge=lfs -text
+# The derelict's sky (adv_space_derelict_1), the same: six 1024x1024 TGAs of 3 MB each.
+H9XASH/ts/gfx/env/h9derelict*.tga filter=lfs diff=lfs merge=lfs -text
 # Upper-case .MDL files too (H9XASH/ts/models): on Linux, git matches these patterns
 # case-sensitively, and *.mdl alone leaves those files as LFS pointers in a checkout there.
 *.MDL filter=lfs diff=lfs merge=lfs -text

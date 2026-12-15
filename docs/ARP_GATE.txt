@@ -20,7 +20,10 @@ The adventure maps themselves go on from one to the next as they always did; the
  * ADVENTURE: PICK THE MAP. A list of every adventure map this game has (every adv_ map in maps\, in order, "adv_mars_base" shown as "Mars Base"; never one
    with "test" in its name). A vacuum map has " (vacuum)" after its name. The one picked is shown with "1. Go through the gate".
    adv_space_asteroid, the mining asteroid, is such a map: "Space Asteroid (vacuum)". It is BSP2, so only H9's engine loads it
-   (docs\ARP_SPACE_ADVENTURE_PLAN.txt). Its own gate, in Cinder Station, is not set up yet (no gates.ini).
+   (docs\ARP_SPACE_ADVENTURE_PLAN.txt). You arrive in Cinder Station's gate room, which has air, and its own gate there brings you back
+   (configs\arp\maps\adv_space_asteroid\gates.ini): the asteroid needs no ship. adv_space_derelict_1, the derelict ship, is not on the list:
+   space_maps.ini marks it shiponly. It has a gate of its own all the same, in its shelter (configs\arp\maps\adv_space_derelict_1\gates.ini):
+   a way out to the adventures and back to the hive, and back in for those who left by it.
  * TAGGED PLAYERS (ARP_H9Tags, docs\ARP_TAGS.txt) go with you: as you step into the light they are held in it too, wherever they are on the map, each with
    a bar "Going with <you> in N". Whoever of them moves stays. They go where you go: to the server Join random found, or into your OWN game. For that this
    server tells havoc9.org who they are, and your game waits for its answer (three seconds at most); then each of their games goes into yours through

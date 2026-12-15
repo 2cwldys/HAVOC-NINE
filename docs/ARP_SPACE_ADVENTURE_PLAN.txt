@@ -893,6 +893,40 @@ the docs and the presets. Made for a squad of 3 to 4.
             the Crafting Bench uses them (ARP_CRAFTING.txt). A new plugin, ARP_H9Mining, is to do it; it does not exist yet.
             The map's build already writes the places to mine (out\crystals.json).
   TODO      The Dock Master's menu as a tree (Buy: ships, fuel, space suits and oxygen, mining gear).
-  TODO      Ships and the gate on the asteroid: its bays as a port, and a gates.ini for the station's gate.
+  BUILT     Ships and the gate on the asteroid: its bays are a port, and a ship can also wait over it and beam everybody down
+            (15 December). The station's gate has its gates.ini, and the hive's gate lists the asteroid: no ship is needed to get there.
   TODO      The fights: the mutants of each level, the three bosses in their arenas, the end chest, a Crystal kind of mutant.
   TODO      The site (the map on the list of allowed maps), its picture, a document of its own, and the presets.
+
+The derelict ship, adv_space_derelict_1 (15 December)
+-----------------------------------------------------
+
+On the branch asteroid. The owner's wish: a derelict ship full of mutants, reached only by ship; dark and rusty, so players
+bring flashlights or go by the blinking emergency lamps; weaker than the asteroid, so a squad gets round it; one boss; medium
+size; mostly vacuum.
+
+  BUILT     The map, made with SMAK: export-map\adv_space_derelict_1 (README.txt there says how it is built, plan.mjs has
+            every place and height). A ruined hangar with two bays (class L at most) under gates in its roof; an airlock into a
+            shelter with air (the player spawns); the spine corridor with the cargo hold, the crew quarters and the med bay
+            (air, a checkpoint, behind its own airlock); stairs up to deck 2: the engine room, a corridor and the bridge,
+            the boss's arena, with the captain's cabin and the chest behind it. Its own textures (h9derelict.wad), drawn
+            by textures.py: no licence question.
+  BUILT     Dark: only a faint red sun through a hole in the hangar's roof and the bridge's windows; red and amber emergency
+            lamps that blink (light styles 9, 10 and 2), a few to a room. Its own sky, h9derelict (sky.mjs): a dim red sun, a
+            pale crescent planet and the wreck's debris.
+  BUILT     An adventure gate in the shelter, before a sealed blast door (gates.ini): out to the adventures and the hive.
+  BUILT     The hangar's roof: a gate over each pad, two leaves that slide apart out over space (the docks' key gate), and a
+            failing forcefield in each opening that holds nothing (the hangar stays a vacuum).
+  BUILT     A vacuum map (adv_space_): air only in the shelter and the med bay (configs\arp\maps\adv_space_derelict_1\air.ini,
+            three airlocks). space_maps.ini marks it shiponly: no gate, no random trip, no Join random goes there.
+  BUILT     Ships: its hangar is a port (maps\adv_space_derelict_1_subbsp.txt), and as an adventure the ship waits over it
+            and beams everybody down into the shelter. ARP_H9Ships lists such a map as both (ARP_SHIPS.txt, 4).
+            havoc9.org's maps list has it (migration 44), so central ships fly there too.
+  BUILT     The fights (strike.mjs): plain mutants only, no toxic, acid or alpha kinds. Five placed in the hangar; six
+            hidden groups in four places (cargo hold, quarters, engine room, corridor) that come out of closets when a player is near;
+            checkpoints in the shelter and the med bay. One boss, The Captain (a Huge Mutant, 4000 health; the asteroid's
+            have 9000 to 14000), on the bridge: its gate shuts while he lives. The strike chest is in his cabin.
+  BUILT     Checked on 15 December: no leak, BSP2 with -engine xash, smak map-check --engine xash passes, smak map-reach
+            reaches all 40 places a player goes to (bays, doors, checkpoints, the boss and the chest) on foot.
+  TODO      In the game (owner): land in a bay, and beam down; the lamps and how dark it is; the fights' strength.
+  TODO      The compiled map is not in git yet. The owner commits it later, through Git LFS.
