@@ -4145,6 +4145,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        The seconds the question waits, 10 to 600.
    arp_h9_forgive_timeout  (cvar, default 0; configs\arp\arp.cfg)
        No answer in time, or the victim left the server: 0 the killer is forgiven, 1 he is not.
+   arp_h9_forgive_adventure  (cvar, default 1)
+       1: the question is asked on adventure maps (adv_) too, mining maps among them, where the sides of team play are (arp_h9_adventure_teams). 0: on roleplay maps alone.
    arp_h9_forgive_stars  (cvar, default 5; configs\arp\arp.cfg)
        The stars, 1 to 5, of a team kill that is not forgiven, with the bounty they take; more stay.
    arp_h9_mining_ffa  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)

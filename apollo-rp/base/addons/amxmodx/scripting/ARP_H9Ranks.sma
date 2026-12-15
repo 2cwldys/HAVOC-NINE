@@ -132,6 +132,7 @@ new g_FinedAt[MAX_PLAYERS + 1]                          // when an officer's dem
 #define FG_QUEUE   8            // the team kills of one victim that wait; one more is decided at once, as an unanswered one is
 #define FG_TASK    42800        // the task that ends the question: this plus the victim
 new p_Forgive
+new p_ForgiveAdv
 new p_ForgiveTime
 new p_ForgiveTimeout
 new p_ForgiveStars
@@ -208,6 +209,8 @@ public plugin_init()
 	register_menucmd(register_menuid(g_AskMenu),MENU_KEY_1|MENU_KEY_2,"RemoveAnswer")
 	// 1: a player killed by one of his own side is asked whether he forgives it; no answer in so many seconds (10 to 600), or he leaves: 0 forgives, 1 does not; the stars of a kill not forgiven
 	p_Forgive = register_cvar("arp_h9_forgive","0")
+	// 1: the question is asked on adventure maps (adv_) too, mining maps among them, where the sides of team play are (arp_h9_adventure_teams). 0: on roleplay maps alone
+	p_ForgiveAdv = register_cvar("arp_h9_forgive_adventure","1")
 	p_ForgiveTime = register_cvar("arp_h9_forgive_time","60")
 	p_ForgiveTimeout = register_cvar("arp_h9_forgive_timeout","0")
 	p_ForgiveStars = register_cvar("arp_h9_forgive_stars","5")
@@ -1947,6 +1950,16 @@ bool:roleplay_map()
 	return equali(map,"rp_",3) || equali(map,"tsrp_",5) || containi(map,"_rp_") != -1 || containi(map,"_tsrp_") != -1
 }
 
+// where a team kill is asked about: a roleplay map, and an adventure map with arp_h9_forgive_adventure 1 (never a match)
+bool:forgive_map()
+{
+	if(roleplay_map())
+		return true
+	new map[64]
+	get_mapname(map,63)
+	return get_pcvar_num(p_ForgiveAdv) != 0 && equali(map,"adv_",4)
+}
+
 // the sides whose team kills are asked about: the Republic, the Insurrection and the factions of players. The Proletarians are no side that one kills his own of
 bool:forgive_side(side)
 	return side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION || side > ARP_H9_SIDE_BASE
@@ -1969,7 +1982,7 @@ wanted_ask(const func[],id,side,stars = -1)
 public EventTeamKill()
 {
 	new by = read_data(1),id = read_data(2)
-	if(!get_pcvar_num(p_Forgive) || by == id || !person(by) || !person(id) || !roleplay_map())
+	if(!get_pcvar_num(p_Forgive) || by == id || !person(by) || !person(id) || !forgive_map())
 		return
 
 	// a mining map free for all with arp_h9_mining_ffa_teamkill 0: a team kill is free there too

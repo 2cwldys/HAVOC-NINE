@@ -244,7 +244,7 @@
                 property there with /seize; docs\ARP_SIEGE.txt 6), arp_h9_town_seize_refund 0 (the per cent of its price the ex-owner gets back).
    Team kills   arp_h9_forgive 1 (plugin 0: who is killed by a player of his own side is asked "Do you forgive them?"; No gives the killer arp_h9_forgive_stars 5 stars
                 with that side and, in the Republic and the Insurrection, an unlawful kill towards demotion; docs\ARP_WANTED.txt 1), arp_h9_forgive_time 60 (seconds to
-                answer), arp_h9_forgive_timeout 0 (no answer or the victim left: 0 forgiven, 1 not).
+                answer), arp_h9_forgive_timeout 0 (no answer or the victim left: 0 forgiven, 1 not), arp_h9_forgive_adventure 1 (1: asked on adventure maps too, mining maps among them).
    Mining maps  arp_h9_mining_ffa 1 (plugin 0: a map of configs\arp\mining_maps.ini, adv_space_asteroid, is free for all: no bounty for hurting or killing a player or bot of another side,
                 a Proletarian, or msscript's citizens, salesmen and soldiers; friends' sides and prisoners can be hurt; who comes is told once), arp_h9_mining_ffa_teamkill 1 (within one
                 side a blow or a kill keeps its rules there: the bounty with the own side and the forgiveness question; 0 free too), arp_h9_mining_ffa_ranks "msr" (the sides whose members

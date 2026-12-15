@@ -1470,6 +1470,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_forgive` | `0` | 1: the victim of a team kill is asked whether he forgives it (section 1); arp.cfg has 1 |
+| `arp_h9_forgive_adventure` | `1` | 1: the team-kill question is asked on adventure maps too, mining maps among them; 0: on roleplay maps alone |
 | `arp_h9_forgive_stars` | `5` | the stars a team kill that is not forgiven costs, 1 to 5 |
 | `arp_h9_forgive_time` | `60` | the seconds the question waits, 10 to 600 |
 | `arp_h9_forgive_timeout` | `0` | no answer, or the victim left: 0 forgiven, 1 not forgiven |

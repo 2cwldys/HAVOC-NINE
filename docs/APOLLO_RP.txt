@@ -141,8 +141,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     team with the fewest players (mp_defaultteam stays 0: any other value puts a player back on the first team at every spawn), and he is put on his own team as soon as his character is loaded,
     and moved when his job changes (arp_setjob, arp_employ accepted, arp_fire): TS takes a player who changes team out of play for 5 seconds (respawntime in server.cfg) and he presses fire to
     come back at a spawn point with the hands TS gives, so a promotion into or out of the Ministry or the Insurrection costs a respawn and a change between jobs of one team costs nothing; a
-    join costs nothing. Friendly fire is on (mp_friendlyfire 1), so a player can hurt one of his own team, and TS counts a kill of a teammate as a team kill: three within thirty seconds kick
-    the killer (banfortk 0) or ban him for banfortk minutes. TS writes no player model (mp_teammodels_force 0): each player keeps the one he chose. The roaming citizens (tsrp_roambots) are
+    join costs nothing. Friendly fire is on (mp_friendlyfire 1), so a player can hurt one of his own team, and TS counts a kill of a teammate as a team kill, but H9's game library never kicks or bans for it on a roleplay or an
+    adventure map (H9_StoryMap; a match still does: three within thirty seconds kick, or ban for banfortk minutes); ARP_H9Ranks asks the victim instead (arp_h9_forgive). TS writes no player model (mp_teammodels_force 0): each player keeps the one he chose. The roaming citizens (tsrp_roambots) are
     Proletarians, and Insurrection while an admin's .insurgency lasts; an insurgent citizen sets itself on every player who is not on the Insurrection team (and, once the Republic has guards,
     on every guard) and never on a player of the Insurrection team, and a citizen that a player of any team hurts still fights back.
     The teams are set up as the map loads, from two files and nowhere else: arp_teamplay "1" in configs\arp\arp.cfg (every roleplay map) or a line arp_teamplay 1 in a map's own mapconfig,

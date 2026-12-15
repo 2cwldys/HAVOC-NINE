@@ -29,7 +29,8 @@ faction at war with his included. A member of the faction that holds the town is
 A member of the Republic or the Insurrection who kills innocents in a town his own side holds gets no bounty from it: he loses his rank, and
 at last his place (docs\ARP_FACTIONS.txt, 1b).
 
-TEAM KILLS (arp_h9_forgive; arp.cfg 1, the plugin's own default 0; ARP_H9Ranks). On a roleplay map, a player of the Republic, the
+TEAM KILLS (arp_h9_forgive; arp.cfg 1, the plugin's own default 0; ARP_H9Ranks). On a roleplay map, and on an adventure map (mining maps
+among them) with arp_h9_forgive_adventure 1 (the default), a player of the Republic, the
 Insurrection or a player-made faction killed by another player of the same side (not by himself or the world, neither of them a bot) is
 asked "<killer> killed you. Do you forgive them?", Yes or No (an H9 panel; the text menu on a game without H9's client or with its panels
 off). Yes: nothing happens, and the killer is told he was forgiven. No: his side wants the killer with five stars at once
