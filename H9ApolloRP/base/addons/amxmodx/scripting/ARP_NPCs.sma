@@ -3382,32 +3382,20 @@ SellTitle(id,Out[],Len)
 		copy(Out,Len,"Sell (nothing of yours)")
 }
 
-// what the player carries and this salesman buys; All: what he buys and the player has none of, with its price. A player who has nothing for him sees that at once
+// H9: only what the player carries and this salesman buys (the Mineral Trader's ores and crystals among them): what he buys and the
+// player has none of is not listed (All stays for the old "all" row's handler). A player who has nothing for him is told so
 SellMenu(id,bool:All = false)
 {
-	new Rest,Line[64],Title[40]
+	new Rest,Title[40]
 	TaxTitle(id,"ARP Sell",Title,39)
 	new Menu = menu_create(Title,"SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
-	if(!All && !Rows && Rest)
-	{
-		menu_destroy(Menu)
-		client_print(id,print_chat,"[ARP] You carry nothing that is bought here. These things are:")
-		SellMenu(id,true)
-		return
-	}
-
-	if(!All && Rest)
-	{
-		format(Line,63,"* What else is bought here (%d)",Rest)
-		menu_additem(Menu,Line,"all")
-	}
 
 	if(Rows)
 		arpvgui_menu_display(id,Menu,"arpnpc.sell",Title,"SellMenuHandle")
 	else
 	{
 		menu_destroy(Menu)
-		client_print(id,print_chat,"[ARP] Nothing is bought here right now.")
+		client_print(id,print_chat,Rest ? "[ARP] You carry nothing that is bought here." : "[ARP] Nothing is bought here right now.")
 	}
 }
 
