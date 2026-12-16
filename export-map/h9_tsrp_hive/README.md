@@ -111,6 +111,9 @@ City's shelf, east of the city's sealed box (which ends at x 1822): more than 10
   "AFK" painted (`cd_white`) on a dark plate on the west wall. Through an arched doorway in its north wall, the lounge: lower and flat-ceilinged, a leather
   couch (`models/h9/couch_leather-black.mdl`), an armchair, a coffee table on a small rug (`sinrug`), a hanging lamp (`au_lampshade`), shelves of junk, a
   round duct and a fan (`mtl22vent`). The light is in pools, in the hive's own colours.
+- A model is only a point to the game, so players walk through a ts_model (as through every couch of the cities, which no propclip.ini line covers).
+  The lounge couch has CLIP brushes in its shape (back 54 high, seat 24, arms 41, measured from the model's vertices): players, standing or crouching, stop
+  at it and can sit or stand on it (upright only at the seat's front edge, under the duct); bullets and light pass, as through the model.
 - At the hall's east end an arched alcove holds the way back: a pad (`h9p_pad`, 80 x 80, its middle 3340 -3264) inside a hazard-striped arch under the
   Alexandria portal (`sprites/h9_portal_al.spr`, the colour of the city the gate is in), its blue light on the alcove, and "GATE" glowing a little (`~LIGHT3B`)
   over it. The plugin takes a player in and out: walking onto the pad, or E on it, goes back.

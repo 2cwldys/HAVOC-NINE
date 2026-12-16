@@ -17,7 +17,7 @@
 //   the alcove    at the hall's east end, arched, with the hazard-striped arch of the way back, the pad and the Alexandria portal
 //                 (sprites/h9_portal_al.spr, the colour of the city the adventure gate is in), "GATE" glowing a little over it
 //   the doorway   arched, in the hall's north wall
-//   the lounge    lower, flat-ceilinged: a leather couch (the map's own model) and an armchair of blocks, a coffee table on a small rug,
+//   the lounge    lower, flat-ceilinged: a leather couch (the map's own model, made solid by clip brushes) and an armchair of blocks, a coffee table on a small rug,
 //                 a hanging lamp, shelves with junk, a round duct and a fan
 // Curves are SMAK's arch, cylinder and cone: convex pieces, 12 to 16 to a half circle (6 to a rounded corner's quarter), textured to the
 // world's axes as most of the cities' curves are. The light is the hive's own colours, in pools: the hall's hanging lamp, three dirty
@@ -239,6 +239,12 @@ export function afkRoom() {
   // ---- the lounge: beams, a couch and an armchair, a coffee table on a small rug, a hanging lamp, shelves, a duct and a fan ---------
   for (const x of [2960, 3090]) add(box([x - 8, L.min[1], L.max[2] - 10], [x + 8, L.max[1], L.max[2]], BEAM));
   entities.push(model("models/h9/couch_leather-black.mdl", [3010, L.max[1] - 28, F], 270));
+  // a model is a point to the game, so players would walk through the couch: clip brushes in its shape (measured from the model's
+  // vertices: 172 x 52, the back 12 deep and 54 high, the seat 24 high, the arms 20 wide and 41 high) stop players in every hull,
+  // standing and crouching, and let them sit or stand on it; bullets and light pass, as through the model
+  const couch = { x0: 2924, x1: 3096, front: L.max[1] - 54, back: L.max[1] - 14 };
+  add(box([couch.x0, couch.back, F], [couch.x1, L.max[1], F + 54], "CLIP"), box([couch.x0 + 20, couch.front, F], [couch.x1 - 20, couch.back, F + 24], "CLIP"));
+  for (const [x0, x1] of [[couch.x0, couch.x0 + 20], [couch.x1 - 20, couch.x1]]) add(box([x0, couch.front, F], [x1, couch.back, F + 41], "CLIP"));
   add(armchair([2914, -3092], "-x", F));
   const rug = { min: [2962, -3126, F], max: [3058, -3070, F + 1] };
   add(box(rug.min, rug.max, fitted("sinrug", [128, 128], rug.min, rug.max, { whole: true, faces: ["top"], rest: CLOTH_DARK })));
