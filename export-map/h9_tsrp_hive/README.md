@@ -103,11 +103,11 @@ City's shelf, east of the city's sealed box (which ends at x 1822): more than 10
   spawns and teleports (darkspots, roamspots, trashspots, homespots, siegespots, waypoints) reaches it. `AFK_ROOM` and `inAfkRoom()` are exported for such scripts.
 - The box is 512 x 384 x 216: no two points of it are 700 units apart, the nearest an msscript hunter may be put round the player it hunts.
 - It copies the cities' own rooms (`node afkroom.mjs refs` draws them into `afk_previews/ref-*.png`): Xenon's undercity, where fire barrels burn in grated
-  tunnels (`e6basegrate` 1.5, `conc_lnd_crete` 2.5, `cds_metalw3b` 2, `e6bmetal`, the barrel's `generic034` and `sprites/afire.spr` with its light
-  227 118 45, style 5), and a Paradise flat for the lounge (`cds_woodwall` 1.5, `WOODFLOOR02_256`, `rub-cover2`, `HOWOOD1`, `Pared5d`).
+  tunnels (`e6basegrate` 1.5, `conc_lnd_crete` 2.5, `cds_metalw3b` 2, `e6bmetal`, the rusty `generic034`), and a Paradise flat for the lounge
+  (`cds_woodwall` 1.5, `WOODFLOOR02_256`, `rub-cover2`, `HOWOOD1`, `Pared5d`).
 - The hall: a barrel-vaulted tunnel (a half circle of 16 pieces, SMAK's `arch`) with three dark ribs on round columns (24 sides), rounded corners, round pipes
-  along the walls, two arched niches with junk, the fire barrel with a leather chair (`models/alex-hlru/s_leather_chair.mdl`), an armchair of blocks and a crate
-  round it, a mattress, a table with three stools, debris, two dirty lamps on the north wall (`green_orange`; the eastern one's light flickers, style 10) and
+  along the walls, two arched niches with junk, a dim warm lamp (`au_lampshade`, 255 214 160) hung from the vault over the middle, where the floor is
+  left open, a mattress, a table with three stools, debris, two dirty lamps on the north wall (`green_orange`; the eastern one's light flickers, style 10) and
   "AFK" painted (`cd_white`) on a dark plate on the west wall. Through an arched doorway in its north wall, the lounge: lower and flat-ceilinged, a leather
   couch (`models/h9/couch_leather-black.mdl`), an armchair, a coffee table on a small rug (`sinrug`), a hanging lamp (`au_lampshade`), shelves of junk, a
   round duct and a fan (`mtl22vent`). The light is in pools, in the hive's own colours.

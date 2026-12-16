@@ -12,16 +12,16 @@
 // Xenon's own texture scales) with a lounge in the style of Paradise's flats (dark wood panels, a wooden floor, a rubber ceiling), measured
 // from the map itself (`node afkroom.mjs refs` draws the rooms it copies). Four spaces, joined:
 //   the hall      a barrel-vaulted tunnel (a half circle of 16 pieces) with three dark ribs on round columns, rounded corners, round pipes
-//                 along the walls, two arched niches, a fire barrel (Xenon's recipe: generic034, sprites/afire.spr and its light), seats
-//                 round it, a table with stools, debris, and "AFK" painted on a plate on the west wall
+//                 along the walls, two arched niches, a lamp hung from the vault over its middle, a mattress, a table with stools,
+//                 debris, and "AFK" painted on a plate on the west wall
 //   the alcove    at the hall's east end, arched, with the hazard-striped arch of the way back, the pad and the Alexandria portal
 //                 (sprites/h9_portal_al.spr, the colour of the city the adventure gate is in), "GATE" glowing a little over it
 //   the doorway   arched, in the hall's north wall
 //   the lounge    lower, flat-ceilinged: a leather couch (the map's own model) and an armchair of blocks, a coffee table on a small rug,
 //                 a hanging lamp, shelves with junk, a round duct and a fan
 // Curves are SMAK's arch, cylinder and cone: convex pieces, 12 to 16 to a half circle (6 to a rounded corner's quarter), textured to the
-// world's axes as most of the cities' curves are. The light is the hive's own colours, in pools: the fire, three dirty lamps (one
-// flickers), the lounge's lamp, the portal's blue.
+// world's axes as most of the cities' curves are. The light is the hive's own colours, in pools: the hall's hanging lamp, three dirty
+// lamps (one flickers), the lounge's lamp, the portal's blue.
 // Walking onto the pad, or E on it, takes the player to the gate.
 //
 //   addAfkRoom(map)   merge.mjs's last step: stops the build if anything of the cities stands where the room goes, then adds it
@@ -54,15 +54,14 @@ export function inAfkRoom([x, y, z], margin = 0) {
 const t = (name, scale = 1, more = {}) => ({ name, scale, ...more });
 // The recipe, from the rooms it copies (the textures, and the scales the cities put on them):
 // Xenon's undercity: grated walls (e6basegrate 1.5), dark concrete floors and vaults (conc_lnd_crete 2.5), riveted metal (cds_metalw3b 2,
-// e6bmetal, e6bmetal2), the fire barrel (generic034 1 x 0.9, generic034a); Paradise's flats: dark wood panels (cds_woodwall 1.5), a wooden
+// e6bmetal, e6bmetal2), its rusty barrel metal (generic034 1 x 0.9); Paradise's flats: dark wood panels (cds_woodwall 1.5), a wooden
 // floor (WOODFLOOR02_256), a rubber ceiling (rub-cover2), wooden beams (HOWOOD1), grey metal (Pared5d 2).
 const GRATE = t("e6basegrate", 1.5), CONC = t("conc_lnd_crete", 2.5), RIVETS = t("cds_metalw3b", 2), DARK = t("e6bmetal"), STEEL = t("e6bmetal2");
-const BARREL = t("generic034", [1, 0.9]), BARREL_TOP = t("generic034a"), GRATE_FLOOR = t("gratefloorcyber"), RUST = t("metal4", 0.5);
+const BARREL = t("generic034", [1, 0.9]), GRATE_FLOOR = t("gratefloorcyber");
 const WOOD_WALL = t("cds_woodwall", 1.5), WOOD_FLOOR = t("WOODFLOOR02_256"), RUBBER = t("rub-cover2"), BEAM = t("HOWOOD1"), GREY = t("Pared5d", 2);
 const CLOTH = t("HOCAR1TOP", 0.5), CLOTH_DARK = t("cpt1_bk", 0.5), SHEET = t("cr_shackroof2", 0.5), CHUNK = t("pkf_concrete5a", 0.5);
 const HAZARD = t("h9p_hazard", 0.5), PLATE = t("d_drkmtl_mpanel", 0.5), PAINT = "cd_white", GLOW = "~LIGHT3B", TUBE = "green_orange", SHADE = "au_lampshade";
-// the hive's own light colours: Xenon's fire barrels (style 5, as theirs), Paradise's warm lamps, the portal's blue
-const FIRE = { color: [227, 118, 45], brightness: 200, _fade: "1.0", style: "5" };
+// the hive's own light colours: Paradise's warm lamps, the portal's blue
 const LAMP = [255, 206, 146], WARM = [255, 214, 160], PORTAL = [122, 165, 255];
 
 // 5 x 7 letters, top row first
@@ -194,17 +193,11 @@ export function afkRoom() {
   add(cylinder("z", [3018, -3378], 3, 2320, 2328, BARREL, { sides: 12 }), cylinder("z", [3026, -3382], 3, 2320, 2330, BARREL, { sides: 12 }), crate([3034, -3388, 2320], [3050, -3372, 2332]));
   add(box([3128, -3390, 2348], [3172, -3362, 2350], BEAM), crate([3132, -3386, 2320], [3152, -3366, 2340], "xcrate10b", [80, 48]), crate([3150, -3384, 2350], [3166, -3370, 2360]));
 
-  // ---- the fire barrel (Xenon's: generic034 round, its top, the fire's sprite and light), and seats round it ----------------------
-  const fire = [3030, -3268];
-  add(cylinder("z", fire, 18, F, F + 38, { sides: BARREL, top: BARREL_TOP, bottom: BARREL_TOP }, { sides: 24 }));
-  add(arch("z", { centre: fire, radius: 16, outer: 19, angles: [0, 360], pieces: 24 }, F + 38, F + 42, RUST));
-  entities.push(
-    pointEntity("env_sprite", [fire[0], fire[1], F + 60], { model: "sprites/afire.spr", scale: ".5", framerate: "10.0", rendercolor: "0 0 0", renderamt: "128", rendermode: "5", angles: "0 0 0" }),
-    light([fire[0] + 2, fire[1] + 4, F + 56], FIRE),
-  );
-  entities.push(model("models/alex-hlru/s_leather_chair.mdl", [3030, -3328, F + 8], 90));
-  add(armchair([2976, -3256], "-x", F));
-  add(crate([3076, -3262, F], [3100, -3238, F + 22], "xcrate10b", [80, 48]));
+  // ---- a dim warm lamp hung from the vault over the hall's middle, the room's main pool of light (Paradise's warm colour) -----------
+  const middle = [3030, HALL_Y];
+  add(box([middle[0] - 0.5, middle[1] - 0.5, SPRING + 2], [middle[0] + 0.5, middle[1] + 0.5, Sp.hall.max[2] - 2], DARK));
+  add(cone("z", middle, 14, SPRING - 10, SPRING + 2, SHADE, { sides: 16, top: 5 }));
+  entities.push(light([middle[0], middle[1], SPRING - 18], { color: WARM, brightness: 130, _fade: "1.0" }));
   // an old mattress on the floor under the AFK sign, a pillow on it
   add(box([2900, -3326, F], [2940, -3250, F + 7], { top: CLOTH_DARK, sides: CLOTH, bottom: CLOTH }), box([2904, -3322, F + 7], [2936, -3304, F + 11], CLOTH));
 
@@ -335,7 +328,6 @@ const VIEWS = [
   ["afk-3-inside-to-the-sign", [3262, -3226, 2384], [2880, -3270, 2386]],
   ["afk-4-the-lounge", [3066, -3142, 2362], [2896, -3030, 2350]],
   ["afk-5-through-the-doorway", [3120, -3040, 2364], [3020, -3236, 2352]],
-  ["afk-6-the-fire", [3096, -3196, 2356], [3030, -3268, 2330]],
 ];
 // the cities' rooms the AFK room copies: Xenon's undercity with its fire barrels, and a Paradise flat
 const REFS = [

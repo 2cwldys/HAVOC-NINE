@@ -15,8 +15,8 @@ back to the adventure gate. h9_tsrp_hive has one (export-map\h9_tsrp_hive\afkroo
  * WANTED PLAYERS CANNOT GO AFK. With a bounty of any size on you from any faction (one star or more, ARP_H9Wanted, docs\ARP_WANTED.txt) /afk and "Go
    AFK" say "You can't go AFK while you're wanted." It is checked when you ask and again when the countdown ends. If you become wanted while you are in
    the room, you are sent back to the adventure gate. Without ARP_H9Wanted running, or with the bounties off, nobody counts as wanted.
- * IN THE ROOM. A survivors' shelter like Xenon's undercity: a vaulted tunnel with round columns and pipes, a fire burning in a barrel with seats
-   round it, a table with stools, junk and debris, "AFK" painted on a plate on the west wall, and through an arched doorway a small lounge with a
+ * IN THE ROOM. A survivors' shelter like Xenon's undercity: a vaulted tunnel with round columns and pipes, a warm lamp hanging from the vault,
+   an old mattress, a table with stools, junk and debris, "AFK" painted on a plate on the west wall, and through an arched doorway a small lounge with a
    leather couch, an armchair, a lamp over a coffee table and shelves of junk. It is lit in warm pools, dark in the corners; one lamp flickers.
    Nothing can hurt you there, for any reason: damage does not reach you, and health lost some other way comes back at once. No monster can be
    there: none can spawn in it, and any that ends up in it is removed at once. Nobody in the game can see, hear or shoot into it: it has no door,
