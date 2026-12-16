@@ -159,6 +159,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9upd` | (empty) | H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_build` | (empty) | H9: the build havoc9.org publishes (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_have` | (empty) | H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_info` | (empty) | H9: the patch's size, or what files differ, for the menu's hint (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msg` | (empty) | H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msgn` | `0` | H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 
@@ -171,10 +172,11 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9arpvgui` | `1` | the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui) | client library |
 | `_h9bank` | `0` | the userinfo key the server reads, 1 or 0 | client library |
 | `_h9corpse` | `1` | His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games that say 1 (reTS dlls\ts_deadcorpse.cpp). | client library |
+| `_h9hive` | `1` | the server sends H9Go "hive" only to a game that says it reads it (ARP_H9Gate) | client library |
 | `_h9qt` | `1` | the server sends H9QThrow only to a game that says 1 | client library |
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
-| `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
 | `_h9rage` | `1` | the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it | client library |
+| `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
@@ -218,7 +220,6 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_trails` | `1` | the wounded drip as they move, more when badly hurt and moving fast, the worst leaving a thin smeared trail; a dragged or crawling body smears (1). | client library |
 | `cl_h9_gore_wade` | `1` | a fresh pool is something to step in (1): a quiet squelch, a few drops kicked up, bloody feet and a smear through it; with h9_newrenderer 1 the pools are drawn as liquid | client library |
 | `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
-| `cl_h9_rage` | `1` | how strong Spice's red rage haze and the flicker of its withdrawal are for you: 1 full, 0 off, between them fainter | client library |
 | `cl_h9_implantpose` | `1` | H9: the left hand's gesture when an implant is used, mine and the others' (0 off) | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
@@ -243,6 +244,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_raceweather` | `0` | 0 none, 1 snow, 2 rain; a map's config sets it, it is not kept | client library |
 | `cl_h9_ragdoll` | `1` | the bodies of dead players, bots and monsters of human shape fall, slump and come to rest as bodies do (ragdolls), seen by your game alone; the server's body stays where it lies, within | client library |
 | `cl_h9_ragdoll_max` | `8` | how many fall at once (8); the others wait where they are. | client library |
+| `cl_h9_rage` | `1` | how strong Spice's red rage haze and the flicker of its withdrawal are for you: 1 full, 0 off, between them fainter | client library |
 | `cl_h9_rally_chrome` | `1` | HL Rally's rally_chrome: the windscreen's overlay in the interior view | client library |
 | `cl_h9_rally_log` | `0` | 0 (the default): no log; 1 (the command `cl_h9_rally_log 1`): the input model's frames to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt | client library |
 | `cl_h9_rally_manual` | `0` | HL Rally's rally_manual: the gearbox is the driver's (h9_gearup, h9_geardown) | client library |
@@ -305,6 +307,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
+| `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
 | `h9_gore` | `1` | 1: a killing blow, or hits on a body, can take off a head, an arm or a leg, of players, bots and the adventure's monsters. | server library |
 | `h9_gore_blade` | `40` | percent for a limb to come off by a killing blow of a blade, at the damage of h9_gore_blade_damage; a harder blow has more | server library |
 | `h9_gore_blade_damage` | `25` | the damage at which h9_gore_blade holds | server library |
@@ -351,6 +354,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
+| `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
 | `h9_push_players` | (empty) | "&lt;x y z&gt;[, &lt;x y z&gt; ...]": the func_pushable that stands over such a place when the map starts is moved by real players alone, not by bots or monsters. | server library |
 | `h9_pvp_plain` | `1` | 1: a player's or a bot's blow on a player is TS's own in every mode: worn adventure gear does not lessen it, and the adventure's difficulty, armour, class and | server library |
@@ -363,15 +367,13 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
 | `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
+| `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
 | `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `mp_flashlight` | `0` | the F key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
-| `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
-| `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
-| `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
 | `mp_racewarmup` | `10` | Seconds before a race's countdown begins. | server library |
@@ -653,7 +655,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_matchmode
 
-`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 287 cvars.
+`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 289 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -667,7 +669,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_fog_r` | `0` | the red part of the fog the engine draws; set by the plugin from tsm_sudden_fog_r, not by hand |
 | `sv_visiblemaxplayers` | `-1` | a stand-in made on Xash only, for AMXX's adminslots plugin |
 | `tsm_addtime` | `150` | the most one fall puts back, in seconds |
-| `tsm_alarm` | `1` | the siren from the first attack on |
+| `tsm_alarm` | `1` | the siren from the first attack on (a charge set on an objective, or a door a Breacher forces; a forced door starts it only on a map with siege objectives) |
 | `tsm_alarm_every` | `20` | an H9 game's warning line pops up under the round timer and fades away; seconds between pops, 0 keeps it up |
 | `tsm_alarm_msg` | `BREACH IN PROGRESS` | The warning line itself; a pipe "/" is a row break, same as the round banners above. |
 | `tsm_alarm_msg_attack` | `YOUR TEAM IS CURRENTLY SIEGING THE MAP` | The attacking side's line, in the same place, the same way. |
@@ -783,12 +785,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_lr_kitfallback` | `0` | 0: a player who bought nothing holds his fists. |
 | `tsm_lr_lock` | `1` | 1: a player's loadout is final from the first time a round goes live for him: later freezes and respawn waves sell him nothing. |
 | `tsm_lr_slotcap` | `81` | the most slots a covered class's loadout may weigh: 81 is TS's own limit, and the hand-over does not raise the room. |
+| `tsm_machine_gibs` | `1` | a machine that dies in a match (a Mech, a droid) throws metal debris; 0 not |
 | `tsm_mech_ammo_mult` | `2.0` | the Mech's spare rounds as a multiple of what it is armed with (the M60's 120, TS's cap for its caliber): the rest waits in an ammo bay and loads into the reserve as it is used up; |
 | `tsm_mech_flash` | `1` | a large muzzle flash at the Mech's barrels on every shot |
 | `tsm_mech_flash_scale` | `0.3` | its size, as a sprite scale (0.3 is about 40 units across) |
 | `tsm_mech_laser_mult` | `1.15` | what the laser rifle's and the red laser MG42's damage to a Mech is multiplied by, before the Mech's armour; 1.0 off |
 | `tsm_mech_nodrop` | `1` | on it lets a Mech go of no weapon (no disarm, no drop, no death scatter), and while tsm_loadoutrework is on |
 | `tsm_mech_nopickup` | `1` | 1: a Mech takes no weapon from the floor, neither one another player dropped nor one lying on the map: the use key does nothing while one is within reach (he is told) and |
+| `tsm_mech_pilot` | `30` | seconds a destroyed Mech's dead pilot (his faction's soldier, a ragdoll) lies by the wreck; 0 none. |
 | `tsm_mech_rocket_boom` | `1` | the explosion sprite where the Mech's rocket ends: 0 off, 1 as made, more or less to scale it |
 | `tsm_mech_rocket_flash` | `1` | the launcher's muzzle flash (a sprite and a light at the muzzle): 0 off, 1 the size the sprite was made for, more or less to scale it |
 | `tsm_mech_rocket_smoke` | `1` | the smoke trail behind his rocket in flight: 0 off, 1 as made, more or less to scale its width |
@@ -1090,6 +1094,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_claimant_job` | (empty) | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
 | `arp_h9_claimant_right` | (empty) | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
 
+#### ARP_Commands
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Commands.sma`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_key_lock` | `1` | ARP_Commands: anybody with a key to a property locks and unlocks its doors with /lock and the door menu; 0: stock ARP, the owner alone. |
+
 #### ARP_Config
 
 `H9ApolloRP/base/addons/amxmodx/scripting/ARP_Config.sma`. Config: `arp.cfg`. 1 cvars.
@@ -1307,7 +1319,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Craft
 
-`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Craft.sma`. Config: `arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\ARP_CRAFTING.txt). 16 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Craft.sma`. Config: `arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\ARP_CRAFTING.txt). 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1321,7 +1333,6 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_craft_reach` | `110` | how far from the bench somebody may be who crafts at it |
 | `arp_h9_craft_repair_price` | `5000` | what repairing a bench from nothing costs; a less damaged one costs less |
 | `arp_h9_craft_repair_time` | `20` | the seconds that takes |
-| `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
 | `arp_h9_craft_skill_bonus` | `1` | percent more chance for each Crafting level above what a recipe asks |
 | `arp_h9_craft_skill_grade` | `5` | hundredths of a grade more for each such level |
 | `arp_h9_craft_smoke` | `33` | percent of a bench left under which it sparks and smokes; 0: never |
@@ -1335,7 +1346,6 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_ctx_cuff` | `1` | The entries that no other switch is behind: Cuff (and Free), Fine and Give money. |
-| `arp_h9_key_lock` | `1` | ARP_Commands: anybody with a key to a property locks and unlocks its doors with /lock and the door menu; 0: stock ARP, the owner alone. |
 | `arp_h9_ctx_doors` | `0` | The menu of the use key on a property's door (ARP_H9Ctx; docs\ARP_INVENTORY.txt, 10), for the same players as the menu on a player (it needs arp_h9_ctxmenu 1): Knock, Buy, Lock or Unlock, Put up for sale and Take off sale, Pay tax (the owner) or Tax owed (an officer of the town's holder), Lockpick and Electric Lockpick (when he carries one), and Seize property (an officer of the town's holder alone). |
 | `arp_h9_ctx_fine` | `1` | The entries that no other switch is behind: Cuff (and Free), Fine and Give money. |
 | `arp_h9_ctx_fine_amounts` | `50 100 250 500 1000` | "50 100 250 500 1000" live |
@@ -1378,7 +1388,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_autospawn` | `0` | 1: on roleplay and adventure maps nobody presses Fire to play: he is brought into play as soon as his character is (TS's respawn gate first; not in a round-based mode's wait, not for bots). |
 | `arp_h9_gate` | `0` | 1: the gate works on a map that has a gates.ini. |
-| `arp_h9_gate_home` | (empty) | the hive server of the gate's "Return to the hive" when havoc9.org lists none open: an IPv4 address and port (a.b.c.d:port) |
+| `arp_h9_gate_home` | (empty) | the hive server of the gate's "Return to the hive" when havoc9.org lists none open: an IPv4 address and port (a.b.c.d:port) that havoc9.org authenticates. |
 | `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
 | `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first), in the frame it comes into the world, never where it cannot stand. |
 
@@ -1420,12 +1430,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Homes
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Homes.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Homes.sma`. Config: `arp.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_homes` | `0` | Home storage (ARP_H9Homes). |
+| `arp_h9_homes_glow` | `1` | 1: the owner and key holders see their container in the adventure gate's violet field, with a purple glow and a small light; nobody else sees it. |
+| `arp_h9_homes_raid` | `0` | 1: whoever gets into the building (an open door, a lockpick) opens its container and takes from it as a key holder does, 0: only the owner and key holders; arp.cfg ships 1 |
+| `arp_h9_homes_raid_alarm` | `0` | 1: an alarm (ARP's robbery alarm) sounds from the container when somebody without a key opens it, for whoever is near (once in 30 seconds a container); nobody is sent a message. |
+| `arp_h9_homes_raid_online` | `1` | 1: a break-in only while the property's owner is on the server; else the container stays locked to all but key holders. |
 | `arp_h9_homes_slots` | `48` | The cells of one container. |
+| `arp_h9_homes_unowned` | `1` | 1: when nobody owns the property (a tax eviction, a CK, a sale) and something is still in its container, the container stays, open to anyone, until it is empty. |
 
 #### ARP_H9Lockpick
 
@@ -1448,7 +1463,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mech
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 30 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1468,6 +1483,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech_model_free` | `mech_bm_bot` | Mech: the model of each kind (a folder of models\player, worn by the pilot and drawn as the standing mech), read when a map loads |
 | `arp_h9_mech_model_ins` | `mech_ins_bot` | Mech: the model of each kind (a folder of models\player, worn by the pilot and drawn as the standing mech), read when a map loads |
 | `arp_h9_mech_model_msr` | `mech_msr_bot` | the models (folders of models\player), read when a map loads |
+| `arp_h9_mech_pilot` | `30` | seconds the dead pilot thrown from a mech destroyed with him in it lies; 0 none |
 | `arp_h9_mech_price` | `100000` | a side's mech at its recruiter |
 | `arp_h9_mech_price_bm` | `250000` | a Mech of no side at a Black Market dealer |
 | `arp_h9_mech_reach` | `120` | how far E reaches a standing mech |
@@ -1486,35 +1502,35 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mining
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mining.sma`. Config: `arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\ARP_MINING.txt). 23 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mining.sma`. Config: `arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\ARP_MINING.txt). 25 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_mining` | `0` | 1: the crystals and Spice (ARP_H9Mining): the items, and the crystals that only the Mining Laser breaks where a map's crystals.ini puts them. arp.cfg ships 1. A change needs a map change. |
 | `arp_h9_mining_keep` | `15` | seconds the work on a crystal waits after the beam lets go, before it goes back |
 | `arp_h9_mining_light` | `1` | 1: the beam lights the crystal's surroundings in its colour |
-| `arp_h9_spice_damage` | `2` | percent more damage a player on Spice deals to players |
-| `arp_h9_spice_fine` | `1000` | a search's fine for each unit of Spice, the whole stack counted, in place of arp_h9_law_fine |
-| `arp_h9_spice_health` | `5` | percent more health and most health while on Spice |
-| `arp_h9_spice_resist` | `5` | percent less damage taken while on Spice |
-| `arp_h9_spice_glow` | `1` | 1: a player on Spice glows beige-orange for everybody (not over a cloak or another glow) |
-| `arp_h9_spice_roar` | `90` | how loud the rage roar of a dose is (percent), heard by everybody near; 0: none |
-| `arp_h9_spice_haze` | `70` | the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again |
-| `arp_h9_spice_addiction` | `0` | 1: Spice is addictive: addiction, craving, withdrawal, the cure. arp.cfg ships 1. Its sounds need a map change. |
 | `arp_h9_spice_addict_dose` | `10` | addiction (0 to 100) a dose adds |
 | `arp_h9_spice_addict_min` | `20` | the addiction from which a craving builds |
-| `arp_h9_spice_crave_time` | `1800` | seconds of play without a dose before withdrawal at addiction 100; longer at less (50: twice) |
+| `arp_h9_spice_addiction` | `0` | 1: Spice is addictive: addiction, craving, withdrawal, the cure. arp.cfg ships 1. Its sounds need a map change. |
 | `arp_h9_spice_afk` | `120` | seconds without a key or a turn of the view after which a player is away and no craving builds |
+| `arp_h9_spice_crave_time` | `1800` | seconds of play without a dose before withdrawal at addiction 100; longer at less (50: twice) |
+| `arp_h9_spice_cure_got` | `0` | the answer of arp_h9_spice_cure for msscript, not a setting |
+| `arp_h9_spice_cure_price` | `25000` | what a doctor (an NPC's, the Cloning Officer, the adventure's field doctor) takes to cure the addiction |
+| `arp_h9_spice_damage` | `2` | percent more damage a player on Spice deals to players |
+| `arp_h9_spice_fine` | `1000` | a search's fine for each unit of Spice, the whole stack counted, in place of arp_h9_law_fine |
+| `arp_h9_spice_fit_max` | `120` | ... and the most |
+| `arp_h9_spice_fit_min` | `45` | withdrawal: the fewest seconds between two fits (a red flicker and a jolt of the screen) |
+| `arp_h9_spice_glow` | `1` | 1: a player on Spice glows beige-orange for everybody (not over a cloak or another glow) |
+| `arp_h9_spice_growl_max` | `90` | ... and the most |
+| `arp_h9_spice_growl_min` | `30` | withdrawal: the fewest seconds between two growls the players near him hear |
+| `arp_h9_spice_growl_volume` | `80` | how loud a growl is, percent |
+| `arp_h9_spice_haze` | `70` | the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again |
+| `arp_h9_spice_health` | `5` | percent more health and most health while on Spice |
+| `arp_h9_spice_resist` | `5` | percent less damage taken while on Spice |
+| `arp_h9_spice_roar` | `90` | how loud the rage roar of a dose is (percent), heard by everybody near; 0: none |
+| `arp_h9_spice_time` | `120` | seconds a dose of Spice lasts; another dose starts it again |
 | `arp_h9_spice_withdraw_health` | `10` | withdrawal: percent less most health |
 | `arp_h9_spice_withdraw_hunger` | `150` | withdrawal: hunger grows at this percent of its rate |
-| `arp_h9_spice_fit_min` | `45` | withdrawal: the fewest seconds between two fits (a red flicker and a jolt of the screen) |
-| `arp_h9_spice_fit_max` | `120` | ... and the most |
-| `arp_h9_spice_growl_min` | `30` | withdrawal: the fewest seconds between two growls the players near him hear |
-| `arp_h9_spice_growl_max` | `90` | ... and the most |
-| `arp_h9_spice_growl_volume` | `80` | how loud a growl is, percent |
-| `arp_h9_spice_cure_price` | `25000` | what a doctor (an NPC's, the Cloning Officer, the adventure's field doctor) takes to cure the addiction |
-| `arp_h9_spice_cure_got` | `0` | the answer of arp_h9_spice_cure for msscript, not a setting |
-| `arp_h9_spice_time` | `120` | seconds a dose of Spice lasts; another dose starts it again |
 
 #### ARP_H9NpcVoices
 
@@ -1527,7 +1543,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9PiecePay
 
-`H9XASH/ts/addons/amxmodx/scripting/ARP_H9PiecePay.sma`. Config: `arp.cfg`, and the rates in `piecepay.ini` (docs\ARP_FACTORY_PAY.txt). 4 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9PiecePay.sma`. Config: `arp.cfg`, and the rates in `piecepay.ini` (docs\ARP_FACTORY_PAY.txt). 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1538,7 +1554,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 24 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 25 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1596,6 +1612,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_ambience` | `0` | The quiet air of open space aboard (sounds\h9\space_ambience.wav), everywhere on that map: its volume in percent. |
 | `arp_h9_ships_announce` | `1` | who is told of landings, departures and scuttled ships: 0 nobody, 1 everybody, 2 people near |
 | `arp_h9_ships_autostash` | `30` | minutes without owner and people aboard until a docked ship is stashed, 0 never |
+| `arp_h9_ships_cells_price` | `750` | dollars for a pack of its Mining Cells |
 | `arp_h9_ships_clear` | `10` | seconds people have to leave a pad or a ship |
 | `arp_h9_ships_cruise` | `0` | A flight through open space (ARP_H9Ships, docs\ARP_SHIPS.txt): for so many seconds the engines burn, the ship shakes a little and the stars rush past, and no map changes; at its end the thrusters cut out with a jolt, and the ship ... |
 | `arp_h9_ships_deed_fee` | `5000` | dollars for a new deed |
@@ -1604,10 +1621,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_from_sky` | `0` | 1: where a bay is under the sky, a landing comes down through the sky and a take-off goes up into it, the whole ship over the sky's brush. |
 | `arp_h9_ships_fuel_price` | `250` | dollars for a canister |
 | `arp_h9_ships_fuel_unit` | `10` | fuel in a canister |
-| `arp_h9_ships_laser_price` | `15000` | dollars for the Mining Laser, where the Dock Master sells mining gear |
-| `arp_h9_ships_cells_price` | `750` | dollars for a pack of its Mining Cells |
 | `arp_h9_ships_impound` | `25000` | dollars for the release of an impounded ship. |
 | `arp_h9_ships_keep_course` | `0` | 1: the central books keep where a ship in open space waits (over an adventure, or the server Join random found) or the course it is on with the time its cruise ends; when it is boarded again it is back there, and a course flies ... |
+| `arp_h9_ships_laser_price` | `15000` | dollars for the Mining Laser, where the Dock Master sells mining gear |
 | `arp_h9_ships_near` | `3000` | how near that is, in units from a port NPC or a bay |
 | `arp_h9_ships_own_game` | `0` | 1: in a player's own game the terminal says that "Fly to a port" lands at a map of his own game, as no server is open for it, and everybody is told when that landing loads the map. |
 | `arp_h9_ships_password` | `0` | 1: a player's own game that runs his ship in open space gets a password of its own, 16 letters and digits, which havoc9.org gives only to those it lets in through its relay (crew, guests, squad, those who follow him); the ... |
@@ -1646,7 +1662,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Stalls
 
-`H9XASH/ts/addons/amxmodx/scripting/ARP_H9Stalls.sma`. Config: `arp.cfg`, and the markets in `maps/<map>/stalls.ini` (docs\ARP_STALLS.txt). 7 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Stalls.sma`. Config: `arp.cfg`, and the markets in `maps/<map>/stalls.ini` (docs\ARP_STALLS.txt). 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1756,7 +1772,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 40 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 41 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1828,7 +1844,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Inventory
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Inventory.sma`. Config: `arp.cfg`. 20 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Inventory.sma`. Config: `arp.cfg`. 21 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1841,8 +1857,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_boxglow` | `1` | 1: containers that stay (a home's storage, a ship's crates) have a soft light in the colour above, drawn by an up-to-date HAVOC 9 game. |
 | `arp_h9_credits` | `1` | What the money is called in the inventory and exchange windows and in the messages ARP_Inventory prints: 1 is credits (1,250 credits), 0 is cash ($1,250). |
 | `arp_h9_deathloot` | `1` | The bodies of the dead: 1 leaves everything a player carried, and the wallet that arp_wallet_death empties, in his body, where anyone can take it with the use key. |
-| `arp_h9_deathloot_time` | `150` | The seconds a body can be searched (10 to 3600). |
 | `arp_h9_deathloot_glow` | `0` | 1: the transporter's light stays over what lies in a body, turning and glowing, until it is looted empty or goes; msscript's monster bodies that hold something too. 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 1. |
+| `arp_h9_deathloot_time` | `150` | The seconds a body can be searched (10 to 3600). |
 | `arp_h9_inv_persist` | `1` | 1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join |
 | `arp_h9_inv_slots` | `32` | 32 live, once a second |
 | `arp_h9_inv_stack` | `20` | 20 live, once a second |
@@ -1879,13 +1895,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 20 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 21 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
 | `arp_h9_bank_window` | `0` | 1 live, at each use |
 | `arp_h9_cloning_price` | `250000` | What it costs at every salesman who sells it, in credits. |
+| `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
 | `arp_h9_implant_price` | `5000` | what a visit to the Cloning Officer costs, in credits (5000). |
@@ -2041,7 +2058,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 17 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2060,6 +2077,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_vacuum_damage` | `5` | the vacuum: the damage of each breath he does not get, and the seconds between them (at least 1) |
 | `arp_h9_vacuum_every` | `2` | the vacuum: the damage of each breath he does not get, and the seconds between them (at least 1) |
 | `arp_h9_vacuum_force` | `0` | 1: this map is a vacuum map whatever its name (a test). |
+| `arp_h9_vacuum_gravity` | `1` | out of the air on a vacuum map (not in a room with air, a ship or a mech): this times the gravity for every living player, bots as well. |
 | `arp_h9_vacuum_prefix` | `adv_space_` | a map whose name begins with this is a vacuum map. |
 | `arp_h9_vacuum_sounds` | `0` | 1: a choking player gasps (player/breathe2.wav, player/pain1-3.wav; read at map load for the precache). |
 
@@ -2276,10 +2294,11 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_mutants_all` | `1` | 1: mutants in every game mode; 0: on roleplay maps only (read as a map starts) | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_every` | `240` | seconds between two mutants, on average | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_log` | `0` | 0/1/2 (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom) | `msscript/src/plugin/lurkers.cpp` |
-| `msscript_mutants_match` | `12` | &lt;n&gt; a match: how many may be alive at once, 0 to 32 (default 12) | `msscript/src/plugin/lurkers.cpp` |
-| `msscript_mutants_match_every` | `5` | &lt;s&gt; a match: the seconds between two of them, on average (default 5) | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_match` | `6` | &lt;n&gt; a match: how many may be alive at once, 0 to 32 (default 6) | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_match_every` | `20` | &lt;s&gt; a match: the seconds between two of them, on average (default 20) | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_not` | `ts_` | &lt;words&gt; (default "ts_") none on a map whose name begins with one of these words, divided by spaces; | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_spot` | `1` | how many of the mutants alive may have come at the same spot; 0: no limit | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_strong` | `0` | that percent of them are of the strongest kinds; h9_mw_asteroid sets 50 | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
 | `msscript_patrols_alive` | (empty) | The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read. | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |

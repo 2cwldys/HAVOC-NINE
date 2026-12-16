@@ -943,7 +943,8 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
         box "x1 y1 z1" "x2 y2 z2" "<model>" "<ox oy oz>" "<ax ay az>"
     Two opposite corners of the world box; the prop's model as the map names it (some ts_model of the map must use it: a line whose model none does is left out and logged); the prop's origin and angles
     (pitch yaw roll). Comment lines start with ';' in column 0; at most 128 boxes. The hive's file holds the four of 2026-11-12: the two shelves of the throne room (entities 231 and 232 of the map)
-    and the bookcases 254 and 340.
+    and the bookcases 254 and 340; the ATM machine of Alexandria's lower level (237); and since 2026-12-16 the hive's 19 leather couches
+    (models/h9/couch_leather-black.mdl), all but the AFK room's, which export-map\h9_tsrp_hive\afkroom.mjs clips in the map itself.
   * HOW TO ADD A PROP. python tools\propclip_tool.py lines h9_tsrp_hive --model "couch_leather" (or --ent <the entity's number in the map>) prints a line for each prop that uses the model; paste them
     into the file, and arp_h9_propclip 0 and then 1 at the console (or a map change) reads the file again. python tools\propclip_tool.py check h9_tsrp_hive --ini <the file> proves every line against the
     map. The tool works out a box from the vertices the model draws (body 0, sequence 0, frame 0) and the prop's angles, never from the model's header: the header's boxes are 0 in these models. A prop

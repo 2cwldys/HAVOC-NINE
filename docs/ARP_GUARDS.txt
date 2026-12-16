@@ -94,6 +94,7 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
  * CITIZENS. Beside the soldiers, arp_h9_civilians citizens on foot walk the map's roam spots (msscript's civilians.cpp): they stop now
    and then, stop to talk when two meet, and run from a fight as the salesmen do. Killing one is killing a Proletarian bot (the town
    holder's bounty, an innocent for the holder's own members); hurting one angers the Proletarians' soldiers. msscript_civilians lists them.
+   The use key on one (or on a posted guard) opens ARP_H9Ctx's menu of NPCs (arp_h9_ctx_npc 1): Heal and Shove, no Talk.
  * The server's console (msscript): msscript_soldier <side> <x> <y> <z> [count] ["model"] puts free soldiers somewhere;
    msscript_soldiers_clear [side] takes them away; msscript_guards lists them with the guards.
 

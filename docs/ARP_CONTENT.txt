@@ -17,7 +17,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     zones.ini   the zones: ARP_Zones reads it when the map loads, and the HUD's Location line names the zone the player stands in (hive: Alexandria, Paradise City, Xenon City; New Byzantium: New Byzantium; section 7).
     arp.ini     (already there) arp_table_jobs "arp_jobs_<map>": the jobs are the map's own, in their own table.
     pay.ini     what a job is paid in place of what its row says: ARP_PayScale reads it when the map loads (section 3). It says "Unemployed" 0 and lists every other job as a comment.
-    propclip.ini  (the hive only) the invisible solid boxes that ARP_PropClip puts on the four bookshelves and bookcases and the ATM machine of Alexandria's lower level that the map left walk-through (docs\APOLLO_RP.txt, section 12).
+    propclip.ini  (the hive only) the invisible solid boxes that ARP_PropClip puts on the four bookshelves and bookcases, the ATM machine of Alexandria's lower level and the 19 leather couches that the map left walk-through (docs\APOLLO_RP.txt, section 12).
     siege.ini   (the hive only) the siege's towns, their claim consoles, the factions' words, the cop doors a siege keeps shut and the holders' names: ARP_Siege,
                 ARP_SiegeClaim and ARP_SiegeDoors read it when the map loads (section 10; docs\ARP_SIEGE.txt).
 

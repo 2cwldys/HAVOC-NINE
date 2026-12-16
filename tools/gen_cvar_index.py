@@ -59,6 +59,7 @@ def cell(text):
 
 # Descriptions written by hand where the docs and the code only give a fragment (a row shared by several cvars, a wrapped list).
 OVERRIDES = {
+    "arp_h9_homes_raid": "1: whoever gets into the building (an open door, a lockpick) opens its container and takes from it as a key holder does, 0: only the owner and key holders; arp.cfg ships 1",
     "arp_h9_siege_writ": "1: the Writ of Cassus Belli is sold, an item with which a member of a faction starts the siege of a town; 0: only administrators start sieges",
     "arp_h9_siege_writ_minutes": "the minutes the siege of a writ lasts when nobody claims the town",
     "cl_h9_tts_voice_man": "which of the voices in cl_h9_tts_voices a man's voice is; 0 leaves it to the game",
