@@ -206,14 +206,14 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1), and follows the leader you are tagged to into his own game; 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
 | `cl_h9_gore` | `2` | what you see of a server's gore (2): 0 nothing, 1 blood alone, 2 limbs too. | client library |
-| `cl_h9_gore_bodyblood` | `1` | blood on bodies at all, both renderers (1); 0 none, the pools, sprays and prints stay | client library |
+| `cl_h9_gore_bodyblood` | `1` | blood on bodies at all (1): where they were hit, splashed on bystanders, on boots and on your own hands, in both renderers; 0 none, the pools, sprays and prints stay | client library |
 | `cl_h9_gore_dm` | `50` | how long the blood lasts on a map of TS's own deathmatch (its name begins ts_), in percent of its time elsewhere (50: marks and pools 22 seconds, lumps 15). | client library |
 | `cl_h9_gore_footprints` | `1` | feet that stepped in blood leave prints, left and right, each fainter than the last, for about 22 steps in the blood's own colour (1); running smears them, crouching keeps them | client library |
 | `cl_h9_gore_gibscale` | `0.5` | the size of a burst head's gibs (1: Half-Life's own) | client library |
-| `cl_h9_gore_hands` | `1` | blood on your own first-person hands (1) | client library |
+| `cl_h9_gore_hands` | `1` | blood on your own first-person hands (1). | client library |
 | `cl_h9_gore_headgibs` | `8` | the gibs a burst head throws besides its own pieces (8): a skull, bones and meat. | client library |
 | `cl_h9_gore_log` | `0` | each of its messages in the console (0) | client library |
-| `cl_h9_gore_splash` | `1` | blood from others' wounds, gibs and lost limbs on whoever stands near, scattered drops on the side facing it (1) | client library |
+| `cl_h9_gore_splash` | `1` | blood from others' wounds, gibs and lost limbs on whoever stands near, as scattered drops on the side facing it (1). | client library |
 | `cl_h9_gore_spurts` | `1` | a hit spurts from the wound: a few drops, a spray and a mist out of it, more with a harder hit (capped), a heavy one in two or three weaker pulses over a second (1). | client library |
 | `cl_h9_gore_stains` | `150` | seconds blood stays on the living (150), fading only at the end; 0 until washed off or death; rain, water and coming back clean it; shorter under cl_h9_gore_dm | client library |
 | `cl_h9_gore_stains_cover` | `35` | the most of one part of a body the blood may cover, percent (35); 5 the least | client library |
@@ -266,7 +266,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shield_own` | `1` | H9: how strongly I see my own in first person (0 to 2) | client library |
 | `cl_h9_shiptravel` | `1` | your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
-| `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; in a fresh pool of blood, drops of it | client library |
+| `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops that arc out and fall, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; a foot in a fresh pool of blood | client library |
 | `cl_h9_tts` | `1` | Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never. | client library |
 | `cl_h9_tts_engine` | `system` | which voices speak (saved) | client library |
 | `cl_h9_tts_individual` | `1` | 1 gives a speaker who asked for no voice of his own one from his slot: another voice of his kind and a small step off its pitch (1), so a room of players does not sound alike. | client library |
@@ -1230,7 +1230,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_beamfx` | `0` | the transporter's light and sounds. |
-| `arp_h9_beamfx_npc` | `0` | msscript's citizens, soldiers and salesmen arrive in it too. |
+| `arp_h9_beamfx_npc` | `0` | msscript's citizens, soldiers and salesmen, and a strike's monsters, arrive in it too. |
 | `arp_h9_beamfx_spawn` | `0` | whoever comes into the world arrives in that light. |
 
 #### ARP_H9Carry
@@ -1252,7 +1252,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_carry_limit` | `1` | 1: at a full load nothing more is taken (pick-ups, shops before payment, trades, containers, crafting); 0: the load only slows him |
 | `arp_h9_carry_noise` | `90` | the load from which his gear rattles while he moves, heard by everybody near (101: never) |
 | `arp_h9_carry_noise_volume` | `60` | how loud, percent; a fuller load is louder, up to this |
-| `arp_h9_carry_slow` | `75` | the load from which he is slower |
+| `arp_h9_carry_slow` | `75` | the load (percent) from which he is slower; the inventory window's line is yellow from it |
 | `arp_h9_carry_slow_min` | `80` | his speed at a full load, percent |
 | `arp_h9_carry_spice` | `20` | percent more of all he can carry while on Spice |
 | `arp_h9_carry_strength` | `1` | kg for each point of his msscript character's Strength (roleplay and adventure maps) |
@@ -1324,15 +1324,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_craft` | `0` | 1: crafting benches. arp.cfg ships 1. A change needs a map change. |
-| `arp_h9_craft_apart` | `128` | units between two benches |
+| `arp_h9_craft_apart` | `128` | the least units between two benches |
 | `arp_h9_craft_best` | `3` | the best grade a bench makes of worse things: 0 Worn to 4 Singular |
 | `arp_h9_craft_destroy` | `1` | a player's bench with nothing left: 1 gone for good while its owner is on the server, else out of order; 0 always out of order; 2 always gone |
-| `arp_h9_craft_health` | `1000` | the damage that breaks a whole bench; 0: nothing hurts one |
+| `arp_h9_craft_health` | `1000` | the damage that breaks a whole bench, 0: nothing hurts one |
 | `arp_h9_craft_map` | `24` | benches on a map in all |
 | `arp_h9_craft_own` | `1` | benches of each kind of one character on a map |
 | `arp_h9_craft_reach` | `110` | how far from the bench somebody may be who crafts at it |
 | `arp_h9_craft_repair_price` | `5000` | what repairing a bench from nothing costs; a less damaged one costs less |
-| `arp_h9_craft_repair_time` | `20` | the seconds that takes |
+| `arp_h9_craft_repair_time` | `20` | the seconds repairing a bench from nothing takes; a less damaged one takes less |
 | `arp_h9_craft_skill_bonus` | `1` | percent more chance for each Crafting level above what a recipe asks |
 | `arp_h9_craft_skill_grade` | `5` | hundredths of a grade more for each such level |
 | `arp_h9_craft_smoke` | `33` | percent of a bench left under which it sparks and smokes; 0: never |
@@ -1509,25 +1509,25 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mining` | `0` | 1: the crystals and Spice (ARP_H9Mining): the items, and the crystals that only the Mining Laser breaks where a map's crystals.ini puts them. arp.cfg ships 1. A change needs a map change. |
 | `arp_h9_mining_keep` | `15` | seconds the work on a crystal waits after the beam lets go, before it goes back |
 | `arp_h9_mining_light` | `1` | 1: the beam lights the crystal's surroundings in its colour |
-| `arp_h9_spice_addict_dose` | `10` | addiction (0 to 100) a dose adds |
+| `arp_h9_spice_addict_dose` | `10` | addiction a dose adds (0 to 100) |
 | `arp_h9_spice_addict_min` | `20` | the addiction from which a craving builds |
 | `arp_h9_spice_addiction` | `0` | 1: Spice is addictive: addiction, craving, withdrawal, the cure. arp.cfg ships 1. Its sounds need a map change. |
-| `arp_h9_spice_afk` | `120` | seconds without a key or a turn of the view after which a player is away and no craving builds |
-| `arp_h9_spice_crave_time` | `1800` | seconds of play without a dose before withdrawal at addiction 100; longer at less (50: twice) |
-| `arp_h9_spice_cure_got` | `0` | the answer of arp_h9_spice_cure for msscript, not a setting |
+| `arp_h9_spice_afk` | `120` | seconds without a key or a turn of the view after which a player is away, and no craving builds |
+| `arp_h9_spice_crave_time` | `1800` | seconds of play without a dose before withdrawal, at addiction 100; longer at less (50: twice) |
+| `arp_h9_spice_cure_got` | `0` | the answer of arp_h9_spice_cure for msscript, not a setting: 1 cured, 0 nothing to cure, -1 he cannot pay, -2 no addiction on this server, -3 no such player |
 | `arp_h9_spice_cure_price` | `25000` | what a doctor (an NPC's, the Cloning Officer, the adventure's field doctor) takes to cure the addiction |
 | `arp_h9_spice_damage` | `2` | percent more damage a player on Spice deals to players |
-| `arp_h9_spice_fine` | `1000` | a search's fine for each unit of Spice, the whole stack counted, in place of arp_h9_law_fine |
-| `arp_h9_spice_fit_max` | `120` | ... and the most |
+| `arp_h9_spice_fine` | `1000` | Spice: a search's fine for each unit found, the whole stack counted, in place of arp_h9_law_fine (the smuggled crystals' fine is in crystals.ini) |
+| `arp_h9_spice_fit_max` | `120` | withdrawal: the most seconds between two fits (a red flicker and a jolt of the screen) |
 | `arp_h9_spice_fit_min` | `45` | withdrawal: the fewest seconds between two fits (a red flicker and a jolt of the screen) |
 | `arp_h9_spice_glow` | `1` | 1: a player on Spice glows beige-orange for everybody (not over a cloak or another glow) |
-| `arp_h9_spice_growl_max` | `90` | ... and the most |
+| `arp_h9_spice_growl_max` | `90` | withdrawal: the most seconds between two growls the players near him hear |
 | `arp_h9_spice_growl_min` | `30` | withdrawal: the fewest seconds between two growls the players near him hear |
 | `arp_h9_spice_growl_volume` | `80` | how loud a growl is, percent |
 | `arp_h9_spice_haze` | `70` | the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again |
 | `arp_h9_spice_health` | `5` | percent more health and most health while on Spice |
 | `arp_h9_spice_resist` | `5` | percent less damage taken while on Spice |
-| `arp_h9_spice_roar` | `90` | how loud the rage roar of a dose is (percent), heard by everybody near; 0: none |
+| `arp_h9_spice_roar` | `90` | how loud the rage roar of a dose is, that everybody near hears (a deeper withdrawal growl); 0: none |
 | `arp_h9_spice_time` | `120` | seconds a dose of Spice lasts; another dose starts it again |
 | `arp_h9_spice_withdraw_health` | `10` | withdrawal: percent less most health |
 | `arp_h9_spice_withdraw_hunger` | `150` | withdrawal: hunger grows at this percent of its rate |
@@ -1550,7 +1550,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_piecepay` | `0` | 1: the jobs of arp_h9_piecepay_jobs are paid for their work at the payday (configs\arp\piecepay.ini), not by the minute (ARP_H9PiecePay). arp.cfg ships 1. |
 | `arp_h9_piecepay_afk` | `120` | seconds without a key, a turn of the view, a click in a window or a pick in a menu after which work is not paid; 0: always paid |
 | `arp_h9_piecepay_cap` | `2500` | the most a character earns by work in a payday's time, per character per payday on every server together (arp_h9_payday_clock 1); 0: no limit. On a central server havoc9.org sets it (the central setting piecepayCap) |
-| `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, ; between two |
+| `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, by their names as arp_joblist lists them, ; between two |
 
 #### ARP_H9Ranks
 
@@ -1559,7 +1559,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_forgive` | `0` | 1: the victim of a team kill is asked whether he forgives it (section 1); arp.cfg has 1 |
-| `arp_h9_forgive_adventure` | `1` | 1: the team-kill question is asked on adventure maps too, mining maps among them; 0: on roleplay maps alone |
+| `arp_h9_forgive_adventure` | `1` | 1: the question is asked on adventure maps (adv_) too, mining maps among them, where the sides of team play are (arp_h9_adventure_teams). |
 | `arp_h9_forgive_stars` | `5` | the stars a team kill that is not forgiven costs, 1 to 5 |
 | `arp_h9_forgive_time` | `60` | the seconds the question waits, 10 to 600 |
 | `arp_h9_forgive_timeout` | `0` | no answer, or the victim left: 0 forgiven, 1 not forgiven |
@@ -1669,10 +1669,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_stalls` | `0` | 1: market stalls (ARP_H9Stalls): players set them down in a market and sell from them, into their bank. arp.cfg ships 1. A change needs a map change. |
 | `arp_h9_stalls_apart` | `96` | the least units between two stalls |
 | `arp_h9_stalls_map` | `24` | stalls on a map in all (32 at most) |
-| `arp_h9_stalls_model` | `models/arp/craftbench.mdl` | what a stall looks like, read when the map loads |
-| `arp_h9_stalls_own` | `1` | stalls of one character, on all maps together |
-| `arp_h9_stalls_reach` | `110` | how far from a stall somebody may be who buys, stocks or picks it up |
-| `arp_h9_stalls_tax` | `5` | the stall tax of a sale, in percent (0 to 50), to the market's town, where its holder has set none (ARP_H9Treasury); 0: none |
+| `arp_h9_stalls_model` | `models/arp/craftbench.mdl` | what a stall looks like (read when the map loads). |
+| `arp_h9_stalls_own` | `1` | stalls one character may have, on all maps together |
+| `arp_h9_stalls_reach` | `110` | how far from the stall somebody may be who buys, stocks or picks it up |
+| `arp_h9_stalls_tax` | `5` | the stall tax in percent, 0 to 50, of a town's holder that has set none at its treasury console (docs\ARP_TREASURY.txt), and of every map without ARP_H9Treasury; 0: none |
 
 #### ARP_H9Stories
 
@@ -1971,7 +1971,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_siege` | `0` | the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. |
+| `arp_h9_siege` | `0` | the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. Needs arp_teamplay 1 (docs\ARP_SIEGE.txt) |
 | `arp_h9_siege_cmd` | `0` | 1: an ARP admin in the game (arp_admin_access) may run arp_h9_siege_start, arp_h9_siege_end and arp_h9_siege_hand. |
 | `arp_h9_siege_writ` | `0` | 1: the Writ of Cassus Belli is sold, an item with which a member of a faction starts the siege of a town; 0: only administrators start sieges |
 | `arp_h9_siege_writ_cost` | `100000` | What a writ costs at a recruiter, from the wallet, then from the bank. |
@@ -2249,7 +2249,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 
 | Cvar | Default | What it does | In |
 |---|---|---|---|
-| `arp_h9_ctx_live` | `0` | set by msscript and Apollo RP, not by hand: 1 while ARP_H9Ctx runs on the map and can take the use key of msscript's NPCs (0 as every map loads, 0 when ARP_H9Ctx is paused) | `msscript/src/plugin/guards.cpp` |
+| `arp_h9_ctx_live` | `0` | 1 while ARP_H9Ctx runs on the map and can take the use key of msscript's NPCs: msscript sets 0 as every map loads, ARP_H9Ctx 1 as it starts and 0 when it is paused (a map where Apollo RP stands down). | `msscript/src/plugin/guards.cpp` |
 | `ms_allowdev` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
 | `ms_central_enabled` | `0` | Classic's central server, which msscript has none of: leave it at 0 | `msscript/src/host/host.cpp` |
 | `ms_debug_mem` | `0` | a test tool: above 0, the memory manager prints its count of allocations every that many seconds | `msscript/src/host/host.cpp` |
