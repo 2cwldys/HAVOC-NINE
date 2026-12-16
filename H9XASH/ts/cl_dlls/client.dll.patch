@@ -39,8 +39,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
                 the build of 2026-12-16 11:52 is both targets, reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (items 154 to 156)
                 the build of 2026-12-16 12:39 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 157 to 160)
-Size          : 2885120 bytes
-SHA256        : 4865A16958124BE835E66EAB43FC96613BBE6E499E5C59E99E580F0CEA3FDEE8
+                the build of 2026-12-16 12:52 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 161 and 162)
+Size          : 2913792 bytes
+SHA256        : BAE016EA6CE1FB32BF39739E29DDC7CE94812566F4940156CBE085F59A288EB0
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2403,3 +2404,28 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    One build for items 157 to 160.
 
     client.dll MD5 : 8f6cd91f47244009fdca44dca3f103e8
+
+161. Footprints in snow, sand and from puddles; splashes in puddles and blood pools (2026-12-16; commit 14a14e54; docs\WEATHER.txt,
+   docs\RAGDOLLS.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_weather_ground.inl, h9_weather_ground_calc.h, h9_weather.cpp: one print system for every footing. cl_h9_footprints (1, saved):
+   prints in snow in both renderers, filled by falling snow and melted by a thaw; shallow prints on sand ground (SandAt), smoothed by
+   wind and a sandstorm; a rain puddle wets the boots for 10 steps (WET_STEPS) of dark prints, each fainter, a little green from acid
+   rain, dry in about 60 s. Their shape and smear are the bloody prints' (h9gore::PrintLength); bloody boots print blood instead
+   (H9Gore_BloodySteps). Players, bots and monsters within 700 units, 256 prints, at most 6 step traces a frame. cl_h9_splashes (1,
+   saved): a foot in a puddle throws droplets and a ring, more for a run and most for a landing (h9gore::SplashStrength), with a quiet
+   step_wet sound; a step in a fresh blood pool splashes its blood and rings it. Splash slots are reset before reuse. cl_h9_gore 0
+   leaves both. h9_gore.cpp, .h, h9_gore_blood.h, h9_gore_wade.h. tests: weather_ground_test, ALL PASSED. Not seen in a game yet.
+
+162. Blood on bodies: splash-sized patches, 150 s, a cover cap, and its own settings (2026-12-16; commit 09d7bb58; docs\RAGDOLLS.txt,
+   docs\COMMANDS.txt, CVARS.md)
+   Whole models turned red after item 157. h9_gore_stain.h: a stain is at most 7 units in radius (STAIN_MAX_R); the blood on one bone
+   never covers more than cl_h9_gore_stains_cover percent of the region (Cover, Fit); a stain lasts cl_h9_gore_stains seconds (150,
+   0 for ever), fading in its last fifth (StainLife). h9_gore.cpp: hit patches 3.5 to 6, a lost part's 6, a bystander's drop 2 to
+   4.5 with a fleck, hands 4.5; the old renderer's skin marks take the stain's radius and last its life. New saved settings, all off
+   under cl_h9_gore 0: cl_h9_gore_bodyblood (1), cl_h9_gore_stains (150), cl_h9_gore_stains_cover (35), cl_h9_gore_splash (1),
+   cl_h9_gore_hands (1). tests: gore_test rules (gore_blood_checks.h), 25892 checks, 0 failed. Not seen in a game yet.
+
+   One build for items 161 and 162. Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models
+   0 failures; gore_test 25892 checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED.
+
+    client.dll MD5 : d6c184ff22c510713e26943471858eb7
