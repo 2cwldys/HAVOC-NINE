@@ -32,6 +32,7 @@ import { readBsp, contentsAt, leafAt, visibleFrom, CONTENTS } from "../smak/core
 import { DARK_FLOOR, floorSamples, stylesCounted } from "../smak/check/maps/light.mjs";
 import { reachOf } from "../smak/check/maps/reach.mjs";
 import { traceSolid } from "../smak/check/maps/skygaps.mjs";
+import { refuseKeptOutText } from "./keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NAME = process.argv[2];
@@ -392,6 +393,8 @@ const lines = [
   ...nodes.slice(taken.length).map((c) => `way ${origin(c).map(Math.round).join(" ")}`),
   ...links.flatMap((to, a) => to.filter((b) => b > a).map((b) => `link ${a + 1} ${b + 1}`)),
 ];
+// no spot or way in a place that must stay empty (the hive's AFK room): keepout.mjs
+refuseKeptOutText(NAME, lines, "darkspots");
 const out = option("out") ?? join(HERE, NAME, "out", `${NAME}_mutants.txt`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, lines.join("\r\n") + "\r\n");

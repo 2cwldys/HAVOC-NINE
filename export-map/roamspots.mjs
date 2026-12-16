@@ -23,6 +23,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GAME_DIR } from "./lib.mjs";
+import { refuseKeptOutText } from "./keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TSM = join(HERE, "..");
@@ -163,6 +164,8 @@ const lines = [
   `// roamspot <district> <x> <y> <z>   (a standing player's origin)`,
 ];
 for (const d of districts) for (const s of d.spots) lines.push(`roamspot ${d.name} ${s.x} ${s.y} ${s.z}`);
+// nothing in a place that must stay empty (the hive's AFK room): keepout.mjs
+refuseKeptOutText(NAME, lines, "roamspots");
 mkdirSync(OUT, { recursive: true });
 const file = join(OUT, FILE);
 writeFileSync(file, lines.join("\r\n") + "\r\n");

@@ -30,6 +30,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GAME_DIR, M } from "../lib.mjs";
 import { floorBelow, footing } from "./spots.mjs";
+import { refuseKeptOut } from "../keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "out");
@@ -392,6 +393,8 @@ writeFileSync(
 if (problems.length) throw new Error(`the waypoints fail ${problems.length} check(s) (out\\${NAME}_waypoints.json has them):\n  ${problems.join("\n  ")}`);
 
 // ---- the file, read back --------------------------------------------------------------------------------
+// no waypoint in a place that must stay empty (the AFK room): ../keepout.mjs
+refuseKeptOut(NAME, waypoints.map((w) => w.origin), "waypoints");
 const bytes = rcwOf(waypoints, NAME);
 const back = M.readRcw(bytes);
 if (back.waypoints.length !== waypoints.length || back.mapName !== NAME || back.fileFlags !== M.RCW_READ_VISIBILITY)

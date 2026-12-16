@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readBsp } from "../smak/core/maps/bsp.mjs";
 import { reachOf } from "../smak/check/maps/reach.mjs";
+import { refuseKeptOutText } from "./keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NAME = process.argv[2];
@@ -310,6 +311,8 @@ const text = [
   '; "<property>" <x> <y> <z> <yaw>',
   ...lines.map(({ p, put }) => `"${p.id}" ${put.at.map((v) => Number(v.toFixed(2))).join(" ")} ${put.yaw}`),
 ];
+// nothing in a place that must stay empty (the hive's AFK room): keepout.mjs
+refuseKeptOutText(NAME, text, "homespots");
 const out = join(HERE, NAME, "out", `${NAME}_storage.ini`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, text.join("\r\n") + "\r\n");
