@@ -373,8 +373,11 @@
                       and rcbot_vis.mjs take the same file. The file is
                       H9_HEAVY_LOCK if set, else "file =" in
                       export-map\heavy.ini, else D:\temp\HEAVY-JOB.lock where
-                      there is a D: drive, else HEAVY-JOB.lock in the temp
-                      folder (the PowerShell builds read H9_HEAVY_LOCK, not
+                      there is a D: drive, else HEAVY-JOB.lock in the user's
+                      own temp folder (%TEMP%; on Linux $XDG_RUNTIME_DIR or
+                      ~/.cache/havoc9, never the shared /tmp), made new with
+                      only its user able to read it (the PowerShell builds
+                      read H9_HEAVY_LOCK, not
                       heavy.ini: set that to move them all). It holds the
                       job on its first line, then "pid N" and "since T". A
                       lock whose process is gone is taken over. heavy.ini

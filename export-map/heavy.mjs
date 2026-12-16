@@ -10,7 +10,7 @@
 // heavy.ini beside this file turns it off or makes it stop at once instead of waiting (lock, wait, every). HEAVY_LOCK=off skips it
 // for one run, whatever heavy.ini says.
 import { openSync, writeSync, closeSync, readFileSync, unlinkSync, existsSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,22 +45,30 @@ export function heavySettings(file = join(dirname(fileURLToPath(import.meta.url)
   return out;
 }
 
-/** The lock's file: H9_HEAVY_LOCK, heavy.ini's "file", D:\temp\HEAVY-JOB.lock where there is a D: drive, the temp folder's. */
+// The user's own folder for the lock, never a folder other users share: on Windows the user's temp folder (%TEMP%, as
+// PowerShell's GetTempPath gives it, so ship.ps1, ship-status.ps1 and build-linux.ps1 take the same file); elsewhere
+// $XDG_RUNTIME_DIR, else ~/.cache/havoc9, and not /tmp, where another user could make the file first
+function userDir() {
+  if (process.platform === "win32") return process.env.TEMP || process.env.TMP || join(homedir(), "AppData", "Local", "Temp");
+  return process.env.XDG_RUNTIME_DIR || join(homedir(), ".cache", "havoc9");
+}
+
+/** The lock's file: H9_HEAVY_LOCK, heavy.ini's "file", D:\temp\HEAVY-JOB.lock where there is a D: drive, else the user's temp folder's. */
 export function lockFile(ini = heavySettings()) {
   if (process.env.H9_HEAVY_LOCK) return process.env.H9_HEAVY_LOCK;
   if (ini.file) return ini.file;
-  return process.platform === "win32" && existsSync("D:\\") ? "D:\\temp\\HEAVY-JOB.lock" : join(tmpdir(), "HEAVY-JOB.lock");
+  return process.platform === "win32" && existsSync("D:\\") ? "D:\\temp\\HEAVY-JOB.lock" : join(userDir(), "HEAVY-JOB.lock");
 }
 
 export function heavyLock(what, options = {}) {
   const ini = heavySettings(), wait = options.wait ?? ini.wait, every = options.every ?? ini.every * 1000, LOCK = lockFile(ini);
   if (held || process.env.HEAVY_LOCK === "off" || !ini.lock) return;
-  mkdirSync(dirname(LOCK), { recursive: true });
+  mkdirSync(dirname(LOCK), { recursive: true, mode: 0o700 });
   const mine = `${what}\r\npid ${process.pid}\r\nsince ${new Date().toISOString()}\r\n`;
   let told = false, blank = 0;
   for (;;) {
     try {
-      const fd = openSync(LOCK, "wx");
+      const fd = openSync(LOCK, "wx", 0o600); // made new, never an existing file or a link; only this user reads it
       writeSync(fd, mine);
       closeSync(fd);
       held = true;
