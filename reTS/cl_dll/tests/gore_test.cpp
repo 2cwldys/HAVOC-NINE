@@ -196,6 +196,7 @@ static void Models(const std::vector<std::string>& args, bool verbose)
 
 #ifdef HAVE_RULE
 #include "gore_rule_checks.h"
+#include "gore_blood_checks.h"
 #endif
 
 int main(int argc, char** argv)
@@ -213,6 +214,7 @@ int main(int argc, char** argv)
 		Word();
 #ifdef HAVE_RULE
 		RuleChecks();
+		bloodchecks::Run();
 #endif
 		printf("%d checks, %d failed\n", g_checked, g_failed);
 		return g_failed;

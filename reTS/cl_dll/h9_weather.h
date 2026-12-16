@@ -26,3 +26,8 @@ void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[
 void H9Weather_Hit(const float* point);
 // From the TSFrags message: a pane of glass with its middle here has shattered.
 void H9Weather_Shatter(const float* middle);
+// For the gore (h9_gore.cpp): what falls and lies now, 0 to 1 each (snow, sand and water lying; rain, acid and snow falling), all 0 without
+// weather; the sky over a point, as far as the columns round the camera know; a rain puddle of the weather's at a point under the sky.
+void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing);
+bool H9Weather_Sky(const float* point);
+bool H9Weather_Puddle(const float* point);

@@ -1368,3 +1368,25 @@ void H9Weather_Shatter(const float* middle)
 	if (s_have)
 		GlassShatters(V3(middle[0], middle[1], middle[2]));
 }
+
+// For the gore (h9_gore.cpp, h9_gore_wade.h): what falls and lies now, 0 to 1 each; all 0 without weather on this map
+void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing)
+{
+	const bool on = s_have && s_sky;
+	*rain = on ? Clamp(s_now.rain, 0.0f, 1.0f) : 0.0f;
+	*snow = on ? s_lieSnow : 0.0f;
+	*sand = on ? s_lieSand : 0.0f;
+	*water = on ? s_lieWater : 0.0f;
+	*acid = on ? Clamp(s_now.acid, 0.0f, 1.0f) : 0.0f;
+	*snowing = on ? Clamp(s_now.snow, 0.0f, 1.0f) : 0.0f;
+}
+
+bool H9Weather_Sky(const float* point)
+{
+	return s_have && s_sky && s_field.Shows(V3(point[0], point[1], point[2]));
+}
+
+bool H9Weather_Puddle(const float* point)
+{
+	return s_have && s_sky && wxground::PuddleAt(point[0], point[1], s_lieWater * (1.0f - s_lieSnow)) && s_field.Shows(V3(point[0], point[1], point[2] + 4.0f));
+}

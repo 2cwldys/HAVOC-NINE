@@ -28,6 +28,9 @@ bool H9Gore_Lacks(const struct cl_entity_s* ent, int player, bool corpse, unsign
 // a gib of a burst head (Half-Life's gib models, thrown by HeadGibs): true, and the scale it is drawn at
 bool H9Gore_GibScale(const struct cl_entity_s* ent, float* scale);
 
+// h9_hands.cpp, right before the view model is drawn: the blood on this player's hands, on the view model's hands (h9_nr_bloodmodels)
+void H9Gore_ViewHands(void* studiohdr);
+
 void H9Gore_DrawSolid();       // HUD_DrawNormalTriangles: wounds, pieces, and the blood on walls and floors
 void H9Gore_DrawTransparent(); // HUD_DrawTransparentTriangles: the wounds of bodies that fade, and what is in the air
 

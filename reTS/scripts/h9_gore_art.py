@@ -191,6 +191,28 @@ def pool(seed, size=256):
     return np.where(main, light, dl), np.maximum(alpha, da) * smooth(0.5, 0.485, r), np.where(main, np.clip(spec * 0.9 + sky, 0, 1), ds)
 
 
+def foot(seed, w=64, h=128):
+    """A boot's sole, toes up, the right foot (the left is drawn mirrored): a print of a bloody boot, its tread in the blood."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(w, h)
+    # the ball of the foot and the toes, a narrow waist, the heel
+    fore = ((x - 0.52) / 0.40) ** 2 + ((y - 0.30) / 0.27) ** 2
+    heel = ((x - 0.47) / 0.33) ** 2 + ((y - 0.80) / 0.16) ** 2
+    waist = np.where((y > 0.45) & (y < 0.72), ((x - 0.47) / (0.25 + 0.06 * np.cos((y - 0.58) * 9))) ** 2, 9.0)
+    shape = np.minimum(np.minimum(fore, heel), waist)
+    edge = 1.0 + 0.12 * (fbm(rng, w, h, 6, 3) - 0.5)
+    sole = smooth(edge + 0.06, edge - 0.10, shape)
+    # the tread: lugs across the sole, a gap round the heel; the blood fills them less where it is thin
+    lugs = smooth(0.22, 0.70, np.abs(np.sin(y * np.pi * 8.0 + np.sin(x * 9.0) * 0.6)))
+    lugs = np.where((y > 0.66) & (y < 0.70), 0.15, lugs)
+    blot = fbm(rng, w, h, 5, 4)
+    alpha = sole * np.clip((0.45 + 0.75 * blot) * (0.62 + 0.38 * lugs), 0, 1)
+    height = sole * (0.6 + 0.4 * lugs)
+    diffuse, spec = shade(height, 4.0, 0.4, 24)
+    light = (0.44 + 0.16 * blot) * (0.62 + 0.45 * diffuse)
+    return light, np.clip(alpha, 0, 1)
+
+
 def drop(size=32):
     x, y = grid(size, size)
     r = np.hypot(x - 0.5, y - 0.5) / 0.42
@@ -373,6 +395,7 @@ def pictures(folder):
     for i in range(2):
         liquid(folder, "pool%d" % (i + 1), *pool(400 + i))
     save(folder, "drop", *drop())
+    save(folder, "foot", *foot(800))
     save(folder, "mist", *mist(500))
     save(folder, "hole", *hole(600))
     save(folder, "slash", *slash(601))
