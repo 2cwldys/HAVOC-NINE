@@ -1130,7 +1130,7 @@ FACTS = [
     ("ARP_NPCs", "BankHandle", [r"1\. Withdraw/Deposit\^n2\. Buy ATM Card \(\$10\)\^n3\. Buy Debit Card \(\$100\)"]),
     ("ARP_NPCs", "BankMenuHandle", [r"ARP_FindItemId\(\"ATM Card\",Results,1\)", r"Cash < 10\)", r"ARP_SetUserWallet\(id,Cash - 10\)", r"ARP_FindItemId\(\"Debit Card\",Results,1\)", r"Cash < 100\)", r"ARP_SetUserWallet\(id,Cash - 100\)"]),
     ("ARP_NPCs", "GunshopMenuHandle2", [r"ARP_FindItemId\(g_ModeNames\[Key\],Results,1\)", r"!ARP_GetUserItemNum\(id,ItemId\)", r"You do not have a %s license", r"case 2 : ItemId = -1"]),
-    ("ARP_NPCs", "EdekaMenuHandle", [r"Cost = mkt_price\(g_CurNpc\[id\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[ITEMID\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[COST\]\)", r"UserCash < Cost", r"ARP_SetUserWallet\(id,UserCash - Cost\)"]),
+    ("ARP_NPCs", "EdekaMenuHandle", [r"Cost = mkt_price\(g_CurNpc\[id\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[ITEMID\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[COST\]\)", r"UserCash < Cost", r"ARP_SetUserWallet\(id,UserCash - Cost - Tax\)"]),
     ("ARP_NPCs", "DoctorHeal", [r"get_user_health\(id\) >= 100", r"Cash < g_Heal\[g_CurNpc\[id\]\]"]),
     ("ARP_Siege", "_Writ", [r"writ_town\(id,why,95\)", r"siege_start\(t,clamp\(get_pcvar_num\(p_WritMinutes\),1,1440\),\"writ\",side\)", r"ARP_TakeUserItem\(id,item,1\)", r"siege_say\(id,why\)"]),
     ("ARP_Siege", "writ_town", [r"The writ has no force on this server now", r"You must be alive to use the writ", r"cuffed or in jail", r"belong to no faction", r"You must stand in the town you want to besiege",

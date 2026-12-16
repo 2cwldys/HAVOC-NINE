@@ -1,0 +1,1072 @@
+{
+ "screen": [
+  1920,
+  1080
+ ],
+ "menus": [
+  {
+   "file": "treasury_main",
+   "note": "The console of Paradise City, held by the Middle Sea Republic (capital Alexandria). A side has no faction bank: that row is dim.",
+   "def": {
+    "panel": "arptreas.main",
+    "title": "Paradise City Treasury",
+    "keys": 631,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Balance: ¢48250",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Held by: Middle Sea Republic",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Capital: Alexandria",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Tax: sales 5%, stall 5%, pay 5%",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "Withdraw",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Deposit",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Pay a bonus",
+      "detail": "6 here"
+     },
+     {
+      "key": 4,
+      "flags": 1,
+      "label": "Faction bank",
+      "detail": "factions only"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Make this our capital",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Tax rates",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Ledger",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_withdraw",
+   "note": "Withdraw: into the officer's own bank ($12400 in it).",
+   "def": {
+    "panel": "arptreas.out",
+    "title": "Withdraw",
+    "keys": 575,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Treasury: ¢48250",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Your bank: ¢12400",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "¢100",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "¢1000",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "¢10000",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "All",
+      "detail": "¢48250"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Type an amount",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_deposit",
+   "note": "Deposit: from his bank into the treasury.",
+   "def": {
+    "panel": "arptreas.in",
+    "title": "Deposit",
+    "keys": 575,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Treasury: ¢48250",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Your bank: ¢12400",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "¢100",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "¢1000",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "¢10000",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "All",
+      "detail": "¢12400"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Type an amount",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_bonus",
+   "note": "A bonus to the six of the Middle Sea Republic who are on: so much each, or the treasury split.",
+   "def": {
+    "panel": "arptreas.bonus",
+    "title": "Pay a bonus",
+    "keys": 575,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "To Middle Sea Republic here: 6",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Treasury: ¢48250",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "¢100 each",
+      "detail": "¢600"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "¢500 each",
+      "detail": "¢3000"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "¢1000 each",
+      "detail": "¢6000"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Split it all",
+      "detail": "¢8041 each"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Type an amount each",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_rates",
+   "note": "Tax rates (also from /menu, without Back): the defaults of arp.cfg and each one's most.",
+   "def": {
+    "panel": "arptreas.rates",
+    "title": "Tax rates",
+    "keys": 543,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Middle Sea Republic",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Sales: added at the salesmen",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Stall: taken off stall sales",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Pay: off pay, to the capital",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "Sales tax",
+      "detail": "5% (0-25)"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Stall tax",
+      "detail": "5% (0-50)"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Pay tax",
+      "detail": "5% (0-30)"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Capital",
+      "detail": "Alexandria"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_capital",
+   "note": "The capital: the towns the side holds. Pay tax goes to it; no capital, no pay tax.",
+   "def": {
+    "panel": "arptreas.capital",
+    "title": "The capital",
+    "keys": 526,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Pay tax goes to the capital.",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Now: Alexandria",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 5,
+      "label": "Alexandria",
+      "detail": "capital"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Paradise City",
+      "detail": "this town"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "No capital",
+      "detail": "no pay tax"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_main_faction",
+   "note": "The console of Xenon City, held by a player-made faction (the Iron Wolves): Faction bank is open to its leader.",
+   "def": {
+    "panel": "arptreas.main",
+    "title": "Xenon City Treasury",
+    "keys": 623,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Balance: ¢9120",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Held by: Iron Wolves",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Capital: yes",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Tax: sales 5%, stall 5%, pay 5%",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "Withdraw",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Deposit",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Pay a bonus",
+      "detail": "3 here"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Faction bank",
+      "detail": ""
+     },
+     {
+      "key": 5,
+      "flags": 1,
+      "label": "Our capital",
+      "detail": "this town"
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Tax rates",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Ledger",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_faction_bank",
+   "note": "Faction bank: the treasury to and from the faction's own bank.",
+   "def": {
+    "panel": "arptreas.fac",
+    "title": "Faction bank",
+    "keys": 639,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Treasury: ¢9120",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Iron Wolves: ¢15200",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "Into the faction bank",
+      "detail": "¢1000"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Into the faction bank",
+      "detail": "all"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Into it: type an amount",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Out of the faction bank",
+      "detail": "¢1000"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Out of the faction bank",
+      "detail": "all"
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Out of it: type an amount",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "treasury_refused",
+   "note": "Anybody else who presses E on the console (ARP_ClientPrint: the ARP HUD's message lines, here in the panel's look).",
+   "def": {
+    "panel": "message",
+    "title": "",
+    "keys": 0,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Only the officers of the Middle",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Sea Republic, who hold Paradise",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "City, can open the treasury.",
+      "detail": ""
+     }
+    ],
+    "plain": true
+   }
+  },
+  {
+   "file": "salesman_gunshop",
+   "note": "Gear Guys Arms Dealer, Paradise City: the gun shop's first menu, its title with the town's sales tax.",
+   "def": {
+    "panel": "arpnpc.gunshop",
+    "title": "ARP Gunshop - 5% tax",
+    "keys": 527,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Permitted",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Restricted",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Licenses",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Sell (1)",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "salesman_buy",
+   "note": "Gear Guys Arms Dealer: Permitted, page 1 (npcs.ini's prices; each row the price and its 5% tax on top).",
+   "def": {
+    "panel": "arpnpc.gunbuy",
+    "title": "ARP Gunshop - 5% tax 1/3",
+    "keys": 895,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Combat Shielding (Yellow)",
+      "detail": "¢5000 +¢250 tax"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "GLOCK-18",
+      "detail": "¢1000 +¢50 tax"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Mini-Uzi",
+      "detail": "¢1500 +¢75 tax"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "H&K MP5K",
+      "detail": "¢1800 +¢90 tax"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Akimbo Beretta 92Fs",
+      "detail": "¢1000 +¢50 tax"
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "H&K SOCOM MK23",
+      "detail": "¢600 +¢30 tax"
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "IMI Desert Eagle",
+      "detail": "¢750 +¢38 tax"
+     },
+     {
+      "key": 9,
+      "flags": 4,
+      "label": "More",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 0,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "salesman_sell",
+   "note": "The Mineral Trader (npcs.ini's prices), to a miner with 3 quartz, 12 iron ore, 5 copper ore and 8 coal: what each brings, and after the tax.",
+   "def": {
+    "panel": "arpnpc.sell",
+    "title": "ARP Sell - 5% tax",
+    "keys": 543,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Quartz Crystal (3)",
+      "detail": "¢90 (¢85 after tax)"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Iron Ore (12)",
+      "detail": "¢40 (¢38 after tax)"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Copper Ore (5)",
+      "detail": "¢70 (¢66 after tax)"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Coal (8)",
+      "detail": "¢20 (¢19 after tax)"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "* What else is bought here (9)",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "salesman_sell_amount",
+   "note": "How many: 12 iron ore at the Mineral Trader.",
+   "def": {
+    "panel": "arpnpc.sellnum",
+    "title": "Sell Iron Ore",
+    "keys": 519,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "1",
+      "detail": "¢40 (¢38 after tax)"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "5",
+      "detail": "¢200 (¢190 after tax)"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "All 12",
+      "detail": "¢480 (¢456 after tax)"
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "dockmaster_buy",
+   "note": "The Dock Master's Buy page (arp.cfg's prices), the tax to Paradise City on top.",
+   "def": {
+    "panel": "arpship.buy",
+    "title": "Buy - 5% tax",
+    "keys": 575,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Ship fuel",
+      "detail": "¢250 +¢13 tax"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Space suit",
+      "detail": "¢25000 +¢1250 tax"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Oxygen tank",
+      "detail": "¢2500 +¢125 tax"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Mining laser",
+      "detail": "¢15000 +¢750 tax"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Mining cells",
+      "detail": "¢750 +¢38 tax"
+     },
+     {
+      "key": 6,
+      "flags": 4,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "dockmaster_fuel",
+   "note": "How many canisters of fuel, each count with its tax.",
+   "def": {
+    "panel": "arpship.qty",
+    "title": "Ship fuel",
+    "keys": 543,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "A canister holds 10 and costs",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "¢250.",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "5% sales tax to Paradise City",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "on top.",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "1 canister",
+      "detail": "¢250 +¢13 tax"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "5 canisters",
+      "detail": "¢1250 +¢63 tax"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "10 canisters",
+      "detail": "¢2500 +¢125 tax"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "20 canisters",
+      "detail": "¢5000 +¢250 tax"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "faction_menu",
+   "note": "The faction's menu (/faction, for a player without the faction window): its pay tax and capital, which every member pays whatever his job, and the new row for the leader and the ranks with the town right.",
+   "def": {
+    "panel": "faction",
+    "title": "Faction",
+    "keys": 767,
+    "rows": [
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Iron Wolves",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "You are Leader.",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Members: 12, here now: 3",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Bank: ¢15200 (at any bank or",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "ATM)",
+      "detail": ""
+     },
+     {
+      "key": 0,
+      "flags": 0,
+      "label": "Pay tax 5% to Xenon City",
+      "detail": ""
+     },
+     {
+      "key": 1,
+      "flags": 4,
+      "label": "Members",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Invite somebody",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Ranks",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Shown on plaques: yes",
+      "detail": ""
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Relations",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "End the faction",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Town taxes and treasury",
+      "detail": ""
+     },
+     {
+      "key": 8,
+      "flags": 0,
+      "label": "All factions",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Close",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "client_menu_officer",
+   "note": "/menu of an officer of the Middle Sea Republic: \"Town taxes and treasury\" after \"Promote and demote\" (it opens Tax rates).",
+   "def": {
+    "panel": "arpcore.client",
+    "title": "ARP Client Menu 1/2",
+    "keys": 895,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Inventory",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "My money and job",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Jobs on this map",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "HUD options",
+      "detail": ""
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Commands",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Promote and demote",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Town taxes and treasury",
+      "detail": ""
+     },
+     {
+      "key": 9,
+      "flags": 4,
+      "label": "More",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 0,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  }
+ ]
+}

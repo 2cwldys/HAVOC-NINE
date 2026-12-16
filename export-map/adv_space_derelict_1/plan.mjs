@@ -85,6 +85,32 @@ export const WAYS = {
 /** The bridge's viewports: holes in its east and west walls to the stars, glass in them (build.mjs). */
 export const VIEWPORTS = [[-661, 6460, z2 + 96, -635, 6960, z2 + 200], [635, 6460, z2 + 96, 661, 6960, z2 + 200]];
 
+/**
+ * The crew who died aboard (the owner, 2026-12-15): bodies on the floor all over the ship, most of them on the bridge. Each is
+ * [x, y, the floor's z, yaw, who, how]: who is a key of build.mjs CREW (the Mobius private, the proletarians, the smashed Republic
+ * heavies, women among them), how a key of its DIE (the death the body ends in). None on a pad, in a doorway, by a spawn or in a
+ * closet's mouth, and each at least ~90 from a wall or a prop, so the fall stays clear of them.
+ */
+export const CORPSES = [
+  // the hangar: in the room the pads leave, by the walls
+  [-1360, 150, FLOOR, 90, "prole", "back"], [1360, -820, FLOOR, 270, "heavy", "forward"], [-500, 1240, FLOOR, 0, "proleF", "die2"],
+  [700, -1240, FLOOR, 180, "heavyF", "spin"],
+  // deck 1: the spine, the cargo hold, the crew quarters, the med bay
+  [-20, 2650, FLOOR, 90, "prole", "die1"], [30, 3900, FLOOR, 270, "mobius", "back"], [-30, 4500, FLOOR, 90, "proleF", "leg"],
+  [-650, 2520, FLOOR, 30, "prole", "die3"], [-360, 2640, FLOOR, 200, "proleF", "spinback"], [-740, 3040, FLOOR, 120, "prole", "forward"],
+  [450, 2460, FLOOR, 90, "proleF", "die1"], [260, 2860, FLOOR, 90, "prole", "back"], [470, 3010, FLOOR, 180, "heavy", "die2"],
+  [450, 3390, FLOOR, 0, "mobius", "die3"], [500, 3610, FLOOR, 90, "proleF", "back"],
+  // deck 2: the corridor and engineering
+  [20, 5800, DECK2, 90, "heavyF", "die1"], [-30, 6180, DECK2, 270, "mobius", "spin"],
+  [-300, 5760, DECK2, 30, "prole", "leg"], [-720, 6080, DECK2, 200, "proleF", "die2"], [-480, 6150, DECK2, 0, "prole", "back"],
+  // the bridge: where most of them fell
+  [-450, 6600, DECK2, 0, "mobius", "die1"], [470, 6750, DECK2, 180, "heavy", "back"], [-200, 6450, DECK2, 90, "heavyF", "forward"],
+  [250, 6500, DECK2, 300, "mobius", "spinback"], [-350, 6950, DECK2, 45, "proleF", "die3"], [380, 6930, DECK2, 135, "heavy", "die2"],
+  [-130, 6800, DECK2, 250, "mobius", "leg"], [200, 6965, DECK2, 0, "heavyF", "die1"], [0, 6420, DECK2, 90, "heavy", "spin"],
+  // the captain's cabin, clear of the chest (strike.mjs: at its middle, 60 from the bow wall)
+  [130, 7290, DECK2, 90, "mobius", "die1"],
+];
+
 /** Where a beam-down arrives: the shelter, in two rows looking aft at lock A (yaw 270). */
 export const SPAWNS = [-170, -90, -10, 70].flatMap((x) => [1700, 1820].map((y) => [x, y, FLOOR]));
 /** The adventure gate (the owner, 2026-12-15): in the shelter, before a sealed blast door in its east wall, facing the room (ARP_H9Gate

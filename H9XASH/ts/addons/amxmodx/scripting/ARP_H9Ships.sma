@@ -13,6 +13,7 @@
 #include <ApolloRP_H9ShipStore>
 #include <ApolloRP_H9Ships>
 #include <ApolloRP_H9Box>
+#include <ApolloRP_H9Treasury>
 
 // H9: ARP_H9Ships -- ships that players own (docs\ARP_SHIPS.txt). A ship is bought from a port's NPC, stands in a bay of the map, is stashed, and comes back from
 // the NPC of any port. The game DLL places, lands and launches the ship itself (reTS\dlls\h9_subbsp.cpp) on the server commands h9_ship_*; this plugin decides who may
@@ -2467,12 +2468,13 @@ menu_row(id,act,arg,const fmt[],any:...)
 	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
 }
 
-menu_show(id,const panel[],const title[])
+// the head of menu_begin is the panel's title: none is given here, or the panel would show it twice (h9vgui_menu_from_text)
+menu_show(id,const panel[])
 {
 	g_MKeys |= MENU_KEY_0
 	g_MAct[id][9] = A_EXIT
 	formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n\y0. \wClose")
-	arpvgui_show_menu(id,g_MKeys,g_MText,-1,g_MName,panel,title)
+	arpvgui_show_menu(id,g_MKeys,g_MText,-1,g_MName,panel)
 }
 
 public MenuKey(id,key)
@@ -2691,7 +2693,7 @@ menu_port(id)
 		if(h9_is_law(id))
 			menu_row(id,A_INSPECT,0,h9_town_law(id) ? "The law here: inspect a ship" : "Police: inspect a ship")
 	}
-	menu_show(id,"arpship.port",g_PName[p])
+	menu_show(id,"arpship.port")
 }
 
 // ---- lists: one page of SH_PAGE rows, 7 to 9 for what else the list offers
@@ -3004,7 +3006,7 @@ list_page(id)
 		case L_TAKE,L_PUT: menu_row(id,A_BOX,0,"Back")
 		case L_DEST,L_NET: menu_row(id,A_FLY,0,"Back")
 	}
-	menu_show(id,"arpship.list",title)
+	menu_show(id,"arpship.list")
 }
 
 list_pick(id,what)
@@ -3218,7 +3220,7 @@ menu_ship(id)
 			menu_row(id,here || sh[S_STATE] == STATE_STASHED ? A_SCUTTLE : A_NONE,0,"Scuttle")
 		menu_row(id,A_SHIPS,0,"Back")
 	}
-	menu_show(id,"arpship.ship",sh[S_NAME])
+	menu_show(id,"arpship.ship")
 }
 
 menu_buy(id)
@@ -3243,7 +3245,7 @@ menu_buy(id)
 	menu_gap()
 	menu_row(id,rich ? A_BUY : A_NONE,0,"Buy it  $%d",g_KPrice[k])
 	menu_row(id,A_SHOP,0,"Back")
-	menu_show(id,"arpship.buy",g_KName[k])
+	menu_show(id,"arpship.buy")
 }
 
 bool:kind_sold(id,k)
@@ -3405,7 +3407,7 @@ do_stash(id)
 	menu_gap()
 	menu_row(id,A_CLEAR,0,"Clear the ship and stash it")
 	menu_row(id,A_SHIP,0,"Back")
-	menu_show(id,"arpship.clear",sh[S_NAME])
+	menu_show(id,"arpship.clear")
 }
 
 do_clear(id)
@@ -3435,7 +3437,7 @@ menu_recall(id)
 	menu_gap()
 	menu_row(id,A_RECALL_YES,0,"Recall it  $%d",fee)
 	menu_row(id,A_SHIP,0,"Back")
-	menu_show(id,"arpship.recall",sh[S_NAME])
+	menu_show(id,"arpship.recall")
 }
 
 do_recall(id)
@@ -3494,7 +3496,7 @@ menu_deed(id)
 	menu_gap()
 	menu_row(id,A_DEED_YES,0,"Replace the deed  $%d",fee)
 	menu_row(id,A_SHIP,0,"Back")
-	menu_show(id,"arpship.deed",sh[S_NAME])
+	menu_show(id,"arpship.deed")
 }
 
 do_deed(id)
@@ -3612,7 +3614,7 @@ menu_claim(id)
 	menu_line("You get a new deed. The old one is void, whoever has it. The crew stays.")
 	menu_gap()
 	menu_row(id,A_CLAIM_YES,0,"Claim this ship")
-	menu_show(id,"arpship.claim",sh[S_NAME])
+	menu_show(id,"arpship.claim")
 }
 
 do_claim(id)
@@ -3759,7 +3761,7 @@ menu_transfer(id)
 	menu_gap()
 	menu_row(id,A_TO_YES,0,"Write this name on the deed")
 	menu_row(id,A_TRANSFER,0,"Back")
-	menu_show(id,"arpship.to",sh[S_NAME])
+	menu_show(id,"arpship.to")
 }
 
 // The new owner is close enough to take the deed, and has room for it
@@ -3850,7 +3852,7 @@ menu_member(id)
 	menu_gap()
 	menu_row(id,A_CREW_OFF,0,"Take off the crew")
 	menu_row(id,A_CREW,0,"Back")
-	menu_show(id,"arpship.member",name)
+	menu_show(id,"arpship.member")
 }
 
 do_right(id,right)
@@ -4704,7 +4706,7 @@ menu_box(id)
 	menu_gap()
 	menu_row(id,A_BOX_TAKE,0,"Take out")
 	menu_row(id,A_BOX_PUT,0,"Put in")
-	menu_show(id,"arpship.box",name)
+	menu_show(id,"arpship.box")
 }
 
 // What the two lists hold: the cells of the container, the items he has
@@ -4825,7 +4827,7 @@ menu_tank(id)
 	menu_gap()
 	menu_row(id,fits > 0 ? A_TANK : A_NONE,1,"Load one")
 	menu_row(id,fits > 1 ? A_TANK : A_NONE,fits,"Load %d",max(fits,0))
-	menu_show(id,"arpship.tank","Fuel port")
+	menu_show(id,"arpship.tank")
 }
 
 do_tank(id,count)
@@ -4859,10 +4861,10 @@ do_fuel(id,count)
 	if(!at_port(id,DOES_FUEL) || count < 1)
 		return
 
-	new price = max(0,get_pcvar_num(p_FuelPrice)),bank,wallet
-	if(price > 1000000 || !can_pay(id,count * price,bank,wallet))
+	new price = max(0,get_pcvar_num(p_FuelPrice)),bank,wallet,town[H9TR_TOWN_LEN],tax = price > 1000000 ? 0 : port_tax(g_MPort[id],count * price,town)
+	if(price > 1000000 || !can_pay(id,count * price + tax,bank,wallet))
 	{
-		say(id,"That costs $%d. You do not have the money.",count * price)
+		say(id,"That costs $%d. You do not have the money.",count * price + tax)
 		return
 	}
 	if(ARP_InvRoom(id,g_Fuel,count) < count)
@@ -4879,8 +4881,9 @@ do_fuel(id,count)
 	set_money(id,bank,wallet)
 	ARP_SetUserItemNum(id,g_Fuel,have + count)
 	central_soon(id)
+	port_tax_paid(town,tax)
 
-	say(id,"You bought %d canister%s of ship fuel for $%d.",count,count == 1 ? "" : "s",count * price)
+	say(id,"You bought %d canister%s of ship fuel for $%d%s.",count,count == 1 ? "" : "s",count * price + tax,tax ? ", tax included" : "")
 	menu_qty(id,Q_FUEL)
 }
 
@@ -4911,9 +4914,10 @@ do_suit(id,count)
 	if(!at_port(id,DOES_SUIT) || count < 0 || count > 5)
 		return
 
-	new item = suit_item(count ? 1 : 0),n = count ? count : 1,cost = n * suit_price(count ? 1 : 0),bank,wallet
+	new item = suit_item(count ? 1 : 0),n = count ? count : 1,cost = n * suit_price(count ? 1 : 0),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
 	if(!item)
 		return
+	cost += tax
 	if(!can_pay(id,cost,bank,wallet))
 	{
 		say(id,"That costs $%d. You do not have the money.",cost)
@@ -4933,6 +4937,7 @@ do_suit(id,count)
 	set_money(id,bank,wallet)
 	ARP_SetUserItemNum(id,item,have + n)
 	central_soon(id)
+	port_tax_paid(town,tax)
 
 	if(count)
 		say(id,"You bought %d oxygen tank%s for $%d. Use one from your items to fill your suit's air.",n,n == 1 ? "" : "s",cost)
@@ -4967,9 +4972,10 @@ do_gear(id,count)
 	if(!at_port(id,DOES_MINING) || count < 0 || count > 5)
 		return
 
-	new item = gear_item(count ? 1 : 0),n = count ? count : 1,cost = n * gear_price(count ? 1 : 0),bank,wallet
+	new item = gear_item(count ? 1 : 0),n = count ? count : 1,cost = n * gear_price(count ? 1 : 0),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
 	if(!item)
 		return
+	cost += tax
 	if(!can_pay(id,cost,bank,wallet))
 	{
 		say(id,"That costs $%d. You do not have the money.",cost)
@@ -4989,6 +4995,7 @@ do_gear(id,count)
 	set_money(id,bank,wallet)
 	ARP_SetUserItemNum(id,item,have + n)
 	central_soon(id)
+	port_tax_paid(town,tax)
 
 	if(count)
 		say(id,"You bought %d pack%s of mining cells for $%d.",n,n == 1 ? "" : "s",cost)
@@ -5006,6 +5013,57 @@ do_gear(id,count)
 
 #define BUYS_ANY (DOES_SELL | DOES_FUEL | DOES_SUIT | DOES_MINING)
 
+// H9: the sales tax of a port (ARP_H9Treasury, docs\ARP_TREASURY.txt): the per cent of the holder of the town the port is nearest, on top of what the Dock Master sells. The tax on an
+// amount (0 for none), and the town in town[]
+port_tax(p,amount,town[H9TR_TOWN_LEN])
+{
+	town[0] = 0
+	if(p < 0 || p >= g_PNum || amount < 1)
+		return 0
+
+	new pct = h9_treasury_sales(g_POrigin[p],0,town,H9TR_TOWN_LEN - 1)
+
+	return town[0] ? h9_tax_of(amount,pct) : 0
+}
+
+// the per cent alone, for the titles
+port_pct(p)
+{
+	new town[H9TR_TOWN_LEN]
+	if(p < 0 || p >= g_PNum)
+		return 0
+
+	new pct = h9_treasury_sales(g_POrigin[p],0,town,H9TR_TOWN_LEN - 1)
+
+	return town[0] ? pct : 0
+}
+
+port_tax_paid(const town[],tax)
+{
+	if(tax > 0)
+		h9_treasury_credit(town,tax,H9TR_SALES)
+}
+
+// a price as a row of the Buy page shows it: "$50" or "$50 +$3 tax", then what follows it (" a canister")
+price_text(p,price,const after[],out[],len)
+{
+	new town[H9TR_TOWN_LEN],tax = port_tax(p,price,town)
+	if(tax > 0)
+		formatex(out,len,"$%d +$%d tax%s",price,tax,after)
+	else
+		formatex(out,len,"$%d%s",price,after)
+}
+
+// "Buy", or "Buy - 5% tax"
+buy_title(p,out[],len)
+{
+	new pct = port_pct(p)
+	if(pct > 0)
+		formatex(out,len,"Buy - %d%% tax",pct)
+	else
+		copy(out,len,"Buy")
+}
+
 bool:port_buys(p)
 {
 	new d = g_PDoes[p]
@@ -5017,34 +5075,60 @@ menu_buys(id)
 	if(!at_port(id,BUYS_ANY))
 		return
 
-	new p = g_MPort[id],d = g_PDoes[p]
-	menu_begin(id,"Buy")
+	new p = g_MPort[id],d = g_PDoes[p],title[24],pr[40]
+	buy_title(p,title,charsmax(title))
+	menu_begin(id,title)
 	menu_gap()
 	if(d & DOES_SELL)
 		menu_row(id,A_SHOP,0,"Ships")
 	if(d & DOES_FUEL)
-		menu_row(id,A_QTY,Q_FUEL,"Ship fuel  $%d a canister",max(0,get_pcvar_num(p_FuelPrice)))
+	{
+		price_text(p,max(0,get_pcvar_num(p_FuelPrice)),port_pct(p) > 0 ? "" : " a canister",pr,charsmax(pr))
+		menu_row(id,A_QTY,Q_FUEL,"Ship fuel  %s",pr)
+	}
 	if((d & DOES_SUIT) && suit_item(0))
 	{
-		menu_row(id,A_SUIT_BUY,0,"Space suit  $%d",suit_price(0))
+		price_text(p,suit_price(0),"",pr,charsmax(pr))
+		menu_row(id,A_SUIT_BUY,0,"Space suit  %s",pr)
 		if(suit_item(1))
-			menu_row(id,A_QTY,Q_TANK,"Oxygen tank  $%d",suit_price(1))
+		{
+			price_text(p,suit_price(1),"",pr,charsmax(pr))
+			menu_row(id,A_QTY,Q_TANK,"Oxygen tank  %s",pr)
+		}
 	}
 	if(d & DOES_MINING)
 	{
 		if(gear_item(0))
-			menu_row(id,A_GEAR,0,"Mining laser  $%d",gear_price(0))
+		{
+			price_text(p,gear_price(0),"",pr,charsmax(pr))
+			menu_row(id,A_GEAR,0,"Mining laser  %s",pr)
+		}
 		if(gear_item(1))
-			menu_row(id,A_QTY,Q_CELLS,"Mining cells  $%d a pack",gear_price(1))
+		{
+			price_text(p,gear_price(1),port_pct(p) > 0 ? "" : " a pack",pr,charsmax(pr))
+			menu_row(id,A_QTY,Q_CELLS,"Mining cells  %s",pr)
+		}
 	}
 	menu_gap()
 	menu_row(id,A_PORT,0,"Back")
-	menu_show(id,"arpship.buy","Buy")
+	menu_show(id,"arpship.buy")
+}
+
+// the line of a page of how many that names the tax
+qty_tax_line(p)
+{
+	new pct = port_pct(p),town[H9TR_TOWN_LEN],name[32]
+	if(pct < 1 || p < 0 || p >= g_PNum)
+		return
+	h9_treasury_sales(g_POrigin[p],0,town,H9TR_TOWN_LEN - 1)
+	h9_treasury_town_name(town,name,charsmax(name))
+	menu_line("%d%% sales tax to %s on top.",pct,name)
 }
 
 // how many of a row of the Buy page
 menu_qty(id,what)
 {
+	new pr[40]
 	switch(what)
 	{
 		case Q_FUEL:
@@ -5055,9 +5139,13 @@ menu_qty(id,what)
 			new price = max(0,get_pcvar_num(p_FuelPrice))
 			menu_begin(id,"Ship fuel")
 			menu_line("A canister holds %d and costs $%d.",max(1,get_pcvar_num(p_FuelUnit)),price)
+			qty_tax_line(g_MPort[id])
 			menu_gap()
 			for(new c;c < sizeof(g_FuelCounts);c++)
-				menu_row(id,A_FUEL,g_FuelCounts[c],"%d canister%s  $%d",g_FuelCounts[c],g_FuelCounts[c] == 1 ? "" : "s",g_FuelCounts[c] * price)
+			{
+				price_text(g_MPort[id],g_FuelCounts[c] * price,"",pr,charsmax(pr))
+				menu_row(id,A_FUEL,g_FuelCounts[c],"%d canister%s  %s",g_FuelCounts[c],g_FuelCounts[c] == 1 ? "" : "s",pr)
+			}
 		}
 		case Q_TANK:
 		{
@@ -5067,9 +5155,13 @@ menu_qty(id,what)
 			new price = suit_price(1)
 			menu_begin(id,"Oxygen")
 			menu_line("An oxygen tank fills a space suit's air again.")
+			qty_tax_line(g_MPort[id])
 			menu_gap()
 			for(new c;c < sizeof(g_TankCounts);c++)
-				menu_row(id,A_SUIT_BUY,g_TankCounts[c],"%d oxygen tank%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
+			{
+				price_text(g_MPort[id],g_TankCounts[c] * price,"",pr,charsmax(pr))
+				menu_row(id,A_SUIT_BUY,g_TankCounts[c],"%d oxygen tank%s  %s",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",pr)
+			}
 		}
 		case Q_CELLS:
 		{
@@ -5079,14 +5171,18 @@ menu_qty(id,what)
 			new price = gear_price(1)
 			menu_begin(id,"Mining cells")
 			menu_line("Cells for the Mining Laser, $%d a pack.",price)
+			qty_tax_line(g_MPort[id])
 			menu_gap()
 			for(new c;c < sizeof(g_TankCounts);c++)
-				menu_row(id,A_GEAR,g_TankCounts[c],"%d pack%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
+			{
+				price_text(g_MPort[id],g_TankCounts[c] * price,"",pr,charsmax(pr))
+				menu_row(id,A_GEAR,g_TankCounts[c],"%d pack%s  %s",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",pr)
+			}
 		}
 		default: return
 	}
 	menu_row(id,A_BUYS,0,"Back")
-	menu_show(id,"arpship.qty","Buy")
+	menu_show(id,"arpship.qty")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- smugglers and the police
@@ -5238,7 +5334,7 @@ menu_inspect(id)
 	if(law_fee())
 		menu_row(id,found ? A_IMPOUND : A_NONE,0,"Take it, and impound the ship")
 	menu_row(id,A_INSPECT,0,"Back")
-	menu_show(id,"arpship.inspect",sh[S_NAME])
+	menu_show(id,"arpship.inspect")
 
 	who_name(id,who,charsmax(who))
 	clean_text(who)
@@ -6776,7 +6872,7 @@ menu_far(id,i)
 		menu_row(id,A_FAROFF,0,"Take somebody off the crew")
 	if(port >= 0)
 		menu_row(id,A_SHIPS,0,"Back")
-	menu_show(id,"arpship.far",sh[S_NAME])
+	menu_show(id,"arpship.far")
 }
 
 // The ship of his menu while another server has it and he may change its crew: its place in memory, or -1
@@ -6818,7 +6914,7 @@ menu_faroff(id)
 	menu_gap()
 	menu_row(id,A_FAROFF_YES,0,"Take off the crew")
 	menu_row(id,A_FAROFF,0,"Back")
-	menu_show(id,"arpship.faroff",name)
+	menu_show(id,"arpship.faroff")
 }
 
 do_faroff(id)
@@ -7472,7 +7568,7 @@ menu_pad(id)
 		menu_line("In open space: nothing below to beam down to.")
 	else
 		menu_line("The ship stands in a bay: go out by its doors.")
-	menu_show(id,"arpship.pad","Transporter pad")
+	menu_show(id,"arpship.pad")
 }
 
 // He stands at the terminal of his menu's ship, which is at rest here: its place in memory, or -1
@@ -7529,7 +7625,7 @@ menu_fly(id)
 			menu_line("Under way: %d seconds left.",max(0,g_FCruise - get_systime()))
 		menu_gap()
 		menu_row(id,may_fly && !g_FGo ? A_FLY_STOP : A_NONE,0,g_FCruise ? "Stop: drop out of the cruise" : "Stop: do not leave")
-		menu_show(id,"arpship.fly","Ship terminal")
+		menu_show(id,"arpship.fly")
 		return
 	}
 	if(g_Space && g_OverShip == sh[S_NUM])
@@ -7576,7 +7672,7 @@ menu_fly(id)
 		menu_row(id,A_GUESTS,2,"Guests")
 	if(claimable(id,sh))
 		menu_row(id,A_CLAIM,0,"Claim this ship")
-	menu_show(id,"arpship.fly","Ship terminal")
+	menu_show(id,"arpship.fly")
 }
 
 // arp_h9_ships_own_game: a port of this game is a map of the player's own game, not a server that is open, and the terminal says so
@@ -7730,7 +7826,7 @@ menu_random(id)
 	menu_gap()
 	menu_row(id,A_RANDOM_YES,0,"Go")
 	menu_row(id,A_FLY,0,"Back")
-	menu_show(id,"arpship.random",sh[S_NAME])
+	menu_show(id,"arpship.random")
 }
 
 // Everybody aboard, and those tagged to him, go to that server; the ship stays where it is
@@ -7888,7 +7984,7 @@ menu_fly_yes(id)
 	menu_gap()
 	menu_row(id,A_FLY_YES,0,"Leave")
 	menu_row(id,A_FLY,0,"Back")
-	menu_show(id,"arpship.flyyes",sh[S_NAME])
+	menu_show(id,"arpship.flyyes")
 }
 
 do_fly(id)
@@ -8247,7 +8343,7 @@ menu_over_down(id)
 	menu_gap()
 	menu_row(id,A_OVER_DOWN_YES,0,"Beam down")
 	menu_row(id,g_AtPad[id] ? A_PAD : A_FLY,0,"Back")
-	menu_show(id,"arpship.overdown","Transporter")
+	menu_show(id,"arpship.overdown")
 }
 
 over_down_begin(id)
@@ -9315,7 +9411,7 @@ menu_up(id)
 	menu_line("Stand still for %d seconds.",beam_wait(id,sh))
 	menu_gap()
 	menu_row(id,A_UP_YES,0,"Go aboard")
-	menu_show(id,"arpship.up",sh[S_NAME])
+	menu_show(id,"arpship.up")
 }
 
 bool:up_can(id,const sh[SHIP])
@@ -9615,7 +9711,7 @@ menu_net(id)
 	if(!there)
 		menu_row(id,go ? A_NET_DOWN : A_NONE,0,"Go into orbit, and beam down")
 	menu_row(id,A_FLY,0,"Back")
-	menu_show(id,"arpship.net",sh[S_NAME])
+	menu_show(id,"arpship.net")
 }
 
 do_net(id,way)
@@ -9665,7 +9761,7 @@ menu_net_space(id)
 	menu_gap()
 	menu_row(id,A_NET_SPACE_YES,0,"Leave")
 	menu_row(id,A_FLY,0,"Back")
-	menu_show(id,"arpship.netup",sh[S_NAME])
+	menu_show(id,"arpship.netup")
 }
 
 net_begin(id,const to[],const name[],way)
@@ -10232,7 +10328,7 @@ menu_down(id)
 	menu_gap()
 	menu_row(id,A_DOWN_YES,0,"Beam down")
 	menu_row(id,g_AtPad[id] ? A_PAD : A_FLY,0,"Back")
-	menu_show(id,"arpship.down","Transporter")
+	menu_show(id,"arpship.down")
 }
 
 do_down(id)
@@ -10408,7 +10504,7 @@ menu_beam(id)
 		menu_line("The spacedock beams you up: My ships.")
 	menu_gap()
 	menu_row(id,wait ? A_BEAM : A_NONE,0,"Beam up")
-	menu_show(id,"arpship.beam",sh[S_NAME])
+	menu_show(id,"arpship.beam")
 }
 
 bool:beam_held(id)
@@ -11557,7 +11653,7 @@ menu_guests_off(id)
 	menu_gap()
 	menu_row(id,count || g_StCentral ? A_GUESTS_OFF_YES : A_NONE,0,"Yes, remove every guest pass")
 	menu_row(id,A_GUESTS,0,"No, back to the guests")
-	menu_show(id,"arpship.guestsoff","Remove every guest pass")
+	menu_show(id,"arpship.guestsoff")
 }
 
 do_guests_off(id)
@@ -11649,7 +11745,7 @@ invite_tick(now)
 		menu_gap()
 		menu_row(id,A_JOIN,num,"Join")
 		menu_row(id,A_EXIT,0,"No")
-		menu_show(id,"arpship.invite","Invitation")
+		menu_show(id,"arpship.invite")
 	}
 }
 

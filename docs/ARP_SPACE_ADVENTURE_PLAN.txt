@@ -914,6 +914,8 @@ size; mostly vacuum.
   BUILT     Dark: only a faint red sun through a hole in the hangar's roof and the bridge's windows; red and amber emergency
             lamps that blink (light styles 9, 10 and 2), a few to a room. Its own sky, h9derelict (sky.mjs): a dim red sun, a
             pale crescent planet and the wreck's debris.
+  BUILT     The dead crew (2026-12-15): 30 bodies about the ship, 9 on the bridge. TS player models (the Mobius private, the
+            proletarians and the smashed Republic heavies, men and women) as ts_model in a death sequence that stays down.
   BUILT     An adventure gate in the shelter, before a sealed blast door (gates.ini): out to the adventures and the hive.
   BUILT     The hangar's roof: a gate over each pad, two leaves that slide apart out over space (the docks' key gate), and a
             failing forcefield in each opening that holds nothing (the hangar stays a vacuum).

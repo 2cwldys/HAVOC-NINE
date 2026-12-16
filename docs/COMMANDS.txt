@@ -3719,7 +3719,8 @@
    arp_h9_stalls_reach  (cvar, default 110; configs\arp\arp.cfg)
        How far from a stall somebody may be who buys at it, stocks it or picks it up.
    arp_h9_stalls_tax  (cvar, default 5; configs\arp\arp.cfg)
-       The sales tax of every sale at a stall, in percent (0 to 50), to the treasury of the market's town (ARP_PropertyTax). 0: none.
+       The stall tax of every sale at a stall, in percent (0 to 50), to the treasury of the market's town (ARP_PropertyTax). With arp_h9_treasury 1 the town's holder sets its own (docs\ARP_TREASURY.txt) and this
+       is the rate of a holder that has set none. 0: none.
    arp_h9_stalls_model  (cvar, default models/arp/craftbench.mdl; configs\arp\arp.cfg; read when the map loads)
        What a stall looks like.
    arp_stall_price, arp_stall_name  (console, a stall's owner; the stall's menu opens the box for them)
@@ -4105,8 +4106,27 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        1: the profit of a property that the server takes back (the share of each sale that the shops of npcs.ini naming it have added to it, arp_profit_fraction of it) is added to the treasury of the town the property is in,
        and the property's profit becomes 0; the log says how much went where. The towns of h9_tsrp_hive are its three cities (by the prefix of the property's internal name: h9_al_ Alexandria, h9_pc_ Paradise City,
        h9_xe_ Xenon City; the jail's h9_jail is Alexandria's), every other map is one town (all). A database that cannot be written, a treasury that cannot hold the sum (it never passes 2000000000) and a property in no town
-       leave the profit with the property. It needs arp_h9_tax_manual 1 and arp_h9_tax_evict 1: nothing is taken back without them. Nothing spends a treasury yet. 0: the profit stays with the property, as at any sale, and the
-       table is never made. Read at every eviction.
+       leave the profit with the property. The profit needs arp_h9_tax_manual 1 and arp_h9_tax_evict 1: nothing is taken back without them. With arp_h9_tax_manual 1 the property tax that owners pay (by hand, by automatic
+       payment, from the bank of an owner who is away) goes to the treasury of the property's town too, written at the end of each toll and payment; and so do the stall tax, ARP_H9Treasury's sales and pay taxes and the
+       demotion fines. The officers of a town's holder spend its treasury at the town's treasury console (arp_h9_treasury, below; docs\ARP_TREASURY.txt). 0: the profit stays with the property, as at any sale, the tax
+       that is paid leaves the game, and the table is never made. Read at every eviction and payment.
+   arp_h9_treasury  (cvar, plugin default 0; configs\arp\arp.cfg ships 1; ARP_H9Treasury)
+       1: each town of the map's siege.ini that has a `treasury` line has a treasury console there (made within a second, removed within a second of 0), and the towns' sales and pay taxes are taken. Only the officers of the
+       town's holder (as for /seize) use a console: withdraw into their bank, deposit from it, a bonus to the holder's members who are on (so much each, or the treasury split), money to and from a player-made faction's
+       bank (with the right to take money from it), the capital, the rates, the last ten lines of the ledger. Shut while the town is in siege. The rates are the holder's: SALES on top of the price at the town's salesmen
+       (ARP_NPCs) and the Dock Master (ARP_H9Ships) and off what they pay for a sale; STALL off a stall's sale (ARP_H9Stalls, in place of arp_h9_stalls_tax); PAY off each paycheck of the holder's people (a player-made faction's member pays his faction's, whatever his job; anybody else his side's), to its capital
+       (none without a capital). Rounded half up. The tables arp_h9_taxrates (tbl, side, sales, stall, pay, capital) and arp_h9_treaslog (tbl, town, at, who, what, amount) are made when first needed. It needs
+       arp_h9_tax_treasury 1 (else no sales tax is taken) and ARP_Siege's towns. 0: no console, no sales or pay tax, and the stalls take arp_h9_stalls_tax. docs\ARP_TREASURY.txt.
+   arp_h9_treasury_sales, arp_h9_treasury_pay  (cvars, default 5 each; configs\arp\arp.cfg)
+       The sales and the pay tax, in per cent, of a holder whose officers have set none. Live.
+   arp_h9_treasury_sales_max, arp_h9_treasury_stall_max, arp_h9_treasury_pay_max  (cvars, defaults 25, 50 and 30; configs\arp\arp.cfg)
+       The most an officer may set each rate to (sales 0 to 100, stall 0 to 50, pay 0 to 100). A rate set higher before is held to it. Live.
+   arp_h9_treasury_dump  (console command: the server's, or an admin with rcon rights)
+       The switches, what each tax has credited and lost since the map began, each console (its town, name, spot, holder, balance) and each holder's rates and capital (-1: the default).
+   arp_treasury_amount  (console, an officer at a treasury console; the console's menu opens the box for it)
+       The amount he typed: a withdrawal, a deposit, a bonus each, a move to or from the faction's bank, or a rate.
+   "Town taxes and treasury"  (/menu and the faction's menu, for an officer of a town's holder)
+       The Tax rates page without a console: the holder's rates and capital.
    arp_h9_town_seize  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the officers of whoever holds a town (ARP_Siege) take back an owned property there with /seize, and it is for sale again as after a tax eviction (no owner, keys or keyholders, the price its
        owner paid, the lock it had before its first sale); its profit goes to the town's treasury (arp_h9_tax_treasury) and the owner is told, at his next login when he is away (the table arp_h9_seizenote).
@@ -4131,7 +4151,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        with arp_h9_tax_manual 1 two more are: arp_h9_taxdue (what each property owes: its owner, the due, the tolls, whether it pays automatically, the lock it had before it was first bought) and
        arp_h9_taxnote (a notice for each property taken back from a character who was away, deleted when he is shown it). Going back is dropping them.
    arp_h9_tax_towns  (console command: the server's, or an ARP admin's, whose job has arp_admin_access)
-       Prints the towns of the map you are on: a line TREASURY (the switches, the map, what has gone to a treasury since the map began) and a line  TOWN <key> faction=<msr|ins> balance=<n> (<name>)  for each town:
+       Prints the towns of the map you are on: a line TREASURY (the switches, the map, the profit that has gone to a treasury since the map began, the property tax that has (propertytax=) and the property tax
+       that waits to be written (waiting=)) and a line  TOWN <key> faction=<msr|ins> balance=<n> (<name>)  for each town:
        al, pc and xe on h9_tsrp_hive, all on every other map; a town that has no row yet is run by msr and holds 0 ("no row yet"); a row of this map whose key is none of its towns is listed after them as
        "(not a town of this map)", and at most 16 rows are read. With arp_h9_tax_treasury 0 it says so and makes no table. A town's row is made by the first sum credited to it. The faction is changed by SQL on a
        row that exists, and the balance stays with the town: INSERT OR IGNORE INTO arp_h9_treasury (tbl,town,faction,balance) VALUES ('arp_property_h9_tsrp_hive','xe','msr',0); (MySQL: INSERT IGNORE) and then

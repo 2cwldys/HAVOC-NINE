@@ -512,9 +512,12 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
                                                      plugin's own default is 96),
                                                      arp_h9_tax_evict_debt (0)
     the town's treasury for the profit of a          arp_h9_tax_treasury (1; the            0: the profit stays with a property that is taken back, as at any sale, and the table of the
-    property that is taken back (45)                 plugin's own default is 0), needs      treasuries is never made (the property lines of npcs.ini are data: they only make a profit
-                                                     arp_h9_tax_manual 1 and                exist, arp_profit_fraction (0.25) says how much and 0 turns it off)
-                                                     arp_h9_tax_evict 1
+    property that is taken back (45) and the         plugin's own default is 0), needs      treasuries is never made (the property lines of npcs.ini are data: they only make a profit
+    property tax that is paid (165)                  arp_h9_tax_manual 1 and                exist, arp_profit_fraction (0.25) says how much and 0 turns it off); the property tax that is
+                                                     arp_h9_tax_evict 1 for the profit      paid leaves the game
+    the treasury consoles, the sales tax and the     arp_h9_treasury (1; the plugin's       0: no console, no sales or pay tax; the stalls take arp_h9_stalls_tax
+    pay tax, the holders' rates (165)                own default is 0), its rates and
+                                                     their most (docs\ARP_TREASURY.txt)
     the officers of a town's holder take back a      arp_h9_town_seize (1; the plugin's     0: nobody takes a property back with /seize, which is chat like
     property in that town (/seize)                   own default is 0),                     any other line, and the table of its notices is never made
                                                      arp_h9_town_seize_refund (0)
@@ -783,8 +786,11 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
     property table, the property and the price), and takes the percent of that. A property it has no price for (one that was owned before the plugin, one an admin gave away) counts as
     its own price, which is 0 unless it is for sale: with arp_h9_tax_flat 0 it pays nothing, until an ARP admin gives it a price with  arp_h9_tax_value <internal name> <price>  (0 forgets
     it again) or it is bought again. A property that has no owner is never charged, whatever it costs: the Ministry's posts and the clinics are nobody's.
-  * WHERE IT GOES, AND WHO SEES IT. What an owner pays is taken from him and credited to nobody: the money leaves the economy. The only money the plugin puts into a town's treasury is the profit of a property it
-    takes back (below). Nothing about the tax is on a door's plaque. The owner alone is told: /tax, /renew (at the door of a property that is not his own, a keyholder's too, it answers "That property is not
+  * WHERE IT GOES, AND WHO SEES IT. With arp_h9_tax_manual 1 and arp_h9_tax_treasury 1 (both as arp.cfg ships them) what an owner pays, by hand (/paytax), by automatic payment or from the bank of an owner
+    who is away, goes to the TREASURY of the property's town (ORIGIN item 165): it is added up and written once at the end of each toll and each payment, one statement for each town; what cannot be
+    written waits for the next write (the log says so once), and what a full treasury cannot hold leaves the game (the log says so). arp_h9_tax_towns says how much has gone there since the map began
+    (propertytax=) and how much waits (waiting=). With arp_h9_tax_manual 0, or arp_h9_tax_treasury 0, what an owner pays is credited to nobody: the money leaves the economy. The treasury also takes the
+    profit of a property the plugin takes back (below) and the taxes of ARP_H9Treasury, and the officers of the town's holder spend it at the town's treasury console (docs\ARP_TREASURY.txt). Nothing about the tax is on a door's plaque. The owner alone is told: /tax, /renew (at the door of a property that is not his own, a keyholder's too, it answers "That property is not
     yours."), the warning at half and at three quarters of the allowance, the popup at login, and each payment and eviction, every one sent to that owner (or ex-owner) only; nobody else in the game hears of
     a toll, a payment or an eviction, and the server's log has them all. Only an ARP admin has arp_h9_tax_dump, arp_h9_tax_value and arp_h9_tax_towns.
   * WITH arp_h9_tax_manual 0, AN OWNER IN THE GAME whose character has loaded is charged at once, in his bank in the core's memory (ARP saves it as it saves the rest), and told in one line for the toll, however many
@@ -865,9 +871,11 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
     of the file and the jail's h9_jail; pc: h9_pc_, Paradise City, 41; xe: h9_xe_, Xenon City, 50), on every other map the whole map (all). A hive property whose name has none of the three prefixes is in no
     town: its profit stays with it, and the log says so. The treasury belongs to the TOWN: one row for each map's property table and town in the table arp_h9_treasury (tbl, town, faction, balance), made with
     CREATE TABLE IF NOT EXISTS the first time it is needed while the cvar is 1 (SQLite and MySQL), so a siege that changes who runs a town will change the faction and leave the balance. The faction is msr
-    (the Middle Sea Republic) until a row says ins (the Insurrection); nothing in the game changes it yet, a plain SQL update does, on a row that exists (a town's row is made by the first sum credited to it, or
+    (the Middle Sea Republic) until a row says ins (the Insurrection); a siege's claim changes it (ARP_Siege, docs\ARP_SIEGE.txt), and so does a plain SQL update, on a row that exists (a town's row is made by the first sum credited to it, or
     by INSERT OR IGNORE INTO arp_h9_treasury (tbl,town,faction,balance) VALUES ('arp_property_h9_tsrp_hive','xe','msr',0); INSERT IGNORE on MySQL; an UPDATE of a town with no row changes nothing):
-    UPDATE arp_h9_treasury SET faction='ins' WHERE tbl='arp_property_h9_tsrp_hive' AND town='xe'. NOTHING SPENDS A TREASURY YET. The balance is a whole number and never passes 2000000000: a sum that would
+    UPDATE arp_h9_treasury SET faction='ins' WHERE tbl='arp_property_h9_tsrp_hive' AND town='xe'. The officers of the town's holder SPEND it at the town's treasury console
+    (ARP_H9Treasury, arp_h9_treasury; docs\ARP_TREASURY.txt): into their bank, as a bonus to their people, into a faction's bank; every withdrawal is one statement that takes the sum only while
+    the balance holds it (H9Tax_Debit), and each is a line of the ledger arp_h9_treaslog. The balance is a whole number and never passes 2000000000: a sum that would
     take it past that stays with the property. THE ORDER, and what a crash does: the
     statements wait, and the property's profit is set to 0 only when the database says that the sum was added, so a database that cannot be written (the log line says why), a treasury that cannot hold the
     sum and a property in no town leave the profit with the property: a sum is never in neither place. The exception is a crash: ARP writes a property's row, and so its profit of 0, only at its own save
@@ -885,14 +893,17 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
   * STOCK APOLLO RP. arp_h9_tax 0: the plugin reads nothing, writes nothing, tolls nobody, learns no price and answers no command (arp_h9_tax_dump says what it holds); with the plugin
     not listed in plugins.ini the server is stock ARP. Prices of sales made while it is 0 are not learned: those properties pay the flat sum until their price is given by hand. With arp_h9_tax 1, arp_h9_tax_manual 0 and
     arp_h9_tax_evict 0 (the plugin's own defaults) the tax is what it was before payment by hand: the two tables of payment by hand are not made, /renew and /paytax are chat like any
-    other line, nothing is owed and nothing is taken back. arp_h9_tax_treasury 0 (the plugin's own default): the profit of a property that is taken back stays with it and the table of the treasuries is not made.
+    other line, nothing is owed and nothing is taken back. arp_h9_tax_treasury 0 (the plugin's own default): the profit of a property that is taken back stays with it, the property tax that is paid leaves the
+    game, no treasury can be spent, and the table of the treasuries is not made.
   * CHAT COMMANDS: say /tax (above) and, with arp_h9_tax_manual 1, say /renew and say /paytax (the same command; PAYMENT BY HAND, above); with arp_h9_town_seize 1, say /seize (A TOWN TAKES IT
     BACK, above). All are in arp_help. arp_h9_tax_dump's line SEIZE says the switch, the refund, whether ARP_Siege and ARP_H9Ranks run, the properties taken back since the map began and the table.
     For other plugins (callfunc in ARP_PropertyTax.amxx): H9Tax_SeizeWhy(id,property,why[],len), H9Tax_SeizeAsk(id,property), H9Tax_Due(property), H9Tax_Renew(id,property), H9Tax_Officer(id,property) (1: he is an officer of the town's holder, who may see the tax owed and seize; ARP_H9Ctx's menu of a door asks it); the plugin's source says what each answers.
   * COMMANDS (an ARP admin's console, or the server's): arp_h9_tax_value <internal name> <price> sets what a property counts as having cost; arp_h9_tax_dump prints the switches, the clock, the
     last toll (owners, how many in the game and away, what was taken, what was asked of the database) and the database (tables, prices known, failures, reads and writes) and, with arp_h9_tax_manual 1, what the
     properties owe (the lines HAND, HANDLAST and HANDDB: rows, how many owe and how much, how many pay automatically, the last toll by hand, the tables). arp_h9_tax_towns prints the towns of this map, each with
-    the faction that runs it and what its treasury holds (the line TREASURY says the switches, the map and what has gone to a treasury since the map began; with arp_h9_tax_treasury 0 it says so and makes no table).
+    the faction that runs it and what its treasury holds (the line TREASURY says the switches, the map, what profit has gone to a treasury since the map began, the property tax that has gone there
+    (propertytax=) and the property tax that waits to be written (waiting=); with arp_h9_tax_treasury 0 it says so and makes no table).
+    For ARP_H9Treasury (callfunc): H9Tax_Balance(town), H9Tax_Debit(town,amount), H9Tax_Log(town,who,what,amount), H9Tax_Table(out,len); H9Tax_Credit(town,amount) for any plugin.
   * TWO THINGS ABOUT THE CORE THIS PLUGIN WORKS AROUND. (1) ARP_Core sets the price to 0 at a sale (CmdBuy), described above. (2) H9XASH's authids are 35 characters ("ID_" and 32 digits), and
     stock ARP's two natives for an owner's key cut them: ARP_PropertyGetOwnerAuth handed it back in 33 and ARP_PropertySetOwnerAuth kept 32 (an admin's arp_setproperty and ARP_PropertySetOwner use
     it), so that the stock ARP_PropertyGetOwner (include\ApolloRP_Properties.inc) never found an H9XASH owner among the players, and /sell, /lock, /changename, /changeowner, /addaccess, /delaccess

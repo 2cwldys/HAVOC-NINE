@@ -1,0 +1,3 @@
+treasury "-2027 -908 -920" 90 "Paradise City Treasury"
+treasury "1516 19 -2164" 270 "Alexandria Treasury"
+treasury "-10 863 1052" 270 "Xenon City Treasury"

@@ -23,6 +23,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Treasury>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Cloak>
 #define ARPVGUI_PAGED
@@ -263,6 +264,8 @@ new g_H9PayMinute              // H9: the clock's last minute counted (minutes s
 new g_H9PayLeft                // H9: minutes to the next payday
 new Float:g_H9PayNext          // H9: when the minute that runs is over
 new g_H9Earned[MAX_PLAYERS + 1] // H9: what a character has earned since the last payday
+new g_H9PayTaxed[MAX_PLAYERS + 1] // H9: the pay tax of his last paycheck (H9_PayTax), and the town it went to
+new g_H9PayTown[MAX_PLAYERS + 1][32]
 new bool:g_H9PaydayNow         // H9: ARP_Salary is called for a payday, not for a minute of work
 
 #define H9_GEAR "#"
@@ -8771,12 +8774,54 @@ public H9_PayOut(id)
 
 	new Earned = g_H9Earned[id]
 	g_H9Earned[id] = 0
+	g_H9PayTaxed[id] = 0
 	if(g_GotInfo[id] < STD_USER_QUERIES)
 		return 0
 
+	Earned -= H9_PayTax(id,Earned)
 	g_BankMoney[id] = g_BankMoney[id] > 0x7FFFFFFF - Earned ? 0x7FFFFFFF : g_BankMoney[id] + Earned
 
 	return Earned
+}
+
+// H9: the pay tax of a paycheck (ARP_H9Treasury, docs\ARP_TREASURY.txt): the per cent of his player-made faction, else of the side he works for, goes to the treasury of its capital.
+// Returns what is withheld, and keeps it and the town for H9_PayLine: 0 without a capital, without ARP_H9Treasury, and at the end of the map (the plugins are going)
+H9_PayTax(id,Amount)
+{
+	g_H9PayTaxed[id] = 0
+	g_H9PayTown[id][0] = 0
+	if(Amount < 1 || g_PluginEnd)
+		return 0
+
+	g_H9PayTaxed[id] = max(0,h9_treasury_pay_tax(id,Amount,g_H9PayTown[id],31))
+
+	return g_H9PayTaxed[id]
+}
+
+// H9: the one line of a payday: what went into his bank, and the tax of it when there was one. Work: he is paid by work (ARP_H9PiecePay), which says nothing itself when he
+// earned something. A salary with no tax has no line, as in stock ARP
+H9_PayLine(id,Net,bool:Work)
+{
+	if(Net < 1 || !is_user_connected(id))
+		return
+
+	if(Work && g_H9PayTaxed[id] > 0)
+		client_print(id,print_chat,"[ARP] Payday: $%d for your work into your bank ($%d tax to %s).",Net,g_H9PayTaxed[id],g_H9PayTown[id])
+	else if(Work)
+		client_print(id,print_chat,"[ARP] Payday: $%d for your work goes into your bank.",Net)
+	else if(g_H9PayTaxed[id] > 0)
+		client_print(id,print_chat,"[ARP] Payday: $%d into your bank ($%d tax to %s).",Net,g_H9PayTaxed[id],g_H9PayTown[id])
+}
+
+// H9: whether he is paid by work (ARP_H9PiecePay's H9Piece_Job): 0 without that plugin
+bool:H9_PaidByWork(id)
+{
+	if(callfunc_begin("H9Piece_Job","ARP_H9PiecePay.amxx") != 1)
+		return false
+
+	callfunc_push_int(id)
+
+	return callfunc_end() == 1
 }
 
 // H9: a minute of arp_h9_payday's clock is over: 1, and 2 when it was the last one before a payday
@@ -8867,18 +8912,22 @@ public ShowHud()
 			if(!Retn)
 			{
 				if(!Minutes)
-					g_BankMoney[Player] += g_Salary[Player]
+				{
+					Earned = g_Salary[Player] - H9_PayTax(Player,g_Salary[Player])
+					g_BankMoney[Player] += Earned
+					H9_PayLine(Player,Earned,false)
+				}
 				else if(g_GotInfo[Player] >= STD_USER_QUERIES)
 					g_H9Earned[Player] += max(0,g_Salary[Player])
 			}
 			if(Pay == 2)
-				H9_PayOut(Player)
+				H9_PayLine(Player,H9_PayOut(Player),H9_PaidByWork(Player))
 			
 			DestroyForward(Fwd)
 		}
 		// H9: on an adventure map no salary, only what was earned by work (the mining), and no ARP_Salary to say so
 		else if(Pay == 2 && g_H9Adventure && (Earned = H9_PayOut(Player)) > 0)
-			client_print(Player,print_chat,"[ARP] Payday: $%d for your work goes into your bank.",Earned)
+			H9_PayLine(Player,Earned,true)
 		
 		// H9: whether he is sent the HUD as a panel or as the text HUD
 		ArpHudUpdate(Player)

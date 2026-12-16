@@ -43,6 +43,12 @@ DARK. Only a faint red sun (brightness 12, from sky.mjs's SUN) reaches in, throu
   red and amber emergency lamps, a few to a room, that blink or flicker (light styles 9, 10 and 2) and show their lens on the
   side that faces the room. hlrad runs with -bounce 2, so the corridors stay mostly black between them.
 
+THE DEAD CREW (the owner, 2026-12-15; plan.mjs CORPSES, build.mjs CREW and DIE). 30 bodies lie about the ship, 9 of them on the
+  bridge: the Mobius private, the healthy proletarian and his female version (prole_fem), and the smashed Republic heavy and his
+  female version. Each is a ts_model of that player model in one of its death sequences (31 to 38), which plays once as the map
+  starts and then holds its last frame, so it stays down for good. Nothing solid: no player, monster or landing ship is stopped by
+  one. None on a pad, in a doorway, by a spawn or by the chest. build.mjs stops when one of the models is missing.
+
 AIR (out/air.ini, ../airlock.mjs, docs/ARP_AIR.txt): two rooms, the shelter and the med bay, and three locks (derelict_hangar,
   derelict_ship, derelict_medbay). Everything else is vacuum: a space suit and its air (docs/ARP_UNIFORMS.txt, 12).
 
