@@ -4,8 +4,14 @@
 //              is never in view, at every field of view a player can set (default_fov is held to 70..110) at 4:3, 16:9 and 21:9
 //              (Hor+: wider screens see more to the sides). The view bob moves the model about a unit, so the corners are taken a
 //              unit nearer the middle and two units further forward than they are.
-//   STRETCHED  no bone is stretched: every bone but the forearm (Bone23, whose place is where the arm is held) keeps its own place
-//              on its parent in every frame, as in the donor; the arm is TS's own at its own length.
+//   STRETCHED  no bone is stretched: every bone but the two forearms (Bone23, whose place is where the arm is held, and the left
+//              arm's Bone01, parked) keeps its own place on its parent in every frame, as in the donor; the arm is TS's own at its
+//              own length.
+//   LEFT       the left arm (kept for the client's wrist raise, parked below the picture) is never in view: none of its corners, at
+//              every field of view on the three screens, with the view bob's room, in every frame.
+//   RAISE      the client finds the left arm to raise: reTS's ctxanim_test view (h9_ctxanim_pose.h ViewArm::Read, as the client
+//              reads the model) on the model's folder lists it with a hand to raise. Skipped, and said so, when ctxanim_test is not
+//              built (cmake --build reTS/build-win32 --config Release --target ctxanim_test).
 //   At fov 90 on 4:3, 16:9 and 21:9:
 //   PLACE      the fist's middle (where the pistol's grip is in the donor's hand) stays in the bottom right of the picture, more than
 //              55% of the width from the left and more than 50% of the height from the top, in every frame of idle and toggle, the
@@ -15,8 +21,10 @@
 //              where it leaves the picture or comes nearer than the near plane) is never longer than the Glock-18's in its idle;
 //   AXIS       at rest the torch (attachment 0 to 1) is within 15 degrees of the view, its lens into the scene.
 //
-// node check_arm.mjs [v_flashlight.mdl] [--glock v_glock18.mdl]       exit 1 if anything fails
-import { readFileSync } from "node:fs";
+// node check_arm.mjs [v_flashlight.mdl] [--glock v_glock18.mdl] [--ctxanim ctxanim_test.exe]       exit 1 if anything fails
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, basename } from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { posed, sequences, readSequence, attachments, apply34, animate as A } from "../../../SMAK/src/index.mjs";
 
@@ -34,8 +42,8 @@ const key = (p) => p.map((x) => x.toFixed(3)).join(",");
 const sub = (a, b) => a.map((x, k) => x - b[k]);
 
 /** the corners of the arm mesh's open ends in one frame */
-function openEnds(tris) {
-  const arm = tris.filter((t) => /arm/i.test(t.tex?.name ?? ""));
+function openEnds(tris, skip = null) {
+  const arm = tris.filter((t) => /arm/i.test(t.tex?.name ?? "") && !(skip && t.c.some((c) => skip.has(c.bone))));
   const edges = new Map();
   const edgeOf = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   for (const t of arm) for (let i = 0; i < 3; i++) {
@@ -79,15 +87,17 @@ function shownLength(from, end, fov, aspect) {
 }
 
 /** a model's arm in one frame: the wrist, the open end's middle, the fist's middle, its open end's corners, its bones' own places */
-function armOf(src, fistLocal, s, seq, frame) {
+function armOf(src, fistLocal, s, seq, frame, skip = null) {
   const rig = A.rigOf(src);
   const pose = A.poseOfValues(rig, readSequence(src, s.name).frames[frame]);
   const world = A.worldOf(rig, pose);
   const hand = world[rig.index("Bone24")], knuckle = world[rig.index("Bone29")].p;
-  const ends = openEnds(posed(src, { seq, frame }).tris);
+  const tris = posed(src, { seq, frame }).tris;
+  const ends = openEnds(tris, skip);
   if (!ends.length) throw new Error(`${s.name} ${frame}: the arm has no open end (the check would pass anything)`);
   const end = [0, 1, 2].map((k) => ends.reduce((t, p) => t + p[k], 0) / ends.length);
-  return { wrist: hand.p, end, ends, fist: fistLocal ? hand.p.map((x, k) => x + A.qturn(hand.q, fistLocal)[k]) : null, knuckle, p: pose.p };
+  const left = skip ? tris.filter((t) => t.c.some((c) => skip.has(c.bone))).flatMap((t) => t.c.map((c) => c.p)) : [];
+  return { wrist: hand.p, end, ends, left, fist: fistLocal ? hand.p.map((x, k) => x + A.qturn(hand.q, fistLocal)[k]) : null, knuckle, p: pose.p };
 }
 
 // the Glock-18: the fist's middle in its hand bone, and its forearm on the screen in its idle
@@ -100,7 +110,9 @@ const glockLength = Object.fromEntries(Object.entries(ASPECTS).map(([n, a]) => [
 const donorP = A.poseOfValues(gRig, readSequence(glock, "idle").frames[0]).p;
 
 const rig = A.rigOf(mdl);
-const FORE = rig.index("Bone23");
+const FORE = rig.index("Bone23"), LEFT_FORE = rig.index("Bone01");
+// the left arm: Bone01 and every bone under it
+const LEFT = new Set(rig.bones.map((_, i) => i).filter((i) => { for (let k = i; k >= 0; k = rig.bones[k].parent) if (k === LEFT_FORE) return true; return false; }));
 const [att0, att1] = attachments(mdl);
 
 let failed = 0, checked = 0;
@@ -110,10 +122,16 @@ sequences(mdl).forEach((s, seq) => {
   const rest = s.name === "idle" || s.name === "toggle";
   const swing = /^swing/.test(s.name);
   for (let frame = 0; frame < s.frames; frame++) {
-    const a = armOf(mdl, FIST, s, seq, frame);
+    const a = armOf(mdl, FIST, s, seq, frame, LEFT);
+    if (!a.left.length) fail(`LEFT ${s.name} frame ${frame}: no left arm in the model (the wrist raise has nothing to bring up)`);
+    for (const fov of FOVS) for (const [name, aspect] of Object.entries(ASPECTS)) {
+      checked++;
+      const p = a.left.find((q) => seen(q, fov, aspect) > 0);
+      if (p) fail(`LEFT ${s.name} frame ${frame} at fov ${fov} ${name}: the left arm seen at ${p.map((x) => x.toFixed(1)).join(", ")}`);
+    }
     a.p.forEach((p, i) => {
       const d = Math.hypot(...sub(p, donorP[i]));
-      if (i !== FORE && d > 0.01) fail(`STRETCHED ${s.name} frame ${frame}: ${rig.names[i]} is ${d.toFixed(2)} units from its own place`);
+      if (i !== FORE && i !== LEFT_FORE && d > 0.01) fail(`STRETCHED ${s.name} frame ${frame}: ${rig.names[i]} is ${d.toFixed(2)} units from its own place`);
     });
     const placed = rest || (s.name === "draw" && frame === s.frames - 1) || (s.name === "holster" && frame === 0);
     for (const [name, aspect] of Object.entries(ASPECTS)) {
@@ -150,7 +168,19 @@ sequences(mdl).forEach((s, seq) => {
     }
   }
 });
-console.log(`${checked} checks (${sequences(mdl).length} animations, every frame): ${failed ? `${failed} FAILED` : "PASS"}; the open end nearest the picture at ${closest.at}; ` +
+console.log(`${checked} checks (${sequences(mdl).length} animations, every frame): ${failed ? `${failed} FAILED` : "PASS"}; ${failed ? "" : "the left arm never in view; "}the open end nearest the picture at ${closest.at}; ` +
   `at rest the fist at least ${worst.x.toFixed(0)}% across and ${worst.y.toFixed(0)}% down, the torch at most ${worst.axis.toFixed(0)} degrees from the view; ` +
   `in a swing the fist never above ${worst.high.toFixed(0)}% down; the arm on the screen at most ${worst.long.toFixed(2)} times the Glock-18's`);
+
+// RAISE: the client's own reading of the left arm (every v_*.mdl in the model's folder; this one must have a hand to raise)
+const ctx = opt("--ctxanim", fileURLToPath(new URL("../../../reTS/build-win32/cl_dll/Release/ctxanim_test.exe", import.meta.url)));
+if (!existsSync(ctx)) console.log(`RAISE not checked: no ${ctx}`);
+else {
+  const r = spawnSync(ctx, ["view", dirname(file)], { encoding: "utf8" });
+  const lines = (r.stdout ?? "").split(/\r?\n/).filter((l) => l.includes(basename(file)));
+  const withHand = Number(/(\d+) with a hand to raise/.exec(r.stdout ?? "")?.[1] ?? 0);
+  if (r.status === null || withHand < 1 || lines.some((l) => /no hand to raise|FAIL|cannot be read/.test(l)))
+    fail(`RAISE: the client finds no left arm to raise in ${basename(file)} (${lines.join("; ") || r.error?.message || "ctxanim_test did not run"})`);
+  else console.log(`RAISE: ctxanim_test view finds the left arm to raise, every wrist and throw sweep without a failure`);
+}
 process.exit(failed ? 1 : 0);

@@ -3,8 +3,8 @@
 // Defaults: the repository's H9XASH/ts/models, ../source, ../ts/models/h9.
 //
 // THE v_ MODEL. One arm: the right forearm and hand of TS's own first-person arms (v_glock18.mdl's Bone23 and Bone24, with its
-// fingers and its arms256.bmp skin, which the team hands copies recolour); the left arm, the pistol and its silencer and light are
-// taken out. The torch goes in the fist through the hole the pistol's grip made, its lens out of the little finger's side and its
+// fingers and its arms256.bmp skin, which the team hands copies recolour); the pistol and its silencer and light are taken out, and
+// the left arm is kept but parked out of sight for the client's wrist raise (PARK, below). The torch goes in the fist through the hole the pistol's grip made, its lens out of the little finger's side and its
 // tail cap at the thumb: the overhand ("ice pick") grip police use. None of the pistol's animations stay: every animation here is
 // our own, keyed on the forearm and the wrist (armPose, below) and the thumb:
 //   0 idle     the hold low on the right where a pistol is held, the lens forward, a slow breathing sway (61 frames at 30, a loop)
@@ -25,7 +25,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  readMdl, emptyMesh, clearModel, filterMesh, setModelName, setAttachments, attachments, readSequence, replaceSequence,
+  readMdl, emptyMesh, clearModel, setModelName, setAttachments, attachments, readSequence, replaceSequence,
   setEvents, sequences, animate, unpng, rgbOf, indexed, HANDS, buildMdl,
 } from "../../../SMAK/src/index.mjs";
 import { putRigid } from "../../../SMAK/make/bodies.mjs";
@@ -99,16 +99,18 @@ const gripFrame = frameOf(GRIP.at, GRIP.through, GRIP.palm);
 const SEAT = [-1.1, 0]; // measured: the hole's middle was 1.1 units off the axis, toward the thumb (the largest circle free of the hand)
 const torchFrame = frameOf(gripFrame.place([0, SEAT[0], SEAT[1]]), GRIP.through, GRIP.palm);
 
-// the bone and every bone under it
-const under = (top) =>
-  new Set(rig.bones.map((_, i) => i).filter((i) => { for (let k = i; k >= 0; k = rig.bones[k].parent) if (k === top) return true; return false; }));
-const LEFT = under(B("Bone01"));
+const LEFT_FORE = B("Bone01"), LEFT_HAND = B("Bone02");
+// The left arm (the donor's Bone01, its forearm, and the hand and fingers under it) stays in the model, out of sight in every
+// animation: the client's wrist raise (reTS/cl_dll/h9_ctxanim_pose.h ViewArm, on the inventory and the Apollo RP menu, the key J's
+// grenade and the implant gestures) brings a view model's left arm up into the picture and needs its skinned bones. It is parked
+// whole, as the donor holds it, with its hand where the raise takes a left arm out of the picture first (h9_ctxanim_table.h and
+// h9_implantpose_table.h: view.side, 4 11 -26), below the bottom of the picture at every field of view (check_arm.mjs LEFT).
+const PARK = [4, 11, -26];
 
 let v = vDonor;
 vInfo.bodyparts[0].models[0].meshes.forEach((mesh, k) => {
   if (!mesh.numtris) return;
   if (!HANDS.test(mesh.texture.name)) v = emptyMesh(v, { bodypart: 0, model: 0, mesh: k });
-  else v = filterMesh(v, { bodypart: 0, model: 0, mesh: k }, (bones) => !bones.some((b) => LEFT.has(b)));
 });
 for (let bp = 1; bp < vInfo.bodyparts.length; bp++)
   for (let m = 1; m < vInfo.bodyparts[bp].models.length; m++) v = clearModel(v, { bodypart: bp, model: m });
@@ -140,6 +142,7 @@ export function armPose({ at, aim, palm, elbow = ELBOW, thumb = 0 }) {
   pose.q[FORE] = A.qunit(A.qmul(A.qconj(root.q), foreQ));
   pose.p[FORE] = inBone(root, foreP);
   pose.q[HAND] = A.qunit(A.qmul(A.qconj(foreQ), handQ));
+  pose.p[LEFT_FORE] = inBone(root, add(W0[LEFT_FORE].p, sub(PARK, W0[LEFT_HAND].p)));
   if (!thumb) return pose;
   const changes = {};
   THUMB.forEach((b, k) => (changes[rig.names[b]] = { turn: { z: -thumb * [6, 14, 18][k] } }));
