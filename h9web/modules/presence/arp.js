@@ -806,7 +806,7 @@ export function createArp(deps) {
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
     deaths: { died: (ch, b) => deaths.died(ch, b), bury: (...a) => deaths.bury(...a), heirs: () => deaths.heirs() } });
-  const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions,
+  const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, ships,
     spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });
 
   // the servers a ship can fly to: havoc9.org authenticates and lists them, their map is a central one, and they are nobody's own game
