@@ -340,6 +340,7 @@ struct PlayerKnown
 	float nextDrip;
 };
 PlayerKnown s_players[MAX_PLAYERS + 1];
+OwnWord s_own; // the local player's word: his entity state's is overwritten with his stunt bits (H9Gore_NoteOwnState)
 
 // the bodies on the ground and the creatures seen of late: when their trunk came to rest, and how a corpse is dressed
 struct Seen
@@ -1346,6 +1347,7 @@ void H9Gore_Init()
 
 void H9Gore_VidInit()
 {
+	s_own = OwnWord();
 	s_infos.clear();
 	s_show.Clear();
 	for (Limb& l : s_limbs)
@@ -1379,10 +1381,14 @@ void H9Gore_VidInit()
 	LoadPictures();
 }
 
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive) { s_own.Seen(ent, sent, stunts, alive); }
+
 void H9Gore_NotePlayer(int player, int word, int solid)
 {
 	if (player < 1 || player > MAX_PLAYERS)
 		return;
+	if (player == s_own.ent)
+		word = s_own.word; // his own state's iuser4 is his stunt bits by now: without this his own model lacked nothing until his body lay
 	PlayerKnown& k = s_players[player];
 	if (k.solid == SOLID_NOT && solid != SOLID_NOT) // back among the living: his skin is whole
 	{

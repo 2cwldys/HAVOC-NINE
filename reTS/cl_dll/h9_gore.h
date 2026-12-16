@@ -8,8 +8,12 @@ struct model_s;
 void H9Gore_Init();    // CHud::Init: cl_h9_gore, the userinfo key _h9gore, the message H9Gore
 void H9Gore_VidInit(); // CHud::VidInit: the last map's are gone, the pictures are loaded
 
-// HUD_ProcessPlayerState: what a player's entity state says he lacks (the local player's own is overwritten later by his client data)
+// HUD_ProcessPlayerState: what a player's entity state says he lacks. The local player's own iuser4 is his stunt bits by then: his
+// word is the one H9Gore_NoteOwnState kept
 void H9Gore_NotePlayer(int player, int word, int solid);
+// HUD_TxferLocalOverrides: the local player's entity state's iuser4 (sent) before his client data's (stunts) overwrites it, and whether
+// his client data says he lives (h9gore::OwnWord)
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive);
 
 // HUD_CreateEntities: one step of everything in the air, and the limbs into the frame
 void H9Gore_CreateEntities();

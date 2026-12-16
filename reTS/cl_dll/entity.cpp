@@ -206,6 +206,7 @@ void DLLEXPORT HUD_TxferLocalOverrides(struct entity_state_s* state, const struc
 	state->iuser3 = client->iuser3;
 
 	// Fire prevention
+	H9Gore_NoteOwnState(state->number, state->iuser4, client->iuser4, client->health > 0); // H9: what his body lacks, before his stunt bits overwrite it
 	state->iuser4 = client->iuser4;
 }
 

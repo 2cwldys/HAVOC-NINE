@@ -627,6 +627,31 @@ inline bool UnpackState(int word, State& st)
 	return true;
 }
 
+// The word of the client's own player. The engine overwrites the iuser4 of his entity state with his client data's (TS's stunt bits,
+// HUD_TxferLocalOverrides) before anything else reads it, and keeps the state so as the start of the next one: what the server sent is
+// in it only in a packet that changed it, and in every other the stunt bits written into an earlier one. Seen is told the state's iuser4
+// before it is overwritten (sent), what it is overwritten with (stunts) and whether he lives (his client data's health). A word that
+// unpacks came from the server (stunt bits never unpack: the two have no bit in common), and so did a 0 that is not what was written the
+// last time; anything else is stunt bits again, and the word stays as it was. A 0 that is what was written may be either (he came back to
+// life while his stunt bits were 0): while he lives only a living player's word is kept (drips at most), never what his body lacked
+struct OwnWord
+{
+	int ent = 0;   // his entity
+	int word = 0;  // what his body lacks, as the server sent it
+	int wrote = 0; // the stunt bits written the last time
+	void Seen(int number, int sent, int stunts, bool alive)
+	{
+		if (number != ent)
+			*this = OwnWord(), ent = number;
+		State st;
+		if (UnpackState(sent, st) || (sent == 0 && sent != wrote))
+			word = sent;
+		wrote = stunts;
+		if (alive && UnpackState(word, st) && (!st.Whole() || st.bled || st.pile))
+			word = 0;
+	}
+};
+
 // ---- the cut through the mesh ------------------------------------------------------------------------------------------------------
 
 const int LID_POINTS = 16;
