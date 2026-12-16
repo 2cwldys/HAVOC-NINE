@@ -2304,3 +2304,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    0 failed. Not seen in a game yet.
 
     client.dll MD5 : ded7b7b1b8effb16a074f2aa583ecd67
+
+153. Flashlight cones with the new renderer (2026-12-16; docs\NEW_RENDERER.txt, xash3d-h9-patches\patches\engine-h9-flashlight.patch)
+   With h9_newrenderer 1 the flashlights are real cones of light with shadows, drawn by ref_gl.dll; client.dll hands them in once a frame.
+   h9_spotlight.h (new): the rule alone. A player with the gun's flashlight (ActItems attach bit 4) gives one cone from the muzzle (the
+   view model's attachment 0 in first person, the world gun's attachment 0 for others, else 16 units ahead of the eye), 22 degrees,
+   1024 units; else a hand light (EF_DIMLIGHT) gives one from the eye, 30 degrees, 768 units; never both. h9_spotlight.cpp (new): finds
+   H9_SpotLightsBegin and H9_AddSpotLight in the loaded ref_gl.dll by name each frame. ts_attachments.cpp: TS_Spots_Feed (from
+   V_CalcRefdef, once a frame before the view is drawn) hands each player's cone in, along the way he looks; while the renderer takes them
+   the old dot of light at the end of the 1024-unit trace (FlashlightLight) is not made, and TS_Spots_NoteEntity (HUD_AddEntity, every
+   player) strips EF_DIMLIGHT so the engine adds no light of its own, noting it first. Where the functions are missing (an older
+   ref_gl.dll, the web client) or answer 0 (h9_newrenderer 0, h9_nr_flashlights 0) nothing changes: the old renderer looks as before.
+   The lens sprite on the view model stays. tests/spotlight_test.cpp: 25 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 477c590ff3e5fd0d2a0ff4d6cbfc1357

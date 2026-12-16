@@ -134,6 +134,7 @@ about the first kind:
 | 85 | `engine-h9-sharedtex.patch` | `engine/common/model.c` (`Mod_KeepSharedTextures`, `Mod_TextureUsedByOther`, `Mod_UnloadRenderData`) | a BSP that is freed leaves the textures another loaded BSP still uses: the last one that uses a texture frees it. With host_allow_materials 1 a ship kept from the hive lost the pictures of materials\common it shares with it. After #80
 | 86 | `engine-h9-gamename.patch` | `engine/server/sv_main.c` (`SV_H9ShipName`), `engine/client/cl_h9ships.c` (`H9Ships_SetWho`, `CL_H9Ships_Who`), `client.h` | a player's own game started by a city's gate is called "<character>'s adventure", not "<player>'s ship"; a ship's game has the character's name too, where the client knows it. After #79 and #85 |
 | 87 | `engine-h9-fogplayers.patch` | `ref/gl/gl_studio.c` (`R_StudioFogBegin`, `R_StudioFogEnd`), `ref/gl/gl_newrender.c` (`R_NewRenderStudioFog`), `gl_local.h`, `ref/gl/gl_sprite.c` (`R_DrawSpriteModel`) | a player or a creature no longer vanishes in a linear fog (the weather's, a map's ts_fog): he keeps a fifth of his own colour at the fog's end and is gone at 1.75 times that distance. A see-through sprite (a map's standing haze) leaves no depth, so it no longer cuts away a glowing or half clear player drawn after it. After #84 |
+| 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87, the last of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3074,3 +3075,29 @@ and h9web's `modeFor()` name it the same way.
 Verified: the cl_presence.c part applies to an empty tree (`git apply --check`) and the result holds the new row. Not built: xash.dll is
 not rebuilt in this change (the next engine build, and the web client's engine, carry it); until then the in-game browser reads a Legacy
 Roleplay server by its map's name (Roleplay on an rp_ map), while the web lists already show the server's own description.
+
+### 2026-12-16 -- engine-h9-flashlight.patch (new)
+
+What changed: `ref/gl/gl_newrender.c` only. Two exported functions, `H9_SpotLightsBegin` and `H9_AddSpotLight`, take the frame's
+flashlights from client.dll (lens, direction, cone, reach, colour, holder). The nearest 8 to the view light every surface and model in
+a cone: smooth inner and outer edges, an inverse square windowed to the reach (1024 for a gun's light), a warm white. The nearest
+`h9_nr_flashlight_shadows` (4) get a shadow map each, one perspective face along the beam, in a slot of the shadow atlas the flashlights
+hold (`nr_shslot_t.light` -2; `NR_ShadowFreeSlot` now counts only -1 as free), drawn every frame apart from `h9_nr_shadow_budget`.
+The holder's own model is left out of his beam's map (`NR_ShadowRun` notes which entity each run of caster triangles is). With
+`h9_nr_flashlight_beam` the composite marches each view ray through the 4 nearest cones (`nr_beam_fs`, 24 steps, one shadow tap a step)
+and adds the light in the air before the bloom; your own beam in first person is fainter. The world triangles in a reach are one helper
+now (`NR_ShadowWorldTris`), used by the lamps' maps and the flashlights'. The spot light is added whatever the lightmap holds, so a
+flashlight lights a black room, in the split pass too. The OpenGL ES and WebGL renderers export stubs that answer 0.
+
+Why: the plan for real flashlight cones (impulse 100, the gun's flashlight attachment and the ARP flashlight item). client.dll draws its
+old dot of light and the engine's EF_DIMLIGHT light whenever `H9_SpotLightsBegin` answers 0 or is missing, so h9_newrenderer 0, an older
+ref_gl.dll and the web client look exactly as before.
+
+Why a new patch at the end of the chain rather than an edit to engine-h9-newrenderer.patch: the newrenderer patch is early in the chain and
+seams, modellight, weather, bodysand and fogplayers all patch the same file after it; regenerating it would shift every later patch's
+hunks. Appended after #87 it touches nothing before it.
+
+Verified: applied to the chain's result (`git apply --reverse --check` clean). ref_gl.dll built with waf (`--targets=ref_gl`,
+configured without FFmpeg, which only xash.dll uses; VS 2022 BuildTools 14.44) and its exports listed with dumpbin. Every surface
+program variant (surf, model, split, with and without NR_BLEND and NR_GROUND) and the beam program compiled and linked on an NVIDIA
+driver (GL 4.6) in a hidden context, from the strings as the source gives them. Not seen in a game.

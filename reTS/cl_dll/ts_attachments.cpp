@@ -26,6 +26,7 @@ extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include <string.h>
 #include <math.h>
 #include "h9_rallycar.h" // H9RallyCar_IsCarEntity (rally mode: a car has no person's blob shadow)
+#include "h9_spotlight.h" // the flashlight cones the new renderer draws (h9spot::Make)
 
 extern Vector v_origin, v_angles; // view origin/angles (cl_dll/view.cpp): the passes take their view vectors from v_angles
 
@@ -33,6 +34,19 @@ extern Vector v_origin, v_angles; // view origin/angles (cl_dll/view.cpp): the p
 #define TS_ATT_FLASH 4 // attach bit 2 (value 4)
 
 #define TS_MAXPLAYERS 33 // 1..32 players (index 0 unused) — matches the original's 0..0x20 loop
+
+static_assert(h9spot::kFlashBit == TS_ATT_FLASH, "h9_spotlight.h's flashlight bit is ActItems'");
+static_assert(h9spot::kDimLight == EF_DIMLIGHT, "h9_spotlight.h's hand light is EF_DIMLIGHT");
+
+bool H9Spot_Begin();                    // h9_spotlight.cpp: ref_gl.dll takes this frame's cones
+bool H9Spot_Add(const h9spot::Spot& s); // one cone
+
+// H9: the new renderer took this frame's flashlights (TS_Spots_Feed), so the old dot of light
+// (FlashlightLight) and the engine's EF_DIMLIGHT light (stripped in TS_Spots_NoteEntity) are left out.
+static bool s_spotsOn;
+// Each player's EF_DIMLIGHT as the server last sent it, read before it is stripped.
+static bool s_dimLight[TS_MAXPLAYERS];
+static int s_dimMsg[TS_MAXPLAYERS];
 
 // Per-player attach mask, set by the ActItems message (BYTE playerIndex, BYTE attachMask). Mirrors
 // the original's DAT_1018d128 array (one byte per player; the original packs a colour byte too,
@@ -383,7 +397,7 @@ static void DrawOtherLasers(int local)
 // light keyed `key`, radius 1024 less the distance from the local eye, at most 120, for 0.1 s.
 static void FlashlightLight(int key, const pmtrace_t& tr)
 {
-	if (tr.fraction == 1.0f)
+	if (tr.fraction == 1.0f || s_spotsOn) // H9: the new renderer's cone lights it instead
 		return;
 	extern Vector TS_AimEye();
 	const float dist = (Vector(tr.endpos) - TS_AimEye()).Length();
@@ -561,6 +575,91 @@ void TS_Attachments_Draw()
 		DrawOtherFlashlights(local->index);
 	}
 	memset(s_bAdded, 0, sizeof(s_bAdded)); // 0x10056f80
+}
+
+// H9, HUD_AddEntity for every player: notes the EF_DIMLIGHT the server sent (once a packet, as the
+// state stays stripped between packets) and, while the new renderer draws the cones, strips it so the
+// engine adds no light of its own (its CL_AddEntityEffects runs after HUD_AddEntity).
+void TS_Spots_NoteEntity(cl_entity_t* ent)
+{
+	if (ent == nullptr || 0 == ent->player || ent->index < 1 || ent->index >= TS_MAXPLAYERS)
+		return;
+	const int i = ent->index;
+	const bool dim = (ent->curstate.effects & EF_DIMLIGHT) != 0;
+	if (ent->curstate.messagenum != s_dimMsg[i] || dim)
+	{
+		s_dimMsg[i] = ent->curstate.messagenum;
+		s_dimLight[i] = dim;
+	}
+	if (s_spotsOn)
+		ent->curstate.effects &= ~EF_DIMLIGHT;
+}
+
+// The world gun's attachment 0 of player idx while the renderer keeps it fresh, else none.
+static const float* SpotGunAtt(int idx, float now)
+{
+	const float t = g_tsPlayerGunAttTime[idx];
+	return (t > 0.0f && t <= now + 0.1f && now - t < 0.25f) ? &g_tsPlayerGunAtt[idx][0].x : nullptr;
+}
+
+// H9, V_CalcRefdef once a frame before the view is drawn: each player's flashlight cone for the new
+// renderer (h9_spotlight.h), one a player: the gun's light from the muzzle, else the hand light from the
+// eye, along the way the player looks. Without the renderer's functions nothing changes.
+void TS_Spots_Feed()
+{
+	s_spotsOn = H9Spot_Begin();
+	if (!s_spotsOn)
+		return;
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local == nullptr)
+		return;
+	extern int g_iUser1;
+	extern Vector TS_AimEye();
+	const float now = (float)gEngfuncs.GetClientTime();
+	const int maxClients = gEngfuncs.GetMaxClients();
+	for (int i = 1; i <= maxClients && i < TS_MAXPLAYERS; i++)
+	{
+		const int attach = g_playerAttach[i];
+		const int effects = s_dimLight[i] ? EF_DIMLIGHT : 0;
+		if (h9spot::KindOf(attach, effects) == h9spot::kNone)
+			continue;
+		h9spot::Spot spot;
+		bool made = false;
+		if (i == local->index)
+		{
+			if (g_iUser1 != 0) // spectating: the view is not this player's
+				continue;
+			Vector fwd, eye = TS_AimEye();
+			const float* muzzle = nullptr;
+			if (0 != CL_IsThirdPerson())
+			{
+				Vector va;
+				gEngfuncs.GetViewAngles(va);
+				gEngfuncs.pfnAngleVectors(va, fwd, nullptr, nullptr);
+				muzzle = SpotGunAtt(i, now);
+			}
+			else
+			{
+				gEngfuncs.pfnAngleVectors(v_angles, fwd, nullptr, nullptr);
+				cl_entity_t* vm = LocalGunModel();
+				if (vm != nullptr)
+					muzzle = vm->attachment[0];
+			}
+			made = h9spot::Make(i, attach, effects, muzzle, eye, fwd, spot);
+		}
+		else
+		{
+			cl_entity_t* ent = gEngfuncs.GetEntityByIndex(i);
+			if (ent == nullptr || 0 == ent->player || !s_bAdded[i])
+				continue;
+			Vector pos = ent->origin, ang = ent->angles, fwd;
+			TS_PlayerEye(i, pos, ang);
+			gEngfuncs.pfnAngleVectors(ang, fwd, nullptr, nullptr);
+			made = h9spot::Make(i, attach, effects, SpotGunAtt(i, now), pos, fwd, spot);
+		}
+		if (made)
+			H9Spot_Add(spot);
+	}
 }
 
 // Does the LOCAL player have a lasersight equipped? (the dive-reticle uses it for the distance

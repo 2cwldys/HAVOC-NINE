@@ -24,6 +24,7 @@
 #include "h9_ragdoll.h" // H9Ragdoll_Step (cl_h9_ragdoll)
 #include "h9_npcgait.h" // H9NpcGait_NoteEntity (cl_h9_npc_gait)
 #include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
+#include "ts_attachments.h" // TS_Spots_NoteEntity (the flashlight cones)
 
 #include "particleman.h"
 extern IParticleMan* g_pParticleMan;
@@ -82,6 +83,8 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	H9RaceFx_NoteEntity(ent, modelname);
 	H9RallyCar_AddEntity(type, ent); // H9 rally mode: a player that is a car (its box says so)
 	H9NpcGait_NoteEntity(ent);       // H9: a weapon that follows a creature: it walks holding it (h9_npcgait.cpp)
+	if (type == ET_PLAYER)
+		TS_Spots_NoteEntity(ent);    // H9: a player's hand light, and none of the engine's while the new renderer draws cones (ts_attachments.cpp)
 
 	switch (type)
 	{

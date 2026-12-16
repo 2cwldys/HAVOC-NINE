@@ -55,6 +55,9 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_dlights` | `1` | h9_newrenderer: highlights from dynamic lights, the flashlight and muzzle flashes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_emitters` | `1` | h9_newrenderer: light from what glows, signs, neon, screens and light panels, onto what is near it (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_exposure` | `1` | h9_newrenderer: exposure of the scene (0.25 to 4, 1 as the map was lit) | `engine-h9-newrenderer.patch` |
+| `h9_nr_flashlight_beam` | `1` | h9_nr_flashlights: the beam seen in the air, with the shadows in it (0 off, 1 normal, up to 3 thicker) | `engine-h9-flashlight.patch` |
+| `h9_nr_flashlight_shadows` | `4` | h9_nr_flashlights: how many flashlights, the nearest first, cast shadows (0 none, up to 6; needs h9_nr_shadows) | `engine-h9-flashlight.patch` |
+| `h9_nr_flashlights` | `1` | h9_newrenderer: flashlights light a cone from the lens, with soft edges, instead of a dot of light where they point (0 off: the old dot, 1 normal, up to 3 brighter) | `engine-h9-flashlight.patch` |
 | `h9_nr_gi` | `1` | h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_glow` | `0.3` | h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ground` | `1` | h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on) | `engine-h9-weather.patch` |

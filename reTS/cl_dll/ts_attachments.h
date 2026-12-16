@@ -23,4 +23,10 @@ bool TS_AttachPlayerWasAdded(int index); // read by the fire events' third-perso
 bool TS_LocalLaserDot(int which, float& x, float& y, int& r, int& g, int& b);
 int TS_LocalLaserRange();
 
+// H9, the flashlight cones of the new renderer (h9_spotlight.h, engine-h9-flashlight.patch):
+// TS_Spots_NoteEntity from HUD_AddEntity for each player (notes EF_DIMLIGHT, strips it while the cones
+// are drawn), TS_Spots_Feed from V_CalcRefdef once a frame (hands ref_gl.dll each player's cone).
+void TS_Spots_NoteEntity(struct cl_entity_s* ent);
+void TS_Spots_Feed();
+
 #endif // TS_ATTACHMENTS_H

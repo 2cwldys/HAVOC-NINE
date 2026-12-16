@@ -23,9 +23,22 @@ Try these one at a time, in this order:
     h9_nr_shade_scale 0.5     the light is worked out at half the resolution
     h9_nr_shadow_max 8        only 8 lamps cast shadows
     h9_nr_shadows 0           no shadows
+    h9_nr_flashlight_beam 0   no beams of flashlights in the air
     h9_nr_water_reflect 1     water mirrors the room, not the moment
     h9_nr_ssr 0               no mirror image of what is on the screen
     h9_newrenderer 0          everything as before
+
+
+Flashlights
+-----------
+
+A gun's flashlight (the attachment, or the flashlight you hold) and a hand light (the flashlight key, impulse 100) are
+cones of light from the lens with soft edges. The light falls off with distance and reaches about 1024 units, 768 for a
+hand light. The nearest four cast shadows: a player in your beam throws one onto the wall behind him. Your own gun and
+body never shadow your own beam. In the air the beam shows as a shaft of light with those shadows in it; your own is
+fainter, so it does not fill your screen. Every player's flashlight is drawn this way, up to the 8 nearest.
+
+With h9_newrenderer 0 a flashlight is what it always was: a dot of light where it points.
 
 
 Every setting
@@ -54,6 +67,12 @@ Light and shadow
   h9_nr_shadow_budget        8           lamps whose shadow map is drawn again in one frame (new lamps first, then
                                          lamps with a model in reach; 1 to 256)
   h9_nr_shadow_self          1           your own player casts a shadow in first person too (0 off, 1 on)
+  h9_nr_flashlights          1           flashlights light a cone from the lens, with soft edges, instead of a dot of
+                                         light where they point (0 off: the old dot, 1 normal, up to 3 brighter)
+  h9_nr_flashlight_shadows   4           how many flashlights, the nearest first, cast shadows (0 none, up to 6;
+                                         needs h9_nr_shadows)
+  h9_nr_flashlight_beam      1           the beam seen in the air, with the shadows in it (0 off, 1 normal, up to 3
+                                         thicker)
   h9_nr_ao                   1           screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to
                                          2)
   h9_nr_ao_radius            24          how far ambient occlusion reaches, in map units (4 to 96)
@@ -129,5 +148,6 @@ Looking for faults
                                          are lit by
 
 
-The code is the engine's patches engine-h9-newrenderer.patch, engine-h9-shiplight.patch, engine-h9-weather.patch and engine-h9-seams.patch
-(xash3d-h9-patches\patches).
+The code is the engine's patches engine-h9-newrenderer.patch, engine-h9-shiplight.patch, engine-h9-weather.patch, engine-h9-seams.patch
+and engine-h9-flashlight.patch (xash3d-h9-patches\patches). client.dll hands the flashlights to the renderer
+(reTS\cl_dll\h9_spotlight.h, ts_attachments.cpp).
