@@ -4,14 +4,19 @@ FLASHLIGHT (weapon 46) -- the ARP Flashlight held in the hand, its models and an
 Our own design (2026-12-16): a plain Maglite-style torch. In first person it is held low on the right where a pistol is held,
 pointing into the scene; in third person overhand ("ice pick", the grip police use): the fist up beside the head, over the
 shoulder, palm down, the torch through the fist with its lens out of the little finger's side and pointing where the player
-looks, its tail cap at the thumb. Nothing gun-like: a black rubber tail cap with a click button, a long dark blue-grey anodised body
-knurled where the hand holds it, a cone out to a wider head with grip rings, a bright bezel, a glass lens and a bulb that glows (a
-fullbright picture). No real torch or other game's model is copied. Its light is the game's own flashlight cone, from the lens.
+looks, its tail cap at the thumb. A heavy duty torch, nothing gun-like and with no name or logo on it: a ribbed black rubber tail
+cap with a click button, a long body of matte black anodised aluminium with a faint sheen, worn to bare metal at its edges and diamond
+knurled where the hand holds it, a smooth cone out to a wider head with grip rings, a polished bezel, and under the glass a faceted
+silver reflector round a bulb that glows (a fullbright picture); grime in the seams. No real torch or other game's model is copied.
+Its light is the game's own flashlight cone, from the lens. (2026-12-16, later: the same mesh with new pictures; it was dark
+blue-grey with plain rings before.)
 
 WHAT IS HERE
   build/design.mjs     draws the torch with SMAK's solids in its own space (the axis +x, the fist's middle at 0) and paints its
-                       pictures; writes source/torch.json (two levels of detail), flashlight.png (256 x 256), flashlight_glow.png
-                       (64 x 64, fullbright) and source/design.png (four views)
+                       pictures; writes source/torch.json (two levels of detail), flashlight.png (512 x 512, 8-bit in the models:
+                       the sides wrapped round the axis, the lens and bezel front, the tail cap's end, the metal's ends),
+                       flashlight_glow.png (64 x 64, fullbright) and source/design.png (four views). No chrome flag: the bezel's
+                       polish is painted, so it looks the same in the old renderer
   build/models.mjs     builds v_, p_ and w_flashlight.mdl (below)
   build/check_arm.mjs  the first-person check: the fist low on the right, the arm no longer than the pistol's, its open end never
                        on the screen, no bone stretched
@@ -75,3 +80,6 @@ CHECKS (2026-12-16)
   check_pose (33 models, 2592 poses): 64 failures, all in the jump (frames 9 and 18), nearly all looking 60 down: the wrist meets
   its 60-degree limit and the hand is up to 27 degrees from the turn wanted for the jump's half second. None touches the head.
   The eight team hands copies: built, 0 failed.
+  Again after the new pictures (2026-12-16, later): the mesh, bones, attachments and animations are the same (every corner of
+  torch.json in the same place, smak info the same but for the textures); the checks above give the same results; v_flashlight.mdl
+  is 769244 bytes, FNV-1a 64 C783F53BFEB05346 (reTS/cl_dll/h9_ownweapons.cpp).

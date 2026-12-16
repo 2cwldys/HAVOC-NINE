@@ -37,8 +37,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
                 the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
                 the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
-Size          : 2691072 bytes
-SHA256        : 2777DEB75EA2D6C5A1AB7F0221494832E2701E98EB09B102B7023F5963099FD6
+                the build of 2026-12-16 11:52 is both targets, reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (items 154 to 156)
+Size          : 2866176 bytes
+SHA256        : CFFF230220DBE2E637B7792414D03D87AD28699D19489875BC25BF0790B000FF
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2318,3 +2319,44 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The lens sprite on the view model stays. tests/spotlight_test.cpp: 25 checks, 0 failed. Not seen in a game yet.
 
     client.dll MD5 : 477c590ff3e5fd0d2a0ff4d6cbfc1357
+
+154. The flashlights' glare, and h9_nr_flashlight_others (2026-12-16; docs\NEW_RENDERER.txt, xash3d-h9-patches\patches\engine-h9-flashlight.patch)
+   ts_attachments.cpp, h9_spotlight.h and h9_spotlight.cpp: H9_SpotGlare is given each other player's lens glare (h9spot::GlareOf: full
+   within 25 degrees of his beam, gone past 50, times 0.35 + 120 / distance, at most 4; its size 2 + 0.02 a unit). Your own lens never
+   glares at you. A cone the renderer refuses (h9_nr_flashlight_others 0) keeps the old dot of light and EF_DIMLIGHT, for that player
+   only. With the old renderer, another player's lens pointed at you gets a flash.spr glare by the same rule, depth tested
+   (h9_nr_flashlight_glare). tests/spotlight_test.cpp: 32 checks, 0 failed. Not seen in a game yet.
+
+155. Weapon 46, the flashlight held in the hand, and how others see it held (2026-12-16; docs\ADDING_A_WEAPON.txt, reTS\reference\DEVIATIONS.md;
+   with mp.dll item 72)
+   The weapon table shared with mp.dll has weapon 46 (ts_weapon_info.cpp, .h; ts_gun.cpp: the swing, the light's toggle, its idle).
+   ts_weaponbar.cpp: column 1 (melee), row 7, sprites\weapons\flashlight.spr. ts_buymenu.cpp, .h: its caliber row (none) and the icon
+   table grown to 47 ids (VidInit's static_assert). ev_ts.cpp: no fire sound; its swing plays one of the v_ model's two swing sequences
+   at random (1 in 3 the second) and starts the third-person swing (H9FlashPose_Swing). h9_ownweapons.cpp: v_flashlight.mdl's size and
+   FNV-1a 64 (769244 bytes: the torch in black anodised metal with a knurled grip, its pictures made again the same day). h9_flashlightpose.cpp, .h and h9_flashlightpose_calc.h (new), called from StudioModelRenderer.cpp: another player who
+   holds it has his right arm posed in an overhand hold, the fist 11 to 13 units right of the head and 3 over its middle, the torch
+   along his look (up and down too), the arm kept within its own reach; the swing follows the same curve. A player model with no right
+   arm found keeps the torch at his gun's attachment. h9_ctxanim_pose.h: PlayerArm::Read takes either side. tests/flashlightpose_test.cpp:
+   the rules, and on every player model (292, 284 with a right arm found): 0 failures. Not seen in a game yet.
+
+156. The gore's blood: pools, wading and footprints, spurts and trails, blood on bodies (2026-12-16; commits 6442799d and cc14a815;
+   with ref_gl.dll's engine-h9-bloodpools.patch)
+   Pools, footprints and the blood on bodies are handed to the new renderer through ref_gl.dll's exports; without that renderer, pools
+   are drawn as before. Wading (h9_gore_wade.h): feet in a fresh pool squelch, kick up a few drops and leave about 14 bloody steps in the
+   pool's colour, every 36 units, each fainter than the last (the new BT_FOOT texture). Running smears them, crouching keeps them neat,
+   a crawler leaves a smear; at most 96 are kept. The weather: rain thins and washes a pool and rings one under the open sky, a rain
+   puddle dilutes it, snow soaks in and covers it, sand soaks it in fast, acid rain washes it out sooner, and in water blood makes a red
+   cloud instead of a pool. A pool's edge has two or three lobes where it ran further. A cut-off limb feeds the body's pool and gets a
+   small one of its own; a head's gibs throw three pools that run into the body's. Spurts: a hit sends drops, spray and mist out of the
+   wound, more for a harder hit, heavy hits in two or three pulses. Trails: a wounded body drips as it moves, the worst leave a thin
+   trail, a dragged corpse smears. Blood on bodies (h9_gore_stain.h): six regions a body, each on a bone, grown by hits and by splashes
+   on the side facing them, in the body's own blood type; they dry, run down and wash off in rain or water, and a corpse keeps its
+   blood. NPCs and msscript monsters too, their prints scaled to their size. Your first-person hands take a tint of blood
+   (H9Gore_ViewHands, h9_hands.cpp). New cvars, saved, default 1, all off under cl_h9_gore 0: cl_h9_gore_footprints, cl_h9_gore_wade,
+   cl_h9_gore_spurts, cl_h9_gore_trails. New test commands: cl_h9_gore_testpool, cl_h9_gore_testhit, cl_h9_gore_testfeet,
+   cl_h9_gore_testself (blood on your own body and hands where hits would leave it). tests: gore_test rules (gore_blood_checks.h).
+   Not seen in a game yet.
+
+   One build for items 154 to 156.
+
+    client.dll MD5 : 2215980c2c5e24946571bd5ad2997cb2

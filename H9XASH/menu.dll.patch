@@ -1140,6 +1140,44 @@ In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f0878
 e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
 Diff sha256 edd684bcb8ba8a30cfe927bd776da99d18165d590ce2ea624b183e0cc9852080, the diff below.
 
+Generated Wed 12/16/2026 11:45:38.42, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M menus/VideoOptions.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+ M sdk_includes/public/build.h
+ M sdk_includes/public/buildenums.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+Lines of the previous diff that this build replaced, kept here:
++3 the check is off (cl_h9_updatecheck 0). An engine without it has no cl_h9_updatecheck, and the button stays hidden.
++it reads Checking for updates until the engine knows, then Up to Date (grey), Update Game with a purple gauntleted hand
++	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED };
++				SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				SetGrayed( state != NEWER );
+Diff sha256 7886e5a232a7f49fd37b956bd0bdf6230a595a00a0e61d6bbd72e5ee3634bfb0, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
 index 7b727eb..9fd3ca1 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
@@ -2897,10 +2935,10 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..0c38d1a 100644
+index 4d1a382..3d69754 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
-@@ -38,6 +38,394 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -38,6 +38,420 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #define ART_CLOSEBTN_F	"gfx/shell/cls_f"
  #define ART_CLOSEBTN_D	"gfx/shell/cls_d"
  
@@ -3084,11 +3122,15 @@ index 4d1a382..0c38d1a 100644
 +
 +The engine asks havoc9.org which build it publishes (cl_h9update.c, engine-h9-update.patch) and says in _h9upd what it
 +found: empty not asked yet, 0 this game is that build, 1 another build is published, 2 havoc9.org could not be reached,
-+3 the check is off (cl_h9_updatecheck 0). An engine without it has no cl_h9_updatecheck, and the button stays hidden.
++3 the check is off (cl_h9_updatecheck 0), 4 this game is newer than it (ahead of the update), 5 it is that build but its
++files differ (the updater's check of the folder: missing, changed, or an update that did not finish). _h9upd_info is the
++engine's line from that check: the patch's size for 1, what differs for 5. An engine without it has no
++cl_h9_updatecheck, and the button stays hidden.
 +
 +The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
 +Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
-+it reads Checking for updates until the engine knows, then Up to Date (grey), Update Game with a purple gauntleted hand
++it reads Checking for updates until the engine knows, then Up to Date (grey), Ahead of Update (grey: an experimental
++build), Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
 +that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
 +Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
 +and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
@@ -3147,7 +3189,7 @@ index 4d1a382..0c38d1a 100644
 +class CMenuH9UpdateButton : public CMenuPicButton
 +{
 +public:
-+	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED };
++	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED, AHEAD, REPAIR };
 +
 +	void Think() override
 +	{
@@ -3169,6 +3211,10 @@ index 4d1a382..0c38d1a 100644
 +			state = UNREACHABLE;
 +		else if( u[0] == '3' )
 +			state = OFF;
++		else if( u[0] == '4' )
++			state = AHEAD;
++		else if( u[0] == '5' )
++			state = REPAIR;
 +		else state = CHECKING;
 +
 +		// asked when the menu opens (no Think for a while), when the game is linked, and every few seconds while it is up
@@ -3195,9 +3241,12 @@ index 4d1a382..0c38d1a 100644
 +			m_errUntil = m_err[0] ? now + 6000 : 0;
 +		}
 +
-+		if( state != m_state )
++		// the engine's line from the updater's check (the patch's size, or what differs) changes the hint as well
++		const char *info = EngFuncs::GetCvarString( "_h9upd_info" );
++		if( state != m_state || strcmp( info, m_info ))
 +		{
 +			m_state = state;
++			snprintf( m_info, sizeof( m_info ), "%s", info );
 +			switch( state )
 +			{
 +			case HIDDEN:
@@ -3209,7 +3258,20 @@ index 4d1a382..0c38d1a 100644
 +				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
 +				break;
 +			case NEWER:
-+				SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				if( m_info[0] )
++				{
++					snprintf( m_hint, sizeof( m_hint ), L( "A patch is ready (%s): update the game, the HD textures or both" ), m_info );
++					SetNameAndStatus( L( "Update Game" ), m_hint );
++				}
++				else SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				break;
++			case AHEAD:
++				SetNameAndStatus( L( "Ahead of Update" ), L( "You are working with an experimental build of HAVOC 9." ));
++				break;
++			case REPAIR:
++				snprintf( m_hint, sizeof( m_hint ), L( "Your files differ from build %s (%s): put the published files back" ),
++					EngFuncs::GetCvarString( "_h9upd_build" ), m_info[0] ? m_info : L( "files differ" ));
++				SetNameAndStatus( L( "Repair Game" ), m_hint );
 +				break;
 +			case UNREACHABLE:
 +				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
@@ -3225,7 +3287,7 @@ index 4d1a382..0c38d1a 100644
 +				Hide();
 +			else
 +			{
-+				SetGrayed( state != NEWER );
++				SetGrayed( state != NEWER && state != REPAIR );
 +				Show();
 +			}
 +		}
@@ -3287,6 +3349,8 @@ index 4d1a382..0c38d1a 100644
 +	int m_said = -1;       // the engine's _h9upd_msgn last seen, -1 before the first Think
 +	int m_errUntil = 0;    // the red line shows until then
 +	char m_err[160] = "";
++	char m_info[96] = "";  // _h9upd_info last seen
++	char m_hint[192] = ""; // the hint made from it (SetNameAndStatus keeps the pointer)
 +	bool m_looked = false;
 +	HIMAGE m_wave[8] = {};
 +};
@@ -3295,7 +3359,7 @@ index 4d1a382..0c38d1a 100644
  class CMenuMain: public CMenuFramework
  {
  public:
-@@ -51,13 +439,19 @@ private:
+@@ -51,13 +465,19 @@ private:
  	void _Init() override;
  	void _VidInit( ) override;
  	void Think() override;
@@ -3315,7 +3379,7 @@ index 4d1a382..0c38d1a 100644
  
  	CMenuAnimatedBanner animatedBanner;
  	CMenuMovieBanner movieBanner;
-@@ -77,10 +471,36 @@ private:
+@@ -77,10 +497,36 @@ private:
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -3352,7 +3416,7 @@ index 4d1a382..0c38d1a 100644
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -96,10 +516,140 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +542,140 @@ void CMenuMain::QuitDialogCb()
  	dialog.Show();
  }
  
@@ -3494,7 +3558,7 @@ index 4d1a382..0c38d1a 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +669,54 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +695,54 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -3549,7 +3613,7 @@ index 4d1a382..0c38d1a 100644
  /*
  =================
  CMenuMain::Key
-@@ -301,6 +899,28 @@ void CMenuMain::_Init( void )
+@@ -301,6 +925,28 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -3578,7 +3642,7 @@ index 4d1a382..0c38d1a 100644
  }
  
  /*
-@@ -312,6 +932,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +958,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -3587,7 +3651,7 @@ index 4d1a382..0c38d1a 100644
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
  
-@@ -321,12 +943,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +969,19 @@ void CMenuMain::VidInit( bool connected )
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
@@ -3608,7 +3672,7 @@ index 4d1a382..0c38d1a 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +968,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +994,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -3622,7 +3686,7 @@ index 4d1a382..0c38d1a 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +983,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +1009,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -3636,7 +3700,7 @@ index 4d1a382..0c38d1a 100644
  
  	if( connected )
  	{
-@@ -371,6 +1006,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1032,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -3646,7 +3710,7 @@ index 4d1a382..0c38d1a 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +1028,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1054,19 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -3666,7 +3730,7 @@ index 4d1a382..0c38d1a 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
-@@ -408,6 +1055,43 @@ void CMenuMain::Think()
+@@ -408,6 +1081,43 @@ void CMenuMain::Think()
  	CMenuFramework::Think();
  }
  

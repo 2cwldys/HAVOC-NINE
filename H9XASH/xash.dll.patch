@@ -44,6 +44,7 @@ engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor and -update.
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update and -follow.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow and -gamemusic.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md)
+The engine. The webassembly patch's engine part (emscripten code, compiled out on Windows), engine-h9-cloak.patch (a server-side cloak on your own model), engine-h9-cmdbuf.patch (a command buffer that holds H9's configs), engine-h9-chatmouse.patch (mouse-look while typing in chat), engine-h9-suddendeath.patch (sudden-death fog read from the h9_fog_* server cvars into movevars; the four cvars exist from engine start, so config.cfg keeps them), engine-h9-spraypicker.patch (the spray picker is honored again: the bitmap picked from ts\logos is remapped into the player's own tempdecal.wad and sent under every protocol, an uploaded tempdecal.wad spraying unchanged when there is no pick), engine-h9-spraycmd.patch (the spray command: spray lists every picture on the ts\logos shelf, spray name equips one of them, spray off takes the pick off so an uploaded tempdecal sprays), engine-h9-sprguard.patch (the client's sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing), engine-h9-userid.patch (cl_h9_userid: a plain, regenerable client id salted per destination server and sent as the userinfo key h9_clientid, see docs/CUSTOM_XASH_USERID.txt), engine-h9-presence.patch (Discord Rich Presence via cl_presence.c, with the party size; see docs/RICH_PRESENCE.txt), engine-h9-autoconfig.patch (h9_autoconfig: the cfg in mapconfigs/ named after the map is exec'd after ServerActivate, so it runs after the plugins' own cvars and configs and overrides them), engine-h9-deltabits.patch (delta.lst model-index fields widened to 12 bits and entity-index fields to 13, so maps with more than 1023 models or 2047 edicts stop drawing everything past the limit as one model), engine-h9-concolor.patch (the client's console strings, the chat among them, in con_color when it sets no colour of its own, as on GoldSrc), engine-h9-consolemusic.patch (menu music plays on under the console), engine-h9-chatinput.patch (the say: line under the chat lines rather than at the top of the screen, for games that do not place it themselves), engine-h9-bigworld.patch (big-world coordinates, whole units to +/-32768, for a map whose world reaches past +/-4096; with ts\delta.lst's widened origin fields, maps larger than the stock box), engine-h9-websound.patch (the browser build only: the sound mixer skips the time a long frame already played instead of painting into it, and mixes at least 0.2 s ahead whatever _snd_mixahead says), engine-h9-cvarresync.patch (setting a cvar to the string it already holds reads its value from that string again, as GoldSrc does, so the cam_ideal* and cam_snapto values the client writes directly can be set back), engine-h9-webmenu.patch (the browser build only: the main menu's background video decoded by the page and drawn by the engine, and quit and minimize handed to the page; this Windows build compiles as before), engine-h9-phsbudget.patch (no PHS for a world whose PHS would take more than 192 MB, or more than 8 GB of merging rows, as a large open map or a draft vis makes it, so a map of tens of thousands of leaves loads on a multiplayer server, its sounds reaching every player; below that the PHS is allocated once instead of once per row), engine-h9-motd.patch (the splash MOTD: a server's picture or web page shown at join in place of the text MOTD, from the H9Motd message h9_motd.sma sends; the picture fetched over https and drawn by the engine, a web page shown inside the panel through h9webview.dll (Microsoft Edge WebView2, a private session locked down to https pages), and when the page cannot be shown its picture or text with an OPEN PAGE button that opens the system browser only on a click; cl_h9_motd 0 turns it off, cl_h9_motd_wine lets Wine and Proton show pages; see docs\H9_MOTD.txt), engine-h9-travel.patch (h9_travel <a.b.c.d:port> [name]: a server's offer to send the player to another server, which the engine shows as its own YES/NO prompt and only the player can accept, the connect then run from the engine's own command buffer; IPv4 only, no private address unless the current server is on a LAN, one offer at a time, a cooldown and a per-server limit; the userinfo key _h9travel tells servers it is there; cl_h9_travel 0 ignores offers; see docs\H9_COMMUNITIES.txt section 9), engine-h9-slots128.patch (built for 128 player slots: MAX_CLIENTS 128, maxplayers up to 128; a server of 32 slots or fewer sends exactly what it did, and one of more sends the slot in two H9 messages, svc_h9updateuserinfo and svc_h9pings, widens delta.lst's player-slot fields, keeps a smaller packet entity ring, and refuses a client without NET_EXT_H9_SLOTS128 with a message naming havoc9.org/downloads; the voice listeners are a bit array over every slot; see docs\PLAYER_LIMIT_128.txt), engine-h9-idproof.patch (the presence ID proof's client half: a per-install device id in device_id.ini, the userinfo key _h9idv, and h9_idchallenge answered with an HMAC-SHA256 keyed with cl_h9_userid, so a server can tell a copied h9_clientid from the real player; see docs\H9_PRESENCE.txt section 8), engine-h9-avatars.patch (players' havoc9.org pictures on the scoreboard: the H9Avatar message names a slot's account and picture version, the engine fetches https://havoc9.org/api/presence/avatar/ACCOUNT/VERSION.png itself, at most 32 KB and 64 x 64, caches it per site and hands the pixels to client.dll's HUD_H9Avatar; cl_h9_avatars 0 turns it off; h9_profile SLOT opens a linked player's profile; see docs\PLAYER_LIMIT_128.txt 11.7), engine-h9-consoleoverlay.patch (the console's notify lines are not drawn over the game; con_shownotify 1 brings them back, the console history is unchanged), engine-h9-webquit.patch (the browser build only: once the host has shut down, a command the page still sends runs nothing, where it freed memory a second time), engine-h9-typing.patch (the client command h9_typing 1 when the chat line opens, again every 2 seconds while it stays open, and h9_typing 0 when it closes in any way, to a server that registered the H9Typing user message, so it can show who is typing: ts_floatchat.sma's bubble), engine-h9-listen.patch (a listen server's own player in presence: h9_idlisten A.B.C.D:PORT [NONCE], from the game's own listen server over loopback and from nowhere else, salts h9_clientid with the address that server reports as, as a player joining from elsewhere has it, and answers the ID proof for that address; the userinfo key _h9idl tells the server it is there; see docs\H9_PRESENCE.txt section 8a), engine-h9-reliableburst.patch (a player's userinfo update goes into the server's shared reliable buffer only whole, and waits for a later frame when it does not fit: dozens of players renamed or moved at once, as a plugin does with 63 bots, left an update cut off at the end of that buffer, which every client read as an unreadable message and fell over; a dropped player's update spills into each client's own reliable stream when the shared one is full, and an overflow from any other writer drops that frame's shared messages and resends everyone's userinfo instead of sending them cut off), engine-h9-userinfo.patch (a player's userinfo holds 512 bytes, so the game's team key fits), engine-h9-serverinfo.patch (bots and the auth flag in a server's info reply, a GoldSrc server's bots apart from its players), engine-h9-joinscreen.patch (join screen), engine-h9-link.patch (this game's id kept DPAPI-protected in user_id.ini and read by the engine; h9_link and h9_unlink link it to a havoc9.org account, a link checked with its own site; see docs\CUSTOM_XASH_USERID.txt), engine-h9-deltacounter.patch (no delta-wrap reconnect), engine-h9-overflowlog.patch (limit messages also in logs\h9_overflow.log), engine-h9-framesize.patch (a frame up to 48 KB, not 16), engine-h9-vguitype.patch, engine-h9-serverauth.patch, engine-h9-webwarm.patch, engine-h9-intro.patch (ts_intro), and a new CIN_MENUBG video slot plus extended menu API v2 (the main menu's video background, cvar-gated).
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -7823,6 +7824,111 @@ Lines of the previous diff that this build replaced, kept here:
 +	Cvar_Set( "hostname", name );
 Diff sha256 84417748afeaa766b8ae35f617187fd8bb94d1cb3bb3d8bc20413df22cb4cea0, the diff below.
 
+Generated Wed 12/16/2026 11:45:35.78, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/common/net_h9p2p.c
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
++		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
++     "mechwarrior", "assault" or "ctf" (the siege progress in tsm_pres_siege says siege as
++     well, from a plugin older than tsm_pres_mode);
++  2. the map's name: an h9_<mode>_ map plays that mode, a name starting rp_ or tsrp_, or
+Diff sha256 a229a391f6f3f1a68c0e87221aa94489459573bc02eb22a90f332d736793c11c, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -12859,10 +12965,10 @@ index 00000000..8244e2da
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 00000000..406d6120
+index 00000000..f7786725
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,765 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -12889,6 +12995,23 @@ index 00000000..406d6120
 +updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
 +is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone, as
 +numbers part by part: a game whose build is newer than the published one (a developer's, before its build is out) is up to date.
++A game whose build is newer than the published one is ahead of it: _h9upd 4, which the menu shows as Ahead of Update, an
++experimental build, and nothing is fetched or compared.
++
++THE FILES. A build number says nothing of the files: one missing, one changed by hand, an update that did not finish. So
++after each read of release.json that finds this game the published build or an older one, the engine starts the game
++folder's updater (below) hidden, at low priority, with --check-json .h9xash-updater/check.json: it compares the folder
++with the published manifest, as an update would, changes nothing and writes the counts (new, changed, removed files, the
++bytes to fetch). The menu's every-few-seconds h9_update_check reads them once it has ended (killed after ten minutes),
++when they are of the build and "published" just read:
++  - an older game: still 1, and _h9upd_info says how big the patch is (14 files, 23.1 MB): only those files are fetched
++  - the published build, every file as published: 0 (also for a build published again whose files this game has already)
++  - the published build published again with other files: still 1, with the patch's size
++  - the published build, files missing or changed: 5, Repair Game, and _h9upd_info says which (2 missing, 1 changed); an
++    update that did not finish is 5 as well
++  - a game folder inside a source checkout (a developer's, "dev" in the file) that is not older: files that differ are
++    his own work, so 4, Ahead of Update, with how many in _h9upd_info; none differ: 0
++A folder without the updater, or a check that fails, leaves what the build alone said.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
 +is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
@@ -12896,7 +13019,9 @@ index 00000000..406d6120
 +works only for one.
 +
 +  _h9upd        "" not asked yet; 0 this game is the published build or a newer one; 1 havoc9.org publishes a newer build;
-+                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
++                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0);
++                4 this game is newer than the published build (ahead of it); 5 the published build, but files differ
++  _h9upd_info   for the menu's hint, from the updater's check: the patch's size, or what differs ("" none yet)
 +  _h9upd_build  the build havoc9.org publishes ("" until read)
 +  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
 +  _h9upd_msg    why the last h9_update could not start ("" none)
@@ -12929,7 +13054,10 @@ index 00000000..406d6120
 +#include <direct.h>
 +#else
 +#include <unistd.h>
++#include <fcntl.h>
++#include <signal.h>
 +#include <sys/types.h>
++#include <sys/wait.h>
 +#endif
 +
 +const char *H9_Release( void ); // common/h9_release.c: the release of this game folder
@@ -12941,6 +13069,8 @@ index 00000000..406d6120
 +#define H9UPD_EVERY     600.0                  // seconds between two checks that read a build
 +#define H9UPD_RETRY     60.0                   // and after one that did not
 +#define H9UPD_REOPEN    10.0                   // the menu opening again after a failure asks at once, at most this often
++#define H9UPD_CHECK_MAX 600.0                  // the updater's check of the files is ended after this long
++#define H9UPD_CHECKFILE ".h9xash-updater/check.json" // what it writes, in the game folder
 +
 +#if XASH_WIN32
 +#define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
@@ -12960,6 +13090,7 @@ index 00000000..406d6120
 +static CVAR_DEFINE( cl_h9upd_have, "_h9upd_have", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_info, "_h9upd_info", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the patch's size, or what files differ, for the menu's hint (set by the engine, cl_h9update.c)" );
 +
 +static struct
 +{
@@ -12967,6 +13098,18 @@ index 00000000..406d6120
 +	double last_at;  // and the last one went at
 +	qboolean busy;   // one is in flight
 +	int said;        // _h9upd_msgn
++
++	// the updater's check of the files: running, of which build and "published", and what the build alone said
++#if XASH_WIN32
++	HANDLE proc;
++#else
++	pid_t pid;
++#endif
++	double check_from;     // host.realtime it started at
++	char want_build[32];
++	char want_pub[32];
++	qboolean older;        // this game is an older build than the published one
++	qboolean republished;  // the same build, published again since the updater installed this folder
 +} upd;
 +
 +// a local test site: http://127.0.0.1:<port> or http://localhost:<port>, nothing more
@@ -13118,6 +13261,246 @@ index 00000000..406d6120
 +	Cvar_DirectFullSet( &cl_h9upd_msgn, va( "%d", ++upd.said ), 0 );
 +}
 +
++static qboolean H9Upd_Runnable( const char *path );
++
++// The updater of the game folder: the copy every update keeps current, else the ZIP's own. False when neither is there.
++static qboolean H9Upd_Updater( const char *dir, char *exe, size_t size )
++{
++	Q_snprintf( exe, size, "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
++	if( H9Upd_Runnable( exe ))
++		return true;
++	Q_snprintf( exe, size, "%s%c%s", dir, H9UPD_SEP, H9UPD_EXE );
++	return H9Upd_Runnable( exe );
++}
++
++static qboolean H9Upd_GameDir( char *dir, size_t size )
++{
++#if XASH_WIN32
++	if( !_getcwd( dir, (int)size ))
++		dir[0] = 0;
++#else
++	if( !getcwd( dir, size ))
++		dir[0] = 0;
++#endif
++	return dir[0] != 0;
++}
++
++static qboolean H9Upd_Checking( void )
++{
++#if XASH_WIN32
++	return upd.proc != NULL;
++#else
++	return upd.pid > 0;
++#endif
++}
++
++// the check ends now: the game quits for an update, or it ran too long
++static void H9Upd_StopFileCheck( void )
++{
++#if XASH_WIN32
++	if( upd.proc )
++	{
++		TerminateProcess( upd.proc, 1 );
++		CloseHandle( upd.proc );
++		upd.proc = NULL;
++	}
++#else
++	if( upd.pid > 0 )
++	{
++		kill( upd.pid, SIGTERM );
++		waitpid( upd.pid, NULL, 0 );
++		upd.pid = 0;
++	}
++#endif
++}
++
++// the updater, hidden and at low priority: --check-json, which changes nothing in the folder
++static void H9Upd_StartFileCheck( void )
++{
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
++
++	if( H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
++		return;
++	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_CHECKFILE );
++	remove( out );
++#if XASH_WIN32
++	{
++		char line[MAX_SYSPATH * 3 + 96];
++		STARTUPINFOA si;
++		PROCESS_INFORMATION pi;
++
++		for( char *c = out; *c; c++ )
++			if( *c == '/' )
++				*c = '\\';
++		Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --check-json \"%s\" --no-color", exe, dir, out );
++		memset( &si, 0, sizeof( si ));
++		si.cb = sizeof( si );
++		memset( &pi, 0, sizeof( pi ));
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++		{
++			Con_Reportf( "H9 UPDATE: the updater's check could not start (%lu)\n", GetLastError( ));
++			return;
++		}
++		CloseHandle( pi.hThread );
++		upd.proc = pi.hProcess;
++	}
++#else
++	{
++		const pid_t child = fork();
++		if( child < 0 )
++			return;
++		if( child == 0 )
++		{
++			const char *argv[] = { exe, "--dir", dir, "--check-json", out, "--no-color", NULL };
++			const int null = open( "/dev/null", O_RDWR );
++			if( null >= 0 )
++			{
++				dup2( null, 0 );
++				dup2( null, 1 );
++				dup2( null, 2 );
++			}
++			setsid();
++			if( nice( 10 ) < 0 ) { }
++			execv( exe, (char **)argv );
++			_exit( 127 );
++		}
++		upd.pid = child;
++	}
++#endif
++	upd.check_from = host.realtime;
++	Con_Reportf( "H9 UPDATE: checking the files against build %s\n", upd.want_build );
++}
++
++// a whole number of the check's answer, 0 when there is none
++static long H9Upd_Num( const byte *data, size_t size, const char *key )
++{
++	char v[32];
++	return H9Upd_Key( data, size, key, v, sizeof( v )) ? strtol( v, NULL, 10 ) : 0;
++}
++
++// The check has ended: what it found, when it is of the build just read
++static void H9Upd_ReadFileCheck( void )
++{
++	char build[32], published[32], info[96];
++	long fresh, changed, removed;
++	double mb;
++	byte *data;
++	long size;
++	FILE *f = fopen( H9UPD_CHECKFILE, "rb" );
++
++	if( !f )
++		return;
++	if( fseek( f, 0, SEEK_END ) || ( size = ftell( f )) <= 0 || size > H9UPD_MAX || fseek( f, 0, SEEK_SET ))
++	{
++		fclose( f );
++		return;
++	}
++	data = (byte *)malloc( size );
++	if( !data || fread( data, 1, size, f ) != (size_t)size )
++	{
++		free( data );
++		fclose( f );
++		return;
++	}
++	fclose( f );
++
++	if( H9Upd_Num( data, size, "ok" ) != 1 || !H9Upd_Key( data, size, "build", build, sizeof( build )) || Q_strcmp( build, upd.want_build ))
++	{
++		free( data );
++		return;
++	}
++	if( !H9Upd_Key( data, size, "published", published, sizeof( published )))
++		published[0] = 0;
++	if( Q_strcmp( published, upd.want_pub ))
++	{
++		free( data );
++		return;
++	}
++	fresh = H9Upd_Num( data, size, "new" );
++	changed = H9Upd_Num( data, size, "changed" );
++	removed = H9Upd_Num( data, size, "removed" );
++	mb = H9Upd_Num( data, size, "bytes" ) / 1048576.0;
++	if( H9Upd_Num( data, size, "unfinished" ) == 1 )
++	{
++		H9Upd_State( "5" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "the last update did not finish", 0 );
++	}
++	else if( H9Upd_Num( data, size, "dev" ) == 1 && !upd.older )
++	{
++		// a game folder in a source checkout (a developer's): files that differ from the published build are his work, ahead of it
++		if( fresh + changed + removed )
++		{
++			Q_snprintf( info, sizeof( info ), "%ld files differ from build %s", fresh + changed + removed, build );
++			H9Upd_State( "4" );
++			Cvar_DirectFullSet( &cl_h9upd_info, info, 0 );
++		}
++		else
++		{
++			H9Upd_State( "0" );
++			Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++		}
++	}
++	else if( upd.older || upd.republished )
++	{
++		// a patch: only these files come down
++		if( mb >= 1024.0 )
++			Q_snprintf( info, sizeof( info ), "%ld files, %.1f GB", fresh + changed + removed, mb / 1024.0 );
++		else Q_snprintf( info, sizeof( info ), "%ld files, %.1f MB", fresh + changed + removed, mb );
++		H9Upd_State( fresh + changed + removed ? "1" : "0" );
++		Cvar_DirectFullSet( &cl_h9upd_info, fresh + changed + removed ? info : "", 0 );
++	}
++	else if( fresh + changed + removed )
++	{
++		// the build it says it is, but not its files
++		if( fresh && changed )
++			Q_snprintf( info, sizeof( info ), "%ld missing, %ld changed", fresh, changed );
++		else if( fresh )
++			Q_snprintf( info, sizeof( info ), "%ld missing", fresh );
++		else if( changed )
++			Q_snprintf( info, sizeof( info ), "%ld changed", changed );
++		else Q_snprintf( info, sizeof( info ), "%ld left over", removed );
++		H9Upd_State( "5" );
++		Cvar_DirectFullSet( &cl_h9upd_info, info, 0 );
++	}
++	else
++	{
++		H9Upd_State( "0" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++	}
++	Con_Reportf( "H9 UPDATE: the files against build %s: %ld new, %ld changed, %ld removed, %.1f MB\n", build, fresh, changed, removed, mb );
++	free( data );
++}
++
++// the menu's look every few seconds: the check, when it has ended
++static void H9Upd_PollFileCheck( void )
++{
++	qboolean ended = false;
++
++	if( !H9Upd_Checking( ))
++		return;
++#if XASH_WIN32
++	if( WaitForSingleObject( upd.proc, 0 ) == WAIT_OBJECT_0 )
++	{
++		CloseHandle( upd.proc );
++		upd.proc = NULL;
++		ended = true;
++	}
++#else
++	if( waitpid( upd.pid, NULL, WNOHANG ) == upd.pid )
++	{
++		upd.pid = 0;
++		ended = true;
++	}
++#endif
++	if( ended )
++		H9Upd_ReadFileCheck();
++	else if( host.realtime > upd.check_from + H9UPD_CHECK_MAX )
++	{
++		H9Upd_StopFileCheck();
++		Con_Reportf( "H9 UPDATE: the updater's check took too long and was ended\n" );
++	}
++}
++
 +// HTTP_GetToMemoryEx's answer
 +static void H9Upd_Received( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
 +{
@@ -13159,15 +13542,24 @@ index 00000000..406d6120
 +	}
 +	else if( H9Upd_BuildCmp( have, build ) > 0 )
 +	{
-+		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
-+		H9Upd_State( "0" );
-+		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
++		// a newer build than the site's (a developer's game before its build is published): ahead of it, nothing to fetch
++		H9Upd_State( "4" );
++		Cvar_DirectFullSet( &cl_h9upd_info, "", 0 );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s: ahead of the update\n", build, have );
++		return;
 +	}
 +	else
 +	{
 +		H9Upd_State( "1" );
 +		Con_Printf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have );
 +	}
++
++	// what the build alone cannot say: the files, by the updater's check
++	upd.older = have[0] && Q_strcmp( have, build ) && H9Upd_BuildCmp( have, build ) < 0;
++	upd.republished = !upd.older && !Q_strcmp( cl_h9upd.string, "1" );
++	Q_strncpy( upd.want_build, build, sizeof( upd.want_build ));
++	Q_strncpy( upd.want_pub, published, sizeof( upd.want_pub ));
++	H9Upd_StartFileCheck();
 +}
 +
 +/*
@@ -13191,6 +13583,8 @@ index 00000000..406d6120
 +	// only a game linked to a havoc9.org account updates from the menu; nothing is asked for one that is not
 +	if( Q_strcmp( Cvar_VariableString( "_h9lnk" ), "1" ))
 +		return;
++
++	H9Upd_PollFileCheck();
 +
 +	if( !cl_h9_updatecheck.value )
 +	{
@@ -13284,6 +13678,7 @@ index 00000000..406d6120
 +		}
 +	}
 +
++	H9Upd_StopFileCheck(); // its check never stands in the update's way
 +	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
 +#if XASH_WIN32
 +	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s", dir, pid, what );
@@ -13333,6 +13728,7 @@ index 00000000..406d6120
 +	Cvar_RegisterVariable( &cl_h9upd_have );
 +	Cvar_RegisterVariable( &cl_h9upd_msg );
 +	Cvar_RegisterVariable( &cl_h9upd_msgn );
++	Cvar_RegisterVariable( &cl_h9upd_info );
 +	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
 +	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
 +	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
@@ -17274,10 +17670,10 @@ index 00000000..c019dcaa
 +#endif // CL_MOTD_H
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 00000000..718e5606
+index 00000000..0717173d
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,791 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -17353,6 +17749,7 @@ index 00000000..718e5606
 +	{ "mechwarrior", "Mech Warrior" },
 +	{ "assault",     "Assault" },
 +	{ "ctf",         "Capture the Flag" },
++	{ "legacy",      "Legacy Roleplay" }, // h9_rp_legacy 1: stock Apollo RP on any map (docs/LEGACY_ROLEPLAY.txt)
 +};
 +
 +static const struct { const char *prefix, *name; } h9p_maps[] =
@@ -17367,6 +17764,7 @@ index 00000000..718e5606
 +	{ "h9_tdm_",   "Team Deathmatch" },
 +	{ "h9_ctb_",   "Capture the Briefcase" },
 +	{ "h9_ctf_",   "Capture the Flag" },
++	{ "adv_",      "Adventure" },
 +};
 +
 +/*
@@ -17376,9 +17774,12 @@ index 00000000..718e5606
 +The name of the mode a server plays, in order:
 +
 +  1. what an H9 server says it runs, in tsm_pres_mode: "siege", "uplink", "survival",
-+     "mechwarrior", "assault" or "ctf" (the siege progress in tsm_pres_siege says siege as
-+     well, from a plugin older than tsm_pres_mode);
-+  2. the map's name: an h9_<mode>_ map plays that mode, a name starting rp_ or tsrp_, or
++     "mechwarrior", "assault", "ctf" or "legacy" (Legacy Roleplay, whatever the map's name)
++     (the siege progress in tsm_pres_siege says siege as well, from a plugin older than
++     tsm_pres_mode);
++  2. the map's name: an h9_<mode>_ map plays that mode, an adv_ map is an Adventure (the
++     city gate's maps, a team game that would else read Team Deathmatch in the browser),
++     a name starting rp_ or tsrp_, or
 +     holding _rp_ or _tsrp_ anywhere, is a roleplay map, and one starting ctb_ or ctf_, or
 +     holding _ctb_ or _ctf_ anywhere, is TS's own capture game (its flag is the briefcase,
 +     so the two play alike and the name only says which the card shows);
@@ -21636,10 +22037,10 @@ index 8d471f11..612b1801 100644
  void SCR_Shutdown( void );
  void Con_Print( const char *txt );
 diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
-index 4766a7cd..e4a54cff 100644
+index 4766a7cd..d95eab9d 100644
 --- a/engine/common/con_utils.c
 +++ b/engine/common/con_utils.c
-@@ -847,13 +847,170 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
+@@ -847,13 +847,171 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
  	return true;
  }
  
@@ -21673,6 +22074,7 @@ index 4766a7cd..e4a54cff 100644
 +	{ "tsrp_", "Roleplay" },
 +	{ "rp_", "Roleplay" },
 +	{ "rc_", "Rally" },
++	{ "adv_", "Adventure" },
 +};
 +
 +// a version word at the end of a map name: b<digits>, v<digit><letters or digits>, rc<digits>, final, beta, alpha, fix
@@ -21811,7 +22213,7 @@ index 4766a7cd..e4a54cff 100644
  
  	// setup mpfilter
  	Q_snprintf( mpfilter, sizeof( mpfilter ), "maps/%s", GI->mp_filter );
-@@ -869,9 +1026,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -869,9 +1027,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		return false;
  	}
  
@@ -21825,7 +22227,7 @@ index 4766a7cd..e4a54cff 100644
  
  	for( int i = 0; i < t->numfilenames; i++ )
  	{
-@@ -891,6 +1051,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -891,6 +1052,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		if( f )
  		{
  			qboolean    have_spawnpoints = false;
@@ -21833,7 +22235,7 @@ index 4766a7cd..e4a54cff 100644
  			dlump_t     entities;
  			byte        buf[MAX_SYSPATH] = { 0 };
  
-@@ -947,6 +1108,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -947,6 +1109,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  					{
  						// get the message contents
  						pfile = COM_ParseFile( pfile, message, sizeof( message ));
@@ -21841,7 +22243,7 @@ index 4766a7cd..e4a54cff 100644
  					}
  					else if( !Q_strcmp( token, "classname" ))
  					{
-@@ -969,6 +1131,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -969,6 +1132,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  
  			if( have_spawnpoints )
  			{
@@ -21855,7 +22257,7 @@ index 4766a7cd..e4a54cff 100644
  				// format: mapname "maptitle"\n
  				Q_snprintf( result, sizeof( result ), "%s \"%s\"\n", mapname, message );
  				Q_strncat( buffer, result, buffersize ); // add new string
-@@ -977,9 +1146,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -977,9 +1147,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  	}
  
  	if( t ) Mem_Free( t ); // free search result

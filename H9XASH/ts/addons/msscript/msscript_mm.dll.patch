@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2562560 bytes (the build of 2026-12-16, item 67)
-SHA256        : 9E22F579C4E3E4226A6A550D7FAD60050AB3ADEA537F1E6EDFE1E40B146C6457
+Size          : 2562560 bytes (the build of 2026-12-16 11:55, item 68)
+SHA256        : 5B956B2425AC7557D61DEAEBB46AFD21EBE337269FF9A0A48BCC92372EE29F1D
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -706,3 +706,12 @@ History
     is taken a third more or less (it was a fifth), its default 450: five to ten minutes. Not seen in a game.
 
     msscript_mm.dll MD5 : 3c3a7deac550687b206e3aa409d77a8a
+
+68. Weapon 46, the flashlight held in the hand (2026-12-16; docs\ADDING_A_WEAPON.txt; with mp.dll item 72 and client.dll item 155)
+
+    msscript knows TS's new weapon id 46, the ARP Flashlight, so a character who holds it is not read as holding a gun.
+    plugin\equip.cpp: TSW_FLASHLIGHT 46 and TSW_COUNT 47; its row in each weapon table: caliber 0 (no rounds), no gear item (NULL,
+    so it is never given or kept as gear) and its view model "h9/v_flashlight". plugin\ammo.cpp: AMMO_TSW_MAX 47, the flashlight
+    among the ids with no rounds. Nothing else changes. Not seen in a game.
+
+    msscript_mm.dll MD5 : fe5ba25b408e24b54de262a39858255f
