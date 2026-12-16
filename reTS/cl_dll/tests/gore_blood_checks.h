@@ -470,7 +470,7 @@ inline void Run()
 		CHECK(s.Wet(t0 + 1) > 0.9f && s.Wet(t0 + 90) < 0.1f);         // wet, then dry
 		V3 c0 = s.Colour(t0 + 1), c1 = s.Colour(t0 + 120);
 		CHECK(c1.x < c0.x);                                           // darker as it dries
-		CHECK(p.Total(t0 + 1 + STAIN_LIFE, 1) == 0.0f);               // faded out on the living
+		CHECK(p.Total(t0 + 1 + STAIN_LIFE, STAIN_LIFE) == 0.0f);      // faded out on the living
 		CHECK(!p.Bleed(4, Vec(0, 0, 0), BLOOD_NONE, 0.5f, 6, t0));      // nothing bleeds out of a bloodless body
 		// rain washes it off over a few minutes, water at once
 		BodyStains r = p, w = p;
@@ -503,6 +503,63 @@ inline void Run()
 		npc.Bleed(1, Vec(0, 0, 0), BLOOD_GREEN, 0.5f, 6, t0);
 		npc.body = true;
 		CHECK(npc.Total(t0 + 600, 1) > 0.0f);
+
+		// cl_h9_gore_stains: 150 s by default, fading only in its last fifth; 0 keeps it till it is washed off or he dies
+		StainRules rules;
+		CHECK(rules.seconds == 150.0f && STAIN_SECONDS == 150.0f && rules.cover == 35.0f && rules.body && rules.splash && rules.hands);
+		BodyStains lasting;
+		lasting.Bleed(3, Vec(0, 0, 0), BLOOD_RED, 0.7f, 5, t0);
+		const float life = StainLife(rules, 1.0f);
+		CHECK(lasting.Total(t0 + 0.75f * life, life) > 0.69f);      // all of it three quarters of the way
+		CHECK(lasting.Total(t0 + 120, life) > 0.3f);                 // still seen at two minutes
+		CHECK(lasting.Total(t0 + 151, life) == 0.0f);                // gone after its 150 s
+		StainRules five = rules;
+		five.seconds = 300;
+		CHECK(lasting.Total(t0 + 240, StainLife(five, 1.0f)) > 0.5f); // at 300 s, seen at four minutes
+		StainRules ever = rules;
+		ever.seconds = 0;
+		CHECK(StainLife(ever, 1.0f) == 0.0f && lasting.Total(t0 + 3600, StainLife(ever, 1.0f)) > 0.69f); // 0: for ever
+		CHECK(StainLife(rules, 0.5f) == 75.0f);                      // cl_h9_gore_dm on a deathmatch map
+		BodyStains rained = lasting, dunked = lasting, respawned = lasting;
+		for (int i = 0; i < 60 * 200; i++)
+			rained.Step(1.0f / 60, t0 + 1, StainLife(ever, 1.0f), 1.0f, false);
+		for (int i = 0; i < 60; i++)
+			dunked.Step(1.0f / 60, t0 + 1, StainLife(ever, 1.0f), 0.0f, true);
+		respawned.Clear();
+		CHECK(rained.Total(t0 + 1, 0) == 0.0f && dunked.Total(t0 + 1, 0) == 0.0f && respawned.Total(t0 + 1, 0) == 0.0f); // rain, water, respawn
+
+		// splash sized: one hit stays a patch round its point; many hits never cover more than the cap of a bone's part
+		BodyStains single;
+		single.Bleed(2, Vec(4, 0, 0), BLOOD_RED, 0.9f, 20.0f, t0, CoverShare(rules.cover));
+		int on1 = 0;
+		for (const Stain& u : single.s)
+			on1 += u.On();
+		CHECK(on1 == 1 && single.s[0].radius <= STAIN_MAX_R && single.Cover(2) < 0.2f);
+		BodyStains many;
+		for (int i = 0; i < 80; i++)
+		{
+			const float a = i * 2.39996f, r = 2.0f + (i % 7) * 2.0f;
+			many.Bleed(2, Vec(cosf(a) * r, sinf(a) * r, (i % 5) * 3.0f - 6.0f), BLOOD_RED, 0.8f, 6.0f, t0 + i * 0.5f, CoverShare(rules.cover));
+		}
+		CHECK(many.Cover(2) <= CoverShare(rules.cover) + 1e-3f && many.Cover(2) > 0.1f);
+		StainRules tight = rules;
+		tight.cover = 10;
+		BodyStains few;
+		for (int i = 0; i < 40; i++)
+			few.Bleed(2, Vec((float)(i % 6) * 9.0f, 0, 0), BLOOD_RED, 0.8f, 6.0f, t0, CoverShare(tight.cover));
+		CHECK(few.Cover(2) <= 0.10f + 1e-3f);
+
+		// each setting at 0 stops its part
+		StainRules off = rules;
+		off.body = false;
+		CHECK(!HitStains(off) && !SplashStains(off) && !HandStains(off));          // cl_h9_gore_bodyblood 0: none at all
+		off = rules;
+		off.splash = false;
+		CHECK(HitStains(off) && !SplashStains(off) && HandStains(off));            // cl_h9_gore_splash 0: none on bystanders
+		off = rules;
+		off.hands = false;
+		CHECK(HitStains(off) && SplashStains(off) && !HandStains(off));            // cl_h9_gore_hands 0: none on your hands
+		CHECK(CoverShare(0) == 0.05f && CoverShare(35) == 0.35f);                   // cl_h9_gore_stains_cover 0: the least, a twentieth
 	}
 }
 } // namespace bloodchecks

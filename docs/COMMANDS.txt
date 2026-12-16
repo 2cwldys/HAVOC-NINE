@@ -5838,6 +5838,30 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  hurt and moving fast, the worst leaving a thin
                                  smeared trail; a dragged or crawling body
                                  smears (1). 0 none. Saved. H9's client.dll
+ cl_h9_gore_bodyblood 0|1        blood on bodies at all (1): where they were
+                                 hit, splashed on bystanders, on boots and on
+                                 your own hands, in both renderers. 0 none, the
+                                 pools, sprays and prints stay. The new renderer
+                                 draws it with h9_nr_bloodmodels 1, the old one
+                                 as flat marks on the skin. Saved. H9's
+                                 client.dll
+ cl_h9_gore_stains <seconds>     how long blood stays on the living (150): it
+                                 dries darker and matte and fades only in its
+                                 last fifth; 0 until it is washed off or he
+                                 dies. Rain washes it off over a few minutes,
+                                 water at once, coming back to life cleans
+                                 him; a corpse keeps its own. cl_h9_gore_dm
+                                 shortens it on TS's own maps. Saved
+ cl_h9_gore_stains_cover <percent>
+                                 the most of one part of a body (a bone's) the
+                                 blood may cover (35): splash-sized patches a
+                                 few inches across, so after many hits most of
+                                 the model still shows. 5 the least. Saved
+ cl_h9_gore_splash 0|1           blood from others' wounds, gibs and lost limbs
+                                 on whoever stands near, as scattered drops on
+                                 the side facing it (1). Saved
+ cl_h9_gore_hands 0|1            blood on your own first-person hands (1).
+                                 Saved
  cl_h9_gore_testpool [blood] [size]
                                  a pool where you look, to try the pools: blood
                                  0 red, 1 green, 2 oil, 3 none, 4 yellow; size

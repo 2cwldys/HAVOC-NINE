@@ -303,9 +303,16 @@ of the blood without a game).
                 thin smeared trail; a dragged or crawling body smears (cl_h9_gore_trails).
  On bodies      blood shows where a body was hit, on anyone a gib or a spray splashed near by, on
                 boots that stepped in it and on your own first-person hands; wet at first, then dry
-                and darker, running down a little. Rain under the sky washes it off slowly, water at
-                once. A corpse keeps its own. The new renderer draws it wet, then dry (h9_nr_bloodmodels);
-                the old one as a flat picture on the skin where each hit or splash landed.
+                and darker, running down a little. Each is a splash, not a coat: a ragged patch a few
+                inches across round a wound, scattered drops on the side of a bystander that faced
+                the splash, and never more than cl_h9_gore_stains_cover percent (35) of one part of
+                the body, so the model shows through after many hits. It stays cl_h9_gore_stains
+                seconds on the living (150; 0 until washed off or death; shorter under cl_h9_gore_dm)
+                and fades only at the end. Rain under the sky washes it off over a few minutes,
+                water at once, and a player who comes back is clean. A corpse keeps its own. The new
+                renderer draws it wet, then dry (h9_nr_bloodmodels); the old one as a flat picture on
+                the skin where each hit or splash landed. Each player's own: cl_h9_gore_bodyblood
+                (all of it), cl_h9_gore_splash (on bystanders), cl_h9_gore_hands (your hands).
  Blood types    each body bleeds its own: red, an alien's green, a droid's or a machine's oil (dark
                 and glossy), yellow, or none. The adventure's monsters are told apart
                 by the client from their models, so they bleed and leave prints as players do.
