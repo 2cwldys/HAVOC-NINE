@@ -13,6 +13,17 @@ second, while the weapon stays raised and only sways a little. It is the thrower
 h9_anim says: the server's message H9QThrow starts it (cl_dll\h9_quickthrow.cpp, H9QuickThrow_ArmUp), nothing is sent back,
 and the others see his model's TS throw. Its switch is cl_h9_quickthrow_view, not cl_h9_wrist. No light, no sound of its own.
 
+The SHOVE uses both arms: when a player shoves someone with h9_shovemod (/shove, the use key, or Shove in the use key's menu on
+a player or an NPC), his hands push out at chest height, the palms forward, and come back, about a third of a second in all.
+A hand that holds something (a gun, a knife, the flashlight) does not let go: that arm pushes it forward with the other hand,
+and what it holds keeps pointing the same way. A model with one arm that can be found pushes with that one; a Mech, or a model
+with no hand, does nothing. In first person the left arm comes up pushing and the weapon is pushed forward with it; a view
+model with no left arm only has the weapon pushed. It is on every map. After the shove has worked, the plugin plays the event
+events/h9_shove.sc; the engine sends it to every game that can see the shover, his own too, and client.dll runs the push once
+(cl_dll\h9_ctxanim.cpp, H9CtxAnim_Shove). It is no state: someone who comes round the corner afterwards sees nothing. Its
+switch is cl_h9_shovepose. No light, and no sound but the shove's own (h9/shove/shove.wav, from the plugin). If the wrist is up
+when the shove comes, the arm jumps from it to the start of the shove.
+
 
 1. SWITCHES
 -----------
@@ -20,6 +31,8 @@ and the others see his model's TS throw. Its switch is cl_h9_quickthrow_view, no
   arp_h9_wrist      server (arp.cfg ships 1; 0 in the plugin, as stock Apollo RP). Read live. arp_h9 0 turns it off too.
   cl_h9_wrist       client, 1, saved: my own view model and my own sounds. The others see mine either way.
   cl_h9_gestures    client, 1, saved: the moves and sounds of the players I see (the MG42's reload and bipod as well).
+  cl_h9_shovepose   client, 1, saved: the shove's push, in my own view and on every player I see. With cl_h9_gestures 0
+                    the others' models keep their own pose for the shove too.
   h9_anim           server command, see 4. "h9_anim list" says who shows what and why not.
 
 The light's purple follows the player's theme colour (cl_h9_vgui_r, _g, _b), like the windows.
@@ -81,6 +94,8 @@ ignores both; its player still raises the wrist for the others when he has a men
   common\h9_ctxanim_kinds.h            the list of animations, the bits of h9an
   cl_dll\h9_ctxanim_table.h            THE TABLE: one row an animation, with its poses, times, light and sounds
   cl_dll\h9_ctxanim_pose.h             what a row does to the bones
+  cl_dll\h9_shovepose_calc.h           the shove's two arms, and the weapon pushed alone
+  events\h9_shove.sc, h9_shovemod.sma  the shove's event (an empty file both sides need) and the plugin that plays it
   cl_dll\h9_ctxanim.cpp                when the wrist is wanted, the progress, light, beam and sounds
   dlls\h9_ctxanim.cpp                  the server's rules and h9_anim
   ARP_H9Anim.sma, ApolloRP_H9Anim.inc  Apollo RP's menus, handcuffs and rope
@@ -108,10 +123,15 @@ Two things: a row and a trigger. Say it is a phone held to the ear.
        a plugin              server_cmd("h9_anim play %d %d %.1f", id, 2, 4.0): animation 2 for 4 seconds. Without the
                              seconds it stays until "h9_anim play <slot> 0".
        the client            let it ask in H9CA_ClientMayAsk, and want it in Mine() in h9_ctxanim.cpp.
+       an event              for something that happens once, as the shove: the plugin plays an event
+                             (precache_event, then EngFunc_PlaybackEvent), client.dll hooks it in hl\hl_events.cpp and
+                             starts the animation on that player. It works on every map; nothing waits for h9_anim.
      The blocks of section 2, the Mech among them, hold for every animation with no further work.
   4. Look at it without the game: build the target ctxanim_test, then
        ctxanim_test view <game>\models                 every view model: the arm found, no jump in the sweep
        ctxanim_test player <game>\models\player        every player model, and the file put back after the draw
+       shovepose_test player <game>\models\player     the shove's two arms on every player model: no stretched or broken arm
+       shovepose_test view <game>\models               the shove on every view model
      and "ctxanim_test pose ..." writes one posed model for a picture (tests\ctxanim_test.cpp says the format).
 
 The server command:
@@ -122,5 +142,5 @@ The server command:
   h9_anim list                       who shows what
 
 Good next ones: a phone at the ear; the radio at the shoulder while ARP's radio is spoken into; a hand held out when goods
-or money change hands; the palm on a terminal; both the searched player's hands up. The last needs the right arm as well,
-which h9_ctxanim_pose.h does not move.
+or money change hands; the palm on a terminal; both the searched player's hands up. The last needs the right arm as well:
+h9_shovepose_calc.h shows how to move both.

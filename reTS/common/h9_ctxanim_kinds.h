@@ -7,6 +7,8 @@ enum
 	H9CA_NONE = 0,
 	H9CA_WRIST, // the left wrist up like a watch, a glow on it: an Apollo RP window or menu is open
 	H9CA_THROW, // the left hand up with a grenade and tossing it: the key J's quick throw, in the thrower's own view only (cl_dll/h9_quickthrow.cpp)
+	H9CA_SHOVE, // both hands pushed out and back: a shove (h9_shovemod). Never a state: the plugin's event events/h9_shove.sc starts it on
+	            // every game that sees the shover (cl_dll/h9_ctxanim.cpp, H9CtxAnim_Shove), so no game library sends or plays it
 	H9CA_COUNT  // 15 at most: the number travels in a player's playerclass, 4 bits of delta.lst
 };
 

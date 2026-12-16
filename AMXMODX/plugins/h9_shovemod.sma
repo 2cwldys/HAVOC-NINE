@@ -10,6 +10,7 @@
 new cShove, cCooldown, cInUse
 new gLastShove[MAX_PLAYERS + 1]
 new g_ShoveSound[] = "h9/shove/shove.wav"
+new g_EvShove // events/h9_shove.sc: the shover's push of both hands, drawn by client.dll (cl_h9_shovepose)
 
 public plugin_natives()
 {
@@ -20,6 +21,7 @@ public plugin_natives()
 public plugin_precache()
 {
 	precache_sound(g_ShoveSound)
+	g_EvShove = precache_event(1, "events/h9_shove.sc")
 }
 
 public plugin_init()
@@ -92,6 +94,7 @@ do_shove(id, target)
 	set_pev(target, pev_velocity, velocity)
 
 	emit_sound(target, CHAN_BODY, g_ShoveSound, VOL_NORM, ATTN_NORM, 0, PITCH_NORM)
+	shove_pose(id)
 	client_print(id, print_chat, "[Shove Mod] You have just shoved %s!", tName)
 	client_print(target, print_chat, "[Shove Mod] You have just been shoved by %s!", pName)
 	gLastShove[id] = get_systime()
@@ -107,6 +110,16 @@ do_shove(id, target)
 		callfunc_push_int(id)
 		callfunc_end()
 	}
+}
+
+// Every game that sees the shover pushes both his hands out and back (client.dll's contextual animation H9CA_SHOVE, its switch
+// cl_h9_shovepose). The event carries nothing but who shoved; the engine sends it where he can be seen, and a game without the
+// animation ignores it
+shove_pose(id)
+{
+	new Float:zero[3]
+	if(g_EvShove)
+		engfunc(EngFunc_PlaybackEvent, 0, id, g_EvShove, 0.0, zero, zero, 0.0, 0.0, 0, 0, 0, 0)
 }
 
 // ---- ARP context menu (the use key on a player) : offer "Shove" ----
@@ -176,6 +189,7 @@ do_shove_npc(id, npc)
 	server_cmd("msscript_npc_push %d %.0f %.0f %.0f", npc, velocity[0], velocity[1], velocity[2])
 
 	emit_sound(npc, CHAN_BODY, g_ShoveSound, VOL_NORM, ATTN_NORM, 0, PITCH_NORM)
+	shove_pose(id)
 	client_print(id, print_chat, "[Shove Mod] You have just shoved %s!", tName)
 	gLastShove[id] = get_systime()
 }

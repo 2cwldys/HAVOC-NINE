@@ -15,6 +15,10 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 // StudioDrawModel, the view model just drawn: the glow, in the view model's depth.
 void H9CtxAnim_ViewGlow();
 
+// A player shoved (h9_shovemod): his push of both hands starts at the next frame, if he is in view (H9CA_SHOVE). From the
+// plugin's event events/h9_shove.sc, hooked in hl_events.cpp (EV_H9Shove); cl_h9_shovepose.
+void H9CtxAnim_Shove(int player);
+
 // StudioDrawPlayer, the bones just set up for player entindex; yaw is the model's, in degrees.
 void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], float yaw);
 // Around the draw of that model: the hand of one without finger bones, closed and put back.

@@ -5368,6 +5368,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  RP is open (1); 0: your own view stays as it
                                  is, the others still see it on you. H9's
                                  client.dll; saved (docs\CONTEXT_ANIMATIONS.txt)
+ cl_h9_shovepose 0|1             a shove (h9_shovemod) pushes the shover's
+                                 hands out and back, in your own view and on
+                                 every player you see (1); 0: no arm moves
+                                 for a shove. A hand that holds something
+                                 pushes it forward. H9's client.dll; saved
+                                 (docs\CONTEXT_ANIMATIONS.txt)
  cl_h9_show_reinforce 0|1        the line that counts down this side's next
                                  respawn wave (1); 0 hides it, whatever the
                                  server's tsm_show_reinforce says
@@ -7824,6 +7830,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 
  shove_cooldown <seconds>   (cvar, default 10)
      How long a player waits before he can shove again. What a bot does when it is shoved: tsrp_roambots_shove.
+
+ Everyone who can see the shover sees his hands push out and back (the event events/h9_shove.sc; each player's own
+ switch is cl_h9_shovepose).
 
  SMALLER SETTINGS
 

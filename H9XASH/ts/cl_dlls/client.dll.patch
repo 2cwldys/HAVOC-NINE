@@ -2482,3 +2482,22 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    weather_ground_test ALL PASSED; implantpose_test all passed. Not seen in a game yet.
 
     client.dll MD5 : c667204092c02facb476140f2ae8f2d1
+
+167. The shove: both hands push out and back (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   A shove with h9_shovemod (/shove, the use key, Shove in the use key's menu on a player or an NPC) showed no move of the shover.
+   Now his hands push out at chest height, the palms forward, and come back, about a third of a second, on every map: in his own
+   view and on his model for everyone who sees him. A hand that holds something (a gun, a knife, the flashlight) keeps it and pushes
+   it forward instead. After a shove that worked the plugin plays the event events/h9_shove.sc (an empty file, shipped); hl_events.cpp
+   hooks it (EV_H9Shove) and h9_ctxanim.cpp runs the new kind H9CA_SHOVE once (common\h9_ctxanim_kinds.h, its row in
+   h9_ctxanim_table.h). h9_shovepose_calc.h: both arms found by their shape, the right one the mirror of the left, or the hand that
+   holds something pushed forward keeping its way in the world; a view model with no left arm has only the weapon pushed. A Mech or a
+   model with no arm does nothing. New setting cl_h9_shovepose (1; 0: no arm moves for a shove). h9_ctxanim_pose.h, for the wrist too:
+   a bone that hangs on the forearm (a twist bone) now moves with it, and a finger bone stays as far from its parent as the model's
+   pose has it. tests: shovepose_test player, 292 models, 284 with arms, 0 failures (no stretched or broken arm, the palms forward and
+   out, the hands not crossed, the held hand not turned); shovepose_test view, 416 view models, 0 failures. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed; shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 8adbc1cd595febae306372fdda8e3646

@@ -40,6 +40,7 @@ void EV_TSReload(struct event_args_s* args);     // TS reload presentation: anim
 void EV_TSPump(struct event_args_s* args);       // TS pump rack: anim/shell/rack sound (ev_ts.cpp)
 void EV_TSGrenadeEv(struct event_args_s* args);  // TS grenade pin/throw for in-eye spectators (ev_ts.cpp)
 void EV_TSFireLinked(struct event_args_s* args); // TS akimbo both-barrels fire (ev_ts.cpp)
+void EV_H9Shove(struct event_args_s* args);      // H9: someone shoved (the plugin h9_shovemod): his push of both hands (h9_ctxanim.cpp)
 
 void Game_HookEvents()
 {
@@ -54,6 +55,7 @@ void Game_HookEvents()
 	gEngfuncs.pfnHookEvent("events/pump.sc", EV_TSPump); // TS: the pump rack half
 	gEngfuncs.pfnHookEvent("events/grenade.sc", EV_TSGrenadeEv); // TS: pin/throw for in-eye spectators
 	gEngfuncs.pfnHookEvent("events/firelinked.sc", EV_TSFireLinked); // TS: akimbo both-barrels
+	gEngfuncs.pfnHookEvent("events/h9_shove.sc", EV_H9Shove); // H9: h9_shovemod's shove, the shover's push (cl_h9_shovepose)
 	// The stock-HL weapon event hooks (glock/shotgun/mp5/python/gauss/crowbar/crossbow/rpg/egon/
 	// hornet/tripmine/snark) are DELETED — the original TS client hooks only its own 11 events
 	// (registration parity; the stock weapons aren't playable in TS). train.sc/vehicle.sc are

@@ -61,5 +61,25 @@ static const Kind kKinds[H9CA_COUNT] = {
 		{0, 0, 0}, 0.0f, 0.0f, false,
 		nullptr, nullptr, 0.0f, 0.0f, 1.0f,
 	},
+	{
+		// a shove (h9_shovemod): both hands pushed out at the chest, the palms to the front, and back, once (the event starts it, the
+		// hand goes down by itself when it is out). In first person the left hand comes up pushing and the weapon is pushed forward
+		// with it. The player pose is the left arm's; the right does its mirror with an empty hand, and pushes what it holds forward
+		// (h9_shovepose_calc.h). No light, no sound (the plugin's shove.wav)
+		"shove", 0.14f, 0.22f,
+		{
+			{17.0f, 5.5f, -8.5f}, {0.80f, -0.30f, 0.50f}, {-0.90f, 0.10f, 0.40f}, -45.0f, {8, 10, 6},
+			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
+			{4, 11, -26}, {6, 6, -22},
+			{2.5f, 0.5f, -0.5f}, 2, -3,
+		},
+		{
+			{0.90f, -0.12f, -0.30f}, {0.0f, 0.50f, -1.0f}, -70, {8, 10, 6}, 0,
+			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
+			0, 0,
+		},
+		{0, 0, 0}, 0.0f, 0.0f, false,
+		nullptr, nullptr, 0.0f, 0.0f, 1.0f,
+	},
 };
 } // namespace h9ca
