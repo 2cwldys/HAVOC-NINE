@@ -688,7 +688,11 @@ bool MSChests_UseClosedNow(CBasePlayer *pPlayer)
 }
 
 // The use key on a chest: the nearest scripted entity looked at, within reach and in sight, that answers it
-// (game_playerused) is used, as Classic's player uses a monster (CMSMonster::Used). False: nothing to use
+// (game_playerused) is used, as Classic's player uses a monster (CMSMonster::Used). So is an NPC that Apollo RP's menu takes
+// (guards.cpp, MSCtx_NpcTakes) though nothing of its own answers the key: a citizen on foot or a posted guard, whose menu has Heal
+// and Shove; never a field doctor, whose key is doctor.cpp's. False: nothing to use
+bool MSCtx_NpcTakes(CMSMonster *pMonster, CBaseEntity *pPlayer); // guards.cpp
+bool MSDoctor_Is(CBaseEntity *pEnt);							  // doctor.cpp
 bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes)
 {
 	edict_t *pEdict = pPlayer->edict();
@@ -711,7 +715,7 @@ bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes)
 		bool Answers = false;
 		for (int s = 0; pScripted && s < pScripted->m_Scripts.size() && !Answers; s++)
 			Answers = pScripted->m_Scripts[s]->EventByName("game_playerused") != NULL;
-		if (!Answers)
+		if (!Answers && (MSDoctor_Is(pMonster) || !MSCtx_NpcTakes(pMonster, pPlayer)))
 			continue;
 		TraceResult tr; // not through a wall
 		UTIL_TraceLine(Eyes, pMonster->Center(), ignore_monsters, pEdict, &tr);

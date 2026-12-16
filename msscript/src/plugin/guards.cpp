@@ -2100,7 +2100,10 @@ static void Cmd_SoldierUsed()
 // Apollo RP stands down the use key is as it was.
 static cvar_t s_CtxLive = {"arp_h9_ctx_live", "0", 0};
 static bool s_NpcReplay;
-bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer) // msmonsterserver.cpp, CMSMonster::Used
+// Whether the use key on this NPC goes to Apollo RP's menu (the rules above). chests.cpp's MSChests_Use, msscript's own way from the use key to an NPC,
+// asks it too: it uses an NPC whose script answers the key (game_playerused), and one this takes though it has nothing of its own on the key (a citizen
+// on foot, civilians.cpp; a posted guard), so that Apollo RP's menu comes up on it (Heal, Shove). A field doctor's key stays doctor.cpp's
+bool MSCtx_NpcTakes(CMSMonster *pMonster, CBaseEntity *pPlayer)
 {
 	const cvar_t *pOn = CVAR_GET_POINTER("arp_h9_ctx_npc");
 	if (s_NpcReplay || !pOn || pOn->value <= 0 || s_CtxLive.value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
@@ -2110,7 +2113,11 @@ bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer) // msmonsterserve
 	if (pMonster->pev->noise1 && !strcmp(STRING(pMonster->pev->noise1), "ms_arp"))
 		return false;
 	CMSMonster *pBody;
-	if (FreeByBody(pMonster->entindex(), pBody))
+	return !FreeByBody(pMonster->entindex(), pBody);
+}
+bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer) // msmonsterserver.cpp, CMSMonster::Used
+{
+	if (!MSCtx_NpcTakes(pMonster, pPlayer))
 		return false;
 	bool Talks = pMonster->m_Menu_Autoopen;
 	for (int i = 0; i < pMonster->m_Scripts.size() && !Talks; i++)

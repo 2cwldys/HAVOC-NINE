@@ -443,6 +443,9 @@ THE USE KEY ON AN NPC. With Apollo RP's arp_h9_ctx_npc 1 the use key of a player
 (docs\ARP_INVENTORY.txt, 10): src\plugin\guards.cpp tells it arp_h9_npc_used and does nothing else, and Apollo RP's Talk row, or its answer to a game without the
 menu, is msscript_npc_use, the use key as it was (the NPC's game_playerused, its menu). Its Heal is msscript_npc_heal (msscript's health and the engine's), and
 h9_shovemod's Shove msscript_npc_push. A free faction soldier's script and a salesman's body (ARP_Core) go their own ways into the same menu.
+The use key finds its NPC in src\plugin\chests.cpp (MSChests_Use: the nearest one looked at, in reach and in sight). It takes an NPC whose script answers the
+key (game_playerused), and also one with nothing of its own on the key that Apollo RP's menu takes: a citizen on foot (civilians.cpp) or a posted guard,
+whose menu then has Heal and Shove and no Talk. A field doctor is left to doctor.cpp: the use key on him opens the implant install mode, not the menu.
 It works alike on a roleplay map and on an adventure map (adv_...), where ARP_H9Ctx, ARP_H9Beam, ARP_Inventory and ARP_NPCs keep running. msscript hands the key
 over only while arp_h9_ctx_live is 1 (msscript's cvar: 0 as every map loads, ARP_H9Ctx sets 1 as it starts and 0 when it is paused), so on a map where
 Apollo RP stands down, every ARP plugin paused, an NPC's use key is as it was.
