@@ -16,8 +16,12 @@
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
 //   H9Beam_Moved(id,x,y,z)     by callfunc: he has just been moved here from x y z on the same map (a transporter, ARP_H9Transporter): the light closes over
 //                              the place he left, with its sound, and he arrives where he is now as he would coming into the world
-//   H9Beam_Spot(x,y,z)         by callfunc: a soft shimmer over a place, SPOT_TIME seconds, with no sound and nobody's view tinted: where a body's things lie (ARP_Inventory,
-//                              arp_h9_deathloot_glow). Up to SPOTS at once; the oldest gives way
+//   H9Beam_Spot(x,y,z)         by callfunc: a soft shimmer over a place, SPOT_TIME seconds, with no sound and nobody's view tinted. Up to SPOTS at once; the oldest gives way
+//   H9Beam_Mark(key,x,y,z)     by callfunc: the transporter's light stays over a place, its sprite turning and a soft glow under it, until H9Beam_Unmark(key) or
+//                              until the entity key is gone: where a body's things lie until they are taken (ARP_Inventory, arp_h9_deathloot_glow; msscript's
+//                              bodies of monsters, chests.cpp). Asked again for the same key it moves there. Up to MARKS at once; the oldest gives way
+//   H9Beam_Unmark(key)         by callfunc: that mark goes out
+//   arp_h9_beam_mark <entity> <x y z|0>   the same from the server console, for msscript: 0 takes the mark away
 //   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
 //   arp_h9_beam_npc <entity>   msscript: one of its NPCs comes into the world (arp_h9_beamfx_npc 1): the light closes over the place with its sound and a
 //                              shimmer stays on it and goes out, as on a player who arrives. Up to NPC_ARRIVALS at once; the oldest gives way
@@ -35,6 +39,8 @@
 #define NPC_ARRIVALS 16          // NPC arrivals in the light at once (arp_h9_beam_npc)
 #define SPOTS 16                 // places in a soft shimmer at once (H9Beam_Spot)
 #define SPOT_TIME 2.2            // seconds one of them comes and goes
+#define MARKS 64                 // places marked at once until they are looted (H9Beam_Mark): 32 bodies of msscript's and the dead players' things
+#define MARK_SHINE 2.0           // seconds between the renewals of a mark's glow
 
 new const g_Sprite[] = "sprites/h9_beam.spr"
 enum
@@ -77,6 +83,10 @@ new g_NpcCome[NPC_ARRIVALS]
 new Float:g_NpcAt[NPC_ARRIVALS]
 new g_SpotEnt[SPOTS]                         // a shimmer over a place, and since when
 new Float:g_SpotAt[SPOTS]
+new g_MarkKey[MARKS]                         // a mark until its things are taken: the entity it is for (0: free), its light, since when, its next glow
+new g_MarkEnt[MARKS]
+new Float:g_MarkAt[MARKS]
+new Float:g_MarkShine[MARKS]
 
 public plugin_precache()
 {
@@ -108,6 +118,7 @@ public plugin_init()
 	p_Npc = register_cvar("arp_h9_beamfx_npc","0")
 	register_srvcmd("arp_h9_beam","CmdBeam")
 	register_srvcmd("arp_h9_beam_npc","CmdBeamNpc")
+	register_srvcmd("arp_h9_beam_mark","CmdBeamMark")
 	g_MsgFade = get_user_msgid("ScreenFade")
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
@@ -300,6 +311,102 @@ public H9Beam_Spot(Float:x,Float:y,Float:z)
 	return 1
 }
 
+// the transporter's light over a place until what lies there is taken: the light stays, turning, and glows
+public H9Beam_Mark(key,Float:x,Float:y,Float:z)
+{
+	if(!works() || key <= 0 || !pev_valid(key))
+		return 0
+
+	// its own, else a free one, else the oldest gives way
+	new slot = -1,Float:at[3],Float:now = get_gametime()
+	for(new i;i < MARKS && slot < 0;i++)
+		if(g_MarkKey[i] == key)
+			slot = i
+	for(new i;i < MARKS && slot < 0;i++)
+		if(!g_MarkKey[i])
+			slot = i
+	if(slot < 0)
+	{
+		slot = 0
+		for(new i = 1;i < MARKS;i++)
+			if(g_MarkAt[i] < g_MarkAt[slot])
+				slot = i
+		mark_end(slot)
+	}
+
+	at[0] = x
+	at[1] = y
+	at[2] = z
+	if(g_MarkKey[slot] == key && pev_valid(g_MarkEnt[slot]))
+	{
+		engfunc(EngFunc_SetOrigin,g_MarkEnt[slot],at)
+		return 1
+	}
+	g_MarkEnt[slot] = light_make(at)
+	if(!g_MarkEnt[slot])
+		return 0
+	g_MarkKey[slot] = key
+	g_MarkAt[slot] = now
+	g_MarkShine[slot] = 0.0
+	runs()
+
+	return 1
+}
+
+public H9Beam_Unmark(key)
+{
+	for(new i;i < MARKS;i++)
+		if(g_MarkKey[i] && g_MarkKey[i] == key)
+			mark_end(i)
+	return 1
+}
+
+// msscript: arp_h9_beam_mark <entity> <x y z>, or <entity> 0 to take it away
+public CmdBeamMark()
+{
+	new arg[16],Float:at[3]
+	read_argv(1,arg,charsmax(arg))
+	new key = str_to_num(arg)
+	if(read_argc() < 5)
+	{
+		H9Beam_Unmark(key)
+		return PLUGIN_HANDLED
+	}
+	for(new i;i < 3;i++)
+	{
+		read_argv(i + 2,arg,charsmax(arg))
+		at[i] = str_to_float(arg)
+	}
+	H9Beam_Mark(key,at[0],at[1],at[2])
+
+	return PLUGIN_HANDLED
+}
+
+mark_end(i)
+{
+	if(g_MarkEnt[i] && pev_valid(g_MarkEnt[i]))
+		engfunc(EngFunc_RemoveEntity,g_MarkEnt[i])
+	g_MarkEnt[i] = g_MarkKey[i] = 0
+}
+
+// it comes up in a second, then breathes; the glow under it is renewed every MARK_SHINE seconds
+mark_tick(i,Float:now)
+{
+	if(!pev_valid(g_MarkKey[i]) || !pev_valid(g_MarkEnt[i]) || !works())
+	{
+		mark_end(i)
+		return
+	}
+	new Float:at[3],Float:up = floatmin((now - g_MarkAt[i]) / 1.0,1.0)
+	pev(g_MarkEnt[i],pev_origin,at)
+	light_set(g_MarkEnt[i],at,up * (150.0 + 50.0 * floatsin(now * 120.0,degrees)),0.3,now)
+	if(now >= g_MarkShine[i])
+	{
+		g_MarkShine[i] = now + MARK_SHINE
+		shine(at,12,floatround(MARK_SHINE * 10.0) + 2)
+	}
+}
+
 spot_tick(i,Float:now)
 {
 	new Float:part = (now - g_SpotAt[i]) / SPOT_TIME,Float:at[3]
@@ -487,6 +594,12 @@ public Tick()
 		{
 			any = true
 			spot_tick(i,now)
+		}
+	for(new i;i < MARKS;i++)
+		if(g_MarkKey[i])
+		{
+			any = true
+			mark_tick(i,now)
 		}
 	if(!any)
 	{

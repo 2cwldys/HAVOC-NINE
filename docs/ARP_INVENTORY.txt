@@ -122,7 +122,7 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
   arp_h9_search_range  150  (the search, section 9: how near the searcher must stay once the window is open; a limit, not a switch)
   arp_h9_deathloot     1    what a dead player carried lies in his body (section 11); 0: he keeps his items, as stock ARP
   arp_h9_deathloot_time 150 the seconds a body can be searched (10 to 3600)
-  arp_h9_deathloot_glow 0/8 the seconds between two shimmers of light over what lies in a body (section 11); 0: none (the plugin's own default is 0, arp.cfg ships 8)
+  arp_h9_deathloot_glow 0/1 the transporter's light over what lies in a body until it is looted empty or goes (section 11); 0: none (the plugin's own default is 0, arp.cfg ships 1)
   arp_h9_ctxmenu       0/1  the context menu of the use key on a player (section 10; the plugin's own default is 0, arp.cfg ships 1), with arp_h9_ctx_range, arp_h9_ctx_cuff,
                             arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and arp_h9_ctx_give_amounts
   arp_h9_guns_held     0/1  Apollo RP's guns stay in their cells while they are in the hands, marked wielded (section 14; ARP_H9Guns, needs arp_h9_guns 1; the plugin's
@@ -541,6 +541,20 @@ IT CLOSES (the player is sent CLOSE with the reason, looked at every half second
 beyond arp_h9_ctx_range (150; 0 is no limit but each action's own reach); 3 a choice was carried out; 4 the player died or was cuffed. The player closes it himself with the client command
 h9ctx close <serial> (ESC, a right click, a click outside the menu). A page of the menu that has been up for 90 seconds is closed by the client, which tells the server.
 
+THE MENU OF MSSCRIPT'S NPCS (arp_h9_ctx_npc). The same menu, for the same players (the gate above, and arp_h9_ctxmenu 1), at a tap of the use key on a living NPC of msscript's that is no foe of
+players (an info_target with FL_MONSTER, drawn, its name in noise2 and no "ms_hostile" in noise3). Its heading is the NPC's name, the line under it its health. Three ways bring it up: msscript hands
+over the use key on its NPCs (arp_h9_npc_used <npc> <player> <talks>; its guards.cpp), ARP_Core asks for a salesman's body before it opens his shop (H9Ctx_NpcPress), and ARP_H9Guards for a free
+faction soldier (H9Ctx_NpcPress). A press the menu cannot take (a game below 10, arp_h9_ctx_npc 0, a cuffed player) is the use key as it was: msscript_npc_use, the shop, the soldier's own menu.
+THE ENTRIES OF AN NPC, in this order:
+  Talk, or Shop             Talk when the NPC has something of its own on the use key (its script's game_playerused, its menu): the use key as it was (msscript_npc_use). Shop for a salesman: his shop,
+                            through ARP_Core's NPC use (H9_SalesmanUse).
+  Heal                      with arp_h9_heal 1. As on a player (a medic heals arp_h9_heal_medic percent for nothing, anybody else uses a First Aid Kit, which helps 15 percent and not one below half),
+                            but the NPC is not asked: msscript heals it up to its most (msscript_npc_heal). Reasons: "Not wounded", "You have no First Aid Kit", "Badly wounded: needs a medic",
+                            "Not in sight", "Too far".
+  entries of other plugins  those that take the forward ARP_H9CtxBuildNpc(id, npc) (include\ApolloRP_H9Ctx.inc): Shove (h9_shovemod: msscript pushes it, msscript_npc_push, with the shove's
+                            cooldown) and, on a free faction soldier of one's own side, its orders: Follow me or Stop following me, Stay here or Walk about, Engage the enemy or Hold fire (ARP_H9Guards).
+It closes (reason 1) when the NPC dies, goes or turns hostile, and (reason 2) beyond arp_h9_ctx_range.
+
 THE MENU OF A PROPERTY'S DOOR (arp_h9_ctx_doors). The same menu, for the same players (the gate above, and arp_h9_ctxmenu 1), on the door of an ARP property (a func_door or func_door_rotating that ARP's
 doors table binds to a property). The client is the same: it draws what the server sends and does not know what the menu is about, so no client change was needed. Its heading is the property's name, the
 line under it "Owner: <name>", "Owner: you" or "No owner". ARP_H9Ctx reads the use key on a door in its own client_PreThink, beside ARP_Core's, and looks DOOR_DECIDE (0.1 second) later at what ARP_Core
@@ -620,9 +634,9 @@ THE BODY is TS's own (classname deadcorpse). It lasts ten seconds in TS; the plu
 drawn as the player it was of; H9's client keeps the model and the colours he had when the body was first seen, so it does not change its clothes with him. Until TS has left the body, during the
 death camera, the container lies where the player does. A player who leaves the game before that, or who has no body, leaves a pack.
 
-WHERE IT IS. The container lies where the server's body does. The ragdoll is each game's own and can slide or fall a long way from there, so with arp_h9_deathloot_glow above 0 a soft shimmer of the
-transporter's purple light (ARP_H9Beam, H9Beam_Spot) shows the place: about two seconds of it as soon as the body has been left, then again every that many seconds while something is in it. It has no
-sound and needs arp_h9_beamfx 1. A pack has it too.
+WHERE IT IS. The container lies where the server's body does. The ragdoll is each game's own and can slide or fall a long way from there, so with arp_h9_deathloot_glow above 0 the
+transporter's purple light (ARP_H9Beam, H9Beam_Mark) stays over the place, its sprite turning and a soft glow under it, from the moment the body has been left until it is looted empty or goes. It
+has no sound and needs arp_h9_beamfx 1. A pack has it too, and so do msscript's monster bodies that hold something (msscript chests.cpp).
 
 TAKING. The search window (9) shows the body's cells, with "Body of <name>" for the name, and the commands are the same (h9inv s take, s all, s money, s close). Several people can have the same body open.
 A count larger than the cell's takes what is there. The window closes when the body is gone (CLOSE 7), when he goes farther than arp_h9_search_range, dies or is handcuffed. A game that does not

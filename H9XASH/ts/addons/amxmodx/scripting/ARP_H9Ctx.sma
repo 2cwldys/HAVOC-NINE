@@ -38,6 +38,12 @@
 // door that ARP_Core kept shut to him ("This door is locked."), and on any other when he stands and holds the use key for half a second (DOOR_HOLD). Every action is the stock one, run with
 // his aim on the door: /lock and /sell of ARP_Commands, /buy of ARP_Core, the item's own use for a lockpick, and ARP_PropertyTax's functions for the tax and the seizure. The entries of
 // other plugins (ARP_H9CtxBuild) are a player's menu's only. The knock is sound\h9\ctx\knock.wav, made by tools\make-knock-sound.py.
+//
+// msscript's NPCs have a menu too (arp_h9_ctx_npc 1), for the same players: a tap of the use key on a living NPC that is no foe of players. msscript hands the press over
+// (arp_h9_npc_used <npc> <player> <talks>: its guards.cpp), and so do ARP_Core for a salesman's body (H9Ctx_NpcPress with his shop) and ARP_H9Guards for a free faction
+// soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Talk (the NPC's own use key, msscript_npc_use; only when it has one) or Shop
+// (a salesman's: ARP_Core's H9_SalesmanUse), Heal (as on a player, but nobody is asked: msscript_npc_heal), then the entries of the plugins that take ARP_H9CtxBuildNpc
+// (the Shove of h9_shovemod, a soldier's orders). A press the menu cannot take (a game that does not draw it, arp_h9_ctx_npc 0) is the use key as it was.
 
 #pragma dynamic 8192
 
@@ -112,6 +118,11 @@
 #define KNOCK_EVERY      2.0     // seconds between two knocks of one player
 #define PRICE_ASK        60.0    // seconds the question of a price stands
 
+// an NPC of msscript's: what its Talk row does
+#define NPCT_NONE        0
+#define NPCT_MS          1       // msscript's own use key on it (msscript_npc_use)
+#define NPCT_SHOP        2       // a salesman's shop (ARP_Core's H9_SalesmanUse)
+
 new p_On
 new p_Range
 new p_Cuff
@@ -122,6 +133,7 @@ new p_HealMedic
 new p_FineAmounts
 new p_GiveAmounts
 new p_Doors
+new p_Npc
 
 new g_MsgCtx
 
@@ -168,6 +180,10 @@ new g_HealSound[] = "items/smallmedkit1.wav"
 // the aim that ctx_pin gave back at ctx_unpin
 new Float:g_AimSave[3]
 new g_Pinned
+
+// the menu of an NPC of msscript's: what its Talk does, and a salesman's NPC of Apollo RP's (his shop)
+new g_NpcTalk[MAX_PLAYERS + 1]
+new g_NpcShop[MAX_PLAYERS + 1]
 
 // the menu of a door: its property (as the property natives take it, from 1; 0 for a player's menu) and the point of the door his aim met when it came up
 new g_Prop[MAX_PLAYERS + 1]
@@ -236,6 +252,9 @@ public ARP_Init()
 	// the menu of a property's door (0: the use key on a door does what it did)
 	p_Doors = register_cvar("arp_h9_ctx_doors","0")
 
+	// the menu of msscript's NPCs (0: the use key on them does what it did; msscript reads it)
+	p_Npc = register_cvar("arp_h9_ctx_npc","0")
+
 	// ARP_Core let a player through a door: the press is his to open it, and the menu waits for a held key
 	ARP_RegisterEvent("Property_Use","EventPropertyUse")
 }
@@ -246,6 +265,7 @@ public plugin_init()
 
 	register_clcmd("h9ctx","CmdH9Ctx")
 	register_clcmd("arp_h9_sale_price","CmdSalePrice")
+	register_srvcmd("arp_h9_npc_used","CmdNpcUsed")
 	register_menucmd(register_menuid(g_HealMenu),MENU_KEY_1|MENU_KEY_2,"HealAnswer")
 
 	register_concmd("arp_h9_ctx_dump","CmdDump",_,"<user> [<target>|door] - lists the menu a player has up, or the one he would be shown on the target or the property's door he looks at")
@@ -514,9 +534,12 @@ stock door_prop(ent)
 	return ARP_PropertyMatch(targetname,ent,"")
 }
 
-// whether the menu is about a door (and not a player)
+// whether the menu is about a door, and about an NPC of msscript's (neither is a player)
 stock bool:door_menu(target)
-	return target > MAX_PLAYERS
+	return target > MAX_PLAYERS && door_is(target)
+
+stock bool:npc_menu(target)
+	return target > MAX_PLAYERS && !door_is(target)
 
 // the point of the door the player's aim meets, from his eye (the end of the trace get_user_aiming makes)
 stock door_aim_point(id,Float:at[3])
@@ -836,6 +859,10 @@ stock Float:heal_full(id)
 	new Float:full
 	pev(id,pev_max_health,full)
 
+	// an NPC's own most, as msscript set it; a player's is 100 at least
+	if(id > MAX_PLAYERS)
+		return full < 1.0 ? 100.0 : full
+
 	return full < 100.0 ? 100.0 : full
 }
 
@@ -1119,7 +1146,7 @@ stock ctx_e_show(id,target)
 // the entries other plugins add: ARP_H9CtxBuild is called in each, and they call ARP_H9CtxAdd
 stock ctx_e_extra(id,target)
 {
-	new fwd = CreateMultiForward("ARP_H9CtxBuild",ET_IGNORE,FP_CELL,FP_CELL)
+	new fwd = CreateMultiForward(npc_menu(target) ? "ARP_H9CtxBuildNpc" : "ARP_H9CtxBuild",ET_IGNORE,FP_CELL,FP_CELL)
 	if(fwd < 0)
 		return
 
@@ -1391,6 +1418,13 @@ stock ctx_build(id,target,page)
 		return
 	}
 
+	if(npc_menu(target))
+	{
+		npc_build(id,target)
+
+		return
+	}
+
 	switch(page)
 	{
 		case CTXP_FINE, CTXP_GIVE:
@@ -1544,6 +1578,8 @@ stock ctx_reset(id)
 	g_Serial[id] = 0
 	g_Target[id] = 0
 	g_Prop[id] = 0
+	g_NpcTalk[id] = 0
+	g_NpcShop[id] = 0
 	g_Page[id] = 0
 	g_Rows[id] = 0
 	g_Sig[id] = 0
@@ -1601,6 +1637,21 @@ stock ctx_gone(id,target)
 	// arp_h9_ctx_range 0: no limit but each action's own reach
 	new Float:range = get_pcvar_float(p_Range)
 
+	// an NPC: the switch of the NPCs, the NPC alive and still no foe, and near enough
+	if(npc_menu(target))
+	{
+		if(!get_pcvar_num(p_Npc))
+			return CTXC_SERVER
+
+		if(!npc_ok(target))
+			return CTXC_TARGET
+
+		if(range > 0.0 && ctx_dist(id,target) > range)
+			return CTXC_FAR
+
+		return -1
+	}
+
 	// a door: the switch of the doors, the door still the property's, and his eye near the point of it his aim met
 	if(door_menu(target))
 	{
@@ -1655,6 +1706,219 @@ public H9Ctx_Press(id,target)
 	ctx_send(id,false)
 
 	return 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- an NPC of msscript's
+
+// whether an entity is one of msscript's living NPCs that is no foe of players: an info_target with FL_MONSTER that is drawn, with its name in noise2 and no "ms_hostile"
+// in noise3 (msscript's botfoes.cpp; ARP_Core's H9_IsMsMonster reads them so)
+stock bool:npc_ok(ent)
+{
+	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+		return false
+
+	new text[16],Float:health
+	pev(ent,pev_classname,text,15)
+	pev(ent,pev_health,health)
+	if(!equal(text,"info_target") || !(pev(ent,pev_flags) & FL_MONSTER) || (pev(ent,pev_effects) & EF_NODRAW) || pev(ent,pev_deadflag) != DEAD_NO || health <= 0.0)
+		return false
+
+	pev(ent,pev_noise2,text,15)
+	if(!text[0])
+		return false
+
+	pev(ent,pev_noise3,text,15)
+
+	return !equal(text,"ms_hostile")
+}
+
+stock npc_name(npc,name[],len)
+{
+	pev(npc,pev_noise2,name,len)
+	if(!name[0])
+		copy(name,len,"Someone")
+}
+
+// The menu of an NPC comes up for him. talk: what its Talk row does (NPCT_); shop: a salesman's NPC of Apollo RP's. Returns 1 when it is up, and 0 when the press is left to
+// what it did before.
+stock npc_open(id,npc,talk,shop)
+{
+	ctx_sweep_pin()
+
+	if(!get_pcvar_num(p_On) || !get_pcvar_num(p_Npc) || !ctx_wanted(id) || ctx_cuffed(id) || !npc_ok(npc))
+		return 0
+
+	// a menu that is up gives way to the new one
+	if(g_Serial[id])
+		ctx_close(id,CTXC_DONE)
+
+	g_NpcTalk[id] = talk
+	g_NpcShop[id] = shop
+	ctx_build(id,npc,CTXP_MAIN)
+	if(!g_BN)
+	{
+		g_NpcTalk[id] = 0
+		g_NpcShop[id] = 0
+
+		return 0
+	}
+
+	g_Up++
+	g_Serial[id] = ctx_next_serial(id)
+	g_Target[id] = npc
+	g_Prop[id] = 0
+	g_Page[id] = CTXP_MAIN
+	ctx_send(id,false)
+
+	return 1
+}
+
+// ARP_Core (a salesman's body: talk 1, shop his NPC) and ARP_H9Guards (a free faction soldier: talk 0) ask, by callfunc: the use key was pressed on this NPC.
+// 1: the menu is up; 0: the press is theirs, as before
+public H9Ctx_NpcPress(id,npc,talk,shop)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	return npc_open(id,npc,talk && shop > MAX_PLAYERS ? NPCT_SHOP : (talk ? NPCT_MS : NPCT_NONE),shop)
+}
+
+// msscript: arp_h9_npc_used <npc> <player> <talks>. A press the menu cannot take goes back at once: the use key as it was (msscript_npc_use)
+public CmdNpcUsed()
+{
+	new arg[12]
+	read_argv(1,arg,11)
+	new npc = str_to_num(arg)
+	read_argv(2,arg,11)
+	new id = str_to_num(arg)
+	read_argv(3,arg,11)
+	new talks = str_to_num(arg)
+
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return PLUGIN_HANDLED
+
+	if(!npc_open(id,npc,talks ? NPCT_MS : NPCT_NONE,0))
+		server_cmd("msscript_npc_use %d %d",npc,id)
+
+	return PLUGIN_HANDLED
+}
+
+// its rows: Talk or Shop, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
+stock npc_build(id,npc)
+{
+	new name[CTX_NAME_LEN],text[40],Float:health,Float:full = heal_full(npc)
+	npc_name(npc,name,CTX_NAME_LEN - 1)
+	ctx_clean(name,g_BTitle,CTX_NAME_LEN)
+
+	pev(npc,pev_health,health)
+	formatex(text,39,"Health: %d / %d",floatround(health,floatround_ceil),floatround(floatmax(full,health),floatround_ceil))
+	ctx_clean(text,g_BSub,CTX_NAME_LEN)
+
+	if(g_NpcTalk[id] == NPCT_SHOP)
+		ctx_add("talk","Shop","")
+	else if(g_NpcTalk[id] == NPCT_MS)
+		ctx_add("talk","Talk","")
+
+	if(get_pcvar_num(p_Heal))
+	{
+		new why[CTX_NOTE_LEN]
+		heal_why(id,npc,why,CTX_NOTE_LEN - 1)
+		ctx_add("heal","Heal",why,0,ARP_IsMed(id) ? "medic" : "uses a First Aid Kit")
+	}
+
+	ctx_e_extra(id,npc)
+}
+
+stock npc_run(id,npc,r)
+{
+	new key[CTX_KEY_LEN]
+	copy(key,CTX_KEY_LEN - 1,g_BKey[r])
+
+	// the entries of other plugins, with his aim on the NPC
+	if(g_BPlugin[r])
+	{
+		new fwd = CreateOneForward(g_BPlugin[r],g_BHandler[r],FP_CELL,FP_CELL)
+		if(fwd < 0)
+		{
+			ctx_note(id,1,"That is not available now.")
+
+			return 0
+		}
+
+		new ret
+		ctx_pin(id,npc)
+		ExecuteForward(fwd,ret,id,npc)
+		ctx_unpin(id)
+		DestroyForward(fwd)
+
+		return 1
+	}
+
+	if(equal(key,"talk"))
+	{
+		if(g_NpcTalk[id] == NPCT_SHOP)
+		{
+			if(!pev_valid(g_NpcShop[id]) || callfunc_begin("H9_SalesmanUse","ARP_Core.amxx") != 1)
+			{
+				ctx_note(id,1,"That is not available now.")
+
+				return 0
+			}
+
+			callfunc_push_int(id)
+			callfunc_push_int(g_NpcShop[id])
+			callfunc_end()
+
+			return 1
+		}
+
+		server_cmd("msscript_npc_use %d %d",npc,id)
+
+		return 1
+	}
+
+	if(equal(key,"heal"))
+	{
+		npc_heal(id,npc)
+
+		return 1
+	}
+
+	return 0
+}
+
+// Heal on an NPC: as on a player, but nobody is asked. msscript keeps its health (msscript_npc_heal)
+stock npc_heal(id,npc)
+{
+	if(!get_pcvar_num(p_Heal) || !is_user_alive(id) || !npc_ok(npc))
+		return
+
+	new why[CTX_NOTE_LEN],name[33],med = ARP_IsMed(id)
+	heal_why(id,npc,why,CTX_NOTE_LEN - 1)
+	if(!why[0] && (ctx_restrained(id) || (ctx_rope(id) & ROPE_TIED)))
+		copy(why,CTX_NOTE_LEN - 1,"Your hands are tied")
+
+	npc_name(npc,name,32)
+	if(why[0])
+	{
+		client_print(id,print_chat,"[ARP] You cannot treat %s: %s.",name,why)
+
+		return
+	}
+
+	// the kit goes first: without it nobody is healed
+	if(!med)
+	{
+		new have = ARP_GetUserItemNum(id,g_ItKit)
+		ARP_SetUserItemNum(id,g_ItKit,have - 1)
+		if(ARP_GetUserItemNum(id,g_ItKit) != have - 1)
+			return
+	}
+
+	new Float:full = heal_full(npc)
+	server_cmd("msscript_npc_heal %d %d",npc,floatround(full * float(med ? clamp(get_pcvar_num(p_HealMedic),1,100) : HEAL_KIT) / 100.0))
+	emit_sound(npc,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
+	client_print(id,print_chat,"[ARP] You have treated %s%s.",name,med ? "" : " with a First Aid Kit")
 }
 
 // the menu of a property's door comes up for him, about the point of it at. Returns 1 when it is up.
@@ -2060,6 +2324,9 @@ stock ctx_run(id,target,r)
 
 	if(door_menu(target))
 		return door_run(id,target,key)
+
+	if(npc_menu(target))
+		return npc_run(id,target,r)
 
 	// the pages of choices open on the same player
 	if(equal(key,"back"))

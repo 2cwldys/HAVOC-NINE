@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "3a0848d54efc0e2d9e0a1f33ff5fd3d6de756b4a8613dadeb8049a1e2f3a49cd",
+      "sha256": "eb87d1e3eb6a0363519c168ee7e855aa22b04efc78f6e9f3211865de98de43e7",
       "note": "build 1.74"
     },
     {
@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "eed54b3388f71b63032e9bbf3f29b92d1109301ebe04d5884412a9a3ba49aff3",
+      "sha256": "6756b9ce3c59d5817ccd7d7addd3cc066c1d5277f4344cc710d96a2064d07cee",
       "note": "build 1.74"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "006e4a32052385d556afedff8fee31b3d01bf2edea09b04a3ff695df11df9d87",
+      "sha256": "783d1fcb5cd88b986f1c0925ae4cac71b13994bc88b164626f89471fb15cdb21",
       "note": "build 1.74"
     },
     {

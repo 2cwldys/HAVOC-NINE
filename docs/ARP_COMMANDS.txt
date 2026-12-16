@@ -328,7 +328,7 @@
                 percent more or less each time). arp_h9_npcmove_show, the server's console: The salesmen who move, and where they are. arp_h9_npcmove_now, the server's console:
                 Moves them now. docs\ARP_H9_ADDITIONS.txt.
    Salesmen     arp_h9_salesmen 1 (living salesmen, with msscript: they walk about their shops, look at you, run from danger, can be killed and come back after
-                arp_h9_salesmen_respawn seconds, 600, sometimes in another of arp_h9_salesmen_models; killing one in a town: five stars). msscript_salesmen, the server's
+                arp_h9_salesmen_respawn seconds, 450 (5 to 10 minutes), sometimes in another of arp_h9_salesmen_models; killing one in a town: five stars). msscript_salesmen, the server's
                 console: lists them. arp_h9_salesman_killed, the server's console: msscript's word that one was killed (the five stars). docs\ARP_H9_ADDITIONS.txt.
    Banks        arp_h9_bank_window 1 (a bank and an ATM open as a window; 0: the menus).  docs\ARP_H9_ADDITIONS.txt, 2.8a.
    Prices       arp_h9_shopbuy 1 (What the salesmen buy (shops, gun shops, doctors)).  docs\ARP_H9_ADDITIONS.txt.

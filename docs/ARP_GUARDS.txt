@@ -89,6 +89,8 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    Follow me / Stop following me, Stay here / Walk about, Hold fire / Engage the enemy (msscript_soldier_order). One that follows keeps close
    and still fights unless it holds fire; farther than arp_h9_factionai_follow_far behind, or out of his sight 6 seconds, it is put behind
    him. It stops following when he dies or leaves. Guards and hunters take no orders. Someone of another side is told it takes no orders from him.
+   With ARP_H9Ctx's menu of the use key on NPCs (arp_h9_ctx_npc 1, a game that draws it) the orders are rows of that menu instead, beside Heal and
+   Shove (ARP_H9CtxBuildNpc); a soldier of another side has that menu without them. A game without the menu has this plugin's own menu of orders.
  * CITIZENS. Beside the soldiers, arp_h9_civilians citizens on foot walk the map's roam spots (msscript's civilians.cpp): they stop now
    and then, stop to talk when two meet, and run from a fight as the salesmen do. Killing one is killing a Proletarian bot (the town
    holder's bounty, an innocent for the holder's own members); hurting one angers the Proletarians' soldiers. msscript_civilians lists them.

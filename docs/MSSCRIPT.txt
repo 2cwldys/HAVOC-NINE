@@ -424,7 +424,7 @@ living salesman. Every NPC of Apollo RP that wears a player model counts, except
  * His place is the NPC's origin, read again every time: when Apollo RP moves the NPC (arp_h9_npcmove, the Black Market and the Scrap Dealer) the body goes there.
  * His trade window stays open across his counter: within 220 units across the floor and 120 up or down (src\plugin\chests.cpp VENDOR_RANGE, VENDOR_RISE);
    a body or a chest closes past 150 units.
-Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another model of
+Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (450, a third more or less: 5 to 10 minutes; once no living player or monster stands in his place) he is back, one time in two in another model of
 arp_h9_salesmen_models when his own is in that list. Apollo RP hears who killed him (arp_h9_salesman_killed, the server's console: ARP_H9Wanted gives five stars in a
 town, from the faction that holds it). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were. docs\ARP_H9_ADDITIONS.txt, 2.9, says what the dealers sell.
 With Apollo RP's guards on (arp_h9_guards 1) it hears who hurt one too, once a second at most (arp_h9_salesman_hurt <npc> <player>): the guards of a neutral post
@@ -438,6 +438,11 @@ gun is in its guards' hands ahead of their side's loadout, its p_ model in the h
 row) two-handed, idle_twohanded, aim_twohanded, shoot_twohanded. A post's name (name "<text>" in guards.ini, up to 31 letters) is what its guards are called
 over their heads and in the kill messages; a changed name dresses them again. Without one they are named by their side, and side 99, a neutral post, names them
 Guard; they wear and carry what the Proletarians' do unless the post says otherwise. The hive's Mineral Trader's guard is a "Proletarian Miner".
+
+THE USE KEY ON AN NPC. With Apollo RP's arp_h9_ctx_npc 1 the use key of a player on a living NPC that is no foe of players opens Apollo RP's context menu
+(docs\ARP_INVENTORY.txt, 10): src\plugin\guards.cpp tells it arp_h9_npc_used and does nothing else, and Apollo RP's Talk row, or its answer to a game without the
+menu, is msscript_npc_use, the use key as it was (the NPC's game_playerused, its menu). Its Heal is msscript_npc_heal (msscript's health and the engine's), and
+h9_shovemod's Shove msscript_npc_push. A free faction soldier's script and a salesman's body (ARP_Core) go their own ways into the same menu.
 LOOKING AHEAD. A player model's sequences have a pitch blend, and blend 0 points the head and gun at the floor: every guard, hunter and faction soldier (Arm(),
 which every spawn and dress calls) and every citizen (civilians.cpp) is given blend 128, level, so they look straight ahead armed or not. The salesmen, the doctor
 and the story envoy play standard_idle and walk2, which have no blend; the boss scripts set 128 themselves.
