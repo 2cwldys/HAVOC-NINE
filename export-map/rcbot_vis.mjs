@@ -24,6 +24,9 @@
 import { lockFile } from "./heavy.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+
+// the lock's first line (the job that holds it), or "?" when it cannot be read
+const lockHolder = () => { try { return readFileSync(HEAVY_JOB_LOCK, "latin1").split(/\r?\n/)[0] || "?"; } catch { return "?"; } };
 import { pathToFileURL } from "node:url";
 import { M } from "./lib.mjs";
 
@@ -125,18 +128,23 @@ export function heavyJobsRunning() {
  * otherwise the lock is made (only if it is still not there) and taken away again when `work` ends.
  */
 export function withHeavyJobLock(job, work) {
-  if (existsSync(HEAVY_JOB_LOCK)) {
-    const held = readFileSync(HEAVY_JOB_LOCK, "latin1").split(/\r?\n/)[0];
-    throw new Error(`the heavy-job lock is held (${HEAVY_JOB_LOCK}: ${held}); run again once it is free`);
-  }
   const running = heavyJobsRunning();
   if (running.length) throw new Error(`another heavy job is running (${running.join(", ")}); run again once it is done`);
   const mine = `${job}\r\npid ${process.pid}\r\nsince ${new Date().toISOString()}\r\n`;
-  writeFileSync(HEAVY_JOB_LOCK, mine, { flag: "wx" });
+  // made in one step, only if it is not there ("wx"): no look first that another job could slip in after
+  try {
+    writeFileSync(HEAVY_JOB_LOCK, mine, { flag: "wx", mode: 0o600 });
+  } catch (e) {
+    if (e.code === "EEXIST") throw new Error(`the heavy-job lock is held (${HEAVY_JOB_LOCK}: ${lockHolder()}); run again once it is free`);
+    throw e;
+  }
   try {
     return work();
   } finally {
-    if (existsSync(HEAVY_JOB_LOCK) && readFileSync(HEAVY_JOB_LOCK, "latin1") === mine) unlinkSync(HEAVY_JOB_LOCK);
+    // taken away only while it is still this job's own
+    let text = null;
+    try { text = readFileSync(HEAVY_JOB_LOCK, "latin1"); } catch {}
+    if (text === mine) try { unlinkSync(HEAVY_JOB_LOCK); } catch {}
   }
 }
 

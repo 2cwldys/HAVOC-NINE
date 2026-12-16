@@ -103,13 +103,21 @@ const seen = {};
 
 /** sha-256 of a file, line endings normalised for text so a clone with CRLF hashes as the original; cached by size and time */
 function fileSha(full, key) {
-  const st = fs.statSync(full);
-  const hit = cache[key];
-  if (hit && hit[0] === st.size && hit[1] === st.mtimeMs) { seen[key] = hit; return hit[2]; }
-  let buf = fs.readFileSync(full);
+  // one open file for its size, time and bytes, so what is hashed is what was looked at
+  const fd = fs.openSync(full, "r");
+  let buf;
+  try {
+    const st = fs.fstatSync(fd);
+    const hit = cache[key];
+    if (hit && hit[0] === st.size && hit[1] === st.mtimeMs) { seen[key] = hit; return hit[2]; }
+    buf = fs.readFileSync(fd);
+    seen[key] = [st.size, st.mtimeMs, null];
+  } finally {
+    fs.closeSync(fd);
+  }
   if (TEXT.test(full)) buf = Buffer.from(buf.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
   const sum = sha256(buf);
-  seen[key] = [st.size, st.mtimeMs, sum];
+  seen[key][2] = sum;
   return sum;
 }
 
@@ -353,10 +361,14 @@ function publishLocal() {
   const wc = path.join(LOCAL, "webclient");
   if (!fs.existsSync(wc)) return [];
   const done = [];
-  for (const f of fs.readdirSync(PAGE)) {
-    const from = path.join(PAGE, f), to = path.join(wc, f);
-    if (!fs.statSync(from).isFile() || !pageFile(f)) continue;
-    if (!fs.existsSync(to) || sha256(fs.readFileSync(from)) !== sha256(fs.readFileSync(to))) { fs.copyFileSync(from, to); done.push(f); }
+  for (const e of fs.readdirSync(PAGE, { withFileTypes: true })) {
+    const f = e.name, from = path.join(PAGE, f), to = path.join(wc, f);
+    if (!e.isFile() || !pageFile(f)) continue;
+    // the bytes read once and written as read: nothing is looked at first and used after
+    const data = fs.readFileSync(from);
+    let old = null;
+    try { old = fs.readFileSync(to); } catch (err) { if (err.code !== "ENOENT") throw err; }
+    if (!old || sha256(data) !== sha256(old)) { fs.writeFileSync(to, data); done.push(f); }
   }
   return done;
 }
