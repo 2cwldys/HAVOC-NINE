@@ -66,9 +66,9 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       ARP_Core, ARP_Commands, ARP_Config, ARP_HUD, ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_NPCs, ARP_RobMod, ARP_TalkArea, ARP_Zones, ARP_TS, ARP_H9Menu,
       ARP_Inventory, ARP_PropertyTax, ARP_H9PiecePay, ARP_PayScale, ARP_H9Ctx, ARP_PropClip, ARP_Siege, ARP_SiegeClaim, ARP_SiegeDoors, ARP_SiegeAlarm, ARP_H9Treasury,
       ARP_FactionMarks, ARP_ForceModel, ARP_ClaimantRank, ARP_Uniforms, ARP_H9Homes, ARP_H9Vault, ARP_H9Chars, ARP_H9NpcVoices, ARP_H9Trash, ARP_H9Stories,
-      ARP_H9Fountains, ARP_H9Travel, ARP_H9Beam, ARP_H9Gate, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Guards, ARP_H9Cloak, ARP_H9SpawnGuard, ARP_H9Ranks, ARP_H9CombatLog,
-      ARP_H9Factions, ARP_H9Ships, ARP_H9Central, ARP_H9Anim, ARP_H9Wanted, ARP_H9Switch, ARP_H9Guns, ARP_H9Tags, ARP_H9Logout, ARP_H9Stuck, ARP_H9Sit, ARP_H9Mech,
-      ARP_H9Lockpick, ARP_H9Air, ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry
+      ARP_H9Fountains, ARP_H9Travel, ARP_H9Beam, ARP_H9Afk, ARP_H9Gate, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Guards, ARP_H9Cloak, ARP_H9SpawnGuard, ARP_H9Ranks,
+      ARP_H9CombatLog, ARP_H9Factions, ARP_H9Ships, ARP_H9Central, ARP_H9Anim, ARP_H9Wanted, ARP_H9Switch, ARP_H9Guns, ARP_H9Tags, ARP_H9Logout, ARP_H9Stuck, ARP_H9Sit,
+      ARP_H9Mech, ARP_H9Lockpick, ARP_H9Air, ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry
 
   Nineteen of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 43, ARP_JailMod 44, ARP_TalkArea 45 to 51, ARP_TS 52 to 105,
   ARP_Inventory 106, ARP_Siege 107, ARP_Uniforms 108 to 114, ARP_H9Trash 115 to 122, ARP_H9Shielding 123 to 126, ARP_H9Turrets 127, ARP_H9Cloak 128 to 129, ARP_H9Ships
@@ -191,7 +191,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
    14   14  Tobacco Pipe                  Yes        A pipe that can have tobacco placed in it and lit.
    15   15  Lighter                       No         A small plastic lighter.
    16   16  Zippo Lighter                 No         A large metal lighter with a wide flame.
-   17   17  Flashlight                    No         A small flashlight to illuminate dark areas.
+   17   17  Flashlight                    Yes        Tool; Non-Restricted; lights the way. F turns it on and off
    18   18  Spray Can                     No         A metallic canister containing paint.
    19   19  Flashbang                     Yes        A metallic canister that blinds those who see it explode.
    20   20  Lockpick                      No         Used to open locks.
@@ -245,10 +245,12 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
    16  Zippo Lighter                 The same as the Lighter: the two lighters share one handler.                        General Store 50 [New Byzantium only]; Hive General
                                                                                                                          Store 50 [hive only]; Luxury Goods 80 [New Byzantium
                                                                                                                          only]
-   17  Flashlight                    Switches a light on or off that follows the point the user aims at (a white         General Store 40 [New Byzantium only]; Hive General
-                                     dynamic light, 10 times a second). The flashlight key (impulse 100) switches it     Store 40 [hive only]; Tech Counter 40; Scrap Dealer
-                                     too and says "You do not have a flashlight" without the item.                       100; Ministry Quartermaster 30; Hardware Counter 40
-                                                                                                                         [New Byzantium only]
+   17  Flashlight                    Gives TS weapon 46 (H9's reTS), a flashlight held in the hand, used up as a gun's   General Store 40 [New Byzantium only]; Hive General
+                                     item is (held by its item with arp_h9_guns_held 1). Its right click or the          Store 40 [hive only]; Tech Counter 40; Scrap Dealer
+                                     flashlight key (impulse 100) turns its light on and off; its left click swings it   100; Ministry Quartermaster 30; Hardware Counter 40
+                                     (10). On an adventure map it is TS's own, as the grenade. A tool to the law         [New Byzantium only]
+                                     (arp_h9_law_tools). Without ARP_TS, or on a game library without it, the item is
+                                     given back.
    18  Spray Can                     Sprays the player's logo (impulse 201). Each spray, by this item or by the key,     General Store 50 [New Byzantium only]; Hive General
                                      uses up one can ("You need a spray can to use your spray"): the handler is not      Store 50 [hive only]; Black Market 50 [New Byzantium
                                      marked disposable, the spray is what takes it.                                      only]; Hive Black Market 50 [hive only]; Hardware
@@ -662,7 +664,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
    88  Mining Laser                  45 TSW_MININGLASER  Non-Restricted  Mining Cells Ammo     400  none
 
   TS weapons that have no item here: 0 TSW_KUNG_FU, 2 TSW_BERETTA, 10 TSW_AMK23, 16 TSW_AUZI, 29 TSW_BRIEFCASE, 30 TSW_A57, 37 TSW_ASKORPION, 38 TSW_TKNIFE, 41
-  TSW_MECHROCKET.
+  TSW_MECHROCKET, 46 TSW_FLASHLIGHT.
 
 
 9. ARP_Inventory: the Repair Kit (1)
@@ -1402,7 +1404,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   generator and says which: one line in ROLE_OF of gen_items.py gives it its role):
 
       python tools\gen_items.py --doc docs\ARP_ITEMS.txt         writes this file again
-      python tools\gen_items.py --facts                           checks the facts the "what it does" lines rest on against the plugins (290 patterns); one that fails names the line to read again
+      python tools\gen_items.py --facts                           checks the facts the "what it does" lines rest on against the plugins (294 patterns); one that fails names the line to read again
       python tools\check_items.py                                 this file against the sources, against docs\ARP_CONTENT.txt (section 5) and against arp_itemlist
 
   check_items.py reads a capture of arp_itemlist: run arp_itemlist, arp_itemlist 30, arp_itemlist 60, arp_itemlist 90, arp_itemlist 120 and arp_itemlist 150 in a game's

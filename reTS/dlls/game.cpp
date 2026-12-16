@@ -47,6 +47,10 @@ cvar_t teammodels_force = {"mp_teammodels_force", "1", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 a team change without a kill puts the player in spectate behind a
 // 5 s respawn gate, as TS 3.0 does; 0 leaves him in play (a plugin that moves a living player sets it around its jointeam).
 cvar_t teamchange_spectate = {"mp_teamchange_spectate", "1", FCVAR_SERVER};
+// H9: the hand light of the flashlight key (impulse 100) when the held gun has no flashlight attachment
+// (player.cpp). TS 3.0 has neither the cvar nor the impulse. 0, the default: the key works only with a
+// gun's flashlight attachment (bought in the buy menu); 1 gives everyone a hand light.
+cvar_t flashlight = {"mp_flashlight", "0", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): present and 1 when this game library has the PPSh-41 (weapon
 // 39), so a plugin can give a library without it another gun.
 cvar_t h9_ppsh41 = {"h9_ppsh41", "1", FCVAR_SERVER};
@@ -58,6 +62,7 @@ cvar_t h9_mg42 = {"h9_mg42", "1", FCVAR_SERVER};
 cvar_t h9_smartpistol = {"h9_smartpistol", "1", FCVAR_SERVER};
 cvar_t h9_smartsmg = {"h9_smartsmg", "1", FCVAR_SERVER};
 cvar_t h9_mininglaser = {"h9_mininglaser", "1", FCVAR_SERVER}; // the mining laser (45) is in this game library
+cvar_t h9_flashlight = {"h9_flashlight", "1", FCVAR_SERVER}; // the held flashlight (46) is in this game library
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -332,6 +337,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&teammodels);
 	CVAR_REGISTER(&teammodels_force);
 	CVAR_REGISTER(&teamchange_spectate);
+	CVAR_REGISTER(&flashlight);
 	H9Push_Init();
 	CVAR_REGISTER(&h9_ppsh41);
 	CVAR_REGISTER(&h9_laserrifle);
@@ -339,6 +345,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_smartpistol);
 	CVAR_REGISTER(&h9_smartsmg);
 	CVAR_REGISTER(&h9_mininglaser);
+	CVAR_REGISTER(&h9_flashlight);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);

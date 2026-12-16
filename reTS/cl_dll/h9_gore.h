@@ -8,8 +8,12 @@ struct model_s;
 void H9Gore_Init();    // CHud::Init: cl_h9_gore, the userinfo key _h9gore, the message H9Gore
 void H9Gore_VidInit(); // CHud::VidInit: the last map's are gone, the pictures are loaded
 
-// HUD_ProcessPlayerState: what a player's entity state says he lacks (the local player's own is overwritten later by his client data)
+// HUD_ProcessPlayerState: what a player's entity state says he lacks. The local player's own iuser4 is his stunt bits by then: his
+// word is the one H9Gore_NoteOwnState kept
 void H9Gore_NotePlayer(int player, int word, int solid);
+// HUD_TxferLocalOverrides: the local player's entity state's iuser4 (sent) before his client data's (stunts) overwrites it, and whether
+// his client data says he lives (h9gore::OwnWord)
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive);
 
 // HUD_CreateEntities: one step of everything in the air, and the limbs into the frame
 void H9Gore_CreateEntities();
@@ -25,8 +29,13 @@ void H9Gore_Pose(struct cl_entity_s* ent, struct model_s* model, void* header, f
 // when nothing is folded away (no state, or cl_h9_gore and the violence cvars draw no cuts). For h9_ragdoll.cpp
 bool H9Gore_Lacks(const struct cl_entity_s* ent, int player, bool corpse, unsigned char* level, bool* pile);
 
+// The bloody steps this entity's feet have left (cl_h9_gore_footprints), 0 none: the weather's footprints give way to them.
+int H9Gore_BloodySteps(int ent);
 // a gib of a burst head (Half-Life's gib models, thrown by HeadGibs): true, and the scale it is drawn at
 bool H9Gore_GibScale(const struct cl_entity_s* ent, float* scale);
+
+// h9_hands.cpp, right before the view model is drawn: the blood on this player's hands, on the view model's hands (h9_nr_bloodmodels)
+void H9Gore_ViewHands(void* studiohdr);
 
 void H9Gore_DrawSolid();       // HUD_DrawNormalTriangles: wounds, pieces, and the blood on walls and floors
 void H9Gore_DrawTransparent(); // HUD_DrawTransparentTriangles: the wounds of bodies that fade, and what is in the air

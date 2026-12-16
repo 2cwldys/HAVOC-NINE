@@ -10,11 +10,18 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { quantiseFrames } from "../../smak/src/sprite/palette.mjs";
-import { writeSpr } from "../../smak/src/sprite/spr.mjs";
-import { sheetOf } from "../../smak/src/sprite/draw.mjs";
-import { readSpr } from "../../smak/src/maps/sprites.mjs";
-import { png } from "../../smak/src/image.mjs";
+
+// The sprite helpers are loaded only when the sprites are drawn (portalBytes, and `node portals.mjs`), so a script that
+// only wants portalSprite's name -- merge.mjs -- runs whatever SMAK's sprite helpers are called. SMAK's reorganisation
+// moved or renamed them (quantiseFrames is no longer in the kit), so drawing the sprites again needs them pointed at
+// their new places; the shipped sprites in H9XASH\ts\sprites are not affected.
+const helpers = async () => ({
+  ...(await import("../../smak/src/sprite/palette.mjs")),
+  ...(await import("../../smak/src/sprite/spr.mjs")),
+  ...(await import("../../smak/src/sprite/draw.mjs")),
+  ...(await import("../../smak/src/maps/sprites.mjs")),
+  ...(await import("../../smak/src/image.mjs")),
+});
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "out");
@@ -66,7 +73,8 @@ function portalFrames(colour) {
 }
 
 /** One city's portal as the bytes of a .spr. */
-export function portalBytes(city) {
+export async function portalBytes(city) {
+  const { quantiseFrames, writeSpr } = await helpers();
   const frames = portalFrames(PORTAL_COLOURS[city]);
   const { palette, pixels } = quantiseFrames(frames, "additive");
   return writeSpr({
@@ -79,10 +87,11 @@ export function portalBytes(city) {
 
 const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (main) {
+  const { sheetOf, readSpr, png } = await helpers();
   mkdirSync(OUT, { recursive: true });
   mkdirSync(SHIP, { recursive: true });
   for (const city of Object.keys(PORTAL_COLOURS)) {
-    const bytes = portalBytes(city);
+    const bytes = await portalBytes(city);
     const name = `h9_portal_${city}.spr`;
     writeFileSync(join(OUT, name), bytes);
     copyFileSync(join(OUT, name), join(SHIP, name));

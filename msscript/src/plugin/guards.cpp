@@ -78,6 +78,8 @@
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
+#include "Stats/Races.h"
+#include "Script.h"
 #include "mshost.h"
 #undef vector
 #undef DLLEXPORT
@@ -2085,6 +2087,93 @@ static void Cmd_SoldierUsed()
 	SERVER_COMMAND(UTIL_VarArgs("arp_h9_soldier_used %d %d %d %d %d %d\n", Me, Him, pS->Side, pS->Leader, pS->Staying ? 1 : 0, pS->HoldFire ? 0 : 1));
 }
 
+// THE CONTEXT MENU OF THE USE KEY ON AN NPC (Apollo RP's ARP_H9Ctx, arp_h9_ctx_npc 1; docs\ARP_INVENTORY.txt, 10). The use key on a living
+// NPC of ours that is no foe of players, no free faction soldier (its own script tells Apollo RP, msscript_soldier_used, and ARP_H9Guards
+// puts its orders in the same menu) and no salesman's body (ARP_Core opens his shop and asks ARP_H9Ctx itself) is told to Apollo RP,
+//   arp_h9_npc_used <npc> <player> <1: the NPC has something of its own on the use key (its script's game_playerused, its menu), else 0>
+// and nothing else is done. Apollo RP shows its menu (Talk, Heal, Shove), or answers at once, for a game without the menu:
+//   msscript_npc_use <npc> <player>     the use key as it was: the NPC's game_playerused and its own menu. Its menu's Talk answers the same
+//   msscript_npc_heal <npc> <health>    its Heal: that much health more, up to its most (msscript keeps its own, m_HP, beside the engine's)
+//   msscript_npc_push <npc> <x> <y> <z> its Shove (h9_shovemod): that velocity, lessened by its script's MSC_PUSH_RESIST, off the floor a little
+// A bot's use key is as it was.
+// It is only done while arp_h9_ctx_live is 1: 0 as every map loads (MSGuards_MapStart), ARP_H9Ctx sets 1 as it starts and 0 when it is paused, so on a map where
+// Apollo RP stands down the use key is as it was.
+static cvar_t s_CtxLive = {"arp_h9_ctx_live", "0", 0};
+static bool s_NpcReplay;
+// Whether the use key on this NPC goes to Apollo RP's menu (the rules above). chests.cpp's MSChests_Use, msscript's own way from the use key to an NPC,
+// asks it too: it uses an NPC whose script answers the key (game_playerused), and one this takes though it has nothing of its own on the key (a citizen
+// on foot, civilians.cpp; a posted guard), so that Apollo RP's menu comes up on it (Heal, Shove). A field doctor's key stays doctor.cpp's
+bool MSCtx_NpcTakes(CMSMonster *pMonster, CBaseEntity *pPlayer)
+{
+	const cvar_t *pOn = CVAR_GET_POINTER("arp_h9_ctx_npc");
+	if (s_NpcReplay || !pOn || pOn->value <= 0 || s_CtxLive.value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+		return false;
+	if (!pMonster->IsAlive() || FBitSet(pMonster->pev->effects, EF_NODRAW) || pMonster->IRelationship(pPlayer) < RELATIONSHIP_NO)
+		return false;
+	if (pMonster->pev->noise1 && !strcmp(STRING(pMonster->pev->noise1), "ms_arp"))
+		return false;
+	CMSMonster *pBody;
+	return !FreeByBody(pMonster->entindex(), pBody);
+}
+bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer) // msmonsterserver.cpp, CMSMonster::Used
+{
+	if (!MSCtx_NpcTakes(pMonster, pPlayer))
+		return false;
+	bool Talks = pMonster->m_Menu_Autoopen;
+	for (int i = 0; i < pMonster->m_Scripts.size() && !Talks; i++)
+		Talks = pMonster->m_Scripts[i]->EventByName("game_playerused") != NULL;
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_npc_used %d %d %d\n", pMonster->entindex(), pPlayer->entindex(), Talks ? 1 : 0));
+	return true;
+}
+
+// msscript_npc_use <npc> <player>: the use key on the NPC as it was before Apollo RP's menu
+static void Cmd_NpcUse()
+{
+	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
+	CBaseEntity *pEnt = Me > gpGlobals->maxClients && Me < gpGlobals->maxEntities && Me < MSHOST_MAX_ENTS ? MSHost_Entity(Me) : NULL;
+	edict_t *pEdict = LivePlayer(Him);
+	CBaseEntity *pPlayer = pEdict ? CBaseEntity::Instance(pEdict) : NULL;
+	if (!pEnt || !pEnt->IsMSMonster() || pEnt->IsPlayer() || !pEnt->IsAlive() || !pPlayer)
+		return;
+	s_NpcReplay = true;
+	((CMSMonster *)pEnt)->Used(pPlayer, pPlayer, USE_TOGGLE, 0);
+	s_NpcReplay = false;
+}
+
+static CMSMonster *LiveNpc(int Me)
+{
+	CBaseEntity *pEnt = Me > gpGlobals->maxClients && Me < gpGlobals->maxEntities && Me < MSHOST_MAX_ENTS ? MSHost_Entity(Me) : NULL;
+	return pEnt && pEnt->IsMSMonster() && !pEnt->IsPlayer() && pEnt->IsAlive() ? (CMSMonster *)pEnt : NULL;
+}
+
+// msscript_npc_heal <npc> <health>
+static void Cmd_NpcHeal()
+{
+	CMSMonster *pNpc = CMD_ARGC() >= 3 ? LiveNpc(atoi(CMD_ARGV(1))) : NULL;
+	float More = CMD_ARGC() >= 3 ? atof(CMD_ARGV(2)) : 0;
+	if (!pNpc || More <= 0)
+		return;
+	float Most = max(pNpc->MaxHP(), pNpc->pev->max_health);
+	if (Most <= 0)
+		return;
+	pNpc->m_HP = pNpc->pev->health = min(max(pNpc->m_HP, pNpc->pev->health) + More, max(Most, pNpc->m_HP));
+}
+
+// msscript_npc_push <npc> <x> <y> <z>
+static void Cmd_NpcPush()
+{
+	CMSMonster *pNpc = CMD_ARGC() >= 5 ? LiveNpc(atoi(CMD_ARGV(1))) : NULL;
+	if (!pNpc)
+		return;
+	Vector Push(atof(CMD_ARGV(2)), atof(CMD_ARGV(3)), atof(CMD_ARGV(4)));
+	float Resist = atof(pNpc->GetFirstScriptVar("MSC_PUSH_RESIST"));
+	if (Resist != 0)
+		Push = Push * Resist;
+	Push.z = max(Push.z, 100.0f);
+	ClearBits(pNpc->pev->flags, FL_ONGROUND);
+	pNpc->pev->velocity = pNpc->pev->velocity + Push;
+}
+
 // msscript_soldier_order <soldier> <order> <player>: Apollo RP's answer (ORDERS, above)
 static void Cmd_SoldierOrder()
 {
@@ -2168,6 +2257,7 @@ static void PrecachePostWords()
 // while the engine takes precaches: the scripts, the sides' models (the values of the map before, or of server.cfg) and the gun
 void MSGuards_MapStart()
 {
+	CVAR_SET_FLOAT("arp_h9_ctx_live", 0); // ARP_H9Ctx sets it again if it runs on this map
 	s_Men.clear();
 	s_Free.clear();
 	s_NextFree = s_NextLook = s_NextAlive = 0;
@@ -2577,6 +2667,10 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_soldiers_clear", Cmd_SoldiersClear);
 	REG_SVR_COMMAND("msscript_soldier_used", Cmd_SoldierUsed);
 	REG_SVR_COMMAND("msscript_soldier_order", Cmd_SoldierOrder);
+	REG_SVR_COMMAND("msscript_npc_use", Cmd_NpcUse);
+	CVAR_REGISTER(&s_CtxLive);
+	REG_SVR_COMMAND("msscript_npc_heal", Cmd_NpcHeal);
+	REG_SVR_COMMAND("msscript_npc_push", Cmd_NpcPush);
 	for (int l = 0; l < 3; l++)
 		CVAR_REGISTER(&s_LoadoutCvar[l]);
 	CVAR_REGISTER(&s_Melee);

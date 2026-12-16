@@ -81,6 +81,47 @@ static void Word()
 			taken++;
 	CHECK(taken == 0);
 	printf("the word: %d states there and back\n", states);
+
+	// the client's own word (OwnWord): his entity state's iuser4 is his stunt bits (HUD_TxferLocalOverrides) but in a packet whose word
+	// changed; without it he never saw his own head burst or a limb off until his body lay
+	State gone;
+	memset(&gone, 0, sizeof(gone));
+	gone.level[PART_HEAD] = HEAD_BURST;
+	gone.level[PART_ARML] = LEVEL_NEAR;
+	gone.bled = true;
+	const int lacks = PackState(gone);
+	OwnWord own;
+	own.Seen(1, 0, 0x10, true); // alive, diving
+	CHECK(own.ent == 1 && own.word == 0);
+	own.Seen(1, 0x10, 0, true); // the dive's bits written into the last state, not a word
+	CHECK(own.word == 0);
+	own.Seen(1, lacks, 2, false); // killed: what his body lacks comes once, and his stunt bits are 2 from now on
+	CHECK(own.word == lacks);
+	const unsigned int stunts[] = {2u, 0x10u, 0xc00u, 0x130c30u, 0x400000u, 0x400002u, 1u | 2u | 4u | 8u, 0x10c10u};
+	for (unsigned int s : stunts)
+	{
+		own.Seen(1, (int)s, 2, false); // every later state has stunt bits in it, whichever packet it came from
+		CHECK(own.word == lacks);
+	}
+	own.Seen(1, 2, 0, false); // his stunt bits go to 0 (the last state still has the 2 in it)
+	own.Seen(1, 0, 0, false); // and a 0 in the state now is what he wrote, not a word
+	CHECK(own.word == lacks);
+	own.Seen(1, 0, 0, true); // alive again while they were 0: nothing he lacked stays
+	CHECK(own.word == 0);
+	State drips;
+	memset(&drips, 0, sizeof(drips));
+	drips.drips = true;
+	drips.blood = BLOOD_GREEN;
+	const int bleeding = PackState(drips);
+	own.Seen(1, bleeding, 0, true); // a living player's word is kept while he lives
+	own.Seen(1, 0, 0, true);
+	CHECK(own.word == bleeding);
+	own.Seen(1, 2, 2, false);
+	own.Seen(1, 0, 2, true); // a 0 that is not what he wrote came from the server
+	CHECK(own.word == 0);
+	own.Seen(1, lacks, 2, false);
+	own.Seen(3, 0, 0, true); // another entity (another server): nothing of the last one's
+	CHECK(own.ent == 3 && own.word == 0);
 }
 
 struct Found
@@ -196,6 +237,7 @@ static void Models(const std::vector<std::string>& args, bool verbose)
 
 #ifdef HAVE_RULE
 #include "gore_rule_checks.h"
+#include "gore_blood_checks.h"
 #endif
 
 int main(int argc, char** argv)
@@ -213,6 +255,7 @@ int main(int argc, char** argv)
 		Word();
 #ifdef HAVE_RULE
 		RuleChecks();
+		bloodchecks::Run();
 #endif
 		printf("%d checks, %d failed\n", g_checked, g_failed);
 		return g_failed;

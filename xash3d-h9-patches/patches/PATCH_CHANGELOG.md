@@ -134,6 +134,8 @@ about the first kind:
 | 85 | `engine-h9-sharedtex.patch` | `engine/common/model.c` (`Mod_KeepSharedTextures`, `Mod_TextureUsedByOther`, `Mod_UnloadRenderData`) | a BSP that is freed leaves the textures another loaded BSP still uses: the last one that uses a texture frees it. With host_allow_materials 1 a ship kept from the hive lost the pictures of materials\common it shares with it. After #80
 | 86 | `engine-h9-gamename.patch` | `engine/server/sv_main.c` (`SV_H9ShipName`), `engine/client/cl_h9ships.c` (`H9Ships_SetWho`, `CL_H9Ships_Who`), `client.h` | a player's own game started by a city's gate is called "<character>'s adventure", not "<player>'s ship"; a ship's game has the character's name too, where the client knows it. After #79 and #85 |
 | 87 | `engine-h9-fogplayers.patch` | `ref/gl/gl_studio.c` (`R_StudioFogBegin`, `R_StudioFogEnd`), `ref/gl/gl_newrender.c` (`R_NewRenderStudioFog`), `gl_local.h`, `ref/gl/gl_sprite.c` (`R_DrawSpriteModel`) | a player or a creature no longer vanishes in a linear fog (the weather's, a map's ts_fog): he keeps a fifth of his own colour at the fog's end and is gone at 1.75 times that distance. A see-through sprite (a map's standing haze) leaves no depth, so it no longer cuts away a glowing or half clear player drawn after it. After #84 |
+| 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`, `H9_SpotGlare` exported, `NR_SpotDrawGlare`, `nr_glare_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air, and a lens turned on you glares (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87 |
+| 89 | `engine-h9-bloodpools.patch` | `ref/gl/gl_nrblood.c` and `gl_nrblood.h` (new: `H9_BloodPoolsBegin`, `H9_AddBloodPool`, `H9_AddBloodWet`, `H9_BloodPoolsDraw`, `H9_BloodRipple`, `H9_BloodModel` exported, `R_BloodModelPick`, `R_BloodModelBind`), `ref/gl/gl_h9water.c` (`R_H9WaterRippleField`, `R_H9WaterAddDrop`, the ripple field steps while pools are drawn, the cvars and shutdown), `ref/gl/gl_nrground.c` (one line: `NR_GROUND_OWN`), `ref/gl/gl_nrground.h` (`NR_GROUND_DECL`, `NR_GROUND_SURFACE` and `NR_GROUND_LIGHT` renamed `*_WEATHER` and made again as the weather's part followed by `NR_BLOOD_*`; `R_BodyCover` and `R_BodyBind` named `R_BloodBodyCover` and `R_BloodBodyBind` outside gl_nrground.c) | with h9_newrenderer 1 and h9_nr_water 1 blood pools are liquid and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models, boots and the first-person hands (h9_nr_bloodmodels), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #88, the last of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3074,3 +3076,81 @@ and h9web's `modeFor()` name it the same way.
 Verified: the cl_presence.c part applies to an empty tree (`git apply --check`) and the result holds the new row. Not built: xash.dll is
 not rebuilt in this change (the next engine build, and the web client's engine, carry it); until then the in-game browser reads a Legacy
 Roleplay server by its map's name (Roleplay on an rp_ map), while the web lists already show the server's own description.
+
+### 2026-12-16 -- engine-h9-flashlight.patch (new)
+
+What changed: `ref/gl/gl_newrender.c` only. Two exported functions, `H9_SpotLightsBegin` and `H9_AddSpotLight`, take the frame's
+flashlights from client.dll (lens, direction, cone, reach, colour, holder). The nearest 8 to the view light every surface and model in
+a cone: smooth inner and outer edges, an inverse square windowed to the reach (1024 for a gun's light), a warm white. The nearest
+`h9_nr_flashlight_shadows` (4) get a shadow map each, one perspective face along the beam, in a slot of the shadow atlas the flashlights
+hold (`nr_shslot_t.light` -2; `NR_ShadowFreeSlot` now counts only -1 as free), drawn every frame apart from `h9_nr_shadow_budget`.
+The holder's own model is left out of his beam's map (`NR_ShadowRun` notes which entity each run of caster triangles is). With
+`h9_nr_flashlight_beam` the composite marches each view ray through the 4 nearest cones (`nr_beam_fs`, 24 steps, one shadow tap a step)
+and adds the light in the air before the bloom; your own beam in first person is fainter. The world triangles in a reach are one helper
+now (`NR_ShadowWorldTris`), used by the lamps' maps and the flashlights'. The spot light is added whatever the lightmap holds, so a
+flashlight lights a black room, in the split pass too. The OpenGL ES and WebGL renderers export stubs that answer 0.
+
+Why: the plan for real flashlight cones (impulse 100, the gun's flashlight attachment and the ARP flashlight item). client.dll draws its
+old dot of light and the engine's EF_DIMLIGHT light whenever `H9_SpotLightsBegin` answers 0 or is missing, so h9_newrenderer 0, an older
+ref_gl.dll and the web client look exactly as before.
+
+Why a new patch at the end of the chain rather than an edit to engine-h9-newrenderer.patch: the newrenderer patch is early in the chain and
+seams, modellight, weather, bodysand and fogplayers all patch the same file after it; regenerating it would shift every later patch's
+hunks. Appended after #87 it touches nothing before it.
+
+Verified: applied to the chain's result (`git apply --reverse --check` clean). ref_gl.dll built with waf (`--targets=ref_gl`,
+configured without FFmpeg, which only xash.dll uses; VS 2022 BuildTools 14.44) and its exports listed with dumpbin. Every surface
+program variant (surf, model, split, with and without NR_BLEND and NR_GROUND) and the beam program compiled and linked on an NVIDIA
+driver (GL 4.6) in a hidden context, from the strings as the source gives them. Not seen in a game.
+
+### 2026-12-16 -- engine-h9-flashlight.patch (the glare, h9_nr_flashlight_others)
+
+What changed: `ref/gl/gl_newrender.c` only, in the same patch. A third export, `H9_SpotGlare(key, strength, size)`, after a cone's
+`H9_AddSpotLight`: how strongly its lens glares at the view (0 to 4) and the glow's size in units at the lens. client.dll works the
+strength out (`reTS/cl_dll/h9_spotlight.h` GlareOf, tested): full within 25 degrees of the beam's middle, gone past 50, times 0.35 +
+120 / distance (at most 4); size 2 + 0.02 a unit of distance. The composite draws one small quad a lens after the beams and before the
+bloom (`nr_glare_fs`): a glow with a soft horizontal streak, additive into the HDR scene, hidden by what stands in front of the lens
+(five taps of the scene's depth round its middle, each world point against the lens's distance; the view model's slice of the depth
+hides it too). Never the viewer's own lens in first person. `h9_nr_flashlight_glare` (1; 0 off, up to 2). `h9_nr_flashlight_others`
+(1): at 0 `H9_AddSpotLight` refuses another player's cone (the holder is not the local player), and client.dll lights that one the
+old way (its dot of light, EF_DIMLIGHT, and a flash.spr glare). The OpenGL ES renderers export a stub `H9_SpotGlare` that answers 0.
+
+Why: the owner's plan for the flashlights: a light pointed at you should dazzle, and a weak PC may keep the cones to its own.
+
+Verified: the whole chain applies to the pristine tree in order (webassembly `engine.patch`, every `engine-h9-*` patch,
+`engine-h9-bloodpools.patch` last) with `git apply --cached` on a scratch index, and the result is the live tree byte for byte in
+`gl_newrender.c`, `gl_nrblood.c`, `gl_h9water.c` and `gl_nrground.*`. ref_gl.dll built with waf (`--targets=ref_gl`), the new export
+present. The glare program compiled and linked on an NVIDIA driver (GL 4.6) in a hidden context, from the string as the source gives
+it. Not seen in a game.
+
+### 2026-12-16 -- engine-h9-bloodpools.patch (new)
+
+What changed: a new file pair, `ref/gl/gl_nrblood.c` and `gl_nrblood.h`, and small hooks in three files. Six exported functions take
+the gore's blood from client.dll each frame, found by name as the flashlights' are: `H9_BloodPoolsBegin` (1 when this frame's pools
+are drawn here: h9_newrenderer 1, h9_nr_water 1, h9_nr_bloodpools 1), `H9_AddBloodPool` (up to 24: middle, normal, axis, an outline
+of 16 radii, lit colour, wet, gloss, thinned by a rain puddle, covered by snow, acid rain, the ground), `H9_AddBloodWet` (up to 64
+fresh prints and splashes that shine), `H9_BloodPoolsDraw` (called from client.dll's solid triangles), `H9_BloodRipple` (a ring into
+the water's ripple field) and `H9_BloodModel` (six stains on a model where its bones are, each with colour, wetness and how far it
+ran, and its boots; key -1 the view model). A pool is a fan with a sharp, slightly ragged edge; its shader gives depth, a meniscus, the ripples,
+and a reflection from the probe and along the reflected ray in a copy of the scene and its depth. `gl_h9water.c`: the ripple field
+also steps while pools were drawn in the last second, two small public accessors, and the cvars' registration and shutdown call the
+blood file's. The model blood goes in without touching a line engine-h9-bodysand.patch (#89 in the h9chain plan) owns:
+`gl_nrground.h` renames its three shader macros `NR_GROUND_DECL_WEATHER`, `NR_GROUND_SURFACE_WEATHER` and `NR_GROUND_LIGHT_WEATHER`
+and, at its end, makes `NR_GROUND_*` again as the weather's part followed by `NR_BLOOD_DECL`, `NR_BLOOD_SURFACE` and `NR_BLOOD_LIGHT`
+(under NR_MODEL the wet model program reads the stains, `gndBlood`: wet blood glossy, dry blood matte, its colour put over the texture as
+the snow's is). It also declares `R_BloodBodyCover` and `R_BloodBodyBind` and, in every file but gl_nrground.c and gl_nrblood.c (they
+define `NR_GROUND_OWN`), names `R_BodyCover` and `R_BodyBind` after them: the new renderer's calls go to the blood file's wrappers, which
+call the weather's own and add a model with blood this frame. `gl_nrground.c` gains that one `#define`. The OpenGL ES and WebGL
+renderers export stubs that answer 0.
+
+Why: liquid blood pools, footprints and blood on bodies for the gore (reTS/cl_dll/h9_gore_blood.h, h9_gore_wade.h, h9_gore_stain.h).
+client.dll draws its flat pools exactly as before whenever `H9_BloodPoolsBegin` answers 0 or is missing (h9_newrenderer 0, an older
+ref_gl.dll, the web client), and sends no model blood then.
+
+Why a new patch at the end of the chain: gl_newrender.c is the flashlight patch's, still being worked on; this patch leaves it alone
+and puts its code in a new file, with hooks only where the water and the weather's model layer already are.
+
+Verified: `h9chain check --all` gives this link (#96 in its plan) OK: it applies after engine-h9-flashlight.patch and shadows nothing
+before it. Applied to the live tree, ref_gl.dll built with waf (`--targets=ref_gl`) with no warnings in the new file. In a short test
+game on the new renderer the liquid pool drew (h9_nr_bloodpools 1) and the flat pool came back with h9_nr_bloodpools 0. Not yet looked
+at in a game: the reflections in a lit room, the ripples, the weather's looks and the blood on models.

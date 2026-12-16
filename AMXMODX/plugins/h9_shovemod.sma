@@ -111,6 +111,10 @@ do_shove(id, target)
 
 // ---- ARP context menu (the use key on a player) : offer "Shove" ----
 public ARP_H9CtxBuild(id, target)
+	shove_row(id, "ctx_shove")
+
+// the row, greyed while crouched or tired; its handler is the player's or the NPC's
+shove_row(id, const handler[])
 {
 	new note[34] = ""
 	new bool:ok = true
@@ -129,10 +133,49 @@ public ARP_H9CtxBuild(id, target)
 		ok = false
 		formatex(note, 33, "wait %ds", remain)
 	}
-	ARP_H9CtxAdd("Shove", "ctx_shove", ok, note)
+	ARP_H9CtxAdd("Shove", handler, ok, note)
 }
 
 public ctx_shove(id, target)
 {
 	do_shove(id, target)
+}
+
+// ---- ARP context menu on one of msscript's NPCs (ARP_H9CtxBuildNpc) : offer "Shove" ----
+public ARP_H9CtxBuildNpc(id, npc)
+	shove_row(id, "ctx_shove_npc")
+
+public ctx_shove_npc(id, npc)
+	do_shove_npc(id, npc)
+
+// A shove on an NPC: the cooldown and the crouch guard as on a player, and msscript pushes it (msscript_npc_push: its push resistance counts, msscript keeps its
+// own movement). Its name is in its noise2 (msscript's botfoes.cpp)
+do_shove_npc(id, npc)
+{
+	if(get_systime() - gLastShove[id] < get_pcvar_num(cCooldown))
+	{
+		client_print(id, print_chat, "[Shove Mod] Your muscles are weak from shoving. You must wait to do it again. (%i)", (get_pcvar_num(cCooldown) - (get_systime() - gLastShove[id])))
+		return
+	}
+
+	new Float:size[3]
+	pev(id, pev_size, size)
+	if(size[2] < 72.0 || !pev_valid(npc))
+		return
+
+	new tName[33]
+	pev(npc, pev_noise2, tName, 32)
+	if(!tName[0])
+		copy(tName, 32, "them")
+
+	new Float:velocity[3], Float:shover[3], Float:shovee[3]
+	pev(id, pev_origin, shover)
+	pev(npc, pev_origin, shovee)
+	for(new Count; Count < 3; Count++)
+		velocity[Count] = (shovee[Count] - shover[Count]) * get_pcvar_float(cShove)
+	server_cmd("msscript_npc_push %d %.0f %.0f %.0f", npc, velocity[0], velocity[1], velocity[2])
+
+	emit_sound(npc, CHAN_BODY, g_ShoveSound, VOL_NORM, ATTN_NORM, 0, PITCH_NORM)
+	client_print(id, print_chat, "[Shove Mod] You have just shoved %s!", tName)
+	gLastShove[id] = get_systime()
 }

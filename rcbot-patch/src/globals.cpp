@@ -1493,7 +1493,8 @@ void CBotGlobals::LoadBotModels()
 		std::strcat(filename, ".mdl");
 
 		// seeing if file exists (if foldername = model name)
-		if (stat(filename, &stat_str) == 0)
+		// H9 (CHANGE 27): not the Mech Warrior mode's mech_* models, which only its plugin puts on a player
+		if (stat(filename, &stat_str) == 0 && !H9_IsMechModel(dirname))
 		{
 			// ok, we only need to add directory name into list then.
 			m_uaBotModels.Add(m_Strings.GetString(dirname));

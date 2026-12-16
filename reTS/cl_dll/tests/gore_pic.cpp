@@ -302,7 +302,7 @@ int main(int argc, char** argv)
 	const int blood = atoi(argv[4]);
 	static const char* const solid[TEX_OPAQUE_N] = {"wound_red", "wound_green", "wound_metal", "wound_dry", "wound_yellow", "burst_red", "burst_green", "burst_metal", "burst_dry", "burst_yellow", "meat_red",
 		"meat_green", "meat_metal", "meat_dry", "meat_yellow", "bone"};
-	static const char* const liquid[BT_N] = {"splat1", "splat2", "splat3", "splat4", "spray1", "spray2", "stream1", "stream2", "stream3", "pool1", "pool2", "drop", "mist", "hole", "slash"};
+	static const char* const liquid[BT_N] = {"splat1", "splat2", "splat3", "splat4", "spray1", "spray2", "stream1", "stream2", "stream3", "pool1", "pool2", "drop", "mist", "hole", "slash", "foot"};
 	for (int i = 0; i < TEX_OPAQUE_N; i++)
 		if (!LoadTga(art + solid[i] + ".tga", g_solid[i]))
 			printf("no %s\n", solid[i]);
@@ -358,6 +358,7 @@ int main(int argc, char** argv)
 	std::vector<Piece> pieces;
 	std::vector<Wound> wounds;
 	std::vector<Corner> holes[2];
+	V3 firstTrunk = Vec(0, 0, 0);
 	std::string parts = argv[5];
 
 	for (int i = 0; i < models; i++)
@@ -479,6 +480,8 @@ int main(int argc, char** argv)
 		m->Draw(m->bones.data());
 		const V3 trunk = Mul(Add(Col(m->bones[m->s.pelvis >= 0 ? m->s.pelvis : 0], 3), Col(m->bones[m->s.neck >= 0 ? m->s.neck : 0], 3)), 0.5f);
 		show.PoolUnder(i + 1, trunk, blood, 20.0f + 7.0f * lost, false);
+		if (i == 0)
+			firstTrunk = trunk;
 	}
 
 	const float dt = 1.0f / 60;
@@ -498,6 +501,24 @@ int main(int argc, char** argv)
 					if (speed > 120)
 						show.Splash(at, n, Unit(p.f.vel), p.kind == 0 ? 6.0f : 2.5f, blood, p.seed + (unsigned int)speed, false);
 				});
+	}
+	// WALK=1: someone walks through the first pool and on, leaving bloody prints (CROUCH=1 walks slowly and neatly)
+	if (getenv("WALK") != nullptr)
+	{
+		const bool crouch = getenv("CROUCH") != nullptr;
+		const float speed = crouch ? 90.0f : 150.0f, y = firstTrunk.y + 4;
+		const float from = firstTrunk.x - 90, to = firstTrunk.x + 260;
+		for (float t = 0; t < (to - from) / speed; t += dt)
+		{
+			show.now = seconds + t;
+			show.Walk(99, Vec(from + speed * t, y, 0.5f), 1, crouch);
+			show.Step(dt);
+		}
+		show.now += 1;
+		show.Step(dt);
+		for (int k = 0; getenv("DUMP") != nullptr && k < MAX_PRINTS; k++)
+			if (show.PrintAt(k)->strength > 0)
+				printf("print %d: %.0f %.1f %s %.2f%s\n", k, show.PrintAt(k)->at.x, show.PrintAt(k)->at.y, show.PrintAt(k)->left ? "L" : "R", show.PrintAt(k)->strength, show.PrintAt(k)->smear ? " smear" : "");
 	}
 	for (Piece& p : pieces)
 	{
@@ -556,8 +577,8 @@ int main(int argc, char** argv)
 			const BloodCorner t[3] = {{holes[k][i].at, holes[k][i].u, holes[k][i].v}, {holes[k][i + 1].at, holes[k][i + 1].u, holes[k][i + 1].v}, {holes[k][i + 2].at, holes[k][i + 2].u, holes[k][i + 2].v}};
 			liquidTri(k == 0 ? BT_HOLE : BT_SLASH, HoleColour(blood), 1, t);
 		}
-	printf("%s: %d splashes, %d streams, %d pools, %d drops, %d lumps, %d limbs and shells, %d wounds\n", argv[2], show.Count(0), show.Count(1), show.Count(2), show.Count(3), show.Count(4),
-		(int)pieces.size(), (int)wounds.size());
+	printf("%s: %d splashes, %d streams, %d pools, %d drops, %d lumps, %d limbs and shells, %d wounds, %d prints\n", argv[2], show.Count(0), show.Count(1), show.Count(2), show.Count(3), show.Count(4),
+		(int)pieces.size(), (int)wounds.size(), show.Count(5));
 
 	FILE* f = fopen(argv[2], "wb");
 	if (f == nullptr)

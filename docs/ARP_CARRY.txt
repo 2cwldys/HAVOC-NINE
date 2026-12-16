@@ -72,8 +72,8 @@ anybody can carry, so nothing slows him until three quarters.
    * a pair (two Berettas, MK23s, Uzis, Five-seveNs or Skorpions) is one weapon of TS's for the pair and the single one beside it: the pair's class alone
      counts (until 2026-12-15 the single was counted as well, 1 or 2.5 kg too many).
    @handgun 1   @handgun_pair 2   @smg 2.5   @smg_pair 4   @shotgun 2.5   @rifle 2.5   @machinegun 6   @barrett 6   @mininglaser 4   @knife 0.3
-   @katana 1.5   @grenade 0.4
- The class of each TS weapon (0 to 45) is the table W_CLASS in ARP_H9Carry.sma, the pairs W_PAIR. The adventure's other gear (armor_leather#..., "Leather
+   @katana 1.5   @grenade 0.4   @flashlight 0.3
+ The class of each TS weapon (0 to 46) is the table W_CLASS in ARP_H9Carry.sma, the pairs W_PAIR. The adventure's other gear (armor_leather#..., "Leather
  Vest"; ammo_special#0, "Special Ammo") is weighed by its name: a Vest 1.5, Armor 2.5, a box of ammunition 0.1.
 
  Shipped examples: a full stack of 50 crystals is 50 kg, of Voidstone 100 kg: more than anybody carries, so a miner fills up long before a stack does. A

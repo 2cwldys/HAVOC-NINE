@@ -5,7 +5,8 @@
 //                                           spinning, the steps of a slow frame, the drawing between steps, a body thrown with its entity
 //                                           (it goes limp), shots put on the body as it is drawn, a death animation that leads the body
 //                                           to its end and hands it over with no jump, one that starts again (lying, and half way), the
-//                                           same on a body that lost an arm and a leg, and how far a body that lay goes when shot
+//                                           same on a body that lost an arm and a leg, one led into a wall, and how far a body that lay
+//                                           goes when shot; and that as it is drawn no bone comes off its parent (a stretched neck)
 //   ragdoll_test models <folder or .mdl>    every .mdl under them: whether a ragdoll can be on it, and its fall from its rest pose (and
 //                                           that it does not turn on the spot once it has fallen); the last line is N of M
 // The exit code is the number of failed checks.
@@ -180,6 +181,26 @@ static float Stretched(const Body& b)
 }
 
 static float Across(V3 a, V3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+
+// how far a bone of the body as it is drawn now is from its parent bone against the rest pose, the most of them: a neck drawn
+// stretched (its head off its neck), a shoulder or a hip pulled out of the trunk. Every piece is drawn on its own frame, so nothing
+// else holds the skeleton together as it is drawn
+static float Gap(const Body& b, const Rig& r, const Skel& s)
+{
+	Mat bones[h9gore::MAXBONES];
+	Drawn(b, r, bones);
+	float worst = 0.0f;
+	for (int i = 0; i < s.numbones; i++)
+	{
+		const int p = s.parent[i];
+		if (p < 0)
+			continue;
+		const float want = Len(Sub(Col(s.rest[i], 3), Col(s.rest[p], 3))), got = Len(Sub(Col(bones[i], 3), Col(bones[p], 3)));
+		worst = fmaxf(worst, fabsf(got - want));
+	}
+	return worst;
+}
+static float g_gap = 0.0f, g_stretch = 0.0f; // the most Gap and Stretched while an animation led (PlayAnim)
 
 // ---- the checks --------------------------------------------------------------------------------------------------------------------
 
@@ -754,6 +775,8 @@ static void PlayAnim(Body& b, const Skel& s, const Rig& r, float from, float to,
 		AnimAt(s, r, from, to, seconds, t, pts, bones);
 		SetTarget(b, pts, t);
 		Step(b, r, frame, origin, World);
+		g_gap = fmaxf(g_gap, Gap(b, r, s));
+		g_stretch = fmaxf(g_stretch, Stretched(b));
 		if (t > 0.1f)
 			for (int i = 0; i < P_N; i++)
 				if (b.on[i])
@@ -765,6 +788,7 @@ static void PlayAnim(Body& b, const Skel& s, const Rig& r, float from, float to,
 	}
 	Release(b, origin);
 	Step(b, r, frame, origin, World);
+	g_gap = fmaxf(g_gap, Gap(b, r, s));
 	for (int i = 0; i < P_N; i++)
 		after = fmaxf(after, Len(Sub(b.pos[i], last[i])));
 }
@@ -779,7 +803,9 @@ static void Led(const Skel& s, const Rig& r)
 	Body b;
 	Seed(b, r, bones, NB, nullptr, origin, World);
 	float off, before, after;
+	g_gap = 0.0f;
 	PlayAnim(b, s, r, 0.0f, 0.8f, 0.9f, origin, off, before, after);
+	CHECK(g_gap < 0.05f);
 	const float pelvisAtEnd = b.pos[P_PELVIS].z;
 	for (int i = 0; i < 900 && !b.settled; i++)
 		Step(b, r, STEP, origin, World);
@@ -805,7 +831,9 @@ static void LedAgain(const Skel& s, const Rig& r)
 	for (int i = 0; i < 600 && !b.settled; i++)
 		Step(b, r, STEP, origin, World);
 	float off, before, after;
+	g_gap = 0.0f;
 	PlayAnim(b, s, r, 0.0f, 0.6f, 0.5f, origin, off, before, after);
+	CHECK(g_gap < 0.05f); // led up off the floor that holds it: the head stays on the neck as it is drawn (it was 2.9 off)
 	const float raised = b.pos[P_NECK].z;
 	float last = Facing(b), late = 0;
 	for (int i = 0; i < 900 && !b.settled; i++)
@@ -840,7 +868,11 @@ static void Danced(const Skel& s, const Rig& r)
 	memcpy(lay, b.pos, sizeof(lay));
 	b.dance = true;
 	float off, before, after;
+	g_gap = g_stretch = 0.0f;
 	PlayAnim(b, s, r, 0.0f, 0.6f, 0.5f, origin, off, before, after);
+	printf("danced: as it danced the trunk was %.1f%% out of its shape and a bone drawn %.2f off its parent at most\n", g_stretch * 100.0f, g_gap);
+	CHECK(g_stretch < 0.05f); // a dance holds no point to the animation's pose: the trunk keeps its own shape (it drifted 80% apart)
+	CHECK(g_gap < 0.05f);     // and the head stays on the neck (it was drawn 8 off it)
 	float moved = 0;
 	for (int i = 0; i < P_N; i++)
 		moved = fmaxf(moved, Len(Sub(b.pos[i], lay[i])));
@@ -851,6 +883,26 @@ static void Danced(const Skel& s, const Rig& r)
 	CHECK(Finite(b) && b.settled);
 	CHECK(moved > 1.0f && raised < 30.0f);
 	CHECK(b.pos[P_PELVIS].z < 16.0f && PastLimits(b) < 0.05f && Stretched(b) < 0.02f);
+}
+
+// the body falls forward into a wall as its death animation leads it: the wall holds what strikes it and the rest goes on with the
+// animation, and as it is drawn it holds together (no neck drawn stretched)
+static void LedIntoWall(const Skel& s, const Rig& r)
+{
+	Mat bones[h9gore::MAXBONES];
+	V3 pts[P_N];
+	const V3 origin = Vec(0, 0, 36);
+	AnimAt(s, r, 0.0f, -0.8f, 0.9f, 0.0f, pts, bones);
+	Body b;
+	Seed(b, r, bones, NB, nullptr, origin, World);
+	g_wall = 25.0f;
+	float off, before, after;
+	g_gap = 0.0f;
+	PlayAnim(b, s, r, 0.0f, -0.8f, 0.9f, origin, off, before, after);
+	printf("wall: led into a wall, a point was held %.1f from the animation; a bone drawn %.2f off its parent at most\n", off, g_gap);
+	CHECK(Finite(b) && off > 10.0f); // the wall held the head
+	CHECK(g_gap < 0.05f);            // and it stays on the neck as it is drawn (it was 3.6 off)
+	g_wall = 1e9f;
 }
 
 // the animation starts again half way through (a new normal_die while dying): the body is led back by it at once, then to its end
@@ -1017,6 +1069,7 @@ int main(int argc, char** argv)
 	Led(s, r);
 	LedAgain(s, r);
 	Danced(s, r);
+	LedIntoWall(s, r);
 	Restarted(s, r);
 	LedCut(s, r);
 	Mismatch(s, r);

@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include <vector>
 
 namespace wx
 {
@@ -219,7 +220,8 @@ inline State Blend(const State& a, const State& b, float t)
 // ---- the columns: what is open to the sky round the camera ----------------------------------------------------------------------------------------
 //
 // The ground round the camera in cells of 64 units. Each knows the height down to which rain falls in it: up to the sky from the camera's height, down to
-// the ground; under a roof, what lies over the roof. A cell holds until its turn comes again, so a door, a lift or a ship is noticed after a second or two.
+// the ground; under a roof, what lies over the roof. A cell holds until its turn comes again; a cell under a brush entity that moves, comes or goes
+// (a door, a lift, a ship: Brushes below) is found again before the others.
 
 struct Tracer
 {
@@ -236,6 +238,7 @@ struct Cell
 	float when = 0;           // the time it was found
 	bool open = false;
 	bool water = false;       // the floor is the surface of water
+	bool stale = false;       // a brush entity over or under it moved: found again before the others, kept as it was till then
 };
 
 class Field
@@ -277,7 +280,21 @@ public:
 			}
 	}
 
-	// Finds at most `cells` cells, the unknown ones nearest to the eye first, then the known ones in turn.
+	// Something in this box moved: its cells are found again before the others, and till then say what they said.
+	void Again(const V3& lo, const V3& hi)
+	{
+		const int x0 = (int)floorf(lo.x / SIZE), y0 = (int)floorf(lo.y / SIZE);
+		const int x1 = (int)floorf(hi.x / SIZE), y1 = (int)floorf(hi.y / SIZE);
+		for (int y = y0; y <= y1 && y < y0 + N; y++)
+			for (int x = x0; x <= x1 && x < x0 + N; x++)
+			{
+				Cell& c = m_cell[Index(x, y)];
+				if (c.cx == x && c.cy == y)
+					c.stale = true;
+			}
+	}
+
+	// Finds at most `cells` cells, the unknown and the stale ones nearest to the eye first, then the known ones in turn.
 	void Update(const V3& eye, float now, int cells, Tracer& tr)
 	{
 		const int ex = (int)floorf(eye.x / SIZE), ey = (int)floorf(eye.y / SIZE);
@@ -285,7 +302,7 @@ public:
 		{
 			const int cx = ex + Off(m_order[i] & 255), cy = ey + Off(m_order[i] >> 8);
 			Cell& c = m_cell[Index(cx, cy)];
-			if (c.cx == cx && c.cy == cy)
+			if (c.cx == cx && c.cy == cy && !c.stale)
 				continue;
 			Find(c, cx, cy, eye, now, tr);
 			cells--;
@@ -487,6 +504,194 @@ public:
 		c.top = hit.z;
 		c.open = true;
 		Ground(c, a, tr);
+		// Nothing falls below the roof the eye saw: a line from up there that goes through it (a door the engine's list left out, the sky
+		// under it) ends on it.
+		if (c.floor < ceiling)
+		{
+			c.floor = ceiling;
+			c.water = false;
+		}
+	}
+};
+
+// ---- brush entities: doors, trains, walls, ships ----------------------------------------------------------------------------------------------------
+//
+// The engine's traces meet the brush entities of its physents list, and that list holds at most 600 less the player slots, in the order of the
+// entities' numbers: on a map with more solid brush entities in view than that (the hive has 698 before its bay gates, entities 1851 to 1858) the last
+// ones are left out, and the rain fell through a closed roof door. So the weather keeps its own list, traces each line against those of them whose box
+// it crosses, and has the columns under one that moves, comes or goes found again: while it moves at most every AGAIN seconds, and once as it stops.
+
+struct Brush
+{
+	int index = 0; // the entity's number
+	V3 lo, hi;     // its box in the world
+};
+
+// The line from a to b crosses the box (a little larger: the trace finds what is in it).
+inline bool Crosses(const Brush& br, const V3& a, const V3& b)
+{
+	float t0 = 0, t1 = 1;
+	const float A[3] = {a.x, a.y, a.z}, D[3] = {b.x - a.x, b.y - a.y, b.z - a.z};
+	const float LO[3] = {br.lo.x - 1, br.lo.y - 1, br.lo.z - 1}, HI[3] = {br.hi.x + 1, br.hi.y + 1, br.hi.z + 1};
+	for (int k = 0; k < 3; k++)
+	{
+		if (fabsf(D[k]) < 1e-6f)
+		{
+			if (A[k] < LO[k] || A[k] > HI[k])
+				return false;
+			continue;
+		}
+		float u = (LO[k] - A[k]) / D[k], v = (HI[k] - A[k]) / D[k];
+		if (u > v)
+		{
+			const float s = u;
+			u = v;
+			v = s;
+		}
+		t0 = u > t0 ? u : t0;
+		t1 = v < t1 ? v : t1;
+		if (t0 > t1)
+			return false;
+	}
+	return true;
+}
+
+// What the world gave for a line from a to b (`frac`, 1: nothing in the way; `inside`), made nearer by the brushes of the list it crosses. `model(br, frac,
+// inside)` traces one of them. Returns the place in the list of the one it ends at, -1: the world's answer stands.
+template <class M>
+int NearestBrush(const std::vector<Brush>& list, const V3& a, const V3& b, float& frac, bool& inside, M model)
+{
+	int which = -1;
+	for (size_t i = 0; i < list.size() && !inside; i++)
+	{
+		if (!Crosses(list[i], a, b))
+			continue;
+		float f = 1;
+		bool in = false;
+		model(list[i], f, in);
+		if (in)
+		{
+			inside = true;
+			frac = 0;
+			return (int)i;
+		}
+		if (f < frac)
+		{
+			frac = f;
+			which = (int)i;
+		}
+	}
+	return which;
+}
+
+class Brushes
+{
+public:
+	static constexpr float AGAIN = 0.3f;  // seconds between the columns under a moving one being found again
+	static constexpr float NEAR = 4096.0f; // along the ground from the eye: further ones are left out of the list
+
+	void Clear()
+	{
+		m_seen.clear();
+		m_list.clear();
+		m_frame = 0;
+	}
+
+	// A frame begins: the brush entities seen in it are given with Note, then Moved.
+	void Begin(const V3& eye)
+	{
+		m_list.clear();
+		m_frame++;
+		m_eye = eye;
+	}
+
+	// One solid brush entity of the frame: its number, its box in the world, where it stands and how it is turned.
+	void Note(int index, const V3& lo, const V3& hi, const V3& origin, const V3& angles)
+	{
+		if (index <= 0 || index > 65535 || lo.x > m_eye.x + NEAR || hi.x < m_eye.x - NEAR || lo.y > m_eye.y + NEAR || hi.y < m_eye.y - NEAR)
+			return;
+		if ((size_t)index >= m_seen.size())
+			m_seen.resize(index + 64);
+		Seen& s = m_seen[index];
+		s.frame = m_frame;
+		s.nowLo = lo;
+		s.nowHi = hi;
+		s.same = s.known && Near(s.origin, origin) && Near(s.angles, angles);
+		s.origin = origin;
+		s.angles = angles;
+		Brush b;
+		b.index = index;
+		b.lo = lo;
+		b.hi = hi;
+		m_list.push_back(b);
+	}
+
+	// The boxes whose columns are to be found again, given to `again(lo, hi)`.
+	template <class F>
+	void Moved(float now, F again)
+	{
+		for (Seen& s : m_seen)
+		{
+			if (!s.known && s.frame != m_frame)
+				continue;
+			if (s.frame != m_frame) // gone
+			{
+				again(s.askLo, s.askHi);
+				s = Seen();
+				continue;
+			}
+			if (!s.known) // come
+			{
+				s.known = true;
+				Ask(s, now, again);
+				continue;
+			}
+			if (!s.same)
+			{
+				s.moving = true;
+				if (now - s.askAt >= AGAIN || now < s.askAt)
+					Ask(s, now, again);
+			}
+			else if (s.moving) // it has stopped
+			{
+				s.moving = false;
+				Ask(s, now, again);
+			}
+		}
+	}
+
+	const std::vector<Brush>& List() const { return m_list; }
+
+private:
+	struct Seen
+	{
+		int frame = -1;
+		bool known = false, same = false, moving = false;
+		V3 origin, angles, nowLo, nowHi;
+		V3 askLo, askHi; // its box when its columns were last found again
+		float askAt = -1;
+	};
+	std::vector<Seen> m_seen; // by the entity's number
+	std::vector<Brush> m_list;
+	int m_frame = 0;
+	V3 m_eye;
+
+	static bool Near(const V3& a, const V3& b) { return fabsf(a.x - b.x) < 0.05f && fabsf(a.y - b.y) < 0.05f && fabsf(a.z - b.z) < 0.05f; }
+
+	// Where it was and where it is now.
+	template <class F>
+	static void Ask(Seen& s, float now, F again)
+	{
+		V3 lo = s.nowLo, hi = s.nowHi;
+		if (s.askAt >= 0)
+		{
+			lo = V3(fminf(lo.x, s.askLo.x), fminf(lo.y, s.askLo.y), fminf(lo.z, s.askLo.z));
+			hi = V3(fmaxf(hi.x, s.askHi.x), fmaxf(hi.y, s.askHi.y), fmaxf(hi.z, s.askHi.z));
+		}
+		again(lo, hi);
+		s.askLo = s.nowLo;
+		s.askHi = s.nowHi;
+		s.askAt = now;
 	}
 };
 
@@ -505,6 +710,20 @@ public:
 		m_turn = 0;
 	}
 
+	// As Field::Again: the squares round this box.
+	void Again(const V3& lo, const V3& hi)
+	{
+		const int x0 = (int)floorf((lo.x - FAR_WIDE) / FAR_SIZE), y0 = (int)floorf((lo.y - FAR_WIDE) / FAR_SIZE);
+		const int x1 = (int)floorf((hi.x + FAR_WIDE) / FAR_SIZE), y1 = (int)floorf((hi.y + FAR_WIDE) / FAR_SIZE);
+		for (int y = y0; y <= y1 && y < y0 + N; y++)
+			for (int x = x0; x <= x1 && x < x0 + N; x++)
+			{
+				Cell& c = m_cell[Index(x, y)];
+				if (c.cx == x && c.cy == y)
+					c.stale = true;
+			}
+	}
+
 	// As Field::Update. A square with a part that has no sky over it is left out.
 	void Update(const V3& eye, float now, int cells, Field& field, Tracer& tr)
 	{
@@ -513,7 +732,7 @@ public:
 		{
 			const int cx = ex + field.OrderX(i), cy = ey + field.OrderY(i);
 			const Cell& c = m_cell[Index(cx, cy)];
-			if (c.cx == cx && c.cy == cy)
+			if (c.cx == cx && c.cy == cy && !c.stale)
 				continue;
 			Find(cx, cy, eye, now, field, tr);
 			cells--;
@@ -698,6 +917,13 @@ inline FogLine Both(const FogLine& a, const FogLine& b)
 
 // How much of the weather's fog a map gets by the share of its places that are under the sky: none where it is mostly indoors.
 inline float FogShare(float openShare) { return Smooth(0.06f, 0.18f, openShare); }
+
+// How much of the weather's fog is seen from here: all of it out under the sky, a light haze at most under a roof or a closed door (the columns say
+// which, doors and ships among them). `exposed` 0 to 1 (h9_weather.cpp: s_exposed). It was 0.4 indoors, and a closed hangar stood in thick fog.
+const float FOG_INDOORS = 0.12f;
+const float FOG_SECONDS = 1.2f; // the fog comes in or thins out over about so long: a door that opens, a step out
+inline float FogOpen(float exposed) { return Lerp(FOG_INDOORS, 1.0f, Clamp(exposed, 0.0f, 1.0f)); }
+inline float Toward(float v, float to, float dt, float seconds) { return v + (to - v) * Clamp(dt / seconds, 0.0f, 1.0f); }
 
 // ---- the clouds -------------------------------------------------------------------------------------------------------------------------------------
 

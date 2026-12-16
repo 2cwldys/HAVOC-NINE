@@ -35,6 +35,7 @@ model's own texture again. Without the render interface, or without a worker thr
 #include "h9_hands.h"
 #include "h9_handsgen.h"
 #include "h9_handsbake.h"
+#include "h9_gore.h" // H9Gore_ViewHands
 
 #include <stdio.h>
 #include <string.h>
@@ -298,6 +299,7 @@ void Tick()
 void H9Hands_Begin(struct model_s* model, void* studiohdr)
 {
 	s_swaps = 0;
+	H9Gore_ViewHands(studiohdr); // H9: the blood on this player's hands (h9_gore.cpp, h9_nr_bloodmodels)
 	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
 	if (s_api == nullptr || s_api->GL_CreateTexture == nullptr || model == nullptr || hdr == nullptr)
 		return;

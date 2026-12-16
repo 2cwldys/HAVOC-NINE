@@ -48,8 +48,8 @@ enum SELLING
 }
 
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
-// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44 and mining laser 45
-#define MAX_WEAPONS 46
+// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45 and flashlight 46
+#define MAX_WEAPONS 47
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -98,7 +98,8 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	90,//"mg42" (H9: 42, a copy of the M60E3's row)
 	210,//"smartpistol" (H9: 43, as the Glock-18)
 	200,//"smartsmg" (H9: 44, as the MP7)
-	400//"mininglaser" (H9: 45, four packs of mining cells)
+	400,//"mininglaser" (H9: 45, four packs of mining cells)
+	0//"flashlight" (H9: 46, no rounds)
 }
 
 // the max possible in any given area is 44 assuming
@@ -321,10 +322,10 @@ public plugin_init()
 	p_ImplantPrice = register_cvar("arp_h9_implant_price","5000")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
-	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a fifth more or less), at times wearing
+	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a third more or less), at times wearing
 	// another of arp_h9_salesmen_models when his own is one of them. Who kills one in a town is wanted by its holder with five stars (ARP_H9Wanted)
 	register_cvar("arp_h9_salesmen","0")
-	register_cvar("arp_h9_salesmen_respawn","600")
+	register_cvar("arp_h9_salesmen_respawn","450")
 	register_cvar("arp_h9_salesmen_models","models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl")
 	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
 	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
@@ -3381,32 +3382,20 @@ SellTitle(id,Out[],Len)
 		copy(Out,Len,"Sell (nothing of yours)")
 }
 
-// what the player carries and this salesman buys; All: what he buys and the player has none of, with its price. A player who has nothing for him sees that at once
+// H9: only what the player carries and this salesman buys (the Mineral Trader's ores and crystals among them): what he buys and the
+// player has none of is not listed (All stays for the old "all" row's handler). A player who has nothing for him is told so
 SellMenu(id,bool:All = false)
 {
-	new Rest,Line[64],Title[40]
+	new Rest,Title[40]
 	TaxTitle(id,"ARP Sell",Title,39)
 	new Menu = menu_create(Title,"SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
-	if(!All && !Rows && Rest)
-	{
-		menu_destroy(Menu)
-		client_print(id,print_chat,"[ARP] You carry nothing that is bought here. These things are:")
-		SellMenu(id,true)
-		return
-	}
-
-	if(!All && Rest)
-	{
-		format(Line,63,"* What else is bought here (%d)",Rest)
-		menu_additem(Menu,Line,"all")
-	}
 
 	if(Rows)
 		arpvgui_menu_display(id,Menu,"arpnpc.sell",Title,"SellMenuHandle")
 	else
 	{
 		menu_destroy(Menu)
-		client_print(id,print_chat,"[ARP] Nothing is bought here right now.")
+		client_print(id,print_chat,Rest ? "[ARP] You carry nothing that is bought here." : "[ARP] Nothing is bought here right now.")
 	}
 }
 

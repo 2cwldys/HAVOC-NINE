@@ -161,6 +161,8 @@ new p_HoverMessage
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
 new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
+new p_H9NpcCursor	// H9: arp_npc_cursor, 1 asks an H9 game for its cursor while an NPC's menu is open (ARP_H9AtSalesman), 0 keeps the menus keys-only
+new g_H9AtSalesman[MAX_PLAYERS + 1]	// H9: the NPC whose menu the player opened with the use key (NpcUse), 0 none; kept while he is in reach of it
 new p_H9ZoneFace	// H9: arp_h9_zone_face, the half-angle in degrees within which a player must face a terminal without a body (a zone NPC) to be told of it and to use it; 0 is stock ARP: any way he faces
 new p_H9ZoneHint	// H9: arp_h9_zone_hint, 1 names a terminal without a body (a zone NPC) only within the use key's reach, 0 is stock ARP: wherever one is in sight
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
@@ -1137,6 +1139,8 @@ public plugin_precache()
 	p_H9ZoneFace = register_cvar("arp_h9_zone_face","0")
 	// H9: the use key reaches an NPC (a salesman behind his counter) this far, or as far as its own plugin wrote (fuser4), whichever is more; 0: stock ARP
 	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
+	// H9: 1 brings an H9 player's cursor up while a salesman's (any NPC's) menu is open, so a choice can be double-clicked; 0 keeps them keys-only for everyone
+	p_H9NpcCursor = register_cvar("arp_npc_cursor","1")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
 	register_srvcmd("arp_h9_level","H9_CmdLevel")
 	// H9: 1 sends the HUD as a panel to the games that draw it, 0 sends everyone the text HUD; the seconds before a HUD that
@@ -2388,6 +2392,7 @@ public plugin_end()
 public client_disconnect(id)	
 {
 	remove_task(id + MAX_PLAYERS * 2)
+	g_H9AtSalesman[id] = 0
 	g_WantKey[id][0] = 0
 	g_CharOut[id] = false
 	g_H9Faction[id] = 0
@@ -3255,6 +3260,10 @@ public client_PreThink(id)
 				new Plugin = entity_get_int(Index,EV_INT_iuser3),Handler[32]
 				entity_get_string(Index,EV_SZ_noise,Handler,31)
 				
+				// H9: a living salesman of msscript's (his body, the NPC's iuser2): the context menu of the use key comes up instead, its Shop row is this (H9_SalesmanUse)
+				if(H9_SalesmanMenu(id,Index))
+					return
+
 				Data[0] = id
 				Data[1] = Index
 				
@@ -4808,6 +4817,9 @@ public ResetDisplay(id)
 
 NpcUse(Handler[],Plugin,id,Index)
 {
+	// H9: NpcUse is the single place the "at a salesman" flag is set (ARP_H9AtSalesman: the menus he is shown now ask for the mouse)
+	g_H9AtSalesman[id] = Index
+
 	new Forward = CreateOneForward(Plugin,Handler,FP_CELL,FP_CELL),Return
 	// duplicate code, but whatever
 	if(Forward < 0)
@@ -4898,6 +4910,7 @@ public plugin_natives()
 	register_native("ARP_ItemSet","_ARP_ItemSet")
 	register_native("ARP_ItemDone","_ARP_ItemDone")
 	register_native("ARP_H9Toast","_ARP_H9Toast")
+	register_native("ARP_H9AtSalesman","_ARP_H9AtSalesman")
 	
 	// H9: the team of a player and the names of the teams (include\ApolloRP_H9Teams.inc)
 	register_native("ARP_H9_TeamOf","_ARP_H9_TeamOf")
@@ -8149,6 +8162,27 @@ public _ARP_H9Toast(Plugin,Params)
 	return H9_Toast(get_param(1),Text)
 }
 
+// H9: ARP_H9AtSalesman(id): 1 while the player is at the NPC whose menu he opened with the use key (NpcUse) and arp_npc_cursor is 1, so the
+// menu built now asks for the mouse (include\ApolloRP_VGui.inc). The mark goes when he dies, leaves, or walks out of the NPC's reach (its
+// arp_h9_npc_reach or fuser4, at least stock ARP's 100, and 64 units more): a menu shown after that, which replaces the NPC's, is keys-only.
+public _ARP_H9AtSalesman(Plugin,Params)
+{
+	new id = get_param(1)
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new Npc = g_H9AtSalesman[id]
+	if(!Npc || !get_pcvar_num(p_H9NpcCursor))
+		return 0
+
+	if(!is_user_alive(id) || !is_valid_ent(Npc) || get_entity_distance(id,Npc) > max(100,max(floatround(entity_get_float(Npc,EV_FL_fuser4)),get_pcvar_num(p_H9NpcReach))) + 64)
+	{
+		g_H9AtSalesman[id] = 0
+		return 0
+	}
+	return 1
+}
+
 public _ARP_ItemDone(Plugin,Params)
 {
 	if(Params != 1)
@@ -10036,4 +10070,55 @@ bool:H9_FacesZone(id,ent)
 	pev(id,pev_v_angle,ang)
 	angle_vector(ang,ANGLEVECTOR_FORWARD,fwd)
 	return (fwd[0] * to[0] + fwd[1] * to[1] + fwd[2] * to[2]) / len >= floatcos(deg,degrees)
+}
+
+// H9: the use key on a living salesman of msscript's (arp_h9_salesmen; the NPC's iuser2 is his body) asks ARP_H9Ctx first (arp_h9_ctx_npc): 1 when its menu of the NPC is up,
+// whose Shop row is H9_SalesmanUse. A server without ARP_H9Ctx, or with it paused, has the shop at once, as before
+H9_SalesmanMenu(id,Npc)
+{
+	new Body = entity_get_int(Npc,EV_INT_iuser2),Mark[8]
+	if(Body <= MAX_PLAYERS || !is_valid_ent(Body))
+		return 0
+	entity_get_string(Body,EV_SZ_noise1,Mark,7)
+	if(!equal(Mark,"ms_arp"))
+		return 0
+
+	new pid = find_plugin_byfile("ARP_H9Ctx.amxx")
+	if(pid < 0)
+		return 0
+
+	new fid = get_func_id("H9Ctx_NpcPress",pid)
+	if(fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(Body)
+	callfunc_push_int(1)
+	callfunc_push_int(Npc)
+
+	return callfunc_end() == 1
+}
+
+// H9: ARP_H9Ctx's Shop row on a salesman: the use key on his NPC as it was, his shop (the event NPC_Use, then the NPC's handler)
+public H9_SalesmanUse(id,Npc)
+{
+	if(!is_user_alive(id) || Npc <= MAX_PLAYERS || !is_valid_ent(Npc))
+		return 0
+
+	static Classname[33],Data[3]
+	entity_get_string(Npc,EV_SZ_classname,Classname,32)
+	if(!equal(Classname,g_NpcClassname))
+		return 0
+
+	new Plugin = entity_get_int(Npc,EV_INT_iuser3),Handler[32]
+	entity_get_string(Npc,EV_SZ_noise,Handler,31)
+
+	Data[0] = id
+	Data[1] = Npc
+	if(_CallEvent("NPC_Use",Data,2))
+		return 1
+
+	NpcUse(Handler,Plugin,id,Npc)
+
+	return 1
 }

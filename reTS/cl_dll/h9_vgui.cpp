@@ -19,6 +19,10 @@
 #include "h9_arphud.h" // H9ArpHud_RollClick: the "^" of the ARP HUD panels
 #include "ms/objpanel.h" // MSObjPanel_Click: the "^" and the "X" of an adventure's objectives
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
+#include "h9_vgui_mouse.h" // a double-click on a menu's choice or a panel's button
+#ifdef _WIN32
+extern "C" __declspec(dllimport) unsigned int __stdcall GetDoubleClickTime(void); // user32: the system's double-click time, ms
+#endif
 
 #include <string.h>
 #include <stdio.h>
@@ -41,8 +45,30 @@ cvar_t* s_cvStrip;   // cl_h9_marks_strip: 0 draws no row of marks under the top
 cvar_t* s_cvReinforce; // cl_h9_show_reinforce: 0 hides the line that counts down this side's next respawn wave and the list of who waits for it
 cvar_t* s_cvZones;   // tsm_show_zones: 0 draws no mark on the world, through the walls; the row under the top stack stays
 cvar_t* s_cvAim;     // cl_h9_aimplaque: 0 draws TS's aim names always and shows no "aim" notice
+cvar_t* s_cvMouse;   // cl_h9_vgui_mouse: 0 takes no click on a menu's choice or a panel's button (only the title boxes'), and no menu brings the cursor up
+cvar_t* s_cvNpcCursor; // cl_h9_npc_cursor: 0 keeps a menu that asks for the mouse (an ARP salesman's) keys-only, with no cursor
+
+static_assert(h9vmouse::kRowGap == H9V_ROW_GAP && h9vmouse::kRowOff == H9V_ROW_OFF, "h9_vgui_mouse.h's row flags are h9_vgui.h's");
+h9vmouse::Clicks s_Clicks;      // the menu row or panel button a first click marked (a menu row: its key; a button: 1000 + 100 * slot + control)
+float s_flMenuCursorUntil = -1; // a menu that asked for the mouse holds the cursor up until then (a moment past its close, for the next page)
+bool s_bMenuCursor = false;     // it did at the last frame
 
 bool s_bInited = false;
+
+// The mouse may pick: the cursor is up and the player has not turned it off (cl_h9_vgui_mouse 0)
+bool MouseOn()
+{
+	return g_iVisibleMouse && (!s_cvMouse || s_cvMouse->value != 0.0f);
+}
+
+double ClickWindow()
+{
+#ifdef _WIN32
+	return h9vmouse::Window(GetDoubleClickTime());
+#else
+	return h9vmouse::Window(0);
+#endif
+}
 
 // LOOK: the server's word on the names TS draws over the player the crosshair is on (H9Look).
 bool s_bLookMate = false;       // the teammate's name is left out: the server shows a plaque of him
@@ -1093,6 +1119,21 @@ void Frame()
 		s_pMenuPanel->getPos(px, py);
 		s_pMenuPanel->SetMinHot(g_iVisibleMouse && s_pMenuPanel->MinBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1);
 		s_pMenuPanel->SetRollHot(g_iVisibleMouse && s_pMenuPanel->RollBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1);
+		// the choice under the mouse is lit, the one a first click marked more so (h9_vgui_mouse.h)
+		s_pMenuPanel->SetRowHot(MouseOn() ? s_pMenuPanel->RowAt(mx, my) : 0);
+		s_pMenuPanel->SetRowMarked(MouseOn() && s_Clicks.marked >= 1 && s_Clicks.marked <= 10 ? s_Clicks.marked : 0);
+	}
+
+	// A menu that asked for the mouse (an ARP salesman's) brings the cursor up while it is open, and a moment past its close, so a page that
+	// replaces it keeps the cursor where it is; UpdateCursorState is the cursor's one owner, and M's or I's window keeps it up as ever.
+	if (H9Vgui_MenuWantsCursor())
+		s_flMenuCursorUntil = now + 0.6f;
+	else if (s_flMenuCursorUntil > now + 0.6f)
+		s_flMenuCursorUntil = -1.0f; // the clock went back (a new map)
+	if (s_bMenuCursor != H9Vgui_WantsCursor())
+	{
+		s_bMenuCursor = !s_bMenuCursor;
+		gViewPort->UpdateCursorState();
 	}
 
 	// The notices: gone when faded; the ones at the top stack from the top of the safe area, the
@@ -1247,6 +1288,8 @@ void Frame()
 			int mx = 0, my = 0;
 			IN_GetMousePos(&mx, &my);
 			p->SetTitleBoxHot(g_iVisibleMouse ? p->TitleBoxHit(mx, my) : 0);
+			p->SetButtonHot(MouseOn() ? p->ButtonAt(mx, my) : 0);
+			p->SetButtonMarked(MouseOn() && s_Clicks.marked > 1000 + 100 * i && s_Clicks.marked < 1100 + 100 * i ? s_Clicks.marked - 1000 - 100 * i : 0);
 		}
 		// A panel anchored along the top, still in the top quarter and reaching into the middle half of the screen, where the stack is
 		// centred, belongs to the top stack. One in a corner that stops short of the middle half (the Officer's waiting list at the top
@@ -1454,6 +1497,8 @@ void H9Vgui_Init()
 	s_cvReinforce = CVAR_CREATE("cl_h9_show_reinforce", "1", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE("_h9vgui", Enabled() ? "1" : "0", FCVAR_USERINFO);
 	s_cvArp = CVAR_CREATE("cl_h9_arpvgui", "1", FCVAR_ARCHIVE);
+	s_cvMouse = CVAR_CREATE("cl_h9_vgui_mouse", "1", FCVAR_ARCHIVE);
+	s_cvNpcCursor = CVAR_CREATE("cl_h9_npc_cursor", "1", FCVAR_ARCHIVE);
 	s_cvArpInfo = CVAR_CREATE("_h9arpvgui", "1", FCVAR_USERINFO);
 	s_cvAim = CVAR_CREATE("cl_h9_aimplaque", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnHookUserMsg("H9Vgui", __MsgFunc_H9Vgui);
@@ -1503,6 +1548,7 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 		return false;
 	s_Twinned = *m;
 	s_pMenuPanel->SetMenu(s_Twinned);
+	s_Clicks = h9vmouse::Clicks(); // a mark on the menu before is no mark on this one
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
@@ -1738,9 +1784,53 @@ bool H9Vgui_MinClick(int buttons)
 		have = s_pMenuPanel->MinBox(x0, y0, x1, y1);
 		if (OnBox(have, x0, y0, x1, y1, mx, my))
 			return H9Min_Minimize(h9min::MENU, "");
+		// a choice: the first click marks it, a second on it within the double-click time picks it as its number key would
+		const int key = MouseOn() && gHUD.m_Menu.m_fMenuDisplayed && !s_bMenuRolled ? s_pMenuPanel->RowAt(mx, my) : 0;
+		if (key)
+		{
+			if (h9vmouse::Click(s_Clicks, key, gHUD.m_flTime, ClickWindow()))
+				gHUD.m_Menu.SelectMenuItem(key);
+			return true; // used up: never a shot, never a click on what lies under it
+		}
+	}
+	// a server panel's button (a vote's, a talk's): the same, and a pick sends what its number key sends
+	if (MouseOn() && Enabled())
+	{
+		int best = -1, bestCtl = 0, bestOrder = 0;
+		for (int i = 0; i < H9V_MAX_PANELS; i++)
+		{
+			const PanelSlot& s = s_Panels[i];
+			if (!s.used || !s.committed || !s.shown || s.min || s.rolled || !s_pServerPanels[i] || (best >= 0 && s.order < bestOrder))
+				continue;
+			const int ctl = s_pServerPanels[i]->ButtonAt(mx, my);
+			if (ctl)
+			{
+				best = i;
+				bestCtl = ctl;
+				bestOrder = s.order;
+			}
+		}
+		if (best >= 0)
+		{
+			if (h9vmouse::Click(s_Clicks, 1000 + 100 * best + bestCtl, gHUD.m_flTime, ClickWindow()))
+				SendReply(s_Panels[best].live.id, bestCtl, "1");
+			return true;
+		}
 	}
 	// the boxes of the adventure's windows, its objectives and the key list, and the "^" of the ARP HUD panels
 	return g_iVisibleMouse && (PanelClick(mx, my) || MSObjPanel_Click(mx, my) || H9ArpHud_RollClick(mx, my));
+}
+
+bool H9Vgui_MenuWantsCursor()
+{
+	return Enabled() && s_pMenuPanel && h9vmouse::MenuWantsCursor(s_Twinned.flags, s_bSkinned && gHUD.m_Menu.m_fMenuDisplayed && !s_bMenuRolled && !s_bMenuMin,
+		s_cvNpcCursor ? s_cvNpcCursor->value : 1.0f, s_cvMouse ? s_cvMouse->value : 1.0f);
+}
+
+bool H9Vgui_WantsCursor()
+{
+	return H9Vgui_MenuWantsCursor() || (s_flMenuCursorUntil > 0.0f && gHUD.m_flTime < s_flMenuCursorUntil && Enabled() &&
+		(!s_cvNpcCursor || s_cvNpcCursor->value != 0.0f) && (!s_cvMouse || s_cvMouse->value != 0.0f));
 }
 
 bool H9Vgui_MenuSkinned()

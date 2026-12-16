@@ -2,7 +2,7 @@ ADDING A WEAPON -- the one process for every weapon H9 adds to The Specialists
 =============================================================================
 
 H9's weapons so far: the PPSh-41 (39), the laser rifle (40), the Mech's rocket launcher (41), the red laser MG42
-(42), the smart pistol (43) and the smart SMG (44). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
+(42), the smart pistol (43), the smart SMG (44), the mining laser (45) and the flashlight (46). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
 with the files and the names in each, and the traps the MG42 found. The folders of the last two (laserrifle\,
 mg42\, each with a README and build\ scripts) are the worked examples.
 
@@ -88,7 +88,9 @@ mg42\, each with a README and build\ scripts) are the worked examples.
   AMXMODX\plugins\include\tsconst.inc and its copy H9XASH\ts\addons\amxmodx\scripting\include\tsconst.inc: TSW_<NAME>
                  in the enum, TSMAX_WEAPONS as the module's, the list of give ids; AMXMODX\H9-SOURCE.txt an item.
   Build the module (D:\temp\slots128-work\build_amxx.ps1 -Only tsx, under the lock) and put it in the Steam install
-  as well as H9XASH: build.bat copies the Steam install's addons over H9XASH.
+  as well as H9XASH: build.bat copies the Steam install's addons over H9XASH. Without that folder, the reproducible build
+  AMXMODX\H9-SOURCE.txt describes (the hlsdk and metamod-hl1 commits it names, MSBuild, Win32 Release) makes the same
+  module; the flashlight's (46) was built that way.
 
 
 6. THE PLUGINS
@@ -125,6 +127,9 @@ mg42\, each with a README and build\ scripts) are the worked examples.
       ammunition counters sell the adventure gear (gun_smartpistol#0 1800, gun_smartsmg#0 4200).
   Sounds by arithmetic: export-weapons\smartpistol\build\make_sounds.py (and smartsmg's; lock beep: make_lock_beep.py).
   ARP_H9Guns.sma     g_WorldModel (the model the game throws each id as)
+  ARP_H9Carry.sma    WEAPONS and W_CLASS (its class, a "@" line of weights.ini)
+  An item that is not ARP_TS's own (the flashlight: ARP_Items' Flashlight): that plugin tells ARP_TS its id (H9_FlashlightItem),
+      so ARP_H9Guns, ARP_H9Wanted and ARP_H9Carry find it as a gun's item; a tool goes into arp_h9_law_tools.
 
 
 7b. MSSCRIPT (the adventure, msscript\)

@@ -70,7 +70,8 @@ enum tsweapon_t
 	TSW_SMARTPISTOL = 43,  // H9 addition: the smart pistol, the Glock-18's row (9 mm); its shots bend to Smart Link locks (TS_IsSmartWeapon)
 	TSW_SMARTSMG = 44,     // H9 addition: the smart SMG, the MP7-PDW's row (5.7 mm); likewise a smart gun
 	TSW_MININGLASER = 45,  // H9 addition: the mining laser, a tool (the M60's models and row): red beam, mining cells, barely hurts anyone
-	TSW_COUNT = 46
+	TSW_FLASHLIGHT = 46,   // H9 addition: the held flashlight (Apollo RP's Flashlight item; the Glock-18's row, our own models): a light and a smack, no shot
+	TSW_COUNT = 47
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -131,8 +132,16 @@ inline bool TS_IsCustomWeapon(int t) { return t >= TSW_PPSH41 && t < TSW_COUNT; 
 // RP's dealers and found on an adventure.
 inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SMARTSMG; }
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
-// one either): the smart guns, and the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER; }
+// one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, and the held
+// flashlight, Apollo RP's Flashlight item in the hand.
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT; }
+// The held flashlight's v_flashlight.mdl sequences (export-weapons/flashlight/build/models.mjs): the right mouse button and the
+// flashlight key click its light (the toggle), the left one and the bash key smack with it (swing, or swing2 now and then).
+#define TS_FLASHLIGHT_SEQ_IDLE 0
+#define TS_FLASHLIGHT_SEQ_DRAW 1
+#define TS_FLASHLIGHT_SEQ_TOGGLE 3
+#define TS_FLASHLIGHT_SEQ_SWING 4
+#define TS_FLASHLIGHT_SEQ_SWING2 5
 
 // Weapon stats — a clean modern subset of the original 988-byte s_weapon_info,
 // holding the fields CTSGun actually uses. Values recovered from each

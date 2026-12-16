@@ -14,7 +14,7 @@ docs\ARP_H9_ADDITIONS.txt lists everything else H9 added to Apollo RP.
 A worn, riveted industrial cutter, red, held as the M60 is: weapon 45 of H9's reTS (TSW_MININGLASER), with a clip of 100 Mining Cells, a shot each 0.1
 seconds, and the red laser MG42's red bolts, glow and sound. It is a tool for mining, not a weapon: a shot does 3 to a body, so it barely scratches a
 player or a monster (docs\WEAPON_DAMAGES.txt). It breaks crystals and ore (section 10); nothing else does.
-The law takes it for a tool too: arp_h9_law_tools ("Mining Laser") in ARP_H9Wanted. It needs no licence, a search (a patrol's or a cop's) never fines or
+The law takes it for a tool too: arp_h9_law_tools ("Mining Laser;Flashlight") in ARP_H9Wanted. It needs no licence, a search (a patrol's or a cop's) never fines or
 takes it, and a patrol never stops anybody for holding it (docs\ARP_WANTED.txt, section 4).
 
   The game        reTS dlls\ts_weapon_info.cpp (its row, after the smart SMG; caliber 17, "Mining Cell", its own); the server's read-only cvar
@@ -181,7 +181,7 @@ In configs\arp\arp.cfg:
    arp_h9_mining_keep       15            seconds the work on a crystal waits after the beam lets go, before it goes back
    arp_h9_mining_light      1             1: the beam lights the crystal's surroundings in its colour
    arp_h9_spice_fine        1000          a search's fine for each unit of Spice
-   arp_h9_law_tools         Mining Laser  ARP_H9Wanted's tools, not weapons: no licence needed, never fined or taken at a search
+   arp_h9_law_tools         Mining Laser;Flashlight  ARP_H9Wanted's tools, not weapons: no licence needed, never fined or taken at a search
    arp_h9_spice_time        120           seconds a dose lasts
    arp_h9_spice_health      5             percent more health and most health
    arp_h9_spice_resist      5             percent less damage taken

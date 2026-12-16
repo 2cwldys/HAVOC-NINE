@@ -39,6 +39,7 @@ import { floorBelow, footing } from "./spots.mjs";
 import { portalSprite } from "./portals.mjs";
 import { addStarport } from "./starport_fit.mjs";
 import { addGateDoor } from "./gatedoor.mjs";
+import { addAfkRoom } from "./afkroom.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -1198,6 +1199,7 @@ export function build() {
 const map = build();
 const port = addStarport(map);
 const gateDoor = addGateDoor(map);
+const afk = addAfkRoom(map);
 mkdirSync(OUT, { recursive: true });
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, M.writeMap(map));
@@ -1239,13 +1241,14 @@ for (const built of Object.values(cities)) {
 }
 console.log(`    starport     ${String(port.brushes).padStart(5)} brushes  ${String(port.entities).padStart(4)} entities  ${port.texlights} texture lights of its own`);
 console.log(`    gate door    ${String(gateDoor.brushes).padStart(5)} brushes  behind the adventure gate (gatedoor.mjs)`);
+console.log(`    AFK room     ${String(afk.brushes).padStart(5)} brushes  ${String(afk.entities).padStart(4)} entities  sealed on its own, ${afk.sealed.min.join(",")}..${afk.sealed.max.join(",")} (afkroom.mjs)`);
 console.log(`  total: ${map.brushes.length} world brushes, ${map.entities.length} entities`);
 console.log(`  solids  min ${box.min.map((v) => Math.round(v)).join(" ")}  max ${box.max.map((v) => Math.round(v)).join(" ")}`);
 console.log(`  points  min ${pointMin.map((v) => Math.round(v)).join(" ")}  max ${pointMax.map((v) => Math.round(v)).join(" ")}`);
 
 // A point entity outside every city's shell would seed hlbsp's leak flood in the void, however solid the
-// geometry is. Every one must be inside one of the three boxes the shells enclose.
-const sealedBoxes = Object.values(cities).map((built) => built.sealed);
+// geometry is. Every one must be inside one of the three boxes the shells enclose, or in the AFK room, which is sealed by its own rock.
+const sealedBoxes = [...Object.values(cities).map((built) => built.sealed), afk.sealed];
 const outside = map.entities.filter((entity) => {
   const at = numbersOf(entity.origin);
   if (at.length !== 3 || !at.every(Number.isFinite)) return false;

@@ -37,8 +37,13 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
                 the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
                 the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
-Size          : 2691072 bytes
-SHA256        : 2777DEB75EA2D6C5A1AB7F0221494832E2701E98EB09B102B7023F5963099FD6
+                the build of 2026-12-16 11:52 is both targets, reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (items 154 to 156)
+                the build of 2026-12-16 12:39 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 157 to 160)
+                the build of 2026-12-16 12:52 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 161 and 162)
+                the build of 2026-12-16 13:50 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 163)
+                the build of 2026-12-16 14:06 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 164 and 165)
+Size          : 2918912 bytes
+SHA256        : 63EE4F24A2028D5D7D2F635270E8067227392E14B7B5F1C743879859525B2CCC
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2288,3 +2293,179 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    city, none): 104 checks, 0 failed. Not seen in a game yet.
 
     client.dll MD5 : 1f5e56a021ef6629b0243459b8ec0997
+
+152. A double-click on a VGUI menu's choice, and the cursor at an ARP salesman (2026-12-16; docs\H9_VGUI.txt 4d and 7; H9ApolloRP\ORIGIN.txt item 168)
+   cl_dll/h9_vgui_mouse.h (new): the row under the mouse, laid out as CH9MenuPanel::paint() draws the rows (the title's row and a third,
+   a gap's half row), 0 for a row without a key, one the menu does not take, a "not pressable" row (16) or a rolled-up menu; the
+   double-click rule (a second click on the same row within the system's double-click time picks, anything else only marks); the time
+   from Windows' GetDoubleClickTime, else 0.4 s, kept between 0.2 and 1 s; and when a menu that asked for the mouse brings the cursor up.
+   vgui_H9Panel.cpp/.h: CH9MenuPanel::RowAt, SetRowHot, SetRowMarked (the row under the mouse lit, the marked one more so);
+   CH9ServerPanel::ButtonAt, SetButtonHot, SetButtonMarked. h9_vgui.cpp: H9Vgui_MinClick takes a click on a choice while the cursor is up
+   and picks it on the double-click through gHUD.m_Menu.SelectMenuItem (the same menuselect as the number key); a server panel's button
+   sends "h9vgui <id> <ctl> 1" as its key does; the click is used up, never a shot. The MENU message's flag 1 (asks for the mouse, which
+   this client ignored) now brings the cursor up while that menu is open and 0.6 s past its close (the next page keeps it): H9Vgui_WantsCursor,
+   asked by TeamFortressViewport::UpdateCursorState, the cursor's one owner. cl_h9_vgui_mouse (1; 0 none of it) and cl_h9_npc_cursor (1;
+   0 keeps a menu that asks for the mouse keys-only). Walking, the number keys and ESC work as ever. tests/vgui_mouse_test.cpp: 35 checks,
+   0 failed. Not seen in a game yet.
+
+    client.dll MD5 : ded7b7b1b8effb16a074f2aa583ecd67
+
+153. Flashlight cones with the new renderer (2026-12-16; docs\NEW_RENDERER.txt, xash3d-h9-patches\patches\engine-h9-flashlight.patch)
+   With h9_newrenderer 1 the flashlights are real cones of light with shadows, drawn by ref_gl.dll; client.dll hands them in once a frame.
+   h9_spotlight.h (new): the rule alone. A player with the gun's flashlight (ActItems attach bit 4) gives one cone from the muzzle (the
+   view model's attachment 0 in first person, the world gun's attachment 0 for others, else 16 units ahead of the eye), 22 degrees,
+   1024 units; else a hand light (EF_DIMLIGHT) gives one from the eye, 30 degrees, 768 units; never both. h9_spotlight.cpp (new): finds
+   H9_SpotLightsBegin and H9_AddSpotLight in the loaded ref_gl.dll by name each frame. ts_attachments.cpp: TS_Spots_Feed (from
+   V_CalcRefdef, once a frame before the view is drawn) hands each player's cone in, along the way he looks; while the renderer takes them
+   the old dot of light at the end of the 1024-unit trace (FlashlightLight) is not made, and TS_Spots_NoteEntity (HUD_AddEntity, every
+   player) strips EF_DIMLIGHT so the engine adds no light of its own, noting it first. Where the functions are missing (an older
+   ref_gl.dll, the web client) or answer 0 (h9_newrenderer 0, h9_nr_flashlights 0) nothing changes: the old renderer looks as before.
+   The lens sprite on the view model stays. tests/spotlight_test.cpp: 25 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 477c590ff3e5fd0d2a0ff4d6cbfc1357
+
+154. The flashlights' glare, and h9_nr_flashlight_others (2026-12-16; docs\NEW_RENDERER.txt, xash3d-h9-patches\patches\engine-h9-flashlight.patch)
+   ts_attachments.cpp, h9_spotlight.h and h9_spotlight.cpp: H9_SpotGlare is given each other player's lens glare (h9spot::GlareOf: full
+   within 25 degrees of his beam, gone past 50, times 0.35 + 120 / distance, at most 4; its size 2 + 0.02 a unit). Your own lens never
+   glares at you. A cone the renderer refuses (h9_nr_flashlight_others 0) keeps the old dot of light and EF_DIMLIGHT, for that player
+   only. With the old renderer, another player's lens pointed at you gets a flash.spr glare by the same rule, depth tested
+   (h9_nr_flashlight_glare). tests/spotlight_test.cpp: 32 checks, 0 failed. Not seen in a game yet.
+
+155. Weapon 46, the flashlight held in the hand, and how others see it held (2026-12-16; docs\ADDING_A_WEAPON.txt, reTS\reference\DEVIATIONS.md;
+   with mp.dll item 72)
+   The weapon table shared with mp.dll has weapon 46 (ts_weapon_info.cpp, .h; ts_gun.cpp: the swing, the light's toggle, its idle).
+   ts_weaponbar.cpp: column 1 (melee), row 7, sprites\weapons\flashlight.spr. ts_buymenu.cpp, .h: its caliber row (none) and the icon
+   table grown to 47 ids (VidInit's static_assert). ev_ts.cpp: no fire sound; its swing plays one of the v_ model's two swing sequences
+   at random (1 in 3 the second) and starts the third-person swing (H9FlashPose_Swing). h9_ownweapons.cpp: v_flashlight.mdl's size and
+   FNV-1a 64 (769244 bytes: the torch in black anodised metal with a knurled grip, its pictures made again the same day). h9_flashlightpose.cpp, .h and h9_flashlightpose_calc.h (new), called from StudioModelRenderer.cpp: another player who
+   holds it has his right arm posed in an overhand hold, the fist 11 to 13 units right of the head and 3 over its middle, the torch
+   along his look (up and down too), the arm kept within its own reach; the swing follows the same curve. A player model with no right
+   arm found keeps the torch at his gun's attachment. h9_ctxanim_pose.h: PlayerArm::Read takes either side. tests/flashlightpose_test.cpp:
+   the rules, and on every player model (292, 284 with a right arm found): 0 failures. Not seen in a game yet.
+
+156. The gore's blood: pools, wading and footprints, spurts and trails, blood on bodies (2026-12-16; commits 6442799d and cc14a815;
+   with ref_gl.dll's engine-h9-bloodpools.patch)
+   Pools, footprints and the blood on bodies are handed to the new renderer through ref_gl.dll's exports; without that renderer, pools
+   are drawn as before. Wading (h9_gore_wade.h): feet in a fresh pool squelch, kick up a few drops and leave about 14 bloody steps in the
+   pool's colour, every 36 units, each fainter than the last (the new BT_FOOT texture). Running smears them, crouching keeps them neat,
+   a crawler leaves a smear; at most 96 are kept. The weather: rain thins and washes a pool and rings one under the open sky, a rain
+   puddle dilutes it, snow soaks in and covers it, sand soaks it in fast, acid rain washes it out sooner, and in water blood makes a red
+   cloud instead of a pool. A pool's edge has two or three lobes where it ran further. A cut-off limb feeds the body's pool and gets a
+   small one of its own; a head's gibs throw three pools that run into the body's. Spurts: a hit sends drops, spray and mist out of the
+   wound, more for a harder hit, heavy hits in two or three pulses. Trails: a wounded body drips as it moves, the worst leave a thin
+   trail, a dragged corpse smears. Blood on bodies (h9_gore_stain.h): six regions a body, each on a bone, grown by hits and by splashes
+   on the side facing them, in the body's own blood type; they dry, run down and wash off in rain or water, and a corpse keeps its
+   blood. NPCs and msscript monsters too, their prints scaled to their size. Your first-person hands take a tint of blood
+   (H9Gore_ViewHands, h9_hands.cpp). New cvars, saved, default 1, all off under cl_h9_gore 0: cl_h9_gore_footprints, cl_h9_gore_wade,
+   cl_h9_gore_spurts, cl_h9_gore_trails. New test commands: cl_h9_gore_testpool, cl_h9_gore_testhit, cl_h9_gore_testfeet,
+   cl_h9_gore_testself (blood on your own body and hands where hits would leave it). tests: gore_test rules (gore_blood_checks.h).
+   Not seen in a game yet.
+
+   One build for items 154 to 156.
+
+    client.dll MD5 : 2215980c2c5e24946571bd5ad2997cb2
+
+157. The gore's pools from the death frame and larger, more sprays, blood on models, longer prints (2026-12-16; docs\RAGDOLLS.txt,
+   docs\NEW_RENDERER.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_gore.cpp, h9_gore_blood.h: a body's pool starts on the first frame the body is known (BloodShow::BodyPool), at 30% of its size, and
+   follows the body for 4 s while it settles; it used to wait until the trunk had lain still for 0.25 s. Its radius (DeathPoolSize) is
+   46 x the body's scale for a gunshot kill, about 92 units across, plus 14 for each part lost and 4 for each wound past the first (at
+   most 4); BodyScale is the skeleton's height / 72, for a monster at least its box width / 32, from 0.5 to 2.2. It grows to about 50%
+   at 1 s, 87% at 5 s and all of it by 20 s (PoolGrowth), and to 1.6 x when fed; its lobed edge reaches up to 150 units (Reach).
+   Spurts: 4 to 10 drops, larger and faster, on every bleeding hit, on the killing shot and on shots into bodies. Blood on bodies:
+   larger stains and splashes (SplashOn); with h9_newrenderer 0 or h9_nr_bloodmodels 0 client.dll draws them itself as flat marks on
+   the skin (a stain kind of hole mark, BT_SPLAT; MAX_HOLES 128). h9_gore_wade.h: footprints for about 22 steps with a gentler fade,
+   192 kept, each lasting PRINT_LIFE (2.5 x MARK_LIFE); rain still washes them out sooner. tests: gore_test rules (gore_blood_checks.h),
+   25877 checks, 0 failed. Not seen in a game yet.
+
+158. Weapon 46: the torch kept in the hand as it is drawn, in another player's hand and in the shadows (2026-12-16)
+   The torch was put on the p_ model from where the pose left the fist, before the rest of the draw; anything after it that moved the
+   arm left the torch behind, apart from the hand. h9_flashlightpose_calc.h: Held, InHand, FromHand, Hold and Place: the pose keeps the
+   torch as a place in the right hand. h9_flashlightpose.cpp, .h: H9FlashPose_Grip, called from StudioModelRenderer.cpp just before the
+   weapon's bones are merged, puts it back in the hand bone as drawn; H9FlashPose_Torch sets the p_ model's bone from it (from the gun's
+   attachment along his look when there is none this frame). The player, his shadow and your own shadow in first person
+   (R_StudioDrawLocalShadow) all go through this same draw. tests/flashlightpose_test.cpp: the rules (the hand and back, the torch
+   following a moved hand), and on every player model the client's path: the hold put back from the drawn hand, after the arm is moved
+   and with the body turned 137 degrees (292 models, 284 with a right arm found): 0 failures. spotlight_test 32 passed; gore_test rules
+   25877 checks, 0 failed. Not seen in a game yet.
+
+159. Weapon 46: the torch in the middle of the first-person fist (2026-12-16)
+   h9_ownweapons.cpp: v_flashlight.mdl's FNV-1a 64 is F81BFC8198B4C6C2 (769244 bytes, the size the same). The torch was seated where
+   the pistol's grip middle was, 1.1 units off the middle of the hole the curled fingers leave, so its knurled grip showed beside the
+   fingers; it is now through the middle of the fist (export-weapons/flashlight/build/models.mjs SEAT). The hand, the animations, the
+   aim and p_ and w_ are the same.
+
+160. The weather: closed doors and ships are roofs, and the fog only a haze indoors (2026-12-16; commit fc6766b9; docs\WEATHER.txt)
+   The hive's spaceport rained inside with its roof doors shut: the client's weather traces used the engine's physents, a list that
+   stops at 600 less the player slots, and the hive's bay gates (entities 1851 to 1858) fell outside it. h9_weather.cpp,
+   h9_weather_calc.h: the client keeps its own list of the solid brush entities near the eye (CollectBrushes, within 4096) and traces
+   them too, so a door or ship over a column is a roof; a column under one that moves, comes or goes is found again. The fog is 0.12
+   indoors (was 0.4) up to 1 under the sky, blended over about 1.2 s. tests: weather_calc_test, a roof door over a hangar. Not seen in
+   a game yet.
+
+   One build for items 157 to 160.
+
+    client.dll MD5 : 8f6cd91f47244009fdca44dca3f103e8
+
+161. Footprints in snow, sand and from puddles; splashes in puddles and blood pools (2026-12-16; commit 14a14e54; docs\WEATHER.txt,
+   docs\RAGDOLLS.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_weather_ground.inl, h9_weather_ground_calc.h, h9_weather.cpp: one print system for every footing. cl_h9_footprints (1, saved):
+   prints in snow in both renderers, filled by falling snow and melted by a thaw; shallow prints on sand ground (SandAt), smoothed by
+   wind and a sandstorm; a rain puddle wets the boots for 10 steps (WET_STEPS) of dark prints, each fainter, a little green from acid
+   rain, dry in about 60 s. Their shape and smear are the bloody prints' (h9gore::PrintLength); bloody boots print blood instead
+   (H9Gore_BloodySteps). Players, bots and monsters within 700 units, 256 prints, at most 6 step traces a frame. cl_h9_splashes (1,
+   saved): a foot in a puddle throws droplets and a ring, more for a run and most for a landing (h9gore::SplashStrength), with a quiet
+   step_wet sound; a step in a fresh blood pool splashes its blood and rings it. Splash slots are reset before reuse. cl_h9_gore 0
+   leaves both. h9_gore.cpp, .h, h9_gore_blood.h, h9_gore_wade.h. tests: weather_ground_test, ALL PASSED. Not seen in a game yet.
+
+162. Blood on bodies: splash-sized patches, 150 s, a cover cap, and its own settings (2026-12-16; commit 09d7bb58; docs\RAGDOLLS.txt,
+   docs\COMMANDS.txt, CVARS.md)
+   Whole models turned red after item 157. h9_gore_stain.h: a stain is at most 7 units in radius (STAIN_MAX_R); the blood on one bone
+   never covers more than cl_h9_gore_stains_cover percent of the region (Cover, Fit); a stain lasts cl_h9_gore_stains seconds (150,
+   0 for ever), fading in its last fifth (StainLife). h9_gore.cpp: hit patches 3.5 to 6, a lost part's 6, a bystander's drop 2 to
+   4.5 with a fleck, hands 4.5; the old renderer's skin marks take the stain's radius and last its life. New saved settings, all off
+   under cl_h9_gore 0: cl_h9_gore_bodyblood (1), cl_h9_gore_stains (150), cl_h9_gore_stains_cover (35), cl_h9_gore_splash (1),
+   cl_h9_gore_hands (1). tests: gore_test rules (gore_blood_checks.h), 25892 checks, 0 failed. Not seen in a game yet.
+
+   One build for items 161 and 162. Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models
+   0 failures; gore_test 25892 checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED.
+
+    client.dll MD5 : d6c184ff22c510713e26943471858eb7
+
+163. No bloody boots on a body in its death sequence (2026-12-16; commit 7f73155d)
+   Bodies still in their death animation sometimes showed all red. A player in his death sequence stays solid while the body lingers
+   (player.cpp, Killed), so client.dll still counted him alive, walked his feet and sent his bloody boots (h9_nr_bloodmodels' uBlB) with
+   the feet where a standing man's would be. The renderer colours everything up to (6 + 12 * boots) * tall over the feet, and a lying
+   body is all within that. It happened only after he had stepped in a fresh pool, which item 157's larger pools made common.
+   h9_gore_stain.h: BootsOn, boots only when the highest bone is at least half the standing height (72, 36 crouched, a monster's box)
+   over the feet; BootMask, the renderer's rule for the tests. h9_gore.cpp NoteBody uses it. Stains, their 150 s, the cover cap and
+   h9_newrenderer 0 are unchanged. tests: gore_test rules (gore_blood_checks.h), 25896 checks, 0 failed: a lying body was more than
+   90% blood, now none. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok; gore_test 25896 checks, 0 failed; weather_calc_test
+   and weather_ground_test ALL PASSED.
+
+    client.dll MD5 : 10dabd0a401102f40370c6b9366cb178
+
+164. No stretched necks on ragdolls (2026-12-16; commit 405fbcf0; docs\RAGDOLLS.txt)
+   Sometimes a ragdoll's neck stretched. A death animation that starts again on a body (TS's bullet dance) leads it by its motion
+   alone, but the solver still let the trunk's shape, the joints and the leash wait, as for a pose that leads: the points of a dancing
+   trunk drifted apart, and the head, drawn from the neck point, came off the neck bone, drawn from the chest. h9_ragdoll_solve.h: a
+   dance keeps the trunk's shape, the joints and the leash (StepOnce); every piece is drawn hung at its joint on the piece above (Hang,
+   in Drawn and Pose), so a point that a wall or the floor holds while an animation leads no longer pulls a neck, a hip or the waist
+   out. tests: ragdoll_test 4587 of 4587: in a dance the trunk was 80% out of its shape and the head 8 units off the neck, now 0.1%
+   and none; led again off the floor or into a wall the head was 3 off, now none. Not seen in a game yet.
+
+165. A player sees his own head burst and limbs off at once (2026-12-16; commit 487f4f62)
+   A gibbed player saw, in third person, his own head and limbs whole until his body appeared; others saw them at once. The engine
+   overwrites the local player's entity-state iuser4, where the server sends what a body lacks, with his client data's stunt bits
+   (HUD_TxferLocalOverrides) before HUD_ProcessPlayerState reads it, so his own word never unpacked. dlls\h9_gore_parts.h: OwnWord
+   keeps what the server sent (a word that unpacks, or a 0 that is not the stunt bits written last; nothing he lacked while his client
+   data says he lives). entity.cpp: HUD_TxferLocalOverrides tells it (H9Gore_NoteOwnState); h9_gore.cpp: H9Gore_NotePlayer uses it
+   for him. First person is unchanged: no headless view, the view model as it was. tests: gore_test rules, 25912 checks, 0 failed.
+   Not seen in a game yet.
+
+   One build for items 164 and 165. Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok; gore_test 25912
+   checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED; ragdoll_test 4587 of 4587.
+
+    client.dll MD5 : 8ee81c7010ad4e28a073220338bfb159

@@ -1413,4 +1413,45 @@ export const MIGRATIONS = [
       db.prepare("INSERT OR IGNORE INTO arp_maps (map, at) VALUES (?, ?)").run("adv_space_safeasteroid", Math.floor(Date.now() / 1000));
     },
   },
+  {
+    version: 47,
+    description: "arp: the dead for good are off every crew, and nothing is owed to them (arpdeaths.js bury, arpships.js gone)",
+    up(db) {
+      // before this a CK left the character's places in crews and what was owed to it. Each grave not brought back keeps them now (kept.crew,
+      // kept.owed), for a restore. A server that holds one of the ships is told, as crewoff tells it (arp_ship_off)
+      const t = Math.floor(Date.now() / 1000);
+      const graves = db.prepare("SELECT g.id, g.character_id, g.kept FROM arp_graves g WHERE g.restored_at IS NULL AND NOT EXISTS (SELECT 1 FROM arp_characters c WHERE c.id = g.character_id) ORDER BY g.id").all();
+      const crewOf = db.prepare("SELECT w.ship_id, w.name, w.rights, s.lease_server FROM arp_ship_crew w JOIN arp_ships s ON s.id = w.ship_id WHERE w.member = ? AND s.state < 8 ORDER BY w.ship_id");
+      const owedOf = db.prepare("SELECT amount, why, at FROM arp_owed WHERE member = ? ORDER BY id");
+      const crewDel = db.prepare("DELETE FROM arp_ship_crew WHERE member = ?");
+      const owedDel = db.prepare("DELETE FROM arp_owed WHERE member = ?");
+      const touch = db.prepare("UPDATE arp_ships SET rev = rev + 1, updated_at = ? WHERE id = ?");
+      const off = db.prepare("INSERT OR REPLACE INTO arp_ship_off (ship_id, member, server, at) VALUES (?, ?, ?, ?)");
+      const keep = db.prepare("UPDATE arp_graves SET kept = ? WHERE id = ?");
+      const done = new Set(); // a character buried twice, the first time brought back: its latest grave only
+      for (const g of graves.reverse()) {
+        const member = "c" + g.character_id;
+        if (done.has(member)) continue;
+        done.add(member);
+        const crew = crewOf.all(member);
+        const owed = owedOf.all(member);
+        if (!crew.length && !owed.length) continue;
+        let kept;
+        try {
+          kept = JSON.parse(g.kept);
+        } catch {
+          continue; // arpcheck.js shows a grave that cannot be read
+        }
+        kept.crew = [...(Array.isArray(kept.crew) ? kept.crew : []), ...crew.map((w) => [w.ship_id, w.name, w.rights])];
+        kept.owed = [...(Array.isArray(kept.owed) ? kept.owed : []), ...owed.map((o) => [o.amount, o.why, o.at])];
+        keep.run(JSON.stringify(kept), g.id);
+        for (const w of crew) {
+          touch.run(t, w.ship_id);
+          if (w.lease_server) off.run(w.ship_id, member, w.lease_server, t);
+        }
+        crewDel.run(member);
+        owedDel.run(member);
+      }
+    },
+  },
 ];

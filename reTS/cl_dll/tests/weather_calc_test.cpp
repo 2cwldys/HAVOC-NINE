@@ -58,6 +58,60 @@ struct Town : Tracer
 	bool Water(const V3& p) override { return p.x > 600 && p.x < 900 && p.y > 600 && p.y < 900 && p.z < 40; }
 };
 
+// The town with brush entities the world's own traces do not know (as the engine's physents leave the hive's bay gates out): each is a box, traced
+// as h9_weather.cpp traces a brush model. `blindDown`: a line going down does not meet them.
+struct Port : Town
+{
+	std::vector<Brush> list;
+	bool blindDown = false;
+	static float Enter(const Brush& br, const V3& a, const V3& b, bool& in)
+	{
+		in = a.x >= br.lo.x && a.x <= br.hi.x && a.y >= br.lo.y && a.y <= br.hi.y && a.z >= br.lo.z && a.z <= br.hi.z;
+		if (in)
+			return 0;
+		float t0 = 0, t1 = 1;
+		const float A[3] = {a.x, a.y, a.z}, D[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, LO[3] = {br.lo.x, br.lo.y, br.lo.z}, HI[3] = {br.hi.x, br.hi.y, br.hi.z};
+		for (int k = 0; k < 3; k++)
+		{
+			if (fabsf(D[k]) < 1e-6f)
+			{
+				if (A[k] < LO[k] || A[k] > HI[k])
+					return 1;
+				continue;
+			}
+			float u = (LO[k] - A[k]) / D[k], v = (HI[k] - A[k]) / D[k];
+			if (u > v)
+			{
+				const float s = u;
+				u = v;
+				v = s;
+			}
+			t0 = fmaxf(t0, u);
+			t1 = fminf(t1, v);
+			if (t0 > t1)
+				return 1;
+		}
+		return t0;
+	}
+	bool Trace(const V3& a, const V3& b, V3& hit, bool& isSky, bool& inside) override
+	{
+		Town::Trace(a, b, hit, isSky, inside);
+		if (inside)
+			return true;
+		const float whole = (b - a).Len();
+		float frac = whole > 0 ? (hit - a).Len() / whole : 1.0f;
+		const bool down = b.z < a.z;
+		const int which = NearestBrush(list, a, b, frac, inside, [&](const Brush& br, float& f, bool& in) {
+			f = down && blindDown ? 1.0f : Enter(br, a, b, in);
+		});
+		if (which < 0)
+			return true;
+		hit = inside ? a : a + (b - a) * frac;
+		isSky = false;
+		return true;
+	}
+};
+
 int main()
 {
 	printf("the message\n");
@@ -154,6 +208,104 @@ int main()
 		for (int i = 0; i < 400; i++)
 			g.Update(in, i / 60.0f, 8, t);
 		Check("seen from under the roof: dry here, rain in the street", !g.Falls(V3(300, 0, 150)) && g.Falls(V3(20, 20, 100)));
+	}
+
+	printf("a roof door over a hangar\n");
+	{
+		// a roof at 800 to 840 with a hole of 400 over the hangar's middle; the door, a brush entity, closes the hole
+		Port t;
+		t.boxes.push_back({V3(-700, -700, 800), V3(-200, 700, 840)});
+		t.boxes.push_back({V3(200, -700, 800), V3(700, 700, 840)});
+		t.boxes.push_back({V3(-200, -700, 800), V3(200, -200, 840)});
+		t.boxes.push_back({V3(-200, 200, 800), V3(200, 700, 840)});
+		const V3 dlo(-210, -210, 790), dhi(210, 210, 850);
+		const V3 eye(0, 0, 64), under(0, 0, 100), side(-150, 60, 100);
+		static Field f;
+		Brushes bs;
+		int asked = 0;
+		float now = 0, shift = 0, fog = -1, fogFirst = -1, fogQuarter = -1;
+		int out = 0; // frames in a row the eye has been under the rain
+		auto frame = [&](bool door) {
+			bs.Begin(eye);
+			if (door)
+				bs.Note(1851, dlo + V3(shift, 0, 0), dhi + V3(shift, 0, 0), V3(shift, 0, 0), V3());
+			bs.Moved(now, [&](const V3& lo, const V3& hi) {
+				f.Again(lo, hi);
+				asked++;
+			});
+			t.list = bs.List();
+			f.Update(eye, now, 8, t);
+			const float exposed = f.Falls(eye) ? 1.0f : 0.0f;
+			fog = fog < 0 ? FogOpen(exposed) : Toward(fog, FogOpen(exposed), 1.0f / 60.0f, FOG_SECONDS);
+			out = exposed > 0 ? out + 1 : 0;
+			if (out == 1)
+				fogFirst = fog;
+			if (out == 15)
+				fogQuarter = fog;
+			now += 1.0f / 60.0f;
+		};
+
+		f.Clear();
+		for (int i = 0; i < 300; i++)
+			frame(false);
+		Check("without the door in the list (the engine's physents full) the rain falls through the hole, as it did", f.Falls(under));
+		f.Clear();
+		bs.Clear();
+		fog = -1;
+		for (int i = 0; i < 300; i++)
+			frame(true);
+		Check("the closed door is a roof: dry under it, in the middle and near its edge", !f.Falls(under) && !f.Falls(side) && !f.Falls(eye));
+		Check("on top of the closed door it rains", f.Falls(V3(0, 0, 900)));
+		Check("out in the street beyond the hangar it rains", f.Falls(V3(900, 0, 100)));
+		Check("covered, the weather's fog is a light haze at most", fog <= 0.15f);
+
+		// the door slides 500 units over 2 seconds
+		asked = 0;
+		for (int i = 1; i <= 120; i++)
+		{
+			shift = 500.0f * i / 120.0f;
+			frame(true);
+		}
+		const int whileMoving = asked;
+		int n = 0;
+		while (n < 600 && !f.Falls(under))
+		{
+			frame(true);
+			n++;
+		}
+		printf("  (the door asked for its columns %d times as it moved; open rain under it %d frames after it stopped)\n", whileMoving, n);
+		Check("a moving door has its columns found again every 0.3 s or so, not every frame", whileMoving >= 5 && whileMoving <= 9);
+		Check("the door open: rain falls through the hole within a second of its stopping", n <= 60 && f.Falls(side));
+		for (int i = 0; i < 180; i++)
+			frame(true);
+		printf("  (the fog: %.2f as the rain came in, %.2f a quarter second on, %.2f when the door has stood open 3 s)\n", fogFirst, fogQuarter, fog);
+		Check("the fog comes in with the opening, over a second or two, not at once", fogFirst < 0.2f && fogQuarter > fogFirst && fogQuarter < 0.45f && fog > 0.9f);
+
+		// and shut again
+		for (int i = 1; i <= 120; i++)
+		{
+			shift = 500.0f - 500.0f * i / 120.0f;
+			frame(true);
+		}
+		n = 0;
+		while (n < 600 && f.Falls(under))
+		{
+			frame(true);
+			n++;
+		}
+		for (int i = 0; i < 240; i++)
+			frame(true);
+		Check("shut again: dry under it within a second of its stopping, and the fog thins to a haze", n <= 60 && !f.Falls(under) && !f.Falls(side) && fog <= 0.15f);
+
+		// a door the line from up there goes through still roofs what is under it
+		static Field g;
+		g.Clear();
+		Port blind = t;
+		blind.blindDown = true;
+		for (int i = 0; i < 300; i++)
+			g.Update(eye, i / 60.0f, 8, blind);
+		Check("nothing falls below the roof the eye saw, even when the line from the sky goes through it", !g.Falls(under) && g.Falls(V3(900, 0, 100)));
+		Check("the fog's share: full out under the sky, 0.12 inside", FogOpen(1) == 1.0f && fabsf(FogOpen(0) - FOG_INDOORS) < 1e-6f && FOG_INDOORS <= 0.15f);
 	}
 
 	printf("the drops\n");

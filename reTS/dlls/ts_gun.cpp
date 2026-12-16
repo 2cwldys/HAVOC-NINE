@@ -210,11 +210,12 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
+// [46] the held flashlight after it: a light, not a weapon.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -606,7 +607,8 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW};
+// [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
 // [45] mininglaser draw = seq 1 "draw" of its donor's model (v_m60).
 // [43] smartpistol, [44] smartsmg draw = seq 2 "draw" of their donors' models (v_glock18, v_pdw).
 // [42] mg42 draw = v_mg42.mdl seq 1 "draw" (the M60's).
@@ -877,6 +879,14 @@ void CTSGun::SecondaryAttack()
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)m_weaponType);
 	TSItem &it = m_items[m_weaponType];
 
+	if (m_weaponType == TSW_FLASHLIGHT)
+	{
+		// H9: the held flashlight's right click clicks its light (as the flashlight key does), once a press
+		if (m_pPlayer->m_afButtonPressed & IN_ATTACK2)
+			ToggleFlashlight();
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
+		return;
+	}
 	if (wi->iFireType == TSFT_GRENADE)
 	{
 		it.altMode = 1; // item+0x24 = 1 -> the UNDERHAND roll (GrenadeIdle's release branch)
@@ -1071,6 +1081,12 @@ void CTSGun::PrimaryAttack()
 	if (m_weaponType == TSW_MELEE)
 	{
 		CCombatAttack();
+		return;
+	}
+	// H9: the held flashlight fires nothing: its left click is the smack, the bash with it (ColdCock's cadence, held or pressed)
+	if (m_weaponType == TSW_FLASHLIGHT)
+	{
+		ColdCock();
 		return;
 	}
 
@@ -2918,7 +2934,7 @@ void CTSGun::Reload()
 		CCombatBlock(); // bare hands: RELOAD = the kung-fu block
 		return;
 	}
-	if (m_pActiveInfo->iFireType == TSFT_GRENADE)
+	if (m_pActiveInfo->iFireType == TSFT_GRENADE || m_weaponType == TSW_FLASHLIGHT) // H9: nothing to reload in a flashlight
 		return;
 	if (m_pActiveInfo->iFireType == TSFT_KNIFE || m_pActiveInfo->iFireType == TSFT_KATANA)
 	{
@@ -3071,6 +3087,18 @@ void CTSGun::WeaponIdle()
 	if (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0)
 	{
 		Reload(); // the shell-by-shell continuation (-> ShotgunReload)
+		return;
+	}
+	if (m_weaponType == TSW_FLASHLIGHT)
+	{
+		// H9: the held flashlight has no clip to reload: after a smack or a click, back to its idle (a loop of its own)
+		if (m_flTimeWeaponIdle <= UTIL_WeaponTimeBase())
+		{
+			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 60.0f;
+			m_ForceSendAnimations = true;
+			SendWeaponAnim(TS_FLASHLIGHT_SEQ_IDLE, pev->body);
+			m_ForceSendAnimations = false;
+		}
 		return;
 	}
 	if (m_fireMode == TSFM_BURST && !TS_IsRocketWeapon(m_weaponType) && m_flNextPrimaryAttack <= UTIL_WeaponTimeBase())
@@ -3277,6 +3305,33 @@ void TSSwitchItems(CBasePlayer *pPlayer)
 	CTSGun *pGun = GetPlayerTSGun(pPlayer);
 	if (pGun)
 		pGun->SwitchItems();
+}
+
+// H9, the flashlight key (impulse 100): the held weapon's flashlight (bit 4) on or off, the laser left as
+// it is, with SwitchItems' click. False when the weapon has no flashlight equipped.
+bool CTSGun::ToggleFlashlight()
+{
+	if (m_weaponType < 0 || m_weaponType >= TSW_COUNT)
+		return false;
+	TSItem &it = m_items[m_weaponType];
+	if ((it.attach & 4) == 0)
+		return false;
+	it.active ^= 4;
+	if (m_pPlayer)
+		EMIT_SOUND(ENT(m_pPlayer->pev), CHAN_ITEM, "weapons/switch.wav", VOL_NORM, ATTN_NORM);
+	if (m_weaponType == TSW_FLASHLIGHT)
+	{
+		// the held flashlight: the thumb on its tail cap's button, then back to the idle
+		SendWeaponAnim(TS_FLASHLIGHT_SEQ_TOGGLE, pev->body);
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 0.55f;
+	}
+	return true;
+}
+
+bool TSToggleFlashlight(CBasePlayer *pPlayer)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	return pGun != nullptr && pGun->ToggleFlashlight();
 }
 
 // @ DropWeapon__6CTSGun (@0x8094c) — remove an owned item from the arsenal. If it was the

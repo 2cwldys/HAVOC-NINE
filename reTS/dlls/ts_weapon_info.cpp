@@ -1245,6 +1245,65 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_MININGLASER, 0.004f, 0.15f, 0.001f, 3.0f);
   }
 
+  // The held flashlight (H9 addition, TSW_FLASHLIGHT; export-weapons/flashlight). Apollo RP's Flashlight item in the hand: a torch
+  // that lights a cone from its lens (the gun-light attachment, bit 4, built in and on from the start) and smacks with it. The row
+  // starts as the Glock-18's, whole (a one-handed grip, its third-person poses and slot cost), then: our own models, which have six
+  // sequences of their own (TS_FLASHLIGHT_SEQ_*), so every animation block is set again; no shot (no caliber, no clip, no fire mode,
+  // no sound, no shell); the smack is the bash (ColdCock, 10 a hit, below a knife's slash) on the left mouse button and the bash key;
+  // the right mouse button and the flashlight key click the light (CTSGun::ToggleFlashlight). Not in the buy menu (TS_IsNotForSale).
+  {
+    s_weapon_info &fl = g_weaponInfo[TSW_FLASHLIGHT];
+    fl = g_weaponInfo[TSW_GLOCK18];
+    fl.pszName = "Flashlight";
+    fl.pszViewModel = "models/h9/v_flashlight.mdl";
+    fl.pszPlayerModel = "models/h9/p_flashlight.mdl";
+    fl.pszPlayerModelSil = nullptr;
+    fl.pszWorldModel = "models/h9/w_flashlight.mdl";
+    fl.pszFireSound = nullptr;
+    fl.pszAltSound = nullptr;
+    fl.pszShellModel = nullptr;
+    fl.iShellSetback = 0;
+    fl.iClip = 0;
+    fl.iCaliber = 0;
+    fl.iFireModes = 0;
+    fl.iPrice = 50;
+    fl.slotCost = 5;
+    fl.attachSupported = 4;
+    fl.attachBuiltin = 4;
+    fl.iBodySilencer = 0;
+    fl.iBodyLaser = 0;
+    fl.iBodyFlash = 0;
+    fl.iBodyScope = 0;
+    fl.iBodyLaserFlash = -1;
+    fl.iAkimboType = -1;
+    fl.iSingleType = TSW_FLASHLIGHT;
+    fl.zoomFov1 = 0;
+    fl.zoomFov2 = 0;
+    fl.iColdCockDamage = 10;
+    fl.iIdleAnim = TS_FLASHLIGHT_SEQ_IDLE;
+    fl.iFireAnim = -1;
+    fl.iFireAnimL = -1;
+    fl.iReloadAnim = -1;
+    fl.iHoldChange = -1;
+    fl.iHoldRechange = -1;
+    fl.iHoldFireAnim = -1;
+    fl.iHoldReloadAnim = -1;
+    fl.iIdleAnimHold = -1;
+    fl.iReloadKeepAnim = -1;
+    fl.iReloadKeepAnimHold = -1;
+    fl.iColdCockAnim = TS_FLASHLIGHT_SEQ_SWING;
+    fl.iColdCockAnimHold = -1;
+    for (int k = 0; k < 29; k++)
+    {
+      fl.animBlock[k] = -1;
+      fl.animBlockHold[k] = -1;
+    }
+    fl.animBlock[0] = TS_FLASHLIGHT_SEQ_IDLE;
+    fl.animBlock[2] = TS_FLASHLIGHT_SEQ_DRAW;
+    fl.animBlock[28] = TS_FLASHLIGHT_SEQ_SWING;
+    SetSpartaWeapon(TSW_FLASHLIGHT, 0.0f, 0.0f, 0.0f, 0.0f);
+  }
+
   // the original chains the ammo table + the falloff LUT off the weapon-table build:
   // compile_weapons_info -> { Write_<weapon> x38, compile_ammo_info -> Set_ammo_count(0),
   // compile_range_damage }.

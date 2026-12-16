@@ -11,6 +11,7 @@ map model; the kit itself is only read.
   zones and the texture lights.
 - `spawns.mjs` — proves and writes the spawn config against the merged map.
 - `portals.mjs` — draws the three animated travel-zone sprites and copies them into `H9XASH\ts\sprites`.
+- `afkroom.mjs` — the AFK room, sealed on its own east of Xenon City, added as merge.mjs's last step (below).
 - `texlights.mjs` — finds the textures that light each city in its original `.bsp`, into `texlights.json`.
 - `calibrate.mjs` — measures the merged compile's light round each texture light that starts from a guess,
   against the city's original, for `texlights.mjs`'s `SCALES`.
@@ -90,6 +91,36 @@ Alexandria. `gatedoor.mjs` (`addGateDoor(map)`, the step after the starport in `
 (x 48, y 120 to 232, floor -2280, ceiling -2176): two leaves wearing the starport's door picture (CYBERDOOR, fitted whole over both, as on
 `port_door`) in a frame of the tunnel's own wall (dwall2b, lined up with the wall round it). Five world brushes, 8 to 12 units out from the wall: solid, nothing opens
 them or names them. The step stops the build if the wall is not where it was measured or anything stands where the door goes.
+
+## The AFK room
+
+ARP_H9Afk's AFK room (`docs\ARP_AFK.txt`, `configs\arp\maps\h9_tsrp_hive\afk.ini`): a sealed waiting room where a player who types /afk waits, safe, and a pad
+that brings him back to the adventure gate. `afkroom.mjs` (`addAfkRoom(map)`, merge.mjs's last step, after the gate's door) builds it in the empty space of Xenon
+City's shelf, east of the city's sealed box (which ends at x 1822): more than 1000 units from any place of the three cities, inside the world's box as it was.
+
+- Its spaces fit in the box x 2880..3392, y -3392..-3008, z 2304..2520, wrapped in 16 units of its own rock (`carve`), so it is sealed by itself: no door, no
+  teleport, no waypoint and no `info_teleport_destination`, so nothing in the cities sees, hears or shoots into it, and nothing that floods the map's floor from its
+  spawns and teleports (darkspots, roamspots, trashspots, homespots, siegespots, waypoints) reaches it. `AFK_ROOM` and `inAfkRoom()` are exported for such scripts.
+- The box is 512 x 384 x 216: no two points of it are 700 units apart, the nearest an msscript hunter may be put round the player it hunts.
+- It copies the cities' own rooms (`node afkroom.mjs refs` draws them into `afk_previews/ref-*.png`): Xenon's undercity, where fire barrels burn in grated
+  tunnels (`e6basegrate` 1.5, `conc_lnd_crete` 2.5, `cds_metalw3b` 2, `e6bmetal`, the rusty `generic034`), and a Paradise flat for the lounge
+  (`cds_woodwall` 1.5, `WOODFLOOR02_256`, `rub-cover2`, `HOWOOD1`, `Pared5d`).
+- The hall: a barrel-vaulted tunnel (a half circle of 16 pieces, SMAK's `arch`) with three dark ribs on round columns (24 sides), rounded corners, round pipes
+  along the walls, two arched niches with junk, a dim warm lamp (`au_lampshade`, 255 214 160) hung from the vault over the middle, where the floor is
+  left open, a mattress, a table with three stools, debris, two dirty lamps on the north wall (`green_orange`; the eastern one's light flickers, style 10) and
+  "AFK" painted (`cd_white`) on a dark plate on the west wall. Through an arched doorway in its north wall, the lounge: lower and flat-ceilinged, a leather
+  couch (`models/h9/couch_leather-black.mdl`), an armchair, a coffee table on a small rug (`sinrug`), a hanging lamp (`au_lampshade`), shelves of junk, a
+  round duct and a fan (`mtl22vent`). The light is in pools, in the hive's own colours.
+- A model is only a point to the game, so players walk through a ts_model (as through every couch of the cities, which no propclip.ini line covers).
+  The lounge couch has CLIP brushes in its shape (back 54 high, seat 24, arms 41, measured from the model's vertices): players, standing or crouching, stop
+  at it and can sit or stand on it (upright only at the seat's front edge, under the duct); bullets and light pass, as through the model.
+- At the hall's east end an arched alcove holds the way back: a pad (`h9p_pad`, 80 x 80, its middle 3340 -3264) inside a hazard-striped arch under the
+  Alexandria portal (`sprites/h9_portal_al.spr`, the colour of the city the gate is in), its blue light on the alcove, and "GATE" glowing a little (`~LIGHT3B`)
+  over it. The plugin takes a player in and out: walking onto the pad, or E on it, goes back.
+- The build stops if anything of the cities stands within 64 units of its rock, or a brush of the room reaches out of it. merge.mjs counts the room as a sealed
+  box, so its lights are no leak.
+- Pictures: `node afkroom.mjs views` draws `afk_previews/afk-*.png` from the compiled map (its own light, the portal's sprite, the models), as `views.mjs`
+  draws the city; `node afkroom.mjs refs` the cities' rooms it copies.
 
 ## Bots
 

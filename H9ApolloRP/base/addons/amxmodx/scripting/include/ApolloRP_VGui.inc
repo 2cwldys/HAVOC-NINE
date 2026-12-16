@@ -29,6 +29,10 @@
  *
  * A player who is shown the credit sign (ApolloRP_Credits.inc: arp_h9_credits 1 and a game that says _h9vgui 7) gets it in the panel's text, in place of
  * each "$" that a digit, or a minus and a digit, follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
+ *
+ * A menu shown to a player who is at an NPC (a salesman: ARP_Core's NpcUse marked him, and he is still in reach of it) asks for the mouse
+ * (h9vgui_menu_mouse), so his game brings its cursor up and a choice can be double-clicked; arp_npc_cursor 0 on the server, or cl_h9_npc_cursor 0
+ * in his game, keeps it keys-only.
  */
 
 #if defined _ApolloRP_VGui_included
@@ -42,6 +46,9 @@
 #include <ApolloRP_H9Anim>
 #include <h9_vgui>
 #include <ApolloRP_Credits>
+
+// H9: whether the player is at an NPC whose menu asks for the mouse (ARP_Core: marked in NpcUse, kept while he is in reach, arp_npc_cursor)
+native ARP_H9AtSalesman(id);
 
 #if defined ARPVGUI_PAGED
 
@@ -104,14 +111,13 @@ stock arpvgui_show_menu(id, keys, const text[], time, const amx[], const panel[]
 	if (arpvgui_wanted(id))
 	{
 		static shown[1024];
-		if (arp_credit_panel_text(id, text, shown, sizeof shown))
+		new bool:credit = arp_credit_panel_text(id, text, shown, sizeof shown) != 0;
+		if (h9vgui_supported(id))
 		{
-			h9vgui_show_menu(id, keys, shown, time, amx, panel, title);
+			h9vgui_menu_from_text(credit ? shown : text, panel, title);
+			h9vgui_menu_mouse(ARP_H9AtSalesman(id) != 0);
 		}
-		else
-		{
-			h9vgui_show_menu(id, keys, text, time, amx, panel, title);
-		}
+		h9vgui_menu_send(id, keys, credit ? shown : text, time, amx);
 	}
 	else
 	{
@@ -244,6 +250,7 @@ stock __arpvgui_page(id)
 	}
 	h9vgui_menu_row(10, flags, "Exit");
 	formatex(text[pos], charsmax(text) - pos, "\y0. \wExit");
+	h9vgui_menu_mouse(ARP_H9AtSalesman(id) != 0);
 	h9vgui_menu_send(id, keys, text, -1, g_av_menuname);
 }
 

@@ -7,7 +7,10 @@
  *
  *	A limb is the victim's own model drawn once more with everything but the limb folded away (h9_gore_mesh.h); the body is his model as it
  *	is drawn anyway, the limb folded away. Both renderers draw it as they draw any model. The flight is worked out here from the message's
- *	seed in steps of a fixed length (h9_gore_fly.h), so it ends in the same place for everybody. Blood is h9_gore_blood.h's.
+ *	seed in steps of a fixed length (h9_gore_fly.h), so it ends in the same place for everybody. Blood is h9_gore_blood.h's; what feet,
+ *	hits, moving bodies and the weather do with it h9_gore_wade.h's, and the blood on bodies h9_gore_stain.h's. With h9_newrenderer 1
+ *	the pools are drawn by ref_gl.dll as liquid, and the blood on bodies on their models (engine-h9-bloodpools.patch), through functions
+ *	this file finds in it by name each frame; where they are missing (an older ref_gl.dll, the web client) all is drawn as before.
  *	Nothing here is an entity of the server's, is solid, or is in the way of anything. ASCII only.
  *
  ****/
@@ -44,12 +47,20 @@ struct GoreHull
 
 #include "h9_gore.h"
 #include "h9_ragdoll.h"
-#include "h9_gore_blood.h"
+#include "h9_gore_stain.h"
+#include "h9_weather.h"
 #include "../dlls/h9_gore_wire.h"
 
 #include <memory>
 #include <stdio.h>
 #include <string.h>
+#if defined(_WIN32)
+// kernel32's two, declared here: windows.h's HSPRITE is not the game's
+extern "C" __declspec(dllimport) void* __stdcall GetModuleHandleA(const char* name);
+extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* module, const char* name);
+#elif defined(__linux__)
+#include <dlfcn.h>
+#endif
 
 extern engine_studio_api_t IEngineStudio;
 
@@ -65,8 +76,17 @@ cvar_t* s_cvInfo; // _h9gore: the server sends H9Gore only to a game that says 1
 cvar_t* s_cvDm;   // cl_h9_gore_dm: the percent of its time the blood lasts on a map of TS's own deathmatch (ts_)
 cvar_t* s_cvHeadGibs; // cl_h9_gore_headgibs: the gibs a burst head throws besides its own pieces, 0 none
 cvar_t* s_cvGibScale; // cl_h9_gore_gibscale: their size
+cvar_t* s_cvFootprints; // cl_h9_gore_footprints: bloody feet leave prints
+cvar_t* s_cvWade;       // cl_h9_gore_wade: feet that cross a fresh pool are bloody; the new renderer's liquid pools
+cvar_t* s_cvBodyBlood;  // cl_h9_gore_bodyblood: blood on bodies at all (h9_gore_stain.h, StainRules)
+cvar_t* s_cvStains;     // cl_h9_gore_stains: seconds it lasts on the living, 0 till washed off or death
+cvar_t* s_cvStainCover; // cl_h9_gore_stains_cover: percent of a bone's part at most
+cvar_t* s_cvSplashOn;   // cl_h9_gore_splash: on bystanders from others' wounds, gibs and lost limbs
+cvar_t* s_cvHands;      // cl_h9_gore_hands: on your own first-person hands
+cvar_t* s_cvSpurts;     // cl_h9_gore_spurts: a hit spurts from the wound, a heavy one in pulses
+cvar_t* s_cvTrails;     // cl_h9_gore_trails: the wounded drip and smear as they move, a body dragged smears
 
-const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 64, HOLES_EACH = 4, LIMBS_DRAWN = 10;
+const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 128, HOLES_EACH = 4, LIMBS_DRAWN = 10; // HOLES_EACH of each kind: holes, stains
 const float LIMB_LIFE = 45.0f, LIMB_SINKS = 3.0f, SHELL_LIFE = 30.0f, HOLE_LIFE = 60.0f;
 const float FAR_AWAY = 2500.0f, LIMB_FAR = 1600.0f;
 
@@ -178,7 +198,72 @@ struct EngineHost : Host
 		gEngfuncs.pTriAPI->LightAtPoint(o, c);
 		return Vec(c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f); // as the floor it lies on: dark where that is dark
 	}
+	bool Sky(V3 at) override
+	{
+		const float p[3] = {at.x, at.y, at.z};
+		return H9Weather_Sky(p);
+	}
+	bool Puddle(V3 at) override
+	{
+		const float p[3] = {at.x, at.y, at.z};
+		return H9Weather_Puddle(p);
+	}
+	bool InWater(V3 at) override
+	{
+		float p[3] = {at.x, at.y, at.z};
+		const int c = gEngfuncs.PM_PointContents(p, nullptr);
+		return c == CONTENTS_WATER || c == CONTENTS_SLIME || c == CONTENTS_LAVA;
+	}
+	void Ripple(V3 at, float radius, float height) override;
 } s_host;
+
+// ---- the new renderer (engine-h9-bloodpools.patch) -----------------------------------------------------------------------------------------
+// ref_gl.dll's exports, looked up by name each frame (a renderer can be swapped while the game runs); null where it has none
+
+struct RendererBlood
+{
+	int (*begin)(void);                       // H9_BloodPoolsBegin: 1 when it draws this frame's pools as liquid
+	int (*pool)(const float*, int);           // H9_AddBloodPool
+	int (*wet)(const float*, int);            // H9_AddBloodWet: a wet and glossy picture on the floor (a print, a fresh splash)
+	int (*draw)(void);                        // H9_BloodPoolsDraw: 1 when it drew them
+	int (*ripple)(float, float, float, float); // H9_BloodRipple
+	int (*model)(int, const float*, int);     // H9_BloodModel: the blood on a body's model, -1 the view model
+} s_nr;
+bool s_nrPools;  // this frame's pools are the renderer's
+bool s_nrBroken; // it said it would draw them and did not: as before until the next map
+
+void* RendererFunction(const char* name)
+{
+#if defined(_WIN32)
+	void* ref = GetModuleHandleA("ref_gl.dll");
+	return ref != nullptr ? GetProcAddress(ref, name) : nullptr;
+#elif defined(__linux__)
+	void* ref = dlopen("libref_gl.so", RTLD_LAZY | RTLD_NOLOAD);
+	void* fn = ref != nullptr ? dlsym(ref, name) : nullptr;
+	if (ref != nullptr)
+		dlclose(ref);
+	return fn;
+#else
+	(void)name;
+	return nullptr;
+#endif
+}
+
+void FindRenderer()
+{
+	s_nr.begin = (int (*)(void))RendererFunction("H9_BloodPoolsBegin");
+	s_nr.pool = (int (*)(const float*, int))RendererFunction("H9_AddBloodPool");
+	s_nr.wet = (int (*)(const float*, int))RendererFunction("H9_AddBloodWet");
+	s_nr.draw = (int (*)(void))RendererFunction("H9_BloodPoolsDraw");
+	s_nr.ripple = (int (*)(float, float, float, float))RendererFunction("H9_BloodRipple");
+	s_nr.model = (int (*)(int, const float*, int))RendererFunction("H9_BloodModel");
+}
+
+void EngineHost::Ripple(V3 at, float radius, float height)
+{
+	if (s_nrPools && s_nr.ripple != nullptr)
+		s_nr.ripple(at.x, at.y, radius, height);
+}
 
 BloodShow s_show;
 
@@ -221,6 +306,7 @@ struct Hole
 	float born;
 	unsigned char blood;
 	bool slash, dead; // dead: its body was seen dead; somebody alive with that number is somebody new
+	bool stain;       // blood on the skin, not a hole: drawn only while the renderer draws no blood on models (h9_newrenderer 0)
 	HoleMesh mesh;
 };
 Hole s_holes[MAX_HOLES];
@@ -254,6 +340,7 @@ struct PlayerKnown
 	float nextDrip;
 };
 PlayerKnown s_players[MAX_PLAYERS + 1];
+OwnWord s_own; // the local player's word: his entity state's is overwritten with his stunt bits (H9Gore_NoteOwnState)
 
 // the bodies on the ground and the creatures seen of late: when their trunk came to rest, and how a corpse is dressed
 struct Seen
@@ -279,6 +366,7 @@ struct Pile
 };
 Pile s_piles[24];
 
+
 std::vector<Wound> s_wounds; // this frame's
 
 struct Vertex
@@ -286,12 +374,136 @@ struct Vertex
 	V3 at, c;
 	float u, v;
 };
-std::vector<Vertex> s_holeVerts[2];
+std::vector<Vertex> s_holeVerts[3]; // holes, cuts, and blood on the skin (the old renderer's)
 
 float s_time, s_lastTime;
 bool s_gotGore; // this server has sent something: until then nothing is stepped or drawn
 
 V3 s_eye, s_right, s_up, s_fwd;
+
+// ---- blood on bodies (h9_gore_stain.h, h9_nr_bloodmodels) ------------------------------------------------------------------------------------
+
+const int MAX_STAINED = 48;  // bodies with blood on them; the oldest seen goes
+const int MODELS_SENT = 16;  // the nearest this many a frame go to the renderer
+const float STAIN_FAR = 1200.0f;
+BodyStains s_stained[MAX_STAINED];
+BodyStains s_lastLife[MAX_PLAYERS + 1]; // what was on each player when he died: his body takes it when it is first seen
+BodyStains s_hands;                     // on the view model's hands (bone 0)
+StainRules s_rules;                     // the player's settings for it, this frame
+float s_stainLife = STAIN_SECONDS;      // how long it lasts on the living now (StainLife), 0 for ever
+int s_sentModels;
+float s_sentFrame;
+
+// blood that landed on a body, waiting for its bones (the next time it is drawn)
+struct StainWait
+{
+	int ent;
+	V3 at;
+	unsigned char blood;
+	float amount, radius, born;
+};
+StainWait s_stainWait[32];
+unsigned int s_stainNext;
+
+// the bodies drawn of late: who stands near a hit, and how fast each goes
+struct NearBody
+{
+	int ent;
+	V3 origin, vel;
+	float seen;
+	bool alive;
+};
+NearBody s_near[64];
+
+BodyStains* StainsOf(int ent, bool make)
+{
+	BodyStains* use = nullptr;
+	for (BodyStains& b : s_stained)
+	{
+		if (b.key == ent)
+			return &b;
+		if (use == nullptr || b.key == 0 || (use->key != 0 && b.seen < use->seen))
+			use = &b;
+	}
+	if (!make)
+		return nullptr;
+	use->Clear();
+	use->key = ent;
+	use->seen = s_time;
+	return use;
+}
+
+void StainAt(int ent, V3 at, int blood, float amount, float radius)
+{
+	if (ent <= 0 || blood == BLOOD_NONE || amount <= 0 || !HitStains(s_rules))
+		return;
+	StainWait& w = s_stainWait[s_stainNext++ % 32];
+	w.ent = ent;
+	w.at = at;
+	w.blood = (unsigned char)blood;
+	w.amount = amount;
+	w.radius = radius;
+	w.born = s_time;
+}
+
+NearBody* NearOf(int ent, bool make)
+{
+	NearBody* use = &s_near[0];
+	for (NearBody& n : s_near)
+	{
+		if (n.ent == ent)
+			return &n;
+		if (n.ent == 0 || n.seen < use->seen)
+			use = &n;
+	}
+	if (!make)
+		return nullptr;
+	memset(use, 0, sizeof(*use));
+	use->ent = ent;
+	use->seen = -100;
+	return use;
+}
+
+// A splash of `source`'s blood at `at`: on whoever stands within reach, on the side facing it, more the closer; on this player's hands when
+// it is close in front of him (a blow, a cut, a shot at arm's length)
+void SplashAround(int source, V3 at, int blood, float reach, float scale)
+{
+	if (blood == BLOOD_NONE || !SplashStains(s_rules))
+		return;
+	for (const NearBody& n : s_near)
+	{
+		if (n.ent <= 0 || n.ent == source || s_time - n.seen > 0.5f)
+			continue;
+		const V3 mid = Add(n.origin, Vec(0, 0, n.ent <= gEngfuncs.GetMaxClients() ? 6.0f : 20.0f)), to = Sub(at, mid);
+		const float d = Len(to), k = SplashOn(d, reach) * scale;
+		if (k <= 0)
+			continue;
+		// scattered drops on the side facing it, not a coat: a small one, and a fleck beside it from a nearer splash
+		const V3 face = Unit(to), side = Unit(Cross(face, Vec(0, 0, 1)));
+		StainAt(n.ent, Add(mid, Mul(face, 11.0f)), blood, fminf(k, 0.85f), 2.0f + 2.5f * fminf(k, 1.0f));
+		if (k > 0.35f)
+			StainAt(n.ent, Add(Add(mid, Mul(face, 11.0f)), Add(Mul(side, 8.0f), Vec(0, 0, 5.0f))), blood, fminf(k * 0.8f, 0.7f), 1.5f + 1.5f * fminf(k, 1.0f));
+	}
+	const V3 to = Sub(at, s_eye);
+	const float d = Len(to);
+	if (HandStains(s_rules) && d < reach * 0.6f && Dot(to, s_fwd) > d * 0.5f)
+		s_hands.Bleed(0, Vec(0, 0, 0), blood, SplashOn(d, reach * 0.6f) * scale * 1.5f, 4.5f, s_time);
+}
+
+// a body that has died: what was on a player goes to his body when it is first seen; an NPC's body is the NPC and keeps its own
+void BodyDied(int ent, int player)
+{
+	BodyStains* b = StainsOf(ent, false);
+	if (player >= 1 && player <= MAX_PLAYERS)
+	{
+		if (b != nullptr)
+			s_lastLife[player] = *b;
+		else
+			s_lastLife[player].Clear();
+	}
+	else if (b != nullptr)
+		b->body = true;
+}
 
 // What share of its time the blood lasts: cl_h9_gore_dm percent (5 to 100) on a map whose name begins ts_, TS's own deathmatch, else all of it
 float DeathmatchLife()
@@ -378,7 +590,7 @@ void LoadPictures()
 {
 	static const char* const solid[TEX_OPAQUE_N] = {"wound_red", "wound_green", "wound_metal", "wound_dry", "wound_yellow", "burst_red", "burst_green", "burst_metal", "burst_dry", "burst_yellow", "meat_red",
 		"meat_green", "meat_metal", "meat_dry", "meat_yellow", "bone"};
-	static const char* const liquid[BT_N] = {"splat1", "splat2", "splat3", "splat4", "spray1", "spray2", "stream1", "stream2", "stream3", "pool1", "pool2", "drop", "mist", "hole", "slash"};
+	static const char* const liquid[BT_N] = {"splat1", "splat2", "splat3", "splat4", "spray1", "spray2", "stream1", "stream2", "stream3", "pool1", "pool2", "drop", "mist", "hole", "slash", "foot"};
 	s_texOk = true;
 	for (int i = 0; i < TEX_OPAQUE_N; i++)
 		s_texOk = (s_solidTex[i] = LoadPicture(solid[i], STEPS - 1, false)) > 0 && s_texOk;
@@ -606,10 +818,22 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		use->blood = (unsigned char)blood;
 		use->seed = seed;
 	}
+	if (bleeds && !missed && what != GOREMSG_BODY)
+	{
+		// blood where it went in, on that part of the body, and on whoever stands near
+		StainAt(e, at, blood, fminf(0.55f + force / 500.0f, 0.9f), 3.5f + fminf(force, 250.0f) / 100.0f); // a patch round the wound, a few inches
+		SplashAround(e, at, blood, 80.0f, 0.6f + force / 300.0f);
+		if (self)
+			if (HandStains(s_rules))
+				s_hands.Bleed(0, Vec(0, 0, 0), blood, 0.1f, 4.5f, s_time);
+	}
 	if (what == GOREMSG_HIT)
 	{
 		if (bleeds)
+		{
 			s_show.Through(at, dir, force, blood, seed, false);
+			s_show.Spurt(at, Mul(dir, -1.0f), dir, force, blood, seed); // and a spurt from the wound, back toward the shooter
+		}
 		return 1;
 	}
 
@@ -632,7 +856,13 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		const bool burst = p == PART_HEAD && level == HEAD_BURST;
 		lost++;
 		if (bleeds)
+		{
 			s_show.Through(from, dir, burst ? 180.0f : 90.0f, blood, mine, true);
+			StainAt(e, from, blood, 0.7f, 6.0f);
+			SplashAround(e, from, blood, burst ? 170.0f : 110.0f, burst ? 1.5f : 1.0f);
+			if (burst)
+				s_show.BurstPools(e, from, blood, mine); // small pools round him, which his own takes in
+		}
 		if (!cuts)
 			continue;
 		const LimbShape* l = ShapeOf(info, p, level);
@@ -661,7 +891,10 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	if (lost == 0)
 	{
 		if (bleeds && !missed)
+		{
 			s_show.Through(at, dir, force, blood, seed, (off & GOREMSG_PIECES) != 0);
+			s_show.Spurt(at, Mul(dir, -1.0f), dir, force, blood, seed); // the killing shot, or a shot into a body, spurts as a hit does
+		}
 		if (cuts && (off & GOREMSG_PIECES) != 0)
 		{
 			s_show.Pieces(at, dir, force, blood, seed, 8, info != nullptr && info->ok && info->skel.height > 100 ? 1.6f : 1.0f);
@@ -671,7 +904,10 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	if ((off & GOREMSG_PILE) != 0 && cuts)
 	{
 		if (bleeds)
+		{
 			s_show.Through(at, Vec(0, 0, 1), 200.0f, blood, seed + 91, true);
+			SplashAround(e, at, blood, 160.0f, 1.4f);
+		}
 		s_show.Pieces(at, Unit(Add(dir, Vec(0, 0, 1))), 120.0f, blood, seed + 92, 14, 1.4f);
 		s_host.Sound(SND_BURST, at, 1.0f, 80 + seed % 10);
 		s_host.Sound(blood == BLOOD_OIL ? SND_CLANG : SND_SPLAT, at, 1.0f, 85 + seed % 10);
@@ -689,15 +925,29 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 
 // ---- holes -------------------------------------------------------------------------------------------------------------------------------
 
-void MakeHole(const Pending& p, Info* info, const Mat* bones)
+// A body's size against a man's, for its pool: its skeleton's height, and for a creature its box's width too
+float BodyScale(const cl_entity_t* ent, const Info* info, int player, bool corpse)
+{
+	float k = info != nullptr && info->ok && info->skel.height > 40 && info->skel.height < 400 ? info->skel.height / 72.0f : 1.0f;
+	if (player == 0 && !corpse && ent != nullptr)
+	{
+		const float wide = ent->curstate.maxs[0] - ent->curstate.mins[0];
+		if (wide > 1.0f)
+			k = fmaxf(k, wide / 32.0f);
+	}
+	return k < 0.5f ? 0.5f : (k > 2.2f ? 2.2f : k);
+}
+
+// A hole, a cut or a stain of blood on a body's skin where `at` is, along `dir`: the oldest of its kind on that body goes past HOLES_EACH
+void MakeMark(int ent, Info* info, const Mat* bones, V3 at, V3 dir, float size, unsigned int seed, unsigned char blood, bool slash, bool stain)
 {
 	HoleMesh mesh;
-	if (!FindHole(info->data, info->skel, info->body, bones, p.at, p.dir, p.size, p.seed, mesh))
+	if (!FindHole(info->data, info->skel, info->body, bones, at, dir, size, seed, mesh))
 		return;
 	int have = 0;
 	Hole* use = nullptr;
 	for (Hole& h : s_holes)
-		if (h.ent == p.ent && h.model == info->model)
+		if (h.ent == ent && h.model == info->model && h.stain == stain)
 		{
 			have++;
 			if (use == nullptr || h.born < use->born)
@@ -705,14 +955,23 @@ void MakeHole(const Pending& p, Info* info, const Mat* bones)
 		}
 	if (have < HOLES_EACH)
 		use = &s_holes[s_nextHole++ % MAX_HOLES];
-	use->ent = p.ent;
+	use->ent = ent;
 	use->model = info->model;
 	use->body = info->body;
 	use->born = s_time;
-	use->blood = p.blood;
-	use->slash = p.slash;
+	use->blood = blood;
+	use->slash = slash;
+	use->stain = stain;
 	use->dead = false;
 	use->mesh = mesh;
+}
+
+void MakeHole(const Pending& p, Info* info, const Mat* bones) { MakeMark(p.ent, info, bones, p.at, p.dir, p.size, p.seed, p.blood, p.slash, false); }
+
+// The renderer draws the blood on models (engine-h9-bloodpools.patch, h9_newrenderer 1, h9_nr_bloodmodels 1): no stains of the old look
+bool NewModelBlood()
+{
+	return s_nr.model != nullptr && gEngfuncs.pfnGetCvarFloat("h9_newrenderer") >= 1.0f && gEngfuncs.pfnGetCvarFloat("h9_nr_bloodmodels") >= 1.0f;
 }
 
 // light from above and a little from the side, over what the place is lit with
@@ -834,9 +1093,10 @@ void DrawWounds()
 
 void DrawHoles()
 {
-	if (s_holeVerts[0].empty() && s_holeVerts[1].empty())
+	if (s_holeVerts[0].empty() && s_holeVerts[1].empty() && s_holeVerts[2].empty())
 		return;
 	gEngfuncs.pTriAPI->RenderMode(kRenderTransAlpha);
+	DrawList(s_holeVerts[2], s_bloodTex[BT_SPLAT][STEPS - 1]); // the stains under the holes
 	DrawList(s_holeVerts[0], s_bloodTex[BT_HOLE][STEPS - 1]);
 	DrawList(s_holeVerts[1], s_bloodTex[BT_SLASH][STEPS - 1]);
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
@@ -919,6 +1179,35 @@ void DrawBlood(int flat)
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 }
 
+// The pools as the new renderer draws them, liquid, and what lies wet and glossy on the floor (prints, fresh splashes), over the rest
+void DrawLiquid()
+{
+	s_show.EachLiquid([&](const BloodShow::Liquid& q) {
+		const V3 to = Sub(q.at, s_eye);
+		if (Dot(to, to) > FAR_AWAY * FAR_AWAY)
+			return;
+		float d[21 + LID_POINTS];
+		const V3 v[4] = {q.at, q.n, q.u, q.colour};
+		for (int i = 0; i < 4; i++)
+			d[i * 3] = v[i].x, d[i * 3 + 1] = v[i].y, d[i * 3 + 2] = v[i].z;
+		d[12] = q.alpha, d[13] = q.wet, d[14] = q.gloss, d[15] = q.dilute, d[16] = q.cover, d[17] = q.acid, d[18] = (float)q.ground, d[19] = (float)q.key;
+		d[20] = (float)LID_POINTS;
+		for (int i = 0; i < LID_POINTS; i++)
+			d[21 + i] = q.rad[i];
+		s_nr.pool(d, 21 + LID_POINTS);
+	});
+	if (s_nr.wet != nullptr)
+		s_show.EachWet([&](int tex, V3 at, V3 u, V3 v, float wet) {
+			const V3 to = Sub(at, s_eye);
+			if (wet <= 0.02f || Dot(to, to) > 900.0f * 900.0f || tex < 0 || tex >= BT_N || s_bloodTex[tex][STEPS - 1] <= 0)
+				return;
+			const float d[11] = {(float)s_bloodTex[tex][STEPS - 1], at.x, at.y, at.z, u.x, u.y, u.z, v.x, v.y, v.z, wet};
+			s_nr.wet(d, 11);
+		});
+	if (s_nr.draw() == 0)
+		s_nrBroken = true; // it said it would and did not: the pools as before from the next frame
+}
+
 void NoteView()
 {
 	float o[3], f[3], r[3], u[3];
@@ -930,6 +1219,104 @@ void NoteView()
 }
 } // namespace
 
+// ---- tests (docs/RAGDOLLS.txt): blood without a fight, for this game alone --------------------------------------------------------------
+
+int Arg(int i, int otherwise) { return gEngfuncs.Cmd_Argc() > i ? atoi(gEngfuncs.Cmd_Argv(i)) : otherwise; }
+
+// where the view looks, on what it meets within 600 units
+bool LookAt(V3& at, V3& n)
+{
+	GoreHull hull_;
+	return s_host.Trace(s_eye, Add(s_eye, Mul(s_fwd, 600.0f)), at, n);
+}
+
+// cl_h9_gore_testpool [blood 0-4] [size]: a pool where you look, as under a body that bled there
+void TestPool()
+{
+	V3 at, n;
+	NoteView();
+	if (Mode() == 0 || !LookAt(at, n))
+		return;
+	static int key = 0;
+	s_gotGore = true;
+	s_show.now = s_time = gEngfuncs.GetClientTime();
+	GoreHull hull_;
+	s_show.PoolUnder(-500000 - (++key % 1000), Add(at, Vec(0, 0, 8)), Arg(1, BLOOD_RED) % BLOOD_N, (float)Arg(2, 44), false);
+}
+
+// cl_h9_gore_testhit [blood 0-4] [force 0-255] [0 a hit, 1 a burst head, 2 an arm off]: as the server's H9Gore would say of the body nearest to
+// where you look (any player, monster or NPC drawn), or of the place you look at
+void TestHit()
+{
+	NoteView();
+	if (Mode() == 0)
+		return;
+	const int blood = Arg(1, BLOOD_RED) % BLOOD_N, what = Arg(3, 0);
+	const float force = (float)Arg(2, 60);
+	int e = 0;
+	float best = 0.97f;
+	V3 at = Add(s_eye, Mul(s_fwd, 120.0f));
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	for (const NearBody& b : s_near)
+	{
+		if (b.ent <= 0 || s_time - b.seen > 0.5f || (me != nullptr && b.ent == me->index))
+			continue;
+		const V3 mid = Add(b.origin, Vec(0, 0, b.ent <= gEngfuncs.GetMaxClients() ? 10.0f : 30.0f)), to = Sub(mid, s_eye);
+		const float k = Dot(Unit(to), s_fwd);
+		if (k > best)
+			best = k, e = b.ent, at = Sub(mid, Mul(Unit(to), 9.0f));
+	}
+	s_gotGore = true;
+	s_show.now = s_time = gEngfuncs.GetClientTime();
+	GoreHull hull_;
+	const V3 dir = Unit(Sub(at, s_eye));
+	if (e > 0)
+	{
+		StainAt(e, at, blood, what == 0 ? 0.2f + force / 400.0f : 0.7f, what == 0 ? 4.0f : 6.0f);
+		SplashAround(e, at, blood, what == 1 ? 130.0f : (what == 2 ? 80.0f : 56.0f), what == 0 ? 0.6f : 1.3f);
+	}
+	s_show.Through(at, dir, what == 0 ? force : 180.0f, blood, (unsigned int)gEngfuncs.pfnRandomLong(1, 60000), what != 0);
+	if (what == 0)
+		s_show.Spurt(at, Mul(dir, -1.0f), dir, force, blood, (unsigned int)gEngfuncs.pfnRandomLong(1, 60000));
+	else
+	{
+		s_show.Pieces(at, dir, force, blood, (unsigned int)gEngfuncs.pfnRandomLong(1, 60000), what == 1 ? 9 : 4, 1.0f);
+		if (what == 1)
+			s_show.BurstPools(e > 0 ? e : 4000, Add(at, Vec(0, 0, -20)), blood, (unsigned int)gEngfuncs.pfnRandomLong(1, 60000));
+	}
+}
+
+// cl_h9_gore_testfeet [steps] [blood 0-4]: your feet as if you had walked through a pool
+void TestFeet()
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (Mode() == 0 || me == nullptr)
+		return;
+	s_gotGore = true;
+	s_show.now = gEngfuncs.GetClientTime();
+	s_show.GiveSteps(me->index, Arg(1, FEET_STEPS), Arg(2, BLOOD_RED) % BLOOD_N);
+}
+
+// cl_h9_gore_testself [blood 0-4] [hits 1-6]: blood on your own body where hits would leave it (seen in thirdperson: give it while the
+// camera is there) and on your hands
+void TestSelf()
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (Mode() == 0 || me == nullptr)
+		return;
+	const int blood = Arg(1, BLOOD_RED) % BLOOD_N, hits = Arg(2, 3);
+	s_gotGore = true;
+	s_show.now = s_time = gEngfuncs.GetClientTime();
+	const V3 o = From(me->origin);
+	const float yaw = me->angles[1] * (3.14159265f / 180.0f);
+	const V3 f = Vec(cosf(yaw), sinf(yaw), 0), r = Vec(sinf(yaw), -cosf(yaw), 0);
+	static const float spots[6][3] = {{8, 0, 14}, {6, 9, 6}, {6, -4, -16}, {7, -9, 10}, {-7, 0, 18}, {5, 4, -28}}; // ahead, right, up from the origin
+	for (int i = 0; i < hits && i < 6; i++)
+		StainAt(me->index, Add(o, Add(Mul(f, spots[i][0]), Add(Mul(r, spots[i][1]), Vec(0, 0, spots[i][2])))), blood, 0.8f, 5.0f);
+	if (HandStains(s_rules))
+		s_hands.Bleed(0, Vec(0, 0, 0), blood, 0.8f, 4.5f, s_time);
+}
+
 // ---- from the rest of the client ---------------------------------------------------------------------------------------------------------
 
 void H9Gore_Init()
@@ -939,6 +1326,19 @@ void H9Gore_Init()
 	s_cvDm = CVAR_CREATE("cl_h9_gore_dm", "50", FCVAR_ARCHIVE);
 	s_cvHeadGibs = CVAR_CREATE("cl_h9_gore_headgibs", "8", FCVAR_ARCHIVE);
 	s_cvGibScale = CVAR_CREATE("cl_h9_gore_gibscale", "0.5", FCVAR_ARCHIVE); // the size of a burst head's gibs (1: Half-Life's own)
+	s_cvFootprints = CVAR_CREATE("cl_h9_gore_footprints", "1", FCVAR_ARCHIVE); // bloody feet leave prints
+	s_cvWade = CVAR_CREATE("cl_h9_gore_wade", "1", FCVAR_ARCHIVE);             // feet in a fresh pool are bloody; liquid pools (h9_newrenderer)
+	s_cvSpurts = CVAR_CREATE("cl_h9_gore_spurts", "1", FCVAR_ARCHIVE);         // a hit spurts from the wound
+	s_cvTrails = CVAR_CREATE("cl_h9_gore_trails", "1", FCVAR_ARCHIVE);         // the wounded drip and smear as they move
+	s_cvBodyBlood = CVAR_CREATE("cl_h9_gore_bodyblood", "1", FCVAR_ARCHIVE);    // blood on bodies at all
+	s_cvStains = CVAR_CREATE("cl_h9_gore_stains", "150", FCVAR_ARCHIVE);       // seconds it lasts on the living, 0 till washed off or death
+	s_cvStainCover = CVAR_CREATE("cl_h9_gore_stains_cover", "35", FCVAR_ARCHIVE); // percent of a bone's part at most
+	s_cvSplashOn = CVAR_CREATE("cl_h9_gore_splash", "1", FCVAR_ARCHIVE);       // on bystanders
+	s_cvHands = CVAR_CREATE("cl_h9_gore_hands", "1", FCVAR_ARCHIVE);           // on your own first-person hands
+	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testpool", TestPool);
+	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testhit", TestHit);
+	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testfeet", TestFeet);
+	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testself", TestSelf);
 	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9Gore", MsgFunc_H9Gore);
 	s_show.host = &s_host;
@@ -947,6 +1347,7 @@ void H9Gore_Init()
 
 void H9Gore_VidInit()
 {
+	s_own = OwnWord();
 	s_infos.clear();
 	s_show.Clear();
 	for (Limb& l : s_limbs)
@@ -966,20 +1367,43 @@ void H9Gore_VidInit()
 	s_wounds.clear();
 	s_holeVerts[0].clear();
 	s_holeVerts[1].clear();
+	s_holeVerts[2].clear();
 	s_time = s_lastTime = 0;
 	s_gotGore = false;
+	for (BodyStains& b : s_stained)
+		b = BodyStains();
+	for (BodyStains& b : s_lastLife)
+		b = BodyStains();
+	s_hands = BodyStains();
+	memset(s_stainWait, 0, sizeof(s_stainWait));
+	memset(s_near, 0, sizeof(s_near));
+	s_nrBroken = s_nrPools = false;
 	LoadPictures();
 }
+
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive) { s_own.Seen(ent, sent, stunts, alive); }
 
 void H9Gore_NotePlayer(int player, int word, int solid)
 {
 	if (player < 1 || player > MAX_PLAYERS)
 		return;
+	if (player == s_own.ent)
+		word = s_own.word; // his own state's iuser4 is his stunt bits by now: without this his own model lacked nothing until his body lay
 	PlayerKnown& k = s_players[player];
 	if (k.solid == SOLID_NOT && solid != SOLID_NOT) // back among the living: his skin is whole
+	{
 		for (Hole& h : s_holes)
 			if (h.ent == player)
 				h.ent = 0;
+		// and clean (his body keeps what was on him)
+		if (BodyStains* b = StainsOf(player, false))
+			b->Clear();
+		const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+		if (me != nullptr && me->index == player)
+			s_hands.Clear();
+	}
+	else if (k.solid != SOLID_NOT && solid == SOLID_NOT)
+		BodyDied(player, player);
 	k.word = word;
 	k.solid = solid;
 	if (word != 0)
@@ -1009,11 +1433,64 @@ void H9Gore_CreateEntities()
 	GoreHull hull_;
 	s_show.now = s_time;
 	s_show.life = DeathmatchLife();
+	// the switches, the renderer's liquid pools (engine-h9-bloodpools.patch) and the weather for this frame
+	FindRenderer();
+	s_nrPools = !s_nrBroken && s_nr.begin != nullptr && s_nr.pool != nullptr && s_nr.draw != nullptr && s_cvWade->value != 0 && s_nr.begin() != 0;
+	Switch(s_show, Mode(), s_cvSpurts->value != 0, s_cvTrails->value != 0, s_cvFootprints->value != 0, s_cvWade->value != 0, s_nrPools);
+	s_show.splashes = gEngfuncs.pfnGetCvarFloat("cl_h9_splashes") != 0; // the weather's (h9_weather.cpp)
+	s_rules.body = Mode() > 0 && s_cvBodyBlood->value != 0;
+	s_rules.seconds = s_cvStains->value;
+	s_rules.cover = s_cvStainCover->value;
+	s_rules.splash = s_cvSplashOn->value != 0;
+	s_rules.hands = s_cvHands->value != 0;
+	s_stainLife = StainLife(s_rules, s_show.life);
+	Weather& wx = s_show.weather;
+	H9Weather_Amounts(&wx.rain, &wx.snow, &wx.sand, &wx.water, &wx.acid, &wx.snowing);
 	s_show.Step(step);
 	NoteView();
+	s_sentModels = 0;
 
-	// the badly hurt drip, the local player too
+	// this player walks too, from where the camera has him (his own model is not drawn in first person)
 	const cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local != nullptr && local->index > 0 && local->curstate.solid != SOLID_NOT && g_iUser1 == 0)
+	{
+		const V3 o = From(local->origin);
+		NearBody* n = NearOf(local->index, true);
+		const float since = s_time - n->seen;
+		n->vel = since > 0 && since < 0.5f ? Mul(Sub(o, n->origin), 1.0f / since) : Vec(0, 0, 0);
+		n->origin = o;
+		n->seen = s_time;
+		n->alive = true;
+		const bool ducked = local->curstate.usehull == 1;
+		const V3 feet = Add(o, Vec(0, 0, ducked ? -18.0f : -36.0f));
+		s_show.Walk(local->index, feet, 1.0f, ducked);
+		State st;
+		const int word = local->index <= MAX_PLAYERS ? s_players[local->index].word : 0;
+		if (UnpackState(word, st) && MayBleed(st.blood))
+		{
+			const BodyStains* b = StainsOf(local->index, false);
+			const float hurt = fmaxf(st.drips ? 0.75f : 0.0f, b != nullptr ? fminf(0.5f, b->Total(s_time, s_stainLife) * 0.25f) : 0.0f);
+			s_show.Trail(local->index, o, feet, n->vel, hurt, st.blood);
+		}
+	}
+	// the blood on bodies: rain under the sky washes it off, water at once
+	for (BodyStains& b : s_stained)
+	{
+		if (b.key == 0)
+			continue;
+		const NearBody* n = NearOf(b.key, false);
+		if (n == nullptr || s_time - n->seen > 2.0f)
+		{
+			if (!b.body && s_time - b.seen > (s_stainLife > 0 ? s_stainLife : 600.0f))
+				b.key = 0;
+			continue;
+		}
+		const float p[3] = {n->origin.x, n->origin.y, n->origin.z + 20.0f};
+		b.Step(step, s_time, s_stainLife, H9Weather_Sky(p) ? wx.rain : 0.0f, s_host.InWater(Vec(p[0], p[1], p[2])));
+	}
+	s_hands.Step(step, s_time, s_stainLife, H9Weather_Sky(&s_eye.x) ? wx.rain : 0.0f, s_host.InWater(s_eye));
+
+	// the badly hurt drip
 	for (int i = 1; i <= gEngfuncs.GetMaxClients() && i <= MAX_PLAYERS; i++)
 	{
 		PlayerKnown& k = s_players[i];
@@ -1080,6 +1557,8 @@ void H9Gore_CreateEntities()
 				s_show.AddDrop(l.f.pos, Mul(l.f.vel, 0.35f), 0.7f, l.blood, (l.seed++ & 3) == 0);
 			}
 		}
+		if (l.f.lying && age < 25.0f && MayBleed(l.blood))
+			s_show.LimbPool((int)(&l - s_limbs) + 1, l.f.pos, l.blood, 9.0f); // a smaller pool where it lies
 		V3 pos = l.f.pos;
 		if (age > LIMB_LIFE - LIMB_SINKS) // goes into the floor, and is gone
 			pos.z -= (age - (LIMB_LIFE - LIMB_SINKS)) / LIMB_SINKS * (l.f.thick * 2.0f + 2.0f);
@@ -1114,8 +1593,184 @@ void H9Gore_CreateEntities()
 			gEngfuncs.CL_CreateVisibleEntity(ET_NORMAL, &l.ent);
 }
 
+namespace
+{
+// The blood on a body's model for the renderer: its stains where its bones are now, and its boots (h9_nr_bloodmodels). key -1 the view model
+void SendModel(int key, const BodyStains* b, const Mat* bones, int numbones, float feetZ, float tall, int feetKey)
+{
+	if (s_nr.model == nullptr || !s_rules.body)
+		return;
+	float d[8 + 10 * MAX_STAINS];
+	int n = 0;
+	const BloodShow::Liquid* none = nullptr;
+	(void)none;
+	const Feet* f = feetKey != 0 ? s_show.FeetFor(feetKey) : nullptr;
+	const float boots = f != nullptr ? Clamp01((float)f->steps / FEET_STEPS) : 0.0f;
+	const V3 bc = f != nullptr ? BloodColour(f->blood, f->dry, false) : Vec(0, 0, 0);
+	d[0] = bc.x, d[1] = bc.y, d[2] = bc.z, d[3] = boots, d[4] = feetZ, d[5] = (6.0f + 12.0f * boots) * tall;
+	d[6] = f != nullptr ? (f->blood == BLOOD_OIL ? 0.8f : Wetness(f->dry + (s_time - f->seen))) : 0.0f;
+	for (int i = 0; b != nullptr && i < MAX_STAINS; i++)
+	{
+		const Stain& t = b->s[i];
+		const float k = b->Shows(i, s_time, s_stainLife);
+		if (k <= 0.01f || t.bone < 0 || t.bone >= numbones)
+			continue;
+		const V3 at = Apply(bones[t.bone], t.local), c = t.Colour(s_time);
+		float* o = d + 8 + 10 * n++;
+		o[0] = at.x, o[1] = at.y, o[2] = at.z, o[3] = t.radius, o[4] = k, o[5] = t.Wet(s_time), o[6] = c.x, o[7] = c.y, o[8] = c.z, o[9] = t.Run(s_time);
+	}
+	if (n == 0 && boots <= 0)
+		return;
+	d[7] = (float)n;
+	s_nr.model(key, d, 8 + 10 * n);
+}
+
+// Each living player, monster and NPC drawn, before anything else of the gore: where it is and how fast it goes, its feet in the blood, the
+// drops of the wounded, the blood that landed on it since it was last drawn, and that blood to the renderer
+void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player, bool corpse)
+{
+	if (Mode() == 0 || ent->index <= 0 || H9Gore_IsLimb(ent) || header == nullptr)
+		return;
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	const int e = ent->index;
+	const bool own = me != nullptr && e == me->index;
+	const bool alive = ent->curstate.solid != SOLID_NOT && !corpse && (player > 0 || ent->curstate.movetype == MOVETYPE_STEP);
+	const int numbones = ((const studiohdr_t*)header)->numbones;
+	NearBody* n = NearOf(e, true);
+	const V3 o = From(ent->origin);
+	const bool first = n->seen != s_time; // the model may be drawn twice a frame (a mirror)
+	if (first && !own)
+	{
+		const float since = s_time - n->seen;
+		n->vel = since > 0 && since < 0.5f ? Mul(Sub(o, n->origin), 1.0f / since) : Vec(0, 0, 0);
+		if (n->alive && !alive && player == 0)
+			BodyDied(e, 0); // a monster's body is the monster: it keeps its blood
+		n->origin = o;
+		n->seen = s_time;
+		n->alive = alive;
+	}
+	State st;
+	const int word = player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4;
+	const bool told = UnpackState(word, st);
+	float feetZ = o.z, tall = 1.0f;
+	if (player > 0 && !corpse)
+		feetZ = o.z + (ent->curstate.usehull == 1 ? -18.0f : -36.0f);
+	else if (!corpse)
+	{
+		feetZ = o.z + ent->curstate.mins[2];
+		const float high = ent->curstate.maxs[2] - ent->curstate.mins[2];
+		tall = high > 8.0f ? Clamp01(high / 72.0f) * 1.5f + 0.25f : 1.0f;
+	}
+	if (first && !own && alive)
+	{
+		float size = 1.0f;
+		bool crawl = false;
+		if (player == 0)
+		{
+			const float wide = ent->curstate.maxs[0] - ent->curstate.mins[0], high = ent->curstate.maxs[2] - ent->curstate.mins[2];
+			size = wide > 1.0f ? fminf(fmaxf(wide / 32.0f, 0.6f), 2.5f) : 1.0f;
+			crawl = high > 1.0f && high < 30.0f; // what drags itself along leaves smears
+		}
+		const V3 feet = Vec(o.x, o.y, feetZ);
+		s_show.Walk(e, feet, size, ent->curstate.usehull == 1 && player > 0, crawl);
+		if (told && MayBleed(st.blood))
+		{
+			const BodyStains* bs = StainsOf(e, false);
+			const float hurt = fmaxf(st.drips ? 0.75f : 0.0f, bs != nullptr ? fminf(0.5f, bs->Total(s_time, s_stainLife) * 0.25f) : 0.0f);
+			s_show.Trail(e, Add(feet, Vec(0, 0, 30.0f * tall)), feet, n->vel, hurt, st.blood);
+		}
+	}
+	// the blood that landed on it, on the bone nearest to where it landed
+	for (StainWait& w : s_stainWait)
+	{
+		if (w.ent != e || w.born <= 0)
+			continue;
+		if (s_time - w.born < 0.6f && MayBleed(w.blood) && numbones > 0)
+		{
+			int best = 0;
+			float near1 = 1e9f;
+			for (int i = 0; i < numbones && i < MAXSTUDIOBONES; i++)
+			{
+				const float d = Len(Sub(Col(b[i], 3), w.at));
+				if (d < near1)
+					near1 = d, best = i;
+			}
+			BodyStains* bs = StainsOf(e, true);
+			bs->seen = s_time;
+			float r = 0;
+			const bool took = bs->Bleed(best, Apply(Inverse(b[best]), w.at), w.blood, w.amount, w.radius, s_time, CoverShare(s_rules.cover), &r);
+			if (!alive)
+				bs->body = true;
+			// and for the old renderer, the same blood as a picture on the skin (drawn only while the renderer draws none: NewModelBlood), as big as
+			// the stain got under the cover
+			Info* info = took && r >= 1.0f && w.amount >= 0.12f ? InfoOf(model, ent->curstate.body) : nullptr;
+			if (info != nullptr && info->ok && info->data.p == (const unsigned char*)header)
+			{
+				const V3 in = Sub(Col(b[best], 3), w.at);
+				const V3 dir = Len(in) > 0.5f ? Unit(in) : Vec(0, 0, -1);
+				MakeMark(e, info, b, Sub(w.at, Mul(dir, 6.0f)), dir, 1.5f + r * 0.8f, (unsigned int)(w.born * 1000.0f) + (unsigned int)e * 31u, w.blood, false, true);
+			}
+		}
+		w.born = 0;
+	}
+	BodyStains* bs = StainsOf(e, false);
+	if (bs != nullptr)
+		bs->seen = s_time;
+	if (s_sentFrame != s_time)
+	{
+		s_sentFrame = s_time;
+		s_sentModels = 0;
+	}
+	if (s_sentModels < MODELS_SENT && Len(Sub(o, s_eye)) < STAIN_FAR && ent->curstate.rendermode == kRenderNormal)
+	{
+		s_sentModels++;
+		// bloody boots only on a body that stands: one in its death sequence lies within the boots' height of its feet (BootsOn)
+		float top = -1e9f;
+		for (int i = 0; i < numbones && i < MAXSTUDIOBONES; i++)
+			top = fmaxf(top, Col(b[i], 3).z);
+		const float height = player > 0 ? (ent->curstate.usehull == 1 ? 36.0f : 72.0f) : ent->curstate.maxs[2] - ent->curstate.mins[2];
+		const bool upright = BootsOn(1.0f, top - feetZ, height) > 0.0f;
+		SendModel(e, bs, b, numbones, feetZ, tall, alive && upright ? e : 0);
+	}
+}
+} // namespace
+
+void H9Gore_ViewHands(void* header)
+{
+	const studiohdr_t* hdr = (const studiohdr_t*)header;
+	if (Mode() == 0 || !HandStains(s_rules) || hdr == nullptr || s_nr.model == nullptr || !s_hands.Any(s_time, s_stainLife))
+		return;
+	float(*bones)[MAXSTUDIOBONES][3][4] = (float(*)[MAXSTUDIOBONES][3][4])IEngineStudio.StudioGetBoneTransform();
+	if (bones == nullptr)
+		return;
+	// the hands: bones named for a hand, a palm or a wrist (the view models' arms are the player's own: h9_hands.cpp)
+	BodyStains on;
+	const mstudiobone_t* bone = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	int found = 0;
+	for (int i = 0; i < hdr->numbones && i < MAXSTUDIOBONES && found < 2; i++)
+	{
+		char lower[32];
+		int k = 0;
+		for (; k < 31 && bone[i].name[k] != 0; k++)
+			lower[k] = (char)((bone[i].name[k] >= 'A' && bone[i].name[k] <= 'Z') ? bone[i].name[k] + 32 : bone[i].name[k]);
+		lower[k] = 0;
+		if (strstr(lower, "hand") == nullptr && strstr(lower, "palm") == nullptr && strstr(lower, "wrist") == nullptr)
+			continue;
+		if (found == 1 && on.s[0].bone >= 0 && bone[i].parent == on.s[0].bone)
+			continue; // a finger of the same hand
+		on.s[found] = s_hands.s[0].On() ? s_hands.s[0] : s_hands.s[1];
+		on.s[found].bone = i;
+		on.s[found].local = Vec(0, 0, 0);
+		on.s[found].radius = fminf(on.s[found].radius, 4.5f); // a splash on the hand, not a red glove
+		found++;
+	}
+	if (found > 0)
+		SendModel(-1, &on, reinterpret_cast<const Mat*>(&(*bones)[0]), hdr->numbones, -10000.0f, 1.0f, 0);
+}
+
 void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3][4], int player, bool corpse, int top, int bottom)
 {
+	NoteBody(ent, model, header, reinterpret_cast<Mat*>(bones), player, corpse);
 	if (player > 0 && !corpse && player <= MAX_PLAYERS)
 		s_players[player].body = ent->curstate.body;
 	if (!s_gotGore && ent->curstate.iuser4 == 0)
@@ -1156,7 +1811,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 		{
 			s_show.now = s_time;
 			GoreHull hull_;
-			s_show.PoolUnder(key, middle, st.blood, 48.0f * (tall > 1.8f ? 1.8f : tall), false);
+			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1), false, 96.0f * tall);
 		}
 		Seen* was = SeenOf(e, true);
 		const int word = player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4;
@@ -1192,6 +1847,15 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 					h.ent = 0;
 			const Seen* was = SeenOf(player, false);
 			s->freshDeath = was != nullptr && was->freshDeath;
+			if (player >= 1 && player <= MAX_PLAYERS && (s_lastLife[player].Any(s_time, s_stainLife) || StainsOf(player, false) != nullptr))
+			{
+				// and the blood that was on him
+				const BodyStains* living = StainsOf(player, false);
+				BodyStains* mine = StainsOf(e, true);
+				mine->TakeFrom(s_lastLife[player].Any(s_time, s_stainLife) ? s_lastLife[player] : *living);
+				mine->key = e;
+				mine->seen = s_time;
+			}
 			if (player <= MAX_PLAYERS && s_players[player].solid == SOLID_NOT)
 				for (Hole& h : s_holes)
 					if (h.ent == player)
@@ -1262,24 +1926,26 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 					s_show.Jet(w.centre, w.out, (0.4f + 0.6f * fabsf(sinf(s_time * 7.0f))) * left, st.blood, (unsigned int)(s_time * 1000.0f) + p);
 				}
 		}
-		// the pool, once the trunk lies still
+		// the pool: from the first frame the body is seen dead, under its trunk wherever the floor is, a puddle at once that spreads; it
+		// follows the body while that still falls or slides (BodyPool). Bigger for a bigger body, for each part gone and for more wounds
 		if (s != nullptr)
 		{
 			if (Len(Sub(trunk, s->trunk)) > 1.5f)
 			{
+				if (st.bled && MayBleed(st.blood) && Len(Sub(trunk, s->trunk)) < 40.0f)
+					s_show.Drag(corpse ? player : e, trunk, st.blood); // a body that slides or is dragged smears
 				s->trunk = trunk;
 				s->still = s_time;
 			}
-			if (st.bled && s_time - s->still > 0.25f && MayBleed(st.blood))
+			if (st.bled && MayBleed(st.blood))
 			{
-				V3 at, n;
 				GoreHull hull_;
-				const float tall = info->skel.height > 40 && info->skel.height < 400 ? info->skel.height / 72.0f : 1.0f;
-				if (s_show.HasPool(corpse ? player : e, trunk) || (s_host.Trace(trunk, Add(trunk, Vec(0, 0, -20.0f * tall)), at, n) && n.z > 0.7f))
-				{
-					s_show.now = s_time;
-					s_show.PoolUnder(corpse ? player : e, trunk, st.blood, (15.0f + 6.0f * lost) * (tall > 1.8f ? 1.8f : tall), !s->freshDeath);
-				}
+				const float scale = BodyScale(ent, info, player, corpse);
+				int wounds = 0;
+				for (const Hole& h : s_holes)
+					wounds += !h.stain && (h.ent == e || (corpse && h.ent == player));
+				s_show.now = s_time;
+				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds), !s->freshDeath, 96.0f * scale);
 			}
 		}
 	}
@@ -1292,21 +1958,24 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 
 	if (!close || !solidLook)
 		return;
+	const bool newBlood = NewModelBlood();
 	for (Hole& h : s_holes)
 	{
 		if (h.ent != e || h.model != model || h.body != ent->curstate.body)
 			continue;
 		h.dead = h.dead || dead;
-		if (!dead && !corpse && (h.dead || s_time - h.born > HOLE_LIFE))
+		if (!dead && !corpse && (h.dead || s_time - h.born > (!h.stain ? HOLE_LIFE : (s_stainLife > 0 ? s_stainLife : 1e9f))))
 		{
 			h.ent = 0;
 			continue;
 		}
-		const V3 tint = HoleColour(h.blood);
+		if (h.stain && (newBlood || !MayBleed(h.blood) || !s_rules.body))
+			continue;
+		const V3 tint = h.stain ? BloodColour(h.blood, (s_time - h.born) * 0.6f, false) : HoleColour(h.blood);
 		const V3 light = s_host.Light(Col(b[h.mesh.c[0].bone], 3)), c = Vec(tint.x * light.x, tint.y * light.y, tint.z * light.z);
-		if (s_holeVerts[0].size() + s_holeVerts[1].size() > 6000)
+		if (s_holeVerts[0].size() + s_holeVerts[1].size() + s_holeVerts[2].size() > 9000)
 			break;
-		std::vector<Vertex>& out = s_holeVerts[h.slash ? 1 : 0];
+		std::vector<Vertex>& out = s_holeVerts[h.stain ? 2 : (h.slash ? 1 : 0)];
 		DrawHole(h.mesh, b, [&](const Corner* q) {
 			for (int k = 0; k < 3; k++)
 				out.push_back({q[k].at, c, q[k].u, q[k].v});
@@ -1333,6 +2002,7 @@ void H9Gore_DrawSolid()
 		s_wounds.clear();
 		s_holeVerts[0].clear();
 		s_holeVerts[1].clear();
+		s_holeVerts[2].clear();
 		return;
 	}
 	NoteView();
@@ -1354,9 +2024,12 @@ void H9Gore_DrawSolid()
 	});
 	DrawPiles();
 	DrawWounds();
+	s_show.poolsElsewhere = s_nrPools;
 	DrawBlood(0);
 	DrawHoles();
 	gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+	if (s_nrPools)
+		DrawLiquid();
 }
 
 void H9Gore_DrawTransparent()
@@ -1423,6 +2096,12 @@ bool CStudioModelRenderer::StudioDrawLimb(int flags)
 	if (s_wounds.size() < 80)
 		s_wounds.push_back(w);
 	return true;
+}
+
+// The bloody steps this entity's feet have left: the weather's prints give way to blood's (h9_weather_ground.inl). 0 with the gore off.
+int H9Gore_BloodySteps(int ent)
+{
+	return Mode() == 0 || s_cvFootprints == nullptr || s_cvFootprints->value == 0 ? 0 : s_show.StepsOf(ent);
 }
 
 // A gib HeadGibs threw: one of Half-Life's two gib models, drawn smaller (its scale)

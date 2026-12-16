@@ -46,6 +46,7 @@ import { reachOf } from "../smak/check/maps/reach.mjs";
 import { traceSolid } from "../smak/check/maps/skygaps.mjs";
 import { RCW_FLAGS as F, readRcw } from "../smak/make/maps/rcbot.mjs";
 import { Canvas } from "../tools/assault-spawns/png.mjs";
+import { refuseKeptOut, refuseKeptOutText } from "./keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NAME = process.argv[2];
@@ -504,6 +505,8 @@ for (const town of towns) {
   Object.assign(town, { attack, defend, doorsIn, front: box, toClaim });
 }
 
+// nothing in a place that must stay empty (the hive's AFK room): keepout.mjs (the front boxes are left out: they are corners, not spots)
+refuseKeptOutText(NAME, out.filter((l) => /^(attack|defend) /.test(l)), "siegespots");
 mkdirSync(OUT, { recursive: true });
 const spots = join(OUT, `${NAME}_siege_spots.ini`);
 writeFileSync(spots, out.join("\r\n") + "\r\n", "latin1");
@@ -545,6 +548,7 @@ if (table) {
 } else bytes.writeInt32LE(bytes.readInt32LE(12) | F_VISIBILITY, 12);
 const back = readRcw(bytes).waypoints;
 if (back.length !== keep.length || back.some((w, i) => w.paths.join() !== keep[i].paths.join() || w.flags !== (keep[i].flags | 0))) throw new Error("the .rcw does not read back as written");
+refuseKeptOut(NAME, keep.map((p) => p.at), "siegespots' waypoints");
 writeFileSync(join(OUT, `${NAME}.rcw`), bytes);
 if (table) writeFileSync(join(OUT, `${NAME}.rcv2`), table);
 console.log(`wrote ${OUT}: ${keep.length} waypoints, ${keep.length - everyday} of them for sieges${table ? "" : "; no .rcv2 that fits the old .rcw: RCBot works it out when the map is first loaded"}`);

@@ -1161,3 +1161,36 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    mp.so is not built here.
 
     mp.dll MD5 : e7c2d7420b86629c19d04bd1c87a7e24
+
+70. The flashlight key, impulse 100, and mp_flashlight (2026-12-16; docs\COMMANDS.txt; with client.dll item 153)
+   dlls/player.cpp: ImpulseCommands has case 100 (TS 3.0's has none). The held gun's flashlight attachment when it has one
+   equipped: CTSGun::ToggleFlashlight (dlls/ts_gun.cpp, .h; TSToggleFlashlight in ts_weapons.h) turns its active bit 4 alone
+   on or off, the laser left as it is, with useitems' click (weapons/switch.wav). Else, while mp_flashlight is not 0, a hand
+   light: pev->effects EF_DIMLIGHT on or off, the same click. Nothing when dead or in a rally car (there 100 is the headlights,
+   h9_rally_srv.cpp). CBasePlayer::Killed takes EF_DIMLIGHT off with the attachments' beams; Spawn and StartObserver set the
+   effects afresh already. dlls/game.cpp, .h: the cvar mp_flashlight (default 1; TS 3.0 has none, reTS had removed stock HL's).
+   H9's game.cfg sets 1 at every map and roleplay's arp.cfg 0 (since item 71 the default and game.cfg are 0). Every client
+   already gets EF_DIMLIGHT and the ActItems bit; with h9_newrenderer 1 client.dll draws both as a cone (item 153 there). Built with no warning. Not seen in a game yet; the Linux
+   mp.so is not built here.
+
+    mp.dll MD5 : 55a1e5d36267296708c76bd374dfdbea
+
+71. mp_flashlight is 0 by default (2026-12-16; docs\COMMANDS.txt, CVARS.md)
+   dlls/game.cpp: mp_flashlight's default is 0, and H9's game.cfg (H9XASH\ts and the overlay) sets 0 at every map: the
+   flashlight key (impulse 100) switches only a gun's flashlight attachment, bought in the buy menu, and nobody has a hand light
+   unless the server sets 1. Roleplay's arp.cfg sets 0 as before (game.cfg runs first, from InstallGameRules). Nothing else
+   changes. Built with no warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : fc1f8850fdab1da987008c9db5f1f17f
+
+72. Weapon 46, the held flashlight (2026-12-16; docs\ADDING_A_WEAPON.txt, reTS\reference\DEVIATIONS.md, with client.dll's flashlight hold)
+   dlls/ts_weapon_info.h: TSW_FLASHLIGHT = 46, TSW_COUNT 47; TS_IsNotForSale has it (no buy menu sells it); its v_ model's
+   sequences (TS_FLASHLIGHT_SEQ_IDLE 0, DRAW 1, TOGGLE 3, SWING 4, SWING2 5). dlls/ts_weapon_info.cpp: its row after the mining
+   laser's, from the Glock-18's: h9/v_, p_, w_flashlight.mdl, no rounds, no sound, no shell, slots 5, price 50, the flashlight
+   attachment supported and built in (bit 4), a blow of 10 (the cold cock: its swing), no akimbo. dlls/ts_gun.cpp: the
+   auto-select order has it after the mining laser; its draw sequence; the primary attack is the swing (ColdCock), the secondary
+   switches its light (ToggleFlashlight, its toggle sequence), no reload, its own idle. dlls/game.cpp: h9_flashlight 1, the
+   presence cvar plugins test. Behind h9_customweapons as every H9 weapon (TS_IsCustomWeapon). The flashlight key (item 70)
+   switches its light as a gun's attachment. Built. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 8dbcae0e7bcba5634ba12acc34c8ed3a

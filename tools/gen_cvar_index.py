@@ -59,6 +59,7 @@ def cell(text):
 
 # Descriptions written by hand where the docs and the code only give a fragment (a row shared by several cvars, a wrapped list).
 OVERRIDES = {
+    "arp_h9_homes_raid": "1: whoever gets into the building (an open door, a lockpick) opens its container and takes from it as a key holder does, 0: only the owner and key holders; arp.cfg ships 1",
     "arp_h9_siege_writ": "1: the Writ of Cassus Belli is sold, an item with which a member of a faction starts the siege of a town; 0: only administrators start sieges",
     "arp_h9_siege_writ_minutes": "the minutes the siege of a writ lasts when nobody claims the town",
     "cl_h9_tts_voice_man": "which of the voices in cl_h9_tts_voices a man's voice is; 0 leaves it to the game",
@@ -241,6 +242,96 @@ OVERRIDES = {
     "arp_h9_siege": "the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. Needs arp_teamplay 1 (docs\\ARP_SIEGE.txt)",
 }
 
+# Descriptions kept from the reviewed CVARS.md where the sources give only a fragment or a sentence shared by
+# several cvars. Used as they stand, not cut to one sentence.
+OVERRIDES.update({
+    '_h9rage': "the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it",
+    'arp_h9_afk': "1: /afk takes a player to the map's sealed AFK room, on a map that has an afk.ini (h9_tsrp_hive). arp.cfg ships 1. Refused while he is wanted. 0: no /afk; the room's guards still work.",
+    'arp_h9_afk_wait': "the seconds in the transporter's light before the room; -1: as long as leaving the server (arp_h9_logout_wait), 0: at once",
+    'arp_h9_air': "1: rooms with air and airlocks that cycle, where a map has an air.ini. arp.cfg ships 1. 0: no air anywhere on a vacuum map, and the locks' doors are plain doors.",
+    'arp_h9_air_cycle': 'the seconds a lock pumps, where its air.ini gives no cycle',
+    'arp_h9_carry': "1: carry weight (ARP_H9Carry, docs\\ARP_CARRY.txt): what a player carries weighs (weights.ini; what he wears nothing) and he can carry so much, shown in the Needs panel and the inventory window's title; a heavy load slows him, lowers his jumps, stops stunts, makes falls hurt more and rattles, and a full one takes nothing more. arp.cfg ships 1. The backpacks need a map change.",
+    'arp_h9_carry_backpack_large': 'kg the Large Backpack adds (only the best backpack counts)',
+    'arp_h9_carry_fall': 'the load (percent of what he can carry) from which falls hurt more',
+    'arp_h9_carry_fall_max': 'how much a fall hurts at a full load, percent; arp_falldamage 0 still means none',
+    'arp_h9_carry_hud': '1: the row "Carry x/y kg" in the Needs panel',
+    'arp_h9_carry_jump': 'the load from which his jumps are lower (gravity is not touched)',
+    'arp_h9_carry_limit': '1: at a full load nothing more is taken (pick-ups, shops before payment, trades, containers, crafting); 0: the load only slows him',
+    'arp_h9_carry_noise': 'the load from which his gear rattles while he moves, heard by everybody near (101: never)',
+    'arp_h9_carry_spice': 'percent more of all he can carry while on Spice',
+    'arp_h9_carry_strength': "kg for each point of his msscript character's Strength (roleplay and adventure maps)",
+    'arp_h9_carry_stunts': 'the load from which no stunt starts (needs mp.dll change 69 for the wheel flip; 101: always stunts)',
+    'arp_h9_central_unsafe_notice': 'When a character\'s last session ended unsafely (his game crashed or timed out, or he quit without the logout countdown), he is told once as it comes into play: a banner after the "connected" one, and a chat line. Leaving aboard a ship he may board, or in open space, is safe.',
+    'arp_h9_craft': '1: crafting benches. arp.cfg ships 1. A change needs a map change.',
+    'arp_h9_craft_apart': 'the least units between two benches',
+    'arp_h9_craft_best': 'the best grade a bench makes of worse things: 0 Worn to 4 Singular',
+    'arp_h9_craft_destroy': "a player's bench with nothing left: 1 gone for good while its owner is on the server, else out of order; 0 always out of order; 2 always gone",
+    'arp_h9_craft_reach': 'how far from the bench somebody may be who crafts at it',
+    'arp_h9_craft_repair_price': 'what repairing a bench from nothing costs; a less damaged one costs less',
+    'arp_h9_craft_repair_time': 'the seconds repairing a bench from nothing takes; a less damaged one takes less',
+    'arp_h9_craft_resale': 'percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs)',
+    'arp_h9_craft_skill_bonus': 'percent more chance for each Crafting level above what a recipe asks',
+    'arp_h9_craft_skill_grade': 'hundredths of a grade more for each such level',
+    'arp_h9_craft_smoke': 'percent of a bench left under which it sparks and smokes; 0: never',
+    'arp_h9_craft_wear': 'percent left under which it looks damaged, and under half of which wrecked; 0: only when broken',
+    'arp_h9_ctx_doors': "The menu of the use key on a property's door (ARP_H9Ctx; docs\\ARP_INVENTORY.txt, 10), for the same players as the menu on a player (it needs arp_h9_ctxmenu 1): Knock, Buy, Lock or Unlock, Put up for sale and Take off sale, Pay tax (the owner) or Tax owed (an officer of the town's holder), Lockpick and Electric Lockpick (when he carries one), and Seize property (an officer of the town's holder alone).",
+    'arp_h9_ctx_npc': "The menu of the use key on msscript's NPCs (ARP_H9Ctx; docs\\ARP_INVENTORY.txt, 10), for the same players (it needs arp_h9_ctxmenu 1): Talk or Shop, Heal, Shove and a free faction soldier's orders. `arp.cfg` ships 1. 0: the use key on them is what it was.",
+    'arp_h9_deathloot_glow': "1: the transporter's light stays over what lies in a body, turning and glowing, until it is looted empty or goes; msscript's monster bodies that hold something too. 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 1.",
+    'arp_h9_key_lock': 'ARP_Commands: anybody with a key to a property locks and unlocks its doors with /lock and the door menu; 0: stock ARP, the owner alone.',
+    'arp_h9_law_tools': 'tools, not weapons: pieces of item names, ; between them. Such a weapon needs no licence: a search never fines or takes it, and a patrol never stops anybody for holding it. Listed in arp_h9_law_contraband too, it is contraband.',
+    'arp_h9_mech_ammo_time': 'the seconds loading special ammunition into it takes; 0 at once',
+    'arp_h9_mining': "1: the crystals and Spice (ARP_H9Mining): the items, and the crystals that only the Mining Laser breaks where a map's crystals.ini puts them. arp.cfg ships 1. A change needs a map change.",
+    'arp_h9_mining_keep': 'seconds the work on a crystal waits after the beam lets go, before it goes back',
+    'arp_h9_mining_light': "1: the beam lights the crystal's surroundings in its colour",
+    'arp_h9_piecepay': '1: the jobs of arp_h9_piecepay_jobs are paid for their work at the payday (configs\\arp\\piecepay.ini), not by the minute (ARP_H9PiecePay). arp.cfg ships 1.',
+    'arp_h9_piecepay_cap': "the most a character earns by work in a payday's time, per character per payday on every server together (arp_h9_payday_clock 1); 0: no limit. On a central server havoc9.org sets it (the central setting piecepayCap)",
+    'arp_h9_shielding_violet': 'the points of a full violet one (made of Voidstone), live, when one is switched on',
+    'arp_h9_spice_addiction': '1: Spice is addictive: addiction, craving, withdrawal, the cure. arp.cfg ships 1. Its sounds need a map change.',
+    'arp_h9_spice_cure_got': 'the answer of arp_h9_spice_cure for msscript, not a setting: 1 cured, 0 nothing to cure, -1 he cannot pay, -2 no addiction on this server, -3 no such player',
+    'arp_h9_spice_cure_price': "what a doctor (an NPC's, the Cloning Officer, the adventure's field doctor) takes to cure the addiction",
+    'arp_h9_spice_damage': 'percent more damage a player on Spice deals to players',
+    'arp_h9_spice_fit_max': 'withdrawal: the most seconds between two fits (a red flicker and a jolt of the screen)',
+    'arp_h9_spice_fit_min': 'withdrawal: the fewest seconds between two fits (a red flicker and a jolt of the screen)',
+    'arp_h9_spice_growl_max': 'withdrawal: the most seconds between two growls the players near him hear',
+    'arp_h9_spice_growl_min': 'withdrawal: the fewest seconds between two growls the players near him hear',
+    'arp_h9_spice_haze': "the alpha (0 to 160) of the red rage haze of a dose; withdrawal's flicker is half as strong again",
+    'arp_h9_spice_health': 'percent more health and most health while on Spice',
+    'arp_h9_spice_resist': 'percent less damage taken while on Spice',
+    'arp_h9_spice_time': 'seconds a dose of Spice lasts; another dose starts it again',
+    'arp_h9_stalls': '1: market stalls (ARP_H9Stalls): players set them down in a market and sell from them, into their bank. arp.cfg ships 1. A change needs a map change.',
+    'arp_h9_tax_treasury': '1: the towns have treasuries: the property tax paid, the stall, sales and pay taxes, the fines and the profit of a property taken back go there (docs\\ARP_TREASURY.txt); arp.cfg ships 1',
+    'arp_h9_transporter': "1: transporter pads, where a map has a transporters.ini: E on a pad's console takes whoever pressed it and those on the pad to the other end of the map. arp.cfg ships 1. 0: the consoles do nothing.",
+    'arp_h9_treasury': "1: the treasury console of each town and the towns' sales and pay taxes (docs\\ARP_TREASURY.txt); arp.cfg ships 1. 0: no console, no sales or pay tax.",
+    'arp_h9_treasury_pay': 'The pay tax, in per cent, of a holder whose officers have set none.',
+    'arp_h9_treasury_pay_max': 'The most an officer may set the pay tax to (0 to 100).',
+    'arp_h9_treasury_sales': 'The sales tax, in per cent, of a holder whose officers have set none.',
+    'arp_h9_treasury_sales_max': 'The most an officer may set the sales tax to (0 to 100).',
+    'arp_h9_treasury_stall_max': 'The most an officer may set the stall tax to (0 to 50).',
+    'cl_h9_footprints': 'prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore',
+    'cl_h9_gore_bodyblood': 'blood on bodies at all (1): where they were hit, splashed on bystanders, on boots and on your own hands, in both renderers; 0 none, the pools, sprays and prints stay',
+    'cl_h9_gore_stains': 'seconds blood stays on the living (150), fading only at the end; 0 until washed off or death; rain, water and coming back clean it; shorter under cl_h9_gore_dm',
+    'cl_h9_gore_stains_cover': 'the most of one part of a body the blood may cover, percent (35); 5 the least',
+    'cl_h9_rage': "how strong Spice's red rage haze and the flicker of its withdrawal are for you: 1 full, 0 off, between them fainter",
+    'h9_flashlight': "the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand.",
+    'h9_presence_url': "Where reports go; without its /report, also where the server enrolls and where h9_community's calls go.",
+    'h9_shielding_violet': 'read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it)',
+    'tsm_ad_role': 'The Discord role to ping, by id.',
+})
+
+# What a plugin's section says after Config:, where more than the config file it is read from (the plugin's own ini files).
+CONFIG_NOTES = {
+    'ARP_H9Afk.sma': '`arp.cfg`, and the room in `maps/<map>/afk.ini` (docs\\ARP_AFK.txt)',
+    'ARP_H9Air.sma': '`arp.cfg`, and the rooms and airlocks in `maps/<map>/air.ini` (docs\\ARP_AIR.txt)',
+    'ARP_H9Carry.sma': '`arp.cfg`, and the weights in `weights.ini` (docs\\ARP_CARRY.txt)',
+    'ARP_H9Craft.sma': '`arp.cfg`, and the recipes in `crafting.ini` and `crafting_<bench>.ini` (docs\\ARP_CRAFTING.txt)',
+    'ARP_H9Mining.sma': '`arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\\ARP_MINING.txt)',
+    'ARP_H9PiecePay.sma': '`arp.cfg`, and the rates in `piecepay.ini` (docs\\ARP_FACTORY_PAY.txt)',
+    'ARP_H9Stalls.sma': '`arp.cfg`, and the markets in `maps/<map>/stalls.ini` (docs\\ARP_STALLS.txt)',
+    'ARP_H9Transporter.sma': '`arp.cfg`, and the pads in `maps/<map>/transporters.ini` (docs\\ARP_TRANSPORTERS.txt)',
+    'h9_presence.sma': '`h9_presence.cfg`',
+    'ts_advertise.sma': '`ts_advertise.cfg`',
+}
+
 
 def good(text):
     """Whether a harvested description reads as a whole thought: not a heading, not a fragment."""
@@ -373,8 +464,9 @@ def engine_cvars():
 # ---- 2. the module --------------------------------------------------------------------------------------------
 def module_cvars():
     rows = {}
-    # h9_* names, the race mode's mp_* ones and reTS's two team switches (TS's own mp_* cvars are not ours and are not listed)
-    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate)"\s*,\s*"([^"]*)"')
+    # h9_* names, the race mode's mp_* ones, reTS's two team switches and mp_flashlight (Half-Life's name; TS 3.0 has no such cvar,
+    # reTS adds it for the F key). TS's own mp_* cvars are not ours and are not listed
+    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
     for path in tracked("reTS/dlls/*.cpp", "reTS/dlls/*.h"):
         source = text_of(path)
         for m in server.finditer(source):
@@ -515,8 +607,10 @@ def build():
     entries = doc_entries(known)
 
     def describe(name, *own):
-        for text in (OVERRIDES.get(name, ""), docs.get(name, ""), *own, entries.get(name, "")):
-            if text and text.strip() and (name in OVERRIDES and text == OVERRIDES[name] or good(text)):
+        if name in OVERRIDES:
+            return " ".join(plain(OVERRIDES[name]).split()).replace("|", "/")
+        for text in (docs.get(name, ""), *own, entries.get(name, "")):
+            if text and text.strip() and good(text):
                 return brief(text)
         return "(no description yet)"
 
@@ -568,7 +662,8 @@ def build():
             group = plugin["group"]
             out += [f"### {group}", ""]
         cfgs = sorted({r["cfg"] for r in plugin["rows"] if r["cfg"]})
-        where = f" Config: {', '.join('`' + c + '`' for c in cfgs)}." if cfgs else ""
+        note = CONFIG_NOTES.get(plugin["file"].replace("\\", "/").rsplit("/", 1)[-1])
+        where = f" Config: {note}." if note else f" Config: {', '.join('`' + c + '`' for c in cfgs)}." if cfgs else ""
         out += [f"#### {plugin['plugin']}", "", f"`{plugin['file']}`.{where} {len(plugin['rows'])} cvars.", ""]
         out += md_table(["Cvar", "Default", "What it does"],
                         [[f"`{r['name']}`", f"`{r['default']}`" if r["default"] != "" else "(empty)",

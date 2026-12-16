@@ -8,6 +8,7 @@
 #include <hamsandwich>
 #include <xs>
 #include <ApolloRP_VGui>
+#include <tsfun>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
@@ -51,12 +52,12 @@ new g_FlashSound[] = "weapons/explode3.wav"
 new g_HeartSound[] = "arp/heart.wav"
 new g_TazerSound[] = "arp/tazer.wav"
 new g_HealSound[] = "items/smallmedkit1.wav"
-new g_FlashlightSound[] = "items/flashlight1.wav"
 new g_HitSound[] = "debris/bustmetal2.wav"
 new g_Model[] = "models/ceilinggibs.mdl"
 new g_ModelId
 
-new g_Flashlight[MAX_PLAYERS + 1]
+// H9: told once this map what the flashlight key (F) does when nothing he holds has a light
+new bool:g_FlashHint[MAX_PLAYERS + 1]
 
 new g_Cigarette
 new g_Cigar
@@ -109,7 +110,8 @@ public plugin_init()
 {	
 	arpvgui_init("arpitems")
 	register_impulse(201,"SprayAttempt")
-	register_impulse(100,"FlashlightAttempt")
+	// H9: the flashlight key (F, impulse 100) is the game's (mp.dll): the light of the gun or the flashlight in his hands. Only a hint here
+	register_impulse(100,"FlashlightKey")
 	
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
 	
@@ -128,8 +130,6 @@ public plugin_init()
 	register_event("DeathMsg","EventDeathMsg","a")
 	
 	g_MsgScreenFade = get_user_msgid("ScreenFade")
-	
-	set_task(0.1,"Flashlight")
 	
 	RegisterHam(Ham_TakeDamage,"player","_Ham_TakeDamage")
 }
@@ -170,7 +170,7 @@ public client_disconnect(id)
 	
 	g_Alcohol[id] = 0
 	
-	g_Flashlight[id] = 0
+	g_FlashHint[id] = false
 }
 	
 public plugin_precache()
@@ -183,7 +183,6 @@ public plugin_precache()
 	precache_sound(g_TazerSound)
 	precache_sound(g_FlashSound)
 	precache_sound(g_HealSound)
-	precache_sound(g_FlashlightSound)
 	
 	precache_sound(g_HitSound)
 	g_ModelId = precache_model(g_Model)
@@ -205,7 +204,13 @@ public ARP_RegisterItems()
 	ARP_RegisterItem("Lighter","_Lighter","A small plastic lighter.")
 	ARP_RegisterItem("Zippo Lighter","_Lighter","A large metal lighter with a wide flame.")
 	
-	g_FlashlightId = ARP_RegisterItem("Flashlight","_Flashlight","A small flashlight to illuminate dark areas.")
+	// H9: a weapon of H9's reTS (46), held in the hands as a gun is (ARP_TS): used up as its item gives it, as the guns' items are. ARP_TS learns its id
+	g_FlashlightId = ARP_RegisterItem("Flashlight","_Flashlight","Tool; Non-Restricted; lights the way. F turns it on and off",1)
+	if(TsRuns() && callfunc_begin("H9_FlashlightItem","ARP_TS.amxx") == 1)
+	{
+		callfunc_push_int(g_FlashlightId)
+		callfunc_end()
+	}
 	
 	g_Spray = ARP_RegisterItem("Spray Can","_Spray","A metallic canister containing paint.")
 	
@@ -265,8 +270,6 @@ public EventDeathMsg()
 	
 	g_Alcohol[id] = 0
 	client_cmd(id,"-forward;-back;-moveleft;-moveright")
-	
-	g_Flashlight[id] = 0
 }
 
 public CmdSay(id,Mode,Args[])
@@ -765,17 +768,24 @@ public SprayAttempt(id)
 	return PLUGIN_CONTINUE
 }
 
-public FlashlightAttempt(id)
+// H9: the flashlight key. The game turns on and off the light of what he holds: a gun's flashlight or the flashlight (46). Holding neither he is told once a
+// map how to have one; the game's own hand light (mp_flashlight) is left to it
+public FlashlightKey(id)
 {
-	if(!ARP_GetUserItemNum(id,g_FlashlightId))
-	{
-		client_print(id,print_chat,"[ARP] You do not have a flashlight.")
-		return PLUGIN_HANDLED
-	}
-	
-	_Flashlight(id,0)
-	
-	return PLUGIN_HANDLED
+	if(g_Mod != TS || !is_user_alive(id) || g_FlashHint[id])
+		return PLUGIN_CONTINUE
+
+	new Clip,Ammo,Mode,Attach,Weapon = ts_getuserwpn(id,Clip,Ammo,Mode,Attach)
+	if(Weapon == 46 || (Attach & 4))
+		return PLUGIN_CONTINUE
+
+	g_FlashHint[id] = true
+	if(g_FlashlightId && ARP_GetUserItemNum(id,g_FlashlightId))
+		client_print(id,print_chat,"[ARP] Use your Flashlight item to hold it; then F turns its light on and off.")
+	else
+		client_print(id,print_chat,"[ARP] F turns on the light of a flashlight in your hands, or of a gun's flashlight. Shops sell the Flashlight.")
+
+	return PLUGIN_CONTINUE
 }
 
 public _Lighter(id,ItemId)
@@ -852,43 +862,29 @@ public _Smoke(id,ItemId)
 	client_print(id,print_chat,"[ARP] You put a %s in your mouth.",ItemName)
 }
 
+// H9: the Flashlight is weapon 46 of H9's reTS, given and held by its item as a gun is (ARP_TS: ARP_H9Guns' H9Guns_Hold). Without ARP_TS it stays
 public _Flashlight(id,ItemId)
 {
-	g_Flashlight[id] = !g_Flashlight[id]
-	
-	client_print(id,print_chat,"[ARP] You have turned your flashlight %s.",g_Flashlight[id] ? "on" : "off")
-	
-	emit_sound(id,CHAN_AUTO,g_FlashlightSound,1.0,ATTN_NORM,0,PITCH_NORM)
+	if(TsRuns() && callfunc_begin("H9_FlashlightUse","ARP_TS.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(ItemId)
+		if(callfunc_end())
+			return
+	}
+
+	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
+	client_print(id,print_chat,"[ARP] This server cannot hand you a flashlight.")
 }
 
-public Flashlight()
+// H9: whether ARP_TS runs: a plugin that failed to load or is paused takes no call (callfunc_begin would answer 1 and the call fail)
+bool:TsRuns()
 {
-	static Players[MAX_PLAYERS],Playersnum,Player
-	get_players(Players,Playersnum,"a")
-	
-	for(new Count;Count < Playersnum;Count++)
-	{
-		Player = Players[Count]
-		if(!g_Flashlight[Player] || !ARP_GetUserItemNum(Player,g_FlashlightId))
-			continue
-	
-		static Origin[3]
-		get_user_origin(Player,Origin,3)
-		message_begin(MSG_BROADCAST,SVC_TEMPENTITY)
-		write_byte(TE_DLIGHT)
-		write_coord(Origin[0])
-		write_coord(Origin[1])
-		write_coord(Origin[2])
-		write_byte(10)
-		write_byte(255)
-		write_byte(255)
-		write_byte(255)
-		write_byte(2)
-		write_byte(1)
-		message_end()
-	}
-	
-	return set_task(0.1,"Flashlight")
+	new Plugin = is_plugin_loaded("ARP_TS.amxx",true),T[2],Status[16]
+	if(Plugin < 0)
+		return false
+	get_plugin(Plugin,T,1,T,1,T,1,T,1,Status,charsmax(Status))
+	return equal(Status,"running") || equal(Status,"debug")
 }
 
 public _AssassinKnife(id,ItemId)

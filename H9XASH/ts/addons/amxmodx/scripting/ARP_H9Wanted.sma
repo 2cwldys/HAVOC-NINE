@@ -38,7 +38,7 @@ native ARP_GetUserZone(id,zone[],len)
 // does, and every item whose name has a piece of arp_h9_law_contraband in it, a weapon too, whatever licence he has. The shops and dealers of the maps in arp_h9_law_maps count on every map. The fine is arp_h9_law_fine for each, from the wallet, then from the bank, which may go below zero.
 // The crystals and Spice of ARP_H9Mining (docs\ARP_MINING.txt) say themselves whether they are contraband (H9Mine_Contraband) and what each unit of them is fined (H9Mine_Fine): that fine
 // for each unit found, the whole stack counted, in place of arp_h9_law_fine.
-// Tools: a weapon whose item's name has a piece of arp_h9_law_tools in it (the Mining Laser) is no weapon to the law: no licence is needed for it, a search never fines or takes it,
+// Tools: a weapon whose item's name has a piece of arp_h9_law_tools in it (the Mining Laser, the Flashlight) is no weapon to the law: no licence is needed for it, a search never fines or takes it,
 // and a patrol never stops anybody for holding it (gun_covered). Listed in arp_h9_law_contraband too, it is contraband.
 //
 // MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc; docs\ARP_WANTED.txt). There anyone may fight anyone: no bounty for hurting or
@@ -168,7 +168,7 @@ public plugin_init()
 	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet)")
 	// tools, not weapons: a weapon whose item's name has one of these pieces in it (";" between) is covered without a licence, so a search, a patrol's seizure and
 	// a patrol that sees it in hand leave it alone (gun_covered). arp_h9_law_contraband still wins: a tool listed there is contraband
-	p_LawTools = register_cvar("arp_h9_law_tools","Mining Laser")
+	p_LawTools = register_cvar("arp_h9_law_tools","Mining Laser;Flashlight")
 	// stars of a bounty with the town's holder for contraband a search finds: a patrol's or an NPC's (H9Law_Search, H9Law_Seize) and one by a member
 	// of the side that holds the town where he stands (ARP's Player_Search); once a minute at most for one player. 0: a search only fines and takes
 	p_LawStars = register_cvar("arp_h9_law_contraband_stars","0")

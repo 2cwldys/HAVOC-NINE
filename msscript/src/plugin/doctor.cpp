@@ -286,6 +286,16 @@ static bool Ready(CBasePlayer *pPlayer)
 		   !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT);
 }
 
+// chests.cpp: whether an entity is a field doctor's body. The use key on him is this file's (the install mode), so msscript's
+// own way from the key to an NPC (MSChests_Use) leaves him alone and Apollo RP's menu does not come up on him
+bool MSDoctor_Is(CBaseEntity *pEnt)
+{
+	for (size_t i = 0; pEnt && i < s_Docs.size(); i++)
+		if ((CBaseEntity *)s_Docs[i].Body == pEnt)
+			return true;
+	return false;
+}
+
 // The doctor in front of the player, within reach: his index in s_Docs, or -1
 static int Before(CBasePlayer *pPlayer)
 {

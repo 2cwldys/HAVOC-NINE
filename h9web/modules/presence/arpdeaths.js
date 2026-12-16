@@ -15,6 +15,9 @@
 //                   is in it. A server that holds the ship does that itself, because people may be aboard; every renew
 //                   tells it the time left ("claims": [[ship, seconds, owner]], 0 for a time that has run out). A ship nobody
 //                   holds is removed here.
+//   other crews     it is off the crew of every ship, and what was owed to it goes (arpships.js gone). A server that has one of
+//                   the ships hears it in its renews ("off"), and a save that still names it is written without it. Both are kept
+//                   in the grave: a restore puts them back, on the ships no server has (arpships.js back).
 //   its faction     goes to whoever stands highest, and ends without members (arpfactions.js, heirs)
 //   its homes       are in each server's own database. A server asks which of the owners it knows are dead:
 //
@@ -29,7 +32,7 @@ const MEMBER = /^c[1-9]\d{0,14}$/;
 const MOST = 500;
 
 export function createArpDeaths(c) {
-  const { db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, spared } = c;
+  const { db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, spared, ships } = c;
   const d = {
     add: db.prepare("INSERT INTO arp_graves (character_id, account_id, name, server, at, kept) VALUES (?, ?, ?, ?, ?, ?)"),
     dead: db.prepare("SELECT 1 FROM arp_graves WHERE character_id = ? AND restored_at IS NULL"),
@@ -55,12 +58,14 @@ export function createArpDeaths(c) {
   // Inside the commit's transaction, after the character's last save. What its faction needs is done by heirs() after it.
   function bury(account, id, server, t) {
     const ch = q.byId.get(id);
+    const off = ships.gone(account, ch, server, t); // off every crew, everywhere, and what was owed to it
     const kept = { slot: ch.slot, money: ch.money, bank: ch.bank, data: ch.data, created: ch.created_at,
-      containers: q.containersOf.all(id).map((k) => ({ kind: k.kind, label: k.label, items: Object.fromEntries(q.items.all(k.id).map((r) => [r.item, r.num])) })) };
-    const ships = d.ships.all("c" + id);
+      containers: q.containersOf.all(id).map((k) => ({ kind: k.kind, label: k.label, items: Object.fromEntries(q.items.all(k.id).map((r) => [r.item, r.num])) })),
+      crew: off.crew, owed: off.owed };
+    const owned = d.ships.all("c" + id);
     d.add.run(id, ch.account_id, ch.name, server, t, JSON.stringify(kept));
     d.claimable.run(t + s.ckClaimHours * 3600, "c" + id);
-    record(account, ch, server, "death", { slot: ch.slot, name: ch.name, money: ch.money, bank: ch.bank, ...(ships.length ? { ships: ships.map((x) => x.id) } : {}) });
+    record(account, ch, server, "death", { slot: ch.slot, name: ch.name, money: ch.money, bank: ch.bank, ...(owned.length ? { ships: owned.map((x) => x.id) } : {}), ...(off.crew.length ? { crew: off.crew.map((x) => x[0]) } : {}) });
     q.remove.run(id);
   }
 
@@ -106,7 +111,8 @@ export function createArpDeaths(c) {
     rc.json(200, { ok: true, graves: d.find.all(like, like).map(view) });
   }));
 
-  // A character that was deleted, there again with what was kept of it; in its slot if that is free. The slot.
+  // A character that was deleted, there again with what was kept of it; in its slot if that is free, with its places in crews (arpships.js back).
+  // { slot, missed: the ships a server holds, whose owner takes him on again }
   function rise({ id, account, name, server, kept }, t) {
     const free = (n) => !q.bySlot.get(account, n);
     const slot = free(kept.slot) ? kept.slot : Array.from({ length: SLOT_LIMIT }, (_, i) => i + 1).find(free);
@@ -116,24 +122,25 @@ export function createArpDeaths(c) {
       const r = q.containerAdd.run(k.kind, id, k.label || "", t);
       for (const [item, num] of Object.entries(k.items)) q.itemPut.run(Number(r.lastInsertRowid), item, num);
     }
-    return slot;
+    return { slot, missed: ships.back(id, kept, t) };
   }
 
   router.post("/api/presence/arp/admin/graves/:id/restore", siteAdmin(async (req, res, rc) => {
     const t = now();
     let slot;
+    let missed;
     let g;
     tx(() => {
       g = /^\d{1,15}$/.test(String(rc.params.id)) ? d.byId.get(Number(rc.params.id)) : null;
       if (!g) throw new HttpError(404, "not_found", "No such grave.");
       if (g.restored_at) throw new HttpError(409, "restored", "That character is back already.");
-      slot = rise({ id: g.character_id, account: g.account_id, name: g.name, server: g.server, kept: JSON.parse(g.kept) }, t);
+      ({ slot, missed } = rise({ id: g.character_id, account: g.account_id, name: g.name, server: g.server, kept: JSON.parse(g.kept) }, t));
       d.claimable.run(null, "c" + g.character_id);
       d.restored.run(t, g.id);
-      record({ id: g.account_id }, { id: g.character_id }, null, "admin_edit", { by: rc.account.username, what: "restore", name: g.name, slot });
+      record({ id: g.account_id }, { id: g.character_id }, null, "admin_edit", { by: rc.account.username, what: "restore", name: g.name, slot, ...(missed.length ? { missed } : {}) });
     });
     if (audit) audit.record({ actor: rc.account, action: "arp.character.restore", target: null, targetName: g.name, subject: "central ARP character " + g.character_id, detail: "slot " + slot });
-    rc.json(200, { ok: true, character: g.character_id, slot });
+    rc.json(200, { ok: true, character: g.character_id, slot, ...(missed.length ? { notCrew: missed } : {}) });
   }));
 
   return { bury, died, renew, sweep, rise, heirs: () => factions.heirs() };

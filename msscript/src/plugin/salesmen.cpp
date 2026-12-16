@@ -8,7 +8,7 @@
 // (SM_NEAR) is looked at until he goes (SM_GONE). A blow, a hostile monster (the mark of botfoes.cpp) or a shot near him sends him running away from it; once it has
 // been quiet for SM_CALM seconds he walks back. Too far from his place (SM_FAR) or stuck on the way, he is put back there while nobody sees him go or come, or at once
 // when that has not been so for SM_FORCE seconds. When ARP_NPCs moves its NPC (arp_h9_npcmove) his place moves with it.
-// Killed, he is back after arp_h9_salesmen_respawn seconds, a fifth more or less, one time in two in another model of arp_h9_salesmen_models when his own is of that
+// Killed, he is back after arp_h9_salesmen_respawn seconds, a third more or less (450: five to ten minutes), one time in two in another model of arp_h9_salesmen_models when his own is of that
 // list. Apollo RP hears who killed him (arp_h9_salesman_killed: ARP_H9Wanted, five stars in a town). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were.
 // With Apollo RP's guards there (arp_h9_guards 1), it hears who hurt him too, once in SM_TELL seconds: arp_h9_salesman_hurt <npc> <player> (ARP_H9Guards: a neutral
 // post's guards near him take the player for their foe, a trader's personal guard).
@@ -262,11 +262,17 @@ static void Dress(salesman_t &S, CMSMonster *pBody, edict_t *pNpc)
 	UTIL_SetSize(&pNpc->v, Vector(-16, -16, -SM_MID), Vector(16, 16, SM_MID));
 }
 
+// Whether his place is free to put him at: no living player or monster stands in it. The world does not count: Apollo RP stood its NPC
+// there, often against his counter or a wall, and the first body came there without a look (a hull trace that touched the counter kept a
+// dead salesman away for good). Nor does a dead body, his own on the floor among them
 static bool HomeFree(const salesman_t &S, edict_t *pIgnore)
 {
-	TraceResult tr;
-	UTIL_TraceHull(S.Home, S.Home + Vector(0, 0, 1), dont_ignore_monsters, human_hull, pIgnore, &tr);
-	return !tr.fStartSolid && !tr.fAllSolid;
+	CBaseEntity *pList[32];
+	int Count = UTIL_EntitiesInBox(pList, 32, S.Home + Vector(-16, -16, -SM_MID), S.Home + Vector(16, 16, SM_MID), FL_CLIENT | FL_MONSTER);
+	for (int i = 0; i < Count; i++)
+		if (pList[i] && pList[i]->edict() != pIgnore && pList[i]->IsAlive() && pList[i]->pev->solid != SOLID_NOT && !FBitSet(pList[i]->pev->effects, EF_NODRAW))
+			return false;
+	return true;
 }
 
 void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
@@ -328,7 +334,7 @@ static void Died(salesman_t &S, int Killer)
 		pBody->pev->noise1 = 0; // his body on the floor is not taken for him
 	S.Body = NULL;
 	S.State = SM_DEAD;
-	S.Until = gpGlobals->time + max(CvarNum("arp_h9_salesmen_respawn", 600), 5.0f) * RANDOM_FLOAT(0.8f, 1.2f);
+	S.Until = gpGlobals->time + max(CvarNum("arp_h9_salesmen_respawn", 450), 5.0f) * RANDOM_FLOAT(2.0f / 3.0f, 4.0f / 3.0f);
 	if (edict_t *pNpc = NpcOf(S))
 	{
 		pNpc->v.iuser2 = -1;

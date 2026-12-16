@@ -1,0 +1,62 @@
+THE AFK ROOM
+============
+ARP_H9Afk.sma, configs\arp\maps\<map>\afk.ini, arp_h9_afk. A sealed room where a player who steps away from the game waits in safety, and a quick way
+back to the adventure gate. h9_tsrp_hive has one (export-map\h9_tsrp_hive\afkroom.mjs builds it into the map).
+
+1. A PLAYER'S VIEW
+------------------
+ * GOING. Type /afk in the chat (say or team say), arp_afk in the console, or pick "Go AFK" in the menu (M). You stand still in the transporter's violet
+   light (ARP_H9Beam) for as long as leaving the server takes (arp_h9_logout_wait, 30 seconds), under the same bar that counts down: "To the AFK room
+   in N, Move to stay". Then the light takes you into the room.
+ * WHAT STOPS IT. Moving, dying, getting hurt by somebody (a player, a bot or a monster), attacking (the attack buttons too), being cuffed, jailed or
+   searched. The bar says why, and you stay where you are. You can try again at once.
+ * WHEN YOU CANNOT GO. While you are dead or your character is not in play yet, cuffed or in jail, wanted (below), aboard a ship or being brought by one,
+   or in a mech you cannot climb out of here (a mech's pilot climbs out first, as when he leaves the server).
+ * WANTED PLAYERS CANNOT GO AFK. With a bounty of any size on you from any faction (one star or more, ARP_H9Wanted, docs\ARP_WANTED.txt) /afk and "Go
+   AFK" say "You can't go AFK while you're wanted." It is checked when you ask and again when the countdown ends. If you become wanted while you are in
+   the room, you are sent back to the adventure gate. Without ARP_H9Wanted running, or with the bounties off, nobody counts as wanted.
+ * IN THE ROOM. A survivors' shelter like Xenon's undercity: a vaulted tunnel with round columns and pipes, a warm lamp hanging from the vault,
+   an old mattress, a table with stools, junk and debris, "AFK" painted on a plate on the west wall, and through an arched doorway a small lounge with a
+   leather couch, an armchair, a lamp over a coffee table and shelves of junk. It is lit in warm pools, dark in the corners; one lamp flickers.
+   Nothing can hurt you there, for any reason: damage does not reach you, and health lost some other way comes back at once. No monster can be
+   there: none can spawn in it, and any that ends up in it is removed at once. Nobody in the game can see, hear or shoot into it: it has no door,
+   only rock round it.
+ * COMING BACK, AT ONCE. At the east end, in an arched alcove, a pad under a blue portal, with "GATE" over it. Walk onto it, or press E on it, or
+   type /afk or /back again, or pick "Leave the AFK room" in the menu: you are at the adventure gate (the west end of the sewer tunnel in Alexandria),
+   with no wait.
+ * NEVER STUCK THERE. Dying in the room is like dying anywhere: you come back at a spawn. If you leave the server from the room, you are put at the
+   adventure gate first, so that is where your character comes back. If you ever come into the world inside the room without having typed /afk (a saved
+   place from before, a map change), you are put at the adventure gate at once.
+
+2. HOW IT IS KEPT SAFE
+----------------------
+ * THE ROOM: export-map\h9_tsrp_hive\afkroom.mjs, the last step of merge.mjs. It stands in the empty space east of Xenon City's shelf, more than 1000
+   units from any place of the three cities, sealed by its own rock: no door, no teleport, no waypoint. Its spaces fit in the box x 2880..3392,
+   y -3392..-3008, z 2304..2520. The build stops if anything of the cities stands within 64 units of its rock.
+ * NO DAMAGE: while a player is in the room the game's damage and every shot at him are refused (Ham_TakeDamage, Ham_TraceAttack), he cannot take damage,
+   and every 0.2 seconds he gets back any health he lost some other way (msscript's monsters, hunger).
+ * NO MONSTERS: no msscript spawn place is in or near the room. The mutants' dark spots (ts\addons\msscript\mutants\h9_tsrp_hive.txt), the citizens' roam
+   spots (tsrp_roamspots_h9_tsrp_hive.cfg), RCBot's waypoints, the siege spots and every place in configs\arp\maps\h9_tsrp_hive are far from it, and a
+   mutant comes only at a spot it can walk to the player from. Its floor is 512 x 384, so no two points of it are 700 units apart, which is the nearest an
+   msscript hunter may be put round the player it hunts. On top of that the plugin looks in the room every 0.2 seconds: any monster there (FL_MONSTER:
+   msscript's mutants, citizens, guards, hunters, salesmen) is removed as msscript removes its own. A faction soldier that followed somebody in is told
+   to go about its rounds and put at the gate instead. A bot is let stay while a player is AFK there (one that follows him) and sent to the gate when
+   nobody is.
+ * NOT STUCK: every 0.2 seconds a player in the room who did not come by /afk is sent to the gate.
+
+3. SETTINGS (configs\arp\arp.cfg)
+---------------------------------
+   arp_h9_afk 0               1: /afk works on a map that has an afk.ini. The plugin's default is 0 (stock Apollo RP); arp.cfg has 1. arp_h9 0 turns
+                              it off too. The guards (no damage, no monsters, nobody stuck) work on such a map whatever it says.
+   arp_h9_afk_wait -1         the seconds to stand still before the room. -1: as long as leaving the server (arp_h9_logout_wait). 0: at once
+   arp_h9_afk_show            the server's console: the room, its places and who is in it
+
+4. afk.ini (configs\arp\maps\<map>\afk.ini)
+-------------------------------------------
+   [room]   min = x y z   max = x y z       the room's open inside
+   [arrive] spot = x y z yaw                where a player comes in (a standing origin, 36 over the floor), a line each; the first free one is used
+   [pad]    origin = x y z                  the middle of the pad of the way back, on the floor
+            radius = 40                     how near (across) his origin must be to it
+            name = ...                      what E shows on it
+   [back]   spot = x y z yaw                where he comes out at the gate, a line each; without them gates.ini's [arrive]
+ Lines that start with ; # or // are notes. The room's numbers are afkroom.mjs's AFK_ROOM and AFK_PAD: change both together.

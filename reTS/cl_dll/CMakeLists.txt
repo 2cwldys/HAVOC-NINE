@@ -222,6 +222,7 @@ target_sources(client PRIVATE
 	h9_gestures.cpp
 	h9_quickthrow.cpp
 	h9_ctxanim.cpp
+	h9_flashlightpose.cpp
 	h9_implantpose.cpp
 	h9_shielding.cpp
 	h9_travel.cpp
@@ -262,6 +263,7 @@ target_sources(client PRIVATE
 	ts_motionblur.cpp
 	ts_objectives.cpp
 	ts_attachments.cpp
+	h9_spotlight.cpp
 	ts_status.cpp
 	ts_ammo.cpp
 	ts_weaponbar.cpp
@@ -344,6 +346,8 @@ target_sources(client PRIVATE
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
 	h9_ctxanim.h
+	h9_flashlightpose.h
+	h9_flashlightpose_calc.h
 	h9_shielding.h
 	h9_shielding_calc.h
 	h9_smartlink_client.h
@@ -412,6 +416,8 @@ target_sources(client PRIVATE
 	h9_tts_proto.h
 	h9_tts_sha256.h
 	h9_vgui.h
+	h9_vgui_mouse.h
+	h9_spotlight.h
 	ms/ms_charsel.h
 	ms/ms_charsel_calc.h
 	ms/abilityhud.h
@@ -614,6 +620,16 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
 
+# How another player holds the ARP Flashlight (h9_flashlightpose_calc.h): the swing's curve, the torch's place and way, and with a folder the
+# right arm found and posed on every player model; "pose" writes one out for a picture.
+#   cmake --build <dir> --target flashlightpose_test --config Release, then run flashlightpose_test [player <game>/models/player]
+add_executable(flashlightpose_test EXCLUDE_FROM_ALL
+	tests/flashlightpose_test.cpp
+	h9_flashlightpose_calc.h
+	h9_ctxanim_pose.h)
+target_include_directories(flashlightpose_test PRIVATE . ../common)
+set_target_properties(flashlightpose_test PROPERTIES CXX_STANDARD 17)
+
 # Where H9's windows lie alone (h9_windows_calc.h): the places kept, free room, the mouse, the order, the light from the wrist.
 #   cmake --build <dir> --target windows_test --config Release, then run windows_test
 add_executable(windows_test EXCLUDE_FROM_ALL
@@ -645,6 +661,22 @@ add_executable(h9travel_test EXCLUDE_FROM_ALL
 	tests/h9travel_test.cpp
 	h9_travel_calc.h)
 target_include_directories(h9travel_test PRIVATE .)
+
+# The mouse on H9 VGUI menus alone (h9_vgui_mouse.h): the row under the mouse, laid out as the menu panel paints it, the double-click rule,
+# the system time's bounds, and when a menu that asked for the mouse (an ARP salesman's) brings the cursor up.
+#   cmake --build <dir> --target vgui_mouse_test --config Release, then run vgui_mouse_test
+add_executable(vgui_mouse_test EXCLUDE_FROM_ALL
+	tests/vgui_mouse_test.cpp
+	h9_vgui_mouse.h)
+target_include_directories(vgui_mouse_test PRIVATE .)
+
+# The flashlight cones alone (h9_spotlight.h): a player with the gun's flashlight or a hand light (EF_DIMLIGHT) gives exactly one cone,
+# from the muzzle or the eye, along the view; the gun's wins.
+#   cmake --build <dir> --target spotlight_test --config Release, then run spotlight_test
+add_executable(spotlight_test EXCLUDE_FROM_ALL
+	tests/spotlight_test.cpp
+	h9_spotlight.h)
+target_include_directories(spotlight_test PRIVATE .)
 
 # The gore without a game: the rule, the state's word, the flight, and which parts each model file gives (gore_test rules; gore_test models <folder>...);
 # and pictures of limbs, wounds and blood (gore_pic, its arguments are in the file).

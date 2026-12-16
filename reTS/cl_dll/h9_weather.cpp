@@ -31,6 +31,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 
 #include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
+#include "h9_gore.h" // H9Gore_BloodySteps: blood's prints come first
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
 #include "h9_weather_glass_calc.h"
@@ -86,6 +87,8 @@ const Fall SNOW_FAR = {900, 350, 550, 75, 0.3f, 0};
 cvar_t* s_cvOn;     // cl_h9_weather: 0 no particles, 1 a third of them, 2 all
 cvar_t* s_cvVolume; // cl_h9_weather_volume
 cvar_t* s_cvBreath; // cl_h9_breath
+cvar_t* s_cvPrints; // cl_h9_footprints: prints in snow and sand, wet ones from puddles (h9_weather_ground.inl)
+cvar_t* s_cvSplash; // cl_h9_splashes: a foot in a puddle (or in a pool of blood, h9_gore_blood.h) splashes
 cvar_t* s_cvNotice; // cl_h9_weather_notice: 1 a line and a flash as the weather turns, 2 the line alone, 0 neither
 float s_tintAt = -100; // when the flash began
 int s_tintHow = 0;     // its colour: 0 rain or snow, 1 sand, 2 acid rain
@@ -114,6 +117,8 @@ float s_share = 0;   // of the places, so many are under it
 
 Field s_field;
 FarField s_far;
+Brushes s_brushes;    // the solid brush entities in view: doors, trains, walls, ships (CollectBrushes)
+float s_fogOpen = -1; // how much of the weather's fog is seen, blended (FogOpen); -1: not yet
 V3 s_eye, s_fwd, s_right, s_up;
 float s_zmax = 4096;
 bool s_wet = false;       // the camera is under water
@@ -234,6 +239,47 @@ struct EngineTracer : Tracer
 		tr.fraction = 1.0f;
 		tr.ent = -1;
 		gEngfuncs.pEventAPI->EV_PlayerTrace((float*)&s, (float*)&e, PM_STUDIO_IGNORE, -1, &tr);
+		// and the brush entities the engine's physents may have left out: a closed roof door is a roof (Brushes, h9_weather_calc.h)
+		if (pmove == nullptr || pmove->PM_TraceModel == nullptr || tr.startsolid || tr.allsolid)
+			return;
+		float frac = tr.fraction;
+		bool inside = false;
+		pmtrace_t nearest;
+		memset(&nearest, 0, sizeof(nearest));
+		const int which = NearestBrush(s_brushes.List(), a, b, frac, inside, [&](const Brush& br, float& f, bool& in) {
+			cl_entity_t* ent = gEngfuncs.GetEntityByIndex(br.index);
+			if (ent == nullptr || ent->model == nullptr || ent->model->type != mod_brush)
+				return;
+			physent_t pe;
+			memset(&pe, 0, sizeof(pe));
+			pe.model = ent->model;
+			pe.origin = ent->curstate.origin;
+			pe.angles = ent->curstate.angles;
+			pe.solid = SOLID_BSP;
+			pe.info = br.index;
+			pmtrace_t t; // the engine fills it as a trace_t, the same fields up to `ent`
+			memset(&t, 0, sizeof(t));
+			t.fraction = 1.0f;
+			f = pmove->PM_TraceModel(&pe, (float*)&s, (float*)&e, (trace_t*)&t);
+			in = t.startsolid != 0 || t.allsolid != 0;
+			if (!in && f < frac)
+				nearest = t;
+		});
+		if (which < 0)
+			return;
+		if (inside)
+		{
+			tr.startsolid = tr.allsolid = 1;
+			tr.fraction = 0;
+			tr.endpos = s;
+		}
+		else
+		{
+			tr.fraction = frac;
+			tr.endpos = s + (e - s) * frac;
+			tr.plane = nearest.plane;
+		}
+		tr.ent = -2; // no physent of the engine's
 	}
 
 	bool Trace(const V3& a, const V3& b, V3& hit, bool& sky, bool& inside) override
@@ -446,6 +492,42 @@ void StopSounds()
 		SetLoop(i, 0, 100);
 }
 
+// The solid brush entities of this frame near the eye, for the traces; the columns under one that moved, came or went are found again.
+void CollectBrushes()
+{
+	s_brushes.Begin(s_eye);
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (me == nullptr)
+		return;
+	for (int i = 1; i < 32768; i++)
+	{
+		cl_entity_t* e = gEngfuncs.GetEntityByIndex(i);
+		if (e == nullptr)
+			break;
+		if (e->model == nullptr || e->model->type != mod_brush || e->curstate.solid != SOLID_BSP || e->curstate.messagenum != me->curstate.messagenum)
+			continue;
+		const Vector o = e->curstate.origin, g = e->curstate.angles;
+		const Vector mn = e->model->mins, mx = e->model->maxs;
+		V3 lo, hi;
+		if (g[0] == 0 && g[1] == 0 && g[2] == 0)
+		{
+			lo = V3(o[0] + mn[0], o[1] + mn[1], o[2] + mn[2]);
+			hi = V3(o[0] + mx[0], o[1] + mx[1], o[2] + mx[2]);
+		}
+		else
+		{
+			const float r = fmaxf(V3(mn[0], mn[1], mn[2]).Len(), V3(mx[0], mx[1], mx[2]).Len());
+			lo = V3(o[0] - r, o[1] - r, o[2] - r);
+			hi = V3(o[0] + r, o[1] + r, o[2] + r);
+		}
+		s_brushes.Note(i, lo, hi, V3(o[0], o[1], o[2]), V3(g[0], g[1], g[2]));
+	}
+	s_brushes.Moved(s_time, [](const V3& lo, const V3& hi) {
+		s_field.Again(lo, hi);
+		s_far.Again(lo, hi);
+	});
+}
+
 // Five times a second: how near the open air is. Out in the rain, 1; a line of sight to it, less with the distance; else what comes through roof and walls.
 void Listen(EngineTracer& tr)
 {
@@ -544,9 +626,12 @@ struct Splash
 	float born = -10;
 	bool ring = false;
 	float size = 1;
+	bool drop = false; // a droplet a foot threw out of a puddle: from pos at vel, falling back
+	V3 vel;
 };
 Splash s_splash[MAX_SPLASHES];
 int s_splashNext = 0;
+const float SPLASH_FALL = 800.0f; // units a second each second, the droplets' gravity
 float s_splashDue = 0;
 
 void BearSplashes(EngineTracer& tr)
@@ -567,6 +652,7 @@ void BearSplashes(EngineTracer& tr)
 		if (c->water)
 		{
 			Splash& s = s_splash[s_splashNext++ % MAX_SPLASHES];
+			s = Splash();
 			s.pos = V3(x, y, c->floor + 0.5f);
 			s.born = s_time;
 			s.ring = true;
@@ -581,6 +667,7 @@ void BearSplashes(EngineTracer& tr)
 		if (t.startsolid || t.fraction >= 1.0f || t.plane.normal[2] < 0.6f)
 			continue;
 		Splash& s = s_splash[s_splashNext++ % MAX_SPLASHES];
+		s = Splash();
 		s.pos = V3(t.endpos[0], t.endpos[1], t.endpos[2] + 0.5f);
 		s.born = s_time;
 		s.ring = false;
@@ -894,7 +981,7 @@ void DrawSplashes()
 			for (const Splash& s : s_splash)
 			{
 				const float t = (s_time - s.born) / life;
-				if (s.ring != (kind == 1) || t < 0 || t >= 1.0f || (int)(t * 4.0f) != f)
+				if (s.drop || s.ring != (kind == 1) || t < 0 || t >= 1.0f || (int)(t * 4.0f) != f)
 					continue;
 				if (!begun)
 				{
@@ -905,7 +992,7 @@ void DrawSplashes()
 				}
 				if (kind)
 				{
-					const float r = 2.0f + 7.0f * t;
+					const float r = (2.0f + 7.0f * t) * s.size;
 					Color(col, 0.4f * (1.0f - t));
 					Quad(s.pos, V3(r, 0, 0), V3(0, r, 0));
 				}
@@ -918,6 +1005,26 @@ void DrawSplashes()
 			if (begun)
 				tri->End();
 		}
+	// the droplets a foot threw: up and out, and back down to where they came from
+	bool begun = false;
+	for (const Splash& s : s_splash)
+	{
+		const float t = s_time - s.born, up = s.vel.z;
+		if (!s.drop || t < 0 || t > 2.0f * up / SPLASH_FALL || t > 0.8f)
+			continue;
+		if (!begun)
+		{
+			if (!Bind(SPR_SPLASH, 0))
+				return;
+			tri->Begin(TRI_QUADS);
+			begun = true;
+		}
+		const V3 p = s.pos + V3(s.vel.x * t, s.vel.y * t, up * t - 0.5f * SPLASH_FALL * t * t);
+		Color(col, 0.55f);
+		Quad(p, s_right * (0.45f * s.size), s_up * (0.6f * s.size));
+	}
+	if (begun)
+		tri->End();
 }
 
 void DrawPuffs()
@@ -983,6 +1090,8 @@ void Forget()
 	s_share = 0;
 	s_field.Clear();
 	s_far.Clear();
+	s_brushes.Clear();
+	s_fogOpen = -1;
 	s_exposed = s_through = s_exposedTo = s_throughTo = s_nextEar = 0;
 	s_skyName[0] = 0;
 	s_level[0] = 0;
@@ -1054,6 +1163,8 @@ void H9Weather_Init()
 	s_cvOn = CVAR_CREATE("cl_h9_weather", "2", FCVAR_ARCHIVE);
 	s_cvVolume = CVAR_CREATE("cl_h9_weather_volume", "0.8", FCVAR_ARCHIVE);
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
+	s_cvPrints = CVAR_CREATE("cl_h9_footprints", "1", FCVAR_ARCHIVE);
+	s_cvSplash = CVAR_CREATE("cl_h9_splashes", "1", FCVAR_ARCHIVE);
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
@@ -1132,6 +1243,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	s_windX += s_now.windX * dt;
 	s_windY += s_now.windY * dt;
 
+	CollectBrushes();
 	EngineTracer tr;
 	s_wet = tr.Water(s_eye);
 	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
@@ -1139,6 +1251,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
 		s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
 	Listen(tr);
+	s_fogOpen = s_fogOpen < 0 ? FogOpen(s_exposedTo) : Toward(s_fogOpen, FogOpen(s_exposed), s_dt, FOG_SECONDS);
 	BearSplashes(tr);
 	SandFrame(dt, tr);
 	GroundFrame(pparams, tr);
@@ -1165,8 +1278,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 	{
 		float c[3];
 		FogColor(c);
-		// less of it from indoors: what is seen through a window is not behind a wall of it
-		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * Lerp(0.4f, 1.0f, s_exposed), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
+		// a light haze at most indoors, under a roof or a closed door: the fog comes in as the doors open or a step goes out (FogOpen)
+		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
 	}
 	if (!both.On())
 		return on ? 1 : 0;
@@ -1367,4 +1480,26 @@ void H9Weather_Shatter(const float* middle)
 {
 	if (s_have)
 		GlassShatters(V3(middle[0], middle[1], middle[2]));
+}
+
+// For the gore (h9_gore.cpp, h9_gore_wade.h): what falls and lies now, 0 to 1 each; all 0 without weather on this map
+void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing)
+{
+	const bool on = s_have && s_sky;
+	*rain = on ? Clamp(s_now.rain, 0.0f, 1.0f) : 0.0f;
+	*snow = on ? s_lieSnow : 0.0f;
+	*sand = on ? s_lieSand : 0.0f;
+	*water = on ? s_lieWater : 0.0f;
+	*acid = on ? Clamp(s_now.acid, 0.0f, 1.0f) : 0.0f;
+	*snowing = on ? Clamp(s_now.snow, 0.0f, 1.0f) : 0.0f;
+}
+
+bool H9Weather_Sky(const float* point)
+{
+	return s_have && s_sky && s_field.Shows(V3(point[0], point[1], point[2]));
+}
+
+bool H9Weather_Puddle(const float* point)
+{
+	return s_have && s_sky && wxground::PuddleAt(point[0], point[1], s_lieWater * (1.0f - s_lieSnow)) && s_field.Shows(V3(point[0], point[1], point[2] + 4.0f));
 }

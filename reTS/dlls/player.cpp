@@ -1099,7 +1099,8 @@ void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 
 	// @0x7f434: every client stops drawing his laser and flashlight (TSActiveItems {index, 0} to
 	// all), where the stock SDK tells his ammo HUD he is dead with a CurWeapon the original never
-	// sends here.
+	// sends here. H9: his hand light (impulse 100's EF_DIMLIGHT) goes out too.
+	pev->effects &= ~EF_DIMLIGHT;
 	extern int gmsgTSActiveItems; // ts_gun.cpp
 	MESSAGE_BEGIN(MSG_ALL, gmsgTSActiveItems);
 	WRITE_BYTE(ENTINDEX(edict()));
@@ -3905,8 +3906,22 @@ void CBasePlayer::ImpulseCommands()
 			gmsgLogo = 0;
 		break;
 	}
-	// (no case 100: the original's ImpulseCommands @0xcb780 has no flashlight impulse, so impulse 100
-	// goes on to CheatImpulseCommands, which has none either)
+	// H9: the flashlight key (impulse 100, F). The original's ImpulseCommands @0xcb780 has no case 100.
+	// The held gun's flashlight attachment when it has one (useitems' toggle of bit 4 alone, its click);
+	// else a hand light, EF_DIMLIGHT, while mp_flashlight is not 0. Not in a rally car: there 100 is the
+	// headlights (h9_rally_srv.cpp reads it first). With h9_newrenderer 1 both are cones of light
+	// (cl_dll/ts_attachments.cpp), else the engine's light and the old dot.
+	case 100:
+		if (!IsAlive() || H9RallyIsCar(edict()))
+			break;
+		if (TSToggleFlashlight(this))
+			break;
+		if (flashlight.value != 0.0f)
+		{
+			pev->effects ^= EF_DIMLIGHT;
+			EMIT_SOUND(ENT(pev), CHAN_ITEM, "weapons/switch.wav", VOL_NORM, ATTN_NORM);
+		}
+		break;
 
 	case 201: // paint decal
 

@@ -96,6 +96,8 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	{0,0},
 	// H9: 45 the mining laser (no attachments)
+	{0,0},
+	// H9: 46 the flashlight (no attachments): its item is ARP_Items' Flashlight, which tells it here (H9_FlashlightItem)
 	{0,0}
 }
 
@@ -147,7 +149,8 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	90,//"mg42" (H9: 42, red energy cells: a copy of the M60E3's row)
 	210,//"smartpistol" (H9: 43, 9mm Parabellum as the Glock-18)
 	200,//"smartsmg" (H9: 44, 5.7mm as the MP7)
-	400//"mininglaser" (H9: 45, mining cells: four 100-cell packs)
+	400,//"mininglaser" (H9: 45, mining cells: four 100-cell packs)
+	0//"flashlight" (H9: 46, no rounds)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -198,7 +201,8 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	16,//"mg42" (H9: 42, red energy cells)
 	1,//"smartpistol" (H9: 43, 9mm Parabellum)
 	7,//"smartsmg" (H9: 44, 5.7mm FN)
-	17//"mininglaser" (H9: 45, mining cells)
+	17,//"mininglaser" (H9: 45, mining cells)
+	0//"flashlight" (H9: 46, no rounds)
 }
 
 new Handle:g_SqlHandle
@@ -363,7 +367,9 @@ public ARP_RegisterItems()
 		// H9: the smart guns (msscript/design/smartweapons.md). Their names are saved with every copy a player owns: never rename them
 		{"Smart Pistol","Handgun; Restricted; 9mm Parabellum"},
 		{"Smart SMG","Sub-machine Gun; Restricted; 5.7mm"},
-		{"Mining Laser","Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone"}
+		{"Mining Laser","Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone"},
+		// H9: the flashlight (46) has the item ARP_Items registers, "Flashlight" (H9_FlashlightItem): none here
+		{"",""}
 	}
 	
 	for(new Count;Count < TS_MAX_WEAPONS;Count++)
@@ -551,6 +557,20 @@ public _WeaponHandle(id,ItemId)
 	g_Gun[id] = ItemId
 
 	_Weapon(id,ItemId)
+}
+
+// H9: the flashlight (46) is the item ARP_Items registers, "Flashlight": it tells its id here as it registers it (callfunc)
+public H9_FlashlightItem(ItemId)
+	g_GunStats[46][ITEMID] = ItemId > 0 ? ItemId : 0
+
+// H9: ARP_Items' Flashlight is used (callfunc): it is a weapon from here on, as the guns are. 0: it is not the flashlight's item
+public H9_FlashlightUse(id,ItemId)
+{
+	if(ItemId < 1 || ItemId != g_GunStats[46][ITEMID])
+		return 0
+
+	_WeaponHandle(id,ItemId)
+	return 1
 }
 
 // H9: the item of a TS weapon, 0 without one (ARP_H9Guns, callfunc)
@@ -823,7 +843,8 @@ GiveWeapon(id)
 	// H9: the PPSh-41, the laser rifle and the red laser MG42 are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
 	// made. The core takes the item as this handler returns (neither has an attachment menu, so GiveWeapon runs inside it), so it is put back here, as
 	// _Ammo does for a round that fits no weapon, and the player is told.
-	if(g_Cell[id] >= 39 && !(cvar_exists("h9_customweapons") && get_cvar_num("h9_customweapons")))
+	// The flashlight (46) needs a game library that has it (h9_flashlight) as well.
+	if(g_Cell[id] >= 39 && (!(cvar_exists("h9_customweapons") && get_cvar_num("h9_customweapons")) || (g_Cell[id] == 46 && !cvar_exists("h9_flashlight"))))
 	{
 		new Item = g_GunStats[g_Cell[id]][ITEMID]
 		ARP_SetUserItemNum(id,Item,ARP_GetUserItemNum(id,Item) + 1)
@@ -835,7 +856,8 @@ GiveWeapon(id)
 
 	// H9: the grenade is TS's own, put into his weapon slots and thrown by hand, on an adventure map as on a roleplay map (the key J throws
 	// one he carries first: msscript abilities.cpp, reTS h9_quickthrow.cpp); it is never adventure gear
-	if(Adventure && g_Cell[id] == 24)
+	// The flashlight (46) is a tool, TS's own there as the grenade is: it is never adventure gear
+	if(Adventure && (g_Cell[id] == 24 || g_Cell[id] == 46))
 	{
 		ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 		return

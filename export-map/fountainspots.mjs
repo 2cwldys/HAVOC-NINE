@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { facePolygon, readBsp } from "../smak/core/maps/bsp.mjs";
 import { reachOf } from "../smak/check/maps/reach.mjs";
 import { floorSamples, stylesCounted } from "../smak/check/maps/light.mjs";
+import { refuseKeptOutText } from "./keepout.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const NAME = process.argv[2];
@@ -267,6 +268,8 @@ const lines = [
   "; <x> <y> <z> <yaw>",
   ...zones.flatMap((zone) => [`; ${zone.name}`, ...zone.put.map((p) => [...p.at.map((v) => Number(v.toFixed(2))), p.yaw].join(" "))]),
 ];
+// nothing in a place that must stay empty (the hive's AFK room): keepout.mjs
+refuseKeptOutText(NAME, lines, "fountainspots");
 const out = join(option("out", join(HERE, NAME, "out")), `${NAME}_fountains.ini`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, lines.join("\r\n") + "\r\n");

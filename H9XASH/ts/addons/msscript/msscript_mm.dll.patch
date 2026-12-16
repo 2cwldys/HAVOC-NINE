@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2559488 bytes (the build of 2026-12-15, item 66)
-SHA256        : 006E4A32052385D556AFEDFF8FEE31B3D01BF2EDEA09B04A3FF695DF11DF9D87
+Size          : 2563072 bytes (the build of 2026-12-16 12:41, item 69)
+SHA256        : F41FCCD3DBFBC585AEEAFECDF50F62055BF98CB90C2AAAC6CF07F357B27F6E72
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -683,3 +683,48 @@ History
     have no blend. Nothing changed there.
 
     msscript_mm.dll MD5 : 03d4dc4f77c0a957164daf9e97ecfd2e
+
+67. The context menu of the use key on NPCs, a glow over a body until it is looted, and salesmen that come back (2026-12-16; docs\ARP_INVENTORY.txt,
+    docs\MSSCRIPT.txt, docs\COMMANDS.txt)
+
+    The owner wanted the use key (E) on msscript's NPCs to open Apollo RP's context menu, to heal or shove them as players and bots, with the
+    faction soldiers' orders in the same menu; the transporter's light over a body that holds something until it is looted or gone; and the
+    killed salesmen, who did not come back, back in five to ten minutes. plugin\guards.cpp: THE CONTEXT MENU OF THE USE KEY ON AN NPC.
+    CMSMonster::Used (monsters\msmonsterserver.cpp) asks MSCtx_NpcUsed first: with arp_h9_ctx_npc above 0 (ARP_H9Ctx's cvar), the use key
+    of a player (no bot) on a living NPC that is no foe of players, no free faction soldier and no salesman's body is told to Apollo RP,
+    arp_h9_npc_used <npc> <player> <1: its script has game_playerused or its menu opens by itself>, and nothing else is done.
+    msscript_npc_use <npc> <player> is the use key as it was (Apollo RP's Talk row, or its answer to a game without the menu);
+    msscript_npc_heal <npc> <health> heals it up to its most, msscript's m_HP with the engine's health; msscript_npc_push <npc> <x> <y> <z>
+    pushes it (its MSC_PUSH_RESIST counts, a little off the floor). It is only done while arp_h9_ctx_live (a cvar of msscript's) is 1:
+    MSGuards_MapStart sets 0 as every map loads, ARP_H9Ctx 1 as it starts and 0 when it is paused, so on a map where Apollo RP stands
+    down (every ARP plugin paused) an NPC's use key is as it was. plugin\chests.cpp: a body that holds something and is kept for its
+    takers has Apollo RP's arp_h9_beam_mark over the middle of its bones (said again when it moves), and the mark is taken away
+    (arp_h9_beam_mark <entity> 0) as it is emptied, gets up, fades or is forgotten; nothing without arp_h9_deathloot_glow and
+    arp_h9_beamfx above 0. plugin\salesmen.cpp: HomeFree, the look before a killed salesman is put back at his place, traced a player's
+    hull against the world as well: a place against a counter or a wall (where Apollo RP stood the NPC, and the first body came without a
+    look) failed it for good. Only a living, drawn, solid player or monster in his place keeps him away now. arp_h9_salesmen_respawn
+    is taken a third more or less (it was a fifth), its default 450: five to ten minutes. Not seen in a game.
+
+    msscript_mm.dll MD5 : 3c3a7deac550687b206e3aa409d77a8a
+
+68. Weapon 46, the flashlight held in the hand (2026-12-16; docs\ADDING_A_WEAPON.txt; with mp.dll item 72 and client.dll item 155)
+
+    msscript knows TS's new weapon id 46, the ARP Flashlight, so a character who holds it is not read as holding a gun.
+    plugin\equip.cpp: TSW_FLASHLIGHT 46 and TSW_COUNT 47; its row in each weapon table: caliber 0 (no rounds), no gear item (NULL,
+    so it is never given or kept as gear) and its view model "h9/v_flashlight". plugin\ammo.cpp: AMMO_TSW_MAX 47, the flashlight
+    among the ids with no rounds. Nothing else changes. Not seen in a game.
+
+    msscript_mm.dll MD5 : fe5ba25b408e24b54de262a39858255f
+
+69. The use key on a citizen on foot opens Apollo RP's menu (2026-12-16; docs\MSSCRIPT.txt, THE USE KEY ON AN NPC; docs\ARP_INVENTORY.txt, 10)
+
+    The use key on one of msscript's citizens (civilians.cpp) did nothing: msscript finds the NPC a press is for in
+    plugin\chests.cpp (MSChests_Use), which passed over every NPC whose script has no game_playerused, and civilian.script has
+    none, so CMSMonster::Used, the way into Apollo RP's menu (guards.cpp, MSCtx_NpcUsed), was never reached. A posted guard
+    (soldier.script) was passed over the same way. plugin\guards.cpp: MSCtx_NpcTakes, the gates of MSCtx_NpcUsed on their own
+    (arp_h9_ctx_npc and arp_h9_ctx_live on, a player, a living drawn NPC that is no foe, no salesman's body, no free faction
+    soldier), which MSCtx_NpcUsed now calls. plugin\chests.cpp: MSChests_Use also takes an NPC with nothing of its own on the key
+    that MSCtx_NpcTakes takes, so its menu comes up with Heal and Shove (no Talk: nothing of its own answers the key). A field
+    doctor is left out (plugin\doctor.cpp, MSDoctor_Is): the use key on him stays the implant install mode. Not seen in a game.
+
+    msscript_mm.dll MD5 : 1a2fb6e2b07ee5f41700c239c40833b7

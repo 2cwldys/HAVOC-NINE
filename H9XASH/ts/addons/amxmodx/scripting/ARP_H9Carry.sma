@@ -45,7 +45,7 @@
 
 #define MAX_KINDS     2048               // the item numbers a weight is kept for (ARP_Inventory's INV_MAX_KINDS is 2047)
 #define MAX_RULES     256                // lines of weights.ini
-#define WEAPONS       46                 // TS's weapons, 0 to 45 (TSW_MININGLASER)
+#define WEAPONS       47                 // TS's weapons, 0 to 46 (TSW_FLASHLIGHT)
 #define TICK          0.25
 #define FULL_EVERY    30.0               // seconds between two counts from the start
 #define STRENGTH_EVERY 10.0
@@ -71,12 +71,13 @@ enum
 	GC_KNIFE,
 	GC_KATANA,
 	GC_GRENADE,
+	GC_FLASHLIGHT,
 	GC_COUNT
 }
 
-new const GC_KEY[GC_COUNT][] = {"","@handgun","@handgun_pair","@smg","@smg_pair","@shotgun","@rifle","@machinegun","@barrett","@mininglaser","@knife","@katana","@grenade"}
+new const GC_KEY[GC_COUNT][] = {"","@handgun","@handgun_pair","@smg","@smg_pair","@shotgun","@rifle","@machinegun","@barrett","@mininglaser","@knife","@katana","@grenade","@flashlight"}
 // grams of each class when weights.ini does not say
-new const GC_GRAMS[GC_COUNT] = {0,1000,2000,2500,5000,3500,3500,10000,10000,6000,300,1500,400}
+new const GC_GRAMS[GC_COUNT] = {0,1000,2000,2500,5000,3500,3500,10000,10000,6000,300,1500,400,300}
 
 // the class of each TS weapon (tsconst.inc: TSW_*)
 new const W_CLASS[WEAPONS] =
@@ -126,7 +127,8 @@ new const W_CLASS[WEAPONS] =
 	GC_MACHINEGUN,    // 42 red laser MG42
 	GC_HANDGUN,       // 43 smart pistol
 	GC_SMG,           // 44 smart SMG
-	GC_MININGLASER    // 45 mining laser
+	GC_MININGLASER,   // 45 mining laser
+	GC_FLASHLIGHT     // 46 flashlight
 }
 
 // the pairs: a single gun and the pair of it TS gives when a second one is picked up; TS holds the single beside the pair (ts_gun.cpp), which counts as the pair

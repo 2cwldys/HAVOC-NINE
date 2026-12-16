@@ -1943,7 +1943,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 
 		c_skin = newteam;
 	}
-	else if (pBot->m_Profile.m_szModel)
+	else if (pBot->m_Profile.m_szModel && !CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)) // H9 (CHANGE 27): no mech_* model from a profile either
 	{
 		c_skin = pBot->m_Profile.m_szModel;
 	}
@@ -1952,7 +1952,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 		c_skin = gBotGlobals.m_uaBotModels.Random();
 	}
 
-	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
+	if (gBotGlobals.m_iFaces > 0 && (!pBot->m_Profile.m_szModel || CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)))
 		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
 
 	if (szNextFace[0] != 0)

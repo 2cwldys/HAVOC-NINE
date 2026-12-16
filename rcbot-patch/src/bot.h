@@ -6717,6 +6717,7 @@ public:
 
 	float m_fAutoWaypointCheckTime;
 
+	// H9 (CHANGE 27): every player model a bot may pick for itself, the Mech Warrior mode's mech_* models left out (H9_IsMechModel)
 	dataUnconstArray<char*> m_uaBotModels;
 
 	// H9 (CHANGE 19): the faces of this map's bots, loaded with the map (LoadFaces). A model that is not is read from the disk by every
@@ -6726,6 +6727,24 @@ public:
 	int m_iFaces;
 	void LoadFaces();
 	void WarmProfiles(); // H9 (CHANGE 25): the bot profiles' files read as the map starts
+
+	// H9 (CHANGE 27): true for one of the Mech Warrior mode's player models (models/player/mech_bm_bot, mech_ins_bot, mech_msr_bot:
+	// any name that begins with mech_, in any case). A bot never picks one for itself; the mode's plugin (ts_matchmode) dresses its mechs.
+	static bool H9_IsMechModel(const char* szModel)
+	{
+		if (szModel == nullptr)
+			return false;
+		static const char szPrefix[] = "mech_";
+		for (int i = 0; szPrefix[i] != 0; i++)
+		{
+			char c = szModel[i];
+			if (c >= 'A' && c <= 'Z')
+				c = static_cast<char>(c - 'A' + 'a');
+			if (c != szPrefix[i])
+				return false;
+		}
+		return true;
+	}
 
 	float m_fAutoBuildTime;
 	bool m_bAutoBuilt;

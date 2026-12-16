@@ -37,6 +37,7 @@ extern cvar_t teamlist;
 extern cvar_t teammodels;
 extern cvar_t teammodels_force;
 extern cvar_t teamchange_spectate;
+extern cvar_t flashlight; // mp_flashlight: the hand light of impulse 100 (game.cpp)
 extern cvar_t h9_customweapons;
 extern cvar_t h9_realfall, h9_realfall_safe, h9_realfall_lethal, h9_realfall_curve; // fall damage by the height fallen (game.cpp)
 bool H9_StoryMap(); // multiplay_gamerules.cpp: a roleplay or adventure map

@@ -218,3 +218,9 @@ Built:    branch h9 at 17c23c81, Fri 12/11/2026 22:39:12.98
 Built:    branch h9 at 17c23c81, Fri 12/11/2026 22:40:52.14
 Built:    branch h9 at 17c23c81, Sat 12/12/2026  1:51:02.96
 Built:    branch h9 at 17c23c81, Sat 12/12/2026  2:25:47.65
+Built:    branch h9 at e8d773ea, Wed 12/16/2026 11:45:35.44
+          engine-h9-framesize.patch, engine-h9-upscale.patch
+          engine-h9-gamemusic.patch, engine-h9-seams.patch
+          engine-h9-sharedtex.patch, engine-h9-gamename.patch
+          engine-h9-fogplayers.patch, engine-h9-flashlight.patch
+          and engine-h9-bloodpools.patch

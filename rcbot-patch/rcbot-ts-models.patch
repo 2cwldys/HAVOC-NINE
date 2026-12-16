@@ -1,0 +1,73 @@
+diff --git a/dlls/bot.h b/dlls/bot.h
+index 6f88f9e..09d4fdf 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -6717,6 +6717,7 @@ public:
+ 
+ 	float m_fAutoWaypointCheckTime;
+ 
++	// H9 (CHANGE 27): every player model a bot may pick for itself, the Mech Warrior mode's mech_* models left out (H9_IsMechModel)
+ 	dataUnconstArray<char*> m_uaBotModels;
+ 
+ 	// H9 (CHANGE 19): the faces of this map's bots, loaded with the map (LoadFaces). A model that is not is read from the disk by every
+@@ -6727,6 +6728,24 @@ public:
+ 	void LoadFaces();
+ 	void WarmProfiles(); // H9 (CHANGE 25): the bot profiles' files read as the map starts
+ 
++	// H9 (CHANGE 27): true for one of the Mech Warrior mode's player models (models/player/mech_bm_bot, mech_ins_bot, mech_msr_bot:
++	// any name that begins with mech_, in any case). A bot never picks one for itself; the mode's plugin (ts_matchmode) dresses its mechs.
++	static bool H9_IsMechModel(const char* szModel)
++	{
++		if (szModel == nullptr)
++			return false;
++		static const char szPrefix[] = "mech_";
++		for (int i = 0; szPrefix[i] != 0; i++)
++		{
++			char c = szModel[i];
++			if (c >= 'A' && c <= 'Z')
++				c = static_cast<char>(c - 'A' + 'a');
++			if (c != szPrefix[i])
++				return false;
++		}
++		return true;
++	}
++
+ 	float m_fAutoBuildTime;
+ 	bool m_bAutoBuilt;
+ 
+diff --git a/dlls/bot_commands.cpp b/dlls/bot_commands.cpp
+index 930b90a..5443286 100644
+--- a/dlls/bot_commands.cpp
++++ b/dlls/bot_commands.cpp
+@@ -1943,7 +1943,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 
+ 		c_skin = newteam;
+ 	}
+-	else if (pBot->m_Profile.m_szModel)
++	else if (pBot->m_Profile.m_szModel && !CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)) // H9 (CHANGE 27): no mech_* model from a profile either
+ 	{
+ 		c_skin = pBot->m_Profile.m_szModel;
+ 	}
+@@ -1952,7 +1952,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 		c_skin = gBotGlobals.m_uaBotModels.Random();
+ 	}
+ 
+-	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
++	if (gBotGlobals.m_iFaces > 0 && (!pBot->m_Profile.m_szModel || CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)))
+ 		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
+ 
+ 	if (szNextFace[0] != 0)
+diff --git a/dlls/globals.cpp b/dlls/globals.cpp
+index 4f023f3..8637092 100644
+--- a/dlls/globals.cpp
++++ b/dlls/globals.cpp
+@@ -1493,7 +1493,8 @@ void CBotGlobals::LoadBotModels()
+ 		std::strcat(filename, ".mdl");
+ 
+ 		// seeing if file exists (if foldername = model name)
+-		if (stat(filename, &stat_str) == 0)
++		// H9 (CHANGE 27): not the Mech Warrior mode's mech_* models, which only its plugin puts on a player
++		if (stat(filename, &stat_str) == 0 && !H9_IsMechModel(dirname))
+ 		{
+ 			// ok, we only need to add directory name into list then.
+ 			m_uaBotModels.Add(m_Strings.GetString(dirname));

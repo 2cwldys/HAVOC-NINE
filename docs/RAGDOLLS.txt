@@ -107,7 +107,9 @@ after its own death animation, on one first seen lying, or over a death animatio
 by its pose: every point is pushed along the way the animation moves it, up to the animation's
 speed and at most 160 units a second, half of the way in a step. The body stays limp and twitches
 and slides where it lies with each burst of fire; it never stands up into the animation's stiff
-pose and never jumps. A creature: the same, with its death sequence. A body whose game has not
+pose and never jumps. Its trunk keeps its shape, its joints their limits and its leash through a
+dance, as when no animation plays (they once waited, as they do for a pose that leads, and the
+points of a dancing trunk drifted apart: its neck drawn stretched, the head off it). A creature: the same, with its death sequence. A body whose game has not
 stepped it of late (too far, or too many falling) is drawn in its first death animation itself
 while that plays, and goes on from there; never in a dance.
 
@@ -116,8 +118,11 @@ units from it; at the hand-over a point moves 1.1 units in the step after it aga
 step before (no jump); then it falls the rest of the way itself and lies within 2.5 seconds. The
 solver led fully by an animation that starts again, half way or on a body that lies, follows it at
 once; the same with an arm and a leg cut off comes to rest and does not turn. A dance on a body that
-lies moves a point 22 units with it while the neck stays on the floor (z 5; led fully it stands to
-51), and the body lies again a second later.
+lies moves a point 13 units with it while the neck stays on the floor (z 5; led fully it stands to
+51) and its trunk keeps its shape (within 0.1 percent; it drifted 80 percent apart), and the body
+lies again two seconds later. A body led into a wall: the wall holds the head 32 units from the
+animation's. In all of them no bone is drawn off its parent bone (the head was drawn 8 units off
+the neck in a dance, 3 off it led up off the floor or into the wall).
 
 
 How it moves
@@ -154,7 +159,10 @@ between its last two steps, by how much of the next step is owed already, so it 
 any frame rate.
 
 The bones of the model are put back on the points every frame, each keeping the twist it had in
-the death pose, before gore's own pass (which draws no mark, wound, hole or blood on a player's own
+the death pose, and each piece (the chest, the head, an upper arm, a forearm, a thigh, a calf) hung
+at its joint on the piece above as that is drawn, turned to point where its own points are: the
+points may stray a little from the trunk's shape while an animation leads (a wall or a floor holds
+one), and a piece drawn from its own point would come off the one above it. Then gore's own pass (which draws no mark, wound, hole or blood on a player's own
 model while he looks out of it: the first-person body, and the whole model the renderer draws again
 for his own shadow or the water's mirror; others see them on him, and he does in third person): a limb cut off still comes off (its points stop, the flying
 limb is gore's and leaves from the ragdoll's joint), a burst head still bursts, wounds sit where
@@ -267,3 +275,76 @@ What it leaves out
 Removed on 12-10 (floating view model hands and a held camera under h9_newrenderer 1 were blamed on
 it; they were the new renderer's ground layer, fixed in engine-h9-bodysand.patch), back on 12-11
 with the box against the view, the traces and the lost bodies above. Not seen in a game yet since.
+
+
+Blood after the fight
+---------------------
+
+What the bodies bleed stays in the world for a while, in every game for itself (nothing of it goes
+over the network: the server's H9Gore message says where a hit went, and each game works out the
+rest). Code: reTS\cl_dll\h9_gore_blood.h (pools, splashes, spurts, trails), h9_gore_wade.h (feet,
+prints, a cloud in water), h9_gore_stain.h (blood on bodies) and h9_gore.cpp (the game's side); the
+liquid look is the renderer's, engine-h9-bloodpools.patch (gl_nrblood.c). Tests:
+reTS\cl_dll\tests\gore_test.cpp (gore_test rules, with gore_blood_checks.h) and gore_pic.cpp (pictures
+of the blood without a game).
+
+ Pools          a body that bleeds lies in a pool from the moment it is seen dead: a puddle at once
+                under its trunk, which follows the body while it falls, then spreads fast and slows,
+                about half its size in a second and all of it by 20 seconds. A man shot dead ends in
+                one about 90 units across; a burst head, a lost limb, more wounds or a bigger body
+                (a monster, by its size) make it bigger. It goes as far as the floor goes (not
+                through a wall, not over an edge), and dries from the outline in. A burst head
+                and a cut limb leave their own small pools, which run into the body's where they
+                meet it. A body keeps its pool and its blood for as long as it lies there.
+ Stepping       a fresh pool is something to step in (cl_h9_gore_wade): a quiet squelch, a few
+                drops kicked up, a smear through it, and bloody feet. Each step in it splashes
+                drops of its blood and rings it, more at a run, hardly any crouched
+                (cl_h9_splashes, which rain puddles share: WEATHER.txt).
+ Prints         bloody feet leave prints, left and right, each fainter than the last, for about 22
+                steps (cl_h9_gore_footprints); running smears them, crouching keeps them neat; a
+                monster's are as big as it is. Each is in its blood's own colour. While the boots are
+                bloody they print blood, not the weather's snow, sand or wet prints
+                (cl_h9_footprints); a clean rain puddle rinses half of it off.
+ Spurts         a hit spurts from the wound: drops, a spray and a mist, more with a harder hit (with
+                a cap), a heavy one in two or three weaker pulses (cl_h9_gore_spurts).
+ Trails         the wounded drip as they move, more when badly hurt and fast, the worst leaving a
+                thin smeared trail; a dragged or crawling body smears (cl_h9_gore_trails).
+ On bodies      blood shows where a body was hit, on anyone a gib or a spray splashed near by, on
+                boots that stepped in it and on your own first-person hands; wet at first, then dry
+                and darker, running down a little. Each is a splash, not a coat: a ragged patch a few
+                inches across round a wound, scattered drops on the side of a bystander that faced
+                the splash, and never more than cl_h9_gore_stains_cover percent (35) of one part of
+                the body, so the model shows through after many hits. It stays cl_h9_gore_stains
+                seconds on the living (150; 0 until washed off or death; shorter under cl_h9_gore_dm)
+                and fades only at the end. Rain under the sky washes it off over a few minutes,
+                water at once, and a player who comes back is clean. A corpse keeps its own. The new
+                renderer draws it wet, then dry (h9_nr_bloodmodels); the old one as a flat picture on
+                the skin where each hit or splash landed. Each player's own: cl_h9_gore_bodyblood
+                (all of it), cl_h9_gore_splash (on bystanders), cl_h9_gore_hands (your hands).
+ Blood types    each body bleeds its own: red, an alien's green, a droid's or a machine's oil (dark
+                and glossy), yellow, or none. The adventure's monsters are told apart
+                by the client from their models, so they bleed and leave prints as players do.
+ Weather        rain thins a pool under the sky (paler, pinker, the floor through it) and rings it;
+                a puddle it lies in spreads it; snow covers it in patches and takes it in at the
+                edge; sand drinks it (dark and matte); acid rain turns it a sickly yellow green;
+                in water a body bleeds a red cloud instead of a pool.
+
+With h9_newrenderer 1 and h9_nr_water 1 the pools are liquid (h9_nr_bloodpools): dark where deep
+and thin at the edge, a sharp edge with a meniscus, rings where they are stepped in or rained on,
+and the probes' and the scene's reflections, which go as the pool dries; fresh prints and splashes
+shine wet. Otherwise, with an older ref_gl.dll, or with cl_h9_gore_wade 0, they lie flat exactly as
+before. cl_h9_gore 0 stops all of it.
+
+To try it without a fight (a game of your own, sv_cheats not needed; nothing is sent):
+
+ cl_h9_gore_testpool [blood] [size]         a pool where you look (blood 0 red, 1 green, 2 oil,
+                                            3 none, 4 yellow; size 44)
+ cl_h9_gore_testhit [blood] [force] [kind]  a hit on the body nearest to where you look, or on the
+                                            place you look at: kind 0 a hit, 1 a burst head, 2 an
+                                            arm off
+ cl_h9_gore_testfeet [steps] [blood]        your feet as if you had walked through a pool
+ cl_h9_gore_testself [blood] [hits]         blood on your own body (3 hits, at most 6) and on your
+                                            hands; give it in thirdperson to see it
+
+What it leaves out: with the old renderer (h9_newrenderer 0) the blood on models does not shine,
+run or wash off; the pools are not solid and make no sound but the step's.

@@ -98,6 +98,15 @@ H9's changes
                              ts_giveweapon takes 45.
      plugins\include\tsconst.inc   TSW_MININGLASER = 45, TSMAX_WEAPONS 52
 
+13. TSX knows the held flashlight (46) of H9's reTS (2026-12-16), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has it at 46 (a melee weapon: its smack is the bash), the ammo tables no
+                             caliber and no unit slots; kung fu's own stats slot moves from 46 to 47, TSMAX_WEAPONS is
+                             48 + the custom weapons (the first custom weapon id is 48 now: rank data kept by slot
+                             moves); ts_giveweapon takes 46.
+     plugins\include\tsconst.inc   TSW_FLASHLIGHT = 46, TSMAX_WEAPONS 53
+     Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
+
 TSX and reTS
 ------------
 This fork's TSX reads TS 3.0's members through the gamedata above, which applies only to TS 3.0's own
