@@ -83,7 +83,7 @@ class Names:
     def arp_items(self) -> list | None:
         def make():
             out = set()
-            for p in glob.glob(os.path.join(glob.escape(os.path.join(self.root, "apollo-rp", "base", "addons", "amxmodx", "scripting")), "*.sma")):
+            for p in glob.glob(os.path.join(glob.escape(os.path.join(self.root, "H9ApolloRP", "base", "addons", "amxmodx", "scripting")), "*.sma")):
                 out |= set(re.findall(r'ARP_RegisterItem\("([^"]+)"', _read(p)))
             return sorted(out) or None
         return self._once("arp_items", make)
@@ -135,7 +135,7 @@ class Names:
     def jobs(self) -> list | None:
         def make():
             out = set()
-            for base in (os.path.join(self.root, "apollo-rp", "base"), os.path.join(self.game, "ts")):
+            for base in (os.path.join(self.root, "H9ApolloRP", "base"), os.path.join(self.game, "ts")):
                 for p in glob.glob(os.path.join(glob.escape(os.path.join(base, "addons", "amxmodx", "configs", "arp", "maps")), "*", "*.sql")):
                     out |= set(re.findall(r"INTO arp_jobs VALUES \('((?:[^']|'')+)'", _read(p)))
             return sorted(out) or None
@@ -143,7 +143,7 @@ class Names:
 
     def teams(self) -> list | None:
         def make():
-            p = os.path.join(self.root, "apollo-rp", "base", "addons", "amxmodx", "scripting", "ARP_Core.sma")
+            p = os.path.join(self.root, "H9ApolloRP", "base", "addons", "amxmodx", "scripting", "ARP_Core.sma")
             m = re.search(r"g_H9TeamNames\[[^\]]*\]\[\]\s*=\s*\{([^}]*)\}", _read(p)) if os.path.isfile(p) else None
             return [t for t in re.findall(r'"([^"]*)"', m.group(1)) if t] if m else None
         return self._once("teams", make)

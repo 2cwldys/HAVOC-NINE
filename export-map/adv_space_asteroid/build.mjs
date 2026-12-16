@@ -433,10 +433,10 @@ if (!MW) {
   }
   for (const [zone, list] of Object.entries(P.ORES)) for (const [kind, many] of list) { const got = ores.filter((s) => s.zone === zone && s.kind === kind).length; if (got < many) console.log(`  ore: only ${got} of ${many} ${kind} on ${zone}`); }
   writeFileSync(join(OUT, "ores.json"), JSON.stringify(ores, null, 1));
-  // the places for ARP_H9Mining, in the agreed format (strike.mjs placesIni), into the game's configs as well (H9XASH, apollo-rp/base)
+  // the places for ARP_H9Mining, in the agreed format (strike.mjs placesIni), into the game's configs as well (H9XASH, H9ApolloRP/base)
   const places = placesIni({ crystals: spots, spice: SPICE, ores, made: "export-map/adv_space_asteroid/build.mjs" });
   writeFileSync(join(OUT, "crystals.ini"), places);
-  for (const base of [join(GAME, "ts"), join(REPO, "apollo-rp/base")]) {
+  for (const base of [join(GAME, "ts"), join(REPO, "H9ApolloRP/base")]) {
     const dir = join(base, "addons/amxmodx/configs/arp/maps", NAME);
     if (existsSync(dir)) writeFileSync(join(dir, "crystals.ini"), places);
   }

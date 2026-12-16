@@ -106,7 +106,7 @@ mg42\, each with a README and build\ scripts) are the worked examples.
                       of its own (the Mech launcher) needs bot code; a plain gun needs none.
 
 
-7. APOLLO RP (apollo-rp\base\addons\amxmodx\scripting, ORIGIN.txt an item)
+7. APOLLO RP (H9ApolloRP\base\addons\amxmodx\scripting, ORIGIN.txt an item)
 -------------------------------------------------------------------------
 
   include\ApolloRP_TS.inc   TS_MAX_WEAPONS = TSW_COUNT

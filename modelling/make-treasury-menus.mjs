@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const amxx = join(root, "apollo-rp/base/addons/amxmodx");
+const amxx = join(root, "H9ApolloRP/base/addons/amxmodx");
 const out = join(root, "modelling/out/treasury-preview/menus");
 const read = (p) => readFileSync(p, "latin1");
 const sma = {};

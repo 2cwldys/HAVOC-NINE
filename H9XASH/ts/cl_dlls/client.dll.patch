@@ -403,7 +403,7 @@ What the source build contains, beyond the stock client
 
    cl_h9_arpvgui (1, saved) is the client cvar that chooses how Apollo RP's menus reach this screen: 1 as H9 panels, 0 as the
    plain text menu. cl_dll\h9_vgui.cpp mirrors it into the private userinfo key _h9arpvgui ("1" or "0"), as it mirrors
-   cl_h9_vgui into _h9vgui, and the apollo-rp include ApolloRP_VGui.inc (arpvgui_wanted) reads that key on the server; a
+   cl_h9_vgui into _h9vgui, and the H9ApolloRP include ApolloRP_VGui.inc (arpvgui_wanted) reads that key on the server; a
    client without the cvar sends no key and gets panels. The client.dll this replaced is kept as client.dll.bak_preweapon41
    in reTS\binaries\ts\cl_dlls\.
 
@@ -510,7 +510,7 @@ What the source build contains, beyond the stock client
 
 30. Apollo RP's HUD as panels (H9ArpHud, cl_h9_arphud and its switches, _h9arphud)
 
-   A server with Apollo RP (apollo-rp\; arp_hud_panel 1) sends a player whose userinfo key _h9arphud is 1 each of ARP's four HUDs as
+   A server with Apollo RP (H9ApolloRP\; arp_hud_panel 1) sends a player whose userinfo key _h9arphud is 1 each of ARP's four HUDs as
    lines of the user message H9ArpHud instead of a hudmessage: byte op (1 lines of one HUD, 2 one HUD down, 3 all down); op 1: byte hud
    (0 to 3), byte the content's number, byte part (bits 0 to 3, bit 7 on the last), byte lines, in part 0 short x and short y (arp_hudN_x
    and _y in thousandths, -1 centred), then each line: byte kind (HUDK_EXTRA 0, TITLE 1, WALLET 2, BANK 3, PAYDAY 4, SALARY 5, JOB 6,
@@ -608,7 +608,7 @@ What the source build contains, beyond the stock client
 
    New: cl_dll\h9_arpinv.cpp and .h (the engine's part), h9_arpinv_model.h (the two messages decoded, the data), h9_arpinv_ui.h (the layout and the rules of the mouse and
    the keys), h9_arpinv_draw.h (the drawing over a canvas) and tests\ (test_arpinv.cpp, render_arpinv.cpp, with tools\render_arpinv.py), in CMakeLists.txt. The server
-   (ARP_Inventory, apollo-rp) sends a game that says _h9vgui 6 the user messages H9Inv (open with the character's header, the catalog of item kinds, the cells, the
+   (ARP_Inventory, H9ApolloRP) sends a game that says _h9vgui 6 the user messages H9Inv (open with the character's header, the catalog of item kinds, the cells, the
    money, a description, a note, close, the cells an exchange holds) and H9Trade (an invitation, the window, the offers, the money, the seals, the end), and takes the
    console command h9inv back (docs\ARP_INVENTORY.txt has the byte layouts). H9V_PROTOCOL is 7 (6 is the window without the credit sign; H9V_PROTOCOL_NO_INVENTORY 5 is what a game says when cl_h9_arpinv or
    cl_h9_arpvgui is 0: SyncUserinfo in h9_vgui.cpp). The window is a HUD element drawn with FillRGBA and the HUD font (the web client compiles the same files) and takes the
@@ -753,7 +753,7 @@ What the source build contains, beyond the stock client
 
 42. The context menu of the use key on a player (cl_h9_ctxmenu, cl_h9_ctxmenu_state, cl_h9_ctxmenu_test; the user message H9Ctx; _h9vgui 10)
 
-   The use key on a living player offered an exchange of goods, or a search when he is handcuffed, and nothing else. The server's new plugin ARP_H9Ctx (apollo-rp\ORIGIN.txt item 50, docs\ARP_INVENTORY.txt, 10)
+   The use key on a living player offered an exchange of goods, or a search when he is handcuffed, and nothing else. The server's new plugin ARP_H9Ctx (H9ApolloRP\ORIGIN.txt item 50, docs\ARP_INVENTORY.txt, 10)
    now sends, to a game that says _h9vgui 10, the user message H9Ctx: a list of what the player can do to him (Trade, Search, Cuff or Free, Tie or Untie, Tape mouth or Remove tape, Fine, Give money, Show license
    or card, and what other plugins add), each row enabled or greyed with the reason, and takes the choice back as the client command "h9ctx pick <serial> <index>"; "h9ctx close <serial>" says the player closed it.
    The menu stands just right of the crosshair at its height (left of it on a screen too narrow), the cursor is up and the look stops while it is up, like the inventory window's; a click on a row or its number
@@ -2273,7 +2273,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 503951342e189767c160ca87c9c08cc7
 
-151. Return to the hive: this game looks for an open hive server itself (2026-12-15; docs\ARP_GATE.txt; apollo-rp\ORIGIN.txt item 163)
+151. Return to the hive: this game looks for an open hive server itself (2026-12-15; docs\ARP_GATE.txt; H9ApolloRP\ORIGIN.txt item 163)
    cl_dll/h9_travel.cpp: H9Go "hive <n>" from Apollo RP's ARP_H9Gate, sent when the gate's "Return to the hive" found no hive and no other
    city in the server's own list from havoc9.org (a map the site does not list, or no answer) and arp_h9_gate_home names none, and only to a
    game that says it reads it (the userinfo key _h9hive, 1). This game asks havoc9.org's list again (h9_servers, as for a ship), asks each

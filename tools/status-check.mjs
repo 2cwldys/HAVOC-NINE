@@ -88,8 +88,8 @@ function readHead(f) {
 
 const TEXT_EXT = new Set([".txt", ".md", ".cfg", ".ini", ".sma", ".inc", ".cpp", ".c", ".h", ".hpp", ".mjs", ".js", ".json", ".py", ".ps1", ".bat", ".cmd", ".sh", ".yml", ".yaml", ".html", ".css", ".sql", ".cmake", ".rc", ".gitignore", ".gitattributes", ".toml", ".url", ".java", ".patch"]);
 const isText = (f) => { const e = path.extname(f).toLowerCase(); return TEXT_EXT.has(e) || /(^|\/)(CMakeLists\.txt|README|LICENSE|Dockerfile|Caddyfile\.template)$/i.test(f); };
-// Apollo RP's own files (the upstream's bytes, Latin-1 in places, and mixed line endings) in the apollo-rp folder and in every copy of it
-const isArp = (f) => /^apollo-rp\//.test(f) || /(^|\/)configs\/arp\//.test(f) || /(^|\/)(ARP_[A-Za-z0-9]+\.sma|ApolloRP[A-Za-z_]*\.inc)$/.test(f);
+// Apollo RP's own files (the upstream's bytes, Latin-1 in places, and mixed line endings) in the H9ApolloRP folder and in every copy of it (Legacy Roleplay's configs\arp-legacy is upstream's too)
+const isArp = (f) => /^(H9ApolloRP|ApolloRP)\//.test(f) || /(^|\/)configs\/arp(-legacy)?\//.test(f) || /(^|\/)(ARP_[A-Za-z0-9]+\.sma|ApolloRP[A-Za-z_]*\.inc)$/.test(f);
 const eolOf = (b) => { let crlf = 0, lf = 0; for (let i = 0; i < b.length; i++) if (b[i] === 10) { if (i > 0 && b[i - 1] === 13) crlf++; else lf++; } return { crlf, lf, kind: crlf && !lf ? "CRLF" : (lf && !crlf ? "LF" : (!crlf && !lf ? "none" : "mixed")) }; };
 
 // ---- the checks -----------------------------------------------------------------------------------------------------

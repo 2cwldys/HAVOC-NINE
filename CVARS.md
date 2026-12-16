@@ -487,6 +487,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_rank_command` | `1` | .rank answers; 0 leaves .rank alone |
 | `h9_rank_cooldown` | `5` | seconds between two .rank from one player (1 to 60) |
 
+#### H9_RpMode
+
+`src/H9_RpMode.sma`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_legacy_vgui` | `0` | 1: Legacy's stock menus as H9 VGUI panels for a player on the H9 client whose cl_h9_arpvgui is not 0. |
+| `h9_rp_legacy` | `0` | 1: Legacy Roleplay, stock Apollo RP in place of HAVOC 9's roleplay, on any map. |
+
 #### h9_shovemod
 
 `src/h9_shovemod.sma`. 3 cvars.
@@ -1052,7 +1061,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_ClaimantRank
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_ClaimantRank.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_ClaimantRank.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1061,7 +1070,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Config
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Config.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Config.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1069,7 +1078,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 45 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 45 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1121,7 +1130,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_CS
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_CS.sma`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_CS.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1129,7 +1138,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_FactionMarks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_FactionMarks.sma`. Config: `arp.cfg`. 6 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_FactionMarks.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1142,7 +1151,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_ForceModel
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 6 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1155,7 +1164,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Air
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Air.sma`. Config: `arp.cfg`, and the rooms and airlocks in `maps/<map>/air.ini` (docs\ARP_AIR.txt). 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Air.sma`. Config: `arp.cfg`, and the rooms and airlocks in `maps/<map>/air.ini` (docs\ARP_AIR.txt). 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1164,7 +1173,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Anim
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Anim.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Anim.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1172,7 +1181,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Beam
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1182,7 +1191,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Carry
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Carry.sma`. Config: `arp.cfg`, and the weights in `weights.ini` (docs\ARP_CARRY.txt). 21 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Carry.sma`. Config: `arp.cfg`, and the weights in `weights.ini` (docs\ARP_CARRY.txt). 21 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1210,7 +1219,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 13 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 13 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1230,7 +1239,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Chars
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Chars.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Chars.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1240,7 +1249,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Cloak
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Cloak.sma`. Config: `arp.cfg`. 9 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Cloak.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1256,7 +1265,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9CombatLog
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9CombatLog.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9CombatLog.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1289,7 +1298,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ctx
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ctx.sma`. Config: `arp.cfg`. 10 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ctx.sma`. Config: `arp.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1307,7 +1316,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Factions
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Factions.sma`. Config: `arp.cfg`. 6 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Factions.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1320,7 +1329,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Fountains
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Fountains.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Fountains.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1330,7 +1339,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Gate
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 5 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1342,7 +1351,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Guards
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 20 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1369,7 +1378,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Guns
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guns.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Guns.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1378,7 +1387,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Homes
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Homes.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Homes.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1387,7 +1396,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Lockpick
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Lockpick.sma`. Config: `arp.cfg`. 4 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Lockpick.sma`. Config: `arp.cfg`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1398,7 +1407,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Logout
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Logout.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Logout.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1406,7 +1415,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mech
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 30 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 30 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1444,7 +1453,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mining
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mining.sma`. Config: `arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\ARP_MINING.txt). 23 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Mining.sma`. Config: `arp.cfg`, and the kinds in `crystals.ini`, the places in `maps/<map>/crystals.ini` (docs\ARP_MINING.txt). 23 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1476,7 +1485,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9NpcVoices
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9NpcVoices.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9NpcVoices.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1496,7 +1505,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 24 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 24 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1528,7 +1537,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Shielding
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Shielding.sma`. Config: `arp.cfg`. 9 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Shielding.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1544,7 +1553,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ships
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 37 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 37 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1588,7 +1597,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Sit
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Sit.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Sit.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1596,7 +1605,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9SpawnGuard
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9SpawnGuard.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9SpawnGuard.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1618,7 +1627,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Stories
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Stories.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Stories.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1627,7 +1636,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Stuck
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Stuck.sma`. Config: `arp.cfg`. 4 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Stuck.sma`. Config: `arp.cfg`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1638,7 +1647,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Switch
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Switch.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Switch.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1646,7 +1655,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Tags
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Tags.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Tags.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1656,7 +1665,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Transporter
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Transporter.sma`. Config: `arp.cfg`, and the pads in `maps/<map>/transporters.ini` (docs\ARP_TRANSPORTERS.txt). 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Transporter.sma`. Config: `arp.cfg`, and the pads in `maps/<map>/transporters.ini` (docs\ARP_TRANSPORTERS.txt). 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1664,7 +1673,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Trash
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Trash.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Trash.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1674,7 +1683,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Travel
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Travel.sma`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Travel.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1682,7 +1691,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Treasury
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Treasury.sma`. Config: `arp.cfg`. 6 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Treasury.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1695,7 +1704,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Turrets
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Turrets.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Turrets.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1704,7 +1713,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Vault
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Vault.sma`. Config: `arp.cfg`. 3 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Vault.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1714,7 +1723,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 40 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 40 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1762,7 +1771,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_HUD
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_HUD.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_HUD.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1770,7 +1779,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_HungerMod
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_HungerMod.sma`. Config: `arp.cfg`. 9 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_HungerMod.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1786,7 +1795,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Inventory
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Inventory.sma`. Config: `arp.cfg`. 20 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Inventory.sma`. Config: `arp.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1814,7 +1823,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Items
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Items.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Items.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1823,7 +1832,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_JailMod
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_JailMod.sma`. Config: `arp.cfg`. 7 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_JailMod.sma`. Config: `arp.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1837,7 +1846,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 20 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1864,7 +1873,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_PayScale
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_PayScale.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_PayScale.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1872,7 +1881,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_PropClip
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_PropClip.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_PropClip.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1881,7 +1890,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_PropertyTax
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_PropertyTax.sma`. Config: `arp.cfg`. 11 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_PropertyTax.sma`. Config: `arp.cfg`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1899,7 +1908,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_RobMod
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_RobMod.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1908,7 +1917,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Siege
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 9 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1924,7 +1933,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeAlarm
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeAlarm.sma`. Config: `arp.cfg`. 9 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_SiegeAlarm.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1940,7 +1949,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeClaim
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeClaim.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_SiegeClaim.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1949,7 +1958,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeDoors
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 10 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1966,7 +1975,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_TalkArea
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 14 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1987,7 +1996,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_TS
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma`. Config: `arp.cfg`. 5 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1999,7 +2008,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 17 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 17 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2023,7 +2032,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Zones
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Zones.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Zones.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2033,7 +2042,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_AdvancedArmor
 
-`apollo-rp/extra/ARP_AdvancedArmor/addons/amxmodx/scripting/ARP_AdvancedArmor.sma`. 2 cvars.
+`H9ApolloRP/extra/ARP_AdvancedArmor/addons/amxmodx/scripting/ARP_AdvancedArmor.sma`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2042,7 +2051,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Blueprints
 
-`apollo-rp/extra/ARP_Blueprints/addons/amxmodx/scripting/ARP_Blueprints.sma`. 2 cvars.
+`H9ApolloRP/extra/ARP_Blueprints/addons/amxmodx/scripting/ARP_Blueprints.sma`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2051,7 +2060,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Combat
 
-`apollo-rp/extra/ARP_Combat/addons/amxmodx/scripting/ARP_Combat.sma`. 1 cvars.
+`H9ApolloRP/extra/ARP_Combat/addons/amxmodx/scripting/ARP_Combat.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2059,7 +2068,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_DeathFix
 
-`apollo-rp/extra/ARP_DeathFix/addons/amxmodx/scripting/ARP_DeathFix.sma`. 1 cvars.
+`H9ApolloRP/extra/ARP_DeathFix/addons/amxmodx/scripting/ARP_DeathFix.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2067,7 +2076,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_DMGuard
 
-`apollo-rp/extra/ARP_DMGuard/addons/amxmodx/scripting/ARP_DMGuard.sma`. 4 cvars.
+`H9ApolloRP/extra/ARP_DMGuard/addons/amxmodx/scripting/ARP_DMGuard.sma`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2078,7 +2087,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_HawksList
 
-`apollo-rp/extra/ARP_HawksList/addons/amxmodx/scripting/ARP_HawksList.sma`. Config: `arp.cfg`. 2 cvars.
+`H9ApolloRP/extra/ARP_HawksList/addons/amxmodx/scripting/ARP_HawksList.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2087,7 +2096,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_HoverBoots
 
-`apollo-rp/extra/ARP_HoverBoots/addons/amxmodx/scripting/ARP_HoverBoots.sma`. 5 cvars.
+`H9ApolloRP/extra/ARP_HoverBoots/addons/amxmodx/scripting/ARP_HoverBoots.sma`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2099,7 +2108,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_RestrictModels
 
-`apollo-rp/extra/ARP_RestrictModels/addons/amxmodx/scripting/ARP_RestrictModels.sma`. 1 cvars.
+`H9ApolloRP/extra/ARP_RestrictModels/addons/amxmodx/scripting/ARP_RestrictModels.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2107,7 +2116,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Spy
 
-`apollo-rp/extra/ARP_Spy/addons/amxmodx/scripting/ARP_Spy.sma`. Config: `arp.cfg`. 1 cvars.
+`H9ApolloRP/extra/ARP_Spy/addons/amxmodx/scripting/ARP_Spy.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2115,7 +2124,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_StockMod
 
-`apollo-rp/extra/ARP_StockMod/addons/amxmodx/scripting/ARP_StockMod.sma`. 1 cvars.
+`H9ApolloRP/extra/ARP_StockMod/addons/amxmodx/scripting/ARP_StockMod.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2123,7 +2132,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Casino
 
-`apollo-rp/extra/ARP_Casino/scripting/ARP_Casino.sma`. 3 cvars.
+`H9ApolloRP/extra/ARP_Casino/scripting/ARP_Casino.sma`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2133,7 +2142,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_InGameApp
 
-`apollo-rp/extra/ARP_InGameApp/scripting/ARP_InGameApp.sma`. 1 cvars.
+`H9ApolloRP/extra/ARP_InGameApp/scripting/ARP_InGameApp.sma`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2141,7 +2150,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_MedicalTools
 
-`apollo-rp/extra/ARP_MedicalTools/scripting/ARP_MedicalTools.sma`. 6 cvars.
+`H9ApolloRP/extra/ARP_MedicalTools/scripting/ARP_MedicalTools.sma`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2154,7 +2163,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_MultiCharacter
 
-`apollo-rp/extra/ARP_MultiCharacter/scripting/ARP_MultiCharacter.sma`. 2 cvars.
+`H9ApolloRP/extra/ARP_MultiCharacter/scripting/ARP_MultiCharacter.sma`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2163,7 +2172,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_MurderMod
 
-`apollo-rp/extra/ARP_MurderMod/scripting/ARP_MurderMod.sma`. 3 cvars.
+`H9ApolloRP/extra/ARP_MurderMod/scripting/ARP_MurderMod.sma`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2173,7 +2182,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_RadioMod
 
-`apollo-rp/extra/ARP_RadioMod/scripting/ARP_RadioMod.sma`. Config: `arp.cfg`. 4 cvars.
+`H9ApolloRP/extra/ARP_RadioMod/scripting/ARP_RadioMod.sma`. Config: `arp.cfg`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|

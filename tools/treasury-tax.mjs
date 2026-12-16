@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const src = (p) => readFileSync(join(root, "apollo-rp/base/addons/amxmodx", p), "latin1");
+const src = (p) => readFileSync(join(root, "H9ApolloRP/base/addons/amxmodx", p), "latin1");
 const inc = src("scripting/include/ApolloRP_H9Treasury.inc");
 const tre = src("scripting/ARP_H9Treasury.sma");
 const sta = src("scripting/ARP_H9Stalls.sma");

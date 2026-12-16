@@ -190,7 +190,7 @@ if exist "%~dp0compiled\tsrp_roambots.amxx" (
     echo   [WARN] no compiled\tsrp_roambots.amxx -- package has no roaming citizens plugin
 )
 
-REM Apollo RP (apollo-rp\ORIGIN.txt): its plugins for TS as build.bat built them. On a map that
+REM Apollo RP (H9ApolloRP\ORIGIN.txt): its plugins for TS as build.bat built them. On a map that
 REM is not a roleplay map ARP_Core pauses every one of them.
 for %%n in (ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu) do (
     if exist "%~dp0compiled\%%n.amxx" (
@@ -285,14 +285,14 @@ for %%m in (ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf) do (
 )
 
 REM Apollo RP: its configs (configs\arp\), and the sources and includes its plugins are built from.
-if exist "%~dp0apollo-rp\base\addons\amxmodx" (
-    xcopy /y /i /e /q "%~dp0apollo-rp\base\addons\amxmodx\configs\arp" "%EX%\ts\addons\amxmodx\configs\arp" >nul
+if exist "%~dp0H9ApolloRP\base\addons\amxmodx" (
+    xcopy /y /i /e /q "%~dp0H9ApolloRP\base\addons\amxmodx\configs\arp" "%EX%\ts\addons\amxmodx\configs\arp" >nul
     echo   configs\arp\ ^(Apollo RP^)
     for %%n in (ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu) do (
-        copy /y "%~dp0apollo-rp\base\addons\amxmodx\scripting\%%n.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
+        copy /y "%~dp0H9ApolloRP\base\addons\amxmodx\scripting\%%n.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
     )
     if not exist "%EX%\ts\addons\amxmodx\scripting\include" mkdir "%EX%\ts\addons\amxmodx\scripting\include" >nul 2>&1
-    xcopy /y /q "%~dp0apollo-rp\base\addons\amxmodx\scripting\include\*.inc" "%EX%\ts\addons\amxmodx\scripting\include\" >nul
+    xcopy /y /q "%~dp0H9ApolloRP\base\addons\amxmodx\scripting\include\*.inc" "%EX%\ts\addons\amxmodx\scripting\include\" >nul
     echo   scripting\ARP_*.sma + include\ApolloRP*.inc ^(Apollo RP^)
 )
 
@@ -815,10 +815,10 @@ if exist "%SRC%sound\h9lift" (
 )
 
 REM Apollo RP's models and sounds, which its plugins precache on a roleplay map.
-if exist "%~dp0apollo-rp\base\models\arp" (
-    xcopy /y /i /q "%~dp0apollo-rp\base\models\arp\*.mdl" "%EX%\ts\models\arp\" >nul
-    xcopy /y /i /q "%~dp0apollo-rp\base\sound\arp\*.wav" "%EX%\ts\sound\arp\" >nul
-    xcopy /y /i /q "%~dp0apollo-rp\base\sound\arp\*.wav.original" "%EX%\ts\sound\arp\" >nul
+if exist "%~dp0H9ApolloRP\base\models\arp" (
+    xcopy /y /i /q "%~dp0H9ApolloRP\base\models\arp\*.mdl" "%EX%\ts\models\arp\" >nul
+    xcopy /y /i /q "%~dp0H9ApolloRP\base\sound\arp\*.wav" "%EX%\ts\sound\arp\" >nul
+    xcopy /y /i /q "%~dp0H9ApolloRP\base\sound\arp\*.wav.original" "%EX%\ts\sound\arp\" >nul
     echo   ts\models\arp\ + ts\sound\arp\ ^(Apollo RP, and the stock sounds it replaced as ^<name^>.wav.original^)
 )
 
@@ -918,12 +918,12 @@ if exist "%~dp0rcbot-patch\BASE-COMMIT.txt" (
     if errorlevel 8 (echo   [WARN] the rcbot-patch copy reported errors) else (echo   rcbot-patch\ ^(RCBot patch chain^))
 )
 
-REM ---- apollo-rp ------------------------------------------------------- apollo-rp-block
+REM ---- H9ApolloRP ------------------------------------------------------- H9ApolloRP-block
 REM Apollo RP as H9 carries it: the upstream repository copied whole (ORIGIN.txt says from which
 REM commit) with H9's changes, H9.patch the diff. Mirrored without backups.
-if exist "%~dp0apollo-rp\ORIGIN.txt" (
-    robocopy "%~dp0apollo-rp" "%EX%\apollo-rp" /MIR /NJH /NJS /NDL /NFL /NP /XF *.bak_* >nul
-    if errorlevel 8 (echo   [WARN] the apollo-rp copy reported errors) else (echo   apollo-rp\ ^(Apollo RP source^))
+if exist "%~dp0H9ApolloRP\ORIGIN.txt" (
+    robocopy "%~dp0H9ApolloRP" "%EX%\H9ApolloRP" /MIR /NJH /NJS /NDL /NFL /NP /XF *.bak_* >nul
+    if errorlevel 8 (echo   [WARN] the H9ApolloRP copy reported errors) else (echo   H9ApolloRP\ ^(Apollo RP source^))
 )
 
 REM ---- webassembly-patch -------------------------------------------- webassembly-block

@@ -65,7 +65,7 @@
      it changes when the server's address does. "status" prints it as the uniqueid while he is in the game.
    * His havoc9.org account number, accounts.id: the number in front of his name in the account list (the admin panel's ACCOUNTS tab,
      or the list command of docs\H9WEB_ADMIN.txt, section 4). It never changes. ARP knows it only for a player whose game is linked to
-     the account and proved it to the server (h9_presence; apollo-rp\ARP_IDS.txt): the table arp_ids lists the xash
+     the account and proved it to the server (h9_presence; H9ApolloRP\ARP_IDS.txt): the table arp_ids lists the xash
      ids each account has played under here, and the first of them is the key of the account's character, whatever address the
      server has now.
  The grant is a row of arp_users, and the server's console does it with arp_query, which runs one SQL statement and prints nothing.
@@ -103,9 +103,9 @@
  access). Every (ADMIN) command is the same test. If it fails:
    * The letter is not the one arp_admin_access names: arp_admin_access in the server's console prints it.
    * The grant was made to the wrong character: the one in the game is the one under "status", and a player whose havoc9.org account
-     is proved while another is not may be a different character from the one he had yesterday (apollo-rp\ARP_IDS.txt).
+     is proved while another is not may be a different character from the one he had yesterday (H9ApolloRP\ARP_IDS.txt).
    * It was written to a character that was in the game, and saved over: make it in the game (section 3), not with arp_query.
-   * ARP is not running on this map: ARP stands down on a map that is not a roleplay one (apollo-rp\ORIGIN.txt, 1), and its
+   * ARP is not running on this map: ARP stands down on a map that is not a roleplay one (H9ApolloRP\ORIGIN.txt, 1), and its
      commands are not there. The logs in addons\amxmodx\logs record the admin commands that were run ("Cmd: ..." lines) and the
      errors a command raised.
    * arp_employ is the one command here that does not use that test: it answers "You have no access to this command." (in chat) to anybody who is not an admin (the letter z), not a job admin and whose own

@@ -266,7 +266,7 @@ the one from before the uniform.
 A VACUUM MAP is a map whose name begins with arp_h9_vacuum_prefix ("adv_space_"), or one of configs\arp\space_maps.ini, while arp_h9_spacesuit is 1.
 h9_tsrp_space and the other roleplay maps are not, unless the list names them. The map must run Apollo RP (a roleplay map, or an adv_ map with
 arp_h9_adventure 1). include\ApolloRP_H9Vacuum.inc (h9_vacuum_map) is the one test every plugin uses.
-ADDING A MAP: one line in configs\arp\space_maps.ini (all three copies: apollo-rp\, ts\ and H9XASH\ts\addons\amxmodx\configs\arp): the map's name
+ADDING A MAP: one line in configs\arp\space_maps.ini (all three copies: H9ApolloRP\, ts\ and H9XASH\ts\addons\amxmodx\configs\arp): the map's name
 without .bsp; * stands for any letters (h9_*_derelict); ; starts a comment. Any map where a player without a suit should choke belongs there: a map in
 space, a derelict ship, a mine or an asteroid, any other airless place, and an underwater map by the same rule. It counts from the next map.
 SHIP ONLY: the word shiponly after a name ("adv_space_orbital shiponly") says the map is reached by a ship alone: the adventure gate leaves it out of

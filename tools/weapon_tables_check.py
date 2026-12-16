@@ -145,11 +145,11 @@ TABLES = [
     ("ts_matchmode.sma", "TSM_LR_SLOTS", TSW_COUNT, "the equipment menu's slots of every id"),
     ("ts_matchmode.sma", "TSM_LR_SUPPORT", TSW_COUNT, "the equipment menu's attachments of every id"),
     ("ts_matchmode.sma", "TSM_LR_NAME", TSW_COUNT, "the equipment menu's name of every id"),
-    ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "g_GunStats", TSW_COUNT, "ARP: every id's item and attachments"),
-    ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: every id's ammunition"),
-    ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "g_AmmoTypes", TSW_COUNT, "ARP: every id's ammunition item"),
-    ("apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "TSWeaponNames", TSW_COUNT, "ARP: every id's item name"),
-    ("apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: the dealer's refill of every id"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "g_GunStats", TSW_COUNT, "ARP: every id's item and attachments"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: every id's ammunition"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "g_AmmoTypes", TSW_COUNT, "ARP: every id's ammunition item"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "TSWeaponNames", TSW_COUNT, "ARP: every id's item name"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: the dealer's refill of every id"),
     ("msscript/src/plugin/equip.cpp", "s_Caliber", TSW_COUNT, "msscript: the reserve every id draws from"),
     ("msscript/src/plugin/equip.cpp", "s_GearItem", TSW_COUNT, "msscript: the gear item every id becomes on an adventure"),
     ("msscript/src/plugin/equip.cpp", "s_ViewModel", TSW_COUNT, "msscript: the view model that tells which id is in hand"),
@@ -195,8 +195,8 @@ expect(TSX + "CMisc.h", "TSMAX_WEAPONS", TSW_COUNT + 1 + CUSTOM_SLOTS, "the ids,
 for inc in ("AMXMODX/plugins/include/tsconst.inc", "H9XASH/ts/addons/amxmodx/scripting/include/tsconst.inc"):
     if os.path.exists(path(inc)):
         expect(inc, "TSMAX_WEAPONS", TSW_COUNT + 1 + CUSTOM_SLOTS, "as TSX's TSMAX_WEAPONS")
-expect("apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "TS_MAX_WEAPONS", TSW_COUNT, "ARP's tables by id")
-expect("apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma", "MAX_WEAPONS", TSW_COUNT, "the dealer's refill table")
+expect("H9ApolloRP/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "TS_MAX_WEAPONS", TSW_COUNT, "ARP's tables by id")
+expect("H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma", "MAX_WEAPONS", TSW_COUNT, "the dealer's refill table")
 expect("msscript/src/plugin/equip.cpp", "TSW_COUNT", TSW_COUNT, "msscript's own count of the ids")
 expect("msscript/src/plugin/ammo.cpp", "AMMO_TSW_MAX", TSW_COUNT, "msscript's ammo economy: the ids it may list")
 expect("reTS/dlls/ts_groundammo.h", "TS_AMMO_CALIBERS", TS_NUM_CALIBERS, "the ground ammo's calibers") if not \
@@ -225,8 +225,8 @@ SOURCES = []
 for pat in ("reTS/dlls/*.cpp", "reTS/dlls/*.h", "reTS/cl_dll/*.cpp", "reTS/cl_dll/*.h", "reTS/cl_dll/hl/*.cpp", "reTS/pm_shared/*.cpp",
             "reTS/pm_shared/*.h", "AMXMODX/modules/ts/tsx/*.cpp", "AMXMODX/modules/ts/tsx/*.h", "AMXMODX/plugins/include/ts*.inc",
             "ts_matchmode.sma", "tsrp_roambots.sma", "ts_mechwarrior.sma", "ts_survival.sma", "ts_assault.sma", "ts_uplink.sma", "ts_ctf.sma",
-            "apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma", "apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma",
-            "apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "msscript/src/plugin/equip.cpp",
+            "H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma",
+            "H9ApolloRP/base/addons/amxmodx/scripting/include/ApolloRP_TS.inc", "msscript/src/plugin/equip.cpp",
             "msscript/src/plugin/ammo.cpp"):
     SOURCES += sorted(glob.glob(path(pat)))
 CAL_WORD = re.compile(r"(?i)calib|\bcal\b|\bcal[A-Z_]|ammo|reserve")

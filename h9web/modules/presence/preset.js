@@ -35,7 +35,7 @@
 // An empty allowlist keeps no preset: every reporting server is "ok" until an admin imports one
 // (bin/preset-seed.js makes the file from a build's presets).
 
-import { roleplayMap } from "./modes.js";
+import { legacyMode, roleplayMap } from "./modes.js";
 
 export const KINDS = Object.freeze({ amxx: "AMX Mod X plugin", module: "AMX Mod X module", meta: "Metamod plugin", config: "config file" });
 // the shared list: what every game mode accepts
@@ -125,8 +125,8 @@ export function createPreset(deps) {
     setComponents: db.prepare("UPDATE presence_servers SET plugins = ?, plugins_at = ? WHERE server = ?"),
     setOptedOut: db.prepare("UPDATE presence_servers SET opted_out = ? WHERE server = ?"),
     setPreset: db.prepare("UPDATE presence_servers SET preset = ? WHERE server = ?"),
-    row: db.prepare("SELECT server, name, map, humans, last_report, plugins, plugins_at, opted_out, preset FROM presence_servers WHERE server = ?"),
-    fresh: db.prepare("SELECT server, name, map, humans, last_report, plugins, plugins_at, opted_out, preset FROM presence_servers WHERE last_report >= ? ORDER BY server LIMIT 1000"),
+    row: db.prepare("SELECT server, name, map, mode, humans, last_report, plugins, plugins_at, opted_out, preset FROM presence_servers WHERE server = ?"),
+    fresh: db.prepare("SELECT server, name, map, mode, humans, last_report, plugins, plugins_at, opted_out, preset FROM presence_servers WHERE last_report >= ? ORDER BY server LIMIT 1000"),
   };
 
   // What the table holds, rebuilt after a change and every cacheSeconds (the command line tool writes the table too):
@@ -211,6 +211,8 @@ export function createPreset(deps) {
   /** Whether a server's last plugin list is the official preset: { ok, why, bad, judgedAs }. With no preset kept there is nothing to judge. */
   function compliance(row) {
     if (row && row.opted_out === 1) return { ok: false, why: "its operator set h9_authenticated 0", bad: [], judgedAs: null };
+    // Legacy Roleplay (h9_rp_legacy 1, docs\LEGACY_ROLEPLAY.txt) runs stock Apollo RP, which is never on the official list
+    if (row && legacyMode(row.mode)) return { ok: false, why: "Legacy Roleplay: stock Apollo RP, which HAVOC 9 does not authenticate", bad: [], judgedAs: null };
     if (size() === 0) return { ok: true, why: "no preset is kept", bad: [], judgedAs: null };
     const components = componentsOf(row);
     if (components === null) {
@@ -251,7 +253,8 @@ export function createPreset(deps) {
     const key = enrollment.reportKey(server);
     if (!key.key || key.state !== "active") return { code: "off", why: "not enrolled" };
     if (row.opted_out === 1) return { code: "opt", why: "its operator set h9_authenticated 0: nothing is rated" };
-    if (roleplayMap(row.map)) return { code: "rp", why: "roleplay map: nothing is rated" };
+    // a roleplay map is enrolled as it is, but not Legacy Roleplay's, which compliance() refuses
+    if (roleplayMap(row.map) && !legacyMode(row.mode)) return { code: "rp", why: "roleplay map: nothing is rated" };
     const c = compliance(row);
     return c.ok ? { code: "ok", why: c.why, judgedAs: c.judgedAs } : { code: "mod", why: c.why, bad: c.bad, judgedAs: c.judgedAs };
   }
@@ -268,7 +271,7 @@ export function createPreset(deps) {
    */
   function official(server) {
     const row = q.row.get(server);
-    if (row && row.opted_out !== 1 && devFresh(server)) return { ok: true, why: "a developer key" };
+    if (row && row.opted_out !== 1 && !legacyMode(row.mode) && devFresh(server)) return { ok: true, why: "a developer key" };
     const { ok, why } = compliance(row);
     return { ok, why };
   }

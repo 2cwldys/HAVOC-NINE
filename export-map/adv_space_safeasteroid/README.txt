@@ -10,7 +10,7 @@ comes by the adventure gate or by ship. plan.mjs has every place and height (the
   node sky.mjs                         the sky, out/gfx/env/h9safe*.tga (and out/sky.png to look at)
   node build.mjs --compile [--draft]   out/adv_space_safeasteroid.map and .bsp, out/crystals.json and out/crystals.ini,
                                        out/tsrp_roamspots_adv_space_safeasteroid.cfg. The build copies crystals.ini to
-                                       configs/arp/maps/adv_space_safeasteroid/ (H9XASH and apollo-rp/base, when they exist)
+                                       configs/arp/maps/adv_space_safeasteroid/ (H9XASH and H9ApolloRP/base, when they exist)
                                        and the roam spots to H9XASH/ts/addons/amxmodx/configs (as the hive's)
   node shots.mjs <folder> [name ...]   pictures (21 views) into <folder>, an absolute path
   node check-walls.mjs [file.map ...]  every sign and panel against the walls (../adv_space_asteroid/README.txt, SIGNS ON THE

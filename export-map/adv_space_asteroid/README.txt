@@ -11,7 +11,7 @@ The gate's room has no sign on its wall (the owner, 2026-12-15): the gate's ring
   node build.mjs --compile [--draft]   out/adv_space_asteroid.map and .bsp, out/crystals.json (the places to mine) and
                                        out/air.ini (the station's air and its two airlocks: ../airlock.mjs, docs/ARP_AIR.txt)
                                        and out/transporters.ini (the way out from the Tube Queen to the gate: ../transporter.mjs,
-                                       docs/ARP_TRANSPORTERS.txt). Both go to configs/arp/maps/adv_space_asteroid/, in H9XASH and in apollo-rp/base.
+                                       docs/ARP_TRANSPORTERS.txt). Both go to configs/arp/maps/adv_space_asteroid/, in H9XASH and in H9ApolloRP/base.
                                        And out/crystals.ini, which the build itself copies there (both folders, when they exist):
                                        the crystal and Spice places that ARP_H9Mining reads (below)
                  --crystals            draws those crystals as brushes: for pictures only, the game's are the plugin's

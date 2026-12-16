@@ -1,0 +1,121 @@
+Legacy Roleplay: what it takes from HAVOC 9's Apollo RP, and why
+=================================================================
+Legacy Roleplay (docs\LEGACY_ROLEPLAY.txt) is stock Apollo RP: the submodule ApolloRP\ is upstream
+(https://github.com/DouglasSherk/Apollo-RP) at 067c9d04, the commit H9ApolloRP\ORIGIN.txt names, and it is never edited.
+tools\build-legacy-arp.mjs copies it, applies the three patches beside this file in this order, and builds the twelve
+plugins upstream's plugins-arp.ini lists for The Specialists into H9XASH\ts\addons\amxmodx\plugins\legacy\.
+
+  legacy-fixes.patch   the bug fixes of HAVOC 9's H9*.patch files, and what stock Apollo RP needs to compile and load
+                       on H9's AMX Mod X (MAX_PLAYERS 128) and engine. Section 1 below.
+  legacy-paths.patch   Legacy keeps its own files and database. Section 2.
+  legacy-vgui.patch    the H9 panels for stock Apollo RP's own menus, off unless arp_legacy_vgui is 1. Section 3.
+
+The rule for legacy-fixes.patch: a change goes in when stock Apollo RP does something wrong without it (a run time error,
+a crash or a stopped plugin, money or items lost or wrong, an SQL error, a jail that is not the one asked for), or when it
+does not compile or load on H9's AMX Mod X without it. Nothing that adds a command, a cvar, a menu, H9 content or a new
+behaviour goes in, however useful. "Item" is the item of H9ApolloRP\ORIGIN.txt; the patch named is where HAVOC 9 carries it.
+The comments the fixes add in the code say "H9:" as HAVOC 9's own copy does, so the two can be compared line by line.
+
+
+1. LEGACY-FIXES.PATCH: WHAT IS IN IT
+------------------------------------
+Needed to compile and load on H9's AMX Mod X and engine
+
+  1a. The SQL driver (item 3, H9.patch; ARP_Core). #pragma loadlib sqlite: arp.ini names sqlite, but sqlx alone loads
+      mysql, its default, and H9's configs\modules.ini does not list sqlite. Without it the core has no database.
+  1b. Player slots (item 4, H9.patch; every plugin and ApolloRP_Chat, _Jobs, _Properties.inc). H9's AMX Mod X is built
+      for 128 players. Every get_players buffer of 32 is MAX_PLAYERS (a smaller one does not compile: error 047, which
+      stopped eight of the twelve), and every per-player array of 33 is MAX_PLAYERS + 1 (a player in slot 33 or above
+      wrote past it), and so are the core's three per-player loops.
+  1c. TS ammo (item 5, H9.patch; ARP_TS, ARP_NPCs). Each carried its own ts_setuserammo and helpers, TS 3.0
+      private-data code that clashes with TSX's native of the same name (error 021, symbol already defined): they call
+      TSX's native now, which H9's TSX provides for TS 3.0 and reTS alike.
+  1d. vformat and an argument never passed (item 52, ARP_Core: _ARP_ClientPrint, UTIL_ARP_ClientPrint and
+      _ARP_ThrowError). On H9's AMX Mod X vformat throws AMX_ERR_PARAMS for an argument the caller did not pass, and
+      every ARP_ClientPrint did: the native formatted its message and handed the result alone to UTIL_ARP_ClientPrint,
+      which formatted it again (run time error 25 on every call, and the function that called it stopped there, a
+      player's load during a join among them). A message is formatted only when format arguments came, and a native
+      reads them from its caller (vdformat). H9's own _ARP_ThrowError still calls vformat inside the native; Legacy uses
+      vdformat there as well, which is what item 52 says is right.
+
+Bugs of stock Apollo RP
+
+  1e. TS weapon numbers (item 6, H9.patch; ARP_TS, ARP_NPCs). Their tables by weapon id were written for another order
+      (36 kung fu, 37 the throwing knife, 38 the Contender). TSX numbers them 0 kung fu, 2 the Beretta, 36 the Contender,
+      37 the akimbo Skorpions, 38 the throwing knife (tsconst.inc), the order ARP_TS's own item names already had: the
+      ammunition and attachments of a gun were another gun's. The rows follow TSX now.
+  1f. Jobs (item 8, H9.patch; ARP_Core). A database with no jobs left every player on job -1, and every look-up of his job
+      read the job array of handle 0 (the hover line every frame, the HUD every second, the save). The core makes
+      "Unemployed" when there is none, takes ARP_FindJobId's 1-based id as such, and looks a job up only when it is there.
+  1g. Bots (item 9, H9.patch; ARP_Core). Bots share one auth id: the first made a row and every other failed on its
+      UNIQUE key (an SQL error for each). Bots are neither loaded nor saved, and are Unemployed with nothing.
+  1h. Slots above 32 (item 10, H9.patch; ARP_Core, ARP_Items, ARP_TalkArea). Tasks that carried a player as id + 32
+      (the core's retry of a player still being saved, the hallucination, the 911 sounds) took slot 33 for slot 1; a
+      property's key holders were one 32-bit mask (slot 33 held slot 1's keys), now a bit per slot, 32 to a cell (cell 8
+      as before, then 101 on); the phone bugs are a cell per pair of slots, and a player who leaves takes his bugs with him.
+  1i. Jails (item 11, H9.patch; ARP_JailMod). A map without a jailmod.ini stopped the whole plugin (set_fail_state):
+      no cuffing either. It runs now, with no jails. And jail <command> numbered jails from 0 while the menu numbers
+      them from 1, so the command jailed a player in the wrong cell (or none).
+  1j. SQL values (item 16, H9-arpfix.patch; ApolloRP_SQL.inc, ARP_Core). ARP_SqlEscape did its own replace_all, wrong
+      for MySQL (it doubled "\\", not "\"); it quotes with the SQL module's SQL_QuoteString now. Every authid, key and name
+      that reaches a query is quoted (UTIL_ARP_AddJob used the name it had not quoted; the saves, the property sale, the
+      keys, the job, door, property and class deletes and the item delete used the raw authid or name). A property owner's
+      authid is read 35 characters long (32 cut an H9XASH authid, ID_ and an MD5) and a key row 95 (64 cut a long name).
+      HAVOC 9's change also reads a character key of its own (item 15); Legacy keeps stock's authid in its place.
+  1k. Bots and the datagram (item 17, H9-arpfix.patch; ARP_Core). No HUD and no hover line goes to a bot: nothing reads a
+      bot's datagram, and the engine logged "Datagram overflowed" for them every second.
+  1l. Job names (item 19, H9-arpcontent.patch; ARP_Core, ARP_Commands). ARP_FindJobId copied every match into the
+      caller's array, past its end when more jobs matched than it holds; and arp_setjob and arp_employ refused a job whose
+      name is held in a longer one ("Cadet" and "M-Cadet"): the exact name wins.
+  1m. Trie lists (item 22, H9-arpaudit.patch; celltravtrie.inc). TravTrieClear removed the key list with the keys, after
+      which the trie took no key at all, for good: the client menu emptied ("There are no items in the menu"), HUD lines
+      were not kept, speed multipliers stopped, and items bought or found were lost and saved items did not load.
+  1n. Robbery events (item 22, H9-arpevents.patch; ARP_RobMod). ARP_Event answered with a bare return on most paths; the
+      core takes any non-zero answer of an event handler for a veto. It answers PLUGIN_CONTINUE on every path.
+  1o. Class saves (item 23, H9-arpaudit.patch; ARP_Core ClassSaveHandle). The SQL module hands over the answers that
+      finished in one frame last in, first out; the save waited for the answer to the last query number and destroyed the
+      class before the others came ("Invalid trie handle provided"). It counts the answers down instead.
+  1p. Dropping and using items (item 30 (a) and (b), H9-arpinventory.patch, made again here without the inventory's
+      natives; ARP_Core ItemsOptions, ItemsDrop). With arp_performance 10 or less a drop took the items and made no pack:
+      they were destroyed. A drop is refused then, the pack is made before the items are taken, and a drop of nothing
+      makes no empty pack. Use with none left ran the item's handler and took 1 from 0 (stored as -1, read back as 1):
+      it is refused.
+
+
+2. LEGACY-PATHS.PATCH: NOT A FIX, THE SEPARATION
+------------------------------------------------
+  ARP_Core reads configs\arp-legacy\ (arp.cfg, arp.ini, maps\<map>\ and the files ARP_FileOpen opens) in place of
+  configs\arp\, which is HAVOC 9's; its default database is arp_legacy (arp.ini says so as well), so Legacy's SQLite file
+  is data\sqlite3\arp_legacy.sq3 and never HAVOC 9's arp.sq3. After the shipped arp.cfg and arp.ini it reads the server
+  owner's own configs\arp-legacy\custom.cfg and custom.ini, which no update ships, so an update never overwrites what an
+  owner set (docs\LEGACY_ROLEPLAY.txt, section 7). ARP_Config's database menu edits custom.ini (upstream pointed it at
+  configs\arp.ini, a file the core never reads), and its backups go to arp_legacy_backup (cvar and arp.cfg), not
+  "backup". The logs stay in logs\arp, as stock.
+
+
+3. LEGACY-VGUI.PATCH: THE ONE OPTION
+------------------------------------
+  H9-menus.patch (item 14) as it was made, on the files above: each of stock Apollo RP's menus (ARP_Core, _Commands,
+  _Config, _Items, _JailMod, _NPCs, _TalkArea, _TS; 16 text menus and 6 paged ones) goes through include\ApolloRP_VGui.inc,
+  which wraps H9's include\h9_vgui.inc. Its arpvgui_wanted is the gate: the server's arp_legacy_vgui (0 by default, so
+  every menu is the stock text menu) must be 1, and the player's cl_h9_arpvgui (the userinfo key _h9arpvgui) must not be
+  0. A player without the H9 client always gets the text menu. Nothing else of item 29 or later is in it: no credit sign,
+  no grey rows, no inventory window, no HUD panels.
+
+
+4. LEFT OUT ON PURPOSE
+----------------------
+  Roleplay maps only (item 1). HAVOC 9's core stands down off a map named for roleplay. Legacy runs on any map: that is
+     the owner's choice, and stock behaviour.
+  A map's tables by its name (item 2). Stock keeps one arp_property, arp_doors and arp_keys table for every map; HAVOC 9
+     made them per map. A design choice, not a bug: a Legacy server that plays several maps keeps stock's tables (an owner
+     who wants them apart can name tables in a map's own arp.ini, stock's override).
+  The ARP_Items log line of item 7: a proof that a hook is delivered, nothing a player sees.
+  The jails' cages, toggles and panels (rest of item 11): a feature for H9's maps.
+  The HUD cleared once (item 12): stock repaints its four HUDs every second and holds four of AMX Mod X's HUD channels. It
+     fights other plugins' HUD text for them, but it is stock's design, not a fault of Apollo RP itself.
+  Characters across a server address change (item 15), jobs by map (item 18), the map SQL that runs by itself (item 25),
+     arp_godwindows 0 (item 20), the HUD panels (item 21) and everything from item 26 on, except the parts of items 30 and
+     52 above: HAVOC 9's features. They need havoc9.org, H9's content or H9's own plugins, or change what stock does.
+  The new ooc.wav (item 24): content, not a fix. Legacy plays whatever sound\arp\ooc.wav the game has.
+  Fixes that live only in HAVOC 9's own plugins (ARP_H9*, ARP_Inventory, ARP_Siege ...): none of them is loaded.

@@ -15,7 +15,7 @@ Added for this work:
 
 - Player-facing text follows the house style: no "it's not X, but Y" and no colon fragments. Messages go to the event
   log, not the centre of the screen.
-- `apollo-rp/` is the maintainers' Apollo RP. A change there is kept small and listed in the report, so the owner can
+- `H9ApolloRP/` is the maintainers' Apollo RP. A change there is kept small and listed in the report, so the owner can
   ask the maintainers first.
 - A new HUD part or window gets a `*_calc.h` with its layout and rules and a `*_test.cpp`, as the adventure's HUD parts
   have (`reTS/cl_dll/ms/`).
@@ -49,7 +49,7 @@ across several systems, and judging pictures. Haiku cost more there and missed t
 
 | # | Task | Model | Owns | Needs |
 |---|---|---|---|---|
-| IN1 | **The Cloning Officer installs.** An "Implants" entry in his menu in the Hive (Apollo RP, Pawn) that opens the inventory window in install mode through msscript; prices from a cvar. Small and listed for the maintainers. | Sonnet | `apollo-rp/.../ARP_NPCs.sma` (the entry), `apollo-rp/.../ApolloRP_H9Gear.inc` (the call), the matching command in `implants.cpp` | IM1, IM2 |
+| IN1 | **The Cloning Officer installs.** An "Implants" entry in his menu in the Hive (Apollo RP, Pawn) that opens the inventory window in install mode through msscript; prices from a cvar. Small and listed for the maintainers. | Sonnet | `H9ApolloRP/.../ARP_NPCs.sma` (the entry), `H9ApolloRP/.../ApolloRP_H9Gear.inc` (the call), the matching command in `implants.cpp` | IM1, IM2 |
 | IN2 | **Field doctors on adventures.** A new entity `info_ms_doctor` (FGD), an NPC that installs and swaps mid-strike; placed in adv_mars at a supply cache. | Sonnet | `msscript/src/plugin/doctor.cpp` (new), the FGDs, adv_mars's sheet | IM1 |
 | IN3 | **Kerenzikov and the reflex tuner.** The Sandevistan's slow flow, triggered by a TS dive or stunt, or by low health, for 1 to 2 s. | Sonnet | `msscript/src/plugin/sandevistan.cpp` (after IM3) | IM3 |
 | IN4 | **Keys and docs.** The two active keys in the Controls menu under ADVENTURE, given once where free (as the ability keys are); COMMANDS rows; a player's page on implants. | Sonnet | `kb_act.lst`, `docs/COMMANDS.txt`, `docs/IMPLANTS.txt` (new) | IM1, S2 |

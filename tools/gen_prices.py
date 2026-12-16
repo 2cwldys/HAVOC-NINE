@@ -7,7 +7,7 @@ Change PRICE_MULTIPLIER below and run again; every price and every number the do
     python gen_prices.py --root D:\\Downloads\\TSM --check    (writes nothing; says which files differ from what it would write; exit 1 if any)
 
 What it reads (under --root unless noted):
-  apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\maps\\h9_tsrp_hive\\h9_tsrp_hive.sql   the properties, their doors, the jobs' pay; a property with price 0 is state
+  H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\maps\\h9_tsrp_hive\\h9_tsrp_hive.sql  the properties, their doors, the jobs' pay; a property with price 0 is state
                                                                                       property, one with a price is for sale (its price is rewritten)
   docs\\ARP_CONTENT.txt, section 9, the tier table                                     the kind and the floor area of each for-sale property (NEW_SPEC below holds
                                                                                       the ones the table does not have yet)
@@ -49,8 +49,8 @@ RENAMED_FROM = {"h9_pc_bar_paradise": "h9_pc_flat_res4", "h9_pc_flat_res4": "h9_
 HAND_PRICED_PREFIX = ("h9_xe_rect_pod",)
 HAND_PRICED_NAMES = ("h9_al_cult_gate",)
 
-REL_SQL = r"apollo-rp\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\h9_tsrp_hive.sql"
-REL_MIG = r"apollo-rp\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\price_migration.txt"
+REL_SQL = r"H9ApolloRP\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\h9_tsrp_hive.sql"
+REL_MIG = r"H9ApolloRP\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\price_migration.txt"
 REL_DOC = r"docs\ARP_CONTENT.txt"
 REL_TAX = r"docs\ARP_TAX_CHECKS.txt"
 DEFAULT_BSP = r"D:\Downloads\TSM\H9XASH\ts\maps\h9_tsrp_hive.bsp"

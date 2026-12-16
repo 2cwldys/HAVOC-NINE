@@ -57,7 +57,8 @@
 
    1. what an H9 server says it runs, in tsm_pres_mode: Siege, Capture the Uplink, Wave
       Survival, Mech Warrior, Assault or Capture the Flag (a server still publishing only tsm_pres_siege
-      reads Siege);
+      reads Siege), or Legacy Roleplay ("legacy": h9_rp_legacy 1, stock Apollo RP on any map,
+      docs\LEGACY_ROLEPLAY.txt; the browser reads it from the game description "Legacy Roleplay");
    2. the map's name: h9_te_ Team Elimination, h9_siege_ Siege, h9_up_ Capture the
       Uplink, h9_mw_ Mech Warrior, h9_ws_ Wave Survival, h9_as_ Assault, h9_dm_ Deathmatch, h9_tdm_ Team
       Deathmatch, h9_ctb_ Capture the Briefcase, h9_ctf_ Capture the Flag; a name

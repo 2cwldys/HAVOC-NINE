@@ -5,7 +5,8 @@
 // on a server without the plugin), and for the tests that hold the two lists together.
 //
 // In order:
-//   1. what an H9 server says it runs (tsm_pres_mode, or the siege progress tsm_pres_siege);
+//   1. what an H9 server says it runs (tsm_pres_mode, or the siege progress tsm_pres_siege); "legacy", or the game description
+//      "Legacy Roleplay", is Legacy Roleplay (h9_rp_legacy 1: stock Apollo RP on any map, docs\LEGACY_ROLEPLAY.txt);
 //   2. the map's name: an h9_<mode>_ prefix, then adv_ at the start for Adventure (the city
 //      gate's maps), then rp_ / tsrp_ at the start or _rp_ / _tsrp_ anywhere for Roleplay, then ctb_ / ctf_ at the start or _ctb_ / _ctf_ anywhere for TS's
 //      own capture game (its flag is the briefcase, so both play the same; the name only
@@ -20,7 +21,14 @@ const KEYS = new Map([
   ["mechwarrior", "Mech Warrior"],
   ["assault", "Assault"],
   ["ctf", "Capture the Flag"],
+  ["legacy", "Legacy Roleplay"],
 ]);
+
+// Legacy Roleplay, by the mode a report or a server list names (modeFor's "Legacy Roleplay"): stock Apollo RP, which HAVOC 9 does
+// not authenticate (preset.js).
+export function legacyMode(mode) {
+  return String(mode || "").trim().toLowerCase() === "legacy roleplay";
+}
 
 const MAP_PREFIXES = [
   ["h9_te_", "Team Elimination"],

@@ -30,6 +30,9 @@
    addons\amxmodx\configs\    ts_matchmode.cfg and the per-map spawn sets
    addons\amxmodx\scripting\  source, so the server can recompile itself
    addons\metamod\plugins.ini loads AMXX and rcbot
+   addons\amxmodx\plugins\legacy\, configs\arp-legacy\
+                              Legacy Roleplay: stock Apollo RP, off unless
+                                h9_rp_legacy 1 (docs\LEGACY_ROLEPLAY.txt)
 
  rcbot\                       drops into the Half-Life folder, NOT into ts\
    dlls\rcbot_mm.dll          win32, PATCHED -- fixes bots attacking their

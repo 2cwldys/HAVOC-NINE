@@ -3059,3 +3059,18 @@ h9web's `modeFor()` name it Adventure the same way.
 Verified: both patches apply to the pristine files (con_utils.c from e8d773ea; cl_presence.c is the patch's own new file) and the results
 differ from the shipped engine source (xash.dll.patch) by exactly the lines above. Not yet built: the next engine build (xash.dll, and the
 web client's engine) carries it; until then the browser keeps reading Team Deathmatch for an adventure server.
+
+### 2026-12-15 -- engine-h9-presence.patch (changed): "legacy" is Legacy Roleplay
+
+What changed: `engine/client/cl_presence.c`: `h9p_keys` has `{ "legacy", "Legacy Roleplay" }`, so a server whose `tsm_pres_mode` is
+"legacy" (the card, the join screen) or whose game description is "Legacy Roleplay" (the server browser, through
+`CL_H9_KeyFromDescription` and `CL_H9_StampServerMode`) reads Legacy Roleplay, whatever its map is named, before the map-name rules.
+The comment above `CL_H9_ModeName` names the key. The new-file hunk of cl_presence.c grew by 2 lines; no other patch touches the file.
+
+Why: the owner's Legacy Roleplay (docs/LEGACY_ROLEPLAY.txt): a server with `h9_rp_legacy 1` runs stock Apollo RP, and every browser
+must say so. ts_matchmode sets the game description "Legacy Roleplay" and `tsm_pres_mode` "legacy" then; h9_presence's `mode_name()`
+and h9web's `modeFor()` name it the same way.
+
+Verified: the cl_presence.c part applies to an empty tree (`git apply --check`) and the result holds the new row. Not built: xash.dll is
+not rebuilt in this change (the next engine build, and the web client's engine, carry it); until then the in-game browser reads a Legacy
+Roleplay server by its map's name (Roleplay on an rp_ map), while the web lists already show the server's own description.

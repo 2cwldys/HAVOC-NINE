@@ -276,9 +276,9 @@ hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sm
 ARP_H9Treasury.sma (the treasury consoles and the towns' taxes, docs\ARP_TREASURY.txt), include\ApolloRP_H9Siege.inc
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
-answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
+answer the doors and the hiring (H9ApolloRP\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
 has the server command the alarm raises the citizens with, the sides they fight for and the factions' bots (section 14); the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
-docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54, 55 and 57 to 62 say what changed.
+docs\H9_VGUI.txt, 4b). H9ApolloRP\ORIGIN.txt items 54, 55 and 57 to 62 say what changed.
 
 13. KNOWN LIMITS, AND WHAT COMES LATER
 --------------------------------------

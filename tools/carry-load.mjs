@@ -7,15 +7,15 @@
 // ARP_TS's H9_WeaponOfItem), gear true for the adventure's gear of a gun (it stands for that gun in his hands), held true for an item of Apollo RP's
 // whose gun ARP_H9Guns holds in his hands (H9Guns_HeldItem), worn true for what he wears (a uniform, the space suit, the shielding on, armour msscript
 // marks worn: one unit weighs nothing). hands are the TS weapons he has (ts_weaponstate). The rules are ARP_H9Carry.sma's, read from it: W_CLASS,
-// GC_KEY, GC_GRAMS and W_PAIR; weights.ini is apollo-rp\base\addons\amxmodx\configs\arp\weights.ini.
+// GC_KEY, GC_GRAMS and W_PAIR; weights.ini is H9ApolloRP\base\addons\amxmodx\configs\arp\weights.ini.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const sma = readFileSync(join(root, "apollo-rp/base/addons/amxmodx/scripting/ARP_H9Carry.sma"), "latin1");
-const ini = readFileSync(join(root, "apollo-rp/base/addons/amxmodx/configs/arp/weights.ini"), "latin1");
-const cfg = readFileSync(join(root, "apollo-rp/base/addons/amxmodx/configs/arp/arp.cfg"), "latin1");
+const sma = readFileSync(join(root, "H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Carry.sma"), "latin1");
+const ini = readFileSync(join(root, "H9ApolloRP/base/addons/amxmodx/configs/arp/weights.ini"), "latin1");
+const cfg = readFileSync(join(root, "H9ApolloRP/base/addons/amxmodx/configs/arp/arp.cfg"), "latin1");
 
 // ---- the plugin's tables
 const block = (re) => { const m = re.exec(sma); if (!m) throw new Error(`not found in ARP_H9Carry.sma: ${re}`); return m[1]; };

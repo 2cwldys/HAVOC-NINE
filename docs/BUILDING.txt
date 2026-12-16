@@ -60,7 +60,10 @@
      build.bat                one plugin set (ts_matchmode, ts_probe, ...)
      build.bat <name>         one plugin
      build.bat all            every .sma
-     build.bat apollo         Apollo RP's plugins (apollo-rp\) and its configs
+     build.bat apollo         Apollo RP's plugins (H9ApolloRP\) and its configs
+   Legacy Roleplay's plugins (stock Apollo RP, docs\LEGACY_ROLEPLAY.txt) are built apart, from the ApolloRP
+   submodule (git submodule update --init ApolloRP) and the patches in H9ApolloRP\legacy\:
+     node tools\build-legacy-arp.mjs        into ts\addons\amxmodx\plugins\legacy\ (--check: do the patches apply)
    A plugin whose source and every include it pulls in are what its last build was made from is NOT compiled
    again (the log says [KEEP]): the AMX Mod X compiler writes a different file on every compile, so a recompile
    changes the plugin's SHA-256 and the official preset has to be approved again. tools\amxx-needs-build.ps1

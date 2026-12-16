@@ -7,7 +7,7 @@ gen_cvar_index.py -- writes CVARS.md at the repository root: every cvar HAVOC 9 
     2. The module   the cvars H9 adds to the mod's own libraries, reTS: the server library (reTS/dlls) and the
                     client library (reTS/cl_dll).
     3. The plugins  the cvars of the AMX Mod X plugins: the game modes and everything H9 wrote around them
-                    (src/*.sma) and the Apollo RP roleplay scripts (apollo-rp/).
+                    (src/*.sma) and the Apollo RP roleplay scripts (H9ApolloRP/).
     4. msscript     the cvars of the Metamod plugin that runs the adventure (msscript/src), Master Sword Classic's own
                     ms_* ones that it registers included.
 
@@ -438,15 +438,15 @@ def live(source):
 def plugin_sources():
     """(group, plugin name, path): the H9 plugins in src/, then Apollo RP's base scripts and each extra's."""
     out = [("H9 plugins", p.stem, p) for p in tracked("src/*.sma") if p.stem not in STOCK]
-    out += [("Apollo RP", p.stem, p) for p in tracked("apollo-rp/base/addons/amxmodx/scripting/*.sma")]
-    for p in tracked("apollo-rp/extra/*/addons/amxmodx/scripting/*.sma", "apollo-rp/extra/*/scripting/*.sma"):
+    out += [("Apollo RP", p.stem, p) for p in tracked("H9ApolloRP/base/addons/amxmodx/scripting/*.sma")]
+    for p in tracked("H9ApolloRP/extra/*/addons/amxmodx/scripting/*.sma", "H9ApolloRP/extra/*/scripting/*.sma"):
         out.append(("Apollo RP extras", p.stem, p))
     return out
 
 
 def plugin_cvars():
-    config_files = tracked("H9XASH/ts/addons/amxmodx/configs/*.cfg", "apollo-rp/base/addons/amxmodx/configs/arp/*.cfg",
-                           "apollo-rp/extra/*/addons/amxmodx/configs/*.cfg", "apollo-rp/extra/*/addons/amxmodx/configs/arp/*.cfg")
+    config_files = tracked("H9XASH/ts/addons/amxmodx/configs/*.cfg", "H9ApolloRP/base/addons/amxmodx/configs/arp/*.cfg",
+                           "H9ApolloRP/extra/*/addons/amxmodx/configs/*.cfg", "H9ApolloRP/extra/*/addons/amxmodx/configs/arp/*.cfg")
     configs = {}
     for path in config_files:
         for name, (value, desc) in cfg_rows(path).items():

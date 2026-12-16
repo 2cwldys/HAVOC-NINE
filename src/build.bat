@@ -49,7 +49,7 @@ if not exist "%PLUGINS%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 if "%~1"=="" (
-set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod h9_weather h9_attachments"
+set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod h9_weather h9_attachments H9_RpMode"
 ) else (
     if /i "%~1"=="all" (
         set "TARGETS="
@@ -279,28 +279,28 @@ if exist "%SRC%sound\h9lift" (
     xcopy /y /q /i "%SRC%sound\h9lift\*.wav" "%TSROOT%\..\..\sound\h9lift\" >nul
     echo   synced sound\h9lift\*.wav
 )
-REM combat shielding (apollo-rp's ARP_H9Shielding)
+REM combat shielding (H9ApolloRP's ARP_H9Shielding)
 if exist "%SRC%sound\h9_shield" (
     xcopy /y /q /i "%SRC%sound\h9_shield\*.wav" "%TSROOT%\..\..\sound\h9_shield\" >nul
     xcopy /y /q /i "%SRC%sprites\h9_shield_*.spr" "%TSROOT%\..\..\sprites\" >nul
     echo   synced sound\h9_shield\*.wav and sprites\h9_shield_*.spr
 )
-REM rummaging in trash cans and dumpsters (apollo-rp's ARP_H9Trash)
+REM rummaging in trash cans and dumpsters (H9ApolloRP's ARP_H9Trash)
 if exist "%SRC%sound\h9\trash" (
     xcopy /y /q /i "%SRC%sound\h9\trash\*.wav" "%TSROOT%\..\..\sound\h9\trash\" >nul
     echo   synced sound\h9\trash\*.wav
 )
-REM drinking, a stomach and a dry mouth (apollo-rp's ARP_H9Fountains and ARP_HungerMod)
+REM drinking, a stomach and a dry mouth (H9ApolloRP's ARP_H9Fountains and ARP_HungerMod)
 if exist "%SRC%sound\h9\survival" (
     xcopy /y /q /i "%SRC%sound\h9\survival\*.wav" "%TSROOT%\..\..\sound\h9\survival\" >nul
     echo   synced sound\h9\survival\*.wav
 )
-REM a permanent death (apollo-rp's ARP_H9Central)
+REM a permanent death (H9ApolloRP's ARP_H9Central)
 if exist "%SRC%sound\h9\ck" (
     xcopy /y /q /i "%SRC%sound\h9\ck\*.wav" "%TSROOT%\..\..\sound\h9\ck\" >nul
     echo   synced sound\h9\ck\*.wav
 )
-REM the transporter's light and sounds (apollo-rp's ARP_H9Beam)
+REM the transporter's light and sounds (H9ApolloRP's ARP_H9Beam)
 if exist "%SRC%sprites\h9_beam.spr" copy /y "%SRC%sprites\h9_beam.spr" "%TSROOT%\..\..\sprites\" >nul
 if exist "%SRC%sound\h9\beam" (
     xcopy /y /q /i "%SRC%sound\h9\beam\*.wav" "%TSROOT%\..\..\sound\h9\beam\" >nul
@@ -389,16 +389,16 @@ for %%n in (!TARGETS!) do (
     )
 )
 
-REM ---- Apollo RP (apollo-rp\) ----------------------------------------------
+REM ---- Apollo RP (H9ApolloRP\) ----------------------------------------------
 REM Apollo RP, copied whole from github.com/DouglasSherk/Apollo-RP with H9's changes
-REM (apollo-rp\ORIGIN.txt): its plugins for The Specialists, built from
-REM apollo-rp\base\addons\amxmodx\scripting with the game's amxxpc, deployed and
+REM (H9ApolloRP\ORIGIN.txt): its plugins for The Specialists, built from
+REM H9ApolloRP\base\addons\amxmodx\scripting with the game's amxxpc, deployed and
 REM listed in plugins.ini like the plugins above, ARP_Core first -- the others use its
 REM natives, and on a map that is not a roleplay map it pauses every one of them, so
 REM they stay loaded and do nothing there. Its configs (configs\arp\), models\arp and
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
-set "ARP_SRC=%SRC%apollo-rp\base"
+set "ARP_SRC=%SRC%H9ApolloRP\base"
 set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_H9PiecePay ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Tags ARP_H9Shielding ARP_H9Turrets ARP_H9Guards ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Logout ARP_H9Stuck ARP_H9Sit ARP_H9Mech ARP_H9Anim ARP_H9Wanted ARP_H9Switch ARP_H9Lockpick ARP_H9Air ARP_H9Transporter ARP_H9Craft ARP_H9Stalls ARP_H9Mining ARP_H9Carry"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
@@ -409,7 +409,7 @@ for %%a in (%*) do (
 if defined BUILD_ARP if exist "%ARP_SRC%\addons\amxmodx\scripting\ARP_Core.sma" (
     echo ===== Apollo RP =====
     xcopy /y /q "%ARP_SRC%\addons\amxmodx\scripting\include\*.inc" "%SCRIPTING%\include\" >nul
-    echo   synced apollo-rp includes
+    echo   synced H9ApolloRP includes
     for %%n in (!ARP_TARGETS!) do (
         copy /y "%ARP_SRC%\addons\amxmodx\scripting\%%n.sma" "%SCRIPTING%\%%n.sma" >nul
         set "NEEDS=1"

@@ -3,7 +3,7 @@ APOLLO RP'S INVENTORY -- cells and stacks, the window, and the exchange of goods
 
 What it is, the rules it keeps, the switches, the hooks a plugin can use and the protocol of the window. docs\APOLLO_RP.txt section 9 is the
 short form and section 10 the table of every H9 addition to ARP with its switch; docs\ARP_INVENTORY_CHECKS.txt says what to look at in a game.
-The plugin is apollo-rp\base\addons\amxmodx\scripting\ARP_Inventory.sma (ORIGIN.txt items 29 to 33, 35 and 36, H9-arpinventory.patch; the context menu of section 10 is ARP_H9Ctx.sma, item 50); the window itself is the
+The plugin is H9ApolloRP\base\addons\amxmodx\scripting\ARP_Inventory.sma (ORIGIN.txt items 29 to 33, 35 and 36, H9-arpinventory.patch; the context menu of section 10 is ARP_H9Ctx.sma, item 50); the window itself is the
 client's (reTS\cl_dll, the coordinator's half; docs\ARP_INVENTORY_WINDOW.txt describes it), which speaks the messages of section 5.
 
 

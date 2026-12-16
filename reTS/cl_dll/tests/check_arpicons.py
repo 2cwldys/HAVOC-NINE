@@ -36,7 +36,7 @@ def arg(name, default):
 
 
 SPRITES = arg("--sprites", os.path.join(ROOT, "H9XASH", "ts", "sprites"))
-SCRIPTING = arg("--scripting", os.path.join(ROOT, "apollo-rp", "base", "addons", "amxmodx", "scripting"))
+SCRIPTING = arg("--scripting", os.path.join(ROOT, "H9ApolloRP", "base", "addons", "amxmodx", "scripting"))
 STRICT = "--strict" in sys.argv
 
 problems = []

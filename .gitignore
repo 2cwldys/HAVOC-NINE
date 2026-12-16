@@ -328,3 +328,10 @@ H9XASH/ts/addons/amxmodx/data/arp_h9_mech.txt
 # The Xash BSP Viewer's program and its staging folder, made by tools/xash_bspviewer/build.mjs (about 100 MB).
 /tools/xash_bspviewer/dist/
 /tools/xash_bspviewer/build/
+
+# Legacy Roleplay (docs/LEGACY_ROLEPLAY.txt): the plugin list H9_RpMode.amxx writes, and the server owner's own files in
+# configs/arp-legacy, which never ship (stage-h9xash.ps1 leaves them out).
+**/addons/amxmodx/configs/plugins-arp.ini
+**/addons/amxmodx/configs/arp-legacy/custom.cfg
+**/addons/amxmodx/configs/arp-legacy/custom.ini
+**/addons/amxmodx/configs/arp-legacy/plugins-custom.ini
