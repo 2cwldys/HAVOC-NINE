@@ -40,8 +40,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 11:52 is both targets, reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (items 154 to 156)
                 the build of 2026-12-16 12:39 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 157 to 160)
                 the build of 2026-12-16 12:52 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 161 and 162)
-Size          : 2913792 bytes
-SHA256        : BAE016EA6CE1FB32BF39739E29DDC7CE94812566F4940156CBE085F59A288EB0
+                the build of 2026-12-16 13:50 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 163)
+Size          : 2914304 bytes
+SHA256        : 3D020699B4E94B21BC135E79B5A342D1CB5157197523C22C55AA13B7B77C18E3
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2429,3 +2430,18 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    0 failures; gore_test 25892 checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED.
 
     client.dll MD5 : d6c184ff22c510713e26943471858eb7
+
+163. No bloody boots on a body in its death sequence (2026-12-16; commit 7f73155d)
+   Bodies still in their death animation sometimes showed all red. A player in his death sequence stays solid while the body lingers
+   (player.cpp, Killed), so client.dll still counted him alive, walked his feet and sent his bloody boots (h9_nr_bloodmodels' uBlB) with
+   the feet where a standing man's would be. The renderer colours everything up to (6 + 12 * boots) * tall over the feet, and a lying
+   body is all within that. It happened only after he had stepped in a fresh pool, which item 157's larger pools made common.
+   h9_gore_stain.h: BootsOn, boots only when the highest bone is at least half the standing height (72, 36 crouched, a monster's box)
+   over the feet; BootMask, the renderer's rule for the tests. h9_gore.cpp NoteBody uses it. Stains, their 150 s, the cover cap and
+   h9_newrenderer 0 are unchanged. tests: gore_test rules (gore_blood_checks.h), 25896 checks, 0 failed: a lying body was more than
+   90% blood, now none. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok; gore_test 25896 checks, 0 failed; weather_calc_test
+   and weather_ground_test ALL PASSED.
+
+    client.dll MD5 : 10dabd0a401102f40370c6b9366cb178
