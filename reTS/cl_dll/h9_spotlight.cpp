@@ -5,7 +5,8 @@
 *  them up in the loaded ref_gl.dll each frame (a renderer can be swapped while the game runs). Where they
 *  are missing (an older ref_gl.dll, another renderer, the web client) or answer 0 (h9_newrenderer 0,
 *  h9_nr_flashlights 0), H9Spot_Begin is false and client.dll draws the flashlights as before: a dot of
-*  light where they point, and the engine's own EF_DIMLIGHT light.
+*  light where they point, and the engine's own EF_DIMLIGHT light. H9_SpotGlare (a newer ref_gl.dll) takes how
+*  strongly a cone's lens glares at the view; without it there is no glare in the new renderer.
 ***/
 #include "h9_spotlight.h"
 
@@ -18,8 +19,10 @@
 
 typedef int (*H9SpotBeginFn)(void);
 typedef int (*H9SpotAddFn)(int key, const float* origin, const float* dir, float cone, float range, const float* colour, int owner);
+typedef int (*H9SpotGlareFn)(int key, float strength, float size);
 
 static H9SpotAddFn s_add;
+static H9SpotGlareFn s_glare;
 
 static void* FindRendererFunction(const char* name)
 {
@@ -43,9 +46,11 @@ bool H9Spot_Begin()
 {
 	H9SpotBeginFn begin = (H9SpotBeginFn)FindRendererFunction("H9_SpotLightsBegin");
 	s_add = (H9SpotAddFn)FindRendererFunction("H9_AddSpotLight");
+	s_glare = (H9SpotGlareFn)FindRendererFunction("H9_SpotGlare");
 	if (begin == nullptr || s_add == nullptr)
 	{
 		s_add = nullptr;
+		s_glare = nullptr;
 		return false;
 	}
 	return begin() != 0;
@@ -54,4 +59,10 @@ bool H9Spot_Begin()
 bool H9Spot_Add(const h9spot::Spot& s)
 {
 	return s_add != nullptr && s_add(s.key, s.origin, s.dir, s.cone, s.range, s.colour, s.owner) != 0;
+}
+
+void H9Spot_Glare(int key, const h9spot::Glare& g)
+{
+	if (s_glare != nullptr && g.strength > 0.0f)
+		s_glare(key, g.strength, g.size);
 }

@@ -3101,3 +3101,23 @@ Verified: applied to the chain's result (`git apply --reverse --check` clean). r
 configured without FFmpeg, which only xash.dll uses; VS 2022 BuildTools 14.44) and its exports listed with dumpbin. Every surface
 program variant (surf, model, split, with and without NR_BLEND and NR_GROUND) and the beam program compiled and linked on an NVIDIA
 driver (GL 4.6) in a hidden context, from the strings as the source gives them. Not seen in a game.
+
+### 2026-12-16 -- engine-h9-flashlight.patch (the glare, h9_nr_flashlight_others)
+
+What changed: `ref/gl/gl_newrender.c` only, in the same patch. A third export, `H9_SpotGlare(key, strength, size)`, after a cone's
+`H9_AddSpotLight`: how strongly its lens glares at the view (0 to 4) and the glow's size in units at the lens. client.dll works the
+strength out (`reTS/cl_dll/h9_spotlight.h` GlareOf, tested): full within 25 degrees of the beam's middle, gone past 50, times 0.35 +
+120 / distance (at most 4); size 2 + 0.02 a unit of distance. The composite draws one small quad a lens after the beams and before the
+bloom (`nr_glare_fs`): a glow with a soft horizontal streak, additive into the HDR scene, hidden by what stands in front of the lens
+(five taps of the scene's depth round its middle, each world point against the lens's distance; the view model's slice of the depth
+hides it too). Never the viewer's own lens in first person. `h9_nr_flashlight_glare` (1; 0 off, up to 2). `h9_nr_flashlight_others`
+(1): at 0 `H9_AddSpotLight` refuses another player's cone (the holder is not the local player), and client.dll lights that one the
+old way (its dot of light, EF_DIMLIGHT, and a flash.spr glare). The OpenGL ES renderers export a stub `H9_SpotGlare` that answers 0.
+
+Why: the owner's plan for the flashlights: a light pointed at you should dazzle, and a weak PC may keep the cones to its own.
+
+Verified: the whole chain applies to the pristine tree in order (webassembly `engine.patch`, every `engine-h9-*` patch,
+`engine-h9-bloodpools.patch` last) with `git apply --cached` on a scratch index, and the result is the live tree byte for byte in
+`gl_newrender.c`, `gl_nrblood.c`, `gl_h9water.c` and `gl_nrground.*`. ref_gl.dll built with waf (`--targets=ref_gl`), the new export
+present. The glare program compiled and linked on an NVIDIA driver (GL 4.6) in a hidden context, from the string as the source gives
+it. Not seen in a game.

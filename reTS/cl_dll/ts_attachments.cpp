@@ -39,11 +39,15 @@ static_assert(h9spot::kFlashBit == TS_ATT_FLASH, "h9_spotlight.h's flashlight bi
 static_assert(h9spot::kDimLight == EF_DIMLIGHT, "h9_spotlight.h's hand light is EF_DIMLIGHT");
 
 bool H9Spot_Begin();                    // h9_spotlight.cpp: ref_gl.dll takes this frame's cones
-bool H9Spot_Add(const h9spot::Spot& s); // one cone
+bool H9Spot_Add(const h9spot::Spot& s); // one cone; false when the renderer did not take it (h9_nr_flashlight_others 0)
+void H9Spot_Glare(int key, const h9spot::Glare& g); // its lens's glare at the view
 
 // H9: the new renderer took this frame's flashlights (TS_Spots_Feed), so the old dot of light
 // (FlashlightLight) and the engine's EF_DIMLIGHT light (stripped in TS_Spots_NoteEntity) are left out.
 static bool s_spotsOn;
+// H9: which players' cones it took (another's is not taken with h9_nr_flashlight_others 0): only theirs lose the old
+// dot of light and the engine's EF_DIMLIGHT light.
+static bool s_spotTaken[TS_MAXPLAYERS];
 // Each player's EF_DIMLIGHT as the server last sent it, read before it is stripped.
 static bool s_dimLight[TS_MAXPLAYERS];
 static int s_dimMsg[TS_MAXPLAYERS];
@@ -395,9 +399,9 @@ static void DrawOtherLasers(int local)
 
 // A flashlight's light (0x1003b33b / 0x1003b80b): where its 1024 unit trace stops short, a white dynamic
 // light keyed `key`, radius 1024 less the distance from the local eye, at most 120, for 0.1 s.
-static void FlashlightLight(int key, const pmtrace_t& tr)
+static void FlashlightLight(int player, int key, const pmtrace_t& tr)
 {
-	if (tr.fraction == 1.0f || s_spotsOn) // H9: the new renderer's cone lights it instead
+	if (tr.fraction == 1.0f || (player > 0 && player < TS_MAXPLAYERS && s_spotTaken[player])) // H9: the new renderer's cone lights it instead
 		return;
 	extern Vector TS_AimEye();
 	const float dist = (Vector(tr.endpos) - TS_AimEye()).Length();
@@ -428,7 +432,7 @@ static void DrawLocalFlashlight(cl_entity_t* lp)
 	const Vector eye = TS_AimEye();
 	pmtrace_t tr;
 	PlayerTrace(lp->index, eye, eye + s_vForward * 1024.0f, tr);
-	FlashlightLight(2, tr);
+	FlashlightLight(lp->index, 2, tr);
 	cl_entity_t* vm = LocalGunModel();
 	if (vm == nullptr)
 		return;
@@ -447,10 +451,50 @@ static void DrawLocalFlashlight(cl_entity_t* lp)
 	tri->RenderMode(kRenderNormal);
 }
 
+// The world gun's attachment 0 of player idx while the renderer keeps it fresh, else none.
+static const float* SpotGunAtt(int idx, float now)
+{
+	const float t = g_tsPlayerGunAttTime[idx];
+	return (t > 0.0f && t <= now + 0.1f && now - t < 0.25f) ? &g_tsPlayerGunAtt[idx][0].x : nullptr;
+}
+
+// H9: the glare of another player's flashlight pointed at you where the new renderer does not draw his cone
+// (h9_newrenderer 0, h9_nr_flashlight_others 0): flash.spr on his lens, as strong as h9spot::GlareOf says, times
+// h9_nr_flashlight_glare (1 where that cvar is missing). Hidden behind walls by the depth test.
+static void DrawGlareSprite(const Vector& lens, const Vector& fwd)
+{
+	static cvar_t* s_cv = nullptr;
+	if (s_cv == nullptr)
+		s_cv = gEngfuncs.pfnGetCvarPointer("h9_nr_flashlight_glare");
+	const float gain = s_cv != nullptr ? (s_cv->value < 0.0f ? 0.0f : (s_cv->value > 2.0f ? 2.0f : s_cv->value)) : 1.0f;
+	if (gain <= 0.0f)
+		return;
+	extern Vector TS_AimEye();
+	const Vector eye = TS_AimEye();
+	const h9spot::Glare g = h9spot::GlareOf(lens, fwd, eye);
+	if (g.strength <= 0.0f)
+		return;
+	const int spr = TSParticles_Sprite("sprites/flash.spr", kRenderTransAdd);
+	if (spr == -1 || !BindPoolSprite(spr, 0))
+		return;
+	float a = g.strength * 0.35f * gain;
+	a = a > 1.0f ? 1.0f : a;
+	triangleapi_t* tri = gEngfuncs.pTriAPI;
+	tri->RenderMode(kRenderTransAdd);
+	tri->CullFace(TRI_NONE);
+	tri->Begin(TRI_QUADS);
+	tri->Color4f(a, a * 0.95f, a * 0.85f, 1.0f);
+	EmitViewQuad(lens, g.size * 1.5f);
+	tri->End();
+	tri->RenderMode(kRenderNormal);
+}
+
 // client.dll 0x1003b750: every other player with his flashlight on, drawn this frame: the light (key
-// his index + 3) from a trace 1024 units along his eye's view angles. No sprite on his gun.
+// his index + 3) from a trace 1024 units along his eye's view angles. No sprite on his gun (H9: a glare on
+// his lens when it points at you and the new renderer does not draw it).
 static void DrawOtherFlashlights(int local)
 {
+	const float now = (float)gEngfuncs.GetClientTime();
 	static Vector s_pos, s_ang; // 0x10189578, 0x10189568
 	const int maxClients = gEngfuncs.GetMaxClients();
 	for (int i = 0; i <= maxClients && i < TS_MAXPLAYERS; i++)
@@ -465,7 +509,12 @@ static void DrawOtherFlashlights(int local)
 		gEngfuncs.pfnAngleVectors(s_ang, fwd, nullptr, nullptr);
 		pmtrace_t tr;
 		PlayerTrace(ent->index, s_pos, s_pos + fwd * 1024.0f, tr);
-		FlashlightLight(ent->index + 3, tr);
+		FlashlightLight(ent->index, ent->index + 3, tr);
+		if (!s_spotTaken[i])
+		{
+			const float* att = SpotGunAtt(i, now);
+			DrawGlareSprite(att != nullptr ? Vector(att[0], att[1], att[2]) : s_pos + fwd * h9spot::kGunAhead, fwd);
+		}
 	}
 }
 
@@ -591,22 +640,17 @@ void TS_Spots_NoteEntity(cl_entity_t* ent)
 		s_dimMsg[i] = ent->curstate.messagenum;
 		s_dimLight[i] = dim;
 	}
-	if (s_spotsOn)
+	if (s_spotTaken[i])
 		ent->curstate.effects &= ~EF_DIMLIGHT;
 }
 
-// The world gun's attachment 0 of player idx while the renderer keeps it fresh, else none.
-static const float* SpotGunAtt(int idx, float now)
-{
-	const float t = g_tsPlayerGunAttTime[idx];
-	return (t > 0.0f && t <= now + 0.1f && now - t < 0.25f) ? &g_tsPlayerGunAtt[idx][0].x : nullptr;
-}
 
 // H9, V_CalcRefdef once a frame before the view is drawn: each player's flashlight cone for the new
 // renderer (h9_spotlight.h), one a player: the gun's light from the muzzle, else the hand light from the
 // eye, along the way the player looks. Without the renderer's functions nothing changes.
 void TS_Spots_Feed()
 {
+	memset(s_spotTaken, 0, sizeof(s_spotTaken));
 	s_spotsOn = H9Spot_Begin();
 	if (!s_spotsOn)
 		return;
@@ -657,8 +701,15 @@ void TS_Spots_Feed()
 			gEngfuncs.pfnAngleVectors(ang, fwd, nullptr, nullptr);
 			made = h9spot::Make(i, attach, effects, SpotGunAtt(i, now), pos, fwd, spot);
 		}
-		if (made)
-			H9Spot_Add(spot);
+		if (made && H9Spot_Add(spot))
+		{
+			s_spotTaken[i] = true;
+			if (i != local->index) // your own lens never glares at you
+			{
+				Vector eye = TS_AimEye();
+				H9Spot_Glare(spot.key, h9spot::GlareOf(spot.origin, spot.dir, eye));
+			}
+		}
 	}
 }
 

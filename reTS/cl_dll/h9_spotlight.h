@@ -8,6 +8,7 @@
 *    - else the hand light (EF_DIMLIGHT, impulse 100 without a gun flashlight) from the eye, a little ahead;
 *    - never both: the gun's wins.
 *  A player with neither gives none. tests/spotlight_test.cpp checks these rules.
+*  GlareOf: how strongly a lens glares at an eye (the renderer's glow on it, h9_nr_flashlight_glare).
 ***/
 #pragma once
 
@@ -91,5 +92,33 @@ inline bool Make(int owner, int attach, int effects, const float* muzzle, const 
 		out.colour[2] = 0.68f;
 	}
 	return true;
+}
+// The glare of a lens at origin pointing along dir (unit) seen from eye: strength 0 (it points away, or the eye is
+// at the lens) to 4, strongest looking straight into it from near; size, the glow's half size in units at the lens.
+constexpr float kGlareFull = 25.0f; // degrees off the beam's middle where the glare is full
+constexpr float kGlareNone = 50.0f; //   and none past this
+struct Glare
+{
+	float strength;
+	float size;
+};
+
+inline Glare GlareOf(const float origin[3], const float dir[3], const float eye[3])
+{
+	Glare g = {0.0f, 0.0f};
+	const float to[3] = {eye[0] - origin[0], eye[1] - origin[1], eye[2] - origin[2]};
+	const float d = sqrtf(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+	if (!(d > 1.0f))
+		return g;
+	const float c = (dir[0] * to[0] + dir[1] * to[1] + dir[2] * to[2]) / d;
+	const float lo = cosf(kGlareNone * 3.14159265f / 180.0f), hi = cosf(kGlareFull * 3.14159265f / 180.0f);
+	float t = (c - lo) / (hi - lo);
+	t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+	const float along = t * t * (3.0f - 2.0f * t);
+	float near = 0.35f + 120.0f / d;
+	near = near > 4.0f ? 4.0f : near;
+	g.strength = along * near;
+	g.size = 2.0f + 0.02f * d;
+	return g;
 }
 } // namespace h9spot

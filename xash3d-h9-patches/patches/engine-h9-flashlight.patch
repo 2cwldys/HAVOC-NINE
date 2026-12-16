@@ -1,24 +1,28 @@
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
-index dc8b7262..c9d0e99c 100644
+index dc8b7262..a20ae616 100644
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
-@@ -108,6 +108,9 @@ CVAR_DEFINE_AUTO( h9_nr_emitters, "1", FCVAR_ARCHIVE, "h9_newrenderer: light fro
+@@ -108,6 +108,11 @@ CVAR_DEFINE_AUTO( h9_nr_emitters, "1", FCVAR_ARCHIVE, "h9_newrenderer: light fro
  CVAR_DEFINE_AUTO( h9_nr_debug, "0", 0, "h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture" );
  CVAR_DEFINE_AUTO( h9_nr_ships, "1", FCVAR_ARCHIVE, "h9_newrenderer: the map's light on ships, changing as they move, and their shade on the ground (0 off: drawn as baked, 1 on, between: part of it)" );
  CVAR_DEFINE_AUTO( h9_nr_ao_radius, "24", FCVAR_ARCHIVE, "h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96)" );
 +CVAR_DEFINE_AUTO( h9_nr_flashlights, "1", FCVAR_ARCHIVE, "h9_newrenderer: flashlights light a cone from the lens, with soft edges, instead of a dot of light where they point (0 off: the old dot, 1 normal, up to 3 brighter)" );
 +CVAR_DEFINE_AUTO( h9_nr_flashlight_shadows, "4", FCVAR_ARCHIVE, "h9_nr_flashlights: how many flashlights, the nearest first, cast shadows (0 none, up to 6; needs h9_nr_shadows)" );
 +CVAR_DEFINE_AUTO( h9_nr_flashlight_beam, "1", FCVAR_ARCHIVE, "h9_nr_flashlights: the beam seen in the air, with the shadows in it (0 off, 1 normal, up to 3 thicker)" );
++CVAR_DEFINE_AUTO( h9_nr_flashlight_glare, "1", FCVAR_ARCHIVE, "h9_nr_flashlights: the glare of a flashlight pointed at you, a glow on its lens with a soft streak, hidden behind walls (0 off, 1 normal, up to 2 stronger)" );
++CVAR_DEFINE_AUTO( h9_nr_flashlight_others, "1", FCVAR_ARCHIVE, "h9_nr_flashlights: other players' flashlights are cones too (0: only your own is a cone, theirs the old dot of light)" );
  
  /*
  ================
-@@ -162,11 +165,46 @@ void R_NewRenderRegisterCvars( void )
+@@ -162,11 +167,48 @@ void R_NewRenderRegisterCvars( void )
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_budget );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_res );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_self );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlights );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_shadows );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_beam );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_glare );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_others );
  }
  
  qboolean nr_world_collect;
@@ -59,7 +63,7 @@ index dc8b7262..c9d0e99c 100644
  static void NR_ParsePostFx( void );
  
  // a map's env_postfx_controller (PrimeXT): fade_in_time, brightness, saturation, contrast, red, green and blue
-@@ -462,6 +500,7 @@ typedef struct
+@@ -462,6 +504,7 @@ typedef struct
  	GLint uShip, uHullMin, uHullMax;
  	GLint uLightShadow, uShadowParm, uShadowAtlas, uContact, uShadowL, uShadowI, uShadowI2, uShadowT;
  	GLint uBl, uLightMask, uLightShadow2, uPbPos, uPbMin, uPbMax, uGrMin, uGrMax, uLightMaskB, uLightShadow3, uPbMask, uPbMaskB, uEnvB[NR_BLEND_PROBES - 1]; // NR_BLEND
@@ -67,7 +71,7 @@ index dc8b7262..c9d0e99c 100644
  } nr_surface_program_t;
  
  // the composite's passes: each asks for the uniforms it has, the rest stay -1 and are ignored
-@@ -629,6 +668,11 @@ static const char nr_surface_fs[] =
+@@ -629,6 +672,11 @@ static const char nr_surface_fs[] =
  	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
  	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
  	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
@@ -79,7 +83,7 @@ index dc8b7262..c9d0e99c 100644
  	"varying vec2 vTc;\n"
  	"varying vec2 vLm;\n"
  	"varying vec4 vLmR;\n" // the face's part of the lightmap page: the middle of its first and its last luxel
-@@ -729,6 +773,8 @@ static const char nr_surface_fs[] =
+@@ -729,6 +777,8 @@ static const char nr_surface_fs[] =
  	"	return dd * vis * f * nl;\n"
  	"}\n"
  	"\n"
@@ -88,7 +92,7 @@ index dc8b7262..c9d0e99c 100644
  	"#ifndef NR_MODEL\n"
  	"uniform sampler2D uShadowAtlas;\n"
  	"vec4 shadowTile(float slot)\n"
-@@ -1092,6 +1138,28 @@ static const char nr_surface_fs[] =
+@@ -1092,6 +1142,28 @@ static const char nr_surface_fs[] =
  	"				dspec += brdf(Nb, V, l, f0, a, nv) * uDlCol[i].rgb * (att * att);\n"
  	"		}\n"
  	"	}\n"
@@ -117,7 +121,7 @@ index dc8b7262..c9d0e99c 100644
  	"\n"
  	"	vec3 env = vec3(0.0);\n"
  	"	vec3 irr = vec3(0.0);\n"
-@@ -1222,6 +1290,8 @@ static const char nr_surface_fs[] =
+@@ -1222,6 +1294,8 @@ static const char nr_surface_fs[] =
  	"	}\n"
  	"#endif\n"
  	"	vec3 nonalb = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env) * cfac;\n"
@@ -126,7 +130,7 @@ index dc8b7262..c9d0e99c 100644
  	"	vec3 albx = kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi) * cfac;\n"
  	"#ifndef NR_MODEL\n"
  	"	albx += shipx;\n"
-@@ -1771,6 +1841,11 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+@@ -1771,6 +1845,11 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
  	sp->uEnvB[0] = pglGetUniformLocationARB( p, "uEnvB1" );
  	sp->uEnvB[1] = pglGetUniformLocationARB( p, "uEnvB2" );
  	sp->uEnvB[2] = pglGetUniformLocationARB( p, "uEnvB3" );
@@ -138,7 +142,7 @@ index dc8b7262..c9d0e99c 100644
  	return true;
  }
  
-@@ -6571,7 +6646,9 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
+@@ -6571,7 +6650,9 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
  	if( R_BodiesSoon( ))
  		NR_BuildGround( 2 );
  
@@ -148,7 +152,7 @@ index dc8b7262..c9d0e99c 100644
  
  	// the four strongest dynamic lights near the view
  	{
-@@ -7098,7 +7175,7 @@ static int NR_ShadowFreeSlot( int cls )
+@@ -7098,7 +7179,7 @@ static int NR_ShadowFreeSlot( int cls )
  {
  	for( int i = 0; i < nrsh.numslots; i++ )
  	{
@@ -157,7 +161,7 @@ index dc8b7262..c9d0e99c 100644
  			return i;
  	}
  	return -1;
-@@ -7174,15 +7251,11 @@ static void NR_ShadowAllocate( void )
+@@ -7174,15 +7255,11 @@ static void NR_ShadowAllocate( void )
  	(void)confirmed;
  }
  
@@ -176,7 +180,7 @@ index dc8b7262..c9d0e99c 100644
  
  	if( nrvb.vbo && nrsh.idx )
  	{
-@@ -7196,7 +7269,7 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
+@@ -7196,7 +7273,7 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
  				continue;
  			if( surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[0] == '{' )
  				continue;
@@ -185,7 +189,7 @@ index dc8b7262..c9d0e99c 100644
  				continue;
  			if( n + ( ns->vcount - 2 ) * 3 > nrsh.maxidx )
  				break;
-@@ -7209,6 +7282,17 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
+@@ -7209,6 +7286,17 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
  			}
  		}
  	}
@@ -203,7 +207,7 @@ index dc8b7262..c9d0e99c 100644
  
  	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
  
-@@ -7252,6 +7336,541 @@ static int NR_ShlampPrio( const void *a, const void *b )
+@@ -7252,6 +7340,741 @@ static int NR_ShlampPrio( const void *a, const void *b )
  	return ( ia < ib ) ? 1 : ( ia > ib ) ? -1 : 0;
  }
  
@@ -237,6 +241,7 @@ index dc8b7262..c9d0e99c 100644
 +	vec3_t color;
 +	float dist;      // from the view
 +	int tile;        // its map's tile in the flashlights' slot, -1 none
++	float glare, glaresize; // H9_SpotGlare: how strong its lens glares at the view (0 none) and the glow's size in units
 +} nr_spot_t;
 +
 +static struct
@@ -254,6 +259,10 @@ index dc8b7262..c9d0e99c 100644
 +	GLhandleARB beam;
 +	GLint bTex, bAtlas, bDstInv, bInvVP, bEye, bBeam, bPos, bDir, bCol, bT;
 +	qboolean beamfailed;
++	vec3_t vright, vup; // the main view's, for the glare
++	GLhandleARB glareprog;
++	GLint gTex, gDstInv, gInvVP, gEye, gLens, gQuad, gCol;
++	qboolean glarefailed;
 +} nrsp;
 +
 +// the models' shadow triangles of the frame before, in runs of one entity each
@@ -281,7 +290,10 @@ index dc8b7262..c9d0e99c 100644
 +client.dll, once a frame before the view is drawn: begins the frame's list, 1 when the cones are drawn (client.dll then
 +leaves out its old dot of light and the engine's EF_DIMLIGHT light), 0 when not. Then one call a flashlight: key (one a
 +light), lens, direction, the cone's half angle in degrees (5 to 60), reach (64 to 2048), colour (0 to 4 a channel, 1 a
-+plain white) and the holding player's entity index; 1 when it was taken.
++plain white) and the holding player's entity index; 1 when it was taken. Another player's is not taken while
++h9_nr_flashlight_others is 0: client.dll then lights it the old way. H9_SpotGlare, after its H9_AddSpotLight: how
++strongly that lens glares at the view (0 to 4; client.dll works it out, h9_spotlight.h GlareOf) and the glow's size in
++units at the lens (1 to 64); 1 when it was kept.
 +================
 +*/
 +EXPORT int H9_SpotLightsBegin( void )
@@ -303,6 +315,8 @@ index dc8b7262..c9d0e99c 100644
 +	float len;
 +
 +	if( !nrsp.have || !origin || !dir || !colour )
++		return 0;
++	if( h9_nr_flashlight_others.value <= 0.0f && owner != gp_cl->playernum + 1 )
 +		return 0;
 +
 +	len = sqrtf( dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] );
@@ -333,7 +347,26 @@ index dc8b7262..c9d0e99c 100644
 +	s->range = bound( 64.0f, range, 2048.0f );
 +	for( int j = 0; j < 3; j++ )
 +		s->color[j] = ( colour[j] == colour[j] ) ? bound( 0.0f, colour[j], 4.0f ) : 0.0f;
++	s->glare = 0.0f;
++	s->glaresize = 0.0f;
 +	return 1;
++}
++
++EXPORT int H9_SpotGlare( int key, float strength, float size )
++{
++	if( !nrsp.have || !( strength == strength ) || !( size == size ))
++		return 0;
++
++	for( int i = 0; i < nrsp.numqueue; i++ )
++	{
++		if( nrsp.queue[i].key == key )
++		{
++			nrsp.queue[i].glare = bound( 0.0f, strength, 4.0f );
++			nrsp.queue[i].glaresize = bound( 1.0f, size, 64.0f );
++			return 1;
++		}
++	}
++	return 0;
 +}
 +
 +static int NR_SpotOrder( const void *a, const void *b )
@@ -734,10 +767,181 @@ index dc8b7262..c9d0e99c 100644
 +	pglUseProgramObjectARB( 0 );
 +}
 +
++/*
++================
++the glare
++
++a flashlight pointed at the view: a glow on its lens with a soft streak across it, one small quad a lens, added over
++the scene after the beams and before the bloom (which spreads it further). How strong client.dll says (H9_SpotGlare:
++how straight the lens points at the eye, and how near). Hidden behind what stands in front of the lens: five taps of
++the scene's depth round its middle, each world point against the lens's distance; the view model hides it too. Never
++your own lens in first person.
++================
++*/
++static const char nr_glare_fs[] =
++	"#version 110\n"
++	"uniform sampler2D uTex;\n"        // the scene's depth
++	"uniform vec2 uDstInv;\n"
++	"uniform mat4 uInvVP;\n"
++	"uniform vec3 uEye;\n"
++	"uniform vec4 uLens;\n"            // xy its middle on the screen (-1 to 1), z its distance from the eye
++	"uniform vec4 uQuad;\n"            // xy the glow's half size on the screen, z the streak's length in glows, w its strength
++	"uniform vec4 uCol;\n"             // the light's colour times the glare
++	"float seen(vec2 ndc)\n"
++	"{\n"
++	"	vec2 uv = ndc * 0.5 + 0.5;\n"
++	"	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 1.0;\n"
++	"	float d = texture2D(uTex, uv).r;\n"
++	"	if (d < 0.3) return 0.0;\n"   // the view model's own slice of the depth range
++	"	vec4 wp = uInvVP * vec4(ndc, min(d, 0.99999) * 2.0 - 1.0, 1.0);\n"
++	"	return step(uLens.z - 6.0, length(wp.xyz / wp.w - uEye));\n"
++	"}\n"
++	"void main()\n"
++	"{\n"
++	"	vec2 px = 2.0 * uDstInv;\n"
++	"	float vis = 0.2 * (seen(uLens.xy) + seen(uLens.xy + vec2(px.x, 0.0) * 1.5) + seen(uLens.xy - vec2(px.x, 0.0) * 1.5)\n"
++	"		+ seen(uLens.xy + vec2(0.0, px.y) * 1.5) + seen(uLens.xy - vec2(0.0, px.y) * 1.5));\n"
++	"	if (vis <= 0.0)\n"
++	"	{\n"
++	"		gl_FragColor = vec4(0.0);\n"
++	"		return;\n"
++	"	}\n"
++	"	vec2 q = ((gl_FragCoord.xy * uDstInv) * 2.0 - 1.0 - uLens.xy) / uQuad.xy;\n"
++	"	float r2 = dot(q, q);\n"
++	"	float glow = exp(-r2 * 3.0) + 0.25 * exp(-r2 * 0.6);\n"
++	"	float a = abs(q.x) / uQuad.z;\n"
++	"	float streak = uQuad.w * exp(-q.y * q.y * 40.0) * max(1.0 - a, 0.0) * max(1.0 - a, 0.0);\n"
++	"	gl_FragColor = vec4(uCol.rgb * ((glow + streak) * vis), 0.0);\n"
++	"}\n";
++
++static qboolean NR_SpotGlareWanted( void )
++{
++	if( h9_nr_flashlight_glare.value <= 0.0f || h9_nr_flashlights.value <= 0.0f || nrsp.glarefailed || nr.capturing )
++		return false;
++	for( int i = 0; i < nrsp.num; i++ )
++	{
++		if( nrsp.spot[i].glare > 0.0f )
++			return true;
++	}
++	return false;
++}
++
++static qboolean NR_SpotGlareBuild( void )
++{
++	const qboolean failed = nr.failed;
++	GLhandleARB p;
++
++	if( nrsp.glarefailed )
++		return false;
++
++	p = NR_Link( "flashlight glare", nr_post_vs, nr_glare_fs );
++	if( !p )
++	{
++		nr.failed = failed; // the rest of the new renderer goes on without the glare
++		nrsp.glarefailed = true;
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_flashlight_glare: the glare program did not build, no glare\n" );
++		return false;
++	}
++
++	nrsp.glareprog = p;
++	nrsp.gTex = pglGetUniformLocationARB( p, "uTex" );
++	nrsp.gDstInv = pglGetUniformLocationARB( p, "uDstInv" );
++	nrsp.gInvVP = pglGetUniformLocationARB( p, "uInvVP" );
++	nrsp.gEye = pglGetUniformLocationARB( p, "uEye" );
++	nrsp.gLens = pglGetUniformLocationARB( p, "uLens" );
++	nrsp.gQuad = pglGetUniformLocationARB( p, "uQuad" );
++	nrsp.gCol = pglGetUniformLocationARB( p, "uCol" );
++	return true;
++}
++
++// a world point to the screen (-1 to 1); false behind the eye
++static qboolean NR_SpotToScreen( const vec3_t p, float *x, float *y )
++{
++	float c[4];
++
++	for( int i = 0; i < 4; i++ )
++		c[i] = nr.curvp[i][0] * p[0] + nr.curvp[i][1] * p[1] + nr.curvp[i][2] * p[2] + nr.curvp[i][3];
++	if( c[3] < 1.0f )
++		return false;
++	*x = c[0] / c[3];
++	*y = c[1] / c[3];
++	return true;
++}
++
++static void NR_SpotDrawGlare( const gl_rendertarget_t *scene )
++{
++	const qboolean firstperson = !ENGINE_GET_PARM( PARM_THIRDPERSON );
++	const int local = gp_cl->playernum + 1;
++	const float gain = bound( 0.0f, h9_nr_flashlight_glare.value, 2.0f ) * 1.5f;
++	matrix4x4 inv;
++	qboolean begun = false;
++
++	if( !nrsp.glareprog && !NR_SpotGlareBuild( ))
++		return;
++	if( !Matrix4x4_Invert_Full( inv, nr.curvp ))
++		return;
++
++	for( int i = 0; i < nrsp.num; i++ )
++	{
++		const nr_spot_t *s = &nrsp.spot[i];
++		vec3_t side, up;
++		float cx, cy, sx, sy, ux, uy, hx, hy, len;
++
++		if( s->glare <= 0.0f || ( firstperson && s->owner == local ))
++			continue;
++		VectorMA( s->origin, s->glaresize, nrsp.vright, side );
++		VectorMA( s->origin, s->glaresize, nrsp.vup, up );
++		if( !NR_SpotToScreen( s->origin, &cx, &cy ) || !NR_SpotToScreen( side, &sx, &sy ) || !NR_SpotToScreen( up, &ux, &uy ))
++			continue;
++		if( fabsf( cx ) > 1.2f || fabsf( cy ) > 1.2f )
++			continue;
++		hx = sqrtf(( sx - cx ) * ( sx - cx ) + ( sy - cy ) * ( sy - cy ));
++		hy = sqrtf(( ux - cx ) * ( ux - cx ) + ( uy - cy ) * ( uy - cy ));
++		if( !( hx > 1.0e-4f && hy > 1.0e-4f ))
++			continue;
++		len = 4.0f; // the streak, in glows either side
++
++		if( !begun )
++		{
++			pglBindFramebuffer( GL_FRAMEBUFFER, scene->fbo );
++			pglViewport( 0, 0, scene->width, scene->height );
++			GL_SelectTexture( XASH_TEXTURE0 );
++			pglBindTexture( GL_TEXTURE_2D, nr.depthtex );
++			glState.currentTextures[XASH_TEXTURE0] = -1;
++			pglUseProgramObjectARB( nrsp.glareprog );
++			pglUniform1iARB( nrsp.gTex, 0 );
++			pglUniform2fARB( nrsp.gDstInv, 1.0f / scene->width, 1.0f / scene->height );
++			pglUniformMatrix4fvARB( nrsp.gInvVP, 1, GL_TRUE, (const GLfloat *)inv );
++			pglUniform3fARB( nrsp.gEye, nrsp.eye[0], nrsp.eye[1], nrsp.eye[2] );
++			pglEnable( GL_BLEND );
++			pglBlendFunc( GL_ONE, GL_ONE );
++			begun = true;
++		}
++		pglUniform4fARB( nrsp.gLens, cx, cy, VectorDistance( s->origin, nrsp.eye ), 0.0f );
++		pglUniform4fARB( nrsp.gQuad, hx, hy, len, 0.35f );
++		pglUniform4fARB( nrsp.gCol, s->color[0] * s->glare * gain, s->color[1] * s->glare * gain, s->color[2] * s->glare * gain, 0.0f );
++		pglBegin( GL_QUADS );
++			pglVertex2f( cx - hx * len, cy - hy * 2.0f );
++			pglVertex2f( cx + hx * len, cy - hy * 2.0f );
++			pglVertex2f( cx + hx * len, cy + hy * 2.0f );
++			pglVertex2f( cx - hx * len, cy + hy * 2.0f );
++		pglEnd();
++	}
++
++	if( begun )
++	{
++		pglDisable( GL_BLEND );
++		pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++		pglUseProgramObjectARB( 0 );
++	}
++}
++
 +static void NR_SpotFree( void )
 +{
 +	if( nrsp.beam )
 +		pglDeleteObjectARB( nrsp.beam );
++	if( nrsp.glareprog )
++		pglDeleteObjectARB( nrsp.glareprog );
 +	memset( &nrsp, 0, sizeof( nrsp ));
 +	nrsh_numruns = 0;
 +}
@@ -745,7 +949,7 @@ index dc8b7262..c9d0e99c 100644
  static void NR_RenderShadows( const ref_viewpass_t *rvp )
  {
  	static nr_shlamp_t todo[NR_SHADOW_MAXLAMPS];
-@@ -7271,7 +7890,9 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+@@ -7271,7 +8094,9 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
  	if( h9_nr_shadows.value <= 0.0f || !NR_Ready() || nr.capturing || tr.draw_stack_pos != 0 || !NR_ShadowInit( ))
  	{
  		nrsh.nummtris = 0;
@@ -755,7 +959,7 @@ index dc8b7262..c9d0e99c 100644
  		return;
  	}
  
-@@ -7286,6 +7907,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+@@ -7286,6 +8111,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
  
  	NR_ShadowPickLamps( rvp );
  	NR_ShadowAllocate();
@@ -763,7 +967,7 @@ index dc8b7262..c9d0e99c 100644
  
  	// what to draw: lamps without a map first, then lamps with a model in reach, the longest waiting of equal worth
  	for( int k = 0; k < nrshl_num; k++ )
-@@ -7304,7 +7926,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+@@ -7304,7 +8130,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
  	}
  
  	budget = bound( 1, (int)h9_nr_shadow_budget.value, 256 );
@@ -772,7 +976,7 @@ index dc8b7262..c9d0e99c 100644
  	{
  		qsort( todo, numtodo, sizeof( todo[0] ), NR_ShlampPrio );
  		numtodo = Q_min( numtodo, budget );
-@@ -7337,6 +7959,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+@@ -7337,6 +8163,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
  
  		for( int k = 0; k < numtodo; k++ )
  			NR_ShadowDrawLamp( todo[k].light, todo[k].needmodels && nrsh.nummtris > 0 );
@@ -780,7 +984,7 @@ index dc8b7262..c9d0e99c 100644
  
  		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
  		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
-@@ -7354,6 +7977,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+@@ -7354,6 +8181,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
  
  	NR_ShGridBuild();
  	nrsh.nummtris = 0;
@@ -788,7 +992,7 @@ index dc8b7262..c9d0e99c 100644
  }
  
  // the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
-@@ -7645,6 +8269,7 @@ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts )
+@@ -7645,6 +8473,7 @@ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts )
  			VectorCopy( verts[fan ? first[0] : ptricmds[-8]], o );
  			VectorCopy( verts[ptricmds[-4]], o + 3 );
  			VectorCopy( verts[ptricmds[0]], o + 6 );
@@ -796,7 +1000,7 @@ index dc8b7262..c9d0e99c 100644
  			nrsh.nummtris++;
  		}
  	}
-@@ -7715,6 +8340,7 @@ static void NR_BeginPass( qboolean glass, qboolean alphatest, qboolean haslightm
+@@ -7715,6 +8544,7 @@ static void NR_BeginPass( qboolean glass, qboolean alphatest, qboolean haslightm
  	pglUniform4fARB( nr.cur->uRefBase, bound( 0.0f, h9_nr_reflect_base.value, 3.0f ), bound( 0.0f, h9_nr_gi.value, 3.0f ) * 0.18f, 0.0f, 0.0f );
  	pglUniform1iARB( nr.cur->uPrevDepth, 4 );
  	pglUniform1iARB( nr.cur->uPrevColor, 5 );
@@ -804,49 +1008,54 @@ index dc8b7262..c9d0e99c 100644
  
  	pglUniform1iARB( nr.cur->uShadowAtlas, NR_SHADOW_UNIT );
  	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHADOW_UNIT );
-@@ -8581,6 +9207,7 @@ void R_NewRenderDrawWorld( void )
+@@ -8581,6 +9411,9 @@ void R_NewRenderDrawWorld( void )
  	nr.cur = &nr.surf;
  	VectorClear( nr_faceoffset );
  	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
 +	VectorCopy( RI.rvp.vieworigin, nrsp.eye );
++	VectorCopy( RI.vright, nrsp.vright );
++	VectorCopy( RI.vup, nrsp.vup );
  
  	// nothing of the map in view but sky (a ship in space): no pass, and no state of one left behind
  	if( !nr.numframesurfs )
-@@ -9109,11 +9736,13 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
+@@ -9109,11 +9942,14 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
  {
  	float accent[3] = { 164.0f, 123.0f, 22.0f };
  	float bloom, ao;
 -	qboolean post;
-+	qboolean post, beam;
++	qboolean post, beam, glare;
  
  	if( !NR_On() || !nr.programs || !scene->texnum || !screen->fbo || !NR_CompositeTargets( scene->width, scene->height ))
  		return false;
  
 +	beam = NR_SpotBeamWanted() && nr.depthfbo && nr.haveproj && depth->fbo;
++	glare = NR_SpotGlareWanted() && nr.depthfbo && nr.haveproj && depth->fbo;
 +
  	bloom = bound( 0.0f, h9_nr_bloom.value, 3.0f ) * ( h9_nr_post_look.value > 0.0f && h9_nr_post.value > 0.0f ? 0.4f : 0.3f );
  	ao = bound( 0.0f, h9_nr_ao.value, 2.0f ) * 0.7f;
  	if( !nr.depthfbo || !nr.haveproj || !depth->fbo )
-@@ -9126,7 +9755,7 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
+@@ -9126,7 +9962,7 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
  	pglDisable( GL_BLEND );
  	pglDisable( GL_ALPHA_TEST );
  
 -	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f ) && nr.depthfbo && depth->fbo )
-+	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f || beam ) && nr.depthfbo && depth->fbo )
++	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f || beam || glare ) && nr.depthfbo && depth->fbo )
  	{
  		pglBindFramebuffer( GL_READ_FRAMEBUFFER, depth->fbo );
  		pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, nr.depthfbo );
-@@ -9154,6 +9783,9 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
+@@ -9154,6 +9990,11 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
  		NR_Blur( &nr.ao[0], &nr.ao[1], 1.0f * scene->height / 720.0f );
  	}
  
 +	if( beam )
 +		NR_SpotDrawBeams( scene );
++	if( glare )
++		NR_SpotDrawGlare( scene );
 +
  	if( bloom > 0.0f )
  	{
  		NR_FxPass( &nr.fx_bright, scene->texnum, scene->width, scene->height, &nr.bloom[0] );
-@@ -9562,6 +10194,7 @@ void R_NewRenderInit( void )
+@@ -9562,6 +10403,7 @@ void R_NewRenderInit( void )
  
  void R_NewRenderShutdown( void )
  {
@@ -854,7 +1063,7 @@ index dc8b7262..c9d0e99c 100644
  	NR_FreeAll();
  	NR_TexCacheFree();
  	memset( &nr, 0, sizeof( nr ));
-@@ -9617,4 +10250,12 @@ qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, ve
+@@ -9617,4 +10459,13 @@ qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, ve
  	return false;
  }
  
@@ -865,5 +1074,6 @@ index dc8b7262..c9d0e99c 100644
 +	(void)key; (void)origin; (void)dir; (void)cone; (void)range; (void)colour; (void)owner;
 +	return 0;
 +}
++EXPORT int H9_SpotGlare( int key, float strength, float size ) { (void)key; (void)strength; (void)size; return 0; }
 +
  #endif // !XASH_GLES

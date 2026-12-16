@@ -108,6 +108,24 @@ int main()
 		Check(Near(out[1].origin, 0.0f, kHandAhead, 64.0f), "the hand light from the eye");
 	}
 
+	// the glare of a lens at the origin pointing along +x
+	{
+		using namespace h9spot;
+		const float o[3] = {0.0f, 0.0f, 0.0f}, x[3] = {1.0f, 0.0f, 0.0f};
+		const float ahead[3] = {200.0f, 0.0f, 0.0f}, near[3] = {20.0f, 0.0f, 0.0f}, far[3] = {2000.0f, 0.0f, 0.0f};
+		const float behind[3] = {-200.0f, 0.0f, 0.0f}, side[3] = {0.0f, 200.0f, 0.0f}, at[3] = {0.5f, 0.0f, 0.0f};
+		const float edge[3] = {200.0f * cosf(0.6f), 200.0f * sinf(0.6f), 0.0f}; // 34 degrees off the beam
+		const Glare a = GlareOf(o, x, ahead), n = GlareOf(o, x, near), f = GlareOf(o, x, far);
+		Check(a.strength > 0.9f && a.strength < 1.0f, "looking into the lens from 200 units: a glare of 0.35 + 120 / 200");
+		Check(n.strength == 4.0f, "from very near: the glare at its most, 4");
+		Check(f.strength > 0.35f && f.strength < a.strength, "from far: weaker, never under 0.35 looking straight in");
+		Check(GlareOf(o, x, behind).strength == 0.0f && GlareOf(o, x, side).strength == 0.0f, "behind or beside the lens: none");
+		Check(GlareOf(o, x, at).strength == 0.0f, "the eye at the lens itself: none");
+		const Glare e = GlareOf(o, x, edge);
+		Check(e.strength > 0.0f && e.strength < a.strength, "past 25 degrees off the beam it fades, gone by 50");
+		Check(fabsf(a.size - 6.0f) < 1.0e-3f && f.size > a.size, "the glow grows slowly with distance: 2 + 0.02 a unit");
+	}
+
 	printf("spotlight_test: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

@@ -5718,6 +5718,29 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  translucent or cloaked one, nor on a player's
                                  corpse. Live; saved. The renderer's
                                  (engine-h9-weather.patch)
+ h9_nr_flashlights 0 to 3        with h9_newrenderer 1: a flashlight (a gun's,
+                                 the held flashlight, a hand light) lights a
+                                 cone from its lens with soft edges (1); 0 the
+                                 old dot of light where it points; up to 3
+                                 brighter. Live; saved. The renderer's
+                                 (engine-h9-flashlight.patch)
+ h9_nr_flashlight_shadows 0-6    how many flashlights, the nearest first, cast
+                                 shadows (4); 0 none. Needs h9_nr_shadows.
+                                 Live; saved. The renderer's
+ h9_nr_flashlight_beam 0 to 3    the beam seen in the air, with the shadows in
+                                 it (1); 0 off, up to 3 thicker. Live; saved.
+                                 The renderer's
+ h9_nr_flashlight_glare 0 to 2   a flashlight pointed at you glares: a glow on
+                                 its lens with a soft streak, hidden behind
+                                 walls, strongest looking straight into it from
+                                 near (1); 0 off, up to 2 stronger. Never your
+                                 own. With h9_newrenderer 0 (or theirs not
+                                 drawn as cones) a smaller glow on the lens.
+                                 Live; saved. The renderer's
+ h9_nr_flashlight_others 0|1     other players' flashlights are cones too (1);
+                                 0: only your own is a cone, theirs the old dot
+                                 of light (lighter on a weak PC). Live; saved.
+                                 The renderer's
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).

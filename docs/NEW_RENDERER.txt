@@ -36,9 +36,15 @@ A gun's flashlight (the attachment, or the flashlight you hold) and a hand light
 cones of light from the lens with soft edges. The light falls off with distance and reaches about 1024 units, 768 for a
 hand light. The nearest four cast shadows: a player in your beam throws one onto the wall behind him. Your own gun and
 body never shadow your own beam. In the air the beam shows as a shaft of light with those shadows in it; your own is
-fainter, so it does not fill your screen. Every player's flashlight is drawn this way, up to the 8 nearest.
+fainter, so it does not fill your screen. Every player's flashlight is drawn this way, up to the 8 nearest;
+h9_nr_flashlight_others 0 keeps the cones to your own (the others' are the old dot of light), which costs less.
 
-With h9_newrenderer 0 a flashlight is what it always was: a dot of light where it points.
+A flashlight pointed at you glares (h9_nr_flashlight_glare): a glow on its lens with a soft streak across it, strongest
+when you look straight into it from near, fading out from 25 to 50 degrees off its beam, and hidden when a wall or a
+body stands between. The bloom spreads it further. Your own lens never glares at you.
+
+With h9_newrenderer 0 a flashlight is what it always was: a dot of light where it points, and another player's lens
+pointed at you has a smaller glow (flash.spr) with the same rule, hidden behind walls.
 
 
 Every setting
@@ -73,6 +79,10 @@ Light and shadow
                                          needs h9_nr_shadows)
   h9_nr_flashlight_beam      1           the beam seen in the air, with the shadows in it (0 off, 1 normal, up to 3
                                          thicker)
+  h9_nr_flashlight_glare     1           the glare of a flashlight pointed at you: a glow on its lens with a soft
+                                         streak, hidden behind walls (0 off, 1 normal, up to 2 stronger)
+  h9_nr_flashlight_others    1           other players' flashlights are cones too (0: only your own is a cone, theirs
+                                         the old dot of light)
   h9_nr_ao                   1           screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to
                                          2)
   h9_nr_ao_radius            24          how far ambient occlusion reaches, in map units (4 to 96)
