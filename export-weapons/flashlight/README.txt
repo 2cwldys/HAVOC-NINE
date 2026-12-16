@@ -29,7 +29,9 @@ THE v_ MODEL (first person)
   One arm: the right forearm and hand of TS's own first-person arms (v_glock18.mdl's Bone23 and Bone24 with their fingers, and
   their arms256.bmp skin, which the team hands copies recolour). The left arm, the pistol, its silencer and its light are taken
   out, and none of the pistol's animations stay. The torch is on the hand, through the fist where the pistol's grip was; the index
-  finger is curled round it. The hold: the fist low on the right of the view, where v_glock18's hand holds the pistol, the torch
+  finger is curled round it. The torch's axis goes through the middle of the hole the curled fingers leave (models.mjs SEAT: 1.1
+  units toward the thumb from the middle of the pistol's grip, which is wider than the torch), so the fingers wrap round the knurling
+  rather than lying beside it; only the torch moved, not the hand. The hold: the fist low on the right of the view, where v_glock18's hand holds the pistol, the torch
   pointing into the scene (a little in toward the middle and up), so its lens is seen ahead of the fist. The arm is the pistol
   arm at its own length: the forearm comes to the wrist the way the Glock's does (models.mjs ELBOW), nothing is lengthened, and
   its open end stays off the screen. Every animation is our own, keyed on the forearm's place and turn, the hand's turn and the
@@ -86,3 +88,8 @@ CHECKS (2026-12-16)
   Again after the new pictures (2026-12-16, later): the mesh, bones, attachments and animations are the same (every corner of
   torch.json in the same place, smak info the same but for the textures); the checks above give the same results; v_flashlight.mdl
   is 769244 bytes, FNV-1a 64 C783F53BFEB05346 (reTS/cl_dll/h9_ownweapons.cpp).
+  Again after the torch was seated in the middle of the fist (2026-12-16, later; v_ only, p_ and w_ the same bytes): the hole's
+  middle (the largest circle free of the hand across the fist) is within 0.1 unit of the torch's axis, it was 1.1 off; the hand,
+  the arm, the animations and the aim are the same, the lens attachments moved with the torch. check_arm the same (21942 checks,
+  PASS, the same figures); smak check PASS with the same two WARNs; the eight team hands copies built, 0 failed. v_flashlight.mdl
+  is 769244 bytes, FNV-1a 64 F81BFC8198B4C6C2.

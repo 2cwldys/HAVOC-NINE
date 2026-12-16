@@ -92,6 +92,12 @@ const W0 = A.worldOf(rig, idle0);
 // finger); the palm faces the grip from the right, so +y (left) is the way the palm looks.
 const GRIP = { at: [9.4, -5.6, -5.8], through: unit([-0.2, 0.05, -0.98]), palm: [0, 1, 0] };
 const gripFrame = frameOf(GRIP.at, GRIP.through, GRIP.palm);
+// The torch's own seat in the fist: the pistol's grip is wider than the torch, so the middle of the hole the curled fingers leave
+// is not where the pistol's grip middle was; the torch is moved across its axis (along the grip frame's Y and Z) into that middle,
+// so the fingers wrap round the knurling (seen in the hold: toward the thumb's side, a little left on the screen). The hand and the
+// arm's poses are still placed by GRIP.at, so only the torch moves.
+const SEAT = [-1.1, 0]; // measured: the hole's middle was 1.1 units off the axis, toward the thumb (the largest circle free of the hand)
+const torchFrame = frameOf(gripFrame.place([0, SEAT[0], SEAT[1]]), GRIP.through, GRIP.palm);
 
 // the bone and every bone under it
 const under = (top) =>
@@ -107,7 +113,7 @@ vInfo.bodyparts[0].models[0].meshes.forEach((mesh, k) => {
 for (let bp = 1; bp < vInfo.bodyparts.length; bp++)
   for (let m = 1; m < vInfo.bodyparts[bp].models.length; m++) v = clearModel(v, { bodypart: bp, model: m });
 v = pruneVerts(v);
-v = putTorch(v, piecesOf(torch.first, "Bone24", (p) => inBone(W0[HAND], gripFrame.place(p))), vTex, "torch");
+v = putTorch(v, piecesOf(torch.first, "Bone24", (p) => inBone(W0[HAND], torchFrame.place(p))), vTex, "torch");
 
 /**
  * A pose of the arm: the fist's middle `at`, the torch's lens pointing `aim`, the palm facing `palm` (all in the model: x forward,
@@ -205,7 +211,7 @@ SEQS.forEach((s, i) => {
 });
 // the lens: attachment 0, and 1 six units ahead of it, on the hand
 {
-  const lens = gripFrame.place(torch.lens);
+  const lens = torchFrame.place(torch.lens);
   const ahead = add(lens, mul(GRIP.through, 6));
   const list = attachments(v);
   list[0] = { ...list[0], bone: HAND, pos: inBone(W0[HAND], lens) };
