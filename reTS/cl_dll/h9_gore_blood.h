@@ -724,6 +724,18 @@ public:
 				p.dilute = Clamp01(p.dilute + seconds / 25.0f);
 			if (p.open && GroundOf(w) == GROUND_SNOW)
 				p.cover = Clamp01(p.cover + seconds * weather.snowing / 90.0f);
+			// rain falling on it rings it, a few drops a second, more in a downpour
+			const float rain = p.open && GroundOf(w) != GROUND_SNOW ? Clamp01(weather.rain) : 0.0f;
+			if (rain > 0.05f)
+			{
+				Dice dice((unsigned int)(now * 1000.0f) + (unsigned int)p.key * 7919u);
+				const float size = PoolSize(p, now);
+				if (dice.Range(0, 1) < seconds * rain * (4.0f + size * 0.3f))
+				{
+					const float a = dice.Range(0, 6.2831853f), r = size * sqrtf(dice.Range(0, 1)) * 0.85f;
+					host->Ripple(Add(p.at, Add(Mul(p.u, cosf(a) * r), Mul(Cross(p.n, p.u), sinf(a) * r))), 1.5f, 0.5f + 0.5f * rain);
+				}
+			}
 		}
 		// a burst head's small pools go into the body's pool where they meet it
 		for (Pool& s : m_pools)
@@ -1141,9 +1153,12 @@ private:
 	{
 		const float r = PoolSize(p, now) * (1.0f + 0.45f * p.dilute);
 		Dice dice((unsigned int)p.key * 131u + 7u);
+		// lobes where it ran further, and a little unevenness on them
+		const float p2 = dice.Range(0, 6.2831853f), p3 = dice.Range(0, 6.2831853f), k2 = dice.Range(0.06f, 0.15f), k3 = dice.Range(0.04f, 0.09f);
 		for (int i = 0; i < LID_POINTS; i++)
 		{
-			const float k = r * dice.Range(0.86f, 1.08f);
+			const float a = 6.2831853f * i / LID_POINTS;
+			const float k = r * (1.0f + k2 * sinf(2 * a + p2) + k3 * sinf(3 * a + p3)) * dice.Range(0.93f, 1.04f);
 			out[i] = k < p.reach[i] ? k : p.reach[i];
 		}
 	}

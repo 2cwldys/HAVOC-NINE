@@ -1255,6 +1255,25 @@ void TestFeet()
 	s_show.GiveSteps(me->index, Arg(1, FEET_STEPS), Arg(2, BLOOD_RED) % BLOOD_N);
 }
 
+// cl_h9_gore_testself [blood 0-4] [hits 1-6]: blood on your own body where hits would leave it (seen in thirdperson: give it while the
+// camera is there) and on your hands
+void TestSelf()
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (Mode() == 0 || me == nullptr)
+		return;
+	const int blood = Arg(1, BLOOD_RED) % BLOOD_N, hits = Arg(2, 3);
+	s_gotGore = true;
+	s_show.now = s_time = gEngfuncs.GetClientTime();
+	const V3 o = From(me->origin);
+	const float yaw = me->angles[1] * (3.14159265f / 180.0f);
+	const V3 f = Vec(cosf(yaw), sinf(yaw), 0), r = Vec(sinf(yaw), -cosf(yaw), 0);
+	static const float spots[6][3] = {{8, 0, 14}, {6, 9, 6}, {6, -4, -16}, {7, -9, 10}, {-7, 0, 18}, {5, 4, -28}}; // ahead, right, up from the origin
+	for (int i = 0; i < hits && i < 6; i++)
+		StainAt(me->index, Add(o, Add(Mul(f, spots[i][0]), Add(Mul(r, spots[i][1]), Vec(0, 0, spots[i][2])))), blood, 0.8f, 8.0f);
+	s_hands.Bleed(0, Vec(0, 0, 0), blood, 0.8f, 9.0f, s_time);
+}
+
 // ---- from the rest of the client ---------------------------------------------------------------------------------------------------------
 
 void H9Gore_Init()
@@ -1271,6 +1290,7 @@ void H9Gore_Init()
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testpool", TestPool);
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testhit", TestHit);
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testfeet", TestFeet);
+	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testself", TestSelf);
 	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9Gore", MsgFunc_H9Gore);
 	s_show.host = &s_host;

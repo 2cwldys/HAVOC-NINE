@@ -236,6 +236,24 @@ inline void Run()
 		float dilute = 0, gloss = 0;
 		b.EachLiquid([&](const BloodShow::Liquid& q) { dilute = q.dilute, gloss = q.gloss; });
 		CHECK(dilute > 0.2f && gloss == 1.0f);
+		// the rain rings a pool under the sky, and not one under a roof
+		for (int k = 0; k < 2; k++)
+		{
+			Floor here;
+			BloodShow r;
+			r.host = &here;
+			r.Clear();
+			r.liquid = true;
+			r.weather.rain = 1;
+			r.now = 10;
+			r.PoolUnder(12, Vec(-300, k == 0 ? 600.0f : 0.0f, 20), BLOOD_RED, 30, false);
+			for (int i = 0; i < 60 * 5; i++)
+			{
+				r.now += 1.0f / 60;
+				r.Step(1.0f / 60);
+			}
+			CHECK(k == 0 ? here.ripples > 5 : here.ripples == 0);
+		}
 	}
 	// ---- water: a cloud, not a pool
 	{
