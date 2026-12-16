@@ -50,3 +50,10 @@
 	#     git -c url."https://github.com/".insteadOf=git@github.com: submodule update --init --recursive --checkout nodemod-goldsrc
 	update = none
 	fetchRecurseSubmodules = false
+[submodule "ApolloRP"]
+	path = ApolloRP
+	url = https://github.com/DouglasSherk/Apollo-RP
+	branch = master
+	ignore = dirty
+	# Upstream Apollo RP, pristine and pinned at 067c9d04 (the commit H9ApolloRP/ORIGIN.txt names). Never edited:
+	# Legacy Roleplay builds a copy with H9ApolloRP/legacy/*.patch applied (tools/build-legacy-arp.mjs).

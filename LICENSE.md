@@ -191,9 +191,10 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 - **Other GPL tools stay separate programs with their own terms**: **HLFC** (`HLFC/`, GPLv2) and the **SDHLT map
   compilers** (`export-map/compilers-xash/`, `export-map/sdhlt-goldsrc-net/`, GPL with the Valve SDK and id Software
   terms their `LICENSE.md` names). They are run, never linked into the plugin code.
-- **Apollo RP** (`H9ApolloRP/`) is by the Apollo RP Team. Its repository had no license file when copied, and it ships
-  here with its authors' agreement ([H9ApolloRP/ORIGIN.txt](H9ApolloRP/ORIGIN.txt)). Only what H9 added to it is H9's
-  own work, under the GPLv3.
+- **Apollo RP** (`H9ApolloRP/`, and upstream itself unchanged as the git submodule `ApolloRP/`, pinned at the commit ORIGIN.txt
+  names, from which Legacy Roleplay is built) is by the Apollo RP Team. Its repository had no license file when copied, and it ships
+  here with its authors' agreement ([H9ApolloRP/ORIGIN.txt](H9ApolloRP/ORIGIN.txt)). Only what H9 added to it (`H9ApolloRP/`'s
+  changes and the patches of `H9ApolloRP/legacy/`) is H9's own work, under the GPLv3.
 - **Master Sword Classic** (the game, its scripts, models and sounds) is MSRevive's: its source as BerntA published it and
   its assets are GPLv3, its scripts have no license yet, and Master Sword Rebirth's client is under the Half-Life SDK
   license. What the adventure mode takes from each is in the section above and in [msscript/CREDITS.md](msscript/CREDITS.md).

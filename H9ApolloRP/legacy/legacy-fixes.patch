@@ -1,0 +1,1929 @@
+legacy-fixes.patch -- Legacy Roleplay: the bug fixes of HAVOC 9's H9*.patch files, and what stock Apollo RP needs to compile
+and load on H9's AMX Mod X and engine, as one diff against upstream 067c9d04 (the submodule ApolloRP). No feature, no
+H9 content, no new command or cvar. FIXES.txt beside it says what each change is, where it came from and why it is a fix.
+Applied first, by tools/build-legacy-arp.mjs.
+
+diff --git a/base/addons/amxmodx/scripting/ARP_Commands.sma b/base/addons/amxmodx/scripting/ARP_Commands.sma
+index 1317234..162fb95 100644
+--- a/base/addons/amxmodx/scripting/ARP_Commands.sma
++++ b/base/addons/amxmodx/scripting/ARP_Commands.sma
+@@ -6,10 +6,10 @@
+ new g_EmployMenu[] = "ARP_EmployMenu"
+ new g_FineMenu[] = "ARP_FineMenu"
+ 
+-new g_Finer[33]
+-new g_Employer[33]
+-new g_JobID[33]
+-new g_Amount[33]
++new g_Finer[MAX_PLAYERS + 1]
++new g_Employer[MAX_PLAYERS + 1]
++new g_JobID[MAX_PLAYERS + 1]
++new g_Amount[MAX_PLAYERS + 1]
+ 
+ public plugin_init()
+ {	
+@@ -57,6 +57,16 @@ public ARP_Init()
+ public ARP_Error(const Reason[])
+ 	pause("d")
+ 
++// H9: whether job JobId is named Name exactly. ARP_FindJobId lists the shortest names first, so the job called Name leads its own
++// search: "Cadet" is the job Cadet, although the name of M-Cadet holds it too
++H9_JobNamed(JobId,const Name[])
++{
++	new JobName[33]
++	ARP_GetJobName(JobId,JobName,32)
++	
++	return equali(JobName,Name)
++}
++
+ public CmdFire(id,level,cid)
+ {
+ 	if(read_argc() != 2)
+@@ -213,7 +223,7 @@ public CmdDeleteJob(id,level,cid)
+ 	new JobName[33],JobId = Results[0]
+ 	ARP_GetJobName(JobId,JobName,32)
+ 	
+-	new Players[32],Playersnum,Player
++	new Players[MAX_PLAYERS],Playersnum,Player
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -1288,7 +1298,7 @@ public CmdSetJob(id,level,cid)
+ 	if(!JobID)
+ 	{
+ 		new Num = ARP_FindJobId(Arg,Results,2)
+-		if(Num > 1)
++		if(Num > 1 && !H9_JobNamed(Results[0],Arg))
+ 		{
+ 			client_print(id,print_console,"Found more than one result for your input (%s).",Arg)
+ 			return PLUGIN_HANDLED
+@@ -1340,7 +1350,7 @@ public CmdEmploy(id,level,cid)
+ 	
+ 	new Results[2],Result
+ 	
+-	if((Result = ARP_FindJobId(Arg,Results,2)) > 1)
++	if((Result = ARP_FindJobId(Arg,Results,2)) > 1 && !H9_JobNamed(Results[0],Arg))
+ 	{
+ 		client_print(id,print_console,"There is more than one job matching your input.")
+ 		return PLUGIN_HANDLED
+diff --git a/base/addons/amxmodx/scripting/ARP_Config.sma b/base/addons/amxmodx/scripting/ARP_Config.sma
+index 80d00cc..bc9f860 100644
+--- a/base/addons/amxmodx/scripting/ARP_Config.sma
++++ b/base/addons/amxmodx/scripting/ARP_Config.sma
+@@ -39,8 +39,8 @@ new const g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_K
+ 
+ //new bool:g_FirstSet
+ 
+-new g_ModMode[33]
+-new g_Checker[33]
++new g_ModMode[MAX_PLAYERS + 1]
++new g_Checker[MAX_PLAYERS + 1]
+ 
+ new g_Offline
+ 
+@@ -78,7 +78,7 @@ new g_DataTable[64] = "arp_data"
+ 
+ new p_BackupDatabase
+ 
+-new g_BackupName[33]
++new g_BackupName[MAX_PLAYERS + 1]
+ new g_BackupQueries
+ new g_TotalBackupQueries
+ 
+diff --git a/base/addons/amxmodx/scripting/ARP_Core.sma b/base/addons/amxmodx/scripting/ARP_Core.sma
+index 5dd9a48..89d585d 100644
+--- a/base/addons/amxmodx/scripting/ARP_Core.sma
++++ b/base/addons/amxmodx/scripting/ARP_Core.sma
+@@ -9,6 +9,10 @@
+ #include <fakemeta>
+ #include <engine>
+ #include <sqlx>
++
++// H9: the SQL driver arp.ini names by default, sqlite, is loaded with the core, so it works
++// without a line in configs\modules.ini (sqlx alone would load mysql, its default).
++#pragma loadlib sqlite
+ #include <hamsandwich>
+ //#include <tsx>
+ //#include <tfcx>
+@@ -63,7 +67,7 @@ new g_Pass[64] = ""
+ new g_Db[64] = "arp"
+ new g_Type[64] = "sqlite"
+ 
+-new g_Authid[33][36]
++new g_Authid[MAX_PLAYERS + 1][36]
+ 
+ new g_PluginEnd
+ 
+@@ -90,19 +94,19 @@ new g_JobSalaries[MAX_JOBS]*/
+ new g_Query[4096]
+ new g_Cache[4096]
+ 
+-new g_BankMoney[33]
+-new g_Money[33]
+-new g_Salary[33]
+-new g_UserItemArray[33]
+-new g_UserItemNum[33]
+-new g_ItemUse[33]
+-new g_JobId[33]
+-new g_Hunger[33]
+-new g_Access[33]
+-new g_AccessCache[33]
+-new g_JobRight[33]
+-new g_BadJob[33]
+-new g_Falling[33]
++new g_BankMoney[MAX_PLAYERS + 1]
++new g_Money[MAX_PLAYERS + 1]
++new g_Salary[MAX_PLAYERS + 1]
++new g_UserItemArray[MAX_PLAYERS + 1]
++new g_UserItemNum[MAX_PLAYERS + 1]
++new g_ItemUse[MAX_PLAYERS + 1]
++new g_JobId[MAX_PLAYERS + 1]
++new g_Hunger[MAX_PLAYERS + 1]
++new g_Access[MAX_PLAYERS + 1]
++new g_AccessCache[MAX_PLAYERS + 1]
++new g_JobRight[MAX_PLAYERS + 1]
++new g_BadJob[MAX_PLAYERS + 1]
++new g_Falling[MAX_PLAYERS + 1]
+ 
+ #if defined DEBUG
+ new g_TotalQueries
+@@ -142,7 +146,7 @@ enum _:HUD_CVARS
+ 
+ new p_Hud[HUD_NUM][HUD_CVARS]
+ new g_HudObjects[HUD_NUM]
+-new TravTrie:g_HudArray[33][HUD_NUM]
++new TravTrie:g_HudArray[MAX_PLAYERS + 1][HUD_NUM]
+ new g_HudPending
+ 
+ new g_Time
+@@ -152,10 +156,10 @@ new g_ItemsNum
+ 
+ new TravTrie:g_EventTrie
+ 
+-new g_Display[33] = {1,...}
++new g_Display[MAX_PLAYERS + 1] = {1,...}
+ 
+-new g_GotInfo[33]
+-new g_Saving[33]
++new g_GotInfo[MAX_PLAYERS + 1]
++new g_Saving[MAX_PLAYERS + 1]
+ /*
+ new g_ItemsNames[MAX_ITEMS][33]
+ new g_ItemsIds[MAX_ITEMS]
+@@ -175,8 +179,8 @@ new g_CommandArray
+ 
+ new g_RegisterItem
+ 
+-new g_MenuPage[33]
+-new g_CurItem[33]
++new g_MenuPage[MAX_PLAYERS + 1]
++new g_CurItem[MAX_PLAYERS + 1]
+ new g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9
+ new g_ItemsMenu[] = "ARP_ItemsMenu"
+ new g_ItemsDrop[] = "ARP_ItemsDrop"
+@@ -191,17 +195,17 @@ new TravTrie:g_ClassArray
+ new g_PropertyArray
+ new g_PropertyNum
+ 
+-new TravTrie:g_MenuArray[33]
+-new g_MenuAccepting[33]
++new TravTrie:g_MenuArray[MAX_PLAYERS + 1]
++new g_MenuAccepting[MAX_PLAYERS + 1]
+ 
+ //new TravTrie:g_Characters[33]
+ 
+ new g_DoorArray
+ new g_DoorNum
+ 
+-new g_Joined[33]
++new g_Joined[MAX_PLAYERS + 1]
+ 
+-new Float:g_MaxSpeed[33]
++new Float:g_MaxSpeed[MAX_PLAYERS + 1]
+ 
+ new g_ConfigsDir[128]
+ 
+@@ -209,9 +213,9 @@ new g_Version[] = ARP_VERSION
+ 
+ new TravTrie:g_PluginTrie
+ 
+-new TravTrie:g_SpeedTrie[33]
+-new Float:g_SpeedOverride[33]
+-new g_SpeedOverridePlugin[33]
++new TravTrie:g_SpeedTrie[MAX_PLAYERS + 1]
++new Float:g_SpeedOverride[MAX_PLAYERS + 1]
++new g_SpeedOverridePlugin[MAX_PLAYERS + 1]
+ 
+ enum MODS
+ {
+@@ -515,7 +519,7 @@ public SaveData()
+ 		return
+ 	}
+ 	
+-	new Players[32],Playersnum
++	new Players[MAX_PLAYERS],Playersnum
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -536,7 +540,7 @@ public SaveData()
+ 		array_get_string(CurArray,0,InternalName,63)
+ 		array_get_string(CurArray,1,ExternalName,63)
+ 		array_get_string(CurArray,2,OwnerName,32)
+-		array_get_string(CurArray,3,OwnerAuthid,32)
++		array_get_string(CurArray,3,OwnerAuthid,35)
+ 		Price = array_get_int(CurArray,4)
+ 		Locked = array_get_int(CurArray,5)
+ 		Access = array_get_int(CurArray,6)
+@@ -545,6 +549,7 @@ public SaveData()
+ 		ARP_SqlEscape(InternalName,63)
+ 		ARP_SqlEscape(ExternalName,63)
+ 		ARP_SqlEscape(OwnerName,32)
++		ARP_SqlEscape(OwnerAuthid,35)
+ 		//replace_all(ExternalName,32,"'","\'")
+ 		//replace_all(OwnerName,32,"'","\'")
+ 		
+@@ -583,6 +588,7 @@ public SaveData()
+ 		#endif
+ 		
+ 		ARP_SqlEscape(InternalName,charsmax(InternalName))
++		ARP_SqlEscape(Targetname,32)
+ 		
+ 		switch(g_SqlMode)
+ 		{
+@@ -603,12 +609,13 @@ public SaveData()
+ 
+ SaveUserItems(id)
+ {
+-	new Authid[36],ItemId,ItemName[33],Size = array_size(g_UserItemArray[id]) + 1
++	new Key[36],Authid[72],ItemId,ItemName[33],Size = array_size(g_UserItemArray[id]) + 1
+ 	
+ 	if(Size < 2)
+ 		return
+ 	
+-	get_user_authid(id,Authid,35)
++	get_user_authid(id,Key,35)
++	SQL_QuoteString(Empty_Handle,Authid,charsmax(Authid),Key)
+ 	
+ 	for(new Count = 1,Success = 1;Count < Size && Success;Count++)
+ 	{
+@@ -821,7 +828,7 @@ public plugin_precache()
+ 	
+ 	g_ItemsArray = array_create()
+ 	
+-	for(new Count;Count < 33;Count++)
++	for(new Count;Count <= MAX_PLAYERS;Count++)
+ 	{
+ 		g_MenuArray[Count] = TravTrieCreate()
+ 		//g_Characters[Count] = TravTrieCreate()
+@@ -853,6 +860,51 @@ public plugin_precache()
+ 	SqlInit()
+ }
+ 
++// H9: a property's key holders, a bit for each player slot, 32 to a cell: slots 1 to 32 in its cell
++// 8, as upstream kept them all, and each further 32 in cell H9_KEY_CELLS + 1 on (slots 33 to 64 in
++// 101, and so on), so that a player past slot 32 holds no other player's keys. A cell never written
++// is no keys.
++#define H9_KEY_CELLS 100
++#define H9_KEY_WORDS ((MAX_PLAYERS + 31) / 32)
++
++H9_KeyCell(Word)
++	return Word ? H9_KEY_CELLS + Word : 8
++
++H9_HasKey(CurArray,id)
++{
++	new Cell = H9_KeyCell((id - 1) / 32)
++	return array_isfilled(CurArray,Cell) && (array_get_int(CurArray,Cell) & (1<<((id - 1) % 32)))
++}
++
++H9_SetKey(CurArray,id,Has)
++{
++	new Cell = H9_KeyCell((id - 1) / 32),Bit = 1<<((id - 1) % 32)
++	new Bits = array_isfilled(CurArray,Cell) ? array_get_int(CurArray,Cell) : 0
++	array_set_int(CurArray,Cell,Has ? (Bits | Bit) : (Bits & ~Bit))
++}
++
++H9_ClearKeys(CurArray)
++	for(new Word;Word < H9_KEY_WORDS;Word++)
++		array_set_int(CurArray,H9_KeyCell(Word),0)
++
++H9_AnyKeys(CurArray)
++{
++	for(new Word,Cell;Word < H9_KEY_WORDS;Word++)
++	{
++		Cell = H9_KeyCell(Word)
++		if(array_isfilled(CurArray,Cell) && array_get_int(CurArray,Cell))
++			return 1
++	}
++	return 0
++}
++
++H9_CopyKeys(To,From)
++	for(new Word,Cell;Word < H9_KEY_WORDS;Word++)
++	{
++		Cell = H9_KeyCell(Word)
++		array_set_int(To,Cell,array_isfilled(From,Cell) ? array_get_int(From,Cell) : 0)
++	}
++
+ LoadConfigFile(File)
+ {
+ 	new ConfigFile[128],Left[128],Right[128]
+@@ -1083,7 +1135,7 @@ public FetchProperties(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		array_set_int(CurArray,5,Locked)
+ 		array_set_int(CurArray,6,Access)
+ 		array_set_int(CurArray,7,Profit)	
+-		array_set_int(CurArray,8,0)
++		H9_ClearKeys(CurArray)
+ 		array_set_int(CurArray,9,0)
+ 		
+ 		SQL_NextRow(Query)
+@@ -1179,6 +1231,12 @@ public FetchJobs(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		SQL_NextRow(Query)
+ 	}
+ 	
++	// H9: the job every newcomer gets, made when the database has none (a fresh one, on a map no
++	// SQL file was loaded for): no player is ever without a job, and no look-up of one reads nothing
++	new Results[1]
++	if(!ARP_FindJobId("Unemployed",Results,1) || !UTIL_ARP_ValidJobId(Results[0] - 1))
++		UTIL_ARP_AddJob("Unemployed",5,0)
++	
+ 	return PLUGIN_CONTINUE
+ }
+ 
+@@ -1190,7 +1248,7 @@ public plugin_end()
+ 	
+ 	SaveData()
+ 	
+-	new Players[32],Playersnum
++	new Players[MAX_PLAYERS],Playersnum
+ 	get_players(Players,Playersnum)
+ 	
+ 	/*
+@@ -1209,7 +1267,7 @@ public plugin_end()
+ 	}
+ 	*/
+ 	
+-	for(new Count,Count2;Count < 33;Count++)	
++	for(new Count,Count2;Count <= MAX_PLAYERS;Count++)	
+ 	{
+ 		array_destroy(g_UserItemArray[Count])
+ 		TravTrieDestroy(g_MenuArray[Count])
+@@ -1274,6 +1332,10 @@ public client_disconnect(id)
+ 
+ public SaveUserData(id,Disconnected)
+ {
++	// H9: bots are never saved (client_putinserver)
++	if(is_user_bot(id))
++		return
++	
+ 	new Data[2]
+ 	Data[0] = id
+ 	Data[1] = Disconnected
+@@ -1284,7 +1346,8 @@ public SaveUserData(id,Disconnected)
+ 	new Access[27],JobRight[27],JobName[33]
+ 	ARP_IntToAccess(g_AccessCache[id],Access,26)
+ 	ARP_IntToAccess(g_JobRight[id],JobRight,26)
+-	array_get_string(array_get_int(g_JobsArray,g_JobId[id]),1,JobName,32)
++	if(UTIL_ARP_ValidJobId(g_JobId[id]))   // H9: never the job array of a job that is not there
++		array_get_string(array_get_int(g_JobsArray,g_JobId[id]),1,JobName,32)
+ 	
+ 	get_user_authid(id,g_Authid[id],35)
+ 	if(containi(g_Authid[id],"PENDING") != -1 || containi(g_Authid[id],"LAN") != -1 || equali(g_Authid[id],"STEAM_0:0") || containi(g_Authid[id],"UNKNOWN") != -1)
+@@ -1292,7 +1355,10 @@ public SaveUserData(id,Disconnected)
+ 	
+ 	ARP_SqlEscape(JobName,32)
+ 	
+-	format(g_Query,4095,"UPDATE %s SET bankmoney='%d',wallet='%d',jobname='%s',hunger='%d',access='%s',jobright='%s' WHERE authid='%s'",g_UserTable,g_BankMoney[id],g_Money[id],JobName,g_Hunger[id],Access,JobRight,g_Authid[id])
++	new Quoted[72]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),g_Authid[id])
++	
++	format(g_Query,4095,"UPDATE %s SET bankmoney='%d',wallet='%d',jobname='%s',hunger='%d',access='%s',jobright='%s' WHERE authid='%s'",g_UserTable,g_BankMoney[id],g_Money[id],JobName,g_Hunger[id],Access,JobRight,Quoted)
+ 	
+ 	g_Saving[id] = 1
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"SaveUserDataHandle",g_Query,Data,2)
+@@ -1337,7 +1403,7 @@ ClearSettings(id)
+ 	for(new Count,CurArray;Count < g_PropertyNum;Count++)
+ 	{
+ 		CurArray = array_get_int(g_PropertyArray,Count)
+-		array_set_int(CurArray,8,array_get_int(CurArray,8) & ~(1<<(id - 1)))
++		H9_SetKey(CurArray,id,0)
+ 	}
+ 	
+ 	g_UserItemNum[id] = 0
+@@ -1444,7 +1510,7 @@ public CmdBuy(id)
+ 			
+ 			if(!Return)
+ 			{
+-				new Players[32],Playersnum,Player,PlayerAuthid[36],Flag
++				new Players[MAX_PLAYERS],Playersnum,Player,PlayerAuthid[36],Flag
+ 				get_players(Players,Playersnum)
+ 				
+ 				for(new Count;Count < Playersnum;Count++)
+@@ -1471,7 +1537,10 @@ public CmdBuy(id)
+ 				
+ 				if(!Flag)
+ 				{
+-					format(g_Query,4095,"UPDATE %s SET bankmoney = bankmoney + %d WHERE authid='%s'",g_UserTable,Price,EntAuthid)
++					new Quoted[72]
++					SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),EntAuthid)
++					
++					format(g_Query,4095,"UPDATE %s SET bankmoney = bankmoney + %d WHERE authid='%s'",g_UserTable,Price,Quoted)
+ 					UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 				}
+ 				
+@@ -1483,7 +1552,7 @@ public CmdBuy(id)
+ 				array_set_string(CurArray,2,Name)
+ 				array_set_string(CurArray,3,Authid)
+ 				array_set_int(CurArray,4,0) 
+-				array_set_int(CurArray,8,0)
++				H9_ClearKeys(CurArray)
+ 				array_set_int(CurArray,9,1)
+ 				
+ 				new InternalName[64]
+@@ -1493,6 +1562,8 @@ public CmdBuy(id)
+ 				g_TotalQueries++
+ 				#endif
+ 				
++				ARP_SqlEscape(InternalName,63)
++				
+ 				format(g_Query,4095,"DELETE FROM %s WHERE authidkey LIKE '%%|%s'",g_KeysTable,InternalName)
+ 				UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 			}
+@@ -1600,6 +1671,14 @@ public ItemsOptions(id,Key)
+ 				return
+ 			}
+ 			
++			// H9: none left (the menu was open while the last one went): the handler would take 1 from 0,
++			// stored as -1 and read back as 1
++			if(UTIL_ARP_GetUserItemNum(id,g_CurItem[id]) < 1)
++			{
++				client_print(id,print_chat,"[ARP] You do not have any of this item.")
++				return
++			}
++			
+ 			new Name[33]
+ 			UTIL_ARP_GetItemName(g_CurItem[id],Name,32)
+ 			
+@@ -1756,12 +1835,21 @@ public ItemsDrop(id,Key)
+ 			Num = ItemNum
+ 	}
+ 	
+-	if(ItemNum < Num)
++	// H9: a drop of nothing makes no empty pack
++	if(ItemNum < Num || Num < 1)
+ 	{
+ 		client_print(id,print_chat,"[ARP] You do not have enough of this item.")		
+ 		return
+ 	}
+ 	
++	// H9: the pack is made first and the items taken after: with arp_performance 10 or less no pack was made, and
++	// the items were taken all the same, so they were destroyed. Now nothing is dropped and the player is told.
++	if(get_pcvar_num(p_Performance) <= 10)
++	{
++		client_print(id,print_chat,"[ARP] Items cannot be dropped on this server.")
++		return
++	}
++	
+ 	new Data[3]
+ 	Data[0] = id
+ 	Data[1] = ItemId
+@@ -1770,16 +1858,18 @@ public ItemsDrop(id,Key)
+ 	if(_CallEvent("Item_Drop",Data,3))
+ 		return
+ 	
+-	UTIL_ARP_SetUserItemNum(id,ItemId,UTIL_ARP_GetUserItemNum(id,ItemId) - Num)
+-	
+ 	new Name[33]
+ 	UTIL_ARP_GetItemName(ItemId,Name,32)
+ 	
+-	if(get_pcvar_num(p_Performance) > 10)
+ 	{
+ 		new Ent = create_entity("info_target"),Float:Origin[3]
+ 		if(!Ent)
++		{
++			client_print(id,print_chat,"[ARP] The items could not be dropped.")
+ 			return
++		}
++		
++		UTIL_ARP_SetUserItemNum(id,ItemId,UTIL_ARP_GetUserItemNum(id,ItemId) - Num)
+ 		
+ 		// Hawk552: Starting with v1.2, you can make premade items on your maps
+ 		//	using this because it stores the info using names rather than ids
+@@ -1851,7 +1941,7 @@ public client_PreThink(id)
+ 				get_user_authid(id,Authid,35)
+ 				array_get_string(CurArray,3,EntAuthid,35)
+ 				
+-				if(!array_get_int(CurArray,5) || array_get_int(CurArray,8) & (1<<(id - 1)) || equali(Authid,EntAuthid) || array_get_int(CurArray,6) & g_Access[id])
++				if(!array_get_int(CurArray,5) || H9_HasKey(CurArray,id) || equali(Authid,EntAuthid) || array_get_int(CurArray,6) & g_Access[id])
+ 				{
+ 					Data[0] = id
+ 					Data[1] = Index
+@@ -1934,7 +2024,7 @@ public client_PreThink(id)
+ 		}
+ 	}	
+ 	
+-	if(g_Display[id])
++	if(g_Display[id] && !is_user_bot(id))   // H9: no hover line to a bot (nothing reads a bot's datagram)
+ 		GetMsg(id,Index)
+ }
+ 
+@@ -2009,7 +2099,9 @@ GetMsg(id,Index)
+ 	{
+ 		static JobName[33],Name[33]
+ 		get_user_name(Index,Name,32)
+-		array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
++		JobName[0] = 0
++		if(UTIL_ARP_ValidJobId(g_JobId[Index]))   // H9: never the job array of a job that is not there
++			array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
+ 		
+ 		UTIL_ARP_ClientPrint(id,"Name: %s^nJob: %s",Name,JobName)
+ 		
+@@ -2863,10 +2955,13 @@ public ClassSaveHandle(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		return UTIL_ARP_ThrowError(0,0,g_Query,0)
+ 	}
+ 	
+-	new LastQuery,TravTrie:CurTrie = TravTrie:Data[1]
+-	TravTrieGetHCell(CurTrie,"/lastquery",LastQuery)
++	// H9: "/lastquery" counts the answers still to come, and the save is done when the count is spent: the SQL module hands
++	// over the answers that finished in one frame last in, first out, so the numbers of the queries are no order of the answers
++	new Pending,TravTrie:CurTrie = TravTrie:Data[1]
++	TravTrieGetHCell(CurTrie,"/lastquery",Pending)
++	TravTrieSetHCell(CurTrie,"/lastquery",--Pending)
+ 	
+-	if(Data[0] == LastQuery /*&& g_SqlMode != SQLITE*/)
++	if(Pending <= 0)
+ 	{
+ 		TravTrieSetHCell(CurTrie,"/saving",0)
+ 	
+@@ -2979,7 +3074,10 @@ public _ARP_ClassDestroy(Plugin,Params)
+ 	
+ 	TravTrieGetString(CurTrie,"/table",Table,63)
+ 	
+-	format(g_Query,4095,"DELETE FROM %s WHERE classkey LIKE '%s|%%'",Table,Name)
++	new Quoted[130]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),Name)
++	
++	format(g_Query,4095,"DELETE FROM %s WHERE classkey LIKE '%s|%%'",Table,Quoted)
+ 	
+ 	new TravTrie:PluginTrie,TravTrie:ChangedTrie,TravTrie:SaveTrie
+ 	TravTrieGetHCell(CurTrie,"/plugins",PluginTrie)
+@@ -3186,7 +3284,10 @@ public _ARP_ClientPrint(Plugin,Params)
+ 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
+ 	}
+ 	
+-	vformat(g_Query,4095,g_Query,3)
++	// H9: only when the caller passed format arguments. vdformat reads the arguments of the native's caller; vformat
++	// reads this function's own two (Plugin, Params) and threw error 25 at the first %s
++	if(Params >= 3)
++		vdformat(g_Query,4095,2,3)
+ 	
+ 	UTIL_ARP_ClientPrint(id,g_Query)
+ 	
+@@ -3357,7 +3458,7 @@ UTIL_ARP_AddJob(Name[],Salary,IntAccess)
+ 	copy(FmtName,63,Name)
+ 	ARP_SqlEscape(FmtName,63)
+ 	
+-	format(g_Query,4095,"INSERT INTO %s VALUES ('%s','%d','%s')",g_JobsTable,Name,Salary,Access)
++	format(g_Query,4095,"INSERT INTO %s VALUES ('%s','%d','%s')",g_JobsTable,FmtName,Salary,Access)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+ 	new CurArray = array_create()
+@@ -3391,7 +3492,7 @@ public _ARP_DeleteJob(Plugin,Params)
+ 
+ UTIL_ARP_DeleteJob(JobId)
+ {
+-	new Players[32],Playersnum,Player,Jobs[1]
++	new Players[MAX_PLAYERS],Playersnum,Player,Jobs[1]
+ 	get_players(Players,Playersnum)
+ 	
+ 	if(!ARP_FindJobId("Unemployed",Jobs,1))
+@@ -3412,6 +3513,7 @@ UTIL_ARP_DeleteJob(JobId)
+ 	new Name[33]
+ 	array_get_string(array_get_int(g_JobsArray,JobId),1,Name,32)
+ 	
++	ARP_SqlEscape(Name,32)
+ 	format(g_Query,4095,"DELETE FROM %s WHERE name='%s'",g_JobsTable,Name)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+@@ -3457,7 +3559,7 @@ public _ARP_AddProperty(Plugin,Params)
+ 	array_set_int(CurArray,5,Locked)
+ 	array_set_int(CurArray,6,Access)
+ 	array_set_int(CurArray,7,Profit)
+-	array_set_int(CurArray,8,0)
++	H9_ClearKeys(CurArray)
+ 	array_set_int(CurArray,9,1)
+ 	
+ 	//format(g_Query,4095,"INSERT INTO %s VALUES ('%s','%s','','','%d','0','','0','','%s')",g_PropertyTable,Targetname,Name,Price,FakeMsg)
+@@ -3498,7 +3600,7 @@ public _ARP_DeleteProperty(Plugin,Params)
+ 		array_set_int(CurArray,5,array_get_int(NextArray,5))
+ 		array_set_int(CurArray,6,array_get_int(NextArray,6))
+ 		array_set_int(CurArray,7,array_get_int(NextArray,7))
+-		array_set_int(CurArray,8,array_get_int(NextArray,8))
++		H9_CopyKeys(CurArray,NextArray)
+ 		array_set_int(CurArray,9,array_get_int(NextArray,9))
+ 		
+ 		array_set_int(g_PropertyArray,Count,NextArray)
+@@ -3507,7 +3609,10 @@ public _ARP_DeleteProperty(Plugin,Params)
+ 	array_destroy(PropArray)
+ 	array_delete(g_PropertyArray,--g_PropertyNum)
+ 	
+-	format(g_Query,4095,"DELETE FROM %s WHERE internalname='%s'",g_PropertyTable,InternalName)
++	new Quoted[72]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),InternalName)
++	
++	format(g_Query,4095,"DELETE FROM %s WHERE internalname='%s'",g_PropertyTable,Quoted)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+ 	for(new Count;Count < g_DoorNum;Count++)
+@@ -3593,7 +3698,10 @@ UTIL_ARP_DeleteDoor(Door)
+ 	array_destroy(DoorArray)
+ 	array_delete(g_DoorArray,--g_DoorNum)
+ 	
+-	format(g_Query,4095,"DELETE FROM %s WHERE internalname='%s'",g_DoorsTable,InternalName)
++	new Quoted[130]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),InternalName)
++	
++	format(g_Query,4095,"DELETE FROM %s WHERE internalname='%s'",g_DoorsTable,Quoted)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+ 	return SUCCEEDED
+@@ -4035,10 +4143,13 @@ public _ARP_PropertyAddAccess(Plugin,Params)
+ 	
+ 	ARP_SqlEscape(InternalName,63)
+ 	
+-	format(g_Query,4095,"INSERT INTO %s VALUES('%s|%s')",g_KeysTable,Authid,InternalName)
++	new Quoted[72]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),Authid)
++	
++	format(g_Query,4095,"INSERT INTO %s VALUES('%s|%s')",g_KeysTable,Quoted,InternalName)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+-	new PlayerAuthid[36],Players[32],Playersnum,Player
++	new PlayerAuthid[36],Players[MAX_PLAYERS],Playersnum,Player
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -4048,7 +4159,7 @@ public _ARP_PropertyAddAccess(Plugin,Params)
+ 		
+ 		if(equali(Authid,PlayerAuthid))
+ 		{
+-			array_set_int(CurArray,8,array_get_int(CurArray,8)|(1<<(Player - 1)))
++			H9_SetKey(CurArray,Player,1)
+ 			break
+ 		}
+ 	}
+@@ -4084,10 +4195,13 @@ public _ARP_PropertyRemoveAccess(Plugin,Params)
+ 	
+ 	ARP_SqlEscape(InternalName,63)
+ 	
+-	format(g_Query,4095,"DELETE FROM %s WHERE authidkey='%s|%s'",g_KeysTable,Authid,InternalName)
++	new Quoted[72]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),Authid)
++	
++	format(g_Query,4095,"DELETE FROM %s WHERE authidkey='%s|%s'",g_KeysTable,Quoted,InternalName)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 	
+-	new PlayerAuthid[36],Players[32],Playersnum,Player
++	new PlayerAuthid[36],Players[MAX_PLAYERS],Playersnum,Player
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -4097,7 +4211,7 @@ public _ARP_PropertyRemoveAccess(Plugin,Params)
+ 		
+ 		if(equali(Authid,PlayerAuthid))
+ 		{
+-			array_set_int(CurArray,8,array_get_int(CurArray,8) & ~(1<<(Player - 1)))
++			H9_SetKey(CurArray,Player,0)
+ 			break
+ 		}
+ 	}
+@@ -4137,12 +4251,12 @@ UTIL_ARP_PropertyClearAccess(Property)
+ 	
+ 	ARP_SqlEscape(InternalName,63)
+ 	
+-	if(array_get_int(CurArray,8))
++	if(H9_AnyKeys(CurArray))
+ 	{
+ 		format(g_Query,4095,"DELETE FROM %s WHERE authidkey LIKE '%%|%s'",g_KeysTable,InternalName)
+ 		UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
+ 		
+-		array_set_int(CurArray,8,0)
++		H9_ClearKeys(CurArray)
+ 	}
+ 	
+ 	return SUCCEEDED
+@@ -4550,7 +4664,8 @@ public _ARP_FindJobId(Plugin,Params)
+ 		Results[Count] = Temp[Cell]
+ 	}
+ 	
+-	set_array(2,Results,Num)
++	// H9: the caller's array holds MaxResults cells; Num counts every job that matched
++	if(Num) set_array(2,Results,min(MaxResults,Num))
+ 	
+ 	return Num
+ }	
+@@ -4960,7 +5075,10 @@ public _ARP_ThrowError(Plugin,Params)
+ 	get_string(2,g_Query,4095)
+ 	new Mode = get_param(1)
+ 	
+-	vformat(g_Query,4095,g_Query,3)
++	// H9: as in _ARP_ClientPrint: only with format arguments, and read from the native's caller (vdformat), so a
++	// plain message does not make the error reporter itself throw
++	if(Params >= 3)
++		vdformat(g_Query,4095,2,3)
+ 	
+ 	UTIL_ARP_ThrowError(0,Mode,g_Query,Plugin)
+ 	
+@@ -4969,18 +5087,14 @@ public _ARP_ThrowError(Plugin,Params)
+ 	
+ public client_putinserver(id)
+ {
+-	if(id > 32)
+-	{
+-		id -= 32
+-		if(g_Saving[id])
+-			set_task(0.5,"client_putinserver",id + 32)
+-		
+-		return
+-	}
++	// H9: a retry comes back as id + MAX_PLAYERS (a player can be in any slot up to MAX_PLAYERS); the
++	// player is loaded once his last save is done
++	if(id > MAX_PLAYERS)
++		id -= MAX_PLAYERS
+ 	
+ 	if(g_Saving[id])
+ 	{
+-		set_task(0.5,"client_putinserver",id + 32)
++		set_task(0.5,"client_putinserver",id + MAX_PLAYERS)
+ 		return
+ 	}
+ 	
+@@ -4993,18 +5107,40 @@ public client_putinserver(id)
+ 	g_ItemUse[id] = 0
+ 	
+ 	new Authid[36],Data[1],Results[1]
+-	if(ARP_FindJobId("Unemployed",Results,1)) g_JobId[id] = Results[0]
++	// H9: ARP_FindJobId gives 1-based ids; g_JobId is 0-based
++	if(ARP_FindJobId("Unemployed",Results,1)) g_JobId[id] = Results[0] - 1
++	
++	// H9: bots are not players of the roleplay: they share one auth id, so they are neither loaded
++	// from the database nor saved to it; they are Unemployed, with nothing, for as long as they stay.
++	if(is_user_bot(id))
++	{
++		g_Money[id] = 0
++		g_BankMoney[id] = 0
++		g_Hunger[id] = 0
++		g_Access[id] = 0
++		g_AccessCache[id] = 0
++		g_JobRight[id] = 0
++		g_Salary[id] = 0
++		g_BadJob[id] = 0
++		g_UserItemNum[id] = 0
++		array_clear(g_UserItemArray[id])
++		return
++	}
+ 	
+ 	get_user_authid(id,Authid,35)
+ 	Data[0] = id
+ 	
+-	format(g_Query,4095,"SELECT * FROM %s WHERE authid='%s'",g_UserTable,Authid)
++	// H9: the authid quoted for the queries
++	new Quoted[72]
++	SQL_QuoteString(Empty_Handle,Quoted,charsmax(Quoted),Authid)
++	
++	format(g_Query,4095,"SELECT * FROM %s WHERE authid='%s'",g_UserTable,Quoted)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"FetchClientData",g_Query,Data,1)
+ 	
+-	format(g_Query,4095,"SELECT * FROM %s WHERE authidname LIKE '%s|%%'",g_ItemsTable,Authid)
++	format(g_Query,4095,"SELECT * FROM %s WHERE authidname LIKE '%s|%%'",g_ItemsTable,Quoted)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"FetchClientItems",g_Query,Data,1)
+ 	
+-	format(g_Query,4095,"SELECT * FROM %s WHERE authidkey LIKE '%s|%%'",g_KeysTable,Authid)
++	format(g_Query,4095,"SELECT * FROM %s WHERE authidkey LIKE '%s|%%'",g_KeysTable,Quoted)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"FetchClientKeys",g_Query,Data,1)
+ }
+ 
+@@ -5035,8 +5171,9 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 	{
+ 		//g_FirstJoin[id] = 1
+ 
+-		new Authid[36],StartMoney = get_pcvar_num(p_StartMoney)
+-		get_user_authid(id,Authid,35)
++		new Key[36],Authid[72],StartMoney = get_pcvar_num(p_StartMoney)
++		get_user_authid(id,Key,35)
++		SQL_QuoteString(Empty_Handle,Authid,charsmax(Authid),Key)
+ 		
+ 		#if defined DEBUG
+ 		g_TotalQueries++
+@@ -5050,8 +5187,9 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		
+ 		Results[0] -= 1
+ 		
+-		//if(!UTIL_ARP_ValidJobId(Results[0]))
+-		//	Results[0] = ARP_AddJob("Unemployed",5,0) - 1
++		// H9: a database without the job gets it here (UTIL_ARP_AddJob gives the 0-based id)
++		if(!UTIL_ARP_ValidJobId(Results[0]))
++			Results[0] = UTIL_ARP_AddJob("Unemployed",5,0)
+ 		
+ 		g_Money[id] = StartMoney
+ 		g_Hunger[id] = 0
+@@ -5098,7 +5236,7 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		
+ 		ARP_FindJobId("Unemployed",Results,1)
+ 		if(!UTIL_ARP_ValidJobId(Results[0] - 1))
+-			Results[0] = UTIL_ARP_AddJob("Unemployed",5,0)
++			Results[0] = UTIL_ARP_AddJob("Unemployed",5,0) + 1   // H9: + 1, the 1-based id
+ 			
+ 		g_JobId[id] = Results[0] - 1
+ 		g_Salary[id] = 5
+@@ -5111,7 +5249,7 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		
+ 		ARP_FindJobId("Unemployed",Results,1)
+ 		if(!UTIL_ARP_ValidJobId(Results[0] - 1))
+-			Results[0] = UTIL_ARP_AddJob("Unemployed",5,0)
++			Results[0] = UTIL_ARP_AddJob("Unemployed",5,0) + 1   // H9: + 1, the 1-based id
+ 			
+ 		g_JobId[id] = Results[0] - 1
+ 		g_Salary[id] = 5
+@@ -5200,17 +5338,17 @@ public FetchClientKeys(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 		return UTIL_ARP_ThrowError(0,0,g_Query,0)
+ 	}
+ 		
+-	new id = Data[0],InternalName[33],Property,AuthidKey[64],Garbage[1]
++	new id = Data[0],InternalName[33],Property,AuthidKey[96],Garbage[1]
+ 	
+ 	g_GotInfo[id]++
+ 	while(SQL_MoreResults(Query))
+ 	{
+-		SQL_ReadResult(Query,0,AuthidKey,63)
++		SQL_ReadResult(Query,0,AuthidKey,95)
+ 		strtok(AuthidKey,Garbage,0,InternalName,32,'|')
+ 		
+ 		Property = UTIL_ARP_MatchProperty(InternalName)
+ 		if(Property != -1)		
+-			array_set_int(array_get_int(g_PropertyArray,Property),8,array_get_int(array_get_int(g_PropertyArray,Property),8)|(1<<(id - 1)))
++			H9_SetKey(array_get_int(g_PropertyArray,Property),id,1)
+ 		
+ 		SQL_NextRow(Query)
+ 	}
+@@ -5282,9 +5420,10 @@ public ShowHud()
+ 	if(g_Time <= 0)
+ 		g_Time = StartTime
+ 	
+-	new Players[32],Playersnum,Player/*,Pos*/,Retn,Fwd
++	new Players[MAX_PLAYERS],Playersnum,Player/*,Pos*/,Retn,Fwd
+ 		
+-	get_players(Players,Playersnum)
++	// H9: no bot is sent a HUD (nothing reads a bot's datagram)
++	get_players(Players,Playersnum,"c")
+ 	
+ 	for(new Count,Count2;Count < Playersnum;Count++)
+ 	{
+@@ -5667,10 +5806,12 @@ UTIL_ARP_SetUserItemNum(id,ItemId,Num)
+ 	
+ 	if(!Num)
+ 	{		
+-		new Name[33],Authid[36]
++		new Name[33],Key[36],Authid[72]
+ 		UTIL_ARP_GetItemName(ItemId,Name,32)
++		ARP_SqlEscape(Name,32)
+ 		
+-		get_user_authid(id,Authid,35)
++		get_user_authid(id,Key,35)
++		SQL_QuoteString(Empty_Handle,Authid,charsmax(Authid),Key)
+ 		
+ 		#if defined DEBUG
+ 		g_TotalQueries++
+@@ -5762,7 +5903,12 @@ UTIL_ARP_ThrowError(Error,Fatal,Message[],Plugin)
+ 
+ UTIL_ARP_ClientPrint(id,Message[],{Float,Sql,Result,_}:...)
+ {
+-	vformat(g_Query,4095,Message,3)
++	// H9: _ARP_ClientPrint formats its message and then calls this with the result ALONE, so vformat read
++	// argument 3 of a two-argument call (run time error 25, AMX_ERR_PARAMS, on every ARP_ClientPrint). An
++	// already-formatted string is copied, not formatted again: a per cent sign in a player's text is text
++	if(numargs() > 2)
++		vformat(g_Query,4095,Message,3)
++	else copy(g_Query,4095,Message)
+ 	
+ 	//if(equali(g_Query,g_LastMsg[id]))
+ 	//	return
+@@ -5799,7 +5945,7 @@ UTIL_ARP_AddHudItem(id,Channel,Message[],Refresh)
+ 	
+ 	if(id == -1)
+ 	{
+-		new Players[32],Playersnum
++		new Players[MAX_PLAYERS],Playersnum
+ 		get_players(Players,Playersnum)
+ 		for(new Count;Count < Playersnum;Count++)
+ 			AddItem(Players[Count],Channel,Message,Refresh)
+diff --git a/base/addons/amxmodx/scripting/ARP_HungerMod.sma b/base/addons/amxmodx/scripting/ARP_HungerMod.sma
+index 6ec05ec..6370e3d 100644
+--- a/base/addons/amxmodx/scripting/ARP_HungerMod.sma
++++ b/base/addons/amxmodx/scripting/ARP_HungerMod.sma
+@@ -14,8 +14,8 @@ new g_Steak
+ 
+ new p_HungerEnabled
+ 
+-new g_Starving[33]
+-new g_Eating[33]
++new g_Starving[MAX_PLAYERS + 1]
++new g_Eating[MAX_PLAYERS + 1]
+ 
+ public ARP_Init()
+ {
+@@ -35,7 +35,7 @@ public CheckHunger()
+ {
+ 	if(!get_pcvar_num(p_HungerEnabled)) return
+ 	
+-	new Players[32],Playersnum,id,Hunger
++	new Players[MAX_PLAYERS],Playersnum,id,Hunger
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -70,7 +70,7 @@ public SetHunger()
+ {
+ 	if(!get_pcvar_num(p_HungerEnabled) || random_num(0,5)) return
+ 	
+-	new Players[32],Playersnum,id
++	new Players[MAX_PLAYERS],Playersnum,id
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+diff --git a/base/addons/amxmodx/scripting/ARP_Items.sma b/base/addons/amxmodx/scripting/ARP_Items.sma
+index fb134f1..4fff017 100644
+--- a/base/addons/amxmodx/scripting/ARP_Items.sma
++++ b/base/addons/amxmodx/scripting/ARP_Items.sma
+@@ -15,13 +15,13 @@
+ new g_LockMenu[] = "ARP_LockMenu"
+ new g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9
+ 
+-new g_Pick[33]
+-new g_Tazered[33]
+-new g_Color[33][3]
+-new g_Attachments[33]
+-new g_Gun[33]
++new g_Pick[MAX_PLAYERS + 1]
++new g_Tazered[MAX_PLAYERS + 1]
++new g_Color[MAX_PLAYERS + 1][3]
++new g_Attachments[MAX_PLAYERS + 1]
++new g_Gun[MAX_PLAYERS + 1]
+ 
+-new Float:g_LastTazer[33]
++new Float:g_LastTazer[MAX_PLAYERS + 1]
+ 
+ enum SMOKING
+ {
+@@ -29,11 +29,11 @@ enum SMOKING
+ 	TIME
+ }
+ 
+-new g_Smoking[33][SMOKING]
+-new g_Alcohol[33]
++new g_Smoking[MAX_PLAYERS + 1][SMOKING]
++new g_Alcohol[MAX_PLAYERS + 1]
+ 
+-new g_Taped[33]
+-new g_Roped[33]
++new g_Taped[MAX_PLAYERS + 1]
++new g_Roped[MAX_PLAYERS + 1]
+ 
+ new g_Smoke
+ new g_Lightning
+@@ -49,7 +49,7 @@ new g_HitSound[] = "debris/bustmetal2.wav"
+ new g_Model[] = "models/ceilinggibs.mdl"
+ new g_ModelId
+ 
+-new g_Flashlight[33]
++new g_Flashlight[MAX_PLAYERS + 1]
+ 
+ new g_Cigarette
+ new g_Cigar
+@@ -84,7 +84,7 @@ new g_Minigun
+ 
+ new g_DoorC2
+ 
+-new g_AssassinKnife[33]
++new g_AssassinKnife[MAX_PLAYERS + 1]
+ 
+ enum MODS
+ {
+@@ -291,7 +291,7 @@ public _Debit(id,ItemId)
+ 	
+ public AlcoholCheck()
+ {
+-	new Players[32],Playersnum,Player,Command[12]
++	new Players[MAX_PLAYERS],Playersnum,Player,Command[12]
+ 	get_players(Players,Playersnum,"ac")
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -690,7 +690,7 @@ public LockMenuHandle(id,Key)
+ 
+ public _Flashbang(id,ItemId)
+ {
+-	new Players[32],Playersnum,Player,Float:tOrigin[3],Float:pOrigin[3]
++	new Players[MAX_PLAYERS],Playersnum,Player,Float:tOrigin[3],Float:pOrigin[3]
+ 	get_players(Players,Playersnum,"ac")
+ 	
+ 	entity_get_vector(id,EV_VEC_origin,pOrigin)
+@@ -839,7 +839,7 @@ public _Flashlight(id,ItemId)
+ 
+ public Flashlight()
+ {
+-	static Players[32],Playersnum,Player
++	static Players[MAX_PLAYERS],Playersnum,Player
+ 	get_players(Players,Playersnum,"a")
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -1043,7 +1043,7 @@ public _Acid(id,ItemId)
+ 	set_pev(id,pev_health,float(clamp(floatround(Health + 50.0),0,200)))
+ 	
+ 	for(new Float:Count = 0.25;Count <= 180.0;Count += 0.5)
+-		set_task(Count,"Hallucinate",id + 32)
++		set_task(Count,"Hallucinate",id + MAX_PLAYERS)   // H9: MAX_PLAYERS, the slots there are
+ 	
+ 	set_task(181.0,"ClearEffects",id)
+ 	
+@@ -1066,7 +1066,7 @@ public ScreenPulse(id)
+ public ClearEffects(id)
+ {
+ 	//set_pev(id,pev_maxspeed,g_MaxSpeed[id])
+-	if(id > 32)
++	if(id > MAX_PLAYERS)   // H9: any slot is a player
+ 	{
+ 		id -= TASK_MULTIPLE
+ 		ARP_SetUserSpeed(id,Speed_Mul,2.0)
+@@ -1082,9 +1082,9 @@ public ClearEffects(id)
+ public Hallucinate(id)
+ {
+ 	new Mode
+-	if(id > 32)
++	if(id > MAX_PLAYERS)   // H9: any slot is a player
+ 	{
+-		id -= 32
++		id -= MAX_PLAYERS
+ 		Mode = 1
+ 		
+ 		set_rendering(id,kRenderFxGlowShell,random_num(0,255),random_num(0,255),random_num(0,255),kRenderNormal,16)
+diff --git a/base/addons/amxmodx/scripting/ARP_JailMod.sma b/base/addons/amxmodx/scripting/ARP_JailMod.sma
+index 8d2be5f..47ffb45 100644
+--- a/base/addons/amxmodx/scripting/ARP_JailMod.sma
++++ b/base/addons/amxmodx/scripting/ARP_JailMod.sma
+@@ -13,7 +13,7 @@
+ 
+ #define ON_CHECK(%1) if(!get_pcvar_num(p_Mode)) return %1
+ 
+-new Class:g_Class[33]
++new Class:g_Class[MAX_PLAYERS + 1]
+ 
+ new p_Reconnect
+ new p_Death
+@@ -29,13 +29,13 @@ new g_JailNum
+ new g_Menu[] = "JailModMenu"
+ new g_Keys
+ 
+-new g_MenuPage[33]
++new g_MenuPage[MAX_PLAYERS + 1]
+ 
+-new g_Died[33]
++new g_Died[MAX_PLAYERS + 1]
+ 
+ new g_Flag
+ 
+-new Float:g_MaxSpeed[33]
++new Float:g_MaxSpeed[MAX_PLAYERS + 1]
+ 
+ new g_PluginEnd
+ 
+@@ -289,8 +289,13 @@ public ARP_Init()
+ 		g_Keys += (1<<Count)
+ 	
+ 	new File = ARP_FileOpen("jailmod.ini","r")
++	// H9: a map without a jail file of its own has no jails; cuffing and the menu work all the same
+ 	if(!File)
+-		return set_fail_state("Could not open jail file")
++	{
++		log_amx("[ARP] Jail Mod: no jailmod.ini for this map, so it has no jails.")
++		register_menucmd(register_menuid(g_Menu),g_Keys,"MenuHandle")
++		return PLUGIN_CONTINUE
++	}
+ 		
+ 	new Buffer[128],Left[33],Right[33],Origins[3][11]
+ 	while(!feof(File) && g_JailNum < MAX_JAILS)
+@@ -372,13 +377,14 @@ public JailCommand(id)
+ 	{
+ 		if(equali(Arg,g_JailCommands[Count]))
+ 		{
+-			for(new Count2;Count2 < g_JailNum;Count2++)
++			// H9: jails are numbered from 1, as the menu has them
++			for(new Count2 = 1;Count2 <= g_JailNum;Count2++)
+ 				if(equali(g_JailCommands[Count],g_JailCommands[Count2]))
+ 					List[Num++] = Count2
+ 			
+ 			Count = List[random_num(0,Num - 1)]
+ 			
+-			PutInJail(id,Index,Count - 1)
++			PutInJail(id,Index,Count)
+ 			
+ 			break
+ 		}
+diff --git a/base/addons/amxmodx/scripting/ARP_NPCs.sma b/base/addons/amxmodx/scripting/ARP_NPCs.sma
+index c6bd270..4359b81 100644
+--- a/base/addons/amxmodx/scripting/ARP_NPCs.sma
++++ b/base/addons/amxmodx/scripting/ARP_NPCs.sma
+@@ -37,13 +37,14 @@ enum SELLING
+ 	LICENSE
+ }
+ 
+-#define MAX_WEAPONS 38
++// H9: H9's TSX numbers 0 to 38 (tsconst.inc), the throwing knife 38
++#define MAX_WEAPONS 39
+ new g_WeaponAmmo[MAX_WEAPONS] =
+ {
+-	0,//"",
++	0,//"kung_fu" (H9: 0 in H9's TSX)
+ 	210,//"glock18",
+-	// what the fuck is this anyway?
+-	0,//"unk1",
++	// H9: 2 is the Beretta 92F (TSW_BERETTA), on 9mm Parabellum as the akimbo pair
++	210,//"beretta",
+ 	210,//"uzi",
+ 	60,//"m3",
+ 	90,//"m4a1",
+@@ -77,8 +78,9 @@ new g_WeaponAmmo[MAX_WEAPONS] =
+ 	60,//"sawed_off",
+ 	0,//"katana",
+ 	0,//"sknife",
+-	0,//"kung_fu",
+-	0//"tknife"
++	35,//"contender" (H9: 36)
++	210,//"askorpion" (H9: 37, the akimbo Skorpions, as the Skorpion here)
++	0//"tknife" (H9: 38)
+ }
+ 
+ // the max possible in any given area is 44 assuming
+@@ -100,7 +102,7 @@ new g_NpcId[50]
+ //new Float:g_Time[50]
+ //new g_Extra[50][50]
+ 
+-new g_MenuPage[33]
++new g_MenuPage[MAX_PLAYERS + 1]
+ new g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9
+ new g_EdekaMenu[] = "ARP_EdekaMenu"
+ new g_BankMenu[] = "ARP_BankMenu"
+@@ -111,7 +113,7 @@ new g_GunshopMenu[] = "ARP_GunshopMenu"
+ new g_GunshopUseMenu[] = "ARP_GunshopUseMenu"
+ 
+ // for ATM machines/gunshop
+-new g_Mode[33]
++new g_Mode[MAX_PLAYERS + 1]
+ 
+ new g_ModeNames[GUNSHOP_MODES][] =
+ {
+@@ -125,9 +127,9 @@ new g_ModeNames[GUNSHOP_MODES][] =
+ #endif
+ }
+ 
+-new g_CurNpc[33]
+-new g_CurNpcId[33]
+-new Float:g_MaxSpeed[33]
++new g_CurNpc[MAX_PLAYERS + 1]
++new g_CurNpcId[MAX_PLAYERS + 1]
++new Float:g_MaxSpeed[MAX_PLAYERS + 1]
+ 
+ new p_FillCost
+ new p_ProfitFraction
+@@ -1165,108 +1167,5 @@ FindNpc(Ent)
+ 	return FAILED
+ }
+ 
+- // Avalanches Ammo Code (Thanks for letting me use it)
+- // Set a user's ammo amount
+- public ts_setuserammo(id,weapon,ammo) {
+-
+-   // Kung Fu
+-   if(weapon == 36) {
+-     client_cmd(id,"weapon_0"); // switch to kung fu
+-     return 0; // stop now
+-   }
+-
+-   // Invalid Weapon
+-   if(weapon < 0 || weapon > 35) {
+-     return 0; // stop now
+-   }
+-
+-   client_cmd(id,"weapon_%d",weapon); // switch to whatever weapon
+-
+-   // C4 or Katana
+-   if(weapon == 29 || weapon == 34) {
+-     return 0; // stop now
+-   }
+-
+-   // TS AMMO OFFSETS
+-   new tsweaponoffset[37];
+-   tsweaponoffset[1] = 51; // Glock18
+-   tsweaponoffset[3] = 50; // Uzi
+-   tsweaponoffset[4] = 52; // M3
+-   tsweaponoffset[5] = 53; // M4A1
+-   tsweaponoffset[6] = 50; // MP5SD
+-   tsweaponoffset[7] = 50; // MP5K
+-   tsweaponoffset[8] = 50; // Beretta
+-   tsweaponoffset[9] = 51; // Socom
+-   tsweaponoffset[11] = 52; // USAS
+-   tsweaponoffset[12] = 59; // Desert Eagle
+-   tsweaponoffset[13] = 55; // AK47
+-   tsweaponoffset[14] = 56; // Fiveseven
+-   tsweaponoffset[15] = 53; // Steyr AUG
+-   tsweaponoffset[17] = 61; // Skorpion
+-   tsweaponoffset[18] = 57; // Barret
+-   tsweaponoffset[19] = 56; // Mp7
+-   tsweaponoffset[20] = 52; // Spas
+-   tsweaponoffset[21] = 51; // Golden Colts
+-   tsweaponoffset[22] = 58; // Glock20
+-   tsweaponoffset[23] = 51; // UMP
+-   tsweaponoffset[24] = 354; // M61 Grenade
+-   tsweaponoffset[25] = 366; // Combat Knife
+-   tsweaponoffset[26] = 52; // Mossberg
+-   tsweaponoffset[27] = 53; // M16
+-   tsweaponoffset[28] = 59; // Ruger Mk1
+-   tsweaponoffset[31] = 60; // Raging Bull
+-   tsweaponoffset[32] = 53; // M60
+-   tsweaponoffset[33] = 52; // Sawed Off
+-   tsweaponoffset[35] = 486; // Seal Knife
+-   tsweaponoffset[36] = 62; // Contender
+-
+-   new currentent = -1, tsgun = 0; // used for getting user's weapon_tsgun
+-
+-   // get origin
+-   new Float:origin[3];
+-   entity_get_vector(id,EV_VEC_origin,origin);
+-
+-   // loop through "user's" entities (whatever is stuck to user, basically)
+-   while((currentent = find_ent_in_sphere(currentent,origin,Float:1.0)) != 0) {
+-     new classname[32];
+-     entity_get_string(currentent,EV_SZ_classname,classname,31);
+-
+-     if(equal(classname,"weapon_tsgun")) { // Found weapon_tsgun
+-       tsgun = currentent; // remember it
+-     }
+-
+-   }
+-
+-   // Couldn't find weapon_tsgun
+-   if(tsgun == 0) {
+-     return 0; // stop now
+-   }
+-
+-   // Get some of their current settings
+-   new currclip, currammo, currmode, currextra;
+-   ts_getuserwpn(id,currclip,currammo,currmode,currextra);
+-
+-   set_pdata_int(tsgun,tsweaponoffset[weapon],ammo); // set their ammo
+-
+-   // Grenade or knife, set clip
+-   if(weapon == 24 || weapon == 25 || weapon == 35) {
+-     set_pdata_int(tsgun,41,ammo); // special clip storage
+-     set_pdata_int(tsgun,839,ammo); // more special clip storage
+-     currclip = ammo; // change what we send to WeaponInfo
+-     ammo = 0; // once again, change what we send to WeaponInfo
+-   }
+-   else { // Not a grenade or knife, set ammo
+-     set_pdata_int(tsgun,850,ammo); // special ammo storage
+-   }
+-
+-   // Update user's HUD
+-   message_begin(MSG_ONE,get_user_msgid("WeaponInfo"),{0,0,0},id);
+-   write_byte(weapon);
+-   write_byte(currclip);
+-   write_short(ammo);
+-   write_byte(currmode);
+-   write_byte(currextra);
+-   message_end();
+-
+-   return 1; // wooh!
+- }
+\ No newline at end of file
++// TS ammo: TSX's native ts_setuserammo (tsfun.inc), which H9's AMX Mod X provides for TS 3.0 and
++// reTS alike, in place of the TS 3.0 private-data writer that stood here.
+\ No newline at end of file
+diff --git a/base/addons/amxmodx/scripting/ARP_RobMod.sma b/base/addons/amxmodx/scripting/ARP_RobMod.sma
+index 1226bc4..59ac625 100644
+--- a/base/addons/amxmodx/scripting/ARP_RobMod.sma
++++ b/base/addons/amxmodx/scripting/ARP_RobMod.sma
+@@ -369,7 +369,7 @@ public ARP_Event(Name[],Data[],Len)
+ 		Data[2] = CUFFED
+ 		
+ 		if(ARP_CallEvent("Rob_End",Data,2))
+-			return
++			return PLUGIN_CONTINUE
+ 		
+ 		new Name[33],Authid[36]
+ 		get_user_name(id,Name,32)
+@@ -388,11 +388,11 @@ public ARP_Event(Name[],Data[],Len)
+ 		
+ 		g_RobCurProfile = 0
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	if(!equali(Name,"Rob_Begin"))
+-		return
++		return PLUGIN_CONTINUE
+ 	
+ 	new id = Data[0]
+ 	
+@@ -402,7 +402,7 @@ public ARP_Event(Name[],Data[],Len)
+ 		get_user_name(g_RobCurPlayer,Name,32)
+ 		client_print(id,print_chat,"[ARP] %s is already robbing.",Name)
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	for(new Count;Count <= g_RobProfiles;Count++)
+@@ -410,14 +410,14 @@ public ARP_Event(Name[],Data[],Len)
+ 		g_RobCurProfile = Count
+ 	
+ 	if(!g_RobCurProfile)
+-		return
++		return PLUGIN_CONTINUE
+ 	
+ 	if(floatround(get_gametime()) - g_RobLastTime < g_RobProfile[g_RobCurProfile][COOLDOWN][0] && g_RobLastTime)
+ 	{
+ 		g_RobCurProfile = 0
+ 		client_print(id,print_chat,"[ARP] This place has been robbed recently; please wait.")
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	if(g_RobProfile[g_RobCurProfile][FLAGS][0] & ARP_GetUserAccess(Data[0]))
+@@ -425,7 +425,7 @@ public ARP_Event(Name[],Data[],Len)
+ 		g_RobCurProfile = 0
+ 		client_print(Data[0],print_chat,"[ARP] You are not allowed to rob this place.")
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	if(get_playersnum() < g_RobProfile[g_RobCurProfile][MINPLAYERS][0])
+@@ -433,7 +433,7 @@ public ARP_Event(Name[],Data[],Len)
+ 		g_RobCurProfile = 0
+ 		client_print(Data[0],print_chat,"[ARP] There are not enough players in the server to rob this place.")
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	if(ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
+@@ -441,7 +441,7 @@ public ARP_Event(Name[],Data[],Len)
+ 		g_RobCurProfile = 0
+ 		client_print(Data[0],print_chat,"[ARP] There are not enough cops in the server to rob this place.")
+ 		
+-		return
++		return PLUGIN_CONTINUE
+ 	}
+ 	
+ 	new Name[33],Authid[36]
+@@ -466,6 +466,8 @@ public ARP_Event(Name[],Data[],Len)
+ 	set_task(1.0,"GiveMoney",Data[0])
+ 	
+ 	ExecuteStep()
++	
++	return PLUGIN_CONTINUE
+ }
+ 
+ public GiveMoney(id)
+@@ -711,7 +713,7 @@ public ExecuteStep()
+ 
+ UseEnt(Ent)
+ {
+-	new Players[32],Playersnum
++	new Players[MAX_PLAYERS],Playersnum
+ 	get_players(Players,Playersnum)
+ 
+ 	new id = Players[0]
+diff --git a/base/addons/amxmodx/scripting/ARP_TS.sma b/base/addons/amxmodx/scripting/ARP_TS.sma
+index f034991..20a9380 100644
+--- a/base/addons/amxmodx/scripting/ARP_TS.sma
++++ b/base/addons/amxmodx/scripting/ARP_TS.sma
+@@ -25,9 +25,9 @@ new g_AttachMenu[] = "ARP_AttachMenu"
+ 
+ new g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9
+ 
+-new g_Attachments[33]
+-new g_Gun[33]
+-new g_Cell[33]
++new g_Attachments[MAX_PLAYERS + 1]
++new g_Gun[MAX_PLAYERS + 1]
++new g_Cell[MAX_PLAYERS + 1]
+ 
+ enum WEAPON
+ {
+@@ -73,17 +73,18 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
+ 	{77,TSA_LASERSIGHT},
+ 	{78,0},
+ 	{79,0},
++	// H9: 36 the Contender, 37 the akimbo Skorpions, 38 the throwing knife (H9's TSX, tsconst.inc)
++	{80,TSA_LASERSIGHT|TSA_SCOPE},
+ 	{0,0},
+-	{0,0},
+-	{80,TSA_LASERSIGHT|TSA_SCOPE}
++	{0,0}
+ }
+ 
+ new g_WeaponAmmo[TS_MAX_WEAPONS] =
+ {
+-	0,//"",
++	0,//"kungfu" (H9: 0 in H9's TSX)
+ 	210,//"glock18",
+-	// what the fuck is this anyway?
+-	0,//"unk1",
++	// H9: 2 is the Beretta 92F (TSW_BERETTA), on 9mm Parabellum as the akimbo pair
++	210,//"beretta",
+ 	210,//"uzi",
+ 	60,//"m3",
+ 	90,//"m4a1",
+@@ -117,17 +118,17 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
+ 	60,//"sawed_off",
+ 	0,//"katana",
+ 	0,//"sknife",
+-	0,//"kungfu",
+-	0,//"tknife",
+-	35,//"contender"	
++	35,//"contender" (H9: 36)
++	300,//"askorpion" (H9: 37, the akimbo Skorpions, as the Skorpion)
++	0//"tknife" (H9: 38)
+ }
+ 
+ new g_AmmoTypes[TS_MAX_WEAPONS] =
+ {
+-	0,//"",
++	0,//"kungfu" (H9: 0 in H9's TSX)
+ 	1,//"glock18",
+-	// what the fuck is this anyway?
+-	0,//"unk1",
++	// H9: 2 is the Beretta 92F (TSW_BERETTA), on 9mm Parabellum as the akimbo pair
++	1,//"beretta",
+ 	1,//"uzi",
+ 	2,//"m3",
+ 	3,//"m4a1",
+@@ -161,9 +162,9 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
+ 	2,//"sawed_off",
+ 	0,//"katana",6
+ 	0,//"sknife",
+-	0,//"kungfu",
+-	0,//"tknife",
+-	13//"contender"
++	13,//"contender" (H9: 36)
++	12,//"askorpion" (H9: 37, .32 ACP as the Skorpion)
++	0//"tknife" (H9: 38)
+ }
+ 
+ new Handle:g_SqlHandle
+@@ -561,108 +562,5 @@ public _Ammo(id,ItemId)
+ 	return ARP_ClientPrint(id,"You are not wielding any weapon with this ammo type.")
+ }	
+ 
+- // Avalanches Ammo Code (Thanks for letting me use it)
+- // Set a user's ammo amount
+- public ts_setuserammo(id,weapon,ammo) {
+-
+-   // Kung Fu
+-   if(weapon == 36) {
+-     client_cmd(id,"weapon_0"); // switch to kung fu
+-     return 0; // stop now
+-   }
+-
+-   // Invalid Weapon
+-   if(weapon < 0 || weapon > 35) {
+-     return 0; // stop now
+-   }
+-
+-   client_cmd(id,"weapon_%d",weapon); // switch to whatever weapon
+-
+-   // C4 or Katana
+-   if(weapon == 29 || weapon == 34) {
+-     return 0; // stop now
+-   }
+-
+-   // TS AMMO OFFSETS
+-   new tsweaponoffset[37];
+-   tsweaponoffset[1] = 51; // Glock18
+-   tsweaponoffset[3] = 50; // Uzi
+-   tsweaponoffset[4] = 52; // M3
+-   tsweaponoffset[5] = 53; // M4A1
+-   tsweaponoffset[6] = 50; // MP5SD
+-   tsweaponoffset[7] = 50; // MP5K
+-   tsweaponoffset[8] = 50; // Beretta
+-   tsweaponoffset[9] = 51; // Socom
+-   tsweaponoffset[11] = 52; // USAS
+-   tsweaponoffset[12] = 59; // Desert Eagle
+-   tsweaponoffset[13] = 55; // AK47
+-   tsweaponoffset[14] = 56; // Fiveseven
+-   tsweaponoffset[15] = 53; // Steyr AUG
+-   tsweaponoffset[17] = 61; // Skorpion
+-   tsweaponoffset[18] = 57; // Barret
+-   tsweaponoffset[19] = 56; // Mp7
+-   tsweaponoffset[20] = 52; // Spas
+-   tsweaponoffset[21] = 51; // Golden Colts
+-   tsweaponoffset[22] = 58; // Glock20
+-   tsweaponoffset[23] = 51; // UMP
+-   tsweaponoffset[24] = 354; // M61 Grenade
+-   tsweaponoffset[25] = 366; // Combat Knife
+-   tsweaponoffset[26] = 52; // Mossberg
+-   tsweaponoffset[27] = 53; // M16
+-   tsweaponoffset[28] = 59; // Ruger Mk1
+-   tsweaponoffset[31] = 60; // Raging Bull
+-   tsweaponoffset[32] = 53; // M60
+-   tsweaponoffset[33] = 52; // Sawed Off
+-   tsweaponoffset[35] = 486; // Seal Knife
+-   tsweaponoffset[36] = 62; // Contender
+-
+-   new currentent = -1, tsgun = 0; // used for getting user's weapon_tsgun
+-
+-   // get origin
+-   new Float:origin[3];
+-   entity_get_vector(id,EV_VEC_origin,origin);
+-
+-   // loop through "user's" entities (whatever is stuck to user, basically)
+-   while((currentent = find_ent_in_sphere(currentent,origin,Float:1.0)) != 0) {
+-     new classname[32];
+-     entity_get_string(currentent,EV_SZ_classname,classname,31);
+-
+-     if(equal(classname,"weapon_tsgun")) { // Found weapon_tsgun
+-       tsgun = currentent; // remember it
+-     }
+-
+-   }
+-
+-   // Couldn't find weapon_tsgun
+-   if(tsgun == 0) {
+-     return 0; // stop now
+-   }
+-
+-   // Get some of their current settings
+-   new currclip, currammo, currmode, currextra;
+-   ts_getuserwpn(id,currclip,currammo,currmode,currextra);
+-
+-   set_pdata_int(tsgun,tsweaponoffset[weapon],ammo); // set their ammo
+-
+-   // Grenade or knife, set clip
+-   if(weapon == 24 || weapon == 25 || weapon == 35) {
+-     set_pdata_int(tsgun,41,ammo); // special clip storage
+-     set_pdata_int(tsgun,839,ammo); // more special clip storage
+-     currclip = ammo; // change what we send to WeaponInfo
+-     ammo = 0; // once again, change what we send to WeaponInfo
+-   }
+-   else { // Not a grenade or knife, set ammo
+-     set_pdata_int(tsgun,850,ammo); // special ammo storage
+-   }
+-
+-   // Update user's HUD
+-   message_begin(MSG_ONE,get_user_msgid("WeaponInfo"),{0,0,0},id);
+-   write_byte(weapon);
+-   write_byte(currclip);
+-   write_short(ammo);
+-   write_byte(currmode);
+-   write_byte(currextra);
+-   message_end();
+-
+-   return 1; // wooh!
+- }
+\ No newline at end of file
++// TS ammo: TSX's native ts_setuserammo (tsfun.inc), which H9's AMX Mod X provides for TS 3.0 and
++// reTS alike, in place of the TS 3.0 private-data writer that stood here.
+\ No newline at end of file
+diff --git a/base/addons/amxmodx/scripting/ARP_TalkArea.sma b/base/addons/amxmodx/scripting/ARP_TalkArea.sma
+index a8f8f81..5c338a3 100644
+--- a/base/addons/amxmodx/scripting/ARP_TalkArea.sma
++++ b/base/addons/amxmodx/scripting/ARP_TalkArea.sma
+@@ -31,8 +31,8 @@ enum _:PHONE
+ #define STATUS_SETTINGS 3
+ #define RING_SETTINGS 3
+ 
+-new Float:g_LastCnn[33]
+-new Float:g_LastAdvert[33]
++new Float:g_LastCnn[MAX_PLAYERS + 1]
++new Float:g_LastAdvert[MAX_PLAYERS + 1]
+ 
+ new g_Motorola
+ new g_Sony
+@@ -60,7 +60,8 @@ new g_SmsSound[] = "arp/sms.wav"
+ new g_911Sound[] = "arp/9.wav"
+ new g_911Sound2[] = "arp/1.wav"
+ 
+-new g_Bugged[33]
++// H9: who has bugged whom, a cell for each pair of player slots ([victim][bugger])
++new g_Bugged[MAX_PLAYERS + 1][MAX_PLAYERS + 1]
+ 
+ new g_StatusMenuItems[ANSWER_ITEMS][] =
+ {
+@@ -83,8 +84,8 @@ new g_RingSettings[RING_SETTINGS][] =
+ 	"Silent"
+ }
+ 
+-new g_Phone[33][PHONE]
+-new g_ItemId[33]
++new g_Phone[MAX_PLAYERS + 1][PHONE]
++new g_ItemId[MAX_PLAYERS + 1]
+ 
+ //new g_MenuPage[33]
+ new g_ScanSound[] = "items/suitcharge1.wav"
+@@ -202,7 +203,7 @@ public ForwardPlayerThink(id)
+ 	if(!is_user_connected(id) || !get_pcvar_num(p_Voice))
+ 		return
+ 	
+-	new Players[32],Playersnum,Player,Float:tOrigin[3],Float:pOrigin[3]
++	new Players[MAX_PLAYERS],Playersnum,Player,Float:tOrigin[3],Float:pOrigin[3]
+ 	get_players(Players,Playersnum)
+ 	pev(id,pev_origin,pOrigin)
+ 	
+@@ -257,14 +258,17 @@ public EventDeathMsg()
+ {
+ 	new id = read_data(2)
+ 	BreakLine(id,"'s line has gone dead.")
+-	g_Bugged[id] = 0
++	arrayset(g_Bugged[id],0,sizeof g_Bugged[])
+ }
+ 
+ public client_disconnect(id)
+ {
+ 	BreakLine(id," has disconnected. The phone has been hung up.")
+ 	
+-	g_Bugged[id] = 0
++	arrayset(g_Bugged[id],0,sizeof g_Bugged[])
++	// H9: and the bugs he planted: whoever takes his slot next has planted none
++	for(new Victim = 1;Victim <= MAX_PLAYERS;Victim++)
++		g_Bugged[Victim][id] = 0
+ }
+ 
+ BreakLine(id,Msg[])
+@@ -320,8 +324,8 @@ public StatusHandle(id,Key)
+ 				return
+ 			}
+ 			
+-			//new Menu[512],Pos,Keys = MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,Players[32],Playersnum,Name[33],Num
+-			new Players[32],Playersnum
++			//new Menu[512],Pos,Keys = MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,Players[MAX_PLAYERS],Playersnum,Name[33],Num
++			new Players[MAX_PLAYERS],Playersnum
+ 			
+ 			GetPhonePlayers(Players,Playersnum,id)
+ 			
+@@ -509,7 +513,7 @@ public CmdSay(id)
+ 	{		
+ 		if(equali(Args,"//",2))
+ 		{
+-			new Players[32],Playersnum,Player,Float:SndOrigin[3],Float:RcvOrigin[3],Float:Range = get_pcvar_float(p_Range) * BASE_DISTANCE
++			new Players[MAX_PLAYERS],Playersnum,Player,Float:SndOrigin[3],Float:RcvOrigin[3],Float:Range = get_pcvar_float(p_Range) * BASE_DISTANCE
+ 			get_players(Players,Playersnum)
+ 			
+ 			replace(Args,255,"// ","")
+@@ -628,7 +632,7 @@ public CmdSay(id)
+ 				}
+ 			}
+ 			
+-			new Players[32],Playersnum
++			new Players[MAX_PLAYERS],Playersnum
+ 			get_players(Players,Playersnum)
+ 				
+ 			for(new Count;Count < Playersnum;Count++)
+@@ -669,7 +673,7 @@ public CmdSay(id)
+ 				}
+ 			}
+ 			
+-			new Players[32],Playersnum
++			new Players[MAX_PLAYERS],Playersnum
+ 			get_players(Players,Playersnum)
+ 				
+ 			for(new Count;Count < Playersnum;Count++)
+@@ -714,7 +718,7 @@ public CmdSay(id)
+ 				}
+ 			}
+ 			
+-			new Players[32],Playersnum
++			new Players[MAX_PLAYERS],Playersnum
+ 			get_players(Players,Playersnum)
+ 				
+ 			for(new Count;Count < Playersnum;Count++)
+@@ -759,7 +763,7 @@ public CmdSay(id)
+ 				}
+ 			}
+ 			
+-			new Players[32],Playersnum
++			new Players[MAX_PLAYERS],Playersnum
+ 			get_players(Players,Playersnum)
+ 				
+ 			for(new Count;Count < Playersnum;Count++)
+@@ -843,7 +847,7 @@ public CmdSay(id)
+ 		}
+ 		else if(equali(Args,"/911 ",5))
+ 		{
+-			new Players[32],Playersnum,Player
++			new Players[MAX_PLAYERS],Playersnum,Player
+ 			get_players(Players,Playersnum)
+ 			
+ 			replace(Args,255,"/911 ","")
+@@ -875,8 +879,8 @@ public CmdSay(id)
+ 					//ARP_ChatMessage(id,Player,Msg)
+ 					ARP_ChatMessage(id,Player,Msg)
+ 					Play911Sound(Player)
+-					set_task(1.0,"Play911Sound",Player + 32)
+-					set_task(2.0,"Play911Sound",Player + 32)
++					set_task(1.0,"Play911Sound",Player + MAX_PLAYERS)   // H9: MAX_PLAYERS, the slots there are
++					set_task(2.0,"Play911Sound",Player + MAX_PLAYERS)
+ 				}
+ 			}
+ 			
+@@ -931,7 +935,7 @@ public CmdSay(id)
+ 				}
+ 			}
+ 			
+-			new Players[32],Playersnum
++			new Players[MAX_PLAYERS],Playersnum
+ 			get_players(Players,Playersnum)
+ 			
+ 			for(new Count;Count < Playersnum;Count++)
+@@ -958,7 +962,7 @@ public CmdSay(id)
+ 	return End(Msg)
+ }
+ 
+-public Play911Sound(id) id < 32 ? client_cmd(id,"spk ^"%s^"",g_911Sound) : client_cmd(id - 32,"spk ^"%s^"",g_911Sound2)
++public Play911Sound(id) id <= MAX_PLAYERS ? client_cmd(id,"spk ^"%s^"",g_911Sound) : client_cmd(id - MAX_PLAYERS,"spk ^"%s^"",g_911Sound2)
+ 
+ CleanUp(Args[],PassLen,Mode[10])
+ {
+@@ -1077,9 +1081,9 @@ Message(sender,reciever,Float:Dist,const Msg[])
+ 		ARP_ChatMessage(sender,reciever,Msg)
+ }
+ 
+-GetPhonePlayers(Players[32],&Playersnum,Player)
++GetPhonePlayers(Players[MAX_PLAYERS],&Playersnum,Player)
+ {
+-	for(new id = 1;id <= 32;id++)
++	for(new id = 1;id <= MAX_PLAYERS;id++)
+ 	{		
+ 		if(!is_user_connected(id) || !is_user_alive(id) || (!ARP_GetUserItemNum(id,g_Motorola) && !ARP_GetUserItemNum(id,g_Nokia) && !ARP_GetUserItemNum(id,g_Sony)) || id == Player)
+ 			continue
+@@ -1109,7 +1113,7 @@ public _Bug(id,ItemId)
+ 	if(!Index || !is_user_alive(Index))
+ 		return client_print(id,print_chat,"[ARP] You are not looking at any people to bug.")
+ 	
+-	g_Bugged[Index] |= (1<<(id - 1))
++	g_Bugged[Index][id] = 1
+ 	
+ 	new Name[33]
+ 	get_user_name(Index,Name,32)
+@@ -1149,11 +1153,11 @@ public _Scanner(id,ItemId)
+ 
+ public Scan(Params[2])
+ {
+-	new id = Params[0],Index = Params[1],Players[32],Playersnum,Bugsnum
++	new id = Params[0],Index = Params[1],Players[MAX_PLAYERS],Playersnum,Bugsnum
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+-		if(g_Bugged[Index] & (1<<(Players[Count]) - 1))
++		if(g_Bugged[Index][Players[Count]])
+ 			Bugsnum++
+ 	
+ 	if(Bugsnum)
+@@ -1189,16 +1193,16 @@ public Scan(Params[2])
+ 		}
+ 	}
+ 	
+-	g_Bugged[Index] = 0
++	arrayset(g_Bugged[Index],0,sizeof g_Bugged[])
+ }
+ 
+ PrintBugMessage(id,Msg[])
+ {
+-	new Players[32],Playersnum
++	new Players[MAX_PLAYERS],Playersnum
+ 	get_players(Players,Playersnum)
+ 			
+ 	for(new Count;Count < Playersnum;Count++)
+-		if(is_user_alive(Players[Count]) && g_Bugged[id] & (1<<(Players[Count] - 1)))
++		if(is_user_alive(Players[Count]) && g_Bugged[id][Players[Count]])
+ 			client_print(Players[Count],print_chat,"[BUG] %s",Msg)
+ }
+ 
+diff --git a/base/addons/amxmodx/scripting/ARP_Zones.sma b/base/addons/amxmodx/scripting/ARP_Zones.sma
+index 604079e..fb66cef 100644
+--- a/base/addons/amxmodx/scripting/ARP_Zones.sma
++++ b/base/addons/amxmodx/scripting/ARP_Zones.sma
+@@ -7,7 +7,7 @@
+ #include <ApolloRP_Chat>
+ #include <xs>
+ 
+-new gZone[33][33]
++new gZone[MAX_PLAYERS + 1][33]
+ 
+ new TravTrie:gZones
+ 
+@@ -152,7 +152,7 @@ public client_PreThink( id )
+ 	if ( !is_user_connected( id ) )
+ 		return
+ 	
+-	static Float:lastOrigin[33][3], Float:lastCheck[33]
++	static Float:lastOrigin[MAX_PLAYERS + 1][3], Float:lastCheck[MAX_PLAYERS + 1]
+ 	new Float:newOrigin[3], Float:curTime = get_gametime()
+ 	
+ 	pev( id, pev_origin, newOrigin )
+diff --git a/base/addons/amxmodx/scripting/include/ApolloRP_Chat.inc b/base/addons/amxmodx/scripting/include/ApolloRP_Chat.inc
+index 174c943..c015669 100644
+--- a/base/addons/amxmodx/scripting/include/ApolloRP_Chat.inc
++++ b/base/addons/amxmodx/scripting/include/ApolloRP_Chat.inc
+@@ -67,7 +67,7 @@ stock ARP_StdChat(from,to,const msg[])
+ {		
+ 	if(!to)
+ 	{		
+-		new Players[32],Playersnum
++		new Players[MAX_PLAYERS],Playersnum
+ 		get_players(Players,Playersnum)
+ 		
+ 		for(new Count;Count < Playersnum;Count++)
+diff --git a/base/addons/amxmodx/scripting/include/ApolloRP_Jobs.inc b/base/addons/amxmodx/scripting/include/ApolloRP_Jobs.inc
+index f67d45c..d9eff9c 100644
+--- a/base/addons/amxmodx/scripting/include/ApolloRP_Jobs.inc
++++ b/base/addons/amxmodx/scripting/include/ApolloRP_Jobs.inc
+@@ -127,7 +127,7 @@ stock ARP_IsJobAdmin(id)
+ 
+ stock ARP_CopNum()
+ {
+-	new Players[32],Playersnum,Num
++	new Players[MAX_PLAYERS],Playersnum,Num
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+@@ -139,7 +139,7 @@ stock ARP_CopNum()
+ 
+ stock ARP_MedNum()
+ {
+-	new Players[32],Playersnum,Num
++	new Players[MAX_PLAYERS],Playersnum,Num
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+diff --git a/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc b/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
+index 5451a6d..c8bf2f5 100644
+--- a/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
++++ b/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
+@@ -109,7 +109,7 @@ stock ARP_PropertyGetOwner(property)
+ 	new Authid[36]
+ 	ARP_PropertyGetOwnerAuth(property,Authid,35)
+ 	
+-	new PlayerAuthid[36],Players[32],Playersnum,Player
++	new PlayerAuthid[36],Players[MAX_PLAYERS],Playersnum,Player
+ 	get_players(Players,Playersnum)
+ 	
+ 	for(new Count;Count < Playersnum;Count++)
+diff --git a/base/addons/amxmodx/scripting/include/ApolloRP_SQL.inc b/base/addons/amxmodx/scripting/include/ApolloRP_SQL.inc
+index a564868..a47d1cf 100644
+--- a/base/addons/amxmodx/scripting/include/ApolloRP_SQL.inc
++++ b/base/addons/amxmodx/scripting/include/ApolloRP_SQL.inc
+@@ -15,23 +15,13 @@ native Handle:ARP_SqlHandle()
+ // Gets the name of a table
+ native ARP_GetTable(TABLES:table,value[],len)
+ 
++// Quotes a value for a query, in place, the way the active driver does it (SQL_QuoteString); len is the most
++// characters the buffer holds, as for charsmax. The buffer has to be room for the quotes it doubles.
+ stock ARP_SqlEscape(string[],len)
+ {
+-	switch(ARP_SqlMode())
+-	{
+-		case MYSQL :
+-		{
+-			replace_all(string,len,"\\","\\\\")
+-			replace_all(string,len,"\0","\\0")
+-			replace_all(string,len,"\n","\\n")
+-			replace_all(string,len,"\r","\\r")
+-			replace_all(string,len,"\x1a","\Z")
+-			replace_all(string,len,"'","\'")
+-			replace_all(string,len,"^"","\^"")
+-		}
+-		case SQLITE :
+-			replace_all(string,len,"'","''")
+-	}
++	static Value[4096]
++	copy(Value,charsmax(Value),string)
++	SQL_QuoteString(Empty_Handle,string,len,Value)
+ }
+ 
+ /*
+diff --git a/base/addons/amxmodx/scripting/include/celltravtrie.inc b/base/addons/amxmodx/scripting/include/celltravtrie.inc
+index 4ae335a..d743779 100644
+--- a/base/addons/amxmodx/scripting/include/celltravtrie.inc
++++ b/base/addons/amxmodx/scripting/include/celltravtrie.inc
+@@ -205,8 +205,11 @@ stock TravTrieClear(TravTrie:trie)
+     new Array:iter;
+     if(!TrieGetCell(Trie:trie,"",any:iter)) { TrieClear(Trie:trie); return; }
+ 
++    // H9: TrieClear removes the "" key with the others, and the key list is behind it: it goes back under
++    // its key, or nothing could be stored in the trie again
+     ArrayClear(iter);
+     TrieClear(Trie:trie);
++    TrieSetCell(Trie:trie,"",any:iter);
+ }
+ 
+ //stock TravTrieSize(TravTrie:trie) return TrieGetSize(trie) - 1;
