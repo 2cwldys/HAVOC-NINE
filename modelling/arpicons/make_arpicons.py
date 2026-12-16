@@ -107,7 +107,7 @@ def with_rim(rgb, alpha):
     return out, grown
 
 
-UNIFORMS = os.path.join(ROOT, "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "uniforms.ini")
+UNIFORMS = os.path.join(ROOT, "H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "uniforms.ini")
 
 
 def uniform_aliases(names):

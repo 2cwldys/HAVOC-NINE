@@ -9,19 +9,19 @@
 
 Read only: it reads the sources, it runs no game and writes only the file you name. Sources (all under --root):
     H9XASH\\ts\\addons\\amxmodx\\configs\\plugins.ini                      the order the server loads the ARP plugins in (build.bat's ARP_TARGETS must agree)
-    apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_*.sma, include\\*.inc  the ARP_RegisterItems of the plugins plugins.ini lists (ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_TalkArea, ARP_TS,
+    H9ApolloRP\\base\\addons\\amxmodx\\scripting\\ARP_*.sma, include\\*.inc  the ARP_RegisterItems of the plugins plugins.ini lists (ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_TalkArea, ARP_TS,
                                                                            ARP_H9Ships, ARP_Inventory with ApolloRP_H9Gear.inc, ARP_Siege, ARP_Uniforms, ARP_H9Trash, ARP_H9Shielding,
                                                                            ARP_H9Turrets, ARP_H9Cloak, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining,
                                                                            ARP_H9Carry): the calls, the
                                                                            tables the loops read, the switches that guard them; the gun tables of ARP_TS
-    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\arp.cfg                the switches (arp_h9_water, arp_h9_ships ...) and the numbers the lines of the catalogue quote; a cvar it does not set has its plugin's default
-    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\uniforms.ini           ARP_Uniforms' items: one a section
-    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\crafting*.ini          ARP_H9Craft's items: crafting.ini's [benches], the [items] of crafting.ini and of each bench's crafting_<word>.ini
-    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\crystals.ini           what ARP_H9Mining's crystals say they fetch and whether they are contraband
-    apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_NPCs.sma               how npcs.ini is read (the order of its keywords, the name -> item rule)
-    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\maps\\<map>\\npcs.ini       the shops of h9_tsrp_hive and h9_tsrp_newbyzantium
+    H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\arp.cfg               the switches (arp_h9_water, arp_h9_ships ...) and the numbers the lines of the catalogue quote; a cvar it does not set has its plugin's default
+    H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\uniforms.ini          ARP_Uniforms' items: one a section
+    H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\crafting*.ini         ARP_H9Craft's items: crafting.ini's [benches], the [items] of crafting.ini and of each bench's crafting_<word>.ini
+    H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\crystals.ini          what ARP_H9Mining's crystals say they fetch and whether they are contraband
+    H9ApolloRP\\base\\addons\\amxmodx\\scripting\\ARP_NPCs.sma              how npcs.ini is read (the order of its keywords, the name -> item rule)
+    H9ApolloRP\\base\\addons\\amxmodx\\configs\\arp\\maps\\<map>\\npcs.ini      the shops of h9_tsrp_hive and h9_tsrp_newbyzantium
     H9XASH\\ts\\addons\\amxmodx\\scripting\\include\\tsconst.inc              the names of TS's weapon numbers
-    apollo-rp\\base\\addons\\amxmodx\\scripting\\include\\ApolloRP_TS.inc    the number of TS weapons
+    H9ApolloRP\\base\\addons\\amxmodx\\scripting\\include\\ApolloRP_TS.inc   the number of TS weapons
     src\\build.bat                                                          ARP_TARGETS: the plugins it appends to plugins.ini that plugins.ini does not list yet
 
 The item numbers are the ARP core's item ids: the order ARP_RegisterItem is called in, from 1. The core calls the forward ARP_RegisterItems in its precache and
@@ -41,8 +41,8 @@ import sys
 import textwrap
 
 DEFAULT_ROOT = r"D:\Downloads\TSM"
-SCRIPTING = os.path.join("apollo-rp", "base", "addons", "amxmodx", "scripting")
-MAPDIR = os.path.join("apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "maps")
+SCRIPTING = os.path.join("H9ApolloRP", "base", "addons", "amxmodx", "scripting")
+MAPDIR = os.path.join("H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "maps")
 MAPS = ("h9_tsrp_hive", "h9_tsrp_newbyzantium")
 MAP_SHORT = {"h9_tsrp_hive": "hive", "h9_tsrp_newbyzantium": "NB"}
 PLUGINS_INI = os.path.join("H9XASH", "ts", "addons", "amxmodx", "configs", "plugins.ini")
@@ -50,10 +50,10 @@ TSCONST = os.path.join("H9XASH", "ts", "addons", "amxmodx", "scripting", "includ
 BUILD_BAT = os.path.join("src", "build.bat")
 DESC_LEN = 63          # the core keeps get_string(3, Description, 63)
 NAME_LEN = 32          # and get_string(1, Name, 32)
-ARP_CFG = os.path.join("apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "arp.cfg")
+ARP_CFG = os.path.join("H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "arp.cfg")
 INCLUDES = os.path.join(SCRIPTING, "include")
-UNIFORMS_INI = r"apollo-rp\base\addons\amxmodx\configs\arp\uniforms.ini"
-CONFIGS_ARP = os.path.join("apollo-rp", "base", "addons", "amxmodx", "configs", "arp")
+UNIFORMS_INI = r"H9ApolloRP\base\addons\amxmodx\configs\arp\uniforms.ini"
+CONFIGS_ARP = os.path.join("H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp")
 CRAFTING_INI = os.path.join(CONFIGS_ARP, "crafting.ini")
 
 

@@ -1,5 +1,5 @@
 /*
- * ApolloRP_H9Pay.inc -- H9: the salary a job pays, set from outside (ARP_PayScale; docs\APOLLO_RP.txt, section 8; apollo-rp\ORIGIN.txt, item 49).
+ * ApolloRP_H9Pay.inc -- H9: the salary a job pays, set from outside (ARP_PayScale; docs\APOLLO_RP.txt, section 8; H9ApolloRP\ORIGIN.txt, item 49).
  *
  * ARP_Core pays each player the salary of his job as the core holds it (the job's row when it was read), and every screen that shows a salary (the HUD, /menu, the employment offer,
  * arp_joblist) reads the same number from the core. ARP_H9SetJobSalary changes that number in memory, so that the pay and the screens agree on what a plugin decides a job pays.

@@ -666,7 +666,7 @@ doors, properties, NPCs or zones until one is made; H9's two have theirs (item 1
    again: numargs() in the two stock functions, Params in the two natives. Not formatting an already-formatted string is independently right, because a per
    cent sign in a player's own text is text and not a format specifier.
    H9-arpfix.patch is NOT regenerated for this: no stock Apollo RP tree is in this repository to diff against, so the patch files carry what they carried
-   before. The change is in apollo-rp\base and in this log, which is what a rebuild from this repository uses.
+   before. The change is in H9ApolloRP\base and in this log, which is what a rebuild from this repository uses.
 53. Recruiting offices (ARP_NPCs.sma: the NPC type recruiter, its handler RecruiterHandle, menu RecruiterMenuHandle and the npcs.ini line hirejob, carried by H9-arprecruit.patch; configs\arp\arp.cfg;
    configs\arp\maps\h9_tsrp_hive\npcs.ini; COMMANDS.txt; docs\ARP_CONTENT.txt, 6; docs\ARP_H9_ADDITIONS.txt, 1.11; docs\ARP_COMMANDS.txt; docs\APOLLO_RP.txt, 10). THE OWNER'S WORDS (2026-11-13): no
    recruiter for the Proletarians, because people start as one; recruiters for the Middle Sea Republic and for the Insurrection, which also release a member back to a Proletarian. WHAT IT IS: an NPC of type
@@ -747,7 +747,7 @@ doors, properties, NPCs or zones until one is made; H9's two have theirs (item 1
    arp_h9_holder_hud adds "Held by: <name>"; arp_h9_siege_doors_close shuts the doors a siege left open (force_use, as the core uses a door); arp_h9_holder_hire lets the claimant of a
    Proletarian town hire the jobs of arp_h9_cops_pro. Without ARP_Siege it idles with one log line. HOW TO GO BACK: its eight switches at 0, or ARP_SiegeDoors out of plugins.ini: the cores'
    questions then get no answer and the doors, plaques and hiring are stock ARP's; it wrote nothing anywhere.
-   before. The change is in apollo-rp\base and in this log, which is what a rebuild from this repository uses.
+   before. The change is in H9ApolloRP\base and in this log, which is what a rebuild from this repository uses.
 
 56. Solid NPCs off the floor, and automatic prop boxes (ARP_Core.sma; ARP_PropClip.sma, H9's own, in no patch; configs\arp\arp.cfg; configs\arp\maps\h9_tsrp_hive\npcs.ini).
    ARP_Core sets an NPC's solid type before its size: setting the size links the NPC into the world's collision lists, and an NPC linked while still SOLID_NOT stayed

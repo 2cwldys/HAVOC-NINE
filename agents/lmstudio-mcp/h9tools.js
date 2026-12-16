@@ -120,9 +120,9 @@ const RULES = [
             "repo, so an edit made here is overwritten by the next export. Edit the master's copy.",
     },
     {
-        when: (p) => p.startsWith("apollo-rp/"),
+        when: (p) => p.startsWith("H9ApolloRP/"),
         text:
-            "APOLLO RP, as H9 builds it. Every H9 change to it is recorded in apollo-rp/ORIGIN.txt with\n" +
+            "APOLLO RP, as H9 builds it. Every H9 change to it is recorded in H9ApolloRP/ORIGIN.txt with\n" +
             "its own H9-*.patch diff; add yours there. docs/APOLLO_RP.txt is what a player sees.",
     },
     {
@@ -309,8 +309,8 @@ function toolFind(server, z) {
             if (kind === "plugin") {
                 const low = needle.toLowerCase();
                 const hits = [];
-                // the plugin sources sit in the repo root and in apollo-rp; one level each, no walk
-                for (const dir of [".", "apollo-rp", "include"]) {
+                // the plugin sources sit in the repo root and in H9ApolloRP; one level each, no walk
+                for (const dir of [".", "H9ApolloRP", "include"]) {
                     for (const f of list(join(root, dir), (x) => /\.(sma|inc)$/i.test(x))) {
                         if (f.toLowerCase().includes(low)) hits.push((dir === "." ? "" : dir + "/") + f);
                     }
@@ -318,7 +318,7 @@ function toolFind(server, z) {
                 return ok(hits.length
                     ? "Plugin sources matching \"" + needle + "\":\n  " + hits.slice(0, MAX_HITS).join("\n  ") +
                       "\n\nBuild them with build.bat, and only the ones that changed (h9_rules on a .sma says why)."
-                    : "No .sma or .inc in the repo root, apollo-rp/ or include/ matches \"" + needle + "\".");
+                    : "No .sma or .inc in the repo root, H9ApolloRP/ or include/ matches \"" + needle + "\".");
             }
 
             if (kind === "patch") {

@@ -318,7 +318,7 @@ console.log(`${NAME}: ${lines.length} containers for ${lines.length + none.lengt
 for (const n of none) console.log(`  NO PLACE ${n}`);
 
 if (process.argv.includes("deploy")) {
-  for (const to of [MAPS, join(HERE, "..", "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)]) {
+  for (const to of [MAPS, join(HERE, "..", "H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)]) {
     if (!existsSync(to)) continue;
     copyFileSync(out, join(to, "storage.ini"));
     console.log(`copied to ${join(to, "storage.ini")}`);

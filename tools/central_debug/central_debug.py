@@ -1350,7 +1350,7 @@ def write_bundle(backend, ch_id, note):
         "  * arp_log actions: create, delete, claim, save (money before/after, items changed), release, move, admin_edit",
         "    (by, what, before, after). Money is checked as whole numbers from 0 to 1e12; items as 1 to 48 printable ASCII",
         "    characters, counts 1 to 1000000, at most 256 kinds a container; data at most 16384 bytes.",
-        "  * The game side is the AMX Mod X plugin ARP_H9Central (apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_H9Central.sma).",
+        "  * The game side is the AMX Mod X plugin ARP_H9Central (H9ApolloRP\\base\\addons\\amxmodx\\scripting\\ARP_H9Central.sma).",
         "",
         "THE CODE",
         "--------",

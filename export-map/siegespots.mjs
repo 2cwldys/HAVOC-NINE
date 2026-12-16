@@ -589,7 +589,7 @@ if (option("plan")) {
 }
 
 if (process.argv.includes("deploy")) {
-  for (const to of new Set([MAPS, join(HERE, "..", "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)])) {
+  for (const to of new Set([MAPS, join(HERE, "..", "H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)])) {
     if (!existsSync(to)) continue;
     const there = join(to, "siege_spots.ini");
     if (existsSync(there) && text(there) !== text(spots) && !process.argv.includes("--force")) {

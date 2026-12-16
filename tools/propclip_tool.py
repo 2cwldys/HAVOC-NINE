@@ -1,4 +1,4 @@
-"""propclip_tool.py -- the tool of ARP_PropClip (apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_PropClip.sma).
+"""propclip_tool.py -- the tool of ARP_PropClip (H9ApolloRP\\base\\addons\\amxmodx\\scripting\\ARP_PropClip.sma).
 
 Reads a roleplay map's BSP (the entity lump) and the studio models its ts_model props use, works out the world-aligned box
 each prop fills, and writes, lists or checks the lines of configs\\arp\\maps\\<map>\\propclip.ini.

@@ -20,14 +20,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REL = dict(
-    sql=r"apollo-rp\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\h9_tsrp_hive.sql",
-    mig=r"apollo-rp\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\price_migration.txt",
-    npcs=r"apollo-rp\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\npcs.ini",
-    cfg=r"apollo-rp\base\addons\amxmodx\configs\arp\arp.cfg",
+    sql=r"H9ApolloRP\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\h9_tsrp_hive.sql",
+    mig=r"H9ApolloRP\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\price_migration.txt",
+    npcs=r"H9ApolloRP\base\addons\amxmodx\configs\arp\maps\h9_tsrp_hive\npcs.ini",
+    cfg=r"H9ApolloRP\base\addons\amxmodx\configs\arp\arp.cfg",
     content=r"docs\ARP_CONTENT.txt",
     apollo=r"docs\APOLLO_RP.txt",
     tax=r"docs\ARP_TAX_CHECKS.txt",
-    origin=r"apollo-rp\ORIGIN.txt",
+    origin=r"H9ApolloRP\ORIGIN.txt",
 )
 results = []
 

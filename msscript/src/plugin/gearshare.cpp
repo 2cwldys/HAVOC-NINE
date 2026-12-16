@@ -1,7 +1,7 @@
 // msscript: one inventory with Apollo RP. Where its plugin ARP_Inventory runs with arp_h9_gear 1 (it says so in the cvar
 // arp_h9_gear_on), a character's items are Apollo RP's: they lie in its cells, its database keeps them, and its window shows
 // them; its wallet is the character's gold. What is here is a copy to equip from: m_Inventory holds the same counts, and
-// m_Gold the same amount. (HAVOC 9's apollo-rp, include/ApolloRP_H9Gear.inc, has the other half and lists the commands.)
+// m_Gold the same amount. (HAVOC 9's H9ApolloRP, include/ApolloRP_H9Gear.inc, has the other half and lists the commands.)
 //
 // An item is known by its key, "<script>#<roll in hex>" (gun_m60#8f3a21bc; #0: a plain one), and "-<state in hex>" after it when
 // it is worn or has attachments (gun_m60#8f3a21bc-41; inventory.h MSSTATE_*). Every count that is told is the count as it is

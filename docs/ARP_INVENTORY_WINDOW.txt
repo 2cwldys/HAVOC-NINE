@@ -2,7 +2,7 @@ APOLLO RP INVENTORY AND EXCHANGE, THE WINDOW -- what the player sees and does (t
 ==============================================================================================================
 
 What it is. On an H9 game Apollo RP's inventory is a window of cells (tiles) the player works with the mouse, two players can swap
-items and money in a window of their own, and a player can search one who is handcuffed in a third. The server half is the plugin ARP_Inventory (apollo-rp, docs\APOLLO_RP.txt: the rules of the
+items and money in a window of their own, and a player can search one who is handcuffed in a third. The server half is the plugin ARP_Inventory (H9ApolloRP, docs\APOLLO_RP.txt: the rules of the
 cells, stacks, a full inventory, the exchange, the switches and the table of what each one turns off); the client half is reTS\cl_dll
 h9_arpinv.cpp (the engine's part), h9_arpinv_ui.h (the rules of the mouse and keys), h9_arpinv_draw.h (the drawing) and
 h9_arpinv_model.h (the three messages). A game that does not draw it, a player whose cl_h9_arpinv or cl_h9_arpvgui is 0 and a server with
@@ -257,7 +257,7 @@ H9's own weapons, the PPSh-41, the laser rifle and the red laser MG42, are rende
 w_laserrifle.mdl and w_mg42.mdl; weapons_h9.json, baked_h9\) and come after the drawings of ICONS (frames 92, 93 and 94; the MG42's moved the drawings
 of LATER on by one, which nothing reads by number). Their names are "PPSh-41", "Laser Rifle" and "Red Laser MG42", and the spellings PPSH-41, PPSh41,
 PPSH41, LASER RIFLE, Laser rifle, LaserRifle, RED LASER MG42, Red laser MG42, RedLaserMG42 and MG42 give the same frames. Apollo RP's ARP_TS registers both weapons as items of
-those names (apollo-rp\ORIGIN.txt, 34), so a tile shows one as soon as a player has it; on a server whose h9_customweapons is 0 using the item gives it back.
+those names (H9ApolloRP\ORIGIN.txt, 34), so a tile shows one as soon as a player has it; on a server whose h9_customweapons is 0 using the item gives it back.
 
 The window's colours are H9's purple, or the colour the player gave the panels (cl_h9_vgui_r, _g, _b: docs\H9_VGUI.txt 4k); its warning, money and
 stock colours (red, green, yellow) are not moved.
@@ -268,7 +268,7 @@ panel (h9_arphud.cpp) draws that item's frame above the banner, centred, two or 
 below the banner when the top of the screen leaves no room, fading with it. The panel reads the sheet itself (vgui_H9Panel.cpp, H9ItemPicture
 and CH9PicturePanel: the frame's RGBA as a VGUI bitmap, kept for the life of the client). cl_h9_arphud_icon 0 hides it.
 
-The same sheet also stands in the world, over the pack itself, for everybody who sees the pack (arp_h9_itemicon on the server, docs\APOLLO_RP.txt, 2, and apollo-rp\ORIGIN.txt, 28):
+The same sheet also stands in the world, over the pack itself, for everybody who sees the pack (arp_h9_itemicon on the server, docs\APOLLO_RP.txt, 2, and H9ApolloRP\ORIGIN.txt, 28):
 a camera-facing sprite of the item's frame, 19 units across, over the backpack. It needs no client change: the sheet is a sprite the engine draws, its type SPR_FWD_PARALLEL faces
 the viewer, and the server precaches it (a client that lacks the file has it sent). A client of an older build shows it as well.
 

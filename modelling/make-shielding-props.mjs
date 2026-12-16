@@ -4,7 +4,7 @@
 // The origin is on the floor, in the middle: a dropped item's origin comes to rest on the floor itself (configs\arp\itemmodels.ini names them).
 // One bone, one idle sequence, textures inside.
 //
-//   node modelling/make-shielding-props.mjs [output folder, default apollo-rp/base/models/arp] [--look <folder>]     (needs the smak folder beside modelling)
+//   node modelling/make-shielding-props.mjs [output folder, default H9ApolloRP/base/models/arp] [--look <folder>]     (needs the smak folder beside modelling)
 //
 // --look also writes w_shield_look.png there: the four from two sides.
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -16,7 +16,7 @@ const HERE = join(fileURLToPath(import.meta.url), "..");
 const args = process.argv.slice(2);
 const looks = args.indexOf("--look");
 const LOOK = looks < 0 ? "" : args.splice(looks, 2)[1];
-const OUT = args[0] ?? join(HERE, "..", "apollo-rp", "base", "models", "arp");
+const OUT = args[0] ?? join(HERE, "..", "H9ApolloRP", "base", "models", "arp");
 mkdirSync(OUT, { recursive: true });
 const { fbm, bell, mix, step, times } = workshop;
 

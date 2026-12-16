@@ -50,7 +50,7 @@ const VERBOSE = flag("verbose");
 // A folder's name with no slash is a submodule: git names a gitlink by the folder alone, so
 // "SMAK/" would never match the commit that bumps it.
 const AREAS = [
-  ["The game", ["ts/", "reTS/", "AMXMODX/", "src/", "rcbot-patch/", "metamod-r/", "apollo-rp/", "EntMod4/"]],
+  ["The game", ["ts/", "reTS/", "AMXMODX/", "src/", "rcbot-patch/", "metamod-r/", "H9ApolloRP/", "EntMod4/"]],
   ["The client and the engine", ["xash3d-fwgs/", "xash3d-h9-patches/", "H9XASH/", "xash3d-fwgs"]],
   ["Maps", ["maps/", "export-map/", "mapsrc/", "export-map", "sdhlt"]],
   ["Models and sounds", ["modelling/", "SMAK/", "laserrifle/", "hyperframes/", "SMAK", "hyperframes"]],

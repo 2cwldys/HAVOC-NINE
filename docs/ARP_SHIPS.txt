@@ -128,7 +128,7 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    the game has the password it had before again. A password the player set for his game himself is passed on in the same way, when it is
    up to 32 letters and digits: who follows him through a city's gate need not know it. With another one his chat says that they cannot.
    That needs havoc9.org's arpspace.js of 2026-12-14 or later, which takes 1 to 32 characters (it took 8 to 32): the site goes out
-   before the plugins (apollo-rp\ORIGIN.txt, 146; docs\ARP_CENTRAL.txt, 7).
+   before the plugins (H9ApolloRP\ORIGIN.txt, 146; docs\ARP_CENTRAL.txt, 7).
  * THE NAME OF THE SHIP'S GAME. A player's own game that runs his ship in open space is called "<name>'s ship" in the lists of games:
    the character's name where the game knows it (the list of ships has it for the character's slot, or it is the name he went by on
    the roleplay server he left), else the player's. Landed on another map it has his own name for servers again; back in open space the

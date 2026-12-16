@@ -28,7 +28,7 @@ if (!NAME || NAME === "deploy") {
 }
 const option = (name, otherwise) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? otherwise;
 const TS = join(HERE, "..", "H9XASH", "ts");
-const MASTER = join(HERE, "..", "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME);
+const MASTER = join(HERE, "..", "H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME);
 const MAPS = existsSync(MASTER) ? MASTER : join(TS, "addons", "amxmodx", "configs", "arp", "maps", NAME);
 const EACH = Number(option("each", 5));
 

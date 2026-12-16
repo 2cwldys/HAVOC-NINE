@@ -312,7 +312,7 @@
           | health and team box powerup icons H-56                        |
           +---------------------------------------------------------------+
 
- 1e. Apollo RP's menus (include\ApolloRP_VGui.inc, apollo-rp\)
+ 1e. Apollo RP's menus (include\ApolloRP_VGui.inc, H9ApolloRP\)
 
  The client menu (arp_menu, say /menu) is filled by plugins calling ARP_AddMenuItem while it is displayed; ARP_H9Menu adds
  Inventory, My money and job, Jobs on this map and Commands. The player's HUD at the left of the screen (title, wallet, bank, payday, salary, job, and the lines other plugins add) is an
@@ -431,7 +431,7 @@
                               ON or OFF, 0 Close                              arptax.pay     TaxMenuHandle
  ARP_HUD, ARP_HungerMod, ARP_RobMod and ARP_Zones show no menu. ARP_CS and ARP_TFC are not built, and
  the author's extra\ plugins are not shipped. ARP is paused on a map that is not a roleplay map
- (apollo-rp\ORIGIN.txt 1), so none of this runs there.
+ (H9ApolloRP\ORIGIN.txt 1), so none of this runs there.
 
  The HUD as panels (H9ArpHud, reTS cl_dll\h9_arphud.cpp, ARP_Core.sma RenderHud). Not part of the H9Vgui message: a message of
  its own, because what the client does with it is Apollo RP's, and its switches are the player's. A player whose game keeps the
@@ -1710,7 +1710,7 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
       a re-offered menu costs a 30-byte TWIN while its rows stay the same.
    9. Test with cl_h9_vgui 0 and with a game that is not H9XASH.
   10. A plugin whose menus are made with menu_create() (AMX Mod X writes their text, so a twin cannot
-      be paired with it) pages them itself for an H9 player: apollo-rp's ApolloRP_VGui.inc, section 1e,
+      be paired with it) pages them itself for an H9 player: H9ApolloRP's ApolloRP_VGui.inc, section 1e,
       is a drop-in for the menu_display() call, and gives every other player menu_display().
 
  A worked example: a ready check

@@ -137,7 +137,7 @@ if (dealer) console.log(`dealer ${dealer.at.join(" ")} looks ${dealer.yaw}, wort
 else console.log("NO PLACE for the dealer");
 
 if (process.argv.includes("deploy"))
-  for (const to of [MAPS, join(HERE, "..", "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)])
+  for (const to of [MAPS, join(HERE, "..", "H9ApolloRP", "base", "addons", "amxmodx", "configs", "arp", "maps", NAME)])
     if (existsSync(to)) {
       copyFileSync(out, join(to, "trash.ini"));
       console.log(`copied to ${join(to, "trash.ini")}`);

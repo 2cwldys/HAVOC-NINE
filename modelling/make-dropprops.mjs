@@ -5,7 +5,7 @@
 // They lie flat. The origin is on the floor, in the middle: a dropped item's origin comes to rest on the floor itself. The top of the picture is +x.
 // One bone, one idle sequence, textures inside.
 //
-//   node modelling/make-dropprops.mjs [output folder, default apollo-rp/base/models/arp] [--look <folder>]     (needs the smak folder beside modelling)
+//   node modelling/make-dropprops.mjs [output folder, default H9ApolloRP/base/models/arp] [--look <folder>]     (needs the smak folder beside modelling)
 //
 // --look also writes <name>_look.png there: each model from two sides.
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -18,7 +18,7 @@ const args = process.argv.slice(2);
 const looks = args.indexOf("--look");
 const LOOK = looks < 0 ? "" : args.splice(looks, 2)[1];
 if (looks >= 0 && !LOOK) throw new Error("--look needs a folder");
-const OUT = args[0] ?? join(HERE, "..", "apollo-rp", "base", "models", "arp");
+const OUT = args[0] ?? join(HERE, "..", "H9ApolloRP", "base", "models", "arp");
 mkdirSync(OUT, { recursive: true });
 const { fbm, bell, mix, step, times, rivet } = workshop;
 

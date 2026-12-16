@@ -17,7 +17,7 @@ plan.mjs has every place and height.
                  --compile             and out/adv_space_derelict_1.bsp: BSP2, -engine xash, -threads 6, with the 2cwldys/sdhlt
                                        fork's xash kit (export-map/compilers-xash), under the heavy-job lock (../heavy.mjs)
                  --install             copies the bsp and the subbsp to H9XASH/ts/maps, the sky to H9XASH/ts/gfx/env, and air.ini and gates.ini to
-                                       configs/arp/maps/adv_space_derelict_1/ in H9XASH and in apollo-rp/base. Refuses while
+                                       configs/arp/maps/adv_space_derelict_1/ in H9XASH and in H9ApolloRP/base. Refuses while
                                        the game runs.
   node shots.mjs <set> [--bright]      pictures, out/renders/<set> (--bright lifts the dark to see the shapes)
   node ../../SMAK/bin/smak.mjs map-reach out/adv_space_derelict_1.bsp

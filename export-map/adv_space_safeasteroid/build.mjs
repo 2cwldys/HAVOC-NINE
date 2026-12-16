@@ -2,7 +2,7 @@
 //   python textures.py && node wad.mjs && node sky.mjs      once, or after a change to them
 //   node build.mjs [--compile [--draft]] [--crystals]      out/adv_space_safeasteroid.map, and the .bsp (BSP2: docs/XASH_MAPPING_LIMITATIONS.txt)
 // It writes as well: out/crystals.ini (the crystals and ore to mine; the build copies it into configs/arp/maps/adv_space_safeasteroid of H9XASH and
-// apollo-rp/base) and out/tsrp_roamspots_adv_space_safeasteroid.cfg (the patrols' and citizens' spots; copied into H9XASH's configs/, as the hive's).
+// H9ApolloRP/base) and out/tsrp_roamspots_adv_space_safeasteroid.cfg (the patrols' and citizens' spots; copied into H9XASH's configs/, as the hive's).
 // --crystals draws the crystals and ore as brushes, for pictures; in the game they are the plugin's (ARP_H9Mining).
 import { heavyLock } from "../heavy.mjs";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -423,8 +423,8 @@ writeFileSync(join(OUT, "crystals.ini"), placesIni());
 const roamFile = `tsrp_roamspots_${NAME}.cfg`, roamText = [`// ${roamFile} -- where ARP_H9Guards' patrols and tsrp_roambots' citizens come and walk.`, `// Written by ${MADE} from its plan (the hangar's floor off the pads, the station's rooms, the mines' floor): do not edit.`,
   "// roamspot <district> <x> <y> <z>   (a standing player's origin; the district is <town>_<n>, the town siege.ini's)", ...ROAM.map((s) => `roamspot ${s.district} ${s.at.join(" ")}`), ""].join("\r\n");
 writeFileSync(join(OUT, roamFile), roamText);
-// into the game's configs, both copies (H9XASH, apollo-rp/base), where the folders are
-for (const base of [join(GAME, "ts"), join(REPO, "apollo-rp/base")]) {
+// into the game's configs, both copies (H9XASH, H9ApolloRP/base), where the folders are
+for (const base of [join(GAME, "ts"), join(REPO, "H9ApolloRP/base")]) {
   const cfg = join(base, "addons/amxmodx/configs"), dir = join(cfg, "arp/maps", NAME);
   if (existsSync(dir)) writeFileSync(join(dir, "crystals.ini"), placesIni());
   if (existsSync(cfg) && base === join(GAME, "ts")) writeFileSync(join(cfg, roamFile), roamText); // the hive's lives in H9XASH alone too

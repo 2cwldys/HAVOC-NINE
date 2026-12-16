@@ -21,8 +21,8 @@ class of problem.
 
 - `ts_matchmode.sma` -- the AMX Mod X plugin, ~19000+ lines. Build/deploy via
   `build.bat`.
-- `apollo-rp\` -- Apollo RP (the roleplay plugin set) as H9 builds it for The Specialists. `docs\APOLLO_RP.txt` is what it is and
-  what a player sees, `apollo-rp\ORIGIN.txt` every H9 change to it (with the `H9-*.patch` diffs), `docs\ARP_CONTENT.txt` the
+- `H9ApolloRP\` -- Apollo RP (the roleplay plugin set) as H9 builds it for The Specialists. `docs\APOLLO_RP.txt` is what it is and
+  what a player sees, `H9ApolloRP\ORIGIN.txt` every H9 change to it (with the `H9-*.patch` diffs), `docs\ARP_CONTENT.txt` the
   content of H9's two roleplay maps, `docs\ARP_INVENTORY.txt` (the server's half) and `docs\ARP_INVENTORY_WINDOW.txt` (the
   client's) the inventory and the exchange of goods, `docs\ARP_ADMINS.txt` how to give a player ARP admin (and, in 8, how to give yourself
   money, items and a job to test), `docs\ARP_COMMANDS.txt` every ARP command and what it does. Every H9 addition to

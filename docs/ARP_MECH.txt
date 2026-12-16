@@ -4,7 +4,7 @@ THE MECH (APOLLO RP AND THE ADVENTURE) -- how it works
 A mech is a vehicle you own, an item of your inventory. Set it down and it stands in the world; climb in and you ARE the Mech of the match modes'
 classes (ts_matchmode's Mech, Mech Warrior), with its health, its look, its speed, its M60 and its rocket launcher, until you climb out. Climb out
 and it stays where you left it, facing the way you faced, until its owner packs it back into his inventory or somebody destroys it.
-It works on every roleplay map and every adventure map. The plugin is ARP_H9Mech (apollo-rp\base\addons\amxmodx\scripting\ARP_H9Mech.sma).
+It works on every roleplay map and every adventure map. The plugin is ARP_H9Mech (H9ApolloRP\base\addons\amxmodx\scripting\ARP_H9Mech.sma).
 The switch is arp_h9_mech: 0 in the plugin (stock Apollo RP: no mechs), 1 in configs\arp\arp.cfg.
 
 1. BUYING ONE

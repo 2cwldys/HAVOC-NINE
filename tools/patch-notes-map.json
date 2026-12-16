@@ -127,8 +127,8 @@
     },
     {
       "name": "Apollo RP (the plugins and their include files)",
-      "sources": ["apollo-rp/base/addons/amxmodx/scripting/**"],
-      "notes": ["apollo-rp/H9-arpfix.patch", "apollo-rp/H9-menus.patch", "apollo-rp/H9-arpcontent.patch", "apollo-rp/ORIGIN.txt"]
+      "sources": ["H9ApolloRP/base/addons/amxmodx/scripting/**"],
+      "notes": ["H9ApolloRP/H9-arpfix.patch", "H9ApolloRP/H9-menus.patch", "H9ApolloRP/H9-arpcontent.patch", "H9ApolloRP/ORIGIN.txt"]
     }
   ],
   "engine": {

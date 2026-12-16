@@ -7,10 +7,10 @@ Reads only. Exit 1 when a check fails. What it checks (CONTEXT.md: "every H9 add
   cvars      every arp_h9_* cvar (and the few H9 cvars without the prefix) that an ARP plugin registers has a line in configs\\arp\\arp.cfg, an entry in COMMANDS.txt, and a mention in
              docs\\APOLLO_RP.txt and docs\\ARP_COMMANDS.txt;
   commands   every arp_h9_* console command and every chat command (/name) that an H9-only ARP plugin registers is in COMMANDS.txt and docs\\ARP_COMMANDS.txt;
-  patches    every apollo-rp\\H9*.patch note is named in apollo-rp\\ORIGIN.txt and in the index of docs\\APOLLO_RP.txt (7. WHERE THINGS ARE);
-  origin     the items of apollo-rp\\ORIGIN.txt are numbered 1..N with no gap, and the index says "items 1 to N";
+  patches    every H9ApolloRP\\H9*.patch note is named in H9ApolloRP\\ORIGIN.txt and in the index of docs\\APOLLO_RP.txt (7. WHERE THINGS ARE);
+  origin     the items of H9ApolloRP\\ORIGIN.txt are numbered 1..N with no gap, and the index says "items 1 to N";
   plugins    every ARP_*.sma of the masters is named in docs\\APOLLO_RP.txt or ORIGIN.txt;
-  links      every docs\\<file>, apollo-rp\\<file> and tools\\<file> that the ARP docs name exists.
+  links      every docs\\<file>, H9ApolloRP\\<file> and tools\\<file> that the ARP docs name exists.
 """
 import argparse
 import os
@@ -29,7 +29,7 @@ def rd(rel):
     return open(p, "rb").read().decode("latin-1").replace("\r\n", "\n")
 
 
-SCRIPTING = os.path.join(R, "apollo-rp", "base", "addons", "amxmodx", "scripting")
+SCRIPTING = os.path.join(R, "H9ApolloRP", "base", "addons", "amxmodx", "scripting")
 fails = []
 passes = 0
 
@@ -73,11 +73,11 @@ for fn, t in src.items():
             if m.group(1).startswith("arp_"):
                 cmds.setdefault(m.group(1), fn)
 
-arpcfg = rd(r"apollo-rp\base\addons\amxmodx\configs\arp\arp.cfg")
+arpcfg = rd(r"H9ApolloRP\base\addons\amxmodx\configs\arp\arp.cfg")
 commands_txt = rd("COMMANDS.txt")
 apollo = rd(r"docs\APOLLO_RP.txt")
 arpcmds = rd(r"docs\ARP_COMMANDS.txt")
-origin = rd(r"apollo-rp\ORIGIN.txt")
+origin = rd(r"H9ApolloRP\ORIGIN.txt")
 
 # ---- cvars -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 for c in sorted(h9cvars):
@@ -89,7 +89,7 @@ for c in sorted(h9cvars):
     check(c in arpcmds, "cvar %s: named in docs\\ARP_COMMANDS.txt" % c)
 
 # ---- the one switch: every H9 cvar is in the table arp_h9 0 works from ---------------------------------------------------------------------------
-off_table = dict(re.findall(r'\{"([a-z0-9_]+)",("[^"]*"|H9OFF_DETAIL)\}', rd(r"apollo-rp\base\addons\amxmodx\scripting\include\ApolloRP_H9Cfg.inc")))
+off_table = dict(re.findall(r'\{"([a-z0-9_]+)",("[^"]*"|H9OFF_DETAIL)\}', rd(r"H9ApolloRP\base\addons\amxmodx\scripting\include\ApolloRP_H9Cfg.inc")))
 for c in sorted(cvars):
     if c.startswith("arp_h9_") and c not in INTERNAL:
         check(c in off_table, "cvar %s (%s): in g_H9Off (ApolloRP_H9Cfg.inc), so that arp_h9 0 turns it off" % (c, cvars[c]))
@@ -104,9 +104,9 @@ idx_start = apollo.find("7. WHERE THINGS ARE")
 idx_end = apollo.find("8. JOBS AND SETUP BY MAP")
 index = apollo[idx_start:idx_end] if idx_start >= 0 and idx_end > idx_start else ""
 check(bool(index), "docs\\APOLLO_RP.txt has the index '7. WHERE THINGS ARE'")
-for fn in sorted(os.listdir(os.path.join(R, "apollo-rp"))):
+for fn in sorted(os.listdir(os.path.join(R, "H9ApolloRP"))):
     if re.match(r"H9.*\.patch$", fn):
-        check(fn in origin, "patch note %s: named in apollo-rp\\ORIGIN.txt" % fn)
+        check(fn in origin, "patch note %s: named in H9ApolloRP\\ORIGIN.txt" % fn)
         check(fn in index, "patch note %s: named in the index of docs\\APOLLO_RP.txt" % fn)
 
 # ---- ORIGIN items ----------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -126,9 +126,9 @@ for fn in sorted(src):
     check(base in apollo or base in origin, "plugin %s: named in docs\\APOLLO_RP.txt or ORIGIN.txt" % base)
 
 # ---- links -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
-LINK = re.compile(r"\b((?:docs|apollo-rp|tools|modelling)[\\/][A-Za-z0-9_.\\/-]+\.(?:txt|md|py|mjs|patch|ps1|cfg|sql|ini))")
+LINK = re.compile(r"\b((?:docs|H9ApolloRP|tools|modelling)[\\/][A-Za-z0-9_.\\/-]+\.(?:txt|md|py|mjs|patch|ps1|cfg|sql|ini))")
 seen = set()
-for name, text in (("docs\\APOLLO_RP.txt", apollo), ("docs\\ARP_COMMANDS.txt", arpcmds), ("apollo-rp\\ORIGIN.txt", origin), ("docs\\ARP_CONTENT.txt", rd(r"docs\ARP_CONTENT.txt")),
+for name, text in (("docs\\APOLLO_RP.txt", apollo), ("docs\\ARP_COMMANDS.txt", arpcmds), ("H9ApolloRP\\ORIGIN.txt", origin), ("docs\\ARP_CONTENT.txt", rd(r"docs\ARP_CONTENT.txt")),
                    ("docs\\ARP_ADMINS.txt", rd(r"docs\ARP_ADMINS.txt")), ("docs\\ARP_TAX_CHECKS.txt", rd(r"docs\ARP_TAX_CHECKS.txt"))):
     for m in LINK.finditer(text):
         ref = m.group(1).rstrip(".,;:)")
@@ -136,7 +136,7 @@ for name, text in (("docs\\APOLLO_RP.txt", apollo), ("docs\\ARP_COMMANDS.txt", a
             continue
         seen.add((name, ref))
         path = os.path.join(R, ref.replace("\\", os.sep).replace("/", os.sep))
-        ok = os.path.exists(path) or any(os.path.exists(os.path.join(R, d, os.path.basename(path))) for d in ("docs", "apollo-rp", "tools"))
+        ok = os.path.exists(path) or any(os.path.exists(os.path.join(R, d, os.path.basename(path))) for d in ("docs", "H9ApolloRP", "tools"))
         check(ok, "%s names %s: it exists" % (name, ref))
 
 print("\n%d checks, %d failed" % (passes + len(fails), len(fails)))

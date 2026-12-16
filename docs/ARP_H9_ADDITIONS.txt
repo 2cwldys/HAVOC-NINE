@@ -9,14 +9,14 @@ server can play stock ARP (docs\APOLLO_RP.txt, section 10, says what each switch
 (section 7) and the data files of H9's two maps (.sql, npcs.ini, zones.ini, pay.ini, propclip.ini) need no switch.
 
 HOW TO READ AN ENTRY
-  After each title, in square brackets, is where the detail is. ORIGIN is apollo-rp\ORIGIN.txt; the number is its item.
+  After each title, in square brackets, is where the detail is. ORIGIN is H9ApolloRP\ORIGIN.txt; the number is its item.
   What      what the addition is, in one sentence.
   You see   what a player or an admin sees, or types.
   Switch    the cvar that turns it off. A cvar is a setting you type in the console: a name, then a value. "plugin" is
             the value the plugin has when no file sets it. "arp.cfg" is the value configs\arp\arp.cfg ships. "0 = stock"
             is the value that gives stock ARP. "live" means a change counts at once, "map change" that it counts at the
             next map load. A player's own switch (cl_h9_...) follows.
-  arp.cfg is configs\arp\arp.cfg in the game folder. Its master is apollo-rp\base\addons\amxmodx\configs\arp\arp.cfg.
+  arp.cfg is configs\arp\arp.cfg in the game folder. Its master is H9ApolloRP\base\addons\amxmodx\configs\arp\arp.cfg.
   build.bat copies it, and ARP reads it again at every map load.
 
 CONTENTS
@@ -666,7 +666,7 @@ These have no switch, because each one mends a fault or lets ARP run on H9's gam
       owner of this property." Both now keep the whole key (H9-arpowner.patch).
   47  The Zones plugin's two faults (5.4).
 
-7.1  A CHARACTER FOLLOWS THE HAVOC9.ORG ACCOUNT  [apollo-rp\ARP_IDS.txt; ORIGIN 15]
+7.1  A CHARACTER FOLLOWS THE HAVOC9.ORG ACCOUNT  [H9ApolloRP\ARP_IDS.txt; ORIGIN 15]
      What     H9XASH makes a player's id for each server, so a server that changes its address would have given every
               player a new character. A player whose game is linked to a havoc9.org account and proves it keeps his.
      You see  for up to 30 seconds after joining, the HUD says his account is loading. Then his own character loads.
@@ -931,11 +931,11 @@ Where a doc has no such line, that is no record of a test. Do not read it as a p
 
 THE PLUGINS. build.bat builds eighteen of Apollo RP's plugins and lists them in plugins.ini, ARP_Core first. Six are H9's
 own: ARP_H9Menu, ARP_Inventory, ARP_PropertyTax, ARP_PayScale, ARP_H9Ctx and ARP_PropClip. The rest are Apollo RP's own
-plugins with H9's changes. apollo-rp\ORIGIN.txt and the H9-*.patch files beside it say what changed in each.
+plugins with H9's changes. H9ApolloRP\ORIGIN.txt and the H9-*.patch files beside it say what changed in each.
 
   docs\APOLLO_RP.txt          what a player sees, jobs and pay, the inventory, the tax, the solid props. Section 10
                               is the table of what each switch gives when it is off.
-  apollo-rp\ORIGIN.txt        every change H9 made to Apollo RP (items 1 to 55) and the .patch files beside it
+  H9ApolloRP\ORIGIN.txt       every change H9 made to Apollo RP (items 1 to 55) and the .patch files beside it
   docs\ARP_COMMANDS.txt       every ARP command, and the switches of arp.cfg
   docs\ARP_ADMINS.txt         giving a player ARP admin; giving yourself money, items and a job to test with
   docs\ARP_CONTENT.txt        the jobs, items, shops, NPCs, zones and properties of the two maps

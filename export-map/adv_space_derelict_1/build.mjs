@@ -4,7 +4,7 @@
 //       out/adv_space_derelict_1.map, and the .bsp (BSP2: docs/XASH_MAPPING_LIMITATIONS.txt); out/air.ini (the shelter, the med bay
 //       and the three airlocks: ../airlock.mjs, docs/ARP_AIR.txt) and out/adv_space_derelict_1_subbsp.txt (the ship kinds its bays take).
 //       --install copies the .bsp and the _subbsp.txt into H9XASH/ts/maps and air.ini into configs/arp/maps/adv_space_derelict_1 (H9XASH
-//       and apollo-rp/base); it refuses while the game is running.
+//       and H9ApolloRP/base); it refuses while the game is running.
 //   node shots.mjs <set>                         pictures of the compiled map
 // It is dark on purpose (the owner, 2026-12-15): no light but a faint red sun through the torn roof and the ship's emergency lamps, which blink
 // (light styles: 9 the slow strobe, 10 a failing tube, 2 the reactor's pulse). Players bring a flashlight.
@@ -294,11 +294,11 @@ if (flags.includes("--install")) {
     if (existsSync(tga)) copyFileSync(tga, join(GAME, "ts/gfx/env", `${SKY}${side}.tga`));
     else console.log(`  no out/gfx/env/${SKY}${side}.tga: run node sky.mjs`);
   }
-  for (const base of [join(GAME, "ts"), join(REPO, "apollo-rp/base")]) {
+  for (const base of [join(GAME, "ts"), join(REPO, "H9ApolloRP/base")]) {
     const dir = join(base, "addons/amxmodx/configs/arp/maps", NAME);
     mkdirSync(dir, { recursive: true });
     copyFileSync(join(OUT, "air.ini"), join(dir, "air.ini"));
     copyFileSync(join(OUT, "gates.ini"), join(dir, "gates.ini"));
   }
-  console.log(`  installed: ts/maps/${NAME}.bsp and _subbsp.txt, the sky, configs/arp/maps/${NAME}/air.ini and gates.ini (H9XASH and apollo-rp/base)`);
+  console.log(`  installed: ts/maps/${NAME}.bsp and _subbsp.txt, the sky, configs/arp/maps/${NAME}/air.ini and gates.ini (H9XASH and H9ApolloRP/base)`);
 }
