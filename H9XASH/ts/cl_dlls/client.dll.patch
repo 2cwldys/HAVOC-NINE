@@ -41,8 +41,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 12:39 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 157 to 160)
                 the build of 2026-12-16 12:52 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 161 and 162)
                 the build of 2026-12-16 13:50 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 163)
-Size          : 2914304 bytes
-SHA256        : 3D020699B4E94B21BC135E79B5A342D1CB5157197523C22C55AA13B7B77C18E3
+                the build of 2026-12-16 14:06 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 164 and 165)
+Size          : 2918912 bytes
+SHA256        : 63EE4F24A2028D5D7D2F635270E8067227392E14B7B5F1C743879859525B2CCC
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2445,3 +2446,26 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    and weather_ground_test ALL PASSED.
 
     client.dll MD5 : 10dabd0a401102f40370c6b9366cb178
+
+164. No stretched necks on ragdolls (2026-12-16; commit 405fbcf0; docs\RAGDOLLS.txt)
+   Sometimes a ragdoll's neck stretched. A death animation that starts again on a body (TS's bullet dance) leads it by its motion
+   alone, but the solver still let the trunk's shape, the joints and the leash wait, as for a pose that leads: the points of a dancing
+   trunk drifted apart, and the head, drawn from the neck point, came off the neck bone, drawn from the chest. h9_ragdoll_solve.h: a
+   dance keeps the trunk's shape, the joints and the leash (StepOnce); every piece is drawn hung at its joint on the piece above (Hang,
+   in Drawn and Pose), so a point that a wall or the floor holds while an animation leads no longer pulls a neck, a hip or the waist
+   out. tests: ragdoll_test 4587 of 4587: in a dance the trunk was 80% out of its shape and the head 8 units off the neck, now 0.1%
+   and none; led again off the floor or into a wall the head was 3 off, now none. Not seen in a game yet.
+
+165. A player sees his own head burst and limbs off at once (2026-12-16; commit 487f4f62)
+   A gibbed player saw, in third person, his own head and limbs whole until his body appeared; others saw them at once. The engine
+   overwrites the local player's entity-state iuser4, where the server sends what a body lacks, with his client data's stunt bits
+   (HUD_TxferLocalOverrides) before HUD_ProcessPlayerState reads it, so his own word never unpacked. dlls\h9_gore_parts.h: OwnWord
+   keeps what the server sent (a word that unpacks, or a 0 that is not the stunt bits written last; nothing he lacked while his client
+   data says he lives). entity.cpp: HUD_TxferLocalOverrides tells it (H9Gore_NoteOwnState); h9_gore.cpp: H9Gore_NotePlayer uses it
+   for him. First person is unchanged: no headless view, the view model as it was. tests: gore_test rules, 25912 checks, 0 failed.
+   Not seen in a game yet.
+
+   One build for items 164 and 165. Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok; gore_test 25912
+   checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED; ragdoll_test 4587 of 4587.
+
+    client.dll MD5 : 8ee81c7010ad4e28a073220338bfb159
