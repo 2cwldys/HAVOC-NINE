@@ -10,6 +10,7 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
  * WHERE. Beside every recruiting office of the map (arp_h9_guards_auto of them, 1 to 4; 0: none), to the recruiter's right or else his left,
    facing as he does. A map may have configs\arp\maps\<map>\guards.ini as well:
        post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|neutral|<faction number>] [count <1-4>] [model <player model>] [gun <weapon>]
+            [name "<text>"]
        nopost <x> <y> <z> <radius>
        noauto
    post: a post at a standing player's origin (the numbers of the console's showpos), facing yaw. nopost: no automatic post within the radius.
@@ -21,6 +22,9 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
                        mininglaser). Its p_ model is in their hand and they stand as it is held: the M60 and the Mining Laser two-handed, the
                        heavy guns' stance (idle_twohanded, aim_twohanded, shoot_twohanded). A guard's Mining Laser hits as the M60 does; knocked
                        out of his hand it lies there as a Mining Laser for whoever takes it.
+       name "<text>"   what its guards are called on the look-at plaque, instead of their side's name ("Guard" for a neutral post): in quotes,
+                       spaces allowed, up to 31 letters. The hive's Mineral Trader's guard is name "Proletarian Miner". Read as the map starts,
+                       as the other words are.
    msscript reads the model and gun words from guards.ini as the map starts and precaches what they name: a change to them needs a map change.
    A gun the game library lacks (the Mining Laser without reTS's h9_mininglaser) is left out, and the side's weapons are carried alone.
  * WHOSE. A post pinned with side serves that side. An office's post serves the side the office recruits for (under arp_h9_holder_recruit
@@ -94,7 +98,8 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
 4. FOR THE SERVER'S HOST
 ------------------------
  * arp_h9_guards_show (ARP_H9Guards): the posts, their side, town and count. msscript_guards (msscript): the soldiers, their state and target.
- * Between the two halves: ARP_H9Guards tells msscript `msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun]` (or `<n> off`),
+ * Between the two halves: ARP_H9Guards tells msscript `msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun] ["name"]` (or `<n> off`;
+   a post with a name and no gun sends - for its gun, which msscript reads as none),
    `msscript_hunt <player> <side> <count> <model>` and `msscript_hunt_end <player>`, and publishes arp_h9_guard_foes ("side:id,id;side:...")
    twice a second. msscript answers `arp_h9_guard_hurt <side> <attacker>`, `arp_h9_guard_killed <side> <x> <y> <z> <killer> <hunted>` and
    `arp_h9_guard_gone <side> <hunted>`; its salesmen (arp_h9_salesmen) `arp_h9_salesman_hurt <npc> <player>`. Sides: 1 the Republic,

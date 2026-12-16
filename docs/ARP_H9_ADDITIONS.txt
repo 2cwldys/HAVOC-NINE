@@ -171,13 +171,20 @@ CONTENTS
               arp.cfg 288 = 72 hours, 0 = no limit of this kind) and arp_h9_tax_evict_debt (0 = no limit of this
               kind). It needs arp_h9_tax_manual 1.
 
-2.5  THE TOWN TREASURY  [docs\APOLLO_RP.txt 11, the shops' profit and the town's treasury; ORIGIN 45]
-     What     the profit a taken-back property earned goes to the treasury of its town.
-     You see  nothing in the game. An admin types arp_h9_tax_towns for each town's faction (who runs it) and money.
-              The hive has three towns (Alexandria, Paradise City, Xenon City). Any other map is one town. Nothing can
-              spend a treasury yet.
-     Switch   arp_h9_tax_treasury (plugin 0, arp.cfg 1; 0 = the profit stays with the property, as at any sale; live).
-              It needs arp_h9_tax_manual 1 and arp_h9_tax_evict 1.
+2.5  THE TOWN TREASURY AND ITS TAXES  [docs\ARP_TREASURY.txt; docs\APOLLO_RP.txt 11; ORIGIN 45, 165]
+     What     each town has a treasury. In go the property tax its owners pay, the stall tax, a sales tax at its salesmen
+              and the Dock Master (on top of the price when you buy, off it when you sell), the pay tax of the side or faction
+              whose CAPITAL it is (a faction's members pay their faction's, whatever their job), demotion fines and the profit of a taken-back property. The officers of the side or faction
+              that holds the town spend it at the town's treasury console: into their bank, out of it, a bonus to their
+              people who are on, into and out of a faction's bank. They set their holder's rates and choose its capital.
+     You see  a console in each city of the hive (Alexandria's throne room, Paradise City, Xenon City's Civil Protection
+              hall). The menu shows the balance; anybody but an officer of the holder is refused. The salesmen's menus
+              say "- 5% tax" and show each price with its tax. "Town taxes and treasury" in /menu and the faction's menu
+              (officers) opens the rates. An admin types arp_h9_tax_towns and arp_h9_treasury_dump.
+     Switch   arp_h9_tax_treasury (plugin 0, arp.cfg 1; 0 = no treasury: the profit stays with the property, the tax paid
+              leaves the game; live; the profit needs arp_h9_tax_manual 1 and arp_h9_tax_evict 1). arp_h9_treasury
+              (plugin 0, arp.cfg 1; 0 = no console, no sales or pay tax), arp_h9_treasury_sales / _pay (5) and the most an
+              officer may set, arp_h9_treasury_sales_max (25), _stall_max (50), _pay_max (30).
 
 2.6  SHOP PROFIT FOR A PROPERTY  [docs\ARP_CONTENT.txt 6; ORIGIN 45]
      What     a quarter of each sale at nine of the hive's sixteen shops is added to the property in front of it.
@@ -718,7 +725,13 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_tax_evict          0                      1                      live, at each toll
   arp_h9_tax_evict_tolls    96                     288                    live, at each toll
   arp_h9_tax_evict_debt     0                      0                      live, at each toll
-  arp_h9_tax_treasury       0                      1                      live, at each eviction
+  arp_h9_tax_treasury       0                      1                      live, at each eviction and payment
+  arp_h9_treasury           0                      1                      live (the consoles within a second)
+  arp_h9_treasury_sales     5                      5                      live, a holder that set no rate
+  arp_h9_treasury_pay       5                      5                      live, a holder that set no rate
+  arp_h9_treasury_sales_max 25                     25                     live
+  arp_h9_treasury_stall_max 50                     50                     live
+  arp_h9_treasury_pay_max   30                     30                     live
   arp_h9_pay_percent        100                    100                    live
   arp_h9_recruit            0                      1                      live, at each use
   arp_h9_recruit_wait       0                      300                    live, at each use
@@ -881,6 +894,7 @@ AN ADMIN'S CONSOLE (the server's console, rcon, or a player who holds the ARP ad
   arp_h9_inv_dump <player>, arp_h9_inv_check <player>     a player's cells, and whether they agree with his items.
   arp_h9_ctx_dump <player> [<target>]    the context menu a player has up, or the one the use key would give.
   arp_h9_tax_dump, arp_h9_tax_value <property> <price>, arp_h9_tax_towns     the property tax and the treasuries.
+  arp_h9_treasury_dump       the treasury consoles, each holder's rates, what each tax credited (rcon rights).
   arp_h9_pay_dump            what every job is paid.
   arp_h9_uniforms_list       the uniforms as read from uniforms.ini, their models by base and variant, and who wears what.
   arp_config                 the ARP admin menu. Entry 3 loads a map's .sql file by hand.
@@ -891,7 +905,7 @@ AN ADMIN'S CONSOLE (the server's console, rcon, or a player who holds the ARP ad
 -------------------------
 
   The siege and town control are built (Phase 1: ARP_Siege, ARP_SiegeDoors, ARP_SiegeClaim, ARP_SiegeAlarm; docs\ARP_SIEGE.txt),
-  and nothing spends a treasury yet. The Ministry's armed guards that search players for contraband come in a later phase
+  and the towns' treasuries are spent at their consoles (docs\ARP_TREASURY.txt). The Ministry's armed guards that search players for contraband come in a later phase
   (docs\ARP_SIEGE.txt, 13).
 
 

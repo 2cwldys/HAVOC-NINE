@@ -221,6 +221,25 @@ for (const r of [P.CORRIDOR, P.ENGINE, P.BRIDGE, P.CABIN]) add(room(r, HOLES, IN
   ceilingLamp(0, (y0 + y1) / 2, h, "amber", 110, 0);
 }
 
+// ---- the dead crew (the owner, 2026-12-15; plan.mjs CORPSES): TS player models as ts_model, each in a death sequence, which plays once
+// as the map starts and holds its last frame from then on (it does not loop), so the body lies where it fell. A ts_model is a point to the
+// game, nothing solid: no player, monster or ship is stopped by one. Its origin is where a player's would be, 36 over the floor.
+const CREW = {
+  mobius: "models/player/Mobius-Private/Mobius-private.mdl",
+  prole: "models/player/proletarian_healthy/proletarian_healthy.mdl",
+  proleF: "models/player/prole_fem/prole_fem.mdl",
+  heavy: "models/player/repuheavy_smashed/repuheavy_smashed.mdl",
+  heavyF: "models/player/repuheavy_fem_smashed/repuheavy_fem_smashed.mdl",
+};
+/** The death sequences every one of them has (the same 171 sequences in each). */
+const DIE = { spin: 31, spinback: 32, back: 33, leg: 34, forward: 35, die1: 36, die2: 37, die3: 38 };
+for (const m of Object.values(CREW)) if (!existsSync(join(GAME, "ts", m))) throw new Error(`no ${m} in H9XASH/ts`);
+for (const [x, y, z, yaw, who, how] of P.CORPSES) {
+  if (!CREW[who] || DIE[how] === undefined) throw new Error(`plan.mjs CORPSES: no ${who} or ${how}`);
+  ent(pointEntity("ts_model", [x, y, z + 36], { model: CREW[who], sequence: DIE[how], angles: [0, yaw, 0] }));
+}
+console.log(`  the dead crew: ${P.CORPSES.length} bodies`);
+
 // ---- the fights: monsters, the boss, checkpoints, the chest (strike.mjs, msscript's strike)
 const FIGHTS = strikeEntities({ S, B, ent, t, textures: { door: "door_blast2", hazard: HAZARD } });
 console.log(`  fights: ${FIGHTS.placed} placed in the hangar, ${FIGHTS.groups} groups, ${FIGHTS.monsters} monsters and the boss before the difficulty`);

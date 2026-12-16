@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2560000 bytes (the build of 2026-12-15, item 65)
-SHA256        : ABF8548D566E49318B10088F4B03D9BF39FCD312B26D019EA2AA57F35F0BB520
+Size          : 2559488 bytes (the build of 2026-12-15, item 66)
+SHA256        : 006E4A32052385D556AFEDFF8FEE31B3D01BF2EDEA09B04A3FF695DF11DF9D87
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -667,3 +667,19 @@ History
     chests and bodies are as before. Not seen in a game.
 
     msscript_mm.dll MD5 : 1d26e10203651d3d7ebba05d5e1f5bc2
+
+66. A guard post's own name: the hive's Mineral Trader's guard is a Proletarian Miner (2026-12-15; docs\ARP_GUARDS.txt)
+
+    The owner wanted the Mineral Trader's guard called "Proletarian Miner", not "Guard". plugin\guards.cpp: POST NAMES.
+    msscript_guard_post takes a name as an 11th argument, after the gun (Apollo RP's ARP_H9Guards sends - for the gun when the post
+    has none, which GunWord reads as none), up to 31 characters; post_t keeps it. Dress gives the post's soldiers that name for their
+    display name and their netname (Apollo RP's look-at plaque, ARP_Core H9_PlaqueSoldier), the engine's string made once a post for
+    the map; a post without one, a hunter and a free faction soldier keep their side's name as before. A new name re-dresses the
+    post's living soldiers where they stand. The map-start pass over guards.ini's post lines (POST MODELS AND POST GUNS) reads a
+    quoted word as one, so the words of a name are never taken for a model or a gun. msscript_guards lists a post's name. A post
+    line and a msscript_guard_post without a name are as before. Not seen in a game.
+    The NPCs' look: every msscript NPC in a TS player model whose sequences have a pitch blend already looks level (the soldiers'
+    Arm and the citizens' spawn set blending 128); the salesmen, the doctor and the story NPCs play standard_idle and walk2, which
+    have no blend. Nothing changed there.
+
+    msscript_mm.dll MD5 : 03d4dc4f77c0a957164daf9e97ecfd2e

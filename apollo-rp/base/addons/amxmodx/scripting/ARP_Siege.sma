@@ -576,7 +576,7 @@ stock bool:siege_key_known(sec,const key[])
 	switch(sec)
 	{
 		case 1:
-			return equali(key,"name") || equali(key,"zone") || equali(key,"prefix") || equali(key,"property") || equali(key,"claim") || equali(key,"terminal")
+			return equali(key,"name") || equali(key,"zone") || equali(key,"prefix") || equali(key,"property") || equali(key,"claim") || equali(key,"terminal") || equali(key,"treasury")
 		case 2:
 			return equali(key,"name") || equali(key,"full") || equali(key,"affiliation") || equali(key,"who") || equali(key,"headwho") || equali(key,"head")
 		case 3:

@@ -66,6 +66,10 @@ shell, with an invisible body that E reaches from 100 units when the player can 
    elevator. The console is in the front hall behind the CP gate (xe_xenoncpgate), near the Licensing Clerk.
 Known limit: a player who comes through the Paradise portal lands where no walking route reaches Xenon's concourse. He has to
 come round through Alexandria's portal to reach the Civil Protection post. The roaming citizens have no waypoint in the three halls.
+THE TREASURY CONSOLES are not these: each town also has one, at the `treasury` line of its section of siege.ini (the lines named
+"... Treasury Terminal" that nothing read were replaced by them). Alexandria's is in the Lord Minister's throne room (1516 19 -2164,
+facing 270), Paradise City's at -2027 -908 -920 facing 90, Xenon City's in the Civil Protection hall near the claim console
+(-10 863 1052, facing 270). Only the officers of the town's holder use one; a siege shuts it. docs\ARP_TREASURY.txt.
 
 4. WHAT OPENS AND WHAT STAYS SHUT
 ---------------------------------
@@ -139,6 +143,11 @@ in /menu), and a menu names the property, its owner, the town, its holder, the p
    that has no owner.
  * It needs arp_h9_tax 1 (ARP_PropertyTax does it) and ARP_Siege; the Republic's and the Insurrection's officers need ARP_H9Ranks in
    plugins.ini (no switch of it). Without team play ARP_Siege idles and every town counts as the Ministry's.
+THE TOWN'S TREASURY (arp_h9_treasury; shipped 1, the plugin's own default 0). The same officers, by the same rule, spend the treasury of
+the town their side or faction holds at its treasury console: withdraw and deposit, a bonus to their people, money to and from a faction's
+bank. They set their holder's sales, stall and pay tax and choose its capital, the one town whose treasury the pay tax goes to. A town that
+changes hands keeps its balance and takes the new holder's rates at once; a holder that loses its capital has another of its towns as
+capital, or none. While a town is in siege its console is shut. docs\ARP_TREASURY.txt.
 
 7. THE PROLETARIAN COP JOBS
 ---------------------------
@@ -263,7 +272,8 @@ docs\ARP_SIEGE_CHECKS.txt lists what to look at, in the order a tester meets it.
 ARP_Siege.sma (the towns, the switch, the holders and their log, the claim, the end, the commands), ARP_SiegeClaim.sma (the
 consoles, the hold and the bar), ARP_SiegeDoors.sma (the doors rule, the plaque words, the clerks' names, the "Held by:" line, the
 close-up of the doors and the hiring right), ARP_SiegeAlarm.sma (the siren, the banner and the citizens), ARP_FactionMarks.sma (the marks over
-hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sma (the Proletarian claimant's rank), ARP_PropertyTax.sma (a town takes a property back, section 6), include\ApolloRP_H9Siege.inc
+hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sma (the Proletarian claimant's rank), ARP_PropertyTax.sma (a town takes a property back, section 6; the towns' treasuries),
+ARP_H9Treasury.sma (the treasury consoles and the towns' taxes, docs\ARP_TREASURY.txt), include\ApolloRP_H9Siege.inc
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots

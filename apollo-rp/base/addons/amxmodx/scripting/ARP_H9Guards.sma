@@ -16,7 +16,7 @@
 // THE POSTS. Each recruiting office of the map gets arp_h9_guards_auto guards (0: none), standing beside the recruiter where there is room, facing as he does. A map's
 // configs\arp\maps\<map>\guards.ini adds posts and takes automatic ones away:
 //     post <x> <y> <z> <yaw> [town <key>] [side msr|ins|pro|neutral|<faction number>] [count <1-4>] [model <player model>] [gun <weapon>]
-//                                                                                          a post: a standing player's origin and the way it faces
+//         [name "<text>"]                                                                  a post: a standing player's origin and the way it faces
 //     nopost <x> <y> <z> <radius>                                                          no automatic post within the radius of the point
 //     noauto                                                                               no automatic posts on this map
 // A ; or // starts a comment. A post serves a side: the one its line pins, else the office's (ARP_NPCs H9_OfficeSide: under arp_h9_holder_recruit the town's holder),
@@ -26,6 +26,8 @@
 // A post's own words: model <name> (a folder of models\player, or a path to a .mdl) dresses its guards in that model whatever their side; gun <weapon> (TS's number,
 // or the name of its p_ model: m60, mininglaser) puts that gun in their hands first, held as it is held (the M60's two-handed stance), ahead of their side's
 // loadout. msscript reads those words from guards.ini as the map starts and precaches what they name (guards.cpp POST MODELS AND POST GUNS).
+// name "<text>" (in quotes, spaces allowed, up to 31 characters) is what its guards are called on the look-at plaque, in place of their side's ("Guard" for a neutral
+// post): the Mineral Trader's guard is a "Proletarian Miner" (guards.cpp POST NAMES). It is sent last; a post with a name and no gun sends - for its gun, which is none.
 // side neutral: a post of no faction (GU_SIDE_NEUTRAL), a personal guard: its guards shoot nobody for his side, his bounty or a war, only whoever hurt one of them
 // in the last GU_ANGRY seconds, and the monsters; hurting or killing one is no crime with any side. They guard the salesmen near them as well: whoever hurts one of
 // msscript's living salesmen (arp_h9_salesmen; msscript says arp_h9_salesman_hurt <npc> <player>) within GU_WARD of a neutral post is its guards' foe as long.
@@ -87,6 +89,7 @@ new p_On,p_Auto,p_Foes
 new g_Posts
 new Float:g_PostAt[GU_POSTS][3],Float:g_PostYaw[GU_POSTS],g_PostPin[GU_POSTS],g_PostCount[GU_POSTS],g_PostOffice[GU_POSTS],g_PostTown[GU_POSTS][16],g_PostSide[GU_POSTS]
 new g_PostModel[GU_POSTS][48],g_PostGun[GU_POSTS][16] // a post's own model and gun words, "": its side's
+new g_PostName[GU_POSTS][32] // a post's own name for its guards (name "<text>"), "": its side's
 new g_Nos,Float:g_NoAt[GU_NOS][3],Float:g_NoRadius[GU_NOS]
 new bool:g_NoAuto,bool:g_Made,bool:g_WasOn
 new g_AngrySide[MAX_PLAYERS + 1][GU_ANGRY_SIDES],Float:g_AngryUntil[MAX_PLAYERS + 1][GU_ANGRY_SIDES]
@@ -278,6 +281,29 @@ bool:next_word(text[],word[],wlen)
 	return word[0] != 0
 }
 
+// the first word of text, or all that its quotes hold when it starts with one (name "Proletarian Miner"), taken off it
+bool:next_quoted(text[],word[],wlen)
+{
+	trim(text)
+	if(text[0] != '^"')
+		return next_word(text,word,wlen)
+
+	new close = contain(text[1],"^"")
+	if(close == -1)
+	{
+		copy(word,wlen,text[1])
+		text[0] = 0
+	}
+	else
+	{
+		copy(word,min(wlen,close),text[1])
+		copy(text,191,text[close + 2])
+	}
+	trim(word)
+
+	return word[0] != 0
+}
+
 side_word(const word[])
 {
 	if(equali(word,"msr"))
@@ -344,6 +370,7 @@ posts_load()
 				g_PostTown[i][0] = 0
 				g_PostModel[i][0] = 0
 				g_PostGun[i][0] = 0
+				g_PostName[i][0] = 0
 				while(next_word(line,word,31))
 				{
 					if(equali(word,"town"))
@@ -352,6 +379,11 @@ posts_load()
 						next_word(line,g_PostModel[i],47)
 					else if(equali(word,"gun"))
 						next_word(line,g_PostGun[i],15)
+					else if(equali(word,"name"))
+					{
+						next_quoted(line,g_PostName[i],31)
+						replace_all(g_PostName[i],31,";","") // it goes to the server's console in post_send
+					}
 					else if(equali(word,"side"))
 					{
 						next_word(line,word,31)
@@ -446,6 +478,7 @@ posts_auto(count)
 		g_PostOffice[i] = ent
 		g_PostModel[i][0] = 0
 		g_PostGun[i][0] = 0
+		g_PostName[i][0] = 0
 		town_at_point(at,g_PostTown[i],15)
 	}
 }
@@ -537,9 +570,14 @@ post_send(i)
 		copy(model,95,g_PostModel[i])
 	else
 		formatex(model,95,"models/player/%s/%s.mdl",g_PostModel[i],g_PostModel[i]) // as msscript precached it
-	// the gun last, and only when the post has one: msscript's older builds read no more than the count
-	server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d ^"%s^" %d%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],model,g_PostCount[i],
-		g_PostGun[i][0] ? " " : "",g_PostGun[i])
+	// the gun and the name last, and only when the post has them: msscript's older builds read no more than the count, or the gun. A name with no gun
+	// sends - for the gun, which msscript reads as none (guards.cpp GunWord)
+	if(g_PostName[i][0])
+		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d ^"%s^" %d %s ^"%s^"",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],model,
+			g_PostCount[i],g_PostGun[i][0] ? g_PostGun[i] : "-",g_PostName[i])
+	else
+		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d ^"%s^" %d%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],model,g_PostCount[i],
+			g_PostGun[i][0] ? " " : "",g_PostGun[i])
 }
 
 public ARP_H9_TownChanged(const town[],oldfaction,newfaction,claimant)
@@ -1127,9 +1165,10 @@ public CmdShow()
 {
 	server_print("faction guards: %s, %d posts%s",get_pcvar_num(p_On) ? "on" : "off",g_Posts,msscript_here() ? "" : " (msscript does not run)")
 	for(new i;i < g_Posts;i++)
-		server_print("  %d: %.0f %.0f %.0f yaw %.0f, side %d%s, town %s, %d guard(s)%s%s%s%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],g_PostSide[i],
-			g_PostPin[i] ? " (pinned)" : "",g_PostTown[i][0] ? g_PostTown[i] : "-",g_PostCount[i],g_PostOffice[i] ? ", beside a recruiting office" : "",
-			g_PostModel[i][0] ? ", model " : "",g_PostModel[i],g_PostGun[i][0] ? ", gun " : "",g_PostGun[i])
+		server_print("  %d: %.0f %.0f %.0f yaw %.0f, side %d%s, town %s, %d guard(s)%s%s%s%s%s%s%s%s",i + 1,g_PostAt[i][0],g_PostAt[i][1],g_PostAt[i][2],g_PostYaw[i],
+			g_PostSide[i],g_PostPin[i] ? " (pinned)" : "",g_PostTown[i][0] ? g_PostTown[i] : "-",g_PostCount[i],g_PostOffice[i] ? ", beside a recruiting office" : "",
+			g_PostModel[i][0] ? ", model " : "",g_PostModel[i],g_PostGun[i][0] ? ", gun " : "",g_PostGun[i],g_PostName[i][0] ? ", name ^"" : "",g_PostName[i],
+			g_PostName[i][0] ? "^"" : "")
 
 	return PLUGIN_HANDLED
 }

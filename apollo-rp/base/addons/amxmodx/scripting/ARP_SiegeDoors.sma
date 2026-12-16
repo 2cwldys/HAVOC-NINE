@@ -464,7 +464,7 @@ sd_ini_load()
 					else if(Town >= 0)
 						sd_cut(g_IniTownZone[Town],V1,"a zone name")
 				}
-				else if(!equali(Key,"name") && !equali(Key,"prefix") && !equali(Key,"property") && !equali(Key,"claim") && !equali(Key,"terminal"))
+				else if(!equali(Key,"name") && !equali(Key,"prefix") && !equali(Key,"property") && !equali(Key,"claim") && !equali(Key,"terminal") && !equali(Key,"treasury"))
 					log_amx("[SIEGE] siege.ini: unknown key '%s' in [town %s] is ignored",Key,SectKey)
 			}
 			case SD_S_FACTION:

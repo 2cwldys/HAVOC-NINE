@@ -1,0 +1,4 @@
+; Xenon City Civil Protection post: the two NPCs moved off the treasury console, against the south (gate) wall east of the gate, facing north into the hall.
+; npcs.ini form: angle is the way it faces plus 180; origin is a standing origin (floor 1016 + 36).
+"XCCP Quartermaster"   angle "270"  origin "120 692 1052"
+"XCCP Licensing Clerk"  angle "270"  origin "176 692 1052"

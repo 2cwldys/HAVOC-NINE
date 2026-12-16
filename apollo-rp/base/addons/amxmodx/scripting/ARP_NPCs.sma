@@ -11,6 +11,7 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Carry>
+#include <ApolloRP_H9Treasury>
 
 #define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
 
@@ -232,6 +233,10 @@ new g_MechRow[MAX_PLAYERS + 1]                   // what a Black Market dealer a
 new g_MechSell[MAX_PLAYERS + 1]                  // what he pays for a packed mech of the player's (ARP_H9Mech); 0 or less when the shop shows no such row
 new g_FrontDoc[MAX_PLAYERS + 1]
 new g_Shown[MAX_PLAYERS + 1][50]
+// H9: the sales tax of the salesman a player has open (ARP_H9Treasury, docs\ARP_TREASURY.txt): the per cent of his town's holder, and the town whose treasury takes it. On top of a
+// price when the player buys, off the money when he sells; looked up when the salesman's menu opens, so that what he is charged is what he was shown
+new g_TaxPct[MAX_PLAYERS + 1]
+new g_TaxTown[MAX_PLAYERS + 1][H9TR_TOWN_LEN]
 new g_SellRow[MAX_PLAYERS + 1]
 new g_SellGear[MAX_PLAYERS + 1]		// the adventure weapon that is offered as that row's item, 0: the item itself
 new g_SellNum[MAX_PLAYERS + 1][3]
@@ -614,8 +619,61 @@ npc_tells(id,What)
 	ARP_CallEvent("NPC_Tells",Data,3)
 }
 
+// H9: the sales tax of this salesman, for the menus the player opens at him
+TaxLook(id,Ent)
+{
+	new Float:At[3]
+	g_TaxPct[id] = 0
+	g_TaxTown[id][0] = 0
+	if(Ent <= 0 || !pev_valid(Ent))
+		return
+	entity_get_vector(Ent,EV_VEC_origin,At)
+	g_TaxPct[id] = h9_treasury_sales(At,ARP_GetNpcProperty(Ent),g_TaxTown[id],H9TR_TOWN_LEN - 1)
+}
+
+// the tax on a price, in whole money (rounded half up)
+TaxOn(id,Price)
+	return g_TaxTown[id][0] ? h9_tax_of(Price,g_TaxPct[id]) : 0
+
+// a menu's title with the tax: "ARP Shop - 5% tax"
+TaxTitle(id,const Base[],Out[],Len)
+{
+	if(g_TaxPct[id] > 0 && g_TaxTown[id][0])
+		format(Out,Len,"%s - %d%% tax",Base,g_TaxPct[id])
+	else
+		copy(Out,Len,Base)
+}
+
+// a row of what he sells: "Pistol - $500 +$25 tax" (the panel draws "$500 +$25 tax" as the row's detail)
+TaxBuyRow(id,Out[],Len,const Name[],Price,const Mark[])
+{
+	new Tax = TaxOn(id,Price)
+	if(Tax > 0)
+		format(Out,Len,"%s - $%d +$%d tax%s",Name,Price,Tax,Mark)
+	else
+		format(Out,Len,"%s - $%d%s",Name,Price,Mark)
+}
+
+// what he pays for a sale, after the tax: "Iron Ore (3) - $40 ($38 after tax)"
+TaxSellText(id,Out[],Len,Pay)
+{
+	new Tax = TaxOn(id,Pay)
+	if(Tax > 0)
+		format(Out,Len,"$%d ($%d after tax)",Pay,Pay - Tax)
+	else
+		format(Out,Len,"$%d",Pay)
+}
+
+// the tax of a trade goes to the town's treasury (ARP_PropertyTax through ARP_H9Treasury)
+TaxPaid(id,Tax)
+{
+	if(Tax > 0)
+		h9_treasury_credit(g_TaxTown[id],Tax,H9TR_SALES)
+}
+
 public EdekaHandle(id,Ent)
 {
+	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
 	g_Front[id] ? ShopFront(id,Ent,0) : Edeka(id,Ent)
@@ -628,7 +686,9 @@ Edeka(id,Ent)
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
 	
-	new Menu = menu_create("ARP Shop","EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64],Mark[10]
+	new Title[40]
+	TaxTitle(id,"ARP Shop",Title,39)
+	new Menu = menu_create(Title,"EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64],Mark[10]
 	if(g_RobProfile[Npc][0] && !g_Front[id])
 	{
 		menu_additem(Menu,"* Rob","-1")
@@ -639,7 +699,7 @@ Edeka(id,Ent)
 		ARP_ValidItemId(g_Selling[Npc][Count][ITEMID]) ? ARP_GetItemName(g_Selling[Npc][Count][ITEMID],ItemName,32) : copy(ItemName,32,"BAD ITEM ID: Contact admin")
 		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
 		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
-		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+		TaxBuyRow(id,Command,63,ItemName,g_Shown[id][Count],Mark)
 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
 		menu_additem(Menu,Command,ItemNum)
 	}
@@ -666,7 +726,7 @@ Edeka(id,Ent)
 		menu_additem(Menu,Command,"-4")
 	}
 
-	arpvgui_menu_display(id,Menu,"arpnpc.shop","ARP Shop","EdekaMenuHandle")
+	arpvgui_menu_display(id,Menu,"arpnpc.shop",Title,"EdekaMenuHandle")
 	
 	/*
 	Pos += format(Menu[Pos],Len - Pos,"ARP Shop^n^n")
@@ -755,7 +815,9 @@ public EdekaMenuHandle(id,Menu,Item)
 		return
 	}
 
-	if(UserCash < Cost)
+	// H9: the sales tax on top of the price
+	new Tax = TaxOn(id,Cost)
+	if(UserCash < Cost + Tax)
 	{
 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
 		npc_tells(id,TELL_POOR)
@@ -784,7 +846,8 @@ public EdekaMenuHandle(id,Menu,Item)
 	}
 	
 	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + Bundle)
-	ARP_SetUserWallet(id,UserCash - Cost)
+	ARP_SetUserWallet(id,UserCash - Cost - Tax)
+	TaxPaid(id,Tax)
 	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
 	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
@@ -1060,6 +1123,7 @@ Cash(id,Args[],Mode)
 
 public DoctorHandle(id,Ent)
 {
+	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
 	g_Front[id] ? ShopFront(id,Ent,1) : Doctor(id,Ent)
@@ -1072,7 +1136,9 @@ Doctor(id,Ent)
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
 	
-	new Menu = menu_create("ARP Doctor","DoctorMenuHandle"),ItemName[33],ItemNum[10]
+	new Title[40]
+	TaxTitle(id,"ARP Doctor",Title,39)
+	new Menu = menu_create(Title,"DoctorMenuHandle"),ItemName[33],ItemNum[10]
 	if(g_Heal[Npc] >= 0 && !g_Front[id])
 	{
 		new Heal[64]
@@ -1087,7 +1153,7 @@ Doctor(id,Ent)
 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
 		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
 		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
-		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+		TaxBuyRow(id,Command,63,ItemName,g_Shown[id][Count],Mark)
 		menu_additem(Menu,Command,ItemNum)
 	}
 
@@ -1106,7 +1172,7 @@ Doctor(id,Ent)
 	if(!g_Front[id])
 		CureRow(id,Menu,"-3")
 	
-	arpvgui_menu_display(id,Menu,"arpnpc.doctor","ARP Doctor","DoctorMenuHandle")
+	arpvgui_menu_display(id,Menu,"arpnpc.doctor",Title,"DoctorMenuHandle")
 }
 
 // H9: a doctor cures an addiction to Spice (ARP_H9Mining's H9Spice_Addiction and H9Spice_Cure, docs\ARP_MINING.txt): the row, for a player who has one
@@ -1205,7 +1271,9 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(clone_refused(id,g_Selling[g_CurNpc[id]][Item][ITEMID]))
 		return
 
-	if(Cash < Cost)
+	// H9: the sales tax on top of the price
+	new Tax = TaxOn(id,Cost)
+	if(Cash < Cost + Tax)
 	{
 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
 		npc_tells(id,TELL_POOR)
@@ -1232,7 +1300,8 @@ public DoctorMenuHandle(id,Menu,Item)
 	}
 	
 	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
-	ARP_SetUserWallet(id,Cash - Cost)
+	ARP_SetUserWallet(id,Cash - Cost - Tax)
+	TaxPaid(id,Tax)
 	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
 	Bought(id,"You have bought 1 %s.",ItemName)
@@ -1686,6 +1755,7 @@ public CmdBankWindow(id)
 
 public GunshopHandle(id,Ent)
 {
+	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
 	Gunshop(id,Ent)
@@ -1698,7 +1768,9 @@ Gunshop(id,Ent)
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
 	
-	Pos += format(Menu[Pos],Len - Pos,"ARP Gunshop^n^n")
+	new Title[40]
+	TaxTitle(id,"ARP Gunshop",Title,39)
+	Pos += format(Menu[Pos],Len - Pos,"%s^n^n",Title)
 	for(new Count;Count < GUNSHOP_MODES;Count++)
 	{
 		if(g_Mod == TS || !equali(g_ModeNames[Count],"Fill Ammo"))
@@ -1778,10 +1850,10 @@ GunshopMenuHandle2(id,Key)
 		{
 			if(g_Mod != TS) return
 			
-			new Cost = get_pcvar_num(p_FillCost),Money = ARP_GetUserWallet(id)
-			if(Cost > Money)
+			new Cost = get_pcvar_num(p_FillCost),Money = ARP_GetUserWallet(id),Tax = TaxOn(id,Cost)
+			if(Cost + Tax > Money)
 			{
-				client_print(id,print_chat,"[ARP] You do not have enough money for this. ($%d)",Cost)
+				client_print(id,print_chat,"[ARP] You do not have enough money for this. ($%d)",Cost + Tax)
 				return
 			}
 			
@@ -1800,7 +1872,8 @@ GunshopMenuHandle2(id,Key)
 			
 			ts_setuserammo(id,Weapon,g_WeaponAmmo[Weapon])
 			
-			ARP_SetUserWallet(id,Money - Cost)
+			ARP_SetUserWallet(id,Money - Cost - Tax)
+			TaxPaid(id,Tax)
 			
 			new Property = ARP_GetNpcProperty(g_CurNpcId[id])
 			if(ARP_ValidProperty(Property))
@@ -1827,7 +1900,9 @@ GunshopMenuHandle2(id,Key)
 	}
 	
 	//new Menu[512],Pos,Len = sizeof Menu - 1,CountNum
-	new Menu = menu_create("ARP Gunshop","GunshopUseMenuHandle")
+	new Title[40]
+	TaxTitle(id,"ARP Gunshop",Title,39)
+	new Menu = menu_create(Title,"GunshopUseMenuHandle")
 	
 	for(new Count,Command[64],Mark[10];Count < g_WeaponNum[g_CurNpc[id]][g_Mode[id]];Count++)
 	{
@@ -1839,7 +1914,7 @@ GunshopMenuHandle2(id,Key)
 					ARP_GetItemName(g_NonRestricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
 					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],g_NonRestricted[g_CurNpc[id]][Count][COST])
 					mkt_mark(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
-					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+					TaxBuyRow(id,Command,63,ItemName,g_Shown[id][Count],Mark)
 				}
 				else
 					format(Command,63,"BAD ITEM ID: Contact admin")
@@ -1849,7 +1924,7 @@ GunshopMenuHandle2(id,Key)
 					ARP_GetItemName(g_Restricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
 					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],g_Restricted[g_CurNpc[id]][Count][COST])
 					mkt_mark(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
-					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+					TaxBuyRow(id,Command,63,ItemName,g_Shown[id][Count],Mark)
 				}
 				else
 					format(Command,63,"BAD ITEM ID: Contact admin")
@@ -1857,7 +1932,7 @@ GunshopMenuHandle2(id,Key)
 				if(ARP_ValidItemId(g_Licenses[g_CurNpc[id]][Count][ITEMID]))
 				{
 					ARP_GetItemName(g_Licenses[g_CurNpc[id]][Count][ITEMID],ItemName,32)
-					format(Command,63,"%s - $%d",ItemName,g_Licenses[g_CurNpc[id]][Count][COST])
+					TaxBuyRow(id,Command,63,ItemName,g_Licenses[g_CurNpc[id]][Count][COST],"")
 				}
 				else
 					format(Command,63,"BAD ITEM ID: Contact admin")
@@ -1866,7 +1941,7 @@ GunshopMenuHandle2(id,Key)
 		menu_additem(Menu,Command,"")
 	}
 	
-	g_WeaponNum[g_CurNpc[id]][g_Mode[id]] ? arpvgui_menu_display(id,Menu,"arpnpc.gunbuy","ARP Gunshop","GunshopUseMenuHandle") : client_print(id,print_chat,"[ARP] There are no items in this category.")
+	g_WeaponNum[g_CurNpc[id]][g_Mode[id]] ? arpvgui_menu_display(id,Menu,"arpnpc.gunbuy",Title,"GunshopUseMenuHandle") : client_print(id,print_chat,"[ARP] There are no items in this category.")
 }
 
 // getting a bit long
@@ -1914,7 +1989,8 @@ public GunshopUseMenuHandle(id,Menu,Item)
 		}
 	}
 
-	new Money = ARP_GetUserWallet(id),Total = Money - Cost
+	// H9: the sales tax on top of the price
+	new Tax = TaxOn(id,Cost),Money = ARP_GetUserWallet(id),Total = Money - Cost - Tax
 
 	if(Total < 0)
 	{
@@ -1941,6 +2017,7 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	npc_tells(id,TELL_SALE)
 	
 	ARP_SetUserWallet(id,Total)
+	TaxPaid(id,Tax)
 	if(g_Mode[id] < 2)
 		mkt_traded(g_CurNpc[id],ItemId,1)
 
@@ -3238,7 +3315,9 @@ ShopFront(id,Ent,Doc)
 		return
 	}
 
-	new Menu = menu_create(Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
+	new Title[40]
+	TaxTitle(id,Doc ? "ARP Doctor" : "ARP Shop",Title,39)
+	new Menu = menu_create(Title,"ShopFrontHandle")
 	menu_additem(Menu,"Buy","1")
 	SellTitle(id,Line,63)
 	menu_additem(Menu,Line,"2")
@@ -3252,7 +3331,7 @@ ShopFront(id,Ent,Doc)
 	if(Doc)
 		CureRow(id,Menu,"4")
 
-	arpvgui_menu_display(id,Menu,"arpnpc.front",Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
+	arpvgui_menu_display(id,Menu,"arpnpc.front",Title,"ShopFrontHandle")
 }
 
 public ShopFrontHandle(id,Menu,Item)
@@ -3305,8 +3384,9 @@ SellTitle(id,Out[],Len)
 // what the player carries and this salesman buys; All: what he buys and the player has none of, with its price. A player who has nothing for him sees that at once
 SellMenu(id,bool:All = false)
 {
-	new Rest,Line[64]
-	new Menu = menu_create("ARP Sell","SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
+	new Rest,Line[64],Title[40]
+	TaxTitle(id,"ARP Sell",Title,39)
+	new Menu = menu_create(Title,"SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
 	if(!All && !Rows && Rest)
 	{
 		menu_destroy(Menu)
@@ -3322,7 +3402,7 @@ SellMenu(id,bool:All = false)
 	}
 
 	if(Rows)
-		arpvgui_menu_display(id,Menu,"arpnpc.sell","ARP Sell","SellMenuHandle")
+		arpvgui_menu_display(id,Menu,"arpnpc.sell",Title,"SellMenuHandle")
 	else
 	{
 		menu_destroy(Menu)
@@ -3333,7 +3413,7 @@ SellMenu(id,bool:All = false)
 // Puts the rows of a list into Menu and returns their number; with Menu -1 it only counts. Rest: how many things he buys that the player has none of
 SellFill(id,Menu,bool:All,&Rest)
 {
-	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows
+	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows,For[32]
 
 	Rest = 0
 	for(new Gear = 1;!All && ARP_ValidItemId(Gear);Gear++)
@@ -3353,12 +3433,13 @@ SellFill(id,Menu,bool:All,&Rest)
 
 		ARP_GetItemName(Gear,Name,32)
 		mkt_mark(Npc,As,Mark,9)
+		TaxSellText(id,For,31,Pay)
 		if(mkt_bench(Gear))
-			format(Line,63,"%.22s (bench-made) - $%d%s",Name,Pay,Mark)
+			format(Line,63,"%.22s (bench-made) - %s%s",Name,For,Mark)
 		else if(Worth < 1.0)
-			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
+			format(Line,63,"%.22s (worn) - %s%s",Name,For,Mark)
 		else
-			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
+			format(Line,63,"%.22s (1) - %s%s",Name,For,Mark)
 		format(Info,15,"%d %d",Row,Gear)
 		menu_additem(Menu,Line,Info)
 	}
@@ -3382,7 +3463,8 @@ SellFill(id,Menu,bool:All,&Rest)
 
 			ARP_GetItemName(Other,Name,32)
 			mkt_mark(Npc,0,Mark,9)
-			format(Line,63,"%.22s (%d) - $%d%s",Name,Have,any_pay(Npc,Other,1),Mark)
+			TaxSellText(id,For,31,any_pay(Npc,Other,1))
+			format(Line,63,"%.22s (%d) - %s%s",Name,Have,For,Mark)
 			format(Info,15,"%d %d",Any,Other)
 			menu_additem(Menu,Line,Info)
 		}
@@ -3405,10 +3487,11 @@ SellFill(id,Menu,bool:All,&Rest)
 
 			ARP_GetItemName(Item,Name,32)
 			mkt_mark(Npc,Item,Mark,9)
+			TaxSellText(id,For,31,Pay)
 			if(Have > 0)
-				format(Line,63,"%.22s (%d) - $%d%s",Name,Have,Pay,Mark)
+				format(Line,63,"%.22s (%d) - %s%s",Name,Have,For,Mark)
 			else
-				format(Line,63,"%s - $%d%s",Name,Pay,Mark)
+				format(Line,63,"%s - %s%s",Name,For,Mark)
 			num_to_str(i,Info,15)
 			menu_additem(Menu,Line,Info)
 		}
@@ -3490,7 +3573,9 @@ SellAmount(id)
 		if(i && g_SellNum[id][i] == g_SellNum[id][i - 1])
 			break
 		g_SellFor[id][i] = SellPay(Row,Item,g_SellNum[id][i],Worth)
-		format(Line,63,"%s%d - $%d",g_SellNum[id][i] == Have && Have > 1 ? "All " : "",g_SellNum[id][i],g_SellFor[id][i])
+		new For[32]
+		TaxSellText(id,For,31,g_SellFor[id][i])
+		format(Line,63,"%s%d - %s",g_SellNum[id][i] == Have && Have > 1 ? "All " : "",g_SellNum[id][i],For)
 		menu_additem(Menu,Line,"")
 	}
 
@@ -3532,10 +3617,16 @@ public SellAmountHandle(id,Menu,Pick)
 		client_print(id,print_chat,"[ARP] This cannot be sold right now.")
 		return
 	}
-	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total)
+	// H9: the sales tax comes off what he is paid, and goes to the town
+	new Tax = TaxOn(id,Total)
+	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total - Tax)
+	TaxPaid(id,Tax)
 	mkt_traded(Npc,As,-Num)
 
-	client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
+	if(Tax > 0)
+		client_print(id,print_chat,"[ARP] You have sold %d %s for $%d: $%d after $%d tax.",Num,Name,Total,Total - Tax,Tax)
+	else
+		client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
 	npc_tells(id,TELL_BUY)
 	SellMenu(id)
 }
