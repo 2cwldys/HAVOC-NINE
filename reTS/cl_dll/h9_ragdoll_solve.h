@@ -32,14 +32,15 @@
 // knees' bends and the trunk's shape from that pose). An animation that starts again (TS's bullet dance) after the body was released,
 // or that jumps back while it plays, leads by its motion alone (Dance): every point is pushed along the way the animation moves it, up
 // to the animation's speed (at most DANCE_MOST), DANCE of the way in a step; its pose never pulls the body, so the body stays limp and
-// dances where it lies and never springs back into the animation's stiff pose.
+// dances where it lies and never springs back into the animation's stiff pose; its trunk's shape, joints and leash hold all through.
 //
 // A frame steps a body at most MOST_STEPS times; time owed beyond that is dropped (a slow frame makes the body slower, never the next
 // frame slower). It is drawn between its last two steps (Drawn), by how much of the next step the time owed already is.
 //
 // Every bone of the model goes with one piece of the body (the trunk's two halves, the head, the upper arms, forearms, thighs and
 // calves) as it was against that piece at the start. A piece turns from its start by the least turn that points it where its points now
-// are, against the piece above it, so a bone keeps the twist it had in the death pose.
+// are, against the piece above it, so a bone keeps the twist it had in the death pose; it is drawn hung at its joint on the piece above
+// (Hang), so that no piece comes away from the one above it as it is drawn.
 #pragma once
 
 #include "../dlls/h9_gore_parts.h"
@@ -413,6 +414,30 @@ inline void Frames(const Body& b, const V3* p, Mat* f)
 	}
 }
 
+// The pieces as they are drawn: each hangs at its joint on the piece above as that one is drawn (the chest on the pelvis at the waist),
+// turned to point where its own points are. The points stray from the trunk's shape a little where a wall holds one while the death
+// animation leads (the trunk's shape waits then); a piece drawn from its own point would come away from the piece above it, and the
+// mesh between them stretch (a long neck, a hip or a waist pulled out)
+inline void Hang(const Body& b, const V3* p, Mat* f)
+{
+	const auto joint = [&](int up, int k) { return Apply(f[up], Apply(Inverse(b.start[up]), Col(b.start[k], 3))); };
+	const V3 waist = joint(S_PELVIS, S_CHEST);
+	f[S_CHEST].m[0][3] = waist.x, f[S_CHEST].m[1][3] = waist.y, f[S_CHEST].m[2][3] = waist.z;
+	for (int k = S_HEAD; k < S_N; k++)
+	{
+		const PieceOf& d = PIECES[k];
+		const Mat& up = f[d.up];
+		if (!b.on[d.a] || !b.on[d.b])
+		{
+			f[k] = Concat(up, Concat(Inverse(b.start[d.up]), b.start[k]));
+			continue;
+		}
+		const V3 at = joint(d.up, k), way = Sub(p[d.b], at);
+		f[k] = Concat(Turning(up), LeastTurn(b.axis[k], Unit(Back(up, Len(way) > 1e-3f ? way : Sub(p[d.b], p[d.a])))));
+		f[k].m[0][3] = at.x, f[k].m[1][3] = at.y, f[k].m[2][3] = at.z;
+	}
+}
+
 // the signed bend of a forearm or a calf about the axis h, from the direction u of the bone above to d
 inline float BendOf(V3 u, V3 d, V3 h) { return atan2f(Dot(Cross(u, d), h), Dot(u, d)); }
 
@@ -421,6 +446,7 @@ inline void Pose(const Body& b, const Rig& r, Mat* bones)
 {
 	Mat f[S_N];
 	Frames(b, b.pos, f);
+	Hang(b, b.pos, f);
 	for (int i = 0; i < b.numbones && i < r.numbones; i++)
 		bones[i] = Concat(f[r.piece[i]], b.rel[i]);
 }
@@ -437,6 +463,7 @@ inline void Drawn(const Body& b, const Rig& r, Mat* bones)
 		p[i] = Add(b.prev[i], Mul(Sub(b.pos[i], b.prev[i]), t));
 	Mat f[S_N];
 	Frames(b, p, f);
+	Hang(b, p, f);
 	for (int i = 0; i < b.numbones && i < r.numbones; i++)
 		bones[i] = Concat(f[r.piece[i]], b.rel[i]);
 }
@@ -1027,7 +1054,9 @@ inline void StepOnce(Body& b, const Rig& r, V3 origin, Trace& trace)
 		Limits(b, r, f, false);
 		b.rebase = false;
 	}
-	const bool led = b.playing && b.lead > 0.0f;
+	// a dance pushes the points by the animation's motion alone and holds none of them to its pose: the body keeps its own shape, its
+	// joints and its leash through it, or the points of the trunk drift apart (the head off the neck)
+	const bool led = b.playing && b.lead > 0.0f && !b.dance;
 	const V3 home = Add(origin, b.leash);
 	V3 pulled = Vec(0, 0, 0); // how far the entity drew the trunk in this step
 	for (int it = 0; it < ITERATIONS; it++)

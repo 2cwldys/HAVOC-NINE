@@ -107,7 +107,9 @@ after its own death animation, on one first seen lying, or over a death animatio
 by its pose: every point is pushed along the way the animation moves it, up to the animation's
 speed and at most 160 units a second, half of the way in a step. The body stays limp and twitches
 and slides where it lies with each burst of fire; it never stands up into the animation's stiff
-pose and never jumps. A creature: the same, with its death sequence. A body whose game has not
+pose and never jumps. Its trunk keeps its shape, its joints their limits and its leash through a
+dance, as when no animation plays (they once waited, as they do for a pose that leads, and the
+points of a dancing trunk drifted apart: its neck drawn stretched, the head off it). A creature: the same, with its death sequence. A body whose game has not
 stepped it of late (too far, or too many falling) is drawn in its first death animation itself
 while that plays, and goes on from there; never in a dance.
 
@@ -116,8 +118,11 @@ units from it; at the hand-over a point moves 1.1 units in the step after it aga
 step before (no jump); then it falls the rest of the way itself and lies within 2.5 seconds. The
 solver led fully by an animation that starts again, half way or on a body that lies, follows it at
 once; the same with an arm and a leg cut off comes to rest and does not turn. A dance on a body that
-lies moves a point 22 units with it while the neck stays on the floor (z 5; led fully it stands to
-51), and the body lies again a second later.
+lies moves a point 13 units with it while the neck stays on the floor (z 5; led fully it stands to
+51) and its trunk keeps its shape (within 0.1 percent; it drifted 80 percent apart), and the body
+lies again two seconds later. A body led into a wall: the wall holds the head 32 units from the
+animation's. In all of them no bone is drawn off its parent bone (the head was drawn 8 units off
+the neck in a dance, 3 off it led up off the floor or into the wall).
 
 
 How it moves
@@ -154,7 +159,10 @@ between its last two steps, by how much of the next step is owed already, so it 
 any frame rate.
 
 The bones of the model are put back on the points every frame, each keeping the twist it had in
-the death pose, before gore's own pass (which draws no mark, wound, hole or blood on a player's own
+the death pose, and each piece (the chest, the head, an upper arm, a forearm, a thigh, a calf) hung
+at its joint on the piece above as that is drawn, turned to point where its own points are: the
+points may stray a little from the trunk's shape while an animation leads (a wall or a floor holds
+one), and a piece drawn from its own point would come off the one above it. Then gore's own pass (which draws no mark, wound, hole or blood on a player's own
 model while he looks out of it: the first-person body, and the whole model the renderer draws again
 for his own shadow or the water's mirror; others see them on him, and he does in third person): a limb cut off still comes off (its points stop, the flying
 limb is gore's and leaves from the ragdoll's joint), a burst head still bursts, wounds sit where
