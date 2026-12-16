@@ -10,6 +10,7 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_NPCs>
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Treasury>
 #define ST_WHO "factions"
 #include <ApolloRP_H9Store>
 
@@ -151,7 +152,10 @@ enum
 	A_SIDE,                 // the members of the Republic or the Insurrection, for its officers (ARP_H9Ranks)
 	A_REL,
 	A_RELWAR,
-	A_RELWAR_YES
+	A_RELWAR_YES,
+	A_TREAS,                // the tax rates of the towns the faction holds (ARP_H9Treasury)
+	A_TIN,                  // a town's treasury into the faction's bank, on the central books (H9Factions_Treasury)
+	A_TOUT                  // the faction's bank into a town's treasury, on the central books
 }
 
 enum
@@ -1207,6 +1211,7 @@ public MenuKey(id,key)
 		case A_REL: do_relate(id,g_MSide[id],arg,g_MWas[id])
 		case A_RELWAR: menu_war(id)
 		case A_RELWAR_YES: do_relate(id,g_MSide[id],RA_WAR,g_MWas[id])
+		case A_TREAS: h9_treasury_rates_menu(id)
 	}
 
 	return PLUGIN_HANDLED
@@ -1230,6 +1235,12 @@ menu_main(id)
 	menu_line("You are %s.",f[F_RNAMES + rank * FC_RNAME])
 	menu_line("Members: %d, here now: %d",mem_count(f[F_NUM]),online)
 	menu_line("Bank: $%d (at any bank or ATM)",f[F_BANK])
+	// its pay tax, which every member pays on his paychecks to its capital (ARP_H9Treasury): with a capital, or for its town officers when it has none
+	new capital[32],paypct = h9_treasury_side_pay(ARP_H9_SIDE_BASE + f[F_NUM],capital,charsmax(capital))
+	if(paypct >= 0 && capital[0])
+		menu_line("Pay tax %d%% to %s",paypct,capital)
+	else if(paypct >= 0 && h9_treasury_officer(id) > ARP_H9_SIDE_BASE)
+		menu_line("No capital: no pay tax")
 	if(built_in(id))
 		menu_line("Your job comes first: you stand with its side.")
 	menu_gap()
@@ -1249,6 +1260,8 @@ menu_main(id)
 		menu_row(id,A_DISSOLVE,0,"End the faction")
 	else
 		menu_row(id,A_LEAVE,0,"Leave the faction")
+	if(h9_treasury_officer(id) > ARP_H9_SIDE_BASE)
+		menu_row(id,A_TREAS,0,"Town taxes and treasury")
 	menu_row(id,A_ALL,0,"All factions")
 	menu_show(id)
 }
@@ -2349,6 +2362,10 @@ public EventMenu(Name[],Data[],Len)
 	new text[48]
 	formatex(text,charsmax(text),"Faction on my plaque: %s",f[F_HIDE] ? "hidden by the leader" : self_hidden(id) ? "hidden" : "shown")
 	ARP_AddMenuItem(id,text,"MenuSelf")
+
+	// the tax rates of the towns the faction holds, for its leader and the ranks with FACTION_TOWN (ARP_H9Treasury): the faction window has no row for it
+	if(h9_treasury_officer(id) > ARP_H9_SIDE_BASE)
+		ARP_AddMenuItem(id,"Town taxes and treasury","MenuTreasury")
 
 	// a non-zero answer would stop the menu
 	return PLUGIN_CONTINUE
@@ -3947,6 +3964,111 @@ menu_bank(id)
 	menu_show(id,true)
 }
 
+// ---------------------------------------------------------------------------------------------------------------------- the towns' treasuries (ARP_H9Treasury)
+
+public MenuTreasury(id)
+	h9_treasury_rates_menu(id)
+
+// What a faction's bank holds (callfunc, ARP_H9Treasury), -1 for no such faction
+public H9Factions_Bank(num)
+{
+	new i = g_Up ? fac_find(num) : -1
+
+	return i < 0 ? -1 : ArrayGetCell(g_Facs,i,F_BANK)
+}
+
+// Money between a town's treasury and the faction's bank, at the treasury's console (callfunc, ARP_H9Treasury). amount > 0: into the faction's bank, which the treasury has given already;
+// amount < 0: out of it, which the treasury takes when this says 1. The officer's rank needs FACTION_BANK. Local books: 1 done, at once. The central books: 2, on its way: the sum goes
+// through his bank (into the faction's bank as his own payment, out of it as his own taking), and what is left in his bank when the answer comes goes to the treasury (treasury_back).
+// 0: refused, and he was told why.
+public H9Factions_Treasury(id,amount,const town[])
+{
+	if(!g_Up || id < 1 || id > MAX_PLAYERS || !get_pcvar_num(p_On) || !char_here(id) || !amount)
+		return 0
+
+	new f[FAC],rank,rights,i = mine(id,f,rank,rights),bank,wallet,n = amount > 0 ? amount : -amount
+	if(i < 0)
+		return 0
+	if(!(rights & FACTION_BANK))
+	{
+		say(id,"Your rank may not move the faction's money.")
+		return 0
+	}
+	if(g_Wait[id])
+	{
+		say(id,"One moment: what you did before is still being written.")
+		return 0
+	}
+	if(amount > 0 && f[F_BANK] > FC_BANK - n)
+	{
+		say(id,"The faction's bank does not hold that much.")
+		return 0
+	}
+	if(amount < 0 && n > f[F_BANK])
+	{
+		say(id,"The faction's bank has $%d.",f[F_BANK])
+		return 0
+	}
+
+	if(g_StCentral)
+	{
+		bank = ARP_GetUserBank(id)
+		wallet = ARP_GetUserWallet(id)
+		if(bank > FC_BANK - n)
+		{
+			say(id,"Your bank account does not hold that much.")
+			return 0
+		}
+		if(amount > 0)
+		{
+			// the treasury's money is his for a moment, and he pays it in: his bank is as it was
+			ARP_SetUserBank(id,bank + n)
+			op(id,A_TIN,1,bank,wallet,town,n,"^"do^":^"pay^",^"amount^":%d",n)
+			if(g_Wait[id] != A_TIN)
+			{
+				ARP_SetUserBank(id,bank)
+				return 0
+			}
+		}
+		else
+		{
+			op(id,A_TOUT,1,bank + n,wallet,town,n,"^"do^":^"take^",^"amount^":%d",n)
+			if(g_Wait[id] != A_TOUT)
+				return 0
+		}
+		return 2
+	}
+
+	f[F_BANK] += amount
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"moved %d %s the treasury of %s, the bank has %d",n,amount > 0 ? "from" : "to",town,f[F_BANK])
+	st_commit()
+
+	new name[32]
+	get_user_name(id,name,31)
+	clean_text(name)
+	say_fac(f[F_NUM],"%s moved $%d %s the treasury of a town. %s has $%d now.",name,n,amount > 0 ? "into the bank from" : "out of the bank into",f[F_NAME],f[F_BANK])
+
+	return 1
+}
+
+// the central books: what a move with a treasury left in his bank goes to it (ARP_H9Treasury takes it from his bank)
+treasury_back(id,amount,const town[])
+{
+	if(amount < 1 || !town[0] || !h9_plugin_runs(H9TR_PLUGIN) || callfunc_begin("H9Treasury_Back",H9TR_PLUGIN) != 1)
+	{
+		log_amx("[ARP] factions: $%d of a move with the treasury of %s stays in the bank of %d: ARP_H9Treasury is not running",amount,town,id)
+		return
+	}
+
+	callfunc_push_int(id)
+	callfunc_push_int(amount)
+	callfunc_push_str(town,false)
+	callfunc_end()
+}
+
 // Whether the character with this key leads one of this server's own factions: 1 or 0 (callfunc, ARP_H9Chars: such a character is not deleted)
 public H9Factions_Leads(const key[])
 {
@@ -4329,6 +4451,23 @@ public H9Factions_Answer(id,ok,num,delta,const message[])
 	new own[32],f[FAC],i = fac_find(num)
 	if(i >= 0)
 		ArrayGetArray(g_Facs,i,f)
+
+	// a move between a town's treasury and the faction's bank (H9Factions_Treasury): the money that is in his bank now goes to the treasury, from a move into the faction's bank that
+	// was refused (its sum is back in his bank) or from a move out of it that was made
+	if(act == A_TIN || act == A_TOUT)
+	{
+		if((act == A_TIN && !ok) || (act == A_TOUT && ok))
+			treasury_back(id,g_WNum[id],g_WText[id])
+		if(!ok)
+		{
+			say(id,"%s",message)
+			return
+		}
+		get_user_name(id,own,31)
+		clean_text(own)
+		say_fac(num,"%s moved $%d %s the treasury of a town. %s has $%d now.",own,g_WNum[id],act == A_TIN ? "into the bank from" : "out of the bank into",f[F_NAME],f[F_BANK])
+		return
+	}
 	if(act == A_WAGE)
 	{
 		new pay = ARP_H9_RankPay(id)

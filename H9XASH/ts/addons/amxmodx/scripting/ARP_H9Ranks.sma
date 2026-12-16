@@ -14,6 +14,7 @@
 #include <ApolloRP_Zone>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Treasury>
 
 // H9: ARP_H9Ranks -- the reputation of a character with the Republic and with the Insurrection, and the ranks it opens at their recruiters (arp_h9_ranks; docs\ARP_FACTIONS.txt).
 //
@@ -952,15 +953,24 @@ bool:rise(id,target,side,job)
 	return job_above(job,ARP_GetUserJobId(target),side)
 }
 
-// an officer's entry of ARP's menu (/menu, arp_menu)
+// an officer's entries of ARP's menu (/menu, arp_menu): his people, and for an officer line of ranks.ini the tax rates and the capital of the towns his side holds (ARP_H9Treasury)
 public EventMenu(Name[],Data[],Len)
 {
 	if(Data[0] >= 1 && Data[0] <= MAX_PLAYERS && officer(Data[0]))
+	{
 		ARP_AddMenuItem(Data[0],"Promote and demote","MenuMembers")
+
+		new side = h9_treasury_officer(Data[0])
+		if(side == 1 || side == 2)
+			ARP_AddMenuItem(Data[0],"Town taxes and treasury","MenuTreasury")
+	}
 }
 
 public MenuMembers(id)
 	H9Rank_Members(id)
+
+public MenuTreasury(id)
+	h9_treasury_rates_menu(id)
 
 // ARP_H9Factions (callfunc): the side whose people he can demote and remove, 0 none
 public H9Rank_Officer(id)

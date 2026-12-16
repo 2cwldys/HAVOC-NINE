@@ -13,13 +13,14 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Box>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9Treasury>
 
 // H9: ARP_H9Stalls -- market stalls that players run (arp_h9_stalls 1; needs ARP_Inventory). docs\ARP_STALLS.txt is the guide, for players and for admins.
 //
 // A STALL is an item, "Market Stall", made at a Crafting Bench (configs\arp\crafting_craft.ini). Used in a market of the map (configs\arp\maps\<map>\stalls.ini: boxes and
 // spots, each with the town whose treasury takes the tax) it stands there for good, one for each character. Its owner puts things in it at prices he chooses and names it;
-// anybody else presses E on it and buys. The money goes into the owner's bank, less arp_h9_stalls_tax percent that goes to the town's treasury (ARP_PropertyTax,
-// H9Tax_Credit). Nobody can damage a stall. Police (ApolloRP_H9Wanted.inc, h9_is_law) can look it over and seize what is contraband (ARP_H9Wanted, H9Law_Contraband).
+// anybody else presses E on it and buys. The money goes into the owner's bank, less the stall tax that goes to the town's treasury (ARP_PropertyTax, H9Tax_Credit): the per cent
+// the town's holder set (ARP_H9Treasury, H9Treasury_Rate, docs\ARP_TREASURY.txt), else arp_h9_stalls_tax. Nobody can damage a stall. Police (ApolloRP_H9Wanted.inc, h9_is_law) can look it over and seize what is contraband (ARP_H9Wanted, H9Law_Contraband).
 // An admin who presses E on one can pick it up (all that is in it goes to its owner, when he is here, or to the admin) or destroy it.
 //
 // THE THINGS IN IT lie in the cells of a container of ARP_Inventory (ApolloRP_H9Box.inc), which its owner sees beside his inventory and fills by dragging. This plugin keeps
@@ -162,7 +163,8 @@ public plugin_init()
 	p_Apart = register_cvar("arp_h9_stalls_apart","96")
 	// how near a player has to be to use one
 	p_Reach = register_cvar("arp_h9_stalls_reach","110")
-	// percent of each sale that goes to the treasury of the stall's town (ARP_PropertyTax), 0 to 50
+	// percent of each sale that goes to the treasury of the stall's town (ARP_PropertyTax), 0 to 50: where ARP_H9Treasury has no rate of the town's holder (arp_h9_treasury 0, a map
+	// without towns), and the rate of a holder whose officers have set none
 	p_Tax = register_cvar("arp_h9_stalls_tax","5")
 	// what a stall looks like (read as the map loads)
 	register_cvar("arp_h9_stalls_model","models/arp/craftbench.mdl")
@@ -202,6 +204,14 @@ bool:on()
 	return get_pcvar_num(p_On) != 0 && g_Item > 0
 
 // A plugin that is in the list and runs. A call into one that did not load would end the caller's function
+// the stall tax of a town, 0 to 50 per cent: its holder's (ARP_H9Treasury), else arp_h9_stalls_tax
+stall_tax(const town[])
+{
+	new pct = h9_treasury_rate(town,H9TR_STALL)
+
+	return clamp(pct >= 0 ? pct : get_pcvar_num(p_Tax),0,50)
+}
+
 bool:runs(const file[])
 {
 	new plugin = is_plugin_loaded(file,true),t[2],status[16]
@@ -1102,7 +1112,7 @@ buy(id,s,c,n)
 		return
 	}
 
-	new amount = price * n,tax = amount / 100 * clamp(get_pcvar_num(p_Tax),0,50) + amount % 100 * clamp(get_pcvar_num(p_Tax),0,50) / 100,due = amount - tax
+	new amount = price * n,pct = stall_tax(g_STown[s]),tax = amount / 100 * pct + amount % 100 * pct / 100,due = amount - tax
 	new had = ARP_GetUserItemNum(id,item),wallet = ARP_GetUserWallet(id),bank = ARP_GetUserBank(id),owner = owner_here(g_SOwner[s])
 	if(!pay(id,amount))
 	{

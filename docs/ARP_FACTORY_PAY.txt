@@ -11,8 +11,9 @@ mined. Standing about earns nothing, and a player away from his keys is not paid
 1. FOR PLAYERS
 --------------
  The HUD of a player whose job is paid by work shows "Earned: $120 (paid by work)" where the others see "Salary: $600/hr": what he has earned for the next payday.
- "Payday: 23m" counts down to it as for everybody. At the payday it goes into the bank, and the chat says how much. Leaving the server, or taking another
- character, pays what was earned until then, as a salary is paid.
+ "Payday: 23m" counts down to it as for everybody. At the payday it goes into the bank, and the chat says how much in one line, less the pay tax when his
+ faction or side has a capital ("Payday: $95 for your work into your bank ($5 tax to Paradise City).", docs\ARP_TREASURY.txt). Leaving the server, or
+ taking another character, pays what was earned until then, as a salary is paid.
 
  THE CAP: a character earns at most 2500 by work (as shipped) from one payday to the next, on all the servers together. Leaving, a map change, another
  character or going to another server pays what was earned into the bank, but does not give the cap again: what the character earned by work since the last

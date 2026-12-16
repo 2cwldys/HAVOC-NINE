@@ -4,6 +4,7 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Siege>
+#include <ApolloRP_H9Treasury>
 
 // H9: ARP_PropertyTax -- an owned property costs its owner money every few minutes, taken from his bank, or owed until he pays it by hand; a property that is not paid is taken back
 // (docs\APOLLO_RP.txt, section 11; ORIGIN.txt items 42, 44 and 45).
@@ -60,7 +61,7 @@
 // (the clock starts with the map), nor while the database cannot be used (the ex-owner's notice is written to it: the property goes at a later toll), and a toll waits until what each
 // property owes has been read from the database.
 //
-// THE TOWN'S TREASURY (arp_h9_tax_treasury 1; it means something only with arp_h9_tax_manual 1 and arp_h9_tax_evict 1, since nothing is taken back without them). The profit of a property that is
+// THE TOWN'S TREASURY (arp_h9_tax_treasury 1, by itself: the profit of an eviction needs arp_h9_tax_manual 1 and arp_h9_tax_evict 1 as well, since nothing is taken back without them). The profit of a property that is
 // taken back (ARP_PropertyGetProfit: the share of every sale that the shops of npcs.ini naming it have added to it, ARP_NPCs) is added to the treasury of the town the property is in, and the
 // property's profit is set to 0, in the same step. A town is a key of a few letters: on h9_tsrp_hive the three cities, by the prefix of the property's internal name (h9_al_ al, h9_pc_ pc,
 // h9_xe_ xe; h9_jail, the property of the jail of Alexandria, is Alexandria's), on every other map the whole map (all). The treasury belongs to the town: one row for each map's property table and
@@ -70,7 +71,12 @@
 // and a property that is in no town of its map leave the profit with the property (the log says so): a sum is never in neither place. ARP writes a property's profit only at its own save
 // (arp_save_interval seconds, or a map change) while the treasury is written at once: a server that dies in those seconds restarts with the property as ARP last saved it, owned and with its
 // profit, and the sum is then in both places, a duplicate and never a loss (the log line of the eviction names the sum). A property with no profit credits nothing and writes nothing.
-// Nothing in this plugin takes money out of a treasury.
+// THE PROPERTY TAX goes to the treasury too, of the town each property is in: what an owner pays by hand (/renew, /paytax) and what an automatic payment takes, in his game or from the database.
+// It is added up for each town and written once at the end of the toll, of the payment or of the database's answer; a sum that cannot be written waits in memory for the next one (the log
+// says so). The old toll (arp_h9_tax_manual 0) fills no treasury: what it takes from an owner who is away is only known to the database.
+// THE MONEY GOES OUT through ARP_H9Treasury (docs\ARP_TREASURY.txt): the officers of a town's holder at its console. This plugin answers it with callfuncs (H9Tax_Balance, H9Tax_Debit, H9Tax_Log, and
+// H9Tax_Credit, which the stalls, the salesmen, the pay and the fines use too) and keeps the log of what the officers did, the table arp_h9_treaslog (tbl, town, at, who, what, amount), made
+// with the treasury's table.
 //
 // A TOWN TAKES A PROPERTY BACK (arp_h9_town_seize 1; it needs arp_h9_tax 1 and ARP_Siege, whose towns and holders it reads). An officer of whoever holds a town says /seize (or picks "Take back
 // this property" in /menu) while he looks at a door of an owned property in that town, and a menu that names the property, its owner, the town and its holder asks him to confirm. Who is an
@@ -130,6 +136,7 @@
 #define TAX_Q_NOTE       6
 #define TAX_Q_SEIZE      7
 #define TAX_Q_REFUND     8
+#define TAX_Q_TLOG       9
 
 // the kinds of notice an owner is sent (tax_notice_add)
 #define TAX_N_WARN       1
@@ -169,6 +176,10 @@
 #define TAX_SQL_TREAS_ROW_MYSQL  "INSERT IGNORE INTO %s (tbl,town,faction,balance) VALUES ('%s','%s','msr',0)"
 #define TAX_SQL_TREAS_ADD        "UPDATE %s SET balance=balance+%d WHERE tbl='%s' AND town='%s' AND balance<=%d"
 #define TAX_SQL_TREAS_READ       "SELECT town,faction,balance FROM %s WHERE tbl='%s' ORDER BY town"
+#define TAX_SQL_TREAS_SUB        "UPDATE %s SET balance=balance-%d WHERE tbl='%s' AND town='%s' AND balance>=%d"
+#define TAX_SQL_TREAS_ONE        "SELECT balance FROM %s WHERE tbl='%s' AND town='%s'"
+#define TAX_SQL_TLOG_TABLE       "CREATE TABLE IF NOT EXISTS %s (tbl VARCHAR(66),town VARCHAR(8),at INT(11),who VARCHAR(32),what VARCHAR(32),amount INT(11))"
+#define TAX_SQL_TLOG_PUT         "INSERT INTO %s (tbl,town,at,who,what,amount) VALUES ('%s','%s',%d,'%s','%s',%d)"
 
 // the statements of a town's seizure: the notices of properties a town took back from a character who was away, and the refund of one who was away
 #define TAX_SQL_SEIZE_SQLITE   "CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),tbl VARCHAR(66),name VARCHAR(66),shown VARCHAR(24),holder VARCHAR(48),officer VARCHAR(32),refund INT(11),updated INT(11),UNIQUE (authid,tbl,name))"
@@ -212,6 +223,9 @@ new g_TreasTable[] = "arp_h9_treasury"          // the treasuries of the towns (
 new g_DbMade3                                   // the treasury table is there
 new g_TreasSum                                  // what has gone to a treasury since the map began, and from how many properties
 new g_TreasNum
+new g_TownOwed[TAX_TOWNS + 1]                   // the property tax paid since the last write of the treasuries, by town (g_TownKey, then "all" for a map that is one town)
+new g_TaxPaidSum                                // the property tax that has gone to the treasuries since the map began
+new g_OwedSaid                                  // a write of the property tax failed and the log has said so
 
 // the towns of h9_tsrp_hive: the key, the prefix of the internal names of its properties, and what the command calls it
 new g_TownKey[TAX_TOWNS][] = {"al","pc","xe"}
@@ -374,8 +388,8 @@ public plugin_init()
 	p_EvictTolls = register_cvar("arp_h9_tax_evict_tolls","96")
 	p_EvictDebt = register_cvar("arp_h9_tax_evict_debt","0")
 
-	// arp_h9_tax_treasury 1: the profit of a property that is taken back goes to the treasury of its town (the table arp_h9_treasury) in place of staying with the property; it needs
-	// arp_h9_tax_manual 1 and arp_h9_tax_evict 1. 0 (the default): the profit stays with the property, and the table is never made
+	// arp_h9_tax_treasury 1: the towns have treasuries (the table arp_h9_treasury): the property tax, the taxes of ARP_H9Treasury and the profit of a property that is taken back go there
+	// (that profit only with arp_h9_tax_manual 1 and arp_h9_tax_evict 1, which take properties back). 0 (the default): the profit stays with the property, and the table is never made
 	p_Treasury = register_cvar("arp_h9_tax_treasury","0")
 
 	// arp_h9_town_seize 1: an officer of the side or faction that holds a town takes back an owned property there with /seize, and it is for sale again (needs ARP_Siege); 0 (the default): nobody
@@ -769,6 +783,8 @@ public TaxDbDone(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 			copy(what,95,"notice of a property taken back")
 		case TAX_Q_SEIZE:
 			copy(what,95,"notice of a property a town took back")
+		case TAX_Q_TLOG:
+			copy(what,95,"line of a treasury's log")
 		default:
 			copy(what,95,"price")
 	}
@@ -1628,9 +1644,9 @@ stock tax_notice_flush()
 
 // ---------------------------------------------------------------------------------------------------------------------- the towns' treasuries
 
-// whether the profit of a property that is taken back goes to a treasury: the cvar is on, and the server takes properties back
+// whether the towns have treasuries: the cvar alone (an eviction is the server's own act and has its own switches, tax_evicts, where the profit is taken)
 stock bool:tax_treasury()
-	return tax_evicts() && get_pcvar_num(p_Treasury) != 0
+	return get_pcvar_num(p_Treasury) != 0
 
 // whether this map is h9_tsrp_hive, the one map that has more than one town
 stock bool:tax_hive()
@@ -1699,6 +1715,13 @@ stock bool:tax_db_table3(why[],len)
 		formatex(query,299,TAX_SQL_TREAS_SQLITE,g_TreasTable)
 
 	ok = tax_exec(db,query,why,len) >= 0
+
+	// the log of what the officers did at the consoles (ARP_H9Treasury reads it)
+	if(ok)
+	{
+		formatex(query,299,TAX_SQL_TLOG_TABLE,H9TR_LOG_TABLE)
+		ok = tax_exec(db,query,why,len) >= 0
+	}
 
 	SQL_FreeHandle(db)
 
@@ -1840,7 +1863,7 @@ stock tax_evict(r,property)
 	tax_treasury_take(property,name)
 }
 
-// ARP_H9Ranks (callfunc): a fine goes to the treasury of a town. Returns the sum that was added, 0 when nothing was (no treasury, a full one, the database)
+// ARP_H9Ranks, ARP_H9Stalls, ARP_H9Treasury (callfunc): a fine or a tax goes to the treasury of a town. Returns the sum that was added, 0 when nothing was (no treasury, a full one, the database)
 public H9Tax_Credit(const town[],amount)
 {
 	if(amount < 1 || !town[0] || !tax_treasury())
@@ -1849,6 +1872,185 @@ public H9Tax_Credit(const town[],amount)
 	new why[128]
 
 	return tax_treasury_add(town,amount,why,127) == 1 ? amount : 0
+}
+
+// the place of a town's key in g_TownOwed: the hive's three, then "all"; -1 for none
+stock tax_owed_slot(const town[])
+{
+	for(new i;i < TAX_TOWNS;i++)
+		if(equali(town,g_TownKey[i]))
+			return i
+
+	return equali(town,"all") ? TAX_TOWNS : -1
+}
+
+// the property tax a property's owner has paid goes to the treasury of its town: added up here, written by tax_owed_flush
+stock tax_owed_add(property,amount)
+{
+	new town[TAX_TOWN_LEN + 1],slot
+
+	if(amount < 1 || property < 1 || !tax_treasury() || !tax_town(property,town,TAX_TOWN_LEN) || (slot = tax_owed_slot(town)) < 0)
+		return
+
+	g_TownOwed[slot] = tax_add(g_TownOwed[slot],amount)
+}
+
+// the property tax added up since the last write goes to the treasuries, one statement for each town. What cannot be written now waits for the next write (the log says so once); what
+// a full treasury cannot hold is let go (the log says so)
+stock tax_owed_flush()
+{
+	new why[128],rows
+
+	for(new i;i <= TAX_TOWNS;i++)
+	{
+		if(g_TownOwed[i] < 1)
+			continue
+
+		rows = tax_treasury_add(i < TAX_TOWNS ? g_TownKey[i] : "all",g_TownOwed[i],why,127)
+
+		if(rows < 0)
+		{
+			if(!g_OwedSaid)
+				log_amx("[ARP] property tax: $%d of property tax for the treasury of %s waits: it could not be written (%s)",g_TownOwed[i],i < TAX_TOWNS ? g_TownKey[i] : "all",why)
+
+			g_OwedSaid = 1
+
+			continue
+		}
+
+		if(rows < 1)
+			log_amx("[ARP] property tax: the treasury of %s is full: $%d of property tax left the game",i < TAX_TOWNS ? g_TownKey[i] : "all",g_TownOwed[i])
+		else
+		{
+			g_TaxPaidSum = tax_add(g_TaxPaidSum,g_TownOwed[i])
+			g_OwedSaid = 0
+		}
+
+		g_TownOwed[i] = 0
+	}
+}
+
+// ARP_H9Treasury (callfunc): what a town's treasury holds now, read from the database with a query that waits; 0 for a town that has no row yet, -1 when it cannot be read
+public H9Tax_Balance(const town[])
+{
+	if(!town[0] || !tax_treasury() || !tax_db_ready())
+		return -1
+
+	new why[128]
+
+	if(!tax_db_table3(why,127))
+		return -1
+
+	new err,Handle:db = SQL_Connect(ARP_SqlHandle(),err,why,127)
+
+	if(db == Empty_Handle || err)
+		return -1
+
+	new query[300],tbl[140],tw[24],balance = -1
+
+	copy(tbl,139,g_PropTable)
+	ARP_SqlEscape(tbl,139)
+	copy(tw,23,town)
+	ARP_SqlEscape(tw,23)
+	formatex(query,299,TAX_SQL_TREAS_ONE,g_TreasTable,tbl,tw)
+
+	new Handle:st = SQL_PrepareQuery(db,"%s",query)
+
+	if(SQL_Execute(st))
+		balance = SQL_MoreResults(st) ? max(SQL_ReadResult(st,0),0) : 0
+	else
+		SQL_QueryError(st,why,127)
+
+	SQL_FreeHandle(st)
+	SQL_FreeHandle(db)
+	g_DbReads++
+
+	if(balance < 0)
+		log_amx("[ARP] property tax: the treasury of %s could not be read (%s)",town,why)
+
+	return balance
+}
+
+// ARP_H9Treasury (callfunc): takes an amount out of a town's treasury, in ONE statement that takes it only when the treasury holds it all (two officers at once cannot take the same money).
+// Returns the amount, 0 when the treasury holds less, -1 when the database could not be written
+public H9Tax_Debit(const town[],amount)
+{
+	if(amount < 1 || !town[0] || !tax_treasury() || !tax_db_ready())
+		return -1
+
+	new why[128]
+
+	if(!tax_db_table3(why,127))
+		return -1
+
+	new err,Handle:db = SQL_Connect(ARP_SqlHandle(),err,why,127)
+
+	if(db == Empty_Handle || err)
+		return -1
+
+	new query[400],tbl[140],tw[24],rows
+
+	copy(tbl,139,g_PropTable)
+	ARP_SqlEscape(tbl,139)
+	copy(tw,23,town)
+	ARP_SqlEscape(tw,23)
+	formatex(query,399,TAX_SQL_TREAS_SUB,g_TreasTable,amount,tbl,tw,amount)
+
+	rows = tax_exec(db,query,why,127)
+
+	SQL_FreeHandle(db)
+	g_DbWrites++
+
+	if(rows < 0)
+	{
+		log_amx("[ARP] property tax: $%d could not be taken from the treasury of %s (%s)",amount,town,why)
+
+		return -1
+	}
+
+	return rows > 0 ? amount : 0
+}
+
+// ARP_H9Treasury (callfunc): a line of a treasury's log, what an officer did (who: his name; what: a few words; amount: the money, 0 for none), in the table and in the AMX log
+public H9Tax_Log(const town[],const who[],const what[],amount)
+{
+	log_amx("[ARP] treasury of %s: %s %s ($%d)",town,who,what,amount)
+
+	if(!town[0] || !tax_treasury() || !tax_db_ready())
+		return 0
+
+	new why[128]
+
+	if(!tax_db_table3(why,127))
+		return 0
+
+	static query[600]
+	new tbl[140],tw[24],wh[72],wt[72],data[2]
+
+	copy(tbl,139,g_PropTable)
+	ARP_SqlEscape(tbl,139)
+	copy(tw,23,town)
+	ARP_SqlEscape(tw,23)
+	seize_clean(who,wh,31)
+	ARP_SqlEscape(wh,71)
+	seize_clean(what,wt,31)
+	ARP_SqlEscape(wt,71)
+	formatex(query,599,TAX_SQL_TLOG_PUT,H9TR_LOG_TABLE,tbl,tw,get_systime(),wh,wt,amount)
+
+	data[0] = TAX_Q_TLOG
+	g_DbWrites++
+
+	ARP_CleverQuery(ARP_SqlHandle(),"TaxDbDone",query,data,2)
+
+	return 1
+}
+
+// ARP_H9Treasury (callfunc): the map's property table, which keys the treasuries and their log (out with callfunc_push_str(out,true))
+public H9Tax_Table(out[],len)
+{
+	tax_tables()
+
+	return copy(out,len,g_PropTable)
 }
 
 // ARP_H9Central: its owner is dead for good. It is for sale again as after an eviction. What is in a storage container there stays.
@@ -2046,6 +2248,7 @@ stock tax_toll_hand()
 
 	tax_notice_flush()
 	tax_rows_flush()
+	tax_owed_flush()
 
 	log_amx("[ARP] property tax: toll %d (by hand): %d properties charged, %d owe $%d more, %d automatic owners (%d in the game: $%d taken, $%d short; %d away: $%d asked of the database), %d not paid, %d left out, %d taken back, %d warned%s",g_Tolls,g_LastProps,g_LastHand,g_LastHandSum,g_LastOwners,g_LastOnline,g_LastTaken,g_LastUnpaid,g_LastOffline,g_LastAway,g_LastShort,g_LastSkipped,g_LastGone,g_LastWarned,left ? " (and the properties beyond the table's room)" : "")
 }
@@ -2086,6 +2289,7 @@ stock tax_auto_online(id,o)
 				continue
 
 			g_RowSlot[r] = 0
+			tax_owed_add(tax_row_property(r),tax_add(g_RowDue[r],g_RowAmt[r]))
 			tax_row_paid(r)
 		}
 
@@ -2169,6 +2373,10 @@ public TaxDbAuto(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 
 		property = tax_row_property(r)
 
+		// what the statement took goes to the treasury of the property's town, even when the property has changed hands since
+		if(paid)
+			tax_owed_add(property,tax_add(g_RowDue[r],g_RowAmt[r]))
+
 		// a property that was sold, or given to another, since the toll is its new owner's: what the old owner owed ends with the change, and nothing is accrued or taken back from the new one
 		if(!tax_row_owned(r,property))
 		{
@@ -2197,6 +2405,7 @@ public TaxDbAuto(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 
 	tax_notice_flush()
 	tax_rows_flush()
+	tax_owed_flush()
 
 	return PLUGIN_CONTINUE
 }
@@ -3346,8 +3555,10 @@ stock tax_pay(id,property)
 	if(fromWallet > 0)
 		ARP_SetUserWallet(id,wallet - fromWallet)
 
+	tax_owed_add(property,due)
 	tax_row_paid(r)
 	tax_rows_flush()
+	tax_owed_flush()
 
 	if(fromWallet < 1)
 		client_print(id,print_chat,"[ARP] Property tax paid: $%d taken from your bank for %s.",fromBank,name)
@@ -3469,7 +3680,7 @@ public CmdTowns(id,level,cid)
 
 	get_mapname(map,31)
 
-	console_print(id,"TREASURY on=%d manual=%d evict=%d map=%s hive=%d credited=%d properties=%d",get_pcvar_num(p_Treasury),get_pcvar_num(p_Manual),get_pcvar_num(p_Evict),map,tax_hive() ? 1 : 0,g_TreasSum,g_TreasNum)
+	console_print(id,"TREASURY on=%d manual=%d evict=%d map=%s hive=%d credited=%d properties=%d propertytax=%d waiting=%d",get_pcvar_num(p_Treasury),get_pcvar_num(p_Manual),get_pcvar_num(p_Evict),map,tax_hive() ? 1 : 0,g_TreasSum,g_TreasNum,g_TaxPaidSum,tax_add(tax_add(g_TownOwed[0],g_TownOwed[1]),tax_add(g_TownOwed[2],g_TownOwed[3])))
 
 	if(!get_pcvar_num(p_Treasury))
 	{
@@ -3669,53 +3880,15 @@ stock seize_clean(const src[],dst[],len)
 	dst[n] = 0
 }
 
-// who holds a town, as a line names it: "the Middle Sea Republic", "the Insurrection", "the Proletarians", or a player-made faction's title
+// who holds a town, as a line names it: "the Middle Sea Republic", "the Insurrection", "the Proletarians", or a player-made faction's title (include\ApolloRP_H9Treasury.inc)
 stock seize_holder_name(holder,out[],len)
-{
-	new raw[64]
+	h9_holder_name(holder,out,len)
 
-	raw[0] = 0
-
-	if(holder > ARP_H9_SIDE_BASE)
-	{
-		if(!ARP_H9_FactionTitle(holder - ARP_H9_SIDE_BASE,raw,63))
-			copy(raw,63,"a faction")
-	}
-	else
-	{
-		new team[48]
-
-		if(ARP_H9_TeamName(holder,team,47))
-			formatex(raw,63,"the %s",team)
-		else
-			copy(raw,63,"the town's holder")
-	}
-
-	seize_clean(raw,out,len)
-}
-
-// Whether he is an officer of the town's holder. The Republic and the Insurrection: his job is one of that side's "officer" lines of ranks.ini (ARP_H9Ranks, H9Rank_OfficerLine), never a rank a
-// recruiter gives. The Proletarians: the town's claimant, while he is on their side. A player-made faction: its leader and the ranks with the right "Leader's rooms in our towns".
+// Whether he is an officer of the town's holder: the rule of include\ApolloRP_H9Treasury.inc, which the treasury's console keeps too. The Republic and the Insurrection: his job is one of that
+// side's "officer" lines of ranks.ini (ARP_H9Ranks, H9Rank_OfficerLine), never a rank a recruiter gives. The Proletarians: the town's claimant, while he is on their side. A player-made faction:
+// its leader and the ranks with the right "Leader's rooms in our towns".
 stock bool:seize_officer(id,holder,const town[])
-{
-	if(holder == ARP_H9_HOLDER_MSR || holder == ARP_H9_HOLDER_INS)
-	{
-		if(!tax_runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_OfficerLine","ARP_H9Ranks.amxx") != 1)
-			return false
-
-		callfunc_push_int(id)
-
-		return callfunc_end() == holder
-	}
-
-	if(holder == ARP_H9_HOLDER_PRO)
-		return ARP_H9_TownClaimantId(town) == id && ARP_H9_SideOf(id) == ARP_H9_HOLDER_PRO
-
-	if(holder > ARP_H9_SIDE_BASE)
-		return ARP_H9_FactionOf(id) == holder - ARP_H9_SIDE_BASE && (ARP_H9_FactionRights(id) & FACTION_TOWN) != 0
-
-	return false
-}
+	return h9_town_officer(id,holder,town)
 
 // Whether he may take this property back now: true with the town's key and its holder, else false and why says so in a line for him
 stock bool:seize_check(id,property,town[],tlen,&holder,why[],wlen)

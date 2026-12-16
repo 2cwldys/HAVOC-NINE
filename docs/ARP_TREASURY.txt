@@ -1,0 +1,132 @@
+TOWN TREASURIES AND TAXES
+=========================
+ARP_H9Treasury.sma with ARP_PropertyTax.sma, arp_h9_treasury and arp_h9_tax_treasury. Each town of a siege map has a treasury: the property tax, the stall tax,
+a sales tax at the town's salesmen, a pay tax on paychecks and the fines of demotions go into it. Each town has a console where the officers of the side or
+faction that holds the town spend the money: into their own bank, as a bonus to their people, or into their faction's bank. The holder sets its own rates.
+
+  1. For players                     4. Settings                        7. Files
+  2. For officers: the console       5. The database                    8. What to look at in a game
+  3. The taxes                       6. For other plugins
+
+
+1. FOR PLAYERS
+--------------
+ BUYING AND SELLING. A salesman of a town (a shop, a gun shop, a doctor, the Mineral Trader, the Dock Master) adds the town's sales tax ON TOP of his
+ prices: a menu's title says it ("ARP Gunshop - 5% tax") and every row shows the price and the tax ("GLOCK-18  $1000 +$50 tax"). You pay both. When you sell
+ to him, the tax is taken off what he pays: "Iron Ore (12)  $40 ($38 after tax)". The tax goes to the treasury of the salesman's town: the town of the
+ property his shop sells for, else the town of the nearest treasury console (the spaceport's salesmen pay Paradise City).
+
+ STALLS. A sale at a market stall (docs\ARP_STALLS.txt) pays the town's stall tax out of the price: the buyer pays the price, the owner gets the rest.
+
+ PAYDAY. The pay tax is taken off your pay and goes to a CAPITAL's treasury. A member of a player-made faction pays his faction's rate to its capital,
+ whatever his job; anybody else pays the rate of the side he works for (the Republic, the Insurrection, the Proletarians) to its capital. No capital, no
+ pay tax. One chat line says what went into your bank and the tax: "[ARP] Payday: $95 into your bank ($5 tax to Alexandria)." (paid by work: "$95 for
+ your work into your bank (...)"). A faction's menu says its rate and capital: "Pay tax 5% to Xenon City". A faction's own pay to its ranks is not taxed.
+
+ Not taxed: a heal, a cure, an implant, a ship, the pay-off of a bounty, a robbery, the property tax itself.
+
+
+2. FOR OFFICERS: THE CONSOLE
+----------------------------
+ Each town has one console (models\arp\treasury.mdl, in the skin of the town's holder): in Alexandria the Lord Minister's throne room, in Paradise City and
+ Xenon City the spots of siege.ini. Press E on it. Only the officers of the side or faction that holds the town may use it, the same people who may take a
+ property back with /seize (docs\ARP_SIEGE.txt, 6): an officer of the Republic or the Insurrection (an officer line of ranks.ini), a Proletarian who has
+ claimed the town, the leader of a player-made faction and its ranks with the town right (FACTION_TOWN). Anybody else reads "Only the officers of the Middle
+ Sea Republic, who hold Paradise City, can open the treasury." While the town is in siege the console is shut.
+
+ THE MENU. The balance (the console's screen shows none: the menu is the only place), the holder, the capital and the rates, then:
+   Withdraw        into your own bank: $100, $1000, $10000, all, or an amount you type
+   Deposit         from your bank into the treasury, the same way
+   Pay a bonus     to every member of the holder who is on the server: $100, $500 or $1000 each, an amount each you type, or the whole treasury split
+                   evenly. A member who left before he is paid, or whose bank is full, gets nothing and his share stays in the treasury.
+   Faction bank    a player-made faction only, for a rank with the bank right (FACTION_BANK): money from the treasury into the faction's bank and back
+   Make this our capital    the pay tax of the holder's people goes here from now on
+   Tax rates       the holder's sales, stall and pay tax, and its capital (or none)
+   Ledger          the last ten things done with this treasury: when, who, what, how much
+ Every step asks again whether you are still an officer, near the console and out of a siege. The treasury never goes below 0: a withdrawal of more than it
+ holds takes nothing.
+
+ FROM YOUR MENUS. "Town taxes and treasury" opens the Tax rates page without a console: in /menu for an officer of the Republic or the Insurrection whose side
+ holds a town, for a Proletarian claimant, and for a faction's officer in /menu and in the faction's menu (/faction).
+
+ THE CAPITAL is one town the holder holds. A holder that loses its capital in a siege has another of its towns as capital, or none.
+
+
+3. THE TAXES
+------------
+ Every tax is a whole number of credits, rounded half up: 5 percent of $10 is $1, of $9 is $0, of $30 is $2 (h9_tax_of, include\ApolloRP_H9Treasury.inc).
+ tools\treasury-tax.mjs checks the sums.
+   SALES   on top of a salesman's price (ARP_NPCs: the shop, the doctor's items, the gun shop's guns and licences, Fill Ammo; ARP_H9Ships: the Dock Master's
+           fuel, space suit, oxygen tanks, mining laser and cells); off what a salesman pays for a thing sold to him. To the salesman's town.
+   STALL   off a stall's sale (ARP_H9Stalls, rounded down as it always was). To the market's town. Without ARP_H9Treasury: arp_h9_stalls_tax.
+   PAY     off each paycheck (ARP_Core: the pay of the payday clock, pay by work and the stock salary): a player-made faction's member pays his
+           faction's rate, anybody else his side's. To that holder's capital; none without one.
+   PROPERTY  what an owner pays for his property (docs\APOLLO_RP.txt, 11), to the town of the property.
+   FINES   the fine of a demotion (ARP_H9Ranks, arp_h9_ranks_fine), to a town the side holds.
+   PROFIT  the profit of a property the server takes back (ORIGIN item 45), to its town.
+ The RATES belong to the holder, not to the town: every town a side holds has its rates, and a town taken in a siege has the new holder's rates at once. A
+ holder that has set none has arp.cfg's (below). An officer sets each from 0 to its most: Sales tax 0-25, Stall tax 0-50, Pay tax 0-30.
+ A tax that cannot be credited (the database fails, the treasury is full at 2000000000) is not taken from a paycheck; at a salesman it has been paid and the
+ log says it left the game.
+
+
+4. SETTINGS
+-----------
+   arp_h9_treasury             1 (plugin 0)   the consoles, the sales tax and the pay tax; 0: none of them, and the stalls take arp_h9_stalls_tax
+   arp_h9_treasury_sales       5              the sales tax of a holder that has set none, per cent
+   arp_h9_treasury_pay         5              the pay tax of a holder that has set none
+   arp_h9_treasury_sales_max   25             the most an officer may set (0 to 100)
+   arp_h9_treasury_stall_max   50             (0 to 50)
+   arp_h9_treasury_pay_max     30             (0 to 100)
+   arp_h9_stalls_tax           5              the stall tax of a holder that has set none
+   arp_h9_tax_treasury         1 (plugin 0)   ARP_PropertyTax keeps the treasuries; 0: no balance can be read or moved, and no tax is taken
+ Each is read when it is used. The consoles stand at the `treasury` lines of the map's siege.ini:  treasury "x y z" angle "name"  in a town's section (a
+ standing player's origin, 36 over the floor; the way it faces; its name). A town without the line has no console. h9_tsrp_hive has one for each city.
+ arp_h9_treasury 0, a map without siege towns, or ARP_H9Treasury out of plugins.ini: stock, no console and no sales or pay tax.
+
+ COMMANDS. arp_h9_treasury_dump (an admin's console with rcon rights, or the server's): the switches, what each tax has credited and lost since the map began,
+ each console (where, its holder, its balance) and each holder's rates. arp_h9_tax_towns (ARP_PropertyTax): each town's balance, and the property tax that has
+ gone to the treasuries. arp_treasury_amount is the box an officer types an amount into; it is not for typing by hand.
+
+
+5. THE DATABASE
+---------------
+ The money is ARP_PropertyTax's table arp_h9_treasury (tbl, town, faction, balance): one row for each map's property table and town. Two tables are added, made
+ with CREATE TABLE IF NOT EXISTS when first needed (SQLite and MySQL):
+   arp_h9_taxrates   (tbl, side, sales, stall, pay, capital)   one row for each holder that set a rate or a capital; -1 in a rate is "the default"
+   arp_h9_treaslog   (tbl, town, at, who, what, amount)        one row for each thing an officer did (the Ledger)
+ A withdrawal is one statement that takes the sum only while the balance holds it (UPDATE ... WHERE balance >= n), so two officers at once never take more
+ than is there. Dropping the two tables forgets the rates, the capitals and the ledger; the balances stay.
+
+
+6. FOR OTHER PLUGINS
+--------------------
+ include\ApolloRP_H9Treasury.inc has stocks for all of it (callfunc, so a plugin needs neither ARP_H9Treasury nor ARP_Siege to load): h9_tax_of,
+ h9_town_officer, h9_holder_name, h9_treasury_sales (a salesman's per cent and town), h9_treasury_credit (a tax paid: to the town), h9_treasury_pay_tax,
+ h9_treasury_rate, h9_treasury_town_name, h9_treasury_rates_menu, h9_treasury_officer. ARP_PropertyTax answers H9Tax_Balance, H9Tax_Debit, H9Tax_Credit,
+ H9Tax_Log and H9Tax_Table; ARP_H9Factions answers H9Factions_Treasury (into or out of a faction's bank) and H9Factions_Bank. The include says what each answers.
+
+
+7. FILES
+--------
+   scripting\ARP_H9Treasury.sma, include\ApolloRP_H9Treasury.inc        the consoles, the rates, the sales and pay tax
+   scripting\ARP_PropertyTax.sma                                         the treasuries' money, the property tax into them, the ledger table
+   scripting\ARP_NPCs.sma, ARP_H9Ships.sma, ARP_H9Stalls.sma, ARP_Core.sma   the taxes where they are paid
+   scripting\ARP_H9Factions.sma, ARP_H9Ranks.sma                         the menu rows and the faction's bank
+   configs\arp\maps\h9_tsrp_hive\siege.ini                               the `treasury` lines
+   models\arp\treasury.mdl                                               the console
+   tools\treasury-tax.mjs                                                the sums, checked offline
+   modelling\make-treasury-menus.mjs, tools\render_h9menu.py             pictures of the menus (modelling\out\treasury-preview\menus)
+
+
+8. WHAT TO LOOK AT IN A GAME
+----------------------------
+   1. An officer of the Republic in Paradise City presses E on its console: the menu, its balance and rates. A cadet presses E: refused, with the holder's name.
+   2. Deposit $1000: the bank goes down, the balance up, the Ledger has the line. Withdraw all: the reverse. arp_h9_tax_towns shows the same balance.
+   3. Buy a GLOCK-18 at Gear Guys: $1050 at 5 percent; the balance of Paradise City goes up $50. Sell 12 iron ore to the Mineral Trader: $456.
+   4. Tax rates: set Sales tax to 10. The gun shop now says 10% tax; Alexandria's salesmen too while the Republic holds it. Set 99: refused (0-25).
+   5. Make this our capital, wait for a payday: one chat line names the pay, the tax and the town; the capital's balance went up. No capital: no tax.
+      A member of a faction that holds a town, in a job of the Republic: the faction's rate, to the faction's capital. /faction shows "Pay tax 5% to ...".
+   6. Pay a bonus with two members on: each bank goes up, the treasury down by both.
+   7. A player-made faction that holds a town: its leader moves $1000 into the faction's bank and back.
+   8. Start a siege of the town: the console says it is shut. The Insurrection takes it: the console's skin changes, its officers open it, the rates are theirs.

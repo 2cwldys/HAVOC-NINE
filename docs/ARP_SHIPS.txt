@@ -390,6 +390,11 @@ price; how many is asked after the pick:
        Mining laser  $15000         at once (mining)
        Mining cells  $750 a pack    1 or 5 packs (mining)
 Only what his does line has is there.
+THE SALES TAX (arp_h9_treasury, docs\ARP_TREASURY.txt). The Dock Master sells in the town of the nearest treasury console (the hive's spaceport: Paradise
+City), and the sales tax of that town's holder is added on top of each price: the page is "Buy - 5% tax", a row "Ship fuel  $250 +$13 tax" (then without
+"a canister" and "a pack"), the page of how many says "5% sales tax to Paradise City on top." and prices each count with its tax ("5 canisters  $1250 +$63
+tax"). The buyer pays both; the tax goes to that town's treasury. Rounded half up. A ship from the Ship Salesman and the release of an impounded ship are
+not taxed. arp_h9_treasury 0, or no treasury console on the map: no tax, the page as above.
 SPACE SUITS. A port NPC with "suit" in its does line (does = dock, fuel, suit, mining: the Dock Master of h9_tsrp_hive) sells the Space Suit for
 arp_h9_spacesuit_price (25000) and Oxygen Tanks, one or five, for arp_h9_oxygen_tank_price (2500) each, while arp_h9_spacesuit is 1 (the tanks while arp_h9_oxygen
 is 1). The items are ARP_Uniforms'; docs\ARP_UNIFORMS.txt, 12.

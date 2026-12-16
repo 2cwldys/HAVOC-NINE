@@ -1614,7 +1614,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_stalls_model` | `models/arp/craftbench.mdl` | what a stall looks like, read when the map loads |
 | `arp_h9_stalls_own` | `1` | stalls of one character, on all maps together |
 | `arp_h9_stalls_reach` | `110` | how far from a stall somebody may be who buys, stocks or picks it up |
-| `arp_h9_stalls_tax` | `5` | the sales tax of a sale, in percent (0 to 50), to the market's town; 0: none |
+| `arp_h9_stalls_tax` | `5` | the stall tax of a sale, in percent (0 to 50), to the market's town, where its holder has set none (ARP_H9Treasury); 0: none |
 
 #### ARP_H9Stories
 
@@ -1679,6 +1679,19 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_travel_got` | `-1` | 1 everything is written, 0 not yet, 2 nobody can travel now |
+
+#### ARP_H9Treasury
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Treasury.sma`. Config: `arp.cfg`. 6 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_treasury` | `0` | 1: the treasury console of each town and the towns' sales and pay taxes (docs\ARP_TREASURY.txt); arp.cfg ships 1. 0: no console, no sales or pay tax. |
+| `arp_h9_treasury_pay` | `5` | The pay tax, in per cent, of a holder whose officers have set none. |
+| `arp_h9_treasury_pay_max` | `30` | The most an officer may set the pay tax to (0 to 100). |
+| `arp_h9_treasury_sales` | `5` | The sales tax, in per cent, of a holder whose officers have set none. |
+| `arp_h9_treasury_sales_max` | `25` | The most an officer may set the sales tax to (0 to 100). |
+| `arp_h9_treasury_stall_max` | `50` | The most an officer may set the stall tax to (0 to 50). |
 
 #### ARP_H9Turrets
 
@@ -1880,7 +1893,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_tax_manual` | `0` | 1 live, at each toll |
 | `arp_h9_tax_minutes` | `15` | 15 live, at each toll |
 | `arp_h9_tax_percent` | `1.0` | 0.10 live, at each toll |
-| `arp_h9_tax_treasury` | `0` | 1 live, at each eviction |
+| `arp_h9_tax_treasury` | `0` | 1: the towns have treasuries: the property tax paid, the stall, sales and pay taxes, the fines and the profit of a property taken back go there (docs\ARP_TREASURY.txt); arp.cfg ships 1 |
 | `arp_h9_town_seize` | `0` | 1: a town can take back a property (ARP_PropertyTax, needs arp_h9_tax 1 and ARP_Siege; docs\ARP_SIEGE.txt, section 6). |
 | `arp_h9_town_seize_refund` | `0` | The per cent (0 to 100) of a property's price that its owner gets back in his bank when a town takes it back; new money, not the treasury's. |
 

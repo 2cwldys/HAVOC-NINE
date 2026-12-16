@@ -274,14 +274,9 @@ public ARP_Salary(id)
 	if(!on() || !piece_job(id))
 		return PLUGIN_CONTINUE
 
-	if(ARP_H9_PaydayNow())
-	{
-		new earned = ARP_H9_Earned(id)
-		if(earned > 0)
-			ARP_ClientPrint(id,"Payday: $%d for your work goes into your bank.",earned)
-		else if(ARP_H9_PayMinutes())
-			ARP_ClientPrint(id,"Payday: your job pays for work done (the trash, crafting, repairs, mining), and you did none.")
-	}
+	// what he earned is paid, and said in one line with its pay tax, by ARP_Core right after this (H9_PayLine); here only that he did no work
+	if(ARP_H9_PaydayNow() && ARP_H9_Earned(id) <= 0 && ARP_H9_PayMinutes())
+		ARP_ClientPrint(id,"Payday: your job pays for work done (the trash, crafting, repairs, mining), and you did none.")
 
 	return PLUGIN_HANDLED
 }
