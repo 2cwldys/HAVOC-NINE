@@ -48,7 +48,7 @@ export function heavySettings(file = join(dirname(fileURLToPath(import.meta.url)
 // The user's own folder for the lock, never a folder other users share: on Windows the user's temp folder (%TEMP%, as
 // PowerShell's GetTempPath gives it, so ship.ps1, ship-status.ps1 and build-linux.ps1 take the same file); elsewhere
 // $XDG_RUNTIME_DIR, else ~/.cache/havoc9, and not /tmp, where another user could make the file first
-function userDir() {
+export function userDir() {
   if (process.platform === "win32") return process.env.TEMP || process.env.TMP || join(homedir(), "AppData", "Local", "Temp");
   return process.env.XDG_RUNTIME_DIR || join(homedir(), ".cache", "havoc9");
 }
