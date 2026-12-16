@@ -589,7 +589,9 @@
    ok    reports, and everything it lists is on the allowlist
    rp    reports, on a roleplay map (rp_ or tsrp_ at the start of its name, _rp_
          or _tsrp_ in it): authenticated, and nothing there is ranked; the
-         browser says "[UNRANKED: roleplay]" beside it
+         browser says "[UNRANKED: roleplay]" beside it. Not a server whose report
+         names the mode Legacy Roleplay (h9_rp_legacy 1, docs\LEGACY_ROLEPLAY.txt):
+         that one is mod on every map, whatever it lists
    mod   reports, but a file it lists is not on the list it is judged by (a file
          of its own, another build's: "not the official file (another hash)", or
          another game mode's: "not on the official list for Siege"), a file could

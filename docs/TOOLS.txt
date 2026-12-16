@@ -47,6 +47,8 @@ Sound, textures, the rest of the game's files
   tools\texpack             the HD texture pack                               docs\HD_TEXTURES.txt
   tools\h9tts, h9kokoro64   the voices of text to speech                      docs\TEXT_TO_SPEECH.txt
   tools\playlauncher        the source of "Play HAVOC 9.exe", which starts the game
+  tools\build-legacy-arp.mjs  Legacy Roleplay's plugins: stock Apollo RP from the ApolloRP submodule and the patches of
+                            H9ApolloRP\legacy\                               docs\LEGACY_ROLEPLAY.txt, 7
   scripts\devkey            the developer key: make-key on the PC, vps\install-key on the site   docs\CENTRAL_DEV_KEY.txt
   scripts\ssh               SSH to the VPS: setup-pc on the PC (key in keys\), vps\add-key on the VPS, test   docs\ADD_AN_SSH_KEY.txt
 

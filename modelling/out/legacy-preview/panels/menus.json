@@ -1,0 +1,319 @@
+{
+ "screen": [
+  1920,
+  1080
+ ],
+ "menus": [
+  {
+   "file": "shop_panel",
+   "note": "The Chef of the submodule's ts_lobby npcs.ini (his sell lines, and * Rob for his robprofile), page 1 of 2. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpnpc.shop",
+    "title": "ARP Shop 1/2",
+    "keys": 895,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "* Rob",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Soda",
+      "detail": "$10"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Fries",
+      "detail": "$20"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Milk",
+      "detail": "$30"
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Hotdog",
+      "detail": "$40"
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Pizza",
+      "detail": "$50"
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Hamburger",
+      "detail": "$70"
+     },
+     {
+      "key": 9,
+      "flags": 4,
+      "label": "More",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 0,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "shop_page2_panel",
+   "note": "The Chef, page 2. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpnpc.shop",
+    "title": "ARP Shop 2/2",
+    "keys": 641,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Steak",
+      "detail": "$90"
+     },
+     {
+      "key": 8,
+      "flags": 4,
+      "label": "Back",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 0,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "bank_panel",
+   "note": "The banker (an NPC of type bank). As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpnpc.bank",
+    "title": "ARP Bank",
+    "keys": 1023,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Withdraw/Deposit",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Buy ATM Card ($10)",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Buy Debit Card ($100)",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Rob",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "atm_panel",
+   "note": "An ATM, to a player with an ATM card. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpnpc.atm",
+    "title": "ARP ATM",
+    "keys": 1023,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Withdraw",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Deposit",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "atm_withdraw_panel",
+   "note": "The ATM's Withdraw. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpnpc.atmuse",
+    "title": "ARP ATM Withdraw",
+    "keys": 1023,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Withdraw $10",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Withdraw $20",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Withdraw $50",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Withdraw $100",
+      "detail": ""
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Withdraw $250",
+      "detail": ""
+     },
+     {
+      "key": 6,
+      "flags": 0,
+      "label": "Withdraw $500",
+      "detail": ""
+     },
+     {
+      "key": 7,
+      "flags": 0,
+      "label": "Withdraw $1000",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "items_panel",
+   "note": "say /items, to a player who carries an ATM card, cigarettes, soda and a hamburger. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpcore.items",
+    "title": "ARP Items",
+    "keys": 527,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "ATM Card",
+      "detail": "x 1"
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Cigarette",
+      "detail": "x 4"
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Soda",
+      "detail": "x 2"
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Hamburger",
+      "detail": "x 1"
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "file": "item_options_panel",
+   "note": "An item picked in say /items. As the H9 panel (arp_legacy_vgui 1).",
+   "def": {
+    "panel": "arpcore.itemopt",
+    "title": "ARP Item Options",
+    "keys": 1023,
+    "rows": [
+     {
+      "key": 1,
+      "flags": 0,
+      "label": "Use",
+      "detail": ""
+     },
+     {
+      "key": 2,
+      "flags": 0,
+      "label": "Give",
+      "detail": ""
+     },
+     {
+      "key": 3,
+      "flags": 0,
+      "label": "Examine",
+      "detail": ""
+     },
+     {
+      "key": 4,
+      "flags": 0,
+      "label": "Show",
+      "detail": ""
+     },
+     {
+      "key": 5,
+      "flags": 0,
+      "label": "Drop",
+      "detail": ""
+     },
+     {
+      "key": 10,
+      "flags": 4,
+      "label": "Exit",
+      "detail": ""
+     }
+    ]
+   }
+  }
+ ]
+}

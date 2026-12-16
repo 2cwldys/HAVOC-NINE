@@ -1,0 +1,82 @@
+{
+ "texts": [
+  {
+   "file": "menu_chat",
+   "note": "say /menu with the stock set: no plugin adds an item to the client menu, so it answers in the chat, with either setting. An owner's plugin adds items with ARP_AddMenuItem.",
+   "chat": "[ARP] There are no items in the menu."
+  },
+  {
+   "file": "shop_text",
+   "note": "The Chef of the submodule's ts_lobby npcs.ini (his sell lines, and * Rob for his robprofile), page 1 of 2. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP Shop 1/2\n\n1. * Rob\n\n2. Soda - $10\n3. Fries - $20\n4. Milk - $30\n5. Hotdog - $40\n6. Pizza - $50\n7. Hamburger - $70\n\n#. Back\n9. More\n0. Exit\n"
+  },
+  {
+   "file": "shop_page2_text",
+   "note": "The Chef, page 2. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP Shop 2/2\n\n1. Steak - $90\n\n\n\n\n\n\n\n8. Back\n#. More\n0. Exit\n"
+  },
+  {
+   "file": "bank_text",
+   "note": "The banker (an NPC of type bank). As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP Bank\n\n1. Withdraw/Deposit\n2. Buy ATM Card ($10)\n3. Buy Debit Card ($100)\n4. Rob\n\n0. Exit"
+  },
+  {
+   "file": "atm_text",
+   "note": "An ATM, to a player with an ATM card. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP ATM\n\n1. Withdraw\n2. Deposit\n\n0. Exit"
+  },
+  {
+   "file": "atm_withdraw_text",
+   "note": "The ATM's Withdraw. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP ATM Withdraw\n\n1. Withdraw $10\n2. Withdraw $20\n3. Withdraw $50\n4. Withdraw $100\n5. Withdraw $250\n6. Withdraw $500\n7. Withdraw $1000\n\n0. Exit"
+  },
+  {
+   "file": "items_text",
+   "note": "say /items, to a player who carries an ATM card, cigarettes, soda and a hamburger. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP Items\n\n1. ATM Card x 1\n2. Cigarette x 4\n3. Soda x 2\n4. Hamburger x 1\n\n\n\n\n0. Exit\n"
+  },
+  {
+   "file": "item_options_text",
+   "note": "An item picked in say /items. As the text menu (arp_legacy_vgui 0).",
+   "text": "ARP Item Options\n\n1. Use\n2. Give\n3. Examine\n4. Show\n5. Drop\n\n0. Exit"
+  }
+ ],
+ "servers": [
+  {
+   "name": "HAVOC 9 | The Hive",
+   "address": "203.0.113.10:27015",
+   "map": "h9_tsrp_hive",
+   "mode": "Roleplay",
+   "auth": "rp",
+   "players": 14,
+   "max": 32,
+   "bots": 0,
+   "ping_ms": 38,
+   "kind": "xash"
+  },
+  {
+   "name": "Mecklenburg Legacy RP",
+   "address": "203.0.113.20:27015",
+   "map": "mecklenburgv5_a6",
+   "mode": "Legacy Roleplay",
+   "auth": "mod",
+   "players": 9,
+   "max": 24,
+   "bots": 0,
+   "ping_ms": 61,
+   "kind": "xash"
+  },
+  {
+   "name": "Old Town Legacy RP",
+   "address": "203.0.113.30:27015",
+   "map": "h9_tsrp_newbyzantium",
+   "mode": "Legacy Roleplay",
+   "auth": "mod",
+   "players": 3,
+   "max": 16,
+   "bots": 0,
+   "ping_ms": 74,
+   "kind": "xash"
+  }
+ ]
+}

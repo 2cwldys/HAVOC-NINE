@@ -5,6 +5,11 @@ Apollo RP (ARP) is a roleplay plugin set for AMX Mod X: a wallet, a bank, jobs w
 a HUD. H9 carries it whole in H9ApolloRP\ (H9ApolloRP\ORIGIN.txt says where it came from and lists every change H9 made
 to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and lists them in plugins.ini, ARP_Core first.
 
+This is HAVOC 9's roleplay. A server can run the other one, LEGACY ROLEPLAY, instead: plain stock Apollo RP (the ApolloRP
+submodule, upstream's own code, with only the bug fixes of H9ApolloRP\legacy\), on any map, with its own configs
+(configs\arp-legacy\) and its own database (arp_legacy), switched on by the server cvar h9_rp_legacy 1. Nothing of this
+document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
+
 
 1. WHERE IT RUNS
 ----------------

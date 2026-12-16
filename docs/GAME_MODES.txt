@@ -46,6 +46,10 @@ place from the first second, on a Steam hlds server and on H9XASH alike.
 Apollo RP runs on roleplay and adventure maps. Whether such a map plays with HAVOC 9's central
 characters is another list: ARP_CENTRAL.txt, "The central maps".
 
+LEGACY ROLEPLAY is no map name but a server's choice: with h9_rp_legacy 1 a server runs stock
+Apollo RP in place of HAVOC 9's, on any map, and every server list, the browser, the card and the
+scoreboard call it Legacy Roleplay whatever the map is named (docs\LEGACY_ROLEPLAY.txt).
+
 CAPTURE THE BRIEFCASE AND CAPTURE THE FLAG are one game in TS. Its flag is the briefcase: a map carries
 two ts_briefcase entities, one a team (ownerteam 1 and 2), and whoever carries the enemy's to their own
 scores (reTS dlls\ts_briefcase.h: CTSBriefcase, "the CTF base + flag registry"). TS has no second flag

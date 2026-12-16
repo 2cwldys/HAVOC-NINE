@@ -1,0 +1,311 @@
+LEGACY ROLEPLAY -- stock Apollo RP on a HAVOC 9 server
+=====================================================
+
+Legacy Roleplay is a server mode: plain stock Apollo RP, the roleplay of the old TSRP servers, on HAVOC 9's game and engine. It
+is upstream Apollo RP as its authors left it (the ApolloRP submodule, upstream 067c9d04), with only the bug fixes HAVOC 9 made
+to it and what it needs to compile and load on H9's AMX Mod X and engine. None of HAVOC 9's roleplay is in it: no central
+servers or characters, no wrist, no H9 inventory, no siege, factions, ships, mining or treasury, and no ARP_H9* plugin. The
+server's owner sets up the NPCs, doors, properties and jobs himself, with stock Apollo RP's own commands and files (section 5).
+
+One server cvar turns it on, on any map. Its data is its own: configs\arp-legacy\ and the SQLite database arp_legacy, never
+HAVOC 9's configs\arp\ or arp. It shows as "Legacy Roleplay" in every server list. HAVOC 9 does not authenticate it: a Legacy
+server runs plugins that are not on the official list, so its chain is never green and HAVOC 9's own travel never sends a
+player there (section 6).
+
+HAVOC 9's roleplay (docs\APOLLO_RP.txt) is not changed by any of this. With h9_rp_legacy 0, the default, a server runs exactly
+what it ran before.
+
+
+1. THE TWO CVARS
+----------------
+
+ h9_rp_legacy 0|1         (server, default 0; H9_RpMode.amxx) 1: Legacy Roleplay, on any map. 0: HAVOC 9's
+                          roleplay. Put it in server.cfg. A change loads the map once more (section 2)
+ arp_legacy_vgui 0|1      (server, default 0) 1: the stock menus are drawn as H9's VGUI panels for a player on
+                          the H9 client, unless his cl_h9_arpvgui is 0. 0: every player gets the stock text menus.
+                          Only Legacy's plugins read it. Read whenever a menu opens
+
+A player on the H9 client chooses with cl_h9_arpvgui (1, the default: the panels when the server offers them; 0: the text
+menus). Nothing else of the H9 client changes on a Legacy server.
+
+A server.cfg for a Legacy server:
+
+    h9_rp_legacy 1
+    arp_legacy_vgui 1      // or 0 for the stock text menus for everyone
+
+
+2. HOW THE SWITCH WORKS
+-----------------------
+
+AMX Mod X loads configs\plugins.ini, then every configs\plugins-*.ini. H9_RpMode.amxx (in plugins.ini, before ARP_Core) keeps
+one of those files, configs\plugins-arp.ini:
+
+  * h9_rp_legacy 0: there is no plugins-arp.ini. plugins.ini loads HAVOC 9's Apollo RP as always.
+  * h9_rp_legacy 1: plugins-arp.ini says "<name> disabled" for every ARP_*.amxx that plugins.ini lists and for
+    tsrp_roambots.amxx (a line "<name> disabled" in any of the files keeps that plugin from loading), then lists Legacy's
+    plugins: the lines of configs\arp-legacy\plugins.ini (legacy/ARP_Core.amxx and the rest, built into plugins\legacy\),
+    then those of configs\arp-legacy\plugins-custom.ini, the owner's own (section 7).
+
+Plugins load only when a map starts. H9_RpMode reads the cvar 8 seconds into each map, once server.cfg, amxx.cfg and the map's
+own configs have run, and again whenever it changes after that. When the cvar asks for the other set than the one that runs,
+it writes plugins-arp.ini (or deletes it) and loads the same map again, once, saying so in the console and the AMX Mod X log:
+
+    [H9 RP Mode] h9_rp_legacy 1: loading rp_city again for Legacy Roleplay.
+
+It never loops. Before the reload it notes in localinfo which set it asked for; if the next map still runs the other set, it
+says so and loads nothing again ("... still runs: not loading it again"). Typing the cvar again tries once more. It refuses to
+switch, and says why, when plugins\legacy\ARP_Core.amxx is not there or configs\arp-legacy\plugins.ini lists no plugin.
+
+Listen servers (Create Game) and dedicated servers work the same way. On a listen server set the cvar in the console, or in
+listenserver.cfg.
+
+If plugins-arp.ini is ever left behind (a server that swapped in another plugins.ini, a preset of h9_presets.bat, with
+h9_rp_legacy still 1), set h9_rp_legacy 0 and change the map, or delete configs\plugins-arp.ini by hand.
+
+What else runs on a Legacy server: everything else of plugins.ini, as on any H9 server (the match mode, h9_presence, the radio,
+the weather, the shove mod and the rest). The match mode is off on roleplay maps as always; on another map, turn it off for a
+Legacy server with tsm_enabled 0.
+
+
+3. WHAT IS IN IT
+----------------
+
+Twelve stock plugins, upstream's own plugins-arp.ini with its The Specialists addon: ARP_Core, ARP_Commands, ARP_Config, ARP_HUD,
+ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_NPCs, ARP_RobMod, ARP_TalkArea, ARP_Zones and ARP_TS. ARP_BCompat, ARP_CS and
+ARP_TFC are not built (another game's, or the old item format's).
+
+On top of upstream, three patches in H9ApolloRP\legacy\, applied in this order by tools\build-legacy-arp.mjs:
+
+  legacy-fixes.patch   the bug fixes of HAVOC 9's own patches and what stock ARP needs to compile and load on H9's AMX Mod X
+                       and engine. No feature, no H9 content, no new command or cvar. H9ApolloRP\legacy\FIXES.txt says what
+                       each change is, where it came from and why it is a fix, and what was left out on purpose.
+  legacy-paths.patch   the separation: configs\arp-legacy\ and the database arp_legacy in place of HAVOC 9's, and the owner's
+                       own custom.cfg and custom.ini read after the shipped defaults (section 7).
+  legacy-vgui.patch    the one option: arp_legacy_vgui and the H9 panels for the stock menus.
+
+What a player sees is stock Apollo RP: the HUD (wallet, bank, payday, job), say /buy (the property he looks at), say /items
+or /inventory (his items: use, give, examine, show, drop), the property commands (say /sell, /lock, /addaccess, /profit ...),
+arp_help, arp_joblist and arp_itemlist in the console, the NPCs' shop, bank, ATM, doctor and gun shop menus, the jail and
+robberies, and the talk areas (OOC, /me, phones). Say /menu, the client menu, is there but empty: no plugin of the stock set
+adds an item to it, so it answers "[ARP] There are no items in the menu." A plugin of your own adds items with
+ARP_AddMenuItem in the Menu_Display event (section 7c).
+modelling\out\legacy-preview\ shows the menus both ways, text and panels, and the two server lists.
+
+
+4. WHERE ITS DATA IS
+--------------------
+
+ configs\arp-legacy\arp.cfg              the stock cvars (arp_startmoney, arp_hud_*, arp_*_access ...). Ships; an update
+                                         may replace it
+ configs\arp-legacy\custom.cfg           the owner's own cvars, executed after arp.cfg. Never shipped
+ configs\arp-legacy\arp.ini              the database connection and table names (arp_sql_*, arp_table_*). Ships
+ configs\arp-legacy\custom.ini           the owner's own lines over arp.ini; arp_config's database menu changes it. Never
+                                         shipped
+ configs\arp-legacy\plugins.ini          Legacy's plugins. Ships
+ configs\arp-legacy\plugins-custom.ini   the owner's own plugins, or "<name> disabled". Never shipped
+ configs\arp-legacy\maps\<map>\          one folder per map: npcs.ini, jailmod.ini, rob.ini, zones.ini, the map's own
+                                         arp.ini, and <map>.sql. Never shipped (only maps\README.txt is)
+ data\sqlite3\arp_legacy.sq3             the database: players (wallet, bank, job, access), jobs, properties, doors,
+                                         keys, players' items, guns on walls, plugin data. Backups (arp_backup) go to
+                                         arp_legacy_backup. Never shipped
+ configs\plugins-arp.ini                 written by H9_RpMode (section 2). Never shipped; do not edit
+ logs\arp\                               stock ARP's own logs, with arp_log 2 or 3
+
+H9_RpMode makes custom.cfg, custom.ini and plugins-custom.ini, holding only comments (and in custom.ini the arp_sql_ lines of
+arp.ini), the first time it sees h9_rp_legacy 1 and finds one missing. HAVOC 9's own configs\arp\ and data\sqlite3\arp.sq3 are
+never read or written by Legacy.
+
+
+5. SETTING A SERVER UP
+----------------------
+
+Everything below is stock Apollo RP. A command marked ADMIN needs ARP admin access: the access letter of arp_admin_access
+(z by default) on the player, set with arp_setaccess or the first time through arp_config. Commands are typed in the game's
+console (or the server's, where they take no aim).
+
+5a. The first admin
+-------------------
+Join the server with an AMX Mod X admin account that has the ban flag (d, users.ini), type arp_config
+in the console and choose "Add First ARP Admin". After that, ARP admins give access with arp_setaccess.
+
+5b. The map's folder
+--------------------
+Make configs\arp-legacy\maps\<map>\ for every map the server runs (ARP_Core logs "Configuration
+directory missing" without it). The submodule's examples are a good start: ApolloRP\base\addons\amxmodx\configs\arp\maps\
+(example_config\ explains every field; augsburg_b3\, mecklenburgv5_a6\, ts_lobby\ and others are whole maps).
+
+5c. NPCs
+--------
+The map's npcs.ini, one block each, ended by [END]:
+
+    type "shop"                      shop, bank, atm, doctor or gunshop
+    name "General Supplies"
+    model "models/mecklenburg/chef.mdl"
+    angle "-135"
+    origin "811 -394 100"
+    sell "Soda 10"                   an item and its price (gunshop: addgun "<gun> <price> <license>")
+    robprofile "General Supplies"    a block of rob.ini, for a shop that can be robbed
+    [END]
+
+Stand where the NPC goes and type arp_getinfo (ADMIN): it prints your origin and angles. An ATM or a bank with no model
+and "zone" is a place to use rather than a person. NPCs are read when the map starts: change the map to see a change.
+
+5d. Properties and doors
+------------------------
+Stored in the database:
+    arp_addproperty <internalname> <externalname> <owner> <authid> <price> <lock> <access> <profit>   ADMIN
+        e.g.  arp_addproperty apt1 "Apartment 1" "" "" 5000 1 "" 0      (all eight, "" for none)
+    arp_adddoor <internalname>       ADMIN, looking at a door: hooks that door to the property (once per door)
+    arp_setproperty <the same eight> ADMIN, ! for a field that stays
+    arp_propertyaccess <access>      ADMIN, looking at a door: who may open it besides the owner (job access letters)
+    arp_deletedoor / arp_deleteproperty   ADMIN, looking at it
+Players buy a property for sale with say /buy while looking at its door; its owner locks it with say /lock and sells
+it with say /sell <price> (arp_help lists the rest).
+
+5e. Jobs
+--------
+Stored in the database:
+    arp_addjob <name> <salary> <access>      ADMIN; access letters: a police (arp_police_access), b medical
+                                             (arp_medical_access), z admin, any others for your own doors
+    arp_deletejob <name>                     ADMIN
+    arp_employ <user> <job> / arp_setjob <user> <job> / arp_fire <user>   ADMIN; a job by its name or number
+    arp_setjobright <name> <rights>          ADMIN: what the job may hand out to others
+    arp_joblist                              everyone: the jobs and their numbers
+A whole map's jobs and properties can come from <map>.sql in the map's folder (the submodule's maps hold examples, in
+MySQL syntax): arp_config, "Load Map SQL Data" (ADMIN) runs it into the database once.
+
+5f. Items and money
+-------------------
+The items exist in code (ARP_Items, ARP_HungerMod, ARP_JailMod and ARP_TS register them; arp_itemlist prints
+them). Shops sell them through npcs.ini's sell lines. ADMIN: arp_createitems, arp_removeitems, arp_setitems <user>
+<item> <amount>; money with arp_createmoney, arp_removemoney, arp_setmoney (wallet) and arp_createbank,
+arp_removebank, arp_setbank. Guns on a wall:
+arp_addgun <weaponid> <ammo> <extra> <save 0|1> (ADMIN; save 1 keeps it in the database).
+
+5g. Jail, robberies and zones
+-----------------------------
+Jailmod.ini in the map's folder ([cell name], origin, command); police use jailmodmenu or jail
+<command>. Robberies: rob.ini (one profile a block, named by the NPCs' robprofile). Zones: zones.ini (two corners a
+zone; the HUD shows the zone a player is in).
+
+5h. Cvars
+---------
+Arp.cfg lists them all with what each does. Put your own values in custom.cfg, not arp.cfg (section 7).
+
+5i. Backups
+-----------
+Arp_backup and arp_restore (server console) copy the tables to and from arp_legacy_backup.
+
+
+6. HOW THE SERVER LISTS NAME IT, AND WHY IT IS NOT AUTHENTICATED
+---------------------------------------------------------------
+
+One signal, the game description every server answers a query with: with h9_rp_legacy 1, ts_matchmode answers "Legacy
+Roleplay" on any map, before its rule for roleplay maps. So:
+
+  * havoc9.org's server list (havoc9.org\servers\servers.js), the list bot (serverlist-bot) and the Discord bot (discord-bot)
+    show the description as it is: Legacy Roleplay.
+  * The in-game server browser and the join screen name a mode with the engine's table (engine-h9-presence.patch,
+    CL_H9_ModeName): "Legacy Roleplay" is in it, from the description or from tsm_pres_mode "legacy", which ts_matchmode
+    publishes too, before any rule of the map's name. An engine built before this change names the server by its map.
+  * The scoreboard's name for its one list (H9Board), the Discord card and h9_presence's reports to havoc9.org say Legacy
+    Roleplay as well (h9_presence's mode_name reads h9_rp_legacy first).
+
+Not authenticated. HAVOC 9 authenticates a server only while everything it runs is on the official list (docs\H9_PRESENCE.txt,
+4d). Legacy's plugins in plugins\legacy\ never are, and havoc9.org refuses a server that reports Legacy Roleplay whatever it
+lists: its chain is "modified", never green, also on a roleplay map (where an H9 server's chain is "rp"), and HAVOC 9's
+central roleplay store, its ships and the gate's "Return to the hive" (which picks only from authenticated h9_tsrp_ servers)
+never reach it. Rated play does not count there. This is on purpose: a Legacy server is the owner's own.
+
+
+7. CHANGING LEGACY
+------------------
+
+7a. Server owners: the configs
+------------------------------
+Updates never overwrite what you set, as long as you set it in your own files:
+
+  custom.cfg            cvars (arp_startmoney "1000", arp_hud_title "...", arp_wallet_death "0" ...): after arp.cfg
+  custom.ini            the database connection (arp_sql_host, _user, _pass, _db, _type: sqlite or mysql) and table
+                        names, over arp.ini. arp_config's "Change Database Connection" writes here
+  plugins-custom.ini    plugins added to Legacy (one a line, as in plugins.ini), or "legacy/ARP_RobMod.amxx disabled"
+                        to keep a stock one from loading
+  maps\<map>\           each map's npcs.ini, jailmod.ini, rob.ini, zones.ini, arp.ini and <map>.sql
+
+All of them are in configs\arp-legacy\. The game's package and H9XASH-Updater never ship them, so an update neither
+replaces nor removes them (stage-h9xash.ps1 and the updater leave custom.cfg, custom.ini, plugins-custom.ini and
+plugins-arp.ini out by name, and a file an update never shipped is never touched: tools\updater\README_UPDATER.txt,
+section 5). The database (data\sqlite3) is never shipped either.
+
+arp.cfg, arp.ini and plugins.ini are the shipped defaults. An update that changes one of them replaces it, edited or not
+(the updater keeps the old copy in its rollback and says "edited here, replaced"). Leave them as they are and put your
+changes in the files above.
+
+7b. Modders: the code
+---------------------
+Upstream's code, the ApolloRP submodule, is never edited. Legacy's changes to it are the patches in
+H9ApolloRP\legacy\, and the build applies them to a fresh copy:
+
+  git submodule update --init ApolloRP           once, to have upstream's code
+  node tools\build-legacy-arp.mjs                build the twelve plugins and install them in H9XASH
+  node tools\build-legacy-arp.mjs --check        only apply the patches to a copy of upstream: do they still apply
+  node tools\build-legacy-arp.mjs --no-install   build, leave H9XASH alone, and keep the work folder (it names it)
+  node tools\build-legacy-arp.mjs --keep         build and install, and keep the work folder too
+  node tools\build-legacy-arp.mjs --patches legacy-fixes.patch,legacy-paths.patch
+                                                 only these patches, in this order ("none": upstream alone, which
+                                                 does not compile on H9: the fixes are needed)
+
+To change Legacy's code: build with --no-install, change the .sma in the work folder it names (its
+addons\amxmodx\scripting\), and compile there to try it. Then make the change a patch: either fold it into the patch it
+belongs to (a bug fix goes in legacy-fixes.patch and gets a line in FIXES.txt), or put it in a new file
+H9ApolloRP\legacy\<name>.patch (a git diff with paths from the submodule's root, a/base/addons/amxmodx/...) and add it
+to PATCHES at the top of tools\build-legacy-arp.mjs, after the other three. Then run --check, and build. The tool keeps
+the file of a plugin whose program did not change (tools\amxx_same.py), so only what you changed is written.
+
+The compiler is H9's own AMX Mod X compiler, H9XASH\ts\addons\amxmodx\scripting\amxxpc.exe (with amxxpc32.dll), the
+one every H9 plugin is built with; the tool copies it into its work folder so the patched includes are the ones it
+reads. Upstream's own includes stay in the submodule; H9's AMX Mod X includes come from that scripting\include\.
+
+A server owner without the repository can change one plugin too. The patched sources are not in the game's package:
+take them from a modder (the work folder above). Make a folder of your own, copy into it the game's
+addons\amxmodx\scripting\amxxpc.exe, amxxpc32.dll and include\ folder, then Legacy's includes (ApolloRP*.inc,
+arrayx_travtrie.inc, celltravtrie.inc) over that include\ (never over the game's own, which HAVOC 9's roleplay compiles
+against), put the .sma beside them, and run there
+
+  amxxpc.exe ARP_RobMod.sma -iinclude -oARP_RobMod.amxx
+
+Do not copy it over the stock file, which an update would put back: put it in addons\amxmodx\plugins\ under a name of
+your own (my_RobMod.amxx) and swap it in with two lines of plugins-custom.ini, "legacy/ARP_RobMod.amxx disabled" and
+"my_RobMod.amxx".
+
+7c. Your own plugins
+--------------------
+Put the .amxx in addons\amxmodx\plugins\ (or plugins\legacy\) and add a line to
+configs\arp-legacy\plugins-custom.ini: my_plugin.amxx (legacy/my_plugin.amxx for one in plugins\legacy\). It loads
+after the stock set, at the next map, and only while h9_rp_legacy is 1. A plugin built on stock ARP's natives compiles
+against Legacy's includes as above. The stock set's files are not touched.
+Entries in say /menu come from such a plugin: it registers for the Menu_Display event
+(ARP_RegisterEvent("Menu_Display", "handler")) and calls ARP_AddMenuItem(id, "name", "function") there.
+
+
+8. WHAT IS LEFT OUT
+-------------------
+
+Everything of HAVOC 9's roleplay that is a feature and not a fix: the ARP_H9* plugins and the rest of HAVOC 9's ARP_ set
+(inventory, property tax, pay scale, siege, factions, uniforms, ships, mining, crafting, stalls, carry weight, the central
+characters and the treasury), the per-map tables and SQL loading of H9, the stand-down on maps that are not roleplay maps
+(Legacy runs on any map), H9's jail cages and panels, and tsrp_roambots. H9ApolloRP\legacy\FIXES.txt, section 4, lists them.
+
+
+9. FILES
+--------
+
+ ApolloRP\                               the submodule: upstream Apollo RP, never edited
+ H9ApolloRP\legacy\                      legacy-fixes.patch, legacy-paths.patch, legacy-vgui.patch and FIXES.txt
+ tools\build-legacy-arp.mjs              builds the plugins and writes the stock configs (--force-configs writes them
+                                         over an existing copy)
+ src\H9_RpMode.sma                       the switch (AMXMODX\plugins\ and H9XASH's scripting\ hold copies)
+ H9XASH\ts\addons\amxmodx\plugins\legacy\       the twelve plugins
+ H9XASH\ts\addons\amxmodx\configs\arp-legacy\   the stock configs
+ modelling\out\legacy-preview\           pictures: the server lists and the menus, text and panels
+ modelling\make-legacy-previews.mjs      draws them (node modelling\make-legacy-previews.mjs) from the code's own strings

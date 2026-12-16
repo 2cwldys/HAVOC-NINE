@@ -25,3 +25,7 @@ menu. The include is
 base/addons/amxmodx/scripting/include/ApolloRP_VGui.inc; ORIGIN.txt item 14 and docs\H9_VGUI.txt 1e say how.
 A character follows its player across a server address change when his havoc9.org account is proved: ORIGIN.txt
 item 15 and ARP_IDS.txt.
+
+H9: this folder is HAVOC 9's roleplay. Legacy Roleplay, stock Apollo RP, is the submodule ApolloRP\ (upstream, never
+edited) with the patches of legacy\ here (fixes only; legacy\FIXES.txt), built by tools\build-legacy-arp.mjs and
+switched on by h9_rp_legacy 1: docs\LEGACY_ROLEPLAY.txt.

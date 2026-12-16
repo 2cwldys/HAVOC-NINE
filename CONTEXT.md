@@ -26,7 +26,10 @@ class of problem.
   content of H9's two roleplay maps, `docs\ARP_INVENTORY.txt` (the server's half) and `docs\ARP_INVENTORY_WINDOW.txt` (the
   client's) the inventory and the exchange of goods, `docs\ARP_ADMINS.txt` how to give a player ARP admin (and, in 8, how to give yourself
   money, items and a job to test), `docs\ARP_COMMANDS.txt` every ARP command and what it does. Every H9 addition to
-  it has a server switch with a stock "off" (`docs\APOLLO_RP.txt`, 10). The colour of every H9 panel is the player's own:
+  it has a server switch with a stock "off" (`docs\APOLLO_RP.txt`, 10).
+- `ApolloRP\` -- the submodule: upstream Apollo RP, never edited. With `H9ApolloRP\legacy\` (patches: fixes only, Legacy's own
+  paths, the optional panels; `FIXES.txt`) it is Legacy Roleplay, the server mode `h9_rp_legacy 1` switches on (`H9_RpMode.amxx`;
+  built by `tools\build-legacy-arp.mjs`; `docs\LEGACY_ROLEPLAY.txt`). The colour of every H9 panel is the player's own:
   `cl_h9_vgui_color` and `cl_h9_vgui_r/_g/_b` (`COMMANDS.txt`, H9XASH CLIENT; `docs\H9_VGUI.txt`, 4k).
 - `reTS\` -- The Specialists' game library (`mp.dll`) and client library (`client.dll`) as H9 builds them. `reTS\cl_dll` holds
   H9's panels (`docs\H9_VGUI.txt`: the menus, the notices, Apollo RP's HUD and inventory windows, the colour cvars). A change
