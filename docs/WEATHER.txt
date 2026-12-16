@@ -36,6 +36,15 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    old one does.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
    person shows it all as everyone else's does.
+ * Footprints (cl_h9_footprints, each player's own, 1): feet press prints in the snow (a blue-grey shade in the new renderer's snow, a pale print
+   in the old one) and shallow ones in sand, out where they lie; snow that falls fills them and a thaw melts them, wind and a sandstorm smooth
+   the sand. A foot in a rain puddle (the new renderer shows them) is wet for about 10 steps: dark prints, a faint sheen while fresh, a little
+   green from acid rain, that carry indoors and dry in about a minute (faster in heat); where the rain falls on them they hardly show. The
+   prints are the bloody ones' shape, longer and smeared at a run, neat crouched; bloody boots print blood instead (RAGDOLLS.txt). Players,
+   bots and monsters within 700 units, at most 256 prints. cl_h9_gore 0 leaves them.
+ * Splashes (cl_h9_splashes, 1): a foot in a puddle throws a splash, a few drops that arc out and fall, and a ring; more at a run, the most
+   from a landing, hardly any crouched; a quick step is heard, quietly, never more than about seven a second round you. A foot in a fresh
+   pool of blood splashes drops of its blood the same way (with the gore on).
  * Doors, trains, walls and ships of brushes are roofs while they are shut: a spaceport's closed roof doors keep rain, snow, sand and acid rain
    out, with its sound, wet ground, puddles, lens drops and fog. As they open the weather comes in, found again under a moving door about three
    times a second. client.dll keeps its own list of the brush entities near you, as the engine's own list for traces is full on big maps (the

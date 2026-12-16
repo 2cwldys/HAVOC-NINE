@@ -280,6 +280,113 @@ int main()
 	for (int i = 0; i < 4500; i++)
 		v = Follow(v, 0.5f, 0.01f);
 	Check("half of it in 45 seconds, and it stays there", fabsf(v - 0.5f) < 0.01f && Follow(0.5f, 0.5f, 1) == 0.5f && Follow(1, 0, 9) < 0.91f);
+	printf("prints of every footing, and splashes\n");
+	{
+		// a place in the open where snow lies at 0.8, one where sand does, a puddle at 0.8 water, and one dry
+		float sx = 0, sy = 0, ax = 0, ay = 0, px = 0, py = 0;
+		bool snowy = false, sandy = false, wet = false;
+		for (int i = 0; i < 4000 && !(snowy && sandy && wet); i++)
+		{
+			const float x = (float)(i % 63) * 97.0f, y = (float)(i / 63) * 89.0f;
+			if (!snowy && SnowAt(x, y, 0.8f) > 0.5f)
+				sx = x, sy = y, snowy = true;
+			if (!sandy && SandAt(x, y, 0.8f, 0.0f) > 0.5f)
+				ax = x, ay = y, sandy = true;
+			if (!wet && PuddleAt(x, y, 0.8f))
+				px = x, py = y, wet = true;
+		}
+		Check("snow, sand and a puddle are found to step on", snowy && sandy && wet);
+		Check("a step on snow presses a snow print; with no snow lying, or under a roof, none", FootAt(sx, sy, true, 0.8f, 0, 0, 0) == FOOT_SNOW &&
+			FootAt(sx, sy, true, 0, 0, 0, 0) == FOOT_NONE && FootAt(sx, sy, false, 0.8f, 0, 0, 0) == FOOT_NONE);
+		Check("a step on sand ground leaves a sand print", FootAt(ax, ay, true, 0, 0.8f, 0, 0) == FOOT_SAND && FootAt(ax, ay, true, 0, 0, 0, 0) == FOOT_NONE);
+		Check("a step in a puddle wets the boots and leaves no print there", FootAt(px, py, true, 0, 0, 0.8f, 0) == FOOT_PUDDLE &&
+			PrintFor(FOOT_PUDDLE, false, true) == -1);
+
+		// out of the puddle, indoors: WET_STEPS wet prints, each fainter, then none
+		int wetSteps = WET_STEPS, prints = 0;
+		float first = 0, last = 0;
+		for (int step = 0; step < 30; step++)
+		{
+			const int foot = FootAt(5000, 5000, false, 0, 0, 0, wetSteps);
+			if (PrintFor(foot, false, true) == PRINT_WET)
+			{
+				const float s = WetStrength(wetSteps);
+				first = prints == 0 ? s : first;
+				last = s;
+				prints++;
+			}
+			if (foot == FOOT_WET)
+				wetSteps--;
+		}
+		printf("  a puddle gives %d wet prints, %.2f to %.2f strong\n", prints, first, last);
+		Check("a puddle gives 8 to 12 wet steps, carried indoors, the first the strongest", prints >= 8 && prints <= 12 && first > last && last > 0.25f);
+		Print w;
+		w.kind = PRINT_WET;
+		w.deep = 1;
+		w.strength = 1;
+		float t = 0;
+		for (; w.Shows(false) > 0 && t < 600; t += 0.1f)
+			w.Age(0.1f, 0, 15, false);
+		Print h = Print();
+		h.kind = PRINT_WET;
+		h.deep = 1;
+		h.strength = 1;
+		float hot = 0;
+		for (; h.Shows(false) > 0 && hot < 600; hot += 0.1f)
+			h.Age(0.1f, 0, 35, false);
+		printf("  a wet print dries in %.0f s at 15 degrees, %.0f s at 35\n", t, hot);
+		Check("a wet print dries in about a minute, faster in heat", t > 40 && t < 90 && hot < 0.7f * t);
+		Check("where the rain falls on it a wet print hardly shows; indoors it does", UnderRain(true, 0.8f) < 0.2f && UnderRain(false, 0.8f) == 1.0f);
+		float clean[3], acid[3];
+		WetColour(0, clean);
+		WetColour(1, acid);
+		Check("acid rain's wet prints are tinted yellow-green", acid[1] > clean[1] + 0.08f && acid[1] > acid[2] + 0.1f && acid[0] > acid[2]);
+		Check("bloody boots print blood, not snow or water", PrintFor(FOOT_SNOW, true, true) == -1 && PrintFor(FOOT_WET, true, true) == -1 && PrintFor(FOOT_SNOW, false, true) == PRINT_SNOW);
+		Check("cl_h9_footprints 0 stops them", PrintFor(FOOT_SNOW, false, false) == -1 && PrintFor(FOOT_SAND, false, false) == -1 && PrintFor(FOOT_WET, false, false) == -1);
+		int next = 0, most = 0;
+		for (int i = 0; i < 5000; i++)
+		{
+			const int k = NextPrint(next, 256);
+			most = k > most ? k : most;
+		}
+		Check("the list of prints stays bounded", most == 255);
+		Print a;
+		a.kind = PRINT_SAND;
+		a.deep = 0.8f;
+		Print b = a;
+		float still = 0, storm = 0;
+		for (; a.Shows(false) > 0 && still < 2000; still += 0.1f)
+			a.Age(0.1f, 0, 20, false, 0, 0);
+		for (; b.Shows(false) > 0 && storm < 2000; storm += 0.1f)
+			b.Age(0.1f, 0, 20, false, 300, 1);
+		printf("  a sand print lasts %.0f s in still air, %.0f s in a sandstorm\n", still, storm);
+		Check("wind and a sandstorm smooth sand prints away faster", storm < 0.25f * still && storm > 5);
+
+		const float crouch = h9gore::SplashStrength(80, true, false), walk = h9gore::SplashStrength(150, false, false), run = h9gore::SplashStrength(250, false, false),
+					land = h9gore::SplashStrength(0, false, true);
+		printf("  splashes: crouched %.2f (%d drops), walking %.2f (%d), running %.2f (%d), landing %.2f (%d)\n", crouch, h9gore::SplashDrops(crouch), walk,
+			h9gore::SplashDrops(walk), run, h9gore::SplashDrops(run), land, h9gore::SplashDrops(land));
+		Check("a step in a puddle splashes; on dry ground or snow it does not", SplashFor(FOOT_PUDDLE, walk, true) > 0 && SplashFor(FOOT_NONE, walk, true) == 0 &&
+			SplashFor(FOOT_SNOW, run, true) == 0);
+		Check("running splashes more than walking, crouching almost none, a landing most", SplashFor(FOOT_PUDDLE, run, true) > SplashFor(FOOT_PUDDLE, walk, true) &&
+			SplashFor(FOOT_PUDDLE, crouch, true) <= 1 && land >= run);
+		Check("cl_h9_splashes 0 stops them", SplashFor(FOOT_PUDDLE, run, false) == 0);
+
+		Walker j;
+		Step s;
+		float tt = 0;
+		V3 at(0, 0, 100);
+		j.Go(at, tt, 1, s);
+		bool landed = false;
+		for (int i = 1; i <= 40 && !landed; i++)
+		{
+			tt += 0.02f;
+			at.z = i < 20 ? 100.0f - 8.0f * i : 0.0f; // falls 400 units a second, then stands
+			landed = j.Go(at, tt, 1, s) && s.landing;
+		}
+		Check("a landing from a jump is a step at once", landed);
+	}
+
 	printf(bad ? "FAILED\n" : "ALL PASSED\n");
 	return bad != 0;
 }

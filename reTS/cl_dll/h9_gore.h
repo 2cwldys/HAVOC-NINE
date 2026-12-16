@@ -25,6 +25,8 @@ void H9Gore_Pose(struct cl_entity_s* ent, struct model_s* model, void* header, f
 // when nothing is folded away (no state, or cl_h9_gore and the violence cvars draw no cuts). For h9_ragdoll.cpp
 bool H9Gore_Lacks(const struct cl_entity_s* ent, int player, bool corpse, unsigned char* level, bool* pile);
 
+// The bloody steps this entity's feet have left (cl_h9_gore_footprints), 0 none: the weather's footprints give way to them.
+int H9Gore_BloodySteps(int ent);
 // a gib of a burst head (Half-Life's gib models, thrown by HeadGibs): true, and the scale it is drawn at
 bool H9Gore_GibScale(const struct cl_entity_s* ent, float* scale);
 

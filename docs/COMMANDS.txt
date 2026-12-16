@@ -5893,6 +5893,22 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_weather_volume <0-1>      how loud rain, wind, sand and thunder are (0.8).
                                  Saved
  cl_h9_breath 0|1                breath in the cold (1). Saved
+ cl_h9_footprints 0|1            prints of feet (1): in snow and in sand, in
+                                 both renderers (the old one a pale print in
+                                 the snow); wet ones for about 10 steps after a
+                                 foot steps in a rain puddle (the new
+                                 renderer's puddles): dark, a little green
+                                 from acid rain, carried indoors, dry in about
+                                 a minute. Players, bots and monsters near you.
+                                 Bloody boots print blood instead
+                                 (cl_h9_gore_footprints). cl_h9_gore 0 leaves
+                                 these. Saved. H9's client.dll
+ cl_h9_splashes 0|1              a foot in a rain puddle splashes (1): drops
+                                 that arc out and fall, a ring and a quiet wet
+                                 step, more at a run and from a landing, hardly
+                                 any crouched; a foot in a fresh pool of blood
+                                 throws drops of it (with the gore on). Needs
+                                 cl_h9_weather 1 or 2. Saved. H9's client.dll
  cl_h9_weather_notice 0|1|2      as the weather turns, a line in the event log
                                  ("A storm is brewing.") and a short blue flash
                                  of the screen when rain or snow begins, sand

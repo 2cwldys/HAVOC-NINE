@@ -1412,6 +1412,7 @@ void H9Gore_CreateEntities()
 	FindRenderer();
 	s_nrPools = !s_nrBroken && s_nr.begin != nullptr && s_nr.pool != nullptr && s_nr.draw != nullptr && s_cvWade->value != 0 && s_nr.begin() != 0;
 	Switch(s_show, Mode(), s_cvSpurts->value != 0, s_cvTrails->value != 0, s_cvFootprints->value != 0, s_cvWade->value != 0, s_nrPools);
+	s_show.splashes = gEngfuncs.pfnGetCvarFloat("cl_h9_splashes") != 0; // the weather's (h9_weather.cpp)
 	Weather& wx = s_show.weather;
 	H9Weather_Amounts(&wx.rain, &wx.snow, &wx.sand, &wx.water, &wx.acid, &wx.snowing);
 	s_show.Step(step);
@@ -2056,6 +2057,12 @@ bool CStudioModelRenderer::StudioDrawLimb(int flags)
 	if (s_wounds.size() < 80)
 		s_wounds.push_back(w);
 	return true;
+}
+
+// The bloody steps this entity's feet have left: the weather's prints give way to blood's (h9_weather_ground.inl). 0 with the gore off.
+int H9Gore_BloodySteps(int ent)
+{
+	return Mode() == 0 || s_cvFootprints == nullptr || s_cvFootprints->value == 0 ? 0 : s_show.StepsOf(ent);
 }
 
 // A gib HeadGibs threw: one of Half-Life's two gib models, drawn smaller (its scale)

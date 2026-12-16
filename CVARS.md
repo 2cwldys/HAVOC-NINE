@@ -199,6 +199,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
+| `cl_h9_footprints` | `1` | prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore | client library |
 | `cl_h9_freekeys` | `0` | which newer commands have been given their key where it was free: 1 ts_stats (P), 2 arp_storegun (O), 4 ms_ability grenade (J, on any map). | client library |
 | `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1), and follows the leader you are tagged to into his own game; 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
@@ -258,6 +259,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shield_own` | `1` | H9: how strongly I see my own in first person (0 to 2) | client library |
 | `cl_h9_shiptravel` | `1` | your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
+| `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; in a fresh pool of blood, drops of it | client library |
 | `cl_h9_tts` | `1` | Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never. | client library |
 | `cl_h9_tts_engine` | `system` | which voices speak (saved) | client library |
 | `cl_h9_tts_individual` | `1` | 1 gives a speaker who asked for no voice of his own one from his slot: another voice of his kind and a small step off its pitch (1), so a room of players does not sound alike. | client library |

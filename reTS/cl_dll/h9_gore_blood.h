@@ -183,6 +183,7 @@ public:
 	// liquid: the new renderer draws the pools as liquid (H9_BloodPoolsBegin), and the weather works on them. Off, the pools are as before
 	bool wade = true, footprints = true, liquid = false;
 	bool spurts = true, trails = true; // cl_h9_gore_spurts, cl_h9_gore_trails
+	bool splashes = true;              // cl_h9_splashes: a foot in a fresh pool throws drops of it each step (SplashStrength)
 	bool poolsElsewhere = false; // this frame's pools are drawn by the renderer: Draw leaves them out
 	Weather weather;             // the amounts that fall and lie now (open and puddle unused)
 
@@ -878,16 +879,28 @@ public:
 			{
 				Dice dice((unsigned int)(now * 977.0f) + (unsigned int)key);
 				host->Sound(SND_SPLAT, feet, 0.2f, 104 + dice.Next() % 12);
-				for (int i = 0; i < 3; i++)
+				for (int i = 0; i < (splashes ? 3 : 0); i++)
 					AddDrop(Add(feet, Vec(0, 0, 1)), Vec(dice.Range(-40, 40), dice.Range(-40, 40), dice.Range(60, 110)), dice.Range(0.35f, 0.6f), in->blood, true);
 				if (liquid)
 					host->Ripple(feet, 8.0f * size + 2.0f, 1.2f * wet);
 				f->sound = now;
 			}
-			else if (stepped && now - f->sound > 0.25f)
+			else if (stepped)
 			{
-				host->Sound(SND_DRIP, feet, 0.14f, 96 + (int)(now * 31.0f) % 14);
-				f->sound = now;
+				// each step in it splashes: drops of its own blood, more and higher at a run, hardly any crouched, and a ring
+				const float k = splashes ? SplashStrength(speed, crouch, false) : 0.0f;
+				Dice dice((unsigned int)(now * 613.0f) + (unsigned int)key * 31u);
+				const int drops = SplashDrops(k) * 3 / 4;
+				for (int i = 0; i < drops; i++)
+					AddDrop(Add(feet, Vec(0, 0, 1)), Vec(dice.Range(-30, 30) * (0.6f + k), dice.Range(-30, 30) * (0.6f + k), dice.Range(35, 60) + 90.0f * k),
+						dice.Range(0.3f, 0.5f), in->blood, true);
+				if (liquid && k > 0.05f)
+					host->Ripple(feet, 6.0f * size + 3.0f, (0.6f + 0.8f * k) * wet);
+				if (now - f->sound > 0.25f)
+				{
+					host->Sound(SND_DRIP, feet, 0.08f + 0.08f * k, 96 + (int)(now * 31.0f) % 14);
+					f->sound = now;
+				}
 			}
 			f->blood = in->blood;
 			f->dry = in->dry;

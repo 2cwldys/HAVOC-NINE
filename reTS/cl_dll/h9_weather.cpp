@@ -31,6 +31,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 
 #include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
+#include "h9_gore.h" // H9Gore_BloodySteps: blood's prints come first
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
 #include "h9_weather_glass_calc.h"
@@ -86,6 +87,8 @@ const Fall SNOW_FAR = {900, 350, 550, 75, 0.3f, 0};
 cvar_t* s_cvOn;     // cl_h9_weather: 0 no particles, 1 a third of them, 2 all
 cvar_t* s_cvVolume; // cl_h9_weather_volume
 cvar_t* s_cvBreath; // cl_h9_breath
+cvar_t* s_cvPrints; // cl_h9_footprints: prints in snow and sand, wet ones from puddles (h9_weather_ground.inl)
+cvar_t* s_cvSplash; // cl_h9_splashes: a foot in a puddle (or in a pool of blood, h9_gore_blood.h) splashes
 cvar_t* s_cvNotice; // cl_h9_weather_notice: 1 a line and a flash as the weather turns, 2 the line alone, 0 neither
 float s_tintAt = -100; // when the flash began
 int s_tintHow = 0;     // its colour: 0 rain or snow, 1 sand, 2 acid rain
@@ -623,9 +626,12 @@ struct Splash
 	float born = -10;
 	bool ring = false;
 	float size = 1;
+	bool drop = false; // a droplet a foot threw out of a puddle: from pos at vel, falling back
+	V3 vel;
 };
 Splash s_splash[MAX_SPLASHES];
 int s_splashNext = 0;
+const float SPLASH_FALL = 800.0f; // units a second each second, the droplets' gravity
 float s_splashDue = 0;
 
 void BearSplashes(EngineTracer& tr)
@@ -646,6 +652,7 @@ void BearSplashes(EngineTracer& tr)
 		if (c->water)
 		{
 			Splash& s = s_splash[s_splashNext++ % MAX_SPLASHES];
+			s = Splash();
 			s.pos = V3(x, y, c->floor + 0.5f);
 			s.born = s_time;
 			s.ring = true;
@@ -660,6 +667,7 @@ void BearSplashes(EngineTracer& tr)
 		if (t.startsolid || t.fraction >= 1.0f || t.plane.normal[2] < 0.6f)
 			continue;
 		Splash& s = s_splash[s_splashNext++ % MAX_SPLASHES];
+		s = Splash();
 		s.pos = V3(t.endpos[0], t.endpos[1], t.endpos[2] + 0.5f);
 		s.born = s_time;
 		s.ring = false;
@@ -973,7 +981,7 @@ void DrawSplashes()
 			for (const Splash& s : s_splash)
 			{
 				const float t = (s_time - s.born) / life;
-				if (s.ring != (kind == 1) || t < 0 || t >= 1.0f || (int)(t * 4.0f) != f)
+				if (s.drop || s.ring != (kind == 1) || t < 0 || t >= 1.0f || (int)(t * 4.0f) != f)
 					continue;
 				if (!begun)
 				{
@@ -984,7 +992,7 @@ void DrawSplashes()
 				}
 				if (kind)
 				{
-					const float r = 2.0f + 7.0f * t;
+					const float r = (2.0f + 7.0f * t) * s.size;
 					Color(col, 0.4f * (1.0f - t));
 					Quad(s.pos, V3(r, 0, 0), V3(0, r, 0));
 				}
@@ -997,6 +1005,26 @@ void DrawSplashes()
 			if (begun)
 				tri->End();
 		}
+	// the droplets a foot threw: up and out, and back down to where they came from
+	bool begun = false;
+	for (const Splash& s : s_splash)
+	{
+		const float t = s_time - s.born, up = s.vel.z;
+		if (!s.drop || t < 0 || t > 2.0f * up / SPLASH_FALL || t > 0.8f)
+			continue;
+		if (!begun)
+		{
+			if (!Bind(SPR_SPLASH, 0))
+				return;
+			tri->Begin(TRI_QUADS);
+			begun = true;
+		}
+		const V3 p = s.pos + V3(s.vel.x * t, s.vel.y * t, up * t - 0.5f * SPLASH_FALL * t * t);
+		Color(col, 0.55f);
+		Quad(p, s_right * (0.45f * s.size), s_up * (0.6f * s.size));
+	}
+	if (begun)
+		tri->End();
 }
 
 void DrawPuffs()
@@ -1135,6 +1163,8 @@ void H9Weather_Init()
 	s_cvOn = CVAR_CREATE("cl_h9_weather", "2", FCVAR_ARCHIVE);
 	s_cvVolume = CVAR_CREATE("cl_h9_weather_volume", "0.8", FCVAR_ARCHIVE);
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
+	s_cvPrints = CVAR_CREATE("cl_h9_footprints", "1", FCVAR_ARCHIVE);
+	s_cvSplash = CVAR_CREATE("cl_h9_splashes", "1", FCVAR_ARCHIVE);
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it

@@ -289,10 +289,14 @@ of the blood without a game).
                 and a cut limb leave their own small pools, which run into the body's where they
                 meet it. A body keeps its pool and its blood for as long as it lies there.
  Stepping       a fresh pool is something to step in (cl_h9_gore_wade): a quiet squelch, a few
-                drops kicked up, a smear through it, and bloody feet.
+                drops kicked up, a smear through it, and bloody feet. Each step in it splashes
+                drops of its blood and rings it, more at a run, hardly any crouched
+                (cl_h9_splashes, which rain puddles share: WEATHER.txt).
  Prints         bloody feet leave prints, left and right, each fainter than the last, for about 22
                 steps (cl_h9_gore_footprints); running smears them, crouching keeps them neat; a
-                monster's are as big as it is. Each is in its blood's own colour.
+                monster's are as big as it is. Each is in its blood's own colour. While the boots are
+                bloody they print blood, not the weather's snow, sand or wet prints
+                (cl_h9_footprints); a clean rain puddle rinses half of it off.
  Spurts         a hit spurts from the wound: drops, a spray and a mist, more with a harder hit (with
                 a cap), a heavy one in two or three weaker pulses (cl_h9_gore_spurts).
  Trails         the wounded drip as they move, more when badly hurt and fast, the worst leaving a

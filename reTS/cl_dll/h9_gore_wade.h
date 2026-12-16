@@ -223,6 +223,18 @@ struct Print
 	bool open = false;  // the sky over it, when it was laid while something fell
 };
 
+// How big a splash a foot makes in a puddle of rain or a pool of blood, 0 to 1: crouch-walking almost none, a walk a light one, a run more and
+// higher, a landing from a jump the most (h9_weather_ground.inl, BloodShow::Walk; cl_h9_splashes).
+inline float SplashStrength(float speed, bool crouch, bool landing)
+{
+	if (landing)
+		return 1.0f;
+	const float k = 0.15f + 0.6f * Clamp01((speed - 60.0f) / 200.0f);
+	return crouch || speed < CROUCH_SPEED ? k * 0.25f : k;
+}
+// The droplets of such a splash
+inline int SplashDrops(float k) { return (int)(k * 8.0f + 0.5f); }
+
 // The rings a body sends through a pool while it is in it (the water's Water_Body, for blood): 0 none, else a ring of that height
 inline float WakeRing(float speed, float sinceLast, float movedSince)
 {
