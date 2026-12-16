@@ -554,6 +554,9 @@ THE ENTRIES OF A DOOR, in this order. Each runs the stock command with the press
 rules, range and refusals apply and no rule is copied:
   Knock                     everybody. The knock (sound\h9\ctx\knock.wav, three raps; made from scratch by tools\make-knock-sound.py, H9's own, no licence needed) is played from the door, so both sides of
                             it hear it. Once every KNOCK_EVERY (2) seconds for a player: "You have just knocked" meanwhile. The menu stays up.
+                            It plays at full volume with an attenuation of KNOCK_ATTN (0.5, not ATTN_NORM's 0.8), so it carries further: into
+                            the property and down the street a few doors. The file peaks at -0.3 dBFS with an average near -14 dBFS (a soft
+                            clip on each rap lifts its ringing).
   Buy                       everybody but the owner: /buy (ARP_Core's CmdBuy), which takes the price from his bank. The note is "for sale: <price>". 100 units. Reasons: "Not for sale", "Your bank has less",
                             "Not in sight", "Too far".
   Lock, or Unlock           listed for whoever has a key (ARP_H9_PropertyKey: the owner and the keyholders); /lock (ARP_Commands): any keyholder's with arp_h9_key_lock 1 (the default), else the owner's alone. Unlock when it is locked. 200 units. The menu
