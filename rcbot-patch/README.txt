@@ -59,6 +59,8 @@ with this install -- with additive changes:
      faction's bot the soldiers of the sides it is hostile to; built, not installed (see CHANGE 23)
  20. Lighter joins and noclip: a joining bot reads nothing from the disk (the profiles are read as the map starts, no chat brain while bot chat is off), and a player in noclip is nobody's
      enemy (see CHANGE 25)
+ 21. No mech models: a bot never picks one of the Mech Warrior mode's player models (mech_bm_bot, mech_ins_bot, mech_msr_bot) for
+     itself, so no bot walks as a mech in deathmatch; the modes that have mechs dress them through ts_matchmode as before (see CHANGE 27)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1095,6 +1097,29 @@ h9_mw_asteroid crossing to the other side, and a waypoint below -4096.
 
 
 ===============================================================================
+CHANGE 27: NO MECH MODELS FOR A BOT'S OWN PICK (rcbot-ts-models.patch)
+===============================================================================
+
+    CBotGlobals::LoadBotModels and CBotGlobals::H9_IsMechModel (globals.cpp, bot.h), BotFunc_AddBot's model (bot_commands.cpp)
+
+Where no teams are played (mp_teamplay 0: deathmatch, an h9_dm_ map, a stock ts_ map) a joining bot wears a player model that RCBot
+picks itself: one of the faces loaded with the map (CHANGE 19), drawn from every folder in ts\models\player that holds its own .mdl.
+TS ships the Mech Warrior mode's three mech models there too (mech_bm_bot, mech_ins_bot, mech_msr_bot), so now and then a bot walked
+as a mech in a plain deathmatch. The game library takes any model a player asks for in deathmatch, so nothing stopped it.
+
+Now a folder whose name begins with mech_ (in any case) is left out of that list as it is read, so it is never a face and never a
+bot's random model. A bot profile's own model (its model line) is not used when it is a mech's; that bot gets one of the faces
+instead. The tsrp_roambots face (CHANGE 20) is the plugin's own pick and is used as it is (its lists hold no mech).
+
+The modes that have mechs do not change. With teams (mp_teamplay 1, on every match mode map: Mech Warrior's h9_mw_ maps, Assault's
+Mech class, Wave Survival's mutant mechs) RCBot gives a bot its team's name, not a model, and ts_matchmode puts the class model on
+it, the mechs' included, as before. No cvar.
+
+Tested: built (MetaMod Release, toolset v143); the twenty-three patches applied in order give rcbot-patch\src file for file. Not
+yet seen in a game.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1123,15 +1148,16 @@ REBUILDING
     git apply rcbot-ts-pickup.patch
     git apply rcbot-ts-joinload.patch
     git apply rcbot-xash.patch
+    git apply rcbot-ts-models.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-two together give, file for file, the source in src\;
+In this order. The twenty-three together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-two, CHANGE 26 included.
+all twenty-three, CHANGE 27 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the build of 2026-12-15, CHANGE 26, was made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, and 2026-12-16, CHANGE 27, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

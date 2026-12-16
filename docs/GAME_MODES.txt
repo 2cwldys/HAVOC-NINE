@@ -187,6 +187,9 @@ MECH WARRIOR  (ts_mechwarrior.amxx, configs\ts_mechwarrior.cfg)
   three lives each, and the Combat Engineer. Every other class is gone from the class
   menu, and every bot plays a Mech. A Mech has TS's superjump and takes no fall damage, as
   every mech's pilot does in any mode (the game library, by the Mech's mark).
+  ts_matchmode puts the mech models (mech_bm_bot, mech_ins_bot, mech_msr_bot) on the
+  Mechs, here and in the other modes with a Mech class. A bot never picks one for itself,
+  so no bot walks as a mech in deathmatch (rcbot-patch\README.txt, CHANGE 27).
   Classes      found by their perks in ts_matchmode.cfg's tsm_classN lines (the Officer's,
                perk 4, the Mech's, perk 7, and the Combat Engineer's, perk 1), so
                reordering the classes does not break it.
