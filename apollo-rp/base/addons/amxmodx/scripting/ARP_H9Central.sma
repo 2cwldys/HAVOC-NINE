@@ -162,7 +162,7 @@ new g_advSent[MAXPL]               // the commit his adventure part was last sen
 new g_again[MAXPL]                 // he was in a commit refused because of this ship
 new Float:g_skip[MAXPL]            // the database refused his save: not sent before then
 new g_member[MAXPL][24], g_account[MAXPL][24], g_charName[MAXPL][33]   // the character in play: c<character>, a<account>, its name
-new g_op[MAXPL][192]               // what he changes about a faction, until it is answered
+new g_op[MAXPL][192]               // what he changes about a faction, a crafting bench or a market stall, until it is answered
 new g_opN[MAXPL], g_opSeen[MAXPL]  // its number, and the last one whose answer is in his money
 new g_aboard[MAXPL], g_place[MAXPL][6], g_aboardCid[MAXPL][40]   // the ship he came here with, until his character is loaded
 new g_course[MAXPL], g_courseTo[MAXPL][32], g_courseName[MAXPL][48]   // and the course his ship flies on in open space (arptravel.js)
@@ -194,6 +194,8 @@ new p_unsafe                       // arp_h9_central_unsafe_notice
 new p_names                        // arp_h9_central_names
 new g_realName[MAXPL][33]          // his own name while his character's is his name on the server (arp_h9_central_names); "" for none
 new bool:g_keepName                // a claim's answer unloads the last character before the next: the name is not given back between them
+new bool:g_hostHeld                // the host of this local game: the mark havoc9.org holds on his character (host_mark)
+new g_whyNot[176]                  // what havoc9.org said when it refused this server
 new bool:g_unsafe[MAXPL], Float:g_unsafeAt[MAXPL]   // the claim said his character's last session ended unsafely: he is to be told, then
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
 new bool:g_checking                // because a commit was refused for a ship
@@ -203,7 +205,8 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET,
+	CALL_STALLS, CALL_STALLSET }
 
 public plugin_precache()
 {
@@ -397,6 +400,29 @@ public H9Central_CleanExit(id)
 		g_cleanAt[id] = get_gametime()
 }
 
+// The game itself sends him off this server (a gate, a ship, the last moments of the logout countdown): a leave within that many
+// seconds is a clean one. 0: he stays after all (callfunc)
+public H9Central_Leaving(id, seconds)
+{
+	if (id < 1 || id >= MAXPL)
+		return
+	g_cleanAt[id] = seconds > 0 ? get_gametime() + float(seconds) - CLEAN_SECONDS : 0.0
+	host_mark()
+}
+
+bool:sent_off(id)
+	return g_cleanAt[id] > 0.0 && get_gametime() - g_cleanAt[id] <= CLEAN_SECONDS
+
+// The host of a local game takes his last save down with him when he leaves, so havoc9.org holds a mark on his character meanwhile (claim,
+// "host"). It hears at once when leaving becomes safe (aboard a ship, on his way through a gate) and when it is not any more ("hold")
+host_mark()
+{
+	if (is_dedicated_server() || !is_user_connected(1) || g_state[1] != ST_LOADED)
+		return
+	if ((sent_off(1) || aboard_ship(1)) == g_hostHeld)
+		want(1, W_SAVE)
+}
+
 public FwCmdStart(id)
 {
 	if (id >= 1 && id < MAXPL)
@@ -407,13 +433,16 @@ public FwCmdStart(id)
 // How he leaves the server, read as he disconnects: EXIT_CLEAN by the logout countdown (H9Central_CleanExit), or by an ordinary
 // disconnect where there is no countdown for him; EXIT_UNSAFE when his game went silent (a crash, a lost connection: the timeout)
 // or he left without the countdown (quit, disconnect typed, another server joined); EXIT_UNSAID for a kick (an admin's, h9_presence's),
-// which is not his doing, and for a leave the server makes for its own reasons. On Xash3D AMX Mod X gets no reason for a leave
+// which is not his doing, and for a leave the server makes for its own reasons. Aboard a ship he may board (ARP_H9Ships: its owner,
+// crew and guests, and everybody in open space) every leave is EXIT_CLEAN: a ship is a safe place to log off. On Xash3D AMX Mod X gets no reason for a leave
 // (client_disconnected's drop is false and its message empty for every one), so the command the engine runs as it drops him says
 // it: "disconnect" (the H9 game's own) or "dropclient" from his game, "kick", "banid" or "addip" from the server.
 exit_kind(id)
 {
 	new Float:now = get_gametime()
-	if (g_cleanAt[id] > 0.0 && now - g_cleanAt[id] <= CLEAN_SECONDS)
+	if (sent_off(id))
+		return EXIT_CLEAN
+	if (aboard_ship(id))
 		return EXIT_CLEAN
 	// the host of a local game closed it without the countdown (the H9 engine sets _h9_quitting as it quits)
 	if (host_quitting(id))
@@ -431,6 +460,15 @@ exit_kind(id)
 // (engine-h9-logout.patch). A map change looks the same to this plugin (every player leaves and comes back) but sets nothing
 bool:host_quitting(id)
 	return id == 1 && !is_dedicated_server() && get_cvar_num("_h9_quitting") > 0
+
+// Whether he is aboard a ship he may board, or anywhere in open space (ARP_H9Ships)
+bool:aboard_ship(id)
+{
+	if (callfunc_begin("H9Ships_OnShip", "ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
 
 // Whether he could have left by the logout countdown here: ARP_H9Logout runs with arp_h9_logout_wait above 0, and his game has the countdown
 bool:countdown(id)
@@ -685,12 +723,12 @@ public WaitTick(task)
 	{
 		remove_task(task)
 		beam(id, 0)
-		client_print(id, print_center, "You stay in the world")
+		h9vgui_center(id,"arpcentral.leave",150,220,150,2.0,"You stay in the world")
 		return
 	}
 	if (--g_waitLeft[id] > 0)
 	{
-		client_print(id, print_center, "Leaving the world in %d. Move to stay", g_waitLeft[id])
+		h9vgui_center(id,"arpcentral.leave",200,160,255,1.2,"Leaving the world in %d. Move to stay", g_waitLeft[id])
 		return
 	}
 	remove_task(task)
@@ -858,6 +896,16 @@ ck_of(EzJSON:root)
 {
 	if (ezjson_object_has_value(root, "ck", EzJSONNumber))
 		set_pcvar_num(p_ck, ezjson_object_get_number(root, "ck") == 1 ? 1 : 0)
+	piece_cap_of(root)
+}
+
+// The most a character earns by work in a payday's time (ARP_H9PiecePay's arp_h9_piecepay_cap), the setting piecepayCap of havoc9.org: the claim and every
+// renew say it, so that one change there is the cap of every central server
+piece_cap_of(EzJSON:root)
+{
+	new cap = get_cvar_pointer("arp_h9_piecepay_cap")
+	if (cap && ezjson_object_has_value(root, "piecepayCap", EzJSONNumber))
+		set_pcvar_num(cap, clamp(ezjson_object_get_number(root, "piecepayCap"), 0, 100000))
 }
 
 // ARP_Core and ARP_Inventory put what he carried into the body first
@@ -1159,11 +1207,15 @@ claim(id, slot)
 	app_str(g_cid[id])
 	app_raw(",^"slot^":")
 	app_num(slot)
-	if (ships_do("H9Ships_InSpace") > 0)
+	new bool:space = ships_do("H9Ships_InSpace") > 0
+	if (space)
 		app_raw(",^"space^":true")   // nobody plays here who was not let aboard
 	// the host of a local game: havoc9.org marks the character until he leaves the clean way, so that closing the game is an
-	// unsafe exit even when the release never goes out; a map change's reload does not read the mark (h9web arp.js, the lease)
-	if (id == 1 && !is_dedicated_server())
+	// unsafe exit even when the release never goes out; a map change's reload does not read the mark (h9web arp.js, the lease).
+	// In open space he is aboard his ship, where every leave is a clean one (exit_kind)
+	if (id == 1)
+		g_hostHeld = !is_dedicated_server() && !space
+	if (id == 1 && g_hostHeld)
 		app_raw(",^"host^":true")
 	if (g_reload[id])
 		app_raw(",^"reload^":true")
@@ -1564,6 +1616,16 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "ranks", service, charsmax(service))
 	rank_load(id, service)
 
+	new addict[24]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "addiction", EzJSONString))
+		ezjson_object_get_string(data, "addiction", addict, charsmax(addict))
+	addict_load(id, addict)
+
+	new piece[32]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "piecepay", EzJSONString))
+		ezjson_object_get_string(data, "piecepay", piece, charsmax(piece))
+	piece_load(id, piece)
+
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -1663,15 +1725,21 @@ gate_loaded(id)
 	callfunc_end()
 }
 
+// A job the map's .sql renamed (ARP_Core's g_JobRenamed): a character saved with the old name has the new one
+new const g_jobRenamed[][][] = {{"Raid Captain","Colonel"},{"Insurgent Captain","Marshal"},{"Warlord","Tribune"},{"Free Marshal","Strategist"},{"Rebel General","Hetman"}}
+
 job_by_name(const name[])
 {
 	new results[64], have[33], want[33]
 	copy(want, charsmax(want), name)
+	for (new r = 0; r < sizeof(g_jobRenamed); r++)
+		if (equali(want, g_jobRenamed[r][1]))
+			copy(want, charsmax(want), g_jobRenamed[r][0])
 	new n = ARP_FindJobId(want, results, sizeof(results))   // every job whose name has it in it
 	for (new i = 0; i < n && i < sizeof(results); i++)
 	{
 		ARP_GetJobName(results[i], have, charsmax(have))
-		if (equali(have, name))
+		if (equali(have, want))
 			return results[i]
 	}
 	return 0
@@ -1775,6 +1843,67 @@ fled_get(id, text[], len)
 	callfunc_push_array(text, len + 1, true)
 	callfunc_push_int(len)
 	return callfunc_end()
+}
+
+// ARP_H9Mining: the character's addiction to Spice, "<addiction> <craving>" (callfunc). The key is left as it is where the plugin does not run or has no addiction
+addict_load(id, const text[])
+{
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictLoad", "ARP_H9Mining.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+addict_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictGet", "ARP_H9Mining.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+addict_drop(id)
+{
+	if (!runs("ARP_H9Mining.amxx") || callfunc_begin("H9Central_AddictDrop", "ARP_H9Mining.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9PiecePay: what the character earned by work in this payday's time, on every server together, "<period> <dollars>" (callfunc), so that the cap of
+// a payday (arp_h9_piecepay_cap) is not given again by another server or a leave. The key is left as it is where the plugin does not run or does not count it
+piece_load(id, const text[])
+{
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceLoad", "ARP_H9PiecePay.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+piece_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceGet", "ARP_H9PiecePay.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+piece_drop(id)
+{
+	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceDrop", "ARP_H9PiecePay.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
 }
 
 // ARP_H9Vault: the character's storage at the banks, a container of its own (callfunc). What this map does not have is kept there by its name
@@ -2516,6 +2645,10 @@ app_save_fields(id, bool:adventure)
 	app_field("ranks", has, service)
 	has = fled_get(id, text, charsmax(text))
 	app_field("fled", has, text)
+	has = addict_get(id, text, charsmax(text))
+	app_field("addiction", has, text)
+	has = piece_get(id, text, charsmax(text))
+	app_field("piecepay", has, text)
 	app_spot(id)
 	if (adventure && g_advBase >= 0)
 	{
@@ -2784,6 +2917,11 @@ bool:put_save(id, bool:adventure, bool:release, number, &n, limit)
 		new how = g_leaving == 2 ? EXIT_CLEAN : g_leaving == 1 ? g_exit[id] : EXIT_UNSAID
 		if (how != EXIT_UNSAID)
 			app_raw(how == EXIT_CLEAN ? "^"clean^":true," : "^"clean^":false,")
+	}
+	else if (id == 1 && !is_dedicated_server())
+	{
+		g_hostHeld = !(sent_off(id) || aboard_ship(id))
+		app_raw(g_hostHeld ? "^"hold^":true," : "^"hold^":false,")
 	}
 	if (g_dead[id])
 	{
@@ -3243,10 +3381,25 @@ unload(id)
 	g_again[id] = 0
 	g_next[id] = 0
 	g_skip[id] = 0.0
+	if (bench_op(id) && craft_begin("H9Craft_Forget"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	if (stall_op(id) && stalls_begin("H9Stall_Forget"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 	g_op[id][0] = 0
 	vault_off(id)
 	ships_gone(id)
 	if (facs_begin("H9Factions_Gone"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	if (tags_begin("H9Tags_Gone"))
 	{
 		callfunc_push_int(id)
 		callfunc_end()
@@ -3288,16 +3441,50 @@ op_answer(id, EzJSON:a)
 {
 	new EzJSON:op = ezjson_object_get_value(a, "op"), message[160]
 	new n = ezjson_object_get_number(op, "n"), delta = ezjson_object_get_number(op, "delta")
-	new ok = ezjson_object_get_bool(op, "ok") ? 1 : 0, faction = 0
+	new ok = ezjson_object_get_bool(op, "ok") ? 1 : 0, faction = 0, num = 0
 	if (ezjson_object_has_value(op, "faction", EzJSONNumber))
 		faction = ezjson_object_get_number(op, "faction")
+	if (ezjson_object_has_value(op, "bench", EzJSONNumber))
+		num = ezjson_object_get_number(op, "bench")
+	if (ezjson_object_has_value(op, "stall", EzJSONNumber))
+		num = ezjson_object_get_number(op, "stall")
 	if (ezjson_object_has_value(op, "message", EzJSONString))
 		ezjson_object_get_string(op, "message", message, charsmax(message))
 	ezjson_free(op)
 	if (n != g_opN[id] || !g_op[id][0])
 		return   // answered before: he was in two commits with it
+	new bool:bench = bench_op(id), bool:stall = stall_op(id)
 	g_op[id][0] = 0
 	g_opSeen[id] = n
+	if (stall)
+	{
+		// a purchase that was refused: its price is in his bank account already
+		if (delta)
+		{
+			ARP_SetUserBank(id, ARP_GetUserBank(id) + delta)
+			want(id, W_SAVE)
+		}
+		if (!stalls_begin("H9Stall_Answer"))
+			return
+		callfunc_push_int(id)
+		callfunc_push_int(ok)
+		callfunc_push_int(num)
+		callfunc_push_int(delta)
+		callfunc_push_str(message, false)
+		callfunc_end()
+		return
+	}
+	if (bench)
+	{
+		if (!craft_begin("H9Craft_Answer"))
+			return
+		callfunc_push_int(id)
+		callfunc_push_int(ok)
+		callfunc_push_int(num)
+		callfunc_push_str(message, false)
+		callfunc_end()
+		return
+	}
 	if (delta)
 	{
 		ARP_SetUserBank(id, ARP_GetUserBank(id) + delta)
@@ -3317,6 +3504,16 @@ op_answer(id, EzJSON:a)
 facs_ready(id)
 {
 	if (!facs_begin("H9Factions_Ready"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(g_member[id], false)
+	callfunc_end()
+}
+
+// ARP_H9Tags: which character he plays now, and that he plays none of these any more. Its squad comes from havoc9.org
+tags_ready(id)
+{
+	if (!tags_begin("H9Tags_Ready"))
 		return
 	callfunc_push_int(id)
 	callfunc_push_str(g_member[id], false)
@@ -3426,6 +3623,216 @@ fac_rel(with, stand, asked)
 	callfunc_push_int(stand)
 	callfunc_push_int(asked)
 	callfunc_end()
+}
+
+// ---- the crafting benches (ARP_H9Craft; h9web arpbenches.js) ---------------------------------------------------------
+
+bool:craft_begin(const func[])
+	return callfunc_begin(func, "ARP_H9Craft.amxx") == 1
+
+// What he waits for is about a bench (H9Central_Op of ARP_H9Craft)
+bool:bench_op(id)
+	return bool:equal(g_op[id], "^"do^":^"bench^"", 12)
+
+// The benches of this map: H9Craft_BenchBegin, H9Craft_BenchAdd for each, H9Craft_BenchEnd. 1: they are asked for
+public H9Central_Benches()
+{
+	if (!central_on())
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw("}")
+	return post_call(0, CALL_BENCHES, "/arp/benches") ? 1 : 0
+}
+
+// An admin of this server: num 0 puts one up that is nobody's, else that one is turned to yaw, or taken away with yaw -1. 1: it is on its way, and the list comes after it
+public H9Central_BenchSet(num, const kind[], x, y, z, yaw)
+{
+	if (!central_on())
+		return 0
+	new text[96]
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw(",^"num^":")
+	app_num(num)
+	if (!num)
+	{
+		app_raw(",^"kind^":")
+		app_str(kind)
+		formatex(text, charsmax(text), ",^"at^":[%d,%d,%d,%d]", x, y, z, yaw)
+		app_raw(text)
+	}
+	else if (yaw >= 0)
+	{
+		app_raw(",^"yaw^":")
+		app_num(yaw)
+	}
+	app_raw("}")
+	return post_call(0, CALL_BENCHSET, "/arp/benches/set", num) ? 1 : 0
+}
+
+benches_answer(code, EzJSON:root)
+{
+	if (code != 200 || root == EzInvalid_JSON || !ezjson_object_has_value(root, "benches", EzJSONArray) || !craft_begin("H9Craft_BenchBegin"))
+		return
+	callfunc_end()
+	new EzJSON:list = ezjson_object_get_value(root, "benches"), v[5], kind[16], member[24], owner[36], name[33]
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:b = ezjson_array_get_value(list, i)
+		for (new j = 0; j < 5; j++)
+			v[j] = ezjson_array_get_number(b, j)
+		ezjson_array_get_string(b, 5, kind, charsmax(kind))
+		ezjson_array_get_string(b, 6, member, charsmax(member))
+		ezjson_array_get_string(b, 7, name, charsmax(name))
+		ezjson_free(b)
+		owner[0] = 0
+		if (member[0])
+			formatex(owner, charsmax(owner), "%s%s", KEY, member)
+		if (!craft_begin("H9Craft_BenchAdd"))
+			break
+		for (new j = 0; j < 5; j++)
+			callfunc_push_int(v[j])
+		callfunc_push_str(kind, false)
+		callfunc_push_str(owner, false)
+		callfunc_push_str(name, false)
+		callfunc_end()
+	}
+	ezjson_free(list)
+	if (craft_begin("H9Craft_BenchEnd"))
+		callfunc_end()
+}
+
+benchset_answer(code, EzJSON:root, num)
+{
+	new why[160]
+	if (code != 200)
+	{
+		copy(why, charsmax(why), "no answer")
+		if (root != EzInvalid_JSON && ezjson_object_has_value(root, "message", EzJSONString))
+			ezjson_object_get_string(root, "message", why, charsmax(why))
+		log_amx("[arp_h9_central] bench %d: %s", num, why)
+	}
+	if (craft_begin("H9Craft_SetAnswer"))
+	{
+		callfunc_push_int(code == 200 ? 1 : 0)
+		callfunc_push_int(num)
+		callfunc_push_str(why, false)
+		callfunc_end()
+	}
+	H9Central_Benches()
+}
+
+// ---- the market stalls (ARP_H9Stalls; h9web arpstalls.js) -----------------------------------------------------------
+
+bool:stalls_begin(const func[])
+	return callfunc_begin(func, "ARP_H9Stalls.amxx") == 1
+
+// What he waits for is about a stall (H9Central_Op of ARP_H9Stalls)
+bool:stall_op(id)
+	return bool:equal(g_op[id], "^"do^":^"stall^"", 12)
+
+// The stalls of this map, with what is in them: H9Stall_Begin, H9Stall_Add for each and H9Stall_Item for each thing in it, H9Stall_End. 1: they are asked for
+public H9Central_Stalls()
+{
+	if (!central_on())
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw("}")
+	return post_call(0, CALL_STALLS, "/arp/stalls") ? 1 : 0
+}
+
+// An admin of this server destroys a stall, with what is in it. 1: it is on its way, and the list comes after it
+public H9Central_StallSet(num)
+{
+	if (!central_on() || num < 1)
+		return 0
+	body_begin()
+	app_raw(",^"map^":")
+	app_str(g_map)
+	app_raw(",^"num^":")
+	app_num(num)
+	app_raw("}")
+	return post_call(0, CALL_STALLSET, "/arp/stalls/set", num) ? 1 : 0
+}
+
+stalls_answer(code, EzJSON:root)
+{
+	if (code != 200 || root == EzInvalid_JSON || !ezjson_object_has_value(root, "stalls", EzJSONArray) || !stalls_begin("H9Stall_Begin"))
+		return
+	callfunc_end()
+	new EzJSON:list = ezjson_object_get_value(root, "stalls"), v[5], member[24], owner[36], name[33], title[33], town[12], item[64]
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:s = ezjson_array_get_value(list, i)
+		for (new j = 0; j < 5; j++)
+			v[j] = ezjson_array_get_number(s, j)
+		ezjson_array_get_string(s, 5, member, charsmax(member))
+		ezjson_array_get_string(s, 6, name, charsmax(name))
+		ezjson_array_get_string(s, 7, title, charsmax(title))
+		ezjson_array_get_string(s, 8, town, charsmax(town))
+		formatex(owner, charsmax(owner), "%s%s", KEY, member)
+		if (!stalls_begin("H9Stall_Add"))
+		{
+			ezjson_free(s)
+			break
+		}
+		for (new j = 0; j < 5; j++)
+			callfunc_push_int(v[j])
+		callfunc_push_str(owner, false)
+		callfunc_push_str(name, false)
+		callfunc_push_str(title, false)
+		callfunc_push_str(town, false)
+		callfunc_push_int(ezjson_array_get_number(s, 9))
+		callfunc_end()
+		new EzJSON:things = ezjson_array_get_value(s, 10), many = ezjson_array_get_count(things)
+		for (new k = 0; k < many; k++)
+		{
+			new EzJSON:c = ezjson_array_get_value(things, k)
+			ezjson_array_get_string(c, 1, item, charsmax(item))
+			if (stalls_begin("H9Stall_Item"))
+			{
+				callfunc_push_int(v[0])
+				callfunc_push_int(ezjson_array_get_number(c, 0))
+				callfunc_push_str(item, false)
+				callfunc_push_int(ezjson_array_get_number(c, 2))
+				callfunc_push_int(ezjson_array_get_number(c, 3))
+				callfunc_end()
+			}
+			ezjson_free(c)
+		}
+		ezjson_free(things)
+		ezjson_free(s)
+	}
+	ezjson_free(list)
+	if (stalls_begin("H9Stall_End"))
+		callfunc_end()
+}
+
+stallset_answer(code, EzJSON:root, num)
+{
+	new why[160]
+	if (code != 200)
+	{
+		copy(why, charsmax(why), "no answer")
+		if (root != EzInvalid_JSON && ezjson_object_has_value(root, "message", EzJSONString))
+			ezjson_object_get_string(root, "message", why, charsmax(why))
+		log_amx("[arp_h9_central] stall %d: %s", num, why)
+	}
+	if (stalls_begin("H9Stall_SetAnswer"))
+	{
+		callfunc_push_int(code == 200 ? 1 : 0)
+		callfunc_push_int(num)
+		callfunc_push_str(why, false)
+		callfunc_end()
+	}
+	H9Central_Stalls()
 }
 
 // The factions changed on other servers are asked for now and not at the next renew
@@ -3756,6 +4163,32 @@ ship_push(EzJSON:sh, bool:ours)
 			ezjson_free(k)
 		}
 		ezjson_free(list)
+		// the crafting benches aboard (ARP_H9Craft): [[slot, kind, owner, name, x, y, z, yaw]]; a site without them sends none
+		if (ezjson_object_has_value(sh, "benches", EzJSONArray))
+		{
+			new kind[16]
+			list = ezjson_object_get_value(sh, "benches")
+			count = ezjson_array_get_count(list)
+			for (new i = 0; i < count; i++)
+			{
+				new EzJSON:b = ezjson_array_get_value(list, i)
+				ezjson_array_get_string(b, 1, kind, charsmax(kind))
+				ezjson_array_get_string(b, 2, owner, charsmax(owner))
+				ezjson_array_get_string(b, 3, name, charsmax(name))
+				if (ships_begin("H9Ships_InBench"))
+				{
+					callfunc_push_int(ezjson_array_get_number(b, 0))
+					callfunc_push_str(kind, false)
+					callfunc_push_str(owner, false)
+					callfunc_push_str(name, false)
+					for (new v = 4; v < 8; v++)
+						callfunc_push_int(ezjson_array_get_number(b, v))
+					callfunc_end()
+				}
+				ezjson_free(b)
+			}
+			ezjson_free(list)
+		}
 	}
 	ships_do("H9Ships_InEnd")
 }
@@ -3765,8 +4198,16 @@ guests_push(EzJSON:sh, ship)
 {
 	if (!ezjson_object_has_value(sh, "guests", EzJSONArray))
 		return
+	new EzJSON:list = ezjson_object_get_value(sh, "guests")
+	guests_list(list, ship)
+	ezjson_free(list)
+}
+
+// The passes of one ship, all of them: the ones this server knew and that are not among them are gone
+guests_list(EzJSON:list, ship)
+{
 	ships_num("H9Ships_Guests", ship)
-	new EzJSON:list = ezjson_object_get_value(sh, "guests"), member[24], name[33]
+	new member[24], name[33]
 	new count = ezjson_array_get_count(list)
 	for (new i = 0; i < count; i++)
 	{
@@ -3783,7 +4224,30 @@ guests_push(EzJSON:sh, ship)
 		}
 		ezjson_free(g)
 	}
-	ezjson_free(list)
+}
+
+// With the renew: every pass of each ship this server has, [[ship, [[member, name, seconds]]]]. A pass taken back on another server, or all
+// of them, is gone here too (h9web arpspace.js, passes)
+passes_answer(EzJSON:root)
+{
+	if (!ezjson_object_has_value(root, "passes", EzJSONArray))
+		return
+	new EzJSON:all = ezjson_object_get_value(root, "passes")
+	new count = ezjson_array_get_count(all)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:p = ezjson_array_get_value(all, i)
+		if (ezjson_array_get_count(p) == 2)
+		{
+			new EzJSON:list = ezjson_array_get_value(p, 1)
+			if (ezjson_is_array(list))
+				guests_list(list, ezjson_array_get_number(p, 0))
+			if (list != EzInvalid_JSON)
+				ezjson_free(list)
+		}
+		ezjson_free(p)
+	}
+	ezjson_free(all)
 }
 
 // The ships in an answer that concern a player
@@ -4222,9 +4686,27 @@ public H9Central_Relay(id)
 	if (ship_call(id))
 	{
 		// the password of a ship's own game (ARP_H9Ships, arp_h9_ships_password): havoc9.org gives it only to those it lets in, and keeps it no longer than the relay
-		new pw[24]
+		new pw[64]
 		if (cvar_exists("_h9_shippw"))
 			get_cvar_string("_h9_shippw", pw, charsmax(pw))
+		// else the one the player gave his game himself, so that who follows him in needs not know it. Their games take up to 32 letters and digits
+		if (!pw[0])
+		{
+			get_cvar_string("sv_password", pw, charsmax(pw))
+			if (equali(pw, "none"))
+				pw[0] = 0
+			new bool:fits = strlen(pw) <= 32
+			for (new i = 0; pw[i] && fits; i++)
+				fits = isalnum(pw[i]) != 0
+			if (!fits)
+			{
+				static bool:said
+				if (!said && is_user_connected(id))
+					client_print(id, print_chat, "[HAVOC 9] Your game's password has more than 32 characters, or others than letters and digits: your friends cannot come in by themselves.")
+				said = true
+				pw[0] = 0
+			}
+		}
 		if (pw[0])
 		{
 			app_raw(",^"password^":")
@@ -4809,7 +5291,11 @@ go_local()
 	if (g_offList)
 		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
 	else
+	{
 		log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
+		if (g_whyNot[0])
+			log_amx("[arp_h9_central] havoc9.org: %s", g_whyNot)
+	}
 	for (new p = 1; p < MAXPL; p++)
 	{
 		if (g_state[p] == ST_NONE || !is_user_connected(p))
@@ -4823,6 +5309,8 @@ go_local()
 			enlist_load(p, "")
 			rank_load(p, "")
 			fled_load(p, "")
+			addict_drop(p)
+			piece_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")
@@ -4871,6 +5359,9 @@ public Answer(EzHttpRequest:request)
 		ezjson_object_get_string(root, "reason", reason, charsmax(reason))
 		offList = bool:equal(reason, "map")
 	}
+	// why, for the log and for the host of a local game (go_local, Notices)
+	if (refused && !offList && ezjson_object_has_value(root, "message", EzJSONString))
+		ezjson_object_get_string(root, "message", g_whyNot, charsmax(g_whyNot))
 	if (refused)
 		refused_again(err)
 	else if (code == 200)
@@ -4906,6 +5397,7 @@ public Answer(EzHttpRequest:request)
 			wanted_answer(root)
 			claims_answer(root)
 			invites_answer(root)
+			passes_answer(root)
 			follows_of(root, "follows")
 			facs_of(root)
 			map_closes(bool:ezjson_object_has_value(root, "closing"))
@@ -4925,6 +5417,14 @@ public Answer(EzHttpRequest:request)
 	}
 	else if (what == CALL_FACTIONS)
 		factions_answer(code, root, ud[3])
+	else if (what == CALL_BENCHES)
+		benches_answer(code, root)
+	else if (what == CALL_BENCHSET)
+		benchset_answer(code, root, ud[3])
+	else if (what == CALL_STALLS)
+		stalls_answer(code, root)
+	else if (what == CALL_STALLSET)
+		stallset_answer(code, root, ud[3])
 	else if (what >= CALL_HERE)
 		ship_answer(id, what, code, err, root, ud[3], ud[4])
 	else if (id)
@@ -5179,6 +5679,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 					ezjson_free(f)
 				}
 				facs_ready(id)
+				tags_ready(id)
 				bars_of(root, id)
 				ask_admin(id)
 				client_print(id, print_chat, "[HAVOC 9] Loaded from HAVOC 9's central database.")
@@ -5272,7 +5773,17 @@ Notices()
 		switch (where)
 		{
 			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
-			case SAID_LOCAL: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
+			case SAID_LOCAL:
+			{
+				notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
+				// his own game: he is the one who can do something about it
+				if (id == 1 && !is_dedicated_server() && g_whyNot[0])
+				{
+					client_print(id, print_chat, "[HAVOC 9] %s", g_whyNot)
+					client_print(id, print_chat, "[HAVOC 9] Until then your ship stays in this game: nobody can follow you or come aboard from another server.")
+					client_print(id, print_chat, "[HAVOC 9] Permanent death does not count in this game either.")
+				}
+			}
 			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", CENTRAL_HOLD, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
@@ -5340,6 +5851,7 @@ public Enforce()
 		use_look()   // arp.cfg has been run by then
 	ms_tell_mode()
 	map_close_look()
+	host_mark()
 	Notices()
 	UnsafeNotices()
 	WebNotices()

@@ -2358,7 +2358,7 @@ void CBot::Init()
 	m_iWaypointGoalIndex = -1;
 	m_iCurrentWaypointIndex = -1;
 
-	m_fPrevWaypointDist = 4096.0f;
+	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
 
 	m_szBotName = nullptr;
 
@@ -2876,7 +2876,7 @@ void CBot::SpawnInit(const bool bInit)
 	m_iCurrentWaypointIndex = -1;
 	m_iPrevWaypointIndex = -1;
 	m_iCurrentWaypointFlags = 0;
-	m_fPrevWaypointDist = 4096.0f;
+	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
 	m_fLastSeeWaypoint = 0.0f;
 
 	m_fStuckTime = 0.0f;
@@ -5685,7 +5685,7 @@ void CBot::RoamForgetWay()
 	m_iCurrentWaypointIndex = -1;
 	m_iPrevWaypointIndex = -1;
 	m_iCurrentWaypointFlags = 0;
-	m_fPrevWaypointDist = 4096.0f;
+	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
 	m_bMoveToIsValid = false;
 
 	m_fStuckTime = 0.0f;
@@ -7388,7 +7388,7 @@ void CBot::LookForNewTasks()
 			//else
 			//	ALERT(at_console,"WTF??? %s has no objectives\n",m_szBotName);
 
-			iWpt = WaypointFindRandomGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_ENDLEVEL, &m_FailedGoals);
+			iWpt = WaypointFindRandomGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_ENDLEVEL, &m_FailedGoals);
 
 			if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
 			{
@@ -8097,7 +8097,7 @@ void CBot::LookForNewTasks()
 				if (!HasCondition(BOT_CONDITION_HAS_WEAPON))
 				{
 					// find one
-					int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0, -1, W_FL_WEAPON, &m_FailedGoals);
+					int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_WEAPON, &m_FailedGoals);
 
 					// waypoint valid?
 					if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
@@ -8221,7 +8221,7 @@ void CBot::LookForNewTasks()
 		{
 			if (WaypointFlags(m_iCurrentWaypointIndex) & W_FL_ENDLEVEL)
 			{
-				iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_IMPORTANT, &m_FailedGoals);
+				iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_IMPORTANT, &m_FailedGoals);
 
 				if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
 				{
@@ -8231,7 +8231,7 @@ void CBot::LookForNewTasks()
 			}
 		}
 
-		iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_ENDLEVEL, &m_FailedGoals);
+		iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_ENDLEVEL, &m_FailedGoals);
 
 		if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
 		{
@@ -8250,7 +8250,7 @@ void CBot::LookForNewTasks()
 			break;
 		}
 
-		int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_IMPORTANT, &m_FailedGoals);
+		int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_IMPORTANT, &m_FailedGoals);
 
 		if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
 		{
@@ -8435,7 +8435,7 @@ void CBot::LookForNewTasks()
 					if (hasFlag())
 					{
 						// Find the waypoint for the capture point
-						int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_RESCUE, &m_FailedGoals);
+						int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_RESCUE, &m_FailedGoals);
 
 						bRoam = false;
 

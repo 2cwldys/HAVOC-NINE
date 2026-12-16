@@ -19,6 +19,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, dirname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lockFile as heavyLockFile } from "../export-map/heavy.mjs";
 
 export const ROOT = dirname(fileURLToPath(import.meta.url));
 const local = existsSync(join(ROOT, "paths.local.json")) ? JSON.parse(readFileSync(join(ROOT, "paths.local.json"), "utf8")) : {};
@@ -36,7 +37,7 @@ export const paths = {
   H9_GAME,
   TS_MODELS: resolve(pick("TS_MODELS", join(H9_GAME, "ts/models"))),
   VHLT_DIR: pick("VHLT_DIR", ""),
-  H9_HEAVY_LOCK: pick("H9_HEAVY_LOCK", "D:/temp/HEAVY-JOB.lock"),
+  H9_HEAVY_LOCK: pick("H9_HEAVY_LOCK", heavyLockFile()), // export-map/heavy.mjs: the one heavy-job lock
   PREVIEWS: resolve(pick("PREVIEWS", join(ROOT, "build/previews"))),
 };
 // SMAK's map compile reads VHLT_DIR from the environment

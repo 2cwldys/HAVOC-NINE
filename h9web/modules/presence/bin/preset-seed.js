@@ -11,6 +11,7 @@
 //                       <game>\addons\amxmodx\configs), hashed from <game>\addons\amxmodx\plugins
 //   AMX Mod X modules   every *_amxx.dll, *_amxx.so and *_amxx_i386.so in <game>\addons\amxmodx\modules
 //   Metamod plugins     every file <game>\addons\metamod\plugins.ini names that is there
+//   config files        with ARP_H9Craft.amxx on a list: crafting.ini and crafting_<bench>.ini of <game>\addons\amxmodx\configs\arp
 //
 // It writes { "mode": "add", "entries": [...] } to --out (standard output without it): send that with
 //   POST /api/presence/admin/preset/import        (signed in as an admin, Content-Type: application/json)
@@ -28,7 +29,7 @@
 //
 // --import puts the entries straight into the site's database instead (run it as the service's user, with the
 // service's config, as h9web-admin.js is: --config FILE or H9WEB_CONFIG; the service must have run once with
-// presence migration 15): the same as the admin route, in the audit log as "(command line)". The site reads the
+// presence migration 41): the same as the admin route, in the audit log as "(command line)". The site reads the
 // table again every cacheSeconds, so it needs no restart. --mode add (the default) or replace. Each tag it
 // takes is one game mode's list: that tag's plugins, every module and every Metamod plugin, imported as that
 // mode's; --live's plugins go on the shared list. --game-mode <tag|*> puts everything on that one list instead
@@ -62,8 +63,8 @@ async function importLists(lists, mode) {
     process.exit(1);
   }
   const db = openDatabase(dbFile);
-  if (appliedVersion(db, "presence") < 15) {
-    console.error("the database is at presence v" + appliedVersion(db, "presence") + ": start the service with this code once (it migrates to v15), then import.");
+  if (appliedVersion(db, "presence") < 41) {
+    console.error("the database is at presence v" + appliedVersion(db, "presence") + ": start the service with this code once (it migrates to v41), then import.");
     process.exit(1);
   }
   const at = Math.floor(Date.now() / 1000);
@@ -169,6 +170,11 @@ function collect(lists, { modules = true } = {}) {
       else missing.add(name + " (" + path.basename(list) + ")");
     }
   }
+  // the recipes of the crafting benches go with the plugin that reads them
+  if (entries.has("amxx|arp_h9craft.amxx")) {
+    const arp = path.join(amx, "configs", "arp");
+    for (const f of fs.existsSync(arp) ? fs.readdirSync(arp).sort() : []) if (/^crafting(_[a-z0-9_]+)?\.ini$/.test(f)) add("config", f, path.join(arp, f));
+  }
   if (!modules) return entries;
   const dir = path.join(amx, "modules");
   if (fs.existsSync(dir)) {
@@ -227,9 +233,9 @@ const result = JSON.stringify({ mode: arg("mode") || "add", ...(gameMode && game
 const out = arg("out");
 if (out) fs.writeFileSync(out, result);
 else if (!arg("import", true)) process.stdout.write(result);
-const counts = { amxx: 0, module: 0, meta: 0 };
+const counts = { amxx: 0, module: 0, meta: 0, config: 0 };
 for (const e of all.values()) counts[e.kind]++;
 if (arg("import", true)) {
   await importLists(groups.map((g) => ({ gameMode: g.gameMode, entries: sortedOf(g.entries) })), arg("mode") || "add");
 }
-console.error((out ? "wrote " + out + ": " : "") + all.size + " files (" + counts.amxx + " plugins, " + counts.module + " modules, " + counts.meta + " metamod)" + (missing.size ? "; not in the build: " + [...missing].join(", ") : ""));
+console.error((out ? "wrote " + out + ": " : "") + all.size + " files (" + counts.amxx + " plugins, " + counts.module + " modules, " + counts.meta + " metamod, " + counts.config + " config files)" + (missing.size ? "; not in the build: " + [...missing].join(", ") : ""));

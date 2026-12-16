@@ -41,7 +41,12 @@ export const ARP_RANGES = Object.freeze({
   ck: [0, 1],
   ckClaimHours: [1, 8760],
   mapList: [0, 1],
+  benchOwn: [0, 64],
+  benchMap: [0, 64],
+  stallOwn: [0, 8],
+  stallMap: [0, 64],
   ownLevelsPerHour: [0, Number.MAX_SAFE_INTEGER],
+  piecepayCap: [0, 100000], // sent to the servers: arp_h9_piecepay_cap
 });
 
 // The file's settings checked: { file: the keys it sets, settings: base with them }. Throws an Error that says why.

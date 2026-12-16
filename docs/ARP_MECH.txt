@@ -131,6 +131,11 @@ A sound whose file is not installed is left out.
    "Your mech was destroyed." So park it in a property or a faction building.
  * A mech that explodes with its pilot in it kills him: he dies as the Mech, with its explosion, and the mech is gone. What he had put into his
    inventory as he climbed in is his inventory's, as with any death.
+ * And the man inside is thrown out of the wreck dead (arp_h9_mech_pilot, 30 seconds; 0 none): a body in the model he wore as he climbed
+   in. H9's engine loads that model then if the map did not (a late precache); a model the server does not have, or a server on Valve's engine
+   (which would stop at a late precache), gives his faction's soldier instead: repuheavy_pack for the MSR's mech, XCCPSoldier-wartorn for the
+   Insurgents', a Proletarian for the gunmetal one. He is thrown up and out in one of TS's deaths, so every game with ragdolls (docs\RAGDOLLS.txt) lets him fall and lie as a body. It is for the eye: solid to nothing, with nothing
+   on it (his loot is in his own body). The match modes' Mech does the same (tsm_mech_pilot, docs\GAME_MODES.txt). include\h9_mechpilot.inc.
  * A pilot who LEAVES THE SERVER the normal way (Disconnect, with the server's leaving wait, arp_h9_logout_wait above 0: his game asks ARP_H9Logout first)
    climbs out first, exactly as from the menu (beside the mech, his own health, armour, model and weapons back, the power-down); then the wait runs as
    for anybody. Where he cannot climb out (in the air, ducking, no room) he stays on the server and in the mech, and is told why.
@@ -193,6 +198,16 @@ shot, with its own health and what is left in its guns. He is held out of it: hi
  * A pilot takes no fall damage, in any mode and whatever the fall rule (h9_realfall); a map's killbox still kills him.
  * A mech travels nowhere. The city gate refuses a pilot ("Climb out and stash your mech first."), and a ship does not take off while a
    mech is aboard, piloted or standing: the ship stays, and its pilot is told to have the crew climb out and stash their mechs.
+ * A mech is no part of a ship: it is kept by map and place, never with the ship. A ship also leaves without its pilot's take-off: stashed at
+   the Dock Master, recalled, impounded, cleared, stashed for room or because its owner is away, scuttled, or gone to another server. Then a
+   mech that STANDS on its deck is set down as the ship goes (ARP_H9Ships calls H9Mech_ShipGoes): on the bay's pad, on the free spot outside
+   the ship nearest to it, where a standing mech fits on the floor; with no such spot (open space has no pad) beside a spawn point of the map.
+   It keeps everything: owner, side, health, the M60, the bay and the rockets; a repair or a loading under way stops (nothing paid or used).
+   Its owner is told where it is; the log has the line. Should no place be found anywhere, it stays where it stood and the owner and the log
+   are told. A PILOTED mech is a player aboard, and a ship never leaves with anybody aboard: it stays, and the pilot is told to climb out and
+   pack his mech up. Where the ship is cleared first, he is put onto the pad in his mech with everybody else, and it leaves.
+   Why not with the ship, as a crafting bench aboard is: a mech has far more that would have to travel and stay right (its pilot, a pilot held
+   out of it, repairs, abandonment, the file of every map), between maps and servers; the pad keeps it safe and where its owner finds it.
 
 8d. LASERS AND THE M60
 ----------------------
@@ -242,6 +257,7 @@ read is left out and logged; more than 64 mechs on one map: the rest stay in the
    arp_h9_mech_repair_time    30       the seconds a repair takes
    arp_h9_mech_sounds         1        the power sequences
    arp_h9_mech_fx             1        the thruster and the landing dust
+   arp_h9_mech_pilot          30       seconds the dead pilot thrown from a mech destroyed with him in it lies; 0 none
    arp_h9_mech_smoke          100      under this much health it sparks and smokes; 0 never
    arp_h9_mech_wear           0        under this percent of full health the damaged skin, under half of it the wrecked one; 0 always whole (arp.cfg: 66)
    arp_h9_mech_cooldown       180      seconds after his mech is destroyed before a character sets down another; 0: none

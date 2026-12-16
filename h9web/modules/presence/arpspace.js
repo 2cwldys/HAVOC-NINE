@@ -10,7 +10,7 @@
 //   POST /api/presence/arp/space/relay     { id, password }            the relay's side for this game: { udp, flow, key }, flow as text: a plugin has no number that long.
 //                                                                      password: the game's own while it runs a ship (ARP_H9Ships, arp_h9_ships_password)
 //   POST /api/presence/arp/space/invite    { id, slot, ship, guest | text }   a guest pass: a player here, or an account by its name
-//   POST /api/presence/arp/space/uninvite  { id, slot, ship, member }
+//   POST /api/presence/arp/space/uninvite  { id, slot, ship, member }   member "all": every pass of that ship at once -> { removed }
 //   POST /api/presence/arp/space/down      { id, slot, ship }          a player aboard goes down to the server the ship is over
 // A player's own game asks these two with its link token (lib\link.js) as a Bearer. They answer 200 and plain text, a line of
 // quoted words each, as the game's menu reads its files:
@@ -27,7 +27,8 @@
 //   or "H9LINK" "1" "no": the token is nobody's.
 //
 // Who may come aboard: the owner, crew with the right to board, guests with a pass, and whoever is in the owner's squad (arpsquads.js), as a guest. A pass is an account's, for
-// GUEST_SECONDS, and is good for the hold too. A guest comes aboard only where somebody already has the ship. Whoever joins
+// GUEST_SECONDS, and is good for the hold too. A pass taken back is gone at once here; the server that has the ship hears it with its next renew (passes: every
+// pass of each ship it has, so it drops the others), and so does every server that has the ship's papers when it asks for them again. A guest comes aboard only where somebody already has the ship. Whoever joins
 // a game whose map is open space and is none of these, nor was aboard when it took off, gets no character there (gate). On an
 // adventure the same game is open to anybody, while its ship waits in space.
 //
@@ -39,7 +40,8 @@
 // THE PASSWORD of a ship's game. A player's own game that runs his ship has a password of its own (ARP_H9Ships), so that nobody who finds
 // it elsewhere gets in. It comes with the call that opens the relay and is kept here, in memory only, while the relay carries that game;
 // it is never written to the database or the log. The answer that lets somebody in through the relay carries it as its last word, here
-// and in arpfollow.js, and only then: whoever else asks is told "no" or "wait" as before.
+// and in arpfollow.js, and only then: whoever else asks is told "no" or "wait" as before. A password that the player set for his own game
+// himself (an adventure he goes to through a city's gate) comes the same way.
 //
 // Two people of the crew who want the same empty ship at once: the first is told to run it and the other to wait (a trip to
 // SPACE with the first as its pilot). His game has no address before it is up, so his place in it waits under OWN. The trip
@@ -78,6 +80,8 @@ export function createArpSpace(c) {
     guestPut: db.prepare(`INSERT INTO arp_ship_guests (ship_id, account_id, by_name, until, told) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (ship_id, account_id) DO UPDATE SET by_name = excluded.by_name, until = excluded.until, told = excluded.told`),
     guestDel: db.prepare("DELETE FROM arp_ship_guests WHERE ship_id = ? AND account_id = ?"),
+    guestsDel: db.prepare("DELETE FROM arp_ship_guests WHERE ship_id = ?"),
+    held: db.prepare("SELECT id FROM arp_ships WHERE lease_server = ? AND state < 8 ORDER BY id LIMIT ?"),
     untold: db.prepare(`SELECT g.*, s.name FROM arp_ship_guests g JOIN arp_ships s ON s.id = g.ship_id
       WHERE g.told = 0 AND g.until >= ? AND s.state < 8 AND g.account_id IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
     told: db.prepare("UPDATE arp_ship_guests SET told = 1 WHERE ship_id = ? AND account_id = ?"),
@@ -91,7 +95,7 @@ export function createArpSpace(c) {
 
   const inSpace = (sh) => sh.state === DOCKED && sh.map === SPACE;
   const passwords = new Map(); // server -> the password of a ship's game, while the relay carries it
-  const PASSWORD = /^[A-Za-z0-9]{8,32}$/;
+  const PASSWORD = /^[A-Za-z0-9]{1,32}$/;
   // the password of that game for one who is let in through the relay, empty when it has none
   function relayPassword(server) {
     if (!passwords.has(server)) return "";
@@ -149,7 +153,7 @@ export function createArpSpace(c) {
   router.post("/api/presence/arp/space/relay", async (req, res, rc) => {
     const { server, account, body } = await serverCall(req, rc, { write: true });
     ownGame(server, account);
-    if (body.password !== undefined && (typeof body.password !== "string" || !PASSWORD.test(body.password))) throw new HttpError(400, "bad_request", "password: 8 to 32 letters and digits.");
+    if (body.password !== undefined && (typeof body.password !== "string" || !PASSWORD.test(body.password))) throw new HttpError(400, "bad_request", "password: 1 to 32 letters and digits.");
     const r = peers ? peers.openServer(server, { id: account.id, name: account.username }) : null;
     if (!r) throw new HttpError(503, "no_relay", "havoc9.org's relay is not running, or is full.");
     if (body.password === undefined) passwords.delete(server);
@@ -178,13 +182,19 @@ export function createArpSpace(c) {
 
   router.post("/api/presence/arp/space/uninvite", async (req, res, rc) => {
     const { server, body, account } = await serverCall(req, rc, { write: true });
+    const all = body.member === "all";
     const m = /^a([1-9]\d{0,14})$/.exec(String(body.member));
-    if (!m) throw new HttpError(400, "bad_request", "member: a<account>.");
+    if (!m && !all) throw new HttpError(400, "bad_request", "member: a<account>, or all.");
+    let removed = 0;
     tx(() => {
       const { ch, sh } = commanded(server, account, body);
-      if (q.guestDel.run(sh.id, Number(m[1])).changes) record(account, ch, server, "ship_uninvite", { ship: sh.id, guest: accountName(Number(m[1])) });
+      if (all) {
+        const names = q.guests.all(sh.id, 0).map((g) => accountName(g.account_id));
+        removed = Number(q.guestsDel.run(sh.id).changes);
+        if (removed) record(account, ch, server, "ship_uninvite", { ship: sh.id, guests: names });
+      } else if ((removed = Number(q.guestDel.run(sh.id, Number(m[1])).changes))) record(account, ch, server, "ship_uninvite", { ship: sh.id, guest: accountName(Number(m[1])) });
     });
-    rc.json(200, { ok: true });
+    rc.json(200, { ok: true, removed });
   }, { csrf: false });
 
   // His character goes to that server by the transporter.
@@ -383,6 +393,8 @@ export function createArpSpace(c) {
       record(account, ch, server, "ship_refused", { ship: list[0].id });
       throw new HttpError(403, "not_invited", "This is " + (list[0].owner_name || "somebody") + "'s ship, and you're not crew. Ask the owner for an invite.");
     },
+    // for renew: every pass of each ship this server has, so that one taken back elsewhere is gone there too: [[ship, [[a<account>, name, seconds]]]]
+    passes: (server, t) => q.held.all(server, MAX_LIST).map((r) => [r.id, q.guests.all(r.id, t).map((g) => ["a" + g.account_id, accountName(g.account_id), g.until - t])]),
     // for renew: the invites of people who play on this server, once
     invites(server, t) {
       const list = q.untold.all(t, server).slice(0, 8);

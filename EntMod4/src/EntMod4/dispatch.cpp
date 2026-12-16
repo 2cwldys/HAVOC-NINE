@@ -8,7 +8,7 @@
 // fall through to the real game DLL via gpGamedllFuncs. Cmd_Arg* are the engine Cmd_* hooks
 // that serve EntMod's injected client command when ModCmd is set. DFPlayerPreThink drives the
 // entity-mover / path tools and the custom-weapon state machine; DFDispatchKeyValue / DFDispatchSpawn
-// capture entity data into the es_ save table (Entities[]) for the admin save/load commands.
+// capture entity data into the es_ save table (EntSlot) for the admin save/load commands.
 
 // ---- owned globals (see RECON_MANIFEST.txt) ----
 char  mr_meta = 0;          // set by Meta_Attach (modmain.cpp); bridges branch on it
@@ -397,7 +397,7 @@ int DFPlayerPostThink(edict_t *player)
 	return 0;
 }
 
-// DFDispatchKeyValue @0x52f00 -- capture entity keyvalues into the es_ save buffer (Entities[idx] +0x40).
+// DFDispatchKeyValue @0x52f00 -- capture entity keyvalues into the es_ save buffer (EntSlot(idx) +0x40).
 // NOTE: the original's __sprintf_chk / __strcat_chk format strings and its shared scratch buffer were
 // not recoverable from the decompile; the colon-delimited "key:value" form is reconstructed from what
 // AddGameEntity (@0x54d90) parses back with strtok(":"), and a local temp replaces the scratch global.
@@ -409,8 +409,9 @@ int DFDispatchKeyValue(edict_t *pent, KeyValueData *pkvd)
 
 	if (FStrEq(key, "classname"))
 	{
-		strncpy(Entities + idx * 0x640, value, 0x40);
-		Entities[idx * 0x640 + 0x3f] = 0;
+		char *slot = EntSlot(idx);
+		strncpy(slot, value, 0x40);
+		slot[0x3f] = 0;
 		return 0;
 	}
 
@@ -440,7 +441,7 @@ int DFDispatchKeyValue(edict_t *pent, KeyValueData *pkvd)
 		}
 	}
 
-	char *ebuf = Entities + idx * 0x640 + 0x40;
+	char *ebuf = EntSlot(idx) + 0x40;
 	if (ebuf[0] == '\0')
 	{
 		snprintf(ebuf, 0x5fe, "%s:%s", key, value);
@@ -493,13 +494,14 @@ void DFServerActivate(edict_t *pEdictList, int edictCount, int clientMax)
 int DFDispatchSpawn(edict_t *pent)
 {
 	int idx = ENTINDEX(pent);
-	strncpy(Entities + idx * 0x640, STRING(pent->v.classname), 0x40);
-	Entities[idx * 0x640 + 0x3f] = 0;
+	char *slot = EntSlot(idx);
+	strncpy(slot, STRING(pent->v.classname), 0x40);
+	slot[0x3f] = 0;
 
 	if (FStrEq(STRING(pent->v.classname), "worldspawn"))
 	{
 		memset(EntInfo, 0, sizeof(EntInfo));
-		memset(Entities, 0, 0x190000);
+		EntSlotsClear();
 		firstserverframe = 0;
 		NextAdminCheck = 0;
 		precached_models    = PRECACHE_MODEL("sprites/laserbeam.spr");

@@ -388,6 +388,37 @@ stock h9vgui_alert(id, const slot[], style, const text[], r, g, b, Float:y, Floa
 	}
 }
 
+/// What a plugin said at the centre of the screen (client_print print_center), shown the way the player's game draws it. An H9 game
+/// (h9vgui_supported): a notice on the banner art in the slot (a newer one in the same slot replaces it, so a countdown keeps one
+/// notice), in the colour, for hold seconds, centred a little above the middle of the screen. Any other game: the centre print, as
+/// before. id 0 is every player. A plain print_center is drawn by the engine without H9's panels, on a 4K screen very small.
+stock h9vgui_center(id, const slot[], r, g, b, Float:hold, const fmt[], any:...)
+{
+	new text[192];
+	vformat(text, charsmax(text), fmt, 8); // the first argument after fmt (the 7th)
+	new first = id, last = id;
+	if (id == 0)
+	{
+		first = 1;
+		last = min(get_maxplayers(), MAX_PLAYERS);
+	}
+	for (new i = first; i <= last; i++)
+	{
+		if (!is_user_connected(i) || is_user_bot(i))
+		{
+			continue;
+		}
+		if (h9vgui_supported(i))
+		{
+			__h9vgui_notice(i, slot, H9V_NOTICE_BANNER, text, hold, 0.5, r, g, b, -1.0, 0.4, -1, -1);
+		}
+		else
+		{
+			client_print(i, print_center, "%s", text);
+		}
+	}
+}
+
 /// A status: a notice that stays in its slot until another replaces it or an empty text clears it,
 /// and stacks first under the top band, before the notices. In its text {t} counts down as m:ss
 /// and {s} as seconds, from clock seconds, on the player's own screen (clock -1: no clock). For one

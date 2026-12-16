@@ -47,7 +47,9 @@ enum
 	SKILL_HEAVY,
 	SKILL_ENERGY,
 	SKILL_MAX_ATTACK = SKILL_ENERGY + 1,
-	SKILL_LASTSKILL = SKILL_ENERGY,
+	SKILL_CRAFTING = SKILL_ENERGY + 1, // at Apollo RP's crafting benches (ARP_H9Craft, skillset.cpp's msscript_craft). One part, no fight in it: it is listed with the
+					// others (SkillIsListed) and stays out of the level, the title and what is lost
+	SKILL_LASTSKILL = SKILL_CRAFTING,
 #else
 	// The table of damage done per skill (playerdamage_t) is indexed by these numbers: every skill is below this one.
 	SKILL_MAX_ATTACK = SKILL_ARMORTRAINING + 1, //Max number of attack skills (MiB JUL2010_02 - Again)
@@ -104,6 +106,7 @@ const char *GetSkillName(int Skill);						 //Looks any skill
 const char *GetSubSkillName(int Skill, int Prop);			 //The name of a skill's sub-skill, "" if it has none there
 bool SkillIsClassic(int Skill);								 //False for the skills added after Pole Arms, which stay out of the level, the titles and a new character's first points
 #ifdef MSSCRIPT
+bool SkillIsListed(int Skill);								 //msscript: SkillIsShown's and Crafting: what the sheet, ms_stats and msscript_skill show
 bool SkillIsShown(int Skill);								 //msscript: a skill a TS player can train (guns, melee, martial arts): the sheet's, and the only ones in the level and the title
 int SkillOfGunClass(const char *pszClass);					 //msscript: a GUN_CLASS's skill (sidearm, primary, special, heavy, energy), -1 for none of them
 class CBasePlayer;

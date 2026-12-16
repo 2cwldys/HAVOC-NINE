@@ -28,7 +28,7 @@ The window is moved by its title bar and sized at its edges and corners. The gam
        Promote and dismiss          only people of a lower rank than one's own
        Take money from the bank
        Use the faction's ships      see SHIPS
-       Leader's rooms in our towns  see TOWNS
+       Leader's rooms in our towns  see TOWNS; it is also the right to take back properties in those towns (/seize)
    The leader may do all of it.
  * PAY. The leader gives each rank a pay, the leader's own rank too: a whole number from 0 to arp_h9_factions_pay. A new rank has 0.
    On every payday it goes from the faction's bank to the bank account of each member who is on the server, on top of the job's
@@ -76,8 +76,17 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
        a player whom his side wants                         5     arp_h9_ranks_wanted
        a player of a faction his side is at war with        5     arp_h9_ranks_enemy
        a soldier (bot) of such a faction                    1     arp_h9_ranks_soldier
+       mutants: every 25th he kills (msscript's monsters    1     arp_h9_ranks_mutant, arp_h9_ranks_mutant_kills (25; the count starts
+       that are enemies of players)                               again on every map). The plugin's own default is 0: none
+       a boss: a mini-boss to its killer, the final boss    10    arp_h9_ranks_boss, at once. The plugin's own default is 0
+       to everyone in play
+   The numbers are arp.cfg's. A Proletarian gets none for mutants and bosses.
    The same player counts once in 24 hours (arp_h9_ranks_again, minutes). The Republic and the Insurrection are always at war.
    /rank says the reputation and what the next rank needs.
+ * EXPERIENCE FOR A KILL. A player who kills another player, on roleplay and adventure maps alike, gets experience for his character
+   in the skill of the weapon (msscript's skills): 300 (arp_h9_kill_xp), and 50 more for each level of the victim (arp_h9_kill_xp_level).
+   None for one of his own faction or a friend of it, nor of his own squad, nor for bots. The same player gives it once in 30 minutes
+   (arp_h9_kill_xp_again). The plugin's own default of arp_h9_kill_xp is 0: none; arp.cfg has 300. This is not reputation.
  * PROMOTION. At any recruiter of one's side, "Ranks and promotion" lists the ranks. One that the reputation has reached is taken with a
    click; the others are grey and say what they need. The Medical Division is in the Republic's list.
    With arp_h9_ranks_window 1 the list is a window: the rank, the reputation and a bar to the next rank, and each ladder from its lowest rank
@@ -103,6 +112,16 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    A Proletarian PLAYER counts as an innocent only with arp_h9_ranks_prole_kills 1 (arp.cfg has 1); with 0 only msscript's citizens and salesmen and
    Proletarian bots do. The holder of an office that no recruiter gives (a job not in ranks.ini: the Lord Minister, the Lord Commander, a Legate,
    and the Insurrection's own offices) never loses reputation or a rank for an innocent.
+   ON AN ADVENTURE MAP (no towns) with arp_h9_adventure_prole_kills 1 (arp.cfg has 1), a Proletarian player whom no side wants, killed by a member
+   of the Republic or the Insurrection, is an innocent the same way; the kill itself is allowed (docs\ARP_WANTED.txt, 1).
+   ON A MINING MAP (configs\arp\mining_maps.ini, arp_h9_mining_ffa 1; docs\ARP_WANTED.txt, 1, MINING MAPS) anyone may fight anyone, but a member
+   of a side that arp_h9_mining_ffa_ranks names (stock "msr": the Republic alone; "msr ins" adds the Insurrection) still pays for an innocent
+   there; the others do not. The Proletarian players of the rule above cost the Republic and the Insurrection there too, whatever that list says.
+ * TEAM KILLS (arp_h9_forgive 1). Whoever is killed by a player of his own side is asked whether he forgives it (docs\ARP_WANTED.txt, 1). Not
+   forgiven, the killer has five stars with his side and, in the Republic and the Insurrection, it is one unlawful kill exactly as an innocent:
+   the reputation, the notice in the middle of the screen, and every arp_h9_ranks_strikes-th one costs a rank (needs arp_h9_ranks 1; an office
+   no recruiter gives is spared, as for an innocent). A player-made faction has no reputation ranks, so there it is the stars alone.
+   On a mining map it is the same, for every side, with arp_h9_mining_ffa_teamkill 1 (the default); 0 asks nobody there.
    A demotion or a dismissal costs a fine of arp_h9_ranks_fine percent of his bank (0: none; arp.cfg has 5). It is paid into the treasury of a town
    his side holds (the one he stands in, else the first one it holds; ARP_PropertyTax), and when there is no treasury the money is gone. The same
    fine is taken from a member of a faction of players whom a manager demotes with the faction window, and goes into the faction's bank.
@@ -110,13 +129,33 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    "Remove from Insurgency". After one question he is unemployed and his uniform comes off. He keeps his reputation. The recruiters of that side
    do not take him back for 7 days (arp_h9_ranks_removed); a longer time that runs already stays. Both are told, and the server's log has it.
    Who is higher: two ranks of the list above by their places in their ladders, so an Ensign and an M-Ensign are equals. With a rank that is not
-   in the list (Captain, M-Sergeant I, Colonel) the job with the higher pay is higher. Equals cannot remove each other.
+   in the list: two officers by their order in ranks.ini (below), any other by the pay. Equals cannot remove each other.
    Who is on a side by letters an administrator gave him, and not by a job, removes nobody and is not removed.
    A disguised player never has the entry on him: he passes for a soldier, who has none either. Who is disguised himself cannot remove anybody.
+ * THE OFFICERS (arp_h9_ranks_officers 1). An officer has a rank that no recruiter gives. From the lowest to the highest they are, in
+   the Republic, the Captain, the Major, the Guardian, the Legate, the Lord Minister and the Lord Commander; in the Insurrection the
+   Raid Captain, the Insurgent Captain, the Warlord, the Free Marshal, the Rebel General and the Liberator (until 2026-12-15 the Colonel, Marshal, Tribune, Strategist and Hetman: ARP_Core renames them in an
+   existing database at the next map start, and the characters who had them keep them under the new names; ARP_H9Central does the same
+   for a central character). The lines "officer" of ranks.ini say that order, and it
+   counts whatever each is paid. Any other rank that is paid better than all the recruiters' is an officer's too, placed by its pay. In the faction window his side's line says "MEMBERS  >"; in the menu it
+   is "Members of ...". "Promote and demote" in /menu (arp_menu) and /members open it too. It lists the members below him who are on the server, however far away:
+       Promote   to any rank between his and the officer's own, whatever his reputation. A Lord Commander can make a Lord Minister; only an
+                 administrator (arp_setjob) makes a Lord Commander or a Liberator. He needs no right to employ (arp_setjobright) for it.
+       Demote    to any lower rank: of his own ladder, or, when his rank is not in the list above, any rank of the side that is lower. His
+                 reputation falls to what that rank needs, so a recruiter does not give the old one back at once. The fine of arp_h9_ranks_fine is
+                 taken once in a day, however often he is demoted. He loses the right to employ others (arp_employ).
+       Remove    as with the use key above: unemployed, his reputation is kept, and the recruiters do not take him back for 7 days.
+   Each is asked once, both are told, and the server's log has it. Officers of the same rank cannot touch each other. An officer who is
+   disguised or in cuffs cannot do it, and a member in disguise is not listed. Somebody who is not on the server cannot be promoted, demoted or removed.
+   The officers of the "officer" lines of ranks.ini, and they alone (not a rank that is an officer's by its pay, and never a rank a recruiter
+   gives, Sergeant I or Squad Leader and up included), take back the properties of a town their side holds: /seize (docs\ARP_SIEGE.txt,
+   section 6; arp_h9_town_seize). That needs no arp_h9_ranks switch, only ARP_H9Ranks in plugins.ini.
  * WHO IS NOT TAKEN IN: the recruiter, the list and the window say why and for how long. Dismissed, removed, or barred by the central database
    ("You are barred from the Middle Sea Republic."). A superior (arp_employ) or an administrator can still take in who was dismissed or removed.
  * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
- * Player-made factions have their own ranks (section 1): their people with that right promote and dismiss.
+ * Player-made factions have their own ranks (section 1), and it is not the leader alone who promotes and dismisses: every rank with the right
+   "Promote and dismiss" does, over people of a lower rank than his own, one rank at a time. In a new faction that is the Officer; the leader
+   gives or takes the right for each rank in the tab Ranks. Who is dismissed has no days to wait, but comes back only when he is invited again.
 
 1c. WHO MAY NOT SERVE THE REPUBLIC OR THE INSURRECTION
 ------------------------------------------------------
@@ -138,6 +177,9 @@ Without team play the factions are there, with their bank and ranks, but there a
 --------
 A faction takes a town as the built-in sides do: one of its members claims the console (docs\ARP_SIEGE.txt). The town's plaques, doors
 and the "Held by:" line name the faction. Its members pass the town's doors; the leader's rooms open to ranks with that right.
+The leader and the ranks with the right "Leader's rooms in our towns" also take back the properties of its towns with /seize
+(arp_h9_town_seize; docs\ARP_SIEGE.txt, section 6). It is the same right on purpose: the faction window draws five rights, and a sixth
+would need a new game client. A leader who does not want a rank to take properties back takes the right from it.
 When a faction that holds a town ends, the town goes back to the Republic.
 By hand: arp_h9_siege_hand <town> f<number>, with the number of arp_h9_faction list.
 
@@ -154,6 +196,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
    arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
    arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
+   arp_h9_ranks_officers 0 / 1     1: the officers of both sides promote, demote and remove the members below them (1b); 0: no such menu
    arp_h9_ranks_fine     0         the percent of his bank that a demotion costs (arp.cfg has 5); 0: none
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   30000     the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept

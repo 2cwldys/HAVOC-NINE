@@ -90,7 +90,7 @@ new file mode 100644
 index 00000000..718e5606
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,789 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -180,6 +180,7 @@ index 00000000..718e5606
 +	{ "h9_tdm_",   "Team Deathmatch" },
 +	{ "h9_ctb_",   "Capture the Briefcase" },
 +	{ "h9_ctf_",   "Capture the Flag" },
++	{ "adv_",      "Adventure" },
 +};
 +
 +/*
@@ -191,7 +192,9 @@ index 00000000..718e5606
 +  1. what an H9 server says it runs, in tsm_pres_mode: "siege", "uplink", "survival",
 +     "mechwarrior", "assault" or "ctf" (the siege progress in tsm_pres_siege says siege as
 +     well, from a plugin older than tsm_pres_mode);
-+  2. the map's name: an h9_<mode>_ map plays that mode, a name starting rp_ or tsrp_, or
++  2. the map's name: an h9_<mode>_ map plays that mode, an adv_ map is an Adventure (the
++     city gate's maps, a team game that would else read Team Deathmatch in the browser),
++     a name starting rp_ or tsrp_, or
 +     holding _rp_ or _tsrp_ anywhere, is a roleplay map, and one starting ctb_ or ctf_, or
 +     holding _ctb_ or _ctf_ anywhere, is TS's own capture game (its flag is the briefcase,
 +     so the two play alike and the name only says which the card shows);

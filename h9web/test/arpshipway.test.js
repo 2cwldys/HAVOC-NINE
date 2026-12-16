@@ -125,7 +125,7 @@ describe("a ship in open space: where it waits or goes, and the password of its 
   });
 
   test("the password of a ship's game: only those let in through the relay get it", async () => {
-    for (const password of ["short", "with space 123456", "x".repeat(33), 12345678])
+    for (const password of ["", "with space 123456", "x".repeat(33), 12345678])
       assert.equal((await call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), password })).status, 400);
     const k = await call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), password: PW });
     assert.deepEqual(k.json, { ok: true, udp: "relay.test:27248", flow: "7", key: "ab".repeat(32) });

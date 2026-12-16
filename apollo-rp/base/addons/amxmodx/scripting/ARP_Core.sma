@@ -248,7 +248,7 @@ new g_PanelNum
 // include\ApolloRP_HUD.inc). A player who keeps looking at the same thing is left alone for PLAQUE_REBUILD seconds, then it is built again.
 #define PLAQUE_LINES 8
 #define PLAQUE_REBUILD 0.25
-#define H9_ACCESS_G (1<<6)     // the access letter g, the Lord Minister's own
+#define H9_ACCESS_G (1<<6)     // the access letter g, the Lord Commander's and the Lord Minister's own
 new const g_H9InsurgentAccessCvar[] = "arp_h9_insurgent_access"   // the access letters of the Insurgency's jobs and properties
 new g_PlaqueKind[PLAQUE_LINES]
 new g_PlaqueText[PLAQUE_LINES][HUDP_LINE_LEN]
@@ -310,6 +310,7 @@ new g_ItemModel[] = "models/arp/w_backpack.mdl"
 // H9: the models of dropped items that are no backpack (arp_h9_itemmodels, H9_ItemModelsPrecache, H9_ItemModel): an item's name in lower case -> its model, as configs\arp\itemmodels.ini
 // gives it. Only models that are precached are in it; 0 when there is none.
 new Trie:g_ItemModels
+new Trie:g_ItemSkins                 // H9: ... and the skin, where itemmodels.ini gives one (a third column)
 new p_H9ItemModels
 new g_BoxClassname[] = "arp_h9_box"	// H9: a container in the world (ARP_Inventory)
 new Float:g_H9ItemScan[MAX_PLAYERS + 1]	// H9: when a player's look at the dropped items was last tried (GetMsg)
@@ -1313,6 +1314,13 @@ public plugin_precache()
 	if(!Forward || !ExecuteForward(Forward,Return))
 		UTIL_ARP_ThrowError(0,0,"Could not execute ^"ARP_RegisterItems^" forward.",0)
 	DestroyForward(Forward)
+
+	// H9: the late items (ARP_H9Craft's Smelter and metals, ARP_H9Mining's ores) after all of those, and before SqlInit runs ARP_Init,
+	// where ARP_NPCs reads what the salesmen trade in
+	Forward = CreateMultiForward("ARP_RegisterLateItems",ET_IGNORE)
+	if(!Forward || !ExecuteForward(Forward,Return))
+		UTIL_ARP_ThrowError(0,0,"Could not execute ^"ARP_RegisterLateItems^" forward.",0)
+	DestroyForward(Forward)
 		
 	g_RegisterItem = 0
 	
@@ -1411,12 +1419,27 @@ bool:H9_AdventureMap()
 
 // H9: what of Apollo RP plays on an adventure map: the character with his wallet, bank and items, the inventory, trading, cuffs, the ships, /menu and the salesmen and bank terminals of the map's npcs.ini. Every other ARP plugin is
 // paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
+// ARP_H9PiecePay stays for the mining's pay alone (the work "mine"; it pays no other work there), paid at the payday as on a roleplay map: no salary.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
-	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx"}
+	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx",
+	"ARP_H9PiecePay.amxx"}
+
+// H9: an adventure map with its own configs\arp\maps\<map>\guards.ini (adv_space_safeasteroid, the MSR's mining base) keeps ARP_H9Guards as well:
+// its posts and the patrols of its towns (docs\ARP_GUARDS.txt). Every other adventure map pauses it as before.
+bool:H9_AdventureGuards()
+{
+	new MapName[64],Dir[128],Path[200]
+	get_mapname(MapName,sizeof MapName - 1)
+	get_configsdir(Dir,sizeof Dir - 1)
+	formatex(Path,sizeof Path - 1,"%s/arp/maps/%s/guards.ini",Dir,MapName)
+	
+	return file_exists(Path) != 0
+}
 
 H9_AdventureStart()
 {
-	new Own[64],File[64],Temp[2],Kept,Paused
+	new Own[64],File[64],Temp[2],Kept,Paused,bool:Guards = H9_AdventureGuards()
 	get_plugin(-1,Own,sizeof Own - 1,Temp,1,Temp,1,Temp,1,Temp,1)
 	
 	for(new Plugin = get_pluginsnum() - 1,bool:Keep;Plugin >= 0;Plugin--)
@@ -1429,6 +1452,8 @@ H9_AdventureStart()
 		for(new Count;Count < sizeof g_H9AdventurePlugins;Count++)
 			if(equali(File,g_H9AdventurePlugins[Count]))
 				Keep = true
+		if(Guards && equali(File,"ARP_H9Guards.amxx"))
+			Keep = true
 		
 		if(Keep)
 			Kept++
@@ -1439,7 +1464,7 @@ H9_AdventureStart()
 		}
 	}
 	
-	log_amx("[ARP] an adventure map: the characters' wallets, items and ships are here (%d ARP plugins and the core; %d of the roleplay's are paused).",Kept,Paused)
+	log_amx("[ARP] an adventure map: the characters' wallets, items and ships are here (%d ARP plugins and the core; %d of the roleplay's are paused)%s.",Kept,Paused,Guards ? "; its guards.ini keeps ARP_H9Guards" : "")
 }
 
 // H9: off a roleplay map, every loaded ARP plugin (ARP_*.amxx) is paused, this core last.
@@ -1806,6 +1831,54 @@ H9_JobWas(const Values[],Statement[],Len)
 	return 0
 }
 
+// H9: a job the file has renamed since (the owner, 2026-12-15: the Insurrection's officers). The database's row takes the new name before the file's own row is added, so the
+// job keeps its place, and every character who had the old name has the new one. A database that never had the old name changes nothing.
+new const g_JobRenamed[][][] = {{"Raid Captain","Colonel"},{"Insurgent Captain","Marshal"},{"Warlord","Tribune"},{"Free Marshal","Strategist"},{"Rebel General","Hetman"}}	// its name, its old name
+
+H9_JobRenamed(const Values[],Statement[],Len,bool:Users)
+{
+	new Name[33],At = contain(Values,"'")
+	if(At == -1)
+		return 0
+
+	copyc(Name,32,Values[At + 1],39)
+
+	for(new Count;Count < sizeof g_JobRenamed;Count++)
+		if(equal(Name,g_JobRenamed[Count][0]))
+		{
+			if(Users)
+				format(Statement,Len,"UPDATE %s SET jobname='%s' WHERE jobname='%s'",g_UserTable,Name,g_JobRenamed[Count][1])
+			else
+				format(Statement,Len,"UPDATE OR IGNORE %s SET name='%s' WHERE name='%s'",g_JobsTable,Name,g_JobRenamed[Count][1])
+
+			return 1
+		}
+
+	return 0
+}
+
+// H9: a job whose letters the file has changed since: a row that still holds the old ones gets the new ones, one that an administrator gave other letters stays.
+new const g_JobLetters[][][] = {{"Lord Commander","abf","abfg"}}	// the job, the letters it had, its letters
+
+H9_JobLettersWas(const Values[],Statement[],Len)
+{
+	new Name[33],At = contain(Values,"'")
+	if(At == -1)
+		return 0
+
+	copyc(Name,32,Values[At + 1],39)
+
+	for(new Count;Count < sizeof g_JobLetters;Count++)
+		if(equal(Name,g_JobLetters[Count][0]))
+		{
+			format(Statement,Len,"UPDATE %s SET access='%s' WHERE name='%s' AND access='%s'",g_JobsTable,g_JobLetters[Count][2],Name,g_JobLetters[Count][1])
+
+			return 1
+		}
+
+	return 0
+}
+
 // Runs the map's SQL file. The whole file is read against the rule first and a file with one line the rule does not allow is
 // not run at all; then every statement goes to the database in the file's order. With nobody in the game each runs in line and
 // its answer is in before the next goes; with players the module's one worker keeps the order, so the reads in SqlInit see the
@@ -1889,6 +1962,21 @@ LoadMapSql()
 			g_MapSqlAsk++
 			UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
 		}
+
+		if(Table == H9_MAPSQL_JOBS && H9_JobLettersWas(Line[After],Statement,sizeof Statement - 1))
+		{
+			Data[0] = Number
+			g_MapSqlAsk++
+			UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
+		}
+
+		for(new Users;Users < 2;Users++)
+			if(Table == H9_MAPSQL_JOBS && H9_JobRenamed(Line[After],Statement,sizeof Statement - 1,Users != 0))
+			{
+				Data[0] = Number
+				g_MapSqlAsk++
+				UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
+			}
 
 		H9_MapSqlBuild(Line,Table,After,Statement,sizeof Statement - 1)
 
@@ -2958,7 +3046,7 @@ H9_MakePack(id,ItemId,Num)
 	if(get_pcvar_num(p_Performance) <= 10 || Num < 1 || !UTIL_ARP_ValidItemId(ItemId))
 		return 0
 
-	new Name[33],Shown[33],Model[64]
+	new Name[33],Shown[33],Model[64],Skin
 	H9_ItemKey(ItemId,Name,32)
 
 	// what the item looks like goes by its name, or by the picture's name for gear
@@ -2967,7 +3055,7 @@ H9_MakePack(id,ItemId,Num)
 	else
 		copy(Shown,32,Name)
 
-	H9_ItemModel(Shown,Model,63)
+	H9_ItemModel(Shown,Model,63,Skin)
 
 	new Ent = create_entity("info_target"),Float:Origin[3]
 	if(!Ent)
@@ -2978,6 +3066,7 @@ H9_MakePack(id,ItemId,Num)
 	entity_get_vector(id,EV_VEC_origin,Origin)
 	entity_set_string(Ent,EV_SZ_classname,g_ItemClassname)
 	entity_set_model(Ent,Model)
+	entity_set_int(Ent,EV_INT_skin,Skin)
 	entity_set_origin(Ent,Origin)
 	entity_set_string(Ent,EV_SZ_noise,Name)
 	//entity_set_int(Ent,EV_INT_iuser1,ItemId)
@@ -3595,7 +3684,7 @@ H9_AccessWho(Access,Out[],Len)
 	}
 
 	if(!Out[0] && (Access & H9_ACCESS_G))
-		copy(Out,Len,"the Lord Minister")
+		copy(Out,Len,"the Lord Commander / the Lord Minister")
 
 	if(!Out[0] && Access)
 		copy(Out,Len,"authorised personnel")
@@ -4015,8 +4104,9 @@ H9_ItemModelsPrecache()
 	}
 
 	g_ItemModels = TrieCreate()
+	g_ItemSkins = TrieCreate()
 
-	new Line[160],Name[33],Model[64]
+	new Line[160],Name[33],Model[64],Skin[8]
 	while(!feof(File))
 	{
 		Line[0] = 0
@@ -4028,7 +4118,8 @@ H9_ItemModelsPrecache()
 
 		Name[0] = 0
 		Model[0] = 0
-		parse(Line,Name,32,Model,63)
+		Skin[0] = 0
+		parse(Line,Name,32,Model,63,Skin,7)
 		strtolower(Name)
 
 		if(!Name[0] || !Model[0])
@@ -4039,15 +4130,19 @@ H9_ItemModelsPrecache()
 		{
 			precache_model(Model)
 			TrieSetString(g_ItemModels,Name,Model)
+			if(str_to_num(Skin) > 0)
+				TrieSetCell(g_ItemSkins,Name,str_to_num(Skin))
 		}
 	}
 	fclose(File)
 }
 
-// H9: the model of an item's pack: the one itemmodels.ini has for its name, else the one of the longest start of the name that has a line with a star ("Ship Deed *"), else the backpack
-H9_ItemModel(const ItemName[],Model[],Len)
+// H9: the model of an item's pack: the one itemmodels.ini has for its name, else the one of the longest start of the name that has a line with a star ("Ship Deed *"), else the backpack.
+// Skin: the skin its line gives the model, 0 without one
+H9_ItemModel(const ItemName[],Model[],Len,&Skin = 0)
 {
 	copy(Model,Len,g_ItemModel)
+	Skin = 0
 
 	if(!g_ItemModels || !get_pcvar_num(p_H9ItemModels))
 		return
@@ -4057,7 +4152,10 @@ H9_ItemModel(const ItemName[],Model[],Len)
 	strtolower(Key)
 
 	if(TrieGetString(g_ItemModels,Key,Model,Len))
+	{
+		TrieGetCell(g_ItemSkins,Key,Skin)
 		return
+	}
 
 	for(new Cut = strlen(Key) - 1;Cut > 0;Cut--)
 		if(Key[Cut] == ' ')
@@ -4782,6 +4880,8 @@ public plugin_natives()
 	register_native("ARP_H9SetJobSalary","_ARP_H9SetJobSalary")
 	register_native("ARP_H9_PayMinutes","_ARP_H9_PayMinutes")
 	register_native("ARP_H9_PaydayNow","_ARP_H9_PaydayNow")
+	register_native("ARP_H9_AddEarned","_ARP_H9_AddEarned")
+	register_native("ARP_H9_Earned","_ARP_H9_Earned")
 	
 	register_native("ARP_RegisterItem","_ARP_RegisterItem")
 	register_native("ARP_ValidItemId","_ARP_ValidItemId")
@@ -5884,6 +5984,30 @@ public _ARP_H9_PayMinutes(Plugin,Params)
 
 public _ARP_H9_PaydayNow(Plugin,Params)
 	return g_H9PaydayNow ? 1 : 0
+
+// H9: pay earned by work (ARP_H9PiecePay): added to what is paid at the next payday, or straight to the bank with arp_h9_payday 0. On an adventure map too
+// (ARP_H9PiecePay pays only the mining there); none for a character that is not loaded. Answers what was added.
+public _ARP_H9_AddEarned(Plugin,Params)
+{
+	new id = get_param(1),Amount = get_param(2)
+	if(id < 1 || id > MAX_PLAYERS || Amount <= 0 || g_GotInfo[id] < STD_USER_QUERIES)
+		return 0
+
+	if(!H9_PayMinutes())
+		g_BankMoney[id] = g_BankMoney[id] > 0x7FFFFFFF - Amount ? 0x7FFFFFFF : g_BankMoney[id] + Amount
+	else
+		g_H9Earned[id] = g_H9Earned[id] > 0x7FFFFFFF - Amount ? 0x7FFFFFFF : g_H9Earned[id] + Amount
+
+	return Amount
+}
+
+// H9: what a character has earned since the last payday and is paid at the next (0 with arp_h9_payday 0)
+public _ARP_H9_Earned(Plugin,Params)
+{
+	new id = get_param(1)
+
+	return id >= 1 && id <= MAX_PLAYERS ? g_H9Earned[id] : 0
+}
 
 public _ARP_Version(Plugin,Params)
 {
@@ -8705,8 +8829,8 @@ public ShowHud()
 	if(g_Time <= 0)
 		g_Time = StartTime
 	
-	// H9: with arp_h9_payday each minute of work is counted, and paid at the payday
-	new Minutes = g_H9Adventure ? 0 : H9_PayMinutes(),Pay = Minutes ? H9_PayClock(Minutes) : (g_Time == StartTime ? 2 : 0)
+	// H9: with arp_h9_payday each minute of work is counted, and paid at the payday. Its clock runs on an adventure map too, for the pay by work alone
+	new Minutes = H9_PayMinutes(),Pay = Minutes ? H9_PayClock(Minutes) : (g_Time == StartTime ? 2 : 0),Earned
 	g_H9PaydayNow = Pay == 2
 	
 	new Players[MAX_PLAYERS],Playersnum,Player/*,Pos*/,Retn,Fwd
@@ -8752,6 +8876,9 @@ public ShowHud()
 			
 			DestroyForward(Fwd)
 		}
+		// H9: on an adventure map no salary, only what was earned by work (the mining), and no ARP_Salary to say so
+		else if(Pay == 2 && g_H9Adventure && (Earned = H9_PayOut(Player)) > 0)
+			client_print(Player,print_chat,"[ARP] Payday: $%d for your work goes into your bank.",Earned)
 		
 		// H9: whether he is sent the HUD as a panel or as the text HUD
 		ArpHudUpdate(Player)

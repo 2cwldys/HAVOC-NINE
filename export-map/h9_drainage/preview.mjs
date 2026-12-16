@@ -17,7 +17,7 @@
 // THE SOUNDTRACK is the map's own, heard from the eye as the engine hears it: every ambient_generic of the
 // compiled map, its file looped from its cue point at its entity's volume and pitch, faded with distance by its
 // radius's attenuation (small 2, medium 1.25, large 0.8, against the engine's 1000 units) and panned by the side
-// of the eye it is on; and the distant city's shots, siren and jet fired when the map's own multi_managers fire
+// of the eye it is on; and the distant city's shots and jet fired when the map's own multi_managers fire
 // them, from a moment SOUND_FROM seconds into the map. Room reverb (env_sound) is the client's and is not in it.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -193,7 +193,7 @@ for (let n = 0; n < count; n++) {
 
 // ---- the soundtrack --------------------------------------------------------------------------------
 const RATE = 22050;
-const SOUND_FROM = 58; // seconds into the map: the city's schedule from here has shots, a mortar and the siren
+const SOUND_FROM = 58; // seconds into the map: the city's schedule from here has shots and a mortar
 const ATTENUATION = { 1: 0, 2: 2, 4: 1.25, 8: 0.8 }; // ambient_generic's radius flag -> the engine's attenuation
 const things = bsp.entities.map((pairs) => Object.fromEntries(pairs));
 const named = (name) => things.filter((e) => e.targetname === name);

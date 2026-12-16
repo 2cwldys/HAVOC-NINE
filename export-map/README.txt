@@ -161,3 +161,14 @@
 
  So the pipeline is equivalent to the one that built the map in the first place.
  Anything that breaks after this is the city, not the plumbing.
+
+
+ONE HEAVY JOB AT A TIME
+-----------------------
+ Every map build here takes heavy.mjs's lock before it compiles: a second compile started meanwhile waits
+ ("waiting for the heavy job before this one: ...") and starts when the first ends. It is the repository's one heavy-job
+ lock, the file the release and Linux builds (ship.ps1, build-linux.ps1) and rcbot_vis.mjs take too: H9_HEAVY_LOCK if set,
+ else heavy.ini's file, else D:\temp\HEAVY-JOB.lock where there is a D: drive, else HEAVY-JOB.lock in the temp folder.
+ One left by a process that is gone is taken over.
+ heavy.ini, beside heavy.mjs, is yours to edit: lock = off for no lock at all, wait = off to stop at once with the name of the job
+ that runs instead of waiting, every = the seconds between two looks. HEAVY_LOCK=off skips it for one run, whatever heavy.ini says.

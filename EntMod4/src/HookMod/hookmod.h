@@ -55,7 +55,7 @@ void H9HookServerActivate(void);           // compute active at level start
 int  H9HookActive(void);                   // gate the fire path (1 = active)
 
 // ---- per-player hook state (original: base 0x10055658, stride 0x60; one slot per ENTINDEX) ----
-#define HOOK_MAXPLAYERS 33
+#define HOOK_MAXPLAYERS 129   // H9: 128 slots, not 32 (docs/PLAYER_LIMIT_128.txt)
 struct hookstate_t
 {
 	int      hookstate;         // +0x00  0 idle / 1 deploying (tip in flight) / 2 attached

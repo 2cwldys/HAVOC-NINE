@@ -81,17 +81,17 @@ static cell AMX_NATIVE_CALL is_melee(AMX *amx, cell *params)
 // gun of that caliber; the grenade and the two knives count in their own clip, each unit taking free
 // slots (s_weapon_info+0xdc, +0xd0). Kung fu, the flag and the katana have no ammo. H9's reTS adds the
 // PPSh-41 (39, caliber 14), the laser rifle (40, caliber 15, plasma cells), the Mech rocket launcher (41, caliber 8)
-// the red laser MG42 (42, caliber 16, red energy cells), the smart pistol (43, caliber 1, 9 mm) and the smart SMG
-// (44, caliber 7, 5.7 mm); 38 is TSX's thrown knife and no game weapon, so it has no
+// the red laser MG42 (42, caliber 16, red energy cells), the smart pistol (43, caliber 1, 9 mm), the smart SMG
+// (44, caliber 7, 5.7 mm) and the mining laser (45, caliber 17, mining cells); 38 is TSX's thrown knife and no game weapon, so it has no
 // ammo either. TS 3.0's own library has weapons 0-37 only (TSWEAPON_COUNT_TS30).
 #define TSWEAPON_COUNT_TS30		38
-#define TSWEAPON_COUNT			45
+#define TSWEAPON_COUNT			46
 static const int weaponCaliber[TSWEAPON_COUNT] = {
 	0, 1, 1, 1, 3, 4, 1, 1, 1, 2,
 	2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	7, 11, 4, 3, 0, 0, 13, 12,
-	0, 14, 15, 8, 16, 1, 7
+	0, 14, 15, 8, 16, 1, 7, 17
 };
 
 // The weapon in a player's hands, with its clip and spare rounds brought up to date. The messages tell a new weapon a frame late, and a
@@ -579,7 +579,7 @@ static const int weaponUnitSlots[TSWEAPON_COUNT] = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 7, 1, 0, 0, 0, 0,
 	0, 0, 0, 0, 0, 1, 0, 0,
-	0, 0, 0, 0, 0, 0, 0
+	0, 0, 0, 0, 0, 0, 0, 0
 };
 
 // The game's own functions: the ammo table by caliber (whose iMaxCarry follows the ammocount cvar) and

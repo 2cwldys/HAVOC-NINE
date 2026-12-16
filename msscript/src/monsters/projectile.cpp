@@ -308,7 +308,9 @@ void CMSProjectile::Projectile_Move()
 	if (MSMoveType == MOVETYPE_ARROW)
 	{
 		//Arrow flying through the air
-		pev->angles = UTIL_VecToAngles(pev->velocity);
+		// msscript: one its script set spinning (setprop ent_me avelocity: the crystal chunk) keeps the engine's turn; the rest face their way
+		if (pev->avelocity == g_vecZero)
+			pev->angles = UTIL_VecToAngles(pev->velocity);
 
 		if (FBitSet(MSProperties(), ITEM_PROJECTILE))
 		{

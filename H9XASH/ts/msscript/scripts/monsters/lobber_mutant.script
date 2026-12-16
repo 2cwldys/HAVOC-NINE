@@ -1,0 +1,223 @@
+// HAVOC 9: the LOBBER MUTANT: a big hive brute that throws rock. From afar it picks up a rock and lobs it at you (it bursts where it lands,
+// hurting everyone near); up close it punches and hammers. It runs off now and then after a few throws to find a new spot.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts, monsters/troll_lobber.script by Thothie; which one:
+// scripts-classic/README.txt). Classic's numbers: "was X". Its model is Classic's troll painted again (models/monsters/lobber_mutant.mjs).
+// The rock is items/proj_lobber_rock; a kind can throw another (PROJ_SCRIPT, as monsters/lobber_mutant_crystal does).
+#scope server
+{
+	setvard NPC_GIVE_EXP 260 //was the troll's 150
+	const PROJ_SCRIPT proj_lobber_rock //was proj_troll_rock
+	const MONSTER_MODEL msscript/monsters/lobber_mutant.mdl
+	const SOUND_STRUCK1	weapons/cbar_hitbod1.wav
+	const SOUND_STRUCK2	weapons/cbar_hitbod2.wav
+	const SOUND_STRUCK3	weapons/cbar_hitbod3.wav
+	const SOUND_PAIN	monsters/troll/trollpain.wav
+	const SOUND_ATTACK	monsters/troll/trollattack.wav
+	const SOUND_DEATH	monsters/troll/trolldeath.wav
+	const SOUND_WALK1	monsters/troll/step1.wav
+	const SOUND_WALK2	monsters/troll/step2.wav
+	const SOUND_IDLE	monsters/troll/trollidle2.wav
+	setvard DROP_GOLD 		1
+	setvard DROP_GOLD_MIN		15 //was 20
+	setvard DROP_GOLD_MAX		35 //was 40
+	setvar ANIM_IDLE idle0
+	setvar ANIM_RUN	run
+	setvar ANIM_WALK	walk
+	setvard ANIM_DEATH	die_fall
+	setvard ANIM_ATTACK	throw_rock
+	const ANIM_PUNCH hit_down
+	const ANIM_DBLPUNCH double_punch
+	const ANIM_THROW throw_rock
+	const ROCK_RANGE 900 //was 800
+	const SWING_RANGE 130
+	setvard MELEE_RANGE 100
+	setvard ATTACK_RANGE ROCK_RANGE
+	setvard ATTACK_HITRANGE	170 //was 300: its fists reach no further than they look
+	setvard MOVE_RANGE	400
+	const MELE_RANGE 128
+	setvard CAN_FLINCH	1
+	setvar FLINCH_CHANCE 25 //was 33
+	setvard FLINCH_ANIM flinch2
+	setvard FLINCH_DELAY 4.0 //was 2
+	setvard CAN_HUNT	1
+	setvard HUNT_AGRO	1
+	setvard HEAR_RANGE_MAX 2500
+	setvard NPC_SIGHT_RANGE 2000 //Classic's Look stops at 1024
+	setvard HEAR_RANGE_PLAYER 2000
+	setvard H9V_SKIN_BASE 0
+
+	// the rock: it flies at ROCK_SPEED aimed over the target by how far it will drop (the rock's gravity), as the troll aimed up by the range
+	const ROCK_SPEED 900 //was 500, thrown up in an arc
+	const ROCK_DROP 0.16 //half the rock's gravity (0.4 of the world's 800) over 1000: how far it falls is this x time x time
+	const ROCK_SPREAD 1.5 //degrees off, each way
+	const DMG_ROCK '$rand(20,30)' //was 200-300: at its middle, less towards the edge of the burst (the rock's PROJ_AOE_RANGE)
+	const DMG_PUNCH '$randf(9,13)' //was 20-30
+	const DMG_HAMMER '$randf(14,18)' //was 35-45
+
+	precache SOUND_DEATH
+	precache MONSTER_MODEL
+
+	precachefile monsters/base_monster
+	precachefile monsters/base_npc_attack
+	precachefile monsters/base_npc
+	precachefile items/proj_lobber_rock
+}
+
+#include monsters/base_monster
+
+{ npc_spawn
+
+	name a|Lobber Mutant
+	hp $rand(800,950) //was 600
+	width 48 //was 100: a wide box sticks in the hive's halls
+	height 125
+	race demon //was orc: every mutant is of one kind, so they do not fight each other
+	roam 1
+	takedmg all .8 //was .7
+	takedmg fire 1.25 //was 1.2
+	takedmg lightning 1.1
+	takedmg poison 0.5
+	setmodel MONSTER_MODEL
+	setprop ent_me skin H9V_SKIN_BASE
+	setidleanim idle1
+	setmoveanim ANIM_WALK
+	hearingsensitivity 8 //was 10
+
+	setvard COMBAT_REPOS 0
+
+	callevent 10.0 random_idle
+}
+
+{ npc_targetsighted
+
+	if $cansee(HUNT_LASTTARGET)
+	setvard ANIM_ATTACK ANIM_DBLPUNCH
+	setvard ATTACK_RANGE SWING_RANGE
+	if ( $get(HUNT_LASTTARGET,range) <= ROCK_RANGE )
+	{
+		if $get(HUNT_LASTTARGET,range) > SWING_RANGE
+		setvard AS_ATTACKING game.time
+		add AS_ATTACKING 10
+		playanim once ANIM_THROW
+		setvard MOVE_RANGE ROCK_RANGE
+		setvard ATTACK_MOVERANGE ROCK_RANGE
+	}
+	if ( $get(HUNT_LASTTARGET,range) <= SWING_RANGE )
+	{
+		setvard ANIM_ATTACK ANIM_DBLPUNCH
+		setvard MOVE_RANGE MELEE_RANGE
+		setvard ATTACK_MOVERANGE MELEE_RANGE
+	}
+}
+
+{ rock_pickup //called by model throw_rock @ frame 10
+
+	setmodelbody 1 1	//show rock
+}
+
+{ rock_throw //called by model throw_rock @ frame 33
+
+	setmodelbody 1 0		//hide rock
+	if $get(HUNT_LASTTARGET,isalive)
+
+	// aimed over the target by how far the rock drops on its way there (was: up by the range / 25 degrees)
+	local L_AIM $get(HUNT_LASTTARGET,origin)
+	local L_T $get(HUNT_LASTTARGET,range)
+	divide L_T ROCK_SPEED
+	local L_DROP L_T
+	multiply L_DROP L_T
+	multiply L_DROP ROCK_DROP
+	multiply L_DROP 1000
+	local L_Z $vec.z(L_AIM)
+	add L_Z L_DROP
+	add L_Z 24
+	local L_AIM $vec($vec.x(L_AIM),$vec.y(L_AIM),L_Z)
+	tossprojectile L_AIM ROCK_SPEED DMG_ROCK ROCK_SPREAD PROJ_SCRIPT $vec(0,30,90) //from its raised hands; the arguments as this engine reads them
+	add COMBAT_REPOS 1
+
+	if COMBAT_REPOS > 4
+	setvard COMBAT_REPOS 0
+	callevent chicken_run 5.0 "combat_repos"
+}
+
+{ attack_1 //called by model double_punch @ frame 3 and 16
+
+	setmodelbody 1 0	//hide rock
+
+	setvar PUSH_VEL $relvel(10,200,10)
+	dodamage ENTITY_ENEMY ATTACK_HITRANGE DMG_PUNCH 75%
+
+	if ( $rand(1,4) == 1 ) setvard ANIM_ATTACK ANIM_PUNCH
+
+	if ( $get(ent_laststruck,range) > MELE_RANGE ) setvard ANIM_ATTACK ANIM_THROW
+
+	playsound 2 10 SOUND_ATTACK
+}
+
+{ attack_2 //called by model hit_down @ frame 10
+
+	setmodelbody 1 0	//hide rock
+
+	dodamage ENTITY_ENEMY ATTACK_HITRANGE DMG_HAMMER 75%
+	setvard ANIM_ATTACK double_punch
+	playsound 2 10 SOUND_ATTACK
+	if ( $rand(1,4) == 1 ) setvard ANIM_ATTACK ANIM_DBLPUNCH
+	if ( $get(ent_laststruck,range) > MELE_RANGE ) setvard ANIM_ATTACK ANIM_THROW
+}
+
+{ npc_struck
+
+	volume 5
+	playsound 2 5 SOUND_PAIN
+	if ( $get(ent_laststruck,range) < MELE_RANGE ) setvard ANIM_ATTACK ANIM_DBLPUNCH
+}
+
+{ stomp_1	//called by model run @ frame 9
+
+	playsound 2 8 SOUND_WALK1
+}
+
+{ stomp_2	//called by model run @ frame 29
+
+	playsound 2 8 SOUND_WALK2
+}
+
+{ game_hearsound
+
+	volume 10
+	playsound 2 10 SOUND_IDLE
+}
+
+//idle anims
+{ random_idle
+	callevent 10.0 random_idle
+	if !IS_HUNTING
+	if !$cansee(enemy)
+	if !IS_FLEEING
+	local ANIM_SELECT $rand(0,3)
+	if ( ANIM_SELECT == 0 ) setvar ANIM_IDLE idle0
+	if ( ANIM_SELECT == 1 ) setvar ANIM_IDLE idle1
+	if ( ANIM_SELECT == 2 ) setvar ANIM_IDLE idle2
+	if ( ANIM_SELECT == 3 ) setvar ANIM_IDLE idle3
+	if ( ADVANCED_SEARCHING ) setvar ANIM_IDLE idle0
+	playanim once ANIM_IDLE
+}
+
+{ warcry	//called by model idle2 @ frame 18
+
+	playsound 2 10 SOUND_IDLE
+}
+
+{ my_target_died
+	setvard DID_WARCRY 0
+	if !$cansee(player)
+	playanim critical idle2
+}
+
+{ game_damaged_other
+
+	if PARAM1 is HUNT_LASTTARGET
+	if PARAM2 > 1
+
+	setvard COMBAT_REPOS 0
+}

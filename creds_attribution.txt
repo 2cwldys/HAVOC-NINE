@@ -18,6 +18,7 @@
    8. Tools and plugins
    9. Adventure mode and Master Sword
   10. Mutants, robots and bosses
+  11. Main menu
 
 
 --------------------------------------------------------------------------------
@@ -259,6 +260,14 @@
                 (GPLv3)
       Changes   renamed and rebalanced for Havoc 9
 
+  The Lobber Mutant and the Crystal Lobber Mutant
+      Master Sword Classic's Troll Lobber script by Thothie
+      (msrevive/mscscripts); the troll model and sounds from msrevive/assets
+
+      Source    msrevive/mscscripts; msrevive/assets (GPLv3)
+      Changes   renamed, the model painted again, and a crystal kind that
+                throws a mined crystal, for Havoc 9
+
   The hive's further mutants, the huge mutant and the tube queen mutant boss
       Models by the Master Sword team and the Master Sword Classic team,
       released by the MSRevive team
@@ -285,6 +294,22 @@
 
       Note      signed made_by_winkler, www.specialistsmod.net.ru; provided by
                 the owner, see msscript\models\monsters\winkler.txt
+
+
+--------------------------------------------------------------------------------
+ 11. MAIN MENU
+--------------------------------------------------------------------------------
+
+  cdak main-menu background video
+      Quite & orange: Ized (code), unc (code, shader), dune aka brothomstates
+      (music, synth code)
+
+      Files     ts\media\h9_cdak_bg.avi
+      Source    "cdak", 4k intro, 1st at Chaos Constructions 2010
+                pouet.net/prod.php?which=55758
+      Licence   none stated; used with credit, and removed if the authors ask
+      Changes   a 30-second section, recoloured to the menu's purple and orange,
+                looped, its music removed
 
 
 ================================================================================

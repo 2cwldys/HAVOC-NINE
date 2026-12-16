@@ -25,11 +25,42 @@
 
 
 cvar_t* g_CV_BitmapFonts;
+cvar_t* g_CV_FontScale; // H9: cl_h9_fontscale
 
 
 void Scheme_Init()
 {
 	g_CV_BitmapFonts = gEngfuncs.pfnRegisterVariable("bitmapfonts", "1", 0);
+	// H9: how big the schemes' text is drawn; 0 (the default) picks it from the screen (H9FontScale). A change is
+	// taken while the game runs (CSchemeManager::H9FontPoll).
+	g_CV_FontScale = gEngfuncs.pfnRegisterVariable("cl_h9_fontscale", "0", FCVAR_ARCHIVE);
+}
+
+// H9: the factor on every scheme's FontSize. The text scheme files stop at 1600 wide (made for 1600 x 1200), so a 1440p or 4K screen
+// drew the text of 1080p while the H9 panels, which grow with the screen's height, were twice as big: the text looked tiny in them.
+// cl_h9_fontscale 0 (auto): on a screen taller than 1080, its height over 1080, but never more than its width over 1600 (the old TS
+// menus' boxes grow with the width), so 4K draws the text twice as big, 1440p a third bigger, and 1080p and less as before.
+// Any other value, held within 0.5 to 3, is used as it is, on any screen.
+static float H9FontScale(int xRes, int yRes)
+{
+	const float set = g_CV_FontScale ? g_CV_FontScale->value : 0.0f;
+	if (set > 0.0f)
+		return set < 0.5f ? 0.5f : (set > 3.0f ? 3.0f : set);
+	if (yRes <= 1080)
+		return 1.0f;
+	float f = (float)yRes / 1080.0f;
+	if (xRes > 1600 && f > (float)xRes / 1600.0f)
+		f = (float)xRes / 1600.0f;
+	return f < 1.0f ? 1.0f : f;
+}
+float H9Scheme_TextScale(int xRes, int yRes)
+{
+	return H9FontScale(xRes, yRes);
+}
+static int H9FontSize(int size, float scale)
+{
+	const int n = (int)((float)size * scale + 0.5f);
+	return n < 1 ? 1 : n;
 }
 
 
@@ -55,6 +86,7 @@ public:
 
 	int fontSize;
 	int fontWeight;
+	int baseSize; // H9: the file's FontSize (17 for none), before H9FontScale; 0 for the built-in default scheme, which is never remade
 
 	vgui::Font* font;
 	bool ownFontPointer; // true if the font is ours to delete
@@ -79,6 +111,7 @@ CSchemeManager::CScheme::CScheme()
 	fontName[0] = 0;
 	fontSize = 0;
 	fontWeight = 0;
+	baseSize = 0;
 	font = NULL;
 	ownFontPointer = false;
 }
@@ -177,6 +210,8 @@ CSchemeManager::CSchemeManager(int xRes, int yRes)
 	// H9: h9_customvgui 0 as the game started: TS 3.0's own colours and Arial (h9_customvgui.h). Ahead of the goto below, which may not
 	// jump past an initialised variable.
 	const bool stock = h9customvgui::StockAtStart();
+	// H9: the text's size for this screen (H9FontScale), also ahead of the goto
+	const float fontScale = H9FontScale(xRes, yRes);
 
 	// basic setup
 	m_pSchemeList = NULL;
@@ -186,6 +221,8 @@ CSchemeManager::CSchemeManager(int xRes, int yRes)
 	char token[1024];
 	char* pFile = (char*)LoadFileByResolution("", xRes, "_textscheme.txt");
 	m_xRes = xRes;
+	m_yRes = yRes;
+	m_flFontSet = g_CV_FontScale ? g_CV_FontScale->value : 0.0f;
 
 	char* pFileStart = pFile;
 
@@ -283,7 +320,8 @@ CSchemeManager::CSchemeManager(int xRes, int yRes)
 				// font size
 				if (0 == pScheme->fontSize)
 				{
-					pScheme->fontSize = 17;
+					pScheme->baseSize = 17;
+					pScheme->fontSize = H9FontSize(17, fontScale);
 				}
 				if ('\0' == pScheme->fontName[0])
 				{
@@ -314,7 +352,8 @@ CSchemeManager::CSchemeManager(int xRes, int yRes)
 		}
 		else if (!stricmp(paramName, "FontSize"))
 		{
-			pScheme->fontSize = atoi(paramValue);
+			pScheme->baseSize = atoi(paramValue);
+			pScheme->fontSize = H9FontSize(pScheme->baseSize, fontScale); // H9: grown for a tall screen (H9FontScale)
 		}
 		else if (!stricmp(paramName, "FontWeight"))
 		{
@@ -453,6 +492,68 @@ buildDefaultFont:
 		m_pSchemeList[i].mousedownFgColor[3] = 255 - m_pSchemeList[i].mousedownFgColor[3];
 		m_pSchemeList[i].mousedownBgColor[3] = 255 - m_pSchemeList[i].mousedownBgColor[3];
 	}
+}
+
+// H9: the text at a new size while the game runs, as cl_h9_fontscale changes (its HUD options in ARP's /menu, h9_text_scale, or the
+// console). Each scheme read from the file gets a font at its new size; a font of that face, size and weight made before is used
+// again. The old fonts are kept, never deleted: a label of the old TS menus holds its font until the game starts again, and a font it
+// holds must stay alive. The H9 panels pick their fonts each time they are laid out, so they take the new ones (H9Scheme_FontGen).
+int g_iH9FontGen = 0;
+
+int H9Scheme_FontGen()
+{
+	return g_iH9FontGen;
+}
+
+static vgui::Font* H9KeptFont(const char* face, int size, int weight)
+{
+	struct Kept
+	{
+		char face[48];
+		int size, weight;
+		vgui::Font* font;
+	};
+	static Kept s_kept[256];
+	static int s_num = 0;
+	for (int i = 0; i < s_num; i++)
+		if (s_kept[i].size == size && s_kept[i].weight == weight && !stricmp(s_kept[i].face, face))
+			return s_kept[i].font;
+	vgui::Font* font = new vgui::Font(face, NULL, -1, size, 0, 0, weight, false, false, false, false);
+	if (s_num < (int)(sizeof(s_kept) / sizeof(s_kept[0])))
+	{
+		Kept& k = s_kept[s_num++];
+		strncpy(k.face, face, sizeof(k.face) - 1);
+		k.face[sizeof(k.face) - 1] = 0;
+		k.size = size;
+		k.weight = weight;
+		k.font = font;
+	}
+	return font;
+}
+
+void CSchemeManager::H9FontPoll()
+{
+	const float set = g_CV_FontScale ? g_CV_FontScale->value : 0.0f;
+	if (set == m_flFontSet)
+		return;
+	m_flFontSet = set;
+	const float scale = H9FontScale(m_xRes, m_yRes);
+	bool changed = false;
+	for (int i = 0; i < m_iNumSchemes; i++)
+	{
+		CScheme& sc = m_pSchemeList[i];
+		if (sc.baseSize <= 0)
+			continue;
+		const int size = H9FontSize(sc.baseSize, scale);
+		if (size == sc.fontSize)
+			continue;
+		sc.fontSize = size;
+		sc.font = H9KeptFont(sc.fontName, size, sc.fontWeight);
+		sc.ownFontPointer = false; // the old font is kept (see above); the new one belongs to H9KeptFont
+		changed = true;
+	}
+	if (changed)
+		g_iH9FontGen++;
 }
 
 //-----------------------------------------------------------------------------

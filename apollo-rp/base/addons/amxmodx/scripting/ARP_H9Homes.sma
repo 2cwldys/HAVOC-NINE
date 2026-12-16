@@ -12,6 +12,13 @@
 // WHERE: configs/arp/maps/<map>/storage.ini has a place in each property of the map. export-map\homespots.mjs finds them; nobody sets them by hand. A property has its
 // container for as long as somebody owns it.
 //
+// NOBODY'S PROPERTY (arp_h9_homes_unowned 1): when the property has no owner (the tax took it back, its owner was killed for good, it was sold) and something is still in
+// its container, the container stays and is open to everybody, until it is empty. Then it goes, until the property has an owner again. Whoever buys it finds what is left.
+//
+// BREAKING IN (arp_h9_homes_raid 1, the owner 2026-12-15): whoever gets into the building (an open door, a lockpick) can open the container and take from it, as a key
+// holder can. With arp_h9_homes_raid_online 1 only while its owner is on the server; else it is locked to all but key holders. With arp_h9_homes_raid_alarm 1 an alarm
+// sounds from the container when somebody without a key opens it (ARP's robbery alarm, once in 30 seconds a container), for whoever is near; nobody is sent a message.
+//
 // WHO: the property's owner and everybody with a key to it (ARP_H9_PropertyKey). The use key opens it, beside the player's own inventory.
 //
 // WHAT IS IN IT stays in it until somebody takes it out: over restarts, and when the property is sold or taken back. The next owner finds it there. The contents are in
@@ -29,10 +36,20 @@
 #define HOME_NAME 66
 #define HOME_PARK 1000
 #define HOME_MODEL "models/h9/homebox.mdl"
+#define HOME_ALARM "arp/alarm.wav"     // ARP_RobMod's
 #define HOME_LID 0.6         // seconds its lid takes
 #define HOME_HALF_WIDE 26.0
 #define HOME_HALF_DEEP 14.0
 #define HOME_HIGH 30.0
+// The container seen by whoever has a key (the owner, 2026-12-15): the adventure gate's violet field over it, animated, a purple glow on the box and
+// its light (arp_h9_homes_glow). Nobody else is sent any of it, so a stash does not show itself to thieves
+#define GLOW_SPR "sprites/h9_beam.spr"     // ARP_H9Beam's light, the gate's field (ARP_H9Gate)
+#define GLOW_FRAMES 12
+#define GLOW_UP 34.0                       // the field's middle over the container's underside
+#define GLOW_SCALE 0.35
+#define GLOW_NEAR 1400.0                   // its light is sent to a key holder this near
+#define GLOW_MAGIC 0x48394847              // pev iuser2 of a field
+#define GLOW_ENTS 4096
 
 enum { LID_SHUT = 0, LID_OPENS, LID_OPEN, LID_SHUTS }
 
@@ -48,6 +65,12 @@ native ARP_PropertyNum()
 
 new p_On
 new p_Slots
+new p_Unowned
+new p_Raid
+new p_RaidOnline
+new p_RaidAlarm
+new Float:g_AlarmAt[HOME_MAX]
+new bool:g_AlarmOk                       // HOME_ALARM precached
 new p_Central
 
 new g_Num
@@ -67,6 +90,12 @@ new bool:g_Up
 new g_Map[64]
 new g_MapQ[132]
 new g_Menu[MAX_PLAYERS + 1]              // the home his menu is about, -1 for none
+new p_Glow
+new bool:g_GlowSpr                       // GLOW_SPR precached
+new g_Fx[HOME_MAX]                       // the field over a container
+new g_HomeOf[GLOW_ENTS]                  // entity number -> its home + 1, for containers and fields
+new bool:g_Sees[MAX_PLAYERS + 1][HOME_MAX] // he has a key to that home: he sees its glow
+new g_GlowFrame
 
 public plugin_natives()
 {
@@ -91,9 +120,19 @@ public plugin_precache()
 	if(!g_Num)
 		return
 
+	if(file_exists("sound/arp/alarm.wav",true))
+	{
+		precache_sound(HOME_ALARM)
+		g_AlarmOk = true
+	}
 	g_Model = file_exists(HOME_MODEL,true) ? true : false
 	if(g_Model)
 		precache_model(HOME_MODEL)
+	if(file_exists(GLOW_SPR,true))
+	{
+		precache_model(GLOW_SPR)
+		g_GlowSpr = true
+	}
 	else
 		log_amx("[ARP] homes: %s is not there: no containers",HOME_MODEL)
 }
@@ -103,6 +142,16 @@ public plugin_init()
 	register_plugin("ARP - H9 Home Storage","1.0","HAVOC 9")
 	p_On = register_cvar("arp_h9_homes","0")
 	p_Slots = register_cvar("arp_h9_homes_slots","48")
+	// 1: a container glows violet, with the gate's field over it, for those who have a key to its property. 0: it looks as any box
+	p_Glow = register_cvar("arp_h9_homes_glow","1")
+	// 1: the container of a property nobody owns stays, open to everybody, while something is in it. 0: it goes with the owner, its contents kept for the next
+	p_Unowned = register_cvar("arp_h9_homes_unowned","1")
+	// 1: anybody who gets into the building opens its container (a break-in). 0: only key holders
+	p_Raid = register_cvar("arp_h9_homes_raid","0")
+	// 1: a break-in only while the property's owner is on the server. 0: at any time
+	p_RaidOnline = register_cvar("arp_h9_homes_raid_online","1")
+	// 1: an alarm sounds from the container when somebody without a key opens it. 0 (the default): no alarm
+	p_RaidAlarm = register_cvar("arp_h9_homes_raid_alarm","0")
 	register_srvcmd("arp_h9_homes_list","CmdList")
 	arrayset(g_Menu,-1,sizeof(g_Menu))
 	st_order()
@@ -114,6 +163,10 @@ public plugin_init()
 	{
 		set_task(2.0,"Begin",0,"",0,"b")
 		set_task(0.5,"Tick",1,"",0,"b")
+		set_task(0.1,"GlowFrame",2,"",0,"b")
+		set_task(0.5,"GlowWho",3,"",0,"b")
+		register_forward(FM_AddToFullPack,"GlowPack",0)
+		register_forward(FM_AddToFullPack,"GlowPackPost",1)
 	}
 }
 
@@ -315,24 +368,101 @@ retry()
 
 // ---------------------------------------------------------------------------------------------------------------------- the containers
 
-// A property that got an owner gets its container, one that lost its owner loses it
+// A property that got an owner gets its container; one that lost its owner keeps it, open to all, while something is in it (arp_h9_homes_unowned), else loses it
 public Owners()
 {
-	new auth[36]
+	new auth[36],bool:on = get_pcvar_num(p_On) != 0,bool:unowned = get_pcvar_num(p_Unowned) != 0
 	for(new h;h < g_Num;h++)
 	{
 		auth[0] = 0
-		if(g_Prop[h] && get_pcvar_num(p_On))
+		if(g_Prop[h] && on)
 			ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
 
-		if(auth[0] && !g_Ent[h])
+		new bool:want = auth[0] != 0 || (on && unowned && g_Prop[h] && has_stuff(h))
+		if(want && !g_Ent[h])
 			box_make(h)
-		else if(!auth[0] && g_Ent[h])
+		else if(!want && g_Ent[h])
 		{
+			glow_free(h)
 			ARP_BoxFree(g_Ent[h])
 			g_Ent[h] = 0
 		}
 	}
+}
+
+// something is in its container that a window shows
+bool:has_stuff(h)
+{
+	new row[ROW]
+	for(new r,n = ArraySize(g_Rows);r < n;r++)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] == h && row[R_CELL] < HOME_PARK && row[R_NUM] > 0)
+			return true
+	}
+	return false
+}
+
+enum
+{
+	ACC_LOCKED = 0,      // no key
+	ACC_AWAY,            // no key, and a break-in waits for the owner to be on the server
+	ACC_KEY,             // the owner or a key holder
+	ACC_NOBODY,          // nobody owns the property (arp_h9_homes_unowned 1)
+	ACC_RAID             // a break-in (arp_h9_homes_raid 1)
+}
+
+// What he may do with it. The owner is asked now, not at the last Owners()
+access_of(h,id)
+{
+	if(!g_StKnown[id] || !g_Prop[h])
+		return ACC_LOCKED
+	new auth[36]
+	ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
+	if(!auth[0])
+		return get_pcvar_num(p_Unowned) ? ACC_NOBODY : ACC_LOCKED
+	if(ARP_H9_PropertyKey(g_Prop[h],id))
+		return ACC_KEY
+	if(!get_pcvar_num(p_Raid))
+		return ACC_LOCKED
+	if(get_pcvar_num(p_RaidOnline) && !online(auth))
+		return ACC_AWAY
+	return ACC_RAID
+}
+
+// the player whose character key this is is on the server
+bool:online(const auth[])
+{
+	new key[36]
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && !is_user_bot(id))
+		{
+			ARP_GetUserKey(id,key,35)
+			if(equal(key,auth))
+				return true
+		}
+	return false
+}
+
+// a break-in: the alarm sounds from the container, for whoever is near, once in 30 seconds a container
+alarm(h)
+{
+	if(!g_AlarmOk || !get_pcvar_num(p_RaidAlarm) || get_gametime() < g_AlarmAt[h] || !g_Ent[h] || !pev_valid(g_Ent[h]))
+		return
+	g_AlarmAt[h] = get_gametime() + 30.0
+	emit_sound(g_Ent[h],CHAN_AUTO,HOME_ALARM,VOL_NORM,ATTN_NORM,0,PITCH_NORM)
+}
+
+// he cannot open it: tells him why
+bool:refused(id,acc)
+{
+	if(acc == ACC_AWAY)
+		client_print(id,print_chat,"[ARP] It is locked: its owner is away.")
+	else if(acc == ACC_LOCKED)
+		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	else
+		return false
+	return true
 }
 
 box_make(h)
@@ -356,6 +486,7 @@ box_make(h)
 	g_Ent[h] = ent
 	g_Solid[h] = false
 	lid(h,LID_SHUT)
+	glow_make(h)
 
 	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
 	{
@@ -363,6 +494,129 @@ box_make(h)
 		if(row[R_HOME] == h && row[R_CELL] < HOME_PARK)
 			ARP_BoxSet(ent,row[R_CELL],item_named(row[R_ITEM]),row[R_NUM])
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the glow, for key holders
+
+glow_make(h)
+{
+	if(g_Ent[h] > 0 && g_Ent[h] < GLOW_ENTS)
+		g_HomeOf[g_Ent[h]] = h + 1
+	if(!g_GlowSpr || g_Fx[h])
+		return
+
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return
+	new Float:at[3]
+	at[0] = g_At[h][0]
+	at[1] = g_At[h][1]
+	at[2] = g_At[h][2] + GLOW_UP
+	engfunc(EngFunc_SetModel,ent,GLOW_SPR)
+	engfunc(EngFunc_SetSize,ent,Float:{-8.0,-8.0,-8.0},Float:{8.0,8.0,8.0})
+	engfunc(EngFunc_SetOrigin,ent,at)
+	set_pev(ent,pev_classname,"arp_h9_homeglow")
+	set_pev(ent,pev_iuser2,GLOW_MAGIC)
+	set_pev(ent,pev_movetype,MOVETYPE_NONE)
+	set_pev(ent,pev_solid,SOLID_NOT)
+	set_pev(ent,pev_rendermode,kRenderTransAdd)
+	set_pev(ent,pev_renderamt,170.0)
+	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
+	set_pev(ent,pev_scale,GLOW_SCALE)
+	g_Fx[h] = ent
+	if(ent < GLOW_ENTS)
+		g_HomeOf[ent] = h + 1
+}
+
+glow_free(h)
+{
+	if(g_Ent[h] > 0 && g_Ent[h] < GLOW_ENTS)
+		g_HomeOf[g_Ent[h]] = 0
+	if(g_Fx[h])
+	{
+		if(g_Fx[h] < GLOW_ENTS)
+			g_HomeOf[g_Fx[h]] = 0
+		if(pev_valid(g_Fx[h]))
+			set_pev(g_Fx[h],pev_flags,pev(g_Fx[h],pev_flags) | FL_KILLME)
+		g_Fx[h] = 0
+	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		g_Sees[id][h] = false
+}
+
+// Who has a key to which container, and its light to those near it
+public GlowWho()
+{
+	// the keys are asked every 2 seconds (each is a call into the properties for every container), the light sent every half second
+	static n
+	new bool:keys = n++ % 4 == 0
+	new bool:on = g_Up && get_pcvar_num(p_On) != 0 && get_pcvar_num(p_Glow) != 0,Float:at[3],Float:d
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		new bool:here = on && is_user_connected(id) && !is_user_bot(id) && g_StKnown[id]
+		if(here)
+			pev(id,pev_origin,at)
+		for(new h;h < g_Num;h++)
+		{
+			if(!here || !g_Ent[h])
+				g_Sees[id][h] = false
+			else if(keys)
+				g_Sees[id][h] = g_Prop[h] && ARP_H9_PropertyKey(g_Prop[h],id)
+			if(!g_Sees[id][h] || !is_user_alive(id))
+				continue
+			d = get_distance_f(at,g_At[h])
+			if(d > GLOW_NEAR)
+				continue
+			// a soft violet light, as the gate's, for him alone
+			message_begin(MSG_ONE_UNRELIABLE,SVC_TEMPENTITY,_,id)
+			write_byte(TE_DLIGHT)
+			write_coord(floatround(g_At[h][0]))
+			write_coord(floatround(g_At[h][1]))
+			write_coord(floatround(g_At[h][2] + 24.0))
+			write_byte(9)                  // radius, in tens of units
+			write_byte(150)
+			write_byte(60)
+			write_byte(255)
+			write_byte(7)                  // tenths of a second: until the next
+			write_byte(2)
+			message_end()
+		}
+	}
+}
+
+// The fields' frames, as the gate runs its own (an env_sprite's animation does not run in this game)
+public GlowFrame()
+{
+	g_GlowFrame = (g_GlowFrame + 1) % GLOW_FRAMES
+	for(new h;h < g_Num;h++)
+		if(g_Fx[h] && pev_valid(g_Fx[h]))
+			set_pev(g_Fx[h],pev_frame,float(g_GlowFrame))
+}
+
+// A field goes only to those with a key to its container
+public GlowPack(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= GLOW_ENTS || !g_HomeOf[ent] || host < 1 || host > MAX_PLAYERS)
+		return FMRES_IGNORED
+	new h = g_HomeOf[ent] - 1
+	if(ent != g_Fx[h] || g_Sees[host][h])
+		return FMRES_IGNORED
+	forward_return(FMV_CELL,0)
+	return FMRES_SUPERCEDE
+}
+
+// ... and the container glows violet for them alone
+public GlowPackPost(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= GLOW_ENTS || !g_HomeOf[ent] || host < 1 || host > MAX_PLAYERS || !get_orig_retval())
+		return FMRES_IGNORED
+	new h = g_HomeOf[ent] - 1
+	if(ent != g_Ent[h] || !g_Sees[host][h])
+		return FMRES_IGNORED
+	set_es(es,ES_RenderFx,kRenderFxGlowShell)
+	set_es(es,ES_RenderColor,{150,60,255})
+	set_es(es,ES_RenderAmt,10)
+	return FMRES_IGNORED
 }
 
 home_of(ent)
@@ -467,13 +721,18 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	if(h < 0)
 		return 0
 
-	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
-	{
-		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	new acc = access_of(h,id)
+	if(refused(id,acc))
 		return 1
-	}
 	if(what == BOX_OPEN)
 	{
+		if(acc == ACC_NOBODY)
+			client_print(id,print_chat,"[ARP] Nobody owns this property: its storage is open to anyone.")
+		else if(acc == ACC_RAID)
+		{
+			client_print(id,print_chat,"[ARP] This is not yours: whatever you take is stolen.")
+			alarm(h)
+		}
 		if(g_Lid[h] != LID_OPEN)
 			lid(h,LID_OPENS)
 		return 0
@@ -502,11 +761,8 @@ public ARP_BoxMove(id,ent,from,to,num)
 	if(h < 0)
 		return 0
 
-	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
-	{
-		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+	if(refused(id,access_of(h,id)))
 		return 1
-	}
 
 	new fitem,fnum,titem,tnum
 	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)

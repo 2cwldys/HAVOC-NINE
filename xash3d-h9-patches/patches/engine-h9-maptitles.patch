@@ -2,7 +2,7 @@ diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
 index 4766a7cd..e4a54cff 100644
 --- a/engine/common/con_utils.c
 +++ b/engine/common/con_utils.c
-@@ -847,13 +847,170 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
+@@ -847,13 +847,171 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
  	return true;
  }
  
@@ -36,6 +36,7 @@ index 4766a7cd..e4a54cff 100644
 +	{ "tsrp_", "Roleplay" },
 +	{ "rp_", "Roleplay" },
 +	{ "rc_", "Rally" },
++	{ "adv_", "Adventure" },
 +};
 +
 +// a version word at the end of a map name: b<digits>, v<digit><letters or digits>, rc<digits>, final, beta, alpha, fix
@@ -174,7 +175,7 @@ index 4766a7cd..e4a54cff 100644
  
  	// setup mpfilter
  	Q_snprintf( mpfilter, sizeof( mpfilter ), "maps/%s", GI->mp_filter );
-@@ -869,9 +1026,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -869,9 +1027,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		return false;
  	}
  
@@ -188,7 +189,7 @@ index 4766a7cd..e4a54cff 100644
  
  	for( int i = 0; i < t->numfilenames; i++ )
  	{
-@@ -891,6 +1051,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -891,6 +1052,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		if( f )
  		{
  			qboolean    have_spawnpoints = false;
@@ -196,7 +197,7 @@ index 4766a7cd..e4a54cff 100644
  			dlump_t     entities;
  			byte        buf[MAX_SYSPATH] = { 0 };
  
-@@ -947,6 +1108,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -947,6 +1109,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  					{
  						// get the message contents
  						pfile = COM_ParseFile( pfile, message, sizeof( message ));
@@ -204,7 +205,7 @@ index 4766a7cd..e4a54cff 100644
  					}
  					else if( !Q_strcmp( token, "classname" ))
  					{
-@@ -969,6 +1131,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -969,6 +1132,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  
  			if( have_spawnpoints )
  			{
@@ -218,7 +219,7 @@ index 4766a7cd..e4a54cff 100644
  				// format: mapname "maptitle"\n
  				Q_snprintf( result, sizeof( result ), "%s \"%s\"\n", mapname, message );
  				Q_strncat( buffer, result, buffersize ); // add new string
-@@ -977,9 +1146,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -977,9 +1147,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  	}
  
  	if( t ) Mem_Free( t ); // free search result

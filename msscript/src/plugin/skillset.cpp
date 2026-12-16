@@ -7,6 +7,16 @@
 // once while others are left. His event log says which, and the character is saved. ARP_H9CombatLog gives it to a character
 // that left in the middle of a fight. The answer: 1 done, 0 he has no trained skill, -1 and -2 as below.
 //
+// msscript_craft <player index> <experience>: Apollo RP's crafting benches (ARP_H9Craft): so much experience for his Crafting skill, 0 for none, on
+// a roleplay or an adventure map. The answer is his level and how far he is in it, level x 1000 + percent; -1 and -2 as below.
+//
+// msscript_kill_xp <killer index> <victim index> <base> <per level> <weapon>: Apollo RP's word for a player who killed a player (ARP_H9Ranks, which
+// decides whether the kill counts): base and so much for each level of the victim's character, in the skill of the weapon (the death message's name for
+// it), shared out over its parts as a monster's is. A part rises by one level at most. The answer is the experience; -1 and -2 as below.
+//
+// msscript_stat <player index> <stat>: a natural stat of his character, by its name in stats.cpp ("Strength", "Agility", ...). Apollo RP's ARP_H9Carry
+// reads Strength for what a player can carry on an adventure map. The answer: the stat, 0 and up; -1 and -2 as below, -4 no such stat.
+//
 // Server commands: the console, rcon and the server's plugins give them, never a player. ARP_H9Central's arp_central_skill is
 // the players' way, for central admins. The answer for a plugin is in msscript_skill_got: 1 done, 0 no such skill, -1 no
 // character in play, -2 not an adventure map, -3 not a level.
@@ -22,6 +32,7 @@
 #include <meta_api.h>
 
 CBaseEntity *MSHost_Entity(int idx);
+int MSEquip_HitSkill(CBasePlayer *pPlayer, int bitsDamageType); // equip.cpp
 
 static cvar_t s_Got = {"msscript_skill_got", "0", 0};
 
@@ -41,6 +52,8 @@ static bool Starts(const char *pszName, const char *pszStart)
 	}
 }
 static void Answer(int Got) { CVAR_SET_FLOAT(s_Got.name, (float)Got); }
+
+long double GetExpNeeded(int StatValue); // MSMonsterShared.cpp
 
 static CBasePlayer *InPlay(int idx)
 {
@@ -115,6 +128,114 @@ static void Cmd_SkillLose()
 	Answer(Lost ? 1 : 0);
 }
 
+static void Cmd_Craft()
+{
+	if (CMD_ARGC() < 2)
+	{
+		SERVER_PRINT("usage: msscript_craft <player index> <experience>\n");
+		return;
+	}
+	int idx = atoi(CMD_ARGV(1)), Exp = CMD_ARGC() > 2 ? atoi(CMD_ARGV(2)) : 0;
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(idx);
+	CStat *pStat = pPlayer ? pPlayer->FindStat(SKILL_CRAFTING) : NULL;
+	if (!pStat || !pStat->m_SubStats.size())
+	{
+		Answer(-1);
+		return;
+	}
+	// the save that keeps it is the character's own: ARP_Inventory writes him after each thing made
+	// LearnSkill goes up one level at a time and what is over is lost: it is given what each level takes
+	for (int Left = min(Exp, 100000), Turns = 0; Left > 0 && Turns < 200; Turns++)
+	{
+		double Over = (double)GetExpNeeded(pStat->m_SubStats[0].Value) - pStat->m_SubStats[0].Exp;
+		int Part = Over < 1 ? 1 : Over >= Left ? Left : (int)ceil(Over);
+		Left -= Part;
+		pPlayer->LearnSkill(SKILL_CRAFTING, STATPROP_SKILL, Part);
+	}
+	int Level = pStat->m_SubStats[0].Value;
+	double Needed = (double)GetExpNeeded(Level);
+	int Percent = Needed > 0 ? (int)(pStat->m_SubStats[0].Exp * 100.0 / Needed) : 0;
+	Answer(Level * 1000 + max(0, min(Percent, 99)));
+}
+
+static void Cmd_KillXP()
+{
+	if (CMD_ARGC() < 5)
+	{
+		SERVER_PRINT("usage: msscript_kill_xp <killer index> <victim index> <base> <per level> [weapon]\n");
+		return;
+	}
+	int By = atoi(CMD_ARGV(1)), Victim = atoi(CMD_ARGV(2)), Base = atoi(CMD_ARGV(3)), PerLevel = atoi(CMD_ARGV(4));
+	msstring Weapon = CMD_ARGC() > 5 ? CMD_ARGV(5) : "";
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(By), *pVictim = InPlay(Victim);
+	if (!pPlayer || pPlayer == pVictim)
+	{
+		Answer(-1);
+		return;
+	}
+	int Exp = max(0, min(Base, 100000)) + max(0, min(PerLevel, 10000)) * (pVictim ? max(0, pVictim->SkillAvg()) : 0);
+	// "Kung Fu" and a gun's "... Stock" are blows of the body, "Throwing ..." a blade that flew; else what is in his hands
+	int Skill = -1;
+	if (Weapon.contains("Kung Fu") || Weapon.contains(" Stock"))
+		Skill = SKILL_MARTIALARTS;
+	else if (Weapon.contains("Throwing"))
+		Skill = SKILL_SMALLARMS;
+	else if ((Skill = MSEquip_HitSkill(pPlayer, DMG_BULLET)) < 0 && (Skill = MSEquip_HitSkill(pPlayer, DMG_SLASH)) < 0)
+		Skill = SKILL_MARTIALARTS;
+	CStat *pStat = pPlayer->FindStat(Skill);
+	int Parts = pStat ? (int)pStat->m_SubStats.size() : 0;
+	if (Parts < 1 || Exp < 1)
+	{
+		Answer(0);
+		return;
+	}
+	for (int r = 0; r < Parts; r++)
+		pPlayer->LearnSkill(Skill, r, Exp / Parts + (r < Exp % Parts ? 1 : 0));
+	MSEventLog_Notice(pPlayer->edict(), MSLOG_GOOD, UTIL_VarArgs("Player killed: %d experience, %s", Exp, GetSkillName(Skill)));
+	ALERT(at_console, "msscript: %s killed a player: %d experience in %s\n", pPlayer->m_DisplayName.c_str(), Exp, GetSkillName(Skill));
+	Answer(Exp);
+}
+
+// msscript_stat <player index> <stat>: what a natural stat of his character is now (MSMonsterShared.cpp works it out of his skills)
+static void Cmd_Stat()
+{
+	if (CMD_ARGC() < 3)
+	{
+		SERVER_PRINT("usage: msscript_stat <player index> <Strength|Agility|Concentration|Awareness|Fitness|Wisdom>\n");
+		return;
+	}
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(atoi(CMD_ARGV(1)));
+	if (!pPlayer)
+	{
+		Answer(-1);
+		return;
+	}
+	int Stat = GetNatStatByName(CMD_ARGV(2));
+	if (Stat < 0)
+	{
+		SERVER_PRINT("msscript_stat: no such stat\n");
+		Answer(-4);
+		return;
+	}
+	int Value = pPlayer->GetNatStat(Stat);
+	Answer(Value < 0 ? 0 : Value);
+}
+
 static void Cmd_Skill()
 {
 	char szSkill[32], szLevel[16]; // the arguments do not outlive another command
@@ -152,7 +273,7 @@ static void Cmd_Skill()
 	}
 	for (int i = SKILL_FIRSTSKILL; i < SKILL_FIRSTSKILL + SKILL_MAX_STATS; i++)
 	{
-		CStat *pStat = SkillIsShown(i) && (All || Starts(GetSkillName(i), szSkill)) ? pPlayer->FindStat(i) : NULL;
+		CStat *pStat = SkillIsListed(i) && (All || Starts(GetSkillName(i), szSkill)) ? pPlayer->FindStat(i) : NULL;
 		if (!pStat)
 			continue;
 		Found++;
@@ -171,7 +292,7 @@ static void Cmd_Skill()
 	{
 		SERVER_PRINT("msscript_skill: no such skill. They are:");
 		for (int i = SKILL_FIRSTSKILL; i < SKILL_FIRSTSKILL + SKILL_MAX_STATS; i++)
-			if (SkillIsShown(i))
+			if (SkillIsListed(i))
 				SERVER_PRINT(UTIL_VarArgs(" \"%s\"", GetSkillName(i)));
 		SERVER_PRINT("\n");
 	}
@@ -185,4 +306,7 @@ void MSSkillSet_Register()
 	CVAR_REGISTER(&s_Got);
 	REG_SVR_COMMAND("msscript_skill", Cmd_Skill);
 	REG_SVR_COMMAND("msscript_skill_lose", Cmd_SkillLose);
+	REG_SVR_COMMAND("msscript_craft", Cmd_Craft);
+	REG_SVR_COMMAND("msscript_kill_xp", Cmd_KillXP);
+	REG_SVR_COMMAND("msscript_stat", Cmd_Stat);
 }

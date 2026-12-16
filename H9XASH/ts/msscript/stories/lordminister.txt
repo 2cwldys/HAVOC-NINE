@@ -1,10 +1,11 @@
-//dialog_maker lordminister 05fda75f941e179d: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
+//dialog_maker lordminister 0a29ac782d9d6212: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
 //What each line is: msscript/src/monsters/storybook.h
 story lordminister "Missions of the Lord Minister"
 
 npc envoy "Minister's Envoy"
 at envoy h9_tsrp_hive 216 -416 -2264 270
 place relay adv_mars 0 -1400 0 512 "the relay station on Mars"
+place cinder adv_space_asteroid 0 -2624 0 1024 "Cinder Station on the asteroid"
 
 quest cleanse "Clean Streets"
 	repeat wait 3600
@@ -26,3 +27,19 @@ quest mars "The Silent Station"
 	step report talk envoy "Report to the Minister's Envoy in Alexandria"
 	reward credits 1500
 	reward xp best 150
+
+quest samples "Samples for the Ministry"
+	repeat wait 86400
+	step travel reach cinder "Travel to Cinder Station on the asteroid (a ship or the hive's gate)"
+	step quartz bring envoy crystal_quartz 5 "Bring the Envoy 5 Quartz Crystals"
+	step azurite bring envoy crystal_azurite 3 "Bring the Envoy 3 Azurite Crystals"
+	reward credits 2500
+	reward item arp:Mining_Cells_Ammo 2
+	reward xp best 100
+
+quest research "Experimental Research"
+	repeat wait 86400
+	step verdite bring envoy crystal_verdite 3 "Bring the Envoy 3 Verdite Crystals for the Ministry's research"
+	step aurite bring envoy crystal_aurite 2 "Bring the Envoy 2 Aurite Crystals for the Ministry's research"
+	reward credits 9000
+	reward xp best 250

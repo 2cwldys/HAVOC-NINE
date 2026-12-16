@@ -1,0 +1,12 @@
+// HAVOC 9 adventure: Abyss Ichor, black ichor from the veins of the asteroid's great beasts. Apollo RP's item of that name (ARP_H9Mining): BELONGING
+// puts it into the character's belongings when it is taken, so it is there on every map. Each of the asteroid's bosses (the Cyclopus, the Insane Cancer,
+// the Tube Queen) carries one now and then (BOSS_ICHOR_CHANCE); a Medical Bench makes the Clarity Serum, the cure of an addiction to Spice, of it
+// (docs\ARP_MINING.txt, 6). Read by msscript, not run
+{
+   const BELONGING "Abyss Ichor"
+}
+{ game_spawn
+   name an|Abyss Ichor
+   desc Black ichor from the veins of the asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it, the cure of an addiction to Spice.
+   groupable 10
+}

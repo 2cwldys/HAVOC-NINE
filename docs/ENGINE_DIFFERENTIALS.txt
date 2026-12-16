@@ -66,6 +66,15 @@ Main menu and console colours
          the same purple from con_color in ts\userconfig.cfg. colors.lst leaves
          CON_TEXT_COLOR out on purpose: set there, it makes con_color read-only,
          and the con_color line in every saved config.cfg then fails.
+         The headers over each menu's options ("Multiplayer", "Internet games", "Create
+         game"...) are pictures, gfx\shell\head_*.tga. The engine's valve\extras.pk3 holds
+         them as a blurred orange glow; the menu draws them adding light, so they hardly
+         showed on the menu's orange background. ts\gfx\shell holds all 24 drawn again
+         (since 2026-12-15): the same words, sharp, in the menu's own Square 721 Bold, in
+         lavender 200 170 255 with a thin purple glow 100 30 170, on black. Remade with
+         tools\menu_heads: heads_mask.ps1 -Font <SQR721B.TTF> -Out <folder> draws each
+         text's mask (its list of words is in it), and node heads_colour.mjs <mask> <tga>
+         200,170,255 100,30,170 2 1.0 colours one.
 
 Main menu music
   Steam  The "mp3 loop" a config starts keeps playing in the menu.
@@ -276,7 +285,7 @@ in every place it ships (the Steam install, export\ and the repo).
 Where the sources are:
   TSM\decompile_dll\                the binary-patch builders (build_patch_*.py)
                                     and the original DLLs they start from
-  TSM\xash3d-h9-patches\patches\    H9's 61 engine patches (freevgui-h9-scheme, engine-h9-cloak,
+  TSM\xash3d-h9-patches\patches\    H9's 90 engine patches (freevgui-h9-scheme, engine-h9-cloak,
                                     engine-h9-cmdbuf, engine-h9-chatmouse,
                                     engine-h9-suddendeath, engine-h9-xray,
                                     mainui-h9-gamestartup and the rest);
@@ -295,7 +304,7 @@ xash3d-fwgs git submodule (https://github.com/FWGS/xash3d-fwgs), pinned to
 pristine FWGS at base commit e8d773ea. .gitmodules marks it ignore=dirty, so the
 patching of its working tree at build time never shows as changes to commit.
 
-Every H9 engine change lives as a patch in xash3d-h9-patches\patches\ (61 of
+Every H9 engine change lives as a patch in xash3d-h9-patches\patches\ (90 of
 them). xash3d-h9-patches\xash.bat's :engine routine applies them, in order, to
 whatever xash3d-fwgs sits beside it; the webassembly-patch\*.patch (the
 browser-build parts) go on first. The set is complete: applying it to the

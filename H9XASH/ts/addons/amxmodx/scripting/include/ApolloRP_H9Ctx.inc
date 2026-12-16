@@ -16,6 +16,8 @@
  * An entry whose plugin goes away (paused, unloaded) is not asked for any more, so it is gone from the next menu and from the one that is up within half a
  * second; a choice of it in between is refused with a note. The menu lists the first four entries that plugins add, after its own.
  *
+ * ARP_H9CtxBuild is called for the menu on a player only: the menu of a property's door (arp_h9_ctx_doors) has ARP_H9Ctx's own entries alone, so `target` is always a player.
+ *
  * A plugin that wants the entry only when ARP_H9Ctx is there takes the native filter (the native is then not called, and the plugin loads without it):
  *
  *   public plugin_natives()

@@ -419,6 +419,33 @@ static void Cmd_Info()
 	sz[sizeof(sz) - 1] = 0;
 	Answer(sz);
 }
+// "msscript_gear_make script": whether copies of it have grades: 1, and a condition; 2 (an implant), no condition; 0 neither.
+// "msscript_gear_make script tier lift condition mounted": a new copy of that tier (0 Worn to 4 Singular), its rating about lift percent up the tier's
+// band, of that condition in percent, with that mounted on it (MSSTATE_ATTACH; a gun's only, and only what that gun takes): its key, "" when there is none.
+// ARP_H9Craft's benches make gear with it; nobody is given anything here. The copy is marked as bench-made (rolls.h MSRoll_AtBench)
+static void Cmd_Make()
+{
+	msstring Script = CMD_ARGV(1);
+	const msitemkind_t *pKind = MSItem_Kind(Script);
+	if (!pKind || Str(pKind->Belonging)[0] || !MSRoll_Rollable(pKind))
+	{
+		Answer(CMD_ARGC() < 3 ? "0" : "");
+		return;
+	}
+	bool Wears = pKind->Type != MSITEM_IMPLANT;
+	if (CMD_ARGC() < 3)
+	{
+		Answer(Wears ? "1" : "2");
+		return;
+	}
+	int Tier = max(0, min(atoi(CMD_ARGV(2)), MSTIERS - 1)), Lift = max(0, min(atoi(CMD_ARGV(3)), 100));
+	int Condition = CMD_ARGC() > 4 ? max(0, min(atoi(CMD_ARGV(4)), 100)) : 100;
+	unsigned Mounted = CMD_ARGC() > 5 && pKind->TSWeapon > 0 ? atoi(CMD_ARGV(5)) & MSSTATE_ATTACH : 0;
+	const mstier_t &T = g_MSTiers[Tier];
+	unsigned Roll = MSRoll_AtBench(MSRoll_New(pKind, T.RatingLo + (T.RatingHi - T.RatingLo) * Lift / 100, Tier));
+	unsigned State = Wears ? (unsigned)((100 - Condition) * MSSTATE_WEAR_MAX + 50) / 100 << MSSTATE_WEAR_SHIFT | Mounted : 0;
+	Answer(Roll ? MSGear_Key(Script, Roll, State).c_str() : "");
+}
 static void Cmd_Use()
 {
 	CBasePlayer *pPlayer = Named();
@@ -585,7 +612,7 @@ static void Cmd_Repair()
 	Answer(UTIL_VarArgs("0 You repair the %s: condition %d%%.", Name.c_str(), MSState_Condition(State)));
 }
 // "msscript_gear_worth "key"" (ARP_NPCs, a salesman who buys gear): what the item is worth against the plain item it is, by its
-// rating and its condition (salecalc.h), in thousandths: "1000" plain and as new; "" no gear of ours
+// rating and its condition (salecalc.h), in thousandths: "1000" plain and as new; "" no gear of ours. " 1" after it: it was made at a crafting bench
 static void Cmd_Worth()
 {
 	gearitem_t Item;
@@ -596,7 +623,7 @@ static void Cmd_Worth()
 		return;
 	}
 	const int Rating = Item.Roll ? MSRoll_Rating(pKind, Item.Roll) : MSROLL_PLAIN_RATING;
-	Answer(UTIL_VarArgs("%d", (int)(MSSale_Worth(Rating, (int)MSSTATE_WEAR(Item.State)) * 1000.0f + 0.5f)));
+	Answer(UTIL_VarArgs("%d%s", (int)(MSSale_Worth(Rating, (int)MSSTATE_WEAR(Item.State)) * 1000.0f + 0.5f), MSRoll_BenchMade(Item.Roll) ? " 1" : ""));
 }
 // "msscript_gear_wear P cell steps": a test
 static void Cmd_Wear()
@@ -689,6 +716,7 @@ void MSGear_Register()
 	REG_SVR_COMMAND("msscript_gear_end", Cmd_End);
 	REG_SVR_COMMAND("msscript_gear_off", Cmd_Off);
 	REG_SVR_COMMAND("msscript_gear_info", Cmd_Info);
+	REG_SVR_COMMAND("msscript_gear_make", Cmd_Make);
 	REG_SVR_COMMAND("msscript_gear_use", Cmd_Use);
 	REG_SVR_COMMAND("msscript_gear_detail", Cmd_Detail);
 	REG_SVR_COMMAND("msscript_gear_opened", Cmd_Opened);

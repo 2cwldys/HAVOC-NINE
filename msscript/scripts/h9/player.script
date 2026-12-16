@@ -33,7 +33,7 @@
 //A skill rises (the engine's game_learnskill: PARAM1 the skill, PARAM2 the part of it, PARAM3 its new value), as
 //Classic's player_main answers it: the message to all, the sound and the flares. PARAM1 is the name the sheet shows
 //(src/core/stats.cpp): Sidearms, Primaries, Specials, Heavy Weapons, Energy Weapons, Martial Arts, Swordsmanship,
-//Small Arms, Blunt Arms, Axe Handling, Other Melee
+//Small Arms, Blunt Arms, Axe Handling, Other Melee, Crafting
 { game_learnskill
 	if !$get(ent_me,isbot)
 

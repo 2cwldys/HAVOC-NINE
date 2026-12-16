@@ -33,9 +33,12 @@ int MSAmmo_KindOf(CMSMonster *pMonster); // ammo.cpp: 0 fodder, 1 tough, 2 boss
 //
 #define DIFF_DAMAGE 2.5f			  // a monster's blow on a player, times this
 #define DIFF_HEALTH 1.5f			  // a monster takes this many times the hits (its health, in effect)
-#define DIFF_COUNT 1.5f				  // a strike wave's monsters, times this
+#define DIFF_COUNT 1.0f				  // a strike wave's monsters, times this: the map's own numbers for one player (1.5 overwhelmed
+									  // the players: the owner, 2026-12-15)
 #define DIFF_HEALTH_PER_PLAYER 0.4f	  // each player past the first adds this to the health multiplier (x1.4 for two)
 #define DIFF_COUNT_PER_PLAYER 0.25f	  // and this to the count's (x1.25 for two)
+#define DIFF_COUNT_PLAYERS_MOST 2.0f  // but the players never more than double the count (5 players and up): more players bring
+									  // more monsters, never a flood (the owner, 2026-12-15)
 #define DIFF_COUNT_MAX 32			  // a wave spot never brings more than this
 #define DIFF_KNOB_MIN 0.1f			  // the cvar is held between these
 #define DIFF_KNOB_MAX 5.0f
@@ -87,7 +90,7 @@ int MSDifficulty_Players()
 
 static float DamageMult() { return DIFF_DAMAGE * Knob(); }
 static float HealthMult(int Players, bool SelfScaled) { return DIFF_HEALTH * Knob() * (SelfScaled ? 1.0f : 1.0f + DIFF_HEALTH_PER_PLAYER * (Players - 1)); }
-static float CountMult(int Players) { return DIFF_COUNT * Knob() * (1.0f + DIFF_COUNT_PER_PLAYER * (Players - 1)); }
+static float CountMult(int Players) { return DIFF_COUNT * Knob() * min(DIFF_COUNT_PLAYERS_MOST, 1.0f + DIFF_COUNT_PER_PLAYER * (Players - 1)); }
 
 // Whether a monster's own script scales it for the players (its var DIFF_SELF_SCALED set)
 static bool SelfScaled(CMSMonster *pMonster)

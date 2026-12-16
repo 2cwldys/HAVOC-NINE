@@ -888,6 +888,10 @@ def shielding_blue(p):
     shielding(p, (84, 156, 250), 3)
 
 
+def shielding_violet(p):
+    shielding(p, (176, 96, 255), 3)
+
+
 def scrap_metal(p):
     """Scrap metal: a crushed can, a bent bar and a big nut."""
     ax = Axis((3.5, 25.5), (27.5, 12))
@@ -1099,6 +1103,497 @@ def oxygen_tank(p):
     p.line(9.4, 26.4, 22.6, 26.4, 0.6, shade(body, 0.6))
 
 
+def crafting_bench(p):
+    """A crafting bench: a heavy wooden top on steel legs, a vice at its corner, a drawer and a hammer on it."""
+    p.rect(4.6, 17, 8, 30, GRAY)
+    p.rect(24, 17, 27.4, 30, GRAY)
+    p.rect(7, 25, 25, 27.4, DGRAY, w=0.5)
+    p.rect(11.4, 18, 23, 23.6, DGRAY, r=0.6)
+    p.rect(15.4, 20, 19, 21.4, SILV, ol=None)
+    p.rect(2, 13.6, 30, 18.4, TAN, r=0.8)
+    p.rect(3, 14.4, 29, 15.6, shade(TAN, 1.25), ol=None)
+    p.line(6, 17, 20, 17, 0.6, BRN)
+    # the vice
+    p.rect(4, 10.6, 12, 14, DGRAY, w=0.5)
+    p.rect(3.4, 5.4, 7, 11.4, BLU)
+    p.rect(9, 5.4, 12.4, 11.4, BLU)
+    p.rect(12, 7.6, 16, 9.2, SILV, w=0.5)
+    p.line(15.6, 5.4, 15.6, 11.4, 1.1, SILV)
+    # the hammer
+    ax = Axis((17.6, 12.6), (27.4, 5.4))
+    ax.band(p, 0, ax.len, -0.9, 0.9, BRN, w=0.5)
+    p.poly([(23.4, 3.6), (26, 2), (30.4, 8), (27.8, 9.8)], SILV)
+
+
+def _bench(p, top, frame, drawer):
+    p.rect(4.6, 17, 8, 30, frame)
+    p.rect(24, 17, 27.4, 30, frame)
+    p.rect(7, 25, 25, 27.4, shade(frame, 0.7), w=0.5)
+    p.rect(11.4, 18, 23, 23.6, drawer, r=0.6)
+    p.rect(15.4, 20, 19, 21.4, SILV, ol=None)
+    p.rect(2, 13.6, 30, 18.4, top, r=0.8)
+    p.rect(3, 14.4, 29, 15.6, shade(top, 1.25), ol=None)
+
+
+def gun_bench(p):
+    """A gun bench: olive steel, a barrel in the vice, cartridges standing on it."""
+    _bench(p, BRN, OLIVE, DGRN)
+    p.rect(6, 8.4, 11, 14, OLIVE, w=0.5)
+    p.poly([(2, 7.4), (17, 5), (17.4, 7.8), (2.4, 10.2)], DGRAY)
+    p.line(4, 8, 16, 6.2, 0.7, SILV)
+    for x in (19.4, 23, 26.6):
+        p.poly([(x, 13.6), (x, 8), (x + 1.2, 5), (x + 2.4, 8), (x + 2.4, 13.6)], GOLD, w=0.5)
+
+
+def medical_bench(p):
+    """A medical bench: white enamel, a bottle, and a box with a red cross."""
+    _bench(p, SILV, WHITE, (120, 176, 172))
+    p.rect(16, 4, 28.4, 14, WHITE, r=0.8)
+    p.rect(21, 5.6, 23.4, 12.4, RED, ol=None)
+    p.rect(18.8, 7.8, 25.6, 10.2, RED, ol=None)
+    p.rect(5, 7, 11, 14, AMBER, r=1)
+    p.rect(6.6, 3.4, 9.4, 7, BLACK, w=0.5)
+    p.rect(5.6, 9, 10.4, 11.8, CREAM, ol=None)
+
+
+def steel_plate(p):
+    """Steel plates: two of them, clean and bright, with a rivet in each corner."""
+    p.poly([(7, 4), (30, 8), (26, 25), (3.4, 20.4)], GRAY)
+    p.poly([(5, 8.4), (28.4, 12.4), (24.4, 29.4), (2, 25)], SILV)
+    p.poly([(6.4, 10.2), (26.6, 13.6), (25.9, 16.6), (5.6, 13.2)], WHITE, ol=None)
+    p.line(6, 21.4, 20, 23.9, 0.8, GRAY)
+    for x, y in ((6.9, 11.6), (25.2, 15), (22.8, 26.2), (5, 22.8)):
+        p.ell(x - 1, y - 1, x + 1, y + 1, DGRAY, ol=None)
+
+
+def clean_cloth(p):
+    """Clean cloth, folded, with a blue hem."""
+    p.poly([(3, 19), (19, 25.4), (29.6, 18.6), (29.6, 22.8), (19, 30), (3, 23.2)], SILV)
+    p.poly([(3, 13.4), (19, 19.8), (29.6, 13), (29.6, 17.2), (19, 24.2), (3, 17.6)], WHITE)
+    p.poly([(13.4, 4.4), (29.6, 10.4), (19, 17.6), (3, 11.2)], WHITE)
+    p.poly([(3, 11.2), (19, 17.6), (19, 19.6), (3, 13.2)], SILV, w=0.5)
+    p.line(6, 10.4, 19.2, 15.8, 1.2, BLU)
+    p.line(19.2, 15.8, 26.8, 10.8, 1.2, BLU)
+
+
+def antiseptic(p):
+    """A brown bottle of spirit with a white label and a red cross."""
+    p.rect(8, 12, 24, 30, AMBER, r=2)
+    p.rect(12.4, 6, 19.6, 13, AMBER, w=0.6)
+    p.rect(11.4, 2, 20.6, 7, WHITE, r=0.6)
+    p.rect(9, 15.4, 23, 26.6, CREAM, ol=None)
+    p.rect(14.8, 16.6, 17.2, 25.4, RED, ol=None)
+    p.rect(11.6, 19.8, 20.4, 22.2, RED, ol=None)
+
+
+def weapon_grip(p):
+    """A pistol grip wrapped in cloth and tape."""
+    p.poly([(9, 3), (25, 3), (25, 9), (21, 10), (17, 29.4), (7, 27), (11.4, 10), (9, 9)], BRN)
+    for y in (12, 16.4, 20.8, 25):
+        x = 11 - (y - 12) * 0.24
+        p.line(x, y + 1.6, x + 9, y - 0.8, 1.7, CREAM)
+    p.rect(8, 3, 26, 8, DGRAY, r=0.8)
+    p.rect(9.4, 4, 24.6, 5, GRAY, ol=None)
+
+
+def spring_set(p):
+    """Two springs, a long one and a short one."""
+    for x0, x1, y0, n in ((4, 15, 4, 8), (18.6, 28, 11.6, 6)):
+        for i in range(n):
+            y = y0 + i * 2.9
+            p.line(x0, y + 1.8, x1, y + 0.2, 2.2, OL)
+            p.line(x0 + 0.4, y + 1.7, x1 - 0.4, y + 0.3, 1.2, SILV)
+
+
+def gun_barrel(p):
+    """A plain barrel, lying from corner to corner, its mouth towards us."""
+    p.poly([(3, 23.4), (22.4, 4), (27.6, 9.2), (8.2, 28.6)], DGRAY)
+    p.poly([(5.2, 23), (22.6, 5.6), (24, 7), (6.6, 24.4)], GRAY, ol=None)
+    p.ell(20.4, 2.6, 29.4, 11.6, GRAY)
+    p.ell(22.8, 5, 27, 9.2, BLACK, ol=None)
+    p.poly([(2.6, 21), (5.6, 18), (13.4, 25.8), (10.4, 28.8)], DGRAY)
+
+
+def rifled_barrel(p):
+    """A better one: bright steel, ribs on it, and rifling in its mouth."""
+    p.poly([(3, 23.4), (22.4, 4), (27.6, 9.2), (8.2, 28.6)], GRAY)
+    p.poly([(5.2, 23), (22.6, 5.6), (24.2, 7.2), (6.8, 24.6)], WHITE, ol=None)
+    for k in (0, 4, 8):
+        p.line(9.4 + k, 17.4 - k, 14.4 + k, 22.4 - k, 0.9, DGRAY)
+    p.ell(19.6, 1.8, 30.2, 12.4, SILV)
+    p.ell(22, 4.2, 27.8, 10, BLACK, ol=None)
+    for a in range(0, 360, 60):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        p.line(24.9 + 2.9 * c, 7.1 + 2.9 * s, 24.9 + 1.5 * c, 7.1 + 1.5 * s, 0.8, GOLD)
+    p.poly([(2.6, 21), (5.6, 18), (13.4, 25.8), (10.4, 28.8)], GOLD)
+
+
+def _action(p, body, light, trigger):
+    p.poly([(2.6, 9), (27, 9), (29.4, 12), (29.4, 18), (19, 18), (17, 21), (9, 21), (7, 18), (2.6, 18)], body)
+    p.rect(4, 10.4, 26.6, 12, light, ol=None)
+    p.rect(12, 13.2, 22, 16, BLACK, w=0.4)
+    p.line(23, 9, 28, 3.6, 2.4, OL)
+    p.line(23.2, 8.8, 27.6, 4, 1.3, light)
+    p.line(10, 21, 10, 27.4, 0.9, OL)
+    p.line(10, 27.4, 18, 27.4, 0.9, OL)
+    p.line(18, 27.4, 18.6, 19.6, 0.9, OL)
+    p.line(14, 20.4, 13, 25.4, 1.7, trigger)
+
+
+def gun_action(p):
+    """The action of a gun: its housing, the hammer up, a trigger in its guard."""
+    _action(p, DGRAY, GRAY, SILV)
+
+
+def fitted_action(p):
+    """The same, filed and polished."""
+    _action(p, SILV, WHITE, GOLD)
+    for x in (5.4, 26.4):
+        p.ell(x - 1, 14, x + 1, 16, GOLD, w=0.4)
+
+
+def crystal(p, dark, mid, light, pale):
+    """A cluster of mining crystals on a lump of rock: three six-sided crystals with pointed ends, each with a dark, a light and a middle facet,
+    and a glint (the mining plugin's crystals, as crystal.mdl draws them: Quartz, Azurite, Verdite, Aurite, Pyrope, Voidstone)."""
+    def prism(a, b, w, tip):
+        ax = Axis(a, b)
+        top = ax.len - tip
+        h = w / 2.0
+        p.poly([ax.at(0, -h), ax.at(top, -h), ax.at(ax.len, 0), ax.at(top, h), ax.at(0, h)], mid, w=0.8)
+        i = 0.45   # the facets inside the edge
+        p.poly([ax.at(0.2, -h + i), ax.at(top, -h + i), ax.at(ax.len - 1.2, -0.25), ax.at(top, -h / 3)], dark, ol=None)
+        p.poly([ax.at(0.2, -h / 3), ax.at(top, -h / 3), ax.at(ax.len - 1.2, -0.25), ax.at(ax.len - 1.2, 0.25), ax.at(top, h / 3), ax.at(0.2, h / 3)], light, ol=None)
+        p.poly([ax.at(top, -h / 3), ax.at(ax.len - 0.9, 0), ax.at(top, h / 3)], pale, ol=None)
+        p.line(*ax.at(top, -h + i), *ax.at(top, h - i), 0.35, pale)
+        p.line(*ax.at(1.2, -0.1), *ax.at(top - 1.5, -0.1), 0.6, pale)
+    p.poly([(2.6, 30.4), (4.4, 26), (9, 24.2), (16, 23.6), (23.4, 24.2), (27.8, 26), (29.4, 30.4)], (92, 80, 70), w=0.8)
+    p.poly([(5.4, 29.4), (7, 26.6), (11, 25.4), (15, 25.4), (12.6, 28.2), (8.4, 29.4)], (128, 114, 98), ol=None)
+    prism((10.6, 27.6), (4.2, 9.6), 7, 4.6)
+    prism((21.8, 27.6), (28.2, 11.6), 6.6, 4.4)
+    prism((16, 28), (16.2, 1.6), 9, 6)
+    prism((20.6, 29.6), (23.2, 19.4), 4.6, 3)
+    # the glint
+    p.poly([(21.2, 4.6), (21.9, 7), (24.4, 7.7), (21.9, 8.4), (21.2, 10.8), (20.5, 8.4), (18, 7.7), (20.5, 7)], (255, 255, 255), ol=None)
+
+
+def spice(p):
+    """A lump of spice (the mining plugin's, as w_spice.mdl draws it): plates of dark rust crust with hot amber glowing in the cracks between them,
+    a few amber grains, and gold dust."""
+    p.line(2.6, 28.4, 29.4, 28.4, 1.4, (62, 50, 44))
+    p.poly([(3, 27.5), (3.6, 22), (6.4, 17.6), (8.6, 12.6), (12.8, 9.4), (16.4, 7.6), (20.8, 8.6), (24.4, 11.8), (26.6, 16.4), (28.6, 21), (29, 27.5)],
+           (255, 180, 56), w=0.8)
+    n1, n2, n3, n4, n5, a, b = (12.4, 15.8), (19.6, 14.4), (9.4, 22.4), (17.2, 21.2), (23.6, 21.8), (9.8, 18.6), (23.2, 17.2)
+    plates = [[(3, 27.5), (3.6, 22), (6.4, 17.6), a, n3, (7.4, 27.5)], [(6.4, 17.6), (8.6, 12.6), (12.8, 9.4), n1, a],
+              [(12.8, 9.4), (16.4, 7.6), (20.8, 8.6), n2, n1], [(20.8, 8.6), (24.4, 11.8), (26.6, 16.4), b, n2], [a, n1, n2, b, n4, n3],
+              [b, (26.6, 16.4), (28.6, 21), n5, n4], [(7.4, 27.5), n3, n4, (17.8, 27.5)], [(17.8, 27.5), n4, n5, (28.6, 21), (29, 27.5)]]
+    for k, pl in enumerate(plates):
+        cx, cy = sum(x for x, _ in pl) / len(pl), sum(y for _, y in pl) / len(pl)
+        inset = []
+        for x, y in pl:   # each plate drawn in from its edges: the glow shows between them
+            d = math.hypot(x - cx, y - cy)
+            f = max(0.0, 1 - 0.7 / d)
+            inset.append((cx + (x - cx) * f, min(26.8, cy + (y - cy) * f)))
+        p.poly(inset, (104, 42, 16) if k % 2 else (128, 54, 20), ol=None)
+        # the lit upper edge of the crust
+        top = min(range(len(inset)), key=lambda i: inset[i][1] + inset[(i + 1) % len(inset)][1])
+        q = inset[(top + 1) % len(inset)]
+        p.line(inset[top][0], inset[top][1], q[0], q[1], 0.6, (186, 94, 34))
+        # a pore glowing in it
+        if k % 3 == 1:
+            p.rect(cx - 0.5, cy - 0.5, cx + 0.5, cy + 0.5, (255, 196, 84), ol=None)
+    for x, y in ((6.2, 24.6), (21.4, 24.8), (15.2, 12.4), (24.6, 15.4)):
+        p.rect(x - 0.4, y - 0.4, x + 0.4, y + 0.4, (255, 228, 140), ol=None)
+    # grains on it and beside it
+    for x, y, r in ((16.2, 7.4, 1.6), (11, 9.6, 1.2), (29.4, 25.6, 1.3)):
+        p.poly([(x, y - r * 1.4), (x + r, y), (x, y + r), (x - r, y)], (220, 128, 36), w=0.5)
+        p.poly([(x, y - r * 1.4), (x + r, y), (x, y)], (255, 206, 110), ol=None)
+
+
+def clarity_serum(p):
+    """Clarity Serum (the mining plugin's cure of a Spice addiction): a glass vial of pale, clear blue serum with a white cap, a white label with a
+    blue cross, and a glint."""
+    p.rect(10, 9, 22, 30, (196, 222, 240), r=2.6)
+    p.rect(11.2, 14, 20.8, 28.8, (104, 206, 246), r=1.8, ol=None)
+    p.rect(11.2, 14, 20.8, 15.4, (186, 240, 255), ol=None)
+    p.rect(12.4, 5.6, 19.6, 9.6, (180, 188, 204), w=0.6)
+    p.rect(11.4, 1.6, 20.6, 6.2, WHITE, r=0.8)
+    p.rect(11.6, 18.4, 20.4, 25.6, WHITE, ol=None)
+    p.rect(15, 19.2, 17, 24.8, (46, 120, 214), ol=None)
+    p.rect(13, 21, 19, 23, (46, 120, 214), ol=None)
+    p.line(12.6, 11, 12.6, 27, 0.8, (240, 252, 255))
+
+
+def abyss_ichor(p):
+    """Abyss Ichor (the asteroid's great beasts carry it): a round stoppered flask of black ichor with a violet sheen, a drop running down its neck."""
+    p.ell(5, 11, 27, 31, (150, 132, 170))
+    p.ell(6.6, 15.6, 25.4, 29.6, (34, 16, 48), ol=None)
+    p.ell(9, 17, 17, 22.4, (110, 52, 170), ol=None)
+    p.ell(10.4, 17.8, 13.4, 20.2, (196, 140, 255), ol=None)
+    p.rect(12.6, 5, 19.4, 13, (150, 132, 170), w=0.6)
+    p.rect(13.4, 8, 18.6, 13.2, (34, 16, 48), ol=None)
+    p.rect(11.8, 1.4, 20.2, 5.6, (128, 86, 54), r=0.8)
+    p.poly([(19.6, 7), (21, 10.4), (20.2, 11.6), (19, 10.6)], (60, 24, 84), w=0.4)
+    p.line(23.4, 21, 21.6, 26.6, 0.7, (200, 176, 226))
+
+
+def market_stall(p):
+    """A Market Stall (ARP_H9Stalls): a wooden counter with goods on it under a striped awning with a scalloped edge, on two posts."""
+    p.rect(4.6, 9, 6.6, 29, BRN, w=0.5)
+    p.rect(25.4, 9, 27.4, 29, BRN, w=0.5)
+    # the counter, and what is for sale on it: fruit, a crate, a bottle
+    p.rect(3, 20.4, 29, 29.6, TAN, r=0.6)
+    for x in (9.4, 16, 22.6):
+        p.line(x, 21.6, x, 28.6, 0.5, BRN)
+    p.rect(3.8, 21, 28.2, 22, shade(TAN, 1.22), ol=None)
+    for x, c in ((8, ORANGE), (10.6, RED), (9.2, YEL)):
+        p.ell(x - 1.5, 16.8 if x != 9.2 else 15.2, x + 1.5, 19.8 if x != 9.2 else 18.2, c, w=0.5)
+    p.rect(13.4, 15, 19.4, 20.4, BRN, w=0.5)
+    p.line(13.8, 17.6, 19, 17.6, 0.5, DBRN)
+    p.rect(21.6, 13.4, 24.4, 20.4, GRN, r=0.6, w=0.5)
+    p.rect(22.2, 11.4, 23.8, 13.6, DGRN, w=0.4)
+    # the awning: stripes, its scalloped edge
+    p.poly([(2, 9.6), (5.6, 3), (26.4, 3), (30, 9.6)], RED, w=0.7)
+    for k in range(1, 5, 2):
+        t0, t1, b0, b1 = 5.6 + k * 4.16, 5.6 + (k + 1) * 4.16, 2 + k * 5.6, 2 + (k + 1) * 5.6
+        p.poly([(t0, 3.4), (t1, 3.4), (b1, 9.2), (b0, 9.2)], CREAM, ol=None)
+    for k in range(5):
+        x = 2 + k * 5.6
+        p.pie(x, 7, x + 5.6, 12, 0, 180, RED if k % 2 == 0 else CREAM, w=0.5)
+
+
+def scanning_device(p):
+    """The Scanning Device (ARP_H9Cloak): a handheld scanner with an aerial, its round screen sweeping and showing a hidden figure as an outline."""
+    blue, pale = (70, 140, 250), (170, 212, 255)
+    p.line(22.6, 6.4, 26.4, 1.8, 1.2, GRAY)
+    p.ell(25.4, 0.8, 28, 3.4, RED, w=0.4)
+    p.rect(6, 5, 26, 30, DGRAY, r=2.8)
+    p.rect(7.6, 6.4, 24.4, 7.4, GRAY, ol=None)
+    p.ell(8, 7.8, 24, 23.8, (10, 18, 40), w=0.6)
+    p.ring(10.6, 10.4, 21.4, 21.2, (40, 80, 150), 0.4)
+    p.ring(13.2, 13, 18.8, 18.6, (40, 80, 150), 0.4)
+    p.pie(9, 8.8, 23, 22.8, 300, 350, (60, 120, 220), ol=None)
+    p.line(16, 15.8, 21.6, 10.2, 0.5, pale)
+    # the figure found: a dashed outline
+    p.ring(16.2, 11, 19.2, 14, pale, 0.6)
+    p.path([(15.6, 20.4), (16, 15.2), (19.4, 15.2), (19.8, 20.4)], 0.6, pale)
+    for x in (9.6, 14.6, 19.6):
+        p.rect(x, 25.4, x + 2.8, 27.6, blue if x != 14.6 else SILV, r=0.4, w=0.4)
+
+
+def lens(p, glass, deep, light, rim, rim_light, glint):
+    """A lens ground from crystal, standing turned a little away in its ring: the ring's far edge seen beyond the glass, the glass deeper towards its rim,
+    the curve of its face caught by a light crescent, and a glint."""
+    def arc(cx, cy, rx, ry, a0, a1, w, col):
+        n = 10
+        p.path([(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)], w, col)
+    p.ell(5.4, 2.6, 27.6, 29.4, rim, w=0.8)
+    p.ell(9.2, 4.4, 26.2, 27.6, shade(rim, 0.6), ol=None)     # the ring's inside, beyond the glass
+    p.ell(6.8, 4.2, 24.2, 27.8, deep, ol=None)                # the glass, deep at its rim
+    p.ell(8.4, 6.6, 22.6, 25.4, glass, ol=None)
+    p.ell(10.6, 9.6, 19.6, 21.4, shade(glass, 1.12), ol=None)
+    arc(15.5, 16, 6.4, 9.6, 195, 265, 0.9, light)             # the face's curve, lit
+    arc(15.5, 16, 7.2, 10.4, 20, 70, 0.6, shade(light, 0.85))
+    arc(16.5, 16, 10.6, 13.2, 200, 300, 0.5, rim_light)       # the ring's lit edge
+    if glint:
+        p.poly([(11.6, 5.4), (12.3, 8.6), (15.4, 9.4), (12.3, 10.2), (11.6, 13.4), (10.9, 10.2), (7.8, 9.4), (10.9, 8.6)], WHITE, ol=None)
+    else:
+        p.ell(10.4, 9, 12.8, 11.6, WHITE, ol=None)
+
+
+def focusing_lens(p):
+    """A Focusing Lens (crafting_gun.ini): pale crystal glass in a steel ring."""
+    lens(p, (150, 204, 240), (70, 120, 176), (232, 248, 255), (150, 156, 174), (214, 218, 232), False)
+
+
+def flawless_lens(p):
+    """A Flawless Lens (crafting_gun.ini): red and violet crystal without a flaw, red at its heart and violet at its rim, in a gold ring, sparkling."""
+    lens(p, (214, 44, 92), (104, 40, 176), (255, 186, 214), (200, 152, 50), (250, 220, 120), True)
+
+
+def backpack(p, cloth, trim, large):
+    """A backpack (ARP_H9Carry): a canvas pack with its top flap and buckles, a pocket on its front and the straps over its shoulders. The large one is
+    taller, on a metal frame that stands out above and below, with a rolled bedroll strapped on top."""
+    top, bot = (6.4, 29.6) if large else (9.6, 29)
+    if large:
+        p.line(8.4, 3.4, 8.4, 30.6, 0.9, SILV)
+        p.line(23.6, 3.4, 23.6, 30.6, 0.9, SILV)
+        p.line(8.4, 3.6, 23.6, 3.6, 0.9, SILV)
+    # the straps, seen beside the pack
+    p.path([(10.6, top + 1.2), (7.4, top + 6), (7.6, bot - 4)], 1.3, shade(trim, 0.8))
+    p.path([(21.4, top + 1.2), (24.6, top + 6), (24.4, bot - 4)], 1.3, shade(trim, 0.8))
+    # the body
+    p.rect(8.6, top, 23.4, bot, cloth, r=3.2)
+    p.rect(10, top + 1.4, 12.2, bot - 1.6, shade(cloth, 1.18), ol=None)
+    p.rect(20.6, top + 1.4, 22.2, bot - 1.6, shade(cloth, 0.82), ol=None)
+    # the flap, its two straps and buckles
+    fl = top + (8.2 if large else 7.2)
+    p.poly([(8.8, top + 2.4), (23.2, top + 2.4), (22.4, fl), (9.6, fl)], shade(cloth, 0.86), w=0.6)
+    for x in (12.4, 19.6):
+        p.rect(x - 0.9, fl - 3, x + 0.9, fl + 3, trim, w=0.4)
+        p.rect(x - 1.5, fl + 1.2, x + 1.5, fl + 3.4, GOLD, r=0.3, w=0.4)
+    # the pocket on the front
+    py = bot - (8.4 if large else 7.6)
+    p.rect(11, py, 21, bot - 2, shade(cloth, 0.92), r=1.2, w=0.6)
+    p.line(11.6, py + 2, 20.4, py + 2, 0.5, shade(cloth, 0.7))
+    p.rect(15, py + 1.2, 17, py + 3, trim, w=0.4)
+    if large:
+        # the bedroll on top, under the frame's bar
+        p.rect(7, 1.2, 25, 6.6, (120, 88, 160), r=2.6, w=0.6)
+        p.line(11, 1.6, 11, 6.2, 0.6, BRN)
+        p.line(21, 1.6, 21, 6.2, 0.6, BRN)
+        p.ell(23.2, 1.4, 25.4, 6.4, shade((120, 88, 160), 0.7), w=0.4)
+
+
+def small_backpack(p):
+    """The Small Backpack: an olive canvas pack with brown straps."""
+    backpack(p, OLIVE, BRN, False)
+
+
+def large_backpack(p):
+    """The Large Backpack: a tan expedition pack on a metal frame, a bedroll on top."""
+    backpack(p, (176, 140, 92), DBRN, True)
+
+
+def ore(p, rock, hi, vein, shine, halo=None, lumps=False):
+    """A lump of ore (the mining plugin's ore nodes; models/h9/ore.mdl and w_ore.mdl, skins 0 to 5): a faceted lump of rock lit from the top left,
+    veins of its metal across it (a halo about them where the metal has weathered, as copper's patina), nuggets of it standing out, a glint."""
+    dark = shade(rock, 0.7)
+    p.poly([(3.4, 25.4), (4.4, 17.6), (8.6, 10.8), (15.4, 7.4), (22.4, 8.4), (27.8, 13.2), (29.2, 21), (27, 27.4), (17, 29.6), (7.6, 29)], rock, w=0.8)
+    p.poly([(5, 16.6), (8.9, 11.4), (15.5, 8.2), (22.2, 9.2), (24.2, 12.8), (16.6, 15.6), (8.6, 15)], hi, ol=None)
+    p.poly([(24.4, 13.4), (27.2, 13.8), (28.4, 21), (26.4, 26.8), (22.6, 24.4), (21.4, 18.6)], dark, ol=None)
+    p.poly([(4.6, 25), (6.6, 21.4), (11, 24.4), (16.6, 28.8), (8, 28.4)], shade(rock, 0.85), ol=None)
+    for a, b in (((16.6, 15.6), (15.4, 28.6)), ((16.6, 15.6), (24.2, 12.8)), ((21.4, 18.6), (22.6, 24.4))):
+        p.line(a[0], a[1], b[0], b[1], 0.4, shade(rock, 0.55))
+    veins = [[(4.6, 22.4), (9.2, 19.8), (13, 21.6), (17.4, 18.8), (22, 20.4), (27.4, 17)], [(9.6, 13.6), (14.4, 12.8), (18.4, 11.6), (22.8, 12.8)]]
+    if halo:
+        for v in veins:
+            p.path(v, 3.4, halo)
+    if not lumps:
+        for v in veins:
+            p.path(v, 1.7, vein)
+            p.path([(x, y - 0.45) for x, y in v], 0.6, shine)
+    nuggets = ((9.2, 20, 2.9), (17.6, 19, 3.3), (23.6, 24.2, 2.3), (14.8, 12.6, 2.3)) + (((11.6, 25.6, 2.2), (24.2, 14.6, 2), (5.8, 23.6, 1.7)) if lumps else ())
+    for x, y, r in nuggets:
+        p.poly([(x - r, y + 0.1 * r), (x - 0.45 * r, y - r), (x + 0.7 * r, y - 0.85 * r), (x + r, y + 0.2 * r), (x + 0.35 * r, y + r), (x - 0.7 * r, y + 0.8 * r)], vein, w=0.5)
+        p.poly([(x - 0.65 * r, y), (x - 0.3 * r, y - 0.7 * r), (x + 0.5 * r, y - 0.6 * r), (x + 0.1 * r, y + 0.05 * r)], shine, ol=None)
+    # the glint
+    x, y = 21.8, 5.6
+    p.poly([(x, y - 2.6), (x + 0.6, y - 0.6), (x + 2.6, y), (x + 0.6, y + 0.6), (x, y + 2.6), (x - 0.6, y + 0.6), (x - 2.6, y), (x - 0.6, y - 0.6)], (255, 255, 255), ol=None)
+
+
+COPPER = (204, 112, 52)
+COPPER_HI = (248, 180, 116)
+COPPER_DK = (138, 66, 28)
+
+
+def copper_wire(p):
+    """Copper Wire (crafting): a spool of it seen from the side, its flanges of dark steel, the turns of bright copper, the loose end trailing."""
+    p.path([(22, 24.6), (26, 27.4), (29.6, 26.4), (30, 22)], 1.6, OL)
+    p.path([(22, 24.6), (26, 27.4), (29.6, 26.4), (30, 22)], 0.8, COPPER)
+    p.rect(7, 9.4, 25, 24.6, COPPER, w=0.7)
+    for k in range(8):
+        y = 10.6 + k * 1.75
+        p.line(7.6, y, 24.4, y + 0.9, 0.55, COPPER_DK)
+        p.line(7.6, y + 0.55, 24.4, y + 1.45, 0.4, COPPER_HI)
+    for x in (3.4, 23.4):
+        p.ell(x, 4.4, x + 5.2, 29.6, DGRAY)
+        p.ell(x + 1.3, 6.4, x + 3.9, 27.6, GRAY, ol=None)
+    p.ell(4.8, 15.4, 6.8, 18.6, BLACK, w=0.4)
+
+
+def solder(p):
+    """Solder (crafting): a reel of grey solder wire seen face on, its hub red, the end of the wire running out of it."""
+    p.path([(24.4, 22.8), (27.4, 26.6), (29.4, 30)], 1.5, OL)
+    p.path([(24.4, 22.8), (27.4, 26.6), (29.4, 30)], 0.8, SILV)
+    p.ell(2.6, 2.6, 29.4, 29.4, (150, 152, 160), w=0.8)
+    for r in (11.2, 9.4, 7.6):
+        p.ring(16 - r, 16 - r, 16 + r, 16 + r, (118, 120, 130), 0.45)
+    p.pie(4.6, 4.6, 27.4, 27.4, 200, 250, (206, 210, 222), ol=None)
+    p.ell(10.4, 10.4, 21.6, 21.6, RED, w=0.7)
+    p.ell(11.6, 11.6, 16, 16, shade(RED, 1.3), ol=None)
+    p.hole(13.6, 13.6, 18.4, 18.4)
+    p.ring(13.4, 13.4, 18.6, 18.6, OL, 0.6)
+
+
+def silver_contacts(p):
+    """Silver Contacts (crafting): three bright silver contacts riveted on a strip of board, two loose ones before it."""
+    ax = Axis((3, 14.6), (29, 7.4))
+    ax.band(p, 0, ax.len, -3.4, 3.4, DGRN)
+    ax.band(p, 0.6, ax.len - 0.6, 1.6, 2.6, shade(DGRN, 1.35), ol=None)
+    for t in (5.4, 13.4, 21.4):
+        x, y = ax.at(t, 0)
+        p.ell(x - 2.9, y - 2.6, x + 2.9, y + 2.6, (200, 204, 214))
+        p.ell(x - 1.9, y - 1.9, x + 0.6, y + 0.4, WHITE, ol=None)
+    for x, y in ((9.6, 24.6), (19.6, 26.2)):
+        p.ell(x - 3.4, y - 1.6, x + 3.4, y + 2.6, (150, 154, 166))
+        p.ell(x - 3.2, y - 3, x + 3.2, y + 1.6, (212, 216, 226))
+        p.ell(x - 2, y - 2.4, x + 0.4, y - 0.4, WHITE, ol=None)
+
+
+def titanium_plate(p):
+    """Titanium Plate (crafting): one thick plate of blue-grey titanium, its edge showing its thickness, stamped Ti."""
+    p.poly([(4.6, 11), (26.2, 5.6), (29.6, 20.4), (7.8, 26.6)], (150, 168, 196))
+    p.poly([(7.8, 26.6), (29.6, 20.4), (29.6, 23.6), (7.8, 30)], (84, 98, 126))
+    p.poly([(6.4, 12.6), (25.4, 7.8), (26.2, 10.8), (7.2, 15.6)], (204, 220, 240), ol=None)
+    p.line(9.6, 23.4, 26.8, 18.6, 0.6, (118, 136, 166))
+    for x, y in ((7.4, 12.6), (24.8, 8.2), (27.6, 19), (9.8, 24.4)):
+        p.ell(x - 0.9, y - 0.9, x + 0.9, y + 0.9, (96, 110, 140), ol=None)
+    p.text(13.2, 12.4, "Ti", (84, 98, 126), 5.2)
+
+
+def iridium_ingot(p):
+    """Iridium Ingot (crafting): a cast ingot, its top lit violet-silver, its sides darker, stamped Ir, a glint on its edge."""
+    p.poly([(2.6, 27.4), (29.4, 27.4), (25.6, 17.4), (6.4, 17.4)], (160, 140, 204))
+    p.poly([(6.4, 17.4), (25.6, 17.4), (23, 9.4), (9, 9.4)], (224, 214, 248))
+    p.poly([(25.6, 17.4), (29.4, 27.4), (28.6, 22.4), (23, 9.4)], (112, 94, 152), ol=None)
+    p.line(7.4, 16.4, 22.4, 10.6, 0.5, (250, 246, 255))
+    p.text(12.4, 18.8, "Ir", (96, 76, 136), 5.4)
+    x, y = 23, 9.6
+    p.poly([(x, y - 3.4), (x + 0.7, y - 0.7), (x + 3.4, y), (x + 0.7, y + 0.7), (x, y + 3.4), (x - 0.7, y + 0.7), (x - 3.4, y), (x - 0.7, y - 0.7)], (255, 255, 255), ol=None)
+
+
+def smelter(p):
+    """A Smelter (ARP_H9Craft's bench; models/arp/smelter.mdl): a furnace of firebrick in a steel frame, its mouth glowing orange, a chimney on it,
+    a crucible of molten metal beside it."""
+    p.rect(5.8, 1.6, 10.6, 12, DGRAY, w=0.6)
+    p.rect(5.2, 1.4, 11.2, 3, BLACK, w=0.5)
+    p.rect(2.4, 10, 22, 29.4, (150, 74, 46))
+    for k, y in enumerate((13.6, 17.2, 20.8, 24.4, 28)):
+        p.line(3, y, 21.4, y, 0.4, (96, 48, 32))
+        for x in ((7, 12.6, 18.2) if k % 2 else (4.4, 9.8, 15.4, 20.8)):
+            p.line(x, y - 3.6, x, y, 0.4, (96, 48, 32))
+    p.rect(2, 9.4, 22.4, 11.4, GRAY, w=0.5)
+    p.rect(6.4, 16.2, 17.6, 25, BLACK, w=0.6)
+    p.rect(7.6, 17.4, 16.4, 25, ORANGE, ol=None)
+    p.ell(9, 19.4, 15, 25.6, YEL, ol=None)
+    p.ell(10.6, 21.6, 13.4, 25.2, (255, 246, 196), ol=None)
+    p.rect(5.6, 15, 18.4, 16.6, DGRAY, w=0.5)
+    # the crucible on its stand
+    p.line(24, 22, 24, 30, 0.9, DGRAY)
+    p.line(29.6, 22, 29.6, 30, 0.9, DGRAY)
+    p.poly([(22.6, 15.6), (31, 15.6), (29.8, 23.4), (23.8, 23.4)], (96, 90, 92))
+    p.ell(22.6, 14.2, 31, 17.2, ORANGE, w=0.6)
+    p.ell(24.2, 14.8, 29.4, 16.4, YEL, ol=None)
+
+
+def coal(p):
+    """Coal (the mining plugin's coal nodes; ore.mdl and w_ore.mdl skin 6): three black lumps, each with a lighter top facet, a glossy edge and a
+    dull sheen, dark seams across the big one. Nothing glows."""
+    lumps = [((3.4, 27.4), [(3.4, 27.4), (4.2, 21), (8.6, 17.2), (13.6, 18.4), (15.8, 23.6), (14, 28.6), (7, 29.4)]),
+             ((15, 28.6), [(14.6, 28.6), (16.2, 20.2), (21.4, 15.4), (27.4, 16.8), (29.4, 23), (27.2, 29), (19, 29.6)]),
+             ((7.6, 18), [(7.4, 18.6), (9, 10.6), (14.6, 6.4), (21, 8.4), (22.4, 14.6), (19.4, 20.4), (12.6, 21.4)])]
+    for (_, pts), (top, gloss) in zip(lumps, (((70, 70, 78), (170, 172, 186)), ((64, 64, 72), (156, 158, 172)), ((78, 78, 86), (190, 192, 206)))):
+        p.poly(pts, (38, 38, 44), w=0.8)
+        n = len(pts)
+        cx, cy = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
+        upper = [pts[i] for i in range(n) if pts[i][1] <= cy] + [(cx, cy)]
+        p.poly(upper, top, ol=None)
+        a, b = upper[0], upper[1]
+        p.line(a[0], a[1], b[0], b[1], 0.55, gloss)
+        p.line(cx - 1.4, cy - 1.2, cx + 1.6, cy - 2.2, 0.5, shade(gloss, 0.7))
+    p.path([(10.6, 11.6), (14.2, 14.6), (17.4, 13.2), (20.6, 16.4)], 0.5, (10, 10, 12))
+    p.path([(19.6, 21.6), (23.4, 24.2), (27.2, 22.6)], 0.5, (10, 10, 12))
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1146,10 +1641,63 @@ LATER = {
     # Space suits and their air (ARP_Uniforms: the Space Suit of uniforms.ini, the Oxygen Tank)
     "Space Suit": space_suit,
     "Oxygen Tank": oxygen_tank,
+    # Crafting (ARP_H9Craft, configs\arp\crafting.ini)
+    "Crafting Bench": crafting_bench,
+    "Steel Plate": steel_plate,
+    "Clean Cloth": clean_cloth,
+    "Weapon Grip": weapon_grip,
+    "Spring Set": spring_set,
+    "Gun Barrel": gun_barrel,
+    "Rifled Barrel": rifled_barrel,
+    "Gun Action": gun_action,
+    "Fitted Action": fitted_action,
+    "Gun Bench": gun_bench,
+    "Medical Bench": medical_bench,
+    "Antiseptic": antiseptic,
+    # The Mining Laser's cells (ARP_TS: caliber 17)
+    "Mining Cells Ammo": lambda p: cell_ammo(p, "MINING", (255, 132, 36), (255, 226, 170)),
+    # The mining crystals (the mining plugin; models/h9/crystal.mdl and w_crystal.mdl, skins 0 to 5)
+    "Quartz Crystal": lambda p: crystal(p, (124, 136, 164), (190, 200, 222), (236, 242, 252), (255, 255, 255)),
+    "Azurite Crystal": lambda p: crystal(p, (24, 56, 156), (52, 116, 232), (124, 182, 255), (222, 240, 255)),
+    "Verdite Crystal": lambda p: crystal(p, (18, 106, 50), (46, 176, 90), (132, 238, 152), (224, 255, 230)),
+    "Aurite Crystal": lambda p: crystal(p, (148, 90, 10), (226, 166, 36), (255, 222, 100), (255, 248, 204)),
+    "Pyrope Crystal": lambda p: crystal(p, (118, 10, 24), (204, 34, 46), (255, 112, 106), (255, 216, 208)),
+    "Voidstone Crystal": lambda p: crystal(p, (40, 12, 64), (88, 34, 140), (176, 96, 246), (238, 210, 255)),
+    # Spice, mined in the deepest level (the mining plugin; models/h9/spice.mdl and w_spice.mdl)
+    "Spice": spice,
+    # The Voidstone shield (ARP_H9Shielding): all three cells lit, in violet
+    "Combat Shielding (Violet)": shielding_violet,
+    # The cure of a Spice addiction and its rare part (the mining plugin; the Medical Bench makes the serum)
+    "Clarity Serum": clarity_serum,
+    "Abyss Ichor": abyss_ichor,
+    # A market stall (ARP_H9Stalls) and the cloaking device's scanner (ARP_H9Cloak)
+    "Market Stall": market_stall,
+    "Scanning Device": scanning_device,
+    # Lenses ground from the asteroid's crystals (configs\\arp\\crafting_gun.ini)
+    "Focusing Lens": focusing_lens,
+    "Flawless Lens": flawless_lens,
+    # The backpacks that let a player carry more (ARP_H9Carry, docs\\ARP_CARRY.txt)
+    "Small Backpack": small_backpack,
+    "Large Backpack": large_backpack,
+    # The ore nodes (the mining plugin; models/h9/ore.mdl and w_ore.mdl, skins 0 to 5), as the rock and metal of each skin
+    "Iron Ore": lambda p: ore(p, (78, 74, 72), (112, 106, 102), (150, 62, 36), (204, 116, 80), halo=(104, 66, 42)),
+    "Copper Ore": lambda p: ore(p, (96, 86, 76), (132, 120, 106), COPPER, COPPER_HI, halo=(66, 160, 124)),
+    "Tin Ore": lambda p: ore(p, (92, 90, 86), (130, 128, 122), (172, 172, 166), (224, 224, 218), lumps=True),
+    "Silver Ore": lambda p: ore(p, (70, 72, 80), (104, 106, 116), (210, 214, 226), (255, 255, 255)),
+    "Titanium Ore": lambda p: ore(p, (72, 74, 82), (106, 110, 120), (128, 150, 184), (196, 214, 240)),
+    "Iridium Ore": lambda p: ore(p, (48, 44, 56), (78, 72, 90), (170, 146, 214), (236, 226, 255)),
+    "Coal": coal,
+    # What is made of the metals (ARP_H9Craft's smelter and its recipes) and the Smelter itself
+    "Copper Wire": copper_wire,
+    "Solder": solder,
+    "Silver Contacts": silver_contacts,
+    "Titanium Plate": titanium_plate,
+    "Iridium Ingot": iridium_ingot,
+    "Smelter": smelter,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
-STARTS = ["Ship Deed", "Combat Shielding (Yellow)", "Combat Shielding (Green)", "Combat Shielding (Blue)"]
+STARTS = ["Ship Deed", "Combat Shielding (Yellow)", "Combat Shielding (Green)", "Combat Shielding (Blue)", "Combat Shielding (Violet)"]
 # other spellings of a picture's name: the adventure's weapons (msscript/scripts/items), whose names hold no quotation marks
 ALSO = {
     "vz. 61 Skorpion": 'vz. 61 "Skorpion"',

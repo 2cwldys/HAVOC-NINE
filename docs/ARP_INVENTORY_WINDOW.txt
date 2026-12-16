@@ -20,7 +20,8 @@ and at a new map. While it is up the player can still walk; the mouse is not the
 The window. Eight cells across, four rows (a server may give more cells: the grid scrolls with the wheel or the arrows beside it). Each
 tile shows the item's picture (section 4; a monogram where it has none), the number in the stack at the top right, and its name, centred under the picture on as many lines as the tile has room for (section 4). A cell
 another exchange holds says HELD and cannot be used or dropped. The title says INVENTORY, how many cells are used of how many
-(FULL when none is free), the character's name, job, wallet and bank. The wallet is named CREDITS with the credit sign (CREDITS <sign> 1,250) where the money is credits, as the HUD's
+(FULL when none is free), then what he carries where the server has carry weight (docs\ARP_CARRY.txt): "Carry 22.5 / 50 kg" and a small bar, green under
+the load that slows him, yellow from it, red at a full load ("22.5/50 kg" where the title is narrow; 3.1, op 9), then the character's name, job, wallet and bank. The wallet is named CREDITS with the credit sign (CREDITS <sign> 1,250) where the money is credits, as the HUD's
 wallet line says it, and WALLET with the dollar sign (WALLET $ 1,250) as stock Apollo RP has it: the server says which (arp_h9_credits). The row under the grid says what the server
 answered to the last click (a refusal is yellow).
   * Left-click selects; the panel on the right shows its name, how many are in hand and its description, and the buttons USE, DROP ONE,
@@ -82,8 +83,10 @@ Server:  arp_h9_vgui, arp_h9_inv_window, arp_h9_inv_slots, arp_h9_inv_stack, arp
 ---------------
 
 A client says it can draw the window with the userinfo key _h9vgui at 6 or more (5 is H9Look, the aim plaque; 4 the buy window; 7 is 6
-and the credit sign, the cent sign Apollo RP shows for money with arp_h9_credits 1; 8 is 7 and the search window, H9Search; 9 is 8 and the money of a search; 10 is 9 and the context menu of the use key on a player, H9Ctx, section 7), and says 9 when cl_h9_ctxmenu is 0 and 5
-when cl_h9_arpinv or cl_h9_arpvgui is 0. The server sends the user messages below to such a client only (H9Search to one that says 8), and the client sends the
+and the credit sign, the cent sign Apollo RP shows for money with arp_h9_credits 1; 8 is 7 and the search window, H9Search; 9 is 8 and the money of a search; 10 is 9 and the context menu of the use key on a player, H9Ctx, section 7;
+11 is 10 and the faction window, H9FacWin; 12 is 11 and the crafting bench, H9Craft, 3.5), and says 10 when cl_h9_factionwin is 0, 9 when
+cl_h9_ctxmenu is 0 and 5 when cl_h9_arpinv or cl_h9_arpvgui is 0. The server sends the user messages below to such a client only (H9Search to one that
+says 8), and the client sends the
 console command h9inv. The layouts are the plugin's and the client's contract (the byte order is the engine's: little endian).
 
 Three plugin-registered user messages (H9Inv, H9Trade, H9Search), registered with engfunc(EngFunc_RegUserMsg, name, -1) exactly as ARP_Core registers H9ArpHud
@@ -117,7 +120,17 @@ sent staggered (one message per 0.02 s with a task, or fewer messages) so the re
   op 7 CLOSE  byte 7                                   (the server shuts the window: death, jail, cuffs, map change, window off)
   op 8 RESERVE byte 8; short first; byte count; then count x { short n }   (the count of each cell that an open exchange reserves;
               sent when it changes and with an exchange's OPEN; 0 = free)
-  Order after "h9inv open": OPEN, CATALOG..., SLOTS..., RESERVE (if an exchange is open).
+  op 9 CARRY  byte 9; byte flags (bit0 = shown: 0 hides the line); short load; short capacity (both tenths of a kg, 0..32767; capacity 1 or more when
+              shown); byte slow (arp_h9_carry_slow: the percent of the capacity from which he is slower; over 100 never)
+              The load on the title line, after the cell count: "Carry 22.5 / 50 kg" ("Carry " in the detail colour, the numbers green under `slow`,
+              yellow from it, red at the capacity or more) and a bar two characters wide with a notch at `slow`; where the title is too narrow for
+              those and the wallet's words, "22.5/50 kg" with the bar, then the words alone, then nothing (the cell count and the X are never covered).
+              ARP_Inventory sends it from ARP_H9Carry's numbers (H9Carry_Window) after every OPEN and when it changes while the window is open, at
+              most four a second, ONLY to a game whose userinfo says _msinv 4 or more (client.dll item 150: MS_PROTOCOL 4); an older game, whose
+              model counts an op it does not know as a bad message, is never sent one. The client keeps it while the window is open (a second OPEN
+              keeps it) and forgets it at CLOSE, at a new window and at a map change. The exchange and the search stand beside this window, so
+              its title shows the load while they are open.
+  Order after "h9inv open": OPEN, CATALOG..., SLOTS..., RESERVE (if an exchange is open), CARRY (to a game that says _msinv 4).
 
 3.2 h9inv  (client -> server).  A console command sent with pfnServerCmd:  h9inv <op> <args>
   open | close | tidy
@@ -172,6 +185,36 @@ D:\temp\wf\arpinv\DESIGN-M5.md; the plugin's own account is docs\ARP_INVENTORY.t
   it is open your own H9Inv messages keep flowing, and an H9Inv CLOSE closes the search with the window. The client's commands (through h9inv, ten a second):
   h9inv s take <cell> <n> (n of the cell <cell> of HIS grid) and h9inv s close. A take is never made by the client itself: the answer is H9Search SLOTS for his changed
   cell, H9Inv SLOTS for yours and an H9Search NOTE, and a take that cannot go on is answered by an H9Search CLOSE.
+
+3.5 H9Craft  (server -> client, to a client that says _h9vgui 12).  First byte = op. ARP_H9Craft.sma registers and sends it (its OP_ lines have
+the form of every op); reTS cl_dll\h9_arpinv_model.h reads it (CraftOp, OnCraft). The benches themselves, for players and admins: docs\ARP_CRAFTING.txt.
+  op 1 OPEN    byte 1; byte flags (0: none yet); short level (the player's Crafting level, -1 when the server has none); byte percent (how far he is
+               to the next level, 0..100); byte recipes (how many the bench has, 64 at most); string bench (its name)
+               the bench opens beside the inventory; a second OPEN starts it again
+  op 2 RECIPES byte 2; byte first; byte count; count x { short kind (the item it makes, 0 for one that has an effect alone); byte state (0 ready,
+               1 something is missing, 2 the Crafting level is too low; +16 when its things have to lie in its pattern); string name; string need
+               (what is missing, 48 at most) }
+  op 3 GRID    byte 3; 9 x { short kind; short count }   the nine tiles, three by three, kind 0 an empty one. What lies on a tile stays in the
+               player's inventory, held (the cell's reserved count), until the server says that the work is done
+  op 4 RESULT  byte 4; byte flags (bit0: the tiles make something, and the rest follows; without it nothing more); short kind; short count;
+               short times (how often the tiles' stacks are enough for it); short seconds; byte chance (percent); long price; byte level (the
+               Crafting level it needs); string what (the recipe's name); string effect (what it does beside the item or in its place); string
+               why (why it cannot be made now, "" when it can)
+  op 5 WORK    byte 5; short tenths in all (0: no work); short tenths done; byte left (how many are still to be made, this one among them): the bar
+  op 6 CLOSE   byte 6; byte why   the bench closes (the client does not read why)
+  op 7 SKILL   byte 7; short level; byte percent   the player's Crafting level, when it changes
+  The client's commands, through h9inv (ten a second, as the others; the server checks every argument):
+    h9inv c put <cell> <n> <tile>   n of an inventory cell onto a tile (the window sends 1 with shift, else all of the cell that is free);
+                                    tile 255: the first tile with that kind, else the first empty one
+    h9inv c back <tile> <n>         n of a tile back into the inventory; 0 all of it
+    h9inv c move <from> <to> <n>    n of a tile onto another; 0 all of it. A tile with another kind changes places with it
+    h9inv c recipe <row>            lays out that row's recipe from the inventory, as often as the things are there (where what is laid out
+                                    decides the grade: once, and the same row again lays out one more)
+    h9inv c craft <times>           starts the work: 1 for CRAFT ONE, RESULT's times for CRAFT ALL
+    h9inv c clear                   every tile back into the inventory
+    h9inv c stop                    stops the work; nothing is used up
+    h9inv c close                   closes the bench (a work that runs stops, nothing is used up)
+  While the work runs, every command but stop and close is refused with an H9Inv NOTE ("Stop the work first.").
 
 4. THE PICTURES
 ---------------
@@ -237,7 +280,8 @@ range, no terminator, negative, huge), the layout at seven screen sizes with and
 the windows stay on the screen), select, double-click, the menu, split, drag (move, combine, split, drop, offer, take back), show,
 the exchange (seal lock, money field, quick buttons, ESC), the search (its messages decoded and refused, the layout at seven screens and three grid lengths, select,
 double-click, the buttons, the right-click menu and the TAKE box, a drag onto the inventory, ESC and the X, the wheel and the arrows, my own window beside it),
-scrolling, the header's words (CREDITS with the credit sign and WALLET with $, at three screens), the picture of a tile at the layouts the game has (the 96 and 80 pixel tiles with the game's
+scrolling, the header's words (CREDITS with the credit sign and WALLET with $, at three screens), the load in the title (CARRY read and refused, its
+colours, its place after the count and before the buttons at four screens and two font widths, the shorter forms, with a search open), the picture of a tile at the layouts the game has (the 96 and 80 pixel tiles with the game's
 19 pixel font and a smaller one, the 48 pixel tile that holds the picture alone, a font too tall for a line under the picture, the offers, the other player's offer under the
 name the server sent), the names under the pictures (every name the game ships whole on the 96 pixel tile, most of them on the 80 pixel tile and the rest ending in dots, each
 line centred), the reading of the picture list (IconList in
@@ -301,6 +345,10 @@ h9_arpinv_model.h by a small C++ program, agreed after every message (25 seeds: 
      Item) a monogram, and its header says CREDITS with the credit sign. Open the real window (i): every tile of an item with a picture shows it (the Flashlight too), the name is
      under it, and the header says CREDITS <sign> and BANK <sign>. Set arp_h9_credits 0 on the server and rejoin: the same window says WALLET $ and BANK $, and the HUD's line says Wallet.
      cl_h9_arpinv_state Flashlight says frame 88. On a screen under 700 pixels high (800 x 600) the tiles hold the picture alone.
+ 18a. The load (client.dll item 150, ARP_Inventory and ARP_H9Carry of 2026-12-15, arp_h9_carry 1): open the window; the title says "INVENTORY  n / 64   Carry
+     x / 50 kg" with a green bar. Pick up crystals: the numbers follow within a second; past 75 percent they and the bar are yellow, at 100 red. On 800 x 600
+     the line still fits beside the count. Open an exchange or a search: the line stays in the inventory's title. cl_h9_arpinv_state says "carry: ...".
+     arp_h9_carry 0 on the server: the line goes. An older client: no line, and its cl_h9_arpinv_state counts no refused message.
  18. The names under the pictures (the client.dll with the larger tiles, 2026-11-11 evening). On a 1920 x 1080 screen the tiles are 96 pixels and every item's whole name is
      under its picture, centred, on up to three lines (Phone Prepaid Card on two); on 1280 x 720 or 1024 x 768 they are 80 pixels with two lines, and a name that needs more, or
      a word wider than the tile, ends in "..."; on 800 x 600 the 48 pixel tiles hold the picture alone. In an exchange the other player offers an item you do not carry: the

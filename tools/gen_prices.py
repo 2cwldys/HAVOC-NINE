@@ -270,7 +270,7 @@ def hours(n):
 
 def prices_paragraph(m):
     sp = scale_prices()
-    pay = {"Citizen": m.sql.jobs["Citizen"], "Merchant": m.sql.jobs["Merchant"], "Legate": m.sql.jobs["Legate"], "Lord Minister": m.sql.jobs["Lord Minister"]}
+    pay = {"Citizen": m.sql.jobs["Citizen"], "Merchant": m.sql.jobs["Merchant"], "Legate": m.sql.jobs["Legate"], "Lord Commander": m.sql.jobs["Lord Commander"]}
     hour = {k: v * 3600 // PAYDAY_SECONDS for k, v in pay.items()}
     per_hour = TAX_PERCENT * 60.0 / TAX_MINUTES
     tax = [int(math.ceil(p * TAX_PERCENT / 100.0)) * (60 // TAX_MINUTES) for p in sp]
@@ -278,15 +278,15 @@ def prices_paragraph(m):
     scale = ("PRICES are one geometric scale, the scale of the first file (round(1200 * 2^tier), to two significant figures) times %s, to two significant figures again "
              "(PRICE_MULTIPLIER in tools\\gen_prices.py), tier 0 to 5: %s. Every tier is twice the one before, within the rounding. The base, %s, is %s hours of a Citizen's pay "
              "(docs\\ARP_CONTENT.txt, section 3: a Citizen %d a minute, paid every %d seconds, so %s an hour; a Merchant's hour is %s) and is what the smallest property costs. "
-             "The dearest, %s, is %s hours of a Lord Minister's pay (%d a minute, %s an hour) and %s of a Legate's (%d a minute): a rank that has served a while can buy it; "
+             "The dearest, %s, is %s hours of a Lord Commander's pay (%d a minute, %s an hour) and %s of a Legate's (%d a minute): a rank that has served a while can buy it; "
              "a Citizen needs %d hours of pay. The property tax costs the owner %s percent of the price every %d minutes (%s percent an hour, arp_h9_tax_percent; he pays it by hand "
              "with /renew, or it is taken from his bank with arp_h9_tax_manual 0): tier 0 costs %s an hour (%d percent of a Citizen's pay), tier 3 (%s) %s (%d percent of a "
-             "Merchant's), tier 5 %s (%d percent of a Lord Minister's). A property's tier is its kind's base plus a step for its floor area, plus 1 when it has four or more "
+             "Merchant's), tier 5 %s (%d percent of a Lord Commander's). A property's tier is its kind's base plus a step for its floor area, plus 1 when it has four or more "
              "doors, at most 5:") % (
         ("%g" % PRICE_MULTIPLIER), "  ".join(commas(p) for p in sp), commas(sp[0]), hours(sp[0] / float(hour["Citizen"])), pay["Citizen"], PAYDAY_SECONDS, commas(hour["Citizen"]),
-        commas(hour["Merchant"]), commas(sp[5]), hours(sp[5] / float(hour["Lord Minister"])), pay["Lord Minister"], commas(hour["Lord Minister"]),
+        commas(hour["Merchant"]), commas(sp[5]), hours(sp[5] / float(hour["Lord Commander"])), pay["Lord Commander"], commas(hour["Lord Commander"]),
         hours(sp[5] / float(hour["Legate"])), pay["Legate"], int(round(sp[5] / float(hour["Citizen"]))), ("%g" % TAX_PERCENT), TAX_MINUTES, ("%g" % per_hour),
-        commas(tax[0]), pct(tax[0], hour["Citizen"]), commas(sp[3]), commas(tax[3]), pct(tax[3], hour["Merchant"]), commas(tax[5]), pct(tax[5], hour["Lord Minister"]))
+        commas(tax[0]), pct(tax[0], hour["Citizen"]), commas(sp[3]), commas(tax[3]), pct(tax[3], hour["Merchant"]), commas(tax[5]), pct(tax[5], hour["Lord Commander"]))
     return wrap_block(scale, 200)
 
 
@@ -357,7 +357,7 @@ def partition_paragraphs(m, c):
     t = ("h9_tsrp_hive: %d properties, %d door names (%d entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)\n"
          "%d are for sale until somebody has one: %d stand open to anyone until then (%s), "
          "%d are sealed to the Medical Division and keyholders (its letter keeps opening the doors after a sale), and %d are homes and businesses sealed until bought.\n"
-         "The other %d are state property: %d sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and %d open to everyone.") % (
+         "The other %d are state property: %d sealed to the Ministry's guards (the police letter a, or the Lord Commander's and the Lord Minister's g) and %d open to everyone.") % (
         c.total, c.doors, m.entities, c.sale, c.open, open_sale_text(m), c.letter, c.plain, c.state, c.state_letter, c.state_open)
     out = []
     for para in t.split("\n"):

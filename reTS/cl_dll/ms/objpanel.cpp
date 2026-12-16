@@ -14,13 +14,20 @@
 #include "objpanel.h"
 #include "objpanel_calc.h"
 #include "h9_windows.h" // where it lies among H9's windows
+#include "h9_minimize.h" // its "^" and "X"
 
 #include <stdio.h>
 #include <string.h>
 
+void IN_GetMousePos(int* mx, int* my);
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
+
 namespace
 {
 using namespace msobj;
+
+const char* const KEY_LIST = "Objectives"; // what h9min's memo calls the two, as Apollo RP's panels by their titles
+const char* const KEY_KEYS = "Keys";
 
 // The look: h9_arphud.cpp's colours
 const int LIT_R = 182, LIT_G = 145, LIT_B = 234;   // a heading
@@ -97,12 +104,15 @@ public:
 		m_iRows = 0;
 	}
 	bool Fits() const { return Height() + m_inT + m_inB <= m_iMaxTall; }
-	void End()
+	// rolled: rolled up, it ends under its heading's line
+	void End(bool rolled = false)
 	{
 		while (m_iRows > 1 && !Fits())
 			m_iRows--;
 		int tall = Max(Height() + m_inT + m_inB, m_corner ? 2 * m_corner + 4 : 8);
-		setSize(m_iWide, (tall + 7) / 8 * 8);
+		tall = (tall + 7) / 8 * 8;
+		m_iFullTall = rolled ? tall : 0;
+		setSize(m_iWide, rolled ? Min(tall, m_inT + m_iRowTall + m_iRowTall / 8 + 2 * Max(1, m_iRowTall / 14)) : tall);
 	}
 
 	void Add(int style, const char* text, const char* right = "", int have = 0, int need = 0)
@@ -163,8 +173,24 @@ public:
 		setVisible(false);
 	}
 	bool Up() const { return m_fAlpha > 0; }
+	int RowTall() const { return m_iRowTall; }
 
 protected:
+	// rolled up: the art as tall as it must be, which the panel's own box cuts under the heading's line, as Apollo RP's HUD panels are
+	void paintBackground() override
+	{
+		int wide, tall;
+		getSize(wide, tall);
+		CH9ArtBitmap* bitmap = m_iFullTall > tall && m_pArt ? H9ArtBitmap(m_pArt, wide, m_iFullTall, m_flScale) : nullptr;
+		if (!bitmap)
+		{
+			CH9Surface::paintBackground();
+			return;
+		}
+		bitmap->SetAlpha(m_iAlpha);
+		bitmap->setPos(0, 0);
+		bitmap->doPaint(this);
+	}
 	void paint() override
 	{
 		if (!m_pFont)
@@ -175,6 +201,7 @@ protected:
 		TextColour(tr, tg, tb);
 		const int fontTall = H9FontTall(m_pFont);
 		const int line = Max(1, m_iRowTall / 14);
+		PaintTitleBoxes();
 		int y = m_bBanner ? y0 + Max(0, (y1 - y0 - Height()) / 2) : y0;
 		for (int i = 0; i < m_iRows; i++)
 		{
@@ -249,6 +276,7 @@ private:
 	vgui::Font* m_pFont;
 	int m_iRowTall, m_iRows, m_iAvail, m_iWide = 64, m_iMaxTall = 64;
 	int m_inL = 0, m_inT = 0, m_inR = 0, m_inB = 0, m_corner = 0;
+	int m_iFullTall = 0; // rolled up: the art's height
 	float m_fAlpha;
 	DrawRow m_Rows[DRAW_ROWS];
 };
@@ -326,6 +354,20 @@ void Put(CMSPanel* p, int win, bool show, int x, int y)
 	p->setPos(x, y);
 }
 
+bool Rolled(const char* key)
+{
+	return H9Min_On() && H9Min_Remembered(h9min::MARK_HUD, key);
+}
+
+// Its boxes, and the one the mouse is on lit
+void Chrome(CMSPanel* p, const char* key)
+{
+	p->SetTitleBoxes(CH9Surface::TB_CLOSE | CH9Surface::TB_ROLL, p->RowTall(), Rolled(key), false);
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	p->SetTitleBoxHot(g_iVisibleMouse ? p->TitleBoxHit(mx, my) : 0);
+}
+
 void LayoutList()
 {
 	s_pList->Begin(20, 200, ScreenHeight * 45 / 100);
@@ -333,7 +375,7 @@ void LayoutList()
 	{
 		s_pList->Font(step);
 		s_pList->Add(RS_HEAD, "Objectives");
-		for (int i = 0; i < s_state.count; i++)
+		for (int i = 0; i < s_state.count && !Rolled(KEY_LIST); i++)
 		{
 			const Row& r = s_state.rows[i];
 			if (r.kind == 'O')
@@ -354,7 +396,7 @@ void LayoutList()
 		if (s_pList->Fits())
 			break;
 	}
-	s_pList->End();
+	s_pList->End(Rolled(KEY_LIST));
 }
 
 void LayoutPopup(const Popup& p)
@@ -389,7 +431,8 @@ void LayoutKeys()
 	{
 		s_pKeys->Font(step);
 		s_pKeys->Add(RS_HEAD, "Keys");
-		for (int i = 0; i < n; i++)
+		const bool rolled = Rolled(KEY_KEYS);
+		for (int i = 0; i < n && !rolled; i++)
 		{
 			const char* key = gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(defs[i].command) : nullptr;
 			if (key && !strcmp(key, "<NOT BOUND>"))
@@ -398,12 +441,15 @@ void LayoutKeys()
 			if (KeyRow(defs[i], mode, MSAbilityHud_Shown(), key, right, sizeof(right)))
 				s_pKeys->Add(RS_KEY, defs[i].what, right);
 		}
-		s_pKeys->Add(RS_GAP, "");
-		s_pKeys->Wrap(RS_DIM, "Type h9_keys in the console to see this again.");
+		if (!rolled)
+		{
+			s_pKeys->Add(RS_GAP, "");
+			s_pKeys->Wrap(RS_DIM, "Type h9_keys in the console to see this again.");
+		}
 		if (s_pKeys->Fits())
 			break;
 	}
-	s_pKeys->End();
+	s_pKeys->End(Rolled(KEY_KEYS));
 }
 
 // Once each, before the key list comes up: no key the player has bound is changed
@@ -442,8 +488,10 @@ void Frame()
 	if (dt < 0.0f || dt > 0.2f)
 		dt = 0.0f;
 	const float scale = UserScale();
-	const bool relayout = s_w != ScreenWidth || s_h != ScreenHeight || s_scale != scale;
-	s_w = ScreenWidth, s_h = ScreenHeight, s_scale = scale;
+	static int s_memo = -1; // what is rolled up or closed, as the panels were last laid out by it
+	const int memo = H9Min_On() ? H9Min_MemoGen() : -2;
+	const bool relayout = s_w != ScreenWidth || s_h != ScreenHeight || s_scale != scale || s_memo != memo;
+	s_w = ScreenWidth, s_h = ScreenHeight, s_scale = scale, s_memo = memo;
 
 	const bool drawn = PanelsOn() && now - s_lastDraw < 0.5f && now >= s_lastDraw && !gHUD.m_iIntermission && !gViewPort->IsScoreBoardVisible() &&
 		!TSHud_NoHud() && !MSCharSel_IsUp() && !gHUD.m_TSBuyMenu.IsUp();
@@ -458,7 +506,7 @@ void Frame()
 	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
 
 	// the list, at the right under TS's kill lines and the needs of Apollo RP's HUD
-	const bool list = ObjectivesOn() && s_state.count > 0 &&
+	const bool list = ObjectivesOn() && s_state.count > 0 && !(H9Min_On() && H9Min_Remembered(h9min::MARK_CLOSED, KEY_LIST)) &&
 		(s_cvMode->value != 2.0f || (s_state.changedAt >= 0 && now >= s_state.changedAt && now - s_state.changedAt < LIST_SHOW));
 	if (s_state.count > 0 && (s_listDirty || relayout))
 	{
@@ -468,6 +516,7 @@ void Frame()
 	s_pList->getSize(w, h);
 	Put(s_pList, s_iListWin, list, ScreenWidth - w - MARGIN, Min(Max(sy0, ScreenHeight * 28 / 100), Max(sy0, sy1 - h)));
 	s_pList->Show(list, dt);
+	Chrome(s_pList, KEY_LIST);
 
 	// the popup, at the top in the middle, under the notices and the boss bar
 	float strength;
@@ -507,6 +556,7 @@ void Frame()
 	s_pKeys->getSize(w, h);
 	Put(s_pKeys, s_iKeysWin, keys, MARGIN, Max(sy0, (sy0 + sy1 - h) / 2));
 	s_pKeys->Show(keys, dt);
+	Chrome(s_pKeys, KEY_KEYS);
 }
 
 void CmdKeys()
@@ -527,8 +577,16 @@ void CmdKeys()
 int __MsgFunc_MSObj(const char* pszName, int iSize, void* pbuf)
 {
 	(void)pszName;
-	if (Decode((const unsigned char*)pbuf, iSize, gHUD.m_flTime, s_state))
+	const unsigned char* buf = (const unsigned char*)pbuf;
+	if (Decode(buf, iSize, gHUD.m_flTime, s_state))
 		s_listDirty = true;
+	// he asked for the list (ms_objective, /objective, "Objectives" in /menu): it comes back after its X, and unrolled
+	if (iSize > 2 && buf[0] == OP_LIST && (buf[1] & PART_ASKED) && (buf[1] & PART_LAST) && H9Min_On())
+	{
+		H9Min_Remember(h9min::MARK_CLOSED, KEY_LIST, false);
+		H9Min_Remember(h9min::MARK_HUD, KEY_LIST, false);
+		s_listDirty = true;
+	}
 	return 1;
 }
 
@@ -590,6 +648,33 @@ void MSObjPanel_VidInit()
 void MSObjPanel_Mode(int mode)
 {
 	s_serverMode = mode;
+}
+
+bool MSObjPanel_Click(int mx, int my)
+{
+	if (!s_pList || !s_pKeys || !H9Min_On())
+		return false;
+	struct
+	{
+		CMSPanel* p;
+		const char* key;
+	} const both[2] = {{s_pList, KEY_LIST}, {s_pKeys, KEY_KEYS}};
+	for (const auto& b : both)
+	{
+		const int box = b.p->Up() ? b.p->TitleBoxHit(mx, my) : 0;
+		if (box == CH9Surface::TB_ROLL)
+			H9Min_Remember(h9min::MARK_HUD, b.key, !H9Min_Remembered(h9min::MARK_HUD, b.key));
+		else if (box == CH9Surface::TB_CLOSE && b.p == s_pKeys)
+			s_keysLeft = 0.0f;
+		else if (box == CH9Surface::TB_CLOSE)
+		{
+			H9Min_Remember(h9min::MARK_CLOSED, b.key, true);
+			gEngfuncs.Con_Printf("The objectives are closed: h9_hud_reopen shows them again.\n");
+		}
+		if (box)
+			return true;
+	}
+	return false;
 }
 
 bool MSObjPanel_CharacterMap()

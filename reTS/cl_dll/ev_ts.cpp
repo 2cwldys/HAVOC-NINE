@@ -74,6 +74,7 @@ static const char* const s_fireSound[] = {
 	/*42*/ "h9/mg42/fire.wav",
 	/*43*/ "h9/smartpistol/fire.wav", // the smart pistol's own report (export-weapons/smartpistol/build/make_sounds.py)
 	/*44*/ "h9/smartsmg/fire.wav",    // the smart SMG's own report (export-weapons/smartsmg/build/make_sounds.py)
+	/*45*/ "h9/mg42/fire.wav",        // the mining laser: the MG42's red beam, its sound too
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -101,6 +102,7 @@ static const char* const s_fireSilSound[] = {
 	/*42*/ nullptr,
 	/*43*/ nullptr, // the smart pistol takes no silencer
 	/*44*/ nullptr, // nor the smart SMG
+	/*45*/ nullptr, // nor the mining laser
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small

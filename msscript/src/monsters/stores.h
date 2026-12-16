@@ -42,3 +42,8 @@ void MSStore_ClearAll();										 // the map's end
 class CMSMonster;
 typedef bool (*msstoreoffer_f)(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, int Flags, const char *pszCallback);
 extern msstoreoffer_f g_MSStoreOffer;
+
+// A chest of the plugin's own that is no monster (strike.cpp's end chest and supply caches): its store, one for each player, offered
+// in the same window (chests.cpp's MSChests_OfferPlain), take-only; the owner hears of each take (Got of the entry Item; Item.Count
+// already the rest)
+typedef void (*mschesttaken_f)(CBasePlayer *pPlayer, msstore_t *pStore, const msstoreitem_t &Item, int Got);

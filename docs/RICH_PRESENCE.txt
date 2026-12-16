@@ -61,6 +61,8 @@
    2. the map's name: h9_te_ Team Elimination, h9_siege_ Siege, h9_up_ Capture the
       Uplink, h9_mw_ Mech Warrior, h9_ws_ Wave Survival, h9_as_ Assault, h9_dm_ Deathmatch, h9_tdm_ Team
       Deathmatch, h9_ctb_ Capture the Briefcase, h9_ctf_ Capture the Flag; a name
+      starting adv_ Adventure (the city gate's maps; a team game, so without this the
+      browser read Team Deathmatch); a name
       starting rp_ or tsrp_, or holding _rp_ or _tsrp_ anywhere, Roleplay; then a name
       starting ctb_ or holding _ctb_ anywhere Capture the Briefcase, and one starting
       ctf_ or holding _ctf_ Capture the Flag (TS's flag is the briefcase: one game);

@@ -33,6 +33,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <h9_mechpilot>
 #include <fun>
 #include <tsfun>
 #include <newmenus>
@@ -464,7 +465,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           45
+#define TSM_HANDS           46
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -1191,6 +1192,7 @@ new bool:g_has_mechrocket; // the game library has the Mech's rocket launcher (w
 new bool:g_has_mg42;    // the game library has the red laser MG42 (weapon 42): reTS registers h9_mg42
 new bool:g_has_smartpistol; // the game library has the smart pistol (weapon 43): reTS registers h9_smartpistol
 new bool:g_has_smartsmg;    // the game library has the smart SMG (weapon 44): reTS registers h9_smartsmg
+new bool:g_has_mininglaser; // the game library has the mining laser (weapon 45): reTS registers h9_mininglaser
 new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the PPSh-41 and the laser rifle, 0 is TS 3.0's own roster); 0 where the library has none
 
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
@@ -1293,35 +1295,36 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 
 // The default TS equipment menu's own figures for the weapons it sells, indexed by TS weapon id (0 = not sold): the price, the slots a weapon
 // takes of the 81 a player carries, and the attachments it mounts (1 silencer, 2 laser, 4 light, 8 scope). The smart pistol (43) and
-// the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns.
-new const TSM_LR_PRICE[45] =
+// the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
+// the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it.
+new const TSM_LR_PRICE[46] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0
 };
-new const TSM_LR_SLOTS[45] =
+new const TSM_LR_SLOTS[46] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70
 };
-new const TSM_LR_SUPPORT[45] =
+new const TSM_LR_SUPPORT[46] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[45][] =
+new const TSM_LR_NAME[46][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG"
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser"
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -1976,6 +1979,10 @@ new Float:g_plant_len;        // the plant sound's own length; it is not replaye
 new Float:g_plant_done_len;   // the SUCCESS plant.wav, reported by the siege dump
 new Float:g_boom_len[3];
 new g_obj_boom_spr;   // the explosion sprite's precache index, for the TE burst
+new g_mdl_mechgibs;   // models/mechgibs.mdl, a machine's metal debris as it bursts (0: not on disk)
+new g_cv_machine_gibs;   // tsm_machine_gibs: 0 leaves the debris out
+new g_cv_mech_pilot;   // tsm_mech_pilot: seconds a Mech's dead pilot lies by its wreck (h9_mechpilot.inc), 0 none
+new bool:g_pilot_ok[3];   // the pilots' models (MSR, Insurgents, no faction) are on disk and precached
 
 /*
  * THE SIEGE'S POPUPS. An H9 game draws the siege's alerts as notices that fade (h9_vgui.inc), the way
@@ -3263,7 +3270,7 @@ parse_weapon_list(idx, team, const field[])
 
 		strtok(pair, wpart, charsmax(wpart), cpart, charsmax(cpart), ':', 0);
 		new wid = str_to_num(wpart);
-		// the smart pistol (43) and the smart SMG (44) are in no class (the owner's decision, 2026-12-13): refused here
+		// the smart pistol (43), the smart SMG (44) and the mining laser (45) are in no class (the owner's decisions, 2026-12-13 and 14): refused here
 		if (wid < 1 || (wid > 36 && wid != TSW_PPSH41 && wid != TSW_LASERRIFLE && wid != TSM_WPN_ROCKET && wid != TSW_MG42))
 		{
 			tlog("[TSM] class %d team %d: ignoring out-of-range weapon id %d", idx + 1, team, wid);
@@ -4662,7 +4669,7 @@ precache_models_in_spec(const spec[])
  * raise TSM_HANDS, and run modelling/team-hands.mjs, which makes one copy for each set of
  * every v_*.mdl it finds in models/ and models/h9/. The H9 weapons are precached
  * only on a game library that has them (g_has_ppsh, g_has_laser, g_has_mechrocket, g_has_mg42, g_has_smartpistol,
- * g_has_smartsmg). The Mech's minigun
+ * g_has_smartsmg, g_has_mininglaser). The Mech's minigun
  * (models/h9/v_mechminigun.mdl) replaces the M60's viewmodel for the Mech only, see
  * fw_updateclientdata_post; it is precached when the file is there. Its world model
  * (models/h9/w_mechminigun.mdl, precache_mech_gun_world) is what an M60 a Mech throws to the floor lies there as,
@@ -4715,7 +4722,8 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_mechrocket.mdl",
 	"h9/v_mg42.mdl",
 	"h9/v_smartpistol.mdl",
-	"h9/v_smartsmg.mdl"
+	"h9/v_smartsmg.mdl",
+	"h9/v_mininglaser.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -4805,6 +4813,11 @@ precache_hands()
 		}
 
 		if ((equal(g_hand_files[i], "h9/v_smartpistol.mdl") && !g_has_smartpistol) || (equal(g_hand_files[i], "h9/v_smartsmg.mdl") && !g_has_smartsmg))
+		{
+			continue;
+		}
+
+		if (equal(g_hand_files[i], "h9/v_mininglaser.mdl") && !g_has_mininglaser)
 		{
 			continue;
 		}
@@ -5340,6 +5353,7 @@ public plugin_precache()
 	g_has_mg42 = cvar_exists("h9_mg42") != 0;
 	g_has_smartpistol = cvar_exists("h9_smartpistol") != 0;
 	g_has_smartsmg = cvar_exists("h9_smartsmg") != 0;
+	g_has_mininglaser = cvar_exists("h9_mininglaser") != 0;
 	g_pc_customweapons = get_cvar_pointer("h9_customweapons");
 	if (g_xash && !cvar_exists("sv_visiblemaxplayers"))
 	{
@@ -5385,6 +5399,8 @@ public plugin_precache()
 	g_cv_rp_hands_prolehealthy = register_cvar("tsm_rp_hands_prolehealthy", "proletarian_healthy");
 	g_cv_rp_hands_prolefem = register_cvar("tsm_rp_hands_prolefem", "prole_");
 	g_cv_rp_sounds = register_cvar("tsm_rp_sounds", "1");
+	g_cv_machine_gibs = register_cvar("tsm_machine_gibs", "1");
+	g_cv_mech_pilot = register_cvar("tsm_mech_pilot", "30");
 	g_cv_rp_range = register_cvar("tsm_rp_sound_range", "1200");
 	g_cv_music_rp = register_cvar("tsm_music_rp", "1");
 
@@ -5600,6 +5616,15 @@ public plugin_precache()
 	// The sprite TE_EXPLOSION draws is not a client default -- the packet
 	// carries the index, so it is precached here and passed at every burst.
 	g_obj_boom_spr = precache_model("sprites/zerogxplode.spr");
+	// A machine's metal debris, as ARP_H9Mech throws it when a mech explodes (valve/models: found through the game's own search)
+	if (file_exists("models/mechgibs.mdl", true))
+	{
+		g_mdl_mechgibs = precache_model("models/mechgibs.mdl");
+	}
+	// A Mech's pilot, thrown dead out of the wreck (h9_mechpilot.inc): his faction's soldier
+	g_pilot_ok[0] = h9pilot_precache(H9PILOT_MSR);
+	g_pilot_ok[1] = h9pilot_precache(H9PILOT_INS);
+	g_pilot_ok[2] = h9pilot_precache(H9PILOT_FREE);
 
 	// The success sound: the server's own plant.wav. Precached plainly -- a
 	// fresh install without it simply falls to the engine's same-name stock
@@ -11606,6 +11631,10 @@ custom_standin(w)
 		{
 			return TSW_MP7;
 		}
+		case TSW_MININGLASER:
+		{
+			return TSW_M60E3;
+		}
 	}
 	return 0;
 }
@@ -11643,6 +11672,10 @@ custom_present(w)
 		{
 			return g_has_smartsmg ? 1 : 0;
 		}
+		case TSW_MININGLASER:
+		{
+			return g_has_mininglaser ? 1 : 0;
+		}
 	}
 	return 0;
 }
@@ -11667,6 +11700,10 @@ lo_wpn(id, ci, team, i)
 /// launcher (41) is passed over by is_gun_id: no ammo native is asked about it.
 top_weapon_id()
 {
+	if (g_has_mininglaser)
+	{
+		return TSW_MININGLASER;
+	}
 	if (g_has_smartsmg)
 	{
 		return TSW_SMARTSMG;
@@ -12736,7 +12773,7 @@ top_up_reserve(target, rounds)
 
 	// Pass 1: the baseline, read BEFORE any write. That is what makes one
 	// caliber gain exactly `rounds` however many guns of it are carried.
-	new pre[TSW_SMARTSMG + 1];
+	new pre[TSW_MININGLASER + 1];
 	new top = top_weapon_id();
 	for (new w = 1; w <= top; w++)
 	{
@@ -14082,7 +14119,7 @@ public cmd_ammo(id)
 
 	// Pass 1: the baseline, read BEFORE any write. Shared calibers therefore
 	// share one baseline, which is what keeps the +25 per-caliber once.
-	new pre[TSW_SMARTSMG + 1];
+	new pre[TSW_MININGLASER + 1];
 	new top = top_weapon_id();
 	for (new w = 1; w <= top; w++)
 	{
@@ -19991,7 +20028,12 @@ perk_use(id)
 
 		// A forced door is the alarm's other trigger, same rule as the
 		// objectives: the round's first one starts the siren, and that is it.
-		alarm_start(id);
+		// Only where there is something to siege: on an uplink, a flag or a
+		// deathmatch map a locked door is a way through, not an attack.
+		if (siege_count() > 0)
+		{
+			alarm_start(id);
+		}
 		dbg("breacher %d forced '%s' (ent %d, %s)", id, cls, hit, locked ? "locked" : "listed");
 		return;
 	}
@@ -25441,6 +25483,50 @@ death_sound(id)
 		write_byte(20);                // framerate
 		write_byte(TE_EXPLFLAG_NONE);
 		message_end();
+
+		// and it flies apart into metal debris, as a mech does in Apollo RP and the adventure (ARP_H9Mech's boom)
+		if (g_mdl_mechgibs && get_pcvar_num(g_cv_machine_gibs))
+		{
+			message_begin_f(MSG_PVS, SVC_TEMPENTITY, dorigin);
+			write_byte(TE_BREAKMODEL);
+			write_coord(floatround(dorigin[0]));
+			write_coord(floatround(dorigin[1]));
+			write_coord(floatround(dorigin[2]));
+			write_coord(32);    // the size of the box it comes out of
+			write_coord(32);
+			write_coord(64);
+			write_coord(0);     // thrown upwards
+			write_coord(0);
+			write_coord(120);
+			write_byte(20);     // spread of the throw
+			write_short(g_mdl_mechgibs);
+			write_byte(14);     // pieces
+			write_byte(40);     // they lie 4 seconds
+			write_byte(0x02);   // BREAK_METAL: metal's bounce sounds
+			message_end();
+		}
+
+		// a Mech in a match had a pilot: his faction's soldier is thrown out dead, and his game's ragdolls let him fall as a body.
+		// Apollo RP's mechs (no match) are ARP_H9Mech's, which throws theirs itself.
+		if (get_pcvar_num(g_cv_enabled) && get_pcvar_float(g_cv_mech_pilot) > 0.0 && (containi(mdl, "mech_") != -1 || containi(g_model_chosen[id], "mech_") != -1))
+		{
+			new k = 2;
+			if (containi(mdl, "msr") != -1 || containi(g_model_chosen[id], "msr") != -1)
+			{
+				k = 0;
+			}
+			else if (containi(mdl, "ins") != -1 || containi(g_model_chosen[id], "ins") != -1)
+			{
+				k = 1;
+			}
+			if (g_pilot_ok[k])
+			{
+				new Float:ang[3], Float:at[3];
+				pev(id, pev_angles, ang);
+				pev(id, pev_origin, at);
+				h9pilot_body(k == 0 ? H9PILOT_MSR : (k == 1 ? H9PILOT_INS : H9PILOT_FREE), at, ang[1], get_pcvar_float(g_cv_mech_pilot));
+			}
+		}
 	}
 }
 
@@ -31490,17 +31576,17 @@ refresh_player_flags()
 
 lr_price(w)
 {
-	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_PRICE[w] : 0;
+	return (w >= 1 && w <= TSW_MININGLASER) ? TSM_LR_PRICE[w] : 0;
 }
 
 lr_slots(w)
 {
-	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_SLOTS[w] : 0;
+	return (w >= 1 && w <= TSW_MININGLASER) ? TSM_LR_SLOTS[w] : 0;
 }
 
 lr_support(w)
 {
-	return (w >= 1 && w <= TSW_SMARTSMG) ? TSM_LR_SUPPORT[w] : 0;
+	return (w >= 1 && w <= TSW_MININGLASER) ? TSM_LR_SUPPORT[w] : 0;
 }
 
 /// How many of a weapon one purchase may carry: 2 frag grenades, 5 combat knives, 10 seal knives. 0 for everything that is not a stack.

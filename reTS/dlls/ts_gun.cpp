@@ -210,10 +210,11 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
+// [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -605,7 +606,8 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1};
+// [45] mininglaser draw = seq 1 "draw" of its donor's model (v_m60).
 // [43] smartpistol, [44] smartsmg draw = seq 2 "draw" of their donors' models (v_glock18, v_pdw).
 // [42] mg42 draw = v_mg42.mdl seq 1 "draw" (the M60's).
 // [41] mechrocket draw = v_mechrocket.mdl seq 1 "draw". That model has six sequences of its own

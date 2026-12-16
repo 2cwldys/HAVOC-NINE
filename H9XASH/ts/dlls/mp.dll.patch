@@ -26,10 +26,13 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
                 the build of 2026-12-13 22:34 is both, cmake --build reTS\build-win32 --config Release (change 66)
-Size          : 1272832 bytes
-SHA256        : 7E3629A724721A44B7C3D35A273D96C6F075678BF386CC650F2913A26DDDEF69
-client.dll    : 2657792 bytes (its own client.dll.patch)
-SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
+                the build of 2026-12-14 21:17 is both, cmake -G "Visual Studio 17 2022" -A Win32, VS 2022 Build Tools (MSVC 14.44) (change 67)
+                the build of 2026-12-15 is both, cmake --build reTS\build-win32 --config Release --target hl client (change 68)
+                the build of 2026-12-15 05:04 is target hl alone, cmake --build reTS\build-win32 --config Release --target hl (change 69)
+Size          : 1268224 bytes
+SHA256        : 916ECCBDE210F73650BF22DD3AC1DFA57AFA75C17DB86ED6D283A84847C789F2
+client.dll    : 2682368 bytes (its own client.dll.patch)
+SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1128,3 +1131,33 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    tools\weapon_tables_check.py PASS (45 weapon ids, 17 calibers).
 
     mp.dll MD5 : 6284b2095bc5983ad6cb238062f9f241
+
+67. The mining laser, weapon 45, and caliber 17, mining cells (2026-12-14; docs\ARP_MINING.txt, reference\DEVIATIONS.md)
+   dlls/ts_weapon_info.cpp, .h: TSW_MININGLASER 45, a copy of the M60E3's row with its own name, models (models\h9\v_, p_ and
+   w_mininglaser.mdl, export-weapons\mininglaser), the red laser MG42's fire sound, no shell, a clip of 100, a shot each 0.1 s,
+   the price 15000, no attachment, no akimbo pair, and SetSpartaWeapon 3 a shot with little spread and kick: a tool that barely
+   hurts anyone; TSW_COUNT 46. Caliber 17 (TS_CALIBER_MINING), "Mining Cell", 100 rounds a buy for 250, carried 400, 200 and 100
+   in the carry tables' three modes; TS_NUM_CALIBERS 18. TS_IsEnergyWeapon and TS_IsEnergyCaliber know them. TS_IsNotForSale (new:
+   the smart guns and the mining laser): dlls/ts_buy.cpp BuyWeapon refuses it. ts_gun.cpp: the slot order and the draw sequences
+   know it. dlls/game.cpp: the cvar h9_mininglaser (1, set by the library). Tests: tools\weapon_tables_check.py PASS (46 weapon ids, 18 calibers). Not
+   seen in a game yet.
+
+    mp.dll MD5 : 1c55b6285055e3805e6f9fb04b25d0d1
+
+68. Combat shielding in violet, colour 4 (2026-12-15; docs\ARP_SHIELDING.txt, docs\ARP_MINING.txt; with client.dll item 148)
+   dlls/h9_shielding.cpp: h9_shielding on takes colour 4, violet (Combat Shielding (Violet) of ARP_H9Shielding, made of Voidstone
+   at a Crafting Bench), as it takes 1 to 3; its sounds are a little lower than blue's. The new cvar h9_shielding_violet (1, set
+   by the library) says so: ARP_H9Shielding sends violet as blue (3) to a library without it. Nothing else changes. Not seen in a
+   game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : cd68d4660f2804e5185d112cbe7d259a
+
+69. No stunt for a player too heavily loaded: the physics key h9ns (2026-12-15; docs\ARP_CARRY.txt)
+   dlls/ts_stunt.h, .cpp: H9NoStunts(ent) reads the player's physics key h9ns, which Apollo RP's ARP_H9Carry sets to 1 while his
+   load is at arp_h9_carry_stunts percent of what he can carry or more (and to 0 below it). CTSStunt::HandleStunt then starts no
+   stunt (no dive, wall jump, wall climb or roll); +alt1 standing still on the ground (slower than 80) is still bullet time.
+   dlls/player.cpp: CBasePlayer::Jump starts no wheel flip (the double tap of jump, GoWheel) for him; the jump itself stays. A
+   server without ARP_H9Carry never sets the key, and nothing changes. Built with no warning. Not seen in a game yet; the Linux
+   mp.so is not built here.
+
+    mp.dll MD5 : e7c2d7420b86629c19d04bd1c87a7e24

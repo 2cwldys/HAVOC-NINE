@@ -174,10 +174,11 @@ static void set_ammo(int cal, float f0, int price, int kind, int mag,
 // client (the SrvSett id-2 handler calls it so purchase/ammo bookkeeping matches).
 void Set_ammo_count(int mode)
 {
-	// caliber 16, the MG42's red energy cells, carries what caliber 4 (the M60E3's 5.56) does
-	static const int mode0[TS_NUM_CALIBERS - 1] = {210, 175, 60, 120, 70, 90, 160, 30, 90, 150, 50, 300, 35, 213, 140, 120};
-	static const int mode1[TS_NUM_CALIBERS - 1] = {90, 50, 32, 60, 21, 60, 40, 10, 30, 34, 15, 100, 15, 142, 70, 60};
-	static const int mode2[TS_NUM_CALIBERS - 1] = {30, 25, 16, 30, 7, 30, 20, 5, 15, 17, 5, 40, 5, 71, 35, 30};
+	// caliber 16, the MG42's red energy cells, carries what caliber 4 (the M60E3's 5.56) does; 17, the mining laser's cells,
+	// four of its 100-cell packs (two, one at the lower counts)
+	static const int mode0[TS_NUM_CALIBERS - 1] = {210, 175, 60, 120, 70, 90, 160, 30, 90, 150, 50, 300, 35, 213, 140, 120, 400};
+	static const int mode1[TS_NUM_CALIBERS - 1] = {90, 50, 32, 60, 21, 60, 40, 10, 30, 34, 15, 100, 15, 142, 70, 60, 200};
+	static const int mode2[TS_NUM_CALIBERS - 1] = {30, 25, 16, 30, 7, 30, 20, 5, 15, 17, 5, 40, 5, 71, 35, 30, 100};
 	for (int cal = 1; cal < TS_NUM_CALIBERS; cal++)
 	{
 		int v;
@@ -221,6 +222,9 @@ void compile_ammo_info(void)
 	// the MG42's: bought as caliber 4 (the M60E3's 5.56) is, and a bolt is stopped by the first surface it meets and flies
 	// as the laser rifle's does
 	set_ammo(16, 0.3f, 80, 2, 30, 0.0f, 150, 700, "Red Energy Cell");
+	// the mining laser's: a pack is 100 cells (the Dock Master's, 250); its beam is stopped by the first surface it meets, keeps
+	// its full strength to about 600 units (range unit 60) and flies at 900 x 40 units a second
+	set_ammo(17, 0.3f, 250, 2, 100, 0.0f, 60, 900, "Mining Cell");
 	Set_ammo_count(0);
 	g_ammoInfoCompiled = true;
 }
@@ -1210,6 +1214,35 @@ void compile_weapons_info()
     // Its own feel (as the pistol's): slower than the MP7, less than half the kick, half the spread growth
     sm.flFireRate = 0.085f;
     SetSpartaWeapon(TSW_SMARTSMG, 0.005f, 0.4f, 0.003f, 16.0f);
+  }
+
+  // The mining laser (H9 addition, TSW_MININGLASER; docs/ARP_MINING.txt). A tool for mining, not a weapon: Apollo RP's crystals
+  // break only under its beam, and it barely hurts people or monsters (3 a hit). The row starts as the M60E3's, whole: its models
+  // are the M60's with the laser on its bones (export-weapons/mininglaser), so the animation blocks, the gunbash, the draw, fire and
+  // reload sequences, the slot cost and the reload time are the M60's. Its own: name, models, sound (the MG42's), no shell, its
+  // cells (caliber 17, a 100-cell pack), a steady beam (fast, a tenth of the M60's kick, a quarter of its spread), no attachment,
+  // the price. Not in the buy menu (TS_IsNotForSale): the Dock Master sells it and the Crafting Bench makes it.
+  {
+    s_weapon_info &ml = g_weaponInfo[TSW_MININGLASER];
+    ml = g_weaponInfo[TSW_M60];
+    ml.pszName = "Mining Laser";
+    ml.pszViewModel = "models/h9/v_mininglaser.mdl";
+    ml.pszPlayerModel = "models/h9/p_mininglaser.mdl";
+    ml.pszPlayerModelSil = nullptr;
+    ml.pszWorldModel = "models/h9/w_mininglaser.mdl";
+    ml.pszFireSound = "h9/mg42/fire.wav";
+    ml.pszAltSound = nullptr;
+    ml.pszShellModel = nullptr;
+    ml.iShellSetback = 0;
+    ml.iClip = 100;
+    ml.flFireRate = 0.1f;
+    ml.iCaliber = TS_CALIBER_MINING;
+    ml.iPrice = 15000;
+    ml.attachSupported = 0;
+    ml.attachBuiltin = 0;
+    ml.iAkimboType = -1;
+    ml.iSingleType = TSW_MININGLASER;
+    SetSpartaWeapon(TSW_MININGLASER, 0.004f, 0.15f, 0.001f, 3.0f);
   }
 
   // the original chains the ammo table + the falloff LUT off the weapon-table build:

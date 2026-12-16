@@ -29,7 +29,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
    rain, the sky's own greyed for the rest. It is round the player himself, already at his eye, and thickens with the distance, but never
    hides someone close by. Fog: a quarter at the eye, a third at 150 units, two thirds at 700. A storm: a sixth at the eye, a quarter at 200.
-   A blizzard or a sandstorm: 30 percent at the eye, 45 at 200, all of it at about 900. Rain: a tenth at the eye, a quarter at 700. Indoors
+   A blizzard or a sandstorm: 30 percent at the eye, 45 at 200, all of it at about 900. Players and creatures do not vanish at that distance:
+   a fifth of their own colour is left there, and they are gone at 1.75 times as far. The same for everybody. Rain: a tenth at the eye, a quarter at 700. Indoors
    less of it. In the match modes none nearer than 200 units, and a fifth as thick. The new renderer (h9_newrenderer 1) shows it as the
    old one does.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
@@ -206,5 +207,6 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  h9_weather.sma, include\h9_weather_calc.inc      what the weather is; the plugin
  reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints, the drops on the screen; client.dll
  engine-h9-weather.patch                          the fog drawn whatever gl_fog says, and the snow and water on the ground; ref_gl.dll
+ engine-h9-fogplayers.patch                       players and creatures that do not vanish at the fog's end or behind a haze sprite; ref_gl.dll
  configs\h9_weather.cfg, h9_weather_maps.ini, h9_weather_regions.ini
  modelling\make-weather-art.py                    makes the pictures and the sounds

@@ -7,17 +7,28 @@
 // "link <a> <b>", a walk between two of these points. A roleplay map without the file has no mutants. Any other map without
 // it learns its points as it is played: the floor players and bots stand on, and their walks from one to the next.
 //
-// THREE SETS OF RATES. A roleplay map has few and rare ones (msscript_mutants, msscript_mutants_every). A match has many
-// (msscript_mutants_match, msscript_mutants_match_every): a third side both teams have to reckon with. Wave Survival (an h9_ws_ map,
+// THREE SETS OF RATES. A roleplay map has few and rare ones (msscript_mutants, msscript_mutants_every). A match has more
+// (msscript_mutants_match, msscript_mutants_match_every): a third side both teams have to reckon with, but not a flood (the owner,
+// 2026-12-15: 12 alive and one every 5 seconds overwhelmed the players in every mode; now 6 and one every 20). Only where the
+// match mode plays (ts_matchmode's tsm_enabled 1): a map that plays as the game ships, TS's deathmatch above all (h9_dm_, h9_tdm_,
+// the capture game's ctb_ and ctf_, ts_ and any other name: ts_matchmode turns tsm_enabled off there), has none (the owner, 2026-12-15). Wave Survival (an h9_ws_ map,
 // tsm_mutants_mode 1) has waves of its own, so it has the roleplay map's rates.
 //
 //   msscript_mutants <n>            how many may be alive at once, 0 to 32 (default 3); 0: none come in any mode, and those here go
 //   msscript_mutants_every <s>      the seconds between two of them, on average (default 240)
-//   msscript_mutants_match <n>      a match: how many may be alive at once, 0 to 32 (default 12)
-//   msscript_mutants_match_every <s>  a match: the seconds between two of them, on average (default 5)
+//   msscript_mutants_match <n>      a match: how many may be alive at once, 0 to 32 (default 6)
+//   msscript_mutants_match_every <s>  a match: the seconds between two of them, on average (default 20)
 //   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
 //                                   goes makes room at its spot
 //   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
+//   msscript_mutants_strong <pct>   (default 0) that share of those that come, 0 to 100, are of the strongest kinds (the list below),
+//                                   picked among them; the rest as before. A map's config sets it (h9_mw_asteroid's), game.cfg puts it
+//                                   back to 0 on the next map
+//
+// THE STRONGEST. addons/msscript/mutants/<map>.strong.ini when that map has one, else addons/msscript/mutants/strong.ini, else the list
+// built in here (s_StrongBuiltIn: every kind of 600 health or more). Read as a map starts. One kind a line, its script with or without
+// "monsters/", and a number after it if it is to come more or less often than its own weight (the City/Other column below); ";" and
+// "//" begin a comment. Only the kinds of s_Kinds can be named: they are the ones loaded on every map (world.cpp's MSHOST_MUTANTS).
 //   msscript_mutants_not <words>    (default "ts_") none on a map whose name begins with one of these words, divided by spaces;
 //                                   roleplay maps have theirs all the same. Read as a map starts
 //   msscript_mutants_log 0|1|2      (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom)
@@ -77,12 +88,13 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 
 static cvar_t s_Most = {"msscript_mutants", "3", FCVAR_SERVER};
 static cvar_t s_Every = {"msscript_mutants_every", "240", 0};
-static cvar_t s_MatchMost = {"msscript_mutants_match", "12", FCVAR_SERVER};
-static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "5", 0};
+static cvar_t s_MatchMost = {"msscript_mutants_match", "6", FCVAR_SERVER};
+static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "20", 0};
 static cvar_t s_PerSpot = {"msscript_mutants_spot", "1", 0};
 static cvar_t s_All = {"msscript_mutants_all", "1", FCVAR_SERVER};
 static cvar_t s_Not = {"msscript_mutants_not", "ts_", 0};
 static cvar_t s_Log = {"msscript_mutants_log", "0", 0};
+static cvar_t s_Strong = {"msscript_mutants_strong", "0", 0};
 
 // How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
 // ones only at a big spot. One that comes on other maps must be in world.cpp's MSHOST_MUTANTS, in cities in MSHOST_MONSTERS.
@@ -178,6 +190,110 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/huge_mutant_alpha", 1, 1, true},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
+// The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
+// strong.ini has them
+static const char *s_StrongBuiltIn[] = {
+	"monsters/shambler_mutant", "monsters/stealth_mutant_toxic", "monsters/brute_mutant", "monsters/brute_mutant_toxic",
+	"monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha", "monsters/beak_mutant_alpha",
+	"monsters/big_demonwing_mutant_alpha", "monsters/huge_demonwing_mutant", "monsters/huge_demonwing_mutant_toxic",
+	"monsters/huge_demonwing_mutant_acid", "monsters/huge_demonwing_mutant_alpha", "monsters/fire_demonwing_mutant",
+	"monsters/fire_demonwing_mutant_toxic", "monsters/fire_demonwing_mutant_acid", "monsters/fire_demonwing_mutant_alpha",
+	"monsters/hunter_mutant_toxic", "monsters/hunter_mutant_acid", "monsters/hunter_mutant_alpha", "monsters/horror_mutant_toxic",
+	"monsters/horror_mutant_acid", "monsters/horror_mutant_alpha", "monsters/ravenous_mutant", "monsters/ravenous_mutant_toxic",
+	"monsters/ravenous_mutant_acid", "monsters/ravenous_mutant_alpha", "monsters/ember_ravenous_mutant",
+	"monsters/ember_ravenous_mutant_toxic", "monsters/ember_ravenous_mutant_acid", "monsters/ember_ravenous_mutant_alpha",
+	"monsters/pale_ravenous_mutant", "monsters/pale_ravenous_mutant_toxic", "monsters/pale_ravenous_mutant_acid",
+	"monsters/pale_ravenous_mutant_alpha", "monsters/skeleton_mutant_toxic", "monsters/skeleton_mutant_acid",
+	"monsters/skeleton_mutant_alpha", "monsters/great_shambler_mutant", "monsters/great_shambler_mutant_toxic",
+	"monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha", "monsters/tube_mutant_toxic",
+	"monsters/tube_mutant_alpha", "monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid",
+	"monsters/huge_mutant_alpha",
+};
+// Each kind's place among the strongest on this map: 0 not one of them, -1 with its own weight, else the weight its line gave
+static int Weight(const lurkkind_t &K, bool Big);
+static int s_StrongW[LURK_KINDS];
+static int s_nStrong;
+static char s_StrongFrom[96];
+static int KindOf(const char *pszName)
+{
+	for (int i = 0; i < LURK_KINDS; i++)
+		if (!stricmp(s_Kinds[i].Script, pszName) || !stricmp(s_Kinds[i].Script + 9, pszName)) // + 9: after "monsters/"
+			return i;
+	return -1;
+}
+// A strong.ini: true when it named at least one kind
+static bool StrongFile(const char *pszPath)
+{
+	int Size = 0;
+	byte *pFile = g_engfuncs.pfnLoadFileForMe((char *)pszPath, &Size);
+	if (!pFile)
+		return false;
+	memset(s_StrongW, 0, sizeof(s_StrongW));
+	s_nStrong = 0;
+	const char *p = (const char *)pFile, *End = p + Size;
+	while (p < End)
+	{
+		char Line[160];
+		int n = 0;
+		for (; p < End && *p != '\n'; p++)
+			if (n < (int)sizeof(Line) - 1 && *p != '\r')
+				Line[n++] = *p;
+		Line[n] = 0;
+		p++;
+		for (char *c = Line; *c; c++)
+			if (*c == ';' || (c[0] == '/' && c[1] == '/'))
+			{
+				*c = 0;
+				break;
+			}
+		char Name[96];
+		int W = -1;
+		if (sscanf(Line, "%95s %d", Name, &W) < 1)
+			continue;
+		int k = KindOf(Name);
+		if (k < 0)
+		{
+			ALERT(at_console, "msscript: %s names %s, which is no mutant that comes (lurkers.cpp's s_Kinds): left out\n", pszPath, Name);
+			continue;
+		}
+		if (!s_StrongW[k])
+			s_nStrong++;
+		s_StrongW[k] = W < 0 ? -1 : W;
+	}
+	g_engfuncs.pfnFreeFile(pFile);
+	if (!s_nStrong)
+		return false;
+	strncpy(s_StrongFrom, pszPath, sizeof(s_StrongFrom) - 1);
+	s_StrongFrom[sizeof(s_StrongFrom) - 1] = 0;
+	return true;
+}
+static void LoadStrong(const char *pszMap)
+{
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "addons/msscript/mutants/%s.strong.ini", pszMap);
+	cPath[sizeof(cPath) - 1] = 0;
+	if (StrongFile(cPath) || StrongFile("addons/msscript/mutants/strong.ini"))
+		return;
+	memset(s_StrongW, 0, sizeof(s_StrongW));
+	s_nStrong = 0;
+	for (size_t i = 0; i < sizeof(s_StrongBuiltIn) / sizeof(s_StrongBuiltIn[0]); i++)
+	{
+		int k = KindOf(s_StrongBuiltIn[i]);
+		if (k >= 0 && !s_StrongW[k])
+		{
+			s_StrongW[k] = -1;
+			s_nStrong++;
+		}
+	}
+	strcpy(s_StrongFrom, "the built-in list");
+}
+// A kind's weight among the strongest, at this spot
+static int StrongWeight(int i, bool Big)
+{
+	if (!s_StrongW[i] || (s_Kinds[i].Big && !Big))
+		return 0;
+	return s_StrongW[i] < 0 ? Weight(s_Kinds[i], Big) : s_StrongW[i];
+}
 
 struct lurknode_t
 {
@@ -252,8 +368,17 @@ static void Tell(int Level, const char *pszFormat, ...)
 // Wave Survival's waves are ts_survival's bots. Many mutants would kill them, and so clear its waves
 static bool WaveSurvival() { return !strnicmp(STRING(gpGlobals->mapname), "h9_ws_", 6) && CVAR_GET_FLOAT("tsm_mutants_mode") != 0; }
 static bool Match() { return MSHost_Mode() == MSMODE_OFF && !WaveSurvival(); }
+// Whether the match mode plays this map: ts_matchmode's tsm_enabled, which it turns off on a map that plays as the game ships. A server
+// without ts_matchmode has no match mode at all
+static bool MatchModeOn()
+{
+	cvar_t *p = CVAR_GET_POINTER("tsm_enabled");
+	return p && p->value != 0;
+}
 static int Most()
 {
+	if (Match() && !MatchModeOn())
+		return 0; // TS's deathmatch and the other modes as the game ships: no mutants
 	int n = (int)CVAR_GET_FLOAT(s_Most.name);
 	if (n > 0 && Match())
 		n = (int)CVAR_GET_FLOAT(s_MatchMost.name);
@@ -290,6 +415,7 @@ void MSLurk_MapStart(const char *pszMap)
 	s_File = false;
 	s_NextAlso = 0;
 	s_nStarts = -1;
+	LoadStrong(pszMap);
 	if (!MSHost_Lurkers())
 		return;
 	char cPath[128];
@@ -598,17 +724,24 @@ static int Weight(const lurkkind_t &K, bool Big)
 {
 	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
 }
+// Strong: only the strongest kinds (msscript_mutants_strong's share); none of them fits this spot, then any kind
 static const char *PickKind(bool Big)
 {
-	int Sum = 0;
-	for (int i = 0; i < LURK_KINDS; i++)
-		Sum += Weight(s_Kinds[i], Big);
-	int Roll = RANDOM_LONG(1, Sum);
-	for (int i = 0; i < LURK_KINDS; i++)
+	bool Strong = s_Strong.value > 0 && RANDOM_LONG(1, 100) <= (int)s_Strong.value;
+	for (int Pass = Strong ? 0 : 1; Pass < 2; Pass++)
 	{
-		int W = Weight(s_Kinds[i], Big);
-		if (W && (Roll -= W) <= 0)
-			return s_Kinds[i].Script;
+		int Sum = 0;
+		for (int i = 0; i < LURK_KINDS; i++)
+			Sum += Pass ? Weight(s_Kinds[i], Big) : StrongWeight(i, Big);
+		if (!Sum)
+			continue;
+		int Roll = RANDOM_LONG(1, Sum);
+		for (int i = 0; i < LURK_KINDS; i++)
+		{
+			int W = Pass ? Weight(s_Kinds[i], Big) : StrongWeight(i, Big);
+			if (W && (Roll -= W) <= 0)
+				return s_Kinds[i].Script;
+		}
 	}
 	return s_Kinds[0].Script;
 }
@@ -1020,6 +1153,7 @@ static void Cmd_Show()
 	SERVER_PRINT(UTIL_VarArgs("mutants (%s): at most %d, one every %.0f s on average: %d %s spots on %s, %d points with %d links, the next one due in %.0f s\n",
 							  MSHost_Mode() == MSMODE_RP ? "roleplay" : WaveSurvival() ? "Wave Survival, the roleplay rates" : Match() ? "a match" : MSHost_ModeName(), Most(), Every(), s_nSpots,
 							  s_Learn ? "learned" : "dark", STRING(gpGlobals->mapname), s_nNodes, s_nLinks, max(0.0f, s_NextAt - gpGlobals->time)));
+	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, s_Strong.value));
 	SERVER_PRINT(UTIL_VarArgs("  in %.1f minutes: %d attempts, %d came (%.1f a minute), %d killed, %d went by themselves\n", Minutes, s_Tries, s_Came, s_Came / Minutes, s_Died, s_Went));
 	for (int i = 0; i < LURK_MAX; i++)
 		if (CMSMonster *pMonster = Living(s_Live[i]))
@@ -1060,6 +1194,7 @@ void MSLurk_Register()
 	CVAR_REGISTER(&s_All);
 	CVAR_REGISTER(&s_Not);
 	CVAR_REGISTER(&s_Log);
+	CVAR_REGISTER(&s_Strong);
 	REG_SVR_COMMAND("msscript_mutants_show", Cmd_Show);
 	REG_SVR_COMMAND("msscript_mutants_now", Cmd_Now);
 	REG_SVR_COMMAND("msscript_mutants_clear", Cmd_Clear);

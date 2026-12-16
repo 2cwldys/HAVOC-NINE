@@ -28,8 +28,17 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
                 the build of 2026-12-10 02:59 is target client alone (item 106)
                 the build of 2026-12-13 22:34 is both targets, cmake --build reTS\build-win32 --config Release (items 140 and 141)
-Size          : 2657792 bytes
-SHA256        : 91D3882A86B9A69034C0AFEDC551FC318D939225C68D1FC5C635947C5B55548E
+                the build of 2026-12-14 is target client alone, cmake 4.5.1, Visual Studio Build Tools 2022 (item 142)
+                the build of 2026-12-14 01:23 is target client alone (item 143)
+                the build of 2026-12-14 02:32 is target client alone (item 144)
+                the build of 2026-12-14 21:17 is both targets, cmake -G "Visual Studio 17 2022" -A Win32 (item 146)
+                the build of 2026-12-15 is target client alone (item 147)
+                the build of 2026-12-15 later is both targets, cmake --build reTS\build-win32 --config Release --target hl client (item 148)
+                the build of 2026-12-15 02:05 is target client alone, cmake --build reTS\build-win32 --config Release --target client rage_test (item 149)
+                the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
+                the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
+Size          : 2691072 bytes
+SHA256        : 2777DEB75EA2D6C5A1AB7F0221494832E2701E98EB09B102B7023F5963099FD6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2165,3 +2174,117 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Tests: smartlock_test 57 passed, 0 failed; handsgen_test 136 checks, 0 failed (45 view models).
 
     client.dll MD5 : dcdbea58ef5670dcdba71eb148d4c929
+
+142. The "^", the "_" and the "X" on the adventure's windows (owner 2026-12-13; docs\H9_VGUI.txt, 10)
+   cl_dll/vgui_H9Panel.h, .cpp: CH9Surface has the boxes of a title's row (SetTitleBoxes, TitleBoxHit, PaintTitleBoxes), and a
+   server's panel is rolled up to its title (CH9ServerPanel::SetChrome). cl_dll/h9_vgui.cpp: the panels "ms.*" but ms.char (the
+   skills, the travel vote, the talk) are windows of the kind PANEL for h9_minimize, h9_rollup and h9_restore; rolled up or
+   minimized their number keys are the weapons'; the X is ESC's close. cl_dll/h9_minimize.h, .cpp: an owner says what is kept of it
+   (keeps): the skills rolled up, nothing of a vote or a talk. cl_dll/ms/objpanel.cpp, .h: the objectives and the key list have
+   the HUD panels' "^" and "X". Tests: minimize_test 4059 passed, windows_test 297 passed, objpanel_test 50 passed, 0 failed. Seen
+   in a game on adv_mars: the skills, the objectives and the key list, each box pressed; the travel vote and the talk not.
+
+    client.dll MD5 : ba935839bf9ea8ce8caf7229e5035480
+
+143. The crafting benches' window (2026-12-14; docs\ARP_CRAFTING.txt; with ARP_H9Craft and ARP_Inventory)
+   _h9vgui 12 (cl_dll/h9_vgui.h). cl_dll/h9_arpinv_model.h reads the message H9Craft (the bench's name, the nine places, the result, the
+   recipes with what is missing, the bar); h9_arpinv_ui.h, h9_arpinv_draw.h and h9_arpinv.cpp draw it beside the inventory: tiles dragged
+   onto the bench, CRAFT ONE, CRAFT ALL, CLEAR, the list, its "^" and X; the client command is "h9inv c ...". What lies on the bench is
+   greyed in the inventory. sprites/h9_arpicons.spr has the pictures of the benches and the materials. An older server sends no H9Craft.
+   Tests: test_arpinv 35284 passed, test_arpctx 41031 passed, 0 failed; test_noticelines as before. Seen in a game on h9_tsrp_hive: the
+   three benches, a pattern, a craft done and one that failed, a full inventory, too few credits.
+
+    client.dll MD5 : df325f1e9da7c0f675ea474e3344877d
+
+144. An officer's line in the faction window (2026-12-14; docs\ARP_FACTIONS.txt, 1b; with ARP_H9Ranks and ARP_H9Factions)
+   cl_dll/h9_faction_model.h: flag 64 of the head (HF_OFFICER). cl_dll/h9_faction_ui.h: with it the line of the player's own side in the
+   list of all factions says "MEMBERS  >" and not "YOURS", and a click sends "h9fac side"; the server closes the window and opens its menu.
+   An older server never sets the flag. Tests: test_faction 3759842 passed, 0 failed. Seen in a game on h9_tsrp_hive, as an officer of both
+   sides and as a Lieutenant.
+
+    client.dll MD5 : fb866e7d940facd94a3840960142c7fa
+
+145. The panels' art never runs out, and "Objectives" brings the list back (2026-12-14; docs\H9_VGUI.txt)
+   cl_dll/vgui_H9Panel.cpp, .h: each art is cut into nine pieces once, which every size of panel stretches. Before, each size was a picture of
+   its own, 64 at most, as VGUI1 frees none: in a long game they ran out, and every new size was a see-through box after that.
+   cl_dll/ms/objpanel.cpp: a list the player asked for (ms_objective, /objective, "Objectives" in /menu) shows again after its X, unrolled.
+   cl_dll/ms/objpanel_calc.h: the window of the keys names the roleplay menu on adventure maps too. Tests: objpanel_test. Seen in a game: solid panels, and the list by the menu.
+
+    client.dll MD5 : 8fbfd06d0696ae178d93d875a50c84ce
+
+146. The mining laser, weapon 45, and its cells, caliber 17 (2026-12-14; docs\ARP_MINING.txt; with mp.dll change 67)
+   The weapon table is shared with the game library (dlls/ts_weapon_info.cpp). cl_dll/ev_ts.cpp: its fire sound, the red laser MG42's,
+   and no silenced one. cl_dll/ts_bullets.cpp, .h: a round of caliber 17 is drawn in the MG42's red plasma style. cl_dll/ts_buymenu.cpp,
+   .h: the caliber of each weapon and the ammo row of caliber 17 (the arrays 18 calibers and 46 weapons), but no row of the laser in
+   s_weapons or s_roster: it is in no buy menu. cl_dll/ts_weaponbar.cpp: column 4, row 15, sprites\weapons\mininglaser.spr.
+   cl_dll/h9_ownweapons.cpp: h9/v_mininglaser.mdl (834920 bytes) is one of H9's own weapon models. sprites\h9_arpicons.spr has the
+   pictures of the Mining Laser and the Mining Cells Ammo. Tests: tools\weapon_tables_check.py PASS; check_arpicons.py 0 problems.
+   Not seen in a game yet.
+
+147. The text of the panels and menus grows on a tall screen: 1440p, 4K (2026-12-15; docs\H9_VGUI.txt)
+   The text scheme files stop at 1600 wide (made for 1600 x 1200), so a 1440p or 4K screen drew 1080p's text while the H9 panels,
+   which grow with the screen's height, were twice as big there. cl_dll/vgui_SchemeManager.cpp: every scheme's FontSize (and the
+   default 17) times H9FontScale: cl_h9_fontscale (new, 0, saved) 0 is automatic, on a screen taller than 1080 its height over
+   1080 but never more than its width over 1600 (the old TS menus' boxes grow with the width): 4K twice, 1440p a third bigger,
+   1080p and less as before; any other value, held within 0.5 to 3, is used as it is (1: as before).
+   A change is taken while the game runs: CSchemeManager::H9FontPoll (called each frame from cl_dll/h9_arphud.cpp) makes each scheme's
+   font again from the file's size (CScheme::baseSize) when cl_h9_fontscale has changed, keeping the old fonts alive (a label of the
+   old TS menus holds its own until the game starts again) and using a font made before at the same face, size and weight again;
+   H9Scheme_FontGen goes up, and the ARP HUD lays itself out again. New command h9_text_scale up|down|reset (h9_arphud.cpp): the
+   text a tenth bigger or smaller from the size it is drawn at, 0.5 to 3, or back to 0; ARP's /menu, HUD options 6 to 8 stuff it
+   (ARP_H9Menu). Not seen in a game yet.
+
+    client.dll MD5 : b657ee16d567b3f92a545e57b0cc6103
+
+148. Combat shielding in violet (2026-12-15; docs\ARP_SHIELDING.txt; with mp.dll change 68)
+   cl_dll/h9_shielding_calc.h: a fourth colour, VIOLET, in the shell's colour, gain and hot tables (0.66 0.24 1.00, its hot
+   0.92 0.80 1.00); the server's colour 4 draws it, the shell, its hits, its pieces and the wearer's own bar alike.
+   cl_dll/h9_shielding.cpp: the test command takes 4 too. An older client clamps 4 to blue. Not seen in a game yet.
+
+    client.dll MD5 : a341e71f6833201f09be4f78345ca49e
+
+149. Spice's red rage haze (2026-12-15; docs\ARP_MINING.txt, 6)
+   cl_dll/h9_rage_calc.h, h9_rage.cpp, h9_rage.h (new): the message H9Rage (byte op, byte strength, short tenths), which Apollo RP's
+   ARP_H9Mining registers and sends to a game whose userinfo says _h9rage 1 (new, set here). Op 1 DOSE: a red haze over the view
+   (FillRGBABlend, 160 12 6, as the sandstorm's haze; additive where the engine has no blend) builds in over 3.5 seconds, holds for
+   the dose's time with a slow throb (1.3 s, a fifth of its alpha), and fades out over 4 seconds at its end; taken again while it
+   holds it holds longer, and while it fades it builds in again from what shows. Op 0 END: it fades out now. Op 2 FIT: a red flicker
+   of withdrawal (nine a second, weaker towards its end). Op 3 CLEAR: gone at once (death, a cure). The alpha is never above 160.
+   cl_h9_rage (new, 1, saved): 1 full, 0 off, between them fainter; cl_h9_rage_test <seconds> | fit | 0 runs it with no server.
+   hud.cpp (H9Rage_Init, H9Rage_VidInit: nothing carries over a map change), hud_redraw.cpp (H9Rage_DrawScreen, before the implants'
+   tint, under the HUD). tests/rage_test.cpp (target rage_test): 42 checks, 0 failed. A game without this item gets a ScreenFade
+   from the server instead (a fade that stays, refreshed every 10 seconds). Not seen in a game yet.
+
+    client.dll MD5 : aa80a7d846488c0c419e4f7e8523148d
+
+150. The load in the inventory window's title (2026-12-15; docs\ARP_INVENTORY_WINDOW.txt, 3.1; docs\ARP_CARRY.txt)
+   cl_dll/h9_arpinv_model.h: H9Inv op 9 CARRY (byte flags, bit 0 shown; short load; short capacity, both in tenths of a kg; byte slow,
+   the percent of the capacity from which the player is slower), sent by Apollo RP's ARP_Inventory with numbers from ARP_H9Carry. The
+   model keeps it (CarryLine) until the window closes; a second OPEN keeps it, a CLOSE, a new window and a map change forget it.
+   MS_PROTOCOL, the userinfo key _msinv, is 4: the server sends CARRY only to a game that says 4 or more (msscript reads 1 or more, and
+   ARP_Inventory's attachments 3 or more, so nothing else changes); h9_arpinv.cpp sets _msinv to it even where an older build left 3.
+   cl_dll/h9_arpinv_draw.h: on the title line, after the cell count, "Carry 20.5 / 55 kg" ("Carry " in the detail colour, the
+   numbers green under the slow point, yellow from it, red at a full load) and a bar of the load two characters wide with a notch at the
+   slow point; "20.5/55 kg" and the bar where the long words would crowd the money, then the words without the bar, then nothing: it
+   stays inside the title bar at 800 x 600 and 640 x 480 and leaves the wallet's words their room. The exchange and the search stand
+   beside the inventory window, so its title shows the load while they are open. cl_h9_arpinv_state prints the line it holds.
+   tests/test_arpinv.cpp: TestCarryWire and TestCarryTitle (the op read and refused, its colours, the place on the title line at four
+   screens and two font widths, with a search open): 35602 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 503951342e189767c160ca87c9c08cc7
+
+151. Return to the hive: this game looks for an open hive server itself (2026-12-15; docs\ARP_GATE.txt; apollo-rp\ORIGIN.txt item 163)
+   cl_dll/h9_travel.cpp: H9Go "hive <n>" from Apollo RP's ARP_H9Gate, sent when the gate's "Return to the hive" found no hive and no other
+   city in the server's own list from havoc9.org (a map the site does not list, or no answer) and arp_h9_gate_home names none, and only to a
+   game that says it reads it (the userinfo key _h9hive, 1). This game asks havoc9.org's list again (h9_servers, as for a ship), asks each
+   server it authenticates (o and r of _h9srv, at most 24) for its map, players and slots through the engine's NetAPI (a details request,
+   3 seconds), and picks: the h9_tsrp_hive server with the most players that has room for n, else another city (h9_tsrp_, not
+   h9_tsrp_space, never a test map) with room, the busiest. It tells the server "h9_gate_hive <address> <name>", or "h9_gate_nohive"; the
+   server holds the player in the transporter's light and sends H9Go with that address, which this game follows as for a ship, only when
+   havoc9.org's list authenticates it, with the gate's cvar cl_h9_gatetravel and "Beaming to <name>" on the join screen. The server names
+   no address with "hive". cl_h9_gatetravel 0 and the browser game say so and answer nothing; a second "hive" within 20 seconds is not
+   followed. cl_dll/h9_travel_calc.h: HiveParse, ListAuthenticated, InfoValue, HiveMap, CityMap, PickReturn.
+   tests/h9travel_test.cpp: TestHive (the word, the list, a server's details, the maps, and the three steps of the pick: the hive, another
+   city, none): 104 checks, 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 1f5e56a021ef6629b0243459b8ec0997

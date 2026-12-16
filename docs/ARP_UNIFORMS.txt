@@ -235,6 +235,7 @@ off; the H9 panel menus (arpuni.base, arpuni.variant, arpuni.worn) look like the
   build.bat                                 ARP_Uniforms at the end of the Apollo RP list (ARP_TARGETS)
   include\ApolloRP_H9Vacuum.inc (new)       h9_vacuum_map: the one test of a vacuum map (ARP_Uniforms, ARP_H9Gate, ARP_H9Ships)
   configs\arp\space_maps.ini (new)          the vacuum maps besides adv_space_
+  configs\arp\mining_maps.ini              not a vacuum list: the mining maps, free for all (ARP_H9Wanted; docs\ARP_WANTED.txt, 1, MINING MAPS)
   configs\arp\maps\h9_tsrp_hive\ports.ini   the Dock Master's "suit": he sells the Space Suit and the Oxygen Tank (ARP_H9Ships)
   ARP_H9Central.sma                         "oxygen" in the character's data; hands its "gender" to ARP_Uniforms
   ARP_Core.sma, include\ApolloRP_HUD.inc    the HUD kinds 22 and 23 (HUDK_OXYGEN_HEAD, HUDK_OXYGEN_BAR)
@@ -271,29 +272,46 @@ space, a derelict ship, a mine or an asteroid, any other airless place, and an u
 SHIP ONLY: the word shiponly after a name ("adv_space_orbital shiponly") says the map is reached by a ship alone: the adventure gate leaves it out of
 its list, its random trip and Join random, and a ship still flies there (h9_vacuum_shiponly). A map the prefix makes a vacuum map may have a line of
 its own for the word. It is read whatever arp_h9_spacesuit is.
+AIR: the word air after a name ("adv_space_safeasteroid air") says the map has air everywhere though the prefix makes it a vacuum map: it is no vacuum
+map at all (h9_vacuum_air; h9_vacuum_map is false for it), so nobody chokes, the gravity is normal, a suit uses no air, and the adventure gate lists it
+without "(vacuum)" and may take a random trip there. It is for a place in space that is all inside, as the safe asteroid (Stonehaven Station). A plugin
+compiled before the word (ARP_H9Ships until its owner rebuilds it) still takes such a map for a vacuum map.
+A MINING MAP is another list of the same form, configs\arp\mining_maps.ini (include\ApolloRP_H9MiningMaps.inc): there anyone may attack anyone
+without the law minding it (arp_h9_mining_ffa; docs\ARP_WANTED.txt, 1, MINING MAPS). adv_space_asteroid is in both. A map can be in one and not the other.
 
 ON A VACUUM MAP a living player who wears no space suit chokes: arp_h9_vacuum_damage (5) every arp_h9_vacuum_every (2) seconds, the game's own damage
 from within (as drowning and starving are: no armour or shielding stops it; nobody has a kill of it; a permanent death's notice says "Choked in the
-vacuum"), with a gasp and a pain sound each time while arp_h9_vacuum_sounds is 1 (player/breathe2.wav of valve\sound, player/pain1-3.wav of ts\sound), until he dies. The chat
+vacuum"), with a gasp and a pain sound each time while arp_h9_vacuum_sounds is 1 (player/breathe2.wav of valve\sound, player/pain1-3.wav of ts\sound), until he dies.
+The gasp is a looping sound: it starts once and is stopped as soon as the choking ends (air again, a suit with air, a mech, death), or it would go on.
+Both sounds follow his sex (his character's gender, else his look): a man's gasp is pitched down (72 to 80), a woman's stays near its own (100 to 108);
+the grunts are a man's, pitched up for a woman (118 to 126). The chat
 says once: "There is no air here: you are choking. Put on a space suit." At 100 health that is 40 seconds. Nothing happens to him before ARP has
 loaded his character, while a kept suit waits to be put on again, in god mode or under the spawn protection.
 A MECH is as good as a suit: while he is inside a mech he pilots (ARP_H9Mech's H9Mech_Piloting, the test ARP_H9Ships and ARP_H9Gate use) he takes no
 damage, makes no sound and uses no air; out of it the rules above are back at once. A mech has no other seats, so its pilot is the one aboard.
 BOTS DO NOT CHOKE: they cannot buy or wear a suit, and a bot that died every 40 seconds would be no use to anybody.
-A PRESSURISED ROOM is not there yet. The hook for it: the forward ARP_H9_VacuumAir(id) of ARP_Uniforms; a plugin that returns PLUGIN_HANDLED says he
-stands where there is air (a zones.ini box, an airlock, a map entity), and he neither chokes nor uses air there. By default the whole map is airless,
-and with a suit he roams it freely.
+A ROOM WITH AIR: where a map's air.ini says so (docs\ARP_AIR.txt; ARP_H9Air, arp_h9_air) he neither chokes nor uses air, and its airlocks
+cycle between the air and the vacuum. ARP_H9Air answers ARP_Uniforms' forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he
+stands where there is air. Elsewhere the whole map is airless, and with a suit he roams it freely.
+
+LOW GRAVITY (arp_h9_vacuum_gravity, 0.5 in arp.cfg). Out of the air on a vacuum map, a living player (a bot as well) who pilots no mech falls and jumps
+with that much of the gravity: half the pull, so a jump goes twice as high and a fall lands softer. In a room with air (a dome, a ship's inside, a
+cycled airlock) it is the normal gravity again. It is looked at with the air, once a second, and set every frame, before his movement and after it, so his
+game predicts the same jump; the value is rounded to 1/32, as the game sends it. A lower gravity of the game's own (the super jump, a hit that throws
+him) is kept. 1 is off.
 
 THE AIR (arp_h9_oxygen 1). A suit worn on a vacuum map uses its air: a full suit lasts arp_h9_oxygen_minutes (30). At 10 percent the chat warns him once;
 at 0 he chokes as if he wore none, until he fills it. Off vacuum maps the air stays as it is. The OXYGEN TANK (an item, tradeable, sold by the Dock
-Master for arp_h9_oxygen_tank_price, 2500, one or five at a time) fills it by arp_h9_oxygen_fill percent (100: full): use it from the items. A full suit
-keeps its tank. A character that never had a suit starts with a full one.
+Master for arp_h9_oxygen_tank_price, 2500, one or five at a time) fills it by arp_h9_oxygen_fill percent (100: full): use it from the items, with a hiss
+of air (ambience/steamburst1.wav, TS's own) that he and those near him hear. A full suit keeps its tank. A character that never had a suit starts with a full one.
 KEPT: the air is kept with the character: locally in the table arp_h9_oxygen (authid, air in tenths of a percent, updated), written when ARP saves him
 and read when ARP has loaded him; centrally as "oxygen" in the central character's data (ARP_H9Central), which then goes before the local table. So it
 follows him across sessions, maps and servers.
 
 THE OXYGEN PANEL. While a living player wears a space suit, on any map, and on a vacuum map without one (so that he sees he is choking), the second HUD
-carries two lines of kinds 22 and 23 (HUDK_OXYGEN_HEAD: "Space suit" or "No space suit"; HUDK_OXYGEN_BAR: "Air: 73 / 100"). The air goes on a vacuum map
+carries two lines of kinds 22 and 23 (HUDK_OXYGEN_HEAD: "Space suit" or "No space suit"; HUDK_OXYGEN_BAR: "Air: 73 / 100"). Where there is air on a
+vacuum map (a pressurised room, a ship, a cycled airlock: ARP_H9Air) the heading adds ": air here", and without a suit the bar is "Room air: 100 / 100",
+full, as he breathes the room's air; with one it is still his suit's air, which a room does not use. The air goes on a vacuum map
 alone; elsewhere the bar holds its level, and a tank fills it anywhere. H9's client takes them out of that HUD and draws a panel of their own, "OXYGEN", centred at the top of the
 screen: the row and a meter bar that drains and fills (green above half, yellow, red under a quarter) with its numbers. Without a suit the bar is empty.
 Like every HUD panel it has a "^" that rolls it up and an "X" that closes it (h9_hud_reopen brings it back; both are kept by the client), and the player
@@ -312,6 +330,7 @@ CVARS (plugin default / configs\arp\arp.cfg; stock Apollo RP in ApolloRP_H9Cfg.i
   arp_h9_vacuum_sounds        0 / 1            the gasps (read at map load)
   arp_h9_vacuum_prefix        adv_space_       a map whose name begins with this is a vacuum map. Empty: only space_maps.ini
   arp_h9_vacuum_force         0 / 0            1: this map is a vacuum map whatever its name (a test; with arp_h9_spacesuit 1)
+  arp_h9_vacuum_gravity       1 / 0.5          out of the air on a vacuum map: this times the gravity (0.05 to 1; 1 is off)
   arp_h9_oxygen               0 / 1            the suit's air runs out. 0: it never does, and the tank says so
   arp_h9_oxygen_minutes       30 / 30          minutes a full suit lasts on a vacuum map
   arp_h9_oxygen_fill          100 / 100        percent one tank fills

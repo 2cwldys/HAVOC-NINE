@@ -58,7 +58,7 @@ new g_Lead[MAX_PLAYERS + 1]                  // the leader he is tagged to, 0 fo
 new g_Asker[MAX_PLAYERS + 1]                 // who asks him now, 0 for nobody
 new Float:g_AskTill[MAX_PLAYERS + 1]
 new g_AskedBy[MAX_PLAYERS + 1]               // the userid of the asker, so a new player in that slot answers nothing
-new g_TagKey[MAX_PLAYERS + 1][36]               // his character's key, once he is in play
+new g_TagKey[MAX_PLAYERS + 1][36]               // his character's key, once he is in play: a central one's member, "c<number>" (H9Tags_Ready)
 new Array:g_KeepWho                          // after a map change: the key of somebody tagged,
 new Array:g_KeepLead                         // the key of his leader,
 new Array:g_KeepAt                           // and when it was written
@@ -123,6 +123,21 @@ say(id,const fmt[],any:...)
 	client_print(id,print_chat,"%s",text)
 }
 
+// The same on his screen, in a panel of its own, and in the chat
+pop(id,bool:good,const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,4)
+	for(new i;text[i];i++)
+		if(text[i] == '%')
+			text[i] = '?'
+	if(good)
+		h9vgui_notice(id,"arptags.note",H9V_NOTICE_BANNER,text,5.0,0.5,200,160,255,-1.0,0.3)
+	else
+		h9vgui_notice(id,"arptags.note",H9V_NOTICE_BANNER,text,5.0,0.5,255,200,120,-1.0,0.3)
+	say(id,"%s",text)
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- for other plugins
 
 public H9Tags_LeaderOf(id)
@@ -144,8 +159,11 @@ public H9Tags_Count(leader)
 }
 
 // ARP_H9Ships: whether he is in the same squad as that member (a ship's owner, not he himself). A ship's guests are its owner's squad
-public H9Tags_InSquad(id,const member[])
+public H9Tags_InSquad(id,const owner[])
 {
+	// a key of this server's database has "H9:" before a central character's member
+	new member[36]
+	copy(member,charsmax(member),owner[equal(owner,"H9:",3) ? 3 : 0])
 	if(id < 1 || id > MAX_PLAYERS || !tags_on() || !member[0] || equal(member,g_TagKey[id]))
 		return 0
 	if(sq_on(id))
@@ -261,9 +279,10 @@ public CtxTag(id,target)
 	get_user_name(id,name,charsmax(name))
 	formatex(text,charsmax(text),"\yTag along^n^n\w%s asks you to go with them:^nthrough gates, by transporter, and through^nthe exits of an adventure.^n^n\y1. \wGo with %s^n\y2. \wNo",name,name)
 	arpvgui_show_menu(target,MENU_KEY_1|MENU_KEY_2,text,wait,g_MenuName,"arptags.ask","Tag along")
+	client_cmd(target,"spk ^"buttons/blip1.wav^"")
 
 	get_user_name(target,name,charsmax(name))
-	say(id,"You asked %s to go with you.",name)
+	pop(id,true,"You asked %s to go with you",name)
 }
 
 public AskKey(id,key)
@@ -279,12 +298,12 @@ public AskKey(id,key)
 
 	if(key != 0)
 	{
-		say(by,"%s will not go with you.",name)
+		pop(by,false,"%s will not go with you",name)
 		return PLUGIN_HANDLED
 	}
 	if(g_Lead[id] || g_Lead[by] || H9Tags_Count(id) || H9Tags_Count(by) >= max(1,get_pcvar_num(p_Max)) || hostile(id,by))
 	{
-		say(id,"That group cannot take you now.")
+		pop(id,false,"That group cannot take you now")
 		return PLUGIN_HANDLED
 	}
 
@@ -295,8 +314,9 @@ public AskKey(id,key)
 		return PLUGIN_HANDLED
 	}
 	tag(id,by)
-	say(id,"You go with %s now. Untag yourself with the use key on them.",other)
-	say(by,"%s goes with you now.",name)
+	pop(id,true,"You go with %s now",other)
+	say(id,"Untag yourself with the use key on them.")
+	pop(by,true,"%s goes with you now",name)
 
 	return PLUGIN_HANDLED
 }
@@ -395,16 +415,40 @@ public EventReady(const name[],const data[],len)
 	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id))
 		return PLUGIN_CONTINUE
 
-	ARP_GetUserKey(id,g_TagKey[id],charsmax(g_TagKey[]))
-	if(!g_TagKey[id][0] || !tags_on())
+	// a central character comes from ARP_H9Central instead, once havoc9.org has given him to this server (H9Tags_Ready)
+	new key[36]
+	ARP_GetUserKey(id,key,charsmax(key))
+	if(equal(key,"H9:",3))
 		return PLUGIN_CONTINUE
 
-	// a central character: his squad as havoc9.org keeps it, and those of it who play here go with its leader again
-	if(sq_on(id))
-		sq_ask(id,0,"")
-	else
+	copy(g_TagKey[id],charsmax(g_TagKey[]),key)
+	if(g_TagKey[id][0] && tags_on())
 		keep_rejoin()
 	return PLUGIN_CONTINUE
+}
+
+// ARP_H9Central: he plays this central character now ("c<number>"). His squad as havoc9.org keeps it, and those of it who play here go
+// with its leader again
+public H9Tags_Ready(id,const member[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || !member[0])
+		return
+	copy(g_TagKey[id],charsmax(g_TagKey[]),member)
+	if(sq_on(id))
+		sq_ask(id,0,"")
+}
+
+// ARP_H9Central: he does not play his central character any more. The squad stays on havoc9.org
+public H9Tags_Gone(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || g_TagKey[id][0] != 'c')
+		return
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_Lead[p] == id)
+			g_Lead[p] = 0
+	g_Lead[id] = 0
+	g_TagKey[id][0] = 0
+	sq_clear(id)
 }
 
 // The groups that were kept, of the players who are here again on both ends
@@ -441,6 +485,21 @@ key_player(const key[])
 
 public TagsTick()
 {
+	// a question nobody answered
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		new by = g_Asker[p]
+		if(!by || get_gametime() <= g_AskTill[p])
+			continue
+		g_Asker[p] = 0
+		if(is_user_connected(p) && is_user_connected(by) && get_user_userid(by) == g_AskedBy[p])
+		{
+			new name[33]
+			get_user_name(p,name,charsmax(name))
+			pop(by,false,"%s did not answer",name)
+		}
+	}
+
 	// a leader who stopped being one, or a group of a switch that went off
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 	{
@@ -631,8 +690,9 @@ sq_apply(id,what)
 			if(lead)
 			{
 				get_user_name(lead,other,charsmax(other))
-				say(id,"You are in %s's squad now. Untag yourself with the use key on them, or Leave squad in /menu.",other)
-				say(lead,"%s is in your squad now.",name)
+				pop(id,true,"You are in %s's squad now",other)
+				say(id,"Untag yourself with the use key on them, or Leave squad in /menu.")
+				pop(lead,true,"%s is in your squad now",name)
 			}
 		}
 		case 2:
@@ -847,7 +907,7 @@ squad_window(id)
 	if(leads(id) || g_Lead[id] || (central && g_SqNum[id]))
 		menu_additem(menu,"Leave squad","#leave")
 	if(!menu_items(menu))
-		menu_additem(menu,"Nobody is with you: the use key on a player tags him","#none")
+		menu_additem(menu,"Use key on a player: tag","#none")
 	arpvgui_menu_display(id,menu,"arptags.squad",title,"SquadMenu")
 }
 

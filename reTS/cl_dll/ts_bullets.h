@@ -37,7 +37,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 // The plasma of the energy weapons (ts_bullets.cpp), in a style for each: 0 the laser rifle's green, 1 the MG42's red.
 // A shot from `from` to where it lands, `to`: a bolt that runs along it and a trail that fades; a faint light where it
 // was fired from; a flash and light where it landed. The style comes with the shot's caliber (TSPlasma_StyleOf).
-int TSPlasma_StyleOf(int caliber);           // 0 for plasma cells, 1 for red energy cells, -1 for any other caliber
+int TSPlasma_StyleOf(int caliber);           // 0 for plasma cells, 1 for red energy and mining cells, -1 for any other caliber
 const char* TSPlasma_MuzzleSprite(int style); // the muzzle flash sprite
 const char* TSPlasma_HitSound(int style);     // the landing sound, a format with %d for 1 to 3
 void TSPlasma_Bolt(const float* from, const float* to, int style);

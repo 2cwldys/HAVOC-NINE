@@ -63,6 +63,7 @@ weapon_t weaponData[] = {
 	{ 0,"Red Laser MG42","red_laser_mg42",1 }, // 42, H9's reTS weapon: TSWEAPON_MG42
 	{ 0,"Smart Pistol","smart_pistol",1 }, // 43, H9's reTS weapon: TSWEAPON_SMARTPISTOL
 	{ 0,"Smart SMG","smart_smg",1 }, // 44, H9's reTS weapon: TSWEAPON_SMARTSMG
+	{ 0,"Mining Laser","mining_laser",1 }, // 45, H9's reTS tool: TSWEAPON_MININGLASER
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

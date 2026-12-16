@@ -44,6 +44,7 @@
 #include "ms/scancard.h" // H9 adventure: MSScanCard_Init, the Scanner Eye's brackets and card
 #include "ms/smartlock.h" // H9 adventure: MSSmartLock_Init, the Smart Link's lock brackets
 #include "h9_implantfx.h" // H9 adventure: H9ImplantFx_Init, the Sandevistan's look and sound
+#include "h9_rage.h" // H9: H9Rage_Init, Spice's red rage haze (Apollo RP)
 #include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
 #include "ms/bossbar.h" // H9 adventure: MSBossBar_Init, a strike boss's health bar
 #include "ms/shieldbar.h" // H9 adventure: MSShieldBar_Init, the player's shield bar
@@ -514,6 +515,7 @@ void CHud::Init()
 	MSImplantHud_Init(); // H9 adventure: the implant meters and the neural load bar, MSImp and the userinfo key _msimp (ms/implanthud.cpp)
 	MSScanCard_Init(); // H9 adventure: the Scanner Eye's brackets and card, MSScan (ms/scancard.cpp)
 	MSSmartLock_Init(); // H9 adventure: the Smart Link's lock brackets, MSSmart (ms/smartlock.cpp)
+	H9Rage_Init(); // H9: Spice's red rage haze and the withdrawal's flicker, H9Rage, cl_h9_rage and the userinfo key _h9rage (h9_rage.cpp)
 	H9ImplantFx_Init(); // H9 adventure: the Sandevistan's tint, pitch, screen trail and afterimages, MSImp FX, MSImpGhost, cl_h9_implantfx (h9_implantfx.cpp)
 	MSBossBar_Init(); // H9 adventure: a strike boss's health bar, MSBoss and the userinfo key _msboss (ms/bossbar.cpp)
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
@@ -697,6 +699,7 @@ void CHud::VidInit()
 	MSImplantHud_VidInit(); // H9 adventure: the implant meters go with the last map; the same bridge (ms/implanthud.cpp)
 	MSScanCard_VidInit(); // H9 adventure: the scan marks go with the last map (ms/scancard.cpp)
 	MSSmartLock_VidInit(); // H9 adventure: the locks go with it (ms/smartlock.cpp)
+	H9Rage_VidInit(); // H9: no rage haze carries over to the next map (h9_rage.cpp)
 	H9ImplantFx_VidInit(); // H9 adventure: no Sandevistan run or afterimage trail carries over to the next map (h9_implantfx.cpp)
 	MSBossBar_VidInit(); // H9 adventure: the boss bar goes with the last map; the same bridge (ms/bossbar.cpp)
 	MSShieldBar_VidInit(); // H9 adventure: the shield bar goes with the last map; the same bridge (ms/shieldbar.cpp)

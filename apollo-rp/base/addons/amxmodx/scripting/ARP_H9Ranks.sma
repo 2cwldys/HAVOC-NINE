@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9MiningMaps>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Ctx>
@@ -27,11 +28,25 @@
 // With arp_h9_ranks_remove 1 a member removes one of a lower rank from his side with the menu of the use key (ARP_H9CtxBuild). The removed one keeps his reputation, and this side's
 // recruiters do not take him back for arp_h9_ranks_removed days.
 //
+// With arp_h9_ranks_officers 1 an officer, whose rank is above every one that a recruiter gives (from the Republic's Captain and the Insurrection's Raid Captain on), promotes a member below him to any rank below his own, demotes
+// him to any lower one, or removes him, wherever both are: /members, /menu, and the faction window and menu (ARP_H9Factions asks H9Rank_Officer and opens it with H9Rank_Members).
+//
 // H9Rank_Join says whether a side takes a player in, and if not why: the recruiters, the list and the window ask it.
+//
+// TEAM KILLS (arp_h9_forgive 1). A player of a side (the Republic, the Insurrection, or a faction of players; never the Proletarians) killed by another player of the same side, neither a
+// bot, on a roleplay map with team play, is asked "<killer> killed you. Do you forgive them?" (an H9 panel, the text menu on any other game: ApolloRP_VGui.inc). Yes: nothing happens, and the
+// killer is told. No: the side wants the killer with arp_h9_forgive_stars stars (ARP_H9Wanted, H9Wanted_SideStars), and for the Republic and the Insurrection it is one unlawful kill, as an
+// innocent is (strike: reputation, the notice, a rank every arp_h9_ranks_strikes; with arp_h9_ranks 1, and never for an office no recruiter gives). No answer in arp_h9_forgive_time seconds,
+// or the victim leaves: arp_h9_forgive_timeout decides (0 forgives, 1 does not). One question at a time; more team kills wait their turn. A victim his own side wants is not asked.
+//
+// MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc). An innocent there, of a town or one of msscript's citizens and salesmen, costs only
+// a member of a side arp_h9_mining_ffa_ranks names (stock "msr": the Republic). A team kill keeps its question with arp_h9_mining_ffa_teamkill 1 (stock); with 0 nobody is asked there.
+// A Proletarian player killed on an adventure map (ARP_H9Wanted's arp_h9_adventure_prole_kills 1: innocent 2) costs as an innocent of a town does, on a mining map too.
 //
 // It is kept with the character: in the table arp_h9_ranks of the server, or with its central data (H9Central_RankGet, H9Central_RankLoad).
 
 #define RK_MAX     64           // lines of ranks.ini
+#define RK_OFFMAX  32           // ... and its lines of officers
 #define RK_SIDES   2            // the Republic 1, the Insurrection 2: ARP_H9_SideOf's numbers
 #define RK_VICTIMS 8            // the players whose death last counted, for arp_h9_ranks_again
 #define RK_TEXT    224
@@ -47,11 +62,18 @@ enum _:RANK
 }
 
 new g_Rank[RK_MAX][RANK],g_Ranks
+new g_OffName[RK_OFFMAX][33],g_OffSide[RK_OFFMAX],g_OffNum      // the officers of ranks.ini, the lowest of each side first
 
 new p_On
 new p_Wanted
 new p_RepMutant
+new p_RepMutants
+new g_Mutants[MAX_PLAYERS + 1]                 // the mutants he has killed since his last reputation for them
 new p_RepBoss
+new p_KillXp
+new p_KillXpLevel
+new p_KillXpAgain
+new Trie:g_KillXp                                // "<who killed> <whom>": when that kill last gave experience on this map (get_systime)
 new p_Enemy
 new p_Bot
 new p_Again
@@ -62,6 +84,7 @@ new p_ProleKills
 new p_Window
 new p_Remove
 new p_Removed
+new p_Officers
 new p_Fine
 
 new g_Rep[MAX_PLAYERS + 1][RK_SIDES + 1]
@@ -98,6 +121,28 @@ new g_AskUser[MAX_PLAYERS + 1]
 new g_AskSide[MAX_PLAYERS + 1]
 new Float:g_AskTill[MAX_PLAYERS + 1]
 
+// an officer's menus: whom they are about, his userid, and the rank he falls to (0: he is removed)
+new g_OffTarget[MAX_PLAYERS + 1]
+new g_OffUser[MAX_PLAYERS + 1]
+new g_OffJob[MAX_PLAYERS + 1]
+new bool:g_OffUp[MAX_PLAYERS + 1]                       // ... or rises to
+new g_FinedAt[MAX_PLAYERS + 1]                          // when an officer's demotion last cost him a fine (get_systime)
+
+// team kills that wait for their victim's answer (arp_h9_forgive): the killer's userid, his name and the side, the first one the question that is up
+#define FG_QUEUE   8            // the team kills of one victim that wait; one more is decided at once, as an unanswered one is
+#define FG_TASK    42800        // the task that ends the question: this plus the victim
+new p_Forgive
+new p_ForgiveAdv
+new p_ForgiveTime
+new p_ForgiveTimeout
+new p_ForgiveStars
+new g_FgMenu[] = "ARP_H9RankForgive"
+new g_FgUser[MAX_PLAYERS + 1][FG_QUEUE]
+new g_FgSide[MAX_PLAYERS + 1][FG_QUEUE]
+new g_FgName[MAX_PLAYERS + 1][FG_QUEUE][33]
+new g_FgNum[MAX_PLAYERS + 1]
+new bool:g_FgUp[MAX_PLAYERS + 1]                        // the question about the first one is up
+
 enum _:WIN
 {
 	W_FLAGS,
@@ -133,8 +178,17 @@ public plugin_init()
 	p_Bot = register_cvar("arp_h9_ranks_soldier","1")
 	// the reputation for killing a mutant, and a boss (a mini-boss its killer, the final boss everyone in play), msscript's word
 	p_RepMutant = register_cvar("arp_h9_ranks_mutant","0")
+	// how many mutants he kills for it, counted while he is on the map
+	p_RepMutants = register_cvar("arp_h9_ranks_mutant_kills","1")
 	p_RepBoss = register_cvar("arp_h9_ranks_boss","0")
 	register_srvcmd("arp_h9_mutant_killed","CmdMutantKilled")
+	// the experience for killing a player, in the skill of the weapon (msscript_kill_xp): so much (0: none), so much more for each level of his, and
+	// the minutes in which the same player gives it once
+	p_KillXp = register_cvar("arp_h9_kill_xp","0")
+	p_KillXpLevel = register_cvar("arp_h9_kill_xp_level","50")
+	p_KillXpAgain = register_cvar("arp_h9_kill_xp_again","30")
+	g_KillXp = TrieCreate()
+	register_event("DeathMsg","EventKillXp","a")
 	// the minutes in which the same player counts once
 	p_Again = register_cvar("arp_h9_ranks_again","1440")
 	// innocents in a town of one's own: the reputation each costs, how many cost a rank (0: none do), the days a dismissed member is not taken back
@@ -148,15 +202,29 @@ public plugin_init()
 	// 1: a higher rank removes a lower one from his side with the use key's menu; the days in which the side's recruiters do not take the removed one back
 	p_Remove = register_cvar("arp_h9_ranks_remove","0")
 	p_Removed = register_cvar("arp_h9_ranks_removed","7")
+	// 1: an officer, above every rank that a recruiter gives, demotes and removes the members below him with /members and the faction window
+	p_Officers = register_cvar("arp_h9_ranks_officers","0")
 	// the percent of his bank that a demotion or a dismissal costs; the fine goes to the treasury of a town of the side (0: no fine)
 	p_Fine = register_cvar("arp_h9_ranks_fine","0")
 	register_menucmd(register_menuid(g_AskMenu),MENU_KEY_1|MENU_KEY_2,"RemoveAnswer")
+	// 1: a player killed by one of his own side is asked whether he forgives it; no answer in so many seconds (10 to 600), or he leaves: 0 forgives, 1 does not; the stars of a kill not forgiven
+	p_Forgive = register_cvar("arp_h9_forgive","0")
+	// 1: the question is asked on adventure maps (adv_) too, mining maps among them, where the sides of team play are (arp_h9_adventure_teams). 0: on roleplay maps alone
+	p_ForgiveAdv = register_cvar("arp_h9_forgive_adventure","1")
+	p_ForgiveTime = register_cvar("arp_h9_forgive_time","60")
+	p_ForgiveTimeout = register_cvar("arp_h9_forgive_timeout","0")
+	p_ForgiveStars = register_cvar("arp_h9_forgive_stars","5")
+	register_menucmd(register_menuid(g_FgMenu),MENU_KEY_1|MENU_KEY_2,"ForgiveAnswer")
+	register_event("DeathMsg","EventTeamKill","a")
 	g_MsgRank = engfunc(EngFunc_RegUserMsg,"H9RankWin",-1)
 	register_clcmd("h9rank","CmdRankWindow")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
 	ARP_RegisterChat("/rank","SayRank","- says your reputation with your faction and what the next rank needs")
+
+	ARP_RegisterChat("/members","SayMembers","- for officers of the Republic and the Insurrection: promote, demote or remove a member")
 
 	ranks_read()
 }
@@ -173,12 +241,14 @@ public client_putinserver(id)
 
 public client_disconnected(id)
 {
+	forgive_leave(id)
 	win_shut(id,false)
 	rank_clear(id)
 }
 
 rank_clear(id)
 {
+	g_Mutants[id] = 0
 	win_shut(id,true)
 	g_Seq[id]++
 	g_Loaded[id] = false
@@ -186,6 +256,11 @@ rank_clear(id)
 	g_Saved[id][0] = 0
 	g_MenuSide[id] = 0
 	g_AskTarget[id] = 0
+	g_OffTarget[id] = 0
+	g_FinedAt[id] = 0
+	g_FgNum[id] = 0
+	g_FgUp[id] = false
+	remove_task(id + FG_TASK)
 	rank_zero(id)
 }
 
@@ -262,7 +337,15 @@ ranks_read()
 		job[0] = 0
 		need[0] = 0
 		ladder[0] = 0
-		new side = parse(line,word,15,job,32,need,15,ladder,32) < 3 || !is_str_num(need) ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
+		new side = parse(line,word,15,job,32,need,15,ladder,32) < 3 ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
+		if(side && equali(need,"officer") && g_OffNum < RK_OFFMAX)
+		{
+			g_OffSide[g_OffNum] = side
+			copy(g_OffName[g_OffNum++],32,job)
+			continue
+		}
+		if(!is_str_num(need))
+			side = 0
 		if(!side)
 		{
 			log_amx("[ARP] ranks.ini: this line is left out: %s",line)
@@ -301,9 +384,12 @@ bool:appointed(id,side)
 
 // the line of ranks.ini that is his job, -1 for none
 rank_of(id,side)
+	return rank_line(ARP_GetUserJobId(id),side)
+
+rank_line(jobid,side)
 {
 	new job[33]
-	ARP_GetJobName(ARP_GetUserJobId(id),job,32)
+	ARP_GetJobName(jobid,job,32)
 	for(new i;i < g_Ranks;i++)
 		if(g_Rank[i][RK_SIDE] == side && equali(g_Rank[i][RK_JOB],job))
 			return i
@@ -331,7 +417,8 @@ public H9Rank_Innocent(by)
 		return 0
 
 	new side = ARP_H9_SideOf(by)
-	if(side < 1 || side > RK_SIDES || appointed(by,side))
+	// a mining map free for all: only the sides arp_h9_mining_ffa_ranks names mind it
+	if(side < 1 || side > RK_SIDES || appointed(by,side) || !h9_mining_ranks_keep(side))
 		return 0
 
 	strike(by,side)
@@ -340,7 +427,7 @@ public H9Rank_Innocent(by)
 }
 
 // ARP_H9Wanted (callfunc): a player of either side killed somebody. wanted: his faction had a bounty on the victim. innocent: the victim was a Proletarian his faction did not want, in a
-// town it holds in peace
+// town it holds in peace (1), or a Proletarian player whom no side wanted, on an adventure map (2, arp_h9_adventure_prole_kills)
 public H9Rank_Kill(by,id,wanted,innocent)
 {
 	if(!get_pcvar_num(p_On) || by == id || !person(by) || !g_Loaded[by] || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
@@ -352,8 +439,9 @@ public H9Rank_Kill(by,id,wanted,innocent)
 
 	if(innocent)
 	{
-		// a Proletarian player: only with arp_h9_ranks_prole_kills 1; an appointed office never pays for an innocent
-		if(!get_pcvar_num(p_ProleKills) || appointed(by,side))
+		// a Proletarian player: only with arp_h9_ranks_prole_kills 1; an appointed office never pays for an innocent. On a mining map free for all a town's innocent costs only
+		// the sides arp_h9_mining_ffa_ranks names; one of an adventure map (2) costs as anywhere
+		if(!get_pcvar_num(p_ProleKills) || appointed(by,side) || (innocent == 1 && !h9_mining_ranks_keep(side)))
 			return 0
 
 		strike(by,side)
@@ -423,7 +511,7 @@ bool:victim_counts(by,id)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- an innocent
 
-strike(id,side)
+strike(id,side,bool:own = false)
 {
 	new now = get_systime(),every = get_pcvar_num(p_Strikes),days = max(get_pcvar_num(p_Days),1),left
 	if(now - g_StrikeAt[id][side] >= days * 86400)
@@ -433,20 +521,23 @@ strike(id,side)
 	g_Strikes[id][side]++
 	g_Rep[id][side] = max(g_Rep[id][side] - max(get_pcvar_num(p_Civil),0),0)
 
+	new what[64]
+	copy(what,63,own ? "one of your own side, who did not forgive you" : "an innocent whom your faction protects")
+
 	if(every < 1)
 	{
-		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d.",g_Rep[id][side])
+		ARP_ClientPrint(id,"You killed %s. Your reputation falls to %d.",what,g_Rep[id][side])
 		strike_notice(id,"Unlawful kill^nYour reputation falls to %d",g_Rep[id][side])
 	}
 	else if((left = every - g_Strikes[id][side]) > 0)
 	{
-		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d. %d more and you lose your rank.",g_Rep[id][side],left)
+		ARP_ClientPrint(id,"You killed %s. Your reputation falls to %d. %d more and you lose your rank.",what,g_Rep[id][side],left)
 		strike_notice(id,left == 1 ? "Unlawful kill: reputation %d^nOne more unlawful kill and you are demoted" : "Unlawful kill: reputation %d^nYou have %d unlawful kills left before you are demoted",g_Rep[id][side],left)
 	}
 	else
 	{
 		g_Strikes[id][side] = 0
-		demote(id,side)
+		demote(id,side,own)
 	}
 
 	rank_save(id)
@@ -462,7 +553,7 @@ strike_notice(id,const fmt[],any:...)
 }
 
 // one rank down: the line before his in ranks.ini. From a rank that is not in the file he falls to the highest of the first ladder, and from the lowest he is dismissed
-demote(id,side)
+demote(id,side,bool:own = false)
 {
 	new now = rank_of(id,side),down = -1,job,name[33],authid[36],title[40]
 	if(now >= 0)
@@ -486,7 +577,7 @@ demote(id,side)
 		g_Rep[id][side] = min(g_Rep[id][side],g_Rank[down][RK_NEED])
 		ARP_SetUserJobId(id,job)
 		ARP_SetUserJobRight(id,0)
-		ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are demoted to %s.",g_Rank[down][RK_JOB])
+		ARP_ClientPrint(id,own ? "You killed your own side's people, who did not forgive you. You are demoted to %s." : "You killed innocents whom your faction protects. You are demoted to %s.",g_Rank[down][RK_JOB])
 		ARP_Log("Ranks: ^"%s<%d><%s><>^" is demoted to %s by %s",name,get_user_userid(id),authid,g_Rank[down][RK_JOB],title)
 		fine_pay(id,side,title)
 
@@ -498,7 +589,7 @@ demote(id,side)
 		return
 
 	g_Rep[id][side] = 0
-	ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
+	ARP_ClientPrint(id,own ? "You killed your own side's people, who did not forgive you. You are dismissed from %s, and it does not take you back for %d days." : "You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
 	ARP_Log("Ranks: ^"%s<%d><%s><>^" is dismissed from %s for %d days",name,get_user_userid(id),authid,title,days)
 	fine_pay(id,side,title)
 }
@@ -637,9 +728,29 @@ bool:rank_above(id,target,side)
 	if(a >= 0 && b >= 0)
 		return rank_rung(a) > rank_rung(b)
 
-	new high = ARP_GetJobSalary(ARP_GetUserJobId(id)),low = ARP_GetJobSalary(ARP_GetUserJobId(target))
+	return job_above(ARP_GetUserJobId(id),ARP_GetUserJobId(target),side)
+}
 
-	return low > 0 && high > low
+// the place of a job among the officers of ranks.ini, -1: it is not there
+off_place(job,side)
+{
+	new name[33]
+	ARP_GetJobName(job,name,32)
+	for(new i;i < g_OffNum;i++)
+		if(g_OffSide[i] == side && equali(g_OffName[i],name))
+			return i
+
+	return -1
+}
+
+// Whether a job is higher than another, when not both are on the ladders: two officers of ranks.ini by their order there (a Lord Commander is above a Lord Minister, who is paid more), else by the pay
+bool:job_above(high,low,side)
+{
+	new a = off_place(high,side),b = off_place(low,side)
+	if(a >= 0 && b >= 0)
+		return a > b
+
+	return 0 < ARP_GetJobSalary(low) < ARP_GetJobSalary(high)
 }
 
 // The side he can remove the other from, 0 for none. Both have their place by their job: who is on a side by letters an administrator gave him has no rank, and would still be on it without
@@ -724,6 +835,14 @@ public RemoveAnswer(id,key)
 		return PLUGIN_HANDLED
 	}
 
+	remove_do(id,target,side)
+
+	return PLUGIN_HANDLED
+}
+
+// he is out of the side, and its recruiters do not take him back for arp_h9_ranks_removed days
+remove_do(id,target,side)
+{
 	new name[33],authid[36],job[33],hisname[33],hisauthid[36],hisjob[33],title[40],wait[24]
 	get_user_name(id,name,32)
 	get_user_authid(id,authid,35)
@@ -737,7 +856,7 @@ public RemoveAnswer(id,key)
 	{
 		ARP_ClientPrint(id,"You cannot do that now.")
 
-		return PLUGIN_HANDLED
+		return
 	}
 	rank_save(target)
 	ARP_SaveUser(target)
@@ -756,8 +875,377 @@ public RemoveAnswer(id,key)
 	}
 	log_amx("[ARP] ranks: ^"%s<%d><%s><>^" (%s) removed ^"%s<%d><%s><>^" (%s) from %s, not taken back for %d hours",name,get_user_userid(id),authid,job,hisname,get_user_userid(target),hisauthid,hisjob,
 		title,(secs + 3599) / 3600)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------- the officers
+
+// the best pay of the ranks that this side's recruiters give, looked up once a minute: the faction window asks often
+top_pay(side)
+{
+	static pay[RK_SIDES + 1],till[RK_SIDES + 1]
+	new now = get_systime()
+	if(now < till[side])
+		return pay[side]
+
+	pay[side] = 0
+	for(new i,job;i < g_Ranks;i++)
+		if(g_Rank[i][RK_SIDE] == side && (job = job_by_name(g_Rank[i][RK_JOB])) > 0)
+			pay[side] = max(pay[side],ARP_GetJobSalary(job))
+	till[side] = now + 60
+
+	return pay[side]
+}
+
+// the side whose officer he is, 0: none. His rank is one that no recruiter gives, and is paid better than all that they do
+officer(id)
+{
+	if(!get_pcvar_num(p_On) || !get_pcvar_num(p_Officers) || !person(id) || !g_Loaded[id] || !ARP_PlayerReady(id))
+		return 0
+
+	new side = ARP_H9_SideOf(id),job = ARP_GetUserJobId(id)
+	if(side < 1 || side > RK_SIDES || side_of_access(ARP_GetJobAccess(job)) != side || !appointed(id,side))
+		return 0
+
+	return off_place(job,side) >= 0 || ARP_GetJobSalary(job) > top_pay(side) ? side : 0
+}
+
+// Whether the officer may demote or remove the other: a member of his side by his job, below him, and not in a disguise (as in remove_side)
+bool:under(id,target,side)
+{
+	new name[33]
+	if(id == target || !person(target) || !g_Loaded[target] || !ARP_PlayerReady(target) || ARP_H9_SideOf(target) != side || h9_cover(target,name,32))
+		return false
+	if(side_of_access(ARP_GetJobAccess(ARP_GetUserJobId(target))) != side || side_of_access(ARP_H9_OwnAccess(target)) == side)
+		return false
+
+	return rank_above(id,target,side)
+}
+
+// Whether a job is a rank that he can be demoted to: on a ladder of ranks.ini the ranks of that ladder below his, for anybody above them every rank of the side that is lower
+bool:below(target,side,job)
+{
+	if(!ARP_ValidJobId(job) || side_of_access(ARP_GetJobAccess(job)) != side)
+		return false
+
+	new now = rank_of(target,side),name[33]
+	if(now < 0)
+		return job_above(ARP_GetUserJobId(target),job,side)
+
+	ARP_GetJobName(job,name,32)
+	for(new i = now;i > 0 && g_Rank[i][RK_NEED] && g_Rank[i - 1][RK_SIDE] == side;i--)
+		if(equali(g_Rank[i - 1][RK_JOB],name))
+			return true
+
+	return false
+}
+
+// Whether a job is a rank that the officer can promote him to: above the member's and below the officer's own
+bool:rise(id,target,side,job)
+{
+	if(!ARP_ValidJobId(job) || side_of_access(ARP_GetJobAccess(job)) != side || !job_above(ARP_GetUserJobId(id),job,side))
+		return false
+
+	new now = rank_of(target,side),then = rank_line(job,side)
+	if(now >= 0 && then >= 0)
+		return rank_rung(then) > rank_rung(now)
+
+	return job_above(job,ARP_GetUserJobId(target),side)
+}
+
+// an officer's entry of ARP's menu (/menu, arp_menu)
+public EventMenu(Name[],Data[],Len)
+{
+	if(Data[0] >= 1 && Data[0] <= MAX_PLAYERS && officer(Data[0]))
+		ARP_AddMenuItem(Data[0],"Promote and demote","MenuMembers")
+}
+
+public MenuMembers(id)
+	H9Rank_Members(id)
+
+// ARP_H9Factions (callfunc): the side whose people he can demote and remove, 0 none
+public H9Rank_Officer(id)
+	return officer(id)
+
+// ARP_PropertyTax (callfunc, the seizure of a property in a town): the side of which his job is an officer line of ranks.ini (republic "Captain" officer, ...), 1 or 2, when the job's letters
+// are that side's too; 0 for every other job, a rank that a recruiter gives among them. Not the switches: ranks.ini is read at every map start whatever they say
+public H9Rank_OfficerLine(id)
+{
+	if(!person(id) || !ARP_PlayerReady(id))
+		return 0
+
+	new job = ARP_GetUserJobId(id),side = side_of_access(ARP_GetJobAccess(job))
+
+	return side >= 1 && side <= RK_SIDES && off_place(job,side) >= 0 ? side : 0
+}
+
+public SayMembers(id,Mode,Args[])
+{
+	#pragma unused Mode,Args
+
+	if(!get_pcvar_num(p_On) || !get_pcvar_num(p_Officers))
+		return PLUGIN_CONTINUE
+	H9Rank_Members(id)
 
 	return PLUGIN_HANDLED
+}
+
+// what keeps an officer from it just now
+bool:off_free(id)
+{
+	new name[33]
+	if(h9_cover(id,name,32))
+		ARP_ClientPrint(id,"You are disguised.")
+	else if(ask("ARP_JailMod.amxx","H9_Cuffed",id))
+		ARP_ClientPrint(id,"You cannot do that now.")
+	else
+		return true
+
+	return false
+}
+
+// the members below him who are on the server (ARP_H9Factions calls it too)
+public H9Rank_Members(id)
+{
+	new side = officer(id),title[64],line[80],name[33],job[33],info[12],num
+	if(!side)
+	{
+		ARP_ClientPrint(id,"That is for the officers of the Republic and the Insurrection, above the ranks that recruiters give.")
+
+		return 0
+	}
+	if(!off_free(id))
+		return 0
+
+	formatex(title,63,"%s: members below you",side == 1 ? "Republic" : "Insurrection")
+	new menu = menu_create(title,"MembersHandle")
+	for(new i = 1;i <= MAX_PLAYERS;i++)
+	{
+		if(!is_user_connected(i) || !under(id,i,side))
+			continue
+		get_user_name(i,name,32)
+		ARP_GetJobName(ARP_GetUserJobId(i),job,32)
+		formatex(line,79,"%s: %s",name,job)
+		num_to_str(get_user_userid(i),info,11)
+		menu_additem(menu,line,info)
+		num++
+	}
+	if(!num)
+	{
+		menu_destroy(menu)
+		ARP_ClientPrint(id,"Nobody below you is on the server.")
+
+		return 0
+	}
+	arpvgui_menu_display(id,menu,"arprank.members",title,"MembersHandle")
+
+	return 1
+}
+
+// the number a menu line stands for, -1: he closed it
+picked(menu,item)
+{
+	new access,info[12],text[4],callback,pick = -1
+	if(item >= 0)
+	{
+		menu_item_getinfo(menu,item,access,info,11,text,3,callback)
+		pick = str_to_num(info)
+	}
+	menu_destroy(menu)
+
+	return pick
+}
+
+public MembersHandle(id,menu,item)
+{
+	new user = picked(menu,item)
+	if(user <= 0)
+		return PLUGIN_HANDLED
+
+	g_OffTarget[id] = 0
+	for(new i = 1;i <= MAX_PLAYERS;i++)
+		if(is_user_connected(i) && get_user_userid(i) == user)
+			g_OffTarget[id] = i
+	g_OffUser[id] = user
+	off_menu(id)
+
+	return PLUGIN_HANDLED
+}
+
+// the side, when he is still an officer of it and the other still a member below him: looked at again at every step
+off_side(id)
+{
+	new target = g_OffTarget[id],side = officer(id)
+	if(side && target && is_user_connected(target) && get_user_userid(target) == g_OffUser[id] && under(id,target,side))
+		return off_free(id) ? side : 0
+	ARP_ClientPrint(id,"You cannot do that now.")
+
+	return 0
+}
+
+off_title(id,title[],len)
+{
+	new name[33],job[33]
+	get_user_name(g_OffTarget[id],name,32)
+	ARP_GetJobName(ARP_GetUserJobId(g_OffTarget[id]),job,32)
+	formatex(title,len,"%s: %s",name,job)
+}
+
+off_menu(id)
+{
+	new title[80],line[64],days = remove_days()
+	if(!off_side(id))
+		return
+	off_title(id,title,79)
+	new menu = menu_create(title,"MemberHandle")
+	menu_additem(menu,"Promote","4")
+	menu_additem(menu,"Demote","1")
+	if(days)
+		formatex(line,63,"Remove, barred for %d day%s",days,days == 1 ? "" : "s")
+	else
+		copy(line,63,"Remove")
+	menu_additem(menu,line,"2")
+	menu_additem(menu,"Back","3")
+	arpvgui_menu_display(id,menu,"arprank.member",title,"MemberHandle")
+}
+
+public MemberHandle(id,menu,item)
+{
+	switch(picked(menu,item))
+	{
+		case 1: off_ranks(id,false)
+		case 4: off_ranks(id,true)
+		case 2: off_ask(id,0)
+		case 3: H9Rank_Members(id)
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// the ranks below his, the highest first. up: those between his and the officer's, the next one first
+off_ranks(id,bool:up)
+{
+	new side = off_side(id),title[80],line[64],name[33],info[12],target = g_OffTarget[id],num,list[128]
+	if(!side)
+		return
+	for(new job = 1,most = ARP_GetJobsNum();job <= most && num < sizeof list;job++)
+		if(up ? rise(id,target,side,job) : below(target,side,job))
+			list[num++] = job
+	if(!num)
+	{
+		ARP_ClientPrint(id,up ? "There is no rank between that one and yours." : "There is no rank below that one. You can only remove this member.")
+		off_menu(id)
+
+		return
+	}
+	for(new i = 1;i < num;i++)
+		for(new k = i;k > 0 && (up ? job_above(list[k - 1],list[k],side) : job_above(list[k],list[k - 1],side));k--)
+		{
+			new t = list[k]
+			list[k] = list[k - 1]
+			list[k - 1] = t
+		}
+
+	g_OffUp[id] = up
+	off_title(id,title,79)
+	new menu = menu_create(title,"DemoteHandle")
+	for(new i;i < num;i++)
+	{
+		ARP_GetJobName(list[i],name,32)
+		formatex(line,63,"%s ($%d/hr)",name,ARP_H9_PerHour(ARP_GetJobSalary(list[i])))
+		num_to_str(list[i],info,11)
+		menu_additem(menu,line,info)
+	}
+	arpvgui_menu_display(id,menu,"arprank.demote",title,"DemoteHandle")
+}
+
+public DemoteHandle(id,menu,item)
+{
+	new job = picked(menu,item)
+	if(job > 0)
+		off_ask(id,job)
+
+	return PLUGIN_HANDLED
+}
+
+bool:off_can(id,side,job)
+	return g_OffUp[id] ? rise(id,g_OffTarget[id],side,job) : below(g_OffTarget[id],side,job)
+
+// the one question before it is done. job 0: he is removed
+off_ask(id,job)
+{
+	new side = off_side(id),title[96],name[33],rank[33],line[64]
+	if(!side || (job && !off_can(id,side,job)))
+		return
+	g_OffJob[id] = job
+	get_user_name(g_OffTarget[id],name,32)
+	if(job)
+	{
+		ARP_GetJobName(job,rank,32)
+		formatex(title,95,"%s %s to %s?",g_OffUp[id] ? "Promote" : "Demote",name,rank)
+		formatex(line,63,"%s to %s",g_OffUp[id] ? "Promote" : "Demote",rank)
+	}
+	else
+	{
+		formatex(title,95,"Remove %s from %s?",name,side == 1 ? "the Republic" : "the Insurrection")
+		copy(line,63,"Remove")
+	}
+	new menu = menu_create(title,"OfficerHandle")
+	menu_additem(menu,line,"1")
+	menu_additem(menu,"Back","2")
+	arpvgui_menu_display(id,menu,"arprank.sure",title,"OfficerHandle")
+}
+
+public OfficerHandle(id,menu,item)
+{
+	new pick = picked(menu,item)
+	if(pick == 2)
+		off_menu(id)
+	if(pick != 1)
+		return PLUGIN_HANDLED
+
+	new side = off_side(id),target = g_OffTarget[id],job = g_OffJob[id]
+	if(!side)
+		return PLUGIN_HANDLED
+	if(!job)
+		remove_do(id,target,side)
+	else if(off_can(id,side,job))
+		move_to(id,target,side,job,g_OffUp[id])
+	else
+		ARP_ClientPrint(id,"You cannot do that now.")
+
+	return PLUGIN_HANDLED
+}
+
+// An officer promotes or demotes him. Demoted, his reputation falls to what the rank needs, so that he does not take the old one back at a recruiter, and he pays a demotion's fine, once in a day
+move_to(id,target,side,job,bool:up)
+{
+	new name[33],authid[36],hisname[33],hisauthid[36],was[33],rank[33],title[40],text[96],now = get_systime()
+	get_user_name(id,name,32)
+	get_user_authid(id,authid,35)
+	get_user_name(target,hisname,32)
+	get_user_authid(target,hisauthid,35)
+	ARP_GetJobName(ARP_GetUserJobId(target),was,32)
+	ARP_GetJobName(job,rank,32)
+	side_title(side,title,39)
+
+	ARP_SetUserJobId(target,job)
+	ARP_SetUserJobRight(target,0)
+	new line = rank_of(target,side)
+	if(!up && line >= 0)
+		g_Rep[target][side] = min(g_Rep[target][side],g_Rank[line][RK_NEED])
+
+	ARP_ClientPrint(id,"You %s %s to %s.",up ? "promoted" : "demoted",hisname,rank)
+	ARP_ClientPrint(target,"%s %s you to %s.",name,up ? "promoted" : "demoted",rank)
+	formatex(text,95,"You are %s^nYou are %s now",up ? "promoted" : "demoted",rank)
+	h9vgui_notice(target,"rank.strike",H9V_NOTICE_BANNER,text,5.0,1.0,up ? 145 : 255,up ? 215 : 170,up ? 140 : 90,-1.0,0.32)
+	if(!up && now - g_FinedAt[target] >= 86400)
+	{
+		g_FinedAt[target] = now
+		fine_pay(target,side,title)
+	}
+	rank_save(target)
+	ARP_SaveUser(target)
+	ARP_Log("Ranks: ^"%s<%d><%s><>^" %s ^"%s<%d><%s><>^" from %s to %s",name,get_user_userid(id),authid,up ? "promoted" : "demoted",hisname,get_user_userid(target),hisauthid,was,rank)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- the recruiter
@@ -1384,6 +1872,46 @@ public H9Central_RankLoad(id,const text[])
 	return 1
 }
 
+// A player killed a player, on a roleplay or an adventure map: experience for his character, whatever side he is on. Not for one of his own
+// faction or a friend of it, nor of his own squad, and once in arp_h9_kill_xp_again minutes for the same one. Bots and soldiers give none.
+public EventKillXp()
+{
+	new by = read_data(1),id = read_data(2),base = get_pcvar_num(p_KillXp)
+	if(base < 1 || by == id || !person(by) || !person(id) || !cvar_exists("msscript_skill_got"))
+		return
+
+	new side = ARP_H9_SideOf(by),other = ARP_H9_SideOf(id)
+	if(side > ARP_H9_TEAM_NONE && other > ARP_H9_TEAM_NONE && side != ARP_H9_TEAM_PROLETARIAN && other != ARP_H9_TEAM_PROLETARIAN
+	&& (side == other || ARP_H9_Relation(side,other) == H9_REL_FRIENDS))
+		return
+	new group = squad_of(by)
+	if(group && group == squad_of(id))
+		return
+
+	new one[36],two[36],pair[76],at,now = get_systime()
+	get_user_authid(by,one,charsmax(one))
+	get_user_authid(id,two,charsmax(two))
+	formatex(pair,charsmax(pair),"%s %s",one,two)
+	if(TrieGetCell(g_KillXp,pair,at) && now - at < get_pcvar_num(p_KillXpAgain) * 60)
+		return
+	TrieSetCell(g_KillXp,pair,now)
+
+	new weapon[40]
+	read_data(3,weapon,charsmax(weapon))
+	replace_all(weapon,charsmax(weapon),"^"","")
+	replace_all(weapon,charsmax(weapon),";","")
+	server_cmd("msscript_kill_xp %d %d %d %d ^"%s^"",by,id,base,max(get_pcvar_num(p_KillXpLevel),0),weapon)
+}
+
+// ARP_H9Tags: the number his squad shares here, 0 for none
+squad_of(id)
+{
+	if(is_plugin_loaded("ARP_H9Tags.amxx",true) < 0 || callfunc_begin("H9Tags_GroupOf","ARP_H9Tags.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	return callfunc_end()
+}
+
 // msscript (pickups.cpp ReportMutantKill): a player killed a monster that is an enemy of players. kind 0 a monster (arp_h9_ranks_mutant),
 // 1 a mini-boss or a boss-sized monster, 2 the final boss, for which every player in play is told (arp_h9_ranks_boss). Reputation with his
 // own side; a Proletarian, a player of no side and one not loaded yet get none.
@@ -1398,8 +1926,202 @@ public CmdMutantKilled()
 		return PLUGIN_HANDLED
 
 	new side = ARP_H9_SideOf(id),gain = get_pcvar_num(kind > 0 ? p_RepBoss : p_RepMutant)
-	if(side >= 1 && side <= RK_SIDES && gain > 0)
-		rep_add(id,side,gain)
+	if(side < 1 || side > RK_SIDES || gain <= 0)
+		return PLUGIN_HANDLED
+	if(kind <= 0)
+	{
+		if(++g_Mutants[id] < get_pcvar_num(p_RepMutants))
+			return PLUGIN_HANDLED
+		g_Mutants[id] = 0
+	}
+	rep_add(id,side,gain)
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------- team kills (arp_h9_forgive)
+
+// a roleplay map by its name, ARP_Core's rule (H9_RoleplayMap): never an adventure map, never a match
+bool:roleplay_map()
+{
+	new map[64]
+	get_mapname(map,63)
+
+	return equali(map,"rp_",3) || equali(map,"tsrp_",5) || containi(map,"_rp_") != -1 || containi(map,"_tsrp_") != -1
+}
+
+// where a team kill is asked about: a roleplay map, and an adventure map with arp_h9_forgive_adventure 1 (never a match)
+bool:forgive_map()
+{
+	if(roleplay_map())
+		return true
+	new map[64]
+	get_mapname(map,63)
+	return get_pcvar_num(p_ForgiveAdv) != 0 && equali(map,"adv_",4)
+}
+
+// the sides whose team kills are asked about: the Republic, the Insurrection and the factions of players. The Proletarians are no side that one kills his own of
+bool:forgive_side(side)
+	return side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION || side > ARP_H9_SIDE_BASE
+
+// ARP_H9Wanted (callfunc) with two or three numbers; 0 when it does not run
+wanted_ask(const func[],id,side,stars = -1)
+{
+	if(!runs("ARP_H9Wanted.amxx") || callfunc_begin(func,"ARP_H9Wanted.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(side)
+	if(stars >= 0)
+		callfunc_push_int(stars)
+
+	return callfunc_end()
+}
+
+// A death: one player of a side killed by another of the same side, neither a bot, not by himself or the world. A victim his own side wants (stars over his head) is fair game and not asked
+public EventTeamKill()
+{
+	new by = read_data(1),id = read_data(2)
+	if(!get_pcvar_num(p_Forgive) || by == id || !person(by) || !person(id) || !forgive_map())
+		return
+
+	// a mining map free for all with arp_h9_mining_ffa_teamkill 0: a team kill is free there too
+	new side = ARP_H9_SideOf(by)
+	if(!forgive_side(side) || ARP_H9_SideOf(id) != side || h9_mining_free(side,side) || wanted_ask("H9Wanted_StarsFor",id,side) > 0)
+		return
+
+	new name[33]
+	get_user_name(by,name,32)
+
+	if(g_FgNum[id] >= FG_QUEUE)
+	{
+		// no room for one more question: it is decided as an unanswered one is
+		forgive_decide(id,get_user_userid(by),side,name,get_pcvar_num(p_ForgiveTimeout) != 0,true)
+
+		return
+	}
+
+	new n = g_FgNum[id]++
+	g_FgUser[id][n] = get_user_userid(by)
+	g_FgSide[id][n] = side
+	copy(g_FgName[id][n],32,name)
+
+	if(!g_FgUp[id])
+		forgive_ask(id)
+}
+
+// the question about the first team kill that waits
+forgive_ask(id)
+{
+	if(g_FgNum[id] < 1)
+	{
+		g_FgUp[id] = false
+
+		return
+	}
+
+	new text[256],more[48],secs = clamp(get_pcvar_num(p_ForgiveTime),10,600)
+	if(g_FgNum[id] > 1)
+		formatex(more,47,"^n(%d more wait after this one)",g_FgNum[id] - 1)
+	formatex(text,255,"Team kill^n^n%s killed you.^nDo you forgive them?%s^n^n1. Yes, I forgive them^n2. No",g_FgName[id][0],more)
+
+	g_FgUp[id] = true
+	remove_task(id + FG_TASK)
+	set_task(float(secs),"ForgiveTimeout",id + FG_TASK)
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2,text,secs,g_FgMenu,"arprank.forgive","Team kill")
+}
+
+// the first team kill is decided, and the next one is asked about
+forgive_pop(id,bool:punish,bool:answered)
+{
+	if(g_FgNum[id] < 1)
+		return
+
+	new user = g_FgUser[id][0],side = g_FgSide[id][0],name[33]
+	copy(name,32,g_FgName[id][0])
+
+	for(new i = 1;i < g_FgNum[id];i++)
+	{
+		g_FgUser[id][i - 1] = g_FgUser[id][i]
+		g_FgSide[id][i - 1] = g_FgSide[id][i]
+		copy(g_FgName[id][i - 1],32,g_FgName[id][i])
+	}
+	g_FgNum[id]--
+	g_FgUp[id] = false
+	remove_task(id + FG_TASK)
+
+	forgive_decide(id,user,side,name,punish,answered)
+}
+
+public ForgiveAnswer(id,key)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_FgUp[id] || g_FgNum[id] < 1)
+		return PLUGIN_HANDLED
+
+	forgive_pop(id,key != 0,true)
+	forgive_ask(id)
+
+	return PLUGIN_HANDLED
+}
+
+public ForgiveTimeout(task)
+{
+	new id = task - FG_TASK
+	if(id < 1 || id > MAX_PLAYERS || !g_FgUp[id])
+		return
+
+	forgive_pop(id,get_pcvar_num(p_ForgiveTimeout) != 0,false)
+	forgive_ask(id)
+}
+
+// the victim leaves: every team kill that waits for him is decided as an unanswered one is
+forgive_leave(id)
+{
+	new punish = get_pcvar_num(p_ForgiveTimeout) != 0
+	while(g_FgNum[id] > 0)
+		forgive_pop(id,bool:punish,false)
+}
+
+// What a team kill comes to. Forgiven: nothing, and both are told. Not: the side wants the killer with arp_h9_forgive_stars stars (ARP_H9Wanted), and for the Republic and the Insurrection
+// it is an unlawful kill (strike), as an innocent is; a faction of players has no reputation, so only the stars. A killer who has left the server gets nothing.
+forgive_decide(id,user,side,const name[],bool:punish,bool:answered)
+{
+	new by,last = min(get_maxplayers(),MAX_PLAYERS),victim[33],authid[36]
+	for(new i = 1;i <= last;i++)
+		if(is_user_connected(i) && get_user_userid(i) == user)
+			by = i
+
+	new bool:here = is_user_connected(id) != 0
+	if(here)
+		get_user_name(id,victim,32)
+	else
+		copy(victim,32,"Your victim")
+
+	if(!by || !person(by))
+	{
+		if(here && answered)
+			ARP_ClientPrint(id,"%s has left the server: nothing happens to them.",name)
+
+		return
+	}
+
+	if(!punish)
+	{
+		ARP_ClientPrint(by,answered ? "%s has forgiven you for killing them." : "%s did not answer in time: you are forgiven for killing them.",victim)
+		if(here && answered)
+			ARP_ClientPrint(id,"You forgave %s.",name)
+
+		return
+	}
+
+	new stars = wanted_ask("H9Wanted_SideStars",by,side,clamp(get_pcvar_num(p_ForgiveStars),1,5))
+	ARP_ClientPrint(by,answered ? "%s did not forgive you for killing them." : "%s did not answer in time, and you are not forgiven for killing them.",victim)
+	if(here && answered)
+		ARP_ClientPrint(id,"You did not forgive %s.",name)
+
+	if(get_pcvar_num(p_On) && g_Loaded[by] && side >= 1 && side <= RK_SIDES && ARP_H9_SideOf(by) == side && !appointed(by,side))
+		strike(by,side,true)
+
+	get_user_authid(by,authid,35)
+	ARP_Log("Ranks: ^"%s<%d><%s><>^" was not forgiven a team kill by %s%s (stars %d)",name,user,authid,victim,answered ? "" : ", who did not answer",stars)
 }

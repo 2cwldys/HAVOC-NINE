@@ -12,6 +12,10 @@
         {"when": ["quest cleanse ready"], "line": "cleanse_ready"},
         {"when": ["quest fuel ready"], "line": "fuel_ready"},
         {"when": ["quest mars ready"], "line": "mars_ready"},
+        {"when": ["quest samples ready", "quest samples at quartz"], "line": "samples_quartz"},
+        {"when": ["quest samples ready"], "line": "samples_ready"},
+        {"when": ["quest research ready", "quest research at verdite"], "line": "research_verdite"},
+        {"when": ["quest research ready"], "line": "research_ready"},
         {"line": "hello"}
       ],
       "lines": {
@@ -22,6 +26,8 @@
             {"say": "What about the mission I have?", "when": ["quest cleanse running"], "to": "cleanse_on"},
             {"say": "What about the fuel?", "when": ["quest fuel running"], "to": "fuel_on"},
             {"say": "What about Mars?", "when": ["quest mars running"], "to": "mars_on"},
+            {"say": "What about the samples?", "when": ["quest samples running"], "to": "samples_on"},
+            {"say": "What about the research?", "when": ["quest research running"], "to": "research_on"},
             {"say": "Who is the Lord Minister?", "to": "who"},
             {"say": "Goodbye.", "to": "end"}
           ]
@@ -36,6 +42,8 @@
             {"say": "Clear the dark places of the city.", "when": ["quest cleanse can start"], "to": "cleanse"},
             {"say": "Bring fuel for the Ministry's ships.", "when": ["quest fuel can start"], "to": "fuel"},
             {"say": "Go to the relay station on Mars.", "when": ["quest cleanse done", "quest mars can start"], "to": "mars"},
+            {"say": "Bring crystals from the asteroid.", "when": ["quest samples can start"], "to": "samples"},
+            {"say": "Find rare crystals for his research.", "when": ["quest samples done", "quest research can start"], "to": "research"},
             {"say": "Something else.", "to": "hello"},
             {"say": "Not today.", "to": "end"}
           ]
@@ -97,6 +105,76 @@
           "say": "So the station was overrun. The Lord Minister will send his soldiers. You went there first, and he does not forget that.",
           "answers": [{"say": "I take the pay.", "do": ["quest mars advance"], "to": "paid"}]
         },
+        "samples": {
+          "say": "The Ministry wants to know what the asteroid is worth. Go to Cinder Station, mine five quartz crystals and three azurite, and bring them to me as samples.",
+          "answers": [
+            {"say": "I will bring them.", "do": ["quest samples start"], "to": "samples_on"},
+            {"say": "Let me think about it.", "to": "work"}
+          ]
+        },
+        "samples_on": {
+          "say": "Cinder Station on the asteroid. A ship takes you, or the gate of the hive. The Dock Master sells the laser. Five quartz, three azurite. They grow near the top.",
+          "answers": [
+            {"say": "I am on my way.", "to": "end"},
+            {"say": "I give this mission up.", "do": ["quest samples fail"], "to": "given_up"}
+          ]
+        },
+        "samples_quartz": {
+          "say": "Quartz. Five pieces, clear and whole. The Ministry will weigh every one. Do you hand them over?",
+          "answers": [
+            {"say": "Here they are.", "do": ["quest samples advance"], "to": "samples_more"},
+            {"say": "I keep them for now.", "to": "end"}
+          ]
+        },
+        "samples_more": {
+          "say": "Good. Now the blue one: three azurite crystals, and the samples are complete.",
+          "answers": [
+            {"say": "I have them here.", "when": ["quest samples ready"], "do": ["quest samples advance"], "to": "paid"},
+            {"say": "I will get them.", "to": "end"}
+          ]
+        },
+        "samples_ready": {
+          "say": "Azurite, three pieces, as he ordered. With these the Ministry knows what the rock holds. Do you hand them over?",
+          "answers": [
+            {"say": "Here they are.", "do": ["quest samples advance"], "to": "paid"},
+            {"say": "I keep them for now.", "to": "end"}
+          ]
+        },
+        "research": {
+          "say": "Your samples pleased him. Now the Ministry's research needs rarer stones: three verdite and two aurite, from deep in the asteroid. He pays well for them.",
+          "answers": [
+            {"say": "I will dig for them.", "do": ["quest research start"], "to": "research_on"},
+            {"say": "Let me think about it.", "to": "work"}
+          ]
+        },
+        "research_on": {
+          "say": "Three verdite, two aurite. The deep levels of the asteroid have them. Not the red or the violet ones: those are contraband, and the Ministry does not touch them.",
+          "answers": [
+            {"say": "I am on my way.", "to": "end"},
+            {"say": "I give this mission up.", "do": ["quest research fail"], "to": "given_up"}
+          ]
+        },
+        "research_verdite": {
+          "say": "Verdite. Three pieces, green as he asked. Do you hand them over?",
+          "answers": [
+            {"say": "Here they are.", "do": ["quest research advance"], "to": "research_more"},
+            {"say": "I keep them for now.", "to": "end"}
+          ]
+        },
+        "research_more": {
+          "say": "Good. Now two aurite crystals, the golden ones, and the research can begin.",
+          "answers": [
+            {"say": "I have them here.", "when": ["quest research ready"], "do": ["quest research advance"], "to": "paid"},
+            {"say": "I will get them.", "to": "end"}
+          ]
+        },
+        "research_ready": {
+          "say": "Aurite, two pieces. The Ministry's scholars will be glad of them. Do you hand them over?",
+          "answers": [
+            {"say": "Here they are.", "do": ["quest research advance"], "to": "paid"},
+            {"say": "I keep them for now.", "to": "end"}
+          ]
+        },
         "paid": {
           "say": "It is paid. Serve well and there will be more.",
           "answers": [
@@ -115,6 +193,10 @@
     "relay": {
       "name": "the relay station on Mars",
       "at": [{"map": "adv_mars", "x": 0, "y": -1400, "z": 0, "radius": 512}]
+    },
+    "cinder": {
+      "name": "Cinder Station on the asteroid",
+      "at": [{"map": "adv_space_asteroid", "x": 0, "y": -2624, "z": 0, "radius": 1024}]
     }
   },
   "quests": {
@@ -144,6 +226,25 @@
         {"id": "report", "kind": "talk", "npc": "envoy", "text": "Report to the Minister's Envoy in Alexandria"}
       ],
       "reward": ["credits 1500", "xp best 150"]
+    },
+    "samples": {
+      "title": "Samples for the Ministry",
+      "repeat": 86400,
+      "steps": [
+        {"id": "travel", "kind": "reach", "place": "cinder", "text": "Travel to Cinder Station on the asteroid (a ship or the hive's gate)"},
+        {"id": "quartz", "kind": "bring", "npc": "envoy", "item": "crystal_quartz", "count": 5, "text": "Bring the Envoy 5 Quartz Crystals"},
+        {"id": "azurite", "kind": "bring", "npc": "envoy", "item": "crystal_azurite", "count": 3, "text": "Bring the Envoy 3 Azurite Crystals"}
+      ],
+      "reward": ["credits 2500", "item arp:Mining_Cells_Ammo 2", "xp best 100"]
+    },
+    "research": {
+      "title": "Experimental Research",
+      "repeat": 86400,
+      "steps": [
+        {"id": "verdite", "kind": "bring", "npc": "envoy", "item": "crystal_verdite", "count": 3, "text": "Bring the Envoy 3 Verdite Crystals for the Ministry's research"},
+        {"id": "aurite", "kind": "bring", "npc": "envoy", "item": "crystal_aurite", "count": 2, "text": "Bring the Envoy 2 Aurite Crystals for the Ministry's research"}
+      ],
+      "reward": ["credits 9000", "xp best 250"]
     }
   }
 }

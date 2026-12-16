@@ -1,0 +1,310 @@
+ARP MINING -- the mining laser, its cells, the crystals and the ore it breaks, and Spice
+=======================================================================================
+
+STATUS: BUILT (the laser 2026-12-14, the crystals and Spice 2026-12-15, Spice's rage haze and its addiction 2026-12-15, the ore and the Smelter 2026-12-15), NOT SEEN IN A
+GAME YET. The crystals and the ore stand on the asteroid (adv_space_asteroid).
+docs\ARP_H9_ADDITIONS.txt lists everything else H9 added to Apollo RP.
+
+  1. The Mining Laser            4. Mining a crystal           7. Settings and commands      10. The ore and the Smelter
+  2. Where it comes from         5. The law: contraband        8. For other plugins
+  3. The crystals                6. Spice                      9. Files, and what to look at in a game
+
+1. THE MINING LASER
+-------------------
+A worn, riveted industrial cutter, red, held as the M60 is: weapon 45 of H9's reTS (TSW_MININGLASER), with a clip of 100 Mining Cells, a shot each 0.1
+seconds, and the red laser MG42's red bolts, glow and sound. It is a tool for mining, not a weapon: a shot does 3 to a body, so it barely scratches a
+player or a monster (docs\WEAPON_DAMAGES.txt). It breaks crystals and ore (section 10); nothing else does.
+The law takes it for a tool too: arp_h9_law_tools ("Mining Laser") in ARP_H9Wanted. It needs no licence, a search (a patrol's or a cop's) never fines or
+takes it, and a patrol never stops anybody for holding it (docs\ARP_WANTED.txt, section 4).
+
+  The game        reTS dlls\ts_weapon_info.cpp (its row, after the smart SMG; caliber 17, "Mining Cell", its own); the server's read-only cvar
+                  h9_mininglaser 1 says the library has it. Behind h9_customweapons like every weapon H9 adds. reTS\reference\DEVIATIONS.md.
+  Never bought    It is in no buy menu of the game and no match mode class: the client's buy menu leaves it out, and the buy command refuses it
+                  (TS_IsNotForSale). A typed "tkw 45_0" buys nothing.
+  Apollo RP       the item "Mining Laser" (ARP_TS: "Tool; Non-Restricted; Mining Cells"), using it gives the gun; the item "Mining Cells Ammo"
+                  fills the laser in hand (400 rounds at most). Dropped, it lies as models\h9\w_mininglaser.mdl (ARP_H9Guns).
+  The adventure   msscript's gear gun_mininglaser (energy, fire): what an adventure drops and a bench makes.
+  Models          export-weapons\mininglaser (README.txt): v_, p_, w_ on the M60's, the team hands, the HUD and weapon bar picture
+                  (sprites\weapons\mininglaser.spr), the inventory pictures (modelling\arpicons).
+
+2. WHERE IT COMES FROM
+----------------------
+  Crystals and Spice also come from the asteroid's monsters (msscript's bridge items items\crystal_*.script and items\spice.script): a Crystal mutant
+  carries its own crystal 65 percent of the time; the Cyclopus and the Insane Cancer carry 1 to 2 Spice 35 percent of the time; the Tube Queen carries 4 to 6
+  Spice, and a Voidstone half the time; each boss chest gives every player a Pyrope and a Verdite or an Aurite, and the end chest a Voidstone and a Pyrope.
+  Where Apollo RP is not running, the bodies and chests hold none of these. Ordinary monsters never carry Spice.
+  The asteroid's places by level: the surface quartz and azurite; level 1 azurite and verdite; level 2 verdite and aurite; level 3 aurite, pyrope and
+  voidstone. Its 6 Spice nodes are in a vault behind the Tube Queen, reached only after she dies. Its ore, by level: section 10.
+  The Dock Master of a spaceport whose does line has "mining" (configs\arp\maps\<map>\ports.ini; the hive's has it): Buy, "Mining laser $15000"
+  (arp_h9_ships_laser_price) and "Mining cells $750 a pack" (arp_h9_ships_cells_price), one or five packs. docs\ARP_SHIPS.txt.
+  The Crafting Bench: [Mining Laser] in configs\arp\crafting_craft.ini, of a barrel, an action, a lens (a Focusing or a Flawless Lens, ground from crystal at a
+  Gun Bench), a Spring Set, metal and six Dead Batteries; skill 7, 70 percent, $400. docs\ARP_CRAFTING.txt. The first laser is bought: the lens needs crystal.
+
+3. THE CRYSTALS
+---------------
+Six kinds, white to violet, and Spice. They are ordinary Apollo RP items (ARP_H9Mining registers them, the last plugin that registers items): they stack, lie in
+packs, are traded, stored, sold at a market stall and lost at death as anything else. msscript gives the same items when a Crystal mutant drops one.
+
+   ITEM                 COLOUR   BLACK MARKET   SECONDS OF BEAM   PIECES   HEARD     CONTRABAND
+   Quartz Crystal       white         150              4           2-4    1000 u    no
+   Azurite Crystal      blue          400              7           2-3    1100 u    no
+   Verdite Crystal      green         900             11           1-3    1200 u    no
+   Aurite Crystal       gold         2000             16           1-2    1300 u    no
+   Pyrope Crystal       red          4500             22           1-2    1400 u    yes: $750 a unit at a search
+   Voidstone Crystal    violet      12000             30           1      1600 u    yes: $750 a unit at a search
+   Spice                orange      20000             40           1-3    1600 u    always: arp_h9_spice_fine ($1000) a unit
+
+  Selling     every Black Market buys them, nobody sells them: a buy line in the npcs.ini of h9_tsrp_hive, h9_tsrp_newbyzantium (both of its Black Markets),
+              ts_metropolis_b6, iburgcity_b3v5 and iburgcity_b3v6. Nobody on the asteroid buys them. arp_h9_market moves the price between 70 and 140 percent
+              and lowers it with every one sold (arp_h9_market_trade), so a big load sells for less each time. The price in crystals.ini is only what using
+              the item says; the npcs.ini lines are what is paid.
+              The hive's Mineral Trader, at its spaceport beside the Dock Master (east of him, as the Ship Salesman is west), buys the six crystals
+              and nothing else (no Spice) at a steady 60 percent of the Black Market's normal price: Quartz 90, Azurite 240, Verdite 540, Aurite 1200,
+              Pyrope 2700, Voidstone 7200. His npcs.ini block has steady "1": arp_h9_market never moves his prices and a sale to him lowers nothing
+              (arp_h9_market_show says steady). 60 percent is under the Black Market's lowest (70), so he never pays more than it; he pays more than
+              the Scrap Dealer's $5 for anything.
+  The Ministry pays for samples: the Minister's Envoy in Alexandria (h9_tsrp_hive, msscript's story lordminister, docs\MSSCRIPT.txt section 8) gives two
+              missions, each again a day after it was done. "Samples for the Ministry": get to Cinder Station on the asteroid, then bring him 5 Quartz and
+              3 Azurite, for $2500, 2 packs of Mining Cells and 100 XP. After it, "Experimental Research": 3 Verdite and 2 Aurite, for $9000 (the Black
+              Markets pay about $6700 for them) and 250 XP. He never asks for Pyrope or Voidstone: they are contraband. The crystals are taken from the
+              belongings through ARP_H9Stories (arp_h9_stories 1).
+  Carrying    50 crystals of a kind to an inventory cell, 20 Spice (inventory.ini).
+  Using       a crystal: the chat says what it is, about what the Black Markets pay, and whether it is smuggled. Spice: a dose (6).
+  Crafting    configs\arp\crafting.ini has the group crystal (Quartz 0.5, Azurite 1, Verdite 2, Aurite 2.5, Pyrope 3, Voidstone 4: the rarer, the better the
+              result) and smaller ones for recipes that take only some colours: palecrystal (Quartz, Azurite), richcrystal (Aurite, Pyrope), firecrystal
+              (Pyrope, Voidstone). The Gun Bench grinds crystal into a Focusing Lens (any crystal) or a Flawless Lens (Pyrope or Voidstone), which go into
+              the energy guns: the Laser Rifle (made, and rebuilt), the red laser MG42 (made, and rebuilt), the Mining Laser; the smart pistol and the smart
+              SMG are rebuilt with crystal. The Crafting Bench makes the four combat shieldings, each of its own crystals: Yellow of Quartz or Azurite, Green
+              of Verdite, Blue of Aurite or Pyrope, Violet of Voidstone alone. docs\ARP_CRAFTING.txt, docs\ARP_SHIELDING.txt.
+
+4. MINING A CRYSTAL
+-------------------
+  Where       configs\arp\maps\<map>\crystals.ini puts them (export-map\adv_space_asteroid\build.mjs writes the asteroid's: 151 crystals, 6 Spice nodes and 156
+              ores, the Spice in the vault behind the Tube Queen; export-map\adv_space_safeasteroid\build.mjs the safe asteroid's: 50 crystals and 90
+              ores, section 10). One a line, the point of the floor it stands on, ; for a comment:
+                 crystal <kind> <x> <y> <z> [yaw]       kind: quartz azurite verdite aurite pyrope voidstone
+                 spice <x> <y> <z> [yaw]
+                 ore <kind> <x> <y> <z> [yaw]           kind: iron copper tin silver titanium iridium coal (section 10)
+              It is set on the floor under the point if that is a little off; without a yaw it is turned at random. At most 320 on a map, of all three. Any map
+              may have such a file: the plugin runs on the roleplay maps and on the adventure's. Each model is loaded only on a map whose file has its word.
+  The beam    only the Mining Laser hurts a crystal. Another gun or a blow simply does nothing, and nothing is said (no chat line, no notice: a fight with
+              monsters beside a crystal would fill the screen). Each hit of
+              the laser adds the time since your last hit on it, so the work is the seconds of steady beam: the table's. Two lasers on one go twice as fast.
+  Seeing it   the crystal glows in its colour while it is worked on, the beam lights the rock round it (arp_h9_mining_light), and the cracks grow in four
+              steps: whole, cracked, chipped, broken through. A bar over the middle of the screen names the kind and how far it is ("Cutting", "It cracks",
+              "It splits", "Nearly through").
+  Letting go  the work waits arp_h9_mining_keep seconds (15), and the bar says "The cracks hold for 15 seconds"; then it goes back as fast as it was made.
+  Breaking    with the sound of breaking glass and a burst of shards it breaks into its pieces: one ordinary pack at its foot, on the side of the one who did
+              the most of the work. E picks it up. What is left is a stump, which grows whole again after its regrow seconds (20 minutes for a crystal, 40 for
+              Spice).
+  Noise       mining is loud. The laser's shots are heard by msscript's monsters as all gunfire is (1024 units round the shooter, 384 where it lands:
+              msscript\src\monsters\hearing.cpp), so the mutants come. msscript has no command to wake monsters from a plugin, so the cracks and the break
+              are only sounds, heard by players as far as the table's HEARD says.
+  Pay         pay by work (ARP_H9PiecePay, docs\ARP_FACTORY_PAY.txt), for the jobs it pays (Unemployed and Laborer as shipped): each player who beamed at
+              a crystal that breaks earns for the damage his own laser did to it, the work "mine" of piecepay.ini, $3 for each 20 points as shipped ("mine 3 20").
+              The laser does 3 a shot, 30 a second of beam within about 600 units, so $4.50 a second of beam: Quartz about $18, Azurite 32, Verdite
+              50, Aurite 72, Pyrope 99, Voidstone 135, shared by damage among those who cut it; the chat tells each what he earned. Spice is not paid: it
+              is a drug, and its price is its own reward. On the asteroid too: ARP_Core keeps ARP_H9PiecePay running on an adventure map, where mining is the
+              only work it pays, and pays it at the payday.
+
+5. THE LAW: CONTRABAND
+----------------------
+  A kind with contraband = 1 in configs\arp\crystals.ini (Pyrope and Voidstone as shipped), and Spice always, are contraband by ARP_H9Wanted's own rule
+  (docs\ARP_WANTED.txt, section 4): the police find them at a search and take them, with the bounty and stars of any contraband, and the inspection of a market
+  stall seizes them. The Black Markets and the hive's Mineral Trader still buy them.
+  The fine is for each unit, the whole stack counted, in place of the flat arp_h9_law_fine for each piece: fine = 750 in crystals.ini for a smuggled crystal,
+  arp_h9_spice_fine (1000) for Spice. Three Voidstone and five Spice found are 3 x 750 + 5 x 1000 = $7250. It is taken as a search's fine is, and with
+  arp_h9_law_take 1 all of them are seized. A crystal that is not contraband is never fined.
+  Stalls: the inspection of a market stall only seizes, as it does all contraband; the stall's owner is not fined (he may be away, and fining him there would
+  need the central site). docs\ARP_STALLS.txt.
+
+6. SPICE
+--------
+Spice is mined as a crystal is, from its own nodes (models\h9\spice.mdl: an orange crust), slowly (40 seconds of beam) and with a long regrow (40 minutes).
+It is always contraband, and a drug. Using it takes one dose for arp_h9_spice_time seconds (120):
+  * the health and the most health are arp_h9_spice_health percent higher (5: 100 becomes 105);
+  * the damage he takes is arp_h9_spice_resist percent lower (5);
+  * the damage he deals to players is arp_h9_spice_damage percent higher (2);
+  * a heartbeat sounds, and a RED RAGE HAZE comes over the screen: it builds in over three and a half seconds, holds while the dose lasts with a slow throb,
+    and fades out over four seconds when it ends, as the sandstorm's haze comes and goes. Its strength is arp_h9_spice_haze (70, an alpha of at most 160).
+    Others see and hear it too: his model glows beige-orange while the dose lasts (arp_h9_spice_glow), and taking it lets out a rage roar that
+    everybody near hears (arp_h9_spice_roar).
+    It is drawn by the game (client.dll item 149: reTS cl_dll\h9_rage.cpp, the message H9Rage, which the server sends to a game whose userinfo says
+    _h9rage 1); each player can turn it down or off with cl_h9_rage (1; 0 off). A game without item 149 gets a ScreenFade in the same red instead: it fades
+    in and stays (sent again every 10 seconds, in case another fade took its place) and fades out at the end, with no throb.
+A dose taken while one lasts starts the time again and adds nothing more. When it ends the most health is what it was and the health no more than that, never
+below 1; the haze fades and the chat says "The Spice wears off." Death or leaving ends it, and death takes the haze away at once.
+
+ADDICTION (arp_h9_spice_addiction, 1 in arp.cfg, 0 in the plugin):
+  Addiction   each dose adds arp_h9_spice_addict_dose (10) to the character's addiction, 0 to 100. Nothing but a cure takes it down. It is kept with the
+              character: a table of its own, arp_h9_spice (authid, addiction, craving), under the key ARP keeps his rows under, read when he has loaded and
+              written whenever ARP saves him, as thirst is (docs\APOLLO_RP.txt, THE NEEDS); a central character's is in its central data instead (the key
+              "addiction", "<addiction> <craving>"), so it goes with him from server to server.
+  The panel   once he is addicted (arp_h9_spice_addict_min), the Needs panel (the second HUD, top right) has a row "Spice Addiction" with its bar (0 to 100, green, yellow, red from 75),
+              and under it in red "Craving Spice" from three quarters of the way to withdrawal, or "Spice withdrawal" while it lasts. The text HUD has the same
+              lines. Nothing shows for a character with none.
+  Craving     from arp_h9_spice_addict_min (20, two doses) he is addicted. Each second he is alive, in the game, not spectating, not on Spice and not away adds a
+              second to his craving; a dose sets it back to 0. Away is no key, no turn of the view, no menu chosen and no chat line for arp_h9_spice_afk seconds
+              (120): the server looks at his keys and his view each second. So a player who stands AFK or sits at the character screen does not crave.
+              The threshold is arp_h9_spice_crave_time (1800 seconds, half an hour of play) at addiction 100, and as much longer as the addiction is lower:
+              at 50 an hour, at 20 two and a half hours. The chat says "You crave Spice" at three quarters of it. Craving builds on the adventure's maps too.
+  Withdrawal  past the threshold, until a dose or a cure (a death does not end it):
+              * his most health is arp_h9_spice_withdraw_health percent lower (10: 100 becomes 90), and his health no more than that; after a death the new
+                body is cut again;
+              * his hunger grows at arp_h9_spice_withdraw_hunger percent of its rate (150: half as fast again), where hunger grows (the roleplay maps, with
+                arp_hunger_enabled 1). ARP_HungerMod is not changed: this plugin adds the extra point of hunger itself, every 180 seconds on the average;
+              * a fit every arp_h9_spice_fit_min to _max seconds (45 to 120): the screen flickers red for a second and a quarter (H9Rage's FIT, or a red flash
+                with an older game) and jolts (ScreenShake);
+              * a growl every arp_h9_spice_growl_min to _max seconds (30 to 90), from the player himself (his voice channel, at arp_h9_spice_growl_volume
+                percent, 80, a little higher or lower each time), heard by the players near him as any player's sound is: a gritty growl through the teeth,
+                a snarl that rises and breaks, or short grunting snarls (sound\h9\spice\withdraw1.wav to withdraw3.wav, made by
+                modelling\make-withdrawal-sounds.py from a pulse train and noise shaped by the formants of a throat; no recording of anybody's voice). They
+                are loaded only while arp_h9_spice_addiction is 1 when the map loads.
+              A dose ends it at once and gives the health back (and its own 5 percent on top); the chat says "The Spice quiets the withdrawal, for now."
+  The cure    takes the addiction, the craving and the withdrawal away:
+              * a doctor NPC (an npcs.ini block of type "doctor", such as the Romagna Clinic Medical Officer, and the Cloning Officer of h9_tsrp_hive): the row
+                "Cure addiction - $25000" (arp_h9_spice_cure_price) in his menu, or in his first menu (Buy, Sell, Heal Me) when he also buys things, shown only to
+                a player who has an addiction. It is paid from the wallet;
+              * the adventure's field doctor (msscript's info_ms_doctor; docs\IMPLANTS.txt): duck and press use before him; the same price, from the
+                wallet (msscript asks this plugin with arp_h9_spice_cure). His hint says so to an addicted player;
+              * the item Clarity Serum: using it cures, and one is used up. Without an addiction it says so and is kept.
+  The serum   CLARITY SERUM is made at a Medical Bench (configs\arp\crafting_medical.ini; docs\ARP_CRAFTING.txt): Abyss Ichor, a Voidstone Crystal, two
+              Verdite Crystals, two Antiseptic and a First Aid Kit; skill 6, 75 percent, $500, 30 seconds. A failed try loses all of it. ABYSS ICHOR comes
+              only from the asteroid's great beasts: each of its three bosses (Cyclopus, the Insane Cancer and the Tube Queen) carries one now and then
+              (docs\MSSCRIPT_MONSTERS.txt). Nobody sells or buys either. A cell holds 5 serums and 10 ichor (inventory.ini).
+
+7. SETTINGS AND COMMANDS
+------------------------
+In configs\arp\arp.cfg:
+   arp_h9_mining            1 (plugin 0)  the crystals, Spice and their items. Read when a map loads: a change needs a map change
+   arp_h9_mining_keep       15            seconds the work on a crystal waits after the beam lets go, before it goes back
+   arp_h9_mining_light      1             1: the beam lights the crystal's surroundings in its colour
+   arp_h9_spice_fine        1000          a search's fine for each unit of Spice
+   arp_h9_law_tools         Mining Laser  ARP_H9Wanted's tools, not weapons: no licence needed, never fined or taken at a search
+   arp_h9_spice_time        120           seconds a dose lasts
+   arp_h9_spice_health      5             percent more health and most health
+   arp_h9_spice_resist      5             percent less damage taken
+   arp_h9_spice_damage      2             percent more damage dealt to players
+   arp_h9_spice_haze        70            the alpha of the red rage haze (at most 160); withdrawal's flicker is half as strong again
+   arp_h9_spice_glow        1             1: a player on Spice glows beige-orange for everybody (not over a cloak or another glow)
+   arp_h9_spice_roar        90            how loud the rage roar of a dose is, that everybody near hears (a deeper withdrawal growl); 0: none
+   arp_h9_spice_addiction   1 (plugin 0)  Spice is addictive. Its sounds are loaded when a map loads
+   arp_h9_spice_addict_dose 10            addiction a dose adds (0 to 100)
+   arp_h9_spice_addict_min  20            the addiction from which a craving builds
+   arp_h9_spice_crave_time  1800          seconds of play without a dose before withdrawal, at addiction 100; longer at less (50: twice)
+   arp_h9_spice_afk         120           seconds without a key or a turn of the view after which a player is away, and no craving builds
+   arp_h9_spice_withdraw_health  10       withdrawal: percent less most health
+   arp_h9_spice_withdraw_hunger  150      withdrawal: hunger grows at this percent of its rate
+   arp_h9_spice_fit_min, _fit_max  45, 120     withdrawal: seconds between two fits (flicker and jolt), at random
+   arp_h9_spice_growl_min, _growl_max  30, 90  withdrawal: seconds between two growls, at random
+   arp_h9_spice_growl_volume  80          how loud a growl is, percent
+   arp_h9_spice_cure_price  25000         what a doctor takes to cure the addiction
+configs\arp\crystals.ini, a [section] for each kind (quartz azurite verdite aurite pyrope voidstone spice, and the ore: iron copper tin silver titanium iridium coal),
+every line optional (the ore reads no contraband and no fine: it is never either):
+   price       what using the item says the Black Markets pay
+   toughness   seconds of steady beam it takes
+   regrow      seconds the stump stands
+   yield       the fewest and the most pieces
+   loud        how far in units the cracks and the break are heard
+   contraband  1: contraband (Spice always is)
+   fine        a search's fine for each unit (Spice's is arp_h9_spice_fine)
+   light       red green blue of its light
+Commands (an admin of letter c, or the server's console):
+   arp_h9_mining_list          the crystals of this map: kind, place, work, regrowing
+   arp_h9_mining_regrow        every broken crystal grows back now, and all work is undone
+   arp_h9_mining_add <kind>    puts a crystal or an ore where you look until the map changes (quartz ... voidstone, spice, iron ... iridium, coal). Only a kind
+                               of a word (crystal, ore, spice) the map's crystals.ini has, as only then is its model loaded
+   arp_h9_mining_reload        (the server's console) reads crystals.ini again; the places need a map change
+   arp_h9_spice_addict <player> [addiction] [craving]   says a player's addiction, craving and its threshold, withdrawal, whether he is playing or
+                               away and where it is kept; with numbers, sets them (craving in seconds: past the threshold, withdrawal begins at the next second)
+   arp_h9_spice_cure <entindex> [ask]   (the server's console, for msscript's field doctor) the cure, paid from the wallet; ask: his addiction. The answer is
+                               arp_h9_spice_cure_got: 1 cured, 0 nothing to cure, -1 he cannot pay, -2 no addiction here, -3 no such player
+
+8. FOR OTHER PLUGINS
+--------------------
+include\ApolloRP_H9Mining.inc:
+   Float:ARP_H9SpiceUntil(id)            the game time his dose of Spice ends; 0.0 when he is not on it
+   Float:h9_spice_until(id)              the same, and 0.0 when ARP_H9Mining is not loaded (library arp_h9mining)
+   forward ARP_H9_SpiceOn(id, renewed)   a dose began; renewed 1 when it was taken again while one lasted
+   forward ARP_H9_SpiceOff(id, dead)     a dose ended; dead 1 when it ended by death or leaving
+   ARP_H9SpiceAddiction(id)              the character's addiction, 0 to 100; -1 when arp_h9_spice_addiction is 0
+By callfunc into ARP_H9Mining.amxx: H9Spice_Addiction(id) (the same), H9Spice_Cure(id, pay) (a doctor's cure, from the wallet when pay is 1: 1 cured, 0
+nothing to cure, -1 he cannot pay, -2 no addiction here; ARP_NPCs' doctors use it), and for ARP_H9Central H9Central_AddictLoad(id, text),
+H9Central_AddictGet(id, text[], len) and H9Central_AddictDrop(id).
+Without the include: callfunc_begin("H9Spice_Left", "ARP_H9Mining.amxx"), push the player, and callfunc_end() is the whole seconds left (0: not on it).
+In ARP_H9Mining.sma, spice_on(id) and spice_off(id) are the start and the end of a dose, with the screen's haze in them (rage()); the addiction is in the
+same file, under "the addiction". ARP_H9Wanted asks H9Mine_Contraband(item) and H9Mine_Fine(item) by callfunc, so the law plugin names no crystal and no Spice.
+
+9. FILES, AND WHAT TO LOOK AT IN A GAME
+---------------------------------------
+   ARP_H9Mining.sma, include\ApolloRP_H9Mining.inc                  the plugin
+   reTS\cl_dll\h9_rage.cpp, h9_rage_calc.h (tests\rage_test.cpp)   the red rage haze (client.dll item 149)
+   sound\h9\spice\withdraw1.wav to 3, modelling\make-withdrawal-sounds.py   withdrawal's growls
+   configs\arp\crystals.ini; configs\arp\maps\<map>\crystals.ini   the kinds; the places
+   models\h9\crystal.mdl         skins 0 Quartz to 5 Voidstone; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 broken, 4 stump
+   models\h9\w_crystal.mdl       the pieces in a pack, the same skins (itemmodels.ini gives each item its pack model and skin, its third column)
+   models\h9\spice.mdl, w_spice.mdl
+   models\h9\ore.mdl     the ore nodes: skins 0 Iron, 1 Copper, 2 Tin, 3 Silver, 4 Titanium, 5 Iridium, 6 Coal; the body "stage": 0 whole, 1 cracked, 2 chipped, 3 split,
+                         4 stump (as crystal.mdl). About 44 x 44 across and 49 high, the origin on the floor
+   models\h9\w_ore.mdl   the chunks in a pack, the same seven skins
+   models\arp\smelter.mdl  the Smelter bench: skins 0 whole, 1 damaged, 2 wrecked
+   configs\arp\crafting_smelter.ini   the Smelter's recipes and its metals' [items]
+   modelling\make-crystals.mjs, make-spice.mjs make them, and draw their pictures into modelling\crystal-preview (not kept in git); modelling\arpicons
+   has the inventory pictures. modelling\make-ores.mjs makes ore.mdl and w_ore.mdl and draws their pictures into modelling\ore-preview; modelling\make-smelter.mjs makes
+models\arp\smelter.mdl; modelling\arpicons draws the pictures of the ores, the metals and the Smelter.
+In a game: on adv_space_asteroid, a Mining Laser on a Quartz Crystal (about 4 seconds): the glow, the cracks, the bar, the pack. Let go half way and come back
+within 15 seconds. Another gun on it: nothing. Two players on a Voidstone. The pack's look. Sell at a Black Market and watch the price fall; at the hive's
+Mineral Trader it stays (arp_h9_market_step 50 moves the Black Market's, not his). A patrol and a cop leave a Mining Laser alone without a licence. A search with
+Pyrope and Spice: the fine for each. A dose of Spice: the health, the haze building in over a few seconds and its throb, then its fade at the end (arp_h9_spice_time 20 makes it quick); an older
+game's red ScreenFade; cl_h9_rage 0 and 0.5; cl_h9_rage_test 10 and fit with no server. The addiction: arp_h9_spice_addict <you> 100 1400 shows the Spice row and
+"Craving Spice" in the Needs panel; arp_h9_spice_addict <you> 100 1800 starts withdrawal at the next second: the most health, the fits, the growls (a second
+player near you hears them, one far away does not), the hunger on a roleplay map. Stand still for two minutes: the craving stops (arp_h9_spice_addict <you>
+says "away"). Die and come back: still in withdrawal, the health cut again. A dose: the withdrawal ends, the health comes back. Leave and join: the addiction is
+still there; a central character on a second server too. A doctor: the row only while addicted, the cure, too little money. A Clarity Serum, with and without an
+addiction. The serum at a Medical Bench.
+The ore: an Iron Ore node on the asteroid's surface (3 seconds of beam): the dull glow, the rock's cracks and its break, the rock chunks, the pack of w_ore.mdl in
+its skin, the pay. Shoot it with another gun or hit it: nothing happens, nothing is said. Sell ore to the hive's Mineral Trader (Iron Ore $40). Build a Smelter at a
+Crafting Bench, set it down, smelt three Iron Ore and a Coal into a Steel Plate,
+then with 2 Waste Oil in place of the Coal (half as long again). A police search with ore: nothing found, nothing fined.
+
+10. THE ORE AND THE SMELTER
+---------------------------
+Six kinds of ore and Coal, items as the crystals are (ARP_H9Mining registers them), mined exactly as a crystal is: only the Mining Laser cuts it, with the cracks,
+the bar, the keep of the work, the regrow and the pay by work ("mine"); it cracks and breaks with a rock's sounds (debris\concrete, debris\bustconcrete) and a
+burst of rock chunks (models\rockgibs.mdl), and its light under the beam is a dull metallic tint of its own. Ore is never contraband and never fined: a search
+finds nothing in it.
+
+   ITEM            SECONDS OF BEAM   PIECES   PRICE (crystals.ini)   REGROW   WHAT A SMELTER MAKES OF IT
+   Iron Ore              3            2-4            40              15 min   3 Iron Ore: a Steel Plate
+   Copper Ore            4            2-4            70              15 min   2 Copper Ore: Copper Wire
+   Tin Ore               4            2-3            60              15 min   2 Tin Ore: Solder
+   Silver Ore            8            1-3           300              15 min   2 Silver Ore: Silver Contacts
+   Titanium Ore         14            1-2           600              15 min   3 Titanium Ore: a Titanium Plate
+   Iridium Ore          24            1            1500              15 min   2 Iridium Ore: an Iridium Ingot
+   Coal                  2            3-5            20              10 min   nothing: it is the Smelter's fuel, one in every smelt
+
+COAL is the commonest and cheapest node, with a dark, dull light. Every smelting recipe takes one Coal besides its ore. Each also has an "(oil)" twin that burns
+2 Waste Oil in place of the Coal and takes half as long again (15 seconds for 10): a material group cannot say "1 of this or 2 of that" nor change the time by what
+went in, so they are two recipes (crafting_smelter.ini; docs\ARP_CRAFTING.txt).
+
+  Where       on adv_space_asteroid for now, 156 nodes (export-map\adv_space_asteroid\plan.mjs ORES; build.mjs places them after the crystals with dice of their
+              own, so no crystal moved, and clear of every crystal and of the Spice vault): the surface iron 22, copper 14, tin 12; level 1 copper 10, tin 8,
+              silver 10; level 2 silver 10, titanium 12; level 3 titanium 10, iridium 8. Then Coal, in a second round with dice of its own so that no metal moved:
+              the surface 20, level 1 10, level 2 6, level 3 4. They have no light of their own in the map (it was compiled before them).
+              Any map's crystals.ini may have "ore" lines (section 4).
+              THE SAFE ASTEROID, adv_space_safeasteroid (Stonehaven Station; export-map\adv_space_safeasteroid\README.txt): an indoor mining base with
+              air everywhere, no monsters and MSR guards, reached by the adventure's gate and by ship. Its three mines in the rock hold the simple crystals
+              and all the ores, 140 nodes (its build.mjs writes its crystals.ini): Quartz 30, Azurite 20; Coal 25, iron 20, copper 15, tin 12, silver 8,
+              titanium 6, iridium 4. The rarer crystals and Spice stay on adv_space_asteroid. Nobody there buys crystals or ore (no Mineral Trader, no
+              Black Market): they are sold at the hive. Its Dock Master sells the Mining Laser and its cells. It is not a mining map (mining_maps.ini).
+  Selling     the hive's Mineral Trader buys the six ores and Coal at the price of the table (his steady npcs.ini lines). No Black Market buys ore.
+  Using       the chat says a Smelter makes metal of it (of Coal: that a Smelter burns it) and what the Mineral Trader pays.
+  Carrying    50 of a kind to an inventory cell, each 1.5 kg (weights.ini's rule "Ore"), Coal 1 kg; the metals 20 to a cell.
+  Item numbers the ores and the Smelter's items are registered in a late step, after every other plugin's items (the backpacks too), so that no older number
+              moved: docs\ARP_ITEMS.txt, section 1.
+  THE SMELTER is a bench of ARP_H9Craft (crafting.ini [benches]: smelter, models\arp\smelter.mdl; its recipes crafting_smelter.ini). It is sold nowhere: built at a
+              Crafting Bench of 20 Steel Plates, 40 Scrap Metal, 10 Waste Oil, 2 Repair Kits and $8000, at Crafting 6. Its recipes are short (10 to 20 seconds, half
+              as long again on oil), burn a Coal or 2 Waste Oil each, and never fail; titanium needs Crafting 4 and iridium 5. Its metals: Copper Wire, Solder,
+              Silver Contacts, Titanium Plate, Iridium Ingot (and the Steel Plate that is made at a Crafting Bench of scrap too). Titanium Plate and Iridium Ingot
+              are of the group metal, the best in it; Copper Wire and Silver Contacts are the group wire, Solder the group solder: the Crafting Bench makes an
+              Electronic Lockpick, a Scanning Device and a better Flashlight and Repair Kit of them. docs\ARP_CRAFTING.txt.

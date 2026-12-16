@@ -169,9 +169,9 @@ bool CBasePlayer::BuyWeapon(int type, int iAttach)
 	extern bool IsRestrictedWeapon(tsweapon_t w, int mask);
 	if (IsRestrictedWeapon((tsweapon_t)type, TSGameRules->m_iWeaponRestriction))
 		return false;
-	// H9: the smart guns are not bought (smartweapons.md: Apollo RP's dealers and the adventure only); the menu leaves them
-	// out, and this keeps a typed tkw from queueing one.
-	if (TS_IsSmartWeapon(type))
+	// H9: the smart guns and the mining laser are not bought (smartweapons.md: Apollo RP's dealers and the adventure only; the
+	// laser: the Dock Master and the Crafting Bench); the menu leaves them out, and this keeps a typed tkw from queueing one.
+	if (TS_IsNotForSale(type))
 		return false;
 
 	if (type == TSW_M61)

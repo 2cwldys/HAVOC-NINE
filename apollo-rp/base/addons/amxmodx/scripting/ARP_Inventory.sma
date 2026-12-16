@@ -6,6 +6,7 @@
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Box>
+#include <ApolloRP_H9Craft>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Wanted>
@@ -53,6 +54,8 @@
 #define INV_OP_NOTE      6
 #define INV_OP_CLOSE     7
 #define INV_OP_RESERVE   8
+#define INV_OP_CARRY     9       // the load in the title (ARP_H9Carry): byte flags (bit 0 shown), short load, short capacity (tenths of a kg), byte slow (percent)
+#define INV_CARRY_PROTO  4       // the _msinv from which a game reads INV_OP_CARRY (an older one would count it a bad message: it is never sent one)
 
 #define INV_TASK_FLUSH   1000    // + the player: a flush that is due
 #define INV_TICK         0.25    // seconds between the passes over the open windows
@@ -96,6 +99,8 @@ new g_SentFlags[MAX_PLAYERS + 1]
 new g_SentWallet[MAX_PLAYERS + 1]
 new g_SentBank[MAX_PLAYERS + 1]
 new Float:g_MoneyAt[MAX_PLAYERS + 1]
+new g_SentCarry[MAX_PLAYERS + 1][4]             // the CARRY he was sent: flags, load, capacity, slow (flags -1: none yet)
+new Float:g_CarryAt[MAX_PLAYERS + 1]
 new g_FlushTask[MAX_PLAYERS + 1]
 new Float:g_FrameAt[MAX_PLAYERS + 1]            // the game time of the last message to him, and how many went in that frame
 new g_FrameMsgs[MAX_PLAYERS + 1]
@@ -200,6 +205,12 @@ new g_CoolWith[MAX_PLAYERS + 1]
 new Float:g_CoolUntil[MAX_PLAYERS + 1]
 
 // the swap is worked out on copies and, when it fits, becomes the cells
+// he works at a crafting bench (ARP_H9Craft): g_Res holds what lies on it
+new g_Craft[MAX_PLAYERS + 1]
+new g_OpenSeq[MAX_PLAYERS + 1]                  // counts the headers he was sent: each empties what his window knows
+new g_CrFwdCmd
+new g_CrFwdEnd
+
 new g_SimK[2][INV_MAX_CELLS]
 new g_SimN[2][INV_MAX_CELLS]
 new g_ZeroRes[INV_MAX_CELLS]
@@ -366,6 +377,129 @@ stock inv_room(const ck[],const cn[],const res[],kind,cap)
 
 	return room
 }
+
+// ---- what a player can carry (ARP_H9Carry, docs\ARP_CARRY.txt), asked by callfunc: without that plugin nothing weighs anything. Every fit for a player
+// (inv_fit) takes the smaller of his cells' room and what his load still takes; g_Heavy says the weight cut the last one, for the words of a refusal.
+new g_Heavy[MAX_PLAYERS + 1]
+new Float:g_HeavyAt[MAX_PLAYERS + 1]
+
+// callfunc_begin into ARP_H9Carry while it runs (looked at once a second)
+stock bool:inv_carry(const func[])
+{
+	static Float:at,bool:on
+	new Float:now = get_gametime()
+	if(now >= at || at > now + 2.0)
+	{
+		new plugin = is_plugin_loaded("ARP_H9Carry.amxx",true),t[2],status[16]
+		if(plugin >= 0)
+			get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+		on = equal(status,"running") || equal(status,"debug")
+		at = now + 1.0
+	}
+
+	return on && callfunc_begin(func,"ARP_H9Carry.amxx") == 1
+}
+
+// how many of qty of a kind his load still takes
+stock inv_carry_room(id,kind,qty)
+{
+	if(qty < 1 || id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Room"))
+		return qty
+
+	callfunc_push_int(id)
+	callfunc_push_int(kind)
+	callfunc_push_int(qty)
+
+	return clamp(callfunc_end(),0,qty)
+}
+
+// grams of n of a kind
+stock inv_carry_weight(kind,n)
+{
+	if(n < 1 || !inv_carry("H9Carry_Weight"))
+		return 0
+
+	callfunc_push_int(kind)
+	callfunc_push_int(n)
+
+	return max(callfunc_end(),0)
+}
+
+// grams he can still carry (below 0: more than he can); a great number without a limit
+stock inv_carry_free(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Free"))
+		return 1000000000
+
+	callfunc_push_int(id)
+
+	return callfunc_end()
+}
+
+// the weight refused him something that was worked out here (a trade, crafting): ARP_H9Carry says so to whoever asks (h9_too_heavy)
+stock inv_heavy_mark(id)
+{
+	g_Heavy[id] = 1
+	g_HeavyAt[id] = get_gametime()
+	if(inv_carry("H9Carry_MarkCut"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+}
+
+// what his window's title says of his load (H9Carry_Window): out = flags (1: shown), load and capacity in tenths of a kg, the slow point in percent;
+// flags 0 with the carry off, the plugin not running, or his load not counting now (dead, a mech, a vehicle)
+stock inv_carry_line(id,out[4])
+{
+	new grams[3]
+	out[0] = 0
+	out[1] = 0
+	out[2] = 0
+	out[3] = 0
+	if(id < 1 || id > MAX_PLAYERS || !inv_carry("H9Carry_Window"))
+		return
+
+	callfunc_push_int(id)
+	callfunc_push_array(grams,3,true)
+	if(callfunc_end() != 1 || grams[1] < 1)
+		return
+
+	out[0] = 1
+	out[1] = clamp((grams[0] + 50) / 100,0,32767)
+	out[2] = clamp((grams[1] + 50) / 100,1,32767)
+	out[3] = clamp(grams[2],0,255)
+}
+
+// the weight cut what was last worked out for him, in this frame
+stock bool:inv_heavy(id)
+	return id >= 1 && id <= MAX_PLAYERS && g_Heavy[id] && g_HeavyAt[id] == get_gametime()
+
+// how many of qty of a kind the player s can take: the room of his cells (arp_h9_inv_slots) and what his load still takes
+stock inv_fit(s,kind,qty)
+{
+	new fit = qty
+	if(inv_slots())
+		fit = min(fit,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+
+	g_Heavy[s] = 0
+	if(fit > 0)
+	{
+		new w = inv_carry_room(s,kind,fit)
+		if(w < fit)
+		{
+			g_Heavy[s] = 1
+			g_HeavyAt[s] = get_gametime()
+			fit = w
+		}
+	}
+
+	return max(fit,0)
+}
+
+// the words of a refusal for want of room
+stock inv_full_text(s,out[],len)
+	copy(out,len,inv_heavy(s) ? "Too heavy to carry." : "Your inventory is full.")
 
 // puts qty of a kind in: the partial stacks in cell order, then empty cells in cell order; no more than fits. Returns how many went in.
 stock inv_place(ck[],cn[],const res[],kind,qty,cap)
@@ -748,6 +882,49 @@ stock inv_send_close(id)
 	message_end()
 }
 
+// CARRY: byte op, byte flags (bit 0: shown), short load, short capacity (tenths of a kg), byte slow (percent of the capacity): to a game that says _msinv 4
+stock inv_send_carry(id,const line[4])
+{
+	inv_begin(id)
+	write_byte(INV_OP_CARRY)
+	write_byte(line[0])
+	write_short(line[1])
+	write_short(line[2])
+	write_byte(line[3])
+	message_end()
+
+	for(new i;i < 4;i++)
+		g_SentCarry[id][i] = line[i]
+	g_CarryAt[id] = get_gametime()
+}
+
+// the load, when it changed and a quarter of a second has gone since it was sent (a game that does not read it is sent nothing)
+stock inv_flush_carry(id)
+{
+	new says[8]
+	get_user_info(id,"_msinv",says,7)
+	if(str_to_num(says) < INV_CARRY_PROTO || is_user_bot(id))
+		return
+
+	new line[4]
+	inv_carry_line(id,line)
+	if(!line[0] && g_SentCarry[id][0] <= 0)
+	{
+		// nothing to show and nothing shown: an "off" is told once, so a line left from before goes
+		if(g_SentCarry[id][0] < 0 && inv_budget(id))
+			inv_send_carry(id,line)
+		return
+	}
+
+	new same = 1
+	for(new i;i < 4;i++)
+		if(line[i] != g_SentCarry[id][i])
+			same = 0
+
+	if(!same && get_gametime() - g_CarryAt[id] >= 0.25 && inv_budget(id))
+		inv_send_carry(id,line)
+}
+
 // RESERVE: byte op, short first cell, byte count, then count of { short n }: the count of each cell an open exchange holds
 inv_send_reserve(id,first,count)
 {
@@ -827,6 +1004,8 @@ stock inv_close(id,tell)
 	if(g_SrTarget[id])
 		sr_end(id,tell ? SR_GONE : -1)
 
+	cr_end(id,tell ? CRAFT_END_GONE : CRAFT_END_SHUT)
+
 	g_Open[id] = 0
 	g_PendOpen[id] = 0
 
@@ -864,17 +1043,20 @@ inv_flush(id,maxmsgs = 6)
 		sent++
 
 		g_PendOpen[id] = 0
+		g_OpenSeq[id] = max(g_OpenSeq[id] + 1,1)
 		g_SentShown[id] = shown
 		g_SentFlags[id] = flags
 		g_SentWallet[id] = ARP_GetUserWallet(id)
 		g_SentBank[id] = ARP_GetUserBank(id)
 		g_MoneyAt[id] = get_gametime()
+		g_SentCarry[id][0] = -1
+		g_CarryAt[id] = 0.0
 
 		for(new c;c < INV_MAX_CELLS;c++)
 		{
 			g_SK[id][c] = -1
 			g_SN[id][c] = 0
-			g_SR[id][c] = inv_exchange_open(id) ? -1 : 0
+			g_SR[id][c] = (inv_exchange_open(id) || g_Craft[id]) ? -1 : 0
 		}
 
 		for(new k;k <= INV_MAX_KINDS;k++)
@@ -990,6 +1172,10 @@ inv_flush(id,maxmsgs = 6)
 			inv_send_money(id,wallet,bank)
 	}
 
+	// the load in the title (ARP_H9Carry)
+	if(!more)
+		inv_flush_carry(id)
+
 	// the cells of the player he is searching, when his own have all gone
 	if(!more)
 		sr_flush(id)
@@ -1016,6 +1202,7 @@ stock inv_reset(id)
 {
 	gear_unlink(id)
 	sr_reset(id)
+	cr_end(id,CRAFT_END_GONE)
 
 	g_On[id] = 0
 	g_Over[id] = 0
@@ -1303,6 +1490,15 @@ stock inv_settle(id,kind)
 stock inv_cells(id)
 	return g_On[id] ? inv_shown(id) : 0
 
+// why a held cell stays as it is
+stock inv_held_why(id)
+{
+	new why[32]
+	copy(why,31,g_Craft[id] ? "That lies on the bench." : "That is in your exchange.")
+
+	return why
+}
+
 // MOVE a cell to another: an empty one takes it, a cell of the same kind is combined with (as much as fits, the rest stays), another kind swaps
 stock inv_op_move(id,f,t)
 {
@@ -1318,7 +1514,7 @@ stock inv_op_move(id,f,t)
 		return inv_deny(id,"That cell is empty.")
 
 	if(g_Res[id][f] || g_Res[id][t])
-		return inv_deny(id,"That is in your exchange.")
+		return inv_deny(id,inv_held_why(id))
 
 	if(!kt)
 	{
@@ -1364,7 +1560,7 @@ stock inv_op_split(id,s,n,to)
 		return inv_deny(id,"That cell is empty.")
 
 	if(g_Res[id][s])
-		return inv_deny(id,"That is in your exchange.")
+		return inv_deny(id,inv_held_why(id))
 
 	if(n < 1 || n >= g_CN[id][s])
 		return inv_deny(id,"That cannot be split.")
@@ -1482,7 +1678,7 @@ stock inv_op_use(id,cell)
 		return inv_deny(id,"That cell is empty.")
 
 	if(g_Res[id][cell])
-		return inv_deny(id,"That is in your exchange.")
+		return inv_deny(id,inv_held_why(id))
 
 	g_ActKind[id] = kind
 	g_ActCell[id] = cell
@@ -1505,7 +1701,7 @@ stock inv_op_drop(id,cell,n)
 		return inv_deny(id,"That cell is empty.")
 
 	if(g_Res[id][cell])
-		return inv_deny(id,"That is in your exchange.")
+		return inv_deny(id,inv_held_why(id))
 
 	if(n < 1 || n > g_CN[id][cell])
 		return inv_deny(id,"That is not what the cell holds.")
@@ -1554,7 +1750,7 @@ stock inv_op_give(id,cell,n,target)
 		return inv_deny(id,"That cell is empty.")
 
 	if(g_Res[id][cell])
-		return inv_deny(id,"That is in your exchange.")
+		return inv_deny(id,inv_held_why(id))
 
 	if(n < 1 || n > g_CN[id][cell])
 		return inv_deny(id,"That is not what the cell holds.")
@@ -1572,7 +1768,7 @@ stock inv_op_give(id,cell,n,target)
 	{
 		new name[33],text[96]
 		h9_seen_name(target,name,32)
-		formatex(text,95,"%s's inventory is full.",name)
+		formatex(text,95,inv_heavy(target) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
 	}
@@ -1916,6 +2112,13 @@ stock tr_use(id,target)
 		return
 	}
 
+	if(g_Craft[id])
+	{
+		inv_note(id,1,"Finish at the bench first.")
+
+		return
+	}
+
 	if(g_TrState[id] != TR_IDLE || !inv_window(id))
 		return
 
@@ -1962,7 +2165,7 @@ stock tr_use(id,target)
 
 	tr_expire(target)
 
-	if(g_TrState[target] != TR_IDLE || g_SrTarget[target])
+	if(g_TrState[target] != TR_IDLE || g_SrTarget[target] || g_Craft[target])
 	{
 		tr_tell(id,TR_BUSY,"")
 
@@ -2400,6 +2603,30 @@ stock tr_work(a,b,&fail_a,&fail_b)
 			}
 		}
 	}
+
+	// what each can carry (ARP_H9Carry): a side whose load would grow past what he can carry takes nothing in. A swap that leaves his load as it
+	// was, or lighter, is never refused for the weight
+	new ga,gb
+	for(new e;e < TR_CELLS;e++)
+	{
+		if(g_OfCell[a][e] >= 0)
+			ga += inv_carry_weight(g_OfKind[a][e],g_OfN[a][e])
+		if(g_OfCell[b][e] >= 0)
+			gb += inv_carry_weight(g_OfKind[b][e],g_OfN[b][e])
+	}
+
+	g_Heavy[a] = 0
+	g_Heavy[b] = 0
+	if(!fail_a && gb > ga && gb - ga > inv_carry_free(a))
+	{
+		fail_a = 1
+		inv_heavy_mark(a)
+	}
+	if(!fail_b && ga > gb && ga - gb > inv_carry_free(b))
+	{
+		fail_b = 1
+		inv_heavy_mark(b)
+	}
 }
 
 // the entries of one side, as "Soda x5, Pizza x2" for the log
@@ -2454,12 +2681,13 @@ stock tr_execute(a,b)
 
 	if(fail_a || fail_b)
 	{
-		tr_log(a,b,"refused (an inventory is full)")
+		new bool:heavy = fail_a ? inv_heavy(a) : inv_heavy(b)
+		tr_log(a,b,heavy ? "refused (a load is too heavy)" : "refused (an inventory is full)")
 
 		if(fail_a)
-			tr_finish(a,b,TR_YOUR_FULL,TR_THEIR_FULL,"")
+			tr_finish(a,b,TR_YOUR_FULL,TR_THEIR_FULL,heavy ? "Too heavy to carry." : "",heavy ? "The other cannot carry that much." : "")
 		else
-			tr_finish(a,b,TR_THEIR_FULL,TR_YOUR_FULL,"")
+			tr_finish(a,b,TR_THEIR_FULL,TR_YOUR_FULL,heavy ? "The other cannot carry that much." : "",heavy ? "Too heavy to carry." : "")
 
 		return
 	}
@@ -2561,13 +2789,17 @@ stock tr_op_seal(id)
 	new fail_a,fail_b
 	tr_work(id,p,fail_a,fail_b)
 	if(fail_a)
-		return inv_deny(id,"Your inventory is full.")
+	{
+		new full[32]
+		inv_full_text(id,full,charsmax(full))
+		return inv_deny(id,full)
+	}
 
 	if(fail_b)
 	{
 		new name[33],text[96]
 		h9_seen_name(p,name,32)
-		formatex(text,95,"%s's inventory is full.",name)
+		formatex(text,95,inv_heavy(p) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
 	}
@@ -2946,7 +3178,7 @@ public InvDbLoaded(failstate,Handle:query,error[],errnum,data[],size,Float:queue
 	SQL_ReadResult(query,0,text,INV_DB_TEXT + 99)
 
 	// his cells are no longer what a join made: what he did since wins, and is written in its turn
-	if(inv_db_sig(id) != g_DbJoinSig[id] || g_TrState[id] != TR_IDLE)
+	if(inv_db_sig(id) != g_DbJoinSig[id] || g_TrState[id] != TR_IDLE || g_Craft[id])
 	{
 		g_DbSig[id] = 0
 
@@ -3499,6 +3731,10 @@ stock sr_use(id,target)
 	if(ARP_CallEvent("Player_Search",Data,2))
 		return 1
 
+	// neither of them works at a bench any longer: nothing of the one who is searched is held
+	cr_end(id,CRAFT_END_GONE)
+	cr_end(target,CRAFT_END_GONE)
+
 	// a search that is open on somebody else is replaced
 	if(g_SrTarget[id])
 		sr_end(id,-1)
@@ -3552,15 +3788,14 @@ stock sr_take(s,cell,n)
 	if(inv_quest(g_CK[t][cell]))
 		return sr_deny(s,inv_bound(g_CK[t][cell]) ? "That is bound to him: it stays with him." : "That is a quest item: it stays with him.")
 
-	new kind = g_CK[t][cell],take = n
-	if(inv_slots())
-		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+	new kind = g_CK[t][cell],take = inv_fit(s,kind,n),full[32]
+	inv_full_text(s,full,charsmax(full))
 
 	// the cells and the counts agree (the plugin's invariant), so this changes nothing: a take never goes below none for him whatever happens
 	take = min(take,ARP_GetUserItemNum(t,kind))
 
 	if(take < 1)
-		return sr_deny(s,"Your inventory is full.")
+		return sr_deny(s,full)
 
 	new item[33],sname[33],tname[33],sauth[36],tauth[36],map[33]
 	ARP_GetItemName(kind,item,32)
@@ -3588,7 +3823,7 @@ stock sr_take(s,cell,n)
 
 	new text[121]
 	if(take < n)
-		formatex(text,120,"You took %d of %d %s. Your inventory is full.",take,n,item)
+		formatex(text,120,"You took %d of %d %s. %s",take,n,item,full)
 	else
 		formatex(text,120,"You took %d %s.",take,item)
 
@@ -3689,14 +3924,16 @@ stock sr_take_all(s)
 	else
 	{
 		for(new c;c < sr_shown(t) && g_SrTarget[s] == t;c++)
-			if(g_CK[t][c] && !inv_quest(g_CK[t][c]) && (!inv_slots() || inv_room(g_CK[s],g_CN[s],g_Res[s],g_CK[t][c],inv_cap()) > 0))
+			if(g_CK[t][c] && !inv_quest(g_CK[t][c]) && inv_fit(s,g_CK[t][c],1) > 0)
 				sr_take(s,c,g_CN[t][c])
 		took = had - sr_count(t)
 	}
 
 	left = had - took
+	new full[32]
+	inv_full_text(s,full,charsmax(full))
 	if(!took && !money)
-		return sr_deny(s,left ? "Your inventory is full." : "There is nothing here.")
+		return sr_deny(s,left ? full : "There is nothing here.")
 
 	new text[121],at
 	if(took)
@@ -4247,8 +4484,7 @@ stock bx_move(s,t,cell,n)
 	new kind = g_CK[t][cell],take = min(n,g_CN[t][cell])
 	if(inv_bound(kind))
 		return 0
-	if(inv_slots())
-		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+	take = inv_fit(s,kind,take)
 
 	if(take < 1 || !bx_ask(s,t - MAX_PLAYERS - 1,BOX_TAKE,cell,kind,g_CN[t][cell] - take,ARP_GetUserItemNum(s,kind) + take))
 		return 0
@@ -4453,14 +4689,16 @@ stock bx_take(s,t,cell,n)
 	new kind = g_CK[t][cell],took = bx_move(s,t,cell,want)
 	if(took < 1 && inv_bound(kind))
 		return sr_deny(s,"That is bound to the one who bought it: nobody can take it.")
+	new full[32],room = took < want ? inv_fit(s,kind,want - took) : 1
+	inv_full_text(s,full,charsmax(full))
 	if(took < 1)
-		return sr_deny(s,inv_slots() && inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()) < 1 ? "Your inventory is full." : "You may not do that.")
+		return sr_deny(s,room < 1 ? full : "You may not do that.")
 
 	if(g_BxKeep[t - MAX_PLAYERS - 1])
 		bx_kick(t)
 
 	if(took < want)
-		formatex(text,120,"You took %d of %d %s. Your inventory is full.",took,want,item)
+		formatex(text,120,"You took %d of %d %s. %s",took,want,item,full)
 	else
 		formatex(text,120,"You took %d %s.",took,item)
 
@@ -4523,16 +4761,18 @@ stock bx_grab(id,t)
 		left += g_CN[t][c]
 	}
 
+	new full[32]
+	inv_full_text(id,full,charsmax(full))
 	if(!took && !money)
 	{
-		client_print(id,print_chat,"[ARP] %s",left ? "Your inventory is full." : "There is nothing here.")
+		client_print(id,print_chat,"[ARP] %s",left ? full : "There is nothing here.")
 
 		return
 	}
 
 	new text[48]
 	inv_money(id,money,text,47)
-	client_print(id,print_chat,"[ARP] You took %d item%s and %s.%s",took,took == 1 ? "" : "s",text,left ? " Your inventory is full." : "")
+	client_print(id,print_chat,"[ARP] You took %d item%s and %s.%s%s",took,took == 1 ? "" : "s",text,left ? " " : "",left ? full : "")
 }
 
 // ARP_Core: the use key on a container (the player, its entity)
@@ -4597,6 +4837,7 @@ public EventContainerUse(Name[],Data[],Len)
 	if(g_SrTarget[id])
 		sr_end(id,-1)
 
+	cr_end(id,CRAFT_END_GONE)
 	gear_other(id)
 	g_SrTarget[id] = t
 	g_SrPending[id] = 1
@@ -4811,7 +5052,7 @@ public _ARP_BoxGet(plugin,params)
 // whether a player may reach into the container without the window: what bx_check looks at, the window aside
 stock bool:bx_reach(id,b)
 {
-	if(b < 0 || id < 1 || id > MAX_PLAYERS || !g_On[id] || !is_user_alive(id) || tr_restrained(id) || g_TrState[id] != TR_IDLE || g_SrBy[id])
+	if(b < 0 || id < 1 || id > MAX_PLAYERS || !g_On[id] || !is_user_alive(id) || tr_restrained(id) || g_TrState[id] != TR_IDLE || g_SrBy[id] || g_Craft[id])
 		return false
 
 	return float(get_entity_distance(id,g_BxEnt[b])) <= get_pcvar_float(p_SearchRange)
@@ -4850,6 +5091,357 @@ public _ARP_BoxPut(plugin,params)
 	}
 
 	return put
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- crafting benches (ARP_H9Craft)
+//
+// What lies on a bench stays in his cells and is held there, as an exchange holds what is offered: it cannot be used, dropped, given or moved meanwhile. ARP_H9Craft knows the
+// recipes and which tile holds what; here is what touches the items. An exchange, a search and a bench are never open together, so g_Res is always one's alone.
+
+stock cr_end(id,why)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Craft[id])
+		return
+
+	g_Craft[id] = 0
+	for(new c;c < INV_MAX_CELLS;c++)
+		g_Res[id][c] = 0
+
+	inv_kick(id)
+
+	new none
+	if(g_CrFwdEnd > 0)
+		ExecuteForward(g_CrFwdEnd,none,id,why)
+}
+
+stock cr_tick(const players[],num)
+	for(new i;i < num;i++)
+		if(g_Craft[players[i]] && (!is_user_alive(players[i]) || g_SrBy[players[i]] || tr_restrained(players[i])))
+			cr_end(players[i],CRAFT_END_GONE)
+
+stock cr_held(id,kind)
+{
+	new n
+	for(new c;c < INV_MAX_CELLS;c++)
+		if(g_CK[id][c] == kind)
+			n += min(g_Res[id][c],g_CN[id][c])
+
+	return n
+}
+
+// how many of a kind he wears or has in his hands
+stock cr_worn(id,kind)
+{
+	new n = g_GearUniform[id] == kind ? 1 : 0
+	if(g_GearShield[id] == kind)
+		n++
+	for(new i;i < GEAR_MARKS;i++)
+		if(g_GearMarkKind[id][i] == kind)
+			n++
+
+	if(gear_guns_changed(id))
+		g_GearMarkSend[id] = 1
+	for(new i;i < g_GearGunN[id];i++)
+		if(g_GearGuns[id][i] == kind)
+			n++
+
+	return n
+}
+
+stock cr_free(id,kind)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || kind < 1 || kind > INV_MAX_KINDS || inv_quest(kind))
+		return 0
+
+	return max(0,inv_have(g_CK[id],g_CN[id],kind) - cr_held(id,kind) - cr_worn(id,kind))
+}
+
+public _ARP_CraftBegin(plugin,params)
+{
+	new id = get_param(1),window = get_param(2)
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || !is_user_alive(id))
+		return 0
+
+	if(g_SrBy[id])
+		sr_settle(g_SrBy[id])
+
+	if(tr_restrained(id) || g_SrBy[id])
+	{
+		inv_note(id,1,"You cannot do that now.")
+
+		return 0
+	}
+
+	tr_expire(id)
+	if(g_TrState[id] != TR_IDLE)
+	{
+		inv_note(id,1,"Finish your exchange first.")
+
+		return 0
+	}
+
+	if(window && !inv_window(id))
+		return 0
+
+	if(g_SrTarget[id])
+		sr_end(id,-1)
+
+	for(new c;c < INV_MAX_CELLS;c++)
+		g_Res[id][c] = 0
+
+	gear_other(id)
+	g_Craft[id] = 1
+
+	if(window)
+	{
+		if(g_Open[id])
+			inv_flush(id)
+		else
+			inv_open(id)
+	}
+
+	return 1
+}
+
+public _ARP_CraftEnd(plugin,params)
+{
+	new id = get_param(1)
+	if(id < 1 || id > MAX_PLAYERS || !g_Craft[id])
+		return 0
+
+	g_Craft[id] = 0
+	for(new c;c < INV_MAX_CELLS;c++)
+		g_Res[id][c] = 0
+
+	inv_kick(id)
+
+	return 1
+}
+
+public _ARP_CraftShown(plugin,params)
+{
+	new id = get_param(1)
+
+	return (id >= 1 && id <= MAX_PLAYERS && g_Craft[id] && g_Open[id] && !g_PendOpen[id]) ? g_OpenSeq[id] : 0
+}
+
+public _ARP_CraftBudget(plugin,params)
+	return inv_budget(get_param(1)) ? 1 : 0
+
+public _ARP_CraftKinds(plugin,params)
+{
+	new id = get_param(1),n = min(get_param(3),64),kinds[64],need[64],needs
+	if(id < 1 || id > MAX_PLAYERS || !g_Open[id] || g_PendOpen[id] || n < 1)
+		return n < 1 ? 1 : 0
+
+	get_array(2,kinds,n)
+	for(new i;i < n;i++)
+	{
+		new kind = kinds[i],known
+		if(kind < 1 || kind > INV_MAX_KINDS || g_CatSent[id][kind])
+			continue
+
+		for(new j;j < needs;j++)
+			if(need[j] == kind)
+				known = 1
+		if(!known)
+			need[needs++] = kind
+	}
+
+	return !needs || inv_send_catalog(id,need,needs) == needs ? 1 : 0
+}
+
+public _ARP_CraftFree(plugin,params)
+	return cr_free(get_param(1),get_param(2))
+
+public _ARP_CraftHeld(plugin,params)
+{
+	new id = get_param(1)
+
+	return (id >= 1 && id <= MAX_PLAYERS && g_Craft[id]) ? cr_held(id,get_param(2)) : 0
+}
+
+public _ARP_CraftCell(plugin,params)
+{
+	new id = get_param(1),c = get_param(2)
+
+	return (id >= 1 && id <= MAX_PLAYERS && g_On[id] && c >= 0 && c < INV_MAX_CELLS) ? g_CK[id][c] : 0
+}
+
+public _ARP_CraftHold(plugin,params)
+{
+	new id = get_param(1),cell = get_param(2),kind = get_param(3),held
+	if(id < 1 || id > MAX_PLAYERS || !g_Craft[id] || cell >= INV_MAX_CELLS)
+		return 0
+
+	if(cell >= 0)
+		kind = g_CK[id][cell]
+
+	new left = min(get_param(4),cr_free(id,kind))
+
+	// first the cells that are held already, so that few are
+	for(new pass;pass < 2 && left > 0;pass++)
+		for(new c;c < INV_MAX_CELLS && left > 0;c++)
+		{
+			if((cell >= 0 && c != cell) || g_CK[id][c] != kind || (!pass && !g_Res[id][c]))
+				continue
+
+			new t = min(left,g_CN[id][c] - g_Res[id][c])
+			if(t < 1)
+				continue
+
+			g_Res[id][c] += t
+			held += t
+			left -= t
+		}
+
+	if(held)
+		inv_kick(id)
+
+	return held
+}
+
+public _ARP_CraftUnhold(plugin,params)
+{
+	new id = get_param(1),kind = get_param(2),left = get_param(3),freed
+	if(id < 1 || id > MAX_PLAYERS || !g_Craft[id] || kind < 1)
+		return 0
+
+	for(new c = INV_MAX_CELLS - 1;c >= 0 && left > 0;c--)
+	{
+		if(g_CK[id][c] != kind)
+			continue
+
+		new t = min(left,g_Res[id][c])
+		g_Res[id][c] -= t
+		freed += t
+		left -= t
+	}
+
+	if(freed)
+		inv_kick(id)
+
+	return freed
+}
+
+public _ARP_CraftSwap(plugin,params)
+{
+	new id = get_param(1),nt = min(get_param(4),16),ng = min(get_param(7),16),price = max(get_param(8),0),dry = get_param(9)
+	if(id < 1 || id > MAX_PLAYERS || !g_Craft[id] || !is_user_alive(id))
+		return CRAFT_MISSING
+
+	new take[16],taken[16],give[16],given[16]
+	static res[INV_MAX_CELLS]
+	if(nt > 0)
+	{
+		get_array(2,take,nt)
+		get_array(3,taken,nt)
+	}
+	if(ng > 0)
+	{
+		get_array(5,give,ng)
+		get_array(6,given,ng)
+	}
+
+	new wallet = ARP_GetUserWallet(id)
+	if(price > wallet)
+		return CRAFT_POOR
+
+	// worked out on copies: nothing has moved yet
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		g_SimK[0][c] = g_CK[id][c]
+		g_SimN[0][c] = g_CN[id][c]
+		res[c] = g_Res[id][c]
+	}
+
+	for(new i;i < nt;i++)
+	{
+		new left = taken[i]
+		for(new c;c < INV_MAX_CELLS && left > 0;c++)
+		{
+			if(g_SimK[0][c] != take[i] || !res[c])
+				continue
+
+			new t = min(left,min(res[c],g_SimN[0][c]))
+			g_SimN[0][c] -= t
+			res[c] -= t
+			left -= t
+			if(!g_SimN[0][c])
+			{
+				g_SimK[0][c] = 0
+				res[c] = 0
+			}
+		}
+
+		if(left > 0)
+			return CRAFT_MISSING
+	}
+
+	for(new i;i < ng;i++)
+	{
+		if(give[i] < 1 || give[i] > INV_MAX_KINDS || given[i] < 1)
+			continue
+
+		new placed = inv_place(g_SimK[0],g_SimN[0],res,give[i],given[i],inv_cap())
+		if(placed == given[i])
+			continue
+
+		if(inv_slots())
+			return CRAFT_FULL
+
+		inv_fat(g_SimK[0],g_SimN[0],give[i],given[i] - placed)
+	}
+
+	// what he can carry (ARP_H9Carry): what is made may not make his load grow past it
+	new g_in,g_out
+	for(new i;i < ng;i++)
+		if(give[i] >= 1 && give[i] <= INV_MAX_KINDS && given[i] >= 1)
+			g_in += inv_carry_weight(give[i],given[i])
+	for(new i;i < nt;i++)
+		g_out += inv_carry_weight(take[i],taken[i])
+	if(g_in > g_out && g_in - g_out > inv_carry_free(id))
+	{
+		inv_heavy_mark(id)
+		return CRAFT_FULL
+	}
+
+	if(dry)
+		return CRAFT_OK
+
+	// nothing from here on can fail
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		g_CK[id][c] = g_SimK[0][c]
+		g_CN[id][c] = g_SimN[0][c]
+		g_Res[id][c] = res[c]
+	}
+
+	g_Self[id]++
+	for(new i;i < nt;i++)
+		ARP_SetUserItemNum(id,take[i],inv_have(g_CK[id],g_CN[id],take[i]))
+	for(new i;i < ng;i++)
+		if(give[i] > 0 && give[i] <= INV_MAX_KINDS)
+			ARP_SetUserItemNum(id,give[i],inv_have(g_CK[id],g_CN[id],give[i]))
+	g_Self[id]--
+
+	if(price)
+		ARP_SetUserWallet(id,wallet - price)
+
+	inv_set_over(id)
+	ARP_SaveUser(id)
+	inv_kick(id)
+
+	return CRAFT_OK
+}
+
+public _ARP_CraftNote(plugin,params)
+{
+	new text[128]
+	get_string(3,text,127)
+	inv_note(get_param(1),get_param(2),text)
+
+	return 1
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- quest items
@@ -4959,6 +5551,18 @@ public plugin_natives()
 	register_native("ARP_BoxGet","_ARP_BoxGet")
 	register_native("ARP_BoxTake","_ARP_BoxTake")
 	register_native("ARP_BoxPut","_ARP_BoxPut")
+	register_native("ARP_CraftBegin","_ARP_CraftBegin")
+	register_native("ARP_CraftEnd","_ARP_CraftEnd")
+	register_native("ARP_CraftShown","_ARP_CraftShown")
+	register_native("ARP_CraftBudget","_ARP_CraftBudget")
+	register_native("ARP_CraftKinds","_ARP_CraftKinds")
+	register_native("ARP_CraftFree","_ARP_CraftFree")
+	register_native("ARP_CraftHeld","_ARP_CraftHeld")
+	register_native("ARP_CraftHold","_ARP_CraftHold")
+	register_native("ARP_CraftUnhold","_ARP_CraftUnhold")
+	register_native("ARP_CraftCell","_ARP_CraftCell")
+	register_native("ARP_CraftSwap","_ARP_CraftSwap")
+	register_native("ARP_CraftNote","_ARP_CraftNote")
 }
 
 public ARP_Error(const Reason[])
@@ -5007,6 +5611,8 @@ public ARP_Init()
 	g_BxFwdAsk = CreateMultiForward("ARP_BoxAsk",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
 	g_BxFwdMenu = CreateMultiForward("ARP_BoxMenu",ET_IGNORE,FP_CELL,FP_CELL)
 	g_BxFwdMove = CreateMultiForward("ARP_BoxMove",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
+	g_CrFwdCmd = CreateMultiForward("ARP_CraftCmd",ET_IGNORE,FP_CELL,FP_STRING,FP_STRING,FP_STRING,FP_STRING)
+	g_CrFwdEnd = CreateMultiForward("ARP_CraftEnded",ET_IGNORE,FP_CELL,FP_CELL)
 	p_DeathTime = register_cvar("arp_h9_deathloot_time","150")
 	p_DeathGlow = register_cvar("arp_h9_deathloot_glow","0")
 
@@ -5414,6 +6020,7 @@ stock inv_died(victim)
 		tr_finish(victim,g_TrPartner[victim],TR_YOU_DIED,TR_THEY_DIED,"")
 
 	sr_died(victim)
+	cr_end(victim,CRAFT_END_GONE)
 
 	inv_close(victim,1)
 }
@@ -5453,6 +6060,7 @@ public inv_tick()
 		inv_poll(players,num)
 		inv_db_pass(players,num)
 		sr_tick()
+		cr_tick(players,num)
 		bx_glow_poll()
 	}
 }
@@ -5495,10 +6103,7 @@ public ARP_InvOnRoom(id,kind,qty)
 	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || kind < 1 || kind > INV_MAX_KINDS)
 		return 0
 
-	if(!inv_slots())
-		return qty + 1
-
-	return min(inv_room(g_CK[id],g_CN[id],g_Res[id],kind,inv_cap()),qty) + 1
+	return inv_fit(id,kind,qty) + 1
 }
 
 // an item's use begins and ends
@@ -5529,7 +6134,15 @@ public ARP_InvOnNote(id,level,const text[])
 	if(id < 1 || id > MAX_PLAYERS || !g_On[id])
 		return 0
 
-	inv_note(id,level,text)
+	// the core's pick-up says the inventory is full; when the weight cut it (ARP_InvOnRoom just now) it is too heavy
+	if(inv_heavy(id) && equal(text,"Your inventory is full",22))
+	{
+		new heavy[192]
+		formatex(heavy,charsmax(heavy),"Too heavy to carry%s",text[22])
+		inv_note(id,level,heavy)
+	}
+	else
+		inv_note(id,level,text)
 
 	return 1
 }
@@ -5702,6 +6315,14 @@ public InvLine(id,const Line[])
 		rc = tr_command(id,a1,a2,a3,a4)
 	else if(equal(op,"s"))
 		rc = sr_command(id,a1,a2,a3)
+	else if(equal(op,"c"))
+	{
+		new none
+		if(g_Craft[id] && g_CrFwdCmd > 0)
+			ExecuteForward(g_CrFwdCmd,none,id,a1,a2,a3,a4)
+
+		rc = 0
+	}
 	else
 		return 0
 

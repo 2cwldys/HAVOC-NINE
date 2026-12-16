@@ -723,6 +723,21 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
                               640   800  1024  1152  1280  1600+
      H9 Text 1-4              12/11/10/10  15/13/11/10  17/16/14/10  19/17/16/12
                               20/19/17/13  20/18/17/13
+
+   TEXT ON A TALL SCREEN (1440p, 4K; since 2026-12-15). The files stop at 1600 wide, so
+   a 1440p or 4K screen got the 1600 sizes above while the H9 panels, which grow with the
+   screen's height, were twice as big: the text looked tiny in them. Every FontSize (and
+   the default 17) is now multiplied by a factor, cl_h9_fontscale (0, saved):
+     0 (automatic)   on a screen taller than 1080 lines, its height over 1080, but never
+                     more than its width over 1600 (the old TS menus' boxes grow with the
+                     width): 4K (2160) twice, 1440p a third bigger; 1080p and less as
+                     before
+     0.5 to 3        that factor, on any screen (1: as before 2026-12-15)
+   A change is taken at once, while the game runs (CSchemeManager::H9FontPoll, each frame):
+   the H9 panels and menus, the ARP HUD and the notices take the new size at their next
+   layout (the ARP HUD at once). The old TS menus (scoreboard, team and class windows, buy
+   menu) keep their text until the game starts again. h9_text_scale up|down|reset steps
+   it by a tenth, or back to automatic; ARP's /menu, HUD options, 6 to 8 run it (10).
      H9 Detail 1-4            11/10/10/10  11/11/10/10  14/14/10/10  16/16/12/12
                               17/17/13/13  17/17/13/13
      H9 Flash 1-4             17/12/11/10  20/15/13/11  26/17/16/14  27/19/17/16
@@ -883,7 +898,10 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
  cent sign Apollo RP shows for money with arp_h9_credits 1: the single byte 0xA2 in a panel's or the HUD font's text, U+00A2 as UTF-8 in
  console, chat and centre text; include\h9_vgui.inc H9VGUI_CREDIT_PROTOCOL), "8" when it also draws the search of a handcuffed player (H9Search, docs\ARP_INVENTORY_WINDOW.txt, 3.4; ARP_Inventory
 carries the constant until include\h9_vgui.inc has it), "9" when it also takes money from the player searched (H9Search op 5, MONEY; H9VGUI_SEARCHMONEY_PROTOCOL, carried by ARP_Inventory likewise), "10" when it also draws the context menu of the use key on a player (H9Ctx,
-docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewise; a game with cl_h9_ctxmenu 0 says 9). A plugin
+docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewise; a game with cl_h9_ctxmenu 0 says 9), "11" when it
+ also reads H9FacWin and draws the faction window (H9VGUI_FACTION_PROTOCOL, carried by ARP_H9Factions; docs\ARP_FACTIONS.txt; a game with
+ cl_h9_factionwin 0 says 10), "12" when it also reads H9Craft and draws the crafting bench beside the inventory (CRAFT_PROTOCOL of
+ ARP_H9Craft; docs\ARP_CRAFTING.txt, docs\ARP_INVENTORY_WINDOW.txt 3.5; reTS cl_dll\h9_vgui.h H9V_PROTOCOL). A plugin
  sends a STATUS only to a game of protocol 2 or more (h9vgui_status says
  whether it did) and a MARK only to a game of protocol 3 or more (h9vgui_mark), and
  the rest keep the hudmessage or what the plugin gives them instead. The client registers it as a FCVAR_USERINFO cvar; FWGS puts
@@ -1101,6 +1119,14 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
        client gets a NOTICE with that colour, y, hold and fade; any
        other the show_hudmessage, so its old look is exactly what it
        was. id 0 goes to every player.
+   h9vgui_center(id, const slot[], r, g, b, Float:hold, const fmt[], any:...)
+       For what was a client_print(id, print_center, ...): formats the
+       text; an H9 client gets a NOTICE on the banner art in the slot,
+       in r, g, b, for hold seconds, centred at y 0.4; any other the
+       centre print as before. id 0 goes to every player. The gate,
+       the ships, the transporters, the airlocks and "Leaving the
+       world" use it (since 2026-12-15): a plain centre print is the
+       engine's own text, very small on a 4K screen.
    PANELs
    h9vgui_panel(id, const panel[], flags, anchor, x, y, w, h,
                 const art[], timeout = 0)
@@ -1394,6 +1420,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  The cvars are read through a settle time of 0.4 seconds, so a colour typed as three commands is one change, and a change is made once
  (h9theme::Generation counts them). VGUI1 frees no texture, so the old art stays with the engine when a new colour makes it again: no more than twelve
  colours do that in one game, and then the art keeps the colour it has until the game is restarted (the rest follows the cvars as ever).
+ The art itself is nine textures of each sprite, made once and stretched to a panel of any size (CH9ArtBitmap). Until client.dll item 145 each
+ size of a panel was a texture of its own, 64 at most: in a long game they ran out, and every new size was a see-through box with no frame.
  Check, in a game with the new client.dll: cl_h9_vgui_color 40 160 255 and open a menu, take a notice (a mode's banner), look at Apollo RP's
  HUD and the inventory window: all blue, the art and the text and the rails, the red warning rows still red, the need bars still green to
  red. cl_h9_vgui_color default: the purple again. cl_h9_vgui_color 128 128 128: grey. cl_h9_vgui_color with no argument prints what it is.
@@ -1866,6 +1894,14 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     every server, through map changes and in later games (KEPT, below). h9_rollup leaves the panels alone
                     (they do not open and close as windows do). The short notices and the plaque of what you look at, which last a
                     few seconds, have neither box.
+   ADVENTURE        The adventure's windows: the skills, the travel vote and the talk with somebody have a "^", a "_" and an "X" in
+                    their title's row, as an ARP window has; the "X" does what ESC does, and while one is rolled up or minimized its
+                    number keys are the weapons'. The skills stay rolled up the next time; a vote or a talk always comes up whole,
+                    and none of the three comes up minimized. The objectives and the key list have the "^" and the "X" of the HUD
+                    panels: the objectives closed by the "X" stay hidden until h9_hud_reopen (a new one still comes up as a popup),
+                    the key list is gone until h9_keys. All of them can be moved (4m). The character window has no box (something
+                    has to be chosen there), nor have the boss's bar, the shield bar, the ability meters and the event log, which
+                    have no title; those are moved like the others.
    CLOSED PANELS    The "X" closes a HUD panel: it is hidden, and the panels under it in its column move up. Its lines are
                     still read and laid out while it is closed, so it comes back current. It stays closed by its title, as a
                     rolled-up panel stays rolled up (KEPT, below), apart from its roll-up: a panel closed while rolled up
@@ -1889,6 +1925,13 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                                               cl_h9_vgui_scale (every H9 panel's size) a tenth bigger or smaller, held within
                                               0.5 to 2.0, or back to 1.0; prints the new value
                       h9_hud_toggle           cl_h9_arphud 1 to 0 (the server's text HUD) and back
+                      h9_text_scale up|down|reset
+                                              cl_h9_fontscale (the text's size, 3d) a tenth bigger or smaller
+                                              from the size it is drawn at, held within 0.5 to 3.0, or back to
+                                              0 (automatic: bigger on 1440p and 4K); the text is made again at once
+                    The menu: 1 Show closed HUD panels, 2 HUD bigger, 3 HUD smaller, 4 HUD size back to normal,
+                    5 HUD panels on/off, 6 Text bigger, 7 Text smaller, 8 Text size automatic. It comes back after
+                    2 to 4, and a moment after 6 to 8, in the new text.
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the

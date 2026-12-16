@@ -37,6 +37,8 @@ for (const kind of ["ant", "soldier_ant", "beak", "chumtoad", "demonwing", "big_
   MONSTERS.push(...["", "_toxic", "_acid", "_alpha"].map((v) => `monsters/${kind}_mutant${v}`));
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
+MONSTERS.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal", "monsters/crawler_mutant_crystal"); // the Crystal kinds (adv_space_asteroid's mine places them)
+MONSTERS.push("monsters/lobber_mutant", "monsters/lobber_mutant_crystal"); // the rock thrower (Classic's troll lobber) and its Crystal kind, whose chunk is ARP_H9Mining's models/h9/w_crystal.mdl (Apollo RP ships it)
 MONSTERS.push("h9/soldier"); // Apollo RP's soldiers, guards and hunters (src/plugin/guards.cpp)
 MONSTERS.push("h9/faction_soldier"); // and the faction soldiers with no post (guards.cpp, FACTION AI)
 MONSTERS.push("h9/doctor"); // the field doctors who install implants (src/plugin/doctor.cpp, info_ms_doctor)
@@ -49,9 +51,10 @@ const ITEMS = ["health_apple", "health_lpotion", "health_mpotion", "health_spoti
   "armor_leather", "gun_beretta", "gun_ak47", "gun_m3", "gun_laserrifle", "gun_m60", "ammo_special",
   "ammo_heavy"];
 ITEMS.push("ship_fuel", "m61_grenade"); // items of Apollo RP's that monsters carry (src/plugin/pickups.cpp)
+ITEMS.push("crystal_quartz", "crystal_azurite", "crystal_verdite", "crystal_aurite", "crystal_pyrope", "crystal_voidstone", "spice", "abyss_ichor"); // Apollo RP's crystals, Spice and the bosses' Abyss Ichor (ARP_H9Mining): Crystal mutants, the strike's carry and chest items (adv_space_asteroid)
 ITEMS.push("food_water", "food_soda", "food_fries", "food_hotdog", "food_hamburger"); // and Apollo RP's food, in bodies and chests
 ITEMS.push("ammo_primary"); // the ammo economy (src/plugin/ammo.cpp): a gun naming it is fed from it; its pickups are TS's own models
-ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
+ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "gun_mininglaser", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
 ITEMS.push("gun_mp5sd", "gun_m82", "gun_ump45", "gun_mechrocket"); // the class kits' guns (src/character/classes.cpp)
 ITEMS.push("implant_sandevistan", "implant_scanner", "implant_plating", "implant_kerenzikov", "implant_reflextuner", "implant_smartlink"); // the implants (src/plugin/implants.cpp); the chest above can roll them
 SCRIPTS.push(...ITEMS.map((i) => "items/" + i));

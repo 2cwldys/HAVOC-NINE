@@ -12,6 +12,11 @@
 // was compiled before the doctors, adv_mars, gets them this way, with no new BSP). Each doctor is a monster of scripts/h9/doctor.script:
 // the plugin puts him back if he is gone, nothing hurts him and monsters leave him alone (race beloved).
 //
+// SPICE. On a server with Apollo RP's addiction to Spice (ARP_H9Mining, arp_h9_spice_addiction 1; docs\ARP_MINING.txt, 6) a field doctor also cures it:
+// an addicted player who ducks and presses use before him pays arp_h9_spice_cure_price (25000) from his wallet and is cured, and his hint says so. The plugin
+// is asked with its server command arp_h9_spice_cure <entindex> [ask], whose answer is the cvar arp_h9_spice_cure_got (SpiceAsk); the money is the plugin's
+// to take (ARP's wallet, which the gear link makes the character's gold), so nothing of m_Gold is touched here.
+//
 // The server's console: msscript_doctors lists them.
 #include "inc_weapondefs.h"
 #include "logfile.h"
@@ -300,9 +305,43 @@ static int Before(CBasePlayer *pPlayer)
 	return -1;
 }
 
+// ARP_H9Mining's arp_h9_spice_cure: with "ask", his addiction (0 none, 1 to 100); else the cure, paid from his wallet (1 cured, 0 nothing to cure, -1 he cannot
+// pay). -2: no addiction on this server, or no Apollo RP
+static int SpiceAsk(CBasePlayer *pPlayer, const char *pszHow)
+{
+	if (!CVAR_GET_POINTER("arp_h9_spice_cure_got"))
+		return -2;
+	CVAR_SET_STRING("arp_h9_spice_cure_got", "-2");
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_spice_cure %d %s\n", pPlayer->entindex(), pszHow));
+	SERVER_EXECUTE();
+	return (int)CVAR_GET_FLOAT("arp_h9_spice_cure_got");
+}
+
+static int CurePrice()
+{
+	return max(0, (int)CVAR_GET_FLOAT("arp_h9_spice_cure_price"));
+}
+
+// Duck and use, for an addicted player: the cure. False when it is not that, and the use opens the implants as always
+static bool Cure(CBasePlayer *pPlayer)
+{
+	if (!(pPlayer->pev->button & IN_DUCK) || SpiceAsk(pPlayer, "ask") <= 0)
+		return false;
+	edict_t *pEdict = pPlayer->edict();
+	int Got = SpiceAsk(pPlayer, "");
+	if (Got == 1)
+		MSEventLog_Notice(pEdict, MSLOG_NORMAL, "The doctor flushes the Spice out of your blood: the addiction is gone.");
+	else if (Got == -1)
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, UTIL_VarArgs("The doctor wants %d credits to cure your addiction.", CurePrice()));
+	ALERT(at_console, "msscript: %s asks a doctor to cure his addiction: %d\n", STRING(pPlayer->pev->netname), Got);
+	return true;
+}
+
 static void Use(CBasePlayer *pPlayer, doctor_t &D)
 {
 	edict_t *pEdict = pPlayer->edict();
+	if (Cure(pPlayer))
+		return;
 	int Cells[MSIMP_SLOTS], Cap = 0, Used = 0;
 	if (MSImplant_Layout(pPlayer, Cells, Cap, Used)) // already open: using him again closes it
 	{
@@ -362,8 +401,17 @@ void MSDoctor_Think()
 			int Ent = pBody ? pBody->entindex() : 0;
 			if (Ent && Ent != s_Hinted[idx])
 			{
-				const char *pszText = s_Docs[Who].Fee > 0 ? UTIL_VarArgs("%s\nPress use (default e) for implants, %d credits", s_Docs[Who].Title.c_str(), s_Docs[Who].Fee)
-														 : UTIL_VarArgs("%s\nPress use (default e) for implants", s_Docs[Who].Title.c_str());
+				char Text[256];
+				_snprintf(Text, sizeof(Text), s_Docs[Who].Fee > 0 ? "%s\nPress use (default e) for implants, %d credits" : "%s\nPress use (default e) for implants",
+						  s_Docs[Who].Title.c_str(), s_Docs[Who].Fee);
+				Text[sizeof(Text) - 1] = 0;
+				if (SpiceAsk(pPlayer, "ask") > 0)
+				{
+					size_t n = strlen(Text);
+					_snprintf(Text + n, sizeof(Text) - n, "\nDuck and press use: cure your addiction, %d credits", CurePrice());
+					Text[sizeof(Text) - 1] = 0;
+				}
+				const char *pszText = Text;
 				if (!MSNote_Banner(pEdict, "ms.doctor", pszText, 0xE6E6E6, 2.5f, 620))
 					CLIENT_PRINTF(pEdict, print_center, UTIL_VarArgs("%s\n(use key)\n", s_Docs[Who].Title.c_str()));
 			}

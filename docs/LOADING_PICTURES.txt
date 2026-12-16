@@ -1,0 +1,84 @@
+LOADING PICTURES: A PICTURE FOR EACH MAP
+========================================
+
+While a map loads, the game shows a picture of it behind the progress panel. Giving a map its own
+picture means putting one file in one folder. Nothing has to be compiled or set.
+
+
+1. THE SHORT WAY
+----------------
+  1. Make a PNG, 1920 x 1080.
+  2. Name it after the map:   mymap.bsp  ->  mymap.png
+  3. Put it in                ts\gfx\h9maps\        (H9XASH\ts\gfx\h9maps in the repository)
+  4. Load the map:            map mymap
+
+  Keep the name in small letters, as the map's is: on Linux, MyMap.png is another file.
+
+
+2. WHICH PICTURE A MAP GETS
+---------------------------
+The game looks for these in order and takes the first it finds:
+
+  1. ts\gfx\h9maps\<map>.png          this map's own
+  2. ts\gfx\h9maps\<place>.png        only for maps named h9_<mode>_<place>: one for all modes of the place
+  3. the menu's background
+
+  h9_tsrp_hive, h9_up_hive         both show hive.png
+  h9_tsrp_space                    shows its own h9_tsrp_space.png
+  ts_lobby                         shows ts_lobby.png, if there is one
+
+So a place needs one picture. A single mode of it gets another one with the map's whole name:
+h9_ws_drainage.png is used by h9_ws_drainage alone, and the other drainage maps keep drainage.png.
+
+
+3. SIZE AND SHAPE
+-----------------
+  Wide (16:9), 1920 x 1080 or 1280 x 720    BEST. It fills the window.
+  Square, 512 x 512                         It stands whole above the panel in a thin frame, with
+                                            the same picture, large and dark, behind it.
+
+  - A picture fills the window if at most a fifth of it is cut off that way. 16:9 on a 16:10 window
+    still fills it; on a 4:3 window it is shown in the frame. Both look right.
+  - The panel (map, mode, server, progress) covers the middle of the lower part, about a third of
+    the height. Keep faces, names and whatever matters in the upper half.
+  - Write no title in the picture. The panel names the map already (section 5).
+  - The largest the game reads is 8192 x 8192. More than 1920 x 1080 only loads slower.
+
+The file itself: a plain PNG with 8 bits a colour, NOT interlaced ("Adam7"). JPG, WEBP and other
+formats are not read, and giving one the ending .png does not help. Transparent parts are of no use.
+
+
+4. TAKING ONE IN THE GAME
+-------------------------
+  map mymap
+  nohud 1                     no HUD
+  r_drawviewmodel 0           no gun in the hands
+  screenshot                  writes ts\scrshots\mymap_shot0000.png
+
+Then nohud 0 and r_drawviewmodel 1. With the game at 1920 x 1080 the file already has the best
+size: rename it to mymap.png and move it to ts\gfx\h9maps.
+
+
+5. THE TITLE IN THE PANEL
+-------------------------
+The map's title is its worldspawn's "message" key, or its line in ts\maptitles.txt. See THE TITLE AND
+THE LOADING PICTURE in docs\GAME_MODES.txt.
+
+
+6. WHO SEES IT
+--------------
+The picture is read from the PLAYER'S own game, not from the server. Players see it when the file is
+in their installation, so for everybody it has to go out with a game update. Without the file they get
+the menu's background. Nothing else changes, and they can join as ever.
+
+The picture on the Discord card is another one: docs\RICH_PRESENCE.txt.
+
+
+7. WHEN IT DOES NOT SHOW
+------------------------
+  - The menu's background shows     the file's name or folder is wrong. It must match the map's file
+                                    name, not its title.
+  - Windows hides endings           mymap.png may really be mymap.png.png.
+  - The name is right               the PNG cannot be read. Start the game with  -dev 2  and look for the
+                                    file's name in the console; then save it again as a plain PNG,
+                                    without interlacing.

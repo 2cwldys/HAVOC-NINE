@@ -1,0 +1,83 @@
+// HAVOC 9: the CRYSTAL LOBBER MUTANT's crystal chunk (monsters/lobber_mutant_crystal). Thrown as the Lobber's rock is (items/proj_lobber_rock:
+// tossprojectile, on Classic's arrow base), but a crystal: Apollo RP's mined crystal piece (models/h9/w_crystal.mdl, ARP_H9Mining's; its skin
+// the kind: 0 quartz, 1 azurite, 2 verdite, 3 aurite, 4 pyrope, 5 voidstone), of its thrower's kind (mutant_variant_crystal's H9V_CRYSTAL;
+// any kind when that is not known), made bigger, glowing in its colour and tumbling as it flies. Where it lands, it
+// explodes (the throw's damage at the middle, less out to PROJ_AOE_RANGE: lobber_mutant_crystal's DMG_CHUNK) and throws out splinters:
+// its thrower tosses them from here (lobber_mutant_crystal's ext_crystal_splinters: items/proj_crystal_splinter, real projectiles that
+// hurt the one each strikes). If the thrower died while it flew, there is none to toss them, and the splinters cut everyone within
+// SPLINTER_RANGE for SPLINTER_DMG each instead (effects/sfx_crystal_shatter shows the burst). On adv_ maps the difficulty raises both,
+// as it does every monster's blow.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts, items/proj_troll_rock.script by Thothie).
+{
+	const MODEL_WORLD		h9/w_crystal.mdl //ARP_H9Mining's crystal piece (Apollo RP's itemmodels.ini)
+	const ARROW_BODY_OFS	0
+	const MODEL_BODY_OFS	0
+	const PROJ_ANIM_IDLE	idle
+	const CHUNK_SCALE		2.5 //the piece is about 14 long: this makes it a chunk of 35
+	const CHUNK_SPIN		$vec($randf(-540,540),$randf(-720,720),$randf(-540,540)) //degrees a second: it tumbles (projectile.cpp leaves a spinning one's angles to it)
+	const PROJ_DAMAGE		35 //the throw gives its own (lobber_mutant_crystal's DMG_CHUNK)
+	const PROJ_DAMAGE_TYPE	blunt
+	const PROJ_AOE_RANGE	180 //the explosion's reach (the splash radius)
+	const PROJ_AOE_FALLOFF	0.5 //damage x (1 - distance / range) ^ this
+	const SPLINTER_RANGE	240 //with its thrower dead: the splinters' reach from where it lands
+	const SPLINTER_DMG		12 //and what each one within SPLINTER_RANGE takes, the same near or far
+	const PROJ_STICK_DURATION	0
+	const PROJ_COLLIDEHITBOX 0
+	const PROJ_MOTIONBLUR 0
+	const ARROW_SOLIDIFY_ON_WALL	0
+	const ARROW_BREAK_CHANCE	100%
+	const SOUND_BOOM1 weapons/explode3.wav
+	const SOUND_BOOM2 weapons/explode4.wav
+	const CHUNK_GLOW_AMT 8
+	const SHAKE_AMP 8
+	const SHAKE_RADIUS 450
+
+	precache MODEL_WORLD
+	precache SOUND_BOOM1
+	precache SOUND_BOOM2
+	precachefile effects/sfx_crystal_shatter
+}
+
+#include items/proj_arrow_base
+
+{ arrow_spawn
+	name a|Crystal Chunk
+	desc A lump of the asteroid's crystal, ready to burst
+	weight 0.1
+	size 1
+	value 0
+	gravity 0.4
+	groupable 25
+	setvard CHUNK_COLOR (225,235,255)
+}
+
+{ game_tossprojectile
+	// its thrower's crystal and colour (mutant_variant_crystal's H9V_CRYSTAL and H9V_COLOR), read while the thrower lives
+	local L_KIND $get(ent_expowner,scriptvar,'H9V_CRYSTAL')
+	local L_SKIN $rand(0,5)
+	if ( L_KIND equals crystal_quartz ) local L_SKIN 0
+	if ( L_KIND equals crystal_azurite ) local L_SKIN 1
+	if ( L_KIND equals crystal_verdite ) local L_SKIN 2
+	if ( L_KIND equals crystal_aurite ) local L_SKIN 3
+	if ( L_KIND equals crystal_pyrope ) local L_SKIN 4
+	if ( L_KIND equals crystal_voidstone ) local L_SKIN 5
+	local L_COLOR $get(ent_expowner,scriptvar,'H9V_COLOR')
+	if ( $len(L_COLOR) > 4 ) setvard CHUNK_COLOR L_COLOR
+	setprop ent_me skin L_SKIN
+	setprop ent_me scale CHUNK_SCALE
+	setprop ent_me avelocity CHUNK_SPIN
+	setprop ent_me renderfx 19 //kRenderFxGlowShell
+	setprop ent_me rendercolor CHUNK_COLOR
+	setprop ent_me renderamt CHUNK_GLOW_AMT
+}
+
+{ projectile_landed
+	local L_ORG $get(ent_me,origin)
+	playrandomsound 2 10 SOUND_BOOM1 SOUND_BOOM2
+	effect screenshake L_ORG SHAKE_AMP 5 1 SHAKE_RADIUS
+	clientevent new all effects/sfx_crystal_shatter L_ORG CHUNK_COLOR
+	// the splinters: real ones, tossed out from here by the thrower (monsters/lobber_mutant_crystal: only a monster tosses a projectile)
+	if ( $get(ent_expowner,isalive) ) callexternal ent_expowner ext_crystal_splinters L_ORG
+	else xdodamage L_ORG SPLINTER_RANGE SPLINTER_DMG 0 ent_me ent_me none slash //its thrower is dead: they cut everyone near, as they did
+	deleteme
+}

@@ -1,0 +1,13 @@
+// HAVOC 9: the CRYSTAL CRAWLER MUTANT: the Crawler Mutant (crawler_mutant: claws that push you, a tongue that poisons, it eats what it killed) grown through with the
+// asteroid's crystal: tougher than the Toxic Crawler, glowing in its crystal's colour, bursting into shards as it dies, its body often holding that crystal
+// (monsters/mutant_variant_crystal). For adv_space_asteroid's mine.
+#scope server
+{
+	const H9V_NAME "a|Crystal Crawler Mutant"
+	const H9V_HP 780
+	const H9V_EXP 200
+	const H9V_SKIN 0
+}
+
+#include monsters/crawler_mutant
+#include monsters/mutant_variant_crystal

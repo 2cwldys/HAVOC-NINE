@@ -1044,7 +1044,7 @@ public H9Inv_DropOne(id,kind)
 			return rc ? 0 : 1
 		}
 
-	inv_note(id,1,"That is in your exchange.")
+	inv_note(id,1,"That is held in your exchange or on the bench.")
 
 	return 0
 }
@@ -1153,6 +1153,20 @@ public H9Inv_GearOn(id,items[],max)
 	new n
 	for(new i;i < GEAR_MARKS && n < max;i++)
 		if(g_GearMarkKind[id][i] > 0)
+			items[n++] = g_GearMarkKind[id][i]
+
+	return n
+}
+
+// ARP_H9Carry (callfunc): the gear he wears now (the armour msscript marks worn, 2), one unit of each, which weighs nothing on his back. How many went into items
+public H9Inv_GearWorn(id,items[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_GearLink[id])
+		return 0
+
+	new n
+	for(new i;i < GEAR_MARKS && n < max;i++)
+		if(g_GearMarkKind[id][i] > 0 && (g_GearMarkBits[id][i] & 2))
 			items[n++] = g_GearMarkKind[id][i]
 
 	return n

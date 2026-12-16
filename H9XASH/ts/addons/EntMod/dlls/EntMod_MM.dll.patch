@@ -19,3 +19,6 @@ and prints the decision each map ("[EntMod] map '<name>' -> tools ON/off"). Whil
 de-ranks (no career XP / ELO) via the h9_compete.sma / h9_presence.sma entmod_map() gate. EntMod also
 registers all its commands with the engine (restored from the original, which the first
 reconstruction had dropped), so they appear in the console and run when typed.
+
+2026-12-14: room for every entity (gpGlobals->maxEntities, GoldSrc and Xash) and 128 players: the table of 1024 was overrun by a map with
+more, h9_tsrp_hive, and the server crashed. EntMod4/patches/EntMod_MM.dll.patch, item 7. Built by build-windows.ps1.

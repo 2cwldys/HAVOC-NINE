@@ -97,56 +97,99 @@ Laser Rifle|93
 Red Laser MG42|94
 Smart Pistol|95
 Smart SMG|96
-Cuffs|97
-MSR Uniform|98
-Insurgent Uniform|99
-Smuggler's MSR Uniform|100
-Smuggler's Insurgent Uniform|101
-Ship Deed|102
-Ship Fuel|103
-Ship Scrap|104
-Scrap Metal|105
-Waste Oil|106
-Repair Kit|107
-Smuggler's Transponder|108
-Empty Can|109
-Broken Bottle|110
-Old Newspaper|111
-Dirty Rag|112
-Rotten Food|113
-Dead Battery|114
-Writ of Cassus Belli|115
-Combat Shielding (Yellow)|116
-Combat Shielding (Green)|117
-Combat Shielding (Blue)|118
-Cloaking Device|119
-Water Bottle|120
-7.62x25mm Ammo|121
-Plasma Cells Ammo|122
-Red Energy Cells Ammo|123
-Electronic Lockpick|124
-Cloning Insurance|125
-Space Suit|126
-Oxygen Tank|127
-Beretta 92F|128
-Bypass Tool|129
-Can of Beer|130
-Canteen of Rotgut|131
-Combat Machete|132
-Field Medkit|133
-Heavy Ammo|134
-Light Plate Carrier|135
-Mech Rocket|136
-Primary Ammo|137
-Ration Bar|138
-Shock Baton|139
-Special Ammo|140
-Stim Injector|141
-Thermal Shield Cell|142
-Trauma Kit|143
-Mech|144
-Mech (Republic)|145
-Mech (Insurrection)|146
+Mining Laser|97
+Cuffs|98
+MSR Uniform|99
+Insurgent Uniform|100
+Smuggler's MSR Uniform|101
+Smuggler's Insurgent Uniform|102
+Ship Deed|103
+Ship Fuel|104
+Ship Scrap|105
+Scrap Metal|106
+Waste Oil|107
+Repair Kit|108
+Smuggler's Transponder|109
+Empty Can|110
+Broken Bottle|111
+Old Newspaper|112
+Dirty Rag|113
+Rotten Food|114
+Dead Battery|115
+Writ of Cassus Belli|116
+Combat Shielding (Yellow)|117
+Combat Shielding (Green)|118
+Combat Shielding (Blue)|119
+Cloaking Device|120
+Water Bottle|121
+7.62x25mm Ammo|122
+Plasma Cells Ammo|123
+Red Energy Cells Ammo|124
+Electronic Lockpick|125
+Cloning Insurance|126
+Space Suit|127
+Oxygen Tank|128
+Crafting Bench|129
+Steel Plate|130
+Clean Cloth|131
+Weapon Grip|132
+Spring Set|133
+Gun Barrel|134
+Rifled Barrel|135
+Gun Action|136
+Fitted Action|137
+Gun Bench|138
+Medical Bench|139
+Antiseptic|140
+Mining Cells Ammo|141
+Quartz Crystal|142
+Azurite Crystal|143
+Verdite Crystal|144
+Aurite Crystal|145
+Pyrope Crystal|146
+Voidstone Crystal|147
+Spice|148
+Combat Shielding (Violet)|149
+Clarity Serum|150
+Abyss Ichor|151
+Market Stall|152
+Scanning Device|153
+Focusing Lens|154
+Flawless Lens|155
+Small Backpack|156
+Large Backpack|157
+Iron Ore|158
+Copper Ore|159
+Tin Ore|160
+Silver Ore|161
+Titanium Ore|162
+Iridium Ore|163
+Coal|164
+Copper Wire|165
+Solder|166
+Silver Contacts|167
+Titanium Plate|168
+Iridium Ingot|169
+Smelter|170
+Beretta 92F|171
+Bypass Tool|172
+Can of Beer|173
+Canteen of Rotgut|174
+Combat Machete|175
+Field Medkit|176
+Heavy Ammo|177
+Light Plate Carrier|178
+Mech Rocket|179
+Primary Ammo|180
+Ration Bar|181
+Shock Baton|182
+Special Ammo|183
+Stim Injector|184
+Thermal Shield Cell|185
+Trauma Kit|186
+Mech|187
+Mech (Republic)|188
+Mech (Insurrection)|189
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -163,13 +206,17 @@ SmartPistol|95
 SMART SMG|96
 Smart smg|96
 SmartSMG|96
+MINING LASER|97
+Mining laser|97
+MiningLaser|97
 vz. 61 Skorpion|30
 AK47|18
 Barrett M82|1
 M60E3|29
 MP5SD|13
 UMP45|16
-Ship Deed *|102
-Combat Shielding (Yellow) *|116
-Combat Shielding (Green) *|117
-Combat Shielding (Blue) *|118
+Ship Deed *|103
+Combat Shielding (Yellow) *|117
+Combat Shielding (Green) *|118
+Combat Shielding (Blue) *|119
+Combat Shielding (Violet) *|149

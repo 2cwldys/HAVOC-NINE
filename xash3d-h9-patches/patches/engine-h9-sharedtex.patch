@@ -1,0 +1,71 @@
+diff --git a/engine/common/model.c b/engine/common/model.c
+index c39728c6..1f7c0294 100644
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -88,6 +88,56 @@ static void Mod_Modellist_f( void )
+ 	Con_Printf( "\n" );
+ }
+ 
++#if !XASH_DEDICATED
++static qboolean Mod_TextureUsedByOther( const model_t *mod, int texnum )
++{
++	for( int i = 0; i < mod_numknown; i++ )
++	{
++		const model_t *other = &mod_known[i];
++
++		if( other == mod || other->needload == NL_UNREFERENCED || other->type != mod_brush || !other->mempool || Q_strchr( other->name, '*' ))
++			continue;
++
++		for( int j = 0; j < other->numtextures; j++ )
++		{
++			const texture_t *tx = other->textures[j];
++
++			if( tx && ( tx->gl_texturenum == texnum || tx->fb_texturenum == texnum || tx->dt_texturenum == texnum ))
++				return true;
++		}
++	}
++
++	return false;
++}
++
++/*
++================
++Mod_KeepSharedTextures
++
++A texture that comes from a file (materials/common, a WAD, a detail texture) is one for every BSP that uses its name. A map that
++goes must not take the ones a BSP model the next map keeps still has: a ship's textures were gone after the hive's, whose names it
++shares. The last BSP that uses a texture frees it (engine-h9-sharedtex.patch)
++================
++*/
++static void Mod_KeepSharedTextures( model_t *mod )
++{
++	for( int i = 0; i < mod->numtextures && mod->textures; i++ )
++	{
++		texture_t *tx = mod->textures[i];
++
++		if( !tx )
++			continue;
++
++		if( tx->gl_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->gl_texturenum ))
++			tx->gl_texturenum = 0;
++		if( tx->fb_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->fb_texturenum ))
++			tx->fb_texturenum = 0;
++		if( tx->dt_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->dt_texturenum ))
++			tx->dt_texturenum = 0;
++	}
++}
++#endif
++
+ static void Mod_UnloadRenderData( model_t *mod )
+ {
+ #if !XASH_DEDICATED
+@@ -100,6 +150,9 @@ static void Mod_UnloadRenderData( model_t *mod )
+ 	case mod_sprite:
+ 		Mod_SpriteUnloadTextures( mod->cache.data );
+ 		break;
++	case mod_brush:
++		Mod_KeepSharedTextures( mod );
++		break;
+ 	default:
+ 		break;
+ 	}

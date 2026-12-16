@@ -40,6 +40,7 @@
 //                                          configs to AMXX's configs (the sky goes with `node sky.mjs deploy`)
 //
 // DRAIN_ONLY=up (or ws, mw) does one map alone; DRAIN_THREADS sets the compilers' threads.
+import { heavyLock } from "../heavy.mjs";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -833,12 +834,12 @@ function soundsOfMiddle() {
 }
 
 /**
- * The city beyond the walls: shots and bursts, mortars, a heavy gun, a siren, a jet, each an ambient_generic
+ * The city beyond the walls: shots and bursts, mortars, a heavy gun, a jet, each an ambient_generic
  * heard everywhere, fired by name. (The trains are near, not distant: trains() gives each its own.) GoldSrc has no timer that picks a random time, so
  * two pairs of multi_managers fire them, the two of a pair passing the turn back and forth at the end of each
  * pass (a manager that fires itself is never run again: it takes no use until its pass is done). The pairs'
  * cycles, 100 and 160 seconds, keep no beat together, so the city does not seem to repeat. A trigger_auto
- * starts each pair a few seconds into the map. The siren's file loops, so it is fired twice: on, then off.
+ * starts each pair a few seconds into the map. No siren: it was taken for an alarm of the game (2026-12-14).
  */
 const DISTANT = {
   far_mg1: { file: "ambience/mgun_burst1.wav", volume: 4 },
@@ -854,18 +855,17 @@ const DISTANT = {
   far_mortar3: { file: "ambience/distantmortar3.wav", volume: 4 },
   far_gun: { file: "ambience/biggun2.wav", volume: 3, pitch: 82 },
   far_jet: { file: "ambience/jetflyby1.wav", volume: 4, pitch: 90 },
-  far_siren: { file: "ambience/siren.wav", volume: 3, looped: true },
 };
 const PASSES = {
   far_a: { next: "far_b", after: 47, fire: { far_mg1: 3.2, far_rifle2: 11.5, far_mg3: 12.4, far_mortar2: 24.8, far_rifle1: 33, far_mg4: 39.7 } },
   far_b: { next: "far_a", after: 53, fire: { far_mg2: 6.1, far_rifle1b: 14.3, far_mortar1: 20.2, far_mg1b: 28.6, "far_rifle2#2": 36.9, "far_mg3#2": 37.6, far_gun: 45 } },
-  far_c: { next: "far_d", after: 71, fire: { far_jet: 30, far_siren: 55, "far_siren#2": 66.5 } },
+  far_c: { next: "far_d", after: 71, fire: { far_jet: 30 } },
   far_d: { next: "far_c", after: 89, fire: { far_mortar3: 48, "far_mg4#2": 70 } },
 };
 
 function distantCity() {
-  const out = Object.entries(DISTANT).map(([targetname, { file, volume, pitch = 100, looped }]) =>
-    M.pointEntity("ambient_generic", [0, 0, SKY_Z - 128], { targetname, message: file, health: volume, pitch, spawnflags: HEARD.everywhere + START_SILENT + (looped ? 0 : ONCE) }),
+  const out = Object.entries(DISTANT).map(([targetname, { file, volume, pitch = 100 }]) =>
+    M.pointEntity("ambient_generic", [0, 0, SKY_Z - 128], { targetname, message: file, health: volume, pitch, spawnflags: HEARD.everywhere + START_SILENT + ONCE }),
   );
   for (const [targetname, { next, after, fire }] of Object.entries(PASSES))
     out.push(M.pointEntity("multi_manager", [0, 0, SKY_Z - 160], { targetname, ...fire, [next]: after }));
@@ -1278,6 +1278,7 @@ if (flags.includes("--compile")) {
     console.log(`\ncompiling ${name}${xash ? " (Xash)" : ""}...`);
     const eng = xash ? ["-engine", "xash"] : [];
     const perTool = [...eng, "-threads", String(process.env.DRAIN_THREADS ?? 6)];
+    heavyLock("h9_drainage compile");                  // one heavy job at a time (../heavy.mjs)
     const result = M.compileMap(join(OUT, `${name}.map`), {
       wads: Object.values(WADS).filter(existsSync),
       wadinclude: true,

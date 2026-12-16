@@ -21,6 +21,8 @@
 //   POST /api/presence/arp/admin       { id }                          the account's central admin flags
 //   POST /api/presence/arp/commit, /ships/...                          several characters and ships in one step (arpships.js); a ship flies to another server (arptravel.js)
 //   POST /api/presence/arp/space/..., /my/...                          a ship in open space, guests, and boarding from the game's menu (arpspace.js)
+//   POST /api/presence/arp/benches, /benches/set                       the crafting benches on a map (arpbenches.js)
+//   POST /api/presence/arp/stalls, /stalls/set                         the market stalls on a map and what is for sale in them (arpstalls.js)
 //   POST /api/presence/arp/graves                                      which characters are dead for good (arpdeaths.js)
 // and for H9's site admins on the site:
 //   GET    /api/presence/arp/admins
@@ -62,7 +64,8 @@
 // counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody, but for its host: the host of a local game
 // (claim body host: true) is held (host_held 1) from his claim until a release that says how he left (clean true or false); the next
 // claim that is not a map change's reload (body reload: true) counts the hold as a mark, so closing his own game is told although the
-// game took its release down with it. The next claim answers
+// game took its release down with it. A save of his that is no release may say hold false, while leaving is safe (aboard a ship, on
+// his way through a gate, at the end of the logout countdown), and true again (arpships.js). The next claim answers
 // unsafeExit: true for a marked character, unless it came by ship or followed its leader (the game moved it), and clears the mark:
 // it is told once.
 //
@@ -106,6 +109,8 @@
 // Settings. ARP_DEFAULTS below, under moduleSettings.presence.arp, under <dataDir>/modules/presence/arp-settings.json:
 // the file is read live (arpsettings.js), so a change of slots, caps or lease times needs no restart. Raising slots
 // shows more empty slots at once; lowering it makes no new characters above it but keeps every character there is.
+// piecepayCap is no limit of this service: the claim and every renew send it to the servers, whose ARP_H9Central puts it into
+// arp_h9_piecepay_cap, the most a character earns by work in a payday's time on every server together (docs\ARP_FACTORY_PAY.txt).
 //
 // Central admins. arp_admins holds the accounts with ARP admin rights on every central server, and their flags (ARP's
 // own access letters, or "*" for all); H9's site admins have "*". A central server asks /admin instead of trusting its
@@ -117,6 +122,8 @@ import path from "node:path";
 import { cleanText } from "./modes.js";
 import { ArpSettingsFile, ARP_SETTINGS_FILE, SLOT_LIMIT } from "./arpsettings.js";
 import { createArpFactions } from "./arpfactions.js";
+import { createArpBenches } from "./arpbenches.js";
+import { createArpStalls } from "./arpstalls.js";
 import { createArpShips } from "./arpships.js";
 import { createArpTravel } from "./arptravel.js";
 import { createArpSquads } from "./arpsquads.js";
@@ -156,7 +163,12 @@ export const ARP_DEFAULTS = Object.freeze({
   // permanent death (arpdeaths.js)
   ck: 1, // 1: a character that dies is deleted (0: off, in tools\central_debug, The dead)
   ckClaimHours: 24, // how long the crew of its ship can claim the ship, before it is removed
+  benchOwn: 1, // crafting benches of each kind of one account on one map (arpbenches.js)
+  benchMap: 48, // and on a map in all
+  stallOwn: 1, // market stalls of one character, on every map together (arpstalls.js)
+  stallMap: 24, // and on a map in all
   mapList: 1, // 1: only on the maps of the central lists (arpmaps.js); 0: on every map
+  piecepayCap: 2500, // the most a character earns by work in a payday's time, on every server together (ARP_H9PiecePay); 0: no limit
 });
 
 export function arpSettings(raw = {}) {
@@ -166,6 +178,7 @@ export function arpSettings(raw = {}) {
   s.ck = s.ck === 1 ? 1 : 0;
   s.mapList = s.mapList === 0 ? 0 : 1;
   s.ckClaimHours = Math.max(1, Math.floor(s.ckClaimHours));
+  s.piecepayCap = Math.min(100000, Math.floor(s.piecepayCap));
   if (s.renewSeconds * 2 > s.leaseSeconds) s.renewSeconds = Math.floor(s.leaseSeconds / 3);
   return s;
 }
@@ -565,7 +578,7 @@ export function createArp(deps) {
       else claimedOn.delete(ch.id);
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
       if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev, ...(unsafeExit ? { unsafeExit } : {}) });
-      out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, character: characterView(q.byId.get(ch.id), t, true),
+      out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, piecepayCap: s.piecepayCap, character: characterView(q.byId.get(ch.id), t, true),
         member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...(unsafeExit ? { unsafeExit } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
@@ -578,7 +591,7 @@ export function createArp(deps) {
     q.back.run(server, server);
     if (on.stay) for (const g of q.gone.all(server, t, server)) if (claimedOn.get(g.id) === server + " " + on.stay) q.exitPut.run(2, g.id);
     const held = q.held.all(server, t);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, piecepayCap: s.piecepayCap, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), passes: space.passes(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.
@@ -783,7 +796,12 @@ export function createArp(deps) {
 
   const bars = createArpBars({ db, router, tx, HttpError, accounts, now, iso, record, siteAdmin, audit });
 
-  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
+  const benches = createArpBenches({ db, router, tx, HttpError, s, now, record, serverCall, listed: maps.listed });
+
+  const owed = db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)");
+  const stalls = createArpStalls({ db, router, tx, HttpError, s, now, record, serverCall, listed: maps.listed, owe: (member, amount, why, t) => owed.run(member, amount, why, t) });
+
+  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall, benches, stalls });
 
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),

@@ -18,6 +18,7 @@
 // Classic's numbers: "was X".
 {
 	const BOSS_NAME "the|Tube Queen Mutant"
+	const BOSS_ICHOR_CHANCE 5 //in 100: it carries an Abyss Ichor, the rare part of the Clarity Serum that cures Spice (items/abyss_ichor; docs\ARP_MINING.txt)
 	const MONSTER_MODEL msscript/monsters/boss_tubequeen.mdl
 
 	setvar ANIM_IDLE idle1
@@ -174,6 +175,7 @@
 	setidleanim ANIM_IDLE
 	setmoveanim ANIM_IDLE
 	gold $rand(150,250)
+	if ( $rand(1,100) <= BOSS_ICHOR_CHANCE ) giveitem abyss_ichor 1
 
 	setvard BOSS_NEXT_ACTION 0
 	setvard NEXT_SLAM 0

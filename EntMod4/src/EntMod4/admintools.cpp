@@ -5,12 +5,45 @@
 
 // EntMod4 -- reconstructed: the entmod_* admin entity-command parser (DFEntAdmin) plus the
 // entity-save (DFEntSave), undo-buffer (DFPrepareUndo) and chained-remove (KillEntity) helpers.
-// Owns the es_ entity-save table Entities[] (classname at +0x0, keyvalue text at +0x40 of each
+// Owns the es_ entity-save table EntSlot() (classname at +0x0, keyvalue text at +0x40 of each
 // 0x640-byte slot). The original packed the per-player undo ring and selected-entity list inside
 // the 0xfd30-byte EntInfo3 player struct; the reconstructed EntInfo3 (plugin.h) keeps only the
 // admin flags, so those two tables live here as module-local per-player state -- see deviations.
 
-char Entities[1024 * 0x640];   // es_ save table: 1024 slots x 0x640; [+0]=classname[0x40], [+0x40]=keytext[0x600]
+// es_ save table, a slot of 0x640 bytes for each entity: [+0]=classname[0x40], [+0x40]=keytext[0x600].
+// H9: the original was char Entities[1024 * 0x640], written for every entity of every map without a look at the
+// number. Entity 1024 and on wrote over what lies behind it, and at about 2,360 that was gpGlobals: the server
+// crashed while h9_tsrp_hive (some 2,300 entities) loaded. The table has the room the engine has, and grows.
+static char *s_entSlots = NULL;
+static int   s_entSlotCount = 0;
+
+char *EntSlot(int idx)
+{
+	static char none[ENT_SLOT];   // no such entity, or no memory: written and never read back
+	if (idx >= s_entSlotCount)
+	{
+		int want = gpGlobals->maxEntities > idx ? gpGlobals->maxEntities : idx + 1;
+		char *grown = (char *)realloc(s_entSlots, (size_t)want * ENT_SLOT);
+		if (grown)
+		{
+			memset(grown + (size_t)s_entSlotCount * ENT_SLOT, 0, (size_t)(want - s_entSlotCount) * ENT_SLOT);
+			s_entSlots = grown;
+			s_entSlotCount = want;
+		}
+	}
+	if (idx < 0 || idx >= s_entSlotCount)
+	{
+		memset(none, 0, sizeof(none));
+		return none;
+	}
+	return s_entSlots + (size_t)idx * ENT_SLOT;
+}
+
+void EntSlotsClear(void)
+{
+	if (s_entSlots)
+		memset(s_entSlots, 0, (size_t)s_entSlotCount * ENT_SLOT);
+}
 
 // ---- per-player entity-tool state (original: fields of the 0xfd30 EntInfo3 struct) ----
 // The undo ring and the entity-save selection list are shared with entmover.cpp (es_ungrab/
@@ -22,8 +55,8 @@ es_undo_t   es_undo[ENT_MAXPLAYERS][ES_MAX_UNDO];
 int         es_selectCount[ENT_MAXPLAYERS];
 es_select_t es_select[ENT_MAXPLAYERS][ES_MAX_SELECT];
 
-static inline char *es_classname(int idx) { return Entities + idx * 0x640; }
-static inline char *es_keytext(int idx)   { return Entities + idx * 0x640 + 0x40; }
+static inline char *es_classname(int idx) { return EntSlot(idx); }
+static inline char *es_keytext(int idx)   { return EntSlot(idx) + 0x40; }
 
 // DFPrepareUndo @0x488d0 -- when the player's undo ring is full, shift every slot down one to free the top.
 void DFPrepareUndo(edict_t *pent)
@@ -161,7 +194,7 @@ int DFEntAdmin(edict_t *player)
 		int idx = ENTINDEX(pEnt);
 		char buf[2048];
 		char field[1024];
-		snprintf(buf, sizeof(buf), "%s:%s\n", Entities + idx * 0x640, Entities + idx * 0x640 + 0x40);
+		snprintf(buf, sizeof(buf), "%s:%s\n", es_classname(idx), es_keytext(idx));
 
 		char *tok = strtok(buf, ":");
 		strncpy(field, tok ? tok : "", 0x80);

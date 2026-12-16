@@ -59,7 +59,11 @@
 // Oxygen Tank item fills it by arp_h9_oxygen_fill percent. The air is kept with the character (the table arp_h9_oxygen, and "oxygen" in the central character's data). The
 // OXYGEN panel (HUDK_OXYGEN_HEAD and _BAR in the second HUD) shows it while a suit is worn, on any map, and on an airless map without one; arp_oxygen or
 // say /oxygen hides it and shows it again. A tank fills the air anywhere.
-// A HOOK for air inside: the forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he stands where there is air (a pressurised room); none does yet.
+// A HOOK for air inside: the forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he stands where there is air (a pressurised room): ARP_H9Air does, by configs\arp\maps\<map>\air.ini.
+// LOW GRAVITY: on an airless map a living player (a bot as well) out of the air (the hook above) and in no mech falls and jumps with arp_h9_vacuum_gravity times the gravity
+// (1, the plugin's default, is off; arp.cfg ships 0.5). In a pressurised room or a ship it is the normal gravity again. It is looked at with the air, once a second, and
+// set every frame (the game puts 1 back on the ground each frame): before the movement, and after it so that his game predicts the same. A lower gravity of the
+// game's own (the super jump, a hit that throws him) is kept.
 
 #pragma dynamic 16384
 
@@ -150,6 +154,11 @@ new p_VacForce
 new p_Oxygen
 new p_OxyMinutes
 new p_OxyFill
+new p_VacGravity                                 // arp_h9_vacuum_gravity
+new bool:g_LowG[MAX_PLAYERS + 1]                 // out of the air on an airless map: the low gravity
+new bool:g_InAir[MAX_PLAYERS + 1]                // on an airless map, where there is air (a pressurised room, a ship): the OXYGEN panel says so
+new Float:g_LowGrav = 1.0                        // its value, rounded as the game sends it (1/32)
+new bool:g_GravHooked                            // the think forwards are registered (on an airless map alone)
 new g_Tank                                       // the Oxygen Tank item
 new g_Spaced = -1                                // the first space suit of uniforms.ini, -1: none
 new g_MapName[64]
@@ -158,8 +167,11 @@ new bool:g_VacSaid[MAX_PLAYERS + 1]
 new g_VacEnt
 new g_VacFwd
 new bool:g_VacSnd
+new bool:g_Gasping[MAX_PLAYERS + 1]             // his gasp plays: breathe2.wav is a looping sound, so it is stopped when the choking ends
 new const g_SndGasp[] = "player/breathe2.wav"
 new const g_SndPain[][] = {"player/pain1.wav","player/pain2.wav","player/pain3.wav"}
+new const g_SndTank[] = "ambience/steamburst1.wav"   // an oxygen tank fills his suit
+new bool:g_TankSnd
 new Float:g_Air[MAX_PLAYERS + 1]                 // the air of his suit, 0 to 100
 new g_AirSaved[MAX_PLAYERS + 1]                  // in tenths, as last written; -1: nothing read yet
 new g_AirSeq[MAX_PLAYERS + 1]
@@ -173,6 +185,7 @@ forward bool:uni_space_for(u,const look[],sex,out[],len)
 forward bool:uni_shows(u,m,sex)
 forward bool:vac_suited(id)
 forward bool:vac_mech(id)
+forward bool:vac_air(id)
 
 forward bool:uni_allowed(u,team)
 forward bool:uni_can_use(id,u,bool:say)
@@ -217,6 +230,12 @@ public plugin_precache()
 			log_amx("[ARP] uniforms: %s is not there: the vacuum is not heard.",snd)
 	}
 	new path[64]
+	formatex(path,charsmax(path),"sound/%s",g_SndTank)
+	if(h9_cfg_num("arp_h9_spacesuit",0) && file_exists(path,true))
+	{
+		precache_sound(g_SndTank)
+		g_TankSnd = true
+	}
 	formatex(path,charsmax(path),"sound/%s",g_SndOff)
 	if(h9_cfg_num("arp_h9_uniform_sounds",0) && file_exists(path))
 	{
@@ -260,6 +279,8 @@ public ARP_Init()
 	p_OxyMinutes = register_cvar("arp_h9_oxygen_minutes","30")
 	p_OxyFill = register_cvar("arp_h9_oxygen_fill","100")
 	register_cvar("arp_h9_oxygen_tank_price","2500")
+	// out of the air on an airless map: this times the gravity, for every living player (0.05 to 1; 1 is off)
+	p_VacGravity = register_cvar("arp_h9_vacuum_gravity","1")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
@@ -345,6 +366,9 @@ public client_putinserver(id)
 	g_AirLow[id] = false
 	g_VacSaid[id] = false
 	g_VacNext[id] = 0.0
+	g_LowG[id] = false
+	g_InAir[id] = false
+	g_Gasping[id] = false
 }
 
 // nothing is forgotten here: ARP saves a leaving player after this may have run, and the save must still find what he wore. client_putinserver starts afresh.
@@ -1747,15 +1771,29 @@ public EventHud(Name[],Data[],Len)
 	if(Data[1] == HUD_PRIM && id >= 1 && id <= MAX_PLAYERS && g_Worn[id] && is_user_alive(id))
 		ARP_AddHudItem(id,HUD_PRIM,0,"%s: %s%s",g_USpace[g_Worn[id] - 1] ? "Wearing" : "Uniform",g_UName[g_Worn[id] - 1],uni_hidden(id) ? " (disguised)" : "")
 
-	// the OXYGEN panel: while he wears a space suit, on any map (the air goes on a vacuum map alone); without one on a vacuum map, where he chokes
+	// the OXYGEN panel: while he wears a space suit, on any map (the air goes on a vacuum map alone); without one on a vacuum map, where he chokes. Where there
+	// is air on a vacuum map (a pressurised room or a ship, ARP_H9Air) it says so: without a suit he breathes the room's air, a full bar.
 	if(Data[1] == HUD_SEC && id >= 1 && id <= MAX_PLAYERS && !g_AirOff[id] && is_user_alive(id) && ARP_PlayerReady(id) && get_pcvar_num(p_Space))
 	{
-		new bool:worn = g_Worn[id] && g_USpace[g_Worn[id] - 1]
-		if(worn || uni_airless())
+		new bool:worn = g_Worn[id] && g_USpace[g_Worn[id] - 1],bool:airless = uni_airless()
+		if(worn || airless)
 		{
-			new bool:suit = worn || vac_suited(id)
-			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,suit ? "Space suit" : "No space suit")
-			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",suit ? (get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100) : 0)
+			new bool:suit = worn || vac_suited(id),bool:here = airless && g_InAir[id]
+			if(suit)
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,here ? "Space suit: air here" : "Space suit")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100)
+			}
+			else if(here)
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,"No space suit: air here")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Room air: 100 / 100")
+			}
+			else
+			{
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,"No space suit")
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: 0 / 100")
+			}
 		}
 	}
 
@@ -1782,13 +1820,37 @@ public uni_tick()
 {
 	new Float:now = get_gametime(),bool:adventure = get_cvar_num("arp_h9_adventure_on") > 0,bool:airless = uni_airless()
 
+	g_LowGrav = 1.0
+	if(airless)
+	{
+		new Float:v = get_pcvar_float(p_VacGravity)
+		if(v > 0.0 && v < 1.0)
+			g_LowGrav = floatmax(float(floatround(v * 32.0)) / 32.0,0.0625)
+		if(g_LowGrav < 1.0 && !g_GravHooked)
+		{
+			g_GravHooked = true
+			register_forward(FM_PlayerPreThink,"VacThink",1)
+			register_forward(FM_PlayerPostThink,"VacThink",1)
+		}
+	}
+
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
-		if(!is_user_connected(id) || is_user_bot(id))
+		if(!is_user_connected(id))
+		{
+			g_LowG[id] = false
+			continue
+		}
+
+		new bool:air = airless && vac_air(id)
+		g_InAir[id] = air
+		vac_gravity(id,airless && !air)
+
+		if(is_user_bot(id))
 			continue
 
 		if(airless)
-			vac_player(id,now)
+			vac_player(id,now,air)
 
 		if(g_Worn[id])
 		{
@@ -2146,6 +2208,17 @@ public H9_UniformWornItem(id)
 	return g_UItem[g_Worn[id] - 1]
 }
 
+// What he wears (callfunc, ARP_H9Carry: a uniform or a space suit lets him carry more): 0 nothing, 1 a faction's uniform, 2 a space suit, 3 clothes of his own
+public H9_UniformWornKind(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Worn[id])
+		return 0
+
+	new u = g_Worn[id] - 1
+
+	return g_USpace[u] ? 2 : g_UCustom[u] ? 3 : 1
+}
+
 public H9Central_UniformGet(id,name[],namelen,model[],modellen)
 {
 	name[0] = 0
@@ -2230,19 +2303,20 @@ bool:vac_suited(id)
 }
 
 // once a second, on an airless map, for a living player: his suit's air goes, and without a suit or air he chokes
-vac_player(id,Float:now)
+vac_player(id,Float:now,bool:air)
 {
 	if(!is_user_alive(id) || !ARP_PlayerReady(id))
 	{
+		vac_quiet(id)
 		g_VacSaid[id] = false
 		g_VacNext[id] = now + 1.0
 		return
 	}
 
 	// the hook: air where he stands (a pressurised room)
-	new ret
-	if(g_VacFwd > 0 && ExecuteForward(g_VacFwd,ret,id) && ret == PLUGIN_HANDLED)
+	if(air)
 	{
+		vac_quiet(id)
 		g_VacNext[id] = now + 1.0
 		return
 	}
@@ -2250,6 +2324,7 @@ vac_player(id,Float:now)
 	// inside a mech he pilots (ARP_H9Mech): as good as a suit, and his own air is not used
 	if(vac_mech(id))
 	{
+		vac_quiet(id)
 		g_VacSaid[id] = false
 		g_VacNext[id] = now + 1.0
 		return
@@ -2258,7 +2333,10 @@ vac_player(id,Float:now)
 	if(vac_suited(id))
 	{
 		if(!get_pcvar_num(p_Oxygen) || !g_Worn[id])
+		{
+			vac_quiet(id)
 			return
+		}
 
 		new Float:minutes = floatmax(get_pcvar_float(p_OxyMinutes),0.1)
 		g_Air[id] = floatmax(g_Air[id] - 100.0 / (minutes * 60.0),0.0)
@@ -2269,6 +2347,7 @@ vac_player(id,Float:now)
 				g_AirLow[id] = true
 				client_print(id,print_chat,"[ARP] Your suit's air is low (%d%%). Use an oxygen tank.",floatround(g_Air[id],floatround_ceil))
 			}
+			vac_quiet(id)
 			g_VacSaid[id] = false
 			return
 		}
@@ -2286,6 +2365,51 @@ vac_player(id,Float:now)
 	}
 
 	vac_hurt(id)
+}
+
+// his gasp stops: breathe2.wav loops until it is stopped (the client's own breathing, of the melee bar, plays it the same way)
+vac_quiet(id)
+{
+	if(!g_Gasping[id])
+		return
+	g_Gasping[id] = false
+	if(g_VacSnd && is_user_connected(id))
+		emit_sound(id,CHAN_VOICE,g_SndGasp,0.0,ATTN_NORM,SND_STOP,PITCH_NORM)
+}
+
+// the hook ARP_H9_VacuumAir: whether there is air where he stands (a pressurised room, a ship: ARP_H9Air)
+bool:vac_air(id)
+{
+	new ret
+	return g_VacFwd > 0 && ExecuteForward(g_VacFwd,ret,id) && ret == PLUGIN_HANDLED
+}
+
+// once a second: whether he has the low gravity. Leaving it, the normal gravity comes back at once, unless the game set its own meanwhile.
+vac_gravity(id,bool:out)
+{
+	new bool:low = out && g_LowGrav < 1.0 && is_user_alive(id) && !vac_mech(id)
+	if(g_LowG[id] && !low && is_user_alive(id))
+	{
+		new Float:g
+		pev(id,pev_gravity,g)
+		if(g == g_LowGrav)
+			set_pev(id,pev_gravity,1.0)
+	}
+	g_LowG[id] = low
+}
+
+// every frame, before his movement and after it (the game sets 1 back on the ground in between, and what is left after it is what his game predicts with)
+public VacThink(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_LowG[id])
+		return FMRES_IGNORED
+
+	new Float:g
+	pev(id,pev_gravity,g)
+	if(g <= 0.0 || g > g_LowGrav)
+		set_pev(id,pev_gravity,g_LowGrav)
+
+	return FMRES_IGNORED
 }
 
 // whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting, as ARP_H9Ships and ARP_H9Gate ask it; false without that plugin running)
@@ -2326,8 +2450,12 @@ vac_hurt(id)
 
 	if(g_VacSnd && get_pcvar_num(p_VacSounds))
 	{
-		emit_sound(id,CHAN_VOICE,g_SndGasp,1.0,ATTN_NORM,0,random_num(92,108))
-		emit_sound(id,CHAN_BODY,g_SndPain[random_num(0,sizeof(g_SndPain) - 1)],0.8,ATTN_NORM,0,PITCH_NORM)
+		// one gasp and one grunt for both: a man's are pitched down (breathe2.wav alone sounds a woman's), a woman's up (the grunts are a man's)
+		new bool:woman = uni_sex(id) != 0
+		if(!g_Gasping[id])
+			emit_sound(id,CHAN_VOICE,g_SndGasp,1.0,ATTN_NORM,0,woman ? random_num(100,108) : random_num(72,80))
+		g_Gasping[id] = true
+		emit_sound(id,CHAN_BODY,g_SndPain[random_num(0,sizeof(g_SndPain) - 1)],0.8,ATTN_NORM,0,woman ? random_num(118,126) : random_num(94,102))
 	}
 
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_DeathBy","ARP_H9Central.amxx") == 1)
@@ -2365,6 +2493,8 @@ public _OxygenTank(id,ItemId)
 	g_Air[id] = floatmin(g_Air[id] + float(clamp(get_pcvar_num(p_OxyFill),1,100)),100.0)
 	g_AirLow[id] = false
 	g_VacSaid[id] = false
+	if(g_TankSnd && is_user_alive(id))
+		emit_sound(id,CHAN_ITEM,g_SndTank,0.7,ATTN_NORM,0,random_num(105,115))
 	client_print(id,print_chat,"[ARP] You fill your suit's air: %d%%.",floatround(g_Air[id],floatround_ceil))
 
 	return PLUGIN_HANDLED
@@ -2421,17 +2551,19 @@ public CmdVacuum()
 {
 	new prefix[64],name[32]
 	get_pcvar_string(p_VacPrefix,prefix,charsmax(prefix))
-	server_print("[ARP] vacuum: %s is %s (arp_h9_spacesuit %d, prefix ^"%s^", space_maps.ini %s, arp_h9_vacuum_force %d); damage %d every %d s, sounds %d (%s); oxygen %d, %d minutes, a tank %d%%.",
+	server_print("[ARP] vacuum: %s is %s (arp_h9_spacesuit %d, prefix ^"%s^", space_maps.ini %s, arp_h9_vacuum_force %d); damage %d every %d s, sounds %d (%s); oxygen %d, %d minutes, a tank %d%%; gravity out of the air %.3f.",
 		g_MapName,uni_airless() ? "AIRLESS" : "not airless",get_pcvar_num(p_Space),prefix,h9_vacuum_listed(g_MapName) ? "lists it" : "does not list it",get_pcvar_num(p_VacForce),get_pcvar_num(p_VacDamage),
-		get_pcvar_num(p_VacEvery),get_pcvar_num(p_VacSounds),g_VacSnd ? "precached" : "not precached",get_pcvar_num(p_Oxygen),get_pcvar_num(p_OxyMinutes),get_pcvar_num(p_OxyFill))
+		get_pcvar_num(p_VacEvery),get_pcvar_num(p_VacSounds),g_VacSnd ? "precached" : "not precached",get_pcvar_num(p_Oxygen),get_pcvar_num(p_OxyMinutes),get_pcvar_num(p_OxyFill),g_LowGrav)
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
 		if(!is_user_connected(id))
 			continue
 		get_user_name(id,name,charsmax(name))
-		server_print("  %s: %s, air %.1f%%%s, gender %d, sex %d%s",name,vac_suited(id) ? g_WornModel[id] : "no suit",g_Air[id],g_AirSaved[id] < 0 ? " (not read)" : "",g_Gender[id],
-			uni_sex(id),is_user_bot(id) ? ", a bot (does not choke)" : "")
+		new Float:g
+		pev(id,pev_gravity,g)
+		server_print("  %s: %s, air %.1f%%%s, gender %d, sex %d, gravity %.3f%s%s",name,vac_suited(id) ? g_WornModel[id] : "no suit",g_Air[id],g_AirSaved[id] < 0 ? " (not read)" : "",g_Gender[id],
+			uni_sex(id),g,g_LowG[id] ? " (low: out of the air)" : "",is_user_bot(id) ? ", a bot (does not choke)" : "")
 	}
 
 	return PLUGIN_HANDLED

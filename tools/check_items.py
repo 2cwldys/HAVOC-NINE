@@ -113,10 +113,16 @@ def parse_tables(lines):
 
 rows = parse_tables(doc_lines)
 check(len(rows) == cat["total_r1"], "tables: %d items in the list tables" % cat["total_r1"], len(rows))
+# the late step's items (gen_items.py, section 1 of the doc) stand in their plugin's section but take the last numbers: the others run 1..K across the sections, they K+1..N
+late = {it["no"] for it in cat["items"] if it.get("late")}
+def in_order(ns, last):
+    main, after = [n for n in ns if n not in late_of[id(ns)]], [n for n in ns if n in late_of[id(ns)]]
+    return main == list(range(1, len(main) + 1)) and after == list(range(len(main) + 1, last + 1))
 nos = [int(r[0]) for r in rows]
-check(nos == list(range(1, len(rows) + 1)), "tables: the NO column runs 1..%d in order, across the plugin sections" % len(rows))
 r0s = [int(r[1]) for r in rows if r[1] != "-"]
-check(r0s == list(range(1, cat["total_r0"] + 1)), "tables: the R0 column runs 1..%d in order ('-' for the %d items arp_h9_restraints 0 removes)" % (cat["total_r0"], len(rows) - len(r0s)))
+late_of = {id(nos): late, id(r0s): {int(r[1]) for r in rows if r[1] != "-" and int(r[0]) in late}}
+check(in_order(nos, len(rows)), "tables: the NO column runs 1..%d in order, across the plugin sections (the late step's items last)" % len(rows))
+check(in_order(r0s, cat["total_r0"]), "tables: the R0 column runs 1..%d in order ('-' for the %d items arp_h9_restraints 0 removes; the late step's items last)" % (cat["total_r0"], len(rows) - len(r0s)))
 doc_item = {int(r[0]): dict(no=int(r[0]), r0=None if r[1] == "-" else int(r[1]), name=r[2], disp=r[3], cut=r[4], desc=r[5], note=r[6]) for r in rows}
 check(all(doc_item[no]["name"] == by_no[no]["name"] for no in doc_item if no in by_no), "tables: the names are the sources' names, in the sources' order")
 
@@ -349,10 +355,16 @@ extra = [x.rstrip(".") for x in lead if x.rstrip(".") and x.rstrip(".").lower() 
 check(not extra, "content: nothing in that sentence is sold by an NPC", ", ".join(extra))
 ns_start = next(i for i, ln in enumerate(doc_lines) if re.match(r"^\d+\. NOT SOLD BY ANY NPC$", ln))
 ns_end = next(i for i, ln in enumerate(doc_lines) if i > ns_start and re.match(r"^\d+\. ", ln))
-ND = [ln for ln in doc_lines[ns_start:ns_end] if re.match(r"^    \S.*?\s{2,}\S", ln)]
+# a group's line, and the lines under it that go on with its names (24 blanks)
 doc_ns = []
-for ln in ND:
-    doc_ns += [x.strip() for x in re.sub(r"^\s+\S.*?\s{2,}", "", ln).split(", ")]
+for ln in doc_lines[ns_start:ns_end]:
+    if re.match(r"^    \S.*?\s{2,}\S", ln):
+        text = re.sub(r"^\s+\S.*?\s{2,}", "", ln)
+    elif re.match(r"^ {24}\S", ln):
+        text = ln.strip()
+    else:
+        continue
+    doc_ns += [x.strip() for x in text.split(",") if x.strip()]
 check(sorted(doc_ns) == sorted(ns), "doc: its 'not sold' section lists the %d items the sources leave out" % len(ns), sorted(set(doc_ns) ^ set(ns)))
 
 # pointers

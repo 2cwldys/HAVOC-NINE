@@ -1,13 +1,16 @@
 // The official preset, and what the server browser's chain says (docs\H9_PRESENCE.txt, section 4d).
 //
 // A game server is AUTHENTICATED while it reports to h9web with a live key and runs the official
-// preset: every AMX Mod X plugin and module and every Metamod plugin its report lists is on the
+// preset: every AMX Mod X plugin and module, every Metamod plugin and every config file its report lists is on the
 // allowlist kept here (presence_preset: the kind, the file's name, the SHA-256 of its bytes and the
 // game mode whose list it is on). A roleplay map is exempt from that check and rates nothing. A server
 // that runs anything else is "modified": it is not blocked, kicked or hidden, it simply is not
 // authenticated, so the game's browser draws it a red broken chain and its matches are not rated
 // (compete.js answers a start 409 not_rated). The list is the server's own word, so it catches
 // unofficial setups and mistakes, not a determined operator with a modified h9_presence.
+//
+// The config files are those that decide what the characters of the central database can get: the recipes of the crafting
+// benches (ARP_H9Craft names them to h9_presence). A server with recipes of its own plays on with its own database.
 //
 //   code  chain  rated  what it means
 //   ok    green  yes    reporting, and everything it lists is on the allowlist (or none is kept)
@@ -34,7 +37,7 @@
 
 import { roleplayMap } from "./modes.js";
 
-export const KINDS = Object.freeze({ amxx: "AMX Mod X plugin", module: "AMX Mod X module", meta: "Metamod plugin" });
+export const KINDS = Object.freeze({ amxx: "AMX Mod X plugin", module: "AMX Mod X module", meta: "Metamod plugin", config: "config file" });
 // the shared list: what every game mode accepts
 export const SHARED = "*";
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -95,7 +98,7 @@ export function readEntries(raw, max, bad) {
     if (!e || typeof e !== "object" || Array.isArray(e)) throw bad(where + "an object { kind, file, sha256 }.");
     const file = typeof e.file === "string" ? e.file.trim() : "";
     const sha = typeof e.sha256 === "string" ? e.sha256.trim().toLowerCase() : "";
-    if (!Object.hasOwn(KINDS, e.kind)) throw bad(where + "kind is amxx, module or meta.");
+    if (!Object.hasOwn(KINDS, e.kind)) throw bad(where + "kind is amxx, module, meta or config.");
     if (!FILE.test(file)) throw bad(where + "file is a file's name, with no folder.");
     if (!HEX64.test(sha)) throw bad(where + "sha256 is 64 hex characters.");
     if (e.optional !== undefined && typeof e.optional !== "boolean") throw bad(where + "optional is true or false.");

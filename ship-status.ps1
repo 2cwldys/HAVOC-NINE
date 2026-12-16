@@ -33,12 +33,14 @@ $ErrorActionPreference = 'SilentlyContinue'
 
 $order = @('engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')
 
+# ship.ps1's logs: D:\temp where there is a D: drive, else the temp folder
+$logRoot = if (Test-Path -LiteralPath 'D:\') { 'D:\temp' } else { [IO.Path]::GetTempPath().TrimEnd('\') }
 if (-not $Dir) {
-    $newest = Get-ChildItem 'D:\temp' -Directory -Filter 'ship-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $newest = Get-ChildItem $logRoot -Directory -Filter 'ship-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($newest) { $Dir = $newest.FullName }
 }
 if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) {
-    if ($Json) { '{"state":"none","reason":"no ship run under D:\\temp\\ship-*"}' } else { Write-Output 'no ship run found under D:\temp\ship-*' }
+    if ($Json) { '{"state":"none","reason":"no ship run under ' + ($logRoot -replace '\\', '\\') + '\\ship-*"}' } else { Write-Output "no ship run found under $logRoot\ship-*" }
     exit 2
 }
 
@@ -81,7 +83,7 @@ foreach ($l in $logs) {
 # The heavy lock and the active log's freshness are the signals that can be trusted. Finding the
 # ship.ps1 process is not one: when a runner starts it the script name need not appear in the command
 # line at all, which once made this report "done" while the Linux build was running perfectly well.
-$lockPath = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } else { 'D:\temp\HEAVY-JOB.lock' }
+$lockPath = if ($env:H9_HEAVY_LOCK) { $env:H9_HEAVY_LOCK } elseif (Test-Path -LiteralPath 'D:\') { 'D:\temp\HEAVY-JOB.lock' } else { Join-Path ([IO.Path]::GetTempPath()) 'HEAVY-JOB.lock' }
 $lockHeld = Test-Path -LiteralPath $lockPath
 $lockBy   = if ($lockHeld) { (Get-Content -LiteralPath $lockPath -Raw).Trim() } else { '' }
 $fresh    = ($staleFor -lt $StaleMinutes)

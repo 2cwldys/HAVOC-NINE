@@ -1,0 +1,15 @@
+For the sdhlt submodule (branch goldsrc, on 3970d69): the asteroid's two thousand rocks and 23,000 facets overrun hlcsg's own array of planes
+while it works (planes for three sizes of body each), although the finished map keeps 111,000 of the 131,072 the file may hold.
+Apply in the submodule:  git apply ../export-map/adv_space_asteroid/sdhlt-more-planes.patch
+
+--- a/src/sdhlt/common/bspfile.h
++++ b/src/sdhlt/common/bspfile.h
+@@ -26,7 +26,7 @@
+ // abitrary, 512Kb of string data should be plenty even with TFC FGD's
+ 
+ #define MAX_MAP_PLANES      131072 // GoldSrc 32768 (g_engine->planes) // TODO: This can be larger, because although faces can only use plane 0~32767, clipnodes can use plane 0-65535. --vluzacn
+-#define MAX_INTERNAL_MAP_PLANES (256*1024)
++#define MAX_INTERNAL_MAP_PLANES (2048*1024)
+ // (from email): I have been building a rather complicated map, and using your latest 
+ // tools (1.61) it seemed to compile fine.  However, in game, the engine was dropping
+ // a lot of faces from almost every FUNC_WALL, and also caused a strange texture 

@@ -149,11 +149,12 @@ static const tsgun_t s_Weapons[] = {
 	{42, "Red Laser MG42", 16, 100, H},
 	{43, "Smart Pistol", 1, 17, P},
 	{44, "Smart SMG", 7, 40, P},
+	{45, "Mining Laser", 17, 100, S},
 };
 #undef P
 #undef S
 #undef H
-#define AMMO_TSW_MAX 45 // TS's ids 0..44 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana: no rounds)
+#define AMMO_TSW_MAX 46 // TS's ids 0..45 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana: no rounds)
 #define AMMO_GUNS (sizeof(s_Weapons) / sizeof(s_Weapons[0]))
 
 static const tsgun_t *TSGun(int Id)
@@ -854,7 +855,7 @@ static void SelfTest()
 	// the table: every gun has a caliber and a clip
 	bool TableOk = true;
 	for (unsigned i = 0; i < AMMO_GUNS; i++)
-		TableOk = TableOk && s_Weapons[i].Caliber > 0 && s_Weapons[i].Caliber <= 16 && s_Weapons[i].Clip > 0 && s_Weapons[i].Id < AMMO_TSW_MAX;
+		TableOk = TableOk && s_Weapons[i].Caliber > 0 && s_Weapons[i].Caliber <= 17 && s_Weapons[i].Clip > 0 && s_Weapons[i].Id < AMMO_TSW_MAX;
 	CHECK(TableOk, "every gun in the table has a caliber and a clip");
 	// with the game: each caliber's cap from reTS
 	const rets_interface_t *pReTS = MSPlugin_ReTS();

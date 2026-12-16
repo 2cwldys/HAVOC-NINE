@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Ctx>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9MiningMaps>
 
 // ARP_Zones
 native ARP_GetUserZone(id,zone[],len)
@@ -35,6 +36,20 @@ native ARP_GetUserZone(id,zone[],len)
 // License covers the permitted ones, the Restricted License these and the restricted ones, no license the prohibited ones. Which a weapon is, the gun shops of the map's npcs.ini say
 // (addgun "item price class": 0 permitted, 1 restricted), and for a weapon no shop has, its item's description. Contraband: what the map's black market dealers sell and nobody else
 // does, and every item whose name has a piece of arp_h9_law_contraband in it, a weapon too, whatever licence he has. The shops and dealers of the maps in arp_h9_law_maps count on every map. The fine is arp_h9_law_fine for each, from the wallet, then from the bank, which may go below zero.
+// The crystals and Spice of ARP_H9Mining (docs\ARP_MINING.txt) say themselves whether they are contraband (H9Mine_Contraband) and what each unit of them is fined (H9Mine_Fine): that fine
+// for each unit found, the whole stack counted, in place of arp_h9_law_fine.
+// Tools: a weapon whose item's name has a piece of arp_h9_law_tools in it (the Mining Laser) is no weapon to the law: no licence is needed for it, a search never fines or takes it,
+// and a patrol never stops anybody for holding it (gun_covered). Listed in arp_h9_law_contraband too, it is contraband.
+//
+// MINING MAPS (arp_h9_mining_ffa 1; configs\arp\mining_maps.ini, include\ApolloRP_H9MiningMaps.inc; docs\ARP_WANTED.txt). There anyone may fight anyone: no bounty for hurting or
+// killing a player or a bot of another side or a Proletarian, nor a citizen, a salesman or a soldier of msscript's; friends' sides and a prisoner in custody can be hurt. Within one side
+// (the Republic, the Insurrection, one faction of players) the bounty with the own side stays, with arp_h9_mining_ffa_teamkill 1 (stock). Crimes other than hurting and killing, the law's
+// searches and fines stay as they are. Who comes to such a map is told once.
+//
+// PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills 1). An adventure map has no towns, so no innocent dies there by the town's rule; with this a Proletarian player whom no
+// side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too.
+// With arp_h9_adventure_prole_stars 1 the Republic is the law of an adventure map, a mining map too, as a town's holder is in a town: who kills a Proletarian bot, or a
+// Proletarian player whom nobody wants (arp_h9_wanted_civil_people), and is not of the Republic, has arp_h9_wanted_civil with the Republic, a faction at war with it too.
 
 #define W_SIDES      8           // the factions that can have a bounty on one player at a time; a ninth takes the place of the smallest
 #define W_TASK       5471
@@ -64,6 +79,7 @@ new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
 new p_LawStars                    // arp_h9_law_contraband_stars: the stars a search that finds contraband puts on him
 new p_LawSeize                    // arp_h9_law_player_seize: a player cop's search fines and takes as a patrol's does
+new p_LawTools                    // arp_h9_law_tools: the weapons that are tools, which the law never fines, takes or stops anybody for
 new g_LawStarAt[MAX_PLAYERS + 1]  // when such a search last did (get_systime): once a minute at most
 new p_Payoff,p_PayoffPct                          // the Black Market pays off every bounty (payoff_cost)
 
@@ -81,6 +97,10 @@ new bool:g_Looked[MAX_PLAYERS + 1]              // the first look since he joine
 new Float:g_Health
 new g_SinkIn = W_SINK_EVERY
 new g_ForNow[512],g_SpareNow[512]
+new p_AdvProle                     // arp_h9_adventure_prole_kills
+new p_AdvStars                     // arp_h9_adventure_prole_stars
+new bool:g_FfaTold[MAX_PLAYERS + 1] // told this map that it is a mining map, free for all
+#define W_FFA_TASK   5500          // + id: the word that this map is free for all
 
 new g_CharKey[MAX_PLAYERS + 1][36]
 new g_Seq[MAX_PLAYERS + 1]
@@ -145,7 +165,10 @@ public plugin_init()
 	// .follow, which tsrp_roambots hears
 	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
-	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue)")
+	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet)")
+	// tools, not weapons: a weapon whose item's name has one of these pieces in it (";" between) is covered without a licence, so a search, a patrol's seizure and
+	// a patrol that sees it in hand leave it alone (gun_covered). arp_h9_law_contraband still wins: a tool listed there is contraband
+	p_LawTools = register_cvar("arp_h9_law_tools","Mining Laser")
 	// stars of a bounty with the town's holder for contraband a search finds: a patrol's or an NPC's (H9Law_Search, H9Law_Seize) and one by a member
 	// of the side that holds the town where he stands (ARP's Player_Search); once a minute at most for one player. 0: a search only fines and takes
 	p_LawStars = register_cvar("arp_h9_law_contraband_stars","0")
@@ -153,6 +176,16 @@ public plugin_init()
 	// licence of his covers and the contraband, with arp_h9_law_take), as it opens; the search window shows what is left. 0: the searcher takes by hand
 	p_LawSeize = register_cvar("arp_h9_law_player_seize","0")
 	p_Maps = register_cvar("arp_h9_law_maps","")
+	// mining maps free for all (include\ApolloRP_H9MiningMaps.inc reads them, for ARP_H9Ranks too). 1: a map of configs\arp\mining_maps.ini is free for all; 0: the law holds there
+	register_cvar("arp_h9_mining_ffa","0")
+	// 1: a blow or a kill within one side keeps its rules on a mining map (the bounty with the own side, the question of arp_h9_forgive); 0: free too
+	register_cvar("arp_h9_mining_ffa_teamkill","1")
+	// the sides whose members still pay for an innocent on a mining map (ARP_H9Ranks: reputation, a strike, a demotion): msr, ins, f (a faction of players), space between
+	register_cvar("arp_h9_mining_ffa_ranks","msr")
+	// 1: a Proletarian player whom no side wants, killed on an adventure map by a member of the Republic or the Insurrection, is an innocent (ARP_H9Ranks)
+	p_AdvProle = register_cvar("arp_h9_adventure_prole_kills","0")
+	// 1: on an adventure map (a mining map too) the Republic is the law for the Proletarians: who kills one and is not of the Republic has arp_h9_wanted_civil with it
+	p_AdvStars = register_cvar("arp_h9_adventure_prole_stars","0")
 
 	// set here, read by RCBot; they outlive a map
 	p_For = register_cvar("arp_h9_wanted_for","",FCVAR_SPONLY)
@@ -198,6 +231,7 @@ public ARP_Error(const Reason[])
 public client_putinserver(id)
 {
 	wanted_forget(id)
+	g_FfaTold[id] = false
 	g_Joined[id] = get_gametime()
 }
 
@@ -323,9 +357,9 @@ bool:friends_of(id,by)
 
 // the bounty of a faction on a player goes up; he is told when it becomes one, and when its bots attack him from now on. At war nothing between the two is a crime, but for what he does
 // to others (war)
-bounty_add(id,side,amount,bool:war = false)
+bounty_add(id,side,amount,bool:war = false,bool:own = false)
 {
-	if(amount < 1 || !side_keeps(side) || !person(id) || (!get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
+	if(amount < 1 || !side_keeps(side) || !person(id) || (!own && !get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
 		return
 	if(!war && war_with(id,side))
 		return
@@ -511,7 +545,7 @@ public H9Wanted_StarsCrime(id,stars,unused)
 	if(attack < 1)
 		attack = 1000
 
-	new want = stars >= 5 ? attack * 5 : stars == 4 ? attack : stars == 3 ? max(attack / 2,1) : stars == 2 ? max(attack / 4,1) : 1
+	new want = stars_bounty(stars,attack)
 	new was = bounty_of(id,side)
 	if(was >= want)
 		return 0
@@ -527,6 +561,35 @@ public H9Wanted_StarsCrime(id,stars,unused)
 	wanted_publish()
 
 	return side
+}
+
+// the bounty that so many stars take (h9_stars), attack being arp_h9_wanted_attack (1000 when below 1)
+stars_bounty(stars,attack)
+	return stars >= 5 ? attack * 5 : stars == 4 ? attack : stars == 3 ? max(attack / 2,1) : stars == 2 ? max(attack / 4,1) : 1
+
+// ARP_H9Ranks (callfunc): a member of a side killed one of his own side and was not forgiven (arp_h9_forgive). That side raises its bounty on him to what so many stars take, as
+// H9Wanted_StarsCrime does but wherever he is, and even with arp_h9_wanted_own 0. The stars he has with it after; 0 when nothing changed (arp_h9_wanted 0, a bot, the Proletarians, who keep
+// no bounties, or as many stars already)
+public H9Wanted_SideStars(id,side,stars)
+{
+	if(!get_pcvar_num(p_On) || !person(id) || stars < 1 || !side_keeps(side))
+		return 0
+
+	new attack = get_pcvar_num(p_Attack)
+	if(attack < 1)
+		attack = 1000
+
+	new was = bounty_of(id,side),want = stars_bounty(stars,attack)
+	if(was >= want)
+		return 0
+
+	bounty_add(id,side,want - was,true,true)
+	if(bounty_of(id,side) <= was)
+		return 0
+
+	wanted_publish()
+
+	return h9_stars(bounty_of(id,side),attack)
 }
 
 // the player behind a blow: the one who struck it, or whose the thing is
@@ -545,7 +608,7 @@ public HurtBefore(id,inflictor,by,Float:damage,bits)
 	pev(id,pev_health,g_Health)
 
 	new friend = striker(by)
-	if(friend && friend != id && friends_of(id,friend))
+	if(friend && friend != id && friends_of(id,friend) && !h9_mining_free(ARP_H9_SideOf(friend),ARP_H9_SideOf(id)))
 	{
 		if(!is_user_bot(friend) && get_gametime() - g_ToldAt[friend] > 3.0)
 		{
@@ -563,9 +626,9 @@ public HurtBefore(id,inflictor,by,Float:damage,bits)
 	if(!by || by == id)
 		return HAM_IGNORED
 
-	// cuffed or in jail: who has him, or wants him, does not touch him
+	// cuffed or in jail: who has him, or wants him, does not touch him. On a mining map free for all anyone does
 	new side = ARP_H9_SideOf(by)
-	if(!side_keeps(side) || (side != g_HeldBy[id] && !bounty_of(id,side)))
+	if(!side_keeps(side) || (side != g_HeldBy[id] && !bounty_of(id,side)) || h9_mining_free(side,ARP_H9_SideOf(id)))
 		return HAM_IGNORED
 
 	if(!is_user_bot(by) && get_gametime() - g_ToldAt[by] > 3.0)
@@ -613,6 +676,9 @@ blow(id,by)
 	if(!by || by == id || !person(by) || (g_HitAt[by] > 0.0 && get_gametime() - g_HitAt[by] < 1.0))
 		return
 	if(person(id) && bounty_of(id,ARP_H9_SideOf(id)) > 0)
+		return
+	// a mining map free for all: nobody minds it, but within one side
+	if(h9_mining_free(ARP_H9_SideOf(by),ARP_H9_SideOf(id)))
 		return
 
 	g_HitAt[by] = get_gametime()
@@ -704,13 +770,21 @@ reward(by,id)
 // A Proletarian bot, or with arp_h9_wanted_civil_people 1 a Proletarian player whom nobody wanted when he died (was_wanted, taken before his
 // bounties were paid out), was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his own side
 // as arp_h9_wanted_own says, as for a blow on one of its own). Nobody does outside the
-// towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency)
-civil_kill(by,id,bool:was_wanted)
+// towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency).
+// On an adventure map, with arp_h9_adventure_prole_stars 1, the Republic is that faction, and its own members are free of it (ARP_H9Ranks minds them); a mining map free for
+// all too. free: the kill is free here by the mining map's rule, which spares a town's holder
+civil_kill(by,id,bool:was_wanted,bool:free)
 {
 	new amount = get_pcvar_num(p_Civil),town[16]
 	if(amount < 1 || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (!is_user_bot(id) && (was_wanted || !get_pcvar_num(p_CivilPeople))))
 		return
-	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
+	if(get_pcvar_num(p_AdvStars) && adventure_map())
+	{
+		if(ARP_H9_SideOf(by) != ARP_H9_TEAM_MSR && !get_cvar_num("tsrp_roambots_insurgency"))
+			bounty_add(by,ARP_H9_TEAM_MSR,amount,true)
+		return
+	}
+	if(free || (!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
 		return
 
 	bounty_add(by,ARP_H9_TownHolder(town),amount,true)
@@ -739,8 +813,9 @@ public CmdCivilianKilled()
 		return PLUGIN_HANDLED
 
 	new holder = ARP_H9_TownHolder(town),side = ARP_H9_SideOf(by),amount = get_pcvar_num(p_Civil)
-	// whoever he is, the Republic and the holder's own people too: bounty_add keeps the own side's rule (arp_h9_wanted_own), as for a blow on one of its own
-	if(amount > 0)
+	// whoever he is, the Republic and the holder's own people too: bounty_add keeps the own side's rule (arp_h9_wanted_own), as for a blow on one of its own. None on a mining
+	// map free for all; ARP_H9Ranks still hears of it, and minds it for the sides arp_h9_mining_ffa_ranks names
+	if(amount > 0 && !h9_mining_ffa())
 		bounty_add(by,holder,amount,true)
 	if(side >= 1 && side != ARP_H9_TEAM_PROLETARIAN && holder == side && runs("ARP_H9Ranks.amxx") && callfunc_begin("H9Rank_Innocent","ARP_H9Ranks.amxx") == 1)
 	{
@@ -771,7 +846,7 @@ bool:civil_town(const Float:at[3],town[],len)
 // members (arp_h9_wanted_hit, arp_h9_wanted_kill), with the same exceptions (a war between the two, his own side with arp_h9_wanted_own 0). 1 when the bounty went up
 public H9Wanted_GuardBlow(by,side,killed)
 {
-	if(!get_pcvar_num(p_On) || !person(by) || !side_keeps(side))
+	if(!get_pcvar_num(p_On) || !person(by) || !side_keeps(side) || h9_mining_free(ARP_H9_SideOf(by),side))
 		return 0
 
 	new was = bounty_of(by,side)
@@ -808,6 +883,9 @@ public CmdSalesmanKilled()
 		callfunc_push_int(by)
 		callfunc_end()
 	}
+	// a mining map free for all: no bounty for it
+	if(h9_mining_ffa())
+		return PLUGIN_HANDLED
 	if(attack < 1)
 		attack = 1000
 
@@ -835,16 +913,26 @@ bool:wanted_any(id)
 	return false
 }
 
-// Whether he killed somebody innocent whom his faction protects: a Proletarian whom no side wants, in a town it holds that is not in siege
-bool:innocent_kill(by,id)
+// Whether he killed somebody innocent whom his faction protects: a Proletarian whom no side wants, in a town it holds that is not in siege (1), or with arp_h9_adventure_prole_kills 1 a
+// Proletarian player whom no side wants, on an adventure map, by a member of the Republic or the Insurrection (2). 0: none
+innocent_kill(by,id)
 {
 	new town[16],side = ARP_H9_SideOf(by)
 	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && wanted_any(id)))
-		return false
-	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
-		return false
+		return 0
+	if((town_at(id,town,15) || town_at(by,town,15)) && !ARP_H9_SiegeOn(town) && !get_cvar_num("tsrp_roambots_insurgency") && ARP_H9_TownHolder(town) == side)
+		return 1
 
-	return ARP_H9_TownHolder(town) == side
+	return get_pcvar_num(p_AdvProle) && person(id) && (side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION) && adventure_map() ? 2 : 0
+}
+
+// an adventure map (adv_), ARP_Core's rule (H9_AdventureMap); this plugin runs there only while Apollo RP does (arp_h9_adventure 1)
+bool:adventure_map()
+{
+	new map[64]
+	get_mapname(map,63)
+
+	return equali(map,"adv_",4) != 0
 }
 
 // ARP_H9Ranks (callfunc) hears of it while the bounties are still there
@@ -911,10 +999,12 @@ public EventDeath()
 		wanted_publish()
 	}
 
-	if(person(by) && !outcast)
+	// a mining map free for all: no bounty for the kill, but within one side (arp_h9_mining_ffa_teamkill), and for a Proletarian on an adventure map (civil_kill)
+	new bool:free = h9_mining_free(side,own)
+	if(person(by) && !outcast && !free)
 		bounty_add(by,own,get_pcvar_num(p_Kill))
 	if(person(by))
-		civil_kill(by,id,was_wanted)
+		civil_kill(by,id,was_wanted,free)
 }
 
 // ARP_JailMod: somebody cuffs a player (Data: him, who does it, 1 on or 0 off), or sends him to jail (who does it, him)
@@ -1364,6 +1454,15 @@ public EventReady(Name[],Data[],Len)
 	#pragma unused Name,Len
 
 	new id = Data[0]
+	if(person(id) && !g_FfaTold[id] && h9_mining_ffa())
+	{
+		// once a map: a few seconds on, when his team has followed his job
+		g_FfaTold[id] = true
+		new user[1]
+		user[0] = get_user_userid(id)
+		remove_task(id + W_FFA_TASK)
+		set_task(5.0,"ffa_tell",id + W_FFA_TASK,user,1)
+	}
 	if(!person(id) || ARP_SqlHandle() == Empty_Handle)
 		return PLUGIN_CONTINUE
 
@@ -1395,6 +1494,30 @@ public EventReady(Name[],Data[],Len)
 	ARP_CleverQuery(ARP_SqlHandle(),"LoadHandle",query,data,3)
 
 	return PLUGIN_CONTINUE
+}
+
+// the word that this mining map is free for all, and what his own side still minds there
+public ffa_tell(const user[],task)
+{
+	new id = task - W_FFA_TASK
+	if(!person(id) || get_user_userid(id) != user[0] || !h9_mining_ffa())
+		return
+
+	client_print(id,print_chat,"[ARP] A mining zone: no law here. Anyone can attack anyone.")
+
+	new side = ARP_H9_SideOf(id),mind[96],bool:own = side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION || side > ARP_H9_SIDE_BASE
+	if(own && get_cvar_num("arp_h9_mining_ffa_teamkill") >= 1)
+		copy(mind,95,"harm to your own side")
+	if((side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION) && get_cvar_num("arp_h9_ranks") >= 1 && (h9_mining_ranks_keep(side) || (get_pcvar_num(p_AdvProle) && adventure_map())))
+	{
+		if(mind[0])
+			add(mind,95," and ")
+		add(mind,95,"killing innocents")
+	}
+	if(mind[0])
+		client_print(id,print_chat,"[ARP] Your own side still minds %s.",mind)
+	if(side != ARP_H9_TEAM_MSR && get_pcvar_num(p_On) && get_pcvar_num(p_AdvStars) && get_pcvar_num(p_Civil) > 0 && adventure_map())
+		client_print(id,print_chat,"[ARP] The Republic is still the law for the Proletarians: killing one puts its bounty on you.")
 }
 
 public LoadHandle(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
@@ -1630,6 +1753,9 @@ bool:gun_covered(id,gun)
 	new item = ask_ts("H9_WeaponItem",ask_ts("H9_WeaponKin",gun))
 	if(item > 0 && named(item,p_Contraband))
 		return false
+	// arp_h9_law_tools: a tool (the Mining Laser) needs no licence
+	if(item > 0 && named(item,p_LawTools))
+		return true
 
 	new class = gun_class(gun)
 	if(class == CLASS_PROHIBITED)
@@ -1649,9 +1775,20 @@ gun_name(gun,out[],len)
 		copy(out,len,"a weapon")
 }
 
-// contraband: only the black market has it, or its name is on the list
+// contraband: only the black market has it, or its name is on the list, or ARP_H9Mining says it is (a smuggled crystal, Spice)
 bool:contraband(item)
-	return (item < LAW_ITEMS && g_ItemDealer[item] && !g_ItemShop[item]) || named(item,p_Contraband)
+	return (item < LAW_ITEMS && g_ItemDealer[item] && !g_ItemShop[item]) || named(item,p_Contraband) || mine_ask("H9Mine_Contraband",item) > 0
+
+// ARP_H9Mining (callfunc) about one of its items: whether it is contraband, or what a search fines for each unit of it (0: arp_h9_law_fine for each piece, as anything else)
+mine_ask(const func[],item)
+{
+	if(item < 1 || !runs("ARP_H9Mining.amxx") || callfunc_begin(func,"ARP_H9Mining.amxx") != 1)
+		return 0
+
+	callfunc_push_int(item)
+
+	return callfunc_end()
+}
 
 // ARP_H9Ships (callfunc): whether an item is contraband; 0 for a number that is no item
 public H9Law_Contraband(item,unused)
@@ -1855,7 +1992,7 @@ law_found(id,text[192],num,const name[],bool:take)
 law_search(id,bool:take)
 {
 	law_load()
-	new guns[LAW_GUNS],found,name[64],text[192],num,gun
+	new guns[LAW_GUNS],found,name[64],text[192],num,gun,unit,each,units
 
 	// the items first when they are taken: gear that he wields goes out of his hands with its item, so what is on him after that is no item
 	if(!take)
@@ -1877,7 +2014,14 @@ law_search(id,bool:take)
 		if(num < 1)
 			continue
 
-		found += num
+		// what ARP_H9Mining fines by the unit is fined so, the whole stack, and not by the piece
+		if(!gun && (unit = mine_ask("H9Mine_Fine",item)) > 0)
+		{
+			each += unit * num
+			units += num
+		}
+		else
+			found += num
 		law_found(id,text,num,name,take)
 	}
 
@@ -1904,10 +2048,10 @@ law_search(id,bool:take)
 		law_found(id,text,num,name,take)
 	}
 
-	if(!found)
+	if(!found && !each)
 		return 0
 
-	new amount = found * max(get_pcvar_num(p_Fine),0)
+	new amount = found * max(get_pcvar_num(p_Fine),0) + each
 	if(amount > 0)
 		fine(id,amount)
 
@@ -1924,7 +2068,7 @@ law_search(id,bool:take)
 	if(take || amount > 0)
 	{
 		new what[96]
-		formatex(what,95,take ? "was searched by a patrol, which took %d of his things" : "was searched by a patrol, which found %d things",found)
+		formatex(what,95,take ? "was searched by a patrol, which took %d of his things" : "was searched by a patrol, which found %d things",found + units)
 		law_log(id,what,amount)
 	}
 
@@ -2032,6 +2176,10 @@ public H9Law_Seize(id,gun)
 	law_contraband_bounty(id,law_side_here(id),0)
 	if(get_pcvar_num(p_Take) > 0)
 		return law_search(id,true)
+
+	// a weapon a licence of his covers, or a tool (arp_h9_law_tools), is never seized
+	if(gun < 1 || gun >= LAW_GUNS || gun_covered(id,gun))
+		return 0
 
 	new name[64]
 	gun_name(gun,name,63)

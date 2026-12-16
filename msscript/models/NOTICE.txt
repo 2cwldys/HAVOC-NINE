@@ -31,6 +31,12 @@ Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/b
         huge_mutant               zombie_huge (made heavier as the mutant is)
         boss_tubequeen            tubequeen (her neck raised and lengthened and her head made bigger, by the
                                   bones' rest values; no variants)
+        lobber_mutant             troll (MSRevive/assets 81269112; the rock in its hand painted as dark stone, the
+                                  troll's second, stone skin cleared)
+        lobber_mutant_crystal     troll, as lobber_mutant, in the alpha's tint only; the rock in its hand replaced by
+                                  our own crystal cluster and our own crystals grown on its back, shoulders and arms
+                                  (H9's crystals and their pictures, modelling/make-crystals.mjs); skins 0 to 5 the
+                                  crystal kinds
 
   robot_grunt
       Our own robot (meshes and paint), built on The Specialists' player skeleton and with animations made from

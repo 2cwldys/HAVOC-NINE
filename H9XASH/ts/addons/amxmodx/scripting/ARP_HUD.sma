@@ -10,6 +10,7 @@ new p_Hostname
 new p_Attack     // H9: arp_h9_wanted_attack (ARP_H9Wanted)
 new p_Adventure  // H9: arp_h9_adventure_on (ARP_Core): the short panel of an adventure map
 new p_Credits  // H9: arp_h9_credits, which ARP_Inventory registers: 1 words the wallet line Credits, 0 is stock ARP's Wallet
+new g_PiecePlugin = -2,g_PieceFunc = -1  // H9: ARP_H9PiecePay and its H9Piece_Job, looked up once (-1: it does not run)
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -88,7 +89,7 @@ public EventHudRender(Name[],Data[],Len)
 	replace_all(Title,255,"#hostname#",Hostname)
 	replace_all(Title,255,"\n","^n")
 	
-	// H9: on an adventure map: who he is, his money and his rank
+	// H9: on an adventure map: who he is, his money and his rank. No payday and no salary: an adventure pays none
 	if(!p_Adventure)
 		p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
 	if(p_Adventure && get_pcvar_num(p_Adventure))
@@ -99,6 +100,7 @@ public EventHudRender(Name[],Data[],Len)
 		get_user_name(id,Temp,63)
 		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,"%s",Temp)
 		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_WALLET,"Credits: $%d",ARP_GetUserWallet(id))
+		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_BANK,"Bank: $%d",ARP_GetUserBank(id))
 		
 		ARP_H9_JobShown(id,Temp,63)
 		if(Temp[0])
@@ -132,11 +134,30 @@ public EventHudRender(Name[],Data[],Len)
 		if(ARP_ValidJobId(JobID))
 		{
 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_PAYDAY,"Payday: %dm",ARP_GetPayday())
-			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_H9_PerHour(ARP_GetJobSalary(JobID),ARP_H9_RankPay(id)))
+			// H9: a job paid by work (ARP_H9PiecePay) shows what was earned for the next payday in the place of a salary
+			if(H9_PieceJob(id))
+				ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Earned: $%d (paid by work)",ARP_H9_Earned(id))
+			else
+				ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_H9_PerHour(ARP_GetJobSalary(JobID),ARP_H9_RankPay(id)))
 			ARP_H9_JobShown(id,Temp,63)
 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: %s",Temp)
 		}
 		else
 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: INVALID (contact admin)")
 	}
+}
+
+// H9: 1 when ARP_H9PiecePay pays his job by work (docs\ARP_FACTORY_PAY.txt)
+H9_PieceJob(id)
+{
+	if(g_PiecePlugin == -2)
+	{
+		g_PiecePlugin = find_plugin_byfile("ARP_H9PiecePay.amxx")
+		g_PieceFunc = g_PiecePlugin >= 0 ? get_func_id("H9Piece_Job",g_PiecePlugin) : -1
+	}
+	if(g_PiecePlugin < 0 || g_PieceFunc < 0 || callfunc_begin_i(g_PieceFunc,g_PiecePlugin) != 1)
+		return 0
+	callfunc_push_int(id)
+
+	return callfunc_end()
 }

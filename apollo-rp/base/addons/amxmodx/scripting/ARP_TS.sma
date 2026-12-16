@@ -26,6 +26,7 @@ new g_762NATO
 new g_762x25
 new g_PlasmaCell
 new g_RedCell
+new g_MiningCell
 
 new g_AttachMenu[] = "ARP_AttachMenu"
 new p_AttachPrice	// H9: arp_h9_attach_price
@@ -93,6 +94,8 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	// H9: 43 the smart pistol and 44 the smart SMG (no attachments)
 	{0,0},
+	{0,0},
+	// H9: 45 the mining laser (no attachments)
 	{0,0}
 }
 
@@ -143,7 +146,8 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	0,//"mechrocket" (H9: 41, no item)
 	90,//"mg42" (H9: 42, red energy cells: a copy of the M60E3's row)
 	210,//"smartpistol" (H9: 43, 9mm Parabellum as the Glock-18)
-	200//"smartsmg" (H9: 44, 5.7mm as the MP7)
+	200,//"smartsmg" (H9: 44, 5.7mm as the MP7)
+	400//"mininglaser" (H9: 45, mining cells: four 100-cell packs)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -193,7 +197,8 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	0,//"mechrocket" (H9: 41, no item)
 	16,//"mg42" (H9: 42, red energy cells)
 	1,//"smartpistol" (H9: 43, 9mm Parabellum)
-	7//"smartsmg" (H9: 44, 5.7mm FN)
+	7,//"smartsmg" (H9: 44, 5.7mm FN)
+	17//"mininglaser" (H9: 45, mining cells)
 }
 
 new Handle:g_SqlHandle
@@ -357,7 +362,8 @@ public ARP_RegisterItems()
 		{"Red Laser MG42","Machine-gun; Prohibited; Red energy cell"},
 		// H9: the smart guns (msscript/design/smartweapons.md). Their names are saved with every copy a player owns: never rename them
 		{"Smart Pistol","Handgun; Restricted; 9mm Parabellum"},
-		{"Smart SMG","Sub-machine Gun; Restricted; 5.7mm"}
+		{"Smart SMG","Sub-machine Gun; Restricted; 5.7mm"},
+		{"Mining Laser","Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone"}
 	}
 	
 	for(new Count;Count < TS_MAX_WEAPONS;Count++)
@@ -381,6 +387,8 @@ public ARP_RegisterItems()
 	g_762x25 = ARP_RegisterItem("7.62x25mm Ammo","_Ammo","7.62 x 25mm ammo for weapons",1)
 	g_PlasmaCell = ARP_RegisterItem("Plasma Cells Ammo","_Ammo","Plasma cells for weapons",1)
 	g_RedCell = ARP_RegisterItem("Red Energy Cells Ammo","_Ammo","Red energy cells for weapons",1)
+	// H9: the mining laser's cells (caliber 17): the Dock Master sells them
+	g_MiningCell = ARP_RegisterItem("Mining Cells Ammo","_Ammo","Mining cells for the Mining Laser",1)
 	
 #if 0
 	new SCWeaponNames[SC_MAX_WEAPONS][2][] =
@@ -910,6 +918,8 @@ public _Ammo(id,ItemId)
 		Mode = 15
 	else if(ItemId == g_RedCell)
 		Mode = 16
+	else if(ItemId == g_MiningCell)
+		Mode = 17
 	else
 		return PLUGIN_HANDLED
 

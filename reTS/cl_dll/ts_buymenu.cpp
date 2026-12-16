@@ -102,10 +102,11 @@ static const TSWeapon* WeaponInfo(int id)
 
 // Per-weapon ammo caliber (weapon_info byte +0x08), read from the live weapon table. 0 = melee/no
 // ammo. reference/MENUS.md. Indexed by tsweapon_t id.
-static const signed char s_weaponCaliber[45] = {
+static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*0*/ 0, 1, 1, 1, 3, 4, 1, 1, 1, 2, 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13, 16,
-	/*43*/ 1, 7}; // the smart pistol (9 mm) and the smart SMG (5.7 mm): not in s_weapons or s_roster, so never on the menu
+	/*43*/ 1, 7,  // the smart pistol (9 mm) and the smart SMG (5.7 mm): not in s_weapons or s_roster, so never on the menu
+	/*45*/ 17};   // the mining laser (mining cells): likewise never on the menu (TS_IsNotForSale)
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 
@@ -131,7 +132,8 @@ static const TSCaliber s_caliber[TS_NUM_CALIBERS] = {
 	{150, 35, 5},   // 13 .45-70
 	{150, 213, 71}, // 14 7.62x25 (the PPSh-41's): a drum a buy, three carried
 	{120, 140, 35},   // 15 plasma cell (the laser rifle's): a pack of 35 a buy, four carried
-	{80, 120, 30}};   // 16 red energy cell (the MG42's): as the M60E3's 5.56
+	{80, 120, 30},    // 16 red energy cell (the MG42's): as the M60E3's 5.56
+	{250, 400, 100}}; // 17 mining cell (the mining laser's): a pack of 100, four carried; no gun of the menu takes it
 
 // The REAL roster (obj+0x2d6c, FUN_10036200) — Beretta 92F (#5) + Contender G2 (#10) in Handguns.
 #define TS_CATS 5

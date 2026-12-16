@@ -81,6 +81,16 @@ Mutants).
   monsters/huge_mutant                  monsters/zombie_huge
   monsters/boss_tubequeen               hunderswamp/tubequeen (on the Cyclopus's boss pattern; it throws the Tube Mutants)
 
+The Lobber Mutant
+
+From the same commit (a1dbaff3), by Thothie. Ours in msscript/scripts, and the one of Classic's each was changed from. Its Crystal
+kind (monsters/lobber_mutant_crystal) is a short script of ours that includes it and monsters/mutant_variant_crystal, and throws
+items/proj_crystal_chunk (ours, after Classic's rock). It includes Classic's monsters/base_monster, already in this folder.
+
+  monsters/lobber_mutant                monsters/troll_lobber
+  items/proj_lobber_rock                items/proj_troll_rock
+  items/proj_crystal_chunk              items/proj_troll_rock (the crystal piece, its explosion and splinters ours)
+
 Classic's own scripts they include, copied unchanged from a1dbaff3 into this folder: monsters/base_damage_stack,
 monsters/base_flyer_grav, monsters/base_jumper, monsters/base_monster_explode, monsters/base_pain, monsters/base_propelled,
 monsters/ant_fire_cl, monsters/swamp_tube_cl, effects/sfx_gib_burst and effects/sfx_sprite.

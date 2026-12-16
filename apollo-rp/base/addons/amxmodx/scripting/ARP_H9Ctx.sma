@@ -32,6 +32,12 @@
 // Heal (arp_h9_heal) is an offer: the other player is asked and says yes or no. Somebody with a medical job (arp_medical_access) heals without any item and as
 // much as arp_h9_heal_medic says. Everybody else uses up one First Aid Kit, which does what it does when it is used: it helps a little, and not somebody who is
 // badly wounded.
+//
+// The door of a property (arp_h9_ctx_doors 1) has a menu too, for the same players: Knock, Buy, Lock or Unlock, Put up for sale and Take off sale, Pay tax or Tax owed, Lockpick and
+// Electric Lockpick, and Seize property for an officer of the town's holder. The use key keeps opening a door the player may pass, as it always did: the menu comes up at once only on a
+// door that ARP_Core kept shut to him ("This door is locked."), and on any other when he stands and holds the use key for half a second (DOOR_HOLD). Every action is the stock one, run with
+// his aim on the door: /lock and /sell of ARP_Commands, /buy of ARP_Core, the item's own use for a lockpick, and ARP_PropertyTax's functions for the tax and the seizure. The entries of
+// other plugins (ARP_H9CtxBuild) are a player's menu's only. The knock is sound\h9\ctx\knock.wav, made by tools\make-knock-sound.py.
 
 #pragma dynamic 8192
 
@@ -97,6 +103,15 @@
 #define HEAL_KIT         15      // percent of the full health a First Aid Kit gives, and the percent below which it is of no use, as in ARP_Items
 #define HEAL_KIT_LEAST   50
 
+// a property's door
+#define RANGE_USE        100     // ARP_Core's use key and /buy, and ARP_Items' lockpicks
+#define RANGE_PROPERTY   200     // ARP_Commands' /sell and /lock
+#define DOOR_DECIDE      0.1     // seconds after a press before it is read: ARP_Core has let him through the door, or not, by then
+#define DOOR_HOLD        0.5     // seconds the use key is held on a door he may pass before the menu comes up
+#define DOOR_STILL       100.0   // the most speed, in units a second, of a player who holds the use key for the menu (walking through a door is no request)
+#define KNOCK_EVERY      2.0     // seconds between two knocks of one player
+#define PRICE_ASK        60.0    // seconds the question of a price stands
+
 new p_On
 new p_Range
 new p_Cuff
@@ -106,6 +121,7 @@ new p_Heal
 new p_HealMedic
 new p_FineAmounts
 new p_GiveAmounts
+new p_Doors
 
 new g_MsgCtx
 
@@ -153,6 +169,33 @@ new g_HealSound[] = "items/smallmedkit1.wav"
 new Float:g_AimSave[3]
 new g_Pinned
 
+// the menu of a door: its property (as the property natives take it, from 1; 0 for a player's menu) and the point of the door his aim met when it came up
+new g_Prop[MAX_PLAYERS + 1]
+new Float:g_DoorAt[MAX_PLAYERS + 1][3]
+
+// a press of the use key on a property's door, until it is read: the door, its property, when, where the aim met it, and whether it is still to be decided (1) or held (2)
+new g_PressDoor[MAX_PLAYERS + 1]
+new g_PressProp[MAX_PLAYERS + 1]
+new Float:g_PressAt[MAX_PLAYERS + 1]
+new Float:g_PressHit[MAX_PLAYERS + 1][3]
+new g_PressState[MAX_PLAYERS + 1]
+
+// the last door ARP_Core let him through (the event Property_Use), and when
+new g_UsedDoor[MAX_PLAYERS + 1]
+new Float:g_UsedAt[MAX_PLAYERS + 1]
+
+new Float:g_KnockAt[MAX_PLAYERS + 1]
+new g_KnockSound[] = "h9/ctx/knock.wav"
+
+// the price he was asked for: the door, its property, where his aim met it, and until when the question stands
+new g_PriceDoor[MAX_PLAYERS + 1]
+new g_PriceProp[MAX_PLAYERS + 1]
+new Float:g_PriceHit[MAX_PLAYERS + 1][3]
+new Float:g_PriceTill[MAX_PLAYERS + 1]
+
+new g_ItPick
+new g_ItEPick
+
 // ---------------------------------------------------------------------------------------------------------------------- the plugin
 
 public plugin_natives()
@@ -168,6 +211,7 @@ public plugin_precache()
 {
 	arpvgui_precache()
 	precache_sound(g_HealSound)
+	precache_sound(g_KnockSound)
 
 	// variable length (-1), registered here so every game learns it as it joins
 	g_MsgCtx = engfunc(EngFunc_RegUserMsg,"H9Ctx",-1)
@@ -188,6 +232,12 @@ public ARP_Init()
 	p_HealMedic = register_cvar("arp_h9_heal_medic","100")
 	p_FineAmounts = register_cvar("arp_h9_ctx_fine_amounts","50 100 250 500 1000")
 	p_GiveAmounts = register_cvar("arp_h9_ctx_give_amounts","10 50 100 500 1000")
+
+	// the menu of a property's door (0: the use key on a door does what it did)
+	p_Doors = register_cvar("arp_h9_ctx_doors","0")
+
+	// ARP_Core let a player through a door: the press is his to open it, and the menu waits for a held key
+	ARP_RegisterEvent("Property_Use","EventPropertyUse")
 }
 
 public plugin_init()
@@ -195,9 +245,10 @@ public plugin_init()
 	arpvgui_init("arpctx")
 
 	register_clcmd("h9ctx","CmdH9Ctx")
+	register_clcmd("arp_h9_sale_price","CmdSalePrice")
 	register_menucmd(register_menuid(g_HealMenu),MENU_KEY_1|MENU_KEY_2,"HealAnswer")
 
-	register_concmd("arp_h9_ctx_dump","CmdDump",_,"<user> [<target>] - lists the menu a player has up, or the one he would be shown on the target")
+	register_concmd("arp_h9_ctx_dump","CmdDump",_,"<user> [<target>|door] - lists the menu a player has up, or the one he would be shown on the target or the property's door he looks at")
 
 	register_event("DeathMsg","EventDeath","a")
 
@@ -208,12 +259,14 @@ public client_putinserver(id)
 {
 	ctx_reset(id)
 	g_HealBy[id] = 0
+	door_forget(id)
 }
 
 public client_disconnect(id)
 {
 	ctx_reset(id)
 	g_HealBy[id] = 0
+	door_forget(id)
 
 	// a menu about him is over, and what he offered
 	for(new i = 1;i <= MAX_PLAYERS;i++)
@@ -314,6 +367,8 @@ stock ctx_items()
 	g_ItRope = ctx_find_item("Rope")
 	g_ItTape = ctx_find_item("Tape")
 	g_ItKit = ctx_find_item("First Aid Kit")
+	g_ItPick = ctx_find_item("Lockpick")
+	g_ItEPick = ctx_find_item("Electric Lockpick")
 }
 
 // the money as a row says it: the credit sign and the digits to a player who is shown the sign, "100 credits" in credits mode to one who is not, "$100" in cash mode
@@ -342,10 +397,18 @@ stock ctx_hash(const s[],h)
 // ctx_unpin gives it back: nothing reaches the client, and the next command of the client overwrites the view in any case.
 stock bool:ctx_pin(id,target)
 {
-	new Float:eye[3],Float:view[3],Float:to[3],Float:angles[3]
+	new Float:to[3]
+	pev(target,pev_origin,to)
+
+	return ctx_pin_at(id,to)
+}
+
+// the same toward a point (the point of a door his aim met)
+stock bool:ctx_pin_at(id,const Float:to[3])
+{
+	new Float:eye[3],Float:view[3],Float:angles[3]
 	pev(id,pev_origin,eye)
 	pev(id,pev_view_ofs,view)
-	pev(target,pev_origin,to)
 
 	new Float:dx = to[0] - (eye[0] + view[0]),Float:dy = to[1] - (eye[1] + view[1]),Float:dz = to[2] - (eye[2] + view[2])
 	new Float:len = floatsqroot(dx * dx + dy * dy + dz * dz)
@@ -423,6 +486,206 @@ stock Float:ctx_dist(a,b)
 	pev(b,pev_origin,ob)
 
 	return get_distance_f(oa,ob)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- a property's door
+
+// whether the entity is a door the use key opens in ARP_Core (a func_door or a func_door_rotating)
+stock bool:door_is(ent)
+{
+	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+		return false
+
+	new classname[24]
+	pev(ent,pev_classname,classname,23)
+
+	return equal(classname,"func_door") || equal(classname,"func_door_rotating")
+}
+
+// the property of a door, as the property natives take it (from 1), or 0
+stock door_prop(ent)
+{
+	if(!door_is(ent))
+		return 0
+
+	new targetname[33]
+	pev(ent,pev_targetname,targetname,32)
+
+	return ARP_PropertyMatch(targetname,ent,"")
+}
+
+// whether the menu is about a door (and not a player)
+stock bool:door_menu(target)
+	return target > MAX_PLAYERS
+
+// the point of the door the player's aim meets, from his eye (the end of the trace get_user_aiming makes)
+stock door_aim_point(id,Float:at[3])
+{
+	new Float:eye[3],Float:view[3],Float:angles[3],Float:fwd[3],Float:to[3]
+	pev(id,pev_origin,eye)
+	pev(id,pev_view_ofs,view)
+	pev(id,pev_v_angle,angles)
+
+	for(new i;i < 3;i++)
+		eye[i] += view[i]
+
+	angle_vector(angles,ANGLEVECTOR_FORWARD,fwd)
+
+	for(new i;i < 3;i++)
+		to[i] = eye[i] + fwd[i] * float(RANGE_USE + 8)
+
+	engfunc(EngFunc_TraceLine,eye,to,DONT_IGNORE_MONSTERS,id,0)
+	get_tr2(0,TR_vecEndPos,at)
+}
+
+// 0: from the player's eye the door is what get_user_aiming finds within range, toward the point his aim met or the middle of the door; 1: he is further than that;
+// 2: something stands in the way. With keep, an answer of 0 leaves his aim on the door (ctx_unpin gives it back).
+stock door_reach(id,door,const Float:at[3],range,bool:keep)
+{
+	new Float:to[3],Float:lo[3],Float:hi[3],hit,body,res = 2
+
+	for(new k;k < 2;k++)
+	{
+		if(k == 0)
+			to = at
+		else
+		{
+			pev(door,pev_absmin,lo)
+			pev(door,pev_absmax,hi)
+
+			for(new i;i < 3;i++)
+				to[i] = (lo[i] + hi[i]) * 0.5
+		}
+
+		if(!ctx_pin_at(id,to))
+			continue
+
+		get_user_aiming(id,hit,body,range)
+		if(hit == door)
+		{
+			if(!keep)
+				ctx_unpin(id)
+
+			return 0
+		}
+
+		get_user_aiming(id,hit,body,4096)
+		if(hit == door)
+			res = 1
+
+		ctx_unpin(id)
+	}
+
+	return res
+}
+
+stock door_reach_why(id,door,range,why[],len)
+{
+	switch(door_reach(id,door,g_DoorAt[id],range,false))
+	{
+		case 1:
+			copy(why,len,"Too far")
+		case 2:
+			copy(why,len,"Not in sight")
+		default:
+			why[0] = 0
+	}
+}
+
+// the player's eye to the point of the door
+stock Float:door_dist(id,const Float:at[3])
+{
+	new Float:eye[3],Float:view[3]
+	pev(id,pev_origin,eye)
+	pev(id,pev_view_ofs,view)
+
+	for(new i;i < 3;i++)
+		eye[i] += view[i]
+
+	return get_distance_f(eye,at)
+}
+
+// a press, a price asked for and a knock forgotten
+stock door_forget(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return
+
+	g_PressDoor[id] = 0
+	g_PressState[id] = 0
+	g_UsedDoor[id] = 0
+	g_PriceDoor[id] = 0
+	g_KnockAt[id] = 0.0
+}
+
+// what one of ARP_PropertyTax's functions answers for a property (and a player): the number it returns, or def when the plugin or the function is not there
+stock door_tax(const func[],id,property,def)
+{
+	if(callfunc_begin(func,"ARP_PropertyTax.amxx") != 1)
+		return def
+
+	if(id)
+		callfunc_push_int(id)
+
+	callfunc_push_int(property)
+
+	return callfunc_end()
+}
+
+// H9Tax_SeizeWhy: 1 when he may take the property back now; 0 with the reason in why (a sentence), "" when the seizure is switched off
+stock door_seize_why(id,property,why[],len)
+{
+	why[0] = 0
+
+	if(callfunc_begin("H9Tax_SeizeWhy","ARP_PropertyTax.amxx") != 1)
+		return 0
+
+	// a pushed string has the room of its own length alone, so it goes as blanks for the answer to be written in
+	new text[128]
+	for(new i;i < 127;i++)
+		text[i] = ' '
+
+	text[127] = 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(property)
+	callfunc_push_str(text,true)
+	callfunc_push_int(127)
+
+	new rc = callfunc_end()
+
+	trim(text)
+	copy(why,len,text)
+
+	return rc
+}
+
+// the first clause of a sentence, for the note of a row: up to its first full stop, colon, comma or bracket, and cut at a word to fit
+stock door_short(const src[],dst[],len)
+{
+	new i
+	for(;src[i] && i < len;i++)
+	{
+		if(src[i] == '.' || src[i] == ':' || src[i] == ',' || src[i] == '(' || src[i] == ';')
+			break
+
+		dst[i] = src[i]
+	}
+
+	dst[i] = 0
+
+	if(src[i] && src[i] != '.' && src[i] != ':' && src[i] != ',' && src[i] != '(' && src[i] != ';')
+	{
+		// cut in the middle of a word: back to the last space
+		new k = i - 1
+		while(k > 0 && dst[k] != ' ')
+			k--
+
+		if(k > 0)
+			dst[k] = 0
+	}
+
+	trim(dst)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the rows
@@ -975,6 +1238,141 @@ stock ctx_page_show(id,target)
 	ctx_add("back","Back","",CTXF_GAP)
 }
 
+// the menu of a property's door: its name, its owner, and the rows of what he can do there. Each rule is the stock command's that the row runs.
+stock door_build(id,door)
+{
+	new property = g_Prop[id]
+	if(!property || door_prop(door) != property)
+		return
+
+	new text[66],why[CTX_NOTE_LEN],note[CTX_NOTE_LEN],money[24]
+	new owner = ARP_PropertyGetOwner(property) == id,key = ARP_H9_PropertyKey(property,id),locked = ARP_PropertyGetLocked(property),price = ARP_PropertyGetPrice(property)
+
+	ARP_PropertyGetExternalName(property,text,65)
+	ctx_clean(text[0] ? text : "Property",g_BTitle,CTX_NAME_LEN)
+
+	new name[33]
+	ARP_PropertyGetOwnerName(property,name,32)
+	if(owner)
+		copy(text,65,"Owner: you")
+	else if(name[0])
+		formatex(text,65,"Owner: %s",name)
+	else
+		copy(text,65,"No owner")
+
+	ctx_clean(text,g_BSub,CTX_NAME_LEN)
+
+	// Knock: anyone, every KNOCK_EVERY seconds
+	ctx_add("knock","Knock",get_gametime() - g_KnockAt[id] < KNOCK_EVERY ? "You have just knocked" : "")
+
+	// Buy (/buy): anyone but the owner. The price is its note; a property that is not for sale says so.
+	if(!owner)
+	{
+		if(price < 1)
+			copy(why,CTX_NOTE_LEN - 1,"Not for sale")
+		else if(ARP_GetUserBank(id) < price)
+			copy(why,CTX_NOTE_LEN - 1,"Your bank has less")
+		else
+			door_reach_why(id,door,RANGE_USE,why,CTX_NOTE_LEN - 1)
+
+		ctx_money(id,price,money,23)
+		formatex(note,CTX_NOTE_LEN - 1,"for sale: %s",money)
+		ctx_add("buy","Buy",why,0,note)
+	}
+
+	// Lock or Unlock (/lock): listed for whoever has a key; with ARP_Commands' arp_h9_key_lock 0 /lock is the owner's alone
+	if(key)
+	{
+		why[0] = 0
+		static pKeyLock
+		if(!pKeyLock)
+			pKeyLock = get_cvar_pointer("arp_h9_key_lock")
+		if(!owner && !(pKeyLock && get_pcvar_num(pKeyLock)))
+			copy(why,CTX_NOTE_LEN - 1,"Only the owner locks it")
+		else
+			door_reach_why(id,door,RANGE_PROPERTY,why,CTX_NOTE_LEN - 1)
+
+		ctx_add(locked ? "unlock" : "lock",locked ? "Unlock" : "Lock",why)
+	}
+
+	// the owner's sale (/sell <price>, /sell 0): a price is asked for in the chat line
+	if(owner)
+	{
+		why[0] = 0
+		door_reach_why(id,door,RANGE_PROPERTY,why,CTX_NOTE_LEN - 1)
+
+		if(price > 0)
+		{
+			ctx_money(id,price,money,23)
+			formatex(note,CTX_NOTE_LEN - 1,"now %s",money)
+			ctx_add("sell","Change the price",why,0,note)
+			ctx_add("unsell","Take off sale",why)
+		}
+		else
+			ctx_add("sell","Put up for sale",why,0,"asks a price")
+	}
+
+	// the tax, when it is paid by hand: the owner pays it (/renew), an officer of the town's holder sees it, nobody else is shown a row
+	new due = door_tax("H9Tax_Due",0,property,-1)
+	if(due >= 0)
+	{
+		if(due > 0)
+		{
+			ctx_money(id,due,money,23)
+			formatex(note,CTX_NOTE_LEN - 1,"%s owed",money)
+		}
+		else
+			copy(note,CTX_NOTE_LEN - 1,"nothing owed")
+
+		if(owner)
+			ctx_add("paytax","Pay tax","",0,note)
+		else
+		{
+			// a property of nobody's owes nothing
+			ARP_PropertyGetOwnerAuth(property,text,65)
+			if(text[0] && door_tax("H9Tax_Officer",id,property,0) == 1)
+				ctx_add("taxview","Tax owed","",0,note)
+		}
+	}
+
+	// the lockpicks he carries (the item's own use): on a rotating door that is locked to him, within the item's reach
+	for(new k;k < 2;k++)
+	{
+		new item = k ? g_ItEPick : g_ItPick
+		if(!item || ARP_GetUserItemNum(id,item) < 1)
+			continue
+
+		new classname[24]
+		pev(door,pev_classname,classname,23)
+
+		why[0] = 0
+		if(!equal(classname,"func_door_rotating"))
+			copy(why,CTX_NOTE_LEN - 1,"Not a door that swings")
+		else if(!locked)
+			copy(why,CTX_NOTE_LEN - 1,"It is not locked")
+		else if(key)
+			copy(why,CTX_NOTE_LEN - 1,"You have a key")
+		else
+			door_reach_why(id,door,RANGE_USE,why,CTX_NOTE_LEN - 1)
+
+		ctx_add(k ? "epick" : "pick",k ? "Electric Lockpick" : "Lockpick",why,0,k ? "opens it at once" : "pick the lock")
+	}
+
+	// Take back (/seize): an officer of the town's holder alone is shown it, greyed when the rest does not allow it now
+	if(door_tax("H9Tax_Officer",id,property,0) == 1)
+	{
+		new long[128],rc = door_seize_why(id,property,long,127)
+		if(rc || long[0])
+		{
+			door_short(long,why,CTX_NOTE_LEN - 1)
+			if(!rc && !why[0])
+				copy(why,CTX_NOTE_LEN - 1,"Not now")
+
+			ctx_add("seize","Seize property",rc ? "" : why,CTXF_RED | CTXF_GAP)
+		}
+	}
+}
+
 // the menu of a player on a target, a page of it, into the g_B arrays
 stock ctx_build(id,target,page)
 {
@@ -985,6 +1383,13 @@ stock ctx_build(id,target,page)
 	g_BSub[0] = 0
 
 	ctx_items()
+
+	if(door_menu(target))
+	{
+		door_build(id,target)
+
+		return
+	}
 
 	switch(page)
 	{
@@ -1138,6 +1543,7 @@ stock ctx_reset(id)
 
 	g_Serial[id] = 0
 	g_Target[id] = 0
+	g_Prop[id] = 0
 	g_Page[id] = 0
 	g_Rows[id] = 0
 	g_Sig[id] = 0
@@ -1192,11 +1598,27 @@ stock ctx_gone(id,target)
 	if(ctx_cuffed(id))
 		return CTXC_DIED
 
-	if(target < 1 || target > MAX_PLAYERS || !is_user_connected(target) || !is_user_alive(target))
-		return CTXC_TARGET
-
 	// arp_h9_ctx_range 0: no limit but each action's own reach
 	new Float:range = get_pcvar_float(p_Range)
+
+	// a door: the switch of the doors, the door still the property's, and his eye near the point of it his aim met
+	if(door_menu(target))
+	{
+		if(!get_pcvar_num(p_Doors))
+			return CTXC_SERVER
+
+		if(!g_Prop[id] || door_prop(target) != g_Prop[id])
+			return CTXC_TARGET
+
+		if(range > 0.0 && door_dist(id,g_DoorAt[id]) > range)
+			return CTXC_FAR
+
+		return -1
+	}
+
+	if(target < 1 || !is_user_connected(target) || !is_user_alive(target))
+		return CTXC_TARGET
+
 	if(range > 0.0 && ctx_dist(id,target) > range)
 		return CTXC_FAR
 
@@ -1228,10 +1650,148 @@ public H9Ctx_Press(id,target)
 
 	g_Serial[id] = ctx_next_serial(id)
 	g_Target[id] = target
+	g_Prop[id] = 0
 	g_Page[id] = CTXP_MAIN
 	ctx_send(id,false)
 
 	return 1
+}
+
+// the menu of a property's door comes up for him, about the point of it at. Returns 1 when it is up.
+stock door_open(id,door,property,const Float:at[3])
+{
+	ctx_sweep_pin()
+
+	if(g_Serial[id] || !get_pcvar_num(p_On) || !get_pcvar_num(p_Doors) || !ctx_wanted(id) || ctx_cuffed(id))
+		return 0
+
+	if(!property || door_prop(door) != property)
+		return 0
+
+	g_Prop[id] = property
+	g_DoorAt[id] = at
+
+	ctx_build(id,door,CTXP_MAIN)
+	if(!g_BN)
+	{
+		g_Prop[id] = 0
+
+		return 0
+	}
+
+	g_Up++
+	g_Serial[id] = ctx_next_serial(id)
+	g_Target[id] = door
+	g_Page[id] = CTXP_MAIN
+	ctx_send(id,false)
+
+	return 1
+}
+
+// ARP_Core let him through a door (the use key on a door that is open to him, or locked and he has a key or the letters): the press opens it, as always
+public EventPropertyUse(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(id >= 1 && id <= MAX_PLAYERS)
+	{
+		g_UsedDoor[id] = Data[1]
+		g_UsedAt[id] = get_gametime()
+	}
+
+	return PLUGIN_CONTINUE
+}
+
+// the use key on a property's door. ARP_Core reads the same press in its own client_PreThink, which may come before or after this one: what it did is read DOOR_DECIDE later.
+// A door it kept shut to him has the menu at once; a door it let him through has it when he stands and holds the key for DOOR_HOLD.
+public client_PreThink(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return
+
+	new buttons = pev(id,pev_button)
+
+	if(g_PressState[id])
+	{
+		door_wait(id,buttons)
+
+		return
+	}
+
+	if(!(buttons & IN_USE) || (pev(id,pev_oldbuttons) & IN_USE))
+		return
+
+	if(g_Serial[id] || !get_pcvar_num(p_Doors) || !get_pcvar_num(p_On) || !ctx_wanted(id) || ctx_cuffed(id))
+		return
+
+	new ent,body
+	get_user_aiming(id,ent,body,RANGE_USE)
+
+	new property = door_prop(ent)
+	if(!property)
+		return
+
+	g_PressDoor[id] = ent
+	g_PressProp[id] = property
+	g_PressAt[id] = get_gametime()
+	g_PressState[id] = 1
+	door_aim_point(id,g_PressHit[id])
+}
+
+// a press that is being read: decided once ARP_Core has acted on it, then the key held or let go
+stock door_wait(id,buttons)
+{
+	new Float:now = get_gametime(),door = g_PressDoor[id]
+
+	if(!is_user_alive(id) || g_Serial[id] || !pev_valid(door) || now < g_PressAt[id])
+	{
+		g_PressState[id] = 0
+
+		return
+	}
+
+	if(g_PressState[id] == 1)
+	{
+		if(now - g_PressAt[id] < DOOR_DECIDE)
+			return
+
+		// he may pass: ARP_Core let him through, or the property is open to him (a later handler of the event may have kept the first one from hearing it)
+		new property = g_PressProp[id]
+		new bool:pass = (g_UsedDoor[id] == door && g_UsedAt[id] >= g_PressAt[id] - 0.05) || !ARP_PropertyGetLocked(property) || ARP_H9_PropertyKey(property,id)
+
+		if(!pass)
+		{
+			g_PressState[id] = 0
+			door_open(id,door,property,g_PressHit[id])
+
+			return
+		}
+
+		g_PressState[id] = 2
+	}
+
+	if(!(buttons & IN_USE))
+	{
+		g_PressState[id] = 0
+
+		return
+	}
+
+	if(now - g_PressAt[id] < DOOR_HOLD)
+		return
+
+	g_PressState[id] = 0
+
+	// he stands at the door: not walking through it, and still within the use key's reach of the point he pressed at
+	new Float:vel[3]
+	pev(id,pev_velocity,vel)
+	vel[2] = 0.0
+
+	if(vector_length(vel) > DOOR_STILL || door_dist(id,g_PressHit[id]) > float(RANGE_USE + 20))
+		return
+
+	door_open(id,door,g_PressProp[id],g_PressHit[id])
 }
 
 // every half second: the menus that cannot go on are closed, and one whose rows changed is sent again
@@ -1302,11 +1862,204 @@ stock ctx_pinned_call(id,target,const plugin[],const func[],const arg[])
 	return 1
 }
 
+// a chat command of another plugin run with his aim on a door (at the point it was met, or its middle) within range, as if he had said it. Returns 1 when it was run.
+stock door_say(id,door,const Float:at[3],range,const plugin[],const func[],const arg[])
+{
+	new text[100]
+	copy(text,99,arg)
+
+	for(new i = strlen(text);i < 99;i++)
+		text[i] = ' '
+
+	text[99] = 0
+
+	if(door_reach(id,door,at,range,true) != 0)
+	{
+		client_print(id,print_chat,"[ARP] You are too far from the door.")
+
+		return 0
+	}
+
+	if(callfunc_begin(func,plugin) != 1)
+	{
+		ctx_unpin(id)
+		client_print(id,print_chat,"[ARP] That is not available now.")
+
+		return 0
+	}
+
+	callfunc_push_int(id)
+	callfunc_push_int(0)
+	callfunc_push_str(text,false)
+	callfunc_end()
+
+	ctx_unpin(id)
+
+	return 1
+}
+
+// the page built again and sent, after a choice that leaves the menu up and changes it
+stock door_refresh(id)
+{
+	if(!g_Serial[id])
+		return
+
+	ctx_build(id,g_Target[id],g_Page[id])
+	if(g_BN && ctx_sig() != g_Sig[id])
+		ctx_send(id,true)
+}
+
+// the choice of a row of a door's menu (door_build has just found it enabled). Returns 1 when the menu is to close.
+stock door_run(id,door,const key[])
+{
+	new property = g_Prop[id]
+
+	// a knock, heard from the door on both sides of it; the menu stays up for another
+	if(equal(key,"knock"))
+	{
+		g_KnockAt[id] = get_gametime()
+		emit_sound(door,CHAN_AUTO,g_KnockSound,VOL_NORM,ATTN_NORM,0,PITCH_NORM + random_num(-4,4))
+		door_refresh(id)
+
+		return 0
+	}
+
+	// /buy: ARP_Core's CmdBuy, which reads the door looked at
+	if(equal(key,"buy"))
+	{
+		if(door_reach(id,door,g_DoorAt[id],RANGE_USE,true) != 0)
+		{
+			ctx_note(id,1,"You are too far from the door.")
+
+			return 0
+		}
+
+		if(callfunc_begin("CmdBuy","ARP_Core.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			callfunc_end()
+		}
+
+		ctx_unpin(id)
+
+		return 1
+	}
+
+	// /lock, which locks the property or unlocks it; the menu stays up and says the other
+	if(equal(key,"lock") || equal(key,"unlock"))
+	{
+		door_say(id,door,g_DoorAt[id],RANGE_PROPERTY,"ARP_Commands.amxx","CmdSay","/lock")
+		door_refresh(id)
+
+		return 0
+	}
+
+	// /sell 0
+	if(equal(key,"unsell"))
+	{
+		door_say(id,door,g_DoorAt[id],RANGE_PROPERTY,"ARP_Commands.amxx","CmdSay","/sell 0")
+		door_refresh(id)
+
+		return 0
+	}
+
+	// /sell <price>: the price is asked for in the chat line, and arp_h9_sale_price brings it back
+	if(equal(key,"sell"))
+	{
+		new name[66]
+		ARP_PropertyGetExternalName(property,name,65)
+
+		g_PriceDoor[id] = door
+		g_PriceProp[id] = property
+		g_PriceHit[id] = g_DoorAt[id]
+		g_PriceTill[id] = get_gametime() + PRICE_ASK
+
+		client_print(id,print_chat,"[ARP] Type the price of %s and press Enter (0 takes it off sale).",name[0] ? name : "the property")
+		client_cmd(id,"messagemode arp_h9_sale_price")
+
+		return 1
+	}
+
+	// the tax: the owner's /renew menu, or what it owes, for an officer of the town's holder
+	if(equal(key,"paytax"))
+	{
+		door_tax("H9Tax_Renew",id,property,0)
+
+		return 1
+	}
+
+	if(equal(key,"taxview"))
+	{
+		new due = door_tax("H9Tax_Due",0,property,-1),name[66],owner[33],money[24],text[CTX_NOTE_LEN + 40]
+		ARP_PropertyGetExternalName(property,name,65)
+		ARP_PropertyGetOwnerName(property,owner,32)
+
+		if(due > 0)
+		{
+			ctx_money(id,due,money,23)
+			formatex(text,sizeof text - 1,"%s owes %s in tax.",owner[0] ? owner : "Its owner",money)
+		}
+		else if(due == 0)
+			formatex(text,sizeof text - 1,"%s owes no tax now.",owner[0] ? owner : "Its owner")
+		else
+			copy(text,sizeof text - 1,"The tax is not known now.")
+
+		ctx_note(id,0,text)
+
+		return 0
+	}
+
+	// a lockpick: the item's own use, which reads the door looked at (its picking menu, or the electric one's door forced and the crime it is)
+	if(equal(key,"pick") || equal(key,"epick"))
+	{
+		new item = equal(key,"epick") ? g_ItEPick : g_ItPick
+
+		if(door_reach(id,door,g_DoorAt[id],RANGE_USE,true) != 0)
+		{
+			ctx_note(id,1,"You are too far from the door.")
+
+			return 0
+		}
+
+		new rc = ARP_UserUseItem(id,item)
+		ctx_unpin(id)
+
+		if(rc == ARP_ITEM_BUSY)
+		{
+			ctx_note(id,1,"You are using another item.")
+
+			return 0
+		}
+
+		if(rc != ARP_ITEM_OK)
+		{
+			ctx_note(id,1,"You cannot do that now.")
+
+			return 0
+		}
+
+		return 1
+	}
+
+	// the town takes it back: ARP_PropertyTax asks him to confirm, as /seize does
+	if(equal(key,"seize"))
+	{
+		door_tax("H9Tax_SeizeAsk",id,property,0)
+
+		return 1
+	}
+
+	return 0
+}
+
 // the choice of a row of the page the player has, checked again: carried out, or refused with a note. Returns 1 when the menu is to close.
 stock ctx_run(id,target,r)
 {
 	new key[CTX_KEY_LEN],cmd[40]
 	copy(key,CTX_KEY_LEN - 1,g_BKey[r])
+
+	if(door_menu(target))
+		return door_run(id,target,key)
 
 	// the pages of choices open on the same player
 	if(equal(key,"back"))
@@ -1470,7 +2223,13 @@ stock ctx_pick(id,serial,index)
 
 	if(!(g_BFlags[r] & CTXF_ON))
 	{
-		ctx_note(id,1,g_BNote[r])
+		// the seizure's reason is a sentence that the row shows the start of: the click has all of it
+		new long[128]
+		if(door_menu(target) && equal(key,"seize") && !door_seize_why(id,g_Prop[id],long,127) && long[0])
+			ctx_note(id,1,long)
+		else
+			ctx_note(id,1,g_BNote[r])
+
 		if(ctx_sig() != g_Sig[id])
 			ctx_send(id,true)
 
@@ -1482,6 +2241,53 @@ stock ctx_pick(id,serial,index)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the client command
+
+// arp_h9_sale_price <price>: the price typed after "Put up for sale" (messagemode). It is /sell <price> at the same door, with every rule of /sell; 0 takes it off sale.
+public CmdSalePrice(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return PLUGIN_HANDLED
+
+	new door = g_PriceDoor[id],property = g_PriceProp[id]
+	g_PriceDoor[id] = 0
+
+	if(!door || get_gametime() > g_PriceTill[id])
+		return PLUGIN_HANDLED
+
+	ctx_sweep_pin()
+
+	new text[24],cmd[24]
+	read_args(text,23)
+	remove_quotes(text)
+	trim(text)
+
+	if(!text[0])
+	{
+		client_print(id,print_chat,"[ARP] No price was given: the property is as it was.")
+
+		return PLUGIN_HANDLED
+	}
+
+	new price = ctx_num(text)
+	if(price < 0)
+	{
+		client_print(id,print_chat,"[ARP] A price is a whole number, 0 or more, without signs or spaces.")
+
+		return PLUGIN_HANDLED
+	}
+
+	if(!is_user_alive(id) || door_prop(door) != property)
+	{
+		client_print(id,print_chat,"[ARP] You are not at that door any more.")
+
+		return PLUGIN_HANDLED
+	}
+
+	formatex(cmd,23,"/sell %d",price)
+	door_say(id,door,g_PriceHit[id],RANGE_PROPERTY,"ARP_Commands.amxx","CmdSay",cmd)
+
+	return PLUGIN_HANDLED
+}
 
 public CmdH9Ctx(id)
 {
@@ -1596,6 +2402,36 @@ public CmdDump(id,level,cid)
 	}
 
 	read_argv(2,arg,32)
+
+	// "door": the menu of the property's door he looks at (within the use key's reach), as it would come up; not while he has a menu up
+	if(equali(arg,"door"))
+	{
+		new body,property
+		get_user_aiming(user,target,body,RANGE_USE)
+		property = door_prop(target)
+
+		if(!property || g_Serial[user])
+		{
+			console_print(id,"[ARP] %s.",g_Serial[user] ? "He has a menu up: leave out the second argument" : "He is not looking at a property's door")
+
+			return PLUGIN_HANDLED
+		}
+
+		g_Prop[user] = property
+		door_aim_point(user,g_DoorAt[user])
+		ctx_build(user,target,CTXP_MAIN)
+		g_Prop[user] = 0
+
+		console_print(id,"CTX user=%d on=%d doors=%d level=%d wanted=%d door=%d property=%d locked=%d price=%d",user,get_pcvar_num(p_On),get_pcvar_num(p_Doors),h9vgui_protocol(user),ctx_wanted(user) ? 1 : 0,target,property,ARP_PropertyGetLocked(property),ARP_PropertyGetPrice(property))
+
+		for(new r;r < g_BN;r++)
+			console_print(id,"ROW %d key=%s flags=%d keyno=%d label=^"%s^" note=^"%s^"",r,g_BKey[r],g_BFlags[r],ctx_keyno(r),g_BLabel[r],g_BNote[r])
+
+		console_print(id,"ROWS n=%d sig=%d title=^"%s^" sub=^"%s^"",g_BN,ctx_sig(),g_BTitle,g_BSub)
+
+		return PLUGIN_HANDLED
+	}
+
 	if(arg[0])
 	{
 		target = ctx_target(arg)
@@ -1612,7 +2448,7 @@ public CmdDump(id,level,cid)
 		page = g_Page[user]
 	}
 
-	console_print(id,"CTX user=%d on=%d level=%d wanted=%d up=%d serial=%d target=%d page=%d range=%d",user,get_pcvar_num(p_On),h9vgui_protocol(user),ctx_wanted(user) ? 1 : 0,g_Serial[user] ? 1 : 0,g_Serial[user],g_Serial[user] ? g_Target[user] : 0,g_Page[user],get_pcvar_num(p_Range))
+	console_print(id,"CTX user=%d on=%d level=%d wanted=%d up=%d serial=%d target=%d page=%d range=%d doors=%d property=%d",user,get_pcvar_num(p_On),h9vgui_protocol(user),ctx_wanted(user) ? 1 : 0,g_Serial[user] ? 1 : 0,g_Serial[user],g_Serial[user] ? g_Target[user] : 0,g_Page[user],get_pcvar_num(p_Range),get_pcvar_num(p_Doors),g_Prop[user])
 
 	if(!target)
 		return PLUGIN_HANDLED

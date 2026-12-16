@@ -115,6 +115,30 @@ written is told "<name> has taken it.". A bot cannot claim or defend a console: 
 An admin can also hand a town to a side without a siege: arp_h9_siege_hand <town> <msr|ins|pro|f<number>> [player], when
 arp_h9_town_hand is 1. Handing a town back to msr puts back the Ministry's words, the clerks' own names and the stock doors.
  * The bots of the faction that took the town patrol it from then on, and the old holder's leave it (section 14).
+TAKING BACK A PROPERTY (arp_h9_town_seize; shipped 1, the plugin's own default 0). The officers of whoever holds a town take back the
+properties of that town from their owners: the officer looks at a door of the property and says /seize (or picks "Take back this property"
+in /menu), and a menu names the property, its owner, the town, its holder, the price it is for sale at again and any refund: 1 takes it back.
+ * Who is an officer, by who holds the town at that moment:
+     Republic, Insurrection   a job that is one of the side's "officer" lines of configs\arp\ranks.ini (or the map's own ranks.ini), and the
+                              job's letters are that side's (as shipped: the Captain, Major, Guardian, Legate, Lord Minister and Lord
+                              Commander; the Raid Captain, Insurgent Captain, Warlord, Free Marshal, Rebel General and Liberator). Those
+                              ranks come only from superiors and admins. A rank that a
+                              recruiter gives for reputation never can, the leader letters' Sergeant I and Squad Leader and up included.
+     Proletarians             the town's claimant, while he is on the Proletarians' side.
+     a player-made faction    its leader, and the ranks with the right "Leader's rooms in our towns" (docs\ARP_FACTIONS.txt, section 3).
+ * It is refused: while the town is in siege; for a property in no town of siege.ini; one with no owner; the officer's own; state property
+   (one that carries job letters, as the cop doors do); one whose price is not known (nobody could buy it again); one whose automatic tax
+   payment is on its way; while the property tax is not loaded or the database cannot be used. The menu checks it all again on 1.
+ * What it does: the property is for sale again exactly as after a tax eviction (docs\APOLLO_RP.txt, section 11): no owner, no key, no
+   keyholders, the price its owner paid, the lock it had before it was first bought, and what it owed in tax forgotten. Its profit goes to the
+   town's treasury (arp_h9_tax_treasury). arp_h9_town_seize_refund per cent of its price goes to the ex-owner's bank (shipped 0: nothing;
+   it is new money, not the treasury's). The ex-owner is told at once, or at his next login when he is away ("While you were away, <officer>
+   took back <property> for <holder>."), and the server's log (log_amx and ARP's own log) names the officer, the property, the owner and the
+   town. The holders' log arp_h9_holderlog is not written: it is the log of who holds a town.
+ * A home's storage container (ARP_H9Homes) keeps what is in it, and stays open to anyone while something is in it, as for any property
+   that has no owner.
+ * It needs arp_h9_tax 1 (ARP_PropertyTax does it) and ARP_Siege; the Republic's and the Insurrection's officers need ARP_H9Ranks in
+   plugins.ini (no switch of it). Without team play ARP_Siege idles and every town counts as the Ministry's.
 
 7. THE PROLETARIAN COP JOBS
 ---------------------------
@@ -212,6 +236,8 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_team_inplay              0 / 1       a living player moved to another team by his job stays in play
   arp_h9_claimant_job             "" / "Chief of Protection"   the job the claimant of a Proletarian town holds (section 7)
   arp_h9_claimant_right           "" / "pqr"  the hiring letters he holds with it
+  arp_h9_town_seize               0 / 1       the officers of a town's holder take back its properties with /seize (section 6)
+  arp_h9_town_seize_refund        0 / 0       the per cent of its price that the ex-owner gets back
 Off is clean for each: nothing half-running, and what a feature saved (the holders, the log) is kept, so switching it on again
 loses nothing. With ARP_Siege out of plugins.ini there are no sieges and the other three siege plugins idle; with one of the
 others out the rest still runs, and without ARP_SiegeClaim a town changes hands by arp_h9_siege_hand only.
@@ -237,7 +263,7 @@ docs\ARP_SIEGE_CHECKS.txt lists what to look at, in the order a tester meets it.
 ARP_Siege.sma (the towns, the switch, the holders and their log, the claim, the end, the commands), ARP_SiegeClaim.sma (the
 consoles, the hold and the bar), ARP_SiegeDoors.sma (the doors rule, the plaque words, the clerks' names, the "Held by:" line, the
 close-up of the doors and the hiring right), ARP_SiegeAlarm.sma (the siren, the banner and the citizens), ARP_FactionMarks.sma (the marks over
-hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sma (the Proletarian claimant's rank), include\ApolloRP_H9Siege.inc
+hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sma (the Proletarian claimant's rank), ARP_PropertyTax.sma (a town takes a property back, section 6), include\ApolloRP_H9Siege.inc
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots

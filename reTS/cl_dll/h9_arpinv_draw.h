@@ -148,7 +148,7 @@ struct InvPainter
 	InvLayout L;
 	float now;
 
-	InvPainter(InvCanvas& c, const Model& m, const Ui& u, float t) : cv(c), md(m), ui(u), L(BuildLayout(m, c.Width(), c.Height(), c.CharH(), u.scroll, u.sScroll, &u.win)), now(t) {}
+	InvPainter(InvCanvas& c, const Model& m, const Ui& u, float t) : cv(c), md(m), ui(u), L(BuildLayout(m, c.Width(), c.Height(), c.CharH(), u.scroll, u.sScroll, &u.win, u.cScroll)), now(t) {}
 
 	// ---- text
 	void Txt(int x, int y, const char* s, const Col& c, int maxX = 0) { cv.Text(x, y, maxX > 0 ? maxX : cv.Width(), s, c.r, c.g, c.b); }
@@ -540,7 +540,7 @@ struct InvPainter
 		if (reserved > 0)
 		{
 			FillBox(r, DARK, 140);
-			Txt(r.x + 4, r.y + 4, "HELD", WARN, r.R() - 2);
+			Txt(r.x + 4, r.y + 4, md.craft.open && cv.TextW("BENCH") < r.w - 34 ? "BENCH" : "HELD", WARN, r.R() - 2);
 		}
 		else
 		{
@@ -565,7 +565,7 @@ struct InvPainter
 	}
 
 	// ---- the windows
-	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: 0 the inventory, 1 the exchange, 2 the search
+	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: WINS
 	int ChromeX(int which, const IRect& xBtn) const { return L.roll[which].w > 0 ? L.roll[which].x : xBtn.x; }
 
 	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right, int which)
@@ -691,6 +691,86 @@ struct InvPainter
 			Txt(ix, y, lines[i], TXT, L.info.R() - 6);
 	}
 
+	// The load in the inventory's title (H9Inv CARRY): which words, whether the bar comes after them, and how wide it all is (0: nothing)
+	struct CarryFit
+	{
+		char text[48];
+		int split;   // the characters of text drawn in DET ("Carry "), the rest in the load's colour
+		bool bar;
+		int w;
+	};
+	int CarryBarW() const { return L.m.ch * 2 > 24 ? L.m.ch * 2 : 24; }
+	// room: the pixels after the count; tellW: the shortest words of the money ("CREDITS c 1,250"), walW: the sum alone. The longest of the forms that leaves the
+	// money's words their room, else the sum's, else the longest that fits at all.
+	CarryFit FitCarry(int room, int tellW, int walW)
+	{
+		CarryFit f;
+		memset(&f, 0, sizeof(f));
+		if (!md.carry.shown)
+			return f;
+		char have[16], can[16];
+		CarryKg(have, sizeof(have), md.carry.load);
+		CarryKg(can, sizeof(can), md.carry.cap);
+		char longT[48], shortT[48];
+		snprintf(longT, sizeof(longT), "Carry %s / %s kg", have, can);
+		snprintf(shortT, sizeof(shortT), "%s/%s kg", have, can);
+		const int barW = CarryBarW() + 6;
+		struct Form
+		{
+			const char* t;
+			int split;
+			bool bar;
+		};
+		const Form forms[4] = {{longT, 6, true}, {shortT, 0, true}, {longT, 6, false}, {shortT, 0, false}};
+		const int leave[3] = {tellW + 16, walW + 16, 0};
+		for (int l = 0; l < 3; l++)
+			for (int i = 0; i < 4; i++)
+			{
+				if (i == 2)
+					continue; // the long words without the bar: the short ones with it say as much
+				const int w = cv.TextW(forms[i].t) + (forms[i].bar ? barW : 0);
+				if (w + leave[l] <= room)
+				{
+					strncpy(f.text, forms[i].t, sizeof(f.text) - 1);
+					f.split = forms[i].split;
+					f.bar = forms[i].bar;
+					f.w = w;
+					return f;
+				}
+			}
+		return f;
+	}
+	void DrawCarry(const CarryFit& f, int x, int y)
+	{
+		if (f.w <= 0)
+			return;
+		const int level = CarryLevel(md.carry);
+		const Col& c = level == 2 ? BAD : (level ? WARN : OKC);
+		char head[16];
+		const int split = f.split < (int)sizeof(head) ? f.split : (int)sizeof(head) - 1;
+		memcpy(head, f.text, split);
+		head[split] = 0;
+		if (split)
+			Txt(x, y, head, DET);
+		const int nx = x + (split ? cv.TextW(head) : 0);
+		Txt(nx, y, f.text + split, c);
+		if (!f.bar)
+			return;
+		const InvMetrics& m = L.m;
+		const int bw = CarryBarW();
+		const int bh = m.ch / 3 > 4 ? m.ch / 3 : 4;
+		IRect bar = {nx + cv.TextW(f.text + split) + 6, y + (m.ch - bh) / 2, bw, bh};
+		FillBox(bar, DARK, 200);
+		const int cap = md.carry.cap > 0 ? md.carry.cap : 1;
+		const int fill = md.carry.load >= cap ? bw : (int)((long long)bw * md.carry.load / cap);
+		IRect done = {bar.x, bar.y, fill, bh};
+		FillBox(done, c, 230);
+		// the slow point, a notch on the bar
+		if (md.carry.slow > 0 && md.carry.slow < 100)
+			cv.Fill(bar.x + bw * md.carry.slow / 100, bar.y - 1, 1, bh + 2, TXT.r, TXT.g, TXT.b, 160);
+		FrameBox(bar, RAIL, 220);
+	}
+
 	void DrawInventory()
 	{
 		const InvMetrics& m = L.m;
@@ -744,7 +824,16 @@ struct InvPainter
 		const char* title = bags ? "" : "INVENTORY";
 		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
 		const int titleEnd = countX + cv.TextW(count) + 16;
-		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, ChromeX(0, L.xBtn) - 12 - titleEnd), 0);
+		// the load (H9Inv CARRY) after the count: "Carry 20.5 / 55 kg" and its bar, "20.5/55 kg" and the bar where that is too long, the words alone, or nothing;
+		// it goes before the name and the job, and leaves the wallet its room where it can
+		const int room = ChromeX(0, L.xBtn) - 12 - titleEnd;
+		CarryFit cf = FitCarry(room, cv.TextW(ropts[3]), cv.TextW(wal));
+		// a window narrow beside a bench on a small screen: the sum alone, or nothing, rather than words over the title
+		const int roomR = room - (cf.w > 0 ? cf.w + 16 : 0);
+		const char* tell = FitText(ropts, 4, roomR);
+		if (cv.TextW(tell) > roomR)
+			tell = cv.TextW(wal) <= roomR ? wal : "";
+		DrawTitle(L.win, L.xBtn, title, tell, 0);
 		for (int b = 0; bags && b < 2; b++)
 		{
 			const bool on = b == md.ms.bag;
@@ -753,6 +842,7 @@ struct InvPainter
 			TxtCentre(L.bag[b], md.ms.bagName[b], on ? LIT : DET);
 		}
 		Txt(countX, L.win.y + 11, count, full ? WARN : DET);
+		DrawCarry(cf, titleEnd, L.win.y + 11);
 		if (ui.win.rolled[0])
 			return; // rolled up: the title bar alone
 
@@ -854,7 +944,8 @@ struct InvPainter
 		const char* shints[3] = {md.search.body ? "DRAG THE BODY'S TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH",
 			md.search.body ? "DRAG TILES HERE   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE   ESC ENDS THE SEARCH", "ESC ENDS THE SEARCH"};
 		const char* sthints[3] = {"DRAG TILES ACROSS TO PUT THEM IN   SHIFT-DRAG PUTS ONE   ESC CLOSES", "DRAG TILES ACROSS TO PUT THEM IN   ESC CLOSES", "ESC CLOSES"};
-		const char* hint = L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
+		const char* chints[3] = {"DRAG TILES ONTO THE BENCH   SHIFT-DRAG PUTS ONE   DOUBLE-CLICK PUTS THE STACK   ESC CLOSES", "DRAG TILES ONTO THE BENCH   ESC CLOSES", "ESC CLOSES"};
+		const char* hint = L.craft ? FitText(chints, 3, L.win.w - 2 * m.pad) : L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
 		Txt(L.hint.x, L.hint.y + 1, hint, DET, L.win.R() - m.pad);
 	}
 
@@ -1116,6 +1207,235 @@ struct InvPainter
 		Txt(L.shint.x, L.shint.y + 1, FitText(s.store ? sthints : hints, 3, L.swin.w - 2 * m.pad), DET, L.swin.R() - m.pad);
 	}
 
+	// The crafting bench: its nine tiles, the arrow to what they make, what there is to say of it, the bar of the work, the buttons, and the recipes
+	// with what is missing for each. A click on a recipe has the server lay its things on the tiles.
+	void DrawCraft()
+	{
+		const InvMetrics& m = L.m;
+		const Craft& c = md.craft;
+		PanelBox(L.cwin);
+		char lvl[48], lvlShort[16], title[NAME_LEN];
+		snprintf(lvl, sizeof(lvl), "CRAFTING %d  (%d%%)", c.level, c.levelPct);
+		snprintf(lvlShort, sizeof(lvlShort), "LEVEL %d", c.level);
+		const char* ropts[3] = {lvl, lvlShort, ""};
+		int k = 0;
+		for (; c.name[k] && k < NAME_LEN - 1; k++)
+			title[k] = (char)toupper((unsigned char)c.name[k]);
+		title[k] = 0;
+		DrawTitle(L.cwin, L.cx, title, c.level < 0 ? "" : FitText(ropts, 3, ChromeX(3, L.cx) - 12 - (L.cwin.x + m.pad + cv.TextW(title) + 16)), 3);
+		if (ui.win.rolled[3])
+			return; // rolled up: the title bar alone
+		const bool free = ui.popup == POP_NONE;
+		const bool working = c.workTo > c.workFrom && now < c.workTo;
+
+		// the tiles
+		const int over = L.CraftAt(ui.mx, ui.my);
+		for (int i = 0; i < CRAFT_CELLS; i++)
+			DrawTile(L.CraftRect(i), c.grid[i].kind, c.grid[i].n, 0, false, i == over && free && !working, true);
+		if (md.CraftUsed() == 0)
+		{
+			const char* none[2] = {"PUT THINGS HERE", "EMPTY"};
+			const char* word = FitText(none, 2, L.cgrid.w - 30);
+			const int w = cv.TextW(word) + 24, h = m.ch + 12;
+			const IRect cap(L.cgrid.x + (L.cgrid.w - w) / 2, L.cgrid.y + (L.cgrid.h - h) / 2, w, h);
+			FillBox(cap, DARK, 235);
+			FrameBox(cap, RAIL, 200);
+			TxtCentre(cap, word, DET);
+		}
+
+		// the arrow: lit while the tiles make something
+		{
+			const Col& ac = c.match ? (c.why[0] ? WARN : OKC) : RAIL;
+			const int cy = L.carrow.y + L.carrow.h / 2, x0 = L.carrow.x + 6, x1 = L.carrow.R() - 8, half = L.carrow.w / 5 + 2;
+			cv.Fill(x0, cy - 2, x1 - half - x0, 4, ac.r, ac.g, ac.b, c.match ? 255 : 120);
+			for (int i = 0; i < half; i++)
+				cv.Fill(x1 - half + i, cy - (half - i), 1, 2 * (half - i), ac.r, ac.g, ac.b, c.match ? 255 : 120);
+		}
+
+		// what they make
+		DrawTile(L.cout, c.match ? c.outKind : 0, c.outN, 0, false, false, true);
+		if (c.match && !c.outKind)
+			TxtCentre(L.cout, "EFFECT", TXT);
+		FrameBox(L.cout, c.match ? (c.why[0] ? WARN : OKC) : RAIL, c.match ? 255 : 120, 2);
+		const int bx = L.cout.R() + 10, right = L.cwin.R() - m.pad;
+		if (c.match)
+		{
+			char lines[3][100];
+			const int nl = WrapName(c.what, right - bx, 2, lines);
+			int y = L.cout.y + 2;
+			for (int i = 0; i < nl; i++, y += m.ch)
+				TxtBold(bx, y, lines[i], TXT, right);
+			char line[64];
+			snprintf(line, sizeof(line), c.times == 1 ? "ENOUGH FOR 1" : "ENOUGH FOR %d", c.times);
+			if (y + m.ch <= L.cout.B())
+				Txt(bx, y + 2, line, c.times > 0 ? DET : WARN, right);
+		}
+		int y = L.cinfo.y;
+		// what is said of it, gathered first: how much stands on a line depends on how many lines there are
+		struct Said
+		{
+			const char* label;
+			char value[48];
+			Col c;
+		} said[10];
+		int nsaid = 0;
+		auto row = [&](const char* label, const char* value, const Col& vc) {
+			if (nsaid >= 10)
+				return;
+			said[nsaid].label = label;
+			snprintf(said[nsaid].value, sizeof(said[nsaid].value), "%s", value);
+			said[nsaid++].c = vc;
+		};
+		if (c.match)
+		{
+			char v[48];
+			// "SOUND 40% / FINE 60%, CONDITION 85%, HEALTH +20": a row for each part, the grade and the condition of crafted gear by their names
+			for (const char* p = c.effect; *p;)
+			{
+				const char* end = strstr(p, ", ");
+				const int len = end ? (int)(end - p) : (int)strlen(p);
+				snprintf(v, sizeof(v), "%.*s", len, p);
+				if (!strncmp(v, "CONDITION ", 10))
+					row("CONDITION", v + 10, OKC);
+				else
+					row(p == c.effect && !strpbrk(v, "+-") ? "GRADE" : "EFFECT", v, OKC);
+				p = end ? end + 2 : p + len;
+			}
+			snprintf(v, sizeof(v), "%d S", c.secs);
+			row("TIME", v, TXT);
+			snprintf(v, sizeof(v), "%d%%", c.chance);
+			row("SUCCEEDS", v, c.chance >= 100 ? OKC : (c.chance < 50 ? BAD : TXT));
+			if (c.needLevel > 0)
+			{
+				snprintf(v, sizeof(v), "LEVEL %d", c.needLevel);
+				row("NEEDS", v, c.level >= c.needLevel ? TXT : BAD);
+			}
+			if (c.price > 0)
+			{
+				FormatMoney(v, sizeof(v), c.price, md.credits);
+				row("COSTS", v, md.wallet >= c.price ? TXT : BAD);
+			}
+			// a label and its value never meet: a value too long to stand beside its label stands alone, and one too long for the line goes on in the next
+			const int wide = right - L.cinfo.x, step = m.ch + 2, room = (L.cinfo.h + 2) / step;
+			auto beside = [&](const Said& s) { return cv.TextW(s.label) + 12 + cv.TextW(s.value) <= wide; };
+			int lines = 0;
+			for (int i = 0; i < nsaid; i++)
+				lines += !beside(said[i]) && cv.TextW(said[i].value) > wide ? 2 : 1;
+			for (int i = 0; i < nsaid && y + m.ch <= L.cinfo.B(); i++, y += step)
+			{
+				const Said& s = said[i];
+				// too many lines: two of them on one, as "TIME 25 S      SUCCEEDS 90%"
+				if (lines > room && i + 1 < nsaid && beside(s) && beside(said[i + 1]))
+				{
+					const Said& t = said[i + 1];
+					const int a = cv.TextW(s.label) + 6, b = cv.TextW(t.value), tl = cv.TextW(t.label);
+					if (a + cv.TextW(s.value) + 12 + b <= wide)
+					{
+						Txt(L.cinfo.x, y, s.label, DET, right);
+						Txt(L.cinfo.x + a, y, s.value, s.c, right);
+						if (a + cv.TextW(s.value) + 12 + tl + 6 + b <= wide)
+							Txt(right - b - 6 - tl, y, t.label, DET, right);
+						TxtRight(right, y, t.value, t.c);
+						lines--;
+						i++;
+						continue;
+					}
+				}
+				if (beside(s))
+				{
+					Txt(L.cinfo.x, y, s.label, DET, right);
+					TxtRight(right, y, s.value, s.c);
+					continue;
+				}
+				char parts[2][100];
+				const int n = Wrap(s.value, wide, parts, 2);
+				for (int k = 0; k < n && y + m.ch <= L.cinfo.B(); k++)
+				{
+					if (k)
+						y += step;
+					Txt(L.cinfo.x, y, parts[k], s.c, right);
+				}
+			}
+		}
+		else
+		{
+			char lines[4][100];
+			const int nl = Wrap(md.CraftUsed() ? "THESE THINGS MAKE NOTHING TOGETHER." : "PICK A RECIPE BELOW, OR TRY THINGS OUT ON THE TILES.", right - L.cinfo.x, lines, 4);
+			for (int i = 0; i < nl && y + m.ch <= L.cinfo.B(); i++, y += m.ch)
+				Txt(L.cinfo.x, y, lines[i], DET, right);
+		}
+
+		// the bar of the work
+		const Col dark = {10, 8, 18};
+		FillBox(L.cbar, dark, 210);
+		if (working)
+		{
+			float part = (now - c.workFrom) / (c.workTo - c.workFrom);
+			part = part < 0.0f ? 0.0f : part > 1.0f ? 1.0f : part;
+			FillBox(IRect(L.cbar.x, L.cbar.y, (int)(L.cbar.w * part), L.cbar.h), OKC, 110);
+			char line[96];
+			if (c.workLeft > 1)
+				snprintf(line, sizeof(line), "MAKING %s   %d LEFT   %d S", c.what, c.workLeft, (int)(c.workTo - now) + 1);
+			else
+				snprintf(line, sizeof(line), "MAKING %s   %d S", c.what, (int)(c.workTo - now) + 1);
+			TxtCentre(L.cbar, line, TXT);
+		}
+		else if (c.match && c.why[0])
+			TxtCentre(L.cbar, c.why, WARN);
+		FrameBox(L.cbar, RAIL, 160);
+
+		// the buttons; while the work goes on the first one stops it
+		const bool can = c.match && !c.why[0] && c.times > 0 && !working;
+		auto button = [&](const IRect& r, const char* const* words, int n, bool on) { PushButton(r, FitText(words, n, r.w - 8), on, on && free && r.Has(ui.mx, ui.my)); };
+		const char* one[2] = {"CRAFT ONE", "CRAFT 1"};
+		const char* stop[1] = {"STOP"};
+		char allw[24];
+		snprintf(allw, sizeof(allw), "CRAFT ALL (%d)", c.times);
+		const char* all[2] = {c.times > 1 ? allw : "CRAFT ALL", "ALL"};
+		const char* clear[1] = {"CLEAR"};
+		button(L.cone, working ? stop : one, working ? 1 : 2, can || working);
+		button(L.call, all, 2, can && c.times > 1);
+		button(L.cclear, clear, 1, md.CraftUsed() > 0 && !working);
+
+		// the recipes: what can be made now first, as the server sorts them
+		cv.Fill(L.chead.x, L.chead.y, L.cwin.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 160);
+		char head[48];
+		int ready = 0;
+		for (int i = 0; i < c.nrecipes; i++)
+			ready += c.recipes[i].state == CR_READY;
+		TxtBold(L.chead.x, L.chead.y + 6, "RECIPES", LIT);
+		snprintf(head, sizeof(head), "%d OF %d READY", ready, c.nrecipes);
+		TxtRight(right, L.chead.y + 6, head, DET);
+		const int on = L.RecipeAt(ui.mx, ui.my, c.nrecipes);
+		for (int i = L.cfirstRow; i < c.nrecipes && i < L.cfirstRow + L.cvisRows; i++)
+		{
+			const CraftRecipe& e = c.recipes[i];
+			const IRect r = L.RecipeRect(i);
+			if (i == ui.cSelected)
+				FillBox(r, LIT, 60);
+			else if (i == on && free)
+				FillBox(r, LIT, 30);
+			const Col& dot = e.state == CR_READY ? OKC : e.state == CR_LEVEL ? BAD : RAIL;
+			const int side = m.ch / 2, ry = r.y + (r.h - m.ch) / 2;
+			FillBox(IRect(r.x + 4, r.y + (r.h - side) / 2, side, side), dot, 255);
+			const int nx = r.x + side + 12;
+			const char* words[2] = {e.state == CR_READY ? "READY" : e.need, e.state == CR_LEVEL ? "LEVEL TOO LOW" : "MISSING"};
+			const char* need = FitText(words, e.state == CR_READY ? 1 : 2, r.w * 58 / 100);
+			Txt(nx, ry, e.name, e.state == CR_READY ? TXT : DET, r.R() - cv.TextW(need) - 14);
+			TxtRight(r.R() - 6, ry, need, e.state == CR_READY ? OKC : e.state == CR_LEVEL ? BAD : DET);
+		}
+		if (c.nrecipes > L.cvisRows)
+		{
+			PushButton(L.cscrollUp, "^", L.cfirstRow > 0, false);
+			PushButton(L.cscrollDn, "v", L.cfirstRow + L.cvisRows < c.nrecipes, false);
+		}
+
+		if (now < md.noteUntil && md.note[0])
+			Txt(L.cstatus.x, L.cstatus.y + 2, md.note, md.noteLevel ? WARN : TXT, L.cstatus.R());
+		const char* hints[3] = {"CLICK A RECIPE TO LAY IT OUT   CLICK A TILE TO TAKE IT BACK", "CLICK A RECIPE TO LAY IT OUT", "CLICK A RECIPE"};
+		Txt(L.chint.x, L.chint.y + 1, FitText(hints, 3, L.chint.w), DET, right);
+	}
+
 	void DrawTrade()
 	{
 		const InvMetrics& m = L.m;
@@ -1271,6 +1591,19 @@ struct InvPainter
 			}
 			return;
 		}
+		if (ui.dragCraft >= 0)
+		{
+			// a tile of the bench: another tile of it, or back to the cells it is held in
+			const Cell& c = md.craft.grid[ui.dragCraft];
+			const int to = L.CraftAt(ui.mx, ui.my);
+			if (to >= 0 && to != ui.dragCraft)
+				FrameBox(L.CraftRect(to), OKC, 255, 2);
+			if (c.kind != 0)
+				DrawTile(IRect(ui.mx - m.craftTile / 2, ui.my - m.craftTile / 2, m.craftTile, m.craftTile), c.kind, c.n, 0, true, false, true);
+			if (to < 0)
+				Txt(ui.mx + m.craftTile / 2 + 8, ui.my - m.ch / 2, ui.shift ? "ONE BACK" : "BACK", WARN);
+			return;
+		}
 		// where it would land: a cell, the offer, the world
 		if (ui.dragCell >= 0)
 		{
@@ -1294,6 +1627,11 @@ struct InvPainter
 			{
 				FrameBox(L.swin, OKC, 255, 2);
 				Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, ui.shift ? "PUT ONE" : "PUT IN", OKC);
+			}
+			else if (L.craft && L.cwin.Has(ui.mx, ui.my))
+			{
+				const int to = L.CraftAt(ui.mx, ui.my);
+				FrameBox(to >= 0 ? L.CraftRect(to) : L.cgrid, OKC, 255, 2);
 			}
 			else if (!L.win.Has(ui.mx, ui.my) && !(L.trade && L.twin.Has(ui.mx, ui.my)) && !(L.search && L.swin.Has(ui.mx, ui.my)))
 				Txt(ui.mx + 14, ui.my + 14, ui.shift ? "DROP ONE" : "DROP", BAD);
@@ -1377,6 +1715,8 @@ struct InvPainter
 				DrawTrade();
 			else if (L.search)
 				DrawSearch();
+			else if (L.craft)
+				DrawCraft();
 			if (ui.invFront)
 				DrawInventory();
 			DrawPopup();

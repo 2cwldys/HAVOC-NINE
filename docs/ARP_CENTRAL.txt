@@ -13,12 +13,16 @@ must be done before any release whose game servers use it.
   h9web\modules\presence\arpmaps.js       the maps it is open on (section "The central maps")
   h9web\modules\presence\arpbars.js       who may not serve the Republic or the Insurrection
                                           (section "Faction bars")
+  h9web\modules\presence\arpbenches.js    the crafting benches on the maps (docs\ARP_CRAFTING.txt, 8)
   h9web\modules\presence\arpsettings.js   its settings file, read live
+  h9web\modules\presence\arpstalls.js      the market stalls on the maps (docs\ARP_STALLS.txt, 5;
+                                          migration 42: arp_stalls, arp_stall_items)
   h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
                                           arp_containers, arp_items, arp_admins,
                                           arp_log, arp_servers, arp_flow; version 18:
                                           the levels in arp_flow; version 30: arp_maps
-                                          and arp_stays; version 31: arp_bars)
+                                          and arp_stays; version 31: arp_bars; version 40:
+                                          arp_benches)
   h9web\test\arp.test.js                  its tests (the maps': arpmaps.test.js, the bars':
                                           arpbars.test.js)
   tools\central_debug\                    a window to look at it and fix a character, and
@@ -75,7 +79,8 @@ The line is in ts\addons\amxmodx\configs\arp\arp.cfg and counts from the next ma
 It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
 server that is not authenticated uses its local database for that map. For central, what
 the server runs must be the official plugin list on every map, a roleplay map too: a
-plugin that is missing, changed or added keeps it on its local database. And the map has to
+plugin that is missing, changed or added keeps it on its local database, and so does a changed
+recipe file of the crafting benches (configs\arp\crafting*.ini). And the map has to
 be on the central list ("The central maps" below).
 
   arp_h9_central_grace 300   seconds havoc9.org may refuse this server in the middle of a
@@ -176,6 +181,16 @@ of two lists, one for roleplay maps and one for adventure maps. H9's site admins
 That is what the lists begin with. h9_tsrp_space is open space: without it nobody can fly a
 central ship there. The map's name says which list it is on, as it says which mode it plays:
 adv_ at the start is adventure; rp_ or tsrp_ at the start, or _rp_ or _tsrp_ in it, is roleplay.
+
+Since then the site's migrations add the new adventure maps: adv_space_asteroid (43),
+adv_space_derelict_1 (44) and adv_space_safeasteroid (46). Test maps (adv_test, adv_signal_test)
+stay off. A MIGRATION COUNTS ONLY ONCE H9WEB IS DEPLOYED (deploy-vps.ps1; it runs at h9web's start).
+Until then the live list lacks the map: its server says "isn't on the central list" and plays on
+its local database, whatever the git copy says. So add a new map on the live site as well, as
+below; the migration's INSERT OR IGNORE leaves a map already there as it is. (2026-12-15: the
+site was at migration 39, so the derelict and the safe asteroid were added there by hand, as the
+asteroid had been on 12-14. The live list was then the 3 roleplay maps above and the 4 adventure
+maps adv_mars, adv_space_asteroid, adv_space_derelict_1 and adv_space_safeasteroid.)
 
 ADD A MAP, in one of two ways. It counts at the next call of a server, without a restart:
 
@@ -419,10 +434,11 @@ use is written to the server's AMX log with both accounts.
                                                  set a skill of a player's character
 
 On adventure maps only. The skills are sidearms, primaries, specials, heavy, energy,
-swordsmanship, smallarms, bluntarms, axehandling, othermelee and martialarts; the start of a
-name is enough. It is saved with the character, gives no career XP, and is logged the same
-way. A server without the central database has the server console's msscript_skill
-<player index> <skill or all> <0-100>.
+swordsmanship, smallarms, bluntarms, axehandling, othermelee, martialarts and crafting (the
+skill of the crafting benches, ARP_CRAFTING.txt); the start of a name is enough. It is saved
+with the character, gives no career XP, and is logged the same way. A server without the
+central database has the server console's msscript_skill <player index> <skill or all>
+<0-100>.
 
 
 5. How it is kept safe
@@ -485,8 +501,11 @@ mark is gone.
                        arp_h9_logout_wait); another character taken at the character screen,
                        or "Leave the world"; an ordinary disconnect on a server without a
                        countdown (arp_h9_logout_wait 0, ARP_H9Logout not running), or from a
-                       game that has no countdown
-  unsafe, a mark       his game went silent for 10 seconds or more before the server let him
+                       game that has no countdown; any leave at all, a crash and a closed game
+                       too, while he is aboard a ship he may board (its owner, its crew, its
+                       guests), and everywhere in open space; a city's gate, out and
+                       back, and a ship that takes him to another server
+  unsafe, a mark       anywhere else: his game went silent for 10 seconds or more before the server let him
                        go (a crash, a lost connection: the timeout); he quit the game, typed
                        disconnect, or joined another server without waiting out the countdown
                        on a server that has one
@@ -503,6 +522,25 @@ it), ARP_H9Central reads the command the engine runs as it drops the player: "di
 comes from his game, "kick" from the server. ARP_H9Logout calls H9Central_CleanExit (callfunc)
 just before its countdown lets him go.
 
+The plugins that send a player off tell ARP_H9Central so, with callfunc:
+
+  H9Central_Leaving(id, seconds)   he leaves within so many seconds, and it is not his doing, so
+                                   it is a clean leave; 0: he stays after all. ARP_H9Gate calls
+                                   it for the gate and the way back, ARP_H9Ships for a ship that
+                                   takes him to another server, ARP_H9Logout for the last
+                                   moments of its countdown.
+  H9Ships_OnShip(id)               ARP_H9Ships' answer, which ARP_H9Central asks: 1 for anybody
+                                   in open space and for who stands in a docked ship he may
+                                   board. Every leave from there is clean.
+
+The host of a local game (the player whose own PC runs it) takes his last save down with him
+when he closes it. So havoc9.org holds a mark on his character from his claim on (h9web
+host_held), and his next claim counts it as an unsafe leave unless his last save let it go.
+Each save of his that is no release says "hold": true while leaving would be unsafe, false
+while it is safe (aboard a ship, in open space, on his way through a gate, at the end of the
+logout countdown). ARP_H9Central sends a save at once when that changes, so the mark is off
+before his game closes. It needs the site of 2026-12-14 or later (section 7).
+
 
 7. Before a release
 -------------------
@@ -511,7 +549,11 @@ just before its countdown lets him go.
       test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js
       test/arpmaps.test.js test/arpbars.test.js test/arpexit.test.js passes
   [ ] backup made on the VPS, free disk space checked
-  [ ] site delivered and started before any game server is updated
+  [ ] site delivered and started before any game server is updated. The plugins of
+      2026-12-14 need its arp.js and arpships.js ("hold", host_held: section 6) and
+      arpspace.js (a password of 1 to 32 characters for the game a player follows his
+      leader into; it took 8 to 32): apollo-rp\ORIGIN.txt, 139 and 146. An older site
+      ignores "hold" and refuses the shorter password, and the relay stays shut
   [ ] central_debug connects (REMOTE) and shows the settings
   [ ] central_cli.py maps lists every roleplay and adventure map of this version that players
       shall play with central characters. A map with checksums has the new file's as well

@@ -2,6 +2,7 @@
 // hauler placed as a sub-BSP (rendermode 4: its {h9_window faces are see-through); round the slot, four far planes of
 // star streaks (func_conveyor, additive) that scroll aft: the moving starfield.
 // The start is in the cockpit.   node space.mjs
+import { heavyLock } from "../heavy.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
@@ -44,5 +45,6 @@ for (const e of plan.errors) console.log("ERROR: " + e);
 for (const w of plan.warnings) console.log("warning: " + w);
 if (plan.errors.length) process.exit(1);
 const compilers = findCompilers({ folder: HERE + "../sdhlt-goldsrc-net/tools" });
+heavyLock("cargo ship space compile");                  // one heavy job at a time (../heavy.mjs)
 const result = compileMap(file, { wads: [WAD, SHIPWAD], wadinclude: true, compilers, engine: "xash", format: "bsp2", threads: 4 });
 console.log(compileSummary(result));

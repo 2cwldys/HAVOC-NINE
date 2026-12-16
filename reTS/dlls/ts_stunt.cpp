@@ -203,6 +203,13 @@ void CTSStunt::Play()
 
 // ---- HandleStunt: the ground/air move chooser ------------------------------
 
+// H9 carry weight (ARP_H9Carry): the physics key h9ns 1, too heavily loaded for a stunt
+bool H9NoStunts(edict_t* ent)
+{
+	const char* v = ent != nullptr ? g_engfuncs.pfnGetPhysicsKeyValue(ent, H9_NOSTUNT_KEY) : nullptr;
+	return v != nullptr && v[0] == '1';
+}
+
 void CTSStunt::HandleStunt()
 {
 	entvars_t *pev = m_pPlayer->pev;
@@ -210,6 +217,16 @@ void CTSStunt::HandleStunt()
 	// only when no stunt is mid-flight: no stunt or roll time left, none of the 0xc30 bits (@0x8b015)
 	if (m_flStuntTime > 0.0f || m_flRollTime > 0.0f || (pev->iuser4 & 0xc30))
 		return;
+
+	// H9 carry weight: too heavily loaded, no stunt starts; +alt1 standing still on the ground is still bullet time
+	if (H9NoStunts(m_pPlayer->edict()))
+	{
+		Vector h = pev->velocity;
+		h.z = 0;
+		if ((m_pPlayer->m_afButtonPressed & IN_ALT1) != 0 && (pev->flags & FL_ONGROUND) != 0 && (pev->iuser4 & 0x130000) == 0 && h.Length() < 80.0f)
+			GoBulletTime();
+		return;
+	}
 
 	// @0x8b04b — past that gate, before any input is read, the armed run-through window (the whiff
 	// triple) is cancelled.

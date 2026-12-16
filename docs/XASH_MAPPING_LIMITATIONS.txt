@@ -2,9 +2,10 @@ Mapping for H9's Xash: the limits, exactly
 ==========================================
 
 H9XASH runs Xash3D FWGS, which loads maps far past what Valve's GoldSrc takes. H9's
-compilers (export-map\sdhlt-goldsrc-net) hold a map to one engine's limits or the
-other's, chosen on the command line. This file lists every limit a map meets, from the
-compiler to the running game, each with its exact number and where it comes from.
+compilers (export-map\sdhlt-goldsrc-net, and the sdhlt submodule: section 5b) hold a
+map to one engine's limits or the other's, chosen on the command line. This file lists
+every limit a map meets, from the compiler to the running game, each with its exact
+number and where it comes from.
 
 
 1. Choosing the engine
@@ -111,6 +112,11 @@ User messages from the game DLL keep eighths, as its client reads them.
 hlcsg accepts geometry to +/-65,536 (-worldextent), so stay inside +/-32,768 yourself.
 Its "origin outside +/-4096" warnings for entities are GoldSrc's, and harmless on H9.
 
+The bots (RCBot) follow the same reach on Xash (rcbot-patch\README.txt, CHANGE 26): a
+waypoint anywhere within +/-32,768 loads, and a bot looks for its goals across the whole
+span of the map's waypoints instead of within 4,096 units. On GoldSrc they keep 4,096.
+A map's waypoint file holds at most 4,096 waypoints.
+
 
 4. What the running game holds
 ------------------------------
@@ -167,6 +173,33 @@ tile, and a floor between stacked rooms is one detail slab, so that it stays und
 32,768.
 
 
+5b. hlcsg's own planes: adv_space_asteroid
+------------------------------------------
+
+adv_space_asteroid (export-map\adv_space_asteroid, README.txt there), compiled
+-engine xash, is a BSP2 file: only H9's engine loads it. It is compiled with the
+sdhlt submodule (sdhlt\ in the repository, the owner's fork of SDHLT). .gitmodules
+has it follow the fork's branch goldsrc, and Dependabot moves it to that branch's
+newest commit, daily (.github\dependabot.yml). H9_VHLT names the folder of the
+built compilers for the asteroid's build.
+
+The finished map holds about 82,500 planes of 131,072. hlcsg needs far more while it
+works: it keeps planes for the three sizes of body as well, and the rock has some
+23,000 facets. Its working array, MAX_INTERNAL_MAP_PLANES in common\bspfile.h, is
+256 x 1024 and overflows. export-map\adv_space_asteroid\sdhlt-more-planes.patch
+raises it to 2048 x 1024. In sdhlt\, before the compilers are built:
+
+  git apply ../export-map/adv_space_asteroid/sdhlt-more-planes.patch
+
+The owner's fork has the change already (branch goldsrc, commit d676528). Once the
+submodule is moved past that commit the patch is not needed, and it goes.
+
+Checks of the compiled map, with SMAK:
+
+  smak map-check --engine xash     the map against Xash3D's limits
+  smak map-reach                   every door, lift and bay reached from the start
+
+
 6. Where the numbers come from
 ------------------------------
 
@@ -174,6 +207,8 @@ tile, and a floor between stacked rooms is one detail slab, so that it stays und
   export-map\sdhlt-goldsrc-net\src\sdhlt\common\bspfile.cpp   s_goldsrc and s_xash
   export-map\sdhlt-goldsrc-net\src\sdhlt\sdHLVIS\vis.h        vis leaves, portals
   export-map\sdhlt-goldsrc-net\src\sdhlt\sdHLRAD\qrad.h       patches, light styles
+  sdhlt\src\sdhlt\common\bspfile.h                             the submodule's: the same,
+                                                              MAX_INTERNAL_MAP_PLANES
   xash3d-fwgs\common\bspfile.h                                Xash's map limits
   xash3d-fwgs\engine\common\mod_bmodel.c                      which of them refuse
   xash3d-fwgs\engine\common\protocol.h, common.h              network and edicts

@@ -29,6 +29,7 @@ const mstier_t g_MSTiers[MSTIERS] = {
 // less a point (rating 20: x0.83, 150: x1.19, 260: x1.5)
 #define MSROLL_SCALE_PER_POINT (1.0f / 360.0f)
 #define MSROLL_VERSION 1
+#define MSROLL_VERSION_BENCH 2 // the same bits, made at a crafting bench: a reader that does not know it reads it as any other
 // A monster a player kills drops a rolled piece of gear this often, in percent, one of these, by weight (the adventure's
 // guns, Classic's leather armour, three melee weapons and the implants). On an adventure map (adv_) a kill drops none: gear comes from
 // the strike's bosses (MSRoll_PickDropKind, by these weights) and its end chest (pickups.cpp, strike.cpp); the chance
@@ -111,6 +112,19 @@ int MSRoll_Tier(unsigned Roll)
 {
 	msroll_t r;
 	return MSRoll_Unpack(Roll, r) ? r.Tier : -1;
+}
+unsigned MSRoll_AtBench(unsigned Roll)
+{
+	msroll_t r;
+	if (!MSRoll_Unpack(Roll, r))
+		return Roll;
+	r.Version = MSROLL_VERSION_BENCH;
+	return MSRoll_Pack(r);
+}
+bool MSRoll_BenchMade(unsigned Roll)
+{
+	msroll_t r;
+	return MSRoll_Unpack(Roll, r) && r.Version == MSROLL_VERSION_BENCH;
 }
 const char *MSRoll_TierName(unsigned Roll)
 {
@@ -321,6 +335,8 @@ msstring MSRoll_Desc(const msitemkind_t *pKind, unsigned Roll)
 	if (!MSRoll_Unpack(Roll, r))
 		return k->Desc;
 	msstring Desc = UTIL_VarArgs("%s, rating %d.", g_MSTiers[r.Tier].Name, MSRoll_Rating(pKind, Roll));
+	if (r.Version == MSROLL_VERSION_BENCH)
+		Desc += " Bench-made.";
 	for (int s = 0; s < 3; s++)
 	{
 		int Stat = pKind->RollStat[s];

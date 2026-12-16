@@ -269,6 +269,29 @@ still lay the straight shot's impact on the wall (they do not know the locks), w
 What it breaks: nothing of the original, which has no smart weapon. `TSSmart` is a message the original client does not
 know; H9's mp.dll and client.dll ship together behind the join gate, so no original client is sent it.
 
+### The mining laser (weapon 45) and caliber 17 (mining cells)
+
+Another weapon TS 3.0 does not have: `TSW_MININGLASER` (45), a tool that breaks the crystals of the mining maps
+(`dlls/ts_weapon_info.cpp`, after the smart SMG; `TSW_COUNT` is 46; `docs/ARP_MINING.txt`). Its row is the M60E3's taken
+whole (animation block, draw and fire sequences, slot cost 70, reload), so it is held as the M60 is; its own: the name
+"Mining Laser", `models/h9/{v,p,w}_mininglaser.mdl` (`export-weapons/mininglaser/`), the red laser MG42's fire sound, no
+shell, a clip of 100, a shot each 0.1 s, the price 15000 (the Dock Master's, as no buy menu has it), no attachment, no
+akimbo pair, and Sparta values of 3 a shot with very little spread and kick: it barely hurts a player or a monster. The
+ammo table grows to 18: caliber 17, "Mining Cell", 100 rounds a buy for 250, 400 carried (200 and 100 in the
+carry tables' other two modes), no pierce decay and a bolt speed of 900. It is an energy
+weapon (`TS_IsEnergyWeapon`, `TS_IsEnergyCaliber`): the client draws caliber 17 in the red laser MG42's style
+(`cl_dll/ts_bullets.cpp`). The server registers a read-only `h9_mininglaser` cvar (1), and it is behind
+`h9_customweapons` (ts_matchmode's stand-in is the M60).
+
+It is bought nowhere in the game itself: `TS_IsNotForSale(t)` (`dlls/ts_weapon_info.h`: the smart guns and the mining
+laser) makes `CBasePlayer::BuyWeapon` refuse it, and the client's buy menu leaves it out of `s_roster` and `s_weapons`.
+Apollo RP's Dock Master of a spaceport with `mining` in its `does` line sells it and its Mining Cells (`ARP_H9Ships.sma`),
+and the Crafting Bench makes it. On the weapon bar it is in column 4, row 15, with `sprites/weapons/mininglaser.spr`.
+
+What it breaks, against the original and plugins built for it: the original client has no id 45; `CTSGun::m_items` has
+one more element and the ammo arrays 18 calibers. H9's TSX knows 45 (kung fu's own stats slot is 46, the custom weapons 47
+to 51, `tsconst.inc`'s TSMAX_WEAPONS 52): rank data kept by slot for kung fu and the custom weapons moves with it again.
+
 ### A marked Mech lets go of no weapon (server)
 
 ts_matchmode sets `pev->fuser4` to 1 on a player of its Mech class each time it hands the kit over (match mode on); a library without the plugin never sees

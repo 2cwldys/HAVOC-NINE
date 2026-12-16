@@ -12,6 +12,12 @@
 *.rar filter=lfs diff=lfs merge=lfs -text
 *.7z filter=lfs diff=lfs merge=lfs -text
 *.wad filter=lfs diff=lfs merge=lfs -text
+# The asteroid's sky (adv_space_asteroid): six 1024x1024 TGAs of 3 MB each, in LFS by the owner's choice (2026-12-14).
+H9XASH/ts/gfx/env/h9aster*.tga filter=lfs diff=lfs merge=lfs -text
+# The derelict's sky (adv_space_derelict_1), the same: six 1024x1024 TGAs of 3 MB each.
+H9XASH/ts/gfx/env/h9derelict*.tga filter=lfs diff=lfs merge=lfs -text
+# The safe asteroid's sky (adv_space_safeasteroid), the same: six 1024x1024 TGAs of 3 MB each.
+H9XASH/ts/gfx/env/h9safe*.tga filter=lfs diff=lfs merge=lfs -text
 # Upper-case .MDL files too (H9XASH/ts/models): on Linux, git matches these patterns
 # case-sensitively, and *.mdl alone leaves those files as LFS pointers in a checkout there.
 *.MDL filter=lfs diff=lfs merge=lfs -text
@@ -30,6 +36,12 @@
 # and manifest.txt holds the SHA-256 of the helper's program files, so no checkout may change a line ending in them.
 H9XASH/ts/h9tts/** -text
 h9tts/** -text
+
+# The recipes of the crafting benches: havoc9.org compares their SHA-256 with the official preset's (docs/ARP_CRAFTING.txt), so they are
+# the same bytes in every checkout.
+H9XASH/ts/addons/amxmodx/configs/arp/crafting*.ini -text
+apollo-rp/base/addons/amxmodx/configs/arp/crafting*.ini -text
+ts/addons/amxmodx/configs/arp/crafting*.ini -text
 
 # Shell scripts run on Linux, where a shebang ending in a carriage return makes the system look
 # for an interpreter literally named bash followed by that carriage return:

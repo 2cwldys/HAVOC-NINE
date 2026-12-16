@@ -262,7 +262,7 @@ inline const KeyDef* KeyDefs(int& count)
 	static const KeyDef k[] = {
 		{"+use", "Use, talk, pick up", IN_BOTH, nullptr},
 		{"cl_h9_inventory", "Inventory", IN_BOTH, "no key"},
-		{"arp_menu", "Roleplay menu", IN_ROLEPLAY, "/menu"},
+		{"arp_menu", "Roleplay menu", IN_BOTH, "/menu"},
 		{"ts_character", "Characters", IN_ADVENTURE, "/character"},
 		{"ts_stats", "Skills", IN_BOTH, "/stats"},
 		{"objective", "Objectives", IN_ADVENTURE, "/objective"},

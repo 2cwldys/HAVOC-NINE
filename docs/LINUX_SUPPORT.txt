@@ -203,7 +203,8 @@
      autoconfig,
      deltabits, concolor,
      consolemusic,
-     gamemusic,
+     gamemusic, sharedtex,
+     gamename, fogplayers,
      chatinput, bigworld,
      cvarresync,
      phsbudget

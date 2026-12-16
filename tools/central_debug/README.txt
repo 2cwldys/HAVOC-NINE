@@ -97,7 +97,9 @@ folder and the h9web log file.
   All tables        every arp_ table as it is stored, with a filter by column (* for any text). Rows of money owed,
                     guests, boarding, trips, ports and invites can be removed here; all else is changed on its own page.
   Central settings  arp-settings.json on the service: slots, lease and renew times, money/item/data limits, log days,
-                    the hourly caps, mapList (1: the lists of maps count; 0: central is open on every map). A box left empty uses the fallback. In force within a second, no restart. The
+                    the hourly caps, mapList (1: the lists of maps count; 0: central is open on every map), piecepayCap (the most a
+                    character earns by work in a payday's time on every central server together; sent to the servers as
+                    arp_h9_piecepay_cap, default 2500, 0: no limit). A box left empty uses the fallback. In force within a second, no restart. The
                     window's own checks (money limit, data size) follow what is in force.
 
 A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers, maps,

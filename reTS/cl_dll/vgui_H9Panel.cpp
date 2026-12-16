@@ -6,6 +6,7 @@
 #include "cl_util.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
+#include <VGUI_SurfaceBase.h> // createNewTextureID
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
 #include "h9_minimize.h" // the menu's "_" and "^"
@@ -89,37 +90,14 @@ bool LoadSprite(const char* path, CH9Art& out)
 	return ok;
 }
 
-// The bitmaps already made, by art, size and scale, each kept for the life of the client: VGUI1
-// frees no texture, and the engine keeps every one it is given. The panels round their sizes
-// (Layout), so few are made; past MAX_BITMAPS a new size draws without its art.
-// The art is made in the colour the player has given the panels (h9_theme.h). A new colour makes every size again, and the old ones stay with the
+// Each art is cut into nine pieces once, and every panel of any size stretches those: VGUI1 frees no texture, so a picture for each size of a
+// panel (as it was until 2026-12-14, 64 of them at most) ran out in a long game, and every new size was drawn as a see-through box after that.
+// The pieces are made in the colour the player has given the panels (h9_theme.h). A new colour makes them again, and the old ones stay with the
 // engine, so no more than MAX_RECOLOURS colours do that in one game: past it the art keeps the colour it has until the game is restarted.
-struct BitmapSlot
-{
-	const CH9Art* art;
-	int wide, tall, scale100;
-	CH9ArtBitmap* bitmap;
-};
-const int MAX_BITMAPS = 64;
 const int MAX_RECOLOURS = 12;
-BitmapSlot s_bitmaps[MAX_BITMAPS];
-int s_numBitmaps = 0;
-bool s_bBitmapsFull = false;
-int s_bitmapColour = -1;      // h9theme::Generation() the bitmaps were made in, -1 before the first
+int s_bitmapColour = -1;      // h9theme::Generation() the pieces were made in, -1 before the first
 int s_numRecoloured = 0;      // times a new colour has made them again
 bool s_bRecolourFull = false;
-
-// Where a destination pixel samples the art, along one axis of the nine-slice.
-int SliceMap(int d, int dsize, int dc, int sc, int ssize)
-{
-	if (d < dc)
-		return H9Min(sc - 1, d * sc / dc);
-	if (d >= dsize - dc)
-		return ssize - 1 - H9Min(sc - 1, (dsize - 1 - d) * sc / dc);
-	const int mid = H9Max(1, dsize - 2 * dc);
-	const int smid = ssize - 2 * sc;
-	return H9Clamp(sc + (d - dc) * smid / mid, 0, ssize - 1);
-}
 
 float UserScale()
 {
@@ -373,48 +351,110 @@ const CH9Art* CH9Art::Find(const char* name)
 
 // ---- CH9ArtBitmap -----------------------------------------------------------------------------
 
-CH9ArtBitmap::CH9ArtBitmap(const CH9Art* art, int wide, int tall, float scale)
+// The pieces' pixels are doubled, so the engine's smooth filter leaves the pixel art its edges when it stretches them
+const int PIECE_ZOOM = 2;
+
+CH9ArtBitmap::CH9ArtBitmap(const CH9Art* art) : m_pArt(art), m_bMade(false), m_iDcx(1), m_iDcy(1)
 {
-	setSize(wide, tall);
+	memset(m_iIds, 0, sizeof(m_iIds));
 	setColor(vgui::Color(255, 255, 255, 0));
+}
 
-	const int c = H9Max(1, H9Min(art->corner, H9Min(art->wide, art->tall) / 2));
-	const int dcx = H9Clamp(H9Round(c * scale), 1, H9Max(1, wide / 2));
-	const int dcy = H9Clamp(H9Round(c * scale), 1, H9Max(1, tall / 2));
+void CH9ArtBitmap::Fit(int wide, int tall, float scale)
+{
+	const int c = Corner();
+	setSize(wide, tall);
+	m_iDcx = H9Clamp(H9Round(c * scale), 1, H9Max(1, wide / 2));
+	m_iDcy = H9Clamp(H9Round(c * scale), 1, H9Max(1, tall / 2));
+}
 
-	// In the player's colour (h9_theme.h). The art has a few colours, so the last few moved are kept in a small table.
-	h9theme::Generation();
+// The art's own corner, which leaves a middle of a pixel at least
+int CH9ArtBitmap::Corner() const
+{
+	return H9Max(1, H9Min(m_pArt->corner, (H9Min(m_pArt->wide, m_pArt->tall) - 1) / 2));
+}
+
+// The nine pieces as textures of the engine's, in the player's colour (h9_theme.h). The art has a few colours, so the last few moved are kept
+// in a small table.
+bool CH9ArtBitmap::Make(vgui::Panel* panel)
+{
+	vgui::SurfaceBase* surface = panel->getSurfaceBase();
+	if (!surface)
+		return false;
+
 	int seen[32];
 	unsigned char moved[32][3];
 	for (int i = 0; i < 32; i++)
 		seen[i] = -1;
-	for (int y = 0; y < tall; y++)
+	const int c = Corner();
+	const int xs[4] = {0, c, m_pArt->wide - c, m_pArt->wide};
+	const int ys[4] = {0, c, m_pArt->tall - c, m_pArt->tall};
+	for (int n = 0; n < 9; n++)
 	{
-		const int sy = SliceMap(y, tall, dcy, c, art->tall);
-		for (int x = 0; x < wide; x++)
+		const int x0 = xs[n % 3], y0 = ys[n / 3];
+		const int w = (xs[n % 3 + 1] - x0) * PIECE_ZOOM, h = (ys[n / 3 + 1] - y0) * PIECE_ZOOM;
+		unsigned char* rgba = new unsigned char[w * h * 4];
+		for (int y = 0; y < h; y++)
 		{
-			const int sx = SliceMap(x, wide, dcx, c, art->wide);
-			const unsigned char* p = art->rgba + (sy * art->wide + sx) * 4;
-			int r = p[0], g = p[1], b = p[2];
-			if (p[3] != 0)
+			for (int x = 0; x < w; x++)
 			{
-				const int key = (r << 16) | (g << 8) | b;
-				const int slot = (r * 7 + g * 13 + b * 29) & 31;
-				if (seen[slot] != key)
+				const unsigned char* p = m_pArt->rgba + ((y0 + y / PIECE_ZOOM) * m_pArt->wide + x0 + x / PIECE_ZOOM) * 4;
+				unsigned char* out = rgba + (y * w + x) * 4;
+				int r = p[0], g = p[1], b = p[2];
+				if (p[3] != 0)
 				{
-					int mr = r, mg = g, mb = b;
-					h9theme::TintHeld(mr, mg, mb);
-					seen[slot] = key;
-					moved[slot][0] = (unsigned char)mr;
-					moved[slot][1] = (unsigned char)mg;
-					moved[slot][2] = (unsigned char)mb;
+					const int key = (r << 16) | (g << 8) | b;
+					const int slot = (r * 7 + g * 13 + b * 29) & 31;
+					if (seen[slot] != key)
+					{
+						int mr = r, mg = g, mb = b;
+						h9theme::TintHeld(mr, mg, mb);
+						seen[slot] = key;
+						moved[slot][0] = (unsigned char)mr;
+						moved[slot][1] = (unsigned char)mg;
+						moved[slot][2] = (unsigned char)mb;
+					}
+					r = moved[slot][0];
+					g = moved[slot][1];
+					b = moved[slot][2];
 				}
-				r = moved[slot][0];
-				g = moved[slot][1];
-				b = moved[slot][2];
+				out[0] = (unsigned char)r;
+				out[1] = (unsigned char)g;
+				out[2] = (unsigned char)b;
+				out[3] = p[3];
 			}
-			setRGBA(x, y, r, g, b, p[3]);
 		}
+		m_iIds[n] = surface->createNewTextureID();
+		drawSetTextureRGBA(m_iIds[n], (const char*)rgba, w, h);
+		delete[] rgba;
+	}
+	m_bMade = true;
+	return true;
+}
+
+void CH9ArtBitmap::paint(vgui::Panel* panel)
+{
+	if (!m_bMade && !Make(panel))
+		return;
+
+	int x, y, wide, tall;
+	getPos(x, y);
+	getSize(wide, tall);
+	vgui::Color colour;
+	getColor(colour);
+	int r, g, b, a;
+	colour.getColor(r, g, b, a);
+
+	const int xs[4] = {x, x + m_iDcx, x + wide - m_iDcx, x + wide};
+	const int ys[4] = {y, y + m_iDcy, y + tall - m_iDcy, y + tall};
+	for (int n = 0; n < 9; n++)
+	{
+		const int x0 = xs[n % 3], x1 = xs[n % 3 + 1], y0 = ys[n / 3], y1 = ys[n / 3 + 1];
+		if (x1 <= x0 || y1 <= y0)
+			continue; // a panel of two corners' width has no middle
+		drawSetTexture(m_iIds[n]);
+		drawSetColor(r, g, b, a);
+		drawTexturedRect(x0, y0, x1, y1);
 	}
 }
 
@@ -428,7 +468,9 @@ CH9ArtBitmap* H9ArtBitmap(const CH9Art* art, int wide, int tall, float scale)
 	if (!art || wide < 4 || tall < 4 || wide > 4096 || tall > 4096)
 		return nullptr;
 
-	// A new colour for the panels makes every size again (the old bitmaps are dropped from the table, and stay with the engine).
+	static CH9ArtBitmap* s_bitmaps[sizeof(s_arts) / sizeof(s_arts[0])];
+
+	// A new colour for the panels makes the pieces again (the old ones stay with the engine).
 	const int colour = h9theme::Generation();
 	if (colour != s_bitmapColour)
 	{
@@ -448,36 +490,25 @@ CH9ArtBitmap* H9ArtBitmap(const CH9Art* art, int wide, int tall, float scale)
 			else
 			{
 				s_numRecoloured++;
-				s_numBitmaps = 0;
-				s_bBitmapsFull = false;
+				for (CH9ArtBitmap* b : s_bitmaps)
+				{
+					if (b)
+						b->Remake();
+				}
 			}
 		}
 	}
-	const int s100 = H9Round(scale * 100.0f);
-	for (int i = 0; i < s_numBitmaps; i++)
-	{
-		const BitmapSlot& b = s_bitmaps[i];
-		if (b.art == art && b.wide == wide && b.tall == tall && b.scale100 == s100)
-			return b.bitmap;
-	}
 
-	if (s_numBitmaps >= MAX_BITMAPS)
+	for (unsigned int i = 0; i < sizeof(s_arts) / sizeof(s_arts[0]); i++)
 	{
-		if (!s_bBitmapsFull)
-		{
-			s_bBitmapsFull = true;
-			gEngfuncs.Con_DPrintf("H9 VGUI: %d panel sizes drawn; a new size draws without its art\n", MAX_BITMAPS);
-		}
-		return nullptr;
+		if (&s_arts[i].art != art)
+			continue;
+		if (!s_bitmaps[i])
+			s_bitmaps[i] = new CH9ArtBitmap(art);
+		s_bitmaps[i]->Fit(wide, tall, scale);
+		return s_bitmaps[i];
 	}
-	CH9ArtBitmap* bitmap = new CH9ArtBitmap(art, wide, tall, scale);
-	BitmapSlot& slot = s_bitmaps[s_numBitmaps++];
-	slot.art = art;
-	slot.wide = wide;
-	slot.tall = tall;
-	slot.scale100 = s100;
-	slot.bitmap = bitmap;
-	return bitmap;
+	return nullptr;
 }
 
 // ---- fonts ------------------------------------------------------------------------------------
@@ -641,6 +672,103 @@ void CH9Surface::Frame(int x0, int y0, int x1, int y1, int r, int g, int b, int 
 	h9theme::Tint(r, g, b);
 	drawSetColor(r, g, b, 255 - H9Clamp(a, 0, 255));
 	drawOutlinedRect(x0, y0, x1, y1);
+}
+
+// ---- the boxes of a title's row ---------------------------------------------------------------------
+
+void CH9Surface::SetTitleBoxes(int boxes, int rowTall, bool rolled, bool window)
+{
+	m_iTb = H9Min_On() ? boxes : 0;
+	m_iTbRow = H9Max(10, rowTall);
+	m_bTbRolled = rolled;
+	m_bTbWindow = window;
+	if (!m_iTb)
+		m_iTbHot = 0;
+}
+
+bool CH9Surface::TitleBoxAt(int box, int& x0, int& y0, int& x1, int& y1)
+{
+	if (!(m_iTb & box))
+		return false;
+	int cx0, cy0, cx1, cy1, at = 0;
+	ContentBox(cx0, cy0, cx1, cy1);
+	for (int b = TB_CLOSE; b < box; b <<= 1) // the ones right of it
+		if (m_iTb & b)
+			at++;
+	const int side = H9Max(8, m_iTbRow - 2);
+	const h9min::Rect r = h9min::ChromeBox({cx1 - side, cy0 + (m_iTbRow - side) / 2, side, side}, at, H9Max(2, side / 4));
+	x0 = r.x;
+	y0 = r.y;
+	x1 = r.x + r.w;
+	y1 = r.y + r.h;
+	return true;
+}
+
+int CH9Surface::TitleBoxesWide() const
+{
+	const int side = H9Max(8, m_iTbRow - 2);
+	int n = 0;
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+		if (m_iTb & b)
+			n++;
+	return n ? m_iTbRow / 2 + n * side + (n - 1) * H9Max(2, side / 4) : 0;
+}
+
+int CH9Surface::TitleBoxHit(int mx, int my)
+{
+	int px = 0, py = 0, x0, y0, x1, y1;
+	if (!m_iTb || !isVisible())
+		return 0;
+	getPos(px, py);
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+		if (TitleBoxAt(b, x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1)
+			return b;
+	return 0;
+}
+
+// Framed as the windows' X is, brighter under the mouse. The fonts have no caret: the "^" is a triangle. On a window its point is up while a press
+// rolls it up, as on an ARP menu; on a HUD panel it shows how the panel is, as on Apollo RP's (h9_arphud.cpp).
+void CH9Surface::PaintTitleBoxes()
+{
+	const int line = H9Max(1, m_iTbRow / 14);
+	int tr, tg, tb;
+	H9TextColour(tr, tg, tb);
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+	{
+		int x0, y0, x1, y1;
+		if (!TitleBoxAt(b, x0, y0, x1, y1))
+			continue;
+		Box(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, m_iTbHot == b ? 110 : 40);
+		Box(x0, y0, x1, y0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y1 - line, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y0, x0 + line, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x1 - line, y0, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+		const int side = x1 - x0, arm = H9Max(3, side / 2);
+		if (b == TB_CLOSE)
+		{
+			const int dot = H9Max(1, side / 10), ax = (x0 + x1 - arm) / 2, ay = (y0 + y1 - arm) / 2;
+			for (int k = 0; k < arm; k++)
+			{
+				Box(ax + k, ay + k, ax + k + dot + 1, ay + k + dot + 1, tr, tg, tb, 255);
+				Box(ax + arm - 1 - k - dot, ay + k, ax + arm - k, ay + k + dot + 1, tr, tg, tb, 255);
+			}
+		}
+		else if (b == TB_MIN)
+		{
+			const int bar = H9Max(2, side / 7), pad = side / 4;
+			Box(x0 + pad, y1 - pad - bar, x1 - pad, y1 - pad, tr, tg, tb, 255);
+		}
+		else
+		{
+			const int th = arm / 2 + 1, cx = (x0 + x1) / 2, top = (y0 + y1 - th) / 2;
+			const bool up = m_bTbWindow ? !m_bTbRolled : m_bTbRolled;
+			for (int row = 0; row < th; row++)
+			{
+				const int k = up ? row : th - 1 - row, half = (arm / 2) * (k + 1) / th;
+				Box(cx - half, top + row, cx + half + 1, top + row + 1, tr, tg, tb, 255);
+			}
+		}
+	}
 }
 
 // ---- the pictures of items --------------------------------------------------------------------
@@ -1130,6 +1258,36 @@ void CH9ServerPanel::Layout()
 	setSize(wide, tall);
 	Place(x, y, wide, tall);
 	setPos(x, y);
+
+	const H9CtrlDef* title = TitleCtrl();
+	const int row = title ? H9Round(title->h * m_flUnit) : 0;
+	SetTitleBoxes(title ? m_iBoxes : 0, row, m_bRolled, true);
+	if (m_bRolled && title)
+	{
+		int cx0, cy0, cx1, cy1;
+		ContentBox(cx0, cy0, cx1, cy1);
+		setSize(wide, h9min::RolledTall(tall, cy0 + row + (tall - cy1)));
+	}
+}
+
+const H9CtrlDef* CH9ServerPanel::TitleCtrl() const
+{
+	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
+	{
+		const H9CtrlDef& c = m_Def.ctrls[i];
+		if (c.used && c.type == H9V_CTRL_LABEL && c.font == H9V_FONT_TITLE && c.y == 0 && c.anchor <= 2)
+			return &c;
+	}
+	return nullptr;
+}
+
+void CH9ServerPanel::SetChrome(int boxes, bool rolled)
+{
+	if (boxes == m_iBoxes && rolled == m_bRolled)
+		return;
+	m_iBoxes = boxes;
+	m_bRolled = rolled;
+	Layout();
 }
 
 void CH9ServerPanel::CtrlRect(const H9CtrlDef& c, int& x0, int& y0, int& x1, int& y1)
@@ -1173,10 +1331,12 @@ void CH9ServerPanel::paint()
 {
 	int tr, tg, tb;
 	H9TextColour(tr, tg, tb);
+	const H9CtrlDef* title = TitleCtrl();
+	PaintTitleBoxes();
 	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
 	{
 		const H9CtrlDef& c = m_Def.ctrls[i];
-		if (!c.used || (c.flags & 1))
+		if (!c.used || (c.flags & 1) || (m_bRolled && title && &c != title))
 			continue;
 		const bool disabled = (c.flags & 2) != 0;
 		int x0, y0, x1, y1;
@@ -1218,6 +1378,24 @@ void CH9ServerPanel::paint()
 				Frame(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, disabled ? 120 : 255);
 			}
 			vgui::Font* font = H9Font(c.font == H9V_FONT_TITLE ? H9V_FONT_TEXT : c.font, 0);
+			if (&c == title && TitleBoxesWide() > 0)
+			{
+				// the title ends where its boxes begin
+				const int room = x1 - x0 - TitleBoxesWide();
+				int n = (int)strlen(text);
+				if (H9TextWide(font, text) > room)
+					while (n > 1)
+					{
+						text[--n] = 0;
+						char cut[H9V_CTRL_TEXT + 12];
+						snprintf(cut, sizeof(cut), "%s...", text);
+						if (H9TextWide(font, cut) <= room)
+						{
+							snprintf(text, sizeof(text), "%s", cut);
+							break;
+						}
+					}
+			}
 			const int w = H9TextWide(font, text);
 			const int th = H9FontTall(font);
 			int x = x0 + (c.type == H9V_CTRL_BUTTON ? 4 : 0);

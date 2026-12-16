@@ -2,7 +2,7 @@ diff --git a/menus/Main.cpp b/menus/Main.cpp
 index 3ab299e..020732b 100644
 --- a/menus/Main.cpp
 +++ b/menus/Main.cpp
-@@ -211,6 +211,219 @@ private:
+@@ -211,6 +211,245 @@ private:
  	HIMAGE m_picLinked = 0;
  	HIMAGE m_picUnlinked = 0;
  };
@@ -13,11 +13,15 @@ index 3ab299e..020732b 100644
 +
 +The engine asks havoc9.org which build it publishes (cl_h9update.c, engine-h9-update.patch) and says in _h9upd what it
 +found: empty not asked yet, 0 this game is that build, 1 another build is published, 2 havoc9.org could not be reached,
-+3 the check is off (cl_h9_updatecheck 0). An engine without it has no cl_h9_updatecheck, and the button stays hidden.
++3 the check is off (cl_h9_updatecheck 0), 4 this game is newer than it (ahead of the update), 5 it is that build but its
++files differ (the updater's check of the folder: missing, changed, or an update that did not finish). _h9upd_info is the
++engine's line from that check: the patch's size for 1, what differs for 5. An engine without it has no
++cl_h9_updatecheck, and the button stays hidden.
 +
 +The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
 +Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
-+it reads Checking for updates until the engine knows, then Up to Date (grey), Update Game with a purple gauntleted hand
++it reads Checking for updates until the engine knows, then Up to Date (grey), Ahead of Update (grey: an experimental
++build), Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
 +that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
 +Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
 +and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
@@ -76,7 +80,7 @@ index 3ab299e..020732b 100644
 +class CMenuH9UpdateButton : public CMenuPicButton
 +{
 +public:
-+	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED };
++	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED, AHEAD, REPAIR };
 +
 +	void Think() override
 +	{
@@ -98,6 +102,10 @@ index 3ab299e..020732b 100644
 +			state = UNREACHABLE;
 +		else if( u[0] == '3' )
 +			state = OFF;
++		else if( u[0] == '4' )
++			state = AHEAD;
++		else if( u[0] == '5' )
++			state = REPAIR;
 +		else state = CHECKING;
 +
 +		// asked when the menu opens (no Think for a while), when the game is linked, and every few seconds while it is up
@@ -124,9 +132,12 @@ index 3ab299e..020732b 100644
 +			m_errUntil = m_err[0] ? now + 6000 : 0;
 +		}
 +
-+		if( state != m_state )
++		// the engine's line from the updater's check (the patch's size, or what differs) changes the hint as well
++		const char *info = EngFuncs::GetCvarString( "_h9upd_info" );
++		if( state != m_state || strcmp( info, m_info ))
 +		{
 +			m_state = state;
++			snprintf( m_info, sizeof( m_info ), "%s", info );
 +			switch( state )
 +			{
 +			case HIDDEN:
@@ -138,7 +149,20 @@ index 3ab299e..020732b 100644
 +				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
 +				break;
 +			case NEWER:
-+				SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				if( m_info[0] )
++				{
++					snprintf( m_hint, sizeof( m_hint ), L( "A patch is ready (%s): update the game, the HD textures or both" ), m_info );
++					SetNameAndStatus( L( "Update Game" ), m_hint );
++				}
++				else SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				break;
++			case AHEAD:
++				SetNameAndStatus( L( "Ahead of Update" ), L( "You are working with an experimental build of HAVOC 9." ));
++				break;
++			case REPAIR:
++				snprintf( m_hint, sizeof( m_hint ), L( "Your files differ from build %s (%s): put the published files back" ),
++					EngFuncs::GetCvarString( "_h9upd_build" ), m_info[0] ? m_info : L( "files differ" ));
++				SetNameAndStatus( L( "Repair Game" ), m_hint );
 +				break;
 +			case UNREACHABLE:
 +				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
@@ -154,7 +178,7 @@ index 3ab299e..020732b 100644
 +				Hide();
 +			else
 +			{
-+				SetGrayed( state != NEWER );
++				SetGrayed( state != NEWER && state != REPAIR );
 +				Show();
 +			}
 +		}
@@ -216,13 +240,15 @@ index 3ab299e..020732b 100644
 +	int m_said = -1;       // the engine's _h9upd_msgn last seen, -1 before the first Think
 +	int m_errUntil = 0;    // the red line shows until then
 +	char m_err[160] = "";
++	char m_info[96] = "";  // _h9upd_info last seen
++	char m_hint[192] = ""; // the hint made from it (SetNameAndStatus keeps the pointer)
 +	bool m_looked = false;
 +	HIMAGE m_wave[8] = {};
 +};
  #endif // !__EMSCRIPTEN__
  
  class CMenuMain: public CMenuFramework
-@@ -226,6 +439,7 @@ private:
+@@ -226,6 +465,7 @@ private:
  	void _Init() override;
  	void _VidInit( ) override;
  	void Think() override;
@@ -230,7 +256,7 @@ index 3ab299e..020732b 100644
  
  	void VidInit(bool connected);
  	void ListGame(bool connected);
-@@ -267,6 +481,9 @@ private:
+@@ -267,6 +507,9 @@ private:
  	// H9: Link your Account / Unlink your Account, and its dialog
  	CMenuH9LinkButton h9link;
  	CMenuH9LinkDialog h9linkDialog;
@@ -240,7 +266,7 @@ index 3ab299e..020732b 100644
  #endif
  
  	bool bTrainMap;
-@@ -336,24 +553,30 @@ void CMenuMain::H9LinkCb()
+@@ -336,24 +579,30 @@ void CMenuMain::H9LinkCb()
  }
  
  // H9: the column, as VidInit lays it out, makes room for Link your Account in the row above Quit,
@@ -276,7 +302,7 @@ index 3ab299e..020732b 100644
  }
  #endif
  
-@@ -549,6 +772,14 @@ void CMenuMain::_Init( void )
+@@ -549,6 +798,14 @@ void CMenuMain::_Init( void )
  	h9link.Hide();
  	h9linkDialog.Link( this );
  	AddItem( h9link );
@@ -291,7 +317,7 @@ index 3ab299e..020732b 100644
  #endif
  }
  
-@@ -681,6 +912,43 @@ void CMenuMain::Think()
+@@ -681,6 +938,43 @@ void CMenuMain::Think()
  	CMenuFramework::Think();
  }
  

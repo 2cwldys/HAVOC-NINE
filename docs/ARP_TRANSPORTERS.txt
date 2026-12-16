@@ -1,0 +1,68 @@
+TRANSPORTER PADS
+================
+ARP_H9Transporter.sma, arp_h9_transporter. A pad and a console that take players to another place on the same map, in the transporter's light
+(ARP_H9Beam), on any map that has configs\arp\maps\<map>\transporters.ini.
+
+  1. For players       2. For mappers: transporters.ini       3. For SMAK-built maps       4. Settings       5. What to look at in a game
+
+
+1. FOR PLAYERS
+--------------
+ * Press E on a transporter's console. You, and everybody standing on its pad, hold still for 3 seconds: a violet shimmer rises round each of you,
+   with a hum that climbs. Then the light closes over the place you stood, and you arrive at the other end in the same light.
+ * Who moves meanwhile stays where he is ("You stay here"). Up to 8 go at once.
+ * Once it has gone it rests for 2 seconds: "The transporter is busy" until then.
+ * ON adv_space_asteroid: the pad stands in the Tube Queen's arena at the bottom of the mine, on the side of the way out to lift 3. It takes you to
+   Cinder Station, before the adventure gate, where there is air. It is the quick way out of the mine.
+
+
+2. FOR MAPPERS: transporters.ini
+--------------------------------
+ configs\arp\maps\<map>\transporters.ini. Lines that start with ; # or // are notes.
+
+   [transporter mine]               a transporter, by a name of your own; up to 8 on a map
+   console = mine_console           the func_button entities whose netname or targetname this is: E on one starts it (up to 4)
+   pad = x0 y0 z0 x1 y1 z1          optional: who stands here goes along (his origin, the middle of his body). Without it only who presses E goes
+   to = x y z yaw                   where one arrives: the floor under his feet, and the way he looks. One line for each who may go at once, up to 8.
+                                    Each takes the first that nobody else takes and nothing stands in
+   hold = 3                         optional: the seconds to hold still, 1 to 10
+   title = Cinder Station           optional: where it goes, as the players are told
+
+ THE CONSOLE: a func_button with spawnflags 1 (it does not move) and wait 1, named by NETNAME. With the plugin off it is a button that does nothing.
+ It goes one way: for a way back, a second transporter at the other end.
+ Check it on the server: arp_h9_transporter_status lists each transporter, the console found, the pad and the places to arrive. One whose console
+ is not found, or with no place to arrive, is left out, and the log says so.
+ The light is ARP_H9Beam's (arp_h9_beamfx 1). Without it the game's own teleport flash and a violet tint of the view stand in.
+
+
+3. FOR SMAK-BUILT MAPS
+----------------------
+ export-map\transporter.mjs makes one: the pad (a disc with a glowing light in it), three posts with emitters round it, the console with its screen
+ toward the pad, the lights, and its [transporter] section; transportersIni() writes the whole file. Nothing is built where they arrive.
+
+   import { transporter, transportersIni } from "../transporter.mjs";
+   const pad = transporter({ name: "mine", at: [450, 5100, -4064], face: "n", to: [[-770, -2730, 0, 180], ...], title: "Cinder Station", hold: 3 });
+   (pad.brushes into a func_detail, pad.entities among the entities)
+   writeFileSync("transporters.ini", transportersIni({ map, transporters: [pad] }));
+
+ export-map\adv_space_asteroid\build.mjs uses it for the mine's transporter and writes out\transporters.ini, which goes to
+ configs\arp\maps\adv_space_asteroid\ in H9XASH and in apollo-rp\base.
+
+
+4. SETTINGS
+-----------
+ configs\arp\arp.cfg:
+   arp_h9_transporter   1    the switch (the plugin's own default is 0): 0 the consoles do nothing
+ It runs on adventure maps as well (ARP_Core's list of the plugins kept there).
+ For other plugins: ARP_H9Beam's H9Beam_Moved(id,x,y,z), by callfunc, shows a player who has just been moved from x y z on the same map: the light
+ where he was, and he arrives where he is now.
+
+
+5. WHAT TO LOOK AT IN A GAME
+----------------------------
+ Not yet seen in a game (2026-12-14). On adv_space_asteroid:
+   * E on the console in the Tube Queen's arena, alone: 3 seconds of shimmer and hum, then the station before the gate, looking at it.
+   * Two or three on the pad, one presses E: all arrive, side by side, none inside another.
+   * Step off the pad while it holds: "You stay here", and the others still go.
+   * E again at once: "The transporter is busy".
+   * arp_h9_beamfx 0: the plain teleport flash. arp_h9_transporter 0: nothing happens.

@@ -91,6 +91,55 @@ static unsigned char g_iFailedWaypoints[MAX_WAYPOINTS];
 
 extern CBotGlobals gBotGlobals;
 
+// ---- H9 (CHANGE 26): GoldSrc or Xash, and the size of the map ------------------------------------------------------
+static bool s_bH9XashKnown = false;
+static bool s_bH9Xash = false;
+static float s_fH9WorldSpan = 4096.0f;
+
+bool H9_IsXash()
+{
+	if (!s_bH9XashKnown)
+	{
+		s_bH9Xash = CVAR_GET_POINTER("host_ver") != nullptr;
+		s_bH9XashKnown = true;
+	}
+	return s_bH9Xash;
+}
+
+float H9_WorldSpan()
+{
+	return s_fH9WorldSpan;
+}
+
+void H9_WorldInit()
+{
+	s_fH9WorldSpan = 4096.0f;
+}
+
+// On Xash, the diagonal of the box the loaded waypoints fill, never under 4096
+static void H9_MeasureWaypoints()
+{
+	if (!H9_IsXash() || num_waypoints <= 0)
+		return;
+	Vector vLo(H9_XASH_COORD, H9_XASH_COORD, H9_XASH_COORD), vHi(-H9_XASH_COORD, -H9_XASH_COORD, -H9_XASH_COORD);
+	bool bAny = false;
+	for (int i = 0; i < num_waypoints; i++)
+	{
+		if (waypoints[i].flags & W_FL_DELETED)
+			continue;
+		const Vector& v = waypoints[i].origin;
+		vLo.x = std::min(vLo.x, v.x);
+		vLo.y = std::min(vLo.y, v.y);
+		vLo.z = std::min(vLo.z, v.z);
+		vHi.x = std::max(vHi.x, v.x);
+		vHi.y = std::max(vHi.y, v.y);
+		vHi.z = std::max(vHi.z, v.z);
+		bAny = true;
+	}
+	if (bAny)
+		s_fH9WorldSpan = std::max(4096.0f, (vHi - vLo).Length());
+}
+
 int CWaypointLocations::bucketOf(const float fCoord, const bool bXY)
 {
 	const float fReach = bXY ? WPT_LOC_REACH_XY : WPT_LOC_REACH_Z;
@@ -517,7 +566,8 @@ bool WaypointLoad(edict_t* pEntity)
 
 			header.mapname[31] = 0;
 
-			if (std::strcmp(header.mapname, STRING(gpGlobals->mapname)) == 0)
+			// H9 (CHANGE 26): the header keeps 31 letters of the map's name, so a longer name is matched on those
+			if (std::strncmp(header.mapname, STRING(gpGlobals->mapname), sizeof header.mapname - 1) == 0)
 			{
 				int i;
 
@@ -538,7 +588,11 @@ bool WaypointLoad(edict_t* pEntity)
 					//TODO: Experimental optimisation using waypoint_origin [APG]RoboCop[CL]
 					const Vector& waypoint_origin = waypoints[i].origin;
 
-					if (std::fabs(waypoint_origin.x) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.y) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.z) > WPT_LOC_REACH_Z)
+					// H9 (CHANGE 26): on Xash anywhere in the big world; on GoldSrc within the buckets, as before
+					const bool bOutside = H9_IsXash()
+						? std::fabs(waypoint_origin.x) > H9_XASH_COORD || std::fabs(waypoint_origin.y) > H9_XASH_COORD || std::fabs(waypoint_origin.z) > H9_XASH_COORD
+						: std::fabs(waypoint_origin.x) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.y) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.z) > WPT_LOC_REACH_Z;
+					if (bOutside)
 					{
 						BotMessage(pEntity, 0, "ERROR!!! Invalid waypoint (id: %d) origin outside map !!!", i);
 						waypoints[i].flags |= W_FL_DELETED;
@@ -570,6 +624,8 @@ bool WaypointLoad(edict_t* pEntity)
 				}
 
 				gBotGlobals.m_bWaypointsHavePaths = true;  // keep track so path can be freed
+
+				H9_MeasureWaypoints(); // H9 (CHANGE 26)
 			}
 			else
 			{
@@ -655,12 +711,14 @@ void AutoWaypoint()
 		Vector vOrigin = pNode->v.origin;
 
 			// hit the floor
-		UTIL_TraceLine(vOrigin, Vector(0, 0, -4096.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
+		// H9 (CHANGE 26): straight down and up from the node; upstream traced to the points (0,0,-4096) and (0,0,4096),
+		// across the map wherever the node stood
+		UTIL_TraceLine(vOrigin, vOrigin - Vector(0, 0, 8192.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
 
 		Vector min = tr.vecEndPos;
 
 			// hit the ceiling
-		UTIL_TraceLine(vOrigin, Vector(0, 0, 4096.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
+		UTIL_TraceLine(vOrigin, vOrigin + Vector(0, 0, 8192.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
 
 		const Vector max = tr.vecEndPos;
 

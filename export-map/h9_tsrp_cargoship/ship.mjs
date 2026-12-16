@@ -2,9 +2,12 @@
 // interior, one texture theme (the hive's cyber set, embedded). A tall vaulted hold with curved ribs, the spine bridge
 // through it and upper catwalks joined by a cross catwalk; a vaulted spine; a round engine room round its core; crew
 // rooms with cut corners and curved ceiling coves; a cockpit with a curved glass nose and a wrap-around console.
-// It is a sub-BSP: entities named for the ship plugin (ship_terminal, ship_fuel, ship_boarding, ship_crate_N,
+// It is a sub-BSP: entities named for the ship plugin (ship_terminal, ship_fuel, ship_boarding, ship_transporter, ship_crate_N,
 // airlock_outer, cargo_ramp). BSP2, Xash, 4 threads.   node ship.mjs   (map and pictures in out)
+// Air (ARP_H9Air, docs\ARP_AIR.txt): on a vacuum map the inside has air (marks named ship_h9_air) and both ways out are airlocks
+// that cycle (ship_lock: the starboard lock; ship_stern: the stern door to the pad and an inner door behind it). Elsewhere they are plain doors.
 // Units: x stern to bow, y port (+) / starboard (-), z: hold floor 0, main deck 128.
+import { heavyLock } from "../heavy.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
@@ -21,7 +24,14 @@ const { planOfSource, planOf, viewsOf } = await import(SMAK + "check/maps/draw.m
 const { readBsp } = await import(SMAK + "core/maps/bsp.mjs");
 const { readWad } = await import(SMAK + "core/maps/wad.mjs");
 const { png } = await import(SMAK + "core/image.mjs");
-const { renumberStyles } = await import(SMAK + "make/maps/restyle.mjs");
+// light styles moved out of the host map's way (100 up); SMAK may not have it: then the ship must have no switched light (styles 0 and 255 only)
+const { renumberStyles } = await import(SMAK + "make/maps/restyle.mjs").catch(() => ({
+  renumberStyles: (bytes) => {
+    const odd = readBsp(bytes).faces.flatMap((f) => f.styles).filter((s) => s !== 0 && s !== 255);
+    if (odd.length) throw new Error("light styles " + [...new Set(odd)].join(" ") + " and no SMAK make/maps/restyle.mjs to move them");
+    return { bytes };
+  },
+}));
 
 const OUT = HERE + "out";
 const PREV = HERE + "out/previews";
@@ -153,6 +163,18 @@ for (const [x, y] of crates) add(crate([x - 32, y - 32, 0], [x + 32, y + 32, 64]
 add(crate([908, 80, 64], [972, 144, 128]));
 add(box([452, -112, 0], [460, 112, 4], { name: "stripes2", scale: 1 })); // hazard stripes at the ramp bay's mouth
 
+// ---- the transporter pad: in the middle of the ramp bay, where people come in by the stern, an emitter over it in the ceiling ----
+// Whoever comes aboard (boards, beams up) stands on it (ship_boarding); E at its console beams down to what the ship is in orbit of
+// (ARP_H9Ships). Violet, as the adventure gate and ARP_H9Beam's light: textures of the ship's own (padtex.mjs, in h9ship.wad). No sprite: a
+// ship that lands in a running game may not find one loaded. The round textures have their middle on multiples of 96 at scale 0.75.
+const PAD = [288, 0], PAD_R = 48, PADTEX = (name) => ({ name, scale: 0.75 });
+add(cylinder("z", PAD, PAD_R + 10, 0, 4, { top: FRAME, sides: FRAME, bottom: FRAME }, { sides: 24, snap: 1 })); // its base
+add(cylinder("z", PAD, PAD_R, 4, 10, { top: PADTEX("h9_padtop"), sides: { name: "h9_padrim", scale: 0.375 }, bottom: FRAME }, { sides: 24, snap: 1 })); // the pad, its edge glowing
+add(cylinder("z", PAD, PAD_R + 4, 100, 112, { top: FRAME, sides: { name: "h9_padrim", scale: 0.75 }, bottom: PADTEX("h9_padhalo") }, { sides: 24, snap: 1 })); // the emitter over it
+// the console: on the port wall, square to the pad's middle, its screen toward it
+{ const min = [264, 100, 0], max = [312, 112, 36]; add(box(min, max, { sides: FRAME, top: FRAME, bottom: FRAME })); } // its stand
+{ const min = [260, 96, 36], max = [316, 112, 78]; add(box(min, max, fitted("h9_padscreen", [128, 96], min, max, { whole: true, faces: ["south"], rest: FRAME }))); } // its screen
+
 // ---- the engine room: core, platform ring, the fuel intake --------------------------------------------------------
 add(cylinder("z", [220, 0], 48, 128, 320, "cyberpc", { sides: 16, snap: 1 }));
 add(arch("z", { centre: [220, 0], radius: 64, outer: 80, angles: [0, 360], pieces: 16, snap: 1 }, 128, 144, FRAME)); // the ring round the core's foot
@@ -224,11 +246,11 @@ add(prism("y", [[560, 470], [880, 470], [700, 640], [630, 640]], -8, 8, HULL)); 
 { const min = [628, -10, 630], max = [652, 10, 646]; add(box(min, max, fitted("cyber_white", [64, 32], min, max, { whole: true }))); } // its beacon
 
 const entities = [
-  textureLights([1600, 0, 200], { cyber_white: [235, 240, 255, 3600], cyber_blue: [120, 170, 255, 2400], lights01: [255, 235, 210, 2400], cyberlight3: [255, 60, 40, 1400], cybermon: [90, 160, 255, 140], cypermonitorblu: [90, 150, 255, 180], cyberpc: [60, 220, 200, 160], core01: [255, 200, 120, 90] }),
+  textureLights([1600, 0, 200], { cyber_white: [235, 240, 255, 3600], cyber_blue: [120, 170, 255, 2400], lights01: [255, 235, 210, 2400], cyberlight3: [255, 60, 40, 1400], cybermon: [90, 160, 255, 140], cypermonitorblu: [90, 150, 255, 180], cyberpc: [60, 220, 200, 160], core01: [255, 200, 120, 90], h9_padrim: [180, 90, 255, 260], h9_padhalo: [170, 100, 255, 320], h9_padscreen: [150, 90, 255, 60] }),
   ...[560, 700, 980, 1140].map((x) => light([x, 0, 330], { color: [200, 215, 255], brightness: 190 })),
   ...hullLightPlaces([-60, -528, -60], [1908, 528, 646]).map((o) => light(o, { color: [205, 215, 245], brightness: Number(process.env.H9_HULL ?? 250) })), // the outside, from every side
   ...[560, 840, 1120].map((x) => light([x, 0, 70], { color: [255, 210, 150], brightness: 150 })),
-  light([300, 0, 60], { color: [255, 200, 120], brightness: 170 }),
+  light([400, 0, 60], { color: [255, 200, 120], brightness: 120 }), // the ramp bay, toward the hold (the pad has its own)
   ...[1290, 1400, 1510, 420].map((x) => light([x, 0, 250], { color: [235, 240, 255], brightness: 130 })),
   light([104, 0, 90], { color: [255, 200, 120], brightness: 110 }),
   light([140, 100, 260], { color: [120, 200, 255], brightness: 190 }),
@@ -240,21 +262,50 @@ const entities = [
   pointEntity("info_target", [1790, 0, 180], { targetname: "ship_terminal" }),
   pointEntity("info_target", [1620, -140, 180], { targetname: "ship_cargo" }), // the side screen: it opens the hold
   pointEntity("info_target", [92, 0, 176], { targetname: "ship_fuel" }),
-  pointEntity("info_target", [1486, -168, 165], { targetname: "ship_boarding" }),
+  pointEntity("info_target", [PAD[0], PAD[1], 47], { targetname: "ship_boarding" }), // on the transporter pad: whoever comes aboard
+  pointEntity("info_target", [PAD[0], 90, 40], { targetname: "ship_transporter" }), //  at the pad's console: E there
+  light([PAD[0], PAD[1], 60], { color: [170, 100, 255], brightness: 200 }), //          the pad's own light
+  light([PAD[0], 84, 56], { color: [170, 110, 255], brightness: 60 }), //               the console's screen
+  // the pad's light in the air, over the pad and under the emitter, which bodies pass through (drawn additive: its dark is nothing)
+  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R - 4, 10, 11, PADTEX("h9_padglow"), { sides: 24, snap: 1 })], { rendermode: 5, renderamt: 150 }),
+  brushEntity("func_illusionary", [cylinder("z", PAD, PAD_R, 99, 100, PADTEX("h9_padglow"), { sides: 24, snap: 1 })], { rendermode: 5, renderamt: 150 }),
   ...[1, -1].map((side, i) => pointEntity("info_target", [-72, 330 * side, 220], { targetname: "ship_exhaust_" + (i + 1) })), // where the engines glow in flight
   ...crates.map(([x, y], i) => pointEntity("info_target", [x, y, 72], { targetname: "ship_crate_" + (i + 1) })),
-  // the doors: one whole door picture on each face of the leaf, centred; they slide up when walked to
-  ...[[1284, 72, 1356, 88, "cyberdoor4", [192, 176]], [1450, 72, 1522, 88, "cyberdoor4", [192, 176]], [1284, -88, 1356, -72, "cyberdoor4", [192, 176]], [1450, -88, 1522, -72, "cyberdoor", [128, 128]]].map(
-    ([x0, y0, x1, y1, tex, size]) => { const min = [x0, y0, 128], max = [x1, y1, 224]; return brushEntity("func_door", [box(min, max, fitted(tex, size, min, max, { whole: true, faces: ["north", "south"], rest: FRAME }))], { angles: [-90, 0, 0], speed: 140, wait: 3, lip: 4 }); },
+  // the doors: one whole door picture on each face of the leaf, centred; they slide up when walked to. The airlock's inner one is named
+  // for ARP_H9Air (a netname: the ship plugin leaves it alone), which works it with the outer one on a vacuum map
+  ...[[1284, 72, 1356, 88, "cyberdoor4", [192, 176]], [1450, 72, 1522, 88, "cyberdoor4", [192, 176]], [1284, -88, 1356, -72, "cyberdoor4", [192, 176]], [1450, -88, 1522, -72, "cyberdoor", [128, 128], { netname: "ship_lock_inner" }]].map(
+    ([x0, y0, x1, y1, tex, size, keys = {}]) => { const min = [x0, y0, 128], max = [x1, y1, 224]; return brushEntity("func_door", [box(min, max, fitted(tex, size, min, max, { whole: true, faces: ["north", "south"], rest: FRAME }))], { angles: [-90, 0, 0], speed: 140, wait: 3, lip: 4, ...keys }); },
   ),
-  (() => { const min = [1450, -264, 128], max = [1522, -248, 224]; return brushEntity("func_door", [box(min, max, fitted("bigcyberdoor", [128, 128], min, max, { whole: true, faces: ["north", "south"], rest: FRAME }))], { targetname: "airlock_outer", angles: [-90, 0, 0], speed: 80, wait: -1, lip: 4 }); })(),
+  (() => { const min = [1450, -264, 128], max = [1522, -248, 224]; return brushEntity("func_door", [box(min, max, fitted("bigcyberdoor", [128, 128], min, max, { whole: true, faces: ["north", "south"], rest: FRAME }))], { targetname: "airlock_outer", netname: "ship_lock_outer", angles: [-90, 0, 0], speed: 80, wait: -1, lip: 4 }); })(),
+  // the stern's inner door, at the end of the way out: with the stern door it makes the stern an airlock
+  (() => { const min = [144, -64, 0], max = [160, 64, 112]; return brushEntity("func_door", [box(min, max, fitted("mtl8_cargo_door", [256, 128], min, max, { whole: true, faces: ["east", "west"], rest: FRAME }))], { netname: "ship_stern_inner", angles: [-90, 0, 0], speed: 90, wait: 4, lip: 4 }); })(),
+  // air (ARP_H9Air): marks, a cube in each corner of the room they stand for (the entity's bounds are the room, less a unit), never drawn. The rooms
+  // with air leave out the two airlocks, whose air the plugin keeps. Both locks cycle only in a bay (h9_when docked): in open space or in flight
+  // there is nowhere to go, the starboard lock is a room with air like the rest, and its outer door stays shut (named, it opens to no touch).
+  ...(() => {
+    const mark = (min, max, keys) => brushEntity("func_illusionary", [box(min.map((v) => v + 1), min.map((v) => v + 3), "black"), box(max.map((v) => v - 3), max.map((v) => v - 1), "black")], { rendermode: 2, renderamt: 0, ...keys }); // 1 unit off the walls
+    // a room with air is there parked (no h9_when) and, a copy, in flight (h9_when flight): reTS places nothing else while a ship flies
+    const air = (min, max) => [mark(min, max, { netname: "ship_h9_air" }), mark(min, max, { netname: "ship_h9_air", h9_when: "flight" })];
+    return [
+      ...air([160, -192, 0], [1220, 192, 400]), //    the ramp bay, the hold, the spine aft
+      ...air([60, -160, 120], [380, 160, 320]), //    the engine room
+      ...air([1220, -88, 128], [1560, 88, 304]), //   the spine fore, to the crew rooms' doors
+      ...air([1240, 88, 128], [1400, 248, 288]), //   crew quarters
+      ...air([1416, 88, 128], [1556, 248, 288]), //   galley
+      ...air([1240, -248, 128], [1400, -88, 288]), // captain's cabin
+      ...air([1560, -152, 128], [1892, 152, 304]), // cockpit
+      mark([1416, -264, 128], [1556, -72, 288], { netname: "ship_lock_h9_airlock", message: "ship_lock_outer ship_lock_inner", h9_when: "docked" }),
+      mark([1416, -264, 128], [1556, -72, 288], { netname: "ship_lock_h9_air", h9_when: "sealed" }), // the same room away from a bay (sealed: in flight too)
+      mark([44, -64, 0], [160, 64, 112], { netname: "ship_stern_h9_airlock", message: "ship_stern_outer ship_stern_inner", h9_when: "docked" }),
+    ];
+  })(),
   // the stern: h9_when (h9_subbsp.cpp) places the door that opens and the ramp to the pad only in a bay, and a wall that looks
   // like the shut door in space and in flight; the airlock's hole is shut in flight, when its door is not there
   ...(() => {
     const min = [44, -64, 0], max = [60, 64, 112], leaf = () => box(min, max, fitted("mtl8_cargo_door", [256, 128], min, max, { whole: true, faces: ["east", "west"], rest: FRAME }));
     const lock = [[1450, -264, 128], [1522, -248, 224]];
     return [
-      brushEntity("func_door", [leaf()], { h9_when: "docked", angles: [-90, 0, 0], speed: 90, wait: 4, lip: 4 }),
+      brushEntity("func_door", [leaf()], { h9_when: "docked", netname: "ship_stern_outer", angles: [-90, 0, 0], speed: 90, wait: 4, lip: 4 }),
       brushEntity("func_wall", [leaf()], { h9_when: "sealed" }),
       brushEntity("func_wall", [prism("y", [[44, 0], [44, -60], [-150, -60]], -60, 60, { name: "gratefloorcyber", scale: 0.5 })], { h9_when: "docked" }),
       brushEntity("func_wall", [box(...lock, fitted("bigcyberdoor", [128, 128], ...lock, { whole: true, faces: ["north", "south"], rest: FRAME }))], { h9_when: "flight" }),
@@ -280,13 +331,13 @@ writeFileSync(file, writeMap(map));
 // checked as it stands in a bay: the stand-ins for the doors ("sealed", "flight") are never there together with them
 const whenOf = (e) => e.h9_when ?? e.keys?.h9_when ?? e.properties?.h9_when;
 const docked = { ...map, entities: entities.filter((e) => !["sealed", "flight"].includes(whenOf(e))) };
-if (docked.entities.length !== entities.length - 2) throw new Error("the stand-ins were not found");
+if (docked.entities.length !== entities.length - 10) throw new Error("the stand-ins were not found"); // 2 walls, the lock's room away from a bay, 7 rooms in flight
 const plan = checkPlan(docked, { textures });
 for (const e of plan.errors) console.log("ERROR: " + e);
 for (const w of plan.warnings) console.log("warning: " + w);
 if (plan.errors.length) process.exit(1);
 // every part of the ship is walked to from the airlock, doors open (the outer doors and the stern's stand-ins left out)
-const SPOTS = { "ramp bay": [300, 0, 10], "stern door": [84, 0, 10], "hold floor": [840, 0, 10], bridge: [700, 0, 138], "engine room": [330, 60, 138], "spine, aft": [420, 0, 138], "spine, fore": [1400, 0, 138],
+const SPOTS = { "transporter pad": [PAD[0], PAD[1], 18], "ramp bay": [300, 0, 10], "stern door": [84, 0, 10], "hold floor": [840, 0, 10], bridge: [700, 0, 138], "engine room": [330, 60, 138], "spine, aft": [420, 0, 138], "spine, fore": [1400, 0, 138],
   "starboard catwalk": [1000, -136, 250], "port catwalk": [1000, 136, 250], "cross catwalk": [840, 0, 250], "crew quarters": [1320, 150, 138], galley: [1512, 160, 138], cabin: [1320, -150, 138], cockpit: [1640, 60, 138] };
 const walk = reachOf(docked, { from: [[1486, -168, 165]], to: Object.values(SPOTS), open: ["airlock_outer"], parts: false, touch: 24 });
 const cut = Object.entries(SPOTS).filter(([, at]) => !((walk.walked(at[0], at[1], at[2] + 8) ?? -Infinity) >= at[2] - 18)).map(([name]) => name);
@@ -295,6 +346,7 @@ if (cut.length) process.exit(1);
 if (process.argv[2] === "check") process.exit(0);
 save("source-plan.png", planOfSource(map));
 const compilers = findCompilers({ folder: HERE + "../sdhlt-goldsrc-net/tools" });
+heavyLock("cargo ship compile");                  // one heavy job at a time (../heavy.mjs)
 const result = compileMap(file, { wads: [WAD, SHIPWAD], wadinclude: true, compilers, engine: "xash", format: "bsp2", threads: 4, vis: false, args: { hlbsp: ["-nofill"] } });
 console.log(compileSummary(result));
 if (!result.bsp) process.exit(1);

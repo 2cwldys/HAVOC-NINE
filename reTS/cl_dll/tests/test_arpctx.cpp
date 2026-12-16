@@ -634,14 +634,14 @@ static void TestHooks()
 	CHECK(init.find("H9ArpCtx_Init();") != std::string::npos);
 	CHECK(vid.find("H9ArpCtx_VidInit();") != std::string::npos);
 	// the cursor, the keys (before the inventory's) and the mouse buttons (before the inventory's)
-	CHECK(vp.find("H9ArpInv_IsUp() || H9ArpCtx_IsUp()") != std::string::npos);
-	const size_t kc = vp.find("H9ArpCtx_KeyInput(down, keynum)"), ki = vp.find("H9ArpInv_KeyInput(down, keynum)");
+	CHECK(vp.find("H9ArpWindow_IsUp() || MSCharSel_IsUp()") != std::string::npos);
+	const size_t kc = vp.find("H9ArpCtx_KeyInput(down, keynum)"), ki = vp.find("H9ArpInv_KeyInput(down, keynum, pszCurrentBinding)");
 	CHECK(kc != std::string::npos && ki != std::string::npos && kc < ki);
 	const size_t mc = in.find("H9ArpCtx_HandleMouse(mstate)"), mi = in.find("H9ArpInv_HandleMouse(mstate)");
 	CHECK(mc != std::string::npos && mi != std::string::npos && mc < mi);
 	CHECK(in.find("else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())") != std::string::npos);
-	// the protocol: 11 with the menu and the faction window, 10 without that window, 9 without the menu, 5 without the inventory window
-	CHECK(vgh.find("#define H9V_PROTOCOL 11") != std::string::npos);
+	// the protocol: 12 with the menu and the faction window, 10 without that window, 9 without the menu, 5 without the inventory window
+	CHECK(vgh.find("#define H9V_PROTOCOL 12") != std::string::npos);
 	CHECK(vgh.find("#define H9V_PROTOCOL_NO_CTXMENU 9") != std::string::npos);
 	CHECK(vg.find("H9ArpCtx_Wanted() ? (H9Faction_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_FACTION) : H9V_PROTOCOL_NO_CTXMENU") != std::string::npos);
 	CHECK(vg.find("H9V_PROTOCOL_NO_INVENTORY") != std::string::npos);

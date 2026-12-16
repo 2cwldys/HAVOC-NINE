@@ -117,6 +117,11 @@ forward ARP_H9_ItemCount(id,itemid,old,num)
 // called when you can register items
 forward ARP_RegisterItems()
 
+// H9: called right after ARP_RegisterItems has run in every plugin, again in the order of plugins.ini, and before any ARP_Init:
+// items added after a release are registered here, after every other one, so that no item's number moves, and ARP_NPCs still
+// finds them for the salesmen of npcs.ini
+forward ARP_RegisterLateItems()
+
 stock ARP_FindItem(searchstring[])
 {
 	new Results[1]

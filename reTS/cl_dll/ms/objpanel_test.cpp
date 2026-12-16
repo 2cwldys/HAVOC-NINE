@@ -119,7 +119,7 @@ static void Keys()
 	CHECK(KeyRow(k[0], MODE_ROLEPLAY, false, "mouse3", out, sizeof(out)) && !strcmp(out, "MOUSE3"));
 	CHECK(!KeyRow(k[0], MODE_ROLEPLAY, false, nullptr, out, sizeof(out)));
 	CHECK(KeyRow(k[2], MODE_ROLEPLAY, false, nullptr, out, sizeof(out)) && !strcmp(out, "/menu"));
-	CHECK(!KeyRow(k[2], MODE_ADVENTURE, false, "m", out, sizeof(out)));
+	CHECK(KeyRow(k[2], MODE_ADVENTURE, false, "m", out, sizeof(out)) && !strcmp(out, "M"));
 	CHECK(RoleplayMap("maps/h9_tsrp_hive.bsp") && RoleplayMap("maps/TSRP_City.bsp") && RoleplayMap("rp_x") && RoleplayMap("ts_rp_x"));
 	CHECK(!RoleplayMap("maps/adv_warp.bsp") && !RoleplayMap("") && !RoleplayMap(nullptr));
 }

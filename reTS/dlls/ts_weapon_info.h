@@ -69,7 +69,8 @@ enum tsweapon_t
 	TSW_MG42 = 42,         // H9 addition: the red laser MG42, an energy machine gun, steady only mounted (bipod, red energy cells)
 	TSW_SMARTPISTOL = 43,  // H9 addition: the smart pistol, the Glock-18's row (9 mm); its shots bend to Smart Link locks (TS_IsSmartWeapon)
 	TSW_SMARTSMG = 44,     // H9 addition: the smart SMG, the MP7-PDW's row (5.7 mm); likewise a smart gun
-	TSW_COUNT = 45
+	TSW_MININGLASER = 45,  // H9 addition: the mining laser, a tool (the M60's models and row): red beam, mining cells, barely hurts anyone
+	TSW_COUNT = 46
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -78,8 +79,10 @@ enum tsweapon_t
 #define TS_CALIBER_PLASMA 15
 // The red laser MG42 fires the same plasma in red, from its own reserve: the red energy cell, caliber 16.
 #define TS_CALIBER_REDCELL 16
-inline bool TS_IsEnergyWeapon(int t) { return t == TSW_LASERRIFLE || t == TSW_MG42; }
-inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS_CALIBER_REDCELL; }
+// The mining laser fires the MG42's red plasma from its own reserve: the mining cell, caliber 17.
+#define TS_CALIBER_MINING 17
+inline bool TS_IsEnergyWeapon(int t) { return t == TSW_LASERRIFLE || t == TSW_MG42 || t == TSW_MININGLASER; }
+inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS_CALIBER_REDCELL || c == TS_CALIBER_MINING; }
 // The MG42's mount. It is the weapon's hold stance (CTSGun::m_bHoldPosition: right click deploys the bipod), taken only when
 // the player lies down (the slide after a dive, landed and still) or rests the gun on cover in front of the view. Mounted,
 // its spread and view kick are MG42_MOUNTED_SCALE of the M60's; a player who fires it unmounted gets MG42_UNMOUNTED_SPREAD
@@ -127,6 +130,9 @@ inline bool TS_IsCustomWeapon(int t) { return t >= TSW_PPSH41 && t < TSW_COUNT; 
 // out, and BuyWeapon refuses them, so a typed tkw cannot buy one) nor in the match mode's classes: they are sold by Apollo
 // RP's dealers and found on an adventure.
 inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SMARTSMG; }
+// Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
+// one either): the smart guns, and the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes.
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER; }
 
 // Weapon stats — a clean modern subset of the original 988-byte s_weapon_info,
 // holding the fields CTSGun actually uses. Values recovered from each
@@ -297,8 +303,8 @@ struct s_weapon_info
 // Per-caliber ammo: the 16 calibers, the mag/magazine size, and the max reserve (rounds),
 // from compile_ammo_info (@0x6f51c). Indices match the weapon iCaliber + the FGD ts_groundammo
 // magsN keyvalues (magN -> caliber N). Caliber 14 (7.62 x 25mm, the PPSh-41's), 15 (plasma cells, the
-// laser rifle's) and 16 (red energy cells, the MG42's) are H9's.
-#define TS_NUM_CALIBERS 17
+// laser rifle's), 16 (red energy cells, the MG42's) and 17 (mining cells, the mining laser's) are H9's.
+#define TS_NUM_CALIBERS 18
 // s_ammo_info — the per-caliber ammo table (original 0x38-byte struct; offsets are
 // provenance). Built by compile_ammo_info (chained from compile_weapons_info).
 struct s_ammo_info

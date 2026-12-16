@@ -1,9 +1,10 @@
 THE MONSTERS OF HAVOC 9 -- what they do and their numbers
 =========================================================
 
-Eighty-nine monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
-with their toxic, acid and alpha kinds, and three more bosses for adventure maps.
-How to change one or add one is in docs\MSSCRIPT.txt, sections 4 and 5.
+Ninety-four monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
+with their toxic, acid and alpha kinds, the Lobber Mutant, four Crystal mutants and three more bosses for the asteroid (adv_space_asteroid).
+How to change one or add one is in docs\MSSCRIPT.txt, sections 4 and 5. The derelict ship (adv_space_derelict_1) uses plain mutants and a Huge
+Mutant as its boss, The Captain, with 4000 health (export-map\adv_space_derelict_1\strike.mjs).
 
 PLACING ONE. Every monster below can be brought into the game by an admin:
     msscript_monster_place <name or script>   on the spot you look at; words of the name are enough (toxic ant, tube queen)
@@ -70,7 +71,41 @@ THE HIVE'S FURTHER MUTANTS (roleplay maps and the other game modes). Each comes 
     Tube Mutant            Keeps its distance. Shoots needles from afar, lobs a spread of blinding poison globs, runs from those who come close.
     Huge Mutant            The Mutant grown huge. Swings hard, and every few seconds a blow that carries its disease. Needs a wide spot.
 
-THREE MORE BOSSES (for an adventure map's info_ms_boss; no map has them yet)
+THE CRYSTAL MUTANTS (adv_space_asteroid's mine, levels 2 and 3; any map can place them). Mutants grown through with the asteroid's crystals
+(monsters\mutant_variant_crystal.script): tougher than an alpha, their blows half as hard again, little harm from fire, cold and poison, more from
+lightning. Each glows in the colour of the crystal it has grown, with a light that goes with it. As it dies it bursts into shards of that colour
+that cut whoever stands within 140 units (18), and in 65 of 100 its body holds that crystal (search it with the use key). Which crystal: on the
+asteroid's level 2 Verdite (55) or Aurite (45); on level 3 Aurite (45), Pyrope (40) or Voidstone (15); on any other map Quartz, Azurite,
+Verdite or Aurite. The crystals are Apollo RP's items (ARP_H9Mining, docs\ARP_MINING.txt): where Apollo RP is not on, the body holds none.
+    Crystal Skeleton Mutant  A dead miner of the asteroid: the Skeleton Mutant in its alpha paint under the glow. Its fall as if dead is no death:
+                             it bursts only at its real one.
+    Crystal Brute Mutant     The Brute Mutant, lightning, leap and gas, grown through with crystal.
+    Crystal Crawler Mutant   The Crawler Mutant, its claws and tongue, grown through with crystal.
+    Crystal Lobber Mutant    The Lobber Mutant (below) grown through with crystal, in its alpha paint under the glow, with a model of its own
+                             (models\msscript\monsters\lobber_mutant_crystal.mdl): crystals of its kind grow from its back, the tops of its
+                             shoulders and its arms, and what it picks up and holds over its head to throw is a cluster of the asteroid's
+                             crystals (the map's own, modelling\make-crystals.mjs), not a rock. Its skin is its crystal (0 Quartz, 1 Azurite,
+                             2 Verdite, 3 Aurite, 4 Pyrope, 5 Voidstone), so what it holds, grows and throws are one colour. It throws a chunk of
+                             its crystal (a mined crystal piece of its kind, big and tumbling: Apollo RP's models\h9\w_crystal.mdl) that
+                             explodes where it lands and throws out 8 splinters, real crystal shards of its kind flying outward, each hurting
+                             the one it strikes, teammates included: where you stand matters. They never strike the Lobber itself.
+
+THE LOBBER MUTANT (any map; on adv_space_asteroid two on the surface and one on level 2; its Crystal kind one on level 2 and two on level 3).
+A big hive brute that throws rock: from afar it picks up a lump and lobs it in an arc at you (it bursts where it lands, hurting everyone
+near, and shakes the ground); up close it punches and hammers. After a few throws it runs off to a new spot. Needs a wide spot.
+Master Sword Classic's Troll Lobber (monsters\lobber_mutant.script; its rock items\proj_lobber_rock.script), on Classic's troll's model
+painted again. The thrown things' numbers:
+    Lobber Mutant            DMG_ROCK 20-30 at the middle of the burst, less out to the rock's PROJ_AOE_RANGE 160 (items\proj_lobber_rock)
+    Crystal Lobber Mutant    DMG_CHUNK 22-28 (x 1.5, its blows half as hard again: 33-42) at the middle of the explosion, less out to the
+                             chunk's PROJ_AOE_RANGE 180, the splash radius (items\proj_crystal_chunk); then SPLINTERS 8 splinters
+                             (items\proj_crystal_splinter), evenly round from 20 units out and a few degrees upward at SPLINTER_SPEED 550:
+                             they come down a few hundred units away. Each does DMG_SPLINTER 7-9 (x 1.5: 10-13) to the one it strikes and no
+                             one else; one standing near the burst is struck by one, now and then two, about what the old splinter cut was
+                             (12 to everyone within 240), one further off seldom. The chunk asks the Lobber to toss them (only a monster
+                             tosses a projectile, msscript\src\monsters\projectile.cpp): if the Lobber has died while it flew, the chunk
+                             cuts everyone within SPLINTER_RANGE 240 for SPLINTER_DMG 12 instead. On adv_ maps the difficulty raises all of it.
+
+THREE MORE BOSSES (adv_space_asteroid's mine, one to a level; any adventure map's info_ms_boss can name them)
     Cyclopus               A one-eyed giant with a blade. Phase 1: a smash at whoever is in front of it and a sweep all round it, each after its guard
                            goes up. Under 66 percent: a leap at you that throws everyone near where it lands. Under 33 percent: calls two Crawler
                            Mutants and a Stealth Mutant (five alive at most), and everything comes sooner.
@@ -82,6 +117,14 @@ THREE MORE BOSSES (for an adventure map's info_ms_boss; no map has them yet)
                            throws out Tube Mutants of any kind from her sack (three alive at most; they die with her). Under 66 percent:
                            her sack swells, and every 30 seconds she raises her arms and lobs a glob of blinding poison at every player
                            within 1,500 units each second for 8 seconds. Under 33 percent: everything comes sooner.
+
+ON adv_space_asteroid the map gives the bosses more health than their scripts (info_ms_boss's health; the scripts stay as they are for other maps):
+Cyclopus 11,000, Insane Cancer 9,000, Tube Queen 14,000, each then 75 percent more for each other player near, as the script counts them. Each boss's
+body holds Spice (the Cyclopus and the Insane Cancer 1 or 2 in 35 of 100, the Tube Queen 4 to 6 and a Voidstone Crystal in half), and its chest
+gives every player in the fight crystals: Pyrope from each, Voidstone from the Tube Queen's (export-map\adv_space_asteroid\strike.mjs).
+On any map, each of the three bosses' scripts also gives its body an Abyss Ichor in 5 of 100 (BOSS_ICHOR_CHANCE; items\abyss_ichor.script, Apollo RP's
+item, the rare part of the Clarity Serum that cures an addiction to Spice: docs\ARP_MINING.txt, 6). A whole strike of the asteroid, three bosses, gives
+one about one time in seven.
 
 Numbers that stand in the middle of a script and so are not in the table: the Stealth Mutant's fire does 22, the Toxic one's spore 18.
 
@@ -100,6 +143,7 @@ With msscript_difficulty 2 these are doubled. msscript_difficulty_show prints th
 
 XP. "XP set" is the number in the script (NPC_GIVE_EXP or NPC_BASE_EXP). Classic's base makes more of it: x 4, then x 1.5 with one player on the
 server and 0.5 more for each further one. A boss gets x 8 besides. "XP" in the table is the result for one player. It is shared by the damage each player did.
+A killed player is worth experience too: arp_h9_kill_xp (300) and arp_h9_kill_xp_level (50) for each level of his (ARP_H9Ranks, docs\COMMANDS.txt).
 
 KIND decides what a kill may leave. Fodder is under 200 health, tough from 200, a boss from 3,000 (msscript\src\plugin\ammo.cpp).
 
@@ -112,7 +156,10 @@ On adv_ maps:
     heavy ammo                         1%          8%          100%
     a health item                      15%         45%         one for each player
 
-Rolled gear comes from bosses and the strike's chest there. On roleplay maps every kind leaves the same: special ammo in 25% of the kills, heavy ammo
+Rolled gear comes from bosses and the strike's chest there. A map can give its monsters more to carry (info_ms_spawn's and the others' key carry, and a
+chest's key items: msscript\src\plugin\strike.cpp): on adv_space_asteroid the tough monsters of each level carry that level's crystals now and then
+(the surface Quartz in 20 of 100; level 1 Azurite 20, Verdite 10; level 2 Verdite 20, Aurite 10; level 3 Aurite 20, Pyrope 8), the Crystal mutants their
+own, the bosses Spice. On roleplay maps every kind leaves the same: special ammo in 25% of the kills, heavy ammo
 in 10%, and rolled gear now and then (MSRoll_PickDrop in msscript\src\character\rolls.cpp). Credits, fuel, grenades and health items lie in the body: search
 it with the use key. In the other game modes a kill leaves nothing.
 
@@ -128,6 +175,11 @@ On roleplay maps at the dark spots of ts\addons\msscript\mutants\MAP.txt. In the
     msscript_mutants_every 240     seconds between two, on average
     msscript_mutants_spot 1        how many of them may have come at one spot
     msscript_mutants_all 1         0: on roleplay maps only
+    msscript_mutants_strong 0      that percent of them are of the strongest kinds; h9_mw_asteroid sets 50
+
+The strongest kinds are the list in ts\addons\msscript\mutants\strong.ini: one kind a line, with how often it comes against the others
+(as shipped: every mutant of 600 health or more, each as often). A map with its own <map>.strong.ini beside it uses that instead. The
+list says who comes, not how strong: health and damage stay the script's. Read as a map starts; msscript_mutants_show names the list.
 
 Monsters and bots fight each other, and so do monsters and turrets.
 
@@ -225,6 +277,11 @@ Huge Mutant                                  huge_mutant  1100-1400     320   19
 Toxic Huge Mutant                      huge_mutant_toxic       2190     640   3846       20-50   tough   demon    50   120
 Acid Huge Mutant                        huge_mutant_acid       2000     610   3666       20-50   tough   demon    50   120
 Alpha Huge Mutant                      huge_mutant_alpha       2750     830   4986       20-50   tough   demon    50   120
+Crystal Skeleton Mutant          skeleton_mutant_crystal       1250     430   2586   0 or 5-15   tough   demon    32    96
+Crystal Brute Mutant                brute_mutant_crystal       1900     640   3846           -   tough   demon    96    72
+Crystal Crawler Mutant            crawler_mutant_crystal        780     200   1206       10-20   tough   demon    32    48
+Lobber Mutant                              lobber_mutant    800-950     260   1566  0 or 15-35   tough   demon    48   125
+Crystal Lobber Mutant              lobber_mutant_crystal       1700     560   3366  0 or 15-35   tough   demon    48   125
 Excavator                                      boss_mech       9000     300  14448     150-250    boss  undead    72   200
 Cyclopus                                   boss_cyclopus       8000     280  13488     150-250    boss  undead    72   104
 Insane Cancer                          boss_insanecancer       6000     240  11568     120-200    boss   demon    64    86
@@ -319,6 +376,11 @@ Huge Mutant                       1   1.25      1      1        2  0.25       0 
 Toxic Huge Mutant                 1   1.25      1      1        2  0.25       0     1
 Acid Huge Mutant                  1   1.25      1      1        2  0.25     0.5     1
 Alpha Huge Mutant                 1   1.25      1      1     0.25  0.25       0     1
+Crystal Skeleton Mutant           1      1    1.2    1.5     0.25  0.25    0.25     3
+Crystal Brute Mutant           0.75   0.75   0.94   1.12     0.19  0.19    0.19  1.12
+Crystal Crawler Mutant            1      1      1    1.5     0.25  0.25    0.25     1
+Lobber Mutant                   0.8    0.8    0.8   0.88        1   0.8     0.4     0
+Crystal Lobber Mutant           0.8    0.8    0.8    1.2      0.2   0.2     0.2     0
 Excavator                         1      1      1   1.25     0.75     1       0     1
 Cyclopus                          1      1      1      1     1.25  0.75     0.5     1
 Insane Cancer                   0.9      1      1      1      1.5  0.75       0     0
@@ -526,6 +588,12 @@ Huge Mutant             ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Toxic Huge Mutant       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Acid Huge Mutant        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Alpha Huge Mutant       H9V_DOT 3   H9V_DMG_MULTI 1.4   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
+Crystal Skeleton Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   ATTACK_DAMAGE_LOW/HIGH 12-20
+Crystal Brute Mutant    H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   FREQ_SPECIAL 10-20
+                        DMG_LSHIELD 1
+Crystal Crawler Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_LICK 6-10   DMG_CLAW1 9-16   DMG_CLAW2 9-16
+Lobber Mutant           DMG_ROCK 20-30   DMG_PUNCH 9-13   DMG_HAMMER 14-18
+Crystal Lobber Mutant   DMG_CHUNK 22-28   DMG_SPLINTER 7-9   H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DMG_PUNCH 9-13   DMG_HAMMER 14-18
 Excavator               SWEEP_FREQ 4.5   SWEEP_DMG_LOW/HIGH 5-8   STOMP_FREQ 6   STOMP_DMG 30   ROCKET_FREQ 10   ROCKET_DMG 34
                         CHARGE_FREQ 14   CHARGE_DMG 28   DRONE_FREQ 22
 Cyclopus                SMASH_FREQ 3.5   SMASH_DMG 32   SWEEP_FREQ 6   SWEEP_DMG 22   LEAP_FREQ 11   LEAP_DMG 30   SUMMON_FREQ 25

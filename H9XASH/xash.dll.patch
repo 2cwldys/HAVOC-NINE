@@ -43,6 +43,7 @@ engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PA
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor and -update.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update and -follow.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow and -gamemusic.patch (PATCH_CHANGELOG.md)
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -7723,6 +7724,105 @@ Lines of the previous diff that this build replaced, kept here:
 -		return;
 Diff sha256 597d49698dbbd536421b0f667f1407fca9f6736ea7a0ee8f65e0b2c18aad488a, the diff below.
 
+Generated Mon 12/14/2026 16:25:48.00, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++// H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname.
++	qboolean on;
++		if( !Q_stricmp( mapname, "h9_tsrp_space" ))
++	Cvar_Set( "hostname", name );
+Diff sha256 84417748afeaa766b8ae35f617187fd8bb94d1cb3bb3d8bc20413df22cb4cea0, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -12254,10 +12354,10 @@ index 00000000..27324d17
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
 new file mode 100644
-index 00000000..31ec872c
+index 00000000..8244e2da
 --- /dev/null
 +++ b/engine/client/cl_h9ships.c
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,499 @@
 +/*
 +cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
 +Copyright (C) 2026 HAVOC 9
@@ -12370,6 +12470,52 @@ index 00000000..31ec872c
 +{
 +	if( Q_strcmp( cl_h9ship_text.string, text ))
 +		Cvar_DirectFullSet( &cl_h9ship_text, text, 0 );
++}
++
++/*
++==============
++whose game it is
++
++A ship or a gate starts this player's own game, and its name says whose it is (SV_H9ShipName). The character's name, not the
++player's: the one the list of ships has for its slot, or the one he goes by on the roleplay server he leaves.
++==============
++*/
++static char hs_who[32];
++
++static void H9Ships_SetWho( int slot )
++{
++	char key[64], at[64], name[64];
++	char *text, *p;
++
++	hs_who[0] = 0;
++	if( slot > 0 && ( text = p = (char *)FS_LoadFile( H9SHIPS_FILE, NULL, true )) != NULL )
++	{
++		while(( p = COM_ParseFile( p, key, sizeof( key ))) != NULL )
++		{
++			if( Q_strcmp( key, "character" ))
++				continue;
++			if(( p = COM_ParseFile( p, at, sizeof( at ))) == NULL || ( p = COM_ParseFile( p, name, sizeof( name ))) == NULL )
++				break;
++			if( Q_atoi( at ) == slot )
++			{
++				Q_strncpy( hs_who, name, sizeof( hs_who ));
++				break;
++			}
++		}
++		Mem_Free( text );
++	}
++	if( !hs_who[0] && cls.state == ca_active && cl.playernum >= 0 && cl.playernum < MAX_CLIENTS )
++		Q_strncpy( hs_who, cl.players[cl.playernum].name, sizeof( hs_who ));
++}
++
++// told once: the game that starts next
++const char *CL_H9Ships_Who( void )
++{
++	static char who[32];
++
++	Q_strncpy( who, hs_who, sizeof( who ));
++	hs_who[0] = 0;
++	return who;
 +}
 +
 +// the answer as a string of printable characters and line ends
@@ -12555,6 +12701,7 @@ index 00000000..31ec872c
 +		H9Ships_End( NULL );
 +		H9Ships_Password( NULL );
 +		Cvar_Set( "_h9join_next", "Boarding your ship" );
++		H9Ships_SetWho( hs.slot );
 +		Cbuf_AddTextf( "menu_h9ship_start %d %s\n", Q_atoi( word[3] ), word[4] );
 +	}
 +	else if( !Q_strcmp( word[2], "wait" ) && n >= 5 )
@@ -12643,6 +12790,7 @@ index 00000000..31ec872c
 +		Con_Printf( S_USAGE "h9_adv_start <adv_map> [character slot]\n" );
 +		return;
 +	}
++	H9Ships_SetWho( 0 );
 +	// the server this player leaves, for the way back (a plain address only; the way back is checked again when it is used)
 +	Cbuf_AddTextf( "menu_h9adv_start %s %d %s\n", map, bound( 0, slot, 99 ), cls.state == ca_active && H9Ships_Address( cls.servername ) ? cls.servername : "-" );
 +	Cvar_Set( "_h9join_next", "Through the gate" ); // the head of the join screen (cl_h9join.c)
@@ -12697,6 +12845,11 @@ index 00000000..31ec872c
 +
 +void CL_H9Ships_Frame( void )
 +{
++}
++
++const char *CL_H9Ships_Who( void )
++{
++	return "";
 +}
 +
 +void CL_H9Ships_Init( void )
@@ -18760,7 +18913,7 @@ index c1b3ef13..c6e08258 100644
  
  	switch( cls.scrshot_action )
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2dac..44dcd062 100644
+index e5db2dac..13199a04 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -18811,7 +18964,7 @@ index e5db2dac..44dcd062 100644
  extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
-@@ -803,6 +814,10 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -803,6 +814,11 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  void CL_NotifyServerListResponse( void );
  qboolean CL_NetRequestSend( net_request_t *nr );
  void CL_Escape_f( void );
@@ -18819,10 +18972,11 @@ index e5db2dac..44dcd062 100644
 +void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
 +void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
 +void CL_H9Ships_Frame( void );
++const char *CL_H9Ships_Who( void );
  
  //
  // cl_demo.c
-@@ -953,6 +968,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
+@@ -953,6 +969,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
  qboolean CL_DispatchUserMessage( const char *pszName, int iSize, void *pbuf );
  qboolean CL_RequestMissingResources( void );
  void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto );
@@ -18830,7 +18984,7 @@ index e5db2dac..44dcd062 100644
  void CL_ParseServerTime( sizebuf_t *msg, connprotocol_t proto );
  void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto );
  void CL_ParseTextMessage( sizebuf_t *msg );
-@@ -996,6 +1012,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
+@@ -996,6 +1013,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
  void CL_InitNetgraph( void );
  void SCR_DrawNetGraph( void );
  
@@ -18842,7 +18996,7 @@ index e5db2dac..44dcd062 100644
  //
  // cl_view.c
  //
-@@ -1006,6 +1027,11 @@ qboolean V_PreRender( void );
+@@ -1006,6 +1028,11 @@ qboolean V_PreRender( void );
  void V_PostRender( void );
  void V_RenderView( void );
  
@@ -18854,7 +19008,7 @@ index e5db2dac..44dcd062 100644
  //
  // cl_pmove.c
  //
-@@ -1031,6 +1057,11 @@ void CL_SetIdealPitch( void );
+@@ -1031,6 +1058,11 @@ void CL_SetIdealPitch( void );
  //
  void CL_ParseQuakeMessage( sizebuf_t *msg );
  
@@ -18866,7 +19020,7 @@ index e5db2dac..44dcd062 100644
  //
  // cl_frame.c
  //
-@@ -1060,6 +1091,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
+@@ -1060,6 +1092,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
  qboolean CL_EntitySetRemapColors( cl_entity_t *e, model_t *mod, int top, int bottom );
  void CL_ClearAllRemaps( void );
  
@@ -18879,7 +19033,7 @@ index e5db2dac..44dcd062 100644
  //
  // cl_render.c
  //
-@@ -1074,12 +1111,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
+@@ -1074,12 +1112,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
  //
  qboolean CL_ConvertImageToWAD3( const char *filename );
  
@@ -18921,7 +19075,7 @@ index e5db2dac..44dcd062 100644
  //
  // cl_tent.c
  //
-@@ -1180,10 +1246,20 @@ void S_ExtraUpdate( void );
+@@ -1180,10 +1247,20 @@ void S_ExtraUpdate( void );
  void UI_UnloadProgs( void );
  qboolean UI_LoadProgs( void );
  void UI_UpdateMenu( float realtime );
@@ -18942,7 +19096,7 @@ index e5db2dac..44dcd062 100644
  void UI_GetCursorPos( int *pos_x, int *pos_y );
  void UI_SetCursorPos( int pos_x, int pos_y );
  void UI_ShowCursor( qboolean show );
-@@ -1234,6 +1310,7 @@ void SCR_FreeCinematic( void );
+@@ -1234,6 +1311,7 @@ void SCR_FreeCinematic( void );
  qboolean SCR_PlayCinematic( const char *name );
  qboolean SCR_DrawCinematic( void );
  qboolean SCR_NextMovie( void );
@@ -18950,7 +19104,7 @@ index e5db2dac..44dcd062 100644
  void SCR_RunCinematic( void );
  void SCR_StopCinematic( void );
  void CL_PlayVideo_f( void );
-@@ -1265,6 +1342,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
+@@ -1265,6 +1343,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
  //
  void ID_Init( void );
  void ID_GetMD5ForAddress( char *key, netadr_t adr, size_t size );
@@ -22833,7 +22987,7 @@ index d1fe48e2..c82a4b75 100644
  	if( isworld )
  	{
 diff --git a/engine/common/model.c b/engine/common/model.c
-index b93b896a..c39728c6 100644
+index b93b896a..1f7c0294 100644
 --- a/engine/common/model.c
 +++ b/engine/common/model.c
 @@ -72,7 +72,7 @@ static void Mod_Modellist_f( void )
@@ -22845,7 +22999,74 @@ index b93b896a..c39728c6 100644
  			break;
  		default:
  			color_str = S_RED;
-@@ -115,8 +115,8 @@ Mod_FreeUserData
+@@ -88,6 +88,56 @@ static void Mod_Modellist_f( void )
+ 	Con_Printf( "\n" );
+ }
+ 
++#if !XASH_DEDICATED
++static qboolean Mod_TextureUsedByOther( const model_t *mod, int texnum )
++{
++	for( int i = 0; i < mod_numknown; i++ )
++	{
++		const model_t *other = &mod_known[i];
++
++		if( other == mod || other->needload == NL_UNREFERENCED || other->type != mod_brush || !other->mempool || Q_strchr( other->name, '*' ))
++			continue;
++
++		for( int j = 0; j < other->numtextures; j++ )
++		{
++			const texture_t *tx = other->textures[j];
++
++			if( tx && ( tx->gl_texturenum == texnum || tx->fb_texturenum == texnum || tx->dt_texturenum == texnum ))
++				return true;
++		}
++	}
++
++	return false;
++}
++
++/*
++================
++Mod_KeepSharedTextures
++
++A texture that comes from a file (materials/common, a WAD, a detail texture) is one for every BSP that uses its name. A map that
++goes must not take the ones a BSP model the next map keeps still has: a ship's textures were gone after the hive's, whose names it
++shares. The last BSP that uses a texture frees it (engine-h9-sharedtex.patch)
++================
++*/
++static void Mod_KeepSharedTextures( model_t *mod )
++{
++	for( int i = 0; i < mod->numtextures && mod->textures; i++ )
++	{
++		texture_t *tx = mod->textures[i];
++
++		if( !tx )
++			continue;
++
++		if( tx->gl_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->gl_texturenum ))
++			tx->gl_texturenum = 0;
++		if( tx->fb_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->fb_texturenum ))
++			tx->fb_texturenum = 0;
++		if( tx->dt_texturenum > 0 && Mod_TextureUsedByOther( mod, tx->dt_texturenum ))
++			tx->dt_texturenum = 0;
++	}
++}
++#endif
++
+ static void Mod_UnloadRenderData( model_t *mod )
+ {
+ #if !XASH_DEDICATED
+@@ -100,6 +150,9 @@ static void Mod_UnloadRenderData( model_t *mod )
+ 	case mod_sprite:
+ 		Mod_SpriteUnloadTextures( mod->cache.data );
+ 		break;
++	case mod_brush:
++		Mod_KeepSharedTextures( mod );
++		break;
+ 	default:
+ 		break;
+ 	}
+@@ -115,8 +168,8 @@ Mod_FreeUserData
  */
  static void Mod_FreeUserData( model_t *mod )
  {
@@ -22856,7 +23077,7 @@ index b93b896a..c39728c6 100644
  		return;
  
  	if( Host_IsDedicated() )
-@@ -144,7 +144,7 @@ void Mod_FreeModel( model_t *mod )
+@@ -144,7 +197,7 @@ void Mod_FreeModel( model_t *mod )
  	if( !mod || mod->needload == NL_UNREFERENCED )
  		return;
  
@@ -22865,7 +23086,7 @@ index b93b896a..c39728c6 100644
  	{
  		Mod_FreeUserData( mod );
  		Mem_FreePool( &mod->mempool );
-@@ -256,7 +256,7 @@ model_t *Mod_FindName( const char *filename, qboolean trackCRC )
+@@ -256,7 +309,7 @@ model_t *Mod_FindName( const char *filename, qboolean trackCRC )
  	{
  		if( !Q_stricmp( mod->name, modname ))
  		{
@@ -22874,7 +23095,7 @@ index b93b896a..c39728c6 100644
  				mod->needload = NL_PRESENT;
  			else
  				mod->needload = NL_NEEDS_LOADED;
-@@ -308,8 +308,10 @@ static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
+@@ -308,8 +361,10 @@ static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
  		return NULL;
  	}
  
@@ -22887,7 +23108,7 @@ index b93b896a..c39728c6 100644
  	{
  		mod->needload = NL_PRESENT;
  		return mod;
-@@ -475,6 +477,8 @@ static void Mod_PurgeStudioCache( void )
+@@ -475,6 +530,8 @@ static void Mod_PurgeStudioCache( void )
  		if( mod_known[i].type == mod_studio )
  			mod_known[i].submodels = NULL;
  
@@ -22896,7 +23117,7 @@ index b93b896a..c39728c6 100644
  		if( mod_known[i].name[0] == '*' )
  			Mod_FreeModel( &mod_known[i] );
  		else
-@@ -498,6 +502,8 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+@@ -498,6 +555,8 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
  	if( !Q_stricmp( mod_known->name, name ))
  		return mod_known;
  
@@ -22905,7 +23126,7 @@ index b93b896a..c39728c6 100644
  	// free sequence files on studiomodels
  	Mod_PurgeStudioCache();
  
-@@ -509,6 +515,17 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+@@ -509,6 +568,17 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
  
  	ASSERT( pworld == mod_known );
  
@@ -25934,10 +26155,20 @@ index 3df187a8..07add09f 100644
  	{
  		file_t *f = FS_Open( "progs.dat", "rb", false );
 diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
-index 985e4388..aa21f502 100644
+index 985e4388..44401cf5 100644
 --- a/engine/server/sv_main.c
 +++ b/engine/server/sv_main.c
-@@ -867,6 +867,10 @@ void SV_Init( void )
+@@ -17,6 +17,9 @@ GNU General Public License for more details.
+ #include "server.h"
+ #include "net_encode.h"
+ #include "platform/platform.h"
++#if !XASH_DEDICATED
++#include "client.h"
++#endif
+ 
+ // server cvars
+ CVAR_DEFINE_AUTO( sv_lan, "0", 0, "server is a lan server ( no heartbeat, no authentication, no non-class C addresses, 9999.0 rate, etc." );
+@@ -867,6 +870,10 @@ void SV_Init( void )
  
  	SV_InitHostCommands();
  
@@ -25948,7 +26179,7 @@ index 985e4388..aa21f502 100644
  	Cvar_Getf( "protocol", FCVAR_READ_ONLY, "displays server protocol version", "%i", PROTOCOL_VERSION );
  	Cvar_Get( "suitvolume", "0.25", FCVAR_ARCHIVE, "HEV suit volume" );
  	Cvar_Get( "gamedir", GI->gamefolder, FCVAR_READ_ONLY, "game folder" );
-@@ -875,6 +879,7 @@ void SV_Init( void )
+@@ -875,6 +882,7 @@ void SV_Init( void )
  	Cvar_Get( "sv_precache_meshes", "1", FCVAR_ARCHIVE, "cache SOLID_CUSTOM meshes before level loading" );	// Paranoia 2 cvar
  	Cvar_Get( "servercfgfile", "server.cfg", 0, "name of dedicated server configuration file" );
  	Cvar_Get( "lservercfgfile", "listenserver.cfg", 0, "name of listen server configuration file" );
@@ -25956,28 +26187,32 @@ index 985e4388..aa21f502 100644
  
  	Cvar_RegisterVariable( &sv_zmax );
  	Cvar_RegisterVariable( &sv_wateramp );
-@@ -1102,6 +1107,49 @@ static void SV_FreeClients( void )
+@@ -1102,6 +1110,65 @@ static void SV_FreeClients( void )
  	}
  }
  
-+// H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname.
++// H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname, "<player>'s ship".
++// The gate of a city starts an adventure map the same way: that one is "<player>'s adventure", on every adventure map of it.
++// The player is his character where the client knows it (CL_H9Ships_Who).
 +// The player's own name for servers comes back on any other map of the game (a landing is a map change) and when
 +// it ends; back on the space map the ship's name is taken again
 +static struct
 +{
-+	qboolean on;
++	qboolean on, adventure;
 +	string   own, ship;
 +} h9name;
 +
 +void SV_H9ShipName( const char *mapname )
 +{
 +	const char *name = Cvar_VariableString( "_h9_shipname" );
++	string who;
++	char *tail;
 +
 +	if( !name[0] )
 +	{
 +		if( !h9name.on )
 +			return;
-+		if( !Q_stricmp( mapname, "h9_tsrp_space" ))
++		if( h9name.adventure ? !Q_strnicmp( mapname, "adv_", 4 ) : !Q_stricmp( mapname, "h9_tsrp_space" ))
 +		{
 +			if( !Q_strcmp( hostname.string, h9name.own ))
 +				Cvar_DirectFullSet( &hostname, h9name.ship, hostname.flags );
@@ -25989,7 +26224,19 @@ index 985e4388..aa21f502 100644
 +	if( !h9name.on )
 +		Q_strncpy( h9name.own, hostname.string, sizeof( h9name.own ));
 +	h9name.on = true;
-+	Cvar_Set( "hostname", name );
++	h9name.adventure = !Q_strnicmp( mapname, "adv_", 4 );
++	Q_strncpy( who, name, sizeof( who ));
++	if(( tail = Q_strstr( who, "'s ship" )) != NULL )
++	{
++		*tail = 0;
++#if !XASH_DEDICATED
++		const char *character = CL_H9Ships_Who();
++		if( character[0] )
++			Q_strncpy( who, character, sizeof( who ));
++#endif
++		Q_strncat( who, h9name.adventure ? "'s adventure" : "'s ship", sizeof( who ));
++	}
++	Cvar_Set( "hostname", who );
 +	Cvar_Set( "_h9_shipname", "" );
 +	Q_strncpy( h9name.ship, hostname.string, sizeof( h9name.ship ));
 +}
@@ -26006,7 +26253,7 @@ index 985e4388..aa21f502 100644
  /*
  ================
  SV_Shutdown
-@@ -1122,6 +1170,8 @@ void SV_Shutdown( const char *finalmsg )
+@@ -1122,6 +1189,8 @@ void SV_Shutdown( const char *finalmsg )
  		return;
  	}
  
@@ -26015,7 +26262,7 @@ index 985e4388..aa21f502 100644
  	// don't forget to reset sv_background state
  	Cvar_DirectFullSet( &sv_background, "0", FCVAR_READ_ONLY );
  
-@@ -1140,6 +1190,7 @@ void SV_Shutdown( const char *finalmsg )
+@@ -1140,6 +1209,7 @@ void SV_Shutdown( const char *finalmsg )
  	NET_Config( false, false );
  	SV_DeactivateServer();
  	CL_Drop();

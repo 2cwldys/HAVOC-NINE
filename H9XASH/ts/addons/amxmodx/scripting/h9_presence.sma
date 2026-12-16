@@ -143,7 +143,8 @@
  * WHAT THIS SERVER RUNS. At each map start, and again every 20 minutes, the report lists every AMX Mod
  * X plugin that loaded, every AMX Mod X module in the modules folder and every Metamod plugin that
  * metamod's plugins.ini names and that is there: the file's name, a plugin's version and the SHA-256 of
- * the file. h9web checks the list against H9's official preset (docs/H9_PRESENCE.txt, section 4d): a
+ * the file. The recipe files of the crafting benches go on it too (H9Presence_File), as kind config, because they decide
+ * what the characters of the central database can make. h9web checks the list against H9's official preset (docs/H9_PRESENCE.txt, section 4d): a
  * server that runs only that is authenticated (the server browser's green chain, and its matches are
  * rated); one that runs anything else is not (the red chain), and nothing is blocked or kicked.
  * h9_authenticated 0 opts out on purpose: the report says authenticated: false, h9web lists the server
@@ -175,7 +176,7 @@
 #pragma dynamic 8192
 
 #define PLUGIN  "H9 Presence"
-#define VERSION "1.15"
+#define VERSION "1.16"
 #define AUTHOR  "2cwldys"
 
 #define MAX_BODY        (MAX_PLAYERS * ROOM_PER_PLAYER + 2048)   // the largest report, in bytes: every
@@ -197,6 +198,7 @@
 #define TASK_TICK  59200
 #define TASK_SOON  59201
 #define TASK_ENROLL 59202
+#define TASK_FILES 59205                 // the list of what the server runs, made again
 #define TASK_PUBLIC 59203                // h9_public: the list announcement, every 15 seconds
 #define TASK_PUBLIC1 59204               // and the first one, soon after the map's cvars are set
 #define TASK_REQUIRE 59600               // + slot: h9_require_account's check after the grace period
@@ -246,8 +248,12 @@ new g_sent_count = 0;
 new g_accepted = 0;                      // reports accepted since the map started
 new g_left_out = 0;                      // players left out of the last report for room
 
-// What the server runs (collect_components, once a map): 0 an AMX Mod X plugin, 1 a module, 2 a Metamod plugin
-new const COMP_KIND[][] = { "amxx", "module", "meta" };
+// What the server runs (collect_components, once a map): 0 an AMX Mod X plugin, 1 a module, 2 a Metamod plugin,
+// 3 a config file that a plugin asked to have listed (H9Presence_File)
+new const COMP_KIND[][] = { "amxx", "module", "meta", "config" };
+#define FILES_MAX 24
+new g_files_n = 0;
+new g_files[FILES_MAX][200];             // their paths from the game's folder
 new g_comp_n = 0;
 new g_comp_kind[COMP_MAX];
 new g_comp_file[COMP_MAX][48];
@@ -1475,6 +1481,54 @@ collect_components()
 		}
 		fclose(f);
 	}
+
+	for (new i = 0; i < g_files_n; i++)
+	{
+		new last = -1;
+		for (new c = 0; g_files[i][c]; c++)
+		{
+			if (g_files[i][c] == 47 || g_files[i][c] == 92)
+			{
+				last = c;
+			}
+		}
+		add_component(3, g_files[i][last + 1], "", g_files[i]);
+	}
+}
+
+/**
+ * A config file whose contents decide what central characters can get (ARP_H9Craft's recipes) is listed like a plugin, so
+ * h9web can tell an official server from one with recipes of its own. The plugin that read the files says so at each map
+ * start and when it reads them again: callfunc H9Presence_FilesBegin, then H9Presence_File for each.
+ */
+public H9Presence_FilesBegin()
+{
+	g_files_n = 0;
+	files_changed();
+}
+
+public H9Presence_File(const path[])
+{
+	if (g_files_n < FILES_MAX)
+	{
+		copy(g_files[g_files_n++], charsmax(g_files[]), path);
+		files_changed();
+	}
+}
+
+/** The list was made already: it is made again, once the plugin has named all its files. */
+files_changed()
+{
+	if (g_ready && !task_exists(TASK_FILES))
+	{
+		set_task(0.5, "task_files", TASK_FILES);
+	}
+}
+
+public task_files()
+{
+	g_comp_sent = false; // a report on its way still carries the old list
+	collect_components();
 }
 
 /** One file of the list: its kind, name, version and SHA-256; a file that is not there is left out. */
@@ -2938,7 +2992,7 @@ pres(pcvar, out[], len)
 
 /**
  * H9P_Mode in engine/client/cl_presence.c, in Pawn: the server's own word first (tsm_pres_siege,
- * tsm_pres_mode), then the map's name (h9_<mode>_ prefixes, then rp_ / tsrp_ for Roleplay), then
+ * tsm_pres_mode), then the map's name (h9_<mode>_ prefixes, adv_ for Adventure, then rp_ / tsrp_ for Roleplay), then
  * "match" for Match Mode, else Deathmatch.
  */
 mode_name(const map[], const key[], const siege[], out[], len)
@@ -3015,6 +3069,10 @@ mode_name(const map[], const key[], const siege[], out[], len)
 	else if (equal(name, "h9_ctf_", 7))
 	{
 		copy(out, len, "Capture the Flag");
+	}
+	else if (equal(name, "adv_", 4))
+	{
+		copy(out, len, "Adventure");
 	}
 	else if (equal(name, "rp_", 3) || equal(name, "tsrp_", 5) || contain(name, "_rp_") >= 0 || contain(name, "_tsrp_") >= 0)
 	{

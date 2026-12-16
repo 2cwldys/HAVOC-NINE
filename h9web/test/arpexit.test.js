@@ -126,6 +126,24 @@ describe("an unsafe end of a character's last session, told at the next claim", 
     assert.equal((await claim("Ghost", A)).unsafeExit, undefined, "told once");
   });
 
+  test("the host whose save said that leaving is safe (hold false) is not told; hold true marks him again", async () => {
+    await here(A, NAMES);
+    const at = await claim("Ghost", A, { host: true });
+    const save = async (hold, more = {}) => {
+      const ch = (await claim("Ghost", A, { host: true, reload: true })).character;
+      const r = await call("commit", A, { saves: [{ id: id("Ghost", A), slot: 1, rev: ch.rev, money: ch.money, bank: ch.bank, hold, ...more }] });
+      assert.equal(r.status, 200, r.text);
+      assert.equal(r.json.saves[0].error, undefined, r.text);
+    };
+    assert.equal(at.unsafeExit, undefined);
+    await save(false);
+    assert.equal((await claim("Ghost", A, { host: true })).unsafeExit, undefined);
+    await save(false);
+    await save(true);
+    assert.equal((await claim("Ghost", A, { host: true })).unsafeExit, true);
+    await release("Ghost", A, { clean: true });
+  });
+
   test("the host's map change (a release that says nothing, then the reload) is not an unsafe exit", async () => {
     await here(A, NAMES);
     await claim("Mouse", A, { host: true });

@@ -24,6 +24,7 @@
 #include "h9_ctxanim.h" // H9CtxAnim_DrawBeam
 #include "h9_weather.h" // H9Weather_DrawHud
 #include "h9_implantfx.h" // H9ImplantFx_DrawScreen
+#include "h9_rage.h" // H9Rage_DrawScreen
 
 #define MAX_LOGO_FRAMES 56
 
@@ -180,6 +181,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 
 	if (!intermission)
 		H9Weather_DrawHud(); // H9: the flash as the weather turns (h9_weather.cpp)
+	if (!intermission)
+		H9Rage_DrawScreen(); // H9: Spice's red rage haze and the withdrawal's flicker (h9_rage.cpp)
 	if (!intermission)
 		H9ImplantFx_DrawScreen(); // H9 adventure: the Sandevistan's green tint and the trail at the screen's edges (h9_implantfx.cpp)
 	if (!intermission)

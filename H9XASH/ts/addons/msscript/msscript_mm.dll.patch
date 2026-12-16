@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2827264 bytes
-SHA256        : 567FF0A77D5132F7CEB9E8AF4F28EAF0E3B3B28268753E599BB4D05E06AA3838
+Size          : 2560000 bytes (the build of 2026-12-15, item 65)
+SHA256        : ABF8548D566E49318B10088F4B03D9BF39FCD312B26D019EA2AA57F35F0BB520
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -512,3 +512,158 @@ History
     share), test\hitmath 233, elements 40, lang 72 as Classic, persist 41, shielding 29, all passing.
 
     msscript_mm.dll MD5 : a837584080e1a602f75ac300b1a11b6f
+
+53. The Crafting skill, and gear made at a bench (2026-12-14; docs\ARP_CRAFTING.txt)
+
+    compat\Stats\statdefs.h, core\stats.cpp: SKILL_CRAFTING after the others, one part, from 0; on the skills window (statsheet.cpp) and
+    not in the level and the title, which are the middle of the other skills. An older save loads as it is; an OLDER msscript_mm.dll that
+    saves a character drops the skill, so the servers are updated together. plugin\skillset.cpp: msscript_craft <player> <experience>,
+    answered level x 1000 + percent; several levels at once are learned one by one. character\rolls.cpp, .h: the version 2 of a roll is
+    gear made at a bench ("Bench-made." in its description); plugin\gearshare.cpp: msscript_gear_make marks what it makes, and
+    msscript_gear_worth answers " 1" behind the worth of such gear. Tests: persist 48, elements 40, hitmath 233, lang 72 as Classic,
+    shielding 29, msharness --selftest 233, all passing.
+
+    msscript_mm.dll MD5 : 389f02cec82a0beab9066f062e65cc73
+
+54. Experience for killing a player (2026-12-14; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt)
+
+    plugin\skillset.cpp: the server command msscript_kill_xp <killer> <victim> <base> <per level> [weapon], which Apollo RP's
+    ARP_H9Ranks gives at a player's death (arp_h9_kill_xp): base and so much for each level of the victim, in the skill of the
+    weapon (the death message's "Kung Fu" and "... Stock": Martial Arts; "Throwing ...": Small Arms; else what is in the hands),
+    shared out over its parts; a part rises by one level at most. The player's event log says it. Not seen in a game.
+
+    msscript_mm.dll MD5 : b9bf3865f9a16ba0a2007c46271df84b
+
+55. The mining laser, weapon 45 of H9's reTS (2026-12-14; docs\ARP_MINING.txt; with mp.dll change 67)
+
+    plugin\equip.cpp: TSW_MININGLASER 45, TSW_COUNT 46; caliber 17, its gear item gun_mininglaser and its view model h9/v_mininglaser.
+    plugin\ammo.cpp: its row (Mining Laser, caliber 17, 100 a clip), AMMO_TSW_MAX 46, calibers to 17. scripts\items\gun_mininglaser.script
+    (new; tools\package.mjs packs it): energy, fire, the special ammunition, its world model. Tables only: no test covers them. Not seen in a
+    game.
+
+    msscript_mm.dll MD5 : 4972005a7e6282576e8f22862f2e87fa
+
+56. The strongest mutants' share (2026-12-15; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt, docs\GAME_MODES.txt)
+
+    plugin\lurkers.cpp: the cvar msscript_mutants_strong <0 to 100> (default 0): that share of the mutants that come are picked among
+    the strongest kinds (s_StrongKinds: 1,100 health or more; item 57 makes it a list), as often as they come against each other; none of them fits the spot,
+    then any kind. h9_mw_asteroid's map config sets 50, game.cfg 0 on every map. Tests: lang 72 as Classic, elements 40, hitmath 233,
+    all passing. Not seen in a game.
+
+    msscript_mm.dll MD5 : 89299d3328206b3037519a32a0ddee49
+
+57. The strongest mutants are a list (2026-12-15; docs\MSSCRIPT_MONSTERS.txt, docs\COMMANDS.txt)
+
+    plugin\lurkers.cpp: msscript_mutants_strong's kinds come from addons\msscript\mutants\<map>.strong.ini when the map has one, else
+    mutants\strong.ini (new, shipped: every mutant of 600 health or more, 47 kinds, each as often), else the list built in (the same
+    47). A line: a kind's script, with or without monsters/, and how often it comes against the others (left out: its own weight);
+    a name that is no mutant of the table is left out with a console line. Read as a map starts; msscript_mutants_show names the list.
+    Tests: lang 72 as Classic, elements 40, hitmath 233, all passing. Not seen in a game.
+
+    msscript_mm.dll MD5 : ae1826506c7af786740e60aeb5c8cf6a
+
+58. What the strike's monsters carry, and the boss chest's items (2026-12-15; docs\MSSCRIPT.txt, docs\MSSCRIPT_MONSTERS.txt)
+
+    plugin\strike.cpp: a map's info_ms_monster, info_ms_spawn, info_ms_boss and wave spots take "carry": items its monsters carry
+    into their bodies, "item [count|least-most] [chance%]" separated by commas (each monster rolls its own; a script that is not
+    there is left out with a console line). info_ms_strike_chest takes "items" (the same list, rolled for each player's share and
+    given into the inventory as the share is taken; a share stays untaken while the inventory is full) and "rolls" (0 to 8, the
+    treasure rolls, default as before). plugin\carry_calc.h (new): the list's reading and its rolls, host-free, with 9 checks in
+    the selftest. adv_space_asteroid uses it for its crystals (items\crystal_*.script) and Spice (items\spice.script), ARP
+    belongings. Tests: lang 72 as Classic, elements 40, hitmath 242, shielding 29, persist 48, all passing; the harness ran the
+    crystal mutants' death (their shatter). Not seen in a game.
+
+    msscript_mm.dll MD5 : a3d447bd75efe6c403abb26ff0f80d76
+
+59. A projectile that spins (2026-12-15; docs\MSSCRIPT_MONSTERS.txt)
+
+    monsters\projectile.cpp, Projectile_Move: a projectile whose script set it spinning (setprop ent_me avelocity) keeps the
+    engine's turn in flight; every other one faces its way as before. For the Crystal Lobber Mutant's crystal chunk
+    (items\proj_crystal_chunk), new with the Lobber Mutant (monsters\lobber_mutant*.script, Classic's Troll Lobber). Tests: lang 72
+    as Classic, elements 40, hitmath 242, shielding 29, persist 48, all passing; the harness threw the rock and the chunk (the
+    chunk's kind, colour and spin read back). Not seen in a game.
+
+    msscript_mm.dll MD5 : d3c0d7b5b6db9b16c785f632e9fd2196
+
+60. The field doctor cures an addiction to Spice; the asteroid's bosses carry Abyss Ichor (2026-12-15; docs\IMPLANTS.txt, docs\ARP_MINING.txt)
+
+    plugin\doctor.cpp: on a server with Apollo RP's addiction to Spice (ARP_H9Mining, arp_h9_spice_addiction 1) an addicted player who
+    ducks and presses use before a field doctor is cured for arp_h9_spice_cure_price (25000) from his wallet, in place of the implants;
+    the doctor's hint says so to an addicted player. The plugin is asked by its server command arp_h9_spice_cure <entindex> [ask] and
+    answers in arp_h9_spice_cure_got; the money is ARP's to take, so m_Gold is not touched here. Without the cvar (no Apollo RP, or
+    an older ARP_H9Mining) nothing changes. Scripts: items\abyss_ichor.script (new, the BELONGING of ARP's Abyss Ichor), and the
+    Cyclopus, the Insane Cancer and the Tube Queen carry one in 100 / BOSS_ICHOR_CHANCE (5) each. Tests: lang 72 as Classic, elements 40,
+    hitmath 242, shielding 29, persist 48, all passing; the harness ran the three bosses. Not seen in a game.
+
+    msscript_mm.dll MD5 : e73484a54683bd11dd1351275131834f
+
+61. The strike's alarms play once and never stack (2026-12-15)
+
+    plugin\strike.cpp: StrikeSound plays each of the strike's sounds for a player once (the engine's SND_STOP_LOOPING): the boss's
+    bigwarning.wav has a loop mark, and played plainly it sounded until the map changed, a second boss adding another and a death
+    stopping none. A new sound of the strike first stops the lock's alarm and the boss's warning still sounding. Not seen in a game.
+
+    msscript_mm.dll MD5 : 758fc80642954ba7ebcab6091186c30e
+
+62. msscript_stat: a character's natural stat for Apollo RP's carry weight (2026-12-15; docs\ARP_CARRY.txt)
+
+    plugin\skillset.cpp: the server command msscript_stat <player index> <stat> answers in msscript_skill_got with a natural stat of
+    the player's character (Strength, Agility, ... by the names of stats.cpp; GetNatStat, worked out of his skills): 0 and up, -1 no
+    character in play, -2 not an adventure map, -4 no such stat. Apollo RP's ARP_H9Carry asks it for Strength, which adds
+    arp_h9_carry_strength kg a point (at most arp_h9_carry_strength_max) to what he can carry on an adventure map. Nothing else
+    changes. Not seen in a game.
+
+    msscript_mm.dll MD5 : 4782a86bd282aa90eb08c76d64b61bae
+
+63. A trader's personal guard: a post's own model and gun, and neutral posts (2026-12-15; docs\ARP_GUARDS.txt, docs\MSSCRIPT.txt)
+
+    plugin\guards.cpp: POST MODELS AND POST GUNS. As the map starts the post lines of the map's guards.ini (Apollo RP's
+    configs\arp\maps\<map>\guards.ini, else configs\arp\guards.ini) are read for model <player model> and gun <weapon> (TS's
+    number or its p_ model's name), and what they name is precached; msscript_guard_post takes the gun as a last word after the
+    count. A post's gun is in its guards' hands ahead of their side's loadout, its p_ model in the hand, its stance by how it is held
+    (the M60 and the Mining Laser two-handed). The weapon table has the Mining Laser (45, models\h9\p_mininglaser.mdl, the MG42's
+    sound, the M60's damage and burst), taken only where the game library has h9_mininglaser. Side 99 is Apollo RP's neutral post:
+    its guards are named Guard and wear and carry the Proletarians' unless the post says otherwise. msscript_guards lists a post's
+    gun. plugin\salesmen.cpp: with arp_h9_guards on, a player's blow on a living salesman is told to Apollo RP once a second at most
+    (arp_h9_salesman_hurt <npc> <player>), for the neutral guards near him. A post without the new words, and every other soldier, is
+    as before. Not seen in a game.
+
+    msscript_mm.dll MD5 : 3bc03bfa540091df4f4d3db8fe672faa
+
+64. Strike monsters arrive in the transporter's light, and every spawner comes slower (2026-12-15; docs\MSSCRIPT.txt, docs\COMMANDS.txt)
+
+    plugin\strike.cpp: every monster a strike brings into the world (an arena's wave, a boss, an info_ms_spawn group, a placed
+    info_ms_monster) arrives as the town's citizens, soldiers and salesmen already do: MSBeam_Arrive, so Apollo RP's ARP_H9Beam
+    closes its violet light over the place with its sound and leaves a violet shimmer on the monster that goes out
+    (arp_h9_beam_npc; arp_h9_beamfx_npc 1, not in a map's first 10 seconds).
+    The owner found the monsters came far too fast, on the adventure maps and in the matches. plugin\strike.cpp: an info_ms_spawn's
+    first burst brings 2 at most (ST_BURST_MOST) and the rest one at a time; its refills are 6 seconds apart (ST_SPAWN_INTERVAL,
+    was 2; a map's interval key still rules). plugin\difficulty.cpp: a strike's counts are the map's own for one player (DIFF_COUNT
+    1.0, was 1.5); each player past the first still adds a quarter. plugin\lurkers.cpp: in a match (any mode but a roleplay map and
+    Wave Survival) at most 6 mutants alive at once and one every 20 seconds on average (msscript_mutants_match 6, was 12;
+    msscript_mutants_match_every 20, was 5), and only where the match mode plays (ts_matchmode's tsm_enabled 1): TS's deathmatch and
+    the other maps that play as the game ships (h9_dm_, h9_tdm_, ctb_, ctf_, ts_, any other name) have none.
+    Killed stays killed: the whole strike starts over only when no human is connected at all (and none has had a character loaded
+    for ST_EMPTY_RESET seconds), not while a connected player is dead, in the character window or loading a character; the
+    monsters came back after all were killed. More players bring more monsters, but never more than double the map's
+    (DIFF_COUNT_PLAYERS_MOST 2.0: 5 players and up). Not seen in a game.
+
+    msscript_mm.dll MD5 : cbb8bbce68e861e6e77759b817df3ef3
+
+65. The strike's end chest and its supply caches open the search window (2026-12-15; docs\MS_CHESTS.txt, docs\MSSCRIPT.txt)
+
+    The owner wanted every msscript chest opened with USE to show what is in it, to take what he wants. plugin\strike.cpp: USE on
+    an info_ms_strike_chest no longer pushes the player's share into his inventory: it opens H9's search window (the one of the
+    scripted chests, the bodies and Apollo RP's containers) on his own share, a store of his alone (chests.cpp MSChests_OfferPlain,
+    the offerstore path). The first USE fills it: his rolls of gear (ST_CHEST_ROLLS, rolled then for his power, each in a cell of its
+    own with its roll) and the chest's key items with their counts. He takes what he wants by the window's rules; a rolled piece
+    keeps its roll, with arp_h9_gear 1 as an Apollo RP item. What he leaves stays his while the chest stands; another player never
+    sees it. "This chest holds nothing for you" and "You took your share" are as before. An info_ms_cache tops up the guns at once
+    and shows the player's share of its health items the same way (a cache of a number of uses stands until every share in it is
+    empty). Both are take-only; a game with no search window is given all that fits at once, the rest staying in the share. The
+    console's lines "takes a strike chest's ..." and "takes N ... from a strike chest" stay, said as each piece is taken, and a
+    cache's takes are said too. plugin\chests.cpp: the search window also shows a chest that is no monster (an edict, its title,
+    a hook for each take); the use key that closes the window no longer opens a strike chest again in the same frame. Scripted
+    chests and bodies are as before. Not seen in a game.
+
+    msscript_mm.dll MD5 : 1d26e10203651d3d7ebba05d5e1f5bc2

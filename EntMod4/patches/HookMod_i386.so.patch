@@ -11,14 +11,14 @@ Specialists on the H9XASH engine. This file is the Linux build, NEW to HAVOC9 --
 shipped originally; HookMod_MM.dll is the Windows build of the same source.
 
 Deployed file : addons/HookMod/dlls/HookMod_i386.so
-Built by      : EntMod4/src/build-linux.sh (make -C EntMod4/src/HookMod, g++ -m32)
+Built by      : EntMod4/src/build-linux-cross.ps1 (Zig 0.13.0 on Windows, glibc 2.17); build-linux.sh does it on Linux. Not yet run on a Linux server.
                 -> EntMod4/dist/HookMod_i386.so, deployed to H9XASH/ts/addons/HookMod/dlls.
-Size          : 40068 bytes
-SHA256        : DBAAC07299A3F82A141EE3CFC89A51607569016D3751B22D05F448D87D7DBEF0
+Size          : 25732 bytes
+SHA256        : 4ED60C1BE0BAABACC179D754768FECE1C12EA4F9837625282301EA3AE61853BA
 Source base   : NEW -- no Linux HookMod shipped originally. Built from the reconstructed source, whose
                 base is the shipped Windows HookMod_MM.dll (237670 bytes, kept at
                 EntMod4/dependencies/HookMod/).
-Latest change : the HAVOC9 gate (item 2).
+Latest change : room for 128 players (item 3).
 
 The chain (newest last)
 -----------------------
@@ -31,3 +31,5 @@ The chain (newest last)
    entmod_maps cvar, or the operator set entmod_force 1 -- the same gate EntMod uses. DF_hook_on is the
    mod's own master switch on top of this. The decision is printed to the server console each map
    ("[HookMod] map '<name>' -> hook ON/off").
+
+3. 128 players, not 32 (HOOK_MAXPLAYERS, 2026-12-14): a server of more than 32 slots wrote past the players' table.

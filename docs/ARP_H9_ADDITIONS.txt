@@ -129,6 +129,9 @@ CONTENTS
      Remove   the use key on a member of your own faction with a lower rank: "Remove from MSR" or "Remove from Insurgency". He loses his place, not his reputation, and the
               faction's recruiters do not take him back for 7 days (docs\ARP_FACTIONS.txt, 1b).
      Switch   arp_h9_ranks_remove (plugin 0, arp.cfg 1; 0 = no such entry; live) and arp_h9_ranks_removed (7 days).
+     Officers from the Republic's Captain and the Insurrection's Raid Captain on: the faction window's line of your side ("MEMBERS  >"), "Promote and demote" in /menu, or /members lists the members below you who are on the server. Promote to any
+              rank below your own, demote to any lower one, or remove for 7 days (docs\ARP_FACTIONS.txt, 1b).
+     Switch   arp_h9_ranks_officers (plugin 0, arp.cfg 1; 0 = no such menu; live).
 
 2. MONEY AND PROPERTY
 ---------------------
@@ -407,10 +410,11 @@ CONTENTS
 
 
 4.15 COMBAT SHIELDING  [docs\ARP_SHIELDING.txt; ORIGIN 96; ARP_H9Shielding]
-     What     three items that put a field around you, which takes damage before armour and health: yellow 100 points, green 200, blue 350.
+     What     four items that put a field around you, which takes damage before armour and health: yellow 100 points, green 200, blue 350, violet 500.
      You see  the field in its colour, red at every hit, and a bar with what is left. At nothing it breaks and the item is used up. Use the item or
-              say /shield: on and off. What is left stays with the item. Only blue comes back. Gun shops sell yellow, the recruiters green to
-              their members, black markets blue, which is illegal except for the Republic.
+              say /shield: on and off. What is left stays with the item. Only blue and violet come back. Gun shops sell yellow, the recruiters
+              green to their members, black markets blue, which is illegal except for the Republic. Violet is sold nowhere: a Crafting Bench makes
+              it of Voidstone Crystals, and it is illegal too. A Crafting Bench makes each of the others of its own crystals (ORIGIN 154).
      Switch   arp_h9_shielding (plugin 0, arp.cfg 1). Points, recharge and price: arp_h9_shielding_*.
 
 4.16 THE CLOAKING DEVICE  [docs\ARP_CLOAK.txt; ORIGIN 97; ARP_H9Cloak]
@@ -437,6 +441,50 @@ CONTENTS
               get at it: no search, no patrol, no death. A central character has it on every central server.
               Each stack stays on the cell you put it on, after a reconnect and on another server (arp_h9_vault_cells).
      Switch   arp_h9_vault (plugin 0, arp.cfg 1), arp_h9_vault_slots (32), arp_h9_vault_cells (plugin 0, arp.cfg 1).
+
+4.20 CRAFTING BENCHES  [docs\ARP_CRAFTING.txt; ORIGIN 135; ARP_H9Craft]
+     What     things are made at benches that players and admins set down: a Crafting Bench (the Scrap Dealer sells it), a Gun Bench and a Medical Bench (built).
+     You see  E at a bench opens its window beside your inventory: nine places, the recipes, what is missing, the chance. A bar, sounds and sparks, and the thing is made.
+              Nothing is used up before the bar is full. The skill Crafting grows with it. A gun from a bench says "Bench-made" and sells for little.
+              A bench can be shot to pieces and repaired: damaged and wrecked it looks it.
+     Switch   arp_h9_craft (plugin 0, arp.cfg 1) and the arp_h9_craft_ settings. The recipes: configs\arp\crafting_craft.ini, crafting_gun.ini, crafting_medical.ini.
+
+4.21 THE MINING LASER  [docs\ARP_MINING.txt; ORIGIN 151; ARP_TS, ARP_H9Ships]
+     What     weapon 45, a red industrial cutter held as the M60 is, and its Mining Cells: a tool that breaks crystals and barely hurts anyone.
+     You see  the Dock Master's Buy page: Ships, ship fuel, the space suit, oxygen tanks, the mining laser and its cells, each with its price, how many after
+              the pick. The laser fires the red laser MG42's red bolts. No buy menu of the game has it; the Crafting Bench makes it too.
+     Switch   h9_mininglaser (the game library has it), h9_customweapons; "mining" in a port's does line; arp_h9_ships_laser_price, arp_h9_ships_cells_price.
+
+4.22 MARKET STALLS  [docs\ARP_STALLS.txt; ORIGIN 152; ARP_H9Stalls]
+     What     a stall that a player sets down in a town's market and fills with things at his own prices; whoever buys pays into the owner's bank, also when
+              he is away, less a sales tax to the town. Built at a Crafting Bench. It cannot be damaged.
+     You see  E at a stall: its name and what it sells, and how many to buy. E at your own: its window beside your inventory; CTRL+E: prices, name, turn, pack up.
+              The police can seize contraband from it; admins can pick it up or destroy it.
+     Switch   arp_h9_stalls (plugin 0, arp.cfg 1) and the arp_h9_stalls_ settings. The markets: configs\arp\maps\<map>\stalls.ini.
+
+4.23 PAY BY WORK  [docs\ARP_FACTORY_PAY.txt; ORIGIN 153; ARP_H9PiecePay, ARP_Core, ARP_HUD]
+     What     Unemployed and Laborer earn no salary by the minute: each payday pays them for the work they did, the trash searched, the seconds crafted, the benches
+              repaired. Nothing while they are away from their keys, and at most 2500 a character a payday, on every server together (leaving, another character
+              or another server does not give it again; under central havoc9.org sets it).
+     You see  "Earned: $120 (paid by work)" on the HUD in the place of the salary, and at the payday the chat says what goes into the bank.
+     Switch   arp_h9_piecepay (plugin 0, arp.cfg 1), arp_h9_piecepay_jobs, _afk, _cap. The rates: configs\arp\piecepay.ini.
+
+4.24 CRYSTALS AND SPICE  [docs\ARP_MINING.txt; ORIGIN 154; ARP_H9Mining, ARP_H9Wanted, ARP_H9Shielding, ARP_Core]
+     What     six crystals, Quartz (white) to Voidstone (violet), and Spice, a drug: items that the Black Markets buy (150 to 12000, Spice 20000), mined on the
+              asteroid from crystals that only the Mining Laser breaks and that grow back. Crystal makes lenses and energy guns at a Gun Bench and the combat
+              shieldings at a Crafting Bench. Pyrope, Voidstone and Spice are contraband, fined for each unit at a search.
+     You see  the crystal glows and cracks under the beam, a bar says how far it is, and it breaks into a pack of pieces at its foot. Spice: more health,
+              less damage taken, a gold haze, for two minutes.
+     Switch   arp_h9_mining (plugin 0, arp.cfg 1), arp_h9_mining_keep, _light, arp_h9_spice_fine, _time, _health, _resist, _damage. The kinds:
+              configs\arp\crystals.ini; the places: configs\arp\maps\<map>\crystals.ini.
+
+4.25 CARRY WEIGHT  [docs\ARP_CARRY.txt; ORIGIN 155; ARP_H9Carry, ARP_Inventory, ARP_Uniforms, ARP_NPCs]
+     What     everything a player carries weighs something (the money nothing), and he can carry 30 kg: more with a Small or Large Backpack (+10, +20; the
+              general stores sell them for 800 and 2500), a faction uniform (+5), the space suit (+10), on Spice (+20 percent) and with Strength on an
+              adventure map. From half a load he is slower and falls hurt more, from three quarters his jumps are lower and his gear rattles, from nine tenths
+              no stunt starts, and at a full load nothing more is taken: "Too heavy to carry." Not while dead, in a mech or in a vehicle.
+     You see  the row "Carry 22.5/30 kg" in the Needs panel; /carry lists the heaviest things.
+     Switch   arp_h9_carry (plugin 0, arp.cfg 1) and the arp_h9_carry_ settings. The weights: configs\arp\weights.ini. The stunts need mp.dll change 69.
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
@@ -491,7 +539,7 @@ CONTENTS
 5.5  SOLID PROPS  [docs\APOLLO_RP.txt 12; ORIGIN 48]
      What     an invisible solid box is put on props that the map left walk-through. It is the plugin ARP_PropClip,
               which is H9's own.
-     You see  the hive's two bookshelves of the Lord Minister's throne room and two bookcases stop players, bots and
+     You see  the hive's two bookshelves of the throne room (the Lord Commander's and the Lord Minister's) and two bookcases stop players, bots and
               most bullets. A shelf is not sure cover: some shots go through.
      Switch   arp_h9_propclip (plugin 0, arp.cfg 1; 0 = stock; live, looked at every second) and the map's
               propclip.ini (a file). tools\propclip_tool.py makes its lines and checks them against the map.
@@ -680,6 +728,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_wanted       5                      5                      live
   arp_h9_ranks_enemy        5                      5                      live
   arp_h9_ranks_soldier      1                      1                      live
+  arp_h9_ranks_mutant       0                      1                      live
+  arp_h9_ranks_mutant_kills 1                      25                     live; the count starts again on every map
+  arp_h9_ranks_boss         0                      10                     live
   arp_h9_ranks_again        1440                   1440                   live
   arp_h9_ranks_innocent     5                      5                      live
   arp_h9_ranks_prole_kills  1                      1                      live
@@ -688,6 +739,10 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_window       0                      1                      live, at each use
   arp_h9_ranks_remove       0                      1                      live
   arp_h9_ranks_removed      7                      7                      live, for the next removal
+  arp_h9_ranks_officers     0                      1                      live
+  arp_h9_kill_xp            0                      300                    live
+  arp_h9_kill_xp_level      50                     50                     live
+  arp_h9_kill_xp_again      30                     30                     live
   arp_h9_siege_writ         0                      1                      0 live; 1 from the next map (ARP_SIEGE.txt 15)
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ
@@ -759,6 +814,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_shielding_yellow   100                    100                    live, when one is switched on
   arp_h9_shielding_green    200                    200                    live, when one is switched on
   arp_h9_shielding_blue     350                    350                    live, when one is switched on
+  arp_h9_shielding_violet   500                    500                    live, when one is switched on
   arp_h9_shielding_recharge 5                      5                      live, when one is switched on
   arp_h9_shielding_delay    12                     12                     live, when one is switched on
   arp_h9_shielding_fall     0                      0                      live, when one is switched on
@@ -777,6 +833,16 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_vault              0                      1                      live
   arp_h9_vault_slots        32                     32                     live, when it is opened
   arp_h9_vault_cells        0                      1                      live
+  arp_h9_mining             0                      1                      at the map's start
+  arp_h9_mining_keep        15                     15                     live
+  arp_h9_mining_light       1                      1                      live
+  arp_h9_spice_fine         1000                   1000                   live
+  arp_h9_spice_time         120                    120                    live, at the next dose
+  arp_h9_spice_health       5                      5                      live, at the next dose
+  arp_h9_spice_resist       5                      5                      live
+  arp_h9_spice_damage       2                      2                      live
+  arp_h9_carry              0                      1                      live; the backpacks at the map's start
+  arp_h9_carry_limit        1                      1                      live
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.
@@ -855,6 +921,7 @@ The docs say these were checked without a game, or not at all. The doc that says
   * Uniforms: nothing has been seen in a game; the plugin compiles [docs\ARP_UNIFORMS.txt 10].
   * Solid props: that the box is not drawn on any client, and that a client's own movement agrees with the
     server's, are read from the engine's source and not seen. Most shots stop at a shelf, not all [ORIGIN 48].
+  * Carry weight: nothing has been seen in a game; the plugins compile [docs\ARP_CARRY.txt 8].
 
 Where a doc has no such line, that is no record of a test. Do not read it as a pass.
 

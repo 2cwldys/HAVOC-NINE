@@ -10,6 +10,7 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Carry>
 
 #define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
 
@@ -46,8 +47,8 @@ enum SELLING
 }
 
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
-// launcher 41, red laser MG42 42, smart pistol 43 and smart SMG 44
-#define MAX_WEAPONS 45
+// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44 and mining laser 45
+#define MAX_WEAPONS 46
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -95,7 +96,8 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	0,//"mechrocket" (H9: 41, sold by no shop)
 	90,//"mg42" (H9: 42, a copy of the M60E3's row)
 	210,//"smartpistol" (H9: 43, as the Glock-18)
-	200//"smartsmg" (H9: 44, as the MP7)
+	200,//"smartsmg" (H9: 44, as the MP7)
+	400//"mininglaser" (H9: 45, four packs of mining cells)
 }
 
 // the max possible in any given area is 44 assuming
@@ -111,6 +113,8 @@ new g_HireJob[50][33]
 new g_Heal[50] = {-1,...}
 // H9: 1 on a doctor whose npcs.ini block has the line  implants "1": the Cloning Officer, whose menu has the Implants entry
 new g_Implants[50]
+// H9: 1 on a salesman whose npcs.ini block has the line  steady "1": arp_h9_market never moves his prices, and trade with him moves no level
+new g_Steady[50]
 
 new g_Selling[50][50][SELLING]
 new g_NpcNum
@@ -215,6 +219,7 @@ new p_MktMin
 new p_MktMax
 new p_MktEvery
 new p_MktTrade
+new p_CraftPart
 new p_MktFixed
 new p_ClonePrice
 new p_ImplantPrice            // H9: arp_h9_implant_price, the fee for opening the Cloning Officer's install mode
@@ -302,6 +307,8 @@ public plugin_init()
 	p_MktMax = register_cvar("arp_h9_market_max","140")
 	p_MktEvery = register_cvar("arp_h9_market_every","600")
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
+	// percent of its worth that a salesman pays for a gun made at a crafting bench (ARP_H9Craft). 100: as for any other
+	p_CraftPart = register_cvar("arp_h9_craft_resale","15")
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
 	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
@@ -393,7 +400,10 @@ public ARP_Init()
 		if(containi(Buffer,"[END]") != -1)
 		{
 			if(!file_exists(Model))
+			{
 				g_HireJob[g_NpcNum][0] = 0
+				g_Steady[g_NpcNum] = 0
+			}
 			else
 			{
 				precache_model(Model)
@@ -478,7 +488,7 @@ public ARP_Init()
 				{
 					while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 					
-					if(ARP_FindItemId(FileName,Results,1) < 1)
+					if((Results[0] = H9_ShopItem(FileName)) < 1)
 					{
 						ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
 						continue
@@ -508,7 +518,7 @@ public ARP_Init()
 			while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 			
 			new Results[1],License = clamp(str_to_num(Temp),0,2)
-			ARP_FindItemId(FileName,Results,1)
+			Results[0] = H9_ShopItem(FileName)
 			
 			if(!ARP_ValidItemId(Results[0]))
 			{
@@ -569,6 +579,13 @@ public ARP_Init()
 			parse(Buffer,ConfigsDir,1,g_HireJob[g_NpcNum],32)
 			remove_quotes(g_HireJob[g_NpcNum])
 			trim(g_HireJob[g_NpcNum])
+		}
+		else if(containi(Buffer,"steady") != -1)
+		{
+			// H9: a salesman whose prices arp_h9_market never moves (the hive's Mineral Trader); none of the words above is in it
+			parse(Buffer,ConfigsDir,1,FileName,63)
+			remove_quotes(FileName)
+			g_Steady[g_NpcNum] = str_to_num(FileName) ? 1 : 0
 		}
 	}
 	
@@ -759,7 +776,9 @@ public EdekaMenuHandle(id,Menu,Item)
 	new KeyText[2],Bundle = ARP_GetItemKey(g_Selling[g_CurNpc[id]][Item][ITEMID],KeyText,1) ? max(g_Selling[g_CurNpc[id]][Item][LICENSE],1) : 1
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle) < Bundle)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}
@@ -842,7 +861,9 @@ public BankMenuHandle(id,Key)
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				BankSay(id,true,"Your inventory is full.")
+				new Full[32]
+				h9_full_text(id,Full,charsmax(Full))
+				BankSay(id,true,Full)
 				npc_tells(id,TELL_FULL)
 				return
 			}
@@ -877,7 +898,9 @@ public BankMenuHandle(id,Key)
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				BankSay(id,true,"Your inventory is full.")
+				new Full[32]
+				h9_full_text(id,Full,charsmax(Full))
+				BankSay(id,true,Full)
 				npc_tells(id,TELL_FULL)
 				return
 			}
@@ -1078,19 +1101,56 @@ Doctor(id,Ent)
 			copy(Line,63,"Implants")
 		menu_additem(Menu,Line,"-2")
 	}
+
+	// H9: the cure of an addiction to Spice (ARP_H9Mining), for an addicted player, last
+	if(!g_Front[id])
+		CureRow(id,Menu,"-3")
 	
 	arpvgui_menu_display(id,Menu,"arpnpc.doctor","ARP Doctor","DoctorMenuHandle")
 }
 
+// H9: a doctor cures an addiction to Spice (ARP_H9Mining's H9Spice_Addiction and H9Spice_Cure, docs\ARP_MINING.txt): the row, for a player who has one
+CureRow(id,Menu,const Info[])
+{
+	if(SpiceCall("H9Spice_Addiction",id,0) <= 0)
+		return
+
+	new Line[64],Price = max(0,get_cvar_num("arp_h9_spice_cure_price"))
+	if(Price > 0)
+		format(Line,63,"Cure addiction - $%d",Price)
+	else
+		copy(Line,63,"Cure addiction")
+	menu_additem(Menu,Line,Info)
+}
+
+// ... and the cure, paid from the wallet: ARP_H9Mining says in the chat what came of it
+DoctorCure(id)
+{
+	if(SpiceCall("H9Spice_Cure",id,1) == -1)
+		npc_tells(id,TELL_POOR)
+}
+
+// a callfunc into ARP_H9Mining with the player and, for H9Spice_Cure, the pay; -2 when it does not run
+SpiceCall(const Func[],id,Pay)
+{
+	if(is_plugin_loaded("ARP_H9Mining.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin(Func,"ARP_H9Mining.amxx") != 1)
+		return -2
+	callfunc_push_int(id)
+	if(equal(Func,"H9Spice_Cure"))
+		callfunc_push_int(Pay)
+	return callfunc_end()
+}
+
 public DoctorMenuHandle(id,Menu,Item)	
 {
-	// H9: the Implants entry is the one whose info is -2
-	new Implants
+	// H9: the Implants entry is the one whose info is -2, the cure of an addiction -3
+	new Implants,Cure
 	if(Item != MENU_EXIT)
 	{
 		new Access,Info[8],Name[2],Callback
 		menu_item_getinfo(Menu,Item,Access,Info,7,Name,1,Callback)
 		Implants = equal(Info,"-2")
+		Cure = equal(Info,"-3")
 	}
 
 	menu_destroy(Menu)
@@ -1101,6 +1161,11 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(Implants)
 	{
 		ImplantsOpen(id)
+		return
+	}
+	if(Cure)
+	{
+		DoctorCure(id)
 		return
 	}
 		
@@ -1159,7 +1224,9 @@ public DoctorMenuHandle(id,Menu,Item)
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}
@@ -1861,7 +1928,9 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 	if(ARP_InvRoom(id,ItemId,1) < 1)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		new Full[32]
+		h9_full_text(id,Full,charsmax(Full))
+		client_print(id,print_chat,"[ARP] %s",Full)
 		npc_tells(id,TELL_FULL)
 		return
 	}
@@ -2713,7 +2782,7 @@ Float:mkt_level(Npc,Item)
 		return 1.0
 
 	new Index = mkt_row(Npc,Item)
-	if(Index < 0 || mkt_fixed(Item))
+	if(Index < 0 || mkt_fixed(Item) || g_Steady[Npc])
 		return 1.0
 
 	return floatclamp(Float:ArrayGetCell(g_Mkt,Index,M_LEVEL),mkt_min(),mkt_max())
@@ -2752,7 +2821,7 @@ mkt_mark(Npc,Item,Mark[],Len)
 mkt_traded(Npc,Item,Num)
 {
 	new Index = mkt_row(Npc,Item)
-	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item))
+	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item) || g_Steady[Npc])
 		return
 
 	new Float:Level = mkt_level(Npc,Item) + Num * get_pcvar_float(p_MktTrade) / 100.0
@@ -2787,7 +2856,7 @@ mkt_pay(Npc,Item,Num)
 
 	new Pay = ArrayGetCell(g_Mkt,Index,M_PAY),Normal = mkt_normal(Npc,Item),Total
 	new Float:Level = mkt_level(Npc,Item),Float:Step
-	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item))
+	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item) && !g_Steady[Npc])
 		Step = get_pcvar_float(p_MktTrade) / 100.0
 
 	new Float:Low = floatmin(mkt_min(),Level)
@@ -2847,7 +2916,30 @@ bool:mkt_worth(const Key[],&Float:Worth)
 		return false
 
 	Worth = Num / 1000.0
+	// "1250 1": it was made at a crafting bench
+	if(contain(Said," 1") != -1)
+		Worth *= clamp(get_pcvar_num(p_CraftPart),0,100) / 100.0
 	return true
+}
+
+// Gear that was made at a crafting bench: msscript marks its roll for good, its fourth and fifth bit are 2 ("gun_ak47#8f3a21b4-30"; rolls.h MSRoll_BenchMade)
+bool:mkt_bench(Item)
+{
+	new Key[64],End
+	ARP_GetItemKey(Item,Key,63)
+	new Mark = contain(Key,"#")
+	if(Mark < 1)
+		return false
+
+	Key[Mark] = ' '
+	End = contain(Key,"-")
+	if(End < 0)
+		End = strlen(Key)
+	if(End - Mark < 3)
+		return false
+	Key[End] = 0
+
+	return (strtol(Key[End - 2],_,16) >> 3 & 3) == 2
 }
 
 mkt_ask(const Function[],Value)
@@ -2915,7 +3007,7 @@ any_pay(Npc,Item,Num)
 {
 	new Float:Worth,As = mkt_gear(Item,Worth),bool:Part,Price = any_price(As ? As : Item,Part)
 	new Float:Level = mkt_level(Npc,0),Float:Low = floatmin(mkt_min(),Level),Float:Step,Total
-	if(g_MktUp && get_pcvar_num(p_Market))
+	if(g_MktUp && get_pcvar_num(p_Market) && !g_Steady[Npc])
 		Step = get_pcvar_float(p_MktTrade) / 100.0
 
 	for(new i;i < Num;i++)
@@ -3093,14 +3185,20 @@ public CmdMktShow()
 		ARP_GetNpcName(g_NpcId[Npc],Name,32)
 		if(Want[0] && containi(Name,Want) == -1)
 			continue
+		// a steady salesman (npcs.ini's  steady "1") says steady in place of his level
+		new Level[12]
+		if(g_Steady[Npc])
+			copy(Level,11,"steady")
+		else
+			formatex(Level,11,"level %d",floatround(mkt_level(Npc,Id) * 100.0))
 		if(!Id)
 		{
-			server_print("%s: anything else level %d, pays %d percent of its price",Name,floatround(mkt_level(Npc,0) * 100.0),g_BuyAny[Npc])
+			server_print("%s: anything else %s, pays %d percent of its price",Name,Level,g_BuyAny[Npc])
 			continue
 		}
 		ARP_GetItemName(Id,Item,32)
 		new Normal = mkt_normal(Npc,Id)
-		server_print("%s: %s level %d, sells for %d (normal %d), pays %d (normal %d)",Name,Item,floatround(mkt_level(Npc,Id) * 100.0),mkt_price(Npc,Id,Normal),Normal,
+		server_print("%s: %s %s, sells for %d (normal %d), pays %d (normal %d)",Name,Item,Level,mkt_price(Npc,Id,Normal),Normal,
 			mkt_pay(Npc,Id,1),ArrayGetCell(g_Mkt,i,M_PAY))
 	}
 
@@ -3151,18 +3249,31 @@ ShopFront(id,Ent,Doc)
 	}
 	else if(!Doc && g_RobProfile[Npc][0])
 		menu_additem(Menu,"* Rob","3")
+	if(Doc)
+		CureRow(id,Menu,"4")
 
 	arpvgui_menu_display(id,Menu,"arpnpc.front",Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
 }
 
 public ShopFrontHandle(id,Menu,Item)
 {
+	// H9: the cure of an addiction is the row whose info is 4
+	new Cure
+	if(Item != MENU_EXIT)
+	{
+		new Access,Info[4],Name[2],Callback
+		menu_item_getinfo(Menu,Item,Access,Info,3,Name,1,Callback)
+		Cure = equal(Info,"4")
+	}
+
 	menu_destroy(Menu)
 
 	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 
-	if(Item == 1)
+	if(Cure)
+		DoctorCure(id)
+	else if(Item == 1)
 		SellMenu(id)
 	else if(Item == 0)
 		g_FrontDoc[id] ? Doctor(id,g_CurNpcId[id]) : Edeka(id,g_CurNpcId[id])
@@ -3242,7 +3353,9 @@ SellFill(id,Menu,bool:All,&Rest)
 
 		ARP_GetItemName(Gear,Name,32)
 		mkt_mark(Npc,As,Mark,9)
-		if(Worth < 1.0)
+		if(mkt_bench(Gear))
+			format(Line,63,"%.22s (bench-made) - $%d%s",Name,Pay,Mark)
+		else if(Worth < 1.0)
 			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
 		else
 			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
@@ -3590,3 +3703,18 @@ FindNpc(Ent)
 
 // TS ammo: TSX's native ts_setuserammo (tsfun.inc), which H9's AMX Mod X provides for TS 3.0 and
 // reTS alike, in place of the TS 3.0 private-data writer that stood here.
+
+// H9: the item a shop line of npcs.ini names: the shortest whose name holds it at the start of a word (no letter or digit before it), so "Rope" is never "Pyrope Crystal"
+// (ARP_FindItemId alone takes it anywhere in a name: with arp_h9_restraints 0 there is no Rope, and the Black Market sold the crystal instead)
+H9_ShopItem(Want[])
+{
+	new Found[16],Num = ARP_FindItemId(Want,Found,sizeof Found),Name[33],At
+	for(new i;i < Num && i < sizeof Found;i++)
+	{
+		ARP_GetItemName(Found[i],Name,charsmax(Name))
+		At = containi(Name,Want)
+		if(At == 0 || (At > 0 && !isalnum(Name[At - 1])))
+			return Found[i]
+	}
+	return 0
+}

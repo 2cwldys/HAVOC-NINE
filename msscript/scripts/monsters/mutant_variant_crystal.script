@@ -1,0 +1,148 @@
+// HAVOC 9: what makes a hive monster a CRYSTAL one: the mutants grown through with the asteroid's crystals (adv_space_asteroid). Each
+// <kind>_mutant_crystal.script sets H9V_NAME, H9V_HP, H9V_EXP and H9V_SKIN, includes its monster, then this: the name, health, worth
+// and skin; tougher than an alpha (more health, its blows half as hard again, little harm from fire, cold and poison, more from
+// lightning); it glows in the colour of a crystal it has grown (a shell and a light); and as it dies it bursts into shards that cut
+// whoever stands close, and its body often holds that crystal (items/crystal_*: Apollo RP's, ARP_H9Mining).
+// Which crystal: on adv_space_asteroid by the level it stands in (level 2 green or gold, level 3 gold, red or violet); on any other map
+// any of the four commoner ones. A fall as if dead and a getting up again (the Skeleton's) is no death: it bursts only at its real one.
+// A model with a skin for each crystal (the Crystal Lobber's: its crystals grow on it and fill its hands) says so with
+// const H9V_CRYSTAL_SKINS 1: its skin is then the crystal's kind, 0 quartz, 1 azurite, 2 verdite, 3 aurite, 4 pyrope, 5 voidstone (as
+// models/h9/w_crystal.mdl's, which items/proj_crystal_chunk wears).
+#scope server
+{
+	const H9V_DMG_MULTI 1.5
+	const H9V_GLOW_AMT 5 //the glow shell's thickness
+	const H9V_LIGHT_RADIUS 150
+	const H9V_DROP_CHANCE 65 //in 100: its body holds its crystal
+	const H9V_SHARD_RANGE 140
+	const H9V_SHARD_DMG 18
+	const H9V_LEVEL3_Z -3300 //adv_space_asteroid: under this a monster is on level 3, the heart (export-map/adv_space_asteroid/plan.mjs, Z3 -4064)
+}
+
+// its worth: a top-level block, as the monsters set theirs, and the last one read
+{
+	setvard NPC_GIVE_EXP H9V_EXP
+}
+
+{ game_precache
+	precachefile effects/sfx_crystal_shatter //its burst: loaded as the map starts, and carried by the package
+	precachefile effects/sfx_follow_glow_cl
+}
+
+{ npc_spawn
+	name H9V_NAME
+	hp H9V_HP
+	race demon
+	setvard H9V_SKIN_BASE H9V_SKIN
+	setprop ent_me skin H9V_SKIN
+	callevent h9v_pick_crystal
+	if ( H9V_CRYSTAL_SKINS equals 1 ) callevent h9v_crystal_skin
+	setprop ent_me renderfx 19 //kRenderFxGlowShell
+	setprop ent_me rendercolor H9V_COLOR
+	setprop ent_me renderamt H9V_GLOW_AMT
+	if ( $rand(1,100) <= H9V_DROP_CHANCE ) giveitem H9V_CRYSTAL 1
+	if game.serverside
+	callevent 0.5 h9v_light_loop
+}
+
+// Its crystal and colour (export-map/adv_space_asteroid/build.mjs's TINT): by weight, out of 100
+{ h9v_pick_crystal
+	local L_ROLL $rand(1,100)
+	local L_TABLE 0
+	if ( $lcase(game.map.name) equals adv_space_asteroid )
+	{
+		local L_TABLE 1
+		if ( $get(ent_me,origin.z) < H9V_LEVEL3_Z ) local L_TABLE 2
+	}
+	if ( L_TABLE == 0 )
+	{
+		//anywhere else: quartz 30, azurite 30, verdite 25, aurite 15
+		setvard H9V_CRYSTAL crystal_quartz
+		setvard H9V_COLOR (225,235,255)
+		if ( L_ROLL > 30 )
+		{
+			setvard H9V_CRYSTAL crystal_azurite
+			setvard H9V_COLOR (60,140,255)
+		}
+		if ( L_ROLL > 60 )
+		{
+			setvard H9V_CRYSTAL crystal_verdite
+			setvard H9V_COLOR (50,255,130)
+		}
+		if ( L_ROLL > 85 )
+		{
+			setvard H9V_CRYSTAL crystal_aurite
+			setvard H9V_COLOR (255,180,50)
+		}
+	}
+	if ( L_TABLE == 1 )
+	{
+		//the asteroid's level 2, the rift: verdite 55, aurite 45
+		setvard H9V_CRYSTAL crystal_verdite
+		setvard H9V_COLOR (50,255,130)
+		if ( L_ROLL > 55 )
+		{
+			setvard H9V_CRYSTAL crystal_aurite
+			setvard H9V_COLOR (255,180,50)
+		}
+	}
+	if ( L_TABLE == 2 )
+	{
+		//the asteroid's level 3, the heart: aurite 45, pyrope 40, voidstone 15
+		setvard H9V_CRYSTAL crystal_aurite
+		setvard H9V_COLOR (255,180,50)
+		if ( L_ROLL > 45 )
+		{
+			setvard H9V_CRYSTAL crystal_pyrope
+			setvard H9V_COLOR (255,50,40)
+		}
+		if ( L_ROLL > 85 )
+		{
+			setvard H9V_CRYSTAL crystal_voidstone
+			setvard H9V_COLOR (170,70,255)
+		}
+	}
+}
+
+// its skin, on a model with one for each crystal (H9V_CRYSTAL_SKINS): the kind's
+{ h9v_crystal_skin
+	local L_SKIN 0
+	if ( H9V_CRYSTAL equals crystal_azurite ) local L_SKIN 1
+	if ( H9V_CRYSTAL equals crystal_verdite ) local L_SKIN 2
+	if ( H9V_CRYSTAL equals crystal_aurite ) local L_SKIN 3
+	if ( H9V_CRYSTAL equals crystal_pyrope ) local L_SKIN 4
+	if ( H9V_CRYSTAL equals crystal_voidstone ) local L_SKIN 5
+	setvard H9V_SKIN_BASE L_SKIN
+	setprop ent_me skin L_SKIN
+}
+
+{ npc_post_spawn
+	dmgmulti H9V_DMG_MULTI
+	takedmg fire 0.25
+	takedmg cold 0.25
+	takedmg poison 0.25
+	takedmg acid 0.5
+	takedmg lightning 1.5
+}
+
+// the light of its crystal, which goes with it (as the Revenant Mutant's)
+{ h9v_light_loop
+	if $get(ent_me,isalive)
+	callevent 10.0 h9v_light_loop
+	clientevent new all effects/sfx_follow_glow_cl $get(ent_me,index) H9V_COLOR H9V_LIGHT_RADIUS 10.0
+	setvard H9V_LIGHT_SCRIPT game.script.last_sent_id
+}
+
+// a death: it bursts. Run after its monster's own npc_death (base_npc's game_death calls it), where the Skeleton decides to fall as if
+// dead and get up again (skeleton_base: PLAYING_DEAD), which is no death. A monster's delayed events stop with its death: all of it now
+{ npc_death
+	if !PLAYING_DEAD
+	if !H9V_SHATTERED
+	setvard H9V_SHATTERED 1
+	if ( H9V_LIGHT_SCRIPT isnot 'H9V_LIGHT_SCRIPT' ) clientevent remove all H9V_LIGHT_SCRIPT
+	setprop ent_me renderfx 0
+	local L_ORG $get(ent_me,origin)
+	vectoradd L_ORG z 40
+	clientevent new all effects/sfx_crystal_shatter L_ORG H9V_COLOR
+	xdodamage L_ORG H9V_SHARD_RANGE H9V_SHARD_DMG 0.5 ent_me ent_me none slash
+}

@@ -62,9 +62,9 @@ H9's changes in it
           it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 499200 bytes
-SHA256        : 08035F22E295FAACD96562956CF700A7EECE043C7B7F779631B748BAE0BD5657
-Built         : 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+Size          : 478208 bytes
+SHA256        : A6C58FB4C48155DDE786CA0245F54E5AD76F243EF42204231A71157B805F3817
+Built         : 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
@@ -96,3 +96,9 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           Weapons 43 (smart pistol) and 44 (smart SMG): the weapon and ammo tables, kung fu's stats slot now 45, the first custom
           weapon id 46; rets_api.h is reTS's as of version 12. Built with VS 2022 Build Tools, toolset v143, from the SDK commits
           in AMXMODX\H9-SOURCE.txt; 499200 bytes, SHA256 08035F22E295FAACD96562956CF700A7EECE043C7B7F779631B748BAE0BD5657.
+
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp (2026-12-14)
+          Weapon 45 (the mining laser): its name and stats slot (weaponData), the ammo tables caliber 17 (mining cells) and no unit
+          slots, ts_giveweapon takes it; kung fu's stats slot now 46, the first custom weapon id 47 (tsconst.inc TSMAX_WEAPONS 52).
+          Built with VS 2022 Build Tools, toolset v143. The source before this change builds to 478208 bytes on the same PC too, so
+          the difference from 499200 is the build machine's, not the change's. 478208 bytes, SHA256 A6C58FB4C48155DDE786CA0245F54E5AD76F243EF42204231A71157B805F3817.

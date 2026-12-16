@@ -423,6 +423,9 @@ export function starport() {
   }
   const crate = (x, y, z, s) => prop(box([x, y, z], [x + s, y + s, z + s], fitted("xcrate10a", [48, 48], [x, y, z], [x + s, y + s, z + s], { whole: true })));
   crate(-2804, 1296, H.floor, 56); crate(-2740, 1276, H.floor, 48); crate(-2796, 1302, H.floor + 56, 40); crate(-3300, 956, H.floor, 56);
+  // the Mineral Trader's stall on the terrace (npcs.ini: -2830 980, his guard at -2780 984 in guards.ini): ore crates stacked in the corner of the
+  // annex's south and east walls, east of him and clear of him, his guard, the lamp at -2740 1060 and the doorway (y 1098 on)
+  crate(A.x1 - 56, A.y0, DECK, 56); crate(A.x1 - 48, A.y0 + 58, DECK, 48); crate(A.x1 - 52, A.y0 + 6, DECK + 56, 40); crate(A.x1 - 44, A.y0 + 64, DECK + 48, 32);
   // pipes: along the walk's wall in clamps on its ribs, and along the annex's wall between two boxes
   for (const x of ribsX.filter((v) => v > A.x1 + 80)) prop(box([x - 9, H.y0 + D - 3, -1198], [x + 9, H.y0 + D + 4, -1106], DARK));
   for (const [z, r] of [[-1180, 12], [-1144, 9], [-1120, 6]]) prop(cylinder("x", [H.y0 + D + 4 + r, z], r, A.x1 + 80, H.x1, PIPE, { sides: 8, snap: 1 }));

@@ -32,8 +32,39 @@ enum
 	INV_DESC = 5,
 	INV_NOTE = 6,
 	INV_CLOSE = 7,
-	INV_RESERVE = 8
+	INV_RESERVE = 8,
+	INV_CARRY = 9 // byte flags (bit 0: shown); short load; short capacity (tenths of a kg each); byte slow (the percent of the capacity from which he is slower)
 };
+
+// What he carries (H9Inv CARRY, ARP_H9Carry: docs\ARP_CARRY.txt), for the line in the window's title: sent to a game that says _msinv 4 or more
+struct CarryLine
+{
+	bool shown;   // the server has carry weight on and said so; false: no line
+	int load;     // tenths of a kg
+	int cap;      // tenths of a kg, 1 and up
+	int slow;     // percent of the capacity from which he is slower (the line is yellow from there, red at a full load)
+};
+
+// The colour of the carry line: 0 green (under the slow point), 1 yellow (from it), 2 red (at a full load or more)
+inline int CarryLevel(const CarryLine& c)
+{
+	if (c.cap <= 0)
+		return 0;
+	if (c.load >= c.cap)
+		return 2;
+	return (long long)c.load * 100 >= (long long)c.cap * c.slow ? 1 : 0;
+}
+
+// tenths of a kg as the line words them: "22.5", "50"
+inline void CarryKg(char* out, int size, int tenths)
+{
+	if (tenths < 0)
+		tenths = 0;
+	if (tenths % 10)
+		snprintf(out, size, "%d.%d", tenths / 10, tenths % 10);
+	else
+		snprintf(out, size, "%d", tenths / 10);
+}
 
 // MSInv ops: msscript's addition on an adventure map (docs\ARP_INVENTORY.txt, section 5, "MSInv"). A server sends it only to a game that says
 // _msinv 1 in its userinfo; Apollo RP's never does, so on a roleplay map none of it is ever set and the window is as it was.
@@ -48,7 +79,7 @@ enum
 	MS_IMPLANTS = 7, // byte doctor; byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) } (msscript/design/implants.md, 8)
 	MS_ATTACH = 8  // byte grid (0 his own cells, 1 the searched grid); short first; byte count; count of { byte: bit 7 told, bits 0 to 3 what is mounted }
 };
-const int MS_PROTOCOL = 3;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH)
+const int MS_PROTOCOL = 4;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH; 4: and H9Inv CARRY, the load in the window's title)
 const int CELL_ATTACH_TOLD = 0x80; // a Cell's attach: the server said what is mounted on that cell's own (MS_ATTACH)
 const int MS_TIERS_MAX = 8;  // tiers the client keeps
 const int MS_TIER_LEN = 16;  // a tier's name, 15 characters
@@ -353,6 +384,56 @@ struct Trade
 };
 
 // The search of a handcuffed player: his cells, as he sees them in his own window, beside the searcher's own.
+// A crafting bench (ARP_H9Craft, docs\ARP_CRAFTING.txt): what lies on its nine tiles, what that makes, and the bench's recipes. The things on the tiles
+// stay in the inventory, held (Cell::reserved), until the server says that the work is done.
+const int CRAFT_CELLS = 9;     // three by three
+const int CRAFT_RECIPES = 64;  // a bench's recipes at most
+const int CRAFT_NEED_LEN = 48; // what is missing for one
+enum CraftOp // H9Craft's first byte
+{
+	CO_OPEN = 1,
+	CO_RECIPES = 2,
+	CO_GRID = 3,
+	CO_RESULT = 4,
+	CO_WORK = 5,
+	CO_CLOSE = 6,
+	CO_SKILL = 7
+};
+enum CraftState
+{
+	CR_READY = 0,   // everything is at hand
+	CR_MISSING = 1, // something is missing
+	CR_LEVEL = 2    // the Crafting level is too low
+};
+struct CraftRecipe
+{
+	char name[NAME_LEN];
+	int kind;  // the item it makes, 0 for one that has an effect alone
+	int state; // CraftState
+	bool pattern; // its things have to lie in its pattern
+	char need[CRAFT_NEED_LEN];
+};
+struct Craft
+{
+	bool open;
+	char name[NAME_LEN]; // the bench's
+	int level, levelPct; // the player's Crafting level, and how far he is to the next (0 to 100); level -1: the server has none
+	Cell grid[CRAFT_CELLS];
+	// what the tiles make now
+	bool match;
+	char what[NAME_LEN]; // the recipe's name
+	int outKind, outN;
+	char effect[CRAFT_NEED_LEN]; // what it does beside the item or in its place
+	int times;           // how often the tiles' stacks are enough for it
+	int secs, chance, price, needLevel;
+	char why[CRAFT_NEED_LEN]; // why it cannot be made now; empty when it can
+	// the work
+	float workFrom, workTo; // its bar; workTo 0: none
+	int workLeft;           // how many are still to be made, this one among them
+	CraftRecipe recipes[CRAFT_RECIPES];
+	int nrecipes;
+};
+
 struct Search
 {
 	bool open;
@@ -379,10 +460,12 @@ struct Model
 	bool credits;   // the money is called credits
 	bool over;      // over capacity
 	bool unlimited;
+	CarryLine carry;  // the load, in the title (H9Inv CARRY)
 	Cell cells[MAX_CELLS];
 	Kind kinds[MAX_KINDS];
 	Trade trade;
 	Search search;
+	Craft craft;
 	MsState ms;
 	MsDetail msDetails[MS_DETAILS];
 	int msDetailNext;
@@ -393,6 +476,7 @@ struct Model
 
 	// what a test or the command can say of the messages read
 	int msgsInv, msgsTrade, msgsSearch, msgsBad;
+	int msgsCraft, lastOpCraft;
 	int lastOpInv, lastOpTrade, lastOpSearch;
 	int msgsMs, lastOpMs;
 
@@ -404,6 +488,18 @@ struct Model
 		trade.cells = OFFER_CELLS;
 	}
 
+	void ClearCraft()
+	{
+		memset(&craft, 0, sizeof(craft));
+	}
+	int CraftUsed() const // the tiles of the bench that hold something
+	{
+		int n = 0;
+		for (int i = 0; i < CRAFT_CELLS; i++)
+			if (craft.grid[i].kind != 0)
+				n++;
+		return n;
+	}
 	void ClearSearch()
 	{
 		memset(&search, 0, sizeof(search));
@@ -460,10 +556,11 @@ struct Model
 		credits = true;
 		over = false;
 		unlimited = false;
+		memset(&carry, 0, sizeof(carry));
 		ClearCells();
 		memset(kinds, 0, sizeof(kinds));
 		ClearTrade();
-		ClearSearch();
+		ClearSearch(); ClearCraft();
 		memset(&ms, 0, sizeof(ms));
 		ms.cls = -1;
 		ClearImplants();
@@ -880,6 +977,8 @@ struct Model
 			memcpy(name, nm, sizeof(name));
 			memcpy(job, jb, sizeof(job));
 			ClearCells();
+			if (!open)
+				memset(&carry, 0, sizeof(carry)); // a window that opens waits for its CARRY; a second OPEN keeps the line it has
 			open = true;
 			return true;
 		}
@@ -974,8 +1073,26 @@ struct Model
 		}
 		case INV_CLOSE:
 			open = false;
-			ClearSearch(); // the search stands beside the inventory window: it goes with it
+			memset(&carry, 0, sizeof(carry));
+			ClearSearch(); ClearCraft(); // the search stands beside the inventory window: it goes with it
 			return false;
+		case INV_CARRY:
+		{
+			const int fl = r.Byte();
+			const int load = r.Short();
+			const int cap = r.Short();
+			const int slow = r.Byte();
+			if (!r.ok)
+			{
+				msgsBad++;
+				return false;
+			}
+			carry.shown = (fl & 1) != 0 && cap > 0;
+			carry.load = ClampInt(load, 0, 32767);
+			carry.cap = ClampInt(cap, carry.shown ? 1 : 0, 32767);
+			carry.slow = ClampInt(slow, 0, 255);
+			return false;
+		}
 		case INV_RESERVE:
 		{
 			const int first = r.Short();
@@ -1229,6 +1346,130 @@ struct Model
 			msgsBad++;
 			return false;
 		}
+	}
+
+	// H9Craft (ARP_H9Craft.sma has the form of every op). Returns true for an OPEN.
+	bool OnCraft(const void* buf, int size, float now)
+	{
+		Reader r(buf, size);
+		const int op = r.Byte();
+		if (!r.ok || (op != CO_OPEN && !craft.open && op != CO_CLOSE))
+		{
+			msgsBad += !r.ok;
+			return false;
+		}
+		msgsCraft++;
+		lastOpCraft = op;
+		switch (op)
+		{
+		case CO_OPEN:
+		{
+			r.Byte(); // flags: none yet
+			const int level = r.Short(), pct = r.Byte(), n = r.Byte();
+			char nm[NAME_LEN];
+			r.String(nm, sizeof(nm));
+			if (!r.ok)
+				break;
+			ClearCraft();
+			craft.open = true;
+			craft.level = level;
+			craft.levelPct = ClampInt(pct, 0, 100);
+			craft.nrecipes = ClampInt(n, 0, CRAFT_RECIPES);
+			memcpy(craft.name, nm, sizeof(craft.name));
+			return true;
+		}
+		case CO_RECIPES:
+		{
+			const int first = r.Byte(), count = r.Byte();
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				CraftRecipe e;
+				memset(&e, 0, sizeof(e));
+				e.kind = r.Short();
+				const int state = r.Byte();
+				e.state = ClampInt(state & 15, CR_READY, CR_LEVEL);
+				e.pattern = (state & 16) != 0;
+				r.String(e.name, sizeof(e.name));
+				r.String(e.need, sizeof(e.need));
+				if (r.ok && first + k < craft.nrecipes)
+					craft.recipes[first + k] = e;
+			}
+			if (r.ok)
+				return false;
+			break;
+		}
+		case CO_GRID:
+		{
+			Cell grid[CRAFT_CELLS];
+			memset(grid, 0, sizeof(grid));
+			for (int i = 0; i < CRAFT_CELLS; i++)
+			{
+				const int kind = r.Short(), n = r.Short();
+				grid[i].kind = (kind > 0 && n > 0) ? kind : 0;
+				grid[i].n = grid[i].kind ? ClampInt(n, 1, MAX_COUNT) : 0;
+			}
+			if (!r.ok)
+				break;
+			memcpy(craft.grid, grid, sizeof(craft.grid));
+			return false;
+		}
+		case CO_RESULT:
+		{
+			const bool any = (r.Byte() & 1) != 0;
+			if (!r.ok)
+				break;
+			if (!any)
+			{
+				craft.match = false;
+				craft.times = 0;
+				craft.why[0] = craft.what[0] = craft.effect[0] = 0;
+				return false;
+			}
+			const int kind = r.Short(), n = r.Short(), times = r.Short(), secs = r.Short(), chance = r.Byte(), price = r.Long(), level = r.Byte();
+			char what[NAME_LEN], effect[CRAFT_NEED_LEN], why[CRAFT_NEED_LEN];
+			r.String(what, sizeof(what));
+			r.String(effect, sizeof(effect));
+			r.String(why, sizeof(why));
+			if (!r.ok)
+				break;
+			craft.match = true;
+			craft.outKind = kind > 0 ? kind : 0;
+			craft.outN = ClampInt(n, 0, MAX_COUNT);
+			craft.times = times < 0 ? 0 : times;
+			craft.secs = secs;
+			craft.chance = ClampInt(chance, 0, 100);
+			craft.price = price < 0 ? 0 : price;
+			craft.needLevel = level;
+			memcpy(craft.what, what, sizeof(craft.what));
+			memcpy(craft.effect, effect, sizeof(craft.effect));
+			memcpy(craft.why, why, sizeof(craft.why));
+			return false;
+		}
+		case CO_WORK:
+		{
+			const int all = r.Short(), done = r.Short(), left = r.Byte();
+			if (!r.ok)
+				break;
+			craft.workFrom = all > 0 ? now - done / 10.0f : 0.0f;
+			craft.workTo = all > 0 ? craft.workFrom + all / 10.0f : 0.0f;
+			craft.workLeft = all > 0 ? left : 0;
+			return false;
+		}
+		case CO_CLOSE:
+			ClearCraft();
+			return false;
+		case CO_SKILL:
+		{
+			const int level = r.Short(), pct = r.Byte();
+			if (!r.ok)
+				break;
+			craft.level = level;
+			craft.levelPct = ClampInt(pct, 0, 100);
+			return false;
+		}
+		}
+		msgsBad++;
+		return false;
 	}
 };
 

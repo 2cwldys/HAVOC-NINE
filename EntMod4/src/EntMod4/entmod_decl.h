@@ -58,7 +58,9 @@ extern cvar_t DF_entversion;    // plugin version cvar, registered in DFGameDLLI
 
 // Entity-tool tables. Exact per-slot layout grows as the modules land (parallel to EntInfo3);
 // declared opaque here so pointer arithmetic (table + index*stride) compiles unambiguously.
-extern char Entities[];         // es_ entity-save table: 1024 slots x 0x640 bytes, classname @ +0
+#define ENT_SLOT 0x640          // es_ entity-save table: a slot for each entity, classname @ +0, key text @ +0x40
+char *EntSlot(int idx);         // admintools.cpp: never null, for any number
+void  EntSlotsClear(void);      // at worldspawn
 extern int  EntInfo[256];       // zeroed on worldspawn (DFDispatchSpawn); purpose TBD
 extern char NewWeapons[];       // custom-weapon state, ENT_MAXPLAYERS slots x 0x48 bytes
                                 //   +0 weapon id/state, +4 active flag, +0x14 saved viewmodel,

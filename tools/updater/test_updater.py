@@ -416,6 +416,17 @@ def main():
         out = updater(wcommon + ['--check'], cmd, 0, 'web check only')
         check([n for n, c, _r in Gated.seen if n != 'manifest.json'] == [] and read(
             os.path.join(winst, 'ts/liblist.gam')) == game['ts/liblist.gam'], 'check only: no file downloaded, none changed')
+        # the game's menu asks the same in the background (--check-json): the counts, written whole, nothing changed
+        cj = os.path.join(winst, '.h9xash-updater', 'check.json')
+        Gated.seen = []
+        updater(wcommon + ['--check-json', cj], cmd, 0, 'web check for the game (--check-json)')
+        with open(cj, 'r', encoding='ascii') as f:
+            got = json.load(f)
+        check(got.get('ok') == '1' and got.get('build') == 'web-2' and got.get('new') == '1' and got.get('changed') == '1' and
+              got.get('removed') == '1' and got.get('bytes') == str(len(b'game "TS" web2\r\n') + len(b'new in 2\r\n')) and
+              got.get('installed_build') == 'web-1', '--check-json: the patch to web-2, one new, one changed, one removed, its bytes')
+        check([n for n, c, _r in Gated.seen if n != 'manifest.json'] == [] and not os.path.exists(cj + '.tmp') and read(
+            os.path.join(winst, 'ts/liblist.gam')) == game['ts/liblist.gam'], '--check-json: no file downloaded, none changed')
         Gated.seen = []
         updater(wcommon, cmd, 0, 'web update to 2')
         check(sorted(n for n, c, _r in Gated.seen if n != 'manifest.json') == sorted(
@@ -424,6 +435,25 @@ def main():
         check(read(os.path.join(winst, 'ts/liblist.gam')) == b'game "TS" web2\r\n' and
               os.path.isfile(os.path.join(winst, 'ts/new.txt')) and not os.path.exists(os.path.join(winst, 'ts/gone.txt')),
               'changed file updated, new one added, removed one removed')
+        # the same build, but a file missing and one edited: the menu offers to repair it
+        os.remove(os.path.join(winst, 'ts/new.txt'))
+        write(os.path.join(winst, 'ts/liblist.gam'), b'game "TS" edited\r\n')
+        updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json with a file missing and one edited')
+        with open(cj, 'r', encoding='ascii') as f:
+            got = json.load(f)
+        check(got.get('ok') == '1' and got.get('build') == got.get('installed_build') == 'web-2' and got.get('new') == '1' and
+              got.get('changed') == '1' and got.get('removed') == '0', '--check-json: the same build, one missing, one changed')
+        check('dev' not in got, '--check-json: a player\'s folder is not a developer\'s')
+        os.mkdir(os.path.join(winst, '.git'))
+        updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json in a source checkout (the game says Ahead of Update)')
+        with open(cj, 'r', encoding='ascii') as f:
+            got = json.load(f)
+        os.rmdir(os.path.join(winst, '.git'))
+        check(got.get('ok') == '1' and got.get('dev') == '1' and got.get('changed') == '1',
+              '--check-json: a folder in a git checkout is compared and marked dev')
+        updater(wcommon, cmd, 0, 'repair: the missing and the edited file put back')
+        check(read(os.path.join(winst, 'ts/new.txt')) == b'new in 2\r\n' and read(os.path.join(winst, 'ts/liblist.gam')) ==
+              b'game "TS" web2\r\n', 'repaired')
 
         print('web v3: a download cut short goes on from where it stopped')
         big3 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))

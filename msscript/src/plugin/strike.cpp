@@ -32,10 +32,19 @@
 //       health      the boss's health, over its script's (default 0: the script's own)
 //       final       1 (default): its death completes the strike; 0: a mini-boss, the bar and its chests only
 //       music       its fight's track (below, The music)
+//       carry       what lies in its body when it dies, as a wave's monster's (below)
 //   info_ms_strike_chest: where the end chest appears when its boss dies. Each player in the strike at that moment has
-//   ST_CHEST_ROLLS rolls in it, rolled better than a kill's old drop (s_ChestWeights), taken with USE.
+//   ST_CHEST_ROLLS rolls in it, rolled better than a kill's old drop (s_ChestWeights). USE opens the search window on that
+//   player's own share (a store of his alone, chests.cpp's MSChests_OfferPlain: take-only); what he leaves stays his while the
+//   chest stands. A game with no search window is given all that fits, at once.
 //       boss        the boss's targetname (default: any boss)
 //       angles      the way it faces
+//       rolls       the rolls of gear in it for each player (default ST_CHEST_ROLLS; 0: none, its items only)
+//       items       what each player takes from it besides the rolls, rolled for each player as it appears: a list as carry's
+//                   (crystal_voidstone 1-2, crystal_pyrope 2 50%); Apollo RP's items (BELONGING) go into the player's own
+//   carry (info_ms_wave, info_ms_spawn, info_ms_monster, info_ms_boss): what each of its monsters carries, found in its body
+//   when it dies (as a script's giveitem): items separated by commas, each "item [count|least-most] [chance%]", rolled for
+//   each monster as it comes (carry_calc.h): crystal_verdite 1 30%, spice 1-2 35%. Adventure maps only.
 //
 // Encounters in the manner of the co-op maps (design/coop-maps-study.md). Every one of them, and the arenas, bosses and
 // checkpoints, can be fired by name: by a game entity that targets it (reTS links the classes to CMSSignal, whose Use
@@ -49,7 +58,7 @@
 //       target      fired when it is done
 //   info_ms_spawn: monsters that come when it starts, as a monstermaker (default when: fired).
 //       monster     the monster script (required)
-//       count       how many come at the first burst (default 1)
+//       count       how many come at the first burst (default 1), ST_BURST_MOST at most: the rest come one at a time
 //       maxlive     at most this many of its monsters alive at once; it refills (default count)
 //       interval    seconds between refills (default ST_SPAWN_INTERVAL)
 //       total       how many in all before it stops (default count); its target fires when all of them are dead
@@ -85,7 +94,8 @@
 //       music       its track while it runs (below, The music)
 //     With no living player inside for ST_WIPE_GRACE seconds it fails and waits to be fired again; the info_ms_spawn
 //     entities whose until names it start over with it.
-//   info_ms_cache: a supply cache, opened with USE (default when: start; fired: it appears when fired).
+//   info_ms_cache: a supply cache, opened with USE (default when: start; fired: it appears when fired). A use tops up the
+//   player's guns at once and opens the search window on his own share of its health items, which stays his while it stands.
 //       health      an item script (health_lpotion...) or a number of ST_CACHE_HEALTH (default 1 of it; 0 none)
 //       ammo        1 (default): each of the player's guns of the classes ammo.cpp gives gets a pickup's share; 0 none
 //       uses        player (default): once for each character; or a number of uses in all
@@ -98,8 +108,10 @@
 //     died, or everyone left): its monsters go, its doors open, it waits for the next entry. Cleared arenas stay cleared, and
 //     checkpoints stay (death.cpp). Inside is the zone and ST_ZONE_MARGIN, or ST_FIGHT_REACH with a clear line to the zone
 //     (InFight): a box inset from its room's walls still holds a player by a wall.
-//   - With no player in the strike on the server for ST_EMPTY_RESET seconds, the whole strike starts over (arenas, bosses,
-//     chests, the clock). When the map's own entities were fired as well and no human is connected, the map reloads
+//   - With no player in the strike on the server for ST_EMPTY_RESET seconds, and no human connected at all, the whole strike starts
+//     over (arenas, bosses, chests, the clock). A human who is connected but has no character loaded for a while (dead, in the
+//     character window, a character changing or loading) does not start it over: what was killed stays dead (the owner, 2026-12-15:
+//     the monsters kept coming back after all were killed). When the map's own entities were fired as well and no human is connected, the map reloads
 //     (changelevel to itself: EmptyReset, ReloadDue); msscript_strike reset never reloads.
 //   - The clock runs from the first fight. The final boss's death says "Strike complete", the time, and gives ST_CREDITS.
 // A player in the strike: a human whose character is loaded (bots are left alone).
@@ -133,6 +145,9 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the strike's words in the event log
+#include "carry_calc.h" // the carry and items keys
+#include "stores.h"		// the end chest's and the caches' shares, shown in the search window
+extern void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count); // npcscript.cpp: giveitem (chests.cpp's Carry)
 bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 extern gamedll_funcs_t *gpGamedllFuncs;
@@ -149,9 +164,13 @@ void MSDeath_Signal(const char *pszName);								   // death.cpp: a "when fired"
 void MSDeath_StrikeReset();												   // death.cpp: the fired checkpoints wait again
 void MSTravel_Signal(const char *pszName);								   // travel.cpp: an exit that waits for this name is open
 void MSTravel_StrikeReset();											   // travel.cpp: the opened exits are shut again
+void MSBeam_Arrive(CBaseEntity *pEnt);									   // charwindow.cpp: a monster arrives in the transporter's light (the owner,
+																		   // 2026-12-15: every strike monster, as the town's NPCs do; arp_h9_beamfx_npc)
 int MSAmmo_Topup(CBasePlayer *pPlayer);									   // ammo.cpp: a cache's ammo, one pickup's share for each class
 bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin); // pickups.cpp: an item lying here
 bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as players, for tests
+bool MSChests_OfferPlain(msstore_t *pStore, CBasePlayer *pPlayer, edict_t *pChest, const char *pszTitle, mschesttaken_f pfnTaken); // chests.cpp
+bool MSChests_UseClosedNow(CBasePlayer *pPlayer); // chests.cpp: this frame's use key closed the player's search window
 
 //
 // The numbers
@@ -177,7 +196,8 @@ bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as p
 #define ST_ENTER_HEIGHT 128.0f // and how far above or below it
 #define ST_SEEN_RANGE 1536.0f  // "when seen": how far a look reaches when the map gives no radius
 #define ST_SEEN_CONE 0.5f	   // and how near the middle of the view (the cosine: 60 degrees each side)
-#define ST_SPAWN_INTERVAL 2.0f // seconds between an info_ms_spawn's refills
+#define ST_SPAWN_INTERVAL 6.0f // seconds between an info_ms_spawn's refills (2 was a flood: the owner, 2026-12-15)
+#define ST_BURST_MOST 2		   // an info_ms_spawn's first burst never brings more than this at once; the rest come one at a time
 #define ST_HIDDEN_RETRY 0.5f   // seconds before a hidden spawn that found every spot in sight looks again
 #define ST_HIDDEN_REACH 4096.0f // a player farther than this from a spot does not see it
 #define ST_MONSTER_NEAR 1500.0f // a placed monster comes when a living player is this near
@@ -294,6 +314,8 @@ struct wavespot_t
 	float Delay, Spread;
 	Vector Origin, Angles;
 	bool Done; // spawned in this run of its wave
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static wavespot_t s_Spots[ST_WAVESPOTS];
 static int s_nSpots;
@@ -312,6 +334,8 @@ struct boss_t
 	void *pMonster;
 	float MaxSeen; // the most health seen: the bar's whole
 	float EmptySince;
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static boss_t s_Bosses[ST_BOSSES];
 static int s_nBosses;
@@ -319,8 +343,9 @@ static int s_nBosses;
 struct share_t
 {
 	char Id[64];
-	bool Taken;
-	int Left; // rolls still in it for them (ST_CHEST_ROLLS at first)
+	bool Stocked; // its store (ChestStore) was filled, at the player's first USE: the rolls rolled for him, then the items
+	int Left; // rolls that go into it (the chest's Rolls)
+	int ItemLeft[MSCARRY_MAX]; // of each of the chest's items, how many go into it (rolled as the chest appears)
 };
 struct chest_t
 {
@@ -330,6 +355,9 @@ struct chest_t
 	void *pPrivate;
 	share_t Shares[MAXPLAYERS];
 	int nShares;
+	int Rolls; // the rolls of gear for each player
+	mscarry_t Items[MSCARRY_MAX]; // and the items
+	int nItems;
 };
 static chest_t s_Chests[ST_CHESTS];
 static int s_nChests;
@@ -357,6 +385,8 @@ struct spawn_t // info_ms_spawn
 	int TotalNow, MaxNow, BurstNow; // this run's, through the difficulty
 	bool Stopped;					// its until came
 	bool UntilFired;				// its until's name was fired (a name no msscript entity has)
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static spawn_t s_Spawns[ST_SPAWNS];
 static int s_nSpawns;
@@ -372,6 +402,8 @@ struct placed_t // info_ms_monster
 	int State;		// ST_IDLE not there yet, ST_RUNNING there, ST_CLEARED dead
 	edict_t *pEdict;
 	void *pMonster;
+	mscarry_t Carry[MSCARRY_MAX];
+	int nCarry;
 };
 static placed_t s_Placed[ST_MONSTERS];
 static int s_nPlaced;
@@ -429,6 +461,7 @@ struct cache_t // info_ms_cache
 };
 static cache_t s_Caches[ST_CACHES];
 static int s_nCaches;
+static float s_CacheLook[ST_CACHES]; // when a used-up cache next looks whether its shares are empty
 
 struct watch_t // a named strike entity of the map's: its fires as reTS's CMSSignal counts them
 {
@@ -660,6 +693,16 @@ static bool AnyoneAlive()
 }
 
 // Words to the members: in the zone only (pZone), or all
+// A sound of the strike, for one player: it ends the alarms still sounding first (a second boss, a reset), so they never stack,
+// and it plays once whatever the file says (bigwarning.wav has a loop mark: played plainly it sounded until the map changed)
+#define ST_SND_ONCE (1 << 10) // the engine's SND_STOP_LOOPING (host/sounds.cpp's SND_PLAY_ONCE)
+static void StrikeSound(edict_t *pEdict, const char *pszSound)
+{
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, s_SndLock, 0, ATTN_NONE, SND_STOP, PITCH_NORM);
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, s_SndBoss, 0, ATTN_NONE, SND_STOP, PITCH_NORM);
+	EMIT_SOUND_DYN2(pEdict, CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, ST_SND_ONCE, PITCH_NORM);
+}
+
 static void Say(const zone_t *pZone, const char *pszText, const char *pszSound, bool Urgent = false)
 {
 	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
@@ -670,7 +713,7 @@ static void Say(const zone_t *pZone, const char *pszText, const char *pszSound, 
 		if (pszText && pszText[0])
 			MSEventLog_Notice(pPlayer->edict(), MSLOG_OBJECTIVE, pszText, Urgent);
 		if (pszSound && pszSound[0])
-			EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, 0, PITCH_NORM);
+			StrikeSound(pPlayer->edict(), pszSound);
 	}
 }
 
@@ -725,6 +768,35 @@ static void StartClock()
 }
 
 //
+// What monsters carry and chests hold besides their rolls (carry_calc.h)
+//
+// A carry or items key's list; an item that has no script is left out with a console line
+static int CarryList(const char *pszText, mscarry_t *pOut, const char *pszClass, const Vector &Origin)
+{
+	mscarry_t All[MSCARRY_MAX];
+	int n = MSCarry_Parse(pszText, All, MSCARRY_MAX), Kept = 0;
+	for (int i = 0; i < n; i++)
+		if (MSItem_Kind(All[i].Item))
+			pOut[Kept++] = All[i];
+		else
+			ALERT(at_console, "msscript: a %s at %.0f %.0f %.0f names %s, which is no item script; left out\n", pszClass, Origin.x, Origin.y, Origin.z, All[i].Item);
+	return Kept;
+}
+// A monster that came: what it carries goes into its body (chests.cpp's Carry, as a script's giveitem)
+static void GiveCarry(CMSMonster *pMonster, const mscarry_t *pList, int n)
+{
+	for (int i = 0; pMonster && g_pfnMSGiveItem && i < n; i++)
+	{
+		int Count = MSCarry_Count(pList[i], RANDOM_FLOAT(0, 100), RANDOM_FLOAT(0, 1));
+		if (Count > 0)
+		{
+			g_pfnMSGiveItem(pMonster, pList[i].Item, Count);
+			ALERT(at_aiconsole, "msscript: %s carries %d %s\n", pMonster->DisplayName(), Count, pList[i].Item);
+		}
+	}
+}
+
+//
 // Reading the map
 //
 // A brush entity's box: its model's bounds (the BSP's models lump, the 15th; 64 bytes a model, mins and maxs first)
@@ -770,7 +842,8 @@ static void ReadMap(const char *pszMap)
 		p++;
 		char Class[64] = "", Name[ST_NAME] = "", Monster[64] = "", Title[ST_NAME] = "", Message[128] = "";
 		char Until[ST_NAME] = "", Done[128] = "", HealthText[64] = "", Uses[16] = "", WhenText[16] = "", Wake[16] = "";
-		char MusicKey[ST_MUSIC_SIZE] = "";
+		char MusicKey[ST_MUSIC_SIZE] = "", CarryText[256] = "", ItemsText[256] = "";
+		int Rolls = ST_CHEST_ROLLS;
 		int MaxLive = -1, Total = -1, Need = 1, Step = 0, Hidden = 1, Ammo = 1;
 		float Interval = ST_SPAWN_INTERVAL, Seconds = ST_HOLD_SECONDS;
 		char Doors[ST_LIST] = "", Exits[ST_LIST] = "", Target[ST_NAME] = "", ArenaName[ST_NAME] = "", BossName[ST_NAME] = "";
@@ -870,6 +943,12 @@ static void ReadMap(const char *pszMap)
 				Copy(Uses, Value, sizeof(Uses));
 			else if (!stricmp(Key, "music") || !stricmp(Key, "ms_music"))
 				Copy(MusicKey, Value, sizeof(MusicKey));
+			else if (!stricmp(Key, "carry"))
+				Copy(CarryText, Value, sizeof(CarryText));
+			else if (!stricmp(Key, "items"))
+				Copy(ItemsText, Value, sizeof(ItemsText));
+			else if (!stricmp(Key, "rolls"))
+				Rolls = max(0, min(8, atoi(Value)));
 		}
 		char Music[ST_MUSIC_SIZE] = "";
 		if (MusicKey[0])
@@ -938,6 +1017,7 @@ static void ReadMap(const char *pszMap)
 			W.Spread = Spread;
 			W.Origin = Origin;
 			W.Angles = Vector(0, Angles.y, 0);
+			W.nCarry = CarryList(CarryText, W.Carry, Class, Origin);
 		}
 		else if (!stricmp(Class, "info_ms_boss") && s_nBosses < ST_BOSSES)
 		{
@@ -963,6 +1043,7 @@ static void ReadMap(const char *pszMap)
 			B.Health = Health;
 			B.Final = Final;
 			B.When = ParseWhen(WhenText, ST_WHEN_ENTER) == ST_WHEN_FIRED ? ST_WHEN_FIRED : ST_WHEN_ENTER;
+			B.nCarry = CarryList(CarryText, B.Carry, Class, Origin);
 		}
 		else if (!stricmp(Class, "info_ms_spawn") && s_nSpawns < ST_SPAWNS)
 		{
@@ -990,6 +1071,7 @@ static void ReadMap(const char *pszMap)
 			S.Spread = Spread;
 			S.Interval = Interval;
 			S.Hidden = Hidden != 0;
+			S.nCarry = CarryList(CarryText, S.Carry, Class, Origin);
 			if (S.When == ST_WHEN_FIRED && !S.Name[0])
 				ALERT(at_console, "msscript: info_ms_spawn at %.0f %.0f %.0f waits for a fire but has no targetname: only the console can start it\n", Origin.x, Origin.y, Origin.z);
 		}
@@ -1009,6 +1091,7 @@ static void ReadMap(const char *pszMap)
 			M.Angles = Vector(0, Angles.y, 0);
 			M.Zone = Near;
 			M.WakeFired = !stricmp(Wake, "fired");
+			M.nCarry = CarryList(CarryText, M.Carry, Class, Origin);
 			M.When = ParseWhen(WhenText, M.WakeFired ? ST_WHEN_FIRED : ST_WHEN_ENTER);
 			if (M.When == ST_WHEN_SEEN && Radius <= 8)
 				M.Zone.Radius = ST_SEEN_RANGE;
@@ -1096,6 +1179,8 @@ static void ReadMap(const char *pszMap)
 			Copy(C.BossName, BossName, sizeof(C.BossName));
 			C.Origin = Origin;
 			C.Angles = Vector(0, Angles.y, 0);
+			C.Rolls = Rolls;
+			C.nItems = CarryList(ItemsText, C.Items, Class, Origin);
 		}
 	}
 	g_engfuncs.pfnFreeFile(pFile);
@@ -1411,6 +1496,8 @@ static void SpawnAt(int Arena, wavespot_t &W)
 		if (!pMonster)
 			continue;
 		Settle(pMonster); // MN
+		MSBeam_Arrive(pMonster);
+		GiveCarry(pMonster, W.Carry, W.nCarry);
 		Made++;
 		for (int l = 0; l < ST_LIVE; l++)
 			if (!s_Live[l].pEdict)
@@ -1638,8 +1725,38 @@ static void BarsThink()
 	}
 }
 
+// A share's store, and a cache user's: what is in it for that player alone while the chest stands (chests.cpp shows it in the
+// search window). A store lives for the map at most (chests.cpp clears them all at its start)
+static msstring ChestStore(int Chest, int Share) { return msstring(UTIL_VarArgs("strikechest %d %d", Chest, Share)); }
+static msstring CacheStore(int Cache, int User) { return msstring(UTIL_VarArgs("strikecache %d %d", Cache, User)); }
+// How many entries of a store still hold something (and its gold): 0 when it is empty, or there is none
+static int StoreLeft(msstore_t *pStore)
+{
+	int n = pStore && pStore->Gold > 0 ? 1 : 0;
+	for (int i = 0; pStore && i < pStore->Items.size(); i++)
+		n += pStore->Items[i].Count > 0 ? 1 : 0;
+	return n;
+}
+// Each take out of a share (chests.cpp): the console's line, and the character saved with it
+static void ShareTaken(CBasePlayer *pPlayer, msstore_t *pStore, const msstoreitem_t &Item, int Got)
+{
+	const char *pszKind = const_cast<msstring &>(Item.Kind).c_str();
+	const msitemkind_t *pKind = MSItem_Kind(pszKind);
+	int Cache = -1;
+	if (sscanf(pStore->Name.c_str(), "strikecache %d", &Cache) == 1 && Cache >= 0 && Cache < s_nCaches)
+		ALERT(at_console, "msscript: %s takes %d %s from cache %s\n", STRING(pPlayer->pev->netname), Got, pszKind,
+			  s_Caches[Cache].Name[0] ? s_Caches[Cache].Name : "(no name)");
+	else if (Item.Roll && pKind)
+		ALERT(at_console, "msscript: %s takes a strike chest's %s (roll 0x%08x)\n", STRING(pPlayer->pev->netname), MSRoll_Name(pKind, Item.Roll).c_str(), Item.Roll);
+	else
+		ALERT(at_console, "msscript: %s takes %d %s from a strike chest\n", STRING(pPlayer->pev->netname), Got, pszKind);
+	MSHost_CharacterSave(pPlayer);
+}
+
 static void ChestRemove(chest_t &C)
 {
+	for (int i = 0; i < MAXPLAYERS; i++) // its shares go with it (a window on one closes: chests.cpp finds no store)
+		MSStore_Deactivate(ChestStore((int)(&C - s_Chests), i));
 	if (C.pEdict && !C.pEdict->free && C.pEdict->pvPrivateData == C.pPrivate)
 		C.pEdict->v.flags |= FL_KILLME;
 	C.pEdict = NULL;
@@ -1681,8 +1798,10 @@ static void ChestAppear(chest_t &C)
 			continue;
 		share_t &Sh = C.Shares[C.nShares++];
 		Copy(Sh.Id, Id.c_str(), sizeof(Sh.Id));
-		Sh.Taken = false;
-		Sh.Left = ST_CHEST_ROLLS;
+		Sh.Stocked = false;
+		Sh.Left = C.Rolls;
+		for (int i = 0; i < C.nItems; i++)
+			Sh.ItemLeft[i] = MSCarry_Count(C.Items[i], RANDOM_FLOAT(0, 100), RANDOM_FLOAT(0, 1));
 	}
 	ALERT(at_console, "msscript: the strike chest appears at %.0f %.0f %.0f with %d shares\n", C.Origin.x, C.Origin.y, C.Origin.z, C.nShares);
 }
@@ -1718,45 +1837,50 @@ static unsigned ChestRoll(CBasePlayer *pPlayer, const char *&pszKind)
 	return MSRoll_New(MSItem_Kind(pszKind), Power, Tier);
 }
 
+// USE on the chest: the search window on the player's own share. The first time, the share is filled: its rolls rolled for him
+// (his power, as he opens it), then its items. What he leaves stays in it for him while the chest stands
 static void ChestUse(chest_t &C, CBasePlayer *pPlayer)
 {
 	edict_t *pEdict = pPlayer->edict();
 	msstring Id = MSHost_CharacterID(pPlayer);
-	share_t *pShare = NULL;
-	for (int i = 0; i < C.nShares && !pShare; i++)
+	int Share = -1;
+	for (int i = 0; i < C.nShares && Share < 0; i++)
 		if (!strcmp(C.Shares[i].Id, Id.c_str()))
-			pShare = &C.Shares[i];
-	if (!pShare)
+			Share = i;
+	if (Share < 0)
 	{
 		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "This chest holds nothing for you");
 		return;
 	}
-	if (pShare->Taken)
+	share_t &Sh = C.Shares[Share];
+	msstring Name = ChestStore((int)(&C - s_Chests), Share);
+	bool Fresh = !Sh.Stocked;
+	if (Fresh)
 	{
-		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You took your share");
+		Sh.Stocked = true;
+		msstore_t *pStore = MSStore_Create(Name);
+		msstring Why;
+		for (; Sh.Left > 0; Sh.Left--) // each roll of the share (DL: ST_CHEST_ROLLS), a cell of its own
+		{
+			const char *pszKind = NULL;
+			unsigned Roll = ChestRoll(pPlayer, pszKind);
+			if (Roll && pszKind && !MSStore_AddRolled(pStore, pszKind, Roll, 0, Why))
+				ALERT(at_console, "msscript: a strike chest's roll %s: %s\n", pszKind, Why.c_str());
+		}
+		for (int i = 0; i < C.nItems; i++) // its items besides the rolls (the key items); Apollo RP's where Apollo RP is not: none (stores.cpp)
+		{
+			if (Sh.ItemLeft[i] > 0 && !MSStore_AddItem(pStore, C.Items[i].Item, Sh.ItemLeft[i], Why))
+				ALERT(at_console, "msscript: a strike chest's %s: %s\n", C.Items[i].Item, Why.c_str());
+			Sh.ItemLeft[i] = 0;
+		}
+	}
+	msstore_t *pStore = MSStore_Get(Name);
+	if (!StoreLeft(pStore))
+	{
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, Fresh ? "The chest is empty" : "You took your share");
 		return;
 	}
-	for (; pShare->Left > 0; pShare->Left--) // each roll of the share, until the inventory is full (DL: ST_CHEST_ROLLS)
-	{
-		const char *pszKind = NULL;
-		unsigned Roll = ChestRoll(pPlayer, pszKind);
-		const msitemkind_t *pKind = pszKind ? MSItem_Kind(pszKind) : NULL;
-		if (!Roll || !pKind)
-		{
-			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "The chest is empty");
-			return;
-		}
-		if (MSInv_GiveRolled(pPlayer, pszKind, Roll) < 0)
-		{
-			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "Your inventory is full. Make room and come back");
-			MSHost_CharacterSave(pPlayer);
-			return;
-		}
-		MSPickups_AnnounceRolled(pPlayer, pKind, Roll);
-		ALERT(at_console, "msscript: %s takes a strike chest's %s (roll 0x%08x)\n", STRING(pPlayer->pev->netname), MSRoll_Name(pKind, Roll).c_str(), Roll);
-	}
-	pShare->Taken = true;
-	MSHost_CharacterSave(pPlayer);
+	MSChests_OfferPlain(pStore, pPlayer, C.pEdict, "Strike chest", ShareTaken);
 }
 
 static bool CachesUse(CBasePlayer *pPlayer, const Vector &Eyes); // the supply caches, below
@@ -1770,6 +1894,8 @@ static void ChestsThink()
 		s_UseWasDown[idx] = Down;
 		CBasePlayer *pPlayer = Pressed ? Member(idx) : NULL;
 		if (!pPlayer || !Alive(pPlayer))
+			continue;
+		if (MSChests_UseClosedNow(pPlayer)) // this press closed the search window (pickups.cpp): it opens nothing
 			continue;
 		UTIL_MakeVectors(pEdict->v.v_angle);
 		Vector Eyes = pEdict->v.origin + pEdict->v.view_ofs;
@@ -1850,6 +1976,8 @@ static void BossStart(int b)
 			B.State = ST_CLEARED;
 			return;
 		}
+		MSBeam_Arrive(pMonster);
+		GiveCarry(pMonster, B.Carry, B.nCarry);
 		if (B.Health > 0)
 		{
 			pMonster->pev->health = B.Health;
@@ -2078,7 +2206,7 @@ static void SpawnStart(int s, const char *pszWhy)
 	float Ratio = (float)MSDifficulty_Count(Base) / Base; // the total through the difficulty; maxlive and count as much
 	S.TotalNow = Scaled(S.Total, Ratio);
 	S.MaxNow = min(16, Scaled(S.MaxLive, Ratio));
-	S.BurstNow = min(S.MaxNow, Scaled(S.Count, Ratio));
+	S.BurstNow = min(ST_BURST_MOST, min(S.MaxNow, Scaled(S.Count, Ratio)));
 	S.State = ST_RUNNING;
 	S.NextAt = gpGlobals->time + S.Delay;
 	S.Made = S.Killed = 0;
@@ -2114,6 +2242,8 @@ static int SpawnOne(int s)
 		if (!pMonster)
 			return -1;
 		Settle(pMonster); // MN
+		MSBeam_Arrive(pMonster);
+		GiveCarry(pMonster, S.Carry, S.nCarry);
 		bool Kept = false;
 		for (int l = 0; l < ST_LIVE && !Kept; l++)
 			if (!s_Live[l].pEdict)
@@ -2204,6 +2334,8 @@ static void PlacedCome(int m, const char *pszWhy)
 		M.State = ST_CLEARED;
 		return;
 	}
+	MSBeam_Arrive(pMonster);
+	GiveCarry(pMonster, M.Carry, M.nCarry);
 	M.pEdict = pMonster->edict();
 	M.pMonster = pMonster;
 	M.State = ST_RUNNING;
@@ -2287,7 +2419,7 @@ static void ObjTell(int Kind, const char *pszText, const char *pszSound, int Hav
 		else if (Kind != OBJ_POP_PROGRESS)
 			MSEventLog_Notice(pPlayer->edict(), MSLOG_OBJECTIVE, pszText);
 		if (pszSound && pszSound[0])
-			EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, 0, PITCH_NORM);
+			StrikeSound(pPlayer->edict(), pszSound);
 	}
 }
 
@@ -2669,6 +2801,8 @@ static void HoldThink(int h)
 // Caches
 static void CacheRemove(cache_t &C)
 {
+	for (int i = 0; i < MAXPLAYERS; i++) // its shares go with it
+		MSStore_Deactivate(CacheStore((int)(&C - s_Caches), i));
 	if (C.pEdict && !C.pEdict->free && C.pEdict->pvPrivateData == C.pPrivate)
 		C.pEdict->v.flags |= FL_KILLME;
 	C.pEdict = NULL;
@@ -2701,42 +2835,86 @@ static void CacheAppear(cache_t &C, const char *pszWhy)
 	ALERT(at_console, "msscript: cache %s is there (%s) at %.0f %.0f %.0f\n", C.Name[0] ? C.Name : "(no name)", pszWhy, C.Origin.x, C.Origin.y, C.Origin.z);
 }
 
+// Whether a player still has something in the cache's shares
+static bool CacheLeft(cache_t &C)
+{
+	for (int i = 0; i < C.nIds; i++)
+		if (StoreLeft(MSStore_Get(CacheStore((int)(&C - s_Caches), i))))
+			return true;
+	return false;
+}
+
+// USE on a cache. What is left of the player's share first: the search window on it. Else a new use: his guns topped up at once,
+// and the health items in his share (a store of his alone), shown in the search window
+#define ST_CACHE_TITLE "Supply cache"
 static void CacheUse(cache_t &C, CBasePlayer *pPlayer)
 {
 	edict_t *pEdict = pPlayer->edict();
+	const int Cache = (int)(&C - s_Caches);
 	msstring Id = MSHost_CharacterID(pPlayer);
-	if (!C.Uses)
-		for (int i = 0; i < C.nIds; i++)
-			if (!strcmp(C.Ids[i], Id.c_str()))
-			{
-				MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You took your share of these supplies");
-				return;
-			}
+	int User = -1;
+	for (int i = 0; i < C.nIds && User < 0; i++)
+		if (!strcmp(C.Ids[i], Id.c_str()))
+			User = i;
+	msstore_t *pStore = User >= 0 ? MSStore_Get(CacheStore(Cache, User)) : NULL;
+	if (StoreLeft(pStore))
+	{
+		MSChests_OfferPlain(pStore, pPlayer, C.pEdict, ST_CACHE_TITLE, ShareTaken);
+		return;
+	}
+	if (User >= 0 && !C.Uses)
+	{
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You took your share of these supplies");
+		return;
+	}
+	if (C.State != ST_RUNNING) // used up: it stands only for the shares still in it
+	{
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "The cache is empty");
+		return;
+	}
+	if (User < 0 && C.nIds < MAXPLAYERS)
+	{
+		User = C.nIds++;
+		Copy(C.Ids[User], Id.c_str(), sizeof(C.Ids[0]));
+	}
 	int Given = 0, Rounds = 0;
-	if (C.HealthCount > 0)
+	pStore = NULL;
+	if (C.HealthCount > 0 && User >= 0)
+	{
+		msstring Why;
+		pStore = MSStore_Create(CacheStore(Cache, User));
+		if (!MSStore_AddItem(pStore, C.Health, C.HealthCount, Why))
+			ALERT(at_console, "msscript: cache %s's %s: %s\n", C.Name[0] ? C.Name : "(no name)", C.Health, Why.c_str());
+	}
+	else if (C.HealthCount > 0) // no room left to keep his share (MAXPLAYERS characters used it): given at once, the rest at his feet
 	{
 		Given = MSInv_Give(pPlayer, C.Health, C.HealthCount);
-		if (Given < C.HealthCount) // no room: it lies at their feet
+		if (Given < C.HealthCount)
 			MSPickups_Place(C.Health, C.HealthCount - Given, pPlayer->pev->origin + Vector(0, 0, 16));
 	}
 	if (C.Ammo)
 		Rounds = MSAmmo_Topup(pPlayer);
-	MSEventLog_Notice(pEdict, MSLOG_NORMAL, "You take the supplies");
-	if (C.nIds < MAXPLAYERS)
-		Copy(C.Ids[C.nIds++], Id.c_str(), sizeof(C.Ids[0]));
+	bool Window = StoreLeft(pStore) > 0;
+	if (!Window || Rounds > 0)
+		MSEventLog_Notice(pEdict, MSLOG_NORMAL, Window ? "You take the ammunition" : "You take the supplies");
 	C.Used++;
 	s_Dirty = true;
 	MSHost_CharacterSave(pPlayer);
-	ALERT(at_console, "msscript: %s opens cache %s: %d of %d %s in the inventory, %d rounds\n", STRING(pPlayer->pev->netname), C.Name[0] ? C.Name : "(no name)", Given,
-		  C.HealthCount, C.Health, Rounds);
+	ALERT(at_console, "msscript: %s opens cache %s: %d %s in the search window, %d in the inventory, %d rounds\n", STRING(pPlayer->pev->netname),
+		  C.Name[0] ? C.Name : "(no name)", Window ? C.HealthCount : 0, C.Health, Given, Rounds);
 	if (C.Used == 1)
 		Fire(C.Target);
 	if (C.Uses && C.Used >= C.Uses)
 	{
-		CacheRemove(C);
-		C.State = ST_CLEARED;
-		ALERT(at_console, "msscript: cache %s is empty\n", C.Name[0] ? C.Name : "(no name)");
+		C.State = ST_CLEARED; // it stands while a share holds something (CacheThink)
+		if (!Window && !CacheLeft(C))
+		{
+			CacheRemove(C);
+			ALERT(at_console, "msscript: cache %s is empty\n", C.Name[0] ? C.Name : "(no name)");
+		}
 	}
+	if (Window)
+		MSChests_OfferPlain(pStore, pPlayer, C.pEdict, ST_CACHE_TITLE, ShareTaken);
 }
 
 // A use key pressed (ChestsThink): the cache in front of the player, if any
@@ -2746,7 +2924,7 @@ static bool CachesUse(CBasePlayer *pPlayer, const Vector &Eyes)
 	for (int c = 0; c < s_nCaches; c++)
 	{
 		cache_t &C = s_Caches[c];
-		if (C.State != ST_RUNNING || !C.pEdict || C.pEdict->free || C.pEdict->pvPrivateData != C.pPrivate)
+		if ((C.State != ST_RUNNING && C.State != ST_CLEARED) || !C.pEdict || C.pEdict->free || C.pEdict->pvPrivateData != C.pPrivate)
 			continue;
 		Vector To = C.pEdict->v.origin + Vector(0, 0, 12) - Eyes;
 		float Dist = To.Length();
@@ -2764,6 +2942,16 @@ static void CacheThink(int c)
 	cache_t &C = s_Caches[c];
 	if (C.State == ST_IDLE && C.When != ST_WHEN_FIRED && (C.When == ST_WHEN_START || WhenMet(C.When, C.Zone)))
 		CacheAppear(C, s_WhenName[C.When]); // start: from the map's start, no player needed
+	// used up, it stands while a share holds something: then it goes
+	if (C.State == ST_CLEARED && C.pEdict && gpGlobals->time >= s_CacheLook[c])
+	{
+		s_CacheLook[c] = gpGlobals->time + 0.5f;
+		if (!CacheLeft(C))
+		{
+			CacheRemove(C);
+			ALERT(at_console, "msscript: cache %s is empty\n", C.Name[0] ? C.Name : "(no name)");
+		}
+	}
 }
 
 // For travel.cpp: whether the strike has an entity of this name ("strike": the strike itself), and whether that is done
@@ -3090,6 +3278,7 @@ void MSStrike_MapStart()
 	memset(s_Live, 0, sizeof(s_Live));
 	memset(s_Bar, 0, sizeof(s_Bar));
 	memset(s_UseWasDown, 0, sizeof(s_UseWasDown));
+	memset(s_CacheLook, 0, sizeof(s_CacheLook));
 	memset(s_Line, 0, sizeof(s_Line));
 	s_LineText[0] = s_ListText[0] = 0;
 	s_LineSends = 0;
@@ -3116,7 +3305,7 @@ void MSStrike_Think()
 	int Members = 0;
 	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 		Members += Member(idx) ? 1 : 0;
-	if (!Members)
+	if (!Members && !Humans())
 	{
 		if (s_Dirty)
 		{
@@ -3129,7 +3318,8 @@ void MSStrike_Think()
 	else
 	{
 		s_EmptySince = 0;
-		s_HadMember = true;
+		if (Members)
+			s_HadMember = true;
 	}
 	s_Members = Members;
 	if (!s_WatchFound)
@@ -3418,7 +3608,7 @@ static void Cmd_Strike()
 	{
 		int Taken = 0;
 		for (int i = 0; i < s_Chests[c].nShares; i++)
-			Taken += s_Chests[c].Shares[i].Taken ? 1 : 0;
+			Taken += s_Chests[c].Shares[i].Stocked && !StoreLeft(MSStore_Get(ChestStore(c, i))) ? 1 : 0;
 		SERVER_PRINT(UTIL_VarArgs("msscript:   chest %d: %s, %d of %d shares taken\n", c, s_Chests[c].pEdict ? "there" : "not yet", Taken, s_Chests[c].nShares));
 	}
 	for (int d = 0; d < s_nDoors; d++)

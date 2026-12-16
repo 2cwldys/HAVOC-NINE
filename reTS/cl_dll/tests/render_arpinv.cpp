@@ -336,6 +336,112 @@ static void OpenTrade(Model& md, float now)
 	md.OnTrade(s.b.data(), (int)s.b.size(), now);
 }
 
+// A crafting bench beside an inventory of what the trash cans give. what: 0 empty, 1 ready (a repair kit, for three), 2 something missing, 3 at work,
+// 4 a pattern with an effect and a price
+static Model Bench(int what, float now)
+{
+	Model md;
+	{
+		Msg m;
+		m.Byte(INV_OPEN).Byte(4).Short(64).Long(500).Long(1250).Str("VOSS, ADRIAN").Str("CADET");
+		md.OnInv(m.b.data(), (int)m.b.size(), 1.0f);
+	}
+	const char* names[] = {"Scrap Metal", "Waste Oil", "Empty Can", "Dirty Rag", "Dead Battery", "Lighter", "Soda", "Tape", "Broken Bottle", "Old Newspaper",
+		"Flashlight", "First Aid Kit", "Repair Kit", "Lockpick", "Rope", "Water Bottle"};
+	const int kinds = (int)(sizeof(names) / sizeof(names[0]));
+	for (int at = 0; at < kinds; at += 8)
+	{
+		Msg m;
+		m.Byte(INV_CATALOG).Byte(8);
+		for (int i = at; i < at + 8; i++)
+			m.Short(i + 1).Short(20).Byte(0).Str(names[i]);
+		md.OnInv(m.b.data(), (int)m.b.size(), 1.0f);
+	}
+	{
+		Msg m;
+		m.Byte(INV_SLOTS).Short(0).Byte(12);
+		const int n[12] = {14, 3, 9, 5, 2, 1, 4, 2, 6, 3, 1, 1};
+		for (int i = 0; i < 12; i++)
+			m.Short(i + 1).Short(n[i]);
+		md.OnInv(m.b.data(), (int)m.b.size(), 1.0f);
+	}
+	Craft& c = md.craft;
+	c.open = true;
+	strcpy(c.name, "Crafting Bench");
+	c.level = 12;
+	c.levelPct = 40;
+	struct R
+	{
+		const char* name;
+		int kind, state;
+		const char* need;
+	};
+	const R list[] = {{"Repair Kit", 13, 0, ""}, {"Flashlight", 11, 0, ""}, {"Field Dressing", 0, 0, ""}, {"Rope", 15, 0, ""}, {"Filtered Water", 16, 0, ""},
+		{"Tape", 8, 1, "NEEDS 2 OLD NEWSPAPER"}, {"First Aid Kit", 12, 1, "NEEDS 1 DIRTY RAG"}, {"Lockpick", 14, 2, "CRAFTING 15"},
+		{"Electric Lockpick", 14, 2, "CRAFTING 30"}, {"Armor Plate", 1, 2, "CRAFTING 40"}};
+	c.nrecipes = (int)(sizeof(list) / sizeof(list[0]));
+	for (int i = 0; i < c.nrecipes; i++)
+	{
+		strcpy(c.recipes[i].name, list[i].name);
+		c.recipes[i].kind = list[i].kind;
+		c.recipes[i].state = list[i].state;
+		strcpy(c.recipes[i].need, list[i].need);
+	}
+	auto put = [&](int tile, int kind, int n) {
+		c.grid[tile].kind = kind;
+		c.grid[tile].n = n;
+		md.cells[kind - 1].reserved += n;
+	};
+	if (what == 1 || what == 3)
+	{
+		put(0, 1, 12);
+		put(1, 2, 3);
+		put(3, 6, 1);
+		c.match = true;
+		strcpy(c.what, "Repair Kit");
+		c.outKind = 13;
+		c.outN = 1;
+		c.times = 3;
+		c.secs = 8;
+		c.chance = 94;
+	}
+	if (what == 3)
+	{
+		c.workFrom = now - 5.0f;
+		c.workTo = now + 3.0f;
+		c.workLeft = 3;
+	}
+	if (what == 2)
+	{
+		put(0, 5, 1);
+		put(1, 1, 2);
+		put(2, 8, 1);
+		c.match = true;
+		strcpy(c.what, "Lockpick");
+		c.outKind = 14;
+		c.outN = 1;
+		c.times = 1;
+		c.secs = 15;
+		c.chance = 60;
+		c.needLevel = 15;
+		strcpy(c.why, "YOUR CRAFTING LEVEL IS TOO LOW");
+	}
+	if (what == 4)
+	{
+		put(0, 4, 2);
+		put(2, 4, 2);
+		put(4, 7, 2);
+		c.match = true;
+		strcpy(c.what, "Field Dressing");
+		strcpy(c.effect, "25 HEALTH");
+		c.times = 2;
+		c.secs = 4;
+		c.chance = 100;
+		c.price = 20;
+	}
+	return md;
+}
+
 static void Write(const char* dir, const char* name, Recorder& r, int w, int h)
 {
 	std::string path = std::string(dir) + "\\" + name + ".json";
@@ -661,6 +767,40 @@ int main(int argc, char** argv)
 		ui.hover = 3;
 		Scene(dir, "33_adventure_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);
 		Scene(dir, "34_adventure_1280x720", 1280, 720, md, ui, 3.0f);
+		// 40 to 46. the crafting bench
+		{
+			Ui bu;
+			bu.win.rollable = true;
+			const char* what[5] = {"empty", "ready", "level", "working", "pattern"};
+			for (int i = 0; i < 5; i++)
+			{
+				Model b = Bench(i, 50.0f);
+				bu.cSelected = i == 0 ? -1 : i == 2 ? 7 : i == 4 ? 2 : 0;
+				if (i == 3)
+				{
+					Msg n;
+					n.Byte(INV_NOTE).Byte(0).Str("You made a Repair Kit.   Crafting +20");
+					b.OnInv(n.b.data(), (int)n.b.size(), 49.0f);
+				}
+				char name[64];
+				snprintf(name, sizeof(name), "4%d_bench_%s_1920x1080", i, what[i]);
+				Scene(dir, name, 1920, 1080, b, bu, 50.0f, true);
+			}
+			Model b = Bench(1, 50.0f);
+			bu.cSelected = 0;
+			Scene(dir, "45_bench_1280x720", 1280, 720, b, bu, 50.0f, true);
+			Scene(dir, "46_bench_800x600", 800, 600, b, bu, 50.0f, true);
+			// crafted gear: the most there is to say of a result
+			Craft& g = b.craft;
+			strcpy(g.what, "Rebuild: Laser Rifle");
+			strcpy(g.effect, "FINE 40% / PRIZED 60%, CONDITION 85%");
+			g.needLevel = 8;
+			g.price = 250;
+			g.secs = 25;
+			Scene(dir, "47_bench_gear_1920x1080", 1920, 1080, b, bu, 50.0f, true);
+			Scene(dir, "48_bench_gear_1280x720", 1280, 720, b, bu, 50.0f, true);
+			Scene(dir, "49_bench_gear_800x600", 800, 600, b, bu, 50.0f, true);
+		}
 		ui.selected = 2;
 		Scene(dir, "35_adventure_armour_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);
 		Scene(dir, "36_adventure_640x480", 640, 480, md, ui, 3.0f);

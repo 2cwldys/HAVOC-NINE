@@ -33,6 +33,12 @@ Maps
   export-map\trashspots.mjs a map's dumpsters and its scrap dealer            docs\COMMANDS.txt, arp_h9_trash
   export-map\siegespots.mjs where the bots of a siege appear in each town, and the waypoints to its console
                                                                               docs\ARP_SIEGE.txt, 16
+  tools\xash_bspviewer      a map, or its .map source, in 3D in the default browser; Xash3D's large maps and BSP2 too.
+                            A Chromium browser shows it as a window of its own, and closing that ends the program
+                                                                              README.txt there
+  export-map\heavy.mjs      one heavy job at a time: the lock every map build takes, the same file as the release and
+                            Linux builds; heavy.ini beside it turns it off or makes a build stop at once
+                                                                              export-map\README.txt; docs\BUILDING.txt, 10
 
 
 Sound, textures, the rest of the game's files
@@ -41,6 +47,8 @@ Sound, textures, the rest of the game's files
   tools\texpack             the HD texture pack                               docs\HD_TEXTURES.txt
   tools\h9tts, h9kokoro64   the voices of text to speech                      docs\TEXT_TO_SPEECH.txt
   tools\playlauncher        the source of "Play HAVOC 9.exe", which starts the game
+  scripts\devkey            the developer key: make-key on the PC, vps\install-key on the site   docs\CENTRAL_DEV_KEY.txt
+  scripts\ssh               SSH to the VPS: setup-pc on the PC (key in keys\), vps\add-key on the VPS, test   docs\ADD_AN_SSH_KEY.txt
 
 
 Checks, before a commit or a release
@@ -52,6 +60,8 @@ Checks, before a commit or a release
   tools\check_arp_docs.py       every Apollo RP setting and command is in arp.cfg, the switch table and the documents
   tools\check_docs_vs_sql.py, check_items.py, gen_items.py, gen_prices.py    Apollo RP's jobs, items and prices
   tools\weapon_tables_check.py  a new weapon is in every table                docs\ADDING_A_WEAPON.txt
+  tools\check_crafting.mjs      the recipes of the crafting benches: every name real, no way to make money out of nothing,
+                                no gun too easy                               docs\ARP_CRAFTING.txt
   tools\patch-notes-check.mjs   every built DLL has its .patch note           docs\PATCH_NOTES_CHECK.txt
   tools\secret-scan.mjs         no password or key is in what is committed
   tools\preset-check.mjs        the trusted plugin lists                      docs\AMX_PRESETS.txt

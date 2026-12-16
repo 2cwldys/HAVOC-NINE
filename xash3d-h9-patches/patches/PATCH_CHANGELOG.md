@@ -119,8 +119,8 @@ about the first kind:
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
 | 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
 | 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, sand, wet ground and puddles where the sky is over the ground, and the same on glass (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
-| 73 | `engine-h9-update.patch` | `engine/client/cl_h9update.c` (new), `engine/client/cl_main.c`, `engine/client/client.h` | the main menu's Update Game: in a game linked to havoc9.org (`_h9lnk` 1), `h9_update_check [open]` reads the build `https://havoc9.org/files/manifest.json` publishes and compares it with `h9_release.txt` (`_h9upd` 0 current, 1 newer, 2 not reached, 3 off; `_h9upd_build`, `_h9upd_have`; `cl_h9_updatecheck`, default 1); `h9_update <game|hd|both>` starts the game folder's updater (`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) and quits, or says why not (`_h9upd_msg`, `_h9upd_msgn`). Not in the browser build |
-| 74 | `mainui-h9-update.patch` | `3rdparty/mainui/menus/Main.cpp` | in the row above Link your Account: Link to Update (grey, not linked), Checking for updates, Up to Date (grey), Update Game with a waving purple gauntlet (`gfx/vgui/h9_wave0-7.tga`, `tools/make_wave_hand.py`), Unreachable (grey) or Updates Off (grey), each with its hint; an update that cannot start in red in the hint's place for six seconds; the question game / HD textures / both / cancel; the build (`H9XASH 1.71`) with the H9 helmet (`gfx/vgui/h9_helmet.tga`, `tools/make_menu_helmet.py`) in the bottom right corner. After mainui-h9-windows.patch |
+| 73 | `engine-h9-update.patch` | `engine/client/cl_h9update.c` (new), `engine/client/cl_main.c`, `engine/client/client.h` | the main menu's Update Game: in a game linked to havoc9.org (`_h9lnk` 1), `h9_update_check [open]` reads the build `https://havoc9.org/files/manifest.json` publishes and compares it with `h9_release.txt` (`_h9upd` 0 current, 1 newer, 2 not reached, 3 off, 4 this game ahead, 5 files differ; `_h9upd_build`, `_h9upd_have`, `_h9upd_info`; `cl_h9_updatecheck`, default 1); after each read it runs the folder's updater hidden with `--check-json` for the patch's size or the files that differ; `h9_update <game|hd|both>` starts the game folder's updater (`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) and quits, or says why not (`_h9upd_msg`, `_h9upd_msgn`). Not in the browser build |
+| 74 | `mainui-h9-update.patch` | `3rdparty/mainui/menus/Main.cpp` | in the row above Link your Account: Link to Update (grey, not linked), Checking for updates, Up to Date (grey), Update Game with a waving purple gauntlet (`gfx/vgui/h9_wave0-7.tga`, `tools/make_wave_hand.py`), Unreachable (grey), Updates Off (grey), Ahead of Update (grey, an experimental build) or Repair Game, each with its hint, an update's with the patch's size; an update that cannot start in red in the hint's place for six seconds; the question game / HD textures / both / cancel; the build (`H9XASH 1.71`) with the H9 helmet (`gfx/vgui/h9_helmet.tga`, `tools/make_menu_helmet.py`) in the bottom right corner. After mainui-h9-windows.patch |
 | 75 | `mainui-h9-medal.patch` | `3rdparty/mainui/menus/ServerBrowser.cpp`, `3rdparty/mainui/controls/Table.h` | the server browser shows a server's name as it gives it (no "[UNRANKED: roleplay]"); a medal column after the chain: gold when ranked play counts there (havoc9.org's ok), the same medal greyed for anything else (`gfx/vgui/h9_medal.tga`, `h9_medal_off.tga`, `tools/make_rank_medal.py`), with a hint in the hint line over it. After mainui-h9-update.patch |
 | 76 | `mainui-h9-links.patch` | `3rdparty/mainui/menus/Main.cpp` | three small buttons left of minimize and close: GitHub, Discord and the website, from the game folder's `h9_links.ini` (`[links] github= discord= website=`; a missing or empty link has no button); a click asks "Open <link> in your browser?" and only Yes opens it; pictures `gfx/shell/h9_github|discord|website_n|f|d.tga` (`tools/make_link_buttons.py`). Not in the browser build. After mainui-h9-medal.patch |
 | 77 | `engine-h9-follow.patch` | `engine/client/cl_h9ships.c` | `h9_follow_join [cancel]`: the client DLL runs it when a gate takes the leader this player is tagged to into the leader's own game (H9Go "follow"); it asks havoc9.org (`/api/presence/arp/my/follow`, arpfollow.js) with the link token, and comes in through the relay once the leader's game is up and lets him in, as `h9_ship_join` does. After engine-h9-ships.patch |
@@ -130,6 +130,10 @@ about the first kind:
 | 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
 | 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
 | 83 | `engine-h9-gamemusic.patch` | `engine/client/sound/s_stream.c` (`S_MusicInGame`, `S_StartBackgroundTrack`, `S_StreamBackgroundTrack`) | a game's music plays on under ESC and the console, and the main menu's plays only while no game is joined: whose track it is goes by the connection, not by the screen that is open. After #82 and engine-h9-consolemusic, which it replaces
+| 84 | `engine-h9-seams.patch` | `ref/gl/gl_newrender.c` (`NR_BuildBlends`, `NR_SetBlend`, `NR_LightRect`, `NR_SameSquare`, the shader's `groupw`, `lampw`, `probetap`) | with h9_newrenderer 1 a reflection or a lamp's shine is no longer cut where two brushes meet: faces near a seam fade between the groups of faces there, and the slope of the baked light is read on the face alone (h9_nr_probe_blend, 1). After #83
+| 85 | `engine-h9-sharedtex.patch` | `engine/common/model.c` (`Mod_KeepSharedTextures`, `Mod_TextureUsedByOther`, `Mod_UnloadRenderData`) | a BSP that is freed leaves the textures another loaded BSP still uses: the last one that uses a texture frees it. With host_allow_materials 1 a ship kept from the hive lost the pictures of materials\common it shares with it. After #80
+| 86 | `engine-h9-gamename.patch` | `engine/server/sv_main.c` (`SV_H9ShipName`), `engine/client/cl_h9ships.c` (`H9Ships_SetWho`, `CL_H9Ships_Who`), `client.h` | a player's own game started by a city's gate is called "<character>'s adventure", not "<player>'s ship"; a ship's game has the character's name too, where the client knows it. After #79 and #85 |
+| 87 | `engine-h9-fogplayers.patch` | `ref/gl/gl_studio.c` (`R_StudioFogBegin`, `R_StudioFogEnd`), `ref/gl/gl_newrender.c` (`R_NewRenderStudioFog`), `gl_local.h`, `ref/gl/gl_sprite.c` (`R_DrawSpriteModel`) | a player or a creature no longer vanishes in a linear fog (the weather's, a map's ts_fog): he keeps a fifth of his own colour at the fog's end and is gone at 1.75 times that distance. A see-through sprite (a map's standing haze) leaves no depth, so it no longer cuts away a glowing or half clear player drawn after it. After #84 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2948,3 +2952,110 @@ under the ESC menu and under the console; leaving from the ESC menu runs menu_mu
 engine was built from the chain as shipped, whose source matches xash.dll.patch line for line.
 It changes lines engine-h9-consolemusic.patch and engine-h9-intro.patch added: a tree already patched by hand or by an earlier build
 is built with H9_SKIP_PATCH_VERIFY=1, a fresh one without.
+
+### 2026-12-13 -- engine-h9-seams.patch (new)
+
+Reflections and highlights of the new renderer ended in a hard line where two brushes of one floor or wall meet (the owner's
+report). Two causes, both in `ref/gl/gl_newrender.c`:
+1. The slope of the baked light, which the shader takes the light's direction from, was read 0.75 of a luxel to each side of the
+pixel. At the edge of a face that is another face's part of the lightmap page, so a false direction gave a bright false highlight
+along the brush's edge. Each face now has the bounds of its part of the page (texture coordinate 5, NR_LightRect; the vertex buffer
+has 20 floats a vertex), the taps stay inside them, and a shorter tap is made good by its length.
+2. Faces of one plane share one reflection probe and four lamps by group, and both changed at once at a group's edge. Groups are now
+squares of 768 units of their plane (NR_SameSquare), a piece under 160 units joins the group it touches, and the faces of brush
+entities are grouped too. A face that other groups come near (128 units, through groups that touch) has up to 8 of them with their 4
+probes and 12 lamps (NR_BuildBlends), and the shader weights each by the pixel's distance to the group's box, which both sides of a
+seam work out alike. Every other face is drawn by the path it had. Needs 12 texture units; without them the groups' edges stay.
+h9_nr_probe_blend 0 turns both off. `h9_nr_info` says how many faces fade; `h9_nr_info seams` lists the long seams of the floors and
+`h9_nr_info face` what the faces down the middle of the view are lit by.
+Seen in a game on h9_tsrp_hive (before and after from the same places: the road by Snack Archive, the shop's door sill at -760 2826,
+the lounge of the Black Lion), and started on ts_awaken, adv_mars and h9_tsrp_newbyzantium, with no GL error (gl_check_errors 1).
+Frames a second at r_scene_scale 3 on an RTX 5060 Ti, off and on: 77/77, 100/99, 73/71, 56/52.
+
+### 2026-12-14 -- engine-h9-sharedtex.patch (new)
+
+A ship's textures were still missing in open space for a player who came there from another server (the owner's report, after
+engine-h9-subbspkeep.patch). A texture read from a file (materials\common with host_allow_materials 1, a WAD, a detail texture) is one
+for every BSP that uses its name. maps/ships/cargoship.bsp has 28 textures, and 27 of them are in materials\common and in
+h9_tsrp_hive.bsp as well. The space map keeps the ship's BSP loaded, the hive's is freed, and Mod_BrushUnloadTextures deleted those 27
+although the ship still drew with them. `engine/common/model.c`: before the renderer frees a brush model's textures,
+Mod_KeepSharedTextures takes out of it every texture that another loaded BSP uses; the last one that uses it frees it.
+
+### 2026-12-14 -- engine-h9-gamename.patch (new)
+
+A game started by the adventure gate was called "Proletarian's ship" (the owner's report). The menu starts a ship and the gate's
+adventure by the same function (menus/H9Ships.cpp, H9Ships_Start), which sets _h9_shipname to the cvar name and "'s ship", and the cvar
+is "Proletarian" for who never chose a name. `SV_H9ShipName` now ends the name with "'s adventure" when the map that starts is adv_...,
+and keeps it on the adventure maps that follow. `cl_h9ships.c` remembers whose game it is as the ship or the gate is gone to: the
+character of that slot in the list of ships, else the name the player has on the server he leaves (the character's, with
+arp_h9_central_names 1). Neither known: the player's name, as before. menu.dll is unchanged.
+
+### 2026-12-14 -- engine-h9-fogplayers.patch (new)
+
+Players vanished in fog (the owner's report). A linear fog is all of its colour from its end on, about 910 units in a blizzard and about
+1,250 in the kind "fog", and a player there had exactly the colour of the wall behind him, although nothing hid him. For a player's model
+and a creature's (movetype STEP or PUSHSTEP) `R_StudioSetupRenderer` now moves the fog's end away so that at most 80 percent of the fog
+is on it at the fog's end, rising to all of it at 1.75 times that distance; `R_StudioRestoreRenderer` puts the map's fog back. Nearer
+than where the fog is 80 percent nothing changes. The world, the water's fog and an exponential fog are as they were. Both renderers. It
+is the same for every player, so there is no cvar.
+
+The Drainage maps have no such fog: their haze is 28 sprites of 640 by 160 units (`h9_drain_fog.spr`, rendermode 2), and players vanished
+there as well. A sprite in rendermode 1 or 2 wrote its whole rectangle into the depth. The translucent list is sorted by the distance to
+the origins, so a player behind the rectangle but with the nearer origin came after it and failed the depth test, where the haze was next
+to clear as well. That is every player in that list: with a glow shell, under spawn protection, cloaked. `R_DrawSpriteModel` now turns the
+depth writes off for these two modes, except for an alpha tested sprite, whose light pass compares with its own depth. A plain solid player
+is drawn before all sprites and was not cut by this.
+
+Built, not yet seen in a game: neither the fog's part nor the sprite's.
+
+### 2026-12-14 -- engine-h9-update.patch and mainui-h9-update.patch (changed)
+
+What changed: `engine/client/cl_h9update.c`: a game whose build is newer than the published one is `_h9upd` 4, not 0. After each
+read of release.json that finds this game the published build or an older one, the engine starts the folder's updater
+(`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) hidden and at low priority (CreateProcessA with CREATE_NO_WINDOW and
+BELOW_NORMAL_PRIORITY_CLASS; fork, nice, execv elsewhere) with `--check-json .h9xash-updater/check.json`, a new option of
+H9XASH-Updater that compares the folder with the published manifest, changes nothing and writes the counts. `h9_update_check` reads
+the file once the updater has ended (it is ended after ten minutes, and before `h9_update` starts an update) and only when its build
+and "published" are the ones just read: an older game stays 1 and `_h9upd_info` (new) says how big the patch is ("14 files, 23.1 MB");
+the published build with every file as published is 0, also when it was published again; published again with other files is 1;
+files missing or changed, or an update that did not finish, is 5 with what differs in `_h9upd_info`. No updater, an older updater
+that does not know the option, or a failed check: what the build alone said. `menus/Main.cpp`: Ahead of Update (grey) with "You are
+working with an experimental build of HAVOC 9.", Repair Game (the update's question, to put the published files back), and the
+patch's size in the update's hint; the text is redrawn when the state or `_h9upd_info` changes.
+
+Why: the owner asked that the main menu know when a delta patch is ready and when a game's files differ although its build is the
+published one, and that a game ahead of the published build say so instead of Up to Date.
+
+Verified: all 94 patches apply in xash.bat's order to xash3d-fwgs e8d773ea with its pinned mainui, freevgui and library_suffix;
+`cl_h9update.c` passes MSVC's syntax check (/Zs /W4) and `menus/Main.cpp` likewise (/Zs /W3, one old warning in BMPUtils.h).
+tools/updater/test_updater.py checks `--check-json` against an older install and against a folder with a file missing and one
+edited. Not yet built or seen in a game.
+
+### 2026-12-14 -- engine-h9-update.patch (changed)
+
+What changed: `H9Upd_ReadFileCheck` reads a new "dev" from the updater's check: a game folder inside a source checkout (a git
+checkout, or beside xash3d-h9-patches or export.bat) that is not older than the published build is `_h9upd` 4, Ahead of Update, when
+files differ ("12 files differ from build 1.74" in `_h9upd_info`), and 0 when none do, never Repair Game. H9XASH-Updater's
+`--check-json` now runs in such a folder (it changes nothing) and writes "dev" 1.
+
+Why: the owner's own game, inside the repository with work not yet published, said Up to Date: its build number was the published
+one, and the file check had refused the folder. Repair Game there would have offered to overwrite the work.
+
+Verified: the patch applies in xash.bat's order; test_updater.py checks a folder with a .git ("dev" 1, one changed) and one without.
+Not yet built or seen in a game.
+
+### 2026-12-15 -- engine-h9-presence.patch and engine-h9-maptitles.patch (changed): adv_ maps are Adventure
+
+What changed: `engine/client/cl_presence.c`: `h9p_maps` has `adv_` "Adventure", after the h9_ prefixes, so `CL_H9_ModeName` names an
+adventure map (any case) before the roleplay, capture and "match" rules, and a server's own key (siege and the rest) still comes first.
+`engine/common/con_utils.c`: `h9_mapprefixes` has `adv_` "Adventure", so an adventure map with no title of its own is listed as
+"Space Asteroid -- Adventure". The new-file hunk of cl_presence.c grew by 3 lines (one in the table, two in the comment above
+`CL_H9_ModeName`); the first hunk of con_utils.c grew by 1 and the hunks after it start 1 line later.
+
+Why: the owner's report: adv_space_asteroid read Team Deathmatch in the server browser. An adventure server is a teamplay server and
+no rule named adv_, so `CL_H9_ServerMode` fell back to Team Deathmatch. h9_presence.sma's `mode_name()` (which said Deathmatch) and
+h9web's `modeFor()` name it Adventure the same way.
+
+Verified: both patches apply to the pristine files (con_utils.c from e8d773ea; cl_presence.c is the patch's own new file) and the results
+differ from the shipped engine source (xash.dll.patch) by exactly the lines above. Not yet built: the next engine build (xash.dll, and the
+web client's engine) carries it; until then the browser keeps reading Team Deathmatch for an adventure server.

@@ -1,12 +1,12 @@
 // The world models of combat shielding (ARP_H9Shielding, docs\ARP_SHIELDING.txt), made with SMAK after the items' pictures in arpicons\arpicons_art.py: a belt
 // emitter that lies on its back, a lens lit in the kind's colour and a lit cell for each step of strength.
-//   w_shield_yellow.mdl, w_shield_green.mdl, w_shield_blue.mdl
+//   w_shield_yellow.mdl, w_shield_green.mdl, w_shield_blue.mdl, w_shield_violet.mdl (made of Voidstone: four cells)
 // The origin is on the floor, in the middle: a dropped item's origin comes to rest on the floor itself (configs\arp\itemmodels.ini names them).
 // One bone, one idle sequence, textures inside.
 //
 //   node modelling/make-shielding-props.mjs [output folder, default apollo-rp/base/models/arp] [--look <folder>]     (needs the smak folder beside modelling)
 //
-// --look also writes w_shield_look.png there: the three from two sides.
+// --look also writes w_shield_look.png there: the four from two sides.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,7 @@ const KINDS = [
   { name: "w_shield_yellow", colour: rgb(246, 200, 60), hot: rgb(255, 246, 200), cells: 1 },
   { name: "w_shield_green", colour: rgb(60, 214, 100), hot: rgb(220, 255, 226), cells: 2 },
   { name: "w_shield_blue", colour: rgb(64, 140, 255), hot: rgb(214, 234, 255), cells: 3 },
+  { name: "w_shield_violet", colour: rgb(170, 70, 255), hot: rgb(236, 214, 255), cells: 4 },
 ];
 
 const ring = (n, r, turn = 0) => Array.from({ length: n }, (_, k) => [r * Math.cos(((k + turn) / n) * 2 * Math.PI), r * Math.sin(((k + turn) / n) * 2 * Math.PI)]);
@@ -103,7 +104,7 @@ for (const kind of KINDS) {
 }
 if (LOOK) {
   mkdirSync(LOOK, { recursive: true });
-  const order = [0, 2, 4, 1, 3, 5].map((i) => shots[i]);
-  const views = tile(order, 3, ["YELLOW", "GREEN", "BLUE", "", "", ""]);
+  const order = [0, 2, 4, 6, 1, 3, 5, 7].map((i) => shots[i]);
+  const views = tile(order, 4, ["YELLOW", "GREEN", "BLUE", "VIOLET", "", "", "", ""]);
   writeFileSync(join(LOOK, "w_shield_look.png"), png(views.width, views.height, views.rgba));
 }

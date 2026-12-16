@@ -128,6 +128,30 @@ describe("central ships in open space", () => {
     assert.equal((await join("Smith"))[0], "no");
   });
 
+  test("passes taken back: one, or all at once, and the server that has the ship hears it at its renew", async () => {
+    const passes = async () => (await call(t, "arp/renew", A)).json.passes.find((p) => p[0] === sh.id)[1].map((g) => g[1]).sort();
+    assert.equal((await as("Neo", A, "arp/space/invite", { guest: id("Smith", A) })).status, 200);
+    assert.deepEqual(await passes(), ["Morpheus", "Smith"]);
+    refused(await as("Neo", A, "arp/space/uninvite", { member: "everybody" }), 400, "bad_request");
+    refused(await as("Trinity", A, "arp/space/uninvite", { member: "all" }), 403, "no_right");
+    let r = await as("Neo", A, "arp/space/uninvite", { member: "all" });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.removed, 2);
+    assert.deepEqual(await passes(), []);
+    assert.equal((await ships("Morpheus")).length, 0);
+    assert.equal((await join("Smith"))[0], "no");
+    assert.equal((await as("Neo", A, "arp/space/uninvite", { member: "all" })).json.removed, 0);
+    // a server that does not have the ship is not told of its passes
+    assert.equal((await call(t, "arp/renew", B)).json.passes.some((p) => p[0] === sh.id), false);
+    // Morpheus again, for what follows; his invite is told once
+    assert.equal((await as("Neo", A, "arp/space/invite", { text: "Morpheus" })).status, 200);
+    r = await as("Neo", A, "arp/space/uninvite", { member: (await call(t, "arp/ships/here", A, {})).json.ships[0].guests[0][0] });
+    assert.equal(r.json.removed, 1);
+    assert.equal((await as("Neo", A, "arp/space/invite", { text: "Morpheus" })).status, 200);
+    assert.equal((await call(t, "arp/renew", A)).json.invites.length, 1);
+    assert.deepEqual(await passes(), ["Morpheus"]);
+  });
+
   test("a new owner: the passes of the old one are void", async () => {
     const here = async () => (await call(t, "arp/ships/here", A, {})).json.ships[0];
     const save = async (more) => {

@@ -54,6 +54,14 @@ Classic team's work (greatguys1's chumtoad among them), renamed and rebalanced f
 (`scripts-classic/README.txt`). Their models are by the Master Sword team and the Master Sword Classic team, released by
 MSRevive (MSRevive/assets, GPLv3), every picture painted again by H9 for the Mars hive (`models/NOTICE.txt`).
 
+The Lobber Mutant, the hive's rock thrower, and its Crystal kind for the asteroid's mine are Master Sword Classic's Troll Lobber
+(`monsters/troll_lobber.script` and its rock, `items/proj_troll_rock.script`, by **Thothie**), renamed and rebalanced for HAVOC 9
+(`scripts-classic/README.txt`). Its model is Classic's troll (`models/monsters/troll.mdl`, MSRevive/assets, GPLv3), painted again
+by H9 (`models/NOTICE.txt`), and its sounds are Classic's troll's (`sound/monsters/troll/`, MSRevive/assets, GPLv3). The Crystal
+Lobber's thrown crystal and its splinters are Apollo RP's mined crystal piece (`models/h9/w_crystal.mdl`, H9's own); its model
+(`models/monsters/lobber_mutant_crystal.mjs`) is the same troll, painted again, with H9's own crystals (`modelling/make-crystals.mjs`)
+in its hands and growing from it.
+
 ## The Specialists
 
 - **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs

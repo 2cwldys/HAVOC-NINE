@@ -862,3 +862,71 @@ Planned for later (owner)
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
 
 Not to be released: 1.71 only on the owner's word.
+
+The mining asteroid, adv_space_asteroid (14 December)
+-----------------------------------------------------
+
+On the branch asteroid, started from crafting. The owner's order of work: 1 the map, 2 the mining laser, 3 the crystals,
+their prices and the Dock Master's menu, 4 ships and the gate on the asteroid, 5 the fights and the bosses, 6 the site,
+the docs and the presets. Made for a squad of 3 to 4.
+
+  BUILT     The map's layout, made with SMAK: export-map\adv_space_asteroid (README.txt there says how it is built,
+            plan.mjs has every place and height). Four landing bays for the largest ship and Cinder Station (air: the
+            adventure gate's room, the Dock Master's room) on a dark, open surface with a crater; under it a mine of three
+            levels, each with a boss's arena (Cyclopus, Insane Cancer, the Tube Queen) and a lift back up to the surface.
+  BUILT     A vacuum map (its name starts with adv_space_): outside the station a player needs a space suit and its air
+            (ARP_UNIFORMS.txt, 12). Join random never picks it; the gate's list shows "Space Asteroid (vacuum)" (ARP_GATE.txt).
+  BUILT     BSP2, compiled -engine xash with our own compilers, the sdhlt submodule (H9_VHLT names their folder): only H9's
+            engine loads it. They need export-map\adv_space_asteroid\sdhlt-more-planes.patch until the submodule is moved
+            past the fork's commit d676528 (XASH_MAPPING_LIMITATIONS.txt, 5b).
+  BUILT     Checked on 14 December: no leak, no brush dropped; smak map-check --engine xash passes; smak map-reach reaches
+            every door, lift and bay from the start, and nobody gets over the rim. Left: 28 small hollows among the
+            surface's crags (64 x 64 at most) that the test finds no way out of, to be tried in the game at its low gravity.
+  BUILT     Air in Cinder Station, and its two airlocks (ARP_H9Air, ARP_AIR.txt).
+  BUILT     A transporter pad in the Tube Queen's arena that takes players to Cinder Station, before the adventure gate: the
+            quick way out of the mine (ARP_H9Transporter, ARP_TRANSPORTERS.txt).
+  TODO      The compiled map is not in git yet. The owner commits it later, through Git LFS.
+  TODO      The mining laser (weapon 45) and its Mining Cells: a tool for mining only, barely any damage to people or
+            monsters, it mines every kind of crystal; on the M60's models, in a red design of our own. Sold by the Dock Master and made at the Crafting Bench.
+  TODO      Six crystals, white to violet: Quartz, Azurite, Verdite, Aurite, Pyrope, Voidstone. Planned: only the laser breaks
+            one, its pieces are ordinary items, the Black Markets of the cities buy them (nobody on the asteroid does), and
+            the Crafting Bench uses them (ARP_CRAFTING.txt). A new plugin, ARP_H9Mining, is to do it; it does not exist yet.
+            The map's build already writes the places to mine (out\crystals.json).
+  TODO      The Dock Master's menu as a tree (Buy: ships, fuel, space suits and oxygen, mining gear).
+  BUILT     Ships and the gate on the asteroid: its bays are a port, and a ship can also wait over it and beam everybody down
+            (15 December). The station's gate has its gates.ini, and the hive's gate lists the asteroid: no ship is needed to get there.
+  TODO      The fights: the mutants of each level, the three bosses in their arenas, the end chest, a Crystal kind of mutant.
+  TODO      The site (the map on the list of allowed maps), its picture, a document of its own, and the presets.
+
+The derelict ship, adv_space_derelict_1 (15 December)
+-----------------------------------------------------
+
+On the branch asteroid. The owner's wish: a derelict ship full of mutants, reached only by ship; dark and rusty, so players
+bring flashlights or go by the blinking emergency lamps; weaker than the asteroid, so a squad gets round it; one boss; medium
+size; mostly vacuum.
+
+  BUILT     The map, made with SMAK: export-map\adv_space_derelict_1 (README.txt there says how it is built, plan.mjs has
+            every place and height). A ruined hangar with two bays (class L at most) under gates in its roof; an airlock into a
+            shelter with air (the player spawns); the spine corridor with the cargo hold, the crew quarters and the med bay
+            (air, a checkpoint, behind its own airlock); stairs up to deck 2: the engine room, a corridor and the bridge,
+            the boss's arena, with the captain's cabin and the chest behind it. Its own textures (h9derelict.wad), drawn
+            by textures.py: no licence question.
+  BUILT     Dark: only a faint red sun through a hole in the hangar's roof and the bridge's windows; red and amber emergency
+            lamps that blink (light styles 9, 10 and 2), a few to a room. Its own sky, h9derelict (sky.mjs): a dim red sun, a
+            pale crescent planet and the wreck's debris.
+  BUILT     An adventure gate in the shelter, before a sealed blast door (gates.ini): out to the adventures and the hive.
+  BUILT     The hangar's roof: a gate over each pad, two leaves that slide apart out over space (the docks' key gate), and a
+            failing forcefield in each opening that holds nothing (the hangar stays a vacuum).
+  BUILT     A vacuum map (adv_space_): air only in the shelter and the med bay (configs\arp\maps\adv_space_derelict_1\air.ini,
+            three airlocks). space_maps.ini marks it shiponly: no gate, no random trip, no Join random goes there.
+  BUILT     Ships: its hangar is a port (maps\adv_space_derelict_1_subbsp.txt), and as an adventure the ship waits over it
+            and beams everybody down into the shelter. ARP_H9Ships lists such a map as both (ARP_SHIPS.txt, 4).
+            havoc9.org's maps list has it (migration 44; on the live site since 2026-12-15, ARP_CENTRAL.txt), so central ships fly there too.
+  BUILT     The fights (strike.mjs): plain mutants only, no toxic, acid or alpha kinds. Five placed in the hangar; six
+            hidden groups in four places (cargo hold, quarters, engine room, corridor) that come out of closets when a player is near;
+            checkpoints in the shelter and the med bay. One boss, The Captain (a Huge Mutant, 4000 health; the asteroid's
+            have 9000 to 14000), on the bridge: its gate shuts while he lives. The strike chest is in his cabin.
+  BUILT     Checked on 15 December: no leak, BSP2 with -engine xash, smak map-check --engine xash passes, smak map-reach
+            reaches all 40 places a player goes to (bays, doors, checkpoints, the boss and the chest) on foot.
+  TODO      In the game (owner): land in a bay, and beam down; the lamps and how dark it is; the fights' strength.
+  TODO      The compiled map is not in git yet. The owner commits it later, through Git LFS.
