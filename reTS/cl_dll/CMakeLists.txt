@@ -222,6 +222,7 @@ target_sources(client PRIVATE
 	h9_gestures.cpp
 	h9_quickthrow.cpp
 	h9_ctxanim.cpp
+	h9_flashlightpose.cpp
 	h9_implantpose.cpp
 	h9_shielding.cpp
 	h9_travel.cpp
@@ -345,6 +346,8 @@ target_sources(client PRIVATE
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
 	h9_ctxanim.h
+	h9_flashlightpose.h
+	h9_flashlightpose_calc.h
 	h9_shielding.h
 	h9_shielding_calc.h
 	h9_smartlink_client.h
@@ -616,6 +619,16 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 	h9_ctxanim_table.h)
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# How another player holds the ARP Flashlight (h9_flashlightpose_calc.h): the swing's curve, the torch's place and way, and with a folder the
+# right arm found and posed on every player model; "pose" writes one out for a picture.
+#   cmake --build <dir> --target flashlightpose_test --config Release, then run flashlightpose_test [player <game>/models/player]
+add_executable(flashlightpose_test EXCLUDE_FROM_ALL
+	tests/flashlightpose_test.cpp
+	h9_flashlightpose_calc.h
+	h9_ctxanim_pose.h)
+target_include_directories(flashlightpose_test PRIVATE . ../common)
+set_target_properties(flashlightpose_test PROPERTIES CXX_STANDARD 17)
 
 # Where H9's windows lie alone (h9_windows_calc.h): the places kept, free room, the mouse, the order, the light from the wrist.
 #   cmake --build <dir> --target windows_test --config Release, then run windows_test

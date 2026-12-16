@@ -357,6 +357,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `mp_flashlight` | `0` | the F key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
+| `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
 | `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
@@ -1763,7 +1764,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_law_maps` | (empty) | the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive" |
 | `arp_h9_law_player_seize` | `0` | 1: a search by a member of the side that holds the town fines and takes what a patrol's would, as it opens. |
 | `arp_h9_law_take` | `0` | 1: the search takes what it fines for; arp.cfg has 1 |
-| `arp_h9_law_tools` | `Mining Laser` | tools, not weapons: pieces of item names, ; between them. Such a weapon needs no licence: a search never fines or takes it, and a patrol never stops anybody for holding it. Listed in arp_h9_law_contraband too, it is contraband. |
+| `arp_h9_law_tools` | `Mining Laser;Flashlight` | tools, not weapons: pieces of item names, ; between them. Such a weapon needs no licence: a search never fines or takes it, and a patrol never stops anybody for holding it. Listed in arp_h9_law_contraband too, it is contraband. |
 | `arp_h9_mining_ffa` | `0` | 1: the maps of configs\arp\mining_maps.ini are free for all (section 1, MINING MAPS); arp.cfg has 1 |
 | `arp_h9_mining_ffa_ranks` | `msr` | the sides whose members still pay for innocents there: msr, ins, f, space between; "" none |
 | `arp_h9_mining_ffa_teamkill` | `1` | 1: on a mining map a blow or a kill within one side (the Republic, the Insurrection, one faction of players) keeps its rules: the bounty with the own side, and the question whether the victim forgives a team kill ... |

@@ -22,6 +22,7 @@
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
 #include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
+#include "h9_flashlightpose.h" // H9: another player's right arm holding the ARP Flashlight, the torch in his fist
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
@@ -1994,6 +1995,14 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// H9: an arm gesture on (the MG42's reload or bipod, h9_gestures.cpp, cl_h9_gestures) added on top of the pose
 	else
 		H9Gestures_Apply(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+	// H9: holding the ARP Flashlight, his right arm in the overhand hold and the other hanging, over whatever the model does
+	// (h9_flashlightpose.cpp); before the contextual animations, so the wrist that comes up with a window still does. The look up is
+	// the pitch the server sent (a third of the view's, made negative: TS_PlayerEye), not what the blend above left of it
+	model_t* h9Held = (!m_bH9Body && 0 != pplayer->weaponmodel) ? IEngineStudio.GetModelByIndex(pplayer->weaponmodel) : NULL;
+	const bool h9Torch = h9Held != NULL && H9FlashPose_IsTorch(h9Held->name);
+	const float h9LookUp = m_pCurrentEntity->curstate.angles[PITCH] * 3.0f;
+	if (h9Torch && s_bodyLook == NULL)
+		H9FlashPose_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW], h9LookUp);
 	// H9: or a contextual animation (the wrist that comes up with an Apollo RP window, h9_ctxanim.cpp)
 	if (h9Ctx)
 	{
@@ -2097,6 +2106,12 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 
 			StudioMergeBones(pweaponmodel);
+			// H9: the held flashlight's one bone in his fist (or at his gun's attachment, a model with no arm posed)
+			if (h9Torch)
+			{
+				H9FlashPose_Torch(saveent.index, saveent.attachment[0], saveent.angles[YAW], h9LookUp, (*m_pbonetransform)[0]);
+				memcpy((*m_plighttransform)[0], (*m_pbonetransform)[0], sizeof((*m_plighttransform)[0]));
+			}
 
 			IEngineStudio.StudioSetupLighting(&lighting);
 
@@ -2107,6 +2122,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 				H9Sheen_End(m_pCurrentEntity);
 
 			StudioCalcAttachments();
+			// H9: the held flashlight's light comes from its lens (attachment 0, and 1 ahead of it): the gun anchors the spot reads
+			if (h9Torch && saveent.index > 0 && saveent.index <= 64)
+				for (int a = 0; a < 2; a++)
+					g_tsPlayerGunAtt[saveent.index][a] = m_pCurrentEntity->attachment[a];
 
 			*m_pCurrentEntity = saveent;
 		}

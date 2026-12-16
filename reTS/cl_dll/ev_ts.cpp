@@ -48,6 +48,7 @@
 #include "h9_smartlink_client.h" // H9: the local player's Smart Link locks
 #include "h9_smartlink_calc.h"   // H9: the smart guns' bend rule, the server's own (dlls/)
 #include "com_model.h"           // mod_brush (a smart shot on a brush entity is a miss)
+#include "h9_flashlightpose.h"   // H9: the held flashlight's smack swings his arm in the third person
 
 #include <string.h>
 #include <math.h>
@@ -75,6 +76,7 @@ static const char* const s_fireSound[] = {
 	/*43*/ "h9/smartpistol/fire.wav", // the smart pistol's own report (export-weapons/smartpistol/build/make_sounds.py)
 	/*44*/ "h9/smartsmg/fire.wav",    // the smart SMG's own report (export-weapons/smartsmg/build/make_sounds.py)
 	/*45*/ "h9/mg42/fire.wav",        // the mining laser: the MG42's red beam, its sound too
+	/*46*/ nullptr,                   // the held flashlight never fires
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -103,6 +105,7 @@ static const char* const s_fireSilSound[] = {
 	/*43*/ nullptr, // the smart pistol takes no silencer
 	/*44*/ nullptr, // nor the smart SMG
 	/*45*/ nullptr, // nor the mining laser
+	/*46*/ nullptr, // nor the held flashlight
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -933,9 +936,14 @@ void EV_TSColdCock(event_args_t* args)
 
 	if (EV_IsLocal(idx) || TS_InEyeSpectating(idx)) // NO CL_IsThirdPerson gate (dossier §4.1)
 	{
-		const int anim = (wi->iColdCockAnim >= 0) ? wi->iColdCockAnim : 0;
+		int anim = (wi->iColdCockAnim >= 0) ? wi->iColdCockAnim : 0;
+		// H9: the held flashlight's smack is its swing, or now and then the longer swing2
+		if (weaponType == TSW_FLASHLIGHT && gEngfuncs.pfnRandomLong(0, 2) == 0)
+			anim = TS_FLASHLIGHT_SEQ_SWING2;
 		TS_EvWeaponAnim(anim, GetBodyByItems(weaponType, attach));
 	}
+	if (weaponType == TSW_FLASHLIGHT)
+		H9FlashPose_Swing(idx); // H9: and his arm swings it in the third person (h9_flashlightpose.cpp)
 
 	Vector fwd, right, up;
 	AngleVectors(args->angles, fwd, right, up);

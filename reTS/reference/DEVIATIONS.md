@@ -306,6 +306,26 @@ What it breaks, against the original and plugins built for it: the original clie
 one more element and the ammo arrays 18 calibers. H9's TSX knows 45 (kung fu's own stats slot is 46, the custom weapons 47
 to 51, `tsconst.inc`'s TSMAX_WEAPONS 52): rank data kept by slot for kung fu and the custom weapons moves with it again.
 
+### The held flashlight (weapon 46)
+
+Another weapon TS 3.0 does not have: `TSW_FLASHLIGHT` (46), a flashlight held in the right hand, Apollo RP's Flashlight
+item (`dlls/ts_weapon_info.cpp`, after the mining laser; `TSW_COUNT` is 47; `export-weapons/flashlight/`). Its row is the
+Glock-18's with its own: the name "Flashlight", `models/h9/{v,p,w}_flashlight.mdl`, no rounds, no fire sound, no shell,
+slot cost 5, price 50, no akimbo pair, the flashlight attachment supported and built in (bit 4, so it carries the gun
+flashlight's light and cone), and a blow of 10. The primary attack is its swing (`CTSGun::ColdCock`, the v_ model's two
+swing sequences at random on the client), the secondary switches its light (`ToggleFlashlight`, its toggle sequence), and
+the flashlight key (impulse 100) switches it as a gun's attachment. No reload. The server registers a read-only
+`h9_flashlight` cvar (1), and it is behind `h9_customweapons`.
+
+It is bought nowhere in the game itself (`TS_IsNotForSale`), and is in no match mode class. Apollo RP's Flashlight item
+gives it, held by its item as a gun is (`ARP_Items`, `ARP_TS`, `ARP_H9Guns`). On the weapon bar it is in column 1 (melee),
+row 7, with `sprites/weapons/flashlight.spr`. Another player sees it in the right fist held up beside the head: client.dll
+poses the player model's right arm for it (`cl_dll/h9_flashlightpose.cpp`), as the original has no player-model pose for it.
+
+What it breaks, against the original and plugins built for it: the original client has no id 46; `CTSGun::m_items` has
+one more element. H9's TSX knows 46 (kung fu's own stats slot is 47, the custom weapons 48 to 52, `tsconst.inc`'s
+TSMAX_WEAPONS 53): rank data kept by slot for kung fu and the custom weapons moves with it again.
+
 ### A marked Mech lets go of no weapon (server)
 
 ts_matchmode sets `pev->fuser4` to 1 on a player of its Mech class each time it hands the kit over (match mode on); a library without the plugin never sees

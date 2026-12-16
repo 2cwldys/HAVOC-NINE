@@ -382,7 +382,9 @@
      Toggle your flashlight on or off, whatever weapon you are holding. Only
      while playing in a live round.
      The F key (impulse 100) switches a gun's flashlight attachment in any
-     mode (buy the attachment in the buy menu); with none, it does nothing,
+     mode (buy the attachment in the buy menu), and the light of the
+     flashlight in your hand (Apollo RP's Flashlight item gives it, weapon
+     46: its right click switches it too); with neither, it does nothing,
      unless the server has set mp_flashlight 1 (then it switches your own
      small light).
 
@@ -3251,7 +3253,7 @@
        The dealers whose goods are contraband when no other shop sells them: a piece of their names.
    arp_h9_law_contraband  (cvar, default Smuggler;M61 Grenade;Combat Shielding (Blue);Combat Shielding (Violet); configs\arp\arp.cfg)
        More contraband: pieces of the names of items, ; between them. The smuggled crystals and Spice are contraband by ARP_H9Mining's word, not by this list.
-   arp_h9_law_tools  (cvar, default Mining Laser; configs\arp\arp.cfg)
+   arp_h9_law_tools  (cvar, default Mining Laser;Flashlight; configs\arp\arp.cfg)
        Tools, not weapons: a weapon whose item's name has one of these pieces in it, ; between them, needs no licence. A search (a patrol's or a cop's) never fines
        or takes it, a patrol's seizure leaves it, and a patrol never stops anybody for holding it. Listed in arp_h9_law_contraband too, it is contraband. "": none.
    arp_h9_law_maps  (cvar, plugin default ""; configs\arp\arp.cfg ships "h9_tsrp_hive")
@@ -6150,6 +6152,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       menu and no match mode class: a spaceport's
                                       Dock Master sells it and its Mining Cells,
                                       the Crafting Bench makes it
+ h9_flashlight             1          the same for the held flashlight (weapon
+                                      46). In no buy menu and no match mode
+                                      class: Apollo RP's Flashlight item gives
+                                      it. Right click or F turns its light on
+                                      and off, left click swings it
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it

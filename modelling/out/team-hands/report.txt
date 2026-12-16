@@ -1,10 +1,10 @@
-game C:\GITStorage\HAVOC-NINE\H9XASH\ts
+game C:\GITStorage\H9-flashlight\H9XASH\ts
 models 1, sets msr insurgent default msrdroid insdroid prole prolehealthy prolefem
-msr/h9/v_mininglaser.mdl bdb932deb90a -> e31185316f9d
-insurgent/h9/v_mininglaser.mdl bdb932deb90a -> e624dd108793
-default/h9/v_mininglaser.mdl bdb932deb90a -> acf2168f47e8
-msrdroid/h9/v_mininglaser.mdl bdb932deb90a -> 05706603bae1
-insdroid/h9/v_mininglaser.mdl bdb932deb90a -> 983b4cc691b5
-prole/h9/v_mininglaser.mdl bdb932deb90a -> c55db6004b20
-prolehealthy/h9/v_mininglaser.mdl bdb932deb90a -> d6a1b749853d
-prolefem/h9/v_mininglaser.mdl bdb932deb90a -> e9d2b9ade98c
+msr/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> 0e7e9099aeeb
+insurgent/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> ca1d34f283aa
+default/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> fcdaefc7432d
+msrdroid/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> 99a94517005b
+insdroid/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> 56ba31924252
+prole/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> f96069c0cc2e
+prolehealthy/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> 7468c73210db
+prolefem/h9/v_flashlight.mdl 4c5d6ee6e2e0 -> 659f33be8ed2

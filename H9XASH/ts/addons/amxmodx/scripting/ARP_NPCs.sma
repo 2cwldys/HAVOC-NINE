@@ -48,8 +48,8 @@ enum SELLING
 }
 
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
-// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44 and mining laser 45
-#define MAX_WEAPONS 46
+// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45 and flashlight 46
+#define MAX_WEAPONS 47
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -98,7 +98,8 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	90,//"mg42" (H9: 42, a copy of the M60E3's row)
 	210,//"smartpistol" (H9: 43, as the Glock-18)
 	200,//"smartsmg" (H9: 44, as the MP7)
-	400//"mininglaser" (H9: 45, four packs of mining cells)
+	400,//"mininglaser" (H9: 45, four packs of mining cells)
+	0//"flashlight" (H9: 46, no rounds)
 }
 
 // the max possible in any given area is 44 assuming

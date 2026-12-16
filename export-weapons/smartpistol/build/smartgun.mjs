@@ -38,7 +38,7 @@ export function argsOf(defaults) {
 }
 
 /** Points no triangle uses are dropped and the rest numbered again (from v2-models.mjs). */
-function pruneVerts(src) {
+export function pruneVerts(src) {
   const buf = Buffer.from(src);
   const info = readMdl(buf);
   for (const bodypart of info.bodyparts)

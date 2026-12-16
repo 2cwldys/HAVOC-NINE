@@ -1182,3 +1182,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    changes. Built with no warning. Not seen in a game yet; the Linux mp.so is not built here.
 
     mp.dll MD5 : fc1f8850fdab1da987008c9db5f1f17f
+
+72. Weapon 46, the held flashlight (2026-12-16; docs\ADDING_A_WEAPON.txt, reTS\reference\DEVIATIONS.md, with client.dll's flashlight hold)
+   dlls/ts_weapon_info.h: TSW_FLASHLIGHT = 46, TSW_COUNT 47; TS_IsNotForSale has it (no buy menu sells it); its v_ model's
+   sequences (TS_FLASHLIGHT_SEQ_IDLE 0, DRAW 1, TOGGLE 3, SWING 4, SWING2 5). dlls/ts_weapon_info.cpp: its row after the mining
+   laser's, from the Glock-18's: h9/v_, p_, w_flashlight.mdl, no rounds, no sound, no shell, slots 5, price 50, the flashlight
+   attachment supported and built in (bit 4), a blow of 10 (the cold cock: its swing), no akimbo. dlls/ts_gun.cpp: the
+   auto-select order has it after the mining laser; its draw sequence; the primary attack is the swing (ColdCock), the secondary
+   switches its light (ToggleFlashlight, its toggle sequence), no reload, its own idle. dlls/game.cpp: h9_flashlight 1, the
+   presence cvar plugins test. Behind h9_customweapons as every H9 weapon (TS_IsCustomWeapon). The flashlight key (item 70)
+   switches its light as a gun's attachment. Built. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 8dbcae0e7bcba5634ba12acc34c8ed3a

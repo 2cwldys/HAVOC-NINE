@@ -524,7 +524,9 @@ struct PlayerArm
 	};
 	std::vector<Point> points;
 
-	void Read(const File& f);
+	// right: the right arm; anyClavicle: a long first bone is a clavicle too when the fourth is the hand (some English rigs' Bip01 R
+	// Clavicle). Both for the held flashlight's arms (h9_flashlightpose_calc.h)
+	void Read(const File& f, bool right = false, bool anyClavicle = false);
 	// The bones in the world, mixed by q (0 the pose they are in, 1 the animation's). True with glow the place over the wrist.
 	bool Apply(const PlayerPose& pose, float q, float yawDegrees, Bone* b, Vec& glow) const;
 	// The soft hand's vertices and normals rolled up in the file in memory, and put back. Begin is false, with nothing
@@ -536,7 +538,7 @@ struct PlayerArm
 const float kKnuckle = 0.36f; // a soft hand's fingers: from this part of its length
 const float kTip = 0.97f;     // to this one
 
-inline void PlayerArm::Read(const File& f)
+inline void PlayerArm::Read(const File& f, bool right, bool anyClavicle)
 {
 	ok = false;
 	points.clear();
@@ -583,9 +585,10 @@ inline void PlayerArm::Read(const File& f)
 		int c[4], len = 0;
 		for (int b = limb[a == 0 ? a0 : a1]; b >= 0 && len < 4; b = s.Deepest(b))
 			c[len++] = b;
-		const bool clavicle = len >= 4 && Len(Org(s.rest[c[0]]) - Org(s.rest[c[1]])) < 0.6f * Len(Org(s.rest[c[1]]) - Org(s.rest[c[2]]));
+		const bool clavicle = len >= 4 && Len(Org(s.rest[c[0]]) - Org(s.rest[c[1]])) < 0.6f * Len(Org(s.rest[c[1]]) - Org(s.rest[c[2]]))
+			|| (anyClavicle && len >= 4 && s.kids[c[3]] >= 2); // (or the fourth bone is the hand, with its fingers: a long clavicle)
 		const int at = clavicle ? 1 : 0;
-		const float left = s.idle[c[at]][1][3] - s.idle[neck][1][3];
+		const float left = (right ? -1.0f : 1.0f) * (s.idle[c[at]][1][3] - s.idle[neck][1][3]);
 		if (a == 0 || left > best)
 		{
 			best = left;
@@ -669,7 +672,7 @@ inline void PlayerArm::Read(const File& f)
 				fingerLen[fingers++] = len;
 			}
 		}
-		n0 = Unit(Cross(d0, from * (1.0f / fingers) - Org(s.rest[chain[thumb]])));
+		n0 = Unit(Cross(d0, from * (1.0f / fingers) - Org(s.rest[chain[thumb]]))) * (right ? -1.0f : 1.0f); // a right hand is the mirror
 	}
 	else
 	{
@@ -701,7 +704,7 @@ inline void PlayerArm::Read(const File& f)
 		Vec out = Org(s.rest[upper]) - Org(s.rest[neck]);
 		out.z = 0.0f;
 		out = Unit(out);
-		if (Dot(n0, out + Cross(out, V(0, 0, 1))) < 0.0f)
+		if (Dot(n0, out + (right ? Cross(V(0, 0, 1), out) : Cross(out, V(0, 0, 1)))) < 0.0f)
 			n0 = n0 * -1.0f;
 	}
 	handLen = 0.0f;

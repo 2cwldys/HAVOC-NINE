@@ -493,6 +493,14 @@ CONTENTS
      You see  the row "Carry 22.5/30 kg" in the Needs panel; /carry lists the heaviest things.
      Switch   arp_h9_carry (plugin 0, arp.cfg 1) and the arp_h9_carry_ settings. The weights: configs\arp\weights.ini. The stunts need mp.dll change 69.
 
+4.26 THE FLASHLIGHT IN THE HAND  [docs\WEAPON_DAMAGES.txt; ORIGIN 170; ARP_Items, ARP_TS, ARP_H9Guns, ARP_H9Carry, ARP_H9Wanted]
+     What     the Flashlight item gives weapon 46, a flashlight held in the right hand, as a gun's item gives its gun (held by its item with
+              arp_h9_guns_held 1). Its right click or F turns its light on and off; its left click swings it. The old flashlight (a light at the
+              aimed point, the TE_DLIGHT dot) is gone. A tool to the law: no licence, never fined or taken (arp_h9_law_tools).
+     You see  the flashlight in your hand and its cone of light (h9_newrenderer 1); another player holds it up beside his head. F with
+              nothing that has a light tells you once how to have one.
+     Switch   h9_flashlight (the game library has it), h9_customweapons; mp_flashlight (0: no hand light without it); arp_h9_law_tools.
+
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
 

@@ -62,6 +62,7 @@ cvar_t h9_mg42 = {"h9_mg42", "1", FCVAR_SERVER};
 cvar_t h9_smartpistol = {"h9_smartpistol", "1", FCVAR_SERVER};
 cvar_t h9_smartsmg = {"h9_smartsmg", "1", FCVAR_SERVER};
 cvar_t h9_mininglaser = {"h9_mininglaser", "1", FCVAR_SERVER}; // the mining laser (45) is in this game library
+cvar_t h9_flashlight = {"h9_flashlight", "1", FCVAR_SERVER}; // the held flashlight (46) is in this game library
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -344,6 +345,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_smartpistol);
 	CVAR_REGISTER(&h9_smartsmg);
 	CVAR_REGISTER(&h9_mininglaser);
+	CVAR_REGISTER(&h9_flashlight);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);
