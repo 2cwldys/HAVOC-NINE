@@ -44,6 +44,8 @@
 // soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Talk (the NPC's own use key, msscript_npc_use; only when it has one) or Shop
 // (a salesman's: ARP_Core's H9_SalesmanUse), Heal (as on a player, but nobody is asked: msscript_npc_heal), then the entries of the plugins that take ARP_H9CtxBuildNpc
 // (the Shove of h9_shovemod, a soldier's orders). A press the menu cannot take (a game that does not draw it, arp_h9_ctx_npc 0) is the use key as it was.
+// msscript hands it over only while this plugin runs: it sets msscript's arp_h9_ctx_live to 0 as every map loads, this plugin to 1 at its start and to 0 when it is
+// paused. So on a map where Apollo RP stands down (no roleplay map, no adventure map: every ARP plugin is paused) the use key of an NPC is as it was.
 
 #pragma dynamic 8192
 
@@ -259,6 +261,19 @@ public ARP_Init()
 	ARP_RegisterEvent("Property_Use","EventPropertyUse")
 }
 
+// msscript's arp_h9_ctx_live (its guards.cpp): 1 while this plugin can take the use key of its NPCs
+ctx_live(on)
+{
+	if(cvar_exists("arp_h9_ctx_live"))
+		set_cvar_num("arp_h9_ctx_live",on)
+}
+
+public plugin_pause()
+	ctx_live(0)
+
+public plugin_unpause()
+	ctx_live(1)
+
 public plugin_init()
 {
 	arpvgui_init("arpctx")
@@ -266,6 +281,7 @@ public plugin_init()
 	register_clcmd("h9ctx","CmdH9Ctx")
 	register_clcmd("arp_h9_sale_price","CmdSalePrice")
 	register_srvcmd("arp_h9_npc_used","CmdNpcUsed")
+	ctx_live(1)
 	register_menucmd(register_menuid(g_HealMenu),MENU_KEY_1|MENU_KEY_2,"HealAnswer")
 
 	register_concmd("arp_h9_ctx_dump","CmdDump",_,"<user> [<target>|door] - lists the menu a player has up, or the one he would be shown on the target or the property's door he looks at")

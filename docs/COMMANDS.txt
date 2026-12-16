@@ -2982,6 +2982,9 @@
        side, its orders (Follow me, Stay here, Engage the enemy: ARP_H9Guards). A game without the menu has the use key as it was. 0: the use key on them is what it was. msscript reads it.
    arp_h9_npc_used <npc> <player> <talks>  (the server's console: msscript)
        msscript hands ARP_H9Ctx the use key on one of its NPCs (talks 1: the NPC has something of its own on the use key). The menu comes up, or msscript_npc_use answers at once.
+   arp_h9_ctx_live  (cvar of msscript's, not to be set by hand)
+       1 while ARP_H9Ctx runs on the map and can take the use key of msscript's NPCs: msscript sets 0 as every map loads, ARP_H9Ctx 1 as it starts and 0 when it is paused (a map where Apollo RP
+       stands down). msscript hands over the use key only while it is 1.
    msscript_npc_use <npc> <player>, msscript_npc_heal <npc> <health>, msscript_npc_push <npc> <x> <y> <z>  (the server's console: ARP_H9Ctx and h9_shovemod)
        The NPC menu's Talk (the use key on the NPC as it was), Heal (that much health, up to its most) and Shove (that velocity, less its push resistance).
    arp_h9_ctx_dump <user> [<target>|door]  (console command: the server's, or an ARP admin's, whose job has arp_admin_access)

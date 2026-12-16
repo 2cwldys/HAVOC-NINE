@@ -2096,11 +2096,14 @@ static void Cmd_SoldierUsed()
 //   msscript_npc_heal <npc> <health>    its Heal: that much health more, up to its most (msscript keeps its own, m_HP, beside the engine's)
 //   msscript_npc_push <npc> <x> <y> <z> its Shove (h9_shovemod): that velocity, lessened by its script's MSC_PUSH_RESIST, off the floor a little
 // A bot's use key is as it was.
+// It is only done while arp_h9_ctx_live is 1: 0 as every map loads (MSGuards_MapStart), ARP_H9Ctx sets 1 as it starts and 0 when it is paused, so on a map where
+// Apollo RP stands down the use key is as it was.
+static cvar_t s_CtxLive = {"arp_h9_ctx_live", "0", 0};
 static bool s_NpcReplay;
 bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer) // msmonsterserver.cpp, CMSMonster::Used
 {
 	const cvar_t *pOn = CVAR_GET_POINTER("arp_h9_ctx_npc");
-	if (s_NpcReplay || !pOn || pOn->value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+	if (s_NpcReplay || !pOn || pOn->value <= 0 || s_CtxLive.value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
 		return false;
 	if (!pMonster->IsAlive() || FBitSet(pMonster->pev->effects, EF_NODRAW) || pMonster->IRelationship(pPlayer) < RELATIONSHIP_NO)
 		return false;
@@ -2247,6 +2250,7 @@ static void PrecachePostWords()
 // while the engine takes precaches: the scripts, the sides' models (the values of the map before, or of server.cfg) and the gun
 void MSGuards_MapStart()
 {
+	CVAR_SET_FLOAT("arp_h9_ctx_live", 0); // ARP_H9Ctx sets it again if it runs on this map
 	s_Men.clear();
 	s_Free.clear();
 	s_NextFree = s_NextLook = s_NextAlive = 0;
@@ -2657,6 +2661,7 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_soldier_used", Cmd_SoldierUsed);
 	REG_SVR_COMMAND("msscript_soldier_order", Cmd_SoldierOrder);
 	REG_SVR_COMMAND("msscript_npc_use", Cmd_NpcUse);
+	CVAR_REGISTER(&s_CtxLive);
 	REG_SVR_COMMAND("msscript_npc_heal", Cmd_NpcHeal);
 	REG_SVR_COMMAND("msscript_npc_push", Cmd_NpcPush);
 	for (int l = 0; l < 3; l++)

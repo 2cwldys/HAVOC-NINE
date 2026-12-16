@@ -18,7 +18,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
 Size          : 2562560 bytes (the build of 2026-12-16, item 67)
-SHA256        : 783D1FCB5CD88B986F1C0925AE4CAC71B13994BC88B164626F89471FB15CDB21
+SHA256        : 9E22F579C4E3E4226A6A550D7FAD60050AB3ADEA537F1E6EDFE1E40B146C6457
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -695,7 +695,9 @@ History
     arp_h9_npc_used <npc> <player> <1: its script has game_playerused or its menu opens by itself>, and nothing else is done.
     msscript_npc_use <npc> <player> is the use key as it was (Apollo RP's Talk row, or its answer to a game without the menu);
     msscript_npc_heal <npc> <health> heals it up to its most, msscript's m_HP with the engine's health; msscript_npc_push <npc> <x> <y> <z>
-    pushes it (its MSC_PUSH_RESIST counts, a little off the floor). plugin\chests.cpp: a body that holds something and is kept for its
+    pushes it (its MSC_PUSH_RESIST counts, a little off the floor). It is only done while arp_h9_ctx_live (a cvar of msscript's) is 1:
+    MSGuards_MapStart sets 0 as every map loads, ARP_H9Ctx 1 as it starts and 0 when it is paused, so on a map where Apollo RP stands
+    down (every ARP plugin paused) an NPC's use key is as it was. plugin\chests.cpp: a body that holds something and is kept for its
     takers has Apollo RP's arp_h9_beam_mark over the middle of its bones (said again when it moves), and the mark is taken away
     (arp_h9_beam_mark <entity> 0) as it is emptied, gets up, fades or is forgotten; nothing without arp_h9_deathloot_glow and
     arp_h9_beamfx above 0. plugin\salesmen.cpp: HomeFree, the look before a killed salesman is put back at his place, traced a player's
@@ -703,4 +705,4 @@ History
     look) failed it for good. Only a living, drawn, solid player or monster in his place keeps him away now. arp_h9_salesmen_respawn
     is taken a third more or less (it was a fifth), its default 450: five to ten minutes. Not seen in a game.
 
-    msscript_mm.dll MD5 : 7196e2504a8e5cacac32885492304052
+    msscript_mm.dll MD5 : 3c3a7deac550687b206e3aa409d77a8a

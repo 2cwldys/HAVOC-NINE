@@ -554,6 +554,9 @@ THE ENTRIES OF AN NPC, in this order:
   entries of other plugins  those that take the forward ARP_H9CtxBuildNpc(id, npc) (include\ApolloRP_H9Ctx.inc): Shove (h9_shovemod: msscript pushes it, msscript_npc_push, with the shove's
                             cooldown) and, on a free faction soldier of one's own side, its orders: Follow me or Stop following me, Stay here or Walk about, Engage the enemy or Hold fire (ARP_H9Guards).
 It closes (reason 1) when the NPC dies, goes or turns hostile, and (reason 2) beyond arp_h9_ctx_range.
+It is the same on a roleplay map and on an adventure map (adv_...): ARP_Core keeps ARP_H9Ctx, ARP_H9Beam, ARP_Inventory and ARP_NPCs running there (ARP_H9Guards only on a map with a guards.ini), and
+h9_shovemod is no ARP plugin. On a map where Apollo RP stands down every ARP plugin is paused: ARP_H9Ctx sets msscript's arp_h9_ctx_live to 0 as it is paused (msscript sets 0 as every map loads, ARP_H9Ctx 1
+as it starts), and msscript hands over the use key only while it is 1, so there the use key on an NPC is as it was.
 
 THE MENU OF A PROPERTY'S DOOR (arp_h9_ctx_doors). The same menu, for the same players (the gate above, and arp_h9_ctxmenu 1), on the door of an ARP property (a func_door or func_door_rotating that ARP's
 doors table binds to a property). The client is the same: it draws what the server sends and does not know what the menu is about, so no client change was needed. Its heading is the property's name, the
