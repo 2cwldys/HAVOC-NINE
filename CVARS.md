@@ -1162,6 +1162,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_uniforms_only` | `0` | 1 live, within a second |
 | `arp_h9_wears` | (empty) | whose model is kept from here, for msscript |
 
+#### ARP_H9Afk
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Afk.sma`. Config: `arp.cfg`, and the room in `maps/<map>/afk.ini` (docs\ARP_AFK.txt). 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_afk` | `0` | 1: /afk takes a player to the map's sealed AFK room, on a map that has an afk.ini (h9_tsrp_hive). arp.cfg ships 1. Refused while he is wanted. 0: no /afk; the room's guards still work. |
+| `arp_h9_afk_wait` | `-1` | the seconds in the transporter's light before the room; -1: as long as leaving the server (arp_h9_logout_wait), 0: at once |
+
 #### ARP_H9Air
 
 `H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Air.sma`. Config: `arp.cfg`, and the rooms and airlocks in `maps/<map>/air.ini` (docs\ARP_AIR.txt). 2 cvars.
