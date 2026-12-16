@@ -209,4 +209,40 @@ describe("permanent death", () => {
     assert.deepEqual(who.Neo.inv.items, { Rope: 2 });
     assert.deepEqual((await call("arp/graves", A, { members: ["c" + neo] })).json.dead, []);
   });
+
+  test("a CK takes the dead one off every crew, on every server, and a restore puts him back", async () => {
+    await here();
+    const member = "c" + neo;
+    const held = await buy("Smith", A, [[member, "Neo One", 1]]);
+    const free = await buy("Smith", A, [[member, "Neo One", 1], ["c" + who.Trinity.ch.id, "Trinity One", 1]]);
+    // let go: no server holds it now
+    let r = await commit(A, [], [{ id: free.id, rev: free.rev, release: true }]);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(row("SELECT lease_server FROM arp_ships WHERE id = ?", free.id).lease_server, null);
+    t.app.db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)").run(member, 75, "stall sale", 1);
+    const crew = (ship) => t.app.db.prepare("SELECT member FROM arp_ship_crew WHERE ship_id = ? ORDER BY member").all(ship).map((w) => w.member);
+    // the server's memory of the ship still has him, in the very commit he dies in: he is not written back
+    const { item, ...v } = held;
+    r = await commit(A, [save("Neo", 0, 0, {}, { dead: member, release: true })], [{ ...v, crew: [[member, "Neo One", 1]] }]);
+    assert.equal(r.json.saves[0].dead, true, r.text);
+    assert.deepEqual(crew(held.id), []);
+    assert.deepEqual(crew(free.id), ["c" + who.Trinity.ch.id]);
+    assert.equal(row("SELECT count(*) AS n FROM arp_owed WHERE member = ?", member).n, 0);
+    // the server that holds the ship is told, until a commit comes without him
+    assert.deepEqual((await call("arp/renew", A)).json.off, [{ ship: held.id, member }]);
+    assert.deepEqual((await call("arp/renew", B)).json.off, []);
+    r = await commit(A, [], [{ ...v, rev: r.json.ships[0].rev, crew: [] }]);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual((await call("arp/renew", A)).json.off, []);
+    // the grave keeps it all; a restore puts him back where no server would write over it, and says where it did not
+    r = await request(t.base, "GET", "/api/presence/arp/admin/graves?q=neo", { cookie: admin });
+    const g = r.json.graves[0];
+    assert.equal(g.character, neo);
+    r = await request(t.base, "POST", "/api/presence/arp/admin/graves/" + g.id + "/restore", { cookie: admin, body: {} });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(r.json.notCrew, [held.id]);
+    assert.deepEqual(crew(held.id), []);
+    assert.deepEqual(crew(free.id), [member, "c" + who.Trinity.ch.id].sort());
+    assert.equal(row("SELECT amount FROM arp_owed WHERE member = ?", member).amount, 75);
+  });
 });

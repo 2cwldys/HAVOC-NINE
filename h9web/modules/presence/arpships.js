@@ -131,6 +131,10 @@ export function createArpShips(c) {
     owe: db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)"),
     owed: db.prepare("SELECT * FROM arp_owed WHERE member IN (?, ?) ORDER BY id"),
     owedDel: db.prepare("DELETE FROM arp_owed WHERE id = ?"),
+    crewOf: db.prepare("SELECT w.ship_id, w.name, w.rights FROM arp_ship_crew w JOIN arp_ships s ON s.id = w.ship_id WHERE w.member = ? AND s.state < 8 ORDER BY w.ship_id"),
+    crewPut: db.prepare("INSERT OR IGNORE INTO arp_ship_crew (ship_id, member, name, rights) VALUES (?, ?, ?, ?)"),
+    owedOf: db.prepare("SELECT amount, why, at FROM arp_owed WHERE member = ? ORDER BY id"),
+    owedGone: db.prepare("DELETE FROM arp_owed WHERE member = ?"),
     bank: db.prepare("UPDATE arp_characters SET bank = bank + ?, rev = rev + 1, updated_at = ? WHERE id = ?"),
     find: db.prepare(`SELECT * FROM arp_ships WHERE state <> 8 AND (name LIKE ? ESCAPE '\\' OR kind LIKE ? ESCAPE '\\' OR owner_name LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 200`),
   };
@@ -374,6 +378,8 @@ export function createArpShips(c) {
           q.claimed.run(sh.id);
         }
         for (const m of known) q.offDel.run(sh.id, m);
+        // a character that is no more (a CK, arpdeaths.js bury) is never written back, whatever the server's memory of the ship still has
+        if (crew) for (const m of [...crew.keys()]) if (m[0] === "c" && !c.q.byId.get(Number(m.slice(1)))) crew.delete(m);
         if (crew) {
           const was = JSON.stringify(q.crew.all(sh.id).map((w) => [w.member, w.rights]).sort());
           const is = JSON.stringify([...crew].map(([m, w]) => [m, w[1]]).sort());
@@ -649,6 +655,49 @@ export function createArpShips(c) {
     rc.json(200, { ok: true, released: !!holder, ship: view(q.byId.get(sh.id), t) });
   }));
 
+  // A character that died for good (arpdeaths.js bury), before it is deleted: off the crew of every ship, as crewoff takes somebody off.
+  // A server that has one of the ships is told in its renews ("off"), and a ship in open space leaves the game of a player none of whose
+  // characters may board it now. What was owed to the character goes too. What it had is the grave's, so that a restore gives it back (back)
+  function gone(account, ch, server, t) {
+    const member = "c" + ch.id;
+    const crew = q.crewOf.all(member);
+    for (const w of crew) {
+      const sh = q.byId.get(w.ship_id);
+      const holder = leasedBy(sh, t);
+      q.crewDel.run(sh.id, member);
+      q.crewTouch.run(t, sh.id);
+      if (sh.lease_server) q.offPut.run(sh.id, member, sh.lease_server, t);
+      record(account, ch, server, "ship_crewoff", { ship: sh.id, member, name: w.name, rights: w.rights, on: holder || sh.server, dead: true });
+      const host = holder && sh.state === DOCKED && sh.map === SPACE ? listenOwner(holder) : 0;
+      if (host && !q.charactersOf.all(host).some((x) => x.id !== ch.id && may(x, sh, RIGHT_BOARD))) {
+        q.outOf.run(t, sh.id);
+        last.delete("s" + sh.id);
+        record(account, ch, server, "ship_out", { ship: sh.id, game: (accounts.getById(host) || {}).username || host });
+      }
+    }
+    const owed = q.owedOf.all(member);
+    q.owedGone.run(member);
+    return { crew: crew.map((w) => [w.ship_id, w.name, w.rights]), owed: owed.map((o) => [o.amount, o.why, o.at]) };
+  }
+
+  // A character back from its grave (arpdeaths.js rise): its places in crews, on the ships that are still there and that no server holds
+  // (a server that holds one writes its own list over it: there the owner takes him on again), and what was owed to it. The ships it is not back on
+  function back(id, kept, t) {
+    const member = "c" + id;
+    const missed = [];
+    for (const [ship, name, rights] of Array.isArray(kept.crew) ? kept.crew : []) {
+      const sh = q.byId.get(ship);
+      if (!sh || sh.state >= RESERVED) continue;
+      if (sh.lease_server) {
+        missed.push(ship);
+        continue;
+      }
+      if (q.crewPut.run(sh.id, member, name, rights).changes) q.crewTouch.run(t, sh.id);
+    }
+    for (const [amount, why, at] of Array.isArray(kept.owed) ? kept.owed : []) q.owe.run(member, amount, why, at);
+    return missed;
+  }
+
   // left: a ship has flown to another server (arptravel.js), and no commit of before counts any more
-  return { view, of, rows, may, isOwner: (ch, sh) => keys(ch).includes(sh.owner), owns, arrive, deeds, renew, mayLaunch: (ch, sh) => may(ch, sh, RIGHT_LAUNCH), left: (id) => last.delete("s" + id) };
+  return { gone, back, view, of, rows, may, isOwner: (ch, sh) => keys(ch).includes(sh.owner), owns, arrive, deeds, renew, mayLaunch: (ch, sh) => may(ch, sh, RIGHT_LAUNCH), left: (id) => last.delete("s" + id) };
 }
