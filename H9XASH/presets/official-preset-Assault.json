@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "095f77a04a2d08944f829855883098b6c0e2692cf7a7515076ef4c8e28a21182",
+      "sha256": "3f599f3bbb6a7ce05d17f4d0b85afb1f7e018e8662004c2e8261dad98131b197",
       "note": "build 1.74"
     },
     {
@@ -341,7 +341,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "3273894d78f81322a984630b1e2397b16ce027020a01d61660ee129bd21372c9",
+      "sha256": "78d0fce67835bde71833a6f60cd086130f15739a31dfbef447b090cb559119f0",
       "note": "build 1.74"
     },
     {
