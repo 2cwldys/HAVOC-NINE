@@ -63,6 +63,19 @@ struct BloodCorner
 const int MAX_BIG = 64, MAX_MARKS = MAX_BIG + 128, // small drops have their own part of the list: they never push a splash out
 	MAX_STREAMS = 48, MAX_POOLS = 24, MAX_DROPS = 256, MAX_LUMPS = 48;
 const float MARK_LIFE = 45.0f, POOL_LIFE = 45.0f, LUMP_LIFE = 30.0f, FADE = 6.0f;
+const float PRINT_LIFE = MARK_LIFE * 2.5f; // bloody prints stay longer than a splash: they dry darker, and the rain washes them out sooner
+// A pool grows from a puddle the moment it is made (POOL_START of its size across) and spreads fast in the first seconds, then slowly:
+// about half its size at 1 s, 87 percent at 5 s, all of it by 20 s
+const float POOL_START = 0.3f, POOL_SPREAD = 3.0f;
+inline float PoolGrowth(float age) { return POOL_START + (1.0f - POOL_START) * (1.0f - expf(-(age > 0 ? age : 0.0f) / POOL_SPREAD)); }
+// The pool a body that died bleeding lies in, its radius when it has spread: a man shot dead about 46 (92 units across), more for each
+// part gone (a burst head, a limb) and for more wounds; `scale` the body's size against a man's (a monster's height and width)
+inline float DeathPoolSize(float scale, int lost, int wounds)
+{
+	const float k = scale < 0.5f ? 0.5f : (scale > 2.2f ? 2.2f : scale);
+	const int more = wounds > 1 ? (wounds - 1 > 4 ? 4 : wounds - 1) : 0;
+	return (46.0f + 14.0f * (lost > 4 ? 4 : lost) + 4.0f * more) * k;
+}
 // the keys of the pools that belong to no body: a burst head's small ones round it (BurstPools), a limb's (LimbPool)
 const int SATELLITE_KEY = -1000000, LIMB_KEY = -2000000, DRAG_KEY = -3000000;
 const float SPLAT_STEP = 6.0f; // a fresh splash on the floor this big (half its size) is a puddle that gives bloody feet
@@ -397,7 +410,11 @@ public:
 				{
 					p.kept = now;
 					if (size > p.size)
+					{
 						p.size = size; // it lost more: the pool goes on growing
+						if (!p.water)
+							Reach(p);
+					}
 					return;
 				}
 				p.key = 0; // the same one's next body, elsewhere
@@ -438,18 +455,24 @@ public:
 		p.water = water;
 		if (water)
 			return; // in water a cloud rises from the body instead (Step)
-		// how far the floor goes on each way: not through a wall, not over an edge
-		const V3 v = Cross(n, p.u);
+		Reach(p);
+	}
+
+	// how far the floor goes on each way from a pool's middle, as far as it can grow: not through a wall, not over an edge
+	void Reach(Pool& p)
+	{
+		const V3 n = p.n, v = Cross(n, p.u);
+		const float far1 = fminf(p.size * 1.7f + 8.0f, 150.0f), step = fmaxf(7.0f, far1 / 12.0f);
 		for (int i = 0; i < LID_POINTS; i++)
 		{
 			const float a = 6.2831853f * i / LID_POINTS;
 			const V3 way = Add(Mul(p.u, cosf(a)), Mul(v, sinf(a)));
 			p.reach[i] = 0;
 			V3 hit, hn;
-			float most = 56;
+			float most = far1;
 			if (host->Trace(Add(p.at, Mul(n, 1.0f)), Add(Add(p.at, Mul(n, 1.0f)), Mul(way, most)), hit, hn))
 				most = Len(Sub(hit, Add(p.at, Mul(n, 1.0f))));
-			for (float d = 7; d <= 56; d += 7)
+			for (float d = step; d <= far1 + 0.01f; d += step)
 			{
 				const float dd = d < most ? d : most;
 				const V3 q = Add(p.at, Mul(way, dd));
@@ -460,6 +483,40 @@ public:
 					break;
 			}
 		}
+	}
+
+	// The pool under a body that died bleeding, from the frame it is first seen dead: on the floor under its trunk (`trunk` up to `drop`
+	// units over it), a puddle at once that goes on spreading. While the pool is young and the body still falls or slides, the pool
+	// follows it, so it ends under where the body lies. False while there is no floor under it yet (in the air)
+	bool BodyPool(int key, V3 trunk, int blood, float size, bool old, float drop)
+	{
+		if (blood == BLOOD_NONE)
+			return false;
+		V3 at, n;
+		if (!(blood != BLOOD_OIL && host->InWater(trunk)))
+		{
+			if (!host->Trace(trunk, Add(trunk, Vec(0, 0, -drop)), at, n) || n.z < 0.75f)
+				return HasPool(key, trunk);
+			for (Pool& p : m_pools)
+				if (p.size > 0 && p.key == key && !p.water && now - p.born < 4.0f)
+				{
+					const V3 d = Sub(Vec(at.x, at.y, 0), Vec(p.at.x, p.at.y, 0));
+					if (Len(d) > 6.0f && Len(d) < 160.0f)
+					{
+						p.at = Add(at, Mul(n, 0.1f));
+						p.n = n;
+						On(p);
+						p.light = host->Light(Add(at, Vec(0, 0, 2)));
+						if (size > p.size)
+							p.size = size;
+						Reach(p);
+					}
+					break;
+				}
+			trunk = Add(at, Vec(0, 0, 8));
+		}
+		PoolUnder(key, trunk, blood, size, old);
+		return HasPool(key, trunk);
 	}
 
 	bool HasPool(int key, V3 middle) const
@@ -758,7 +815,7 @@ public:
 				continue;
 			const Weather w = Here(q.open, false);
 			q.wash += seconds * (WashSpeed(w) - 1.0f);
-			if (now - q.born + q.wash > MARK_LIFE * life)
+			if (now - q.born + q.wash > PRINT_LIFE * life)
 				q.strength = 0;
 		}
 	}
@@ -1023,7 +1080,7 @@ public:
 			{
 				if (q.strength <= 0)
 					continue;
-				const float age = now - q.born, left = MARK_LIFE * life - age - q.wash;
+				const float age = now - q.born, left = PRINT_LIFE * life - age - q.wash;
 				V3 c = lit(BloodColour(q.blood, q.dry + age, false), q.light);
 				if (q.smear)
 					c = Mul(c, 0.62f);
@@ -1092,6 +1149,19 @@ public:
 				fn(l);
 	}
 
+	// the radius of a body's pool now (0: it has none), and its middle
+	float PoolRadius(int key, V3* middle = nullptr) const
+	{
+		for (const Pool& p : m_pools)
+			if (p.size > 0 && p.key == key)
+			{
+				if (middle != nullptr)
+					*middle = p.at;
+				return PoolSize(p, now);
+			}
+		return 0.0f;
+	}
+
 	int Count(int what) const
 	{
 		int n = 0;
@@ -1135,7 +1205,7 @@ private:
 	static float PoolSize(const Pool& p, float now)
 	{
 		const float most = p.size * 1.6f, s = p.size + p.fed;
-		return (s < most ? s : most) * (1.0f - 0.85f * expf(-(now - p.born) / 7.0f));
+		return (s < most ? s : most) * PoolGrowth(now - p.born);
 	}
 
 	// a drop that falls into a pool leaves no mark of its own
@@ -1224,14 +1294,14 @@ private:
 	{
 		Dice dice(seed ^ 0x7a11u);
 		const V3 way = Unit(Add(Add(Mul(Unit(out), 0.85f), Mul(Unit(shot), -0.25f)), Vec(0, 0, 0.15f)));
-		const int n = 2 + (int)(k * 4.0f);
+		const int n = 4 + (int)(k * 6.0f);
 		for (int i = 0; i < n; i++)
 		{
-			const V3 v = Add(Mul(way, dice.Range(45, 105) * (0.5f + 0.5f * k)), Vec(dice.Range(-14, 14), dice.Range(-14, 14), dice.Range(-6, 18)));
-			AddDrop(Add(at, Mul(way, 1.0f)), v, dice.Range(0.3f, 0.5f + 0.3f * k), blood, i % 2 == 0);
+			const V3 v = Add(Mul(way, dice.Range(45, 115) * (0.5f + 0.5f * k)), Vec(dice.Range(-16, 16), dice.Range(-16, 16), dice.Range(-6, 20)));
+			AddDrop(Add(at, Mul(way, 1.0f)), v, dice.Range(0.4f, 0.65f + 0.35f * k), blood, i % 2 == 0);
 			m_drops[(m_drop - 1) % MAX_DROPS].streak = true;
 		}
-		AddMist(Add(at, Mul(way, 2.0f)), Mul(way, dice.Range(20, 45)), 2.0f + 3.0f * k, blood);
+		AddMist(Add(at, Mul(way, 2.0f)), Mul(way, dice.Range(20, 45)), 3.0f + 4.0f * k, blood);
 	}
 
 	// a thin smear on the floor from `from` to `to`

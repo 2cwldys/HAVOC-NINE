@@ -153,5 +153,5 @@ struct BodyStains
 };
 
 // How much blood a splash puts on somebody `dist` units from where it happened: none past `reach`, more the closer
-inline float SplashOn(float dist, float reach) { return dist >= reach ? 0.0f : 0.55f * (1.0f - dist / reach) * (1.0f - dist / reach) + 0.05f; }
+inline float SplashOn(float dist, float reach) { return dist >= reach ? 0.0f : 0.75f * powf(1.0f - dist / reach, 1.5f) + 0.12f; }
 } // namespace h9gore

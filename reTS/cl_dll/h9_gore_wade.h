@@ -5,7 +5,7 @@
 //                 turn, each fainter than the last, until the steps run out. Walking through a clean rain puddle rinses half of what is
 //                 left. A dry pool gives nothing.
 //   prints        their own list of fixed length (MAX_PRINTS), so they never push out a splash. Running smears them longer, crouching
-//                 leaves them neat. They dry and go on MARK_LIFE as a splash does; rain washes them out sooner.
+//                 leaves them neat. They dry darker and stay PRINT_LIFE (longer than a splash); rain washes them out sooner.
 //   the weather   (only where the sky is over the blood) rain keeps a stain wet but washes it away sooner, acid rain sooner still;
 //                 snow soaks it in: matte, kept longer, and covered by the snow that falls; sand soaks it in too: dark, matte, a short
 //                 wet phase.
@@ -17,10 +17,10 @@
 
 namespace h9gore
 {
-const int FEET_STEPS = 14;          // the steps a fresh pool gives
+const int FEET_STEPS = 22;          // the steps a fresh pool gives
 const float STRIDE = 36.0f;         // units walked between two prints
 const float FRESH = 0.3f;           // a pool wetter than this is fresh
-const int MAX_PRINTS = 96, MAX_FEET = 48;
+const int MAX_PRINTS = 192, MAX_FEET = 48;
 const float PRINT_WET = 4.0f;       // seconds a print is wet and glossy (the new renderer)
 const float RUN_SPEED = 190.0f;     // faster: a smeared, longer print
 const float CROUCH_SPEED = 110.0f;  // slower, or crouched: a neat one
@@ -113,8 +113,8 @@ inline int SplatSteps(int have) { return have > SPLAT_STEPS ? have : SPLAT_STEPS
 // a clean rain puddle under a foot: half of what is left is rinsed off
 inline int Rinse(int steps) { return steps / 2; }
 
-// What a print shows of the blood, by the steps left when it was made: the first is the strongest, the last the faintest.
-inline float PrintStrength(int stepsLeft) { return Clamp01((float)stepsLeft / FEET_STEPS) * 0.85f + 0.15f; }
+// What a print shows of the blood, by the steps left when it was made: the first is the strongest, the last the faintest, still clear.
+inline float PrintStrength(int stepsLeft) { return Clamp01((float)stepsLeft / FEET_STEPS) * 0.55f + 0.42f; }
 
 // How long a print is, and how much it is smeared, at this speed (crouching: neat)
 inline float PrintLength(float speed, bool crouch)
@@ -233,7 +233,7 @@ inline float WakeRing(float speed, float sinceLast, float movedSince)
 // ---- a hit's spurt, and a wounded body that moves (cl_h9_gore_spurts, cl_h9_gore_trails)
 
 // How strong the spurt from an entry wound is for a hit of this force (the message's 0..255): small, and capped
-inline float SpurtStrength(float force) { return Clamp01(0.2f + force / 150.0f); }
+inline float SpurtStrength(float force) { return Clamp01(0.4f + force / 150.0f); }
 // how many pulses a hit gives: a heavy one 2 or 3 weaker ones over about a second, like an artery; never a fountain
 inline int SpurtPulses(float force) { return force >= 120.0f ? 3 : (force >= 70.0f ? 2 : 1); }
 const float PULSE_GAP = 0.33f;

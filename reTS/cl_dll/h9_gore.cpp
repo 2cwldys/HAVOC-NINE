@@ -81,7 +81,7 @@ cvar_t* s_cvWade;       // cl_h9_gore_wade: feet that cross a fresh pool are blo
 cvar_t* s_cvSpurts;     // cl_h9_gore_spurts: a hit spurts from the wound, a heavy one in pulses
 cvar_t* s_cvTrails;     // cl_h9_gore_trails: the wounded drip and smear as they move, a body dragged smears
 
-const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 64, HOLES_EACH = 4, LIMBS_DRAWN = 10;
+const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 128, HOLES_EACH = 4, LIMBS_DRAWN = 10; // HOLES_EACH of each kind: holes, stains
 const float LIMB_LIFE = 45.0f, LIMB_SINKS = 3.0f, SHELL_LIFE = 30.0f, HOLE_LIFE = 60.0f;
 const float FAR_AWAY = 2500.0f, LIMB_FAR = 1600.0f;
 
@@ -301,6 +301,7 @@ struct Hole
 	float born;
 	unsigned char blood;
 	bool slash, dead; // dead: its body was seen dead; somebody alive with that number is somebody new
+	bool stain;       // blood on the skin, not a hole: drawn only while the renderer draws no blood on models (h9_newrenderer 0)
 	HoleMesh mesh;
 };
 Hole s_holes[MAX_HOLES];
@@ -367,7 +368,7 @@ struct Vertex
 	V3 at, c;
 	float u, v;
 };
-std::vector<Vertex> s_holeVerts[2];
+std::vector<Vertex> s_holeVerts[3]; // holes, cuts, and blood on the skin (the old renderer's)
 
 float s_time, s_lastTime;
 bool s_gotGore; // this server has sent something: until then nothing is stepped or drawn
@@ -807,8 +808,8 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	if (bleeds && !missed && what != GOREMSG_BODY)
 	{
 		// blood where it went in, on that part of the body, and on whoever stands near
-		StainAt(e, at, blood, 0.2f + force / 400.0f, 5.0f + (force > 200 ? 4.0f : force / 50.0f));
-		SplashAround(e, at, blood, 56.0f, 0.5f + force / 400.0f);
+		StainAt(e, at, blood, 0.5f + force / 250.0f, 7.0f + (force > 200 ? 8.0f : force / 25.0f));
+		SplashAround(e, at, blood, 80.0f, 0.6f + force / 300.0f);
 		if (self)
 			s_hands.Bleed(0, Vec(0, 0, 0), blood, 0.1f, 9.0f, s_time);
 	}
@@ -844,7 +845,7 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		{
 			s_show.Through(from, dir, burst ? 180.0f : 90.0f, blood, mine, true);
 			StainAt(e, from, blood, 0.7f, 10.0f);
-			SplashAround(e, from, blood, burst ? 130.0f : 80.0f, burst ? 1.3f : 0.8f);
+			SplashAround(e, from, blood, burst ? 170.0f : 110.0f, burst ? 1.5f : 1.0f);
 			if (burst)
 				s_show.BurstPools(e, from, blood, mine); // small pools round him, which his own takes in
 		}
@@ -876,7 +877,10 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	if (lost == 0)
 	{
 		if (bleeds && !missed)
+		{
 			s_show.Through(at, dir, force, blood, seed, (off & GOREMSG_PIECES) != 0);
+			s_show.Spurt(at, Mul(dir, -1.0f), dir, force, blood, seed); // the killing shot, or a shot into a body, spurts as a hit does
+		}
 		if (cuts && (off & GOREMSG_PIECES) != 0)
 		{
 			s_show.Pieces(at, dir, force, blood, seed, 8, info != nullptr && info->ok && info->skel.height > 100 ? 1.6f : 1.0f);
@@ -888,7 +892,7 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		if (bleeds)
 		{
 			s_show.Through(at, Vec(0, 0, 1), 200.0f, blood, seed + 91, true);
-			SplashAround(e, at, blood, 120.0f, 1.2f);
+			SplashAround(e, at, blood, 160.0f, 1.4f);
 		}
 		s_show.Pieces(at, Unit(Add(dir, Vec(0, 0, 1))), 120.0f, blood, seed + 92, 14, 1.4f);
 		s_host.Sound(SND_BURST, at, 1.0f, 80 + seed % 10);
@@ -907,15 +911,29 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 
 // ---- holes -------------------------------------------------------------------------------------------------------------------------------
 
-void MakeHole(const Pending& p, Info* info, const Mat* bones)
+// A body's size against a man's, for its pool: its skeleton's height, and for a creature its box's width too
+float BodyScale(const cl_entity_t* ent, const Info* info, int player, bool corpse)
+{
+	float k = info != nullptr && info->ok && info->skel.height > 40 && info->skel.height < 400 ? info->skel.height / 72.0f : 1.0f;
+	if (player == 0 && !corpse && ent != nullptr)
+	{
+		const float wide = ent->curstate.maxs[0] - ent->curstate.mins[0];
+		if (wide > 1.0f)
+			k = fmaxf(k, wide / 32.0f);
+	}
+	return k < 0.5f ? 0.5f : (k > 2.2f ? 2.2f : k);
+}
+
+// A hole, a cut or a stain of blood on a body's skin where `at` is, along `dir`: the oldest of its kind on that body goes past HOLES_EACH
+void MakeMark(int ent, Info* info, const Mat* bones, V3 at, V3 dir, float size, unsigned int seed, unsigned char blood, bool slash, bool stain)
 {
 	HoleMesh mesh;
-	if (!FindHole(info->data, info->skel, info->body, bones, p.at, p.dir, p.size, p.seed, mesh))
+	if (!FindHole(info->data, info->skel, info->body, bones, at, dir, size, seed, mesh))
 		return;
 	int have = 0;
 	Hole* use = nullptr;
 	for (Hole& h : s_holes)
-		if (h.ent == p.ent && h.model == info->model)
+		if (h.ent == ent && h.model == info->model && h.stain == stain)
 		{
 			have++;
 			if (use == nullptr || h.born < use->born)
@@ -923,14 +941,23 @@ void MakeHole(const Pending& p, Info* info, const Mat* bones)
 		}
 	if (have < HOLES_EACH)
 		use = &s_holes[s_nextHole++ % MAX_HOLES];
-	use->ent = p.ent;
+	use->ent = ent;
 	use->model = info->model;
 	use->body = info->body;
 	use->born = s_time;
-	use->blood = p.blood;
-	use->slash = p.slash;
+	use->blood = blood;
+	use->slash = slash;
+	use->stain = stain;
 	use->dead = false;
 	use->mesh = mesh;
+}
+
+void MakeHole(const Pending& p, Info* info, const Mat* bones) { MakeMark(p.ent, info, bones, p.at, p.dir, p.size, p.seed, p.blood, p.slash, false); }
+
+// The renderer draws the blood on models (engine-h9-bloodpools.patch, h9_newrenderer 1, h9_nr_bloodmodels 1): no stains of the old look
+bool NewModelBlood()
+{
+	return s_nr.model != nullptr && gEngfuncs.pfnGetCvarFloat("h9_newrenderer") >= 1.0f && gEngfuncs.pfnGetCvarFloat("h9_nr_bloodmodels") >= 1.0f;
 }
 
 // light from above and a little from the side, over what the place is lit with
@@ -1052,9 +1079,10 @@ void DrawWounds()
 
 void DrawHoles()
 {
-	if (s_holeVerts[0].empty() && s_holeVerts[1].empty())
+	if (s_holeVerts[0].empty() && s_holeVerts[1].empty() && s_holeVerts[2].empty())
 		return;
 	gEngfuncs.pTriAPI->RenderMode(kRenderTransAlpha);
+	DrawList(s_holeVerts[2], s_bloodTex[BT_SPLAT][STEPS - 1]); // the stains under the holes
 	DrawList(s_holeVerts[0], s_bloodTex[BT_HOLE][STEPS - 1]);
 	DrawList(s_holeVerts[1], s_bloodTex[BT_SLASH][STEPS - 1]);
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
@@ -1318,6 +1346,7 @@ void H9Gore_VidInit()
 	s_wounds.clear();
 	s_holeVerts[0].clear();
 	s_holeVerts[1].clear();
+	s_holeVerts[2].clear();
 	s_time = s_lastTime = 0;
 	s_gotGore = false;
 	for (BodyStains& b : s_stained)
@@ -1566,7 +1595,7 @@ void SendModel(int key, const BodyStains* b, const Mat* bones, int numbones, flo
 
 // Each living player, monster and NPC drawn, before anything else of the gore: where it is and how fast it goes, its feet in the blood, the
 // drops of the wounded, the blood that landed on it since it was last drawn, and that blood to the renderer
-void NoteBody(cl_entity_t* ent, void* header, Mat* b, int player, bool corpse)
+void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player, bool corpse)
 {
 	if (Mode() == 0 || ent->index <= 0 || H9Gore_IsLimb(ent) || header == nullptr)
 		return;
@@ -1639,6 +1668,14 @@ void NoteBody(cl_entity_t* ent, void* header, Mat* b, int player, bool corpse)
 			bs->Bleed(best, Apply(Inverse(b[best]), w.at), w.blood, w.amount, w.radius, s_time);
 			if (!alive)
 				bs->body = true;
+			// and for the old renderer, the same blood as a picture on the skin (drawn only while the renderer draws none: NewModelBlood)
+			Info* info = w.amount >= 0.12f ? InfoOf(model, ent->curstate.body) : nullptr;
+			if (info != nullptr && info->ok && info->data.p == (const unsigned char*)header)
+			{
+				const V3 in = Sub(Col(b[best], 3), w.at);
+				const V3 dir = Len(in) > 0.5f ? Unit(in) : Vec(0, 0, -1);
+				MakeMark(e, info, b, Sub(w.at, Mul(dir, 6.0f)), dir, 3.0f + w.radius * 0.6f, (unsigned int)(w.born * 1000.0f) + (unsigned int)e * 31u, w.blood, false, true);
+			}
 		}
 		w.born = 0;
 	}
@@ -1693,7 +1730,7 @@ void H9Gore_ViewHands(void* header)
 
 void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3][4], int player, bool corpse, int top, int bottom)
 {
-	NoteBody(ent, header, reinterpret_cast<Mat*>(bones), player, corpse);
+	NoteBody(ent, model, header, reinterpret_cast<Mat*>(bones), player, corpse);
 	if (player > 0 && !corpse && player <= MAX_PLAYERS)
 		s_players[player].body = ent->curstate.body;
 	if (!s_gotGore && ent->curstate.iuser4 == 0)
@@ -1734,7 +1771,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 		{
 			s_show.now = s_time;
 			GoreHull hull_;
-			s_show.PoolUnder(key, middle, st.blood, 48.0f * (tall > 1.8f ? 1.8f : tall), false);
+			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1), false, 96.0f * tall);
 		}
 		Seen* was = SeenOf(e, true);
 		const int word = player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4;
@@ -1849,7 +1886,8 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 					s_show.Jet(w.centre, w.out, (0.4f + 0.6f * fabsf(sinf(s_time * 7.0f))) * left, st.blood, (unsigned int)(s_time * 1000.0f) + p);
 				}
 		}
-		// the pool, once the trunk lies still
+		// the pool: from the first frame the body is seen dead, under its trunk wherever the floor is, a puddle at once that spreads; it
+		// follows the body while that still falls or slides (BodyPool). Bigger for a bigger body, for each part gone and for more wounds
 		if (s != nullptr)
 		{
 			if (Len(Sub(trunk, s->trunk)) > 1.5f)
@@ -1859,16 +1897,15 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 				s->trunk = trunk;
 				s->still = s_time;
 			}
-			if (st.bled && s_time - s->still > 0.25f && MayBleed(st.blood))
+			if (st.bled && MayBleed(st.blood))
 			{
-				V3 at, n;
 				GoreHull hull_;
-				const float tall = info->skel.height > 40 && info->skel.height < 400 ? info->skel.height / 72.0f : 1.0f;
-				if (s_show.HasPool(corpse ? player : e, trunk) || (s_host.Trace(trunk, Add(trunk, Vec(0, 0, -20.0f * tall)), at, n) && n.z > 0.7f))
-				{
-					s_show.now = s_time;
-					s_show.PoolUnder(corpse ? player : e, trunk, st.blood, (15.0f + 6.0f * lost) * (tall > 1.8f ? 1.8f : tall), !s->freshDeath);
-				}
+				const float scale = BodyScale(ent, info, player, corpse);
+				int wounds = 0;
+				for (const Hole& h : s_holes)
+					wounds += !h.stain && (h.ent == e || (corpse && h.ent == player));
+				s_show.now = s_time;
+				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds), !s->freshDeath, 96.0f * scale);
 			}
 		}
 	}
@@ -1881,6 +1918,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 
 	if (!close || !solidLook)
 		return;
+	const bool newBlood = NewModelBlood();
 	for (Hole& h : s_holes)
 	{
 		if (h.ent != e || h.model != model || h.body != ent->curstate.body)
@@ -1891,11 +1929,13 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 			h.ent = 0;
 			continue;
 		}
-		const V3 tint = HoleColour(h.blood);
+		if (h.stain && (newBlood || !MayBleed(h.blood)))
+			continue;
+		const V3 tint = h.stain ? BloodColour(h.blood, (s_time - h.born) * 0.6f, false) : HoleColour(h.blood);
 		const V3 light = s_host.Light(Col(b[h.mesh.c[0].bone], 3)), c = Vec(tint.x * light.x, tint.y * light.y, tint.z * light.z);
-		if (s_holeVerts[0].size() + s_holeVerts[1].size() > 6000)
+		if (s_holeVerts[0].size() + s_holeVerts[1].size() + s_holeVerts[2].size() > 9000)
 			break;
-		std::vector<Vertex>& out = s_holeVerts[h.slash ? 1 : 0];
+		std::vector<Vertex>& out = s_holeVerts[h.stain ? 2 : (h.slash ? 1 : 0)];
 		DrawHole(h.mesh, b, [&](const Corner* q) {
 			for (int k = 0; k < 3; k++)
 				out.push_back({q[k].at, c, q[k].u, q[k].v});
@@ -1922,6 +1962,7 @@ void H9Gore_DrawSolid()
 		s_wounds.clear();
 		s_holeVerts[0].clear();
 		s_holeVerts[1].clear();
+		s_holeVerts[2].clear();
 		return;
 	}
 	NoteView();

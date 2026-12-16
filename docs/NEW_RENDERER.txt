@@ -60,8 +60,8 @@ Blood also shows on bodies (h9_nr_bloodmodels): where a person or a creature was
 in a pool and on your own hands in first person; glossy while it is wet, matte and darker when dry. Rain washes it off.
 
 client.dll hands the blood in each frame (engine-h9-bloodpools.patch). With h9_newrenderer 0, h9_nr_water 0,
-h9_nr_bloodpools 0 or cl_h9_gore_wade 0 the pools are flat, exactly as before, and with h9_newrenderer 0 or
-h9_nr_bloodmodels 0 no blood is drawn on models. docs\RAGDOLLS.txt says the rest about the blood.
+h9_nr_bloodpools 0 or cl_h9_gore_wade 0 the pools are flat, and with h9_newrenderer 0 or h9_nr_bloodmodels 0
+client.dll draws the blood on models itself, as flat pictures on the skin. docs\RAGDOLLS.txt says the rest about the blood.
 
 
 Every setting

@@ -4,6 +4,11 @@
 
 #include "../h9_gore_stain.h"
 
+#include <memory>
+
+// a BloodShow of its own for a check, on the heap (a few of them on the stack would overflow it)
+#define SHOW(name) std::unique_ptr<h9gore::BloodShow> name##Own(new h9gore::BloodShow()); h9gore::BloodShow& name = *name##Own
+
 namespace bloodchecks
 {
 using namespace h9gore;
@@ -49,7 +54,7 @@ inline void Run()
 	Floor room;
 	// ---- stepping in a pool
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 100;
@@ -64,13 +69,13 @@ inline void Run()
 		WalkLine(b, 3, Vec(-60, 0, 1), Vec(0, 0, 1), 150);
 		CHECK(b.StepsOf(3) == FEET_STEPS);
 		CHECK(room.sounds > 0);
-		WalkLine(b, 3, Vec(0, 0, 1), Vec(800, 0, 1), 150);
+		WalkLine(b, 3, Vec(0, 0, 1), Vec(950, 0, 1), 150);
 		CHECK(b.StepsOf(3) == 0);
 		const int prints = b.Count(5);
 		CHECK(prints >= FEET_STEPS - 2 && prints <= FEET_STEPS);
 
 		// prints alternate feet and fade
-		BloodShow c;
+		SHOW(c);
 		c.host = &room;
 		c.Clear();
 		c.now = 10;
@@ -107,7 +112,7 @@ inline void Run()
 	}
 	// a monster: no player's index, its own blood, a big body, its speed from where it is frame to frame; a crawler smears
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 100;
@@ -134,7 +139,7 @@ inline void Run()
 			}
 		CHECK(prints > 0 && prints <= 900 / (int)(STRIDE * 2.0f) + 1);
 		CHECK(first != nullptr && first->blood == BLOOD_GREEN && first->size == 2.0f);
-		BloodShow c;
+		SHOW(c);
 		c.host = &room;
 		c.Clear();
 		c.now = 10;
@@ -153,7 +158,7 @@ inline void Run()
 	}
 	// a dry pool gives none
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 100;
@@ -170,7 +175,7 @@ inline void Run()
 	}
 	// a clean rain puddle rinses half of what is left at each step in it
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 10;
@@ -198,7 +203,7 @@ inline void Run()
 		float gone[3];
 		for (int k = 0; k < 3; k++)
 		{
-			BloodShow b;
+			SHOW(b);
 			b.host = &room;
 			b.Clear();
 			b.liquid = true;
@@ -220,7 +225,7 @@ inline void Run()
 		}
 		CHECK(gone[1] > 0 && gone[1] < gone[0] && gone[2] > gone[0]);
 		// a pool a rain puddle touches is diluted
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.liquid = true;
@@ -240,7 +245,7 @@ inline void Run()
 		for (int k = 0; k < 2; k++)
 		{
 			Floor here;
-			BloodShow r;
+			SHOW(r);
 			r.host = &here;
 			r.Clear();
 			r.liquid = true;
@@ -257,7 +262,7 @@ inline void Run()
 	}
 	// ---- water: a cloud, not a pool
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 10;
@@ -277,7 +282,7 @@ inline void Run()
 	// ---- the existing gore makes more blood
 	{
 		// a cut: the body's pool and a smaller one where the limb lies
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		b.Clear();
 		b.now = 10;
@@ -285,7 +290,7 @@ inline void Run()
 		b.LimbPool(1, Vec(60, 30, 5), BLOOD_RED, 11);
 		CHECK(b.Count(2) == 2);
 		// a burst head: small pools round it, then one pool
-		BloodShow h;
+		SHOW(h);
 		h.host = &room;
 		h.Clear();
 		h.now = 10;
@@ -300,7 +305,7 @@ inline void Run()
 		}
 		CHECK(h.Count(2) == 1);
 		// big fresh spatter on the floor is a puddle you can step in; small spatter is not
-		BloodShow s;
+		SHOW(s);
 		s.host = &room;
 		s.Clear();
 		s.now = 10;
@@ -311,6 +316,71 @@ inline void Run()
 		WalkLine(s, 6, Vec(-40, 0, 1), Vec(0, 0, 1), 150);
 		CHECK(s.StepsOf(6) == SPLAT_STEPS);
 	}
+	// ---- the pool under a body that died: there on the death frame, under the trunk, spreading fast and then slowly
+	{
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 50;
+		const float size = DeathPoolSize(1.0f, 0, 1);
+		CHECK(size >= 40.0f && size <= 55.0f);                                       // a man shot dead: 80 to 110 across in the end
+		CHECK(b.BodyPool(21, Vec(5, 0, 44), BLOOD_RED, size, false, 96.0f));         // the trunk still high in the death animation
+		V3 mid;
+		const float r0 = b.PoolRadius(21, &mid);
+		CHECK(r0 >= 12.0f && fabsf(mid.z) < 1.0f);                                   // a puddle at once, on the floor
+		// the body falls back 30 units in its first second; the young pool follows it
+		float r1 = 0, r5 = 0, r20 = 0;
+		for (int i = 1; i <= 60 * 20; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			const float t = i / 60.0f;
+			b.BodyPool(21, Vec(5.0f - 30.0f * Clamp01(t), 0, 44.0f - 30.0f * Clamp01(t)), BLOOD_RED, size, false, 96.0f);
+			if (i == 60)
+				r1 = b.PoolRadius(21);
+			if (i == 300)
+				r5 = b.PoolRadius(21);
+		}
+		r20 = b.PoolRadius(21, &mid);
+		CHECK(r1 >= 20.0f && r1 < r5 && r5 < r20);
+		CHECK(r5 >= 36.0f && r20 * 2.0f >= 80.0f && r20 * 2.0f <= 110.0f);
+		CHECK(fabsf(mid.x - (-25.0f)) < 7.0f);                                       // where the body lies
+		CHECK(b.Count(2) == 1);
+		// more of a body gone, more wounds, a bigger body: a bigger pool; a monster twice a man's size twice as big
+		CHECK(DeathPoolSize(1, 1, 1) > size && DeathPoolSize(1, 0, 4) > size && DeathPoolSize(1, 2, 1) > DeathPoolSize(1, 1, 1));
+		CHECK(fabsf(DeathPoolSize(2.0f, 0, 1) - 2.0f * size) < 0.01f && DeathPoolSize(9.0f, 0, 1) == DeathPoolSize(2.2f, 0, 1) && DeathPoolSize(0.1f, 0, 1) == DeathPoolSize(0.5f, 0, 1));
+		// a body in the air has none yet; a pool that lay before is its full size at once
+		SHOW(c);
+		c.host = &room;
+		c.Clear();
+		c.now = 10;
+		CHECK(!c.BodyPool(22, Vec(0, 0, 300), BLOOD_RED, size, false, 96.0f) && c.PoolRadius(22) == 0.0f);
+		CHECK(c.BodyPool(23, Vec(0, 200, 30), BLOOD_GREEN, size, true, 96.0f) && c.PoolRadius(23) > size * 0.99f);
+		CHECK(PoolGrowth(0) == POOL_START && PoolGrowth(1) > 0.45f && PoolGrowth(5) > 0.85f && PoolGrowth(20) > 0.99f);
+	}
+	// ---- prints stay long, and the rain takes them sooner
+	{
+		for (int k = 0; k < 2; k++)
+		{
+			SHOW(b);
+			b.host = &room;
+			b.Clear();
+			b.now = 10;
+			b.GiveSteps(4, FEET_STEPS, BLOOD_RED);
+			const float y = k == 0 ? 0.0f : 600.0f; // under a roof, or out in the rain
+			b.weather.rain = k == 0 ? 0.0f : 1.0f;
+			WalkLine(b, 4, Vec(0, y, 1), Vec(900, y, 1), 150);
+			const int laid = b.Count(5);
+			CHECK(laid >= FEET_STEPS - 2 && laid <= FEET_STEPS && laid >= 20);
+			for (int i = 0; i < (int)(MARK_LIFE * 1.5f); i++) // well past a splash's life
+			{
+				b.now += 1.0f;
+				b.Step(1.0f);
+			}
+			CHECK(k == 0 ? b.Count(5) == laid : b.Count(5) == 0);
+		}
+		CHECK(PrintStrength(1) > 0.4f && PrintStrength(FEET_STEPS) > PrintStrength(1));
+	}
 	// ---- spurts and trails
 	{
 		CHECK(SpurtStrength(10) < SpurtStrength(100) && SpurtStrength(1000) == 1.0f && SpurtStrength(255) <= 1.0f);
@@ -318,7 +388,7 @@ inline void Run()
 		int drops[2];
 		for (int k = 0; k < 2; k++)
 		{
-			BloodShow b;
+			SHOW(b);
 			b.host = &room;
 			b.Clear();
 			b.now = 10;
@@ -341,7 +411,7 @@ inline void Run()
 		int trail[2];
 		for (int k = 0; k < 2; k++)
 		{
-			BloodShow b;
+			SHOW(b);
 			b.host = &room;
 			b.Clear();
 			b.now = 10;
@@ -358,7 +428,7 @@ inline void Run()
 	}
 	// ---- every switch stops its own part, and cl_h9_gore 0 all of them
 	{
-		BloodShow b;
+		SHOW(b);
 		b.host = &room;
 		Switch(b, 2, true, true, true, true, true);
 		CHECK(b.spurts && b.trails && b.footprints && b.wade && b.liquid);
@@ -421,6 +491,7 @@ inline void Run()
 		const Stain& g = m.s[0];
 		CHECK(g.Colour(t0 + 1).y > g.Colour(t0 + 1).x);              // green now
 		CHECK(SplashOn(10, 96) > SplashOn(60, 96) && SplashOn(100, 96) == 0.0f);
+		CHECK(SplashOn(40, 80) > 0.3f); // someone a step away from a hit gets a stain you can see
 		// a player's body keeps what was on him; the player who comes back is clean
 		BodyStains corpse;
 		corpse.TakeFrom(p);
