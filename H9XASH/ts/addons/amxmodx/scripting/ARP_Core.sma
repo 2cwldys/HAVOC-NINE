@@ -3260,6 +3260,10 @@ public client_PreThink(id)
 				new Plugin = entity_get_int(Index,EV_INT_iuser3),Handler[32]
 				entity_get_string(Index,EV_SZ_noise,Handler,31)
 				
+				// H9: a living salesman of msscript's (his body, the NPC's iuser2): the context menu of the use key comes up instead, its Shop row is this (H9_SalesmanUse)
+				if(H9_SalesmanMenu(id,Index))
+					return
+
 				Data[0] = id
 				Data[1] = Index
 				
@@ -10066,4 +10070,55 @@ bool:H9_FacesZone(id,ent)
 	pev(id,pev_v_angle,ang)
 	angle_vector(ang,ANGLEVECTOR_FORWARD,fwd)
 	return (fwd[0] * to[0] + fwd[1] * to[1] + fwd[2] * to[2]) / len >= floatcos(deg,degrees)
+}
+
+// H9: the use key on a living salesman of msscript's (arp_h9_salesmen; the NPC's iuser2 is his body) asks ARP_H9Ctx first (arp_h9_ctx_npc): 1 when its menu of the NPC is up,
+// whose Shop row is H9_SalesmanUse. A server without ARP_H9Ctx, or with it paused, has the shop at once, as before
+H9_SalesmanMenu(id,Npc)
+{
+	new Body = entity_get_int(Npc,EV_INT_iuser2),Mark[8]
+	if(Body <= MAX_PLAYERS || !is_valid_ent(Body))
+		return 0
+	entity_get_string(Body,EV_SZ_noise1,Mark,7)
+	if(!equal(Mark,"ms_arp"))
+		return 0
+
+	new pid = find_plugin_byfile("ARP_H9Ctx.amxx")
+	if(pid < 0)
+		return 0
+
+	new fid = get_func_id("H9Ctx_NpcPress",pid)
+	if(fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(Body)
+	callfunc_push_int(1)
+	callfunc_push_int(Npc)
+
+	return callfunc_end() == 1
+}
+
+// H9: ARP_H9Ctx's Shop row on a salesman: the use key on his NPC as it was, his shop (the event NPC_Use, then the NPC's handler)
+public H9_SalesmanUse(id,Npc)
+{
+	if(!is_user_alive(id) || Npc <= MAX_PLAYERS || !is_valid_ent(Npc))
+		return 0
+
+	static Classname[33],Data[3]
+	entity_get_string(Npc,EV_SZ_classname,Classname,32)
+	if(!equal(Classname,g_NpcClassname))
+		return 0
+
+	new Plugin = entity_get_int(Npc,EV_INT_iuser3),Handler[32]
+	entity_get_string(Npc,EV_SZ_noise,Handler,31)
+
+	Data[0] = id
+	Data[1] = Npc
+	if(_CallEvent("NPC_Use",Data,2))
+		return 1
+
+	NpcUse(Handler,Plugin,id,Npc)
+
+	return 1
 }

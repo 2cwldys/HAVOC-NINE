@@ -736,6 +736,8 @@ bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes)
 // beside it (ammo.cpp, pickups.cpp). A body that holds something lasts msscript_bodytime seconds, an empty one as long as
 // Classic's; at most BODIES_KEPT are kept, then the oldest goes. Items on a body that goes before its time (its script
 // removed it) are left on the ground.
+// While a body holds something, Apollo RP's transporter light stays over it, turning and glowing, as over a dead player's things
+// (arp_h9_deathloot_glow above 0 and arp_h9_beamfx; ARP_H9Beam's arp_h9_beam_mark): it goes out when the body is looted empty or goes.
 //
 #define BODIES_MAX 128
 #define BODIES_KEPT 32
@@ -754,6 +756,8 @@ struct body_t
 	float Died;	 // 0: alive, carrying what its script gave it
 	bool Rolled; // the kill's health item was decided: a monster that gets up and dies again brings no second one
 	bool Going;	 // it fades: nothing of it is left on the ground
+	bool Marked; // Apollo RP's transporter light is over it (BodyMark), at MarkAt
+	Vector MarkAt;
 	Vector Origin;
 	// where the corpse lies: a death animation throws it some way from the origin
 	Vector Points[BODY_POINTS], Middle;
@@ -782,7 +786,7 @@ void MSBodies_Register() // plugin.cpp
 static void BodiesReset()
 {
 	for (int i = 0; i < BODIES_MAX; i++)
-		s_Bodies[i].pEdict = NULL;
+		s_Bodies[i].pEdict = NULL, s_Bodies[i].Marked = false;
 	s_NextBodies = 0;
 	for (int i = 0; i <= MAXPLAYERS; i++)
 		s_LookedAt[i] = 0, s_NextLook[i] = 0;
@@ -896,9 +900,32 @@ static bool HoldsAny(body_t &B, CMSMonster *pMonster)
 	return ChestGold(pMonster) > 0 || (pStore && pStore->Gold > 0) || HoldsItems(B.pEdict);
 }
 
+// The transporter's light over a body that holds something (On), told to Apollo RP again when the body has moved; off as it is
+// emptied or goes. Nothing without ARP_H9Beam's switches
+static void BodyMark(body_t &B, bool On)
+{
+	if (!B.pEdict)
+		return;
+	const cvar_t *pGlow = CVAR_GET_POINTER("arp_h9_deathloot_glow"), *pFx = CVAR_GET_POINTER("arp_h9_beamfx");
+	if (On && pGlow && pGlow->value > 0 && pFx && pFx->value > 0)
+	{
+		Vector At = B.Middle + Vector(0, 0, 10);
+		if (B.Marked && (At - B.MarkAt).Length() < 8.0f)
+			return;
+		B.Marked = true;
+		B.MarkAt = At;
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_beam_mark %d %.0f %.0f %.0f\n", ENTINDEX(B.pEdict), At.x, At.y, At.z));
+		return;
+	}
+	if (B.Marked)
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_beam_mark %d 0\n", ENTINDEX(B.pEdict)));
+	B.Marked = false;
+}
+
 // The body is gone, or its edict is another entity's now. What lay on one that went before its time is left on the ground
 static void Forget(body_t &B)
 {
+	BodyMark(B, false);
 	msstring Name = StoreName(B.pEdict);
 	msstore_t *pStore = MSStore_Get(Name);
 	if (pStore && B.Died > 0 && !B.Going)
@@ -932,7 +959,7 @@ static body_t *BodyOf(CMSMonster *pMonster, bool Make)
 	pFree->pEdict = pEdict;
 	pFree->pPrivate = pEdict->pvPrivateData;
 	pFree->Died = 0;
-	pFree->Rolled = pFree->Going = false;
+	pFree->Rolled = pFree->Going = pFree->Marked = false;
 	pFree->Origin = pMonster->pev->origin;
 	pFree->nPoints = 0;
 	return pFree;
@@ -1080,19 +1107,27 @@ static void BodiesThink()
 		if (pMonster->IsAlive())
 		{
 			B.Died = 0; // it got up again, with what is left on it
+			BodyMark(B, false);
 			continue;
 		}
 		B.Origin = pMonster->pev->origin;
 		if (B.Died <= 0 || B.Going || pMonster->pev->deadflag != DEAD_DEAD)
+		{
+			BodyMark(B, false);
 			continue;
+		}
 		FitBody(B, pMonster);
 		if (pMonster->m_pfnThink != static_cast<void (CBaseEntity::*)(void)>(&CBaseEntity::SUB_StartFadeOut))
 		{
 			B.Going = true; // it fades
+			BodyMark(B, false);
 			continue;
 		}
 		bool Keep = Takers && HoldsAny(B, pMonster);
 		pMonster->pev->nextthink = max(B.Died + (Keep ? Time : BODY_EMPTY_TIME), gpGlobals->time + 0.1f);
+		if (Keep)
+			FindCorpse(B, pMonster);
+		BodyMark(B, Keep);
 		if (!Keep)
 			continue;
 		Kept++;
@@ -1103,6 +1138,7 @@ static void BodiesThink()
 	{
 		pOldest->pEdict->v.nextthink = gpGlobals->time + 0.1f;
 		pOldest->Going = true;
+		BodyMark(*pOldest, false);
 	}
 }
 

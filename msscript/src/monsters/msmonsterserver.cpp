@@ -1840,6 +1840,7 @@ void CMSMonster ::HearPhrase(CMSMonster *pSpeaker, const char *phrase)
 	}
 }
 
+bool MSCtx_NpcUsed(CMSMonster *pMonster, CBaseEntity *pPlayer); // guards.cpp: Apollo RP's context menu of the use key on an NPC
 void CMSMonster ::Used(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value)
 {
 	if (!pActivator || !pActivator->IsPlayer())
@@ -1854,6 +1855,10 @@ void CMSMonster ::Used(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE u
 		return;
 
 	CBasePlayer *pPlayer = (CBasePlayer *)pActivator;
+
+	// H9: Apollo RP's context menu has the use key on a friendly NPC; its Talk runs this again (guards.cpp, msscript_npc_use)
+	if (MSCtx_NpcUsed(this, pPlayer))
+		return;
 
 	StoreEntity(pActivator, ENT_LASTUSED);
 

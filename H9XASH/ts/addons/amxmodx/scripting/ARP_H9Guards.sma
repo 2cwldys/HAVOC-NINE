@@ -8,6 +8,7 @@
 #include <ApolloRP_H9Cloak>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Ctx>
 
 #pragma dynamic 32768
 
@@ -61,6 +62,8 @@
 // out over the towns evenly.
 // ORDERS. The use key (E) on a free soldier of one's own side opens its orders: follow me (it keeps close, and is put behind its leader when he
 // gets farther than arp_h9_factionai_follow_far), stay here, walk about, hold fire, engage (msscript_soldier_order). Guards and hunters take no orders.
+// With ARP_H9Ctx's menu of the use key on an NPC (arp_h9_ctx_npc 1, a game that draws it) the orders are rows of that menu, beside Heal and Shove,
+// and a soldier of another side has the menu without them (H9Ctx_NpcPress, ARP_H9CtxBuildNpc); else this plugin's own menu of orders.
 //
 // The cvars of msscript's half are registered here and read there: arp_h9_guard_range, _chase, _respawn, _damage, _damage_mode, _gunmodel, _gun. The server's
 // console: arp_h9_guards_show lists the posts.
@@ -103,6 +106,10 @@ new p_PatrolsTowns,p_Footing
 new g_PatrolSide[GU_TOWNS]          // PATROLS BY TOWN: the side whose patrol each town has, 0: none sent yet
 
 // H9's panels (ApolloRP_VGui): the soldiers' orders are a panel as Apollo RP's other menus are
+// ARP_H9Ctx's menu of the use key on a soldier: without that plugin this one loads, and ARP_H9CtxAdd does nothing
+public plugin_natives()
+	set_native_filter("ARP_H9CtxFilter")
+
 public plugin_precache()
 	arpvgui_precache()
 
@@ -784,20 +791,58 @@ public CmdSoldierUsed()
 	new id = a[1]
 	if(!get_pcvar_num(p_FactionAI) || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || is_user_bot(id) || a[0] <= get_maxplayers() || !pev_valid(a[0]))
 		return PLUGIN_HANDLED
-	if(side_of(id) != a[2])
-	{
-		ARP_ClientPrint(id,"This soldier takes no orders from you.")
-		return PLUGIN_HANDLED
-	}
 	g_OrderSoldier[id] = a[0]
 	g_OrderSide[id] = a[2]
 	g_OrderLeader[id] = a[3]
 	g_OrderStay[id] = a[4] != 0
 	g_OrderEngaged[id] = a[5] != 0
+	// ARP_H9Ctx's menu of the use key on an NPC: the orders are its rows (ARP_H9CtxBuildNpc)
+	if(ctx_npc(id,a[0]))
+		return PLUGIN_HANDLED
+	if(side_of(id) != a[2])
+	{
+		ARP_ClientPrint(id,"This soldier takes no orders from you.")
+		return PLUGIN_HANDLED
+	}
 	orders_show(id)
 
 	return PLUGIN_HANDLED
 }
+
+// ARP_H9Ctx (callfunc, a plugin that can run): its menu of the use key on this NPC is up. 0: it is not there, or the player's game does not draw it
+ctx_npc(id,npc)
+{
+	new pid = find_plugin_byfile("ARP_H9Ctx.amxx")
+	if(pid < 0)
+		return 0
+	new fid = get_func_id("H9Ctx_NpcPress",pid)
+	if(fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_int(npc)
+	callfunc_push_int(0)
+	callfunc_push_int(0)
+	return callfunc_end() == 1
+}
+
+// ARP_H9Ctx builds its menu of an NPC: on the free soldier last pressed, of the player's own side, its orders
+public ARP_H9CtxBuildNpc(id,npc)
+{
+	if(id < 1 || id > MAX_PLAYERS || npc != g_OrderSoldier[id] || !get_pcvar_num(p_FactionAI) || !pev_valid(npc) || side_of(id) != g_OrderSide[id] || pev(npc,pev_team) != g_OrderSide[id])
+		return
+	ARP_H9CtxAdd(g_OrderLeader[id] == id ? "Stop following me" : "Follow me","CtxOrderFollow")
+	ARP_H9CtxAdd(g_OrderStay[id] ? "Walk about" : "Stay here","CtxOrderStay")
+	ARP_H9CtxAdd(g_OrderEngaged[id] ? "Hold fire" : "Engage the enemy","CtxOrderEngage")
+}
+
+public CtxOrderFollow(id,npc)
+	order_give(id,1)
+
+public CtxOrderStay(id,npc)
+	order_give(id,2)
+
+public CtxOrderEngage(id,npc)
+	order_give(id,3)
 
 orders_show(id)
 {
@@ -819,20 +864,43 @@ public OrdersPick(id,menu,item)
 	new info[4],name[2],access,cb
 	menu_item_getinfo(menu,item,access,info,3,name,1,cb)
 	menu_destroy(menu)
+	order_give(id,str_to_num(info))
+
+	return PLUGIN_HANDLED
+}
+
+// an order to the soldier last pressed: 1 follow me or stop, 2 stay here or walk about, 3 engage or hold fire. What it now does is kept, for the labels of the next menu
+order_give(id,which)
+{
 	new soldier = g_OrderSoldier[id],order[12]
-	if(!is_user_alive(id) || soldier <= get_maxplayers() || !pev_valid(soldier) || pev(soldier,pev_team) != g_OrderSide[id])
-		return PLUGIN_HANDLED
-	switch(str_to_num(info))
+	if(!is_user_alive(id) || soldier <= get_maxplayers() || !pev_valid(soldier) || pev(soldier,pev_team) != g_OrderSide[id] || side_of(id) != g_OrderSide[id])
+		return
+	switch(which)
 	{
 		case 1: copy(order,11,g_OrderLeader[id] == id ? "free" : "follow")
 		case 2: copy(order,11,g_OrderStay[id] ? "free" : "stay")
 		case 3: copy(order,11,g_OrderEngaged[id] ? "disengage" : "engage")
-		default: return PLUGIN_HANDLED
+		default: return
 	}
 	server_cmd("msscript_soldier_order %d %s %d",soldier,order,id)
 	ARP_ClientPrint(id,"The soldier: %s.",equal(order,"follow") ? "I follow you" : equal(order,"stay") ? "I hold here" : equal(order,"free") ? "I go about my rounds" : equal(order,"disengage") ? "holding fire" : "engaging")
-
-	return PLUGIN_HANDLED
+	if(equal(order,"free"))
+	{
+		g_OrderLeader[id] = 0
+		g_OrderStay[id] = false
+	}
+	else if(equal(order,"follow"))
+	{
+		g_OrderLeader[id] = id
+		g_OrderStay[id] = false
+	}
+	else if(equal(order,"stay"))
+	{
+		g_OrderStay[id] = true
+		g_OrderLeader[id] = 0
+	}
+	else
+		g_OrderEngaged[id] = equal(order,"engage") != 0
 }
 
 // ARP_H9Wanted (callfunc): a member of a side was hurt by somebody of another; with faction AI he is the side's foe a while

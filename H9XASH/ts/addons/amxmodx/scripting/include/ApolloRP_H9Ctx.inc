@@ -18,6 +18,10 @@
  *
  * ARP_H9CtxBuild is called for the menu on a player only: the menu of a property's door (arp_h9_ctx_doors) has ARP_H9Ctx's own entries alone, so `target` is always a player.
  *
+ *   forward ARP_H9CtxBuildNpc(id, npc)      the same for the menu of the use key on one of msscript's NPCs (arp_h9_ctx_npc): `npc` is its entity, never a player.
+ *                                            ARP_H9CtxAdd adds its entries, and the handler is public handler(id, npc). h9_shovemod's Shove and ARP_H9Guards'
+ *                                            orders to a soldier are such entries.
+ *
  * A plugin that wants the entry only when ARP_H9Ctx is there takes the native filter (the native is then not called, and the plugin loads without it):
  *
  *   public plugin_natives()

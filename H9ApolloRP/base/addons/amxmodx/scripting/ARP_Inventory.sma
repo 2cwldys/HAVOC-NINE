@@ -247,7 +247,8 @@ new g_BxFwdMenu
 new g_BxFwdMove
 new Float:g_BxUntil[INV_BOXES]
 new Float:g_BxSeen[INV_BOXES]                   // when there last was a body to lie in
-new Float:g_BxShimmer[INV_BOXES]                   // when the transporter's shimmer shows its place again (arp_h9_deathloot_glow)
+new Float:g_BxShimmer[INV_BOXES]                   // when the transporter's mark over its place is looked at again (arp_h9_deathloot_glow)
+new g_BxMarked[INV_BOXES]                          // the entity ARP_H9Beam marks for it (H9Beam_Mark), 0: none
 
 new g_LastSlots = -1
 new g_LastStack = -1
@@ -4058,6 +4059,7 @@ stock bx_free(b,reason)
 		if(g_SrTarget[s] == h)
 			sr_end(s,reason)
 
+	bx_unmark(b)
 	if(g_BxEnt[b] && pev_valid(g_BxEnt[b]))
 		engfunc(EngFunc_RemoveEntity,g_BxEnt[b])
 
@@ -4118,29 +4120,47 @@ stock bx_find_body(b)
 	return 0
 }
 
-// arp_h9_deathloot_glow: a soft shimmer of the transporter's light (ARP_H9Beam) over the container, at once and then every so many seconds for as long as there is something in
-// it. A ragdoll is each game's own and can end up far from the server's body, which is where the container lies and where the use key finds it
+// arp_h9_deathloot_glow (more than 0): the transporter's light (ARP_H9Beam, H9Beam_Mark) stays over the container, turning and glowing, for as long as there is something
+// in it, and goes out when it is looted empty or goes. It follows the container, looked at every half second. A ragdoll is each game's own and can end up far from the
+// server's body, which is where the container lies and where the use key finds it
 stock bx_shimmer(b,Float:now)
 {
-	new Float:every = get_pcvar_float(p_DeathGlow)
-	if(every <= 0.0 || now < g_BxShimmer[b])
+	if(now < g_BxShimmer[b])
 		return
-
-	g_BxShimmer[b] = now + floatmax(every,3.0)
+	g_BxShimmer[b] = now + 0.5
 
 	new h = bx_holder(b),bool:left = g_BxMoney[b] > 0
 	for(new c;c < INV_MAX_CELLS && !left;c++)
 		left = g_CN[h][c] > 0
 
-	if(!left || callfunc_begin("H9Beam_Spot","ARP_H9Beam.amxx") != 1)
+	if(!left || get_pcvar_float(p_DeathGlow) <= 0.0 || !pev_valid(g_BxEnt[b]))
+	{
+		bx_unmark(b)
+		return
+	}
+	if(callfunc_begin("H9Beam_Mark","ARP_H9Beam.amxx") != 1)
 		return
 
 	new Float:at[3]
 	pev(g_BxEnt[b],pev_origin,at)
+	callfunc_push_int(g_BxEnt[b])
 	callfunc_push_float(at[0])
 	callfunc_push_float(at[1])
 	callfunc_push_float(at[2] + 14.0)
-	callfunc_end()
+	if(callfunc_end() == 1)
+		g_BxMarked[b] = g_BxEnt[b]
+}
+
+stock bx_unmark(b)
+{
+	if(!g_BxMarked[b])
+		return
+	if(callfunc_begin("H9Beam_Unmark","ARP_H9Beam.amxx") == 1)
+	{
+		callfunc_push_int(g_BxMarked[b])
+		callfunc_end()
+	}
+	g_BxMarked[b] = 0
 }
 
 // every pass: the containers whose time is over go, the others follow their body
