@@ -3279,6 +3279,27 @@ void TSSwitchItems(CBasePlayer *pPlayer)
 		pGun->SwitchItems();
 }
 
+// H9, the flashlight key (impulse 100): the held weapon's flashlight (bit 4) on or off, the laser left as
+// it is, with SwitchItems' click. False when the weapon has no flashlight equipped.
+bool CTSGun::ToggleFlashlight()
+{
+	if (m_weaponType < 0 || m_weaponType >= TSW_COUNT)
+		return false;
+	TSItem &it = m_items[m_weaponType];
+	if ((it.attach & 4) == 0)
+		return false;
+	it.active ^= 4;
+	if (m_pPlayer)
+		EMIT_SOUND(ENT(m_pPlayer->pev), CHAN_ITEM, "weapons/switch.wav", VOL_NORM, ATTN_NORM);
+	return true;
+}
+
+bool TSToggleFlashlight(CBasePlayer *pPlayer)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	return pGun != nullptr && pGun->ToggleFlashlight();
+}
+
 // @ DropWeapon__6CTSGun (@0x8094c) — remove an owned item from the arsenal. If it was the
 // active weapon, auto-select the next-best owned weapon (fThrow → GetBetterWeapon) or just
 // holster it. Does NOT spawn the world gun (CBasePlayer::DropWeapon does the throws); this is

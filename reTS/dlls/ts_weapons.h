@@ -63,6 +63,10 @@ void TSSwitchFireMode(CBasePlayer *pPlayer);
 // Swap the held akimbo's active item (the `useitems` command -> CTSGun::SwitchItems).
 void TSSwitchItems(CBasePlayer *pPlayer);
 
+// H9, the flashlight key (impulse 100): toggle the held weapon's flashlight attachment (bit 4) when it
+// has one, with useitems' click -> CTSGun::ToggleFlashlight. False when it has none.
+bool TSToggleFlashlight(CBasePlayer *pPlayer);
+
 // Add `count` rounds of `caliber` to the player's TS gun reserve (capped). Returns true if
 // any were added. Used by CTSGroundAmmo (the per-caliber refill station).
 bool TSAddAmmo(CBasePlayer *pPlayer, int caliber, int count);
