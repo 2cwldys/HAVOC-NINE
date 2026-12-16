@@ -3,10 +3,11 @@
 // Apollo RP says where the posts are and whom each side shoots; the soldiers do the rest.
 //
 // The server's console, from Apollo RP:
-//   msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> [count] [gun]   post n (1 to 64): a standing player's origin, the way the
-//       soldiers face, their side, their player model, how many (1 to 4, default 1), and a gun of the post's own (POST GUNS, below).
-//       Sent again with other values, the post changes: its living soldiers take the new side, model and gun where they stand, and go
-//       to its new place
+//   msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> [count] [gun] [name]   post n (1 to 64): a standing player's origin, the
+//       way the soldiers face, their side, their player model, how many (1 to 4, default 1), a gun of the post's own (POST GUNS, below;
+//       - or any word that is no gun: none) and a name of the post's own (POST NAMES, below; one argument, quoted).
+//       Sent again with other values, the post changes: its living soldiers take the new side, model, gun and name where they stand,
+//       and go to its new place
 //   msscript_guard_post <n> off     its soldiers walk off and go once nobody sees them
 //   msscript_hunt <player> <side> <count> <model>   that many soldiers (1 to 6) of the side come where the player does not see
 //       them, and go after him
@@ -23,6 +24,9 @@
 // stance by how it is held (the M60 and the mining laser two-handed: idle_twohanded, aim_twohanded, shoot_twohanded). A gun the
 // map did not precache, or that the game library lacks (the mining laser without reTS's h9_mininglaser), is left out: the side's
 // loadout alone.
+// POST NAMES. A post line's name "<text>" (quoted, up to 31 characters) is what its soldiers are called, on Apollo RP's look-at plaque
+// (netname) and to msscript (the display name), in place of their side's ("Guard" for a neutral post): the Mineral Trader's guard is
+// a "Proletarian Miner". Apollo RP reads the word and sends it last; the precache pass below reads a quoted word as one.
 //
 // Every soldier's body: noise1 ms_guard (Apollo RP's marks and RCBot find it by that), team its side, iuser3 its post (0: a
 // hunter), iuser4 the player a hunter goes after (0: a guard). Its race (hguard) is no enemy of players, so botfoes.cpp leaves
@@ -163,6 +167,8 @@ struct post_t
 	std::string Model; // as Apollo RP named it
 	int Count;
 	int Gun; // its own gun (TS's number), 0: its side's loadout alone
+	std::string Name; // its own name for its soldiers (POST NAMES), "": its side's
+	string_t NameStr; // Name in the engine's strings, made once for the map as a soldier is first dressed; 0: not yet
 };
 static post_t s_Posts[GD_POSTS + 1];
 
@@ -823,18 +829,29 @@ static void Arm(soldier_t &S, CMSMonster *pBody)
 	S.GunSerial = pGun->serialnumber;
 }
 
-// The body wears its side's model, raised as a player model's origin asks (salesmen.cpp, Dress)
+// The body wears its side's model, raised as a player model's origin asks (salesmen.cpp, Dress), and its post's name or its side's
 static void Dress(soldier_t &S, CMSMonster *pBody)
 {
 	SET_MODEL(pBody->edict(), S.Wears.c_str());
 	UTIL_SetSize(pBody->pev, Vector(-16, -16, -GD_MID), Vector(16, 16, GD_MID));
-	pBody->m_DisplayName = SideName(S.Side);
 	pBody->pev->team = S.Side;
-	// its name and its most health for Apollo RP's look-at plaque (ARP_Core H9_PlaqueSoldier); one string a side for the map
-	int k = S.Side >= 1 && S.Side <= 3 ? S.Side : S.Side == GD_SIDE_NEUTRAL ? 4 : 0;
-	if (!s_Names[k])
-		s_Names[k] = ALLOC_STRING(SideName(S.Side));
-	pBody->pev->netname = s_Names[k];
+	// its name and its most health for Apollo RP's look-at plaque (ARP_Core H9_PlaqueSoldier); one string a side, or a post (POST NAMES), for the map
+	post_t *pPost = S.Post >= 1 && S.Post <= GD_POSTS && !s_Posts[S.Post].Name.empty() ? &s_Posts[S.Post] : NULL;
+	if (pPost)
+	{
+		if (!pPost->NameStr)
+			pPost->NameStr = ALLOC_STRING(pPost->Name.c_str());
+		pBody->m_DisplayName = pPost->Name.c_str();
+		pBody->pev->netname = pPost->NameStr;
+	}
+	else
+	{
+		pBody->m_DisplayName = SideName(S.Side);
+		int k = S.Side >= 1 && S.Side <= 3 ? S.Side : S.Side == GD_SIDE_NEUTRAL ? 4 : 0;
+		if (!s_Names[k])
+			s_Names[k] = ALLOC_STRING(SideName(S.Side));
+		pBody->pev->netname = s_Names[k];
+	}
 	float Most = max((float)pBody->MaxHP(), pBody->pev->health);
 	if (pBody->pev->max_health < Most)
 		pBody->pev->max_health = Most;
@@ -2102,10 +2119,15 @@ static void PrecachePostWords()
 			End = Text.size();
 		std::vector<std::string> Words;
 		std::string Word;
+		bool Quoted = false; // within "...": one word, its spaces in it (a post's name, POST NAMES)
 		for (size_t i = At; i <= End; i++)
 		{
 			char c = i < End ? Text[i] : ' ';
-			if (c == ' ' || c == '\t' || c == '\r')
+			if (c == '"' && i < End)
+				Quoted = !Quoted;
+			else if (Quoted && c != '\r' && i < End)
+				Word += c;
+			else if (c == ' ' || c == '\t' || c == '\r')
 			{
 				if (!Word.empty())
 					Words.push_back(Word);
@@ -2156,6 +2178,8 @@ void MSGuards_MapStart()
 		s_Posts[n].Used = false;
 		s_Posts[n].Model.clear();
 		s_Posts[n].Gun = 0;
+		s_Posts[n].Name.clear();
+		s_Posts[n].NameStr = 0; // the map before's strings are gone
 	}
 	for (int l = 0; l < 3; l++)
 		s_Models[l].clear();
@@ -2245,7 +2269,7 @@ static void Cmd_Post()
 	int n = atoi(CMD_ARGV(1));
 	if (n < 1 || n > GD_POSTS)
 	{
-		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun], or <n> off\n");
+		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun or -] [\"name\"], or <n> off\n");
 		return;
 	}
 	post_t &P = s_Posts[n];
@@ -2259,7 +2283,7 @@ static void Cmd_Post()
 	}
 	if (CMD_ARGC() < 8)
 	{
-		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun], or <n> off\n");
+		SERVER_PRINT("msscript_guard_post <n 1-64> <x> <y> <z> <yaw> <side> <model> [count] [gun or -] [\"name\"], or <n> off\n");
 		return;
 	}
 	Vector At(atof(CMD_ARGV(2)), atof(CMD_ARGV(3)), atof(CMD_ARGV(4)));
@@ -2274,9 +2298,14 @@ static void Cmd_Post()
 		ALERT(at_console, "msscript: post %d's gun %s was not precached as the map started (guards.ini): its side's loadout\n", n, CMD_ARGV(9));
 		Gun = 0;
 	}
+	// POST NAMES: its own name for its soldiers, "": their side's (an older ARP_H9Guards sends none)
+	std::string Name = CMD_ARGC() >= 11 ? CMD_ARGV(10) : "";
+	if (Name.size() > 31)
+		Name.resize(31);
 	bool Moved = !P.Used || (P.At - At).Length() > 1.0f || fabs(UTIL_AngleDiff(P.Yaw, Yaw)) > 1.0f;
 	bool Changed = P.Used && (P.Side != Side || stricmp(P.Model.c_str(), Model.c_str()));
 	bool Rearm = P.Used && P.Gun != Gun;
+	bool Renamed = P.Used && P.Name != Name;
 	P.Used = true;
 	P.At = At;
 	P.Yaw = Yaw;
@@ -2284,6 +2313,11 @@ static void Cmd_Post()
 	P.Model = Model;
 	P.Count = Count;
 	P.Gun = Gun;
+	if (P.Name != Name)
+	{
+		P.Name = Name;
+		P.NameStr = 0; // made anew as a soldier is dressed
+	}
 	for (size_t i = 0; i < s_Men.size(); i++)
 	{
 		soldier_t &S = s_Men[i];
@@ -2306,6 +2340,8 @@ static void Cmd_Post()
 					Drop(S, pBody, "h9_new_side");
 			}
 		}
+		else if (Renamed && pBody)
+			Dress(S, pBody); // its new name, in the same model
 		if (Rearm)
 		{
 			// its post's gun, then its side's loadout, whole again
@@ -2456,8 +2492,8 @@ static void Cmd_Guards()
 		if (s_Posts[n].Used)
 		{
 			const post_t &P = s_Posts[n];
-			SERVER_PRINT(UTIL_VarArgs("  post %d: %.0f %.0f %.0f facing %.0f, side %d, %d soldiers, %s, gun %d (0: its side's)\n", n, P.At.x, P.At.y, P.At.z, P.Yaw, P.Side, P.Count,
-									  P.Model.c_str(), P.Gun));
+			SERVER_PRINT(UTIL_VarArgs("  post %d: %.0f %.0f %.0f facing %.0f, side %d, %d soldiers, %s, gun %d (0: its side's), name %s\n", n, P.At.x, P.At.y, P.At.z, P.Yaw, P.Side,
+									  P.Count, P.Model.c_str(), P.Gun, P.Name.empty() ? "its side's" : P.Name.c_str()));
 		}
 	for (size_t i = 0; i < s_Men.size(); i++)
 	{
