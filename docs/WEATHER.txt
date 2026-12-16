@@ -30,11 +30,16 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    rain, the sky's own greyed for the rest. It is round the player himself, already at his eye, and thickens with the distance, but never
    hides someone close by. Fog: a quarter at the eye, a third at 150 units, two thirds at 700. A storm: a sixth at the eye, a quarter at 200.
    A blizzard or a sandstorm: 30 percent at the eye, 45 at 200, all of it at about 900. Players and creatures do not vanish at that distance:
-   a fifth of their own colour is left there, and they are gone at 1.75 times as far. The same for everybody. Rain: a tenth at the eye, a quarter at 700. Indoors
-   less of it. In the match modes none nearer than 200 units, and a fifth as thick. The new renderer (h9_newrenderer 1) shows it as the
+   a fifth of their own colour is left there, and they are gone at 1.75 times as far. The same for everybody. Rain: a tenth at the eye, a quarter at 700. Indoors,
+   under a roof or a closed door, only a light haze (an eighth of it); it comes in over a second or two as a door opens or you step out,
+   and thins as you go in. In the match modes none nearer than 200 units, and a fifth as thick. The new renderer (h9_newrenderer 1) shows it as the
    old one does.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
    person shows it all as everyone else's does.
+ * Doors, trains, walls and ships of brushes are roofs while they are shut: a spaceport's closed roof doors keep rain, snow, sand and acid rain
+   out, with its sound, wet ground, puddles, lens drops and fog. As they open the weather comes in, found again under a moving door about three
+   times a second. client.dll keeps its own list of the brush entities near you, as the engine's own list for traces is full on big maps (the
+   hive's bay gates were left out of it).
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
    the sill. When a pane breaks, what lay on it falls down, and it rains, snows or blows in until the pane is back.
  * On roleplay and adventure maps players are told as it turns: a line in the event log ("A storm is brewing.", "The rain is stopping.") and a short

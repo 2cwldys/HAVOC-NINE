@@ -114,6 +114,8 @@ float s_share = 0;   // of the places, so many are under it
 
 Field s_field;
 FarField s_far;
+Brushes s_brushes;    // the solid brush entities in view: doors, trains, walls, ships (CollectBrushes)
+float s_fogOpen = -1; // how much of the weather's fog is seen, blended (FogOpen); -1: not yet
 V3 s_eye, s_fwd, s_right, s_up;
 float s_zmax = 4096;
 bool s_wet = false;       // the camera is under water
@@ -234,6 +236,47 @@ struct EngineTracer : Tracer
 		tr.fraction = 1.0f;
 		tr.ent = -1;
 		gEngfuncs.pEventAPI->EV_PlayerTrace((float*)&s, (float*)&e, PM_STUDIO_IGNORE, -1, &tr);
+		// and the brush entities the engine's physents may have left out: a closed roof door is a roof (Brushes, h9_weather_calc.h)
+		if (pmove == nullptr || pmove->PM_TraceModel == nullptr || tr.startsolid || tr.allsolid)
+			return;
+		float frac = tr.fraction;
+		bool inside = false;
+		pmtrace_t nearest;
+		memset(&nearest, 0, sizeof(nearest));
+		const int which = NearestBrush(s_brushes.List(), a, b, frac, inside, [&](const Brush& br, float& f, bool& in) {
+			cl_entity_t* ent = gEngfuncs.GetEntityByIndex(br.index);
+			if (ent == nullptr || ent->model == nullptr || ent->model->type != mod_brush)
+				return;
+			physent_t pe;
+			memset(&pe, 0, sizeof(pe));
+			pe.model = ent->model;
+			pe.origin = ent->curstate.origin;
+			pe.angles = ent->curstate.angles;
+			pe.solid = SOLID_BSP;
+			pe.info = br.index;
+			pmtrace_t t; // the engine fills it as a trace_t, the same fields up to `ent`
+			memset(&t, 0, sizeof(t));
+			t.fraction = 1.0f;
+			f = pmove->PM_TraceModel(&pe, (float*)&s, (float*)&e, (trace_t*)&t);
+			in = t.startsolid != 0 || t.allsolid != 0;
+			if (!in && f < frac)
+				nearest = t;
+		});
+		if (which < 0)
+			return;
+		if (inside)
+		{
+			tr.startsolid = tr.allsolid = 1;
+			tr.fraction = 0;
+			tr.endpos = s;
+		}
+		else
+		{
+			tr.fraction = frac;
+			tr.endpos = s + (e - s) * frac;
+			tr.plane = nearest.plane;
+		}
+		tr.ent = -2; // no physent of the engine's
 	}
 
 	bool Trace(const V3& a, const V3& b, V3& hit, bool& sky, bool& inside) override
@@ -444,6 +487,42 @@ void StopSounds()
 {
 	for (int i = 0; i < LOOP_N; i++)
 		SetLoop(i, 0, 100);
+}
+
+// The solid brush entities of this frame near the eye, for the traces; the columns under one that moved, came or went are found again.
+void CollectBrushes()
+{
+	s_brushes.Begin(s_eye);
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (me == nullptr)
+		return;
+	for (int i = 1; i < 32768; i++)
+	{
+		cl_entity_t* e = gEngfuncs.GetEntityByIndex(i);
+		if (e == nullptr)
+			break;
+		if (e->model == nullptr || e->model->type != mod_brush || e->curstate.solid != SOLID_BSP || e->curstate.messagenum != me->curstate.messagenum)
+			continue;
+		const Vector o = e->curstate.origin, g = e->curstate.angles;
+		const Vector mn = e->model->mins, mx = e->model->maxs;
+		V3 lo, hi;
+		if (g[0] == 0 && g[1] == 0 && g[2] == 0)
+		{
+			lo = V3(o[0] + mn[0], o[1] + mn[1], o[2] + mn[2]);
+			hi = V3(o[0] + mx[0], o[1] + mx[1], o[2] + mx[2]);
+		}
+		else
+		{
+			const float r = fmaxf(V3(mn[0], mn[1], mn[2]).Len(), V3(mx[0], mx[1], mx[2]).Len());
+			lo = V3(o[0] - r, o[1] - r, o[2] - r);
+			hi = V3(o[0] + r, o[1] + r, o[2] + r);
+		}
+		s_brushes.Note(i, lo, hi, V3(o[0], o[1], o[2]), V3(g[0], g[1], g[2]));
+	}
+	s_brushes.Moved(s_time, [](const V3& lo, const V3& hi) {
+		s_field.Again(lo, hi);
+		s_far.Again(lo, hi);
+	});
 }
 
 // Five times a second: how near the open air is. Out in the rain, 1; a line of sight to it, less with the distance; else what comes through roof and walls.
@@ -983,6 +1062,8 @@ void Forget()
 	s_share = 0;
 	s_field.Clear();
 	s_far.Clear();
+	s_brushes.Clear();
+	s_fogOpen = -1;
 	s_exposed = s_through = s_exposedTo = s_throughTo = s_nextEar = 0;
 	s_skyName[0] = 0;
 	s_level[0] = 0;
@@ -1132,6 +1213,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	s_windX += s_now.windX * dt;
 	s_windY += s_now.windY * dt;
 
+	CollectBrushes();
 	EngineTracer tr;
 	s_wet = tr.Water(s_eye);
 	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
@@ -1139,6 +1221,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
 		s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
 	Listen(tr);
+	s_fogOpen = s_fogOpen < 0 ? FogOpen(s_exposedTo) : Toward(s_fogOpen, FogOpen(s_exposed), s_dt, FOG_SECONDS);
 	BearSplashes(tr);
 	SandFrame(dt, tr);
 	GroundFrame(pparams, tr);
@@ -1165,8 +1248,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 	{
 		float c[3];
 		FogColor(c);
-		// less of it from indoors: what is seen through a window is not behind a wall of it
-		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * Lerp(0.4f, 1.0f, s_exposed), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
+		// a light haze at most indoors, under a roof or a closed door: the fog comes in as the doors open or a step goes out (FogOpen)
+		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
 	}
 	if (!both.On())
 		return on ? 1 : 0;
