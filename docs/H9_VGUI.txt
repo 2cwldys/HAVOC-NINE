@@ -1022,8 +1022,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  A server is untrusted to the client. The client holds to these,
  whatever a message says:
 
-   Input      A PASSIVE panel (the default, and every MENU unless the
-              player allows the mouse) takes no cursor and no keyboard.
+   Input      A PASSIVE panel (the default, and every MENU but one that
+              asks for the mouse, below) takes no cursor and no keyboard.
               Its number keys reach it the way they reach a text menu
               today, through the slot commands; nothing else is read.
               A MODAL panel shows the cursor, like TS's team menu, and
@@ -1720,9 +1720,11 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
       sits at the top margin. A menu goes in the left column, as
       AMX text menus do.
    5. A panel is passive unless you set the modal flag: no cursor, its
-      number-key buttons and nothing else. Ask for the mouse only for
-      something the player asked for. ESC always closes a panel, and the
-      player may refuse the mouse, or every panel.
+      number-key buttons and nothing else. A MENU can ask for the cursor
+      while it is open (h9vgui_menu_mouse, 4d), as Apollo RP's salesmen
+      do. Ask for the mouse only for something the player asked for.
+      ESC always closes a panel, and the player may refuse the mouse,
+      or every panel.
    6. Images: "#panel", "#banner", or the game's own .tga and .spr files
       under gfx/vgui/, sprites/ or resource/. Nothing else loads, and
       nothing is ever downloaded for a panel.
@@ -1958,7 +1960,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
-                    inventory or another window of the mouse is open). How the mouse looks around is not changed; the keys
+                    inventory or another window of the mouse is open, or a salesman's menu that asks for it, 4d); then a
+                    double-click on a row picks it (cl_h9_vgui_mouse). How the mouse looks around is not changed; the keys
                     do it all instead. The three commands below are unbound; Options, Controls lists them:
                       h9_minimize   "Minimize the newest ARP window": the newest ARP window or menu that is up
                       h9_rollup     "Roll up the newest ARP window": rolls the newest ARP window or menu up, or down when

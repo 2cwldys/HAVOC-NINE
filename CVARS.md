@@ -1323,7 +1323,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ctx
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ctx.sma`. Config: `arp.cfg`. 10 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ctx.sma`. Config: `arp.cfg`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1334,6 +1334,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ctx_fine_amounts` | `50 100 250 500 1000` | "50 100 250 500 1000" live |
 | `arp_h9_ctx_give` | `1` | The entries that no other switch is behind: Cuff (and Free), Fine and Give money. |
 | `arp_h9_ctx_give_amounts` | `10 50 100 500 1000` | "10 50 100 500 1000" live |
+| `arp_h9_ctx_npc` | `0` | The menu of the use key on msscript's NPCs (ARP_H9Ctx; docs\ARP_INVENTORY.txt, 10), for the same players (it needs arp_h9_ctxmenu 1): Talk or Shop, Heal, Shove and a free faction soldier's orders. `arp.cfg` ships 1. 0: the use key on them is what it was. |
 | `arp_h9_ctx_range` | `150` | The distance, in units, beyond which the menu closes by itself. |
 | `arp_h9_ctxmenu` | `0` | The context menu of the use key on a player (ARP_H9Ctx; docs\ARP_INVENTORY.txt, 10). |
 | `arp_h9_heal` | `0` | Heal in that menu: 1 lets a player offer to treat the one he looks at, who accepts or declines. |
@@ -1834,7 +1835,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_credits` | `1` | What the money is called in the inventory and exchange windows and in the messages ARP_Inventory prints: 1 is credits (1,250 credits), 0 is cash ($1,250). |
 | `arp_h9_deathloot` | `1` | The bodies of the dead: 1 leaves everything a player carried, and the wallet that arp_wallet_death empties, in his body, where anyone can take it with the use key. |
 | `arp_h9_deathloot_time` | `150` | The seconds a body can be searched (10 to 3600). |
-| `arp_h9_deathloot_glow` | `0` | Seconds between two shimmers of the transporter's light over what lies in a body (3 or more), while something is left in it; 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 8. |
+| `arp_h9_deathloot_glow` | `0` | 1: the transporter's light stays over what lies in a body, turning and glowing, until it is looted empty or goes; msscript's monster bodies that hold something too. 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 1. |
 | `arp_h9_inv_persist` | `1` | 1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join |
 | `arp_h9_inv_slots` | `32` | 32 live, once a second |
 | `arp_h9_inv_stack` | `20` | 20 live, once a second |
@@ -1892,7 +1893,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_recruit_wait` | `0` | 300 live, at each use |
 | `arp_h9_salesmen` | `0` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
 | `arp_h9_salesmen_models` | `models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
-| `arp_h9_salesmen_respawn` | `600` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
+| `arp_h9_salesmen_respawn` | `450` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
 | `arp_h9_shopbuy` | `0` | 1 live, at each use |
 | `arp_profit_fraction` | `0.25` | How much money of an item sold goes to profit |
 
@@ -2223,6 +2224,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 
 | Cvar | Default | What it does | In |
 |---|---|---|---|
+| `arp_h9_ctx_live` | `0` | set by msscript and Apollo RP, not by hand: 1 while ARP_H9Ctx runs on the map and can take the use key of msscript's NPCs (0 as every map loads, 0 when ARP_H9Ctx is paused) | `msscript/src/plugin/guards.cpp` |
 | `ms_allowdev` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
 | `ms_central_enabled` | `0` | Classic's central server, which msscript has none of: leave it at 0 | `msscript/src/host/host.cpp` |
 | `ms_debug_mem` | `0` | a test tool: above 0, the memory manager prints its count of allocations every that many seconds | `msscript/src/host/host.cpp` |
