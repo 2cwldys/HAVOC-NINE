@@ -9,7 +9,10 @@ flashlightpose_test.cpp -- how another player holds the ARP Flashlight (h9_flash
       the hand as the torch wants it (its little finger along the lens, its back the back wanted) within kAimSlack degrees (kAimSlackSwing in the swing);
       both wrists within kBendMost and kTwistMost of the hand's rest on the forearm;
       looking level, the fist 9 to 14 units right of the head's middle (beside it, over the shoulder) and 2 to 6 over it;
-      the torch (from its tail cap to its lens, kTorchRadius thick) clear of every vertex of the head.
+      the torch (from its tail cap to its lens, kTorchRadius thick) clear of every vertex of the head;
+      the weapon model's bone as the client makes it (Hold after the pose, Place from the bones the player is drawn with) on the
+      torch the pose gives, and still in the fist when the arm is moved after the hold (as a ragdoll or the gore's folds move it);
+      the whole hold turned with the model: the bones turned 137 degrees and posed at that yaw give the same hold, turned.
     A model with no right arm found is listed, not a failure. Exit code 1 on a failure.
   flashlightpose_test pose <model> <bones> <yaw> <look up> <t> <bones out>
     One pose of one model, for a picture or a check of other animations: bones is n x 3 x 4 floats in the world; out come the
@@ -69,6 +72,19 @@ static bool IsRotation(const Bone& b)
 
 static float Degrees(const Vec& a, const Vec& b) { return atan2f(Len(Cross(a, b)), Dot(a, b)) / kDeg; }
 
+// A bone carried by a turn r and a move o (in the world).
+static void Carry(const Mat& r, const Vec& o, const Bone& in, Bone& out) { Set(out, r * Rot(in), r * Org(in) + o); }
+
+// How far apart two bones are: their places (units) and their axes (the largest difference of a matrix entry).
+static float Apart(const Bone& a, const Bone& b)
+{
+	float most = Len(Org(a) - Org(b));
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			most = fmaxf(most, fabsf(a[i][j] - b[i][j]) * 10.0f);
+	return most;
+}
+
 static void Rules()
 {
 	// the swing: nothing before, at its start or after; wound back first, then the hit past the aim; no jump on the way
@@ -96,6 +112,21 @@ static void Rules()
 	Expect(fabsf(turned.lens.y - 1.0f) < 1e-4f && turned.at.x > 8.0f, "turned to +y, the lens points +y and the fist is out to his right (+x)");
 	const Torch hit = Want(V(0, 0, 0), 6.0f, 0.0f, 0.0f, 0.22f);
 	Expect(hit.lens.z < -0.8f && hit.at.x > level.at.x && fabsf(hit.at.y - level.at.y) < 1e-3f, "at the hit the lens points down in front, the fist as far out");
+	// the torch kept in the hand's frame comes back where it was, and goes with the hand when the hand moves
+	{
+		Bone hand, torch, rel, back, moved, carried, want;
+		Set(hand, Turn(Unit(V(0.2f, -0.5f, 0.8f)), 1.1f), V(10.0f, -4.0f, 52.0f));
+		TorchBone(Want(V(0, 0, 60), 6.0f, 30.0f, 10.0f, -1.0f), torch);
+		InHand(hand, torch, rel);
+		FromHand(hand, rel, back);
+		Expect(Apart(back, torch) < 1e-3f, "the torch in the hand's frame and back is where it was");
+		const Mat turn = Turn(Unit(V(0.3f, 0.2f, 0.9f)), 0.7f);
+		const Vec move = V(-7.0f, 12.0f, -30.0f);
+		Carry(turn, move, hand, moved);
+		Carry(turn, move, torch, want);
+		FromHand(moved, rel, carried);
+		Expect(Apart(carried, want) < 1e-3f, "the torch goes with the hand when the hand is moved after the hold");
+	}
 	printf("rules: %s\n", s_failed ? "FAILED" : "ok");
 }
 
@@ -161,6 +192,53 @@ static bool PoseOnce(const File& f, const Rig& rig, float yaw, float look, float
 	return true;
 }
 
+// The weapon model's bone as the client makes it, for a player posed in b (the torch the pose gave): Hold after the pose, Place
+// from the bones he is drawn with. It must be the torch's own bone; with his arm moved after the hold (the whole arm carried,
+// as a ragdoll or the gore's folds move it) it must still be in the fist; and the same model turned 137 degrees and posed at
+// that yaw must hold it the same, turned. "" when all is well, else what is wrong.
+static std::string ClientPath(const File& f, const Skeleton& s, const Rig& rig, const Bone* b, const Torch& torch, float look)
+{
+	static Bone drawn[kMaxBones], turned[kMaxBones];
+	char text[200];
+	Bone tb, placed;
+	TorchBone(torch, tb);
+	const Held h = Hold(rig, b, torch);
+	if (!Place(h, b, s.n, placed) || Apart(placed, tb) > 1e-3f)
+		return "the weapon model's bone is not the torch the pose gave";
+	// the arm (every bone under the right shoulder) carried after the hold
+	const Mat turn = Turn(Unit(V(0.4f, -0.3f, 0.86f)), 0.5f);
+	const Vec pivot = Org(b[rig.right.upper]), move = pivot - turn * pivot + V(1.0f, -2.0f, 3.0f);
+	memcpy(drawn, b, sizeof(Bone) * s.n);
+	for (int i = 0; i < s.n; i++)
+		if (rig.right.subUpper[i] != 0)
+			Carry(turn, move, b[i], drawn[i]);
+	Bone want;
+	Carry(turn, move, tb, want);
+	if (!Place(h, drawn, s.n, placed) || Apart(placed, want) > 1e-3f)
+	{
+		snprintf(text, sizeof(text), "the torch stays behind when the arm moves after the hold (%.3f apart)", Apart(placed, want));
+		return text;
+	}
+	// the hold turned with the model
+	const float yaw = 137.0f;
+	const Mat spin = Turn(V(0, 0, 1), yaw * kDeg);
+	for (int i = 0; i < s.n; i++)
+		Carry(spin, V(0, 0, 0), s.idle[i], turned[i]);
+	Torch t2;
+	Report r2;
+	if (!PoseOnce(f, rig, yaw, look, -1.0f, turned, t2, r2))
+		return "the arm does not pose turned 137 degrees";
+	Bone tb2, wantTurned;
+	TorchBone(t2, tb2);
+	Carry(spin, V(0, 0, 0), tb, wantTurned);
+	if (Apart(tb2, wantTurned) > 0.01f)
+	{
+		snprintf(text, sizeof(text), "turned 137 degrees the hold is not the same hold turned (%.3f apart)", Apart(tb2, wantTurned));
+		return text;
+	}
+	return "";
+}
+
 static const float kJump = 3.0f; // units a bone may go in one step of the sweep (5 ms of the swing, 2 degrees of the look)
 
 static int Check(const char* folder)
@@ -210,6 +288,8 @@ static int Check(const char* folder)
 					why = "the arm does not pose";
 					break;
 				}
+				if (pass == 0 && k == 30)
+					why = ClientPath(f, s, rig, b, torch, look);
 				for (int i = 0; i < s.n && why.empty(); i++)
 				{
 					const bool arm = rig.right.subUpper[i] != 0 || (rig.leftOk && rig.left.subUpper[i] != 0);

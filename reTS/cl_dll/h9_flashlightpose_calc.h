@@ -436,4 +436,44 @@ inline bool Apply(const Rig& rig, float yawDegrees, float lookUpDegrees, float t
 		*wanted = want;
 	return true;
 }
+
+// THE TORCH GOES WITH THE HAND AS DRAWN. Apply gives the torch where the fist is when the hold is made; what is drawn after it
+// may still move the arm (a dying player's ragdoll, the gore's folds of what is gone). So the torch's bone is kept in the hand
+// bone's own frame (Hold), and the weapon model's bone is made from the hand bone the player was drawn with (Place).
+struct Held
+{
+	int hand; // the hand's bone (-1: nothing held)
+	Bone rel; // the torch's bone in the hand bone's frame
+};
+
+inline void InHand(const Bone& hand, const Bone& torch, Bone& rel)
+{
+	const Mat back = T(Rot(hand));
+	Set(rel, back * Rot(torch), back * (Org(torch) - Org(hand)));
+}
+
+inline void FromHand(const Bone& hand, const Bone& rel, Bone& torch)
+{
+	Set(torch, Rot(hand) * Rot(rel), Rot(hand) * Org(rel) + Org(hand));
+}
+
+// After Apply: the torch in the posed right hand.
+inline Held Hold(const Rig& rig, const Bone* b, const Torch& torch)
+{
+	Held h;
+	h.hand = rig.right.hand;
+	Bone tb;
+	TorchBone(torch, tb);
+	InHand(b[h.hand], tb, h.rel);
+	return h;
+}
+
+// The weapon model's bone from the bones the player was drawn with. False with nothing held.
+inline bool Place(const Held& h, const Bone* drawn, int numBones, Bone& out)
+{
+	if (h.hand < 0 || h.hand >= numBones)
+		return false;
+	FromHand(drawn[h.hand], h.rel, out);
+	return true;
+}
 } // namespace h9fl

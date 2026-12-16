@@ -55,6 +55,9 @@ THE p_ MODEL (in another player's hand): the torch alone on one bone, in its own
   solved in the world for any rig (the Italian biped and the English one alike): the right arm in the overhand hold, the fist
   beside the head over the shoulder (11 to 13 units out from its middle, 3 over it), the lens along his look, the wrist within its limits; the other arm hanging, swinging against his
   stride. It sets this bone to the fist, so the lens (attachments 0 and 1, as v_'s) is where the light starts.
+  The torch is kept as a place in the right hand (Hold), and when the weapon is drawn it is put back in the hand as that hand is
+  drawn (H9FlashPose_Grip, Place), so it moves with the fist after any later change to the arm (the left wrist's gestures, a
+  ragdoll), in every pass: the player, his shadow and your own shadow in first person all go through the same draw.
 THE w_ MODEL (on the floor): the torch alone, lying on its side, the bezel and the tail cap both on the floor.
 
 HOW TO MAKE THEM AGAIN

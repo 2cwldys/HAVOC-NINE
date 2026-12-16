@@ -10,6 +10,9 @@ void H9FlashPose_Swing(int entindex);
 // lookUp how far he looks up (degrees, below 0 down). False when his model has no right arm to pose (the torch then goes to his
 // gun's attachment, H9FlashPose_Torch).
 bool H9FlashPose_Player(int entindex, const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], float yaw, float lookUp);
-// The weapon model's one bone for player entindex, after H9FlashPose_Player: in his fist, or with no arm posed this frame at the
+// After the player is drawn, before the weapon model is set up (his bones still those he was drawn with): the torch put in his
+// right hand as it was drawn, whatever moved the arm after H9FlashPose_Player.
+void H9FlashPose_Grip(int entindex, const float (*bones)[3][4], int numBones);
+// The weapon model's one bone for player entindex, after H9FlashPose_Grip: in his fist, or with no arm posed this frame at the
 // place given (his model's gun attachment) along his look.
 void H9FlashPose_Torch(int entindex, const float* fallbackAt, float yaw, float lookUp, float (*bone)[4]);

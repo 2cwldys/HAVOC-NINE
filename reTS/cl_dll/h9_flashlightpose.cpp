@@ -5,7 +5,8 @@ No player model has an animation for the flashlight and none is written into the
 animations, and here, drawing a player whose weapon model is p_flashlight.mdl, his right arm is turned into the overhand
 police hold and his other arm hangs by his side (h9_flashlightpose_calc.h, which finds the arms by their shape on any model,
 solves them in the world and keeps the wrists within their limits), and the torch is put in his fist:
-p_flashlight.mdl has one bone, set to the frame the pose gives, so its attachments (the lens) are where the torch is. The
+p_flashlight.mdl has one bone, set from his right hand's bone as he was drawn (the torch kept in the hand's own frame: Hold,
+Place), so whatever moved the arm after the hold takes the torch with it, and its attachments (the lens) are where the torch is. The
 smack's event starts the swing (H9FlashPose_Swing). A model with no right arm found (a Mech, a gun turret) keeps its pose and
 holds the torch at its gun attachment.
 */
@@ -54,8 +55,10 @@ const Rig& RigOf(const void* studiohdr)
 }
 
 float s_swing[kSlots];  // client time each player's swing began
-Torch s_torch[kSlots];  // where his torch was put this frame
-float s_torchAt[kSlots]; // and when
+Held s_held[kSlots];    // his torch in his posed hand this frame
+float s_heldAt[kSlots]; // and when
+Bone s_torchBone[kSlots]; // the weapon model's bone, from his hand as drawn (H9FlashPose_Grip)
+float s_gripAt[kSlots];   // and when
 } // namespace
 
 bool H9FlashPose_IsTorch(const char* modelName)
@@ -86,23 +89,32 @@ bool H9FlashPose_Player(int entindex, const void* studiohdr, float (*bones)[3][4
 		for (int i = 0; i < rig.n; i++)
 			if (rig.right.subUpper[i] != 0 || (rig.leftOk && rig.left.subUpper[i] != 0))
 				memcpy(light[i], bones[i], sizeof(light[i]));
-	s_torch[entindex] = torch;
-	s_torchAt[entindex] = now;
+	s_held[entindex] = Hold(rig, (const Bone*)bones, torch);
+	s_heldAt[entindex] = now;
 	return true;
+}
+
+void H9FlashPose_Grip(int entindex, const float (*bones)[3][4], int numBones)
+{
+	const float now = (float)gEngfuncs.GetClientTime();
+	if (entindex <= 0 || entindex >= kSlots || s_heldAt[entindex] != now)
+		return;
+	if (Place(s_held[entindex], (const Bone*)bones, numBones, s_torchBone[entindex]))
+		s_gripAt[entindex] = now;
 }
 
 void H9FlashPose_Torch(int entindex, const float* fallbackAt, float yaw, float lookUp, float (*bone)[4])
 {
 	const float now = (float)gEngfuncs.GetClientTime();
-	Torch torch;
-	if (entindex > 0 && entindex < kSlots && s_torchAt[entindex] == now)
-		torch = s_torch[entindex];
-	else
+	if (entindex > 0 && entindex < kSlots && s_gripAt[entindex] == now)
 	{
-		const float y = yaw * kDeg, p = fmaxf(-kPitchMost, fminf(kPitchMost, lookUp)) * kDeg;
-		torch.at = V(fallbackAt);
-		torch.lens = V(cosf(y) * cosf(p), sinf(y) * cosf(p), sinf(p));
-		torch.back = V(0, 0, 1);
+		memcpy(bone, s_torchBone[entindex], sizeof(Bone));
+		return;
 	}
+	Torch torch;
+	const float y = yaw * kDeg, p = fmaxf(-kPitchMost, fminf(kPitchMost, lookUp)) * kDeg;
+	torch.at = V(fallbackAt);
+	torch.lens = V(cosf(y) * cosf(p), sinf(y) * cosf(p), sinf(p));
+	torch.back = V(0, 0, 1);
 	TorchBone(torch, *(Bone*)bone);
 }

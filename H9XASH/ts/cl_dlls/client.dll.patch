@@ -38,8 +38,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 15:15 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 150)
                 the build of 2026-12-15 17:14 is target client alone, cmake --build reTS\build-win32 --config Release --target client h9travel_test (item 151)
                 the build of 2026-12-16 11:52 is both targets, reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (items 154 to 156)
-Size          : 2866176 bytes
-SHA256        : CFFF230220DBE2E637B7792414D03D87AD28699D19489875BC25BF0790B000FF
+                the build of 2026-12-16 12:23 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 157 and 158)
+Size          : 2878464 bytes
+SHA256        : FB29DD66BCD6D703BAAF7E42EB34C864FB981AB9BC735D53FCF68BA6FF87F8BC
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2360,3 +2361,31 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    One build for items 154 to 156.
 
     client.dll MD5 : 2215980c2c5e24946571bd5ad2997cb2
+
+157. The gore's pools from the death frame and larger, more sprays, blood on models, longer prints (2026-12-16; docs\RAGDOLLS.txt,
+   docs\NEW_RENDERER.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_gore.cpp, h9_gore_blood.h: a body's pool starts on the first frame the body is known (BloodShow::BodyPool), at 30% of its size, and
+   follows the body for 4 s while it settles; it used to wait until the trunk had lain still for 0.25 s. Its radius (DeathPoolSize) is
+   46 x the body's scale for a gunshot kill, about 92 units across, plus 14 for each part lost and 4 for each wound past the first (at
+   most 4); BodyScale is the skeleton's height / 72, for a monster at least its box width / 32, from 0.5 to 2.2. It grows to about 50%
+   at 1 s, 87% at 5 s and all of it by 20 s (PoolGrowth), and to 1.6 x when fed; its lobed edge reaches up to 150 units (Reach).
+   Spurts: 4 to 10 drops, larger and faster, on every bleeding hit, on the killing shot and on shots into bodies. Blood on bodies:
+   larger stains and splashes (SplashOn); with h9_newrenderer 0 or h9_nr_bloodmodels 0 client.dll draws them itself as flat marks on
+   the skin (a stain kind of hole mark, BT_SPLAT; MAX_HOLES 128). h9_gore_wade.h: footprints for about 22 steps with a gentler fade,
+   192 kept, each lasting PRINT_LIFE (2.5 x MARK_LIFE); rain still washes them out sooner. tests: gore_test rules (gore_blood_checks.h),
+   25877 checks, 0 failed. Not seen in a game yet.
+
+158. Weapon 46: the torch kept in the hand as it is drawn, in another player's hand and in the shadows (2026-12-16)
+   The torch was put on the p_ model from where the pose left the fist, before the rest of the draw; anything after it that moved the
+   arm left the torch behind, apart from the hand. h9_flashlightpose_calc.h: Held, InHand, FromHand, Hold and Place: the pose keeps the
+   torch as a place in the right hand. h9_flashlightpose.cpp, .h: H9FlashPose_Grip, called from StudioModelRenderer.cpp just before the
+   weapon's bones are merged, puts it back in the hand bone as drawn; H9FlashPose_Torch sets the p_ model's bone from it (from the gun's
+   attachment along his look when there is none this frame). The player, his shadow and your own shadow in first person
+   (R_StudioDrawLocalShadow) all go through this same draw. tests/flashlightpose_test.cpp: the rules (the hand and back, the torch
+   following a moved hand), and on every player model the client's path: the hold put back from the drawn hand, after the arm is moved
+   and with the body turned 137 degrees (292 models, 284 with a right arm found): 0 failures. spotlight_test 32 passed; gore_test rules
+   25877 checks, 0 failed. Not seen in a game yet.
+
+   One build for items 157 and 158.
+
+    client.dll MD5 : 87914bcf431513a0fdf57f539f3552f4

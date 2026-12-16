@@ -2101,6 +2101,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 			model_t* pweaponmodel = IEngineStudio.GetModelByIndex(pplayer->weaponmodel);
 
+			// H9: the held flashlight goes in his right hand as it was just drawn, before the weapon's bones overwrite his
+			if (h9Torch)
+				H9FlashPose_Grip(saveent.index, *m_pbonetransform, m_pStudioHeader->numbones);
+
 			m_pStudioHeader = (studiohdr_t*)IEngineStudio.Mod_Extradata(pweaponmodel);
 			IEngineStudio.StudioSetHeader(m_pStudioHeader);
 
