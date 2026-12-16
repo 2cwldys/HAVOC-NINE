@@ -432,10 +432,15 @@ near him (docs\ARP_GUARDS.txt, side neutral) take that player for their foe, as 
 
 APOLLO RP'S GUARDS. src\plugin\guards.cpp makes the soldiers of docs\ARP_GUARDS.txt (scripts\h9\soldier.script). A post of a map's guards.ini may name its own
 player model and gun (model <name>, gun <weapon>: TS's number or its p_ model's name, m60 or mininglaser). As the map starts guards.cpp reads those post lines
-(configs\arp\maps\<map>\guards.ini, else configs\arp\guards.ini) and precaches what they name; Apollo RP then sends the gun as the last word of
-msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun]. The post's gun is in its guards' hands ahead of their side's loadout, its p_ model in the
-hand, and they stand as it is held: the M60 and the Mining Laser (45, the M60's row) two-handed, idle_twohanded, aim_twohanded, shoot_twohanded. Side 99 is a
-neutral post: its guards are named Guard and wear and carry what the Proletarians' do unless the post says otherwise.
+(configs\arp\maps\<map>\guards.ini, else configs\arp\guards.ini) and precaches what they name; Apollo RP then sends the gun and the post's name as the
+last words of msscript_guard_post <n> <x> <y> <z> <yaw> <side> <model> <count> [gun] ["name"] (the gun is "-" when the post has a name and no gun). The post's
+gun is in its guards' hands ahead of their side's loadout, its p_ model in the hand, and they stand as it is held: the M60 and the Mining Laser (45, the M60's
+row) two-handed, idle_twohanded, aim_twohanded, shoot_twohanded. A post's name (name "<text>" in guards.ini, up to 31 letters) is what its guards are called
+over their heads and in the kill messages; a changed name dresses them again. Without one they are named by their side, and side 99, a neutral post, names them
+Guard; they wear and carry what the Proletarians' do unless the post says otherwise. The hive's Mineral Trader's guard is a "Proletarian Miner".
+LOOKING AHEAD. A player model's sequences have a pitch blend, and blend 0 points the head and gun at the floor: every guard, hunter and faction soldier (Arm(),
+which every spawn and dress calls) and every citizen (civilians.cpp) is given blend 128, level, so they look straight ahead armed or not. The salesmen, the doctor
+and the story envoy play standard_idle and walk2, which have no blend; the boss scripts set 128 themselves.
 
 
 9. QUESTS OVER SEVERAL MAPS
