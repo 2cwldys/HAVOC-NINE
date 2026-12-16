@@ -1169,8 +1169,16 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    light: pev->effects EF_DIMLIGHT on or off, the same click. Nothing when dead or in a rally car (there 100 is the headlights,
    h9_rally_srv.cpp). CBasePlayer::Killed takes EF_DIMLIGHT off with the attachments' beams; Spawn and StartObserver set the
    effects afresh already. dlls/game.cpp, .h: the cvar mp_flashlight (default 1; TS 3.0 has none, reTS had removed stock HL's).
-   H9's game.cfg sets 1 at every map and roleplay's arp.cfg 0. Every client already gets EF_DIMLIGHT and the ActItems bit; with
-   h9_newrenderer 1 client.dll draws both as a cone (item 153 there). Built with no warning. Not seen in a game yet; the Linux
+   H9's game.cfg sets 1 at every map and roleplay's arp.cfg 0 (since item 71 the default and game.cfg are 0). Every client
+   already gets EF_DIMLIGHT and the ActItems bit; with h9_newrenderer 1 client.dll draws both as a cone (item 153 there). Built with no warning. Not seen in a game yet; the Linux
    mp.so is not built here.
 
     mp.dll MD5 : 55a1e5d36267296708c76bd374dfdbea
+
+71. mp_flashlight is 0 by default (2026-12-16; docs\COMMANDS.txt, CVARS.md)
+   dlls/game.cpp: mp_flashlight's default is 0, and H9's game.cfg (H9XASH\ts and the overlay) sets 0 at every map: the
+   flashlight key (impulse 100) switches only a gun's flashlight attachment, bought in the buy menu, and nobody has a hand light
+   unless the server sets 1. Roleplay's arp.cfg sets 0 as before (game.cfg runs first, from InstallGameRules). Nothing else
+   changes. Built with no warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : fc1f8850fdab1da987008c9db5f1f17f

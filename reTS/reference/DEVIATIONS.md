@@ -54,15 +54,16 @@ change, so a plugin can set it to `0` around one `jointeam` it runs for a living
 Code: `dlls/game.cpp` (the cvar), `dlls/teamplay_gamerules.cpp` (`ChangePlayerTeam`). Asked for by H9's
 roleplay maps (2026-12-01), where a player's team follows his job and a recruit is to keep playing.
 
-### The flashlight key: impulse 100 and mp_flashlight (server cvar, default 1)
+### The flashlight key: impulse 100 and mp_flashlight (server cvar, default 0)
 
 TS 3.0's `ImpulseCommands` (0xcb780) has no case 100 and registers no `mp_flashlight`: the F key does
 nothing, and a gun's flashlight attachment is switched only by `useitems`. reTS adds both, and this one
 changes the default: impulse 100 toggles the held gun's flashlight attachment (its active bit 4 alone, the
 laser left as it is, with `useitems`' click) when the gun has one equipped; else, while `mp_flashlight`
 is not `0`, it toggles a hand light, `EF_DIMLIGHT` on the player, with the same click. Nothing when dead or
-in a rally car (rally mode reads 100 for its headlights first). Death takes the hand light off. `0` keeps
-the key to a gun's flashlight; H9's roleplay config sets it, H9's `game.cfg` sets `1` at every map.
+in a rally car (rally mode reads 100 for its headlights first). Death takes the hand light off. `0`, the
+default, keeps the key to a gun's flashlight attachment (bought in the buy menu); H9's `game.cfg` sets `0`
+at every map and roleplay's config `0` too; a server owner may set `1` to give everyone a hand light.
 
 Code: `dlls/game.cpp` (the cvar), `dlls/player.cpp` (`ImpulseCommands`, `Killed`), `dlls/ts_gun.cpp`
 (`CTSGun::ToggleFlashlight`). With H9's new renderer the client draws both lights as cones. 2026-12-16.

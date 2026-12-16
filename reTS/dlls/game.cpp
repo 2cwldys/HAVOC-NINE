@@ -48,9 +48,9 @@ cvar_t teammodels_force = {"mp_teammodels_force", "1", FCVAR_SERVER};
 // 5 s respawn gate, as TS 3.0 does; 0 leaves him in play (a plugin that moves a living player sets it around its jointeam).
 cvar_t teamchange_spectate = {"mp_teamchange_spectate", "1", FCVAR_SERVER};
 // H9: the hand light of the flashlight key (impulse 100) when the held gun has no flashlight attachment
-// (player.cpp). TS 3.0 has neither the cvar nor the impulse; 0 keeps the key to a gun's flashlight
-// (roleplay sets 0: there the light is the Flashlight item, weapon 46).
-cvar_t flashlight = {"mp_flashlight", "1", FCVAR_SERVER};
+// (player.cpp). TS 3.0 has neither the cvar nor the impulse. 0, the default: the key works only with a
+// gun's flashlight attachment (bought in the buy menu); 1 gives everyone a hand light.
+cvar_t flashlight = {"mp_flashlight", "0", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): present and 1 when this game library has the PPSh-41 (weapon
 // 39), so a plugin can give a library without it another gun.
 cvar_t h9_ppsh41 = {"h9_ppsh41", "1", FCVAR_SERVER};
