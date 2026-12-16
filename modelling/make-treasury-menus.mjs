@@ -165,10 +165,11 @@ function paged(panel, title, items, page = 0) {
   return def;
 }
 
-// ---- npcs.ini: a block by its name
+// ---- npcs.ini: a block by its name (every character a regular expression gives a meaning, the backslash too, is escaped)
+const reEscape = (s) => s.replace(/[\\^$.*+?()[\]{}|\/-]/g, "\\$&");
 function npcBlock(name) {
   const blocks = npcsIni.split(/\[END\]/);
-  const b = blocks.find((t) => new RegExp(`^name "${name.replace(/[()]/g, "\\$&")}"`, "m").test(t));
+  const b = blocks.find((t) => new RegExp(`^name "${reEscape(name)}"`, "m").test(t));
   if (!b) throw new Error(`npcs.ini has no ${name}`);
   const lines = (key) => [...b.matchAll(new RegExp(`^${key} "([^"]*)"`, "gm"))].map((m) => m[1]);
   return { block: b, lines };
