@@ -226,6 +226,20 @@ new g_FetchFee[MAX_PLAYERS + 1]                  // he pays for its recall
 new g_FetchNext[MAX_PLAYERS + 1]
 new g_FetchEnd[MAX_PLAYERS + 1]
 new bool:g_FetchStash[MAX_PLAYERS + 1]           // the ship he fetches is stashed as soon as it is here (arp_h9_ships_stash_space)
+// A recall that was paid for, by the ship's number: "<fee> <the payer's key>", until the ship has left, or the recall is called off and the fee paid back.
+// A ship that is recalled is never offered or charged a recall again (docs\ARP_SHIPS.txt, RECALL).
+new Trie:g_RecallPaid
+new Trie:g_RecallWhy                             // by the ship's number: why a recalled ship that is due has not left yet (RW_*)
+new Trie:g_RecallTell                            // and when its owner may be told that again (unix time)
+new Trie:g_RecallOwed                            // by the payer's key: a fee to pay back as soon as he is here
+#define RECALL_RETRY 5       // seconds between the tries of a recalled ship that could not leave yet
+#define RECALL_TELL 120      // its owner hears why it waits at once, then at most this often
+enum
+{
+	RW_ABOARD = 1,           // somebody is aboard or beside it
+	RW_LANDING,              // it is still landing, or waits for its bay's doors
+	RW_BAY                   // the bay does not let it go yet
+}
 new g_DeedAsked[MAX_PLAYERS + 1]                 // the deed whose ship he had looked up last
 new g_ListAt[MAX_PLAYERS + 1]
 new g_ClaimAt[MAX_PLAYERS + 1]                   // when he is told of the ships he can claim
@@ -680,6 +694,10 @@ public ARP_Init()
 		}
 
 	g_Ships = ArrayCreate(SHIP)
+	g_RecallPaid = TrieCreate()
+	g_RecallWhy = TrieCreate()
+	g_RecallTell = TrieCreate()
+	g_RecallOwed = TrieCreate()
 	g_Crew = ArrayCreate(CREW)
 	g_Cargo = ArrayCreate(CARGO)
 	g_SBenches = ArrayCreate(SBENCH)
@@ -1812,6 +1830,7 @@ ship_place(i,&docked,&lost)
 	if(sh[S_STATE] == STATE_RECALLED && sh[S_DUE] <= get_systime())
 	{
 		ship_stashed(i,"","recalled")
+		recall_left(sh)
 		return
 	}
 
@@ -1891,6 +1910,7 @@ ship_stashed(i,const who[],const what[])
 	st_commit()
 
 	ship_cargo_drop(i)
+	recall_check(i)
 }
 
 // A ship has come to rest in its bay: its doors take no damage, its hold, its crates and its fuel port are made
@@ -2160,17 +2180,191 @@ clear_end(i)
 			if(id)
 				say(id,"%s is impounded.",sh[S_NAME])
 		}
+		else if(why == WHY_RECALL && sh[S_STATE] == STATE_RECALLED)
+			recall_left(sh)
 		else if(id)
 			say(id,"%s is cleared and stashed.",sh[S_NAME])
 		return
 	}
 	ArraySetCell(g_Ships,i,sh[S_LAW],S_LAW)
 
-	// somebody is aboard still, or it has not finished landing: a recalled ship is tried again
+	// somebody is aboard still, or it has not finished landing: a recalled ship stays recalled, paid, and is tried again; its owner hears why
 	if(why == WHY_RECALL)
+	{
 		ArraySetCell(g_Ships,i,get_systime() + 15,S_DUE)
+		if(sh[S_STATE] == STATE_RECALLED)
+			recall_wait(sh,equal(answer,"blocked",7) ? RW_ABOARD : equal(answer,"moving") ? RW_LANDING : RW_BAY,get_systime())
+	}
 	else if(id)
 		say(id,"%s could not be cleared (%s). It stays in Bay %d.",sh[S_NAME],answer,sh[S_BAY])
+}
+
+// ---- a recall (docs\ARP_SHIPS.txt, RECALL). The fee is paid once. The ship stays recalled until it has really left its bay: what keeps it there is
+// tried again every RECALL_RETRY seconds, and its owner hears why at once, then at most every RECALL_TELL seconds. A recall that is called off pays
+// the fee back.
+
+new const g_RWShort[][] = { "", "somebody aboard", "still landing", "its bay is busy" }
+new const g_RWLong[][] =
+{
+	"",
+	"somebody is aboard or beside it, and is put off first",
+	"it is still landing, or its bay's doors are not open yet",
+	"its bay does not let it go yet"
+}
+
+// It is due: it leaves now, or waits and is tried again
+recall_go(i,const sh[SHIP],bool:people,now)
+{
+	new answer[128],owner = player_by_key(sh[S_OWNER])
+	if(people)
+	{
+		recall_wait(sh,RW_ABOARD,now)
+		clear_begin(i,owner,WHY_RECALL)
+		return
+	}
+
+	// a ship that waits for its bay's doors (h9_subbsp.cpp) is let go only at once, with 0 seconds: then it does not fly out, it is taken away
+	if(launch(i,"","recalled",max(1,get_pcvar_num(p_Flight)),answer,charsmax(answer))
+	|| (equal(answer,"moving") && launch(i,"","recalled",0,answer,charsmax(answer))))
+	{
+		recall_left(sh)
+		return
+	}
+
+	ArraySetCell(g_Ships,i,now + RECALL_RETRY,S_DUE)
+	if(equal(answer,"blocked",7))
+	{
+		// the game counts whoever stands beside the ship as aboard, which aboard() does not: the countdown puts him off the pad too
+		new name[33],p
+		copy(name,charsmax(name),answer[8])
+		if(name[0] && (p = find_player("a",name)) && is_user_alive(p))
+			say(p,"%s is leaving: step off it and out of its bay.",sh[S_NAME])
+		recall_wait(sh,RW_ABOARD,now)
+		clear_begin(i,owner,WHY_RECALL)
+		return
+	}
+	recall_wait(sh,equal(answer,"moving") ? RW_LANDING : RW_BAY,now)
+}
+
+// It could not leave yet: why, for its papers, and for its owner once, then rarely
+recall_wait(const sh[SHIP],why,now)
+{
+	new key[12],next,owner
+	num_to_str(sh[S_NUM],key,charsmax(key))
+	TrieSetCell(g_RecallWhy,key,why)
+	if(TrieGetCell(g_RecallTell,key,next) && now < next)
+		return
+
+	TrieSetCell(g_RecallTell,key,now + RECALL_TELL)
+	if((owner = player_by_key(sh[S_OWNER])))
+		say(owner,"%s is waiting to leave: %s. It goes by itself as soon as it can; the recall is paid.",sh[S_NAME],g_RWLong[why])
+}
+
+// It has left and is stashed
+recall_left(const sh[SHIP])
+{
+	new owner = player_by_key(sh[S_OWNER])
+	recall_forget(sh[S_NUM])
+	if(owner)
+		say(owner,"%s has left and is stashed: the recall is done. Any spaceport can bring it out.",sh[S_NAME])
+}
+
+recall_forget(num)
+{
+	new key[12]
+	num_to_str(num,key,charsmax(key))
+	TrieDeleteKey(g_RecallWhy,key)
+	TrieDeleteKey(g_RecallTell,key)
+}
+
+// He paid fee for its recall
+recall_paid(num,const payer[],fee)
+{
+	new key[12],what[64]
+	if(fee <= 0 || !payer[0])
+		return
+	num_to_str(num,key,charsmax(key))
+	formatex(what,charsmax(what),"%d %s",fee,payer)
+	TrieSetString(g_RecallPaid,key,what)
+}
+
+// After its state changed: a recall that was paid for is done when the ship is stashed, called off when it is anything else but recalled (docked again,
+// impounded, gone). Called outside of st_begin ... st_commit.
+recall_check(i)
+{
+	new sh[SHIP],key[12]
+	ArrayGetArray(g_Ships,i,sh)
+	new what = sh[S_STATE] == STATE_FAR ? sh[S_FSTATE] : sh[S_STATE]
+	if(what == STATE_RECALLED)
+		return
+
+	recall_forget(sh[S_NUM])
+	num_to_str(sh[S_NUM],key,charsmax(key))
+	if(!TrieKeyExists(g_RecallPaid,key))
+		return
+	if(what == STATE_STASHED && !(sh[S_LAW] & LAW_HELD))
+	{
+		TrieDeleteKey(g_RecallPaid,key)
+		return
+	}
+	recall_refund(sh,what == STATE_GONE ? "the ship is gone" : what == STATE_STASHED ? "the ship was impounded" : "the ship is docked, not recalled")
+}
+
+// The recall is called off: whoever paid for it has the fee back, now or as soon as he is here
+recall_refund(const sh[SHIP],const why[])
+{
+	new key[12],what[64],fee[12],payer[48],owed,id
+	num_to_str(sh[S_NUM],key,charsmax(key))
+	if(!TrieGetString(g_RecallPaid,key,what,charsmax(what)))
+		return
+	TrieDeleteKey(g_RecallPaid,key)
+	strtok(what,fee,charsmax(fee),payer,charsmax(payer),' ')
+	new amount = str_to_num(fee)
+	if(amount <= 0 || !payer[0])
+		return
+
+	log_amx("[ARP] ships: the recall of ship %d (%s) is called off (%s): its fee of $%d is paid back",sh[S_NUM],sh[S_NAME],why,amount)
+	TrieGetCell(g_RecallOwed,payer,owed)
+	TrieSetCell(g_RecallOwed,payer,owed + amount)
+	for(id = 1;id <= MAX_PLAYERS;id++)
+		if(g_StKnown[id] && is_user_connected(id) && equal(g_StKey[id],payer))
+		{
+			say(id,"The recall of %s is called off: %s.",sh[S_NAME],why)
+			recall_owed(id)
+			break
+		}
+}
+
+// A fee of a recall that was called off goes back into his bank account
+recall_owed(id)
+{
+	new owed
+	if(!g_StKey[id][0] || !TrieGetCell(g_RecallOwed,g_StKey[id],owed))
+		return
+	TrieDeleteKey(g_RecallOwed,g_StKey[id])
+	if(owed <= 0)
+		return
+
+	new bank = ARP_GetUserBank(id) + owed,wallet = ARP_GetUserWallet(id)
+	st_begin()
+	st_money(id,bank,wallet)
+	st_commit()
+	set_money(id,bank,wallet)
+	central_soon(id)
+	say(id,"$%d, the fee of a recall that was called off, is paid back into your bank account.",owed)
+}
+
+// Where a recalled ship is, for its papers and the menus: the time until it leaves, or why it waits
+recall_where(const sh[SHIP],const head[],out[],len)
+{
+	new key[12],why,left = sh[S_DUE] - get_systime()
+	num_to_str(sh[S_NUM],key,charsmax(key))
+	if(sh[S_STATE] == STATE_RECALLED && TrieGetCell(g_RecallWhy,key,why) && why > 0 && why < sizeof(g_RWShort))
+		formatex(out,len,"%s, waiting: %s",head,g_RWShort[why])
+	else if(left > 0)
+		formatex(out,len,"%s, leaves in %d:%02d",head,left / 60,left % 60)
+	else
+		formatex(out,len,sh[S_STATE] == STATE_RECALLED ? "%s, leaving now" : "%s, due to leave",head)
 }
 
 // The room a countdown is about: the pad a ship lands on, else the ship itself. False: there is none
@@ -2249,6 +2443,10 @@ public sh_tick()
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_StKnown[id] && !g_Acct[id] && is_user_connected(id))
 			sh_account(id)
+	if(TrieGetSize(g_RecallOwed))
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(g_StKnown[id] && is_user_connected(id))
+				recall_owed(id)
 
 	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
 	{
@@ -2280,16 +2478,7 @@ public sh_tick()
 
 		if(sh[S_STATE] == STATE_RECALLED && now >= sh[S_DUE])
 		{
-			new owner = player_by_key(sh[S_OWNER])
-			if(people)
-				clear_begin(i,owner,WHY_RECALL)
-			else if(launch(i,"","recalled",max(1,get_pcvar_num(p_Flight)),answer,charsmax(answer)))
-			{
-				if(owner)
-					say(owner,"%s has been recalled. Any spaceport can bring it out.",sh[S_NAME])
-			}
-			else
-				ArraySetCell(g_Ships,i,now + 5,S_DUE)
+			recall_go(i,sh,people,now)
 			continue
 		}
 
@@ -3124,18 +3313,23 @@ list_pick(id,what)
 
 ship_where(const sh[SHIP],out[],len)
 {
-	new left = sh[S_DUE] - get_systime()
 	if(sh[S_STATE] == STATE_FAR)
 	{
 		if(sh[S_FSTATE] == STATE_STASHED)
 			copy(out,len,sh[S_LAW] & LAW_HELD ? "impounded" : "stashed")
 		else if(sh[S_FSTATE] == STATE_DOCKED && sh[S_ORBIT][0] && equali(sh[S_MAP],SH_SPACE))
 			orbit_where(sh,out,len)
+		else if(sh[S_FSTATE] == STATE_RECALLED)
+		{
+			new head[48]
+			formatex(head,charsmax(head),sh[S_FNAME][0] ? "recalled from %s" : "recalled",sh[S_FNAME])
+			recall_where(sh,head,out,len)
+		}
 		else
-			formatex(out,len,sh[S_FSTATE] == STATE_RECALLED ? "recalled from %s" : equali(sh[S_MAP],SH_SPACE) ? "in open space" : "on %s",sh[S_FNAME])
+			formatex(out,len,equali(sh[S_MAP],SH_SPACE) ? "in open space" : "on %s",sh[S_FNAME])
 	}
 	else if(sh[S_STATE] == STATE_RECALLED)
-		formatex(out,len,"recalled, %d:%02d",max(left,0) / 60,max(left,0) % 60)
+		recall_where(sh,"recalled",out,len)
 	else if(sh[S_STATE] == STATE_STASHED)
 		copy(out,len,sh[S_COUNT] ? "arriving" : sh[S_WAIT] ? "waits for a bay" : sh[S_LAW] & LAW_HELD ? "impounded" : "stashed")
 	else if(in_space(sh) && sh[S_ORBIT][0])
@@ -3211,8 +3405,14 @@ menu_ship(id)
 				menu_row(id,sh[S_COUNT] ? A_NONE : A_OUT,0,"Bring it out")
 			else if(here || stash_space(sh))
 				menu_row(id,A_STASH,0,"Stash it")
+			else if(sh[S_STATE] == STATE_RECALLED)
+			{
+				// paid already: the row says when it leaves, and is never a second recall
+				recall_where(sh,"Recalled",place,charsmax(place))
+				menu_row(id,A_NONE,0,"%s",place)
+			}
 			else
-				menu_row(id,sh[S_STATE] == STATE_RECALLED ? A_NONE : A_RECALL,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
+				menu_row(id,A_RECALL,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
 		}
 		if(owner && !deed)
 			menu_row(id,A_DEED,0,"Replace the lost deed  $%d",max(0,get_pcvar_num(p_DeedFee)))
@@ -3425,6 +3625,12 @@ menu_recall(id)
 	new sh[SHIP],i = menu_ship_of(id,sh)
 	if(i < 0 || !at_port(id,DOES_DOCK) || !may(id,sh,RIGHT_STASH))
 		return
+	// recalled already, maybe since the menu was opened: its papers say when it leaves
+	if(sh[S_STATE] == STATE_RECALLED)
+	{
+		menu_ship(id)
+		return
+	}
 
 	new fee = max(0,get_pcvar_num(p_RecallFee)),wait = max(0,get_pcvar_num(p_RecallWait))
 	menu_begin(id,sh[S_NAME])
@@ -3433,7 +3639,8 @@ menu_recall(id)
 	else
 		menu_line("Docked at %s, Bay %d.",sh[S_MAP],sh[S_BAY])
 	menu_line("A pilot brings it back for $%d.",fee)
-	menu_line("It is stashed in %d:%02d. Whoever is aboard then is put off.",wait / 60,wait % 60)
+	menu_line("It leaves in %d:%02d and is stashed. Whoever is aboard then is put off.",wait / 60,wait % 60)
+	menu_line("You pay once, even if it has to wait to leave.")
 	menu_gap()
 	menu_row(id,A_RECALL_YES,0,"Recall it  $%d",fee)
 	menu_row(id,A_SHIP,0,"Back")
@@ -3445,6 +3652,13 @@ do_recall(id)
 	new sh[SHIP],i = menu_ship_of(id,sh),bank,wallet
 	if(i < 0 || !at_port(id,DOES_DOCK) || !may(id,sh,RIGHT_STASH))
 		return
+	if(sh[S_STATE] == STATE_RECALLED)
+	{
+		new where[64]
+		recall_where(sh,"It is recalled already",where,charsmax(where))
+		say(id,"%s: %s. You do not pay again.",sh[S_NAME],where)
+		return
+	}
 	if(sh[S_STATE] != STATE_DOCKED || sh[S_COUNT])
 	{
 		say(id,"%s cannot be recalled now.",sh[S_NAME])
@@ -3479,8 +3693,9 @@ do_recall(id)
 	st_commit()
 	set_money(id,bank,wallet)
 	central_soon(id)
+	recall_paid(sh[S_NUM],g_StKey[id],fee)
 
-	say(id,"%s is on its way. It is stashed in %d:%02d.",sh[S_NAME],wait / 60,wait % 60)
+	say(id,"%s is recalled for $%d. It leaves in %d:%02d and is stashed then: any spaceport can bring it out.",sh[S_NAME],fee,wait / 60,wait % 60)
 }
 
 menu_deed(id)
@@ -4231,6 +4446,7 @@ ship_gone(i,id,pay,owner,const text[])
 		ARP_SetUserBank(owner,ARP_GetUserBank(owner) + pay)
 		central_soon(owner)
 	}
+	recall_check(i)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the console, other plugins
@@ -5991,6 +6207,7 @@ ship_far(i,bool:stands = false)
 	far[S_LAW] = sh[S_LAW]
 	far[S_STATE] = STATE_FAR
 	far[S_FSTATE] = sh[S_STATE]
+	far[S_DUE] = sh[S_DUE]   // a recalled one: when it leaves
 	copy(far[S_KINDNAME],charsmax(far[S_KINDNAME]),sh[S_KINDNAME])
 	copy(far[S_NAME],charsmax(far[S_NAME]),sh[S_NAME])
 	copy(far[S_OWNER],charsmax(far[S_OWNER]),sh[S_OWNER])
@@ -5998,6 +6215,7 @@ ship_far(i,bool:stands = false)
 	copy(far[S_FNAME],charsmax(far[S_FNAME]),sh[S_FNAME])
 	ArraySetArray(g_Ships,i,far)
 	ship_rows_drop(sh[S_NUM],false)
+	recall_check(i)
 }
 
 ship_remove(i)
@@ -6078,10 +6296,12 @@ public H9Ships_In(const n[],const kind[],const name[],const owner[],const ownern
 	if(i >= 0)
 		ArraySetArray(g_Ships,i,sh)
 	else
-		ArrayPushArray(g_Ships,sh)
+		i = ArrayPushArray(g_Ships,sh)
 	ship_rows_drop(sh[S_NUM],true)   // ARP_H9Central gives its guests again
 	if(ours)
 		guns_in(sh[S_NUM],guns)
+	// a recall paid for here that the books do not have any more is paid back
+	recall_check(i)
 	g_InNum = sh[S_NUM]
 	g_InOurs = ours != 0
 
@@ -6865,7 +7085,15 @@ menu_far(id,i)
 			menu_row(id,A_BEAM,0,"Beam up")
 		if(far_stash(id,sh))
 			menu_row(id,!g_Fetch[id] ? A_FAR_STASH : A_NONE,0,"Stash it")
-		if((rights_of(id,sh) & RIGHT_STASH) || claimable(id,sh))
+		if(sh[S_FSTATE] == STATE_RECALLED)
+		{
+			// recalled there already: when it leaves, and never a second recall
+			recall_where(sh,"Recalled",place,charsmax(place))
+			menu_row(id,A_NONE,0,"%s",place)
+		}
+		else if(g_Fetch[id] == sh[S_NUM] && g_FetchFee[id])
+			menu_row(id,A_NONE,0,"Recall asked: you pay when it comes (asked for %d:%02d more)",max(0,g_FetchEnd[id] - get_systime()) / 60,max(0,g_FetchEnd[id] - get_systime()) % 60)
+		else if((rights_of(id,sh) & RIGHT_STASH) || claimable(id,sh))
 			menu_row(id,sh[S_FSTATE] == STATE_DOCKED && !g_Fetch[id] ? A_FETCH : A_NONE,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
 	}
 	if(rights_of(id,sh) & RIGHT_CREW)
@@ -7112,6 +7340,9 @@ public H9Ships_Claimed(id,num,code)
 		fetch_pay(id,i)
 		return
 	}
+	// somebody recalled it meanwhile: it is not paid for twice
+	if(fee && sh[S_STATE] == STATE_RECALLED)
+		say(id,"%s is recalled already. You do not pay again.",sh[S_NAME])
 	// nobody paid for a ship that is docked elsewhere
 	if(sh[S_STATE] == STATE_DOCKED && sh[S_AWAY])
 	{
@@ -7152,7 +7383,10 @@ fetch_pay(id,i)
 	set_money(id,bank,wallet)
 
 	if(docked)
-		say(id,"%s is on its way for $%d. It is stashed in %d:%02d.",sh[S_NAME],fee,wait / 60,wait % 60)
+	{
+		recall_paid(sh[S_NUM],g_StKey[id],fee)
+		say(id,"%s is recalled for $%d. It leaves in %d:%02d and is stashed then: any spaceport can bring it out.",sh[S_NAME],fee,wait / 60,wait % 60)
+	}
 	else
 		say(id,"%s is back and stashed, for $%d. Any spaceport can bring it out.",sh[S_NAME],fee)
 }

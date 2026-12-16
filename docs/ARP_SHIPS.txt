@@ -57,6 +57,21 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    recalled, as below.
  * RECALL. A ship on another map, or in a bay this NPC does not reach, is recalled for a fee. After a wait it is stashed.
    A crew that is using the ship keeps it: they read who needs a pickup and where, and nothing is paid.
+   The fee is paid once. On paying the owner reads "<ship> is recalled for $5000. It leaves in 3:00 and is stashed then", and when it has
+   gone "<ship> has left and is stashed: the recall is done". Until then the ship stays recalled, whatever keeps it: its papers ("Now:"),
+   the ship list, the deed and the terminal say "recalled, leaves in 2:41", "recalled, leaving now" or "recalled, waiting: <why>", and
+   the Dock Master's row reads the same ("Recalled, leaves in 2:41") in place of "Recall it", so a second recall is never offered or
+   charged. A ship that cannot leave when it is due is tried again every 5 seconds by itself:
+    - somebody aboard, or standing beside it in its bay (the game counts both): the usual countdown puts them out onto the pad, and
+      whoever stands beside it is told to step off;
+    - still landing, or waiting for its bay's doors (the roof of a bay that has them): one that waits for the doors is taken away at
+      once without flying out; one that is really coming down leaves when it has landed;
+    - anything else the bay answers: it is tried again.
+   Its owner reads why, at once: "<ship> is waiting to leave: <why>. It goes by itself as soon as it can; the recall is
+   paid", then at most every 2 minutes. A recall that is called off pays its fee back into the payer's bank account at once,
+   or as soon as he is on this server again while the map runs: the ship is gone, impounded, or its books (on a central server, the
+   database) have it docked and not recalled. A ship that was left recalled by an older version leaves by itself at the next tick, or as
+   the map loads when it is due. A recall of a ship another server has (below) shows "Recall asked: you pay when it comes".
  * EVERY BAY IS TAKEN. A ship that is brought out waits in line. The docked ship that has been empty longest (nobody aboard) is stashed
    to make room, even when its owner is online. Its owner and crew are warned 5 minutes before, and again at 60 and 10 seconds.
    Somebody who comes aboard in that time keeps it there, and the next longest empty ship is warned. When no ship is empty, none is
