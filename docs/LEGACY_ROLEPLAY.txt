@@ -41,8 +41,8 @@ AMX Mod X loads configs\plugins.ini, then every configs\plugins-*.ini. H9_RpMode
 one of those files, configs\plugins-arp.ini:
 
   * h9_rp_legacy 0: there is no plugins-arp.ini. plugins.ini loads HAVOC 9's Apollo RP as always.
-  * h9_rp_legacy 1: plugins-arp.ini says "<name> disabled" for every ARP_*.amxx that plugins.ini lists and for
-    tsrp_roambots.amxx (a line "<name> disabled" in any of the files keeps that plugin from loading), then lists Legacy's
+  * h9_rp_legacy 1: plugins-arp.ini says "<name> disabled" for every ARP_*.amxx that plugins.ini lists, for
+    tsrp_roambots.amxx and for h9_p2p.amxx (a line "<name> disabled" in any of the files keeps that plugin from loading), then lists Legacy's
     plugins: the lines of configs\arp-legacy\plugins.ini (legacy/ARP_Core.amxx and the rest, built into plugins\legacy\),
     then those of configs\arp-legacy\plugins-custom.ini, the owner's own (section 7).
 
@@ -63,7 +63,8 @@ If plugins-arp.ini is ever left behind (a server that swapped in another plugins
 h9_rp_legacy still 1), set h9_rp_legacy 0 and change the map, or delete configs\plugins-arp.ini by hand.
 
 What else runs on a Legacy server: everything else of plugins.ini, as on any H9 server (the match mode, h9_presence, the radio,
-the weather, the shove mod and the rest). The match mode is off on roleplay maps as always; on another map, turn it off for a
+the weather, which h9_weather's cvars turn off, the shove mod and its E context menu, and the rest). h9_p2p, HAVOC 9's own
+peer-to-peer hosting, does not. The match mode is off on roleplay maps as always; on another map, turn it off for a
 Legacy server with tsm_enabled 0.
 
 
@@ -294,7 +295,7 @@ Entries in say /menu come from such a plugin: it registers for the Menu_Display 
 Everything of HAVOC 9's roleplay that is a feature and not a fix: the ARP_H9* plugins and the rest of HAVOC 9's ARP_ set
 (inventory, property tax, pay scale, siege, factions, uniforms, ships, mining, crafting, stalls, carry weight, the central
 characters and the treasury), the per-map tables and SQL loading of H9, the stand-down on maps that are not roleplay maps
-(Legacy runs on any map), H9's jail cages and panels, and tsrp_roambots. H9ApolloRP\legacy\FIXES.txt, section 4, lists them.
+(Legacy runs on any map), H9's jail cages and panels, tsrp_roambots and h9_p2p. H9ApolloRP\legacy\FIXES.txt, section 4, lists them.
 
 
 9. FILES

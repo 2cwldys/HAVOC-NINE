@@ -7,7 +7,8 @@
  *
  * How: AMX Mod X loads configs\plugins.ini, then every configs\plugins-*.ini. This plugin keeps one of them, plugins-arp.ini:
  *   h9_rp_legacy 0: no plugins-arp.ini at all, so nothing changes for HAVOC 9;
- *   h9_rp_legacy 1: plugins-arp.ini says "<name> disabled" for every ARP_*.amxx in configs\plugins.ini and for tsrp_roambots.amxx
+ *   h9_rp_legacy 1: plugins-arp.ini says "<name> disabled" for every ARP_*.amxx in configs\plugins.ini, for tsrp_roambots.amxx
+ *                   and for h9_p2p.amxx (HAVOC 9's own peer-to-peer hosting, which Legacy does not use)
  *                   (a line "<name> disabled" in any of the files keeps that plugin from loading), then lists the lines of
  *                   configs\arp-legacy\plugins.ini, the legacy plugins, and then those of configs\arp-legacy\plugins-custom.ini, the
  *                   server owner's own.
@@ -205,7 +206,7 @@ bool:build_list(const dir[])
 			{
 				continue;
 			}
-			if (equali(name, "ARP_", 4) || equali(name, "tsrp_roambots.amxx"))
+			if (equali(name, "ARP_", 4) || equali(name, "tsrp_roambots.amxx") || equali(name, "h9_p2p.amxx"))
 			{
 				add(g_text, charsmax(g_text), name);
 				add(g_text, charsmax(g_text), " disabled^n");
