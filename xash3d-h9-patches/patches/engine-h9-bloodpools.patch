@@ -1,0 +1,1412 @@
+diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
+index aceb46d..4523f8a 100644
+--- a/ref/gl/gl_h9water.c
++++ b/ref/gl/gl_h9water.c
+@@ -60,6 +60,7 @@ texture's last mip as the water's colour. The swells follow the method of his ge
+ #include "gl_local.h"
+ #include "xash3d_mathlib.h"
+ #include "gl_nrground.h"
++#include "gl_nrblood.h"
+ 
+ #ifndef GL_UNSIGNED_INT_24_8
+ #define GL_UNSIGNED_INT_24_8 0x84FA
+@@ -919,6 +920,28 @@ static void Water_StepRipples( const vec3_t eye )
+ 	pglDepthMask( GL_TRUE );
+ }
+ 
++// h9_nr_bloodpools (gl_nrblood.c): the field, for the pools to read; false: none this frame
++qboolean R_H9WaterRippleField( GLuint *tex, float *ox, float *oy, float *inv_span, float *gain, float *texel )
++{
++	if( !w.rip_valid || !w.rip_tex[w.rip_cur] || h9_nr_water_ripples.value <= 0.0f )
++		return false;
++
++	*tex = w.rip_tex[w.rip_cur];
++	*ox = w.rip_ox;
++	*oy = w.rip_oy;
++	*inv_span = 1.0f / ( WATER_RIP_SIZE * WATER_RIP_TEXEL );
++	*gain = WATER_RIP_GAIN / ( 2.0f * WATER_RIP_TEXEL );
++	*texel = 1.0f / WATER_RIP_SIZE;
++	return true;
++}
++
++// ... and a ring in a pool: a step, a landing, a drop, the rain
++void R_H9WaterAddDrop( float x, float y, float radius, float height )
++{
++	if( w.init && h9_nr_water_ripples.value > 0.0f )
++		Water_AddDrop( x, y, radius, height );
++}
++
+ /*
+ ================
+ where the drops fall
+@@ -1681,7 +1704,7 @@ void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp )
+ 	if( Water_Puddles( ))
+ 		Pud_Find();
+ 
+-	if( h9_nr_water_ripples.value > 0.0f && ( w.numprev || ( Water_Puddles() && w.pud_num )) && !gp_cl->paused )
++	if( h9_nr_water_ripples.value > 0.0f && ( w.numprev || ( Water_Puddles() && w.pud_num ) || R_BloodPoolsRipple( )) && !gp_cl->paused )
+ 	{
+ 		Water_Bodies();
+ 		Water_Flashes();
+@@ -2269,12 +2292,14 @@ void R_H9WaterRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_refract );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_puddles );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_acid );
++	R_BloodRegisterCvars();
+ }
+ 
+ void R_H9WaterShutdown( void )
+ {
+ 	Water_FreeAll();
+ 	Pud_Free();
++	R_BloodShutdown();
+ 	w.failed = false;
+ 	w.world = NULL;
+ 	w.numfaces = w.numprev = 0;
+diff --git a/ref/gl/gl_nrblood.c b/ref/gl/gl_nrblood.c
+new file mode 100644
+index 0000000..90d570c
+--- /dev/null
++++ b/ref/gl/gl_nrblood.c
+@@ -0,0 +1,1150 @@
++/*
++gl_nrblood.c - h9_newrenderer: liquid blood pools, wet prints and blood on models, as client.dll hands them over
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++client.dll's gore (cl_dll/h9_gore.cpp, h9_gore_blood.h) keeps the blood that lies and what is on the bodies. Each frame it finds
++these functions in this DLL by name, as it finds the flashlights' (H9_SpotLightsBegin):
++
++H9_BloodPoolsBegin   1 when this frame's pools are drawn here (h9_newrenderer, h9_nr_water and h9_nr_bloodpools on); 0 and
++                     client.dll draws them flat, exactly as before
++H9_AddBloodPool      a pool: its middle, normal and axis, its outline (a radius each way round), its lit colour, how wet and
++                     glossy it is, how much a rain puddle has thinned it and snow covered it, acid rain, and the ground under it
++H9_AddBloodWet       a wet picture on the floor (a fresh print, a smear, a fresh splash): it shines until it dries
++H9_BloodPoolsDraw    from client.dll's solid triangles: the pools and the wet pictures, after the solid world; 0 when it did not
++H9_BloodRipple       a ring in a pool (a step, a landing, a drop, the rain), into the water's ripple field (gl_h9water.c)
++H9_BloodModel        the blood on a model this frame: up to six stains where its bones are, each with a colour, how wet it is
++                     and how far it has run down; and its boots. Drawn by the wet model program (gl_nrground.h, NR_MODEL)
++
++A pool is a fan from its middle to its outline and a feathered rim past it. The shader gives it depth (dark in the middle, thin
++and redder at the edge), a meniscus (the surface bends down at the outline and catches the light), the ripples, and a
++reflection: the probe's, and the scene's own along the reflected ray where the scene's depth shows what it meets. Gloss and
++ripples go as it dries; snow covers it; a rain puddle thins it; sand drinks it.
++*/
++
++#include "gl_local.h"
++#include "xash3d_mathlib.h"
++#define NR_GROUND_OWN // calls the weather's R_BodyCover and R_BodyBind (gl_nrground.h)
++#include "gl_nrground.h"
++#include "gl_nrblood.h"
++
++#ifndef GL_UNSIGNED_INT_24_8
++#define GL_UNSIGNED_INT_24_8 0x84FA
++#endif
++#ifndef GL_VIEWPORT
++#define GL_VIEWPORT 0x0BA2
++#endif
++#ifndef GL_TEXTURE_BINDING_2D
++#define GL_TEXTURE_BINDING_2D 0x8069
++#endif
++#ifndef GL_TEXTURE_BINDING_CUBE_MAP_ARB
++#define GL_TEXTURE_BINDING_CUBE_MAP_ARB 0x8514
++#endif
++
++CVAR_DEFINE_AUTO( h9_nr_bloodpools, "1", FCVAR_ARCHIVE, "h9_newrenderer: blood pools as liquid, with depth, a meniscus, ripples and reflections, and wet fresh prints (0 flat as before, 1 on; needs h9_nr_water)" );
++CVAR_DEFINE_AUTO( h9_nr_bloodmodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: blood on people, creatures and corpses where they were hit or splashed, on boots and on the first-person hands (0 off, 1 on)" );
++
++// the studio pass asks these for a model's cover (gl_nrground.h): the weather's, and the blood client.dll gave it this frame
++qboolean R_BloodBodyCover( const cl_entity_t *e, float *snow, float *water, float *sand )
++{
++	const qboolean blood = R_BloodModelPick( e );
++
++	if( R_BodyCover( e, snow, water, sand ))
++		return true;
++
++	*snow = *water = *sand = 0.0f;
++	return blood;
++}
++
++void R_BloodBodyBind( GLhandleARB program, float snow, float water, float sand )
++{
++	R_BodyBind( program, snow, water, sand );
++	R_BloodModelBind( program );
++}
++
++#if !XASH_GLES
++
++extern convar_t h9_nr_water;
++
++#define BLOOD_POOLS    24
++#define BLOOD_OUTLINE  32   // the most outline points a pool may have
++#define BLOOD_SMOOTH   3    // each side of the outline cut in this many
++#define BLOOD_WETS     64
++#define BLOOD_MODELS   32
++#define BLOOD_STAINS   6
++#define BLOOD_PROBES   64
++
++typedef struct
++{
++	vec3_t at, n, u, colour;
++	float  alpha, wet, gloss, dilute, cover, acid;
++	int    ground, key, num;
++	float  rad[BLOOD_OUTLINE];
++} blood_pool_t;
++
++typedef struct
++{
++	int    tex;
++	vec3_t at, u, v;
++	float  wet;
++} blood_wet_t;
++
++typedef struct
++{
++	int    key;     // the entity, -1 the view model
++	int    frame;   // tr.realframecount when it came
++	float  boot[4]; // rgb, amount
++	float  bootz[4]; // the feet's height, how high, wet, the stains
++	float  pos[BLOOD_STAINS][4], col[BLOOD_STAINS][4], wet[BLOOD_STAINS][4];
++} blood_model_t;
++
++typedef struct
++{
++	GLhandleARB program;
++	GLint s, c, w, b, bz;
++} blood_uniforms_t;
++
++static struct
++{
++	qboolean init, failed;
++	GLhandleARB prog_pool, prog_wet;
++	GLint pScene, pDepth, pRip, pCube, pVP, pInv, pVPRect, pEye, pTime, pRipO, pDepthK, pPrbO, pPrbMin, pPrbMax, pProbe, pCol, pLook, pLook2, pN, pU, pV;
++	GLint wMask, wCube, wEye, wProbe, wPrbO, wPrbMin, wPrbMax, wWet, wN;
++
++	// the copies of the scene, for the reflections along the ray
++	GLuint copy_fbo, copy_tex, depth_fbo, depth_tex;
++	int    copy_w, copy_h;
++	qboolean copy_hdr;
++
++	blood_pool_t pools[BLOOD_POOLS];
++	int    numpools;
++	blood_wet_t wets[BLOOD_WETS];
++	int    numwets;
++	double drawn;   // when pools were last drawn
++
++	blood_model_t models[BLOOD_MODELS];
++	const blood_model_t *pick;
++	blood_uniforms_t uni[4];
++	int    numuni;
++
++	struct { int cell[3]; double when; qboolean ok; GLuint cube; vec3_t o, mn, mx; } probes[BLOOD_PROBES];
++	model_t *world;
++} bl;
++
++/*
++================
++programs
++================
++*/
++static const char pool_vs[] =
++	"#version 110\n"
++	"varying vec3 vWorld;\n"
++	"varying vec4 vL;\n"
++	"void main()\n"
++	"{\n"
++	"	vWorld = gl_Vertex.xyz;\n"
++	"	vL = gl_MultiTexCoord0;\n"
++	"	gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
++	"}\n";
++
++#define BLOOD_GLSL_COMMON \
++	"float Hash( vec2 p )\n" \
++	"{\n" \
++	"	p = fract( p * vec2( 0.1031, 0.1030 ));\n" \
++	"	p += dot( p, p.yx + 33.33 );\n" \
++	"	return fract(( p.x + p.y ) * p.x );\n" \
++	"}\n" \
++	"float Noise( vec2 p )\n" \
++	"{\n" \
++	"	vec2 i = floor( p );\n" \
++	"	vec2 f = fract( p );\n" \
++	"	f = f * f * ( 3.0 - 2.0 * f );\n" \
++	"	return mix( mix( Hash( i ), Hash( i + vec2( 1.0, 0.0 )), f.x ), mix( Hash( i + vec2( 0.0, 1.0 )), Hash( i + vec2( 1.0, 1.0 )), f.x ), f.y );\n" \
++	"}\n" \
++	"vec3 BoxRay( vec3 R, vec3 P )\n" \
++	"{\n" \
++	"	vec3 ins = min( P - uPrbMin, uPrbMax - P );\n" \
++	"	float fi = clamp( min( min( ins.x, ins.y ), ins.z ) / 64.0, 0.0, 1.0 );\n" \
++	"	if( fi <= 0.0 ) return R;\n" \
++	"	vec3 Rs = sign( R ) * max( abs( R ), vec3( 0.0001 ));\n" \
++	"	vec3 f = max(( uPrbMax - P ) / Rs, ( uPrbMin - P ) / Rs );\n" \
++	"	float d = min( min( f.x, f.y ), f.z );\n" \
++	"	return mix( R, normalize( P + R * d - uPrbO ), fi );\n" \
++	"}\n"
++
++static const char pool_fs[] =
++	"#version 110\n"
++	"uniform sampler2D uScene;\n"
++	"uniform sampler2D uDepth;\n"
++	"uniform sampler2D uRip;\n"
++	"uniform samplerCube uCube;\n"
++	"uniform mat4 uVP;\n"
++	"uniform vec2 uInv;\n"      // 1 / the copies' size
++	"uniform vec4 uVPRect;\n"   // the view's rectangle in the copies
++	"uniform vec3 uEye;\n"
++	"uniform vec4 uTime;\n"     // time, ripple slope scale, ripple texel, 1 the field is there
++	"uniform vec4 uRipO;\n"     // the field's corner, 1 / its span
++	"uniform vec4 uDepthK;\n"   // near, far, 1 the copies are made, 1 reflections along the ray
++	"uniform vec3 uPrbO;\n"
++	"uniform vec3 uPrbMin;\n"
++	"uniform vec3 uPrbMax;\n"
++	"uniform vec4 uProbe;\n"    // x a probe is bound
++	"uniform vec4 uCol;\n"      // rgb the lit colour, a its alpha
++	"uniform vec4 uLook;\n"     // wet, gloss, thinned by a rain puddle, covered by snow
++	"uniform vec4 uLook2;\n"    // acid rain, the ground (0 plain, 1 snow, 2 sand), a seed, its size
++	"uniform vec3 uN;\n"
++	"uniform vec3 uU;\n"
++	"uniform vec3 uV;\n"
++	"varying vec3 vWorld;\n"
++	"varying vec4 vL;\n"        // xy units along uU and uV from the middle, z 0 the middle, 1 the outline, 1.1 the rim's end
++	BLOOD_GLSL_COMMON
++	"float Lin( float d )\n"
++	"{\n"
++	"	float z = d * 2.0 - 1.0;\n"
++	"	return 2.0 * uDepthK.x * uDepthK.y / ( uDepthK.y + uDepthK.x - z * ( uDepthK.y - uDepthK.x ));\n"
++	"}\n"
++	"void main()\n"
++	"{\n"
++	"	float n1 = Noise( vL.xy * 0.11 + uLook2.z );\n"
++	"	float n2 = Noise( vL.xy * 0.43 - uLook2.z );\n"
++	"	float e = vL.z + ( Noise( vL.xy * 0.3 + uLook2.z * 1.7 ) - 0.5 ) * 0.1;\n" // the outline, a little ragged
++	"	float rim = 1.0 - smoothstep( 0.97, 1.01, e );\n" // a sharp edge: a liquid's, not a stain's
++	"	if( rim <= 0.0 ) discard;\n"
++	"	float thick = 1.0 - smoothstep( 0.6, 1.0, e + ( n1 - 0.5 ) * 0.14 );\n" // 1 in the middle, 0 at the outline
++	"	float wet = uLook.x;\n"
++	"	float gloss = uLook.y * wet;\n"
++	// the meniscus: at the outline the surface bends down and away
++	"	float r = length( vL.xy );\n"
++	"	vec3 radial = r > 0.001 ? ( uU * vL.x + uV * vL.y ) / r : vec3( 0.0 );\n"
++	"	float bend = smoothstep( 0.86, 1.0, e ) * ( 0.3 + 0.7 * wet );\n"
++	"	vec3 N = normalize( uN + radial * bend * 0.85 );\n"
++	// the rings, while it is liquid
++	"	if( uTime.w > 0.5 && wet > 0.05 )\n"
++	"	{\n"
++	"		vec2 ruv = ( vWorld.xy - uRipO.xy ) * uRipO.z;\n"
++	"		float t = uTime.z;\n"
++	"		vec2 g = vec2( texture2D( uRip, ruv + vec2( t, 0.0 )).r - texture2D( uRip, ruv - vec2( t, 0.0 )).r,\n"
++	"			texture2D( uRip, ruv + vec2( 0.0, t )).r - texture2D( uRip, ruv - vec2( 0.0, t )).r ) * uTime.y;\n"
++	"		g = clamp( g, -0.5, 0.5 ) * wet * ( 1.0 - 0.5 * bend ) * 0.7;\n" // blood is thicker than water: its rings are lower
++	"		N = normalize( N - vec3( g, 0.0 ));\n"
++	"	}\n"
++	"	vec3 toEye = uEye - vWorld;\n"
++	"	float dist = length( toEye );\n"
++	"	vec3 V = toEye / max( dist, 0.001 );\n"
++	"	float F = 0.025 + 0.975 * pow( 1.0 - clamp( dot( N, V ), 0.0, 1.0 ), 5.0 );\n"
++	"	vec2 suv = gl_FragCoord.xy * uInv;\n"
++	"	vec3 under = uDepthK.z > 0.5 ? texture2D( uScene, suv ).rgb : vec3( 0.0 );\n"
++	// the body: dark where it is deep, thinner and redder towards the outline
++	"	vec3 c = uCol.rgb;\n"
++	"	vec3 body = mix( c * 1.2, c * 0.6, thick ) * ( 0.93 + 0.14 * n2 );\n"
++	"	float alpha = uCol.a * rim * mix( 0.8, 0.98, thick );\n"
++	// a rain puddle thins it: paler, pinker, and the floor shows through
++	"	if( uLook.z > 0.0 )\n"
++	"	{\n"
++	"		body = mix( body, c * 1.7 + vec3( 0.045, 0.012, 0.012 ), uLook.z * 0.5 );\n"
++	"		alpha *= 1.0 - 0.45 * uLook.z * ( 1.0 - 0.4 * thick );\n"
++	"	}\n"
++	// sand drinks it: dark and matte; snow takes it in at the edge
++	"	if( uLook2.y > 1.5 )\n"
++	"	{\n"
++	"		body *= 0.7;\n"
++	"		alpha *= 0.92;\n"
++	"	}\n"
++	"	else if( uLook2.y > 0.5 )\n"
++	"		body = mix( body, c * 1.3, ( 1.0 - thick ) * 0.45 );\n"
++	// acid rain: a sickly yellow green
++	"	if( uLook2.x > 0.0 )\n"
++	"		body = mix( body, body * vec3( 0.85, 1.15, 0.45 ) + vec3( 0.02, 0.035, 0.0 ), uLook2.x * 0.6 );\n"
++	// what it reflects: the probe, and the scene itself where the reflected ray meets it
++	"	vec3 R = reflect( -V, N );\n"
++	"	vec3 refl = vec3( 0.0 );\n"
++	"	float rw = 0.0;\n"
++	"	if( uProbe.x > 0.5 )\n"
++	"	{\n"
++	"		vec3 Rp = R;\n"
++	"		Rp.z = abs( Rp.z );\n"
++	"		refl = textureCube( uCube, BoxRay( Rp, vWorld )).rgb;\n"
++	"		rw = 1.0;\n"
++	"	}\n"
++	"	if( uDepthK.w > 0.5 && uDepthK.z > 0.5 && gloss > 0.05 )\n"
++	"	{\n"
++	"		float t = 3.0;\n"
++	"		for( int i = 0; i < 16; i++ )\n"
++	"		{\n"
++	"			vec4 cl = uVP * vec4( vWorld + R * t, 1.0 );\n"
++	"			if( cl.w <= 0.5 ) break;\n"
++	"			vec2 uv = cl.xy / cl.w * 0.5 + 0.5;\n"
++	"			if( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) break;\n"
++	"			vec2 cuv = uVPRect.xy + uv * uVPRect.zw;\n"
++	"			float zs = Lin( texture2D( uDepth, cuv ).r );\n"
++	"			if( cl.w > zs + 0.5 )\n"
++	"			{\n"
++	"				if( cl.w < zs + 8.0 + t * 0.2 )\n"
++	"				{\n"
++	"					vec2 edge = min( uv, 1.0 - uv );\n"
++	"					float k = smoothstep( 0.0, 0.12, min( edge.x, edge.y )) * ( 1.0 - float( i ) / 16.0 );\n"
++	"					refl = mix( refl, texture2D( uScene, cuv ).rgb, k );\n"
++	"					rw = max( rw, k );\n"
++	"				}\n"
++	"				break;\n"
++	"			}\n"
++	"			t *= 1.4;\n"
++	"		}\n"
++	"	}\n"
++	"	vec3 col = mix( body, refl, clamp( F * gloss * rw, 0.0, 1.0 ));\n"
++	// the light catches the crests and the meniscus
++	"	vec3 H = normalize( vec3( 0.302, 0.172, 0.938 ) + V );\n"
++	"	float sp = pow( clamp( dot( N, H ), 0.0, 1.0 ), 60.0 ) * gloss;\n"
++	"	col += sp * ( vec3( 0.2 * min( dot( c, vec3( 1.0 )) * 2.5, 1.0 )) + 0.5 * refl );\n"
++	// as it dries the outline goes darker, a ring
++	"	col *= 1.0 - 0.3 * ( 1.0 - wet ) * smoothstep( 0.72, 0.95, e );\n"
++	// snow on it, in patches that close
++	"	if( uLook.w > 0.0 )\n"
++	"	{\n"
++	"		float lit = dot( c, vec3( 0.3, 0.59, 0.11 )) * 5.0;\n"
++	"		vec3 snow = uDepthK.z > 0.5 ? max( under, vec3( 0.8, 0.82, 0.85 ) * min( lit, 1.0 )) : vec3( 0.8, 0.82, 0.85 ) * min( lit, 1.0 );\n"
++	"		float k = clamp(( uLook.w * 1.4 - ( Noise( vWorld.xy * 0.09 ) - 0.5 ) * 0.9 - 0.2 ) * 3.0, 0.0, 1.0 );\n"
++	"		col = mix( col, snow, k );\n"
++	"	}\n"
++	"	float a = clamp( alpha + ( 1.0 - alpha ) * F * gloss * rw * 0.6, 0.0, 1.0 );\n"
++	"	gl_FragColor = vec4( col, a );\n"
++	"}\n";
++
++static const char wet_vs[] =
++	"#version 110\n"
++	"varying vec3 vWorld;\n"
++	"varying vec2 vTc;\n"
++	"void main()\n"
++	"{\n"
++	"	vWorld = gl_Vertex.xyz;\n"
++	"	vTc = gl_MultiTexCoord0.xy;\n"
++	"	gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
++	"}\n";
++
++// a wet picture: only its shine, added over the picture client.dll drew (premultiplied: one, one minus alpha)
++static const char wet_fs[] =
++	"#version 110\n"
++	"uniform sampler2D uMask;\n"
++	"uniform samplerCube uCube;\n"
++	"uniform vec3 uEye;\n"
++	"uniform vec4 uProbe;\n"
++	"uniform vec3 uPrbO;\n"
++	"uniform vec3 uPrbMin;\n"
++	"uniform vec3 uPrbMax;\n"
++	"uniform vec4 uWet;\n"      // x how wet
++	"uniform vec3 uN;\n"
++	"varying vec3 vWorld;\n"
++	"varying vec2 vTc;\n"
++	BLOOD_GLSL_COMMON
++	"void main()\n"
++	"{\n"
++	"	float m = texture2D( uMask, vTc ).a * uWet.x;\n"
++	"	if( m < 0.01 ) discard;\n"
++	"	vec3 V = normalize( uEye - vWorld );\n"
++	"	vec3 N = normalize( uN + vec3( Noise( vWorld.xy * 0.6 ) - 0.5, Noise( vWorld.yx * 0.6 + 7.0 ) - 0.5, 0.0 ) * 0.12 );\n"
++	"	float F = 0.025 + 0.975 * pow( 1.0 - clamp( dot( N, V ), 0.0, 1.0 ), 5.0 );\n"
++	"	vec3 refl = vec3( 0.1 );\n"
++	"	if( uProbe.x > 0.5 )\n"
++	"	{\n"
++	"		vec3 R = reflect( -V, N );\n"
++	"		R.z = abs( R.z );\n"
++	"		refl = textureCube( uCube, BoxRay( R, vWorld )).rgb;\n"
++	"	}\n"
++	"	vec3 H = normalize( vec3( 0.302, 0.172, 0.938 ) + V );\n"
++	"	float sp = pow( clamp( dot( N, H ), 0.0, 1.0 ), 50.0 );\n"
++	"	vec3 col = refl * F * 0.85 + sp * 0.18 * ( vec3( 0.1 ) + refl );\n"
++	"	gl_FragColor = vec4( col * m, m * ( 0.12 + 0.4 * F ));\n" // a fresh wet mark is a little darker too
++	"}\n";
++
++static GLhandleARB Blood_Compile( GLenum type, const char *src )
++{
++	GLhandleARB sh = pglCreateShaderObjectARB( type );
++	GLint ok = 0;
++
++	if( !sh )
++		return 0;
++
++	pglShaderSourceARB( sh, 1, &src, NULL );
++	pglCompileShaderARB( sh );
++	pglGetObjectParameterivARB( sh, GL_OBJECT_COMPILE_STATUS_ARB, &ok );
++
++	if( !ok )
++	{
++		char log[512];
++		GLsizei len = 0;
++
++		pglGetInfoLogARB( sh, sizeof( log ) - 1, &len, log );
++		log[bound( 0, len, (GLsizei)sizeof( log ) - 1 )] = '\0';
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_bloodpools: a shader did not compile: %s\n", log );
++		pglDeleteObjectARB( sh );
++		return 0;
++	}
++
++	return sh;
++}
++
++static GLhandleARB Blood_Link( const char *vs, const char *fs )
++{
++	GLhandleARB v = Blood_Compile( GL_VERTEX_SHADER_ARB, vs );
++	GLhandleARB f = v ? Blood_Compile( GL_FRAGMENT_SHADER_ARB, fs ) : 0;
++	GLhandleARB p;
++	GLint ok = 0;
++
++	if( !v || !f )
++	{
++		if( v ) pglDeleteObjectARB( v );
++		return 0;
++	}
++
++	p = pglCreateProgramObjectARB();
++	if( p )
++	{
++		pglAttachObjectARB( p, v );
++		pglAttachObjectARB( p, f );
++		pglLinkProgramARB( p );
++		pglGetObjectParameterivARB( p, GL_OBJECT_LINK_STATUS_ARB, &ok );
++	}
++
++	pglDeleteObjectARB( v );
++	pglDeleteObjectARB( f );
++
++	if( !ok )
++	{
++		if( p )
++			pglDeleteObjectARB( p );
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_bloodpools: a program did not link\n" );
++		return 0;
++	}
++
++	return p;
++}
++
++static void Blood_DeleteTex( GLuint *tex )
++{
++	if( !*tex )
++		return;
++
++	for( int i = 0; i < MAX_TEXTURE_UNITS; i++ )
++	{
++		if( glState.currentTextures[i] == (GLint)*tex )
++		{
++			glState.currentTextures[i] = -1;
++			glState.currentTexturesIndex[i] = 0;
++		}
++	}
++
++	pglDeleteTextures( 1, tex );
++	*tex = 0;
++}
++
++static void Blood_FreeCopies( void )
++{
++	if( bl.copy_fbo ) pglDeleteFramebuffers( 1, &bl.copy_fbo );
++	if( bl.depth_fbo ) pglDeleteFramebuffers( 1, &bl.depth_fbo );
++	bl.copy_fbo = bl.depth_fbo = 0;
++	Blood_DeleteTex( &bl.copy_tex );
++	Blood_DeleteTex( &bl.depth_tex );
++	bl.copy_w = bl.copy_h = 0;
++}
++
++static void Blood_FreeAll( void )
++{
++	Blood_FreeCopies();
++	if( bl.prog_pool )
++		pglDeleteObjectARB( bl.prog_pool );
++	if( bl.prog_wet )
++		pglDeleteObjectARB( bl.prog_wet );
++	bl.prog_pool = bl.prog_wet = 0;
++	bl.init = false;
++}
++
++static qboolean Blood_Init( void )
++{
++	if( bl.init )
++		return true;
++
++	if( bl.failed )
++		return false;
++
++	if( !GL_Support( GL_SHADER_GLSL100_EXT ))
++	{
++		bl.failed = true;
++		return false;
++	}
++
++	bl.prog_pool = Blood_Link( pool_vs, pool_fs );
++	bl.prog_wet = Blood_Link( wet_vs, wet_fs );
++	if( !bl.prog_pool || !bl.prog_wet )
++	{
++		bl.failed = true;
++		Blood_FreeAll();
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_bloodpools: the pools are drawn flat, as before\n" );
++		return false;
++	}
++
++#define PU( x, n ) bl.x = pglGetUniformLocationARB( bl.prog_pool, n )
++	PU( pScene, "uScene" ); PU( pDepth, "uDepth" ); PU( pRip, "uRip" ); PU( pCube, "uCube" ); PU( pVP, "uVP" ); PU( pInv, "uInv" );
++	PU( pVPRect, "uVPRect" ); PU( pEye, "uEye" ); PU( pTime, "uTime" ); PU( pRipO, "uRipO" ); PU( pDepthK, "uDepthK" ); PU( pPrbO, "uPrbO" );
++	PU( pPrbMin, "uPrbMin" ); PU( pPrbMax, "uPrbMax" ); PU( pProbe, "uProbe" ); PU( pCol, "uCol" ); PU( pLook, "uLook" ); PU( pLook2, "uLook2" );
++	PU( pN, "uN" ); PU( pU, "uU" ); PU( pV, "uV" );
++#undef PU
++#define WU( x, n ) bl.x = pglGetUniformLocationARB( bl.prog_wet, n )
++	WU( wMask, "uMask" ); WU( wCube, "uCube" ); WU( wEye, "uEye" ); WU( wProbe, "uProbe" ); WU( wPrbO, "uPrbO" ); WU( wPrbMin, "uPrbMin" );
++	WU( wPrbMax, "uPrbMax" ); WU( wWet, "uWet" ); WU( wN, "uN" );
++#undef WU
++
++	bl.init = true;
++	gEngfuncs.Con_Reportf( "h9_nr_bloodpools: programs built\n" );
++	return true;
++}
++
++static qboolean Blood_PoolsOn( void )
++{
++	return h9_newrenderer.value >= 1.0f && h9_nr_water.value >= 1.0f && h9_nr_bloodpools.value >= 1.0f && !bl.failed && WORLDMODEL != NULL;
++}
++
++static qboolean Blood_ModelsOn( void )
++{
++	return h9_newrenderer.value >= 1.0f && h9_nr_bloodmodels.value >= 1.0f;
++}
++
++/*
++================
++the scene's copies
++================
++*/
++static qboolean Blood_MakeCopies( int width, int height )
++{
++	qboolean hdr = tr.targets.hdr;
++
++	if( bl.copy_fbo && bl.copy_w == width && bl.copy_h == height && bl.copy_hdr == hdr )
++		return true;
++
++	Blood_FreeCopies();
++
++	pglGenTextures( 1, &bl.copy_tex );
++	pglBindTexture( GL_TEXTURE_2D, bl.copy_tex );
++	pglTexImage2D( GL_TEXTURE_2D, 0, hdr ? GL_RGBA16F_ARB : GL_RGBA8, width, height, 0, GL_RGBA, hdr ? GL_FLOAT : GL_UNSIGNED_BYTE, NULL );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	glState.currentTextures[glState.activeTMU] = -1;
++	pglGenFramebuffers( 1, &bl.copy_fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, bl.copy_fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bl.copy_tex, 0 );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
++	{
++		Blood_FreeCopies();
++		return false;
++	}
++
++	pglGenTextures( 1, &bl.depth_tex );
++	pglBindTexture( GL_TEXTURE_2D, bl.depth_tex );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE_ARB, GL_NONE );
++	glState.currentTextures[glState.activeTMU] = -1;
++	pglGenFramebuffers( 1, &bl.depth_fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, bl.depth_fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, bl.depth_tex, 0 );
++	pglDrawBuffer( GL_NONE );
++	pglReadBuffer( GL_NONE );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
++	{
++		Blood_FreeCopies();
++		return false;
++	}
++
++	bl.copy_w = width;
++	bl.copy_h = height;
++	bl.copy_hdr = hdr;
++	return true;
++}
++
++// the scene and its depth as they are now; false: none (no render targets), the pools reflect the probes alone
++static qboolean Blood_CopyScene( void )
++{
++	GLint fbo = 0;
++	int width, height;
++
++	if( !GL_RenderTargetsActive() || !pglBlitFramebuffer || !pglGenFramebuffers )
++		return false;
++
++	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &fbo );
++	if( !fbo )
++		return false;
++
++	GL_GetSceneTargetSize( &width, &height );
++	if( !Blood_MakeCopies( width, height ))
++	{
++		pglBindFramebuffer( GL_FRAMEBUFFER, fbo );
++		return false;
++	}
++
++	pglGetError();
++	pglBindFramebuffer( GL_READ_FRAMEBUFFER, fbo );
++	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, bl.copy_fbo );
++	pglBlitFramebuffer( 0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST );
++	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, bl.depth_fbo );
++	pglBlitFramebuffer( 0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
++	pglBindFramebuffer( GL_FRAMEBUFFER, fbo );
++
++	return pglGetError() == GL_NO_ERROR;
++}
++
++// the probe that sees this point, kept a second for its cell of 64 units
++static qboolean Blood_Probe( const vec3_t p, GLuint *cube, vec3_t o, vec3_t mn, vec3_t mx )
++{
++	const int c[3] = { (int)floor( p[0] / 64.0f ), (int)floor( p[1] / 64.0f ), (int)floor( p[2] / 64.0f ) };
++	const uint slot = ((uint)( c[0] * 73856093 ) ^ (uint)( c[1] * 19349663 ) ^ (uint)( c[2] * 83492791 )) & ( BLOOD_PROBES - 1 );
++	double now = gp_host->realtime;
++
++	if( bl.probes[slot].cell[0] != c[0] || bl.probes[slot].cell[1] != c[1] || bl.probes[slot].cell[2] != c[2] || now - bl.probes[slot].when > 1.0 || now < bl.probes[slot].when )
++	{
++		vec3_t q;
++
++		VectorCopy( p, q );
++		q[2] += 16.0f;
++		bl.probes[slot].cell[0] = c[0]; bl.probes[slot].cell[1] = c[1]; bl.probes[slot].cell[2] = c[2];
++		bl.probes[slot].when = now;
++		bl.probes[slot].ok = R_NewRenderProbeAt( q, &bl.probes[slot].cube, bl.probes[slot].o, bl.probes[slot].mn, bl.probes[slot].mx );
++	}
++
++	if( !bl.probes[slot].ok )
++		return false;
++
++	*cube = bl.probes[slot].cube;
++	VectorCopy( bl.probes[slot].o, o );
++	VectorCopy( bl.probes[slot].mn, mn );
++	VectorCopy( bl.probes[slot].mx, mx );
++	return true;
++}
++
++/*
++================
++the pools
++================
++*/
++static GLint blood_saved[6][2];
++
++static void Blood_SaveUnits( void )
++{
++	for( int u = 1; u <= 5; u++ )
++	{
++		pglActiveTextureARB( GL_TEXTURE0_ARB + u );
++		pglGetIntegerv( GL_TEXTURE_BINDING_2D, &blood_saved[u][0] );
++		pglGetIntegerv( GL_TEXTURE_BINDING_CUBE_MAP_ARB, &blood_saved[u][1] );
++	}
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static void Blood_RestoreUnits( void )
++{
++	for( int u = 1; u <= 5; u++ )
++	{
++		pglActiveTextureARB( GL_TEXTURE0_ARB + u );
++		pglBindTexture( GL_TEXTURE_2D, blood_saved[u][0] );
++		pglBindTexture( GL_TEXTURE_CUBE_MAP_ARB, blood_saved[u][1] );
++	}
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static void Blood_BindRaw( int unit, GLenum target, GLuint tex )
++{
++	pglActiveTextureARB( GL_TEXTURE0_ARB + unit );
++	pglBindTexture( target, tex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++// the outline's radius at a point between its given ones, round and closed (Catmull-Rom)
++static float Blood_Radius( const blood_pool_t *p, int i, float t )
++{
++	const int n = p->num;
++	const float a = p->rad[( i - 1 + n ) % n], b = p->rad[i % n], c = p->rad[( i + 1 ) % n], d = p->rad[( i + 2 ) % n];
++	const float t2 = t * t, t3 = t2 * t;
++
++	return Q_max( 0.5f, 0.5f * (( 2.0f * b ) + ( -a + c ) * t + ( 2.0f * a - 5.0f * b + 4.0f * c - d ) * t2 + ( -a + 3.0f * b - 3.0f * c + d ) * t3 ));
++}
++
++static void Blood_DrawPool( const blood_pool_t *p, qboolean copies, qboolean ssr )
++{
++	vec3_t u, v, n, mid, mins, maxs, po, pmin, pmax;
++	const int steps = p->num * BLOOD_SMOOTH;
++	float big = 0.0f;
++	GLuint cube = 0;
++	qboolean probe;
++
++	VectorNormalize2( p->n, n );
++	VectorMA( p->u, -DotProduct( p->u, n ), n, u );
++	if( VectorNormalizeLength( u ) < 0.001f )
++		return;
++	CrossProduct( n, u, v );
++
++	for( int i = 0; i < p->num; i++ )
++		big = Q_max( big, p->rad[i] );
++	big = big * 1.12f + 1.0f;
++	for( int k = 0; k < 3; k++ )
++	{
++		mins[k] = p->at[k] - big;
++		maxs[k] = p->at[k] + big;
++	}
++	if( R_CullBox( mins, maxs ))
++		return;
++
++	probe = Blood_Probe( p->at, &cube, po, pmin, pmax );
++	pglUniform4fARB( bl.pProbe, probe ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
++	if( probe )
++	{
++		Blood_BindRaw( 5, GL_TEXTURE_CUBE_MAP_ARB, cube );
++		pglUniform3fARB( bl.pPrbO, po[0], po[1], po[2] );
++		pglUniform3fARB( bl.pPrbMin, pmin[0], pmin[1], pmin[2] );
++		pglUniform3fARB( bl.pPrbMax, pmax[0], pmax[1], pmax[2] );
++	}
++	pglUniform4fARB( bl.pCol, p->colour[0], p->colour[1], p->colour[2], bound( 0.0f, p->alpha, 1.0f ));
++	pglUniform4fARB( bl.pLook, bound( 0.0f, p->wet, 1.0f ), bound( 0.0f, p->gloss, 1.0f ), bound( 0.0f, p->dilute, 1.0f ), bound( 0.0f, p->cover, 1.0f ));
++	pglUniform4fARB( bl.pLook2, bound( 0.0f, p->acid, 1.0f ), (float)p->ground, (float)( p->key & 63 ) * 3.7f, big );
++	pglUniform3fARB( bl.pN, n[0], n[1], n[2] );
++	pglUniform3fARB( bl.pU, u[0], u[1], u[2] );
++	pglUniform3fARB( bl.pV, v[0], v[1], v[2] );
++	(void)copies; (void)ssr;
++
++	// a little over the floor: the middle, the outline, and a feathered rim past it
++	VectorMA( p->at, 0.25f, n, mid );
++	pglBegin( GL_TRIANGLES );
++	for( int s = 0; s < steps; s++ )
++	{
++		float ring[2][2][3]; // [this, next][outline, rim]
++		float loc[2][2][2];
++
++		for( int k = 0; k < 2; k++ )
++		{
++			const int at = s + k;
++			const float a = ( at % steps ) * ( M_PI2 / steps );
++			const float r = Blood_Radius( p, ( at % steps ) / BLOOD_SMOOTH, ( at % BLOOD_SMOOTH ) / (float)BLOOD_SMOOTH );
++			const float ca = cos( a ), sa = sin( a );
++
++			for( int e = 0; e < 2; e++ )
++			{
++				const float rr = e ? r * 1.1f : r;
++
++				loc[k][e][0] = ca * rr;
++				loc[k][e][1] = sa * rr;
++				for( int c = 0; c < 3; c++ )
++					ring[k][e][c] = mid[c] + u[c] * loc[k][e][0] + v[c] * loc[k][e][1];
++			}
++		}
++
++		// the fan
++		pglTexCoord4f( 0.0f, 0.0f, 0.0f, 0.0f ); pglVertex3fv( mid );
++		pglTexCoord4f( loc[0][0][0], loc[0][0][1], 1.0f, 0.0f ); pglVertex3fv( ring[0][0] );
++		pglTexCoord4f( loc[1][0][0], loc[1][0][1], 1.0f, 0.0f ); pglVertex3fv( ring[1][0] );
++		// the rim
++		pglTexCoord4f( loc[0][0][0], loc[0][0][1], 1.0f, 0.0f ); pglVertex3fv( ring[0][0] );
++		pglTexCoord4f( loc[0][1][0], loc[0][1][1], 1.1f, 0.0f ); pglVertex3fv( ring[0][1] );
++		pglTexCoord4f( loc[1][1][0], loc[1][1][1], 1.1f, 0.0f ); pglVertex3fv( ring[1][1] );
++		pglTexCoord4f( loc[0][0][0], loc[0][0][1], 1.0f, 0.0f ); pglVertex3fv( ring[0][0] );
++		pglTexCoord4f( loc[1][1][0], loc[1][1][1], 1.1f, 0.0f ); pglVertex3fv( ring[1][1] );
++		pglTexCoord4f( loc[1][0][0], loc[1][0][1], 1.0f, 0.0f ); pglVertex3fv( ring[1][0] );
++	}
++	pglEnd();
++}
++
++static void Blood_DrawWet( const blood_wet_t *q )
++{
++	vec3_t n, c[4], mins, maxs, po, pmin, pmax;
++	static const float st[4][2] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
++	GLuint cube = 0;
++	qboolean probe;
++
++	CrossProduct( q->u, q->v, n );
++	if( VectorNormalizeLength( n ) < 0.001f )
++		return;
++	if( n[2] < 0.0f )
++		VectorNegate( n, n );
++
++	// as client.dll draws it: -u+v, +u+v, +u-v, -u-v
++	for( int k = 0; k < 4; k++ )
++	{
++		const float su = k == 1 || k == 2 ? 1.0f : -1.0f, sv = k < 2 ? 1.0f : -1.0f;
++
++		for( int i = 0; i < 3; i++ )
++			c[k][i] = q->at[i] + q->u[i] * su + q->v[i] * sv + n[i] * 0.3f;
++	}
++	ClearBounds( mins, maxs );
++	for( int k = 0; k < 4; k++ )
++		AddPointToBounds( c[k], mins, maxs );
++	if( R_CullBox( mins, maxs ))
++		return;
++
++	probe = Blood_Probe( q->at, &cube, po, pmin, pmax );
++	pglUniform4fARB( bl.wProbe, probe ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
++	if( probe )
++	{
++		Blood_BindRaw( 5, GL_TEXTURE_CUBE_MAP_ARB, cube );
++		pglUniform3fARB( bl.wPrbO, po[0], po[1], po[2] );
++		pglUniform3fARB( bl.wPrbMin, pmin[0], pmin[1], pmin[2] );
++		pglUniform3fARB( bl.wPrbMax, pmax[0], pmax[1], pmax[2] );
++	}
++	pglUniform4fARB( bl.wWet, bound( 0.0f, q->wet, 1.0f ), 0.0f, 0.0f, 0.0f );
++	pglUniform3fARB( bl.wN, n[0], n[1], n[2] );
++	GL_Bind( XASH_TEXTURE0, q->tex );
++
++	pglBegin( GL_QUADS );
++	for( int k = 0; k < 4; k++ )
++	{
++		pglTexCoord2f( st[k][0], st[k][1] );
++		pglVertex3fv( c[k] );
++	}
++	pglEnd();
++}
++
++static void Blood_Draw( void )
++{
++	GLfloat savedmv[16];
++	GLboolean blend, depthmask, alphatest, fog;
++	int oldcull = glState.faceCull;
++	qboolean copies, ssr, rip;
++	GLuint riptex = 0;
++	float ox = 0.0f, oy = 0.0f, inv_span = 0.0f, gain = 0.0f, texel = 0.0f;
++	float m[16];
++	GLint vp[4];
++	int sw = 1, sh = 1;
++
++	ssr = h9_nr_bloodpools.value >= 1.0f && bl.numpools > 0;
++	copies = ssr && Blood_CopyScene();
++	rip = R_H9WaterRippleField( &riptex, &ox, &oy, &inv_span, &gain, &texel );
++
++	pglGetFloatv( GL_MODELVIEW_MATRIX, savedmv );
++	blend = pglIsEnabled( GL_BLEND );
++	alphatest = pglIsEnabled( GL_ALPHA_TEST );
++	fog = pglIsEnabled( GL_FOG );
++	pglGetBooleanv( GL_DEPTH_WRITEMASK, &depthmask );
++	pglGetIntegerv( GL_VIEWPORT, vp );
++	GL_GetSceneTargetSize( &sw, &sh );
++
++	pglMatrixMode( GL_MODELVIEW );
++	GL_LoadMatrix( RI.worldviewMatrix );
++	pglDisable( GL_ALPHA_TEST );
++	if( fog )
++		pglDisable( GL_FOG );
++	GL_Cull( GL_NONE );
++	pglEnable( GL_DEPTH_TEST );
++	pglDepthFunc( GL_LEQUAL );
++	pglDepthMask( GL_FALSE );
++	pglEnable( GL_BLEND );
++	pglEnable( GL_POLYGON_OFFSET_FILL );
++	pglPolygonOffset( -1.0f, -2.0f );
++	Blood_SaveUnits();
++
++	if( bl.numpools )
++	{
++		pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++		pglUseProgramObjectARB( bl.prog_pool );
++		pglUniform1iARB( bl.pScene, 1 );
++		pglUniform1iARB( bl.pDepth, 2 );
++		pglUniform1iARB( bl.pRip, 3 );
++		pglUniform1iARB( bl.pCube, 5 );
++		Matrix4x4_ToArrayFloatGL( RI.worldviewProjectionMatrix, m );
++		pglUniformMatrix4fvARB( bl.pVP, 1, GL_FALSE, m );
++		pglUniform2fARB( bl.pInv, 1.0f / Q_max( 1, sw ), 1.0f / Q_max( 1, sh ));
++		pglUniform4fARB( bl.pVPRect, (float)vp[0] / sw, (float)vp[1] / sh, (float)vp[2] / sw, (float)vp[3] / sh );
++		pglUniform3fARB( bl.pEye, RI.rvp.vieworigin[0], RI.rvp.vieworigin[1], RI.rvp.vieworigin[2] );
++		pglUniform4fARB( bl.pTime, gp_cl->time, gain, texel, rip ? 1.0f : 0.0f );
++		pglUniform4fARB( bl.pRipO, ox, oy, inv_span, 0.0f );
++		pglUniform4fARB( bl.pDepthK, 4.0f, Q_max( 256.0f, RI.farClip ), copies ? 1.0f : 0.0f, ssr ? 1.0f : 0.0f );
++		Blood_BindRaw( 1, GL_TEXTURE_2D, copies ? bl.copy_tex : 0 );
++		Blood_BindRaw( 2, GL_TEXTURE_2D, copies ? bl.depth_tex : 0 );
++		Blood_BindRaw( 3, GL_TEXTURE_2D, rip ? riptex : 0 );
++		Blood_BindRaw( 5, GL_TEXTURE_CUBE_MAP_ARB, 0 );
++
++		for( int i = 0; i < bl.numpools; i++ )
++			Blood_DrawPool( &bl.pools[i], copies, ssr );
++	}
++
++	if( bl.numwets )
++	{
++		pglBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
++		pglUseProgramObjectARB( bl.prog_wet );
++		pglUniform1iARB( bl.wMask, 0 );
++		pglUniform1iARB( bl.wCube, 5 );
++		pglUniform3fARB( bl.wEye, RI.rvp.vieworigin[0], RI.rvp.vieworigin[1], RI.rvp.vieworigin[2] );
++		Blood_BindRaw( 5, GL_TEXTURE_CUBE_MAP_ARB, 0 );
++
++		for( int i = 0; i < bl.numwets; i++ )
++			Blood_DrawWet( &bl.wets[i] );
++	}
++
++	pglUseProgramObjectARB( 0 );
++	Blood_RestoreUnits();
++	pglDisable( GL_POLYGON_OFFSET_FILL );
++	pglMatrixMode( GL_MODELVIEW );
++	pglLoadMatrixf( savedmv );
++	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	if( blend ) pglEnable( GL_BLEND );
++	else pglDisable( GL_BLEND );
++	if( alphatest ) pglEnable( GL_ALPHA_TEST );
++	if( fog ) pglEnable( GL_FOG );
++	pglDepthMask( depthmask );
++	GL_Cull( oldcull );
++}
++
++/*
++================
++what client.dll calls
++================
++*/
++EXPORT int H9_BloodPoolsBegin( void )
++{
++	bl.numpools = bl.numwets = 0;
++
++	if( WORLDMODEL != bl.world )
++	{
++		bl.world = WORLDMODEL;
++		memset( bl.probes, 0, sizeof( bl.probes ));
++	}
++
++	return Blood_PoolsOn() ? 1 : 0;
++}
++
++EXPORT int H9_AddBloodPool( const float *d, int count )
++{
++	blood_pool_t *p;
++	int num;
++
++	if( !d || count < 21 || bl.numpools >= BLOOD_POOLS )
++		return 0;
++
++	num = (int)d[20];
++	if( num < 3 || num > BLOOD_OUTLINE || count < 21 + num )
++		return 0;
++
++	p = &bl.pools[bl.numpools++];
++	VectorCopy( d + 0, p->at );
++	VectorCopy( d + 3, p->n );
++	VectorCopy( d + 6, p->u );
++	VectorCopy( d + 9, p->colour );
++	p->alpha = d[12];
++	p->wet = d[13];
++	p->gloss = d[14];
++	p->dilute = d[15];
++	p->cover = d[16];
++	p->acid = d[17];
++	p->ground = (int)d[18];
++	p->key = (int)d[19];
++	p->num = num;
++	for( int i = 0; i < num; i++ )
++		p->rad[i] = Q_max( 0.0f, d[21 + i] );
++	return 1;
++}
++
++EXPORT int H9_AddBloodWet( const float *d, int count )
++{
++	blood_wet_t *q;
++
++	if( !d || count < 11 || bl.numwets >= BLOOD_WETS || d[0] <= 0.0f )
++		return 0;
++
++	q = &bl.wets[bl.numwets++];
++	q->tex = (int)d[0];
++	VectorCopy( d + 1, q->at );
++	VectorCopy( d + 4, q->u );
++	VectorCopy( d + 7, q->v );
++	q->wet = d[10];
++	return 1;
++}
++
++EXPORT int H9_BloodPoolsDraw( void )
++{
++	if( !Blood_PoolsOn() || !Blood_Init( ))
++		return 0;
++
++	if( !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) || FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP|RF_DRAW_OVERVIEW ))
++		return 1; // a probe's or a mirror's view: the main view draws them
++
++	if( bl.numpools || bl.numwets )
++	{
++		bl.drawn = gp_cl->time;
++		Blood_Draw();
++	}
++	return 1;
++}
++
++EXPORT int H9_BloodRipple( float x, float y, float radius, float height )
++{
++	if( !Blood_PoolsOn( ))
++		return 0;
++
++	R_H9WaterAddDrop( x, y, radius, height );
++	return 1;
++}
++
++EXPORT int H9_BloodModel( int key, const float *d, int count )
++{
++	blood_model_t *m = NULL;
++	int n;
++
++	if( !d || count < 8 || !Blood_ModelsOn( ))
++		return 0;
++
++	n = bound( 0, (int)d[7], BLOOD_STAINS );
++	if( count < 8 + 10 * n )
++		return 0;
++
++	for( int i = 0; i < BLOOD_MODELS && !m; i++ )
++	{
++		if( bl.models[i].key == key && bl.models[i].frame != 0 )
++			m = &bl.models[i];
++	}
++	if( !m ) // a free one, else the oldest
++	{
++		m = &bl.models[0];
++		for( int i = 0; i < BLOOD_MODELS; i++ )
++		{
++			if( bl.models[i].frame == 0 )
++			{
++				m = &bl.models[i];
++				break;
++			}
++			if( bl.models[i].frame < m->frame )
++				m = &bl.models[i];
++		}
++	}
++
++	memset( m, 0, sizeof( *m ));
++	m->key = key;
++	m->frame = Q_max( 1, tr.realframecount );
++	Vector4Set( m->boot, d[0], d[1], d[2], bound( 0.0f, d[3], 1.0f ));
++	Vector4Set( m->bootz, d[4], Q_max( 1.0f, d[5] ), bound( 0.0f, d[6], 1.0f ), (float)n );
++	for( int i = 0; i < n; i++ )
++	{
++		const float *s = d + 8 + 10 * i;
++
++		Vector4Set( m->pos[i], s[0], s[1], s[2], Q_max( 0.5f, s[3] ));
++		Vector4Set( m->col[i], s[6], s[7], s[8], bound( 0.0f, s[4], 1.0f ));
++		Vector4Set( m->wet[i], bound( 0.0f, s[5], 1.0f ), Q_max( 0.0f, s[9] ), 0.0f, 0.0f );
++	}
++	return 1;
++}
++
++/*
++================
++for the rest of the renderer
++================
++*/
++qboolean R_BloodPoolsRipple( void )
++{
++	return Blood_PoolsOn() && bl.drawn > 0.0 && gp_cl->time - bl.drawn < 1.0 && gp_cl->time >= bl.drawn;
++}
++
++qboolean R_BloodModelPick( const cl_entity_t *e )
++{
++	const int key = e == tr.viewent ? -1 : ( e ? e->index : 0 );
++
++	bl.pick = NULL;
++	if( !e || !Blood_ModelsOn() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f )
++		return false;
++
++	for( int i = 0; i < BLOOD_MODELS; i++ )
++	{
++		const blood_model_t *m = &bl.models[i];
++
++		if( m->key == key && m->frame != 0 && tr.realframecount - m->frame <= 1 && tr.realframecount >= m->frame )
++		{
++			bl.pick = m;
++			return true;
++		}
++	}
++	return false;
++}
++
++void R_BloodModelBind( GLhandleARB program )
++{
++	static const float zero[BLOOD_STAINS * 4] = { 0 };
++	blood_uniforms_t *u = NULL;
++	const blood_model_t *m = bl.pick;
++
++	for( int i = 0; i < bl.numuni && !u; i++ )
++	{
++		if( bl.uni[i].program == program )
++			u = &bl.uni[i];
++	}
++	if( !u )
++	{
++		u = &bl.uni[bl.numuni < 4 ? bl.numuni++ : 0];
++		u->program = program;
++		u->s = pglGetUniformLocationARB( program, "uBlS" );
++		u->c = pglGetUniformLocationARB( program, "uBlC" );
++		u->w = pglGetUniformLocationARB( program, "uBlW" );
++		u->b = pglGetUniformLocationARB( program, "uBlB" );
++		u->bz = pglGetUniformLocationARB( program, "uBlBZ" );
++	}
++	if( u->bz < 0 )
++		return;
++
++	if( !m )
++	{
++		pglUniform4fvARB( u->c, BLOOD_STAINS, zero );
++		pglUniform4fARB( u->b, 0.0f, 0.0f, 0.0f, 0.0f );
++		pglUniform4fARB( u->bz, 0.0f, 1.0f, 0.0f, 0.0f );
++		return;
++	}
++
++	pglUniform4fvARB( u->s, BLOOD_STAINS, &m->pos[0][0] );
++	pglUniform4fvARB( u->c, BLOOD_STAINS, &m->col[0][0] );
++	pglUniform4fvARB( u->w, BLOOD_STAINS, &m->wet[0][0] );
++	pglUniform4fvARB( u->b, 1, m->boot );
++	pglUniform4fvARB( u->bz, 1, m->bootz );
++}
++
++void R_BloodRegisterCvars( void )
++{
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_bloodpools );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_bloodmodels );
++}
++
++void R_BloodShutdown( void )
++{
++	Blood_FreeAll();
++	bl.failed = false;
++	bl.numpools = bl.numwets = 0;
++	bl.numuni = 0;
++	bl.pick = NULL;
++	bl.world = NULL;
++	bl.drawn = 0.0;
++	memset( bl.models, 0, sizeof( bl.models ));
++	memset( bl.probes, 0, sizeof( bl.probes ));
++}
++
++#else // XASH_GLES
++
++// no liquid pools here: client.dll draws them flat, as before
++EXPORT int H9_BloodPoolsBegin( void ) { return 0; }
++EXPORT int H9_AddBloodPool( const float *d, int count ) { (void)d; (void)count; return 0; }
++EXPORT int H9_AddBloodWet( const float *d, int count ) { (void)d; (void)count; return 0; }
++EXPORT int H9_BloodPoolsDraw( void ) { return 0; }
++EXPORT int H9_BloodRipple( float x, float y, float radius, float height ) { (void)x; (void)y; (void)radius; (void)height; return 0; }
++EXPORT int H9_BloodModel( int key, const float *d, int count ) { (void)key; (void)d; (void)count; return 0; }
++void R_BloodRegisterCvars( void )
++{
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_bloodpools );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_bloodmodels );
++}
++void R_BloodShutdown( void ) { }
++qboolean R_BloodPoolsRipple( void ) { return false; }
++qboolean R_BloodModelPick( const cl_entity_t *e ) { (void)e; return false; }
++void R_BloodModelBind( GLhandleARB program ) { (void)program; }
++
++#endif // !XASH_GLES
+diff --git a/ref/gl/gl_nrblood.h b/ref/gl/gl_nrblood.h
+new file mode 100644
+index 0000000..8a4d470
+--- /dev/null
++++ b/ref/gl/gl_nrblood.h
+@@ -0,0 +1,28 @@
++/*
++gl_nrblood.h - h9_newrenderer: liquid blood pools, wet prints and blood on models, as client.dll hands them over
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef GL_NRBLOOD_H
++#define GL_NRBLOOD_H
++
++void R_BloodRegisterCvars( void );          // from R_H9WaterRegisterCvars
++void R_BloodShutdown( void );               // from R_H9WaterShutdown
++qboolean R_BloodPoolsRipple( void );        // pools were drawn a moment ago: the water's ripple field steps for them
++qboolean R_BloodModelPick( const cl_entity_t *e ); // client.dll gave blood for this model this frame: kept for R_BloodModelBind (R_BloodBodyCover)
++void R_BloodModelBind( GLhandleARB program );      // the picked model's blood into a program with NR_GROUND and NR_MODEL, in use (none: zeros)
++
++// gl_h9water.c: the ripple field, for the pools to read and to drop into
++qboolean R_H9WaterRippleField( GLuint *tex, float *ox, float *oy, float *inv_span, float *gain, float *texel );
++void R_H9WaterAddDrop( float x, float y, float radius, float height );
++
++#endif // GL_NRBLOOD_H
+diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
+index 5415d8f..a78c481 100644
+--- a/ref/gl/gl_nrground.c
++++ b/ref/gl/gl_nrground.c
+@@ -44,6 +44,7 @@ glass          solid brushes drawn translucent have their own amounts, again in
+ #include "gl_local.h"
+ #include "xash3d_mathlib.h"
+ #include "pm_defs.h"
++#define NR_GROUND_OWN // R_BodyCover and R_BodyBind are this file's own (gl_nrground.h)
+ #include "gl_nrground.h"
+ 
+ #define GROUND_N        512
+diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
+index 127d54b..61ea5e0 100644
+--- a/ref/gl/gl_nrground.h
++++ b/ref/gl/gl_nrground.h
+@@ -39,7 +39,7 @@ Where a face looks up and the sky is over it, snow lies in patches that close as
+ edge and on slopes; sand does the same where no snow is, never whole; water darkens and smooths. On a model uGnd is its own (R_BodyBind), and the pattern goes by vS, the place on the model at
+ rest, so it stays on the body while that moves.
+ */
+-#define NR_GROUND_DECL \
++#define NR_GROUND_DECL_WEATHER \
+ 	"#ifdef NR_GROUND\n" \
+ 	"#ifndef NR_MODEL\n" \
+ 	"uniform sampler2D uGndMap;\n"   /* the open air over each cell, twice: its floor and its top */ \
+@@ -110,7 +110,7 @@ rest, so it stays on the body while that moves.
+ 	"#endif\n"
+ 
+ // after the roughness, the metalness and F0 of the face are known; matRefl is how strongly it reflects
+-#define NR_GROUND_SURFACE \
++#define NR_GROUND_SURFACE_WEATHER \
+ 	"#ifdef NR_GROUND\n" \
+ 	"	float gSnow = 0.0;\n" \
+ 	"	float gSand = 0.0;\n" \
+@@ -158,7 +158,7 @@ rest, so it stays on the body while that moves.
+ 
+ // when keep (what stays of the scene, at most 1), albx (light the texture scales) and nonalb (light it does not) are
+ // known. Snow adds what the texture lacks of white to the scene that is there, so a stain on the ground stays one.
+-#define NR_GROUND_LIGHT \
++#define NR_GROUND_LIGHT_WEATHER \
+ 	"#ifdef NR_GROUND\n" \
+ 	"	if (gSnow + gSand + gWet > 0.0)\n" \
+ 	"	{\n" \
+@@ -177,4 +177,113 @@ rest, so it stays on the body while that moves.
+ 	"	}\n" \
+ 	"#endif\n"
+ 
++/*
++h9_nr_bloodmodels (gl_nrblood.c): the blood client.dll says is on a model, where its bones are now (world places, as vPos):
++six stains, each round its middle, ragged by a pattern that goes by vS so it stays on the body, and run down in streaks as far
++as client.dll says; and its boots, up from its feet. Wet blood is dark and glossy, dry blood a matte crust; its colour goes
++over the texture as the snow's does. Only in the wet model program (NR_GROUND and NR_MODEL), after the weather's parts.
++*/
++#define NR_BLOOD_DECL \
++	"#ifdef NR_GROUND\n" \
++	"#ifdef NR_MODEL\n" \
++	"uniform vec4 uBlS[6];\n" /* xyz a stain's middle, w its radius */ \
++	"uniform vec4 uBlC[6];\n" /* rgb its colour, a how much (0 none) */ \
++	"uniform vec4 uBlW[6];\n" /* x how wet, y how far it has run down */ \
++	"uniform vec4 uBlB;\n"    /* the boots: rgb the colour, a how much */ \
++	"uniform vec4 uBlBZ;\n"   /* x the feet's height, y how high it goes, z how wet, w the stains */ \
++	"float gndBlood(vec3 p, vec3 s, out vec3 col, out float wet)\n" \
++	"{\n" \
++	"	float tot = 0.0;\n" \
++	"	col = vec3(0.0);\n" \
++	"	wet = 0.0;\n" \
++	"	if (uBlBZ.w < 0.5 && uBlB.a <= 0.0)\n" \
++	"		return 0.0;\n" \
++	"	float grain = 0.6 * gndNoise(vec2(s.x + 0.5 * s.z, s.y - 0.4 * s.z) * 0.35) + 0.4 * gndNoise(vec2(s.z + s.x, s.y) * 1.3);\n" \
++	"	for (int i = 0; i < 6; i++)\n" \
++	"	{\n" \
++	"		if (float(i) >= uBlBZ.w) break;\n" \
++	"		if (uBlC[i].a <= 0.0) continue;\n" \
++	"		vec3 d = p - uBlS[i].xyz;\n" \
++	"		float r = max(uBlS[i].w, 0.5);\n" \
++	"		float k = clamp((1.0 - length(d) / r) * 2.6 + (grain - 0.5) * 1.4, 0.0, 1.0);\n" \
++	"		float run = uBlW[i].y;\n" \
++	"		if (run > 0.0 && d.z < 0.0 && length(d.xy) < r * 0.9)\n" \
++	"		{\n" \
++	"			float lane = gndNoise(vec2((s.x + s.y) * 0.9, float(i) * 7.3));\n" \
++	"			float down = -d.z / (r * 0.6 + run);\n" \
++	"			k = max(k, smoothstep(0.62, 0.74, lane) * clamp((1.0 - down) * 2.0, 0.0, 1.0) * 0.85);\n" \
++	"		}\n" \
++	"		k *= uBlC[i].a;\n" \
++	"		if (k <= 0.0) continue;\n" \
++	"		col = mix(col, uBlC[i].rgb, k / max(tot + k, 0.001));\n" \
++	"		wet = max(wet, uBlW[i].x * k);\n" \
++	"		tot = tot + k * (1.0 - tot);\n" \
++	"	}\n" \
++	"	if (uBlB.a > 0.0)\n" \
++	"	{\n" \
++	"		float h = (p.z - uBlBZ.x) / max(uBlBZ.y, 1.0);\n" \
++	"		float k = clamp((1.0 - h) * 2.5 + (grain - 0.5) * 1.6, 0.0, 1.0) * step(-6.0, p.z - uBlBZ.x) * uBlB.a;\n" \
++	"		if (k > 0.0)\n" \
++	"		{\n" \
++	"			col = mix(col, uBlB.rgb, k / max(tot + k, 0.001));\n" \
++	"			wet = max(wet, uBlBZ.z * k);\n" \
++	"			tot = tot + k * (1.0 - tot);\n" \
++	"		}\n" \
++	"	}\n" \
++	"	if (tot > 0.0)\n" \
++	"		wet /= tot;\n" \
++	"	return tot;\n" \
++	"}\n" \
++	"#endif\n" \
++	"#endif\n"
++
++// ... where the roughness, the metalness and F0 are known (after the weather's): wet blood glossy, dry blood matte
++#define NR_BLOOD_SURFACE \
++	"#ifdef NR_GROUND\n" \
++	"#ifdef NR_MODEL\n" \
++	"	vec3 gBlC = vec3(0.0);\n" \
++	"	float gBlW = 0.0;\n" \
++	"	float gBl = uMode.x < 0.5 ? gndBlood(vPos, vS, gBlC, gBlW) : 0.0;\n" \
++	"	if (gBl > 0.0)\n" \
++	"	{\n" \
++	"		rough = mix(rough, mix(0.8, 0.14, gBlW), gBl);\n" \
++	"		a = max(rough * rough, 0.01);\n" \
++	"		metal *= 1.0 - gBl;\n" \
++	"		f0 = mix(f0, vec3(0.03), gBl);\n" \
++	"		matRefl = mix(matRefl, 0.4 * gBlW, gBl);\n" \
++	"	}\n" \
++	"#endif\n" \
++	"#endif\n"
++
++// ... and where the light is (after the weather's): what the texture lacks of the blood's colour, over the scene that is there
++#define NR_BLOOD_LIGHT \
++	"#ifdef NR_GROUND\n" \
++	"#ifdef NR_MODEL\n" \
++	"	if (gBl > 0.0)\n" \
++	"	{\n" \
++	"		vec3 bup = gBlC / max(base.rgb, vec3(0.02));\n" \
++	"		float bk = min(min(bup.r, min(bup.g, bup.b)), 1.0);\n" \
++	"		float bg = mix(1.0, bk, gBl);\n" \
++	"		nonalb += max(lm * keep + albx, vec3(0.0)) * (gBlC - base.rgb * bk) * gBl;\n" \
++	"		albx *= bg;\n" \
++	"		keep *= bg;\n" \
++	"	}\n" \
++	"#endif\n" \
++	"#endif\n"
++
++// the shaders' parts as gl_newrender.c takes them: the weather's, then the blood's
++#define NR_GROUND_DECL NR_GROUND_DECL_WEATHER NR_BLOOD_DECL
++#define NR_GROUND_SURFACE NR_GROUND_SURFACE_WEATHER NR_BLOOD_SURFACE
++#define NR_GROUND_LIGHT NR_GROUND_LIGHT_WEATHER NR_BLOOD_LIGHT
++
++// a model's cover asks gl_nrblood.c first: a model with blood on it this frame takes the wet model program whatever the weather.
++// These two call R_BodyCover and R_BodyBind above; the studio pass (gl_newrender.c) calls them by those names. NR_GROUND_OWN: the
++// file that wants the plain ones
++qboolean R_BloodBodyCover( const cl_entity_t *e, float *snow, float *water, float *sand );
++void R_BloodBodyBind( GLhandleARB program, float snow, float water, float sand );
++#ifndef NR_GROUND_OWN
++#define R_BodyCover R_BloodBodyCover
++#define R_BodyBind R_BloodBodyBind
++#endif
++
+ #endif // GL_NRGROUND_H
