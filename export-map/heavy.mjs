@@ -64,11 +64,12 @@ export function heavyLock(what, options = {}) {
   const ini = heavySettings(), wait = options.wait ?? ini.wait, every = options.every ?? ini.every * 1000, LOCK = lockFile(ini);
   if (held || process.env.HEAVY_LOCK === "off" || !ini.lock) return;
   mkdirSync(dirname(LOCK), { recursive: true, mode: 0o700 });
-  const mine = `${what}\r\npid ${process.pid}\r\nsince ${new Date().toISOString()}\r\n`;
+  let mine = ""; // the lock's text, stamped when the lock is taken, not when the wait for it began
   let told = false, blank = 0;
   for (;;) {
     try {
       const fd = openSync(LOCK, "wx", 0o600); // made new, never an existing file or a link; only this user reads it
+      mine = `${what}\r\npid ${process.pid}\r\nsince ${new Date().toISOString()}\r\n`;
       writeSync(fd, mine);
       closeSync(fd);
       held = true;
