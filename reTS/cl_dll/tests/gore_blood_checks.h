@@ -549,6 +549,25 @@ inline void Run()
 			few.Bleed(2, Vec((float)(i % 6) * 9.0f, 0, 0), BLOOD_RED, 0.8f, 6.0f, t0, CoverShare(tight.cover));
 		CHECK(few.Cover(2) <= 0.10f + 1e-3f);
 
+		// a player in his death sequence is still solid, so still walked and given his bloody boots; lying, all of him is within the boots'
+		// height, and the renderer coloured the whole body. Only a body that stands has boots.
+		{
+			const float feet = 0, boots = 1.0f, tall = 1.0f;
+			float standing = 0, lying = 0, lyingFixed = 0;
+			int n = 0;
+			for (float z = 0; z <= 72.0f; z += 2.0f, n++)
+				standing += BootMask(z - feet, BootsOn(boots, 70.0f, 72.0f), tall); // bones up to 70 over the feet
+			for (float z = 0; z <= 14.0f; z += 2.0f)
+			{
+				lying += BootMask(z - feet, boots, tall);                           // as it was: the whole lying body
+				lyingFixed += BootMask(z - feet, BootsOn(boots, 14.0f, 72.0f), tall);
+			}
+			CHECK(lying / 8.0f > 0.9f);                // the bug: nearly all of a lying body was blood
+			CHECK(lyingFixed == 0.0f);                 // now none on a body that lies
+			CHECK(standing / n < 0.3f && standing > 0); // a standing man's boots: his feet and shins only
+			CHECK(BootsOn(boots, 40.0f, 36.0f) == boots); // crouched: still standing
+		}
+
 		// each setting at 0 stops its part
 		StainRules off = rules;
 		off.body = false;

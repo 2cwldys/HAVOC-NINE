@@ -1718,7 +1718,13 @@ void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player
 	if (s_sentModels < MODELS_SENT && Len(Sub(o, s_eye)) < STAIN_FAR && ent->curstate.rendermode == kRenderNormal)
 	{
 		s_sentModels++;
-		SendModel(e, bs, b, numbones, feetZ, tall, alive ? e : 0);
+		// bloody boots only on a body that stands: one in its death sequence lies within the boots' height of its feet (BootsOn)
+		float top = -1e9f;
+		for (int i = 0; i < numbones && i < MAXSTUDIOBONES; i++)
+			top = fmaxf(top, Col(b[i], 3).z);
+		const float height = player > 0 ? (ent->curstate.usehull == 1 ? 36.0f : 72.0f) : ent->curstate.maxs[2] - ent->curstate.mins[2];
+		const bool upright = BootsOn(1.0f, top - feetZ, height) > 0.0f;
+		SendModel(e, bs, b, numbones, feetZ, tall, alive && upright ? e : 0);
 	}
 }
 } // namespace

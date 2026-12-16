@@ -210,6 +210,22 @@ struct BodyStains
 	}
 };
 
+// The blood on boots that stepped in a pool (h9_nr_bloodmodels' uBlB): the renderer colours every part of the model from the feet up to
+// (6 + 12 * boots) * tall over them. A player in his death sequence is still solid (the body lingers: player.cpp) and so still "alive" here, with
+// his feet where a standing man's would be; lying there, all of him is within that height, and the whole body turned red. Boots only on a body
+// that stands: its highest bone at least half its standing height over its feet. boots 0 to 1; top: the highest bone over the feet; height: the
+// standing (or crouching) height.
+inline float BootsOn(float boots, float top, float height) { return top >= 0.5f * height ? boots : 0.0f; }
+
+// What the renderer makes of them at `over` units over the feet (gndBlood's boots without its grain): 0 none, 1 all blood.
+inline float BootMask(float over, float boots, float tall)
+{
+	if (boots <= 0.0f || over < -6.0f)
+		return 0.0f;
+	const float high = (6.0f + 12.0f * boots) * tall, h = over / (high > 1.0f ? high : 1.0f);
+	return Clamp01((1.0f - h) * 2.5f) * boots;
+}
+
 // How much blood a splash puts on somebody `dist` units from where it happened: none past `reach`, more the closer
 inline float SplashOn(float dist, float reach) { return dist >= reach ? 0.0f : 0.75f * powf(1.0f - dist / reach, 1.5f) + 0.12f; }
 } // namespace h9gore
