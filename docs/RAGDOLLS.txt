@@ -267,3 +267,60 @@ What it leaves out
 Removed on 12-10 (floating view model hands and a held camera under h9_newrenderer 1 were blamed on
 it; they were the new renderer's ground layer, fixed in engine-h9-bodysand.patch), back on 12-11
 with the box against the view, the traces and the lost bodies above. Not seen in a game yet since.
+
+
+Blood after the fight
+---------------------
+
+What the bodies bleed stays in the world for a while, in every game for itself (nothing of it goes
+over the network: the server's H9Gore message says where a hit went, and each game works out the
+rest). Code: reTS\cl_dll\h9_gore_blood.h (pools, splashes, spurts, trails), h9_gore_wade.h (feet,
+prints, a cloud in water), h9_gore_stain.h (blood on bodies) and h9_gore.cpp (the game's side); the
+liquid look is the renderer's, engine-h9-bloodpools.patch (gl_nrblood.c). Tests:
+reTS\cl_dll\tests\gore_test.cpp (gore_test rules, with gore_blood_checks.h) and gore_pic.cpp (pictures
+of the blood without a game).
+
+ Pools          a body that bleeds lies in a pool that grows from under it, as far as the floor goes
+                (not through a wall, not over an edge), and dries from the outline in. A burst head
+                and a cut limb leave their own small pools, which run into the body's where they
+                meet it. A body keeps its pool and its blood for as long as it lies there.
+ Stepping       a fresh pool is something to step in (cl_h9_gore_wade): a quiet squelch, a few
+                drops kicked up, a smear through it, and bloody feet.
+ Prints         bloody feet leave prints, left and right, each fainter than the last, for about 14
+                steps (cl_h9_gore_footprints); running smears them, crouching keeps them neat; a
+                monster's are as big as it is. Each is in its blood's own colour.
+ Spurts         a hit spurts from the wound: drops, a spray and a mist, more with a harder hit (with
+                a cap), a heavy one in two or three weaker pulses (cl_h9_gore_spurts).
+ Trails         the wounded drip as they move, more when badly hurt and fast, the worst leaving a
+                thin smeared trail; a dragged or crawling body smears (cl_h9_gore_trails).
+ On bodies      blood shows where a body was hit, on anyone a gib or a spray splashed near by, on
+                boots that stepped in it and on your own first-person hands; wet at first, then dry
+                and darker, running down a little. Rain under the sky washes it off slowly, water at
+                once. A corpse keeps its own. Drawn by the new renderer (h9_nr_bloodmodels).
+ Blood types    each body bleeds its own: red, an alien's green, a droid's or a machine's oil (dark
+                and glossy), yellow, or none. The adventure's monsters are told apart
+                by the client from their models, so they bleed and leave prints as players do.
+ Weather        rain thins a pool under the sky (paler, pinker, the floor through it) and rings it;
+                a puddle it lies in spreads it; snow covers it in patches and takes it in at the
+                edge; sand drinks it (dark and matte); acid rain turns it a sickly yellow green;
+                in water a body bleeds a red cloud instead of a pool.
+
+With h9_newrenderer 1 and h9_nr_water 1 the pools are liquid (h9_nr_bloodpools): dark where deep
+and thin at the edge, a sharp edge with a meniscus, rings where they are stepped in or rained on,
+and the probes' and the scene's reflections, which go as the pool dries; fresh prints and splashes
+shine wet. Otherwise, with an older ref_gl.dll, or with cl_h9_gore_wade 0, they lie flat exactly as
+before. cl_h9_gore 0 stops all of it.
+
+To try it without a fight (a game of your own, sv_cheats not needed; nothing is sent):
+
+ cl_h9_gore_testpool [blood] [size]         a pool where you look (blood 0 red, 1 green, 2 oil,
+                                            3 none, 4 yellow; size 44)
+ cl_h9_gore_testhit [blood] [force] [kind]  a hit on the body nearest to where you look, or on the
+                                            place you look at: kind 0 a hit, 1 a burst head, 2 an
+                                            arm off
+ cl_h9_gore_testfeet [steps] [blood]        your feet as if you had walked through a pool
+ cl_h9_gore_testself [blood] [hits]         blood on your own body (3 hits, at most 6) and on your
+                                            hands; give it in thirdperson to see it
+
+What it leaves out: with the old renderer (h9_newrenderer 0) there is no blood on models, only
+the wounds and holes gore drew before; the pools are not solid and make no sound but the step's.

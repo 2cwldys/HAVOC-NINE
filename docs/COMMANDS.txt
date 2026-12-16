@@ -5720,6 +5720,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  translucent or cloaked one, nor on a player's
                                  corpse. Live; saved. The renderer's
                                  (engine-h9-weather.patch)
+ h9_nr_bloodpools 0|1            with h9_newrenderer 1 and h9_nr_water 1: blood
+                                 pools are liquid, dark where deep and thin at
+                                 the edge, with a meniscus, rings where they are
+                                 stepped in or rained on and the probes' and the
+                                 scene's reflections, which go as they dry;
+                                 fresh prints and splashes shine wet (1). 0:
+                                 flat, as before. Live; saved. The renderer's
+                                 (engine-h9-bloodpools.patch)
+ h9_nr_bloodmodels 0|1           with h9_newrenderer 1: blood on people,
+                                 creatures and corpses where they were hit or
+                                 splashed, on boots that stepped in it and on
+                                 your first-person hands; wet, then dry, it runs
+                                 down and the rain and water wash it off (1). 0:
+                                 on nobody. Live; saved. The renderer's
+                                 (engine-h9-bloodpools.patch)
  h9_nr_flashlights 0 to 3        with h9_newrenderer 1: a flashlight (a gun's,
                                  the held flashlight, a hand light) lights a
                                  cone from its lens with soft edges (1); 0 the
@@ -5801,6 +5816,44 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_gore_headgibs <count>    the gibs a burst head throws besides its own
                                  pieces (8): a skull, bones and meat. 0 none, at
                                  most 16. Saved. H9's client.dll
+ cl_h9_gore_footprints 0|1       feet that stepped in blood leave prints, left
+                                 and right, each fainter than the last, for
+                                 about 14 steps in the blood's own colour (1);
+                                 running smears them, crouching keeps them
+                                 neat; a monster's are as big as it is. 0 none.
+                                 Off with cl_h9_gore 0. Saved. H9's client.dll;
+                                 docs\RAGDOLLS.txt
+ cl_h9_gore_wade 0|1             a fresh pool is something to step in (1): a
+                                 quiet squelch, a few drops kicked up, bloody
+                                 feet and a smear through it; with
+                                 h9_newrenderer 1 the pools are drawn as liquid
+                                 (h9_nr_bloodpools). 0: they lie flat as before.
+                                 Saved. H9's client.dll
+ cl_h9_gore_spurts 0|1           a hit spurts from the wound: a few drops, a
+                                 spray and a mist out of it, more with a harder
+                                 hit (capped), a heavy one in two or three
+                                 weaker pulses over a second (1). 0: the hit's
+                                 splash alone. Saved. H9's client.dll
+ cl_h9_gore_trails 0|1           the wounded drip as they move, more when badly
+                                 hurt and moving fast, the worst leaving a thin
+                                 smeared trail; a dragged or crawling body
+                                 smears (1). 0 none. Saved. H9's client.dll
+ cl_h9_gore_testpool [blood] [size]
+                                 a pool where you look, to try the pools: blood
+                                 0 red, 1 green, 2 oil, 3 none, 4 yellow; size
+                                 44 by default. H9's client.dll
+ cl_h9_gore_testhit [blood] [force] [kind]
+                                 a hit on the body nearest to where you look, or
+                                 on the place you look at: kind 0 a hit (force
+                                 60), 1 a burst head, 2 an arm off. H9's
+                                 client.dll
+ cl_h9_gore_testfeet [steps] [blood]
+                                 your feet as if you had walked through a pool
+                                 (14 steps, red). H9's client.dll
+ cl_h9_gore_testself [blood] [hits]
+                                 blood on your own body where hits would leave
+                                 it (3 hits, at most 6) and on your hands; give
+                                 it in thirdperson to see it. H9's client.dll
  cl_h9_ragdoll 0|1               the bodies of dead players, bots and monsters
                                  of human shape fall, slump and come to rest as
                                  bodies do (ragdolls), seen by your game alone;

@@ -47,6 +47,23 @@ With h9_newrenderer 0 a flashlight is what it always was: a dot of light where i
 pointed at you has a smaller glow (flash.spr) with the same rule, hidden behind walls.
 
 
+Blood
+-----
+
+With h9_nr_water on, the gore's blood pools are liquid (h9_nr_bloodpools): dark where they are deep and redder in the thin
+edge, a sharp edge where the surface bends down, rings where someone steps in them or rain falls on them, and the
+reflection probes' and the screen's own reflections in them. As a pool dries its shine goes and its outline darkens to
+a ring. Rain thins one under the sky, snow covers it, sand drinks it and acid rain turns it a sickly green. Fresh
+footprints and splashes shine wet for a while.
+
+Blood also shows on bodies (h9_nr_bloodmodels): where a person or a creature was hit or splashed, on boots that stepped
+in a pool and on your own hands in first person; glossy while it is wet, matte and darker when dry. Rain washes it off.
+
+client.dll hands the blood in each frame (engine-h9-bloodpools.patch). With h9_newrenderer 0, h9_nr_water 0,
+h9_nr_bloodpools 0 or cl_h9_gore_wade 0 the pools are flat, exactly as before, and with h9_newrenderer 0 or
+h9_nr_bloodmodels 0 no blood is drawn on models. docs\RAGDOLLS.txt says the rest about the blood.
+
+
 Every setting
 -------------
 
@@ -110,6 +127,8 @@ Reflections and water
                                          1 on)
   h9_nr_puddles              0           shallow reflective puddles on outdoor floors that ripple when walked through
                                          (0 off, 1 on)
+  h9_nr_bloodpools           1           blood pools as liquid, with depth, a meniscus, ripples and reflections, and
+                                         fresh prints that shine wet (0 flat as before, 1 on; needs h9_nr_water)
 
 What it is drawn on
 
@@ -123,6 +142,8 @@ What it is drawn on
   h9_nr_ground               1           snow, water and sand that lie on the ground and on glass in the weather,
                                          where the sky is over them (0 off, 1 on)
   h9_nr_wetmodels            1           snow, water and sand on people and creatures who are out in the weather (0 off, 1 on)
+  h9_nr_bloodmodels          1           blood on people, creatures and corpses where they were hit or splashed, on
+                                         boots and on your first-person hands (0 off, 1 on)
 
 The whole picture
 
