@@ -15,7 +15,8 @@ README is upstream's own. base\ is Apollo RP's main package: AMX Mod X plugins (
 base\addons\amxmodx\scripting, ARP_*.sma with include\ApolloRP*.inc, arrayx_travtrie.inc and
 celltravtrie.inc), their configs (base\addons\amxmodx\configs\arp\: arp.ini, arp.cfg, and a folder
 a map with its SQL and its ini files), models\arp and sound\arp. extra\ holds the author's other
-plugins and website\ the old apollorp.org site. The .amxx files under base\addons\amxmodx\plugins are
+plugins. Upstream's website\ (the old apollorp.org site, jQuery 1.7.1) is not kept here: it is unchanged upstream, in the
+submodule ApolloRP\website, and nothing of H9 uses it (dropped 2026-12-16). The .amxx files under base\addons\amxmodx\plugins are
 upstream's own builds: H9 never ships them, build.bat builds its own into TSM\compiled. Upstream's
 plugins-arp.ini and modules.ini are not installed either: build.bat lists the plugins in plugins.ini.
 
