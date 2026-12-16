@@ -6,7 +6,7 @@
           h9_community.amxx 1.1   ts_rtv.amxx 1.0-h9.2   h9_compete.amxx 1.2
           ts_floatchat.amxx 1.0   h9_rank.amxx 1.0   h9_link.amxx 1.0
           h9_msgstats.amxx 1.0   h9_staticprops.amxx 1.0   h9_p2p.amxx 1.0   h9_radio.amxx 0.1
-          h9_fallbackmodel.amxx 0.1   h9_attachments.amxx 1.0
+          h9_fallbackmodel.amxx 0.1   h9_attachments.amxx 1.0   H9_RpMode.amxx 1.0
           Apollo RP (ARP_*.amxx, H9ApolloRP\ORIGIN.txt)
 ===============================================================================
 
@@ -7118,6 +7118,23 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       from the cfg file at map start (the model is
                                       precached then); a name not installed is
                                       logged and ignored
+
+ LEGACY ROLEPLAY  (H9_RpMode.amxx; docs\LEGACY_ROLEPLAY.txt)
+ h9_rp_legacy              0          1: Legacy Roleplay, stock Apollo RP in place of
+                                      HAVOC 9's roleplay, on any map. 0: HAVOC 9's
+                                      roleplay, as before. Its own plugins
+                                      (plugins\legacy\), configs (configs\arp-legacy\)
+                                      and database (arp_legacy); every server list
+                                      calls the server Legacy Roleplay, and HAVOC 9
+                                      does not authenticate it. Read 8 seconds into a map and when it
+                                      changes; when the other set runs, H9_RpMode
+                                      writes configs\plugins-arp.ini (or deletes it)
+                                      and loads the map again, once. In server.cfg
+ arp_legacy_vgui           0          1: Legacy's stock menus as H9 VGUI panels for a
+                                      player on the H9 client whose cl_h9_arpvgui is
+                                      not 0. 0: the stock text menus for everyone.
+                                      Registered by H9_RpMode, read by Legacy's plugins
+                                      only, whenever a menu opens
 
  P2P JOIN  (h9_p2p.amxx, configs\h9_p2p.cfg from h9_p2p.cfg.example; none of
  these is in the server's rules, and the host token is in p2p.ini, never in a cvar)

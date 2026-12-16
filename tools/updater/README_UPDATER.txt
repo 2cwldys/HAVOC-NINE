@@ -166,7 +166,9 @@ lists:
   - your own files: the console history, the server history and favorites, saves, screenshots,
     demos, downloads (ts_downloads), the font cache, your spray (ts\tempdecal.wad), the spray cache
     (custom.hpk), voice_ban.dt;
-  - a server's: ts_advertise.cfg, h9_presence.cfg, any *.key or *.env, ban lists, AMXX stats and
+  - a server's: ts_advertise.cfg, h9_presence.cfg, Legacy Roleplay's plugin list (configs\plugins-arp.ini)
+    and its owner's own custom.cfg, custom.ini and plugins-custom.ini (configs\arp-legacy, docs\LEGACY_ROLEPLAY.txt),
+    any *.key or *.env, ban lists, AMXX stats and
     vaults, RCBot's player-name list, its databases (ts\addons\amxmodx\data\sqlite3, Apollo RP's arp.sq3, and any
     .sq3, .sqlite or .db file: a new install makes its own and loads each map's shipped SQL file into it);
   - logs, process ids, backups (*.bak*), temporary and junk files, a Wine prefix kept in the folder.

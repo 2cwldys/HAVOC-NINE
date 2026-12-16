@@ -2991,12 +2991,17 @@ pres(pcvar, out[], len)
 }
 
 /**
- * H9P_Mode in engine/client/cl_presence.c, in Pawn: the server's own word first (tsm_pres_siege,
- * tsm_pres_mode), then the map's name (h9_<mode>_ prefixes, adv_ for Adventure, then rp_ / tsrp_ for Roleplay), then
- * "match" for Match Mode, else Deathmatch.
+ * H9P_Mode in engine/client/cl_presence.c, in Pawn: Legacy Roleplay first (h9_rp_legacy 1, H9_RpMode.amxx, or ts_matchmode's
+ * tsm_pres_mode "legacy"; docs\LEGACY_ROLEPLAY.txt), then the server's own word (tsm_pres_siege, tsm_pres_mode), then the map's
+ * name (h9_<mode>_ prefixes, adv_ for Adventure, then rp_ / tsrp_ for Roleplay), then "match" for Match Mode, else Deathmatch.
  */
 mode_name(const map[], const key[], const siege[], out[], len)
 {
+	if (get_cvar_num("h9_rp_legacy") || equali(key, "legacy"))
+	{
+		copy(out, len, "Legacy Roleplay");
+		return;
+	}
 	if (siege[0] || equali(key, "siege"))
 	{
 		copy(out, len, "Siege");

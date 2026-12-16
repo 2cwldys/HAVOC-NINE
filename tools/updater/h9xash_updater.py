@@ -78,7 +78,9 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
               'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
-              '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp']
+              '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
+              # Legacy Roleplay: H9_RpMode.amxx's plugin list and the server owner's own files in configs\arp-legacy
+              'plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini']
 SKIP_EXT = ['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old']
 SKIP_PATTERNS = [r'\.bak($|[._-])', r'_resolved\.cfg$', r'^user_id\.ini', r'^device_id\.ini',
                  r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$']

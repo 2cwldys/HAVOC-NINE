@@ -52,7 +52,8 @@
 
       // TS's own game descriptions ("The Specialists", "The Specialists (DM)" and the like) say
       // nothing about the map, so on a roleplay map they show as Roleplay. Any other description
-      // is the server's own (an H9 server's "Roleplay", "Match Mode", "Siege") and always wins.
+      // is the server's own (an H9 server's "Roleplay", "Match Mode", "Siege", or "Legacy Roleplay" on
+      // any map with h9_rp_legacy 1: stock Apollo RP, docs\LEGACY_ROLEPLAY.txt) and always wins.
       function modeFor(s) {
         var mode = String(s.mode || "").trim();
         var stock = !mode || /^the specialists(\s*\(.*\))?$/i.test(mode);

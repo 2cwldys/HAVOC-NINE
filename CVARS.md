@@ -487,6 +487,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_rank_command` | `1` | .rank answers; 0 leaves .rank alone |
 | `h9_rank_cooldown` | `5` | seconds between two .rank from one player (1 to 60) |
 
+#### H9_RpMode
+
+`src/H9_RpMode.sma`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_legacy_vgui` | `0` | 1: Legacy's stock menus as H9 VGUI panels for a player on the H9 client whose cl_h9_arpvgui is not 0. |
+| `h9_rp_legacy` | `0` | 1: Legacy Roleplay, stock Apollo RP in place of HAVOC 9's roleplay, on any map. |
+
 #### h9_shovemod
 
 `src/h9_shovemod.sma`. 3 cvars.

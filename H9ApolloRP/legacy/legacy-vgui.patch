@@ -49,7 +49,7 @@ index 162fb95..b846237 100644
  	return PLUGIN_HANDLED
  }
 diff --git a/base/addons/amxmodx/scripting/ARP_Config.sma b/base/addons/amxmodx/scripting/ARP_Config.sma
-index 4c5afd8..59287b4 100644
+index b009044..ccbb464 100644
 --- a/base/addons/amxmodx/scripting/ARP_Config.sma
 +++ b/base/addons/amxmodx/scripting/ARP_Config.sma
 @@ -3,6 +3,7 @@
@@ -60,7 +60,7 @@ index 4c5afd8..59287b4 100644
  
  #define MENU_OPTIONS 3
  #define DB_MENU_OPTIONS 4
-@@ -83,8 +84,14 @@ new g_BackupName[MAX_PLAYERS + 1]
+@@ -84,8 +85,14 @@ new g_BackupName[MAX_PLAYERS + 1]
  new g_BackupQueries
  new g_TotalBackupQueries
  
@@ -75,7 +75,7 @@ index 4c5afd8..59287b4 100644
  	register_clcmd("arp_config","CmdConfig")
  	register_srvcmd("arp_delete","CmdDelete")
  	register_srvcmd("arp_query","CmdQuery")
-@@ -530,7 +537,7 @@ public CmdConfig(id)
+@@ -531,7 +538,7 @@ public CmdConfig(id)
  		Pos += format(Menu[Pos],MENU_OPTIONS * 64 - Pos - 1,"%i. %s^n",Count + 1,g_MenuOptions[Count])
  	Pos += format(Menu[Pos],MENU_OPTIONS * 64 - Pos - 1,"^n0. Exit")
  	
@@ -84,7 +84,7 @@ index 4c5afd8..59287b4 100644
  	
  	return PLUGIN_HANDLED
  }
-@@ -617,7 +624,7 @@ ChangeDatabase(id)
+@@ -618,7 +625,7 @@ ChangeDatabase(id)
  	}
  	Pos += format(Menu[Pos],MENU_OPTIONS * 64 - Pos - 1,"^n0. Exit")
  	
@@ -94,7 +94,7 @@ index 4c5afd8..59287b4 100644
  	return PLUGIN_CONTINUE
  }
 diff --git a/base/addons/amxmodx/scripting/ARP_Core.sma b/base/addons/amxmodx/scripting/ARP_Core.sma
-index f9d36b7..36a7066 100644
+index ce3dc0d..6156c7c 100644
 --- a/base/addons/amxmodx/scripting/ARP_Core.sma
 +++ b/base/addons/amxmodx/scripting/ARP_Core.sma
 @@ -19,6 +19,8 @@
@@ -115,7 +115,7 @@ index f9d36b7..36a7066 100644
  	register_menucmd(register_menuid(g_ItemsMenu),g_Keys,"ItemsHandle")
  	register_menucmd(register_menuid(g_ItemsOptions),g_Keys,"ItemsOptions")
  	register_menucmd(register_menuid(g_ItemsDrop),g_Keys,"ItemsDrop")
-@@ -469,7 +473,7 @@ public CmdMenu(id)
+@@ -470,7 +474,7 @@ public CmdMenu(id)
  	}
  	DestroyTravTrieIterator(Iter)
  	
@@ -124,7 +124,7 @@ index f9d36b7..36a7066 100644
  	
  	return PLUGIN_HANDLED
  }
-@@ -786,6 +790,8 @@ public plugin_precache()
+@@ -787,6 +791,8 @@ public plugin_precache()
  	register_cvar(g_MedicalAccessCvar,"b")
  	register_cvar(g_AdminAccessCvar,"z")
  	
@@ -133,7 +133,7 @@ index f9d36b7..36a7066 100644
  	new MapName[33],ConfigFile[128]
  	
  	get_configsdir(ConfigFile,127)
-@@ -1619,7 +1625,7 @@ ShowItems(id)
+@@ -1630,7 +1636,7 @@ ShowItems(id)
  		//	break
  	}
  	
@@ -142,7 +142,7 @@ index f9d36b7..36a7066 100644
  	
  	return PLUGIN_HANDLED
  }	
-@@ -1652,7 +1658,7 @@ public ItemsHandle(id,Menu,Item)
+@@ -1663,7 +1669,7 @@ public ItemsHandle(id,Menu,Item)
  	else if(UTIL_ARP_ValidItemId(ItemId))
  	{
  		format(g_Query,4095,"ARP Item Options^n^n1. Use^n2. Give^n3. Examine^n4. Show^n5. Drop^n^n0. Exit")
@@ -151,7 +151,7 @@ index f9d36b7..36a7066 100644
  	}
  	else
  		client_print(id,print_chat,"[ARP] This item is invalid. Please contact the administrator.")
-@@ -1695,7 +1701,7 @@ public ItemsOptions(id,Key)
+@@ -1706,7 +1712,7 @@ public ItemsOptions(id,Key)
  		case 1 :
  		{
  			format(g_Query,4095,"ARP Give Items^n^n1. Give 1^n2. Give 5^n3. Give 20^n4. Give 50^n5. Give 100^n6. Give All^n^n0. Exit")
@@ -160,7 +160,7 @@ index f9d36b7..36a7066 100644
  		}
  		
  		case 2 :
-@@ -1747,7 +1753,7 @@ public ItemsOptions(id,Key)
+@@ -1758,7 +1764,7 @@ public ItemsOptions(id,Key)
  		case 4 :
  		{
  			format(g_Query,4095,"ARP Drop Items^n^n1. Drop 1^n2. Drop 5^n3. Drop 20^n4. Drop 50^n5. Drop 100^n6. Drop All^n^n0. Exit")

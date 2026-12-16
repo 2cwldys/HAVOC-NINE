@@ -1208,6 +1208,9 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(keyFromDescription("Assault"), "assault");
     assert.equal(keyFromDescription("Capture the Flag"), "ctf");
     assert.equal(keyFromDescription("The Specialists"), "");
+    assert.equal(keyFromDescription("Legacy Roleplay"), "legacy");
+    assert.equal(modeFor("rp_city", "legacy"), "Legacy Roleplay", "the server's own word before a roleplay map's name");
+    assert.equal(modeFor("ts_blitz", keyFromDescription("Legacy Roleplay")), "Legacy Roleplay", "on any map");
     assert.equal(cleanMap("../etc/passwd"), null);
     assert.equal(cleanMap("H9_TE_Neuropolis"), "h9_te_neuropolis");
     assert.equal(cleanText("a\u0000b\n  c", 64), "a b c");

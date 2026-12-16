@@ -75,9 +75,9 @@ async function app(opts = {}) {
 }
 
 // A report as h9_presence.sma signs it; plugins and preset left undefined are not in it.
-async function report(t, server, { map = "h9_te_neuropolis", plugins, authenticated, humans, preset, devKey } = {}) {
+async function report(t, server, { map = "h9_te_neuropolis", mode = "Team Elimination", plugins, authenticated, humans, preset, devKey } = {}) {
   t.advance(1);
-  const fields = { v: 1, server, ts: t.sec(), reason: "tick", map, mode: "Team Elimination", players: [] };
+  const fields = { v: 1, server, ts: t.sec(), reason: "tick", map, mode, players: [] };
   if (humans !== undefined) fields.humans = humans;
   if (plugins !== undefined) fields.plugins = plugins;
   if (authenticated !== undefined) fields.authenticated = authenticated;
@@ -496,6 +496,20 @@ describe("preset: a server that opts out (h9_authenticated 0)", () => {
     assert.match(b.why, /h9_authenticated 0/);
     await report(t, B, { map: "rp_hive" });
     assert.equal((await chains(t))[B], "rp");
+  });
+
+  test("Legacy Roleplay is never authenticated: not rp on a roleplay map, not ok with the official list, and back once it ends", async () => {
+    await post(t, cookie, "import", { entries: asEntries(OFFICIAL) });
+    await report(t, B, { map: "rp_hive", mode: "Legacy Roleplay" });
+    assert.equal((await chains(t))[B], "mod", "a Legacy Roleplay server on a roleplay map");
+    await report(t, A, { mode: "Legacy Roleplay", plugins: OFFICIAL });
+    assert.equal((await chains(t))[A], "mod", "even with every file on the list");
+    const view = (await request(t.base, "GET", "/api/presence/admin/preset", { cookie })).json;
+    assert.match(view.servers.find((s) => s.server === A).why, /Legacy Roleplay/);
+    await report(t, B, { map: "rp_hive", mode: "Roleplay" });
+    assert.equal((await chains(t))[B], "rp");
+    await report(t, A, { plugins: OFFICIAL });
+    assert.equal((await chains(t))[A], "ok");
   });
 
   test("a server never makes itself more authenticated: a preset it does not meet still makes it mod", async () => {

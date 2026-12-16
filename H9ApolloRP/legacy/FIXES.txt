@@ -86,9 +86,11 @@ Bugs of stock Apollo RP
 ------------------------------------------------
   ARP_Core reads configs\arp-legacy\ (arp.cfg, arp.ini, maps\<map>\ and the files ARP_FileOpen opens) in place of
   configs\arp\, which is HAVOC 9's; its default database is arp_legacy (arp.ini says so as well), so Legacy's SQLite file
-  is data\sqlite3\arp_legacy.sq3 and never HAVOC 9's arp.sq3. ARP_Config's database menu edits configs\arp-legacy\arp.ini
-  (upstream pointed it at configs\arp.ini, a file the core never reads), and its backups go to arp_legacy_backup (cvar
-  and arp.cfg), not "backup". The logs stay in logs\arp, as stock.
+  is data\sqlite3\arp_legacy.sq3 and never HAVOC 9's arp.sq3. After the shipped arp.cfg and arp.ini it reads the server
+  owner's own configs\arp-legacy\custom.cfg and custom.ini, which no update ships, so an update never overwrites what an
+  owner set (docs\LEGACY_ROLEPLAY.txt, section 7). ARP_Config's database menu edits custom.ini (upstream pointed it at
+  configs\arp.ini, a file the core never reads), and its backups go to arp_legacy_backup (cvar and arp.cfg), not
+  "backup". The logs stay in logs\arp, as stock.
 
 
 3. LEGACY-VGUI.PATCH: THE ONE OPTION

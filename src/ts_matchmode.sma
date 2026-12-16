@@ -1281,6 +1281,7 @@ new bool:g_handoff_dropped;     // the TSFlag message said that bot let go of TS
 new g_ti_team[MAXPL][TI_NAMELEN];   // each player's team name as the last TeamInfo message gave it ("" when none was seen)
 #define HANDOFF_REACH 96.0      // how far from his eye a player's use key reaches a bot
 new g_cv_presmode;            // tsm_pres_mode: the claimed mode's key, for the Discord card
+new g_cv_rplegacy;            // h9_rp_legacy (H9_RpMode.amxx), looked up when first asked: rp_legacy()
 new g_cv_presprog;            // tsm_pres_prog: the claimed mode's progress, as it last said it
 new g_mode_prog[24];          // what tsm_set_progress last handed over
 
@@ -5248,6 +5249,18 @@ make_class_icon(id, Float:scale)
 		g_icon_owner[ent] = id;
 	}
 	return ent;
+}
+
+/// Legacy Roleplay (h9_rp_legacy 1, which H9_RpMode.amxx registers; docs\LEGACY_ROLEPLAY.txt): stock Apollo RP on any map. The game
+/// description, tsm_pres_mode and the scoreboard's H9Board then say so, whatever the map is named, so every server list, the in-game
+/// browser, the Discord card and the scoreboard read "Legacy Roleplay". False on a server without H9_RpMode.
+bool:rp_legacy()
+{
+	if (!g_cv_rplegacy)
+	{
+		g_cv_rplegacy = get_cvar_pointer("h9_rp_legacy");
+	}
+	return g_cv_rplegacy && get_pcvar_num(g_cv_rplegacy) != 0;
 }
 
 /// A roleplay map by its name: rp_ or tsrp_ at the start, or _rp_ or _tsrp_ anywhere in it.
@@ -23452,8 +23465,12 @@ refresh_gamedesc()
 {
 	// A roleplay map reads "Roleplay", the match mode on or off: the same rule as the reTS
 	// scoreboard's name for its list there (H9Board, board_sync), so the server lists, the
-	// in-game browser and the scoreboard agree.
-	if (roleplay_map(g_mapname))
+	// in-game browser and the scoreboard agree. Legacy Roleplay (rp_legacy) before it, on any map.
+	if (rp_legacy())
+	{
+		copy(g_gamedesc, charsmax(g_gamedesc), "Legacy Roleplay");
+	}
+	else if (roleplay_map(g_mapname))
 	{
 		copy(g_gamedesc, charsmax(g_gamedesc), "Roleplay");
 	}
@@ -23521,11 +23538,14 @@ pres_set(pcvar, const key[], const value[])
 refresh_presence()
 {
 	// The match mode off: nothing for the card but the map's own name and the player counts.
-	if (!get_pcvar_num(g_cv_enabled))
+	// Legacy Roleplay (rp_legacy) the same, with "legacy" for the mode, which the card, the join
+	// screen and h9_presence name "Legacy Roleplay" whatever the map.
+	new bool:legacy = rp_legacy();
+	if (legacy || !get_pcvar_num(g_cv_enabled))
 	{
 		pres_set(g_cv_presiege, "tsm_pres_siege", "");
 		pres_set(g_cv_presattack, "tsm_pres_attack", "");
-		pres_set(g_cv_presmode, "tsm_pres_mode", "");
+		pres_set(g_cv_presmode, "tsm_pres_mode", legacy ? "legacy" : "");
 		pres_set(g_cv_presprog, "tsm_pres_prog", "");
 		pres_set(g_cv_presside1, "tsm_pres_side1", "");
 		pres_set(g_cv_presside2, "tsm_pres_side2", "");
@@ -25045,7 +25065,7 @@ board_sync(id)
 		return;
 	}
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_board, Float:{0.0, 0.0, 0.0}, id);
-	write_string(roleplay_map(g_mapname) ? "Roleplay" : "");
+	write_string(rp_legacy() ? "Legacy Roleplay" : roleplay_map(g_mapname) ? "Roleplay" : "");
 	message_end();
 }
 

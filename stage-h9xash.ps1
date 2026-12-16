@@ -242,6 +242,10 @@ $SkipNames += @('h9xash-updater.exe')
 # textures again"). It is theirs: it never ships and an update never replaces it, the way
 # config.cfg does not. updater.ini.example ships instead, so a new install has something to read.
 $SkipNames += @('updater.ini')
+# Legacy Roleplay (docs\LEGACY_ROLEPLAY.txt): the plugin list H9_RpMode.amxx writes for it (configs\plugins-arp.ini), and the
+# server owner's own files beside its defaults in configs\arp-legacy (custom.cfg, custom.ini, plugins-custom.ini), which no
+# update may ship or replace. The defaults (arp.cfg, arp.ini, plugins.ini) ship.
+$SkipNames += @('plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini')
 
 # Files a new player gets from a stock source instead. Relative to H9XASH, then the candidates
 # relative to the folder H9XASH sits in.

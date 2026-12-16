@@ -90,7 +90,7 @@ new file mode 100644
 index 00000000..718e5606
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,791 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -166,6 +166,7 @@ index 00000000..718e5606
 +	{ "mechwarrior", "Mech Warrior" },
 +	{ "assault",     "Assault" },
 +	{ "ctf",         "Capture the Flag" },
++	{ "legacy",      "Legacy Roleplay" }, // h9_rp_legacy 1: stock Apollo RP on any map (docs/LEGACY_ROLEPLAY.txt)
 +};
 +
 +static const struct { const char *prefix, *name; } h9p_maps[] =
@@ -190,8 +191,9 @@ index 00000000..718e5606
 +The name of the mode a server plays, in order:
 +
 +  1. what an H9 server says it runs, in tsm_pres_mode: "siege", "uplink", "survival",
-+     "mechwarrior", "assault" or "ctf" (the siege progress in tsm_pres_siege says siege as
-+     well, from a plugin older than tsm_pres_mode);
++     "mechwarrior", "assault", "ctf" or "legacy" (Legacy Roleplay, whatever the map's name)
++     (the siege progress in tsm_pres_siege says siege as well, from a plugin older than
++     tsm_pres_mode);
 +  2. the map's name: an h9_<mode>_ map plays that mode, an adv_ map is an Adventure (the
 +     city gate's maps, a team game that would else read Team Deathmatch in the browser),
 +     a name starting rp_ or tsrp_, or

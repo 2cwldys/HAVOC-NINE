@@ -115,7 +115,10 @@ SKIP_NAMES = set(lower_rules([
     # git's attribute file, a Wine prefix's registry files, the updater's timestamp
     '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
     # valve/cacert.pem: h9_cacerts.ps1 and h9xash.sh write it on every launch from the machine's own certificates
-    'cacert.pem']))
+    'cacert.pem',
+    # Legacy Roleplay: the plugin list H9_RpMode.amxx writes (configs/plugins-arp.ini) and the server owner's own files in
+    # configs/arp-legacy, which no update may ship or replace (stage-h9xash.ps1 says more)
+    'plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini']))
 SKIP_EXT = set(['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old'])
 # File names matched by pattern: backups, files h9xash.bat writes per launch, stray build output, and any database file with its journal,
 # write-ahead log and shared-memory files (SQLite's .sq3, .sqlite, .sqlite3 or .db).

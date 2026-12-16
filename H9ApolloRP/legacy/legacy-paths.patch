@@ -1,6 +1,8 @@
 legacy-paths.patch -- Legacy Roleplay keeps its own files: configs\arp-legacy\ (arp.cfg, arp.ini, maps\<map>\) in place of
 HAVOC 9's configs\arp\, and its own SQLite database arp_legacy (backups arp_legacy_backup) in place of HAVOC 9's arp, so
-it never reads or writes HAVOC 9's roleplay data. Not a fix and not a feature: the separation. Applied after legacy-fixes.patch.
+it never reads or writes HAVOC 9's roleplay data; and the server owner's own custom.cfg and custom.ini there, read after the shipped
+arp.cfg and arp.ini (no update ships them, so no update overwrites them; the database menu of arp_config changes custom.ini).
+Not a fix and not a feature: the separation. Applied after legacy-fixes.patch.
 
 diff --git a/base/addons/amxmodx/configs/arp/arp.cfg b/base/addons/amxmodx/configs/arp/arp.cfg
 index 31e979e..ca2e70e 100644
@@ -29,20 +31,21 @@ index 1690a0c..c1e427d 100644
  
  arp_table_users "arp_users"
 diff --git a/base/addons/amxmodx/scripting/ARP_Config.sma b/base/addons/amxmodx/scripting/ARP_Config.sma
-index bc9f860..4c5afd8 100644
+index bc9f860..b009044 100644
 --- a/base/addons/amxmodx/scripting/ARP_Config.sma
 +++ b/base/addons/amxmodx/scripting/ARP_Config.sma
-@@ -31,7 +31,8 @@ enum
+@@ -31,7 +31,9 @@ enum
  	DATABASE
  }
  
 -new g_LocalSqlFile[64] = "arp.ini"
-+// Legacy Roleplay: the arp.ini the core reads (upstream named configs/arp.ini here, a file the core never reads)
-+new g_LocalSqlFile[64] = "arp-legacy/arp.ini"
++// Legacy Roleplay: the file the database menu (arp_config) changes: the server owner's custom.ini, which the core reads over the
++// shipped arp.ini (upstream named configs/arp.ini here, a file the core never reads)
++new g_LocalSqlFile[64] = "arp-legacy/custom.ini"
  
  new g_DbMenu[] = "mDatabaseMenu"
  new g_MainMenu[] = "mConfigMenu"
-@@ -101,7 +102,7 @@ public plugin_init()
+@@ -101,7 +103,7 @@ public plugin_init()
  	new ConfigsDir[64]
  	get_configsdir(ConfigsDir,63)
  	
@@ -52,7 +55,7 @@ index bc9f860..4c5afd8 100644
  	format(g_LocalSqlFile,63,"%s/%s",ConfigsDir,g_LocalSqlFile)
  }
 diff --git a/base/addons/amxmodx/scripting/ARP_Core.sma b/base/addons/amxmodx/scripting/ARP_Core.sma
-index 89d585d..f9d36b7 100644
+index 89d585d..ce3dc0d 100644
 --- a/base/addons/amxmodx/scripting/ARP_Core.sma
 +++ b/base/addons/amxmodx/scripting/ARP_Core.sma
 @@ -64,7 +64,7 @@ new const g_TypeCvar[] = "arp_sql_type"
@@ -64,16 +67,17 @@ index 89d585d..f9d36b7 100644
  new g_Type[64] = "sqlite"
  
  new g_Authid[MAX_PLAYERS + 1][36]
-@@ -238,7 +238,7 @@ public plugin_init()
+@@ -238,7 +238,8 @@ public plugin_init()
  	
  	new ConfigsDir[128]
  	get_configsdir(ConfigsDir,127)
 -	server_cmd("exec %s/arp/arp.cfg",ConfigsDir)
 +	server_cmd("exec %s/arp-legacy/arp.cfg",ConfigsDir)   // Legacy Roleplay: configs/arp-legacy, not HAVOC 9's configs/arp
++	server_cmd("exec %s/arp-legacy/custom.cfg",ConfigsDir)   // Legacy Roleplay: the server owner's own cvars, after the defaults
  	
  	// I don't like doing this, but since TSRP generally
  	// has too many ents, I'm going to avoid spawning an
-@@ -789,11 +789,11 @@ public plugin_precache()
+@@ -789,11 +790,11 @@ public plugin_precache()
  	new MapName[33],ConfigFile[128]
  	
  	get_configsdir(ConfigFile,127)
@@ -87,7 +91,24 @@ index 89d585d..f9d36b7 100644
  	
  	if(!dir_exists(g_ConfigsDir))
  	{
-@@ -2418,7 +2418,7 @@ UTIL_ARP_FileOpen(FileName[],Mode[])
+@@ -810,6 +811,16 @@ public plugin_precache()
+ 
+ 	LoadConfigFile(File)
+ 
++	// Legacy Roleplay: the server owner's own settings over the defaults (custom.ini, which no update ships), then the map's
++	get_configsdir(ConfigFile,127)
++	add(ConfigFile,127,"/arp-legacy/custom.ini")
++	if(file_exists(ConfigFile))
++	{
++		File = fopen(ConfigFile,"r")
++		if(File)
++			LoadConfigFile(File)
++	}
++
+ 	format(ConfigFile,127,"%s/arp.ini",g_ConfigsDir)
+ 	if(file_exists(ConfigFile))
+ 	{
+@@ -2418,7 +2429,7 @@ UTIL_ARP_FileOpen(FileName[],Mode[])
  {
  	new FilePath[256]
  	get_configsdir(FilePath,255)

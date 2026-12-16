@@ -193,12 +193,14 @@ put("plugins.ini", [
   "; Note: must always be first",
   ...TS_SET.map((n) => "legacy/" + n + ".amxx"),
   "",
-  "; 3rd-Party Plugins go here (a plugin in plugins\\legacy\\ is legacy/<name>.amxx, one in plugins\\ just <name>.amxx)",
+  "; Your own plugins go in plugins-custom.ini beside this file, which no update ships or replaces (H9_RpMode makes it):",
+  "; docs\\LEGACY_ROLEPLAY.txt, section 7.",
   "",
 ].join("\r\n"), true);
 put(path.join("maps", "README.txt"), [
   "One folder per map, named as the map: maps\\<map>\\ holds that map's npcs.ini, jailmod.ini, rob.ini, zones.ini and the map's",
-  "own arp.ini, as stock Apollo RP reads them. docs\\LEGACY_ROLEPLAY.txt says how to set a map up with the stock commands.",
+  "own arp.ini, as stock Apollo RP reads them, and <map>.sql, which arp_config's Load Map SQL Data runs. No update ships these",
+  "folders. docs\\LEGACY_ROLEPLAY.txt says how to set a map up with the stock commands.",
   "",
 ].join("\r\n"), true);
 ok = true;
