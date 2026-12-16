@@ -8,16 +8,20 @@ on model files as they are on disk
                                    arms out ahead, facing two ways; then each run in frames over what the hand may be doing when
                                    it comes (nothing, the wrist, the throw, each implant gesture), that staying up, going down
                                    or coming up under it
-  shovepose_test view <folder>     every v_*.mdl under it: the left arm's sweep, the weapon pushed alone, akimbo, the akimbo
-                                   nudge, and the runs as above
+  shovepose_test view <folder>     every v_*.mdl under it: the sweep out and back as the game poses it, as one with no left
+                                   arm, and akimbo, and the runs as above
     A model with no arm to push with is listed, not a failure; one with no spine and legs found pushes with its arms alone.
     Failures, at any step: a bone that is no rotation; a bone that is no longer as far from its parent as it was (a stretched
     or broken arm); a bone that moves and is not in an arm that moves (all may move when the body drives, the shove's alone); a
     bone that jumps from one step to the next; a pose at 0, or back at 0, that is not the model's own; a pose that is not the
     same turned with the model; the body leaning more than kLeanMost; a foot that slides; a bone gone through the floor (below
     the lowest bone it started from). At the peak: a palm not out in front of the chest (the shove's nearly straight), facing
-    forward, the fingers up; a held hand turned (its gun's aim, akimbo both), or not gone forward enough; the two palms
-    crossed; the press moving both arms; the shove leaning less than kLeanLeast with a spine and legs. In the runs: a jump from
+    forward, the fingers up; a held hand turned less than kTiltLeast or more than kTiltMost by the shove, or turned at all by the
+    press; a held hand not gone forward enough (akimbo kAheadBoth); the two palms crossed; the press moving both arms, or
+    reaching as far as the shove; the shove leaning less than kLeanLeast with a spine and legs. First person, at the peak: the
+    shove's left hand less than kViewReach further from the eye or more than kViewRise higher; the shove's weapon less than
+    kViewAhead forward, or lower than it was; akimbo either gun less than kViewAheadBoth forward (the press: the left less than
+    kViewPoke, the right moved); the press's weapon moving more than kViewStill; the press's hand reaching as far as the shove's. In the runs: a jump from
     one frame to the next, the first and the last of the pulse included, and a shove or a press that does not take its time
     (0.40 to 0.50 s, 0.20 to 0.30 s). Exit code 1.
 
@@ -94,6 +98,16 @@ static const float kOut[2] = {0.62f, 0.50f};   // a palm's wrist at least this m
 static const float kStraight = 0.85f;          // the shove's at least this far from it (the arm nearly straight)
 static const float kAhead[2] = {0.30f, 0.12f}; // what is held goes at least this many arm lengths forward
 static const float kAheadOut[2] = {0.25f, 0.05f}; //   an arm already straight out ahead (aiming) by the body alone
+static const float kAheadBoth[2] = {0.45f, 0.20f};    // akimbo: each gun in the shove, the left one in the press
+static const float kAheadBothOut[2] = {0.32f, 0.10f}; //   the arms already straight out ahead
+static const float kTiltLeast = 10.0f, kTiltMost = 30.0f; // degrees a held hand is turned at the shove's peak
+// first person
+static const float kViewReach = 1.0f;   // units the shove's left hand goes further from the eye than it was, at least
+static const float kViewRise = 6.0f;    //   and at most this much higher than where it comes into the picture (its row's rise), or was
+static const float kViewAhead = 4.0f;   // units the shove's weapon goes forward, at least, and never lower than it was
+static const float kViewAheadBoth = 7.0f; // akimbo: each gun in the shove
+static const float kViewPoke = 3.0f;    //   the left gun in the press (the right one stays)
+static const float kViewStill = 1.5f;   // units the press's weapon moves at most
 static const float kFrame = 0.001f;            // seconds a frame, for a run over another animation
 static const float kTime[2][2] = {{0.40f, 0.50f}, {0.20f, 0.30f}};
 static const float kLeanLeast = 8.0f;          // the shove's lean at its peak, degrees (a model with a spine and legs found)
@@ -229,7 +243,13 @@ static std::string Sound(const Skeleton& s, const h9sh::Rig& r, int kind, int do
 
 // The pulse from 0 out to 1 and back to 0, in steps: each step sound and no jump; the same turned with the model; and at the peak
 // the hands where they should be
-static std::string Sweep(const Skeleton& s, const h9sh::Rig& r, int pulse, int hold, bool aim, float yaw, float* leanAt)
+static float AngleOf(const Mat& m)
+{
+	const float c = (m.m[0][0] + m.m[1][1] + m.m[2][2] - 1.0f) * 0.5f;
+	return acosf(fmaxf(-1.0f, fminf(1.0f, c))) / kDeg;
+}
+
+static std::string Sweep(const Skeleton& s, const h9sh::Rig& r, int pulse, int hold, bool aim, float yaw, float* leanAt, float* reach)
 {
 	static Bone in[kMaxBones], was[kMaxBones], b[kMaxBones], b0[kMaxBones], peak[kMaxBones];
 	const size_t bytes = sizeof(Bone) * s.n;
@@ -285,6 +305,10 @@ static std::string Sweep(const Skeleton& s, const h9sh::Rig& r, int pulse, int h
 	if (0 != memcmp(b, in, bytes))
 		return "not back where it was at 0";
 	*leanAt = LeanOf(r, in, peak, fwd);
+	*reach = 0.0f;
+	for (int a = 0; a < 2; a++)
+		if ((peakDone & (1 << a)) != 0)
+			*reach = fmaxf(*reach, Len(Org(peak[r.Arm(a).hand]) - Org(in[r.Arm(a).hand])));
 
 	// out: each palm well ahead of its shoulder (the shove's arm nearly straight), facing forward with the fingers up; what is held
 	// gone forward, keeping its aim
@@ -299,13 +323,16 @@ static std::string Sweep(const Skeleton& s, const h9sh::Rig& r, int pulse, int h
 		const bool held = hold == h9sh::HOLD_BOTH || (a == 1 && hold == h9sh::HOLD_RIGHT);
 		if (held)
 		{
-			if (RotGap(Rot(peak[arm.hand]), Rot(in[arm.hand])) > kAim)
+			// the shove turns it a little at the peak (the heel of the hand drives), the press never
+			const float turned = AngleOf(Rot(peak[arm.hand]) * T(Rot(in[arm.hand])));
+			if (kind == H9CA_SHOVE ? (turned < kTiltLeast || turned > kTiltMost) : RotGap(Rot(peak[arm.hand]), Rot(in[arm.hand])) > kAim)
 			{
-				snprintf(text, sizeof(text), "the %s hand that holds something is turned (its aim)", side);
+				snprintf(text, sizeof(text), "the %s hand that holds something is turned %.1f degrees at the peak", side, turned);
 				return text;
 			}
 			const float ahead = Dot(W - Org(in[arm.hand]), fwd) / len;
-			if (ahead < (aim ? kAheadOut : kAhead)[pulse])
+			const float* least = hold == h9sh::HOLD_BOTH ? (aim ? kAheadBothOut : kAheadBoth) : (aim ? kAheadOut : kAhead);
+			if (ahead < least[pulse])
 			{
 				snprintf(text, sizeof(text), "the %s hand that holds something goes only %.2f arm lengths forward (%.1f units)", side, ahead, ahead * len);
 				return text;
@@ -391,15 +418,10 @@ static void RunPose(const Skeleton& s, const h9sh::Rig& r, const PlayerArm& arm,
 	}
 	if (u.kind == H9CA_NONE || u.p <= 0.0f)
 		return;
-	const ViewPose& v = kKinds[u.kind].view;
 	if (!view)
 		h9sh::Pose(u.kind, r, kKinds[u.kind].player, u.p, u.up, 0.0f, hold, o);
-	else if (!va.ok || (akimbo && u.kind == H9CA_SHOVE))
-		h9sh::ViewJab(v, u.p, o, s.n, akimbo);
-	else if (akimbo)
-		h9sh::ViewNudge(va, v, u.p, o);
 	else
-		va.Apply(v, u.p, o, glow);
+		h9sh::PoseView(u.kind, va, kKinds[u.kind].view, u.p, u.up, akimbo, s.n, o);
 }
 
 // A pulse that comes while another animation (under) is up, run in frames as the game runs it (h9sh::Step), and on until the hand
@@ -488,6 +510,7 @@ static int Players(const char* folder)
 			body++;
 		else
 			printf("%s: no spine and legs found, the arms alone\n", e.path().string().c_str());
+		float reach[2][3][2][2] = {};
 		for (int pulse = 0; pulse < 2; pulse++)
 			for (int hold = 0; hold < 3; hold++)
 			{
@@ -495,7 +518,7 @@ static int Players(const char* folder)
 					for (int y = 0; y < 2; y++)
 					{
 						float lean = 0.0f;
-						const std::string why = Sweep(s, r, pulse, hold, aim != 0, y == 0 ? 0.0f : 137.0f, &lean);
+						const std::string why = Sweep(s, r, pulse, hold, aim != 0, y == 0 ? 0.0f : 137.0f, &lean, &reach[pulse][hold][aim][y]);
 						if (!why.empty())
 						{
 							bad++;
@@ -522,56 +545,90 @@ static int Players(const char* folder)
 						}
 					}
 			}
+		// the press reaches less far than the shove
+		for (int hold = 0; hold < 3; hold++)
+			for (int aim = 0; aim < 2; aim++)
+				if (reach[1][hold][aim][0] >= reach[0][hold][aim][0])
+				{
+					bad++;
+					printf("%s: FAIL %s%s: the press's hand goes %.1f units, the shove's only %.1f\n", e.path().string().c_str(), kHoldName[hold],
+						aim ? ", the arms out" : "", reach[1][hold][aim][0], reach[0][hold][aim][0]);
+				}
 	}
 	printf("%d models, %d with an arm to push with (%d with both, %d with the body), the shove's lean %.1f to %.1f degrees, %d failures\n", models, with, both,
 		body, leanLeast, leanMost, bad);
 	return bad != 0 || with == 0 ? 1 : 0;
 }
 
-// a view model: the pulse's sweep on the left arm, the weapon pushed alone, akimbo, the akimbo nudge
-static std::string ViewSweep(const Skeleton& s, const ViewArm& va, int pulse, int how)
+// a view model: the pulse out from 0 to 1 and back (h9sh::PoseView). how: 0 as it is (its left arm), 1 the weapon alone (as one
+// with no left arm), 2 akimbo. reach: units the left hand goes further from the eye (how 0)
+static std::string ViewSweep(const Skeleton& s, const ViewArm& va, int pulse, int how, float* reach)
 {
-	static Bone was[kMaxBones], b[kMaxBones];
+	static Bone was[kMaxBones], b[kMaxBones], peak[kMaxBones];
+	static const ViewArm none = {};
+	const ViewArm& a = how == 1 ? none : va;
+	const int kind = kPulse[pulse];
 	const size_t bytes = sizeof(Bone) * s.n;
-	char text[96];
+	char text[160];
 	memcpy(was, s.idle, bytes);
-	for (int step = 0; step <= kSteps; step++)
+	for (int step = 0; step <= 2 * kSteps; step++)
 	{
-		const float p = (float)step / kSteps;
+		const bool out = step <= kSteps;
+		const float p = out ? (float)step / kSteps : (float)(2 * kSteps - step) / kSteps, pWas = out ? (float)(step - 1) / kSteps : (float)(2 * kSteps - step + 1) / kSteps;
 		memcpy(b, s.idle, bytes);
-		Vec glow;
-		bool shows = false;
-		if (how == 0)
-			shows = va.Apply(Row(pulse).view, p, b, glow);
-		else if (how == 1)
-			h9sh::ViewJab(Row(pulse).view, p, b, s.n, false);
-		else if (how == 2)
-			h9sh::ViewJab(Row(pulse).view, p, b, s.n, true);
-		else
-			h9sh::ViewNudge(va, Row(pulse).view, p, b);
-		if (step == 0 && 0 != memcmp(b, s.idle, bytes))
-			return "moves at 0";
+		h9sh::PoseView(kind, a, Row(pulse).view, p, out, how == 2, s.n, b);
+		if (p == 0.0f && 0 != memcmp(b, s.idle, bytes))
+			return out ? "moves at 0" : "not back where it was at 0";
+		const bool swap = a.ok && how == 0 && step > 0 && (pWas < kSwap) != (p < kSwap); // the left arm changes out of sight
 		for (int i = 0; i < s.n; i++)
 		{
-			if (!IsRotation(b[i]) && !(how == 0 && shows && va.sub[i] != 0 && IsFolded(b[i])))
+			if (!IsRotation(b[i]) && !(a.ok && va.sub[i] != 0 && IsFolded(b[i])))
 			{
 				snprintf(text, sizeof(text), "bone %d is no rotation at %.3f", i, p);
 				return text;
 			}
-			if ((how == 2 || how == 3) && RotGap(Rot(b[i]), Rot(s.idle[i])) > 1e-5f)
-			{
-				snprintf(text, sizeof(text), "bone %d turns (akimbo keeps the aim) at %.3f", i, p);
-				return text;
-			}
-			const bool swap = how == 0 && va.sub[i] != 0 && p >= kSwap && p - 1.5f / kSteps < kSwap; // out of sight
 			const float d = Len(Org(b[i]) - Org(was[i]));
-			if (!swap && d > kJump)
+			if (step > 0 && !(swap && va.sub[i] != 0) && d > kJump)
 			{
-				snprintf(text, sizeof(text), "bone %d jumps %.2f units at %.3f", i, d, p);
+				snprintf(text, sizeof(text), "bone %d jumps %.2f units at %.3f %s", i, d, p, out ? "out" : "back");
 				return text;
 			}
 		}
+		if (step == kSteps)
+			memcpy(peak, b, bytes);
 		memcpy(was, b, bytes);
+	}
+
+	// at the peak: the left hand out ahead, not up; the weapon forward and not lower (the press's nearly still); akimbo both guns
+	*reach = 0.0f;
+	if (how == 0)
+	{
+		const Vec h0 = Org(s.idle[va.hand]), h1 = Org(peak[va.hand]);
+		*reach = h1.x - h0.x;
+		const float from = fmaxf(h0.z, Row(pulse).view.rise[2]);
+		if ((kind == H9CA_SHOVE && *reach < kViewReach) || h1.z - from > kViewRise)
+		{
+			snprintf(text, sizeof(text), "the left hand goes %.1f units further and %.1f up", h1.x - h0.x, h1.z - from);
+			return text;
+		}
+	}
+	const unsigned char* group = a.ok ? va.sub : nullptr;
+	const Vec w = h9sh::Middle(group, false, s.n, peak) - h9sh::Middle(group, false, s.n, s.idle);
+	if (how == 2)
+	{
+		const Vec l = h9sh::Middle(va.sub, true, s.n, peak) - h9sh::Middle(va.sub, true, s.n, s.idle);
+		const bool ok = kind == H9CA_SHOVE ? (l.x >= kViewAheadBoth && w.x >= kViewAheadBoth) : (l.x >= kViewPoke && Len(w) < 0.01f);
+		if (!ok || l.z < -0.05f || w.z < -0.05f)
+		{
+			snprintf(text, sizeof(text), "the left gun goes %.1f forward %.1f up, the right %.1f forward %.1f up", l.x, l.z, w.x, w.z);
+			return text;
+		}
+		return std::string();
+	}
+	if ((kind == H9CA_SHOVE ? w.x < kViewAhead : Len(w) > kViewStill) || w.z < -0.05f)
+	{
+		snprintf(text, sizeof(text), "the weapon goes %.1f forward, %.1f up", w.x, w.z);
+		return text;
 	}
 	return std::string();
 }
@@ -584,7 +641,8 @@ static int Views(const char* folder)
 	static ViewArm va;
 	static h9sh::Rig none;
 	static PlayerArm noArm;
-	static const char* const kHow[4] = {"the left arm", "the weapon alone", "akimbo", "the akimbo nudge"};
+	static const char* const kHow[3] = {"the left arm", "the weapon alone", "akimbo"};
+	float reach[2][3] = {};
 	int unders[16];
 	const int nUnders = Unders(unders);
 	for (const auto& e : fs::recursive_directory_iterator(folder))
@@ -609,11 +667,17 @@ static int Views(const char* folder)
 		std::string why;
 		for (int pulse = 0; pulse < 2 && why.empty(); pulse++)
 		{
-			for (int how = va.ok ? 0 : 1; how < (va.ok ? 4 : 3) && why.empty(); how++)
+			for (int how = va.ok ? 0 : 1; how < (va.ok ? 3 : 2) && why.empty(); how++)
 			{
-				why = ViewSweep(s, va, pulse, how);
+				why = ViewSweep(s, va, pulse, how, &reach[pulse][how]);
 				if (!why.empty())
 					why = std::string(Row(pulse).name) + ", " + kHow[how] + ": " + why;
+			}
+			if (pulse == 1 && why.empty() && va.ok && reach[1][0] >= reach[0][0])
+			{
+				char text[96];
+				snprintf(text, sizeof(text), "the press's hand goes %.1f units further, the shove's only %.1f", reach[1][0], reach[0][0]);
+				why = text;
 			}
 			for (int k = 0; k < nUnders && why.empty(); k++)
 				for (int mode = 0; mode < (unders[k] == H9CA_NONE ? 1 : 3) && why.empty(); mode++)
@@ -684,13 +748,7 @@ static int Pose(char** a, int n)
 		static ViewArm va;
 		va.Read(f);
 		const bool akimbo = Has(a, n, 5, "akimbo");
-		Vec glow;
-		if (!va.ok || (akimbo && !press))
-			h9sh::ViewJab(k.view, p, b, s.n, akimbo);
-		else if (akimbo)
-			h9sh::ViewNudge(va, k.view, p, b);
-		else
-			va.Apply(k.view, p, b, glow);
+		h9sh::PoseView(press ? H9CA_PRESS : H9CA_SHOVE, va, k.view, p, true, akimbo, s.n, b);
 	}
 	else
 	{

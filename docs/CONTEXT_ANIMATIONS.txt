@@ -15,15 +15,19 @@ and the others see his model's TS throw. Its switch is cl_h9_quickthrow_view, no
 
 The SHOVE uses the whole body: when a player shoves someone with h9_shovemod (/shove, the use key, or Shove in the use key's
 menu on a player or an NPC), he first draws back a little (about 0.08 seconds: the chest back, the hands drawn in), then
-drives forward: the hips go forward and a little down (the knees bend, the feet stay where they are), the back leans about 12
+drives forward: the hips go forward and a little down (the knees bend, the feet stay where they are), the back leans about 14
 degrees forward with the head on it, the shoulders roll forward, and both hands push out at chest height, the arms nearly
 straight, the palms forward. Then a short hold and everything comes back, about 0.45 seconds in all.
 A hand that holds something (a gun, a knife, the flashlight) does not let go: that arm pushes it forward, about 10 units, and
-what it holds keeps pointing the same way; the free left palm pushes out beside it. AKIMBO (a gun in each hand: the berettas,
-the akimbo Mk23s, Uzis, golden colts, Five-sevens and Skorpions) opens no palm: both arms push their guns forward, both
-keeping their aim. A model with one arm that can be found pushes with that one; a Mech, or a model with no hand, does nothing.
-In first person the left arm comes up further, pushing, and the weapon is punched forward and dips a little, then comes back;
-the camera does not move. An akimbo view model, and one with no left arm, has its weapons pushed straight forward. It is on
+turns it about 18 degrees at the peak (the muzzle up a little and rolled outward), as a palm that drives with the heel of the
+hand while the fingers keep the grip; it is back on its aim as the shove ends. The free left palm pushes out beside it. AKIMBO
+(a gun in each hand: the berettas, the akimbo Mk23s, Uzis, golden colts, Five-sevens and Skorpions) opens no palm: both arms
+drive their guns forward about 10 to 12 units with the same body drive, the two turned as mirrors. A model with one arm that
+can be found pushes with that one; a Mech, or a model with no hand, does nothing.
+In first person the left palm drives straight out from low in the middle of the picture, away from you, the forearm from the
+bottom left, the fingers up. The weapon is drawn back a little in the wind-up, then punched forward and up a touch and turned
+as on the model, then comes back; the camera does not move. Akimbo both guns punch forward, each turned about its own hand; a
+view model with no left arm has its weapon punched alone. It is on
 every map. After the shove has worked, the plugin plays the event events/h9_shove.sc; the engine sends it to every game that
 can see the shover, his own too, and client.dll runs the push once (cl_dll\h9_ctxanim.cpp, H9CtxAnim_Shove). It is no state:
 someone who comes round the corner afterwards sees nothing. Its switch is cl_h9_shovepose. No light, and no sound but the
@@ -32,8 +36,9 @@ shove's own (h9/shove/shove.wav, from the plugin).
 The PRESS is a light shove: when a player uses a button (a lift's or a door's: func_button, func_rot_button,
 momentary_rot_button) or a door (func_door, func_door_rotating) with the use key, one hand pushes out a little and back, about
 a quarter of a second, with a hint of the shoulder and no body. On his model it is the right palm when his hands are empty,
-else the left; the other arm and what it holds stay where they are. Akimbo, the left gun nudges forward a little, keeping its
-aim. In first person the left hand comes up pressing. A locked door counts (the player still tries it). A door that opens as
+else the left; the other arm and what it holds stay where they are, and a held gun never turns. Akimbo, the left gun pokes
+forward about 5 units, keeping its aim. In first person the left hand pokes forward, lower in the picture and half as far as
+the shove's, and the weapon stays nearly still (akimbo: the left gun pokes forward). A locked door counts (the player still tries it). A door that opens as
 he walks into it does not count, nor one a button opens for him. Holding the use key presses once: a use counts only after
 half a second with none (a turning valve is used every moment it is held). On Apollo RP, a property door that ARP_Core keeps
 shut to him opens the door's menu and presses nothing; Knock in that menu presses (ARP_H9Ctx asks h9_shovemod for it). The
@@ -155,9 +160,13 @@ Two things: a row and a trigger. Say it is a phone held to the ear.
        ctxanim_test player <game>\models\player        every player model, and the file put back after the draw
        shovepose_test player <game>\models\player     the shove and the press on every player model, empty-handed, holding
                                                        and akimbo: no stretched or broken arm, no jump (also over the wrist,
-                                                       the throw and each gesture), aim kept, the lean within 16 degrees,
-                                                       the feet still, nothing through the floor
-       shovepose_test view <game>\models               the shove and the press on every view model, akimbo too
+                                                       the throw and each gesture), a held hand turned 10 to 30 degrees at
+                                                       the shove's peak and back on its aim (the press: aim kept), the guns
+                                                       gone far enough forward, the press shorter than the shove, the lean
+                                                       within 16 degrees, the feet still, nothing through the floor
+       shovepose_test view <game>\models               the shove and the press on every view model, akimbo too: the left
+                                                       hand further from the eye and not much higher, the weapon forward and
+                                                       not lower, the press shorter and its weapon nearly still
      and "ctxanim_test pose ..." writes one posed model for a picture (tests\ctxanim_test.cpp says the format).
 
 The server command:

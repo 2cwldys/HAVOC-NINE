@@ -63,16 +63,16 @@ static const Kind kKinds[H9CA_COUNT] = {
 	},
 	{
 		// a shove (h9_shovemod): both hands driven out at the chest, the palms to the front, and back, once (the event starts it, it
-		// goes back by itself when it is out). In first person the left hand comes up pushing and the weapon is punched forward and
-		// down with it. The player pose is the left arm's; the right does its mirror with an empty hand, and pushes what it holds
+		// goes back by itself when it is out). In first person the left palm drives straight out from low in the middle of the picture
+		// (from rise to wrist), the forearm from the bottom left; the weapon is punched by h9_shovepose_calc.h (ViewPunch), not here. The player pose is the left arm's; the right does its mirror with an empty hand, and pushes what it holds
 		// forward; the body drives into it (h9_shovepose_calc.h: the wind-up in the first part of "up", the hips, the lean, the
 		// shoulders). No light, no sound (the plugin's shove.wav)
 		"shove", 0.18f, 0.22f,
 		{
-			{23.0f, 5.0f, -6.5f}, {0.80f, -0.30f, 0.50f}, {-0.90f, 0.10f, 0.40f}, -55.0f, {8, 10, 6},
+			{27.0f, 2.0f, -6.5f}, {0.88f, -0.30f, 0.36f}, {-0.90f, 0.10f, 0.40f}, -60.0f, {8, 10, 6},
 			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
-			{4, 11, -26}, {6, 6, -22},
-			{6.5f, 0.0f, -1.0f}, 2, -1,
+			{4, 11, -26}, {9, 2, -11},
+			{0.0f, 0.0f, 0.0f}, 0, 0,
 		},
 		{
 			{0.94f, -0.12f, -0.24f}, {0.0f, 0.50f, -1.0f}, -70, {8, 10, 6}, 0,
@@ -84,13 +84,13 @@ static const Kind kKinds[H9CA_COUNT] = {
 	},
 	{
 		// a press (h9_shovemod: a lift button or a door used): a lighter shove, one hand out a little and back, once. In first person the
-		// left hand comes up pressing; on the player model the right palm when that hand is empty, else the left (h9_shovepose_calc.h)
+		// left hand pokes forward, lower and half as far as the shove's, the weapon nearly still; on the player model the right palm when that hand is empty, else the left (h9_shovepose_calc.h)
 		"press", 0.09f, 0.14f,
 		{
-			{19.0f, 4.0f, -5.0f}, {0.85f, -0.25f, 0.45f}, {-0.90f, 0.10f, 0.40f}, -40.0f, {10, 14, 10},
+			{18.0f, 3.0f, -9.0f}, {0.92f, -0.25f, 0.30f}, {-0.90f, 0.10f, 0.40f}, -40.0f, {10, 14, 10},
 			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
-			{4, 11, -26}, {6, 6, -22},
-			{1.5f, 0.0f, 0.3f}, 0, -1,
+			{4, 11, -26}, {10, 3, -13},
+			{0.6f, 0.0f, 0.2f}, 0, 0,
 		},
 		{
 			{0.76f, -0.05f, -0.08f}, {0.0f, 0.50f, -1.0f}, -45, {10, 14, 10}, 0,

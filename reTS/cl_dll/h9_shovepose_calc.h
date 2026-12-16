@@ -14,7 +14,7 @@
 // their clavicles (Shoulder), and the arms out: each empty hand nearly straight out at the chest, the back of the hand to the face
 // and the hand bent back, so the palm faces forward (the left as the row says, the right its mirror); a hand that holds something
 // (a gun, a knife, the flashlight) pushes that forward instead, kJab arm lengths ahead of where it was, keeping its way in the
-// world, so what it holds keeps its aim (Push), and the left palm then goes a little further out beside it. The way back is the
+// world, so what it holds keeps its aim, turned a little at the peak (Push), and the left palm then goes a little further out beside it. The way back is the
 // drive undone, with no wind-up.
 // AKIMBO (a gun in each hand, HOLD_BOTH): no palm opens; both arms push their guns forward, both keeping their aim.
 //
@@ -25,9 +25,13 @@
 // allowed, as the held flashlight's; a leg is a chain of three going down from the bone the spine starts on). A model with one arm
 // that can be found pushes with that one; one with none (a Mech, a claw) does nothing.
 //
-// THE VIEW MODEL. The left arm is the row's own (ViewArm), and the weapon is pushed forward and dips (its "aside"). A view model with
-// no left arm to raise, and an akimbo one, has the weapons pushed forward alone (ViewJab; akimbo straight forward, keeping the aim);
-// the press on an akimbo one nudges the left arm and its gun alone (ViewNudge).
+// THE VIEW MODEL (PoseView). The left arm is the row's own (ViewArm): the shove's palm drives straight out from low in the middle of
+// the picture, the press's is lower and goes half as far. The shove's weapon is punched forward and up a touch, drawn back a little in
+// the wind-up, and turned as the held hand is (ViewPunch); the press's stays nearly still. Akimbo both guns are punched, each turned
+// about its own hand; the press pokes the left one (ViewNudge). A view model with no left arm has its weapon punched alone.
+//
+// THE HELD HAND turns a little in the shove (kHeldUp, kHeldOut), as a palm that opens toward what it pushes while the fingers keep the
+// grip, and is back on its aim as the shove ends; akimbo the two turn as mirrors. The press never turns it.
 #pragma once
 
 #include "h9_ctxanim_kinds.h"
@@ -38,9 +42,15 @@ namespace h9sh
 using namespace h9ca;
 
 const float kJab = 0.45f;          // arm lengths a hand that holds something goes forward with it, in a shove
+const float kJabBoth = 0.70f;      //   akimbo, each gun
 const float kDraw = 0.10f;         //   and back in the wind-up
-const float kPressJab = 0.18f;     // in a press (akimbo: the left gun)
-const float kLean = 12.0f;         // degrees the upper body leans forward, out (the shove)
+const float kShoulderHeld = 1.6f;  //   the shoulder of an arm that holds something rolled forward (its arm is out already)
+const float kHeldUp = 16.0f;       //   the held hand turned at the peak, so the heel of the hand drives: the muzzle up, degrees
+const float kHeldOut = 9.0f;       //   and rolled outward (the right hand's top to the right, the left's to the left)
+const float kPressJab = 0.18f;     // in a press: the left gun akimbo
+const float kPressJabBoth = 0.35f;
+const float kPressShoulderBoth = 1.8f;
+const float kLean = 14.0f;         // degrees the upper body leans forward, out (the shove)
 const float kWindLean = 4.0f;      //   and back in the wind-up
 const float kLeanMost = 16.0f;     // (the test's limit, either way)
 const float kShoulder = 0.5f;      // the shoulders rolled forward on their clavicles: this much of the clavicle's length
@@ -247,16 +257,18 @@ inline void Solve(int n, int a, int b, int c, const unsigned char* subA, const u
 	TurnAbout(subC, n, turn * T(Rot(bones[c])), Org(bones[c]), bones);
 }
 
-// Where a held hand is wanted: jab arm lengths ahead of where it is; and its turn now, which it keeps
+// Where a held hand is wanted: jab arm lengths ahead of where it is; and its turn now, turned by tilt (0 to 1) of the shove's turn
+// (side 0 the left hand, 1 the right): the muzzle up and rolled outward, as a palm that drives with the heel of the hand
 struct Want
 {
 	Vec at;
 	Mat turn;
 };
-inline Want WantOf(const PlayerArm& a, float jab, float yawDegrees, const Bone* b)
+inline Want WantOf(const PlayerArm& a, float jab, float yawDegrees, const Bone* b, int side = 1, float tilt = 0.0f)
 {
 	const float arm = Len(Org(b[a.fore]) - Org(b[a.upper])) + Len(Org(b[a.hand]) - Org(b[a.fore]));
-	Want w = {Org(b[a.hand]) + Forward(yawDegrees) * (jab * arm), Rot(b[a.hand])};
+	const Mat t = Turn(Forward(yawDegrees), (side == 1 ? kHeldOut : -kHeldOut) * kDeg * tilt) * Turn(LeftOf(yawDegrees), -kHeldUp * kDeg * tilt);
+	Want w = {Org(b[a.hand]) + Forward(yawDegrees) * (jab * arm), t * Rot(b[a.hand])};
 	return w;
 }
 
@@ -348,7 +360,7 @@ inline int Shove(const Rig& r, const PlayerPose& pose, float p, bool out, float 
 	Want w[2];
 	for (int side = 0; side < 2; side++)
 		if (held[side])
-			w[side] = WantOf(r.Arm(side), kJab * s.drive - kDraw * s.wind, yawDegrees, b);
+			w[side] = WantOf(r.Arm(side), (hold == HOLD_BOTH ? kJabBoth : kJab) * s.drive - kDraw * s.wind, yawDegrees, b, side, s.drive);
 	// the body
 	if (Hips(r, s.drive, yawDegrees, b))
 		done |= 4;
@@ -369,7 +381,7 @@ inline int Shove(const Rig& r, const PlayerPose& pose, float p, bool out, float 
 		const PlayerArm& a = r.Arm(side);
 		if (!a.ok)
 			continue;
-		Shoulder(r, side, kShoulder * s.drive - kWindShoulder * s.wind, yawDegrees, b);
+		Shoulder(r, side, (held[side] ? kShoulderHeld : kShoulder) * s.drive - kWindShoulder * s.wind, yawDegrees, b);
 		if (held[side])
 			Push(r, side, w[side], b);
 		else
@@ -396,8 +408,8 @@ inline int Press(const Rig& r, const PlayerPose& pose, float p, float yawDegrees
 	const PlayerArm& a = r.Arm(side);
 	if (!a.ok)
 		return 0;
-	const Want w = WantOf(a, kPressJab * q, yawDegrees, b);
-	Shoulder(r, side, kPressShoulder * q, yawDegrees, b);
+	const Want w = WantOf(a, (hold == HOLD_BOTH ? kPressJabBoth : kPressJab) * q, yawDegrees, b);
+	Shoulder(r, side, (hold == HOLD_BOTH ? kPressShoulderBoth : kPressShoulder) * q, yawDegrees, b);
 	if (hold == HOLD_BOTH)
 		Push(r, side, w, b);
 	else
@@ -411,28 +423,86 @@ inline int Pose(int kind, const Rig& r, const PlayerPose& pose, float p, bool ou
 	return kind == H9CA_PRESS ? Press(r, pose, p, yawDegrees, hold, b) : Shove(r, pose, p, out, yawDegrees, hold, b);
 }
 
-// A view model with no left arm to raise, or an akimbo one: all of it pushed out and back with p, as the row pushes the weapon;
-// straight, keeping the aim. The bones are in the view model's own space.
-inline void ViewJab(const ViewPose& pose, float p, Bone* b, int n, bool straight)
+// ---- the view model (its own space: x forward, y left, z up, the eye the origin) ----------------------------------------------
+
+const float kViewMove[3] = {7.0f, 0.0f, 1.2f};        // the weapon punched forward and up a touch at the shove's peak
+const float kViewMoveBoth[3] = {10.0f, 0.0f, 1.0f};   //   akimbo, each gun
+const float kViewPull = 0.3f;                         //   drawn back this much of it in the wind-up
+const float kViewUp = 14.0f, kViewOut = 8.0f;         //   turned, as the held hand on a player model (kHeldUp, kHeldOut)
+const float kViewNudge[3] = {5.0f, 0.0f, 0.3f};       // the akimbo press: the left gun poked forward
+
+// where the bones of a group are on average (group nullptr: all; in: the bones marked, else the others)
+inline Vec Middle(const unsigned char* group, bool in, int n, const Bone* b)
 {
-	if (p <= 0.0f)
-		return;
-	const float g = Ease(p / kAside);
-	const Mat aside = straight ? Turn(V(0, 0, 1), 0.0f) : Turn(V(0, 0, 1), pose.asideYaw * kDeg * g) * Turn(V(0, 1, 0), pose.asidePitch * kDeg * g);
-	const Vec move = V(pose.asideMove) * g;
+	Vec c = V(0, 0, 0);
+	int k = 0;
 	for (int i = 0; i < n; i++)
-		Set(b[i], aside * Rot(b[i]), aside * Org(b[i]) + move);
+		if (group == nullptr || (group[i] != 0) == in)
+		{
+			c = c + Org(b[i]);
+			k++;
+		}
+	return k > 0 ? c * (1.0f / k) : c;
 }
 
-// The press on an akimbo view model: the left arm and its gun alone nudged forward (as the row's weapon), keeping the aim
-inline void ViewNudge(const ViewArm& va, const ViewPose& pose, float p, Bone* b)
+// A weapon punched by the shove's shape s: move at the peak (back kViewPull of it in the wind-up), turned about pivot, the muzzle up and
+// rolled outward (left: the left hand's gun). The bones of a group as Middle's.
+inline void ViewPunch(const unsigned char* group, bool in, int n, const Vec& pivot, const Vec& move, bool left, const Shape& s, Bone* b)
+{
+	const Mat t = Turn(V(1, 0, 0), (left ? -kViewOut : kViewOut) * kDeg * s.drive) * Turn(V(0, 1, 0), -kViewUp * kDeg * s.drive);
+	const Vec m = move * (s.drive - kViewPull * s.wind);
+	for (int i = 0; i < n; i++)
+		if (group == nullptr || (group[i] != 0) == in)
+			Set(b[i], t * Rot(b[i]), pivot + t * (Org(b[i]) - pivot) + m);
+}
+
+// The press on an akimbo view model: the left arm and its gun alone poked forward, keeping the aim
+inline void ViewNudge(const ViewArm& va, float p, Bone* b)
 {
 	if (!va.ok || p <= 0.0f)
 		return;
-	const Vec move = V(pose.asideMove) * Ease(p / kAside);
+	const Vec move = V(kViewNudge) * Ease(p);
 	for (int i = 0; i < va.n; i++)
 		if (va.sub[i] != 0)
 			Set(b[i], Rot(b[i]), Org(b[i]) + move);
+}
+
+// A pulse on a view model at p (out: on its way out), over the pose it is in: the left arm as the row has it (va.Apply: the shove's
+// arm drives out from low in the middle, the press's is lower and shorter, the press's weapon nearly still), and the shove's weapon
+// punched (ViewPunch). Akimbo: the shove punches both guns, each turned about its own hand, the press pokes the left one. A model
+// with no left arm (va not ok) has its weapon punched alone. n: the model's bones.
+inline void PoseView(int kind, const ViewArm& va, const ViewPose& pose, float p, bool out, bool akimbo, int n, Bone* b)
+{
+	if (p <= 0.0f)
+		return;
+	const Shape s = ShapeOf(kind, p, out);
+	if (akimbo && va.ok)
+	{
+		if (kind == H9CA_PRESS)
+			ViewNudge(va, p, b);
+		else
+		{
+			ViewPunch(va.sub, true, n, Org(b[va.hand]), V(kViewMoveBoth), true, s, b);
+			ViewPunch(va.sub, false, n, Middle(va.sub, false, n, b), V(kViewMoveBoth), false, s, b);
+		}
+		return;
+	}
+	if (!va.ok)
+	{
+		if (kind == H9CA_SHOVE)
+			ViewPunch(nullptr, true, n, Middle(nullptr, true, n, b), V(kViewMove), false, s, b);
+		else
+		{
+			const Vec m = V(pose.asideMove) * Ease(p);
+			for (int i = 0; i < n; i++)
+				Set(b[i], Rot(b[i]), Org(b[i]) + m);
+		}
+		return;
+	}
+	Vec at;
+	va.Apply(pose, p, b, at);
+	if (kind == H9CA_SHOVE)
+		ViewPunch(va.sub, false, n, Middle(va.sub, false, n, b), V(kViewMove), false, s, b);
 }
 
 // ---- the time --------------------------------------------------------------------------------------------------------------------

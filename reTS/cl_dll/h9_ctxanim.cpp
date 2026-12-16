@@ -632,16 +632,10 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	}
 	if (shove)
 	{
-		// over it, from where the arm is (its light goes out). Akimbo no palm opens: the shove pushes both guns straight forward,
-		// keeping their aim, the press the left one alone
-		const ViewPose& v = KindOf(s.kind).view;
-		Vec at;
-		if (jab)
-			h9sh::ViewJab(v, s.p, bones, n, akimbo);
-		else if (akimbo)
-			h9sh::ViewNudge(arm, v, s.p, bones);
-		else
-			arm.Apply(v, s.p, bones, at);
+		// over it, from where the arm is (its light goes out). Akimbo no palm opens: the shove punches both guns, the press pokes the
+		// left one; a model with no left arm has its weapon punched alone
+		static const ViewArm s_none = {};
+		h9sh::PoseView(s.kind, jab && !arm.ok ? s_none : arm, KindOf(s.kind).view, s.p, s.up, akimbo, n, bones);
 	}
 	for (int i = 0; i < n; i++)
 	{

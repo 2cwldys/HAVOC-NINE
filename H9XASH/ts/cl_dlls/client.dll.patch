@@ -2528,3 +2528,25 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
 
     client.dll MD5 : 8464c89441a0dc3fdbd0a8ae36bb8d6c
+
+169. The shove in first person drives forward; held guns turn with the push; akimbo pushes harder (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   In first person the shove's left hand rose to the side like a wave and the gun dipped. Now the palm drives straight out from low
+   in the middle of the picture, away from the eye, the forearm from the bottom left, the fingers up (the row's rise and wrist); the
+   weapon is drawn back a little in the wind-up, then punched forward and up a touch and turned as below, and comes back
+   (h9_shovepose_calc.h: ViewPunch, PoseView, which the game, the test and the pictures all call; the row's own aside is 0). The press
+   pokes lower and half as far, its weapon nearly still. A held gun in the shove now turns about 18 degrees at the peak (the muzzle up
+   16, rolled outward 9), as a palm that drives with the heel of the hand, and is back on its aim as the shove ends; akimbo the two
+   turn as mirrors; the press never turns it. Akimbo pushes harder: each gun about 10 units forward in TS's aim_akimbo stance (the
+   shoulders roll further, the arms are out already), both punched clearly forward in first person, each turned about its own hand;
+   the akimbo press pokes the left gun about 4 units (5 in first person). The lean is 14 degrees for every shove. tests:
+   shovepose_test player, 292 models, 0 failures (new: a held hand turned 10 to 30 degrees at the shove's peak and back on its aim,
+   the press keeping it; akimbo guns at least 0.45 arm lengths forward, 0.32 with the arms already straight; the press reaching less
+   far than the shove); shovepose_test view, 416 view models, 0 failures (new: the shove's left hand further from the eye and at most
+   6 units higher than where it comes into the picture; the weapon forward and not lower; akimbo both guns at least 7 units forward,
+   the press's left at least 3; the press's weapon still and its hand shorter than the shove's). Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 2946b130085f9364f3d82c4289d20499
