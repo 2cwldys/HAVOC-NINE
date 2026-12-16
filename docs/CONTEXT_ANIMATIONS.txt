@@ -13,16 +13,37 @@ second, while the weapon stays raised and only sways a little. It is the thrower
 h9_anim says: the server's message H9QThrow starts it (cl_dll\h9_quickthrow.cpp, H9QuickThrow_ArmUp), nothing is sent back,
 and the others see his model's TS throw. Its switch is cl_h9_quickthrow_view, not cl_h9_wrist. No light, no sound of its own.
 
-The SHOVE uses both arms: when a player shoves someone with h9_shovemod (/shove, the use key, or Shove in the use key's menu on
-a player or an NPC), his hands push out at chest height, the palms forward, and come back, about a third of a second in all.
-A hand that holds something (a gun, a knife, the flashlight) does not let go: that arm pushes it forward with the other hand,
-and what it holds keeps pointing the same way. A model with one arm that can be found pushes with that one; a Mech, or a model
-with no hand, does nothing. In first person the left arm comes up pushing and the weapon is pushed forward with it; a view
-model with no left arm only has the weapon pushed. It is on every map. After the shove has worked, the plugin plays the event
-events/h9_shove.sc; the engine sends it to every game that can see the shover, his own too, and client.dll runs the push once
-(cl_dll\h9_ctxanim.cpp, H9CtxAnim_Shove). It is no state: someone who comes round the corner afterwards sees nothing. Its
-switch is cl_h9_shovepose. No light, and no sound but the shove's own (h9/shove/shove.wav, from the plugin). If the wrist is up
-when the shove comes, the arm jumps from it to the start of the shove.
+The SHOVE uses the whole body: when a player shoves someone with h9_shovemod (/shove, the use key, or Shove in the use key's
+menu on a player or an NPC), he first draws back a little (about 0.08 seconds: the chest back, the hands drawn in), then
+drives forward: the hips go forward and a little down (the knees bend, the feet stay where they are), the back leans about 12
+degrees forward with the head on it, the shoulders roll forward, and both hands push out at chest height, the arms nearly
+straight, the palms forward. Then a short hold and everything comes back, about 0.45 seconds in all.
+A hand that holds something (a gun, a knife, the flashlight) does not let go: that arm pushes it forward, about 10 units, and
+what it holds keeps pointing the same way; the free left palm pushes out beside it. AKIMBO (a gun in each hand: the berettas,
+the akimbo Mk23s, Uzis, golden colts, Five-sevens and Skorpions) opens no palm: both arms push their guns forward, both
+keeping their aim. A model with one arm that can be found pushes with that one; a Mech, or a model with no hand, does nothing.
+In first person the left arm comes up further, pushing, and the weapon is punched forward and dips a little, then comes back;
+the camera does not move. An akimbo view model, and one with no left arm, has its weapons pushed straight forward. It is on
+every map. After the shove has worked, the plugin plays the event events/h9_shove.sc; the engine sends it to every game that
+can see the shover, his own too, and client.dll runs the push once (cl_dll\h9_ctxanim.cpp, H9CtxAnim_Shove). It is no state:
+someone who comes round the corner afterwards sees nothing. Its switch is cl_h9_shovepose. No light, and no sound but the
+shove's own (h9/shove/shove.wav, from the plugin).
+
+The PRESS is a light shove: when a player uses a button (a lift's or a door's: func_button, func_rot_button,
+momentary_rot_button) or a door (func_door, func_door_rotating) with the use key, one hand pushes out a little and back, about
+a quarter of a second, with a hint of the shoulder and no body. On his model it is the right palm when his hands are empty,
+else the left; the other arm and what it holds stay where they are. Akimbo, the left gun nudges forward a little, keeping its
+aim. In first person the left hand comes up pressing. A locked door counts (the player still tries it). A door that opens as
+he walks into it does not count, nor one a button opens for him. Holding the use key presses once: a use counts only after
+half a second with none (a turning valve is used every moment it is held). On Apollo RP, a property door that ARP_Core keeps
+shut to him opens the door's menu and presses nothing; Knock in that menu presses (ARP_H9Ctx asks h9_shovemod for it). The
+menu's other rows use no door (Lock and Unlock go through /lock), so they press nothing. The press is the same event as the
+shove, with its first number 1. Its switches are the server's shove_press and each player's cl_h9_shovepose.
+
+Both are a PULSE over the hand: what the hand was doing goes on under it. If the wrist is up when a shove or a press comes,
+the arm starts from the wrist as it is, with no jump; at the end it goes back to what is current by then: the wrist if a
+menu is still open, else the normal hold. The wrist's light and closed fist, and an implant gesture's turned hand, fade as
+the pulse starts and come back as it ends. A second shove or press while one is running is let go.
 
 
 1. SWITCHES
@@ -31,8 +52,9 @@ when the shove comes, the arm jumps from it to the start of the shove.
   arp_h9_wrist      server (arp.cfg ships 1; 0 in the plugin, as stock Apollo RP). Read live. arp_h9 0 turns it off too.
   cl_h9_wrist       client, 1, saved: my own view model and my own sounds. The others see mine either way.
   cl_h9_gestures    client, 1, saved: the moves and sounds of the players I see (the MG42's reload and bipod as well).
-  cl_h9_shovepose   client, 1, saved: the shove's push, in my own view and on every player I see. With cl_h9_gestures 0
-                    the others' models keep their own pose for the shove too.
+  cl_h9_shovepose   client, 1, saved: the shove's push and the press, in my own view and on every player I see. With
+                    cl_h9_gestures 0 the others' models keep their own pose for them too.
+  shove_press       server (h9_shovemod), 1: a use of a button or a door, and a knock, plays the press. 0: never.
   h9_anim           server command, see 4. "h9_anim list" says who shows what and why not.
 
 The light's purple follows the player's theme colour (cl_h9_vgui_r, _g, _b), like the windows.
@@ -94,8 +116,9 @@ ignores both; its player still raises the wrist for the others when he has a men
   common\h9_ctxanim_kinds.h            the list of animations, the bits of h9an
   cl_dll\h9_ctxanim_table.h            THE TABLE: one row an animation, with its poses, times, light and sounds
   cl_dll\h9_ctxanim_pose.h             what a row does to the bones
-  cl_dll\h9_shovepose_calc.h           the shove's two arms, and the weapon pushed alone
-  events\h9_shove.sc, h9_shovemod.sma  the shove's event (an empty file both sides need) and the plugin that plays it
+  cl_dll\h9_shovepose_calc.h           the shove's body and two arms, the press, akimbo, the weapon pushed alone, the pulse's time
+  events\h9_shove.sc, h9_shovemod.sma  the event of the shove and the press (an empty file both sides need) and the plugin that
+                                       plays it (ARP_H9Ctx's Knock asks it for the press)
   cl_dll\h9_ctxanim.cpp                when the wrist is wanted, the progress, light, beam and sounds
   dlls\h9_ctxanim.cpp                  the server's rules and h9_anim
   ARP_H9Anim.sma, ApolloRP_H9Anim.inc  Apollo RP's menus, handcuffs and rope
@@ -130,8 +153,11 @@ Two things: a row and a trigger. Say it is a phone held to the ear.
   4. Look at it without the game: build the target ctxanim_test, then
        ctxanim_test view <game>\models                 every view model: the arm found, no jump in the sweep
        ctxanim_test player <game>\models\player        every player model, and the file put back after the draw
-       shovepose_test player <game>\models\player     the shove's two arms on every player model: no stretched or broken arm
-       shovepose_test view <game>\models               the shove on every view model
+       shovepose_test player <game>\models\player     the shove and the press on every player model, empty-handed, holding
+                                                       and akimbo: no stretched or broken arm, no jump (also over the wrist,
+                                                       the throw and each gesture), aim kept, the lean within 16 degrees,
+                                                       the feet still, nothing through the floor
+       shovepose_test view <game>\models               the shove and the press on every view model, akimbo too
      and "ctxanim_test pose ..." writes one posed model for a picture (tests\ctxanim_test.cpp says the format).
 
 The server command:

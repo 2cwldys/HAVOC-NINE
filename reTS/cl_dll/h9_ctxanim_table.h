@@ -62,19 +62,38 @@ static const Kind kKinds[H9CA_COUNT] = {
 		nullptr, nullptr, 0.0f, 0.0f, 1.0f,
 	},
 	{
-		// a shove (h9_shovemod): both hands pushed out at the chest, the palms to the front, and back, once (the event starts it, the
-		// hand goes down by itself when it is out). In first person the left hand comes up pushing and the weapon is pushed forward
-		// with it. The player pose is the left arm's; the right does its mirror with an empty hand, and pushes what it holds forward
-		// (h9_shovepose_calc.h). No light, no sound (the plugin's shove.wav)
-		"shove", 0.14f, 0.22f,
+		// a shove (h9_shovemod): both hands driven out at the chest, the palms to the front, and back, once (the event starts it, it
+		// goes back by itself when it is out). In first person the left hand comes up pushing and the weapon is punched forward and
+		// down with it. The player pose is the left arm's; the right does its mirror with an empty hand, and pushes what it holds
+		// forward; the body drives into it (h9_shovepose_calc.h: the wind-up in the first part of "up", the hips, the lean, the
+		// shoulders). No light, no sound (the plugin's shove.wav)
+		"shove", 0.18f, 0.22f,
 		{
-			{17.0f, 5.5f, -8.5f}, {0.80f, -0.30f, 0.50f}, {-0.90f, 0.10f, 0.40f}, -45.0f, {8, 10, 6},
+			{23.0f, 5.0f, -6.5f}, {0.80f, -0.30f, 0.50f}, {-0.90f, 0.10f, 0.40f}, -55.0f, {8, 10, 6},
 			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
 			{4, 11, -26}, {6, 6, -22},
-			{2.5f, 0.5f, -0.5f}, 2, -3,
+			{6.5f, 0.0f, -1.0f}, 2, -1,
 		},
 		{
-			{0.90f, -0.12f, -0.30f}, {0.0f, 0.50f, -1.0f}, -70, {8, 10, 6}, 0,
+			{0.94f, -0.12f, -0.24f}, {0.0f, 0.50f, -1.0f}, -70, {8, 10, 6}, 0,
+			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
+			0, 0,
+		},
+		{0, 0, 0}, 0.0f, 0.0f, false,
+		nullptr, nullptr, 0.0f, 0.0f, 1.0f,
+	},
+	{
+		// a press (h9_shovemod: a lift button or a door used): a lighter shove, one hand out a little and back, once. In first person the
+		// left hand comes up pressing; on the player model the right palm when that hand is empty, else the left (h9_shovepose_calc.h)
+		"press", 0.09f, 0.14f,
+		{
+			{19.0f, 4.0f, -5.0f}, {0.85f, -0.25f, 0.45f}, {-0.90f, 0.10f, 0.40f}, -40.0f, {10, 14, 10},
+			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
+			{4, 11, -26}, {6, 6, -22},
+			{1.5f, 0.0f, 0.3f}, 0, -1,
+		},
+		{
+			{0.76f, -0.05f, -0.08f}, {0.0f, 0.50f, -1.0f}, -45, {10, 14, 10}, 0,
 			{{0.55f, -0.80f, -0.20f}, {0.75f, -0.65f, -0.10f}, {0.85f, -0.50f, 0.0f}},
 			0, 0,
 		},

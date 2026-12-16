@@ -2501,3 +2501,30 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed; shovepose_test player and view 0 failures.
 
     client.dll MD5 : 8adbc1cd595febae306372fdda8e3646
+
+168. The shove puts the body into it, the press, akimbo, no jump from the wrist (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   The shove (item 167) was weak and jumped when the wrist was up. Now: a short wind-up (about 0.08 s: the chest back, the hands
+   drawn in), then the drive: the hips forward and a little down with the knees bent and the feet kept where they are, the back
+   leaning 12 degrees forward with the head on it, the shoulders rolled forward on their clavicles, and the arms nearly straight,
+   the palms well in front of the chest; a short hold and back, about 0.46 s. A hand that holds something pushes it about 10 units
+   forward keeping its aim, and the free left palm goes out beside it. First person: the left hand comes further out and the weapon
+   is punched forward and dips. New: the PRESS (H9CA_PRESS, the same event with iparam1 1): when a player uses a button or a door
+   (h9_shovemod's Ham_Use, the server's new shove_press) or knocks (ARP_H9Ctx), one hand pushes out a little and back, about 0.25 s,
+   with a hint of the shoulder: the right palm with empty hands, else the left; the other arm and the weapon stay. AKIMBO (the
+   weapon's grip "akimbo" in ts_weapon_info.h, read from the p_ or v_ model): both arms push their guns forward keeping their aim, no
+   palm; the press nudges the left gun; first person both guns go straight forward. Both run as a PULSE over the hand
+   (h9_shovepose_calc.h, Pulse and Step; h9_ctxanim.cpp s_pulse): the wrist or a gesture keeps going under it, the pulse mixes from
+   the arm as it is and ends on what is current (the wrist if a menu is still open, else the hold), so no jump at its start or end.
+   The wrist's glow and fist, and an implant gesture's turned forearm, fade while it runs. h9_ctxanim_pose.h, for the wrist too: the
+   finger bones are mixed joint by joint in their parent's frame, so a closed fist opening never turns a finger tip the long way.
+   cl_h9_shovepose now covers both. tests: shovepose_test player, 292 models, 284 with arms (284 with the body found), 0 failures
+   (the sweep out and back, empty, holding and akimbo, facing two ways and with the arms out: no stretch, no jump, aim kept, the
+   lean 12 degrees and within 16, the feet still, nothing through the floor; and each run in 1 ms frames over nothing, the wrist, the
+   throw and the four gestures, that staying up, going down or coming up under it: no jump, the shove 0.40 to 0.50 s, the press
+   0.20 to 0.30 s); shovepose_test view, 416 view models, 0 failures. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 8464c89441a0dc3fdbd0a8ae36bb8d6c

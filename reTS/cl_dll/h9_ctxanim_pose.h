@@ -821,36 +821,47 @@ inline bool PlayerArm::Apply(const PlayerPose& pose, float q, float yawDegrees, 
 	{
 		const Mat palm = rh * Cols(along, side, back);
 		const Vec axis = Col(palm, 1);
-		// each finger bone stays as far from its parent as the model's own pose has it (an animation may move it off its rest place)
+		// each finger bone stays as far from its parent as the model's own pose has it (an animation may move it off its rest place),
+		// and is mixed in its parent's frame, joint by joint: a closed fist's tips are turned more than half round from an open
+		// hand's, so mixed in the world they would go the short way, backwards, and turn over on the way
 		Vec at[kMaxBones];
+		Mat lc[kMaxBones];
 		for (int i = 0; i < fingers; i++)
 			for (int j = 0; j < fingerLen[i]; j++)
 			{
 				const int x = finger[i][j], from = j > 0 ? finger[i][j - 1] : hand;
 				at[x] = T(Rot(b[from])) * (Org(b[x]) - Org(b[from]));
+				lc[x] = T(Rot(b[from])) * Rot(b[x]);
 			}
 		for (int j = 0; j < thumbLen && j < 3; j++)
 		{
 			const int x = thumbBone[j], from = j > 0 ? thumbBone[j - 1] : hand;
 			at[x] = T(Rot(b[from])) * (Org(b[x]) - Org(b[from]));
+			lc[x] = T(Rot(b[from])) * Rot(b[x]);
 		}
 		for (int i = 0; i < fingers; i++)
 		{
 			float a = 0.0f;
+			Mat parent = rh;
 			for (int j = 0; j < fingerLen[i]; j++)
 			{
 				const int x = finger[i][j], from = j > 0 ? finger[i][j - 1] : hand;
 				a += pose.curl[j < 2 ? j : 2];
 				const Vec o = Rot(b[from]) * at[x] + Org(b[from]);
-				Set(b[x], Mix(Rot(b[x]), Turn(axis, a * kDeg) * rh * restFromHand[x], q), o);
+				const Mat want = Turn(axis, a * kDeg) * rh * restFromHand[x];
+				Set(b[x], Rot(b[from]) * Mix(lc[x], T(parent) * want, q), o);
+				parent = want;
 			}
 		}
+		Mat parent = rh;
 		for (int j = 0; j < thumbLen && j < 3; j++)
 		{
 			const int x = thumbBone[j], from = j > 0 ? thumbBone[j - 1] : hand;
 			const Mat r = rh * restFromHand[x];
 			const Vec o = Rot(b[from]) * at[x] + Org(b[from]);
-			Set(b[x], Mix(Rot(b[x]), Arc(r * off[thumbBone[j + 1 < thumbLen ? j + 1 : j]], palm * V(pose.thumb[j])) * r, q), o);
+			const Mat want = Arc(r * off[thumbBone[j + 1 < thumbLen ? j + 1 : j]], palm * V(pose.thumb[j])) * r;
+			Set(b[x], Rot(b[from]) * Mix(lc[x], T(parent) * want, q), o);
+			parent = want;
 		}
 	}
 

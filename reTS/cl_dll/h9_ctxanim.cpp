@@ -5,12 +5,18 @@ h9_ctxanim.cpp -- H9: contextual animations: a hand that does something because 
   purple light on the wrist and a faint beam of it to the window; it goes down when the last one closes. The player sees it
   on his view model, everyone else on his model, and both hear it.
 
-  shove: someone shoves with h9_shovemod: both his hands go out at the chest, the palms forward, and come back, about a third
-  of a second; one that holds something pushes it forward instead. The plugin's event (events/h9_shove.sc) tells every game
-  that sees him; it is no state, so one who comes round the corner later sees nothing. On every map, with no sound of its own.
+  shove: someone shoves with h9_shovemod: he puts his body into it (a short wind-up, then the hips, the back and the shoulders
+  drive forward) and both his hands go out at the chest, the palms forward, and come back, about 0.45 seconds; one that holds
+  something pushes it forward instead, keeping its aim (akimbo: both guns). The plugin's event (events/h9_shove.sc) tells
+  every game that sees him; it is no state, so one who comes round the corner later sees nothing. On every map, with no sound
+  of its own.
+  press: the same event, lighter, when he uses a lift button or a door, or knocks: one hand out a little and back, about 0.25
+  seconds, no body.
+  Both are a pulse over the hand (h9_shovepose_calc.h): what the hand does goes on under it (the wrist stays up while a menu
+  is open), and the pulse starts from the arm as it is and ends on it as it is by then, with no jump.
 
 cl_h9_wrist (1; 0 = my own view model stays as it is, and I do not hear my own)
-cl_h9_shovepose (1; 0 = no one's shove moves any arm, mine in my own view neither)
+cl_h9_shovepose (1; 0 = no one's shove or press moves any arm, mine in my own view neither)
 cl_h9_gestures (1; 0 = the models of all players keep their own pose, and I do not hear theirs; h9_gestures.cpp)
 
 THE TABLE (h9_ctxanim_table.h) holds one row an animation; h9_ctxanim_pose.h does it to the bones. Nothing here knows more of
@@ -55,7 +61,8 @@ to raise (a gun or a claw for a forearm, h9_ctxanim_pose.h) is left alone too, a
 #include "h9_quickthrow.h" // H9QuickThrow_ArmUp: the key J's grenade in my own view
 #include "h9_implantpose.h" // H9ImplantPose_Want: the left hand's gesture when an implant is used
 #include "h9_implantpose_table.h" // its rows, above the network's kinds
-#include "h9_shovepose_calc.h" // the shove's two arms (H9CA_SHOVE)
+#include "h9_shovepose_calc.h" // the shove's two arms and the press's one (H9CA_SHOVE, H9CA_PRESS)
+#include "../dlls/ts_weapon_info.h" // which weapons are akimbo: a gun in each hand
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,7 +87,7 @@ const float QUIET = 1.5f;
 const int kLights = 8;           // players whose glow lights their model, and how near they are
 const float LIGHT_NEAR = 700.0f;
 const char* const kGlowSprite = "sprites/h9_ctxglow.spr";
-const float SHOVE_LATE = 0.3f;   // a shove's event older than this when the frame comes is let go
+const float SHOVE_LATE = 0.3f;   // a shove's or a press's event older than this when the frame comes is let go
 
 // a row of the table, or an implant gesture's (h9_implantpose_table.h, kinds above the network's 15)
 const Kind& KindOf(int kind)
@@ -107,8 +114,10 @@ struct Glow
 cvar_t* s_cvWrist;
 cvar_t* s_cvGestures;
 cvar_t* s_cvShove;
-float s_shoveAt[kSlots]; // when the plugin's event said he shoved, -1 for none waiting
+float s_shoveAt[kSlots]; // when the plugin's event said he shoved or pressed, -1 for none waiting
+int s_shoveKind[kSlots]; // which: H9CA_SHOVE or H9CA_PRESS
 Hand s_hand[kSlots]; // by player; mine is my own slot's
+h9sh::Pulse s_pulse[kSlots]; // a shove or a press over the hand, by player
 Glow s_glow[kSlots];
 int s_frame;
 float s_last;
@@ -262,27 +271,52 @@ bool Step(Hand& h, int want, float dt)
 	return turned;
 }
 
-// A shove the plugin's event told of for this player, taken once; none for a Mech.
-bool ShoveNow(int player, float now)
+// A shove or a press the plugin's event told of for this player, taken once: its kind, H9CA_NONE for none (and for a Mech).
+int ShoveNow(int player, float now)
 {
 	const float at = s_shoveAt[player];
 	s_shoveAt[player] = -1.0f;
-	return at >= 0.0f && now >= at && now - at <= SHOVE_LATE && !EV_ShooterIsMech(player);
+	return at >= 0.0f && now >= at && now - at <= SHOVE_LATE && !EV_ShooterIsMech(player) ? s_shoveKind[player] : (int)H9CA_NONE;
 }
 
-// The shove goes out and back once, from the start, over whatever the hand was doing. True while it runs.
-bool ShoveStep(Hand& h, bool start, float dt)
+// The shove or the press goes out and back once over whatever the hand does (h9sh::Step). True while it runs.
+bool PulseStep(h9sh::Pulse& s, int start, float dt)
 {
-	if (start)
+	return h9sh::Step(s, start, dt, [](int kind) -> const Kind& { return KindOf(kind); });
+}
+
+// Whether a weapon's model (its p_ or v_ file) is one of the akimbo weapons, a gun in each hand: its grip "akimbo" in the shared
+// table (ts_weapon_info.h), H9's own weapons there too. Each model is looked up once.
+bool Akimbo(const model_t* m)
+{
+	struct Known
 	{
-		h.kind = H9CA_SHOVE;
-		h.up = true;
-		h.p = 0.0f;
-	}
-	if (h.kind != H9CA_SHOVE)
+		const model_t* model;
+		char name[64];
+		bool akimbo;
+	};
+	static Known s_known[32];
+	static int s_next;
+	if (m == nullptr)
 		return false;
-	Step(h, h.up && h.p < 1.0f ? (int)H9CA_SHOVE : (int)H9CA_NONE, dt);
-	return true;
+	for (const Known& k : s_known)
+		if (k.model == m && 0 == strncmp(k.name, m->name, sizeof(k.name) - 1))
+			return k.akimbo;
+	Known& k = s_known[s_next];
+	s_next = (s_next + 1) % 32;
+	k.model = m;
+	snprintf(k.name, sizeof(k.name), "%s", m->name);
+	k.akimbo = false;
+	for (int w = 1; w < TSW_COUNT && !k.akimbo; w++)
+	{
+		const s_weapon_info* wi = get_weapon_info((tsweapon_t)w);
+		if (wi == nullptr || wi->pszAnimExt == nullptr || 0 != strcmp(wi->pszAnimExt, "akimbo"))
+			continue;
+		for (const char* f : {wi->pszViewModel, wi->pszPlayerModel, wi->pszPlayerModelSil})
+			if (f != nullptr && 0 == stricmp(f, m->name))
+				k.akimbo = true;
+	}
+	return k.akimbo;
 }
 
 void Mine(int me, float now, float dt)
@@ -290,9 +324,8 @@ void Mine(int me, float now, float dt)
 	const char* key = gEngfuncs.PhysInfo_ValueForKey(H9CA_KEY);
 	s_key = key != nullptr ? atoi(key) : 0;
 	Hand& h = s_hand[me];
-	// my shove (h9_shovemod's event): both hands out and back, on every map, nothing told to the server
-	if (ShoveStep(h, ShoveNow(me, now), dt))
-		return;
+	// my shove or press (h9_shovemod's event): out and back over whatever my hand does, on every map, nothing told to the server
+	PulseStep(s_pulse[me], ShoveNow(me, now), dt);
 	// the key J's grenade: my left hand comes up with it and tosses it, on every map and whatever the server shows; my own view only,
 	// nothing told to the server (the others see my model's throw)
 	if (H9QuickThrow_ArmUp() && HasHand(me))
@@ -357,7 +390,7 @@ void Mine(int me, float now, float dt)
 		s_shotUntil = 0.0f;
 
 	const int started = s_key >> H9CA_SHIFT;
-	int want = started > H9CA_NONE && started < H9CA_COUNT && started != H9CA_SHOVE ? started : asks;
+	int want = started > H9CA_NONE && started < H9CA_COUNT && !h9sh::IsPulse(started) ? started : asks;
 	if ((s_key & H9CA_BLOCKED) != 0 || now < s_shotUntil || g_iUser1 != 0 || gHUD.m_iIntermission || (want != H9CA_NONE && !HasHand(me)))
 		want = H9CA_NONE;
 	const int kind = want != H9CA_NONE ? want : h.kind;
@@ -381,8 +414,9 @@ void Others(int me, float now, float dt)
 		Hand& h = s_hand[i];
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(i);
 		const int gesture = H9ImplantPose_Want(i); // an implant's gesture (his Sandevistan): on any map, whatever h9_anim says
-		const bool shove = ShoveNow(i, now); // his shove (h9_shovemod's event): on any map, whatever h9_anim says
-		const bool seen = (on || gesture != H9CA_NONE || h9ip::IsKind(h.kind) || shove || h.kind == H9CA_SHOVE) && ent != nullptr && local != nullptr &&
+		const int shove = ShoveNow(i, now); // his shove or press (h9_shovemod's event): on any map, whatever h9_anim says
+		h9sh::Pulse& s = s_pulse[i];
+		const bool seen = (on || gesture != H9CA_NONE || h9ip::IsKind(h.kind) || shove != H9CA_NONE || s.kind != H9CA_NONE) && ent != nullptr && local != nullptr &&
 			ent->player && ent->curstate.messagenum >= local->curstate.messagenum;
 		if (!seen)
 		{
@@ -390,13 +424,11 @@ void Others(int me, float now, float dt)
 			h.kind = H9CA_NONE;
 			h.up = false;
 			h.p = 0.0f;
+			s.kind = H9CA_NONE;
+			s.p = 0.0f;
 			continue;
 		}
-		if (ShoveStep(h, shove, dt))
-		{
-			h.seen = true;
-			continue;
-		}
+		PulseStep(s, shove, dt); // over whatever his hand does
 		if (gesture != H9CA_NONE || h9ip::IsKind(h.kind))
 		{
 			h.seen = true;
@@ -404,8 +436,8 @@ void Others(int me, float now, float dt)
 			continue;
 		}
 		const entity_state_t* st = IEngineStudio.GetPlayerState(i - 1);
-		int want = st != nullptr ? st->playerclass : ent->curstate.playerclass;
-		if (want <= H9CA_NONE || want >= H9CA_COUNT || want == H9CA_SHOVE || !HasHand(i))
+		int want = !on ? (int)H9CA_NONE : st != nullptr ? st->playerclass : ent->curstate.playerclass;
+		if (want <= H9CA_NONE || want >= H9CA_COUNT || h9sh::IsPulse(want) || !HasHand(i))
 			want = H9CA_NONE;
 		if (!h.seen)
 		{
@@ -515,13 +547,14 @@ void H9CtxAnim_Init()
 {
 	s_cvWrist = CVAR_CREATE("cl_h9_wrist", "1", FCVAR_ARCHIVE); // H9: my left wrist comes up with its light while an Apollo RP window or menu is open (0: only the others see it)
 	s_cvGestures = gEngfuncs.pfnGetCvarPointer("cl_h9_gestures");
-	s_cvShove = CVAR_CREATE("cl_h9_shovepose", "1", FCVAR_ARCHIVE); // H9: a shove (h9_shovemod) pushes the shover's hands out and back, in his own view and on his model (0: no arm moves for one)
+	s_cvShove = CVAR_CREATE("cl_h9_shovepose", "1", FCVAR_ARCHIVE); // H9: a shove (h9_shovemod) drives the shover's body and hands forward and back, and a button or a door used (or a knock) pushes one hand, in his own view and on his model (0: no arm moves for either)
 	H9ImplantPose_Init(); // cl_h9_implantpose, its test command and MSImp's listeners (h9_implantpose.cpp)
 }
 
 void H9CtxAnim_VidInit()
 {
 	memset(s_hand, 0, sizeof(s_hand));
+	memset(s_pulse, 0, sizeof(s_pulse));
 	memset(s_glow, 0, sizeof(s_glow));
 	s_viewArms.Forget();
 	s_playerArms.Forget();
@@ -561,15 +594,20 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	if (me == 0 || studiohdr == nullptr || g_iUser1 != 0)
 		return;
 	const Hand& h = s_hand[me];
-	// the throw's own switch is cl_h9_quickthrow_view (h9_quickthrow.cpp), a gesture's cl_h9_implantpose, the shove's cl_h9_shovepose
-	if (h.kind == H9CA_SHOVE ? !On(s_cvShove) : (h.kind != H9CA_THROW && !h9ip::IsKind(h.kind) && !On(s_cvWrist)))
-		return;
-	if (h.kind == H9CA_NONE || h.p <= 0.0f)
+	const h9sh::Pulse& s = s_pulse[me];
+	// what the hand does, and a shove or a press over it. The throw's own switch is cl_h9_quickthrow_view (h9_quickthrow.cpp), a
+	// gesture's cl_h9_implantpose, the shove's and the press's cl_h9_shovepose
+	const bool shove = s.kind != H9CA_NONE && s.p > 0.0f && On(s_cvShove);
+	const bool baseOn = h.kind != H9CA_NONE && h.p > 0.0f && (h.kind == H9CA_THROW || h9ip::IsKind(h.kind) || On(s_cvWrist));
+	if (!shove && !baseOn)
 		return;
 	const ViewArm& arm = s_viewArms.Get(studiohdr);
 	int count;
 	memcpy(&count, (const unsigned char*)studiohdr + 140, 4);
-	const bool jab = !arm.ok && h.kind == H9CA_SHOVE && count > 0 && count <= kMaxBones; // a shove with no left arm: the weapon pushed alone
+	const cl_entity_t* vm = shove ? gEngfuncs.GetViewModel() : nullptr;
+	const bool akimbo = vm != nullptr && Akimbo(vm->model);
+	// a shove with no left arm, or akimbo: the weapons pushed alone
+	const bool jab = shove && (!arm.ok || (akimbo && s.kind == H9CA_SHOVE)) && count > 0 && count <= kMaxBones;
 	if (!arm.ok && !jab)
 		return;
 
@@ -583,15 +621,28 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	const int n = jab ? count : arm.n;
 	for (int i = 0; i < n; i++)
 		Set(bones[i], inv * Rot(bones[i]), inv * (Org(bones[i]) - o));
-	const Kind& k = KindOf(h.kind);
+	const Kind& k = KindOf(h.kind != H9CA_NONE ? h.kind : s.kind);
 	Vec glow;
 	bool shows = false;
-	if (jab)
-		h9sh::ViewJab(k.view, h.p, bones, n);
-	else
+	if (baseOn && arm.ok)
+	{
 		shows = arm.Apply(k.view, h.p, bones, glow);
-	if (shows && h9ip::IsKind(h.kind))
-		h9ip::View(arm, h9ip::GestureOf(h.kind), bones); // each finger its own
+		if (shows && h9ip::IsKind(h.kind))
+			h9ip::View(arm, h9ip::GestureOf(h.kind), bones); // each finger its own
+	}
+	if (shove)
+	{
+		// over it, from where the arm is (its light goes out). Akimbo no palm opens: the shove pushes both guns straight forward,
+		// keeping their aim, the press the left one alone
+		const ViewPose& v = KindOf(s.kind).view;
+		Vec at;
+		if (jab)
+			h9sh::ViewJab(v, s.p, bones, n, akimbo);
+		else if (akimbo)
+			h9sh::ViewNudge(arm, v, s.p, bones);
+		else
+			arm.Apply(v, s.p, bones, at);
+	}
 	for (int i = 0; i < n; i++)
 	{
 		Set(bones[i], m * Rot(bones[i]), m * Org(bones[i]) + o);
@@ -604,7 +655,7 @@ void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[
 	s_viewAt[0] = at.x;
 	s_viewAt[1] = at.y;
 	s_viewAt[2] = at.z;
-	s_viewStrength = Ease((h.p - kAside) / (1.0f - kAside));
+	s_viewStrength = Ease((h.p - kAside) / (1.0f - kAside)) * (1.0f - h9sh::Hides(s));
 	s_viewUp = s_viewStrength > 0.0f;
 	if (s_viewUp)
 		Light(k, me, s_viewAt, 14.0f * k.viewGlow, s_viewStrength);
@@ -623,66 +674,75 @@ void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4],
 	if (entindex <= 0 || entindex >= kSlots || studiohdr == nullptr || !On(s_cvGestures))
 		return;
 	const Hand& h = s_hand[entindex];
-	if (h.kind == H9CA_NONE || h.kind == H9CA_THROW || h.p <= 0.0f || H9Gestures_On(entindex))
-		return; // the throw is my view's alone: my model throws as TS throws (the server's TSA_GRENADE)
-	if (h.kind == H9CA_SHOVE)
+	const h9sh::Pulse& s = s_pulse[entindex];
+	if (H9Gestures_On(entindex))
+		return;
+	const float hide = h9sh::Hides(s); // a shove or a press over the hand opens it and puts its light out
+	// what the hand does (not the throw: that is my view's alone, my model throws as TS throws, the server's TSA_GRENADE)
+	if (h.kind != H9CA_NONE && h.kind != H9CA_THROW && h.p > 0.0f)
 	{
-		// both arms; one that holds something (his p_ model) pushes it forward instead. No light, no closed hand
-		const h9sh::Rig& rig = s_rigs.Get(studiohdr);
-		if (!On(s_cvShove) || !rig.ok)
-			return;
-		const entity_state_t* st = IEngineStudio.GetPlayerState(entindex - 1);
-		const bool holds = st != nullptr && st->weaponmodel != 0;
-		const int done = h9sh::Apply(rig, KindOf(h.kind).player, Ease(h.p), yaw, holds, bones);
-		for (int a = 0; a < 2 && light != nullptr && light != bones; a++)
+		const PlayerArm& arm = s_playerArms.Get(studiohdr);
+		const Kind& k = KindOf(h.kind);
+		const float q = Ease(h.p);
+		Vec glow;
+		if (arm.Apply(k.player, q, yaw, bones, glow))
 		{
-			const PlayerArm& arm = a == 0 ? rig.left : rig.right;
-			if ((done & (1 << a)) != 0)
+			if (h9ip::IsKind(h.kind))
+				h9ip::Player(arm, h9ip::GestureOf(h.kind), q * (1.0f - hide), bones); // the forearm turned, each finger its own (opened by a pulse)
+			if (light != nullptr && light != bones)
 				for (int i = 0; i < arm.n; i++)
-					if (arm.subUpper[i] != 0)
+					if (arm.subUpper[i] != 0 || arm.subHead[i] != 0)
 						memcpy(light[i], bones[i], sizeof(light[i]));
-		}
-		return;
-	}
-	const PlayerArm& arm = s_playerArms.Get(studiohdr);
-	const Kind& k = KindOf(h.kind);
-	const float q = Ease(h.p);
-	Vec glow;
-	if (!arm.Apply(k.player, q, yaw, bones, glow))
-		return;
-	if (h9ip::IsKind(h.kind))
-		h9ip::Player(arm, h9ip::GestureOf(h.kind), q, bones); // the forearm turned, each finger its own
-	if (light != nullptr && light != bones)
-		for (int i = 0; i < arm.n; i++)
-			if (arm.subUpper[i] != 0 || arm.subHead[i] != 0)
-				memcpy(light[i], bones[i], sizeof(light[i]));
-	s_fistArm = &arm;
-	s_fistQ = q;
-	s_fistKind = h.kind;
+			s_fistArm = &arm;
+			s_fistQ = q * (1.0f - hide);
+			s_fistKind = h.kind;
 
-	const cl_entity_t* ent = gEngfuncs.GetEntityByIndex(entindex);
-	const bool faint = ent != nullptr && ent->curstate.rendermode != kRenderNormal && ent->curstate.renderamt < 128; // hidden by a powerup
-	if ((k.glow[0] | k.glow[1] | k.glow[2]) == 0 || faint)
+			const cl_entity_t* ent = gEngfuncs.GetEntityByIndex(entindex);
+			const bool faint = ent != nullptr && ent->curstate.rendermode != kRenderNormal && ent->curstate.renderamt < 128; // hidden by a powerup
+			if ((k.glow[0] | k.glow[1] | k.glow[2]) != 0 && !faint && hide < 1.0f)
+			{
+				Glow& g = s_glow[entindex];
+				g.frame = s_frame;
+				g.at[0] = glow.x;
+				g.at[1] = glow.y;
+				g.at[2] = glow.z;
+				g.size = k.playerGlow;
+				g.strength = q * (1.0f - hide);
+			}
+		}
+	}
+	// the shove or the press over it, from where the arms are; a hand that holds something (his p_ model) pushes it forward
+	// instead, akimbo both
+	if (s.kind == H9CA_NONE || s.p <= 0.0f || !On(s_cvShove))
 		return;
-	Glow& g = s_glow[entindex];
-	g.frame = s_frame;
-	g.at[0] = glow.x;
-	g.at[1] = glow.y;
-	g.at[2] = glow.z;
-	g.size = k.playerGlow;
-	g.strength = q;
+	const h9sh::Rig& rig = s_rigs.Get(studiohdr);
+	if (!rig.ok)
+		return;
+	const entity_state_t* st = IEngineStudio.GetPlayerState(entindex - 1);
+	const model_t* held = st != nullptr && st->weaponmodel != 0 ? IEngineStudio.GetModelByIndex(st->weaponmodel) : nullptr;
+	const int hold = held == nullptr ? h9sh::HOLD_NONE : (Akimbo(held) ? h9sh::HOLD_BOTH : h9sh::HOLD_RIGHT);
+	const int done = h9sh::Pose(s.kind, rig, KindOf(s.kind).player, s.p, s.up, yaw, hold, bones);
+	const int n = rig.left.ok ? rig.left.n : rig.right.n;
+	if (light != nullptr && light != bones && done != 0)
+		for (int i = 0; i < n; i++)
+			if ((done & 4) != 0 || ((done & 1) != 0 && rig.left.subUpper[i] != 0) || ((done & 2) != 0 && rig.right.subUpper[i] != 0) ||
+				(rig.clavicle[0] >= 0 && rig.subClavicle[0][i] != 0) || (rig.clavicle[1] >= 0 && rig.subClavicle[1][i] != 0))
+				memcpy(light[i], bones[i], sizeof(light[i]));
 }
 
-void H9CtxAnim_Shove(int player)
+void H9CtxAnim_Shove(int player, bool press)
 {
 	if (player > 0 && player < kSlots)
+	{
 		s_shoveAt[player] = gEngfuncs.GetAbsoluteTime();
+		s_shoveKind[player] = press ? H9CA_PRESS : H9CA_SHOVE;
+	}
 }
 
 void EV_H9Shove(struct event_args_s* args)
 {
 	if (args != nullptr)
-		H9CtxAnim_Shove(args->entindex);
+		H9CtxAnim_Shove(args->entindex, args->iparam1 == 1); // iparam1: 0 a shove, 1 a press
 }
 
 void H9CtxAnim_FistBegin(void* studiohdr)
