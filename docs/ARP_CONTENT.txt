@@ -411,6 +411,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Mineral Trader                   shop     proletarian_space            -2830 980 -767    90       on the dock floor 140 east of the Dock Master, as the Ship Salesman is
                                                                                                      140 west; he buys the six crystals, the six ores and Coal at a steady price (steady "1": arp_h9_market
                                                                                                      never moves it; docs\ARP_MINING.txt) and sells nothing
+    (his guard)                      guards.ini proletarian_space          -2780 984 -767    90       50 east of him: one guard of a neutral post with a Mining Laser, named
+                                                                                                     "Proletarian Miner" (docs\ARP_GUARDS.txt; arp_h9_guards 1)
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
     MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
