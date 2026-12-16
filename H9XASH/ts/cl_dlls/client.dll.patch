@@ -2288,3 +2288,19 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    city, none): 104 checks, 0 failed. Not seen in a game yet.
 
     client.dll MD5 : 1f5e56a021ef6629b0243459b8ec0997
+
+152. A double-click on a VGUI menu's choice, and the cursor at an ARP salesman (2026-12-16; docs\H9_VGUI.txt 4d and 7; H9ApolloRP\ORIGIN.txt item 168)
+   cl_dll/h9_vgui_mouse.h (new): the row under the mouse, laid out as CH9MenuPanel::paint() draws the rows (the title's row and a third,
+   a gap's half row), 0 for a row without a key, one the menu does not take, a "not pressable" row (16) or a rolled-up menu; the
+   double-click rule (a second click on the same row within the system's double-click time picks, anything else only marks); the time
+   from Windows' GetDoubleClickTime, else 0.4 s, kept between 0.2 and 1 s; and when a menu that asked for the mouse brings the cursor up.
+   vgui_H9Panel.cpp/.h: CH9MenuPanel::RowAt, SetRowHot, SetRowMarked (the row under the mouse lit, the marked one more so);
+   CH9ServerPanel::ButtonAt, SetButtonHot, SetButtonMarked. h9_vgui.cpp: H9Vgui_MinClick takes a click on a choice while the cursor is up
+   and picks it on the double-click through gHUD.m_Menu.SelectMenuItem (the same menuselect as the number key); a server panel's button
+   sends "h9vgui <id> <ctl> 1" as its key does; the click is used up, never a shot. The MENU message's flag 1 (asks for the mouse, which
+   this client ignored) now brings the cursor up while that menu is open and 0.6 s past its close (the next page keeps it): H9Vgui_WantsCursor,
+   asked by TeamFortressViewport::UpdateCursorState, the cursor's one owner. cl_h9_vgui_mouse (1; 0 none of it) and cl_h9_npc_cursor (1;
+   0 keeps a menu that asks for the mouse keys-only). Walking, the number keys and ESC work as ever. tests/vgui_mouse_test.cpp: 35 checks,
+   0 failed. Not seen in a game yet.
+
+    client.dll MD5 : ded7b7b1b8effb16a074f2aa583ecd67

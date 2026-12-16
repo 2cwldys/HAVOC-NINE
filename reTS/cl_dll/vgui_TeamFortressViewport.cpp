@@ -1694,7 +1694,7 @@ void TeamFortressViewport::UpdateCursorState()
 	// Need cursor if any VGUI window is up — OR the TS buy menu (HUD-drawn but mouse-clickable: the
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
-		H9ArpWindow_IsUp() || MSCharSel_IsUp())
+		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor()) // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
 	{
 		g_iVisibleMouse = true;
 		App::getInstance()->setCursorOveride(App::getInstance()->getScheme()->getCursor(Scheme::scu_arrow));

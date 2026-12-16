@@ -10,6 +10,7 @@
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
 #include "h9_minimize.h" // the menu's "_" and "^"
+#include "h9_vgui_mouse.h" // a menu row and a panel button under the mouse
 
 #include <string.h>
 #include <stdio.h>
@@ -970,6 +971,20 @@ bool CH9MenuPanel::RollBox(int& x0, int& y0, int& x1, int& y1)
 	return true;
 }
 
+int CH9MenuPanel::RowAt(int mx, int my)
+{
+	if (!isVisible())
+		return 0;
+	int px = 0, py = 0, cx0, cy0, cx1, cy1;
+	getPos(px, py);
+	ContentBox(cx0, cy0, cx1, cy1);
+	h9vmouse::Row rows[H9V_MAX_ROWS];
+	for (int i = 0; i < m_Def.numRows && i < H9V_MAX_ROWS; i++)
+		rows[i] = {m_Def.rows[i].key, m_Def.rows[i].flags};
+	const h9vmouse::Layout l = {cx0, cy0, cx1, m_iRowTall, m_Def.title[0] != 0, m_bRolled, m_Def.keys, rows, H9Min(m_Def.numRows, H9V_MAX_ROWS)};
+	return h9vmouse::RowAt(l, mx - px, my - py);
+}
+
 void CH9MenuPanel::paint()
 {
 	int x0, y0, x1, y1;
@@ -1035,6 +1050,11 @@ void CH9MenuPanel::paint()
 
 		if (r.flags & H9V_ROW_HOT)
 			Box(x0 - 4, y, x1 + 4, y + m_iRowTall, HOT_R, HOT_G, HOT_B, 96);
+		// H9: the row under the mouse, and the one a first click marked (h9_vgui_mouse.h)
+		if (pressable && r.key == m_iRowMarked)
+			Box(x0 - 4, y, x1 + 4, y + m_iRowTall, HOT_R, HOT_G, HOT_B, 128);
+		else if (pressable && r.key == m_iRowHot)
+			Box(x0 - 4, y, x1 + 4, y + m_iRowTall, RAIL_R, RAIL_G, RAIL_B, 70);
 
 		const int ty = y + (m_iRowTall - fontTall) / 2;
 		int lx = x0;
@@ -1327,6 +1347,25 @@ void CH9ServerPanel::CtrlRect(const H9CtrlDef& c, int& x0, int& y0, int& x1, int
 	y1 = y0 + h;
 }
 
+int CH9ServerPanel::ButtonAt(int mx, int my)
+{
+	if (!isVisible() || m_bRolled)
+		return 0;
+	int px = 0, py = 0;
+	getPos(px, py);
+	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
+	{
+		const H9CtrlDef& c = m_Def.ctrls[i];
+		if (!c.used || c.type != H9V_CTRL_BUTTON || (c.flags & 3) != 0)
+			continue;
+		int x0, y0, x1, y1;
+		CtrlRect(c, x0, y0, x1, y1);
+		if (mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1)
+			return i;
+	}
+	return 0;
+}
+
 void CH9ServerPanel::paint()
 {
 	int tr, tg, tb;
@@ -1375,6 +1414,11 @@ void CH9ServerPanel::paint()
 			if (c.type == H9V_CTRL_BUTTON)
 			{
 				Box(x0, y0, x1, y1, BOX_R, BOX_G, BOX_B, 150);
+				// H9: under the mouse, or marked by a first click (h9_vgui_mouse.h)
+				if (!disabled && i == m_iBtnMarked)
+					Box(x0, y0, x1, y1, HOT_R, HOT_G, HOT_B, 128);
+				else if (!disabled && i == m_iBtnHot)
+					Box(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, 70);
 				Frame(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, disabled ? 120 : 255);
 			}
 			vgui::Font* font = H9Font(c.font == H9V_FONT_TITLE ? H9V_FONT_TEXT : c.font, 0);

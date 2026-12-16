@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "3a0848d54efc0e2d9e0a1f33ff5fd3d6de756b4a8613dadeb8049a1e2f3a49cd",
+      "sha256": "60762e9990827b06a978e4a655816850aa5e4b46659b961740a7b6affdb4c189",
       "note": "build 1.74"
     },
     {
@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "eed54b3388f71b63032e9bbf3f29b92d1109301ebe04d5884412a9a3ba49aff3",
+      "sha256": "7fb0807ff5fb07ad8c1a9bd7bf36437b3b9674094ae6d892773a9b6da0e75b17",
       "note": "build 1.74"
     },
     {

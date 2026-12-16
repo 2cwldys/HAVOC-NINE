@@ -3574,6 +3574,11 @@
    arp_h9_npc_reach  (cvar, plugin default 0; configs\arp\arp.cfg ships "180")
        How far the use key reaches a salesman or any other NPC of Apollo RP over his counter, in units, or as far as the NPC's own plugin
        says (a port's), whichever is more. 0: stock ARP (100).
+   arp_npc_cursor  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: when the use key opens a salesman's (any NPC's) menu, an H9 player's game brings its cursor up while the menu is open, so a
+       choice can be double-clicked; the number keys work as ever, and walking too. It holds while he stays in reach of the NPC. 0: the
+       menus are keys-only for everyone. The player's own cl_h9_npc_cursor 0 keeps them keys-only for him. ARP_Core (NpcUse,
+       ARP_H9AtSalesman), include\ApolloRP_VGui.inc; docs\H9_VGUI.txt 4d.
    arp_h9_civilians  (cvar, plugin default 0; configs\arp\arp.cfg ships "12")
        Citizens on foot (msscript's civilians.cpp, scripts\h9\civilian.script): this many walk the map's roam spots (the Proletarian
        roambots' configs\tsrp_roamspots_<map>.cfg) in the Proletarians' models, stop now and then, stop to talk when two meet, and run
@@ -5712,6 +5717,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  of the screen: 0 for 1.5% of the height (16
                                  px at 1080); TS's own notices stand beneath
                                  the panels at the top (0)
+ cl_h9_vgui_mouse 0|1            while the cursor is up (M, I, an ARP salesman's
+                                 menu), a double-click on a menu's choice or a
+                                 panel's button picks it as its number key
+                                 would; one click only marks it (1). 0: only
+                                 the title boxes take clicks, and no menu
+                                 brings the cursor up. Saved. H9's client.dll
+ cl_h9_npc_cursor 0|1            a menu that asks for the mouse (an ARP
+                                 salesman's, arp_npc_cursor) brings the cursor
+                                 up while it is open (1); 0 keeps it keys-only.
+                                 Saved. H9's client.dll
  cl_h9_gore 0|1|2                what you see of a server's gore (2): 0 nothing, 1
                                  blood alone, 2 limbs too. Saved. H9's client.dll
  cl_h9_gore_log 0|1              each of its messages in the console (0)

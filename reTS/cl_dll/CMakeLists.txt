@@ -412,6 +412,7 @@ target_sources(client PRIVATE
 	h9_tts_proto.h
 	h9_tts_sha256.h
 	h9_vgui.h
+	h9_vgui_mouse.h
 	ms/ms_charsel.h
 	ms/ms_charsel_calc.h
 	ms/abilityhud.h
@@ -645,6 +646,14 @@ add_executable(h9travel_test EXCLUDE_FROM_ALL
 	tests/h9travel_test.cpp
 	h9_travel_calc.h)
 target_include_directories(h9travel_test PRIVATE .)
+
+# The mouse on H9 VGUI menus alone (h9_vgui_mouse.h): the row under the mouse, laid out as the menu panel paints it, the double-click rule,
+# the system time's bounds, and when a menu that asked for the mouse (an ARP salesman's) brings the cursor up.
+#   cmake --build <dir> --target vgui_mouse_test --config Release, then run vgui_mouse_test
+add_executable(vgui_mouse_test EXCLUDE_FROM_ALL
+	tests/vgui_mouse_test.cpp
+	h9_vgui_mouse.h)
+target_include_directories(vgui_mouse_test PRIVATE .)
 
 # The gore without a game: the rule, the state's word, the flight, and which parts each model file gives (gore_test rules; gore_test models <folder>...);
 # and pictures of limbs, wounds and blood (gore_pic, its arguments are in the file).

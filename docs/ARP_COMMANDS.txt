@@ -384,6 +384,8 @@
                 fire, engage; a follower this far behind is put behind you). arp_h9_soldier_used is msscript's, not for people. docs\ARP_GUARDS.txt, 3.
    Doors shut   arp_h9_doors_autoclose 5 (the doors of the towns' state property, the Lord Minister's rooms too, and siege.ini's autoclose doors shut this long after they came to rest open; other doors never).
    NPC reach    arp_h9_npc_reach 180 (the use key reaches a salesman or any NPC over his counter this far; stock ARP 100).
+   NPC cursor   arp_npc_cursor 1 (a salesman's menu opened with the use key brings an H9 player's cursor up while it is open, so a choice can be
+                double-clicked; the number keys still work. 0: keys-only. The player's own cl_h9_npc_cursor 0 keeps it keys-only for him).
    Citizens     arp_h9_civilians 12 (msscript's citizens on foot walk the roam spots, talk, run from fights; killing one is killing a Proletarian bot: arp_h9_civilian_killed, the server's console, msscript's word). docs\ARP_GUARDS.txt.
                 arp_h9_npc_footing 1 (no citizen or soldier comes or steps into water or off a ledge; a roam bot in deep water is put elsewhere unseen); arp_h9_npc_spread 1 (the citizens are dealt out over the towns evenly).
    NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
