@@ -705,6 +705,11 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
     stuck player to a safe place (stuck.ini of       arp_h9_stuck_time (30)                 seconds in the light first
     the map, else a spawn point)                     arp_h9_stuck_combat (15)               refused this long after a fight
                                                      arp_h9_stuck_cooldown (300)            seconds between two
+    ARP_H9Afk: /afk, the transporter takes a         arp_h9_afk (0; arp.cfg 1)              0: no /afk
+    player into the map's sealed AFK room            arp_h9_afk_wait (-1)                   seconds in the light first;
+    (afk.ini), safe from harm and monsters;                                                 -1: as arp_h9_logout_wait
+    its pad, /afk or /back bring him back to
+    the adventure gate (docs\ARP_AFK.txt)
     ARP_H9Mech: pilotable mechs, items sold by the   arp_h9_mech (0; arp.cfg 1)             0: no mechs; the file keeps them
     recruiters and the Black Market; the pilot is    arp_h9_mech_price (100000),            a side's mech at its recruiter
     the Mech of the match modes (docs\ARP_MECH.txt) arp_h9_mech_price_bm (250000)          "Mech", no side, at a dealer

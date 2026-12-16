@@ -479,7 +479,7 @@ export function createArpCheck(c) {
       if (!Array.isArray(kept.containers)) throw new HttpError(409, "not_kept", "That deletion did not keep what the character had.");
       if (q.byId.get(r.character_id)) throw new HttpError(409, "there", "That character is there already.");
       if (!accounts.getById(r.account_id)) throw new HttpError(409, "no_account", "Its account does not exist any more.");
-      const slot = rise({ id: r.character_id, account: r.account_id, name: kept.name, server: r.server, kept: { ...kept, created: kept.created || r.at } }, now());
+      const { slot } = rise({ id: r.character_id, account: r.account_id, name: kept.name, server: r.server, kept: { ...kept, created: kept.created || r.at } }, now());
       log(rc.account, "back", { character: r.character_id, account: r.account_id }, { name: kept.name, slot, row: r.id });
       out = { character: r.character_id, name: kept.name, slot };
     });

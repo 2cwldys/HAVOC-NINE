@@ -135,12 +135,19 @@ public:
 	// Rolled up, the panel is its title's row alone, where it stands; rolled down, all of it again
 	void SetRolled(bool rolled);
 	bool Rolled() const { return m_bRolled; }
+	// H9: the key of the pressable row under a point of the screen, 0 for none (h9_vgui_mouse.h); the row under the mouse is lit, the one
+	// a first click marked more so
+	int RowAt(int mx, int my);
+	void SetRowHot(int key) { m_iRowHot = key; }
+	void SetRowMarked(int key) { m_iRowMarked = key; }
 
 protected:
 	void paint() override;
 
 private:
 	H9MenuDef m_Def;
+	int m_iRowHot = 0;    // the key of the row under the mouse, 0 none
+	int m_iRowMarked = 0; // the key of the row a first click marked, 0 none
 	vgui::Font* m_pFont;
 	vgui::Font* m_pDetail;
 	int m_iRowTall;
@@ -186,11 +193,18 @@ public:
 	void SetChrome(int boxes, bool rolled);
 	const H9PanelDef& Def() const { return m_Def; }
 	H9PanelDef& EditDef() { return m_Def; }
+	// H9: the control of the enabled, visible button under a point of the screen, 0 for none; the one under the mouse is lit, the one a
+	// first click marked more so
+	int ButtonAt(int mx, int my);
+	void SetButtonHot(int ctl) { m_iBtnHot = ctl; }
+	void SetButtonMarked(int ctl) { m_iBtnMarked = ctl; }
 
 protected:
 	void paint() override;
 
 private:
+	int m_iBtnHot = 0;
+	int m_iBtnMarked = 0;
 	void CtrlRect(const H9CtrlDef& c, int& x0, int& y0, int& x1, int& y1);
 	const H9CtrlDef* TitleCtrl() const; // the label its title is
 	H9PanelDef m_Def;

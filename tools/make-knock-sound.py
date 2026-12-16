@@ -44,8 +44,13 @@ for at, hard, bend in RAPS:
         s += a * (rng.uniform(-1, 1) - s)
         out[start + i] += hard * 0.9 * s * math.exp(-i / SR / 0.0025)
 
+# a gentle compressor on each tap: a soft clip (tanh) that lifts the ringing after each rap towards its start, so the knock is heard
+# clearly and not only its first millisecond; then the whole is brought to a peak of PEAK. DRIVE is how hard the soft clip works.
+PEAK = 0.966   # -0.30 dBFS: as loud as it goes without touching full scale
+DRIVE = 2.7
 peak = max(abs(v) for v in out)
-gain = 0.7 / peak
+out = [math.tanh(DRIVE * v / peak) / math.tanh(DRIVE) for v in out]
+gain = PEAK / max(abs(v) for v in out)
 
 # the last 20 milliseconds fade to nothing
 fade = int(0.02 * SR)
@@ -61,4 +66,4 @@ with wave.open(sys.argv[1], 'wb') as w:
     w.writeframes(pcm)
 
 rms = math.sqrt(sum((v * gain) ** 2 for v in out) / n)
-print('knock %.2f s, peak %.2f, rms %.3f' % (n / SR, 0.7, rms))
+print('knock %.2f s, peak %.2f (%.2f dBFS), rms %.3f (%.1f dBFS)' % (n / SR, PEAK, 20 * math.log10(PEAK), rms, 20 * math.log10(rms)))

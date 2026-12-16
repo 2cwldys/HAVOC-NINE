@@ -131,6 +131,7 @@ public:
 	bool AkimboFire(const s_weapon_info *wi);    // dual-wield fire-types (4/5); false = dry (Fire skips the anim)
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode
 	void SwitchItems();                          // @SwitchItems__6CTSGun (useitems) — toggle ACTIVE attachments (laser/flash)
+	bool ToggleFlashlight();                     // H9, impulse 100: the flashlight bit alone; false without one equipped
 	int  GetActiveItems() const;                 // @GetActiveItems__6CTSGun — active attach mask (+0x40 if akimbo)
 
 	void Reset();                     // @0x705e0 — wipe the whole arsenal + active state to bare kung-fu

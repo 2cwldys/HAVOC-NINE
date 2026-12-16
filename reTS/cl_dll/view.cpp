@@ -51,6 +51,7 @@ void VectorAngles(const float* forward, float* angles);
 #include "../dlls/ts_weapon_info.h"
 #include "ts_emitter.h"
 #include "h9_quickthrow.h"
+#include "ts_attachments.h" // TS_Spots_Feed (the flashlight cones)
 
 extern engine_studio_api_t IEngineStudio;
 
@@ -2199,6 +2200,8 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	}
 	H9Weather_View(pparams); // H9: the weather's frame, from the camera as it will be drawn (h9_weather.cpp)
 	TS_ApplyFog(pparams->vieworg);
+	if (pparams->nextView == 0)
+		TS_Spots_Feed(); // H9: the flashlight cones for the new renderer, before the view is drawn (ts_attachments.cpp)
 
 	/*
 // Example of how to overlay the whole screen with red at 50 % alpha

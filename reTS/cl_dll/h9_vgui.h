@@ -189,6 +189,10 @@ void H9Vgui_MenuGone();
 
 // From CHudMenu::Draw: true while a panel stands for the text menu.
 bool H9Vgui_MenuSkinned();
+// H9: the menu shown asked for the mouse (an ARP salesman's, h9vgui_menu_mouse) and the player lets it (cl_h9_npc_cursor, cl_h9_vgui_mouse)
+bool H9Vgui_MenuWantsCursor();
+// ... or did a moment ago: the cursor's owner (TeamFortressViewport::UpdateCursorState) keeps the cursor up while this is true
+bool H9Vgui_WantsCursor();
 
 // Where that panel lies on the screen; false while none stands for the menu.
 bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h);
