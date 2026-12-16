@@ -373,8 +373,9 @@ def engine_cvars():
 # ---- 2. the module --------------------------------------------------------------------------------------------
 def module_cvars():
     rows = {}
-    # h9_* names, the race mode's mp_* ones and reTS's two team switches (TS's own mp_* cvars are not ours and are not listed)
-    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate)"\s*,\s*"([^"]*)"')
+    # h9_* names, the race mode's mp_* ones, reTS's two team switches and mp_flashlight (Half-Life's name; TS 3.0 has no such cvar,
+    # reTS adds it for the F key). TS's own mp_* cvars are not ours and are not listed
+    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
     for path in tracked("reTS/dlls/*.cpp", "reTS/dlls/*.h"):
         source = text_of(path)
         for m in server.finditer(source):

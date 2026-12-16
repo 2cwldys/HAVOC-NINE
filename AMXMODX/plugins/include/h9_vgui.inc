@@ -88,6 +88,9 @@
 #define H9V_MENU_BANNER  1       // on the tsm_banner art
 #define H9V_MENU_PLAIN   2       // on a plain dark box
 
+// Menu flags (the MENU message's byte flags).
+#define H9V_MENU_MOUSE   1       // asks for the mouse: the H9 client brings the cursor up while it is open (cl_h9_npc_cursor)
+
 // Row flags.
 #define H9V_DIM  1               // dim, still pressable
 #define H9V_RED  2
@@ -128,6 +131,7 @@ stock g_h9v_ns[16];                       // this plugin's namespace
 stock g_h9v_menu_id[24];
 stock g_h9v_menu_title[64];
 stock g_h9v_menu_style;
+stock g_h9v_menu_flags;                   // H9V_MENU_* (h9vgui_menu_mouse)
 stock g_h9v_rows;
 stock g_h9v_row_key[H9V_MAX_ROWS];
 stock g_h9v_row_flags[H9V_MAX_ROWS];
@@ -232,7 +236,23 @@ stock h9vgui_menu_begin(const panel[], const title[], style = H9V_MENU_PANEL)
 	copy(g_h9v_menu_id, charsmax(g_h9v_menu_id), panel);
 	copy(g_h9v_menu_title, charsmax(g_h9v_menu_title), title);
 	g_h9v_menu_style = style;
+	g_h9v_menu_flags = 0;
 	g_h9v_rows = 0;
+}
+
+/// The menu being built asks for the mouse (on) or not: an H9 client brings its cursor up while the menu is open, so a choice can be
+/// double-clicked; the number keys work as ever. Call it after h9vgui_menu_begin (or h9vgui_menu_from_text), before h9vgui_menu_send.
+/// The player's cl_h9_npc_cursor 0 or cl_h9_vgui_mouse 0 keeps it keys-only on his screen.
+stock h9vgui_menu_mouse(bool:on)
+{
+	if (on)
+	{
+		g_h9v_menu_flags |= H9V_MENU_MOUSE;
+	}
+	else
+	{
+		g_h9v_menu_flags &= ~H9V_MENU_MOUSE;
+	}
 }
 
 /// One row: its key (1-9, 10 for the 0 key, 0 for a row with no key), H9V_* flags, its label and
@@ -798,7 +818,7 @@ stock __h9vgui_cut(const text[], most)
 /// The menu being built, as a number: a re-offer with the same one sends only its TWIN.
 stock __h9vgui_menu_sig(keys)
 {
-	new sig = h9vgui_crc16(g_h9v_menu_title) ^ (keys & 0x3FF) ^ (g_h9v_menu_style << 12) ^ (g_h9v_rows << 16);
+	new sig = h9vgui_crc16(g_h9v_menu_title) ^ (keys & 0x3FF) ^ (g_h9v_menu_style << 12) ^ (g_h9v_menu_flags << 14) ^ (g_h9v_rows << 16);
 	for (new i = 0; i < g_h9v_rows; i++)
 	{
 		sig = (sig * 31) ^ h9vgui_crc16(g_h9v_row_label[i]) ^ (h9vgui_crc16(g_h9v_row_detail[i]) << 8)
@@ -815,7 +835,7 @@ stock __h9vgui_send_def(id, keys, time)
 	write_short(keys & 0x3FF);
 	write_char(clamp(time, -1, 127));
 	write_byte(g_h9v_menu_style);
-	write_byte(0);
+	write_byte(g_h9v_menu_flags);
 	write_string(g_h9v_menu_title);
 	write_string("");
 	message_end();

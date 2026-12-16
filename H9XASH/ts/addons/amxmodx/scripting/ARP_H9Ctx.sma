@@ -110,6 +110,7 @@
 #define DOOR_HOLD        0.5     // seconds the use key is held on a door he may pass before the menu comes up
 #define DOOR_STILL       100.0   // the most speed, in units a second, of a player who holds the use key for the menu (walking through a door is no request)
 #define KNOCK_EVERY      2.0     // seconds between two knocks of one player
+#define KNOCK_ATTN       0.5     // how fast the knock fades with distance: below ATTN_NORM (0.8), so it is heard further through the door and inside
 #define PRICE_ASK        60.0    // seconds the question of a price stands
 
 new p_On
@@ -1918,7 +1919,7 @@ stock door_run(id,door,const key[])
 	if(equal(key,"knock"))
 	{
 		g_KnockAt[id] = get_gametime()
-		emit_sound(door,CHAN_AUTO,g_KnockSound,VOL_NORM,ATTN_NORM,0,PITCH_NORM + random_num(-4,4))
+		emit_sound(door,CHAN_AUTO,g_KnockSound,VOL_NORM,KNOCK_ATTN,0,PITCH_NORM + random_num(-4,4))
 		door_refresh(id)
 
 		return 0

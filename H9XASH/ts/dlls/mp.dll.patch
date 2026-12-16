@@ -1161,3 +1161,16 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    mp.so is not built here.
 
     mp.dll MD5 : e7c2d7420b86629c19d04bd1c87a7e24
+
+70. The flashlight key, impulse 100, and mp_flashlight (2026-12-16; docs\COMMANDS.txt; with client.dll item 153)
+   dlls/player.cpp: ImpulseCommands has case 100 (TS 3.0's has none). The held gun's flashlight attachment when it has one
+   equipped: CTSGun::ToggleFlashlight (dlls/ts_gun.cpp, .h; TSToggleFlashlight in ts_weapons.h) turns its active bit 4 alone
+   on or off, the laser left as it is, with useitems' click (weapons/switch.wav). Else, while mp_flashlight is not 0, a hand
+   light: pev->effects EF_DIMLIGHT on or off, the same click. Nothing when dead or in a rally car (there 100 is the headlights,
+   h9_rally_srv.cpp). CBasePlayer::Killed takes EF_DIMLIGHT off with the attachments' beams; Spawn and StartObserver set the
+   effects afresh already. dlls/game.cpp, .h: the cvar mp_flashlight (default 1; TS 3.0 has none, reTS had removed stock HL's).
+   H9's game.cfg sets 1 at every map and roleplay's arp.cfg 0. Every client already gets EF_DIMLIGHT and the ActItems bit; with
+   h9_newrenderer 1 client.dll draws both as a cone (item 153 there). Built with no warning. Not seen in a game yet; the Linux
+   mp.so is not built here.
+
+    mp.dll MD5 : 55a1e5d36267296708c76bd374dfdbea

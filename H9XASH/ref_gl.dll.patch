@@ -25,6 +25,7 @@ engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground).
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-seams.patch: the reflection and the lamps' shine of the new renderer run on over the seams between brushes (h9_nr_probe_blend).
 engine-h9-fogplayers.patch (a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it).
+engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam); client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin and H9_AddSpotLight, and draws its old dot of light while they answer 0.
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -2025,6 +2026,39 @@ Commits on h9 since upstream that touch these paths, oldest first:
 3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
 7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
 Diff sha256 a044dd20b6e00497269dcfa080d203af7bd5c4a98416dbd79e586fb1cdb1efce, the diff below.
+
+Generated Wed 12/16/2026 05:20:40.00, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
++		if( nrsh.slots[i].cls == cls && nrsh.slots[i].light < 0 )
++	int face = 512 >> slot->cls, n = 0;
++			if( NR_BoxDist2( l->origin, surf->info->mins, surf->info->maxs ) > range * range )
++	if( numtodo )
++	qboolean post;
++	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f ) && nr.depthfbo && depth->fbo )
+Diff sha256 98dd3fcdd2c9b0be3376029b5220e4273168a42741c7cf8bf0184554d5a25237, the diff below.
 
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
@@ -5006,10 +5040,10 @@ index 1e4d23e9..8f14c186 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..dc8b7262
+index 00000000..c9d0e99c
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,9620 @@
+@@ -0,0 +1,10261 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -5120,6 +5154,9 @@ index 00000000..dc8b7262
 +CVAR_DEFINE_AUTO( h9_nr_debug, "0", 0, "h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture" );
 +CVAR_DEFINE_AUTO( h9_nr_ships, "1", FCVAR_ARCHIVE, "h9_newrenderer: the map's light on ships, changing as they move, and their shade on the ground (0 off: drawn as baked, 1 on, between: part of it)" );
 +CVAR_DEFINE_AUTO( h9_nr_ao_radius, "24", FCVAR_ARCHIVE, "h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96)" );
++CVAR_DEFINE_AUTO( h9_nr_flashlights, "1", FCVAR_ARCHIVE, "h9_newrenderer: flashlights light a cone from the lens, with soft edges, instead of a dot of light where they point (0 off: the old dot, 1 normal, up to 3 brighter)" );
++CVAR_DEFINE_AUTO( h9_nr_flashlight_shadows, "4", FCVAR_ARCHIVE, "h9_nr_flashlights: how many flashlights, the nearest first, cast shadows (0 none, up to 6; needs h9_nr_shadows)" );
++CVAR_DEFINE_AUTO( h9_nr_flashlight_beam, "1", FCVAR_ARCHIVE, "h9_nr_flashlights: the beam seen in the air, with the shadows in it (0 off, 1 normal, up to 3 thicker)" );
 +
 +/*
 +================
@@ -5174,11 +5211,46 @@ index 00000000..dc8b7262
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_budget );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_res );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_self );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlights );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_shadows );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_flashlight_beam );
 +}
 +
 +qboolean nr_world_collect;
 +
 +static void NR_RenderShadows( const ref_viewpass_t *rvp );
++static void NR_SpotPick( const ref_viewpass_t *rvp );
++static void NR_SpotUniforms( void );
++
++// a flashlight's shadow map, one perspective face along the beam (NR_SpotMatrix), read with a 2x2 kernel: 1 lit, 0 in
++// shadow, 1 without a map
++#define NR_SPOT_SHADOW \
++	"float spotShadow(vec4 sp, vec4 sd, vec4 t, vec3 P, vec3 N)\n" \
++	"{\n" \
++	"	if (t.w < 1.0) return 1.0;\n" \
++	"	vec3 f = sd.xyz;\n" \
++	"	vec3 s = normalize(cross(f, abs(f.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));\n" \
++	"	vec3 u = cross(s, f);\n" \
++	"	float th = sqrt(max(1.0 - sd.w * sd.w, 0.0)) / max(sd.w, 0.05) * 1.1;\n" \
++	"	float texel = 2.0 * th * max(dot(P - sp.xyz, f), 1.0) / t.w;\n" \
++	"	vec3 D = P + N * (texel * 1.5 + 0.5) - sp.xyz;\n" \
++	"	float z = dot(D, f);\n" \
++	"	if (z < 1.0) return 1.0;\n" \
++	"	vec2 ndc = vec2(dot(D, s), dot(D, u)) / (z * th);\n" \
++	"	if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return 1.0;\n" \
++	"	float df = length(D) / sp.w;\n" \
++	"	if (df >= 0.999) return 1.0;\n" \
++	"	float bias = (texel + 0.5) / sp.w;\n" \
++	"	vec2 uv = ndc * 0.5 + 0.5;\n" \
++	"	float lit = 0.0;\n" \
++	"	for (int k = 0; k < 4; k++)\n" \
++	"	{\n" \
++	"		vec2 o = vec2((k == 1 || k == 3) ? 0.5 : -0.5, (k >= 2) ? 0.5 : -0.5) / t.w;\n" \
++	"		vec4 sm = texture2D(uSpotAtlas, t.xy + clamp(uv + o, 0.5 / t.w, 1.0 - 0.5 / t.w) * t.z);\n" \
++	"		lit += step(df - bias, sm.r + sm.g / 255.0);\n" \
++	"	}\n" \
++	"	return lit * 0.25;\n" \
++	"}\n"
 +static void NR_ParsePostFx( void );
 +
 +// a map's env_postfx_controller (PrimeXT): fade_in_time, brightness, saturation, contrast, red, green and blue
@@ -5474,6 +5546,7 @@ index 00000000..dc8b7262
 +	GLint uShip, uHullMin, uHullMax;
 +	GLint uLightShadow, uShadowParm, uShadowAtlas, uContact, uShadowL, uShadowI, uShadowI2, uShadowT;
 +	GLint uBl, uLightMask, uLightShadow2, uPbPos, uPbMin, uPbMax, uGrMin, uGrMax, uLightMaskB, uLightShadow3, uPbMask, uPbMaskB, uEnvB[NR_BLEND_PROBES - 1]; // NR_BLEND
++	GLint uSpotPos, uSpotDir, uSpotCol, uSpotT, uSpotAtlas; // the flashlights
 +} nr_surface_program_t;
 +
 +// the composite's passes: each asks for the uniforms it has, the rest stay -1 and are ignored
@@ -5641,6 +5714,11 @@ index 00000000..dc8b7262
 +	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
 +	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
 +	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++	"uniform vec4 uSpotPos[8];\n"  // the flashlights: xyz the lens, w the reach (0 none)
++	"uniform vec4 uSpotDir[8];\n"  // xyz the way it points, w the cosine of the cone's outer edge
++	"uniform vec4 uSpotCol[8];\n"  // rgb its light, a the cosine of the cone's inner edge
++	"uniform vec4 uSpotT[8];\n"    // its shadow map's tile in the atlas: xy the corner, z the size (0 to 1), w in texels (0 none)
++	"uniform sampler2D uSpotAtlas;\n"
 +	"varying vec2 vTc;\n"
 +	"varying vec2 vLm;\n"
 +	"varying vec4 vLmR;\n" // the face's part of the lightmap page: the middle of its first and its last luxel
@@ -5740,6 +5818,8 @@ index 00000000..dc8b7262
 +	"	vec3 f = f0 + (1.0 - f0) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0);\n"
 +	"	return dd * vis * f * nl;\n"
 +	"}\n"
++	"\n"
++	NR_SPOT_SHADOW
 +	"\n"
 +	"#ifndef NR_MODEL\n"
 +	"uniform sampler2D uShadowAtlas;\n"
@@ -6104,6 +6184,28 @@ index 00000000..dc8b7262
 +	"				dspec += brdf(Nb, V, l, f0, a, nv) * uDlCol[i].rgb * (att * att);\n"
 +	"		}\n"
 +	"	}\n"
++	// the flashlights: a cone from the lens, soft at its edge, an inverse square windowed to its reach, its shadow map
++	"	vec3 spotd = vec3(0.0);\n"
++	"	vec3 spots = vec3(0.0);\n"
++	"	for (int k = 0; k < 8; k++)\n"
++	"	{\n"
++	"		vec4 sp = uSpotPos[k];\n"
++	"		if (sp.w < 1.0)\n"
++	"			continue;\n"
++	"		vec3 d = sp.xyz - vPos;\n"
++	"		float dist = length(d);\n"
++	"		vec3 l = d / max(dist, 1.0e-3);\n"
++	"		float cone = smoothstep(uSpotDir[k].w, uSpotCol[k].a, dot(-l, uSpotDir[k].xyz));\n"
++	"		float nlf = dot(N, l);\n"
++	"		if (dist >= sp.w || cone <= 0.0 || nlf <= 0.0)\n"
++	"			continue;\n"
++	"		float x = dist / sp.w;\n"
++	"		float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
++	"		vec3 c = uSpotCol[k].rgb * (cone * win * win / (1.0 + dist * dist * (1.0 / 25600.0)));\n"
++	"		c *= spotShadow(sp, uSpotDir[k], uSpotT[k], vPos, N);\n"
++	"		spotd += c * max(dot(Nb, l), 0.0);\n"
++	"		spots += brdf(Nb, V, l, f0, a, nv) * c;\n"
++	"	}\n"
 +	"\n"
 +	"	vec3 env = vec3(0.0);\n"
 +	"	vec3 irr = vec3(0.0);\n"
@@ -6234,6 +6336,8 @@ index 00000000..dc8b7262
 +	"	}\n"
 +	"#endif\n"
 +	"	vec3 nonalb = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env) * cfac;\n"
++	// added whatever the lightmap holds: a flashlight lights a black room
++	"	nonalb += (base.rgb * spotd * kd + spots * (uMatA.z * uGlobal.y)) * cfac;\n"
 +	"	vec3 albx = kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi) * cfac;\n"
 +	"#ifndef NR_MODEL\n"
 +	"	albx += shipx;\n"
@@ -6783,6 +6887,11 @@ index 00000000..dc8b7262
 +	sp->uEnvB[0] = pglGetUniformLocationARB( p, "uEnvB1" );
 +	sp->uEnvB[1] = pglGetUniformLocationARB( p, "uEnvB2" );
 +	sp->uEnvB[2] = pglGetUniformLocationARB( p, "uEnvB3" );
++	sp->uSpotPos = pglGetUniformLocationARB( p, "uSpotPos" );
++	sp->uSpotDir = pglGetUniformLocationARB( p, "uSpotDir" );
++	sp->uSpotCol = pglGetUniformLocationARB( p, "uSpotCol" );
++	sp->uSpotT = pglGetUniformLocationARB( p, "uSpotT" );
++	sp->uSpotAtlas = pglGetUniformLocationARB( p, "uSpotAtlas" );
 +	return true;
 +}
 +
@@ -11583,7 +11692,9 @@ index 00000000..dc8b7262
 +	if( R_BodiesSoon( ))
 +		NR_BuildGround( 2 );
 +
++	NR_SpotPick( rvp );
 +	NR_RenderShadows( rvp );
++	NR_SpotUniforms();
 +
 +	// the four strongest dynamic lights near the view
 +	{
@@ -12110,7 +12221,7 @@ index 00000000..dc8b7262
 +{
 +	for( int i = 0; i < nrsh.numslots; i++ )
 +	{
-+		if( nrsh.slots[i].cls == cls && nrsh.slots[i].light < 0 )
++		if( nrsh.slots[i].cls == cls && nrsh.slots[i].light == -1 ) // -2: the flashlights' (NR_SPOT_SLOT)
 +			return i;
 +	}
 +	return -1;
@@ -12186,15 +12297,11 @@ index 00000000..dc8b7262
 +	(void)confirmed;
 +}
 +
-+// one lamp's map: the world's faces in its reach and the models of the frame before, six faces in its slot
-+static void NR_ShadowDrawLamp( int light, qboolean models )
++// the world's faces in a reach from a point, as triangles into the world's vertex buffer (nrsh.idx); their count
++static int NR_ShadowWorldTris( const vec3_t origin, float range )
 +{
-+	const nr_light_t *l = &nr.lights[light];
-+	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
-+	float range = Q_max( l->range, 64.0f );
-+	int face = 512 >> slot->cls, n = 0;
 +	model_t *w = WORLDMODEL;
-+	float m[16];
++	int n = 0;
 +
 +	if( nrvb.vbo && nrsh.idx )
 +	{
@@ -12208,7 +12315,7 @@ index 00000000..dc8b7262
 +				continue;
 +			if( surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[0] == '{' )
 +				continue;
-+			if( NR_BoxDist2( l->origin, surf->info->mins, surf->info->maxs ) > range * range )
++			if( NR_BoxDist2( origin, surf->info->mins, surf->info->maxs ) > range * range )
 +				continue;
 +			if( n + ( ns->vcount - 2 ) * 3 > nrsh.maxidx )
 +				break;
@@ -12221,6 +12328,17 @@ index 00000000..dc8b7262
 +			}
 +		}
 +	}
++	return n;
++}
++
++// one lamp's map: the world's faces in its reach and the models of the frame before, six faces in its slot
++static void NR_ShadowDrawLamp( int light, qboolean models )
++{
++	const nr_light_t *l = &nr.lights[light];
++	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
++	float range = Q_max( l->range, 64.0f );
++	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++	float m[16];
 +
 +	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
 +
@@ -12264,6 +12382,541 @@ index 00000000..dc8b7262
 +	return ( ia < ib ) ? 1 : ( ia > ib ) ? -1 : 0;
 +}
 +
++/*
++================
++flashlights (h9_nr_flashlights)
++
++client.dll hands in each frame's flashlights through two functions it finds in this DLL by name, H9_SpotLightsBegin
++and H9_AddSpotLight: where the lens is, the way it points, the cone's half angle, its reach, its colour and the player
++holding it. The NR_MAX_SPOTS nearest the view light every surface and model in a cone, soft at its edge, an inverse
++square windowed to the reach. The nearest h9_nr_flashlight_shadows get a shadow map each: one perspective face along
++the beam, a tile of a slot the flashlights hold in the shadow atlas, drawn every frame with the holder's own model left
++out (no self-shadow from your own gun or body). With h9_nr_flashlight_beam the composite marches each view ray through
++the cones, so the beam shows in the air with those shadows in it. A list not handed in for a quarter of a second is
++dropped. While the functions answer 0 (the new renderer off, h9_nr_flashlights 0, the OpenGL ES renderers) client.dll
++draws its old dot of light, so h9_newrenderer 0 looks as it did.
++================
++*/
++#define NR_MAX_SPOTS   8     // the uSpot* arrays
++#define NR_SPOT_QUEUE  32    // what client.dll may hand in in one frame
++#define NR_SPOT_TILES  6     // a slot is 3 x 2 faces
++#define NR_SPOT_BEAMS  4     // the spots the beam pass marches through
++#define NR_SPOT_SLOT   -2    // nr_shslot_t.light of the slot the flashlights hold
++#define NR_SHADOW_RUNS 1024
++
++typedef struct
++{
++	int key, owner;
++	vec3_t origin, dir;
++	float cosout, cosin, range, tanhalf;
++	vec3_t color;
++	float dist;      // from the view
++	int tile;        // its map's tile in the flashlights' slot, -1 none
++} nr_spot_t;
++
++static struct
++{
++	nr_spot_t queue[NR_SPOT_QUEUE];
++	int numqueue;
++	double stamp;    // gp_cl->time when client.dll began the list
++	qboolean have;
++	nr_spot_t spot[NR_MAX_SPOTS]; // this frame's, the nearest first
++	int num;
++	int slot1;       // the atlas slot holding their maps, plus one; 0 none
++	int tiles;       // spots with a map this frame
++	float u_pos[NR_MAX_SPOTS][4], u_dir[NR_MAX_SPOTS][4], u_col[NR_MAX_SPOTS][4], u_t[NR_MAX_SPOTS][4];
++	vec3_t eye;      // the main view's origin, for the beams
++	GLhandleARB beam;
++	GLint bTex, bAtlas, bDstInv, bInvVP, bEye, bBeam, bPos, bDir, bCol, bT;
++	qboolean beamfailed;
++} nrsp;
++
++// the models' shadow triangles of the frame before, in runs of one entity each
++static struct
++{
++	int ent, first;
++} nrsh_runs[NR_SHADOW_RUNS];
++static int nrsh_numruns;
++
++static void NR_ShadowRun( int ent )
++{
++	if( nrsh_numruns > 0 && nrsh_runs[nrsh_numruns - 1].ent == ent )
++		return;
++	if( nrsh_numruns >= NR_SHADOW_RUNS )
++		return; // full: the rest goes with the last run
++	nrsh_runs[nrsh_numruns].ent = ent;
++	nrsh_runs[nrsh_numruns].first = nrsh.nummtris;
++	nrsh_numruns++;
++}
++
++/*
++================
++H9_SpotLightsBegin, H9_AddSpotLight
++
++client.dll, once a frame before the view is drawn: begins the frame's list, 1 when the cones are drawn (client.dll then
++leaves out its old dot of light and the engine's EF_DIMLIGHT light), 0 when not. Then one call a flashlight: key (one a
++light), lens, direction, the cone's half angle in degrees (5 to 60), reach (64 to 2048), colour (0 to 4 a channel, 1 a
++plain white) and the holding player's entity index; 1 when it was taken.
++================
++*/
++EXPORT int H9_SpotLightsBegin( void )
++{
++	nrsp.numqueue = 0;
++	nrsp.have = false;
++
++	if( !NR_On() || h9_nr_flashlights.value <= 0.0f || !nr.programs || !WORLDMODEL )
++		return 0;
++
++	nrsp.stamp = gp_cl->time;
++	nrsp.have = true;
++	return 1;
++}
++
++EXPORT int H9_AddSpotLight( int key, const float *origin, const float *dir, float cone, float range, const float *colour, int owner )
++{
++	nr_spot_t *s = NULL;
++	float len;
++
++	if( !nrsp.have || !origin || !dir || !colour )
++		return 0;
++
++	len = sqrtf( dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] );
++	if( !( len > 1.0e-3f && len < 1.0e6f ) || VectorIsNAN( origin ) || fabsf( origin[0] ) > 1.0e6f
++		|| fabsf( origin[1] ) > 1.0e6f || fabsf( origin[2] ) > 1.0e6f || !( cone == cone ) || !( range == range ))
++		return 0;
++
++	for( int i = 0; i < nrsp.numqueue && !s; i++ )
++	{
++		if( nrsp.queue[i].key == key )
++			s = &nrsp.queue[i];
++	}
++	if( !s )
++	{
++		if( nrsp.numqueue >= NR_SPOT_QUEUE )
++			return 0;
++		s = &nrsp.queue[nrsp.numqueue++];
++	}
++
++	cone = bound( 5.0f, cone, 60.0f );
++	s->key = key;
++	s->owner = owner;
++	VectorCopy( origin, s->origin );
++	VectorScale( dir, 1.0f / len, s->dir );
++	s->cosout = cosf( DEG2RAD( cone ));
++	s->cosin = cosf( DEG2RAD( cone * 0.55f ));
++	s->tanhalf = tanf( DEG2RAD( cone )) * 1.1f; // the shader works it out from cosout the same way
++	s->range = bound( 64.0f, range, 2048.0f );
++	for( int j = 0; j < 3; j++ )
++		s->color[j] = ( colour[j] == colour[j] ) ? bound( 0.0f, colour[j], 4.0f ) : 0.0f;
++	return 1;
++}
++
++static int NR_SpotOrder( const void *a, const void *b )
++{
++	float da = ((const nr_spot_t *)a)->dist, db = ((const nr_spot_t *)b)->dist;
++	return ( da < db ) ? -1 : ( da > db ) ? 1 : 0;
++}
++
++// the frame's spots: the nearest the view of the list client.dll handed in, if it is fresh
++static void NR_SpotPick( const ref_viewpass_t *rvp )
++{
++	static nr_spot_t all[NR_SPOT_QUEUE];
++	int n = 0;
++
++	nrsp.num = 0;
++	if( !nrsp.have || h9_nr_flashlights.value <= 0.0f || gp_cl->time < nrsp.stamp || gp_cl->time - nrsp.stamp > 0.25 )
++		return;
++
++	for( int i = 0; i < nrsp.numqueue; i++ )
++	{
++		all[n] = nrsp.queue[i];
++		all[n].dist = VectorDistance( all[n].origin, rvp->vieworigin );
++		all[n].tile = -1;
++		n++;
++	}
++
++	qsort( all, n, sizeof( all[0] ), NR_SpotOrder );
++	nrsp.num = Q_min( n, NR_MAX_SPOTS );
++	memcpy( nrsp.spot, all, sizeof( all[0] ) * nrsp.num );
++}
++
++static void NR_SpotRelease( void )
++{
++	if( nrsp.slot1 && nrsp.slot1 <= nrsh.numslots && nrsh.slots[nrsp.slot1 - 1].light == NR_SPOT_SLOT )
++		nrsh.slots[nrsp.slot1 - 1].light = -1;
++	nrsp.slot1 = 0;
++}
++
++// no shadow maps this frame
++static void NR_SpotNoMaps( void )
++{
++	for( int i = 0; i < nrsp.num; i++ )
++		nrsp.spot[i].tile = -1;
++	nrsp.tiles = 0;
++	NR_SpotRelease();
++}
++
++// after the lamps have their slots: one slot for the flashlights' maps, a free one of the largest size there is, else
++// the least important lamp's; the nearest h9_nr_flashlight_shadows spots get a tile each
++static void NR_SpotReserve( void )
++{
++	const int want = Q_min( nrsp.num, bound( 0, (int)h9_nr_flashlight_shadows.value, NR_SPOT_TILES ));
++
++	for( int i = 0; i < nrsp.num; i++ )
++		nrsp.spot[i].tile = -1;
++	nrsp.tiles = 0;
++
++	// the atlas was laid out again, or its slots handed out from scratch
++	if( nrsp.slot1 && ( nrsp.slot1 > nrsh.numslots || nrsh.slots[nrsp.slot1 - 1].light != NR_SPOT_SLOT ))
++		nrsp.slot1 = 0;
++
++	if( want <= 0 )
++	{
++		NR_SpotRelease();
++		return;
++	}
++
++	if( !nrsp.slot1 )
++	{
++		int s = -1;
++
++		for( int c = 0; c < NR_SHADOW_CLASSES && s < 0; c++ )
++			s = NR_ShadowFreeSlot( c );
++
++		for( int k = nrshl_num - 1; k >= 0 && s < 0; k-- )
++		{
++			int l = nrshl[k].light;
++
++			if( nrsh.st[l].slot >= 0 )
++			{
++				s = nrsh.st[l].slot;
++				NR_ShadowTakeSlot( l, -1 );
++			}
++		}
++
++		if( s < 0 )
++			return;
++
++		nrsh.slots[s].light = NR_SPOT_SLOT;
++		nrsp.slot1 = s + 1;
++	}
++
++	for( int i = 0; i < want; i++ )
++		nrsp.spot[i].tile = i;
++	nrsp.tiles = want;
++}
++
++// a spot's view and projection, row-major: along its direction, the up the shader picks too, a square frustum a little
++// wider than the cone
++static void NR_SpotMatrix( const nr_spot_t *s, float *m )
++{
++	const float znear = 1.0f, zfar = s->range, k = 1.0f / s->tanhalf;
++	float A = -( zfar + znear ) / ( zfar - znear );
++	float B = -2.0f * zfar * znear / ( zfar - znear );
++	vec3_t f, up, sv, u;
++
++	VectorCopy( s->dir, f );
++	if( fabsf( f[2] ) < 0.9f )
++		VectorSet( up, 0.0f, 0.0f, 1.0f );
++	else VectorSet( up, 1.0f, 0.0f, 0.0f );
++	CrossProduct( f, up, sv );
++	VectorNormalize( sv );
++	CrossProduct( sv, f, u );
++
++	m[0] = sv[0] * k; m[1] = sv[1] * k; m[2] = sv[2] * k; m[3] = -DotProduct( sv, s->origin ) * k;
++	m[4] = u[0] * k; m[5] = u[1] * k; m[6] = u[2] * k; m[7] = -DotProduct( u, s->origin ) * k;
++	m[8] = -f[0] * A; m[9] = -f[1] * A; m[10] = -f[2] * A; m[11] = DotProduct( f, s->origin ) * A + B;
++	m[12] = f[0]; m[13] = f[1]; m[14] = f[2]; m[15] = -DotProduct( f, s->origin );
++}
++
++// inside NR_RenderShadows' state: each spot with a tile, the world in its reach and every model but its holder's
++static void NR_SpotDrawMaps( void )
++{
++	const nr_shslot_t *slot;
++	int face;
++
++	if( !nrsp.tiles || !nrsp.slot1 )
++		return;
++
++	slot = &nrsh.slots[nrsp.slot1 - 1];
++	face = 512 >> slot->cls;
++
++	for( int i = 0; i < nrsp.num; i++ )
++	{
++		const nr_spot_t *s = &nrsp.spot[i];
++		int n, x, y;
++		float m[16];
++
++		if( s->tile < 0 )
++			continue;
++
++		n = NR_ShadowWorldTris( s->origin, s->range );
++		x = slot->x + ( s->tile % 3 ) * face;
++		y = slot->y + ( s->tile / 3 ) * face;
++
++		pglViewport( x, y, face, face );
++		pglScissor( x, y, face, face );
++		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++		pglClear( GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT );
++		NR_SpotMatrix( s, m );
++		pglUniformMatrix4fvARB( nrsh.uVP, 1, GL_TRUE, m );
++		pglUniform4fARB( nrsh.uLightS, s->origin[0], s->origin[1], s->origin[2], 1.0f / s->range );
++
++		if( n )
++		{
++			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
++			pglVertexPointer( 3, GL_FLOAT, NR_VB_FLOATS * sizeof( float ), NULL );
++			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, nrsh.idx );
++		}
++
++		if( nrsh.nummtris > 0 )
++		{
++			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.mvbo );
++			pglVertexPointer( 3, GL_FLOAT, 0, NULL );
++			for( int r = 0; r < nrsh_numruns; r++ )
++			{
++				int first = nrsh_runs[r].first;
++				int last = ( r + 1 < nrsh_numruns ) ? nrsh_runs[r + 1].first : nrsh.nummtris;
++
++				if( nrsh_runs[r].ent == s->owner || last <= first )
++					continue;
++				pglDrawArrays( GL_TRIANGLES, first * 3, ( last - first ) * 3 );
++			}
++		}
++		nrsh.drawn++;
++	}
++}
++
++// the uniforms the passes take, once a frame
++static void NR_SpotUniforms( void )
++{
++	const float gain = bound( 0.0f, h9_nr_flashlights.value, 3.0f ) * 2.0f;
++	const nr_shslot_t *slot = nrsp.slot1 ? &nrsh.slots[nrsp.slot1 - 1] : NULL;
++
++	memset( nrsp.u_pos, 0, sizeof( nrsp.u_pos ));
++	memset( nrsp.u_dir, 0, sizeof( nrsp.u_dir ));
++	memset( nrsp.u_col, 0, sizeof( nrsp.u_col ));
++	memset( nrsp.u_t, 0, sizeof( nrsp.u_t ));
++
++	for( int i = 0; i < nrsp.num; i++ )
++	{
++		const nr_spot_t *s = &nrsp.spot[i];
++
++		Vector4Set( nrsp.u_pos[i], s->origin[0], s->origin[1], s->origin[2], s->range );
++		Vector4Set( nrsp.u_dir[i], s->dir[0], s->dir[1], s->dir[2], s->cosout );
++		Vector4Set( nrsp.u_col[i], s->color[0] * gain, s->color[1] * gain, s->color[2] * gain, s->cosin );
++		if( s->tile >= 0 && slot && nrsh.size > 0 )
++		{
++			int face = 512 >> slot->cls;
++			float inv = 1.0f / nrsh.size;
++
++			Vector4Set( nrsp.u_t[i], ( slot->x + ( s->tile % 3 ) * face ) * inv, ( slot->y + ( s->tile / 3 ) * face ) * inv,
++				face * inv, (float)face );
++		}
++	}
++}
++
++// NR_BeginPass: a probe's capture has no flashlight in it
++static void NR_SpotSetUniforms( void )
++{
++	static const float none[NR_MAX_SPOTS][4];
++	const qboolean on = !nr.capturing && nrsp.num > 0 && h9_nr_flashlights.value > 0.0f;
++
++	if( nr.cur->uSpotPos < 0 )
++		return;
++
++	pglUniform1iARB( nr.cur->uSpotAtlas, NR_SHADOW_UNIT );
++	pglUniform4fvARB( nr.cur->uSpotPos, NR_MAX_SPOTS, on ? &nrsp.u_pos[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotDir, NR_MAX_SPOTS, on ? &nrsp.u_dir[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotCol, NR_MAX_SPOTS, on ? &nrsp.u_col[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotT, NR_MAX_SPOTS, on ? &nrsp.u_t[0][0] : &none[0][0] );
++}
++
++/*
++================
++the beams
++
++each pixel's ray from the eye to what it sees, 24 steps with a per-pixel offset, through the nearest NR_SPOT_BEAMS
++cones: the light in the air at each step, the cone's soft edge, its falloff and its shadow map (one tap), brighter
++looking into the lens than along the beam. Added over the scene before the bloom. Your own beam in first person is
++fainter, as the air right in front of you would fill the screen.
++================
++*/
++static const char nr_beam_fs[] =
++	"#version 110\n"
++	"uniform sampler2D uTex;\n"        // the scene's depth
++	"uniform sampler2D uSpotAtlas;\n"
++	"uniform vec2 uDstInv;\n"
++	"uniform mat4 uInvVP;\n"
++	"uniform vec3 uEye;\n"
++	"uniform vec4 uBeam;\n"            // x how thick the air is, y the farthest a ray is marched
++	"uniform vec4 uSpotPos[4];\n"
++	"uniform vec4 uSpotDir[4];\n"
++	"uniform vec4 uSpotCol[4];\n"
++	"uniform vec4 uSpotT[4];\n"
++	"float spotLit(vec4 sp, vec4 sd, vec4 t, vec3 X)\n"
++	"{\n"
++	"	if (t.w < 1.0) return 1.0;\n"
++	"	vec3 f = sd.xyz;\n"
++	"	vec3 s = normalize(cross(f, abs(f.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));\n"
++	"	vec3 u = cross(s, f);\n"
++	"	float th = sqrt(max(1.0 - sd.w * sd.w, 0.0)) / max(sd.w, 0.05) * 1.1;\n"
++	"	vec3 D = X - sp.xyz;\n"
++	"	float z = dot(D, f);\n"
++	"	if (z < 1.0) return 1.0;\n"
++	"	vec2 ndc = vec2(dot(D, s), dot(D, u)) / (z * th);\n"
++	"	if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return 1.0;\n"
++	"	vec4 sm = texture2D(uSpotAtlas, t.xy + clamp(ndc * 0.5 + 0.5, 0.5 / t.w, 1.0 - 0.5 / t.w) * t.z);\n"
++	"	return step(length(D) / sp.w - 2.0 / t.w, sm.r + sm.g / 255.0);\n"
++	"}\n"
++	"void main()\n"
++	"{\n"
++	"	vec2 uv = gl_FragCoord.xy * uDstInv;\n"
++	"	float d = texture2D(uTex, uv).r;\n"
++	// the view model's own slice of the depth range: the gun stands in front of the beam
++	"	if (d < 0.3)\n"
++	"	{\n"
++	"		gl_FragColor = vec4(0.0);\n"
++	"		return;\n"
++	"	}\n"
++	"	vec4 wp = uInvVP * vec4(uv * 2.0 - 1.0, min(d, 0.99999) * 2.0 - 1.0, 1.0);\n"
++	"	vec3 R = wp.xyz / wp.w - uEye;\n"
++	"	float L = length(R);\n"
++	"	R = R / max(L, 1.0e-3);\n"
++	"	L = min(L, uBeam.y);\n"
++	"	float jit = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));\n"
++	"	float stepl = L / 24.0;\n"
++	"	vec3 acc = vec3(0.0);\n"
++	"	for (int k = 0; k < 4; k++)\n"
++	"	{\n"
++	"		vec4 sp = uSpotPos[k];\n"
++	"		if (sp.w < 1.0)\n"
++	"			continue;\n"
++	"		float sum = 0.0;\n"
++	"		for (int i = 0; i < 24; i++)\n"
++	"		{\n"
++	"			vec3 X = uEye + R * (stepl * (float(i) + jit));\n"
++	"			vec3 D = X - sp.xyz;\n"
++	"			float dist = length(D);\n"
++	"			if (dist >= sp.w || dist < 1.0)\n"
++	"				continue;\n"
++	"			float cone = smoothstep(uSpotDir[k].w, uSpotCol[k].a, dot(D / dist, uSpotDir[k].xyz));\n"
++	"			if (cone <= 0.0)\n"
++	"				continue;\n"
++	"			float x = dist / sp.w;\n"
++	"			float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
++	"			sum += cone * win * win / (1.0 + dist * dist * (1.0 / 25600.0)) * spotLit(sp, uSpotDir[k], uSpotT[k], X);\n"
++	"		}\n"
++	"		float g = 0.6 + 0.8 * pow(max(dot(-R, uSpotDir[k].xyz), 0.0), 4.0);\n"
++	"		acc += uSpotCol[k].rgb * (sum * stepl * g);\n"
++	"	}\n"
++	"	gl_FragColor = vec4(acc * uBeam.x, 0.0);\n"
++	"}\n";
++
++static qboolean NR_SpotBeamWanted( void )
++{
++	return h9_nr_flashlight_beam.value > 0.0f && h9_nr_flashlights.value > 0.0f && nrsp.num > 0 && !nrsp.beamfailed && !nr.capturing;
++}
++
++static qboolean NR_SpotBeamBuild( void )
++{
++	const qboolean failed = nr.failed;
++	GLhandleARB p;
++
++	if( nrsp.beamfailed )
++		return false;
++
++	p = NR_Link( "flashlight beam", nr_post_vs, nr_beam_fs );
++	if( !p )
++	{
++		nr.failed = failed; // the rest of the new renderer goes on without the beams
++		nrsp.beamfailed = true;
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_flashlight_beam: the beam program did not build, no beams\n" );
++		return false;
++	}
++
++	nrsp.beam = p;
++	nrsp.bTex = pglGetUniformLocationARB( p, "uTex" );
++	nrsp.bAtlas = pglGetUniformLocationARB( p, "uSpotAtlas" );
++	nrsp.bDstInv = pglGetUniformLocationARB( p, "uDstInv" );
++	nrsp.bInvVP = pglGetUniformLocationARB( p, "uInvVP" );
++	nrsp.bEye = pglGetUniformLocationARB( p, "uEye" );
++	nrsp.bBeam = pglGetUniformLocationARB( p, "uBeam" );
++	nrsp.bPos = pglGetUniformLocationARB( p, "uSpotPos" );
++	nrsp.bDir = pglGetUniformLocationARB( p, "uSpotDir" );
++	nrsp.bCol = pglGetUniformLocationARB( p, "uSpotCol" );
++	nrsp.bT = pglGetUniformLocationARB( p, "uSpotT" );
++	return true;
++}
++
++static void NR_SpotDrawBeams( const gl_rendertarget_t *scene )
++{
++	float pos[NR_SPOT_BEAMS][4], dir[NR_SPOT_BEAMS][4], col[NR_SPOT_BEAMS][4], t[NR_SPOT_BEAMS][4];
++	const qboolean firstperson = !ENGINE_GET_PARM( PARM_THIRDPERSON );
++	const int local = gp_cl->playernum + 1;
++	const float thick = bound( 0.0f, h9_nr_flashlight_beam.value, 3.0f ) * 0.0015f;
++	matrix4x4 inv;
++	int n = 0;
++
++	if( !nrsp.beam && !NR_SpotBeamBuild( ))
++		return;
++
++	if( !Matrix4x4_Invert_Full( inv, nr.curvp ))
++		return;
++
++	memset( pos, 0, sizeof( pos ));
++	memset( dir, 0, sizeof( dir ));
++	memset( col, 0, sizeof( col ));
++	memset( t, 0, sizeof( t ));
++	for( int i = 0; i < nrsp.num && n < NR_SPOT_BEAMS; i++, n++ )
++	{
++		const float own = ( firstperson && nrsp.spot[i].owner == local ) ? 0.35f : 1.0f;
++
++		Vector4Copy( nrsp.u_pos[i], pos[n] );
++		Vector4Copy( nrsp.u_dir[i], dir[n] );
++		Vector4Set( col[n], nrsp.u_col[i][0] * own, nrsp.u_col[i][1] * own, nrsp.u_col[i][2] * own, nrsp.u_col[i][3] );
++		Vector4Copy( nrsp.u_t[i], t[n] );
++	}
++	if( !n )
++		return;
++
++	pglBindFramebuffer( GL_FRAMEBUFFER, scene->fbo );
++	pglViewport( 0, 0, scene->width, scene->height );
++	GL_SelectTexture( XASH_TEXTURE0 );
++	pglBindTexture( GL_TEXTURE_2D, nr.depthtex );
++	glState.currentTextures[XASH_TEXTURE0] = -1;
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHADOW_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, nrsh.atlas );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++
++	pglUseProgramObjectARB( nrsp.beam );
++	pglUniform1iARB( nrsp.bTex, 0 );
++	pglUniform1iARB( nrsp.bAtlas, NR_SHADOW_UNIT );
++	pglUniform2fARB( nrsp.bDstInv, 1.0f / scene->width, 1.0f / scene->height );
++	pglUniformMatrix4fvARB( nrsp.bInvVP, 1, GL_TRUE, (const GLfloat *)inv );
++	pglUniform3fARB( nrsp.bEye, nrsp.eye[0], nrsp.eye[1], nrsp.eye[2] );
++	pglUniform4fARB( nrsp.bBeam, thick, 2048.0f, 0.0f, 0.0f );
++	pglUniform4fvARB( nrsp.bPos, NR_SPOT_BEAMS, &pos[0][0] );
++	pglUniform4fvARB( nrsp.bDir, NR_SPOT_BEAMS, &dir[0][0] );
++	pglUniform4fvARB( nrsp.bCol, NR_SPOT_BEAMS, &col[0][0] );
++	pglUniform4fvARB( nrsp.bT, NR_SPOT_BEAMS, &t[0][0] );
++
++	pglEnable( GL_BLEND );
++	pglBlendFunc( GL_ONE, GL_ONE );
++	NR_Quad();
++	pglDisable( GL_BLEND );
++	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	pglUseProgramObjectARB( 0 );
++}
++
++static void NR_SpotFree( void )
++{
++	if( nrsp.beam )
++		pglDeleteObjectARB( nrsp.beam );
++	memset( &nrsp, 0, sizeof( nrsp ));
++	nrsh_numruns = 0;
++}
++
 +static void NR_RenderShadows( const ref_viewpass_t *rvp )
 +{
 +	static nr_shlamp_t todo[NR_SHADOW_MAXLAMPS];
@@ -12283,7 +12936,9 @@ index 00000000..dc8b7262
 +	if( h9_nr_shadows.value <= 0.0f || !NR_Ready() || nr.capturing || tr.draw_stack_pos != 0 || !NR_ShadowInit( ))
 +	{
 +		nrsh.nummtris = 0;
++		nrsh_numruns = 0;
 +		nrshl_num = 0;
++		NR_SpotNoMaps();
 +		return;
 +	}
 +
@@ -12298,6 +12953,7 @@ index 00000000..dc8b7262
 +
 +	NR_ShadowPickLamps( rvp );
 +	NR_ShadowAllocate();
++	NR_SpotReserve();
 +
 +	// what to draw: lamps without a map first, then lamps with a model in reach, the longest waiting of equal worth
 +	for( int k = 0; k < nrshl_num; k++ )
@@ -12316,7 +12972,7 @@ index 00000000..dc8b7262
 +	}
 +
 +	budget = bound( 1, (int)h9_nr_shadow_budget.value, 256 );
-+	if( numtodo )
++	if( numtodo || nrsp.tiles )
 +	{
 +		qsort( todo, numtodo, sizeof( todo[0] ), NR_ShlampPrio );
 +		numtodo = Q_min( numtodo, budget );
@@ -12349,6 +13005,7 @@ index 00000000..dc8b7262
 +
 +		for( int k = 0; k < numtodo; k++ )
 +			NR_ShadowDrawLamp( todo[k].light, todo[k].needmodels && nrsh.nummtris > 0 );
++		NR_SpotDrawMaps();
 +
 +		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
 +		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
@@ -12366,6 +13023,7 @@ index 00000000..dc8b7262
 +
 +	NR_ShGridBuild();
 +	nrsh.nummtris = 0;
++	nrsh_numruns = 0;
 +}
 +
 +// the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
@@ -12657,6 +13315,7 @@ index 00000000..dc8b7262
 +			VectorCopy( verts[fan ? first[0] : ptricmds[-8]], o );
 +			VectorCopy( verts[ptricmds[-4]], o + 3 );
 +			VectorCopy( verts[ptricmds[0]], o + 6 );
++			NR_ShadowRun( RI.currententity->index );
 +			nrsh.nummtris++;
 +		}
 +	}
@@ -12727,6 +13386,7 @@ index 00000000..dc8b7262
 +	pglUniform4fARB( nr.cur->uRefBase, bound( 0.0f, h9_nr_reflect_base.value, 3.0f ), bound( 0.0f, h9_nr_gi.value, 3.0f ) * 0.18f, 0.0f, 0.0f );
 +	pglUniform1iARB( nr.cur->uPrevDepth, 4 );
 +	pglUniform1iARB( nr.cur->uPrevColor, 5 );
++	NR_SpotSetUniforms();
 +
 +	pglUniform1iARB( nr.cur->uShadowAtlas, NR_SHADOW_UNIT );
 +	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHADOW_UNIT );
@@ -13593,6 +14253,7 @@ index 00000000..dc8b7262
 +	nr.cur = &nr.surf;
 +	VectorClear( nr_faceoffset );
 +	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
++	VectorCopy( RI.rvp.vieworigin, nrsp.eye );
 +
 +	// nothing of the map in view but sky (a ship in space): no pass, and no state of one left behind
 +	if( !nr.numframesurfs )
@@ -14121,10 +14782,12 @@ index 00000000..dc8b7262
 +{
 +	float accent[3] = { 164.0f, 123.0f, 22.0f };
 +	float bloom, ao;
-+	qboolean post;
++	qboolean post, beam;
 +
 +	if( !NR_On() || !nr.programs || !scene->texnum || !screen->fbo || !NR_CompositeTargets( scene->width, scene->height ))
 +		return false;
++
++	beam = NR_SpotBeamWanted() && nr.depthfbo && nr.haveproj && depth->fbo;
 +
 +	bloom = bound( 0.0f, h9_nr_bloom.value, 3.0f ) * ( h9_nr_post_look.value > 0.0f && h9_nr_post.value > 0.0f ? 0.4f : 0.3f );
 +	ao = bound( 0.0f, h9_nr_ao.value, 2.0f ) * 0.7f;
@@ -14138,7 +14801,7 @@ index 00000000..dc8b7262
 +	pglDisable( GL_BLEND );
 +	pglDisable( GL_ALPHA_TEST );
 +
-+	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f ) && nr.depthfbo && depth->fbo )
++	if(( ao > 0.0f || h9_nr_ssr.value > 0.0f || beam ) && nr.depthfbo && depth->fbo )
 +	{
 +		pglBindFramebuffer( GL_READ_FRAMEBUFFER, depth->fbo );
 +		pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, nr.depthfbo );
@@ -14165,6 +14828,9 @@ index 00000000..dc8b7262
 +		NR_Quad();
 +		NR_Blur( &nr.ao[0], &nr.ao[1], 1.0f * scene->height / 720.0f );
 +	}
++
++	if( beam )
++		NR_SpotDrawBeams( scene );
 +
 +	if( bloom > 0.0f )
 +	{
@@ -14574,6 +15240,7 @@ index 00000000..dc8b7262
 +
 +void R_NewRenderShutdown( void )
 +{
++	NR_SpotFree();
 +	NR_FreeAll();
 +	NR_TexCacheFree();
 +	memset( &nr, 0, sizeof( nr ));
@@ -14627,6 +15294,14 @@ index 00000000..dc8b7262
 +{
 +	(void)point; (void)cube; (void)origin; (void)boxmin; (void)boxmax;
 +	return false;
++}
++
++// no flashlight cones here: client.dll keeps its old dot of light
++EXPORT int H9_SpotLightsBegin( void ) { return 0; }
++EXPORT int H9_AddSpotLight( int key, const float *origin, const float *dir, float cone, float range, const float *colour, int owner )
++{
++	(void)key; (void)origin; (void)dir; (void)cone; (void)range; (void)colour; (void)owner;
++	return 0;
 +}
 +
 +#endif // !XASH_GLES

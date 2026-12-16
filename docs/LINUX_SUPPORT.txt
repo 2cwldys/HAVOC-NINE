@@ -207,7 +207,7 @@
      gamename, fogplayers,
      chatinput, bigworld,
      cvarresync,
-     phsbudget
+     phsbudget, flashlight
      mainui-h9-gamestartup,  portable C++.
      -sprayui, -hover
      engine-h9-presence    Windows only: the Discord pipe \\.\pipe\discord-
