@@ -5,7 +5,8 @@
 #
 # Inside: this tool's mg package (with smak_build.mjs), the H9 BMP Generator's core (imported from tools\bmp_generator), numpy
 # and Pillow, SMAK's code (MIT, from the repository's SMAK submodule: it writes the .mdl, run with Node.js, which is not
-# bundled), README.txt and CLI.txt.
+# bundled), README.txt and CLI.txt. Blender and the base body are not frozen in: they live in model\ beside h9modelgen.exe,
+# put there by build.cmd (from setup's model\) or by h9modelgen.exe --fetch-blender / --fetch-base.
 #
 #   python -m PyInstaller build\h9modelgen.spec --noconfirm
 

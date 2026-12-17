@@ -124,16 +124,18 @@ echo --- pose model: the BlazePose model file into model\pose
 :blender
 if defined BLEND goto :blender_decided
 echo.
-echo   The Blender body (optional, --shape blender) starts from MakeHuman's base human, fits it to the pictures and
-echo   binds it in Blender, run in the background. It needs a portable Blender 5.3.1 in model\blender (about 430 MB to
-echo   download; GPL, a program of its own; a Blender you have installed is used instead when there is one) and
-echo   MakeHuman's base body in model\base (about 9 MB, CC0). Without it the body is carved from the outlines.
+echo   Blender (recommended): every make also writes NAME.blend, the model with its skeleton, for fixing by hand in Blender
+echo   (or through the Blender MCP), and --shape blender builds the body in it. It runs in the background. It needs a
+echo   portable Blender 5.3.1 in model\blender (about 430 MB to download; GPL, a program of its own; a Blender you have
+echo   installed is used instead when there is one) and MakeHuman's base body in model\base (about 9 MB, CC0, for --shape
+echo   blender). Without them the model is still made: no NAME.blend. The built program (build.cmd) takes the same model\
+echo   folder along.
 echo.
 set "ANS="
-set /p "ANS=  Fetch them now? [y/N] "
-set "BLEND=no"
-if /i "%ANS%"=="y" set "BLEND=yes"
-if /i "%ANS%"=="yes" set "BLEND=yes"
+set /p "ANS=  Fetch them now? [Y/n] "
+set "BLEND=yes"
+if /i "%ANS%"=="n" set "BLEND=no"
+if /i "%ANS%"=="no" set "BLEND=no"
 
 :blender_decided
 if /i not "%BLEND%"=="yes" goto :report

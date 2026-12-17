@@ -26,6 +26,9 @@ HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 FROZEN = bool(getattr(sys, "frozen", False))
 TOOLS = HERE.parent
 REPO = TOOLS.parent
+# the folder of what setup fetches (Blender, MakeHuman's base body ...): beside h9modelgen.exe in the built program, so one
+# folder holds it whether the dependency installer or build copied it there; in the tool's own folder otherwise
+MODEL = (Path(sys.executable).resolve().parent / "model") if FROZEN else (HERE / "model")
 
 
 def _first(cands, test):

@@ -74,6 +74,8 @@ class Window:
         self.v_name = tk.StringVar(value="mymodel")
         self.v_out = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "H9 models"))
         self.v_game = tk.StringVar()
+        self.v_polish = tk.StringVar(value="0")
+        self.v_focus = tk.StringVar()
         self.v_part = tk.StringVar()
         self.v_brush = tk.IntVar(value=8)
         self.v_view = tk.StringVar()
@@ -124,6 +126,13 @@ class Window:
             ttk.Entry(f, textvariable=var).pack(side="left", fill="x", expand=True)
         ttk.Label(left, text="Sides in reading order, e.g. front,front-right,right,back,back-right (empty: guessed).",
                   style="Muted.TLabel", wraplength=360).pack(anchor="w")
+        for label, var in (("Polish", self.v_polish), ("Focus", self.v_focus)):
+            f = ttk.Frame(left)
+            f.pack(fill="x", pady=1)
+            ttk.Label(f, text=label, width=7).pack(side="left")
+            ttk.Entry(f, textvariable=var).pack(side="left", fill="x", expand=True)
+        ttk.Label(left, text="Polish: minutes of extra local mending after the make (0: none; no network, no tokens). "
+                  "Focus: animations to mend for, e.g. walk,run,crouch.", style="Muted.TLabel", wraplength=360).pack(anchor="w")
 
         self._section(left, "2  PARTS")
         ttk.Button(left, text="Find the parts", command=self.find_parts).pack(fill="x")
@@ -299,6 +308,13 @@ class Window:
             args += ["--parts", self.parts_dir()]
         if self.v_game.get().strip():
             args += ["--game", self.v_game.get().strip()]
+        try:
+            if float(self.v_polish.get().strip() or 0) > 0:
+                args += ["--polish", self.v_polish.get().strip()]
+        except ValueError:
+            pass
+        if self.v_focus.get().strip():
+            args += ["--focus", self.v_focus.get().strip()]
         self.status.set("Making the playermodel ... (a few minutes)")
         self.lbl_checks.config(text="", fg=MUTED)
         self.lbl_back.config(text="", fg=MUTED)

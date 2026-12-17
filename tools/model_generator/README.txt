@@ -82,6 +82,20 @@ WHAT IT DOES
 8  REPAIR    The self-repair, on every make (donor or not; --no-repair turns it off): the mesh, the rig and the texture are
              tried again in many ways and each try is kept only when its score gets better by 1% or more without making the
              others worse beyond a stated allowance. SELF-REPAIR below.
+8b SWEEP     After the self-repair (with it): every animation the skeleton has is played on the made model, posed as the
+             engine poses it (150 poses, the most unlike each other out of two frames of each of 118 or so sequences), and the
+             bones of the seam points are chosen again over all of them, one part of the body at a time (the neck and head's
+             edge, the legs, the torso, the arms): a part's change is kept only when the deformation over all the poses
+             goes down and no region (head, arm, torso, leg) gets worse. The head's and the hands' points are never moved
+             off their bones. Only bones change: the shape, texture and fit stay. mg\sweep.py; the log says what was kept.
+8c POLISH    Optional (--polish MINUTES, off by default; the window's Polish box): after the sweep, a local search keeps
+             mending the bones for that long. Kick a few seam points onto a neighbour's bone at random, mend greedily,
+             keep it only when the deformation over the poses goes down and no region gets worse; round after round
+             until the time is up or sixty rounds in a row gain nothing; checked once more on the full set at the end.
+             --focus walk,run,crouch: the animations whose name has one of those words are sampled six times as densely
+             and always judged, so the model is mended for the movements you care about. Numpy only: no network, no model
+             download, no tokens; the seed is fixed, so the same model and time give the same result. It is a search, not a
+             neural net. mg\polish.py.
 9  CHECK     The made mesh's outline against each picture, the look against the pictures (colour off, bad pixels, shape
              off; the BMP generator's), SMAK's check, and the .mdl read back with another reader (its points, posed as bound,
              against the mesh put in).
@@ -271,8 +285,13 @@ under the arms, the back of a coat's flare) and it bends like a body.
   run h9modelgen finish NAME.blend with the same pictures, --out and --name: the mesh and its weights are taken as they are,
   painted from the pictures again, and the .mdl is written again.
 
-  --blend (any other shape): the carve path's own result (the pictures' shape, after its self-repair) is also written as
-  NAME.blend, the skeleton as an armature and one vertex group a bone, nothing changed, for the same hand fixes.
+  NAME.blend on every other make too: the carve path's own result (the pictures' shape, after its self-repair and sweep)
+  as NAME.blend, the skeleton as an armature and one vertex group a bone, nothing changed, for the same hand fixes. Written
+  whenever Blender is found (--no-blend: never); a make never fails for want of it.
+
+  The model folder: what setup fetches (Blender in model\blender, the base body in model\base) lives in model\ beside
+  h9modelgen.exe in the built program, the tool's own model\ otherwise. build.cmd / build.sh copy it into the built
+  copy; h9modelgen.exe --fetch-blender and --fetch-base fill it later. One installer, one folder.
 
   Needs: Blender 4.2 or newer (setup --with-blender fetches the portable Blender 5.3.1 into model\blender, 430 MB, its hash
   checked; else --blender EXE, BLENDER_PATH, or an installed Blender) and the base body (setup --with-blender, or

@@ -98,7 +98,8 @@ def tools(work: str, game: str | None) -> list:
                     a.get("fill", "mirror"), True, False, True, lines.append, repair=bool(a.get("repair", True)),
                     shape=a.get("shape", "carve"), compare=bool(a.get("compare", True)), device=a.get("device", "auto"),
                     part_outlines=bool(a.get("parts", True)), parts_dir=a.get("parts_dir"),
-                    weights=a.get("weights", "makehuman"), from_blend=a.get("blend"))
+                    weights=a.get("weights", "makehuman"), from_blend=a.get("blend"),
+                    polish=float(a.get("polish", 0.0)), focus=str(a.get("focus", "")))
         from mg import checks as CK
         lines += CK.matte_lines(r["views"]) + [CK.backdrop_line(r)] + ([r["guessed"]] if r.get("guessed") else []) + [CK.summary(r.get("checks") or [])]
         text = "\n".join(lines) + "\nfiles:\n" + "\n".join("  %s: %s" % kv for kv in r["files"].items())
@@ -139,6 +140,9 @@ def tools(work: str, game: str | None) -> list:
                    "mdl": {"type": "boolean", "description": "false: only the mesh and its texture"},
                    "even_light": {"type": "boolean"}, "fill": {"type": "string", "enum": ["mirror", "surface"]},
                    "repair": {"type": "boolean", "description": "the self-repair of the mesh, rig and texture (default true)"},
+                   "polish": {"type": "number", "description": "minutes of extra local mending of the bones after the self-repair "
+                                                               "(default 0: none; numpy only, no network, no model download)"},
+                   "focus": {"type": "string", "description": "animation name words to mend for, comma separated (walk,run,crouch)"},
                    "shape": {"type": "string", "enum": ["carve", "triposr", "blender", "auto"],
                              "description": "the body: carve (default, from the outlines), triposr (TripoSR's guess cut to the "
                                             "outlines, when installed), blender (a body fitted to the pictures and bound in "

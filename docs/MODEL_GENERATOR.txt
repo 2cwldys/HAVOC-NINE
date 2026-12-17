@@ -304,9 +304,21 @@
    4  Paint, the .mdl and the checks as every make. No self-repair: the
       body is not a hull.
 
-   --blend (any other shape) writes the carve path's own result as NAME.blend
-   too: the mesh as it is, the skeleton as an armature, one vertex group a
-   bone, for the same hand fixes.
+   Every other make writes the carve path's own result as NAME.blend too
+   (whenever Blender is found; --no-blend: never): the mesh as it is, the
+   skeleton as an armature, one vertex group a bone, for the same hand fixes.
+   Blender and the base body live in model\ beside the program (the tool's
+   own model\ from source); setup fetches them, build copies them.
+
+ 3k. The sweep and the polish (after the self-repair)
+   The sweep plays every animation the skeleton has on the made model (150
+   poses out of 118 or so sequences) and chooses the seam points' bones again
+   over all of them, one part of the body at a time, each kept only when the
+   deformation goes down and no region gets worse (mg\sweep.py). --polish
+   MINUTES then keeps trying, a kick and a mend at a time, for that long
+   (mg\polish.py); --focus walk,run,crouch samples those animations more
+   densely. Numpy only: no network, no download, no tokens. A search, not a
+   neural net. Off by default.
 
    To fix one by hand: open NAME.blend in Blender (an AI can drive a live
    Blender through the Blender MCP, the repository's rust-blender-mcp

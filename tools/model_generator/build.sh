@@ -29,6 +29,16 @@ echo "--- building into $OUT"
 rm -rf "$WORK"
 
 echo
+echo "--- the model folder (what setup fetched) beside the program"
+for D in blender base; do
+	if [ -d "model/$D" ]; then
+		mkdir -p "$OUT/H9ModelGenerator/model" && cp -R "model/$D" "$OUT/H9ModelGenerator/model/$D" && echo "  model/$D copied"
+	else
+		echo "  model/$D not there: run setup.sh --with-blender first, or h9modelgen --fetch-blender / --fetch-base later"
+	fi
+done
+
+echo
 echo "--- checking the built copy actually works"
 "$OUT/H9ModelGenerator/h9modelgen" --check
 TS="$PWD/../../H9XASH/ts"

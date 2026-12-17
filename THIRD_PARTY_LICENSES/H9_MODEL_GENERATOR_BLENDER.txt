@@ -25,7 +25,9 @@ hash before it is used. Nothing is fetched while a model is made.
   it writes; nothing of Blender is linked into or copied into the tool. A Blender the user installed is used the same way
   (--blender, BLENDER_PATH).
 
-  If Blender is ever shipped beside the standalone build, its GPL text and a pointer to its source (above) must go with it.
+  build.cmd / build.sh now copy it beside the standalone build (model\blender, the whole unpacked folder, so Blender's own
+  license files, copyright.txt and the GPL texts, go with it) and, from the program, h9modelgen --fetch-blender puts it
+  there. A copy of the built folder that carries Blender must keep that folder whole and the pointer to its source (above).
 
 2. MAKEHUMAN'S BASE BODY -- CC0 1.0 Universal
 

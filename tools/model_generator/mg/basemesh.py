@@ -23,7 +23,7 @@ import numpy as np
 
 from mg import paths
 
-ROOT = paths.HERE / "model" / "base"
+ROOT = paths.MODEL / "base"
 MANIFEST = Path(__file__).resolve().parent / "base_files.json"
 CACHE = "base_cache.npz"
 ETHNIC = ("african", "asian", "caucasian")

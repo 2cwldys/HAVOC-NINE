@@ -36,6 +36,17 @@ echo --- building into %OUT%
 rd /s /q "%WORK%" 2>nul
 
 echo.
+echo --- the model folder (what setup fetched) beside the program
+for %%D in (blender base) do (
+	if exist "%~dp0model\%%D" (
+		robocopy "%~dp0model\%%D" "%OUT%\H9ModelGenerator\model\%%D" /E /NFL /NDL /NJH /NJS /NP >nul
+		echo   model\%%D copied
+	) else (
+		echo   model\%%D not there: run setup.cmd --with-blender first, or h9modelgen.exe --fetch-blender / --fetch-base later
+	)
+)
+
+echo.
 echo --- checking the built copy actually works
 "%OUT%\H9ModelGenerator\h9modelgen.exe" --check
 set "TS=%~dp0..\..\H9XASH\ts"

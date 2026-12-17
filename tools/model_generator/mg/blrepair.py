@@ -69,9 +69,11 @@ def _posed_all(meas, P0, bones):
     return out
 
 
-def rebone(meas, pos_bound, bone, used, log=print, sk=None):
+def rebone(meas, pos_bound, bone, used, log=print, sk=None, lock=("hand", "finger"), keep=(), only=None):
     """Each seam point's bone chosen among its own and its neighbours' by the least deformation of its triangles. Returns the
-    new bone per vertex and how many welded points changed."""
+    new bone per vertex and how many welded points changed. lock: the roles whose bones keep their points as they are (no point
+    goes onto one or leaves one); keep: roles whose points stay where they are but may be joined by others' points (the head: its
+    points do not move, a neck point may take it); only: a mask over the welded points, the only ones that may move."""
     P0 = pos_bound[meas.first]
     B = bone[meas.first].copy()
     wf = meas.wf
@@ -126,8 +128,9 @@ def rebone(meas, pos_bound, bone, used, log=print, sk=None):
             c += web_cost * float(web.sum())
         return c
 
-    # the hands stay one piece on their hand bones: no point goes onto a hand bone or leaves one
-    hand_b = set(int(b) for b in range(len(sk.role)) if sk.role[b] in ("hand", "finger")) if sk is not None else set()
+    # the hands (and what else lock names) stay one piece on their bones: no point goes onto one or leaves one
+    hand_b = set(int(b) for b in range(len(sk.role)) if sk.role[b] in lock) if sk is not None else set()
+    keep_b = set(int(b) for b in range(len(sk.role)) if sk.role[b] in keep) if sk is not None else set()
     changed_any = np.zeros(n, dtype=bool)
     for p in range(PASSES):
         seam = np.array([len(nb[i]) and (B[nb[i]] != B[i]).any() for i in range(n)], dtype=bool)
@@ -136,7 +139,7 @@ def rebone(meas, pos_bound, bone, used, log=print, sk=None):
             ts = inc[i]
             if not len(ts):
                 continue
-            if int(B[i]) in hand_b:
+            if int(B[i]) in hand_b or int(B[i]) in keep_b or (only is not None and not only[i]):
                 continue
             cands = [int(c) for c in np.unique(np.concatenate([[B[i]], B[nb[i]]])) if int(c) not in hand_b]
             if len(cands) < 2:

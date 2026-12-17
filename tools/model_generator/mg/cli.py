@@ -41,9 +41,17 @@ def parser() -> argparse.ArgumentParser:
                          "every view's outline; optional, setup installs it), blender (MakeHuman's base body fitted to the "
                          "pictures, bound with Blender's automatic weights and cut down in Blender; needs Blender and setup "
                          "--with-blender), auto (triposr when it is installed)")
-    ap.add_argument("--blend", action="store_true",
-                    help="also write NAME.blend: the made mesh (any --shape but blender) with the skeleton as an armature and one "
-                         "vertex group a bone, for hand fixes in Blender (h9modelgen finish NAME.blend takes it back)")
+    ap.add_argument("--polish", type=float, default=0.0, metavar="MINUTES",
+                    help="after the self-repair and the sweep, keep mending the bones for this many minutes (default 0: off): a "
+                         "local search over every animation, numpy only, no network, nothing downloaded (README.txt POLISH)")
+    ap.add_argument("--focus", default="", metavar="WORDS",
+                    help="with the sweep and --polish: sequences whose name has one of these words (comma separated: walk,run,"
+                         "crouch) are sampled six times as densely and always judged")
+    ap.add_argument("--blend", dest="blend", action="store_true", default=None,
+                    help="write NAME.blend (the made mesh with the skeleton as an armature and one vertex group a bone, for hand "
+                         "fixes in Blender: h9modelgen finish NAME.blend takes it back). The default: written when Blender is "
+                         "found (the model folder, BLENDER_PATH, an install), skipped with a note when not")
+    ap.add_argument("--no-blend", dest="blend", action="store_false", help="no NAME.blend")
     ap.add_argument("--weights", default="makehuman", choices=("makehuman", "auto"),
                     help="with --shape blender, how the body is bound: makehuman (default: MakeHuman's own weights gathered "
                          "onto the skeleton's bones) or auto (Blender's automatic weights)")
@@ -94,7 +102,7 @@ def main(argv=None) -> int:
                     repair=not a.no_repair, shaping=not a.no_shaping, shape=a.shape, compare=not a.no_compare, device=a.device,
                     part_outlines=not a.no_parts, parts_dir=a.parts, blender=a.blender,
                     weights=a.weights, from_blend=a.from_blend,
-                    export_blend=a.blend)
+                    export_blend=a.blend, polish=a.polish, focus=a.focus)
     except Exception as e:  # noqa: BLE001
         if os.environ.get("H9MODELGEN_TRACE"):
             raise

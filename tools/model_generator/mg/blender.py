@@ -26,7 +26,7 @@ TIMEOUT = 900.0
 NEEDS = (4, 2)       # the oldest Blender these scripts are written for
 
 
-PORTABLE = paths.HERE / "model" / "blender"
+PORTABLE = paths.MODEL / "blender"
 MANIFEST = Path(__file__).resolve().parent / "blender_files.json"
 
 
@@ -34,8 +34,9 @@ def _portable():
     """The portable Blender setup fetched, newest first."""
     names = ("blender.exe",) if os.name == "nt" else ("blender",)
     out = []
-    for n in names:
-        out += sorted(glob.glob(str(PORTABLE / "*" / n)), reverse=True)
+    for root in (PORTABLE, paths.HERE / "model" / "blender"):     # (the second: a build that carried it inside)
+        for n in names:
+            out += sorted(glob.glob(str(root / "*" / n)), reverse=True)
     return out
 
 

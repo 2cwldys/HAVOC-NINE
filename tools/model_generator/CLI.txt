@@ -56,8 +56,6 @@ MAKE
                       background (README.txt BLENDER BODY); needs setup --with-blender (or Blender and --fetch-base); its
                       own self-repair; writes NAME.blend for hand fixes. About a minute a model (the carving with its
                       self-repair: about two and a half).
-  --blend             also write NAME.blend: the made mesh (any shape but blender) with the skeleton as an armature and
-                      one vertex group a bone, for hand fixes (FINISH below).
   --weights W         with --shape blender: makehuman (default: MakeHuman's own weights gathered onto the skeleton's bones)
                       or auto (Blender's automatic weights).
   --blender EXE       Blender's program (default: BLENDER_PATH, then the portable one setup fetched, then an installed one).
@@ -73,6 +71,13 @@ MAKE
                       With TripoSR the guess is not shaped (it has no carved corners); the carving-only model still is.
   --no-repair         no self-repair (README.txt, SELF-REPAIR). By default it runs on every make, donor or not: the rig, the
                       mesh and the texture, each try kept only when it helps; about two minutes.
+  --polish MINUTES    after the self-repair and the sweep (every animation played, the seam bones chosen again part by part),
+                      keep mending the bones for this many minutes (default 0: off): a local search, numpy only, no network,
+                      nothing downloaded, no tokens (README.txt POLISH).
+  --focus WORDS       animation names to mend for, comma separated (walk,run,crouch): sampled six times as densely, always judged.
+  --blend / --no-blend  NAME.blend (the made mesh with the skeleton as an armature, for hand fixes): written by default when
+                      Blender is found (the model folder beside the program, BLENDER_PATH, an install), skipped with a note
+                      when not; --blend asks for it, --no-blend leaves it out.
   --no-even-light     keep the pictures' own light and shade (by default slow changes of light are evened out: the game
                       lights the model itself).
   --fill MODE         texels no picture sees: mirror (the other side, x to -x, where that was seen, the rest spread; default)

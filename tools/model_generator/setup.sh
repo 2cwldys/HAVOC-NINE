@@ -123,17 +123,19 @@ fi
 
 if [ -z "$BLEND" ]; then
 	echo
-	echo "  The Blender body (optional, --shape blender) starts from MakeHuman's base human, fits it to the pictures and"
-	echo "  binds it in Blender, run in the background. It needs a portable Blender 5.3.1 in model/blender (about 410 MB to"
-	echo "  download; GPL, a program of its own; a Blender you have installed is used instead when there is one) and"
-	echo "  MakeHuman's base body in model/base (about 9 MB, CC0). Without it the body is carved from the outlines."
+	echo "  Blender (recommended): every make also writes NAME.blend, the model with its skeleton, for fixing by hand in Blender"
+	echo "  (or through the Blender MCP), and --shape blender builds the body in it. It runs in the background. It needs a"
+	echo "  portable Blender 5.3.1 in model/blender (about 410 MB to download; GPL, a program of its own; a Blender you have"
+	echo "  installed is used instead when there is one) and MakeHuman's base body in model/base (about 9 MB, CC0, for --shape"
+	echo "  blender). Without them the model is still made: no NAME.blend. The built program (build.sh) takes the same model/"
+	echo "  folder along."
 	echo
-	printf "  Fetch them now? [y/N] "
+	printf "  Fetch them now? [Y/n] "
 	ANS=""
 	read -r ANS || ANS=""
 	case "$ANS" in
-		y|Y|yes|YES|Yes) BLEND=yes ;;
-		*) BLEND=no ;;
+		n|N|no|NO|No) BLEND=no ;;
+		*) BLEND=yes ;;
 	esac
 fi
 if [ "$BLEND" = yes ]; then

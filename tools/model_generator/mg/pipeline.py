@@ -54,7 +54,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
          mdl: bool = True, even_light: bool = True, fill: str = "mirror", check_pictures: bool = True, dither: bool = False,
          preview: bool = True, log=print, repair: bool = True, shaping: bool = True, shape: str = "carve",
          compare: bool = True, device: str = "auto", part_outlines: bool = True, parts_dir: str | None = None,
-         blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool = False) -> dict:
+         blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool | None = None, polish: float = 0.0, focus: str = "") -> dict:
     """from_blend: a NAME.blend this make wrote before, fixed by hand (h9modelgen finish): its mesh and weights are taken as they
     are (the pictures still give the paint); the shape is blender."""
     t0 = time.time()
@@ -176,12 +176,25 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             first_made, first_bound = rr["before"].made, rr["before"].bound
             made, bound, carved = rr["after"].made, rr["after"].bound, rr["after"].carved
             r["carved"] = carved
+        if repair:
+            from mg import sweep as SW
+            fl = [w for w in focus.split(",") if w.strip()]
+            bound, r["sweep"] = SW.run(made, bound, log, fl)
+            if polish > 0:
+                from mg import polish as PO
+                bound, r["polish"] = PO.run(made, bound, log, polish, fl)
         for n in bound.notes:
             log("  " + n)
+        if export_blend is None:                       # by default: when Blender is there (the model folder, BLENDER_PATH, installed)
+            from mg import blender as BL
+            export_blend = BL.find(blender) is not None
         if export_blend:
             from mg import hullblend as HB
-            files["blend"] = HB.export(made, bound, sk, out, name, blender, log)
-            log("blend: %s (the made mesh with its bones, for hand fixes: h9modelgen finish)" % files["blend"])
+            try:
+                files["blend"] = HB.export(made, bound, sk, out, name, blender, log)
+                log("blend: %s (the made mesh with its bones, for hand fixes: h9modelgen finish)" % files["blend"])
+            except Exception as e:  # noqa: BLE001  (an extra: the model is made without it, Blender missing or not)
+                log("blend: skipped, no NAME.blend written (%s)" % str(e).splitlines()[0][:160])
     elif repair:
         log("self-repair: only the texture's, without a skeleton (--no-mdl): the views placed again")
         fits, _ = M.refit(made, vs)
