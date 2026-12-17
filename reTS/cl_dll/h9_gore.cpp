@@ -344,7 +344,6 @@ OwnWord s_own; // the local player's word: his entity state's is overwritten wit
 // how long ago each living body was last hit, for its drips and trail (BleedClock, DRIP_SECONDS); by entity, a player's by his number
 const int MAX_BLEEDING = 4096;
 BleedClock s_bleed[MAX_BLEEDING];
-float BleedLeft(int ent) { return ent > 0 && ent < MAX_BLEEDING ? s_bleed[ent].Left(s_time) : 0.0f; }
 
 // the bodies on the ground and the creatures seen of late: when their trunk came to rest, and how a corpse is dressed
 struct Seen
@@ -381,6 +380,7 @@ struct Vertex
 std::vector<Vertex> s_holeVerts[3]; // holes, cuts, and blood on the skin (the old renderer's)
 
 float s_time, s_lastTime;
+float BleedLeft(int ent) { return ent > 0 && ent < MAX_BLEEDING ? s_bleed[ent].Left(s_time) : 0.0f; }
 bool s_gotGore; // this server has sent something: until then nothing is stepped or drawn
 
 V3 s_eye, s_right, s_up, s_fwd;
