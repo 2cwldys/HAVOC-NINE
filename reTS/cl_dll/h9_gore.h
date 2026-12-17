@@ -11,9 +11,9 @@ void H9Gore_VidInit(); // CHud::VidInit: the last map's are gone, the pictures a
 // HUD_ProcessPlayerState: what a player's entity state says he lacks. The local player's own iuser4 is his stunt bits by then: his
 // word is the one H9Gore_NoteOwnState kept
 void H9Gore_NotePlayer(int player, int word, int solid);
-// HUD_TxferLocalOverrides: the local player's entity state's iuser4 (sent) before his client data's (stunts) overwrites it, and whether
-// his client data says he lives (h9gore::OwnWord)
-void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive);
+// HUD_TxferLocalOverrides: the local player's entity state's iuser4 (sent) before his client data's (stunts) overwrites it, and his
+// client data's health (h9gore::OwnWord): healed, he stops bleeding
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, float health);
 
 // HUD_CreateEntities: one step of everything in the air, and the limbs into the frame
 void H9Gore_CreateEntities();
