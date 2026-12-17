@@ -35,6 +35,7 @@
 "+reload"				"reload"
 "firemode"                  		"Fire Selection"
 "useitems"				"Use weapon items"
+"impulse 100"			"Flashlight"
 "drop"					"Drop current weapon"
 "lastinv"				"Select Last Weapon"
 "invnext"				"Next Weapon"

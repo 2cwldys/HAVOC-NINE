@@ -630,6 +630,17 @@ add_executable(flashlightpose_test EXCLUDE_FROM_ALL
 target_include_directories(flashlightpose_test PRIVATE . ../common)
 set_target_properties(flashlightpose_test PROPERTIES CXX_STANDARD 17)
 
+# The shove (h9_shovepose_calc.h, the row H9CA_SHOVE): both arms found and pushed on every player model, empty-handed and holding
+# something, with no stretched or broken arm; the view models' left arm, or the weapon pushed alone; "pose" writes one out for a picture.
+#   cmake --build <dir> --target shovepose_test --config Release, then run shovepose_test player <game>/models/player and view <game>/models
+add_executable(shovepose_test EXCLUDE_FROM_ALL
+	tests/shovepose_test.cpp
+	h9_shovepose_calc.h
+	h9_ctxanim_pose.h
+	h9_ctxanim_table.h)
+target_include_directories(shovepose_test PRIVATE . ../common)
+set_target_properties(shovepose_test PROPERTIES CXX_STANDARD 17)
+
 # Where H9's windows lie alone (h9_windows_calc.h): the places kept, free room, the mouse, the order, the light from the wrist.
 #   cmake --build <dir> --target windows_test --config Release, then run windows_test
 add_executable(windows_test EXCLUDE_FROM_ALL

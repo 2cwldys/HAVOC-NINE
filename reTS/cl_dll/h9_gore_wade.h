@@ -250,13 +250,38 @@ inline float SpurtStrength(float force) { return Clamp01(0.4f + force / 150.0f);
 inline int SpurtPulses(float force) { return force >= 120.0f ? 3 : (force >= 70.0f ? 2 : 1); }
 const float PULSE_GAP = 0.33f;
 
-// The seconds between two drops from a wounded body: none unhurt (0), more the worse hurt and the faster it moves
+// The seconds between two drops from a wounded body: none unhurt (0), more the worse hurt and the faster it moves; a body that is
+// hardly hurt any more (under a quarter) drips seldom, up to eight times as seldom
 inline float DripGap(float hurt, float speed)
 {
 	if (hurt <= 0.0f)
 		return 0.0f;
-	const float g = (1.25f - 0.65f * Clamp01(hurt)) / (1.0f + (speed > 0 ? speed : 0) / 110.0f);
+	const float seldom = hurt < 0.25f ? fminf(0.25f / hurt, 8.0f) : 1.0f;
+	const float g = (1.25f - 0.65f * Clamp01(hurt)) * seldom / (1.0f + (speed > 0 ? speed : 0) / 110.0f);
 	return g < 0.12f ? 0.12f : g;
 }
+
+// How long a living body bleeds: from its last hit (or from when it was first seen badly hurt, the server's drips) its drips and its
+// trail fade and stop after DRIP_SECONDS, at any health; a new hit starts them again, and healing (his health going up, or the
+// server's drips gone) stops them at once. Once they ran for as long as he stayed hurt, and a player's health never comes back by
+// itself in TS: he dripped for good. The blood on his body (its stains) keeps its own life and no longer drips past this
+const float DRIP_SECONDS = 25.0f;
+struct BleedClock
+{
+	float hit = -1.0f; // when; below 0: not since he was healed (or never)
+	void Hit(float now) { hit = now; }
+	void Healed() { hit = -1.0f; }
+	// how much of the bleeding is left: 1 at the hit, 0 at DRIP_SECONDS after it and after (and none for a hit after now: the clock
+	// started again, a new map)
+	float Left(float now) const { return hit < 0.0f || now < hit ? 0.0f : Clamp01(1.0f - (now - hit) / DRIP_SECONDS); }
+};
+// how hurt a living body is for its drips and trail (Trail): badly hurt (the server's drips) or bloody (the stains' total), by what
+// is left of its bleeding
+inline float BleedHurt(bool drips, float stains, float left)
+{
+	return left <= 0.0f ? 0.0f : fmaxf(drips ? 0.75f : 0.0f, fminf(0.5f, stains * 0.25f)) * left;
+}
+// the seconds to a badly hurt player's next drop from his body (its gap at random, 0 to 1): seldom as his bleeding fades; 0, none
+inline float BadlyHurtGap(float left, float random) { return left <= 0.0f ? 0.0f : (0.35f + 0.75f * Clamp01(random)) / fmaxf(left, 0.1f); }
 const float TRAIL_HURT = 0.7f; // this hurt and moving: a thin smeared trail as well
 } // namespace h9gore

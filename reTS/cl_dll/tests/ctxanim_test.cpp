@@ -142,7 +142,7 @@ static int Check(bool view, const char* folder)
 		for (int kind = 1; kind < H9CA_COUNT; kind++)
 		{
 			std::string why = Sweep(s, view, va, pa, kKinds[kind]);
-			if (why.empty() && !view && pa.soft)
+			if (why.empty() && !view && pa.soft && kKinds[kind].player.fist > 0.0f) // (an open hand, as the shove's, stays open)
 			{
 				const std::vector<unsigned char> file = d;
 				const bool closed = pa.FistBegin(d.data(), kKinds[kind].player, 1.0f);

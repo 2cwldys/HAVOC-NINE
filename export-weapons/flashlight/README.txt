@@ -27,8 +27,11 @@ WHAT IS HERE
 
 THE v_ MODEL (first person)
   One arm: the right forearm and hand of TS's own first-person arms (v_glock18.mdl's Bone23 and Bone24 with their fingers, and
-  their arms256.bmp skin, which the team hands copies recolour). The left arm, the pistol, its silencer and its light are taken
-  out, and none of the pistol's animations stay. The torch is on the hand, through the fist where the pistol's grip was; the index
+  their arms256.bmp skin, which the team hands copies recolour). The pistol, its silencer and its light are taken out, and none
+  of the pistol's animations stay. The left arm (Bone01, its hand and fingers) is kept but parked out of sight in every animation,
+  its hand where the client's wrist raise takes a left arm first (models.mjs PARK, 4 11 -26, below the picture): the wrist raise
+  (the inventory, the Apollo RP menu, the key J's grenade, the implant gestures; reTS/cl_dll/h9_ctxanim_pose.h ViewArm) needs a
+  left arm with its skin to bring up, and found none while it was taken out. The torch is on the hand, through the fist where the pistol's grip was; the index
   finger is curled round it. The torch's axis goes through the middle of the hole the curled fingers leave (models.mjs SEAT: 1.1
   units toward the thumb from the middle of the pistol's grip, which is wider than the torch), so the fingers wrap round the knurling
   rather than lying beside it; only the torch moved, not the hand. The hold: the fist low on the right of the view, where v_glock18's hand holds the pistol, the torch
@@ -60,6 +63,15 @@ THE p_ MODEL (in another player's hand): the torch alone on one bone, in its own
   The torch is kept as a place in the right hand (Hold), and when the weapon is drawn it is put back in the hand as that hand is
   drawn (H9FlashPose_Grip, Place), so it moves with the fist after any later change to the arm (the left wrist's gestures, a
   ragdoll), in every pass: the player, his shadow and your own shadow in first person all go through the same draw.
+  THE GRIP (2026-12-16, later): the fist holds the barrel just behind the head (models.mjs P_GRIP: the p_ origin 4 units nearer the
+  lens than the knurl's middle; the tail cap 7.55 behind the fist, the lens 5.7 ahead), as the police overhand grip does, so the
+  fist and the head are one shape, in a shadow too. And the torch goes through the closed fist: its place in the hand is the middle
+  of the box round the hand's own vertices with the fingers curled as the hold curls them (Rig::Read, Rig::fist), read from each
+  model (vertices within 1.4 hand lengths of the wrist, so a plate or blade hung on the hand is no part of it); before, a guess
+  from the hand's length put the axis under the palm, out of the fist (merc 2.0 units, soldier 1.7). flashlightpose_test checks
+  it on every player model: 292, 284 with a right arm, 0 failures, the fist's middle 0.00 from the axis. check_pose: 88 failures,
+  all in the jump as before (64 before; the hand up to 35 degrees from the turn wanted for the jump's half second, none into the
+  head). v_flashlight.mdl (first person) is unchanged.
 THE w_ MODEL (on the floor): the torch alone, lying on its side, the bezel and the tail cap both on the floor.
 
 HOW TO MAKE THEM AGAIN
@@ -93,3 +105,8 @@ CHECKS (2026-12-16)
   the arm, the animations and the aim are the same, the lens attachments moved with the torch. check_arm the same (21942 checks,
   PASS, the same figures); smak check PASS with the same two WARNs; the eight team hands copies built, 0 failed. v_flashlight.mdl
   is 769244 bytes, FNV-1a 64 F81BFC8198B4C6C2.
+  Again with the left arm kept for the wrist raise (2026-12-16, later; v_ only): check_arm 26235 checks, PASS, the same figures, and
+  two new checks: LEFT (the left arm never in view, every frame, field of view and screen) and RAISE (reTS's ctxanim_test view finds
+  the left arm to raise, as the client does; the model before this failed both). ctxanim_test and implantpose_test view on it and on
+  the eight team hands copies: 8 of 8 with a hand to raise, 0 failures. smak check PASS with the same two WARNs. v_flashlight.mdl is
+  761868 bytes, FNV-1a 64 033E47A022F1A203. The third-person hold (h9_flashlightpose) poses player models only, not the view model.

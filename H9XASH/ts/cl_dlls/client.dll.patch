@@ -42,8 +42,13 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 12:52 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 161 and 162)
                 the build of 2026-12-16 13:50 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 163)
                 the build of 2026-12-16 14:06 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 164 and 165)
-Size          : 2918912 bytes
-SHA256        : 63EE4F24A2028D5D7D2F635270E8067227392E14B7B5F1C743879859525B2CCC
+                the build of 2026-12-16 16:58 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 166)
+                the build of 2026-12-16 before 17:26 is target client alone, installed in 7057569d (item 167)
+                the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
+                the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
+                the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
+Size          : 2973696 bytes
+SHA256        : 856A70D56CA6FA12FF29F1B861625C47CDE2D9D2003DE01C01DBF709531B17F6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2469,3 +2474,119 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    checks, 0 failed; weather_calc_test and weather_ground_test ALL PASSED; ragdoll_test 4587 of 4587.
 
     client.dll MD5 : 8ee81c7010ad4e28a073220338bfb159
+
+166. Weapon 46: the wrist raise in first person (2026-12-16)
+   With the flashlight held, opening the inventory or the Apollo RP menu raised no wrist and no glow in first person (third person
+   was right): v_flashlight.mdl had its left arm taken out, so the wrist raise (h9_ctxanim_pose.h ViewArm::Read) found no left arm
+   with skin to bring up and did nothing. The model now keeps its left arm, parked below the picture in every animation
+   (export-weapons/flashlight/build/models.mjs PARK), and the raise brings it up with its glow as with other weapons.
+   h9_ownweapons.cpp: v_flashlight.mdl is 761868 bytes, FNV-1a 64 033E47A022F1A203. tests: ctxanim_test and implantpose_test view
+   on it and its eight team hands copies, 0 failures; check_arm.mjs LEFT and RAISE. Tests of this build: spotlight_test 32 passed;
+   flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks, 0 failed; weather_calc_test and
+   weather_ground_test ALL PASSED; implantpose_test all passed. Not seen in a game yet.
+
+    client.dll MD5 : c667204092c02facb476140f2ae8f2d1
+
+167. The shove: both hands push out and back (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   A shove with h9_shovemod (/shove, the use key, Shove in the use key's menu on a player or an NPC) showed no move of the shover.
+   Now his hands push out at chest height, the palms forward, and come back, about a third of a second, on every map: in his own
+   view and on his model for everyone who sees him. A hand that holds something (a gun, a knife, the flashlight) keeps it and pushes
+   it forward instead. After a shove that worked the plugin plays the event events/h9_shove.sc (an empty file, shipped); hl_events.cpp
+   hooks it (EV_H9Shove) and h9_ctxanim.cpp runs the new kind H9CA_SHOVE once (common\h9_ctxanim_kinds.h, its row in
+   h9_ctxanim_table.h). h9_shovepose_calc.h: both arms found by their shape, the right one the mirror of the left, or the hand that
+   holds something pushed forward keeping its way in the world; a view model with no left arm has only the weapon pushed. A Mech or a
+   model with no arm does nothing. New setting cl_h9_shovepose (1; 0: no arm moves for a shove). h9_ctxanim_pose.h, for the wrist too:
+   a bone that hangs on the forearm (a twist bone) now moves with it, and a finger bone stays as far from its parent as the model's
+   pose has it. tests: shovepose_test player, 292 models, 284 with arms, 0 failures (no stretched or broken arm, the palms forward and
+   out, the hands not crossed, the held hand not turned); shovepose_test view, 416 view models, 0 failures. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed; shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 8adbc1cd595febae306372fdda8e3646
+
+168. The shove puts the body into it, the press, akimbo, no jump from the wrist (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   The shove (item 167) was weak and jumped when the wrist was up. Now: a short wind-up (about 0.08 s: the chest back, the hands
+   drawn in), then the drive: the hips forward and a little down with the knees bent and the feet kept where they are, the back
+   leaning 12 degrees forward with the head on it, the shoulders rolled forward on their clavicles, and the arms nearly straight,
+   the palms well in front of the chest; a short hold and back, about 0.46 s. A hand that holds something pushes it about 10 units
+   forward keeping its aim, and the free left palm goes out beside it. First person: the left hand comes further out and the weapon
+   is punched forward and dips. New: the PRESS (H9CA_PRESS, the same event with iparam1 1): when a player uses a button or a door
+   (h9_shovemod's Ham_Use, the server's new shove_press) or knocks (ARP_H9Ctx), one hand pushes out a little and back, about 0.25 s,
+   with a hint of the shoulder: the right palm with empty hands, else the left; the other arm and the weapon stay. AKIMBO (the
+   weapon's grip "akimbo" in ts_weapon_info.h, read from the p_ or v_ model): both arms push their guns forward keeping their aim, no
+   palm; the press nudges the left gun; first person both guns go straight forward. Both run as a PULSE over the hand
+   (h9_shovepose_calc.h, Pulse and Step; h9_ctxanim.cpp s_pulse): the wrist or a gesture keeps going under it, the pulse mixes from
+   the arm as it is and ends on what is current (the wrist if a menu is still open, else the hold), so no jump at its start or end.
+   The wrist's glow and fist, and an implant gesture's turned forearm, fade while it runs. h9_ctxanim_pose.h, for the wrist too: the
+   finger bones are mixed joint by joint in their parent's frame, so a closed fist opening never turns a finger tip the long way.
+   cl_h9_shovepose now covers both. tests: shovepose_test player, 292 models, 284 with arms (284 with the body found), 0 failures
+   (the sweep out and back, empty, holding and akimbo, facing two ways and with the arms out: no stretch, no jump, aim kept, the
+   lean 12 degrees and within 16, the feet still, nothing through the floor; and each run in 1 ms frames over nothing, the wrist, the
+   throw and the four gestures, that staying up, going down or coming up under it: no jump, the shove 0.40 to 0.50 s, the press
+   0.20 to 0.30 s); shovepose_test view, 416 view models, 0 failures. Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 8464c89441a0dc3fdbd0a8ae36bb8d6c
+
+169. The shove in first person drives forward; held guns turn with the push; akimbo pushes harder (2026-12-16; docs\CONTEXT_ANIMATIONS.txt)
+   In first person the shove's left hand rose to the side like a wave and the gun dipped. Now the palm drives straight out from low
+   in the middle of the picture, away from the eye, the forearm from the bottom left, the fingers up (the row's rise and wrist); the
+   weapon is drawn back a little in the wind-up, then punched forward and up a touch and turned as below, and comes back
+   (h9_shovepose_calc.h: ViewPunch, PoseView, which the game, the test and the pictures all call; the row's own aside is 0). The press
+   pokes lower and half as far, its weapon nearly still. A held gun in the shove now turns about 18 degrees at the peak (the muzzle up
+   16, rolled outward 9), as a palm that drives with the heel of the hand, and is back on its aim as the shove ends; akimbo the two
+   turn as mirrors; the press never turns it. Akimbo pushes harder: each gun about 10 units forward in TS's aim_akimbo stance (the
+   shoulders roll further, the arms are out already), both punched clearly forward in first person, each turned about its own hand;
+   the akimbo press pokes the left gun about 4 units (5 in first person). The lean is 14 degrees for every shove. tests:
+   shovepose_test player, 292 models, 0 failures (new: a held hand turned 10 to 30 degrees at the shove's peak and back on its aim,
+   the press keeping it; akimbo guns at least 0.45 arm lengths forward, 0.32 with the arms already straight; the press reaching less
+   far than the shove); shovepose_test view, 416 view models, 0 failures (new: the shove's left hand further from the eye and at most
+   6 units higher than where it comes into the picture; the weapon forward and not lower; akimbo both guns at least 7 units forward,
+   the press's left at least 3; the press's weapon still and its hand shorter than the shove's). Not seen in a game yet.
+
+   Tests of this build: spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; gore_test 25912 checks,
+   0 failed; weather_calc_test and weather_ground_test ALL PASSED; ctxanim_test player and view 0 failures; implantpose_test all
+   passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
+
+    client.dll MD5 : 2946b130085f9364f3d82c4289d20499
+
+170. Bleeding stops 25 seconds after the last hit, and at once when healed (2026-12-16; commits 3fbdf0a9, 7dc9e4b4)
+   A player's own character dripped blood for minutes after a fight, and on after a heal to full. The server marks a living player
+   with h9_gore_drips (30) health or less as dripping; the client dripped for as long as the mark stayed, and health never comes back
+   by itself in TS. Item 165 made his own copy of the mark work, and it ignored the server's 0 after a heal whenever his stunt bits
+   were 0 too (standing still), so it stayed on until he died. h9_gore_wade.h: BleedClock, DRIP_SECONDS 25: every body's drips and
+   trail fade from its last hit (or from when it was first seen badly hurt) and stop 25 s after it, at any health; a new hit starts
+   them again; a fading body drips seldom (DripGap). h9_gore.cpp: a hit starts the clock, healing stops it (his health going up; for
+   another player the server's mark gone); players', his own and creatures' drips and trails go by it. dlls\h9_gore_parts.h:
+   OwnWord takes his health, and keeps no drips once it goes up. Stains (150 s) and footprints keep their own lives. tests: gore_test
+   rules, 25936 checks, 0 failed: with no new hit the drips stop within 25 s at full and at low health, and at once when healed.
+   Not seen in a game yet.
+
+171. The shove and the press last longer (2026-12-16; commit 81f4c350; docs\CONTEXT_ANIMATIONS.txt)
+   h9_ctxanim.cpp, h9_ctxanim_table.h, h9_shovepose_calc.h: the shove is about 0.60 s instead of 0.46 (0.20 s out, still with the
+   quick wind-up and drive, then a 0.12 s hold and 0.28 s back); the press for doors, buttons and Knock about 0.35 s instead of 0.25
+   (0.11 out, 0.06 held, 0.18 back). h9_shovemod's 0.5 s rest between presses is still longer than a press. tests: shovepose_test
+   checks 0.55 to 0.65 s and 0.30 to 0.40 s. (ARP_Core's property doors pressing with E are the plugin's, in the same commit.)
+   Not seen in a game yet.
+
+172. Weapon 46 in third person: the torch in the closed fist, held just behind the head (2026-12-16; commit 9a361863)
+   The owner's shadow showed the fist and the torch's head as two shapes with a gap. h9_flashlightpose_calc.h: the torch's place in
+   the hand was a guess from the hand's length (kFistAlong, kFistPalm) that put its axis under the palm, about 2 units out of the
+   fist (merc 2.0, soldier 1.7). Rig::Read now makes the hold once and takes the fist's middle (Rig::fist) as the middle of the box
+   round the hand's own vertices (hand, thumb and fingers curled as the hold curls them, within 1.4 hand lengths of the wrist), and
+   Apply puts the torch through it. p_flashlight.mdl's origin moved 4 units toward the lens (models.mjs P_GRIP), so the fist closes
+   on the barrel just behind the head: kTorchBack 7.55, kTorchFront 5.7. First person is unchanged. tests: flashlightpose_test
+   player, the torch through the fist on every model (the fist's middle 0.00 from the axis), 292 models, 284 with a right arm,
+   0 failures. Not seen in a game yet.
+
+   One build for items 170 to 172. Tests of this build: gore_test 25936 checks, 0 failed; ragdoll_test 4587 of 4587;
+   spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; weather_calc_test and weather_ground_test
+   ALL PASSED; ctxanim_test view (416 models, 408 with a hand to raise) and player (292, 282) 0 failures; implantpose_test all
+   passed; shovepose_test player (292, 284) and view (416, 408) 0 failures.
+
+    client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
