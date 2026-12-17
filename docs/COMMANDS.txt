@@ -381,7 +381,7 @@
  .light
      Toggle your flashlight on or off, whatever weapon you are holding. Only
      while playing in a live round.
-     The F key (impulse 100) switches a gun's flashlight attachment in any
+     The L key (impulse 100) switches a gun's flashlight attachment in any
      mode (buy the attachment in the buy menu), and the light of the
      flashlight in your hand (Apollo RP's Flashlight item gives it, weapon
      46: its right click switches it too); with neither, it does nothing,
@@ -6230,12 +6230,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       UMP, the M4A1 and the M60 in their place. The buy
                                       menu follows a change at once; the
                                       loadouts, at the next arming.
- mp_flashlight             0          the F key (impulse 100) when there is no
+ mp_flashlight             0          the L key (impulse 100) when there is no
                                       gun light to switch: 1 switches the
                                       player's own small light (the one that
                                       follows him) on and off, 0 does nothing.
                                       A gun with the flashlight attachment is
-                                      switched by F whatever this is
+                                      switched by L whatever this is
                                       [game.cfg 0; Apollo RP's arp.cfg 0]
  h9_ppsh41                 1          present and 1 when the game library has the
                                       PPSh-41 (weapon 39), so a plugin can give a
