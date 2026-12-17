@@ -6,6 +6,7 @@ Tools:
     guide     how it works and what to read in its answers
     make      pictures -> the carved, textured mesh and the .mdl on The Specialists' skeleton (or a donor's); answers with the
               numbers, the files and a picture of the made model
+    finish    a --shape blender make's NAME.blend, fixed by hand (in a live Blender, e.g. through the Blender MCP), made again
     views     only the figures and their guessed sides (fast): to check the sides before a make
     look      a picture this tool wrote (a preview, a check picture, a texture)
 
@@ -48,6 +49,13 @@ GUIDE = {
     "skeleton": "No donor: The Specialists' own models\\player.mdl (34 bones, 171 animations) from the game folder (--game) or "
                 "the repository's copy. A donor .mdl gives its skeleton and every animation instead; the made body replaces its "
                 "body 0 and every other submodel is emptied.",
+    "blender": "shape='blender' (needs Blender and MakeHuman's base body: setup --with-blender): MakeHuman's base human is fitted "
+               "to the pictures (its sliders, then its outline in every view), bound to the skeleton with MakeHuman's own "
+               "weights (weights='auto': Blender's automatic weights) and cut down in Blender, run in the background. It is "
+               "clean all round where the carving is a hull, and it writes NAME.blend beside the .mdl. To fix it by hand: open "
+               "NAME.blend in Blender (the Blender MCP, rust-blender-mcp, drives a live Blender), change the mesh or its vertex "
+               "groups (one per bone, named as the skeleton's), keep the armature, save, then finish(blend=..., pictures, the "
+               "same name and out): the mesh and weights are taken as they are and painted from the pictures again.",
 }
 
 
@@ -89,7 +97,8 @@ def tools(work: str, game: str | None) -> list:
                     a.get("game") or game, a.get("pose", "match"), bool(a.get("mdl", True)), bool(a.get("even_light", True)),
                     a.get("fill", "mirror"), True, False, True, lines.append, repair=bool(a.get("repair", True)),
                     shape=a.get("shape", "carve"), compare=bool(a.get("compare", True)), device=a.get("device", "auto"),
-                    part_outlines=bool(a.get("parts", True)), parts_dir=a.get("parts_dir"))
+                    part_outlines=bool(a.get("parts", True)), parts_dir=a.get("parts_dir"),
+                    weights=a.get("weights", "makehuman"), from_blend=a.get("blend"))
         from mg import checks as CK
         lines += CK.matte_lines(r["views"]) + [CK.backdrop_line(r)] + ([r["guessed"]] if r.get("guessed") else []) + [CK.summary(r.get("checks") or [])]
         text = "\n".join(lines) + "\nfiles:\n" + "\n".join("  %s: %s" % kv for kv in r["files"].items())
@@ -98,6 +107,11 @@ def tools(work: str, game: str | None) -> list:
             if k in r["files"]:
                 parts.append(P.image(_png(r["files"][k])))
         return parts
+
+    def finish(a):
+        if not a.get("blend") or not os.path.isfile(a["blend"]):
+            raise ValueError("no such .blend: %s" % a.get("blend"))
+        return make(dict(a, shape="blender"))
 
     def look(a):
         p = a["path"]
@@ -108,7 +122,7 @@ def tools(work: str, game: str | None) -> list:
     S = {"type": "string"}
     pics = {"type": "array", "items": S, "description": "pictures (or a NAME_sheet.json from h9bmpgen sheet)"}
     return [
-        P.Tool("guide", "How it works. topic: workflow, pictures, limits, skeleton.", {"type": "object", "properties": {"topic": S}}, guide),
+        P.Tool("guide", "How it works. topic: workflow, pictures, limits, skeleton, blender.", {"type": "object", "properties": {"topic": S}}, guide),
         P.Tool("views", "The figures on the pictures and the side guessed for each, in reading order (fast; nothing written).",
                {"type": "object", "required": ["pictures"], "properties": {"pictures": pics, "views": S}}, views),
         P.Tool("make", "Pictures of a character -> a playermodel: the body carved from the outlines, painted from the pictures, "
@@ -125,9 +139,13 @@ def tools(work: str, game: str | None) -> list:
                    "mdl": {"type": "boolean", "description": "false: only the mesh and its texture"},
                    "even_light": {"type": "boolean"}, "fill": {"type": "string", "enum": ["mirror", "surface"]},
                    "repair": {"type": "boolean", "description": "the self-repair of the mesh, rig and texture (default true)"},
-                   "shape": {"type": "string", "enum": ["carve", "triposr", "auto"],
+                   "shape": {"type": "string", "enum": ["carve", "triposr", "blender", "auto"],
                              "description": "the body: carve (default, from the outlines), triposr (TripoSR's guess cut to the "
-                                            "outlines, when installed), auto (triposr when installed)"},
+                                            "outlines, when installed), blender (a body fitted to the pictures and bound in "
+                                            "Blender; guide topic blender), auto (triposr when installed)"},
+                   "weights": {"type": "string", "enum": ["makehuman", "auto"],
+                               "description": "with shape blender: makehuman (default, MakeHuman's own weights on the "
+                                              "skeleton's bones) or auto (Blender's automatic weights)"},
                    "device": {"type": "string", "enum": ["auto", "gpu", "cpu"],
                               "description": "where TripoSR runs: auto (default: the graphics card under a cap of half its "
                                              "memory when there is one, else the processor), gpu, cpu"},
@@ -136,6 +154,12 @@ def tools(work: str, game: str | None) -> list:
                    "parts_dir": {"type": "string", "description": "a folder of corrected NAME_parts_<view>.png maps"},
                    "compare": {"type": "boolean", "description": "with TripoSR, make the carving-only model beside it and the "
                                                                  "comparison pictures (default true)"}}}, make),
+        P.Tool("finish", "A shape='blender' make's NAME.blend, fixed by hand and saved, made again: its mesh and weights as "
+                         "they are, painted from the pictures, the .mdl rewritten. Give the same pictures, name and out as "
+                         "that make.",
+               {"type": "object", "required": ["blend", "pictures"], "properties": {
+                   "blend": {"type": "string", "description": "the NAME.blend"}, "pictures": pics, "name": S, "out": S,
+                   "views": S, "game": S, "donor": S}}, finish),
         P.Tool("look", "A picture this tool wrote (NAME_preview.png, a check picture, the texture), to look at.",
                {"type": "object", "required": ["path"], "properties": {"path": S, "size": {"type": "integer"}}}, look),
     ]

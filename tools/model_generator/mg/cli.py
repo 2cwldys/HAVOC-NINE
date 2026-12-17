@@ -1,6 +1,7 @@
 """The command line. CLI.txt is the manual.
 
     h9modelgen.py make PICTURE [PICTURE ...] --out DIR [--name NAME] [--views front,front-right,right,back,back-right]
+                  [--shape carve|triposr|blender|auto] [--weights makehuman|auto] [--from-blend NAME.blend] [--blender EXE]
                   [--triangles 2000] [--size 512] [--voxels 160] [--donor X.mdl] [--game TS_DIR] [--pose match]
                   [--no-mdl] [--no-repair] [--no-even-light] [--fill mirror|surface] [--dither] [--no-check-pictures] [--no-preview] [--quiet]
 
@@ -35,9 +36,22 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-even-light", action="store_true", help="keep the pictures' own light and shade")
     ap.add_argument("--fill", default="mirror", choices=("surface", "mirror"),
                     help="what no picture sees: mirror (from the other side where it was seen, the rest spread; default) or surface")
-    ap.add_argument("--shape", default="carve", choices=("carve", "triposr", "auto"),
+    ap.add_argument("--shape", default="carve", choices=("carve", "triposr", "blender", "auto"),
                     help="the body: carve (default: from the outlines), triposr (TripoSR's guess from the front picture, cut to "
-                         "every view's outline; optional, setup installs it), auto (triposr when it is installed)")
+                         "every view's outline; optional, setup installs it), blender (MakeHuman's base body fitted to the "
+                         "pictures, bound with Blender's automatic weights and cut down in Blender; needs Blender and setup "
+                         "--with-blender), auto (triposr when it is installed)")
+    ap.add_argument("--blend", action="store_true",
+                    help="also write NAME.blend: the made mesh (any --shape but blender) with the skeleton as an armature and one "
+                         "vertex group a bone, for hand fixes in Blender (h9modelgen finish NAME.blend takes it back)")
+    ap.add_argument("--weights", default="makehuman", choices=("makehuman", "auto"),
+                    help="with --shape blender, how the body is bound: makehuman (default: MakeHuman's own weights gathered "
+                         "onto the skeleton's bones) or auto (Blender's automatic weights)")
+    ap.add_argument("--from-blend", default=None, metavar="NAME.blend",
+                    help="take the mesh and its weights from this .blend (one a --shape blender make wrote, fixed by hand); "
+                         "give the same pictures, --out and --name as that make (h9modelgen finish does this)")
+    ap.add_argument("--blender", default=None, metavar="BLENDER_EXE",
+                    help="Blender's program for --shape blender (default: BLENDER_PATH, else the usual install folders)")
     ap.add_argument("--device", default="auto", choices=("auto", "gpu", "cpu"),
                     help="where TripoSR runs: auto (default: the graphics card, at most half of its memory, when the CUDA build "
                          "of torch finds one; else, or when that fails, the processor), gpu, cpu")
@@ -61,7 +75,7 @@ def main(argv=None) -> int:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
-    for p in a.pictures + ([a.donor] if a.donor else []):
+    for p in a.pictures + ([a.donor] if a.donor else []) + ([a.from_blend] if a.from_blend else []):
         if not os.path.isfile(p):
             print("no such file: %s" % p, file=sys.stderr)
             return 2
@@ -78,7 +92,9 @@ def main(argv=None) -> int:
         r = PL.make(a.pictures, a.out, a.name, views, a.triangles, a.size, a.voxels, a.height, a.donor, a.game, a.pose,
                     not a.no_mdl, not a.no_even_light, a.fill, not a.no_check_pictures, a.dither, not a.no_preview, say,
                     repair=not a.no_repair, shaping=not a.no_shaping, shape=a.shape, compare=not a.no_compare, device=a.device,
-                    part_outlines=not a.no_parts, parts_dir=a.parts)
+                    part_outlines=not a.no_parts, parts_dir=a.parts, blender=a.blender,
+                    weights=a.weights, from_blend=a.from_blend,
+                    export_blend=a.blend)
     except Exception as e:  # noqa: BLE001
         if os.environ.get("H9MODELGEN_TRACE"):
             raise
@@ -86,9 +102,14 @@ def main(argv=None) -> int:
         return 1
     print("views: %s" % ", ".join(v.label for v in r["views"]))
     print("outlines against the pictures: %s" % ", ".join("%.3f" % o for o in r["overlap"]))
-    print("body: %s" % ("TripoSR's guess cut to the outlines (TripoSR ran on the %s, %.0f s)"
-                        % ("graphics card" if r["triposr"]["device"] == "gpu" else "processor", r["triposr"]["seconds"])
-                        if r.get("shape") == "triposr" else "the carving"))
+    if r.get("shape") == "blender":
+        from mg import blbody as BB
+        print("body: the base body fitted to the pictures, bound and cut down in Blender (%s)" % r["files"].get("blend"))
+        print("blender body: %s" % BB.summary(r["blender"].scores))
+    else:
+        print("body: %s" % ("TripoSR's guess cut to the outlines (TripoSR ran on the %s, %.0f s)"
+                            % ("graphics card" if r["triposr"]["device"] == "gpu" else "processor", r["triposr"]["seconds"])
+                            if r.get("shape") == "triposr" else "the carving"))
     if r.get("compare"):
         from mg import shape as SH
         print("compare: carving only      %s" % SH.summary(r["compare"]["carving_only"]))

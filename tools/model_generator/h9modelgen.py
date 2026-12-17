@@ -1,12 +1,15 @@
 """H9 Model Generator -- AI pictures of a character in, a GoldSrc / The Specialists playermodel (.mdl) out.
 
     py -3 h9modelgen.py make PICTURE ... --out DIR [options]     the whole job (CLI.txt)
+    py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR   a --shape blender make's .blend, fixed by hand, made again
     py -3 h9modelgen.py mcp [--work DIR] [--game TS_DIR]          the MCP server (stdio) for an AI client
     py -3 h9modelgen.py parts PICTURE ... --out DIR [--views ...]  only the part outlines, to correct before a make
     py -3 h9modelgen.py window                                    the window (also: no arguments at all)
     py -3 h9modelgen.py --check                                   say what was found and exit
     py -3 h9modelgen.py --fetch-triposr                           download TripoSR's files (optional; setup does it)
-    py -3 h9modelgen.py --selftest [--work DIR] [--keep]         render known models from five sides, make them again, compare
+    py -3 h9modelgen.py --fetch-base                              download MakeHuman's base body (for --shape blender)
+    py -3 h9modelgen.py --fetch-blender                           download a portable Blender into model\\blender
+    py -3 h9modelgen.py --selftest [--work DIR] [--keep] [--shape blender]   render known models from five sides, make them again, compare
 
 numpy and Pillow do the work; the H9 BMP Generator (tools\\bmp_generator) is imported for the cut-out and the painting, and SMAK
 (run with Node) writes the .mdl. Written for Python 3.10 or newer. ASCII only.
@@ -49,6 +52,9 @@ def check(say=print) -> int:
     say("TripoSR      : %s" % triposr.status())
     from mg import pose
     say("pose model   : %s" % pose.status())
+    from mg import blender, basemesh
+    say("Blender      : %s" % blender.status())
+    say("base body    : %s" % basemesh.status())
     return 1 if bad else 0
 
 
@@ -62,6 +68,14 @@ def main() -> int:
     if argv and argv[0] == "make":
         from mg import cli
         return cli.main(argv[1:])
+    if argv and argv[0] == "finish":
+        # h9modelgen finish NAME.blend PICTURE [PICTURE ...] --out DIR [make's options]: the .blend fixed by hand, made again
+        if len(argv) < 2 or not argv[1].lower().endswith(".blend"):
+            print("usage: h9modelgen finish NAME.blend PICTURE [PICTURE ...] --out DIR [--name NAME] [make's options]",
+                  file=sys.stderr)
+            return 2
+        from mg import cli
+        return cli.main(argv[2:] + ["--from-blend", argv[1], "--shape", "blender"])
     if argv and argv[0] == "parts":
         import argparse as _ap
         p = _ap.ArgumentParser(prog="h9modelgen parts", description="only the part outlines, to correct by hand before a make")
@@ -92,12 +106,33 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="make known models again from rendered pictures, compare, exit")
     ap.add_argument("--work", default=None, help="with --selftest, the folder for its files (kept)")
     ap.add_argument("--keep", action="store_true", help="with --selftest, keep its files")
+    ap.add_argument("--shape", default="carve", choices=("carve", "blender"), help="with --selftest, the body its makes use")
     ap.add_argument("--game", default=None, help="with --selftest, the game's ts folder (for its models\\player.mdl)")
     ap.add_argument("--fetch-triposr", action="store_true",
                     help="download TripoSR's code, weights and configs into model\\triposr (setup does this), check them, exit")
     ap.add_argument("--fetch-pose", action="store_true",
                     help="download the pose model (BlazePose) into model\\pose (setup does this), check it, exit")
+    ap.add_argument("--fetch-base", action="store_true",
+                    help="download MakeHuman's base body (CC0) into model\\base for --shape blender (setup --with-blender does "
+                         "this), check it, exit")
+    ap.add_argument("--fetch-blender", action="store_true",
+                    help="download the portable Blender (pinned, hash checked) into model\\blender (setup --with-blender "
+                         "does this), exit")
     args = ap.parse_args(argv)
+    if args.fetch_blender:
+        from mg import blender
+        try:
+            return 0 if blender.fetch() else 1
+        except Exception as e:  # noqa: BLE001
+            print("fetch failed: %s" % e)
+            return 1
+    if args.fetch_base:
+        from mg import basemesh
+        try:
+            return 0 if basemesh.fetch() else 1
+        except Exception as e:  # noqa: BLE001
+            print("fetch failed: %s" % e)
+            return 1
     if args.fetch_pose:
         from mg import pose
         try:
@@ -117,7 +152,7 @@ def main() -> int:
     if args.selftest:
         from mg import selftest
         try:
-            return 0 if selftest.run(print, work=args.work, keep=args.keep, game=args.game) else 1
+            return 0 if selftest.run(print, work=args.work, keep=args.keep, game=args.game, shape=args.shape) else 1
         except Exception:  # noqa: BLE001
             import traceback
             traceback.print_exc()

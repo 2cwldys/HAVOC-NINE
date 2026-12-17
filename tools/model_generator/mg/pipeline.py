@@ -5,6 +5,9 @@
     triposr  when installed (or --shape triposr): TripoSR's 3D guess from the front picture (mg/triposr.py), put in the
              carving's frame and cut to every view's outline (mg/fuse.py); the carving-only model is made beside it, for the
              comparison pictures (NAME_compare_*.png)
+    blender  with --shape blender: MakeHuman's base body fitted to the pictures (mg/basefit.py), bound to the skeleton with
+             Blender's automatic weights and cut down in Blender (mg/blbody.py, mg/bl/finish.py); the carving only gives the
+             frame and the views' places, and the shaping, the binding and the self-repair of the carving are not done
     mesh     player scale, the triangle budget, the layout, the texture painted from the views (mg/mesh.py)
     rig      the mesh on the skeleton: The Specialists' own (models\\player.mdl) or a donor's (mg/rig.py)
     repair   the self-repair of the mesh, the rig and the texture (mg/repair.py), on by default, donor or not
@@ -50,8 +53,13 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
          voxels: int = C.VOXELS, height: float = 72.0, donor: str | None = None, game: str | None = None, pose: str = "match",
          mdl: bool = True, even_light: bool = True, fill: str = "mirror", check_pictures: bool = True, dither: bool = False,
          preview: bool = True, log=print, repair: bool = True, shaping: bool = True, shape: str = "carve",
-         compare: bool = True, device: str = "auto", part_outlines: bool = True, parts_dir: str | None = None) -> dict:
+         compare: bool = True, device: str = "auto", part_outlines: bool = True, parts_dir: str | None = None,
+         blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool = False) -> dict:
+    """from_blend: a NAME.blend this make wrote before, fixed by hand (h9modelgen finish): its mesh and weights are taken as they
+    are (the pictures still give the paint); the shape is blender."""
     t0 = time.time()
+    if from_blend:
+        shape = "blender"
     from mg import gpu
     gpu.use(log)
     for p in pictures:
@@ -70,11 +78,14 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
                                "model (--donor); or make only the mesh (--no-mdl)")
         if not os.path.isfile(skeleton):
             raise ValueError("no such file: %s" % skeleton)
+    use = shape_choice(shape, blender)
+    if use == "blender" and not mdl:
+        raise ValueError("--shape blender makes the body on the skeleton: it needs the .mdl (no --no-mdl)")
     vs = VW.from_pictures(pictures, views, log)
     log("views: %s" % ", ".join("%s (%s, %dx%d)" % (v.label, v.source, v.rgb.shape[1], v.rgb.shape[0]) for v in vs))
     carved, vs = _carve(vs, voxels, donor or skeleton or paths.default_skeleton(game), pose, log)
     gaps_px = 0
-    if mdl and part_outlines and any(v.like is None for v in vs):
+    if mdl and part_outlines and use != "blender" and any(v.like is None for v in vs):
         # (only where the backdrop could not be measured: the measured cut-out has its gaps already) backdrop showing through the cut-out between an arm and the body (parts.backdrop_gaps) is a real gap: the views lose
         # those pixels and the body is carved again, so the gap stays open in 3D
         from mg import parts as PT
@@ -92,9 +103,20 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         if gaps_px:
             log("parts: %d pixels of backdrop between the arms and the body taken out of the cut-outs; carved again" % gaps_px)
             carved, vs = _carve(vs, voxels, skeleton, pose, log)
-    use = shape_choice(shape)
-    log("shape: %s" % ("TripoSR's guess cut to the outlines" if use == "triposr" else "the carving"))
+    log("shape: %s" % {"triposr": "TripoSR's guess cut to the outlines", "blender": "the base body fitted to the pictures, bound and "
+                       "cut down in Blender"}.get(use, "the carving"))
     fused = None
+    blres = None
+    if use == "blender":
+        from mg import blbody as BB
+        from mg import rig as RG
+        if from_blend:
+            blres = BB.from_blend(from_blend, vs, carved, RG.load(skeleton), name, out, height, size, even_light, fill, pose,
+                                  blender, log)
+        else:
+            blres = BB.make(vs, carved, RG.load(skeleton), name, out, height, triangles, size, even_light, fill, pose, blender,
+                            log, weights, repair)
+        shaping = False
     if use == "triposr":
         from mg import fuse as FU
         from mg import triposr as TR
@@ -106,7 +128,9 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         fused["gpu_peak_gb"] = round(guess.gpu_peak_gb, 3)
         shaping = False
     shaped = None
-    if shaping and not DP.needed(vs):        # (a depth taken from the donor has no corners of a visual hull to take off)
+    if blres is not None:
+        made = blres.made
+    elif shaping and not DP.needed(vs):        # (a depth taken from the donor has no corners of a visual hull to take off)
         from mg import shape as SH
         unshaped = M.build(carved, vs, name, height, triangles, size, even_light, fill, lambda m: None)
         m0 = SH.measure(unshaped, vs)
@@ -121,10 +145,16 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
     os.makedirs(out, exist_ok=True)
     r = {"name": name, "views": vs, "carved": carved, "bound": None, "smak": None, "readback": None, "skeleton": skeleton,
          "shaping": shaped, "shape": use, "triposr": fused, "compare": None,
-         "repair": None, "previews": []}
+         "repair": None, "previews": [], "blender": None}
     files = {}
     bound = None
-    if mdl:
+    if blres is not None:
+        bound = blres.bound
+        r["blender"] = blres
+        files["blend"] = blres.blend
+        for n in bound.notes:
+            log("  " + n)
+    elif mdl:
         from mg import rig as RG
         sk = RG.load(skeleton)
         log("skeleton: %s (%d bones, %d animations)%s" % (skeleton, sk.nbones, len(sk.sequences), " (the donor's)" if donor else
@@ -148,6 +178,10 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             r["carved"] = carved
         for n in bound.notes:
             log("  " + n)
+        if export_blend:
+            from mg import hullblend as HB
+            files["blend"] = HB.export(made, bound, sk, out, name, blender, log)
+            log("blend: %s (the made mesh with its bones, for hand fixes: h9modelgen finish)" % files["blend"])
     elif repair:
         log("self-repair: only the texture's, without a skeleton (--no-mdl): the views placed again")
         fits, _ = M.refit(made, vs)
@@ -155,14 +189,21 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         if M.look(cand)["score"] < M.look(made)["score"] * 0.99:
             made = cand
             log("self-repair: views placed again -- kept")
-    ov = M.silhouette_overlap(made, vs)
+    seen = made
+    if use == "blender" and made.pos_paint is not None:
+        # the Blender body was turned onto the skeleton's pose after its fit: its outlines and check pictures are measured
+        # where it stood in the pictures, as it is painted
+        import copy
+        seen = copy.copy(made)
+        seen.pos = made.paint_pos()
+    ov = M.silhouette_overlap(seen, vs)
     log("outlines of the made mesh against the pictures: %s" % ", ".join("%s %.3f" % (v.label, o) for v, o in zip(vs, ov)))
     files.update(M.save(made, out, name, dither))
     from core import look as LK
     lk = M.look(made, np.asarray(Image.open(files["bmp"]).convert("RGB")))
     log(LK.summary(lk))
     if check_pictures:
-        files["check"] = os.path.dirname(M.check_pictures(made, vs, os.path.join(out, name + "_check"))[0])
+        files["check"] = os.path.dirname(M.check_pictures(seen, vs, os.path.join(out, name + "_check"))[0])
     if shaped is not None and preview:
         from mg import preview as PV
         files["preview_shaping"] = PV.picture_beside(vs, [shaped["unshaped"], made], ["before the shaping", "after the shaping"],
@@ -173,7 +214,8 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         for p in pictures + [skeleton]:
             if os.path.abspath(p).lower() == os.path.abspath(mdl_path).lower():
                 raise ValueError("the output would write over an input: %s" % p)
-        after_png = os.path.join(out, name + ("_preview_after.png" if r["repair"] else "_preview.png")) if preview else None
+        bl_rp = blres.repair if blres is not None else None
+        after_png = os.path.join(out, name + ("_preview_after.png" if r["repair"] or bl_rp else "_preview.png")) if preview else None
         rep, rb = _write_mdl(skeleton, mdl_path, name, bound, made, files["bmp"], out, after_png, log)
         log("smak: %d triangles, %d points, %d bones, %d animations; check %s%s"
             % (rep["tris"], rep["verts"], rep["bones"], rep["sequences"], "PASS" if rep["ok"] else "FAIL",
@@ -184,10 +226,12 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             % (rb["tris"], rb["bones"], rb["sequences"], rb["error"]))
         files["mdl"] = mdl_path
         if after_png:
-            files["preview_after" if r["repair"] else "preview"] = after_png
+            files["preview_after" if r["repair"] or bl_rp else "preview"] = after_png
         r.update(bound=bound, smak=rep, readback=rb)
         if r["repair"] and preview:
             r["previews"] = _previews(skeleton, out, name, first_made, first_bound, bound, after_png, log)
+        elif bl_rp and preview:
+            r["previews"] = _previews(skeleton, out, name, bl_rp["before"][0], bl_rp["before"][1], bound, after_png, log)
             files.update({"preview_" + os.path.splitext(os.path.basename(p))[0].split("_preview_")[-1]: p for p in r["previews"]})
     if use == "triposr" and compare and mdl:
         r["compare"] = _compare(pictures, out, name, views, r, dict(triangles=triangles, size=size, voxels=voxels, height=height,
@@ -195,7 +239,8 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
                                 repair=repair), log)
         files.update(r["compare"]["files"])
     from mg import checks as CK
-    r["checks"] = CK.run(r, triangles)
+    # the checks against the pictures measure the Blender body where it stood in them (seen), as its outlines are measured
+    r["checks"] = CK.run(dict(r, made=seen) if seen is not made else r, triangles)
     log(CK.summary(r["checks"]))
     r["backdrop"] = CK.backdrop_line(r)
     log(r["backdrop"])
@@ -243,13 +288,22 @@ def _carve(vs, voxels, skeleton, pose, log):
     return C.carve(vs, voxels, log=log), vs
 
 
-def shape_choice(shape: str) -> str:
+def shape_choice(shape: str, blender: str | None = None) -> str:
     """carve (the default): the carving. triposr: TripoSR's guess cut to the outlines, or an error when it is not installed.
-    auto: TripoSR when it is installed, else the carving."""
+    blender: the base body in Blender, or an error when Blender or the base body is missing. auto: TripoSR when it is
+    installed, else the carving."""
     from mg import triposr as TR
     shape = (shape or "carve").lower()
-    if shape not in ("auto", "triposr", "carve"):
-        raise ValueError("--shape is auto, triposr or carve (given: %s)" % shape)
+    if shape not in ("auto", "triposr", "carve", "blender"):
+        raise ValueError("--shape is auto, triposr, carve or blender (given: %s)" % shape)
+    if shape == "blender":
+        from mg import basemesh as BM
+        from mg import blender as BL
+        if BL.find(blender) is None:
+            raise RuntimeError("Blender is " + BL.status(blender))
+        if not BM.available():
+            raise RuntimeError("the base body is " + BM.status())
+        return shape
     if shape == "auto":
         return "triposr" if TR.available() else "carve"
     if shape == "triposr" and not TR.available():
@@ -356,6 +410,9 @@ def report(r: dict) -> dict:
     if r.get("repair"):
         from mg import repair as RP
         out["self_repair"] = RP.public(r["repair"])
+    if r.get("blender"):
+        from mg import blbody as BB
+        out["blender"] = BB.public(r["blender"])
     return out
 
 

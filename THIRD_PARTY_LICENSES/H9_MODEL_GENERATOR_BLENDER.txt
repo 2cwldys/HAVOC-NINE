@@ -1,0 +1,52 @@
+H9 Model Generator -- notice for its optional Blender body (tools/model_generator, --shape blender)
+
+tools/model_generator is H9's own code, under the GPLv3 like the rest of the tooling in this repository; that includes the
+scripts it runs inside Blender (tools/model_generator/mg/bl/). The Blender body is optional: it starts from MakeHuman's base
+human, fits it to the pictures in numpy (mg/basefit.py), and has Blender bind it to the skeleton and cut it down to the
+triangle budget, run in the background as a program of its own. Without it the body is carved from the outlines.
+
+Nothing in sections 1 and 2 is committed to this repository or shipped in the standalone build. setup.cmd and setup.sh
+fetch them on the machine that runs them, only after a yes (or --with-blender), into the tool's own folder
+(tools/model_generator/model/blender and tools/model_generator/model/base, both in .gitignore), each file checked by size and
+hash before it is used. Nothing is fetched while a model is made.
+
+------------------------------------------------------------------------------------------------
+
+1. BLENDER -- GNU General Public License, version 2 or later
+
+  Blender 5.3.1, the Blender Foundation's portable build, unchanged:
+    blender-5.3.1-windows-x64.zip   425,321,584 bytes  sha256 7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005
+    blender-5.3.1-linux-x64.tar.xz  405,880,728 bytes  sha256 32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe
+  from https://download.blender.org/release/Blender5.3/ or its mirrors (the hashes are those of blender-5.3.1.sha256 beside
+  the release). Its licence texts come inside it (blender-5.3.1-*/license/). Source: https://projects.blender.org/blender/blender
+  (tag v5.3.1).
+
+  H9 Model Generator only starts it (blender --background --factory-startup --python SCRIPT -- JOB.json) and reads the files
+  it writes; nothing of Blender is linked into or copied into the tool. A Blender the user installed is used the same way
+  (--blender, BLENDER_PATH).
+
+  If Blender is ever shipped beside the standalone build, its GPL text and a pointer to its source (above) must go with it.
+
+2. MAKEHUMAN'S BASE BODY -- CC0 1.0 Universal
+
+  65 files of the MakeHuman / MPFB system assets (makehumancommunity/mpfb2, commit
+  d0a32e57a7f915cb2f2b95410e2117648c7bbb7e, src/mpfb/data/), listed with their git blob hashes in
+  tools/model_generator/mg/base_files.json: the base mesh (3dobjs/base.obj), the default rig and its weights
+  (rigs/standard/rig.default.json, weights.default.json), the macro targets (gender, muscle, weight, the six ethnic young
+  targets) and 18 measure targets. MPFB's LICENSE.md (section C) names the base mesh, targets, rigs and JSON data with mesh
+  information as its assets and says: "These assets have been released under CC0 1.0 Universal." The CC0 text is
+  MakeHuman-assets-CC0.md in this folder (the file MPFB ships it in, licenses/MPFB-ASSETS-CC0.md).
+
+  MPFB's own code (GPLv3) is NOT used: the targets, the rig and the weights are read by H9's own code
+  (tools/model_generator/mg/basemesh.py).
+
+3. THE BLENDER MCP -- Apache License 2.0 (git submodule, rust-blender-mcp/)
+
+  rust-blender-mcp v0.5.7 (EL4CTEO/rust-blender-mcp, commit 75635a472b312bab5471b260a5f2ac9740dced25), an MCP server that lets
+  an AI client drive a live Blender: used by hand to fix a --shape blender model's NAME.blend before h9modelgen finish makes
+  it again. It is not run by H9 Model Generator. Licence: rust-blender-mcp-Apache-2.0.txt in this folder.
+
+4. SCULTA -- GNU General Public License, version 3 (git submodule, sculta/)
+
+  sculta v0.4.7 (wrong-nebula/sculta, commit 72f85d57e766fcaab7cf7d23e638c77cd653566a), a code-driven hard-surface modelling
+  engine, kept for later hard-surface gear and props. Not used by H9 Model Generator. Licence: sculta-GPLv3.txt in this folder.

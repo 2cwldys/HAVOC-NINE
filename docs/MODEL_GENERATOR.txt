@@ -52,6 +52,10 @@
    * The skeleton: The Specialists' models\player.mdl, from the game folder
      (--game "D:\Games\Half-Life\ts") or the repository's copy
      (H9XASH\ts\models\player.mdl). h9modelgen --check says which it found.
+   * Optional, for --shape blender (3j): Blender and MakeHuman's base body.
+     setup.cmd --with-blender fetches both into the tool's own folder (a
+     portable Blender 5.3.1, about 430 MB, and 9 MB of CC0 base body), each
+     checked by its hash; nothing is installed anywhere else.
 
 
  2. THE COMMAND
@@ -275,6 +279,43 @@
    Copy NAME.mdl to <game>\ts\models\player\NAME\NAME.mdl. The tool never
    writes into the game.
 
+ 3j. The Blender body (--shape blender; optional)
+   A visual hull is right in every picture and too big where no picture
+   looks, and it bends like a lump. With --shape blender the body is not
+   carved: MakeHuman's base human (CC0) is fitted to the pictures and bound
+   in Blender, run in the background (blender --background).
+
+   1  Fit (numpy, mg\basefit.py): the base human is set to the carving's
+      height and place; its sliders (gender, muscle, weight, 18 measures:
+      limb lengths and girths, hips, waist, chest, shoulders, neck, head)
+      and its arm and leg spread are searched for the best outline overlap
+      with every picture. Then ten passes move the points on each view's
+      outline onto the picture's outline. A point outside any one picture's
+      figure goes in (it is surely outside the body); a point inside goes out
+      only where no picture says otherwise.
+   2  Pose: the arms and legs are turned about their joints onto the
+      skeleton's bones in the pose most like the pictures. Each point keeps
+      where it was in the pictures and is painted from there.
+   3  Blender (mg\bl\finish.py): the skeleton built as an armature, the
+      body bound with MakeHuman's own weights gathered onto the skeleton's
+      bones (--weights auto: Blender's automatic weights, which bleed more),
+      cut down to the triangle budget, symmetric, and saved as NAME.blend.
+      One bone a point (GoldSrc): each point takes its strongest.
+   4  Paint, the .mdl and the checks as every make. No self-repair: the
+      body is not a hull.
+
+   --blend (any other shape) writes the carve path's own result as NAME.blend
+   too: the mesh as it is, the skeleton as an armature, one vertex group a
+   bone, for the same hand fixes.
+
+   To fix one by hand: open NAME.blend in Blender (an AI can drive a live
+   Blender through the Blender MCP, the repository's rust-blender-mcp
+   submodule), change the mesh or the vertex groups, keep the armature,
+   save, then
+     h9modelgen finish NAME.blend <pictures> --out W --name NAME
+   takes the mesh and its weights as they are, paints them again and writes
+   the .mdl again.
+
 
  4. WHAT A GOOD RUN PRINTS
  -------------------------
@@ -360,6 +401,10 @@
    Do not run the same make again hoping for a different result: every step
    is deterministic.
 
+   A Blender body fixed by hand: make(..., shape="blender"), then the hand
+   fix through the Blender MCP (open NAME.blend, change it, save), then
+   finish(blend=NAME.blend, pictures=[...], name=NAME).
+
 
  7. WHERE THINGS ARE
  -------------------
@@ -370,10 +415,16 @@
                             layout, paint, files), mg\rig.py (skeleton, pose,
                             bones), mg\smak_build.mjs and mg\smak.py (the
                             .mdl through SMAK), mg\pipeline.py, mg\cli.py,
-                            mg\mcp.py, mg\selftest.py
+                            mg\mcp.py, mg\selftest.py; for --shape blender
+                            mg\basemesh.py (MakeHuman's base body),
+                            mg\basefit.py (its fit), mg\blender.py (Blender
+                            found, fetched, run), mg\bl\finish.py (inside
+                            Blender), mg\blbody.py (start to end)
+   The Blender MCP          <repo>\rust-blender-mcp (Apache-2.0; drives a live
+                            Blender from an AI client; not run by the tool)
    Read from the BMP generator   core\sheet.py, core\cutout.py (the matte),
                             core\generate.py, core\project.py (the paint),
                             core\look.py, core\mdl_read.py
    SMAK                     <repo>\SMAK: putBody, replaceTexture, clearModel,
                             setModelName, check, sheet
-   Self test                h9modelgen --selftest [--work DIR]
+   Self test                h9modelgen --selftest [--work DIR] [--shape blender]
