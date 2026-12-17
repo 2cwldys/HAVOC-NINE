@@ -10,6 +10,9 @@ flashlightpose_test.cpp -- how another player holds the ARP Flashlight (h9_flash
       both wrists within kBendMost and kTwistMost of the hand's rest on the forearm;
       looking level, the fist 9 to 14 units right of the head's middle (beside it, over the shoulder) and 2 to 6 over it;
       the torch (from its tail cap to its lens, kTorchRadius thick) clear of every vertex of the head;
+      the torch through the closed fist, looking level: the middle of the box round the hand's vertices as posed (the hand bone,
+      the thumb and the fingers) within kFistOff of the torch's axis across it and of the grip along it, and the hand's vertices'
+      mean within kFistMean of the axis;
       the weapon model's bone as the client makes it (Hold after the pose, Place from the bones the player is drawn with) on the
       torch the pose gives, and still in the fist when the arm is moved after the hold (as a ragdoll or the gore's folds move it);
       the whole hold turned with the model: the bones turned 137 degrees and posed at that yaw give the same hold, turned.
@@ -19,7 +22,7 @@ flashlightpose_test.cpp -- how another player holds the ARP Flashlight (h9_flash
     posed ones, the torch's bone (3 x 4) after them, and 12 floats of how it went: the head's clearance from the torch, the
     right wrist's bend and twist, how far the hand is from the turn wanted (degrees), the fist right of and over the head's
     middle, the left wrist's bend and twist, and the head's bone.
-  flashlightpose_test info <model> ...  what is read of each model
+  flashlightpose_test info <model> ...  what is read of each model, the fist's middle in the hand with it
 */
 
 #include "h9_flashlightpose_calc.h"
@@ -34,6 +37,9 @@ namespace fs = std::filesystem;
 
 static const float kAimSlack = 6.0f; // degrees the hand may be from the turn wanted (looking far up, the wrist meets kBendMost)
 static const float kAimSlackSwing = 9.0f; // ... in the swing's fast middle (0.15 to 0.2 s: under five frames), looking far up
+
+static const float kFistOff = 1.0f;  // units the middle of the fist's box may be from the torch's axis, and from the grip along it
+static const float kFistMean = 2.0f; // units the mean of the hand's vertices may be from the axis (a dense knuckle, a cuff or a thumb pulls it)
 
 static int s_failed = 0;
 static void Expect(bool ok, const char* what)
@@ -239,6 +245,43 @@ static std::string ClientPath(const File& f, const Skeleton& s, const Rig& rig, 
 	return "";
 }
 
+// How the torch sits in the fist as posed: the middle of the box round the hand's vertices (the hand bone and every bone under it,
+// within kFistReach of the hand's lengths from the wrist)
+// in the torch's frame, across the axis (across) and along it (along), and their mean across. False with no such vertices.
+static bool FistOnTorch(const File& f, const Rig& rig, const Bone* b, const Torch& torch, float& across, float& along, float& mean)
+{
+	Bone tb;
+	TorchBone(torch, tb);
+	const Mat back = T(Rot(tb));
+	const Vec at = Org(tb);
+	Vec lo = V(1e9f, 1e9f, 1e9f), hi = V(-1e9f, -1e9f, -1e9f), sum = V(0, 0, 0);
+	int count = 0;
+	EachModel(f, [&](int o) {
+		const int nv = f.I(o + 80), vi = f.I(o + 84), va = f.I(o + 88);
+		for (int k = 0; k < nv; k++)
+		{
+			const int bone = f.p[vi + k];
+			if (bone >= rig.n || rig.right.subHand[bone] == 0)
+				continue;
+			const Vec w = Rot(b[bone]) * f.V3(va + k * 12) + Org(b[bone]);
+			if (Len(w - Org(b[rig.right.hand])) > kFistReach * rig.right.handLen)
+				continue; // a plate or a blade hung on the hand, no part of the fist (as the client reads it)
+			const Vec v = back * (w - at);
+			lo = V(fminf(lo.x, v.x), fminf(lo.y, v.y), fminf(lo.z, v.z));
+			hi = V(fmaxf(hi.x, v.x), fmaxf(hi.y, v.y), fmaxf(hi.z, v.z));
+			sum = sum + v;
+			count++;
+		}
+	});
+	if (count == 0)
+		return false;
+	const Vec mid = (lo + hi) * 0.5f, m = sum * (1.0f / count);
+	across = sqrtf(mid.y * mid.y + mid.z * mid.z);
+	along = fabsf(mid.x);
+	mean = sqrtf(m.y * m.y + m.z * m.z);
+	return true;
+}
+
 static const float kJump = 3.0f; // units a bone may go in one step of the sweep (5 ms of the swing, 2 degrees of the look)
 
 static int Check(const char* folder)
@@ -248,7 +291,7 @@ static int Check(const char* folder)
 	static Rig rig;
 	static Skeleton s;
 	static Bone b[kMaxBones], was[kMaxBones];
-	float worstClear = 1e9f, worstAim = 0.0f, worstBend = 0.0f, worstTwist = 0.0f;
+	float worstClear = 1e9f, worstAim = 0.0f, worstBend = 0.0f, worstTwist = 0.0f, worstAcross = 0.0f, worstAlong = 0.0f, worstMean = 0.0f;
 	for (const auto& e : fs::recursive_directory_iterator(folder))
 	{
 		if (!e.is_regular_file() || e.path().extension() != ".mdl" || !Load(e.path(), d))
@@ -289,7 +332,18 @@ static int Check(const char* folder)
 					break;
 				}
 				if (pass == 0 && k == 30)
+				{
 					why = ClientPath(f, s, rig, b, torch, look);
+					float across, along, mean;
+					if (why.empty() && FistOnTorch(f, rig, b, torch, across, along, mean))
+					{
+						worstAcross = fmaxf(worstAcross, across);
+						worstAlong = fmaxf(worstAlong, along);
+						worstMean = fmaxf(worstMean, mean);
+						if (across > kFistOff || along > kFistOff || mean > kFistMean)
+							snprintf(text, sizeof(text), "the torch is not through the fist: its middle %.2f from the axis and %.2f along it, the hand's mean %.2f from the axis", across, along, mean), why = text;
+					}
+				}
 				for (int i = 0; i < s.n && why.empty(); i++)
 				{
 					const bool arm = rig.right.subUpper[i] != 0 || (rig.leftOk && rig.left.subUpper[i] != 0);
@@ -328,8 +382,9 @@ static int Check(const char* folder)
 		}
 	}
 	printf("%d models, %d with a right arm found, %d failures; the worst: the head %.1f units from the torch, the hand %.1f degrees from "
-		   "the turn wanted, a wrist bent %.0f and twisted %.0f degrees\n",
-		models, with, bad, worstClear, worstAim, worstBend, worstTwist);
+		   "the turn wanted, a wrist bent %.0f and twisted %.0f degrees; the fist's middle %.2f from the torch's axis and %.2f along it, the "
+		   "hand's mean %.2f from the axis\n",
+		models, with, bad, worstClear, worstAim, worstBend, worstTwist, worstAcross, worstAlong, worstMean);
 	return bad != 0 || with == 0 ? 1 : 0;
 }
 
@@ -375,6 +430,12 @@ static int Info(int argc, char** argv)
 		printf("%s: right arm %s (upper %d, forearm %d, hand %d, %d fingers%s), left arm %s, head %d (%.1f across), feet %d %d\n", argv[i],
 			rig.ok ? "found" : "NOT found", rig.right.upper, rig.right.fore, rig.right.hand, rig.right.fingers, rig.right.soft ? ", soft" : "",
 			rig.leftOk ? "found" : "NOT found", rig.head, rig.headSize, rig.footLeft, rig.footRight);
+		if (rig.ok)
+		{
+			const Vec g = rig.along * (kFistAlong * rig.right.handLen) - rig.back * (kFistPalm * rig.right.handLen);
+			printf("  the fist in the hand: %.2f to the knuckles, %.2f to the back, %.2f to the little finger (the hand's length %.2f; the guess %.2f %.2f %.2f)\n",
+				Dot(rig.fist, rig.along), Dot(rig.fist, rig.back), Dot(rig.fist, rig.pinky), rig.right.handLen, Dot(g, rig.along), Dot(g, rig.back), Dot(g, rig.pinky));
+		}
 	}
 	return 0;
 }

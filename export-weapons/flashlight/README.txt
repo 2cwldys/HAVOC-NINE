@@ -63,6 +63,15 @@ THE p_ MODEL (in another player's hand): the torch alone on one bone, in its own
   The torch is kept as a place in the right hand (Hold), and when the weapon is drawn it is put back in the hand as that hand is
   drawn (H9FlashPose_Grip, Place), so it moves with the fist after any later change to the arm (the left wrist's gestures, a
   ragdoll), in every pass: the player, his shadow and your own shadow in first person all go through the same draw.
+  THE GRIP (2026-12-16, later): the fist holds the barrel just behind the head (models.mjs P_GRIP: the p_ origin 4 units nearer the
+  lens than the knurl's middle; the tail cap 7.55 behind the fist, the lens 5.7 ahead), as the police overhand grip does, so the
+  fist and the head are one shape, in a shadow too. And the torch goes through the closed fist: its place in the hand is the middle
+  of the box round the hand's own vertices with the fingers curled as the hold curls them (Rig::Read, Rig::fist), read from each
+  model (vertices within 1.4 hand lengths of the wrist, so a plate or blade hung on the hand is no part of it); before, a guess
+  from the hand's length put the axis under the palm, out of the fist (merc 2.0 units, soldier 1.7). flashlightpose_test checks
+  it on every player model: 292, 284 with a right arm, 0 failures, the fist's middle 0.00 from the axis. check_pose: 88 failures,
+  all in the jump as before (64 before; the hand up to 35 degrees from the turn wanted for the jump's half second, none into the
+  head). v_flashlight.mdl (first person) is unchanged.
 THE w_ MODEL (on the floor): the torch alone, lying on its side, the bezel and the tail cap both on the floor.
 
 HOW TO MAKE THEM AGAIN

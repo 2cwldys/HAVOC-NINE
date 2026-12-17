@@ -229,16 +229,22 @@ console.log(`v_flashlight.mdl ${v.length} bytes, ${sequences(v).map((s) => `${s.
 // One bone, the torch in its own space: the fist's middle at the origin, the lens along +x. No player model has an animation for
 // it: the client turns the holder's right arm into the overhand hold and sets this bone to the fist (reTS/cl_dll/
 // h9_flashlightpose_calc.h: x the lens's way, z the back of the hand). Attachment 0 the lens, 1 six units ahead of it.
+// The fist holds the barrel just behind the head, as the police overhand grip does (the long body back past the thumb, over the
+// shoulder): P_GRIP units nearer the lens than design.mjs's fist (the knurl's middle), so a fist about 4.4 units across closes
+// right behind the cone (CONE 6.1) and the fist and the head are one shape, in a shadow too. The client's kTorchBack and kTorchFront
+// (the tail cap 7.55 and the lens 5.7 from the fist) follow it.
+export const P_GRIP = 4.0;
 {
+  const grip = (q) => [q[0] - P_GRIP, q[1], q[2]];
   const meshes = ["main", "glow"].map((key) => ({
     texture: vTex[key],
-    tris: torch.third.filter((part) => part.texture === key).flatMap((part) => part.tris.map((t) => t.map((c) => ({ p: c.p, uv: c.uv })))),
+    tris: torch.third.filter((part) => part.texture === key).flatMap((part) => part.tris.map((t) => t.map((c) => ({ p: grip(c.p), uv: c.uv })))),
   }));
   const p = buildMdl({
     name: "p_flashlight.mdl",
     bones: [{ name: "torch", parent: -1 }],
     bodyparts: [{ name: "torch", models: [{ name: "torch", meshes }] }],
-    attachments: [{ name: "", bone: 0, pos: torch.lens }, { name: "", bone: 0, pos: add(torch.lens, [6, 0, 0]) }],
+    attachments: [{ name: "", bone: 0, pos: grip(torch.lens) }, { name: "", bone: 0, pos: grip(add(torch.lens, [6, 0, 0])) }],
     quiet: true,
   });
   writeFileSync(`${dirs.out}/p_flashlight.mdl`, p);

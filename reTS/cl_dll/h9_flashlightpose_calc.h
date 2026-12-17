@@ -7,7 +7,10 @@
 // with its twist and helper bones) are found alike. The right hand's own axes come from its mesh: the way to the knuckles is the
 // forearm's at rest, the hand's width (the widest way square to that) runs from the thumb to the little finger, the thumb's side
 // told by the thumb's bone, and the back of the hand is square to both. The head's middle and size come from the head's vertices,
-// the feet are the lowest bones on each side.
+// the feet are the lowest bones on each side. THE FIST'S MIDDLE, where the torch goes through, is the middle of the box round the
+// hand's own vertices (the hand bone, the thumb and the fingers), with the fingers curled as the hold curls them: so the torch is in
+// the closed fist on every model, not under its palm (the hand's length and width gave a guess before, kFistAlong and kFistPalm,
+// still used for a hand with no vertices of its own).
 //
 // EVERYTHING IS SOLVED IN THE WORLD. The torch's frame is wanted first: the fist beside the head, over the shoulder (kSide units right
 // of the head's middle, kAbove over it, kAhead forward), turned about the head with a part of the look (kPitchShare); the lens
@@ -43,8 +46,9 @@ const float kLensUp = 70.0f, kLensDown = 75.0f; // degrees the lens may point up
 const float kRoll = 40.0f;       // degrees the back of the hand is rolled out from up (the palm down and a little in)
 const float kRollUp = 1.0f;      //   and more for each degree the lens points up (the forearm then comes from further out)
 const float kRollMost = 110.0f;  //   to no more than this (the palm in, a little up)
-const float kFistAlong = 0.45f;  // the fist's middle from the wrist: this much of the hand's length to the knuckles
+const float kFistAlong = 0.45f;  // a hand with no vertices of its own: the fist's middle from the wrist, this much of the hand's length to the knuckles
 const float kFistPalm = 0.22f;   //   and this much toward the palm
+const float kFistReach = 1.4f;   // the fist's box: the hand's vertices no further than this many of its lengths from the wrist
 const float kCurl[3] = {75.0f, 85.0f, 55.0f}; // the fingers' three joints closed round the torch, degrees
 const float kCurlMost = 100.0f;  // no joint of a finger further than this
 const float kBendMost = 60.0f;   // the wrist bent no further than this from the hand's rest on the forearm, degrees
@@ -58,7 +62,9 @@ const float kReachLeast = 0.36f; // ... and at least this share
 const float kHang[3] = {0.08f, 0.10f, -0.88f}; // the other wrist from its shoulder: forward, out, up, in arm lengths
 const float kStride = 0.30f;     // arm lengths it swings forward for a stride of one leg's length
 const float kRelax = 15.0f;      // the other hand's fingers, degrees at each joint
-const float kTorchBack = 3.55f, kTorchFront = 9.7f, kTorchRadius = 1.25f; // p_flashlight.mdl: tail cap and lens from the fist, its girth
+// p_flashlight.mdl: the tail cap and the lens from the fist, its girth. The fist holds the barrel just behind the head (models.mjs
+// P_GRIP: 4 units nearer the lens than the knurl's middle), the lens out of the little finger's side, the long body back past the thumb
+const float kTorchBack = 7.55f, kTorchFront = 5.7f, kTorchRadius = 1.25f;
 
 // The swing at t seconds from its start: how far the torch tips down (degrees, the wind-up is less than 0) and how far the fist
 // moves, forward and up, in units. Keys at 0 (the hold), 0.12 (wound up), 0.22 (the hit), 0.3 (held), kSwingTime (the hold).
@@ -131,6 +137,7 @@ struct Rig
 	PlayerArm right, left;
 	int n, parent[kMaxBones];
 	Vec along, back, pinky; // the right hand in its bone's space: to the knuckles, its back, to the little finger
+	Vec fist;               // the fist's middle in the hand bone's space (where the torch goes through)
 	int head;               // the head's bone (-1 none), its middle in that bone's space, and its furthest vertex from there
 	Vec headMid;
 	float headSize;
@@ -139,6 +146,8 @@ struct Rig
 
 	void Read(const File& f);
 };
+
+inline bool Apply(const Rig& rig, float yawDegrees, float lookUpDegrees, float t, Bone* b, Torch& out, Torch* wanted = nullptr);
 
 inline void Rig::Read(const File& f)
 {
@@ -237,6 +246,40 @@ inline void Rig::Read(const File& f)
 	}
 	legLen = footLeft >= 0 ? fmaxf(1.0f, s.idle[0][2][3] - s.idle[footLeft][2][3]) : 36.0f;
 	ok = true;
+
+	// the fist's middle: the hold made once on the first frame with the bones' guess, and the box round the hand's vertices then
+	// (the fingers curled as every hold curls them, so the box in the hand's space is the same in every hold)
+	fist = along * (kFistAlong * right.handLen) - back * (kFistPalm * right.handLen);
+	static Bone held[kMaxBones];
+	memcpy(held, s.idle, sizeof(Bone) * n);
+	Torch t;
+	if (!Apply(*this, 0.0f, 0.0f, -1.0f, held, t))
+		return;
+	const Mat back2 = T(Rot(held[right.hand]));
+	const Vec at = Org(held[right.hand]), across = Cross(back, pinky);
+	Vec lo = V(1e9f, 1e9f, 1e9f), hi = V(-1e9f, -1e9f, -1e9f);
+	int inFist = 0;
+	EachModel(f, [&](int o) {
+		const int nv = f.I(o + 80), vi = f.I(o + 84), va = f.I(o + 88);
+		for (int k = 0; k < nv; k++)
+		{
+			const int bone = f.p[vi + k];
+			if (bone >= n || right.subHand[bone] == 0)
+				continue;
+			const Vec h = back2 * (Rot(held[bone]) * f.V3(va + k * 12) + Org(held[bone]) - at);
+			if (Len(h) > kFistReach * right.handLen)
+				continue; // no part of the fist: a plate, a blade or a shield the model hangs on the hand
+			const Vec v = V(Dot(h, pinky), Dot(h, across), Dot(h, back)); // in the torch's axes (x the lens, z the back of the hand)
+			lo = V(fminf(lo.x, v.x), fminf(lo.y, v.y), fminf(lo.z, v.z));
+			hi = V(fmaxf(hi.x, v.x), fmaxf(hi.y, v.y), fmaxf(hi.z, v.z));
+			inFist++;
+		}
+	});
+	if (inFist >= 6)
+	{
+		const Vec mid = (lo + hi) * 0.5f;
+		fist = pinky * mid.x + across * mid.y + back * mid.z;
+	}
 }
 
 // The wrist's bend and twist (degrees) of a hand turned rh on a forearm turned rf, from the hand's rest on it (handInFore); axis
@@ -369,7 +412,7 @@ inline bool Hang(const Rig& rig, float yawDegrees, Bone* b)
 
 // The arms of bones in the world posed: the right one holding the torch, the other hanging. Out the torch where the fist really
 // is, and the torch wanted. False, nothing changed, when the right arm was not found.
-inline bool Apply(const Rig& rig, float yawDegrees, float lookUpDegrees, float t, Bone* b, Torch& out, Torch* wanted = nullptr)
+inline bool Apply(const Rig& rig, float yawDegrees, float lookUpDegrees, float t, Bone* b, Torch& out, Torch* wanted)
 {
 	if (!rig.ok)
 		return false;
@@ -379,7 +422,7 @@ inline bool Apply(const Rig& rig, float yawDegrees, float lookUpDegrees, float t
 	// the torch wanted; the hand turned to it through its own axes; the wrist where that leaves the fist; the elbow where the
 	// forearm lines up with the hand (behind the wrist along the knuckles' way)
 	const Torch want = Want(HeadAt(rig, b), rig.headSize, yawDegrees, lookUpDegrees, t);
-	const Vec fist = rig.along * (kFistAlong * arm.handLen) - rig.back * (kFistPalm * arm.handLen); // in the hand bone
+	const Vec& fist = rig.fist; // in the hand bone
 	const float l2 = Len(Org(b[arm.hand]) - Org(b[arm.fore]));
 	const Vec kn = Cross(want.back, want.lens);
 	const Mat rh = Cols(kn, want.back, want.lens) * T(Cols(rig.along, rig.back, rig.pinky));
