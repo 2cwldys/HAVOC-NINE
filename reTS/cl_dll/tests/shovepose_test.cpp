@@ -23,7 +23,7 @@ on model files as they are on disk
     kViewAhead forward, or lower than it was; akimbo either gun less than kViewAheadBoth forward (the press: the left less than
     kViewPoke, the right moved); the press's weapon moving more than kViewStill; the press's hand reaching as far as the shove's. In the runs: a jump from
     one frame to the next, the first and the last of the pulse included, and a shove or a press that does not take its time
-    (0.40 to 0.50 s, 0.20 to 0.30 s). Exit code 1.
+    (0.55 to 0.65 s, 0.30 to 0.40 s). Exit code 1.
 
   shovepose_test pose player <model> <bones> <p> <hold 0|1|2> <out 0|1> <bones out> [press]
   shovepose_test pose view <model> <bones> <p> <bones out> [press] [akimbo]
@@ -109,7 +109,7 @@ static const float kViewAheadBoth = 7.0f; // akimbo: each gun in the shove
 static const float kViewPoke = 3.0f;    //   the left gun in the press (the right one stays)
 static const float kViewStill = 1.5f;   // units the press's weapon moves at most
 static const float kFrame = 0.001f;            // seconds a frame, for a run over another animation
-static const float kTime[2][2] = {{0.40f, 0.50f}, {0.20f, 0.30f}};
+static const float kTime[2][2] = {{0.55f, 0.65f}, {0.30f, 0.40f}};
 static const float kLeanLeast = 8.0f;          // the shove's lean at its peak, degrees (a model with a spine and legs found)
 static const float kFoot = 0.05f;              // units a foot may move
 static const float kFloor = 0.5f;              // units a bone may go below the lowest of the pose it started from

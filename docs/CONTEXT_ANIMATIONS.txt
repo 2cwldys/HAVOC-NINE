@@ -17,7 +17,7 @@ The SHOVE uses the whole body: when a player shoves someone with h9_shovemod (/s
 menu on a player or an NPC), he first draws back a little (about 0.08 seconds: the chest back, the hands drawn in), then
 drives forward: the hips go forward and a little down (the knees bend, the feet stay where they are), the back leans about 14
 degrees forward with the head on it, the shoulders roll forward, and both hands push out at chest height, the arms nearly
-straight, the palms forward. Then a short hold and everything comes back, about 0.45 seconds in all.
+straight, the palms forward. Then a short hold and everything comes back, about 0.6 seconds in all.
 A hand that holds something (a gun, a knife, the flashlight) does not let go: that arm pushes it forward, about 10 units, and
 turns it about 18 degrees at the peak (the muzzle up a little and rolled outward), as a palm that drives with the heel of the
 hand while the fingers keep the grip; it is back on its aim as the shove ends. The free left palm pushes out beside it. AKIMBO
@@ -35,14 +35,16 @@ shove's own (h9/shove/shove.wav, from the plugin).
 
 The PRESS is a light shove: when a player uses a button (a lift's or a door's: func_button, func_rot_button,
 momentary_rot_button) or a door (func_door, func_door_rotating) with the use key, one hand pushes out a little and back, about
-a quarter of a second, with a hint of the shoulder and no body. On his model it is the right palm when his hands are empty,
+a third of a second, with a hint of the shoulder and no body. On his model it is the right palm when his hands are empty,
 else the left; the other arm and what it holds stay where they are, and a held gun never turns. Akimbo, the left gun pokes
 forward about 5 units, keeping its aim. In first person the left hand pokes forward, lower in the picture and half as far as
 the shove's, and the weapon stays nearly still (akimbo: the left gun pokes forward). A locked door counts (the player still tries it). A door that opens as
 he walks into it does not count, nor one a button opens for him. Holding the use key presses once: a use counts only after
-half a second with none (a turning valve is used every moment it is held). On Apollo RP, a property door that ARP_Core keeps
-shut to him opens the door's menu and presses nothing; Knock in that menu presses (ARP_H9Ctx asks h9_shovemod for it). The
-menu's other rows use no door (Lock and Unlock go through /lock), so they press nothing. The press is the same event as the
+half a second with none (a turning valve is used every moment it is held). On Apollo RP the use key on a property door
+presses too: ARP_Core opens a door he may pass itself, and tells him "This door is locked." of one he may not (its menu may come
+up then); both ask h9_shovemod for the press, and a door that also had the game's own use presses once. Knock in the door's
+menu presses (ARP_H9Ctx asks for it). The menu's other rows use no door (Lock and Unlock go through /lock), so they press
+nothing, and neither do lockpicks, doors opened by walking into them, or doors that plugins move. The press is the same event as the
 shove, with its first number 1. Its switches are the server's shove_press and each player's cl_h9_shovepose.
 
 Both are a PULSE over the hand: what the hand was doing goes on under it. If the wrist is up when a shove or a press comes,

@@ -3221,9 +3221,13 @@ public client_PreThink(id)
 					client_print(id,print_chat,"[ARP] You used the door.")
 					force_use(id,Index)
 					fake_touch(Index,id)
+					H9_DoorPress(id)
 				}
 				else
+				{
 					client_print(id,print_chat,"[ARP] This door is locked.")
+					H9_DoorPress(id)
+				}
 				
 				return
 			}
@@ -10121,4 +10125,21 @@ public H9_SalesmanUse(id,Npc)
 	NpcUse(Handler,Plugin,id,Npc)
 
 	return 1
+}
+
+// H9: the player's hand pushed at the property door he used or tried with his use key: h9_shovemod's press (client.dll's H9CA_PRESS,
+// cl_h9_shovepose; shove_press). The core opens such a door itself (force_use, whose use has no value), so h9_shovemod's own hook on
+// a door's use does not see it as a press of the key. Asked only of a plugin that runs; its rest between two presses (PRESS_GAP) keeps
+// a door that also had the game's own use from pressing twice.
+stock H9_DoorPress(id)
+{
+	new plugin = is_plugin_loaded("h9_shovemod.amxx",true), t[2], status[16]
+	if(plugin < 0)
+		return
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+	if((equal(status,"running") || equal(status,"debug")) && callfunc_begin("h9_shove_press","h9_shovemod.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 }

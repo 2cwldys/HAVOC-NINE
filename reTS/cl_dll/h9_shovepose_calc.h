@@ -60,8 +60,8 @@ const float kHipForward = 0.05f;   // leg lengths the hips go forward and down, 
 const float kHipDown = 0.06f;
 const float kHeldAside = 0.12f;    // arm lengths the left palm goes further out when the right hand holds something
 const float kWindShare = 0.44f;    // the share of the way out that is the wind-up
-const float kHold = 0.06f;         // seconds the hands stay out
-const float kPressHold = 0.02f;    //   the press's hand
+const float kHold = 0.12f;         // seconds the hands stay out (the shove: 0.20 out, 0.12 held, 0.28 back, 0.60 in all)
+const float kPressHold = 0.06f;    //   the press's hand (0.11 out, 0.06 held, 0.18 back, 0.35 in all)
 
 // the hands drawn in to the chest in the wind-up (the left arm's; the right does its mirror)
 const PlayerPose kWind = {

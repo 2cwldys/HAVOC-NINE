@@ -6,11 +6,11 @@ h9_ctxanim.cpp -- H9: contextual animations: a hand that does something because 
   on his view model, everyone else on his model, and both hear it.
 
   shove: someone shoves with h9_shovemod: he puts his body into it (a short wind-up, then the hips, the back and the shoulders
-  drive forward) and both his hands go out at the chest, the palms forward, and come back, about 0.45 seconds; one that holds
+  drive forward) and both his hands go out at the chest, the palms forward, and come back, about 0.6 seconds; one that holds
   something pushes it forward instead, keeping its aim (akimbo: both guns). The plugin's event (events/h9_shove.sc) tells
   every game that sees him; it is no state, so one who comes round the corner later sees nothing. On every map, with no sound
   of its own.
-  press: the same event, lighter, when he uses a lift button or a door, or knocks: one hand out a little and back, about 0.25
+  press: the same event, lighter, when he uses a lift button or a door, or knocks: one hand out a little and back, about 0.35
   seconds, no body.
   Both are a pulse over the hand (h9_shovepose_calc.h): what the hand does goes on under it (the wrist stays up while a menu
   is open), and the pulse starts from the arm as it is and ends on it as it is by then, with no jump.
