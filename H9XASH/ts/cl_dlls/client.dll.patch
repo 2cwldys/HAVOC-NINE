@@ -43,8 +43,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 13:50 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 163)
                 the build of 2026-12-16 14:06 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 164 and 165)
                 the build of 2026-12-16 16:58 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 166)
-Size          : 2918912 bytes
-SHA256        : DF088CACA5C6336184F74216B83811D9C85D92A8826D8A45D29FF50CDCF273E3
+                the build of 2026-12-16 before 17:26 is target client alone, installed in 7057569d (item 167)
+                the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
+                the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
+                the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
+Size          : 2973696 bytes
+SHA256        : 856A70D56CA6FA12FF29F1B861625C47CDE2D9D2003DE01C01DBF709531B17F6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2550,3 +2554,39 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed (also view and player, 0 failures); shovepose_test player and view 0 failures.
 
     client.dll MD5 : 2946b130085f9364f3d82c4289d20499
+
+170. Bleeding stops 25 seconds after the last hit, and at once when healed (2026-12-16; commits 3fbdf0a9, 7dc9e4b4)
+   A player's own character dripped blood for minutes after a fight, and on after a heal to full. The server marks a living player
+   with h9_gore_drips (30) health or less as dripping; the client dripped for as long as the mark stayed, and health never comes back
+   by itself in TS. Item 165 made his own copy of the mark work, and it ignored the server's 0 after a heal whenever his stunt bits
+   were 0 too (standing still), so it stayed on until he died. h9_gore_wade.h: BleedClock, DRIP_SECONDS 25: every body's drips and
+   trail fade from its last hit (or from when it was first seen badly hurt) and stop 25 s after it, at any health; a new hit starts
+   them again; a fading body drips seldom (DripGap). h9_gore.cpp: a hit starts the clock, healing stops it (his health going up; for
+   another player the server's mark gone); players', his own and creatures' drips and trails go by it. dlls\h9_gore_parts.h:
+   OwnWord takes his health, and keeps no drips once it goes up. Stains (150 s) and footprints keep their own lives. tests: gore_test
+   rules, 25936 checks, 0 failed: with no new hit the drips stop within 25 s at full and at low health, and at once when healed.
+   Not seen in a game yet.
+
+171. The shove and the press last longer (2026-12-16; commit 81f4c350; docs\CONTEXT_ANIMATIONS.txt)
+   h9_ctxanim.cpp, h9_ctxanim_table.h, h9_shovepose_calc.h: the shove is about 0.60 s instead of 0.46 (0.20 s out, still with the
+   quick wind-up and drive, then a 0.12 s hold and 0.28 s back); the press for doors, buttons and Knock about 0.35 s instead of 0.25
+   (0.11 out, 0.06 held, 0.18 back). h9_shovemod's 0.5 s rest between presses is still longer than a press. tests: shovepose_test
+   checks 0.55 to 0.65 s and 0.30 to 0.40 s. (ARP_Core's property doors pressing with E are the plugin's, in the same commit.)
+   Not seen in a game yet.
+
+172. Weapon 46 in third person: the torch in the closed fist, held just behind the head (2026-12-16; commit 9a361863)
+   The owner's shadow showed the fist and the torch's head as two shapes with a gap. h9_flashlightpose_calc.h: the torch's place in
+   the hand was a guess from the hand's length (kFistAlong, kFistPalm) that put its axis under the palm, about 2 units out of the
+   fist (merc 2.0, soldier 1.7). Rig::Read now makes the hold once and takes the fist's middle (Rig::fist) as the middle of the box
+   round the hand's own vertices (hand, thumb and fingers curled as the hold curls them, within 1.4 hand lengths of the wrist), and
+   Apply puts the torch through it. p_flashlight.mdl's origin moved 4 units toward the lens (models.mjs P_GRIP), so the fist closes
+   on the barrel just behind the head: kTorchBack 7.55, kTorchFront 5.7. First person is unchanged. tests: flashlightpose_test
+   player, the torch through the fist on every model (the fist's middle 0.00 from the axis), 292 models, 284 with a right arm,
+   0 failures. Not seen in a game yet.
+
+   One build for items 170 to 172. Tests of this build: gore_test 25936 checks, 0 failed; ragdoll_test 4587 of 4587;
+   spotlight_test 32 passed; flashlightpose_test rules ok, 292 player models 0 failures; weather_calc_test and weather_ground_test
+   ALL PASSED; ctxanim_test view (416 models, 408 with a hand to raise) and player (292, 282) 0 failures; implantpose_test all
+   passed; shovepose_test player (292, 284) and view (416, 408) 0 failures.
+
+    client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
