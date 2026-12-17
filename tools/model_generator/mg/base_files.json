@@ -1,0 +1,526 @@
+{
+ "what": "The MakeHuman base body, its default rig and weights, and the shape targets h9modelgen's Blender path fits to the pictures (MPFB 2, makehumancommunity/mpfb2; the assets are CC0, the add-on's code is not used)",
+ "commit": "d0a32e57a7f915cb2f2b95410e2117648c7bbb7e",
+ "files": [
+  {
+   "path": "licenses/MPFB-ASSETS-CC0.md",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/LICENSE.ASSETS.md",
+   "size": 6962,
+   "kind": "git",
+   "hash": "f3ede1fc3318f8d794e2cb51924186c62f02f71a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "3dobjs/base.obj",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/3dobjs/base.obj",
+   "size": 1749303,
+   "kind": "git",
+   "hash": "d26635e9326e3cca30778fd7b9c00062b03cce09",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "rigs/standard/rig.default.json",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/rigs/standard/rig.default.json",
+   "size": 126355,
+   "kind": "git",
+   "hash": "85900f3ac30228f403eadb10cb370f2f99f41263",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "rigs/standard/weights.default.json",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/rigs/standard/weights.default.json",
+   "size": 5034981,
+   "kind": "git",
+   "hash": "1328020289b65b019f0881841bf40418c315fef7",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/macro.json",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/macro.json",
+   "size": 4356,
+   "kind": "git",
+   "hash": "13a841e528a356848b9118b51e512f720bf56005",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/african-female-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/african-female-young.target.gz",
+   "size": 123654,
+   "kind": "git",
+   "hash": "a0e31579214e23ffb6798513f85079f70b1eb88a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/african-male-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/african-male-young.target.gz",
+   "size": 132860,
+   "kind": "git",
+   "hash": "9766ea5744d25cbe5fac564ec5c2a67c2020d78e",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/asian-female-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/asian-female-young.target.gz",
+   "size": 135687,
+   "kind": "git",
+   "hash": "cb90d8b5110752170f84dbff9e1ac4513edc3bbf",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/asian-male-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/asian-male-young.target.gz",
+   "size": 130005,
+   "kind": "git",
+   "hash": "bdf5b7e7c91df84ef277e312d9809ee62475f2c4",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/caucasian-female-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/caucasian-female-young.target.gz",
+   "size": 127369,
+   "kind": "git",
+   "hash": "32634e46613fef3e3b56e52c366ba0322a3c084b",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/caucasian-male-young.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/caucasian-male-young.target.gz",
+   "size": 127922,
+   "kind": "git",
+   "hash": "a422546d7026c93e17f04679249f5c7e2d3b7800",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-minmuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-minmuscle-minweight.target.gz",
+   "size": 99371,
+   "kind": "git",
+   "hash": "21c179e3a0af66672b89717e9fefcb7415105bc8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-minmuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-minmuscle-averageweight.target.gz",
+   "size": 27488,
+   "kind": "git",
+   "hash": "1161d8b4dad74f35240a2cbfd60de27ea4c76f13",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-minmuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-minmuscle-maxweight.target.gz",
+   "size": 64521,
+   "kind": "git",
+   "hash": "84b7b41440d25abd0889eae4c932ffcda2cced83",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-averagemuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-averagemuscle-minweight.target.gz",
+   "size": 44735,
+   "kind": "git",
+   "hash": "f539b2fb3a1b837cafbae1dfac3496de0446229b",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-averagemuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-averagemuscle-averageweight.target.gz",
+   "size": 78,
+   "kind": "git",
+   "hash": "7a9c58f432236cd107ac935ebbe5a18ae2ef0ff4",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-averagemuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-averagemuscle-maxweight.target.gz",
+   "size": 36449,
+   "kind": "git",
+   "hash": "7f0a9c5770b8079854f52bee80275596fc60c5ae",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-maxmuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-maxmuscle-minweight.target.gz",
+   "size": 45027,
+   "kind": "git",
+   "hash": "2ee0c7029dc045b1a59ffd8aa6640bad9502f2cc",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-maxmuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-maxmuscle-averageweight.target.gz",
+   "size": 41387,
+   "kind": "git",
+   "hash": "29bf699d3042888ea1d22fd92ea06979a9fe8d12",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-female-young-maxmuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-female-young-maxmuscle-maxweight.target.gz",
+   "size": 51400,
+   "kind": "git",
+   "hash": "adf50eaaf78bb81272d75711d979b217c9db2885",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-minmuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-minmuscle-minweight.target.gz",
+   "size": 58855,
+   "kind": "git",
+   "hash": "0653cf226eeaeada88168ad6aa783b7395241e5a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-minmuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-minmuscle-averageweight.target.gz",
+   "size": 46890,
+   "kind": "git",
+   "hash": "4f1c7b62b89d821fa190f3d0aa81d6dfe3cfecfe",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-minmuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-minmuscle-maxweight.target.gz",
+   "size": 77242,
+   "kind": "git",
+   "hash": "11f42bfa619409a3ab2dbdb6c6e438b51bb81979",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-averagemuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-averagemuscle-minweight.target.gz",
+   "size": 42696,
+   "kind": "git",
+   "hash": "af8ca59347c0ad03e79a2bd4a0c8888d222544a8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-averagemuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-averagemuscle-averageweight.target.gz",
+   "size": 76,
+   "kind": "git",
+   "hash": "4cc4b83c564a121719ce45f0389e50b01932f358",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz",
+   "size": 45230,
+   "kind": "git",
+   "hash": "e6e69daba705f579b506c3898d035be83e1675a4",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-maxmuscle-minweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-maxmuscle-minweight.target.gz",
+   "size": 47278,
+   "kind": "git",
+   "hash": "32d59b4ccc5039ad69cba25fdd05d201d48e3a56",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-maxmuscle-averageweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target.gz",
+   "size": 45597,
+   "kind": "git",
+   "hash": "f25c95bed371d2e03eec1b43e61d47f8c658c21e",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/macrodetails/universal-male-young-maxmuscle-maxweight.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/macrodetails/universal-male-young-maxmuscle-maxweight.target.gz",
+   "size": 57195,
+   "kind": "git",
+   "hash": "7f326807177258ad26fa597978e19b5c12002014",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-upperarm-length-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-upperarm-length-decr.target.gz",
+   "size": 14199,
+   "kind": "git",
+   "hash": "acfe77acc9773a5d8aa7978d5e125caa6758d3e0",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-upperarm-length-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-upperarm-length-incr.target.gz",
+   "size": 14066,
+   "kind": "git",
+   "hash": "4fc05475e58e4873ac1f4cc87ee9faf75882ac70",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-lowerarm-length-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-lowerarm-length-decr.target.gz",
+   "size": 13026,
+   "kind": "git",
+   "hash": "efc6b0494de7a650f3324b636a53a77f04fd058f",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-lowerarm-length-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-lowerarm-length-incr.target.gz",
+   "size": 12450,
+   "kind": "git",
+   "hash": "6c1915f958efc83b5e35a1b3f09d824fc24acd26",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-upperarm-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-upperarm-circ-decr.target.gz",
+   "size": 4930,
+   "kind": "git",
+   "hash": "f27531bfc0127fbb087c7f83cea685616354471a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/arms/measure-upperarm-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/arms/measure-upperarm-circ-incr.target.gz",
+   "size": 4951,
+   "kind": "git",
+   "hash": "c90221b2072c26495da467856e0b63ff8c394252",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-upperleg-height-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-upperleg-height-decr.target.gz",
+   "size": 16700,
+   "kind": "git",
+   "hash": "0d695fa5db0b3b4063809ad336c94a20e165fdf8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-upperleg-height-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-upperleg-height-incr.target.gz",
+   "size": 18312,
+   "kind": "git",
+   "hash": "a25be4108e83438dc8bf6719587ca11f760411f8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-lowerleg-height-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-lowerleg-height-decr.target.gz",
+   "size": 11846,
+   "kind": "git",
+   "hash": "0f6205308d21e45749caba9f7cb8ab948591521f",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-lowerleg-height-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-lowerleg-height-incr.target.gz",
+   "size": 12296,
+   "kind": "git",
+   "hash": "9aad7df315f5c6f2f0dccda536caef1ac7bb727e",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-thigh-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-thigh-circ-decr.target.gz",
+   "size": 5284,
+   "kind": "git",
+   "hash": "763f5e17b37b5f0670b937def587dc3851bce14c",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-thigh-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-thigh-circ-incr.target.gz",
+   "size": 6677,
+   "kind": "git",
+   "hash": "d8d7d123a2ddf3ca703ac9ae9081e635ff10bcef",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-calf-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-calf-circ-decr.target.gz",
+   "size": 4422,
+   "kind": "git",
+   "hash": "3bc1e25c89f55c06a91baa45e73b8ebbafc4292f",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/legs/measure-calf-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/legs/measure-calf-circ-incr.target.gz",
+   "size": 4404,
+   "kind": "git",
+   "hash": "fe30120426661d4bff2318b90a6bd03ab3834cdb",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/hip/hip-scale-horiz-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/hip/hip-scale-horiz-decr.target.gz",
+   "size": 8987,
+   "kind": "git",
+   "hash": "93c91f3061fd28ec9699e82de1cc03d8dea4d583",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/hip/hip-scale-horiz-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/hip/hip-scale-horiz-incr.target.gz",
+   "size": 8982,
+   "kind": "git",
+   "hash": "8ff2c76afac8904a2ab1cc3f550d53eb7bb49aa5",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/hip/hip-scale-depth-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/hip/hip-scale-depth-decr.target.gz",
+   "size": 10555,
+   "kind": "git",
+   "hash": "7454e7a2d024ce1e88349be695cf91d196bf4d8c",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/hip/hip-scale-depth-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/hip/hip-scale-depth-incr.target.gz",
+   "size": 10541,
+   "kind": "git",
+   "hash": "181ec5b23146dbaf2d9bed6ac83992a515b97d38",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/torso-scale-horiz-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/torso-scale-horiz-decr.target.gz",
+   "size": 25846,
+   "kind": "git",
+   "hash": "7671b847205e39f20f2fd5e6635f1a1744839a80",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/torso-scale-horiz-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/torso-scale-horiz-incr.target.gz",
+   "size": 22955,
+   "kind": "git",
+   "hash": "bcd08ab661abb84992f8a7b76dc31dbf8a36ee7a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/torso-scale-depth-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/torso-scale-depth-decr.target.gz",
+   "size": 11498,
+   "kind": "git",
+   "hash": "4b556d9f4eb780271b23555908b2b9485094e1bf",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/torso-scale-depth-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/torso-scale-depth-incr.target.gz",
+   "size": 11212,
+   "kind": "git",
+   "hash": "0b8dec6272d256cb348e2b4d32a1625b65d0f4e8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-shoulder-dist-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-shoulder-dist-decr.target.gz",
+   "size": 16887,
+   "kind": "git",
+   "hash": "e41a8d7312cad1490da9172bf7edbe3e9129a955",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-shoulder-dist-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-shoulder-dist-incr.target.gz",
+   "size": 15015,
+   "kind": "git",
+   "hash": "0920e8332a64af522ebb37fddb394d7297273379",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-waist-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-waist-circ-decr.target.gz",
+   "size": 8182,
+   "kind": "git",
+   "hash": "0543d0888f5c471b792e5657b0fe3924d570003a",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-waist-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-waist-circ-incr.target.gz",
+   "size": 8032,
+   "kind": "git",
+   "hash": "ffba019c9c4cca83dda149e71aa23bd891188672",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-bust-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-bust-circ-decr.target.gz",
+   "size": 11014,
+   "kind": "git",
+   "hash": "840abcee311b7449ce8e28a08eb31ecc4abce290",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/torso/measure-bust-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/torso/measure-bust-circ-incr.target.gz",
+   "size": 12404,
+   "kind": "git",
+   "hash": "98b9b0fea7b2425a417a8be959848499013a71d8",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/neck/measure-neck-circ-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/neck/measure-neck-circ-decr.target.gz",
+   "size": 2780,
+   "kind": "git",
+   "hash": "89e165f198a17ae42f218db36fbb87133053f3bf",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/neck/measure-neck-circ-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/neck/measure-neck-circ-incr.target.gz",
+   "size": 4382,
+   "kind": "git",
+   "hash": "c0c5442eb89cff5598b300fdcce2268e8071b574",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-horiz-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-horiz-decr.target.gz",
+   "size": 21427,
+   "kind": "git",
+   "hash": "bfa02dbaab1a34418ba0558bce462477b3c49955",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-horiz-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-horiz-incr.target.gz",
+   "size": 21695,
+   "kind": "git",
+   "hash": "a863bd104c268e3cbdf41ce770408d2d3ad3ca90",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-vert-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-vert-decr.target.gz",
+   "size": 19252,
+   "kind": "git",
+   "hash": "ebac36a72c56ec8330d2f06c4c90b084c5690d3f",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-vert-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-vert-incr.target.gz",
+   "size": 19171,
+   "kind": "git",
+   "hash": "1dd86b82596e6dfff7c7d0c48628ddb0968bd41e",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-depth-decr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-depth-decr.target.gz",
+   "size": 14718,
+   "kind": "git",
+   "hash": "f2eeff87b952233b640c56359748ffb10f44101f",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  },
+  {
+   "path": "targets/head/head-scale-depth-incr.target.gz",
+   "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data/targets/head/head-scale-depth-incr.target.gz",
+   "size": 14650,
+   "kind": "git",
+   "hash": "944daf8f3f26456af3eaebf0487b1d19e81a0deb",
+   "from": "MPFB 2.0.18 assets (CC0)"
+  }
+ ]
+}

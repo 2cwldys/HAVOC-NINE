@@ -17,6 +17,10 @@ REM
 REM   setup.cmd --with-pose        also installs the pose model without asking (--no-pose: leaves it out); it finds the
 REM                                person's joints in the pictures for the part outlines (optional, about 28 MB)
 REM
+REM   setup.cmd --with-blender     also fetches, without asking, what --shape blender needs (--no-blender: leaves it out):
+REM                                a portable Blender 5.3.1 into model\blender (about 430 MB to download) and MakeHuman's
+REM                                base body into model\base (about 9 MB); both pinned and hash checked
+REM
 REM H9_SETUP_TEMP=FOLDER puts pip's temporary files there instead of %%TEMP%%.
 setlocal
 cd /d "%~dp0"
@@ -29,7 +33,10 @@ if defined H9_SETUP_TEMP (
 
 set "TSR="
 set "POSE="
+set "BLEND="
 for %%A in (%*) do (
+	if /i "%%~A"=="--with-blender" set "BLEND=yes"
+	if /i "%%~A"=="--no-blender" set "BLEND=no"
 	if /i "%%~A"=="--with-triposr" set "TSR=yes"
 	if /i "%%~A"=="--no-triposr" set "TSR=no"
 	if /i "%%~A"=="--with-pose" set "POSE=yes"
@@ -108,11 +115,34 @@ if /i "%ANS%"=="y" set "POSE=yes"
 if /i "%ANS%"=="yes" set "POSE=yes"
 
 :pose_decided
-if /i not "%POSE%"=="yes" goto :report
+if /i not "%POSE%"=="yes" goto :blender
 echo --- pose model: the LiteRT runtime alone, and flatbuffers
 "%VPY%" -m pip install --no-cache-dir --no-deps ai-edge-litert==2.4.1 flatbuffers==25.12.19 || goto :failed
 echo --- pose model: the BlazePose model file into model\pose
 "%VPY%" h9modelgen.py --fetch-pose || goto :failed
+
+:blender
+if defined BLEND goto :blender_decided
+echo.
+echo   Blender (recommended): every make also writes NAME.blend, the model with its skeleton, for fixing by hand in Blender
+echo   (or through the Blender MCP), and --shape blender builds the body in it. It runs in the background. It needs a
+echo   portable Blender 5.3.1 in model\blender (about 430 MB to download; GPL, a program of its own; a Blender you have
+echo   installed is used instead when there is one) and MakeHuman's base body in model\base (about 9 MB, CC0, for --shape
+echo   blender). Without them the model is still made: no NAME.blend. The built program (build.cmd) takes the same model\
+echo   folder along.
+echo.
+set "ANS="
+set /p "ANS=  Fetch them now? [Y/n] "
+set "BLEND=yes"
+if /i "%ANS%"=="n" set "BLEND=no"
+if /i "%ANS%"=="no" set "BLEND=no"
+
+:blender_decided
+if /i not "%BLEND%"=="yes" goto :report
+echo --- Blender body: MakeHuman's base body into model\base
+"%VPY%" h9modelgen.py --fetch-base || goto :failed
+echo --- Blender body: a portable Blender into model\blender (resumes if stopped)
+"%VPY%" h9modelgen.py --fetch-blender || goto :failed
 
 :report
 echo.

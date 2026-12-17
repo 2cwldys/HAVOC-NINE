@@ -16,6 +16,10 @@
 #   ./setup.sh --with-pose        also installs the pose model without asking (--no-pose: leaves it out); it finds the
 #                                 person's joints in the pictures for the part outlines (optional, about 28 MB)
 #
+#   ./setup.sh --with-blender     also fetches, without asking, what --shape blender needs (--no-blender: leaves it out):
+#                                 a portable Blender 5.3.1 into model/blender (about 410 MB to download; Linux, on a Mac
+#                                 install Blender yourself) and MakeHuman's base body into model/base (about 9 MB)
+#
 # H9_SETUP_TEMP=FOLDER puts pip's temporary files there instead of $TMPDIR.
 set -eu
 cd "$(dirname "$0")"
@@ -28,12 +32,15 @@ fi
 
 TSR=""
 POSE=""
-for A in "$\"; do
+BLEND=""
+for A in "$@"; do
 	case "$A" in
 		--with-triposr) TSR=yes ;;
 		--no-triposr) TSR=no ;;
 		--with-pose) POSE=yes ;;
 		--no-pose) POSE=no ;;
+		--with-blender) BLEND=yes ;;
+		--no-blender) BLEND=no ;;
 	esac
 done
 
@@ -112,6 +119,34 @@ if [ "$POSE" = yes ]; then
 	"$VPY" -m pip install --no-cache-dir --no-deps ai-edge-litert==2.4.1 flatbuffers==25.12.19
 	echo "--- pose model: the BlazePose model file into model/pose"
 	"$VPY" h9modelgen.py --fetch-pose
+fi
+
+if [ -z "$BLEND" ]; then
+	echo
+	echo "  Blender (recommended): every make also writes NAME.blend, the model with its skeleton, for fixing by hand in Blender"
+	echo "  (or through the Blender MCP), and --shape blender builds the body in it. It runs in the background. It needs a"
+	echo "  portable Blender 5.3.1 in model/blender (about 410 MB to download; GPL, a program of its own; a Blender you have"
+	echo "  installed is used instead when there is one) and MakeHuman's base body in model/base (about 9 MB, CC0, for --shape"
+	echo "  blender). Without them the model is still made: no NAME.blend. The built program (build.sh) takes the same model/"
+	echo "  folder along."
+	echo
+	printf "  Fetch them now? [Y/n] "
+	ANS=""
+	read -r ANS || ANS=""
+	case "$ANS" in
+		n|N|no|NO|No) BLEND=no ;;
+		*) BLEND=yes ;;
+	esac
+fi
+if [ "$BLEND" = yes ]; then
+	echo "--- Blender body: MakeHuman's base body into model/base"
+	"$VPY" h9modelgen.py --fetch-base
+	if [ "$(uname -s)" = Linux ]; then
+		echo "--- Blender body: a portable Blender into model/blender (resumes if stopped)"
+		"$VPY" h9modelgen.py --fetch-blender
+	else
+		echo "  (no portable Blender for this system: install Blender 4.2 or newer and give --blender or BLENDER_PATH)"
+	fi
 fi
 
 echo

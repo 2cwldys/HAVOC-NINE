@@ -378,7 +378,29 @@ def assign(mdl: Mdl, sk: SK.Skel, p: np.ndarray, faces: np.ndarray, recipe: dict
     bone = _own_parts(sk, up, bone, vp, only=("skirt",))
     if recipe.get("cloth") and vp is not None:
         bone = cloth_bones(sk, up, bone, vp)
+    bone = head_bones(sk, up, bone)
     return bone[wid]
+
+
+HEAD_REACH = 0.11       # of the height: how far from the head's axis a point is still the head's (a cap's brim, not a shoulder)
+
+
+def head_bones(sk, up, bone):
+    """The head whole: every point above the line where the skeleton's own mesh ends its head (its lowest point on the head
+    bone, the game's neck cut) and near the head's axis is on the head bone, so a jaw or a chin never rides the chest and the
+    face does not smear when the head turns."""
+    head = sk.bone("head")
+    if head is None:
+        return bone
+    mine = sk.ref_tris.reshape(-1, 3)[np.asarray(sk.ref_bones).reshape(-1) == head]
+    if len(mine) < 8:
+        return bone
+    o = sk.org[head]
+    cut = o[2] + float(np.percentile(mine[:, 2] - o[2], 5))
+    near = np.linalg.norm(up[:, :2] - o[:2], axis=1) < HEAD_REACH * float(sk.height)
+    bone = bone.copy()
+    bone[(up[:, 2] >= cut) & near] = head
+    return bone
 
 
 def _own_parts(sk, up, bone, vp, only=None):

@@ -1,0 +1,11 @@
+{
+  "about": "Blender 5.3.1, the portable build setup --with-blender puts in model/blender (GPL-2.0-or-later; it runs as a program of its own). Hashes from blender-5.3.1.sha256 beside the release; mirrors in order.",
+  "version": "5.3.1",
+  "windows": {"file": "blender-5.3.1-windows-x64.zip", "size": 425321584, "kind": "sha256",
+              "hash": "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005"},
+  "linux": {"file": "blender-5.3.1-linux-x64.tar.xz", "size": 405880728, "kind": "sha256",
+            "hash": "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe"},
+  "mirrors": ["https://download.blender.org/release/Blender5.3/",
+              "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.3/",
+              "https://mirrors.ocf.berkeley.edu/blender/release/Blender5.3/"]
+}

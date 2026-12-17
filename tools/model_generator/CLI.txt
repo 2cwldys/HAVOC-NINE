@@ -3,10 +3,16 @@ H9MODELGEN -- THE COMMAND LINE
 
     py -3 h9modelgen.py make ...              from the source (run.cmd / run.sh use the .venv setup made)
     h9modelgen make --help                    every option
-    h9modelgen --check                        what was found: numpy, Pillow, the BMP generator, Node, SMAK, the skeleton
-    h9modelgen --selftest [--work DIR]        draw known models from five sides, make them again, compare
+    h9modelgen finish NAME.blend PICTURE ... --out DIR --name NAME
+                                              a --shape blender make's .blend, fixed by hand, made again (FINISH below)
+    h9modelgen --check                        what was found: numpy, Pillow, the BMP generator, Node, SMAK, the skeleton,
+                                              TripoSR, the pose model, Blender, the base body
+    h9modelgen --selftest [--work DIR] [--shape blender]   draw known models from five sides, make them again, compare
     py -3 h9modelgen.py --fetch-triposr       download TripoSR's files into model\triposr (setup does it; resumes; checks
                                               every file's size and hash)
+    py -3 h9modelgen.py --fetch-base          download MakeHuman's base body into model\base (setup --with-blender does it)
+    py -3 h9modelgen.py --fetch-blender       download the portable Blender 5.3.1 into model\blender (setup --with-blender
+                                              does it; Windows and Linux; resumes; checks its size and hash)
 
 The whole flow: docs\MODEL_GENERATOR.txt.
 
@@ -46,6 +52,14 @@ MAKE
   --shape MODE        the body: triposr (TripoSR's 3D guess from the front picture, cut to every view's outline; README.txt
                       TRIPOSR), carve (the outlines alone; default), or auto (triposr when setup installed it, else carve).
                       TripoSR runs on the processor only, at low priority, on 4 threads: about a minute more.
+                      blender: MakeHuman's base human fitted to the pictures, bound and cut down in Blender, run in the
+                      background (README.txt BLENDER BODY); needs setup --with-blender (or Blender and --fetch-base); its
+                      own self-repair; writes NAME.blend for hand fixes. About a minute a model (the carving with its
+                      self-repair: about two and a half).
+  --weights W         with --shape blender: makehuman (default: MakeHuman's own weights gathered onto the skeleton's bones)
+                      or auto (Blender's automatic weights).
+  --blender EXE       Blender's program (default: BLENDER_PATH, then the portable one setup fetched, then an installed one).
+  --from-blend FILE   take the mesh and its weights from this .blend (FINISH below); implies --shape blender.
   --parts DIR         corrected part maps: NAME_parts_<view>.png files as a make writes them, painted over by hand with the
                       part colours (README.txt PART OUTLINES); a view without a file keeps its automatic map.
   --no-parts          no part outlines: the arms are not parted from the body along them, nor bound by them.
@@ -57,6 +71,13 @@ MAKE
                       With TripoSR the guess is not shaped (it has no carved corners); the carving-only model still is.
   --no-repair         no self-repair (README.txt, SELF-REPAIR). By default it runs on every make, donor or not: the rig, the
                       mesh and the texture, each try kept only when it helps; about two minutes.
+  --polish MINUTES    after the self-repair and the sweep (every animation played, the seam bones chosen again part by part),
+                      keep mending the bones for this many minutes (default 0: off): a local search, numpy only, no network,
+                      nothing downloaded, no tokens (README.txt POLISH).
+  --focus WORDS       animation names to mend for, comma separated (walk,run,crouch): sampled six times as densely, always judged.
+  --blend / --no-blend  NAME.blend (the made mesh with the skeleton as an armature, for hand fixes): written by default when
+                      Blender is found (the model folder beside the program, BLENDER_PATH, an install), skipped with a note
+                      when not; --blend asks for it, --no-blend leaves it out.
   --no-even-light     keep the pictures' own light and shade (by default slow changes of light are evened out: the game
                       lights the model itself).
   --fill MODE         texels no picture sees: mirror (the other side, x to -x, where that was seen, the rest spread; default)
@@ -93,18 +114,32 @@ What it prints, the lines to read:
     self-repair: after: deformation ..., webs ..., joints ... units off, ...          the scores after
     smak: 2000 triangles, 923 points, 34 bones, 171 animations; check PASS
     read back: ... its points sit within 0.000 units of the mesh put in
+    blender body: deformation 0.60, webs 20, joints 2.07 units off, ...   with --shape blender, its scores
+
+
+FINISH (fix a Blender body by hand)
+------
+    h9modelgen make turnaround.png --out D:\models --name hero --shape blender
+    ... open D:\models\hero.blend in Blender (or drive a live Blender through the Blender MCP), fix it, save ...
+    h9modelgen finish D:\models\hero.blend turnaround.png --out D:\models --name hero
+
+  The mesh and its vertex groups (one per bone, named as the skeleton's; each point takes its strongest) are read out of the
+  .blend as they are; keep the armature as it is. The pictures paint it again and the .mdl is written again. Give the same
+  pictures, --out and --name as the make: finish reads that make's NAME_blender\frame.json (the pose it was bound in).
+  Every make option except --shape and --triangles applies.
 
 
 MCP (an AI drives it)
 ---
     h9modelgen mcp [--work DIR] [--game TS_DIR]      stdio; files go to DIR\NAME (default "H9 models" in the home folder)
 
-  guide     how it works: topics workflow, pictures, limits, skeleton
+  guide     how it works: topics workflow, pictures, limits, skeleton, blender
   views     pictures=[paths] (views optional): the figures and the side guessed for each, in reading order. Fast; writes
             nothing. Call it first.
   make      pictures=[paths], name, views, triangles, size, voxels, donor, game, pose, mdl=true, repair=true, even_light,
             fill, out: the whole job. Answers with the log (the lines above), the files and pictures of the made model
-            (before and after the self-repair, and the walk).
+            (before and after the self-repair, and the walk). shape=blender and weights as --shape and --weights.
+  finish    blend, pictures=[paths], name, out (views, game, donor): FINISH above.
   look      path: a picture this tool wrote (NAME_preview.png, a check picture, the texture)
 
 Register it (Claude Code, from a console):
@@ -117,3 +152,4 @@ H9MODELGEN_TRACE=1   on a failure, show the full Python traceback instead of one
 H9BMPGEN_DIR         the H9 BMP Generator's folder, when it is not tools\bmp_generator beside this one.
 H9SMAK               SMAK's folder (the one holding src\index.mjs), when it is not the repository's SMAK submodule.
 H9NODE               node.exe, when it is not on PATH.
+BLENDER_PATH         Blender's program for --shape blender, before the portable one and the installed ones.

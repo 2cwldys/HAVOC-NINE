@@ -259,8 +259,8 @@ def paint(sub, pics, power: float = 2.0, fill: str = "mirror", even_light: bool 
                 src = fr.P[need].copy()
                 src[:, 0] = 2.0 * mid - src[:, 0]
                 around = FL.surface_fill(fr.P[fseen], fcol[fseen], W[fseen], src, lo, hi, cells=16)
-                plain = np.abs(mc - around).mean(axis=1) <= DETAIL
-                found = found & plain
+                smooth_here = np.abs(mc - around).mean(axis=1) <= DETAIL
+                found = found & smooth_here
             Fv[idx[found]] = mc[found]
             mir[idx[found]] = True
         rest = need & ~mir

@@ -235,7 +235,18 @@ def _mcp_round(result):
     result(names == ["guide", "look", "make", "views"], "the MCP server answers initialize and tools/list: %s" % ", ".join(names))
 
 
-def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game):
+def _where_seen(made):
+    """The made mesh where it stood in the pictures: the Blender body is turned onto the skeleton's pose after its fit, and
+    paints (and is measured against the pictures) from where it was."""
+    import copy
+    if getattr(made, "pos_paint", None) is None:
+        return made
+    m = copy.copy(made)
+    m.pos = made.paint_pos()
+    return m
+
+
+def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game, shape: str = "carve"):
     from mg import pipeline as PL
     from mg import views as VW
     pic = os.path.join(tmp, tag + "_turnaround.png")
@@ -244,11 +255,11 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game):
     say("      %s: the sides guessed without --views: %s (given: %s)" % (tag, ", ".join(guess), ", ".join(SIDES)))
     t0 = time.time()
     quiet = lambda m: say("      " + m)  # noqa: E731
-    r = PL.make([pic], os.path.join(tmp, tag), tag, list(SIDES), game=game, log=quiet)
+    r = PL.make([pic], os.path.join(tmp, tag), tag, list(SIDES), game=game, log=quiet, shape=shape)
     secs = time.time() - t0
     result(len(r["views"]) == 5, "%s: %d figures found on one picture (%.0f s for the whole make)" % (tag, len(r["views"]), secs))
     from mg import mesh as M
-    first = r["repair"]["before"].made if r.get("repair") else r["made"]
+    first = r["repair"]["before"].made if r.get("repair") else _where_seen(r["made"]) if shape == "blender" else r["made"]
     ov = M.silhouette_overlap(first, r["views"])
     result(min(ov) >= OVERLAP_MIN, "%s: the mesh's outline against each picture, before the self-repair: %s (at least %.2f each)"
            % (tag, ", ".join("%s %.3f" % (s, o) for s, o in zip(SIDES, ov)), OVERLAP_MIN))
@@ -261,8 +272,9 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game):
         say("      %s: after the self-repair (which moves limbs onto the skeleton and opens gaps on purpose): %s"
             % (tag, ", ".join("%s %.3f" % (s, o) for s, o in zip(SIDES, r["overlap"]))))
     made = r["made"]
+    seen = _where_seen(made) if shape == "blender" else made
     Ht = float(sub.height)
-    vol = volume_overlap(_normalised(sub.pos, Ht), _normalised(made.pos[made.faces], Ht), Ht / 120.0)
+    vol = volume_overlap(_normalised(sub.pos, Ht), _normalised(seen.pos[seen.faces], Ht), Ht / 120.0)
     msg = "%s: volume against the true body %.3f (the visual hull fills hollows no view sees through)" % (tag, vol)
     if check_volume:
         result(vol >= VOLUME_MIN, msg + " (at least %.2f)" % VOLUME_MIN)
@@ -285,11 +297,22 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game):
            "(outlines overlap %.3f), its points within %.4f units of the mesh put in (at most %.2f)"
            % (tag, rb["tris"], len(made.faces), rb["bones"], rb["sequences"], skm.nbones, len(skm.sequences), b.pose_label,
               b.overlap, rb["error"], READBACK_MAX))
+    from mg import body as BD
+    if shape == "blender":
+        a = r["blender"].scores
+        result(a["deform"]["score"] <= DEFORM_MAX and a["holes"] == 0 and a["coverage"] == 12,
+               "%s: the Blender body: deformation %.3f (at most %.1f); open edges %d; limb bones with points %d of 12"
+               % (tag, a["deform"]["score"], DEFORM_MAX, a["holes"], a["coverage"]))
+        say("      %s: webs %d; joints %.2f units off; pinched edges %d" % (tag, a["webs"], BD.joint_mean(a["joints"]), a["pinched"]))
+        result(os.path.isfile(r["files"].get("blend", "")), "%s: %s written for hand fixes" % (tag, os.path.basename(r["files"].get("blend", "?"))))
+        pv = r.get("previews", [])
+        result(len(pv) >= 1 and all(os.path.isfile(x) for x in pv), "%s: %d pictures written (%s)"
+               % (tag, len(pv), ", ".join(os.path.basename(x) for x in pv)))
+        return r
     rp = r.get("repair")
     if rp is None:
         result(False, "%s: the self-repair did not run" % tag)
         return r
-    from mg import body as BD
     a, b = rp["after"].scores, rp["before"].scores
     da, db = a["deform"]["score"], b["deform"]["score"]
     result(da <= db + 1e-9 and da <= DEFORM_MAX and a["holes"] == 0 and a["coverage"] == 12,
@@ -304,7 +327,8 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game):
     return r
 
 
-def run(say=print, work: str | None = None, keep: bool = False, game: str | None = None) -> bool:
+def run(say=print, work: str | None = None, keep: bool = False, game: str | None = None, shape: str = "carve") -> bool:
+    """shape: the body every make here uses (carve, or blender: MakeHuman's base body bound in Blender)."""
     from core import model as MD
     from core import testmodel as TM
     from mg import smak as SK
@@ -327,9 +351,9 @@ def run(say=print, work: str | None = None, keep: bool = False, game: str | None
         if miss is None and skel is not None:
             pos, faces, uv, part, texs = TM.character(1.3, 256)
             sub = MD.load(TM.write_mdl(os.path.join(tmp, "synthetic.mdl"), pos, faces, uv, part, texs))
-            _one("synthetic", sub, [s.own for s in sub.slots], tmp, say, result, True, game)
+            _one("synthetic", sub, [s.own for s in sub.slots], tmp, say, result, True, game, shape)
             skm = MD.load(str(skel), pose="seq:1:0")
-            _one("skeletonmodel", skm, [s.own for s in skm.slots], tmp, say, result, False, game)
+            _one("skeletonmodel", skm, [s.own for s in skm.slots], tmp, say, result, False, game, shape)
         _mcp_round(result)
     finally:
         if not keep and not work:

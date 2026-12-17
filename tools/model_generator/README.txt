@@ -10,7 +10,9 @@ No donor model is needed. A donor .mdl is only for taking ITS skeleton and anima
 It works offline: numpy and Pillow do the work, the H9 BMP Generator (tools\bmp_generator, beside this folder) is imported for
 cutting the figures out and for painting, and SMAK (the repository's SMAK submodule, run with Node.js) writes the .mdl. No AI
 service. One optional part is downloaded, and only when you say yes in setup: TripoSR (MIT), a 3D guess of the body from the
-front picture, run on the processor (TRIPOSR below).
+front picture, run on the processor (TRIPOSR below). Another is the Blender body (--shape blender): MakeHuman's base human
+(CC0) fitted to the pictures and bound in Blender, run in the background; setup fetches a portable Blender and the base body
+only after a yes (BLENDER BODY below).
 
 The whole flow, what to ask the image generator for, the numbers and the limits: docs\MODEL_GENERATOR.txt.
 
@@ -18,7 +20,8 @@ The whole flow, what to ask the image generator for, the numbers and the limits:
 RUNNING IT
 ----------
     setup.cmd        make .venv and install numpy and Pillow; asks whether to add TripoSR (about 3.0 GB)  (setup.sh)
-                     setup.cmd --with-triposr / --no-triposr answers without asking
+                     setup.cmd --with-triposr / --no-triposr answers without asking; --with-pose / --no-pose and
+                     --with-blender / --no-blender the same for the pose model and the Blender body
     build.cmd        build the standalone H9ModelGenerator folder (build.sh)
     run.cmd ...      the command line through that .venv                        (run.sh)
 
@@ -31,7 +34,9 @@ RUNNING IT
     py -3 h9modelgen.py --selftest     draw known models from five sides, make them again, compare (exit 0 = passed);
                                        --work DIR keeps its files
     py -3 h9modelgen.py make ...       the job. CLI.txt is the manual.
-    py -3 h9modelgen.py mcp            the MCP server (stdio) for an AI client: guide, views, make, look
+    py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR --name NAME
+                                       a --shape blender make's NAME.blend, fixed by hand in Blender, made again
+    py -3 h9modelgen.py mcp            the MCP server (stdio) for an AI client: guide, views, make, finish, look
 
     py -3 h9modelgen.py make turnaround.png --out D:\models --name officer
     py -3 h9modelgen.py make turnaround.png --out D:\models --name officer --views front,front-right,right,back,back-right
@@ -59,6 +64,8 @@ WHAT IT DOES
              every view's outline, mended where a picture's outline lost a line of sight, and kept as the body. What the
              guess opens that no outline can (the space under an arm, between the legs) stays open. The carving-only model
              is made beside it for the comparison pictures (--no-compare: not). TRIPOSR below.
+   BLENDER   With --shape blender the body is not carved: MakeHuman's base human is fitted to the carving and the outlines,
+             bound and cut down in Blender, and steps 3, 4, 6 and 8 are its own (BLENDER BODY below).
 3  SURFACE   Surface nets over the voxels, then Taubin smoothing (keeps the volume).
 4  MESH      Put at player scale (feet on 0), cut down to the triangle budget (2000; mg\cut.py: edges collapsed one at a time
              by the least change of shape, never one that would weld two sheets of the surface, so a narrow gap between an arm
@@ -75,6 +82,20 @@ WHAT IT DOES
 8  REPAIR    The self-repair, on every make (donor or not; --no-repair turns it off): the mesh, the rig and the texture are
              tried again in many ways and each try is kept only when its score gets better by 1% or more without making the
              others worse beyond a stated allowance. SELF-REPAIR below.
+8b SWEEP     After the self-repair (with it): every animation the skeleton has is played on the made model, posed as the
+             engine poses it (150 poses, the most unlike each other out of two frames of each of 118 or so sequences), and the
+             bones of the seam points are chosen again over all of them, one part of the body at a time (the neck and head's
+             edge, the legs, the torso, the arms): a part's change is kept only when the deformation over all the poses
+             goes down and no region (head, arm, torso, leg) gets worse. The head's and the hands' points are never moved
+             off their bones. Only bones change: the shape, texture and fit stay. mg\sweep.py; the log says what was kept.
+8c POLISH    Optional (--polish MINUTES, off by default; the window's Polish box): after the sweep, a local search keeps
+             mending the bones for that long. Kick a few seam points onto a neighbour's bone at random, mend greedily,
+             keep it only when the deformation over the poses goes down and no region gets worse; round after round
+             until the time is up or sixty rounds in a row gain nothing; checked once more on the full set at the end.
+             --focus walk,run,crouch: the animations whose name has one of those words are sampled six times as densely
+             and always judged, so the model is mended for the movements you care about. Numpy only: no network, no model
+             download, no tokens; the seed is fixed, so the same model and time give the same result. It is a search, not a
+             neural net. mg\polish.py.
 9  CHECK     The made mesh's outline against each picture, the look against the pictures (colour off, bad pixels, shape
              off; the BMP generator's), SMAK's check, and the .mdl read back with another reader (its points, posed as bound,
              against the mesh put in).
@@ -90,6 +111,9 @@ Written to the --out folder:
     NAME_preview_shaping.png  for each view: the picture, the model before the shaping and after it
     NAME_check\          view_<n>_<side>.png: each picture with the made mesh's outline over it (orange)
     NAME_report.json     every number: views, shifts, overlaps, the look, the pose, SMAK's report, the read back
+  with --shape blender, also:
+    NAME.blend           the body, its armature and its weights in Blender, to fix by hand (h9modelgen finish)
+    NAME_blender\        what went to Blender and came back (body.npz, bound.npz, frame.json, finish.log)
   with TripoSR, also:
     NAME_compare_pictures.png  for each view: the picture, the carving-only model, the TripoSR model
     NAME_compare_sides.png     the two six-view sheets, carving only above TripoSR
@@ -237,6 +261,44 @@ open what no picture sees through. Together (mg\fuse.py): the guess is cut to ev
 kept, and what the guess opened stays open.
 
 
+BLENDER BODY
+------------
+Optional (--shape blender). It starts from a human instead of a hull, so it is clean where no picture looks (between the legs,
+under the arms, the back of a coat's flare) and it bends like a body.
+
+  FIT      MakeHuman's base human (its mesh, 18 measures and the gender, muscle and weight sliders, from MPFB's CC0 assets in
+           model\base) is set to the carving's height and place, then its sliders are searched (coordinate descent, at half
+           size) for the best outline overlap with every picture, its arms and legs turned to the pictures' pose. Then ten
+           passes move the points on each view's outline toward the picture's outline: a point outside any picture's figure
+           goes in (it is surely outside the body), a point inside goes out only where no picture says otherwise. The head,
+           hands and feet move less. mg\basefit.py, numpy only.
+  POSE     The limbs are turned about their joints onto the skeleton's bones in the pose most like the pictures (the
+           carving's own pose search); each point remembers where it was in the pictures, and is painted from there.
+  BLENDER  blender --background --factory-startup runs mg\bl\finish.py: the holes are filled, the skeleton is built as an
+           armature, the body is bound with MakeHuman's own weights gathered onto the skeleton's bones (--weights auto:
+           Blender's automatic weights), cut down to the triangle budget (symmetric), and saved as NAME.blend. Each point
+           takes its strongest bone (GoldSrc: one bone a point).
+  PAINT    As every make (step 5), from where each point was in the pictures. No self-repair: the body is not a hull.
+
+  To fix it by hand: open NAME.blend in Blender (or through the Blender MCP, the repository's rust-blender-mcp submodule, from
+  an AI client), change the mesh or the vertex groups (one per bone, named as the skeleton's), keep the armature, save, and
+  run h9modelgen finish NAME.blend with the same pictures, --out and --name: the mesh and its weights are taken as they are,
+  painted from the pictures again, and the .mdl is written again.
+
+  NAME.blend on every other make too: the carve path's own result (the pictures' shape, after its self-repair and sweep)
+  as NAME.blend, the skeleton as an armature and one vertex group a bone, nothing changed, for the same hand fixes. Written
+  whenever Blender is found (--no-blend: never); a make never fails for want of it.
+
+  The model folder: what setup fetches (Blender in model\blender, the base body in model\base) lives in model\ beside
+  h9modelgen.exe in the built program, the tool's own model\ otherwise. build.cmd / build.sh copy it into the built
+  copy; h9modelgen.exe --fetch-blender and --fetch-base fill it later. One installer, one folder.
+
+  Needs: Blender 4.2 or newer (setup --with-blender fetches the portable Blender 5.3.1 into model\blender, 430 MB, its hash
+  checked; else --blender EXE, BLENDER_PATH, or an installed Blender) and the base body (setup --with-blender, or
+  h9modelgen.py --fetch-base: 65 files, 9 MB, each checked by its git hash, mg\base_files.json). Nothing of either is in the
+  repository or the standalone build. Licences: the repository's THIRD_PARTY_LICENSES\H9_MODEL_GENERATOR_BLENDER.txt.
+
+
 WHAT TO FEED IT
 ---------------
 The same character, the same standing pose, from at least two lines of sight (front and back are ONE line of sight: add a
@@ -277,14 +339,18 @@ LIMITS
 
 FILES
 -----
-    h9modelgen.py        entry point (make, mcp, --check, --selftest)
+    h9modelgen.py        entry point (make, finish, parts, mcp, --check, --selftest)
     mg\                  views (the figures), carve (the visual hull, surface nets, Taubin), cut (the cut-down), mesh
                          (scale, layout, paint, files), parts (the part outlines), hand (the built hands), checks, unwrap (a copy of the playermodel maker's), rig (skeleton, pose, bones), skel (the
                          skeleton's bones by name, segments, joints), deform (the deformation measure), body (the body's
                          repairs on the voxels and the mesh), repair (the self-repair), preview (before and after pictures),
                          smak and smak_build.mjs (the .mdl through SMAK), pipeline, cli, mcp, selftest, paths,
                          triposr (TripoSR on the processor, optional), fuse (its guess cut to the views), fetch (downloads
-                         checked by size and hash), triposr_files.json (the list of TripoSR's files)
+                         checked by size and hash), triposr_files.json (the list of TripoSR's files), basemesh
+                         (MakeHuman's base body: mesh, targets, rig, weights), basefit (its fit to the pictures), blender
+                         (Blender found, fetched and run), blbody (the Blender body, start to end), bl\finish.py (run inside
+                         Blender), base_files.json and blender_files.json (what --with-blender fetches)
     model\triposr\       TripoSR's code, weights and configs when setup installed them (not in the repository)
+    model\base\, model\blender\   the base body and the portable Blender when setup fetched them (not in the repository)
     requirements.txt, requirements-triposr.txt    what setup installs (the second only after a yes)
     CLI.txt              the command line and the MCP server

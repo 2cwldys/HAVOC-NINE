@@ -97,6 +97,8 @@ component keeps its own license text beside it, and is not relicensed.
 | Apache 2.0 | **hyperframes**, HTML-to-video rendering (git submodule of [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)) | `hyperframes/LICENSE`, `THIRD_PARTY_LICENSES/hyperframes-Apache-2.0.txt` |
 | MIT | **ES**, the command line for Everything (git submodule of [voidtools/ES](https://github.com/voidtools/ES)) | `ES/LICENSE`, `THIRD_PARTY_LICENSES/ES-MIT.txt` |
 | MIT | **TripoSR**, code and weights (Tripo AI and Stability AI), the optional 3D guess of H9 Model Generator: NOT in the repository, fetched by `tools/model_generator/setup.cmd` / `setup.sh` only after a yes (see below) | `THIRD_PARTY_LICENSES/TripoSR-MIT.txt`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_TRIPOSR.txt` |
+| Apache 2.0 | **rust-blender-mcp**, an MCP server that drives a live Blender, for fixing an H9 Model Generator body by hand (git submodule of [EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp), v0.5.7) | `rust-blender-mcp/LICENSE`, `THIRD_PARTY_LICENSES/rust-blender-mcp-Apache-2.0.txt` |
+| CC0 1.0 | **MakeHuman's base body** (base mesh, targets, rig and weights from MPFB's assets), the start of H9 Model Generator's optional `--shape blender`: NOT in the repository, fetched by `setup.cmd` / `setup.sh --with-blender` (see below); MPFB's code (GPLv3) is not used | `THIRD_PARTY_LICENSES/MakeHuman-assets-CC0.md`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_BLENDER.txt` |
 
 Other permissive files keep their notices beside them too: **AsmJit** (zlib license, `AMXMODX/extern/asmjit/`) and
 Microsoft's **WebView2** loader (`H9XASH/h9webview.WebView2-LICENSE.txt`).
@@ -142,6 +144,10 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `TripoSR-MIT.txt` | TripoSR's code and weights, fetched by H9 Model Generator's setup on request (`tools/model_generator/model/triposr/`) | MIT |
 | `H9_MODEL_GENERATOR_TRIPOSR.txt` | what H9 Model Generator's optional TripoSR step fetches: TripoSR, the DINO ViT-B/16 configuration, CPU torch and the Python packages, each with its licence and source | MIT, Apache License 2.0, BSD-3-Clause; PSF-2.0 for typing_extensions; Intel's redistributable terms for the OpenMP runtime inside the torch wheel; with an NVIDIA card, NVIDIA's CUDA EULA and cuDNN licence for the libraries inside the CUDA build of torch |
 | `H9_MODEL_GENERATOR_POSE.txt` | what H9 Model Generator's optional pose step fetches: Google's BlazePose model (pose_landmarker_full.task) and the LiteRT runtime that runs it; Google's MediaPipe library is not used | Apache License 2.0 |
+| `H9_MODEL_GENERATOR_BLENDER.txt` | what H9 Model Generator's optional Blender body fetches and uses: the portable Blender 5.3.1, MakeHuman's base body (MPFB's assets), and the two submodules rust-blender-mcp and sculta | GPL-2.0-or-later (Blender, a program of its own), CC0 1.0 (the base body), Apache License 2.0 (rust-blender-mcp), GPLv3 (sculta) |
+| `MakeHuman-assets-CC0.md` | MakeHuman's base body, fetched by H9 Model Generator's setup on request (`tools/model_generator/model/base/`) | CC0 1.0 Universal |
+| `rust-blender-mcp-Apache-2.0.txt` | rust-blender-mcp, the Blender MCP server (git submodule of EL4CTEO/rust-blender-mcp, at `rust-blender-mcp/`) | Apache License 2.0 |
+| `sculta-GPLv3.txt` | sculta, a code-driven hard-surface modelling engine kept for later gear and props (git submodule of wrong-nebula/sculta, at `sculta/`) | GPLv3 |
 | `lmstudio-mcp-NOTICE.txt` | the local agent scripts (`agents/lmstudio-mcp/`): the npm packages their installer fetches, and LM Studio itself, which that installer offers to download from [lmstudio.ai](https://lmstudio.ai/) under its own [app terms](https://lmstudio.ai/app-terms) | MIT and Apache License 2.0 for the packages; LM Studio is not part of this repository and keeps its own terms |
 | `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site | SIL Open Font License 1.1 |
 | `Asset-PPSh-41-ATTRIBUTION.txt` | PPSh-41 weapon models (zillious) | Creative Commons, attribution |
@@ -176,6 +182,14 @@ their own permissive licenses, which ship in the Emscripten release that `build-
   Setup asks before it installs Google's LiteRT runtime and the BlazePose model file (about 28 MB, Apache-2.0); it runs on
   the processor and opens no network connection. Google's MediaPipe library, which reports usage to Google, is not used.
   `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_POSE.txt` lists both.
+- **The Blender body in H9 Model Generator** (`tools/model_generator/`, `--shape blender`) is optional and not part of this
+  repository. Setup asks before it fetches a portable Blender 5.3.1 (about 430 MB, the Blender Foundation's unchanged build,
+  GPL-2.0-or-later) into `tools/model_generator/model/blender/` and MakeHuman's base body (about 9 MB, CC0) into
+  `tools/model_generator/model/base/`, each file checked by size and hash. Blender runs as a program of its own, started in
+  the background with H9's scripts (`mg/bl/`, GPLv3); nothing of it is linked into the tool or shipped with it. If Blender is
+  ever shipped beside the standalone build, its GPL text and a pointer to its source must go with it. The submodules
+  `rust-blender-mcp/` (Apache-2.0, an MCP server for fixing a body by hand in a live Blender) and `sculta/` (GPLv3, kept for
+  later hard-surface gear) are not run by the tool. `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_BLENDER.txt` lists all four.
 - **The website's fonts** (Orbitron, Rajdhani and Share Tech Mono, `havoc9.org/assets/fonts/`) are under the SIL Open Font License 1.1. It lets
   them be bundled and redistributed with software as separate files, and that is how they are used: data served beside the site, not part of
   its GPLv3 code, and not relicensed. Their license texts sit in that folder and in THIRD_PARTY_LICENSES/.
