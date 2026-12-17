@@ -91,36 +91,40 @@ static void Word()
 	gone.bled = true;
 	const int lacks = PackState(gone);
 	OwnWord own;
-	own.Seen(1, 0, 0x10, true); // alive, diving
+	own.Seen(1, 0, 0x10, 100.0f); // alive, diving
 	CHECK(own.ent == 1 && own.word == 0);
-	own.Seen(1, 0x10, 0, true); // the dive's bits written into the last state, not a word
+	own.Seen(1, 0x10, 0, 100.0f); // the dive's bits written into the last state, not a word
 	CHECK(own.word == 0);
-	own.Seen(1, lacks, 2, false); // killed: what his body lacks comes once, and his stunt bits are 2 from now on
+	own.Seen(1, lacks, 2, 0.0f); // killed: what his body lacks comes once, and his stunt bits are 2 from now on
 	CHECK(own.word == lacks);
 	const unsigned int stunts[] = {2u, 0x10u, 0xc00u, 0x130c30u, 0x400000u, 0x400002u, 1u | 2u | 4u | 8u, 0x10c10u};
 	for (unsigned int s : stunts)
 	{
-		own.Seen(1, (int)s, 2, false); // every later state has stunt bits in it, whichever packet it came from
+		own.Seen(1, (int)s, 2, -20.0f); // every later state has stunt bits in it, whichever packet it came from
 		CHECK(own.word == lacks);
 	}
-	own.Seen(1, 2, 0, false); // his stunt bits go to 0 (the last state still has the 2 in it)
-	own.Seen(1, 0, 0, false); // and a 0 in the state now is what he wrote, not a word
+	own.Seen(1, 2, 0, 0.0f); // his stunt bits go to 0 (the last state still has the 2 in it)
+	own.Seen(1, 0, 0, 0.0f); // and a 0 in the state now is what he wrote, not a word
 	CHECK(own.word == lacks);
-	own.Seen(1, 0, 0, true); // alive again while they were 0: nothing he lacked stays
+	CHECK(own.Seen(1, 0, 0, 100.0f)); // alive again while they were 0: healed, and nothing he lacked stays
 	CHECK(own.word == 0);
 	State drips;
 	memset(&drips, 0, sizeof(drips));
 	drips.drips = true;
 	drips.blood = BLOOD_GREEN;
 	const int bleeding = PackState(drips);
-	own.Seen(1, bleeding, 0, true); // a living player's word is kept while he lives
-	own.Seen(1, 0, 0, true);
+	CHECK(!own.Seen(1, bleeding, 0, 20.0f)); // shot down to 20: the server's drips; a living player's word is kept while he lives
+	CHECK(!own.Seen(1, 0, 0, 20.0f));
 	CHECK(own.word == bleeding);
-	own.Seen(1, 2, 2, false);
-	own.Seen(1, 0, 2, true); // a 0 that is not what he wrote came from the server
+	CHECK(own.Seen(1, 0, 0, 100.0f)); // healed to full: the server's 0 is what he wrote (stunt bits 0), but his health went up:
+	CHECK(own.word == 0);             // no drips (they stayed on for good)
+	own.Seen(1, bleeding, 0, 20.0f);
+	CHECK(own.Seen(1, 0, 0, 25.0f) && own.word == 0); // healed a little, still badly hurt: he stops dripping all the same
+	own.Seen(1, 2, 2, 0.0f);
+	own.Seen(1, 0, 2, 100.0f); // a 0 that is not what he wrote came from the server
 	CHECK(own.word == 0);
-	own.Seen(1, lacks, 2, false);
-	own.Seen(3, 0, 0, true); // another entity (another server): nothing of the last one's
+	own.Seen(1, lacks, 2, 0.0f);
+	own.Seen(3, 0, 0, 100.0f); // another entity (another server): nothing of the last one's
 	CHECK(own.ent == 3 && own.word == 0);
 }
 

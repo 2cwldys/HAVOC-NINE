@@ -505,6 +505,7 @@ struct PlayerArm
 	bool ok;
 	int n, neck, head, upper, fore, hand;
 	unsigned char subUpper[kMaxBones], subHand[kMaxBones], subHead[kMaxBones];
+	unsigned char subFore[kMaxBones]; // the forearm and every bone under it (the shove's arm that holds a weapon, h9_shovepose_calc.h)
 	Vec along, back, side; // the hand at rest, in the hand bone's space: to the fingertips, its back, to the little finger
 	float handLen;
 	Mat foreLoc;           // the forearm's frame (to the wrist, its back) in its own space
@@ -602,6 +603,7 @@ inline void PlayerArm::Read(const File& f, bool right, bool anyClavicle)
 		if (s.parent[k] == neck && k != limb[a0] && k != limb[a1] && (head < 0 || s.rest[k][2][3] > s.rest[head][2][3]))
 			head = k;
 	s.Mark(upper, subUpper);
+	s.Mark(fore, subFore);
 	s.Mark(hand, subHand);
 	memset(subHead, 0, sizeof(subHead));
 	if (head >= 0)
@@ -801,6 +803,11 @@ inline bool PlayerArm::Apply(const PlayerPose& pose, float q, float yawDegrees, 
 	const Vec face = head >= 0 ? Org(b[head]) + fwd * 3.0f + up * 3.0f : S + up * 6.0f;
 	const Vec df = G - E2;
 	const Mat rf = Mix(Arc(Org(b[hand]) - Org(b[fore]), df) * Rot(b[fore]), Frame(df, face - G) * T(foreLoc), q);
+	// what else hangs on the forearm (a twist bone, a helper) goes with it, so no part of the mesh is left behind
+	const Mat foreTurn = rf * T(Rot(b[fore]));
+	for (int i = 0; i < n; i++)
+		if (subFore[i] != 0 && subHand[i] == 0 && i != fore)
+			Set(b[i], foreTurn * Rot(b[i]), E2 + foreTurn * (Org(b[i]) - E2));
 	Set(b[fore], rf, E2);
 	const Mat rh = rf * Mix(T(foreWas) * handWas, handInFore * Turn(bendAxis, pose.bend * kDeg), q);
 	const Mat m = rh * T(handWas);
@@ -814,23 +821,47 @@ inline bool PlayerArm::Apply(const PlayerPose& pose, float q, float yawDegrees, 
 	{
 		const Mat palm = rh * Cols(along, side, back);
 		const Vec axis = Col(palm, 1);
+		// each finger bone stays as far from its parent as the model's own pose has it (an animation may move it off its rest place),
+		// and is mixed in its parent's frame, joint by joint: a closed fist's tips are turned more than half round from an open
+		// hand's, so mixed in the world they would go the short way, backwards, and turn over on the way
+		Vec at[kMaxBones];
+		Mat lc[kMaxBones];
+		for (int i = 0; i < fingers; i++)
+			for (int j = 0; j < fingerLen[i]; j++)
+			{
+				const int x = finger[i][j], from = j > 0 ? finger[i][j - 1] : hand;
+				at[x] = T(Rot(b[from])) * (Org(b[x]) - Org(b[from]));
+				lc[x] = T(Rot(b[from])) * Rot(b[x]);
+			}
+		for (int j = 0; j < thumbLen && j < 3; j++)
+		{
+			const int x = thumbBone[j], from = j > 0 ? thumbBone[j - 1] : hand;
+			at[x] = T(Rot(b[from])) * (Org(b[x]) - Org(b[from]));
+			lc[x] = T(Rot(b[from])) * Rot(b[x]);
+		}
 		for (int i = 0; i < fingers; i++)
 		{
 			float a = 0.0f;
+			Mat parent = rh;
 			for (int j = 0; j < fingerLen[i]; j++)
 			{
 				const int x = finger[i][j], from = j > 0 ? finger[i][j - 1] : hand;
 				a += pose.curl[j < 2 ? j : 2];
-				const Vec o = Rot(b[from]) * off[x] + Org(b[from]);
-				Set(b[x], Mix(Rot(b[x]), Turn(axis, a * kDeg) * rh * restFromHand[x], q), o);
+				const Vec o = Rot(b[from]) * at[x] + Org(b[from]);
+				const Mat want = Turn(axis, a * kDeg) * rh * restFromHand[x];
+				Set(b[x], Rot(b[from]) * Mix(lc[x], T(parent) * want, q), o);
+				parent = want;
 			}
 		}
+		Mat parent = rh;
 		for (int j = 0; j < thumbLen && j < 3; j++)
 		{
 			const int x = thumbBone[j], from = j > 0 ? thumbBone[j - 1] : hand;
 			const Mat r = rh * restFromHand[x];
-			const Vec o = Rot(b[from]) * off[x] + Org(b[from]);
-			Set(b[x], Mix(Rot(b[x]), Arc(r * off[thumbBone[j + 1 < thumbLen ? j + 1 : j]], palm * V(pose.thumb[j])) * r, q), o);
+			const Vec o = Rot(b[from]) * at[x] + Org(b[from]);
+			const Mat want = Arc(r * off[thumbBone[j + 1 < thumbLen ? j + 1 : j]], palm * V(pose.thumb[j])) * r;
+			Set(b[x], Rot(b[from]) * Mix(lc[x], T(parent) * want, q), o);
+			parent = want;
 		}
 	}
 

@@ -426,6 +426,69 @@ inline void Run()
 		}
 		CHECK(trail[0] > 0 && trail[1] > trail[0]);
 	}
+	// ---- a wounded body bleeds for DRIP_SECONDS after its last hit and no longer, at full health and badly hurt (the server's drips,
+	// which once dripped for as long as he stayed hurt: for good, as health never comes back in TS); healed, it stops at once
+	{
+		const float stains = 2.0f; // blood on him from the fight: its own 150 s
+		for (int low = 0; low < 2; low++)
+			for (int heal = 0; heal < 2; heal++)
+			{
+				BleedClock clock;
+				clock.Hit(10.0f);
+				float nextTrail = 0, nextBody = 0;
+				int early = 0, late = 0, after = 0, afterHeal = 0;
+				for (float t = 10.0f; t < 10.0f + 120.0f; t += 1.0f / 60)
+				{
+					if (heal == 1 && t >= 15.0f && clock.hit >= 0)
+						clock.Healed();
+					const float left = clock.Left(t), hurt = BleedHurt(low == 1, stains, left);
+					int drops = 0;
+					const float gap = DripGap(hurt, 0.0f); // standing (Trail)
+					if (gap > 0 && t >= nextTrail)
+						nextTrail = t + gap, drops++;
+					const float body = low == 1 ? BadlyHurtGap(left, 0.5f) : 0.0f; // the badly hurt drip from his body
+					if (body > 0 && t >= nextBody)
+						nextBody = t + body, drops++;
+					if (t < 15.0f)
+						early += drops;
+					else if (t >= 10.0f + DRIP_SECONDS * 0.6f && t < 10.0f + DRIP_SECONDS)
+						late += drops;
+					if (t >= 10.0f + DRIP_SECONDS)
+						after += drops;
+					if (heal == 1 && t >= 15.0f)
+						afterHeal += drops;
+				}
+				if (heal == 0)
+				{
+					CHECK(early >= 4);                 // he bleeds after the hit
+					CHECK(late > 0 && late < early * 2); // fading: as many drops in its last ten seconds as in its first five, at most twice
+				}
+				CHECK(after == 0);               // and not past DRIP_SECONDS, badly hurt or not
+				CHECK(heal == 0 || afterHeal == 0); // healed: none from then
+			}
+		BleedClock clock;
+		CHECK(clock.Left(5.0f) == 0.0f); // never hit: no bleeding
+		clock.Hit(10.0f);
+		CHECK(clock.Left(10.0f) == 1.0f && clock.Left(10.0f + DRIP_SECONDS) == 0.0f && clock.Left(5.0f) == 0.0f); // a hit after now: a new map
+		clock.Hit(40.0f);
+		CHECK(clock.Left(41.0f) > 0.9f); // a new hit starts it again
+		CHECK(BleedHurt(true, 0, 1) == 0.75f && BleedHurt(false, 0, 1) == 0.0f && BleedHurt(true, 4, 0) == 0.0f);
+		CHECK(DripGap(0.05f, 0) > DripGap(0.5f, 0) * 4); // a fading body drips seldom
+		// and the trail itself: none left in the air a few seconds after DRIP_SECONDS
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 10;
+		clock.Hit(10.0f);
+		for (int i = 0; i < 60 * 40; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			b.Trail(8, Vec(0, 0, 36), Vec(0, 0, 0), Vec(0, 0, 0), BleedHurt(true, stains, clock.Left(b.now)), BLOOD_RED);
+		}
+		CHECK(b.Count(3) == 0); // no drop in the air
+		printf("bleeding: stops %.0f s after the last hit, at once when healed\n", DRIP_SECONDS);
+	}
 	// ---- every switch stops its own part, and cl_h9_gore 0 all of them
 	{
 		SHOW(b);

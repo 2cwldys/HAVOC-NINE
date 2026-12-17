@@ -341,6 +341,9 @@ struct PlayerKnown
 };
 PlayerKnown s_players[MAX_PLAYERS + 1];
 OwnWord s_own; // the local player's word: his entity state's is overwritten with his stunt bits (H9Gore_NoteOwnState)
+// how long ago each living body was last hit, for its drips and trail (BleedClock, DRIP_SECONDS); by entity, a player's by his number
+const int MAX_BLEEDING = 4096;
+BleedClock s_bleed[MAX_BLEEDING];
 
 // the bodies on the ground and the creatures seen of late: when their trunk came to rest, and how a corpse is dressed
 struct Seen
@@ -377,6 +380,7 @@ struct Vertex
 std::vector<Vertex> s_holeVerts[3]; // holes, cuts, and blood on the skin (the old renderer's)
 
 float s_time, s_lastTime;
+float BleedLeft(int ent) { return ent > 0 && ent < MAX_BLEEDING ? s_bleed[ent].Left(s_time) : 0.0f; }
 bool s_gotGore; // this server has sent something: until then nothing is stepped or drawn
 
 V3 s_eye, s_right, s_up, s_fwd;
@@ -820,6 +824,8 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	}
 	if (bleeds && !missed && what != GOREMSG_BODY)
 	{
+		if (e > 0 && e < MAX_BLEEDING)
+			s_bleed[e].Hit(s_time); // he bleeds again, for DRIP_SECONDS
 		// blood where it went in, on that part of the body, and on whoever stands near
 		StainAt(e, at, blood, fminf(0.55f + force / 500.0f, 0.9f), 3.5f + fminf(force, 250.0f) / 100.0f); // a patch round the wound, a few inches
 		SplashAround(e, at, blood, 80.0f, 0.6f + force / 300.0f);
@@ -1348,6 +1354,8 @@ void H9Gore_Init()
 void H9Gore_VidInit()
 {
 	s_own = OwnWord();
+	for (BleedClock& c : s_bleed)
+		c = BleedClock();
 	s_infos.clear();
 	s_show.Clear();
 	for (Limb& l : s_limbs)
@@ -1381,7 +1389,11 @@ void H9Gore_VidInit()
 	LoadPictures();
 }
 
-void H9Gore_NoteOwnState(int ent, int sent, int stunts, bool alive) { s_own.Seen(ent, sent, stunts, alive); }
+void H9Gore_NoteOwnState(int ent, int sent, int stunts, float health)
+{
+	if (s_own.Seen(ent, sent, stunts, health) && ent > 0 && ent < MAX_BLEEDING)
+		s_bleed[ent].Healed(); // healed: he stops bleeding at once
+}
 
 void H9Gore_NotePlayer(int player, int word, int solid)
 {
@@ -1404,6 +1416,13 @@ void H9Gore_NotePlayer(int player, int word, int solid)
 	}
 	else if (k.solid != SOLID_NOT && solid == SOLID_NOT)
 		BodyDied(player, player);
+	// badly hurt from now (the server's drips): he bleeds from here, if no hit was seen; no longer badly hurt (healed): he stops
+	State was, now;
+	const bool dripped = UnpackState(k.word, was) && was.drips, drips = UnpackState(word, now) && now.drips;
+	if (drips && !dripped && s_bleed[player].Left(s_time) <= 0.0f)
+		s_bleed[player].Hit(s_time);
+	else if (dripped && !drips && now.Whole() && !now.bled)
+		s_bleed[player].Healed();
 	k.word = word;
 	k.solid = solid;
 	if (word != 0)
@@ -1469,7 +1488,7 @@ void H9Gore_CreateEntities()
 		if (UnpackState(word, st) && MayBleed(st.blood))
 		{
 			const BodyStains* b = StainsOf(local->index, false);
-			const float hurt = fmaxf(st.drips ? 0.75f : 0.0f, b != nullptr ? fminf(0.5f, b->Total(s_time, s_stainLife) * 0.25f) : 0.0f);
+			const float hurt = BleedHurt(st.drips, b != nullptr ? b->Total(s_time, s_stainLife) : 0.0f, BleedLeft(local->index));
 			s_show.Trail(local->index, o, feet, n->vel, hurt, st.blood);
 		}
 	}
@@ -1497,7 +1516,10 @@ void H9Gore_CreateEntities()
 		State st;
 		if (k.word == 0 || !UnpackState(k.word, st) || !st.drips || k.nextDrip > s_time || !MayBleed(st.blood))
 			continue;
-		k.nextDrip = s_time + gEngfuncs.pfnRandomFloat(0.35f, 1.1f);
+		const float gap = BadlyHurtGap(BleedLeft(i), gEngfuncs.pfnRandomFloat(0.0f, 1.0f));
+		if (gap <= 0.0f)
+			continue; // DRIP_SECONDS since his last hit: badly hurt or not, he drips no more
+		k.nextDrip = s_time + gap;
 		const cl_entity_t* e = gEngfuncs.GetEntityByIndex(i);
 		if (e == nullptr || (local != nullptr && e != local && e->curstate.messagenum != local->curstate.messagenum))
 			continue;
@@ -1676,7 +1698,7 @@ void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player
 		if (told && MayBleed(st.blood))
 		{
 			const BodyStains* bs = StainsOf(e, false);
-			const float hurt = fmaxf(st.drips ? 0.75f : 0.0f, bs != nullptr ? fminf(0.5f, bs->Total(s_time, s_stainLife) * 0.25f) : 0.0f);
+			const float hurt = BleedHurt(st.drips, bs != nullptr ? bs->Total(s_time, s_stainLife) : 0.0f, BleedLeft(e));
 			s_show.Trail(e, Add(feet, Vec(0, 0, 30.0f * tall)), feet, n->vel, hurt, st.blood);
 		}
 	}
@@ -1949,9 +1971,9 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 			}
 		}
 	}
-	else if (told && st.drips && player == 0 && s != nullptr && s->nextDrip < s_time && MayBleed(st.blood))
+	else if (told && st.drips && player == 0 && s != nullptr && s->nextDrip < s_time && MayBleed(st.blood) && BleedLeft(e) > 0.0f)
 	{
-		s->nextDrip = s_time + gEngfuncs.pfnRandomFloat(0.35f, 1.1f);
+		s->nextDrip = s_time + BadlyHurtGap(BleedLeft(e), gEngfuncs.pfnRandomFloat(0.0f, 1.0f));
 		s_show.now = s_time;
 		s_show.DripFrom(Col(b[info->skel.pelvis >= 0 ? info->skel.pelvis : 0], 3), st.blood, (unsigned int)gEngfuncs.pfnRandomLong(1, 60000));
 	}

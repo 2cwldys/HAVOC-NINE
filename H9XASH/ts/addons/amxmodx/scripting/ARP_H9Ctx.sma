@@ -37,7 +37,8 @@
 // Electric Lockpick, and Seize property for an officer of the town's holder. The use key keeps opening a door the player may pass, as it always did: the menu comes up at once only on a
 // door that ARP_Core kept shut to him ("This door is locked."), and on any other when he stands and holds the use key for half a second (DOOR_HOLD). Every action is the stock one, run with
 // his aim on the door: /lock and /sell of ARP_Commands, /buy of ARP_Core, the item's own use for a lockpick, and ARP_PropertyTax's functions for the tax and the seizure. The entries of
-// other plugins (ARP_H9CtxBuild) are a player's menu's only. The knock is sound\h9\ctx\knock.wav, made by tools\make-knock-sound.py.
+// other plugins (ARP_H9CtxBuild) are a player's menu's only. The knock is sound\h9\ctx\knock.wav, made by tools\make-knock-sound.py; the knocker's hand pushes at the door
+// (h9_shovemod's press, when it runs).
 //
 // msscript's NPCs have a menu too (arp_h9_ctx_npc 1), for the same players: a tap of the use key on a living NPC that is no foe of players. msscript hands the press over
 // (arp_h9_npc_used <npc> <player> <talks>: its guards.cpp), and so do ARP_Core for a salesman's body (H9Ctx_NpcPress with his shop) and ARP_H9Guards for a free faction
@@ -2190,16 +2191,32 @@ stock door_refresh(id)
 		ctx_send(id,true)
 }
 
+// the knocker's hand pushed at the door: h9_shovemod's press (client.dll's H9CA_PRESS, cl_h9_shovepose; shove_press), asked only of a
+// plugin that runs
+stock knock_press(id)
+{
+	new plugin = is_plugin_loaded("h9_shovemod.amxx",true), t[2], status[16]
+	if(plugin < 0)
+		return
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+	if((equal(status,"running") || equal(status,"debug")) && callfunc_begin("h9_shove_press","h9_shovemod.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+}
+
 // the choice of a row of a door's menu (door_build has just found it enabled). Returns 1 when the menu is to close.
 stock door_run(id,door,const key[])
 {
 	new property = g_Prop[id]
 
-	// a knock, heard from the door on both sides of it; the menu stays up for another
+	// a knock, heard from the door on both sides of it, his hand pushed at it; the menu stays up for another
 	if(equal(key,"knock"))
 	{
 		g_KnockAt[id] = get_gametime()
 		emit_sound(door,CHAN_AUTO,g_KnockSound,VOL_NORM,KNOCK_ATTN,0,PITCH_NORM + random_num(-4,4))
+		knock_press(id)
 		door_refresh(id)
 
 		return 0
