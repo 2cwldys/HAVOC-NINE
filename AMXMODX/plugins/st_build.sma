@@ -211,6 +211,9 @@ new g_stage[SB_MAX];
 new g_wcount[SB_MAX];
 new g_wrate[SB_MAX][SB_WMAX];
 new g_truck_slot[3];
+#define SB_GUARD_MAX 8
+new g_guard[SB_MAX][SB_GUARD_MAX];   // a barracks' guards: msscript soldier entities (they stay when it falls, and do not come back)
+new g_cv_guards, g_cv_guards_max, g_cv_guard_cost;
 
 // The players: the ghost of what they place, the build tool's last word, what they last placed.
 new g_ghost[SB_SLOTS];
@@ -399,6 +402,9 @@ public plugin_init()
 	g_cv_demo_fuse    = register_cvar("st_demo_fuse",             "8");      // seconds on a demolition charge
 	g_cv_demo_damage  = register_cvar("st_demo_damage",           "600");    // its damage to the building it is on
 	g_cv_eng_turrets  = register_cvar("st_eng_turret_max",        "6");      // the match mode's sentry turrets a side may have
+	g_cv_guards       = register_cvar("st_barracks_guards",       "2");      // free soldiers beside a barracks when it finishes building
+	g_cv_guards_max   = register_cvar("st_barracks_guards_max",   "4");      // the most the commander can refill a barracks' guard to (at most 8)
+	g_cv_guard_cost   = register_cvar("st_barracks_guard_cost",   "50");     // credits a reinforcement soldier costs (0 free)
 
 	register_srvcmd("st_cost", "srv_cost", -1, "<kind> <cost> <health> <build seconds> <cap> - STRATEGY: a building's numbers");
 	register_clcmd("say .build", "cmd_build");
@@ -712,6 +718,7 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	g_handle[s] = 0;
 	g_spawn[s] = 0;
 	g_spawn_open[s] = false;
+	arrayset(g_guard[s], 0, SB_GUARD_MAX);
 	set_pev(ent, pev_max_health, g_maxhp[s]);
 	set_pev(ent, pev_health, g_hp[s]);
 
@@ -821,7 +828,177 @@ finish(s, bool:tell)
 	{
 		emit_sound(g_ent[s], CHAN_AUTO, SB_SND_DONE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 		chat_side(g_side[s], "[STRATEGY] %s finished.", g_kname[g_kind[s]]);
+		if (g_kind[s] == ST_KIND_BARRACKS)
+		{
+			new n = guards_spawn(s, guard_cap(get_pcvar_num(g_cv_guards)), 0);
+			if (n > 0)
+			{
+				chat_side(g_side[s], "[STRATEGY] %d soldiers guard the new Barracks.", n);
+			}
+		}
 	}
+}
+
+/* ---- barracks guards ------------------------------------------------------------------------------------- */
+
+guard_cap(n)
+{
+	return clamp(n, 0, SB_GUARD_MAX);
+}
+
+/// Whether an entity is a living msscript faction soldier of a side.
+bool:guard_alive(ent, side)
+{
+	if (ent < 1 || !pev_valid(ent))
+	{
+		return false;
+	}
+	new mark[16];
+	pev(ent, pev_noise1, mark, charsmax(mark));
+	new Float:hp;
+	pev(ent, pev_health, hp);
+	return equal(mark, "ms_guard") && pev(ent, pev_team) == side && hp > 0.0;
+}
+
+/// The living guards of a barracks (the dead are dropped from its list).
+guards_living(s)
+{
+	new n = 0;
+	for (new i = 0; i < SB_GUARD_MAX; i++)
+	{
+		if (g_guard[s][i] && !guard_alive(g_guard[s][i], g_side[s]))
+		{
+			g_guard[s][i] = 0;
+		}
+		if (g_guard[s][i])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Up to want faction soldiers of the barracks' side on clear floor beside it, held at it; each costs cost credits from the pool (0: free,
+/// the pool unchecked). Returns how many came.
+guards_spawn(s, want, cost)
+{
+	new side = g_side[s];
+	new Float:bo[3];
+	pev(g_ent[s], pev_origin, bo);
+	new Float:dist = floatmax(g_khx[ST_KIND_BARRACKS], g_khy[ST_KIND_BARRACKS]) + 64.0;
+	new made = 0, k = 0;
+	while (made < want && k < 12)
+	{
+		new slot = -1;
+		for (new i = 0; i < SB_GUARD_MAX; i++)
+		{
+			if (!g_guard[s][i])
+			{
+				slot = i;
+				break;
+			}
+		}
+		if (slot < 0)
+		{
+			break;
+		}
+		new Float:at[3], Float:feet[3];
+		new Float:a = g_yaw[s] + 90.0 + float(k) * 30.0;
+		k++;
+		at[0] = bo[0] + floatcos(a, degrees) * dist;
+		at[1] = bo[1] + floatsin(a, degrees) * dist;
+		at[2] = bo[2] + 8.0;
+		floor_under(at, feet);
+		if (!body_fits(feet, g_ent[s]))
+		{
+			continue;
+		}
+		if (cost > 0)
+		{
+			if (!pool_can_pay(side, cost))
+			{
+				break;
+			}
+			st_pool_add(side, -cost);
+		}
+		server_cmd("msscript_soldier %d %d %d %d 1", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 4);
+		server_exec();
+		new ent = 0, found = 0;
+		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, 96.0)) > 0)
+		{
+			if (!guard_alive(ent, side) || pev(ent, pev_iuser3) != -1)
+			{
+				continue;
+			}
+			new bool:own = false;
+			for (new i = 0; i < SB_GUARD_MAX; i++)
+			{
+				own = own || g_guard[s][i] == ent;
+			}
+			if (!own)
+			{
+				found = ent;
+				break;
+			}
+		}
+		if (!found)
+		{
+			if (cost > 0)
+			{
+				st_pool_add(side, cost);   // none came: no charge
+			}
+			continue;
+		}
+		g_guard[s][slot] = found;
+		server_cmd("msscript_soldier_order %d defend %d %d %d 600", found, floatround(bo[0]), floatround(bo[1]), floatround(bo[2]));
+		made++;
+	}
+	return made;
+}
+
+/// The commander's order: refill the guard of the finished barracks nearest him up to st_barracks_guards_max, each at st_barracks_guard_cost.
+guards_reinforce(id)
+{
+	new side = st_side(id);
+	if (!st_is_commander(id) || (side != 1 && side != 2))
+	{
+		return;
+	}
+	new Float:p[3], Float:o[3], best = -1, Float:bd = 0.0;
+	pev(id, pev_origin, p);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_kind[s] != ST_KIND_BARRACKS || g_side[s] != side || g_state[s] != ST_BSTATE_DONE)
+		{
+			continue;
+		}
+		pev(g_ent[s], pev_origin, o);
+		new Float:d = get_distance_f(p, o);
+		if (best < 0 || d < bd)
+		{
+			best = s;
+			bd = d;
+		}
+	}
+	if (best < 0)
+	{
+		client_print(id, print_chat, "[STRATEGY] You have no finished Barracks.");
+		return;
+	}
+	new cost = max(get_pcvar_num(g_cv_guard_cost), 0);
+	new need = guard_cap(get_pcvar_num(g_cv_guards_max)) - guards_living(best);
+	if (need <= 0)
+	{
+		client_print(id, print_chat, "[STRATEGY] The nearest Barracks has its full guard.");
+		return;
+	}
+	new n = guards_spawn(best, need, cost);
+	if (n < 1)
+	{
+		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+		return;
+	}
+	chat_side(side, "[STRATEGY] The commander reinforced the Barracks guard: %d soldiers (%d credits).", n, n * cost);
 }
 
 /// What a building's loss undoes at the core: its spawn point, its node, its count, the truck.
@@ -3084,7 +3261,7 @@ open_menu(id)
 		client_print(id, print_chat, "[STRATEGY] Your commander places the buildings and engineers the defences. Help build any frame with your build tool (or hold E on it).");
 		return 0;
 	}
-	new text[512], len = 0, keys = (1 << 9);
+	new text[640], len = 0, keys = (1 << 9);
 	len += formatex(text[len], charsmax(text) - len, "\yBuild -- %d credits^n^n", st_pool_get(side));
 	for (new k = 0; k < 10; k++)
 	{
@@ -3126,6 +3303,13 @@ open_menu(id)
 			len += formatex(text[len], charsmax(text) - len, "\w%d. Research...^n", key);
 			keys |= (1 << (key - 1));
 			key++;
+			if (key <= 8)
+			{
+				g_menu_kinds[id][key] = -5;   // reinforce the barracks guards
+				len += formatex(text[len], charsmax(text) - len, "\w%d. Reinforce barracks guards  %d cr each^n", key, get_pcvar_num(g_cv_guard_cost));
+				keys |= (1 << (key - 1));
+				key++;
+			}
 		}
 	}
 	else if (cmdr)
@@ -3182,6 +3366,10 @@ public menu_build(id, item)
 	else if (what == -4)
 	{
 		research_menu(id);
+	}
+	else if (what == -5)
+	{
+		guards_reinforce(id);
 	}
 	else if (what > 0 && may_place(id, what))
 	{

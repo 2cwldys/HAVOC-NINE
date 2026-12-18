@@ -383,6 +383,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   Barracks        THE spawn root: with none standing, the    350   3000     45    4  deployed truck. One starts
                   side cannot respawn at all (11.0); build                             finished and free (11.0)
                   area of 2500 round it; class change
+                  A finished one (not the start barracks) gets 2 free AI soldiers (st_barracks_guards); see 14.6
   Refinery        Credits from a node (4.2)                   300   2500     40    *  a free node (* one a node)
   Armory          Change kit and class; full ammo, health     200   1500     30    3  a finished Barracks
                   and armour within 256 (once every 30 s
@@ -1240,6 +1241,14 @@ guesses.
   * It is replaced by a new order.
   * It LAPSES after st_order_timeout (180) seconds with no progress, and the unit releases itself.
   * Its unit dies. A respawned unit has no order.
+
+14.6 Barracks guards
+  * When a side's Barracks FINISHES BUILDING, st_barracks_guards (2) of that side's msscript soldiers appear beside it for free and
+    hold it (a defend order, leash 600). Guards that die do not come back by themselves.
+  * The commander's menu has "Reinforce barracks guards": it refills the guard of the finished Barracks nearest him up to
+    st_barracks_guards_max (4), each soldier costing st_barracks_guard_cost (50; 0 free) from the team pool, as a purchase does
+    (never below the respawn reserve). With too few credits it brings as many as it can pay for.
+  * When the Barracks is destroyed its guards stay, as ordinary soldiers. Strategy maps only.
 
 
 15. THE SCREEN

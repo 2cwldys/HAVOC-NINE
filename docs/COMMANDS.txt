@@ -7514,6 +7514,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_tower_range            1500       the MG Tower's range
  st_barracks_enemy         300        a barracks takes no respawns while an
                                       enemy stands this close
+ st_barracks_guards        2          free AI soldiers beside a barracks when
+                                      it finishes building (they do not come
+                                      back by themselves)
+ st_barracks_guards_max    4          the most the commander's "Reinforce
+                                      barracks guards" refills one to (8 top)
+ st_barracks_guard_cost    50         credits each reinforcement soldier costs
+                                      from the pool (0 free)
  st_eng_turret_max         6          the match mode's sentry turrets a side may
                                       have standing (tsm_turret_per_team too)
  st_research_refund        1.0        refund for research cancelled before it
