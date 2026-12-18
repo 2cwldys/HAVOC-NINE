@@ -1,0 +1,8 @@
+# st_tank: the body's atlas and the track band; the other skins are st_tank_<skin>.bmp and st_tank_track_<n>.bmp
+newmtl st_tank
+Kd 1 1 1
+map_Kd st_tank.bmp
+
+newmtl st_tank_track
+Kd 1 1 1
+map_Kd st_tank_track.bmp
