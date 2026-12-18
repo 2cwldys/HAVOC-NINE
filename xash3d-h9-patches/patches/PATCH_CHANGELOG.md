@@ -136,6 +136,7 @@ about the first kind:
 | 87 | `engine-h9-fogplayers.patch` | `ref/gl/gl_studio.c` (`R_StudioFogBegin`, `R_StudioFogEnd`), `ref/gl/gl_newrender.c` (`R_NewRenderStudioFog`), `gl_local.h`, `ref/gl/gl_sprite.c` (`R_DrawSpriteModel`) | a player or a creature no longer vanishes in a linear fog (the weather's, a map's ts_fog): he keeps a fifth of his own colour at the fog's end and is gone at 1.75 times that distance. A see-through sprite (a map's standing haze) leaves no depth, so it no longer cuts away a glowing or half clear player drawn after it. After #84 |
 | 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`, `H9_SpotGlare` exported, `NR_SpotDrawGlare`, `nr_glare_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air, and a lens turned on you glares (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87 |
 | 89 | `engine-h9-bloodpools.patch` | `ref/gl/gl_nrblood.c` and `gl_nrblood.h` (new: `H9_BloodPoolsBegin`, `H9_AddBloodPool`, `H9_AddBloodWet`, `H9_BloodPoolsDraw`, `H9_BloodRipple`, `H9_BloodModel` exported, `R_BloodModelPick`, `R_BloodModelBind`), `ref/gl/gl_h9water.c` (`R_H9WaterRippleField`, `R_H9WaterAddDrop`, the ripple field steps while pools are drawn, the cvars and shutdown), `ref/gl/gl_nrground.c` (one line: `NR_GROUND_OWN`), `ref/gl/gl_nrground.h` (`NR_GROUND_DECL`, `NR_GROUND_SURFACE` and `NR_GROUND_LIGHT` renamed `*_WEATHER` and made again as the weather's part followed by `NR_BLOOD_*`; `R_BodyCover` and `R_BodyBind` named `R_BloodBodyCover` and `R_BloodBodyBind` outside gl_nrground.c) | with h9_newrenderer 1 and h9_nr_water 1 blood pools are liquid and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models, boots and the first-person hands (h9_nr_bloodmodels), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #88, the last of the chain |
+| 90 | `engine-h9-glowshellguard.patch` | `ref/gl/gl_studio.c` (`R_StudioMeshNorms`, `R_StudioShellIndex`, `R_StudioChromeByTris` new; `R_StudioSetupChrome` and `R_StudioLighting` hold the bone inside MAXSTUDIOBONES; `R_StudioBuildNormalTable` skips a vertex outside the table; the two glow shell chrome builders take `R_StudioShellIndex`; the lighting loop of `R_StudioDrawPoints` stops at the submodel's own normals) | a glow shell on a model whose meshes claim more normals than their submodel has (the lens of the damaged RepuHeavy and RepuTengu variants) no longer crashes the game: Spice's glow on such a model was an access violation in `R_StudioBuildArrayChromeMesh`. Both renderers. After #89, the last of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3154,3 +3155,36 @@ Verified: `h9chain check --all` gives this link (#96 in its plan) OK: it applies
 before it. Applied to the live tree, ref_gl.dll built with waf (`--targets=ref_gl`) with no warnings in the new file. In a short test
 game on the new renderer the liquid pool drew (h9_nr_bloodpools 1) and the flat pool came back with h9_nr_bloodpools 0. Not yet looked
 at in a game: the reflections in a lit room, the ripples, the weather's looks and the blood on models.
+
+### 2026-12-18 -- engine-h9-glowshellguard.patch (new)
+
+What changed: `ref/gl/gl_studio.c` only. The lighting loop of `R_StudioDrawPoints` walks each mesh's `numnorms` through the submodel's
+norminfo and normals; it now stops at the submodel's own normals (`R_StudioMeshNorms`), and a chrome mesh cut short there takes its
+chrome from the normals its triangles use (`R_StudioChromeByTris`). `R_StudioSetupChrome` and `R_StudioLighting` hold a bone number
+inside MAXSTUDIOBONES, `R_StudioBuildNormalTable` leaves out a vertex number outside the table, and the glow shell's two chrome
+builders (`R_StudioDrawChromeMesh`, `R_StudioBuildArrayChromeMesh`) take their index from `R_StudioShellIndex`, which falls back to
+the triangle's own normal when `normaltable[]` holds nothing usable.
+
+Why: the owner's game crashed after using Spice (ARP_H9Mining), which gives the player a glow shell (`arp_h9_spice_glow`). Crash at
+ref_gl.dll+0x77624 (load base 0x62DF0000, the only base at which all four ref_gl return addresses of the report follow a call). A
+ref_gl.dll built from this chain with waf has the shipped DLL's .text size to the byte, and its PDB names the frames:
+`R_StudioBuildArrayChromeMesh` (gl_studio.c:2029, `g_studio.chrome[idx][0] * s`), called from `R_StudioSubmitMesh` (:2079), from
+`R_StudioDrawPoints` (:2395), from `R_StudioDrawModelInternal` (:3654, `pStudioDraw->StudioDrawModel`: an entity without the player flag, in first
+person client.dll's own body, a copy of the player, drawn with his glow). The "H9_BloodPoolsBegin" names in the report are only the nearest
+export; the client.dll addresses were stale words on the stack. The cause: 29 of the player models (RepuHeavy, RepuHeavyGld,
+RepuHeavyM, repuheavyw and reputengu in their blooded, soot, soot_blood and stripped variants, repuheavy_fem and repuheavy_fem_m
+likewise, the ARP uniforms' list `arp_h9_models_msr`) carry an added lens mesh, chrome_lens.bmp, that uses the 16 normals of the lens
+under it and claims 16 more of its own (a submodel of 16 normals whose meshes add up to 32; 1937 against 1953 on the fem models). The
+stock loop then read norminfo past its end and took the bytes there as bone numbers, up to 235, and `R_StudioSetupChrome` wrote
+`chromeup[]` and `chromeage[]` of those "bones" over `normaltable[]` (it follows them in `studio_draw_state_t`). Without a glow shell
+nothing reads that table; with one, `g_studio.chrome[normaltable[v]]` read a float or a frame count as an index, far outside the DLL.
+`tools\studio_norms_check.py` (new; `--self-test` builds small models and checks it) replays the stock loop over every model: of
+the 1235 in H9XASH\ts\models, those 29 claim more normals than they have, and on 28 of them (not repuheavy_recon, whose stray bytes
+are small) the stock glow shell reads outside the tables. With the loop stopped at the submodel's normals no bone byte is read past
+norminfo, so nothing is written over the table.
+
+Verified: forward `git apply --check` on the chain's result (pristine e8d773ea, webassembly `engine.patch`, every `engine-h9-*` patch
+xash.bat lists, `engine-h9-bloodpools.patch` last), reverse `git apply --reverse --check` on the patched tree. ref_gl.dll built with
+waf (`--targets=ref_gl`, MSVC 14.44, x86), no warning in gl_studio.c; the shipped ref_gl.dll.patch's diff is the chain's to the line
+but for these hunks. Shared code for h9_newrenderer 0 and 1 (the new renderer's model pass is skipped for a glow shell as before).
+No `#if !XASH_EMSCRIPTEN`, so the web client takes it unchanged at its next sync. Not seen in a game yet.

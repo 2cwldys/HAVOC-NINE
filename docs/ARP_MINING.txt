@@ -131,8 +131,11 @@ It is always contraband, and a drug. Using it takes one dose for arp_h9_spice_ti
     Others see and hear it too: his model glows beige-orange while the dose lasts (arp_h9_spice_glow), and taking it lets out a rage roar that
     everybody near hears (arp_h9_spice_roar).
     It is drawn by the game (client.dll item 149: reTS cl_dll\h9_rage.cpp, the message H9Rage, which the server sends to a game whose userinfo says
-    _h9rage 1); each player can turn it down or off with cl_h9_rage (1; 0 off). A game without item 149 gets a ScreenFade in the same red instead: it fades
-    in and stays (sent again every 10 seconds, in case another fade took its place) and fades out at the end, with no throb.
+    _h9rage 1); each player can turn it down or off with cl_h9_rage (1; 0 off). A game without item 149 gets The Specialists' own fade, TSFade, in the same red
+    instead (a ScreenFade never shows in TS: its client writes the screen fade from TSFade and the slow-motion tint every frame): it fades in, holds
+    (sent again every 10 seconds, as a TSFade lasts 16 at most, with a quarter second's dip each time) and goes at the end, with no throb. Whether a game
+    reads H9Rage is its userinfo's _h9rage as it stands when the haze is sent (2026-12-18: read once when the player came in, a key that reached the
+    server later would have left the haze on the fallback for the whole map).
 A dose taken while one lasts starts the time again and adds nothing more. When it ends the most health is what it was and the health no more than that, never
 below 1; the haze fades and the chat says "The Spice wears off." Death or leaving ends it, and death takes the haze away at once.
 
@@ -257,7 +260,7 @@ In a game: on adv_space_asteroid, a Mining Laser on a Quartz Crystal (about 4 se
 within 15 seconds. Another gun on it: nothing. Two players on a Voidstone. The pack's look. Sell at a Black Market and watch the price fall; at the hive's
 Mineral Trader it stays (arp_h9_market_step 50 moves the Black Market's, not his). A patrol and a cop leave a Mining Laser alone without a licence. A search with
 Pyrope and Spice: the fine for each. A dose of Spice: the health, the haze building in over a few seconds and its throb, then its fade at the end (arp_h9_spice_time 20 makes it quick); an older
-game's red ScreenFade; cl_h9_rage 0 and 0.5; cl_h9_rage_test 10 and fit with no server. The addiction: arp_h9_spice_addict <you> 100 1400 shows the Spice row and
+game's red TSFade; cl_h9_rage 0 and 0.5; cl_h9_rage_test 10 and fit with no server. The addiction: arp_h9_spice_addict <you> 100 1400 shows the Spice row and
 "Craving Spice" in the Needs panel; arp_h9_spice_addict <you> 100 1800 starts withdrawal at the next second: the most health, the fits, the growls (a second
 player near you hears them, one far away does not), the hunger on a roleplay map. Stand still for two minutes: the craving stops (arp_h9_spice_addict <you>
 says "away"). Die and come back: still in withdrawal, the health cut again. A dose: the withdrawal ends, the health comes back. Leave and join: the addiction is
