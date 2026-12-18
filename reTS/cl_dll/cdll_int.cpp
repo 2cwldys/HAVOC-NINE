@@ -45,6 +45,7 @@ TeamFortressViewport* gViewPort = NULL;
 #include "particleman.h"
 #include "ts_emitter.h" // TSEmitter_Frame
 #include "h9_rallysnd.h" // H9RallySnd_Frame
+#include "h9_vehicle_pred.h" // H9VehPred_PlayerMove
 #include "h9_keymap.h" // H9Keys_Frame
 #include "h9_travel.h"
 #include "h9_ctxanim.h" // H9CtxAnim_Frame
@@ -114,6 +115,8 @@ void DLLEXPORT HUD_PlayerMove(struct playermove_s* ppmove, int server)
 {
 	//	RecClClientMove(ppmove, server);
 
+	if (!server)
+		H9VehPred_PlayerMove(ppmove); // H9 Strategy: a driver's vehicle is stepped by this command at once (h9_vehicle_pred.cpp)
 	PM_Move(ppmove, server);
 	// H9 rally: the wall-hit sound, from the movement's own crash amount (HL Rally's cdll_int.cpp:195-204)
 	if (!server && g_h9RallyCrashAmount != 0)

@@ -882,18 +882,73 @@ guesses.
   commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
   (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
 
-8.10.3 The view and the client (client.dll, h9_vehicle_view.cpp)
+8.10.3 The view, the client and prediction (client.dll: h9_vehicle_view.cpp, h9_vehicle_pred.cpp)
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
   his own mouse look, worked out on the client from the vehicle as it is drawn, so looking costs no
-  delay; the turret follows on the server at its rate, and the HUD marks where the gun points as well as
-  the crosshair. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the
-  seats. Every vehicle in view puffs exhaust, and raises dust at speed (cl_h9_veh_fx). His own guns
-  predict nothing while seated, and his movement keys reach the server only as the vehicle's buttons.
-  PREDICTION: the vehicle is not predicted. It moves on the server (50 steps a second while it moves)
-  and is drawn interpolated, as any entity, so the driver sees his input after his ping plus the
-  interpolation (about 100 ms). Full prediction would put the vehicle's handling into pm_shared, as the
-  rally car is (the player IS the vehicle there), with the hull, the ground traces and the crew carried
-  in the predicted player state; the m_pTank path has no place for that, so it is left for later.
+  delay. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the seats, a
+  crosshair and where the gun points. Every vehicle in view puffs exhaust, and raises dust at speed
+  (cl_h9_veh_fx). His own guns predict nothing while seated, and his movement keys reach the server only
+  as the vehicle's buttons.
+  PREDICTION, as built (cl_h9_veh_predict 1): the driver's keys move his vehicle on his own screen in
+  the same frame, and the server stays the judge of where it is.
+  - One step, three users. dlls\h9_vehicle_move.h has the whole movement with no engine in it: the
+    handling (h9_vehicle_calc.h Step), the turn refused when it would swing a corner into something, the
+    travel along the nose up to what it meets and then along it, the ground under the four points, the
+    fall. What a step asks of the map (a line, the large hull) is answered by the engine's traces on the
+    server, by pmove's on the client and by a made-up map in the test. The server, the driver's client
+    and the test run that one file.
+  - The server steps a driven vehicle once for each of its driver's commands, by the command's own
+    length (from his PlayerPostThink, through m_pTank), not by its think. With nobody at the wheel, or
+    when the driver's commands stop for half a second (a stalled connection), the think steps it and it
+    brakes. It steps no more of a driver's commands than time has passed (half a second in hand, filled
+    5% faster than the clock), so a sped-up client drives no faster.
+  - Every command a driver's client makes carries a tag (1 to 32767, round and round) in a spare field of
+    the command (usercmd_t impact_position[0]; delta.lst already sends it, nothing else uses it). The
+    engine's own prediction runs each new command through HUD_PlayerMove, and there his vehicle is
+    stepped by it at once and the body after it kept, by tag (the last 256 commands).
+  - The server tells the driver alone, unreliably, the body it had after the last command of his it
+    stepped, with that command's tag (H9VehSt, 45 bytes: every think while it moves, five times a second
+    while it stands). The client compares it with what it kept for that tag. The same: nothing happens,
+    and it goes on from its own (no rounding ever enters). Not the same (another vehicle rammed it, a man
+    was in the way, a command was lost, the server deployed it): it takes the server's body and steps the
+    commands since again, there and then.
+  - What is shown never jumps: the difference a correction makes is added to what is drawn and eased out
+    over a tenth of a second. Past 256 units it is a teleport and is shown at once.
+  - The view, the vehicle's model, its steered wheels, the exhaust, the dust and the speed on the HUD all
+    come from that predicted pose. With cl_h9_veh_predict 0, or while the engine predicts nothing
+    (cl_nopred, a demo), the driver's vehicle is drawn as anyone else's, below.
+  - Only the movement is predicted. Men pushed aside and run over, ramming, breaking things, damage, the
+    guns and every sound stay the server's. On the client men on foot stop no vehicle, as on the server,
+    and other vehicles and props stand where the last packet had them.
+  - A bot that drives sends commands as a player does, and is stepped the same way; it is sent no H9VehSt.
+  EVERYONE ELSE (cl_h9_veh_lerp 1): a vehicle moves when its driver's commands reach the server, which is
+  not an even beat, and the engine draws such an entity (it moves itself: MOVETYPE_NONE) where the last
+  packet had it. So the client keeps each vehicle's last eight places with the time each came and draws it
+  where it was ex_interp ago (kept between 0.03 and 0.1 s), between the two packets round that time: the
+  same wait every player's model has. Passengers, gunners and bystanders see it move evenly.
+  THE TURRET: the server turns it toward where its layer looks, at the type's rates, and fires along it.
+  On the layer's own screen (the gunner; the tank's driver with the gunner's seat empty) the same rule
+  runs at once from where he looks, kept within what the server's turret could be behind by (0.3 s of
+  turning and 3 degrees), and the turret is drawn from that, finer than the controller's byte, with his
+  eye riding it and the HUD's mark where its gun points traced each frame. The shot itself leaves along
+  the server's turret, a ping behind his.
+  ALSO FIXED in the movement, found by the test's map: a hull that met a wall flatter than six degrees
+  was not stopped by it and sank in (every surface facing the move stops it now); a wall met at a slant
+  held the hull to a crawl (it now goes up to the wall and spends the rest of the move along it, and
+  loses speed by how squarely it meets it: nearly none at a graze, all head on); what a wall takes no
+  longer depends on how short the driver's commands are; a turn swings the very corners the travel's rays
+  leave from (it swung them at 0.95 of the length, and a hull turning against a wall put its nose's corner
+  in and then walked in); and each flank is watched (a line down the side, the map and its brushes), so a
+  wall's end or a pillar the nose has passed stops the hull instead of entering its side, on a move and on
+  a turn. Everything is traced at the hull's real heading: its collision with the map is not the entity's
+  box, which stays square to the map and is only what bullets and other things meet.
+  Tests: dlls\tests\vehicle_move_test.cpp (the same commands give the same body bit for bit on both
+  kinds of map, 6000 commands for each of the three types and four drives; no correction while the two
+  agree whatever the wait; a shove, a lost command, a deploy, long commands in halves, the tag's wrap, a
+  stale word, a teleport; the easing; another's vehicle read back evenly; the turret).
+  cl_h9_veh_debug 1 writes the prediction's state on the driver's HUD.
+  NOT DONE: the guns are not predicted (no flash or sound before the server's); the turret's shot is the
+  server's turret's; nothing compensates a gunner's lag against a moving target, as for any vehicle gun.
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)
@@ -903,6 +958,8 @@ guesses.
   The engine, track and turret loops change pitch or volume at most every 0.15 s. The crew's HUD message
   goes to the crew alone, at most 5 times a second and only when it changed. Damage smoke and sparks are
   temporary entities to the PVS, one every 0.6 s a damaged vehicle.
+  H9VehSt (8.10.3) goes to the driver alone, unreliably: 45 bytes a think while it moves (2.3 kB a second
+  at most), 5 a second while it stands. A driver's command is 17 bits longer for its tag.
 
 8.10.5 For the plugins (no shared code: entities, keys, pev fields and server commands)
   Keys at spawn: side 0|1|2, steal, crewdies, wrecktime, and the design's hooks: hull, plates "F S R",

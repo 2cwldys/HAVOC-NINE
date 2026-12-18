@@ -297,8 +297,11 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_tts_voice_woman` | `0` | which of the voices in cl_h9_tts_voices a woman's voice is; 0 leaves it to the game | client library |
 | `cl_h9_tts_volume` | `1.0` | how loud the voices are, up to the ceiling the game sets | client library |
 | `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
+| `cl_h9_veh_debug` | `0` | Strategy's vehicles: 1 writes the state of the driver's prediction on his HUD. | client library |
 | `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view and dust at speed: 1 on, 0 off. | client library |
 | `cl_h9_veh_hud` | `1` | the vehicle crew's HUD (hull, armour by facing, guns, seats, the crosshair and where the gun points): 1 on, 0 off. | client library |
+| `cl_h9_veh_lerp` | `1` | Strategy's vehicles: 1 another player's vehicle is drawn between its packets, so that it moves evenly; 0 where the last packet had it. | client library |
+| `cl_h9_veh_predict` | `1` | Strategy's vehicles: 1 your own vehicle moves on your screen the moment you press a key, and the server corrects it, eased; 0 it waits for the server. | client library |
 | `cl_h9_vgui` | `1` | a server's panels (1): the side and class menus and Apollo RP's menus on H9's purple art, in the game's fonts, their number keys as ever; ESC closes one. | client library |
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_g` | `66` | the green part (0 to 255) of the colour of H9's panels | client library |

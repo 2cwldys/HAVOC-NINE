@@ -16,7 +16,10 @@
 *
 *  DRIVING. The driver's W/S drive, A/D steer (a tank pivots in place; wheels steer with the front axle, controllers 2 and 3), jump
 *  brakes. Four traces down set the height, the pitch and the roll; a hull trace and bumper rays stop it at walls (it slides
-*  along one met at a slant); a turn that would swing a corner into a wall does not happen. Infantry in its path is pushed aside, and
+*  along one met at a slant); a turn that would swing a corner into a wall does not happen. That movement is h9_vehicle_move.h's
+*  (no engine), and a driven vehicle is stepped once for each of its driver's commands, by the command's length: his client steps the
+*  same commands at once on his own screen and is told the server's result (H9VehSt), so driving has no delay (STRATEGY.txt 8.10.3).
+*  With nobody at the wheel the think steps it (it brakes). Infantry in its path is pushed aside, and
 *  at speed run over (h9veh::CrushDamage, by speed and mass); another vehicle it hits takes ramming damage (h9veh::RamDamage) and a
 *  push; a breakable takes the crush. Friendly fire follows mp_friendlyfire, as the players' own.
 *
@@ -62,6 +65,9 @@
 #include "ts_utils.h" // TSExplosion
 #include "h9_vehicle.h"
 #include "h9_vehicle_calc.h"
+#include "h9_vehicle_move.h" // the movement, shared with the driver's client, which predicts it
+#include "usercmd.h"
+#include "in_buttons.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -84,12 +90,14 @@ using namespace h9veh;
 #define H9VEH_EXPLODE_RADIUS 300.0f
 
 int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0;
+int g_iH9VehStMsg = 0; // H9VehSt: the driver's vehicle as the server has it, for his client's prediction (h9_vehicle_move.h)
 static bool s_bServerActive = false; // entities have spawned: nothing more may be precached
 
 void H9Vehicle_Messages()
 {
 	g_iH9VehMsg = REG_USER_MSG("H9Veh", -1);
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
+	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
 }
 void H9Vehicle_ServerActivate() { s_bServerActive = true; }
 void H9Vehicle_ServerDeactivate() { s_bServerActive = false; }
@@ -338,10 +346,17 @@ private:
 	void SendHud(int seat, bool force);
 	void PlaceCrew();
 	void Drive(float dt);
-	bool Blocked(const Vector& from, const Vector& move, TraceResult& hit);
-	bool Move(float dt);
-	bool TurnBlocked(float newYaw);
 	void Settle(float dt);
+	// the movement is h9_vehicle_move.h's, which the driver's client runs too (it predicts his vehicle): see "movement" below
+	friend struct CH9VehWorld;
+	Body GetBody() const;
+	void SetBody(const Body& b);
+	void HoldBody(const Body& b);
+	void StepBody(const Input& in, float dt);
+	void AfterStep(float dt);
+	void DriverNow();
+	void DriverCmd(CBasePlayer* pDriver);
+	void SendState();
 	void FitBox();
 	void CrushPrep(float dt);
 	void CrushDone();
@@ -372,6 +387,16 @@ private:
 	float m_flGround[4] = {0, 0, 0, 0};
 	bool m_bGrounded = true;
 	float m_flLastThink = 0;
+	// the driver's commands (each steps the vehicle by its own length) and the server's word to his client
+	EHANDLE m_hCmdDriver;       // the driver the three below are about
+	float m_flCmdBudget = 0;    // seconds of his commands it will still step: it fills with the server's own time
+	int m_iCmdTag = 0;          // the tag of the last command of his it stepped (0 none yet)
+	int m_iSentTag = -1;        // the tag H9VehSt last went with
+	float m_flSentAt = 0;
+	int m_nCmds = 0;            // his commands since the last think
+	float m_flSilent = 0;       // seconds of thinks with none
+	float m_flNextBreak = 0;    // the next crush of what it struck
+	float m_flLost = 0, m_flLostAt = 0; // the speed lost against a wall lately, for its sound
 	// keys
 	int m_iSide = 0;
 	bool m_bSteal = false;
@@ -596,6 +621,8 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 			if ((buttons & IN_USE) && !(m_iLastButtons[seat] & IN_USE))
 				m_bUsePressed[seat] = true;
 			m_iLastButtons[seat] = buttons;
+			if (seat == DriverSeat(T()))
+				DriverCmd(pPlayer); // this command of the driver's steps the vehicle (h9_vehicle_move.h)
 		}
 		return;
 	}
@@ -1062,92 +1089,158 @@ void CH9Vehicle::FitBox()
 	UTIL_SetSize(pev, Vector(-hx, -hy, 0), Vector(hx, hy, T().height));
 }
 
-// Whether the hull, standing at `from`, would hit something on `move` (h9_car's way): a hull trace through its middle, rays from the
-// leading corners at a climb's height and at the body's middle, and the flank's when it goes partly sideways.
-bool CH9Vehicle::Blocked(const Vector& from, const Vector& move, TraceResult& hit)
+// The movement itself is h9_vehicle_move.h's (no engine: DriveStep, Blocked, TurnBlocked, Travel, Settle), because the driver's
+// client runs the same step to move his vehicle on his screen at once (cl_dll/h9_vehicle_pred.cpp). What it asks of the map is
+// answered here with the engine's traces, and here alone are the things no client predicts: men swept aside, crushed, ramming.
+struct CH9VehWorld : World
 {
-	memset(&hit, 0, sizeof(hit));
-	hit.flFraction = 1;
-	if (move.Length() < 0.001f)
-		return false;
-	const Type& t = T();
-	const Vector way = move.Normalize();
-	const float c = cosf(m_flYaw * RAD), s = sinf(m_flYaw * RAD);
-	const Vector forward(c, s, 0), right(s, -c, 0);
-	const float ahead = DotProduct(move, forward) >= 0 ? 1.0f : -1.0f;
-	const Vector lead = way * 4;
-	TraceResult tr;
-	const Vector lift(0, 0, 32 + t.maxStep + 12);
-	UTIL_TraceHull(from + lift, from + lift + move, dont_ignore_monsters, large_hull, edict(), &tr);
-	if (!tr.fStartSolid && tr.flFraction < hit.flFraction && DotProduct(tr.vecPlaneNormal, way) < -0.1f)
-		hit = tr;
-	const float halfLength = t.length / 2, halfWidth = t.width / 2;
-	const float heights[] = {t.maxStep + 2, t.height / 2};
-	for (int level = 0; level < 2; level++)
+	CH9Vehicle* v;
+	explicit CH9VehWorld(CH9Vehicle* vehicle) : v(vehicle) {}
+	static void Take(const TraceResult& in, Trace& tr)
 	{
-		for (int side = -1; side <= 1; side++)
+		tr.fraction = in.flFraction;
+		tr.startSolid = in.fStartSolid != 0;
+		tr.allSolid = in.fAllSolid != 0;
+		tr.end = W(in.vecEndPos);
+		tr.normal = W(in.vecPlaneNormal);
+		tr.ent = in.pHit ? ENTINDEX(in.pHit) : 0;
+	}
+	static CBaseEntity* Hit(const Trace& tr)
+	{
+		edict_t* ent = tr.ent > 0 && tr.ent < gpGlobals->maxEntities ? INDEXENT(tr.ent) : NULL;
+		return ent && !ent->free && ent->pvPrivateData ? CBaseEntity::Instance(ent) : NULL;
+	}
+	void Line(const V3& from, const V3& to, bool things, Trace& tr) override
+	{
+		TraceResult in;
+		UTIL_TraceLine(V(from), V(to), things ? dont_ignore_monsters : ignore_monsters, v->edict(), &in);
+		Take(in, tr);
+	}
+	void Box(const V3& from, const V3& to, Trace& tr) override
+	{
+		TraceResult in;
+		UTIL_TraceHull(V(from), V(to), dont_ignore_monsters, large_hull, v->edict(), &in);
+		Take(in, tr);
+	}
+	// a man by a corner is swept aside, not a wall
+	bool Man(const Trace& tr, const Body& b) override
+	{
+		CBaseEntity* pHit = Hit(tr);
+		if (!pHit || !pHit->IsAlive() || !(pHit->IsPlayer() || (pHit->pev->flags & FL_MONSTER)))
+			return false;
+		Vector away = pHit->pev->origin - V(b.origin);
+		away.z = 0;
+		away = away.Length() > 1 ? away.Normalize() : Vector(1, 0, 0);
+		if (pHit->IsPlayer())
 		{
-			const Vector corner = from + forward * (halfLength * ahead) + right * (halfWidth * side * 0.95f) + Vector(0, 0, heights[level]);
-			UTIL_TraceLine(corner, corner + move + lead, dont_ignore_monsters, edict(), &tr);
-			if (!tr.fStartSolid && !tr.fAllSolid && tr.flFraction < hit.flFraction && DotProduct(tr.vecPlaneNormal, way) < -0.1f)
-				hit = tr;
+			pHit->pev->velocity = away * 220 + Vector(0, 0, 60);
+			pHit->pev->flags &= ~FL_ONGROUND;
+		}
+		return true;
+	}
+	void Clear(const Body& b, float dt) override
+	{
+		v->HoldBody(b);
+		v->CrushPrep(dt);
+	}
+	void Cleared() override { v->CrushDone(); }
+	// what it struck: another vehicle is rammed, a breakable or a prop takes the crush
+	void Struck(const Trace& tr, const V3& normal, Body& b) override
+	{
+		v->HoldBody(b);
+		CBaseEntity* pHit = Hit(tr);
+		CH9Vehicle* pOther = VehicleOf(pHit);
+		if (pOther)
+			v->Ram(pOther, V(normal));
+		else if (pHit && pHit->pev->takedamage != DAMAGE_NO && !pHit->IsPlayer() && pHit->edict() != ENT(0) && fabsf(b.mo.speed) > 200 &&
+			gpGlobals->time >= v->m_flNextBreak)
+		{
+			v->m_flNextBreak = gpGlobals->time + 0.02f; // as often as the think stepped it, however short the driver's commands are
+			CBasePlayer* pDriver = v->Crew(DriverSeat(v->T()));
+			pHit->TakeDamage(v->pev, pDriver ? pDriver->pev : v->pev, CrushDamage(b.mo.speed, v->T().mass), DMG_CRUSH);
+		}
+		if (v->IsWreck()) // the ram was its end
+			b.mo = Motion();
+	}
+	void Bumped(const Trace& tr, float lost) override
+	{
+		// the speed lost against it within a tenth of a second (a short command loses a little at a time)
+		if (gpGlobals->time > v->m_flLostAt + 0.1f || gpGlobals->time < v->m_flLostAt)
+			v->m_flLost = 0;
+		v->m_flLostAt = gpGlobals->time;
+		v->m_flLost += lost;
+		if (v->m_flLost > 200 && !VehicleOf(Hit(tr)))
+		{
+			Emit(v->edict(), CHAN_BODY, SND_HIT, Clamp(0.4f + v->m_flLost / 900.0f, 0.4f, 1.0f), ATTN_NORM, 85 + RANDOM_LONG(0, 20));
+			v->m_flLost = -1e6f; // once a bump
 		}
 	}
-	const float sideways = DotProduct(way, right);
-	if (fabsf(sideways) > 0.2f)
+	void Landed(float hit) override
 	{
-		const float flank = sideways > 0 ? 1.0f : -1.0f;
-		const float along[] = {0, -halfLength * ahead * 0.95f};
-		for (int place = 0; place < 2; place++)
-		{
-			for (int level = 0; level < 2; level++)
-			{
-				const Vector start = from + forward * along[place] + right * (halfWidth * flank) + Vector(0, 0, heights[level]);
-				UTIL_TraceLine(start, start + move + lead, dont_ignore_monsters, edict(), &tr);
-				if (!tr.fStartSolid && !tr.fAllSolid && tr.flFraction < hit.flFraction && DotProduct(tr.vecPlaneNormal, way) < -0.1f)
-					hit = tr;
-			}
-		}
+		Emit(v->edict(), CHAN_BODY, SND_HIT, Clamp(0.4f + hit / 1500.0f, 0.4f, 1.0f), ATTN_NORM, 70 + RANDOM_LONG(0, 10));
 	}
-	return hit.flFraction < 1;
+};
+
+static_assert(BTN_JUMP == IN_JUMP && BTN_FORWARD == IN_FORWARD && BTN_BACK == IN_BACK && BTN_MOVELEFT == IN_MOVELEFT && BTN_MOVERIGHT == IN_MOVERIGHT,
+	"h9_vehicle_move.h's buttons are the engine's");
+
+// The body the movement steps: this vehicle's place, heading, tilt, speed, steering, fall and the ground under its four points.
+Body CH9Vehicle::GetBody() const
+{
+	Body b;
+	b.origin = W(pev->origin);
+	b.yaw = m_flYaw;
+	b.pitch = m_flPitch;
+	b.roll = m_flRoll;
+	b.toPitch = m_flTargetPitch;
+	b.toRoll = m_flTargetRoll;
+	b.mo = m_mo;
+	b.fall = m_flFall;
+	for (int i = 0; i < 4; i++)
+		b.ground[i] = m_flGround[i];
+	b.grounded = m_bGrounded;
+	return b;
 }
 
-// Whether turning to `newYaw` would swing a corner into something: each corner's path, at a climb's height and the body's middle.
-bool CH9Vehicle::TurnBlocked(float newYaw)
+// A step's result taken as the vehicle's own, and the entity put there.
+void CH9Vehicle::SetBody(const Body& b)
 {
-	const Type& t = T();
-	const float hl = t.length / 2 * 0.95f, hw = t.width / 2 * 0.95f;
-	const float corners[4][2] = {{hl, hw}, {hl, -hw}, {-hl, hw}, {-hl, -hw}};
-	const float c0 = cosf(m_flYaw * RAD), s0 = sinf(m_flYaw * RAD), c1 = cosf(newYaw * RAD), s1 = sinf(newYaw * RAD);
-	const float heights[2] = {t.maxStep + 2, t.height / 2};
-	for (const auto& k : corners)
+	m_flYaw = b.yaw;
+	m_flPitch = b.pitch;
+	m_flRoll = b.roll;
+	m_flTargetPitch = b.toPitch;
+	m_flTargetRoll = b.toRoll;
+	m_mo = b.mo;
+	m_flFall = b.fall;
+	for (int i = 0; i < 4; i++)
+		m_flGround[i] = b.ground[i];
+	m_bGrounded = b.grounded;
+	m_flZ = b.origin.z;
+	UTIL_SetOrigin(pev, V(b.origin));
+	pev->angles = Vector(m_flPitch, m_flYaw, m_flRoll);
+}
+
+// In the middle of a step: where the body is now, for the crush and the ram, which read the vehicle's own fields.
+void CH9Vehicle::HoldBody(const Body& b)
+{
+	m_flYaw = b.yaw;
+	m_mo = b.mo;
+	pev->origin = V(b.origin);
+}
+
+// One step of the movement. A step that ended it (a ram) leaves the wreck where it was.
+void CH9Vehicle::StepBody(const Input& in, float dt)
+{
+	Body b = GetBody();
+	CH9VehWorld world(this);
+	const Vector was = pev->origin;
+	DriveStep(T(), world, b, in, m_flTop, dt);
+	if (m_bWreck)
 	{
-		for (float h : heights)
-		{
-			const Vector a = pev->origin + Vector(k[0] * c0 - k[1] * s0, k[0] * s0 + k[1] * c0, h);
-			const Vector b = pev->origin + Vector(k[0] * c1 - k[1] * s1, k[0] * s1 + k[1] * c1, h);
-			TraceResult tr;
-			UTIL_TraceLine(a, b + (b - a).Normalize() * 2, dont_ignore_monsters, edict(), &tr);
-			if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f)
-				continue;
-			CBaseEntity* pHit = tr.pHit ? CBaseEntity::Instance(tr.pHit) : NULL;
-			if (pHit && pHit->IsAlive() && (pHit->IsPlayer() || (pHit->pev->flags & FL_MONSTER)))
-			{
-				// a man by a corner is swept aside, not a wall
-				Vector away = pHit->pev->origin - pev->origin;
-				away.z = 0;
-				away = away.Length() > 1 ? away.Normalize() : Vector(1, 0, 0);
-				if (pHit->IsPlayer())
-				{
-					pHit->pev->velocity = away * 220 + Vector(0, 0, 60);
-					pHit->pev->flags &= ~FL_ONGROUND;
-				}
-				continue;
-			}
-			return true;
-		}
+		pev->origin = was;
+		return;
 	}
-	return false;
+	SetBody(b);
 }
 
 // Before the move: men on foot in the leading part of its path are pushed off it and, at speed, run over; for this move they are
@@ -1241,112 +1334,19 @@ void CH9Vehicle::Ram(CH9Vehicle* pOther, const Vector& normal)
 	Emit(edict(), CHAN_BODY, SND_HIT, 1.0f, ATTN_NORM, 80 + RANDOM_LONG(0, 15));
 }
 
-// One step's travel along the nose, sliding along a wall met at a slant. True when it hit something.
-bool CH9Vehicle::Move(float dt)
-{
-	const float c = cosf(m_flYaw * RAD), s = sinf(m_flYaw * RAD);
-	const Vector forward(c, s, 0);
-	const Vector velocity = forward * m_mo.speed;
-	const Vector move = velocity * dt;
-	TraceResult hit;
-	if (!Blocked(pev->origin, move, hit))
-	{
-		UTIL_SetOrigin(pev, pev->origin + move);
-		return false;
-	}
-	CBaseEntity* pHit = hit.pHit ? CBaseEntity::Instance(hit.pHit) : NULL;
-	CH9Vehicle* pOther = VehicleOf(pHit);
-	Vector normal = hit.vecPlaneNormal;
-	normal.z = 0;
-	if (normal.Length() < 0.01f)
-		normal = -move.Normalize();
-	normal = normal.Normalize();
-	if (pOther)
-		Ram(pOther, normal);
-	else if (pHit && pHit->pev->takedamage != DAMAGE_NO && !pHit->IsPlayer() && pHit->edict() != ENT(0) && fabsf(m_mo.speed) > 200)
-	{
-		CBasePlayer* pDriver = Crew(DriverSeat(T()));
-		pHit->TakeDamage(pev, pDriver ? pDriver->pev : pev, CrushDamage(m_mo.speed, T().mass), DMG_CRUSH); // a breakable, a prop
-	}
-	const float before = fabsf(m_mo.speed);
-	const float headOn = fabsf(DotProduct(move.Normalize(), normal));
-	m_mo.speed *= 1 - headOn; // all of it into the wall head on, little at a graze
-	Vector slide = move * (1 - hit.flFraction);
-	slide = slide - normal * DotProduct(slide, normal);
-	TraceResult again;
-	if (slide.Length() > 0.1f && !Blocked(pev->origin, slide, again))
-		UTIL_SetOrigin(pev, pev->origin + slide);
-	const float lost = before - fabsf(m_mo.speed);
-	if (lost > 200 && !pOther)
-		Emit(edict(), CHAN_BODY, SND_HIT, Clamp(0.4f + lost / 900.0f, 0.4f, 1.0f), ATTN_NORM, 85 + RANDOM_LONG(0, 20));
-	return true;
-}
-
-// Four traces down set the height, the pitch and the roll; with none on ground it falls.
+// The ground under it where it stands (a spawn, a wreck): four traces down set the height, the pitch and the roll.
 void CH9Vehicle::Settle(float dt)
 {
-	const Type& t = T();
-	float along[4], across[4];
-	GroundPoints(t, along, across);
-	const float c = cosf(m_flYaw * RAD), s = sinf(m_flYaw * RAD);
-	float ground[4];
-	bool touching[4];
-	for (int i = 0; i < 4; i++)
-	{
-		Vector p = pev->origin + Vector(along[i] * c - across[i] * s, along[i] * s + across[i] * c, 0);
-		const float from = (m_flGround[i] > pev->origin.z ? m_flGround[i] : pev->origin.z) + t.maxStep + 2;
-		TraceResult tr;
-		UTIL_TraceLine(Vector(p.x, p.y, from), Vector(p.x, p.y, from - t.maxStep - 2 - 72), ignore_monsters, edict(), &tr);
-		touching[i] = tr.flFraction < 1 && !tr.fStartSolid && !tr.fAllSolid;
-		ground[i] = touching[i] ? tr.vecEndPos.z : pev->origin.z;
-	}
-	float floor = m_flZ;
-	const int n = Floor(t, ground, touching, floor, m_flTargetPitch, m_flTargetRoll);
-	m_flZ = pev->origin.z;
-	const float landed = FallStep(m_flZ, m_flFall, n > 0, floor, dt);
-	m_bGrounded = n > 0 && m_flZ <= floor + 1;
-	if (landed > 350)
-	{
-		m_mo.speed *= 0.8f;
-		Emit(edict(), CHAN_BODY, SND_HIT, Clamp(0.4f + landed / 1500.0f, 0.4f, 1.0f), ATTN_NORM, 70 + RANDOM_LONG(0, 10));
-	}
-	const float ease = dt > 0 ? Clamp(dt * 8, 0, 1) : 1;
-	if (n == 0) // in the air it levels, slowly
-		m_flTargetPitch = m_flTargetRoll = 0;
-	m_flPitch += (m_flTargetPitch - m_flPitch) * ease * (n == 0 ? 0.3f : 1.0f);
-	m_flRoll += (m_flTargetRoll - m_flRoll) * ease * (n == 0 ? 0.3f : 1.0f);
-	for (int i = 0; i < 4; i++)
-		m_flGround[i] = touching[i] ? ground[i] : m_flZ;
-	UTIL_SetOrigin(pev, Vector(pev->origin.x, pev->origin.y, m_flZ));
-	pev->angles = Vector(m_flPitch, m_flYaw, m_flRoll);
+	Body b = GetBody();
+	CH9VehWorld world(this);
+	h9veh::Settle(T(), world, b, dt);
+	SetBody(b);
 }
 
-void CH9Vehicle::Drive(float dt)
+// After a step: the box that holds the turned body, the tread phase, the steered wheels.
+void CH9Vehicle::AfterStep(float dt)
 {
 	const Type& t = T();
-	CBasePlayer* pDriver = Crew(DriverSeat(t));
-	const int buttons = pDriver ? pDriver->pev->button : 0;
-	Input in;
-	const bool ahead = (buttons & IN_FORWARD) != 0, back = (buttons & IN_BACK) != 0;
-	const bool left = (buttons & IN_MOVELEFT) != 0, right = (buttons & IN_MOVERIGHT) != 0;
-	in.push = ahead == back ? 0 : (ahead ? 1 : -1);
-	in.turn = left == right ? 0 : (left ? 1 : -1);
-	in.brake = (buttons & IN_JUMP) != 0 || !pDriver;
-	if (m_bDeployed)
-		in = Input(), in.brake = true;
-	const float turn = Step(t, m_flTop, m_mo, in, m_flPitch, m_bGrounded, false, dt);
-	if (fabsf(turn) > 0.0001f)
-	{
-		const float newYaw = UTIL_AngleMod(m_flYaw + turn);
-		if (!TurnBlocked(newYaw))
-			m_flYaw = newYaw;
-		else if (t.drive == DRIVE_WHEELED)
-			m_mo.speed *= 0.5f;
-	}
-	CrushPrep(dt);
-	Move(dt);
-	CrushDone();
-	Settle(dt);
 	FitBox();
 	// the tread phase: the faster track's travel (a pivot turns both)
 	if (t.treads)
@@ -1368,6 +1368,126 @@ void CH9Vehicle::Drive(float dt)
 		SetBoneController(2, m_mo.steer);
 		SetBoneController(3, m_mo.steer);
 	}
+}
+
+// THE DRIVER'S COMMANDS. A driven vehicle is stepped once for each of its driver's commands, by the command's own length
+// (DriverCmd, from his PlayerPostThink through Use), not by the think: his client steps the same commands at once on his screen
+// and the two stay one (docs/STRATEGY.txt 8.10.3). The think steps it only with nobody at the wheel, or while the driver's commands
+// do not come (a stalled connection: it brakes).
+#define H9VEH_CMD_BUDGET 0.5f // seconds of the driver's commands kept in hand: a burst after a stall is stepped, a sped-up clock is not
+#define H9VEH_CMD_FILL 1.05f  // the budget fills a little faster than the server's time, for a client's clock that runs a little fast
+#define H9VEH_CMD_SILENT 0.5f // with none of his commands for this long the think steps it (and brakes)
+#define H9VEH_STATE_REST 0.2f // seconds between two H9VehSt while it stands
+
+static struct
+{
+	int tag, msec, buttons;
+} s_cmd[256]; // each player's command as it starts (H9Vehicle_CmdStart)
+
+// CmdStart: the command a player's frame is about to run (its tag is the driver's client's, h9_vehicle_move.h).
+void H9Vehicle_CmdStart(const edict_t* player, const struct usercmd_s* cmd)
+{
+	const int index = ENTINDEX((edict_t*)player);
+	if (index < 1 || index >= 256 || !cmd)
+		return;
+	s_cmd[index].tag = TagOfCmd(cmd->impact_position[0]);
+	s_cmd[index].msec = cmd->msec;
+	s_cmd[index].buttons = cmd->buttons;
+}
+
+// Who drives now: a new driver starts with no command stepped and a little budget.
+void CH9Vehicle::DriverNow()
+{
+	CBasePlayer* pDriver = Crew(DriverSeat(T()));
+	CBaseEntity* pWas = m_hCmdDriver;
+	if (pWas == pDriver)
+		return;
+	m_hCmdDriver = pDriver;
+	m_iCmdTag = 0;
+	m_iSentTag = -1;
+	m_flCmdBudget = H9VEH_CMD_BUDGET * 0.5f;
+	m_nCmds = 0;
+	m_flSilent = 0;
+}
+
+// One command of the driver's: the vehicle steps by it.
+void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
+{
+	const int index = pDriver->entindex();
+	if (m_bWreck || index < 1 || index >= 256)
+		return;
+	DriverNow();
+	m_nCmds++;
+	float dt = s_cmd[index].msec * 0.001f;
+	if (dt > m_flCmdBudget)
+		dt = m_flCmdBudget; // more commands than time has passed: the rest are not stepped
+	m_flCmdBudget -= dt;
+	if (dt > 0)
+	{
+		StepBody(InputOf(s_cmd[index].buttons, true, m_bDeployed), dt);
+		if (m_bWreck)
+			return;
+		AfterStep(dt);
+	}
+	if (s_cmd[index].tag)
+		m_iCmdTag = s_cmd[index].tag;
+}
+
+// The think's part of the driving. With a driver whose commands come it only fills his budget; else it steps the vehicle itself.
+void CH9Vehicle::Drive(float dt)
+{
+	DriverNow();
+	CBasePlayer* pDriver = Crew(DriverSeat(T()));
+	if (pDriver)
+	{
+		m_flCmdBudget = V_min(m_flCmdBudget + dt * H9VEH_CMD_FILL, H9VEH_CMD_BUDGET);
+		m_flSilent = m_nCmds > 0 ? 0 : m_flSilent + dt;
+		m_nCmds = 0;
+		if (m_flSilent < H9VEH_CMD_SILENT)
+			return;
+	}
+	StepBody(InputOf(0, false, m_bDeployed), dt);
+	if (m_bWreck)
+		return;
+	AfterStep(dt);
+}
+
+// H9VehSt: the driver's vehicle as it is after the last command of his that was stepped, for his client's prediction: every think
+// while it moves, five times a second while it stands. Nothing to a bot.
+void CH9Vehicle::SendState()
+{
+	CBasePlayer* pDriver = Crew(DriverSeat(T()));
+	if (!g_iH9VehStMsg || !pDriver || m_bWreck || (pDriver->pev->flags & FL_FAKECLIENT))
+		return;
+	const float now = gpGlobals->time;
+	const bool moving = m_mo.speed != 0 || m_mo.yawRate != 0 || !m_bGrounded || fabsf(m_mo.steer) > 0.01f;
+	if (m_iSentTag == m_iCmdTag && now < m_flSentAt + H9VEH_STATE_REST)
+		return;
+	if (!moving && m_iSentTag >= 0 && now < m_flSentAt + H9VEH_STATE_REST)
+		return;
+	m_iSentTag = m_iCmdTag;
+	m_flSentAt = now;
+	const Wire w = Pack(m_iCmdTag, GetBody(), m_flTop, m_bDeployed);
+	const float floats[5] = {w.x, w.y, w.z, w.yaw, w.speed};
+	MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, g_iH9VehStMsg, NULL, pDriver->edict());
+	WRITE_SHORT(w.tag);
+	WRITE_BYTE(w.flags);
+	for (float f : floats)
+	{
+		int bits;
+		memcpy(&bits, &f, sizeof(bits));
+		WRITE_LONG(bits);
+	}
+	WRITE_SHORT(w.pitch);
+	WRITE_SHORT(w.roll);
+	WRITE_SHORT(w.toPitch);
+	WRITE_SHORT(w.toRoll);
+	WRITE_SHORT(w.steer);
+	WRITE_SHORT(w.fall);
+	for (int g : w.ground)
+		WRITE_SHORT(g);
+	WRITE_SHORT(w.top);
+	MESSAGE_END();
 }
 
 // ---- the turret and the guns -------------------------------------------------------------------------------------------------------
@@ -1830,6 +1950,7 @@ void CH9Vehicle::VehThink()
 	if (dt > 0)
 	{
 		Drive(dt);
+		SendState();
 		Aim(dt);
 		Weapons();
 		Animate(dt);

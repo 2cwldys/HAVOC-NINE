@@ -46,6 +46,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
+#include "h9_vehicle_view.h" // H9Veh_Controller: the local crew's turret and steered wheels
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
@@ -341,6 +342,34 @@ void CStudioModelRenderer::StudioCalcBoneAdj(float dadt, float* adj, const byte*
 				if (value > 1.0)
 					value = 1.0;
 				value = (1.0 - value) * pbonecontroller[j].start + value * pbonecontroller[j].end;
+			}
+			// H9 Strategy: the local crew's own vehicle: its turret as the seat that lays it sees it and its driver's steered wheels, given
+			// in degrees and put through the server's own setting (CBaseAnimating::SetBoneController) unrounded, so they are finer than
+			// the entity's byte and do not wait for it (h9_vehicle_view.cpp)
+			float h9Degrees;
+			if (H9Veh_Controller(m_pCurrentEntity, i, &h9Degrees))
+			{
+				const float start = pbonecontroller[j].start, end = pbonecontroller[j].end;
+				if ((pbonecontroller[j].type & (STUDIO_XR | STUDIO_YR | STUDIO_ZR)) != 0)
+				{
+					if (end < start)
+						h9Degrees = -h9Degrees;
+					if (start + 359.0f >= end)
+					{
+						if (h9Degrees > (start + end) / 2.0f + 180.0f)
+							h9Degrees -= 360.0f;
+						if (h9Degrees < (start + end) / 2.0f - 180.0f)
+							h9Degrees += 360.0f;
+					}
+					else
+						h9Degrees -= 360.0f * floorf(h9Degrees / 360.0f);
+				}
+				float setting = end != start ? 255.0f * (h9Degrees - start) / (end - start) : 0.0f;
+				setting = setting < 0.0f ? 0.0f : (setting > 255.0f ? 255.0f : setting);
+				if ((pbonecontroller[j].type & STUDIO_RLOOP) != 0)
+					value = setting * (360.0 / 256.0) + start;
+				else
+					value = (1.0 - setting / 255.0) * start + (setting / 255.0) * end;
 			}
 			// Con_DPrintf( "%d %d %f : %f\n", m_pCurrentEntity->curstate.controller[j], m_pCurrentEntity->latched.prevcontroller[j], value, dadt );
 		}

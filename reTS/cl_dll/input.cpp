@@ -31,6 +31,7 @@
 #include "ms/eventlog.h" // H9: MSEventLog_Key, PgUp and PgDn through the event log
 #include "h9_commander_view.h" // H9 Strategy: H9Commander_IsUp, the commander's top-down view
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_InSeat, a vehicle's seat
+#include "h9_vehicle_pred.h" // H9 Strategy: H9VehPred_CreateMove, the driver's commands carry a tag
 
 
 extern bool g_iAlive;
@@ -898,6 +899,7 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 		cmd->forwardmove = cmd->sidemove = cmd->upmove = 0.0f;
 		cmd->impulse = 0;
 		cmd->weaponselect = 0;
+		H9VehPred_CreateMove(cmd); // the driver's: this command's tag, by which the server's word about his vehicle is matched (h9_vehicle_pred.cpp)
 	}
 	// H9 Strategy: in the commander's top-down view he neither walks nor shoots (h9_commander_view.cpp; the server holds him as well)
 	if (H9Commander_IsUp())

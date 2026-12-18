@@ -3,6 +3,12 @@
 // and H9VehHud to the crew while something on it changes; dlls/h9_vehicle_calc.h (shared, tested by dlls/tests/vehicle_test.cpp) has the
 // type table, the seat's eye and the frames. The view comes from the vehicle's entity as the engine draws it this frame, with the
 // player's own view angles: the mouse turns the view at once, and the turret follows on the server at its traverse rate.
+// WHERE A VEHICLE IS DRAWN (PoseOf, docs/STRATEGY.txt 8.10.3): the local driver's own where his client predicts it (h9_vehicle_pred.cpp:
+// his keys move it at once); anyone else's a little behind its packets, between two of them, so that it moves evenly (a vehicle moves
+// when its driver's commands reach the server, not at an even beat, and the engine draws such an entity where the last packet had it).
+// The view, the model, the exhaust and the dust all use that one pose. The turret, for the seat that lays it, turns on his screen at
+// once by the server's own rule (h9_vehicle_move.h TurretFollow) and is drawn from that, finer than a controller's byte
+// (H9Veh_Controller, from the studio renderer); so are the driver's steered wheels.
 
 #include "hud.h"
 #include "cl_util.h"
@@ -18,7 +24,9 @@
 #include "keydefs.h"
 #include "parsemsg.h"
 #include "h9_vehicle_calc.h"
+#include "h9_vehicle_move.h"
 #include "h9_vehicle_view.h"
+#include "h9_vehicle_pred.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +46,8 @@ const float DUST_SPEED = 90.0f;      // the least speed that raises dust
 cvar_t* s_cvChase;
 cvar_t* s_cvHud;
 cvar_t* s_cvFx;
+cvar_t* s_cvLerp;
+cvar_t* s_cvDebug;
 bool s_bInited;
 
 struct Seated
@@ -67,14 +77,32 @@ struct FxState
 	int ent;
 	float nextExhaust, nextDust;
 	float lastSeen;
+	Track track; // its places as the packets brought them
 };
 FxState s_fx[FX_MAX];
+
+// the turret as the seat that lays it sees it, and what the studio renderer draws in place of the entity's controllers this frame
+Turret s_tuShown;
+int s_iTuEnt = 0;          // the vehicle s_tuShown is of (0: none yet)
+float s_flTuTime = -1;     // the frame it was last stepped in
+bool s_bLaying = false;    // he lays the turret now
+float s_aimShown[3] = {0, 0, 0};
+bool s_bCtl[4] = {false, false, false, false};
+float s_flCtl[4] = {0, 0, 0, 0};
+float s_flCtlTime = -1;
+float s_flShownSpeed = 0;
+bool s_bPredicted = false; // his own vehicle is drawn where his client predicts it
 
 float Value(cvar_t* cv, float fallback) { return cv ? cv->value : fallback; }
 
 void Out()
 {
 	s_s = Seated();
+	s_iTuEnt = 0;
+	s_bLaying = s_bPredicted = false;
+	for (bool& on : s_bCtl)
+		on = false;
+	H9VehPred_Seat(0, 0, false);
 }
 
 int MsgVeh(const char* pszName, int iSize, void* pbuf)
@@ -102,7 +130,11 @@ int MsgVeh(const char* pszName, int iSize, void* pbuf)
 	for (int i = 0; i < FACE_COUNT; i++)
 		s_s.armourMax[i] = armour[i] > 0 ? armour[i] : 0;
 	if (!same)
+	{
 		s_s.hasHud = false;
+		s_iTuEnt = 0;
+	}
+	H9VehPred_Seat(ent, type, seat == DriverSeat(TypeOf(type))); // the driver's client predicts his vehicle (h9_vehicle_pred.cpp)
 	return 1;
 }
 
@@ -150,6 +182,153 @@ void TurretOf(const cl_entity_t* e, const Type& t, float& yaw, float& pitch)
 {
 	yaw = e->curstate.controller[0] / 255.0f * 360.0f - 180.0f;
 	pitch = t.gunMin + e->curstate.controller[1] / 255.0f * (t.gunMax - t.gunMin);
+}
+
+// A vehicle's slot of s_fx (its exhaust's and dust's times, its track), the longest unseen one's when it has none yet.
+FxState* SlotOf(int ent, float now)
+{
+	FxState* fx = nullptr;
+	FxState* oldest = &s_fx[0];
+	for (FxState& f : s_fx)
+	{
+		if (f.ent == ent)
+			fx = &f;
+		if (f.lastSeen < oldest->lastSeen)
+			oldest = &f;
+	}
+	if (!fx)
+	{
+		fx = oldest;
+		fx->ent = ent;
+		fx->nextExhaust = fx->nextDust = now;
+		fx->track.Reset();
+	}
+	fx->lastSeen = now;
+	return fx;
+}
+
+// Where a vehicle is drawn this frame (angles: pitch, yaw, roll, as the entity's). The local driver's own: where his client predicts
+// it. Anyone else's: where it was a little while ago (the engine's own interpolation time, ex_interp, kept between 0.03 and 0.1 s),
+// between the two packets round that time. `predicted` says which.
+void PoseOf(cl_entity_t* e, V3& origin, float angles[3], bool* predicted = nullptr, float* steer = nullptr, float* speed = nullptr)
+{
+	float o[3];
+	if (predicted)
+		*predicted = false;
+	origin = Make(e->curstate.origin[0], e->curstate.origin[1], e->curstate.origin[2]);
+	const float now = gEngfuncs.GetClientTime();
+	FxState* fx = SlotOf(e->index, now);
+	if (e->curstate.msg_time != fx->track.Newest())
+	{
+		// a new packet: the entity's state is the server's again (what was drawn last frame is not in it)
+		const float a[3] = {e->curstate.angles[0], e->curstate.angles[1], e->curstate.angles[2]};
+		fx->track.Put(e->curstate.msg_time, origin, a);
+	}
+	if (s_s.seat >= 0 && e->index == s_s.ent && H9VehPred_Pose(e->index, o, angles, steer, speed))
+	{
+		origin = Make(o[0], o[1], o[2]);
+		if (predicted)
+			*predicted = true;
+		return;
+	}
+	if (Value(s_cvLerp, 1) != 0)
+	{
+		const float late = Clamp(gEngfuncs.pfnGetCvarFloat("ex_interp"), 0.03f, 0.1f);
+		if (fx->track.Read(now - late, origin, angles))
+			return;
+	}
+	const Track::At& newest = fx->track.at[fx->track.head];
+	origin = newest.origin;
+	for (int i = 0; i < 3; i++)
+		angles[i] = newest.angles[i];
+}
+
+// A line through everything solid but his own vehicle, as the server's aim trace: where it ends.
+V3 TraceThings(const V3& from, const V3& to)
+{
+	float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	gEngfuncs.pEventAPI->EV_SetUpPlayerPrediction(0, 1);
+	gEngfuncs.pEventAPI->EV_PushPMStates();
+	gEngfuncs.pEventAPI->EV_SetSolidPlayers(me ? me->index - 1 : -1);
+	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	int ignore = -1;
+	for (int i = 1; i < 1024; i++)
+	{
+		physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(i);
+		if (!pe)
+			break;
+		if (pe->info == s_s.ent)
+		{
+			ignore = i;
+			break;
+		}
+	}
+	pmtrace_t tr;
+	gEngfuncs.pEventAPI->EV_PlayerTrace(a, b, PM_NORMAL, ignore, &tr);
+	gEngfuncs.pEventAPI->EV_PopPMStates();
+	return Make(tr.endpos[0], tr.endpos[1], tr.endpos[2]);
+}
+
+// Once a frame, in a seat: the pose his vehicle is drawn at, the turret as he sees it when he lays it (stepped toward where he looks,
+// as the server steps its own), where its gun points, and what the studio renderer draws for the controllers.
+void Frame(cl_entity_t* e, const float* viewangles, float frametime)
+{
+	const float now = gEngfuncs.GetClientTime();
+	if (now == s_flTuTime)
+		return; // a second pass of the same frame
+	s_flTuTime = now;
+	const Type& t = TypeOf(s_s.type);
+	V3 origin;
+	float angles[3], steer = 0, speed = 0;
+	bool predicted = false;
+	PoseOf(e, origin, angles, &predicted, &steer, &speed);
+	s_bPredicted = predicted;
+	s_flShownSpeed = speed;
+	for (bool& on : s_bCtl)
+		on = false;
+	s_flCtlTime = now;
+	if (predicted && t.drive == DRIVE_WHEELED)
+	{
+		s_bCtl[2] = s_bCtl[3] = true;
+		s_flCtl[2] = s_flCtl[3] = steer;
+	}
+	Turret server;
+	TurretOf(e, t, server.yaw, server.pitch);
+	s_bLaying = TurretSeat(t, s_s.occupied | (1u << s_s.seat)) == s_s.seat;
+	if (!s_bLaying)
+	{
+		s_iTuEnt = 0;
+		return;
+	}
+	if (s_iTuEnt != s_s.ent)
+	{
+		s_iTuEnt = s_s.ent;
+		s_tuShown = server;
+	}
+	// the point he looks at, from his seat's eye (h9_vehicle.cpp CH9Vehicle::Aim)
+	const Mat rot = Rotation(angles[0], angles[1], angles[2]);
+	const V3 eye = Add(origin, Apply(rot, SeatEye(t, s_s.seat, s_tuShown.yaw, s_tuShown.pitch)));
+	float va[3] = {viewangles[0], viewangles[1], viewangles[2]}, f[3], r[3], u[3];
+	gEngfuncs.pfnAngleVectors(va, f, r, u);
+	const V3 look = TraceThings(eye, Add(eye, Make(f[0] * 8192.0f, f[1] * 8192.0f, f[2] * 8192.0f)));
+	const V3 pivot = Add(origin, Apply(rot, TurnYaw(t.gunPivot, t.turretPivot, s_tuShown.yaw)));
+	float wantYaw, wantPitch;
+	DirAngles(ApplyInverse(rot, Sub(look, pivot)), wantYaw, wantPitch);
+	TurretFollow(t, s_tuShown, server, wantYaw, wantPitch, Clamp(frametime, 0, 0.1f));
+	s_bCtl[0] = s_bCtl[1] = true;
+	s_flCtl[0] = s_tuShown.yaw;
+	s_flCtl[1] = s_tuShown.pitch;
+	// where the gun points now (the HUD's mark)
+	int w[2];
+	if (TurretWeapons(t, w) > 0)
+	{
+		const V3 muzzle = Add(origin, Apply(rot, Mounted(t, ON_GUN, t.weapons[w[0]].muzzle, s_tuShown.yaw, s_tuShown.pitch)));
+		const V3 at = TraceThings(muzzle, Add(muzzle, Mul(Apply(rot, GunDir(s_tuShown.yaw, s_tuShown.pitch)), 8192.0f)));
+		s_aimShown[0] = at.x;
+		s_aimShown[1] = at.y;
+		s_aimShown[2] = at.z;
+	}
 }
 
 void LoadSprites()
@@ -230,10 +409,11 @@ public:
 			FillRGBA(cx + 4, cy, 6, 1, 230, 230, 230, 220);
 			FillRGBA(cx, cy - 9, 1, 6, 230, 230, 230, 220);
 			FillRGBA(cx, cy + 4, 1, 6, 230, 230, 230, 220);
-			if ((s_s.flags & VHUD_TURRET) && s_s.hasHud)
+			if (s_bLaying || ((s_s.flags & VHUD_TURRET) && s_s.hasHud))
 			{
+				// where the gun points: as he sees the turret (stepped on his screen), else the server's last word
 				float scr[3];
-				if (0 == gEngfuncs.pTriAPI->WorldToScreen(s_s.aim, scr))
+				if (0 == gEngfuncs.pTriAPI->WorldToScreen(s_bLaying ? s_aimShown : s_s.aim, scr))
 				{
 					const int gx = (int)((1.0f + scr[0]) * W / 2), gy = (int)((1.0f - scr[1]) * H / 2);
 					const bool on = abs(gx - cx) < 6 && abs(gy - cy) < 6;
@@ -288,7 +468,7 @@ public:
 			}
 			if (me.role == ROLE_DRIVER)
 			{
-				snprintf(text, sizeof(text), "Speed %d%s", abs(s_s.speed), (s_s.flags & VHUD_DEPLOYED) ? "  (deployed)" : "");
+				snprintf(text, sizeof(text), "Speed %d%s", abs(s_bPredicted ? (int)s_flShownSpeed : s_s.speed), (s_s.flags & VHUD_DEPLOYED) ? "  (deployed)" : "");
 				gHUD.DrawHudString(x, y, x + pw, text, 200, 200, 200);
 				y += line + 2;
 			}
@@ -309,6 +489,14 @@ public:
 		}
 		y += line + 2;
 		gHUD.DrawHudString(x, y, x + pw, "1-8 seat   use: out   R: camera", 150, 150, 150);
+		int waiting, corrections;
+		float error;
+		if (Value(s_cvDebug, 0) != 0 && H9VehPred_Debug(&waiting, &corrections, &error))
+		{
+			snprintf(text, sizeof(text), "predict: %s, %d commands ahead of the server, %d corrections, %.1f units easing",
+				s_bPredicted ? "on" : "waiting", waiting, corrections, error);
+			gHUD.DrawHudString(x, y - line * (8 + t.nSeats / 2), x + 700, text, 120, 255, 120);
+		}
 		return true;
 	}
 };
@@ -326,6 +514,9 @@ void H9Veh_Init()
 	s_cvChase = CVAR_CREATE("cl_h9_veh_chase", "0", FCVAR_ARCHIVE); // Strategy's vehicles: 0 the view from the seat's eye, 1 from behind the vehicle
 	s_cvHud = CVAR_CREATE("cl_h9_veh_hud", "1", FCVAR_ARCHIVE);     // Strategy's vehicles: 1 the crew's HUD (hull, armour, guns, seats), 0 none
 	s_cvFx = CVAR_CREATE("cl_h9_veh_fx", "1", FCVAR_ARCHIVE);       // Strategy's vehicles: 1 exhaust and dust from every vehicle in view, 0 none
+	s_cvLerp = CVAR_CREATE("cl_h9_veh_lerp", "1", FCVAR_ARCHIVE);   // Strategy's vehicles: 1 another's vehicle is drawn between its packets (even), 0 where the last one had it
+	s_cvDebug = CVAR_CREATE("cl_h9_veh_debug", "0", 0);             // Strategy's vehicles: 1 a line on the driver's HUD about his vehicle's prediction
+	H9VehPred_Init();
 	gEngfuncs.pfnHookUserMsg("H9Veh", MsgVeh);
 	gEngfuncs.pfnHookUserMsg("H9VehHud", MsgHud);
 	gEngfuncs.pfnAddCommand("h9_veh_camera", CmdCamera);
@@ -353,14 +544,20 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	if (!e)
 		return;
 	const Type& t = TypeOf(s_s.type);
+	Frame(e, pparams->cl_viewangles, pparams->frametime);
 	float yaw, pitch;
 	TurretOf(e, t, yaw, pitch);
-	const V3 origin = Make(e->origin[0], e->origin[1], e->origin[2]);
+	if (s_bLaying) // the turret he lays, as he sees it
+		yaw = s_tuShown.yaw, pitch = s_tuShown.pitch;
+	// the vehicle where it is drawn: his own predicted, another's between its packets
+	V3 origin;
+	float angles[3];
+	PoseOf(e, origin, angles);
 	V3 eye;
 	if (Value(s_cvChase, 0) != 0)
 	{
 		// behind the vehicle along his own view, kept out of walls
-		const V3 centre = ToWorld(origin, e->angles[0], e->angles[1], e->angles[2], Make(0, 0, t.height * 0.6f + CHASE_UP));
+		const V3 centre = ToWorld(origin, angles[0], angles[1], angles[2], Make(0, 0, t.height * 0.6f + CHASE_UP));
 		float f[3], r[3], u[3];
 		gEngfuncs.pfnAngleVectors(pparams->cl_viewangles, f, r, u);
 		V3 want = Make(centre.x - f[0] * t.length * CHASE_BACK, centre.y - f[1] * t.length * CHASE_BACK, centre.z - f[2] * t.length * CHASE_BACK);
@@ -372,7 +569,7 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 		eye = Make(centre.x + (want.x - centre.x) * frac, centre.y + (want.y - centre.y) * frac, centre.z + (want.z - centre.z) * frac);
 	}
 	else
-		eye = ToWorld(origin, e->angles[0], e->angles[1], e->angles[2], SeatEye(t, s_s.seat, yaw, pitch));
+		eye = ToWorld(origin, angles[0], angles[1], angles[2], SeatEye(t, s_s.seat, yaw, pitch));
 	pparams->vieworg[0] = eye.x;
 	pparams->vieworg[1] = eye.y;
 	pparams->vieworg[2] = eye.z;
@@ -409,7 +606,7 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 
 void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 {
-	if (!ent || !modelname || Value(s_cvFx, 1) == 0 || ent->index <= 0)
+	if (!ent || !modelname || ent->index <= 0)
 		return;
 	if (0 != strncmp(modelname, "models/h9/strategy/st_", 22))
 		return;
@@ -419,36 +616,34 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 			type = i;
 	if (type == TYPE_NONE)
 		return; // a building, a wreck: no engine
+	// where it is drawn: his own vehicle where he predicts it, another's between its packets (the studio renderer reads the
+	// entity's origin and its state's angles)
+	V3 origin;
+	float angles[3], predictedSpeed = 0;
+	bool predicted = false;
+	PoseOf(ent, origin, angles, &predicted, nullptr, &predictedSpeed);
+	for (int i = 0; i < 3; i++)
+	{
+		ent->origin[i] = i == 0 ? origin.x : (i == 1 ? origin.y : origin.z);
+		ent->angles[i] = ent->curstate.angles[i] = angles[i];
+	}
+	if (Value(s_cvFx, 1) == 0)
+		return;
 	LoadSprites();
 	const float now = gEngfuncs.GetClientTime();
-	FxState* fx = nullptr;
-	FxState* oldest = &s_fx[0];
-	for (FxState& f : s_fx)
+	FxState* fx = SlotOf(ent->index, now);
+	// the speed: his own vehicle's as predicted, else from the last two places the server sent
+	float speed = fabsf(predictedSpeed);
+	const Track& track = fx->track;
+	if (!predicted && track.n > 1)
 	{
-		if (f.ent == ent->index)
-			fx = &f;
-		if (f.lastSeen < oldest->lastSeen)
-			oldest = &f;
-	}
-	if (!fx)
-	{
-		fx = oldest;
-		fx->ent = ent->index;
-		fx->nextExhaust = fx->nextDust = now;
-	}
-	fx->lastSeen = now;
-	// the speed from the last two positions the server sent
-	const int cp = ent->current_position & HISTORY_MASK, pp = (cp + HISTORY_MAX - 1) & HISTORY_MASK;
-	const float at = ent->ph[cp].animtime - ent->ph[pp].animtime;
-	float speed = 0;
-	if (at > 0.0001f)
-	{
-		const float dx = ent->ph[cp].origin[0] - ent->ph[pp].origin[0], dy = ent->ph[cp].origin[1] - ent->ph[pp].origin[1];
-		speed = sqrtf(dx * dx + dy * dy) / at;
+		const Track::At& a = track.at[track.head];
+		const Track::At& b = track.at[(track.head + TRACK_KEEP - 1) % TRACK_KEEP];
+		if (a.time - b.time > 0.0001)
+			speed = Len(Make(a.origin.x - b.origin.x, a.origin.y - b.origin.y, 0)) / (float)(a.time - b.time);
 	}
 	const bool running = ent->curstate.framerate != 0 || speed > 5; // an empty vehicle's engine is off (its idle stands still)
 	const Type& t = TypeOf(type);
-	const V3 origin = Make(ent->origin[0], ent->origin[1], ent->origin[2]);
 	if (running && now >= fx->nextExhaust)
 	{
 		fx->nextExhaust = now + EXHAUST_GAP * (speed > 200 ? 0.6f : 1.0f);
@@ -470,4 +665,14 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(along[i] - 10, across[i], 6));
 		Puff(p, s_iDust, Clamp(0.3f + speed / 1200.0f, 0.3f, 0.8f), Clamp(speed / 900.0f, 0.12f, 0.4f), 1.4f, 20);
 	}
+}
+
+bool H9Veh_Controller(const struct cl_entity_s* ent, int index, float* degrees)
+{
+	if (!ent || !degrees || index < 0 || index > 3 || s_s.seat < 0 || ent->index != s_s.ent || !s_bCtl[index])
+		return false;
+	if (fabsf(gEngfuncs.GetClientTime() - s_flCtlTime) > 0.25f)
+		return false; // not worked out lately (the view is elsewhere): the entity's own
+	*degrees = s_flCtl[index];
+	return true;
 }

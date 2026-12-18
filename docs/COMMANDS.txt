@@ -5806,6 +5806,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  client.dll; saved
  cl_h9_veh_fx 0|1                exhaust from every vehicle in view and dust
                                  at speed: 1 on, 0 off. H9's client.dll; saved
+ cl_h9_veh_predict 0|1           Strategy's vehicles: 1 your own vehicle moves
+                                 on your screen the moment you press a key, and
+                                 the server corrects it, eased; 0 it waits for
+                                 the server. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 8.10.3)
+ cl_h9_veh_lerp 0|1              Strategy's vehicles: 1 another player's
+                                 vehicle is drawn between its packets, so that
+                                 it moves evenly; 0 where the last packet had
+                                 it. H9's client.dll; saved
+ cl_h9_veh_debug 0|1             Strategy's vehicles: 1 writes the state of
+                                 the driver's prediction on his HUD. H9's
+                                 client.dll
  _h9st                           the userinfo key through which the server
                                  learns whether this game draws Strategy's
                                  radar, markers or team chat (1 while any of

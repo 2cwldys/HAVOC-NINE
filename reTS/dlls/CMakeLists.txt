@@ -85,6 +85,7 @@ target_sources(hl PRIVATE
 	h9_car.cpp
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
+	h9_vehicle_move.h
 	h9_ctxanim.cpp
 	h9_factions.cpp
 	h9_shielding.cpp
@@ -249,6 +250,15 @@ add_executable(smartlink_test EXCLUDE_FROM_ALL
 #   cmake --build <dir> --target vehicle_test --config Release, then run vehicle_test
 add_executable(vehicle_test EXCLUDE_FROM_ALL
 	tests/vehicle_test.cpp
+	h9_vehicle_calc.h)
+
+# A Strategy vehicle's movement and its driver's prediction alone, with no engine (h9_vehicle_move.h, which the server and the client both
+# run): the same commands give the same body on both, the client is never corrected while they agree, a shove and a lost command are
+# corrected and eased, the wire, the tags, another's vehicle read back evenly, the turret on its layer's screen.
+#   cmake --build <dir> --target vehicle_move_test --config Release, then run vehicle_move_test
+add_executable(vehicle_move_test EXCLUDE_FROM_ALL
+	tests/vehicle_move_test.cpp
+	h9_vehicle_move.h
 	h9_vehicle_calc.h)
 
 # Rally mode handling maths alone, with no engine (pm_shared/h9_rally.h): top speeds by surface, slides, the

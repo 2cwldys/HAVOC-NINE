@@ -51,9 +51,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 175)
                 the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 176)
                 the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 177)
-Size          : 3080192 bytes
-SHA256        : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
-MD5           : 95A5AA9B79153A9474FB55F41684D488
+                the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 178)
+Size          : 3128832 bytes
+SHA256        : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
+MD5           : 774B3F47B1D098306A2F1ECA5D611A41
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2722,3 +2723,31 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 95A5AA9B79153A9474FB55F41684D488
     client.dll SHA256 : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
+
+178. Strategy's vehicles: the driver's own vehicle predicted, everyone else's drawn evenly, the turret at once for its layer (2026-12-18;
+   docs\STRATEGY.txt 8.10.3; with mp.dll change 76; branch strategy-mode)
+   Inert until the server puts the player in a vehicle's seat, except that every Strategy vehicle's model in view is drawn between its
+   packets: every other mode is as before.
+   h9_vehicle_pred.cpp, h9_vehicle_pred.h (new; dlls/h9_vehicle_move.h shared with the server): while the server has the local player
+   in a driver's seat, each command he makes carries a tag (input.cpp CL_CreateMove: usercmd_t impact_position[0]); the engine's own
+   prediction runs every new command through HUD_PlayerMove (cdll_int.cpp, before PM_Move), where his vehicle is stepped by it at once
+   with pmove's traces (PM_TraceLineEx: the map, its brushes, other vehicles and props where the last packet had them; his own vehicle,
+   players and MOVETYPE_STEP monsters left out) and the body after it kept by tag (256 commands); H9VehSt is the server's body after a
+   tagged command, and where it is not what was kept for that tag the server's is taken and the later commands stepped again; the
+   difference is eased out of what is shown over a tenth of a second (past 256 units at once). Nothing while the engine does not
+   predict (the pose is used only within 0.3 s of its last step). cl_h9_veh_predict (1).
+   h9_vehicle_view.cpp: PoseOf, the one place a vehicle's drawn pose comes from, for the view, the model (HUD_AddEntity sets the entity's
+   origin and angles), the exhaust and the dust: the local driver's predicted pose, else the vehicle's last eight packets read back
+   ex_interp late (0.03 to 0.1 s) between the two round that time (the engine draws a MOVETYPE_NONE studio entity where the last packet
+   had it, and a vehicle now moves when its driver's commands arrive); cl_h9_veh_lerp (1). The seat that lays the turret (the gunner; the
+   tank's driver alone) sees it step toward where he looks at once, by the server's rule, within 0.3 s of turning and 3 degrees of the
+   server's (TurretFollow), his eye riding it, and the HUD's mark where its gun points is traced each frame from it; the driver's speed
+   on the HUD is the predicted one. H9Veh_Controller, from StudioModelRenderer.cpp StudioCalcBoneAdj: for the local crew's own vehicle
+   the turret, the gun and the steered wheels are drawn from those values in degrees, put through the server's own controller setting
+   unrounded, in place of the entity's bytes. cl_h9_veh_debug (0): a line about the prediction on the driver's HUD.
+   Built with no warning. Tests: every client and dlls test, 48 runs, 0 failed (dlls vehicle_move_test 197 and vehicle_test 164,
+   strategy 420, commander 3536, gore rules 25936, arphud_layout 158548, ctxanim view 434 and player 292, shovepose, handsgen 148 and the
+   rest). Not seen in a game yet.
+
+    client.dll MD5 : 774B3F47B1D098306A2F1ECA5D611A41
+    client.dll SHA256 : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E

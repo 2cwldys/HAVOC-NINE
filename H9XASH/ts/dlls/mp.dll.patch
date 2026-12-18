@@ -31,11 +31,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-15 05:04 is target hl alone, cmake --build reTS\build-win32 --config Release --target hl (change 69)
                 the build of 2026-12-18 is both, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 74)
                 the build of 2026-12-18 04:24 is target hl alone, on the strategy-mode branch, from a private copy of reTS at that branch's last commit with change 75 (so no work then under way in the shared tree went in), under the heavy-job lock at below-normal priority, cmake -G "Visual Studio 17 2022" -A Win32 then --build --config Release --target hl (change 75)
-Size          : 1333248 bytes
-SHA256        : BE3A1CCDFB556FF89EFDD37E5C8926193E975F5423E963A6798353E309ED60B4
-MD5           : 351ABDA4552D20A0BA9BA9E7C173B22F
-client.dll    : 3080192 bytes (its own client.dll.patch)
-SHA256        : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
+                the build of 2026-12-18 06:32 is both, on the strategy-mode branch at a8d54f57 and later (change 75 is in it) with change 76, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 76)
+Size          : 1340928 bytes
+SHA256        : 443AE346D38F5FFFD60D4BACCBAF44ADF0BDE7E5D049470CE63B2CE4CCBE1917
+MD5           : 2F0E8EA4DD7A8646E3ADACE0A9D3F5AC
+client.dll    : 3128832 bytes (its own client.dll.patch)
+SHA256        : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1257,3 +1258,39 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : 351abda4552d20a0ba9ba9e7c173b22f
     mp.dll SHA256 : BE3A1CCDFB556FF89EFDD37E5C8926193E975F5423E963A6798353E309ED60B4
+
+76. Strategy's vehicles: the movement shared with the driver's client, which predicts it (2026-12-18; docs\STRATEGY.txt 8.10.3; with client.dll
+   item 178; branch strategy-mode)
+   dlls/h9_vehicle_move.h (new, no engine; the server, the client and the test run this one file): Body (place, heading, tilt and what it
+   eases to, speed, steering, fall, the ground last felt under the four points), World (what a step asks of the map: a line, the large
+   hull; and the server's own doings as callbacks), DriveStep (h9_vehicle_calc.h's Step, the turn refused when it would swing a corner
+   or a flank into something, the travel, the ground, the fall), the wire of H9VehSt (Pack, Unpack, Same), the tag (1 to 32767 in
+   usercmd_t impact_position[0], which delta.lst already sends as 16 bits of eighths and nothing else uses), the Predictor, Track and
+   TurretFollow the client uses (item 178).
+   dlls/h9_vehicle.cpp: Blocked, TurnBlocked, Move and Settle's own bodies are gone; CH9VehWorld answers the shared step with the engine's
+   traces (UTIL_TraceLine, UTIL_TraceHull large_hull, the vehicle left out) and does what no client predicts: a man by a corner swept
+   aside, CrushPrep and CrushDone round the travel, Ram and a breakable's crush on what it struck (the crush at most every 0.02 s), the
+   bump's and the landing's sounds. GetBody, SetBody, HoldBody, StepBody, AfterStep (the box, the tread phase, the steered wheels).
+   A DRIVEN VEHICLE IS STEPPED BY ITS DRIVER'S COMMANDS: client.cpp CmdStart calls H9Vehicle_CmdStart (the command's tag, length and
+   buttons), and the driver's PlayerPostThink, through m_pTank's Use(USE_SET, 2), calls CH9Vehicle::DriverCmd, which steps the vehicle by
+   that command's length; no more of his commands than time has passed (half a second in hand, filled a twentieth faster than the
+   server's clock). The think steps it only with nobody at the wheel or after half a second with none of the driver's commands (it
+   brakes). A deployed vehicle stands, whoever asks (InputOf). CH9Vehicle::SendState: the message H9VehSt to the driver alone,
+   unreliable, the body after his last stepped command with its tag (45 bytes; every think while it moves, 5 a second while it stands;
+   none to a bot). The seats, the driver lock (pev iuser4), the weapons, damage, the wreck and every command are as change 75 left them.
+   THE MOVEMENT ITSELF, changed where the test's map showed it wrong: any surface facing the move stops it (one met flatter than six
+   degrees did not, and the hull sank into it); the hull goes up to what it meets (4 units short) and spends the rest of the move
+   along it (it crawled along a wall met at a slant); the speed kept against a wall is by how squarely it is met (1 - headOn squared,
+   per fiftieth of a second whatever the command's length: nearly all at a graze, none head on) and a wheeled hull's refused turn costs
+   the same per time; a turn swings the corners the travel's rays leave from (the whole length); each flank is watched on a move and on
+   a turn (a line down the side at nine tenths of the width, the map and its brushes), so a wall's end the nose has passed does not
+   enter the side.
+   tests/vehicle_move_test.cpp (new target vehicle_move_test): 197 checks, PASS: the server's kind of map and the client's give the same
+   body bit for bit over 6000 commands for each type and four drives (walls, the ramp, the ledge); no wall driven through by its middle
+   or a flank; head on, at a slant, a graze, a refused pivot, the same loss at 50 and 250 commands a second; the wire and the tags; the
+   client never corrected while the two agree at 0, 6, 21 and 75 frames of wait; a shove, a lost command, a deploy, commands in halves,
+   the tag's wrap, a stale word, a teleport; the easing; Track; TurretFollow. tests/vehicle_test.cpp: 164 checks, PASS. Built with no
+   warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 2f0e8ea4dd7a8646e3adace0a9d3f5ac
+    mp.dll SHA256 : 443AE346D38F5FFFD60D4BACCBAF44ADF0BDE7E5D049470CE63B2CE4CCBE1917

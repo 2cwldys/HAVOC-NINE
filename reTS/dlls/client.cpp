@@ -2224,6 +2224,7 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	}
 
 	pl->random_seed = random_seed;
+	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 
 /*

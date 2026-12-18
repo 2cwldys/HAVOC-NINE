@@ -1,0 +1,695 @@
+/***
+*  h9_vehicle_move.h -- how a Strategy vehicle moves through a map, and how its driver's client predicts it (docs/STRATEGY.txt 8.10.3).
+*
+*  No engine here. The server (dlls/h9_vehicle.cpp), the driver's client (cl_dll/h9_vehicle_pred.cpp) and the test
+*  (dlls/tests/vehicle_move_test.cpp) all run this one file, so a step is the same step on each of them:
+*    - Body: everything the movement carries from one step to the next (place, heading, tilt, speed, steering, fall, the ground
+*      last felt under each of the four points);
+*    - World: what a step asks of the map (a line, the large hull), answered by the engine's traces on the server, by pmove's on
+*      the client and by a made-up map in the test; the server's answers also push men aside, crush and ram (nothing of that is
+*      predicted: it stays the server's);
+*    - DriveStep: one step: the handling (h9_vehicle_calc.h Step), a turn refused when it would swing a corner into something,
+*      the travel along the nose with a slide along a wall met at a slant, the ground under the four points, the fall;
+*    - the wire: the server's word to the driver (H9VehSt), 45 bytes;
+*    - Predictor: the driver's client. Every command he sends carries a tag; the server steps his vehicle once per command, by
+*      the command's own length, and tells him the body it had after the command with a given tag. The client steps the same
+*      commands at once, keeps what it got after each, and when the server's word differs from what it had for that tag it takes
+*      the server's body and steps the later commands again. What it shows is eased over a tenth of a second, never snapped
+*      (but for a teleport);
+*    - Track: for everyone else, a vehicle's places as they arrived, read back a little late so that it moves evenly;
+*    - TurretFollow: the turret as its layer sees it: laid at once on his screen by the server's own rule, kept near the server's.
+*
+*  THE MESSAGE (registered by the server, h9_vehicle.cpp; read by the driver's client):
+*    H9VehSt   to the driver, unreliable, at most once a think while it moves (five times a second at rest):
+*                short the tag of the last command of his the server stepped (0: none yet), byte flags (1 on the ground,
+*                2 deployed), float x, y, z, float yaw, float speed, short pitch, roll, the pitch and roll it eases to, steer
+*                (hundredths of a degree), short fall (quarters), 4 short the ground under each point (eighths, from z),
+*                short top speed (eighths)
+*  THE TAG rides usercmd_t::impact_position[0] (delta.lst sends it as 16 bits of eighths; nothing else uses it): tag / 8.
+***/
+#pragma once
+
+#include "h9_vehicle_calc.h"
+
+namespace h9veh
+{
+
+// ---- the driver's keys -------------------------------------------------------------------------------------------------------------
+
+// in_buttons.h's bits (the engine's files that include this one assert that they are the same)
+const int BTN_JUMP = 1 << 1, BTN_FORWARD = 1 << 3, BTN_BACK = 1 << 4, BTN_MOVELEFT = 1 << 9, BTN_MOVERIGHT = 1 << 10;
+
+// What the buttons ask: W/S drive, A/D steer, jump brakes. With nobody at the wheel it brakes; deployed it stands.
+inline Input InputOf(int buttons, bool driver, bool deployed)
+{
+	Input in;
+	const bool ahead = (buttons & BTN_FORWARD) != 0, back = (buttons & BTN_BACK) != 0;
+	const bool left = (buttons & BTN_MOVELEFT) != 0, right = (buttons & BTN_MOVERIGHT) != 0;
+	in.push = ahead == back ? 0 : (ahead ? 1 : -1);
+	in.turn = left == right ? 0 : (left ? 1 : -1);
+	in.brake = (buttons & BTN_JUMP) != 0 || !driver;
+	if (deployed)
+	{
+		in = Input();
+		in.brake = true;
+	}
+	return in;
+}
+
+// ---- the body and the map ----------------------------------------------------------------------------------------------------------
+
+struct Body
+{
+	V3 origin = {0, 0, 0};                 // on the ground at the hull's middle
+	float yaw = 0, pitch = 0, roll = 0;    // yaw 0..360; pitch nose up, roll left side up, both eased
+	float toPitch = 0, toRoll = 0;         // what the tilt eases to (the ground's own, kept while a point hangs)
+	Motion mo;                             // speed, steering, the last step's turn rate
+	float fall = 0;                        // units a second, negative down
+	float ground[4] = {0, 0, 0, 0};        // the ground last felt under each point (where its next trace starts from)
+	bool grounded = true;
+};
+
+struct Trace
+{
+	float fraction = 1;
+	bool startSolid = false, allSolid = false;
+	V3 end = {0, 0, 0}, normal = {0, 0, 0};
+	int ent = 0; // whose it is to know (the server's entity, pmove's physent)
+};
+
+// What a step asks of the map. The vehicle itself and its crew are never hit.
+struct World
+{
+	virtual ~World() {}
+	// A line. `things`: all that is solid counts (other vehicles, props, men); else the map and its brushes alone (the ground).
+	virtual void Line(const V3& from, const V3& to, bool things, Trace& tr) = 0;
+	// The large hull (a 64 unit cube about its middle), all that is solid.
+	virtual void Box(const V3& from, const V3& to, Trace& tr) = 0;
+	// Whether what a corner's swing met is a man on foot, who is swept aside and stops nothing (the server sweeps him).
+	virtual bool Man(const Trace& tr, const Body& b) { return false; }
+	// Before the travel and after it: the server takes the men in its path out of the way (pushed, crushed), then puts them back.
+	virtual void Clear(const Body& b, float dt) {}
+	virtual void Cleared() {}
+	// It struck something with `normal` against it, before it lost any speed: the server rams a vehicle, breaks a breakable.
+	virtual void Struck(const Trace& tr, const V3& normal, Body& b) {}
+	// It lost `lost` units a second against what it struck; it landed `hit` units a second hard: the server's sounds.
+	virtual void Bumped(const Trace& tr, float lost) {}
+	virtual void Landed(float hit) {}
+};
+
+inline float Mod360(float a)
+{
+	a = fmodf(a, 360.0f);
+	return a < 0 ? a + 360.0f : a;
+}
+
+// What is kept of the speed over a step of `dt` when `keep` is what a fiftieth of a second keeps (a step is as long as its command:
+// a driver at 250 frames a second must not lose against a wall five times what one at 50 does).
+const float STEP_REF = 0.02f;
+inline float Scrub(float keep, float dt)
+{
+	keep = Clamp(keep, 0, 1);
+	return keep <= 0 ? 0 : powf(keep, dt / STEP_REF);
+}
+
+// A surface stops a move that goes into it at all, however slightly (its normal against the way). The first pass took only those
+// met at more than six degrees, and a hull that grazed a wall flatter than that sank into it.
+const float AGAINST = -0.001f;
+
+// Whether a flank of the hull, standing at `origin` with heading `yaw`, has something of the map in it: a line down the side
+// (`side` 1 right, -1 left) at the body's middle height, at nine tenths of the width (a wall scraped along is not in it) and 8 units
+// short of each end. The map and its brushes only: a man beside it is no wall.
+inline bool FlankHit(const Type& t, World& w, const V3& origin, float yaw, int side)
+{
+	const float c = cosf(yaw * RAD), s = sinf(yaw * RAD);
+	const V3 forward = Make(c, s, 0), right = Make(s, -c, 0);
+	const V3 across = Add(Add(origin, Mul(right, t.width / 2 * 0.9f * side)), Make(0, 0, t.height / 2));
+	Trace tr;
+	w.Line(Add(across, Mul(forward, t.length / 2 - 8)), Add(across, Mul(forward, 8 - t.length / 2)), false, tr);
+	return tr.startSolid || tr.allSolid || tr.fraction < 1;
+}
+
+// Whether the hull, standing at `from`, would hit something on `move`: the large hull through its middle, rays from the leading
+// corners and the nose's middle at a climb's height and at the body's middle, and the flank's when it goes partly sideways. All of
+// them at the hull's real heading: nothing here is a box square to the map. The rays look LEAD units past the move, so that it stops
+// that far short of a wall. `hit.fraction` is the share of the move that is free before the nearest of them.
+const float LEAD = 4.0f;
+inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, const V3& move, Trace& hit)
+{
+	hit = Trace();
+	const float length = Len(move);
+	if (length < 0.001f)
+		return false;
+	const V3 way = Norm(move);
+	const float c = cosf(b.yaw * RAD), s = sinf(b.yaw * RAD);
+	const V3 forward = Make(c, s, 0), right = Make(s, -c, 0);
+	const float ahead = Dot(move, forward) >= 0 ? 1.0f : -1.0f;
+	const V3 lead = Mul(way, LEAD);
+	Trace tr;
+	const V3 lift = Make(0, 0, 32 + t.maxStep + 12);
+	w.Box(Add(from, lift), Add(Add(from, lift), move), tr);
+	if (!tr.startSolid && tr.fraction < hit.fraction && Dot(tr.normal, way) < AGAINST)
+		hit = tr;
+	// a ray's hit, as the share of the move that is free before it
+	const auto ray = [&](const V3& start) {
+		Trace r;
+		w.Line(start, Add(Add(start, move), lead), true, r);
+		if (r.startSolid || r.allSolid || r.fraction >= 1 || !(Dot(r.normal, way) < AGAINST))
+			return;
+		r.fraction = Clamp((r.fraction * (length + LEAD) - LEAD) / length, 0, 1);
+		if (r.fraction < hit.fraction)
+			hit = r;
+	};
+	const float halfLength = t.length / 2, halfWidth = t.width / 2;
+	const float heights[2] = {t.maxStep + 2, t.height / 2};
+	for (int level = 0; level < 2; level++)
+		for (int side = -1; side <= 1; side++)
+			ray(Add(Add(Add(from, Mul(forward, halfLength * ahead)), Mul(right, halfWidth * side * 0.95f)), Make(0, 0, heights[level])));
+	const float sideways = Dot(way, right);
+	if (fabsf(sideways) > 0.2f)
+	{
+		const float flank = sideways > 0 ? 1.0f : -1.0f;
+		const float along[2] = {0, -halfLength * ahead * 0.95f};
+		for (int place = 0; place < 2; place++)
+			for (int level = 0; level < 2; level++)
+				ray(Add(Add(Add(from, Mul(forward, along[place])), Mul(right, halfWidth * flank)), Make(0, 0, heights[level])));
+	}
+	// the flanks: a wall's end or a pillar that the nose has passed and the side would now take in. It stops the move dead, as a
+	// side hooked on a corner does, unless the side had it already (then it must be let out).
+	if (hit.fraction > 0)
+	{
+		const V3 to = Add(from, Mul(move, hit.fraction));
+		for (int side = -1; side <= 1; side += 2)
+		{
+			if (FlankHit(t, w, from, b.yaw, side) || !FlankHit(t, w, to, b.yaw, side))
+				continue;
+			hit = Trace();
+			hit.fraction = 0;
+			hit.end = from;
+			hit.normal = Mul(way, -1);
+		}
+	}
+	return hit.fraction < 1;
+}
+
+// Whether turning to `newYaw` would swing a corner into something: each corner's path, at a climb's height and the body's middle.
+// The corners are the very points Blocked's rays leave from (the whole length, 0.95 of the width): a turn never carries one of them
+// into a wall, so a ray never starts inside one. (The first pass swung corners at 0.95 of the length, and a hull turning against a
+// wall put its nose's corner in, whose ray then saw nothing: it walked in.)
+inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw)
+{
+	const float hl = t.length / 2, hw = t.width / 2 * 0.95f;
+	const float corners[4][2] = {{hl, hw}, {hl, -hw}, {-hl, hw}, {-hl, -hw}};
+	const float c0 = cosf(b.yaw * RAD), s0 = sinf(b.yaw * RAD), c1 = cosf(newYaw * RAD), s1 = sinf(newYaw * RAD);
+	const float heights[2] = {t.maxStep + 2, t.height / 2};
+	for (int k = 0; k < 4; k++)
+	{
+		for (int h = 0; h < 2; h++)
+		{
+			const V3 from = Add(b.origin, Make(corners[k][0] * c0 - corners[k][1] * s0, corners[k][0] * s0 + corners[k][1] * c0, heights[h]));
+			const V3 to = Add(b.origin, Make(corners[k][0] * c1 - corners[k][1] * s1, corners[k][0] * s1 + corners[k][1] * c1, heights[h]));
+			const V3 path = Sub(to, from);
+			if (Len(path) < 1e-5f)
+				continue;
+			Trace tr;
+			w.Line(from, Add(to, Mul(Norm(path), 2)), true, tr);
+			if (tr.startSolid || tr.allSolid || tr.fraction >= 1.0f)
+				continue;
+			if (w.Man(tr, b))
+				continue; // a man by a corner is swept aside, not a wall
+			return true;
+		}
+	}
+	// nor may it swing a flank over a wall's end
+	for (int side = -1; side <= 1; side += 2)
+		if (!FlankHit(t, w, b.origin, b.yaw, side) && FlankHit(t, w, b.origin, newYaw, side))
+			return true;
+	return false;
+}
+
+// One step's travel along the nose: up to what it meets, then along it (a wall met at a slant is slid along, and at a graze costs
+// next to no speed). True when it hit something.
+inline bool Travel(const Type& t, World& w, Body& b, float dt)
+{
+	const V3 forward = Make(cosf(b.yaw * RAD), sinf(b.yaw * RAD), 0);
+	const V3 move = Mul(forward, b.mo.speed * dt);
+	Trace hit;
+	if (!Blocked(t, w, b, b.origin, move, hit))
+	{
+		b.origin = Add(b.origin, move);
+		return false;
+	}
+	V3 normal = Make(hit.normal.x, hit.normal.y, 0);
+	normal = Len(normal) < 0.01f ? Mul(Norm(move), -1) : Norm(normal);
+	w.Struck(hit, normal, b);
+	const float before = fabsf(b.mo.speed);
+	const float headOn = fabsf(Dot(Norm(move), normal));
+	b.mo.speed *= Scrub(1 - headOn * headOn, dt); // all of it into the wall head on, next to nothing at a graze
+	// up to it, then what is left of the move along it
+	b.origin = Add(b.origin, Mul(move, hit.fraction));
+	V3 slide = Mul(move, 1 - hit.fraction);
+	slide = Sub(slide, Mul(normal, Dot(slide, normal)));
+	Trace again;
+	if (Len(slide) > 0.01f && !Blocked(t, w, b, b.origin, slide, again))
+		b.origin = Add(b.origin, slide);
+	w.Bumped(hit, before - fabsf(b.mo.speed));
+	return true;
+}
+
+// Four traces down set the height, the pitch and the roll; with none on ground it falls. Returns how hard it landed (0: it did not).
+inline float Settle(const Type& t, World& w, Body& b, float dt)
+{
+	float along[4], across[4];
+	GroundPoints(t, along, across);
+	const float c = cosf(b.yaw * RAD), s = sinf(b.yaw * RAD);
+	float ground[4];
+	bool touching[4];
+	for (int i = 0; i < 4; i++)
+	{
+		const float x = b.origin.x + along[i] * c - across[i] * s, y = b.origin.y + along[i] * s + across[i] * c;
+		const float from = (b.ground[i] > b.origin.z ? b.ground[i] : b.origin.z) + t.maxStep + 2;
+		Trace tr;
+		w.Line(Make(x, y, from), Make(x, y, from - t.maxStep - 2 - 72), false, tr);
+		touching[i] = tr.fraction < 1 && !tr.startSolid && !tr.allSolid;
+		ground[i] = touching[i] ? tr.end.z : b.origin.z;
+	}
+	float floor = b.origin.z;
+	const int n = Floor(t, ground, touching, floor, b.toPitch, b.toRoll);
+	float z = b.origin.z;
+	const float landed = FallStep(z, b.fall, n > 0, floor, dt);
+	b.grounded = n > 0 && z <= floor + 1;
+	if (landed > 350)
+	{
+		b.mo.speed *= 0.8f;
+		w.Landed(landed);
+	}
+	const float ease = dt > 0 ? Clamp(dt * 8, 0, 1) : 1;
+	if (n == 0) // in the air it levels, slowly
+		b.toPitch = b.toRoll = 0;
+	b.pitch += (b.toPitch - b.pitch) * ease * (n == 0 ? 0.3f : 1.0f);
+	b.roll += (b.toRoll - b.roll) * ease * (n == 0 ? 0.3f : 1.0f);
+	for (int i = 0; i < 4; i++)
+		b.ground[i] = touching[i] ? ground[i] : z;
+	b.origin.z = z;
+	return landed;
+}
+
+// A body put down at a place (a spawn): the ground under it, the tilt at once.
+inline void Place(const Type& t, World& w, Body& b, const V3& origin, float yaw)
+{
+	b = Body();
+	b.origin = origin;
+	b.yaw = Mod360(yaw);
+	for (float& g : b.ground)
+		g = origin.z;
+	Settle(t, w, b, 0);
+}
+
+// One step: the handling, the turn, the travel, the ground. `top` is the design's top speed.
+inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float top, float dt)
+{
+	if (!(dt > 0))
+		return;
+	const float turn = Step(t, top, b.mo, in, b.pitch, b.grounded, false, dt);
+	if (fabsf(turn) > 0.0001f)
+	{
+		const float newYaw = Mod360(b.yaw + turn);
+		if (!TurnBlocked(t, w, b, newYaw))
+			b.yaw = newYaw;
+		else if (t.drive == DRIVE_WHEELED)
+			b.mo.speed *= Scrub(0.5f, dt);
+	}
+	w.Clear(b, dt);
+	Travel(t, w, b, dt);
+	w.Cleared();
+	Settle(t, w, b, dt);
+}
+
+// ---- the wire ----------------------------------------------------------------------------------------------------------------------
+
+enum
+{
+	WIRE_GROUNDED = 1,
+	WIRE_DEPLOYED = 2
+};
+
+struct Wire
+{
+	int tag = 0;
+	int flags = 0;
+	float x = 0, y = 0, z = 0, yaw = 0, speed = 0;
+	int pitch = 0, roll = 0, toPitch = 0, toRoll = 0, steer = 0; // hundredths of a degree
+	int fall = 0;                                                // quarters of a unit a second
+	int ground[4] = {0, 0, 0, 0};                                // eighths of a unit, from z
+	int top = 0;                                                 // eighths of a unit a second
+};
+
+inline int ToShort(float v)
+{
+	v = v < 0 ? v - 0.5f : v + 0.5f;
+	return v < -32767 ? -32767 : (v > 32767 ? 32767 : (int)v);
+}
+
+inline Wire Pack(int tag, const Body& b, float top, bool deployed)
+{
+	Wire w;
+	w.tag = tag;
+	w.flags = (b.grounded ? WIRE_GROUNDED : 0) | (deployed ? WIRE_DEPLOYED : 0);
+	w.x = b.origin.x;
+	w.y = b.origin.y;
+	w.z = b.origin.z;
+	w.yaw = b.yaw;
+	w.speed = b.mo.speed;
+	w.pitch = ToShort(b.pitch * 100);
+	w.roll = ToShort(b.roll * 100);
+	w.toPitch = ToShort(b.toPitch * 100);
+	w.toRoll = ToShort(b.toRoll * 100);
+	w.steer = ToShort(b.mo.steer * 100);
+	w.fall = ToShort(b.fall * 4);
+	for (int i = 0; i < 4; i++)
+		w.ground[i] = ToShort((b.ground[i] - b.origin.z) * 8);
+	w.top = ToShort(top * 8);
+	return w;
+}
+
+inline void Unpack(const Wire& w, Body& b, float& top, bool& deployed)
+{
+	b = Body();
+	b.origin = Make(w.x, w.y, w.z);
+	b.yaw = Mod360(w.yaw);
+	b.mo.speed = w.speed;
+	b.pitch = w.pitch / 100.0f;
+	b.roll = w.roll / 100.0f;
+	b.toPitch = w.toPitch / 100.0f;
+	b.toRoll = w.toRoll / 100.0f;
+	b.mo.steer = w.steer / 100.0f;
+	b.fall = w.fall / 4.0f;
+	for (int i = 0; i < 4; i++)
+		b.ground[i] = w.z + w.ground[i] / 8.0f;
+	b.grounded = (w.flags & WIRE_GROUNDED) != 0;
+	top = w.top / 8.0f;
+	deployed = (w.flags & WIRE_DEPLOYED) != 0;
+}
+
+// Whether two bodies are the same as far as the wire can tell (what the client had for a command against the server's word).
+inline bool Same(const Body& a, const Body& b)
+{
+	return Len(Sub(a.origin, b.origin)) < 0.1f && fabsf(AngleDiff(a.yaw, b.yaw)) < 0.03f && fabsf(a.mo.speed - b.mo.speed) < 1.0f &&
+		fabsf(a.mo.steer - b.mo.steer) < 0.05f && fabsf(a.pitch - b.pitch) < 0.05f && fabsf(a.roll - b.roll) < 0.05f &&
+		fabsf(a.fall - b.fall) < 1.0f && a.grounded == b.grounded;
+}
+
+// ---- the tag ---------------------------------------------------------------------------------------------------------------------
+
+const int TAG_MAX = 32767; // 1..TAG_MAX, round and round; 0 is "no tag"
+inline int TagNext(int tag) { return tag >= TAG_MAX || tag < 1 ? 1 : tag + 1; }
+// how many commands `newer` is after `older` (0..TAG_MAX-1)
+inline int TagAhead(int newer, int older)
+{
+	const int d = newer - older;
+	return d < 0 ? d + TAG_MAX : d;
+}
+inline float TagToCmd(int tag) { return tag / 8.0f; }
+inline int TagOfCmd(float field)
+{
+	const int tag = (int)(field * 8.0f + 0.5f);
+	return tag >= 1 && tag <= TAG_MAX ? tag : 0;
+}
+
+// ---- the driver's client ---------------------------------------------------------------------------------------------------------
+
+const int PRED_RING = 256;       // commands kept (more than any wait for the server's word)
+const int PRED_PARTS = 8;        // the engine runs a command longer than 50 ms in halves: at most eight
+const float PRED_EASE = 0.1f;    // seconds a correction is eased over
+const float PRED_SNAP = 256.0f;  // a correction farther than this is a teleport: shown at once
+
+struct Shown
+{
+	V3 origin = {0, 0, 0};
+	float yaw = 0, pitch = 0, roll = 0, steer = 0, speed = 0;
+};
+
+class Predictor
+{
+public:
+	void Reset()
+	{
+		const int out = m_out;
+		*this = Predictor();
+		m_out = out; // the tags go on: a command still on its way from the seat before is never taken for a new one
+	}
+	// the tag of the command being made
+	int NextTag()
+	{
+		m_out = TagNext(m_out);
+		return m_out;
+	}
+	// the server's word: the body it had after the command `tag` (0: before any of this seat's)
+	void Server(int tag, const Body& b, float top, bool deployed)
+	{
+		m_pending = true;
+		m_pendingTag = tag;
+		m_pendingBody = b;
+		m_pendingTop = top;
+		m_pendingDeployed = deployed;
+	}
+	// Takes the server's last word in. True when what it had for that command was not the server's, and it stepped again from there.
+	bool Reconcile(const Type& t, World& w)
+	{
+		if (!m_pending)
+			return false;
+		m_pending = false;
+		m_top = m_pendingTop;
+		m_deployed = m_pendingDeployed;
+		const int tag = m_pendingTag;
+		const Body& server = m_pendingBody;
+		if (!m_based)
+		{
+			m_based = true;
+			m_acked = tag;
+			m_now = server;
+			m_err = Shown();
+			return false;
+		}
+		// a word older than one already taken (the packets changed places on the way)
+		if (m_acked != 0 && tag != m_acked && (tag == 0 || TagAhead(m_acked, tag) < PRED_RING))
+			return false;
+		m_acked = tag;
+		Cmd* had = Find(tag);
+		if (had)
+			m_early = false; // the server has reached this seat's commands: no word is from before them any more
+		if (had && Same(had->after, server))
+			return false;
+		if (!had && m_newest == 0 && Same(m_now, server))
+			return false;
+		// a word from before the first command stepped here (none of this seat's on the server yet, or one made before the server's
+		// first word came): its body against the one that first command started from
+		const bool early = !had && m_early && m_first != 0 && (tag == 0 || (TagAhead(m_first, tag) >= 1 && TagAhead(m_first, tag) < PRED_RING));
+		if (early && Same(m_start, server))
+			return false;
+		const Body before = m_now;
+		Body body = server;
+		const bool mine = m_newest != 0 && (early ? TagAhead(m_newest, m_first) < PRED_RING : (tag != 0 && TagAhead(m_newest, tag) < PRED_RING));
+		if (!mine)
+		{
+			// nothing of mine follows it (a tag from before this seat, or the wait outran the ring): the server's body as it is
+			for (Cmd& c : m_ring)
+				c = Cmd();
+			m_newest = m_first = 0;
+			m_early = true;
+		}
+		else if (early || tag != m_newest)
+		{
+			int at = early ? m_first : TagNext(tag);
+			for (int guard = 0; guard < PRED_RING; guard++)
+			{
+				Cmd* c = Find(at);
+				if (c)
+				{
+					for (int i = 0; i < c->n; i++)
+						DriveStep(t, w, body, InputOf(c->buttons, true, m_deployed), m_top, c->ms[i] * 0.001f);
+					c->after = body;
+				}
+				if (at == m_newest)
+					break;
+				at = TagNext(at);
+			}
+		}
+		else if (had)
+			had->after = body;
+		m_now = body;
+		// what is shown stays where it was and eases to the new body
+		m_err.origin = Add(m_err.origin, Sub(before.origin, body.origin));
+		m_err.yaw += AngleDiff(before.yaw, body.yaw);
+		m_err.pitch += before.pitch - body.pitch;
+		m_err.roll += before.roll - body.roll;
+		m_err.steer += before.mo.steer - body.mo.steer;
+		m_err.speed += before.mo.speed - body.mo.speed;
+		if (Len(m_err.origin) > PRED_SNAP)
+			m_err = Shown();
+		m_corrections++;
+		return true;
+	}
+	// A command's first run (each half of a long one): the vehicle moves at once. Nothing before the server's first word.
+	void Run(const Type& t, World& w, int tag, int msec, int buttons)
+	{
+		Reconcile(t, w);
+		if (!m_based || tag < 1 || tag > TAG_MAX || msec <= 0)
+			return;
+		Cmd& c = m_ring[tag % PRED_RING];
+		if (c.tag != tag)
+		{
+			c = Cmd();
+			c.tag = tag;
+			c.buttons = buttons;
+		}
+		if (c.n < PRED_PARTS)
+			c.ms[c.n++] = (unsigned char)(msec > 255 ? 255 : msec);
+		if (m_first == 0)
+		{
+			m_first = tag;
+			m_start = m_now;
+		}
+		DriveStep(t, w, m_now, InputOf(buttons, true, m_deployed), m_top, msec * 0.001f);
+		c.after = m_now;
+		m_newest = tag;
+		m_runs++;
+	}
+	// a frame went by: the correction eases out
+	void Ease(float dt)
+	{
+		if (!(dt > 0))
+			return;
+		const float keep = expf(-dt / PRED_EASE);
+		m_err.origin = Mul(m_err.origin, keep);
+		m_err.yaw *= keep;
+		m_err.pitch *= keep;
+		m_err.roll *= keep;
+		m_err.steer *= keep;
+		m_err.speed *= keep;
+	}
+	bool Based() const { return m_based; }
+	const Body& Now() const { return m_now; }
+	// what the driver sees: the body it has, with what is left of the last corrections
+	Shown Show() const
+	{
+		Shown s;
+		s.origin = Add(m_now.origin, m_err.origin);
+		s.yaw = Mod360(m_now.yaw + m_err.yaw);
+		s.pitch = m_now.pitch + m_err.pitch;
+		s.roll = m_now.roll + m_err.roll;
+		s.steer = m_now.mo.steer + m_err.steer;
+		s.speed = m_now.mo.speed + m_err.speed;
+		return s;
+	}
+	float Top() const { return m_top; }
+	bool Deployed() const { return m_deployed; }
+	int Corrections() const { return m_corrections; }
+	int Runs() const { return m_runs; }
+	int Waiting() const { return m_newest && m_acked ? TagAhead(m_newest, m_acked) : 0; } // commands the server has not answered
+
+private:
+	struct Cmd
+	{
+		int tag = 0;
+		int n = 0;
+		unsigned char ms[PRED_PARTS] = {};
+		int buttons = 0;
+		Body after;
+	};
+	Cmd* Find(int tag)
+	{
+		if (tag < 1 || tag > TAG_MAX)
+			return nullptr;
+		Cmd& c = m_ring[tag % PRED_RING];
+		return c.tag == tag && c.n > 0 ? &c : nullptr;
+	}
+	Cmd m_ring[PRED_RING];
+	int m_out = 0, m_first = 0, m_newest = 0, m_acked = 0;
+	bool m_based = false, m_pending = false, m_early = true;
+	int m_pendingTag = 0;
+	Body m_pendingBody, m_now, m_start;
+	float m_pendingTop = 400, m_top = 400;
+	bool m_pendingDeployed = false, m_deployed = false;
+	Shown m_err;
+	int m_corrections = 0, m_runs = 0;
+};
+
+// ---- everyone else's view of a vehicle -------------------------------------------------------------------------------------------
+
+// A vehicle moves when its driver's commands arrive, not at an even beat, and the engine draws such an entity where the last
+// packet had it. Track keeps the last places with the time each came and gives the place a little earlier, between two of them.
+const int TRACK_KEEP = 8;
+const float TRACK_JUMP = 400.0f; // farther than this between two packets is a teleport: nothing is drawn in between
+
+struct Track
+{
+	struct At
+	{
+		double time = 0;
+		V3 origin = {0, 0, 0};
+		float angles[3] = {0, 0, 0};
+	};
+	At at[TRACK_KEEP];
+	int n = 0, head = 0; // head: the newest
+
+	void Reset() { n = 0, head = 0; }
+	double Newest() const { return n ? at[head].time : -1.0; }
+	void Put(double time, const V3& origin, const float angles[3])
+	{
+		if (n && time == at[head].time)
+			return;
+		if (n && (time < at[head].time || Len(Sub(origin, at[head].origin)) > TRACK_JUMP))
+			Reset();
+		head = n ? (head + 1) % TRACK_KEEP : 0;
+		at[head].time = time;
+		at[head].origin = origin;
+		for (int i = 0; i < 3; i++)
+			at[head].angles[i] = angles[i];
+		if (n < TRACK_KEEP)
+			n++;
+	}
+	// The place at `time`: between the two packets round it, the oldest before them all, the newest after them all. False: none.
+	bool Read(double time, V3& origin, float angles[3]) const
+	{
+		if (!n)
+			return false;
+		const At* newer = &at[head];
+		const At* older = newer;
+		for (int i = 1; i < n && time < newer->time; i++)
+		{
+			older = &at[(head - i + TRACK_KEEP * 2) % TRACK_KEEP];
+			if (time >= older->time)
+				break;
+			newer = older;
+		}
+		float f = 1;
+		if (older != newer && newer->time > older->time)
+			f = Clamp((float)((time - older->time) / (newer->time - older->time)), 0, 1);
+		else if (time < newer->time)
+			f = 1, older = newer;
+		origin = Add(older->origin, Mul(Sub(newer->origin, older->origin), f));
+		for (int i = 0; i < 3; i++)
+			angles[i] = older->angles[i] + AngleDiff(newer->angles[i], older->angles[i]) * f;
+		return true;
+	}
+};
+
+// ---- the turret on its layer's screen ----------------------------------------------------------------------------------------------
+
+// The server turns the turret toward where its layer looks, at the type's rates; it hears where he looks a ping late and he sees its
+// answer later still. On his own screen the same rule runs at once, from what he sees: `shown` steps toward the aim, and is kept
+// within what the server's turret could be behind by (three tenths of a second of turning and a little), so the two never part.
+inline void TurretFollow(const Type& t, Turret& shown, const Turret& server, float wantYaw, float wantPitch, float dt)
+{
+	TurretStep(shown, wantYaw, wantPitch, t.traverse, t.elevate, t.gunMin, t.gunMax, dt);
+	const float slackYaw = t.traverse * 0.3f + 3, slackPitch = t.elevate * 0.3f + 2;
+	const float dy = AngleDiff(shown.yaw, server.yaw);
+	if (fabsf(dy) > slackYaw)
+		shown.yaw = Wrap180(server.yaw + (dy > 0 ? slackYaw : -slackYaw));
+	const float dp = shown.pitch - server.pitch;
+	if (fabsf(dp) > slackPitch)
+		shown.pitch = server.pitch + (dp > 0 ? slackPitch : -slackPitch);
+}
+
+} // namespace h9veh
