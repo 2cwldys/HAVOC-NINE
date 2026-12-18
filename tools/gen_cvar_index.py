@@ -245,6 +245,7 @@ OVERRIDES = {
 # Descriptions kept from the reviewed CVARS.md where the sources give only a fragment or a sentence shared by
 # several cvars. Used as they stand, not cut to one sentence.
 OVERRIDES.update({
+    'cl_h9_footprints_debug': '1: every two seconds, why steps leave no print (what the ground code knows, and what the steps since came to); 2: and a line for every step. For bug reports; not saved',
     'cl_h9_weather_rain': "how bright and thick the rain's streaks are, 0.5 to 1.5 (1); they take a light or a darker tone to show on dark and bright skies alike; in a match the storm's extra is left out.",
     '_h9rage': "the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it",
     'arp_h9_afk': "1: /afk takes a player to the map's sealed AFK room, on a map that has an afk.ini (h9_tsrp_hive). arp.cfg ships 1. Refused while he is wanted. 0: no /afk; the room's guards still work.",
