@@ -115,4 +115,4 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           (weaponData; the torch a melee weapon: its whack is the bash), no caliber and no unit slots, the fire event's filter takes
           them; kung fu's stats slot now 49, the first custom weapon id 50 (tsconst.inc TSMAX_WEAPONS 55). Built with VS 2022 Build
           Tools, toolset v143, from the SDK commits in AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db); KERNEL32.dll only,
-          the same 20 exports. 478208 bytes, SHA256 98E5C0B7809C9ACA83E81CAF04FF8541F00332E303E93539132BB3BE1ADD7FCB.
+          the same 20 exports. 478208 bytes, SHA256 : 98E5C0B7809C9ACA83E81CAF04FF8541F00332E303E93539132BB3BE1ADD7FCB.
