@@ -125,10 +125,11 @@ new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/
 	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
 	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl" };
 new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0 };
-// Footprints: half the length (x, along the model) and width (y), and the height.
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 96.0, 64.0, 64.0, 16.0, 32.0, 48.0, 24.0, 48.0, 80.0, 16.0, 32.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 96.0, 64.0, 64.0, 16.0, 9.0, 12.0, 22.0, 6.0, 80.0, 16.0, 32.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 150.0, 100.0, 120.0, 52.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0 };
+// Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
+// sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin.
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
 new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60 };
 new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200 };
@@ -172,7 +173,7 @@ new g_res_keys[SB_SLOTS][10];
 
 // DEMOLITION CHARGES (the Breacher's kit gadget, st_kit_gadget): planted on an enemy building, they go off st_demo_fuse later.
 #define SB_DEMO_MAX 32
-#define SB_DEMO_MDL "models/ammopack.mdl"
+#define SB_DEMO_MDL "models/h9/strategy/st_charge.mdl"
 new g_demo_ent[SB_DEMO_MAX];
 new g_demo_slot[SB_DEMO_MAX];
 new g_demo_by[SB_DEMO_MAX];
@@ -765,6 +766,20 @@ spawn_spot(s, Float:at[3])
 	at[2] = org[2] + 40.0;
 }
 
+/// The skin of a building at a stage: the five base buildings' art has nine skins (3 * side + stage); the barricades and the rest, the
+/// stage alone (their models have three).
+build_skin(s, stage)
+{
+	new k = g_kind[s];
+	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB)
+		&& equal(g_kmodel[k], g_kart[k]);
+	if (nine && g_side[s] >= 1 && g_side[s] <= 2)
+	{
+		return 3 * g_side[s] + St_StageSkin(stage);
+	}
+	return St_StageSkin(stage);
+}
+
 /// How a building looks: a frame (or a frame being razed) see-through in its side's colour; finished, solid; a wreck, its wrecked skin.
 look(s)
 {
@@ -775,7 +790,7 @@ look(s)
 		set_pev(ent, pev_rendermode, SB_RENDER_NORMAL);
 		set_pev(ent, pev_renderfx, SB_FX_NONE);
 		set_pev(ent, pev_renderamt, 255.0);
-		set_pev(ent, pev_skin, 2);
+		set_pev(ent, pev_skin, build_skin(s, 3));
 		set_pev(ent, pev_solid, SB_SOLID_NOT);
 		return;
 	}
@@ -798,7 +813,7 @@ look(s)
 		set_pev(ent, pev_renderfx, SB_FX_NONE);
 		set_pev(ent, pev_renderamt, 255.0);
 	}
-	set_pev(ent, pev_skin, St_StageSkin(g_stage[s]));
+	set_pev(ent, pev_skin, build_skin(s, g_stage[s]));
 	set_pev(ent, pev_iuser2, g_state[s]);
 	set_pev(ent, pev_fuser1, g_full[s] > 0 ? float(g_work[s]) / float(g_full[s]) : 1.0);
 	set_pev(ent, pev_health, g_hp[s] > 1.0 ? g_hp[s] : 1.0);
@@ -3155,6 +3170,16 @@ demo_tick(Float:now)
 			if (g_ticks % 10 == 0)
 			{
 				emit_sound(ent, CHAN_ITEM, "buttons/blip1.wav", 0.8, ATTN_NORM, 0, PITCH_NORM);
+			}
+			// the lamp blinks every 0.5 s: a red glow shell on, off
+			if (g_ticks % 5 == 0)
+			{
+				new bool:lit = (g_ticks % 10 == 0);
+				set_pev(ent, pev_renderfx, lit ? SB_FX_SHELL : SB_FX_NONE);
+				set_pev(ent, pev_renderamt, lit ? 40.0 : 0.0);
+				new Float:red[3];
+				red[0] = 255.0;
+				set_pev(ent, pev_rendercolor, red);
 			}
 			continue;
 		}
