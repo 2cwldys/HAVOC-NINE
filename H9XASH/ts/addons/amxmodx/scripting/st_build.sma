@@ -1,0 +1,3601 @@
+/*
+ * st_build.sma -- STRATEGY: buildings, frames, barricades and the command truck (docs\STRATEGY.txt 3.2-3.4, 5, 6, 8.8 and 11.0), on
+ * the mode's core (ts_strategy, include\st_api.inc).
+ *
+ * A generic buildable: the match mode's sentry turret (ts_matchmode.sma turret_place, turret_damage, turret_repair, turret_destroy)
+ * made general, with Apollo RP's bench placement checks (ARP_H9Craft spot, near_what, walls_off). Every kind is a row of one table
+ * (g_kname ...), its numbers cvars-like lines of configs\ts_strategy.cfg ("st_cost <kind> <cost> <health> <build seconds> <cap>").
+ *
+ * WHO PLACES WHAT (SETTLED by the owner). Placing is a CONSTRUCTION KIT's menu (st_build_menu; until the kit is a held weapon:
+ * .build, st_build in the console). The COMMANDER places the base buildings (Barracks, Refinery, Armory) and anything else, within
+ * st_cmd_menu_reach of his side's standing truck; an ENGINEER places DEFENCES only (the MG Tower and the barricades), paid from the
+ * same pool. Only the commander RAZES (.raze, the menu). Everything costs the pool its whole price as it is placed, never below
+ * st_respawn_reserve, and nothing while the side's chair is empty (the pool is frozen, 3.7).
+ * The menu puts a GHOST at the aim point: the kind's model, see-through, its shell green where it may stand and red where it may
+ * not (the reason on the screen), shown to the placer alone; 1 places it, 2 and 3 turn it, 0 cancels.
+ *
+ * WHERE (3.3, 6.2). Floor under every corner (no water), no steeper than st_build_slope, corners within 24 of each other; room for
+ * it (no wall, body or other building in its footprint; a barricade may touch another but not overlap it); a building does not
+ * shut a passage (people could walk across where it stands and find no way round its ends); not within st_place_spawn_gap of a
+ * spawn point, st_place_node_gap of a resource node, nor beside a door, ladder, button or teleporter; inside the side's reach
+ * (within the truck's build radius or st_build_radius_barracks of a finished barracks; a barricade also within
+ * st_barricade_reach of a zone the side holds); not within st_build_enemy_gap of an enemy building or frame, inside a zone the
+ * enemy holds, inside a func_st_nobuild volume (or [nobuild] of configs\strategy\<map>.ini), or on a wreck. A REFINERY goes only
+ * on a free resource node (centred on it), of a zone its side holds or a neutral one whose defenders are dead and nobody takes.
+ * Limits: st_frames_max unbuilt building frames, each kind's cap, st_barricade_max barricades, one placement every
+ * st_place_cooldown seconds; an Armory and an MG Tower need a finished Barracks, a Barracks a standing truck.
+ *
+ * WORKS IN PROGRESS (SETTLED). A placed building is a FRAME at 10% health, drawn see-through in its side's colour, which can be shot
+ * and destroyed. EVERY player builds it up with the build tool (st_build_work; until the tool is a held weapon: holding E on it
+ * within st_eng_range), an engineer st_build_eng_rate times as fast; the fastest st_build_workers stack. With nobody on it a frame
+ * builds itself at st_build_auto speed. Its health rises with the work; finished, it is solid to the eye and does its work. The same
+ * tool and E repair a damaged one at st_repair_rate a second each, not within st_repair_pause seconds of a hit.
+ *
+ * DAMAGE (5.3). Only in play. Bullets do st_bdmg_bullet of their damage, blades and fists nothing, explosions in full; a frame takes
+ * st_bdmg_frame times every hit; a monster's hit st_bdmg_monster. Its own side's fire (players, its soldiers, its towers) does
+ * nothing, whatever mp_friendlyfire is. At 75, 50 and 25% it changes skin and smokes, sparking under 25%. Its side is warned at most
+ * once every st_attack_warn seconds. Destroyed, it explodes (st_boom_damage within st_boom_radius), pays the destroyers' pool
+ * st_kill_bounty of its cost, and leaves a wreck for st_wreck_time seconds that blocks placing. A refinery's node is free again at
+ * once for the income and st_node_wreck_time later for placing.
+ *
+ * RAZING (3.4). A barricade goes at once and gives back st_raze_refund. A building or frame smokes and counts st_raze_time seconds
+ * down (still shootable; .raze on it again cancels), then goes without an explosion: an unbuilt frame gives back
+ * st_raze_refund_frame, a finished building st_raze_refund, nothing under st_raze_hurt of its health. The truck is never razed.
+ *
+ * THE BASE. As each match begins (the vote) every side with an info_st_base gets its COMMAND TRUCK there (static in M1: it is
+ * registered with st_truck_register, has 8000 health and is a win target) and, with st_start_barracks 1, its free, finished start
+ * BARRACKS at the base's spot (600 in front of the truck where the map gives none). Every barracks is a spawn point of the core
+ * (st_spawn_add) while it is finished, closed while an enemy stands within st_barracks_enemy of it.
+ *
+ * THE MG TOWER fires st_tower_rate rounds a second of st_tower_damage at the nearest enemy (players, soldiers of the other side,
+ * neutral defenders, msscript's hostile monsters) within st_tower_range in clear sight; never at a cloaked one.
+ *
+ * THE BOTS. Every building is an entity "st_building" (an MG Tower's "turret", which the patched rcbot already takes for an enemy
+ * of the other side: rcbot-patch CHANGE 7) with team, iuser1 kind, iuser2 state, fuser1 progress (include\st_field.inc,
+ * docs\BOT_OBJECTIVES.txt 2.6). Bots do not build yet: a frame on a bot-only side builds itself.
+ *
+ * ONLY IN STRATEGY. Everything waits for st_active(): elsewhere nothing is precached but on an h9_st_ map, no entity is made, the
+ * commands pass the line on and no other mode changes. With ts_strategy missing the native filter lets it load, inert.
+ *
+ * Written to the same rules as ts_matchmode.sma: ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt). Nothing in
+ * it is taken from another game's code.
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <hamsandwich>
+#include <tsm_api>
+#include <st_api>
+#include <st_field>
+#include <h9_vgui>
+
+#define PLUGIN  "ST Build"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+// Printed by amx_st_buildings, so there is never any doubt which build is loaded.
+#define SB_BUILD "0.1-m1build"
+
+#define SB_MAX         ST_MAX_BUILDINGS   // buildings, frames, barricades and trucks on the map
+#define SB_WMAX        8                  // most builders counted on one frame (st_build_workers is held to it)
+#define SB_TICK        0.1
+#define SB_TICK_MS     100
+#define SB_TASK_TICK   72601
+#define SB_NOBUILD     64
+#define SB_SLOTS       (MAX_PLAYERS + 1)
+
+// Engine values, spelled out.
+#define SB_SOLID_NOT     0
+#define SB_SOLID_BBOX    2
+#define SB_MT_NONE       0
+#define SB_RENDER_NORMAL 0
+#define SB_RENDER_TEXTURE 2
+#define SB_RENDER_ADD    5
+#define SB_FX_NONE       0
+#define SB_FX_SHELL      19
+#define SB_EF_NODRAW     128
+#define SB_DMG_BULLET    2
+#define SB_DMG_BLAST     64
+#define SB_DMG_NEVERGIB  4096
+
+#define SB_SPR_BOOM   "sprites/zerogxplode.spr"
+#define SB_SPR_SMOKE  "sprites/steam1.spr"
+#define SB_SND_BOOM   "weapons/explode4.wav"
+#define SB_SND_METAL  "debris/metal2.wav"
+#define SB_SND_HAMMER "debris/metal1.wav"
+#define SB_SND_DONE   "buttons/bell1.wav"
+#define SB_SND_FIRE   "turret/tu_fire1.wav"
+#define SB_SND_PLACE  "buttons/button9.wav"
+
+// The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
+// row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
+new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad" };
+new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad" };
+new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
+	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
+	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "" };
+new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/craftbench.mdl", "models/arp/smelter.mdl", "models/arp/gunbench.mdl",
+	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
+	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl" };
+new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0 };
+// Footprints: half the length (x, along the model) and width (y), and the height.
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 96.0, 64.0, 64.0, 16.0, 32.0, 48.0, 24.0, 48.0, 80.0, 16.0, 32.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 96.0, 64.0, 64.0, 16.0, 9.0, 12.0, 22.0, 6.0, 80.0, 16.0, 32.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 150.0, 100.0, 120.0, 52.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0 };
+// The sheet's numbers (5.1, 6.1), changed by st_cost lines.
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60 };
+new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200 };
+new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8 };
+// The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
+new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD };
+new g_kmodel[ST_KINDS + 1][64];   // what the precache found
+new Float:g_kmscale[ST_KINDS + 1];
+new bool:g_kmodel_ok[ST_KINDS + 1];
+
+new g_cv_rad_truck, g_cv_rad_bar, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
+new g_cv_bdmg_bullet, g_cv_bdmg_frame, g_cv_bdmg_monster, g_cv_warn, g_cv_wreck, g_cv_bar_max, g_cv_bar_reach, g_cv_frames_max;
+new g_cv_place_cd, g_cv_raze_time, g_cv_raze_refund, g_cv_raze_frame, g_cv_raze_hurt, g_cv_bounty, g_cv_node_wreck, g_cv_cmd_reach;
+new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap, g_cv_node_gap, g_cv_boom_dmg, g_cv_boom_rad;
+new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy, g_cv_reserve;
+new g_cv_res_refund, g_cv_res_partial, g_cv_bar_res_hp, g_cv_demo_fuse, g_cv_demo_damage, g_cv_eng_turrets;
+
+// The match mode's own pieces an Engineer placed from the kit (ts_matchmode's sentry turret and transporter pad): watched, so the core
+// hears when they go (destroyed, packed up, cleared by the match mode).
+#define SB_ADOPT_MAX 64
+new g_ad_ent[SB_ADOPT_MAX];
+new g_ad_kind[SB_ADOPT_MAX];
+new g_ad_side[SB_ADOPT_MAX];
+new g_ad_handle[SB_ADOPT_MAX];
+
+// RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. M1 offers items 1-5 and 11;
+// the rest wait for the vehicles (need -1 here). What is finished is st_loadout's to keep (st_research_set).
+#define SB_RES_ITEMS 13
+new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
+	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
+	"Orbital Lance", "Heavy Hull" };
+new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500 };
+new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90 };
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, 2, -1, -1 };
+new g_res_item[3];
+new g_res_work[3];
+new g_res_full[3];
+new g_res_paid[3];
+new g_res_keys[SB_SLOTS][10];
+
+// DEMOLITION CHARGES (the Breacher's kit gadget, st_kit_gadget): planted on an enemy building, they go off st_demo_fuse later.
+#define SB_DEMO_MAX 32
+#define SB_DEMO_MDL "models/ammopack.mdl"
+new g_demo_ent[SB_DEMO_MAX];
+new g_demo_slot[SB_DEMO_MAX];
+new g_demo_by[SB_DEMO_MAX];
+new Float:g_demo_at[SB_DEMO_MAX];
+new g_demo_used[SB_SLOTS];
+new bool:g_demo_mdl;
+
+new bool:g_have_core = true;
+new bool:g_strategy_map;
+new bool:g_loaded;           // the map's nobuild volumes are read
+new g_maxplayers;
+new g_spr_boom, g_spr_smoke;
+new g_ticks;
+
+// The buildings, by slot.
+new g_ent[SB_MAX];
+new g_kind[SB_MAX];
+new g_side[SB_MAX];
+new g_state[SB_MAX];
+new g_prev[SB_MAX];          // the state a raze will go back to if it is cancelled
+new Float:g_hp[SB_MAX];
+new Float:g_maxhp[SB_MAX];
+new g_work[SB_MAX];
+new g_full[SB_MAX];
+new g_cost[SB_MAX];
+new g_handle[SB_MAX];        // the core's building handle (0: a barricade or the truck)
+new g_spawn[SB_MAX];         // the core's spawn point (a barracks)
+new bool:g_spawn_open[SB_MAX];
+new g_node[SB_MAX];          // a refinery's node
+new Float:g_yaw[SB_MAX];
+new Float:g_last_hit[SB_MAX];
+new Float:g_warn_at[SB_MAX];
+new Float:g_until[SB_MAX];   // a raze's end, a wreck's end
+new Float:g_shot_at[SB_MAX];
+new g_stage[SB_MAX];
+new g_wcount[SB_MAX];
+new g_wrate[SB_MAX][SB_WMAX];
+new g_truck_slot[3];
+
+// The players: the ghost of what they place, the build tool's last word, what they last placed.
+new g_ghost[SB_SLOTS];
+new g_gkind[SB_SLOTS];
+new g_gturn[SB_SLOTS];
+new g_gwhy[SB_SLOTS];
+new g_gnode[SB_SLOTS];
+new Float:g_gorg[SB_SLOTS][3];
+new Float:g_gyaw[SB_SLOTS];
+new Float:g_place_at[SB_SLOTS];
+new g_tool_ent[SB_SLOTS];
+new g_tool_rate[SB_SLOTS];
+new Float:g_tool_until[SB_SLOTS];
+new g_raze_slot[SB_SLOTS];
+new g_menu_kinds[SB_SLOTS][10];   // what each key of the open build menu places (0 none)
+new bool:g_menu_bars[SB_SLOTS];   // the barricades' page is open
+new Float:g_bar_told[SB_SLOTS];
+new g_fw_pack;                    // FM_AddToFullPack while a ghost stands
+
+// func_st_nobuild volumes and [nobuild] lines.
+new g_nb_n;
+new Float:g_nb_min[SB_NOBUILD][3];
+new Float:g_nb_max[SB_NOBUILD][3];
+
+// The map's own barricades (st_barricade entities, and the barricade models a map stands as cycler_sprite props), made again each match.
+#define SB_MAPBAR 128
+new g_mb_n;
+new g_mb_kind[SB_MAPBAR];
+new g_mb_side[SB_MAPBAR];
+new Float:g_mb_org[SB_MAPBAR][3];
+new Float:g_mb_yaw[SB_MAPBAR];
+
+new g_menu_build, g_menu_place, g_menu_raze;
+
+new const g_reason[ST_PLACE_COUNT][] = {
+	"It can stand here.", "No room here.", "No floor here.", "The ground is too steep.", "The ground is too uneven.",
+	"It would shut a passage.", "Too near a spawn point.", "Too near a resource node.", "Beside a door, ladder or button.",
+	"Outside your side's build area.", "Too near an enemy building.", "Inside a zone the enemy holds.", "Nothing may be built here.",
+	"A wreck is in the way.", "Too many unbuilt frames.", "Your side has as many as it may.", "It needs a finished building first.",
+	"The pool cannot pay for it.", "A refinery goes on a free resource node.", "The node's zone is still defended.",
+	"The node's zone is being taken.", "Wait a moment.", "Your side has no command truck.", "Go to your command truck to build."
+};
+
+/* ---- start ------------------------------------------------------------------------------------- */
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+	register_library("st_build");
+	register_native("st_build_menu", "nat_build_menu");
+	register_native("st_build_work", "nat_build_work");
+}
+
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+bool:strategy_map()
+{
+	new map[32];
+	get_mapname(map, charsmax(map));
+	if (equali(map, "h9_st_", 6))
+	{
+		return true;
+	}
+	new dir[64], path[128];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/strategy/%s.ini", dir, map);
+	return file_exists(path) != 0;
+}
+
+public plugin_precache()
+{
+	h9vgui_precache();
+	g_strategy_map = strategy_map();
+	if (!g_strategy_map)
+	{
+		return;
+	}
+	for (new k = 1; k <= ST_KINDS; k++)
+	{
+		if (g_kart[k][0] && file_exists(g_kart[k], true))
+		{
+			copy(g_kmodel[k], charsmax(g_kmodel[]), g_kart[k]);
+			g_kmscale[k] = 1.0;
+		}
+		else
+		{
+			copy(g_kmodel[k], charsmax(g_kmodel[]), g_kstand[k]);
+			g_kmscale[k] = g_kscale[k];
+		}
+		g_kmodel_ok[k] = file_exists(g_kmodel[k], true) != 0;
+		if (g_kmodel_ok[k])
+		{
+			precache_model(g_kmodel[k]);
+		}
+	}
+	if (file_exists("models/tsm_turret_red.mdl", true))
+	{
+		precache_model("models/tsm_turret_red.mdl");
+	}
+	if (file_exists("models/tsm_tpad_2.mdl", true))
+	{
+		precache_model("models/tsm_tpad_2.mdl");
+	}
+	g_spr_boom = precache_model(SB_SPR_BOOM);
+	g_spr_smoke = precache_model(SB_SPR_SMOKE);
+	precache_sound(SB_SND_BOOM);
+	precache_sound(SB_SND_METAL);
+	precache_sound(SB_SND_HAMMER);
+	precache_sound(SB_SND_DONE);
+	precache_sound(SB_SND_FIRE);
+	precache_sound(SB_SND_PLACE);
+	precache_sound("buttons/blip1.wav");
+	g_demo_mdl = file_exists(SB_DEMO_MDL, true) != 0;
+	if (g_demo_mdl)
+	{
+		precache_model(SB_DEMO_MDL);
+	}
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+
+	g_cv_rad_truck    = register_cvar("st_build_radius_truck",    "4000");   // build area round the truck (a base's radius wins)
+	g_cv_rad_bar      = register_cvar("st_build_radius_barracks", "2500");   // and round each finished barracks
+	g_cv_enemy_gap    = register_cvar("st_build_enemy_gap",       "1200");   // nothing this close to an enemy building or frame
+	g_cv_workers      = register_cvar("st_build_workers",         "4");      // builders that stack on one frame (at most 8)
+	g_cv_auto         = register_cvar("st_build_auto",            "0.25");   // a frame's own speed with nobody on it (0 none)
+	g_cv_eng_rate     = register_cvar("st_build_eng_rate",        "2.0");    // an engineer builds and repairs this many times as fast
+	g_cv_repair       = register_cvar("st_repair_rate",           "40");     // hp a second one builder repairs
+	g_cv_repair_pause = register_cvar("st_repair_pause",          "3");      // seconds after a hit before repair works
+	g_cv_bdmg_bullet  = register_cvar("st_bdmg_bullet",           "0.10");   // share of bullet damage a building takes
+	g_cv_bdmg_frame   = register_cvar("st_bdmg_frame",            "1.5");    // a frame takes this times every hit
+	g_cv_bdmg_monster = register_cvar("st_bdmg_monster",          "0.33");   // a monster's (defender's, mutant's) hit counts this much
+	g_cv_warn         = register_cvar("st_attack_warn",           "20");     // seconds between "under attack" warnings per building
+	g_cv_wreck        = register_cvar("st_wreck_time",            "60");     // seconds a wreck stays
+	g_cv_bar_max      = register_cvar("st_barricade_max",         "60");     // barricades per side, frames included
+	g_cv_bar_reach    = register_cvar("st_barricade_reach",       "2000");   // barricades also within this of a held zone's centre
+	g_cv_frames_max   = register_cvar("st_frames_max",            "4");      // unbuilt building frames at once
+	g_cv_place_cd     = register_cvar("st_place_cooldown",        "1.0");    // seconds between one player's placements
+	g_cv_raze_time    = register_cvar("st_raze_time",             "10");     // seconds to raze a building
+	g_cv_raze_refund  = register_cvar("st_raze_refund",           "0.5");    // refund: a finished building or a barricade
+	g_cv_raze_frame   = register_cvar("st_raze_refund_frame",     "0.75");   // refund: an unbuilt frame
+	g_cv_raze_hurt    = register_cvar("st_raze_hurt",             "0.5");    // no refund under this share of health
+	g_cv_bounty       = register_cvar("st_kill_bounty",           "0.25");   // share of a destroyed enemy building's cost to the pool
+	g_cv_node_wreck   = register_cvar("st_node_wreck_time",       "30");     // seconds before a destroyed refinery's node takes a new one
+	g_cv_cmd_reach    = register_cvar("st_cmd_menu_reach",        "512");    // M1: the commander builds within this of his truck
+	g_cv_start_bar    = register_cvar("st_start_barracks",        "1");      // each side starts with a free, finished barracks
+	g_cv_eng_range    = register_cvar("st_eng_range",             "96");     // how near a builder works (E, the tool)
+	g_cv_place_range  = register_cvar("st_place_range",           "1024");   // how far the ghost goes from the placer's eyes
+	g_cv_slope        = register_cvar("st_build_slope",           "30");     // the steepest ground anything stands on, degrees
+	g_cv_spawn_gap    = register_cvar("st_place_spawn_gap",       "160");    // nothing this close to a spawn point
+	g_cv_node_gap     = register_cvar("st_place_node_gap",        "256");    // nothing but a refinery this close to a node
+	g_cv_boom_dmg     = register_cvar("st_boom_damage",           "150");    // a destroyed building's blast
+	g_cv_boom_rad     = register_cvar("st_boom_radius",           "300");
+	g_cv_tower_dmg    = register_cvar("st_tower_damage",          "16");     // the MG Tower: damage a round
+	g_cv_tower_rate   = register_cvar("st_tower_rate",            "8");      // rounds a second
+	g_cv_tower_range  = register_cvar("st_tower_range",           "1500");
+	g_cv_bar_enemy    = register_cvar("st_barracks_enemy",        "300");    // a barracks takes nobody while an enemy is this close
+	g_cv_res_refund   = register_cvar("st_research_refund",       "1.0");    // a cancelled research item before progress gives this back
+	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
+	g_cv_bar_res_hp   = register_cvar("st_barricade_research_hp", "0.5");    // Reinforced Barricades: this much more health
+	g_cv_demo_fuse    = register_cvar("st_demo_fuse",             "8");      // seconds on a demolition charge
+	g_cv_demo_damage  = register_cvar("st_demo_damage",           "600");    // its damage to the building it is on
+	g_cv_eng_turrets  = register_cvar("st_eng_turret_max",        "6");      // the match mode's sentry turrets a side may have
+
+	register_srvcmd("st_cost", "srv_cost", -1, "<kind> <cost> <health> <build seconds> <cap> - STRATEGY: a building's numbers");
+	register_clcmd("say .build", "cmd_build");
+	register_clcmd("say_team .build", "cmd_build");
+	register_clcmd("st_build", "cmd_build");
+	register_clcmd("say .raze", "cmd_raze");
+	register_clcmd("say_team .raze", "cmd_raze");
+	register_clcmd("st_raze", "cmd_raze");
+	register_clcmd("say .research", "cmd_research");
+	register_clcmd("say_team .research", "cmd_research");
+	register_clcmd("st_research", "cmd_research");
+	register_clcmd("say .demo", "cmd_demo");
+	register_clcmd("say_team .demo", "cmd_demo");
+	register_clcmd("st_demo", "cmd_demo");
+	// The match mode's own .turret and .transporter go through the kit on a Strategy map (paid, capped, registered): st_build loads
+	// before ts_matchmode, so these are asked first; elsewhere they pass the line on and the match mode has it as before.
+	register_clcmd("say .turret", "cmd_kit_turret");
+	register_clcmd("say_team .turret", "cmd_kit_turret");
+	register_clcmd("turret", "cmd_kit_turret");
+	register_clcmd("say .transporter", "cmd_kit_pad");
+	register_clcmd("say_team .transporter", "cmd_kit_pad");
+	register_clcmd("transporter", "cmd_kit_pad");
+	register_concmd("amx_st_buildings", "cmd_status", ADMIN_KICK, "- STRATEGY: every building, frame and barricade");
+
+	g_menu_build = register_menuid("ST Build");
+	g_menu_place = register_menuid("ST Place");
+	g_menu_raze = register_menuid("ST Raze");
+	register_menucmd(g_menu_build, 1023, "menu_build");
+	register_menucmd(g_menu_place, 1023, "menu_place");
+	register_menucmd(g_menu_raze, 1023, "menu_raze");
+	register_menucmd(register_menuid("ST Research"), 1023, "menu_research");
+	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
+
+	RegisterHam(Ham_TakeDamage, "func_breakable", "fw_damage", 0);
+	h9vgui_init("stb");
+	g_maxplayers = get_maxplayers();
+	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		g_ent[s] = 0;
+	}
+}
+
+/// "st_cost <kind> <cost> <health> <build seconds> <cap>": a kind's numbers (configs\ts_strategy.cfg).
+public srv_cost()
+{
+	new key[16], arg[16];
+	read_argv(1, key, charsmax(key));
+	for (new k = 1; k <= ST_KINDS; k++)
+	{
+		if (!equali(key, g_kkey[k]))
+		{
+			continue;
+		}
+		read_argv(2, arg, charsmax(arg));
+		if (arg[0])
+		{
+			g_kcost[k] = max(str_to_num(arg), 0);
+		}
+		read_argv(3, arg, charsmax(arg));
+		if (arg[0])
+		{
+			g_khp[k] = max(str_to_num(arg), 1);
+		}
+		read_argv(4, arg, charsmax(arg));
+		if (arg[0])
+		{
+			g_ktime[k] = max(str_to_num(arg), 0);
+		}
+		read_argv(5, arg, charsmax(arg));
+		if (arg[0])
+		{
+			g_kcap[k] = max(str_to_num(arg), 0);
+		}
+		return PLUGIN_HANDLED;
+	}
+	server_print("[STRATEGY] st_cost: no kind %s (truck barracks refinery armory tower sandbags barrier hedgehog wall).", key);
+	return PLUGIN_HANDLED;
+}
+
+bool:active()
+{
+	return g_have_core && st_active();
+}
+
+/* ---- the match's phases ------------------------------------------------------------------------ */
+
+public st_phase_changed(old, now)
+{
+	#pragma unused old
+	if (!active())
+	{
+		return;
+	}
+	if (!g_loaded)
+	{
+		g_loaded = true;
+		load_nobuild();
+		adopt_props();
+	}
+	if (!task_exists(SB_TASK_TICK))
+	{
+		set_task(SB_TICK, "task_tick", SB_TASK_TICK, "", 0, "b");
+	}
+	if (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE)
+	{
+		// A new match: the core has cleared its buildings, trucks and spawn points; the base set stands again (registered from the vote on).
+		clear_all();
+		base_set(now == ST_PHASE_VOTE);
+		for (new side = 1; side <= 2; side++)
+		{
+			g_res_item[side] = 0;
+		}
+	}
+}
+
+/// Every building goes, silently, and every ghost.
+clear_all()
+{
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (g_ent[s])
+		{
+			if (pev_valid(g_ent[s]))
+			{
+				engfunc(EngFunc_RemoveEntity, g_ent[s]);
+			}
+			g_ent[s] = 0;
+		}
+	}
+	g_truck_slot[1] = -1;
+	g_truck_slot[2] = -1;
+	for (new c = 0; c < SB_DEMO_MAX; c++)
+	{
+		demo_drop(c);
+	}
+	for (new a = 0; a < SB_ADOPT_MAX; a++)
+	{
+		g_ad_ent[a] = 0;
+		g_ad_handle[a] = 0;
+	}
+	for (new id = 1; id < SB_SLOTS; id++)
+	{
+		ghost_off(id);
+		g_raze_slot[id] = -1;
+		g_tool_ent[id] = 0;
+	}
+}
+
+/// Each side's truck at its base and its free start barracks.
+base_set(bool:report)
+{
+	for (new side = 1; side <= 2; side++)
+	{
+		new Float:org[3], Float:yaw, Float:bar[4], Float:radius;
+		new has = st_base_info(side, org, yaw, bar, radius);
+		if (!has)
+		{
+			continue;
+		}
+		new Float:at[3];
+		floor_under(org, at);
+		new t = make(ST_KIND_TRUCK, side, at, yaw, true, 0, 0, report);
+		g_truck_slot[side] = t;
+		if (!get_pcvar_num(g_cv_start_bar))
+		{
+			continue;
+		}
+		new Float:spot[3], Float:byaw = yaw;
+		if (has == 2)
+		{
+			spot[0] = bar[0];
+			spot[1] = bar[1];
+			spot[2] = bar[2];
+			byaw = bar[3];
+		}
+		else
+		{
+			spot[0] = org[0] + floatcos(yaw, degrees) * 600.0;
+			spot[1] = org[1] + floatsin(yaw, degrees) * 600.0;
+			spot[2] = org[2];
+		}
+		floor_under(spot, at);
+		make(ST_KIND_BARRACKS, side, at, byaw, true, 0, 0, report);
+	}
+	for (new i = 0; i < g_mb_n; i++)
+	{
+		new Float:at[3];
+		floor_under(g_mb_org[i], at);
+		make(g_mb_kind[i], g_mb_side[i], at, g_mb_yaw[i], true, 0, 0, false);
+	}
+}
+
+/* ---- making and losing a building ----------------------------------------------------------------- */
+
+free_slot()
+{
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s])
+		{
+			return s;
+		}
+	}
+	return -1;
+}
+
+slot_of(ent)
+{
+	if (ent <= g_maxplayers)
+	{
+		return -1;
+	}
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (g_ent[s] == ent)
+		{
+			return s;
+		}
+	}
+	return -1;
+}
+
+/// The box a footprint of half sizes hx, hy turned by yaw covers.
+rot_box(Float:hx, Float:hy, Float:yaw, &Float:ex, &Float:ey)
+{
+	new Float:c = floatabs(floatcos(yaw, degrees));
+	new Float:s = floatabs(floatsin(yaw, degrees));
+	ex = c * hx + s * hy;
+	ey = s * hx + c * hy;
+}
+
+kind_model(kind, side, out[], len)
+{
+	copy(out, len, g_kmodel[kind]);
+	if ((kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY) && side == 2 && equal(out, "models/tsm_turret_blue.mdl") && file_exists("models/tsm_turret_red.mdl", true))
+	{
+		copy(out, len, "models/tsm_turret_red.mdl");
+	}
+	if (kind == ST_KIND_PAD && side == 2 && file_exists("models/tsm_tpad_2.mdl", true))
+	{
+		copy(out, len, "models/tsm_tpad_2.mdl");
+	}
+}
+
+/// A building of a kind for a side, on the floor at org facing yaw: a frame (finished false) or finished. Returns its slot, -1 when none.
+make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:report)
+{
+	new s = free_slot();
+	if (s < 0 || !g_kmodel_ok[kind])
+	{
+		return -1;
+	}
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "func_breakable"));
+	if (!pev_valid(ent))
+	{
+		return -1;
+	}
+	// A CBreakable the plugin never spawns, as the match mode's sentry: TS's gunfire and grenades reach its TakeDamage, which fw_damage
+	// takes over. Its classname is what TS names a kill by, and what the bots and st_zones read.
+	set_pev(ent, pev_classname, kind == ST_KIND_TOWER ? "turret" : "st_building");
+	set_pev(ent, pev_team, side);
+	set_pev(ent, pev_iuser1, kind);
+	new model[64];
+	kind_model(kind, side, model, charsmax(model));
+	engfunc(EngFunc_SetModel, ent, model);
+	set_pev(ent, pev_scale, g_kmscale[kind]);
+	new Float:ang[3];
+	ang[1] = yaw;
+	set_pev(ent, pev_angles, ang);
+	set_pev(ent, pev_movetype, SB_MT_NONE);
+	new Float:ex, Float:ey;
+	rot_box(g_khx[kind], g_khy[kind], yaw, ex, ey);
+	new Float:mins[3], Float:maxs[3];
+	mins[0] = -ex;
+	mins[1] = -ey;
+	maxs[0] = ex;
+	maxs[1] = ey;
+	maxs[2] = g_khz[kind];
+	engfunc(EngFunc_SetSize, ent, mins, maxs);
+	engfunc(EngFunc_SetOrigin, ent, org);
+	set_pev(ent, pev_takedamage, 1.0);
+	if (kind == ST_KIND_TOWER)
+	{
+		set_pev(ent, pev_controller_0, 0);
+		set_pev(ent, pev_controller_1, 128);
+	}
+
+	g_ent[s] = ent;
+	g_kind[s] = kind;
+	g_side[s] = side;
+	g_cost[s] = cost;
+	g_node[s] = node;
+	g_yaw[s] = yaw;
+	g_maxhp[s] = float(g_khp[kind]);
+	if (St_KindBarricade(kind) && side >= 1 && side <= 2 && st_research_done(side, ST_RES_BARRICADES))
+	{
+		g_maxhp[s] *= 1.0 + get_pcvar_float(g_cv_bar_res_hp);   // Reinforced Barricades (6.1)
+	}
+	g_full[s] = St_BuildFull(g_ktime[kind]);
+	g_work[s] = finished ? g_full[s] : 0;
+	g_hp[s] = finished ? g_maxhp[s] : g_maxhp[s] * float(St_FrameHealthPct(0, g_full[s], 10)) / 100.0;
+	g_state[s] = ST_BSTATE_FRAME;
+	g_prev[s] = ST_BSTATE_FRAME;
+	g_last_hit[s] = 0.0;
+	g_warn_at[s] = 0.0;
+	g_until[s] = 0.0;
+	g_shot_at[s] = 0.0;
+	g_stage[s] = 0;
+	g_wcount[s] = 0;
+	g_handle[s] = 0;
+	g_spawn[s] = 0;
+	g_spawn_open[s] = false;
+	set_pev(ent, pev_max_health, g_maxhp[s]);
+	set_pev(ent, pev_health, g_hp[s]);
+
+	if (report)
+	{
+		if (kind == ST_KIND_TRUCK)
+		{
+			st_truck_register(side, ent, true);
+		}
+		else if (!St_KindBarricade(kind))
+		{
+			g_handle[s] = st_building_register(side, ent, g_kbld[kind], cost);
+		}
+		if (kind == ST_KIND_REFINERY && node && !finished)
+		{
+			st_node_report(node, 0, side);   // a refinery frame of this side stands on the node
+		}
+		if (kind == ST_KIND_BARRACKS)
+		{
+			new Float:at[3];
+			spawn_spot(s, at);
+			g_spawn[s] = st_spawn_add(side, ST_SPAWN_BARRACKS, at, yaw, ent);
+		}
+	}
+	if (finished)
+	{
+		finish(s, false);
+	}
+	else
+	{
+		look(s);
+	}
+	return s;
+}
+
+/// Where a barracks puts a player: before its door, standing.
+spawn_spot(s, Float:at[3])
+{
+	new Float:org[3];
+	pev(g_ent[s], pev_origin, org);
+	new Float:d = g_khx[g_kind[s]] + 48.0;
+	at[0] = org[0] + floatcos(g_yaw[s], degrees) * d;
+	at[1] = org[1] + floatsin(g_yaw[s], degrees) * d;
+	at[2] = org[2] + 40.0;
+}
+
+/// How a building looks: a frame (or a frame being razed) see-through in its side's colour; finished, solid; a wreck, its wrecked skin.
+look(s)
+{
+	new ent = g_ent[s];
+	new bool:frame = (g_state[s] == ST_BSTATE_FRAME || (g_state[s] == ST_BSTATE_RAZING && g_prev[s] == ST_BSTATE_FRAME));
+	if (g_state[s] == ST_BSTATE_WRECK)
+	{
+		set_pev(ent, pev_rendermode, SB_RENDER_NORMAL);
+		set_pev(ent, pev_renderfx, SB_FX_NONE);
+		set_pev(ent, pev_renderamt, 255.0);
+		set_pev(ent, pev_skin, 2);
+		set_pev(ent, pev_solid, SB_SOLID_NOT);
+		return;
+	}
+	// A tank trap stops vehicles, not men (6.1): men walk through it, and only blasts reach it.
+	set_pev(ent, pev_solid, g_kind[s] == ST_KIND_HEDGEHOG ? SB_SOLID_NOT : SB_SOLID_BBOX);
+	if (frame)
+	{
+		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
+		set_pev(ent, pev_renderamt, 150.0);
+		set_pev(ent, pev_renderfx, SB_FX_SHELL);
+		new Float:tint[3];
+		tint[0] = (g_side[s] == 1) ? 0.0 : 255.0;
+		tint[1] = (g_side[s] == 1) ? 120.0 : 70.0;
+		tint[2] = (g_side[s] == 1) ? 255.0 : 40.0;
+		set_pev(ent, pev_rendercolor, tint);
+	}
+	else
+	{
+		set_pev(ent, pev_rendermode, SB_RENDER_NORMAL);
+		set_pev(ent, pev_renderfx, SB_FX_NONE);
+		set_pev(ent, pev_renderamt, 255.0);
+	}
+	set_pev(ent, pev_skin, St_StageSkin(g_stage[s]));
+	set_pev(ent, pev_iuser2, g_state[s]);
+	set_pev(ent, pev_fuser1, g_full[s] > 0 ? float(g_work[s]) / float(g_full[s]) : 1.0);
+	set_pev(ent, pev_health, g_hp[s] > 1.0 ? g_hp[s] : 1.0);
+}
+
+/// A frame is built up (or the base set stands finished): it does its work from now.
+finish(s, bool:tell)
+{
+	g_state[s] = ST_BSTATE_DONE;
+	g_prev[s] = ST_BSTATE_DONE;
+	g_work[s] = g_full[s];
+	look(s);
+	if (g_handle[s])
+	{
+		st_building_ready(g_handle[s], true);   // a frame no more (unbound, and nothing, until the core registers it)
+	}
+	if (g_kind[s] == ST_KIND_BARRACKS && g_spawn[s])
+	{
+		g_spawn_open[s] = true;
+		st_spawn_report(g_spawn[s], true);
+	}
+	if (g_kind[s] == ST_KIND_REFINERY && g_node[s])
+	{
+		st_node_report(g_node[s], g_side[s]);
+	}
+	if (tell)
+	{
+		emit_sound(g_ent[s], CHAN_AUTO, SB_SND_DONE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+		chat_side(g_side[s], "[STRATEGY] %s finished.", g_kname[g_kind[s]]);
+	}
+}
+
+/// What a building's loss undoes at the core: its spawn point, its node, its count, the truck.
+unreport(s)
+{
+	if (g_kind[s] == ST_KIND_TRUCK)
+	{
+		st_truck_report(g_side[s], false, false);
+	}
+	if (g_handle[s])
+	{
+		st_building_report(g_handle[s], false);
+		g_handle[s] = 0;
+	}
+	if (g_spawn[s])
+	{
+		st_spawn_remove(g_spawn[s]);
+		g_spawn[s] = 0;
+	}
+	if (g_kind[s] == ST_KIND_REFINERY && g_node[s])
+	{
+		st_node_report(g_node[s], 0, 0);   // the refinery, finished or a frame, is gone from the node
+	}
+}
+
+/// Destroyed (5.3): the blast, the bounty, the wreck.
+destroy(s, attacker)
+{
+	new ent = g_ent[s];
+	new Float:org[3];
+	pev(ent, pev_origin, org);
+	org[2] += g_khz[g_kind[s]] * 0.5;
+	message_begin_f(MSG_PVS, SVC_TEMPENTITY, org);
+	write_byte(TE_EXPLOSION);
+	write_coord(floatround(org[0]));
+	write_coord(floatround(org[1]));
+	write_coord(floatround(org[2]));
+	write_short(g_spr_boom);
+	write_byte(St_KindBarricade(g_kind[s]) ? 25 : 50);   // scale, tenths
+	write_byte(15);
+	write_byte(0);
+	message_end();
+	emit_sound(ent, CHAN_WEAPON, SB_SND_BOOM, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	if (!St_KindBarricade(g_kind[s]))
+	{
+		blast(ent, org);
+	}
+	unreport(s);
+	new side = g_side[s];
+	new foe = 3 - side;
+	if (attacker >= 1 && attacker <= g_maxplayers && st_side(attacker) == foe)
+	{
+		new bounty = St_Share(g_cost[s], pct(g_cv_bounty));
+		if (bounty > 0)
+		{
+			st_pool_add(foe, bounty);
+		}
+	}
+	chat_side(side, "[STRATEGY] Your %s was destroyed.", g_kname[g_kind[s]]);
+	if (g_kind[s] == ST_KIND_TRUCK)
+	{
+		chat_all("[STRATEGY] A command truck was destroyed.");
+	}
+	g_state[s] = ST_BSTATE_WRECK;
+	g_hp[s] = 0.0;
+	set_pev(ent, pev_takedamage, 0.0);
+	set_pev(ent, pev_iuser2, ST_BSTATE_WRECK);
+	look(s);
+	g_until[s] = get_gametime() + floatmax(get_pcvar_float(g_cv_wreck), 1.0);
+}
+
+/// A destroyed building's blast on the bodies round it (5.3: st_boom_damage within st_boom_radius), less with distance.
+blast(ent, const Float:org[3])
+{
+	new Float:radius = get_pcvar_float(g_cv_boom_rad), Float:damage = get_pcvar_float(g_cv_boom_dmg);
+	if (radius <= 0.0 || damage <= 0.0)
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id))
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(id, pev_origin, at);
+		new Float:d = get_distance_f(org, at);
+		if (d < radius)
+		{
+			ExecuteHamB(Ham_TakeDamage, id, ent, ent, damage * (1.0 - d / radius), SB_DMG_BLAST);
+		}
+	}
+}
+
+/// A slot's entity goes and the slot is free again.
+drop(s)
+{
+	if (g_ent[s] && pev_valid(g_ent[s]))
+	{
+		engfunc(EngFunc_RemoveEntity, g_ent[s]);
+	}
+	g_ent[s] = 0;
+	for (new side = 1; side <= 2; side++)
+	{
+		if (g_truck_slot[side] == s)
+		{
+			g_truck_slot[side] = -1;
+		}
+	}
+}
+
+/* ---- damage ------------------------------------------------------------------------------------- */
+
+/// The side an attacker fights for: a player's match side, else the entity's team (a building, a tower, a soldier; 99 the neutrals).
+attacker_side(attacker)
+{
+	if (attacker >= 1 && attacker <= g_maxplayers)
+	{
+		return st_side(attacker);
+	}
+	if (attacker > g_maxplayers && pev_valid(attacker))
+	{
+		return pev(attacker, pev_team);
+	}
+	return 0;
+}
+
+public fw_damage(ent, inflictor, attacker, Float:damage, bits)
+{
+	new s = slot_of(ent);
+	if (s < 0)
+	{
+		return HAM_IGNORED;
+	}
+	// The building keeps its own health: CBreakable never sees the wound.
+	if (!active() || st_phase() != ST_PHASE_PLAY || g_state[s] == ST_BSTATE_WRECK || damage <= 0.0)
+	{
+		return HAM_SUPERCEDE;
+	}
+	new who = attacker;
+	if ((who < 1 || !pev_valid(who)) && inflictor > 0 && pev_valid(inflictor))
+	{
+		who = pev(inflictor, pev_owner);
+	}
+	new side = attacker_side(who);
+	if (side == g_side[s])
+	{
+		return HAM_SUPERCEDE;   // its own side's fire does nothing
+	}
+	new bool:frame = (g_state[s] == ST_BSTATE_FRAME || (g_state[s] == ST_BSTATE_RAZING && g_prev[s] == ST_BSTATE_FRAME));
+	new share = St_DmgShare(St_DmgKind(bits), pct(g_cv_bdmg_bullet), frame, pct(g_cv_bdmg_frame), false);
+	new Float:hit = damage * float(share) / 10000.0;
+	if (who > g_maxplayers && pev_valid(who) && !(pev(who, pev_flags) & FL_MONSTER) && pev(who, pev_owner) > g_maxplayers)
+	{
+		who = pev(who, pev_owner);   // what a monster threw is its own
+	}
+	if (who > g_maxplayers && pev_valid(who) && (pev(who, pev_flags) & FL_MONSTER))
+	{
+		// mutants and defenders, roaming or placed (msscript's monsters): a third of their damage (12.5, 16)
+		hit *= get_pcvar_float(g_cv_bdmg_monster);
+	}
+	if (hit <= 0.0)
+	{
+		return HAM_SUPERCEDE;
+	}
+	new Float:now = get_gametime();
+	g_hp[s] -= hit;
+	g_last_hit[s] = now;
+	if (random(4) == 0)
+	{
+		emit_sound(ent, CHAN_BODY, SB_SND_METAL, 0.7, ATTN_NORM, 0, PITCH_NORM);
+	}
+	if (now >= g_warn_at[s])
+	{
+		g_warn_at[s] = now + floatmax(get_pcvar_float(g_cv_warn), 1.0);
+		chat_side(g_side[s], "[STRATEGY] Your %s is under attack.", g_kname[g_kind[s]]);
+	}
+	if (g_hp[s] <= 0.0)
+	{
+		destroy(s, who);
+		return HAM_SUPERCEDE;
+	}
+	stage_update(s);
+	set_pev(ent, pev_health, g_hp[s]);
+	return HAM_SUPERCEDE;
+}
+
+/// The skin follows the health (5.3).
+stage_update(s)
+{
+	new stage = St_DamageStage(floatround(g_hp[s]), floatround(g_maxhp[s]));
+	if (stage != g_stage[s])
+	{
+		g_stage[s] = stage;
+		look(s);
+	}
+}
+
+/* ---- the tick --------------------------------------------------------------------------------------- */
+
+public task_tick()
+{
+	if (!active())
+	{
+		return;
+	}
+	g_ticks++;
+	new Float:now = get_gametime();
+	new bool:play = (st_phase() == ST_PHASE_PLAY);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		g_wcount[s] = 0;
+	}
+	if (play)
+	{
+		gather_builders(now);
+	}
+	new bool:second = (g_ticks % 10 == 0);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s])
+		{
+			continue;
+		}
+		if (!pev_valid(g_ent[s]))
+		{
+			g_ent[s] = 0;
+			continue;
+		}
+		switch (g_state[s])
+		{
+			case ST_BSTATE_WRECK:
+			{
+				if (now >= g_until[s])
+				{
+					drop(s);
+				}
+				continue;
+			}
+			case ST_BSTATE_RAZING:
+			{
+				if (now >= g_until[s])
+				{
+					raze_end(s);
+					continue;
+				}
+				if (second)
+				{
+					smoke(s, 3);
+				}
+				continue;
+			}
+		}
+		if (!play)
+		{
+			continue;
+		}
+		new sum = worker_sum(s);
+		if (g_state[s] == ST_BSTATE_FRAME)
+		{
+			build_step(s, sum);
+		}
+		else if (g_wcount[s] > 0 && g_hp[s] < g_maxhp[s])
+		{
+			new per = St_RepairPerSecond(sum, get_pcvar_num(g_cv_repair), now < g_last_hit[s] + get_pcvar_float(g_cv_repair_pause));
+			if (per > 0)
+			{
+				g_hp[s] = floatmin(g_hp[s] + float(per) * SB_TICK, g_maxhp[s]);
+				set_pev(g_ent[s], pev_health, g_hp[s]);
+				stage_update(s);
+			}
+		}
+		if (g_state[s] == ST_BSTATE_DONE && g_kind[s] == ST_KIND_TOWER)
+		{
+			tower_tick(s, now);
+		}
+		if (second)
+		{
+			if (g_stage[s] > 0)
+			{
+				smoke(s, g_stage[s]);
+			}
+			if (g_kind[s] == ST_KIND_BARRACKS)
+			{
+				barracks_gate(s);
+			}
+		}
+	}
+	if (play)
+	{
+		research_tick();
+		demo_tick(now);
+	}
+	if (second)
+	{
+		adopted_tick();
+	}
+	ghosts_tick();
+}
+
+/// Who builds what this tick: each living player of a side holding E on, or working with the tool on, a building of his side.
+gather_builders(Float:now)
+{
+	new Float:engpct = get_pcvar_float(g_cv_eng_rate) * 100.0;
+	new eng_class = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	new most = clamp(get_pcvar_num(g_cv_workers), 1, SB_WMAX);
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id))
+		{
+			continue;
+		}
+		new side = st_side(id);
+		if (side != 1 && side != 2)
+		{
+			continue;
+		}
+		new s = -1, toolrate = 0;
+		if (g_tool_ent[id] && now < g_tool_until[id])
+		{
+			s = slot_of(g_tool_ent[id]);
+			toolrate = g_tool_rate[id];
+		}
+		else if (pev(id, pev_button) & IN_USE)
+		{
+			s = aim_slot(id, get_pcvar_float(g_cv_eng_range), side);
+		}
+		if (s < 0 || g_side[s] != side || g_state[s] == ST_BSTATE_WRECK || g_state[s] == ST_BSTATE_RAZING)
+		{
+			continue;
+		}
+		if (g_state[s] == ST_BSTATE_DONE && g_hp[s] >= g_maxhp[s])
+		{
+			continue;
+		}
+		new bool:eng = eng_class > 0 && tsm_class_of(id) == eng_class;
+		add_worker(s, St_WorkerRate(eng, floatround(engpct), toolrate), most);
+		if (!is_user_bot(id) && now >= g_bar_told[id])
+		{
+			g_bar_told[id] = now + 0.3;
+			work_bar(id, s);
+		}
+	}
+}
+
+/// A builder joins a frame's count: among the fastest most (St_WorkerCounts), taking a slower one's place when it is full.
+add_worker(s, rate, most)
+{
+	new n = g_wcount[s];
+	new slowest = 0, at = 0;
+	for (new i = 0; i < n; i++)
+	{
+		if (i == 0 || g_wrate[s][i] < slowest)
+		{
+			slowest = g_wrate[s][i];
+			at = i;
+		}
+	}
+	if (!St_WorkerCounts(rate, n, most, slowest))
+	{
+		return;
+	}
+	if (n < most)
+	{
+		g_wrate[s][n] = rate;
+		g_wcount[s] = n + 1;
+		return;
+	}
+	g_wrate[s][at] = rate;
+}
+
+worker_sum(s)
+{
+	new sum = 0;
+	for (new i = 0; i < g_wcount[s]; i++)
+	{
+		sum += g_wrate[s][i];
+	}
+	return sum;
+}
+
+/// One tick of a frame's building up (5.2): its builders' speed, or its own with nobody on it; its health rises with the work.
+build_step(s, sum)
+{
+	new rate = St_BuildRate(sum, g_wcount[s], pct(g_cv_auto));
+	if (rate <= 0)
+	{
+		return;
+	}
+	new before = St_FrameHealthPct(g_work[s], g_full[s], 10);
+	g_work[s] = min(g_work[s] + rate * SB_TICK_MS, g_full[s]);
+	new after = St_FrameHealthPct(g_work[s], g_full[s], 10);
+	g_hp[s] = floatmin(g_hp[s] + g_maxhp[s] * float(after - before) / 100.0, g_maxhp[s]);
+	if (g_wcount[s] > 0 && g_ticks % 8 == 0)
+	{
+		emit_sound(g_ent[s], CHAN_ITEM, SB_SND_HAMMER, 0.6, ATTN_NORM, 0, random_num(90, 110));
+	}
+	if (g_work[s] >= g_full[s])
+	{
+		finish(s, true);
+		return;
+	}
+	set_pev(g_ent[s], pev_fuser1, float(g_work[s]) / float(g_full[s]));
+	set_pev(g_ent[s], pev_health, g_hp[s]);
+}
+
+/// A builder sees what he works on.
+work_bar(id, s)
+{
+	new text[64];
+	new permille;
+	if (g_state[s] == ST_BSTATE_FRAME)
+	{
+		permille = g_full[s] > 0 ? (g_work[s] / max(g_full[s] / 1000, 1)) : 1000;
+		formatex(text, charsmax(text), "BUILDING %s", g_kname[g_kind[s]]);
+	}
+	else
+	{
+		permille = floatround(g_hp[s] * 1000.0 / g_maxhp[s]);
+		formatex(text, charsmax(text), "REPAIRING %s  %.0f / %.0f", g_kname[g_kind[s]], g_hp[s], g_maxhp[s]);
+	}
+	strtoupper(text);
+	if (h9vgui_supported(id))
+	{
+		h9vgui_notice_bar(id, "stb.work", text, clamp(permille, 0, 1000), 0.5, 255, 200, 80);
+	}
+	else
+	{
+		set_hudmessage(255, 200, 80, -1.0, 0.55, 0, 0.0, 0.5, 0.05, 0.2, 3);
+		show_hudmessage(id, "%s  %d%%", text, clamp(permille, 0, 1000) / 10);
+	}
+}
+
+/// Smoke from a hurt or razed building, more the worse it is; sparks under a quarter.
+smoke(s, how)
+{
+	new Float:org[3];
+	pev(g_ent[s], pev_origin, org);
+	org[2] += g_khz[g_kind[s]];
+	message_begin_f(MSG_PVS, SVC_TEMPENTITY, org);
+	write_byte(TE_SMOKE);
+	write_coord(floatround(org[0] + random_float(-16.0, 16.0)));
+	write_coord(floatround(org[1] + random_float(-16.0, 16.0)));
+	write_coord(floatround(org[2]));
+	write_short(g_spr_smoke);
+	write_byte(10 + how * 8);   // scale, tenths
+	write_byte(12);
+	message_end();
+	if (how >= 3)
+	{
+		message_begin_f(MSG_PVS, SVC_TEMPENTITY, org);
+		write_byte(TE_SPARKS);
+		write_coord(floatround(org[0] + random_float(-24.0, 24.0)));
+		write_coord(floatround(org[1] + random_float(-24.0, 24.0)));
+		write_coord(floatround(org[2] - random_float(0.0, g_khz[g_kind[s]] * 0.5)));
+		message_end();
+	}
+}
+
+/// A finished barracks takes respawns, but not while an enemy stands within st_barracks_enemy of it (11.2).
+barracks_gate(s)
+{
+	if (!g_spawn[s] || g_state[s] != ST_BSTATE_DONE)
+	{
+		return;
+	}
+	new Float:org[3];
+	pev(g_ent[s], pev_origin, org);
+	new Float:gap = get_pcvar_float(g_cv_bar_enemy);
+	new bool:enemy = false;
+	for (new id = 1; id <= g_maxplayers && !enemy; id++)
+	{
+		if (!is_user_alive(id) || st_side(id) != 3 - g_side[s])
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(id, pev_origin, at);
+		enemy = get_distance_f(org, at) <= gap;
+	}
+	if (enemy == g_spawn_open[s])
+	{
+		g_spawn_open[s] = !enemy;
+		st_spawn_report(g_spawn[s], !enemy);
+	}
+}
+
+/* ---- the MG Tower ---------------------------------------------------------------------------------- */
+
+bool:tower_may_shoot(s, target, const Float:muzzle[3], Float:at[3])
+{
+	new side = g_side[s];
+	if (target <= g_maxplayers)
+	{
+		if (!is_user_alive(target) || st_side(target) != 3 - side || !tsm_in_play(target))
+		{
+			return false;
+		}
+		// never at a cloaked Recon (the match mode's cloak hides him or fades him out)
+		if ((pev(target, pev_effects) & SB_EF_NODRAW) || (pev(target, pev_rendermode) != SB_RENDER_NORMAL && entity_amt(target) < 80.0))
+		{
+			return false;
+		}
+		pev(target, pev_origin, at);
+		at[2] += 8.0;
+	}
+	else
+	{
+		if (!pev_valid(target) || !(pev(target, pev_flags) & FL_MONSTER) || pev(target, pev_deadflag) != DEAD_NO)
+		{
+			return false;
+		}
+		new Float:hp;
+		pev(target, pev_health, hp);
+		if (hp <= 0.0)
+		{
+			return false;
+		}
+		new mark[16];
+		pev(target, pev_noise3, mark, charsmax(mark));
+		new team = pev(target, pev_team);
+		new bool:foe = equal(mark, "ms_hostile") || (team != 0 && team != side);
+		if (!foe)
+		{
+			return false;
+		}
+		new Float:mins[3], Float:maxs[3];
+		pev(target, pev_absmin, mins);
+		pev(target, pev_absmax, maxs);
+		for (new k = 0; k < 3; k++)
+		{
+			at[k] = (mins[k] + maxs[k]) / 2.0;
+		}
+	}
+	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range))
+	{
+		return false;
+	}
+	engfunc(EngFunc_TraceLine, muzzle, at, DONT_IGNORE_MONSTERS, g_ent[s], 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	return frac >= 1.0 || get_tr2(0, TR_pHit) == target;
+}
+
+Float:entity_amt(ent)
+{
+	new Float:amt;
+	pev(ent, pev_renderamt, amt);
+	return amt;
+}
+
+tower_tick(s, Float:now)
+{
+	new Float:rate = get_pcvar_float(g_cv_tower_rate);
+	if (rate <= 0.0 || now < g_shot_at[s])
+	{
+		return;
+	}
+	g_shot_at[s] = now + 1.0 / rate;
+	new ent = g_ent[s];
+	new Float:muzzle[3];
+	pev(ent, pev_origin, muzzle);
+	muzzle[2] += 42.0;
+	new best = 0, Float:bestd = 999999.0, Float:at[3], Float:aim[3];
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (tower_may_shoot(s, id, muzzle, at))
+		{
+			new Float:d = get_distance_f(muzzle, at);
+			if (d < bestd)
+			{
+				bestd = d;
+				best = id;
+				aim = at;
+			}
+		}
+	}
+	new other = -1;
+	while ((other = engfunc(EngFunc_FindEntityInSphere, other, muzzle, get_pcvar_float(g_cv_tower_range))) > 0)
+	{
+		if (other <= g_maxplayers || !tower_may_shoot(s, other, muzzle, at))
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(muzzle, at);
+		if (d < bestd)
+		{
+			bestd = d;
+			best = other;
+			aim = at;
+		}
+	}
+	if (!best)
+	{
+		return;
+	}
+	// the head turns to it: controller 0 the yaw about the body, 1 the pitch (-60 to 60)
+	new Float:dir[3];
+	for (new k = 0; k < 3; k++)
+	{
+		dir[k] = aim[k] - muzzle[k];
+	}
+	new Float:yaw = floatatan2(dir[1], dir[0], degrees) - g_yaw[s];
+	while (yaw < 0.0)
+	{
+		yaw += 360.0;
+	}
+	while (yaw >= 360.0)
+	{
+		yaw -= 360.0;
+	}
+	new Float:flat = floatsqroot(dir[0] * dir[0] + dir[1] * dir[1]);
+	new Float:pitch = floatclamp(floatatan2(dir[2], flat, degrees), -60.0, 60.0);
+	set_pev(ent, pev_controller_0, floatround(yaw * 255.0 / 360.0));
+	set_pev(ent, pev_controller_1, floatround((pitch + 60.0) * 255.0 / 120.0));
+	message_begin_f(MSG_PVS, SVC_TEMPENTITY, muzzle);
+	write_byte(TE_TRACER);
+	write_coord(floatround(muzzle[0]));
+	write_coord(floatround(muzzle[1]));
+	write_coord(floatround(muzzle[2]));
+	write_coord(floatround(aim[0]));
+	write_coord(floatround(aim[1]));
+	write_coord(floatround(aim[2]));
+	message_end();
+	emit_sound(ent, CHAN_WEAPON, SB_SND_FIRE, 0.8, ATTN_NORM, 0, PITCH_NORM);
+	ExecuteHamB(Ham_TakeDamage, best, ent, ent, get_pcvar_float(g_cv_tower_dmg), SB_DMG_BULLET | SB_DMG_NEVERGIB);
+}
+
+/* ---- aiming at a building ---------------------------------------------------------------------------- */
+
+eye_ray(id, Float:eye[3], Float:dir[3])
+{
+	new Float:ofs[3], Float:ang[3];
+	pev(id, pev_origin, eye);
+	pev(id, pev_view_ofs, ofs);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += ofs[k];
+	}
+	pev(id, pev_v_angle, ang);
+	engfunc(EngFunc_MakeVectors, ang);
+	global_get(glb_v_forward, dir);
+}
+
+/// The building of a side (0: any) a player aims at within range, the first along his sight before the world stops it: its slot, -1 none.
+aim_slot(id, Float:range, side)
+{
+	new Float:eye[3], Float:dir[3], Float:end[3];
+	eye_ray(id, eye, dir);
+	for (new k = 0; k < 3; k++)
+	{
+		end[k] = eye[k] + dir[k] * range;
+	}
+	engfunc(EngFunc_TraceLine, eye, end, IGNORE_MONSTERS, id, 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	new hit = get_tr2(0, TR_pHit);
+	new direct = (hit > g_maxplayers) ? slot_of(hit) : -1;
+	if (direct >= 0 && (side == 0 || g_side[direct] == side) && g_state[direct] != ST_BSTATE_WRECK)
+	{
+		return direct;
+	}
+	new Float:reach = range * frac + 8.0;
+	new best = -1, Float:bestt = 999999.0;
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_state[s] == ST_BSTATE_WRECK || (side && g_side[s] != side))
+		{
+			continue;
+		}
+		new Float:mins[3], Float:maxs[3], Float:org[3];
+		pev(g_ent[s], pev_absmin, mins);
+		pev(g_ent[s], pev_absmax, maxs);
+		pev(g_ent[s], pev_origin, org);
+		if (get_distance_f(eye, org) > reach + g_khx[g_kind[s]] + g_khy[g_kind[s]] + g_khz[g_kind[s]])
+		{
+			continue;
+		}
+		for (new Float:t = 0.0; t <= reach && t < bestt; t += 8.0)
+		{
+			new Float:p[3];
+			for (new k = 0; k < 3; k++)
+			{
+				p[k] = eye[k] + dir[k] * t;
+			}
+			if (p[0] >= mins[0] - 4.0 && p[0] <= maxs[0] + 4.0 && p[1] >= mins[1] - 4.0 && p[1] <= maxs[1] + 4.0
+				&& p[2] >= mins[2] - 4.0 && p[2] <= maxs[2] + 4.0)
+			{
+				best = s;
+				bestt = t;
+				break;
+			}
+		}
+	}
+	return best;
+}
+
+/* ---- who may place what --------------------------------------------------------------------------- */
+
+bool:is_engineer(id)
+{
+	new c = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	return c > 0 && tsm_class_of(id) == c;
+}
+
+/// Whether a kind is a defence an engineer may place (SETTLED: the MG Tower and the barricades).
+bool:is_defence(kind)
+{
+	return kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY || kind == ST_KIND_PAD || St_KindBarricade(kind);
+}
+
+/// Whether the commander is at his truck now (M1: within st_cmd_menu_reach of it, standing).
+bool:at_truck(id)
+{
+	new side = st_side(id);
+	if (side != 1 && side != 2)
+	{
+		return false;
+	}
+	new t = g_truck_slot[side];
+	if (t < 0 || !g_ent[t] || g_state[t] == ST_BSTATE_WRECK)
+	{
+		return false;
+	}
+	new Float:a[3], Float:b[3];
+	pev(id, pev_origin, a);
+	pev(g_ent[t], pev_origin, b);
+	return get_distance_f(a, b) <= get_pcvar_float(g_cv_cmd_reach);
+}
+
+/// Whether a player may place a kind at all (before where): the commander anything (base buildings at his truck), an engineer the defences.
+bool:may_place(id, kind)
+{
+	if (kind < ST_KIND_BARRACKS || kind > ST_KINDS || !is_user_alive(id))
+	{
+		return false;
+	}
+	if (kind == ST_KIND_SENTRY)
+	{
+		new amount;
+		if (st_kit_gadget(id, amount) == ST_GADGET_AMMO)
+		{
+			return false;   // an Engineer whose kit carries the ammo pack has no turret (st_loadout, 10.2)
+		}
+	}
+	if (st_is_commander(id) && (at_truck(id) || is_defence(kind)))
+	{
+		return true;
+	}
+	return is_defence(kind) && is_engineer(id);
+}
+
+/* ---- the ground ------------------------------------------------------------------------------------- */
+
+floor_under(const Float:at[3], Float:out[3])
+{
+	new Float:from[3], Float:to[3];
+	from[0] = at[0];
+	from[1] = at[1];
+	from[2] = at[2] + 32.0;
+	to[0] = at[0];
+	to[1] = at[1];
+	to[2] = at[2] - 512.0;
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	if (frac < 1.0)
+	{
+		get_tr2(0, TR_vecEndPos, out);
+		return;
+	}
+	out[0] = at[0];
+	out[1] = at[1];
+	out[2] = at[2];
+}
+
+/// A point of a footprint at org turned by yaw: along (its x) and across (its y).
+foot_point(const Float:org[3], Float:yaw, Float:along, Float:across, Float:out[3])
+{
+	new Float:c = floatcos(yaw, degrees), Float:s = floatsin(yaw, degrees);
+	out[0] = org[0] + c * along - s * across;
+	out[1] = org[1] + s * along + c * across;
+	out[2] = org[2];
+}
+
+/// Whether a standing body fits at a floor point (its feet there), clear of everything but skip.
+bool:body_fits(const Float:feet[3], skip)
+{
+	new Float:p[3];
+	p[0] = feet[0];
+	p[1] = feet[1];
+	p[2] = feet[2] + 37.0;
+	engfunc(EngFunc_TraceHull, p, p, DONT_IGNORE_MONSTERS, HULL_HUMAN, skip, 0);
+	return !get_tr2(0, TR_StartSolid) && !get_tr2(0, TR_AllSolid);
+}
+
+/// The ground's verdict on a footprint (St_PlaceGround): floor and slope under its corners and middle, room in it, and passages.
+ground_check(id, kind, Float:org[3], Float:yaw)
+{
+	new Float:hx = g_khx[kind], Float:hy = g_khy[kind];
+	new Float:low = 99999.0, Float:high = -99999.0, Float:least = 1.0;
+	new bool:floor_ok = true;
+	new Float:feet[5][3];
+	for (new i = 0; i < 5; i++)
+	{
+		new Float:p[3];
+		if (i == 4)
+		{
+			foot_point(org, yaw, 0.0, 0.0, p);
+		}
+		else
+		{
+			foot_point(org, yaw, (i & 1) ? hx : -hx, (i & 2) ? hy : -hy, p);
+		}
+		new Float:from[3], Float:to[3];
+		from[0] = p[0];
+		from[1] = p[1];
+		from[2] = org[2] + 48.0;
+		to[0] = p[0];
+		to[1] = p[1];
+		to[2] = org[2] - 64.0;
+		engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, id, 0);
+		new Float:frac;
+		get_tr2(0, TR_flFraction, frac);
+		if (frac >= 1.0 || get_tr2(0, TR_StartSolid))
+		{
+			floor_ok = false;
+			break;
+		}
+		get_tr2(0, TR_vecEndPos, feet[i]);
+		new Float:normal[3];
+		get_tr2(0, TR_vecPlaneNormal, normal);
+		least = floatmin(least, normal[2]);
+		low = floatmin(low, feet[i][2]);
+		high = floatmax(high, feet[i][2]);
+	}
+	new Float:mid[3];
+	mid[0] = org[0];
+	mid[1] = org[1];
+	mid[2] = org[2] + 16.0;
+	new contents = engfunc(EngFunc_PointContents, mid);
+	if (contents == CONTENTS_WATER || contents == CONTENTS_SLIME || contents == CONTENTS_LAVA || contents == CONTENTS_SOLID)
+	{
+		floor_ok = false;
+	}
+	new bool:room = true;
+	if (floor_ok)
+	{
+		org[2] = high;
+		// room: a standing body's hull over its middle and, for a big one, inside each corner and between
+		new Float:ix = floatmax(hx - 16.0, 0.0), Float:iy = floatmax(hy - 16.0, 0.0);
+		for (new a = -1; a <= 1 && room; a++)
+		{
+			for (new b = -1; b <= 1 && room; b++)
+			{
+				if ((a != 0 && ix < 16.0) || (b != 0 && iy < 16.0))
+				{
+					continue;
+				}
+				new Float:p[3], Float:f[3];
+				foot_point(org, yaw, ix * float(a), iy * float(b), p);
+				floor_under(p, f);
+				f[2] = floatmax(f[2], low);
+				room = body_fits(f, id);
+			}
+		}
+		if (room)
+		{
+			room = !overlaps(kind, org, yaw, -1, id);
+		}
+	}
+	new bool:passage = false;
+	if (floor_ok && room && !is_defence(kind))
+	{
+		passage = walls_off(kind, org, yaw);
+	}
+	new slope_least = floatround(floatcos(get_pcvar_float(g_cv_slope), degrees) * 1000.0);
+	return St_PlaceGround(room, floor_ok, floatround(least * 1000.0), slope_least, floatround(high - low), 24, passage);
+}
+
+/// Whether a footprint would overlap a living player or another building (touching is allowed), slot skip aside.
+bool:overlaps(kind, const Float:org[3], Float:yaw, skip, placer = 0)
+{
+	new Float:ex, Float:ey;
+	rot_box(g_khx[kind], g_khy[kind], yaw, ex, ey);
+	new Float:mins[3], Float:maxs[3];
+	mins[0] = org[0] - ex + 1.0;
+	mins[1] = org[1] - ey + 1.0;
+	mins[2] = org[2] + 1.0;
+	maxs[0] = org[0] + ex - 1.0;
+	maxs[1] = org[1] + ey - 1.0;
+	maxs[2] = org[2] + g_khz[kind] - 1.0;
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || s == skip)
+		{
+			continue;
+		}
+		new Float:a[3], Float:b[3];
+		pev(g_ent[s], pev_absmin, a);
+		pev(g_ent[s], pev_absmax, b);
+		if (a[0] < maxs[0] && b[0] > mins[0] && a[1] < maxs[1] && b[1] > mins[1] && a[2] < maxs[2] && b[2] > mins[2])
+		{
+			return true;
+		}
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id) || (id == placer && kind == ST_KIND_PAD))
+		{
+			continue;   // the match mode lifts its engineer onto his pad
+		}
+		new Float:a[3], Float:b[3];
+		pev(id, pev_absmin, a);
+		pev(id, pev_absmax, b);
+		if (a[0] < maxs[0] && b[0] > mins[0] && a[1] < maxs[1] && b[1] > mins[1] && a[2] < maxs[2] && b[2] > mins[2])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * Whether a building there would shut a passage (Apollo RP's walls_off, made for any footprint): people could stand on both its
+ * long sides but at neither end, or on both ends but at neither side.
+ */
+bool:walls_off(kind, const Float:org[3], Float:yaw)
+{
+	new bool:open[3][3];
+	new Float:hx = g_khx[kind] + 24.0, Float:hy = g_khy[kind] + 24.0;
+	for (new i = 0; i < 3; i++)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			if (i == 1 && k == 1)
+			{
+				continue;
+			}
+			new Float:p[3];
+			foot_point(org, yaw, hx * float(i - 1), hy * float(k - 1), p);
+			p[2] += 2.0;
+			new Float:f[3];
+			floor_under(p, f);
+			open[i][k] = body_fits(f, 0);
+		}
+	}
+	new bool:left = open[0][0] && open[0][1] && open[0][2];
+	new bool:right = open[2][0] && open[2][1] && open[2][2];
+	new bool:front = open[0][0] && open[1][0] && open[2][0];
+	new bool:back = open[0][2] && open[1][2] && open[2][2];
+	return (open[1][0] && open[1][2] && !left && !right) || (open[0][1] && open[2][1] && !front && !back);
+}
+
+/// Whether a door, a ladder, a button or a teleporter is beside a footprint (Apollo RP's near_what).
+bool:fixture_near(kind, const Float:org[3])
+{
+	new const what[][] = { "func_door", "func_door_rotating", "func_button", "func_rot_button", "trigger_teleport", "func_ladder" };
+	new cls[32], Float:at[3], ent = -1;
+	at[0] = org[0];
+	at[1] = org[1];
+	at[2] = org[2] + 30.0;
+	new Float:r = floatmax(g_khx[kind], g_khy[kind]) + 48.0;
+	while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, at, r)) > 0)
+	{
+		if (!pev_valid(ent))
+		{
+			continue;
+		}
+		pev(ent, pev_classname, cls, charsmax(cls));
+		for (new i = 0; i < sizeof what; i++)
+		{
+			if (equali(cls, what[i]))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// The nearest spawn point (the map's and the core's) to a footprint's edge: units, -1 none near.
+spawn_dist(kind, const Float:org[3])
+{
+	new const what[][] = { "info_player_deathmatch", "info_player_start", "info_player_team1", "info_player_team2" };
+	new Float:r = floatmax(g_khx[kind], g_khy[kind]);
+	new Float:best = -1.0;
+	for (new i = 0; i < sizeof what; i++)
+	{
+		new ent = -1;
+		while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", what[i])) > 0)
+		{
+			new Float:at[3];
+			pev(ent, pev_origin, at);
+			new Float:d = floatmax(get_distance_f(org, at) - r, 0.0);
+			if (best < 0.0 || d < best)
+			{
+				best = d;
+			}
+		}
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		new side, skind, bool:ready, Float:at[3];
+		if (!st_spawn_info(h, side, skind, ready, at))
+		{
+			continue;
+		}
+		new Float:d = floatmax(get_distance_f(org, at) - r, 0.0);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best < 0.0 ? -1 : floatround(best);
+}
+
+/// The nearest resource node to a footprint's edge: units, -1 none.
+node_dist(kind, const Float:org[3])
+{
+	new Float:r = floatmax(g_khx[kind], g_khy[kind]);
+	new Float:best = -1.0;
+	new n = st_node_count();
+	for (new h = 1; h <= n; h++)
+	{
+		new Float:at[3], Float:rich, zone, home, name[4];
+		if (!st_node_info(h, at, rich, zone, home, name, charsmax(name)))
+		{
+			continue;
+		}
+		new Float:d = floatmax(get_distance_f(org, at) - r, 0.0);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best < 0.0 ? -1 : floatround(best);
+}
+
+/// The nearest building or frame of the other side (not its barricades; its truck counts): units, -1 none.
+enemy_dist(side, const Float:org[3])
+{
+	new Float:best = -1.0;
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_side[s] == side || g_state[s] == ST_BSTATE_WRECK || St_KindBarricade(g_kind[s]))
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(g_ent[s], pev_origin, at);
+		new Float:d = get_distance_f(org, at);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best < 0.0 ? -1 : floatround(best);
+}
+
+/// Whether the place is in the side's reach (St_InReach): its truck, its finished barracks, for a barricade its held zones.
+bool:in_reach(side, kind, const Float:org[3])
+{
+	new truck = -1, bar = -1, zone = -1;
+	new Float:truckr = get_pcvar_float(g_cv_rad_truck);
+	new t = g_truck_slot[side];
+	if (t >= 0 && g_ent[t] && g_state[t] != ST_BSTATE_WRECK)
+	{
+		new Float:at[3];
+		pev(g_ent[t], pev_origin, at);
+		truck = floatround(get_distance_f(org, at));
+		new Float:bo[3], Float:by, Float:bb[4], Float:brad;
+		if (st_base_info(side, bo, by, bb, brad) && brad > 0.0)
+		{
+			truckr = brad;
+		}
+	}
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_side[s] != side || g_kind[s] != ST_KIND_BARRACKS || g_state[s] != ST_BSTATE_DONE)
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(g_ent[s], pev_origin, at);
+		new d = floatround(get_distance_f(org, at));
+		if (bar < 0 || d < bar)
+		{
+			bar = d;
+		}
+	}
+	new bool:barricade = St_KindBarricade(kind) || kind == ST_KIND_SENTRY;
+	if (barricade)
+	{
+		new zn = st_zone_count();
+		for (new z = 1; z <= zn; z++)
+		{
+			if (st_zone_owner(z) != side)
+			{
+				continue;
+			}
+			new name[4], Float:at[3], Float:radius, Float:height, base, start;
+			st_zone_info(z, name, charsmax(name), at, radius, height, base, start);
+			new d = floatround(get_distance_f(org, at));
+			if (zone < 0 || d < zone)
+			{
+				zone = d;
+			}
+		}
+	}
+	return St_InReach(truck, floatround(truckr), bar, get_pcvar_num(g_cv_rad_bar), barricade, zone, get_pcvar_num(g_cv_bar_reach));
+}
+
+/// The zone a point lies in (2D, the nearest centre where it lies in several), 0 none.
+zone_of_point(const Float:org[3])
+{
+	new best = 0, Float:bestd = 0.0;
+	new zn = st_zone_count();
+	for (new z = 1; z <= zn; z++)
+	{
+		new name[4], Float:at[3], Float:radius, Float:height, base, start;
+		st_zone_info(z, name, charsmax(name), at, radius, height, base, start);
+		new Float:dx = org[0] - at[0], Float:dy = org[1] - at[1];
+		new Float:d2 = dx * dx + dy * dy;
+		if (d2 <= radius * radius && (!best || d2 < bestd))
+		{
+			best = z;
+			bestd = d2;
+		}
+	}
+	return best;
+}
+
+/// Who is taking a zone now, from its tsm_cap (st_zones, docs\BOT_OBJECTIVES.txt 2.5): 0 nobody.
+zone_taker(z)
+{
+	new ent = -1;
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", "tsm_cap")) > 0)
+	{
+		if (pev(ent, pev_iuser1) == z)
+		{
+			new nm[12];
+			pev(ent, pev_netname, nm, charsmax(nm));
+			if (equal(nm, "st_zone"))
+			{
+				return (pev(ent, pev_iuser2) == 1) ? pev(ent, pev_iuser3) : 0;
+			}
+		}
+	}
+	return 0;
+}
+
+/// The node a refinery would go on near a point (the nearest within 192): its handle, 0 none; busy when a refinery or its wreck holds it.
+node_at(const Float:org[3], &bool:busy)
+{
+	busy = false;
+	new pick = 0, Float:best = 192.0;
+	new n = st_node_count();
+	for (new h = 1; h <= n; h++)
+	{
+		new Float:at[3], Float:rich, zone, home, name[4];
+		if (!st_node_info(h, at, rich, zone, home, name, charsmax(name)))
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(org, at);
+		if (d <= best)
+		{
+			best = d;
+			pick = h;
+		}
+	}
+	if (!pick)
+	{
+		return 0;
+	}
+	new Float:nwreck = get_pcvar_float(g_cv_node_wreck), Float:now = get_gametime();
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_kind[s] != ST_KIND_REFINERY || g_node[s] != pick)
+		{
+			continue;
+		}
+		// a refinery's wreck frees its node st_node_wreck_time after it fell (it stays on for st_wreck_time)
+		if (g_state[s] == ST_BSTATE_WRECK && now >= g_until[s] - get_pcvar_float(g_cv_wreck) + nwreck)
+		{
+			continue;
+		}
+		busy = true;
+	}
+	return pick;
+}
+
+bool:in_nobuild(kind, const Float:org[3])
+{
+	new Float:r = floatmax(g_khx[kind], g_khy[kind]);
+	for (new i = 0; i < g_nb_n; i++)
+	{
+		if (org[0] + r > g_nb_min[i][0] && org[0] - r < g_nb_max[i][0] && org[1] + r > g_nb_min[i][1] && org[1] - r < g_nb_max[i][1]
+			&& org[2] + g_khz[kind] > g_nb_min[i][2] && org[2] < g_nb_max[i][2])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool:on_wreck(kind, const Float:org[3], Float:yaw)
+{
+	new Float:ex, Float:ey;
+	rot_box(g_khx[kind], g_khy[kind], yaw, ex, ey);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_state[s] != ST_BSTATE_WRECK)
+		{
+			continue;
+		}
+		new Float:a[3], Float:b[3];
+		pev(g_ent[s], pev_absmin, a);
+		pev(g_ent[s], pev_absmax, b);
+		if (a[0] < org[0] + ex && b[0] > org[0] - ex && a[1] < org[1] + ey && b[1] > org[1] - ey)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// How many of a kind a side has standing, frames included; frames (unbuilt building frames) and bars (barricades) beside.
+side_counts(side, kind, &frames, &bars)
+{
+	new n = 0;
+	frames = 0;
+	bars = 0;
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_side[s] != side || g_state[s] == ST_BSTATE_WRECK)
+		{
+			continue;
+		}
+		if (g_kind[s] == kind)
+		{
+			n++;
+		}
+		if (St_KindBarricade(g_kind[s]))
+		{
+			bars++;
+		}
+		else if (g_state[s] == ST_BSTATE_FRAME || (g_state[s] == ST_BSTATE_RAZING && g_prev[s] == ST_BSTATE_FRAME))
+		{
+			frames++;
+		}
+	}
+	return n;
+}
+
+bool:has_finished(side, kind)
+{
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (g_ent[s] && g_side[s] == side && g_kind[s] == kind && g_state[s] == ST_BSTATE_DONE)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether the pool can pay a placer's price now: the commander's st_pool_spend rules (only in play, never below st_respawn_reserve, never while the chair is empty).
+bool:pool_can_pay(side, cost)
+{
+	if (cost <= 0)
+	{
+		return true;
+	}
+	if (st_phase() != ST_PHASE_PLAY || !st_commander(side))
+	{
+		return false;
+	}
+	new reserve = g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 150;
+	return St_CanSpend(st_pool_get(side), cost, true, reserve);
+}
+
+/*
+ * Every rule of 3.3, 4.2, 6.2 and 12.3 for a player placing a kind at org (the floor) facing yaw, in the order the placer is told
+ * them: ST_PLACE_OK or the first refusal. org is moved onto the floor (and onto the node for a refinery); node is the refinery's.
+ */
+place_check(id, kind, Float:org[3], Float:yaw, &node)
+{
+	new side = st_side(id);
+	node = 0;
+	new t = (side == 1 || side == 2) ? g_truck_slot[side] : -1;
+	if (t < 0 || !g_ent[t] || g_state[t] == ST_BSTATE_WRECK)
+	{
+		return ST_PLACE_NOTRUCK;
+	}
+	if (!is_defence(kind) && !at_truck(id))
+	{
+		return ST_PLACE_FAR;
+	}
+	if (get_gametime() < g_place_at[id])
+	{
+		return ST_PLACE_COOLDOWN;
+	}
+	new frames, bars;
+	new count = side_counts(side, kind, frames, bars);
+	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
+	{
+		count = adopted_count(side, kind);
+		new cap = (kind == ST_KIND_SENTRY) ? get_pcvar_num(g_cv_eng_turrets) : g_kcap[kind];
+		new why0 = St_PlaceLimits(true, 0, 0, count, cap, 0, 0, true);
+		if (why0 != ST_PLACE_OK)
+		{
+			return why0;
+		}
+	}
+	new bool:needs = true;
+	if (kind == ST_KIND_ARMORY || kind == ST_KIND_TOWER)
+	{
+		needs = has_finished(side, ST_KIND_BARRACKS);
+	}
+	else if (kind == ST_KIND_LAB)
+	{
+		needs = has_finished(side, ST_KIND_REFINERY);
+	}
+	else if (kind == ST_KIND_SCRAPWALL)
+	{
+		needs = st_research_done(side, ST_RES_BARRICADES);   // Reinforced Barricades (7)
+	}
+	new why = St_PlaceLimits(St_KindBarricade(kind), frames, get_pcvar_num(g_cv_frames_max), count, g_kcap[kind], bars, get_pcvar_num(g_cv_bar_max), needs);
+	if (why != ST_PLACE_OK)
+	{
+		return why;
+	}
+	if (kind == ST_KIND_REFINERY)
+	{
+		new bool:busy;
+		node = node_at(org, busy);
+		new zone = 0, owner = 0, taker = 0, defenders = 0;
+		if (node && !busy)
+		{
+			new Float:at[3], Float:rich, home, name[4];
+			st_node_info(node, at, rich, zone, home, name, charsmax(name));
+			floor_under(at, org);
+			if (zone > 0)
+			{
+				owner = max(st_zone_owner(zone), 0);
+				taker = zone_taker(zone);
+				defenders = st_zone_defenders(zone);
+			}
+		}
+		why = St_PlaceRefinery((node && !busy) ? node : 0, side, zone, owner, taker, defenders);
+		if (why != ST_PLACE_OK)
+		{
+			return why;
+		}
+	}
+	why = ground_check(id, kind, org, yaw);
+	if (why != ST_PLACE_OK)
+	{
+		return why;
+	}
+	new nodegap = (kind == ST_KIND_REFINERY) ? 0 : get_pcvar_num(g_cv_node_gap);
+	why = St_PlaceNear(spawn_dist(kind, org), get_pcvar_num(g_cv_spawn_gap), (kind == ST_KIND_REFINERY) ? -1 : node_dist(kind, org), nodegap,
+		enemy_dist(side, org), get_pcvar_num(g_cv_enemy_gap), fixture_near(kind, org));
+	if (why != ST_PLACE_OK)
+	{
+		return why;
+	}
+	if (kind != ST_KIND_REFINERY)
+	{
+		if (kind != ST_KIND_PAD && !in_reach(side, kind, org))
+		{
+			return ST_PLACE_REACH;
+		}
+		new z = zone_of_point(org);
+		if (z && st_zone_owner(z) == 3 - side)
+		{
+			return ST_PLACE_ENEMYZONE;
+		}
+	}
+	if (in_nobuild(kind, org))
+	{
+		return ST_PLACE_NOBUILD;
+	}
+	if (on_wreck(kind, org, yaw))
+	{
+		return ST_PLACE_WRECK;
+	}
+	if (!pool_can_pay(side, g_kcost[kind]))
+	{
+		return ST_PLACE_CREDITS;
+	}
+	return ST_PLACE_OK;
+}
+
+/* ---- the ghost ------------------------------------------------------------------------------------- */
+
+/// Where the ghost of a kind stands for a player: his aim, on the floor, pulled back from a wall; the yaw his turn and the kind say.
+ghost_spot(id, kind, Float:org[3], &Float:yaw)
+{
+	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
+	{
+		// where the match mode puts them: the turret 64 ahead on his level, facing his way; the pad under his feet
+		new Float:p[3], Float:ang[3];
+		pev(id, pev_origin, p);
+		pev(id, pev_v_angle, ang);
+		yaw = (kind == ST_KIND_SENTRY) ? ang[1] : 0.0;
+		if (kind == ST_KIND_SENTRY)
+		{
+			p[0] += floatcos(ang[1], degrees) * 64.0;
+			p[1] += floatsin(ang[1], degrees) * 64.0;
+		}
+		floor_under(p, org);
+		return;
+	}
+	new Float:eye[3], Float:dir[3], Float:end[3];
+	eye_ray(id, eye, dir);
+	new Float:range = get_pcvar_float(g_cv_place_range);
+	for (new k = 0; k < 3; k++)
+	{
+		end[k] = eye[k] + dir[k] * range;
+	}
+	engfunc(EngFunc_TraceLine, eye, end, IGNORE_MONSTERS, id, 0);
+	new Float:hit[3], Float:normal[3], Float:frac;
+	get_tr2(0, TR_vecEndPos, hit);
+	get_tr2(0, TR_vecPlaneNormal, normal);
+	get_tr2(0, TR_flFraction, frac);
+	new Float:flat = floatsqroot(dir[0] * dir[0] + dir[1] * dir[1]);
+	if (frac < 1.0 && normal[2] < 0.7 && flat > 0.01)
+	{
+		new Float:back = floatmax(g_khx[kind], g_khy[kind]) + 8.0;
+		hit[0] -= dir[0] / flat * back;
+		hit[1] -= dir[1] / flat * back;
+	}
+	floor_under(hit, org);
+	new Float:ang[3];
+	pev(id, pev_v_angle, ang);
+	if (St_KindBarricade(kind))
+	{
+		// across his sight, snapped to 15 degrees (6.2)
+		yaw = float(St_SnapYaw(floatround(ang[1]) + 90 + g_gturn[id], 15));
+	}
+	else
+	{
+		// its front looks at him
+		yaw = float(St_SnapYaw(floatround(ang[1]) + 180 + g_gturn[id], 15));
+	}
+}
+
+ghost_on(id, kind)
+{
+	if (!g_ghost[id] || !pev_valid(g_ghost[id]))
+	{
+		new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+		if (ent <= 0)
+		{
+			return;
+		}
+		set_pev(ent, pev_classname, "st_ghost");
+		set_pev(ent, pev_movetype, SB_MT_NONE);
+		set_pev(ent, pev_solid, SB_SOLID_NOT);
+		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
+		set_pev(ent, pev_renderamt, 100.0);
+		set_pev(ent, pev_renderfx, SB_FX_SHELL);
+		set_pev(ent, pev_owner, id);
+		g_ghost[id] = ent;
+	}
+	new model[64];
+	kind_model(kind, st_side(id), model, charsmax(model));
+	engfunc(EngFunc_SetModel, g_ghost[id], model);
+	set_pev(g_ghost[id], pev_scale, g_kmscale[kind]);
+	g_gkind[id] = kind;
+	g_gturn[id] = 0;
+	if (!g_fw_pack)
+	{
+		g_fw_pack = register_forward(FM_AddToFullPack, "fw_pack", 0);
+	}
+	ghost_move(id);
+}
+
+ghost_off(id)
+{
+	if (g_ghost[id] && pev_valid(g_ghost[id]))
+	{
+		engfunc(EngFunc_RemoveEntity, g_ghost[id]);
+	}
+	g_ghost[id] = 0;
+	g_gkind[id] = 0;
+	if (g_fw_pack)
+	{
+		for (new p = 1; p < SB_SLOTS; p++)
+		{
+			if (g_ghost[p])
+			{
+				return;
+			}
+		}
+		unregister_forward(FM_AddToFullPack, g_fw_pack, 0);
+		g_fw_pack = 0;
+	}
+}
+
+/// The ghost follows its placer's aim, green where it may stand, red where not, and says why.
+ghost_move(id)
+{
+	new ent = g_ghost[id];
+	if (!ent || !pev_valid(ent))
+	{
+		return;
+	}
+	new kind = g_gkind[id];
+	new Float:org[3], Float:yaw;
+	ghost_spot(id, kind, org, yaw);
+	new node;
+	new why = place_check(id, kind, org, yaw, node);
+	if (why == ST_PLACE_COOLDOWN)
+	{
+		why = ST_PLACE_OK;   // a moment's wait is no reason to paint it red
+	}
+	g_gwhy[id] = why;
+	g_gnode[id] = node;
+	g_gorg[id] = org;
+	g_gyaw[id] = yaw;
+	new Float:ang[3];
+	ang[1] = yaw;
+	set_pev(ent, pev_angles, ang);
+	engfunc(EngFunc_SetOrigin, ent, org);
+	new Float:tint[3];
+	tint[0] = (why == ST_PLACE_OK) ? 0.0 : 255.0;
+	tint[1] = (why == ST_PLACE_OK) ? 255.0 : 30.0;
+	tint[2] = (why == ST_PLACE_OK) ? 60.0 : 30.0;
+	set_pev(ent, pev_rendercolor, tint);
+}
+
+ghosts_tick()
+{
+	new bool:say = (g_ticks % 4 == 0);
+	for (new id = 1; id < SB_SLOTS; id++)
+	{
+		if (!g_ghost[id])
+		{
+			continue;
+		}
+		if (!is_user_alive(id) || !may_place(id, g_gkind[id]))
+		{
+			ghost_off(id);
+			continue;
+		}
+		ghost_move(id);
+		if (say)
+		{
+			new text[96];
+			formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
+			new bool:ok = (g_gwhy[id] == ST_PLACE_OK);
+			if (h9vgui_supported(id))
+			{
+				h9vgui_notice(id, "stb.place", H9V_NOTICE_BANNER, text, 0.6, 0.1, ok ? 80 : 255, ok ? 255 : 80, 80, -1.0, 0.62);
+			}
+			else
+			{
+				set_hudmessage(ok ? 80 : 255, ok ? 255 : 80, 80, -1.0, 0.62, 0, 0.0, 0.6, 0.05, 0.1, 4);
+				show_hudmessage(id, "%s", text);
+			}
+		}
+	}
+}
+
+/// A ghost is drawn for its placer alone.
+public fw_pack(es, e, ent, host, hostflags, player, pset)
+{
+	if (player || ent <= g_maxplayers || !pev_valid(ent))
+	{
+		return FMRES_IGNORED;
+	}
+	new owner = pev(ent, pev_owner);
+	if (owner >= 1 && owner < SB_SLOTS && g_ghost[owner] == ent && host != owner)
+	{
+		forward_return(FMV_CELL, 0);
+		return FMRES_SUPERCEDE;
+	}
+	return FMRES_IGNORED;
+}
+
+/// The placer confirms: every rule again, the pool pays, the frame stands.
+place_now(id)
+{
+	new kind = g_gkind[id];
+	if (!kind || !may_place(id, kind))
+	{
+		return;
+	}
+	ghost_move(id);
+	new Float:org[3], Float:yaw = g_gyaw[id];
+	org = g_gorg[id];
+	new node;
+	new why = place_check(id, kind, org, yaw, node);
+	if (why != ST_PLACE_OK)
+	{
+		client_print(id, print_center, "%s", g_reason[why]);
+		return;
+	}
+	new side = st_side(id);
+	new cost = g_kcost[kind];
+	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
+	{
+		place_matchmode(id, kind, side, cost);
+		return;
+	}
+	if (cost > 0)
+	{
+		new bool:paid;
+		if (st_is_commander(id))
+		{
+			paid = st_pool_spend(id, cost) != 0;
+		}
+		else
+		{
+			// an engineer's defence, from the same pool on the same terms (pool_can_pay); the core's st_pool_spend is the commander's alone
+			paid = pool_can_pay(side, cost);
+			if (paid)
+			{
+				st_pool_add(side, -cost);
+			}
+		}
+		if (!paid)
+		{
+			client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+			return;
+		}
+	}
+	new s = make(kind, side, org, yaw, false, cost, node, true);
+	if (s < 0)
+	{
+		st_pool_add(side, cost);
+		client_print(id, print_center, "No more buildings can stand on this map.");
+		return;
+	}
+	g_place_at[id] = get_gametime() + get_pcvar_float(g_cv_place_cd);
+	emit_sound(g_ent[s], CHAN_AUTO, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	new name[32];
+	get_user_name(id, name, charsmax(name));
+	chat_side(side, "[STRATEGY] %s placed a %s (%d credits). Build it up with your build tool (or hold E on it).", name, g_kname[kind], cost);
+}
+
+/* ---- razing (3.4) -------------------------------------------------------------------------------------- */
+
+raze_start(id, s)
+{
+	if (!st_is_commander(id) || !at_truck(id) || s < 0 || !g_ent[s] || g_side[s] != st_side(id) || g_kind[s] == ST_KIND_TRUCK
+		|| g_state[s] == ST_BSTATE_WRECK)
+	{
+		client_print(id, print_center, "Only your side's commander, at his truck, razes his side's buildings.");
+		return;
+	}
+	if (g_state[s] == ST_BSTATE_RAZING)
+	{
+		g_state[s] = g_prev[s];
+		look(s);
+		chat_side(g_side[s], "[STRATEGY] The commander kept the %s.", g_kname[g_kind[s]]);
+		return;
+	}
+	if (St_KindBarricade(g_kind[s]))
+	{
+		new back = St_RazeRefund(g_cost[s], true, true, 0, 0, pct(g_cv_raze_refund), pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+		if (back > 0)
+		{
+			st_pool_add(g_side[s], back);
+		}
+		client_print(id, print_center, "%s razed: %d credits back.", g_kname[g_kind[s]], back);
+		drop(s);
+		return;
+	}
+	g_prev[s] = g_state[s];
+	g_state[s] = ST_BSTATE_RAZING;
+	g_until[s] = get_gametime() + floatmax(get_pcvar_float(g_cv_raze_time), 0.1);
+	look(s);
+	chat_side(g_side[s], "[STRATEGY] The commander is razing the %s (%.0f s; .raze on it again keeps it).", g_kname[g_kind[s]],
+		get_pcvar_float(g_cv_raze_time));
+}
+
+/// The raze's time is up: the building goes without a blast, and gives back what St_RazeRefund says.
+raze_end(s)
+{
+	new bool:finished = (g_prev[s] == ST_BSTATE_DONE);
+	new back = St_RazeRefund(g_cost[s], false, finished, floatround(g_hp[s]), floatround(g_maxhp[s]), pct(g_cv_raze_refund),
+		pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+	unreport(s);
+	if (back > 0)
+	{
+		st_pool_add(g_side[s], back);
+	}
+	chat_side(g_side[s], "[STRATEGY] The %s is razed: %d credits back.", g_kname[g_kind[s]], back);
+	drop(s);   // a razed refinery's node is free at once
+}
+
+/* ---- the match mode's own pieces (the Engineer's kit) --------------------------------------------------------- */
+
+/*
+ * The Engineer's sentry turret and transporter pad are ts_matchmode's (.turret, .transporter: turret_place, turret_damage,
+ * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc cmd_turret_console,
+ * cmd_transporter_console), which stand them with every check and rule of theirs (an engineer's one turret and two pads a
+ * round, which in Strategy's one long round is the match; .pickup gives a place back), and only charges the pool, keeps
+ * st_eng_turret_max and the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them.
+ */
+place_matchmode(id, kind, side, cost)
+{
+	// the match mode's own console command (cmd_turret_console, cmd_transporter_console: .turret's and .transporter's every check),
+	// and the new piece found as the one of its classname and side that was not there before
+	new cls[16];
+	copy(cls, charsmax(cls), kind == ST_KIND_SENTRY ? "turret" : "transporter");
+	new had[SB_ADOPT_MAX], nhad = 0, e = -1;
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", cls)) > 0 && nhad < SB_ADOPT_MAX)
+	{
+		had[nhad++] = e;
+	}
+	if (callfunc_begin(kind == ST_KIND_SENTRY ? "cmd_turret_console" : "cmd_transporter_console", "ts_matchmode.amxx") != 1)
+	{
+		client_print(id, print_center, "This server's match mode cannot place it.");
+		return;
+	}
+	callfunc_push_int(id);
+	callfunc_end();
+	new ent = 0;
+	e = -1;
+	while (!ent && (e = engfunc(EngFunc_FindEntityByString, e, "classname", cls)) > 0)
+	{
+		if (pev(e, pev_team) != side || slot_of(e) >= 0)
+		{
+			continue;   // the other side's, or an MG Tower of st_build's own
+		}
+		new bool:old = false;
+		for (new i = 0; i < nhad && !old; i++)
+		{
+			old = (had[i] == e);
+		}
+		if (!old)
+		{
+			ent = e;
+		}
+	}
+	if (!ent)
+	{
+		return;   // the match mode refused it, and said why
+	}
+	if (cost > 0)
+	{
+		if (st_is_commander(id))
+		{
+			st_pool_spend(id, cost);
+		}
+		else
+		{
+			st_pool_add(side, -cost);
+		}
+	}
+	g_place_at[id] = get_gametime() + get_pcvar_float(g_cv_place_cd);
+	for (new a = 0; a < SB_ADOPT_MAX; a++)
+	{
+		if (!g_ad_ent[a])
+		{
+			g_ad_ent[a] = ent;
+			g_ad_kind[a] = kind;
+			g_ad_side[a] = side;
+			g_ad_handle[a] = st_building_register(side, ent, g_kbld[kind], cost);
+			if (g_ad_handle[a])
+			{
+				st_building_ready(g_ad_handle[a], true);
+			}
+			break;
+		}
+	}
+}
+
+/// A side's match-mode pieces of a kind standing.
+adopted_count(side, kind)
+{
+	new n = 0;
+	for (new a = 0; a < SB_ADOPT_MAX; a++)
+	{
+		if (g_ad_ent[a] && g_ad_side[a] == side && g_ad_kind[a] == kind)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Once a second: a piece the match mode has taken away (destroyed: it stops taking damage; packed up; cleared) is reported gone.
+adopted_tick()
+{
+	new cls[16];
+	for (new a = 0; a < SB_ADOPT_MAX; a++)
+	{
+		new ent = g_ad_ent[a];
+		if (!ent)
+		{
+			continue;
+		}
+		new bool:gone = !pev_valid(ent);
+		if (!gone)
+		{
+			pev(ent, pev_classname, cls, charsmax(cls));
+			gone = !equal(cls, g_ad_kind[a] == ST_KIND_SENTRY ? "turret" : "transporter") || pev(ent, pev_team) != g_ad_side[a]
+				|| pev(ent, pev_takedamage) == 0;
+		}
+		if (gone)
+		{
+			adopted_drop(a);
+		}
+	}
+}
+
+adopted_drop(a)
+{
+	if (g_ad_handle[a])
+	{
+		st_building_report(g_ad_handle[a], false);
+	}
+	g_ad_ent[a] = 0;
+	g_ad_handle[a] = 0;
+}
+
+public cmd_kit_turret(id)
+{
+	return kit_command(id, ST_KIND_SENTRY);
+}
+
+public cmd_kit_pad(id)
+{
+	return kit_command(id, ST_KIND_PAD);
+}
+
+/// .turret / .transporter on a Strategy map: the kit's ghost for it (paid from the pool); elsewhere the match mode's own, untouched.
+kit_command(id, kind)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!may_place(id, kind))
+	{
+		client_print(id, print_chat, "[STRATEGY] An Engineer places the defences, from the construction kit (.build).");
+		return PLUGIN_HANDLED;
+	}
+	ghost_on(id, kind);
+	place_menu(id);
+	return PLUGIN_HANDLED;
+}
+
+/* ---- research (7) ---------------------------------------------------------------------------------------- */
+
+/// Whether a side has a finished Research Lab standing (not being razed): research runs only then, and pauses without one.
+bool:lab_ready(side)
+{
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (g_ent[s] && g_side[s] == side && g_kind[s] == ST_KIND_LAB && g_state[s] == ST_BSTATE_DONE)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+research_tick()
+{
+	for (new side = 1; side <= 2; side++)
+	{
+		new item = g_res_item[side];
+		if (!item || !lab_ready(side))
+		{
+			continue;
+		}
+		g_res_work[side] += 100 * SB_TICK_MS;   // one lab's work: an ordinary builder's speed (100%) for the tick
+		if (g_res_work[side] < g_res_full[side])
+		{
+			continue;
+		}
+		g_res_item[side] = 0;
+		st_research_set(side, item, true);
+		chat_side(side, "[STRATEGY] Research finished: %s.", g_res_name[item]);
+	}
+}
+
+/// Reinforced Barricades makes every barricade of the side stronger, those standing too (6.1).
+public st_research_changed(side, item, bool:done)
+{
+	if (!active() || !done || item != ST_RES_BARRICADES || side < 1 || side > 2)
+	{
+		return;
+	}
+	new Float:more = get_pcvar_float(g_cv_bar_res_hp);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_side[s] != side || !St_KindBarricade(g_kind[s]) || g_state[s] == ST_BSTATE_WRECK)
+		{
+			continue;
+		}
+		new Float:base = float(g_khp[g_kind[s]]);
+		if (g_maxhp[s] > base + 1.0)
+		{
+			continue;   // made after the research: it has it already
+		}
+		g_maxhp[s] = base * (1.0 + more);
+		g_hp[s] += base * more;
+		set_pev(g_ent[s], pev_max_health, g_maxhp[s]);
+		set_pev(g_ent[s], pev_health, g_hp[s]);
+	}
+}
+
+public cmd_research(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	research_menu(id);
+	return PLUGIN_HANDLED;
+}
+
+/// The commander's research menu: each item M1 offers, its cost and time, done, under way or what it needs; and cancelling.
+research_menu(id)
+{
+	new side = st_side(id);
+	if (!st_is_commander(id) || !at_truck(id))
+	{
+		client_print(id, print_chat, "[STRATEGY] Only the commander starts research, at his command truck.");
+		return;
+	}
+	new bool:lab = lab_ready(side);
+	new text[640], len = 0, keys = (1 << 9), key = 1;
+	len += formatex(text[len], charsmax(text) - len, "\yResearch -- %d credits^n", st_pool_get(side));
+	if (!lab)
+	{
+		len += formatex(text[len], charsmax(text) - len, "\dBuild a Research Lab first.^n");
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n");
+	for (new k = 0; k < 10; k++)
+	{
+		g_res_keys[id][k] = 0;
+	}
+	for (new item = 1; item <= SB_RES_ITEMS && key <= 7; item++)
+	{
+		new need = g_res_need[item];
+		if (need < 0)
+		{
+			continue;   // not in this milestone
+		}
+		g_res_keys[id][key] = item;
+		new state_text[40];
+		new bool:may = false;
+		if (st_research_done(side, item))
+		{
+			copy(state_text, charsmax(state_text), "done");
+		}
+		else if (g_res_item[side] == item)
+		{
+			formatex(state_text, charsmax(state_text), "%d%%%s", St_CapPercent(g_res_work[side], g_res_full[side]), lab ? "" : ", paused");
+		}
+		else if (need > 0 && !st_research_done(side, need))
+		{
+			formatex(state_text, charsmax(state_text), "needs %s", g_res_name[need]);
+		}
+		else
+		{
+			formatex(state_text, charsmax(state_text), "%d cr, %d s", g_res_cost[item], g_res_time[item]);
+			may = lab && !g_res_item[side];
+		}
+		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %s^n", may ? "\w" : "\d", key, g_res_name[item], state_text);
+		if (may)
+		{
+			keys |= (1 << (key - 1));
+		}
+		key++;
+	}
+	if (g_res_item[side])
+	{
+		g_res_keys[id][8] = -1;
+		len += formatex(text[len], charsmax(text) - len, "^n\w8. Cancel %s^n", g_res_name[g_res_item[side]]);
+		keys |= (1 << 7);
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n\w0. Close");
+	h9vgui_show_menu(id, keys, text, -1, "ST Research", "stb.research", "Research");
+}
+
+public menu_research(id, item)
+{
+	if (!active() || item == 9)
+	{
+		return PLUGIN_HANDLED;
+	}
+	new side = st_side(id);
+	new what = g_res_keys[id][item + 1];
+	if (!st_is_commander(id) || !at_truck(id) || side < 1 || side > 2)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (what == -1)
+	{
+		new cur = g_res_item[side];
+		if (cur)
+		{
+			new back = St_ResearchRefund(g_res_paid[side], g_res_work[side], g_res_full[side], pct(g_cv_res_refund), pct(g_cv_res_partial));
+			g_res_item[side] = 0;
+			if (back > 0)
+			{
+				st_pool_add(side, back);
+			}
+			chat_side(side, "[STRATEGY] The commander cancelled %s: %d credits back.", g_res_name[cur], back);
+		}
+		return PLUGIN_HANDLED;
+	}
+	if (what < 1 || what > SB_RES_ITEMS || g_res_item[side] || !lab_ready(side) || st_research_done(side, what)
+		|| (g_res_need[what] > 0 && !st_research_done(side, g_res_need[what])) || g_res_need[what] < 0)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!st_pool_spend(id, g_res_cost[what]))
+	{
+		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+		return PLUGIN_HANDLED;
+	}
+	g_res_item[side] = what;
+	g_res_work[side] = 0;
+	g_res_full[side] = St_BuildFull(g_res_time[what]);
+	g_res_paid[side] = g_res_cost[what];
+	chat_side(side, "[STRATEGY] Research started: %s (%d s).", g_res_name[what], g_res_time[what]);
+	return PLUGIN_HANDLED;
+}
+
+/* ---- demolition charges (the Breacher's gadget) ---------------------------------------------------------- */
+
+public fw_spawn(id)
+{
+	if (id >= 1 && id < SB_SLOTS)
+	{
+		g_demo_used[id] = 0;   // a new life carries its kit's charges again
+	}
+}
+
+public cmd_demo(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	demo_plant(id);
+	return PLUGIN_HANDLED;
+}
+
+/// A demolition charge on the enemy building (or frame, or barricade) a player aims at within st_eng_range, from his kit's.
+demo_plant(id)
+{
+	if (!is_user_alive(id) || st_phase() != ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new amount = 0;
+	if (st_kit_gadget(id, amount) != ST_GADGET_DEMO || amount <= 0)
+	{
+		client_print(id, print_center, "Your kit carries no demolition charges.");
+		return;
+	}
+	if (g_demo_used[id] >= amount)
+	{
+		client_print(id, print_center, "You have no demolition charge left.");
+		return;
+	}
+	new side = st_side(id);
+	new s = aim_slot(id, get_pcvar_float(g_cv_eng_range), 0);
+	if (s < 0 || g_side[s] == side || g_state[s] == ST_BSTATE_WRECK)
+	{
+		client_print(id, print_center, "Aim at an enemy building to plant a charge.");
+		return;
+	}
+	new c = -1;
+	for (new i = 0; i < SB_DEMO_MAX; i++)
+	{
+		if (!g_demo_ent[i])
+		{
+			c = i;
+			break;
+		}
+	}
+	if (c < 0)
+	{
+		return;
+	}
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+	if (ent <= 0)
+	{
+		return;
+	}
+	// on the side of the building nearest him
+	new Float:p[3], Float:a[3], Float:b[3], Float:at[3];
+	pev(id, pev_origin, p);
+	pev(g_ent[s], pev_absmin, a);
+	pev(g_ent[s], pev_absmax, b);
+	for (new k = 0; k < 3; k++)
+	{
+		at[k] = floatclamp(p[k], a[k], b[k]);
+	}
+	set_pev(ent, pev_classname, "st_charge");
+	if (g_demo_mdl)
+	{
+		engfunc(EngFunc_SetModel, ent, SB_DEMO_MDL);
+	}
+	set_pev(ent, pev_movetype, SB_MT_NONE);
+	set_pev(ent, pev_solid, SB_SOLID_NOT);
+	set_pev(ent, pev_owner, id);
+	engfunc(EngFunc_SetOrigin, ent, at);
+	g_demo_ent[c] = ent;
+	g_demo_slot[c] = s;
+	g_demo_by[c] = id;
+	g_demo_at[c] = get_gametime() + floatmax(get_pcvar_float(g_cv_demo_fuse), 1.0);
+	g_demo_used[id]++;
+	emit_sound(ent, CHAN_ITEM, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	client_print(id, print_center, "Charge planted on the %s: %.0f s. Get clear.", g_kname[g_kind[s]], get_pcvar_float(g_cv_demo_fuse));
+	if (g_side[s] == 1 || g_side[s] == 2)
+	{
+		chat_side(g_side[s], "[STRATEGY] A demolition charge is on your %s!", g_kname[g_kind[s]]);
+	}
+}
+
+demo_drop(c)
+{
+	if (g_demo_ent[c] && pev_valid(g_demo_ent[c]))
+	{
+		engfunc(EngFunc_RemoveEntity, g_demo_ent[c]);
+	}
+	g_demo_ent[c] = 0;
+}
+
+/// The charges beep each second and go off at their time: st_demo_damage to the building they are on, a blast round them.
+demo_tick(Float:now)
+{
+	for (new c = 0; c < SB_DEMO_MAX; c++)
+	{
+		new ent = g_demo_ent[c];
+		if (!ent)
+		{
+			continue;
+		}
+		if (!pev_valid(ent))
+		{
+			g_demo_ent[c] = 0;
+			continue;
+		}
+		if (now < g_demo_at[c])
+		{
+			if (g_ticks % 10 == 0)
+			{
+				emit_sound(ent, CHAN_ITEM, "buttons/blip1.wav", 0.8, ATTN_NORM, 0, PITCH_NORM);
+			}
+			continue;
+		}
+		new Float:org[3];
+		pev(ent, pev_origin, org);
+		message_begin_f(MSG_PVS, SVC_TEMPENTITY, org);
+		write_byte(TE_EXPLOSION);
+		write_coord(floatround(org[0]));
+		write_coord(floatround(org[1]));
+		write_coord(floatround(org[2]));
+		write_short(g_spr_boom);
+		write_byte(40);
+		write_byte(15);
+		write_byte(0);
+		message_end();
+		new s = g_demo_slot[c];
+		new by = g_demo_by[c];
+		if (s >= 0 && g_ent[s] && g_state[s] != ST_BSTATE_WRECK)
+		{
+			ExecuteHamB(Ham_TakeDamage, g_ent[s], ent, (by >= 1 && is_user_connected(by)) ? by : ent, get_pcvar_float(g_cv_demo_damage), SB_DMG_BLAST);
+		}
+		blast(ent, org);
+		demo_drop(c);
+	}
+}
+
+/* ---- the menus and commands ----------------------------------------------------------------------------- */
+
+public cmd_build(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	open_menu(id);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_raze(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	ask_raze(id);
+	return PLUGIN_HANDLED;
+}
+
+/// st_build_menu(id): the construction kit's menu, with what this player may place. 1 when it opened.
+public nat_build_menu(plugin, params)
+{
+	new id = get_param(1);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		return 0;
+	}
+	return open_menu(id);
+}
+
+/// st_build_work(id, ent, rate): one stroke of the build tool on ent (building up or repairing), at rate percent (0: the class's). 1 when it counts.
+public nat_build_work(plugin, params)
+{
+	new id = get_param(1), ent = get_param(2), rate = get_param(3);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_alive(id) || st_phase() != ST_PHASE_PLAY)
+	{
+		return 0;
+	}
+	new s = slot_of(ent);
+	if (s < 0 || g_side[s] != st_side(id) || g_state[s] == ST_BSTATE_WRECK || g_state[s] == ST_BSTATE_RAZING)
+	{
+		return 0;
+	}
+	if (g_state[s] == ST_BSTATE_DONE && g_hp[s] >= g_maxhp[s])
+	{
+		return 0;
+	}
+	new Float:a[3], Float:b[3], Float:p[3];
+	pev(id, pev_origin, p);
+	pev(ent, pev_absmin, a);
+	pev(ent, pev_absmax, b);
+	new Float:dx = floatmax(floatmax(a[0] - p[0], p[0] - b[0]), 0.0);
+	new Float:dy = floatmax(floatmax(a[1] - p[1], p[1] - b[1]), 0.0);
+	if (floatsqroot(dx * dx + dy * dy) > get_pcvar_float(g_cv_eng_range) + 32.0)
+	{
+		return 0;
+	}
+	g_tool_ent[id] = ent;
+	g_tool_rate[id] = max(rate, 0);
+	g_tool_until[id] = get_gametime() + 0.3;
+	return 1;
+}
+
+/// The build menu: what this player may place (the commander at his truck, an engineer the defences) and, for the commander, razing.
+open_menu(id)
+{
+	if (!is_user_alive(id))
+	{
+		return 0;
+	}
+	new side = st_side(id);
+	new bool:cmdr = st_is_commander(id);
+	new bool:eng = is_engineer(id);
+	if ((side != 1 && side != 2) || (!cmdr && !eng))
+	{
+		client_print(id, print_chat, "[STRATEGY] Your commander places the buildings and engineers the defences. Help build any frame with your build tool (or hold E on it).");
+		return 0;
+	}
+	new text[512], len = 0, keys = (1 << 9);
+	len += formatex(text[len], charsmax(text) - len, "\yBuild -- %d credits^n^n", st_pool_get(side));
+	for (new k = 0; k < 10; k++)
+	{
+		g_menu_kinds[id][k] = 0;
+	}
+	new key = 1;
+	new const page1[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_TOWER };
+	new const page2[] = { ST_KIND_SENTRY, ST_KIND_PAD, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
+	if (!cmdr)
+	{
+		g_menu_bars[id] = true;   // an Engineer's kit: the defences
+	}
+	new n = g_menu_bars[id] ? sizeof page2 : sizeof page1;
+	for (new i = 0; i < n && key <= 7; i++)
+	{
+		new k = g_menu_bars[id] ? page2[i] : page1[i];
+		new bool:may = may_place(id, k);
+		if (!may && !(cmdr && !is_defence(k)))
+		{
+			continue;   // an engineer is not shown the base buildings
+		}
+		g_menu_kinds[id][key] = k;
+		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %d cr^n", may ? "\w" : "\d", key, g_kname[k], g_kcost[k]);
+		if (may)
+		{
+			keys |= (1 << (key - 1));
+		}
+		key++;
+	}
+	if (!g_menu_bars[id])
+	{
+		g_menu_kinds[id][key] = -1;   // the barricades' page
+		len += formatex(text[len], charsmax(text) - len, "\w%d. Defences...^n", key);
+		keys |= (1 << (key - 1));
+		key++;
+		if (cmdr)
+		{
+			g_menu_kinds[id][key] = -4;   // research
+			len += formatex(text[len], charsmax(text) - len, "\w%d. Research...^n", key);
+			keys |= (1 << (key - 1));
+			key++;
+		}
+	}
+	else if (cmdr)
+	{
+		g_menu_kinds[id][8] = -2;   // back
+		len += formatex(text[len], charsmax(text) - len, "\w8. Back^n");
+		keys |= (1 << 7);
+	}
+	if (cmdr && !g_menu_bars[id])
+	{
+		g_menu_kinds[id][9] = -3;   // raze
+		len += formatex(text[len], charsmax(text) - len, "%s9. Raze what you aim at^n", at_truck(id) ? "\w" : "\d");
+		if (at_truck(id))
+		{
+			keys |= (1 << 8);
+		}
+	}
+	if (cmdr && !at_truck(id))
+	{
+		len += formatex(text[len], charsmax(text) - len, "^n\dGo to your command truck for the base buildings.^n");
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n\w0. Close");
+	h9vgui_show_menu(id, keys, text, -1, "ST Build", "stb.build", "Build");
+	return 1;
+}
+
+public menu_build(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new key = item + 1;
+	if (key == 10)
+	{
+		g_menu_bars[id] = false;
+		return PLUGIN_HANDLED;
+	}
+	new what = g_menu_kinds[id][key];
+	if (what == -1)
+	{
+		g_menu_bars[id] = true;
+		open_menu(id);
+	}
+	else if (what == -2)
+	{
+		g_menu_bars[id] = false;
+		open_menu(id);
+	}
+	else if (what == -3)
+	{
+		ask_raze(id);
+	}
+	else if (what == -4)
+	{
+		research_menu(id);
+	}
+	else if (what > 0 && may_place(id, what))
+	{
+		ghost_on(id, what);
+		place_menu(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+place_menu(id)
+{
+	new text[256];
+	formatex(text, charsmax(text), "\yPlace: %s (%d cr)^n^n\w1. Place it here^n2. Turn left^n3. Turn right^n^n0. Cancel", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
+	h9vgui_show_menu(id, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9), text, -1, "ST Place", "stb.place", "Place");
+}
+
+public menu_place(id, item)
+{
+	if (!active() || !g_ghost[id])
+	{
+		return PLUGIN_HANDLED;
+	}
+	switch (item)
+	{
+		case 0:
+		{
+			new kind = g_gkind[id];
+			place_now(id);
+			if (St_KindBarricade(kind) && g_ghost[id])
+			{
+				place_menu(id);   // barricades go one after another
+			}
+			else
+			{
+				ghost_off(id);
+			}
+		}
+		case 1:
+		{
+			g_gturn[id] += 15;
+			place_menu(id);
+		}
+		case 2:
+		{
+			g_gturn[id] -= 15;
+			place_menu(id);
+		}
+		default:
+		{
+			ghost_off(id);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+ask_raze(id)
+{
+	if (!st_is_commander(id) || !at_truck(id))
+	{
+		client_print(id, print_chat, "[STRATEGY] Only the commander razes, at his command truck.");
+		return;
+	}
+	new s = aim_slot(id, get_pcvar_float(g_cv_place_range), st_side(id));
+	if (s < 0 || g_kind[s] == ST_KIND_TRUCK)
+	{
+		client_print(id, print_center, "Aim at one of your side's buildings, frames or barricades.");
+		return;
+	}
+	if (g_state[s] == ST_BSTATE_RAZING)
+	{
+		raze_start(id, s);   // cancels it
+		return;
+	}
+	g_raze_slot[id] = s;
+	new back;
+	if (St_KindBarricade(g_kind[s]))
+	{
+		back = St_RazeRefund(g_cost[s], true, true, 0, 0, pct(g_cv_raze_refund), pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+	}
+	else
+	{
+		back = St_RazeRefund(g_cost[s], false, g_state[s] == ST_BSTATE_DONE, floatround(g_hp[s]), floatround(g_maxhp[s]),
+			pct(g_cv_raze_refund), pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+	}
+	new text[256];
+	formatex(text, charsmax(text), "\yRaze the %s?^n\dAbout %d credits back.^n^n\w1. Raze it^n^n0. Keep it", g_kname[g_kind[s]], back);
+	h9vgui_show_menu(id, (1 << 0) | (1 << 9), text, -1, "ST Raze", "stb.raze", "Raze");
+}
+
+public menu_raze(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new s = g_raze_slot[id];
+	g_raze_slot[id] = -1;
+	if (item == 0 && s >= 0)
+	{
+		raze_start(id, s);
+	}
+	return PLUGIN_HANDLED;
+}
+
+public client_disconnected(id)
+{
+	if (id >= 1 && id < SB_SLOTS)
+	{
+		ghost_off(id);
+		g_tool_ent[id] = 0;
+		g_raze_slot[id] = -1;
+		g_menu_bars[id] = false;
+	}
+}
+
+/* ---- the map's nobuild volumes ------------------------------------------------------------------------ */
+
+/*
+ * func_st_nobuild brushes (their model's box, read from the BSP's models lump: the game library has no such class, so they never
+ * become entities), then [nobuild] lines of configs/strategy/<map>.ini: "mins" "x y z" "maxs" "x y z", or "model" "*N".
+ */
+load_nobuild()
+{
+	new map[32], path[96];
+	get_mapname(map, charsmax(map));
+	formatex(path, charsmax(path), "maps/%s.bsp", map);
+	new models[SB_NOBUILD];
+	new Float:shift[SB_NOBUILD][3];
+	new nm = 0;
+	new f = fopen(path, "rb");
+	if (f)
+	{
+		new at, len, mat, mlen;
+		fseek(f, 4, SEEK_SET);
+		fread(f, at, BLOCK_INT);
+		fread(f, len, BLOCK_INT);
+		fseek(f, 4 + 14 * 8, SEEK_SET);   // lump 14, the models: the same place in BSP30 and BSP2
+		fread(f, mat, BLOCK_INT);
+		fread(f, mlen, BLOCK_INT);
+		if (at > 0 && len > 0 && !fseek(f, at, SEEK_SET))
+		{
+			new line[256], key[32], value[64], model[64], origin[64], angles[64], kind[16], team[8], cls[24];
+			new bool:nobuild = false;
+			while (ftell(f) < at + len && fgets(f, line, charsmax(line)))
+			{
+				trim(line);
+				if (line[0] == '{')
+				{
+					nobuild = false;
+					model[0] = EOS;
+					origin[0] = EOS;
+					angles[0] = EOS;
+					kind[0] = EOS;
+					team[0] = EOS;
+					cls[0] = EOS;
+				}
+				else if (line[0] == '}')
+				{
+					map_barricade(cls, model, origin, angles, kind, team);
+					if (nobuild && model[0] == '*' && nm < SB_NOBUILD)
+					{
+						models[nm] = str_to_num(model[1]);
+						shift[nm][0] = 0.0;
+						shift[nm][1] = 0.0;
+						shift[nm][2] = 0.0;
+						if (origin[0])
+						{
+							str_vec(origin, shift[nm], 3);
+						}
+						nm++;
+					}
+				}
+				else if (line[0] == '"')
+				{
+					parse(line, key, charsmax(key), value, charsmax(value));
+					if (equal(key, "classname"))
+					{
+						nobuild = equal(value, "func_st_nobuild") != 0;
+						copy(cls, charsmax(cls), value);
+					}
+					else if (equal(key, "angles"))
+					{
+						copy(angles, charsmax(angles), value);
+					}
+					else if (equal(key, "kind"))
+					{
+						copy(kind, charsmax(kind), value);
+					}
+					else if (equal(key, "team"))
+					{
+						copy(team, charsmax(team), value);
+					}
+					else if (equal(key, "model"))
+					{
+						copy(model, charsmax(model), value);
+					}
+					else if (equal(key, "origin"))
+					{
+						copy(origin, charsmax(origin), value);
+					}
+				}
+			}
+		}
+		for (new i = 0; i < nm && g_nb_n < SB_NOBUILD; i++)
+		{
+			if (models[i] < 1 || mat <= 0 || (models[i] + 1) * 64 > mlen)
+			{
+				continue;
+			}
+			fseek(f, mat + models[i] * 64, SEEK_SET);   // dmodel_t: mins[3], maxs[3], ...
+			for (new k = 0; k < 6; k++)
+			{
+				new v;
+				fread(f, v, BLOCK_INT);
+				if (k < 3)
+				{
+					g_nb_min[g_nb_n][k] = Float:v + shift[i][k];
+				}
+				else
+				{
+					g_nb_max[g_nb_n][k - 3] = Float:v + shift[i][k - 3];
+				}
+			}
+			g_nb_n++;
+		}
+		fclose(f);
+	}
+	new dir[64];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/strategy/%s.ini", dir, map);
+	f = fopen(path, "rt");
+	if (f)
+	{
+		new line[256], word[64], key[32];
+		new bool:section = false;
+		while (fgets(f, line, charsmax(line)))
+		{
+			trim(line);
+			if (!line[0] || line[0] == ';' || (line[0] == '/' && line[1] == '/'))
+			{
+				continue;
+			}
+			if (line[0] == '[')
+			{
+				section = equali(line, "[nobuild]") != 0;
+				continue;
+			}
+			if (!section || g_nb_n >= SB_NOBUILD)
+			{
+				continue;
+			}
+			new pos = 0, k = 0;
+			new bool:got_min = false, bool:got_max = false;
+			while ((pos = argparse(line, pos, word, charsmax(word))) != -1)
+			{
+				if (k == 0)
+				{
+					copy(key, charsmax(key), word);
+					k = 1;
+					continue;
+				}
+				k = 0;
+				if (equal(key, "mins"))
+				{
+					got_min = str_vec(word, g_nb_min[g_nb_n], 3) == 3;
+				}
+				else if (equal(key, "maxs"))
+				{
+					got_max = str_vec(word, g_nb_max[g_nb_n], 3) == 3;
+				}
+			}
+			if (got_min && got_max)
+			{
+				g_nb_n++;
+			}
+			else
+			{
+				log_amx("[STRATEGY] %s: a [nobuild] line without ^"mins^" and ^"maxs^" is left out.", map);
+			}
+		}
+		fclose(f);
+	}
+	log_amx("[STRATEGY] st_build %s: %d nobuild volume(s); models %s.", SB_BUILD, g_nb_n, g_kmodel_ok[ST_KIND_SANDBAGS] ? "ready" : "MISSING (models/h9/strategy)");
+}
+
+/*
+ * A map's barricade, from its entity: an st_barricade ("kind" sandbags, barrier, hedgehog or wall; "team" 0 nobody's, 1 or 2; origin;
+ * angles), or a cycler_sprite / env_model / cycler standing one of the barricade models (models/h9/strategy/st_sandbags, st_barrier,
+ * st_hedgehog, st_scrapwall .mdl), which is adopted: it becomes a destructible barricade of nobody's ("team" may give it a side).
+ * Map barricades are not razed by anyone but their side's commander and give nothing back; each match stands them again.
+ */
+map_barricade(const cls[], const model[], const origin[], const angles[], const kind[], const team[])
+{
+	if (g_mb_n >= SB_MAPBAR || !origin[0])
+	{
+		return;
+	}
+	new k = 0;
+	if (equal(cls, "st_barricade"))
+	{
+		for (new i = ST_KIND_SANDBAGS; i <= ST_KINDS; i++)
+		{
+			if (equali(kind, g_kkey[i]))
+			{
+				k = i;
+			}
+		}
+		if (!k)
+		{
+			log_amx("[STRATEGY] an st_barricade of kind ^"%s^" is left out (sandbags, barrier, hedgehog, wall).", kind);
+			return;
+		}
+	}
+	else if (equal(cls, "cycler_sprite") || equal(cls, "env_model") || equal(cls, "cycler"))
+	{
+		k = barricade_of_model(model);
+		if (!k)
+		{
+			return;
+		}
+	}
+	else
+	{
+		return;
+	}
+	new Float:ang[3];
+	str_vec(origin, g_mb_org[g_mb_n], 3);
+	if (angles[0])
+	{
+		str_vec(angles, ang, 3);
+	}
+	g_mb_kind[g_mb_n] = k;
+	g_mb_side[g_mb_n] = clamp(str_to_num(team), 0, 2);
+	g_mb_yaw[g_mb_n] = ang[1];
+	g_mb_n++;
+}
+
+/// The barricade kind a model path stands for (the art in models/h9/strategy), 0 none.
+barricade_of_model(const model[])
+{
+	for (new i = ST_KIND_SANDBAGS; i <= ST_KINDS; i++)
+	{
+		if (equali(model, g_kart[i]))
+		{
+			return i;
+		}
+	}
+	return 0;
+}
+
+/// The map's barricade props go as the mode takes the map: st_build stands them again as barricades.
+adopt_props()
+{
+	new const what[][] = { "cycler_sprite", "env_model", "cycler" };
+	new model[64];
+	for (new i = 0; i < sizeof what; i++)
+	{
+		new ent = -1;
+		while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", what[i])) > 0)
+		{
+			pev(ent, pev_model, model, charsmax(model));
+			if (barricade_of_model(model))
+			{
+				set_pev(ent, pev_flags, pev(ent, pev_flags) | FL_KILLME);
+			}
+		}
+	}
+}
+
+str_vec(const text[], Float:out[], count)
+{
+	new word[32], pos = 0, n = 0;
+	while (n < count && (pos = argparse(text, pos, word, charsmax(word))) != -1)
+	{
+		out[n++] = str_to_float(word);
+	}
+	return n;
+}
+
+/* ---- small things ------------------------------------------------------------------------------------ */
+
+/// A share cvar (0.5) as a percent (50).
+pct(cv)
+{
+	return cv ? floatround(get_pcvar_float(cv) * 100.0) : 0;
+}
+
+chat_side(side, const fmt[], any:...)
+{
+	new msg[192];
+	vformat(msg, charsmax(msg), fmt, 3);
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_connected(id) && !is_user_bot(id) && st_side(id) == side)
+		{
+			client_print(id, print_chat, "%s", msg);
+		}
+	}
+}
+
+chat_all(const fmt[], any:...)
+{
+	new msg[192];
+	vformat(msg, charsmax(msg), fmt, 2);
+	client_print(0, print_chat, "%s", msg);
+}
+
+public cmd_status(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!active())
+	{
+		console_print(id, "[STRATEGY] st_build %s: this map is not Strategy's.", SB_BUILD);
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, "[STRATEGY] st_build %s: phase %d, nobuild %d, trucks %d/%d", SB_BUILD, st_phase(), g_nb_n, g_truck_slot[1], g_truck_slot[2]);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s])
+		{
+			continue;
+		}
+		new Float:org[3];
+		pev(g_ent[s], pev_origin, org);
+		console_print(id, "  #%d %-16s side %d state %d hp %.0f/%.0f work %d%% cost %d core %d spawn %d node %d at %.0f %.0f %.0f",
+			s, g_kname[g_kind[s]], g_side[s], g_state[s], g_hp[s], g_maxhp[s], St_CapPercent(g_work[s], g_full[s]), g_cost[s], g_handle[s],
+			g_spawn[s], g_node[s], org[0], org[1], org[2]);
+	}
+	return PLUGIN_HANDLED;
+}

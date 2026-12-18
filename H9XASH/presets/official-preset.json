@@ -231,8 +231,20 @@
     },
     {
       "kind": "amxx",
+      "file": "st_build.amxx",
+      "sha256": "7dac3cccc9d315363bca485b4ecb38f88308e03b43b0ac31655c89f44a62c43f",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_loadout.amxx",
       "sha256": "ca333cbe8b4c51df5d76844aa5aa305b4dc1ba8cccc6f2a4f06501c910a26465",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_zones.amxx",
+      "sha256": "0e7d2c23698b7731173f229066cbe68abf29a68531395b4b7b5b04ba4220a812",
       "note": "build 1.74"
     },
     {

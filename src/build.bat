@@ -49,7 +49,7 @@ if not exist "%PLUGINS%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 if "%~1"=="" (
-set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf ts_strategy st_loadout h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod h9_weather h9_attachments H9_RpMode"
+set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf ts_strategy st_loadout st_zones st_build h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod h9_weather h9_attachments H9_RpMode"
 ) else (
     if /i "%~1"=="all" (
         set "TARGETS="
@@ -143,7 +143,7 @@ if exist "%SRC%include\h9_marks.inc" (
 REM The Strategy mode's API (include\st_api.inc) and its plain rules (include\st_rules.inc, which tools\strategy\st_rules.test.mjs
 REM tests), and st_loadout's kits (include\st_kits.inc, which tools\strategy\st_kits.test.mjs tests): ts_strategy and the st_* plugins
 REM built on it compile against them. Refreshed on every build like tsm_api.inc.
-for %%i in (st_api st_rules st_kits) do if exist "%SRC%include\%%i.inc" (
+for %%i in (st_api st_rules st_kits st_field) do if exist "%SRC%include\%%i.inc" (
     copy /y "%SRC%include\%%i.inc" "%SCRIPTING%\include\%%i.inc" >nul
     if errorlevel 1 (echo [FAIL] could not sync include\%%i.inc) else (echo   synced include\%%i.inc)
     if exist "%SRC%AMXMODX\plugins\include" copy /y "%SRC%include\%%i.inc" "%SRC%AMXMODX\plugins\include\%%i.inc" >nul

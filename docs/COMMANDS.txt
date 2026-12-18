@@ -5178,6 +5178,57 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      st_loadout's build, each side's research, and a player's kit, class
      time, spawn pick and vault key.
 
+ STRATEGY'S ZONES AND BUILDINGS  (st_zones.amxx, st_build.amxx; docs\STRATEGY.txt
+ 3.2-3.4, 5, 6 and 12)
+
+ .build  /  st_build             (chat / console)
+     The construction kit's menu, until the kit is a held weapon: what you
+     may place (the commander: the Barracks, Refinery, Armory and Research
+     Lab at his command truck, and anything else; an Engineer: the
+     defences, the MG Tower, the match mode's sentry turret and
+     transporter pad, and the barricades), and for the commander razing
+     and research. A pick puts a ghost of it at
+     your aim, green where it may stand and red where not, the reason under
+     it: 1 places it (the pool pays its whole cost), 2 and 3 turn it, 0
+     cancels. Barricades go one after another until you cancel.
+ .raze  /  st_raze
+     The commander razes the building, frame or barricade of his side he
+     aims at (a menu asks first and says the refund); on one being razed it
+     keeps it. Only at his truck.
+ .turret  /  .transporter  /  turret  /  transporter
+     On a Strategy map: the kit's ghost for the match mode's sentry turret
+     or transporter pad, paid from the pool (st_eng_turret_max a side).
+     Elsewhere the match mode's own, as before.
+ .research  /  st_research
+     The commander's research menu (at his truck, with a finished Research
+     Lab): each item, its cost and time, done, under way or what it needs;
+     one at a time, paid as it starts; 8 cancels the one under way.
+ .demo  /  st_demo
+     A Breacher plants a demolition charge (his kit's, st_kit_gadget) on
+     the enemy building he aims at; it goes off st_demo_fuse seconds later.
+ E on a frame or a damaged building (held)
+     Build it up or repair it, every class, until the build tool is a held
+     weapon; an Engineer works st_build_eng_rate times as fast.
+
+ amx_st_zones                    (admin, ADMIN_KICK)
+     st_zones' build and each zone: holder, progress, state, taker, who
+     stands in it, defenders, why it does not move, links, and the sides
+     the bots are told may take it.
+ amx_st_buildings                (admin, ADMIN_KICK)
+     st_build's build and every building, frame and barricade: kind, side,
+     state, health, build progress, cost, the core's handle, spawn point,
+     node and place.
+ st_cost <kind> <cost> <health> <seconds> <cap>   (server, configs\ts_strategy.cfg)
+     A kind's numbers: truck, barracks, refinery, armory, tower, sandbags,
+     barrier, hedgehog, wall.
+
+ A map may stand its own barricades: an st_barricade entity ("kind"
+ sandbags, barrier, hedgehog or wall; "team" 0 nobody's, 1 or 2; origin,
+ angles), or a cycler_sprite / env_model of one of the barricade models,
+ which st_build takes over as the match begins. func_st_nobuild brushes
+ (and [nobuild] lines of configs\strategy\<map>.ini, "mins" "x y z" "maxs"
+ "x y z") are where nothing may be placed.
+
 
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
@@ -7382,6 +7433,81 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       the kit: a weapon id or "id:count"
  st_kit_weapon             (empty)    the construction kit the commander and the
                                       Engineers carry outside the kit, likewise
+
+ STRATEGY'S ZONES  (st_zones.amxx; its cvars are in configs\ts_strategy.cfg)
+
+ st_zone_time              30         seconds one player takes a neutral zone;
+                                      an enemy's is worn to neutral first
+ st_zone_speedup           0.5        more speed for each further capturer
+ st_zone_maxcap            6          capturers who count toward that speed
+ st_zone_links             1          1: a zone is taken only by a side holding
+                                      a zone linked to it
+ st_zone_score             5          above 0: each capturer gets the match's
+                                      zone points (tsm_score_zone); 0: none
+ st_zone_capture_tickets   5          the tickets mode: tickets a capture gives
+ st_zone_radius            512        a zone's radius where the map gives none
+ st_zone_soldiers          1          1: msscript's soldiers of a side capture
+
+ STRATEGY'S BUILDINGS  (st_build.amxx; its cvars are in configs\ts_strategy.cfg)
+
+ st_start_barracks         1          1: each side starts with a free, finished
+                                      barracks at its base
+ st_build_radius_truck     4000       the build area round the truck (a base's
+                                      own radius wins)
+ st_build_radius_barracks  2500       and round each finished barracks
+ st_barricade_reach        2000       barricades also within this of a held
+                                      zone's centre
+ st_build_enemy_gap        1200       nothing this close to an enemy building
+                                      or frame
+ st_build_slope            30         the steepest ground anything stands on
+ st_place_spawn_gap        160        nothing this close to a spawn point
+ st_place_node_gap         256        nothing but a refinery this close to a
+                                      resource node
+ st_place_range            1024       how far the placing ghost goes
+ st_place_cooldown         1.0        seconds between one player's placements
+ st_frames_max             4          unbuilt building frames a side may have
+ st_barricade_max          60         barricades a side may have standing
+ st_cmd_menu_reach         512        M1: the commander places base buildings
+                                      and razes within this of his truck
+ st_build_workers          4          builders that stack on one frame
+ st_build_auto             0.25       a frame's own speed with nobody on it
+ st_build_eng_rate         2.0        an Engineer builds and repairs this many
+                                      times as fast
+ st_eng_range              96         how near a builder works
+ st_repair_rate            40         hp a second one builder repairs
+ st_repair_pause           3          seconds after a hit before repair works
+ st_bdmg_bullet            0.10       share of a bullet's damage a building
+                                      takes (explosions all, blades none)
+ st_bdmg_frame             1.5        a frame takes this times every hit
+ st_bdmg_monster           0.33       a monster's hit on a building counts this
+ st_attack_warn            20         seconds between "under attack" warnings
+ st_boom_damage            150        a destroyed building's blast
+ st_boom_radius            300        the radius of a destroyed building's blast
+ st_wreck_time             60         seconds a wreck stays and blocks placing
+ st_node_wreck_time        30         seconds before a fallen refinery's node
+                                      takes a new one
+ st_kill_bounty            0.25       share of a destroyed enemy building's cost
+                                      to the destroyers' pool
+ st_raze_time              10         seconds to raze a building
+ st_raze_refund            0.5        refund for a finished building or a
+                                      barricade
+ st_raze_refund_frame      0.75       refund for an unbuilt frame
+ st_raze_hurt              0.5        no refund under this share of health
+ st_tower_damage           16         the MG Tower: damage a round
+ st_tower_rate             8          the MG Tower's rounds a second
+ st_tower_range            1500       the MG Tower's range
+ st_barracks_enemy         300        a barracks takes no respawns while an
+                                      enemy stands this close
+ st_eng_turret_max         6          the match mode's sentry turrets a side may
+                                      have standing (tsm_turret_per_team too)
+ st_research_refund        1.0        refund for research cancelled before it
+                                      made progress
+ st_research_refund_partial 0.5       refund for research cancelled after
+ st_barricade_research_hp  0.5        Reinforced Barricades: this much more
+                                      health for every barricade of the side
+ st_demo_fuse              8          seconds on a demolition charge
+ st_demo_damage            600        a demolition charge's damage to the
+                                      building it is on
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

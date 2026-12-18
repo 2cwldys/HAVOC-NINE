@@ -1,0 +1,869 @@
+/*
+ * st_zones.sma -- STRATEGY: taking the control zones (docs\STRATEGY.txt 12), on the mode's core (ts_strategy, include\st_api.inc).
+ *
+ * The zones are the map's (info_st_zone, configs\strategy\<map>.ini over them), read by the core as it claims the map. This plugin
+ * makes them takeable: Assault's capture (ts_assault.sma) lifted into Strategy, with its own cvars.
+ *
+ * TAKING A ZONE (12.2). Every living player of a side standing in a zone (inside its radius across the floor and its height window
+ * up or down; bots count like anyone, and so do msscript's soldiers of a side) moves it toward his side. One player takes a neutral
+ * zone in st_zone_time seconds; each further player makes it st_zone_speedup faster, counting up to st_zone_maxcap. A zone the
+ * other side holds is worn to neutral first (the core is told at once: it is nobody's), so it takes twice as long. Both sides
+ * inside: contested, nothing moves. Nobody inside: it keeps what it has. A side wins back a zone of its own that was worn.
+ *   It moves only if the core lets the side take it (st_zone_can_take): along the map's LINKS (st_zone_links 1: the side holds a
+ *   zone linked to it), and not a NEUTRAL zone while its defenders live inside it (st_zone_defenders, 12.5). A side's BASE zone
+ *   can be taken only once no finished building of that side but its barricades stands inside it, the truck included.
+ *   Every change of holder, of the side taking it and of its progress is reported to the core (st_zone_report): its refineries are cut off while
+ *   the enemy takes or holds the zone (4.2), and the win counts the zones from there. A capture gives each capturer the match's
+ *   zone points (st_zone_score 0 none) and, in the tickets mode, the side st_zone_capture_tickets.
+ *
+ * WHAT IT SHOWS. A beacon (models/h9/strategy/st_beacon.mdl) stands at each zone's centre, its skin the holder's colour (0 neutral
+ * grey, 1 MSR blue, 2 Insurrection red), with Assault's ring sprites on the ground where the game has them. Each player in a zone
+ * sees its bar (an H9 VGUI notice, else a HUD line): who is taking it, contested, or why nothing moves ("defended: 4 left").
+ *
+ * THE BOTS (docs\BOT_OBJECTIVES.txt 2.1 and 2.5). Each zone has an entity of the classname tsm_cap, Assault's ring, with Assault's
+ * fields (team holder, fuser1 radius, iuser1 the zone's handle, iuser2 state, iuser3 taker, fuser2 progress -1 to +1, fuser3 the
+ * height window, vuser1 the sides' counts) and Strategy's own: iuser4 the sides that may move it now (bit 1 side 1, bit 2 side 2),
+ * fuser4 the neutral defenders alive inside it. rcbot_mm.dll plays tsm_cap rings only where tsm_pres_mode is "assault" or "uplink";
+ * for "strategy" it needs the rcbot change the report names.
+ *
+ * ONLY IN STRATEGY. Everything here waits for st_active() (the core claimed the map): elsewhere nothing is precached but on an h9_st_
+ * map, no entity is made, its commands pass the line on, and every other mode is as it was. With ts_strategy missing the native
+ * filter lets it load and it does nothing.
+ *
+ * Written to the same rules as ts_matchmode.sma, for a strict compiler and a strict log: ASCII only, explicit braces, no warnings.
+ * GPLv3, as the other plugins (src\LICENSE-GPLV3.txt). Nothing in it is taken from another game's code.
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <tsm_api>
+#include <st_api>
+#include <st_field>
+#include <h9_vgui>      // the capture bar on an H9 game
+#include <tsm_botobj>   // the zones' state for the bots
+
+#define PLUGIN  "ST Zones"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+// Printed by amx_st_zones, so there is never any doubt which build is loaded.
+#define ZN_BUILD "0.1-m1zones"
+
+#define ZN_TICK       0.25
+#define ZN_TICK_MS    250
+#define ZN_TASK_TICK  72501
+
+#define ZN_BEACON     "models/h9/strategy/st_beacon.mdl"
+// Assault's ring sprites (export-map/h9_drainage/sprites.mjs): 128 pixels across with the ring at 56.
+#define ZN_RING_0     "sprites/tsm_zone_ring_0.spr"
+#define ZN_RING_1     "sprites/tsm_zone_ring_1.spr"
+#define ZN_RING_2     "sprites/tsm_zone_ring_2.spr"
+#define ZN_RING_CAP   "sprites/tsm_zone_ring_cap.spr"
+#define ZN_RING_PX    56.0
+#define ZN_SND_TAKEN  "buttons/bell1.wav"
+#define ZN_SND_LOST   "buttons/button10.wav"
+
+// Engine values, spelled out so this file needs nothing beyond fakemeta.
+#define ZN_MT_NONE     0
+#define ZN_SOLID_NOT   0
+#define ZN_RENDER_ADD  5
+#define ZN_EF_NODRAW   128
+
+new g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers;
+
+new bool:g_have_core = true;    // cleared by the native filter when ts_strategy or ts_matchmode is missing
+new bool:g_strategy_map;        // an h9_st_ map, or one with configs/strategy/<map>.ini: what plugin_precache precached for
+new bool:g_built;               // the zones' entities are made
+new bool:g_beacon_ok, bool:g_ring_ok, bool:g_ringcap_ok;
+new g_ticks;
+
+// The zones, by the core's handle (1 .. g_zone_n).
+new g_zone_n;
+new Float:g_org[ST_MAX_ZONES + 1][3];
+new Float:g_rad[ST_MAX_ZONES + 1];
+new Float:g_height[ST_MAX_ZONES + 1];
+new g_base[ST_MAX_ZONES + 1];
+new g_letter[ST_MAX_ZONES + 1];
+new g_name[ST_MAX_ZONES + 1][32];
+new g_owner[ST_MAX_ZONES + 1];          // who holds it, as this plugin last reported it (the core sets it at the countdown)
+new g_prog[ST_MAX_ZONES + 1];           // -full .. +full (include\st_field.inc)
+new g_state[ST_MAX_ZONES + 1];          // TSB_QUIET, TSB_TAKING, TSB_CONTESTED (TSB_OFF out of play)
+new g_taker[ST_MAX_ZONES + 1];          // the side moving it while g_state is TSB_TAKING
+new g_told_taker[ST_MAX_ZONES + 1];     // the taker last reported to the core
+new g_told_prog[ST_MAX_ZONES + 1];      // and the progress (0-100, -1 idle)
+new g_block[ST_MAX_ZONES + 1];          // why the side inside does not move it (ST_CAPB_*)
+new g_cnt[ST_MAX_ZONES + 1][3];         // capturers of each side inside at the last tick
+new g_soldiers[ST_MAX_ZONES + 1][3];    // msscript soldiers of each side inside, counted each second
+new g_ring[ST_MAX_ZONES + 1];
+new g_beacon[ST_MAX_ZONES + 1];
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+}
+
+/// Lets every st_* and tsm_* native be missing instead of refusing to load: called at run time, a missing one answers 0, which every caller reads as "not Strategy".
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+/// Whether this map may become Strategy's: precache only there (the core decides later, at its claim).
+bool:strategy_map()
+{
+	new map[32];
+	get_mapname(map, charsmax(map));
+	if (equali(map, "h9_st_", 6))
+	{
+		return true;
+	}
+	new dir[64], path[128];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/strategy/%s.ini", dir, map);
+	return file_exists(path) != 0;
+}
+
+public plugin_precache()
+{
+	h9vgui_precache();
+	g_strategy_map = strategy_map();
+	if (!g_strategy_map)
+	{
+		return;
+	}
+	g_beacon_ok = file_exists(ZN_BEACON, true) != 0;
+	if (g_beacon_ok)
+	{
+		precache_model(ZN_BEACON);
+	}
+	g_ring_ok = file_exists(ZN_RING_0, true) && file_exists(ZN_RING_1, true) && file_exists(ZN_RING_2, true);
+	if (g_ring_ok)
+	{
+		precache_model(ZN_RING_0);
+		precache_model(ZN_RING_1);
+		precache_model(ZN_RING_2);
+	}
+	g_ringcap_ok = file_exists(ZN_RING_CAP, true) != 0;
+	if (g_ringcap_ok)
+	{
+		precache_model(ZN_RING_CAP);
+	}
+	precache_sound(ZN_SND_TAKEN);
+	precache_sound(ZN_SND_LOST);
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+
+	g_cv_time     = register_cvar("st_zone_time",            "30");     // seconds for one player to take a neutral zone
+	g_cv_speedup  = register_cvar("st_zone_speedup",         "0.5");    // more speed for each further capturer
+	g_cv_maxcap   = register_cvar("st_zone_maxcap",          "6");      // capturers who count toward that speed, at most
+	g_cv_links    = register_cvar("st_zone_links",           "1");      // 1: zones are taken only along the map's links
+	g_cv_score    = register_cvar("st_zone_score",           "5");      // 0: no points for a capture; else the match's zone points
+	g_cv_tickets  = register_cvar("st_zone_capture_tickets", "5");      // tickets a capture gives its side (the tickets mode only)
+	g_cv_radius   = register_cvar("st_zone_radius",          "512");    // a zone's radius where the map gives none (the core reads it at the claim)
+	g_cv_soldiers = register_cvar("st_zone_soldiers",        "1");      // 1: msscript's soldiers of a side count as capturers
+
+	tsb_register();
+	h9vgui_init("stz");
+	register_concmd("amx_st_zones", "cmd_zones", ADMIN_KICK, "- STRATEGY: each zone's holder, progress and who stands in it");
+}
+
+/* ---- the zones' entities ---------------------------------------------------------------------- */
+
+/// The zones as the core read them, and their beacon and ring. Once a map.
+build_zones()
+{
+	if (g_built)
+	{
+		return;
+	}
+	g_built = true;
+	g_zone_n = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		new Float:radius, Float:height, base, start;
+		g_letter[z] = st_zone_info(z, g_name[z], charsmax(g_name[]), g_org[z], radius, height, base, start);
+		g_rad[z] = (radius > 0.0) ? radius : get_pcvar_float(g_cv_radius);
+		g_height[z] = (height > 0.0) ? height : 192.0;
+		g_base[z] = base;
+		if (!g_name[z][0])
+		{
+			formatex(g_name[z], charsmax(g_name[]), "Zone %c", g_letter[z]);
+		}
+		make_ring(z);
+		make_beacon(z);
+		reset_zone(z, 0);
+	}
+	log_amx("[STRATEGY] st_zones: %d zone(s), beacons %s, rings %s (build %s).", g_zone_n, g_beacon_ok ? "on" : "off (no model)",
+		g_ring_ok ? "on" : "off (no sprites)", ZN_BUILD);
+}
+
+/// The floor under a point, within 512 below it; the point itself where there is none.
+floor_under(const Float:at[3], Float:out[3])
+{
+	new Float:from[3], Float:to[3];
+	from[0] = at[0];
+	from[1] = at[1];
+	from[2] = at[2] + 16.0;
+	to[0] = at[0];
+	to[1] = at[1];
+	to[2] = at[2] - 512.0;
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	if (frac < 1.0)
+	{
+		get_tr2(0, TR_vecEndPos, out);
+		return;
+	}
+	out[0] = at[0];
+	out[1] = at[1];
+	out[2] = at[2];
+}
+
+/// The zone's tsm_cap: Assault's ring, which the bots read, drawn when the sprites are there.
+make_ring(z)
+{
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+	if (ent <= 0)
+	{
+		return;
+	}
+	set_pev(ent, pev_classname, "tsm_cap");
+	set_pev(ent, pev_netname, "st_zone");
+	set_pev(ent, pev_movetype, ZN_MT_NONE);
+	set_pev(ent, pev_solid, ZN_SOLID_NOT);
+	new Float:org[3];
+	floor_under(g_org[z], org);
+	org[2] += 2.0;   // just off the floor, never inside it
+	if (g_ring_ok)
+	{
+		engfunc(EngFunc_SetModel, ent, ZN_RING_0);
+		set_pev(ent, pev_rendermode, ZN_RENDER_ADD);
+		set_pev(ent, pev_renderamt, 255.0);
+		new Float:ang[3] = { 90.0, 0.0, 0.0 };   // an oriented sprite laid flat
+		set_pev(ent, pev_angles, ang);
+		set_pev(ent, pev_scale, g_rad[z] / ZN_RING_PX);
+	}
+	else
+	{
+		set_pev(ent, pev_effects, ZN_EF_NODRAW);
+	}
+	engfunc(EngFunc_SetOrigin, ent, org);
+	g_ring[z] = ent;
+}
+
+/// The zone's beacon: the mast on the floor at its centre, its skin its holder's.
+make_beacon(z)
+{
+	if (!g_beacon_ok)
+	{
+		return;
+	}
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+	if (ent <= 0)
+	{
+		return;
+	}
+	set_pev(ent, pev_classname, "st_beacon");
+	engfunc(EngFunc_SetModel, ent, ZN_BEACON);
+	set_pev(ent, pev_movetype, ZN_MT_NONE);
+	set_pev(ent, pev_solid, ZN_SOLID_NOT);
+	new Float:org[3];
+	floor_under(g_org[z], org);
+	engfunc(EngFunc_SetOrigin, ent, org);
+	g_beacon[z] = ent;
+}
+
+/// A zone as the match begins or the countdown sets it: held by owner in full (0 neutral), nobody taking it.
+reset_zone(z, owner)
+{
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	g_owner[z] = owner;
+	g_prog[z] = St_CapHeld(owner, full);
+	g_state[z] = TSB_QUIET;
+	g_taker[z] = 0;
+	g_told_taker[z] = 0;
+	g_told_prog[z] = -1;
+	g_block[z] = ST_CAPB_OK;
+	g_cnt[z][1] = 0;
+	g_cnt[z][2] = 0;
+	paint(z);
+}
+
+/// What a zone shows: the beacon's skin, the ring's sprite, and the fields the bots read.
+paint(z)
+{
+	new b = g_beacon[z];
+	if (b > 0 && pev_valid(b))
+	{
+		set_pev(b, pev_skin, g_owner[z]);
+	}
+	new r = g_ring[z];
+	if (r > 0 && pev_valid(r) && g_ring_ok)
+	{
+		if (g_state[z] != TSB_QUIET && g_state[z] != TSB_OFF && g_ringcap_ok)
+		{
+			engfunc(EngFunc_SetModel, r, ZN_RING_CAP);
+		}
+		else if (g_owner[z] == 1)
+		{
+			engfunc(EngFunc_SetModel, r, ZN_RING_1);
+		}
+		else if (g_owner[z] == 2)
+		{
+			engfunc(EngFunc_SetModel, r, ZN_RING_2);
+		}
+		else
+		{
+			engfunc(EngFunc_SetModel, r, ZN_RING_0);
+		}
+		set_pev(r, pev_scale, g_rad[z] / ZN_RING_PX);
+	}
+	publish(z);
+}
+
+/// The fields of the zone's tsm_cap the bots read (docs\BOT_OBJECTIVES.txt 2.1, 2.5).
+publish(z)
+{
+	new r = g_ring[z];
+	if (r <= 0 || !pev_valid(r))
+	{
+		return;
+	}
+	set_pev(r, pev_team, g_owner[z]);
+	set_pev(r, pev_fuser1, g_rad[z]);
+	set_pev(r, pev_iuser1, z);
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	new Float:progress = float(g_prog[z]) / float(full);
+	if (st_phase() != ST_PHASE_PLAY)
+	{
+		tsb_ring(r, TSB_OFF, 0, progress, g_height[z], 0, 0);
+		set_pev(r, pev_iuser4, 0);
+		set_pev(r, pev_fuser4, 0.0);
+		return;
+	}
+	tsb_ring(r, g_state[z], (g_state[z] == TSB_TAKING) ? g_taker[z] : 0, progress, g_height[z], g_cnt[z][1], g_cnt[z][2]);
+	new may = 0;
+	for (new s = 1; s <= 2; s++)
+	{
+		if (block_for(z, s) == ST_CAPB_OK)
+		{
+			may |= s;
+		}
+	}
+	set_pev(r, pev_iuser4, may);
+	set_pev(r, pev_fuser4, float(st_zone_defenders(z)));
+}
+
+/* ---- the match's phases ----------------------------------------------------------------------- */
+
+public st_phase_changed(old, now)
+{
+	#pragma unused old
+	if (!g_have_core || !st_active())
+	{
+		return;
+	}
+	build_zones();
+	if (!task_exists(ZN_TASK_TICK))
+	{
+		set_task(ZN_TICK, "task_tick", ZN_TASK_TICK, "", 0, "b");
+	}
+	// The core sets every zone's holder as the countdown starts (its start key; a base zone its side) and clears them as a match
+	// begins: this plugin takes them from it there.
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		new owner = (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE) ? 0 : st_zone_owner(z);
+		if (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE || now == ST_PHASE_COUNTDOWN || owner != g_owner[z])
+		{
+			reset_zone(z, max(owner, 0));
+		}
+		else
+		{
+			paint(z);
+		}
+	}
+}
+
+/* ---- the tick --------------------------------------------------------------------------------- */
+
+public task_tick()
+{
+	if (!g_have_core || !st_active() || !g_built)
+	{
+		return;
+	}
+	g_ticks++;
+	if (st_phase() != ST_PHASE_PLAY)
+	{
+		for (new z = 1; z <= g_zone_n; z++)
+		{
+			g_state[z] = TSB_QUIET;
+			g_cnt[z][1] = 0;
+			g_cnt[z][2] = 0;
+			publish(z);
+		}
+		return;
+	}
+	if (g_ticks % 4 == 1)
+	{
+		count_soldiers();
+	}
+
+	// Who stands in which zone, by side: the nearest zone takes one who stands in several.
+	new cnt[ST_MAX_ZONES + 1][3];
+	new players[MAX_PLAYERS], pnum;
+	get_players(players, pnum, "a");
+	for (new i = 0; i < pnum; i++)
+	{
+		new id = players[i];
+		new side = st_side(id);
+		if ((side != 1 && side != 2) || !tsm_in_play(id))
+		{
+			continue;
+		}
+		new Float:p[3];
+		pev(id, pev_origin, p);
+		new z = zone_at(p);
+		if (z)
+		{
+			cnt[z][side]++;
+		}
+	}
+	new bool:show = (g_ticks % 2 == 0);   // the bars, twice a second
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_cnt[z][1] = cnt[z][1] + g_soldiers[z][1];
+		g_cnt[z][2] = cnt[z][2] + g_soldiers[z][2];
+		step(z, players, pnum);
+		if (show)
+		{
+			bars(z, players, pnum);
+		}
+	}
+}
+
+/// The zone a position stands in: within its radius across the floor and its height window; the nearest where it stands in several.
+zone_at(const Float:at[3])
+{
+	new best = 0;
+	new Float:bestd = 0.0;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		new Float:dz = at[2] - g_org[z][2];
+		if (dz < -g_height[z] || dz > g_height[z])
+		{
+			continue;
+		}
+		new Float:dx = at[0] - g_org[z][0];
+		new Float:dy = at[1] - g_org[z][1];
+		new Float:d2 = dx * dx + dy * dy;
+		if (d2 > g_rad[z] * g_rad[z])
+		{
+			continue;
+		}
+		if (!best || d2 < bestd)
+		{
+			best = z;
+			bestd = d2;
+		}
+	}
+	return best;
+}
+
+/// msscript's soldiers of a side (noise1 "ms_guard", team 1 or 2) standing in each zone: capturers too (12.2).
+count_soldiers()
+{
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_soldiers[z][1] = 0;
+		g_soldiers[z][2] = 0;
+	}
+	if (!get_pcvar_num(g_cv_soldiers))
+	{
+		return;
+	}
+	new ent = -1;
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "noise1", "ms_guard")) > 0)
+	{
+		if (!pev_valid(ent) || pev(ent, pev_deadflag) != DEAD_NO)
+		{
+			continue;
+		}
+		new side = pev(ent, pev_team);
+		new Float:hp;
+		pev(ent, pev_health, hp);
+		if ((side != 1 && side != 2) || hp <= 0.0)
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		new z = zone_at(at);
+		if (z)
+		{
+			g_soldiers[z][side]++;
+		}
+	}
+}
+
+/// The zones a side holds, as a mask (St_ZoneBit).
+held_mask(side)
+{
+	new m = 0;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_owner[z] == side)
+		{
+			m |= St_ZoneBit(z);
+		}
+	}
+	return m;
+}
+
+/// Finished buildings of a side (not its barricades; its truck counts) standing inside a zone (12.2: a base zone holds while any does).
+side_buildings_in(z, side)
+{
+	new n = 0;
+	new ent = -1;
+	new cls[16];
+	while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, g_org[z], g_rad[z] + 64.0)) > 0)
+	{
+		if (!pev_valid(ent) || pev(ent, pev_team) != side)
+		{
+			continue;
+		}
+		pev(ent, pev_classname, cls, charsmax(cls));
+		if (!equal(cls, "st_building") && !equal(cls, "turret"))
+		{
+			continue;
+		}
+		new kind = pev(ent, pev_iuser1);
+		if (kind < ST_KIND_TRUCK || kind > ST_KINDS || St_KindBarricade(kind))
+		{
+			continue;
+		}
+		new bstate = pev(ent, pev_iuser2);
+		if (bstate != ST_BSTATE_DONE && bstate != ST_BSTATE_RAZING)
+		{
+			continue;
+		}
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		new Float:dx = at[0] - g_org[z][0];
+		new Float:dy = at[1] - g_org[z][1];
+		if (dx * dx + dy * dy <= g_rad[z] * g_rad[z])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Why a side would not move a zone now (ST_CAPB_*): the links and the defenders (the core's st_zone_can_take), and a base zone's buildings.
+block_for(z, side)
+{
+	new bool:links = get_pcvar_num(g_cv_links) != 0;
+	new bool:linked = St_CanTake(st_zone_links(z), held_mask(side));
+	new base = g_base[z];
+	new bld = 0;
+	if (base != 0 && base != side && g_owner[z] != side)
+	{
+		bld = side_buildings_in(z, base);
+	}
+	return St_CapBlock(g_owner[z], side, links, linked, st_zone_defenders(z), base, bld);
+}
+
+/// One tick of one zone (12.2), from g_cnt.
+step(z, const players[], pnum)
+{
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	new mover = St_CapMover(g_cnt[z][1], g_cnt[z][2]);
+	g_block[z] = ST_CAPB_OK;
+	if (mover < 0)
+	{
+		set_state(z, TSB_CONTESTED, 0);
+		publish(z);
+		return;
+	}
+	if (mover == 0 || St_CapDone(g_owner[z], mover, g_prog[z], full))
+	{
+		set_state(z, TSB_QUIET, 0);
+		publish(z);
+		return;
+	}
+	new why = block_for(z, mover);
+	if (why != ST_CAPB_OK)
+	{
+		g_block[z] = why;
+		set_state(z, TSB_QUIET, 0);
+		publish(z);
+		return;
+	}
+	new rate = St_CapRate(g_cnt[z][mover], get_pcvar_num(g_cv_maxcap), floatround(get_pcvar_float(g_cv_speedup) * 100.0));
+	g_prog[z] = St_CapStep(g_prog[z], mover, rate, ZN_TICK_MS, full);
+	set_state(z, TSB_TAKING, mover);
+	new ev = St_CapEvent(g_owner[z], mover, g_prog[z], full);
+	if (ev == ST_CAP_LOST)
+	{
+		lose(z, mover);
+	}
+	else if (ev == ST_CAP_TAKEN)
+	{
+		take(z, mover, players, pnum);
+	}
+	publish(z);
+}
+
+/// What a zone shows changes (TSB_*), and who moves it; the core hears of a new taker at once (a refinery there is cut off while the enemy takes it).
+set_state(z, value, taker)
+{
+	new bool:repaint = (g_state[z] != value);
+	g_state[z] = value;
+	g_taker[z] = taker;
+	// The core's taker: the side moving a zone it does not hold (its own side winning it back takes nothing).
+	new told = (value == TSB_TAKING && taker != g_owner[z]) ? taker : 0;
+	new progress = told ? taking_pct(z, told) : -1;
+	if (told != g_told_taker[z] || progress != g_told_prog[z])
+	{
+		g_told_taker[z] = told;
+		g_told_prog[z] = progress;
+		st_zone_report(z, g_owner[z], told, progress);
+	}
+	if (repaint)
+	{
+		paint(z);
+	}
+}
+
+/*
+ * How far a side taking a zone has come, 0 to 100, for the core (st_zone_report's progress: the radar and the markers): wearing
+ * the other side's hold away fills it once, and taking the neutral zone then fills it again.
+ */
+taking_pct(z, taker)
+{
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	new owner = g_owner[z];
+	if (owner == 3 - taker)
+	{
+		new held = (owner == 1) ? g_prog[z] : -g_prog[z];
+		return 100 - St_CapPercent(max(held, 0), full);
+	}
+	new mine = (taker == 1) ? g_prog[z] : -g_prog[z];
+	return St_CapPercent(max(mine, 0), full);
+}
+
+/// A zone goes neutral: its holder's hold was worn away.
+lose(z, taker)
+{
+	new old = g_owner[z];
+	g_owner[z] = 0;
+	g_told_taker[z] = taker;
+	g_told_prog[z] = 0;
+	st_zone_report(z, 0, taker, 0);
+	paint(z);
+	new sname[24], tname[24];
+	side_name(old, sname, charsmax(sname));
+	side_name(taker, tname, charsmax(tname));
+	client_print(0, print_chat, "[STRATEGY] %s lost zone %c (%s) to %s.", sname, g_letter[z], g_name[z], tname);
+	if (g_ring[z] > 0 && pev_valid(g_ring[z]))
+	{
+		emit_sound(g_ring[z], CHAN_AUTO, ZN_SND_LOST, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
+	}
+}
+
+/// A zone goes to a side: the core is told, the capturers scored, and in the tickets mode the side's pool grows.
+take(z, side, const players[], pnum)
+{
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	g_owner[z] = side;
+	g_prog[z] = St_CapHeld(side, full);
+	g_state[z] = TSB_QUIET;
+	g_taker[z] = 0;
+	g_told_taker[z] = 0;
+	g_told_prog[z] = -1;
+	st_zone_report(z, side, 0, -1);
+	paint(z);
+	if (g_ring[z] > 0 && pev_valid(g_ring[z]))
+	{
+		emit_sound(g_ring[z], CHAN_AUTO, ZN_SND_TAKEN, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
+	}
+	new first[32];
+	first[0] = EOS;
+	for (new i = 0; i < pnum; i++)
+	{
+		new id = players[i];
+		if (st_side(id) != side || !tsm_in_play(id))
+		{
+			continue;
+		}
+		new Float:p[3];
+		pev(id, pev_origin, p);
+		if (zone_at(p) != z)
+		{
+			continue;
+		}
+		if (get_pcvar_num(g_cv_score) > 0)
+		{
+			tsm_points_award(id, TSM_POINTS_ZONE);
+		}
+		if (!first[0])
+		{
+			get_user_name(id, first, charsmax(first));
+		}
+	}
+	new tickets = get_pcvar_num(g_cv_tickets);
+	if (tickets > 0)
+	{
+		st_tickets_add(side, tickets);   // nothing outside the tickets mode
+	}
+	new held = 0;
+	for (new k = 1; k <= g_zone_n; k++)
+	{
+		if (g_owner[k] == side)
+		{
+			held++;
+		}
+	}
+	new sname[24];
+	side_name(side, sname, charsmax(sname));
+	client_print(0, print_chat, "[STRATEGY] %s took zone %c (%s) -- %s holds %d of %d.", first[0] ? first : sname, g_letter[z], g_name[z],
+		sname, held, g_zone_n);
+}
+
+/// Each human standing in a zone sees it: the taker's bar, contested, or why nothing moves.
+bars(z, const players[], pnum)
+{
+	if (!g_cnt[z][1] && !g_cnt[z][2])
+	{
+		return;
+	}
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	new pct = St_CapPercent(g_prog[z], full);
+	new text[80], r = 255, g = 220, b = 80;
+	if (g_state[z] == TSB_CONTESTED)
+	{
+		formatex(text, charsmax(text), "ZONE %c IS CONTESTED", g_letter[z]);
+	}
+	else if (g_state[z] == TSB_TAKING)
+	{
+		new sname[24];
+		side_name(g_taker[z], sname, charsmax(sname));
+		strtoupper(sname);
+		formatex(text, charsmax(text), "ZONE %c -- %s TAKING IT", g_letter[z], sname);
+		if (g_taker[z] == 1)
+		{
+			r = 0; g = 170; b = 255;
+		}
+		else
+		{
+			r = 255; g = 70; b = 60;
+		}
+	}
+	else if (g_block[z] == ST_CAPB_DEFENDED)
+	{
+		formatex(text, charsmax(text), "ZONE %c IS DEFENDED: %d LEFT", g_letter[z], st_zone_defenders(z));
+		r = 200; g = 200; b = 200;
+	}
+	else if (g_block[z] == ST_CAPB_LINK)
+	{
+		formatex(text, charsmax(text), "ZONE %c: TAKE A ZONE LINKED TO IT FIRST", g_letter[z]);
+		r = 200; g = 200; b = 200;
+	}
+	else if (g_block[z] == ST_CAPB_BASE)
+	{
+		formatex(text, charsmax(text), "ZONE %c: DESTROY THE BASE'S BUILDINGS FIRST", g_letter[z]);
+		r = 200; g = 200; b = 200;
+	}
+	else
+	{
+		return;
+	}
+	for (new i = 0; i < pnum; i++)
+	{
+		new id = players[i];
+		if (is_user_bot(id) || !st_side(id))
+		{
+			continue;
+		}
+		new Float:p[3];
+		pev(id, pev_origin, p);
+		if (zone_at(p) != z)
+		{
+			continue;
+		}
+		if (h9vgui_supported(id))
+		{
+			h9vgui_notice_bar(id, "stz.cap", text, pct * 10, 0.6, r, g, b);
+		}
+		else
+		{
+			set_hudmessage(r, g, b, -1.0, 0.47, 0, 0.0, 0.6, 0.05, 0.3, 3);
+			show_hudmessage(id, "%s  %d%%", text, pct);
+		}
+	}
+}
+
+side_name(side, out[], len)
+{
+	out[0] = EOS;
+	new key[24];
+	formatex(key, charsmax(key), "tsm_team%d_name_h9", side);
+	new cv = get_cvar_pointer(key);
+	if (cv)
+	{
+		get_pcvar_string(cv, out, len);
+	}
+	if (!out[0])
+	{
+		formatex(key, charsmax(key), "tsm_team%d_name", side);
+		cv = get_cvar_pointer(key);
+		if (cv)
+		{
+			get_pcvar_string(cv, out, len);
+		}
+	}
+	if (!out[0])
+	{
+		formatex(out, len, "Side %d", side);
+	}
+}
+
+/* ---- the admin's view --------------------------------------------------------------------------- */
+
+public cmd_zones(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!g_have_core || !st_active())
+	{
+		console_print(id, "[STRATEGY] st_zones %s: this map is not Strategy's.", ZN_BUILD);
+		return PLUGIN_HANDLED;
+	}
+	new full = St_CapFull(get_pcvar_num(g_cv_time));
+	console_print(id, "[STRATEGY] st_zones %s: %d zone(s), phase %d, links %d, rcbot reads tsm_pres_mode ^"strategy^" only with its change.",
+		ZN_BUILD, g_zone_n, st_phase(), get_pcvar_num(g_cv_links));
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		console_print(id, "  %c %-20s holder %d, progress %d%% (%s), state %d, taker %d, inside %d/%d, defenders %d, block %d, base %d, links 0x%x, may 0x%x",
+			g_letter[z], g_name[z], g_owner[z], St_CapPercent(g_prog[z], full), g_prog[z] >= 0 ? "+" : "-", g_state[z], g_taker[z],
+			g_cnt[z][1], g_cnt[z][2], st_zone_defenders(z), g_block[z], g_base[z], st_zone_links(z),
+			(g_ring[z] > 0 && pev_valid(g_ring[z])) ? pev(g_ring[z], pev_iuser4) : 0);
+	}
+	return PLUGIN_HANDLED;
+}

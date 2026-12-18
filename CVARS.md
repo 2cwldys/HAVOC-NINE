@@ -591,6 +591,55 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
 
+#### st_build
+
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 42 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_attack_warn` | `20` | seconds between "under attack" warnings |
+| `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |
+| `st_barricade_max` | `60` | barricades a side may have standing |
+| `st_barricade_reach` | `2000` | barricades also within this of a held zone's centre |
+| `st_barricade_research_hp` | `0.5` | Reinforced Barricades: this much more health for every barricade of the side |
+| `st_bdmg_bullet` | `0.10` | share of a bullet's damage a building takes (explosions all, blades none) |
+| `st_bdmg_frame` | `1.5` | a frame takes this times every hit |
+| `st_bdmg_monster` | `0.33` | a monster's hit on a building counts this |
+| `st_boom_damage` | `150` | a destroyed building's blast |
+| `st_boom_radius` | `300` | the radius of a destroyed building's blast |
+| `st_build_auto` | `0.25` | a frame's own speed with nobody on it |
+| `st_build_enemy_gap` | `1200` | nothing this close to an enemy building or frame |
+| `st_build_eng_rate` | `2.0` | an Engineer builds and repairs this many times as fast |
+| `st_build_radius_barracks` | `2500` | and round each finished barracks |
+| `st_build_radius_truck` | `4000` | the build area round the truck (a base's own radius wins) |
+| `st_build_slope` | `30` | the steepest ground anything stands on |
+| `st_build_workers` | `4` | builders that stack on one frame |
+| `st_cmd_menu_reach` | `512` | M1: the commander places base buildings and razes within this of his truck |
+| `st_demo_damage` | `600` | a demolition charge's damage to the building it is on |
+| `st_demo_fuse` | `8` | seconds on a demolition charge |
+| `st_eng_range` | `96` | how near a builder works |
+| `st_eng_turret_max` | `6` | the match mode's sentry turrets a side may have standing (tsm_turret_per_team too) |
+| `st_frames_max` | `4` | unbuilt building frames a side may have |
+| `st_kill_bounty` | `0.25` | share of a destroyed enemy building's cost to the destroyers' pool |
+| `st_node_wreck_time` | `30` | seconds before a fallen refinery's node takes a new one |
+| `st_place_cooldown` | `1.0` | seconds between one player's placements |
+| `st_place_node_gap` | `256` | nothing but a refinery this close to a resource node |
+| `st_place_range` | `1024` | how far the placing ghost goes |
+| `st_place_spawn_gap` | `160` | nothing this close to a spawn point |
+| `st_raze_hurt` | `0.5` | no refund under this share of health |
+| `st_raze_refund` | `0.5` | refund for a finished building or a barricade |
+| `st_raze_refund_frame` | `0.75` | refund for an unbuilt frame |
+| `st_raze_time` | `10` | seconds to raze a building |
+| `st_repair_pause` | `3` | seconds after a hit before repair works |
+| `st_repair_rate` | `40` | hp a second one builder repairs |
+| `st_research_refund` | `1.0` | refund for research cancelled before it made progress |
+| `st_research_refund_partial` | `0.5` | refund for research cancelled after |
+| `st_start_barracks` | `1` | 1: each side starts with a free, finished barracks at its base |
+| `st_tower_damage` | `16` | the MG Tower: damage a round |
+| `st_tower_range` | `1500` | the MG Tower's range |
+| `st_tower_rate` | `8` | the MG Tower's rounds a second |
+| `st_wreck_time` | `60` | seconds a wreck stays and blocks placing |
+
 #### st_loadout
 
 `src/st_loadout.sma`. Config: `ts_strategy.cfg`. 11 cvars.
@@ -623,6 +672,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_spot_hold` | `5` | Seconds a spotted enemy stays on the side's radar after the last sight. |
 | `st_spot_range` | `3000` | An enemy is spotted while a living player or bot of the other side has a clear line to him within this many units. |
 | `st_spot_rate` | `1.0` | Seconds a round of spotting takes; its traces are spread over it. |
+
+#### st_zones
+
+`src/st_zones.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_zone_capture_tickets` | `5` | the tickets mode: tickets a capture gives |
+| `st_zone_links` | `1` | 1: a zone is taken only by a side holding a zone linked to it |
+| `st_zone_maxcap` | `6` | capturers who count toward that speed |
+| `st_zone_radius` | `512` | a zone's radius where the map gives none |
+| `st_zone_score` | `5` | above 0: each capturer gets the match's zone points (tsm_score_zone); 0: none |
+| `st_zone_soldiers` | `1` | 1: msscript's soldiers of a side capture |
+| `st_zone_speedup` | `0.5` | more speed for each further capturer |
+| `st_zone_time` | `30` | seconds one player takes a neutral zone; an enemy's is worn to neutral first |
 
 #### ts_advertise
 

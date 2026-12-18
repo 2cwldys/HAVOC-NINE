@@ -139,17 +139,24 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * In the COMMAND SEAT of the command truck while it is DEPLOYED (8.8). From there:
       - In M2 and later, the commander gets the top-down RTS view: free cursor, pan, zoom, ghosts for
         placing buildings, and box select of the AI.
-      - In M1, before the RTS view exists, the same powers come from a Strategy menu. Buildings are placed
-        with a ghost in front of the commander, who can stand on foot within st_cmd_menu_reach (512) of
-        his deployed truck.
+      - In M1, before the RTS view exists, the same powers come from a Strategy menu: the CONSTRUCTION
+        KIT's build menu (3.2). Buildings are placed with a ghost at the commander's aim (green where it
+        may stand, red where not, and why), while he stands on foot within st_cmd_menu_reach (512) of his
+        deployed truck.
   * Away from the truck, the commander is an ordinary soldier of his chosen class. He can type in chat,
     put down marks (section 15) and see the credit pool, but he cannot place, raze, research or buy.
 
 3.2 Powers -- only the commander has these
-  * PLACE BUILDINGS AND BARRICADES (SETTLED: only the commander places). Placing a building puts down a
-    FRAME and takes its whole cost from the credit pool at once (4.3). Engineers then build the frame up
-    (5.2).
-  * RAZE his own side's buildings, frames and barricades (SETTLED: only the commander razes). See 3.4.
+  * PLACE BASE BUILDINGS (SETTLED by the owner, replacing "only the commander places"). Placing is done
+    with a CONSTRUCTION KIT, a held item that opens an interactive build menu (st_build_menu; until the
+    kit is a held weapon, .build). The COMMANDER places the base buildings (Barracks, Refinery, Vehicle
+    Factory, Research Lab, Armory and the rest) and may place anything else. The ENGINEER class places
+    DEFENCES ONLY: barricades, the MG Tower and the other defensive pieces, paid from the same team pool
+    on the same terms (above st_respawn_reserve, and nothing while the chair is empty, 3.7). Placing puts
+    down a FRAME and takes its whole cost from the credit pool at once (4.3). Every player then builds the
+    frame up with his build tool (5.2).
+  * RAZE his own side's buildings, frames and barricades (SETTLED: razing stays the commander's alone,
+    whoever placed the piece). See 3.4.
   * Start RESEARCH (section 7) and cancel it. A cancelled item refunds st_research_refund (1.0) of its cost
     before it has made any progress, and st_research_refund_partial (0.5) after.
   * Order VEHICLES at a factory or helipad (section 8), and approve players' vehicle requests.
@@ -406,18 +413,29 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   base building: the commander does not place it and the pool does not pay for it. Each engineer may have
   one at a time, and each side st_eng_turret_max (6). See 21 (Q3) if the owner wants it gone.
 
-5.2 Frames, building up, repair (SETTLED: anyone may build up and repair; only the commander places and razes)
-  * A placed building starts as a FRAME, a scaffold model, at 10% of its full health.
-  * A COMBAT ENGINEER holds E (+USE) on a frame within st_eng_range (96) units to build it. One engineer
-    does one second of build time per second. Up to st_build_workers (4) engineers stack, so four finish a
-    45-second barracks in about 11 seconds. Health rises with progress.
-  * Bot engineers build frames once the RCBot change for building lands. Until then, and on bot-only
-    sides, a frame builds itself at st_build_auto (0.25) speed when nobody is building it.
-  * Only engineers can build up and repair buildings in M1. See 21 (Q4) for "any class at half speed".
-  * REPAIR: an engineer holding E on a damaged building or barricade puts back st_repair_rate (40) hp a
-    second. Up to 4 engineers stack. Repair stops for st_repair_pause (3) seconds after each hit, so a
-    building under fire cannot be held up forever. A destroyed building cannot be repaired.
+5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
+    the commander places the base buildings, Engineers the defences; only the commander razes)
+  * A placed building is a WORK IN PROGRESS, a FRAME, at 10% of its full health. It is drawn see-through
+    (a hologram in its side's colour) until it is finished. It can be shot and destroyed while unfinished
+    (it takes st_bdmg_frame (1.5) times every hit). Finished, it is drawn solid and opaque and does its
+    work.
+  * EVERYONE BUILDS: every player, of every class, carries a BUILD TOOL, a held tool of its own that takes
+    no loadout slot (10.1). Working with it on a frame of his side within st_eng_range (96) units builds
+    it up: one ordinary builder does one second of build time per second, and an ENGINEER
+    st_build_eng_rate (2) times as fast. The fastest st_build_workers (4) builders on one frame stack, so
+    four players finish a 45-second barracks in about 11 seconds, four Engineers in about 6. Health rises
+    with progress. Until the tool is a held weapon, holding E (+USE) on the frame does the same
+    (st_build_work is what the tool calls).
+  * A frame with nobody on it builds itself at st_build_auto (0.25) speed: bot-only sides, and bots until
+    the RCBot change for building lands.
+  * REPAIR: the build tool (or E) on a damaged building or barricade of the side puts back
+    st_repair_rate (40) hp a second for an ordinary builder, st_build_eng_rate times that for an Engineer;
+    the same builders stack. Repair stops for st_repair_pause (3) seconds after each hit, so a building
+    under fire cannot be held up forever. A destroyed building cannot be repaired.
   * Frames do no work: they cannot spawn, pay, research or fire.
+  * M1 note: a frame is solid to bodies as well as to bullets (the engine cannot make an entity that
+    bullets hit and bodies pass through without an mp.dll change); placing refuses a spot where anyone
+    stands.
 
 5.3 Damage
   * Buildings shrug off small arms:
@@ -852,8 +870,8 @@ guesses.
      Primary     UMP (23) x3 for MSR / PPSh-41 (39) x3 for Ins [default]; MP5K (7) x3;
                  Benelli M3 (4) x3 [R2]
      Secondary   Glock-20C (22) x2
-     Gadget      build and repair with E (always); sentry turret (.turret, 5.1) [default] or
-                 3 extra spare clips for teammates (tsm_eng_clips +3)
+     Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
+                 or 3 extra spare clips for teammates (tsm_eng_clips +3); like everyone, the build tool
      Armour      none [default]; Kevlar 50 [R1]
 
   3  MARKSMAN    85 hp, no perk
@@ -906,6 +924,27 @@ guesses.
     300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
     seconds. It beeps faster as the fuse runs down.
   * RESPAWN RADIO (Officer): see 11.2.
+  * THE ENGINEER'S CONSTRUCTION KIT (SETTLED by the owner). The Engineer's kit menu (st_build_menu; until
+    the kit is a held weapon, .build) offers the DEFENCES, each placed with the same ghost as the
+    commander's buildings (green where it may stand, red where not, and why) and paid from the team pool
+    (never below st_respawn_reserve, nothing while the chair is empty):
+      - the match mode's SENTRY TURRET (.turret: turret_place, its damage, repair with E and .pickup, all
+        ts_matchmode's own), at most st_eng_turret_max (6) a side, and not for an Engineer whose kit
+        carries the ammo pack. The match mode's own rule of one turret an engineer a round holds: in
+        Strategy's one long round that is one a match, again after .pickup;
+      - the match mode's TRANSPORTER PADS (.transporter: tpad_*, its pairs and teleporting), at most
+        st_cost pad's cap (8) a side and the match mode's tsm_transporter_per_engineer (2) an engineer;
+      - the MG Tower and the WALL DEFENCES: sandbags (st_sandbags.mdl), the concrete barrier
+        (st_barrier.mdl), the tank trap (st_hedgehog.mdl) and the wall section (st_scrapwall.mdl,
+        Reinforced Barricades), as frames that everyone builds up.
+    On a Strategy map .turret and .transporter open the kit's ghost for them; everywhere else they are the
+    match mode's, unchanged. The sentries and pads are registered with the core as buildings
+    (ST_BLD_SENTRY, ST_BLD_PAD) for the radar, and do not count toward st_win_buildings (13.1). The
+    commander's kit menu shows the base buildings first, the defences on its second page, and research.
+  * M1: the demolition charge is planted with .demo (st_demo) on the enemy building, frame or barricade
+    the Breacher aims at within st_eng_range, at once; its fuse beeps each second; it does st_demo_damage
+    to that building and the blast of a destroyed building round it. Holding E and the disarm come with
+    the held gadget.
 
 10.4 The Armory
   It is the only place, other than a spawn, to change kit or class during play. It also resupplies ammo,
@@ -1628,7 +1667,6 @@ loads if it can.
   Still open (the sheet's answer stands until the owner says otherwise):
   Q3  The engineer's own sentry turret: keep it as a class gadget (this sheet), or remove it so that only
       the commander places defences?
-  Q4  Building up and repair: engineers only (this sheet), or any class at half speed?
   Q6  The auto-commander for sides with no human commander: keep it on by default?
   Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes. Are these right?
 
@@ -1639,3 +1677,6 @@ loads if it can.
   Q5  The commander buys every vehicle. Players' requests are approved in one click (8.2).
   Q8  Forward spawns work only while at least one barracks stands (11.0).
   Q9  Each side starts with one free, finished barracks (11.0).
+  Q4  Building up and repair: EVERY class builds and repairs with the build tool each player carries;
+      Engineers build and repair faster (st_build_eng_rate). The commander places the base buildings with
+      the construction kit, Engineers the defences; razing stays the commander's (3.2, 5.2).

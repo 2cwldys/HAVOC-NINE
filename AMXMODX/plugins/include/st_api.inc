@@ -387,3 +387,32 @@ native st_building_info(building, &side, &ent, &kind, &bool:alive, &bool:ready);
 native st_building_ready(building, bool:ready);
 
 #endif
+
+/* ---- natives of st_build (st_build.amxx registers these, not the core) ------------------------ */
+// A separate block: the construction kit and the build tool (held weapons the weapons engineer makes) call these. With st_build
+// missing they are unbound: give the calling plugin a native filter, as for the others. The rules are docs\STRATEGY.txt 3.2 and 5.2.
+#if !defined ST_CORE
+
+/**
+ * The construction kit: opens the build menu for a player, with what he may place (SETTLED: the commander the base buildings, at
+ * his command truck in M1, and anything else; an Engineer the defences only, the MG Tower and the barricades), and for the
+ * commander razing. The menu puts the placement ghost at his aim. @return 1 when the menu opened, 0 when he may place nothing.
+ */
+native st_build_menu(id);
+
+/**
+ * One stroke of the build tool (SETTLED: every player builds and repairs with it): the player works on ent, one of his side's
+ * frames (building it up) or damaged buildings (repairing it), for the next 0.3 seconds, so call it at least that often while the
+ * tool hits. rate is his speed in percent of an ordinary builder's (100); 0 lets st_build decide (st_build_eng_rate for an
+ * Engineer, else 100). The fastest st_build_workers on one frame stack. @return 1 when the stroke counts (ent is his side's,
+ * within st_eng_range, and not finished and whole), else 0.
+ */
+native st_build_work(id, ent, rate = 0);
+
+#endif
+
+// The kinds st_build gives the core's building table for the match mode's own pieces an Engineer places from the construction
+// kit (ts_matchmode's sentry turret and transporter pad), beside the ST_BLD_* above, so that the radar shows them. They are
+// defences, not base buildings: the core should leave them out of st_win_buildings (13.1 names turrets among the exceptions).
+#define ST_BLD_SENTRY       11
+#define ST_BLD_PAD          12

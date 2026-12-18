@@ -90,6 +90,48 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       Uplink every 0.1 s with the counts every 0.2 s. The uplink's fields are written at the instant it changes hands and
       every tick; the flags' every tick (0.1 s) and at the instant they change hands. A reader sees the last write; the
       server is single-threaded.
+
+  2.5 A zone of Strategy: the ring, classname tsm_cap (st_zones.amxx, docs\STRATEGY.txt 12)
+      Exists for each zone on a Strategy map (tsm_pres_mode "strategy") from the lobby on, with or without the
+      ring sprites (without them it is not drawn). netname "st_zone". Assault's fields, read the same way:
+
+      team      the holder: 0, 1 or 2
+      fuser1    the radius across the floor
+      iuser1    the zone's handle in the core (1 and up; its letter is st_zone_info's)
+      origin    the ring's middle, 2 units above the floor
+      iuser2    0 quiet (also: a side stands in it but may not move it, see iuser4), 1 being taken, 2 contested,
+                3 not in play (not ST_PHASE_PLAY)
+      iuser3    the side moving it while iuser2 is 1 (its holder winning back a worn hold included)
+      fuser2    progress, -1 to +1 as in Assault; a zone the other side holds is worn to 0 (neutral) first
+      fuser3    the zone's height window: how far above or below its middle a player still counts
+      vuser1    x: capturers of side 1 inside (players and bots, and msscript soldiers of the side), y: side 2's
+      And Strategy's own:
+      iuser4    the sides that may move it now, bits: 1 side 1, 2 side 2 (along the links, not while neutral
+                defenders live inside it, not a base zone while a finished building of its side stands in it)
+      fuser4    the neutral defenders alive inside it: a bot should clear them before it stands in the ring
+
+      rcbot_mm.dll plays tsm_cap rings only where tsm_pres_mode is "assault" or "uplink" (CHANGE 11). For Strategy it
+      needs a CHANGE that reads "strategy" as Assault's rings and leaves out a ring whose iuser4 lacks the bot's side;
+      until then the bots fight and roam, and still take a zone they happen to stand in.
+
+  2.6 A building of Strategy, classname st_building (st_build.amxx, docs\STRATEGY.txt 5, 6, 8.8)
+      Every building, frame, barricade and command truck; an MG Tower is classname turret instead, which the patched
+      rcbot already shoots when it is the other side's (CHANGE 7).
+
+      team      its side: 1 or 2 (0 a map's barricade of nobody's)
+      iuser1    its kind: 1 command truck, 2 barracks, 3 refinery, 4 armory, 5 MG tower, 6 sandbags, 7 concrete
+                barrier, 8 tank trap, 9 wall section, 10 research lab (include\st_field.inc ST_KIND_*). The
+                match mode's sentry turrets and transporter pads an Engineer places from the kit stay the match
+                mode's entities (turret, transporter), as before
+      iuser2    0 a frame, 1 finished, 2 being razed, 3 a wreck (no target)
+      fuser1    build progress, 0 to 1
+      health, max_health   as the plugin keeps them
+      origin, absmin, absmax   its foot and its box
+
+      What rcbot would need to attack them (a CHANGE, not made): take st_building of the other side with iuser2 0 to 2
+      for an enemy, as turret is (barricades, kinds 6 to 9, only when they stand in the way, since bullets do a tenth);
+      give the truck (kind 1) and the barracks posts of an "attack" objective near the front; and, for building, walk
+      a bot to a frame of its own side (iuser2 0) and hold +USE on it, which st_build counts as a builder.
       The uplink and the flags are made and removed every round, and the engine reuses a freed edict: a reader looks them
       up by classname about once a second, and checks the classname before it trusts an index.
 
