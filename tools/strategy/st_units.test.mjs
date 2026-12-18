@@ -1,0 +1,210 @@
+// STRATEGY's AI as units without a game: include\st_units.inc itself (the groups, an order's end, the lapse, the selection box and the
+// click, the marks' orders, the dots), turned into JavaScript and run against the cases below.
+//
+//   node --test tools/strategy/st_units.test.mjs
+//
+// The include is read from src\include (the repository) or, failing that, from the game's scripting\include, so the test runs on the
+// file st_units.amxx is compiled from. st_units.inc keeps to st_field.inc's subset (integers and bools, a division only as "(a) / b"):
+// a stock it cannot turn fails the first test rather than passing a wrong rule.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const INC = [
+  path.join(ROOT, "src", "include", "st_units.inc"),
+  path.join(ROOT, "H9XASH", "ts", "addons", "amxmodx", "scripting", "include", "st_units.inc"),
+].find((p) => fs.existsSync(p));
+
+/** Pawn (the subset st_units.inc keeps to) into JavaScript: the defines become constants, the stocks functions, "(a) / b" a whole number. */
+export function toJs(src) {
+  let t = src.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  t = t.replace(/^#if defined .*$|^\s*#endinput.*$|^#endif.*$/gm, "");
+  t = t.replace(/^#define _\w+_included\s*$/gm, "");
+  t = t.replace(/^#define (\w+)\s+(-?\d+)(.*)$/gm, "const $1 = $2;$3");
+  t = t.replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, name, args) =>
+    "function " + name + "(" + args.split(",").map((a) => a.trim().replace(/^const\s+/, "").replace(/^bool:/, "").replace(/\[\]$/, "")).filter(Boolean).join(", ") + ")");
+  t = t.replace(/\bnew bool:/g, "let ").replace(/\bnew /g, "let ");
+  t = t.replace(/\(([^()]*)\) \/ (\w+)/g, "Math.floor(($1) / $2)");
+  if (/[^/*]\/[^/*]/.test(t.replace(/Math\.floor\(\([^()]*\) \/ \w+\)/g, ""))) throw new Error("st_units.inc divides in a form this test cannot turn");
+  if (/\bstock\b|\b(bool|Float):|#\s*\w/.test(t)) throw new Error("st_units.inc holds something this test cannot turn into JavaScript");
+  const names = [...t.matchAll(/^(?:function|const) (\w+)/gm)].map((m) => m[1]);
+  // eslint-disable-next-line no-new-func
+  return new Function(t + "\nreturn {" + names.join(", ") + "};")();
+}
+
+const R = toJs(fs.readFileSync(INC, "latin1"));
+
+test("the include turns into JavaScript, every rule there", () => {
+  for (const f of ["St_OrderKnown", "St_OrderLater", "St_OrderNeeds", "St_OrderDot", "St_MarkOrder", "St_GroupBit", "St_GroupSet",
+    "St_GroupHas", "St_GroupFirst", "St_Abs", "St_OrderReached", "St_OrderEnd", "St_OrderAfter", "St_OrderLapsed", "St_OrderProgress",
+    "St_RectHas", "St_PickBetter", "St_SelAfter", "St_SelMax"]) {
+    assert.equal(typeof R[f], "function", f);
+  }
+  // the sheet's rows (STRATEGY.txt 14.3) and rcbot's objplan::OrderKind keep these numbers
+  assert.deepEqual([R.ST_ORDER_MOVE, R.ST_ORDER_ATTACKMOVE, R.ST_ORDER_ATTACK, R.ST_ORDER_CAPTURE, R.ST_ORDER_DEFEND, R.ST_ORDER_HOLD,
+    R.ST_ORDER_FOLLOW, R.ST_ORDER_BOARD, R.ST_ORDER_UNLOAD, R.ST_ORDER_BUILD, R.ST_ORDER_RELEASE], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(R.ST_ORDER_KINDS, 11);
+  assert.equal(R.ST_UNIT_ANY, R.ST_UNIT_BOT | R.ST_UNIT_SOLDIER);
+});
+
+test("the kinds: board, unload and build wait for M3; release and hold need no place", () => {
+  assert.equal(R.St_OrderKnown(0), false);
+  assert.equal(R.St_OrderKnown(12), false);
+  for (let k = 1; k <= 11; k++) assert.equal(R.St_OrderKnown(k), true, `kind ${k}`);
+  assert.deepEqual([8, 9, 10].map(R.St_OrderLater), [true, true, true]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 11].map(R.St_OrderLater), Array(8).fill(false));
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_MOVE), 1);
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_DEFEND), 1);
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_UNLOAD), 1, "unload at a mark");
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_ATTACK), 2);
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_FOLLOW), 2);
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_BOARD), 2, "board a vehicle");
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_HOLD), 0);
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_RELEASE), 0);
+});
+
+test("the dots the side sees: red attack, green move, blue defend (st_radar's MARKS kinds)", () => {
+  assert.equal(R.St_OrderDot(R.ST_ORDER_ATTACKMOVE), R.ST_DOT_ATTACK);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_ATTACK), R.ST_DOT_ATTACK);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_CAPTURE), R.ST_DOT_ATTACK);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_MOVE), R.ST_DOT_MOVE);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_DEFEND), R.ST_DOT_DEFEND);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_HOLD), R.ST_DOT_DEFEND);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_FOLLOW), R.ST_DOT_NONE, "a follower's point is a player: no dot");
+  assert.equal(R.St_OrderDot(R.ST_ORDER_RELEASE), R.ST_DOT_NONE);
+  assert.equal(R.St_OrderDot(R.ST_ORDER_NONE), R.ST_DOT_NONE);
+  assert.deepEqual([R.ST_DOT_ATTACK, R.ST_DOT_MOVE, R.ST_DOT_DEFEND, R.ST_DOT_ORDER], [1, 2, 3, 4], "the client's MARK_* numbers");
+});
+
+test("a mark orders the selection: attack a building, capture a zone not held, else attack-move; move; defend", () => {
+  assert.equal(R.St_MarkOrder(1, true, true), R.ST_ORDER_ATTACK, "a building at the mark comes first");
+  assert.equal(R.St_MarkOrder(1, false, true), R.ST_ORDER_CAPTURE);
+  assert.equal(R.St_MarkOrder(1, false, false), R.ST_ORDER_ATTACKMOVE);
+  assert.equal(R.St_MarkOrder(2, true, true), R.ST_ORDER_MOVE);
+  assert.equal(R.St_MarkOrder(3, false, false), R.ST_ORDER_DEFEND);
+  assert.equal(R.St_MarkOrder(4, false, false), R.ST_ORDER_NONE, "an order mark orders nothing");
+  assert.equal(R.St_MarkOrder(5, false, false), R.ST_ORDER_NONE, "nor a rally mark");
+  assert.equal(R.St_MarkOrder(0, false, false), R.ST_ORDER_NONE);
+});
+
+test("groups: 1 to 9 as bits, a unit in several", () => {
+  assert.equal(R.St_GroupBit(1), 1);
+  assert.equal(R.St_GroupBit(9), 256);
+  assert.equal(R.St_GroupBit(0), 0);
+  assert.equal(R.St_GroupBit(10), 0);
+  let m = 0;
+  m = R.St_GroupSet(m, 3, true);
+  m = R.St_GroupSet(m, 7, true);
+  assert.equal(R.St_GroupHas(m, 3), true);
+  assert.equal(R.St_GroupHas(m, 7), true);
+  assert.equal(R.St_GroupHas(m, 4), false);
+  assert.equal(R.St_GroupFirst(m), 3);
+  m = R.St_GroupSet(m, 3, false);
+  assert.equal(R.St_GroupHas(m, 3), false);
+  assert.equal(R.St_GroupFirst(m), 7);
+  assert.equal(R.St_GroupSet(m, 12, true), m, "no such group: unchanged");
+  assert.equal(R.St_GroupSet(m, 0, false), m);
+  assert.equal(R.St_GroupHas(m, 0), false);
+  assert.equal(R.St_GroupFirst(0), 0);
+  // a commander's Ctrl+5 over units already in 5 and 6 leaves 6
+  assert.equal(R.St_GroupSet(R.St_GroupSet(R.St_GroupBit(5) | R.St_GroupBit(6), 5, false), 5, true), R.St_GroupBit(5) | R.St_GroupBit(6));
+});
+
+test("an order to a point is reached within 96 across the floor and 128 up or down", () => {
+  assert.equal(R.St_OrderReached(0, 0, 0), true);
+  assert.equal(R.St_OrderReached(96, 0, 0), true);
+  assert.equal(R.St_OrderReached(97, 0, 0), false);
+  assert.equal(R.St_OrderReached(67, 67, 36), true, "a body's middle over a floor point");
+  assert.equal(R.St_OrderReached(68, 68, 0), false, "96 is a circle, not a square");
+  assert.equal(R.St_OrderReached(0, 0, 129), false, "a floor above or below");
+  assert.equal(R.St_OrderReached(0, 0, -128), true);
+});
+
+test("when an order ends by itself (STRATEGY.txt 14.5)", () => {
+  const O = R;
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_MOVE, true, false, 0, 1), O.ST_END_DONE);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_MOVE, false, false, 0, 1), 0);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_ATTACKMOVE, true, false, 0, 1), O.ST_END_DONE);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_ATTACK, true, false, 0, 1), 0, "standing by it is not enough: it must fall");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_ATTACK, false, true, 0, 1), O.ST_END_DONE);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_CAPTURE, true, false, 0, 1), 0, "in the zone, not yet held");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_CAPTURE, true, false, 2, 1), 0, "held by the other side");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_CAPTURE, false, false, 1, 1), O.ST_END_DONE);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_CAPTURE, false, false, 0, 0), 0, "a unit of no side never holds");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_CAPTURE, false, true, 0, 1), O.ST_END_LOST, "no such zone");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_DEFEND, true, false, 1, 1), 0, "defend holds until told");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_HOLD, true, true, 1, 1), 0);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_FOLLOW, true, false, 0, 1), 0);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_FOLLOW, false, true, 0, 1), O.ST_END_LOST, "the player died or left");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_BOARD, false, true, 0, 1), O.ST_END_LOST);
+});
+
+test("after a done order the unit holds there; a captured zone is defended; a lost follow goes back to its own play", () => {
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_MOVE, R.ST_END_DONE), R.ST_ORDER_HOLD);
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_ATTACKMOVE, R.ST_END_DONE), R.ST_ORDER_HOLD);
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_ATTACK, R.ST_END_DONE), R.ST_ORDER_HOLD);
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_CAPTURE, R.ST_END_DONE), R.ST_ORDER_DEFEND);
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_FOLLOW, R.ST_END_LOST), R.ST_ORDER_NONE);
+  for (const reason of [R.ST_END_REPLACED, R.ST_END_RELEASED, R.ST_END_LAPSED, R.ST_END_DIED, R.ST_END_LOST]) {
+    assert.equal(R.St_OrderAfter(R.ST_ORDER_MOVE, reason), R.ST_ORDER_NONE, `reason ${reason}`);
+  }
+});
+
+test("the lapse: st_order_timeout seconds without progress, never while holding", () => {
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, false, 179, 180), false);
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, false, 180, 180), true);
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, true, 999, 180), false, "standing at its point");
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_DEFEND, true, 999, 180), false, "a defender at its post holds for ever");
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_DEFEND, false, 200, 180), true, "one that never got there lapses");
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_HOLD, false, 999, 180), false);
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_FOLLOW, false, 999, 180), false);
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_CAPTURE, false, 999, 0), false, "timeout 0: never");
+  // progress: 64 nearer than the best so far
+  assert.equal(R.St_OrderProgress(-1, 5000), true, "the first look is progress");
+  assert.equal(R.St_OrderProgress(5000, 4937), false);
+  assert.equal(R.St_OrderProgress(5000, 4936), true);
+  assert.equal(R.St_OrderProgress(5000, 6000), false, "walking away is none");
+  // a unit stuck behind a wall: it never comes 64 nearer, so it lapses at 180 s
+  let best = -1, last = 0;
+  const walk = [3000, 2990, 2985, 2990, 2988, 2987];
+  walk.forEach((d, s) => { if (R.St_OrderProgress(best, d)) { best = d; last = s * 60; } });
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, false, 5 * 60 - last, 180), true);
+});
+
+test("the selection box: a floor rectangle, its corners in either order, its edges in it", () => {
+  assert.equal(R.St_RectHas(0, 0, -100, -100, 100, 100), true);
+  assert.equal(R.St_RectHas(0, 0, 100, 100, -100, -100), true, "dragged up and left");
+  assert.equal(R.St_RectHas(0, 0, 100, -100, -100, 100), true, "dragged down and left");
+  assert.equal(R.St_RectHas(100, -100, -100, -100, 100, 100), true, "an edge");
+  assert.equal(R.St_RectHas(101, 0, -100, -100, 100, 100), false);
+  assert.equal(R.St_RectHas(0, -101, -100, -100, 100, 100), false);
+  assert.equal(R.St_RectHas(5, 5, 5, 5, 5, 5), true, "a box of no size is its point");
+  assert.equal(R.St_RectHas(-20000, 31000, -32768, -32768, 32767, 32767), true, "select all");
+});
+
+test("a click picks the nearest unit within 96, none farther", () => {
+  assert.equal(R.St_PickBetter(10, 0, -1), true);
+  assert.equal(R.St_PickBetter(96, 0, -1), true);
+  assert.equal(R.St_PickBetter(97, 0, -1), false);
+  assert.equal(R.St_PickBetter(70, 70, -1), false);
+  assert.equal(R.St_PickBetter(10, 10, 100), false, "200 is not nearer than 100");
+  assert.equal(R.St_PickBetter(5, 5, 100), true);
+  // three units round a click at the origin: the second is picked
+  let best = -1, pick = -1;
+  [[50, 40], [-20, 10], [90, 90]].forEach(([dx, dy], i) => { if (R.St_PickBetter(dx, dy, best)) { best = dx * dx + dy * dy; pick = i; } });
+  assert.equal(pick, 1);
+});
+
+test("selection modes: replace, Shift adds, Ctrl+click toggles; st_select_max held to the table", () => {
+  const { ST_SEL_REPLACE: REP, ST_SEL_ADD: ADD, ST_SEL_TOGGLE: TOG } = R;
+  assert.deepEqual([[false, false], [false, true], [true, false], [true, true]].map(([w, h]) => R.St_SelAfter(w, h, REP)), [false, true, false, true]);
+  assert.deepEqual([[false, false], [false, true], [true, false], [true, true]].map(([w, h]) => R.St_SelAfter(w, h, ADD)), [false, true, true, true]);
+  assert.deepEqual([[false, false], [false, true], [true, false], [true, true]].map(([w, h]) => R.St_SelAfter(w, h, TOG)), [false, true, true, false]);
+  assert.equal(R.St_SelMax(32, 64), 32);
+  assert.equal(R.St_SelMax(500, 64), 64);
+  assert.equal(R.St_SelMax(0, 64), 1);
+  assert.equal(R.St_SelMax(-5, 64), 1);
+});

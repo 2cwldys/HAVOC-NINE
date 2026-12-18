@@ -679,9 +679,149 @@ namespace
 		int iNextBlock = 0;
 		int iBlockedObj[OBJ_MAX_BLOCKED] = { 0, 0, 0, 0 };
 		float fBlockedUntil[OBJ_MAX_BLOCKED] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		bool bCmd = false;                 // the post is the commander's order (CHANGE 29), not the plan's
+		int iCmdSerial = 0;                // and that order's serial
 	};
 
 	ObjBot g_ObjBot[MAX_PLAYERS + 1];
+
+	// COMMANDED ORDERS (CHANGE 29). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
+	// of its own, classname st_order (objplan::Order says its fields; docs\BOT_OBJECTIVES.txt 2.7). Read once a second, only while the
+	// map is played as Strategy (StratOn). A bot with an order plays it ahead of the plan (CBot::ObjRunTask), whatever
+	// tsm_bot_objectives says, and the plan leaves it out; with none it plays the objectives as before. The plugin ends an order
+	// (done, released, lapsed, the bot dead) by taking its entity away. Every other mode sees none of it.
+	constexpr int CMD_MAX = 128;                      // orders read at once: one a bot
+	constexpr float CMD_HURT_GRACE = 1.5f;            // a bot on a move order that was hurt this lately fights back
+
+	struct CmdWorld
+	{
+		float fNextRead = 0.0f;
+		int n = 0;
+		objplan::Order order[CMD_MAX];
+		int iLogged = 0;
+		int iLastSerial[MAX_PLAYERS + 1] = {};       // by edict index: the serial last written to the log
+	};
+
+	CmdWorld g_Cmd;
+
+	// The st_order entities, read again.
+	void CmdRefresh()
+	{
+		g_Cmd.n = 0;
+
+		if (!StratOn())
+			return;
+
+		edict_t* pEnt = nullptr;
+
+		while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_order")) != nullptr && g_Cmd.n < CMD_MAX)
+		{
+			const entvars_t& v = pEnt->v;
+
+			if (v.iuser1 < 1 || v.iuser1 > gpGlobals->maxClients || v.iuser1 > MAX_PLAYERS || !objplan::orderPlayable(v.iuser2))
+				continue;
+
+			objplan::Order& o = g_Cmd.order[g_Cmd.n++];
+
+			o = objplan::Order();
+			o.slot = v.iuser1;
+			o.kind = v.iuser2;
+			o.target = v.iuser3;
+			o.serial = v.iuser4;
+			o.side = v.team;
+			o.x = v.origin.x;
+			o.y = v.origin.y;
+			o.z = v.origin.z;
+			o.radius = std::max(0.0f, v.fuser1);
+			o.leash = std::max(0.0f, v.fuser2);
+
+			// the first orders of a map, for the log
+			if (g_Cmd.iLogged < 60 && g_Cmd.iLastSerial[o.slot] != o.serial)
+			{
+				g_Cmd.iLogged++;
+				g_Cmd.iLastSerial[o.slot] = o.serial;
+				UTIL_LogPrintf("[RCBOT CMD] bot %d (side %d) takes order %d (serial %d) at %.0f %.0f %.0f\n", o.slot, o.side, o.kind,
+					o.serial, o.x, o.y, o.z);
+			}
+		}
+	}
+
+	// The order a bot plays now, by its edict index: one for it and its side (pev->team); nullptr for none. The clock starts again at
+	// each map, so a read due far ahead of it is due now.
+	const objplan::Order* CmdOf(const int iIndex)
+	{
+		if (iIndex < 1 || iIndex > MAX_PLAYERS || iIndex > gpGlobals->maxClients)
+			return nullptr;
+
+		if (g_Cmd.fNextRead <= gpGlobals->time || g_Cmd.fNextRead > gpGlobals->time + 2.0f)
+		{
+			g_Cmd.fNextRead = gpGlobals->time + 1.0f;
+			CmdRefresh();
+		}
+
+		if (g_Cmd.n == 0)
+			return nullptr;
+
+		const edict_t* pBot = INDEXENT(iIndex);
+
+		if (pBot == nullptr || pBot->free)
+			return nullptr;
+
+		return objplan::orderFor(g_Cmd.order, g_Cmd.n, iIndex, pBot->v.team);
+	}
+
+	// The building an attack order goes for, while it is one the bot's side may shoot: an st_building or an MG Tower's turret of the
+	// other side, not a wreck (a barricade too: the commander chose it); nullptr else.
+	edict_t* CmdBuilding(const objplan::Order& o)
+	{
+		if (o.kind != objplan::O_ATTACK || o.target <= gpGlobals->maxClients)
+			return nullptr;
+
+		edict_t* pEnt = INDEXENT(o.target);
+
+		if (pEnt == nullptr || pEnt->free)
+			return nullptr;
+
+		const char* szClassname = STRING(pEnt->v.classname);
+
+		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
+			return nullptr;
+
+		return StratBuildingIsEnemy(pEnt, o.side, true) ? pEnt : nullptr;
+	}
+
+	// Whether a bot on its way under a move order looks for no fight: until it is there, or hurt lately
+	bool CmdQuiet(const edict_t* pBot)
+	{
+		if (pBot == nullptr)
+			return false;
+
+		const int iIndex = ENTINDEX(const_cast<edict_t*>(pBot));
+		const objplan::Order* pCmd = CmdOf(iIndex);
+
+		if (pCmd == nullptr)
+			return false;
+
+		const ObjBot& st = g_ObjBot[iIndex];
+
+		return !objplan::orderSeeksFight(objplan::orderShape(*pCmd), st.bHere, gpGlobals->time - st.fHurtTime <= CMD_HURT_GRACE);
+	}
+
+	// Whether a bot under an order goes after an enemy it lost sight of: a holder never, a defender within its leash of its point
+	bool CmdMayChase(const edict_t* pBot, const edict_t* pEnemy)
+	{
+		if (pBot == nullptr || pEnemy == nullptr)
+			return true;
+
+		const objplan::Order* pCmd = CmdOf(ENTINDEX(const_cast<edict_t*>(pBot)));
+
+		if (pCmd == nullptr)
+			return true;
+
+		const Vector vEnemy = EntityOrigin(const_cast<edict_t*>(pEnemy));
+
+		return objplan::orderMayChase(objplan::orderShape(*pCmd), objplan::flatDist(vEnemy.x, vEnemy.y, pCmd->x, pCmd->y));
+	}
 
 	// A bot starts again: nothing of the post it had, or the posts it gave up, carries over.
 	void ObjForgetBot(const int iIndex)
@@ -825,6 +965,7 @@ namespace
 		{
 			o.mayTake = v.iuser4 & 3;
 			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
+			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 29
 		}
 
 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
@@ -1167,6 +1308,7 @@ namespace
 			b.planOk = !bot.IsRoamer() && bot.getSquad() == nullptr && !(bot.pev->flags & FL_FROZEN);
 			b.busy = bot.m_pEnemy != nullptr || bot.m_Tasks.HasTask(BOT_TASK_NORMAL_ATTACK);
 			b.canTake = !g_Obj.bStock || brief::canTakeFlag(bot.pev->maxspeed);
+			b.commanded = CmdOf(iSlot) != nullptr;   // CHANGE 29
 
 			if (st.bRunning)
 			{
@@ -6687,6 +6829,10 @@ edict_t* StratAttackTarget(const int iIndex)
 	if (iIndex < 1 || iIndex > MAX_PLAYERS)
 		return nullptr;
 
+	// the building the commander sent it for (CHANGE 29)
+	if (const objplan::Order* pCmd = CmdOf(iIndex))
+		return CmdBuilding(*pCmd);
+
 	const ObjBot& st = g_ObjBot[iIndex];
 
 	if (!st.bRunning || st.iRole != objplan::R_ATTACK)
@@ -6705,8 +6851,14 @@ int CBot::ObjSide() const
 
 bool CBot::ObjPlay() const
 {
-	return gBotGlobals.IsMod(MOD_TS) && m_pEdict != nullptr && pev != nullptr && !IsRoamer() && m_stSquad == nullptr &&
-		!(pev->flags & FL_FROZEN) && ObjNow().bOn;
+	if (!gBotGlobals.IsMod(MOD_TS) || m_pEdict == nullptr || pev == nullptr || IsRoamer() || (pev->flags & FL_FROZEN))
+		return false;
+
+	// a bot under the commander's order plays it, whatever the objectives' switch says (CHANGE 29)
+	if (CmdOf(ENTINDEX(m_pEdict)) != nullptr)
+		return true;
+
+	return m_stSquad == nullptr && ObjNow().bOn;
 }
 
 // A bot with nothing to do asks for a post. True when it has been given a task for one, or told to wait a moment for one.
@@ -6723,12 +6875,45 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 	ObjBot& st = g_ObjBot[iIndex];
 	const float fNow = gpGlobals->time;
 
-	// a post that was queued and is gone without finishing: its path failed, or something flushed it
+	// a post that was queued and is gone without finishing: its path failed, or something flushed it (an order is never given up:
+	// it ends when the plugin ends it)
 	if (st.bRunning)
 	{
 		st.bRunning = false;
-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+
+		if (!st.bCmd)
+			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
+
+	// the commander's order, ahead of the plan (CHANGE 29)
+	if (const objplan::Order* pCmd = CmdOf(iIndex))
+	{
+		// a wave of orders asks for its paths over a few seconds, as a wave of posts does (ObjNow starts the count again each second)
+		if (ObjNow().iStarts >= OBJ_STARTS_PER_READ)
+		{
+			AddTask(CBotTask(BOT_TASK_WAIT, iSchedule, nullptr, 0, 0.4f));
+			return true;
+		}
+
+		g_Obj.iStarts++;
+
+		st.bRunning = true;
+		st.bCmd = true;
+		st.iCmdSerial = pCmd->serial;
+		st.iObj = 0;
+		st.iRole = 0;
+		st.iTarget = 0;
+		st.iGoalWpt = -1;
+		st.nAsks = 0;
+		st.fNextAsk = 0.0f;
+		st.bHere = false;
+		st.bWalking = false;
+
+		AddTask(CBotTask(BOT_TASK_TS_OBJECTIVE, iSchedule));
+		return true;
+	}
+
+	st.bCmd = false;
 
 	const objplan::Assign& a = ObjNow().assign[iIndex];
 
@@ -6815,7 +7000,9 @@ void CBot::ObjUpkeep()
 	if (st.bRunning && !bHasTask)
 	{
 		st.bRunning = false;
-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+
+		if (!st.bCmd)
+			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
 
 	if (bHasTask)
@@ -6842,17 +7029,23 @@ void CBot::ObjUpkeep()
 
 	st.fNextAdopt = fNow + 1.0f;
 
-	// a post in the plan, and the bot out on a stock walk: nothing else queued that matters
+	// a post in the plan, or the commander's order (CHANGE 29), and the bot out on a stock walk: nothing else queued that matters
 	const objplan::Assign& a = ObjNow().assign[iIndex];
+	const bool bCmd = CmdOf(iIndex) != nullptr;
+
+	// an order takes a bot out of a squad it follows (STRATEGY.txt 14.1)
+	if (bCmd && m_stSquad != nullptr)
+		SetFollowTarget(nullptr);
+
 	const CBotTask* pFront = m_Tasks.CurrentTask();
 
-	if (a.role == objplan::R_NONE || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
-		ObjIsBlocked(st, a.obj, fNow))
+	if ((!bCmd && a.role == objplan::R_NONE) || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
+		(!bCmd && ObjIsBlocked(st, a.obj, fNow)))
 		return;
 
-	const int iRow = ObjRowOf(a.obj);
+	const int iRow = bCmd ? -1 : ObjRowOf(a.obj);
 
-	if (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex))
+	if (!bCmd && (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex)))
 		return;
 
 	static const eBotTask s_Keep[] = { BOT_TASK_NORMAL_ATTACK, BOT_TASK_PICKUP_ITEM, BOT_TASK_USE, BOT_TASK_WAIT_FOR_LIFT,
@@ -6893,13 +7086,24 @@ void CBot::ObjRunTask(bool& bDone)
 		return;
 	}
 
+	// the commander's order (CHANGE 29): one that ended, a new one, or one that comes over a post of the plan ends the task, and the
+	// next think starts what is due
+	const objplan::Order* pCmd = CmdOf(iIndex);
+
+	if (st.bCmd ? (pCmd == nullptr || pCmd->serial != st.iCmdSerial) : pCmd != nullptr)
+	{
+		st.bRunning = false;
+		bDone = true;
+		return;
+	}
+
 	const ObjWorld& world = ObjNow();
 	const objplan::Assign& a = world.assign[iIndex];
-	const int iRow = ObjRowOf(a.obj);
+	const int iRow = st.bCmd ? -1 : ObjRowOf(a.obj);
 
 	// the plan has no post for it now, or the post makes no sense any more: the task is done, and the next think asks again
-	if (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
-		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex))
+	if (!st.bCmd && (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
+		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex)))
 	{
 		st.bRunning = false;
 		bDone = true;
@@ -6909,7 +7113,7 @@ void CBot::ObjRunTask(bool& bDone)
 	// the plan's word is the bot's: a new post, or a carrier's new zone, starts the walk again
 	const int iRole = static_cast<int>(a.role);
 
-	if (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget)
+	if (!st.bCmd && (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget))
 	{
 		st.iObj = a.obj;
 		st.iRole = iRole;
@@ -6921,10 +7125,9 @@ void CBot::ObjRunTask(bool& bDone)
 		st.bWalking = false;
 	}
 
-	const objplan::Obj& o = world.row[iRow];
 	const Vector vOrigin = pev->origin;
 
-	Vector vMark(o.x, o.y, o.z + OBJ_WPT_HEIGHT);    // where it wants to be
+	Vector vMark(0, 0, 0);                           // where it wants to be
 	float fHere = 0.0f;                              // how near across the floor is there
 	bool bHold = false;                              // it stands there, in a ring, and walks about it now and then
 	bool bTrack = false;                             // the mark is a player, who moves
@@ -6934,6 +7137,74 @@ void CBot::ObjRunTask(bool& bDone)
 	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 28)
 	Vector vFace(0, 0, 0);
 	bool bUse = false;                               // at its mark it holds the use key (CHANGE 28)
+	int iNearWpt = -1;                               // the waypoint nearest the mark, for a mark with no ring
+	bool bNearestNow = false;                        // that waypoint is worked out from where the mark is now (a carrier, an order)
+	bool bBuildGoals = false;                        // a builder: it walks to one of the few waypoints nearest its frame
+	float fStayNear = OBJ_ESCORT_STAY;               // an escort or a follower stands this near its player
+	float fStayFar = OBJ_ESCORT_FOLLOW;              // and walks after him when he is farther
+
+	if (st.bCmd)
+	{
+		// the commander's order (CHANGE 29): a point, a zone, a building or a player of the side; objplan::orderShape says how
+		const objplan::Order& c = *pCmd;
+		const objplan::OrderShape s = objplan::orderShape(c);
+
+		vMark = Vector(c.x, c.y, c.z + OBJ_WPT_HEIGHT);   // the plugin gives a floor point
+		fHere = s.here;
+		bHold = s.hold;
+		bShuffle = false;
+		bNearestNow = true;
+
+		if (c.kind == objplan::O_ATTACK)
+		{
+			// near its building, outside it by the standoff, facing it; fallen, it stands where it is until the plugin ends the order
+			const edict_t* pBld = CmdBuilding(c);
+
+			if (pBld == nullptr)
+			{
+				vMark = vOrigin;
+				fHere = ST_ATTACK_STANDOFF;
+			}
+			else
+			{
+				const Vector vMid = (pBld->v.absmin + pBld->v.absmax) * 0.5f;
+				const Vector vHalf = (pBld->v.absmax - pBld->v.absmin) * 0.5f;
+
+				vMark = Vector(vMid.x, vMid.y, pBld->v.absmin.z + OBJ_WPT_HEIGHT);
+				fHere = std::sqrt(vHalf.x * vHalf.x + vHalf.y * vHalf.y) + ST_ATTACK_STANDOFF;
+				bFace = true;
+				vFace = vMid;
+			}
+		}
+		else if (c.kind == objplan::O_FOLLOW)
+		{
+			// his player, while he lives and is of the side; else it stays where it is until the plugin ends the order
+			const edict_t* pLeader = ObjPlayerEdict(c.target);
+
+			if (pLeader == nullptr || pLeader->v.team != c.side || pLeader == m_pEdict)
+			{
+				vMark = vOrigin;
+				fHere = objplan::ORDER_REACH;
+				bHold = true;
+			}
+			else
+			{
+				vMark = pLeader->v.origin;
+				bTrack = true;
+				bStay = true;
+				fStayNear = objplan::ORDER_FOLLOW_NEAR;
+				fStayFar = objplan::ORDER_FOLLOW_FAR;
+			}
+		}
+	}
+	else
+	{
+	const objplan::Obj& o = world.row[iRow];
+
+	vMark = Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT);
+	iNearWpt = world.iNearWpt[iRow];
+	bNearestNow = a.role == objplan::R_CARRY;
+	bBuildGoals = a.role == objplan::R_BUILD;
 
 	switch (a.role)
 	{
@@ -7089,6 +7360,7 @@ void CBot::ObjRunTask(bool& bDone)
 		bDone = true;
 		return;
 	}
+	}
 
 	const float fFlat = Vector(vMark.x - vOrigin.x, vMark.y - vOrigin.y, 0.0f).Length();
 	const float fDz = vMark.z - vOrigin.z;
@@ -7098,7 +7370,7 @@ void CBot::ObjRunTask(bool& bDone)
 	if (bHold)
 		bHere = fFlat <= fHere && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
 	else if (bStay)
-		bHere = fFlat <= (st.bHere ? OBJ_ESCORT_FOLLOW : OBJ_ESCORT_STAY) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
+		bHere = fFlat <= (st.bHere ? fStayFar : fStayNear) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
 	else if (bTrack)
 		bHere = fFlat <= OBJ_HUNT_CLOSE && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
 
@@ -7151,14 +7423,14 @@ void CBot::ObjRunTask(bool& bDone)
 		if (iRing >= 0 && world.nWpt[iRing] > 0)
 		{
 			// a builder walks to one of the waypoints nearest its frame (CHANGE 28), the others spread over the ring
-			const int nGoals = a.role == objplan::R_BUILD ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
+			const int nGoals = bBuildGoals ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
 
 			iGoal = world.iWpt[iRing][iIndex % nGoals];
 		}
-		else if (a.role == objplan::R_CARRY)
+		else if (bNearestNow)
 			iGoal = ObjNearestWaypoint(vMark);
 		else
-			iGoal = world.iNearWpt[iRow];
+			iGoal = iNearWpt;
 
 		st.iGoalWpt = iGoal;
 	}
@@ -7212,6 +7484,16 @@ void CBot::ObjRunTask(bool& bDone)
 	}
 	else if (fNow - st.fProgressTime > OBJ_PROGRESS_TIME)
 	{
+		// an order is never given up (the plugin lets it lapse): a new path is asked for (CHANGE 29)
+		if (st.bCmd)
+		{
+			st.iGoalWpt = -1;
+			st.nAsks = 0;
+			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
+			st.bWalking = false;
+			return;
+		}
+
 		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 		st.bRunning = false;
 		bDone = true;
@@ -7238,8 +7520,9 @@ bool CBot::ObjCarrierRuns() const
 bool CBot::WantToFindEnemy() const
 {
 	if (gBotGlobals.IsMod(MOD_TS)) {
-		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11)
-		if (ObjCarrierRuns())
+		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11), nor one on its way under a
+		// move order (CHANGE 29)
+		if (ObjCarrierRuns() || CmdQuiet(m_pEdict))
 			return false;
 
 		// a roaming citizen looks for a fight only when it has one: its attacker, or the players it
@@ -14313,8 +14596,9 @@ bool CBot::WantToFollowEnemy(const edict_t* pEnemy) const
 // return true if bot wants to follow an enemy once out of sight
 // might want to add a few more things to it though
 {
-	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11)
-	if (ObjCarrierRuns())
+	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11); one under the commander's order not past its
+	// leash, and a holder none (CHANGE 29)
+	if (ObjCarrierRuns() || !CmdMayChase(m_pEdict, pEnemy))
 		return false;
 
 	std::vector<ga_value> weights;

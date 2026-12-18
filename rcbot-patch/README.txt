@@ -65,6 +65,9 @@ with this install -- with additive changes:
      their side may not take now, clear a defended zone in a group, attack the other side's command truck and barracks, shoot its
      buildings when nobody else is in sight, defend their own buildings under attack, and build their side's frames by holding the use
      key on them; the posts grow with the side for 64 to 128 players (see CHANGE 28)
+ 23. Commanded orders: on a Strategy map a bot the commander has ordered (st_units.amxx publishes an st_order entity for it) plays
+     the order ahead of its objectives -- move, attack-move, attack a building, capture a zone, defend, hold, follow -- and is left
+     out of the plan; a defended zone is cleared by a side the map's links join to it (see CHANGE 29)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1188,7 +1191,72 @@ Not done, and for later:
   - An "under attack" mark on the building itself (st_build's g_last_hit, say as fuser2, the time of the last hit) would replace the
     health watch. The links of a defended zone are not published (iuser4 is 0 while defenders live, whatever the links), so a
     defended zone is chosen by its nearness to the side's own; st_zones could publish the linked sides in another field.
-  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played.
+  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played. (The orders are CHANGE 29's, and so
+    are the links of a defended zone.)
+
+===============================================================================
+CHANGE 29: STRATEGY -- THE COMMANDER'S ORDERS (rcbot-ts-orders.patch)
+===============================================================================
+
+    objplan::Order, OrderKind, orderPlayable, orderFor, OrderShape, orderShape, orderMayChase, orderSeeksFight, Bot::commanded,
+    Obj::links, botsInside, plan, strategyDemands (bot_objective.h); COMMANDED ORDERS over g_Cmd, CmdRefresh, CmdOf, CmdBuilding,
+    CmdQuiet, CmdMayChase, ObjBot::bCmd, ObjPlanAll, ObjAddRing, StratAttackTarget, CBot::ObjPlay, CBot::ObjLookForNewTasks,
+    CBot::ObjUpkeep, CBot::ObjRunTask, CBot::WantToFindEnemy, CBot::WantToFollowEnemy (bot.cpp)
+
+Strategy's commander orders his side's AI (docs\STRATEGY.txt 14) through st_units.amxx, one order layer over msscript's soldiers and
+the bots. For a bot it publishes the order on an entity of its own, one per commanded bot, as CHANGE 11's objectives are published
+(docs\BOT_OBJECTIVES.txt 2.7):
+
+    classname st_order
+    iuser1    the bot's edict index
+    iuser2    the order: 1 move, 2 attack-move, 3 attack, 4 capture, 5 defend, 6 hold, 7 follow (include\st_units.inc ST_ORDER_*;
+              8 board, 9 unload and 10 build are M3's and never published until then, 11 release is no entity)
+    iuser3    the target's edict index: the building of an attack, the player of a follow; 0 none
+    iuser4    the order's serial: a new order has a new number, and the bot starts its walk again
+    team      the side (the bot plays an order only of its own side, pev->team)
+    origin    the point, on the floor: the mark, a zone's middle, the building's foot, where a holder stands
+    fuser1    a zone's radius (capture, attack-move to a zone), 0 for a point
+    fuser2    the leash: how far from the point a defender chases (st_ai_leash, 600), 0 the kind's own
+
+rcbot reads them once a second, only while StratOn() (tsm_enabled on, tsm_pres_mode "strategy"); every other mode reads nothing.
+A bot with an order plays it ahead of its own plan, whatever tsm_bot_objectives says, in a squad or not (the order takes it out of
+the squad, STRATEGY 14.1), and the plan leaves it out (objplan::plan skips Bot::commanded: it is given no post, counts for nothing in
+the side's free quarter and scale, and in a ring it counts as a player does). The order is a BOT_TASK_TS_OBJECTIVE like a post,
+worked out each think from where the bot stands (ObjRunTask), with the walk, the paths and the fight of CHANGE 11:
+
+    move         to the point (within 72 across the floor, 60 percent of a zone's radius); on its way it looks for no fight and
+                 follows no enemy until hurt (1.5 s), as a carrier does
+    attack-move  to the point or into the zone, fighting what it meets
+    attack       to within its building's half width and 350 (ST_ATTACK_STANDOFF), facing it; FindEnemy takes it in clear sight
+                 when nothing else is a target (StratAttackTarget gives the commanded building first)
+    capture      into the zone, and stands there
+    defend       to the point, and holds it: it follows an enemy it lost sight of no farther than the leash from the point
+    hold         stands where the plugin says (where it stood), and follows no enemy: it fires at what is in range
+    follow       within 300 of its player (STRATEGY 14.3: 150 to 300 behind), walking after him past 450
+Every one fights back when hurt (a fight pre-empts the task and it resumes). An order is never given up: a bot that gets nowhere
+walking straight asks for a path again instead of blocking the post. The plugin ends an order (done, released, lapsed after
+st_order_timeout, the bot's death) by taking the entity away: the task sees no order, ends, and the next think plays the plan again.
+A done move, attack-move or attack comes back as a hold at its point, a done capture as a defend of the zone, so a moved bot stays
+moved.
+
+THE LINKS OF A DEFENDED ZONE. st_zones publishes the sides the map's links join to a zone in the ring's vuser2 x (bit 1 side 1,
+bit 2 side 2), defenders or not (commit fefbc8b8). strategyDemands now gives CLEAR posts only to a defended zone linked to the side,
+the nearest the side's own first; one no link joins to the side is not cleared, since taking it would not be allowed after. Where no
+ring publishes links (every vuser2 0: an st_zones before them) the nearest are cleared, as in CHANGE 28. Obj::links is 3 in every
+other mode, so nothing changes there.
+
+Log: "[RCBOT CMD] bot N (side S) takes order K (serial X) at x y z", the first 60 of a map.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 36 new checks for the orders and the links (152 checks, 0 failed),
+test_bot_briefcase 205 checks 0 failed, the scenario runs; built (MetaMod Release, Win32, toolset v143, 528384 bytes, SHA256
+62BEA191FF0044AF217C0468933EDF382DA7C242C88A1389C599D7DB588B850C) with no warning in the new code; the twenty-five patches applied in
+order give rcbot-patch\src file for file, and rcbot-ts-orders.patch reverses cleanly. Not yet seen in a game.
+
+Not done, and for later:
+  - Board, unload and build (M3): the kinds are fixed (8, 9, 10) and st_units answers "not yet"; rcbot plays none of them.
+  - The order queue (STRATEGY 14.3, st_order_queue): one order a bot.
+  - A respawned bot reads no order of its last life only because st_units takes the entity away within half a second of the
+    death; rcbot itself does not tie an order to a life.
 
 ===============================================================================
 REBUILDING
@@ -1221,15 +1289,17 @@ REBUILDING
     git apply rcbot-xash.patch
     git apply rcbot-ts-models.patch
     git apply rcbot-ts-strategy.patch
+    git apply rcbot-ts-orders.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-four together give, file for file, the source in src\;
+In this order. The twenty-five together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
-with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-four, CHANGE 28 included.
+with --index, all but the last three (models, strategy, orders), whose lines carry CRLF:
+apply those to the working tree, without --index. The shipped rcbot_mm.dll (and
+rcbot_mm.dll.patch) is the build of all twenty-five, CHANGE 29 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGE 28, were made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 and 29, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

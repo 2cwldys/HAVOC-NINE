@@ -5234,6 +5234,44 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  (and [nobuild] lines of configs\strategy\<map>.ini, "mins" "x y z" "maxs"
  "x y z") are where nothing may be placed.
 
+ STRATEGY'S AI AS UNITS  (st_units.amxx; docs\STRATEGY.txt 14)
+
+ Only the side's commander, only while the match is in play. A unit is a
+ bot or an msscript soldier of his side; players are never moved. The
+ commander's view sends these itself; they work typed or bound as well.
+
+ .units  /  st_units_menu        (chat / console)
+     The text menu: select all your AI, the nearest 8, those within 1500
+     of your aim, or a group; give the selection an order at your aim or
+     at your side's last mark (move, attack-move, attack the building
+     there, capture the zone there, defend, hold, follow me, release;
+     board says "not yet" until M3); save the selection as a group; and
+     whether a mark orders the selection or a group.
+ st_sel_box <x1> <y1> <x2> <y2> [mode] [kinds]
+     Select the units of your side standing in the floor rectangle with
+     these two corners (world units). mode: 0 replace, 1 add, 2 toggle;
+     kinds: 1 bots, 2 soldiers, 3 both (the default).
+ st_sel_pick <x> <y> [z] [mode]
+     Select the unit nearest the point, within 96 units.
+ st_sel_all [kinds]  /  st_sel_clear
+     Select every unit of your side / nothing.
+ st_sel_group <1-9>  /  st_group_save <1-9>
+     Pick a group / make the selection that group.
+ st_mark_group <0-9>
+     The group your marks order when nothing is selected (0: none).
+ st_order <kind> [x y z | aim | mark] [target]
+     The selection takes an order: move, attackmove, attack, capture,
+     defend, hold, follow, release (or 1 to 11; board, unload and build
+     answer "not yet" until M3). No place: your aim. mark: your side's
+     last mark. target: a building's entity (attack), a zone's number
+     (capture, attackmove), a player's id (follow; none: you). A move or
+     attack-move ends within 96 of its point, an attack when the building
+     falls, a capture when the zone is yours; the units then hold there.
+     An order with no progress for st_order_timeout seconds lapses.
+ amx_st_units                    (admin, ADMIN_KICK)
+     st_units' build and every AI unit: side, groups, order, its point,
+     its target, and whether a bot has its st_order entity.
+
 
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
@@ -7604,6 +7642,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_demo_fuse              8          seconds on a demolition charge
  st_demo_damage            600        a demolition charge's damage to the
                                       building it is on
+
+ STRATEGY'S AI AS UNITS  (st_units.amxx; its cvars are in configs\ts_strategy.cfg)
+
+ st_units                  1          1: the commander orders his side's AI
+                                      (st_units.amxx); 0: no orders
+ st_select_max             32         most AI units the commander selects at
+                                      once (64 top)
+ st_order_timeout          180        seconds without progress before an AI
+                                      order lapses and the unit releases
+                                      itself; 0: never
+ st_ai_leash               600        how far from its point an AI defender
+                                      chases
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

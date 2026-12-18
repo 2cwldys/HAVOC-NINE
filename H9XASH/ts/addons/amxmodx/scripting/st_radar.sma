@@ -29,6 +29,8 @@
  *             n x { byte player (0 none), byte kind | side2 << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
  *             kind 0 teammate, 1 spotted enemy, 2 vehicle, 3 truck, 4 commander, 5 AI soldier; side2 1 for side 2
  *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order), short x, short y, short z }
+ *             ids 1 to 8 the commander's marks (st_mark_info), 9 to 16 the side's order dots (st_units' st_order_dot: where its AI
+ *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
  *
  * BANDWIDTH. The zones, nodes and buildings go once and then only as they change (4 bytes a zone, 2 a node, 8 a building). The units go at
@@ -80,6 +82,7 @@ native st_truck_ent(side);
 /** A side's mark in slot 0 to 7: its kind (1 attack, 2 move, 3 defend, 4 order; 0 an empty slot) and place. */
 native st_mark_info(side, slot, Float:origin[3]);
 #endif
+// st_order_dot (st_units.amxx, st_api.inc's ST_UNITS block): unbound without st_units, and then no order dot is sent.
 
 #define FEED_VERSION   1
 #define OP_HELLO       1
@@ -668,6 +671,22 @@ send_marks(id)
 			continue;
 		}
 		w_byte(slot + 1);
+		w_byte(kind);
+		w_short(floatround(o[0]));
+		w_short(floatround(o[1]));
+		w_short(floatround(o[2]));
+		n++;
+	}
+	// the side's order dots, after the marks (ids 9 to 16)
+	for (new d = 0; d < MAX_MARKS && side; d++)
+	{
+		new Float:o[3];
+		new kind = st_order_dot(side, d, o);
+		if (kind < 1 || kind > 4)
+		{
+			continue;
+		}
+		w_byte(MAX_MARKS + d + 1);
 		w_byte(kind);
 		w_short(floatround(o[0]));
 		w_short(floatround(o[1]));

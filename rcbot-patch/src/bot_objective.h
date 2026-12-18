@@ -99,6 +99,9 @@ namespace objplan
 		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
 		int mayTake = 3;
 		int defenders = 0;
+		// Strategy (CHANGE 29): the sides the map's links join to a zone (st_zones' vuser2 x: bit 1 side 1, bit 2 side 2), whether
+		// or not defenders live in it; 3 in every other mode. A defended zone is cleared by a side it is linked to
+		int links = 3;
 		int bkind = 0;
 		int bstate = 0;
 		bool hurt = false;
@@ -116,6 +119,8 @@ namespace objplan
 		Role curRole = R_NONE;
 		int curTarget = 0;
 		int carryingObj = 0;      // id of the uplink or flag it carries, else 0
+		bool commanded = false;   // Strategy's commander has given it an order (CHANGE 29): it is no bot of the plan, and counts
+		                          // in a ring as a player does
 	};
 
 	struct Blocked { int slot; int obj; };   // a bot that gave an objective up: not sent there again for a while
@@ -277,7 +282,7 @@ namespace objplan
 
 		for (int i = 0; i < nBots; i++)
 		{
-			if (bots[i].side != side)
+			if (bots[i].side != side || bots[i].commanded)
 				continue;
 
 			if (flatDist(bots[i].x, bots[i].y, o.x, o.y) > o.radius)
@@ -662,19 +667,32 @@ namespace objplan
 				addDemand(d, n, *quiet[order[k]], R_HOLD, sc, 0.3f);
 		}
 
-		// the defended zones nearest the side's own are cleared first, by a group or not at all
+		// the defended zones the map's links join to the side (CHANGE 29, st_zones' vuser2) are cleared first, the nearest the side's
+		// own first, by a group or not at all; one no link joins to the side is not cleared: taking it would not be allowed after.
+		// Where no zone publishes its links (every one 0: an st_zones before them) the nearest are cleared, as CHANGE 28 did
 		if (nDefended > 0)
 		{
+			bool linksKnown = false;
+
+			for (int i = 0; i < nObjs; i++)
+			{
+				if (objs[i].kind == K_POINT && objs[i].links != 0)
+					linksKnown = true;
+			}
+
 			float nearest[64];
 			int order[64];
+			int nLinked = 0;
 
 			for (int k = 0; k < nDefended; k++)
 			{
 				nearest[k] = nearestHeld(objs, nObjs, side, defended[k]->x, defended[k]->y);
-				order[k] = k;
+
+				if (!linksKnown || (defended[k]->links & side) != 0)
+					order[nLinked++] = k;
 			}
 
-			std::sort(order, order + nDefended, [&](const int a, const int b)
+			std::sort(order, order + nLinked, [&](const int a, const int b)
 				{
 					if (nearest[a] != nearest[b])
 						return nearest[a] < nearest[b];
@@ -684,7 +702,7 @@ namespace objplan
 
 			int left = nAvail;
 
-			for (int k = 0; k < nDefended && k < sc; k++)
+			for (int k = 0; k < nLinked && k < sc; k++)
 			{
 				const Obj& o = *defended[order[k]];
 				const int want = std::max(ST_CLEAR_LEAST, std::min(perObj, o.defenders + 1));
@@ -801,6 +819,127 @@ namespace objplan
 		return n;
 	}
 
+	// COMMANDED ORDERS (CHANGE 29; docs\BOT_OBJECTIVES.txt 2.7, docs\STRATEGY.txt 14). Strategy's commander orders his side's bots
+	// through st_units.amxx, which publishes each commanded bot's order on an entity of its own, classname st_order: iuser1 the
+	// bot's edict index, iuser2 the kind (st_units.inc's ST_ORDER_*, the numbers below), iuser3 the target's edict index (a building
+	// to attack, a player to follow; 0 none), iuser4 the order's serial (a new order, a new number), team the side, origin the point,
+	// fuser1 a zone's radius (0 a point), fuser2 the leash (0 the kind's own). A bot with an order plays it ahead of the plan; the
+	// plugin ends it (done, released, lapsed, the bot dead) by taking the entity away, and the bot goes back to the plan.
+	enum OrderKind : int { O_NONE = 0, O_MOVE = 1, O_ATTACKMOVE = 2, O_ATTACK = 3, O_CAPTURE = 4, O_DEFEND = 5, O_HOLD = 6,
+		O_FOLLOW = 7, O_BOARD = 8, O_UNLOAD = 9, O_BUILD = 10, O_RELEASE = 11 };
+
+	constexpr float ORDER_REACH = 96.0f;        // st_units' ST_ORDER_REACH: within this of its point across the floor it is there
+	constexpr float ORDER_LEASH = 600.0f;       // a defender's leash when the order gives none (st_ai_leash)
+	constexpr float ORDER_ZONE_SHARE = 0.6f;    // in a zone it stands within this share of the radius, as at a ring (OBJ_HERE_SHARE)
+	constexpr float ORDER_FOLLOW_NEAR = 300.0f; // a follower stays within this of its player (STRATEGY.txt 14.3: 150 to 300 behind)
+	constexpr float ORDER_FOLLOW_FAR = 450.0f;  // and walks after him when he is farther
+
+	struct Order
+	{
+		int slot = 0;             // the bot's edict index (iuser1)
+		int kind = O_NONE;        // iuser2
+		int target = 0;           // iuser3: a building (attack), a player (follow); 0 none
+		int serial = 0;           // iuser4
+		int side = 0;             // team
+		float x = 0.0f, y = 0.0f, z = 0.0f;   // origin: the point
+		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point
+		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own
+	};
+
+	// Whether a bot plays an order of this kind: board, unload and build wait for Strategy's M3, release is no order.
+	inline bool orderPlayable(const int kind)
+	{
+		return kind >= O_MOVE && kind <= O_FOLLOW;
+	}
+
+	// The order a bot plays of those published: one for its slot and its side, playable, the newest (the highest serial; the lower
+	// index on a tie, the same answer whatever the order of the array). nullptr for none.
+	inline const Order* orderFor(const Order* orders, const int n, const int slot, const int side)
+	{
+		const Order* best = nullptr;
+
+		for (int i = 0; i < n; i++)
+		{
+			const Order& o = orders[i];
+
+			if (o.slot != slot || o.side != side || (side != 1 && side != 2) || !orderPlayable(o.kind))
+				continue;
+
+			if (best == nullptr || o.serial > best->serial)
+				best = &o;
+		}
+
+		return best;
+	}
+
+	// How a bot plays its order.
+	struct OrderShape
+	{
+		float here = ORDER_REACH;     // how near its mark across the floor counts as there
+		bool hold = true;             // it stands at its mark (every kind but follow)
+		bool track = false;           // its mark is a player who moves (follow): it stays near him and walks after him
+		bool face = false;            // at its mark it faces its target (attack: bot.cpp works out the building's own here)
+		bool quiet = false;           // on its way it looks for no fight until it is hurt (move)
+		float leash = 0.0f;           // it follows an enemy at most this far from its point; 0 no limit, -1 it follows none
+	};
+
+	// STRATEGY.txt 14.3: move goes and fights back only when hit; attack-move and capture fight what they meet; attack goes for its
+	// building; defend holds the point and chases no farther than the leash; hold stays and fires at what is in range; follow keeps
+	// near its player. Every one still fights back when it is hit.
+	inline OrderShape orderShape(const Order& o)
+	{
+		OrderShape s;
+		const float here = o.radius > 0.0f ? std::max(ORDER_REACH, o.radius * ORDER_ZONE_SHARE) : ORDER_REACH * 0.75f;
+
+		switch (o.kind)
+		{
+		case O_MOVE:
+			s.here = here;
+			s.quiet = true;
+			s.leash = -1.0f;
+			break;
+		case O_ATTACKMOVE:
+		case O_CAPTURE:
+			s.here = here;
+			break;
+		case O_ATTACK:
+			s.face = true;
+			break;
+		case O_DEFEND:
+			s.here = here;
+			s.leash = o.leash > 0.0f ? o.leash : (o.radius > 0.0f ? std::max(o.radius, ORDER_LEASH) : ORDER_LEASH);
+			break;
+		case O_HOLD:
+			s.here = ORDER_REACH;
+			s.leash = -1.0f;
+			break;
+		case O_FOLLOW:
+			s.hold = false;
+			s.track = true;
+			s.here = ORDER_FOLLOW_NEAR;
+			break;
+		default:
+			break;
+		}
+
+		return s;
+	}
+
+	// Whether a commanded bot goes after an enemy it has lost sight of: an enemy this far from the order's point
+	inline bool orderMayChase(const OrderShape& s, const float enemyFromPoint)
+	{
+		if (s.leash < 0.0f)
+			return false;
+
+		return s.leash == 0.0f || enemyFromPoint <= s.leash;
+	}
+
+	// Whether a commanded bot looks for a fight now: a quiet one (move) only at its mark or when hurt lately
+	inline bool orderSeeksFight(const OrderShape& s, const bool here, const bool hurtLately)
+	{
+		return !s.quiet || here || hurtLately;
+	}
+
 	struct Pair
 	{
 		float cost;
@@ -838,9 +977,10 @@ namespace objplan
 			int mine[MAX_BOTS];
 			int nMine = 0;
 
+			// a bot under the commander's order (CHANGE 29) plays its order, not the plan: it is given nothing and counts for nothing
 			for (int i = 0; i < nBots; i++)
 			{
-				if (bots[i].side == side)
+				if (bots[i].side == side && !bots[i].commanded)
 					mine[nMine++] = i;
 			}
 

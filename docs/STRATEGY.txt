@@ -1203,6 +1203,27 @@ guesses.
   * At most st_select_max (32) units at once.
   * In M1, without the RTS view: the Strategy menu has "All AI within 1500 of my mark" and "Nearest 8 AI"
     as the selection.
+  * BUILT (M2, st_units.amxx; include\st_units.inc and st_api.inc's ST_UNITS block). A unit is a living RCBot or msscript
+    faction soldier (noise1 ms_guard, iuser3 -1) of side 1 or 2, known by its entity index; humans are never units. The
+    view asks the server, which keeps the selection, with console commands only the side's commander may send, in play:
+        st_sel_box <x1> <y1> <x2> <y2> [mode] [kinds]  the units of his side whose x, y lie in the floor rectangle under a
+                                                       box drawn on the screen (two corners, world units, either order)
+        st_sel_pick <x> <y> [z] [mode]                 the unit nearest a clicked point within 96 across the floor
+        st_sel_all [kinds]                             every unit of the side (double-click: st_sel_box over the screen
+                                                       with kinds 1 bots or 2 soldiers)
+        st_sel_group <1-9>                             a group becomes the selection (1..9)
+        st_sel_clear                                   nothing selected
+        st_group_save <1-9>                            the selection becomes the group (Ctrl+1..9)
+        st_mark_group <0-9>                            the group a mark orders when nothing is selected (0 none)
+        st_order <kind> [x y z | aim | mark] [target]  the selection takes an order (kind: its word or 14.3's number)
+      mode 0 replace, 1 add (Shift), 2 toggle (Ctrl+click); kinds 1 bots, 2 soldiers, 3 both. Groups are the side's (a new
+      commander keeps them; a new match clears them), and a unit may be in several.
+    The server answers the commander with the message H9StUnits (only to a game whose userinfo says _h9st 1): op 1 UNITS,
+    byte parts (1 first, 2 last), byte the group last picked, byte n, then n x { short unit, byte kind (1 bot, 2 soldier) |
+    4 selected | lowest group << 3, byte order (14.3's number), short x, short y }, at most 22 a message: every unit of his
+    side twice a second, and at once after each request. Until the view lands, .units (st_units_menu) is a text menu with
+    the same: all my AI, the nearest 8, within 1500 of my aim, a group, an order at my aim or at the last mark, save a
+    group, and which group the marks order.
 
 14.3 The orders
   #   Order          What the unit does
@@ -1230,6 +1251,15 @@ guesses.
     Defend and Hold.
   * The ORDER DOTS show for the whole side: green move, red attack, blue defend, amber capture, white
     board and unload.
+  * BUILT (M2): move, attack-move (a point, or a zone: its middle, its radius the leash), attack (an enemy building or
+    the truck), capture, defend, hold, follow and release. Board, unload and build answer "not yet" until M3: their
+    contract (st_unit_order with a vehicle or frame as target, unload at a point) is fixed now. The queue (Shift,
+    st_order_queue) is not built: a new order replaces the last. The order dots go out in st_radar's marks after the
+    commander's (ids 9 to 16, at most 8 a side, the near ones of one kind merged): red attack, attack-move and capture,
+    green move, blue defend and hold (the client has no amber yet).
+  * A commander's MARK orders his selection, or with nothing selected the group st_mark_group chose: an attack mark on an
+    enemy building is Attack, in a zone the side does not hold Capture, else Attack-move; a move mark Move; a defend mark
+    Defend. The side's last mark is kept for "at the last mark".
 
 14.4 How the order reaches the AI
   * msscript soldiers: through msscript_soldier_order, extended with a target point, an attack target and a
@@ -1237,12 +1267,26 @@ guesses.
   * RCBots: through a new rcbot-patch CHANGE. The plugin writes the order on the bot's own record, as
     docs\BOT_OBJECTIVES.txt does for points. A bot with an order plays it ahead of its own plan.
   * The order contract (st_api.inc) is fixed in M2. Board and Unload switch on in M3.
+  * BUILT (M2). A soldier gets one msscript_soldier_order: move <x y z>, attack <x y z> <leash> (attack-move, attack,
+    capture: a zone's middle and its radius, a building's foot), defend <x y z> <st_ai_leash>, stay (hold), follow
+    <player>, free (release). A bot gets an st_order entity that rcbot_mm.dll (rcbot-patch CHANGE 29) reads once a second
+    (docs\BOT_OBJECTIVES.txt 2.7): it plays the order ahead of its objectives and is left out of the side's plan. The
+    natives (st_api.inc's ST_UNITS block): st_units_list, st_unit_info, st_unit_order, st_group_set, st_group_get,
+    st_group_order, st_units_selected, st_units_select, st_order_dot, and the forward st_unit_order_end(unit, kind,
+    reason).
 
 14.5 When an order ends
   * It is done (the point is reached, the target is destroyed, the zone is held).
   * It is replaced by a new order.
   * It LAPSES after st_order_timeout (180) seconds with no progress, and the unit releases itself.
   * Its unit dies. A respawned unit has no order.
+  * BUILT (M2, st_units.inc St_OrderEnd, checked twice a second): a move or attack-move within 96 of its point across the
+    floor (and 128 up or down), an attack when its building falls (a wreck, or gone), a capture when the side holds the
+    zone; a follow ends when its player dies or leaves. Defend and hold end only by a new order, release or death. A done
+    order leaves the unit HOLDING there (a captured zone: defending it, its radius the leash), as msscript's soldiers hold
+    their point, until the next order. Progress is coming 64 nearer the point; standing at it, or inside its zone, is
+    holding, and a holder never lapses. The match leaving play releases every order. Each end sends st_unit_order_end with
+    its reason: done, replaced, released, lapsed, died, or lost (a followed player).
 
 14.6 Barracks guards
   * When a side's Barracks FINISHES BUILDING, st_barracks_guards (2) of that side's msscript soldiers appear beside it for free and
@@ -1548,8 +1592,9 @@ countdown.
   st_timelimit                 0      minutes; 0 = no time limit                                      next
 
 18.10 AI, mutants and the screen
+  st_units                     1      the commander orders his side's AI (st_units.amxx; 0 none)      live
   st_select_max                32     most AI selected at once                                        live
-  st_order_queue               4      orders a unit can queue                                         live
+  st_order_queue               4      orders a unit can queue (PENDING: not registered, no queue yet) --
   st_order_timeout             180    seconds without progress before an order lapses                 live
   st_ai_leash                  600    how far a defender chases                                       live
   st_ms_soldiers               0      msscript soldiers per side at the countdown                     next
@@ -1595,6 +1640,9 @@ amx_st_commander <player>.
   * The respawn hooks (tsm_armed, the barracks cut-off through tsm_wave_seconds) and the sandstorm timer:
     only on a claimed map.
   * The buy-menu block and the kits: st_loadout, behind st_active().
+  * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the
+    line on elsewhere, and its message H9StUnits goes only to a commander whose game says _h9st 1. rcbot_mm.dll reads the
+    st_order entities only while tsm_pres_mode is "strategy" (CHANGE 29). Humans are never moved.
   * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
     havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
     its own tag. No other mode's behaviour changes.

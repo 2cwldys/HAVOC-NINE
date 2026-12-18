@@ -111,7 +111,8 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       fuser4    the neutral defenders alive inside it: a bot should clear them before it stands in the ring
       vuser2    x: the sides the map's links join to it, bits: 1 side 1, 2 side 2, whether or not neutral defenders live
                 inside it (iuser4 is 0 for both then); a bot reads it to know which side's zones to clear first. 0 outside
-                ST_PHASE_PLAY. (iuser1 stays the zone's handle.)
+                ST_PHASE_PLAY. (iuser1 stays the zone's handle.) rcbot_mm.dll (CHANGE 29) clears a defended zone only for a
+                side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 28 did.
 
       rcbot_mm.dll (CHANGE 28) reads tsm_pres_mode "strategy" as Assault's rings: TAKE, RETAKE and HOLD as section 3 says
       for Assault, no TAKE of a ring whose iuser4 lacks the bot's side, and a neutral ring with fuser4 above 0 "cleared
@@ -143,6 +144,31 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       The uplink and the flags are made and removed every round, and the engine reuses a freed edict: a reader looks them
       up by classname about once a second, and checks the classname before it trusts an index.
 
+  2.7 A commanded bot's order, classname st_order (st_units.amxx, docs\STRATEGY.txt 14)
+      One entity for each bot Strategy's commander has given an order (none for the others), made, rewritten and removed
+      by st_units; invisible, no model, never sent to a client. Only on a Strategy map in ST_PHASE_PLAY.
+
+      iuser1    the bot's edict index (1 to maxplayers)
+      iuser2    the order (include\st_units.inc ST_ORDER_*): 1 move, 2 attack-move, 3 attack, 4 capture, 5 defend, 6 hold,
+                7 follow. 8 board, 9 unload and 10 build are M3's and are not published until then; 11 release removes the entity
+      iuser3    the target's edict index: the st_building or turret of an attack, the player of a follow; 0 none
+      iuser4    the order's serial, 1 and up: a new order to the bot has a new number
+      team      the side, 1 or 2: a bot plays only an order of its own side (its pev->team)
+      origin    the point on the floor: the mark or aim, a zone's middle, the building's foot, where a holder stood
+      fuser1    a zone's radius (capture, attack-move into a zone); 0 for a point
+      fuser2    the leash: how far from the point a defender goes after an enemy (st_ai_leash, 600); 0 the kind's own
+
+      Written when the order is given and when it turns into the next (a done move, attack-move or attack becomes a hold at
+      its point, a done capture a defend of the zone); removed when it ends otherwise: released, lapsed after
+      st_order_timeout seconds without progress, the bot dead or gone, the match out of play. The plugin decides the end
+      (within 96 of the point, the building fallen, the zone held); rcbot only plays what it reads.
+
+      What rcbot does with it (CHANGE 29): a bot with an order plays it ahead of its own plan, whatever tsm_bot_objectives
+      says, and the plan leaves it out (in a ring it counts as a player does). A move walks there and fights back only when
+      hurt; attack-move and capture fight what they meet; attack goes within 350 of the building's box and shoots it;
+      defend holds the point and goes after an enemy no farther than the leash; hold stays and follows no enemy; follow
+      keeps within 300 of the player. Every order still fights back when hurt. A bot in a squad leaves it for the order.
+
 
 3. WHAT RCBOT DOES WITH THEM
 ----------------------------
@@ -171,7 +197,8 @@ citizens of a roleplay map and a bot held by the plugin play no objective.
             and the other side's soldiers are enemies on sight. Three bots attack the other side's command truck, two each its
             two barracks nearest the front; two (three for the truck) defend a building of the side that is being hurt; two
             build each of the side's frames that matter most (barracks, refinery, tower, the rest, barricades last; two frames
-            at once, more for a big side).
+            at once, more for a big side). A defended zone is cleared only by a side its links join (vuser2), and a bot
+            under the commander's order (2.7) is in nobody's plan: it plays the order.
 
 A carrier on its way to its zone or pad looks for no fight and follows no enemy until it is hurt (1.5 seconds) or has
 arrived. A bot that gets nowhere in 5 seconds gives its post up for 25. rcbot paths by waypoint: a post with no waypoint
@@ -188,6 +215,8 @@ straight.
                                                  buildings and its defenders, but take no posts)
   amx_st_zones (st_zones)                        each Strategy zone; the "[RCBOT OBJ] ... takes post N" lines name Strategy's
                                                  posts 10 CLEAR, 11 ATTACK, 12 DEFEND, 13 BUILD (1 TAKE, 2 RETAKE, 3 HOLD)
+  amx_st_units (st_units)                        every AI unit, its order, its point and whether it has an st_order entity;
+                                                 the "[RCBOT CMD] bot N (side S) takes order K" lines are rcbot reading them
 
 
 5. TS'S OWN CAPTURE GAME (the ctb_ and ctf_ maps)

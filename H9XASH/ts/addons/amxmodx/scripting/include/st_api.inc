@@ -416,3 +416,66 @@ native st_build_work(id, ent, rate = 0);
 // defences, not base buildings: the core should leave them out of st_win_buildings (13.1 names turrets among the exceptions).
 #define ST_BLD_SENTRY       11
 #define ST_BLD_PAD          12
+
+/* =================================================================================================================== */
+/* ---- ST_UNITS' BLOCK: the AI as units (st_units.amxx registers these, NOT the core; docs\STRATEGY.txt 14) ---------- */
+/* =================================================================================================================== */
+
+// st_units owns the order layer over the side's msscript faction soldiers and RCBots; human players are never units. A unit is its
+// entity index (a bot's player id, a soldier's edict). The order kinds (ST_ORDER_*), the unit kinds (ST_UNIT_*), the answers, the
+// reasons an order ends (ST_END_*), the dot kinds and the plain rules are include\st_units.inc. Where st_units is not loaded these
+// natives are unbound: give your plugin a native filter, as for the core's. Board, unload and build are part of the contract now and
+// answer ST_ORDER_NOT_YET until M3.
+//
+// The commander's view (client.dll) asks through console commands, not natives: st_sel_box <x1> <y1> <x2> <y2> [mode] [kinds] (the
+// floor rectangle under a box drawn on the screen), st_sel_pick <x> <y> [z] [mode], st_sel_all, st_sel_group <g>, st_sel_clear,
+// st_group_save <g>, st_mark_group <g>, st_order <kind> [x y z | aim | mark] [target]; st_units answers with the message H9StUnits
+// (st_units.sma's header has its bytes). A mark the view places (st_mark_placed, kind 1 attack, 2 move, 3 defend) orders the
+// commander's selection, or the group st_mark_group chose.
+
+#if !defined ST_CORE
+
+#include <st_units>
+
+/** A side's units (entity indexes) of the kinds asked for (ST_UNIT_* bits). Returns how many were written. */
+native st_units_list(side, units[], max, kinds = ST_UNIT_ANY);
+
+/** A unit's side, order (ST_ORDER_*, 0 none), the order's point on the floor and its groups (St_GroupBit bits). Returns its kind (ST_UNIT_*), 0 for no unit. */
+native st_unit_info(unit, &side, &order, Float:point[3], &groups);
+
+/**
+ * Gives a unit an order (STRATEGY.txt 14.3), only in ST_PHASE_PLAY:
+ *   ST_ORDER_MOVE, ST_ORDER_DEFEND   origin the point (the floor under it is used)
+ *   ST_ORDER_ATTACKMOVE              origin a point, or target a zone handle (its middle; its radius the leash)
+ *   ST_ORDER_ATTACK                  target an enemy st_building or turret (the truck too); 0: the one at origin
+ *   ST_ORDER_CAPTURE                 target a zone handle; 0: the zone origin lies in
+ *   ST_ORDER_HOLD                    where the unit stands; origin is not read
+ *   ST_ORDER_FOLLOW                  target a living player of the unit's side
+ *   ST_ORDER_RELEASE                 back to its own play
+ *   ST_ORDER_BOARD, _UNLOAD, _BUILD  M3: ST_ORDER_NOT_YET
+ * The order it had ends as ST_END_REPLACED. @return ST_ORDER_GIVEN, ST_ORDER_REFUSED or ST_ORDER_NOT_YET.
+ */
+native st_unit_order(unit, kind, const Float:origin[3], target = 0);
+
+/** Makes a side's group (1 to ST_GROUPS) exactly these units (others' are skipped). Returns how many are in it. */
+native st_group_set(side, group, const units[], n);
+
+/** A side's group: its units (entity indexes). Returns how many were written. */
+native st_group_get(side, group, units[], max);
+
+/** Gives every unit of a side's group an order, as st_unit_order. Returns how many took it, or ST_ORDER_NOT_YET. */
+native st_group_order(side, group, kind, const Float:origin[3], target = 0);
+
+/** A commander's selection (entity indexes). Returns how many were written. */
+native st_units_selected(id, units[], max);
+
+/** Sets a commander's selection from a list of units (ST_SEL_REPLACE, _ADD or _TOGGLE), at most st_select_max. Returns how many are selected. */
+native st_units_select(id, const units[], n, mode = ST_SEL_REPLACE);
+
+/** A side's n-th order dot (0 to 7): the point of its units' orders, the near ones of one kind merged. Returns its kind (ST_DOT_*), 0 for none. st_radar sends them. */
+native st_order_dot(side, n, Float:origin[3]);
+
+/** A unit's order ended: kind the order (ST_ORDER_*), reason why (ST_END_*). A done move, attack or capture leaves the unit holding there. */
+forward st_unit_order_end(unit, kind, reason);
+
+#endif

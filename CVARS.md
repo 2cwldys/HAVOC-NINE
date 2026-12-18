@@ -678,6 +678,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
 | `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
 
+#### st_units
+
+`src/st_units.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_ai_leash` | `600` | how far from its point an AI defender chases |
+| `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
+| `st_select_max` | `32` | most AI units the commander selects at once (64 top) |
+| `st_units` | `1` | 1: the commander orders his side's AI (st_units.amxx); 0: no orders |
+
 #### st_zones
 
 `src/st_zones.sma`. Config: `ts_strategy.cfg`. 8 cvars.

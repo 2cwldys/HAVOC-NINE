@@ -676,6 +676,126 @@ static void strategyCases()
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------- orders (CHANGE 29)
+static Obj lzone(int n, int owner, float x, float y, int links, int defenders = 0)
+{
+	Obj o = szone(n, owner, x, y, owner == 0 && defenders > 0 ? 0 : 3, defenders);
+	o.links = links;
+	return o;
+}
+
+static Order order(int slot, int side, int kind, int serial, float x = 0.0f, float y = 0.0f, float radius = 0.0f, float leash = 0.0f)
+{
+	Order o;
+	o.slot = slot;
+	o.side = side;
+	o.kind = kind;
+	o.serial = serial;
+	o.x = x;
+	o.y = y;
+	o.radius = radius;
+	o.leash = leash;
+	return o;
+}
+
+static void orderCases()
+{
+	{   // the defended zone the links join to the side is cleared, though another is nearer the side's own
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 3), lzone(2, 0, 9000, 0, 1, 2), lzone(3, 0, 3000, 0, 2, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 0);
+		// and the other side clears the one joined to it
+		out = run(MODE_STRATEGY, { lzone(1, 2, 0, 0, 3), objs[1], objs[2] }, bots(2, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 0);
+	}
+	{   // a defended zone no link joins to the side: nobody walks into it
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 1), lzone(2, 0, 3000, 0, 2, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(6, 0.0f)), noFree());
+		CHECK(countRole(out, R_CLEAR) == 0);
+	}
+	{   // no zone publishes links (an st_zones before them, every vuser2 0): the nearest are cleared, as before
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 0), lzone(2, 0, 9000, 0, 0, 2), lzone(3, 0, 3000, 0, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+	}
+	{   // a commanded bot is no bot of the plan: given nothing, and the zone draws another in its place
+		std::vector<Bot> bs = bots(1, { 0, 10, 20, 30 });
+		bs[0].commanded = true;
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(out[0].role == R_NONE);
+		CHECK(countRole(out, R_TAKE) == 2);
+		bs[1].commanded = true;
+		bs[2].commanded = true;
+		out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 1);
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE && out[2].role == R_NONE);
+	}
+	{   // a commanded bot standing in a zone counts there as a player does: one bot fewer is sent
+		std::vector<Bot> bs = bots(1, { 3000, 0, 10, 20 });
+		std::vector<Obj> objs = { szone(1, 0, 3000, 0) };
+		objs[0].nIn[1] = 1;
+		bs[0].commanded = true;
+		auto out = run(MODE_STRATEGY, objs, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 1);
+		CHECK(out[0].role == R_NONE);
+	}
+	{   // the free quarter is a quarter of the bots of the plan, not of the commanded ones too
+		std::vector<Bot> bs = bots(1, std::vector<float>(8, 0.0f));
+		for (int i = 0; i < 4; i++)
+			bs[i].commanded = true;
+		Params p;
+		p.maxNew = 99;
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 500, 0), szone(2, 0, 900, 0), szone(3, 0, 1300, 0) }, bs, p);
+		CHECK(countRole(out, R_NONE) == 4 + 1);
+	}
+	{   // the order a bot plays: its own slot and side, playable, the newest
+		std::vector<Order> os = { order(3, 1, O_MOVE, 5), order(3, 1, O_DEFEND, 9), order(3, 2, O_HOLD, 12), order(4, 1, O_ATTACKMOVE, 20),
+			order(3, 1, O_BOARD, 30) };
+		const Order* o = orderFor(os.data(), static_cast<int>(os.size()), 3, 1);
+		CHECK(o != nullptr && o->kind == O_DEFEND && o->serial == 9);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 3, 2) != nullptr && orderFor(os.data(), static_cast<int>(os.size()), 3, 2)->kind == O_HOLD);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 5, 1) == nullptr);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 3, 0) == nullptr);
+		CHECK(orderFor(nullptr, 0, 3, 1) == nullptr);
+		std::vector<Order> later = { order(7, 2, O_BOARD, 1), order(7, 2, O_UNLOAD, 2), order(7, 2, O_BUILD, 3), order(7, 2, O_RELEASE, 4), order(7, 2, 99, 5) };
+		CHECK(orderFor(later.data(), static_cast<int>(later.size()), 7, 2) == nullptr);
+		CHECK(orderPlayable(O_MOVE) && orderPlayable(O_FOLLOW) && !orderPlayable(O_NONE) && !orderPlayable(O_BOARD) && !orderPlayable(O_RELEASE));
+	}
+	{   // how each order is played
+		OrderShape s = orderShape(order(1, 1, O_MOVE, 1));
+		CHECK(s.hold && !s.track && s.quiet && s.leash < 0.0f && s.here == ORDER_REACH * 0.75f);
+		CHECK(!orderSeeksFight(s, false, false));
+		CHECK(orderSeeksFight(s, false, true));
+		CHECK(orderSeeksFight(s, true, false));
+		CHECK(!orderMayChase(s, 10.0f));
+		s = orderShape(order(1, 1, O_ATTACKMOVE, 1, 0, 0, 1408.0f));
+		CHECK(s.hold && !s.quiet && s.leash == 0.0f && s.here == 1408.0f * ORDER_ZONE_SHARE);
+		CHECK(orderSeeksFight(s, false, false) && orderMayChase(s, 99999.0f));
+		s = orderShape(order(1, 1, O_CAPTURE, 1, 0, 0, 100.0f));
+		CHECK(s.here == ORDER_REACH);
+		s = orderShape(order(1, 1, O_DEFEND, 1));
+		CHECK(s.leash == ORDER_LEASH && orderMayChase(s, 600.0f) && !orderMayChase(s, 601.0f));
+		s = orderShape(order(1, 1, O_DEFEND, 1, 0, 0, 0, 250.0f));
+		CHECK(s.leash == 250.0f && !orderMayChase(s, 300.0f));
+		s = orderShape(order(1, 1, O_DEFEND, 1, 0, 0, 1408.0f));
+		CHECK(s.leash == 1408.0f);
+		s = orderShape(order(1, 1, O_HOLD, 1));
+		CHECK(s.hold && s.leash < 0.0f && !orderMayChase(s, 0.0f) && orderSeeksFight(s, false, false));
+		s = orderShape(order(1, 1, O_ATTACK, 1));
+		CHECK(s.hold && s.face && !s.quiet);
+		s = orderShape(order(1, 1, O_FOLLOW, 1));
+		CHECK(!s.hold && s.track && s.here == ORDER_FOLLOW_NEAR && ORDER_FOLLOW_FAR > ORDER_FOLLOW_NEAR);
+	}
+	{   // in every other mode the links are not read: a zone keeps 3, and Assault's plan is as it was
+		Obj o;
+		CHECK(o.links == 3);
+		Bot b;
+		CHECK(!b.commanded);
+	}
+}
+
 static void timing()
 {
 	// 128 bots, 30 objectives: nothing near a frame's budget
@@ -703,6 +823,7 @@ int main()
 	flagCases();
 	validityCases();
 	strategyCases();
+	orderCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
 	return g_fail == 0 ? 0 : 1;
