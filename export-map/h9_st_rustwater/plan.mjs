@@ -22,26 +22,28 @@ import { adaptive, clamp, dice, fbm, lerp, smooth } from "./kit.mjs";
 
 export const NAME = "h9_st_rustwater";
 export const TITLE = "Rustwater";
-/** Places are this many times as far from the middle as in the first plan (11,264 to 20,480 half across). */
-export const SCALE = 20480 / 11264;
+/** Places are this many times as far from the middle as in the first plan (11,264 to 30,720 half across). */
+export const SCALE = 30720 / 11264;
 const K = (p) => [Math.round(p[0] * SCALE), Math.round(p[1] * SCALE)], kx = (v) => Math.round(v * SCALE);
 /** The map's square, +-EDGE (bigworld reaches +-32,768); the valley's floor ends at RIM.from and the rock wall stands from there; nobody
- *  goes past CLIP. The ground is an adaptive grid (GRID): 1,024 cells on open ground, 512 where the ways, zones, ridges and pads are, 256
- *  where the shape matters (the channel's banks and fords, the ramps and the plateaus' edges, the pools, the craters, the mounds). */
-export const EDGE = 20480, ZLO = -1024, SKY_TOP = 8192, CLIP = 18560;
-export const GRID = { base: 1024, least: 256 };
-/** Draw distance (worldspawn MaxRange). The valley's diagonal is ~46,000; the far rim fades into the haze well before that. */
-export const MAXRANGE = 32768;
+ *  goes past CLIP. The ground is an adaptive grid (GRID): 2,048 cells on open ground, 512 where the ways, zones, ridges, pads and craters
+ *  are, 256 where the shape matters (the channel's banks and fords, the ramps and the plateaus' edges, the pools, the mounds). */
+export const EDGE = 30720, ZLO = -1024, SKY_TOP = 10240, CLIP = 27904;
+export const GRID = { base: 2048, least: 256 };
+/** Draw distance (worldspawn MaxRange: reTS world.cpp sets sv_zmax from it; the engine takes up to 2^24, its 24-bit field; ref_gl's far
+ *  clip is zmax x 1.73, its near plane 4). 65,536 puts the far clip (~113,000) past the map's whole diagonal (~87,000): nothing is cut
+ *  off, the haze alone hides the far rim. */
+export const MAXRANGE = 65536;
 /** The rock round the valley: a rounded square (superellipse, `power`) made ragged by noise (`ragged` units in and out), rising from `from`
  *  to `to`, `high` over the floor; behind its crest a level table at `cap` (nobody stands there; level ground costs a brush, slopes two). */
-export const RIM = { from: 16384, to: 19072, high: 2300, power: 4, ragged: 1700, cap: 2816 };
-/** The air (docs/WEATHER.txt). HAZE: the map's own dust haze, always (a ts_fog: linear from `near` to `far`, colour 0 to 1): 31 in 100 at
- *  16,000, 59 at 24,000, 88 at MaxRange. WEATHER: the worldspawn's h9_weather words: sandstorms come and go by themselves (h9_weather.sma
+export const RIM = { from: 24576, to: 28416, high: 2800, power: 4, ragged: 2500, cap: 3328 };
+/** The air (docs/WEATHER.txt). HAZE: the map's own dust haze, always (a ts_fog: linear from `near` to `far`, colour 0 to 1): 20 in 100 at
+ *  20,000, 50 at 35,000, 80 at 50,000, the far rim from a base (~60,000) all haze. WEATHER: the worldspawn's h9_weather words: sandstorms come and go by themselves (h9_weather.sma
  *  Wx_Sand), clear or hazy with sand between them; no rain or snow on this map. */
-export const HAZE = { near: 7000, far: 36000, color: [0.55, 0.47, 0.39] };
+export const HAZE = { near: 10000, far: 60000, color: [0.55, 0.47, 0.39] };
 export const WEATHER = "sandstorm";
-/** Helicopters later: nothing built may stand above this (the rim's crests reach about 3,400; the sky is at SKY_TOP). */
-export const AIR_FLOOR = 4096;
+/** Helicopters later: nothing built may stand above this (the rim's crests reach about 4,100; the sky is at SKY_TOP). */
+export const AIR_FLOOR = 4608;
 
 const mirror = ([x, y, ...rest]) => [-x, -y, ...rest];
 const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -51,11 +53,11 @@ const rectFar = (r, x, y) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.ma
 /** The bases (info_st_base): a plateau each, 3,584 x 3,072 (docs/STRATEGY.txt 20.3: a level build area at least 3,000 across), `z` over
  *  the floor, ringed by a cliff its three ramps cut through. hq: the command truck's start; barracks: the free start barracks [x, y, yaw];
  *  yard: the middle of the first spawns (64 a side, spawnSpots); yaw: the way a side faces (towards the enemy). `at` its middle. */
-const MSR_AT = [-2816, -14400];
+const MSR_AT = [-4224, -21632]; // the first plan's (-1536, -7936), scaled, on a 64 step
 const baseAt = (at, team, side, name, faction, yaw) => {
   const s = team === 1 ? 1 : -1, r = (dx, dy) => [at[0] + s * dx, at[1] + s * dy];
   const [x0, y0] = r(-1792, -1536), [x1, y1] = r(1792, 1536);
-  return { team, side, name, faction, at, rect: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], z: 576, hq: r(0, 384), barracks: [...r(1024, -128), yaw], yard: r(0, -768), yaw };
+  return { team, side, name, faction, at, rect: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], z: 576, hq: r(0, 384), barracks: [...r(1024, -128), yaw], yard: r(0, -768), helipad: r(1200, -1050), yaw };
 };
 export const BASES = [baseAt(MSR_AT, 1, "msr", "Firebase Halcyon", "Middle Sea Republic", 90), baseAt(mirror(MSR_AT), 2, "ins", "Camp Rustgate", "Insurrection", 270)];
 
@@ -134,13 +136,13 @@ const zone = (letter, n, id, name, at, r, look, more = {}) => ({ letter, n, id, 
 const ZA = { B: K([-4300, 200]), C: K([-6900, 2300]), D: K([-2700, -4000]), E: [0, 0] }; // the field zones' middles of the south-west half
 export const ZONES = [
   zone("A", 0, "halcyon", "Firebase Halcyon", B1.at, 2304, "the MSR's plateau", { base: 1, start: 1 }),
-  zone("B", 1, "slagheaps", "The Slag Heaps", ZA.B, 1152, "black slag mounds and a toppled ore conveyor"),
-  zone("C", 2, "coolers", "Cooling Towers", ZA.C, 1152, "two burst cooling towers"),
-  zone("D", 3, "pumpworks", "Pumpworks", ZA.D, 1152, "the river's old pump house, tanks and pipe racks"),
-  zone("E", 4, "furnace9", "Furnace Nine", ZA.E, 1536, "the great foundry astride the middle ford: two stacks, the blast halls, a gantry over the bed"),
-  zone("F", 5, "railhead", "Railhead", mirror(ZA.D), 1152, "the ore railway's yard: a dead locomotive, ore cars, a signal tower"),
-  zone("G", 6, "relaymast", "Relay Mast", mirror(ZA.C), 1152, "a toppled H9 relay mast and its blockhouse"),
-  zone("H", 7, "tailings", "The Tailings", mirror(ZA.B), 1152, "pale tailings mounds round a settling tank"),
+  zone("B", 1, "slagheaps", "The Slag Heaps", ZA.B, 1408, "black slag mounds and a toppled ore conveyor"),
+  zone("C", 2, "coolers", "Cooling Towers", ZA.C, 1408, "two burst cooling towers"),
+  zone("D", 3, "pumpworks", "Pumpworks", ZA.D, 1408, "the river's old pump house, tanks and pipe racks"),
+  zone("E", 4, "furnace9", "Furnace Nine", ZA.E, 1920, "the great foundry astride the middle ford: two stacks, the blast halls, a gantry over the bed"),
+  zone("F", 5, "railhead", "Railhead", mirror(ZA.D), 1408, "the ore railway's yard: a dead locomotive, ore cars, a signal tower"),
+  zone("G", 6, "relaymast", "Relay Mast", mirror(ZA.C), 1408, "a toppled H9 relay mast and its blockhouse"),
+  zone("H", 7, "tailings", "The Tailings", mirror(ZA.B), 1408, "pale tailings mounds round a settling tank"),
   zone("I", 0, "rustgate", "Camp Rustgate", BASES[1].at, 2304, "the Insurrection's plateau", { base: 2, start: 2 }),
 ];
 /** The links, by letter (point-symmetric: A-I, B-H, C-G, D-F, E-E). */
@@ -163,12 +165,12 @@ export const NODES = [...half5, ...half5.map((q, k) => ({ ...q, n: 10 - k, id: `
 
 // ---- the ground's shapes ----------------------------------------------------------------------------------------------------------------
 /** Ridges (a line of points, `high` over the ground, `half` across at the foot). The ways cut passes through them. */
-const westSpine = { id: "spine_sw", name: "Halcyon Spine", high: 700, half: 1000, at: [[-5900, -5700], [-5100, -3900], [-4700, -2700]].map(K) };
-const northSpine = { id: "spine_nw", name: "Rustgate Spine", high: 600, half: 880, at: [[-3900, 3300], [-2300, 4800], [-700, 5400]].map(K) };
+const westSpine = { id: "spine_sw", name: "Halcyon Spine", high: 900, half: 1400, at: [[-5900, -5700], [-5100, -3900], [-4700, -2700]].map(K) };
+const northSpine = { id: "spine_nw", name: "Rustgate Spine", high: 780, half: 1200, at: [[-3900, 3300], [-2300, 4800], [-700, 5400]].map(K) };
 export const RIDGES = [westSpine, { ...westSpine, id: "spine_ne", name: "Rustgate Spine East", at: westSpine.at.map(mirror) }, northSpine, { ...northSpine, id: "spine_se", name: "Halcyon Spine East", at: northSpine.at.map(mirror) }];
 /** Toxic pools: a basin `deep` under the ground round it; the liquid (production: func_water, !st_toxic) stands `fill` over its floor. */
 const pool = (id, partner, at, r) => ({ id, partner, at, r, deep: 128, fill: 64 });
-const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 560), pool("pool_nw", "pool_se", K([-3600, 5400]), 500), pool("pool_s", "pool_n", K([600, -5600]), 600)];
+const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 700), pool("pool_nw", "pool_se", K([-3600, 5400]), 620), pool("pool_s", "pool_n", K([600, -5600]), 760)];
 export const POOLS = [...pools, ...pools.map((p) => ({ ...p, id: p.partner, partner: p.id, at: mirror(p.at) }))];
 /** Mounds at the Slag Heaps and the Tailings (the same ground, other colours): [x, y, r, high], placed round the zone's middle. */
 const heaps = [[-400, 300, 340, 240], [300, 400, 290, 190], [-200, -450, 260, 150], [450, -150, 220, 140]].map(([dx, dy, r, h]) => [...plus(ZA.B, [dx * 1.3, dy * 1.3]), r, h]);
@@ -187,9 +189,9 @@ function clearOf(x, y, rad) {
 /** Crater fields: where the guns fell, not a sprinkle over the valley. A field is a disc (`spread`) or a line (`to`) with `count` craters of
  *  `size` [least, most] radius, placed by dice inside it and clear of the ways; each half's fields, then turned half round. */
 const fieldsHalf = [
-  { id: "furnace_barrage", why: "the barrage that stopped the column short of Furnace Ford: shell holes on both shoulders of the Foundry Road", at: K([-700, -1700]), spread: 1500, count: 6, size: [180, 420] },
-  { id: "pumpworks_shelling", why: "counter-battery fire on the Pumpworks guns: three heavy holes west of the pump house", at: plus(ZA.D, [-1500, 400]), spread: 900, count: 3, size: [380, 640] },
-  { id: "bridge_strikes", why: "air strikes that missed the West Rail Bridge: big holes either side of its south approach", at: K([-7300, -1900]), spread: 1000, count: 3, size: [520, 820] },
+  { id: "furnace_barrage", why: "the barrage that stopped the column short of Furnace Ford: shell holes on both shoulders of the Foundry Road", at: K([-700, -1700]), spread: 2200, count: 7, size: [180, 420] },
+  { id: "pumpworks_shelling", why: "counter-battery fire on the Pumpworks guns: three heavy holes west of the pump house", at: plus(ZA.D, [-2000, 500]), spread: 1300, count: 4, size: [380, 640] },
+  { id: "bridge_strikes", why: "air strikes that missed the West Rail Bridge: big holes either side of its south approach", at: K([-7300, -1900]), spread: 1500, count: 3, size: [520, 820] },
   { id: "south_bank_line", why: "the old front along the south bank: a row of shell holes between Cinderford West and the Halcyon Spine", at: K([-6100, -2600]), to: K([-4300, -2200]), count: 5, size: [200, 380] },
 ];
 export const CRATER_FIELDS = [...fieldsHalf, ...fieldsHalf.map((f) => ({ ...f, id: `${f.id}_n`, at: mirror(f.at), to: f.to && mirror(f.to) }))];
@@ -238,24 +240,38 @@ export const LANDMARKS = [
   { id: "slagheaps", zone: "B", kind: "slag heaps", at: ZA.B, parts: { conveyor: [plus(ZA.B, [-600, 700]), plus(ZA.B, [400, -700])] } },
   { id: "tailings", zone: "H", kind: "tailings", at: mirror(ZA.B), parts: { tank: spot(mirror(ZA.B), 600, 500, 260) } },
 ];
+/** The props a set piece is made of (export-weapons/strategy/ts/models/h9/strategy; README there): the model, and its size along its own x
+ *  (len), across (wid) and up (h), for its clip box. The barricades go as the mode's st_barricade (st_build.sma: kind, team), the rest as
+ *  static models. The APC and the truck have no model yet: build.mjs blocks them out in brushes. */
+export const PROPS = {
+  tank_wreck: { model: "st_tank_wreck", len: 392, wid: 184, h: 112 }, orecar: { model: "st_orecar", len: 96, wid: 104, h: 60 },
+  pipe: { model: "st_pipe", len: 256, wid: 77, h: 77 }, pipe_broken: { model: "st_pipe_broken", len: 211, wid: 122, h: 77 },
+  girder: { model: "st_girder", len: 388, wid: 28, h: 46 }, girder_twisted: { model: "st_girder_twisted", len: 388, wid: 51, h: 51 },
+  slab_a: { model: "st_slab_a", len: 256, wid: 128, h: 24 }, slab_b: { model: "st_slab_b", len: 256, wid: 128, h: 24 },
+  towershell: { model: "st_towershell", len: 46, wid: 165, h: 256 }, stackcrown: { model: "st_stackcrown", len: 196, wid: 73, h: 194 },
+};
+export const BARRICADES = { barrier: { kind: "barrier", model: "st_barrier", len: 96, wid: 24, h: 40 }, sandbags: { kind: "sandbags", model: "st_sandbags", len: 64, wid: 18, h: 40 },
+  hedgehog: { kind: "hedgehog", model: "st_hedgehog", len: 48, wid: 43, h: 39 }, scrapwall: { kind: "wall", model: "st_scrapwall", len: 96, wid: 9, h: 72 } };
+/** st_build.sma stands at most this many of a map's own barricades (SB_MAPBAR). */
+export const MAP_BARRICADES_MOST = 128;
 /**
- * SET PIECES: the debris, every piece of it designed. kind and what build.mjs makes of it:
- *   wreck_column   burnt vehicles along a way's shoulders, staggered so a lane stays open; ash round them      (brush hulls: art to replace)
- *   wreck_cluster  hulks where an attack died, off the way or half on it; ash round them                    (brush hulls: art to replace)
- *   barrier_chicane rows of jersey barriers from alternate shoulders: vehicles weave through                (st_barrier.mdl)
- *   barrier_line   tank traps along a shoulder: vehicles kept on the way                                    (st_hedgehog.mdl)
- *   collapsed      a structure's fallen part, placed against its landmark                                   (brush slabs and beams)
- *   cover          fighting positions: sandbag lines with a scrap-wall end, facing a zone's approaches     (st_sandbags.mdl, st_scrapwall.mdl)
- * Each item: { kind: tank|apc|truck|orecar|pipe|beam|slab|barrier|hedgehog|sandbags|scrapwall, at, yaw, ... }. The south-west half's are
- * written here; the others are the same turned half round (id _n), so the cover is fair; a zone's own wreckage is dressed for it (DRESS:
- * the tower shell's partner is the fallen relay mast, the pipe rack's the derailed ore cars).
+ * SET PIECES: the debris, every piece of it designed. kind and what it is made of:
+ *   wreck_column   burnt vehicles along a way's shoulders, staggered so a lane stays open; ash round them      (st_tank_wreck; APC, truck in brushes)
+ *   wreck_cluster  hulks where an attack died, off the way or half on it; ash round them                    (the same)
+ *   barrier_chicane rows of jersey barriers from alternate shoulders: vehicles weave through                (st_barrier)
+ *   barrier_line   tank traps along a shoulder: vehicles kept on the way                                    (st_hedgehog)
+ *   collapsed      a structure's fallen part, placed against its landmark      (st_stackcrown, st_slab_a/b, st_towershell, st_girder, st_pipe, st_orecar)
+ *   cover          fighting positions: sandbag lines with a scrap-wall end, facing a zone's approaches     (st_sandbags, st_scrapwall)
+ * Each item: { kind (a PROPS or BARRICADES key, or apc, truck, beam), at, yaw, pitch, roll }. The south-west half's are written here; the
+ * others are the same turned half round (id _n), so the cover is fair; a zone's own wreckage is dressed for it (DRESS: the tower shell's
+ * partner is the fallen relay mast, the pipe rack's the derailed ore cars).
  */
 const hull = (kind, p, skew = 0, more = {}) => ({ kind, at: p.at, yaw: p.yaw + skew, ...more });
 function column(id, why, roadId, seg, picks) {
-  return { id, kind: "wreck_column", why, scorch: 700, items: picks.map(([kind, t, side, skew]) => hull(kind, onRoad(roadId, seg, t, side * (road(roadId).half - 110)), skew)) };
+  return { id, kind: "wreck_column", why, scorch: 800, items: picks.map(([kind, t, side, skew]) => hull(kind, onRoad(roadId, seg, t, side * (road(roadId).half - 110)), skew)) };
 }
 function cluster(id, why, centre, picks) {
-  return { id, kind: "wreck_cluster", why, scorch: 600, items: picks.map(([kind, dx, dy, yaw, lean]) => ({ kind, at: plus(centre, [dx, dy]), yaw, lean: lean ?? 0 })) };
+  return { id, kind: "wreck_cluster", why, scorch: 700, items: picks.map(([kind, dx, dy, yaw, roll]) => ({ kind, at: plus(centre, [dx, dy]), yaw, roll: roll ?? 0 })) };
 }
 function rowAcross(roadId, seg, t, fromSide, count, model, spacing) {
   const p = onRoad(roadId, seg, t), q = road(roadId), out = [];
@@ -267,59 +283,122 @@ function shoulder(roadId, seg, t0, t1, side, count, model) {
   for (let k = 0; k < count; k++) { const p = onRoad(roadId, seg, lerp(t0, t1, k / Math.max(1, count - 1)), side * (q.half + 96)); out.push({ kind: model, at: p.at, yaw: p.yaw + (k % 2 ? 30 : -15) }); }
   return out;
 }
-/** Fighting positions in a zone: `n` sandbag lines (4 bags, a scrap wall at one end) on a ring at `reach` of its middle, each facing out
- *  along the angle it stands at; angles chosen between the ways that meet there. */
+/** A run of one prop laid end to end from `from` towards `to` (as many as fit), the last one `last` if given, each a little turned. */
+function run(kind, from, to, last, turnBy = 0) {
+  const len = PROPS[kind].len, d = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.max(1, Math.floor(d / (len + 24))), yaw = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI, out = [];
+  for (let k = 0; k < n; k++) { const f = (k + 0.5) * (len + 24) / d; out.push({ kind: k === n - 1 && last ? last : kind, at: [Math.round(lerp(from[0], to[0], f)), Math.round(lerp(from[1], to[1], f))], yaw: yaw + (k % 2 ? turnBy : -turnBy) }); }
+  return out;
+}
+/** Fighting positions in a zone: sandbag lines (3 bags, a scrap wall at one end) on a ring at `reach` of its middle, each facing out along
+ *  the angle it stands at; angles chosen between the ways that meet there. */
 function positions(z, reach, angles) {
   const items = [];
   for (const a of angles) {
     const rad = (a * Math.PI) / 180, [cx, cy] = freeSpot([z.at[0] + reach * Math.cos(rad), z.at[1] + reach * Math.sin(rad)], 260), across = rad + Math.PI / 2;
-    for (let k = -1.5; k <= 1.5; k++) items.push({ kind: "sandbags", at: [Math.round(cx + k * 66 * Math.cos(across)), Math.round(cy + k * 66 * Math.sin(across))], yaw: (across * 180) / Math.PI });
-    items.push({ kind: "scrapwall", at: [Math.round(cx + 2.9 * 66 * Math.cos(across) - 40 * Math.cos(rad)), Math.round(cy + 2.9 * 66 * Math.sin(across) - 40 * Math.sin(rad))], yaw: (across * 180) / Math.PI + 60 });
+    for (let k = -1; k <= 1; k++) items.push({ kind: "sandbags", at: [Math.round(cx + k * 66 * Math.cos(across)), Math.round(cy + k * 66 * Math.sin(across))], yaw: (across * 180) / Math.PI });
+    items.push({ kind: "scrapwall", at: [Math.round(cx + 2.3 * 66 * Math.cos(across) - 40 * Math.cos(rad)), Math.round(cy + 2.3 * 66 * Math.sin(across) - 40 * Math.sin(rad))], yaw: (across * 180) / Math.PI + 60 });
   }
   return items;
 }
 const zoneOf = (l) => ZONES.find((z) => z.letter === l);
 const fordW = CROSSINGS[1].at, bridgeW = CROSSINGS[3].at;
+const stack0 = LANDMARKS[0].parts.stacks[0], hall0 = LANDMARKS[0].parts.halls[0], tower0 = LANDMARKS[1].parts.towers[0], house = LANDMARKS[3].parts.house;
 const piecesHalf = [
   column("convoy_ford", "a supply column caught on the Foundry Road short of Furnace Ford: hulls on both shoulders give the middle road cover without closing it", "spine", 2,
-    [["truck", 0.18, 1, 8], ["tank", 0.36, -1, -12], ["apc", 0.55, 1, 20], ["truck", 0.72, -1, -30], ["tank", 0.88, 1, 4]]),
+    [["truck", 0.18, 1, 8], ["tank_wreck", 0.36, -1, -12], ["apc", 0.55, 1, 20], ["truck", 0.72, -1, -30], ["tank_wreck", 0.88, 1, 4]]),
   cluster("cinderford_assault", "an assault that died at Cinderford West: a tank nosed down the south bank, an APC on its side, a burnt truck; cover facing the crossing",
-    plus(fordW, [-900, -1250]), [["tank", 0, 0, 80, 0], ["apc", 420, -260, 120, 70], ["truck", -460, -340, 40, 0]]),
+    plus(fordW, [-900, -1250]), [["tank_wreck", 0, 0, 80, 0], ["apc", 420, -260, 120, 70], ["truck", -460, -340, 40, 0]]),
   cluster("bridge_guard", "the West Rail Bridge's last defence: two tanks dug in by its south end, the road between them still open",
-    plus(bridgeW, [0, -1150]), [["tank", -620, -120, 95, 0], ["tank", 600, 160, 70, 0]]),
+    plus(bridgeW, [0, -1150]), [["tank_wreck", -620, -120, 95, 0], ["tank_wreck", 600, 160, 70, 0]]),
   { id: "checkpoint_pumpworks", kind: "barrier_chicane", why: "the MSR's checkpoint on the Foundry Road into Pumpworks: two barrier rows from alternate shoulders, vehicles weave through",
     items: [...rowAcross("spine", 0, 0.78, 1, 4, "barrier", 100), ...rowAcross("spine", 0, 0.88, -1, 4, "barrier", 100)] },
   { id: "traps_coolers", kind: "barrier_line", why: "tank traps along the West Haul Road's outer shoulder past Cooling Towers: vehicles kept on the road, infantry slip between them",
-    items: shoulder("lane_w", 3, 0.62, 0.95, -1, 12, "hedgehog") },
-  { id: "fallen_stack", kind: "collapsed", why: "the west stack's crown fell north-west: a 1,100-long cover line across Furnace Nine's north-west quarter",
-    items: [{ kind: "beam", from: plus(LANDMARKS[0].parts.stacks[0], [-180, 120]), to: plus(LANDMARKS[0].parts.stacks[0], [-1180, 600]), w: 240, h: 240 }] },
+    items: shoulder("lane_w", 3, 0.62, 0.95, -1, 10, "hedgehog") },
+  { id: "fallen_stack", kind: "collapsed", why: "the west stack's crown fell north-west: the shaft lies 1,000 long across Furnace Nine's north-west quarter, its broken crown at the end, slabs at its foot",
+    items: [{ kind: "beam", from: plus(stack0, [-180, 120]), to: plus(stack0, [-1050, 540]), w: 240, h: 240 }, { kind: "stackcrown", at: plus(stack0, [-1200, 620]), yaw: 26, roll: 0 },
+      { kind: "slab_b", at: plus(stack0, [-300, -180]), yaw: 70, roll: 18 }, { kind: "slab_a", at: plus(stack0, [-120, 300]), yaw: 140, roll: 12 }] },
   { id: "hall_slabs", kind: "collapsed", why: "the south-west blast hall's wall leaning out in slabs: low cover between the hall and the Furnace Vent South pad",
-    items: [0, 1, 2].map((k) => ({ kind: "slab", at: plus(LANDMARKS[0].parts.halls[0], [260 + k * 150, 330 - k * 40]), yaw: 20 + k * 12, len: 200, h: 220, lean: 90 + k * 20 })) },
-  { id: "tower_shell", kind: "collapsed", why: "the burst cooling tower's shell: three great curved pieces round its foot, cover between the tower and Cooling Pond Well",
-    items: [0, 1, 2].map((k) => { const [tx, ty, tr] = LANDMARKS[1].parts.towers[0], a = -2.2 + k * 0.7; return { kind: "slab", at: freeSpot([Math.round(tx + (tr + 220) * Math.cos(a)), Math.round(ty + (tr + 220) * Math.sin(a))], 230), yaw: (a * 180) / Math.PI + 90, len: 420, h: 300, lean: 140 }; }) },
-  { id: "pipe_rack", kind: "collapsed", why: "the Pumpworks pipe rack down: pipes lying in a fan west of the pump house, cover on the zone's west side",
-    items: [0, 1, 2].map((k) => { const [hx, hy] = LANDMARKS[3].parts.house; return { kind: "pipe", from: [hx - 240, hy + 120 - k * 150], to: [hx - 1100, hy + 380 - k * 330], w: 72 + k * 16 }; }) },
-  { id: "cover_B", kind: "cover", why: "fighting positions at the Slag Heaps, facing the ford road, the link to Furnace Nine and the Cooling Towers road", items: positions(zoneOf("B"), 700, [20, 150, 250]) },
-  { id: "cover_C", kind: "cover", why: "fighting positions at Cooling Towers, facing the haul road both ways and the Slag Heaps link", items: positions(zoneOf("C"), 650, [0, 120, 230]) },
-  { id: "cover_D", kind: "cover", why: "fighting positions at Pumpworks, facing the Foundry Road, the ford link and the haul-road link", items: positions(zoneOf("D"), 700, [190, 300, 60]) },
-  { id: "cover_E", kind: "cover", why: "fighting positions on Furnace Nine's south bank, facing the ford and the Foundry Road's approach", items: positions(zoneOf("E"), 900, [200, 330]) },
+    items: [0, 1, 2].map((k) => ({ kind: k % 2 ? "slab_b" : "slab_a", at: plus(hall0, [260 + k * 170, 330 - k * 40]), yaw: 20 + k * 12, roll: 55 + k * 5 })) },
+  { id: "tower_shell", kind: "collapsed", why: "the burst cooling tower's shell: four curved pieces round its foot, one fallen, cover between the tower and Cooling Pond Well",
+    items: [0, 1, 2, 3].map((k) => { const [tx, ty, tr] = tower0, a = -2.4 + k * 0.5; return { kind: "towershell", at: freeSpot([Math.round(tx + (tr + 160 + 60 * k) * Math.cos(a)), Math.round(ty + (tr + 160 + 60 * k) * Math.sin(a))], 180), yaw: (a * 180) / Math.PI, roll: k === 3 ? 80 : 0 }; }) },
+  { id: "pipe_rack", kind: "collapsed", why: "the Pumpworks pipe rack down: three pipe runs lying in a fan west of the pump house, cover on the zone's west side",
+    items: [0, 1, 2].flatMap((k) => run("pipe", [house[0] - 240, house[1] + 120 - k * 150], [house[0] - 1100, house[1] + 380 - k * 330], "pipe_broken", 4)) },
+  { id: "cover_B", kind: "cover", why: "fighting positions at the Slag Heaps, facing the ford road, the link to Furnace Nine and the Cooling Towers road", items: positions(zoneOf("B"), 760, [20, 150, 250]) },
+  { id: "cover_C", kind: "cover", why: "fighting positions at Cooling Towers, facing the haul road both ways and the Slag Heaps link", items: positions(zoneOf("C"), 720, [0, 120, 230]) },
+  { id: "cover_D", kind: "cover", why: "fighting positions at Pumpworks, facing the Foundry Road, the ford link and the haul-road link", items: positions(zoneOf("D"), 760, [190, 300, 60]) },
+  { id: "cover_E", kind: "cover", why: "fighting positions on Furnace Nine's south bank, facing the ford and the Foundry Road's approach", items: positions(zoneOf("E"), 1000, [200, 330]) },
 ];
 const turn = (it) => ({ ...it, at: it.at && mirror(it.at), from: it.from && mirror(it.from), to: it.to && mirror(it.to), yaw: it.yaw === undefined ? undefined : it.yaw + 180 });
 /** A partner dressed for its own zone: the same footprint of cover, other wreckage. */
 const DRESS = {
   tower_shell: (p) => {
     const [mx, my] = LANDMARKS[2].parts.mast, items = p.items.map(turn);
-    return { id: "fallen_mast", why: "the relay mast's top section fell across the zone's foot: a lattice lying 1,200 long, and the blockhouse's wall in slabs, the same cover as the tower shell opposite",
-      items: [{ kind: "beam", from: [mx - 150, my + 150], to: [mx - 1000, my + 900], w: 130, h: 130 }, ...items.slice(1)] };
+    return { id: "fallen_mast", why: "the relay mast's top section fell across the zone's foot: three lattice girders end to end, and the blockhouse's wall in slabs where the tower shell lies opposite",
+      items: [...run("girder", [mx - 150, my + 150], [mx - 1050, my + 950]).map((it, k) => (k === 1 ? { ...it, kind: "girder_twisted" } : it)), ...items.map((it, k) => ({ kind: k % 2 ? "slab_b" : "slab_a", at: it.at, yaw: it.yaw, roll: 20 + 15 * k }))] };
   },
-  pipe_rack: (p) => ({ id: "derailed_cars", why: "an ore train derailed in the yard: three cars tipped where the pipes lie opposite, cover on the zone's east side",
-    items: p.items.map(turn).map((it) => ({ kind: "orecar", at: [Math.round((it.from[0] + it.to[0]) / 2), Math.round((it.from[1] + it.to[1]) / 2)], yaw: (Math.atan2(it.to[1] - it.from[1], it.to[0] - it.from[0]) * 180) / Math.PI, lean: 50 })) }),
+  pipe_rack: (p) => {
+    const lines = [0, 1, 2].map((k) => [[house[0] - 240, house[1] + 120 - k * 150], [house[0] - 1100, house[1] + 380 - k * 330]].map(mirror));
+    return { id: "derailed_cars", why: "an ore train derailed in the yard: three strings of tipped ore cars where the pipes lie opposite, cover on the zone's east side",
+      items: lines.flatMap(([a, b]) => run("orecar", a, b).filter((_, k) => k % 2 === 0).map((it, k) => ({ ...it, yaw: it.yaw + (k % 2 ? 12 : -8) }))) };
+  },
 };
 export const SETPIECES = [...piecesHalf, ...piecesHalf.map((p) => (DRESS[p.id] ? { ...p, ...DRESS[p.id](p) } : { ...p, id: `${p.id}_n`, items: p.items.map(turn) }))].map((p) => ({ ...p, at: p.items[0].at ?? p.items[0].from }));
 
-/** Mutant nests (info_ms_hold, docs/STRATEGY.txt 20.2: 3 to 6, in the field and near outlying nodes, never in a base zone): by the pools. */
-const nests = [freeSpot(K([-5300, -2600]), 160), freeSpot(K([-4100, 5900]), 160), freeSpot(K([-8200, -5200]), 160)];
-export const NESTS = [...nests, ...nests.map(mirror)].map((at, k) => ({ id: `st_nest_${k + 1}`, at }));
+// ---- getting there: forward spawns, transport and landing ------------------------------------------------------------------------------
+/** Where a side's forward spawns make sense (the mode's respawn radios and APCs, docs/STRATEGY.txt 11): off the way at a junction where its
+ *  lane meets another, a vehicle drives up, and the next zones are a short run; each half's, then the other side's turned half round. */
+const forwardHalf = [
+  { id: "fwd_west", where: K([-7400, -3400]), why: "where the West Haul Road meets the south link: Cooling Towers and Cinderford West both within 9,000" },
+  { id: "fwd_rear_pumpworks", where: plus(onRoad("spine", 0, 0.45).at, [900, -300]), why: "behind Pumpworks on the Foundry Road: the first stop out of the base, out of sight of the middle" },
+  { id: "fwd_middle", where: K([-1300, -2200]), why: "where the Foundry Road meets the middle link: Furnace Nine 6,800 away, Slick Vent's ground beside" },
+  { id: "fwd_east", where: K([5600, -5000]), why: "the East Haul Road's bend: Relay Mast and The Tailings both within 9,000" },
+];
+const forwardFound = forwardHalf.map((f) => ({ ...f, team: 1, at: freeSpot(f.where, 420), uses: ["apc", "radio"] }));
+export const FORWARD = [...forwardFound, ...forwardFound.map((f) => ({ ...f, id: `${f.id}_n`, team: 2, where: mirror(f.where), at: mirror(f.at) }))];
+/** A helicopter's place to set down: in each field zone, the flattest open 512 square clear of the set pieces and the pads; the halves turned
+ *  half round. And a helipad on each base's plateau (BASES helipad). */
+function landingIn(z) {
+  let best = null;
+  for (let d = 300; d <= z.r * 0.95; d += 64) for (let k = 0; k < 32; k++) {
+    const a = (k * Math.PI) / 16, x = Math.round(z.at[0] + d * Math.cos(a)), y = Math.round(z.at[1] + d * Math.sin(a));
+    if (ROADS.some((q) => toLine(q.at, x, y).d < q.half + 200) || NODES.some((n) => Math.hypot(x - n.at[0], y - n.at[1]) < n.r + 380)) continue;
+    if (riverDist(x, y) < riverBank(x).half + riverBank(x).bank + 160) continue;
+    if (SETPIECES.some((p) => p.items.some((it) => { const q = it.at ?? it.from; return Math.hypot(x - q[0], y - q[1]) < 380; }))) continue;
+    if (LANDMARKS.some((l) => Object.values(l.parts).flat().some((q) => Array.isArray(q) && typeof q[0] === "number" && Math.hypot(x - q[0], y - q[1]) < (q[2] ?? 150) + 320))) continue;
+    let lo = 1e9, hi = -1e9;
+    for (const [dx, dy] of [[-256, -256], [256, -256], [256, 256], [-256, 256], [0, 0]]) { const h = land(x + dx, y + dy); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    const score = hi - lo + d * 0.02;
+    if (!best || score < best.score) best = { at: [x, y], score, rise: Math.round(hi - lo) };
+  }
+  return best;
+}
+const partnerZ = { B: "H", C: "G", D: "F", E: "E" };
+let landed = null;
+/** The landing places, worked out once (they read the ground, which is made further down). */
+export function landings() {
+  if (landed) return landed;
+  const lzHalf = ["B", "C", "D", "E"].map((l) => ({ zone: l, ...landingIn(zoneOf(l)) }));
+  return (landed = [...lzHalf.map((q) => ({ id: `lz_${q.zone.toLowerCase()}`, zone: q.zone, at: q.at, rise: q.rise })), ...lzHalf.map((q) => ({ id: `lz_${partnerZ[q.zone].toLowerCase()}${q.zone === "E" ? "_n" : ""}`, zone: partnerZ[q.zone], at: mirror(q.at), rise: q.rise }))]);
+}
+
+/** Mutant nests (info_ms_hold, docs/STRATEGY.txt 20.2: 3 to 6, in the field, never in a base zone): between two linked field zones, as far
+ *  from the ways as the ground between them allows (searched within 3,000 of the middle of the two), out of every zone and its margin. The
+ *  half's three (B-C, C-D, D-H), then the other side's turned half round (H-G, G-F, F-B). */
+export const ZONE_MARGIN = { field: 1500, base: 3000 };
+const outOfZones = (x, y, extra = 0) => ZONES.every((z) => Math.hypot(x - z.at[0], y - z.at[1]) > z.r + (z.base ? ZONE_MARGIN.base : ZONE_MARGIN.field) + extra);
+function nestBetween(a, b) {
+  const m = [(zoneOf(a).at[0] + zoneOf(b).at[0]) / 2, (zoneOf(a).at[1] + zoneOf(b).at[1]) / 2];
+  let best = null;
+  for (let d = 0; d <= 3000; d += 128) for (let k = 0; k < (d ? 24 : 1); k++) {
+    const x = Math.round(m[0] + d * Math.cos((k * Math.PI) / 12)), y = Math.round(m[1] + d * Math.sin((k * Math.PI) / 12));
+    if (!outOfZones(x, y) || !clearOf(x, y, 200)) continue;
+    const road = Math.min(...ROADS.map((q) => toLine(q.at, x, y).d - q.half)), score = Math.min(road, 2500) - d * 0.2;
+    if (!best || score > best.score) best = { at: [x, y], road: Math.round(road), score };
+  }
+  return { between: `${a}-${b}`, ...best };
+}
+const nests = [nestBetween("B", "C"), nestBetween("C", "D"), nestBetween("D", "H")], partnerOf = { B: "H", C: "G", D: "F", H: "B", G: "C", F: "D" };
+export const NESTS = [...nests, ...nests.map((q) => ({ ...q, between: q.between.split("-").map((l) => partnerOf[l]).join("-"), at: mirror(q.at) }))].map((q, k) => ({ id: `st_nest_${k + 1}`, ...q, r: 640 }));
 
 // ---- the ground --------------------------------------------------------------------------------------------------------------------------
 /** The nearest point of a line of points: its distance, which segment, and how far along it (0..1). */
@@ -333,9 +412,9 @@ function toLine(pts, x, y) {
 }
 /** Point-symmetric: the mean of a field and the same field turned half round. */
 const sym = (f) => (x, y) => 0.5 * (f(x, y) + f(-x, -y));
-const roll = sym((x, y) => fbm(x / 8400, y / 8400, 3, 4) * 380 + fbm(x / 2400, y / 2400, 7, 3) * 120);
-const rimNoise = sym((x, y) => fbm(x / 2700, y / 2700, 21, 4));
-const rimEdge = sym((x, y) => fbm(x / 4000, y / 4000, 31, 3));
+const roll = sym((x, y) => fbm(x / 12600, y / 12600, 3, 4) * 460 + fbm(x / 3600, y / 3600, 7, 3) * 140);
+const rimNoise = sym((x, y) => fbm(x / 4000, y / 4000, 21, 4));
+const rimEdge = sym((x, y) => fbm(x / 6000, y / 6000, 31, 3));
 const crestNoise = sym((x, y) => fbm(x / 900, y / 900, 41, 3));
 const rimAt = (x, y) => Math.pow(Math.abs(x) ** RIM.power + Math.abs(y) ** RIM.power, 1 / RIM.power);
 const rimE = (x, y) => rimAt(x, y) + RIM.ragged * rimEdge(x, y);
@@ -345,9 +424,9 @@ const pit = (d, r, deep, lip) => { const t = d / r; return t < 1 ? -deep * (1 - 
 function natural(x, y) {
   let z = roll(x, y);
   const e = rimE(x, y);
-  z += 300 * smooth(4500, RIM.from, e) ** 1.5; // the valley's floor rises gently to the foot of its walls
+  z += 380 * smooth(6800, RIM.from, e) ** 1.5; // the valley's floor rises gently to the foot of its walls
   z += smooth(RIM.from, RIM.to, e) * (RIM.high + 1000 * rimNoise(x, y));
-  z = lerp(z, RIM.cap, smooth(RIM.to, RIM.to + 1100, e));
+  z = lerp(z, RIM.cap, smooth(RIM.to, RIM.to + 1500, e));
   for (const g of RIDGES) {
     const { d } = toLine(g.at, x, y), t = d / g.half;
     if (t < 1) z += g.high * (0.82 + 0.3 * crestNoise(x, y)) * (1 - smooth(0, 1, t));
@@ -404,27 +483,27 @@ export function land(x, y) {
   }
   return clamp(z, ZLO + 96, 4000);
 }
-/** How fine the ground must be at (x, y): 256 where the shape matters, 512 where it is shaped, 1,024 on open ground. */
+/** How fine the ground must be at (x, y): 256 where the shape matters, 512 where it is shaped, 2,048 on open ground. */
 export function detailAt(x, y) {
   const rb = riverBank(x);
-  if (Math.abs(x) < RIM.to + 800 && riverDist(x, y) < rb.half + rb.bank + 320) return 256;
+  if (Math.abs(x) < RIM.to + 800 && riverDist(x, y) < rb.half + rb.bank + 200) return 256;
   for (const b of BASES) {
     const d = rectFar(b.rect, x, y), inside = d > 0 ? 1e9 : Math.min(x - b.rect[0], b.rect[2] - x, y - b.rect[1], b.rect[3] - y);
     if (d > 0 ? d < 520 : inside < 320) return 256;
   }
   for (const q of ROADS) if (q.kind === "ramp" && toLine(q.at, x, y).d < q.half + 760) return 256;
   for (const p of POOLS) if (Math.hypot(x - p.at[0], y - p.at[1]) < p.r * 1.8) return 256;
-  for (const [cx, cy, r] of CRATERS) if (Math.hypot(x - cx, y - cy) < r * 1.9) return r > 500 ? 512 : 256;
+  for (const [cx, cy, r] of CRATERS) if (Math.hypot(x - cx, y - cy) < r * 1.7) return 512;
   for (const [mx, my, r] of MOUNDS) if (Math.hypot(x - mx, y - my) < r * 1.3) return 256;
-  for (const q of ROADS) if (toLine(q.at, x, y).d < q.half + ROAD_BLEND + 96) return 512;
+  for (const q of ROADS) if (toLine(q.at, x, y).d < q.half + 320) return 512; // the way and its shoulders; the blend beyond is gentle
   for (const g of RIDGES) if (toLine(g.at, x, y).d < g.half * 1.1) return 512;
   for (const n of NODES) if (Math.hypot(x - n.at[0], y - n.at[1]) < n.r + 480) return 512;
   for (const z of ZONES) if (!z.base && Math.hypot(x - z.at[0], y - z.at[1]) < z.r) return 512;
   return GRID.base;
 }
-/** Whether a cell (x0, y0, size) is split: sampled on a 5 x 5 net reaching 96 past its sides. */
+/** Whether a cell (x0, y0, size) is split: sampled on a 5 x 5 net reaching 64 past its sides. */
 function wantSplit(x0, y0, s) {
-  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (detailAt(x0 - 96 + ((s + 192) * i) / 4, y0 - 96 + ((s + 192) * j) / 4) < s) return true;
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (detailAt(x0 - 64 + ((s + 128) * i) / 4, y0 - 64 + ((s + 128) * j) / 4) < s) return true;
   return false;
 }
 /** The ground as the map has it: `land` on the adaptive grid, to whole steps of 32 (kit.mjs adaptive: no cracks where sizes meet). */
@@ -454,7 +533,7 @@ export function surface(x, y, up) {
  *  drops into it, but at a ford, a gully or under a bridge's deck. The walls run along the river in pieces `step` long (in x) as far as `end`
  *  either way, where the river once came out of the rim through a culvert: a headwall closes the channel there (beyond it the bed climbs
  *  into the rock). `gap`: how much of a gully's reach is left open (walkable banks). */
-export const CHANNEL = { thick: 160, inset: 48, parapet: 96, step: 384, gap: 0.55, foot: RIVER.floor - 64, end: 15744 };
+export const CHANNEL = { thick: 160, inset: 48, parapet: 96, step: 384, gap: 0.55, foot: RIVER.floor - 64, end: 23808 };
 /** Whether the channel is walled at x (both sides alike). */
 export function walledAt(x) {
   if (Math.abs(x) > CHANNEL.end) return false;
@@ -478,11 +557,12 @@ export function channelWalls() {
       const h0 = riverBank(x).half, h1 = riverBank(x1).half;
       const i = CHANNEL.inset, corners = [edge(x, side, h0 - i), edge(x1, side, h1 - i), edge(x1, side, h1 - i + thick), edge(x, side, h0 - i + thick)];
       let top = -1e9;
-      for (let f = 0; f <= 1; f += 0.25) for (let d = 0; d <= 256; d += 32) { const px = x + (x1 - x) * f, [qx, qy] = edge(px, side, riverBank(px).half + d); top = Math.max(top, ground(qx, qy)); }
+      for (let f = 0; f <= 1; f += 0.25) for (let d = 0; d <= 384; d += 32) { const px = x + (x1 - x) * f, [qx, qy] = edge(px, side, riverBank(px).half + d); top = Math.max(top, ground(qx, qy)); }
+      for (const [qx, qy] of corners) top = Math.max(top, ground(qx, qy));
       let z1 = Math.ceil((top + parapet) / 8) * 8;
       const deck = DECKS.find((q) => x >= q.x0 && x1 <= q.x1);
       if (deck) z1 = Math.min(z1, Math.round(Math.min(ground(deck.at[0], deck.at[1] - deck.reach), ground(deck.at[0], deck.at[1] + deck.reach))) - 40);
-      out.push({ side, corners: side < 0 ? corners : corners.reverse(), z0: CHANNEL.foot, z1 });
+      out.push({ side, corners: side < 0 ? corners : corners.reverse(), z0: CHANNEL.foot, z1, deck: !!deck });
     }
   }
   // the headwalls: across the channel at either end, 128 thick, from wall to wall
@@ -524,7 +604,7 @@ export function layout() {
     zones: ZONES.map((q) => ({ ...q, z: z(q.at), height: zoneHeight(q) })), nodes: NODES.map((n) => ({ ...n, z: z(n.at) })),
     roads: ROADS.map((q) => ({ ...q, at: q.at.map((p, i) => [p[0], p[1], roadPoint(q, i)]) })), crossings: CROSSINGS.map((c) => ({ ...c, z: z(c.at) })),
     ridges: RIDGES, pools: POOLS.map((p) => ({ ...p, z: poolLevel(p) })), craters: CRATERS, craterFields: CRATER_FIELDS, mounds: MOUNDS, landmarks: LANDMARKS,
-    setpieces: SETPIECES, nests: NESTS, links: LINKS, channel: channelWalls(),
+    setpieces: SETPIECES, forward: FORWARD, landings: landings(), nests: NESTS, links: LINKS, channel: channelWalls(),
     river: { ...RIVER, line: Array.from({ length: 161 }, (_, k) => { const x = -EDGE + (k * 2 * EDGE) / 160; return [Math.round(x), Math.round(riverY(x))]; }) },
   };
 }

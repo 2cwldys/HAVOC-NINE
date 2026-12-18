@@ -55,7 +55,7 @@ for (const q of P.ROADS) {
     const open = []; for (let x = r.from; x <= r.to; x += 64) if (!P.walledAt(x)) open.push(x);
     if (open.length && !P.CROSSINGS.some((c) => c.kind !== "bridge" && open.every((x) => Math.abs(x - c.x) <= c.wide))) faults.push(`river: a way out (${r.kind}) at x ${open[0]}..${open.at(-1)} that no wall closes`);
   }
-  const walls = P.channelWalls(), short = walls.filter((w) => w.side && !P.DECKS.some((q) => w.corners.every(([x]) => x >= q.x0 - 2 && x <= q.x1 + 2))).filter((w) => w.z1 - Math.max(...w.corners.map(([x, y]) => P.ground(x, y))) < 64);
+  const walls = P.channelWalls(), short = walls.filter((w) => w.side && !w.deck).filter((w) => w.z1 - Math.max(...w.corners.map(([x, y]) => P.ground(x, y))) < 64);
   (short.length ? faults : notes).push(`channel: ${walls.length} wall pieces (${walls.filter((w) => !w.side).length} headwalls); ${short.length ? `${short.length} stand under 64 over the ground at their foot` : "every piece out of a deck's shadow stands 64 or more over the bank"}; walled from x ${-P.CHANNEL.end} to ${P.CHANNEL.end} but at the fords and gullies`);
   for (const c of P.CROSSINGS.filter((q) => q.kind === "gully")) if (P.walledAt(c.x)) faults.push(`gully ${c.id} is walled`);
 }
@@ -96,15 +96,15 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
 }
 // the set pieces: debris leaves every way a lane a tank gets through (260 clear), and keeps off the nodes' pads and out of the channel's bed
 {
-  const WIDE = { tank: 176, apc: 150, truck: 120, orecar: 132, barrier: 96, hedgehog: 48, sandbags: 18, scrapwall: 10, slab: 40 };
+  const size = (kind) => P.PROPS[kind] ?? P.BARRICADES[kind] ?? { apc: { len: 300, wid: 150 }, truck: { len: 360, wid: 120 } }[kind];
   let worst = 1e9, where = "";
   for (const q of P.ROADS) for (let i = 0; i + 1 < q.at.length; i++) {
     const [ax, ay] = q.at[i], [bx, by] = q.at[i + 1], l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l;
     const on = [];
-    for (const p of P.SETPIECES) for (const it of p.items) if (it.at && WIDE[it.kind]) {
-      const rx = it.at[0] - ax, ry = it.at[1] - ay, along = rx * ux + ry * uy, side = -rx * uy + ry * ux;
+    for (const p of P.SETPIECES) for (const it of p.items) if (it.at && size(it.kind)) {
+      const rx = it.at[0] - ax, ry = it.at[1] - ay, along = rx * ux + ry * uy, side = -rx * uy + ry * ux, sz = size(it.kind);
       if (along < 0 || along > l || Math.abs(side) > q.half + 100) continue;
-      const turned = Math.abs(Math.sin(((it.yaw ?? 0) * Math.PI) / 180 - Math.atan2(uy, ux))), w = it.kind === "barrier" ? 24 + 72 * turned : WIDE[it.kind] * (1 - turned) + (it.kind === "tank" ? 320 : 250) * turned * (WIDE[it.kind] > 100 ? 1 : 0);
+      const turned = Math.abs(Math.sin(((it.yaw ?? 0) * Math.PI) / 180 - Math.atan2(uy, ux))), w = sz.wid * (1 - turned) + sz.len * turned;
       on.push({ along, a: side - w / 2, b: side + w / 2, id: p.id });
     }
     for (const o of on) {
@@ -116,16 +116,31 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
     }
   }
   (worst < 260 ? faults : notes).push(`set pieces: ${P.SETPIECES.length} (${P.SETPIECES.reduce((n, p) => n + p.items.length, 0)} items); the narrowest lane they leave on a way is ${Math.round(worst)} (${where})`);
+  const bars = P.SETPIECES.flatMap((p) => p.items).filter((it) => P.BARRICADES[it.kind]).length, props = P.SETPIECES.flatMap((p) => p.items).filter((it) => P.PROPS[it.kind]).length;
+  (bars > P.MAP_BARRICADES_MOST ? faults : notes).push(`set pieces: ${props} props, ${bars} barricades (st_build stands ${P.MAP_BARRICADES_MOST} of a map's at most)`);
   for (const p of P.SETPIECES) for (const it of p.items) {
     const at = it.at ?? it.from;
     if (P.NODES.some((n) => Math.hypot(at[0] - n.at[0], at[1] - n.at[1]) < n.r + 48)) faults.push(`set piece ${p.id}: a ${it.kind} on a node's pad`);
     if (P.riverDist(at[0], at[1]) < P.riverBank(at[0]).half) faults.push(`set piece ${p.id}: a ${it.kind} in the channel's bed`);
   }
 }
+// getting there: forward spawns by a way, landing places level and in their zone, helipads on the plateau clear of the yard, truck and barracks
+{
+  const toWay = (x, y) => Math.min(...P.ROADS.map((q) => { let d = 1e9; for (let i = 0; i + 1 < q.at.length; i++) { const [ax, ay] = q.at[i], [bx, by] = q.at[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return d - q.half; }));
+  for (const f of P.FORWARD) { const d = toWay(...f.at); if (d > 900) faults.push(`forward spot ${f.id}: ${Math.round(d)} off a way (a vehicle drives up to it)`); }
+  notes.push(`forward spots: ${P.FORWARD.length} (${P.FORWARD.map((f) => f.id).join(", ")}), each by a way`);
+  for (const l of P.landings()) { const z = P.ZONES.find((q) => q.letter === l.zone); if (!l.at || l.rise > 64 || Math.hypot(l.at[0] - z.at[0], l.at[1] - z.at[1]) > z.r) faults.push(`landing ${l.id}: not a level 512 square in its zone`); }
+  notes.push(`landing places: ${P.landings().map((l) => `${l.id} (rise ${l.rise})`).join(", ")}`);
+  for (const b of P.BASES) {
+    const [x, y] = b.helipad, inside = x - 256 > b.rect[0] && x + 256 < b.rect[2] && y - 256 > b.rect[1] && y + 256 < b.rect[3];
+    const clear = [b.hq, b.yard, b.barracks, ...P.NODES.filter((n) => n.home === b.team).map((n) => n.at)].every((q) => Math.hypot(q[0] - x, q[1] - y) > 640);
+    (inside && clear ? notes : faults).push(`${b.name}: helipad at ${x} ${y}${inside && clear ? "" : " is off the plateau or on its yard, truck, barracks or node"}`);
+  }
+}
 // the same for both sides: every height turned half round
 {
   let worst = 0;
-  for (let x = -16000; x <= 16000; x += 555) for (let y = -16000; y <= 16000; y += 555) worst = Math.max(worst, Math.abs(P.ground(x, y) - P.ground(-x, -y)));
+  for (let x = -24000; x <= 24000; x += 777) for (let y = -24000; y <= 24000; y += 777) worst = Math.max(worst, Math.abs(P.ground(x, y) - P.ground(-x, -y)));
   (worst > 32 ? faults : notes).push(`symmetry: the ground and its half-turn differ by ${worst} at most`);
   const dist = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
   for (const b of P.BASES) notes.push(`${b.name}: zones at ${P.ZONES.map((z) => dist(b.hq, z.at)).join(", ")}; nodes at ${P.NODES.map((n) => dist(b.hq, n.at)).join(", ")}`);

@@ -39,7 +39,7 @@ def text(xy, s, f, fill=(255, 255, 255), anchor="mm", halo=(0, 0, 0, 200)):
 
 
 # the grid, every 2,048 units, with its numbers at the edge
-for v in range(-E // 4096 * 4096, E + 1, 4096):
+for v in range(-E // 8192 * 8192, E + 1, 8192):
     x, _ = P(v, 0)
     _, y = P(0, v)
     d.line([(x, TOP), (x, TOP + W)], fill=(255, 255, 255, 28))
@@ -144,17 +144,31 @@ for p_ in L["setpieces"]:
             d.line([P(*it["from"]), P(*it["to"])], fill=RUIN + (255,), width=4)
             continue
         x, y = P(*it["at"])
-        if it["kind"] in ("tank", "apc", "truck", "orecar"):
+        if it["kind"] in ("tank_wreck", "apc", "truck", "orecar"):
             a = math.radians(it["yaw"]); ux, uy = math.cos(a), -math.sin(a); l, w = 7, 4
             d.polygon([(x + ux * l - uy * w, y + uy * l + ux * w), (x - ux * l - uy * w, y - uy * l + ux * w), (x - ux * l + uy * w, y - uy * l - ux * w), (x + ux * l + uy * w, y + uy * l - ux * w)], fill=WRECK + (255,), outline=(0, 0, 0))
-        elif it["kind"] == "slab":
+        elif it["kind"] in ("slab_a", "slab_b", "towershell", "stackcrown"):
             d.rectangle([x - 3, y - 3, x + 3, y + 3], fill=RUIN + (255,), outline=(0, 0, 0))
         else:
-            d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=PROP + (255,) if it["kind"] in ("barrier", "hedgehog") else (200, 180, 120, 255))
+            d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=PROP + (255,) if it["kind"] in ("barrier", "hedgehog") else (200, 180, 120, 255) if it["kind"] in ("sandbags", "scrapwall") else RUIN + (255,))
     base_id = p_["id"][:-2] if p_["id"].endswith("_n") else p_["id"]
     if base_id in SHORT:
         x, y = P(*p_["at"])
         text((x, y - 16), SHORT[base_id], F["tiny"], (255, 190, 170))
+# getting there: forward spawns, landing places, helipads
+for f in L["forward"]:
+    x, y = P(*f["at"])
+    col = MSR if f["team"] == 1 else INS
+    d.polygon([(x, y - 9), (x + 9, y), (x, y + 9), (x - 9, y)], fill=col + (255,), outline=(255, 255, 255), width=2)
+for l_ in L["landings"]:
+    x, y = P(*l_["at"])
+    d.ellipse([x - 8, y - 8, x + 8, y + 8], outline=(255, 255, 255), width=2)
+    text((x, y), "H", F["tiny"])
+for b in L["bases"]:
+    x, y = P(*b["helipad"])
+    r = 256 * U
+    d.rectangle([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=2)
+    text((x, y), "H", F["tiny"])
 for q in L["nests"]:
     x, y = P(*q["at"])
     d.line([(x - 7, y - 7), (x + 7, y + 7)], fill=(255, 60, 60), width=3)
@@ -164,8 +178,8 @@ for q in L["nests"]:
 # the title, the scale and the legend
 text((W / 2, TOP / 2), f"{L['title'].upper()}   {L['name']}   -   Strategy, terrain stage", F["title"], (255, 230, 200), halo=(0, 0, 0, 0))
 sx, sy = 40, TOP + W - 40
-d.rectangle([sx, sy, sx + 4096 * U, sy + 6], fill=(255, 255, 255))
-text((sx + 2048 * U, sy - 12), "4,096 units", F["small"])
+d.rectangle([sx, sy, sx + 8192 * U, sy + 6], fill=(255, 255, 255))
+text((sx + 4096 * U, sy - 12), "8,192 units", F["small"])
 nx, ny = W - 40, TOP + 50
 d.polygon([(nx, ny - 22), (nx - 10, ny + 6), (nx + 10, ny + 6)], fill=(255, 255, 255))
 text((nx, ny + 18), "N", F["mid"])
@@ -195,15 +209,17 @@ d.ellipse([px + 4, y, px + 22, y + 18], outline=(170, 255, 60), width=2); d.text
 d.rectangle([px + 6, y + 4, px + 20, y + 13], fill=(150, 30, 20), outline=(0, 0, 0)); d.text((px + 36, y), "set piece: wreck (tank, APC, truck)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.ellipse([px + 9, y + 5, px + 17, y + 13], fill=(235, 235, 235)); d.text((px + 36, y), "set piece: barrier / tank trap (props)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.ellipse([px + 9, y + 5, px + 17, y + 13], fill=(200, 180, 120)); d.text((px + 36, y), "set piece: fighting position (sandbags)", font=F["small"], fill=(230, 230, 230)); y += 22
-d.line([(px, y + 9), (px + 26, y + 9)], fill=(200, 190, 170), width=4); d.text((px + 36, y), "set piece: fallen stack, slabs, pipes", font=F["small"], fill=(230, 230, 230)); y += 22
+d.line([(px, y + 9), (px + 26, y + 9)], fill=(200, 190, 170), width=4); d.text((px + 36, y), "set piece: fallen stack, slabs, pipes, girders", font=F["small"], fill=(230, 230, 230)); y += 22
+d.polygon([(px + 13, y), (px + 22, y + 9), (px + 13, y + 18), (px + 4, y + 9)], fill=MSR, outline=(255, 255, 255)); d.text((px + 36, y), "forward spawn spot (APC, radio), by side", font=F["small"], fill=(230, 230, 230)); y += 22
+d.ellipse([px + 5, y + 1, px + 21, y + 17], outline=(255, 255, 255), width=2); d.text((px + 36, y), "landing place (512 square); base helipad: square", font=F["small"], fill=(230, 230, 230)); y += 22
 d.rectangle([px, y + 2, px + 26, y + 16], outline=(255, 80, 80), width=2); d.text((px + 36, y), f"player clip, +-{L['clip']}", font=F["small"], fill=(230, 230, 230)); y += 30
 
 line("THE MAP", F["big"], (255, 230, 200), 26)
 s = 2 * E
-line(f"{s:,} x {s:,} units (+-{E:,}); valley floor ~33,000 across")
+line(f"{s:,} x {s:,} units (+-{E:,}); valley floor ~49,000 across")
 line(f"rim walls from ~{L['rim']['from']:,}, crest table at z {L['rim']['cap']:,}; sky at z {L['skyTop']:,}")
 line(f"helicopter floor (nothing built above): z {L['airFloor']:,}")
-line(f"MaxRange {L['maxRange']:,}; base to base ~28,600")
+line(f"MaxRange {L['maxRange']:,}; base to base ~43,300")
 line("point-symmetric: half a turn about the middle")
 line(f"air: dust haze {L['haze']['near']:,} to {L['haze']['far']:,} (ts_fog); weather: {L['weather']}", gap=30)
 line("ZONES  (info_st_zone; partners A-I, B-H, C-G, D-F)", F["big"], (255, 230, 200), 24)

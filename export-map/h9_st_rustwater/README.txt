@@ -21,22 +21,30 @@ section 20 is the brief it is held to.
                                out/h9_st_rustwater.map, then the .bsp (BSP2: Xash only) and out/counts.json (the brushes, and every
                                compiler limit used). --bare leaves the block-out out. The compile takes ../heavy.mjs's lock and runs
                                below normal priority; it takes about half a minute
-  node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky)
+  node nets.mjs [deploy]       the AI's ways, from the plan: msscript's net (out/h9_st_rustwater_mutants.txt; deploy: H9XASH/ts/addons/
+                               msscript/mutants/h9_st_rustwater.txt) and RCBot's waypoints (out/h9_st_rustwater.rcw; deploy: H9XASH/rcbot/
+                               waypoints/ts and H9XASH/ts/addons/rcbot/waypoints/ts). BOTS AND NPCS, below
+  node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky, the props)
   node layout.mjs && python layout.py [out.png]   the plan from above, labelled (Pillow)
 
   SMAK: lib.mjs reads <repo>/SMAK; in a worktree without the submodule set H9_SMAK to a SMAK checkout at the same commit.
 
-THE SIZE (the owner, 2026-12-17: "too small"; the first plan was 22,528 across)
-  The square is 40,960 across (+-20,480), well inside bigworld's +-32,768. The valley floor is about 33,000 across, then the rim's walls
-  rise from ~16,400 out (a rounded square made ragged by noise) to a level table at z 2,816 behind the crest. Players are walled in at
-  +-18,560 (clip). The sky is at z 8,192; nothing built may stand above z 4,096 (AIR_FLOOR), so helicopters have ~4,800 of clear air over
-  the highest crest and ~8,000 over the floor. MaxRange 32,768 (the valley's diagonal is ~46,000; the haze takes the far rim).
-  Every PLACE of the first plan is SCALE (1.82) times as far from the middle; what has a size of its own keeps it (the ways' widths, the
+THE SIZE (the owner, 2026-12-17: bigger twice over; 22,528 across at first, then 40,960)
+  The square is 61,440 across (+-30,720), inside bigworld's +-32,768 with 2,048 to spare. The valley floor is about 49,000 across, then
+  the rim's walls rise from ~24,600 out (a rounded square made ragged by noise) to a level table at z 3,328 behind the crest. Players are
+  walled in at +-27,904 (clip). The sky is at z 10,240; nothing built may stand above z 4,608 (AIR_FLOOR): ~6,000 of clear air over the
+  highest crest, ~10,000 over the floor.
+  DRAW DISTANCE. MaxRange 65,536. In H9 the worldspawn's MaxRange sets sv_zmax (reTS dlls/world.cpp); the engine takes up to 2^24
+  (16,777,216: sv_main.c clamps it, and its delta field is 24 bits, net_encode.c); ref_gl's far clip is zmax x 1.73 (gl_rmain.c
+  R_GetFarClip) with the near plane at 4, so 65,536 puts the far clip (~113,000) past the whole map's diagonal (~87,000): nothing is cut
+  off, and the depth buffer's precision is set by the near plane, not by this. The haze (ts_fog) runs from 10,000 to 60,000: 20 in 100
+  at 20,000, 50 at 35,000, 80 at 50,000. The weather's own sky haze is drawn at 1.7 x zmax, behind everything.
+  Every PLACE of the first plan is SCALE (2.73) times as far from the middle; what has a size of its own keeps it (the ways' widths, the
   ramps, the plateaus, the channel, the nodes' pads, the fords' and gullies' banks), and what stands beside a zone keeps its offset from
-  the zone's middle, so it keeps its room from the ways that meet there. Zones grew to r 1,152 (field) and 1,536 (Furnace Nine).
-  Distances: base to base 28,600 in a line; the Foundry Road 27,300 base to base, the haul roads 37,900 each. A vehicle at ~700 units a
-  second crosses in 40-55 s, a helicopter faster; a soldier on foot (~250) needs about two minutes base to base, so forward spawns
-  (barracks, radios, APCs) carry the infantry war. Each base's nearest zone (D/F) is 7,060 from its truck, the middle 14,300.
+  the zone's middle. Zones grew to r 1,408 (field) and 1,920 (Furnace Nine).
+  Distances: base to base 43,300 in a line; the Foundry Road 44,000, the haul roads 60,400 each. A vehicle at ~700 units a second crosses
+  in 60-90 s, a helicopter faster; a soldier on foot (~250) needs about three minutes, so forward spawns carry the infantry war (GETTING
+  THERE, below). Each base's nearest zone (D/F) is 10,800 from its truck, the middle 21,700.
   The map is POINT-SYMMETRIC: turned half round about (0, 0) everything lands on its partner, and the ground's own rolls are the mean of
   the two, so neither side has the better ground (check.mjs: the ground and its half-turn differ by 0).
 
@@ -44,9 +52,9 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   Bases (info_st_base). Firebase Halcyon (MSR, team 1) and Camp Rustgate (Insurrection, team 2): a plateau each, 3,584 x 3,072, 576 over
   the floor, with a cliff all round and three ramps (704-768 wide, 14-21 degrees): one to the middle road and one to each flank road.
   The HQ truck's spot, the free barracks' spot, 64 first spawns on the yard (8 x 8, 128 apart) and the home node are on the plateau.
-  The bases are 28,600 apart.
+  The bases are 43,300 apart.
   Zones (info_st_zone): 9. A and I are the bases' (r 2,048, start held by their side). B The Slag Heaps, C Cooling Towers, D Pumpworks,
-  E Furnace Nine (the middle, r 1,536, astride the middle ford), F Railhead, G Relay Mast, H The Tailings (r 1,152 each). Partners A-I,
+  E Furnace Nine (the middle, r 1,920, astride the middle ford), F Railhead, G Relay Mast, H The Tailings (r 1,408 each). Partners A-I,
   B-H, C-G, D-F. Links (a zone is taken only from a linked one): A-D A-G I-F I-C D-B D-E D-H F-H F-E F-B B-C H-G C-D G-F B-E H-E.
   The flanks C and G link to their own base and to the middle field (C to B and D, G to H and F: the owner, 2026-12-17), so both
   sides contest them from the start. Three clear lanes base to base: west A D C I, middle A D E F I, east A G F I, and more across
@@ -56,7 +64,7 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   Tailings Seep x1.25; the rest x1. Each half's total is 5.75. Partners n and 11-n.
   The Rustwater: a dry river crossing the valley west to east in a CONCRETE CHANNEL, its bed ~350 deep and 544 wide between the walls,
   with the runoff's rust-red puddles (st_rust) on its cracked mud. The walls (160 thick, set 48 into the bed's edge so they hide the
-  ground grid's smear, 96 over the highest bank behind them; plan.mjs CHANNEL, channelWalls) run from x -15,744 to 15,744, where a
+  ground grid's smear, 96 over the highest bank behind them; plan.mjs CHANNEL, channelWalls) run from x -23,808 to 23,808, where a
   headwall closes the channel at the old culverts. They are open only at the crossings, so nobody, on foot or not, gets in or out
   elsewhere: tanks and soldiers at the three fords (banks under 24 degrees, the bed shallower: Furnace Ford, Cinderford West and
   East), soldiers alone at the four gullies (banks a soldier walks, a tank does not), and over the two rail bridges (decks at bank
@@ -69,56 +77,73 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   production), slag and tailings mounds at B and H, cracked mud and rust in the bed, and the craters of the last battle in eight
   CRATER FIELDS, each with its reason (the barrage short of Furnace Ford, the counter-battery fire on Pumpworks, the strikes that missed
   the rail bridges, the old front along the banks): 26 craters, ash in them. No ash or rubble is scattered anywhere else.
-  The ground's grid (plan.mjs GRID, detailAt; kit.mjs adaptive): 1,024 cells on open ground, 512 under the ways, zones, ridges and pads,
-  256 at the channel's banks and fords, the ramps, the plateaus' edges, the pools, the craters and the mounds; a fine cell's corner on a
-  coarse cell's edge lies on that edge, so nothing cracks.
+  The ground's grid (plan.mjs GRID, detailAt; kit.mjs adaptive): 2,048 cells on open ground, 512 under the ways and their shoulders, the
+  zones, ridges, pads and craters, 256 at the channel's banks and fords, the ramps, the plateaus' edges, the pools and the mounds; a fine
+  cell's corner on a coarse cell's edge lies on that edge, so nothing cracks.
   Landmarks (block-out now): Furnace Nine's two stacks (1,500 high) and blast halls, and a gantry over the ford; two cooling towers at
   C; the relay mast and blockhouse at G; the pump house and tanks at D; the signal tower and ore cars at F; the ore conveyor over the
   Slag Heaps; the settling tank at the Tailings. A part asked for at a place stands at the nearest free one (freeSpot).
-  Mutant nests: six places (NESTS), by the pools and the far flanks, none in a base zone.
+  Mutant nests (info_ms_hold, r 640): six, one between each pair of linked field zones on a flank (B-C, C-D, D-H and their partners
+  H-G, G-F, F-B), as far from the ways as the ground between allows (2,560-3,040 from the nearest), out of every zone and its margin.
+  strike.cpp reads an info_ms_hold as a timed defence only when something fires it (nothing here does): the mode gives them their
+  nest meaning (docs/STRATEGY.txt 20.2).
 
 THE SET PIECES (plan.mjs SETPIECES; the owner, 2026-12-17: no random debris)
   All the debris on the map is the last battle's, each piece designed with a purpose and turned half round for the other side (a zone's
-  own wreckage dressed for it). 26 pieces, 190 items. check.mjs proves that none sits on a node's pad or in the channel's bed, and that
-  every way keeps a lane at least 260 wide past them (the narrowest is 302).
-    convoy_ford          a supply column caught on the Foundry Road short of Furnace Ford: 5 hulks staggered on both shoulders, a lane open
-    cinderford_assault   an assault that died at Cinderford West: a tank nosed down the bank, an APC on its side, a burnt truck
-    bridge_guard         two tanks dug in by the West Rail Bridge's south end, the road between them open
+  own wreckage dressed for it). 26 pieces, 189 items. check.mjs proves that none sits on a node's pad or in the channel's bed, and that
+  every way keeps a lane at least 260 wide past them (the narrowest is 277).
+    convoy_ford          a supply column caught on the Foundry Road short of Furnace Ford: 2 tank wrecks, an APC and 2 trucks staggered on
+                         both shoulders, a lane open
+    cinderford_assault   an assault that died at Cinderford West: a tank wreck nosed down the bank, an APC on its side, a burnt truck
+    bridge_guard         two tank wrecks dug in by the West Rail Bridge's south end, the road between them open
     checkpoint_pumpworks the MSR's checkpoint on the Foundry Road into Pumpworks: two rows of 4 jersey barriers from alternate shoulders
-    traps_coolers        12 tank traps along the West Haul Road's outer shoulder past Cooling Towers
-    fallen_stack         Furnace Nine's west stack's crown, fallen north-west: a 1,100-long cover line
+    traps_coolers        10 tank traps along the West Haul Road's outer shoulder past Cooling Towers
+    fallen_stack         Furnace Nine's west stack's shaft fallen north-west, its broken crown at the end, slabs at its foot
     hall_slabs           the south-west blast hall's wall leaning out in three slabs
-    tower_shell          the burst cooling tower's shell in three pieces round its foot (partner at Relay Mast: fallen_mast, the mast's
-                         top section and the blockhouse's wall)
-    pipe_rack            the Pumpworks pipe rack down in a fan west of the pump house (partner at Railhead: derailed_cars, three ore cars)
+    tower_shell          the burst cooling tower's shell in four pieces round its foot, one fallen (partner at Relay Mast: fallen_mast,
+                         three lattice girders end to end, the blockhouse's wall in slabs)
+    pipe_rack            the Pumpworks pipe rack down: three pipe runs in a fan west of the pump house (partner at Railhead:
+                         derailed_cars, three strings of tipped ore cars)
     cover_B, C, D, E     fighting positions in every zone: sandbag lines with a scrap-wall end, facing the zone's approaches
-  Each is on the layout (out/layout.png) with its name; its purpose is its plan entry's `why`.
-  How they are made now: the barriers, tank traps, sandbags and scrap walls are the strategy props (export-weapons/strategy:
-  st_barrier, st_hedgehog, st_sandbags, st_scrapwall) placed as static models (cycler_sprite; production should use a static-prop entity
-  of the mode's, or the mode's own barricade entity, so they are not shootable cyclers), and every node has st_node.mdl. The vehicle hulks,
-  ore cars, pipes, the fallen stack and the slabs are brush blockouts for now (66 brushes).
+  WHAT THEY ARE MADE OF. The props of export-weapons/strategy (plan.mjs PROPS): st_tank_wreck, st_pipe, st_pipe_broken, st_girder,
+  st_girder_twisted, st_slab_a, st_slab_b, st_orecar, st_towershell, st_stackcrown: 53 of them, each an env_sprite (a static model:
+  not solid, not shot; given a roll of 0.01, since env_sprite copies a yaw with no roll into its roll) with a clip box of its size over
+  it (world clip brushes: they cut no visible leaves). The barricades (plan.mjs BARRICADES: st_barrier, st_hedgehog, st_sandbags,
+  st_scrapwall): 124 st_barricade entities (kind, team 0), which st_build.sma stands again each match as destructible barricades of
+  nobody's; st_build holds 128 of a map's (SB_MAPBAR), so this map nearly fills it (raise it for bigger maps). Every node pad has
+  st_node.mdl (env_sprite). Still brushes: the APC and the truck (no model yet, 18 brushes) and the stack's fallen shaft.
+  A dedicated static-prop entity from the mode (not solid, its own clip, no sprite habits) would be cleaner than env_sprite.
 
-ART FOR THE SET PIECES (for the art agents; models replace the brush blockouts, so they cost no brushes)
-  - wrecked main battle tank (hull, turret turned, barrel down; burnt and rusted), ~320 x 176 x 128, 2-3 skins
+ART FOR THE SET PIECES (what is still a brush block-out)
   - wrecked APC (one upright, one on its side: the same model rolled), ~300 x 150 x 100
   - burnt supply truck (cab and flatbed, a few crates fallen), ~360 x 120 x 120
-  - tipped ore car (rail hopper, H9 rust and hazard stripes), ~300 x 132 x 120
-  - pipe sections (straight, 64-104 across, flanged ends; one bent), lengths 400-900
-  - girder / lattice section (the relay mast's fallen top), ~900 x 130 x 130
-  - concrete slab pieces (the hall's wall, rebar showing), ~200-420 long, and curved cooling-tower shell pieces
-  - fallen stack crown (a ring-reinforced chimney section), ~1,100 x 240
-  - the props already made serve as they are: st_barrier, st_hedgehog, st_sandbags, st_scrapwall, st_node (and st_beacon for the zones)
+  - a fallen stack shaft section (a ring-reinforced chimney, ~1,000 x 240), to go with st_stackcrown
 
-BOTS AND NPCS ON A MAP THIS SIZE
-  - RCBot: a waypoint file holds 4,096 at most on Xash. A grid over the valley (~1.1 billion square units) at the 4,096 cap would be one
-    waypoint in ~530 units: too coarse to walk ruins by, and the visibility table grows with the square of the count. The waypoints must
-    follow the ways, the channel and the zones instead (a line every ~300 along ~150,000 units of ways is ~500; each zone's ground ~150;
-    the plateaus ~150 each): ~2,500 in all, inside the cap. RCBot finds goals across the whole span on Xash (rcbot-patch CHANGE 26).
-  - msscript AI: routes longer than 4,500 units fail. Here the nearest zone is 7,060 from a base and zones are 6,000-9,000 apart, so no
-    order from one zone to the next works as things are. The lurk net's points no more than 4,000 apart (docs/STRATEGY.txt 20.3) along
-    every way give soldiers and mutants hops they can take; raising the route limit (M5 in the plan) moves from "later" to needed for
-    squads to fight here. Mutant nests are by the pools, each within 4,000 of a way.
-  - Helicopters (M4) and vehicles (M3) are what the size is for; the AIR_FLOOR and the sky leave the room.
+GETTING THERE (plan.mjs FORWARD, landings(), BASES helipad)
+  - Forward spawn spots (the mode's respawn radios and APCs): four a side, off the way at a junction where a vehicle drives up: the West
+    Haul Road's meeting with the south link (Cooling Towers and Cinderford West within 9,000 of it), behind Pumpworks on the Foundry Road
+    (the first stop out of the base), the Foundry Road's meeting with the middle link (Furnace Nine 6,800 away), and the East Haul Road's
+    bend (Relay Mast and The Tailings within 9,000). Each is the other side's turned half round.
+  - Landing places: in every field zone the flattest open 512 square clear of the ways, pads, channel and set pieces (two at Furnace
+    Nine, one on each bank); rises of 11 to 55 over the square.
+  - A helipad on each plateau: a 512 square at the east back corner, clear of the yard, the truck, the barracks and the home node.
+  None of these is an entity yet: the mode decides how a radio, an APC or a helicopter uses them (docs/STRATEGY.txt 11, M3, M4).
+
+BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is too big for ../darkspots.mjs's walk at 16 units)
+  - msscript (lurkers.cpp: a Strategy map's net holds 16,384 points, found through a 384 grid, no length limit on a link; commit
+    2dd5a21d): a lattice of 512 over all the ground a body stands on (the farthest place from a point is 362), each point joined to its
+    eight neighbours where the walk is good (no wall of the channel crossed but at the fords and gullies; the bridges' decks have points
+    of their own), places a wreck or a wall took filled in: 9,990 points, 37,261 links. Every place on the ways, in the zones and by the
+    nodes is within 369 of a point; along the ways a point every 512. 266 of the points are the mutants' spots ("spot"): on a Strategy
+    map the roaming mutants spawn only there (the mode engineer, fb4742c4), so they are only on hidden ground (the channel's bed, the
+    craters, round the nests and the pools), none in a zone or within its margin (1,500 a field zone, 3,000 a base zone: plan.mjs
+    ZONE_MARGIN), none within 500 of a way. Deployed to H9XASH/ts/addons/msscript/mutants/h9_st_rustwater.txt.
+    ../darkspots.mjs now allows 16,384 points on an h9_st_ map (4,096 elsewhere), should anyone walk one.
+  - RCBot holds 4,096 waypoints (the patched bot; SMAK's writer stops at the stock 1,024, so nets.mjs writes the file itself, as
+    ../h9_tsrp_hive does). They follow the ways (every 384 along each middle), the channel's bed, a lattice of 448 in every zone and 512
+    on the plateaus, the nodes, the forward spots, the landing places, beside every set piece, and the bridges' decks; joined where a
+    player walks and the bot sees, and what both sides' spawns reach kept: 1,257 waypoints, 2,343 paths. Deployed to
+    H9XASH/rcbot/waypoints/ts and H9XASH/ts/addons/rcbot/waypoints/ts.
 
 THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   WHAT H9 HAS ALREADY (docs/WEATHER.txt; h9_weather.sma and include/h9_weather_calc.inc; reTS/cl_dll/h9_weather*; engine-h9-weather.patch
@@ -131,8 +156,8 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
     can too: mstrig_weather (weather sandstorm). weatherchange_sandstorm fires when one begins.
   - THE MAP'S OWN FOG is TS's ts_fog entity (keys near, far, color "r g b" 0 to 1), parsed by client.dll from the entity lump and joined
     with the weather's fog (ts_emitter.cpp TS_ApplyFog -> h9_weather.cpp H9Weather_Fog, which adds the two fogs' densities).
-  WHAT THIS MAP SETS: worldspawn h9_weather "sandstorm" (sandstorms only, no rain or snow), and a ts_fog from 7,000 to 36,000 in dust
-  colour (plan.mjs HAZE: 31 in 100 at 16,000, 59 at 24,000, 88 at MaxRange 32,768), so the far rim always fades. The renders do not show fog (SMAK draws none).
+  WHAT THIS MAP SETS: worldspawn h9_weather "sandstorm" (sandstorms only, no rain or snow), and a ts_fog from 10,000 to 60,000 in dust
+  colour (plan.mjs HAZE: 20 in 100 at 20,000, 50 at 35,000, 80 at 50,000), so the far rim always fades. The renders do not show fog (SMAK draws none).
   WHAT IS MISSING, for an engineer (none of it blocks the map):
   1. The haze is not fair. ts_fog is drawn only while the player's gl_fog is not 0 (client.dll registers gl_fog with default 0; H9's
      config.stock.cfg sets 1). A player who sets gl_fog 0 sees through the haze; in a ranked mode that is an advantage. The weather's own
@@ -141,7 +166,7 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
      plugin a per-map "haze floor" (a worldspawn key h9_haze "near far r g b", sent in its message) that WeatherFog joins with Both().
   2. Sandstorms in a match are thin by design. In the match modes (every map but roleplay and adv_, so h9_st_ too) WeatherFog's match
      branch (h9_weather_calc.h: MATCH_FOG_START 200, MATCH_FOG_SPAN 6,000) puts a full sandstorm's fog end at ~6,200-7,900 units, and
-     only 45 in 100 of the sand flies (h9_weather_sand_calc.h MATCH_SAND, MATCH_THIN). On a 41,000-unit map that cuts the far view but
+     only 45 in 100 of the sand flies (h9_weather_sand_calc.h MATCH_SAND, MATCH_THIN). On a 61,000-unit map that cuts the far view but
      not the fight. h9_weather_matchfog does not help much: a sandstorm's fog is already near 1.0 (WX_FOGOF 100, times 0.6 + 0.4 x its
      strength), the message carries it as a byte (255 at most) and WeatherFog clamps the amount to 1, so the cvar only lifts the weak
      edges of a storm to full (end ~6,200 at best). For the storm the owner asks for (view cut to ~1,500-2,500 while it blows): a Strategy exception, e.g. a message flag F_STORMY that the
@@ -156,39 +181,39 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   5. The commander's top-down view (M2) looks down from thousands of units up: the fog would hide the whole map. TS_ApplyFog should skip
      the haze, or measure it from the ground under the camera, while the commander's camera is on.
 
-COUNTS AND BUDGET (the compile of 2026-12-17 at 40,960 across, out/counts.json)
-  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2): hlcsg 5 s, hlbsp 15 s, hlvis 0 s, hlrad 50 s. No leak, no brush
-  dropped; smak map-check --engine xash with the strategy props' folder: PASS (without it, it says the five st_*.mdl are not installed in
-  H9XASH yet). hlbsp warns of 6 "ambiguous leafnode" spots in the closed gorge behind the west headwall (x ~-16,000), where nobody goes.
+COUNTS AND BUDGET (the compile of 2026-12-17 at 61,440 across, out/counts.json)
+  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2): hlcsg 9 s, hlbsp 25 s, hlvis 0 s, hlrad ~2 min. No leak, no brush
+  dropped; smak map-check --engine xash with the strategy props' folder: PASS (without it, it says the st_*.mdl are not installed in
+  H9XASH yet). hlbsp warns of 3 "ambiguous leafnode" spots in the closed gorge behind the west headwall, where nobody goes.
 
                       used     cap                        headroom
-  brushes, all        12,971   26,000 (STRATEGY.txt 20.1)   13,029 for production (32,768 is hlcsg's hard cap: 19,797)
-    ground            12,732     (7,234 cells: 842 of 1,024, 1,912 of 512, 4,480 of 256; 1,736 level boxes, 10,996 triangles)
-    channel              114     (112 wall pieces, 2 headwalls)
-    set pieces            66     (hulks, pipes, slabs, the fallen stack: art to replace)
-    block-out             49     (the landmarks: production replaces them)
+  brushes, all        16,205   26,000 (STRATEGY.txt 20.1)   9,795 for production (32,768 is hlcsg's hard cap: 16,563)
+    ground            15,876     (9,036 cells: 530 of 2,048, 328 of 1,024, 3,418 of 512, 4,760 of 256; 2,196 level, 13,680 triangles)
+    channel              202     (200 wall pieces, 2 headwalls)
+    set pieces            18     (the APCs and trucks, the stack's shaft: art to replace)
+    clip boxes            53     (over the props, in world)
+    block-out             46     (the landmarks: production replaces them)
     world (sky, clip)     10
-  planes              24,838   131,072                    81%
-  leaves               6,467    32,760 (vis) / 131,072     80% / 95%
-  faces               19,896   262,144                    92%
-  nodes               12,556   262,144                    95%
-  clipnodes           44,964   524,288                    91%  (over GoldSrc's 32,767: BSP2 only)
-  marksurfaces        24,532   524,288                    95%
-  vertexes            21,221   524,288                    96%
-  edges / surfedges   41,169 / 82,005                     96%
-  texinfos               982    32,767                    97%
-  lightmap pages          89       256                    65%
+  planes              32,059   131,072                    76%
+  leaves               7,795    32,760 (vis) / 131,072     76% / 94%
+  faces               28,023   262,144                    89%
+  nodes               15,424   262,144                    94%
+  clipnodes           58,207   524,288                    89%  (over GoldSrc's 32,767: BSP2 only)
+  marksurfaces        34,407   524,288                    93%
+  vertexes            30,966   524,288                    94%
+  edges / surfedges   59,035 / 117,658                    94%
+  texinfos               955    32,767                    97%
+  lightmap pages         159       256                    38%  (the next to watch: the ground at scale 4 is 64 units a luxel)
   brush models             1       400 (STRATEGY.txt)     399
-  entities               444       800 at run time        the 256 info_player_* go with the spawn file; 138 are the set pieces' and
-                                                          nodes' props, which a static-prop entity could fold into fewer
+  entities               477       800 at run time        the 256 info_player_* go with the spawn file; 53 props, 124 barricades,
+                                                          10 node props, 6 nests, 21 of the mode's
 
-  Four times the ground for the same brushes as the first plan: the adaptive grid puts 256 cells only where the shape needs them.
-  Lighting is cheap because the ground wears its textures at scale 4 (a luxel is 64 units of ground).
+  Nine times the first plan's ground for 30 percent more brushes: the adaptive grid puts 256 cells only where the shape needs them.
 
 LEFT FOR THE PRODUCTION BUILD
   - Props and ruins: Furnace Nine's halls, stacks and gantry, the cooling towers, the mast, the pump house, the rail yard, the conveyor,
-    the bridges' real decks and rails; the set pieces' models (ART FOR THE SET PIECES). Keep every zone's 512 x 512 of open ground for a helicopter, and the ways open.
-    Studio models where they repeat (wrecks, tanks, rigs): they cost no brushes. Budget: ~13,000 brushes. Any more debris is a
+    the bridges' real decks and rails; the set pieces' last models (ART FOR THE SET PIECES). Keep the landing places and the ways open.
+    Studio models where they repeat: they cost no brushes. Budget: ~9,800 brushes. Any more debris is a
     designed set piece (a SETPIECES entry with its `why`), never a scatter.
   - The channel: its wall tops step from piece to piece and overlap a little on the bends (a block-out's finish); production can slope
     the tops, add the culverts' mouths at the headwalls, and a thin rust-red trickle (func_water) if wanted. No steps or ladders elsewhere.
@@ -196,8 +221,9 @@ LEFT FOR THE PRODUCTION BUILD
   - Lights: the sun is set (sky.mjs SUN); fires in the wrecks, lamps on the bases, the furnaces' glow; light styles under 64.
   - Spawns: tsm_spawns_h9_st_rustwater.cfg (tier 0: the 64 a side of spawnSpots), and the info_player_* the map has now go.
   - func_st_nobuild over the ways, the ramps, the spawn yards and the cliff edges.
-  - info_ms_hold for the nests (msscript's keys), the lurk net and points no more than 4,000 apart.
-  - RCBot waypoints: a grid on the plan's ground, as ../adv_space_asteroid/waypoints.mjs does for h9_mw_asteroid (at most 4,096 on
-    Xash); then ../darkspots.mjs once the light is in. A batch helper for these runs is a lighter job (sonnet), not this one.
+  - The nests' meaning for the mode (info_ms_hold stands now); the net and the waypoints are made (nets.mjs): run it again after any
+    change to the plan, and check the bots in a game (RCBot's visibility table is worked out on the map's first load).
+  - Entities for the forward spots, landing places and helipads, once the mode says what it wants (GETTING THERE).
+  - Precache: the mod must precache every st_*.mdl the map stands (export-weapons/strategy/README.txt, Notes for the game).
   - The .res list (the sky, the wad is built in), the mapconfig, the overview picture for the M map.
   - Thicker storms in the match mode need the client change in THE AIR, 2 (the mapconfig's h9_weather_matchfog cannot do it).

@@ -107,8 +107,7 @@ if (!BARE) {
       blockout.push(box([hx - h, hy - h * 0.7, z - 24], [hx + h, hy + h * 0.7, z + 300], CRETE));
     } else if (L.kind === "rail yard") {
       const [tx, ty] = p.tower, z = low([[tx, ty]], 60); blockout.push(box([tx - 60, ty - 60, z - 24], [tx + 60, ty + 60, z + 520], STEEL));
-      const [ra, rb] = p.rail, dx = rb[0] - ra[0], dy = rb[1] - ra[1];
-      for (const f of [0.38, 0.44, 0.5]) { const a = [ra[0] + dx * f, ra[1] + dy * f], b = [ra[0] + dx * (f + 0.05), ra[1] + dy * (f + 0.05)]; blockout.push(beam(a, b, 112, low([a, b]) - 8, low([a, b]) + 150, RUST)); }
+      // the yard's ore cars are the derailed_cars set piece (plan.mjs SETPIECES), not blocks here
     } else if (L.kind === "slag heaps") { // an ore conveyor on legs, high enough over the ways to drive under
       const [a, b] = p.conveyor, top = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((f) => G(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))) + 300;
       blockout.push(beam(a, b, 80, top, top + 40, RUST));
@@ -127,9 +126,12 @@ if (!BARE) {
 }
 
 // ---- the set pieces: the last battle's wreckage, each placed with a purpose (plan.mjs SETPIECES) ----------------------------------------
-// Vehicle hulks, pipes, beams and slabs are brushes for now (art to replace: README.txt, ART FOR THE SET PIECES); barriers, tank traps,
-// sandbags and scrap walls are the strategy props (export-weapons/strategy), placed as static models.
-const setpiece = [], MODELS = { barrier: "st_barrier", hedgehog: "st_hedgehog", sandbags: "st_sandbags", scrapwall: "st_scrapwall" };
+// The props (plan.mjs PROPS: the tank wreck, pipes, girders, slabs, ore cars, the tower shell and the stack crown) stand as static models:
+// env_sprite (not solid, not shot), each with a clip box of its size over it (world brushes of clip, which cut no visible leaves). env_sprite
+// copies a yaw with no roll into the roll (a sprite's habit), so a prop with no roll is given 0.01. The barricades (plan.mjs BARRICADES)
+// are the mode's st_barricade (st_build.sma stands them again each match, destructible, nobody's). The APC and the truck have no model yet,
+// and the stack's fallen shaft none: brushes.
+const setpiece = [], clips = [];
 const HULK = t("metal2", 1), BURNT = t("metal_rusty5ccc", 1); // burnt hulls, rust where the paint went
 /** A box turned to `yaw` about (cx, cy): `len` along it, `wid` across, from z0 to z1; `along` moves it forward; `lean` shifts its top sideways. */
 function obox([cx, cy], yaw, len, wid, z0, z1, tex, { along = 0, lean = 0 } = {}) {
@@ -141,31 +143,37 @@ function obox([cx, cy], yaw, len, wid, z0, z1, tex, { along = 0, lean = 0 } = {}
   return S.solidOfPlanes([...threes, [lo[0], lo[2], lo[1]], [hi[0], hi[1], hi[2]]], [ox - (uy * lean) / 2, oy + (ux * lean) / 2, (z0 + z1) / 2], tex);
 }
 const footZ = (at, r) => low([at], r) - 8;
+const stats2 = { props: 0, barricades: 0, clips: 0 };
 for (const p of P.SETPIECES) for (const it of p.items) {
-  if (MODELS[it.kind]) { ents.push(pointEntity("cycler_sprite", [it.at[0], it.at[1], Math.round(P.ground(it.at[0], it.at[1]))], { model: `models/h9/strategy/${MODELS[it.kind]}.mdl`, angles: [0, Math.round(it.yaw), 0], framerate: 0, targetname: p.id })); continue; }
-  if (it.kind === "tank") {
-    const z = footZ(it.at, 170);
-    setpiece.push(obox(it.at, it.yaw, 320, 176, z, z + 80, HULK), obox(it.at, it.yaw + 14, 128, 112, z + 80, z + 128, BURNT, { along: -24 }), obox(it.at, it.yaw + 14, 190, 16, z + 100, z + 116, BURNT, { along: 130 }));
-  } else if (it.kind === "apc") {
+  const prop = P.PROPS[it.kind], bar = P.BARRICADES[it.kind];
+  if (prop) {
+    const z = Math.round(P.ground(it.at[0], it.at[1])), roll = it.roll ?? 0, r = (roll * Math.PI) / 180;
+    ents.push(pointEntity("env_sprite", [it.at[0], it.at[1], z], { model: `models/h9/strategy/${prop.model}.mdl`, angles: [it.pitch ?? 0, Math.round(it.yaw), roll || 0.01], framerate: 0, rendermode: 0, renderamt: 255 }));
+    const wid = prop.wid * Math.abs(Math.cos(r)) + prop.h * Math.abs(Math.sin(r)), h = prop.wid * Math.abs(Math.sin(r)) + prop.h * Math.abs(Math.cos(r));
+    clips.push(obox(it.at, it.yaw, Math.max(prop.len, 32), Math.max(wid, 24), footZ(it.at, prop.len / 2), z + Math.max(Math.round(h), 32), "clip"));
+    stats2.props++; stats2.clips++;
+    continue;
+  }
+  if (bar) {
+    ents.push(pointEntity("st_barricade", [it.at[0], it.at[1], Math.round(P.ground(it.at[0], it.at[1]))], { kind: bar.kind, team: 0, angles: [0, Math.round(it.yaw), 0], targetname: `st_bar_${bar.kind}` }));
+    stats2.barricades++;
+    continue;
+  }
+  if (it.kind === "apc") {
     const z = footZ(it.at, 160);
-    setpiece.push(it.lean > 45 ? obox(it.at, it.yaw, 300, 100, z, z + 150, HULK) : obox(it.at, it.yaw, 300, 150, z, z + 100, HULK));
+    setpiece.push((it.roll ?? 0) > 45 ? obox(it.at, it.yaw, 300, 100, z, z + 150, HULK) : obox(it.at, it.yaw, 300, 150, z, z + 100, HULK));
   } else if (it.kind === "truck") {
     const z = footZ(it.at, 160);
     setpiece.push(obox(it.at, it.yaw, 112, 120, z, z + 120, BURNT, { along: 130 }), obox(it.at, it.yaw, 250, 120, z + 24, z + 72, HULK, { along: -60 }));
-  } else if (it.kind === "orecar") {
-    const z = footZ(it.at, 160);
-    setpiece.push(obox(it.at, it.yaw, 300, 132, z, z + 120, HULK, { lean: it.lean }));
-  } else if (it.kind === "slab") {
-    const z = footZ(it.at, it.len / 2);
-    setpiece.push(obox(it.at, it.yaw, it.len, 40, z, z + it.h, CRETE, { lean: it.lean }));
-  } else if (it.kind === "beam" || it.kind === "pipe") {
+  } else if (it.kind === "beam") {
     const mid = [(it.from[0] + it.to[0]) / 2, (it.from[1] + it.to[1]) / 2], yaw = (Math.atan2(it.to[1] - it.from[1], it.to[0] - it.from[0]) * 180) / Math.PI, len = Math.hypot(it.to[0] - it.from[0], it.to[1] - it.from[1]);
     const z = low([it.from, mid, it.to], it.w / 2) - 16;
-    setpiece.push(obox(mid, yaw, len, it.w, z, z + (it.h ?? it.w), it.kind === "pipe" ? RUST : CRETE));
-  }
+    setpiece.push(obox(mid, yaw, len, it.w, z, z + (it.h ?? it.w), CRETE));
+  } else throw new Error(`set piece ${p.id}: no way to make a ${it.kind}`);
 }
+world.push(...clips);
 // the nodes: the resource node prop on every pad (export-weapons/strategy st_node.mdl; the refinery stands over it)
-for (const nd of P.NODES) ents.push(pointEntity("cycler_sprite", [nd.at[0], nd.at[1], Math.round(P.ground(nd.at[0], nd.at[1]))], { model: "models/h9/strategy/st_node.mdl", angles: [0, 0, 0], framerate: 0, targetname: `${nd.id}_prop` }));
+for (const nd of P.NODES) ents.push(pointEntity("env_sprite", [nd.at[0], nd.at[1], Math.round(P.ground(nd.at[0], nd.at[1]))], { model: "models/h9/strategy/st_node.mdl", angles: [0, 0, 0.01], framerate: 0, rendermode: 0, renderamt: 255 }));
 
 // a brush the compiler would drop (an edge with no face opposite: corners rounded to whole units can do it) is said here, not found as a hole
 for (const [name, list] of [["block-out", blockout], ["channel", channel], ["set piece", setpiece]]) for (const [k, b] of list.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  ${name} brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
@@ -185,13 +193,16 @@ ents.push(brushEntity("func_detail", channel, {}));
 if (setpiece.length) ents.push(brushEntity("func_detail", setpiece, {}));
 if (blockout.length) ents.push(brushEntity("func_detail", blockout, {}));
 
+// the mutant nests (docs/STRATEGY.txt 20.2): info_ms_hold, a point and its reach; the mode gives them their meaning (strike.cpp reads
+// one as a timed defence only when something fires it, and nothing here does)
+for (const q of P.NESTS) ents.push(pointEntity("info_ms_hold", at3(q.at, 8), { targetname: q.id, radius: q.r }));
 // the air: the dust haze always (ts_fog, read by client.dll from the map), and sandstorms that come and go (h9_weather, docs/WEATHER.txt 2-3)
 ents.push(pointEntity("ts_fog", [0, 0, P.SKY_TOP - 256], { near: P.HAZE.near, far: P.HAZE.far, color: P.HAZE.color.join(" ") }));
 const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, h9_weather: P.WEATHER, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, S.writeMap(map));
-const brushes = { world: world.length, ground: ground.length, channel: channel.length, setpiece: setpiece.length, blockout: blockout.length, total: world.length + ground.length + channel.length + setpiece.length + blockout.length };
-console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.cells} cells (${Object.entries(stats.sizes).map(([k, v]) => `${v} of ${k}`).join(", ")}), ${stats.level} level, ${stats.triangles} triangles; channel ${brushes.channel}; set pieces ${brushes.setpiece}; block-out ${brushes.blockout}), ${ents.length} entities`);
+const brushes = { world: world.length, clips: clips.length, ground: ground.length, channel: channel.length, setpiece: setpiece.length, blockout: blockout.length, total: world.length + ground.length + channel.length + setpiece.length + blockout.length };
+console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.cells} cells (${Object.entries(stats.sizes).map(([k, v]) => `${v} of ${k}`).join(", ")}), ${stats.level} level, ${stats.triangles} triangles; channel ${brushes.channel}; set pieces ${brushes.setpiece}, their props' clip boxes ${brushes.clips} (in world); block-out ${brushes.blockout}), ${ents.length} entities (${stats2.props} props, ${stats2.barricades} barricades)`);
 console.log(`  ground by texture: ${Object.entries(stats.textures).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
