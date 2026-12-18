@@ -106,3 +106,52 @@ Notes for the game
   nature). These are WARNs, not errors; the check passes.
 - The Half-Life comparison that SMAK suggests was not made for these sizes: the repository's valve folder has no barrel or crate
   to measure against. The sizes above are the first guesses from the brief, measured on the built models.
+
+The buildings (HAVOC 9 Strategy: st_build's models, export-weapons\strategy\buildings\)
+=====================================================================================
+Made by buildings\ (lib.mjs, one script per building, models.mjs writes them, previews.mjs draws them). They go to
+ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where st_build finds them and stops using its placeholders.
+  st_barracks.mdl   384 long, 256 wide, 160 tall (with the flag). Bunkhouse of corrugated steel, gable roof, sandbag berms,
+                    team flag on a pole. 876 triangles.
+  st_refinery.mdl   126 square, 96 tall. Open deck over the node (its opening shows the vent), tanks, pumping rig, pipes, a
+                    glowing core (fullbright). 984 triangles.
+  st_armory.mdl     128 long, 92 wide, 90 tall. Container open at the front: a weapon rack, ammo crates, armour plates.
+  st_tower.mdl      64 by 60 with its sandbags, 78 tall. MG Tower: sandbag ring, braced legs, a rail, a team housing and
+                    shield, the barrel. The turret does not turn in the model.
+  st_lab.mdl        152 long, 122 wide, 150 tall. Research Lab: module, team roof, dark glass, a parabolic dish on a pedestal
+                    and a mast to 150.
+  st_charge.mdl     16 long, 12 wide, 9 tall. Demolition block charge with a fullbright red lamp. NOT loaded by st_build (see below).
+Each building model is about 2 to 3 MB: nine skin families of 256-square textures.
+
+THE SKINS. Each building has nine skin families: skin = 3 * team + stage.
+  team   0 neutral grey, 1 MSR blue, 2 Insurrection red (the side number: 1 MSR, 2 Insurrection; as st_beacon)
+  stage  0 intact, 1 damaged (cracks, chips, soot), 2 heavily damaged (heavy scorch, holes, rust)
+  So neutral is 0, 1, 2; MSR 3, 4, 5; Insurrection 6, 7, 8. The charge has one family (0).
+  st_build (St_StageSkin) uses only the stage: 0 at 75% health and up, 1 from 75 down to 25%, 2 under 25% and the wreck.
+  Today it shows skin 0, 1 or 2 only, so the buildings are neutral grey until st_build adds the side:
+      skin = 3 * side + stage    (side 1 MSR, 2 Insurrection; a neutral building keeps side 0)
+  That is one line in st_build's building spawn (the model's pev_skin), and the team colour then shows on the roof, the bands,
+  the flag and the tower's housing. Until then the team families are in the file and not used.
+
+NOT MADE, AND WHY
+  - A frame model: st_build draws an unfinished building with the SAME model, see-through and tinted in its side's colour
+    (look()), so there is no st_frame.mdl to make.
+  - The demolition charge is not loaded: st_build's SB_DEMO_MDL is models/ammopack.mdl. To use st_charge.mdl, point that define
+    at models/h9/strategy/st_charge.mdl (it is precached only if st_build precaches it).
+  - The blinking light: a model cannot blink. The lamp is fullbright; the plugin should flash it (a renderamt or a second skin).
+
+SIZES AGAINST st_build's collision boxes (g_khx, g_khy, g_khz in st_build.sma). The models are at the sizes in the brief, and
+st_build's boxes are not. They should be made to match before the game uses these models:
+  building     model (x y z)           st_build box (half x, half y, height)
+  barracks     384 x 256 x 160         96, 96, 150 (192 x 192)   -- the brief's barracks is twice the box in x
+  refinery     126 x 126 x 96          64, 64, 100
+  armory       128 x 92 x 90           64, 64, 120
+  tower        64 x 60 x 78            16, 16, 52                -- the box is much smaller than the tower
+  lab          152 x 122 x 150         80, 80, 150
+These boxes are the collision the game uses; the models above are not clipped to them.
+
+Building (run from the repository root)
+  node export-weapons\strategy\buildings\models.mjs     the six buildings into ts\models\h9\strategy\
+  node export-weapons\strategy\buildings\previews.mjs   the pictures: per building, a sheet of all nine skins in front, side and
+                                                        three-quarter, and a scene beside a 72-unit player (default
+                                                        --out: the scratchpad's strategy_buildings)
