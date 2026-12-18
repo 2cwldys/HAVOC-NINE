@@ -1,0 +1,1191 @@
+STRATEGY -- the rules sheet for owner approval: two sides, two commanders, a wasteland to hold
+=============================================================================================
+
+Status: DRAFT FOR APPROVAL. Nothing here is built yet. The deeper M1 code waits for the owner's yes.
+
+How to read the numbers:
+  * Rules marked SETTLED are the owner's decisions. They are not up for change in play tests.
+  * EVERY OTHER NUMBER IN THIS SHEET IS A FIRST GUESS, to be tuned in play. That covers costs, health,
+    times, ranges, limits and cvar defaults. Each one is a cvar or a config line, so it can be tuned
+    without a rebuild.
+  * "Side 1" is MSR and "side 2" is the Insurgents, as in every match mode (pev->team 1 and 2).
+  * Units are Half-Life units. Run speed is about 330 units a second. Times are in seconds unless they say
+    minutes.
+
+The design reasons are in docs\STRATEGY_STUDY.txt. The milestone plan (M1 to M5) decides when each part
+lands. Section 19 says which milestone switches on what.
+
+
+CONTENTS
+  1  What it is
+  2  Match flow: lobby, the commander vote, countdown, play, end
+  3  The commander: powers, limits, leaving, replacement, the mutiny vote
+  4  The economy: nodes, refineries, credits, reinforcements
+  5  Buildings
+  6  Barricades
+  7  Research
+  8  Vehicles
+  9  The Orbital Lance (laser barrage)
+  10 Infantry: classes and loadouts
+  11 Respawning
+  12 Zones, and how they tie to nodes
+  13 Winning, and the optional time limit
+  14 Commanding the AI: the order set
+  15 The screen: HUD, objective dots, the M map
+  16 Bots, msscript soldiers and mutants
+  17 Ranking
+  18 Cvars
+  19 Milestones: what each one switches on
+  20 Map requirements for h9_st_ maps
+  21 Open questions for the owner
+
+
+1. WHAT IT IS
+-------------
+
+Two sides, MSR and the Insurgents, fight over a huge HAVOC 9 wasteland: ruined industry, craters, toxic
+pools and a dry riverbed. Each side has:
+  * one COMMANDER, voted in, who runs the side from a top-down view in the COMMAND TRUCK;
+  * one CREDIT POOL, filled by REFINERIES that can only stand on the map's RESOURCE NODES, and spent only
+    by the commander;
+  * one REINFORCEMENT POOL (tickets), which every respawn draws from;
+  * soldiers on foot: humans, RCBots and msscript soldiers, in the eight siege classes with chosen kits;
+  * vehicles bought by the commander: buggies, APCs, tanks, artillery, the Mech walker and two helicopters.
+
+The map is split into CONTROL ZONES, which are taken by standing in them, as in Assault. Nodes sit inside
+zones. A match has no clock by default. It ends when one side meets a win condition (section 13): every
+node, the enemy truck, every zone, or every enemy building.
+
+Players: 64 slots by default (both sides together), up to 128 once the 128-slot test passes
+(docs\PLAYER_LIMIT_128.txt). Bots and msscript soldiers fill the slots the humans leave.
+
+
+2. MATCH FLOW
+-------------
+
+  LOBBY -> COMMANDER VOTE -> COUNTDOWN -> LIVE -> END -> (warmup, or the next map)
+
+2.1 LOBBY (warmup)
+  * Starts at map load, and after each match ends.
+  * Players join a side, pick a class and a kit (section 10), and walk their own base. Each side's command
+    truck stands deployed at its base spot (info_st_base).
+  * Players can damage each other, and a death costs nothing (no tickets). Buildings, frames and trucks
+    take no damage. Nobody can build, research or spend.
+  * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
+    stand for commander. .unvolunteer takes it back.
+  * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
+    (1) human, or bots fill the side (tsm_bots), so a match never starts with an empty side.
+  * An admin can cut the lobby short with amx_st_start.
+
+2.2 COMMANDER VOTE (the last part of the lobby; both sides vote at the same time)
+  * Opens st_vote_time (30) seconds before the lobby ends. Each human sees a menu of their side's
+    volunteers and votes for one. Bots never vote and can never be candidates.
+  * The candidate with the most votes wins. A tie goes to the candidate who volunteered first.
+  * Volunteers but no votes cast: the earliest volunteer becomes commander.
+  * No volunteers at all: the menu becomes a DRAFT that lists every human of the side, for
+    st_vote_draft_time (15) more seconds. If the draft ends with no votes, the chair stays empty.
+  * EMPTY CHAIR: any human of the side can type .command to take it, first come, first served, unless
+    they were mutinied out of this match (3.6). Until a human takes the chair, the side is run by the
+    AUTO-COMMANDER (st_auto_commander 1). This is a fixed, simple build order: barracks, refinery on the
+    nearest free node, armory, a second refinery, then towers. It does no research and buys no vehicles.
+    A side with no humans (a bot test) always runs on the auto-commander.
+  * The result is announced in chat and on the HUD strip ("Commander: <name>").
+
+2.3 COUNTDOWN
+  * st_countdown (10) seconds. Each side's free start barracks appears finished beside its truck (11.0).
+    Everyone respawns at their base with a full kit, the pools are set (4.3, 4.4), and players are held
+    still, as in tsm_freezetime.
+  * The commander is placed in the truck's command seat.
+
+2.4 LIVE
+  * Everything in sections 3 to 16 applies.
+  * The win conditions are checked once a second (section 13).
+
+2.5 END
+  * The winner is shown ("<SIDE> HOLDS THE WASTELAND"), with the reason (nodes, truck, zones, buildings,
+    wipe, time or forfeit) and an end scoreboard. The scoreboard shows each player's kills, deaths,
+    captures, building points and the commander's credits spent.
+  * The end goes to tsm_match_complete, as every match mode's does, so h9_compete and the website see it.
+  * After st_end_time (15) seconds the server goes back to the lobby, or to the next map if the map vote or
+    rtv says so. Every building, frame, vehicle and wreck is removed. The pools reset at the next countdown.
+  * A side can still .forfeit, through the core's existing vote.
+
+
+3. THE COMMANDER
+----------------
+
+3.1 Where the commander works
+  * In the COMMAND SEAT of the command truck while it is DEPLOYED (8.8). From there:
+      - In M2 and later, the commander gets the top-down RTS view: free cursor, pan, zoom, ghosts for
+        placing buildings, and box select of the AI.
+      - In M1, before the RTS view exists, the same powers come from a Strategy menu. Buildings are placed
+        with a ghost in front of the commander, who can stand on foot within st_cmd_menu_reach (512) of
+        his deployed truck.
+  * Away from the truck, the commander is an ordinary soldier of his chosen class. He can type in chat,
+    put down marks (section 15) and see the credit pool, but he cannot place, raze, research or buy.
+
+3.2 Powers -- only the commander has these
+  * PLACE BUILDINGS AND BARRICADES (SETTLED: only the commander places). Placing a building puts down a
+    FRAME and takes its whole cost from the credit pool at once (4.3). Engineers then build the frame up
+    (5.2).
+  * RAZE his own side's buildings, frames and barricades (SETTLED: only the commander razes). See 3.4.
+  * Start RESEARCH (section 7) and cancel it. A cancelled item refunds st_research_refund (1.0) of its cost
+    before it has made any progress, and st_research_refund_partial (0.5) after.
+  * Order VEHICLES at a factory or helipad (section 8), and approve players' vehicle requests.
+  * Buy REINFORCEMENTS: st_tickets_buy_amount (20) tickets for st_tickets_buy_cost (200) credits.
+  * Fire the ORBITAL LANCE once it is researched (section 9).
+  * Order the side's AI: msscript soldiers and RCBots (section 14). Humans are never controlled. They see
+    the commander's orders as objective dots.
+  * Put MARKS on the map (attack, defend, build, rally) that show as dots for the whole side (section 15).
+  * Set the side's RALLY POINT, which decides where "nearest the front" is for the default spawn (11.3).
+  * Send text and voice announcements to the side. Admins and the side's .mute vote can silence them, as
+    for any player.
+
+3.3 Limits on the commander
+  * He spends only what the pool holds. Nothing goes below 0 and there is no credit.
+  * He can place only inside the side's build area: within st_build_radius_truck (4000) of the deployed
+    truck, or within st_build_radius_barracks (2500) of one of his finished barracks. A refinery is the
+    exception: it goes on any free node whose zone his side holds, or that is neutral and not being taken
+    (12.3).
+  * Nothing may be placed within st_build_enemy_gap (1200) of an enemy building or frame, inside a zone the
+    enemy holds, inside a func_st_nobuild volume, on a slope over 30 degrees, or where it would overlap a
+    player, a vehicle or another building.
+  * At most st_frames_max (4) unbuilt building frames at a time. Barricade frames do not count toward this
+    limit, but have their own cap (6.2).
+  * At most one placement every st_place_cooldown (1.0) seconds.
+  * Per-type caps for buildings are in 5.1, and for vehicles in 8.1.
+  * The commander cannot hurt anyone through his powers, apart from the Orbital Lance.
+  * A commander can be in the command seat of his own side's truck only.
+
+3.4 Razing (SETTLED: commander only)
+  * The commander picks one of his side's buildings, frames or barricades and confirms.
+  * A building or frame is razed over st_raze_time (10) seconds. It smokes and counts down, it can still be
+    shot, and the commander can cancel. When the countdown ends the building is gone, without the explosion
+    damage of a destroyed building.
+  * Refund: an unbuilt frame returns st_raze_refund_frame (0.75) of its cost. A finished building returns
+    st_raze_refund (0.5). A building under st_raze_hurt (0.5) of its health returns nothing. This stops a
+    commander saving credits from a building that is about to fall.
+  * A barricade is razed at once and returns st_raze_refund (0.5).
+  * The command truck cannot be razed.
+  * Razing a refinery frees its node at once (4.2).
+
+3.5 Leaving the truck, resigning, disconnecting
+  * LEAVING THE SEAT. The commander may climb out at any time, for example to fight or to move the truck.
+    He stays commander for st_cmd_away (120) seconds. Back in the command seat in that time, he loses
+    nothing. Driving the truck counts as being in it. When the time runs out he is removed, the side is
+    told, and a REPLACEMENT VOTE starts (3.7).
+  * DYING while out of the truck does not remove him by itself. The away timer just keeps running.
+  * RESIGNING. .resign removes him at once and starts a replacement vote. He may stand again in that same
+    vote.
+  * DISCONNECTING, or moving to spectators or the other side, removes him at once and starts a replacement
+    vote.
+  * TRUCK DESTROYED. With st_win_truck 1 the match ends (section 13). With st_win_truck 0 he stays
+    commander, but has no powers until a new truck is bought and deployed (8.8).
+
+3.6 Voting out the commander: the MUTINY vote (SETTLED: a majority of the side's humans removes him)
+  * HOW TO START IT. Any human of the side, but not the commander, types .mutiny or picks "Vote out the
+    commander" in the Strategy menu.
+  * WHEN IT CANNOT START:
+      - in the first st_mutiny_grace (120) seconds of a commander's term;
+      - within st_mutiny_cooldown (180) seconds after a failed mutiny on the same side;
+      - by a player who already started one in the last st_mutiny_player_cooldown (300) seconds;
+      - when the side has fewer than st_mutiny_min_humans (2) humans, the commander included.
+  * HOW IT RUNS. Every human of the side except the commander gets a Yes/No menu. The vote stays open for
+    st_mutiny_time (30) seconds. The starter's vote counts as Yes. A player can change his vote until it
+    closes.
+  * WHEN IT PASSES. It passes as soon as the Yes votes are MORE THAN st_mutiny_ratio (0.5) of the side's
+    humans, not counting the commander. Humans who do not vote count against it. It fails when the time
+    runs out, or once it can no longer pass.
+    Examples: with 6 humans besides the commander, 4 Yes pass it. With 1 human besides the commander, his
+    Yes passes it.
+  * BOTS do not vote and are not counted, either way. Spectators and players of the other side are not
+    counted.
+  * ON PASSING:
+      - The commander is removed at once and leaves the command seat.
+      - He cannot stand in the replacement vote that follows (st_mutiny_bar 1). He can stand again in any
+        later vote.
+      - A replacement vote starts (3.7).
+  * ON FAILING: the side's cooldown starts, and the commander gets a private note with the count. The
+    side sees only "The mutiny failed".
+
+3.7 The REPLACEMENT VOTE (after a removal, a resignation or a disconnect)
+  * This is the 2.2 vote, shortened. Volunteers stand during the first st_revote_volunteer (10) seconds,
+    then the side votes for st_revote_time (20) seconds. The same rules decide ties, no votes, the draft
+    and the empty chair.
+  * WHILE THE CHAIR IS EMPTY (during the vote, or after it if nobody is chosen):
+      - The credit pool is FROZEN: nothing can be spent. Income still comes in.
+      - Frames already placed STAY. Engineers can keep building them up, and they finish as normal. The
+        credits paid for them are not refunded.
+      - Research under way carries on and finishes. Vehicle orders in a factory queue are built.
+      - Barricades and buildings keep working: towers fire, barracks spawn, refineries tick.
+      - Orders the AI already has stay in force until they lapse (14.5).
+      - No new placement, raze, research, purchase or Lance strike can be made.
+      - The auto-commander does NOT take over a side that has humans. Any human can .command into an empty
+        chair after the vote, unless he was mutinied out of this vote's term.
+  * The new commander can raze whatever the old one placed, at the normal refund (3.4).
+
+
+4. THE ECONOMY
+--------------
+
+SETTLED: buildings are paid for with what the refineries bring in. Each match starts the commander with
+st_start_credits. After that, everything is funded by refinery income. Only the commander spends the pool.
+
+4.1 Resource nodes
+  * They are fixed by the map: info_st_node entities, or configs\strategy\<map>.ini (section 20).
+  * A map has 8 to 12 nodes, and never fewer than 6. Each side has one HOME node inside its base zone. The
+    others are spread over the field so that both sides have an equal share.
+  * Each node has a RICHNESS between 0.5 and 2.0 (default 1.0), set by the map. Contested middle nodes
+    should be richer than safe ones, for example 1.5 against 0.75.
+  * Every node lies inside a control zone (section 12).
+  * A free node is shown on the map and the HUD as a grey diamond. Nobody owns a node itself. A side owns
+    the refinery standing on it.
+
+4.2 Refineries
+  * A refinery can be placed only on a free node (no refinery or frame on it), and only by the commander.
+    Placing one centres it on the node, whatever the click.
+  * A finished refinery pays st_refinery_amount (15) credits x the node's richness into its side's pool
+    every st_refinery_tick (10) seconds. That is 90 credits a minute from a 1.0 node.
+  * It pays only while its zone is held by its own side, or is neutral. While an enemy is taking the zone,
+    or holds it, the refinery stands but pays nothing ("cut off", shown with a red ring). This is how zones
+    tie into the economy (12.3).
+  * Each finished refinery also adds st_refinery_tickets (1) ticket to the reinforcement pool every
+    st_refinery_ticket_tick (20) seconds, under the same zone rule.
+  * When a refinery is destroyed, its wreck stays on the node for st_node_wreck_time (30) seconds and
+    the node is then free for either side. When a refinery is razed, the node is free at once.
+
+4.3 Credits
+  * Starting credits: st_start_credits (1200), given to each side's pool at the countdown. SETTLED: the
+    starting amount is a cvar.
+  * Base income: the deployed command truck pays st_truck_income (5) credits every st_refinery_tick
+    (10) seconds, so 30 a minute. This keeps a side that has lost every refinery from being stuck forever.
+    It pays nothing while the truck is not deployed.
+  * The pool is capped at st_credit_cap (20000).
+  * What costs credits: placing buildings, frames and barricades (charged in full when placed), research,
+    vehicles, tickets and the Orbital Lance. Infantry kits are FREE. Research decides what a kit can
+    contain, so no player ever spends the pool.
+  * Destroying an enemy building pays the destroying side st_kill_bounty (0.25) of that building's cost.
+    It goes into the pool, not to the player.
+  * Pacing check (first guess): a side holding its home node plus three 1.0 field nodes makes about
+    360 + 30 = 390 a minute, so roughly a tank every 2 minutes once it has the research. A side cut down to
+    its home node makes 120 a minute.
+
+4.4 Reinforcements (tickets)
+  * These are a separate pool, the same pool Assault uses (tsm_pool natives). Every respawn draws its
+    class's cost (11.4).
+  * Start: st_tickets_base (300) + st_tickets_perplayer (5) for every player on the side (bots included)
+    at the countdown. For example, 32 a side gives 460.
+  * Income: refineries add tickets (4.2). Every held zone, the base zone included, adds st_zone_tickets
+    (1) ticket every st_zone_ticket_tick (30) seconds. The commander can buy tickets (3.2).
+  * Cap: st_tickets_cap (2000).
+  * A side at 0 tickets cannot respawn anyone. Its dead wait until a ticket comes in. A side with 0
+    tickets and nobody alive loses (st_win_wipe, section 13).
+
+4.5 What a side sees
+  * The HUD strip shows: credits, then the income a minute, then tickets, then the number of refineries
+    paying out of the number standing. For example: "1,840 cr  +390/min   T 412   Ref 4/5".
+
+
+5. BUILDINGS
+------------
+
+5.1 The list
+  All costs, health values and times are first guesses. "Build" is the time one engineer takes to finish
+  the frame (5.2). "Cap" is the most a side can have standing, frames included.
+
+  Building        Purpose                                    Cost  Health  Build  Cap  Needs
+  --------------  -----------------------------------------  ----  ------  -----  ---  --------------------------
+  Command Truck   The HQ: command seat, build area, base     free   8000     --    1  (the side's at match start;
+                  income. NOT a spawn point. A vehicle (8.8)                           see 8.8 for replacing it)
+  Barracks        THE spawn root: with none standing, the    350   3000     45    4  deployed truck. One starts
+                  side cannot respawn at all (11.0); build                             finished and free (11.0)
+                  area of 2500 round it; class change
+  Refinery        Credits and tickets from a node (4.2)       300   2500     40    *  a free node (* one a node)
+  Armory          Change kit and class; full ammo, health     200   1500     30    3  a finished Barracks
+                  and armour within 256 (once every 30 s
+                  a player)
+  Vehicle         Builds ground vehicles on its pad (8.2)     700   4000     75    2  Barracks + Refinery
+  Factory
+  Research Lab    Runs research, one item at a time (7)       500   2500     60    1  Refinery
+  Radar Mast      Shows enemy players and vehicles within     400   1500     45    1  Research Lab
+                  6000 on the side's map and to the
+                  commander; needed for long-range artillery
+                  marks and the Orbital Lance
+  Repair Depot    Repairs vehicles parked on it, 50 hp a      300   2000     40    2  Vehicle Factory
+                  second, and rearms them
+  Helipad         Builds and rearms the helicopters           800   3000     75    1  Vehicle Factory + Rotor
+                                                                                       Flight research
+  MG Tower        Anti-infantry gun on a post: the           150   1000     20    8  Barracks
+                  engineer turret's gun (16 a round, 8
+                  rounds a second, range 1500)
+  Rocket Tower    Anti-vehicle and anti-air: one 200          350   1200     35    6  Anti-Armour Rockets
+                  rocket every 3 s, range 2500, locks on                               research
+                  to vehicles and helicopters only
+
+  The towers reuse the match-mode engineer turret's logic (turret_place, damage, repair and destroy). They
+  never fire at a cloaked Recon, as the turret does today.
+
+  The engineer's own sentry turret (match mode's .turret, 400 hp) stays as a CLASS GADGET. It is not a
+  base building: the commander does not place it and the pool does not pay for it. Each engineer may have
+  one at a time, and each side st_eng_turret_max (6). See 21 (Q3) if the owner wants it gone.
+
+5.2 Frames, building up, repair (SETTLED: anyone may build up and repair; only the commander places and razes)
+  * A placed building starts as a FRAME, a scaffold model, at 10% of its full health.
+  * A COMBAT ENGINEER holds E (+USE) on a frame within st_eng_range (96) units to build it. One engineer
+    does one second of build time per second. Up to st_build_workers (4) engineers stack, so four finish a
+    45-second barracks in about 11 seconds. Health rises with progress.
+  * Bot engineers build frames once the RCBot change for building lands. Until then, and on bot-only
+    sides, a frame builds itself at st_build_auto (0.25) speed when nobody is building it.
+  * Only engineers can build up and repair buildings in M1. See 21 (Q4) for "any class at half speed".
+  * REPAIR: an engineer holding E on a damaged building or barricade puts back st_repair_rate (40) hp a
+    second. Up to 4 engineers stack. Repair stops for st_repair_pause (3) seconds after each hit, so a
+    building under fire cannot be held up forever. A destroyed building cannot be repaired.
+  * Frames do no work: they cannot spawn, pay, research or fire.
+
+5.3 Damage
+  * Buildings shrug off small arms:
+      - Bullets do st_bdmg_bullet (0.10) of their damage, so an M4A1 round does 3.
+      - Blades and fists do nothing.
+      - Explosions do full damage: the frag grenade, the Mech's rockets, the Rocket Tower, tank and
+        artillery shells, gunship rockets, the demolition charge and the Orbital Lance.
+      - Frames take st_bdmg_frame (1.5) times every hit.
+  * A side's own fire does nothing to its own buildings, whatever mp_friendlyfire is.
+  * DAMAGE STATES: at 75%, 50% and 25% health a building changes skin (scorched, then broken) and smokes,
+    more as it gets worse, and sparks under 25%. Health bands as in docs\ARP_MECH.txt's wear.
+  * A building under attack warns its side at most once every st_attack_warn (20) seconds: "Barracks
+    under attack" on the HUD, and a dot on the map.
+  * DESTROYED: it explodes, doing 150 damage within 300 units, and leaves a wreck for st_wreck_time (60)
+    seconds that blocks placement. Its spawn points, research and production stop at once.
+
+5.4 What a building's loss does
+  * Barracks: its spawn point closes. Players already queued for it are moved to the open spawn nearest to
+    it (11.3). When the LAST barracks falls, respawn is cut off for the whole side, forward spawns included,
+    until a new one is finished (11.0).
+  * Refinery: its income stops. The node frees after the wreck time.
+  * Armory: kit changes away from barracks and the truck stop (10.4).
+  * Vehicle Factory or Helipad: its queue is lost, with a refund of what is unbuilt. Vehicles already out
+    keep going.
+  * Research Lab: research under way pauses. Finished research is kept for the match. A new lab resumes
+    the paused item where it stopped.
+  * Radar Mast: the enemy dots go. A Lance strike or artillery fire already on its way still lands.
+
+
+6. BARRICADES
+-------------
+
+6.1 The pieces
+  The commander places them, as frames, and engineers build them up, as buildings (SETTLED). They are
+  cheap and quick to build. In the RTS view they are placed one after another along a dragged line.
+
+  Piece              Size (units, L x H)  Blocks                        Cost  Health  Build  Needs
+  -----------------  -------------------  ----------------------------  ----  ------  -----  ------------------------
+  Sandbag line       128 x 48             waist-high cover; too high      15    400     5   --
+                                          to step over, players jump it
+  Concrete barrier   128 x 64             everyone, vehicles too          25    800     8   --
+  Tank trap          96 x 64 (X shape)    vehicles only; men walk         20   1200     6   --
+                                          through it
+  Razor wire         128 x 40             slows infantry to 0.5 speed     10    200     4   --
+                                          and does 5 a second; vehicles
+                                          roll over it and crush it
+  Wall section       256 x 128            everyone; no cover gaps         40   1500    12   Reinforced Barricades
+  Gate               256 x 128            a wall that opens for its own   60   1200    15   Reinforced Barricades
+                                          side's players and vehicles
+  Watch platform     128 x 128 x 128      a box to stand on, with a       50   1000    15   --
+                                          ladder and a waist-high rim
+
+  * Damage: bullets do st_bdmg_bullet (0.10), as to buildings. Explosions do full damage. Razor wire takes
+    full damage from everything.
+  * Reinforced Barricades research adds st_barricade_research_hp (0.5) to every piece's health,
+    including pieces already standing.
+  * The Mech walks over sandbags and razor wire, but not over walls, barriers or tank traps.
+
+6.2 Rules
+  * The cap per side is st_barricade_max (60) pieces standing, frames included.
+  * Barricades can be placed in the build area (3.3), or within st_barricade_reach (2000) of any zone
+    centre the side holds. This lets a side fortify the zones it takes.
+  * They cannot be placed within 256 of a node, so a node can never be walled shut; inside a func_st_nobuild
+    volume; or within st_build_enemy_gap (1200) of an enemy building.
+  * Placement snaps to 15 degrees. A piece may touch another piece but not overlap it.
+  * A barricade is never a win-condition building (13.1).
+
+
+7. RESEARCH
+-----------
+
+One Research Lab per side, and one item at a time. Research is paid for in full when it starts. What it
+unlocks stays unlocked for the side for the whole match, even if the lab falls. Times and costs are first
+guesses.
+
+  #   Item                    Unlocks                                                    Cost  Time  Needs
+  --  ----------------------  ---------------------------------------------------------  ----  ----  ---------------------
+  1   Field Armour            The Kevlar armour slot (50) for every class but the Recon;   300    60  --
+                              Heavy armour 100 for the Heavy
+  2   Improved Arms           The second-tier primaries (M16A4, STEYR-AUG, SPAS-12,         400    90  --
+                              Mossberg 500, USAS-12, MP7-PDW; section 10)
+  3   Anti-Armour Rockets     The Heavy's rocket launcher (id 41); the Rocket Tower         400    90  --
+  4   Demolitions             Breacher demolition charges 1 -> 3; a second frag for        350    60  --
+                              the Assault and the Heavy
+  5   Reinforced Barricades   Wall sections and gates; +50% health for all barricades      250    60  --
+  6   Heavy Chassis           The tank                                                     700   120  Vehicle Factory
+  7   Ballistics              Self-propelled artillery                                     600   120  6
+  8   Walker Program          The Mech walker                                              800   150  6
+  9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
+  10  Gunship Armament        The gunship                                                  900   150  9
+  11  Energy Weapons          The laser rifle (id 40) for the Assault and the Recon        600   120  2
+  12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  Radar Mast + 11
+
+  * The whole tree costs 7,400 credits, about 20 minutes of a good economy. A side has to choose an order:
+    armour, air or infantry.
+  * Rough timing: with 1,200 starting credits and a typical opening (barracks, refinery, armory, a second
+    refinery, then the factory and the lab), the first tank comes out at about minute 10 to 12, and the
+    Lance at about minute 25 to 35.
+
+
+8. VEHICLES
+-----------
+
+8.1 The roster
+  All numbers are first guesses. "Cap" is per side, and wrecks do not count toward it. Every side also has
+  an overall cap: st_veh_max (12) vehicles standing, plus st_veh_scale (4) for every tier of the core's
+  player tiers (tsm_scale_players), so 24 or more players, 40 or more, and so on. The command truck does
+  not count.
+
+  Vehicle          Role                                Seats                          Health  Speed  Cost  Build  Cap  Needs
+  ---------------  ----------------------------------  -----------------------------  ------  -----  ----  -----  ---  -----------------
+  Buggy            Fast scout, raider, flag-runner     driver; gunner (MG: 33 a          600    900   150    15    6  Vehicle Factory
+                   for zones                           round, 9 a second)
+  APC              Troop carrier and mobile spawn      driver; gunner (MG); 6           2500    600   450    30    2  Vehicle Factory
+                   (11.2)                              passengers (8 seats)
+  Tank             Main battle tank                    driver, who also fires the       4000    450   800    45    4  Heavy Chassis
+                                                       main gun (350, splash 200,
+                                                       one shot every 3 s); gunner
+                                                       (coaxial MG)
+  Artillery        Indirect fire on marks (8.4)        driver; gunner, who fires        1500    400   650    40    2  Ballistics
+                                                       when deployed
+  Mech walker      Armoured walker. The match mode's   pilot only                   300 at       198   500    30    2  Walker Program
+                   Mech, now a vehicle (8.5)                                          x0.25
+                                                                                     (1200 in
+                                                                                     effect)
+  Transport        Air lift for 6, fast redeploy       pilot; door gunner (MG); 6       2000   1200   900    60    1  Rotor Flight +
+  helicopter                                           passengers (8 seats)                                        Helipad
+  Gunship          Air attack                          pilot (rocket pods, 8 of 150     2400   1300  1200    75    1  Gunship Armament
+                                                       a salvo); gunner (chaingun)                                 + Helipad
+  Command Truck    The HQ on wheels (8.8)              driver = the commander;          8000    350  free     --    1  --
+                                                       gunner (MG); 2 passengers
+
+  * Bullets do st_vdmg_bullet_armour (0.10) to the APC, tank, artillery, gunship and truck, and
+    st_vdmg_bullet_light (0.5) to the buggy and the transport helicopter. Explosions do full damage. The
+    Mech keeps its own x0.25 against everything.
+  * A rider in an open seat can be shot: the buggy's two seats and the door gunner. Riders in closed seats
+    cannot.
+  * At 0 health a vehicle explodes, doing 200 damage within 300 units, and everyone aboard dies. Its wreck
+    stays for 60 seconds.
+
+8.2 Ordering, delivery and ownership
+  * Only the commander buys vehicles (SETTLED, because only the commander spends). He orders them at a
+    factory or helipad, from the RTS view or the M1 menu.
+  * A player can REQUEST a vehicle with .request <type> at a factory terminal or from the M map. The request
+    shows in the commander's queue with a one-click Approve. Approving charges the pool.
+  * A factory builds one vehicle at a time, and a queue holds st_veh_queue (3). The finished vehicle rolls
+    onto the factory's pad. If something is blocking the pad, it is pushed off.
+  * A vehicle that answers a request is RESERVED for that player for st_veh_reserve (30) seconds, then is
+    free to anyone on the side.
+  * The enemy can never enter a side's vehicles (st_veh_steal 0).
+  * Abandoned: a vehicle with nobody in it, farther than 2000 units from any teammate, for st_veh_abandon
+    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back.
+  * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair Depot repairs
+    them faster (5.1).
+
+8.3 The APC as a spawn: see 11.2.
+
+8.4 Artillery
+  * It must be DEPLOYED to fire: stopped, then a deploy of st_arty_deploy (6) seconds. While deployed it
+    cannot move.
+  * It fires at a MARK, never at what it sees directly. Its range is st_arty_min (2000) to st_arty_max
+    (10000) units. A mark can come from three places:
+      - the gunner's own aim, within his sight;
+      - a Marksman's or Recon's target designator mark (10.3);
+      - the commander's attack mark, but only while the side has a Radar Mast.
+  * Each shell does st_arty_damage (300) with st_arty_radius (400). It flies on an arc for 3 to 6 seconds,
+    and the side's next shell comes after st_arty_rate (6) seconds. A whistle is heard near the landing
+    point 1.5 seconds before impact.
+  * Splash: the falloff of the Mech's rocket (ts_mechrocket): full damage to a quarter of the radius, then
+    a straight line down to nothing at the radius.
+
+8.5 The Mech walker
+  * The Mech leaves the class list (SETTLED by the brief). It becomes a vehicle bought at the factory.
+  * Climbing in and out uses ARP_H9Mech's enter and exit: the pilot's own health, armour and weapons are
+    put away while he pilots, and given back when he climbs out.
+  * It keeps today's numbers:
+      - 300 health, every hit x0.25;
+      - 0.60 of run speed (198 units a second);
+      - the M60E3 (id 32) and the rocket launcher (id 41: 4-rocket salvo, 200 a rocket, radius 260);
+      - tsm_mech_nodrop and tsm_mech_nopickup.
+  * When it is empty it stands where it was left, and can be shot (x0.25), as in ARP.
+
+8.6 Helicopters (M4: a flight test comes first)
+  * The transport helicopter carries six. With the pilot's "unload" key it hovers to drop passengers. It
+    can land anywhere flat.
+  * The gunship cannot carry passengers.
+  * Both rearm and repair on their own Helipad.
+  * Ceiling: st_heli_ceiling (2500) units above the ground under it.
+
+8.7 Laser barrages: see section 9.
+
+8.8 The Command Truck
+  * Each side starts with one, deployed at its base spot. It is the HQ. While deployed it gives:
+      - the command seat (the RTS view);
+      - the build area of 4000 (3.3);
+      - the base income (4.3).
+    It is not a spawn point: only barracks, and the forward spawns they allow, are (11.0).
+  * The commander can UNDEPLOY it and drive it, to move the base or to escape. Undeploying or deploying
+    takes st_truck_deploy (10) seconds. While it is not deployed it has no command seat, no build area and
+    no income, and frames outside every other build area stop being built.
+  * Only the commander can drive it. Any teammate can take the gunner seat or the two passenger seats.
+  * It can deploy only on ground within 15 degrees of flat, at least st_truck_enemy_gap (2500) from enemy
+    buildings, and not in a zone the enemy holds.
+  * DESTROYED:
+      - With st_win_truck 1 (the default), the side loses (section 13).
+      - With st_win_truck 0, the side can buy a new one at a finished Vehicle Factory for
+        st_truck_rebuild_cost (2000) credits, taking st_truck_rebuild_time (120) seconds. The commander
+        cannot spend from the pool while he has no truck, so this one purchase is the exception: he can
+        make it from a Strategy menu at the factory. With no factory left, the side has lost its HQ and
+        can only fight on.
+  * It is a win-condition target on its own (st_win_truck). It does not count toward st_win_buildings.
+
+
+9. THE ORBITAL LANCE (laser barrage)
+------------------------------------
+
+  * It is the commander's ability once Orbital Lance is researched (7, item 12) and the side has a
+    Radar Mast standing.
+  * The commander picks a point. It must be within the Radar's sight, or a teammate's designator mark.
+  * Cost: st_lance_cost (600) credits a strike. Cooldown: st_lance_cooldown (240) seconds.
+  * WARNING: for st_lance_warn (6) seconds, a thin red beam stands at the point. Everyone near sees it, and
+    everyone within 3000 hears a rising tone. People have time to run.
+  * STRIKE: st_lance_beams (5) beams land over 3 seconds at random spots inside st_lance_radius (400) of
+    the point. Each beam does st_lance_damage (250) within 192 units, at full damage to buildings, frames
+    and vehicles.
+  * It cannot target within st_lance_own_gap (1000) of the side's own truck.
+
+
+10. INFANTRY: CLASSES AND LOADOUTS
+----------------------------------
+
+10.1 The rules
+  * The eight siege classes of ts_matchmode.cfg (tsm_class1 to tsm_class8) are kept: their health, speed,
+    perks and models. tsm_class9, the Mech, is not a class in Strategy (8.5).
+  * The TS buy menu is blocked. Weapons come only from the kit.
+  * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
+    today's class line, and choices that research unlocks. Kits are free (4.3).
+  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
+    and on .loadout.
+  * A changed kit applies:
+      - at your next spawn;
+      - at once while you stand at an Armory (or in the base in the lobby);
+      - at once at a Barracks only when you have just spawned there (within 5 seconds).
+  * CLASS CHANGE is allowed (unlike today's tsm match lock) at an Armory, or at the next spawn. Class
+    limits still apply (10.5).
+  * The INVENTORY is separate from ARP and adventure. A player's last kit for each class is saved per
+    server, under his havoc9.org id (or his userid if he is not signed in), in the st_loadout vault. It is
+    never touched by the ARP inventory, and the ARP inventory is never touched by it.
+  * Ammunition: each weapon comes with the clip count shown. An Armory or an engineer's E resupplies, as
+    the engineer does today.
+
+10.2 Kits by class
+  Weapon ids are from docs\WEAPON_DAMAGES.txt / ts_weapon_info. "MSR / Ins" is the side split today's
+  class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
+
+  1  ASSAULT     100 hp, speed 1.00, no perk, no cap
+     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; M16A4 (27) x3 [R2];
+                 STEYR-AUG (15) x3 [R2]; Laser Rifle (40) x3 [R11]
+     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2) x2; Five-seveN (14) x2
+     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
+     Armour      none [default]; Kevlar 50 [R1]
+
+  2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
+     Primary     UMP (23) x3 for MSR / PPSh-41 (39) x3 for Ins [default]; MP5K (7) x3;
+                 Benelli M3 (4) x3 [R2]
+     Secondary   Glock-20C (22) x2
+     Gadget      build and repair with E (always); sentry turret (.turret, 5.1) [default] or
+                 3 extra spare clips for teammates (tsm_eng_clips +3)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  3  MARKSMAN    85 hp, no perk
+     Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
+     Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
+     Gadget      target designator (10.3) [default]
+     Armour      none [default]; Kevlar 50 [R1]
+
+  4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
+     Primary     Red Laser MG42 (42) x2 [default] (M60E3 (32) where the MG42 is not in the game);
+                 M60E3 (32) x2; rocket launcher (41), 4 in the clip and 4 spare [R3]
+     Secondary   Glock-20C (22) x2
+     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
+     Armour      50 [default]; Heavy 100 [R1]
+
+  5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
+     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4 [R2]; Mossberg 500 (26) x4 [R2];
+                 USAS-12 (11) x3 [R2]
+     Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
+     Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  6  MEDIC       100 hp, perk Medic (25 hp a heal, 15 s cooldown, as today)
+     Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
+     Secondary   Combat Knife (25)
+     Gadget      heal with E (always)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
+     Primary     Laser Rifle (40) x3 [default]; MP5SD (6) x3
+     Secondary   Glock-18 (1) x4 and Katana (34) [default]
+     Gadget      respawn radio (always; 11.2)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  8  RECON       75 hp, speed 1.20, perk Recon (cloak)
+     Primary     STEYR-AUG (15) x2 [default]; MP5SD (6) x3; Laser Rifle (40) x3 [R11]
+     Secondary   Desert Eagle (12) x2 and Katana (34) [default]
+     Gadget      target designator (10.3) [default]
+     Armour      none (no Kevlar: the cloak is his armour)
+
+  The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
+  which is the SOCOM. CLASSES.txt is out of date there.
+
+10.3 New gadgets
+  * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
+    second on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
+  * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
+    it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
+    300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
+    seconds. It beeps faster as the fuse runs down.
+  * RESPAWN RADIO (Officer): see 11.2.
+
+10.4 The Armory
+  It is the only place, other than a spawn, to change kit or class during play. It also resupplies ammo,
+  health and armour once every 30 seconds per player.
+
+10.5 Class caps per side (tsm_class_limits, raised by the core's player tiers)
+  Assault no cap - Engineer 6 - Marksman 3 - Heavy 4 - Breacher 4 - Medic 4 - Officer 1 for every 8 players
+  on the side (at most 4) - Recon 4.
+  Strategy sets these at the countdown, in its own st_class_limits. The match-mode tiers then add to them as
+  usual.
+
+
+11. RESPAWNING
+--------------
+
+11.0 Barracks gate all respawns (SETTLED)
+  * When ALL of a side's barracks are destroyed, respawn is CUT OFF. Nobody on that side respawns until a
+    barracks has been rebuilt and finished. Frames do not count. The dead stay dead and wait on the spawn
+    screen, which says "NO BARRACKS: respawn cut off". No tickets are spent while they wait.
+  * FORWARD SPAWNS (respawn radios and deployed APCs) work only while at least one finished barracks
+    stands. With no barracks they show greyed out on the spawn map. This part is the coordinator's
+    reading of the owner's rule, for the owner to confirm (21, Q8).
+  * The command truck is NOT a spawn point. The barracks is the side's only spawn root.
+  * START BARRACKS: so that a side can respawn from the first second, each side starts the match with one
+    finished barracks beside its truck, free. Its spot comes from the map (info_st_base's "barracks" key) or
+    is placed at the countdown (st_start_barracks 1). It counts toward the cap of 4, and the commander can
+    raze it like any other. This is a first guess (21, Q9).
+  * A side cut off can still come back: the commander places a new barracks (he is alive in the truck), and
+    living engineers build it up. If no engineer is alive, the frame builds itself at st_build_auto speed.
+    A side with no barracks, nobody alive outside the truck, and no credits for a barracks has lost in
+    practice. st_win_wipe counts the commander in the truck as alive, so that side does not lose outright,
+    but the enemy only has to destroy the truck.
+
+11.1 Waves
+  * Each side has a respawn wave every st_respawn_wave (10) seconds. A dead player comes back on the next
+    wave after at least st_respawn_min (5) seconds dead.
+  * Each respawn draws its class's ticket cost (11.4). At 0 tickets the dead wait (4.4).
+  * Spawn protection is 2 seconds, as TS has. It is st_spawn_protect_forward (3) at a radio or an APC.
+
+11.2 Spawn points
+  Spawn point              Who may use it   Limits
+  -----------------------  ---------------  -------------------------------------------------------------------
+  Barracks (finished)      the whole side   always; closed while an enemy stands within 300 of it
+  Respawn radio            the whole side   only while a finished barracks of the side stands (11.0).
+                                            The Officer plants it by holding E for 2 s. One radio per
+                                            Officer. It has st_radio_health (250) hp and
+                                            st_radio_charges (8) spawns, getting 1 charge back every
+                                            st_radio_recharge (30) s. It cannot be planted within
+                                            st_radio_enemy_gap (800) of an enemy building or a zone the
+                                            enemy is taking. If it is destroyed, the Officer gets a new one
+                                            st_radio_cooldown (60) s later. The Officer can pick it up again.
+  APC (deployed)           the whole side   only while a finished barracks of the side stands (11.0).
+                                            The driver deploys it while it is stopped (5 s). While it is
+                                            deployed it cannot move. Unlimited spawns, but at most
+                                            st_apc_wave (6) players a wave. It cannot deploy within
+                                            st_apc_gap (1000) of another deployed APC of the same side,
+                                            nor within 800 of an enemy building.
+
+11.3 Choosing where (SETTLED: the player picks before respawning)
+  * At death, the SPAWN AND LOADOUT SCREEN opens. This is one H9 VGUI window: the kit on one side (10.1),
+    and on the other the map with every spawn the side has: each standing barracks, and each forward spawn
+    (radio or APC). Closed ones are greyed, with the reason ("enemy near", "no charges", "no barracks").
+  * The player clicks the spawn he wants, then Ready. The countdown to the next wave is shown.
+  * DEFAULT: his last pick, if it is still open. Otherwise the open spawn NEAREST THE FRONT. The front is
+    the open spawn closest to the zone the commander has marked, or, with no mark, the one closest to
+    the nearest zone the side does not hold. A rally point the commander sets counts as the mark.
+  * A player who does nothing respawns at the default on the next wave.
+  * If the chosen spawn closes before the wave, the player goes to the open spawn nearest to it, and is
+    told.
+
+11.4 Ticket cost of a respawn (st_class_cost, in tsm_class1..8 order)
+  Assault 1 - Engineer 1 - Marksman 1 - Heavy 2 - Breacher 1 - Medic 1 - Officer 2 - Recon 1
+  Pilots and drivers pay nothing extra for a vehicle: the vehicle was already paid for in credits.
+
+
+12. ZONES, AND HOW THEY TIE TO NODES
+-----------------------------------
+
+12.1 What a zone is
+  * A control zone is a circle on the ground, as in Assault. Its radius is st_zone_radius (512) unless the
+    map gives its own, and it has a height window of 192 up or down. Each zone has a letter, a ring in its
+    holder's colour and a flag.
+  * A map has 6 to 10 zones, counting one BASE zone for each side.
+
+12.2 Taking a zone (Assault's capture logic, with its own cvars)
+  * One player alone takes a neutral zone in st_zone_time (30) seconds. Each extra player makes it faster
+    by st_zone_speedup (0.5), counting up to st_zone_maxcap (6) players. A zone the enemy holds is worn
+    down to neutral first, so it takes twice as long. Both sides inside means the zone is contested and
+    nothing moves.
+  * Bots and msscript soldiers count as capturers. Players in vehicles count, except in the helicopters.
+  * LINKS (st_zone_links 1): a zone can be taken only if it is linked (by the map) to a zone the side
+    holds, or to the side's base zone. This makes a front line, stops back-capping deep behind enemy lines,
+    and gives the AI clear targets.
+  * A BASE zone can be taken only when no finished enemy building other than barricades stands inside it.
+    The truck counts as a building here.
+  * A capture gives st_zone_score (5) scoreboard points to each capturer, and st_zone_capture_tickets (5)
+    tickets.
+
+12.3 Zones and nodes
+  * Every node lies inside a zone.
+  * A refinery can be PLACED only on a node whose zone the side holds, or that is neutral and not being
+    taken.
+  * A refinery PAYS only while its zone is held by its own side or is neutral (4.2). If the enemy takes
+    the zone, the refinery is cut off. The enemy still has to destroy it to use the node.
+  * So the fight runs: take the zone, then hold it, then build or destroy the refinery.
+
+12.4 What else zones give
+  Tickets (4.4), barricade reach (6.2) and objective dots. Zones are not spawn points: spawns come from
+  barracks, and from radios and APCs while a barracks stands (11.0).
+
+
+13. WINNING
+-----------
+
+13.1 Win conditions
+  Each condition is a cvar, and all are on by default. A side wins as soon as it meets ANY one that is on.
+  They are checked once a second.
+
+  st_win_nodes      1   EVERY node on the map has a finished refinery of the side, and this has lasted
+                        st_win_hold (60) seconds without a break.
+  st_win_truck      1   The enemy command truck is destroyed.
+  st_win_zones      1   The side holds EVERY zone, both base zones included, for st_win_hold (60) seconds.
+  st_win_buildings  1   Every enemy BUILDING is destroyed. This counts finished buildings and frames, but
+                        not barricades, not the truck, not radios and not the engineer's turrets. A side
+                        that has never built anything is not "out of buildings" until st_win_build_grace
+                        (300) seconds into the match.
+  st_win_wipe       1   The enemy has 0 tickets and nobody alive.
+
+  * When a hold is running (nodes or zones), the HUD shows "<SIDE> HOLDS ALL ZONES: 0:42" to both sides.
+  * If both sides meet a condition in the same second, the match is a draw. This is rare.
+  * Forfeit (.forfeit, as in the core) and an admin's amx_st_end <side> also end a match.
+
+13.2 Optional time limit
+  * st_timelimit (0) is in minutes. 0 means no limit.
+  * When the time runs out, the side with more ZONES wins. If that is equal, more finished REFINERIES, then
+    more TICKETS. If all three are equal, it is a draw.
+  * The HUD shows the clock only when a limit is set.
+
+
+14. COMMANDING THE AI
+---------------------
+
+14.1 Who can be commanded
+  * RCBots and msscript soldiers of the commander's side. Human players never are. Mutants never are.
+  * Officer squads (.follow) belong to their Officer. The commander can still give those bots an order,
+    which takes them out of the squad.
+
+14.2 Selecting
+  * In the RTS view: click to select one, drag a box to select many, double-click to select every AI unit
+    of that kind on screen, and Ctrl+click to add or remove.
+  * Groups: Ctrl+1..9 saves a group, 1..9 picks it, and double-tapping 1..9 moves the camera to it.
+  * At most st_select_max (32) units at once.
+  * In M1, without the RTS view: the Strategy menu has "All AI within 1500 of my mark" and "Nearest 8 AI"
+    as the selection.
+
+14.3 The orders
+  #   Order          What the unit does
+  --  -------------  ------------------------------------------------------------------------------------
+  1   Move           Goes to the point. Fights back only when hit, and keeps going.
+  2   Attack-move    Goes to the point, and fights anything it meets on the way.
+  3   Attack         Goes for one target (a building, the truck, a vehicle or a radio) until it is
+                     destroyed.
+  4   Capture        Goes into a zone and stays until the side holds it.
+  5   Defend         Holds a point, zone or building. Chases enemies at most st_ai_leash (600) from it, and
+                     goes back to it when they are gone.
+  6   Hold           Stays where it is. Fires only at what is already in range.
+  7   Follow         Follows a player or a vehicle of the side, at 150 to 300 behind.
+  8   Board          Gets into a named vehicle, taking the first free passenger seat. With M3's gunner
+                     work, it can take a gunner seat that was asked for.
+  9   Unload         Every AI passenger of the selected vehicle gets out at a mark. The driver goes there
+                     first, if it is AI.
+  10  Build/Repair   Engineers only: build up or repair a frame or a building. This needs the RCBot
+                     build change.
+  11  Release        Goes back to its own play: the objectives, as bots play Assault today.
+
+  * QUEUE: Shift adds an order to the end of the unit's queue, which holds at most st_order_queue (4)
+    orders. Without Shift a new order replaces the queue.
+  * Every unit with an order still fights back when it is hit, and picks its own targets in Attack-move,
+    Defend and Hold.
+  * The ORDER DOTS show for the whole side: green move, red attack, blue defend, amber capture, white
+    board and unload.
+
+14.4 How the order reaches the AI
+  * msscript soldiers: through msscript_soldier_order, extended with a target point, an attack target and a
+    vehicle to board.
+  * RCBots: through a new rcbot-patch CHANGE. The plugin writes the order on the bot's own record, as
+    docs\BOT_OBJECTIVES.txt does for points. A bot with an order plays it ahead of its own plan.
+  * The order contract (st_api.inc) is fixed in M2. Board and Unload switch on in M3.
+
+14.5 When an order ends
+  * It is done (the point is reached, the target is destroyed, the zone is held).
+  * It is replaced by a new order.
+  * It LAPSES after st_order_timeout (180) seconds with no progress, and the unit releases itself.
+  * Its unit dies. A respawned unit has no order.
+
+
+15. THE SCREEN
+--------------
+
+15.1 The HUD strip (top of screen, only on h9_st_ maps)
+  It shows, in order:
+  * the zone letters in their holders' colours;
+  * credits, income a minute, tickets and refineries (4.5);
+  * "CMDR <name>" ("CMDR --" when the chair is empty);
+  * the clock, only when st_timelimit is set;
+  * the vote or mutiny bar while one runs.
+
+15.2 Objective dots
+  Small coloured dots drawn on the world, at screen positions, with the distance under each:
+  * your own order or the commander's nearest mark for you;
+  * zones being taken (amber) or lost (flashing);
+  * buildings under attack (red, for 10 seconds);
+  * frames waiting to be built (orange, for engineers only);
+  * designator marks (white crosshair).
+  A player sees at most st_dots_max (8), nearest first. Every dot is a mark the server sends. The client
+  never makes one up.
+
+15.3 M: the Strategy map
+  * M opens a full-screen overview of the map, showing: zones with letters and holders, nodes and
+    refineries, the side's buildings and frames, the side's vehicles, the truck, friendly players as small
+    arrows, marks and orders, spawn points (for choosing a spawn after death), and enemy units seen by the
+    Radar.
+  * On ARP and adventure maps, M stays arp_menu. The client checks the mode: the Strategy map opens only
+    while the server says the mode is Strategy.
+
+
+16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
+---------------------------------------
+
+  * RCBOTS play objectives as in Assault. The plugin publishes the zones (tsm_cap), the nodes and free
+    nodes, enemy buildings and the truck as attack targets, and frames to build. The bots' "post" caps
+    grow with team size.
+  * Bots cannot drive in M1 to M2. In M3 they ride as passengers first, then gunners, then drivers.
+  * MSSCRIPT SOLDIERS fight on a side (pev->team), and can fight the other side's soldiers (M5).
+    st_ms_soldiers (0) per side is the count at match start. The factory or barracks may make squads in M5.
+  * Their routes are limited to 4500 units a leg until M5, so a map needs points at least every 4000
+    units (section 20).
+  * MUTANTS are neutral: they attack both sides and their buildings, at a third of normal building damage.
+    st_mutants (1) turns them on. There are at most st_mutant_max (16) alive. They stay inside LURK_MAX 32,
+    leaving room for other monsters. They live in nests (info_ms_hold) placed in the field, away from bases,
+    so that taking an outlying node means clearing them out.
+  * Bots and AI soldiers are filled by tsm_bots, as in the other modes.
+
+
+17. RANKING
+-----------
+
+  * Strategy has its own rating table, "Strategy", in h9_compete and h9web compete.js, on the MATCH ladder.
+  * A match is RATED when all of these are true:
+      - It ended by a win condition, the time limit or a forfeit, and it has a winner.
+      - Each side had at least st_rank_min_humans (4) proven havoc9.org humans, both when it went live and
+        at the end.
+      - It lasted at least st_rank_min_minutes (15) minutes. It is one round, so it reports oneRound.
+      - The server is authenticated and runs the official Strategy preset.
+  * BOTS ARE IGNORED. Unlike the other modes, bots on the sides do not make a Strategy match unrated. They
+    are left out of the sides, as unproven humans already are. Kills of bots and by bots move nothing, as
+    in every mode.
+  * A player counts if he played at least half the match, or left after 5 minutes or more (a leaver
+    loses).
+  * Win +100, loss -70, as for every match.
+  * The commander's result is the same as everyone's. The website shows "commanded" on his match line, and
+    keeps a count of matches commanded and won.
+
+
+18. CVARS
+---------
+
+Every default is a first guess. They live in configs\ts_strategy.cfg, the Strategy preset, and
+ts\mapconfigs\<map>.cfg for one map. "Live" means a change counts within a second. "Next" means at the next
+countdown.
+
+18.1 Mode and flow
+  st_enabled                   1      the mode on, on h9_st_ maps                                     next map
+  st_lobby_time                90     seconds of lobby before the match                               next
+  st_lobby_min_side            1      humans (or bot fill) needed on each side before the lobby ends  live
+  st_vote_time                 30     seconds of commander voting, at the end of the lobby            next
+  st_vote_draft_time           15     extra seconds when nobody volunteered                           next
+  st_countdown                 10     seconds of countdown before going live                          next
+  st_end_time                  15     seconds of end screen before the lobby                          live
+  st_auto_commander            1      a scripted commander for sides with no human commander          live
+
+18.2 Commander
+  st_cmd_menu_reach            512    M1: the commander's menu works within this of his deployed truck live
+  st_cmd_away                  120    seconds out of the truck before he is replaced                  live
+  st_place_cooldown            1.0    seconds between placements                                      live
+  st_frames_max                4      unbuilt building frames at once                                 live
+  st_raze_time                 10     seconds to raze a building                                      live
+  st_raze_refund               0.5    refund for razing a finished building or a barricade            live
+  st_raze_refund_frame         0.75   refund for razing an unbuilt frame                              live
+  st_raze_hurt                 0.5    no refund under this share of health                            live
+  st_revote_volunteer          10     seconds to volunteer in a replacement vote                      live
+  st_revote_time               20     seconds of voting in a replacement vote                         live
+
+18.3 Mutiny
+  st_mutiny                    1      mutiny votes allowed                                            live
+  st_mutiny_grace              120    seconds into a term before a mutiny can start                   live
+  st_mutiny_time               30     seconds a mutiny vote is open                                   live
+  st_mutiny_ratio              0.5    Yes must be MORE than this share of the side's humans (not the  live
+                                      commander)
+  st_mutiny_cooldown           180    seconds after a failed mutiny before the side can start another live
+  st_mutiny_player_cooldown    300    seconds before the same player can start another                live
+  st_mutiny_min_humans         2      humans on the side, the commander included, for a mutiny        live
+  st_mutiny_bar                1      a removed commander cannot stand in the next vote               live
+
+18.4 Economy
+  st_start_credits             1200   the pool at the countdown (SETTLED as a cvar)                    next
+  st_refinery_amount           15     credits a tick, times the node's richness                       live
+  st_refinery_tick             10     seconds between refinery and truck ticks                        live
+  st_refinery_tickets          1      tickets a refinery adds                                         live
+  st_refinery_ticket_tick      20     seconds between a refinery's tickets                            live
+  st_truck_income              5      credits a tick from the deployed truck                          live
+  st_credit_cap                20000  the most a pool holds                                           live
+  st_kill_bounty               0.25   share of a destroyed enemy building's cost to the pool          live
+  st_node_wreck_time           30     seconds before a destroyed refinery's node is free              live
+  st_tickets_base              300    tickets at the countdown                                        next
+  st_tickets_perplayer         5      plus this for each player on the side                           next
+  st_tickets_cap               2000   the most tickets a pool holds                                   live
+  st_tickets_buy_amount        20     tickets a purchase gives                                        live
+  st_tickets_buy_cost          200    credits a ticket purchase costs                                 live
+  st_research_refund           1.0    refund for research cancelled before progress                   live
+  st_research_refund_partial   0.5    refund for research cancelled after progress                    live
+
+18.5 Building
+  st_build_radius_truck        4000   build area around the deployed truck                            live
+  st_build_radius_barracks     2500   build area around each finished barracks                        live
+  st_build_enemy_gap           1200   no placing this close to an enemy building                      live
+  st_build_workers             4      engineers that stack on one frame                               live
+  st_build_auto                0.25   a frame's own build speed with nobody on it (0 = none)          live
+  st_repair_rate               40     hp a second an engineer repairs on a building                   live
+  st_repair_rate_vehicle       25     hp a second an engineer repairs on a vehicle                    live
+  st_repair_pause              3      seconds after a hit before repair works                         live
+  st_bdmg_bullet               0.10   share of bullet damage a building or barricade takes            live
+  st_bdmg_frame                1.5    extra damage a frame takes                                      live
+  st_attack_warn               20     seconds between "under attack" warnings per building            live
+  st_wreck_time                60     seconds a building's wreck stays                                live
+  st_eng_turret_max            6      engineer sentry turrets per side                                live
+  st_barricade_max             60     barricade pieces per side                                       live
+  st_barricade_reach           2000   barricades within this of a held zone's centre                  live
+  st_barricade_research_hp     0.5    extra barricade health from Reinforced Barricades               live
+  st_costs                     (cfg)  one config line per building, barricade, research item and vehicle:
+                                      cost, health, build time, cap. In configs\ts_strategy.cfg, not single
+                                      cvars.
+
+18.6 Vehicles, the Lance
+  st_veh_max                   12     vehicles per side, before player tiers                          live
+  st_veh_scale                 4      more vehicles for each player tier                              live
+  st_veh_queue                 3      orders a factory holds                                          live
+  st_veh_reserve               30     seconds a requested vehicle is kept for its requester           live
+  st_veh_steal                 0      1: the enemy may enter a side's vehicles                        live
+  st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
+  st_veh_recycle               0.25   refund for a recycled vehicle                                   live
+  st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
+  st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
+  st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_arty_min                  2000   artillery minimum range                                         live
+  st_arty_max                  10000  artillery maximum range                                         live
+  st_arty_damage               300    artillery shell damage                                          live
+  st_arty_radius               400    artillery shell radius                                          live
+  st_arty_rate                 6      seconds between shells                                          live
+  st_heli_ceiling              2500   helicopter ceiling above the ground                             live
+  st_truck_deploy              10     seconds to deploy or undeploy the truck                         live
+  st_truck_enemy_gap           2500   the truck cannot deploy this close to enemy buildings           live
+  st_truck_rebuild_cost        2000   credits for a new truck (st_win_truck 0 only)                   live
+  st_truck_rebuild_time        120    seconds to build a new truck                                    live
+  st_lance_cost                600    credits per Orbital Lance strike                                live
+  st_lance_cooldown            240    seconds between strikes                                         live
+  st_lance_warn                6      seconds of warning beam                                         live
+  st_lance_beams               5      beams in a strike                                               live
+  st_lance_damage              250    damage of each beam                                             live
+  st_lance_radius              400    spread of the beams                                             live
+  st_lance_own_gap             1000   cannot target this close to one's own truck                     live
+
+18.7 Infantry and respawn
+  st_class_limits      "0,6,3,4,4,4,0,4"  per side, tsm_class1..8; Officer 0 = 1 per 8 players, max 4  next
+  st_class_cost        "1,1,1,2,1,1,2,1"  tickets a respawn of each class costs                        next
+  st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
+  st_respawn_wave              10     seconds between waves                                           live
+  st_respawn_min               5      least seconds dead before a wave takes you                      live
+  st_spawn_protect_forward     3      spawn protection at radios and APCs                             live
+  st_radio_health              250    respawn radio hp                                                live
+  st_radio_charges             8      spawns a radio holds                                            live
+  st_radio_recharge            30     seconds per charge back                                         live
+  st_radio_enemy_gap           800    radio not within this of enemy buildings or zones being taken   live
+  st_radio_cooldown            60     seconds to a new radio after one is destroyed                   live
+  st_apc_wave                  6      most players an APC spawns a wave                               live
+  st_apc_gap                   1000   least distance between two of a side's deployed APCs            live
+  st_demo_fuse                 8      seconds on a demolition charge                                  live
+  st_demo_damage               600    demolition charge damage to buildings                           live
+
+18.8 Zones
+  st_zone_radius               512    a zone's radius unless the map sets one                         map load
+  st_zone_time                 30     seconds for one player to take a neutral zone                   live
+  st_zone_speedup              0.5    extra speed for each extra capturer                             live
+  st_zone_maxcap               6      most capturers that count                                       live
+  st_zone_links                1      zones can be taken only along links                             live
+  st_zone_score                5      scoreboard points per capturer                                  live
+  st_zone_capture_tickets      5      tickets for a capture                                           live
+  st_zone_tickets              1      tickets a held zone adds per tick                               live
+  st_zone_ticket_tick          30     seconds between zone tickets                                    live
+
+18.9 Winning
+  st_win_nodes                 1      every node refined                                              live
+  st_win_truck                 1      enemy truck destroyed                                           live
+  st_win_zones                 1      every zone held                                                 live
+  st_win_buildings             1      every enemy building destroyed                                  live
+  st_win_wipe                  1      enemy out of tickets and alive players                          live
+  st_win_hold                  60     seconds the nodes or zones must be held                         live
+  st_win_build_grace           300    seconds before an empty base can lose by buildings              live
+  st_timelimit                 0      minutes; 0 = no time limit                                      next
+
+18.10 AI, mutants and the screen
+  st_select_max                32     most AI selected at once                                        live
+  st_order_queue               4      orders a unit can queue                                         live
+  st_order_timeout             180    seconds without progress before an order lapses                 live
+  st_ai_leash                  600    how far a defender chases                                       live
+  st_ms_soldiers               0      msscript soldiers per side at the countdown                     next
+  st_mutants                   1      neutral mutant nests                                            next
+  st_mutant_max                16     most mutants alive                                              live
+  st_dots_max                  8      objective dots on one player's screen                           live
+
+18.11 Ranking
+  st_rank                      1      report Strategy matches to h9_compete                           live
+  st_rank_min_humans           4      proven humans needed on each side                               live
+  st_rank_min_minutes          15     least match length for a rated result                           live
+
+Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>,
+.forfeit (the core's); admin commands amx_st_start, amx_st_end <side>, amx_st_commander <player>.
+
+
+19. MILESTONES: WHAT EACH ONE SWITCHES ON
+----------------------------------------
+
+  M1  The lobby, the vote, mutiny, the countdown and the end. The commander's MENU (no RTS view).
+      Nodes, refineries and both pools. Every building except the Repair Depot and Helipad. Barricades.
+      Research items 1-5 and 11. Kits. Barracks and radio spawns, the barracks cut-off and the spawn and
+      loadout screen. Zones with links. Win conditions.
+      The HUD strip, dots and the M map. Bots on objectives. Ranking. The truck stands static (it cannot
+      drive yet). The auto-commander.
+  M2  The RTS view. The AI order set: Move, Attack-move, Attack, Capture, Defend, Hold, Follow and Release.
+  M3  Vehicles: buggy, APC (with its spawn), tank, artillery, Mech walker and the drivable truck. The
+      Repair Depot. Research 6-8. Board, Unload and Build/Repair orders.
+  M4  The Helipad and both helicopters. Research 9, 10 and 12. The Orbital Lance.
+  M5  msscript squads at scale. Mutant nests tuned. 128 players.
+  Before a milestone lands, its pieces are hidden: they are not shown greyed out.
+
+
+20. MAP REQUIREMENTS FOR h9_st_ MAPS
+-----------------------------------
+
+20.1 Name and size
+  * The name is h9_st_<name>, and it shows as "Strategy".
+  * The playable area is 16,000 to 24,000 units across, inside bigworld's +/-32,768. It is compiled as BSP2.
+  * The two bases are at least 12,000 units apart.
+  * Brushes: at most 26,000 of the 32,768 cap, all brushes counted (detail and brush entities included).
+    That leaves 20% headroom for fixes.
+  * Brush models: at most 400. Buildings, barricades and vehicles are studio models, not brush models.
+  * Map entities: at most 800 at run time. A full 128-player match has to fit under reTS's 2048-entity send
+    cap (docs\PLAYER_LIMIT_128.txt 6.2) together with: 128 players and their weapons; about 120 buildings
+    and 120 barricades for each side; 32 vehicles; up to 64 AI soldiers; 16 mutants; and projectiles.
+  * Ground everywhere a vehicle must go is no steeper than 30 degrees. Ramps are at least 256 wide. Roads
+    and passes are at least 384 wide.
+
+20.2 Entities. Every key is checked at load; a bad key is reported in the server log and the map still
+loads if it can.
+
+  info_st_base       One for each side: the truck's start spot and the middle of the base.
+                       team        1 or 2
+                       angles      the truck's facing
+                       radius      the base's build area (default st_build_radius_truck)
+                       barracks    "x y z yaw" of the free start barracks (11.0); without it, the
+                                   barracks is placed 600 in front of the truck
+  info_st_node       A resource node: 8 to 12 a map, at least 6.
+                       richness    0.5 to 2.0 (default 1.0)
+                       zone        the letter of the zone it lies in (it must lie inside that zone)
+                       home        0 for a field node, or 1 or 2 for a side's home node
+  info_st_zone       A control zone: 6 to 10 a map, one base zone for each side among them.
+                       letter      A, B, C...
+                       name        shown on the map, for example "Slag Works"
+                       radius      default st_zone_radius
+                       height      the height window (default 192)
+                       links       letters of linked zones, for example "B,D"; links work both ways
+                       base        0, or 1 or 2 for a side's base zone
+                       start       the holder at the countdown: 0, 1 or 2 (a base zone starts held by its
+                                   side)
+  func_st_nobuild    A brush volume where nothing can be placed: roads to keep open, the spawn yard and
+                     cliff edges.
+  Lobby spawns       Each side's spawn points in its base, as in every match mode (tier 0 of the map's spawn
+                     file, docs\CUSTOM_SPAWNPOINTS.txt).
+  info_ms_hold       Mutant nests: 3 to 6, in the field and near outlying nodes, never inside a base zone.
+
+  Every key can come from configs\strategy\<map>.ini instead, with [base], [node], [zone] and [nobuild]
+  sections and one line per entity. A server can then fix a map without recompiling it. The .ini wins over
+  the map.
+
+20.3 Layout rules
+  * The map is mirror-fair: each side has the same number of nodes, with the same total richness, at the
+    same zone distance from its base.
+  * Each base sits on a plateau with 2 or 3 ground ways in, and a flat area at least 3000 across for
+    building.
+  * The home node is inside the base zone. The richest nodes are in the middle zones.
+  * The zone links make at least two routes from base to base, so the front can turn.
+  * Every node can be reached by ground vehicles.
+  * Every zone has open ground at least 512 x 512 for a helicopter to land.
+  * RCBot waypoints come from export-map\waypoints.mjs. msscript points and the lurk net are no more than
+    4000 apart (16). Dark spots and the spawn file come from the export-map tools.
+  * Theme: HAVOC 9's apocalyptic wasteland. Ruined H9 industry, scorched craters, toxic pools, wrecks,
+    ridges and a dry riverbed. No faction art from any studied game.
+  * Previews (top-down, both bases and a middle zone) are sent to the owner before the map is installed.
+
+
+21. OPEN QUESTIONS FOR THE OWNER
+--------------------------------
+
+  Q1  Win rule: ANY one enabled condition wins (this sheet), or must a side meet ALL of them? "All"
+      would make matches very long.
+  Q2  Tickets: is a separate reinforcement pool (as Assault has, refilled by refineries and zones) right?
+      The alternative is having respawns cost credits from the commander's pool.
+  Q3  The engineer's own sentry turret: keep it as a class gadget (this sheet), or remove it so that only
+      the commander places defences?
+  Q4  Building up and repair: engineers only (this sheet), or any class at half speed?
+  Q5  Vehicles: the commander buys all of them, with players' requests approved in one click (this sheet).
+      Or should the commander set a vehicle budget that players spend themselves?
+  Q6  The auto-commander for sides with no human commander: keep it on by default?
+  Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes. Are these right?
+  Q8  Forward spawns (radios, APCs) work only while at least one barracks stands. This is the
+      coordinator's reading of the settled cut-off rule. Confirm?
+  Q9  Each side starts with one free, finished barracks, so that respawn works from the first second.
+      Otherwise the first deaths wait about 45 seconds for the first barracks. Keep it?
