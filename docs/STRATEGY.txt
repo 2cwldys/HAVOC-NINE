@@ -81,9 +81,15 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
     (1) human, or bots fill the side (tsm_bots), so a match never starts with an empty side.
   * An admin can cut the lobby short with amx_st_start.
+  * PENDING (core 2ef664aa): ts_matchmode has no native to start a match, so st_lobby_time,
+    st_lobby_min_side and amx_st_start are not registered yet. For now the lobby is the match mode's own
+    warmup, and the commander vote opens when the match's round starts. These three need a ts_matchmode
+    hook (a "start the match" native) or another plugin.
 
 2.2 COMMANDER VOTE (the last part of the lobby; both sides vote at the same time)
-  * Opens st_vote_time (30) seconds before the lobby ends. Each human sees a menu of their side's
+  * Opens st_vote_time (30) seconds before the lobby ends (for now, at the match's round start: 2.1). A
+    candidate with MORE than st_vote_majority (0.5) of his side's humans wins at once, before the time is
+    up (0: the vote always runs its time). Each human sees a menu of their side's
     volunteers and votes for one. Bots never vote and can never be candidates.
   * The candidate with the most votes wins. A tie goes to the candidate who volunteered first.
   * Volunteers but no votes cast: the earliest volunteer becomes commander.
@@ -345,7 +351,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
       - The sums still hold: the neutrals cost a side about 200 credits and about half a minute of tempo
         in the first 5 minutes.
   * The first tank (Heavy Chassis 700 + tank 800 = 1,500) can follow at about minute 9 to 11. Taking all
-    twelve research items (7,400) takes about 12 minutes of a typical side's spare income.
+    thirteen research items (7,900) takes about 12 to 13 minutes of a typical side's spare income.
   * At 64 a side the truck income (414) still roughly covers ordinary dying (370). Refinery income does
     not grow with players, so big matches have fewer vehicles per head. That is a first guess to look at
     in the 128 test.
@@ -381,8 +387,9 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
                   6000 on the side's map and to the
                   commander; needed for long-range artillery
                   marks and the Orbital Lance
-  Repair Depot    Repairs vehicles parked on it, 50 hp a      300   2000     40    2  Vehicle Factory
-                  second, and rearms them
+  Repair and      Repairs vehicles parked on it, 50 hp a      300   2000     40    2  Vehicle Factory
+  Refit Depot     second, rearms them, and refits them to
+                  another design (8.9.9)
   Helipad         Builds and rearms the helicopters           800   3000     75    1  Vehicle Factory + Rotor
                                                                                        Flight research
   MG Tower        Anti-infantry gun on a post: the           150   1000     20    8  Barracks
@@ -496,15 +503,16 @@ guesses.
   4   Demolitions             Breacher demolition charges 1 -> 3; a second frag for        350    60  --
                               the Assault and the Heavy
   5   Reinforced Barricades   Wall sections and gates; +50% health for all barricades      250    60  --
-  6   Heavy Chassis           The tank                                                     700   120  Vehicle Factory
+  6   Heavy Chassis           The light and medium tank chassis (8.9)                      700   120  Vehicle Factory
   7   Ballistics              Self-propelled artillery                                     600   120  6
   8   Walker Program          The Mech walker                                              800   150  6
   9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
   10  Gunship Armament        The gunship                                                  900   150  9
   11  Energy Weapons          The laser rifle (id 40) for the Assault and the Recon        600   120  2
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  Radar Mast + 11
+  13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
 
-  * The whole tree costs 7,400 credits. That is about 12 minutes of a typical side's spare income (4.5),
+  * The whole tree costs 7,900 credits. That is about 12 to 13 minutes of a typical side's spare income (4.5),
     but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
     same credits. A side has to choose an order: armour, air or infantry.
   * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
@@ -521,6 +529,9 @@ guesses.
   an overall cap: st_veh_max (12) vehicles standing, plus st_veh_scale (4) for every tier of the core's
   player tiers (tsm_scale_players), so 24 or more players, 40 or more, and so on. The command truck does
   not count.
+
+  From M3, these rows are the side's STOCK DESIGNS, and players can build others from parts (8.9). The
+  stock prices in 8.9.7 replace this table's costs and land within about 10% of them.
 
   Vehicle          Role                                Seats                          Health  Speed  Cost  Build  Cap  Needs
   ---------------  ----------------------------------  -----------------------------  ------  -----  ----  -----  ---  -----------------
@@ -565,7 +576,7 @@ guesses.
   * The enemy can never enter a side's vehicles (st_veh_steal 0).
   * Abandoned: a vehicle with nobody in it, farther than 2000 units from any teammate, for st_veh_abandon
     (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back.
-  * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair Depot repairs
+  * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair and Refit Depot repairs
     them faster (5.1).
 
 8.3 The APC as a spawn: see 11.2.
@@ -624,6 +635,168 @@ guesses.
         make it from a Strategy menu at the factory. With no factory left, the side has lost its HQ and
         can only fight on.
   * It is a win-condition target on its own (st_win_truck). It does not count toward st_win_buildings.
+
+
+8.9 Vehicle designs: chassis, engine, armour, weapons (SETTLED in intent, for M3; all numbers are first
+    guesses)
+  From M3 on, every vehicle the factory builds is built from a DESIGN: a chassis, an engine, armour plates
+  on each facing, and weapons in the chassis's slots. The rows of 8.1 become the side's STOCK designs
+  (8.9.7). They are always in the library, and their prices land within about 10% of 8.1's, so the
+  economy sums of 4.5 still hold. st_veh_custom 0 turns customisation off and leaves the stock designs only.
+
+8.9.1 Chassis
+  "Hull" is the chassis's own health, under the armour. "Max wt" is the most the design may weigh, in tons
+  (t): weapons plus plates. "Plates" is the most plates on any one facing. Slots: S small, M medium, L large.
+  A slot takes its own size or smaller.
+
+  Chassis        Base  Hull   Max wt  Top speed  Slots              Plates  Seats  Heat out  Build  Cap        Needs
+  -------------  ----  -----  ------  ---------  -----------------  ------  -----  --------  -----  ---------  ----------------
+  Buggy            80    400    3 t      900     S                     2      2      15/s      12   6          Vehicle Factory
+  APC             250   1200   10 t      600     S, M                  4      8      12/s      25   2          Vehicle Factory
+  Light tank      300   1500   10 t      600     M, S                  4      2      12/s      30   4 tanks    Heavy Chassis
+  Medium tank     380   2200   16 t      480     L, S                  6      2      12/s      40     in all   Heavy Chassis
+  Heavy tank      500   3000   24 t      380     L, M, S               8      3      10/s      55   (2 heavy)  Heavy Hull (13)
+  Artillery       300   1000   12 t      400     L (artillery gun      3      2      10/s      35   2          Ballistics
+                                                 only), S
+  Walker (Mech)   350   (8.5)   --       198     2 arms (8.9.4)       --      1       --       30   2          Walker Program
+  Transport heli  600   1400    8 t     1200     S                     2      8      14/s      50   1          Rotor Flight (M4)
+  Gunship         700   1600   10 t     1300     M, S                  3      2      14/s      60   1          Gunship Armament (M4)
+  Command truck   not customisable (8.8)
+
+  * Build time is the chassis's, plus st_veh_build_slot (3) seconds for each filled weapon slot.
+  * Seats: every weapon is mounted on a seat (the driver's or a gunner's), chosen in the designer. The
+    APC's and the transport's passenger seats carry no weapons.
+  * Research 13, HEAVY HULL (500 credits, 90 s, needs 6), is added to the tree (section 7) for the heavy
+    tank. Heavy Chassis now unlocks the light and medium tanks.
+
+8.9.2 Engines
+  The engine's cost is a share of the chassis's base cost. Its weight is part of the chassis.
+
+  Engine        Cost        Power  Heat out  Rear-hit damage to hull  Stall chance  Needs
+  ------------  ----------  -----  --------  -----------------------  ------------  --------------
+  Economy       +0%         0.80   x1.0      x1.0                       5%          --
+  Standard      +20%        1.00   x1.0      x1.0                       5%          --
+  Performance   +50%        1.25   x0.8      x1.2                      15%          --
+  Armoured      +40%        0.90   x1.0      x0.7                       0%          --
+  Fusion cell   +80%        1.35   x1.5      x1.0                      20%          Energy Weapons (11)
+
+  * SPEED: top speed = the chassis's top speed x power x (1.25 - 0.5 x load), kept between 0.4 and 1.15 of
+    the chassis's speed. Load is the design's weight divided by its max weight. With a Standard engine,
+    a design at half weight runs at the chassis's own speed, and a fully loaded one at 0.75 of it.
+    Acceleration follows the same factor.
+  * STALL: a hit that gets through the REAR armour into the hull has the engine's stall chance of
+    stopping the engine for st_veh_stall_time (3) seconds. A stalled vehicle cannot move, but can still
+    fire.
+  * Full throttle makes st_veh_throttle_heat (2) heat a second, doubled for the Performance engine.
+
+8.9.3 Armour plates
+  * Each design sets a number of plates on its FRONT, on its SIDES (the same number on the left and the
+    right) and on its REAR, up to the chassis's plate limit per facing.
+  * One plate weighs st_plate_weight (0.5) t, costs st_plate_cost (10) credits, and gives st_plate_armour
+    (150) armour points on its facing. Sides count twice: 2 side plates are 4 plates, 40 credits and 2 t.
+  * A hit lands on the facing it comes from: within 45 degrees of the nose is the front, within 45 degrees
+    of the tail is the rear, and the rest are the sides. Splash from within 30 degrees of straight above
+    (artillery, the Lance, a grenade on the roof) lands on the rear armour, the thinnest.
+  * A facing's armour takes the damage until it is gone. After that the hull takes it. When the hull
+    reaches 0, the vehicle is destroyed.
+  * Bullets still do st_vdmg_bullet_armour (0.10) to armour, and to the hull of every chassis but the buggy
+    and the transport (st_vdmg_bullet_light 0.5).
+  * Engineers and the depot repair the hull first, then the armour.
+  * More armour means more weight, and more weight means less speed (8.9.2). That is the trade.
+
+8.9.4 Weapons
+  Weapon            Size  Weight  Cost  Damage                         Rate         Heat a shot  Ammo  Needs
+  ----------------  ----  ------  ----  -----------------------------  -----------  -----------  ----  ------------------------
+  MG                S     0.5 t     30  33 a round (the M60's row)     9 a second   0.4          300   --
+  Heavy MG          M     1.5 t     80  60 a round                     6 a second   1.5          200   --
+  Grenade launcher  S     1.0 t     60  110, splash 250 (the frag's)   1 a second   6             30   --
+  Light cannon      M     2.0 t    150  200, splash 120                every 2 s    10            40   --
+  Cannon            L     4.0 t    250  350, splash 200                every 3 s    18            30   --
+  Missile launcher  M     2.0 t    200  400, guided along the aim      every 5 s    25            10   Anti-Armour Rockets (3)
+  Rocket pod        M     1.5 t    150  4 x 150 salvo, splash 200      every 6 s    30 a salvo    24   --
+  Artillery gun     L     5.0 t    300  300, splash 400 (8.4)          every 6 s    20            20   Ballistics (7)
+
+  * Splash falls off as the Mech's rocket does (8.4). Bullets keep the vehicle-armour rules above.
+  * The MG's 0.4 heat a round at 9 a second is 3.6 heat a second, so an MG alone never overheats. A
+    heavy tank firing a cannon, a missile launcher and a heavy MG together makes about 20 heat a second
+    against 10 out, so it overheats in about 12 seconds of full fire.
+  * The WALKER's two arms take only these: arm 1, the M60E3 (32, the default) or the Red Laser MG42 (42,
+    +40 credits); arm 2, the rocket launcher (41, the default) or a grenade launcher. They are the Mech's
+    own player weapons, so the walker has no heat and no plates. It keeps its x0.25 (8.5).
+  * AMMO is refilled at a Repair and Refit Depot, the factory pad or a Helipad. An engineer's E gives each
+    weapon a quarter of its ammo, once every tsm_eng_cooldown (30) seconds.
+
+8.9.5 Heat
+  * Every vehicle but the walker has HEAT, from 0 to 100. Weapons add their heat a shot, and full throttle
+    adds heat too (8.9.2). The chassis's "heat out", times the engine's, takes heat away every second.
+  * At st_veh_heat_warn (80) the heat bar on the HUD flashes, and a warning tone plays for the crew.
+  * At 100 the vehicle OVERHEATS: for st_veh_overheat_time (4) seconds no seat can fire and it cannot
+    move. It then restarts with 40 heat.
+
+8.9.6 Weapon groups
+  * Each seat's weapons are split into up to 3 GROUPS in the designer. Group 1 fires on attack, group 2 on
+    attack2, and group 3 on a new bind, +h9_vgroup3 (middle mouse by default). A group fires all its
+    weapons at once, each at its own rate.
+  * The default grouping is the biggest weapon on attack and the rest on attack2.
+
+8.9.7 Stock designs, and how they price (this is what keeps 4.5's sums true)
+  Design         Chassis + engine         Weapons (seat)                     Plates F/S/R  Weight     Cost  8.1 had
+  -------------  -----------------------  ---------------------------------  ------------  ---------  ----  -------
+  Buggy          Buggy + Standard         MG (gunner)                        1/0/0         1.0/3 t     136    150
+  APC            APC + Standard           MG (gunner)                        3/2/1         4.5/10 t    410    450
+  Light tank     Light + Standard         Light cannon (driver), MG (gunner) 3/2/1         6.5/10 t    620     --
+  Tank           Medium + Standard        Cannon (driver), MG (gunner)       4/2/1         9.0/16 t    826    800
+  Heavy tank     Heavy + Standard         Cannon (driver), Heavy MG          6/3/2         13.0/24 t  1100     --
+                                          (gunner), MG (2nd gunner)
+  Artillery      Artillery + Standard     Artillery gun (gunner)             1/1/1         7.0/12 t    700    650
+  Walker         Walker                   M60E3 + rocket launcher            --            --          530    500
+  Transport      Transport + Standard     MG (door gunner)                   1/1/1         2.5/8 t     790    900
+  Gunship        Gunship + Standard       Rocket pod (pilot), Heavy MG       2/1/1         5.5/10 t   1120   1200
+                                          (gunner)
+
+  * The economy still fits. The first tank is Heavy Chassis 700 + the stock Tank 826, about 1,530, so it
+    still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
+    engine, cannon, missile launcher, MG, 8/6/4 plates), about 2.4 minutes of a typical side's spare
+    income (+637 a minute, 4.5). The vehicle caps, not the prices, stay the real limit on armour.
+  * The research tree, with Heavy Hull, now costs 7,900 credits: about 12 to 13 minutes of typical spare
+    income.
+
+8.9.8 The design library (SETTLED: the commander still buys)
+  * Each side has a LIBRARY: the stock designs, which cannot be deleted, plus up to st_design_max (16)
+    saved designs. They are kept on the server per side (configs\strategy\designs.ini, [msr] and [ins]),
+    so a side keeps them from match to match.
+  * Only the commander saves, renames and deletes saved designs. Names are up to 24 characters, filtered
+    as player names are.
+  * The DESIGNER is an H9 VGUI window, opened at a factory terminal, from the M map, or by the commander in
+    the truck. It shows the chassis, the engine, a slider for each facing's plates, and the slots and
+    groups. As you change it, it shows the live cost, the weight against the max, the top speed, the
+    armour per facing, and the heat a second at full fire against the heat out. A design over its weight
+    or missing its research cannot be saved or requested. The server checks every design again.
+  * PLAYERS open the library and REQUEST a design. The request reaches the commander's queue with its
+    cost, and he approves it in one click (SETTLED). A player may also request a design of his own. The
+    commander sees it in full, and can approve it once, or approve it and save it to the library. Each
+    player can have st_veh_request_max (1) request waiting.
+
+8.9.9 Refits
+  * A vehicle parked on a REPAIR AND REFIT DEPOT, or on its factory's pad, can be REFITTED to any design
+    of the SAME chassis, from the library or a new one.
+  * Cost: the new design's cost minus the vehicle's current design cost.
+      - If that is more than 0, the commander approves it in one click, and the pool pays the difference.
+      - If it is 0 or less, the refit needs no approval, and the pool gets st_refit_refund (0.5) of the
+        difference back.
+  * Time: st_refit_time (10) seconds, plus st_refit_part_time (2) for each changed engine, weapon or
+    facing. During a refit the vehicle cannot move or fire. Its crew may stay in.
+  * A refit also rearms the vehicle. It does not repair: the depot repairs separately, and for free.
+
+8.9.10 Colour skins
+  Every vehicle model ships four skins, as skin families in one .mdl:
+    0  NEUTRAL: weathered grey and olive. Used in the designer's preview, in the lobby display, and on
+       neutral or abandoned hulks.
+    1  MSR blue.
+    2  Insurgent (Insurrection) red.
+    3  WRECKED: burnt black and rust, used for wrecks.
+  Damage between full health and a wreck is shown with smoke and sparks under 50% and 25%, not extra
+  skins. The skins are HAVOC 9's own art (haiku-made, previewed against TS props before install).
 
 
 9. THE ORBITAL LANCE (laser barrage)
@@ -767,7 +940,11 @@ guesses.
 
 11.1 Waves
   * Each side has a respawn wave every st_respawn_wave (10) seconds. A dead player comes back on the next
-    wave after at least st_respawn_min (5) seconds dead.
+    wave after at least st_respawn_min (5) seconds dead. (PENDING: the core does not register
+    st_respawn_min. ts_matchmode's tsm_respawn_seconds already does this job, so that is the cvar to set
+    for now.)
+  * Before the match is in play (the vote and the countdown), a side respawns at its own base, barracks
+    or not, while st_base_respawn is 1 (the default). At 0, the barracks rule holds from the vote on.
   * Each respawn is paid as st_respawn_mode says (4.4): by default, credits from the pool (11.4). If the
     pool cannot pay, the dead wait in order of death until it can.
   * Spawn protection is 2 seconds, as TS has. It is st_spawn_protect_forward (3) at a radio or an APC.
@@ -873,12 +1050,14 @@ guesses.
     is neutral and has had no player of either side in it for that long gets its full set of defenders
     back. A zone a side holds never respawns defenders.
   * Killing a defender gives scoreboard points (as a bot kill does), but no credits and no rating.
-  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants. The mutants share
+  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants (36 soldiers until mutant
+    placement lands). The mutants share
     LURK_MAX 32 with the roaming hordes (st_mutant_max, 12 by default; section 16). If a map would pass 32,
     the extra mutant defenders become soldiers.
-  * Milestone: mutant defenders work in M1, since mutants already fight everyone. Neutral SOLDIERS need the
-    "foes from pev->team" work that lands early in M1 (the plan's M5 note), and fall back to mutants until
-    it does.
+  * Milestone: neutral SOLDIERS work in M1. The core sends them as msscript guard posts of side 99, and
+    the foes line (st_foes, arp_h9_guard_foes) makes them fight both sides. msscript cannot yet put a
+    mutant at a point, so until it can, st_neutral_kind mutants and mixed are SOLDIERS too, and the
+    server log says so. Mutant defenders switch on when msscript can place a mutant at a point.
   * Bots: the plugin publishes each zone's "defended" state and its defenders as attack targets, so RCBots
     clear a zone before trying to stand in it.
   * THE CORE (ts_strategy.sma) sends the soldiers as msscript guard posts of side 99 (four a post) at the
@@ -1120,14 +1299,22 @@ ts\mapconfigs\<map>.cfg for one map. "Live" means a change counts within a secon
 countdown.
 
 18.1 Mode and flow
-  st_enabled                   1      the mode on, on h9_st_ maps                                     next map
-  st_lobby_time                90     seconds of lobby before the match                               next
+  st_enabled                   1      1: every h9_st_ map plays Strategy; 0: off everywhere; 2, in a  next map
+                                      map's own mapconfig only: that map plays Strategy whatever its
+                                      name
+  st_gamedesc                  Strategy  the game's name in the server browser and on the Discord card next map
+  st_lobby_time                90     seconds of lobby before the match (PENDING: 2.1)                next
   st_lobby_min_side            1      humans (or bot fill) needed on each side before the lobby ends  live
+                                      (PENDING: 2.1)
   st_vote_time                 30     seconds of commander voting, at the end of the lobby            next
+  st_vote_majority             0.5    more than this share of a side's humans wins the vote at once;  live
+                                      0 = the vote always runs its time
   st_vote_draft_time           15     extra seconds when nobody volunteered                           next
   st_countdown                 10     seconds of countdown before going live                          next
-  st_end_time                  15     seconds of end screen before the lobby                          live
+  st_end_time                  15     seconds of end screen before the lobby (PENDING: not            live
+                                      registered by the core; needs a ts_matchmode hook or a plugin)
   st_auto_commander            1      a scripted commander for sides with no human commander          live
+                                      (PENDING: not registered by the core; another plugin's job)
 
 18.2 Commander
   st_cmd_menu_reach            512    M1: the commander's menu works within this of his deployed truck live
@@ -1194,6 +1381,22 @@ countdown.
   st_veh_steal                 0      1: the enemy may enter a side's vehicles                        live
   st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
   st_veh_recycle               0.25   refund for a recycled vehicle                                   live
+  st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live
+  st_veh_heavy_max             2      heavy tanks per side, inside the tank cap of 4                  live
+  st_veh_build_slot            3      extra build seconds for each filled weapon slot                 live
+  st_veh_request_max           1      vehicle requests one player may have waiting                    live
+  st_design_max                16     saved designs per side, besides the stock designs               live
+  st_plate_cost                10     credits an armour plate costs                                   live
+  st_plate_weight              0.5    tons an armour plate weighs                                     live
+  st_plate_armour              150    armour points a plate gives its facing                          live
+  st_veh_heat_warn             80     heat at which the warning starts                                live
+  st_veh_overheat_time         4      seconds an overheated vehicle cannot fire or move               live
+  st_veh_throttle_heat         2      heat a second at full throttle (x2 for Performance)             live
+  st_veh_stall_time            3      seconds a stalled engine stops the vehicle                      live
+  st_refit_time                10     base seconds of a refit                                         live
+  st_refit_part_time           2      extra refit seconds for each changed part                       live
+  st_refit_refund              0.5    share of a cheaper refit's difference given back                live
+  (The chassis, engine and weapon tables of 8.9 are config lines in configs\ts_strategy.cfg, not cvars.)
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
@@ -1222,8 +1425,12 @@ countdown.
   st_respawn_cost              10     credits a respawn costs, times the class weight; 0 = free       live
   st_class_cost        "1,1,1,2,1,1,2,1"  class weights for a respawn, tsm_class1..8                   next
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
+  st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
+                                      barracks or not; 0: the barracks rule holds from the vote on
   st_respawn_wave              10     seconds between waves                                           live
-  st_respawn_min               5      least seconds dead before a wave takes you                      live
+  st_respawn_min               5      least seconds dead before a wave takes you (PENDING: not        live
+                                      registered by the core; ts_matchmode's tsm_respawn_seconds does
+                                      this now)
   st_spawn_protect_forward     3      spawn protection at radios and APCs                             live
   st_radio_health              250    respawn radio hp                                                live
   st_radio_charges             8      spawns a radio holds                                            live
@@ -1246,6 +1453,8 @@ countdown.
   st_neutral_kind              mixed  soldiers, mutants or mixed (12.5)                               next
   st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
                                       0 = never
+  st_neutral_model             soldier  the defenders' player model (a models\player folder or a     next
+                                      .mdl); used where the map's guards.ini names it
 
 18.8a Tickets mode only (st_respawn_mode tickets; ignored otherwise)
   st_tickets_base              300    tickets at the countdown                                        next
@@ -1278,6 +1487,15 @@ countdown.
   st_mutants                   1      roaming neutral mutant nests                                    next
   st_mutant_max                12     most roaming mutants alive (defenders are extra; 32 in all)     live
   st_dots_max                  8      objective dots on one player's screen                           live
+  st_foes                      1      tell msscript and RCBot whom each side fights                   live
+                                      (arp_h9_guard_foes, from each living player's team)
+  st_hud                       1      server-drawn HUD lines (credits, tickets, commander, zones,     live
+                                      votes, holds, respawn state) until the client's HUD strip comes
+
+18.10b The world
+  st_sandstorm_every           20     minutes between sandstorms (h9_weather_set sandstorm); 0 =      live
+                                      the weather is left alone
+  st_sandstorm_for             4      minutes each sandstorm blows                                    live
 
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
@@ -1291,7 +1509,8 @@ countdown.
   st_rank_min_minutes          15     least match length for a rated result                           live
 
 Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>,
-.forfeit (the core's); admin commands amx_st_start, amx_st_end <side>, amx_st_commander <player>.
+.forfeit (the core's); admin commands amx_st_start (PENDING: 2.1), amx_st_end <side>,
+amx_st_commander <player>.
 
 18.12 Only in Strategy: what is gated, and how (SETTLED: everything made for Strategy appears only in Strategy)
   THE ONE CHECK is st_active() in include\st_api.inc: true only where ts_strategy.amxx claimed the map from
@@ -1309,23 +1528,25 @@ Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny,
   * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
     havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
     its own tag. No other mode's behaviour changes.
-  * The core's own cvars not listed above: st_gamedesc, st_vote_majority, st_base_respawn, st_foes, st_hud,
-    st_neutral_model, st_sandstorm_every, st_sandstorm_for (COMMANDS.txt, STRATEGY).
+  * The core's own cvars are all in the lists above (synced with core 2ef664aa's configs\ts_strategy.cfg).
+    Those marked PENDING are in this sheet but not yet registered by the core.
 
 
 19. MILESTONES: WHAT EACH ONE SWITCHES ON
 ----------------------------------------
 
   M1  The lobby, the vote, mutiny, the countdown and the end. The commander's MENU (no RTS view).
-      Nodes, refineries and both pools. Every building except the Repair Depot and Helipad. Barricades.
+      Nodes, refineries and both pools. Every building except the Repair and Refit Depot and the Helipad. Barricades.
       Research items 1-5 and 11. Kits. Barracks and radio spawns, the barracks cut-off and the spawn and
-      loadout screen. Zones with links, and neutral defenders (mutants at once; soldiers once the
-      foes work lands). Win conditions. World markers, the radar and the team chat window.
+      loadout screen. Zones with links, and neutral defenders (soldiers at once; mutants once msscript
+      can place a mutant at a point). Win conditions. World markers, the radar and the team chat window.
       The HUD strip, dots and the M map. Bots on objectives. Ranking. The truck stands static (it cannot
       drive yet). The auto-commander.
   M2  The RTS view. The AI order set: Move, Attack-move, Attack, Capture, Defend, Hold, Follow and Release.
-  M3  Vehicles: buggy, APC (with its spawn), tank, artillery, Mech walker and the drivable truck. The
-      Repair Depot. Research 6-8. Board, Unload and Build/Repair orders.
+  M3  Vehicles: buggy, APC (with its spawn), light, medium and heavy tanks, artillery, the Mech walker and
+      the drivable truck. VEHICLE DESIGNS (8.9): the designer, the library, refits, heat, weapon groups and
+      the four skins. The Repair and Refit Depot. Research 6-8 and 13. Board, Unload and Build/Repair
+      orders. (The helicopters' designs come with M4.)
   M4  The Helipad and both helicopters. Research 9, 10 and 12. The Orbital Lance.
   M5  msscript squads at scale. Mutant nests tuned. 128 players.
   Before a milestone lands, its pieces are hidden: they are not shown greyed out.
