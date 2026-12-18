@@ -4789,6 +4789,12 @@ bool:strategy_map()
 	return equali(name, "h9_st_", 6) != 0;
 }
 
+/// Whether Strategy (ts_strategy.amxx) has claimed this map as its mode: an h9_st_ map, or one whose mapconfig sets st_enabled 2.
+bool:strategy_claimed()
+{
+	return equali(g_mode_name, "strategy") != 0;
+}
+
 precache_hands()
 {
 	new mode = get_pcvar_num(g_cv_customhands);
@@ -19893,6 +19899,13 @@ perk_use(id)
 	if (perk != TSM_PERK_BREACHER)
 	{
 		breach_door_refusal(id);
+	}
+
+	// H9 Strategy: where Strategy claims the map, a Medic heals with his medpack (st_medic.amxx, docs\STRATEGY.txt 10.3) and E on a
+	// teammate is the Strategy context menu's: the perk's own E-heal is off there. Every other mode keeps it as it was.
+	if (perk == TSM_PERK_MEDIC && strategy_claimed())
+	{
+		return;
 	}
 
 	if (perk != TSM_PERK_ENGINEER && perk != TSM_PERK_BREACHER && perk != TSM_PERK_MEDIC)

@@ -136,8 +136,38 @@ static void TestMotes()
 	CHECK(MotesDue(5.0f, carry) == (int)(0.25f * kMoteRate)); // a stalled frame does not burst
 }
 
+static void TestStatus()
+{
+	CHECK(Bars(4, 4) == 4 && Bars(3, 4) == 3 && Bars(2, 4) == 2 && Bars(1, 4) == 1 && Bars(0, 4) == 0);
+	CHECK(Bars(1, 8) == 1);  // one left of eight: a bar, never an empty screen
+	CHECK(Bars(5, 8) == 3);  // rounded up
+	CHECK(Bars(9, 8) == 4);  // more than the most: full
+	CHECK(Bars(3, 0) == 0 && Bars(-1, 4) == 0);
+	Status s;
+	CHECK(StatusModel(s, 0.0f) == 4); // nothing heard: full and ready
+	const unsigned char m1[3] = {2, 4, 40};
+	CHECK(ReadStatus(m1, 3, 10.0f, s));
+	CHECK(StatusModel(s, 10.0f) == 7);  // two bars, cooling 4 s
+	CHECK(StatusModel(s, 13.9f) == 7);
+	CHECK(StatusModel(s, 14.01f) == 2); // the cooldown over
+	const unsigned char m2[3] = {0, 4, 0};
+	CHECK(ReadStatus(m2, 3, 20.0f, s) && StatusModel(s, 20.0f) == 0); // empty
+	CHECK(!ReadStatus(m2, 2, 20.0f, s) && !ReadStatus(nullptr, 3, 20.0f, s));
+	CHECK(StatusModel(s, 20.0f) == 0); // a bad message changed nothing
+	for (int k = 0; k < 10; k++)
+		CHECK(StatusModel(Status{true, k % 5, 4, k >= 5 ? 1e9f : 0.0f}, 1.0f) == (k % 5) + (k >= 5 ? 5 : 0));
+	// the body number: the donor's glock has studio 1, silencer 2, light 2, main 1, glow 1, then status 10 at base 4
+	CHECK(BodyWith(0, 4, 10, 7) == 28);
+	CHECK(BodyWith(28, 4, 10, 2) == 8);
+	CHECK(BodyWith(3, 4, 10, 2) == 11);   // the silencer and light bits (1, 2) kept
+	CHECK(BodyWith(3 + 40, 4, 10, 0) == 43); // and a later bodypart's (base 40)
+	CHECK(BodyWith(0, 4, 10, 99) == 36);  // past the last: the last
+	CHECK(BodyWith(5, 0, 10, 3) == 5);    // no such bodypart: as it was
+}
+
 int main()
 {
+	TestStatus();
 	TestChannels();
 	TestProgress();
 	TestBeam();

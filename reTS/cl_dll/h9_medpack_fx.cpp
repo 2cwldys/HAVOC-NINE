@@ -11,6 +11,9 @@
 #include "event_api.h"
 #include "event_args.h"
 #include "r_efx.h"
+#include "com_model.h"
+#include "studio.h"
+#include "parsemsg.h"
 #include "h9_medpack_fx.h"
 #include "h9_medpack_calc.h"
 #include "../dlls/ts_weapon_info.h"
@@ -34,6 +37,7 @@ float s_lastFrame = 0.0f;
 float s_moteCarry = 0.0f;
 int s_glow = 0;  // sprites/glow01.spr, loaded on first use
 int s_beam = 0;  // sprites/laserbeam.spr
+Status s_status; // the user's own medpack: charges, the most, the cooldown (H9StMed)
 
 const char* const kSndChannel = "h9/medpack/channel.wav";
 const float kGreen[3] = {0.3f, 1.0f, 0.55f};
@@ -144,9 +148,40 @@ void Burst(int patient)
 }
 } // namespace
 
+static int MsgStatus(const char* pszName, int iSize, void* pbuf)
+{
+	ReadStatus((const unsigned char*)pbuf, iSize, Now(), s_status);
+	return 1;
+}
+
+void H9Medpack_Init()
+{
+	gEngfuncs.pfnHookUserMsg("H9StMed", MsgStatus);
+}
+
+void H9Medpack_ViewBody(cl_entity_t* ent, model_t* model, void* studioHeader)
+{
+	if (ent == nullptr || model == nullptr || studioHeader == nullptr)
+		return;
+	const size_t n = strlen(model->name);
+	const char* tail = "v_medpack.mdl";
+	const size_t t = strlen(tail);
+	if (n < t || strcmp(model->name + n - t, tail) != 0)
+		return;
+	const studiohdr_t* hdr = (const studiohdr_t*)studioHeader;
+	const mstudiobodyparts_t* parts = (const mstudiobodyparts_t*)((const byte*)hdr + hdr->bodypartindex);
+	for (int i = 0; i < hdr->numbodyparts; i++)
+		if (strcmp(parts[i].name, "medpack_status") == 0)
+		{
+			ent->curstate.body = BodyWith(ent->curstate.body, parts[i].base, parts[i].nummodels, StatusModel(s_status, Now()));
+			return;
+		}
+}
+
 void H9Medpack_VidInit()
 {
 	s_channels.Clear();
+	s_status = Status(); // a new map: nothing heard yet
 	s_flashAt = s_numberAt = -100.0f;
 	s_numberHp = 0;
 	s_glow = s_beam = 0; // the models are the next map's

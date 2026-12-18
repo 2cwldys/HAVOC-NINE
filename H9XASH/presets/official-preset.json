@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_medic.amxx",
-      "sha256": "58e0f73fafe7fa32882378d898a1a913db5e44c2ca0a3d1300f755ce429c895f",
+      "sha256": "7d1e20580196fbe1766cb90b65d72f2d60d18b9594da7a6ecb79dbded02782ba",
       "note": "build 1.74"
     },
     {
@@ -334,7 +334,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "62e061d507b43e705e3963abde78802886dad8d45ba646e007bc6bc66473eab8",
+      "sha256": "dbf6fcbf707bc0cfd69df0c2de99ebe3813921af26c17bde81ce23148376db90",
       "note": "build 1.74"
     },
     {

@@ -1025,7 +1025,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_mech_trails` | `1` | a bullet and its trail flown from the barrels to where the shot lands |
 | `tsm_medic_cooldown` | `15.0` | seconds between heals |
 | `tsm_medic_glow` | `1.5` | seconds of the red glow on the healed |
-| `tsm_medic_heal` | `50` | Hit points per heal. |
+| `tsm_medic_heal` | `50` | health per heal (not where Strategy claims the map: there the Medic heals with the medpack, st_medpack_heal) |
 | `tsm_medic_range` | `96` | how far the heal reaches |
 | `tsm_medic_shell` | `16` | that glow's thickness |
 | `tsm_medic_sound` | `items/medshot4.wav` | The sounds the two perks play, heard by anyone nearby rather than only by the two players involved. |

@@ -7276,7 +7276,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_tsm_forcedoor         0          1 lets an admin's tsm_opendoor work
 
  -- Medic
- tsm_medic_heal            50         health per heal
+ tsm_medic_heal            50         health per heal (not where Strategy claims the
+                                      map: there the Medic heals with the medpack,
+                                      st_medpack_heal)
  tsm_medic_cooldown        15.0       seconds between heals
  tsm_medic_range           96         how far the heal reaches
  tsm_medic_glow            1.5        seconds of the red glow on the healed

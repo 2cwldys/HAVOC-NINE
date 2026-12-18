@@ -33,7 +33,8 @@
  * event events/h9_stwork.sc with iparam2 3 (TS_STWORK_MEDPACK): invoker the medic, iparam1 the player pointed at (0 none), bparam2 1
  * for the right button. This plugin reads it (fakemeta's FM_PlaybackEvent) and plays the same event back for the clients to draw
  * (reTS cl_dll\h9_medpack_fx.cpp): iparam2 4 START (fparam1 the channel's seconds), 5 DONE (fparam1 the health given), 6 STOP,
- * 7 DENIED (to the medic alone); invoker the medic, iparam1 the patient.
+ * 7 DENIED (to the medic alone); invoker the medic, iparam1 the patient. The medpack's back screen hears of the charges and the cooldown
+ * from the message H9StMed (send_status), to the holder alone.
  *
  * ONLY IN STRATEGY. Off an h9_st_ map the event is not precached, no hook or timer is made and every native answers 0; with
  * ts_strategy missing the native filter lets it load, inert.
@@ -68,6 +69,7 @@
 // why a heal cannot start or broke off: ST_MED_* (include\st_medic.inc)
 
 new g_event;                        // events/h9_stwork.sc's index; 0 off a Strategy map
+new g_msg_status;                   // the message H9StMed (the medpack's back screen); 0 off a Strategy map
 new g_maxplayers;
 new bool:g_have_st = true;          // cleared by the native filter: ts_strategy missing
 new bool:g_have_tsm = true;         // ts_matchmode missing
@@ -127,6 +129,7 @@ public plugin_precache()
 	if (equali(map, "h9_st_", 6))
 	{
 		g_event = engfunc(EngFunc_PrecacheEvent, 1, MD_EVENT);
+		g_msg_status = engfunc(EngFunc_RegUserMsg, "H9StMed", 3);
 	}
 }
 
@@ -333,6 +336,28 @@ play(medic, patient, kind, Float:f1, flags = FEV_RELIABLE)
 	engfunc(EngFunc_PlaybackEvent, flags, medic, g_event, 0.0, origin, angles, f1, 0.0, patient, kind, 0, 0);
 }
 
+/*
+ * The medpack's back screen in its holder's first-person view (reTS cl_dll\h9_medpack_fx.cpp): the message H9StMed to him alone,
+ * byte his charges, byte the most he carries (st_medpack_charges; 0 for anyone but a Medic), byte the cooldown left in tenths of a
+ * second (at most 25.5). Sent when any of them changes: an arm, a heal landing or broken off, a refill, a charge back on its own.
+ * Never to a bot. A game without the medpack's client has no hook for it and passes it by.
+ */
+send_status(id)
+{
+	if (g_msg_status <= 0 || !valid_id(id) || is_user_bot(id))
+	{
+		return;
+	}
+	new bool:medic = active() && is_medic(id);
+	new most = medic ? clamp(get_pcvar_num(g_cv_charges), 0, 255) : 0;
+	new tenths = medic ? clamp(floatround((g_ready_at[id] - get_gametime()) * 10.0, floatround_ceil), 0, 255) : 0;
+	message_begin(MSG_ONE, g_msg_status, _, id);
+	write_byte(medic ? clamp(g_charges[id], 0, 255) : 0);
+	write_byte(most);
+	write_byte(tenths);
+	message_end();
+}
+
 /* ---- a heal ---------------------------------------------------------------------------------------------------- */
 
 /// Starts a heal when every check passes; else tells the medic why (say false: a menu's question, nothing told). 1 started.
@@ -365,6 +390,7 @@ break_heal(medic, const why[] = "")
 	}
 	g_patient[medic] = 0;
 	g_ready_at[medic] = floatmax(g_ready_at[medic], get_gametime() + get_pcvar_float(g_cv_retry));
+	send_status(medic);
 	play(medic, target, MD_STOP, 0.0);
 	if (why[0] && is_user_connected(medic) && !is_user_bot(medic))
 	{
@@ -405,6 +431,7 @@ land_heal(medic)
 		// full already (another medic, an Armory): nothing used
 		g_ready_at[medic] = get_gametime() + get_pcvar_float(g_cv_retry);
 		play(medic, target, MD_STOP, 0.0);
+		send_status(medic);
 		return;
 	}
 	set_user_health(target, after);
@@ -416,6 +443,7 @@ land_heal(medic)
 		g_recharge_at[medic] = now + get_pcvar_float(g_cv_recharge);
 	}
 	play(medic, target, MD_DONE, float(given));
+	send_status(medic);
 
 	new most = get_pcvar_num(g_cv_charges);
 	if (!is_user_bot(medic))
@@ -506,6 +534,7 @@ public task_tick()
 			{
 				g_charges[m]++;
 				g_recharge_at[m] = now + every;
+				send_status(m);
 			}
 		}
 	}
@@ -565,11 +594,14 @@ public tsm_armed(id)
 	if (!active() || !is_medic(id))
 	{
 		g_charges[id] = 0;
+		g_ready_at[id] = 0.0;
+		send_status(id);
 		return;
 	}
 	g_charges[id] = max(get_pcvar_num(g_cv_charges), 0);
 	g_ready_at[id] = 0.0;
 	g_recharge_at[id] = get_gametime() + get_pcvar_float(g_cv_recharge);
+	send_status(id);
 	if (!g_told[id] && !is_user_bot(id))
 	{
 		g_told[id] = true;
@@ -621,5 +653,6 @@ public nat_refill(plugin, params)
 		return 0;
 	}
 	g_charges[id] = St_MedChargesAfter(g_charges[id], true, get_pcvar_num(g_cv_charges));
+	send_status(id);
 	return 1;
 }

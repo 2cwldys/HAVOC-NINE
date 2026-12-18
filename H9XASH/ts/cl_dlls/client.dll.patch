@@ -58,9 +58,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 (the merge of origin/main into strategy-mode) is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 183)
                 the build of 2026-12-18 12:00 is both targets, on the strategy-mode branch from the shared tree (the Strategy UI pass's work then under way, items 184 and on, is in it), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client (item 190)
                 the build of 2026-12-18 12:15 is target client alone, on the strategy-mode branch from the shared tree after a39fee9c, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (items 184 to 187)
-Size          : 3273216 bytes
-SHA256        : D3C34C27388E8FD7C57DEDDC8CC7B67485ADC46768A46A3E931EA7074A2C00BF
-MD5           : 42701C4BEA8892D8600E59A1614A688D
+                the build of 2026-12-18 later is target client alone, on the strategy-mode branch from the shared tree after 121f16a1, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 191; it has mp.dll change 77's press gate, item 190's note)
+Size          : 3273728 bytes
+SHA256        : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6
+MD5           : E3C11687DDC70DF0CE5BC0DCBF8FFB29
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2905,3 +2906,19 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 42701C4BEA8892D8600E59A1614A688D
     client.dll SHA256 : D3C34C27388E8FD7C57DEDDC8CC7B67485ADC46768A46A3E931EA7074A2C00BF
+
+191. The medpack's back screen, live (2026-12-18; docs\STRATEGY.txt 10.3; with st_medic.amxx's H9StMed; branch strategy-mode)
+   v_medpack.mdl has a bodypart "medpack_status" of ten submodels (export-weapons\medpack\build\models.mjs), the back panel's screen
+   in ten pictures (medpack_status.bmp, fullbright): bars 0 to 4, plus 5 while cooling down. h9_medpack_fx.cpp: H9Medpack_Init hooks
+   H9StMed (st_medic: byte charges, byte the most, byte the cooldown left in tenths; to the holder alone); H9Medpack_ViewBody, which
+   StudioModelRenderer.cpp calls before the view model is drawn, sets that bodypart's submodel on v_medpack.mdl and its team hands
+   copies (by the bodypart's name and base, the other bodyparts' bits kept): the charges as bars (quarters of the most, rounded up),
+   amber while cooling down, an empty screen outlined in red at none; with nothing heard, full and ready. h9_medpack_calc.h: Status,
+   Bars, StatusModel, ReadStatus, BodyWith. hud.cpp: H9Medpack_Init. h9_ownweapons.cpp: v_medpack.mdl 799916 bytes, FNV-1a 64
+   FC32689DAA32093D (was 762040, D61F230C1D06956C).
+   Tests of this build: medpack_test 110 passed (29 new: the bars, the submodel, the message, the body number); ctxanim_test,
+   shovepose_test and implantpose_test view on 443 models (v_medpack and its 8 team hands copies again among them) 0 failures. Not
+   seen in a game yet.
+
+    client.dll MD5 : E3C11687DDC70DF0CE5BC0DCBF8FFB29
+    client.dll SHA256 : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6

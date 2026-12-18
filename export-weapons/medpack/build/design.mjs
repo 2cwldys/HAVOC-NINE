@@ -50,7 +50,9 @@ put("frame", G, B(c.x0 - 0.12, -c.y - 0.1, c.z0, c.x1 + 0.08, c.y + 0.1, c.z0 + 
 if (!FIRST) put("frame", G, B(c.x0 - 0.3, -c.y - 0.08, c.z0 + 0.3, c.x0 + 0.5, c.y + 0.08, c.z1 + 0.05, { bevel: 0.15, cut: 0.3 }));
 // the back panel: a dark bezel and a status screen facing the holder (three charge bars and a plus)
 put("frame", G, B(c.x0 - 0.1, -1.0, -3.75, c.x0 + 0.05, 1.0, -1.55));
-put("rear", G, B(c.x0 - 0.14, -0.82, -3.58, c.x0 - 0.1, 0.82, -1.72));
+// the screen itself: in third person a fixed picture (four bars); in first person it is the bodypart "medpack_status" that
+// models.mjs adds, ten pictures of the charges and the cooldown that the client picks from (cl_dll\h9_medpack_fx.cpp)
+if (!FIRST) put("rear", G, B(c.x0 - 0.14, -0.82, -3.58, c.x0 - 0.1, 0.82, -1.72));
 put("frame", G, B(c.x1 - 0.55, -c.y - 0.08, c.z0 + 0.3, c.x1 + 0.02, c.y + 0.08, c.z1 + 0.05, { bevel: 0.15, cut: 0.3 }));
 // a folded carry handle on top, behind the display: two hinge blocks and the grip bar between them
 put("frame", G, B(7.85, -0.95, c.z1 - 0.05, 8.5, -0.55, c.z1 + 0.32, { bevel: 0.08 }), B(7.85, 0.55, c.z1 - 0.05, 8.5, 0.95, c.z1 + 0.32, { bevel: 0.08 }));
@@ -147,17 +149,44 @@ const PAINTS = {
     return plus ? [0.3, 1, 0.55] : [0.04, 0.12, 0.08];
   },
   led: (a, b) => mix([0.3, 1, 0.5], [0.7, 1, 0.8], noise(a * 5, b * 5, 51)),
-  // the back panel's screen (1.64 wide, 1.86 high): a plus at its top, three charge bars under it, a thin frame line
-  rear: (a, b) => {
-    let col = [0.01, 0.07, 0.04];
-    if (a < 0.06 || a > 1.58 || b < 0.06 || b > 1.8) col = [0.08, 0.35, 0.18];
-    const u = a - 0.82, v = b - 0.52;
-    if ((Math.abs(u) < 0.08 && Math.abs(v) < 0.26) || (Math.abs(v) < 0.08 && Math.abs(u) < 0.26)) col = [0.4, 1, 0.6];
-    for (let k = 0; k < 3; k++) if (Math.abs(b - (1.0 + k * 0.26)) < 0.08 && a > 0.3 && a < 1.34) col = k < 3 ? [0.3, 1, 0.5] : col;
-    return col;
-  },
+  // the back panel's screen in third person: full, ready
+  rear: (a, b) => statusPaint(a, b, 4, false),
 };
 const GLOWS = ["screen", "vial", "ring", "emblem", "led", "rear"];
+
+// The back panel's status screen (1.64 wide, 1.86 high, a and b in units from its top left as the holder sees it): a plus at its
+// top, four charge bars under it filling from the bottom, a thin frame. Ready: green. Cooling down: the plus and the bars a dim
+// amber. Empty (no charge, not cooling): a grey plus over four empty bars outlined red, a red frame.
+function statusPaint(a, b, bars, cooling) {
+  const empty = bars === 0 && !cooling;
+  const on = cooling ? [0.75, 0.42, 0.06] : [0.3, 1, 0.5];
+  const off = cooling ? [0.1, 0.06, 0.02] : [0.03, 0.14, 0.08];
+  let col = cooling ? [0.04, 0.025, 0.01] : [0.01, 0.07, 0.04];
+  if (a < 0.06 || a > 1.58 || b < 0.06 || b > 1.8) col = empty ? [0.45, 0.06, 0.04] : cooling ? [0.35, 0.2, 0.04] : [0.08, 0.35, 0.18];
+  const u = a - 0.82, v = b - 0.46;
+  if ((Math.abs(u) < 0.08 && Math.abs(v) < 0.24) || (Math.abs(v) < 0.08 && Math.abs(u) < 0.24))
+    col = empty ? [0.22, 0.22, 0.22] : cooling ? [0.8, 0.45, 0.08] : [0.4, 1, 0.6];
+  for (let k = 0; k < 4; k++) {
+    const y = 1.6 - k * 0.24; // k 0 the bottom bar
+    if (Math.abs(b - y) < 0.08 && a > 0.3 && a < 1.34) {
+      col = k < bars ? on : off;
+      // empty: the bars' slots outlined red (no red plus: the plus goes grey)
+      if (empty && (Math.abs(b - y) > 0.055 || a < 0.33 || a > 1.31)) col = [0.6, 0.07, 0.05];
+    }
+  }
+  return col;
+}
+// the status texture: ten cells, column the bars (0 to 4), row 0 ready and row 1 cooling, each 51 x 64 pixels of 256 x 128
+const STATUS = { width: 256, height: 128, cw: 51, ch: 64, w: 1.64, h: 1.86 };
+const statusRgb = new Uint8Array(STATUS.width * STATUS.height * 3);
+for (let row = 0; row < 2; row++)
+  for (let bars = 0; bars <= 4; bars++)
+    for (let y = 0; y < STATUS.ch; y++)
+      for (let x = 0; x < STATUS.cw; x++) {
+        const c = statusPaint(((x + 0.5) / STATUS.cw) * STATUS.w, ((y + 0.5) / STATUS.ch) * STATUS.h, bars, row === 1);
+        const at = ((row * STATUS.ch + y) * STATUS.width + bars * STATUS.cw + x) * 3;
+        for (let k = 0; k < 3; k++) statusRgb[at + k] = Math.max(0, Math.min(255, Math.round(c[k] * 255)));
+      }
 const MAIN = Object.keys(PAINTS).filter((n) => !GLOWS.includes(n));
 // places: the main picture 512 x 512 in eight of 256 x 128; the glow picture 256 x 256 in four of 256 x 64... five: 128 x 64 places
 const SHEETS = { main: { size: 512, w: 256, h: 128, cols: 2, D: 16, names: MAIN }, glow: { size: 256, w: 128, h: 64, cols: 2, D: 24, names: GLOWS } };
@@ -202,13 +231,17 @@ const partsOf = (list) => {
   }
   return [...merged.values()];
 };
-const vJson = { parts: partsOf(vParts), muzzle: MUZZLE, screen: SCREEN }, json = { parts: partsOf(pParts), muzzle: MUZZLE, screen: SCREEN };
+// where the first person's status screen lies (in the Glock-18's view space), for models.mjs: a plate facing the eye (-x)
+const STATUS_QUAD = { x0: toV([CASE.x0 - 0.15, 0, 0])[0], x1: toV([CASE.x0 - 0.11, 0, 0])[0], yLeft: toV([0, 0.82, 0])[1], yRight: toV([0, -0.82, 0])[1], zTop: -1.72, zBottom: -3.58,
+  texture: STATUS };
+const vJson = { parts: partsOf(vParts), muzzle: MUZZLE, screen: SCREEN, status: STATUS_QUAD }, json = { parts: partsOf(pParts), muzzle: MUZZLE, screen: SCREEN };
 mkdirSync(SRC, { recursive: true });
 writeFileSync(join(SRC, "v_gun.json"), JSON.stringify(vJson));
 writeFileSync(join(SRC, "p_gun.json"), JSON.stringify(json));
 writeFileSync(join(SRC, "medpack.png"), K.png(SHEETS.main.size, SHEETS.main.size, rgbaOf(rgbOf.main, SHEETS.main.size)));
+writeFileSync(join(SRC, "medpack_status.png"), K.png(STATUS.width, STATUS.height, rgbaOf(statusRgb, STATUS.width, STATUS.height)));
 writeFileSync(join(SRC, "medpack_glow.png"), K.png(SHEETS.glow.size, SHEETS.glow.size, rgbaOf(rgbOf.glow, SHEETS.glow.size)));
-function rgbaOf(rgb, side) { const out = new Uint8Array(side * side * 4); for (let i = 0; i < side * side; i++) { out.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); out[i * 4 + 3] = 255; } return out; }
+function rgbaOf(rgb, side, tall = side) { const out = new Uint8Array(side * tall * 4); for (let i = 0; i < side * tall; i++) { out.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); out[i * 4 + 3] = 255; } return out; }
 
 // ---- the medpack alone, four views (one model, its two pictures)
 const tex = (key, flags) => ({ ...K.indexed({ width: SHEETS[key].size, height: SHEETS[key].size, rgb: rgbOf[key] }, `mp_${key}.bmp`), flags });

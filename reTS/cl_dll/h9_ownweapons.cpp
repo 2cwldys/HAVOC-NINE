@@ -83,7 +83,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_flashlight.mdl", 761868, 0x033E47A022F1A203ULL},  // the held flashlight on the Glock-18's right arm, its left parked for the wrist raise (export-weapons/flashlight)
 	{"h9/v_sapperstorch.mdl", 1034816, 0xF373031D1EBE7230ULL}, // Strategy's Sapper's Torch on the UMP's arms (export-weapons/sapperstorch)
 	{"h9/v_buildkit.mdl", 875652, 0x9B29C64287482B7DULL},     // Strategy's construction kit on the MP5K's arms (export-weapons/buildkit)
-	{"h9/v_medpack.mdl", 762040, 0xD61F230C1D06956CULL},      // Strategy's medpack on the Glock-18's arms (export-weapons/medpack)
+	{"h9/v_medpack.mdl", 799916, 0xFC32689DAA32093DULL},      // Strategy's medpack on the Glock-18's arms (export-weapons/medpack)
 };
 
 struct H9OwnSlot

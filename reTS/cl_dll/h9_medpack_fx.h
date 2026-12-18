@@ -7,10 +7,19 @@
 //           medic, see the health given rise as a number ("+25 HP") under the crosshair
 //   STOP    beam, motes and hum stop
 //   DENIED  the medic's buzz (st_medic tells him why in words)
+// and the medpack's back screen in first person: the charges as bars, amber while cooling down, empty in red (H9StMed).
 // The arithmetic is h9_medpack_calc.h (tests/medpack_test.cpp).
 #pragma once
 
 struct event_args_s;
+struct cl_entity_s;
+struct model_s;
+
+// From CHud::Init: the message H9StMed (st_medic: the holder's charges and cooldown, for the medpack's back screen).
+void H9Medpack_Init();
+// From the studio renderer, before the view model is drawn: on v_medpack.mdl (and its team hands copies) the bodypart
+// "medpack_status" shows the charges and the cooldown (submodel bars + 5 while cooling); any other model is left as it is.
+void H9Medpack_ViewBody(struct cl_entity_s* ent, struct model_s* model, void* studioHeader);
 
 // From CHud::VidInit: no channel, flash or number carries over to the next map.
 void H9Medpack_VidInit();

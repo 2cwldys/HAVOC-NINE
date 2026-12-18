@@ -155,6 +155,57 @@ inline int MotesDue(float dt, float& carry)
 	return n;
 }
 
+// The back panel's live status screen (the v_ model's bodypart "medpack_status", export-weapons/medpack/build/models.mjs): ten
+// submodels, bars (0 to 4) + 5 while cooling down. st_medic tells the holder in the message H9StMed: byte charges, byte the most he
+// carries, byte the cooldown left in tenths of a second. Bars are the charges in quarters of the most, rounded up (one charge left
+// is never an empty screen); with nothing heard yet the screen is full and ready.
+constexpr int kStatusModels = 10;
+struct Status
+{
+	bool known = false;
+	int charges = 0;
+	int most = 0;
+	float readyAt = 0.0f;
+};
+inline int Bars(int charges, int most)
+{
+	if (most <= 0 || charges <= 0)
+		return 0;
+	if (charges >= most)
+		return 4;
+	const int b = (charges * 4 + most - 1) / most;
+	return b < 0 ? 0 : (b > 4 ? 4 : b);
+}
+inline int StatusModel(const Status& s, float now)
+{
+	if (!s.known)
+		return 4;
+	return Bars(s.charges, s.most) + (now < s.readyAt ? 5 : 0);
+}
+// H9StMed read from its bytes; false (and nothing changed) when it is not three bytes long.
+inline bool ReadStatus(const unsigned char* buf, int size, float now, Status& s)
+{
+	if (buf == nullptr || size != 3)
+		return false;
+	s.known = true;
+	s.charges = buf[0];
+	s.most = buf[1];
+	s.readyAt = now + buf[2] / 10.0f;
+	return true;
+}
+// The body number that shows submodel `sub` of a bodypart of `count` submodels at `base`, the others as in `body`.
+inline int BodyWith(int body, int base, int count, int sub)
+{
+	if (base <= 0 || count <= 0)
+		return body;
+	if (sub < 0)
+		sub = 0;
+	if (sub >= count)
+		sub = count - 1;
+	const int span = base * count;
+	return (body / span) * span + sub * base + (body % base);
+}
+
 // The number's text: "+25 HP". The health a heal gave is whole; 0 or less writes nothing.
 inline bool NumberText(int hp, char* out, int len)
 {

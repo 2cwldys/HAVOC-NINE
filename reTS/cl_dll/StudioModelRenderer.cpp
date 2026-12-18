@@ -50,6 +50,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
+#include "h9_medpack_fx.h" // H9 Strategy: the medpack's live back screen in the view model (H9Medpack_ViewBody)
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
@@ -1636,6 +1637,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		// H9: the rarity sheen of the weapon in the view model (h9_sheen.cpp; the renderer leaves the arms out)
 		const bool h9Sheen = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Sheen_Begin(m_pCurrentEntity, H9Sheen_ViewPlayer(), m_clTime);
+		// H9 Strategy: the medpack's back screen shows its charges and cooldown (a bodypart's submodel; h9_medpack_fx.cpp)
+		if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+			H9Medpack_ViewBody(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader);
 		StudioRenderModel();
 		if (h9Sheen)
 			H9Sheen_End(m_pCurrentEntity);

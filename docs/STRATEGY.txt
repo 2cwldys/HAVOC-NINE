@@ -1135,10 +1135,10 @@ guesses.
      Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
      Armour      none [default]; Kevlar 50 [R1]
 
-  6  MEDIC       100 hp, perk Medic (25 hp a heal, 15 s cooldown, as today)
+  6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
      Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
      Secondary   Combat Knife (25)
-     Gadget      heal with E (always), and THE MEDPACK (weapon 49, always; 10.3), outside the slots
+     Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
      Armour      none [default]; Kevlar 50 [R1]
 
   7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
@@ -1189,7 +1189,13 @@ guesses.
         st_medpack_recharge (0: off) gives one back every so many seconds.
       - BOTS: RCBot never holds it. With st_medpack_bots (1) st_medic heals for a bot Medic: once a second
         he heals the most wounded teammate in reach below st_medpack_bot_pct (70) percent, else himself.
-      - ts_matchmode's own Medic perk (E on a teammate, tsm_medic_heal) is unchanged.
+      - THE ONE HEAL (SETTLED 2026-12-18): where Strategy claims the map, ts_matchmode's own Medic E-heal
+        (tsm_medic_heal) is off, so the medpack is the Medic's only heal and E on a teammate is the Strategy
+        context menu's ("Heal", which calls st_medpack_heal). Every other mode keeps the perk's E-heal.
+      - ITS BACK SCREEN IS LIVE (first person): four bars for the charges (quarters of st_medpack_charges,
+        rounded up), amber while it cools down, an empty screen outlined in red at none. st_medic sends the
+        holder the message H9StMed (byte charges, byte the most, byte the cooldown left in tenths) whenever
+        one changes; the client picks the v_ model's "medpack_status" submodel from it each frame.
       - The game and the plugin meet through events\h9_stwork.sc only: a press is iparam2 3 (reTS plays it,
         st_medic reads it), and st_medic plays 4 START, 5 DONE, 6 STOP and 7 DENIED back for the clients
         (reTS cl_dll\h9_medpack_fx.cpp draws them).
