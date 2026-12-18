@@ -161,7 +161,13 @@ native st_zone_defenders(zone);
  * Who holds a zone now (0 nobody, 1 or 2), and who is taking it (taker: 0 nobody, 1 or 2). The zone's plugin reports every
  * change. A refinery pays only while its zone is its side's or neutral and no enemy is taking it (4.2).
  */
-native st_zone_report(zone, owner, taker = 0);
+native st_zone_report(zone, owner, taker = 0, progress = -1);
+
+/** The side taking a zone now (0 none, 1 or 2), as st_zones reported it. */
+native st_zone_taker(zone);
+
+/** How far the taker is, 0 to 100 (st_zones passes it to st_zone_report as it goes); -1 when nobody is taking it, or not told. */
+native st_zone_progress(zone);
 
 /** Who holds a zone (0, 1 or 2); -1 for no such zone. */
 native st_zone_owner(zone);
@@ -186,7 +192,14 @@ native st_node_info(node, Float:origin[3], &Float:richness, &zone, &home, name[]
 native st_base_info(side, Float:origin[3], &Float:yaw, Float:barracks[4], &Float:radius);
 
 /** Whose FINISHED refinery stands on a node now: 0 none (a free node, or a frame), 1 or 2. Reported as it finishes and as it falls. */
-native st_node_report(node, owner);
+native st_node_report(node, owner, frame = 0);
+
+/**
+ * A node's state for the radar and the markers: 0 free or a finished refinery that pays, 1 a refinery frame being built (st_build
+ * reports it: st_node_report(node, 0, side)), 2 a finished refinery cut off (its zone held or being taken by the enemy, 4.2).
+ * -1 for no such node.
+ */
+native st_node_state(node);
 
 /** Whose refinery stands on a node (0, 1 or 2); -1 for no such node. */
 native st_node_owner(node);
@@ -220,6 +233,18 @@ native st_truck_report(side, bool:alive, bool:deployed = true);
 
 /** Whether a side's truck stands: 1 standing, 0 destroyed or never placed. */
 native st_truck_alive(side);
+
+/** A side's command truck entity (st_truck_register); 0 for none. */
+native st_truck_ent(side);
+
+/** The highest building handle this match (st_building_info's handles run 1 to it); 0 for none. */
+native st_building_max();
+
+/**
+ * M2's commander marks (attack, move, defend, order), slot 0 to 7 of a side: the kind (1 attack, 2 move, 3 defend, 4 order; 0 an
+ * empty slot) and its place. Until M2 every slot is empty (0).
+ */
+native st_mark_info(side, slot, Float:origin[3]);
 
 /* ---- natives: spawn points and respawning (STRATEGY.txt 11) ----------------------------------- */
 

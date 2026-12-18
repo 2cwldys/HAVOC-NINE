@@ -1050,22 +1050,22 @@ guesses.
     is neutral and has had no player of either side in it for that long gets its full set of defenders
     back. A zone a side holds never respawns defenders.
   * Killing a defender gives scoreboard points (as a bot kill does), but no credits and no rating.
-  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants (36 soldiers until mutant
-    placement lands). The mutants share
+  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants. The mutants share
     LURK_MAX 32 with the roaming hordes (st_mutant_max, 12 by default; section 16). If a map would pass 32,
     the extra mutant defenders become soldiers.
-  * Milestone: neutral SOLDIERS work in M1. The core sends them as msscript guard posts of side 99, and
-    the foes line (st_foes, arp_h9_guard_foes) makes them fight both sides. msscript cannot yet put a
-    mutant at a point, so until it can, st_neutral_kind mutants and mixed are SOLDIERS too, and the
-    server log says so. Mutant defenders switch on when msscript can place a mutant at a point.
+  * Milestone: both kinds work in M1. The core sends the soldiers as msscript guard posts of side 99, and
+    the foes line (st_foes, arp_h9_guard_foes) makes them fight both sides' players and soldiers. The
+    mutants are msscript_monster_at "mutant" at a point of the zone, tagged with the zone's number and
+    leashed to its radius plus 256; msscript_monster_at_end sends a cleared or taken zone's off.
   * Bots: the plugin publishes each zone's "defended" state and its defenders as attack targets, so RCBots
     clear a zone before trying to stand in it.
   * THE CORE (ts_strategy.sma) sends the soldiers as msscript guard posts of side 99 (four a post) at the
     countdown, counts them each second (st_zone_defenders in include\st_api.inc, for the radar and the
     markers) and calls a cleared zone's posts off. They wear st_neutral_model ("soldier", the green soldier,
     models\player\soldier), which msscript dresses them in only when the map's own guards.ini
-    (configs\arp\maps\<map>\guards.ini) names it. msscript cannot yet put a mutant at a zone, so until it
-    can, mutants and mixed are soldiers too (the server log says so).
+    (configs\arp\maps\<map>\guards.ini) names it. The mutants are counted the same way, from msscript's
+    ms_placed bodies tagged with the zone's number. A zone's own "defenders" and "kind" keys (20.2) win
+    over st_neutral_defenders and st_neutral_kind.
 
 
 13. WINNING

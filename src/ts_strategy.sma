@@ -64,14 +64,15 @@
  * taken out again without a death on his score. With st_base_respawn 1 a side respawns at its own base, free, before the match
  * is in play.
  *
- * NEUTRAL DEFENDERS. Each field zone (not a base zone) that starts neutral is held by st_neutral_defenders soldiers of no side
- * (msscript's guard posts of side 99, ST_DEF_EACH a post, sent with msscript_guard_post as the countdown starts), who fight both
+ * NEUTRAL DEFENDERS. Each field zone (not a base zone) that starts neutral is held by st_neutral_defenders defenders of no side
+ * (msscript's guard posts of side 99, ST_DEF_EACH a post, and its monsters at a point, sent as the countdown starts), who fight both
  * teams. While any of them is alive inside the zone it cannot be taken (st_zone_can_take, st_zone_defenders). Once they are all
- * dead, or a team takes the zone, their posts are called off; with st_neutral_respawn above 0 a neutral zone gets its full set
- * back once no player has been inside it for that many seconds, and never while a side holds it.
- * st_neutral_kind says who they are: soldiers (msscript's soldiers), mutants or mixed; msscript has no way yet to put a mutant at
- * a given place for a zone, so mutants and mixed are soldiers until it has (the log says so once). The soldiers wear
- * st_neutral_model (the green soldier, models/player/soldier).
+ * dead, or a team takes the zone, their posts are called off and their mutants sent away; with st_neutral_respawn above 0 a
+ * neutral zone gets its full set back once no player has been inside it for that many seconds, and never while a side holds it.
+ * st_neutral_kind (or the zone's own kind key, and its defenders key for the count) says who they are: soldiers, mutants or
+ * mixed (half and half, rounded towards soldiers). The mutants are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's
+ * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
+ * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line.
  *
  * SANDSTORMS. Every st_sandstorm_every minutes a sandstorm blows for st_sandstorm_for minutes (h9_weather_set; storm_tick).
  *
@@ -114,6 +115,11 @@
 #define ST_DEF_POSTS      64        // msscript's guard posts (GD_POSTS); ARP_H9Guards, which uses them on roleplay maps, is paused here
 #define ST_DEF_EACH       4         // soldiers at one post (msscript's GD_EACH)
 #define ST_NEUTRAL        99        // the side of a post of no faction (Apollo RP's side neutral, msscript's GD_SIDE_NEUTRAL)
+#define ST_DEF_MUTANT     "mutant"  // the neutral mutant defenders' monster, as msscript_monster_at names it (the adventure's Mutant)
+#define ST_DEF_LEASH      256.0     // how far past its zone's edge a mutant defender chases (12.5)
+#define DK_SOLDIERS       0
+#define DK_MUTANTS        1
+#define DK_MIXED          2
 
 #pragma dynamic 32768                // cells of stack and heap: the foes line and the map's lines are long
 
@@ -174,6 +180,7 @@ new Float:g_zone_org[ST_MAX_ZONES + 1][3];
 new Float:g_zone_rad[ST_MAX_ZONES + 1];
 new g_zone_owner[ST_MAX_ZONES + 1];
 new g_zone_taker[ST_MAX_ZONES + 1];
+new g_zone_prog[ST_MAX_ZONES + 1];             // how far its taker is, 0 to 100 (st_zones reports it); -1 unknown or nobody
 new g_zone_letter[ST_MAX_ZONES + 1];          // 'A' ... from the map; 0 for a zone a plugin registered
 new g_zone_name[ST_MAX_ZONES + 1][32];
 new Float:g_zone_height[ST_MAX_ZONES + 1];
@@ -185,12 +192,16 @@ new g_zone_def[ST_MAX_ZONES + 1];              // its neutral defenders alive in
 new bool:g_zone_def_on[ST_MAX_ZONES + 1];      // its guard posts are sent to msscript
 new Float:g_zone_def_back[ST_MAX_ZONES + 1];   // st_neutral_respawn: when they come back (0: not due)
 new bool:g_zone_def_seen[ST_MAX_ZONES + 1];    // some of its posted defenders have been seen alive (so none alive means cleared)
+new bool:g_zone_def_mutants[ST_MAX_ZONES + 1]; // mutants were placed for it (msscript_monster_at, tagged with its number)
+new g_zone_defn[ST_MAX_ZONES + 1];             // its "defenders" key; -1: st_neutral_defenders
+new g_zone_kind[ST_MAX_ZONES + 1];             // its "kind" key (DK_*); -1: st_neutral_kind
 new g_post_zone[ST_DEF_POSTS + 1];             // the zone each msscript guard post of ours guards (0: none)
 new g_node_n;
 new Float:g_node_org[ST_MAX_NODES + 1][3];
 new Float:g_node_rich[ST_MAX_NODES + 1];
 new g_node_zone[ST_MAX_NODES + 1];
 new g_node_owner[ST_MAX_NODES + 1];
+new g_node_frame[ST_MAX_NODES + 1];            // the side whose refinery frame stands on it (0 none; a finished one is g_node_owner)
 new g_node_tname[ST_MAX_NODES + 1][32];
 new g_node_name[ST_MAX_NODES + 1][32];
 new g_node_zletter[ST_MAX_NODES + 1];
@@ -214,6 +225,7 @@ new g_bld_ent[ST_MAX_BUILDINGS + 1];
 new g_bld_kind[ST_MAX_BUILDINGS + 1];
 new bool:g_bld_alive[ST_MAX_BUILDINGS + 1];
 new g_bld_cost[ST_MAX_BUILDINGS + 1];
+new bool:g_bld_ready[ST_MAX_BUILDINGS + 1];   // finished (st_building_ready); false: a frame
 new bool:g_truck_placed[3];
 new bool:g_truck_alive[3];
 new bool:g_truck_deployed[3];
@@ -236,7 +248,6 @@ new g_played[ST_SLOTS];        // seconds of play this match on a side (ranking:
 new g_fw_phase = -1, g_fw_commander = -1, g_fw_pool = -1, g_fw_won = -1, g_fw_resp = -1, g_fw_mutiny = -1, g_fw_start = -1;
 
 new g_hud_sync;
-new bool:g_def_mutant_told;
 new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
 
 /*
@@ -282,6 +293,14 @@ public plugin_natives()
 	register_native("st_building_register", "nat_building_register");
 	register_native("st_building_report",   "nat_building_report");
 	register_native("st_building_count",    "nat_building_count");
+	register_native("st_building_max",      "nat_building_max");
+	register_native("st_building_info",     "nat_building_info");
+	register_native("st_building_ready",    "nat_building_ready");
+	register_native("st_zone_taker",        "nat_zone_taker");
+	register_native("st_zone_progress",     "nat_zone_progress");
+	register_native("st_node_state",        "nat_node_state");
+	register_native("st_truck_ent",         "nat_truck_ent");
+	register_native("st_mark_info",         "nat_mark_info");
 	register_native("st_truck_register",    "nat_truck_register");
 	register_native("st_truck_report",      "nat_truck_report");
 	register_native("st_truck_alive",       "nat_truck_alive");
@@ -835,6 +854,9 @@ apply_entity(const cls[], bool:from_ini)
 			g_zone_start[z] = -1;
 			g_zone_owner[z] = 0;
 			g_zone_taker[z] = 0;
+			g_zone_defn[z] = -1;
+			g_zone_kind[z] = -1;
+			g_zone_prog[z] = -1;
 		}
 		for (new i = 0; i < g_kn; i++)
 		{
@@ -865,6 +887,18 @@ apply_entity(const cls[], bool:from_ini)
 			else if (equal(g_kk[i], "start"))
 			{
 				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+			}
+			else if (equal(g_kk[i], "defenders"))
+			{
+				g_zone_defn[z] = max(str_to_num(g_kv[i]), 0);
+			}
+			else if (equal(g_kk[i], "kind"))
+			{
+				if (!equali(g_kv[i], "soldiers") && !equali(g_kv[i], "mutants") && !equali(g_kv[i], "mixed"))
+				{
+					log_amx("[STRATEGY] %s: zone %c's kind ^"%s^" is not soldiers, mutants or mixed: mixed.", g_mapname, letter, g_kv[i]);
+				}
+				g_zone_kind[z] = kind_word(g_kv[i]);
 			}
 		}
 	}
@@ -1055,6 +1089,11 @@ begin_match()
 	for (new n = 1; n <= g_node_n; n++)
 	{
 		g_node_owner[n] = 0;
+		g_node_frame[n] = 0;
+	}
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_zone_prog[z] = -1;
 	}
 	g_bld_n = 0;
 	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
@@ -2635,23 +2674,60 @@ storm_tick(Float:now)
 
 /* ---- the neutral defenders ------------------------------------------------------------------------ */
 
-/// A zone's defenders sent to msscript: st_neutral_defenders soldiers of side 99, ST_DEF_EACH a post, posts on a ring about its middle.
+/// A zone's defender kind: its own "kind" key, else st_neutral_kind. DK_SOLDIERS, DK_MUTANTS or DK_MIXED.
+zone_def_kind(z)
+{
+	if (g_zone_kind[z] >= 0)
+	{
+		return g_zone_kind[z];
+	}
+	new word[16];
+	get_pcvar_string(g_cv_def_kind, word, charsmax(word));
+	return kind_word(word);
+}
+
+kind_word(const word[])
+{
+	if (equali(word, "soldiers"))
+	{
+		return DK_SOLDIERS;
+	}
+	if (equali(word, "mutants"))
+	{
+		return DK_MUTANTS;
+	}
+	return DK_MIXED;
+}
+
+/*
+ * A zone's defenders sent to msscript (12.5): its "defenders" key, else st_neutral_defenders, of its kind; mixed is half and half,
+ * rounded towards soldiers. The soldiers are guard posts of side 99, ST_DEF_EACH a post, on a ring about its middle; the mutants
+ * are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's number and leashed to its radius plus ST_DEF_LEASH.
+ */
 defenders_on(z)
 {
-	new want = get_pcvar_num(g_cv_def_count);
+	new want = (g_zone_defn[z] >= 0) ? g_zone_defn[z] : get_pcvar_num(g_cv_def_count);
 	if (want <= 0 || g_zone_def_on[z])
 	{
 		return;
 	}
-	new kind[16];
-	get_pcvar_string(g_cv_def_kind, kind, charsmax(kind));
-	if (!equali(kind, "soldiers") && !g_def_mutant_told)
+	new kind = zone_def_kind(z);
+	new soldiers = want;
+	if (kind == DK_MUTANTS)
 	{
-		g_def_mutant_told = true;
-		log_amx("[STRATEGY] st_neutral_kind %s: msscript cannot yet put a mutant at a zone, so the defenders are soldiers.", kind);
+		soldiers = 0;
 	}
-	new posts = (want + ST_DEF_EACH - 1) / ST_DEF_EACH;
-	new left = want, sent = 0;
+	else if (kind == DK_MIXED)
+	{
+		soldiers = (want + 1) / 2;
+	}
+	new mutants = want - soldiers;
+	new sent = 0;
+
+	new posts = (soldiers + ST_DEF_EACH - 1) / ST_DEF_EACH;
+	new left = soldiers;
+	new model[96];
+	neutral_model(model, charsmax(model));
 	for (new k = 0; k < posts; k++)
 	{
 		new post = free_post();
@@ -2662,26 +2738,34 @@ defenders_on(z)
 		}
 		new Float:at[3];
 		new Float:yaw = float(k) * 360.0 / float(posts);
-		at[0] = g_zone_org[z][0];
-		at[1] = g_zone_org[z][1];
-		at[2] = g_zone_org[z][2];
-		if (posts > 1)
-		{
-			new Float:ring = g_zone_rad[z] * 0.35;
-			at[0] += floatcos(yaw, degrees) * ring;
-			at[1] += floatsin(yaw, degrees) * ring;
-		}
-		stand_on_floor(at);
+		ring_point(z, yaw, (posts > 1) ? 0.35 : 0.0, at);
 		new count = min(left, ST_DEF_EACH);
-		new model[96];
-		neutral_model(model, charsmax(model));
 		left -= count;
 		g_post_zone[post] = z;
 		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d %s %d - ^"Wasteland Defender^"", post, at[0], at[1], at[2], yaw + 180.0, ST_NEUTRAL, model, count);
 		sent += count;
 	}
+
+	new Float:leash = g_zone_rad[z] + ST_DEF_LEASH;
+	for (new k = 0; k < mutants; k++)
+	{
+		new Float:at[3];
+		ring_point(z, float(k) * 360.0 / float(mutants) + 22.5, 0.5, at);
+		server_cmd("msscript_monster_at %s %.0f %.0f %.0f %d %.0f", ST_DEF_MUTANT, at[0], at[1], at[2], z, leash);
+		sent++;
+	}
+	g_zone_def_mutants[z] = mutants > 0;
 	g_zone_def_on[z] = sent > 0;
 	g_zone_def_seen[z] = false;
+}
+
+/// A point on a ring about a zone's middle (share of its radius; 0: the middle), stood on the floor.
+ring_point(z, Float:deg, Float:share, Float:at[3])
+{
+	at[0] = g_zone_org[z][0] + floatcos(deg, degrees) * g_zone_rad[z] * share;
+	at[1] = g_zone_org[z][1] + floatsin(deg, degrees) * g_zone_rad[z] * share;
+	at[2] = g_zone_org[z][2];
+	stand_on_floor(at);
 }
 
 /*
@@ -2719,6 +2803,11 @@ defenders_off(z)
 			server_cmd("msscript_guard_post %d off", post);
 			g_post_zone[post] = 0;
 		}
+	}
+	if (g_zone_def_mutants[z])
+	{
+		server_cmd("msscript_monster_at_end %d", z);
+		g_zone_def_mutants[z] = false;
 	}
 	g_zone_def_on[z] = false;
 }
@@ -2802,6 +2891,29 @@ defenders_tick(Float:now)
 			continue;
 		}
 		new z = g_post_zone[post];
+		alive[z]++;
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		if (in_zone(z, at))
+		{
+			g_zone_def[z]++;
+		}
+	}
+	// the mutants: msscript_monster_at's bodies, noise1 ms_placed, iuser3 the tag, which is the zone's number
+	ent = -1;
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "noise1", "ms_placed")) > 0)
+	{
+		if (!pev_valid(ent) || pev(ent, pev_deadflag) != DEAD_NO)
+		{
+			continue;
+		}
+		new Float:hp;
+		pev(ent, pev_health, hp);
+		new z = pev(ent, pev_iuser3);
+		if (hp <= 0.0 || z < 1 || z > g_zone_n || !g_zone_def_mutants[z])
+		{
+			continue;
+		}
 		alive[z]++;
 		new Float:at[3];
 		pev(ent, pev_origin, at);
@@ -3327,12 +3439,16 @@ public nat_zone_register(plugin, params)
 	g_zone_links[z] = 0;
 	g_zone_base[z] = 0;
 	g_zone_start[z] = 0;
+	g_zone_defn[z] = -1;
+	g_zone_kind[z] = -1;
+	g_zone_prog[z] = -1;
 	return z;
 }
 
 public nat_zone_report(plugin, params)
 {
 	new z = get_param(1), owner = get_param(2), taker = get_param(3);
+	new prog = (params >= 4) ? get_param(4) : -1;   // a caller built before the progress was a parameter sends three
 	if (z < 1 || z > g_zone_n || owner < 0 || owner > 2 || taker < 0 || taker > 2)
 	{
 		return 0;
@@ -3340,6 +3456,7 @@ public nat_zone_report(plugin, params)
 	new was = g_zone_owner[z];
 	g_zone_owner[z] = owner;
 	g_zone_taker[z] = taker;
+	g_zone_prog[z] = taker ? clamp(prog, -1, 100) : -1;
 	if (was == 0 && owner != 0)
 	{
 		defenders_off(z);   // taken: its defenders are gone for good, or until it is neutral again (st_neutral_respawn)
@@ -3460,12 +3577,81 @@ public nat_node_register(plugin, params)
 public nat_node_report(plugin, params)
 {
 	new n = get_param(1), owner = get_param(2);
-	if (n < 1 || n > g_node_n || owner < 0 || owner > 2)
+	new frame = (params >= 3) ? get_param(3) : 0;   // a caller built before the frame was a parameter sends two
+	if (n < 1 || n > g_node_n || owner < 0 || owner > 2 || frame < 0 || frame > 2)
 	{
 		return 0;
 	}
 	g_node_owner[n] = owner;
+	g_node_frame[n] = owner ? 0 : frame;
 	return 1;
+}
+
+public nat_zone_taker(plugin, params)
+{
+	new z = get_param(1);
+	return (z >= 1 && z <= g_zone_n) ? g_zone_taker[z] : 0;
+}
+
+public nat_zone_progress(plugin, params)
+{
+	new z = get_param(1);
+	return (z >= 1 && z <= g_zone_n && g_zone_taker[z]) ? g_zone_prog[z] : -1;
+}
+
+public nat_node_state(plugin, params)
+{
+	new n = get_param(1);
+	if (n < 1 || n > g_node_n)
+	{
+		return -1;
+	}
+	return St_NodeState(g_node_owner[n], g_node_frame[n], node_pays(n));
+}
+
+public nat_building_max(plugin, params)
+{
+	return g_bld_n;
+}
+
+public nat_building_info(plugin, params)
+{
+	new b = get_param(1);
+	if (b < 1 || b > g_bld_n)
+	{
+		return 0;
+	}
+	set_param_byref(2, g_bld_side[b]);
+	set_param_byref(3, g_bld_ent[b]);
+	set_param_byref(4, g_bld_kind[b]);
+	set_param_byref(5, g_bld_alive[b]);
+	set_param_byref(6, g_bld_ready[b]);
+	return 1;
+}
+
+public nat_building_ready(plugin, params)
+{
+	new b = get_param(1);
+	if (b < 1 || b > g_bld_n)
+	{
+		return 0;
+	}
+	g_bld_ready[b] = get_param(2) != 0;
+	return 1;
+}
+
+public nat_truck_ent(plugin, params)
+{
+	new side = get_param(1);
+	return (valid_side(side) && g_truck_placed[side]) ? g_truck_ent[side] : 0;
+}
+
+/// M2 (the commander's marks) fills this; until then every slot is empty.
+public nat_mark_info(plugin, params)
+{
+	new Float:none[3];
+	set_array_f(3, none, 3);
+	return 0;
 }
 
 public nat_node_owner(plugin, params)
@@ -3514,6 +3700,7 @@ public nat_building_register(plugin, params)
 	g_bld_kind[b] = get_param(3);
 	g_bld_cost[b] = max(get_param(4), 0);
 	g_bld_alive[b] = true;
+	g_bld_ready[b] = false;   // a frame until st_building_ready
 	return b;
 }
 

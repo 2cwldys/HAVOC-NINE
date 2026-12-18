@@ -37,7 +37,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_Majority", "St_Before", "St_VotePick", "St_MutinyMayStart", "St_MutinyResult", "St_WinMask", "St_HoldStep",
     "St_Wins", "St_WinDecide", "St_TimeWinner", "St_RefineryPays", "St_PoolAfter", "St_CanSpend", "St_TicketsStart",
-    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable"]) {
+    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_WIN_ALLBITS, R.ST_WIN_NODES | R.ST_WIN_TRUCK | R.ST_WIN_ZONES | R.ST_WIN_BUILDINGS | R.ST_WIN_WIPE);
@@ -202,4 +202,12 @@ test("a neutral zone cannot be taken while its defenders live (12.5)", () => {
   assert.equal(R.St_ZoneTakeable(links, held, 0, 0), true, "neutral, cleared");
   assert.equal(R.St_ZoneTakeable(links, held, 2, 3), true, "held by the enemy: defenders do not count");
   assert.equal(R.St_ZoneTakeable(links, 0, 0, 0), false, "cleared, but not along a link");
+});
+
+test("a node's state for the radar: standing, a frame, cut off", () => {
+  assert.equal(R.St_NodeState(0, 0, false), 0, "free");
+  assert.equal(R.St_NodeState(1, 0, true), 0, "a finished refinery that pays");
+  assert.equal(R.St_NodeState(0, 2, false), 1, "a frame of side 2");
+  assert.equal(R.St_NodeState(1, 0, false), 2, "a finished refinery cut off");
+  assert.equal(R.St_NodeState(2, 1, true), 0, "finished wins over a stale frame");
 });

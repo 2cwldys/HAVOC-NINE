@@ -419,3 +419,22 @@ stock bool:St_ZoneTakeable(links, held, owner, defenders)
 	}
 	return St_CanTake(links, held);
 }
+
+/// A node's state for the radar (st_node_state): 0 free or a finished refinery that pays, 1 a refinery frame being built (frame: its
+/// side; owner 0), 2 a finished refinery cut off (pays false: its zone held or being taken by the enemy, 4.2).
+stock St_NodeState(owner, frame, bool:pays)
+{
+	if (owner > 0)
+	{
+		if (pays)
+		{
+			return 0;
+		}
+		return 2;
+	}
+	if (frame > 0)
+	{
+		return 1;
+	}
+	return 0;
+}
