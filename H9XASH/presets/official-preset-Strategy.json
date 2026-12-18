@@ -232,6 +232,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_loadout.amxx",
+      "sha256": "ca333cbe8b4c51df5d76844aa5aa305b4dc1ba8cccc6f2a4f06501c910a26465",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "statscfg.amxx",
       "sha256": "3b5be3e82a55436a28486774721ff050fe10f75325bdf67d4ff7d821c35d67a0",
       "note": "build 1.74"

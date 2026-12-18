@@ -282,3 +282,83 @@ forward st_respawn_state(side, bool:open);
 forward st_mutiny(side, starter, result);
 
 #endif
+
+/* =================================================================================================================== */
+/* ---- ST_LOADOUT'S BLOCK: the kits, the research state, the class played (st_loadout.amxx registers these, NOT the core) */
+/* =================================================================================================================== */
+
+// st_loadout (docs\STRATEGY.txt 7, 10, 11.3) registers the natives and sends the forwards of this block. Where st_loadout is
+// not loaded they are unbound: give your plugin a native filter, as for the core's. The research state lives here until the
+// Research Lab's plugin owns research: that plugin then calls st_research_set as each item finishes, and nothing else changes.
+
+#if !defined ST_CORE
+
+#include <st_kits>   // ST_RES_* (the research items), ST_GADGET_*, ST_SLOT_* and the kits table
+
+/** Whether side 1 or 2 has finished research item (ST_RES_*) this match. Item 0: always true. */
+native bool:st_research_done(side, item);
+
+/** A side's finished research as a mask: bit (1 << item) for each item done (St_ResearchBit). */
+native st_research_mask(side);
+
+/**
+ * Marks a research item finished (done true) or not for a side: the Research Lab's plugin as an item completes, an admin's
+ * amx_st_research. Kept for the match (STRATEGY.txt 7: even if the lab falls); a new match (ST_PHASE_VOTE) clears it.
+ * st_research_changed is sent. 1 when it changed.
+ */
+native st_research_set(side, item, bool:done = true);
+
+/** A side's research item finished (done) or was taken back. */
+forward st_research_changed(side, item, bool:done);
+
+/**
+ * The gadget a player's kit carries (ST_GADGET_*) and how many (amount): the demolition charges for st_build, the designator
+ * and the radio for their plugins, the Engineer's ammo pack (ST_GADGET_AMMO, amount the extra clips) for ts_matchmode's
+ * resupply. For the class he plays now. ST_GADGET_NONE for no kit (not a Strategy map, a class without kits).
+ */
+native st_kit_gadget(id, &amount = 0);
+
+/** The armour a player's kit gives (0 none), for the class he plays now. */
+native st_kit_armour(id);
+
+/** The seconds a player has played class cls (tsm_classN, 1 and up) this match, alive in ST_PHASE_PLAY. For ranking. */
+native st_class_time(id, cls);
+
+/** A player was armed in Strategy as class cls (tsm_classN) on side 1 or 2: at the match going live and at each respawn. For ranking. */
+forward st_class_played(id, cls, side);
+
+#endif
+
+/* =================================================================================================================== */
+/* ---- ASKED OF THE CORE (ts_strategy): the building table's kind. NOT REGISTERED YET: st_loadout reads it when it is ---- */
+/* =================================================================================================================== */
+
+// st_loadout finds a side's Armories through the core's building table (st_building_register's kind). The core keeps the kind
+// but has no native to read it, and does not know a frame from a finished building. These two natives are what st_loadout
+// needs; until ts_strategy registers them, st_loadout's native filter leaves them unbound and no Armory is found (the kit
+// window still opens at death, at spawn and on .loadout).
+
+// The building kinds (STRATEGY.txt 5.1, in its order), the number st_build hands st_building_register as kind.
+#define ST_BLD_BARRACKS     1
+#define ST_BLD_REFINERY     2
+#define ST_BLD_ARMORY       3
+#define ST_BLD_FACTORY      4
+#define ST_BLD_LAB          5
+#define ST_BLD_RADAR        6
+#define ST_BLD_DEPOT        7
+#define ST_BLD_HELIPAD      8
+#define ST_BLD_MG_TOWER     9
+#define ST_BLD_ROCKET_TOWER 10
+
+#if !defined ST_CORE
+
+/**
+ * A building of the core's table (1 to ST_MAX_BUILDINGS, st_building_register's handle): its side, entity, kind (ST_BLD_*),
+ * whether it stands, and whether it is finished (not a frame; st_building_ready). 0 when there is no such building.
+ */
+native st_building_info(building, &side, &ent, &kind, &bool:alive, &bool:ready);
+
+/** st_build reports a frame finished (ready true) or a building back to a frame. A building starts as not ready. */
+native st_building_ready(building, bool:ready);
+
+#endif

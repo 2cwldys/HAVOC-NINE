@@ -5158,6 +5158,26 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  over them: [base], [node] and [zone] sections, one line an entity of the
  map's own "key" "value" pairs, matched by team, targetname or letter.
 
+ STRATEGY'S KITS AND SPAWN SCREEN  (st_loadout.amxx; docs\STRATEGY.txt 10, 11.3)
+
+ .loadout  /  .kit  /  st_loadout_menu     (chat / console)
+     The kit and spawn window: your class, the four slots of its kit
+     (primary, secondary, gadget, armour: the better options need your
+     side's research), where you respawn, and Ready. It also opens a moment
+     after you die, as you spawn and at an Armory. A kit change goes on at
+     your next spawn; at once at an Armory, before the match is in play, or
+     in the first st_loadout_spawn_window seconds after a spawn. A class
+     change goes on at your next spawn (at once while you are dead). Your
+     last kit of each class is kept on this server under your havoc9.org id.
+     TS's buy menu does nothing on a Strategy map.
+
+ amx_st_research <1|2> <item 1-13|all> [1|0]   (admin, ADMIN_CFG)
+     Mark a side's research item finished (1, the default) or not, to test
+     the kits until the Research Lab runs research (STRATEGY.txt 7).
+ amx_st_kit [player]             (admin, ADMIN_CFG)
+     st_loadout's build, each side's research, and a player's kit, class
+     time, spawn pick and vault key.
+
 
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
@@ -7331,6 +7351,32 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       players' teams for msscript and RCBot
  st_hud                    1          1: each player's credits, commander,
                                       zones, votes and holds on screen
+
+ STRATEGY'S KITS  (st_loadout.amxx; its cvars are in configs\ts_strategy.cfg)
+
+ st_loadout                1          1: the classes carry kits and the kit and
+                                      spawn window runs; 0: the tsm_classN lines
+ st_loadout_block_buy      1          1: TS's buy menu is refused on a Strategy
+                                      map, whatever tsm_block_buy says
+ st_loadout_open_death     1          1: the window opens after a death
+ st_loadout_open_spawn     1          1: the window opens at a spawn
+ st_loadout_spawn_window   5          seconds after a spawn in which a changed
+                                      kit goes on at once
+ st_loadout_armory_range   256        units from an Armory to change the kit at
+                                      once and be resupplied
+ st_loadout_resupply       30         seconds between a player's resupplies at an
+                                      Armory
+ st_loadout_days           120        days a player's stored kits are kept; 0
+                                      forever
+ st_class_limits           0,6,3,4,4,4,0,4
+                                      each class's cap a side, tsm_classN order;
+                                      0 none, -1 not played; the Officer's 0 is
+                                      1 per 8 players, at most 4; empty: the
+                                      config's
+ st_tool_weapon            (empty)    the build tool every player carries outside
+                                      the kit: a weapon id or "id:count"
+ st_kit_weapon             (empty)    the construction kit the commander and the
+                                      Engineers carry outside the kit, likewise
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

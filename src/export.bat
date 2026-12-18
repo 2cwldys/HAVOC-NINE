@@ -90,6 +90,7 @@ copy /y "%~dp0ts_mechwarrior.sma" "%EX%\src\"                 >nul && echo   src
 copy /y "%~dp0ts_assault.sma"    "%EX%\src\"                 >nul && echo   src\ts_assault.sma
 copy /y "%~dp0ts_ctf.sma"        "%EX%\src\"                 >nul && echo   src\ts_ctf.sma
 copy /y "%~dp0ts_strategy.sma"   "%EX%\src\"                 >nul && echo   src\ts_strategy.sma
+copy /y "%~dp0st_loadout.sma"    "%EX%\src\"                 >nul && echo   src\st_loadout.sma
 copy /y "%~dp0h9_presence.sma"   "%EX%\src\"                 >nul && echo   src\h9_presence.sma
 copy /y "%~dp0h9_community.sma"  "%EX%\src\"                 >nul && echo   src\h9_community.sma
 copy /y "%~dp0h9_motd.sma"       "%EX%\src\"                 >nul && echo   src\h9_motd.sma
@@ -114,6 +115,7 @@ copy /y "%~dp0include\h9_marks.inc" "%EX%\src\include\"      >nul && echo   src\
 copy /y "%~dp0include\tsm_botobj.inc" "%EX%\src\include\"    >nul && echo   src\include\tsm_botobj.inc
 copy /y "%~dp0include\st_api.inc" "%EX%\src\include\"        >nul && echo   src\include\st_api.inc
 copy /y "%~dp0include\st_rules.inc" "%EX%\src\include\"      >nul && echo   src\include\st_rules.inc
+copy /y "%~dp0include\st_kits.inc" "%EX%\src\include\"       >nul && echo   src\include\st_kits.inc
 copy /y "%~dp0include\h9_release.inc" "%EX%\src\include\"    >nul && echo   src\include\h9_release.inc
 copy /y "%~dp0build.bat"         "%EX%\src\"                 >nul && echo   src\build.bat
 copy /y "%~dp0export.bat"        "%EX%\src\"                 >nul && echo   src\export.bat
@@ -242,7 +244,7 @@ for %%m in (h9_msgstats h9_staticprops h9_p2p) do (
 
 REM The game modes, Capture the Uplink, Wave Survival, Mech Warrior, Assault, Capture the Flag and Strategy: each its own
 REM plugin on ts_matchmode's mode API, inert on a map it does not claim.
-for %%m in (ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf ts_strategy) do (
+for %%m in (ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf ts_strategy st_loadout) do (
     if exist "%~dp0compiled\%%m.amxx" (
         copy /y "%~dp0compiled\%%m.amxx" "%EX%\ts\addons\amxmodx\plugins\" >nul
         echo   ts\addons\amxmodx\plugins\%%m.amxx
@@ -286,6 +288,8 @@ for %%m in (ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf ts_strategy) 
     copy /y "%~dp0%%m.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\%%m.cfg
     copy /y "%~dp0%%m.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 )
+REM Strategy's kits (st_loadout): its cvars are in ts_strategy.cfg, so only its source.
+copy /y "%~dp0st_loadout.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 
 REM Apollo RP: its configs (configs\arp\), and the sources and includes its plugins are built from.
 if exist "%~dp0H9ApolloRP\base\addons\amxmodx" (
