@@ -753,3 +753,10 @@ History
     lang.mjs, elements.mjs, shielding.mjs, persist.mjs. Not seen in a game.
 
     msscript_mm.dll MD5 : d0a247b03a08a4bd8179b56a1b1ed49a
+
+71. Weapons 47 to 49 of H9's reTS, Strategy's tools (2026-12-17 and 2026-12-18; docs\ADDING_A_WEAPON.txt; with mp.dll changes 73 and 77)
+    plugin\equip.cpp: TSW_SAPPERSTORCH 47, TSW_BUILDKIT 48, TSW_MEDPACK 49 and TSW_COUNT 50; their rows in each weapon table:
+    caliber 0 (no rounds), no gear item (NULL: never given or kept as gear) and their view models "h9/v_sapperstorch",
+    "h9/v_buildkit", "h9/v_medpack". plugin\ammo.cpp: AMMO_TSW_MAX 50. They exist on h9_st_ maps alone, never on an adventure.
+    Sources only: msscript_mm.dll is not rebuilt for this item (the tables only say what a character holding one is; the MD5
+    above stands). tools\weapon_tables_check.py PASS (50 ids).
