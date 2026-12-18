@@ -157,6 +157,16 @@ describe("havoc9.org: the ELO figure beside the career badge", () => {
     const none = P.renderRank({ season: { number: 1, started: null }, level: 0, rule: "career", xp: 0, h9: null }).textContent;
     assert.ok(none.includes("LV 0") && none.includes("CAREER XP"), none);
     assert.ok(!none.includes("ELO") && !none.includes("H9 LADDER"), "no rating yet, no figure: " + none);
+    assert.ok(!none.includes("STRATEGY"), "no Strategy rating, no line: " + none);
+  });
+
+  test("the RANK block's STRATEGY line: the H9 ladder's Strategy rating, place and record, beside the MATCH one", () => {
+    const rank = {
+      season: { number: 1, started: null, ended: null }, level: 5, rule: "career", xp: 900, h9: null,
+      strategy: { elo: 1170, place: 3, matches: 2, wins: 2, losses: 0, kills: 4, deaths: 1, headshots: 0, assists: null, kd: 4 },
+    };
+    const text = P.renderRank(rank, { name: "Neo" }).textContent;
+    for (const want of ["STRATEGY", "1170", "#3", "2 WON", "0 LOST"]) assert.ok(text.includes(want), want + " in " + text);
   });
 });
 
@@ -173,5 +183,65 @@ describe("havoc9.org: the admin panel's account page", () => {
     for (const s of inserts) assert.ok(s.endsWith(", trailHead);"), s);
     assert.match(body, /const trailHead = el\("h3", \{ class: "forum-section", text: "ITS AUDIT TRAIL" \}\);/);
     assert.match(body, /panel\.append\(trailHead, /);
+  });
+});
+
+// havoc9.org/ladder/ (assets/ladder.js) in the same stand-in page: Strategy's table and match page (H9_COMPETITIVE.txt section 5a).
+describe("havoc9.org: the ladder page shows Strategy", () => {
+  async function page(search, answers) {
+    const { E, doc } = stand();
+    const box = new E("div");
+    box.setAttribute("data-h9-ladder", "");
+    const asked = [];
+    const ctx = {
+      document: { ...doc, readyState: "complete", currentScript: { src: "https://havoc9.org/assets/ladder.js" }, querySelector: (sel) => (sel === "[data-h9-ladder]" ? box : null) },
+      location: { href: "https://havoc9.org/ladder/" + search, search, pathname: "/ladder/" }, URL, URLSearchParams, console, setTimeout, clearTimeout,
+      fetch: async (url) => {
+        const u = new URL(url);
+        asked.push(u.pathname.replace("/api/presence/compete/", "") + u.search);
+        const key = Object.keys(answers).find((k) => u.pathname.endsWith(k));
+        const body = key ? answers[key] : u.pathname.endsWith("/api/me") ? { signedIn: false } : null;
+        return { ok: !!body, status: body ? 200 : 404, json: async () => body || { error: "not_found", message: "No." } };
+      },
+    };
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(SITE, "assets", "ladder.js"), "utf8"), ctx, { filename: "ladder.js" });
+    await new Promise((r) => setTimeout(r, 30));
+    return { text: box.textContent, asked };
+  }
+
+  test("a Strategy match: its rule, each player's zones and time as commander, each side's bots as not rated", async () => {
+    const player = (name, side, extra) => ({
+      name, linked: true, side, kills: 2, deaths: 1, headshots: 0, assists: null, teamkills: 0, rounds: 1, seconds: 960, result: side === 1 ? "win" : "loss", place: null,
+      change: { server: 101, network: 101 }, captures: 0, buildings: null, command: 0, commanded: false, ...extra,
+    });
+    const { text } = await page("?m=7", {
+      "/match/7": {
+        id: 7, ladder: "strategy", map: "h9_st_slagvale", mode: "Strategy", server: "HAVOC 9", serverId: "abc", bots: 20, botSides: [12, 8],
+        strategy: { minPerSide: 4, minMinutes: 15, atStart: [5, 4] }, community: null, scopes: ["server", "network"], started: "2026-12-17T00:00:00Z",
+        ended: "2026-12-17T00:16:00Z", status: "over", how: "finished", winner: 1, score: [0, 0], rounds: 1, rated: true, why: null, kills: 4, unratedKills: 0,
+        players: [player("ann", 1, { captures: 3 }), player("ben", 2, { command: 960, commanded: true })], canDispute: false, canVoid: false,
+      },
+      "/servers": { servers: [] },
+    });
+    for (const want of ["Strategy", "STRATEGY: rated when each side has 4 proven players", "5 / 4", "ZONES", "BUILDINGS", "COMMANDED", "16 MIN",
+      "12 bots on this side: not rated", "8 bots on this side: not rated"]) {
+      assert.ok(text.includes(want), want + " in " + text);
+    }
+    assert.ok(!text.includes("ROUNDS"), "a Strategy match shows time, not rounds");
+  });
+
+  test("the STRATEGY table is a tab of its own, read with &ladder=strategy, with its wins and losses", async () => {
+    const { text, asked } = await page("?ladder=strategy", {
+      "/board": {
+        scope: { kind: "network", name: "H9 ladder" }, ladder: "strategy", page: 1, pages: 1, total: 1, season: { number: 1, started: null, ended: null }, currentSeason: 1,
+        players: [{ rank: 1, username: "ann", level: 3, elo: 1101, kills: 2, deaths: 1, headshots: 0, assists: null, wins: 1, losses: 0, matches: 1, lastPlayed: null }],
+      },
+      "/servers": { servers: [] },
+      "/seasons": { current: { number: 1, started: null, ended: null }, past: [] },
+    });
+    assert.ok(asked.some((a) => a.startsWith("board?") && a.includes("ladder=strategy")), asked.join(" "));
+    for (const want of ["MATCH", "STRATEGY", "DEATHMATCH", "THE H9 LADDER", "STRATEGY is its own rating", "1101", "1 / 0"]) assert.ok(text.includes(want), want + " in " + text);
   });
 });

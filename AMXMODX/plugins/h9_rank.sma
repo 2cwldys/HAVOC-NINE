@@ -2,7 +2,8 @@
  * h9_rank.sma -- .rank: a player's havoc9.org rank in game, their own or anyone's.
  *
  *   .rank          your own: your level, your rating and place on the H9 ladder and on this
- *                  server's table, this season's matches, wins and losses, kills, deaths and K/D
+ *                  server's table, this season's matches, wins and losses, kills, deaths and K/D;
+ *                  MATCH, STRATEGY (Strategy's own rating) and DM, each where there is one
  *   .rank <name>   someone else's: the player on this server whose name is <name>, or has it in
  *                  it; with nobody here by that name, the havoc9.org account named <name>
  *   /rank, !rank, /elo, !elo   the same as .rank (they were h9_compete's say /rank)
@@ -37,7 +38,7 @@
 #include <h9_presence>  // h9p_account: the slot's proven account
 
 #define PLUGIN  "H9 Rank"
-#define VERSION "1.1"
+#define VERSION "1.2"
 #define AUTHOR  "H9"
 
 #define MAX_BODY     1024
@@ -471,7 +472,7 @@ readout(id, EzJSON:a, const user[])
 	for (new i = 0; i < count; i++)
 	{
 		new EzJSON:l = ezjson_array_get_value(list, i);
-		new kind[12], ladder[8];
+		new kind[12], ladder[12];
 		ezjson_object_get_string(l, "kind", kind, charsmax(kind));
 		ezjson_object_get_string(l, "ladder", ladder, charsmax(ladder));
 		new elo = ezjson_object_get_number(l, "elo");
@@ -488,8 +489,8 @@ readout(id, EzJSON:a, const user[])
 
 		new where[24];
 		copy(where, charsmax(where), equal(kind, "network") ? "H9 ladder" : equal(kind, "server") ? "This server" : "Community");
-		new table[8];
-		copy(table, charsmax(table), equal(ladder, "dm") ? "DM" : "MATCH");
+		new table[12];
+		copy(table, charsmax(table), equal(ladder, "dm") ? "DM" : equal(ladder, "strategy") ? "STRATEGY" : "MATCH");
 
 		new numbers[96];
 		if (assists >= 0)

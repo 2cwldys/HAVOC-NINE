@@ -136,7 +136,7 @@
     {
       "kind": "amxx",
       "file": "h9_compete.amxx",
-      "sha256": "49f85edc071b3dff68a9c8bfd255b0ade0e0c0085a7c76c21ed6fb38839d91a6",
+      "sha256": "9a787bf631ed9c6532048ed9de4a9c9a0fbe111e1dc4811562887382a39ae31e",
       "note": "build 1.74"
     },
     {
@@ -160,7 +160,7 @@
     {
       "kind": "amxx",
       "file": "h9_rank.amxx",
-      "sha256": "b75f5f948b70e1147f3877288331cd4a405a433336934e8dca7734f9bf0f2593",
+      "sha256": "c87e73013584d5efbc8935850cc9417c2d77d10b3e46563ff73bfcad6c75c630",
       "note": "build 1.74"
     },
     {

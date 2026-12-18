@@ -1503,7 +1503,8 @@ countdown.
   cl_h9_st_radar_range         4000   the radar's radius in units: 2000, 4000 or 8000
   cl_h9_teamchat_global        1      global chat also shown in the team chat window, in team colours
 
-18.11 Ranking
+18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
+      the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)
   st_rank                      1      report Strategy matches to h9_compete                           live
   st_rank_min_humans           4      proven humans needed on each side                               live
   st_rank_min_minutes          15     least match length for a rated result                           live

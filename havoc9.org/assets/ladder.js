@@ -6,6 +6,7 @@
 //   ladder/?scope=c:<community>     a community's ladder: the servers its staff count for it
 //   ladder/?scope=s:<server id>     one rated server's own table
 //     with &ladder=dm               the deathmatch ladder (kills only) instead of the match one,
+//     or &ladder=strategy           Strategy's own rating (Strategy matches, on the MATCH ladder),
 //     and &page=N                   further down the board
 //   ladder/?p=<username>            a player: each rating and rank, and the latest matches
 //     with &season=N                a past season's final standings (the current one without)
@@ -103,7 +104,12 @@
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }).toUpperCase() : "");
   const signed = (n) => (n === null || n === undefined ? "" : n > 0 ? "+" + n : String(n));
   const change = (n) => el("span", { class: n > 0 ? "h9l-up" : n < 0 ? "h9l-down" : "", text: signed(n) });
-  const LADDER_NAME = { match: "MATCH", dm: "DEATHMATCH" };
+  // the tables a scope keeps: MATCH, Strategy's (on the MATCH ladder, its own rating) and DEATHMATCH
+  const LADDER_NAME = { match: "MATCH", strategy: "STRATEGY", dm: "DEATHMATCH" };
+  const LADDERS = ["match", "strategy", "dm"];
+  const ladderIn = (v) => (LADDERS.includes(v) ? v : "match");
+  const ladderQ = (l) => (l === "match" ? null : l); // the URL's &ladder=, left out for MATCH
+  const minutes = (s) => (Number.isInteger(s) ? Math.round(s / 60) + " MIN" : "");
   // a level as everywhere on the site: presence.js's badge, or the plain number without it
   const levelCell = (level, size) => {
     if (level === null || level === undefined) return "";
@@ -144,7 +150,7 @@
 
   async function drawBoard(box, q, me) {
     const scope = q.get("scope") || "network";
-    const ladder = q.get("ladder") === "dm" ? "dm" : "match";
+    const ladder = ladderIn(q.get("ladder"));
     const page = Math.max(1, Number.parseInt(q.get("page") || "1", 10) || 1);
     const season = Number.parseInt(q.get("season") || "0", 10) || 0;
     const [board, list, seasons] = await Promise.all([
@@ -161,7 +167,7 @@
 
     // where to look: the H9 ladder, each community's, each rated server's
     const tabs = el("div", { class: "h9l-tabs" });
-    const tab = (text, sc) => tabs.append(el("a", { class: "h9l-tab" + (sc === scope ? " is-on" : ""), href: here({ scope: sc === "network" ? null : sc, ladder: ladder === "dm" ? "dm" : null }), text }));
+    const tab = (text, sc) => tabs.append(el("a", { class: "h9l-tab" + (sc === scope ? " is-on" : ""), href: here({ scope: sc === "network" ? null : sc, ladder: ladderQ(ladder) }), text }));
     tab("H9 LADDER", "network");
     const seen = new Set();
     for (const s of servers) {
@@ -172,8 +178,8 @@
     }
     for (const s of servers) tab(s.name, "s:" + s.serverId);
     const ladders = el("div", { class: "h9l-tabs" });
-    for (const l of ["match", "dm"]) {
-      ladders.append(el("a", { class: "h9l-tab" + (l === ladder ? " is-on" : ""), href: here({ scope: scope === "network" ? null : scope, ladder: l === "dm" ? "dm" : null }), text: LADDER_NAME[l] }));
+    for (const l of LADDERS) {
+      ladders.append(el("a", { class: "h9l-tab" + (l === ladder ? " is-on" : ""), href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(l) }), text: LADDER_NAME[l] }));
     }
     box.append(tabs, ladders);
 
@@ -181,7 +187,8 @@
     const note = b.scope.kind === "network" ? "Matches on every server enrolled with havoc9.org, except the ones H9's admins mark UNRANKED."
       : b.scope.kind === "community" ? (b.scope.ladder ? "Matches on the servers this community counts for its ladder." : "This community's ladder is off: what it holds stays, nothing new counts.")
       : "This server's own table: its matches, as the server reports them." + (b.scope.unranked ? " It is UNRANKED: from when it was marked, none of its matches count." : " It counts for the H9 ladder too.");
-    box.append(el("div", { class: "h9l-head" }, el("h2", { text: title + DOT + LADDER_NAME[ladder] }), el("p", { class: "h9l-quiet", text: note }),
+    const tableNote = ladder === "strategy" ? " STRATEGY is its own rating: Strategy matches only, rated with bots on the sides (bots never count) when each side has 4 proven players." : "";
+    box.append(el("div", { class: "h9l-head" }, el("h2", { text: title + DOT + LADDER_NAME[ladder] }), el("p", { class: "h9l-quiet", text: note + tableNote }),
       seasonLine(b, seasons.ok ? seasons.body : null, scope, ladder)));
 
     if (!b.players.length) {
@@ -190,18 +197,18 @@
       const withA = counted(b.players);
       const rows = b.players.map((p) => el("tr", {},
         td(p.rank, true), td(p.deleted ? p.username : playerLink(p.username)), td(levelCell(p.level, 22), true), td(p.elo, true), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
-        withA ? td(assistText(p.assists), true) : null, ladder === "match" ? td(p.wins + " / " + p.losses, true) : null, td(when(p.lastPlayed))));
+        withA ? td(assistText(p.assists), true) : null, ladder !== "dm" ? td(p.wins + " / " + p.losses, true) : null, td(when(p.lastPlayed))));
       const head = [["#", true], ["PLAYER"], ["LEVEL", true], ["RATING", true], ["KILLS", true], ["DEATHS", true], ["HEADSHOTS", true]];
       if (withA) head.push(["ASSISTS", true]);
-      if (ladder === "match") head.push(["WON / LOST", true]);
+      if (ladder !== "dm") head.push(["WON / LOST", true]);
       head.push(["LAST PLAYED"]);
       box.append(table(head, rows));
     }
     if (b.pages > 1) {
       const pager = el("div", { class: "h9l-pager" });
-      if (page > 1) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, page: page - 1 }), text: "< PREVIOUS" }));
+      if (page > 1) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), page: page - 1 }), text: "< PREVIOUS" }));
       pager.append(el("span", { class: "h9l-quiet", text: "PAGE " + page + " OF " + b.pages }));
-      if (page < b.pages) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, page: page + 1 }), text: "NEXT >" }));
+      if (page < b.pages) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), page: page + 1 }), text: "NEXT >" }));
       box.append(pager);
     }
 
@@ -219,7 +226,7 @@
     for (const p of (seasons && seasons.past) || []) if (p.number !== s.number) others.push(p.number);
     for (const n of others) {
       const current = seasons.current && n === seasons.current.number;
-      line.append(DOT, el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, season: current ? null : n }), text: current ? "THIS SEASON" : "SEASON " + n }));
+      line.append(DOT, el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), season: current ? null : n }), text: current ? "THIS SEASON" : "SEASON " + n }));
     }
     return line;
   }
@@ -306,18 +313,21 @@
       const withA = counted(p.ratings);
       box.append(table([["WHERE"], ["LADDER"], ["RATING", true], ["#", true], ["KILLS", true], ["DEATHS", true], ["HEADSHOTS", true], withA ? ["ASSISTS", true] : null, ["WON / LOST", true]].filter(Boolean),
         p.ratings.map((x) => el("tr", {},
-          td(el("a", { href: here({ scope: x.scope === "network" ? null : x.scope, ladder: x.ladder === "dm" ? "dm" : null }), text: x.name })),
-          td(LADDER_NAME[x.ladder]), td(x.elo, true), td(x.rank, true), td(x.kills, true), td(x.deaths, true), td(x.headshots, true),
-          withA ? td(assistText(x.assists), true) : null, td(x.ladder === "match" ? x.wins + " / " + x.losses : "", true)))));
+          td(el("a", { href: here({ scope: x.scope === "network" ? null : x.scope, ladder: ladderQ(x.ladder) }), text: x.name })),
+          td(LADDER_NAME[x.ladder] || x.ladder), td(x.elo, true), td(x.rank, true), td(x.kills, true), td(x.deaths, true), td(x.headshots, true),
+          withA ? td(assistText(x.assists), true) : null, td(x.ladder !== "dm" ? x.wins + " / " + x.losses : "", true)))));
+    }
+    if (p.strategy && p.strategy.commanded) {
+      box.append(el("p", { class: "h9l-quiet", text: "STRATEGY: commanded " + p.strategy.commanded + (p.strategy.commanded === 1 ? " match" : " matches") + DOT + p.strategy.commandedWon + " won" }));
     }
     if (p.matches === null) {
       box.append(el("p", { class: "h9l-quiet", text: "Their matches are hidden." }));
     } else if (p.matches.length) {
       box.append(el("div", { class: "h9l-head" }, el("h2", { text: "LATEST MATCHES" })));
       const withA = counted(p.matches);
-      box.append(table([["MATCH"], ["WHEN"], ["SERVER"], ["MAP"], ["RESULT"], ["K", true], ["D", true], ["HS", true], withA ? ["A", true] : null, ["CHANGE", true]].filter(Boolean),
+      box.append(table([["MATCH"], ["WHEN"], ["SERVER"], ["MAP"], ["MODE"], ["RESULT"], ["K", true], ["D", true], ["HS", true], withA ? ["A", true] : null, ["CHANGE", true]].filter(Boolean),
         p.matches.map((m) => el("tr", {},
-          td(matchLink(m.id)), td(when(m.started)), td(m.server), td(m.map), td(resultText(m)),
+          td(matchLink(m.id)), td(when(m.started)), td(m.server), td(m.map), td(m.mode || ""), td(resultText(m) + (m.commanded ? ", commanded" : "")),
           td(m.kills, true), td(m.deaths, true), td(m.headshots, true), withA ? td(assistText(m.assists), true) : null, td(change(m.change), true)))));
     }
   }
@@ -345,24 +355,38 @@
       el("p", { class: "h9l-quiet", text: m.status === "voided" ? "VOID: it counts for nothing." : m.status === "open" ? "Being played now." :
         (m.rated ? "Rated" : "Recorded, result not rated" + (m.why ? ": " + m.why : "")) + DOT + "counts for: " + m.scopes.join(", ") }),
       el("a", { href: here({}), text: "< THE LADDER" })));
+    // a Strategy match: the rule it was rated on, and each player's zones, buildings and time as commander in place of rounds
+    const st = m.ladder === "strategy";
+    if (st && m.strategy) {
+      box.append(el("p", { class: "h9l-quiet", text: "STRATEGY: rated when each side has " + m.strategy.minPerSide + " proven players as it goes live and at its end, and it lasts " +
+        m.strategy.minMinutes + " minutes. Proven players as it went live: " + m.strategy.atStart.join(" / ") + ". Bots play, and never count." }));
+    }
     const sides = m.ladder === "dm" ? [0] : [1, 2];
     for (const s of sides) {
       const players = m.players.filter((p) => (m.ladder === "dm" ? true : p.side === s));
-      if (!players.length) continue;
+      const bots = m.botSides && s ? m.botSides[s - 1] : 0;
+      if (!players.length && !bots) continue;
       if (m.ladder !== "dm") box.append(el("div", { class: "h9l-head" }, el("h2", { text: "SIDE " + s + (m.winner === s ? DOT + "WON" : "") })));
-      const withA = counted(players);
-      const head = [["PLAYER"], ["K", true], ["D", true], ["HS", true]];
-      if (withA) head.push(["A", true]);
-      head.push(["TK", true]);
-      if (m.ladder !== "dm") head.push(["ROUNDS", true], ["RESULT"]);
-      else head.push(["PLACE", true]);
-      for (const k of m.scopes) head.push([k.toUpperCase(), true]);
-      box.append(table(head, players.map((p) => el("tr", {},
-        td(p.linked ? playerLink(p.name) : p.name), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
-        withA ? td(assistText(p.assists), true) : null, td(p.teamkills, true),
-        m.ladder !== "dm" ? [td(p.rounds, true), td({ win: "won", loss: "lost", left: "left" }[p.result] || "")] : td(p.place, true),
-        m.scopes.map((k) => td(change(p.change[k]), true))))));
+      if (players.length) {
+        const withA = counted(players);
+        const head = [["PLAYER"], ["K", true], ["D", true], ["HS", true]];
+        if (withA) head.push(["A", true]);
+        head.push(["TK", true]);
+        if (st) head.push(["ZONES", true], ["BUILDINGS", true], ["COMMANDED", true], ["TIME", true], ["RESULT"]);
+        else if (m.ladder !== "dm") head.push(["ROUNDS", true], ["RESULT"]);
+        else head.push(["PLACE", true]);
+        for (const k of m.scopes) head.push([k.toUpperCase(), true]);
+        const result = (p) => td({ win: "won", loss: "lost", left: "left" }[p.result] || "");
+        box.append(table(head, players.map((p) => el("tr", {},
+          td(p.linked ? playerLink(p.name) : p.name), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
+          withA ? td(assistText(p.assists), true) : null, td(p.teamkills, true),
+          st ? [td(p.captures, true), td(p.buildings, true), td(p.command ? minutes(p.command) : "", true), td(minutes(p.seconds), true), result(p)]
+            : m.ladder !== "dm" ? [td(p.rounds, true), result(p)] : td(p.place, true),
+          m.scopes.map((k) => td(change(p.change[k]), true))))));
+      }
+      if (bots) box.append(el("p", { class: "h9l-quiet", text: bots + (bots === 1 ? " bot" : " bots") + " on this side: not rated (bots never count)." }));
     }
+    if (!m.botSides && m.bots) box.append(el("p", { class: "h9l-quiet", text: m.bots + (m.bots === 1 ? " bot" : " bots") + " played: not rated (bots never count)." }));
     if (m.unratedKills) box.append(el("p", { class: "h9l-quiet", text: m.unratedKills + " kills counted for nothing (bots, team kills, or players not proven)." }));
     if (m.canDispute || m.canVoid) {
       const panel = el("div", { class: "h9l-panel" });

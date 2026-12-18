@@ -59,7 +59,7 @@
  at a map's start as well. A report holds:
    * the map, and the mode named the way the Discord card names it (Team
      Elimination, Siege, Capture the Uplink, Wave Survival, Mech Warrior,
-     Assault, Capture the Flag, Roleplay, Match Mode, Deathmatch), with the mode's progress where
+     Assault, Capture the Flag, Strategy, Roleplay, Match Mode, Deathmatch), with the mode's progress where
      there is one ("Siege - Insurgents attacking: 2 of 5 objectives", "Assault
      - points: Middle Sea Republic 2, Insurrectionists 1 of 5"). Its sides go by the
      names the game itself shows (h9_presence 1.7): entries 1 and 2 of
@@ -514,7 +514,7 @@
  it). Any changed byte is another hash; .gitattributes keeps them the same everywhere.
 
  PER GAME MODE. Beside official-preset.json (everything every mode ships) the folder holds one
- official-preset-<Mode>.json for each presets\plugins.<Mode>.ini (Assault, Siege, TeamElimination): what that one mode
+ official-preset-<Mode>.json for each presets\plugins.<Mode>.ini (Assault, Siege, Strategy, TeamElimination): what that one mode
  ships, that is the plugins its plugins.<Mode>.ini switches on, every module and every Metamod plugin. A server that
  runs a mode's official preset is checked against that mode's file, so a plugin that is on the allowlist but is not
  in that mode's list reads as modified, and a mode's list changes only when its own plugins.<Mode>.ini does (today
@@ -573,7 +573,7 @@
    * with no entry at all no preset is kept, and every server that reports
      counts as authenticated until one is imported.
  The lists. An entry is on the list of one game mode (a preset tag: Assault, Siege,
- TeamElimination; compared without regard to case) or on the shared list "*", which
+ Strategy, TeamElimination; compared without regard to case) or on the shared list "*", which
  every mode accepts. The import's "gameMode" says which list it fills; left out, or
  "*", it fills the shared one. preset-seed.js --import fills each mode's list from its
  own plugins.<Mode>.ini (the plugins it switches on, every module, every Metamod
@@ -861,7 +861,11 @@
  a slot whose id another player announces too. h9_compete.amxx names only proven
  players to h9web, as the roster, the killer or the victim of a kill, so the id a
  player takes for the moment of a kill credits and blames nobody; h9_rank.amxx
- and /find name only a proven game as the asker.
+ and /find name only a proven game as the asker. A Strategy match is rated on
+ Strategy's own table, with its bots left out (docs\H9_COMPETITIVE.txt,
+ section 5a): the site knows it by the mode a report or a start names
+ ("strategy", "Strategy") or its map's h9_st_ prefix, as modes.js has it, and
+ the presence views, the server list and the ladder all call it "Strategy".
 
  8a. CREATE GAME: A LISTEN SERVER, ITS OWN PLAYER AND ITS KEY
  ------------------------------------------------------------

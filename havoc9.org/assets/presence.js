@@ -426,7 +426,8 @@
   // A player's RANK block (the ACCOUNT page, a forum profile), from a view's "rank" (compete.js,
   // rankOf): the career level's badge and its experience, the H9 ladder's rating as the ELO figure
   // ("1.2K ELO"), this season, its rating and place there, the season's matches, wins and losses,
-  // kills, deaths (and assists, where a server counted them) and K/D. An empty box, which the page
+  // kills, deaths (and assists, where a server counted them) and K/D, and the H9 ladder's STRATEGY
+  // rating, place and record once the player has one (rank.strategy). An empty box, which the page
   // hides, when rank is null.
   function renderRank(rank, { name } = {}) {
     style();
@@ -448,6 +449,7 @@
       h9 && (h9.kills || h9.deaths || h9.assists) ? (Number.isInteger(h9.assists)
         ? ["K / D / A", h9.kills + " / " + h9.deaths + " / " + h9.assists + DOT + "K/D " + Number(h9.kd).toFixed(2)]
         : ["K / D", h9.kills + " / " + h9.deaths + DOT + Number(h9.kd).toFixed(2)]) : null,
+      rank.strategy ? ["STRATEGY", rank.strategy.elo + DOT + "#" + rank.strategy.place + DOT + rank.strategy.wins + " WON" + DOT + rank.strategy.losses + " LOST"] : null,
       ["CAREER XP", String(rank.xp || 0)],
     ]));
     if (!played) box.append(el("p", { class: "h9p-quiet", text: "No ranked matches yet this season." }));

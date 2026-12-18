@@ -409,13 +409,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_compete
 
-`src/h9_compete.sma`. Config: `h9_compete.cfg`. 3 cvars.
+`src/h9_compete.sma`. Config: `h9_compete.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `h9_compete` | `0` | 1: this server's matches go to havoc9.org and are rated (needs h9_presence with a live key); shown in the server's rules |
 | `h9_compete_ladder` | `auto` | auto: a ts_matchmode match on h9_ and tsm_ maps, deathmatch (kills only) on h9_dm_, h9_tdm_, h9_ctb_ and ctb_ maps, off on Wave Survival, roleplay and stock |
 | `h9_compete_notice` | `1` | the join lines: that the server is rated, and the player's rating to everyone when they show it |
+| `st_rank` | `1` | 1: Strategy matches are reported, rated in Strategy's own table with their bots left out; 0: none (h9_compete.amxx) |
+| `st_rank_min_humans` | `4` | proven havoc9.org players each side needs, as a Strategy match goes live and at its end, for a rated result; havoc9.org's 4 is the floor |
+| `st_rank_min_minutes` | `15` | the least length of a rated Strategy match, in minutes; havoc9.org's 15 is the floor |
 
 #### h9_fallbackmodel
 
