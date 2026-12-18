@@ -338,7 +338,87 @@ down are not a cap but would be wrong past it.
 
 7.4 The options
 
-(a) A full float-coordinate engine patch.
+(a) EXTEND BIG-WORLD MODE (the owner's preferred direction). Lead option.
+    How big-world works today (7.1): SV_SpawnServer (engine-h9-bigworld.patch) sets ENGINE_WRITE_LARGE_COORD
+    only when the world model's bounds pass +/-4,096 and clears it again for a map that fits; the flag
+    reaches each client in svc_serverdata's features word (sv_client.c:1609; UNVERIFIED which client
+    function applies it to host.features: the patch's changelog says it does, and Host_ValidateEngineFeatures
+    masks the word with ENGINE_FEATURES_MASK). With it, MSG_WriteCoord is one 16-bit WHOLE unit (range
+    +/-32,767, precision 1 unit, and the 1/8-unit precision of normal maps is lost); user messages keep eighths.
+    Widening it, in two parts that do not depend on each other:
+      1. The delta origins (a setting, ts\delta.lst, no engine change). One bit more doubles the range and
+         keeps the fraction:
+           target     entity/event/custom   player          clientdata (own)   per origin changed
+           +/-32,768  19 bits x 8   (today) 21 bits x 32    23 bits x 128      -
+           +/-65,536  20 x 8                22 x 32         24 x 128           +3 bits
+           +/-131,072 21 x 8                23 x 32         25 x 128           +6 bits
+           +/-262,144 22 x 8                24 x 32         26 x 128           +9 bits
+         Precision stays 1/8 (entities), 1/32 (players) and 1/128 (own). The fields must stay under 32
+         bits (net_encode.c: Delta_ClampIntegerField; the 128x clientdata at 26 bits is fine). startpos/endpos
+         (13 bits x 1), mins/maxs (16 x 8) and velocity (16 x 8) are widened only if a map needs them: a beam
+         entity far from the origin needs startpos/endpos 17 bits at least for +/-65,536.
+      2. MSG_WriteCoord / MSG_ReadCoord (engine\common\net_buffer.c), the one real engine change: with a new
+         feature bit (the free bit is (1<<9); add it to ENGINE_FEATURES_MASK in common\enginefeatures.h, or
+         the mask throws it away) write 3 bytes of 1/8 unit: +/-1,048,576 at 0.125 precision, which is
+         BETTER than today's big-world whole units and wider than any delta above. The existing
+         ENGINE_WRITE_LARGE_COORD stays as it is for maps between +/-4,096 and +/-32,767, so every current map
+         and the 16-bit client path are untouched. SV_SpawnServer picks the mode by the world's bounds in
+         three steps (fits 4,096: eighths; fits 32,767: whole units; past that: wide).
+         pfnWriteCoord's user-message branch (sv_game.c) is unchanged: it stays eighths in 16 bits.
+    What must follow the wider range (checked 2026-12-18; see 7.1 to 7.3 for the code):
+      - delta.lst: (1) above. Also in reTS\network\delta.lst and reTS\game\ts\delta.lst, the same file.
+      - MSG read/write: (2) above. The readers all go through MSG_ReadCoord / MSG_ReadVec3Coord (cl_tent.c,
+        cl_efx.c, cl_parse.c: sound, particles, static decals), so there is nothing to find one by one;
+        sv_game.c:506, 2029, 2396 and sv_pmove.c:331 are the writers.
+      - pmove, MAX_WORLD and bounds: there is no MAX_WORLD or world-box clamp in this Xash (the only
+        checks are IS_NAN and the speed cap), none in reTS's pm_shared; nothing to change. Prediction is
+        float. The speed fields (velocity 16 bits x 8 = +/-4,096 a second) are NOT a position and stay.
+      - BSP2 node and leaf bounds: hlbsp writes them as clamped shorts today (7.2): the one tool change that
+        is needed. Make g_dnodes / g_dleafs mins/maxs float, or branch the writer to dnode2_t / dleaf2_t
+        (bspfile.h:371) in the owner's sdhlt fork; plus -worldextent, and winding.cpp's BOGUS_RANGE
+        80,000 (+/-40,000 of face) for anything past +/-65,536 is a rebuild of the tools.
+      - Server world checks: none; sv_world.c's area nodes get coarser (7.1 (7)): the speed cost to be
+        measured on a +/-131,072 map with 2,048 entities.
+      - Client clamps: none found. cl_frame.c:100 and cl_pmove.c:181 compare a frame's step against
+        maxvelocity / 20 to decide whether to lerp: a speed test, not a position one.
+      - Sound: its origin is in the coordinate; the clip distance is a distance (SND_CLIP_DISTANCE): nothing.
+      - Renderer: far clip is zmax x 1.73, near 4. For +/-65,536 across (131,072; diagonal 185,000) MaxRange
+        about 110,000 (far 190,000) shows everything; the depth buffer then has 4 : 190,000 and far
+        terrain z-fights and the haze must hide it (ts_fog; Rustwater already does at 61,440).
+        sv_zmax stops at 16,777,216. Float precision at 131k is 0.008 unit: the draw is fine.
+      - reTS game code: no world box (7.1 (9)). The shorts to widen are the game's own whole-unit
+        messages (cl_dll\h9_strategy_calc.h, h9_commander_calc.h Unit(): clamp 32,767), to ints or to a
+        shorts-plus-scale; plus any user message that WRITE_COORDs (eighths, +/-4,096, already wrong at
+        32k: none found). The Strategy HUD and the commander's map use these.
+      - RCBot: H9_XASH_COORD (waypoint reach) one line; MAX_WAYPOINTS 4,096 is the real limit of a bigger map;
+        the bucket table needs more reach or the edge bucket gets crowded.
+      - msscript: LURK_CELLS 171 -> 342 for +/-65,536 (or 683 for 131,072 at 384: 1.9 MB of ints; raise
+        LURK_CELL instead, to 768); s_CellNext is a short, fine to 32,767 nodes.
+    Bandwidth (an estimate, rates assumed, not measured): the delta rows cost the bits in the table above
+    for each origin that changes: 300 entities moving at 20 updates a second is +2.3 kB/s a client for
+    +/-65,536, +4.5 kB/s for +/-131,072, +6.8 kB/s for +/-262,144. A temp entity's coordinate grows by 1
+    byte: a position is +3 bytes, a beam +6; at 50 a second, 150 to 300 B/s. Both are small next to a
+    128-player frame (docs\PLAYER_LIMIT_128.txt), but the 4.5 kB/s is worth a real measurement.
+    Compatibility: as big-world is today, per map. A normal map (fits +/-4,096 or +/-32,767) sends exactly
+    what it sends now, so old clients and old demos of those maps are unaffected. The delta table goes to
+    every client on connect (Delta_WriteTableField), so a widened ts\delta.lst reaches an older client;
+    UNVERIFIED that its entity code takes any width (it did for the last widening: this file, section 3).
+    A client without the new coord bit cannot read the temp entities of a wide map: it would garble them
+    (the engine masks the unknown bit away). So gate it: a wide map is refused for a client that did not
+    declare it (a userinfo key as _h9travel and _h9rel do, patches 29 and 59; or the updater's minimum
+    engine version), with a message to update. The web client is rebuilt from the same patches
+    (webassembly-patch\). Demos: the wide flag is in the stream's serverdata; demos of earlier maps are not
+    affected (UNVERIFIED by test).
+    Effort: engine patch ~1 day (net_buffer.c, enginefeatures.h, SV_SpawnServer's three-way test, the userinfo
+    gate: perhaps 60 lines), delta.lst minutes, hlbsp half a day, reTS and bots 1 day, then the
+    test map of 7.5. Risk: low to medium. It adds no new system: the same flag, the same place that turns
+    it on, the same table.
+    Suggested target: +/-65,536 (131,072 across), with +/-131,072 as the limit to try. That doubles
+    Rustwater's 61,440 and costs 1 bit in each delta origin. Past +/-131,072 a unit of ground is
+    drawn with ~0.016 of float spacing and the map is 4 minutes of driving a side: the match has no use
+    for it, and the bandwidth and tool limits (hlvis' 32,760 vis leaves, 4,096 waypoints) arrive first.
+
+(a2) A full float-coordinate engine patch (instead of widening big-world).
     What: a new engine feature bit (for example ENGINE_WRITE_FLOAT_COORD, added to ENGINE_FEATURES_MASK in
     common\enginefeatures.h, which sanitises the bits) that makes MSG_WriteCoord / MSG_ReadCoord 4 bytes
     (or 3 bytes of 1/8 unit); widen ts\delta.lst's origins, startpos/endpos and velocity; widen the
@@ -365,7 +445,7 @@ down are not a cap but would be wrong past it.
     Risk: medium. Few code sites, many subtle ones (anything that reads a coordinate with a
     different function than MSG_ReadCoord). Precision beyond ~262k is the real physical wall
     (7.1 (4)).
-    A smaller version of (a): widen only the delta origins (a setting, 7.1 (2)) and send temp-entity
+    A smaller version of (a2): widen only the delta origins (a setting, 7.1 (2)) and send temp-entity
     coordinates in places where they matter through a user message of whole-unit ints instead of
     WRITE_COORD (reTS already does this for the Strategy HUD). Effort ~1 day, no engine patch, no old
     client trouble beyond the delta table: only beams, decals, sounds and explosions far from the origin are
@@ -426,10 +506,9 @@ down are not a cap but would be wrong past it.
   2. Fix the cheap faults first, even at +/-30,720: hlbsp's short bounds (7.2: culling past the clamp on
      the map's far corners; check Rustwater's compiled leaves for a node at +/-32,767), the -maxnodesize
      clamp, and the 13-bit beam endpoints in delta.lst if a map's beams (env_beam, lasers) run far.
-  3. If a map must be wider (a "Strategy 2" of 100,000+): do the small version of (a), widen the
-     delta origins in ts\delta.lst (a setting) and move the far-away effects to the game's own message,
-     then the full version only if tempents and sounds at that distance turn out to matter. Gate it by
-     map (as bigworld already does) so existing maps and clients are unaffected, bump the updater's
+  3. If a map must be wider (a "Strategy 2", 131,072 across): extend big-world mode, option (a): the
+     delta origins in ts\delta.lst (a setting) and a 3-byte WRITE_COORD behind a new feature bit, target
+     +/-65,536. Gate it by map (as bigworld already does) so existing maps and clients are unaffected, bump the updater's
      minimum engine version, and rebuild the web client from the same patches. Raise RCBot's H9_XASH_COORD,
      msscript's LURK_CELLS and hlcsg's -worldextent with it. Do not use a level change inside a live match
      (b), and do not scale (c).
