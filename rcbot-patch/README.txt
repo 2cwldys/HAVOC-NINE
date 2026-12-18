@@ -61,6 +61,10 @@ with this install -- with additive changes:
      enemy (see CHANGE 25)
  21. No mech models: a bot never picks one of the Mech Warrior mode's player models (mech_bm_bot, mech_ins_bot, mech_msr_bot) for
      itself, so no bot walks as a mech in deathmatch; the modes that have mechs dress them through ts_matchmode as before (see CHANGE 27)
+ 22. Strategy: on a Strategy map (tsm_pres_mode "strategy") the bots take, retake and hold the zones as Assault's points, leave out a zone
+     their side may not take now, clear a defended zone in a group, attack the other side's command truck and barracks, shoot its
+     buildings when nobody else is in sight, defend their own buildings under attack, and build their side's frames by holding the use
+     key on them; the posts grow with the side for 64 to 128 players (see CHANGE 28)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1120,6 +1124,73 @@ yet seen in a game.
 
 
 ===============================================================================
+CHANGE 28: STRATEGY -- ZONES, BUILDINGS AND FRAMES (rcbot-ts-strategy.patch)
+===============================================================================
+
+    objplan::strategyDemands, strategyScale, roleValid, plan, MODE_STRATEGY, K_BUILDING, R_ATTACK, R_DEFEND, R_BUILD (bot_objective.h);
+    STRATEGY over g_Obj, StratOn, StratBuildingHurt, StratBuildingIsEnemy, ObjFillBuildingWaypoints, ObjAddBuilding, ObjBuildingEdict,
+    ObjAddRing, ObjRefresh, StratAttackTarget, CBot::ObjRunTask, CBot::IsEnemy, CBot::FindEnemy, the see-waypoint check in CBot::Think
+    (bot.cpp)
+
+Strategy (docs\STRATEGY.txt) publishes what the bots need on its own entities (docs\BOT_OBJECTIVES.txt 2.5 and 2.6): st_zones each zone
+as Assault's ring, tsm_cap, with the sides that may move it now (iuser4, bit 1 side 1, bit 2 side 2) and its neutral defenders alive
+inside it (fuser4); st_build every building, frame, barricade and command truck as an st_building (an MG Tower as a turret) with its
+side in team, its kind in iuser1, its state in iuser2 (0 a frame, 1 finished, 2 being razed, 3 a wreck). All of it runs only while
+the map is played as Strategy: tsm_enabled above 0 and tsm_pres_mode "strategy" (StratOn, read once a second). Every other mode, and
+a map without the plugins, is as before: the zone fields keep their defaults there (mayTake 3, no defenders), and none of the new
+rules asks anything before StratOn or MODE_STRATEGY.
+
+THE ZONES (objective play, CHANGE 11's switch tsm_bot_objectives and the round's rings as before). tsm_pres_mode "strategy" reads the
+tsm_cap rings as Assault's points (MODE_STRATEGY), with Strategy's rules in strategyDemands:
+  - TAKE, RETAKE and HOLD as Assault's. A zone whose iuser4 lacks the bot's side (no link to it, or a base zone with a finished
+    building of its side in it) is not taken: roleValid drops a TAKE there too.
+  - A neutral zone whose defenders still live (fuser4 > 0; st_zones' iuser4 is 0 then, for both sides) is "cleared first": the
+    defended zones nearest a zone the side holds (one, and one more for each step of the scale) get a CLEAR post of one more bot than
+    its defenders, at least 3 (ST_CLEAR_LEAST) and at most the cap on one zone, and only while the side has that many bots free of the
+    25 percent: a group or nobody. The bots stand in the ring and fight there; with the defenders dead the zone is a TAKE.
+  - The neutral defenders (msscript soldiers of side 99) and the other side's soldiers are enemies on sight in Strategy, not only when
+    they hurt the bot (CHANGE 23); the mutant defenders are ms_hostile monsters, enemies already (CHANGE 16).
+  - THE SCALE (strategyScale): a side of n bots multiplies its counts by max(1, (n + 8) / 16): 1 up to 23 bots, 2 up to 39, 3 up to 55,
+    4 for 56 to 71 (a server of 128 players, 64 a side). It multiplies what each zone asks for (TAKE 2 or 3, RETAKE 2 or 3, HOLD 1),
+    the cap on one zone (4) and the bots that may change post in one plan (4). The 25 percent left free to fight and roam is kept.
+
+THE BUILDINGS. The rows (ObjAddBuilding, read only while a ring is in play): a truck or a barracks of either side, a frame, and a finished
+building whose health fell in the last 12 seconds (ST_HURT_FOR: st_build keeps no "under attack" mark on the entity, but a finished
+building's health falls only by a hit, so rcbot watches it, StratBuildingHurt). Barricades are read last, so their frames never crowd
+a barracks out of the 96 rows (OBJ_MAX_ROWS, 48 before). A building's waypoints are those 24 to 400 units from its box (12 kept).
+  - ATTACK: the other side's command truck (3 bots), and the two of its barracks nearest a zone the side holds (2 each, a frame first:
+    it takes half again of every hit). The bot walks to within 350 of the building's half width, faces it and shoots it.
+  - DEFEND: a building of the side that is being hurt, at most two at once (2 bots, 3 for the truck), the truck first. The bots stay
+    within 300 of it and fight what comes.
+  - BUILD: a frame of the side (iuser2 0, drawn see-through): a couple of bots (ST_BUILDERS 2) on each of the frames that matter most
+    (barracks, then refinery, MG Tower, the rest, barricades last), 2 frames at once and one more for each step of the scale. The bot
+    walks to one of the three waypoints nearest the frame, then straight to within 44 units of its box, looks at the point of the box
+    nearest its eye and holds +USE (pev->button IN_USE, held from think to think). st_build's gather_builders counts a player holding
+    E with his eye's line within st_eng_range (96) of the frame as a builder, so no tool is needed: the Sapper's Torch (weapon 47) stays
+    a weapon no bot uses. The post ends when the frame is finished (iuser2 1), razed or destroyed.
+  - Shooting: IsEnemy takes the other side's st_building (a frame, finished or being razed; not a wreck, which st_build makes
+    DAMAGE_NO) for an enemy, as CHANGE 7 takes its turret. FindEnemy shoots a building only when no player, monster or soldier is in
+    sight (the nearest building), and an attacker at its post the building it was sent for when in clear sight. A barricade is an
+    enemy only while it stands in the bot's way: a barricade is no brush, so the see-waypoint trace (ignore_monsters) passes through it;
+    in Strategy a second trace (every 0.3 s) remembers the other side's or nobody's barricade within 96 units on the line to the next
+    waypoint as CHANGE 6 remembers a breakable door, and the bot shoots it down. Bullets do a tenth to buildings (STRATEGY 5.3): the
+    bots' grenades and the Mech's rockets do more.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 36 new checks for Strategy (116 checks, 0 failed), test_bot_briefcase 205 checks
+0 failed, scenario runs; built (MetaMod Release, Win32, toolset v143, 523776 bytes); the twenty-four patches applied in order give
+rcbot-patch\src file for file. Not yet seen in a game.
+
+Not done, and for later:
+  - FOG. h9_weather sends the weather to each client as its own message (kind, strength, a fog byte, flags); the client works the fog's
+    reach out itself (reTS cl_dll\h9_weather_calc.h: a blend over seconds, a thicker sandstorm with F_STORMY on h9_st_ maps). For a
+    bot not to see through a sandstorm rcbot would need that arithmetic, or simpler, h9_weather publishing the fog's end in units on a
+    server cvar (h9_weather_sight, say: 0 for no limit), which BOT_VIEW_DISTANCE in UpdateVisibles would then be held to.
+  - An "under attack" mark on the building itself (st_build's g_last_hit, say as fuser2, the time of the last hit) would replace the
+    health watch. The links of a defended zone are not published (iuser4 is 0 while defenders live, whatever the links), so a
+    defended zone is chosen by its nearness to the side's own; st_zones could publish the linked sides in another field.
+  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1149,15 +1220,16 @@ REBUILDING
     git apply rcbot-ts-joinload.patch
     git apply rcbot-xash.patch
     git apply rcbot-ts-models.patch
+    git apply rcbot-ts-strategy.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-three together give, file for file, the source in src\;
+In this order. The twenty-four together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-three, CHANGE 27 included.
+all twenty-four, CHANGE 28 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, and 2026-12-16, CHANGE 27, were made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGE 28, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

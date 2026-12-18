@@ -21,11 +21,23 @@ namespace objplan
 	constexpr int MAX_BOTS = 128;     // a slot count, as MAX_PLAYERS in bot_const.h
 	constexpr int MAX_DEMANDS = 96;   // posts one side asks for at once
 
-	enum Mode : std::uint8_t { MODE_NONE = 0, MODE_ASSAULT, MODE_UPLINK, MODE_CTF };
+	// MODE_STRATEGY (CHANGE 28): Strategy's zones, read as Assault's points, and its buildings (st_zones, st_build)
+	enum Mode : std::uint8_t { MODE_NONE = 0, MODE_ASSAULT, MODE_UPLINK, MODE_CTF, MODE_STRATEGY };
 
-	// The kinds of objective. A point is one of Assault's, a zone one of the Uplink's; the uplink and a flag
-	// are carried things.
-	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG };
+	// The kinds of objective. A point is one of Assault's (and a zone of Strategy's), a zone one of the Uplink's; the uplink and
+	// a flag are carried things; a building is one of Strategy's (st_building, an MG Tower's turret), a frame among them.
+	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
+
+	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
+	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
+		BK_LAB = 10, BK_LAST = 10 };
+	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
+	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
+
+	inline bool isBarricade(const int bkind)
+	{
+		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
+	}
 
 	// What a bot does at its post.
 	//   TAKE    stands in a point or a zone the other side holds or nobody does, until it is its own
@@ -38,7 +50,12 @@ namespace objplan
 	//   HUNT    goes after the other side's carrier
 	//   RETURN  walks onto its own side's dropped flag
 	//   GUARD   stands near its own flag at its pad
-	enum Role : std::uint8_t { R_NONE = 0, R_TAKE, R_RETAKE, R_HOLD, R_FETCH, R_CARRY, R_ESCORT, R_HUNT, R_RETURN, R_GUARD, R_CLEAR };
+	// Strategy's (CHANGE 28); CLEAR there is a zone whose neutral defenders still live: the bots go in together and kill them
+	//   ATTACK  goes near the other side's command truck or a barracks of it and shoots it
+	//   DEFEND  stands by a building of its side that is being hurt
+	//   BUILD   walks up to a frame of its side and holds the use key on it (st_build counts it as a builder)
+	enum Role : std::uint8_t { R_NONE = 0, R_TAKE, R_RETAKE, R_HOLD, R_FETCH, R_CARRY, R_ESCORT, R_HUNT, R_RETURN, R_GUARD, R_CLEAR,
+		R_ATTACK, R_DEFEND, R_BUILD };
 
 	// State of a point or a zone, as the plugins publish it (pev->iuser2).
 	enum : int { ST_QUIET = 0, ST_TAKEN = 1, ST_CONTESTED = 2 };
@@ -77,6 +94,14 @@ namespace objplan
 		float padReach = 0.0f;    // a flag: how near its pad counts as at it, 0 for the setting's (tsm_cf_pad_radius)
 		bool scoreReady = false;  // a flag, ST_CARRIED: its carrier would score at his pad now
 		bool pathable = true;     // a waypoint leads to it
+		// Strategy (CHANGE 28). A zone: the sides that may move it now (st_zones' iuser4: bit 1 side 1, bit 2 side 2; 3, both, in
+		// every other mode, so nothing changes there) and its neutral defenders alive inside it (fuser4). A building: its kind
+		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
+		int mayTake = 3;
+		int defenders = 0;
+		int bkind = 0;
+		int bstate = 0;
+		bool hurt = false;
 	};
 
 	struct Bot
@@ -169,7 +194,8 @@ namespace objplan
 		switch (role)
 		{
 		case R_TAKE:
-			return isRing(*o) && o->pathable && o->owner != side;
+			// a Strategy zone the side may not move now (no link, defenders inside, a base with its buildings) is no TAKE
+			return isRing(*o) && o->pathable && o->owner != side && (o->mayTake & side) != 0;
 		case R_CLEAR:
 			return isRing(*o) && o->pathable;
 		case R_RETAKE:
@@ -196,6 +222,12 @@ namespace objplan
 			return o->kind == K_FLAG && o->owner == side && o->state == ST_DROPPED && o->pathable && !leavingSoon(*o);
 		case R_GUARD:
 			return o->kind == K_FLAG && o->owner == side && o->state == ST_HOME && o->pathable;
+		case R_ATTACK:
+			return o->kind == K_BUILDING && o->owner == other && o->bstate != BS_WRECK && o->pathable;
+		case R_DEFEND:
+			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_DONE && o->hurt && o->pathable;
+		case R_BUILD:
+			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_FRAME && o->pathable;
 		default:
 			return false;
 		}
@@ -476,6 +508,299 @@ namespace objplan
 		return n;
 	}
 
+	// Strategy (CHANGE 28): how much a side's posts are scaled up for its size. 1 up to 23 bots a side, 2 up to 39, 3 up to 55, 4 at 56
+	// to 71 (a server of 128 players, 64 a side), and so on.
+	inline int strategyScale(const int nSide)
+	{
+		return std::max(1, (nSide + 8) / 16);
+	}
+
+	constexpr int ST_CLEAR_LEAST = 3;               // a zone's defenders are cleared by this many bots together, or by none
+	constexpr int ST_BARRACKS_ATTACKED = 2;         // enemy barracks given attack posts at once: the nearest the side's zones
+	constexpr int ST_DEFENDED_AT_ONCE = 2;          // own buildings under attack given defenders at once
+	constexpr int ST_BUILDERS = 2;                  // bots on one frame: a couple
+	constexpr int ST_FRAMES_LEAST = 2;              // frames given builders at once, and one more for each step of strategyScale
+
+	// The nearest across the floor from a place to a zone the side holds; 1e18 when it holds none.
+	inline float nearestHeld(const Obj* objs, const int nObjs, const int side, const float x, const float y)
+	{
+		float best = 1e18f;
+
+		for (int i = 0; i < nObjs; i++)
+		{
+			if (objs[i].kind == K_POINT && objs[i].owner == side)
+				best = std::min(best, flatDist(objs[i].x, objs[i].y, x, y));
+		}
+
+		return best;
+	}
+
+	// Strategy's posts for one side (CHANGE 28; docs\BOT_OBJECTIVES.txt 2.5, 2.6). The zones are Assault's points, as
+	// assaultDemands asks for them, with Strategy's rules: a zone whose iuser4 lacks the side is not taken; a neutral zone whose
+	// defenders live is "cleared first": the defended zones nearest the side's own get a CLEAR post of ST_CLEAR_LEAST or more bots
+	// (one more than its defenders, up to the cap on one zone), and only while the side has that many bots to send. Every count is
+	// scaled by sc (strategyScale). The buildings: ATTACK the other side's command truck (3) and its barracks nearest the side's
+	// zones (2 each, frames first); DEFEND the side's buildings that are being hurt (2, 3 the truck); BUILD the side's frames (a
+	// couple each, the barracks and refineries first).
+	inline int strategyDemands(Demand* d, const int side, const Obj* objs, const int nObjs, const Bot* bots, const int nBots,
+		const int nAvail, const int sc, const int perObj)
+	{
+		int n = 0;
+		const int other = 3 - side;
+		const Obj* quiet[64];
+		const Obj* defended[64];
+		int nQuiet = 0;
+		int nDefended = 0;
+		int nHeld = 0;
+		int nOpen = 0;
+
+		for (int i = 0; i < nObjs; i++)
+		{
+			const Obj& o = objs[i];
+
+			if (o.kind != K_POINT || !o.pathable)
+				continue;
+
+			if (o.owner == side)
+				nHeld++;
+			else
+				nOpen++;
+		}
+
+		// the zones
+		for (int i = 0; i < nObjs; i++)
+		{
+			const Obj& o = objs[i];
+
+			if (o.kind != K_POINT || !o.pathable)
+				continue;
+
+			const float q = o.progress * (side == 1 ? 1.0f : -1.0f);
+			const int mineIn = botsInside(o, bots, nBots, side);
+			const int others = std::max(0, o.nIn[side] - mineIn);
+			const bool enemyIn = o.nIn[other] > 0;
+
+			if (o.owner != side)
+			{
+				if (o.owner == 0 && o.defenders > 0)
+				{
+					if (nDefended < 64)
+						defended[nDefended++] = &o;
+
+					continue;
+				}
+
+				// no link to it, or a base zone with its side's buildings still in it
+				if ((o.mayTake & side) == 0)
+					continue;
+
+				int base = (o.owner == other) ? 3 : 2;
+
+				if (enemyIn)
+					base++;
+
+				float prio = 1.0f;
+
+				if (o.owner == other)
+					prio += 0.3f;
+				if (o.state == ST_CONTESTED)
+					prio += 0.5f;
+				if (q > 0.3f)
+					prio += 0.4f;
+
+				int want = std::max(1, base * sc - others);
+
+				if (o.state == ST_TAKEN && o.taker == side && !enemyIn && (1.0f - q) <= OBJ_FINISHING_LEFT)
+					want = std::max(1, mineIn);
+
+				addDemand(d, n, o, R_TAKE, want, prio);
+			}
+			else if (underAttack(o, side))
+			{
+				const float wear = std::max(0.0f, std::min(1.0f, 1.0f - q));
+				const int base = o.nIn[other] >= 3 ? 3 : 2;
+
+				addDemand(d, n, o, R_RETAKE, std::max(1, base * sc - others), 2.0f + wear);
+			}
+			else if (nQuiet < 64)
+			{
+				quiet[nQuiet++] = &o;
+			}
+		}
+
+		// a quiet zone of the side's is held only at the front, as in Assault
+		if (nQuiet > 0 && nOpen > 0)
+		{
+			float nearest[64];
+			int order[64];
+
+			for (int k = 0; k < nQuiet; k++)
+			{
+				nearest[k] = 1e18f;
+				order[k] = k;
+
+				for (int i = 0; i < nObjs; i++)
+				{
+					const Obj& o = objs[i];
+
+					if (o.kind == K_POINT && o.pathable && o.owner != side)
+						nearest[k] = std::min(nearest[k], flatDist(o.x, o.y, quiet[k]->x, quiet[k]->y));
+				}
+			}
+
+			std::sort(order, order + nQuiet, [&](const int a, const int b)
+				{
+					if (nearest[a] != nearest[b])
+						return nearest[a] < nearest[b];
+
+					return quiet[a]->id < quiet[b]->id;
+				});
+
+			const int guards = std::max(1, nHeld / 2);
+
+			for (int k = 0; k < nQuiet && k < guards; k++)
+				addDemand(d, n, *quiet[order[k]], R_HOLD, sc, 0.3f);
+		}
+
+		// the defended zones nearest the side's own are cleared first, by a group or not at all
+		if (nDefended > 0)
+		{
+			float nearest[64];
+			int order[64];
+
+			for (int k = 0; k < nDefended; k++)
+			{
+				nearest[k] = nearestHeld(objs, nObjs, side, defended[k]->x, defended[k]->y);
+				order[k] = k;
+			}
+
+			std::sort(order, order + nDefended, [&](const int a, const int b)
+				{
+					if (nearest[a] != nearest[b])
+						return nearest[a] < nearest[b];
+
+					return defended[a]->id < defended[b]->id;
+				});
+
+			int left = nAvail;
+
+			for (int k = 0; k < nDefended && k < sc; k++)
+			{
+				const Obj& o = *defended[order[k]];
+				const int want = std::max(ST_CLEAR_LEAST, std::min(perObj, o.defenders + 1));
+
+				if (left < want)
+					break;
+
+				left -= want;
+				addDemand(d, n, o, R_CLEAR, want, 0.9f);
+			}
+		}
+
+		// the buildings
+		const Obj* barracks[64];
+		const Obj* hurt[64];
+		const Obj* frames[64];
+		int nBarracks = 0;
+		int nHurt = 0;
+		int nFrames = 0;
+
+		for (int i = 0; i < nObjs; i++)
+		{
+			const Obj& o = objs[i];
+
+			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK)
+				continue;
+
+			if (o.owner == other)
+			{
+				if (o.bkind == BK_TRUCK)
+					addDemand(d, n, o, R_ATTACK, 3 * sc, 0.6f);
+				else if (o.bkind == BK_BARRACKS && nBarracks < 64)
+					barracks[nBarracks++] = &o;
+			}
+			else if (o.owner == side)
+			{
+				if (o.bstate == BS_DONE && o.hurt && !isBarricade(o.bkind) && nHurt < 64)
+					hurt[nHurt++] = &o;
+				else if (o.bstate == BS_FRAME && nFrames < 64)
+					frames[nFrames++] = &o;
+			}
+		}
+
+		if (nBarracks > 0)
+		{
+			float nearest[64];
+			int order[64];
+
+			for (int k = 0; k < nBarracks; k++)
+			{
+				nearest[k] = nearestHeld(objs, nObjs, side, barracks[k]->x, barracks[k]->y);
+				order[k] = k;
+			}
+
+			std::sort(order, order + nBarracks, [&](const int a, const int b)
+				{
+					if (nearest[a] != nearest[b])
+						return nearest[a] < nearest[b];
+
+					return barracks[a]->id < barracks[b]->id;
+				});
+
+			for (int k = 0; k < nBarracks && k < ST_BARRACKS_ATTACKED; k++)
+			{
+				const Obj& o = *barracks[order[k]];
+
+				// a frame takes half again of every hit: the cheaper kill
+				addDemand(d, n, o, R_ATTACK, 2 * sc, o.bstate == BS_FRAME ? 1.0f : 0.8f);
+			}
+		}
+
+		// the truck first, then the lower id
+		std::sort(hurt, hurt + nHurt, [](const Obj* a, const Obj* b)
+			{
+				if ((a->bkind == BK_TRUCK) != (b->bkind == BK_TRUCK))
+					return a->bkind == BK_TRUCK;
+
+				return a->id < b->id;
+			});
+
+		for (int k = 0; k < nHurt && k < ST_DEFENDED_AT_ONCE; k++)
+			addDemand(d, n, *hurt[k], R_DEFEND, (hurt[k]->bkind == BK_TRUCK ? 3 : 2) * sc, 2.2f);
+
+		// the frames that matter most first: a barracks is the side's spawn, a refinery its pay
+		const auto framePrio = [](const Obj* o) -> float
+		{
+			switch (o->bkind)
+			{
+			case BK_BARRACKS:
+				return 1.6f;
+			case BK_REFINERY:
+				return 1.4f;
+			case BK_TOWER:
+				return 1.2f;
+			default:
+				return isBarricade(o->bkind) ? 0.7f : 1.1f;
+			}
+		};
+
+		std::sort(frames, frames + nFrames, [&](const Obj* a, const Obj* b)
+			{
+				const float pa = framePrio(a);
+				const float pb = framePrio(b);
+
+				if (pa != pb)
+					return pa > pb;
+
+				return a->id < b->id;
+			});
+
+		for (int k = 0; k < nFrames && k < ST_FRAMES_LEAST + sc - 1; k++)
+			addDemand(d, n, *frames[k], R_BUILD, ST_BUILDERS, framePrio(frames[k]));
+
+		return n;
+	}
+
 	struct Pair
 	{
 		float cost;
@@ -523,6 +848,11 @@ namespace objplan
 				continue;
 
 			std::sort(mine, mine + nMine, [&](const int a, const int b) { return bots[a].slot < bots[b].slot; });
+
+			// Strategy's caps grow with the side (CHANGE 28); every other mode keeps its own
+			const int sc = (mode == MODE_STRATEGY) ? strategyScale(nMine) : 1;
+			const int perObj = p.perObj * sc;
+			const int maxNew = p.maxNew * sc;
 
 			auto byId = [&](const int id) -> const Obj*
 			{
@@ -634,6 +964,9 @@ namespace objplan
 			case MODE_CTF:
 				nDemands = flagDemands(demands, side, objs, nObjs);
 				break;
+			case MODE_STRATEGY:
+				nDemands = strategyDemands(demands, side, objs, nObjs, bots, nBots, nCand - freed, sc, perObj);
+				break;
 			default:
 				break;
 			}
@@ -715,12 +1048,12 @@ namespace objplan
 				if (onRole >= dm.want)
 					continue;
 
-				if ((dm.role == R_TAKE || dm.role == R_RETAKE || dm.role == R_HOLD || dm.role == R_CLEAR) && onObj >= p.perObj)
+				if ((dm.role == R_TAKE || dm.role == R_RETAKE || dm.role == R_HOLD || dm.role == R_CLEAR) && onObj >= perObj)
 					continue;
 
 				if (!(bots[i].curObj == dm.obj->id && bots[i].curRole == dm.role))
 				{
-					if (changes >= p.maxNew)
+					if (changes >= maxNew)
 					{
 						deferred[i] = true;
 						continue;

@@ -535,6 +535,147 @@ static void validityCases()
 	CHECK(!roleValid(&f, R_RETURN, 1, 1));              // it flies home first
 }
 
+// ---------------------------------------------------------------------------------------------------------------- strategy (CHANGE 28)
+static Obj szone(int n, int owner, float x, float y, int mayTake = 3, int defenders = 0)
+{
+	Obj o = point(n, owner, x, y);
+	o.radius = 1408.0f;
+	o.reach = 192.0f;
+	o.mayTake = mayTake;
+	o.defenders = defenders;
+	return o;
+}
+
+static Obj building(int index, int owner, int bkind, int bstate, float x, float y, bool hurt = false)
+{
+	Obj o;
+	o.id = BUILDING_ID_BASE + index;
+	o.kind = K_BUILDING;
+	o.number = index;
+	o.owner = owner;
+	o.x = x;
+	o.y = y;
+	o.radius = 100.0f;
+	o.reach = 72.0f;
+	o.bkind = bkind;
+	o.bstate = bstate;
+	o.hurt = hurt;
+	return o;
+}
+
+static void strategyCases()
+{
+	{   // a zone whose iuser4 lacks the side is not taken by it; the other side may
+		std::vector<Obj> objs = { szone(1, 0, 3000, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 0);
+		out = run(MODE_STRATEGY, objs, bots(2, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 2);
+	}
+	{   // the same zone in Assault: iuser4 is not read there (mayTake stays 3), nothing changes
+		auto out = run(MODE_ASSAULT, { point(1, 0, 3000, 0) }, bots(1, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 2);
+	}
+	{   // a neutral zone with defenders alive: cleared by a group (one more than its defenders, at least 3, at most the cap)
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 3000, 0, 0, 3) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(6, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 4);
+		CHECK(countRole(out, R_TAKE) == 0);
+	}
+	{   // too few bots to go together: nobody walks into the defenders
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 3000, 0, 0, 5) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10 }), noFree());
+		CHECK(countRole(out, R_CLEAR) == 0);
+	}
+	{   // of two defended zones the one nearer the side's own is cleared first
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 9000, 0, 0, 2), szone(3, 0, 3000, 0, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 0);
+	}
+	{   // the posts scale with the side: 64 bots, a neutral zone wants 2 x 4, and the cap on one zone is 4 x 4
+		auto bs = bots(1, std::vector<float>(64, 0.0f));
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 8);
+		out = run(MODE_STRATEGY, { szone(1, 2, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 12);
+		CHECK(strategyScale(16) == 1 && strategyScale(32) == 2 && strategyScale(64) == 4);
+	}
+	{   // the free share is kept in Strategy too
+		Params p;
+		p.maxNew = 99;
+		auto out = run(MODE_STRATEGY, { szone(1, 2, 0, 0), szone(2, 0, 500, 0), szone(3, 0, 1000, 0) }, bots(1, std::vector<float>(8, 0.0f)), p);
+		CHECK(countRole(out, R_NONE) >= 2);
+	}
+	{   // the other side's truck draws three attackers, its barracks two
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 6000, 0), building(101, 2, BK_BARRACKS, BS_DONE, 5000, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 2);
+	}
+	{   // of three enemy barracks the two nearest the side's zones are attacked; a wreck is nobody's target
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(101, 2, BK_BARRACKS, BS_DONE, 9000, 0), building(102, 2, BK_BARRACKS, BS_DONE, 2000, 0),
+			building(103, 2, BK_BARRACKS, BS_FRAME, 4000, 0), building(104, 2, BK_BARRACKS, BS_WRECK, 1000, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(12, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 102) == 2);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 103) == 2);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 104) == 0);
+	}
+	{   // a frame of the side: a couple of builders, never more; the other side's bots do not build it
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_REFINERY, BS_FRAME, 500, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 100) == 2);
+		out = run(MODE_STRATEGY, objs, bots(2, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRole(out, R_BUILD) == 0);
+	}
+	{   // five frames and one side of 20: the barracks and the refinery are built first, two frames at once
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_SANDBAGS, BS_FRAME, 100, 0), building(101, 1, BK_ARMORY, BS_FRAME, 200, 0),
+			building(102, 1, BK_BARRACKS, BS_FRAME, 3000, 0), building(103, 1, BK_REFINERY, BS_FRAME, 2500, 0), building(104, 1, BK_LAB, BS_FRAME, 300, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(20, 0.0f)), noFree());
+		CHECK(countRole(out, R_BUILD) == 4);
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 102) == 2);
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 103) == 2);
+	}
+	{   // a building of the side that is being hurt is defended (the truck by three); one that is not, by nobody
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_TRUCK, BS_DONE, 500, 0, true), building(101, 1, BK_ARMORY, BS_DONE, 600, 0, false) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_DEFEND, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_DEFEND, BUILDING_ID_BASE + 101) == 0);
+	}
+	{   // the posts' validity
+		Obj z = szone(1, 0, 0, 0, 2);
+		CHECK(!roleValid(&z, R_TAKE, 1, 1));
+		CHECK(roleValid(&z, R_TAKE, 2, 1));
+		Obj f = building(100, 1, BK_BARRACKS, BS_FRAME, 0, 0);
+		CHECK(roleValid(&f, R_BUILD, 1, 1));
+		CHECK(!roleValid(&f, R_BUILD, 2, 1));
+		CHECK(roleValid(&f, R_ATTACK, 2, 1));
+		CHECK(!roleValid(&f, R_ATTACK, 1, 1));
+		f.bstate = BS_DONE;
+		CHECK(!roleValid(&f, R_BUILD, 1, 1));
+		CHECK(!roleValid(&f, R_DEFEND, 1, 1));
+		f.hurt = true;
+		CHECK(roleValid(&f, R_DEFEND, 1, 1));
+		f.bstate = BS_WRECK;
+		CHECK(!roleValid(&f, R_ATTACK, 2, 1));
+	}
+	{   // a big Strategy plan of 128 bots, 9 zones and 40 buildings stays within the planner's arrays
+		std::vector<Obj> objs;
+		for (int i = 1; i <= 9; i++)
+			objs.push_back(szone(i, i <= 2 ? 1 : (i >= 8 ? 2 : 0), static_cast<float>(i * 3000), 0.0f, 3, (i > 2 && i < 8) ? 3 : 0));
+		for (int i = 0; i < 40; i++)
+			objs.push_back(building(200 + i, 1 + i % 2, 1 + i % 10, i % 3 == 0 ? BS_FRAME : BS_DONE, static_cast<float>(i * 500), 800.0f, i % 4 == 0));
+		std::vector<Bot> bs = cat(bots(1, std::vector<float>(64, 100.0f)), bots(2, std::vector<float>(64, 27000.0f), 0.0f, 65));
+		Params p;
+		auto out = run(MODE_STRATEGY, objs, bs, p);
+		int given = 0;
+		for (const Assign& a : out)
+			given += a.role != R_NONE ? 1 : 0;
+		CHECK(given > 0 && given <= 96);
+	}
+}
+
 static void timing()
 {
 	// 128 bots, 30 objectives: nothing near a frame's budget
@@ -561,6 +702,7 @@ int main()
 	uplinkCases();
 	flagCases();
 	validityCases();
+	strategyCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
 	return g_fail == 0 ? 0 : 1;
