@@ -3258,3 +3258,16 @@ xash.bat, patches and webassembly-patch) replays all 98 links plain; its finding
 those of the same check on origin/main's xash.bat and patches, and the final mainui, freevgui and library_suffix trees are
 main's; only the engine tree differs, by the two strategy-mode patches in engine/. ref_gl.dll is therefore main's build as it
 is (no ref/gl source differs) and is not rebuilt; xash.dll is not rebuilt either, as the entry of 2026-12-17 says.
+
+### 2026-12-18 -- no patch changed: xash.dll rebuilt for the h9_st_ mode names; xash.bat's ref_gl.dll note line fixed
+
+What changed: no patch. `xash.bat engine` was run on strategy-mode so the installed xash.dll carries `engine-h9-presence.patch`'s
+`CL_H9_ModeName` ("h9_st_" -> "Strategy") and `engine-h9-maptitles.patch`'s title entry (the server browser called h9_st_ servers
+"Team Deathmatch"). All 98 links applied to the pristine e8d773ea submodule in order. Against the build of 2026-12-16 the xash.dll
+diff differs only in cl_presence.c (+3 lines) and con_utils.c (+1). ref_gl.dll, menu.dll, vgui.dll, filesystem_stdio.dll and
+HAVOC 9.exe were rebuilt by the same script from unchanged source (their notes say so, with Size, SHA256 and MD5).
+xash.bat: the `call :dllpatch ref_gl.dll` line passed its second note as an argument of about 3,300 characters, which :dllpatch
+expands three times in one line; cmd stops with "The input line is too long" past 8,191, after the xash.dll note and before the
+others. Its text now goes through `MORE` like xash.dll's. Note for the next builder: a submodule whose origin/master has moved on
+(here f31b8c3b, 141 commits past the pin) makes :workdiff write every upstream change as a reversal into the notes; the notes of this
+build were taken with origin/master set back to e8d773ea for the run (the ref restored afterwards), and the tree restored to pristine.

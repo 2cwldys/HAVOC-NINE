@@ -2,6 +2,11 @@ H9XASH xash.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 
 The engine. The webassembly patch's engine part (emscripten code, compiled out on Windows), engine-h9-cloak.patch (a server-side cloak on your own model), engine-h9-cmdbuf.patch (a command buffer that holds H9's configs), engine-h9-chatmouse.patch (mouse-look while typing in chat) and engine-h9-suddendeath.patch (sudden-death fog read from the h9_fog_* server cvars into movevars; the four cvars exist from engine start, so config.cfg keeps them).
 
+Rebuilt 2026-12-18 to carry engine-h9-presence.patch's mode names and engine-h9-maptitles.patch's: h9_st_ maps are "Strategy" in the server browser, the join screen and rich presence (CL_H9_ModeName). Same patch chain as before otherwise.
+Size          : 4168192 bytes
+SHA256        : B3356B91E44B75A66D09BE61355523F545CC6CEF577A53745DB14D5BD12EBD69
+MD5           : 5A150E82310FA5B7A5D4998EB088F348
+
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 It is taken from the working tree, so uncommitted work is in it.
@@ -7928,6 +7933,106 @@ Lines of the previous diff that this build replaced, kept here:
 +     well, from a plugin older than tsm_pres_mode);
 +  2. the map's name: an h9_<mode>_ map plays that mode, a name starting rp_ or tsrp_, or
 Diff sha256 a229a391f6f3f1a68c0e87221aa94489459573bc02eb22a90f332d736793c11c, the diff below.
+
+Generated Fri 12/18/2026 11:53:04.51, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/common/net_h9p2p.c
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++     "mechwarrior", "assault", "ctf" or "legacy" (Legacy Roleplay, whatever the map's name)
+Diff sha256 5ff9d4e543f94ffb73234b54223319f53583335c4acb0a89427cf330b447286c, the diff below.
 
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
@@ -17670,10 +17775,10 @@ index 00000000..c019dcaa
 +#endif // CL_MOTD_H
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 00000000..0717173d
+index 00000000..13ad8184
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,791 @@
+@@ -0,0 +1,794 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -17749,6 +17854,7 @@ index 00000000..0717173d
 +	{ "mechwarrior", "Mech Warrior" },
 +	{ "assault",     "Assault" },
 +	{ "ctf",         "Capture the Flag" },
++	{ "strategy",    "Strategy" },
 +	{ "legacy",      "Legacy Roleplay" }, // h9_rp_legacy 1: stock Apollo RP on any map (docs/LEGACY_ROLEPLAY.txt)
 +};
 +
@@ -17760,6 +17866,7 @@ index 00000000..0717173d
 +	{ "h9_mw_",    "Mech Warrior" },
 +	{ "h9_ws_",    "Wave Survival" },
 +	{ "h9_as_",    "Assault" },
++	{ "h9_st_",    "Strategy" },
 +	{ "h9_dm_",    "Deathmatch" },
 +	{ "h9_tdm_",   "Team Deathmatch" },
 +	{ "h9_ctb_",   "Capture the Briefcase" },
@@ -17774,7 +17881,8 @@ index 00000000..0717173d
 +The name of the mode a server plays, in order:
 +
 +  1. what an H9 server says it runs, in tsm_pres_mode: "siege", "uplink", "survival",
-+     "mechwarrior", "assault", "ctf" or "legacy" (Legacy Roleplay, whatever the map's name)
++     "mechwarrior", "assault", "ctf", "strategy" or "legacy" (Legacy Roleplay, whatever the
++     map's name)
 +     (the siege progress in tsm_pres_siege says siege as well, from a plugin older than
 +     tsm_pres_mode);
 +  2. the map's name: an h9_<mode>_ map plays that mode, an adv_ map is an Adventure (the
@@ -22037,10 +22145,10 @@ index 8d471f11..612b1801 100644
  void SCR_Shutdown( void );
  void Con_Print( const char *txt );
 diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
-index 4766a7cd..d95eab9d 100644
+index 4766a7cd..49e2c926 100644
 --- a/engine/common/con_utils.c
 +++ b/engine/common/con_utils.c
-@@ -847,13 +847,171 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
+@@ -847,13 +847,172 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
  	return true;
  }
  
@@ -22064,6 +22172,7 @@ index 4766a7cd..d95eab9d 100644
 +	{ "h9_ws_", "Wave Survival" },
 +	{ "h9_mw_", "Mech Warrior" },
 +	{ "h9_as_", "Assault" },
++	{ "h9_st_", "Strategy" },
 +	{ "h9_ctf_", "Capture the Flag" },
 +	{ "h9_ctb_", "Capture the Briefcase" },
 +	{ "h9_tdm_", "Team Deathmatch" },
@@ -22213,7 +22322,7 @@ index 4766a7cd..d95eab9d 100644
  
  	// setup mpfilter
  	Q_snprintf( mpfilter, sizeof( mpfilter ), "maps/%s", GI->mp_filter );
-@@ -869,9 +1027,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -869,9 +1028,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		return false;
  	}
  
@@ -22227,7 +22336,7 @@ index 4766a7cd..d95eab9d 100644
  
  	for( int i = 0; i < t->numfilenames; i++ )
  	{
-@@ -891,6 +1052,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -891,6 +1053,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  		if( f )
  		{
  			qboolean    have_spawnpoints = false;
@@ -22235,7 +22344,7 @@ index 4766a7cd..d95eab9d 100644
  			dlump_t     entities;
  			byte        buf[MAX_SYSPATH] = { 0 };
  
-@@ -947,6 +1109,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -947,6 +1110,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  					{
  						// get the message contents
  						pfile = COM_ParseFile( pfile, message, sizeof( message ));
@@ -22243,7 +22352,7 @@ index 4766a7cd..d95eab9d 100644
  					}
  					else if( !Q_strcmp( token, "classname" ))
  					{
-@@ -969,6 +1132,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -969,6 +1133,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  
  			if( have_spawnpoints )
  			{
@@ -22257,7 +22366,7 @@ index 4766a7cd..d95eab9d 100644
  				// format: mapname "maptitle"\n
  				Q_snprintf( result, sizeof( result ), "%s \"%s\"\n", mapname, message );
  				Q_strncat( buffer, result, buffersize ); // add new string
-@@ -977,9 +1147,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+@@ -977,9 +1148,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
  	}
  
  	if( t ) Mem_Free( t ); // free search result
