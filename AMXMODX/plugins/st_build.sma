@@ -2700,14 +2700,14 @@ raze_end(s)
 
 /*
  * The Engineer's sentry turret and transporter pad are ts_matchmode's (.turret, .transporter: turret_place, turret_damage,
- * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc cmd_turret_console,
- * cmd_transporter_console), which stand them with every check and rule of theirs (an engineer's one turret and two pads a
- * round, which in Strategy's one long round is the match; .pickup gives a place back), and only charges the pool, keeps
+ * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc TSM_StTurretPlace,
+ * TSM_StPadPlace), which stand them with every check of theirs but the once-a-round and per-side counts (lifted on Strategy
+ * maps alone; .pickup still works), and only charges the pool, keeps
  * st_eng_turret_max and the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them.
  */
 place_matchmode(id, kind, side, cost)
 {
-	// the match mode's own console command (cmd_turret_console, cmd_transporter_console: .turret's and .transporter's every check),
+	// the match mode's Strategy entry (TSM_StTurretPlace, TSM_StPadPlace: .turret's and .transporter's every check),
 	// and the new piece found as the one of its classname and side that was not there before
 	new cls[16];
 	copy(cls, charsmax(cls), kind == ST_KIND_SENTRY ? "turret" : "transporter");
@@ -2716,12 +2716,13 @@ place_matchmode(id, kind, side, cost)
 	{
 		had[nhad++] = e;
 	}
-	if (callfunc_begin(kind == ST_KIND_SENTRY ? "cmd_turret_console" : "cmd_transporter_console", "ts_matchmode.amxx") != 1)
+	if (callfunc_begin(kind == ST_KIND_SENTRY ? "TSM_StTurretPlace" : "TSM_StPadPlace", "ts_matchmode.amxx") != 1)
 	{
 		client_print(id, print_center, "This server's match mode cannot place it.");
 		return;
 	}
 	callfunc_push_int(id);
+	callfunc_push_int(0);
 	callfunc_end();
 	new ent = 0;
 	e = -1;

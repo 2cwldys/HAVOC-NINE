@@ -413,6 +413,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   The engineer's own sentry turret (match mode's .turret, 400 hp) stays as a CLASS GADGET. It is not a
   base building: the commander does not place it and the pool does not pay for it. Each engineer may have
   one at a time, and each side st_eng_turret_max (6). See 21 (Q3) if the owner wants it gone.
+  On a Strategy map the kit places turrets and transporter pads through the match mode's TSM_StTurretPlace /
+  TSM_StPadPlace, which lift match mode's one-turret / two-pads-per-Engineer-per-round rule: the caps are st_eng_turret_max (6) and 8 pads a side.
 
 5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
     the commander places the base buildings, Engineers the defences; only the commander razes)

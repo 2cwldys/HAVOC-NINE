@@ -1099,6 +1099,8 @@ new g_turret_target[TSM_TURRET_MAX];
 new g_turret_shots[TSM_TURRET_MAX];
 new Float:g_turret_yaw[TSM_TURRET_MAX];
 new bool:g_turret_used[MAXPL];   // .turret placed this round (this wave in Wave Survival): once each
+// Set only while TSM_StTurretPlace / TSM_StPadPlace run: .turret and .transporter then skip their per-side / per-engineer counts (st_build keeps Strategy's own caps).
+new bool:g_st_kit;
 // A turret packed up with .pickup and carried: its health and when it can next be repaired, for .turret
 // to stand it down again as it was.
 new bool:g_turret_carry[MAXPL];
@@ -18914,7 +18916,7 @@ cmd_turret(id)
 		center_tell(id, "Your turret is already placed.");
 		return;
 	}
-	if (turret_count(side) >= get_pcvar_num(g_cv_turret_per_team))
+	if (!g_st_kit && turret_count(side) >= get_pcvar_num(g_cv_turret_per_team))
 	{
 		client_print(id, print_chat, "[TSM] Your side already has %d turrets standing.", get_pcvar_num(g_cv_turret_per_team));
 		center_tell(id, "Your side has %d turrets standing.", get_pcvar_num(g_cv_turret_per_team));
@@ -19300,6 +19302,71 @@ public cmd_transporter_console(id)
 	return PLUGIN_HANDLED;
 }
 
+
+/* ==== STRATEGY'S BLOCK: what st_build.amxx calls (callfunc) for the Engineer's construction kit ============================= */
+// Nothing else calls these, and they change nothing in any other mode: the turret and the pad are .turret's and .transporter's own,
+// with their own checks, models, health, repair, pickup and teleporting. Only the once-a-round counts are read for Strategy, which
+// plays one long round and pays for each piece from its side's pool (st_build charges it and registers the piece with the core).
+
+/// st_build (callfunc): a Combat Engineer's sentry turret before him through .turret, its once-a-round rule lifted. The turret's entity, 0 when .turret refused.
+public TSM_StTurretPlace(id, unused)
+{
+	#pragma unused unused
+	if (!strategy_map() || id < 1 || id > g_maxplayers || !is_user_alive(id))
+	{
+		return 0;
+	}
+	new had[TSM_TURRET_MAX];
+	for (new t = 0; t < TSM_TURRET_MAX; t++)
+	{
+		had[t] = g_turret[t];
+	}
+	if (!g_turret_carry[id])
+	{
+		g_turret_used[id] = false;
+	}
+	g_st_kit = true;
+	cmd_turret(id);
+	g_st_kit = false;
+	for (new t = 0; t < TSM_TURRET_MAX; t++)
+	{
+		if (g_turret[t] && g_turret[t] != had[t] && g_turret_owner[t] == id)
+		{
+			return g_turret[t];
+		}
+	}
+	return 0;
+}
+
+/// st_build (callfunc): a Combat Engineer's transporter pad where he stands through .transporter, its round's count being the pads he has standing. The pad's entity, 0 when refused.
+public TSM_StPadPlace(id, unused)
+{
+	#pragma unused unused
+	if (!strategy_map() || id < 1 || id > g_maxplayers || !is_user_alive(id))
+	{
+		return 0;
+	}
+	new had[TSM_TPAD_MAX];
+	for (new k = 0; k < TSM_TPAD_MAX; k++)
+	{
+		had[k] = g_tpad[k];
+	}
+	g_tpad_placed[id] = tpad_count(id);
+	g_st_kit = true;
+	cmd_transporter(id);
+	g_st_kit = false;
+	for (new k = 0; k < TSM_TPAD_MAX; k++)
+	{
+		if (g_tpad[k] && g_tpad[k] != had[k] && g_tpad_owner[k] == id)
+		{
+			return g_tpad[k];
+		}
+	}
+	return 0;
+}
+
+/* ==== the end of Strategy's block ======================================================================================== */
+
 /// The pad slot of an entity, or -1.
 tpad_slot(ent)
 {
@@ -19517,7 +19584,7 @@ cmd_transporter(id)
 		return;
 	}
 	new per = get_pcvar_num(g_cv_tpad_per);
-	if (g_tpad_placed[id] >= per || tpad_count(id) >= per)
+	if (!g_st_kit && (g_tpad_placed[id] >= per || tpad_count(id) >= per))
 	{
 		client_print(id, print_chat, "[TSM] You have set %d transporters this round. .pickup packs one up.", per);
 		center_tell(id, "Your %d transporters are set.", per);
