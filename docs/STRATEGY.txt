@@ -28,10 +28,10 @@ CONTENTS
   9  The Orbital Lance (laser barrage)
   10 Infantry: classes and loadouts
   11 Respawning
-  12 Zones, and how they tie to nodes
+  12 Zones, how they tie to nodes, and their neutral defenders
   13 Winning, and the optional time limit
   14 Commanding the AI: the order set
-  15 The screen: HUD, objective dots, the M map
+  15 The screen: HUD, world markers, radar, team chat, objective dots, the M map
   16 Bots, msscript soldiers and mutants
   17 Ranking
   18 Cvars
@@ -99,6 +99,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The commander is placed in the truck's command seat.
 
 2.4 LIVE
+  * THE OPENING PUSH (SETTLED in intent): every field zone starts NEUTRAL and DEFENDED by neutral
+    msscript soldiers and/or mutants that fight both sides (12.5). Only the home node, in the base zone,
+    can be refined at once. Each side's first job is to push out and clear the nearest field zones of
+    their defenders, take them, and put refineries on their nodes. The sides usually first meet each other
+    in the middle zones, after a few minutes of clearing.
   * Everything in sections 3 to 16 applies.
   * The win conditions are checked once a second (section 13).
 
@@ -323,14 +328,19 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * A side that has lost its field nodes can still respawn, but it cannot build. In heavy fighting it
     slowly runs down to the reserve and then waits on its truck income. This is the pressure that the
     nodes are meant to create, without a death spiral.
-  * Opening, first 5 minutes:
-      - Income: truck 5 x 222 = 1110; the home refinery, placed at once and built in 40 s, about 640; a
-        second refinery from about minute 2, about 375. Total about 2,125.
-      - Respawns at a light opening rate of 10 a minute: about 575.
-      - So about 1,550 net, plus the 1,500 start, gives about 3,050 by minute 5.
-      - That covers a typical opening (refinery 300, armory 200, second refinery 300, factory 700, lab
-        500 = 2,000) with about 1,000 left for towers, barricades and the first research.
-  * The first tank (Heavy Chassis 700 + tank 800 = 1,500) can follow at about minute 8 to 10. Taking all
+  * Opening, first 5 minutes (with the neutral defenders of 12.5):
+      - The second refinery needs a field zone cleared first. A push of about 10 players reaches the
+        nearest field zone in about 30 s, kills its 6 defenders in about a minute, and takes it in
+        about 10 s. The refinery is placed at about minute 2.5 and pays from about minute 3.
+      - Income: truck 5 x 222 = 1,110; the home refinery, placed at once and built in 40 s, about 640;
+        the second refinery for about 2 minutes, about 300. Total about 2,050.
+      - Respawns: the defenders kill people too, so about 12 a minute, about 700.
+      - So about 1,350 net, plus the 1,500 start, gives about 2,850 by minute 5.
+      - That still covers a typical opening (refinery 300, armory 200, second refinery 300, factory 700,
+        lab 500 = 2,000), with about 850 left for towers, barricades and the first research.
+      - The sums still hold: the neutrals cost a side about 200 credits and about half a minute of tempo
+        in the first 5 minutes.
+  * The first tank (Heavy Chassis 700 + tank 800 = 1,500) can follow at about minute 9 to 11. Taking all
     twelve research items (7,400) takes about 12 minutes of a typical side's spare income.
   * At 64 a side the truck income (414) still roughly covers ordinary dying (370). Refinery income does
     not grow with players, so big matches have fewer vehicles per head. That is a first guess to look at
@@ -495,7 +505,8 @@ guesses.
     same credits. A side has to choose an order: armour, air or infantry.
   * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
     barracks, a refinery, an armory, a second refinery, then the factory and the lab), the first tank
-    comes out at about minute 8 to 10, and the Lance at about minute 25 to 35.
+    comes out at about minute 9 to 11, after the opening push through the neutrals (2.4), and the Lance
+    at about minute 25 to 35.
 
 
 8. VEHICLES
@@ -810,6 +821,8 @@ guesses.
     map gives its own, and it has a height window of 192 up or down. Each zone has a letter, a ring in its
     holder's colour and a flag.
   * A map has 6 to 10 zones, counting one BASE zone for each side.
+  * At the countdown each base zone is held by its side. Every FIELD zone is neutral and defended
+    (12.5).
 
 12.2 Taking a zone (Assault's capture logic, with its own cvars)
   * One player alone takes a neutral zone in st_zone_time (30) seconds. Each extra player makes it faster
@@ -827,8 +840,8 @@ guesses.
 
 12.3 Zones and nodes
   * Every node lies inside a zone.
-  * A refinery can be PLACED only on a node whose zone the side holds, or that is neutral and not being
-    taken.
+  * A refinery can be PLACED only on a node whose zone the side holds, or that is neutral, cleared of its
+    defenders (12.5) and not being taken.
   * A refinery PAYS only while its zone is held by its own side or is neutral (4.2). If the enemy takes
     the zone, the refinery is cut off. The enemy still has to destroy it to use the node.
   * So the fight runs: take the zone, then hold it, then build or destroy the refinery.
@@ -836,6 +849,34 @@ guesses.
 12.4 What else zones give
   Barricade reach (6.2), objective dots, and in tickets mode tickets (4.4). Zones are not spawn points: spawns come from
   barracks, and from radios and APCs while a barracks stands (11.0).
+
+12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
+  * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
+    st_neutral_kind says:
+      soldiers  msscript soldiers on no side, with the guard kit
+      mutants   msscript mutants (lurkers)
+      mixed     (the default) half and half, rounded towards soldiers: 3 and 3
+    BASE zones never get defenders. A map can change the count or the kind for one zone (20.2).
+  * Defenders fight BOTH sides: players, bots, AI soldiers, vehicles and buildings (buildings at a third
+    of normal damage, as mutants do). They never fight each other.
+  * They are leashed to their zone. They chase at most 256 units past its edge, then walk back.
+  * A NEUTRAL ZONE CANNOT BE CAPTURED while any of its defenders is alive INSIDE its radius. Players in it
+    make no progress, and the ring shows grey with a skull and the count left ("Defended: 4").
+    Killing the defenders, or drawing them out past the edge, opens it. Once it is open, the zone is taken
+    as in 12.2.
+  * A refinery cannot be placed on a node in a defended zone (12.3).
+  * Respawn: st_neutral_respawn (0) seconds. 0 means cleared defenders never come back. Above 0, a zone that
+    is neutral and has had no player of either side in it for that long gets its full set of defenders
+    back. A zone a side holds never respawns defenders.
+  * Killing a defender gives scoreboard points (as a bot kill does), but no credits and no rating.
+  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants. The mutants share
+    LURK_MAX 32 with the roaming hordes (st_mutant_max, 12 by default; section 16). If a map would pass 32,
+    the extra mutant defenders become soldiers.
+  * Milestone: mutant defenders work in M1, since mutants already fight everyone. Neutral SOLDIERS need the
+    "foes from pev->team" work that lands early in M1 (the plan's M5 note), and fall back to mutants until
+    it does.
+  * Bots: the plugin publishes each zone's "defended" state and its defenders as attack targets, so RCBots
+    clear a zone before trying to stand in it.
 
 
 13. WINNING
@@ -966,7 +1007,43 @@ guesses.
   * the clock, only when st_timelimit is set;
   * the vote or mutiny bar while one runs.
 
-15.2 Objective dots
+15.2 World markers (SETTLED in intent)
+  * Each CAPTURE ZONE has a soft glow on the ground and a sprite icon standing over its centre, showing:
+      - the zone's letter;
+      - the holder's colour: grey neutral, blue MSR, red Insurgents;
+      - a ring that fills with capture progress, amber while it is being taken;
+      - a skull and the defenders' count while neutral defenders hold it (12.5).
+  * Each RESOURCE NODE has a smaller glow and icon:
+      - a grey diamond when it is free;
+      - your side's colour over your refinery, or a red ring on it when that refinery is cut off;
+      - the enemy colour over an enemy refinery;
+      - a frame symbol while a refinery is being built.
+  * Icons keep a readable size at any distance, fade from 12,000 units, and are hidden past 16,000. They
+    are drawn through walls, like the objective dots.
+  * Client cvar cl_h9_st_markers: 1 (default) glow and icons; 2 icons only; 0 off.
+
+15.3 The radar (top right) (SETTLED in intent)
+  * A round radar at the top right of the screen, turning with the player. It shows a radius of
+    cl_h9_st_radar_range (4000) units, and the zoom key steps it through 2000, 4000 and 8000.
+  * It shows:
+      - nodes, with the same symbols as the world markers;
+      - zones, as rings in the holder's colour;
+      - teammates as arrows, and vehicles and buildings of the side as small shapes;
+      - SPOTTED enemies only. An enemy is spotted while a teammate sees him (refreshed every second, for 5
+        seconds after), while the Radar Mast covers him, or while a designator mark is on him;
+      - the commander's marks and your own order.
+  * The KILL FEED moves to the left of the radar, so the two never overlap.
+  * Client cvar cl_h9_st_radar: 1 (default) on, 0 off.
+
+15.4 Team chat window (SETTLED in intent)
+  * say_team goes to a VGUI window that is a copy of ARP's OOC panel (ARP_TalkArea's OOC box in
+    h9_arphud), with the same frame, size cvars and wrapping. It is titled "[TEAM]".
+  * Global chat (say) is shown in the same window, each line in its sender's team colour (blue, red, or
+    grey for a spectator), while cl_h9_teamchat_global is 1 (the default). At 0, the window holds team
+    chat only, and global chat stays in the normal chat area.
+  * The window is shown only on h9_st_ maps.
+
+15.5 Objective dots
   Small coloured dots drawn on the world, at screen positions, with the distance under each:
   * your own order or the commander's nearest mark for you;
   * zones being taken (amber) or lost (flashing);
@@ -976,7 +1053,7 @@ guesses.
   A player sees at most st_dots_max (8), nearest first. Every dot is a mark the server sends. The client
   never makes one up.
 
-15.3 M: the Strategy map
+15.6 M: the Strategy map
   * M opens a full-screen overview of the map, showing: zones with letters and holders, nodes and
     refineries, the side's buildings and frames, the side's vehicles, the truck, friendly players as small
     arrows, marks and orders, spawn points (for choosing a spawn after death), and enemy units seen by the
@@ -996,10 +1073,12 @@ guesses.
     st_ms_soldiers (0) per side is the count at match start. The factory or barracks may make squads in M5.
   * Their routes are limited to 4500 units a leg until M5, so a map needs points at least every 4000
     units (section 20).
-  * MUTANTS are neutral: they attack both sides and their buildings, at a third of normal building damage.
-    st_mutants (1) turns them on. There are at most st_mutant_max (16) alive. They stay inside LURK_MAX 32,
-    leaving room for other monsters. They live in nests (info_ms_hold) placed in the field, away from bases,
-    so that taking an outlying node means clearing them out.
+  * NEUTRAL ZONE DEFENDERS (msscript soldiers and/or mutants) hold every field zone at the start: see
+    12.5.
+  * ROAMING MUTANTS are neutral too: they attack both sides and their buildings, at a third of normal
+    building damage. st_mutants (1) turns them on. There are at most st_mutant_max (12) alive. Together
+    with the mutant defenders they stay inside LURK_MAX 32. They live in nests (info_ms_hold) placed in the
+    field, away from bases and outside zones.
   * Bots and AI soldiers are filled by tsm_bots, as in the other modes.
 
 
@@ -1153,6 +1232,10 @@ countdown.
   st_zone_maxcap               6      most capturers that count                                       live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
+  st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
+  st_neutral_kind              mixed  soldiers, mutants or mixed (12.5)                               next
+  st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
+                                      0 = never
 
 18.8a Tickets mode only (st_respawn_mode tickets; ignored otherwise)
   st_tickets_base              300    tickets at the countdown                                        next
@@ -1182,9 +1265,15 @@ countdown.
   st_order_timeout             180    seconds without progress before an order lapses                 live
   st_ai_leash                  600    how far a defender chases                                       live
   st_ms_soldiers               0      msscript soldiers per side at the countdown                     next
-  st_mutants                   1      neutral mutant nests                                            next
-  st_mutant_max                16     most mutants alive                                              live
+  st_mutants                   1      roaming neutral mutant nests                                    next
+  st_mutant_max                12     most roaming mutants alive (defenders are extra; 32 in all)     live
   st_dots_max                  8      objective dots on one player's screen                           live
+
+18.10a Client cvars (each player's own, saved in his config)
+  cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
+  cl_h9_st_radar               1      the top-right radar on or off (15.3)
+  cl_h9_st_radar_range         4000   the radar's radius in units: 2000, 4000 or 8000
+  cl_h9_teamchat_global        1      global chat also shown in the team chat window, in team colours
 
 18.11 Ranking
   st_rank                      1      report Strategy matches to h9_compete                           live
@@ -1201,7 +1290,8 @@ Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny,
   M1  The lobby, the vote, mutiny, the countdown and the end. The commander's MENU (no RTS view).
       Nodes, refineries and both pools. Every building except the Repair Depot and Helipad. Barricades.
       Research items 1-5 and 11. Kits. Barracks and radio spawns, the barracks cut-off and the spawn and
-      loadout screen. Zones with links. Win conditions.
+      loadout screen. Zones with links, and neutral defenders (mutants at once; soldiers once the
+      foes work lands). Win conditions. World markers, the radar and the team chat window.
       The HUD strip, dots and the M map. Bots on objectives. Ranking. The truck stands static (it cannot
       drive yet). The auto-commander.
   M2  The RTS view. The AI order set: Move, Attack-move, Attack, Capture, Defend, Hold, Follow and Release.
@@ -1224,7 +1314,7 @@ Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny,
   * Brush models: at most 400. Buildings, barricades and vehicles are studio models, not brush models.
   * Map entities: at most 800 at run time. A full 128-player match has to fit under reTS's 2048-entity send
     cap (docs\PLAYER_LIMIT_128.txt 6.2) together with: 128 players and their weapons; about 120 buildings
-    and 120 barricades for each side; 32 vehicles; up to 64 AI soldiers; 16 mutants; and projectiles.
+    and 120 barricades for each side; 32 vehicles; up to 64 AI soldiers; up to 48 neutral defenders; 12 roaming mutants; and projectiles.
   * Ground everywhere a vehicle must go is no steeper than 30 degrees. Ramps are at least 256 wide. Roads
     and passes are at least 384 wide.
 
@@ -1248,13 +1338,18 @@ loads if it can.
                        height      the height window (default 192)
                        links       letters of linked zones, for example "B,D"; links work both ways
                        base        0, or 1 or 2 for a side's base zone
+                       defenders   neutral defenders for this zone (default st_neutral_defenders; 0 =
+                                   none); ignored on a base zone
+                       kind        soldiers, mutants or mixed (default st_neutral_kind)
                        start       the holder at the countdown: 0, 1 or 2 (a base zone starts held by its
                                    side)
   func_st_nobuild    A brush volume where nothing can be placed: roads to keep open, the spawn yard and
                      cliff edges.
   Lobby spawns       Each side's spawn points in its base, as in every match mode (tier 0 of the map's spawn
                      file, docs\CUSTOM_SPAWNPOINTS.txt).
-  info_ms_hold       Mutant nests: 3 to 6, in the field and near outlying nodes, never inside a base zone.
+  info_ms_hold       Roaming mutant nests: 3 to 6, in the field between zones, never inside a zone.
+                     Zone defenders need msscript points inside each field zone (at least 6), for them to
+                     stand on and patrol.
 
   Every key can come from configs\strategy\<map>.ini instead, with [base], [node], [zone] and [nobuild]
   sections and one line per entity. A server can then fix a map without recompiling it. The .ini wins over
