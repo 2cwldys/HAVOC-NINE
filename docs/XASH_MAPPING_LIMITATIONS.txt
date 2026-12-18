@@ -317,6 +317,24 @@ down are not a cap but would be wrong past it.
     its limits. SMAK\core\maps\bsp.mjs reads BSP2 nodes and leaves as floats (NODE32, LEAF32), so its map
     readers are not the limit. Not read for a clamp: the map writers of SMAK's own (.map output: no
     coordinate clamp found by search in SMAK\core\maps; UNVERIFIED).
+  * WHERE A COMPILER FIX GOES. The compilers are the owner's fork, https://github.com/2cwldys/sdhlt, branch
+    goldsrc (C:\GITStorage\sdhlt). A fix is made there, on a branch off goldsrc and then merged into goldsrc,
+    and reaches HAVOC 9 only through Dependabot's daily submodule update of sdhlt (.github\dependabot.yml).
+    Never edit, commit in or bump the sdhlt submodule from HAVOC-NINE or a worktree of it. The prebuilt
+    binaries the map scripts run (export-map\compilers-xash\sdhlt-v1.3.1-xash\tools\Win64, the default of
+    H9_VHLT; export-map\sdhlt-goldsrc-net\tools for h9_tsrp_hive) are not built from the submodule: they are
+    replaced from the fork's release zip (its CI's "bundle" job, tools\Win64), on purpose and separately.
+  * Done 2026-12-18 on the fork's branch bigworld-bounds (off goldsrc; not merged, not released yet): node
+    and leaf bounds are float in memory, a v30 file still clamps them to int16, BSP2 writes them as they are,
+    and loading a BSP2 keeps its floats (so hlvis and hlrad no longer clamp them either). -worldextent is
+    taken by every tool, and winding.cpp's 80,000, hlbsp's 144,000 and hlrad's 131,072 grow with it past
+    the default (unchanged at it). Rustwater is NOT affected today: compiled with the old and the fixed
+    tools, its largest node or leaf bound is 30,760 and none sits at 32,767; single-threaded, the old
+    (goldsrc) and the fixed tools write it byte for byte the same. A test room of +/-40,000 shows the
+    fault: the old tools cut 132 bounds to +/-32,767 and flatten its corner leaves to zero width (culled
+    wrongly); the fixed ones write +/-40,064. hlbsp's forced-split box (solidbsp.cpp, +/-(4,096 +
+    maxnodesize)) does not touch the bounds written; past it only face planes split nodes, so leaves
+    there are bigger (Rustwater: median leaf 576 units across inside +/-5,120, ~900 outside), not wrong.
 
 7.3 The bots
 
