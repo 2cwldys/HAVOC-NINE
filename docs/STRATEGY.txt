@@ -1858,6 +1858,8 @@ amx_st_commander <player>.
 20.1 Name and size
   * The name is h9_st_<name>, and it shows as "Strategy".
   * The playable area is 16,000 to 24,000 units across, inside bigworld's +/-32,768. It is compiled as BSP2.
+    Wider than +/-32,767 is not possible with the current engine and tools: docs\XASH_MAPPING_LIMITATIONS.txt
+    section 7 (BEYOND +/-32768) says what limits it, what each part would need, and the recommendation.
   * The two bases are at least 12,000 units apart.
   * Brushes: at most 26,000 of the 32,768 cap, all brushes counted (detail and brush entities included).
     That leaves 20% headroom for fixes.

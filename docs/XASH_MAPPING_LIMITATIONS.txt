@@ -219,3 +219,220 @@ Checks of the compiled map, with SMAK:
 
 The changes that let the compilers take Xash's limits carry a "// 2CWLDYS" line in
 the source, each beside what it changed.
+
+
+7. BEYOND +/-32768 (research notes for future Strategy maps; nothing here is built)
+-----------------------------------------------------------------------------------
+
+Written 2026-12-18 from reading the code. No engine was built or run for it. "UNVERIFIED" marks what
+was read but not tested. Engine paths are in xash3d-fwgs\ (a submodule: if it is empty in a worktree, use
+C:\GITStorage\HAVOC-NINE\xash3d-fwgs). Rustwater is 61,440 across (+/-30,720; players clipped at
++/-27,904), so the next map that wants more is the first to meet anything below.
+
+7.1 Where the 32,768 comes from
+
+The cap is not one number. Two encodings meet it, one more is just a setting, and a few things further
+down are not a cap but would be wrong past it.
+
+  (1) WRITE_COORD with big-world on: MSG_WriteCoord / MSG_ReadCoord (engine\common\net_buffer.c). With
+      ENGINE_WRITE_LARGE_COORD it is MSG_WriteShort( Q_rint( val )): one signed 16-bit whole unit, so
+      +/-32,767, and the value is clamped by the short. Without it, (int)( val * 8 ): +/-4,096. It
+      carries every engine message with a position: temp entities and beams (cl_tent.c, cl_efx.c),
+      sounds (cl_parse.c, CL_ParseSound), particles, static decals (CL_ParseStaticDecal;
+      sv_game.c's decal writer) and sv_pmove.c:331. This is the hard encoding limit: a wider
+      range needs a different wire format, not a setting.
+  (2) Delta fields (engine\common\net_encode.c; ts\delta.lst, which the server sends to every client:
+      Delta_WriteTableField / Delta_ParseTableField). A DT_FLOAT is (int)( value * multiplier ), clamped
+      (not wrapped) to the field's bits by Delta_ClampIntegerField. H9's origins are exactly 2^15 units:
+        entity_state / custom entity / event origin   19 bits x 8      = +/-32,768
+        entity_state, player origin                   21 bits x 32     = +/-32,768
+        clientdata_t origin (own player)              23 bits x 128    = +/-32,768
+      This one is a setting: every extra bit doubles the range (22 bits x 8 = +/-262,144) at one more
+      bit per origin component of every changed entity. It needs no engine change (UNVERIFIED that a
+      stock H9 client takes the new widths from the server's table, but the table is sent for that).
+      An entity past the edge does not wrap: it pins at the edge and looks stuck.
+      Not widened, and still small, in the same file (H9XASH\ts\delta.lst, reTS\game\ts\delta.lst, the
+      same file):
+        entity_state startpos / endpos   13 bits x 1   = +/-4,096   (beams that are entities: env_beam
+                                                                      and the like; a beam end past
+                                                                      +/-4,096 is cut)
+        entity_state mins / maxs         16 bits x 8   = +/-4,096   (the size of a non-brush solid)
+        velocity, basevelocity           16 bits x 8   = +/-4,096 units a second, however high
+                                                       sv_maxvelocity is set
+  (3) User messages from the game DLL: engine-h9-bigworld.patch's pfnWriteCoord keeps eighths
+      (+/-4,096) for them, because reTS's client reads READ_COORD that way. reTS's own messages that carry a
+      far position send whole-unit shorts instead (cl_dll\h9_strategy_calc.h, h9_commander_calc.h
+      "Unit": ClampI to +/-32,767), so these are a third 16-bit ceiling, in game code reTS can change.
+  (4) Server and client: no world-size clamp was found. Xash has no MAX_WORLD or MAX_COORD. The only
+      origin checks are IS_NAN (sv_phys.c SV_CheckVelocity) and the speed cap (sv_maxvelocity 2000
+      default, x1.73 diagonal; the delta field above also stops at 4,096). pm_shared has no bound
+      either. Everything on the server and in prediction is float. Float spacing is ~0.004 unit at 32k,
+      0.03 at 262k, 0.06 at 524k: fine for the physics; bit-exact traces would start to wobble past 1M.
+  (5) BSP: BSP30 stores node and leaf mins/maxs as int16 (common\bspfile.h dnode_t, dleaf_t), so a BSP30
+      map cannot pass +/-32,767. BSP2 (dnode32_t, dleaf32_t) stores them as floats; vertexes, planes
+      (dist), clipnodes' planes and models' mins/maxs are floats in both. So the file format is not
+      the limit for BSP2. But see 7.2: the compiler still writes shorts.
+  (6) Renderer: ref\gl\gl_rmain.c R_GetFarClip is zmax x 1.73 (near plane fixed at 4: R_SetupProjectionMatrix),
+      and sv_zmax is clamped to 16,777,216 (sv_main.c; its delta field is 24 bits). A 65,536 MaxRange
+      already gives ~113,000. The cost is depth-buffer precision (near 4, far 113k) and the haze; far
+      terrain z-fights sooner. Frustum culling uses the node and leaf bounds of (5), so a BSP written
+      with clamped bounds (7.2) is culled wrongly past the clamp: faces popping out at the far edge.
+      Mod_LoadSubmodels / mod_bmodel.c:2512 take world.mins/maxs from model 0 (floats): no clamp.
+      xash3d_mathlib.h BOGUS_RANGE (114,032 = 65,536 x 1.74) is used only by the debug hull drawer
+      (client\mod_dbghulls.c).
+  (7) Server physics: sv_world.c builds a uniform area-node tree over the world's bounds (SV_CreateAreaNode,
+      AREA_DEPTH): bigger world, coarser cells, so more entities in each: a speed cost with 2,048
+      entities, not an error. The server trace reaches use world.size (sv_world.c:1631): no cap.
+  (8) Sound: spatialisation uses distances, not a world box (client\sound\s_main.c, SND_CLIP_DISTANCE),
+      its origin travels in (1). Nothing else.
+  (9) reTS: no WORLD_BOUNDARY, MAX_WORLD or 4096 world clamp was found in dlls, cl_dll or pm_shared
+      (searched for 4096, 8192, 16384, 32767, 32768, 65536). The 4096 and 8192 values there are weapon
+      ranges (TS_combat.cpp, ev_ts.cpp, h9_vehicle.cpp H9VEH_AIM_RANGE, h9_chatbubble.cpp) and not the
+      world's. Decals, TE_ beams and sprites go through (1). reTS's flight code limits are
+      h9_subbsp.cpp FLIGHT_SKY_MAX (4,096 above the pad), unrelated.
+  Edicts, brushes and the other counts of sections 2 to 4 are not affected by the size of the world.
+
+7.2 The tools
+
+  * hlcsg: BOGUS_RANGE is g_iWorldExtent (common\bspfile.cpp:121, 65,536; -worldextent changes it,
+    sdHLCSG\csg.h:73). A brush whose bounds pass BOGUS_RANGE / 2 is refused (sdHLCSG\brush.cpp:822,
+    brushunion.cpp:247): +/-32,768 at the default, so a bigger map needs -worldextent 131072 or more
+    (qcsg.cpp:1564 says "beyond +/-32768"). Winding.cpp has its own BOGUS_RANGE 80,000 (windings
+    bigger than that fail "Winding::Check: BOGUS_RANGE"), which is NOT a switch: a face or clip winding past
+    +/-80,000 needs that edited and the tools rebuilt. UNVERIFIED which of the two bites first.
+  * hlbsp: writebsp.cpp:223, 224, 394, 395 write every leaf's and node's mins/maxs as
+    (short) clamp( -32767, v, 32767 ) and the in-memory structs are short (common\bspfile.h:220, 303).
+    LoadLeafsAndNodes (bspfile.cpp:495-516) turns a BSP2's float bounds back into shorts too. So today even
+    BSP2 output has clamped node and leaf bounds: harmless to +/-32,767, wrong beyond. A map past it needs
+    the in-memory bounds changed to float (or a BSP2 writer branch that writes dnode2_t / dleaf2_t
+    floats, which exist in bspfile.h:371) in the owner's fork (sdhlt\, branch goldsrc). Small change; the
+    same fork already carries the per-engine tables.
+  * hlbsp solidbsp.cpp:1502 clamps its "valid" node box to +/-( ENGINE_ENTITY_RANGE 4,096 + maxnodesize ):
+    outside it a node is never split to the -maxnodesize cell size. UNVERIFIED effect: on Rustwater the
+    terrain beyond about +/-5,100 gets only the splits the planes give it, so the engine culls it in big
+    pieces. Worth measuring with r_speeds before blaming anything else.
+  * hlvis: portals are floats; leaves of 32,760 vis leaves are the real limit. hlrad: patches are
+    1,048,560 and the lightmap pages of section 2; no world box was found.
+  * SMAK: compileMap (engine "xash", format "bsp2") only drives the sdhlt tools above, so these limits are
+    its limits. SMAK\core\maps\bsp.mjs reads BSP2 nodes and leaves as floats (NODE32, LEAF32), so its map
+    readers are not the limit. Not read for a clamp: the map writers of SMAK's own (.map output: no
+    coordinate clamp found by search in SMAK\core\maps; UNVERIFIED).
+
+7.3 The bots
+
+  * RCBot (rcbot-patch\rcbot-xash.patch, CHANGE 26): H9_XASH_COORD = 32768.0f; a waypoint outside it is
+    deleted at load ("origin outside map"). The nearest-waypoint buckets (WPT_LOC_REACH_XY/Z) put a
+    farther one into the edge bucket (slower, not wrong). H9_WorldSpan is the diagonal of the waypoints'
+    box, no cap, so it follows the map. MAX_WAYPOINTS is 4,096. The waypoints are float Vectors in the .rcw.
+    Past +/-32,768: raise the constant (one line) and rebuild rcbot_mm.dll; the bucket table
+    would put everything far out in one edge bucket, so the search slows (UNVERIFIED how much).
+    A wider map also needs more waypoints than 4,096 if the spacing is kept, and the visibility table
+    is 2 MiB at 4,096 and goes with its square.
+  * msscript lurkers (msscript\src\plugin\lurkers.cpp): LURK_CELLS 171 x LURK_CELL 384 = +/-32,832; CellOf
+    clamps to the edge cell, so a farther point does not crash, it shares the edge cell (slow lookup,
+    still found). LURK_NODES_ST 16,384 and the cell chain is `short` (s_CellNext), so the net's size
+    cap is 32,767 nodes before that must widen. For a +/-65,536 map: LURK_CELLS 342 (the array is
+    342 x 342 ints, 468 KB). "No more than 4,000 apart" (section 20.3 of STRATEGY.txt) is a distance, not
+    a coordinate.
+  * msscript's own MSHost_Strategy and ST_HIDDEN_REACH (strike.cpp, 4,096) are ranges, not world limits.
+
+7.4 The options
+
+(a) A full float-coordinate engine patch.
+    What: a new engine feature bit (for example ENGINE_WRITE_FLOAT_COORD, added to ENGINE_FEATURES_MASK in
+    common\enginefeatures.h, which sanitises the bits) that makes MSG_WriteCoord / MSG_ReadCoord 4 bytes
+    (or 3 bytes of 1/8 unit); widen ts\delta.lst's origins, startpos/endpos and velocity; widen the
+    game's own coordinate messages in reTS (h9_strategy_calc.h, h9_commander_calc.h and the
+    user messages of (3)), which are shorts by design; hlbsp's shorts to floats; -worldextent.
+    Effort: engine patch ~1 day (net_buffer.c and the SV_SpawnServer switch of the bigworld patch;
+    about 30 lines plus the build of xash.dll), reTS ~1 to 2 days (every WRITE_SHORT of a coordinate:
+    search for "Unit(" and "ToShort("), tools ~half a day plus a hlbsp check on a real map; delta.lst only
+    a minute but every client must have the matching engine. Testing (a 128-player match, bots, demos)
+    is the real cost: several days.
+    What it breaks: (i) the wire format of temp entities and sounds changes, so a client without the
+    patch cannot parse a server with it. The protocol number (49) does not change, so old clients do not
+    refuse the connection; they garble it. A server that turns the flag on only for maps that need it
+    (as engine-h9-bigworld does, SV_SpawnServer) limits the damage to those maps, but it also means
+    the client must be updated before joining such a map: use the updater's version gate (H9XASH-Updater).
+    (ii) Demos: the demo header carries the engine features, and a recording is read back with the same
+    engine, so old demos of the big-world maps play on the new engine only if the feature bit is
+    still honoured for the old encoding (keep the old encoding on without the new bit; UNVERIFIED).
+    (iii) The web client (emscripten build of the same engine, webassembly-patch\) must be rebuilt
+    from the same patches and the relay deployed with it; a stale cached page would garble a Strategy
+    server. (iv) Stock Xash clients and Steam Half-Life never joined these servers anyway (the delta
+    table and the +/-32,768 map already need H9's engine). (v) Bandwidth: 3 bytes more per coordinate
+    on tempents and 1 to 3 more bits per delta origin; negligible against the 2,048-entity frame.
+    Risk: medium. Few code sites, many subtle ones (anything that reads a coordinate with a
+    different function than MSG_ReadCoord). Precision beyond ~262k is the real physical wall
+    (7.1 (4)).
+    A smaller version of (a): widen only the delta origins (a setting, 7.1 (2)) and send temp-entity
+    coordinates in places where they matter through a user message of whole-unit ints instead of
+    WRITE_COORD (reTS already does this for the Strategy HUD). Effort ~1 day, no engine patch, no old
+    client trouble beyond the delta table: only beams, decals, sounds and explosions far from the origin are
+    lost until the game sends them its own way. Risk: low to medium.
+
+(b) Zones: several maps joined by transitions.
+    Precedents in this repo: the hive's portals (docs\ARP_SPACE_ADVENTURE_PLAN.txt: doors and portals on
+    h9_tsrp_hive, a transfer inside one map); ARP trips that change the map (docs\ARP_SHIPS.txt line 229: "A
+    TRIP is written before the map changes": the state lives in a file, the players move with the server
+    -- a map change reloads every client; the ships are sub-BSPs, engine-h9-subbsp.patch);
+    transporters on the same map (docs\ARP_TRANSPORTERS.txt); h9_travel (engine-h9-travel.patch), a
+    server's offer to send a player to another server, accepted by the player.
+    A server-side level change for a Strategy match would have to carry 128 players, ~240 buildings, 32
+    vehicles, 64 AI soldiers, the commander's credits and the zone state through a reload, and every
+    client would reload the map (several seconds to tens of seconds with a 60k-unit BSP2 map). That is
+    a loading screen in the middle of a battle: not seamless. A single seamless zone transition
+    (a gate between two maps, like the ARP ones) is fine for a few players and not for a front line.
+    Two lighter forms:
+      - Sub-BSP "tiles": a far part of the world as a sub-BSP brush entity (engine-h9-subbsp.patch:
+        "maps/x.bsp*N"). The entity's origin is limited by (2) to +/-32,768, but its model's geometry
+        is model-relative and may extend past that. UNVERIFIED and likely troublesome: the entity touches
+        many leaves ("leaves an entity touches" 24 in a BSP2 map: section 4), has no vis, and the physics and
+        clipping of a huge brush entity are the pusher's; entities inside it still have world origins.
+      - Two servers with the match carried between them: no; it would need cross-server entity handoff,
+        which nothing here has.
+    Effort: a one-gate level change is ~1 week (state file, a handover for players and bots, h9_strategy
+    state save). Risk: high for a match mode (the state is big), low for a story or roleplay map.
+
+(c) Scaling: a smaller player and vehicle scale so the same units feel bigger.
+    Not worth it. The player hull is fixed by the engine (host.player_mins / maxs: 32 x 32 x 72 standing,
+    mod_bmodel.c:1974 copies them into the clip hulls) and by the clip hulls hlcsg bakes into every map. Shrinking the world (not the hull) means every
+    model, weapon, animation, step size (stepsize 16, pm_shared), jump height, bounding box, sound range,
+    ladder and door in all of reTS would be rescaled: models are studio files (scale in the .mdl and in
+    every vehicle's sequence data and bbox), decals and sprites would be too big, and the physics tuning
+    (maxspeed, gravity, friction) all change. The players' hulls would need a new fourth hull, so the
+    existing TS maps and weapon ranges (TS combat is 4,096 range) stop making sense. The other
+    direction (a world drawn 2x smaller while the players are the same) is just a smaller map. Effort:
+    months and every asset. Risk: very high. It also buys only distance, which (a) buys in days.
+
+(d) What others did.
+    Nothing in this repo or in the engine's history (git log of xash3d-fwgs: no commit about a world
+    size beyond ENGINE_WRITE_LARGE_COORD, whose own comment says "more than 8192 units in world") names a
+    GoldSrc or Xash mod with a world past +/-32,768. UNVERIFIED background, from memory and not
+    checked here: GoldSrc stock is +/-4,096 (the same 8,192 cube); the Xash community's big-world
+    switch (ENGINE_WRITE_LARGE_COORD) exists for mods wanting past 8,192, and stops at the 16-bit whole unit
+    as here; in the Quake family DarkPlaces, FTE and the RMQ protocol widen the coordinate to float or 24 bits,
+    which is the shape of option (a). Vehicle and flight games on GoldSrc (for example space maps) are
+    usually small maps with the sky box standing in for distance: a "3D sky" (Xash's skybox; zmax in
+    the delta is already widened for it by net_encode.c, "a1ba: set zmax large enough to fit 3d skybox").
+
+7.5 Recommendation for HAVOC 9
+
+  1. Stay inside +/-32,767 for the Strategy maps that are planned. 61,440 across is already 3 minutes
+     on foot and a minute in a vehicle: sections 20.1 and 20.3 of docs\STRATEGY.txt (16,000 to 24,000) are
+     the brief and Rustwater is already past it. More width does not make a better match; more routes
+     and zones do. The real caps to design to are 32,767 (not 32,768: the WRITE_COORD short) and, with
+     the entity-size, beam and velocity fields of 7.1 (2), +/-4,096 on a beam's end and a unit's speed.
+  2. Fix the cheap faults first, even at +/-30,720: hlbsp's short bounds (7.2: culling past the clamp on
+     the map's far corners; check Rustwater's compiled leaves for a node at +/-32,767), the -maxnodesize
+     clamp, and the 13-bit beam endpoints in delta.lst if a map's beams (env_beam, lasers) run far.
+  3. If a map must be wider (a "Strategy 2" of 100,000+): do the small version of (a), widen the
+     delta origins in ts\delta.lst (a setting) and move the far-away effects to the game's own message,
+     then the full version only if tempents and sounds at that distance turn out to matter. Gate it by
+     map (as bigworld already does) so existing maps and clients are unaffected, bump the updater's
+     minimum engine version, and rebuild the web client from the same patches. Raise RCBot's H9_XASH_COORD,
+     msscript's LURK_CELLS and hlcsg's -worldextent with it. Do not use a level change inside a live match
+     (b), and do not scale (c).
+  4. Before any of it: a test map at +/-60,000 with a player, a vehicle, a beam, a sound and a decal at
+     each corner, on the server and in a demo, to see which of 7.1 fail first. Everything marked
+     UNVERIFIED above is answered by that one map.
