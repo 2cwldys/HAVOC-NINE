@@ -1877,7 +1877,10 @@
  half of that from them too); a rated match +100 to each winner, -70 to each
  loser, a leaver or a side that forfeits included; 30 idle days cost 10 a
  day. The boards are on havoc9.org/ladder/. docs\H9_COMPETITIVE.txt is the
- guide.
+ guide. Strategy has its own rating, STRATEGY, beside MATCH: its bots play
+ without making it unrated, and it is rated with 4 proven players a side as
+ it goes live and at its end and 15 minutes played (st_rank, st_rank_min_humans
+ and st_rank_min_minutes under CVAR REFERENCE, RATED PLAY).
 
 
 ===============================================================================
@@ -5602,6 +5605,57 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  "..." where it is cut; the same message again
                                  right after itself is one line with its count,
                                  "Bob: hi (x3)". H9's client.dll; saved
+ cl_h9_st_radar 0|1|2            Strategy's round radar at the top right (1):
+                                 nodes, zones in their holders' colours, your
+                                 side's players, vehicles, truck and buildings,
+                                 the enemies your side has spotted and the
+                                 commander's marks; the kill feed moves left of
+                                 it. Only where the server says the mode is
+                                 Strategy on an h9_st_ map; 2 also on another
+                                 map whose server sends the feed; 0 off. H9's
+                                 client.dll; saved (docs\STRATEGY.txt 15.3)
+ cl_h9_st_radar_range <1000-8000>
+                                 the units from the radar's middle to its rim
+                                 (4000). H9's client.dll; saved
+ cl_h9_st_radar_size <12-40>     the radar's diameter in percent of the
+                                 screen's height (22). H9's client.dll; saved
+ cl_h9_st_radar_rotate 0|1       1: the radar turns with your view, what is
+                                 ahead is up; 0: north is up. H9's client.dll;
+                                 saved
+ h9_st_radar_zoom                steps cl_h9_st_radar_range through 2000, 4000
+                                 and 8000; bind it to a key ("bind z
+                                 h9_st_radar_zoom"). H9's client.dll
+ cl_h9_st_markers 0|1|2          Strategy's world markers (1): a glow on the
+                                 ground and an icon over each capture zone (its
+                                 letter, its holder's colour, a ring that fills
+                                 amber while it is taken, a skull and a count
+                                 while neutral defenders hold it) and each
+                                 resource node (free, a refinery, cut off, a
+                                 frame); readable at any distance, fading from
+                                 12000 units, gone at 16000, seen through
+                                 walls. 2: the icons alone; 0: off. Only in
+                                 Strategy. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 15.2)
+ cl_h9_teamchat 0|1|2            the team chat window (1): say_team in a
+                                 window of its own, a copy of ARP's OOC panel
+                                 (its size is cl_h9_arphud_ooc_wide, _lines
+                                 and _msglines), titled [TEAM]; your say_team
+                                 key types in it, Enter sends, Escape cancels.
+                                 1: only in Strategy; 2: in every team mode
+                                 too; 0: never (the chat as it always was).
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 15.4)
+ cl_h9_teamchat_global 0|1       1: global chat is shown in the team chat
+                                 window too, "[ALL]" before it, each name in
+                                 its team's colour, and not in the chat area;
+                                 0: the window holds team chat only and global
+                                 chat stays in the chat area. H9's client.dll;
+                                 saved
+ _h9st                           the userinfo key through which the server
+                                 learns whether this game draws Strategy's
+                                 radar, markers or team chat (1 while any of
+                                 cl_h9_st_radar, cl_h9_st_markers and
+                                 cl_h9_teamchat is not 0). H9's client.dll
  cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
                                  name and its health as a bar (green above
                                  half, yellow, red under a quarter), under the
@@ -7449,6 +7503,25 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_kit_weapon             (empty)    the construction kit the commander and the
                                       Engineers carry outside the kit, likewise;
                                       the shipped config sets 48, the kit
+ st_radar                  1          1: st_radar.amxx feeds the clients'
+                                      radar, world markers and team chat
+                                      window (the message H9StRadar, to a game
+                                      whose _h9st is 1); 0: nothing is sent
+ st_radar_allow            1          1: the clients may draw the radar; 0:
+                                      the feed tells them not to
+ st_markers_allow          1          1: the clients may draw the world
+                                      markers; 0: the feed tells them not to
+ st_radar_rate             0.5        seconds between two sends of the units
+                                      and of what changed (at least 0.2)
+ st_radar_send_range       8000       units round a player within which his
+                                      side's units are sent (at most 8128)
+ st_spot_range             3000       an enemy is spotted while a living
+                                      player or bot of the other side has a
+                                      clear line to him within this many units
+ st_spot_hold              5          seconds a spotted enemy stays on the
+                                      side's radar after the last sight
+ st_spot_rate              1.0        seconds a round of spotting takes (the
+                                      traces are spread over it)
 
  STRATEGY'S ZONES  (st_zones.amxx; its cvars are in configs\ts_strategy.cfg)
 
@@ -7781,6 +7854,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_compete_notice         1          the join lines: that the server is
                                       rated, and the player's rating to
                                       everyone when they show it
+ st_rank                   1          1: Strategy matches are reported,
+                                      rated in Strategy's own table with
+                                      their bots left out; 0: none
+                                      (h9_compete.amxx)
+ st_rank_min_humans        4          proven havoc9.org players each side
+                                      needs, as a Strategy match goes live
+                                      and at its end, for a rated result;
+                                      havoc9.org's 4 is the floor
+ st_rank_min_minutes       15         the least length of a rated Strategy
+                                      match, in minutes; havoc9.org's 15
+                                      is the floor
 
  ROAMING CITIZENS  (tsrp_roambots.amxx, configs\tsrp_roambots.cfg; its
  values are these defaults. [h9_tsrp_newbyzantium ...] is what that map's

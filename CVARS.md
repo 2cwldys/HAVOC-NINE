@@ -268,13 +268,13 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shovepose` | `1` | a shove or a press (h9_shovemod) moves the player's arms, in your own view and on every player you see (1); 0: no arm moves for either. | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
 | `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops that arc out and fall, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; a foot in a fresh pool of blood | client library |
-| `cl_h9_st_markers` | `1` | world markers: 1 glow and icons, 2 icons only, 0 off (15.2) | client library |
-| `cl_h9_st_radar` | `1` | the top-right radar on or off (15.3) | client library |
+| `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
+| `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
-| `cl_h9_st_radar_rotate` | `1` | 1 the radar turns with the view, 0 north is up | client library |
-| `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (12 to 40) | client library |
-| `cl_h9_teamchat` | `1` | the team chat window, 1 in Strategy, 2 in every team mode too, 0 never | client library |
-| `cl_h9_teamchat_global` | `1` | global chat also shown in the team chat window, in team colours | client library |
+| `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
+| `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_teamchat` | `1` | the team chat window (1): say_team in a window of its own, a copy of ARP's OOC panel (its size is cl_h9_arphud_ooc_wide, _lines and _msglines), titled [TEAM]; your say_team | client library |
+| `cl_h9_teamchat_global` | `1` | 1: global chat is shown in the team chat window too, "[ALL]" before it, each name in its team's colour, and not in the chat area; 0: the window holds team chat only and global | client library |
 | `cl_h9_tts` | `1` | Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never. | client library |
 | `cl_h9_tts_engine` | `system` | which voices speak (saved) | client library |
 | `cl_h9_tts_individual` | `1` | 1 gives a speaker who asked for no voice of his own one from his slot: another voice of his kind and a small step off its pitch (1), so a room of players does not sound alike. | client library |
@@ -425,9 +425,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_compete` | `0` | 1: this server's matches go to havoc9.org and are rated (needs h9_presence with a live key); shown in the server's rules |
 | `h9_compete_ladder` | `auto` | auto: a ts_matchmode match on h9_ and tsm_ maps, deathmatch (kills only) on h9_dm_, h9_tdm_, h9_ctb_ and ctb_ maps, off on Wave Survival, roleplay and stock |
 | `h9_compete_notice` | `1` | the join lines: that the server is rated, and the player's rating to everyone when they show it |
-| `st_rank` | `1` | 1: Strategy matches are reported (0: none) |
-| `st_rank_min_humans` | `4` | proven players a side, as it goes live and at its end, for a rated result; h9web's own 4 is the floor, so this only raises it |
-| `st_rank_min_minutes` | `15` | the least length of a rated result, in minutes; h9web's own 15 is the floor |
+| `st_rank` | `1` | 1: Strategy matches are reported, rated in Strategy's own table with their bots left out; 0: none (h9_compete.amxx) |
+| `st_rank_min_humans` | `4` | proven havoc9.org players each side needs, as a Strategy match goes live and at its end, for a rated result; havoc9.org's 4 is the floor |
+| `st_rank_min_minutes` | `15` | the least length of a rated Strategy match, in minutes; havoc9.org's 15 is the floor |
 
 #### h9_fallbackmodel
 
@@ -595,12 +595,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 42 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 45 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_attack_warn` | `20` | seconds between "under attack" warnings |
 | `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |
+| `st_barracks_guard_cost` | `50` | credits each reinforcement soldier costs from the pool (0 free) |
+| `st_barracks_guards` | `2` | free AI soldiers beside a barracks when it finishes building (they do not come back by themselves) |
+| `st_barracks_guards_max` | `4` | the most the commander's "Reinforce barracks guards" refills one to (8 top) |
 | `st_barricade_max` | `60` | barricades a side may have standing |
 | `st_barricade_reach` | `2000` | barricades also within this of a held zone's centre |
 | `st_barricade_research_hp` | `0.5` | Reinforced Barricades: this much more health for every barricade of the side |
@@ -666,14 +669,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_markers_allow` | `1` | 1: the clients may draw the world markers over the zones and nodes; 0: the feed tells them not to. |
-| `st_radar` | `1` | 1: feed the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1). |
-| `st_radar_allow` | `1` | 1: the clients may draw the radar; 0: the feed tells them not to. |
-| `st_radar_rate` | `0.5` | Seconds between two sends of each player's units and of what changed of the zones, nodes and buildings (at least 0.2). |
-| `st_radar_send_range` | `8000` | Units round a player within which his side's units are sent (at most 8128; the radar's largest range is 8000). |
-| `st_spot_hold` | `5` | Seconds a spotted enemy stays on the side's radar after the last sight. |
-| `st_spot_range` | `3000` | An enemy is spotted while a living player or bot of the other side has a clear line to him within this many units. |
-| `st_spot_rate` | `1.0` | Seconds a round of spotting takes; its traces are spread over it. |
+| `st_markers_allow` | `1` | 1: the clients may draw the world markers; 0: the feed tells them not to |
+| `st_radar` | `1` | 1: st_radar.amxx feeds the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1); 0: nothing is sent |
+| `st_radar_allow` | `1` | 1: the clients may draw the radar; 0: the feed tells them not to |
+| `st_radar_rate` | `0.5` | seconds between two sends of the units and of what changed (at least 0.2) |
+| `st_radar_send_range` | `8000` | units round a player within which his side's units are sent (at most 8128) |
+| `st_spot_hold` | `5` | seconds a spotted enemy stays on the side's radar after the last sight |
+| `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
+| `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
 
 #### st_zones
 
