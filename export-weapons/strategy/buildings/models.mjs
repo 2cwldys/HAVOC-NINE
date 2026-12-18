@@ -8,8 +8,10 @@ import { armory } from "./armory.mjs";
 import { tower } from "./tower.mjs";
 import { lab } from "./lab.mjs";
 import { charge } from "./charge.mjs";
+import { factory } from "./factory.mjs";
+import { depot } from "./depot.mjs";
 
-export const BUILDINGS = [barracks, refinery, armory, tower, lab, charge];
+export const BUILDINGS = [barracks, refinery, armory, tower, lab, charge, factory, depot];
 
 if (process.argv[1] && process.argv[1].endsWith("models.mjs")) {
   for (const make of BUILDINGS) {
