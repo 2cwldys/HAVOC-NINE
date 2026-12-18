@@ -357,6 +357,15 @@ int main()
 		Check("never all of it over less than FOG_NEAREST, nor nearer than 800 units", sand.end - sand.start >= FOG_NEAREST - 0.5f && r.end - r.start >= FOG_NEAREST - 0.5f &&
 			sand.end > 800 && r.end > 800);
 		Check("no weather fog: none", !none.On());
+		// Strategy (F_STORMY): a sandstorm's fog is all there at about 2,000 units whatever its amount; without sand, or on another match map, a match's
+		const FogLine st6 = WeatherFog(0.6f, true, grey, 1.0f, true), st9 = WeatherFog(0.95f, true, grey, 1.0f, true);
+		const FogLine plain = WeatherFog(0.6f, true, grey, 1.0f), noSand = WeatherFog(0.6f, true, grey, 0.0f, true), half = WeatherFog(0.6f, true, grey, 0.5f, true);
+		printf("  (Strategy sandstorm: all of it at %.0f (amount 0.6) and %.0f (0.95); another match's at %.0f)\n", st6.end, st9.end, plain.end);
+		Check("a Strategy sandstorm: all of it between 1,500 and 2,500 units, none nearer than a match's 200", st6.end >= 1500 && st6.end <= 2500 &&
+			st9.end >= 1500 && st9.end <= 2500 && st6.start == MATCH_FOG_START);
+		Check("other match maps, and a Strategy map with no sand, keep a match's fog; half the sand is half way", plain.end > 9000 && noSand.end == plain.end &&
+			half.end < plain.end && half.end > st6.end);
+		Check("the sand is held back in a match but not in a Strategy one", SandHeld(F_MATCH) && !SandHeld(F_MATCH | F_STORMY) && !SandHeld(0) && !SandHeld(F_STORMY));
 		FogLine own;
 		own.start = 2048;
 		own.end = 9000;

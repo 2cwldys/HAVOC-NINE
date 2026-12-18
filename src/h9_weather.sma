@@ -89,6 +89,7 @@ stock Float:Wx_Cos(Float:v)
 #define FL_OFF      16
 #define FL_BREATH   32
 #define FL_ACID     64
+#define FL_STORMY   128  // a Strategy map (h9_st_): with FL_MATCH, a sandstorm is a real one (thick fog, the sand in full; reTS h9_weather_calc.h F_STORMY)
 
 #define TICK          5.0
 #define BLEND_SELF    80      // seconds a change takes that comes by itself
@@ -383,6 +384,7 @@ send_state(id, const w[WXO_SIZE], seconds)
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
 	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
 	if (w[WXO_KIND] == WX_ACIDRAIN)        { flags |= FL_ACID; }
+	if (g_match && equali(g_map, "h9_st_", 6)) { flags |= FL_STORMY; }
 	new Float:fog = float(w[WXO_FOG]) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
 
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);

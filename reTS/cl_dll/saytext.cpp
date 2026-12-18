@@ -28,6 +28,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_racehud.h" // H9: H9RaceHud_ChatLeft
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Top, the chat above the event log
+#include "h9_teamchat.h" // H9 Strategy: H9TeamChat_Take, team chat in its own window
 
 extern float* GetClientColor(int clientIndex);
 
@@ -203,6 +204,10 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 {
 	// Print it straight to the console
 	ConsolePrint(pszBuf);
+
+	// H9 Strategy: say_team (and global chat, cl_h9_teamchat_global) goes to the team chat window while it is shown (h9_teamchat.cpp)
+	if (H9TeamChat_Take(pszBuf, clientIndex))
+		return;
 
 	if (gViewPort && gViewPort->AllowedToPrintText() == false)
 	{

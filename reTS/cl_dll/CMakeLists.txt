@@ -196,6 +196,8 @@ target_sources(client PRIVATE
 	h9_keymap.cpp
 	h9_rallysnd.cpp
 	h9_racehud.cpp
+	h9_strategy_hud.cpp
+	h9_teamchat.cpp
 	h9_rallyhud.cpp
 	h9_carmenu.cpp
 	h9_chatbubble.cpp
@@ -393,6 +395,10 @@ target_sources(client PRIVATE
 	h9_rallyfx_calc.h
 	h9_racehud.h
 	h9_racehud_draw.h
+	h9_strategy_hud.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_teamchat.h
 	h9_rallyhud.h
 	h9_carmenu.h
 	h9_carmenu_calc.h
@@ -545,6 +551,18 @@ add_executable(racehud_test EXCLUDE_FROM_ALL
 	h9_rallyhud_draw.h
 	../dlls/race.h)
 target_include_directories(racehud_test PRIVATE ../dlls)
+
+# Strategy's screen alone (h9_strategy_calc.h, h9_strategy_draw.h): the H9StRadar feed, the radar's transform, turning and rim, the spotting
+# fade, the world markers' size and fade, the team chat's routes and rows, the gates; given a folder and sprites/h9_st_markers.spr it also draws
+# previews of the radar, the markers, the kill feed and the chat window there.
+#   cmake --build <dir> --target strategy_test --config Release, then run strategy_test [<folder> <h9_st_markers.spr>]
+add_executable(strategy_test EXCLUDE_FROM_ALL
+	tests/strategy_test.cpp
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_arphud_layout.h
+	h9_racehud_draw.h)
+target_include_directories(strategy_test PRIVATE . ../dlls)
 
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.

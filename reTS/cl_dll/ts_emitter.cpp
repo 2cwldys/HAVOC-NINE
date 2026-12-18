@@ -13,6 +13,8 @@
 #include "ts_particles.h"
 #include "ts_emitter.h"
 #include "h9_weather.h" // H9: H9Weather_Fog
+#include "h9_strategy_hud.h" // H9: H9Strategy_Active, the fair haze on Strategy maps
+#include "h9_strategy_calc.h" // H9: MapFogOn, TOPDOWN_FOG
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -647,14 +649,20 @@ void TS_ApplyFog(const float* vieworg)
 		start = gEngfuncs.pfnGetCvarFloat("gl_fog_start");
 		end = gEngfuncs.pfnGetCvarFloat("gl_fog_end");
 	}
-	// Else the map's ts_fog, unless gl_fog is 0, and only in the hardware renderer.
-	else if (g_fog.active && gEngfuncs.pfnGetCvarFloat("gl_fog") != 0.0f && IEngineStudio.IsHardware() == 1)
+	// Else the map's ts_fog, unless gl_fog is 0, and only in the hardware renderer. H9: on a Strategy map gl_fog cannot switch it off (the fair
+	// haze, h9_strategy_calc.h), and it is thinned while the commander's top-down view is up.
+	else if (h9st::MapFogOn(g_fog.active, IEngineStudio.IsHardware() == 1, gEngfuncs.pfnGetCvarFloat("gl_fog"), H9Strategy_Active()))
 	{
 		color[0] = g_fog.color[0] * 255.0f;
 		color[1] = g_fog.color[1] * 255.0f;
 		color[2] = g_fog.color[2] * 255.0f;
 		start = g_fog.nearDist;
 		end = g_fog.farDist;
+		if (H9Strategy_TopDown())
+		{
+			start *= h9st::TOPDOWN_FOG;
+			end *= h9st::TOPDOWN_FOG;
+		}
 	}
 	else
 		own = false;

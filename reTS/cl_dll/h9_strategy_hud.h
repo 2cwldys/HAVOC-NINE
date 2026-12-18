@@ -1,0 +1,26 @@
+// ---- H9 Strategy: the radar, the world markers, the kill feed's place ----------------------------------------------------------------
+// The Strategy mode's screen (docs\STRATEGY.txt 15.2, 15.3): a round radar at the top right (nodes, zones in their holders' colours, the
+// side's players, vehicles, truck and buildings, the enemies it has spotted, the commander's marks), a glow on the ground and an icon over
+// every zone and node, and the kill feed moved left of the radar. The server's feed is the message H9StRadar of st_radar.amxx
+// (h9_strategy_calc.h says it byte by byte), sent to a game that says _h9st 1 in its userinfo.
+//
+// Everything here is inert until the server's HELLO says the mode is Strategy, and on a map that is not h9_st_: other modes look exactly as
+// they did. h9_strategy_calc.h is the arithmetic, h9_strategy_draw.h the drawing (both tested without the game, tests\strategy_test.cpp);
+// this is the engine's part. The cvars are in COMMANDS.txt (cl_h9_st_radar and the others).
+#pragma once
+
+// From CHud::Init: hooks H9StRadar, registers the cvars, the userinfo key _h9st and h9_st_radar_zoom, and adds the HUD element.
+void H9Strategy_Init();
+
+// From HUD_DrawTransparentTriangles: the glows on the ground under the zones and nodes (cl_h9_st_markers 1).
+void H9Strategy_DrawWorld();
+
+// True while the server has said this map plays Strategy (its HELLO) on an h9_st_ map: the team chat window, the fair haze.
+bool H9Strategy_Active();
+
+// The x the kill feed's notices end at: left of the radar while it is drawn, else the screen's width (death.cpp).
+int H9Strategy_FeedRight();
+
+// True while the commander's top-down view is up (M2: the view's own file sets it); the haze is thinned then.
+bool H9Strategy_TopDown();
+void H9Strategy_SetTopDown(bool on);

@@ -68,7 +68,11 @@ enum Flag
 	F_OFF = 16,     // no weather on this map
 	F_BREATH = 32,  // breath shows in the cold
 	F_ACID = 64,    // the rain is acid rain: green, and it burns (the server's half); an older game shows plain rain
+	F_STORMY = 128, // Strategy (an h9_st_ map, with F_MATCH): a sandstorm is a real one, its fog thick (STORMY_FOG_SPAN) and its sand flying in full
 };
+
+// The sand is held back (wxsand::MATCH_SAND, MATCH_THIN) in a match, but not in a stormy one.
+inline bool SandHeld(int flags) { return (flags & F_MATCH) != 0 && (flags & F_STORMY) == 0; }
 
 const int MSG_BYTES = 13;
 
@@ -869,8 +873,10 @@ struct FogLine
 // behind the eye), never faster than all of it over FOG_NEAREST. At its thickest 30 percent at the eye, 45 at 200 units, 84 at 700, all at 910;
 // fog 24, 36 and 67 percent, a storm 17, 26 and 48, rain 9, 14 and 25. Nobody close by is hidden: at 100 units at most two fifths. `sand`: how much
 // of a sandstorm it is, 0 to 1; out of a match that is a tenth thicker. In a match: none nearer than 200 units, a fifth as thick, sand no thicker.
-const float FOG_NEAR = 0.30f, FOG_SPAN = 1300.0f, FOG_NEAREST = 1200.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f;
-inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
+// stormy (F_STORMY, Strategy): in a match the sandstorm's fog runs from MATCH_FOG_SPAN / amount toward STORMY_FOG_SPAN as the sand comes in, so at
+// its height all of it is reached at about 2,000 units (a player is seen at 1,500 to 2,500), whatever the fog amount; other weather is a match's.
+const float FOG_NEAR = 0.30f, FOG_SPAN = 1300.0f, FOG_NEAREST = 1200.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f, STORMY_FOG_SPAN = 1800.0f;
+inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0, bool stormy = false)
 {
 	FogLine f;
 	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.1f * Clamp(sand, 0.0f, 1.0f));
@@ -880,6 +886,8 @@ inline FogLine WeatherFog(float amount, bool match, const float color[3], float 
 	{
 		f.start = MATCH_FOG_START;
 		f.end = f.start + MATCH_FOG_SPAN / thick;
+		if (stormy && sand > 0.0f)
+			f.end = f.start + Lerp(MATCH_FOG_SPAN / thick, STORMY_FOG_SPAN, Clamp(sand, 0.0f, 1.0f));
 	}
 	else
 	{

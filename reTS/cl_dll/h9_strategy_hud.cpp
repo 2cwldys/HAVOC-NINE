@@ -1,0 +1,388 @@
+// ---- H9 Strategy: the radar, the world markers, the kill feed's place ----------------------------------------------------------------
+// h9_strategy_hud.h is the outline, h9_strategy_calc.h the feed byte by byte and the arithmetic, h9_strategy_draw.h the drawing. This file is
+// the engine's side only: it reads H9StRadar into the model, gives the painter a canvas of pfnFillRGBABlend and of a textured square for the
+// icons (sprites/h9_st_markers.spr, added in a colour, through walls), projects the zones and nodes to the screen, lays the glows on the
+// ground in the transparent pass (sprites/h9_ctxglow.spr, the contextual animations' soft light), and keeps _h9st in step with the cvars.
+//
+// A teammate the engine sends this game (in its PVS) is drawn where the engine has him, which moves smoothly; the feed's place, twice a
+// second, is for the others.
+
+#include "hud.h"
+#include "cl_util.h"
+#include "const.h"
+#include "entity_state.h"
+#include "cl_entity.h"
+#include "com_model.h"
+#include "triangleapi.h"
+#include "ts_hud.h" // TSHud_NoHud
+#include "h9_theme.h"
+#include "h9_strategy_hud.h"
+#include "h9_strategy_draw.h"
+
+#include <string.h>
+#include <stdio.h>
+
+namespace
+{
+using namespace h9st;
+
+const char* const INFOKEY = "_h9st";
+const char* const MARKER_SPRITE = "sprites/h9_st_markers.spr";
+const char* const GLOW_SPRITE = "sprites/h9_ctxglow.spr";
+const float ZONE_GLOW = 0.8f;      // a zone's glow: this share of its radius
+const float NODE_GLOW = 150.0f;    // a node's, in units
+const float GLOW_STRENGTH = 0.45f; // how bright the glows are added
+const float GLOW_LIFT = 4.0f;      // units over the place the server gives
+
+Model s_m;
+cvar_t* s_cvRadar;   // cl_h9_st_radar: Strategy's radar at the top right, 1 on (2 also on another map whose server sends the feed), 0 off
+cvar_t* s_cvRange;   // cl_h9_st_radar_range: the units from the radar's middle to its rim (1000 to 8000)
+cvar_t* s_cvSize;    // cl_h9_st_radar_size: the radar's diameter in percent of the screen's height (12 to 40)
+cvar_t* s_cvRotate;  // cl_h9_st_radar_rotate: 1 the radar turns with the view, 0 north is up
+cvar_t* s_cvMarkers; // cl_h9_st_markers: Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off
+cvar_t* s_cvChat;    // h9_teamchat.cpp's window switch, read for _h9st
+cvar_t* s_cvInfo;    // _h9st: the userinfo key that tells the server this game draws the Strategy screen
+bool s_bInited;
+bool s_bTopDown;
+char s_level[64];
+bool s_bStMap;
+bool s_bRadarShown; // drawn this frame: the kill feed stands left of it
+RadarBox s_box;
+int s_iMarkerSpr, s_iGlowSpr; // handles on this map, 0 not loaded
+float s_flSprTry;
+
+float Value(cvar_t* c, float dflt) { return c ? c->value : dflt; }
+
+// A new map or server: what was held goes, and the sprites are asked for again.
+void CheckLevel()
+{
+	const char* level = gEngfuncs.pfnGetLevelName();
+	if (!level)
+		level = "";
+	if (0 == strncmp(level, s_level, sizeof(s_level) - 1))
+		return;
+	snprintf(s_level, sizeof(s_level), "%s", level);
+	s_bStMap = StrategyMap(level);
+	Clear(s_m);
+	s_iMarkerSpr = s_iGlowSpr = 0;
+	s_flSprTry = 0;
+}
+
+// A sprite of the game's own folder, loaded once a map (one that is missing is asked for again every ten seconds, not every frame).
+int LoadSprite(const char* path)
+{
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile(const_cast<char*>(path), 5, &len);
+	if (!data)
+		return 0;
+	gEngfuncs.COM_FreeFile(data);
+	return SPR_Load(path);
+}
+
+void EnsureSprites()
+{
+	if (s_iMarkerSpr && s_iGlowSpr)
+		return;
+	const float now = gEngfuncs.GetAbsoluteTime();
+	if (now < s_flSprTry && s_flSprTry < now + 20.0f)
+		return;
+	s_flSprTry = now + 10.0f;
+	if (!s_iMarkerSpr)
+		s_iMarkerSpr = LoadSprite(MARKER_SPRITE);
+	if (!s_iGlowSpr)
+		s_iGlowSpr = LoadSprite(GLOW_SPRITE);
+}
+
+struct model_s* SpriteModel(int handle)
+{
+	return handle ? (struct model_s*)gEngfuncs.GetSpritePointer(handle) : nullptr;
+}
+
+int MsgRadar(const char* pszName, int iSize, void* pbuf)
+{
+	CheckLevel();
+	Apply(s_m, pbuf, iSize, gEngfuncs.GetClientTime());
+	return 1;
+}
+
+// _h9st is what the server reads: 1 while this game draws any of the Strategy screen (the radar, the markers or the team chat window).
+void SyncUserinfo()
+{
+	if (!s_cvInfo)
+		return;
+	if (!s_cvChat)
+		s_cvChat = gEngfuncs.pfnGetCvarPointer("cl_h9_teamchat");
+	const bool any = Value(s_cvRadar, 1) != 0.0f || Value(s_cvMarkers, 1) != 0.0f || Value(s_cvChat, 1) != 0.0f;
+	const char* want = any ? "1" : "0";
+	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
+		gEngfuncs.Cvar_Set(INFOKEY, want);
+}
+
+void CmdZoom()
+{
+	char value[16];
+	snprintf(value, sizeof(value), "%d", NextZoom(Range(Value(s_cvRange, RANGE_DEFAULT))));
+	gEngfuncs.Cvar_Set("cl_h9_st_radar_range", value);
+}
+
+// The HUD's canvas: pfnFillRGBABlend, the purples moved to the player's colour (h9_theme.h), and the icons as squares of the marker sprite
+// added in their colour (TriAPI in the HUD's own pixels, as h9_rallyhud.cpp draws its dials).
+struct EngineCanvas : Canvas
+{
+	void Fill(int x, int y, int w, int h, int r, int g, int b, int a) override
+	{
+		h9theme::TintHeld(r, g, b);
+		if (gEngfuncs.pfnFillRGBABlend)
+			gEngfuncs.pfnFillRGBABlend(x, y, w, h, r, g, b, a);
+		else if (r + g + b > 120)
+			FillRGBA(x, y, w, h, r, g, b, a);
+	}
+	void Icon(int frame, int cx, int cy, int side, int r, int g, int b, int a) override
+	{
+		struct model_s* spr = SpriteModel(s_iMarkerSpr);
+		if (!spr || a <= 0 || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, frame))
+			return;
+		const float k = a / 255.0f / 255.0f, h = side * 0.5f;
+		static const float uv[4][2] = {{0, 1}, {0, 0}, {1, 0}, {1, 1}};
+		const float v[4][2] = {{cx - h, cy + h}, {cx - h, cy - h}, {cx + h, cy - h}, {cx + h, cy + h}};
+		gEngfuncs.pTriAPI->CullFace(TRI_NONE);
+		gEngfuncs.pTriAPI->RenderMode(kRenderTransAdd);
+		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+		gEngfuncs.pTriAPI->Color4f(r * k, g * k, b * k, 1.0f);
+		for (int i = 0; i < 4; i++)
+		{
+			gEngfuncs.pTriAPI->TexCoord2f(uv[i][0], uv[i][1]);
+			gEngfuncs.pTriAPI->Vertex3f(v[i][0], v[i][1], 0);
+		}
+		gEngfuncs.pTriAPI->End();
+		gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
+		gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+	}
+	int Width() override { return ScreenWidth; }
+	int Height() override { return ScreenHeight; }
+};
+EngineCanvas s_Canvas;
+
+// The player's own colours of H9's panels for the painter.
+Look ThemeLook()
+{
+	return Look(); // the canvas moves the purples itself (TintHeld)
+}
+
+bool RadarOn()
+{
+	return s_bInited && RadarWanted(Value(s_cvRadar, 1), s_m, s_bStMap);
+}
+
+bool MarkersOn()
+{
+	return s_bInited && MarkersWanted(Value(s_cvMarkers, 1), s_m, s_bStMap);
+}
+
+// The units with a teammate the engine has this frame put where the engine has him.
+void LiveUnits(Model& m)
+{
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (!local)
+		return;
+	for (int i = 0; i < m.nUnits; i++)
+	{
+		Unit& u = m.units[i];
+		if (u.player < 1 || u.player > MAX_PLAYERS || u.kind == UNIT_ENEMY || u.player == local->index)
+			continue;
+		cl_entity_t* e = gEngfuncs.GetEntityByIndex(u.player);
+		if (!e || !e->player || e->curstate.messagenum != local->curstate.messagenum)
+			continue;
+		u.x = e->origin[0];
+		u.y = e->origin[1];
+		u.yaw = e->angles[1];
+	}
+}
+
+void DrawMarkers(Painter& pt, const float* eye, float now)
+{
+	float screen[3];
+	for (int i = 1; i <= MAX_NODES; i++)
+	{
+		const Node& n = s_m.nodes[i];
+		if (!n.have)
+			continue;
+		const float dx = n.x - eye[0], dy = n.y - eye[1], dz = n.z - eye[2], d = sqrtf(dx * dx + dy * dy + dz * dz);
+		const float a = MarkerAlpha(d);
+		float at[3] = {n.x, n.y, n.z + NODE_LIFT};
+		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
+			continue;
+		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		pt.NodeMarker(n, sx, sy, MarkerPixels(d, ScreenHeight, true), a, now);
+	}
+	for (int i = 1; i <= MAX_ZONES; i++)
+	{
+		const Zone& z = s_m.zones[i];
+		if (!z.have)
+			continue;
+		const float dx = z.x - eye[0], dy = z.y - eye[1], dz = z.z - eye[2], d = sqrtf(dx * dx + dy * dy + dz * dz);
+		const float a = MarkerAlpha(d);
+		float at[3] = {z.x, z.y, z.z + ZONE_LIFT};
+		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
+			continue;
+		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		pt.ZoneMarker(z, sx, sy, MarkerPixels(d, ScreenHeight, false), a, now);
+	}
+}
+
+class CHudH9Strategy : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE;
+		return true;
+	}
+	bool VidInit() override
+	{
+		s_iMarkerSpr = s_iGlowSpr = 0; // sprite handles do not live past a video restart or a map
+		s_flSprTry = 0;
+		return true;
+	}
+	void InitHUDData() override
+	{
+		s_level[0] = 0; // a new map: the next frame or message clears what was held
+	}
+	void Think() override { SyncUserinfo(); }
+	bool Draw(float flTime) override
+	{
+		s_bRadarShown = false;
+		CheckLevel();
+		if (!s_m.on || TSHud_NoHud() || gHUD.m_iIntermission)
+			return true;
+		const bool radar = RadarOn(), markers = MarkersOn();
+		if (!radar && !markers)
+			return true;
+		EnsureSprites();
+		cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+		if (!local)
+			return true;
+		h9theme::Refresh();
+		const float now = gEngfuncs.GetClientTime();
+		Painter pt(s_Canvas, ThemeLook());
+		Vector angles;
+		gEngfuncs.GetViewAngles((float*)angles);
+		if (markers)
+		{
+			float eye[3] = {local->origin[0], local->origin[1], local->origin[2]};
+			DrawMarkers(pt, eye, now);
+		}
+		if (radar && !s_bTopDown)
+		{
+			static Model live; // a copy, with the engine's places for the teammates it has
+			live = s_m;
+			LiveUnits(live);
+			s_box = PlaceRadar(ScreenWidth, ScreenHeight, SizePercent(Value(s_cvSize, RADAR_SIZE_DEFAULT)));
+			View v;
+			v.ox = local->origin[0];
+			v.oy = local->origin[1];
+			v.yaw = angles[1];
+			v.range = (float)Range(Value(s_cvRange, RANGE_DEFAULT));
+			v.rotate = Value(s_cvRotate, 1) != 0.0f;
+			pt.Radar(live, v, s_box, now);
+			s_bRadarShown = true;
+		}
+		return true;
+	}
+};
+CHudH9Strategy s_Hud;
+
+// A flat square on the ground, the glow sprite added in a colour.
+void GroundGlow(struct model_s* spr, float x, float y, float z, float half, const Rgb& c, float strength)
+{
+	const float k = strength / 255.0f;
+	gEngfuncs.pTriAPI->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+	gEngfuncs.pTriAPI->TexCoord2f(0, 0);
+	gEngfuncs.pTriAPI->Vertex3f(x - half, y + half, z);
+	gEngfuncs.pTriAPI->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+	gEngfuncs.pTriAPI->TexCoord2f(1, 0);
+	gEngfuncs.pTriAPI->Vertex3f(x + half, y + half, z);
+	gEngfuncs.pTriAPI->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+	gEngfuncs.pTriAPI->TexCoord2f(1, 1);
+	gEngfuncs.pTriAPI->Vertex3f(x + half, y - half, z);
+	gEngfuncs.pTriAPI->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+	gEngfuncs.pTriAPI->TexCoord2f(0, 1);
+	gEngfuncs.pTriAPI->Vertex3f(x - half, y - half, z);
+}
+} // namespace
+
+void H9Strategy_DrawWorld()
+{
+	if (!s_bInited || !s_m.on || !MarkersOn() || !MarkerGlow(Value(s_cvMarkers, 1)))
+		return;
+	struct model_s* spr = SpriteModel(s_iGlowSpr);
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (!spr || !local || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, 0))
+		return;
+	gEngfuncs.pTriAPI->RenderMode(kRenderTransAdd);
+	gEngfuncs.pTriAPI->CullFace(TRI_NONE);
+	gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+	for (int i = 1; i <= MAX_ZONES; i++)
+	{
+		const Zone& z = s_m.zones[i];
+		if (!z.have)
+			continue;
+		const float dx = z.x - local->origin[0], dy = z.y - local->origin[1], a = MarkerAlpha(sqrtf(dx * dx + dy * dy));
+		if (a > 0.0f)
+			GroundGlow(spr, z.x, z.y, z.z + GLOW_LIFT, z.radius * ZONE_GLOW, SideColour(z.owner), GLOW_STRENGTH * a);
+	}
+	for (int i = 1; i <= MAX_NODES; i++)
+	{
+		const Node& n = s_m.nodes[i];
+		if (!n.have)
+			continue;
+		const float dx = n.x - local->origin[0], dy = n.y - local->origin[1], a = MarkerAlpha(sqrtf(dx * dx + dy * dy));
+		if (a > 0.0f)
+			GroundGlow(spr, n.x, n.y, n.z + GLOW_LIFT, NODE_GLOW, SideColour(n.owner), GLOW_STRENGTH * a);
+	}
+	gEngfuncs.pTriAPI->End();
+	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
+	gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+}
+
+bool H9Strategy_Active()
+{
+	if (!s_bInited)
+		return false;
+	CheckLevel();
+	return s_m.on && s_bStMap;
+}
+
+int H9Strategy_FeedRight()
+{
+	return FeedRight(ScreenWidth, s_bRadarShown, s_box);
+}
+
+bool H9Strategy_TopDown()
+{
+	return s_bTopDown;
+}
+
+void H9Strategy_SetTopDown(bool on)
+{
+	s_bTopDown = on;
+}
+
+void H9Strategy_Init()
+{
+	if (s_bInited)
+		return;
+	s_bInited = true;
+	Clear(s_m);
+	s_cvRadar = CVAR_CREATE("cl_h9_st_radar", "1", FCVAR_ARCHIVE);
+	s_cvRange = CVAR_CREATE("cl_h9_st_radar_range", "4000", FCVAR_ARCHIVE);
+	s_cvSize = CVAR_CREATE("cl_h9_st_radar_size", "22", FCVAR_ARCHIVE);
+	s_cvRotate = CVAR_CREATE("cl_h9_st_radar_rotate", "1", FCVAR_ARCHIVE);
+	s_cvMarkers = CVAR_CREATE("cl_h9_st_markers", "1", FCVAR_ARCHIVE);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "1", FCVAR_USERINFO);
+	gEngfuncs.pfnAddCommand("h9_st_radar_zoom", CmdZoom);
+	gEngfuncs.pfnHookUserMsg("H9StRadar", MsgRadar);
+	s_Hud.Init();
+	gHUD.AddHudElem(&s_Hud);
+}
+// ---- end H9 Strategy ----------------------------------------------------------------------------------------------------------------

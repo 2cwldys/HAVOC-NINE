@@ -53,6 +53,8 @@
 #include "h9_keymap.h"      // H9 key layouts: H9Keys_Init, H9Keys_VidInit
 #include "h9_rallycar.h"     // H9 rally mode: H9RallyCam_Init, H9RallyCam_VidInit
 #include "h9_racehud.h"     // H9 race HUD: H9RaceHud_Init, the race mode's HUD
+#include "h9_strategy_hud.h" // H9 Strategy: H9Strategy_Init, the radar and the world markers
+#include "h9_teamchat.h"    // H9 Strategy: H9TeamChat_Init, the team chat window
 #include "h9_racefx.h"      // H9 race effects: H9RaceFx_Init, H9RaceFx_VidInit
 #include "h9_carmenu.h"     // H9 rally car menu: H9CarMenu_Init, H9CarMenu_VidInit
 #include "h9_weather.h"     // H9 weather: H9Weather_Init, H9Weather_VidInit
@@ -506,6 +508,8 @@ void CHud::Init()
 	H9RaceFx_Init(); // H9: the race's visual effects, cl_h9_racefx* and cl_h9_raceweather (h9_racefx.cpp)
 	H9Weather_Init(); // H9: the weather under the open sky, H9Weather, cl_h9_weather*, cl_h9_breath and the userinfo key _h9wx (h9_weather.cpp)
 	H9RaceHud_Init(); // H9: the race mode's HUD, the H9R* messages, cl_h9_racehud and the userinfo key _h9race (h9_racehud.cpp)
+	H9Strategy_Init(); // H9: Strategy's radar and world markers, H9StRadar, cl_h9_st_radar*, cl_h9_st_markers and the userinfo key _h9st (h9_strategy_hud.cpp)
+	H9TeamChat_Init(); // H9: Strategy's team chat window, cl_h9_teamchat and cl_h9_teamchat_global (h9_teamchat.cpp)
 	H9CarMenu_Init(); // H9: rally mode's car menu and shop, the H9RMoney, H9RParts and H9RCar messages (h9_carmenu.cpp)
 	H9ArpInv_Init(); // H9: Apollo RP's inventory and exchange windows, H9Inv and H9Trade, cl_h9_arpinv, cl_h9_inventory (h9_arpinv.cpp)
 	H9ArpCtx_Init(); // H9: the menu of the use key on a player, H9Ctx, cl_h9_ctxmenu (h9_arpctx.cpp); after the inventory window, so that it is drawn over it

@@ -66,6 +66,10 @@
    ref_gl.dll, where Wine hands the shaders to the host's OpenGL driver; a native client would carry it in libref_gl.so, which builds for
    Linux i386 and x86-64 with no warning and whose shaders run on Mesa's llvmpipe (checked there with a test harness, not in a game). The web
    client's renderer compiles it out and keeps the cvars.
+   Strategy's screen (docs\STRATEGY.txt 15.2 to 15.4: the radar, the world markers over the zones and nodes, the kill feed left of the
+   radar, the team chat window, the fair haze) is plain engine-API, TriAPI and VGUI code in cl_dll, its rules in h9_strategy_calc.h with no
+   platform file and their own test (strategy_test). The Wine package's client.dll has it, the web client once it is rebuilt, a native client
+   would build it with the rest of cl_dll, and the Linux server's st_radar.amxx sends it the feed (H9StRadar, to a game whose _h9st is 1).
    msscript's client side (Master Sword Classic's systems in an adventure map: docs\COMMANDS.txt, msscript\README.md) is reTS's cl_dll\ms: the
    character screen, the ability meters, a strike boss's health bar, the shield bar, the event log at the bottom left (the server's MSLog lines:
    the blows dealt and taken, pickups, objectives; the chat moves up over it in saytext.cpp) and the weapon slots (keys 1 to 4 are the

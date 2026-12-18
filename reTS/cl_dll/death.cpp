@@ -24,6 +24,7 @@
 #include <stdio.h>
 
 #include "vgui_TeamFortressViewport.h"
+#include "h9_strategy_hud.h" // H9Strategy_FeedRight: left of Strategy's radar while it is drawn
 
 DECLARE_MESSAGE(m_DeathNotice, DeathMsg);
 
@@ -136,10 +137,12 @@ bool CHudDeathNotice::Draw(float flTime)
 
 			const bool weaponText = '\0' != rgDeathNoticeList[i].szWeapon[0];
 			int id = (rgDeathNoticeList[i].iId == -1) ? m_HUD_d_skull : rgDeathNoticeList[i].iId;
+			// H9: the screen's right edge, or left of Strategy's radar while it is drawn (h9_strategy_hud.cpp); the edge in every other mode
+			const int right = H9Strategy_FeedRight();
 			if (!weaponText)
-				x = ScreenWidth - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - (gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left) - 5;
+				x = right - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - (gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left) - 5;
 			else
-				x = ScreenWidth - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - ConsoleStringLen(rgDeathNoticeList[i].szWeapon) - 10;
+				x = right - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - ConsoleStringLen(rgDeathNoticeList[i].szWeapon) - 10;
 
 			if (!rgDeathNoticeList[i].iSuicide)
 			{

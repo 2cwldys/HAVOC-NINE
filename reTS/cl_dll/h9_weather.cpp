@@ -1279,7 +1279,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 		float c[3];
 		FogColor(c);
 		// a light haze at most indoors, under a roof or a closed door: the fog comes in as the doors open or a step goes out (FogOpen)
-		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
+		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand,
+			(s_msg.flags & F_STORMY) != 0));
 	}
 	if (!both.On())
 		return on ? 1 : 0;

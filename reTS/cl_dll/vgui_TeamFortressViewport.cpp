@@ -51,6 +51,7 @@
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp: the cursor while any ARP window is up
 #include "h9_faction.h" // H9 faction window: its keys
+#include "h9_teamchat.h" // H9 Strategy: the team chat window's typing
 #include "ms/ms_charsel.h" // H9 adventure: the character screen: the cursor while it is up, its keys
 #include "ms/objpanel.h" // H9: MSObjPanel_CharacterMap
 #include "demo.h"
@@ -1868,6 +1869,10 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 
 	// H9 faction window: while it is up it has ESC, the wheel, the arrows and the typing of a name (h9_faction.cpp).
 	if (H9Faction_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the say_team key types in the team chat window while it is shown, and the window has every key pressed while typing (h9_teamchat.cpp).
+	if (H9TeamChat_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 ARP inventory: while its window is up it has ESC, the wheel and the keys of its boxes (h9_arpinv.cpp).

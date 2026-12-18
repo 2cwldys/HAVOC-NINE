@@ -47,8 +47,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
-Size          : 2973696 bytes
-SHA256        : 856A70D56CA6FA12FF29F1B861625C47CDE2D9D2003DE01C01DBF709531B17F6
+                the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 173)
+Size          : 3019776 bytes
+SHA256        : EBA590DFB6D8B39BC0DC0DA56A8114BCE6C4573860D1667B5BF6FE7060176D69
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2590,3 +2591,39 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed; shovepose_test player (292, 284) and view (416, 408) 0 failures.
 
     client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
+
+173. Strategy's screen: the radar, the world markers, the kill feed left of the radar, the team chat window, the fair haze and the
+     storms (2026-12-17; docs\STRATEGY.txt 15.2 to 15.4; branch strategy-mode)
+   Everything here is inert until the server's HELLO (st_radar.amxx's message H9StRadar) says the mode is Strategy, and only on an
+   h9_st_ map: every other mode draws, routes chat and fogs exactly as before.
+   h9_strategy_calc.h (no engine): the feed H9StRadar read into a model (HELLO, ZONES, ZSTATE, NODES, NSTATE, BUILD, UNITS, MARKS; the
+   format is at the top of the file and of src\st_radar.sma), counts and sizes held to the client's own limits; the world-to-radar
+   transform turned with the view or north up, the range, clipping to the rim, the headings; the spotting hold and its fade; the world
+   markers' size clamp (largest within 1500 units, least past 7000) and fade (full to 12000, gone at 16000); the chat lines' kinds, routes
+   and name colours; the team chat window's rows (ARP's OOC frame and wrapping, h9_arphud_layout.h); the typed keys; the gates.
+   h9_strategy_draw.h: the round radar at the top right (cl_h9_st_radar, _range, _size, _rotate; h9_st_radar_zoom steps 2000, 4000,
+   8000): zones as rings in their holders' colours (amber, flashing, while taken; their letter at the rim when out of range), nodes as
+   diamonds (a red ring when cut off, hollow while a frame), buildings as squares, teammates as arrows, the commander's with a white
+   heart, spotted enemies as discs fading over the last second of their hold, the trucks and vehicles, the commander's marks; and the
+   icons over each zone and node (sprites\h9_st_markers.spr, modelling\make-strategy-markers.py: a beacon with the zone's letter, a
+   ring of 24 cells filling amber with the capture, a skull and the count of neutral defenders; a free crystal, a refinery, a scaffold).
+   h9_strategy_hud.cpp: the message, the canvas (pfnFillRGBABlend, the icons as additive TriAPI squares in the HUD's pixels, drawn
+   through walls), teammates in the PVS drawn where the engine has them, the glows on the ground in the transparent pass (h9_ctxglow.spr,
+   cl_h9_st_markers 1; 2 the icons alone), the userinfo key _h9st. death.cpp: the notices end at H9Strategy_FeedRight, left of the
+   radar while it is drawn, at the screen's edge otherwise. h9_teamchat.cpp: say_team in a window of its own, a VGUI copy of ARP's OOC
+   panel ("#panel" art, the cl_h9_arphud_ooc_* size cvars) titled [TEAM], global chat in it too with "[ALL]" and each name in its team's
+   colour (cl_h9_teamchat_global); the say_team key (messagemode2) types in it, Enter sends say_team, Escape cancels, a key held when
+   typing began is let go in the game. cl_h9_teamchat 1 Strategy only (shipped), 2 every team mode, 0 never; ARP's own OOC window is
+   untouched. saytext.cpp hands it the say text first; vgui_TeamFortressViewport.cpp its keys. ts_emitter.cpp: the FAIR HAZE, the
+   map's ts_fog whatever gl_fog says on a Strategy map, four times as far while the commander's top-down view is up (H9Strategy_TopDown,
+   set by M2's view). h9_weather_calc.h, h9_weather.cpp, h9_weather_sand.inl: F_STORMY (h9_weather.amxx on h9_st_ maps): a sandstorm's
+   fog is all there at about 2,000 units and its sand flies in full; other match modes are as they were.
+   tests: strategy_test 421 checks, 0 failed (the feed, the transform at every 45 degrees, the rim, the spotting fade, the markers, the
+   chat routes and rows, the gates, the layout on five screen sizes; it also draws the previews); weather_calc_test ALL PASSED with
+   three new Strategy checks (2000 units at amount 0.6 and 0.95; other matches 10200).
+   One build for item 173. Tests of this build: gore_test rules 25936 checks, 0 failed; spotlight_test 32 passed; flashlightpose_test
+   rules ok; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view (416,
+   408) and player (292, 282) 0 failures; implantpose_test all passed; shovepose_test player (292, 284) and view (416, 408) 0 failures;
+   arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks. Not seen in a game yet.
+
+    client.dll MD5 : fa4495e0f2f58407bdcb982b800403ce
