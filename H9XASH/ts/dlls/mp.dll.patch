@@ -1194,3 +1194,22 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    switches its light as a gun's attachment. Built. Not seen in a game yet; the Linux mp.so is not built here.
 
     mp.dll MD5 : 8dbcae0e7bcba5634ba12acc34c8ed3a
+
+73. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2,
+   reTS\reference\DEVIATIONS.md; with client.dll item 174)
+   dlls/ts_weapon_info.h: TSW_SAPPERSTORCH = 47, TSW_BUILDKIT = 48, TSW_COUNT 49; TS_IsNotForSale has both; TS_IsStrategyTool,
+   TS_StrategyToolsHere; the event's numbers (TS_STWORK_TORCH 1, TS_STWORK_KIT 2, a stroke every 0.2 s, 96 units of reach) and the
+   torch's whack (15). dlls/ts_weapon_info.cpp: their rows from the UMP's and the MP5K's, whole (the donors' hands, draw, idle, bash and
+   "twohanded" grip), then h9/v_, p_, w_sapperstorch.mdl and h9/v_, p_, w_buildkit.mdl, no rounds, no sound, no shell, no attachment,
+   no zoom, no hold stance, no price and no slot (they take no room of a kit). dlls/ts_gun.cpp: the auto-select order has them after
+   the flashlight; their draw sequences (1, 2); CTSGun::StrategyToolUse (ts_gun.h): neither fires; the torch held plays
+   events/h9_stwork.sc every 0.2 s with the entity a 96-unit trace along the look touched, the kit once a press; the plugin st_tools
+   reads that event (FM_PlaybackEvent) and calls st_build (the SDK code and the GPL plugins meet only through it). The torch's right
+   click is the bash (ColdCock), the kit's nothing; no reload; their idle. Never let go of: CBasePlayer::DropWeapon refuses them alive
+   (the drop key, the weapon bar, a disarm) and takes them away at death with no world gun. ONLY ON A STRATEGY MAP (h9_st_):
+   PrecacheAllTSWeapons and TSPrecache leave their models out elsewhere, CTSGun::TakeWeapon refuses them, a ts_groundweapon of one
+   removes itself, and the event and their two sounds (h9/sapperstorch/work.wav, h9/buildkit/open.wav) are precached there alone, so
+   no other mode changes. dlls/game.cpp: h9_sapperstorch 1 and h9_buildkit 1, the presence cvars plugins test. Behind
+   h9_customweapons as every H9 weapon. Built with no warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : e02740b78141b6f9aed47cb3acbcfd02

@@ -59,6 +59,9 @@ int gmsgWeaponInfo = 0;
 // The weapon-select bar message: "WStatus", size 3 = BYTE type, BYTE owned, BYTE clip.
 int gmsgTSWeaponStatus = 0;
 int gmsgTSActiveItems = 0; // per-player attach broadcast (laser/flashlight visible to all clients)
+#ifndef CLIENT_DLL
+static unsigned short s_usStWork = 0; // H9: events/h9_stwork.sc, Strategy's tools (0 off a Strategy map: CTSGun::Precache)
+#endif
 // gmsgKFuPower moved to ts_player.cpp — sent ONLY from CBasePlayer::UpdateMeleeBar (extern via ts_player.h)
 
 #ifdef CLIENT_DLL
@@ -210,12 +213,13 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 // [46] the held flashlight after it: a light, not a weapon.
+// [47] the Sapper's Torch and [48] the construction kit, Strategy's tools, after it: a player is never handed one in place of a gun.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -423,6 +427,10 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 	const s_weapon_info *wi = get_weapon_info(type);
 	if (!wi->pszViewModel)
 		return false; // invalid weapon (e.g. the unused flag slot 29)
+#ifndef CLIENT_DLL
+	if (TS_IsStrategyTool(type) && !TS_StrategyToolsHere())
+		return false; // H9: Strategy's tools exist only on a Strategy map (their models are precached nowhere else)
+#endif
 
 	// NB (@0x70a04, decompile-exact): the third arg is an ATTACHMENT MASK (BuyWeapon passes the
 	// bought silencer/laser/flash/scope bits; the ground weapon its spawnflag attachments) —
@@ -607,7 +615,8 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2};
+// [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
 // [45] mininglaser draw = seq 1 "draw" of its donor's model (v_m60).
 // [43] smartpistol, [44] smartsmg draw = seq 2 "draw" of their donors' models (v_glock18, v_pdw).
@@ -760,6 +769,16 @@ void CTSGun::Precache()
 	m_usKatana = PRECACHE_EVENT(1, "events/katana.sc"); // katana swing presentation (gun+0x974)
 	m_usDraw = PRECACHE_EVENT(1, "events/draw.sc"); // deploy: seed the client active-weapon param cache (gun+0x976)
 	m_usGrenade = PRECACHE_EVENT(1, "events/grenade.sc"); // pin/throw presentation (gun+0x978)
+#ifndef CLIENT_DLL
+	// H9: Strategy's tools' stroke and press (TS_STWORK_*), only on a Strategy map, after the original's eleven
+	s_usStWork = 0;
+	if (TS_StrategyToolsHere())
+	{
+		s_usStWork = PRECACHE_EVENT(1, "events/h9_stwork.sc");
+		PRECACHE_SOUND("h9/sapperstorch/work.wav");
+		PRECACHE_SOUND("h9/buildkit/open.wav");
+	}
+#endif
 	PRECACHE_SOUND("player/kungfuhit.wav");   // kung-fu flesh hit (also the coldcock bash)
 	PRECACHE_SOUND("player/closecombat.wav"); // kung-fu swing whoosh (miss / surface)
 	PRECACHE_SOUND("player/block.wav");       // kung-fu block "hooah" (reload)
@@ -885,6 +904,15 @@ void CTSGun::SecondaryAttack()
 		if (m_pPlayer->m_afButtonPressed & IN_ATTACK2)
 			ToggleFlashlight();
 		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
+		return;
+	}
+	if (TS_IsStrategyTool(m_weaponType))
+	{
+		// H9: the torch's right click is a light whack with it (the bash); the kit's does nothing (no stance, no zoom)
+		if (m_weaponType == TSW_SAPPERSTORCH)
+			ColdCock();
+		else
+			m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
 		return;
 	}
 	if (wi->iFireType == TSFT_GRENADE)
@@ -1087,6 +1115,13 @@ void CTSGun::PrimaryAttack()
 	if (m_weaponType == TSW_FLASHLIGHT)
 	{
 		ColdCock();
+		return;
+	}
+	// H9: Strategy's tools fire nothing either: the torch works on what it touches while the trigger is held, a stroke every
+	// TS_STWORK_TORCH_RATE seconds; the kit opens the build menu once a press (StrategyToolUse)
+	if (TS_IsStrategyTool(m_weaponType))
+	{
+		StrategyToolUse();
 		return;
 	}
 
@@ -2934,7 +2969,7 @@ void CTSGun::Reload()
 		CCombatBlock(); // bare hands: RELOAD = the kung-fu block
 		return;
 	}
-	if (m_pActiveInfo->iFireType == TSFT_GRENADE || m_weaponType == TSW_FLASHLIGHT) // H9: nothing to reload in a flashlight
+	if (m_pActiveInfo->iFireType == TSFT_GRENADE || m_weaponType == TSW_FLASHLIGHT || TS_IsStrategyTool(m_weaponType)) // H9: nothing to reload in a flashlight or a tool
 		return;
 	if (m_pActiveInfo->iFireType == TSFT_KNIFE || m_pActiveInfo->iFireType == TSFT_KATANA)
 	{
@@ -3089,14 +3124,15 @@ void CTSGun::WeaponIdle()
 		Reload(); // the shell-by-shell continuation (-> ShotgunReload)
 		return;
 	}
-	if (m_weaponType == TSW_FLASHLIGHT)
+	if (m_weaponType == TSW_FLASHLIGHT || TS_IsStrategyTool(m_weaponType))
 	{
-		// H9: the held flashlight has no clip to reload: after a smack or a click, back to its idle (a loop of its own)
+		// H9: the held flashlight has no clip to reload: after a smack or a click, back to its idle (a loop of its own); nor have
+		// Strategy's tools, whose idle is their donor's sequence 0
 		if (m_flTimeWeaponIdle <= UTIL_WeaponTimeBase())
 		{
 			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 60.0f;
 			m_ForceSendAnimations = true;
-			SendWeaponAnim(TS_FLASHLIGHT_SEQ_IDLE, pev->body);
+			SendWeaponAnim(m_weaponType == TSW_FLASHLIGHT ? TS_FLASHLIGHT_SEQ_IDLE : 0, pev->body);
 			m_ForceSendAnimations = false;
 		}
 		return;
@@ -3309,6 +3345,41 @@ void TSSwitchItems(CBasePlayer *pPlayer)
 
 // H9, the flashlight key (impulse 100): the held weapon's flashlight (bit 4) on or off, the laser left as
 // it is, with SwitchItems' click. False when the weapon has no flashlight equipped.
+// H9: the left click of Strategy's tools (TS_IsStrategyTool). Neither fires: what it does is the plugins' (st_tools hands it to
+// st_build), and they hear of it from events/h9_stwork.sc, which every client near also draws (no prediction: the shooter's own
+// client gets it from the server too).
+//  - the Sapper's Torch, held: every TS_STWORK_TORCH_RATE seconds a stroke along the look, TS_STWORK_TORCH_REACH long: iparam1 the
+//    entity it touches (0: the world or nothing), origin the point (or the stroke's end), bparam1 1 when it touched something;
+//  - the construction kit, pressed: iparam1 0, origin the eye; the plugin opens the build menu.
+void CTSGun::StrategyToolUse()
+{
+	const bool torch = m_weaponType == TSW_SAPPERSTORCH;
+	m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + (torch ? TS_STWORK_TORCH_RATE : 0.5f);
+	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + (torch ? TS_STWORK_TORCH_RATE + 0.1f : 0.5f);
+#ifndef CLIENT_DLL
+	if (!m_pPlayer || s_usStWork == 0 || !m_pPlayer->IsAlive())
+		return;
+	if (!torch && !(m_pPlayer->m_afButtonPressed & IN_ATTACK))
+		return; // the kit: once a press
+	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
+	const Vector src = m_pPlayer->GetGunPosition();
+	Vector at = src;
+	int touched = 0;
+	bool hit = false;
+	if (torch)
+	{
+		TraceResult tr;
+		UTIL_TraceLine(src, src + gpGlobals->v_forward * TS_STWORK_TORCH_REACH, dont_ignore_monsters, ENT(m_pPlayer->pev), &tr);
+		at = tr.vecEndPos;
+		hit = tr.flFraction < 1.0f || tr.fStartSolid;
+		if (hit && tr.pHit && !FNullEnt(tr.pHit))
+			touched = ENTINDEX(tr.pHit);
+	}
+	PLAYBACK_EVENT_FULL(0, ENT(m_pPlayer->pev), s_usStWork, 0.0f, at, m_pPlayer->pev->v_angle, 0.0f, 0.0f, touched,
+		torch ? TS_STWORK_TORCH : TS_STWORK_KIT, hit ? 1 : 0, 0);
+#endif
+}
+
 bool CTSGun::ToggleFlashlight()
 {
 	if (m_weaponType < 0 || m_weaponType >= TSW_COUNT)
@@ -3535,6 +3606,15 @@ bool CBasePlayer::DropWeapon(int type, float flDamage)
 
 	if (!pGun->m_items[a0].owned)
 		return false;
+	// H9: Strategy's tools are never let go of: not dropped, not thrown on the weapon bar, not knocked away; a dead player's are gone
+	// (st_loadout hands them out again at each spawn)
+	if (TS_IsStrategyTool(a0))
+	{
+		if (IsAlive())
+			return false;
+		pGun->DropWeapon(a0, fThrow);
+		return true;
+	}
 	if (TSWeaponBound(this, a0))
 	{
 		if (IsAlive())

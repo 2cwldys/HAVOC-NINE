@@ -77,6 +77,8 @@ static const char* const s_fireSound[] = {
 	/*44*/ "h9/smartsmg/fire.wav",    // the smart SMG's own report (export-weapons/smartsmg/build/make_sounds.py)
 	/*45*/ "h9/mg42/fire.wav",        // the mining laser: the MG42's red beam, its sound too
 	/*46*/ nullptr,                   // the held flashlight never fires
+	/*47*/ nullptr,                   // nor Strategy's Sapper's Torch (its work sound is events/h9_stwork.sc's)
+	/*48*/ nullptr,                   // nor its construction kit
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -106,6 +108,8 @@ static const char* const s_fireSilSound[] = {
 	/*44*/ nullptr, // nor the smart SMG
 	/*45*/ nullptr, // nor the mining laser
 	/*46*/ nullptr, // nor the held flashlight
+	/*47*/ nullptr, // nor the Sapper's Torch
+	/*48*/ nullptr, // nor the construction kit
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -971,6 +975,90 @@ void EV_TSColdCock(event_args_t* args)
 	}
 
 	gEngfuncs.pEventAPI->EV_PopPMStates();
+}
+
+// events/h9_stwork.sc -> EV_H9StWork (H9, Strategy's tools: dlls/ts_weapon_info.h TS_STWORK_*). The server plays it, unpredicted, for
+// every stroke of the Sapper's Torch and every press of the construction kit; the plugin st_tools reads the same event to work on
+// the building (st_build). Here only what is seen and heard:
+//  - the torch: a flame at its tip (the dim muzzle sprite, small and orange, and a light that flickers), its hiss, and where it
+//    touches something within reach (bparam1) a shower of sparks and glints off metal and a hot light on the spot (origin);
+//  - the kit: its screen's light comes up and a chirp, for its holder alone.
+void EV_H9StWork(event_args_t* args)
+{
+	const int idx = args->entindex;
+	const float now = gEngfuncs.GetClientTime();
+	float tip[3];
+	if (args->iparam2 == TS_STWORK_KIT)
+	{
+		if (!EV_IsLocal(idx))
+			return;
+		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/buildkit/open.wav", 0.7f, ATTN_STATIC, 0,
+			PITCH_NORM);
+		if (TS_MuzzlePos(idx, TSW_BUILDKIT, 0, tip))
+		{
+			dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+			if (dl)
+			{
+				VectorCopy(tip, dl->origin);
+				dl->radius = 40.0f;
+				dl->color.r = 60;
+				dl->color.g = 200;
+				dl->color.b = 255;
+				dl->die = now + 0.35f;
+				dl->decay = 100.0f;
+			}
+		}
+		return;
+	}
+	if (args->iparam2 != TS_STWORK_TORCH)
+		return;
+
+	gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/sapperstorch/work.wav", 0.65f, ATTN_NORM, 0,
+		PITCH_NORM + gEngfuncs.pfnRandomLong(-6, 6));
+	if (TS_MuzzlePos(idx, TSW_SAPPERSTORCH, 0, tip))
+	{
+		const int spr = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/gun_muzzle.spr");
+		if (spr)
+		{
+			struct tempent_s* flame = gEngfuncs.pEfxAPI->R_TempSprite(tip, vec3_origin, gEngfuncs.pfnRandomFloat(0.06f, 0.1f),
+				spr, kRenderTransAdd, kRenderFxNoDissipation, 0.9f, TS_STWORK_TORCH_RATE, 0);
+			if (flame)
+			{
+				flame->entity.curstate.rendercolor.r = 255;
+				flame->entity.curstate.rendercolor.g = 170;
+				flame->entity.curstate.rendercolor.b = 90;
+				flame->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+			}
+		}
+		dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+		if (dl)
+		{
+			VectorCopy(tip, dl->origin);
+			dl->radius = gEngfuncs.pfnRandomFloat(44.0f, 60.0f);
+			dl->color.r = 150;
+			dl->color.g = 190;
+			dl->color.b = 255;
+			dl->die = now + TS_STWORK_TORCH_RATE;
+		}
+	}
+	if (args->bparam1)
+	{
+		Vector fwd, right, up;
+		AngleVectors(args->angles, fwd, right, up);
+		const float normal[3] = {-fwd[0], -fwd[1], -fwd[2]};
+		TS_MeleeImpact(args->origin, normal, CHAR_TEX_METAL, 4);
+		gEngfuncs.pEfxAPI->R_SparkShower(args->origin);
+		dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+		if (dl)
+		{
+			VectorCopy(args->origin, dl->origin);
+			dl->radius = gEngfuncs.pfnRandomFloat(60.0f, 80.0f);
+			dl->color.r = 255;
+			dl->color.g = 150;
+			dl->color.b = 60;
+			dl->die = now + TS_STWORK_TORCH_RATE;
+		}
+	}
 }
 
 // Where a fire event's gun smoke comes out (the FUN_10047130 call sites in 0x1003dfa0, 0x1003f090,

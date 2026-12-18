@@ -1304,6 +1304,58 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_FLASHLIGHT, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 
+  // Strategy's two held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit). Each
+  // row starts as its donor's, whole: the models are the donor's with our tool on its bones, so the hands, the draw, the idle, the
+  // bash and the third-person grip ("twohanded") are the donor's. Their own: name, models, no shot (no caliber, clip, fire mode,
+  // sound, shell, attachment or zoom), no hold stance, no price (TS_IsNotForSale) and no slot (the owner's rule: they take no room
+  // of the kit; GetSpeedBySlots does not feel them). Neither fires a round: CTSGun::PrimaryAttack plays events/h9_stwork.sc instead
+  // (TS_STWORK_*), which the client draws and the plugin st_tools hands to st_build. Only on a Strategy map (TS_StrategyToolsHere).
+  for (int k = 0; k < 2; k++)
+  {
+    const tsweapon_t id = k == 0 ? TSW_SAPPERSTORCH : TSW_BUILDKIT;
+    s_weapon_info &t = g_weaponInfo[id];
+    t = g_weaponInfo[k == 0 ? TSW_MAC10 : TSW_MP5K];
+    t.pszName = k == 0 ? "Sapper's Torch" : "Construction Kit";
+    t.pszViewModel = k == 0 ? "models/h9/v_sapperstorch.mdl" : "models/h9/v_buildkit.mdl";
+    t.pszPlayerModel = k == 0 ? "models/h9/p_sapperstorch.mdl" : "models/h9/p_buildkit.mdl";
+    t.pszPlayerModelSil = nullptr;
+    t.pszPlayerModelMounted = nullptr;
+    t.pszWorldModel = k == 0 ? "models/h9/w_sapperstorch.mdl" : "models/h9/w_buildkit.mdl";
+    t.pszFireSound = nullptr;
+    t.pszAltSound = nullptr;
+    t.pszShellModel = nullptr;
+    t.iShellSetback = 0;
+    t.iClip = 0;
+    t.iCaliber = 0;
+    t.iFireModes = 0;
+    t.flFireRate = TS_STWORK_TORCH_RATE;
+    t.iPrice = 0;
+    t.slotCost = 0;
+    t.attachSupported = 0;
+    t.attachBuiltin = 0;
+    t.iBodySilencer = 0;
+    t.iBodyLaser = 0;
+    t.iBodyFlash = 0;
+    t.iBodyScope = 0;
+    t.iBodyLaserFlash = -1;
+    t.iAkimboType = -1;
+    t.iSingleType = id;
+    t.zoomFov1 = 0;
+    t.zoomFov2 = 0;
+    t.iHoldChange = -1;
+    t.iHoldRechange = -1;
+    t.iHoldFireAnim = -1;
+    t.iHoldReloadAnim = -1;
+    t.iIdleAnimHold = -1;
+    t.iReloadKeepAnimHold = -1;
+    t.iColdCockAnimHold = -1;
+    for (int b = 0; b < 29; b++)
+      t.animBlockHold[b] = -1;
+    // the torch's whack is the UMP's bash (its stock forward); the kit does not bash (0: no coldcock)
+    t.iColdCockDamage = k == 0 ? TS_SAPPERSTORCH_WHACK : 0;
+    SetSpartaWeapon(id, 0.0f, 0.0f, 0.0f, 0.0f);
+  }
+
   // the original chains the ammo table + the falloff LUT off the weapon-table build:
   // compile_weapons_info -> { Write_<weapon> x38, compile_ammo_info -> Set_ammo_count(0),
   // compile_range_damage }.

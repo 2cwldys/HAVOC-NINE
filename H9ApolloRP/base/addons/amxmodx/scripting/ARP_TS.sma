@@ -98,6 +98,9 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	// H9: 45 the mining laser (no attachments)
 	{0,0},
 	// H9: 46 the flashlight (no attachments): its item is ARP_Items' Flashlight, which tells it here (H9_FlashlightItem)
+	{0,0},
+	// H9: 47 and 48, Strategy's Sapper's Torch and construction kit: no item (they exist on h9_st_ maps alone, never in roleplay)
+	{0,0},
 	{0,0}
 }
 
@@ -150,7 +153,9 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	210,//"smartpistol" (H9: 43, 9mm Parabellum as the Glock-18)
 	200,//"smartsmg" (H9: 44, 5.7mm as the MP7)
 	400,//"mininglaser" (H9: 45, mining cells: four 100-cell packs)
-	0//"flashlight" (H9: 46, no rounds)
+	0,//"flashlight" (H9: 46, no rounds)
+	0,//"sapperstorch" (H9: 47, Strategy's build tool, no rounds)
+	0//"buildkit" (H9: 48, Strategy's construction kit, no rounds)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -202,7 +207,9 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	1,//"smartpistol" (H9: 43, 9mm Parabellum)
 	7,//"smartsmg" (H9: 44, 5.7mm FN)
 	17,//"mininglaser" (H9: 45, mining cells)
-	0//"flashlight" (H9: 46, no rounds)
+	0,//"flashlight" (H9: 46, no rounds)
+	0,//"sapperstorch" (H9: 47, no rounds)
+	0//"buildkit" (H9: 48, no rounds)
 }
 
 new Handle:g_SqlHandle
@@ -369,6 +376,9 @@ public ARP_RegisterItems()
 		{"Smart SMG","Sub-machine Gun; Restricted; 5.7mm"},
 		{"Mining Laser","Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone"},
 		// H9: the flashlight (46) has the item ARP_Items registers, "Flashlight" (H9_FlashlightItem): none here
+		{"",""},
+		// H9: Strategy's tools (47, 48) are no items at all: st_loadout hands them out on h9_st_ maps
+		{"",""},
 		{"",""}
 	}
 	

@@ -65,6 +65,8 @@ weapon_t weaponData[] = {
 	{ 0,"Smart SMG","smart_smg",1 }, // 44, H9's reTS weapon: TSWEAPON_SMARTSMG
 	{ 0,"Mining Laser","mining_laser",1 }, // 45, H9's reTS tool: TSWEAPON_MININGLASER
 	{ 1,"Flashlight","flashlight",1 }, // 46, H9's reTS held flashlight (its smack is a melee hit): TSWEAPON_FLASHLIGHT
+	{ 1,"Sapper's Torch","sappers_torch",1 }, // 47, H9's reTS Strategy build tool (its whack is a melee hit): TSWEAPON_SAPPERSTORCH
+	{ 1,"Construction Kit","construction_kit",1 }, // 48, H9's reTS Strategy build menu, no hit: TSWEAPON_BUILDKIT
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

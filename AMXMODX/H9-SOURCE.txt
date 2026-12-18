@@ -107,6 +107,15 @@ H9's changes
      plugins\include\tsconst.inc   TSW_FLASHLIGHT = 46, TSMAX_WEAPONS 53
      Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
 
+14. TSX knows Strategy's Sapper's Torch (47) and construction kit (48) of H9's reTS (2026-12-17), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has them at 47 (a melee weapon: its whack is the bash) and 48, the ammo tables no
+                             caliber and no unit slots; kung fu's own stats slot moves from 47 to 49, TSMAX_WEAPONS is
+                             50 + the custom weapons (the first custom weapon id is 50 now: rank data kept by slot moves);
+                             the fire event's filter takes them. reTS makes them on an h9_st_ map only.
+     plugins\include\tsconst.inc   TSW_SAPPERSTORCH = 47, TSW_BUILDKIT = 48, TSMAX_WEAPONS 55
+     Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
+
 TSX and reTS
 ------------
 This fork's TSX reads TS 3.0's members through the gamedata above, which applies only to TS 3.0's own

@@ -71,7 +71,9 @@ enum tsweapon_t
 	TSW_SMARTSMG = 44,     // H9 addition: the smart SMG, the MP7-PDW's row (5.7 mm); likewise a smart gun
 	TSW_MININGLASER = 45,  // H9 addition: the mining laser, a tool (the M60's models and row): red beam, mining cells, barely hurts anyone
 	TSW_FLASHLIGHT = 46,   // H9 addition: the held flashlight (Apollo RP's Flashlight item; the Glock-18's row, our own models): a light and a smack, no shot
-	TSW_COUNT = 47
+	TSW_SAPPERSTORCH = 47, // H9 addition: the Sapper's Torch, Strategy's build tool (the UMP's row, our own models on its bones): builds up and repairs, no shot
+	TSW_BUILDKIT = 48,     // H9 addition: the construction kit, Strategy's field planner (the MP5K's row, our own models): opens the build menu, no shot
+	TSW_COUNT = 49
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -134,7 +136,21 @@ inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SM
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
 // one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, and the held
 // flashlight, Apollo RP's Flashlight item in the hand.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT; }
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT; }
+// Strategy's two held tools (docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit): the Sapper's Torch every player carries and the
+// construction kit of the commander and the Combat Engineers, both handed out by the plugin st_loadout (st_tool_weapon, st_kit_weapon).
+// They exist only on a Strategy map (a map named h9_st_): only there are their models precached and only there does the arsenal take
+// one (CTSGun::TakeWeapon); the buy menu never sells them, and they are never dropped or thrown: a dead player's are gone. Neither fires:
+// each stroke or press plays events/h9_stwork.sc (TS_STWORK_*), which the client draws and the plugin st_tools reads (FM_PlaybackEvent).
+inline bool TS_IsStrategyTool(int t) { return t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT; }
+bool TS_StrategyToolsHere(); // the map is a Strategy map (h9_st_...): the tools' models are precached and the arsenal takes them (ts_weapons.cpp)
+// events/h9_stwork.sc: iparam1 the entity the stroke touched (0: none), iparam2 what was done, origin the point it touched (the torch) or
+// the player's eye (the kit), bparam1 1 when it touched something within reach.
+#define TS_STWORK_TORCH 1   // a stroke of the Sapper's Torch (every TS_STWORK_TORCH_RATE seconds while the trigger is held)
+#define TS_STWORK_KIT 2     // a press of the construction kit's trigger: open the build menu
+#define TS_STWORK_TORCH_RATE 0.2f // seconds between two strokes of the torch (st_build counts a stroke for 0.3)
+#define TS_STWORK_TORCH_REACH 96.0f // units from the eye the torch's flame reaches (st_build's st_eng_range)
+#define TS_SAPPERSTORCH_WHACK 15 // the torch's whack (the right mouse button): the bash with it (ColdCock, the UMP's bash animation), a hit
 // The held flashlight's v_flashlight.mdl sequences (export-weapons/flashlight/build/models.mjs): the right mouse button and the
 // flashlight key click its light (the toggle), the left one and the bash key smack with it (swing, or swing2 now and then).
 #define TS_FLASHLIGHT_SEQ_IDLE 0

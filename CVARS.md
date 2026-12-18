@@ -309,6 +309,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
+| `h9_buildkit` | `1` | the same for Strategy's construction kit (weapon 48): h9_st_ maps only; st_loadout gives it to the commander and the Combat Engineers (st_kit_weapon). | server library |
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
 | `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
@@ -374,6 +375,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
+| `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
 | `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
 | `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
@@ -647,7 +649,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_class_limits` | `0,6,3,4,4,4,0,4` | per side, tsm_class1..8; Officer 0 = 1 per 8 players, max 4 next |
-| `st_kit_weapon` | (empty) | the construction kit the commander and the Engineers carry outside the kit, likewise |
+| `st_kit_weapon` | (empty) | the construction kit the commander and the Engineers carry outside the kit, likewise; the shipped config sets 48, the kit |
 | `st_loadout` | `1` | 1: the classes carry kits and the kit and spawn window runs; 0: the tsm_classN lines |
 | `st_loadout_armory_range` | `256` | units from an Armory to change the kit at once and be resupplied |
 | `st_loadout_block_buy` | `1` | 1: TS's buy menu is refused on a Strategy map, whatever tsm_block_buy says |
@@ -656,7 +658,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_loadout_open_spawn` | `1` | 1: the window opens at a spawn |
 | `st_loadout_resupply` | `30` | seconds between a player's resupplies at an Armory |
 | `st_loadout_spawn_window` | `5` | seconds after a spawn in which a changed kit goes on at once |
-| `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count" |
+| `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
 
 #### st_radar
 

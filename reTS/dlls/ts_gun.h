@@ -132,6 +132,7 @@ public:
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode
 	void SwitchItems();                          // @SwitchItems__6CTSGun (useitems) — toggle ACTIVE attachments (laser/flash)
 	bool ToggleFlashlight();                     // H9, impulse 100: the flashlight bit alone; false without one equipped
+	void StrategyToolUse();                      // H9: the left click of Strategy's torch (a stroke) or kit (the build menu)
 	int  GetActiveItems() const;                 // @GetActiveItems__6CTSGun — active attach mask (+0x40 if akimbo)
 
 	void Reset();                     // @0x705e0 — wipe the whole arsenal + active state to bare kung-fu

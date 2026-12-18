@@ -437,6 +437,25 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     bullets hit and bodies pass through without an mp.dll change); placing refuses a spot where anyone
     stands.
 
+5.2b The two held tools (weapons 47 and 48; docs\ADDING_A_WEAPON.txt, export-weapons\sapperstorch and buildkit)
+  * THE SAPPER'S TORCH (weapon 47, the owner's name) is the build tool: a heavy cutting torch, a gas bottle
+    where a stock would be, a lance with a bent head and a white-hot tip. st_loadout gives it to every player
+    at every spawn (st_tool_weapon 47), outside the kit's slots; it weighs nothing for the speed. Held on
+    the left mouse button, it works every 0.2 seconds on what its flame touches within 96 units: a frame or
+    a damaged building of his side is built up or repaired, at the class's rate (an Engineer
+    st_build_eng_rate times as fast). Sparks fly where it works and the flame hisses at its tip. The right
+    mouse button is a light whack with it (15).
+  * THE CONSTRUCTION KIT (weapon 48) is a rugged field planner held in two hands, a screen showing the site
+    plan and a projector lens in front. st_loadout gives it to the commander and every Combat Engineer
+    (st_kit_weapon 48). Its left mouse button opens the build menu (st_build_menu); it hurts nobody.
+  * Both exist on h9_st_ maps alone: nowhere else are they precached or given, the buy menu never sells
+    them, and they are never dropped (a dead player's are gone; he gets them again as he spawns). Bots never
+    choose them (rcbot's weapon table makes them no gun).
+  * HOW THE GAME TELLS THE PLUGINS: neither fires. Each stroke of the torch and each press of the kit plays
+    the event events\h9_stwork.sc (the entity touched, the stroke or the press); the clients draw it and
+    st_tools.amxx reads it and calls st_build_work (rate 0: st_build decides) or st_build_menu. reTS and
+    the plugins share no code: they meet through that message only.
+
 5.3 Damage
   * Buildings shrug off small arms:
       - Bullets do st_bdmg_bullet (0.10) of their damage, so an M4A1 round does 3.

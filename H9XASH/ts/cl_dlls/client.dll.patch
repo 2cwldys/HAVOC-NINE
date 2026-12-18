@@ -2627,3 +2627,22 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks. Not seen in a game yet.
 
     client.dll MD5 : fa4495e0f2f58407bdcb982b800403ce
+
+174. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2;
+   with mp.dll item 73)
+   The shared dlls/ files of mp.dll item 73 (the rows, the tools' left and right clicks, no reload, their idle) are in this build too.
+   ev_ts.cpp: their fire-sound rows (none); EV_H9StWork, hooked to events/h9_stwork.sc (hl/hl_events.cpp): a stroke of the torch draws
+   a small flame at its tip (sprites/gun_muzzle.spr tinted orange, a blue-white light), plays h9/sapperstorch/work.wav, and where it
+   touched something within reach a shower of sparks, metal glints and a hot light; a press of the kit lights its lens cyan and
+   chirps (h9/buildkit/open.wav) for its holder. StudioModelRenderer.cpp: a player holding either has his gun anchor at the tool's tip
+   (their p_ models carry it as attachments 0 and 1), as the flashlight's lens. ts_buymenu.cpp, .h: their caliber rows (none), the
+   icon table 49 long; they are never on the menu. ts_weaponbar.cpp: column 1 rows 8 and 9, their own pictures
+   (sprites\weapons\sapperstorch.spr, buildkit.spr). h9_ownweapons.cpp: v_sapperstorch.mdl 1030784 bytes, FNV-1a 64
+   189A8B9B950A7606; v_buildkit.mdl 875652, 9B29C64287482B7D. The third person's hold is the donors' twohanded animations.
+   One build for item 174. Tests of this build: gore_test rules 25936 checks, 0 failed, models (292) 0 hit box faults; spotlight_test
+   32 passed; flashlightpose_test rules ok, player (292, 284) 0 failures; weather_calc_test and weather_ground_test ALL PASSED;
+   ctxanim_test view on the two v_ models and their 8 team hands copies each (18, 18 with a hand to raise) and player (292, 282) 0
+   failures; implantpose_test all passed, view (18, 18) 0 failures; shovepose_test view (18, 18) and player (292, 284) 0 failures.
+   Not seen in a game yet.
+
+    client.dll MD5 : 7d1167edaa0f756e6a47beb2d04ac22a

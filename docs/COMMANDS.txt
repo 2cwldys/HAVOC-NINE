@@ -6409,6 +6409,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       class: Apollo RP's Flashlight item gives
                                       it. Right click or F turns its light on
                                       and off, left click swings it
+ h9_sapperstorch           1          the same for Strategy's Sapper's Torch,
+                                      weapon 47, the build tool: made on h9_st_
+                                      maps only, in no buy menu and no class.
+                                      st_loadout gives it to everyone, as
+                                      st_tool_weapon says. Left click held builds
+                                      up or repairs a building of your side,
+                                      right click whacks with it
+ h9_buildkit               1          the same for Strategy's construction kit
+                                      (weapon 48): h9_st_ maps only; st_loadout
+                                      gives it to the commander and the Combat
+                                      Engineers (st_kit_weapon). Left click opens
+                                      the build menu
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -7432,9 +7444,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       1 per 8 players, at most 4; empty: the
                                       config's
  st_tool_weapon            (empty)    the build tool every player carries outside
-                                      the kit: a weapon id or "id:count"
+                                      the kit: a weapon id or "id:count"; the
+                                      shipped config sets 47, the Sapper's Torch
  st_kit_weapon             (empty)    the construction kit the commander and the
-                                      Engineers carry outside the kit, likewise
+                                      Engineers carry outside the kit, likewise;
+                                      the shipped config sets 48, the kit
 
  STRATEGY'S ZONES  (st_zones.amxx; its cvars are in configs\ts_strategy.cfg)
 
