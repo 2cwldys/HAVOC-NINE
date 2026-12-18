@@ -17,11 +17,15 @@
 // footprints; a walk between two places is good where it stands all the way, and crosses the channel's walls only where they are open (the
 // fords and gullies) or over a bridge's deck.
 import { Buffer } from "node:buffer";
+import { constants, setPriority } from "node:os";
+import { heavyLock } from "../heavy.mjs";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { K, NAME, OUT, REPO } from "./lib.mjs";
 import * as P from "./plan.mjs";
 mkdirSync(OUT, { recursive: true });
+heavyLock(`${NAME} nets`); // one heavy job at a time (../heavy.mjs), below normal priority
+try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the default */ }
 
 const EYE = 36, STEEP = 0.7, STEP = 32, NET_STEP = 512, NET_MOST = 16384, LINKS_MOST = 8, WAY_STEP = 384, BOT_MOST = 4000, SPOT_APART = 700;
 const g = (x, y) => P.ground(x, y);
@@ -156,6 +160,18 @@ for (const z of P.ZONES.filter((q) => !q.base)) for (let dx = -z.r; dx <= z.r; d
 for (const b of P.BASES) { for (let x = b.rect[0] + 192; x < b.rect[2]; x += 512) for (let y = b.rect[1] + 192; y < b.rect[3]; y += 512) add(x, y); add(...b.hq); add(...b.yard); add(...b.helipad); }
 for (const n of P.NODES) for (const [dx, dy] of [[420, 0], [-420, 0], [0, 420], [0, -420]]) add(n.at[0] + dx, n.at[1] + dy);
 for (const f of P.FORWARD) add(...f.at);
+// a node's own point: the four at 420 leave a node 250 or more from the nearest where the 150 skip took their neighbours, so a point 130 from
+// it towards its zone's middle (any near enough is kept as it is), tried round the node till one stands
+const NEAR_REQ = 150, TO_NODE = 130;
+const force = (x, y) => { x = Math.round(x); y = Math.round(y); if (stands(x, y)) { pts.push([x, y, Math.round(g(x, y)) + EYE]); return true; } return false; };
+const nearPt = (x, y) => pts.reduce((d, p) => Math.min(d, Math.hypot(p[0] - x, p[1] - y)), 1e9);
+for (const n of P.NODES) {
+  if (nearPt(n.at[0], n.at[1]) <= NEAR_REQ) continue;
+  const zc = P.ZONES.find((z) => z.letter === n.zone).at, a0 = Math.atan2(zc[1] - n.at[1], zc[0] - n.at[0]);
+  for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.14]) if (force(n.at[0] + TO_NODE * Math.cos(a0 + da), n.at[1] + TO_NODE * Math.sin(a0 + da))) break;
+}
+// a forward spot's own point, though another stands within the 150 box
+for (const f of P.FORWARD) if (nearPt(f.at[0], f.at[1]) > NEAR_REQ) force(f.at[0], f.at[1]);
 for (const l of P.landings()) add(...l.at);
 for (const p of P.SETPIECES) for (const it of p.items) { const q = it.at ?? it.from; for (const [dx, dy] of [[260, 0], [-260, 0], [0, 260], [0, -260]]) add(q[0] + dx, q[1] + dy); }
 const wp = pts.filter((p) => !(inBed(p[0], p[1]) && onDeck(p[0]))).map((p) => ({ at: p, links: [] })); // the bed under a deck: the deck's own points stand for it
@@ -166,6 +182,30 @@ for (const [k, w] of wp.entries()) {
   for (const [q] of near.sort((a, b) => a[1] - b[1])) if (w.links.length < LINKS_MOST && wp[q].links.length < LINKS_MOST && joined(w.at, wp[q].at, true)) { w.links.push(q); wp[q].links.push(k); }
 }
 addDecks(wp, 620);
+// what the joins left cut off from the first side's spawn and is wanted (a forward spot: 620 from the nearest point on the ways): a chain of
+// points from the nearest point that is joined, one every 400 or less, each walked and seen from the one before
+const mainOf = () => reachFrom(wp, nearest(wp, P.BASES[0].yard));
+let chained = 0;
+for (const f of P.FORWARD) {
+  const t = nearest(wp, f.at), main = mainOf();
+  if (main.has(t) && Math.hypot(wp[t].at[0] - f.at[0], wp[t].at[1] - f.at[1]) <= NEAR_REQ) continue;
+  const heads = [...main].map((k) => [k, Math.hypot(wp[k].at[0] - wp[t].at[0], wp[k].at[1] - wp[t].at[1])]).sort((a, b) => a[1] - b[1]).slice(0, 12);
+  let done = false;
+  for (const [h, d] of heads) {
+    const n = Math.max(1, Math.ceil(d / 400)), chain = [h], first = wp.length;
+    for (let k = 1; k < n; k++) {
+      const u = k / n, x = Math.round(wp[h].at[0] + (wp[t].at[0] - wp[h].at[0]) * u), y = Math.round(wp[h].at[1] + (wp[t].at[1] - wp[h].at[1]) * u);
+      if (!stands(x, y)) { chain.length = 0; break; }
+      wp.push({ at: [x, y, Math.round(g(x, y)) + EYE], links: [] }); chain.push(wp.length - 1);
+    }
+    if (chain.length) chain.push(t);
+    const ok = chain.length > 0 && chain.every((c, i) => i === 0 || joined(wp[chain[i - 1]].at, wp[c].at, true));
+    if (ok) { for (let i = 1; i < chain.length; i++) { wp[chain[i - 1]].links.push(chain[i]); wp[chain[i]].links.push(chain[i - 1]); } chained += chain.length - 2; done = true; break; }
+    wp.length = first;
+  }
+  if (!done) throw new Error(`no way of joining forward spot ${f.id} to the waypoints`);
+}
+console.log(`waypoints: ${chained} laid to join the forward spots`);
 const botKeep = reachFrom(wp, nearest(wp, P.BASES[0].yard));
 if (!botKeep.has(nearest(wp, P.BASES[1].yard))) throw new Error("the waypoints do not join the two sides' spawns");
 const keep = [...botKeep].sort((a, b) => a - b), index = new Map(keep.map((k, n) => [k, n]));

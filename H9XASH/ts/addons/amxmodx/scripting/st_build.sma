@@ -1183,6 +1183,7 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 	new Float:now = get_gametime();
 	g_hp[s] -= hit;
 	g_last_hit[s] = now;
+	set_pev(ent, pev_fuser2, now);   // the mark of the last hit, for the bots (docs\BOT_OBJECTIVES.txt 2.6)
 	if (random(4) == 0)
 	{
 		emit_sound(ent, CHAN_BODY, SB_SND_METAL, 0.7, ATTN_NORM, 0, PITCH_NORM);

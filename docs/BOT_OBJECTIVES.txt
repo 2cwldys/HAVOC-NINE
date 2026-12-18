@@ -109,6 +109,9 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       iuser4    the sides that may move it now, bits: 1 side 1, 2 side 2 (along the links, not while neutral
                 defenders live inside it, not a base zone while a finished building of its side stands in it)
       fuser4    the neutral defenders alive inside it: a bot should clear them before it stands in the ring
+      vuser2    x: the sides the map's links join to it, bits: 1 side 1, 2 side 2, whether or not neutral defenders live
+                inside it (iuser4 is 0 for both then); a bot reads it to know which side's zones to clear first. 0 outside
+                ST_PHASE_PLAY. (iuser1 stays the zone's handle.)
 
       rcbot_mm.dll (CHANGE 28) reads tsm_pres_mode "strategy" as Assault's rings: TAKE, RETAKE and HOLD as section 3 says
       for Assault, no TAKE of a ring whose iuser4 lacks the bot's side, and a neutral ring with fuser4 above 0 "cleared
@@ -135,8 +138,8 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       whose health falls gets DEFEND posts for 12 seconds; a frame of the side (iuser2 0) gets a couple of builders, who
       walk up to it, look at it and hold +USE, which st_build counts as a builder (no tool). An MG Tower's turret with
       iuser1 5 is read the same way (built as a frame, defended); the match mode's sentry turret (iuser1 0) is not.
-      st_build keeps no "under attack" mark on the entity, so rcbot watches the health: a mark of the last hit (fuser2,
-      say) would be cleaner.
+      fuser2    the game time of the last hit the building took (st_build sets it on each wound; 0 before the first): a
+                building with get_gametime - fuser2 under a few seconds is under attack.
       The uplink and the flags are made and removed every round, and the engine reuses a freed edict: a reader looks them
       up by classname about once a second, and checks the classname before it trusts an index.
 

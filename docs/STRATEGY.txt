@@ -429,8 +429,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     four players finish a 45-second barracks in about 11 seconds, four Engineers in about 6. Health rises
     with progress. Until the tool is a held weapon, holding E (+USE) on the frame does the same
     (st_build_work is what the tool calls).
-  * A frame with nobody on it builds itself at st_build_auto (0.25) speed: bot-only sides, and bots until
-    the RCBot change for building lands.
+  * A frame with nobody on it builds itself at st_build_auto (0.25) speed: bot-only sides. Bots also hold
+    E on a frame of their side (rcbot CHANGE 28), which builds it like any builder.
   * REPAIR: the build tool (or E) on a damaged building or barricade of the side puts back
     st_repair_rate (40) hp a second for an ordinary builder, st_build_eng_rate times that for an Engineer;
     the same builders stack. Repair stops for st_repair_pause (3) seconds after each hit, so a building

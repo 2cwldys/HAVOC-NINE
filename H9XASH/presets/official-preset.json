@@ -232,7 +232,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "4779257bc55d48c7a596e6b5ba5f0b02619c35c974a239a33175d38bcee09c8b",
+      "sha256": "2ff5634b27f0e215106325ced0aa3349d72f8ec57cba45f2c55ac278793bac86",
       "note": "build 1.74"
     },
     {
@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "0e7d2c23698b7731173f229066cbe68abf29a68531395b4b7b5b04ba4220a812",
+      "sha256": "14f4680cf81f3adabbb582b952f3373a2525038ddf92c5c890e7948caec9be1d",
       "note": "build 1.74"
     },
     {

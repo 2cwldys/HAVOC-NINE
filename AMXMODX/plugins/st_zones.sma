@@ -23,7 +23,7 @@
  * THE BOTS (docs\BOT_OBJECTIVES.txt 2.1 and 2.5). Each zone has an entity of the classname tsm_cap, Assault's ring, with Assault's
  * fields (team holder, fuser1 radius, iuser1 the zone's handle, iuser2 state, iuser3 taker, fuser2 progress -1 to +1, fuser3 the
  * height window, vuser1 the sides' counts) and Strategy's own: iuser4 the sides that may move it now (bit 1 side 1, bit 2 side 2),
- * fuser4 the neutral defenders alive inside it. rcbot_mm.dll plays tsm_cap rings only where tsm_pres_mode is "assault" or "uplink";
+ * fuser4 the neutral defenders alive inside it, and vuser2 x the sides the links join to it (same bits, defenders or not). rcbot_mm.dll plays tsm_cap rings only where tsm_pres_mode is "assault" or "uplink";
  * for "strategy" it needs the rcbot change the report names.
  *
  * ONLY IN STRATEGY. Everything here waits for st_active() (the core claimed the map): elsewhere nothing is precached but on an h9_st_
@@ -72,6 +72,7 @@
 
 new g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers;
 
+new Float:g_zero[3];             // a zero vector for set_pev
 new bool:g_have_core = true;    // cleared by the native filter when ts_strategy or ts_matchmode is missing
 new bool:g_strategy_map;        // an h9_st_ map, or one with configs/strategy/<map>.ini: what plugin_precache precached for
 new bool:g_built;               // the zones' entities are made
@@ -353,6 +354,7 @@ publish(z)
 		tsb_ring(r, TSB_OFF, 0, progress, g_height[z], 0, 0);
 		set_pev(r, pev_iuser4, 0);
 		set_pev(r, pev_fuser4, 0.0);
+		set_pev(r, pev_vuser2, g_zero);
 		return;
 	}
 	tsb_ring(r, g_state[z], (g_state[z] == TSB_TAKING) ? g_taker[z] : 0, progress, g_height[z], g_cnt[z][1], g_cnt[z][2]);
@@ -365,6 +367,18 @@ publish(z)
 		}
 	}
 	set_pev(r, pev_iuser4, may);
+	// the sides the links join to it, defenders or not (vuser2 x, bit 1 side 1, bit 2 side 2; docs\BOT_OBJECTIVES.txt 2.5)
+	new linked = 0;
+	for (new s = 1; s <= 2; s++)
+	{
+		if (get_pcvar_num(g_cv_links) == 0 || St_CanTake(st_zone_links(z), held_mask(s)))
+		{
+			linked |= s;
+		}
+	}
+	new Float:lk[3];
+	lk[0] = float(linked);
+	set_pev(r, pev_vuser2, lk);
 	set_pev(r, pev_fuser4, float(st_zone_defenders(z)));
 }
 

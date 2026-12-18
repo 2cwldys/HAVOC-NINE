@@ -1,7 +1,7 @@
 // coverage.mjs -- how well a map's waypoints cover its objectives, measured as RCBot's objective play meets them
 // (rcbot-patch README CHANGE 11, src\bot.cpp ObjAddRing / ObjAddUplink / ObjAddFlag / ObjFillRingWaypoints).
 //
-//   node coverage.mjs                         every objective map (the h9_as_, h9_up_ and h9_ctf_ maps)
+//   node coverage.mjs                         every objective map (the h9_as_, h9_up_, h9_ctf_ and h9_st_ maps)
 //   node coverage.mjs h9_as_neuropolis ...    these maps
 //   node coverage.mjs --rcw-dir D:\path       read <map>.rcw from this folder instead of the game's rcbot\waypoints\ts
 //   node coverage.mjs --json out.json         also write the numbers
@@ -12,6 +12,8 @@
 //   uplink the loose uplink: the waypoint a bot paths to (nearest, one in sight preferred, within 400) and how far the
 //          last stretch is that it walks straight
 //   pad    a flag pad: the same for the flag standing on it, and the guard ring (0.6 of 192) around it
+//   node, forward   Strategy's refinery nodes and forward spawns (an h9_st_ map: the zones are its rings): the same as a pad, but a
+//          waypoint within 150 is near enough (a node is 704 across, a spawn spot a place to land)
 // reach/back: "R" the goal waypoints are reached along the paths from the side's base spawns (tier 0) and the way back is
 // there too; "r" only there; "b" only back; "-" neither. Spawns: the sides' spawn sets, by tier (a point's forward base).
 //
@@ -33,6 +35,8 @@ import {
 export const ringWant = (hold) => Math.max(3, Math.min(6, Math.round(hold / 40)));
 /** An item or pad is covered when a waypoint within this across the floor sees it (the bot's own "here" range at a pad). */
 export const ITEM_NEAR = 60;
+/** A Strategy node or forward spot: a waypoint within this (the bots walk straight the rest). */
+export const SPOT_NEAR = 150;
 
 /** One map's coverage: { map, mode, count, rows: [...], spawns: [...] }, from `rcwFile`. */
 export function measureMap(map, rcwFile = join(WP_DIR, `${map}.rcw`)) {
@@ -51,7 +55,7 @@ export function measureMap(map, rcwFile = join(WP_DIR, `${map}.rcw`)) {
   out.fileFlags = file.fileFlags;
 
   // the bots' own start: where each side's spawns are, and the waypoint a bot there makes for
-  const spawns = spawnsOf(map);
+  const spawns = obj.spawns ?? spawnsOf(map);
   const groups = new Map();
   for (const s of spawns) {
     const key = `${s.side}/${s.tier}`;
@@ -114,7 +118,7 @@ export function measureMap(map, rcwFile = join(WP_DIR, `${map}.rcw`)) {
     out.rows.push(row);
   }
 
-  const itemRow = (kind, label, at, mark, extra = {}) => {
+  const itemRow = (kind, label, at, mark, extra = {}, near_ = ITEM_NEAR) => {
     const near = objNearest(wps, mark, space);
     const row = { kind, label, at, ...extra };
     row.nearest = near ? { index: near.index, flat: flat(wps[near.index].origin, mark), dist: near.dist, sight: near.sight } : null;
@@ -126,13 +130,18 @@ export function measureMap(map, rcwFile = join(WP_DIR, `${map}.rcw`)) {
     }
     if (!near) row.status = "NONE";
     else if (row.reach !== "RR") row.status = "UNREACHED";
-    else if (row.nearest.flat > ITEM_NEAR || !row.nearest.sight || row.straightWalk === false) row.status = "FAR";
+    else if (row.nearest.flat > near_ || !row.nearest.sight || row.straightWalk === false) row.status = "FAR";
     else row.status = "OK";
     return row;
   };
   if (obj.uplink) {
     const u = obj.uplink;
     out.rows.push(itemRow("uplink", "UPLINK", [u.x, u.y, u.z], [u.x, u.y, u.z + OBJ.WPT_HEIGHT]));
+  }
+  for (const it of obj.items ?? []) {
+    const at = [...it.at];
+    if (at[2] === null) at[2] = Math.min(...walker.floorsAt(at[0], at[1]), 1e9); // a forward spot: the lowest floor standing there (the sky's lid is the other)
+    out.rows.push(itemRow(it.kind, it.label, at, [at[0], at[1], at[2] + OBJ.WPT_HEIGHT], {}, SPOT_NEAR));
   }
   for (const p of obj.pads) {
     const row = itemRow("pad", `PAD${p.side}/FLAG${p.side}`, [p.x, p.y, p.z], [p.x, p.y, p.z + OBJ.WPT_HEIGHT]);
