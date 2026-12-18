@@ -65,7 +65,7 @@ const int MAX_RAIN = RAIN_MAX; // 650 as it was, more only in a storm out of a m
 const int MAX_FLAKES = 900;
 const int MAX_SHEETS = 150;    // far away: pictures of many drops
 const int FAR_SQUARES = 2;     // squares of the furthest rain found a frame, five columns each
-const int MAX_SPLASHES = 160;
+const int MAX_SPLASHES = 640; // a foot's splash is up to 10 of them, and a crowd runs through a puddle
 const int SPLASH_BIRTHS = 4;   // a frame, one trace each
 const int MAX_PUFFS = 96;
 const int MAX_PEOPLE = 64;
@@ -1184,6 +1184,7 @@ void H9Weather_Init()
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
 	s_cvPrints = CVAR_CREATE("cl_h9_footprints", "1", FCVAR_ARCHIVE);
 	s_cvSplash = CVAR_CREATE("cl_h9_splashes", "1", FCVAR_ARCHIVE);
+	s_cvPrintDebug = CVAR_CREATE("cl_h9_footprints_debug", "0", 0); // 1: why steps leave no print, every 2 seconds; 2: every step (h9_weather_ground.inl)
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it

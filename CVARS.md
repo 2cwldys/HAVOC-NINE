@@ -202,6 +202,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
 | `cl_h9_footprints` | `1` | prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore | client library |
+| `cl_h9_footprints_debug` | `0` | 1: every two seconds, why steps leave no print (what the ground code knows, and what the steps since came to); 2: and a line for every step. For bug reports; not saved |
 | `cl_h9_freekeys` | `0` | which newer commands have been given their key where it was free: 1 ts_stats (P), 2 arp_storegun (O), 4 ms_ability grenade (J, on any map). | client library |
 | `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1), and follows the leader you are tagged to into his own game; 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |

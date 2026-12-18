@@ -49,8 +49,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
                 the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
                 the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
-Size          : 2979840 bytes
-SHA256        : 234F135D7BB9F86CFBE604AC72A8E2342ACBFEA076532B52ED1D6093D3FF2617
+                the build of 2026-12-18, later again, is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 176)
+Size          : 3083776 bytes
+SHA256        : BA0DA4A222DA5432C1F349EA159012CF081E3A73D4BFEA92525CC9FD88387AFC
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2635,3 +2636,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    found from the engine's source and the code, not by a game.
 
     client.dll MD5 : eab7fbf5b384643ba85e712b080df047
+
+176. Footprints and blood for every player and bot, wiped at death, small puddles not missed, room for a crowd (2026-12-18)
+   h9_weather_ground_calc.h BodyWalks and h9_gore_wade.h BodyAlive: whether another body walks no longer asks its solid (a player walks
+   unless he is drawn as a corpse; a monster needs MOVETYPE_STEP), for the weather's walker and gore's NoteBody alike. The owner's
+   debug log found wet prints made but faint: UnderRain now takes at most 40% off (was 85%), WetStrength runs 1.0 to 0.45 over the ten
+   wet steps, and the wet print's alpha is 0.6. A dead or spectating player's walker and his gore boots, trail and drips are forgotten
+   every frame (ForgetWalker, BloodShow::Forget), and a respawned player starts clean. FootAcross tests round the foot and along the way
+   since the last foot, so a puddle smaller than a stride still wets him. Caps for 64 to 128 players: prints 1024, walkers 128, steps
+   waiting 64, traces a frame 12, splashes 640, gore prints 384, gore feet 128. cl_h9_footprints_debug 1/2 prints why a step made no
+   print. tests: weather_ground_test and gore_test rules (25944 checks, 0 failed); every self-contained test built and run. Partly seen
+   in a game: the owner's bots left blood prints with the build before; the wet prints of other bodies are not confirmed yet.
+
+    client.dll MD5 : 56c325560ee77eb675f62668a2a68af7

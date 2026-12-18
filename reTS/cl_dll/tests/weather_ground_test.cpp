@@ -336,7 +336,31 @@ int main()
 			h.Age(0.1f, 0, 35, false);
 		printf("  a wet print dries in %.0f s at 15 degrees, %.0f s at 35\n", t, hot);
 		Check("a wet print dries in about a minute, faster in heat", t > 40 && t < 90 && hot < 0.7f * t);
-		Check("where the rain falls on it a wet print hardly shows; indoors it does", UnderRain(true, 0.8f) < 0.2f && UnderRain(false, 0.8f) == 1.0f);
+		Check("where the rain falls on it a wet print shows less, but plainly; indoors in full", UnderRain(true, 0.8f) > 0.5f && UnderRain(true, 0.8f) < 0.8f && UnderRain(false, 0.8f) == 1.0f);
+		{
+			// dead or spectating: no prints and nothing kept; back on his feet: clean
+			Walker d;
+			d.wet = 7;
+			d.acid = 0.5f;
+			d.index = 1;
+			d.seen = 50;
+			d.falling = 49;
+			Check("on his feet only when alive, not spectating, on the ground and out of water", OnFoot(100, 0, 1, 0) && !OnFoot(0, 0, 1, 0) && !OnFoot(100, 1, 1, 0) &&
+				!OnFoot(100, 2, 1, 0) && !OnFoot(100, 0, 0, 0) && !OnFoot(100, 0, 1, 1));
+			Check("dead or spectating, nothing of his feet is kept", !Lives(0, 0) && !Lives(100, 1) && Lives(100, 0));
+			d = Walker(); // what ForgetWalker does
+			Check("after a death a walker has no wet boots, no acid, no old place or fall", d.wet == 0 && d.acid == 0 && d.index == 0 && d.falling < -50 && d.gone == 0);
+			Step sd;
+			Check("and its first frame after the respawn makes no step, even a long way from where he died", !d.Go(V3(900, 900, 36), 60, 1, sd) && !d.Go(V3(900, 900, 36), 60.01f, 1, sd));
+			Check("a body not seen for a second starts clean when seen again; a seen one does not", Gone(60, 58) && !Gone(60, 59.5f) && Gone(10, 11));
+			bool prints = false;
+			for (int i = 0; i < 20; i++) // dead: the foot's place is never asked for: FootAt with the wet steps 0 and nothing lying makes no print
+				prints = prints || PrintFor(FootAt(5000, 5000, false, 0, 0, 0, d.wet), false, true) >= 0;
+			Check("no prints after death: wet 0 and nothing lying", !prints);
+		}
+		Check("the first wet print is strong and the tenth still clearly there", WetStrength(WET_STEPS) > 0.99f && WetStrength(1) > 0.5f);
+		Check("a remote player whose solid is 0 still walks; a dead body, a hidden one and a monster that does not step do not", BodyWalks(true, 0, false, false, false) && BodyWalks(true, 3, false, false, false) &&
+			!BodyWalks(true, 0, true, false, false) && !BodyWalks(true, 0, false, true, false) && BodyWalks(false, 0, false, false, true) && !BodyWalks(false, 0, false, false, false));
 		float clean[3], acid[3];
 		WetColour(0, clean);
 		WetColour(1, acid);
@@ -408,6 +432,46 @@ int main()
 					all = all && n >= want - 2 && n <= want + 1;
 				}
 			Check("standing walking, running and crouched steps all come, one in 36 units, at 60 and 144 frames a second", all);
+		}
+
+		// a remote foot far from the camera finds a puddle through the same open-sky columns, and a puddle smaller than a stride between two steps still wets him
+		{
+			struct Flat : Tracer
+			{
+				bool Trace(const V3& from, const V3& to, V3& hit, bool& sky, bool& inside) override
+				{
+					inside = from.z <= 0 || from.z >= 2000;
+					sky = to.z > from.z;
+					hit = V3(from.x, from.y, to.z > from.z ? 2000.0f : 0.0f);
+					return true;
+				}
+				bool Water(const V3&) override { return false; }
+			} flat;
+			static Field fld;
+			fld.Clear();
+			const V3 eye(0, 0, 64);
+			for (int i = 0; i < 400; i++)
+				fld.Update(eye, i / 60.0f, 8, flat);
+			float fx = 0, fy = 0, cx = 0, cy = 0;
+			bool far = false, small = false;
+			for (int i = 0; i < 40000 && !(far && small); i++)
+			{
+				const float x = -650.0f + (float)(i % 200) * 6.5f, y = -650.0f + (float)(i / 200) * 6.5f;
+				if (!far && sqrtf(x * x + y * y) > 450 && sqrtf(x * x + y * y) < 690 && PuddleAt(x, y, 0.8f))
+					fx = x, fy = y, far = true;
+				if (!small && PuddleAt(x, y, 0.8f) && !PuddleAt(x - 18, y, 0.8f) && !PuddleAt(x + 18, y, 0.8f) && !PuddleAt(x - 18, y + 5, 0.8f) && !PuddleAt(x + 18, y + 5, 0.8f) &&
+					!PuddleAt(x - 18, y - 5, 0.8f) && !PuddleAt(x + 18, y - 5, 0.8f) && !PuddleAt(x - 23, y, 0.8f) && !PuddleAt(x + 23, y, 0.8f) && !PuddleAt(x - 13, y, 0.8f) &&
+					!PuddleAt(x + 13, y, 0.8f) && !PuddleAt(x - 18, y - 0, 0.8f))
+					cx = x, cy = y, small = true;
+			}
+			Check("a far puddle and one smaller than a stride are found to step on", far && small);
+			Check("a remote foot 450 to 700 units from the camera has the open sky over it, with the ground 30 under the column's floor too",
+				fld.Shows(V3(fx, fy, 4), 40.0f) && fld.Shows(V3(fx, fy, -30), 40.0f));
+			Check("and steps in the puddle there, as a foot beside the camera does", FootAcross(fx, fy, false, 0, 0, fld.Shows(V3(fx, fy, 4), 40.0f), 0, 0, 0.8f, 0) == FOOT_PUDDLE);
+			Check("a puddle a stride wide between two steps wets him", FootAt(cx - 18, cy, true, 0, 0, 0.8f, 0) != FOOT_PUDDLE && FootAt(cx + 18, cy, true, 0, 0, 0.8f, 0) != FOOT_PUDDLE &&
+				FootAcross(cx + 18, cy, true, cx - 18, cy, true, 0, 0, 0.8f, 0) == FOOT_PUDDLE);
+			Check("no puddles lie at 0.2 water, under a roof, or in snow", FootAcross(fx, fy, true, fx - 30, fy, true, 0, 0, 0.2f, 0) != FOOT_PUDDLE &&
+				FootAcross(fx, fy, true, fx - 30, fy, false, 0, 0, 0.8f, 0) != FOOT_PUDDLE && FootAcross(fx, fy, false, 0, 0, true, 0.9f, 0, 0.8f, 0) != FOOT_PUDDLE);
 		}
 
 		// somebody else's walker (entity 7, not this player's slot 0): the same steps, the same puddle, the same wet prints

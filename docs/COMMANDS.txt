@@ -5936,6 +5936,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Bloody boots print blood instead
                                  (cl_h9_gore_footprints). cl_h9_gore 0 leaves
                                  these. Saved. H9's client.dll
+ cl_h9_footprints_debug 0|1|2    why steps leave no print: 1 a report every two seconds, 2 every step too (not saved)
  cl_h9_splashes 0|1              a foot in a rain puddle splashes (1): drops
                                  that arc out and fall, a ring and a quiet wet
                                  step, more at a run and from a landing, hardly
