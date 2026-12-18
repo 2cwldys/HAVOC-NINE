@@ -50,9 +50,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 173)
                 the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 175)
                 the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 176)
-Size          : 3060224 bytes
-SHA256        : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD
-MD5           : 574D27F249EEA1482A44C8C06A5DD1ED
+                the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 177)
+Size          : 3080192 bytes
+SHA256        : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
+MD5           : 95A5AA9B79153A9474FB55F41684D488
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2703,3 +2704,21 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 574D27F249EEA1482A44C8C06A5DD1ED
     client.dll SHA256 : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD
+
+177. Strategy's ground vehicles: the seat's view, the crew's HUD, the seat keys, exhaust and dust (2026-12-18; docs\STRATEGY.txt 8.10; with mp.dll
+   change 74 and st_vehicles.amxx; branch strategy-mode)
+   Everything here is inert until the server puts the player in a vehicle's seat (H9Veh), except the exhaust and dust, which only a
+   Strategy vehicle's model (models/h9/strategy/st_tank, st_apc, st_truck) makes: every other mode is as before.
+   h9_vehicle_view.cpp (new; dlls/h9_vehicle_calc.h shared with the server): H9Veh and H9VehHud; the view from the seat's eye (the
+   gunner's turns with the turret, read from the entity's controllers) with the player's own view angles, from the vehicle as the engine
+   draws it, the screen's shake kept (view.cpp, after the commander's view), or from behind the vehicle with cl_h9_veh_chase 1 (R in a seat,
+   or h9_veh_camera); the crew's HUD (hull, the four facings' armour, the guns' readiness, the speed, the seats, a crosshair and where the
+   turret's gun points); the number keys 1-8 send h9_veh_seat (ammo.cpp TS_MenuTakesSlot, after a menu and the server's panel); exhaust
+   from attachments 1 (2) and dust at speed for every vehicle in view (entity.cpp HUD_AddEntity). In a seat: no movement sent, the buttons
+   are (input.cpp CL_CreateMove), the own gun predicts nothing (hl/hl_weapons.cpp), TS's gun and health parts hidden (hud_redraw.cpp).
+   cl_h9_veh_chase (0), cl_h9_veh_hud (1), cl_h9_veh_fx (1). Built with no warning. Tests: every client test 0 failed (43 runs: strategy 420,
+   commander 3536, gore 25936, arphud_layout 158548, ctxanim view 434 and player 292, shovepose, flashlightpose, implantpose, handsgen 148,
+   weather, rally and race and the rest); dlls vehicle_test 164 PASS. Not seen in a game yet.
+
+    client.dll MD5 : 95A5AA9B79153A9474FB55F41684D488
+    client.dll SHA256 : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F

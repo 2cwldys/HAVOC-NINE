@@ -1,0 +1,1077 @@
+/***
+*  h9_vehicle_calc.h -- Strategy's ground vehicles with no engine (docs/STRATEGY.txt 8, 8.9; the server is h9_vehicle.cpp).
+*
+*  Everything about a vehicle that can be worked out without a game, shared by the server (dlls/h9_vehicle.cpp), the client
+*  (cl_dll/h9_vehicle_view.cpp: the seat's eye, the crew's HUD) and the test (dlls/tests/vehicle_test.cpp):
+*    - the TYPE TABLE: one row per vehicle (tank, APC, truck): its model, mass, design (8.9: chassis speed, engine power, weight),
+*      handling, hull, armour plates by facing, the turret's pivots, rates and limits, its seats (role, eye, body, weapons) and
+*      weapons (muzzle, damage, splash, interval, spread, a shell's speed and fall), its sequences, skins, fx points and exits. The
+*      numbers of the bones, attachments and fx points are the models' own (export-weapons/strategy/vehicles/<v>/source/rig.json);
+*    - the design's top speed (8.9.2), armour by facing (8.9.3) and where a hit lands, the damage it does, repair;
+*    - the seats: the nearest free seat, the seat that lays the turret, where a body leaves;
+*    - the frames: the model's own rotation (the engine draws a studio model with AngleMatrix of (-pitch, yaw, roll): pitch is
+*      nose up, roll lifts the LEFT side), a point on the turret or the gun turned by the controllers, the aim's angles;
+*    - the turret's traverse (a rate, the gun's limits), the crush and ram formulas, the skin, the tread phase;
+*    - the handling: a tracked hull pivots in place, a wheeled one steers its front wheels (a bicycle about its axles);
+*    - the ground under four points (height, pitch, roll) and the fall.
+*
+*  THE MESSAGES (registered by the server, h9_vehicle.cpp; read by the client):
+*    H9Veh     to one player, when he takes a seat, changes seat or leaves:
+*                byte seat (255: he is out), short the vehicle's entity, byte type, byte side,
+*                short hull max, short armour max front, left, right, rear (the design's, which keys may change)
+*    H9VehHud  to each of the crew, when something on it changed and at most H9VEH_HUD_GAP apart:
+*                short entity, byte occupied seats (a bit each), short hull, short armour front, left, right, rear,
+*                byte the turret weapon's readiness (0..255, 255 ready), byte the second weapon's, byte flags (1 the turret is his,
+*                2 overheated (unused yet), 4 deployed, 8 the engine stalled (unused yet)), short speed,
+*                short aim x, short y, short z (where the gun he lays points: the client marks it)
+*
+*  No engine here.
+***/
+#pragma once
+
+#include <math.h>
+#include <string.h>
+
+namespace h9veh
+{
+const float RAD = 0.017453292f; // a degree, in radians
+
+struct V3
+{
+	float x, y, z;
+};
+inline V3 Make(float x, float y, float z)
+{
+	V3 v;
+	v.x = x;
+	v.y = y;
+	v.z = z;
+	return v;
+}
+inline V3 Add(V3 a, V3 b) { return Make(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline V3 Sub(V3 a, V3 b) { return Make(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline V3 Mul(V3 a, float s) { return Make(a.x * s, a.y * s, a.z * s); }
+inline float Dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float Len(V3 a) { return sqrtf(Dot(a, a)); }
+inline V3 Norm(V3 a)
+{
+	const float l = Len(a);
+	return l > 1e-6f ? Mul(a, 1.0f / l) : Make(1, 0, 0);
+}
+inline float Clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+inline float Max(float a, float b) { return a > b ? a : b; }
+inline float Approach(float target, float value, float step)
+{
+	if (value < target)
+		return value + step < target ? value + step : target;
+	return value - step > target ? value - step : target;
+}
+// an angle's difference, wrapped to -180..180
+inline float AngleDiff(float to, float from)
+{
+	float d = fmodf(to - from, 360.0f);
+	if (d >= 180.0f)
+		d -= 360.0f;
+	else if (d < -180.0f)
+		d += 360.0f;
+	return d;
+}
+inline float Wrap180(float a) { return AngleDiff(a, 0.0f); }
+
+// ---- the table -------------------------------------------------------------------------------------------------------------------
+
+enum
+{
+	TYPE_NONE,
+	TYPE_TANK,
+	TYPE_APC,
+	TYPE_TRUCK,
+	TYPE_COUNT
+	// reserved for later rows: the buggy, the artillery piece, the Mech walker (STRATEGY.txt 8.5; it keeps its player-weapon arms)
+};
+enum
+{
+	DRIVE_TRACKED, // pivots in place (the tank)
+	DRIVE_WHEELED  // steers its front wheels (controllers 2 and 3)
+};
+enum
+{
+	ON_HULL,   // a point that moves with the hull alone
+	ON_TURRET, // turns with the turret (controller 0)
+	ON_GUN     // turns with the turret and pitches with the gun (controller 1)
+};
+enum
+{
+	ROLE_DRIVER,
+	ROLE_GUNNER,    // lays the turret and fires its guns
+	ROLE_COMMANDER, // a gun of his own (the tank's pintle MG)
+	ROLE_PASSENGER  // looks round; fires nothing
+};
+enum
+{
+	WPN_NONE,
+	WPN_CANNON, // a shell on an arc, splash where it lands
+	WPN_MG      // hitscan rounds
+};
+enum
+{
+	FACE_FRONT,
+	FACE_LEFT,
+	FACE_RIGHT,
+	FACE_REAR,
+	FACE_COUNT
+};
+enum
+{
+	MAX_VEH_SEATS = 8,
+	MAX_VEH_WEAPONS = 4,
+	MAX_VEH_FX = 13,
+	MAX_VEH_EXITS = 6,
+	MAX_EXIT_SPOTS = MAX_VEH_EXITS + 7,
+	NO_SEQ = -1
+};
+
+struct Weapon
+{
+	const char* name; // the HUD's and the kill feed's
+	int kind;         // WPN_
+	int on;           // ON_GUN: the turret's own (fired by whoever lays it); ON_TURRET: a seat's gun aimed free within its limits
+	V3 muzzle;        // model space, at rest
+	float damage;     // a round's or a shell's
+	float radius;     // a shell's splash: full damage to a quarter of it, nothing past it (8.4, the Mech rocket's falloff)
+	float interval;   // seconds between two shots (a cannon's reload)
+	float spread;     // a round's cone, as a tangent
+	float speed;      // a shell's, units a second
+	float gravity;    // a shell's fall, a share of 800 units a second squared
+	int tracerEvery;  // a tracer every this many rounds (0 none)
+};
+
+struct Seat
+{
+	const char* name;
+	int role;           // ROLE_
+	int eyeOn;          // ON_: what the eye turns with
+	V3 eye;             // where his view is, model space at rest
+	V3 sit;             // where his body is held (model space; on the hull)
+	bool turret;        // he lays the turret and fires its guns (ON_GUN weapons)
+	int weapon;         // a gun of the seat's own (the type's weapon index; -1 none): on attack
+	float pitchMin;     // that gun's elevation, degrees from the turret's level
+	float pitchMax;
+	bool open;          // an open seat (8.1: a rider in it can be shot; not yet: every seat is closed in this pass)
+};
+
+struct Fx
+{
+	int on;      // ON_HULL or ON_TURRET
+	V3 at;       // model space at rest
+	V3 out;      // the way out of the surface
+	bool sparks; // sparks; else smoke
+};
+
+struct Type
+{
+	const char* classname;
+	const char* title;
+	const char* model;
+	const char* wreck;
+	int drive;
+	float mass; // tons, for crushing and ramming
+	// the design (8.9.2): top speed = chassisTop x power x (1.25 - 0.5 x weight / maxWeight), kept within 0.4 and 1.15 of chassisTop
+	float chassisTop, power, weight, maxWeight;
+	float backShare; // the top speed backwards, a share of forwards
+	float accel, brake, coast;
+	float turnRate;  // tracked: the pivot's degrees a second at a standstill; wheeled: the steering's degrees a second
+	float maxSteer;  // wheeled: the front wheels' greatest angle
+	float frontDist, rearDist, track; // the four ground points: the front and rear axle (or the tracks' ends) and the width between
+	float length, width, height;      // the body, for collision; the origin is on the ground at its middle
+	float maxStep;                    // the highest rise it climbs
+	float hull;                       // the hull's own health (8.9.1), under the armour
+	int plates[3];                    // front, each side, rear (8.9.3)
+	float plateArmour;                // armour a plate gives its facing
+	float bulletScale;                // 8.1: bullets do this share (0.10 armoured, 0.5 light)
+	V3 turretPivot, gunPivot;         // model space at rest
+	float traverse, elevate;          // degrees a second
+	float gunMin, gunMax;             // the gun's elevation limits
+	bool driverTurret;                // with the gunner's seat empty the driver lays the turret and fires its guns
+	int nSeats;
+	Seat seats[MAX_VEH_SEATS];
+	int nWeapons;
+	Weapon weapons[MAX_VEH_WEAPONS];
+	float drivePerFrame; // units the drive sequence covers at framerate 1 (0: none, the drive sequence plays at speed / 150)
+	int seqIdle, seqDrive, seqFire, seqRampOpen, seqRampClose, seqDeployed;
+	float fireTime;    // seconds the fire sequence takes
+	bool treads;       // skins have a tread phase (x 10)
+	float treadStep;   // units of track a phase step stands for
+	int nFx;
+	Fx fx[MAX_VEH_FX];
+	int nExits;
+	V3 exits[MAX_VEH_EXITS]; // rig.json's own exits (the APC's spawn points behind the ramp), for passengers; model space
+	const char* sndIdle;
+	const char* sndRev;
+	const char* sndMove;
+};
+
+inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, float radius, float interval, float spread,
+	float speed, float gravity, int tracerEvery)
+{
+	Weapon w;
+	w.name = name;
+	w.kind = kind;
+	w.on = on;
+	w.muzzle = muzzle;
+	w.damage = damage;
+	w.radius = radius;
+	w.interval = interval;
+	w.spread = spread;
+	w.speed = speed;
+	w.gravity = gravity;
+	w.tracerEvery = tracerEvery;
+	return w;
+}
+
+inline Seat SeatOf(const char* name, int role, int eyeOn, V3 eye, V3 sit, bool turret = false, int weapon = -1, float pitchMin = 0,
+	float pitchMax = 0, bool open = false)
+{
+	Seat s;
+	s.name = name;
+	s.role = role;
+	s.eyeOn = eyeOn;
+	s.eye = eye;
+	s.sit = sit;
+	s.turret = turret;
+	s.weapon = weapon;
+	s.pitchMin = pitchMin;
+	s.pitchMax = pitchMax;
+	s.open = open;
+	return s;
+}
+
+inline Fx FxOf(int on, V3 at, V3 out, bool sparks)
+{
+	Fx f;
+	f.on = on;
+	f.at = at;
+	f.out = out;
+	f.sparks = sparks;
+	return f;
+}
+
+inline void Blank(Type& t)
+{
+	memset(&t, 0, sizeof(t));
+	t.seqIdle = t.seqDrive = t.seqFire = t.seqRampOpen = t.seqRampClose = t.seqDeployed = NO_SEQ;
+	t.plateArmour = 150;
+	t.bulletScale = 0.10f;
+	t.backShare = 0.4f;
+	t.fireTime = 0.8f;
+	t.treadStep = 2.33f;
+}
+
+// The main battle tank (STRATEGY.txt 8.9.7's stock Tank: the medium chassis, a Standard engine, the cannon and an MG; 4/2/1 plates).
+// Its model: export-weapons/strategy/vehicles/tank (README.txt, source/rig.json).
+inline Type MakeTank()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_tank";
+	t.title = "Tank";
+	t.model = "models/h9/strategy/st_tank.mdl";
+	t.wreck = "models/h9/strategy/st_tank_wreck.mdl";
+	t.drive = DRIVE_TRACKED;
+	t.mass = 40;
+	t.chassisTop = 480;
+	t.power = 1.0f;
+	t.weight = 9.0f;
+	t.maxWeight = 16.0f;
+	t.backShare = 0.45f;
+	t.accel = 230;
+	t.brake = 700;
+	t.coast = 220;
+	t.turnRate = 55;
+	t.frontDist = 120;
+	t.rearDist = 125;
+	t.track = 128;
+	t.length = 300;
+	t.width = 170;
+	t.height = 100;
+	t.maxStep = 28;
+	t.hull = 2200;
+	t.plates[0] = 4;
+	t.plates[1] = 2;
+	t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.turretPivot = Make(-20, 0, 62);
+	t.gunPivot = Make(28, 0, 81);
+	t.traverse = 40;
+	t.elevate = 20;
+	t.gunMin = -10;
+	t.gunMax = 20;
+	t.driverTurret = true; // 8.1: the driver fires the main gun when nobody sits in the gunner's seat
+	t.nWeapons = 3;
+	t.weapons[0] = Wpn("Tank Cannon", WPN_CANNON, ON_GUN, Make(225, 0, 81), 350, 200, 3.0f, 0.0f, 4500, 0.25f, 0);
+	t.weapons[1] = Wpn("Coaxial MG", WPN_MG, ON_GUN, Make(110, -16, 78), 33, 0, 1.0f / 9.0f, 0.015f, 0, 0, 3);
+	t.weapons[2] = Wpn("Pintle MG", WPN_MG, ON_TURRET, Make(-11.5f, 29, 107.8f), 33, 0, 1.0f / 9.0f, 0.025f, 0, 0, 3);
+	t.nSeats = 3;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 22, 59), Make(88, 22, 30));
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
+	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-26, 29, 120), Make(-34, 25, 48), false, 2, -10, 60, true);
+	t.drivePerFrame = 0;
+	t.seqIdle = 0;
+	t.seqFire = 1;
+	t.seqDrive = 2;
+	t.fireTime = 0.8f; // 24 frames at 30 a second
+	t.treads = true;
+	t.treadStep = 2.33f; // a link is 7.0 units: a third of one a phase
+	t.nFx = 13;
+	t.fx[0] = FxOf(ON_HULL, Make(-100, 0, 66.5f), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(-100, 30, 66.5f), Make(0, 0, 1), false);
+	t.fx[2] = FxOf(ON_HULL, Make(-100, -30, 66.5f), Make(0, 0, 1), false);
+	t.fx[3] = FxOf(ON_HULL, Make(-20, 47, 63), Make(0, 1, 0.3f), true);
+	t.fx[4] = FxOf(ON_HULL, Make(-20, -47, 63), Make(0, -1, 0.3f), true);
+	t.fx[5] = FxOf(ON_HULL, Make(-67, 0, 63), Make(-1, 0, 0.3f), true);
+	t.fx[6] = FxOf(ON_HULL, Make(-6, -84, 30), Make(0, -1, 0), true);
+	t.fx[7] = FxOf(ON_HULL, Make(40, 84, 30), Make(0, 1, 0), true);
+	t.fx[8] = FxOf(ON_HULL, Make(52, 78.5f, 52), Make(0, 1, 0), false);
+	t.fx[9] = FxOf(ON_HULL, Make(-60, -78.5f, 52), Make(0, -1, 0), false);
+	t.fx[10] = FxOf(ON_HULL, Make(118, 0, 54), Make(0.32f, 0, 0.95f), true);
+	t.fx[11] = FxOf(ON_TURRET, Make(-54, 25, 102), Make(0, 0, 1), false);
+	t.fx[12] = FxOf(ON_TURRET, Make(-115, 0, 82), Make(-1, 0, 0), true);
+	t.nExits = 0;
+	t.sndIdle = "h9/vehicles/tank_idle.wav";
+	t.sndRev = "h9/vehicles/tank_rev.wav";
+	t.sndMove = "h9/vehicles/tank_tracks.wav";
+	return t;
+}
+
+// The armoured personnel carrier (8.9.7's stock APC: the APC chassis, a Standard engine, an MG for the gunner; 3/2/1 plates; 8 seats).
+inline Type MakeApc()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_apc";
+	t.title = "APC";
+	t.model = "models/h9/strategy/st_apc.mdl";
+	t.wreck = "models/h9/strategy/st_apc_wreck.mdl";
+	t.drive = DRIVE_WHEELED;
+	t.mass = 15;
+	t.chassisTop = 600;
+	t.power = 1.0f;
+	t.weight = 4.5f;
+	t.maxWeight = 10.0f;
+	t.backShare = 0.4f;
+	t.accel = 320;
+	t.brake = 900;
+	t.coast = 220;
+	t.turnRate = 90;
+	t.maxSteer = 30;
+	t.frontDist = 102;
+	t.rearDist = 100;
+	t.track = 131;
+	t.length = 300;
+	t.width = 150;
+	t.height = 108;
+	t.maxStep = 22;
+	t.hull = 1200;
+	t.plates[0] = 3;
+	t.plates[1] = 2;
+	t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.turretPivot = Make(12, 0, 82);
+	t.gunPivot = Make(18, 0, 104);
+	t.traverse = 90;
+	t.elevate = 45;
+	t.gunMin = -10;
+	t.gunMax = 45;
+	t.driverTurret = false;
+	t.nWeapons = 1;
+	t.weapons[0] = Wpn("APC MG", WPN_MG, ON_GUN, Make(70.5f, 0, 104.5f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
+	t.nSeats = 8;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(78, 30, 79), Make(64, 30, 40));
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(27.5f, -8, 105), Make(8, -22, 40), true);
+	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(-40, 30, 76), Make(-40, 30, 40));
+	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(-75, 30, 76), Make(-75, 30, 40));
+	t.seats[4] = SeatOf("Passenger 3", ROLE_PASSENGER, ON_HULL, Make(-110, 30, 76), Make(-110, 30, 40));
+	t.seats[5] = SeatOf("Passenger 4", ROLE_PASSENGER, ON_HULL, Make(-40, -30, 76), Make(-40, -30, 40));
+	t.seats[6] = SeatOf("Passenger 5", ROLE_PASSENGER, ON_HULL, Make(-75, -30, 76), Make(-75, -30, 40));
+	t.seats[7] = SeatOf("Passenger 6", ROLE_PASSENGER, ON_HULL, Make(-110, -30, 76), Make(-110, -30, 40));
+	t.drivePerFrame = 60; // a wheel's turn (119 units round) in 31 frames at 15 a second, written as rig.json's README gives it
+	t.seqIdle = 0;
+	t.seqDrive = 1;
+	t.seqFire = 2;
+	t.seqRampOpen = 3;
+	t.seqRampClose = 4;
+	t.seqDeployed = 5;
+	t.fireTime = 0.2f;
+	t.treads = false;
+	t.nFx = 12;
+	t.fx[0] = FxOf(ON_HULL, Make(54, -38, 82.5f), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(70, -71.152f, 62), Make(0, -1, 0), false);
+	t.fx[2] = FxOf(ON_HULL, Make(-60, 67.574f, 70), Make(0, 1, 0.4f), false);
+	t.fx[3] = FxOf(ON_HULL, Make(-20, -67.574f, 70), Make(0, -1, 0.4f), false);
+	t.fx[4] = FxOf(ON_HULL, Make(-12, -72.691f, 58), Make(0, -1, 0), true);
+	t.fx[5] = FxOf(ON_HULL, Make(-90, 72.691f, 58), Make(0, 1, 0), true);
+	t.fx[6] = FxOf(ON_HULL, Make(12, 21, 83), Make(0, 1, 0.3f), true);
+	t.fx[7] = FxOf(ON_HULL, Make(-82, 22, 84), Make(0, 0, 1), false);
+	t.fx[8] = FxOf(ON_HULL, Make(112, 0, 64), Make(0.44f, 0, 0.9f), true);
+	t.fx[9] = FxOf(ON_HULL, Make(-152, 0, 60), Make(-1, 0, 0), true);
+	t.fx[10] = FxOf(ON_HULL, Make(52, 76, 19), Make(0, 1, 0), false);
+	t.fx[11] = FxOf(ON_HULL, Make(-50, -76, 19), Make(0, -1, 0), false);
+	t.nExits = 6; // rig.json "spawn": behind the ramp, two rows of three
+	t.exits[0] = Make(-205, -34, 2);
+	t.exits[1] = Make(-205, 0, 2);
+	t.exits[2] = Make(-205, 34, 2);
+	t.exits[3] = Make(-245, -34, 2);
+	t.exits[4] = Make(-245, 0, 2);
+	t.exits[5] = Make(-245, 34, 2);
+	t.sndIdle = "h9/vehicles/apc_idle.wav";
+	t.sndRev = "h9/vehicles/apc_rev.wav";
+	t.sndMove = "h9/vehicles/wheels_gravel.wav";
+	return t;
+}
+
+// The truck: the command truck of 8.8 (8000 health in 8.1, driver, MG gunner, two passengers), drivable. Not customisable (8.9.1).
+inline Type MakeTruck()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_truck";
+	t.title = "Truck";
+	t.model = "models/h9/strategy/st_truck.mdl";
+	t.wreck = "models/h9/strategy/st_truck_wreck.mdl";
+	t.drive = DRIVE_WHEELED;
+	t.mass = 10;
+	t.chassisTop = 350;
+	t.power = 1.0f;
+	t.weight = 5.0f;
+	t.maxWeight = 10.0f; // half its weight: the chassis's own speed, 350 (8.1)
+	t.backShare = 0.4f;
+	t.accel = 260;
+	t.brake = 800;
+	t.coast = 200;
+	t.turnRate = 80;
+	t.maxSteer = 30; // the model's wheel controllers run -30..30
+	t.frontDist = 122;
+	t.rearDist = 118;
+	t.track = 102;
+	t.length = 350;
+	t.width = 126;
+	t.height = 118;
+	t.maxStep = 20;
+	t.hull = 7250; // with its plates, 8000 (8.1)
+	t.plates[0] = 2;
+	t.plates[1] = 1;
+	t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.turretPivot = Make(70, 0, 118);
+	t.gunPivot = Make(74, 0, 134);
+	t.traverse = 120;
+	t.elevate = 60;
+	t.gunMin = -10;
+	t.gunMax = 50;
+	t.driverTurret = false;
+	t.nWeapons = 1;
+	t.weapons[0] = Wpn("Truck MG", WPN_MG, ON_GUN, Make(120.5f, 0, 134.4f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
+	t.nSeats = 4;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(84, 26, 100), Make(70, 26, 60));
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
+	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(70, -26, 96), Make(70, -26, 60));
+	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
+	t.drivePerFrame = 63;
+	t.seqIdle = 0;
+	t.seqDrive = 1;
+	t.seqFire = 2;
+	t.fireTime = 0.2f;
+	t.treads = false;
+	t.nFx = 12;
+	t.fx[0] = FxOf(ON_HULL, Make(128, 0, 84), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(162, 0, 58), Make(1, 0, 0), false);
+	t.fx[2] = FxOf(ON_HULL, Make(52, 20, 118), Make(0, 0, 1), false);
+	t.fx[3] = FxOf(ON_HULL, Make(60, 52, 70), Make(0, 1, 0), true);
+	t.fx[4] = FxOf(ON_HULL, Make(60, -52, 70), Make(0, -1, 0), true);
+	t.fx[5] = FxOf(ON_HULL, Make(-100, 58, 60), Make(0, 1, 0), true);
+	t.fx[6] = FxOf(ON_HULL, Make(-30, -58, 60), Make(0, -1, 0), true);
+	t.fx[7] = FxOf(ON_HULL, Make(-60, 0, 80), Make(0, 0, 1), false);
+	t.fx[8] = FxOf(ON_HULL, Make(-12, 48, 34), Make(0, 1, 0), false);
+	t.fx[9] = FxOf(ON_HULL, Make(-12, -48, 34), Make(0, -1, 0), false);
+	t.fx[10] = FxOf(ON_HULL, Make(122, 62, 19), Make(0, 1, 0), false);
+	t.fx[11] = FxOf(ON_TURRET, Make(70, 19, 121), Make(0, 1, 0.3f), true);
+	t.nExits = 0;
+	t.sndIdle = "h9/vehicles/truck_idle.wav";
+	t.sndRev = "h9/vehicles/truck_rev.wav";
+	t.sndMove = "h9/vehicles/wheels_gravel.wav";
+	return t;
+}
+
+// The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
+inline const Type& TypeOf(int type)
+{
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck()};
+	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
+}
+
+// The type a classname names (h9_veh_tank ..), TYPE_NONE for none.
+inline int TypeByClassname(const char* name)
+{
+	if (!name)
+		return TYPE_NONE;
+	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+		if (strcmp(TypeOf(i).classname, name) == 0)
+			return i;
+	return TYPE_NONE;
+}
+
+// The type a short name names ("tank", "apc", "truck"; the classname too), TYPE_NONE for none. Capitals count as small letters.
+inline int TypeByName(const char* name)
+{
+	if (!name || !*name)
+		return TYPE_NONE;
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck"};
+	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+	{
+		const char *a = name, *b = names[i];
+		while (*a && *b && ((*a | 0x20) == *b))
+			a++, b++;
+		if (!*a && !*b)
+			return i;
+	}
+	return TypeByClassname(name);
+}
+
+// ---- the design (8.9.2, 8.9.3) ---------------------------------------------------------------------------------------------------
+
+// Top speed from the chassis's, the engine's power and the load (weight / max weight): x power x (1.25 - 0.5 x load), within 0.4 and
+// 1.15 of the chassis's.
+inline float DesignTop(float chassisTop, float power, float weight, float maxWeight)
+{
+	const float load = maxWeight > 0 ? Clamp(weight / maxWeight, 0, 2) : 0.5f;
+	return chassisTop * Clamp(power * (1.25f - 0.5f * load), 0.4f, 1.15f);
+}
+inline float TypeTop(const Type& t) { return DesignTop(t.chassisTop, t.power, t.weight, t.maxWeight); }
+
+// The armour and the hull: the design's maxima and what is left. Sides: left and right each have the side's plates.
+struct Health
+{
+	float hull, hullMax;
+	float armour[FACE_COUNT], armourMax[FACE_COUNT];
+};
+
+inline void HealthInit(Health& h, float hull, const int plates[3], float plateArmour)
+{
+	h.hull = h.hullMax = hull > 1 ? hull : 1;
+	const float a[FACE_COUNT] = {plates[0] * plateArmour, plates[1] * plateArmour, plates[1] * plateArmour, plates[2] * plateArmour};
+	for (int i = 0; i < FACE_COUNT; i++)
+		h.armour[i] = h.armourMax[i] = a[i] > 0 ? a[i] : 0;
+}
+
+inline float HealthTotal(const Health& h)
+{
+	return h.hull + h.armour[0] + h.armour[1] + h.armour[2] + h.armour[3];
+}
+inline float HealthMax(const Health& h)
+{
+	return h.hullMax + h.armourMax[0] + h.armourMax[1] + h.armourMax[2] + h.armourMax[3];
+}
+// health as a share of the whole, 0 to 1
+inline float HealthShare(const Health& h)
+{
+	const float m = HealthMax(h);
+	return m > 0 ? Clamp(HealthTotal(h) / m, 0, 1) : 0;
+}
+
+// The facing a hit lands on (8.9.3). `from` is the way from the vehicle to where the hit came from, in the hull's frame (x ahead, y
+// left, z up). Within 45 degrees of the nose the front, within 45 of the tail the rear, the rest the sides. Splash from within 30
+// degrees of straight above (artillery, a grenade on the roof) lands on the rear, the thinnest.
+inline int HitFacing(V3 from, bool splash)
+{
+	const float flat = sqrtf(from.x * from.x + from.y * from.y);
+	if (splash && from.z > 0 && atan2f(flat, from.z) < 30 * RAD)
+		return FACE_REAR;
+	if (flat < 1e-4f)
+		return FACE_REAR; // straight above or below: the roof and the belly count as the rear
+	const float yaw = atan2f(from.y, from.x) / RAD;
+	if (fabsf(yaw) <= 45)
+		return FACE_FRONT;
+	if (fabsf(yaw) >= 135)
+		return FACE_REAR;
+	return yaw > 0 ? FACE_LEFT : FACE_RIGHT;
+}
+
+// What a hit does, before armour: bullets and blades x bulletScale (8.1), blasts and the rest whole.
+inline float ScaledDamage(float damage, bool bullet, float bulletScale)
+{
+	if (!(damage > 0))
+		return 0;
+	return bullet ? damage * Clamp(bulletScale, 0, 1) : damage;
+}
+
+// A hit on a facing: its armour takes it until it is gone, the hull the rest. Returns what the hull took.
+inline float ApplyHit(Health& h, int facing, float damage)
+{
+	if (!(damage > 0))
+		return 0;
+	if (facing < 0 || facing >= FACE_COUNT)
+		facing = FACE_REAR;
+	float left = damage;
+	const float soak = h.armour[facing] < left ? h.armour[facing] : left;
+	h.armour[facing] -= soak;
+	left -= soak;
+	const float hull = h.hull < left ? h.hull : left;
+	h.hull -= hull;
+	return hull;
+}
+
+// Repair (8.9.3: the hull first, then the armour, the most worn facing first). Returns what was used.
+inline float Repair(Health& h, float amount)
+{
+	if (!(amount > 0))
+		return 0;
+	float left = amount;
+	const float hull = h.hullMax - h.hull < left ? h.hullMax - h.hull : left;
+	h.hull += hull;
+	left -= hull;
+	while (left > 0.001f)
+	{
+		int worst = -1;
+		float share = 1;
+		for (int i = 0; i < FACE_COUNT; i++)
+		{
+			if (h.armourMax[i] <= 0 || h.armour[i] >= h.armourMax[i])
+				continue;
+			const float s = h.armour[i] / h.armourMax[i];
+			if (worst < 0 || s < share)
+				worst = i, share = s;
+		}
+		if (worst < 0)
+			break;
+		const float put = h.armourMax[worst] - h.armour[worst] < left ? h.armourMax[worst] - h.armour[worst] : left;
+		h.armour[worst] += put;
+		left -= put;
+	}
+	return amount - left;
+}
+
+// The damage shown (as the Mech's, ts_mechwarrior.sma mw_wear): 0 whole, 1 under two thirds of the health, 2 under a third.
+inline int DamageState(float share)
+{
+	return share < 1.0f / 3.0f ? 2 : (share < 2.0f / 3.0f ? 1 : 0);
+}
+// Smoke and sparks at the fx points under a third (mw_wreck, tsm_mech_smoke 33); fire near death, under this share of the hull.
+const float FIRE_HULL = 0.2f;
+
+// The skin (export-weapons/strategy/vehicles/README.txt): colour + 3 x damage, burnt out 9; a tracked vehicle + 10 x tread phase.
+// colour 0 neutral, 1 MSR, 2 Insurrection (a side: 1 or 2; anything else neutral).
+inline int SkinOf(int side, int damage, int phase, bool burnt, bool treads)
+{
+	const int colour = (side == 1 || side == 2) ? side : 0;
+	const int d = damage < 0 ? 0 : (damage > 2 ? 2 : damage);
+	int skin = burnt ? 9 : colour + 3 * d;
+	if (treads)
+		skin += 10 * (((phase % 3) + 3) % 3);
+	return skin;
+}
+
+// The tread phase, stepped by the track's travel: `along` adds up the units moved (either way), and each treadStep of it is a step
+// of the phase, at most `maxSteps` in one call (a phase that jumps by more strobes backwards). Returns the phase now (0..2).
+inline int TreadAdvance(float& along, int phase, float moved, float step, int maxSteps)
+{
+	if (!(step > 0))
+		return phase;
+	along += moved;
+	int steps = (int)(along / step);
+	along -= steps * step;
+	if (steps > maxSteps)
+		steps = maxSteps;
+	else if (steps < -maxSteps)
+		steps = -maxSteps;
+	return (((phase + steps) % 3) + 3) % 3;
+}
+
+// ---- seats -----------------------------------------------------------------------------------------------------------------------
+
+inline bool SeatTaken(unsigned occupied, int seat) { return seat >= 0 && seat < MAX_VEH_SEATS && (occupied & (1u << seat)) != 0; }
+
+// The free seat nearest a player who climbs in (his place in the hull's frame, model space). Ties go to the lower seat. -1: full.
+inline int NearestFreeSeat(const Type& t, unsigned occupied, V3 local)
+{
+	int best = -1;
+	float bestD = 0;
+	for (int i = 0; i < t.nSeats; i++)
+	{
+		if (SeatTaken(occupied, i))
+			continue;
+		const float dx = local.x - t.seats[i].sit.x, dy = local.y - t.seats[i].sit.y;
+		const float d = dx * dx + dy * dy;
+		if (best < 0 || d < bestD - 0.01f)
+			best = i, bestD = d;
+	}
+	return best;
+}
+
+// Whether a player in seat `from` may move to seat `to` (the number keys 1..8 are seats 0..7): a seat of the type, and free.
+inline bool CanSwitch(const Type& t, unsigned occupied, int from, int to)
+{
+	return to >= 0 && to < t.nSeats && to != from && !SeatTaken(occupied, to);
+}
+
+// The seat that lays the turret now: the turret seat when it is taken, else the driver where the type lets him (the tank), else -1.
+inline int TurretSeat(const Type& t, unsigned occupied)
+{
+	int driver = -1;
+	for (int i = 0; i < t.nSeats; i++)
+	{
+		if (t.seats[i].turret && SeatTaken(occupied, i))
+			return i;
+		if (t.seats[i].role == ROLE_DRIVER && driver < 0)
+			driver = i;
+	}
+	return t.driverTurret && SeatTaken(occupied, driver) ? driver : -1;
+}
+
+inline int DriverSeat(const Type& t)
+{
+	for (int i = 0; i < t.nSeats; i++)
+		if (t.seats[i].role == ROLE_DRIVER)
+			return i;
+	return -1;
+}
+
+// The turret's guns (ON_GUN), in order: [0] fires on attack, [1] on attack2. Returns how many (0..2).
+inline int TurretWeapons(const Type& t, int out[2])
+{
+	int n = 0;
+	for (int i = 0; i < t.nWeapons && n < 2; i++)
+		if (t.weapons[i].on == ON_GUN)
+			out[n++] = i;
+	return n;
+}
+
+// The weapons a seat fires now: the turret's when it lays it, else the seat's own gun. out[0] on attack, out[1] on attack2 (-1 none).
+inline void SeatWeapons(const Type& t, unsigned occupied, int seat, int out[2])
+{
+	out[0] = out[1] = -1;
+	if (seat < 0 || seat >= t.nSeats)
+		return;
+	if (TurretSeat(t, occupied) == seat)
+	{
+		int w[2] = {-1, -1};
+		const int n = TurretWeapons(t, w);
+		out[0] = n > 0 ? w[0] : -1;
+		out[1] = n > 1 ? w[1] : -1;
+		return;
+	}
+	if (t.seats[seat].role == ROLE_PASSENGER)
+		return;
+	out[0] = t.seats[seat].weapon;
+}
+
+// Where a player who leaves seat `seat` may stand, best first, in the hull's frame on the ground (z 0): rig.json's exits for a passenger
+// of a vehicle that has them (the APC's ramp), else beside the seat's own side, the other side, behind, ahead, and on the roof. `gap` is
+// the space between the body and him. Returns how many (at most MAX_EXIT_SPOTS).
+inline int ExitSpots(const Type& t, int seat, float gap, V3 out[MAX_EXIT_SPOTS])
+{
+	int n = 0;
+	const bool passenger = seat >= 0 && seat < t.nSeats && t.seats[seat].role == ROLE_PASSENGER;
+	if (passenger)
+		for (int i = 0; i < t.nExits && n < MAX_EXIT_SPOTS; i++)
+			out[n++] = Make(t.exits[i].x, t.exits[i].y, 0);
+	const float x = seat >= 0 && seat < t.nSeats ? Clamp(t.seats[seat].sit.x, -t.length / 2 + 20, t.length / 2 - 20) : 0;
+	const float side = seat >= 0 && seat < t.nSeats && t.seats[seat].sit.y < 0 ? -1.0f : 1.0f;
+	const float wide = t.width / 2 + 16 + gap, back = t.length / 2 + 16 + gap;
+	const V3 rest[] = {Make(x, side * wide, 0), Make(x, -side * wide, 0), Make(0, side * wide, 0), Make(0, -side * wide, 0),
+		Make(-back, 0, 0), Make(back, 0, 0), Make(0, 0, t.height + 1)};
+	for (const V3& v : rest)
+		if (n < MAX_EXIT_SPOTS)
+			out[n++] = v;
+	return n;
+}
+
+// ---- frames ----------------------------------------------------------------------------------------------------------------------
+
+// The model's rotation as the engine draws it (StudioSetUpTransform: AngleMatrix of (-pitch, yaw, roll)): m[row][col], the columns
+// the model's x (ahead), y (left) and z (up) in the world. pitch is nose up, roll lifts the left side.
+struct Mat
+{
+	float m[3][3];
+};
+inline Mat Rotation(float pitch, float yaw, float roll)
+{
+	const float sy = sinf(yaw * RAD), cy = cosf(yaw * RAD);
+	const float sp = sinf(-pitch * RAD), cp = cosf(-pitch * RAD);
+	const float sr = sinf(roll * RAD), cr = cosf(roll * RAD);
+	Mat r;
+	r.m[0][0] = cp * cy;
+	r.m[1][0] = cp * sy;
+	r.m[2][0] = -sp;
+	r.m[0][1] = sr * sp * cy + cr * -sy;
+	r.m[1][1] = sr * sp * sy + cr * cy;
+	r.m[2][1] = sr * cp;
+	r.m[0][2] = cr * sp * cy + -sr * -sy;
+	r.m[1][2] = cr * sp * sy + -sr * cy;
+	r.m[2][2] = cr * cp;
+	return r;
+}
+inline V3 Apply(const Mat& r, V3 v)
+{
+	return Make(r.m[0][0] * v.x + r.m[0][1] * v.y + r.m[0][2] * v.z, r.m[1][0] * v.x + r.m[1][1] * v.y + r.m[1][2] * v.z,
+		r.m[2][0] * v.x + r.m[2][1] * v.y + r.m[2][2] * v.z);
+}
+inline V3 ApplyInverse(const Mat& r, V3 v)
+{
+	return Make(r.m[0][0] * v.x + r.m[1][0] * v.y + r.m[2][0] * v.z, r.m[0][1] * v.x + r.m[1][1] * v.y + r.m[2][1] * v.z,
+		r.m[0][2] * v.x + r.m[1][2] * v.y + r.m[2][2] * v.z);
+}
+// a point of the model (model space) in the world
+inline V3 ToWorld(V3 origin, float pitch, float yaw, float roll, V3 local) { return Add(origin, Apply(Rotation(pitch, yaw, roll), local)); }
+
+// A point turned about the turret's pivot by its yaw (+ left).
+inline V3 TurnYaw(V3 p, V3 pivot, float yaw)
+{
+	const float s = sinf(yaw * RAD), c = cosf(yaw * RAD), dx = p.x - pivot.x, dy = p.y - pivot.y;
+	return Make(pivot.x + dx * c - dy * s, pivot.y + dx * s + dy * c, p.z);
+}
+// A point turned about the gun's trunnions by its elevation (+ up: the end ahead of the pivot rises).
+inline V3 TurnPitch(V3 p, V3 pivot, float pitch)
+{
+	const float s = sinf(pitch * RAD), c = cosf(pitch * RAD), dx = p.x - pivot.x, dz = p.z - pivot.z;
+	return Make(pivot.x + dx * c - dz * s, p.y, pivot.z + dx * s + dz * c);
+}
+// A point of the model at rest, where the controllers have it: on the gun pitched then turned, on the turret turned, on the hull as is.
+inline V3 Mounted(const Type& t, int on, V3 at, float turretYaw, float gunPitch)
+{
+	if (on == ON_GUN)
+		return TurnYaw(TurnPitch(at, t.gunPivot, gunPitch), t.turretPivot, turretYaw);
+	if (on == ON_TURRET)
+		return TurnYaw(at, t.turretPivot, turretYaw);
+	return at;
+}
+// The way the gun points in the hull's frame: elevation `pitch` (+ up) over the turret's yaw (+ left).
+inline V3 GunDir(float yaw, float pitch)
+{
+	return Make(cosf(pitch * RAD) * cosf(yaw * RAD), cosf(pitch * RAD) * sinf(yaw * RAD), sinf(pitch * RAD));
+}
+// The yaw (+ left) and elevation (+ up) of a direction in the hull's frame.
+inline void DirAngles(V3 dir, float& yaw, float& pitch)
+{
+	yaw = atan2f(dir.y, dir.x) / RAD;
+	pitch = atan2f(dir.z, sqrtf(dir.x * dir.x + dir.y * dir.y)) / RAD;
+}
+// A seat's eye in the hull's frame, where the controllers have it.
+inline V3 SeatEye(const Type& t, int seat, float turretYaw, float gunPitch)
+{
+	if (seat < 0 || seat >= t.nSeats)
+		return Make(0, 0, t.height);
+	return Mounted(t, t.seats[seat].eyeOn, t.seats[seat].eye, turretYaw, gunPitch);
+}
+
+// ---- the turret --------------------------------------------------------------------------------------------------------------------
+
+struct Turret
+{
+	float yaw = 0;   // degrees, + left of the nose, -180..180
+	float pitch = 0; // the gun's elevation, + up
+};
+
+// One step of the turret toward an aim (the hull's frame): the shorter way round at `traverse` degrees a second, the gun at `elevate`
+// within its limits. Returns how far it turned this step (the traverse's sound runs while it does).
+inline float TurretStep(Turret& tu, float wantYaw, float wantPitch, float traverse, float elevate, float gunMin, float gunMax, float dt)
+{
+	if (!(dt > 0))
+		return 0;
+	const float d = AngleDiff(wantYaw, tu.yaw);
+	const float most = traverse * dt;
+	const float turn = Clamp(d, -most, most);
+	tu.yaw = Wrap180(tu.yaw + turn);
+	const float lo = gunMin < gunMax ? gunMin : gunMax, hi = gunMin < gunMax ? gunMax : gunMin;
+	tu.pitch = Approach(Clamp(wantPitch, lo, hi), Clamp(tu.pitch, lo, hi), elevate * dt);
+	return fabsf(turn);
+}
+
+// ---- crushing and ramming ----------------------------------------------------------------------------------------------------------
+
+const float CRUSH_MIN = 90.0f; // under this speed a vehicle only pushes infantry aside
+const float RAM_MIN = 120.0f;  // a closing speed under this does no ramming damage
+
+// What running over a man on foot does, by the vehicle's speed (units a second) and mass (tons): (speed - CRUSH_MIN) / 100 x mass x 2.5.
+// A tank (40 t) at 300 does 210; a truck (10 t) at 300 does 52; nothing at a crawl.
+inline float CrushDamage(float speed, float mass)
+{
+	speed = fabsf(speed);
+	if (speed <= CRUSH_MIN || !(mass > 0))
+		return 0;
+	return (speed - CRUSH_MIN) / 100.0f * mass * 2.5f;
+}
+// What a ram does to a vehicle, by the closing speed and the OTHER's mass: (closing - RAM_MIN) / 100 x otherMass x 6.
+inline float RamDamage(float closing, float otherMass)
+{
+	closing = fabsf(closing);
+	if (closing <= RAM_MIN || !(otherMass > 0))
+		return 0;
+	return (closing - RAM_MIN) / 100.0f * otherMass * 6.0f;
+}
+
+// ---- the handling --------------------------------------------------------------------------------------------------------------------
+
+const float CRAWL = 15.0f;        // under this speed it counts as standing still
+const float SLOPE_PULL = 0.35f;   // the share of gravity a slope pulls along the hull with (tracks and tyres hold the rest)
+const float GRAVITY = 800.0f;
+const float HOLD_SLOPE = 25.0f; // degrees: a stopped vehicle does not roll down a gentler slope
+
+struct Input
+{
+	int push = 0;  // 1 W, -1 S
+	int turn = 0;  // 1 A (left), -1 D (right)
+	bool brake = false;
+};
+
+struct Motion
+{
+	float speed = 0; // along the nose, negative backwards
+	float steer = 0; // a wheeled vehicle's front wheels, degrees, + left
+	float yawRate = 0; // degrees a second, last step
+};
+
+// One step of the handling. `top` is the design's top speed, `slope` the hull's pitch (nose up), `stalled` holds the engine (no drive).
+// Returns the turn of the hull, degrees (+ left). Tracked: A and D turn the hull at turnRate at a standstill (a pivot in place), less
+// at speed; wheeled: the front wheels steer toward maxSteer (less at speed) and the hull turns as a bicycle about its axles.
+inline float Step(const Type& t, float top, Motion& m, const Input& in, float slope, bool grounded, bool stalled, float dt)
+{
+	if (!(dt > 0))
+		return 0;
+	top = top > 1 ? top : 1;
+	const float share = Clamp(fabsf(m.speed) / top, 0, 1);
+	if (t.drive == DRIVE_WHEELED)
+	{
+		const float lock = t.maxSteer * (1 - 0.4f * share);
+		const float want = in.turn == 0 ? 0 : (in.turn > 0 ? lock : -lock);
+		m.steer = Approach(want, m.steer, t.turnRate * (want == 0 ? 1.5f : 1.0f) * dt);
+	}
+	if (grounded)
+	{
+		const int push = stalled ? 0 : in.push;
+		if (in.brake)
+			m.speed = Approach(0, m.speed, t.brake * dt);
+		else if (push > 0)
+		{
+			if (m.speed < -CRAWL)
+				m.speed = Approach(0, m.speed, t.brake * dt);
+			else if (m.speed < top)
+			{
+				m.speed += t.accel * dt * (1 - 0.5f * Clamp(m.speed / top, 0, 1)); // it pulls less as it nears its top
+				if (m.speed > top)
+					m.speed = top;
+			}
+			else
+				m.speed = Approach(top, m.speed, t.coast * dt);
+		}
+		else if (push < 0)
+		{
+			const float back = top * Clamp(t.backShare, 0.1f, 1);
+			if (m.speed > CRAWL)
+				m.speed = Approach(0, m.speed, t.brake * dt);
+			else
+				m.speed = Approach(-back, m.speed, t.accel * dt);
+		}
+		else // let go: it rolls to a stop, except on a slope too steep for its brakes, where it barely holds back
+			m.speed = Approach(0, m.speed, (fabsf(slope) > HOLD_SLOPE ? 0.2f : 1.0f) * t.coast * dt);
+		// gravity along a real slope: up slows, down speeds
+		if (fabsf(slope) > 3.0f)
+			m.speed -= GRAVITY * SLOPE_PULL * sinf(slope * RAD) * dt;
+		// let go (or braked) at a crawl it stands, on the flat and on a slope up to HOLD_SLOPE: the tracks and the brakes hold it
+		if ((push == 0 || in.brake) && fabsf(m.speed) < CRAWL && fabsf(slope) <= HOLD_SLOPE)
+			m.speed = 0;
+	}
+	float yawRate;
+	if (t.drive == DRIVE_TRACKED)
+		yawRate = grounded && !stalled ? in.turn * t.turnRate * (1 - 0.45f * share) : 0;
+	else
+	{
+		const float wheelbase = t.frontDist + t.rearDist > 1 ? t.frontDist + t.rearDist : 1;
+		yawRate = grounded ? m.speed * tanf(m.steer * RAD) / wheelbase / RAD : 0;
+	}
+	m.yawRate = yawRate;
+	return yawRate * dt;
+}
+
+// ---- the ground --------------------------------------------------------------------------------------------------------------------
+
+// The four ground points, in the hull's frame: 0 front left, 1 front right, 2 rear left, 3 rear right.
+inline void GroundPoints(const Type& t, float along[4], float across[4])
+{
+	along[0] = along[1] = t.frontDist;
+	along[2] = along[3] = -t.rearDist;
+	across[0] = across[2] = t.track / 2; // left is + y
+	across[1] = across[3] = -t.track / 2;
+}
+
+// The floor under the middle and the hull's pitch (nose up) and roll (left side up) from the ground under the four points; `pitch`
+// and `roll` are kept unless all four stand on ground. Returns how many stand on it (0: `z` is left as it was).
+inline int Floor(const Type& t, const float ground[4], const bool touching[4], float& z, float& pitch, float& roll)
+{
+	int n = 0;
+	float sum = 0;
+	for (int i = 0; i < 4; i++)
+		if (touching[i])
+			n++, sum += ground[i];
+	if (n == 0)
+		return 0;
+	z = sum / n;
+	if (n == 4)
+	{
+		const float wheelbase = t.frontDist + t.rearDist > 1 ? t.frontDist + t.rearDist : 1;
+		const float track = t.track > 1 ? t.track : 1;
+		pitch = atan2f((ground[0] + ground[1]) / 2 - (ground[2] + ground[3]) / 2, wheelbase) / RAD;
+		roll = atan2f((ground[0] + ground[2]) / 2 - (ground[1] + ground[3]) / 2, track) / RAD;
+	}
+	return n;
+}
+
+// One step of the height: on the floor when it is under the hull (up a rise at once: the bumper rays keep it to maxStep), falling
+// under gravity when the floor is below. Returns how hard it landed (units a second down), 0 when it did not land this step.
+inline float FallStep(float& z, float& fall, bool hasFloor, float floor, float dt)
+{
+	if (!(dt > 0))
+	{
+		if (hasFloor)
+			z = floor, fall = 0;
+		return 0;
+	}
+	if (hasFloor && z <= floor + 0.5f)
+	{
+		z = floor;
+		fall = 0;
+		return 0;
+	}
+	fall -= GRAVITY * dt;
+	const float next = z + fall * dt;
+	if (hasFloor && next <= floor)
+	{
+		const float hit = -fall;
+		z = floor;
+		fall = 0;
+		return hit;
+	}
+	z = next;
+	return 0;
+}
+
+// ---- the crew's HUD --------------------------------------------------------------------------------------------------------------
+
+enum
+{
+	VHUD_TURRET = 1,
+	VHUD_OVERHEAT = 2,
+	VHUD_DEPLOYED = 4,
+	VHUD_STALLED = 8
+};
+const float VHUD_GAP = 0.2f; // seconds between two H9VehHud messages to one of the crew
+
+// A weapon's readiness for the HUD: 255 ready, else how far its next shot has come (0..254).
+inline int Readiness(float now, float next, float interval)
+{
+	if (next <= now || !(interval > 0))
+		return 255;
+	const float done = 1 - (next - now) / interval;
+	return (int)(Clamp(done, 0, 1) * 254.0f);
+}
+
+} // namespace h9veh

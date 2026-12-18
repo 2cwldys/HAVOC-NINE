@@ -1,0 +1,29 @@
+// ---- H9 Strategy: the client's half of the ground vehicles (dlls/h9_vehicle.cpp; docs\STRATEGY.txt 8) ----------------------------------
+// A player in a vehicle's seat (the server says so with H9Veh) sees from his seat's eye with his own mouse look, worked out here from the
+// vehicle's entity as the engine draws it (its interpolated origin and angles, the turret's controllers) and the type table of
+// dlls/h9_vehicle_calc.h, so the view turns with no delay; cl_h9_veh_chase 1 (or R in a vehicle) looks from behind the vehicle instead.
+// The number keys move him to seat 1..8 (h9_veh_seat); his movement is not sent (the buttons are: the server drives from them) and his
+// own guns predict nothing. The crew's HUD (H9VehHud): hull and armour by facing, the seats, the guns' readiness, a crosshair and where
+// the turret's gun points. Every vehicle in view puffs exhaust and, at speed, dust (cl_h9_veh_fx). Off a vehicle nothing here does anything.
+#pragma once
+
+struct ref_params_s;
+struct cl_entity_s;
+
+void H9Veh_Init();    // from CHud::Init: the messages H9Veh and H9VehHud, the cvars cl_h9_veh_chase, cl_h9_veh_hud, cl_h9_veh_fx, the HUD element
+void H9Veh_VidInit(); // a map change: out of any seat, the sprites looked up again
+
+// He is in a vehicle's seat now.
+bool H9Veh_InSeat();
+
+// From V_CalcRefdef after the normal refdef: his seat's eye (or the chase camera) and his own view angles, the screen's shake kept.
+void H9Veh_ApplyCamera(struct ref_params_s* pparams);
+
+// From the slot commands (ammo.cpp TS_MenuTakesSlot): in a seat the number keys 1..8 change seat. True when it took the key.
+bool H9Veh_TakesSlot(int slot);
+
+// From TeamFortressViewport::KeyInput: R in a seat switches the chase camera. True when it took the key.
+bool H9Veh_KeyInput(bool down, int keynum, const char* binding);
+
+// From HUD_AddEntity: a vehicle in view, for its exhaust and dust.
+void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname);

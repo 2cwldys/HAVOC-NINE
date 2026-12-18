@@ -26,6 +26,7 @@
 #include "h9_implantfx.h" // H9ImplantFx_DrawScreen
 #include "h9_rage.h" // H9Rage_DrawScreen
 #include "h9_commander_view.h" // H9Commander_IsUp: TS's gun and health parts hidden in the commander's view
+#include "h9_vehicle_view.h" // H9Veh_InSeat: and in a vehicle's seat
 
 #define MAX_LOGO_FRAMES 56
 
@@ -193,7 +194,7 @@ bool CHud::Redraw(float flTime, bool intermission)
 	// tested by the elements it hides (TSHud_NoHud, ts_hud.h).
 	{
 		// H9 Strategy: in the commander's top-down view the same parts go (h9_commander_view.cpp)
-		const bool rallyCar = H9RallyCam_LocalIsCar() || H9Commander_IsUp();
+		const bool rallyCar = H9RallyCam_LocalIsCar() || H9Commander_IsUp() || H9Veh_InSeat(); // and in a vehicle's seat (h9_vehicle_view.cpp)
 		auto IsRallyHidden = [this](const CHudBase* p) {
 			return p == &m_Ammo || p == &m_Health || p == &m_Geiger || p == &m_Battery || p == &m_Flash || p == &m_AmmoSecondary ||
 				   p == &m_StatusBar || p == &m_TSStatus || p == &m_TSAmmo || p == &m_TSWeaponBar || p == &m_TSPowerUp || p == &m_TSReticle;

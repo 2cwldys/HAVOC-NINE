@@ -36,6 +36,7 @@
 #include "ts_player.h" // glast_closecombat
 #include "ts_gamerules.h" // g_theOneMode
 #include "ts_slowmotionpoint.h" // a spectacular kill's slow-motion bubble
+#include "h9_vehicle.h" // H9Vehicle_KillName
 
 char GetWeaponType(tsweapon_t w);   // ts_gun.cpp
 
@@ -1271,6 +1272,8 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 		killer_weapon_name = "M61 Grenade";
 	else if (strncmp(killer_weapon_name, "h9_mechrocket", 14) == 0) // the Mech rocket launcher's rocket
 		killer_weapon_name = "Mech Rocket";
+	else if (const char* pszVehicle = H9Vehicle_KillName(killer_weapon_name)) // H9 Strategy: a vehicle's shell, guns or tracks (h9_vehicle.cpp)
+		killer_weapon_name = pszVehicle;
 
 	return killer_weapon_name;
 }

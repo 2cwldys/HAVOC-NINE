@@ -83,6 +83,8 @@ native st_truck_ent(side);
 native st_mark_info(side, slot, Float:origin[3]);
 #endif
 // st_order_dot (st_units.amxx, st_api.inc's ST_UNITS block): unbound without st_units, and then no order dot is sent.
+// st_vehicle_max, st_vehicle_info (st_vehicles.amxx, st_api.inc's ST_VEHICLES block): unbound without st_vehicles, and then no
+// vehicle is sent. A side's own vehicles are always on its radar; an enemy's for st_spot_hold seconds after the side last saw it.
 
 #define FEED_VERSION   1
 #define OP_HELLO       1
@@ -129,6 +131,7 @@ new g_nstate[ST_MAX_NODES + 1];
 new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sent; 0 none
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_truck_known;                 // bit side: that side has seen the enemy truck
+new Float:g_vseen[ST_VEH_MAX + 1][3]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
@@ -350,6 +353,10 @@ reset_sent()
 		g_bknown[b] = 0;
 	}
 	g_truck_known = 0;
+	for (new h = 0; h <= ST_VEH_MAX; h++)
+	{
+		g_vseen[h][0] = g_vseen[h][1] = g_vseen[h][2] = 0.0;
+	}
 	for (new z = 0; z <= ST_MAX_ZONES; z++)
 	{
 		g_ring[z] = 0;
@@ -920,6 +927,32 @@ send_units(id)
 			}
 		}
 	}
+	// the vehicles (M3): his side's own, and the enemy's while his side has seen them lately
+	new most = min(st_vehicle_max(), ST_VEH_MAX);
+	for (new h = 1; h <= most; h++)
+	{
+		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
+		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || !pev_valid(ent))
+		{
+			continue;
+		}
+		new age = 0;
+		if (vside != side)
+		{
+			if (g_vseen[h][side] <= 0.0 || now - g_vseen[h][side] > hold)
+			{
+				continue;
+			}
+			age = floatround(now - g_vseen[h][side], floatround_floor);
+		}
+		if (unit(ent, 0, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_PER_MSG)
+		{
+			units_end(id, false, first);
+			first = false;
+			n = 0;
+			units_begin(me, first);
+		}
+	}
 	// the trucks: his own, and the enemy's once his side has seen it
 	for (new s = 1; s <= 2; s++)
 	{
@@ -1112,6 +1145,24 @@ spot_objects()
 		if (side_sees(other, o, ent, range))
 		{
 			g_bknown[b] |= 1 << other;
+		}
+	}
+	// the enemy's vehicles: seen now (they move: the sighting lasts st_spot_hold seconds, as a man's)
+	new Float:now = get_gametime();
+	new vmost = min(st_vehicle_max(), ST_VEH_MAX);
+	for (new h = 1; h <= vmost; h++)
+	{
+		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
+		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || (vside != 1 && vside != 2) || !pev_valid(ent))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(ent, pev_origin, o);
+		o[2] += 48.0;
+		if (side_sees(3 - vside, o, ent, range))
+		{
+			g_vseen[h][3 - vside] = now;
 		}
 	}
 	for (new s = 1; s <= 2; s++)

@@ -65,6 +65,7 @@
 #include "vgui_SpectatorPanel.h"
 #include "h9_customvgui.h" // H9: h9_customvgui 0, VGUI's own grey
 #include "h9_commander_view.h" // H9 Strategy: the cursor and the keys of the commander's top-down view
+#include "h9_vehicle_view.h" // H9 Strategy: R switches a vehicle seat's camera
 
 #include "shake.h"
 #include "screenfade.h"
@@ -1893,6 +1894,9 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	// H9 Strategy: the commander's top-down view: the pan, the wheel, its hotkeys, the use key to leave (h9_commander_view.cpp). After the
 	// server's panel, which has ESC and its number keys first.
 	if (H9Commander_KeyInput(down, keynum, pszCurrentBinding))
+		return false;
+	// H9 Strategy: in a vehicle's seat R switches the camera between the seat's eye and the chase view (h9_vehicle_view.cpp)
+	if (H9Veh_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// ---- H9 SCROLL: while the scoreboard is held open and a column of it scrolls, the wheel

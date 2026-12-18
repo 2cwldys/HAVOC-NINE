@@ -29,10 +29,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 21:17 is both, cmake -G "Visual Studio 17 2022" -A Win32, VS 2022 Build Tools (MSVC 14.44) (change 67)
                 the build of 2026-12-15 is both, cmake --build reTS\build-win32 --config Release --target hl client (change 68)
                 the build of 2026-12-15 05:04 is target hl alone, cmake --build reTS\build-win32 --config Release --target hl (change 69)
-Size          : 1268224 bytes
-SHA256        : 916ECCBDE210F73650BF22DD3AC1DFA57AFA75C17DB86ED6D283A84847C789F2
-client.dll    : 2682368 bytes (its own client.dll.patch)
-SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
+                the build of 2026-12-18 is both, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 74)
+Size          : 1332736 bytes
+SHA256        : C59D110AE1E9744F5F318A4702B6991870225A67580AF12A40B9838A3F3C06A0
+MD5           : 590B86F91811B3165F25BDBB7A2289C5
+client.dll    : 3080192 bytes (its own client.dll.patch)
+SHA256        : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1214,3 +1216,29 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : e02740b78141b6f9aed47cb3acbcfd02
     mp.dll SHA256 : EBF648D542B4E21FB99B5A79653D186942B2FB8982DEEBD2EA576B6AB3CCB314
+
+74. Strategy's ground vehicles: h9_veh_tank, h9_veh_apc, h9_veh_truck (M3, first pass; 2026-12-18; docs\STRATEGY.txt 8.10, docs\COMMANDS.txt;
+   with client.dll item 177 and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h (new, no engine, shared with the client): the type table from the stock designs of STRATEGY.txt 8.9.7 and the
+   models' rig.json (export-weapons\strategy\vehicles: pivots, eyes, seats, muzzles, fx points, exits, sequences, controllers); the
+   design's top speed (8.9.2), armour by facing and the hull (8.9.3), where a hit lands (splash from above on the rear), repair (the hull
+   first), the damage state and the skin (colour + 3 x damage, burnt 9, + 10 x the tread phase on the tank), the nearest free seat, the
+   seat that lays the turret (the tank's driver while the gunner's seat is empty), each seat's weapons, the exits, the model's rotation as
+   the engine draws it (AngleMatrix of -pitch, yaw, roll), points on the turret and the gun, the turret's traverse within the gun's limits,
+   crushing and ramming, the handling (a tracked hull pivots, a wheeled one steers its front axle), the ground under four points, the fall.
+   dlls/h9_vehicle.cpp (new): CH9Vehicle, one class for the three classnames, entered with +use through CBasePlayer::m_pTank as h9_car
+   (which is unchanged): seats, h9_veh_seat N, exits, the driver's W/S A/D and jump, four ground traces, bumper rays, a turn that would
+   swing a corner into a wall refused, infantry pushed or run over by speed and mass, ramming between vehicles, the turret laid at the
+   point the gunner looks at, the cannon's shell (CH9VehShell: its own arc, a direct hit whole, then TSExplosion with a quarter-radius
+   inner ring), hitscan MGs with tracers, damage by facing (bullets x the type's 0.10), skins and fx by health, the explosion (200 within
+   300), the crew killed or put out, the wreck model for "wrecktime" seconds; engine, track, turret, fire, reload, impact and ramp sounds
+   from sound/h9/vehicles (each only when on disk); the messages H9Veh and H9VehHud; the server commands h9_veh_board, _leave, _repair,
+   _remove, _deploy, _list; keys side, steal, crewdies, wrecktime and the design's hull, plates, power, weight, maxweight, design; pev team,
+   iuser1 type, iuser2 seats, iuser3 wreck, health, euser1..4 for the plugins. Precached only on an h9_st_ map (PrecacheAllTSWeapons) or
+   when a map places one (before ServerActivate); a vehicle spawned anywhere else removes itself. game.cpp (H9Vehicle_Init),
+   UserMessages.cpp, client.cpp (ServerActivate, ServerDeactivate, ClientCommand), ts_weapons.cpp (the precache), multiplay_gamerules.cpp
+   (the kill feed names "Tank Cannon", "Tank", "APC", "Truck"). tests/vehicle_test.cpp: 164 checks, PASS. Built with no warning. Not seen in
+   a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 590b86f91811b3165f25bdbb7a2289c5
+    mp.dll SHA256 : C59D110AE1E9744F5F318A4702B6991870225A67580AF12A40B9838A3F3C06A0

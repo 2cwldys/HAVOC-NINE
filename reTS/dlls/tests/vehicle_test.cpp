@@ -1,0 +1,461 @@
+/***
+*  vehicle_test.cpp -- Strategy's ground vehicles with no game (h9_vehicle_calc.h, the server's h9_vehicle.cpp and the client's
+*  h9_vehicle_view.cpp share it).
+*
+*  The type table, the design's speed, armour by facing and the hull, repair, the damage state and the skins, the tread phase, the
+*  seats (the nearest free one, switching, who lays the turret and fires what), the exits, the frames (the engine's own rotation, a
+*  point on the turret and the gun), the turret's traverse and limits, crushing and ramming, the handling of a tracked and a wheeled
+*  hull, the ground under four points and the fall.
+*
+*    cmake --build <dir> --target vehicle_test --config Release, then run vehicle_test
+*
+*  It prints each check that fails and ends with "PASS" or "FAIL" and the count, which it also returns.
+***/
+#include "../h9_vehicle_calc.h"
+
+#include <stdio.h>
+
+using namespace h9veh;
+
+static int g_checks = 0, g_failed = 0;
+
+static void Expect(bool ok, const char* what)
+{
+	g_checks++;
+	if (!ok)
+	{
+		g_failed++;
+		printf("  WRONG: %s\n", what);
+	}
+}
+
+static bool Near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
+static bool NearV(V3 a, V3 b, float tol) { return Near(a.x, b.x, tol) && Near(a.y, b.y, tol) && Near(a.z, b.z, tol); }
+
+static void TestTable()
+{
+	Expect(TypeByClassname("h9_veh_tank") == TYPE_TANK, "h9_veh_tank is the tank");
+	Expect(TypeByClassname("h9_veh_apc") == TYPE_APC, "h9_veh_apc is the APC");
+	Expect(TypeByClassname("h9_veh_truck") == TYPE_TRUCK, "h9_veh_truck is the truck");
+	Expect(TypeByClassname("h9_car") == TYPE_NONE && TypeByClassname(nullptr) == TYPE_NONE, "no other classname is a vehicle");
+	Expect(TypeByName("tank") == TYPE_TANK && TypeByName("APC") == TYPE_APC && TypeByName("Truck") == TYPE_TRUCK, "the short names, any case");
+	Expect(TypeByName("h9_veh_apc") == TYPE_APC && TypeByName("tan") == TYPE_NONE && TypeByName("tanks") == TYPE_NONE && TypeByName("") == TYPE_NONE,
+		"a classname is a name too; a part or more of one is not");
+	Expect(&TypeOf(0) == &TypeOf(TYPE_TANK) && &TypeOf(99) == &TypeOf(TYPE_TANK), "a type out of range reads the tank's row");
+	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+	{
+		const Type& t = TypeOf(i);
+		char what[160];
+		snprintf(what, sizeof(what), "%s: seats, weapons, fx and exits within the table's room", t.title);
+		Expect(t.nSeats > 0 && t.nSeats <= MAX_VEH_SEATS && t.nWeapons > 0 && t.nWeapons <= MAX_VEH_WEAPONS && t.nFx <= MAX_VEH_FX && t.nExits <= MAX_VEH_EXITS, what);
+		snprintf(what, sizeof(what), "%s: its models are the Strategy folder's", t.title);
+		Expect(strncmp(t.model, "models/h9/strategy/st_", 22) == 0 && strncmp(t.wreck, "models/h9/strategy/st_", 22) == 0, what);
+		snprintf(what, sizeof(what), "%s: seat 0 is the driver, and only one", t.title);
+		int drivers = 0;
+		for (int s = 0; s < t.nSeats; s++)
+			drivers += t.seats[s].role == ROLE_DRIVER;
+		Expect(t.seats[0].role == ROLE_DRIVER && drivers == 1 && DriverSeat(t) == 0, what);
+		snprintf(what, sizeof(what), "%s: every seat's own gun is a weapon of the type and not the turret's", t.title);
+		bool ok = true;
+		for (int s = 0; s < t.nSeats; s++)
+			if (t.seats[s].weapon >= 0)
+				ok = ok && t.seats[s].weapon < t.nWeapons && t.weapons[t.seats[s].weapon].on != ON_GUN;
+		Expect(ok, what);
+		snprintf(what, sizeof(what), "%s: the gun's limits run low to high and hold 0", t.title);
+		Expect(t.gunMin < 0 && t.gunMax > 0, what);
+		snprintf(what, sizeof(what), "%s: a muzzle ahead of its pivot", t.title);
+		int w[2];
+		Expect(TurretWeapons(t, w) >= 1 && t.weapons[w[0]].muzzle.x > t.gunPivot.x, what);
+	}
+	Expect(TypeOf(TYPE_TANK).nSeats == 3 && TypeOf(TYPE_APC).nSeats == 8 && TypeOf(TYPE_TRUCK).nSeats == 4, "seats: tank 3, APC 8 (8.1), truck 4 (8.1)");
+	Expect(TypeOf(TYPE_TANK).drive == DRIVE_TRACKED && TypeOf(TYPE_APC).drive == DRIVE_WHEELED && TypeOf(TYPE_TRUCK).drive == DRIVE_WHEELED,
+		"the tank is tracked, the APC and the truck wheeled");
+	Expect(TypeOf(TYPE_TANK).weapons[0].kind == WPN_CANNON && Near(TypeOf(TYPE_TANK).weapons[0].damage, 350, 0.01f) &&
+			   Near(TypeOf(TYPE_TANK).weapons[0].radius, 200, 0.01f) && Near(TypeOf(TYPE_TANK).weapons[0].interval, 3, 0.01f),
+		"the tank's cannon: 350, splash 200, one shot every 3 s (8.1)");
+	Expect(Near(1.0f / TypeOf(TYPE_APC).weapons[0].interval, 9, 0.01f) && Near(TypeOf(TYPE_APC).weapons[0].damage, 33, 0.01f),
+		"the MG: 33 a round, 9 a second (8.9.4)");
+	Expect(TypeOf(TYPE_TANK).treads && !TypeOf(TYPE_APC).treads && !TypeOf(TYPE_TRUCK).treads, "only the tank has tread phases");
+	Expect(TypeOf(TYPE_APC).nExits == 6 && TypeOf(TYPE_APC).exits[0].x < -150, "the APC's exits stand behind its ramp");
+}
+
+static void TestDesign()
+{
+	Expect(Near(TypeTop(TypeOf(TYPE_TANK)), 465, 1), "the stock tank: 480 x (1.25 - 0.5 x 9/16) = 465");
+	Expect(Near(TypeTop(TypeOf(TYPE_APC)), 615, 1), "the stock APC: 600 x (1.25 - 0.5 x 4.5/10) = 615");
+	Expect(Near(TypeTop(TypeOf(TYPE_TRUCK)), 350, 1), "the truck at half its weight: its chassis's 350 (8.1)");
+	Expect(Near(DesignTop(400, 1, 10, 10), 300, 0.5f), "fully loaded, a Standard engine: 0.75 of the chassis's");
+	Expect(Near(DesignTop(400, 1, 5, 10), 400, 0.5f), "at half weight: the chassis's own");
+	Expect(Near(DesignTop(400, 2, 0, 10), 460, 0.5f), "never past 1.15 of the chassis's");
+	Expect(Near(DesignTop(400, 0.2f, 10, 10), 160, 0.5f), "never under 0.4 of it");
+
+	Health h;
+	const Type& tank = TypeOf(TYPE_TANK);
+	HealthInit(h, tank.hull, tank.plates, tank.plateArmour);
+	Expect(Near(h.armourMax[FACE_FRONT], 600, 0.01f) && Near(h.armourMax[FACE_LEFT], 300, 0.01f) && Near(h.armourMax[FACE_RIGHT], 300, 0.01f) &&
+			   Near(h.armourMax[FACE_REAR], 150, 0.01f),
+		"the tank's plates 4/2/1: 600 front, 300 each side, 150 rear (8.9.3)");
+	Expect(Near(HealthMax(h), 3550, 0.01f), "the tank: 2200 hull + 1350 armour");
+	const Type& apc = TypeOf(TYPE_APC);
+	HealthInit(h, apc.hull, apc.plates, apc.plateArmour);
+	Expect(Near(HealthMax(h), 2400, 0.01f), "the APC: 1200 hull + 1200 armour");
+	const Type& truck = TypeOf(TYPE_TRUCK);
+	HealthInit(h, truck.hull, truck.plates, truck.plateArmour);
+	Expect(Near(HealthMax(h), 8000, 0.01f), "the truck: 8000 in all (8.1)");
+	const int none[3] = {0, 0, 0};
+	HealthInit(h, 0, none, 150);
+	Expect(h.hullMax >= 1 && HealthShare(h) == 1, "a hull of 0 is made 1, never a division by 0");
+}
+
+static void TestDamage()
+{
+	// facings
+	Expect(HitFacing(Make(1, 0, 0), false) == FACE_FRONT, "from straight ahead: the front");
+	Expect(HitFacing(Make(1, 0.99f, 0), false) == FACE_FRONT, "44.7 degrees off the nose: still the front");
+	Expect(HitFacing(Make(1, 1.02f, 0), false) == FACE_LEFT, "past 45 degrees to the left: the left");
+	Expect(HitFacing(Make(0, -1, 0), false) == FACE_RIGHT, "from the right");
+	Expect(HitFacing(Make(-1, 0.5f, 0), false) == FACE_REAR, "from behind, 27 degrees off the tail: the rear");
+	Expect(HitFacing(Make(-1, 1.02f, 0), false) == FACE_LEFT, "past 45 degrees off the tail: the side");
+	Expect(HitFacing(Make(0.2f, 0, 1), true) == FACE_REAR, "splash from 11 degrees off straight above: the rear (8.9.3)");
+	Expect(HitFacing(Make(1, 0, 1), true) == FACE_FRONT, "splash from 45 degrees up ahead: the front");
+	Expect(HitFacing(Make(0.2f, 0, 1), false) == FACE_FRONT, "a bullet from high ahead is not splash: by its yaw");
+	Expect(HitFacing(Make(0, 0, 1), false) == FACE_REAR && HitFacing(Make(0, 0, -1), true) == FACE_REAR, "straight up or down: the rear");
+
+	// armour first, then the hull
+	Health h;
+	const Type& tank = TypeOf(TYPE_TANK);
+	HealthInit(h, tank.hull, tank.plates, tank.plateArmour);
+	Expect(Near(ApplyHit(h, FACE_FRONT, 350), 0, 0.01f) && Near(h.armour[FACE_FRONT], 250, 0.01f) && Near(h.hull, 2200, 0.01f),
+		"a shell on the front: the plates take it all");
+	Expect(Near(ApplyHit(h, FACE_FRONT, 350), 100, 0.01f) && Near(h.armour[FACE_FRONT], 0, 0.01f) && Near(h.hull, 2100, 0.01f),
+		"the next: 250 to the plates, 100 through to the hull");
+	Expect(Near(ApplyHit(h, FACE_REAR, 100), 0, 0.01f) && Near(h.armour[FACE_REAR], 50, 0.01f), "the rear's own plates are apart");
+	Expect(Near(ApplyHit(h, 7, 60), 10, 0.01f), "a facing out of range counts as the rear");
+	Expect(Near(ApplyHit(h, FACE_LEFT, -5), 0, 0.01f) && Near(h.armour[FACE_LEFT], 300, 0.01f), "a negative hit does nothing");
+	Expect(Near(ApplyHit(h, FACE_FRONT, 99999), 2090, 0.01f) && h.hull == 0, "a hit never takes the hull under 0");
+	Expect(Near(ScaledDamage(33, true, 0.10f), 3.3f, 0.001f) && Near(ScaledDamage(350, false, 0.10f), 350, 0.001f),
+		"bullets x0.10, blasts whole (8.1)");
+	Expect(Near(ScaledDamage(33, true, 7), 33, 0.001f) && ScaledDamage(-3, false, 1) == 0, "the scale is held to 0..1; no negative damage");
+
+	// repair: the hull first, then the most worn facing
+	HealthInit(h, 1000, tank.plates, 150);
+	ApplyHit(h, FACE_FRONT, 700); // 600 armour, 100 hull
+	ApplyHit(h, FACE_LEFT, 150);  // half the left
+	Expect(Near(Repair(h, 50), 50, 0.01f) && Near(h.hull, 950, 0.01f) && Near(h.armour[FACE_FRONT], 0, 0.01f), "repair mends the hull first");
+	Expect(Near(Repair(h, 100), 100, 0.01f) && Near(h.hull, 1000, 0.01f) && Near(h.armour[FACE_FRONT], 50, 0.01f),
+		"then the most worn facing (the front, at 0)");
+	Expect(Near(Repair(h, 100000), 700, 0.01f) && Near(HealthTotal(h), HealthMax(h), 0.01f), "and no further than whole");
+	Expect(Repair(h, 10) == 0 && Repair(h, -4) == 0, "a whole vehicle takes nothing");
+
+	// the state and the skins
+	Expect(DamageState(1.0f) == 0 && DamageState(0.67f) == 0 && DamageState(0.66f) == 1 && DamageState(0.34f) == 1 && DamageState(0.33f) == 2 &&
+			   DamageState(0) == 2,
+		"damaged under two thirds, heavily under a third (the Mech's mw_wear)");
+	Expect(SkinOf(0, 0, 0, false, true) == 0 && SkinOf(1, 0, 0, false, true) == 1 && SkinOf(2, 0, 0, false, true) == 2, "the colours: neutral, MSR, Insurrection");
+	Expect(SkinOf(2, 2, 0, false, true) == 8 && SkinOf(1, 1, 0, false, false) == 4, "colour + 3 x damage");
+	Expect(SkinOf(1, 1, 2, false, true) == 24 && SkinOf(1, 1, 2, false, false) == 4, "+ 10 x the tread phase, the tank's alone");
+	Expect(SkinOf(2, 2, 1, true, true) == 19 && SkinOf(1, 0, 0, true, false) == 9, "burnt out: 9, with the phase");
+	Expect(SkinOf(7, 9, -1, false, true) == 6 + 20, "a side, damage or phase out of range is held to the table");
+}
+
+static void TestTreads()
+{
+	float along = 0;
+	int phase = 0;
+	phase = TreadAdvance(along, phase, 2.0f, 2.33f, 1);
+	Expect(phase == 0 && Near(along, 2.0f, 0.001f), "under a step the phase waits");
+	phase = TreadAdvance(along, phase, 0.5f, 2.33f, 1);
+	Expect(phase == 1 && Near(along, 0.17f, 0.01f), "a step: the next phase");
+	phase = TreadAdvance(along, phase, 50.0f, 2.33f, 1);
+	Expect(phase == 2, "a long move steps once at most, so it never strobes backwards");
+	along = 0;
+	phase = TreadAdvance(along, 0, -2.4f, 2.33f, 1);
+	Expect(phase == 2, "backwards: the phase runs the other way, round from 0 to 2");
+	Expect(TreadAdvance(along, 1, 5, 0, 1) == 1, "no step size: no change");
+}
+
+static void TestSeats()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Type& apc = TypeOf(TYPE_APC);
+	Expect(NearestFreeSeat(tank, 0, Make(150, 60, 0)) == 0, "beside the tank's front left: the driver's seat");
+	Expect(NearestFreeSeat(tank, 0, Make(-60, -80, 0)) == 1, "beside the turret's right: the gunner's");
+	Expect(NearestFreeSeat(tank, 0, Make(-60, 90, 0)) == 2, "beside the turret's left: the commander's");
+	Expect(NearestFreeSeat(tank, 1u, Make(150, 60, 0)) != 0, "a taken seat is passed over");
+	Expect(NearestFreeSeat(tank, 7u, Make(0, 0, 0)) == -1, "a full tank: none");
+	Expect(NearestFreeSeat(apc, 0, Make(-250, 0, 0)) >= 2, "behind the APC: a passenger's seat");
+	Expect(CanSwitch(tank, 1u, 0, 1) && !CanSwitch(tank, 3u, 0, 1) && !CanSwitch(tank, 1u, 0, 0) && !CanSwitch(tank, 1u, 0, 3) &&
+			   !CanSwitch(tank, 1u, 0, -1),
+		"a switch goes to a free seat of the type that is not his own");
+	Expect(TurretSeat(tank, 1u) == 0, "the tank's driver alone lays the turret (8.1: he fires the main gun)");
+	Expect(TurretSeat(tank, 3u) == 1 && TurretSeat(tank, 2u) == 1, "with a gunner, the gunner does");
+	Expect(TurretSeat(tank, 4u) == -1, "the commander alone does not");
+	Expect(TurretSeat(apc, 1u) == -1 && TurretSeat(apc, 2u) == 1, "the APC's driver never lays its turret");
+	int w[2];
+	SeatWeapons(tank, 1u, 0, w);
+	Expect(w[0] == 0 && w[1] == 1, "the tank's driver alone: the cannon on attack, the coaxial MG on attack2");
+	SeatWeapons(tank, 3u, 0, w);
+	Expect(w[0] == -1 && w[1] == -1, "with a gunner the driver fires nothing");
+	SeatWeapons(tank, 3u, 1, w);
+	Expect(w[0] == 0 && w[1] == 1, "the gunner: the cannon and the coaxial MG");
+	SeatWeapons(tank, 7u, 2, w);
+	Expect(w[0] == 2 && w[1] == -1, "the commander: his pintle MG");
+	SeatWeapons(apc, 0xffu, 4, w);
+	Expect(w[0] == -1 && w[1] == -1, "a passenger fires nothing");
+	SeatWeapons(apc, 0xffu, 9, w);
+	Expect(w[0] == -1 && w[1] == -1, "no such seat: nothing");
+
+	V3 spots[MAX_EXIT_SPOTS];
+	int n = ExitSpots(apc, 3, 20, spots);
+	Expect(n == 6 + 7 && NearV(spots[0], Make(-205, -34, 0), 0.01f), "an APC passenger leaves behind the ramp first");
+	n = ExitSpots(apc, 0, 20, spots);
+	Expect(n == 7 && spots[0].y > apc.width / 2 && Near(spots[0].x, 64, 0.01f), "its driver leaves on his own side (left), beside his seat");
+	n = ExitSpots(tank, 1, 20, spots);
+	Expect(spots[0].y < -tank.width / 2 && spots[1].y > tank.width / 2, "the tank's gunner sits right: right first, then left");
+	Expect(Near(spots[n - 1].z, tank.height + 1, 0.01f), "the roof is the last resort");
+}
+
+static void TestFrames()
+{
+	const V3 f = Make(1, 0, 0), l = Make(0, 1, 0);
+	Expect(NearV(Apply(Rotation(0, 0, 0), Make(3, 4, 5)), Make(3, 4, 5), 1e-4f), "no angles: no turn");
+	Expect(NearV(Apply(Rotation(0, 90, 0), f), Make(0, 1, 0), 1e-4f), "yaw 90: the nose points along +y");
+	Expect(Apply(Rotation(10, 0, 0), f).z > 0.17f, "pitch is nose up (the engine draws AngleMatrix of -pitch)");
+	Expect(Apply(Rotation(0, 0, 10), l).z > 0.17f, "roll lifts the left side, as the engine draws it");
+	const Mat r = Rotation(7, 123, -11);
+	Expect(NearV(ApplyInverse(r, Apply(r, Make(3, -4, 5))), Make(3, -4, 5), 1e-3f), "the inverse undoes the turn");
+	Expect(NearV(ToWorld(Make(100, 200, 300), 0, 180, 0, Make(10, 0, 5)), Make(90, 200, 305), 1e-3f), "a point of the model in the world");
+
+	const Type& tank = TypeOf(TYPE_TANK);
+	const V3 muzzle = tank.weapons[0].muzzle;
+	Expect(NearV(Mounted(tank, ON_GUN, muzzle, 0, 0), muzzle, 1e-3f), "at rest the muzzle is where the rig has it");
+	const V3 left = Mounted(tank, ON_GUN, muzzle, 90, 0);
+	Expect(Near(left.x, tank.turretPivot.x, 0.01f) && Near(left.y, muzzle.x - tank.turretPivot.x, 0.01f), "turret 90: the gun over the left side");
+	const V3 up = Mounted(tank, ON_GUN, muzzle, 0, 15);
+	Expect(up.z > muzzle.z + 40 && up.x < muzzle.x, "the gun raised 15: the muzzle higher and drawn in");
+	Expect(NearV(Mounted(tank, ON_TURRET, tank.gunPivot, 0, 30), tank.gunPivot, 1e-3f), "the gun's pitch does not move a turret point");
+	Expect(NearV(Mounted(tank, ON_HULL, muzzle, 90, 30), muzzle, 1e-3f), "nor anything move a hull point");
+	const V3 eye0 = SeatEye(tank, 1, 0, 0), eye180 = SeatEye(tank, 1, 180, 0);
+	Expect(Near(eye0.y, -eye180.y, 0.01f) && Near(eye0.z, eye180.z, 0.01f), "the gunner's eye turns with the turret");
+	Expect(NearV(SeatEye(tank, 0, 120, 10), tank.seats[0].eye, 1e-3f), "the driver's does not");
+	Expect(NearV(SeatEye(tank, 99, 0, 0), Make(0, 0, tank.height), 1e-3f), "no such seat: over the middle");
+	float yaw, pitch;
+	DirAngles(GunDir(-135, 12), yaw, pitch);
+	Expect(Near(yaw, -135, 0.01f) && Near(pitch, 12, 0.01f), "an aim's angles come back from its direction");
+	Expect(Near(AngleDiff(170, -170), -20, 0.001f) && Near(AngleDiff(-170, 170), 20, 0.001f) && Near(Wrap180(540), -180, 0.001f),
+		"angles wrap the short way round");
+}
+
+static void TestTurret()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	Turret tu;
+	float turned = TurretStep(tu, 90, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.5f);
+	Expect(Near(tu.yaw, 20, 0.01f) && Near(turned, 20, 0.01f), "40 degrees a second: half a second turns 20");
+	for (int i = 0; i < 20; i++)
+		TurretStep(tu, 90, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f);
+	Expect(Near(tu.yaw, 90, 0.01f), "it reaches the aim and stops there");
+	Expect(TurretStep(tu, 90, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f) == 0, "on the aim it turns no further");
+	tu.yaw = 170;
+	TurretStep(tu, -170, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.5f);
+	Expect(Near(tu.yaw, -170, 0.01f), "the short way across the back, not 340 degrees round");
+	tu = Turret();
+	TurretStep(tu, 0, 60, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.5f);
+	Expect(Near(tu.pitch, 10, 0.01f), "the gun rises at 20 degrees a second");
+	for (int i = 0; i < 30; i++)
+		TurretStep(tu, 0, 60, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f);
+	Expect(Near(tu.pitch, tank.gunMax, 0.01f), "and stops at its top (+20)");
+	for (int i = 0; i < 30; i++)
+		TurretStep(tu, 0, -80, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f);
+	Expect(Near(tu.pitch, tank.gunMin, 0.01f), "and at its lowest (-10)");
+	tu.pitch = 45; // a gun put out of its limits (a design changed under it) comes back into them
+	TurretStep(tu, 0, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.01f);
+	Expect(tu.pitch <= tank.gunMax, "a gun outside its limits is held to them");
+	Expect(TurretStep(tu, 50, 0, 40, 20, -10, 20, 0) == 0, "no time: no turn");
+	const Type& truck = TypeOf(TYPE_TRUCK);
+	tu = Turret();
+	for (int i = 0; i < 40; i++)
+		TurretStep(tu, 0, 70, truck.traverse, truck.elevate, truck.gunMin, truck.gunMax, 0.1f);
+	Expect(Near(tu.pitch, 50, 0.01f), "the truck's MG to +50");
+}
+
+static void TestCrush()
+{
+	Expect(CrushDamage(CRUSH_MIN, 40) == 0 && CrushDamage(50, 40) == 0, "a crawl pushes, never hurts");
+	Expect(Near(CrushDamage(300, 40), 210, 0.01f), "a tank at 300: 210");
+	Expect(Near(CrushDamage(-300, 40), 210, 0.01f), "backing over a man too");
+	Expect(Near(CrushDamage(300, 10), 52.5f, 0.01f), "a truck at 300: 52.5");
+	Expect(CrushDamage(400, 40) > CrushDamage(300, 40) && CrushDamage(300, 40) > CrushDamage(300, 15), "more by speed, more by mass");
+	Expect(CrushDamage(500, 0) == 0, "no mass: nothing");
+	Expect(RamDamage(RAM_MIN, 40) == 0, "a nudge does no ramming damage");
+	Expect(Near(RamDamage(400, 40), 672, 0.01f) && Near(RamDamage(400, 10), 168, 0.01f), "a ram at 400: 672 from a tank, 168 from a truck");
+}
+
+// A hull on a flat plane, driven for a while.
+struct Drive
+{
+	Motion m;
+	float yaw = 0, x = 0, y = 0;
+	void Run(const Type& t, const Input& in, float seconds, float dt, float slope = 0)
+	{
+		const float top = TypeTop(t);
+		const int steps = (int)(seconds / dt + 0.5f);
+		for (int i = 0; i < steps; i++)
+		{
+			yaw += Step(t, top, m, in, slope, true, false, dt);
+			x += cosf(yaw * RAD) * m.speed * dt;
+			y += sinf(yaw * RAD) * m.speed * dt;
+		}
+	}
+};
+
+static void TestHandling()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Type& apc = TypeOf(TYPE_APC);
+	Input w;
+	w.push = 1;
+	Drive d;
+	d.Run(tank, w, 6, 0.02f);
+	Expect(Near(d.m.speed, TypeTop(tank), 1), "flat out the tank reaches its top speed (465)");
+	Drive slow;
+	slow.Run(tank, w, 6, 0.1f);
+	Expect(Near(slow.m.speed, d.m.speed, 2), "the same at 10 thinks a second as at 50");
+	Drive fast;
+	fast.Run(tank, w, 1, 0.02f);
+	Expect(fast.m.speed > 150 && fast.m.speed < 300, "a second after setting off: under way, not yet at the top");
+	Input s;
+	s.push = -1;
+	Drive r;
+	r.Run(tank, s, 6, 0.02f);
+	Expect(Near(r.m.speed, -TypeTop(tank) * tank.backShare, 1), "backwards at its back share");
+	Input brake;
+	brake.brake = true;
+	d.Run(tank, brake, 1, 0.02f);
+	Expect(d.m.speed == 0, "the brake stops it inside a second");
+
+	Input pivot;
+	pivot.turn = 1;
+	Drive p;
+	p.Run(tank, pivot, 1, 0.02f);
+	Expect(Near(p.yaw, tank.turnRate, 0.5f) && Near(p.x, 0, 0.01f) && Near(p.y, 0, 0.01f), "a tank pivots in place at its turn rate");
+	Input right;
+	right.turn = -1;
+	Drive pr;
+	pr.Run(tank, right, 1, 0.02f);
+	Expect(pr.yaw < -tank.turnRate + 0.5f, "D turns it right");
+	Input fwdLeft;
+	fwdLeft.push = 1;
+	fwdLeft.turn = 1;
+	Drive moving;
+	moving.Run(tank, w, 6, 0.02f);
+	const float before = moving.yaw;
+	moving.Run(tank, fwdLeft, 0.5f, 0.02f);
+	Expect(moving.yaw - before < tank.turnRate * 0.5f * 0.6f, "at speed it turns more slowly than in place");
+
+	Drive still;
+	still.Run(apc, pivot, 1, 0.02f);
+	Expect(Near(still.yaw, 0, 0.001f) && Near(still.m.steer, apc.maxSteer, 0.5f), "a wheeled hull at a standstill steers its wheels, not its body");
+	Drive turning;
+	turning.Run(apc, fwdLeft, 3, 0.02f);
+	Expect(turning.yaw > 30 && turning.y > 0, "driving with the wheels turned: a curve to the left");
+	Input none;
+	turning.Run(apc, none, 1, 0.02f);
+	Expect(Near(turning.m.steer, 0, 0.01f), "let go, the wheels come back straight");
+	Drive back;
+	Input backLeft;
+	backLeft.push = -1;
+	backLeft.turn = 1;
+	back.Run(apc, backLeft, 2, 0.02f);
+	Expect(back.yaw < 0, "backing with the wheels left swings the nose right, as a car does");
+
+	// slopes
+	Drive parked;
+	parked.Run(tank, none, 3, 0.02f, 20);
+	Expect(parked.m.speed == 0, "stopped on a 20 degree slope it stays (HOLD_SLOPE)");
+	Drive rolls;
+	rolls.Run(tank, none, 2, 0.02f, 35);
+	Expect(rolls.m.speed < -20, "on 35 degrees it rolls back down");
+	Drive climb, flat;
+	climb.Run(tank, w, 4, 0.02f, 20);
+	flat.Run(tank, w, 4, 0.02f, 0);
+	Expect(climb.m.speed > 50 && climb.m.speed < flat.m.speed - 30, "it climbs 20 degrees, slower than on the flat");
+	Drive air;
+	air.m.speed = 300;
+	const float turnInAir = Step(tank, TypeTop(tank), air.m, w, 0, false, false, 0.1f);
+	Expect(air.m.speed == 300 && turnInAir == 0, "off the ground nothing drives or turns it");
+	Drive stalled;
+	stalled.m.speed = 0;
+	Step(tank, TypeTop(tank), stalled.m, w, 0, true, true, 0.5f);
+	Expect(stalled.m.speed == 0, "a stalled engine does not drive");
+	Expect(Step(tank, TypeTop(tank), stalled.m, w, 0, true, false, 0) == 0, "no time: no step");
+}
+
+static void TestGround()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	float along[4], across[4];
+	GroundPoints(tank, along, across);
+	Expect(along[0] > 0 && along[2] < 0 && across[0] > 0 && across[1] < 0, "the points: front left, front right, rear left, rear right");
+	float z = 5, pitch = 3, roll = 4;
+	const bool all[4] = {true, true, true, true};
+	const float flat[4] = {10, 10, 10, 10};
+	Expect(Floor(tank, flat, all, z, pitch, roll) == 4 && Near(z, 10, 0.001f) && Near(pitch, 0, 0.001f) && Near(roll, 0, 0.001f), "flat ground: level");
+	const float nose[4] = {30, 30, 10, 10};
+	Floor(tank, nose, all, z, pitch, roll);
+	Expect(pitch > 4 && Near(roll, 0, 0.001f) && Near(z, 20, 0.001f), "the front higher: nose up");
+	const float leftUp[4] = {20, 10, 20, 10};
+	Floor(tank, leftUp, all, z, pitch, roll);
+	Expect(roll > 4 && Near(pitch, 0, 0.001f), "the left higher: the roll lifts the left");
+	const bool some[4] = {true, false, false, false};
+	pitch = 7;
+	Expect(Floor(tank, leftUp, some, z, pitch, roll) == 1 && Near(pitch, 7, 0.001f) && Near(z, 20, 0.001f), "on one point: its height, the tilt kept");
+	const bool nothing[4] = {false, false, false, false};
+	z = 99;
+	Expect(Floor(tank, flat, nothing, z, pitch, roll) == 0 && z == 99, "on none: nothing changes");
+
+	float height = 100, fall = 0;
+	Expect(FallStep(height, fall, true, 100, 0.02f) == 0 && height == 100, "on the floor it stays");
+	float hit = 0;
+	for (int i = 0; i < 100 && hit == 0; i++)
+		hit = FallStep(height, fall, true, 0, 0.02f);
+	Expect(height == 0 && fall == 0 && hit > 300 && hit < 450, "off a 100 unit drop: it lands at about 400 a second");
+	height = 50;
+	FallStep(height, fall, true, 80, 0.02f);
+	Expect(height == 80, "a rise under it lifts it at once");
+	height = 50;
+	fall = 0;
+	FallStep(height, fall, false, 0, 0.1f);
+	Expect(height < 50 && fall < 0, "with no floor it falls");
+	height = 10;
+	FallStep(height, fall, true, 30, 0);
+	Expect(height == 30 && fall == 0, "placed (no time): on its floor");
+}
+
+static void TestHud()
+{
+	Expect(Readiness(10, 9, 3) == 255 && Readiness(10, 10, 3) == 255, "ready: 255");
+	Expect(Readiness(10, 13, 3) == 0, "just fired: 0");
+	Expect(Readiness(10, 11.5f, 3) == 127, "half way: 127");
+	Expect(Readiness(10, 11, 0) == 255, "no interval: ready");
+}
+
+int main()
+{
+	TestTable();
+	TestDesign();
+	TestDamage();
+	TestTreads();
+	TestSeats();
+	TestFrames();
+	TestTurret();
+	TestCrush();
+	TestHandling();
+	TestGround();
+	TestHud();
+	if (g_failed)
+		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);
+	else
+		printf("PASS: %d checks\n", g_checks);
+	return g_failed;
+}

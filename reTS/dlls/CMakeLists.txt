@@ -83,6 +83,8 @@ target_sources(hl PRIVATE
 	ts_mechrocket.cpp
 	h9_attach.cpp
 	h9_car.cpp
+	h9_vehicle.cpp
+	h9_vehicle_calc.h
 	h9_ctxanim.cpp
 	h9_factions.cpp
 	h9_shielding.cpp
@@ -240,6 +242,14 @@ add_executable(race_test EXCLUDE_FROM_ALL
 add_executable(smartlink_test EXCLUDE_FROM_ALL
 	tests/smartlink_test.cpp
 	h9_smartlink_calc.h)
+
+# Strategy's ground vehicles alone, with no engine (h9_vehicle_calc.h, shared with the client): the type table, the design's speed,
+# armour by facing and the hull, repair, the seats, the frames and the turret's traverse, crushing and ramming, the skins and the tread
+# phase, the handling of a tracked and a wheeled hull, the ground and the fall.
+#   cmake --build <dir> --target vehicle_test --config Release, then run vehicle_test
+add_executable(vehicle_test EXCLUDE_FROM_ALL
+	tests/vehicle_test.cpp
+	h9_vehicle_calc.h)
 
 # Rally mode handling maths alone, with no engine (pm_shared/h9_rally.h): top speeds by surface, slides, the
 # handbrake, stopping, symmetry, the texture-name rules.

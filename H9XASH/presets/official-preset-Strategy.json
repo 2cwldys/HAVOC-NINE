@@ -251,19 +251,25 @@
     {
       "kind": "amxx",
       "file": "st_radar.amxx",
-      "sha256": "217b4d6e722317e287a2beb0f5edd74ab99b92e3fb651cca194adcf4066597d9",
+      "sha256": "fda39551aff5be6c3a2ba262687e283daa40efdb7eb7c6f5abf27c4840d3a63b",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_tools.amxx",
-      "sha256": "9278a417b2d3a4871f0fd976cc8a674bb3f3b0bdc06e1405326ec1176851ab5a",
+      "sha256": "9b63beaf9e95a6bd5e0d5e6fd44bc7fba687ec4d248435504c17ad4926b56334",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_units.amxx",
       "sha256": "69bc05c7597eb0cdc18989a65239900ed6d2149db54c598fa5504d4f129bc918",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_vehicles.amxx",
+      "sha256": "dc3fdc694119f1a877a092b0696d2be6b7189b53ab47c49a8d9f04093b7ff2c4",
       "note": "build 1.74"
     },
     {

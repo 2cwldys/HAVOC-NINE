@@ -30,6 +30,7 @@ Deterministic: each sound has its own fixed seed. No third-party material is use
 """
 import os
 import sys
+import struct
 import wave
 
 import numpy as np
@@ -303,13 +304,28 @@ SOUNDS = (
 SEEDS = {name: 9000 + i for i, (name, _, _) in enumerate(SOUNDS)}
 
 
-def write_wav(path, x):
+def write_wav(path, x, loop=False):
     pcm = np.round(np.clip(x, -1.0, 1.0) * 32767).astype('<i2')
     with wave.open(path, 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
+    if loop:
+        add_cue(path)
+
+
+def add_cue(path):
+    """A loop's 'cue ' chunk: one cue point at sample 0. GoldSrc and Xash loop a sound only when its WAV has one (from that point
+    to the end); without it a loop plays once and stops."""
+    with open(path, 'rb') as f:
+        data = bytearray(f.read())
+    # 'cue ', size 28, 1 point: id 0, position 0, chunk 'data', chunk start 0, block start 0, sample offset 0
+    cue = struct.pack('<4sIIII4sIII', b'cue ', 28, 1, 0, 0, b'data', 0, 0, 0)
+    data += cue
+    struct.pack_into('<I', data, 4, len(data) - 8)  # the RIFF size
+    with open(path, 'wb') as f:
+        f.write(data)
 
 
 def db(v):
@@ -323,7 +339,7 @@ def main(out_dir):
         x = make(rng)
         x = x / np.max(np.abs(x)) * PEAK                  # peak at -1 dBFS
         path = os.path.join(out_dir, name + '.wav')
-        write_wav(path, x)
+        write_wav(path, x, is_loop)
         rms = np.sqrt(np.mean(x ** 2))
         line = '%-17s %6.3f s  peak %.3f (%.2f dBFS)  rms %.3f (%.1f dBFS)' % (name, len(x) / SR, np.max(np.abs(x)), db(np.max(np.abs(x))), rms, db(rms))
         if is_loop:

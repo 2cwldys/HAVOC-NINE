@@ -828,16 +828,112 @@ guesses.
     facing. During a refit the vehicle cannot move or fire. Its crew may stay in.
   * A refit also rearms the vehicle. It does not repair: the depot repairs separately, and for free.
 
-8.9.10 Colour skins
-  Every vehicle model ships four skins, as skin families in one .mdl:
-    0  NEUTRAL: weathered grey and olive. Used in the designer's preview, in the lobby display, and on
-       neutral or abandoned hulks.
-    1  MSR blue.
-    2  Insurgent (Insurrection) red.
-    3  WRECKED: burnt black and rust, used for wrecks.
-  Damage between full health and a wreck is shown with smoke and sparks under 50% and 25%, not extra
-  skins. The skins are HAVOC 9's own art (haiku-made, previewed against TS props before install).
+8.9.10 Colour skins (AS BUILT: the models' skins, export-weapons\strategy\vehicles\README.txt)
+  Every vehicle model has its skins as skin families in one .mdl: skin = colour + 3 x damage, and 9 burnt
+  out; a tracked vehicle (the tank) adds 10 x its tread phase (0..2), so the tank has 30 skins and a
+  wheeled one 10.
+    colour  0 NEUTRAL (weathered grey and olive: the designer's preview, a neutral or abandoned vehicle),
+            1 MSR blue, 2 Insurgent (Insurrection) red;
+    damage  0 whole, 1 damaged (under two thirds of its health), 2 heavily damaged (under a third), as the
+            Mech's skins are picked (ts_mechwarrior);
+    9       burnt out.
+  Under a third of its health it smokes and sparks at its fx points; under a fifth of its hull it burns.
+  A destroyed vehicle becomes its WRECK model (st_<v>_wreck.mdl: skin 0 burnt, 1..3 old and rusted, by
+  colour). The skins are HAVOC 9's own art (made by script in Blender and SMAK).
 
+8.10 As built: the vehicle framework (M3, first pass)
+  What exists now. The factory, purchases, requests, designs in the designer, heat, ammunition, stalls,
+  weapon groups, AI crews, the buggy, the artillery, the Mech walker and the drivable command truck's
+  deploy are the next pass (8.10.8); the rules above say what they will be.
+
+8.10.1 The vehicles (reTS: dlls\h9_vehicle.cpp, its table dlls\h9_vehicle_calc.h)
+  Three entity classes, one table row each; the numbers are 8.9.7's stock designs:
+    h9_veh_tank   the stock Tank: medium chassis, Standard engine, 9 of 16 t: top speed 465; hull 2200,
+                  plates 4/2/1 (600 front, 300 each side, 150 rear: 3550 in all); tracked, pivots in
+                  place at 55 degrees a second; 40 t for crushing. Seats: 1 Driver, 2 Gunner (the
+                  turret: the cannon on attack, the coaxial MG on attack2), 3 Commander (the pintle MG
+                  on attack, aimed free, -10 to +60). With the gunner's seat empty the driver lays the
+                  turret and fires both (8.1: the driver fires the main gun). The turret turns 40 degrees
+                  a second, the gun 20, from -10 to +20.
+    h9_veh_apc    the stock APC: top speed 615; hull 1200, plates 3/2/1 (2400 in all); wheeled (the front
+                  wheels steer, 30 degrees); 15 t. Seats: 1 Driver, 2 Gunner (the MG: 90 and 45 degrees a
+                  second, -10 to +45), 3-8 Passengers, who leave behind the ramp (rig.json's exits; the
+                  ramp opens and closes as they board or leave at a stop).
+    h9_veh_truck  the command truck's numbers (8.1, 8.8): top speed 350; 8000 in all (hull 7250, plates
+                  2/1/1); wheeled; 10 t. Seats: 1 Driver, 2 Gunner (the ring's MG, 120 and 60 degrees a
+                  second, -10 to +50), 3-4 Passengers. It is not yet the base's own truck (st_build's
+                  command truck stays the M1 entity): that, and deploying, are the next pass.
+  Weapons: the cannon is a shell on an arc (4500 a second, a quarter of gravity), 350, splash 200 (whole
+  to a quarter of the radius, then down to nothing: the Mech rocket's falloff), one shot every 3 s, a
+  direct hit doing the whole 350 to what it struck; the MGs fire 33 a round, 9 a second, with a spread and
+  a tracer every third round. Bullets and blades do x0.10 to every vehicle (8.1).
+  Damage: a hit lands on its facing (8.9.3: a bullet's own way; a blast's from where it went off, splash
+  from above on the rear), the facing's plates take it, then the hull. At hull 0: an explosion of 200
+  within 300, everyone aboard killed (st_veh_crew_dies 0: put out), and the wreck for st_veh_wreck
+  seconds. Ramming another vehicle (closing faster than 120) hurts both, by the other's mass; infantry in
+  the path is pushed aside, and over 90 a second run over: (speed - 90) / 100 x tons x 2.5 (a tank at 300:
+  210). Friendly fire follows mp_friendlyfire, as for players.
+
+8.10.2 The controls
+  Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the
+  hull). 1-8: to that seat, when it is free. Driver: W/S drive, A/D steer, jump brakes. Gunner and
+  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
+  (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
+
+8.10.3 The view and the client (client.dll, h9_vehicle_view.cpp)
+  A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
+  his own mouse look, worked out on the client from the vehicle as it is drawn, so looking costs no
+  delay; the turret follows on the server at its rate, and the HUD marks where the gun points as well as
+  the crosshair. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the
+  seats. Every vehicle in view puffs exhaust, and raises dust at speed (cl_h9_veh_fx). His own guns
+  predict nothing while seated, and his movement keys reach the server only as the vehicle's buttons.
+  PREDICTION: the vehicle is not predicted. It moves on the server (50 steps a second while it moves)
+  and is drawn interpolated, as any entity, so the driver sees his input after his ping plus the
+  interpolation (about 100 ms). Full prediction would put the vehicle's handling into pm_shared, as the
+  rally car is (the player IS the vehicle there), with the hull, the ground traces and the crew carried
+  in the predicted player state; the m_pTank path has no place for that, so it is left for later.
+
+8.10.4 Networking
+  Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)
+  and the sequences (idle, drive at a rate by the speed, fire, the ramp, deployed) go as any entity's.
+  The animation frame is sent again only when the sequence or the rate changes, so a vehicle at a
+  steady speed costs nothing for its animation; an empty one's engine is off and its idle stands still.
+  The engine, track and turret loops change pitch or volume at most every 0.15 s. The crew's HUD message
+  goes to the crew alone, at most 5 times a second and only when it changed. Damage smoke and sparks are
+  temporary entities to the PVS, one every 0.6 s a damaged vehicle.
+
+8.10.5 For the plugins (no shared code: entities, keys, pev fields and server commands)
+  Keys at spawn: side 0|1|2, steal, crewdies, wrecktime, and the design's hooks: hull, plates "F S R",
+  power, weight, maxweight, design (a name). pev: team the side, iuser1 the type, iuser2 the seats taken,
+  iuser3 1 once a wreck, health and max_health, euser1..4 seats 1..4, enemy its last attacker.
+  Server commands: h9_veh_board, h9_veh_leave, h9_veh_repair, h9_veh_remove, h9_veh_deploy, h9_veh_list
+  (COMMANDS.txt). Models, sprites and sounds are precached only on h9_st_ maps (or a map that places a
+  vehicle): anywhere else a vehicle removes itself, and nothing in any other mode changes.
+
+8.10.6 st_vehicles.amxx (include\st_api.inc, the ST_VEHICLES block)
+  Natives: st_vehicle_spawn (type, side, place, yaw, the design's string), st_vehicle_despawn,
+  st_vehicle_max, st_vehicle_info, st_vehicle_of, st_vehicle_list, st_vehicle_board, st_vehicle_unboard,
+  st_vehicle_seat, st_vehicle_repair, st_vehicle_deploy. Forwards: st_vehicle_spawned,
+  st_vehicle_destroyed (with the killer; the side is told in chat), st_vehicle_crew, st_vehicle_kill.
+  The Sapper's Torch repairs a vehicle of the side (st_tools: a stroke on a vehicle is st_vehicle_repair)
+  at st_repair_rate_vehicle a second, an Engineer st_build_eng_rate times as fast, the hull first. The
+  radar (st_radar) shows the side's own vehicles, and the enemy's for st_spot_hold seconds after the side
+  saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list.
+
+8.10.7 Boarding for the AI (the contract of 14.3's board and unload)
+  A unit boards with st_vehicle_board(unit, ent, seat): an RCBot is a player and takes the seat, or the
+  nearest free one; st_vehicle_unboard puts it out. An msscript soldier cannot take a seat yet. Seats are
+  filled passengers first, then gunners, then drivers (M3's AI order). st_units still answers board and
+  unload with "not yet": walking a unit to the vehicle and seating it is the next pass.
+
+8.10.8 The next pass
+  - The Vehicle Factory (5.1): building a vehicle from the pool with the caps (8.1), the queue, the pad,
+    requests and their approval (8.2), the design library and the designer (8.9.8), refits (8.9.9).
+  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); open seats that can be shot (8.1).
+  - AI crews: st_units' board and unload, RCBot seats and driving, msscript soldiers in seats (14).
+  - The command truck as this truck: the commander drives it, deploys it, and it stays the win target.
+  - The Mech walker (8.5): ARP_H9Mech's enter and exit, its own arms, as a vehicle type.
+  - The buggy, the artillery piece (8.4), helicopters (M4).
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
@@ -1571,6 +1667,9 @@ countdown.
   st_veh_queue                 3      orders a factory holds                                          live
   st_veh_reserve               30     seconds a requested vehicle is kept for its requester           live
   st_veh_steal                 0      1: the enemy may enter a side's vehicles                        live
+  st_vehicles                  1      0: the plugins spawn and track no vehicle (8.10)                live
+  st_veh_wreck                 60     seconds a wreck stays (8.1)                                     live
+  st_veh_crew_dies             1      1: everyone aboard dies with the vehicle; 0: put out (8.1)      live
   st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
   st_veh_recycle               0.25   refund for a recycled vehicle                                   live
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live

@@ -18,7 +18,8 @@
  *     origin    the point the stroke touched; bparam1 1 when it touched something
  * A stroke on an entity is st_build_work(id, ent, 0): st_build decides whether it counts (his side's frame or damaged building,
  * within st_eng_range, in play) and how fast (rate 0: st_build_eng_rate for an Engineer, 100 for anyone else), and holds the
- * stroke for 0.3 seconds, longer than the torch's 0.2 between strokes. A press of the kit is st_build_menu(id): st_build opens
+ * stroke for 0.3 seconds, longer than the torch's 0.2 between strokes. A stroke on a vehicle (h9_veh_*, M3) is st_vehicle_repair(id,
+ * ent) instead: st_vehicles repairs his side's vehicle at st_repair_rate_vehicle a second (8.2). A press of the kit is st_build_menu(id): st_build opens
  * the menu with what he may place, or tells him why not. Nothing a client sends reaches this: the event is the server's own.
  *
  * ONLY IN STRATEGY. Off an h9_st_ map the event is not precached, the hook is not made and nothing here runs; with ts_strategy or
@@ -43,6 +44,7 @@
 new g_event;                    // the event's index; 0 off a Strategy map
 new g_maxplayers;
 new bool:g_have_build = true;   // cleared by the native filter when st_build (or the core) is missing
+new bool:g_have_veh = true;     // cleared by the native filter when st_vehicles is missing
 
 public plugin_natives()
 {
@@ -54,6 +56,11 @@ public native_filter(const name[], index, trap)
 {
 	if (!trap)
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_vehicle_", 11))
+	{
+		g_have_veh = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3))
@@ -84,10 +91,10 @@ public plugin_init()
 	}
 }
 
-/// A stroke of the torch goes to st_build_work, a press of the kit to st_build_menu.
+/// A stroke of the torch goes to st_build_work (to st_vehicle_repair on a vehicle), a press of the kit to st_build_menu.
 public fw_playback(flags, invoker, eventid, Float:delay, Float:origin[3], Float:angles[3], Float:f1, Float:f2, i1, i2, b1, b2)
 {
-	if (eventid != g_event || g_event <= 0 || !g_have_build || invoker < 1 || invoker > g_maxplayers)
+	if (eventid != g_event || g_event <= 0 || invoker < 1 || invoker > g_maxplayers)
 	{
 		return FMRES_IGNORED;
 	}
@@ -99,12 +106,30 @@ public fw_playback(flags, invoker, eventid, Float:delay, Float:origin[3], Float:
 	{
 		if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1))
 		{
-			st_build_work(invoker, i1, 0);
+			if (is_vehicle(i1))
+			{
+				if (g_have_veh)
+				{
+					st_vehicle_repair(invoker, i1);
+				}
+			}
+			else if (g_have_build)
+			{
+				st_build_work(invoker, i1, 0);
+			}
 		}
 	}
-	else if (i2 == TL_KIT)
+	else if (i2 == TL_KIT && g_have_build)
 	{
 		st_build_menu(invoker);
 	}
 	return FMRES_IGNORED;
+}
+
+/// A Strategy vehicle of reTS (h9_veh_tank, h9_veh_apc, h9_veh_truck; not its shell).
+bool:is_vehicle(ent)
+{
+	new cls[16];
+	pev(ent, pev_classname, cls, charsmax(cls));
+	return equal(cls, "h9_veh_", 7) && !equal(cls, "h9_veh_shell");
 }

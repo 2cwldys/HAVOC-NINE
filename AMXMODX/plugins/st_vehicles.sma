@@ -1,0 +1,783 @@
+/*
+ * st_vehicles.sma -- STRATEGY: the ground vehicles, the plugins' side (docs\STRATEGY.txt 8; M3).
+ *
+ * THE VEHICLES are entities of H9's reTS (dlls\h9_vehicle.cpp, SDK-licensed): h9_veh_tank, h9_veh_apc and h9_veh_truck. reTS drives
+ * them, seats their crews, fires their guns, takes their damage by facing and leaves their wrecks. reTS and the plugins (GPL) meet only
+ * through entities, keys, pev fields and server commands, never shared code:
+ *   spawn     this plugin makes the entity (CreateNamedEntity), sets its place and its keys (side, steal, crewdies, wrecktime, and the
+ *             design's hooks hull, plates, power, weight, maxweight, design) and spawns it. reTS removes one it cannot dress (a map that
+ *             is not Strategy's and placed none: its models are not precached).
+ *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck); iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
+ *             health / max_health; euser1..4 the players in seats 1..4; enemy the last player who hurt it (its killer once a wreck).
+ *   commands  h9_veh_board <player> <vehicle> [seat], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>, h9_veh_remove <vehicle>,
+ *             h9_veh_deploy <vehicle> <0|1>
+ *
+ * WHAT IT DOES
+ *   - keeps the match's vehicles in a table (handles 1 to ST_VEH_MAX), its own spawns and any other a map or an admin made;
+ *   - natives for the other plugins (st_api.inc's ST_VEHICLES block): spawn and despawn by type and side, the table, boarding and
+ *     unboarding (a bot is a player: st_units seats its RCBots through st_vehicle_board), repair by the Sapper's Torch (st_tools calls
+ *     st_vehicle_repair for a stroke on a vehicle), deploy;
+ *   - forwards: st_vehicle_spawned, st_vehicle_destroyed (with the killer), st_vehicle_crew (a seat taken or left), st_vehicle_kill (a
+ *     kill made from a vehicle's seat), so the core and the radar hear of them; the side is told in chat when one of its vehicles falls;
+ *   - the admin's test: amx_st_vehicle <tank|apc|truck> [side] spawns one at his aim; amx_st_vehicle remove takes away the one he aims
+ *     at; amx_st_vehicle list.
+ * The factory, purchases, requests and designs come with the next M3 pass: they spawn through st_vehicle_spawn (its design string is
+ * the hook) and pay with st_pool_spend; nothing here charges anyone.
+ *
+ * ONLY IN STRATEGY: nothing runs, and no command answers but to say so, unless st_active(). Off Strategy maps reTS makes no vehicle.
+ *
+ * Written to the same rules as ts_matchmode.sma: ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt).
+ * Nothing in it is taken from another game's code.
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <tsm_api>
+#include <st_api>
+
+#define PLUGIN  "ST Vehicles"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+#define SV_SLOTS        129
+#define SV_TICK         0.25    // seconds between two looks at the vehicles
+#define SV_TASK_TICK    83400
+#define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
+#define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
+
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck" };
+
+new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
+new g_type[ST_VEH_MAX + 1];
+new g_vside[ST_VEH_MAX + 1];
+new bool:g_wreck[ST_VEH_MAX + 1];
+new g_crew[ST_VEH_MAX + 1][ST_VEH_SEATS]; // the player in each seat as last seen (0 none)
+new g_max;                          // the highest handle in use this match
+new g_maxplayers;
+new g_ticks;
+new bool:g_have_core = true;        // the core's natives (ts_strategy); cleared by the native filter when it is missing
+
+new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair;
+new g_cv_eng_rate;                  // st_build's st_build_eng_rate, when it is there
+new g_fw_spawned, g_fw_destroyed, g_fw_crew, g_fw_kill;
+
+/* ---- start ---------------------------------------------------------------------------------------------------------------- */
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+	register_library("st_vehicles");
+	register_native("st_vehicle_spawn", "nat_spawn");
+	register_native("st_vehicle_despawn", "nat_despawn");
+	register_native("st_vehicle_max", "nat_max");
+	register_native("st_vehicle_info", "nat_info");
+	register_native("st_vehicle_of", "nat_of");
+	register_native("st_vehicle_list", "nat_list");
+	register_native("st_vehicle_board", "nat_board");
+	register_native("st_vehicle_unboard", "nat_unboard");
+	register_native("st_vehicle_seat", "nat_seat");
+	register_native("st_vehicle_repair", "nat_repair");
+	register_native("st_vehicle_deploy", "nat_deploy");
+}
+
+// The core's natives and the match mode's (missing: inert).
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+	g_cv_on         = register_cvar("st_vehicles",            "1");    // 0: no vehicle is spawned or tracked by the plugins
+	g_cv_steal      = register_cvar("st_veh_steal",           "0");    // 1: the enemy may climb into a side's vehicles (8.2)
+	g_cv_wreck      = register_cvar("st_veh_wreck",           "60");   // seconds a wreck stays (8.1)
+	g_cv_crew_dies  = register_cvar("st_veh_crew_dies",       "1");    // 1: everyone aboard dies when it is destroyed (8.1); 0: put out
+	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
+	g_maxplayers = get_maxplayers();
+
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_event("DeathMsg", "ev_death", "a");
+
+	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_destroyed = CreateMultiForward("st_vehicle_destroyed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_crew      = CreateMultiForward("st_vehicle_crew", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_kill      = CreateMultiForward("st_vehicle_kill", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	set_task(SV_TICK, "task_tick", SV_TASK_TICK, _, _, "b");
+}
+
+public plugin_cfg()
+{
+	g_cv_eng_rate = get_cvar_pointer("st_build_eng_rate");
+}
+
+bool:active()
+{
+	return g_have_core && get_pcvar_num(g_cv_on) != 0 && st_active();
+}
+
+/* ---- the table -------------------------------------------------------------------------------------------------------------- */
+
+/// The vehicle type (ST_VEH_*) of an entity by its classname; 0 for anything else.
+type_of_ent(ent)
+{
+	if (ent <= g_maxplayers || !pev_valid(ent))
+	{
+		return 0;
+	}
+	new cls[24];
+	pev(ent, pev_classname, cls, charsmax(cls));
+	for (new t = 1; t <= ST_VEH_TYPES; t++)
+	{
+		if (equal(cls, g_classes[t]))
+		{
+			return t;
+		}
+	}
+	return 0;
+}
+
+/// The type a name names ("tank", "apc", "truck", any case; or the classname); 0 for none.
+type_by_name(const name[])
+{
+	for (new t = 1; t <= ST_VEH_TYPES; t++)
+	{
+		if (equali(name, g_names[t]) || equali(name, g_classes[t]))
+		{
+			return t;
+		}
+	}
+	return 0;
+}
+
+handle_of(ent)
+{
+	if (ent <= 0)
+	{
+		return 0;
+	}
+	for (new h = 1; h <= g_max; h++)
+	{
+		if (g_ent[h] == ent)
+		{
+			return h;
+		}
+	}
+	return 0;
+}
+
+/// Puts a vehicle in the table (once); its handle, 0 when the table is full.
+register_vehicle(ent)
+{
+	new h = handle_of(ent);
+	if (h)
+	{
+		return h;
+	}
+	new t = type_of_ent(ent);
+	if (!t)
+	{
+		return 0;
+	}
+	for (h = 1; h <= ST_VEH_MAX; h++)
+	{
+		if (!g_ent[h])
+		{
+			break;
+		}
+	}
+	if (h > ST_VEH_MAX)
+	{
+		return 0;
+	}
+	g_ent[h] = ent;
+	g_type[h] = t;
+	g_vside[h] = pev(ent, pev_team);
+	g_wreck[h] = pev(ent, pev_iuser3) != 0;
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		g_crew[h][s] = 0;
+	}
+	if (h > g_max)
+	{
+		g_max = h;
+	}
+	new ret;
+	ExecuteForward(g_fw_spawned, ret, ent, t, g_vside[h]);
+	return h;
+}
+
+free_handle(h)
+{
+	g_ent[h] = 0;
+	g_type[h] = 0;
+	g_wreck[h] = false;
+	while (g_max > 0 && !g_ent[g_max])
+	{
+		g_max--;
+	}
+}
+
+/// The players in a vehicle's seats now: seats 1..4 from euser1..4; the rest, players held by it (their owner) for the seats left.
+read_crew(ent, crew[ST_VEH_SEATS])
+{
+	new bits = pev(ent, pev_iuser2);
+	new fields[4] = { pev_euser1, pev_euser2, pev_euser3, pev_euser4 };
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		crew[s] = 0;
+	}
+	for (new s = 0; s < 4; s++)
+	{
+		new p = pev(ent, fields[s]);
+		crew[s] = (p >= 1 && p <= g_maxplayers && (bits & (1 << s))) ? p : 0;
+	}
+	if (bits >> 4)
+	{
+		for (new p = 1; p <= g_maxplayers; p++)
+		{
+			if (!is_user_connected(p) || pev(p, pev_owner) != ent || crew[0] == p || crew[1] == p || crew[2] == p || crew[3] == p)
+			{
+				continue;
+			}
+			for (new s = 4; s < ST_VEH_SEATS; s++)
+			{
+				if ((bits & (1 << s)) && !crew[s])
+				{
+					crew[s] = p;
+					break;
+				}
+			}
+		}
+	}
+}
+
+/* ---- the tick: wrecks, crews, strays -------------------------------------------------------------------------------------- */
+
+public task_tick()
+{
+	if (!active())
+	{
+		return;
+	}
+	g_ticks++;
+	if (g_ticks % SV_SCAN_EVERY == 0)
+	{
+		for (new t = 1; t <= ST_VEH_TYPES; t++)
+		{
+			new ent = 0;
+			while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", g_classes[t])) > 0)
+			{
+				if (!handle_of(ent) && !(pev(ent, pev_flags) & FL_KILLME))
+				{
+					register_vehicle(ent);
+				}
+			}
+		}
+	}
+	new crew[ST_VEH_SEATS], ret;
+	for (new h = 1; h <= g_max; h++)
+	{
+		new ent = g_ent[h];
+		if (!ent)
+		{
+			continue;
+		}
+		if (!pev_valid(ent) || type_of_ent(ent) != g_type[h])
+		{
+			// gone (its wreck's time is up, or removed): its crew, if any was left, has left
+			for (new s = 0; s < ST_VEH_SEATS; s++)
+			{
+				if (g_crew[h][s])
+				{
+					ExecuteForward(g_fw_crew, ret, ent, g_crew[h][s], s + 1, 0);
+					g_crew[h][s] = 0;
+				}
+			}
+			free_handle(h);
+			continue;
+		}
+		read_crew(ent, crew);
+		for (new s = 0; s < ST_VEH_SEATS; s++)
+		{
+			if (crew[s] == g_crew[h][s])
+			{
+				continue;
+			}
+			if (g_crew[h][s])
+			{
+				ExecuteForward(g_fw_crew, ret, ent, g_crew[h][s], s + 1, 0);
+			}
+			if (crew[s])
+			{
+				ExecuteForward(g_fw_crew, ret, ent, crew[s], s + 1, 1);
+			}
+			g_crew[h][s] = crew[s];
+		}
+		if (!g_wreck[h] && pev(ent, pev_iuser3))
+		{
+			g_wreck[h] = true;
+			new killer = pev(ent, pev_enemy);
+			if (killer < 1 || killer > g_maxplayers)
+			{
+				killer = 0;
+			}
+			ExecuteForward(g_fw_destroyed, ret, ent, g_type[h], g_vside[h], killer);
+			tell_side(g_vside[h], killer, g_type[h]);
+		}
+	}
+}
+
+tell_side(side, killer, type)
+{
+	if (side != 1 && side != 2)
+	{
+		return;
+	}
+	new name[32];
+	if (killer)
+	{
+		get_user_name(killer, name, charsmax(name));
+	}
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_connected(p) && !is_user_bot(p) && pev(p, pev_team) == side)
+		{
+			if (killer)
+			{
+				client_print(p, print_chat, "[ST] Our %s was destroyed by %s.", g_titles[type], name);
+			}
+			else
+			{
+				client_print(p, print_chat, "[ST] Our %s was destroyed.", g_titles[type]);
+			}
+		}
+	}
+}
+
+/// A kill made from a vehicle's seat: the killer is held by it (his owner), so st_vehicle_kill names the vehicle.
+public ev_death()
+{
+	if (!active())
+	{
+		return;
+	}
+	new killer = read_data(1), victim = read_data(2);
+	if (killer < 1 || killer > g_maxplayers || killer == victim || !is_user_connected(killer))
+	{
+		return;
+	}
+	new ent = pev(killer, pev_owner);
+	if (ent > g_maxplayers && handle_of(ent))
+	{
+		new ret;
+		ExecuteForward(g_fw_kill, ret, ent, killer, victim);
+	}
+}
+
+/* ---- spawning ------------------------------------------------------------------------------------------------------------- */
+
+kv_set(ent, const classname[], const key[], const value[])
+{
+	set_kvd(0, KV_ClassName, classname);
+	set_kvd(0, KV_KeyName, key);
+	set_kvd(0, KV_Value, value);
+	set_kvd(0, KV_fHandled, 0);
+	dllfunc(DLLFunc_KeyValue, ent, 0);
+}
+
+/// Makes a vehicle: type ST_VEH_*, side 0..2, standing at origin facing yaw. design: "key value" pairs over the stock design (the
+/// factory's hook: "hull 2600 plates 6 3 2 power 1.25"), or "". Returns its entity, 0 when reTS refused it.
+spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
+{
+	if (type < 1 || type > ST_VEH_TYPES)
+	{
+		return 0;
+	}
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, g_classes[type]));
+	if (ent <= 0)
+	{
+		return 0;
+	}
+	new Float:angles[3];
+	angles[1] = yaw;
+	set_pev(ent, pev_origin, origin);
+	set_pev(ent, pev_angles, angles);
+	new value[16];
+	num_to_str(clamp(side, 0, 2), value, charsmax(value));
+	kv_set(ent, g_classes[type], "side", value);
+	num_to_str(get_pcvar_num(g_cv_steal) ? 1 : 0, value, charsmax(value));
+	kv_set(ent, g_classes[type], "steal", value);
+	num_to_str(get_pcvar_num(g_cv_crew_dies) ? 1 : 0, value, charsmax(value));
+	kv_set(ent, g_classes[type], "crewdies", value);
+	num_to_str(clamp(get_pcvar_num(g_cv_wreck), 1, 3600), value, charsmax(value));
+	kv_set(ent, g_classes[type], "wrecktime", value);
+	apply_design(ent, g_classes[type], design);
+	dllfunc(DLLFunc_Spawn, ent);
+	if (!pev_valid(ent) || (pev(ent, pev_flags) & FL_KILLME))
+	{
+		return 0;
+	}
+	register_vehicle(ent);
+	return ent;
+}
+
+/// The design string: words, "key value" (plates takes three values), each handed to reTS as a key.
+apply_design(ent, const classname[], const design[])
+{
+	new rest[160], left[160], key[16], value[48];
+	copy(rest, charsmax(rest), design);
+	trim(rest);
+	while (rest[0])
+	{
+		copy(left, charsmax(left), rest);
+		strtok(left, key, charsmax(key), rest, charsmax(rest), ' ', 1);
+		if (!key[0])
+		{
+			break;
+		}
+		new parts = equali(key, "plates") ? 3 : 1;
+		value[0] = 0;
+		for (new i = 0; i < parts && rest[0]; i++)
+		{
+			new word[16];
+			copy(left, charsmax(left), rest);
+			strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
+			if (i)
+			{
+				add(value, charsmax(value), " ");
+			}
+			add(value, charsmax(value), word);
+		}
+		if (equali(key, "hull") || equali(key, "plates") || equali(key, "power") || equali(key, "weight") || equali(key, "maxweight") ||
+			equali(key, "design"))
+		{
+			kv_set(ent, classname, key, value);
+		}
+	}
+}
+
+/* ---- natives (st_api.inc's ST_VEHICLES block) ------------------------------------------------------------------------------ */
+
+/// st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0.0, const design[] = ""): the entity, 0 refused.
+public nat_spawn(plugin, params)
+{
+	if (!active())
+	{
+		return 0;
+	}
+	new name[24], design[160], Float:origin[3];
+	get_string(1, name, charsmax(name));
+	get_array_f(3, origin, 3);
+	if (params >= 5)
+	{
+		get_string(5, design, charsmax(design));
+	}
+	return spawn_vehicle(type_by_name(name), get_param(2), origin, params >= 4 ? get_param_f(4) : 0.0, design);
+}
+
+/// st_vehicle_despawn(ent): takes it away now, its crew put out first. 1 when it was a vehicle.
+public nat_despawn(plugin, params)
+{
+	new ent = get_param(1);
+	if (!type_of_ent(ent))
+	{
+		return 0;
+	}
+	server_cmd("h9_veh_remove %d", ent);
+	server_exec();
+	return 1;
+}
+
+public nat_max(plugin, params)
+{
+	return g_max;
+}
+
+/// st_vehicle_info(handle, &ent, &type, &side, &bool:alive, &crew, &Float:health, &Float:maxhealth): 1 when the handle holds one.
+public nat_info(plugin, params)
+{
+	new h = get_param(1);
+	if (h < 1 || h > g_max || !g_ent[h] || !pev_valid(g_ent[h]))
+	{
+		return 0;
+	}
+	new ent = g_ent[h];
+	set_param_byref(2, ent);
+	set_param_byref(3, g_type[h]);
+	set_param_byref(4, g_vside[h]);
+	set_param_byref(5, (pev(ent, pev_iuser3) == 0) ? 1 : 0);
+	set_param_byref(6, pev(ent, pev_iuser2));
+	new Float:hp, Float:most;
+	pev(ent, pev_health, hp);
+	pev(ent, pev_max_health, most);
+	set_float_byref(7, hp);
+	set_float_byref(8, most);
+	return 1;
+}
+
+public nat_of(plugin, params)
+{
+	return handle_of(get_param(1));
+}
+
+/// st_vehicle_list(side, out[], max, bool:wrecks = false): the vehicles of a side (0: every side), standing unless wrecks.
+public nat_list(plugin, params)
+{
+	new side = get_param(1), most = get_param(3), bool:wrecks = params >= 4 && get_param(4) != 0;
+	new out[ST_VEH_MAX], n = 0;
+	for (new h = 1; h <= g_max && n < most && n < ST_VEH_MAX; h++)
+	{
+		new ent = g_ent[h];
+		if (!ent || !pev_valid(ent) || (side && g_vside[h] != side) || (!wrecks && pev(ent, pev_iuser3)))
+		{
+			continue;
+		}
+		out[n++] = ent;
+	}
+	if (n)
+	{
+		set_array(2, out, n);
+	}
+	return n;
+}
+
+/// st_vehicle_board(id, ent, seat = 0): seats a player (a bot, a test) in seat 1..8, or the nearest free one (0). 1 when he sat.
+public nat_board(plugin, params)
+{
+	new id = get_param(1), ent = get_param(2), seat = params >= 3 ? get_param(3) : 0;
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_alive(id) || !type_of_ent(ent) || pev(ent, pev_iuser3))
+	{
+		return 0;
+	}
+	new side = pev(ent, pev_team);
+	if (side && pev(id, pev_team) != side && !get_pcvar_num(g_cv_steal))
+	{
+		return 0;
+	}
+	if (seat > 0)
+	{
+		server_cmd("h9_veh_board %d %d %d", id, ent, seat);
+	}
+	else
+	{
+		server_cmd("h9_veh_board %d %d", id, ent);
+	}
+	server_exec();
+	return pev(id, pev_owner) == ent ? 1 : 0;
+}
+
+/// st_vehicle_unboard(id): out of his seat, beside the vehicle. 1 when he was in one.
+public nat_unboard(plugin, params)
+{
+	new id = get_param(1);
+	if (id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		return 0;
+	}
+	new ent = pev(id, pev_owner);
+	if (!type_of_ent(ent))
+	{
+		return 0;
+	}
+	server_cmd("h9_veh_leave %d", id);
+	server_exec();
+	return 1;
+}
+
+/// st_vehicle_seat(id, &seat): the vehicle he sits in (0 none) and his seat, 1..8.
+public nat_seat(plugin, params)
+{
+	new id = get_param(1);
+	set_param_byref(2, 0);
+	if (id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		return 0;
+	}
+	new ent = pev(id, pev_owner);
+	new h = type_of_ent(ent) ? handle_of(ent) : 0;
+	if (!h)
+	{
+		return 0;
+	}
+	new crew[ST_VEH_SEATS];
+	read_crew(ent, crew);
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		if (crew[s] == id)
+		{
+			set_param_byref(2, s + 1);
+			return ent;
+		}
+	}
+	return 0;
+}
+
+/// st_vehicle_repair(id, ent): one stroke of the Sapper's Torch on a vehicle (st_tools), at st_repair_rate_vehicle hp a second over
+/// the stroke, an Engineer st_build_eng_rate times as fast. Only his own side's, within reach, in play. 1 when it counted.
+public nat_repair(plugin, params)
+{
+	new id = get_param(1), ent = get_param(2);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_alive(id) || !type_of_ent(ent) || pev(ent, pev_iuser3))
+	{
+		return 0;
+	}
+	if (st_phase() != ST_PHASE_PLAY || pev(ent, pev_team) != pev(id, pev_team))
+	{
+		return 0;
+	}
+	new Float:hp, Float:most;
+	pev(ent, pev_health, hp);
+	pev(ent, pev_max_health, most);
+	if (hp >= most)
+	{
+		return 0;
+	}
+	new Float:rate = get_pcvar_float(g_cv_repair) * SV_TOOL_STROKE;
+	new eng = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	if (eng > 0 && tsm_class_of(id) == eng && g_cv_eng_rate)
+	{
+		rate *= floatmax(get_pcvar_float(g_cv_eng_rate), 1.0);
+	}
+	server_cmd("h9_veh_repair %d %.1f", ent, rate);
+	server_exec();
+	return 1;
+}
+
+/// st_vehicle_deploy(ent, bool:on): the APC's deployed pose (it cannot move; the mobile spawn's, 11.2). 1 when it was a vehicle.
+public nat_deploy(plugin, params)
+{
+	new ent = get_param(1);
+	if (!type_of_ent(ent))
+	{
+		return 0;
+	}
+	server_cmd("h9_veh_deploy %d %d", ent, get_param(2) ? 1 : 0);
+	server_exec();
+	return 1;
+}
+
+/* ---- the admin's test --------------------------------------------------------------------------------------------------------- */
+
+/// Where the admin aims: the floor under the point his look meets (4096 units), and the vehicle there if he aims at one.
+aim_point(id, Float:at[3], &hit)
+{
+	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3];
+	pev(id, pev_origin, eye);
+	pev(id, pev_view_ofs, ofs);
+	eye[0] += ofs[0];
+	eye[1] += ofs[1];
+	eye[2] += ofs[2];
+	pev(id, pev_v_angle, ang);
+	engfunc(EngFunc_MakeVectors, ang);
+	global_get(glb_v_forward, dir);
+	for (new i = 0; i < 3; i++)
+	{
+		end[i] = eye[i] + dir[i] * 4096.0;
+	}
+	new tr = create_tr2();
+	engfunc(EngFunc_TraceLine, eye, end, DONT_IGNORE_MONSTERS, id, tr);
+	get_tr2(tr, TR_vecEndPos, at);
+	hit = get_tr2(tr, TR_pHit);
+	// the floor under that point
+	new Float:down[3];
+	down[0] = at[0] - dir[0] * 16.0;
+	down[1] = at[1] - dir[1] * 16.0;
+	down[2] = at[2] - 1024.0;
+	new Float:from[3];
+	from[0] = down[0];
+	from[1] = down[1];
+	from[2] = at[2] + 8.0;
+	engfunc(EngFunc_TraceLine, from, down, IGNORE_MONSTERS, id, tr);
+	get_tr2(tr, TR_vecEndPos, at);
+	free_tr2(tr);
+	at[2] += 4.0;
+}
+
+public cmd_vehicle(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 2))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!active())
+	{
+		console_print(id, "[ST] Vehicles are only on a Strategy map (h9_st_), with st_vehicles 1.");
+		return PLUGIN_HANDLED;
+	}
+	new arg[16];
+	read_argv(1, arg, charsmax(arg));
+	if (equali(arg, "list"))
+	{
+		for (new h = 1; h <= g_max; h++)
+		{
+			if (g_ent[h] && pev_valid(g_ent[h]))
+			{
+				new Float:hp;
+				pev(g_ent[h], pev_health, hp);
+				console_print(id, "  %d: #%d %s side %d health %.0f%s", h, g_ent[h], g_titles[g_type[h]], g_vside[h], hp,
+					pev(g_ent[h], pev_iuser3) ? " (wreck)" : "");
+			}
+		}
+		return PLUGIN_HANDLED;
+	}
+	if (id < 1 || !is_user_alive(id))
+	{
+		console_print(id, "[ST] Use it from the game, alive: the vehicle stands where you aim.");
+		return PLUGIN_HANDLED;
+	}
+	new Float:at[3], hit;
+	aim_point(id, at, hit);
+	if (equali(arg, "remove"))
+	{
+		if (hit > g_maxplayers && type_of_ent(hit))
+		{
+			server_cmd("h9_veh_remove %d", hit);
+			server_exec();
+			console_print(id, "[ST] Removed.");
+		}
+		else
+		{
+			console_print(id, "[ST] Aim at a vehicle.");
+		}
+		return PLUGIN_HANDLED;
+	}
+	new type = type_by_name(arg);
+	if (!type)
+	{
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck> [side 0-2] | remove | list");
+		return PLUGIN_HANDLED;
+	}
+	new side = pev(id, pev_team);
+	if (read_argc() > 2)
+	{
+		new s[4];
+		read_argv(2, s, charsmax(s));
+		side = str_to_num(s);
+	}
+	new Float:ang[3];
+	pev(id, pev_v_angle, ang);
+	new ent = spawn_vehicle(type, clamp(side, 0, 2), at, ang[1], "");
+	if (ent)
+	{
+		console_print(id, "[ST] A %s of side %d, #%d.", g_titles[type], clamp(side, 0, 2), ent);
+		log_amx("amx_st_vehicle: %s side %d at %.0f %.0f %.0f", g_titles[type], clamp(side, 0, 2), at[0], at[1], at[2]);
+	}
+	else
+	{
+		console_print(id, "[ST] reTS refused it (its models are not on this map's precache list: is this an h9_st_ map?).");
+	}
+	return PLUGIN_HANDLED;
+}

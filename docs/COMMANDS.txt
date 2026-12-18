@@ -5306,6 +5306,41 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_view                     (admin, ADMIN_KICK)
      st_command's build, and who has the view and who is in it.
 
+ STRATEGY'S VEHICLES  (reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck; st_vehicles.amxx;
+ docs\STRATEGY.txt 8.10)
+
+ In a vehicle: the use key on it takes the free seat nearest you, and gets
+ you out again. The number keys 1-8 move you to a free seat. The driver:
+ W/S drive, A/D steer (a tank pivots in place), jump brakes. A gunner: the
+ mouse aims (the turret follows at its own rate), attack fires the
+ turret's first gun (the tank's cannon), attack2 its second (the coaxial
+ MG). The tank's commander fires his pintle MG with attack; with nobody in
+ the tank's gunner seat its driver lays the turret and fires both. R
+ switches the camera: your seat's eye or behind the vehicle.
+
+ amx_st_vehicle <tank|apc|truck> [<side 0-2>]   (admin, ADMIN_CFG)
+     A vehicle where you aim, facing your way; side: yours unless given
+     (0 neutral: anyone may climb in). Only on a Strategy map.
+ amx_st_vehicle remove           (admin, ADMIN_CFG)
+     Take away the vehicle you aim at (its crew put out first).
+ amx_st_vehicle list             (admin, ADMIN_CFG)
+     st_vehicles' table: each vehicle, its side and health.
+ h9_veh_seat <1-8>               (client; sent by the number keys in a
+                                 vehicle) move to that seat when it is free
+ h9_veh_camera                   (client) switch the vehicle camera, as R
+ h9_veh_board <player> <vehicle> [<seat 1-8>]   (server console; plugins)
+     Seat a player (a bot) in a vehicle entity: the seat, or the free one
+     nearest him. Not into an enemy's vehicle unless its "steal" key is 1.
+ h9_veh_leave <player>           (server console) put him out of his seat
+ h9_veh_repair <vehicle> <amount>   (server console) repair: the hull
+                                 first, then the most worn armour
+ h9_veh_remove <vehicle>         (server console) take it away now, its crew
+                                 put out first
+ h9_veh_deploy <vehicle> <0|1>   (server console) the APC's deployed pose:
+                                 it cannot move
+ h9_veh_list                     (server console) every vehicle: entity,
+                                 type, side, place, health, seats taken
+
 
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
@@ -5735,6 +5770,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  saved
  cl_h9_st_cam_speed <0.2-4>      the commander's view: how fast it pans (1).
                                  H9's client.dll; saved
+ cl_h9_veh_chase 0|1             Strategy's vehicles: 0 your view from your
+                                 seat's eye, 1 from behind the vehicle (R in a
+                                 vehicle switches it). H9's client.dll; saved
+                                 (docs\STRATEGY.txt 8.10)
+ cl_h9_veh_hud 0|1               the vehicle crew's HUD (hull, armour by
+                                 facing, guns, seats, the crosshair and where
+                                 the gun points): 1 on, 0 off. H9's
+                                 client.dll; saved
+ cl_h9_veh_fx 0|1                exhaust from every vehicle in view and dust
+                                 at speed: 1 on, 0 off. H9's client.dll; saved
  _h9st                           the userinfo key through which the server
                                  learns whether this game draws Strategy's
                                  radar, markers or team chat (1 while any of
@@ -7717,6 +7762,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       until taken away or a new match
  st_mark_merge             512        a new mark this near one of its kind
                                       moves that one
+
+ STRATEGY'S VEHICLES  (st_vehicles.amxx; its cvars are in
+ configs\ts_strategy.cfg; docs\STRATEGY.txt 8.10)
+
+ st_vehicles               1          0: the plugins spawn and track no
+                                      vehicle
+ st_veh_steal              0          1: the enemy may climb into a side's
+                                      vehicles (8.2)
+ st_veh_wreck              60         seconds a destroyed vehicle's wreck
+                                      stays (8.1)
+ st_veh_crew_dies          1          1: everyone aboard dies when it is
+                                      destroyed (8.1); 0: put out beside it
+ st_repair_rate_vehicle    25         hp a second the Sapper's Torch repairs
+                                      a vehicle of the side (8.2); an
+                                      Engineer st_build_eng_rate times as fast
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

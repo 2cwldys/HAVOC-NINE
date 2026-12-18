@@ -296,6 +296,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_tts_voice_set` | `0` | 1 once this player has a voice of their own, chosen or given at random the first time | client library |
 | `cl_h9_tts_voice_woman` | `0` | which of the voices in cl_h9_tts_voices a woman's voice is; 0 leaves it to the game | client library |
 | `cl_h9_tts_volume` | `1.0` | how loud the voices are, up to the ceiling the game sets | client library |
+| `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
+| `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view and dust at speed: 1 on, 0 off. | client library |
+| `cl_h9_veh_hud` | `1` | the vehicle crew's HUD (hull, armour by facing, guns, seats, the crosshair and where the gun points): 1 on, 0 off. | client library |
 | `cl_h9_vgui` | `1` | a server's panels (1): the side and class menus and Apollo RP's menus on H9's purple art, in the game's fonts, their number keys as ever; ESC closes one. | client library |
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_g` | `66` | the green part (0 to 255) of the colour of H9's panels | client library |
@@ -704,6 +707,18 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
 | `st_select_max` | `32` | most AI units the commander selects at once (64 top) |
 | `st_units` | `1` | 1: the commander orders his side's AI (st_units.amxx); 0: no orders |
+
+#### st_vehicles
+
+`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_repair_rate_vehicle` | `25` | hp a second the Sapper's Torch repairs a vehicle of the side (8.2); an Engineer st_build_eng_rate times as fast |
+| `st_veh_crew_dies` | `1` | 1: everyone aboard dies when it is destroyed (8.1); 0: put out beside it |
+| `st_veh_steal` | `0` | 1: the enemy may climb into a side's vehicles (8.2) |
+| `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
+| `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
 
 #### st_zones
 

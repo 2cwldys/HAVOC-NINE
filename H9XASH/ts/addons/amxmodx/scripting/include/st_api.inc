@@ -292,10 +292,11 @@ native st_spawn_choose(id, spawn);
 
 /* ---- room kept for M3 ------------------------------------------------------------------------ */
 
-// The commander buys vehicles and approves the players' requests for one (.request <type>; STRATEGY.txt 8). That code is M3's
-// (st_vehicles): its purchases go through st_pool_spend(commander, cost), so the commander-only and empty-chair rules hold for
-// it with nothing added here; the requests and their approval will be natives and forwards of their own beside these
-// (st_request_*), and the APC is already a spawn point kind (ST_SPAWN_APC).
+// The commander buys vehicles and approves the players' requests for one (.request <type>; STRATEGY.txt 8). The vehicles themselves
+// are st_vehicles' (the ST_VEHICLES block at the end of this file: spawn, the table, seats, repair). The factory's purchases (the next
+// M3 pass) go through st_pool_spend(commander, cost), so the commander-only and empty-chair rules hold for it with nothing added here,
+// and spawn through st_vehicle_spawn with the design's string; the requests and their approval will be natives and forwards of their
+// own beside these (st_request_*), and the APC is already a spawn point kind (ST_SPAWN_APC: st_vehicle_deploy is its pose).
 
 /* ---- forwards ------------------------------------------------------------------------------- */
 
@@ -549,5 +550,91 @@ native st_order_dot(side, n, Float:origin[3]);
 
 /** A unit's order ended: kind the order (ST_ORDER_*), reason why (ST_END_*). A done move, attack or capture leaves the unit holding there. */
 forward st_unit_order_end(unit, kind, reason);
+
+#endif
+
+/* =================================================================================================================== */
+/* ---- ST_VEHICLES' BLOCK: the ground vehicles (st_vehicles.amxx registers these, NOT the core; docs\STRATEGY.txt 8) ---- */
+/* =================================================================================================================== */
+
+// The vehicles are reTS entities (dlls\h9_vehicle.cpp: h9_veh_tank, h9_veh_apc, h9_veh_truck): reTS drives them, seats the crews, fires
+// the guns, takes the damage by facing and leaves the wrecks. st_vehicles makes them, keeps the match's table (handles 1 to ST_VEH_MAX),
+// hands seats to bots, takes the Sapper's Torch's repair strokes and tells the other plugins what happens. Where st_vehicles is not
+// loaded these natives are unbound: give your plugin a native filter, as for the core's.
+//
+// BOARDING, THE CONTRACT FOR ST_UNITS (14.3, ST_ORDER_BOARD and _UNLOAD): a unit boards a vehicle of its side with
+// st_vehicle_board(unit, ent, seat): an RCBot is a player, and takes the seat asked for or the nearest free one; it gets out with
+// st_vehicle_unboard(unit). An msscript soldier is not a player and cannot take a seat in this pass (st_vehicle_board answers 0 for
+// it): the next pass seats soldiers. A unit's seat is read back with st_vehicle_seat. Passengers first (the APC's seats 3 to 8, the
+// truck's 3 and 4), then gunners (seat 2), then drivers (seat 1).
+
+#define ST_VEH_TANK     1
+#define ST_VEH_APC      2
+#define ST_VEH_TRUCK    3
+#define ST_VEH_TYPES    3   // the types there are (the buggy, the artillery and the Mech walker come later)
+#define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
+#define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
+
+#if !defined ST_CORE
+
+/**
+ * Makes a vehicle: type "tank", "apc" or "truck" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
+ * (on the floor) facing yaw. design: the factory's hook, "key value" words over the stock design (STRATEGY.txt 8.9): hull <health>,
+ * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, design <a name>; "" the stock design.
+ * Only on a Strategy map. @return its entity, 0 when it could not be made (not Strategy, st_vehicles 0, reTS refused it).
+ */
+native st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0.0, const design[] = "");
+
+/** Takes a vehicle away now (a wreck too), its crew put out beside it first. 1 when ent was a vehicle. */
+native st_vehicle_despawn(ent);
+
+/** The highest handle in the table (handles run 1 to it); 0 for none. */
+native st_vehicle_max();
+
+/**
+ * A vehicle of the table: its entity, type (ST_VEH_*), side, whether it stands (false: a wreck), the seats taken (a bit each, bit 0
+ * seat 1), its health (hull and armour left) and their whole. 0 when the handle holds none.
+ */
+native st_vehicle_info(handle, &ent, &type, &side, &bool:alive, &crew, &Float:health, &Float:maxhealth);
+
+/** The handle of a vehicle's entity, 0 for none. */
+native st_vehicle_of(ent);
+
+/** A side's vehicles (0: every side's), standing ones unless wrecks, as entities into out (at most max). Returns how many. */
+native st_vehicle_list(side, out[], max, bool:wrecks = false);
+
+/**
+ * Seats a player in a vehicle (a bot by st_units, a test): seat 1 to 8, or 0 the free one nearest him. Not an enemy's vehicle (unless
+ * st_veh_steal 1), not a wreck. Only players: an msscript soldier answers 0 in this pass. @return 1 when he sat.
+ */
+native st_vehicle_board(id, ent, seat = 0);
+
+/** Puts a player out of his seat, beside the vehicle. 1 when he was in one. */
+native st_vehicle_unboard(id);
+
+/** The vehicle a player sits in (0 none) and his seat in it, 1 to 8. */
+native st_vehicle_seat(id, &seat = 0);
+
+/**
+ * One stroke of the Sapper's Torch on a vehicle (st_tools calls it for every stroke on one): the player repairs his side's vehicle at
+ * st_repair_rate_vehicle hp a second (an Engineer st_build_eng_rate times as fast), the hull first, then the most worn armour; only
+ * in play. @return 1 when the stroke counted.
+ */
+native st_vehicle_repair(id, ent);
+
+/** The APC's deployed pose (it cannot move: the mobile spawn's, 11.2), on or off. 1 when ent was a vehicle. */
+native st_vehicle_deploy(ent, bool:on);
+
+/** A vehicle is in the table: made by st_vehicle_spawn, an admin's amx_st_vehicle, or the map. */
+forward st_vehicle_spawned(ent, type, side);
+
+/** A vehicle was destroyed: killer the player whose hit finished it (0: none known). Its crew died with it unless st_veh_crew_dies 0. */
+forward st_vehicle_destroyed(ent, type, side, killer);
+
+/** A player took a seat (in true) or left it (in false: by choice, death, a switch, the vehicle's end). seat 1 to 8. */
+forward st_vehicle_crew(ent, id, seat, bool:in);
+
+/** A kill made from a vehicle's seat: killer the crewman who fired (or drove), victim the player killed. */
+forward st_vehicle_kill(ent, killer, victim);
 
 #endif

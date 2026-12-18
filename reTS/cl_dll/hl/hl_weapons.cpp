@@ -31,6 +31,7 @@
 #include "../demo.h"
 
 #include "ts_gun.h" // CTSGun — predicted client-side so its viewmodel anims stick (step 3b)
+#include "h9_vehicle_view.h" // H9Veh_InSeat: a vehicle's crew fires the vehicle's guns, not his own
 
 // Pool of client side entities/entvars_t
 static entvars_t ev[MAX_WEAPONS + 1];
@@ -847,7 +848,8 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	// hides the viewmodel still predicts its shots (round 7k-c's symptom). (Round 7l narrowed an
 	// earlier removal of the viewmodel test for a hang that was TS_EvWeaponAnim calling itself,
 	// fixed in 7l-b.)
-	if ((player.pev->deadflag != (DEAD_DISCARDBODY + 1)) && !CL_IsDead())
+	// H9 Strategy: nor in a vehicle's seat, where his attack fires the vehicle's guns (the server's; h9_vehicle_view.cpp)
+	if ((player.pev->deadflag != (DEAD_DISCARDBODY + 1)) && !CL_IsDead() && !H9Veh_InSeat())
 	{
 		if (player.m_flNextAttack <= 0)
 		{

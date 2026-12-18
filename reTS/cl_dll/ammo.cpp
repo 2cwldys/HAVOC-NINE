@@ -29,6 +29,7 @@
 #include "ammohistory.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h" // H9 VGUI: H9Vgui_TakesSlot
+#include "h9_vehicle_view.h" // H9 Strategy: H9Veh_TakesSlot, the seats of a vehicle
 
 WEAPON* gpActiveSel; // NULL means off, 1 means just the menu bar, otherwise
 					 // this points to the active weapon menu item
@@ -716,6 +717,9 @@ static bool TS_MenuTakesSlot(int slot)
 	}
 	// H9 VGUI: next, a button of a server's panel on that number key (h9_vgui.cpp).
 	if (H9Vgui_TakesSlot(slot))
+		return true;
+	// H9 Strategy: in a vehicle's seat the number keys move him to seat 1..8 (h9_vehicle_view.cpp)
+	if (H9Veh_TakesSlot(slot))
 		return true;
 	return false;
 }

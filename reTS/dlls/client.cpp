@@ -64,6 +64,7 @@ int gmsgTSPlayerInfo = 0;
 #include "netadr.h"
 #include "pm_shared.h"
 #include "UserMessages.h"
+#include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -645,6 +646,8 @@ void ClientCommand(edict_t* pEntity)
 		return;
 	if (H9QuickThrow_ClientCommand(pEntity)) // H9: ms_ability grenade where msscript did not take it, the grenade he carries (h9_quickthrow.cpp)
 		return;
+	if (H9Vehicle_ClientCommand(pEntity)) // H9 Strategy: h9_veh_seat N, the number keys in a vehicle (h9_vehicle.cpp)
+		return;
 	if (FStrEq(pcmd, "say"))
 	{
 		Host_Say(pEntity, false);
@@ -964,6 +967,7 @@ void ServerDeactivate()
 	}
 
 	s_Emitter.KillAll(); // TS: clear the particle/emitter manager on map shutdown (orig ServerDeactivate)
+	H9Vehicle_ServerDeactivate(); // H9: the next map may precache vehicles again (h9_vehicle.cpp)
 
 	g_serveractive = 0;
 
@@ -978,6 +982,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 
 	// Every call to ServerActivate should be matched by a call to ServerDeactivate
 	g_serveractive = 1;
+	H9Vehicle_ServerActivate(); // H9: from here a vehicle spawns only where its assets were precached (h9_vehicle.cpp)
 	H9CtxAnim_MapStart();
 	H9Factions_MapStart();
 	H9Shielding_MapStart();
