@@ -10,6 +10,7 @@ const int MAX_WALKERS = 64;
 const int MAX_STEPS = 12;          // waiting for their trace
 const int STEP_TRACES = 6;         // a frame
 const float PRINT_DIST = 700.0f;   // of the camera
+const float FOOT_SLACK = 40.0f;   // the ground under a foot may lie this far under the floor found at the middle of its 64-unit cell (stairs, ramps, a crate)
 const float WET_STEP_SPEED = 170.0f; // who goes slower is not heard in a puddle either
 
 struct
@@ -148,7 +149,7 @@ void PutFoot(const wxground::Step& s, EngineTracer& tr)
 	if (t.startsolid || t.fraction >= 1.0f || t.plane.normal[2] < 0.7f)
 		return; // in the air, or on no ground
 	const V3 at(t.endpos[0], t.endpos[1], t.endpos[2]), n(t.plane.normal[0], t.plane.normal[1], t.plane.normal[2]);
-	const bool open = s_field.Shows(at + V3(0, 0, 4));
+	const bool open = s_field.Shows(at + V3(0, 0, 4), FOOT_SLACK); // sky over the foot, though the ground here is under the cell's floor a little
 	wxground::Walker* w = s.who >= 0 && s.who < MAX_WALKERS && s_walker[s.who].index == s.ent ? &s_walker[s.who] : nullptr;
 	// the old renderer shows no puddles: nobody steps in one there
 	const int foot = wxground::FootAt(at.x, at.y, open, s_lieSnow, s_lieSand, GroundShown() ? s_lieWater : 0.0f, w != nullptr ? w->wet : 0);

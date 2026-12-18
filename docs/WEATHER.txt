@@ -26,6 +26,11 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    water it is washed off. Each player's own setting: cl_h9_weather_screen (1 subtle, 2 more, 0 none).
    The water bends a copy of the picture made on the graphics card (one copy a frame, only while something is on the lens). Where that
    cannot be made (the web game) only the beads' edges and glints show.
+ * Rain reads on every sky: its streaks take a light grey-blue under a dark sky or wall and a darker one under a bright sky (acid rain's the same in
+   a soft green), a slight lift (strongest in a drizzle, least for rain at 0.6, back up as a storm comes in); a drizzle and rain keep their number, length and sound. A storm (from rain 0.6 to full) is heavier: about a seventh more,
+   longer, thicker and brighter streaks, stronger splashes (some behind the player too), a heavier lens, a louder downpour and a darker fog; the same
+   for a storm of acid rain. In a match none of that: the rain is never denser or brighter than it was. cl_h9_weather_rain (0.5 to 1.5, 1) makes the
+   streaks brighter and thicker or fainter.
  * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
    rain, the sky's own greyed for the rest. It is round the player himself, already at his eye, and thickens with the distance, but never
    hides someone close by. Fog: a quarter at the eye, a third at 150 units, two thirds at 700. A storm: a sixth at the eye, a quarter at 200.

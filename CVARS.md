@@ -299,6 +299,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_notice` | `1` | as the weather turns, a line in the event log ("A storm is brewing.") and a short blue flash of the screen when rain or snow begins, sand coloured for a sandstorm, green for acid rain | client library |
 | `cl_h9_weather_screen` | `1` | what lands on the lens of your view while it is out under the open sky, in first and third person alike: 1 subtle, the default; 2 more; 0 none. | client library |
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
+| `cl_h9_weather_rain` | `1` | how bright and thick the rain's streaks are, 0.5 to 1.5 (1); they take a light or a darker tone to show on dark and bright skies alike; in a match the storm's extra is left out. | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |

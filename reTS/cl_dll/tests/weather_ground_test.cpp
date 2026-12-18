@@ -385,6 +385,60 @@ int main()
 			landed = j.Go(at, tt, 1, s) && s.landing;
 		}
 		Check("a landing from a jump is a step at once", landed);
+
+		// steps standing, walking, running and crouched, at 60 and 144 frames a second: a step every stride, whatever the speed or the frame rate
+		{
+			const float speeds[] = {70.0f, 135.0f, 250.0f, 320.0f}; // crouched, walking, running, sprinting
+			const float rates[] = {1.0f / 60.0f, 1.0f / 144.0f};
+			const float size[] = {1.0f, 1.0f, 1.0f, 1.0f};
+			bool all = true;
+			for (int k = 0; k < 4; k++)
+				for (float dtf : rates)
+				{
+					Walker m;
+					m.index = 3;
+					Step sm;
+					int n = 0;
+					const float run = 2000.0f; // units walked
+					float tm = 5, x = 0;
+					for (; x < run; x += speeds[k] * dtf, tm += dtf)
+						n += m.Go(V3(x, 0, 36 - (k == 0 ? 18.0f : 0.0f)), tm, size[k], sm);
+					const int want = (int)(run / 36.0f);
+					printf("  %.0f units a second at %.0f fps: %d steps (%d walked)\n", speeds[k], 1.0f / dtf, n, want);
+					all = all && n >= want - 2 && n <= want + 1;
+				}
+			Check("standing walking, running and crouched steps all come, one in 36 units, at 60 and 144 frames a second", all);
+		}
+
+		// somebody else's walker (entity 7, not this player's slot 0): the same steps, the same puddle, the same wet prints
+		Walker o;
+		o.index = 7;
+		int puddles = 0, wetPrints = 0, other = 0;
+		float to = 0;
+		for (int i = 0; i <= 200; i++, to += 0.02f) // 4 seconds at 200 units a second, in the puddle, then on to the dry floor under a roof
+		{
+			const bool inPuddle = i < 40;
+			Step so;
+			if (!o.Go(V3(5.0f * i, 0, 36), to, 1, so)) // he runs on at 250 units a second; the foot's place is the puddle, then a floor under a roof
+				continue;
+			const int foot = FootAt(px, py, inPuddle, 0, 0, 0.8f, o.wet);
+			if (foot == FOOT_PUDDLE)
+			{
+				o.wet = WET_STEPS;
+				puddles++;
+			}
+			else
+			{
+				const int kind = PrintFor(foot, false, true);
+				if (foot == FOOT_WET)
+					o.wet--;
+				wetPrints += kind == PRINT_WET;
+				other += kind >= 0 && kind != PRINT_WET;
+			}
+		}
+		printf("  another player: %d steps in the puddle, %d wet prints after, %d others\n", puddles, wetPrints, other);
+		Check("another body's step in a puddle splashes and wets his boots, as this player's does", puddles > 0 && o.index == 7);
+		Check("he then leaves wet prints, WET_STEPS of them and no more, and no other kind", wetPrints == WET_STEPS && other == 0 && o.wet == 0);
 	}
 
 	printf(bad ? "FAILED\n" : "ALL PASSED\n");

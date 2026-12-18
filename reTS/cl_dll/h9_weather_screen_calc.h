@@ -59,7 +59,7 @@ struct Lens
 inline float Look(float fwdZ) { return Lerp(0.12f, 1.9f, Smooth(-0.6f, 0.85f, fwdZ)); }
 
 // So many a second at cl_h9_weather_screen 1. `into`: how far the view faces into the wind, -1 to 1, times how strong it is (0 to 1).
-inline float RainRate(float rain, float fwdZ, float into) { return rain > 0.02f ? 9.0f * rain * Look(fwdZ) * (1.0f + 0.6f * Clamp(into, 0.0f, 1.0f)) : 0.0f; }
+inline float RainRate(float rain, float fwdZ, float into) { return rain > 0.02f ? 9.0f * rain * (1.0f + 0.5f * Smooth(0.6f, 1.0f, rain)) * Look(fwdZ) * (1.0f + 0.6f * Clamp(into, 0.0f, 1.0f)) : 0.0f; }
 inline float SnowRate(float snow, float fwdZ, float into) { return snow > 0.02f ? 2.2f * snow * Look(fwdZ) * (1.0f + 0.9f * Clamp(into, 0.0f, 1.0f)) : 0.0f; }
 inline float GritRate(float sand, float into) { return sand > 0.02f ? 14.0f * sand * (0.3f + 0.7f * Smooth(-0.3f, 0.8f, into)) : 0.0f; }
 

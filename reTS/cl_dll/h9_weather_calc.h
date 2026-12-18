@@ -328,21 +328,22 @@ public:
 	}
 
 	// Rain is in the air here.
-	bool Falls(const V3& p) const
+	// slack: how far under the cell's floor (found at its middle) the ground may lie here: a foot on a ramp, a stair or beside a crate is lower.
+	bool Falls(const V3& p, float slack = 0.0f) const
 	{
 		const Cell* c = At(p.x, p.y);
-		return c != nullptr && c->open && p.z > c->floor && p.z < c->top;
+		return c != nullptr && c->open && p.z + slack > c->floor && p.z < c->top;
 	}
 
 	// The same for a drop that is drawn: a cell is found at its middle, so near its edge the cell beyond the edge has to be open too. Beside a wall the
 	// strip of half a cell stays empty, and nothing falls on the wall's other side.
-	bool Shows(const V3& p) const
+	bool Shows(const V3& p, float slack = 0.0f) const
 	{
-		if (!Falls(p))
+		if (!Falls(p, slack))
 			return false;
 		const float fx = p.x / SIZE - floorf(p.x / SIZE) - 0.5f, fy = p.y / SIZE - floorf(p.y / SIZE) - 0.5f;
 		const float dx = fabsf(fx) < 0.05f ? 0.0f : fx > 0 ? SIZE : -SIZE, dy = fabsf(fy) < 0.05f ? 0.0f : fy > 0 ? SIZE : -SIZE;
-		return (dx == 0 || Beyond(p, dx, 0)) && (dy == 0 || Beyond(p, 0, dy)) && (dx == 0 || dy == 0 || Beyond(p, dx, dy));
+		return (dx == 0 || Beyond(p, dx, 0, slack)) && (dy == 0 || Beyond(p, 0, dy, slack)) && (dx == 0 || dy == 0 || Beyond(p, dx, dy, slack));
 	}
 
 	// The same for something tall: at this place the rain is in the air between `lo` and `hi`. False: nowhere, or not known yet.
@@ -404,10 +405,10 @@ private:
 	int m_turn = 0;
 	float m_top = -1e9f; // the height of the last sky found
 
-	bool Beyond(const V3& p, float dx, float dy) const
+	bool Beyond(const V3& p, float dx, float dy, float slack = 0.0f) const
 	{
 		const Cell* c = At(p.x + dx, p.y + dy);
-		return c == nullptr || (c->open && p.z > c->floor && p.z < c->top);
+		return c == nullptr || (c->open && p.z + slack > c->floor && p.z < c->top);
 	}
 
 	static int Index(int cx, int cy) { return (cy & (N - 1)) * N + (cx & (N - 1)); }
@@ -860,6 +861,71 @@ inline int Count(int most, float amount, int level)
 		return 0;
 	const float n = (float)most * Clamp(amount, 0.0f, 1.0f) * (level == 1 ? 0.3f : 1.0f);
 	return n < 1.0f ? 1 : (int)n;
+}
+
+// ---- how rain reads -----------------------------------------------------------------------------------------------------------------------------------
+//
+// Rain is drawn as alpha-blended streaks, so one colour cannot show on every sky: a light grey-blue is lost on a bright one and a dark one on a dark
+// one. The streaks take a light tone under a dark horizon and a darker one under a bright one (`lum`, the horizon's light 0 to 255), and acid rain's the
+// same in green; that is the whole of the lift for a drizzle and for rain. A storm (RainHeavy: from rain 0.6 to 1) is heavier: more and a little
+// longer, thicker streaks, stronger splashes and lens drops, a louder downpour, a darker fog. None of it in a match, where the rain is never denser or
+// brighter than it was (RAIN_OLD_MAX). Everything here is what tests/weather_calc_test.cpp runs.
+const int RAIN_OLD_MAX = 650;  // the streaks a frame before the storm's extra: a match never draws more
+const int RAIN_MAX = 750;      // ... and at the most in a storm out of a match
+
+inline float RainHeavy(float rain) { return Smooth(0.6f, 1.0f, Clamp(rain, 0.0f, 1.0f)); }
+
+inline void RainTone(float lum, float acid, float c[3])
+{
+	static const float LIGHT[3] = {0.58f, 0.66f, 0.78f}, DARK[3] = {0.30f, 0.37f, 0.47f}, LIGHT_ACID[3] = {0.46f, 0.68f, 0.32f}, DARK_ACID[3] = {0.16f, 0.32f, 0.10f};
+	const float k = Smooth(120.0f, 175.0f, lum), g = 0.7f * Clamp(acid, 0.0f, 1.0f);
+	for (int i = 0; i < 3; i++)
+		c[i] = Lerp(Lerp(LIGHT[i], DARK[i], k), Lerp(LIGHT_ACID[i], DARK_ACID[i], k), g);
+}
+// How far the streak's colour goes from the sky's own light to the tone: 0.5 in a drizzle, down to 0.3 for rain at 0.6 (a slight lift, close to the old look),
+// back to 0.5 as the storm comes in (RainHeavy); acid rain 0.15 more, to keep its green.
+inline float RainMix(float rain, float acid)
+{
+	const float r = Clamp(rain, 0.0f, 1.0f);
+	return Lerp(0.5f, 0.3f, Smooth(0.25f, 0.6f, r)) + 0.2f * RainHeavy(r) + 0.15f * Clamp(acid, 0.0f, 1.0f);
+}
+
+// How many of RAIN_MAX are drawn: the old share (0.12 to 1 of RAIN_OLD_MAX) for a drizzle and for rain, and up to all of RAIN_MAX in a storm.
+inline float RainShare(float rain, bool match)
+{
+	const float old = (0.12f + 0.88f * Clamp(rain, 0.0f, 1.0f)) * (float)RAIN_OLD_MAX / (float)RAIN_MAX;
+	return match ? old : old * Lerp(1.0f, (float)RAIN_MAX / (float)RAIN_OLD_MAX, RainHeavy(rain));
+}
+// A streak's alpha before the distance and the edge of the field: 0.42 as it was, a little more in a storm; `bright` is cl_h9_weather_rain's 0.5 to 1.5.
+inline float RainAlpha(float rain, bool match, float bright)
+{
+	return fminf(0.9f, (0.42f + (match ? 0.0f : 0.08f * RainHeavy(rain))) * Clamp(bright, 0.5f, 1.5f));
+}
+// A streak's length as a share of its fall in a second: as it was, a little longer in a storm. Its half width at `dist` units: as it was, thicker in a storm.
+inline float RainLength(float rain, bool match) { return 0.018f + 0.012f * Clamp(rain, 0.0f, 1.0f) + (match ? 0.0f : 0.006f * RainHeavy(rain)); }
+inline float RainWidth(float dist, float rain, bool match, float bright)
+{
+	return (0.35f + dist * 0.0011f) * (1.0f + (match ? 0.0f : 0.2f * RainHeavy(rain))) * (0.8f + 0.2f * Clamp(bright, 0.5f, 1.5f));
+}
+// How much more the far sheets show in a storm, and the lens takes, and the splashes show; 1 for rain.
+inline float RainSheets(float rain, bool match) { return match ? 1.0f : 1.0f + 0.35f * RainHeavy(rain); }
+inline float RainLens(float rain) { return 1.0f + 0.5f * RainHeavy(rain); }
+inline float RainSplashAlpha(float rain) { return 0.15f * RainHeavy(rain); }
+// Splashes of drops that land round the player, a second (SPLASH_BIRTHS at most a frame); a storm's more, and as far back as `RainSplashBack` units behind.
+inline float RainSplashRate(float rain, int level) { return rain > 0.02f ? 170.0f * Clamp(rain, 0.0f, 1.0f) * (1.0f + 0.5f * RainHeavy(rain)) * (level == 1 ? 0.3f : 1.0f) : 0.0f; }
+inline float RainSplashBack(float rain) { return 140.0f * RainHeavy(rain); }
+// The rain's loops: the lighter one's level as it was; the heavy one's gain 0.65, up to 0.9 in a storm.
+inline float RainLight(float rain) { return rain > 0 ? 0.15f + 0.5f * Smooth(0, 0.6f, rain) : 0.0f; }
+inline float RainHeavyGain(float rain) { return 0.65f + 0.25f * RainHeavy(rain); }
+// The fog's colour in rain, nudged to a cool grey-blue and darker in a storm (acid rain keeps its own green: `acid` 1 leaves the nudge out).
+inline void RainFog(float rain, float acid, float c[3])
+{
+	const float k = Clamp(rain, 0.0f, 1.0f) * (1.0f - Clamp(acid, 0.0f, 1.0f)), dark = 1.0f - 0.12f * RainHeavy(rain);
+	c[0] *= 1.0f - 0.07f * k;
+	c[1] *= 1.0f - 0.01f * k;
+	c[2] *= 1.0f + 0.08f * k;
+	for (int i = 0; i < 3; i++)
+		c[i] = Clamp(c[i] * dark, 0.0f, 255.0f);
 }
 
 // ---- the fog ----------------------------------------------------------------------------------------------------------------------------------------

@@ -48,8 +48,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
                 the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
-Size          : 2975232 bytes
-SHA256        : 6C2932093626BECF36996E48614D6642DDA46488F38DC8D1F4E2CAE540F04F9D
+                the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
+Size          : 2979840 bytes
+SHA256        : 234F135D7BB9F86CFBE604AC72A8E2342ACBFEA076532B52ED1D6093D3FF2617
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2605,3 +2606,32 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    and weather_sand_test ALL PASSED. Not seen in a game yet.
 
     client.dll MD5 : 11ffd9e417d31dbccfd64ec2f5fb01fc
+
+
+174. Rain shows on dark and bright skies, storms read as a downpour (2026-12-18; docs\WEATHER.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_weather_calc.h, h9_weather.cpp, h9_weather_screen_calc.h: the rain's streaks were one pale colour, lost on bright skies and near
+   black on dark ones. Drizzle and rain get a slight lift only: RainTone, a light grey-blue under a dark horizon and a darker one under a
+   bright one (smooth between light 120 and 175), by RainMix of the way from the sky's own light (0.5 in a drizzle, 0.3 for rain at 0.6,
+   back to 0.5 as a storm comes in; acid rain 0.15 more, in a soft green). Their count, alpha, length, thickness, splashes, lens beads and
+   sound are as before up to rain 0.6. A storm (RainHeavy, rain 0.6 to 1), acid storms included, is heavier: up to 750 streaks (was 650),
+   longer, thicker and brighter, far sheets +35%, splashes +50% (still 4 births a frame, some behind the player), stronger splash alpha,
+   lens beads +50%, the heavy rain loop 0.65 to 0.9, the fog 12% darker. A match keeps the old count, alpha, length and width and none of
+   the storm's extra. New cvar cl_h9_weather_rain (1, 0.5 to 1.5, saved): the streaks' brightness and thickness. cl_h9_weather 0/1/2 as
+   before. tests: weather_calc_test ("how rain reads" checks), ALL PASSED. Not seen in a game yet.
+
+175. Wet, snow and sand prints and puddle splashes for every body, and on uneven ground (2026-12-18)
+   h9_weather.cpp, h9_weather_calc.h, h9_weather_ground.inl: the foot traces were made with every other player's box solid
+   (EV_SetSolidPlayers(-1) adds each active player but the local one, as a box, whenever the engine's physent for him has no studio model
+   for PM_STUDIO_IGNORE to skip), so a line that starts inside the player whose foot it is found no ground: only this player's prints and
+   splashes showed. The feet now trace in their own EngineTracer(false), with no player's box (GroundFrame, after the columns, before the
+   bodies); the rain's and the bodies' traces are unchanged. And whether a foot is in the open was asked of the column's floor found at
+   its middle, with the same test for the four columns round it: on a ramp, a stair or beside a crate the ground under a foot lies lower
+   than that floor, so the foot counted as dry and no print or splash came, standing or running, and whether a print came depended on
+   where the cell's middle was. Field::Shows and Falls take a slack, FOOT_SLACK 40 units, for the feet only (a drop of rain keeps 0; a
+   roof is never within 40 of a foot). Everybody within 700 units and in view is tracked by the weather's own walker as before (64 of
+   them, 6 traces a frame). tests: weather_ground_test (another body's steps through a puddle: the splash, then WET_STEPS wet prints and no
+   other kind; steps for crouched, walking, running and sprinting speeds at 60 and 144 frames a second), weather_calc_test (a crate's
+   column; slack never lets a foot under a roof see the sky); every test in tests\ built and run. Not seen in a game yet: the cause was
+   found from the engine's source and the code, not by a game.
+
+    client.dll MD5 : eab7fbf5b384643ba85e712b080df047
