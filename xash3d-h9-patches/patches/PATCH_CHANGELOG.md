@@ -137,6 +137,7 @@ about the first kind:
 | 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`, `H9_SpotGlare` exported, `NR_SpotDrawGlare`, `nr_glare_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air, and a lens turned on you glares (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87 |
 | 89 | `engine-h9-bloodpools.patch` | `ref/gl/gl_nrblood.c` and `gl_nrblood.h` (new: `H9_BloodPoolsBegin`, `H9_AddBloodPool`, `H9_AddBloodWet`, `H9_BloodPoolsDraw`, `H9_BloodRipple`, `H9_BloodModel` exported, `R_BloodModelPick`, `R_BloodModelBind`), `ref/gl/gl_h9water.c` (`R_H9WaterRippleField`, `R_H9WaterAddDrop`, the ripple field steps while pools are drawn, the cvars and shutdown), `ref/gl/gl_nrground.c` (one line: `NR_GROUND_OWN`), `ref/gl/gl_nrground.h` (`NR_GROUND_DECL`, `NR_GROUND_SURFACE` and `NR_GROUND_LIGHT` renamed `*_WEATHER` and made again as the weather's part followed by `NR_BLOOD_*`; `R_BodyCover` and `R_BodyBind` named `R_BloodBodyCover` and `R_BloodBodyBind` outside gl_nrground.c) | with h9_newrenderer 1 and h9_nr_water 1 blood pools are liquid and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models, boots and the first-person hands (h9_nr_bloodmodels), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #88, the last of the chain |
 | 90 | `engine-h9-glowshellguard.patch` | `ref/gl/gl_studio.c` (`R_StudioMeshNorms`, `R_StudioShellIndex`, `R_StudioChromeByTris` new; `R_StudioSetupChrome` and `R_StudioLighting` hold the bone inside MAXSTUDIOBONES; `R_StudioBuildNormalTable` skips a vertex outside the table; the two glow shell chrome builders take `R_StudioShellIndex`; the lighting loop of `R_StudioDrawPoints` stops at the submodel's own normals) | a glow shell on a model whose meshes claim more normals than their submodel has (the lens of the damaged RepuHeavy and RepuTengu variants) no longer crashes the game: Spice's glow on such a model was an access violation in `R_StudioBuildArrayChromeMesh`. Both renderers. After #89, the last of the chain |
+| 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90, the last of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3188,3 +3189,39 @@ xash.bat lists, `engine-h9-bloodpools.patch` last), reverse `git apply --reverse
 waf (`--targets=ref_gl`, MSVC 14.44, x86), no warning in gl_studio.c; the shipped ref_gl.dll.patch's diff is the chain's to the line
 but for these hunks. Shared code for h9_newrenderer 0 and 1 (the new renderer's model pass is skipped for a glow shell as before).
 No `#if !XASH_EMSCRIPTEN`, so the web client takes it unchanged at its next sync. Not seen in a game yet.
+
+### 2026-12-18 -- engine-h9-nrshadegrid.patch (new)
+
+What changed: `ref/gl/gl_newrender.c` only, the new renderer's own code (h9_newrenderer 0 draws nothing of it).
+- `NR_ShadeScale` with `h9_nr_shade_scale 0` (automatic) is 1 / n, n the whole number (1 to 4) whose share of the screen comes
+  nearest NR_SHADE_BUDGET (1280 x 720 worth): full up to about 1700 x 950, half at 1920 x 1080 and 2560 x 1440, a third at
+  3840 x 2160. It was the square root of the budget's share: 2/3 at 1920 x 1080, 0.94 at 1366 x 768. A set fraction (0.25 to 1)
+  stays as it was.
+- `NR_ShadeBegin`: the shading targets are the screen's size at that scale rounded up (`NR_ShadeSize`; an odd width keeps its
+  last column), the viewport covers the view's pixels exactly, and `nrsh_map` tells the upsample how a screen pixel meets the
+  shading texels (`uMap`, new in `nr_fx_program_t`). The targets are made again whenever the screen's size changes, as before.
+- `nr_up_fs`: the texel under a pixel from `uMap`; the light put back with a cubic B-spline over the 4 x 4 texels round it (each
+  still only where its depth is the pixel's own and the target holds a value), or the plain tent where a texel is exactly 2 x 2
+  pixels (uP.y); each of the two passes reads only its own target. Where no texel counts, the multiplier is 1 and nothing is
+  added, as before.
+- `nr_ao_fs` reads the full-size depth at a texel's centre, not on the edge between two that a half-size pixel's centre falls
+  on; the occlusion and bloom targets round up (`( w + 1 ) / 2`, `( w + 3 ) / 4`).
+
+Why: the owner saw thin, evenly spaced, faint vertical lines over the whole screen with h9_newrenderer 1, "no matter where you
+look", most of all on dark smooth walls, "sometimes". Above 1280 x 720 worth of pixels the world's light is worked out at the
+shading resolution and put back by `nr_up_fs` with bilinear weights from nearest-sampled targets. At 1920 x 1080 that was
+1280 x 720, a texel to 1.5 pixels: every third column sat on a texel centre and the two between were blends, so the fine
+light of the bump relief kept its contrast in one column of three and lost it in the others: lines every 3 pixels, down and
+across the screen, that a busy or bright texture hides and a dark smooth one shows. "Sometimes" is the window: at 1280 x 720
+or below the pass is off, at 2560 x 1440 the ratio is exactly 1/2 and its two phases mirror each other, at 1366 x 768 the
+lines were about 16 pixels apart.
+
+Verified: forward `git apply --check` on the chain's result (pristine e8d773ea, webassembly `engine.patch`, every patch
+xash.bat lists, `engine-h9-glowshellguard.patch` last), reverse `git apply --reverse --check` on the patched tree. The changed
+shaders (`nr_up_fs`, `nr_ao_fs`, `nr_comp_fs`) compiled and linked from the C strings on an NVIDIA RTX 5060 Ti. The old and
+the new `nr_up_fs` were run on that GPU over a dark wall whose bump light was worked out at the shading size (offline, no
+game): how much the light's fine contrast differs from one column phase to the next, against 0.001 for light worked out at
+full size: 1920 x 1080 before 0.73 (0.86 on a wall turned 35 degrees), after 0.000; 3840 x 2160 before 2.98, after 0.28 (no
+grid to be seen); 2560 x 1440 0 both; with the old 2/3 kept, the B-spline alone gives 0.14. ref_gl.dll built with waf
+(`--targets=ref_gl`), no warning in gl_newrender.c. Not seen in a game yet. The automatic light at 1920 x 1080 is now
+960 x 540, cheaper and a little softer than 1280 x 720; `h9_nr_shade_scale 1` gives full-size light.
