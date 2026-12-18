@@ -105,6 +105,43 @@ static bool DecideLurkers(const char *pszMap)
 	return s_Mode != MSMODE_ADVENTURE && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
 }
 bool MSHost_Lurkers() { return s_Lurkers; }
+// HAVOC 9's Strategy mode (ts_strategy.amxx, docs/STRATEGY.txt): a map named h9_st_, or one whose own mapconfig
+// (mapconfigs/<map>.cfg, which h9_autoconfig runs after the precache) sets st_enabled 2, as ts_strategy's claim has it.
+// Decided as the map starts, so that its soldiers are loaded then (guards.cpp) and its net may be big (lurkers.cpp)
+static bool s_Strategy;
+static bool MapconfigSays(const char *pszMap, const char *pszName, const char *pszValue)
+{
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "mapconfigs/%s.cfg", pszMap);
+	cPath[sizeof(cPath) - 1] = 0;
+	int Size = 0;
+	byte *pFile = LOAD_FILE_FOR_ME(cPath, &Size);
+	if (!pFile)
+		return false;
+	bool Says = false;
+	size_t Len = strlen(pszName);
+	for (const char *p = (const char *)pFile, *End = p + Size; p < End;)
+	{
+		const char *Eol = p;
+		while (Eol < End && *Eol != '\n')
+			Eol++;
+		while (p < Eol && (*p == ' ' || *p == '\t'))
+			p++;
+		if ((size_t)(Eol - p) > Len && !strnicmp(p, pszName, Len) && (p[Len] == ' ' || p[Len] == '\t'))
+		{
+			const char *v = p + Len;
+			while (v < Eol && (*v == ' ' || *v == '\t' || *v == '"'))
+				v++;
+			size_t n = strlen(pszValue);
+			Says = (size_t)(Eol - v) >= n && !strncmp(v, pszValue, n) && (v + n == Eol || v[n] == '"' || v[n] == ' ' || v[n] == '\t' || v[n] == '\r');
+		}
+		p = Eol + 1;
+	}
+	FREE_FILE(pFile);
+	return Says;
+}
+static bool DecideStrategy(const char *pszMap) { return !strnicmp(pszMap, "h9_st_", 6) || MapconfigSays(pszMap, "st_enabled", "2"); }
+bool MSHost_Strategy() { return s_Strategy; }
 bool MSHost_OutOfPlay(entvars_t *pev)
 {
 	return FBitSet(pev->flags, FL_CLIENT) && (pev->iuser1 || FBitSet(pev->flags, FL_SPECTATOR) || pev->movetype == MOVETYPE_NOCLIP ||
@@ -125,6 +162,7 @@ void MSHost_MapStart(const char *pszMapName)
 	s_MapStarted = true;
 	s_Mode = DecideMode(pszMapName);
 	s_Lurkers = DecideLurkers(pszMapName);
+	s_Strategy = DecideStrategy(pszMapName);
 	ALERT(at_console, "msscript: %s plays %s\n", pszMapName, s_Mode == MSMODE_OFF ? "no adventure (msscript_mode, or adv_, rp_, tsrp_ maps)" : MSHost_ModeName());
 	g_fInPrecache = true;
 	s_Loaded.clear();

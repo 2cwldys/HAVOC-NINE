@@ -83,6 +83,9 @@ int CMSMonster::Classify()
 	return CLASS_NPC;
 }
 
+#ifdef MSSCRIPT // msscript: the plugin's word on two monsters of one race (guards.cpp: soldiers of sides at war); NULL in the harness
+bool (*g_pfnMSMonsterRelation)(CMSMonster *pMonster, CMSMonster *pOther, int &Relation) = NULL;
+#endif
 int CMSMonster::IRelationship(CBaseEntity *pTarget)
 {
 
@@ -93,6 +96,11 @@ int CMSMonster::IRelationship(CBaseEntity *pTarget)
 	if (!pMonster->m_Race[0])
 		return RELATIONSHIP_NO;
 
+#ifdef MSSCRIPT
+	int Relation;
+	if (g_pfnMSMonsterRelation && g_pfnMSMonsterRelation(this, pMonster, Relation))
+		return Relation;
+#endif
 	return (int)CRaceManager::Relationship(m_Race, pMonster->m_Race);
 }
 bool CMSMonster::CanDamage(CBaseEntity *pOther) //Can I damage this entity?

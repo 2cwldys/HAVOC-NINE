@@ -2352,6 +2352,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_leavetime` | `30` | seconds a player stands still before his character is saved and leaves the world; 0: at once | `msscript/src/plugin/charwindow.cpp` |
 | `msscript_martial` | `1` | 1: on adventure maps a character's Martial Arts level unlocks the moves of the bare hands; 0: every move from the start | `msscript/src/plugin/martial.cpp` |
 | `msscript_mode` | `auto` | which of msscript's modes a map plays: auto (by the map's name), adventure, rp, survival or off | `msscript/src/host/host.cpp` |
+| `msscript_monsters_alive` | (empty) | a cvar: "tag:count;tag:count", the living ones not sent off, once a second, the tags in the order | `msscript/src/plugin/place.cpp` |
 | `msscript_mutants` | `3` | how many mutants may be alive at once on roleplay maps and in the match modes (0 to 16); 0: none | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_all` | `1` | 1: mutants in every game mode; 0: on roleplay maps only (read as a map starts) | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_every` | `240` | seconds between two mutants, on average | `msscript/src/plugin/lurkers.cpp` |
@@ -2370,6 +2371,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |
 | `msscript_soldier_disarm` | `35` | percent of the near blows of bare hands or a blade that knock its weapon away | `msscript/src/plugin/guards.cpp` |
 | `msscript_soldier_melee` | `25` | the melee weapon after the guns (TS's number: 25 the knife, 34 the katana); 0: the fists | `msscript/src/plugin/guards.cpp` |
+| `msscript_soldier_wars` | `0` | 1, msscript's soldiers of two sides at war fight each other on any map (two sides are at war once arp_h9_guard_foes lists, for one, somebody of the other's team). | `msscript/src/plugin/guards.cpp` |
 | `msscript_soldiers_alive` | (empty) | a cvar: "side:count;side:count", the living ones, once a second | `msscript/src/plugin/guards.cpp` |
 | `msscript_soundlog` | `0` | a test tool: 1, every sound a script starts or stops is said on the console | `msscript/src/host/host.cpp` |
 | `msscript_soundreach` | `1` | how far monsters are heard, times the normal reach; 0: as their scripts have it | `msscript/src/host/host.cpp` |

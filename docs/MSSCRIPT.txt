@@ -350,6 +350,35 @@ Sword's maps have. Both are in ts_fgd.fgd.
    Whoever joins later, or on another day, starts at the map's own starts.
  * msscript_exits in the server console lists the exits, where they lead, whether they are open and who travelled.
 
+STRATEGY'S AI. On a map of HAVOC 9's Strategy mode (an h9_st_ map, or one whose ts\mapconfigs\<map>.cfg sets st_enabled 2: host\world.cpp,
+MSHost_Strategy; docs\STRATEGY.txt) msscript gives ts_strategy.amxx what its AI needs (msscript_mm.dll item 70):
+ * The soldiers are loaded as the map starts and are on, whatever Apollo RP's arp_h9_guards and arp_h9_factionai say (plugin\guards.cpp).
+   The mode sends posts with msscript_guard_post (side 99: the neutral defenders), soldiers with msscript_soldier <side> <x> <y> <z>
+   [count] ["model"] and orders with msscript_soldier_order (docs\ARP_GUARDS.txt, 3 and 4). It finds its soldiers by their bodies:
+   noise1 ms_guard, team their side, iuser3 their post (-1: a faction soldier).
+ * SOLDIERS AT WAR. Two sides are at war once arp_h9_guard_foes lists, for one of them, an entity whose team field is the other: the mode
+   lists each side's foes from its players' pev->team, so 1 and 2 are at war, and 99 with both. Their soldiers then hate each other
+   (msmonsterserver.cpp asks guards.cpp first, IRelationship) and each one's own AI fights the other's as it fights a mutant. Kept for the
+   map. Neutral posts never fight each other. Elsewhere only with msscript_soldier_wars 1 (default 0).
+ * ORDERS to a point, for a faction soldier: msscript_soldier_order <soldier> move|attack|defend <x> <y> <z> [leash]. move: it goes, and
+   fights back only (a player who hurt it; what its own AI sees it still fights); attack: it fights everything on its way; defend: it holds
+   the point from the start. Within 96 of the point the order is done, and it holds the point: it fights only within the leash of it (600)
+   and walks back. follow, stay and free end the order. board and unload answer "not yet" (Strategy's M3).
+ * MONSTERS AT A POINT (plugin\place.cpp): msscript_monster_at <monster> <x> <y> <z> [tag] [leash] puts one of the map's loaded monsters on
+   the floor under the point; msscript_monster_at_end <tag|*> sends a tag's off; the cvar msscript_monsters_alive counts the living ones
+   by tag ("A:3;B:2"). Its body: noise1 ms_placed, iuser3 the tag's number. At most 48. They fight whom their race fights: both teams'
+   players and bots, and the soldiers.
+ * LONG WAYS (plugin\lurkers.cpp). The net of points (addons\msscript\mutants\<map>.txt) may hold 16,384 points on a Strategy map (4,096
+   elsewhere), found through a grid of 384-unit squares. An order's way runs over the whole map (MSLurk_LongPath; elsewhere 4,500 units at
+   most); the mutants' and the hunters' stay within 4,500. What the map's net must give an order: every point linked to the next by a
+   straight walk (way and link lines; no length limit for a link, but a body must walk it straight: 4,000 or less along the roads is
+   safe), a point within 384 units (and 72 up or down, with a straight walk) of where a soldier stands and of every point it is sent to
+   (zone middles, nodes, the bases), and at most 8 links on a point. A soldier off the net, or with no way, walks straight at its point.
+ * The cost, at 64 to 128 players: a soldier looks for its foes every 0.3 s at its own moment, at most 12 soldiers in a frame, and traces
+   to at most 6 foes besides its own in a look (nearest first: the nearest visible, unless six nearer ones are hidden). The soldiers at
+   war add no trace (the engine's look every half second takes them already). A new point's walks over 16,384 points take about 1 to 3 ms,
+   at most one a frame, and four are kept (256 KB), so a commander's order to 32 soldiers costs one of them.
+
 
 8. DIALOG AND QUESTS
 --------------------

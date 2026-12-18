@@ -45,6 +45,15 @@
 //
 // It goes again when for LURK_ALONE seconds nobody has seen it and nobody can be walked to, or when it has been stuck for LURK_STUCK seconds
 // unseen, so that an empty district does not fill the count.
+//
+// A STRATEGY MAP'S NET (MSHost_Strategy: h9_st_, 36,000 to 44,000 units across). Its file may have up to LURK_NODES_ST points (16,384)
+// where any other map's has LURK_NODES_STD (4,096), and its points are found through a grid of LURK_CELL squares (NodeAt, Learn)
+// instead of a look at every point. The mutants' and the hunters' walks stay within LURK_WALK (4,500): the mutants come within 4,000
+// of a player. Only the soldiers' orders walk farther: MSLurk_LongPath, the net's walks to a point over the whole map, worked out at
+// most once a frame and kept for LURK_FIELDS points (the next soldier sent to the same point reads it). Its cost on 16,384 points:
+// about 1 to 3 ms for a new point (a breadth-first pass over every link, each point a few times at most), 64 KB kept for each point;
+// then a stretch of GD_PATH points is read from it in microseconds. Every other map is as before: the same cap, the same look at
+// every point, the same walks.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -57,7 +66,13 @@ CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
 bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 
-#define LURK_NODES 4096 // the points: spots and ways (darkspots.mjs knows the number)
+#define LURK_NODES 16384	   // the points a net can hold: a Strategy map's most (LURK_NODES_ST)
+#define LURK_NODES_STD 4096 // the points of any other map's net at the most (darkspots.mjs knows the number)
+#define LURK_NODES_ST 16384 // of a Strategy map's (A STRATEGY MAP'S NET, above)
+#define LURK_WALK_ST 131072.0f // MSLurk_LongPath on a Strategy map: no walk on a map of +/-32,768 is longer
+#define LURK_FIELDS 4		   // MSLurk_LongPath's points kept, with their walks
+#define LURK_CELL 384.0f	   // the grid of a Strategy map's net (NodeAt's reach)
+#define LURK_CELLS 171		   // across +/-32,768
 #define LURK_LINKS 8
 #define LURK_MAX 32
 #define LURK_NEAR 600.0f
@@ -305,6 +320,35 @@ struct lurknode_t
 };
 static lurknode_t s_Nodes[LURK_NODES];
 static int s_nNodes, s_nSpots, s_nLinks;
+static int s_NodeCap = LURK_NODES_STD; // this map's most points
+
+// A STRATEGY MAP'S NET: each grid square's first point, and each point's next in its square; -1 none. s_Grid off: every point is looked at
+static bool s_Grid;
+static int s_CellFirst[LURK_CELLS * LURK_CELLS];
+static short s_CellNext[LURK_NODES];
+static int CellOf(float x)
+{
+	int c = (int)floor((x + LURK_CELLS * LURK_CELL / 2) / LURK_CELL);
+	return c < 0 ? 0 : c >= LURK_CELLS ? LURK_CELLS - 1 : c;
+}
+static void GridAdd(int Node)
+{
+	if (!s_Grid)
+		return;
+	int k = CellOf(s_Nodes[Node].Origin.y) * LURK_CELLS + CellOf(s_Nodes[Node].Origin.x);
+	s_CellNext[Node] = (short)s_CellFirst[k];
+	s_CellFirst[k] = Node;
+}
+// The points in the squares within Reach of the point (each once), into pOut; the count, at most Max
+static int GridNear(const Vector &At, float Reach, int *pOut, int Max)
+{
+	int n = 0;
+	for (int cy = CellOf(At.y - Reach); cy <= CellOf(At.y + Reach); cy++)
+		for (int cx = CellOf(At.x - Reach); cx <= CellOf(At.x + Reach); cx++)
+			for (int i = s_CellFirst[cy * LURK_CELLS + cx]; i >= 0 && n < Max; i = s_CellNext[i])
+				pOut[n++] = i;
+	return n;
+}
 
 static bool s_Learn; // no file: the points are learned
 static bool s_File;	 // the map has the file
@@ -399,9 +443,14 @@ static void Link(int a, int b)
 	s_nLinks++;
 }
 
+static void ForgetFields();
 void MSLurk_MapStart(const char *pszMap)
 {
 	s_nNodes = s_nSpots = s_nLinks = 0;
+	s_NodeCap = MSHost_Strategy() ? LURK_NODES_ST : LURK_NODES_STD;
+	s_Grid = MSHost_Strategy();
+	memset(s_CellFirst, -1, sizeof(s_CellFirst));
+	ForgetFields();
 	memset(s_Live, 0, sizeof(s_Live));
 	s_NextThink = s_NextGuide = s_NextLearn = 0;
 	s_Since = gpGlobals->time;
@@ -429,6 +478,7 @@ void MSLurk_MapStart(const char *pszMap)
 		return;
 	}
 	const char *p = (const char *)pFile, *End = p + Size;
+	int Over = 0; // points past s_NodeCap
 	while (p < End)
 	{
 		char Line[128];
@@ -444,8 +494,11 @@ void MSLurk_MapStart(const char *pszMap)
 		bool Spot = sscanf(Line, "spot %f %f %f %7s", &x, &y, &z, Room) >= 3;
 		if (Spot || sscanf(Line, "way %f %f %f", &x, &y, &z) == 3)
 		{
-			if (s_nNodes >= LURK_NODES)
+			if (s_nNodes >= s_NodeCap)
+			{
+				Over++;
 				continue;
+			}
 			lurknode_t &N = s_Nodes[s_nNodes++];
 			memset(&N, 0, sizeof(N));
 			N.Origin = Vector(x, y, z);
@@ -453,6 +506,7 @@ void MSLurk_MapStart(const char *pszMap)
 			N.Spot = Spot;
 			N.Big = !stricmp(Room, "big");
 			s_nSpots += Spot;
+			GridAdd(s_nNodes - 1);
 		}
 		else if (sscanf(Line, "link %d %d", &a, &b) == 2 && a >= 1 && b >= 1 && a <= s_nNodes && b <= s_nNodes)
 		{
@@ -463,6 +517,8 @@ void MSLurk_MapStart(const char *pszMap)
 	g_engfuncs.pfnFreeFile(pFile);
 	s_File = true;
 	ALERT(at_console, "msscript: %d spots for mutants on %s, %d points with %d links\n", s_nSpots, pszMap, s_nNodes, s_nLinks);
+	if (Over)
+		ALERT(at_console, "msscript: %s has %d points more than the %d a net may hold here: they are left out\n", cPath, Over, s_NodeCap);
 }
 
 // A living player in play, bots too
@@ -526,8 +582,11 @@ static int NodeAt(const Vector &At, float Reach = 384.0f)
 {
 	int Best[4] = {-1, -1, -1, -1};
 	float Far[4] = {Reach, Reach, Reach, Reach};
-	for (int i = 0; i < s_nNodes; i++)
+	static int s_Near[LURK_NODES];
+	int nNear = s_Grid ? GridNear(At, Reach, s_Near, LURK_NODES) : s_nNodes; // A STRATEGY MAP'S NET: the grid's squares about it
+	for (int k0 = 0; k0 < nNear; k0++)
 	{
+		int i = s_Grid ? s_Near[k0] : k0;
 		Vector D = s_Nodes[i].Origin - At;
 		if (fabs(D.z) > 72 || fabs(D.x) >= Far[3] || fabs(D.y) >= Far[3])
 			continue;
@@ -553,7 +612,7 @@ static int NodeAt(const Vector &At, float Reach = 384.0f)
 
 // How far each point's walk to the one given is, in s_Walk: LURK_WALK or more, there is none
 static float s_Walk[LURK_NODES];
-static void WalkTo(int Node)
+static void WalkTo(int Node, float Limit = LURK_WALK)
 {
 	static short s_Queue[LURK_NODES];
 	static bool s_In[LURK_NODES];
@@ -561,7 +620,7 @@ static void WalkTo(int Node)
 		s_Walk[i] = 1e9f;
 	if (Node < 0)
 		return;
-	memset(s_In, 0, sizeof(s_In));
+	memset(s_In, 0, s_nNodes * sizeof(s_In[0]));
 	int Head = 0, Count = 1;
 	s_Queue[0] = (short)Node;
 	s_Walk[Node] = 0;
@@ -576,7 +635,7 @@ static void WalkTo(int Node)
 		{
 			int o = N.Link[i];
 			float Far = s_Walk[n] + (s_Nodes[o].Origin - N.Origin).Length();
-			if (Far >= s_Walk[o] || Far >= LURK_WALK)
+			if (Far >= s_Walk[o] || Far >= Limit)
 				continue;
 			s_Walk[o] = Far;
 			if (s_In[o])
@@ -648,8 +707,11 @@ static void Learn()
 		int Here = -1;
 		float Best = LEARN_APART;
 		bool SpotNear = false;
-		for (int k = 0; k < s_nNodes; k++)
+		static int s_Near[LURK_NODES];
+		int nNear = s_Grid ? GridNear(At, LEARN_SPOT, s_Near, LURK_NODES) : s_nNodes; // A STRATEGY MAP'S NET: the grid's squares about him
+		for (int k0 = 0; k0 < nNear; k0++)
 		{
+			int k = s_Grid ? s_Near[k0] : k0;
 			float Dist = (s_Nodes[k].Origin - At).Length();
 			if (Dist < Best)
 			{
@@ -661,7 +723,7 @@ static void Learn()
 		}
 		if (Here < 0)
 		{
-			if (s_nNodes >= LURK_NODES)
+			if (s_nNodes >= s_NodeCap)
 				continue;
 			Here = s_nNodes++;
 			lurknode_t &N = s_Nodes[Here];
@@ -673,6 +735,7 @@ static void Learn()
 			N.Spot = s_Learn && !SpotNear && N.Start >= LEARN_LEAST; // learned for MSLurk_LearnAlso only: no spot of the mutants'
 			N.Big = N.Spot && Roomy(At);
 			s_nSpots += N.Spot;
+			GridAdd(Here);
 		}
 		if (From >= 0 && From != Here && (s_Nodes[From].Origin - s_Nodes[Here].Origin).Length() < LEARN_LINK && Straight(s_Nodes[From].Origin, s_Nodes[Here].Origin))
 		{
@@ -1246,6 +1309,75 @@ Vector MSLurk_WayPoint(const Vector &From, const Vector &To, const short *pPath,
 		AtPath++;
 	}
 	return To;
+}
+// MSLurk_LongPath's points: each one's walks from every point of the net (s_Walk as WalkTo left them), as the net was then
+struct lurkfield_t
+{
+	int Goal; // -1: none
+	int Nodes, Links; // the net it was worked out on: one that has grown since is worked out again
+	float Used;
+	float Walk[LURK_NODES];
+};
+static lurkfield_t *s_Fields; // LURK_FIELDS of them, made on the first use
+static float s_FieldAt = -1; // when the last one was worked out: one a frame
+static void ForgetFields()
+{
+	for (int i = 0; s_Fields && i < LURK_FIELDS; i++)
+		s_Fields[i].Goal = -1;
+	s_FieldAt = -1;
+}
+float MSLurk_LongWalk() { return MSHost_Strategy() ? LURK_WALK_ST : LURK_WALK; }
+int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max, float &Walk)
+{
+	Walk = 1e9f;
+	int Node = NodeAt(From), Goal = NodeAt(To);
+	if (Node < 0 || Goal < 0)
+		return 0;
+	if (!s_Fields)
+	{
+		s_Fields = new lurkfield_t[LURK_FIELDS];
+		for (int i = 0; i < LURK_FIELDS; i++)
+			s_Fields[i].Goal = -1;
+	}
+	lurkfield_t *pF = NULL, *pOld = &s_Fields[0];
+	for (int i = 0; i < LURK_FIELDS && !pF; i++)
+	{
+		lurkfield_t &F = s_Fields[i];
+		if (F.Goal == Goal && F.Nodes == s_nNodes && F.Links == s_nLinks)
+			pF = &F;
+		else if (F.Goal < 0 || F.Used < pOld->Used)
+			pOld = &F;
+	}
+	if (!pF)
+	{
+		if (s_FieldAt == gpGlobals->time)
+			return -1; // one was worked out in this frame: ask again in the next
+		s_FieldAt = gpGlobals->time;
+		WalkTo(Goal, MSLurk_LongWalk());
+		pF = pOld;
+		pF->Goal = Goal;
+		pF->Nodes = s_nNodes;
+		pF->Links = s_nLinks;
+		memcpy(pF->Walk, s_Walk, s_nNodes * sizeof(float));
+	}
+	pF->Used = gpGlobals->time;
+	if (pF->Walk[Node] >= MSLurk_LongWalk())
+		return 0;
+	Walk = pF->Walk[Node];
+	int n = 0;
+	for (int At = Node; n < Max;)
+	{
+		pPath[n++] = (short)At;
+		int Next = -1;
+		float Far = pF->Walk[At];
+		for (int i = 0; i < s_Nodes[At].nLinks; i++)
+			if (pF->Walk[s_Nodes[At].Link[i]] < Far)
+				Far = pF->Walk[Next = s_Nodes[At].Link[i]];
+		if (Next < 0)
+			break;
+		At = Next;
+	}
+	return n;
 }
 void MSLurk_LearnAlso()
 {

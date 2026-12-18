@@ -97,6 +97,12 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    The use key on one (or on a posted guard) opens ARP_H9Ctx's menu of NPCs (arp_h9_ctx_npc 1): Heal and Shove, no Talk.
  * The server's console (msscript): msscript_soldier <side> <x> <y> <z> [count] ["model"] puts free soldiers somewhere;
    msscript_soldiers_clear [side] takes them away; msscript_guards lists them with the guards.
+ * ORDERS TO A POINT (for HAVOC 9's Strategy mode; docs\MSSCRIPT.txt, STRATEGY'S AI): msscript_soldier_order <soldier> move|attack|defend
+   <x> <y> <z> [leash]: it goes there along the map's net of points and holds it, fighting within the leash (600). Apollo RP sends none.
+ * SOLDIERS AT WAR. On a Strategy map (h9_st_) the soldiers of two sides at war fight each other, as they fight the mutants: two sides are
+   at war once arp_h9_guard_foes lists, for one of them, somebody whose team field is the other. On Apollo RP's maps this list puts the
+   Republic and the Insurrection at war too, yet their guards and soldiers have never fought each other, and still do not: there it is
+   only with msscript_soldier_wars 1 (default 0), and then only where its bots, whose team field is their side, are listed.
 
 4. FOR THE SERVER'S HOST
 ------------------------

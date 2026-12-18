@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2563072 bytes (the build of 2026-12-16 12:41, item 69)
-SHA256        : F41FCCD3DBFBC585AEEAFECDF50F62055BF98CB90C2AAAC6CF07F357B27F6E72
+Size          : 2589696 bytes (the build of 2026-12-17 21:52, item 70)
+SHA256        : EA7600E8AE7E01A6C1212857D47CE3F21C92BD8A7AAA87FDAAE7F0402177369F
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -728,3 +728,28 @@ History
     doctor is left out (plugin\doctor.cpp, MSDoctor_Is): the use key on him stays the implant install mode. Not seen in a game.
 
     msscript_mm.dll MD5 : 1a2fb6e2b07ee5f41700c239c40833b7
+
+70. Strategy's AI: soldiers on h9_st_ maps, soldiers of sides at war, orders to a point, monsters at a point, long ways (2026-12-17;
+    docs\MSSCRIPT.txt, STRATEGY'S AI; docs\ARP_GUARDS.txt; docs\STRATEGY.txt, 12.5, 14.4 and 16)
+
+    host\world.cpp: MSHost_Strategy, a map of HAVOC 9's Strategy mode (h9_st_, or its mapconfigs\<map>.cfg sets st_enabled 2),
+    decided as the map starts. plugin\guards.cpp: on such a map the soldiers' scripts are loaded as the map starts, and the posts,
+    hunters and faction soldiers are on, whatever Apollo RP's arp_h9_guards and arp_h9_factionai say (both 0 outside arp.cfg, and
+    Apollo RP stands down there). SOLDIERS AT WAR: two sides are at war once arp_h9_guard_foes lists, for one of them, an entity whose
+    team field is the other (guards_calc.h MSGuard_Wars; kept for the map); monsters\msmonsterserver.cpp asks the plugin first about
+    two monsters with races (g_pfnMSMonsterRelation, fenced), and two soldiers of sides at war hate each other, so each one's own AI
+    takes and shoots the other as it does a mutant, with the engine's look it takes anyway: no trace is added. On a Strategy map, and
+    with msscript_soldier_wars 1 (new, default 0) on any other. Neutral posts (99) never fight each other. The looks for foes: each
+    soldier at its own moment, at most GD_AIMS_FRAME (12) in a frame, and only the traces that decide the pick (MSGuard_PickNear: the
+    foe it has, then the nearest first, at most 6 on a Strategy map; elsewhere unlimited, the same pick as before, checked against
+    MSGuard_Pick on 400 random lists). ORDERS: msscript_soldier_order <soldier> move|attack|defend <x> <y> <z> [leash] (move: fights
+    back only; attack: the attack-move; defend: holds the point within the leash, default 600), then it holds the point; board and
+    unload answer that they are not yet. plugin\lurkers.cpp: on a Strategy map the net holds 16,384 points (4,096 elsewhere), found
+    through a grid of 384-unit squares, and MSLurk_LongPath walks the whole map for an order (each point's walks worked out once a
+    frame at the most and kept for four points); the mutants' and hunters' ways stay within 4,500. plugin\place.cpp:
+    msscript_monster_at <monster> <x> <y> <z> [tag] [leash], msscript_monster_at_end <tag|*> and the cvar msscript_monsters_alive
+    ("tag:count;..."), for Strategy's neutral zone defenders. harness\harness.cpp: a stand-in for MSCtx_NpcUsed, so that the harness
+    links again (it had not since item 67). Every other map plays as before. Tests: msharness --selftest 251 of 251 (9 new),
+    lang.mjs, elements.mjs, shielding.mjs, persist.mjs. Not seen in a game.
+
+    msscript_mm.dll MD5 : d0a247b03a08a4bd8179b56a1b1ed49a

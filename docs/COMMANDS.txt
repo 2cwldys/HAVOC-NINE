@@ -1299,6 +1299,37 @@
      admin of Apollo RP types the same in his own console, without an index
      (msscript\src\plugin\place.cpp).
 
+ msscript_monster_at <monster> <x> <y> <z> [tag] [leash]
+     Server console, for a plugin (Strategy's neutral zone defenders): one
+     monster on the floor under the point. <monster> as msscript_monster_place
+     names it; only one this map loaded. tag: a word (default at) by which they
+     are counted and sent off; leash: how far from the point it chases (0: as
+     far as its own AI goes). Its body has noise1 ms_placed and the tag's number
+     in iuser3. At most 48 alive (docs\MSSCRIPT.txt, STRATEGY'S AI).
+
+ msscript_monster_at_end <tag|*>
+     Server console: the monsters of that tag (*: all) placed with
+     msscript_monster_at go once nobody sees them, within 30 seconds.
+
+ msscript_monsters_alive   (cvar, default empty; msscript, written, not read)
+     "tag:count;tag:count": the living monsters of msscript_monster_at, by tag,
+     once a second, for a plugin to read.
+
+ msscript_soldier_wars <0|1>   (cvar, default 0)
+     Server cvar: 1, msscript's soldiers of two sides at war fight each other
+     on any map (two sides are at war once arp_h9_guard_foes lists, for one,
+     somebody of the other's team). A Strategy map (h9_st_) always has it; 0
+     leaves Apollo RP's and the adventure's soldiers as they were
+     (docs\ARP_GUARDS.txt, 3).
+
+ msscript_soldier_order <soldier> <move|attack|defend> <x> <y> <z> [leash]
+     Server console, for a plugin (Strategy's commander): a faction soldier
+     goes to the point along the map's net (over the whole map on an h9_st_
+     map), and then holds it, fighting within the leash of it (600). move:
+     fights back only on the way; attack: fights all it meets; defend: holds
+     the point from the start. The orders follow, stay, free, disengage and
+     engage <player> are Apollo RP's (docs\ARP_GUARDS.txt, 3).
+
  msscript_noclip_hide <0|1>   (cvar, default 1)
      Server cvar: 1, nobody sees a living player who is in noclip, no shot hits
      him, and monsters and bots leave him alone. On the maps msscript plays
