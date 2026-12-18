@@ -93,9 +93,19 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   soldiers of the sides it is hostile to, never
                                   one of its own side (this build's diff against the
                                   build before is the last below)
+  20. rcbot-ts-pickup.patch       CHANGE 24: a disarmed bot goes back for a dropped weapon
+  21. rcbot-ts-joinload.patch     CHANGE 25: a joining bot reads nothing from the disk; noclip is out of play
+  22. rcbot-xash.patch            CHANGE 26: waypoints anywhere in Xash3D's big world
+  23. rcbot-ts-models.patch       CHANGE 27: no mech models for a bot's own pick
+  24. rcbot-ts-weaponpick.patch   CHANGE 28: a bot's learned weapon choice never hands it TS's
+                                  briefcase (29), which wore the combat knife's models;
+                                  that place gives the combat knife (the last entry below)
 
-Size   : 501760 bytes
-SHA256 : 79A13D6B6AF951F1BF283870A1453A21675DF1ACF5CD21193129B39718840A81
+Size   : 500224 bytes
+SHA256 : F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3
+MD5    : 0a58c86bfd720c95b05f96fbb19e5b8e
+Latest : 2026-12-18, the twenty-four patches (CHANGE 28), toolset v143. The lines below from "Built" on
+         are the 2026-12-09 build's account and the builds before it; CHANGES 24 to 28 are at the end.
 Built  : 2026-12-09, from the nineteen patches as rcbot-patch\src now has them. The build before it
          (2026-12-08 21:09, 499200 bytes, SHA256
          367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D, the eighteen patches) is kept as
@@ -7617,3 +7627,371 @@ index 4c64256..c400413 100644
  	char file[256];
  	char filename[256];
  
+
+# CHANGE 26: Xash3D without changing GoldSrc: on Xash, waypoints anywhere within +/-32768 and goals across the map's waypoints (rcbot-xash.patch); rcbot_mm.dll MD5 92b5ff1116b1336c360810991dfcabbe
+# The twenty-two patches, built with the toolset v143. rcbot_mm.dll 500224 bytes, SHA256 3273894D78F81322A984630B1E2397B16CE027020A01D61660EE129BD21372C9
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index a9f9627..933ac33 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -2358,7 +2358,7 @@ void CBot::Init()
+ 	m_iWaypointGoalIndex = -1;
+ 	m_iCurrentWaypointIndex = -1;
+ 
+-	m_fPrevWaypointDist = 4096.0f;
++	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
+ 
+ 	m_szBotName = nullptr;
+ 
+@@ -2876,7 +2876,7 @@ void CBot::SpawnInit(const bool bInit)
+ 	m_iCurrentWaypointIndex = -1;
+ 	m_iPrevWaypointIndex = -1;
+ 	m_iCurrentWaypointFlags = 0;
+-	m_fPrevWaypointDist = 4096.0f;
++	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
+ 	m_fLastSeeWaypoint = 0.0f;
+ 
+ 	m_fStuckTime = 0.0f;
+@@ -5685,7 +5685,7 @@ void CBot::RoamForgetWay()
+ 	m_iCurrentWaypointIndex = -1;
+ 	m_iPrevWaypointIndex = -1;
+ 	m_iCurrentWaypointFlags = 0;
+-	m_fPrevWaypointDist = 4096.0f;
++	m_fPrevWaypointDist = H9_WorldSpan(); // H9 (CHANGE 26): 4096 on GoldSrc, the map's width on Xash
+ 	m_bMoveToIsValid = false;
+ 
+ 	m_fStuckTime = 0.0f;
+@@ -7388,7 +7388,7 @@ void CBot::LookForNewTasks()
+ 			//else
+ 			//	ALERT(at_console,"WTF??? %s has no objectives\n",m_szBotName);
+ 
+-			iWpt = WaypointFindRandomGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_ENDLEVEL, &m_FailedGoals);
++			iWpt = WaypointFindRandomGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_ENDLEVEL, &m_FailedGoals);
+ 
+ 			if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
+ 			{
+@@ -8097,7 +8097,7 @@ void CBot::LookForNewTasks()
+ 				if (!HasCondition(BOT_CONDITION_HAS_WEAPON))
+ 				{
+ 					// find one
+-					int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0, -1, W_FL_WEAPON, &m_FailedGoals);
++					int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_WEAPON, &m_FailedGoals);
+ 
+ 					// waypoint valid?
+ 					if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
+@@ -8221,7 +8221,7 @@ void CBot::LookForNewTasks()
+ 		{
+ 			if (WaypointFlags(m_iCurrentWaypointIndex) & W_FL_ENDLEVEL)
+ 			{
+-				iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_IMPORTANT, &m_FailedGoals);
++				iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_IMPORTANT, &m_FailedGoals);
+ 
+ 				if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
+ 				{
+@@ -8231,7 +8231,7 @@ void CBot::LookForNewTasks()
+ 			}
+ 		}
+ 
+-		iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_ENDLEVEL, &m_FailedGoals);
++		iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_ENDLEVEL, &m_FailedGoals);
+ 
+ 		if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
+ 		{
+@@ -8250,7 +8250,7 @@ void CBot::LookForNewTasks()
+ 			break;
+ 		}
+ 
+-		int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_IMPORTANT, &m_FailedGoals);
++		int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_IMPORTANT, &m_FailedGoals);
+ 
+ 		if (m_iCurrentWaypointIndex != iWpt && iWpt != -1)
+ 		{
+@@ -8435,7 +8435,7 @@ void CBot::LookForNewTasks()
+ 					if (hasFlag())
+ 					{
+ 						// Find the waypoint for the capture point
+-						int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, 4096.0f, -1, W_FL_RESCUE, &m_FailedGoals);
++						int iWpt = WaypointFindNearestGoal(pev->origin, m_pEdict, H9_WorldSpan(), -1, W_FL_RESCUE, &m_FailedGoals);
+ 
+ 						bRoam = false;
+ 
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index 879adbe..a353252 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -202,6 +202,9 @@ int DispatchSpawn(edict_t* pent)
+ 			// do level initialization stuff here...
+ 			gBotGlobals.MapInit();
+ 
++			// H9 (CHANGE 26): the engine, and on Xash the map's size, before its waypoints load
++			H9_WorldInit();
++
+ 			// clear waypoints
+ 			WaypointInit();
+ 			WaypointLoad(nullptr);
+diff --git a/dlls/waypoint.cpp b/dlls/waypoint.cpp
+index cd3c469..3037311 100644
+--- a/dlls/waypoint.cpp
++++ b/dlls/waypoint.cpp
+@@ -91,6 +91,55 @@ static unsigned char g_iFailedWaypoints[MAX_WAYPOINTS];
+ 
+ extern CBotGlobals gBotGlobals;
+ 
++// ---- H9 (CHANGE 26): GoldSrc or Xash, and the size of the map ------------------------------------------------------
++static bool s_bH9XashKnown = false;
++static bool s_bH9Xash = false;
++static float s_fH9WorldSpan = 4096.0f;
++
++bool H9_IsXash()
++{
++	if (!s_bH9XashKnown)
++	{
++		s_bH9Xash = CVAR_GET_POINTER("host_ver") != nullptr;
++		s_bH9XashKnown = true;
++	}
++	return s_bH9Xash;
++}
++
++float H9_WorldSpan()
++{
++	return s_fH9WorldSpan;
++}
++
++void H9_WorldInit()
++{
++	s_fH9WorldSpan = 4096.0f;
++}
++
++// On Xash, the diagonal of the box the loaded waypoints fill, never under 4096
++static void H9_MeasureWaypoints()
++{
++	if (!H9_IsXash() || num_waypoints <= 0)
++		return;
++	Vector vLo(H9_XASH_COORD, H9_XASH_COORD, H9_XASH_COORD), vHi(-H9_XASH_COORD, -H9_XASH_COORD, -H9_XASH_COORD);
++	bool bAny = false;
++	for (int i = 0; i < num_waypoints; i++)
++	{
++		if (waypoints[i].flags & W_FL_DELETED)
++			continue;
++		const Vector& v = waypoints[i].origin;
++		vLo.x = std::min(vLo.x, v.x);
++		vLo.y = std::min(vLo.y, v.y);
++		vLo.z = std::min(vLo.z, v.z);
++		vHi.x = std::max(vHi.x, v.x);
++		vHi.y = std::max(vHi.y, v.y);
++		vHi.z = std::max(vHi.z, v.z);
++		bAny = true;
++	}
++	if (bAny)
++		s_fH9WorldSpan = std::max(4096.0f, (vHi - vLo).Length());
++}
++
+ int CWaypointLocations::bucketOf(const float fCoord, const bool bXY)
+ {
+ 	const float fReach = bXY ? WPT_LOC_REACH_XY : WPT_LOC_REACH_Z;
+@@ -517,7 +566,8 @@ bool WaypointLoad(edict_t* pEntity)
+ 
+ 			header.mapname[31] = 0;
+ 
+-			if (std::strcmp(header.mapname, STRING(gpGlobals->mapname)) == 0)
++			// H9 (CHANGE 26): the header keeps 31 letters of the map's name, so a longer name is matched on those
++			if (std::strncmp(header.mapname, STRING(gpGlobals->mapname), sizeof header.mapname - 1) == 0)
+ 			{
+ 				int i;
+ 
+@@ -538,7 +588,11 @@ bool WaypointLoad(edict_t* pEntity)
+ 					//TODO: Experimental optimisation using waypoint_origin [APG]RoboCop[CL]
+ 					const Vector& waypoint_origin = waypoints[i].origin;
+ 
+-					if (std::fabs(waypoint_origin.x) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.y) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.z) > WPT_LOC_REACH_Z)
++					// H9 (CHANGE 26): on Xash anywhere in the big world; on GoldSrc within the buckets, as before
++					const bool bOutside = H9_IsXash()
++						? std::fabs(waypoint_origin.x) > H9_XASH_COORD || std::fabs(waypoint_origin.y) > H9_XASH_COORD || std::fabs(waypoint_origin.z) > H9_XASH_COORD
++						: std::fabs(waypoint_origin.x) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.y) > WPT_LOC_REACH_XY || std::fabs(waypoint_origin.z) > WPT_LOC_REACH_Z;
++					if (bOutside)
+ 					{
+ 						BotMessage(pEntity, 0, "ERROR!!! Invalid waypoint (id: %d) origin outside map !!!", i);
+ 						waypoints[i].flags |= W_FL_DELETED;
+@@ -570,6 +624,8 @@ bool WaypointLoad(edict_t* pEntity)
+ 				}
+ 
+ 				gBotGlobals.m_bWaypointsHavePaths = true;  // keep track so path can be freed
++
++				H9_MeasureWaypoints(); // H9 (CHANGE 26)
+ 			}
+ 			else
+ 			{
+@@ -655,12 +711,14 @@ void AutoWaypoint()
+ 		Vector vOrigin = pNode->v.origin;
+ 
+ 			// hit the floor
+-		UTIL_TraceLine(vOrigin, Vector(0, 0, -4096.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
++		// H9 (CHANGE 26): straight down and up from the node; upstream traced to the points (0,0,-4096) and (0,0,4096),
++		// across the map wherever the node stood
++		UTIL_TraceLine(vOrigin, vOrigin - Vector(0, 0, 8192.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
+ 
+ 		Vector min = tr.vecEndPos;
+ 
+ 			// hit the ceiling
+-		UTIL_TraceLine(vOrigin, Vector(0, 0, 4096.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
++		UTIL_TraceLine(vOrigin, vOrigin + Vector(0, 0, 8192.0f), ignore_monsters, dont_ignore_glass, nullptr, &tr);
+ 
+ 		const Vector max = tr.vecEndPos;
+ 
+diff --git a/dlls/waypoint.h b/dlls/waypoint.h
+index 0de3357..fd9e8aa 100644
+--- a/dlls/waypoint.h
++++ b/dlls/waypoint.h
+@@ -68,6 +68,17 @@ constexpr float WPT_LOC_REACH_Z = 4096.0f;
+ constexpr int MAX_WPT_LOCATIONS_XY = 128; // 2 * WPT_LOC_REACH_XY / WPT_LOC_SIZE
+ constexpr int MAX_WPT_LOCATIONS_Z = MAX_WPT_LOCATIONS; // 2 * WPT_LOC_REACH_Z / WPT_LOC_SIZE
+ 
++// H9 (CHANGE 26, Xash): one rcbot_mm.dll serves GoldSrc and Xash3D. Xash is told by its host_ver cvar, which GoldSrc
++// has not (as reTS and the TSX module tell it). On GoldSrc every reach below is the stock 4096 and nothing changes. On
++// Xash a map may reach +/-32768 (engine-h9-bigworld): a waypoint is loaded anywhere within that (one past the buckets'
++// reach goes into their edge bucket, bucketOf), and the goals are looked for across the whole span of the map's
++// waypoints, the diagonal of their box, measured as they load (H9_WorldInit, then WaypointLoad). Xash sets the world's
++// own bounds only after its entities spawn, too late for the waypoints, which load as worldspawn spawns.
++constexpr float H9_XASH_COORD = 32768.0f; // the farthest a coordinate goes on H9's Xash (MAX_COORD)
++bool H9_IsXash();
++float H9_WorldSpan(); // the longest way across this map: 4096 on GoldSrc; on Xash its waypoints' span, never under 4096
++void H9_WorldInit();  // a new map: the span back to 4096 until its waypoints load
++
+ class CWaypointLocations
+ 	// Hash table of waypoint indexes accross certian
+ 	// buckets in the map on X/Y Co-ords for quicker
+
+# CHANGE 27: no mech models for a bot's own pick: the Mech Warrior mode's mech_* player models are never a face or a bot's random model, nor taken from a profile (rcbot-ts-models.patch); rcbot_mm.dll MD5 7d46523b3c492e3bb19d19340773c4a1
+# The twenty-three patches, built with the toolset v143. rcbot_mm.dll 500224 bytes, SHA256 78D0FCE67835BDE71833A6F60CD086130F15739A31DFBEF447B090CB559119F0
+
+diff --git a/dlls/bot.h b/dlls/bot.h
+index 6f88f9e..09d4fdf 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -6717,6 +6717,7 @@ public:
+ 
+ 	float m_fAutoWaypointCheckTime;
+ 
++	// H9 (CHANGE 27): every player model a bot may pick for itself, the Mech Warrior mode's mech_* models left out (H9_IsMechModel)
+ 	dataUnconstArray<char*> m_uaBotModels;
+ 
+ 	// H9 (CHANGE 19): the faces of this map's bots, loaded with the map (LoadFaces). A model that is not is read from the disk by every
+@@ -6727,6 +6728,24 @@ public:
+ 	void LoadFaces();
+ 	void WarmProfiles(); // H9 (CHANGE 25): the bot profiles' files read as the map starts
+ 
++	// H9 (CHANGE 27): true for one of the Mech Warrior mode's player models (models/player/mech_bm_bot, mech_ins_bot, mech_msr_bot:
++	// any name that begins with mech_, in any case). A bot never picks one for itself; the mode's plugin (ts_matchmode) dresses its mechs.
++	static bool H9_IsMechModel(const char* szModel)
++	{
++		if (szModel == nullptr)
++			return false;
++		static const char szPrefix[] = "mech_";
++		for (int i = 0; szPrefix[i] != 0; i++)
++		{
++			char c = szModel[i];
++			if (c >= 'A' && c <= 'Z')
++				c = static_cast<char>(c - 'A' + 'a');
++			if (c != szPrefix[i])
++				return false;
++		}
++		return true;
++	}
++
+ 	float m_fAutoBuildTime;
+ 	bool m_bAutoBuilt;
+ 
+diff --git a/dlls/bot_commands.cpp b/dlls/bot_commands.cpp
+index 930b90a..5443286 100644
+--- a/dlls/bot_commands.cpp
++++ b/dlls/bot_commands.cpp
+@@ -1943,7 +1943,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 
+ 		c_skin = newteam;
+ 	}
+-	else if (pBot->m_Profile.m_szModel)
++	else if (pBot->m_Profile.m_szModel && !CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)) // H9 (CHANGE 27): no mech_* model from a profile either
+ 	{
+ 		c_skin = pBot->m_Profile.m_szModel;
+ 	}
+@@ -1952,7 +1952,7 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 		c_skin = gBotGlobals.m_uaBotModels.Random();
+ 	}
+ 
+-	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
++	if (gBotGlobals.m_iFaces > 0 && (!pBot->m_Profile.m_szModel || CBotGlobals::H9_IsMechModel(pBot->m_Profile.m_szModel)))
+ 		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
+ 
+ 	if (szNextFace[0] != 0)
+diff --git a/dlls/globals.cpp b/dlls/globals.cpp
+index 4f023f3..8637092 100644
+--- a/dlls/globals.cpp
++++ b/dlls/globals.cpp
+@@ -1493,7 +1493,8 @@ void CBotGlobals::LoadBotModels()
+ 		std::strcat(filename, ".mdl");
+ 
+ 		// seeing if file exists (if foldername = model name)
+-		if (stat(filename, &stat_str) == 0)
++		// H9 (CHANGE 27): not the Mech Warrior mode's mech_* models, which only its plugin puts on a player
++		if (stat(filename, &stat_str) == 0 && !H9_IsMechModel(dirname))
+ 		{
+ 			// ok, we only need to add directory name into list then.
+ 			m_uaBotModels.Add(m_Strings.GetString(dirname));
+
+# CHANGE 28: no briefcase in a bot's weapon pick: a learned value picks its weapon through H9_TSBotWeapon's table, whose place 29 (TS's briefcase, TSW_FLAG, worn with the combat knife's models) gives the combat knife (rcbot-ts-weaponpick.patch); rcbot_mm.dll MD5 0a58c86bfd720c95b05f96fbb19e5b8e
+# The twenty-four patches, built with the toolset v143. rcbot_mm.dll 500224 bytes, SHA256 F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 933ac33..3d2977a 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -4336,11 +4336,12 @@ void CBot::Think()
+ 			}
+ 
+ 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
++			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
+ 			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
+ 			{
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(0) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(1) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(2) * 35)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(2)));
+ 			}
+ 
+ 			RemoveCondition(BOT_CONDITION_DONT_CLEAR_OBJECTIVES);
+diff --git a/dlls/bot_weapons.h b/dlls/bot_weapons.h
+index 3fa03ba..685fe63 100644
+--- a/dlls/bot_weapons.h
++++ b/dlls/bot_weapons.h
+@@ -341,6 +341,28 @@ enum class TSWeapon : std::uint8_t
+ 	MechRocket = 41
+ };
+ 
++// H9 (CHANGE 28): the TS weapon a value of a bot's learned weapon choice gives (CBot::Think, three a life). Stock RCBot took the
++// value (0 to 1) times 35 as the weapon id itself, so 29 came up as often as any gun: TS's briefcase (reTS TSW_FLAG, "C4" above),
++// the flag of TS 3.0's capture game, which wears the combat knife's models. The bot held a "knife" that walked with the briefcase,
++// and the one it left where it died was picked up by touch and put the briefcase in a player's hands. The value now picks a place
++// in s_H9TSBotPick, TS's ids 0 to 35 in order, so what a bot has learned keeps its weapon, but for the briefcase's place, which
++// gives the combat knife (whose models it wore and whose slash it struck with). 0 gives nothing. tools\weapon_tables_check.py
++// reads this table: no place may hold the briefcase, 38 or an id TS does not have.
++inline TSWeapon H9_TSBotWeapon(float fValue)
++{
++	static const std::uint8_t s_H9TSBotPick[36] = {
++		0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
++		10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
++		20, 21, 22, 23, 24, 25, 26, 27, 28, 25 /* 29, the briefcase: the combat knife */,
++		30, 31, 32, 33, 34, 35};
++	int i = static_cast<int>(fValue * 35);
++	if (i < 0)
++		i = 0;
++	else if (i > 35)
++		i = 35;
++	return static_cast<TSWeapon>(s_H9TSBotPick[i]);
++}
++
+ // weapon ID values for Science and Industry
+ enum class SIWeapon : std::uint8_t
+ {

@@ -61,6 +61,9 @@ with this install -- with additive changes:
      enemy (see CHANGE 25)
  21. No mech models: a bot never picks one of the Mech Warrior mode's player models (mech_bm_bot, mech_ins_bot, mech_msr_bot) for
      itself, so no bot walks as a mech in deathmatch; the modes that have mechs dress them through ts_matchmode as before (see CHANGE 27)
+ 22. No briefcase for a bot: a bot's learned weapon choice never hands it TS's briefcase (weapon 29), which looked like a combat knife,
+     walked as the briefcase and, dropped where the bot died, put the briefcase in the hands of the player who walked over it (see
+     CHANGE 28)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1120,6 +1123,35 @@ yet seen in a game.
 
 
 ===============================================================================
+CHANGE 28: NO BRIEFCASE IN A BOT'S WEAPON PICK (rcbot-ts-weaponpick.patch)
+===============================================================================
+
+    H9_TSBotWeapon (bot_weapons.h, new) and CBot::Think's weapon choice (bot.cpp)
+
+A TS bot takes three weapons each life from its learned weapon choice: three values from 0 to 1 (tsweaps.rld). Stock RCBot
+took each value times 35 as the weapon id itself and gave it with a ts_groundweapon of that id (UTIL_makeTSweapon), so every
+id from 0 to 35 came up, 29 as often as any gun. 29 is not a gun: it is TS's briefcase (reTS TSW_FLAG, the "C4" of RCBot's
+TSWeapon list), the flag of TS 3.0's capture game, and TS gives it the combat knife's models (v_knife, p_knife, w_knife) and
+the briefcase's own walk (briefcase_idle). Seen in a game (2026-12-18, deathmatch on a stock ts_ map): a bot held what looked
+like a combat knife and walked as the briefcase; where it died it left a "knife" (w_knife.mdl, a TSWorldGun of type 29), and
+the player who walked over it got it by touch (TS picks type 29 up on touch, everything else with use), bare-handed so it went
+to his hands: the weapon box said Briefcase and he walked as the briefcase. About one bot life in twelve carried one.
+
+Now the value picks a place in H9_TSBotWeapon's table s_H9TSBotPick, which is TS's ids 0 to 35 in order, so the weapon a
+learned value gave before is the weapon it gives now, except the briefcase's place (29), which gives the combat knife: the
+models it wore and the slash it struck with (fire type 11 slashes as the knife does), so what the bots learned of it still
+holds. A value outside 0 to 1 is held to the ends. The admin command "rcbot givetsweapon N" still gives exactly N.
+
+tools\weapon_tables_check.py reads the table: 36 places, none the briefcase (TSW_FLAG from reTS's ts_weapon_info.h), 38 or
+past TSW_COUNT, and it fails a UTIL_makeTSweapon call that makes an id of a learned value without H9_TSBotWeapon. The game
+library is unchanged: a map's own ts_groundweapon of 29 (TS's) and the capture game's flag are as before.
+
+Tested: weapon_tables_check passes on this source and fails on the source before (the three calls) and on a table that holds
+29; built (MetaMod Release, toolset v143); the twenty-four patches applied in order give rcbot-patch\src file for file. Not
+yet seen in a game.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1149,12 +1181,13 @@ REBUILDING
     git apply rcbot-ts-joinload.patch
     git apply rcbot-xash.patch
     git apply rcbot-ts-models.patch
+    git apply rcbot-ts-weaponpick.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-three together give, file for file, the source in src\;
+In this order. The twenty-four together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-three, CHANGE 27 included.
+all twenty-four, CHANGE 28 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, and 2026-12-16, CHANGE 27, were made that way).

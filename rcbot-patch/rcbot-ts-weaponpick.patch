@@ -1,0 +1,53 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 933ac33..3d2977a 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -4336,11 +4336,12 @@ void CBot::Think()
+ 			}
+ 
+ 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
++			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
+ 			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
+ 			{
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(0) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(1) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(2) * 35)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(2)));
+ 			}
+ 
+ 			RemoveCondition(BOT_CONDITION_DONT_CLEAR_OBJECTIVES);
+diff --git a/dlls/bot_weapons.h b/dlls/bot_weapons.h
+index 3fa03ba..685fe63 100644
+--- a/dlls/bot_weapons.h
++++ b/dlls/bot_weapons.h
+@@ -341,6 +341,28 @@ enum class TSWeapon : std::uint8_t
+ 	MechRocket = 41
+ };
+ 
++// H9 (CHANGE 28): the TS weapon a value of a bot's learned weapon choice gives (CBot::Think, three a life). Stock RCBot took the
++// value (0 to 1) times 35 as the weapon id itself, so 29 came up as often as any gun: TS's briefcase (reTS TSW_FLAG, "C4" above),
++// the flag of TS 3.0's capture game, which wears the combat knife's models. The bot held a "knife" that walked with the briefcase,
++// and the one it left where it died was picked up by touch and put the briefcase in a player's hands. The value now picks a place
++// in s_H9TSBotPick, TS's ids 0 to 35 in order, so what a bot has learned keeps its weapon, but for the briefcase's place, which
++// gives the combat knife (whose models it wore and whose slash it struck with). 0 gives nothing. tools\weapon_tables_check.py
++// reads this table: no place may hold the briefcase, 38 or an id TS does not have.
++inline TSWeapon H9_TSBotWeapon(float fValue)
++{
++	static const std::uint8_t s_H9TSBotPick[36] = {
++		0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
++		10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
++		20, 21, 22, 23, 24, 25, 26, 27, 28, 25 /* 29, the briefcase: the combat knife */,
++		30, 31, 32, 33, 34, 35};
++	int i = static_cast<int>(fValue * 35);
++	if (i < 0)
++		i = 0;
++	else if (i > 35)
++		i = 35;
++	return static_cast<TSWeapon>(s_H9TSBotPick[i]);
++}
++
+ // weapon ID values for Science and Industry
+ enum class SIWeapon : std::uint8_t
+ {
