@@ -5350,7 +5350,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  itself on the arc, and attack fires once it is laid and loaded. The HUD
  shows the range, the flight and where the shells will land.
 
- amx_st_vehicle <tank|apc|truck|buggy|arty> [<side 0-2>]   (admin, ADMIN_CFG)
+ The Mech walker (8.5, st_mech.amxx): the use key on a standing walker
+ climbs in, and you ARE the Mech (its health, x0.25 damage, 0.60 speed, the
+ M60E3 and the rocket launcher, its steps, hum and thrusters) until the use
+ key climbs you out beside it, your own health, armour and kit back.
+
+ amx_st_vehicle <tank|apc|truck|buggy|arty|walker> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
@@ -5362,7 +5367,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      the designer, refits, deletes saved designs, and (st_win_truck 0, truck
      destroyed) buys a new command truck; a player requests, designs, refits
  .request <design> / st_request <design>   ask the commander for a vehicle
-     (buggy, apc, light, tank, heavy, artillery, or a library design's name; alone: the list).
+     (buggy, apc, light, tank, heavy, artillery, walker, or a library design's name; alone: the list).
      The commander's own .request orders it at once
  .requests / st_requests          (commander) the oldest waiting request,
      one key to approve (2: approve and save his design), 3 deny, 4 the next
@@ -5406,6 +5411,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      in that slot)
  h9_veh_marks <vehicle> <n> [<slot> <kind> <x> <y> <z>]...   (server
      console; st_vehicles) the side's marks the artillery may fire at
+ amx_st_walker [<side 0-2>] | list   (admin, ADMIN_CFG) a Mech walker where
+     you aim (side: yours unless given), or the walkers there are
 
 
 ===============================================================================
@@ -7928,6 +7935,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_arty_radar             0          1: the commander's attack marks are no
                                       target for the artillery (8.4: they
                                       need a Radar Mast, not built yet)
+ st_mech                   1          0: no Mech walker is made, and none can
+                                      be climbed into (st_mech.amxx)
+ st_mech_health            300        a walker's full health (8.5)
+ st_mech_resist            0.25       the share of a hit a walker takes
+                                      (8.5: the Mech's 75 percent off)
+ st_mech_speed             0.60       a walker's speed, a share of the run
+                                      speed (8.5: 198)
+ st_mech_rockets           12         a new walker's rockets
+ st_mech_m60               200        a new walker's M60 rounds beside the
+                                      100 in the gun
+ st_mech_reach             96         how near a walker the use key climbs in
+ st_mech_fx                1          1: the walker's thruster, landing dust
+                                      and a damaged walker's smoke; 0 none
 
  THE VEHICLE FACTORY  (st_factory.amxx; its cvars are in configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.2, 8.9, 8.10)

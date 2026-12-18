@@ -8,7 +8,7 @@
  *   spawn     this plugin makes the entity (CreateNamedEntity), sets its place and its keys (side, steal, crewdies, wrecktime, and the
  *             design's hooks hull, plates, power, weight, maxweight, design) and spawns it. reTS removes one it cannot dress (a map that
  *             is not Strategy's and placed none: its models are not precached).
- *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck, 4 buggy, 5 artillery); vuser2[1] the deploy (4 going down, 8 set,
+ *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck, 4 buggy, 5 artillery, 7 the Mech walker: st_mech's); vuser2[1] the deploy (4 going down, 8 set,
  *             16 packing up), vuser2[2] the artillery's marks; iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
  *             health / max_health; euser1..4 the players in seats 1..4; enemy the last player who hurt it (its killer once a wreck).
  *   commands  h9_veh_board <player> <vehicle> [seat], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>, h9_veh_remove <vehicle>,
@@ -53,9 +53,9 @@
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
 
-new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty" };
-new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty" };
-new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery" };
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
@@ -101,12 +101,22 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "st_walker_", 10))
+	{
+		return PLUGIN_HANDLED; // st_mech's (the walker): called only when its library is there
+	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
 	{
 		g_have_core = false;
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
+}
+
+/// st_mech is loaded (the walker's natives are bound).
+bool:have_mech()
+{
+	return LibraryExists("st_mech", LibType_Library) != 0;
 }
 
 public plugin_init()
@@ -128,7 +138,7 @@ public plugin_init()
 	g_cv_arty_radar = register_cvar("st_arty_radar", "0"); // 1: the commander's attack marks are no target (8.4: they need a Radar Mast, not built yet)
 	g_maxplayers = get_maxplayers();
 
-	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|walker> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
 	register_event("DeathMsg", "ev_death", "a");
 
 	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -169,9 +179,13 @@ type_of_ent(ent)
 	return 0;
 }
 
-/// The type a name names ("tank", "apc", "truck", any case; or the classname); 0 for none.
+/// The type a name names ("tank", "apc", "truck", "buggy", "arty", "walker", any case; or the classname); 0 for none.
 type_by_name(const name[])
 {
+	if (equali(name, "artillery"))
+	{
+		return ST_VEH_ARTY;
+	}
 	for (new t = 1; t <= ST_VEH_TYPES; t++)
 	{
 		if (equali(name, g_names[t]) || equali(name, g_classes[t]))
@@ -457,6 +471,16 @@ spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 	{
 		return 0;
 	}
+	if (type == ST_VEH_WALKER)
+	{
+		// st_mech's walker: no reTS entity, no design keys (8.5: its own arms)
+		new w = have_mech() ? st_walker_spawn(clamp(side, 0, 2), origin, yaw) : 0;
+		if (w)
+		{
+			register_vehicle(w);
+		}
+		return w;
+	}
 	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, g_classes[type]));
 	if (ent <= 0)
 	{
@@ -547,6 +571,10 @@ public nat_despawn(plugin, params)
 	{
 		return 0;
 	}
+	if (type_of_ent(ent) == ST_VEH_WALKER)
+	{
+		return have_mech() ? st_walker_remove(ent) : 0;
+	}
 	server_cmd("h9_veh_remove %d", ent);
 	server_exec();
 	return 1;
@@ -618,6 +646,10 @@ public nat_board(plugin, params)
 	{
 		return 0;
 	}
+	if (type_of_ent(ent) == ST_VEH_WALKER)
+	{
+		return have_mech() && seat <= 1 ? st_walker_board(id, ent) : 0;
+	}
 	if (seat > 0)
 	{
 		server_cmd("h9_veh_board %d %d %d", id, ent, seat);
@@ -642,6 +674,10 @@ public nat_unboard(plugin, params)
 	if (!type_of_ent(ent))
 	{
 		return 0;
+	}
+	if (type_of_ent(ent) == ST_VEH_WALKER)
+	{
+		return have_mech() ? st_walker_leave(id) : 0;
 	}
 	server_cmd("h9_veh_leave %d", id);
 	server_exec();
@@ -702,6 +738,10 @@ public nat_repair(plugin, params)
 	{
 		rate *= floatmax(get_pcvar_float(g_cv_eng_rate), 1.0);
 	}
+	if (type_of_ent(ent) == ST_VEH_WALKER)
+	{
+		return have_mech() && st_walker_repair(ent, rate) > 0.0;
+	}
 	server_cmd("h9_veh_repair %d %.1f", ent, rate);
 	server_exec();
 	return 1;
@@ -711,7 +751,7 @@ public nat_repair(plugin, params)
 public nat_deploy(plugin, params)
 {
 	new ent = get_param(1);
-	if (!type_of_ent(ent))
+	if (!type_of_ent(ent) || type_of_ent(ent) == ST_VEH_WALKER)
 	{
 		return 0;
 	}
@@ -848,8 +888,18 @@ public cmd_vehicle(id, level, cid)
 	{
 		if (hit > g_maxplayers && type_of_ent(hit))
 		{
-			server_cmd("h9_veh_remove %d", hit);
-			server_exec();
+			if (type_of_ent(hit) == ST_VEH_WALKER)
+			{
+				if (have_mech())
+				{
+					st_walker_remove(hit);
+				}
+			}
+			else
+			{
+				server_cmd("h9_veh_remove %d", hit);
+				server_exec();
+			}
 			console_print(id, "[ST] Removed.");
 		}
 		else
@@ -861,7 +911,7 @@ public cmd_vehicle(id, level, cid)
 	new type = type_by_name(arg);
 	if (!type)
 	{
-		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty> [side 0-2] | remove | list");
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|walker> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
 	new side = pev(id, pev_team);

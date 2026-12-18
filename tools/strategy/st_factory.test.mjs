@@ -62,6 +62,7 @@ test("the stock designs price, weigh and run as 8.9.7 says", () => {
   const rows = [
     [R.ST_STOCK_BUGGY, 136, 2], [R.ST_STOCK_APC, 410, 9], [R.ST_STOCK_LIGHT, 620, 13], [R.ST_STOCK_TANK, 826, 18],
     [R.ST_STOCK_HEAVY, 1100, 26], [R.ST_STOCK_ARTILLERY, 700, 14], [R.ST_STOCK_TRANSPORT, 790, 5], [R.ST_STOCK_GUNSHIP, 1120, 11],
+    [R.ST_STOCK_WALKER, 530, 0],
   ];
   for (const [n, cost, wt] of rows) {
     const d = stock(n);
@@ -273,6 +274,15 @@ test("the chassis a vehicle exists for, and the reTS type each is built as", () 
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_ARTILLERY), 0, true, true), R.ST_DCHK_RESEARCH, "after Ballistics");
   assert.equal(R.St_VehSeats(R.ST_FVEH_ARTY), 2);
   assert.equal(R.St_AiSeat(R.ST_FVEH_ARTY, 0, 0, false), 2, "the artillery: the AI takes its gunner's seat");
+  // the Mech walker (8.5): st_mech's, its stock design alone, after Walker Program
+  assert.equal(R.St_ChassisType(R.ST_CH_WALKER), R.ST_FVEH_WALKER);
+  assert.equal(R.St_VehSeats(R.ST_FVEH_WALKER), 1, "the pilot alone");
+  assert.equal(R.St_AiSeat(R.ST_FVEH_WALKER, 0, 0, false), 0, "no AI pilots it this pass");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_WALKER), ALL, true, true), R.ST_DCHK_OK, "the stock Walker can be built");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_WALKER), 0, true, true), R.ST_DCHK_RESEARCH, "after Walker Program");
+  assert.equal(R.St_DesignCheck(design(R.ST_CH_WALKER, R.ST_EN_STANDARD, 1, 0, 0), ALL, true, false), R.ST_DCHK_SLOT, "no plates on a walker");
+  assert.equal(R.St_DesignCheck(design(R.ST_CH_WALKER, R.ST_EN_PERFORMANCE, 0, 0, 0), ALL, true, false), R.ST_DCHK_SLOT, "nor another engine");
+  assert.equal(R.St_DesignCheck(design(R.ST_CH_WALKER, R.ST_EN_STANDARD, 0, 0, 0, R.ST_WP_MG), ALL, true, false), R.ST_DCHK_SLOT, "nor a weapon of the parts");
 });
 
 test("the research mask", () => {

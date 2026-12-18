@@ -589,15 +589,16 @@ forward st_unit_order_end(unit, kind, reason);
 #define ST_VEH_TRUCK    3
 #define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
 #define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
-#define ST_VEH_HELI     6   // reserved: the helicopter (M4, reTS TYPE_HELI)
-#define ST_VEH_TYPES    5   // the types there are (the Mech walker, ST_VEH_WALKER 7, comes next; it is no reTS entity)
+#define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
+#define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
+#define ST_VEH_TYPES    7   // the types there are
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 
 #if !defined ST_CORE
 
 /**
- * Makes a vehicle: type "tank", "apc", "truck", "buggy" or "arty" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
+ * Makes a vehicle: type "tank", "apc", "truck", "buggy", "arty" or "walker" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
  * (on the floor) facing yaw. design: the factory's hook, "key value" words over the stock design (STRATEGY.txt 8.9): hull <health>,
  * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, top <the chassis's top speed>, design <a name, one
  * word>; "" the stock design.
@@ -662,6 +663,23 @@ native st_vehicle_act(id, const action[], const arg[] = "");
  * marks the side's marks its artillery may fire at now. 1 when ent was a vehicle.
  */
 native st_vehicle_state(ent, &deploy, &marks = 0);
+
+/*
+ * THE MECH WALKER (8.5; st_mech.amxx registers these, library "st_mech"). st_vehicles' own natives take walkers too (st_vehicle_spawn
+ * "walker", st_vehicle_board, st_vehicle_unboard, st_vehicle_despawn, st_vehicle_repair, st_vehicle_rearm), so a plugin rarely needs these.
+ */
+/** A new walker of a side standing at origin (on the floor) facing yaw. Its entity (h9_veh_walker), 0 none. */
+native st_walker_spawn(side, const Float:origin[3], Float:yaw = 0.0);
+/** He climbs into that walker (he IS the Mech until he climbs out). 1 when he did. */
+native st_walker_board(id, ent);
+/** He climbs out of his walker, beside it. 1 when he was in one. */
+native st_walker_leave(id);
+/** The walker taken away now, its pilot put out first. 1 when ent was a walker. */
+native st_walker_remove(ent);
+/** A standing walker's rounds and rockets refilled by that share of a full load. 1 when it took any. */
+native st_walker_rearm(ent, Float:share);
+/** A walker repaired by amount (a standing one's health, a piloted one's pilot's), to its full. The health it took. */
+native Float:st_walker_repair(ent, Float:amount);
 
 /** A vehicle is in the table: made by st_vehicle_spawn, an admin's amx_st_vehicle, or the map. */
 forward st_vehicle_spawned(ent, type, side);

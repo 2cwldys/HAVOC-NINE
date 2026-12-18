@@ -718,6 +718,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
 
+#### st_mech
+
+`src/st_mech.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_mech` | `1` | 0: no Mech walker is made, and none can be climbed into (st_mech.amxx) |
+| `st_mech_fx` | `1` | 1: the walker's thruster, landing dust and a damaged walker's smoke; 0 none |
+| `st_mech_health` | `300` | a walker's full health (8.5) |
+| `st_mech_m60` | `200` | a new walker's M60 rounds beside the 100 in the gun |
+| `st_mech_reach` | `96` | how near a walker the use key climbs in |
+| `st_mech_resist` | `0.25` | the share of a hit a walker takes (8.5: the Mech's 75 percent off) |
+| `st_mech_rockets` | `12` | a new walker's rockets |
+| `st_mech_speed` | `0.60` | a walker's speed, a share of the run speed (8.5: 198) |
+
 #### st_medic
 
 `src/st_medic.sma`. Config: `ts_strategy.cfg`. 12 cvars.

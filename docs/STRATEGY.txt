@@ -996,7 +996,7 @@ guesses.
   - AI driving (a bot in a driver's seat following waypoints); msscript soldiers in seats (msscript needs an
     order that parks and hides the body: a soldier is no player, so reTS's seats cannot hold it).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
-  - The Mech walker (8.5), helicopters (M4). The buggy, open seats and the artillery piece: 8.10.11.
+  - Helicopters (M4). The buggy, open seats, the artillery piece and the Mech walker: 8.10.11.
 
 8.10.9 As built: the factory, the command truck and AI seats (M3, second pass)
   THE RULES as arithmetic are include\st_factory.inc (tools\strategy\st_factory.test.mjs: 13 tests): the parts
@@ -1099,6 +1099,29 @@ guesses.
     gunner's seat fires at what it aims at (its own aim) when in range.
   - A vehicle's top speed is now always a whole eighth (WireTop), as H9VehSt carries it: a top that was not (the
     artillery's, many a factory design's) had its driver's client corrected now and then.
+  THE MECH WALKER (8.5; st_mech.amxx, GPL; no reTS entity, no new model): the Mech as a vehicle, never a class here.
+  A walker stands in the world as the Mech's own model of its side (mech_msr_bot, mech_ins_bot; neutral mech_bm_bot),
+  an entity of class h9_veh_walker that st_vehicles keeps in its table (type 7: its side, health, pilot), so the
+  radar, the caps, the factory and st_menu's context menu ("Drive") take it as a vehicle.
+  - IN: the use key on it (the game's own use, as a door: st_menu passes a tap on, a hold opens its menu). It is
+    ARP_H9Mech's climb_in without the roleplay: his kit is taken (each weapon's state kept), his health and armour
+    kept; he stands where it stood and IS the Mech: its health (st_mech_health, 300), every hit x st_mech_resist
+    (0.25; the laser rifle and the red laser MG42 x tsm_mech_laser_mult first), st_mech_speed (0.60) of the run speed,
+    the M60E3 (32) with what is left in it and the rocket launcher (41, ts_mechrocket's 4-rocket salvo) with its
+    rockets, reTS's mark in pev fuser4 (no drop, no disarm, no death scatter). The Mech's model is drawn on him for
+    everyone (over the class model the match mode enforces) in the skin its health asks for (ts_mechwarrior's
+    tsm_mech_wear rule); pev model names it, so the match mode's Mech code gives him the Mech's steps, hum, minigun
+    view, flash and tracers and no pick-ups. ts_mechwarrior's effects, ported: the thruster while he stunts or
+    super-jumps, the ring of dust where he lands hard, sparks and smoke under tsm_mech_smoke percent. The Apollo RP
+    mech's power-on and power-off sounds.
+  - OUT: the use key again (on the ground, a free place beside him): the walker stands where he stood with its health,
+    rounds and rockets; his own health, armour, model and kit come back. A pilot killed: the walker explodes (its
+    debris, his side's soldier thrown out dead) and is gone. A pilot who leaves: it stands where he was. A standing
+    walker can be shot (x st_mech_resist) and explodes at 0; the Sapper's Torch repairs it (st_vehicle_repair).
+  - Built at a factory once Walker Program is researched: the stock Walker (8.9.7: 530 credits, cap 2), nothing to
+    design or refit (St_DesignCheck takes the stock design alone). No AI pilots it in this pass. amx_st_walker [side]
+    for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair (st_api.inc); st_vehicles'
+    own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------

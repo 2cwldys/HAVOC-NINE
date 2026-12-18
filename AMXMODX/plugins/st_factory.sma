@@ -12,7 +12,7 @@
  * per side (the truck is not counted, wrecks are not); an order in a queue counts. A factory that falls hands its queue to another of
  * the side's, or refunds it.
  *
- * REQUESTS (8.2, 8.9.8). Any player of the side asks with .request <design> (a stock name: buggy, apc, light, tank, heavy, artillery; or a library
+ * REQUESTS (8.2, 8.9.8). Any player of the side asks with .request <design> (a stock name: buggy, apc, light, tank, heavy, artillery, walker; or a library
  * design's name), or from his menu, or for a design of his own from the designer. The commander is shown it at once (a menu with one
  * key to approve and one to deny, unless he has another menu open: then a line on his screen and .requests), and .approve / .deny
  * answer the oldest. Approved, it is paid and queued for the requester, and the vehicle is RESERVED for him for st_veh_reserve
@@ -85,8 +85,8 @@ new const g_en_name[ST_ENGINES + 1][] = { "", "Economy", "Standard", "Performanc
 new const g_wp_name[ST_WEAPONS + 1][] = { "--", "MG", "Heavy MG", "Grenade launcher", "Light cannon", "Cannon", "Missile launcher",
 	"Rocket pod", "Artillery gun" };
 new const g_slot_name[4][] = { "-", "S", "M", "L" };
-new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "Tank", "Heavy tank", "Artillery", "Transport", "Gunship" };
-new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship" };
+new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "Tank", "Heavy tank", "Artillery", "Transport", "Gunship", "Mech walker" };
+new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship", "walker" };
 new const g_dchk[ST_DCHK_COUNT][] = { "it can be built", "no vehicle of that chassis yet", "no such engine", "too many plates on a facing",
 	"a weapon does not fit its slot", "no such weapon", "too heavy for the chassis", "its research is not finished",
 	"only the stock designs (st_veh_custom 0)" };
@@ -887,6 +887,10 @@ type_name(const d[], out[], len)
 		{
 			copy(out, len, "arty");
 		}
+		case ST_FVEH_WALKER:
+		{
+			copy(out, len, "walker");
+		}
 		default:
 		{
 			copy(out, len, "tank");
@@ -1666,7 +1670,7 @@ request_named(id, const what[])
 	new idx = lib_find(side, what);
 	if (!idx)
 	{
-		client_print(id, print_chat, "[STRATEGY] No design called %s: buggy, apc, light, tank, heavy, artillery, or one of your side's library (.request alone lists them).", what);
+		client_print(id, print_chat, "[STRATEGY] No design called %s: buggy, apc, light, tank, heavy, artillery, walker, or one of your side's library (.request alone lists them).", what);
 		return;
 	}
 	new d[ST_DES_CELLS], name[SF_NAME];
@@ -2253,7 +2257,7 @@ public menu_design(id, item)
 			for (new i = 0; i < ST_CHASSIS; i++)
 			{
 				next = (next % ST_CHASSIS) + 1;
-				if (St_ChassisType(next))
+				if (St_ChassisType(next) && next != ST_CH_WALKER) // the walker is its stock design alone: nothing to design
 				{
 					break;
 				}

@@ -87,6 +87,9 @@
 #define ST_FVEH_TRUCK      3
 #define ST_FVEH_BUGGY      4
 #define ST_FVEH_ARTY       5
+#define ST_FVEH_HELI       6
+#define ST_FVEH_WALKER     7    // st_mech's walker (8.5), no reTS entity
+#define ST_WALKER_ARMS     180  // what the walker's arms (the M60E3 and the rocket launcher) add to its chassis (8.9.7: the Walker is 530)
 
 /// The chassis's base cost (8.9.1).
 stock St_ChassisCost(c)
@@ -400,9 +403,13 @@ stock St_ChassisNeeds(c)
 	return 0;
 }
 
-/// The reTS vehicle a chassis is built as (ST_FVEH_*): 0 while no vehicle of it exists yet (the walker, the helicopters).
+/// The vehicle a chassis is built as (ST_FVEH_*): 0 while no vehicle of it exists yet (the helicopters).
 stock St_ChassisType(c)
 {
+	if (c == ST_CH_WALKER)
+	{
+		return ST_FVEH_WALKER;
+	}
 	if (c == ST_CH_BUGGY)
 	{
 		return ST_FVEH_BUGGY;
@@ -696,6 +703,10 @@ stock St_DesignWeight(const d[])
 /// What a design costs: the chassis, the engine's share of it, the weapons and the plates (8.9.7: the stock Tank is 826).
 stock St_DesignCost(const d[])
 {
+	if (d[ST_DES_CHASSIS] == ST_CH_WALKER)
+	{
+		return St_ChassisCost(ST_CH_WALKER) + ST_WALKER_ARMS;
+	}
 	new base = St_ChassisCost(d[ST_DES_CHASSIS]);
 	new pct = St_EngineCostPct(d[ST_DES_ENGINE]);
 	new cost = base + (base * pct) / 100;
@@ -811,7 +822,7 @@ stock bool:St_HasResearch(mask, item)
 
 // Why a design may not be saved, requested or built (St_DesignCheck); ST_DCHK_OK when it may.
 #define ST_DCHK_OK          0
-#define ST_DCHK_CHASSIS     1    // no such chassis, or no vehicle of it yet (the walker, helicopters: later passes)
+#define ST_DCHK_CHASSIS     1    // no such chassis, or no vehicle of it yet (the helicopters: later passes)
 #define ST_DCHK_ENGINE      2    // no such engine
 #define ST_DCHK_PLATES      3    // a facing over the chassis's plates, or below 0
 #define ST_DCHK_SLOT        4    // a weapon in a slot the chassis lacks, or too big for it, or the artillery gun off the artillery
@@ -836,6 +847,11 @@ stock St_DesignCheck(const d[], mask, bool:custom, bool:isstock)
 	if (e < 1 || e > ST_ENGINES)
 	{
 		return ST_DCHK_ENGINE;
+	}
+	if (c == ST_CH_WALKER && (e != ST_EN_STANDARD || d[ST_DES_FRONT] || d[ST_DES_SIDE] || d[ST_DES_REAR] || d[ST_DES_W1] || d[ST_DES_W1 + 1] ||
+		d[ST_DES_W1 + 2]))
+	{
+		return ST_DCHK_SLOT; // the walker is the stock Walker alone: its own arms, no plates, no engine to choose (8.9.4)
 	}
 	new most = St_ChassisPlates(c);
 	for (new f = ST_DES_FRONT; f <= ST_DES_REAR; f++)
@@ -951,7 +967,8 @@ stock St_DesignSet(d[], c, e, front, side, rear, w1, w2, w3)
 #define ST_STOCK_ARTILLERY 6
 #define ST_STOCK_TRANSPORT 7
 #define ST_STOCK_GUNSHIP   8
-#define ST_STOCKS          8
+#define ST_STOCK_WALKER    9    // the Mech walker (8.5, 8.9.7: 530): its own arms
+#define ST_STOCKS          9
 
 /// Writes stock design n (ST_STOCK_*) into d; 0 for no such design (d is then empty), else 1.
 stock St_StockDesign(n, d[])
@@ -995,6 +1012,11 @@ stock St_StockDesign(n, d[])
 	if (n == ST_STOCK_GUNSHIP)
 	{
 		St_DesignSet(d, ST_CH_GUNSHIP, ST_EN_STANDARD, 2, 1, 1, ST_WP_ROCKETS, ST_WP_HMG, 0);
+		return 1;
+	}
+	if (n == ST_STOCK_WALKER)
+	{
+		St_DesignSet(d, ST_CH_WALKER, ST_EN_STANDARD, 0, 0, 0, 0, 0, 0);
 		return 1;
 	}
 	return 0;
@@ -1344,6 +1366,10 @@ stock St_VehSeats(type)
 	if (type == ST_FVEH_BUGGY || type == ST_FVEH_ARTY)
 	{
 		return 2;
+	}
+	if (type == ST_FVEH_WALKER)
+	{
+		return 1;
 	}
 	if (type == ST_FVEH_TANK)
 	{
