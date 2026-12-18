@@ -116,6 +116,15 @@ H9's changes
      plugins\include\tsconst.inc   TSW_SAPPERSTORCH = 47, TSW_BUILDKIT = 48, TSMAX_WEAPONS 55
      Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
 
+15. TSX knows Strategy's medpack (49) of H9's reTS (2026-12-18), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has it at 49 (no hit: its heals are st_medic's), the ammo tables no caliber and no
+                             unit slots; kung fu's own stats slot moves from 49 to 50, TSMAX_WEAPONS is 51 + the custom
+                             weapons (the first custom weapon id is 51 now: rank data kept by slot moves); the fire event's
+                             filter takes it. reTS makes it on an h9_st_ map only.
+     plugins\include\tsconst.inc   TSW_MEDPACK = 49, TSMAX_WEAPONS 56
+     Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
+
 TSX and reTS
 ------------
 This fork's TSX reads TS 3.0's members through the gamedata above, which applies only to TS 3.0's own

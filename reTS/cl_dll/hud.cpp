@@ -44,6 +44,7 @@
 #include "ms/scancard.h" // H9 adventure: MSScanCard_Init, the Scanner Eye's brackets and card
 #include "ms/smartlock.h" // H9 adventure: MSSmartLock_Init, the Smart Link's lock brackets
 #include "h9_implantfx.h" // H9 adventure: H9ImplantFx_Init, the Sandevistan's look and sound
+#include "h9_medpack_fx.h" // H9 Strategy: H9Medpack_VidInit, the medpack's heal effects
 #include "h9_rage.h" // H9: H9Rage_Init, Spice's red rage haze (Apollo RP)
 #include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
 #include "ms/bossbar.h" // H9 adventure: MSBossBar_Init, a strike boss's health bar
@@ -709,6 +710,7 @@ void CHud::VidInit()
 	MSSmartLock_VidInit(); // H9 adventure: the locks go with it (ms/smartlock.cpp)
 	H9Rage_VidInit(); // H9: no rage haze carries over to the next map (h9_rage.cpp)
 	H9ImplantFx_VidInit(); // H9 adventure: no Sandevistan run or afterimage trail carries over to the next map (h9_implantfx.cpp)
+	H9Medpack_VidInit(); // H9 Strategy: no heal beam, flash or number carries over to the next map (h9_medpack_fx.cpp)
 	MSBossBar_VidInit(); // H9 adventure: the boss bar goes with the last map; the same bridge (ms/bossbar.cpp)
 	MSShieldBar_VidInit(); // H9 adventure: the shield bar goes with the last map; the same bridge (ms/shieldbar.cpp)
 	MSEventLog_VidInit(); // H9 adventure: the event log empties with the last map; the same bridge (ms/eventlog.cpp)

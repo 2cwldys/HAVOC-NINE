@@ -6644,6 +6644,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       gives it to the commander and the Combat
                                       Engineers (st_kit_weapon). Left click opens
                                       the build menu
+ h9_medpack                1          the same for Strategy's medpack (weapon
+                                      49): h9_st_ maps only; st_loadout gives it
+                                      to every Medic (st_medpack_weapon). Left
+                                      click heals the teammate it points at,
+                                      right click heals yourself (st_medic.amxx)
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -7672,6 +7677,35 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_kit_weapon             (empty)    the construction kit the commander and the
                                       Engineers carry outside the kit, likewise;
                                       the shipped config sets 48, the kit
+ st_medpack_weapon         (empty)    the medpack every Medic carries outside the
+                                      kit, likewise; the shipped config sets 49,
+                                      the medpack (its heals are st_medic's)
+ st_medpack_heal           40         health a medpack heal gives a teammate,
+                                      never past his class's own health
+ st_medpack_self           50         a medic's heal of himself (the medpack's
+                                      right button), in percent of a heal
+ st_medpack_channel        1.5        seconds a heal channels (the beam, the
+                                      hum, the bar) before the health lands
+ st_medpack_range          80         most units between a medic and his patient
+                                      (centre to centre) for a heal to start
+ st_medpack_leash          128        units apart at which a channelling heal
+                                      breaks off (nothing healed, no charge used)
+ st_medpack_break          20         health a medic may lose in one tenth of a
+                                      second before his channel breaks (a hard
+                                      hit); 0 never
+ st_medpack_charges        4          charges a Medic carries: one used by each
+                                      heal that lands; full at each spawn and at
+                                      an Armory
+ st_medpack_cooldown       4          seconds after a heal lands before the next
+ st_medpack_retry          1.5        seconds after a broken-off heal before the
+                                      next
+ st_medpack_recharge       0          seconds for one charge to come back on its
+                                      own; 0 only the Armory and a spawn refill
+ st_medpack_bots           1          1: bot Medics heal on their own (st_medic
+                                      does it for them); 0 off
+ st_medpack_bot_pct        70         a bot Medic heals a teammate within reach
+                                      below this percent of his health, else
+                                      himself
  st_radar                  1          1: st_radar.amxx feeds the clients'
                                       radar, world markers and team chat
                                       window (the message H9StRadar, to a game

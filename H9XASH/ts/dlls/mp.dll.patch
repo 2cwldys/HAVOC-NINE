@@ -32,11 +32,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 is both, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 74)
                 the build of 2026-12-18 04:24 is target hl alone, on the strategy-mode branch, from a private copy of reTS at that branch's last commit with change 75 (so no work then under way in the shared tree went in), under the heavy-job lock at below-normal priority, cmake -G "Visual Studio 17 2022" -A Win32 then --build --config Release --target hl (change 75)
                 the build of 2026-12-18 06:32 is both, on the strategy-mode branch at a8d54f57 and later (change 75 is in it) with change 76, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 76)
-Size          : 1340928 bytes
-SHA256        : 443AE346D38F5FFFD60D4BACCBAF44ADF0BDE7E5D049470CE63B2CE4CCBE1917
-MD5           : 2F0E8EA4DD7A8646E3ADACE0A9D3F5AC
-client.dll    : 3128832 bytes (its own client.dll.patch)
-SHA256        : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
+                the build of 2026-12-18 12:00 is both, on the strategy-mode branch from the shared tree (the Strategy UI pass's client work then under way is in its client.dll), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client; the build of 2026-12-18 12:30 is target hl alone (the medpack's press gate), the same way (change 77)
+Size          : 1342464 bytes
+SHA256        : 15741858372B7D3C0D3B17FC3E2025B5A8C2883EFE5A6B7D4D0F27EE3F50B958
+MD5           : A67AE77F3936F0E4E5042821A2E4C661
+client.dll    : 3267072 bytes (its own client.dll.patch)
+SHA256        : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1294,3 +1295,24 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : 2f0e8ea4dd7a8646e3adace0a9d3f5ac
     mp.dll SHA256 : 443AE346D38F5FFFD60D4BACCBAF44ADF0BDE7E5D049470CE63B2CE4CCBE1917
+
+77. Weapon 49, Strategy's medpack, the Medic's heal tool (2026-12-18; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 10.3, with client.dll
+   item 190 and st_medic.amxx; branch strategy-mode)
+   dlls/ts_weapon_info.h: TSW_MEDPACK = 49, TSW_COUNT 50; TS_IsNotForSale and TS_IsStrategyTool take it (so everything the torch and
+   the kit have holds for it: made on an h9_st_ map alone, its models, sounds and event precached there alone, TakeWeapon refuses it
+   elsewhere, a ts_groundweapon of it removes itself, never dropped, thrown or disarmed, no reload); TS_STWORK_MEDPACK 3 (a press),
+   TS_STWORK_HEAL_START 4, _DONE 5, _STOP 6, _DENIED 7 (st_medic's answers, which the client draws), TS_MEDPACK_REACH 96,
+   TS_MEDPACK_RATE 0.35.
+   dlls/ts_weapon_info.cpp: the tools' loop makes three rows; the medpack's is the Glock-18's, whole (hands, draw, idle, the "onehanded"
+   grip), then h9/v_, p_, w_medpack.mdl, no rounds, sound, shell, attachment, zoom, stance, price, slot or bash.
+   dlls/ts_gun.cpp: CTSGun::MedpackUse (ts_gun.h): once a press, the left button plays events/h9_stwork.sc with iparam2 3 and iparam1
+   the player a 96-unit line along the look touches, else the one a head-sized hull along the same line touches (0: none; bparam1 1
+   for a player; origin his origin), the right button the same with the holder himself and bparam2 1. A press, not a hold: while a button
+   is held nothing happens and no timer runs, so the next press is never lost. It heals nobody: every rule is
+   the GPL plugin st_medic's, which reads the event (FM_PlaybackEvent) and plays it back for the clients. The weapon priority puts 49
+   after 48, the draw is the Glock-18's sequence 2; h9/medpack/open.wav, channel.wav, done.wav and denied.wav are precached with the
+   event on a Strategy map. dlls/game.cpp: h9_medpack 1, the presence cvar plugins test. Behind h9_customweapons like the rest.
+   Tests: weapon_tables_check PASS (50 ids, 18 calibers). Built with no error. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : a67ae77f3936f0e4e5042821a2e4c661
+    mp.dll SHA256 : 15741858372B7D3C0D3B17FC3E2025B5A8C2883EFE5A6B7D4D0F27EE3F50B958

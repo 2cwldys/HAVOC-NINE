@@ -16,6 +16,7 @@
 #include "Exports.h"
 #include "ts_motionblur.h" // TS_UpdateMotionBlur (the TSMBlur ghost spawner)
 #include "h9_implantfx.h" // H9ImplantFx_CreateEntities (the Sandevistan's afterimages)
+#include "h9_medpack_fx.h" // H9Medpack_CreateEntities (Strategy's heal beams and motes)
 #include "h9_chatbubble.h" // H9ChatBubble_HideEntity, H9ChatBubble_NoteEntity (the typing sprite over a player writing)
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
@@ -453,6 +454,7 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// H9 adventure: the Sandevistan's afterimages of the players the server says run it (h9_implantfx.cpp, MSImpGhost)
 	H9ImplantFx_CreateEntities();
+	H9Medpack_CreateEntities(); // H9 Strategy: the medpack's heal beams and motes (h9_medpack_fx.cpp)
 
 	GetClientVoiceMgr()->CreateEntities();
 }

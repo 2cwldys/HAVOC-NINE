@@ -154,7 +154,7 @@ static const tsgun_t s_Weapons[] = {
 #undef P
 #undef S
 #undef H
-#define AMMO_TSW_MAX 49 // TS's ids 0..48 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana, 46 the flashlight, 47 and 48 Strategy's tools: no rounds)
+#define AMMO_TSW_MAX 50 // TS's ids 0..49 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana, 46 the flashlight, 47, 48 and 49 Strategy's tools: no rounds)
 #define AMMO_GUNS (sizeof(s_Weapons) / sizeof(s_Weapons[0]))
 
 static const tsgun_t *TSGun(int Id)

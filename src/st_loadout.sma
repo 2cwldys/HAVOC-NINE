@@ -16,9 +16,10 @@
  * The Engineer's sentry turret stays a class gadget (Q3); his other gadget, the ammo pack, refuses .turret. The other gadgets
  * (designator, demolition charges, radio) belong to the plugins that make them, which read st_kit_gadget.
  *
- * TOOLS OUTSIDE THE SLOTS (the owner's rule). Every player is also given the BUILD TOOL (st_tool_weapon), and the commander and
- * every Combat Engineer the CONSTRUCTION KIT (st_kit_weapon). They take no slot. Each cvar is a TS weapon id, "id:count" for a
- * count; empty (the default) gives nothing, until the weapons exist.
+ * TOOLS OUTSIDE THE SLOTS (the owner's rule). Every player is also given the BUILD TOOL (st_tool_weapon), the commander and
+ * every Combat Engineer the CONSTRUCTION KIT (st_kit_weapon), and every Medic the MEDPACK (st_medpack_weapon; its heals are
+ * st_medic's, which an Armory's resupply refills: st_medpack_refill). They take no slot. Each cvar is a TS weapon id, "id:count"
+ * for a count; empty (the default) gives nothing, until the weapons exist.
  *
  * A CHANGED KIT goes on at the next spawn; at once while the player stands at an Armory of his side, before the match is in
  * play, or within st_loadout_spawn_window seconds of his spawn (St_KitApplyNow). A CLASS change goes on at the next spawn (at
@@ -99,11 +100,12 @@ new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", 
 	"Smart Pistol", "Smart SMG", "Mining Laser"};
 
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
-new g_cv_limits, g_cv_tool, g_cv_ckit;
+new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack;
 
 new bool:g_have_st = true;     // ts_strategy is loaded (its natives are bound)
 new bool:g_have_tsm = true;    // ts_matchmode is loaded
 new bool:g_have_bld = true;    // the core registers st_building_info (asked of it; see include\st_api.inc)
+new bool:g_have_medic = true;  // st_medic is loaded (st_medpack_refill is bound)
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1;
@@ -143,6 +145,11 @@ public plugin_natives()
 /// ts_strategy's and ts_matchmode's natives may be missing: the plugin then stays inert. st_building_info is asked of the core.
 public native_filter(const name[], index, trap)
 {
+	if (equal(name, "st_medpack_", 11))
+	{
+		g_have_medic = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "st_building_", 12))
 	{
 		g_have_bld = false;
@@ -182,6 +189,7 @@ public plugin_init()
 	g_cv_limits        = register_cvar("st_class_limits",           "0,6,3,4,4,4,0,4");
 	g_cv_tool          = register_cvar("st_tool_weapon",            "");
 	g_cv_ckit          = register_cvar("st_kit_weapon",             "");
+	g_cv_medpack       = register_cvar("st_medpack_weapon",         "");
 
 	// TS's equipment menu: what it sends (ts_matchmode's cmd_blockbuy lists the same). rst_cfg is ts_matchmode's wash: passed.
 	register_clcmd("tkw",     "cmd_block_buy");
@@ -550,9 +558,15 @@ bool:gets_construction_kit(id)
 	return st_is_commander(id) || (player_class(id) > 0 && player_class(id) == tsm_class_of_perk(TSM_PERK_ENGINEER));
 }
 
+/// Whether a player carries the medpack: every Medic.
+bool:gets_medpack(id)
+{
+	return player_class(id) > 0 && player_class(id) == tsm_class_of_perk(TSM_PERK_MEDIC);
+}
+
 /*
  * The weapons a player is armed with, as pairs (weapon, clips) in giving order: primary, secondary, the gadget's, then the build
- * tool and the construction kit, which take no slot. Returns how many pairs.
+ * tool, the construction kit and the medpack, which take no slot. Returns how many pairs.
  */
 kit_weapons(id, cls, wpn[], clips[], most)
 {
@@ -586,6 +600,12 @@ kit_weapons(id, cls, wpn[], clips[], most)
 	}
 	w = tool_weapon(g_cv_ckit, count);
 	if (w > 0 && n < most && gets_construction_kit(id))
+	{
+		wpn[n] = w;
+		clips[n++] = count;
+	}
+	w = tool_weapon(g_cv_medpack, count);
+	if (w > 0 && n < most && gets_medpack(id))
 	{
 		wpn[n] = w;
 		clips[n++] = count;
@@ -779,7 +799,7 @@ kit_label(row, side, out[], len)
 		}
 		case ST_GADGET_HEAL:
 		{
-			copy(out, len, "Heal with E");
+			copy(out, len, tool_weapon(g_cv_medpack, amount) > 0 ? "Medpack (heals teammates)" : "Heal with E");
 			return;
 		}
 		case ST_GADGET_RADIO:
@@ -979,7 +999,9 @@ at_armory(id)
 		{
 			set_user_health(id, hp);
 		}
-		client_print(id, print_chat, "[STRATEGY] Armory: ammunition, health and armour restored. Your kit and class change here (.loadout).");
+		new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
+		client_print(id, print_chat, "[STRATEGY] Armory: ammunition, health and armour restored%s. Your kit and class change here (.loadout).",
+			refilled ? ", medpack refilled" : "");
 	}
 	if (!is_user_bot(id))
 	{

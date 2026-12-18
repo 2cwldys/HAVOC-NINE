@@ -24,6 +24,7 @@
 #include "h9_ctxanim.h" // H9CtxAnim_DrawBeam
 #include "h9_weather.h" // H9Weather_DrawHud
 #include "h9_implantfx.h" // H9ImplantFx_DrawScreen
+#include "h9_medpack_fx.h" // H9Medpack_DrawScreen
 #include "h9_rage.h" // H9Rage_DrawScreen
 #include "h9_commander_view.h" // H9Commander_IsUp: TS's gun and health parts hidden in the commander's view
 #include "h9_vehicle_view.h" // H9Veh_InSeat: and in a vehicle's seat
@@ -187,6 +188,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 		H9Rage_DrawScreen(); // H9: Spice's red rage haze and the withdrawal's flicker (h9_rage.cpp)
 	if (!intermission)
 		H9ImplantFx_DrawScreen(); // H9 adventure: the Sandevistan's green tint and the trail at the screen's edges (h9_implantfx.cpp)
+	if (!intermission)
+		H9Medpack_DrawScreen(); // H9 Strategy: a heal's green flash, its number and the channel's bar (h9_medpack_fx.cpp)
 	if (!intermission)
 		H9CtxAnim_DrawBeam(); // H9: the light from the wrist to the window, under every element (h9_ctxanim.cpp)
 

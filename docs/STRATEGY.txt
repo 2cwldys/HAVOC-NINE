@@ -458,6 +458,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     the event events\h9_stwork.sc (the entity touched, the stroke or the press); the clients draw it and
     st_tools.amxx reads it and calls st_build_work (rate 0: st_build decides) or st_build_menu. reTS and
     the plugins share no code: they meet through that message only.
+  * A third held tool, the Medic's MEDPACK (weapon 49), works the same way: see 10.3.
 
 5.3 Damage
   * Buildings shrug off small arms:
@@ -1137,7 +1138,7 @@ guesses.
   6  MEDIC       100 hp, perk Medic (25 hp a heal, 15 s cooldown, as today)
      Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
      Secondary   Combat Knife (25)
-     Gadget      heal with E (always)
+     Gadget      heal with E (always), and THE MEDPACK (weapon 49, always; 10.3), outside the slots
      Armour      none [default]; Kevlar 50 [R1]
 
   7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
@@ -1164,6 +1165,34 @@ guesses.
     300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
     seconds. It beeps faster as the fuse runs down.
   * RESPAWN RADIO (Officer): see 11.2.
+  * THE MEDPACK (Medic; weapon 49, export-weapons\medpack; st_medic.amxx; AS BUILT 2026-12-18). H9's own field
+    medkit: an off-white hard case on a graphite frame held by a pistol grip, a green pulse display on top, a
+    status screen on its back, a window on a green nanogel vial and a green plus on each flank (a plus, not a
+    red cross: that emblem is protected), and a graphite emitter collar with a green ring and a chrome
+    injector nozzle at the front. Its model and its four sounds are original (SMAK and arithmetic). st_loadout
+    gives it to every Medic at each spawn (st_medpack_weapon 49), outside the kit's slots; like the torch it
+    exists on h9_st_ maps alone, is never sold or dropped, and bots never choose it.
+      - LEFT CLICK on a wounded teammate (reTS looks along the aim, then with a head-sized hull, 96 units):
+        a HEAL. RIGHT CLICK: a heal of himself at st_medpack_self (50) percent. E on a teammate (the
+        Strategy UI's context menu) calls the same heal (st_medpack_heal; st_medpack_can_heal shows it).
+      - A heal CHANNELS for st_medpack_channel (1.5) seconds: a green beam from the nozzle to the patient,
+        motes riding it, a hum, and a bar under both players' crosshairs. Then st_medpack_heal (40) health
+        lands (never past the patient's class health), the patient's screen flashes green, both see "+40 HP"
+        rise, a chime plays, one CHARGE is used and the cooldown st_medpack_cooldown (4) starts.
+      - It BREAKS (nothing healed, no charge used, st_medpack_retry (1.5) s to the next) when the two are
+        more than st_medpack_leash (128) apart, the medic loses st_medpack_break (20) health within a tenth
+        of a second, either dies, leaves, changes side or takes a vehicle seat, or the match ends.
+      - It cannot start: on an enemy, a full-health or seated patient, one farther than st_medpack_range
+        (80), one another medic is already healing, while channelling or cooling down, with no charge left.
+        The medic is told why in a word and hears the medpack's buzz.
+      - CHARGES: st_medpack_charges (4), full at each spawn and refilled by an Armory's resupply;
+        st_medpack_recharge (0: off) gives one back every so many seconds.
+      - BOTS: RCBot never holds it. With st_medpack_bots (1) st_medic heals for a bot Medic: once a second
+        he heals the most wounded teammate in reach below st_medpack_bot_pct (70) percent, else himself.
+      - ts_matchmode's own Medic perk (E on a teammate, tsm_medic_heal) is unchanged.
+      - The game and the plugin meet through events\h9_stwork.sc only: a press is iparam2 3 (reTS plays it,
+        st_medic reads it), and st_medic plays 4 START, 5 DONE, 6 STOP and 7 DENIED back for the clients
+        (reTS cl_dll\h9_medpack_fx.cpp draws them).
   * THE ENGINEER'S CONSTRUCTION KIT (SETTLED by the owner). The Engineer's kit menu (st_build_menu; until
     the kit is a held weapon, .build) offers the DEFENCES, each placed with the same ghost as the
     commander's buildings (green where it may stand, red where not, and why) and paid from the team pool
@@ -1865,6 +1894,19 @@ countdown.
   st_apc_gap                   1000   least distance between two of a side's deployed APCs            live
   st_demo_fuse                 8      seconds on a demolition charge                                  live
   st_demo_damage               600    demolition charge damage to buildings                           live
+  st_medpack_weapon            49     the medpack every Medic carries (the config's; empty: none)      next
+  st_medpack_heal              40     health a medpack heal gives (never past the class's health)     live
+  st_medpack_self              50     a self-heal, percent of a heal                                  live
+  st_medpack_channel           1.5    seconds a heal channels                                         live
+  st_medpack_range             80     most units between medic and patient to start                   live
+  st_medpack_leash             128    units apart that break a channel                                live
+  st_medpack_break             20     health lost in a tenth of a second that breaks it; 0 never      live
+  st_medpack_charges           4      charges a Medic carries (spawn and Armory refill)               next
+  st_medpack_cooldown          4      seconds between two heals                                       live
+  st_medpack_retry             1.5    seconds after a broken heal                                     live
+  st_medpack_recharge          0      seconds for a charge back on its own; 0 off                     live
+  st_medpack_bots              1      bot Medics heal on their own                                    live
+  st_medpack_bot_pct           70     a bot Medic heals below this percent of health                  live
 
 18.8 Zones
   st_zone_radius               512    a zone's radius unless the map sets one                         map load
@@ -1955,6 +1997,8 @@ amx_st_commander <player>.
   * The respawn hooks (tsm_armed, the barracks cut-off through tsm_wave_seconds) and the sandstorm timer:
     only on a claimed map.
   * The buy-menu block and the kits: st_loadout, behind st_active().
+  * The medpack (weapon 49): reTS makes it on h9_st_ maps only (as the torch and the kit); st_medic precaches
+    its event, hooks it and runs its timers only there, and its natives answer 0 elsewhere.
   * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the
     line on elsewhere, and its message H9StUnits goes only to a commander whose game says _h9st 1. rcbot_mm.dll reads the
     st_order entities only while tsm_pres_mode is "strategy" (CHANGE 30). Humans are never moved.

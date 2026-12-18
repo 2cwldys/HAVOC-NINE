@@ -1304,23 +1304,30 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_FLASHLIGHT, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 
-  // Strategy's two held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit). Each
+  // Strategy's three held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit, medpack). Each
   // row starts as its donor's, whole: the models are the donor's with our tool on its bones, so the hands, the draw, the idle, the
   // bash and the third-person grip ("twohanded") are the donor's. Their own: name, models, no shot (no caliber, clip, fire mode,
   // sound, shell, attachment or zoom), no hold stance, no price (TS_IsNotForSale) and no slot (the owner's rule: they take no room
   // of the kit; GetSpeedBySlots does not feel them). Neither fires a round: CTSGun::PrimaryAttack plays events/h9_stwork.sc instead
-  // (TS_STWORK_*), which the client draws and the plugin st_tools hands to st_build. Only on a Strategy map (TS_StrategyToolsHere).
-  for (int k = 0; k < 2; k++)
+  // (TS_STWORK_*), which the client draws and the plugin st_tools hands to st_build (the medpack's, st_medic). Only on a Strategy map
+  // (TS_StrategyToolsHere). The medpack's donor is the Glock-18: held in one hand ("onehanded"), its draw and idle.
+  for (int k = 0; k < 3; k++)
   {
-    const tsweapon_t id = k == 0 ? TSW_SAPPERSTORCH : TSW_BUILDKIT;
+    static const tsweapon_t ids[3] = {TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK};
+    static const tsweapon_t donors[3] = {TSW_MAC10, TSW_MP5K, TSW_GLOCK18};
+    static const char *const names[3] = {"Sapper's Torch", "Construction Kit", "Medpack"};
+    static const char *const vModels[3] = {"models/h9/v_sapperstorch.mdl", "models/h9/v_buildkit.mdl", "models/h9/v_medpack.mdl"};
+    static const char *const pModels[3] = {"models/h9/p_sapperstorch.mdl", "models/h9/p_buildkit.mdl", "models/h9/p_medpack.mdl"};
+    static const char *const wModels[3] = {"models/h9/w_sapperstorch.mdl", "models/h9/w_buildkit.mdl", "models/h9/w_medpack.mdl"};
+    const tsweapon_t id = ids[k];
     s_weapon_info &t = g_weaponInfo[id];
-    t = g_weaponInfo[k == 0 ? TSW_MAC10 : TSW_MP5K];
-    t.pszName = k == 0 ? "Sapper's Torch" : "Construction Kit";
-    t.pszViewModel = k == 0 ? "models/h9/v_sapperstorch.mdl" : "models/h9/v_buildkit.mdl";
-    t.pszPlayerModel = k == 0 ? "models/h9/p_sapperstorch.mdl" : "models/h9/p_buildkit.mdl";
+    t = g_weaponInfo[donors[k]];
+    t.pszName = names[k];
+    t.pszViewModel = vModels[k];
+    t.pszPlayerModel = pModels[k];
     t.pszPlayerModelSil = nullptr;
     t.pszPlayerModelMounted = nullptr;
-    t.pszWorldModel = k == 0 ? "models/h9/w_sapperstorch.mdl" : "models/h9/w_buildkit.mdl";
+    t.pszWorldModel = wModels[k];
     t.pszFireSound = nullptr;
     t.pszAltSound = nullptr;
     t.pszShellModel = nullptr;
@@ -1328,7 +1335,7 @@ void compile_weapons_info()
     t.iClip = 0;
     t.iCaliber = 0;
     t.iFireModes = 0;
-    t.flFireRate = TS_STWORK_TORCH_RATE;
+    t.flFireRate = id == TSW_MEDPACK ? TS_MEDPACK_RATE : TS_STWORK_TORCH_RATE;
     t.iPrice = 0;
     t.slotCost = 0;
     t.attachSupported = 0;
@@ -1351,7 +1358,7 @@ void compile_weapons_info()
     t.iColdCockAnimHold = -1;
     for (int b = 0; b < 29; b++)
       t.animBlockHold[b] = -1;
-    // the torch's whack is the UMP's bash (its stock forward); the kit does not bash (0: no coldcock)
+    // the torch's whack is the UMP's bash (its stock forward); the kit and the medpack do not bash (0: no coldcock)
     t.iColdCockDamage = k == 0 ? TS_SAPPERSTORCH_WHACK : 0;
     SetSpartaWeapon(id, 0.0f, 0.0f, 0.0f, 0.0f);
   }

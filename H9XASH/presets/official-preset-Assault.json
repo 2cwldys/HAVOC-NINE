@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "66dc143ef5e0156077b7836bff6577278dd6fcc7ae5c5ab029660cba8aa60c09",
+      "sha256": "7cfe3209d8c47a807bb96d1aa24a7d3f840cc0d94154da1735d8c655581b1ef4",
       "note": "build 1.74"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "183590e160139ca340b1e44b0b64a457674f473d511cef8c211e67141387872b",
+      "sha256": "a332d67728401e23087f765043fdfcc1e7c35a8639b83e1d739310d28fad34de",
       "note": "build 1.74"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "4251d5e1f920a2e473e736866d9ee5053e55a1848aba9d8c2d1b5d9e37348f6a",
+      "sha256": "62e061d507b43e705e3963abde78802886dad8d45ba646e007bc6bc66473eab8",
       "note": "build 1.74"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "98e5c0b7809c9aca83e81caf04ff8541f00332e303e93539132bb3be1add7fcb",
+      "sha256": "c3647c69d13c7ab898194034895422cb711a5d367453534b85e13a7c3dbc19fc",
       "note": "build 1.74"
     }
   ]

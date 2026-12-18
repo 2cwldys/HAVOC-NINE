@@ -213,13 +213,14 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 // [46] the held flashlight after it: a light, not a weapon.
-// [47] the Sapper's Torch and [48] the construction kit, Strategy's tools, after it: a player is never handed one in place of a gun.
+// [47] the Sapper's Torch, [48] the construction kit and [49] the medpack, Strategy's tools, after it: a player is never handed one in
+// place of a gun.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -615,8 +616,9 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2};
-// [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k).
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2};
+// [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k),
+// [49] medpack draw = seq 2 "draw" of its donor's (v_glock18).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
 // [45] mininglaser draw = seq 1 "draw" of its donor's model (v_m60).
 // [43] smartpistol, [44] smartsmg draw = seq 2 "draw" of their donors' models (v_glock18, v_pdw).
@@ -777,6 +779,11 @@ void CTSGun::Precache()
 		s_usStWork = PRECACHE_EVENT(1, "events/h9_stwork.sc");
 		PRECACHE_SOUND("h9/sapperstorch/work.wav");
 		PRECACHE_SOUND("h9/buildkit/open.wav");
+		// the medpack's (TS_STWORK_MEDPACK and st_medic's TS_STWORK_HEAL_*: ev_ts.cpp EV_H9StWork plays them)
+		PRECACHE_SOUND("h9/medpack/open.wav");
+		PRECACHE_SOUND("h9/medpack/channel.wav");
+		PRECACHE_SOUND("h9/medpack/done.wav");
+		PRECACHE_SOUND("h9/medpack/denied.wav");
 	}
 #endif
 	PRECACHE_SOUND("player/kungfuhit.wav");   // kung-fu flesh hit (also the coldcock bash)
@@ -908,9 +915,12 @@ void CTSGun::SecondaryAttack()
 	}
 	if (TS_IsStrategyTool(m_weaponType))
 	{
-		// H9: the torch's right click is a light whack with it (the bash); the kit's does nothing (no stance, no zoom)
+		// H9: the torch's right click is a light whack with it (the bash); the medpack's heals its holder (st_medic: at a reduced
+		// rate); the kit's does nothing (no stance, no zoom)
 		if (m_weaponType == TSW_SAPPERSTORCH)
 			ColdCock();
+		else if (m_weaponType == TSW_MEDPACK)
+			MedpackUse(true);
 		else
 			m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
 		return;
@@ -1121,7 +1131,10 @@ void CTSGun::PrimaryAttack()
 	// TS_STWORK_TORCH_RATE seconds; the kit opens the build menu once a press (StrategyToolUse)
 	if (TS_IsStrategyTool(m_weaponType))
 	{
-		StrategyToolUse();
+		if (m_weaponType == TSW_MEDPACK)
+			MedpackUse(false); // the medpack: a heal of the teammate pointed at, once a press
+		else
+			StrategyToolUse();
 		return;
 	}
 
@@ -3377,6 +3390,56 @@ void CTSGun::StrategyToolUse()
 	}
 	PLAYBACK_EVENT_FULL(0, ENT(m_pPlayer->pev), s_usStWork, 0.0f, at, m_pPlayer->pev->v_angle, 0.0f, 0.0f, touched,
 		torch ? TS_STWORK_TORCH : TS_STWORK_KIT, hit ? 1 : 0, 0);
+#endif
+}
+
+// H9: a press of Strategy's medpack (TSW_MEDPACK). It fires nothing and heals nobody itself: every rule of a heal is the plugin
+// st_medic's (whom, how much, the channel, the charges, the cooldown), which hears of the press from events/h9_stwork.sc
+// (TS_STWORK_MEDPACK) and answers with the heal's own events (TS_STWORK_HEAL_*), which the clients draw. Once a press:
+//  - the left button: the teammate pointed at. A line along the look, TS_MEDPACK_REACH long; when it touches no player, a head-sized
+//    hull along the same line, so a patient need not be aimed at to the pixel. iparam1 the player (0: none), bparam1 1 for a player;
+//  - the right button (self): iparam1 the holder, bparam2 1.
+// origin is the patient's origin (or where the line ended), angles the look.
+void CTSGun::MedpackUse(bool self)
+{
+	// a press, not a hold: the button held calls this every frame and nothing happens, so the next press is never lost to a timer
+	if (!m_pPlayer || !(m_pPlayer->m_afButtonPressed & (self ? IN_ATTACK2 : IN_ATTACK)))
+		return;
+	m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + TS_MEDPACK_RATE;
+	m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + TS_MEDPACK_RATE;
+	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + TS_MEDPACK_RATE + 0.1f;
+#ifndef CLIENT_DLL
+	if (s_usStWork == 0 || !m_pPlayer->IsAlive())
+		return;
+	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
+	const Vector src = m_pPlayer->GetGunPosition();
+	Vector at = m_pPlayer->pev->origin;
+	int patient = 0;
+	if (self)
+		patient = m_pPlayer->entindex();
+	else
+	{
+		const Vector end = src + gpGlobals->v_forward * TS_MEDPACK_REACH;
+		TraceResult tr;
+		UTIL_TraceLine(src, end, dont_ignore_monsters, ENT(m_pPlayer->pev), &tr);
+		at = tr.vecEndPos;
+		CBaseEntity *hit = (tr.pHit && !FNullEnt(tr.pHit)) ? CBaseEntity::Instance(tr.pHit) : nullptr;
+		if (!hit || !hit->IsPlayer())
+		{
+			TraceResult th;
+			UTIL_TraceHull(src, end, dont_ignore_monsters, head_hull, ENT(m_pPlayer->pev), &th);
+			CBaseEntity *near = (th.pHit && !FNullEnt(th.pHit)) ? CBaseEntity::Instance(th.pHit) : nullptr;
+			if (near && near->IsPlayer())
+				hit = near;
+		}
+		if (hit && hit->IsPlayer())
+		{
+			patient = hit->entindex();
+			at = hit->pev->origin;
+		}
+	}
+	PLAYBACK_EVENT_FULL(0, ENT(m_pPlayer->pev), s_usStWork, 0.0f, at, m_pPlayer->pev->v_angle, 0.0f, 0.0f, patient,
+		TS_STWORK_MEDPACK, patient ? 1 : 0, self ? 1 : 0);
 #endif
 }
 

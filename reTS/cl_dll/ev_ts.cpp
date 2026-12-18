@@ -49,6 +49,7 @@
 #include "h9_smartlink_calc.h"   // H9: the smart guns' bend rule, the server's own (dlls/)
 #include "com_model.h"           // mod_brush (a smart shot on a brush entity is a miss)
 #include "h9_flashlightpose.h"   // H9: the held flashlight's smack swings his arm in the third person
+#include "h9_medpack_fx.h"       // H9 Strategy: the medpack's heal effects (EV_H9StWork hands TS_STWORK_HEAL_* to them)
 
 #include <string.h>
 #include <math.h>
@@ -79,6 +80,7 @@ static const char* const s_fireSound[] = {
 	/*46*/ nullptr,                   // the held flashlight never fires
 	/*47*/ nullptr,                   // nor Strategy's Sapper's Torch (its work sound is events/h9_stwork.sc's)
 	/*48*/ nullptr,                   // nor its construction kit
+	/*49*/ nullptr,                   // nor its medpack (its sounds are events/h9_stwork.sc's)
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -110,6 +112,7 @@ static const char* const s_fireSilSound[] = {
 	/*46*/ nullptr, // nor the held flashlight
 	/*47*/ nullptr, // nor the Sapper's Torch
 	/*48*/ nullptr, // nor the construction kit
+	/*49*/ nullptr, // nor the medpack
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -977,17 +980,31 @@ void EV_TSColdCock(event_args_t* args)
 	gEngfuncs.pEventAPI->EV_PopPMStates();
 }
 
+// H9 Strategy: where a player's medpack nozzle is, for the heal beam (h9_medpack_fx.cpp): the view model's attachment 0 in the user's
+// own first-person view, the gun anchor (the p_ model's tip, StudioModelRenderer.cpp) for everyone else.
+bool H9_MedpackTip(int idx, float* pos)
+{
+	return TS_MuzzlePos(idx, TSW_MEDPACK, 0, pos);
+}
+
 // events/h9_stwork.sc -> EV_H9StWork (H9, Strategy's tools: dlls/ts_weapon_info.h TS_STWORK_*). The server plays it, unpredicted, for
 // every stroke of the Sapper's Torch and every press of the construction kit; the plugin st_tools reads the same event to work on
 // the building (st_build). Here only what is seen and heard:
 //  - the torch: a flame at its tip (the dim muzzle sprite, small and orange, and a light that flickers), its hiss, and where it
 //    touches something within reach (bparam1) a shower of sparks and glints off metal and a hot light on the spot (origin);
-//  - the kit: its screen's light comes up and a chirp, for its holder alone.
+//  - the kit: its screen's light comes up and a chirp, for its holder alone;
+//  - the medpack's press (TS_STWORK_MEDPACK): nothing here, st_medic answers it with the heal's own events, which the plugin plays
+//    (TS_STWORK_HEAL_START, _DONE, _STOP, _DENIED) and h9_medpack_fx.cpp draws: the beam, the motes, the chime, the flash, the number.
 void EV_H9StWork(event_args_t* args)
 {
 	const int idx = args->entindex;
 	const float now = gEngfuncs.GetClientTime();
 	float tip[3];
+	if (args->iparam2 >= TS_STWORK_HEAL_START && args->iparam2 <= TS_STWORK_HEAL_DENIED)
+	{
+		H9Medpack_Event(args);
+		return;
+	}
 	if (args->iparam2 == TS_STWORK_KIT)
 	{
 		if (!EV_IsLocal(idx))

@@ -50,7 +50,7 @@ enum SELLING
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
 // launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46 and Strategy's Sapper's Torch 47 and
 // construction kit 48 (no shop sells them)
-#define MAX_WEAPONS 49
+#define MAX_WEAPONS 50
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -102,7 +102,8 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	400,//"mininglaser" (H9: 45, four packs of mining cells)
 	0,//"flashlight" (H9: 46, no rounds)
 	0,//"sapperstorch" (H9: 47, Strategy's, sold by no shop)
-	0//"buildkit" (H9: 48, Strategy's, sold by no shop)
+	0,//"buildkit" (H9: 48, Strategy's, sold by no shop)
+	0//"medpack" (H9: 49, Strategy's, sold by no shop)
 }
 
 // the max possible in any given area is 44 assuming

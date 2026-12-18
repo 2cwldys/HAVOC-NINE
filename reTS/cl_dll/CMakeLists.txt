@@ -218,6 +218,7 @@ target_sources(client PRIVATE
 	ms/weaponslots.cpp
 	h9_sheen.cpp
 	h9_implantfx.cpp
+	h9_medpack_fx.cpp
 	h9_rage.cpp
 	h9_body.cpp
 	h9_gore.cpp
@@ -456,6 +457,8 @@ target_sources(client PRIVATE
 	h9_sheen_calc.h
 	h9_implantfx.h
 	h9_implantfx_calc.h
+	h9_medpack_fx.h
+	h9_medpack_calc.h
 	h9_rage.h
 	h9_rage_calc.h
 	h9_implantpose.h
@@ -856,6 +859,13 @@ add_executable(sheen_test EXCLUDE_FROM_ALL
 add_executable(implantfx_test EXCLUDE_FROM_ALL
 	tests/implantfx_test.cpp
 	h9_implantfx_calc.h)
+
+# Strategy's medpack effects' rules alone (h9_medpack_calc.h): the channels (one a medic, replaced, ended, expired after a lost DONE, found
+# by medic or patient), the progress, the beam's arc, the patient's flash, the rising number and its text, the motes' rate and carry.
+#   cmake --build <dir> --target medpack_test --config Release, then run medpack_test
+add_executable(medpack_test EXCLUDE_FROM_ALL
+	tests/medpack_test.cpp
+	h9_medpack_calc.h)
 
 # Spice's rage haze alone (h9_rage_calc.h): H9Rage read from its bytes (and refused when bad), the haze building in, holding with its
 # throb, fading out, taken again while it holds or fades, ended early, the withdrawal's flicker, and the cvar.

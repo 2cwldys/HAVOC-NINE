@@ -350,6 +350,24 @@ What it breaks, against the original and plugins built for it: the original clie
 has two more elements. H9's TSX knows them (kung fu's own stats slot is 49, the custom weapons 50 to 54, `tsconst.inc`'s
 TSMAX_WEAPONS 55): rank data kept by slot for kung fu and the custom weapons moves with it again.
 
+### Strategy's medpack (weapon 49)
+
+A third Strategy tool (`docs/STRATEGY.txt` 10.3; `export-weapons/medpack/`): `TSW_MEDPACK` (49), the Medic's medpack
+(`TSW_COUNT` is 50). Its row is the Glock-18's, whole (its hands, draw and idle and the "onehanded" grip; our medkit on its bones),
+with its own name and models (`models/h9/{v,p,w}_medpack.mdl`) and, as the other two tools, no rounds, sound, shell, attachment,
+zoom, hold stance, price, slot cost or bash. It is in `TS_IsStrategyTool`, so everything the section above says of the torch and
+the kit holds for it: made on an `h9_st_` map alone, never sold, dropped, thrown or disarmed. It fires nothing and heals nobody by
+itself (`CTSGun::MedpackUse`): each press of the left button plays `events/h9_stwork.sc` with iparam2 3 (`TS_STWORK_MEDPACK`) and
+the player its trace touches within 96 units (a line along the look, then a head-sized hull, so a patient need not be aimed at
+exactly), the right button the same with the holder himself and bparam2 1. Every rule of a heal is the GPL plugin `st_medic`'s,
+which reads that event and plays the same event back with iparam2 4 to 7 (start, done, stop, denied); the client draws those
+(`cl_dll/h9_medpack_fx.cpp`: the beam and motes, the chime, the patient's green flash, the number, the bar). Four sounds,
+`h9/medpack/{open,channel,done,denied}.wav`, are precached with the event, on a Strategy map alone. Weapon bar column 1, row 10.
+The server registers read-only `h9_medpack` (1), behind `h9_customweapons`.
+
+What it breaks, against the original and plugins built for it: the original client has no id 49; `CTSGun::m_items` has one more
+element. H9's TSX knows it (kung fu's own stats slot is 50, the custom weapons 51 to 55, `tsconst.inc`'s TSMAX_WEAPONS 56).
+
 ### A marked Mech lets go of no weapon (server)
 
 ts_matchmode sets `pev->fuser4` to 1 on a player of its Mech class each time it hands the kit over (match mode on); a library without the plugin never sees

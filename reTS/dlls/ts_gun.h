@@ -133,6 +133,7 @@ public:
 	void SwitchItems();                          // @SwitchItems__6CTSGun (useitems) — toggle ACTIVE attachments (laser/flash)
 	bool ToggleFlashlight();                     // H9, impulse 100: the flashlight bit alone; false without one equipped
 	void StrategyToolUse();                      // H9: the left click of Strategy's torch (a stroke) or kit (the build menu)
+	void MedpackUse(bool self);                  // H9: a press of Strategy's medpack: heal the teammate pointed at, or (right button) myself
 	int  GetActiveItems() const;                 // @GetActiveItems__6CTSGun — active attach mask (+0x40 if akimbo)
 
 	void Reset();                     // @0x705e0 — wipe the whole arsenal + active state to bare kung-fu

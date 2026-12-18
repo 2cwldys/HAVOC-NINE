@@ -374,6 +374,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_speed` | `1100` | speed of the rocket, in units a second | server library |
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
+| `h9_medpack` | `1` | the same for Strategy's medpack (weapon 49): h9_st_ maps only; st_loadout gives it to every Medic (st_medpack_weapon). | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
@@ -699,7 +700,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_loadout
 
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 11 cvars.
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -713,7 +714,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_loadout_open_spawn` | `1` | 1: the window opens at a spawn |
 | `st_loadout_resupply` | `30` | seconds between a player's resupplies at an Armory |
 | `st_loadout_spawn_window` | `5` | seconds after a spawn in which a changed kit goes on at once |
+| `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
+
+#### st_medic
+
+`src/st_medic.sma`. Config: `ts_strategy.cfg`. 12 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_medpack_bot_pct` | `70` | a bot Medic heals a teammate within reach below this percent of his health, else himself |
+| `st_medpack_bots` | `1` | 1: bot Medics heal on their own (st_medic does it for them); 0 off |
+| `st_medpack_break` | `20` | health a medic may lose in one tenth of a second before his channel breaks (a hard hit); 0 never |
+| `st_medpack_channel` | `1.5` | seconds a heal channels (the beam, the hum, the bar) before the health lands |
+| `st_medpack_charges` | `4` | charges a Medic carries: one used by each heal that lands; full at each spawn and at an Armory |
+| `st_medpack_cooldown` | `4` | seconds after a heal lands before the next |
+| `st_medpack_heal` | `40` | health a medpack heal gives a teammate, never past his class's own health |
+| `st_medpack_leash` | `128` | units apart at which a channelling heal breaks off (nothing healed, no charge used) |
+| `st_medpack_range` | `80` | most units between a medic and his patient (centre to centre) for a heal to start |
+| `st_medpack_recharge` | `0` | seconds for one charge to come back on its own; 0 only the Armory and a spawn refill |
+| `st_medpack_retry` | `1.5` | seconds after a broken-off heal before the next |
+| `st_medpack_self` | `50` | a medic's heal of himself (the medpack's right button), in percent of a heal |
 
 #### st_radar
 

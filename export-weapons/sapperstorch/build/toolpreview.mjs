@@ -4,8 +4,8 @@
 //                          its tip and the sparks where it works, the kit's screen and lens lit up
 //   v_<name>_draw.png      the draw's middle frame
 //   p_<name>_hand_<player>.png   in a player's hands, the p_ model's bones taking the player's of the same name (the engine's bone merge),
-//                          the player in idle_twohanded (the "twohanded" grip the weapon's row gives), from both sides and three
-//                          quarters in front
+//                          the player in idle_twohanded (the "twohanded" grip the weapon's row gives; tool.hold names another, the
+//                          medpack's idle_onehanded), from both sides and three quarters in front
 //   w_<name>_floor.png     on the floor, from above and from the side
 // Called by each tool's previews.mjs.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -80,7 +80,7 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
 /**
- * tool: { name, kind: "torch" | "kit", dir (its ts/models/h9), out (the previews folder), players: [[label, path]...],
+ * tool: { name, kind: "torch" | "kit" | "medpack", hold (the player's idle sequence, default idle_twohanded), dir (its ts/models/h9), out (the previews folder), players: [[label, path]...],
  *         drawSeq (the draw's sequence), screen (the kit: its screen's middle in the view model's space, design.mjs's v_gun.json) }
  */
 export function previews(tool) {
@@ -114,6 +114,25 @@ export function previews(tool) {
         const a = -Math.PI / 2 + (rnd() - 0.5) * Math.PI * 1.6 + (rnd() < 0.5 ? Math.PI : 0) * 0.3;
         streak(img, hx, hy, a + Math.PI * (rnd() < 0.35 ? 1 : 0), 10 + rnd() * 70, rnd() < 0.5 ? [1, 0.85, 0.4] : [1, 0.6, 0.2]);
       }
+    } else if (kind === "medpack") {
+      // the medpack: the emitter ring glows and the heal beam (the client's green beam and motes, ev_ts.cpp EV_H9StWork) leaves its
+      // nozzle toward a teammate ahead, a little left of the middle of the screen
+      const tx = img.width * 0.47, ty = img.height * 0.46;
+      glow(img, sx, sy, 90, [0.2, 1, 0.5], 0.6);
+      glow(img, sx, sy, 24, [0.7, 1, 0.85], 1);
+      for (let s = 0; s <= 1; s += 0.004) {
+        const x = sx + (tx - sx) * s, y = sy + (ty - sy) * s + Math.sin(s * 18) * 6 * (1 - s);
+        glow(img, x, y, 9 - 5 * s, [0.3, 1, 0.55], 0.5);
+      }
+      for (let i = 0; i < 40; i++) {
+        const s = rnd(), x = sx + (tx - sx) * s + (rnd() - 0.5) * 40, y = sy + (ty - sy) * s + (rnd() - 0.5) * 40;
+        glow(img, x, y, 3 + rnd() * 4, [0.5, 1, 0.7], 0.9);
+      }
+      glow(img, tx, ty, 120, [0.2, 0.9, 0.45], 0.45);
+      if (tool.screen) {
+        const [qx, qy] = project(tool.screen, eye, img.width, img.height);
+        glow(img, qx, qy, 50, [0.2, 1, 0.5], 0.35);
+      }
     } else {
       // the kit: the screen's light comes up and the lens throws its cyan light ahead
       glow(img, sx, sy, 120, [0.25, 0.75, 1], 0.55);
@@ -135,7 +154,8 @@ export function previews(tool) {
     if (!existsSync(file)) continue;
     const player = readFileSync(file);
     const shots = [];
-    for (const [seq, view] of [["idle_twohanded", { view: "side", yaw: 180 }], ["idle_twohanded", { view: "orbit", yaw: 40, pitch: 8 }], ["idle_twohanded", { view: "side" }]]) {
+    const hold = tool.hold ?? "idle_twohanded";
+    for (const [seq, view] of [[hold, { view: "side", yaw: 180 }], [hold, { view: "orbit", yaw: 40, pitch: 8 }], [hold, { view: "side" }]]) {
       const tris = heldTris(player, p, seq, 0);
       shots.push(K.render(null, { ...view, tris, width: 640, height: 720, background: [96, 98, 104] }));
     }

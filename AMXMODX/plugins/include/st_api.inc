@@ -686,3 +686,34 @@ forward st_vehicle_requested(side, player, cost);
 forward st_vehicle_built(ent, side, requester);
 
 #endif
+
+/* =================================================================================================================== */
+/* ---- ST_MEDIC'S BLOCK: the Medic's medpack (st_medic.amxx registers these, NOT the core; STRATEGY.txt 10.3) -------- */
+/* =================================================================================================================== */
+
+// st_medic owns every rule of a heal with the medpack (weapon 49 of H9's reTS, TSW_MEDPACK; only on h9_st_ maps): whom a Medic may heal,
+// how much, the channel (st_medpack_channel seconds, broken off when the two move apart or the medic takes a hard hit), the charges and
+// the cooldown, the Armory's refill, and the bots' own heals. The medpack's left button heals the teammate it points at, its right button
+// the medic himself at st_medpack_self percent; the teammate E context menu calls st_medpack_heal. Where st_medic is not loaded these are
+// unbound: give your plugin a native filter (match "st_medpack_" before a general "st_" so the rest of your plugin stays live).
+
+#if !defined ST_CORE
+
+/** Starts a heal of target by medic (target == medic: his own, at st_medpack_self percent). The medic is told why when refused, and
+ * hears the medpack's buzz. 1 when the heal started (its channel runs; the health comes at its end). */
+native st_medpack_heal(medic, target);
+
+/** Whether medic could start a heal of target now (the same checks as st_medpack_heal, nothing said, nothing started): 1 or 0. For a
+ * menu that shows "Heal" only when it would work. */
+native st_medpack_can_heal(medic, target);
+
+/** A medic's charges left (0 for anyone but a Medic of a Strategy match), and in max the most he carries. */
+native st_medpack_charges(id, &max = 0);
+
+/** Gives a medic his charges back to the full (an Armory's resupply, an admin). 1 when he is a Medic. */
+native st_medpack_refill(id);
+
+/** A heal landed: medic healed target (his own: target == medic) by hp. */
+forward st_medpack_healed(medic, target, hp);
+
+#endif

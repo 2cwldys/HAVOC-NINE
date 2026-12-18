@@ -63,8 +63,8 @@ H9's changes in it
 
 Deployed file : tsx_amxx.dll
 Size          : 478208 bytes
-SHA256        : A6C58FB4C48155DDE786CA0245F54E5AD76F243EF42204231A71157B805F3817
-Built         : 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+SHA256        : C3647C69D13C7AB898194034895422CB711A5D367453534B85E13A7C3DBC19FC
+Built         : 2026-12-18 (weapon 49, the medpack: toolset v143, VS 2022 Build Tools); 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
@@ -116,3 +116,10 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           them; kung fu's stats slot now 49, the first custom weapon id 50 (tsconst.inc TSMAX_WEAPONS 55). Built with VS 2022 Build
           Tools, toolset v143, from the SDK commits in AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db); KERNEL32.dll only,
           the same 20 exports. 478208 bytes, SHA256 : 98E5C0B7809C9ACA83E81CAF04FF8541F00332E303E93539132BB3BE1ADD7FCB.
+
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp (2026-12-18)
+          Weapon 49 (Strategy's medpack, the Medic's heal, only on h9_st_ maps): its name and stats slot (weaponData, no hit), no
+          caliber and no unit slots, the fire event's filter takes it; kung fu's stats slot now 50, the first custom weapon id 51
+          (tsconst.inc TSMAX_WEAPONS 56). Built with VS 2022 Build Tools, toolset v143, from the SDK commits in AMXMODX\H9-SOURCE.txt
+          (hlsdk dd2c6d6, metamod-hl1 18a10db), the same project and settings as the build before. 478208 bytes,
+          SHA256 : C3647C69D13C7AB898194034895422CB711A5D367453534B85E13A7C3DBC19FC.

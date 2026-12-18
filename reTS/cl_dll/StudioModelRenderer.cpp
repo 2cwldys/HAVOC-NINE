@@ -2031,7 +2031,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	const bool h9Torch = h9Held != NULL && H9FlashPose_IsTorch(h9Held->name);
 	// H9: Strategy's tools (weapons 47, 48): their p_ models carry the tip (the torch's nozzle, the kit's lens) as attachments 0 and 1,
 	// where the stroke's flame and the kit's light are drawn from (ev_ts.cpp EV_H9StWork reads the gun anchor)
-	const bool h9StTool = h9Held != NULL && (strstr(h9Held->name, "h9/p_sapperstorch.mdl") != NULL || strstr(h9Held->name, "h9/p_buildkit.mdl") != NULL);
+	const bool h9StTool = h9Held != NULL && (strstr(h9Held->name, "h9/p_sapperstorch.mdl") != NULL || strstr(h9Held->name, "h9/p_buildkit.mdl") != NULL ||
+		strstr(h9Held->name, "h9/p_medpack.mdl") != NULL); // and the medpack's nozzle, where its heal beam leaves (h9_medpack_fx.cpp)
 	const float h9LookUp = m_pCurrentEntity->curstate.angles[PITCH] * 3.0f;
 	if (h9Torch && s_bodyLook == NULL)
 		H9FlashPose_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW], h9LookUp);

@@ -53,7 +53,7 @@ static const int s_weaponColumn[] = {
 	/*36 contender */ 2, /*37 skorpion_ak*/5, /*38 none      */ 0, /*39 ppsh41    */ 3,
 	/*40 laserrifle*/ 4, /*41 mechrocket*/ 4, /*42 mg42      */ 4, /*43 smartpistol*/2,
 	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
-	/*48 buildkit  */ 1,
+	/*48 buildkit  */ 1, /*49 medpack   */ 1,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -74,6 +74,7 @@ static const int s_weaponRow[] = {
 	/*40 laserrifle*/ 12, /*41 mechrocket*/ 13, /*42 mg42      */ 14, /*43 smartpistol*/10,
 	/*44 smartsmg  */ 8, /*45 mininglaser*/15, /*46 flashlight*/ 7, // the melee column's free row
 	/*47 sapperstorch*/8, /*48 buildkit  */ 9, // Strategy's tools: the melee column's next free rows
+	/*49 medpack   */ 10, // and the medpack, the row after them
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -88,6 +89,7 @@ static const char* const s_spriteName[] = {
 	"mininglaser", // 45: its own picture (export-weapons/mininglaser/build/models.mjs, through smartpistol's hudsprite.mjs)
 	"flashlight", // 46: its own picture (export-weapons/flashlight, through smartpistol's hudsprite.mjs)
 	"sapperstorch", "buildkit", // 47, 48: Strategy's tools, their own pictures (export-weapons/sapperstorch, buildkit)
+	"medpack", // 49: Strategy's medpack, its own picture (export-weapons/medpack, through smartpistol's hudsprite.mjs)
 };
 static const int TSW_COUNT_LOCAL = sizeof(s_weaponColumn) / sizeof(s_weaponColumn[0]);
 // A weapon's column and row on the bar: TS's, unless an adventure map's server said which slot holds it (ms/weaponslots.cpp)

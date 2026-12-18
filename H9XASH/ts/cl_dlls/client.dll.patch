@@ -56,9 +56,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 181)
                 the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 182)
                 the build of 2026-12-18 (the merge of origin/main into strategy-mode) is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 183)
-Size          : 3239424 bytes
-SHA256        : 687B5DF2F072434AA4B0A51F5C05D6C5280AE3BBADADC0617D9D1A76EEFFB139
-MD5           : 5C91D06E436E5BAED0163CB7CD37FE0D
+                the build of 2026-12-18 12:00 is both targets, on the strategy-mode branch from the shared tree (the Strategy UI pass's work then under way, items 184 and on, is in it), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client (item 190)
+Size          : 3267072 bytes
+SHA256        : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
+MD5           : DCAB61153B29C00C2E48C0CD46EB0C6D
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2831,3 +2832,29 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 5C91D06E436E5BAED0163CB7CD37FE0D
     client.dll SHA256 : 687B5DF2F072434AA4B0A51F5C05D6C5280AE3BBADADC0617D9D1A76EEFFB139
+
+190. Weapon 49, Strategy's medpack: its weapon bar place and the heal's beam, motes, sounds, flash, number and bar (2026-12-18;
+   docs\STRATEGY.txt 10.3; with mp.dll change 77 and st_medic.amxx; branch strategy-mode)
+   The shared dlls/ files of mp.dll change 77 (the row, MedpackUse's timing on the client) are in this build too, as they stood at 12:00:
+   the press gate mp.dll took at 12:30 (no timer while a button is held) reaches the client with its next build (the client's copy only
+   times the presses; what a press does is the server's).
+   ev_ts.cpp: its fire-sound rows (none); EV_H9StWork hands iparam2 4 to 7 (st_medic's TS_STWORK_HEAL_*) to h9_medpack_fx.cpp and
+   draws nothing for a press (3); H9_MedpackTip: the nozzle (the view model's attachment 0 in the user's own first-person view, the gun
+   anchor else). StudioModelRenderer.cpp: a player holding the medpack has his gun anchor at its nozzle (p_medpack.mdl carries it as
+   attachments 0 and 1). h9_medpack_fx.cpp, .h (new) and h9_medpack_calc.h (new, no engine): START begins a channel (one a medic) and
+   plays the hum (h9/medpack/channel.wav) and the open click; every frame of a channel a short-lived green beam from the nozzle to the
+   patient's chest (sprites/laserbeam.spr, R_BeamPoints), green motes riding its arc (sprites/glow01.spr, 40 a second) and a soft pulse
+   of light on the patient, or for a self-heal motes circling him; DONE stops the hum, plays the chime (done.wav) at the patient, bursts
+   14 motes and a light round him, flashes the patient's screen green (up in 0.08 s, gone by 0.7 s) and shows the patient and the medic
+   "+N HP" rising under the crosshair (1.6 s); STOP stops beam and hum; DENIED plays the medic's buzz (denied.wav). While the user heals
+   or is healed a progress bar under the crosshair, "HEALING", "BEING HEALED" or "HEALING SELF". A channel left past its end by a lost
+   event goes 0.5 s later. hud.cpp (VidInit), hud_redraw.cpp (the screen part, under the HUD) and entity.cpp (the beams and motes) call
+   it. ts_buymenu.cpp, .h: its caliber row (none), the icon table 50 long; never on the menu. ts_weaponbar.cpp: column 1 row 10, its
+   own picture (sprites\weapons\medpack.spr). h9_ownweapons.cpp: v_medpack.mdl 762040 bytes, FNV-1a 64 D61F230C1D06956C. The third
+   person's hold is the Glock-18's onehanded animations.
+   Tests of this build: medpack_test (new target, h9_medpack_calc.h) 81 passed; weaponslots_test 34, spotlight_test 32, strategy_test
+   421 checks, 0 failed; flashlightpose_test rules ok; implantpose_test all passed; ctxanim_test, shovepose_test and implantpose_test
+   view on 443 models (the medpack's v_ and its 8 team hands copies among them) 0 failures. Not seen in a game yet.
+
+    client.dll MD5 : DCAB61153B29C00C2E48C0CD46EB0C6D
+    client.dll SHA256 : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
