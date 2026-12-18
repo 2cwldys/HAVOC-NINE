@@ -46,15 +46,16 @@ CONTENTS
 Two sides, MSR and the Insurgents, fight over a huge HAVOC 9 wasteland: ruined industry, craters, toxic
 pools and a dry riverbed. Each side has:
   * one COMMANDER, voted in, who runs the side from a top-down view in the COMMAND TRUCK;
-  * one CREDIT POOL, filled by REFINERIES that can only stand on the map's RESOURCE NODES, and spent only
-    by the commander;
-  * one REINFORCEMENT POOL (tickets), which every respawn draws from;
+  * one CREDIT POOL, filled by REFINERIES that can only stand on the map's RESOURCE NODES. Only the
+    commander spends it on purpose, and every respawn draws a small sum from it automatically (SETTLED,
+    section 11.4);
   * soldiers on foot: humans, RCBots and msscript soldiers, in the eight siege classes with chosen kits;
   * vehicles bought by the commander: buggies, APCs, tanks, artillery, the Mech walker and two helicopters.
 
 The map is split into CONTROL ZONES, which are taken by standing in them, as in Assault. Nodes sit inside
-zones. A match has no clock by default. It ends when one side meets a win condition (section 13): every
-node, the enemy truck, every zone, or every enemy building.
+zones. A match has no clock by default. It ends in TOTAL VICTORY when one side has met EVERY enabled goal
+at once (SETTLED, section 13): every node refined and held, the enemy truck destroyed, every zone held,
+and every enemy building gone. Expect long matches (13.3).
 
 Players: 64 slots by default (both sides together), up to 128 once the 128-slot test passes
 (docs\PLAYER_LIMIT_128.txt). Bots and msscript soldiers fill the slots the humans leave.
@@ -69,7 +70,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * Starts at map load, and after each match ends.
   * Players join a side, pick a class and a kit (section 10), and walk their own base. Each side's command
     truck stands deployed at its base spot (info_st_base).
-  * Players can damage each other, and a death costs nothing (no tickets). Buildings, frames and trucks
+  * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
     stand for commander. .unvolunteer takes it back.
@@ -102,8 +103,13 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The win conditions are checked once a second (section 13).
 
 2.5 END
-  * The winner is shown ("<SIDE> HOLDS THE WASTELAND"), with the reason (nodes, truck, zones, buildings,
-    wipe, time or forfeit) and an end scoreboard. The scoreboard shows each player's kills, deaths,
+  * The winner is shown with how the match was won:
+      - all four goals on and met: "TOTAL VICTORY -- <SIDE> HOLDS THE WASTELAND";
+      - some goals switched off: "<SIDE> WINS -- <the goals that were on, e.g. TRUCK, BUILDINGS>";
+      - at the time limit: "<SIDE> WINS ON TIME -- <the tie-break that decided it>" (13.2), or "DRAW";
+      - a forfeit: "<SIDE> WINS -- <OTHER SIDE> FORFEITED";
+      - tickets mode only, with st_win_wipe 1: "<SIDE> WINS -- <OTHER SIDE> WIPED OUT".
+    Then an end scoreboard. The scoreboard shows each player's kills, deaths,
     captures, building points and the commander's credits spent.
   * The end goes to tsm_match_complete, as every match mode's does, so h9_compete and the website see it.
   * After st_end_time (15) seconds the server goes back to the lobby, or to the next map if the map vote or
@@ -132,7 +138,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * Start RESEARCH (section 7) and cancel it. A cancelled item refunds st_research_refund (1.0) of its cost
     before it has made any progress, and st_research_refund_partial (0.5) after.
   * Order VEHICLES at a factory or helipad (section 8), and approve players' vehicle requests.
-  * Buy REINFORCEMENTS: st_tickets_buy_amount (20) tickets for st_tickets_buy_cost (200) credits.
+  * In tickets mode only (st_respawn_mode tickets, 4.4): buy REINFORCEMENTS, st_tickets_buy_amount (20)
+    tickets for st_tickets_buy_cost (200) credits.
   * Fire the ORBITAL LANCE once it is researched (section 9).
   * Order the side's AI: msscript soldiers and RCBots (section 14). Humans are never controlled. They see
     the commander's orders as objective dots.
@@ -213,7 +220,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     then the side votes for st_revote_time (20) seconds. The same rules decide ties, no votes, the draft
     and the empty chair.
   * WHILE THE CHAIR IS EMPTY (during the vote, or after it if nobody is chosen):
-      - The credit pool is FROZEN: nothing can be spent. Income still comes in.
+      - The credit pool is FROZEN for spending: nothing can be bought. Income still comes in, and
+        respawns still draw their cost from it (11.4), so the side keeps respawning.
       - Frames already placed STAY. Engineers can keep building them up, and they finish as normal. The
         credits paid for them are not refunded.
       - Research under way carries on and finishes. Vehicle orders in a factory queue are built.
@@ -229,7 +237,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
 --------------
 
 SETTLED: buildings are paid for with what the refineries bring in. Each match starts the commander with
-st_start_credits. After that, everything is funded by refinery income. Only the commander spends the pool.
+st_start_credits. After that, everything is funded by income. Only the commander spends the pool.
+SETTLED: a respawn costs credits from the same pool, drawn automatically (st_respawn_mode credits, the
+default; 4.4 and 11.4). It is the one charge on the pool that the commander does not make himself.
 
 4.1 Resource nodes
   * They are fixed by the map: info_st_node entities, or configs\strategy\<map>.ini (section 20).
@@ -244,46 +254,92 @@ st_start_credits. After that, everything is funded by refinery income. Only the 
 4.2 Refineries
   * A refinery can be placed only on a free node (no refinery or frame on it), and only by the commander.
     Placing one centres it on the node, whatever the click.
-  * A finished refinery pays st_refinery_amount (15) credits x the node's richness into its side's pool
-    every st_refinery_tick (10) seconds. That is 90 credits a minute from a 1.0 node.
+  * A finished refinery pays st_refinery_amount (25) credits x the node's richness into its side's pool
+    every st_refinery_tick (10) seconds. That is 150 credits a minute from a 1.0 node.
   * It pays only while its zone is held by its own side, or is neutral. While an enemy is taking the zone,
     or holds it, the refinery stands but pays nothing ("cut off", shown with a red ring). This is how zones
     tie into the economy (12.3).
-  * Each finished refinery also adds st_refinery_tickets (1) ticket to the reinforcement pool every
+  * Tickets mode only (4.4): each finished refinery also adds st_refinery_tickets (1) ticket every
     st_refinery_ticket_tick (20) seconds, under the same zone rule.
   * When a refinery is destroyed, its wreck stays on the node for st_node_wreck_time (30) seconds and
     the node is then free for either side. When a refinery is razed, the node is free at once.
 
 4.3 Credits
-  * Starting credits: st_start_credits (1200), given to each side's pool at the countdown. SETTLED: the
+  * Starting credits: st_start_credits (1500), given to each side's pool at the countdown. SETTLED: the
     starting amount is a cvar.
-  * Base income: the deployed command truck pays st_truck_income (5) credits every st_refinery_tick
-    (10) seconds, so 30 a minute. This keeps a side that has lost every refinery from being stuck forever.
-    It pays nothing while the truck is not deployed.
+  * TRUCK INCOME: the deployed command truck pays st_truck_income (5) + st_truck_income_perplayer (1) for
+    each player on the side (bots included) every st_refinery_tick (10) seconds. At 32 a side that is 37 a
+    tick, 222 a minute. At 64 a side it is 69 a tick, 414 a minute. It grows with the side because
+    respawns do: it is sized to pay for a side's ORDINARY dying (4.4), so that the refineries pay for
+    building. It pays nothing while the truck is not deployed.
   * The pool is capped at st_credit_cap (20000).
-  * What costs credits: placing buildings, frames and barricades (charged in full when placed), research,
-    vehicles, tickets and the Orbital Lance. Infantry kits are FREE. Research decides what a kit can
-    contain, so no player ever spends the pool.
+  * What costs credits:
+      - respawns, automatically (11.4);
+      - placing buildings, frames and barricades (charged in full when placed);
+      - research, vehicles and the Orbital Lance;
+      - tickets, in tickets mode only.
+    Infantry kits are FREE. Research decides what a kit can contain, so no player ever spends the pool on
+    purpose.
+  * RESPAWN RESERVE: the commander's purchases can never take the pool below st_respawn_reserve (150).
+    Only respawns can spend those last credits, so a commander cannot starve his own side of respawns.
   * Destroying an enemy building pays the destroying side st_kill_bounty (0.25) of that building's cost.
     It goes into the pool, not to the player.
-  * Pacing check (first guess): a side holding its home node plus three 1.0 field nodes makes about
-    360 + 30 = 390 a minute, so roughly a tank every 2 minutes once it has the research. A side cut down to
-    its home node makes 120 a minute.
 
-4.4 Reinforcements (tickets)
-  * These are a separate pool, the same pool Assault uses (tsm_pool natives). Every respawn draws its
-    class's cost (11.4).
-  * Start: st_tickets_base (300) + st_tickets_perplayer (5) for every player on the side (bots included)
-    at the countdown. For example, 32 a side gives 460.
-  * Income: refineries add tickets (4.2). Every held zone, the base zone included, adds st_zone_tickets
-    (1) ticket every st_zone_ticket_tick (30) seconds. The commander can buy tickets (3.2).
-  * Cap: st_tickets_cap (2000).
-  * A side at 0 tickets cannot respawn anyone. Its dead wait until a ticket comes in. A side with 0
-    tickets and nobody alive loses (st_win_wipe, section 13).
+4.4 Paying for respawns: the three modes (st_respawn_mode)
+  credits  (the default, SETTLED) Each respawn draws st_respawn_cost (10) x its class weight (11.4) from
+           the credit pool, when the wave takes the player. With too little in the pool, the dead wait in
+           order of death, and the screen says "WAITING FOR CREDITS". Truck income always comes in while
+           the truck is deployed, so a side is never locked out for good.
+  tickets  A separate reinforcement pool, as in Assault (tsm_pool natives). Each respawn draws its class
+           weight in tickets.
+             - Start: st_tickets_base (300) + st_tickets_perplayer (5) for every player on the side at the
+               countdown. For example, 32 a side gives 460.
+             - Income: refineries (4.2); every held zone adds st_zone_tickets (1) every
+               st_zone_ticket_tick (30) seconds; a capture adds st_zone_capture_tickets (5); the commander
+               can buy tickets (3.2). Cap st_tickets_cap (2000).
+             - At 0 tickets the dead wait. With st_win_wipe 1, a side at 0 tickets with nobody alive outside
+               the truck loses at once (13.1).
+  free     Respawns cost nothing. Use it for tests and casual servers.
 
-4.5 What a side sees
-  * The HUD strip shows: credits, then the income a minute, then tickets, then the number of refineries
-    paying out of the number standing. For example: "1,840 cr  +390/min   T 412   Ref 4/5".
+4.5 The sums (credits mode, first guesses: the numbers are made to be checked in play)
+  Assumptions:
+    * 32 a side (the 64-slot default).
+    * A player dies about once every 2 minutes on a big map: 16 respawns a minute for the side. In heavy
+      fighting this doubles, to 32 a minute.
+    * The average class weight is about 1.15 (Heavies and Officers cost 2, everyone else 1), so an average
+      respawn costs about 11.5 credits.
+
+  Respawn cost a minute:   ordinary  16 x 11.5 = about 185      heavy fighting  32 x 11.5 = about 370
+  Truck income a minute:   222 (32 a side). This covers ordinary dying with about 37 to spare.
+
+  What is left for building, a minute:
+    Refineries held (each 1.0)   Income (refineries + truck)   Ordinary fighting   Heavy fighting
+    -------------------------    ---------------------------   -----------------   --------------
+    none                                 0 + 222 = 222                 +37             -148
+    home node only                     150 + 222 = 372                +187              +2
+    home + 3 field (typical)           600 + 222 = 822                +637             +452
+    home + 5 field (winning)           900 + 222 = 1122               +937             +752
+
+  * A side that has lost its field nodes can still respawn, but it cannot build. In heavy fighting it
+    slowly runs down to the reserve and then waits on its truck income. This is the pressure that the
+    nodes are meant to create, without a death spiral.
+  * Opening, first 5 minutes:
+      - Income: truck 5 x 222 = 1110; the home refinery, placed at once and built in 40 s, about 640; a
+        second refinery from about minute 2, about 375. Total about 2,125.
+      - Respawns at a light opening rate of 10 a minute: about 575.
+      - So about 1,550 net, plus the 1,500 start, gives about 3,050 by minute 5.
+      - That covers a typical opening (refinery 300, armory 200, second refinery 300, factory 700, lab
+        500 = 2,000) with about 1,000 left for towers, barricades and the first research.
+  * The first tank (Heavy Chassis 700 + tank 800 = 1,500) can follow at about minute 8 to 10. Taking all
+    twelve research items (7,400) takes about 12 minutes of a typical side's spare income.
+  * At 64 a side the truck income (414) still roughly covers ordinary dying (370). Refinery income does
+    not grow with players, so big matches have fewer vehicles per head. That is a first guess to look at
+    in the 128 test.
+
+4.6 What a side sees
+  * The HUD strip shows: credits, then the net income a minute (income minus respawns, averaged over the
+    last minute), then the number of refineries paying out of the number standing. For example:
+    "2,840 cr  +612/min  Ref 4/5". In tickets mode the ticket count is added ("T 412").
 
 
 5. BUILDINGS
@@ -300,7 +356,7 @@ st_start_credits. After that, everything is funded by refinery income. Only the 
   Barracks        THE spawn root: with none standing, the    350   3000     45    4  deployed truck. One starts
                   side cannot respawn at all (11.0); build                             finished and free (11.0)
                   area of 2500 round it; class change
-  Refinery        Credits and tickets from a node (4.2)       300   2500     40    *  a free node (* one a node)
+  Refinery        Credits from a node (4.2)                   300   2500     40    *  a free node (* one a node)
   Armory          Change kit and class; full ammo, health     200   1500     30    3  a finished Barracks
                   and armour within 256 (once every 30 s
                   a player)
@@ -434,11 +490,12 @@ guesses.
   11  Energy Weapons          The laser rifle (id 40) for the Assault and the Recon        600   120  2
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  Radar Mast + 11
 
-  * The whole tree costs 7,400 credits, about 20 minutes of a good economy. A side has to choose an order:
-    armour, air or infantry.
-  * Rough timing: with 1,200 starting credits and a typical opening (barracks, refinery, armory, a second
-    refinery, then the factory and the lab), the first tank comes out at about minute 10 to 12, and the
-    Lance at about minute 25 to 35.
+  * The whole tree costs 7,400 credits. That is about 12 minutes of a typical side's spare income (4.5),
+    but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
+    same credits. A side has to choose an order: armour, air or infantry.
+  * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
+    barracks, a refinery, an armory, a second refinery, then the factory and the lab), the first tank
+    comes out at about minute 8 to 10, and the Lance at about minute 25 to 35.
 
 
 8. VEHICLES
@@ -482,10 +539,10 @@ guesses.
     stays for 60 seconds.
 
 8.2 Ordering, delivery and ownership
-  * Only the commander buys vehicles (SETTLED, because only the commander spends). He orders them at a
+  * Only the commander buys vehicles (SETTLED: confirmed by the owner). He orders them at a
     factory or helipad, from the RTS view or the M1 menu.
   * A player can REQUEST a vehicle with .request <type> at a factory terminal or from the M map. The request
-    shows in the commander's queue with a one-click Approve. Approving charges the pool.
+    shows in the commander's queue with a one-click Approve (SETTLED). Approving charges the pool.
   * A factory builds one vehicle at a time, and a queue holds st_veh_queue (3). The finished vehicle rolls
     onto the factory's pad. If something is blocking the pad, it is pushed off.
   * A vehicle that answers a request is RESERVED for that player for st_veh_reserve (30) seconds, then is
@@ -679,25 +736,25 @@ guesses.
 11.0 Barracks gate all respawns (SETTLED)
   * When ALL of a side's barracks are destroyed, respawn is CUT OFF. Nobody on that side respawns until a
     barracks has been rebuilt and finished. Frames do not count. The dead stay dead and wait on the spawn
-    screen, which says "NO BARRACKS: respawn cut off". No tickets are spent while they wait.
+    screen, which says "NO BARRACKS: respawn cut off". Nothing is charged while they wait.
   * FORWARD SPAWNS (respawn radios and deployed APCs) work only while at least one finished barracks
-    stands. With no barracks they show greyed out on the spawn map. This part is the coordinator's
-    reading of the owner's rule, for the owner to confirm (21, Q8).
+    stands (SETTLED: confirmed by the owner). With no barracks they show greyed out on the spawn map.
   * The command truck is NOT a spawn point. The barracks is the side's only spawn root.
   * START BARRACKS: so that a side can respawn from the first second, each side starts the match with one
     finished barracks beside its truck, free. Its spot comes from the map (info_st_base's "barracks" key) or
     is placed at the countdown (st_start_barracks 1). It counts toward the cap of 4, and the commander can
-    raze it like any other. This is a first guess (21, Q9).
+    raze it like any other (SETTLED: confirmed by the owner).
   * A side cut off can still come back: the commander places a new barracks (he is alive in the truck), and
     living engineers build it up. If no engineer is alive, the frame builds itself at st_build_auto speed.
     A side with no barracks, nobody alive outside the truck, and no credits for a barracks has lost in
-    practice. st_win_wipe counts the commander in the truck as alive, so that side does not lose outright,
-    but the enemy only has to destroy the truck.
+    practice, but the match is not over until the winner has met every goal (13.1). The beaten side can
+    end it sooner with .forfeit.
 
 11.1 Waves
   * Each side has a respawn wave every st_respawn_wave (10) seconds. A dead player comes back on the next
     wave after at least st_respawn_min (5) seconds dead.
-  * Each respawn draws its class's ticket cost (11.4). At 0 tickets the dead wait (4.4).
+  * Each respawn is paid as st_respawn_mode says (4.4): by default, credits from the pool (11.4). If the
+    pool cannot pay, the dead wait in order of death until it can.
   * Spawn protection is 2 seconds, as TS has. It is st_spawn_protect_forward (3) at a radio or an APC.
 
 11.2 Spawn points
@@ -731,9 +788,18 @@ guesses.
   * If the chosen spawn closes before the wave, the player goes to the open spawn nearest to it, and is
     told.
 
-11.4 Ticket cost of a respawn (st_class_cost, in tsm_class1..8 order)
-  Assault 1 - Engineer 1 - Marksman 1 - Heavy 2 - Breacher 1 - Medic 1 - Officer 2 - Recon 1
-  Pilots and drivers pay nothing extra for a vehicle: the vehicle was already paid for in credits.
+11.4 What a respawn costs (SETTLED: credits from the commander's pool, by default)
+  * Class weights, st_class_cost, in tsm_class1..8 order:
+      Assault 1 - Engineer 1 - Marksman 1 - Heavy 2 - Breacher 1 - Medic 1 - Officer 2 - Recon 1
+  * credits mode (the default): st_respawn_cost (10) x the weight. Most classes cost 10, and the Heavy
+    and the Officer cost 20. st_respawn_cost 0 makes respawns free in this mode too.
+  * tickets mode: the weight in tickets.
+  * free mode: nothing.
+  * The charge is made when the wave takes the player, not at death. A player who waits because there is no
+    barracks or no money has not been charged.
+  * Pilots and drivers pay nothing extra for a vehicle: the vehicle was already paid for.
+  * The lobby is always free.
+  * The sums behind 10 credits are in 4.5.
 
 
 12. ZONES, AND HOW THEY TIE TO NODES
@@ -756,8 +822,8 @@ guesses.
     and gives the AI clear targets.
   * A BASE zone can be taken only when no finished enemy building other than barricades stands inside it.
     The truck counts as a building here.
-  * A capture gives st_zone_score (5) scoreboard points to each capturer, and st_zone_capture_tickets (5)
-    tickets.
+  * A capture gives st_zone_score (5) scoreboard points to each capturer. In tickets mode it also gives
+    st_zone_capture_tickets (5) tickets.
 
 12.3 Zones and nodes
   * Every node lies inside a zone.
@@ -768,36 +834,67 @@ guesses.
   * So the fight runs: take the zone, then hold it, then build or destroy the refinery.
 
 12.4 What else zones give
-  Tickets (4.4), barricade reach (6.2) and objective dots. Zones are not spawn points: spawns come from
+  Barricade reach (6.2), objective dots, and in tickets mode tickets (4.4). Zones are not spawn points: spawns come from
   barracks, and from radios and APCs while a barracks stands (11.0).
 
 
 13. WINNING
 -----------
 
-13.1 Win conditions
-  Each condition is a cvar, and all are on by default. A side wins as soon as it meets ANY one that is on.
-  They are checked once a second.
+13.1 Total victory: EVERY enabled goal at once (SETTLED)
+  A side wins when it has met ALL of the goals that are switched on, at the same time. Each goal is a cvar,
+  and all four are on by default. A goal that is switched off does not count. With all four on, the win
+  is TOTAL VICTORY. The goals are checked once a second.
 
-  st_win_nodes      1   EVERY node on the map has a finished refinery of the side, and this has lasted
-                        st_win_hold (60) seconds without a break.
-  st_win_truck      1   The enemy command truck is destroyed.
-  st_win_zones      1   The side holds EVERY zone, both base zones included, for st_win_hold (60) seconds.
-  st_win_buildings  1   Every enemy BUILDING is destroyed. This counts finished buildings and frames, but
-                        not barricades, not the truck, not radios and not the engineer's turrets. A side
-                        that has never built anything is not "out of buildings" until st_win_build_grace
-                        (300) seconds into the match.
-  st_win_wipe       1   The enemy has 0 tickets and nobody alive.
+  st_win_nodes      1   NODES: every node on the map has a finished refinery of the side, and each of those
+                        refineries is HELD (its zone belongs to the side, so it is paying, 4.2).
+  st_win_truck      1   TRUCK: the enemy command truck is destroyed. With this goal on, a destroyed truck
+                        cannot be replaced (8.8), so this goal stays met once it is met.
+  st_win_zones      1   ZONES: the side holds EVERY zone, both base zones included.
+  st_win_buildings  1   BUILDINGS: every enemy BUILDING is gone: finished buildings and frames alike. This
+                        does not count barricades, the truck, radios or the engineers' turrets.
 
-  * When a hold is running (nodes or zones), the HUD shows "<SIDE> HOLDS ALL ZONES: 0:42" to both sides.
-  * If both sides meet a condition in the same second, the match is a draw. This is rare.
-  * Forfeit (.forfeit, as in the core) and an admin's amx_st_end <side> also end a match.
+  * HOLD: once every enabled goal is met, it must stay met for st_win_hold (60) seconds without a break.
+    The HUD shows "<SIDE>: TOTAL VICTORY IN 0:42" to both sides, and the countdown resets if any goal
+    slips.
+  * The goals feed each other:
+      - A base zone cannot be taken while an enemy building stands in it (12.2), so ZONES needs the enemy
+        base cleared.
+      - Without its truck a side cannot place anything, so once TRUCK is met, BUILDINGS stays met as
+        soon as it is reached.
+      - A side with no barracks cannot respawn (11.0), so the last part of a match is short.
+  * Progress is shown to both sides on the HUD strip and the M map: "Goals 2/4: Truck X  Buildings 7 left
+    Zones 6/8  Nodes 7/10".
+  * If both sides somehow meet every enabled goal in the same second, the match is a draw. It cannot
+    really happen with ZONES on.
+  * Every goal switched off: the match ends only by the time limit, a forfeit or an admin.
+  * Other ways to end a match:
+      - .forfeit, as in the core. This is how a beaten side should end it.
+      - An admin's amx_st_end <side>.
+      - Tickets mode only: st_win_wipe (0). With it on, a side at 0 tickets with nobody alive outside the
+        truck loses at once, whatever the goals say. It is never used in credits or free mode.
 
 13.2 Optional time limit
-  * st_timelimit (0) is in minutes. 0 means no limit.
-  * When the time runs out, the side with more ZONES wins. If that is equal, more finished REFINERIES, then
-    more TICKETS. If all three are equal, it is a draw.
+  * st_timelimit (0) is in minutes. 0 means no limit, the default.
+  * When the time runs out, the tie-break is, in order:
+      1. more enabled goals met at that moment;
+      2. more zones held;
+      3. more finished refineries that are paying;
+      4. more value in finished buildings still standing (the sum of their costs).
+    If all four are equal, it is a draw.
   * The HUD shows the clock only when a limit is set.
+
+13.3 How long a match will take -- an honest note
+  * Total victory means taking everything: every zone, every node, both bases levelled and the truck
+    dead. With two even sides of 32 on a 16,000 to 24,000 unit map, expect 90 minutes to 3 hours.
+  * A clearly stronger side should finish in 30 to 60 minutes, because the barracks cut-off makes a
+    collapse quick once the enemy base falls.
+  * Two even sides that both defend well can STALL, with no end, since there is no clock by default. The
+    release valves are .forfeit, and an optional st_timelimit. Recommendation, not a default: public and
+    official servers set st_timelimit to about 120, so a match fits an evening. A first guess to look at
+    after the first play tests.
+  * Turning goals off shortens matches. For example, st_win_nodes 0 and st_win_zones 0 make it "destroy
+    the truck and every building".
 
 
 14. COMMANDING THE AI
@@ -863,7 +960,8 @@ guesses.
 15.1 The HUD strip (top of screen, only on h9_st_ maps)
   It shows, in order:
   * the zone letters in their holders' colours;
-  * credits, income a minute, tickets and refineries (4.5);
+  * credits, net income a minute and refineries (4.6), plus tickets in tickets mode;
+  * the goals line (13.1), for both sides;
   * "CMDR <name>" ("CMDR --" when the chair is empty);
   * the clock, only when st_timelimit is set;
   * the vote or mutiny bar while one runs.
@@ -966,20 +1064,15 @@ countdown.
   st_mutiny_bar                1      a removed commander cannot stand in the next vote               live
 
 18.4 Economy
-  st_start_credits             1200   the pool at the countdown (SETTLED as a cvar)                    next
-  st_refinery_amount           15     credits a tick, times the node's richness                       live
+  st_start_credits             1500   the pool at the countdown (SETTLED as a cvar)                    next
+  st_refinery_amount           25     credits a tick, times the node's richness                       live
   st_refinery_tick             10     seconds between refinery and truck ticks                        live
-  st_refinery_tickets          1      tickets a refinery adds                                         live
-  st_refinery_ticket_tick      20     seconds between a refinery's tickets                            live
   st_truck_income              5      credits a tick from the deployed truck                          live
+  st_truck_income_perplayer    1      plus this a tick for each player on the side                    live
+  st_respawn_reserve           150    the commander's purchases cannot take the pool below this       live
   st_credit_cap                20000  the most a pool holds                                           live
   st_kill_bounty               0.25   share of a destroyed enemy building's cost to the pool          live
   st_node_wreck_time           30     seconds before a destroyed refinery's node is free              live
-  st_tickets_base              300    tickets at the countdown                                        next
-  st_tickets_perplayer         5      plus this for each player on the side                           next
-  st_tickets_cap               2000   the most tickets a pool holds                                   live
-  st_tickets_buy_amount        20     tickets a purchase gives                                        live
-  st_tickets_buy_cost          200    credits a ticket purchase costs                                 live
   st_research_refund           1.0    refund for research cancelled before progress                   live
   st_research_refund_partial   0.5    refund for research cancelled after progress                    live
 
@@ -1035,7 +1128,10 @@ countdown.
 
 18.7 Infantry and respawn
   st_class_limits      "0,6,3,4,4,4,0,4"  per side, tsm_class1..8; Officer 0 = 1 per 8 players, max 4  next
-  st_class_cost        "1,1,1,2,1,1,2,1"  tickets a respawn of each class costs                        next
+  st_respawn_mode              credits  how respawns are paid: credits (SETTLED default), tickets  next
+                                      or free (4.4)
+  st_respawn_cost              10     credits a respawn costs, times the class weight; 0 = free       live
+  st_class_cost        "1,1,1,2,1,1,2,1"  class weights for a respawn, tsm_class1..8                   next
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
   st_respawn_wave              10     seconds between waves                                           live
   st_respawn_min               5      least seconds dead before a wave takes you                      live
@@ -1057,18 +1153,27 @@ countdown.
   st_zone_maxcap               6      most capturers that count                                       live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
+
+18.8a Tickets mode only (st_respawn_mode tickets; ignored otherwise)
+  st_tickets_base              300    tickets at the countdown                                        next
+  st_tickets_perplayer         5      plus this for each player on the side                           next
+  st_tickets_cap               2000   the most tickets a pool holds                                   live
+  st_tickets_buy_amount        20     tickets a purchase gives                                        live
+  st_tickets_buy_cost          200    credits a ticket purchase costs                                 live
+  st_refinery_tickets          1      tickets a refinery adds                                         live
+  st_refinery_ticket_tick      20     seconds between a refinery's tickets                            live
   st_zone_capture_tickets      5      tickets for a capture                                           live
   st_zone_tickets              1      tickets a held zone adds per tick                               live
   st_zone_ticket_tick          30     seconds between zone tickets                                    live
+  st_win_wipe                  0      1: a side at 0 tickets with nobody alive loses at once          live
 
 18.9 Winning
-  st_win_nodes                 1      every node refined                                              live
-  st_win_truck                 1      enemy truck destroyed                                           live
-  st_win_zones                 1      every zone held                                                 live
-  st_win_buildings             1      every enemy building destroyed                                  live
-  st_win_wipe                  1      enemy out of tickets and alive players                          live
-  st_win_hold                  60     seconds the nodes or zones must be held                         live
-  st_win_build_grace           300    seconds before an empty base can lose by buildings              live
+  (SETTLED: a side must meet ALL the goals that are on, at once; a goal set to 0 does not count)
+  st_win_nodes                 1      goal: every node refined by the side and held                   live
+  st_win_truck                 1      goal: the enemy truck destroyed                                 live
+  st_win_zones                 1      goal: every zone held                                           live
+  st_win_buildings             1      goal: every enemy building and frame gone                       live
+  st_win_hold                  60     seconds every enabled goal must stay met                        live
   st_timelimit                 0      minutes; 0 = no time limit                                      next
 
 18.10 AI, mutants and the screen
@@ -1174,18 +1279,17 @@ loads if it can.
 21. OPEN QUESTIONS FOR THE OWNER
 --------------------------------
 
-  Q1  Win rule: ANY one enabled condition wins (this sheet), or must a side meet ALL of them? "All"
-      would make matches very long.
-  Q2  Tickets: is a separate reinforcement pool (as Assault has, refilled by refineries and zones) right?
-      The alternative is having respawns cost credits from the commander's pool.
+  Still open (the sheet's answer stands until the owner says otherwise):
   Q3  The engineer's own sentry turret: keep it as a class gadget (this sheet), or remove it so that only
       the commander places defences?
   Q4  Building up and repair: engineers only (this sheet), or any class at half speed?
-  Q5  Vehicles: the commander buys all of them, with players' requests approved in one click (this sheet).
-      Or should the commander set a vehicle budget that players spend themselves?
   Q6  The auto-commander for sides with no human commander: keep it on by default?
   Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes. Are these right?
-  Q8  Forward spawns (radios, APCs) work only while at least one barracks stands. This is the
-      coordinator's reading of the settled cut-off rule. Confirm?
-  Q9  Each side starts with one free, finished barracks, so that respawn works from the first second.
-      Otherwise the first deaths wait about 45 seconds for the first barracks. Keep it?
+
+  Answered by the owner (SETTLED, and written into the sheet):
+  Q1  Win rule: a side must meet ALL enabled goals at once, which is total victory with all four on (13).
+  Q2  Respawns cost credits from the commander's pool (st_respawn_mode credits). Tickets and free stay
+      as options (4.4, 11.4).
+  Q5  The commander buys every vehicle. Players' requests are approved in one click (8.2).
+  Q8  Forward spawns work only while at least one barracks stands (11.0).
+  Q9  Each side starts with one free, finished barracks (11.0).
