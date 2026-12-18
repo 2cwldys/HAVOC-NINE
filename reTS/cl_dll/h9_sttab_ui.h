@@ -1,0 +1,833 @@
+// ---- H9 Strategy tablet: layout, what a click does, how it is drawn ------------------------------------------------------------------------
+// The geometry of the window (a header with the side and the status chips, a strip of tabs, the rows of the tab on show at the left and the
+// detail of the row under the mouse at the right, a line for the server's answer and the keys), the rules of the mouse and the keys, and every box
+// and word of it over the ARP context menu's canvas (arpctx::CtxCanvas): the engine part gives it FillRGBA and the HUD font (h9_sttab.cpp), a test
+// a list of what was drawn (tests\render_sttab.cpp writes the previews). The look is the ARP windows' (the dark panel, the lit rail, the purple band
+// the player's theme colour moves) so Strategy and roleplay read as one game. Pure: no engine in it.
+//
+// Rules a player meets (docs\STRATEGY.txt 15.8): the obvious action is the first row; every action is a tab and a row away (two clicks, or the
+// number key alone in the tab on show); a costly or destructive row (F_CONFIRM) asks for a second click and says so; a greyed row says why when it
+// is clicked; Tab or the arrows step the tabs, ESC, the menu key or a click outside close it.
+#pragma once
+
+#include "h9_sttab_model.h"
+#include "h9_arpctx_ui.h"
+
+namespace sttab
+{
+using arpctx::CtxCanvas;
+using arpctx::IRect;
+using arpctx::Col;
+using arpctx::MaxInt;
+using arpctx::MinInt;
+using arpctx::Upper;
+
+static const char kHint[] = "Click or press 1-9   TAB next page   ESC closes";
+
+inline int (*g_textW)(const char*) = nullptr;
+inline int TextW(const char* s)
+{
+	return g_textW ? g_textW(s) : (int)strlen(s) * 8;
+}
+
+struct Metrics
+{
+	int ch, pad, gap, rowH, badge, headH, chipH, tabH, lineH;
+};
+
+inline Metrics MetricsFor(int sh, int charH, float userScale)
+{
+	const float f = userScale < 0.5f ? 0.5f : (userScale > 2.0f ? 2.0f : userScale);
+	const bool big = sh >= 700;
+	Metrics m;
+	m.ch = charH >= 8 ? charH : 12;
+	m.pad = (int)((big ? 12 : 8) * f + 0.5f);
+	m.gap = (int)((big ? 10 : 6) * f + 0.5f);
+	m.rowH = m.ch + (int)((big ? 12 : 7) * f + 0.5f);
+	m.badge = m.ch + 4;
+	m.headH = m.ch + (int)((big ? 14 : 8) * f + 0.5f);
+	m.chipH = m.ch + (int)((big ? 10 : 6) * f + 0.5f);
+	m.tabH = m.ch + (int)((big ? 14 : 8) * f + 0.5f);
+	m.lineH = m.ch + (int)((big ? 10 : 6) * f + 0.5f);
+	return m;
+}
+
+const int BODY_ROWS = 9; // the body is at least this many rows high, so the window does not jump between tabs
+const float OPEN_SECONDS = 0.28f; // the scan line that sweeps the window as it opens
+
+// A tab's icon: 7 x 7 cells, '#' lit, keyed by the tab's name (the server's names; a name it does not know has none).
+struct TabIcon
+{
+	const char* name;
+	const char* rows[7];
+};
+static const TabIcon kTabIcons[] = {
+	{"map", {"#######", "#..#..#", "#..#..#", "#######", "#..#..#", "#..#..#", "#######"}},
+	{"loadout", {".......", "......#", "######.", "#######", ".#.#...", ".#.....", "......."}},
+	{"spawn", {"..###..", "..###..", "#######", ".#####.", "..###..", "...#...", "#######"}},
+	{"team", {".#...#.", "###.###", ".#...#.", ".......", "###.###", "###.###", "###.###"}},
+	{"build", {"#####..", "#####..", "..#....", "..#....", "..#....", "..#....", "..#...."}},
+	{"vehicles", {".......", "..###..", "..#####", ".#####.", "#######", "#.#.#.#", ".#####."}},
+	{"research", {"..###..", "...#...", "...#...", "..###..", ".#####.", "#######", "#######"}},
+	{"units", {"#.....#", ".#...#.", "..#.#..", "...#...", "#.....#", ".#...#.", "..#.#.."}},
+	{"raze", {"#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"}},
+};
+inline const TabIcon* IconOf(const char* name)
+{
+	for (const TabIcon& t : kTabIcons)
+	{
+		int i = 0;
+		while (t.name[i] && name[i] && tolower((unsigned char)name[i]) == t.name[i])
+			i++;
+		if (!t.name[i] && !name[i])
+			return &t;
+	}
+	return nullptr;
+}
+inline int IconCell(int ch)
+{
+	return ch >= 16 ? 2 : 1;
+}
+
+struct Layout
+{
+	Metrics m;
+	int sw, sh;
+	int nTabs, nRows, nChips;
+	IRect panel, head, chipBar, tabBar, list, detail, line;
+	bool map;   // the map tab: list is the map's box, the rows stand in the detail column
+	IRect tab[TABS_MAX];
+	IRect chip[CHIPS_MAX];
+	IRect row[ROWS_MAX];
+
+	Layout() : sw(0), sh(0), nTabs(0), nRows(0), nChips(0), map(false) { memset(&m, 0, sizeof(m)); }
+
+	int RowAt(int x, int y) const
+	{
+		for (int i = 0; i < nRows; i++)
+			if (row[i].Has(x, y))
+				return i;
+		return -1;
+	}
+	int TabAt(int x, int y) const
+	{
+		for (int i = 0; i < nTabs; i++)
+			if (tab[i].Has(x, y))
+				return i;
+		return -1;
+	}
+};
+
+inline Layout BuildLayout(const Model& md, int sw, int sh, int charH, float userScale, const IRect& safe)
+{
+	Layout L;
+	L.sw = sw;
+	L.sh = sh;
+	L.m = MetricsFor(sh, charH, userScale);
+	L.nTabs = md.numTabs;
+	L.nRows = md.numRows;
+	L.nChips = md.numChips;
+
+	int gaps = 0;
+	for (int i = 0; i < md.numRows; i++)
+		if (md.rows[i].flags & F_GAP)
+			gaps++;
+	auto height = [&](const Metrics& k) {
+		const int body = MaxInt(md.numRows, BODY_ROWS) * k.rowH + gaps * (k.rowH / 2) + k.pad;
+		return k.headH + (md.numChips ? k.chipH + 2 : 0) + k.tabH + body + k.lineH;
+	};
+	IRect area = safe;
+	if (height(L.m) > area.h)
+	{
+		L.m.rowH = MinInt(L.m.rowH, L.m.ch + 3);
+		L.m.headH = MinInt(L.m.headH, L.m.ch + 4);
+		L.m.chipH = MinInt(L.m.chipH, L.m.ch + 2);
+		L.m.tabH = MinInt(L.m.tabH, L.m.ch + 4);
+		L.m.lineH = MinInt(L.m.lineH, L.m.ch + 2);
+		L.m.pad = MinInt(L.m.pad, 6);
+	}
+	if (height(L.m) > area.h)
+		area = IRect(0, 2, sw, sh - 4);
+	const Metrics& k = L.m;
+	const int high = MinInt(height(k), area.h);
+
+	// the width: about three fifths of the screen, never under what the tabs need, never wider than the screen
+	const int iconW = 7 * IconCell(k.ch) + k.gap / 2;
+	auto tabW = [&](int i) { return TextW(md.tabs[i].name) + 2 * k.pad + (IconOf(md.tabs[i].name) ? iconW : 0); };
+	int tabsW = 0;
+	for (int i = 0; i < md.numTabs; i++)
+		tabsW += tabW(i) + 2;
+	int wide = MaxInt(sw * 3 / 5, sh >= 700 ? 640 : 520);
+	wide = MaxInt(wide, tabsW + 2 * k.pad + 4);
+	wide = MinInt(wide, MinInt(sw - 8, sh >= 700 ? 980 : 760));
+
+	const int x = (sw - wide) / 2;
+	int y = area.y + (area.h - high) / 2;
+	if (y < area.y)
+		y = area.y;
+
+	L.panel = IRect(x, y, wide, high);
+	int cy = y;
+	L.head = IRect(x, cy, wide, k.headH);
+	cy += k.headH;
+	if (md.numChips)
+	{
+		L.chipBar = IRect(x, cy, wide, k.chipH + 2);
+		int cx = x + 3 + k.pad;
+		for (int i = 0; i < md.numChips; i++)
+		{
+			const int w = TextW(md.chips[i].label) + k.gap / 2 + TextW(md.chips[i].value) + 2 * (k.pad / 2 + 2);
+			L.chip[i] = IRect(cx, cy + 1, w, k.chipH);
+			cx += w + k.gap / 2;
+		}
+		cy += k.chipH + 2;
+	}
+
+	// the tabs share the strip: each its name's width, the rest spread over them
+	L.tabBar = IRect(x, cy, wide, k.tabH);
+	{
+		const int inner = wide - 3 - 2 * (k.pad / 2);
+		int natural = 0;
+		for (int i = 0; i < md.numTabs; i++)
+			natural += tabW(i);
+		const int extra = md.numTabs > 0 && natural < inner ? (inner - natural) / md.numTabs : 0;
+		int tx = x + 3 + k.pad / 2;
+		for (int i = 0; i < md.numTabs; i++)
+		{
+			const int w = tabW(i) + extra;
+			L.tab[i] = IRect(tx, cy, MinInt(w, x + wide - tx), k.tabH);
+			tx += w;
+		}
+	}
+	cy += k.tabH;
+
+	const int bodyH = high - (cy - y) - k.lineH;
+	L.map = md.MapTab();
+	const int listW = L.map ? MinInt(wide * 3 / 5, bodyH + 2 * k.pad) : wide * 3 / 5;
+	L.list = IRect(x, cy, listW, bodyH);
+	L.detail = IRect(x + listW, cy, wide - listW, bodyH);
+	int ry = cy + k.pad / 2;
+	for (int i = 0; i < md.numRows; i++)
+	{
+		if (md.rows[i].flags & F_GAP)
+			ry += k.rowH / 2;
+		L.row[i] = L.map ? IRect(x + listW, ry, wide - listW, k.rowH) : IRect(x, ry, listW, k.rowH);
+		ry += k.rowH;
+	}
+	L.line = IRect(x, y + high - k.lineH, wide, k.lineH);
+	return L;
+}
+
+// The words of a text in lines no wider than w: up to max lines, each copied to out[i]; returns how many.
+template <typename M>
+inline int Wrap(const char* text, int w, char out[][TIP_LEN], int max, M measure)
+{
+	int n = 0;
+	const char* p = text;
+	while (*p && n < max)
+	{
+		while (*p == ' ')
+			p++;
+		char line[TIP_LEN] = {0};
+		int len = 0;
+		const char* best = p;
+		int bestLen = 0;
+		const char* q = p;
+		while (*q)
+		{
+			const char* end = q;
+			while (*end && *end != ' ')
+				end++;
+			const int wl = (int)(end - q);
+			if (len + (len ? 1 : 0) + wl >= TIP_LEN - 1)
+				break;
+			char tryl[TIP_LEN];
+			memcpy(tryl, line, len);
+			int tl = len;
+			if (tl)
+				tryl[tl++] = ' ';
+			memcpy(tryl + tl, q, wl);
+			tl += wl;
+			tryl[tl] = 0;
+			if (measure(tryl) > w)
+				break; // a first word too wide is cut below
+			memcpy(line, tryl, tl + 1);
+			len = tl;
+			best = end;
+			bestLen = len;
+			q = end;
+			while (*q == ' ')
+				q++;
+		}
+		if (bestLen == 0)
+		{
+			// one word wider than the box: cut it
+			int c = 0;
+			char one[2] = {0, 0};
+			int acc = 0;
+			while (p[c] && p[c] != ' ' && c < TIP_LEN - 1)
+			{
+				one[0] = p[c];
+				acc += measure(one);
+				if (acc > w && c > 0)
+					break;
+				line[c] = p[c];
+				c++;
+			}
+			line[c] = 0;
+			best = p + c;
+		}
+		snprintf(out[n++], TIP_LEN, "%s", line);
+		p = best;
+	}
+	return n;
+}
+
+enum KeyId
+{
+	IK_NONE = 0,
+	IK_ESC,
+	IK_DIGIT,
+	IK_TAB_NEXT,
+	IK_TAB_PREV,
+	IK_UP,
+	IK_DOWN,
+	IK_ENTER,
+	IK_WHEEL_UP,
+	IK_WHEEL_DOWN
+};
+
+// the sound a choice makes; the engine part plays it (each action is heard and seen)
+enum Sound
+{
+	SND_NONE = 0,
+	SND_CLICK, // a row chosen
+	SND_TAB,   // a tab opened
+	SND_ARM,   // a row armed: a second click confirms
+	SND_DENY,  // a greyed row: the reason is on the line
+	SND_CLOSE
+};
+
+struct Ui
+{
+	int hover;    // the row under the mouse (or chosen with the arrows), -1 for none
+	int hoverTab; // the tab under the mouse
+	char out[4][40];
+	int nout;
+	bool wantClose;
+	Sound sound;
+	float flashUntil; // the row just chosen is lit until then
+	int flashRow;
+
+	Ui() { Reset(); }
+
+	void Reset()
+	{
+		hover = hoverTab = -1;
+		nout = 0;
+		wantClose = false;
+		sound = SND_NONE;
+		flashUntil = 0.0f;
+		flashRow = -1;
+		memset(out, 0, sizeof(out));
+	}
+
+	void Queue(const char* fmt, int a, int b)
+	{
+		if (nout >= 4)
+			return;
+		snprintf(out[nout], sizeof(out[nout]), fmt, a, b);
+		nout++;
+	}
+
+	void MouseMove(const Model& md, const Layout& L, int mx, int my)
+	{
+		if (!md.open)
+		{
+			hover = hoverTab = -1;
+			return;
+		}
+		const int r = L.RowAt(mx, my);
+		if (r >= 0 || L.panel.Has(mx, my))
+			hover = r >= 0 ? r : hover;
+		hoverTab = L.TabAt(mx, my);
+	}
+
+	void OpenTab(Model& md, int t)
+	{
+		if (t < 0 || t >= md.numTabs || t == md.active)
+			return;
+		if (!md.tabs[t].On())
+		{
+			sound = SND_DENY;
+			return;
+		}
+		Queue("sttab tab %d %d", md.serial, t);
+		md.armed = -1;
+		hover = -1;
+		sound = SND_TAB;
+	}
+
+	// The row is chosen, armed for a second click, or says why it cannot be.
+	void Choose(Model& md, int idx, float now)
+	{
+		if (idx < 0 || idx >= md.numRows)
+			return;
+		const Row& r = md.rows[idx];
+		if (r.flags & F_HEAD)
+			return;
+		if (!r.On())
+		{
+			md.SetStatus(r.note[0] ? r.note : "That is not available now.", 1, now);
+			sound = SND_DENY;
+			return;
+		}
+		if ((r.flags & F_CONFIRM) && !md.IsArmed(idx, now))
+		{
+			md.armed = idx;
+			md.armedUntil = now + CONFIRM_SECONDS;
+			char text[STATUS_LEN];
+			snprintf(text, sizeof(text), "Click again to confirm: %s", r.label);
+			md.SetStatus(text, 1, now);
+			sound = SND_ARM;
+			return;
+		}
+		md.armed = -1;
+		Queue("sttab pick %d %d", md.serial, idx);
+		flashRow = idx;
+		flashUntil = now + 0.25f;
+		sound = SND_CLICK;
+	}
+
+	void Close(Model& md)
+	{
+		Queue("sttab close %d", md.serial, 0);
+		wantClose = true;
+		sound = SND_CLOSE;
+	}
+
+	bool MouseDown(Model& md, const Layout& L, int button, int mx, int my, float now)
+	{
+		if (!md.open)
+			return false;
+		if (button == 1)
+		{
+			// a right click lets an armed row go, else closes
+			if (md.armed >= 0)
+			{
+				md.armed = -1;
+				md.status[0] = 0;
+			}
+			else
+				Close(md);
+			return true;
+		}
+		if (button != 0)
+			return true;
+		const int t = L.TabAt(mx, my);
+		if (t >= 0)
+		{
+			OpenTab(md, t);
+			return true;
+		}
+		const int idx = L.RowAt(mx, my);
+		if (idx >= 0)
+			Choose(md, idx, now);
+		else if (!L.panel.Has(mx, my))
+			Close(md);
+		return true;
+	}
+
+	// The next row that can be pointed at from the hover in a direction.
+	int Step(const Model& md, int from, int dir) const
+	{
+		for (int k = 1; k <= md.numRows; k++)
+		{
+			const int i = ((from < 0 ? (dir > 0 ? -1 : 0) : from) + dir * k + md.numRows * 4) % (md.numRows ? md.numRows : 1);
+			if (md.numRows && !(md.rows[i].flags & F_HEAD))
+				return i;
+		}
+		return -1;
+	}
+
+	bool Key(Model& md, KeyId key, int digit, float now)
+	{
+		if (!md.open)
+			return false;
+		switch (key)
+		{
+		case IK_ESC: Close(md); return true;
+		case IK_DIGIT: Choose(md, md.RowOfKey(digit == 0 ? 10 : digit), now); return true;
+		case IK_TAB_NEXT: OpenTab(md, md.NextTab(1)); return true;
+		case IK_TAB_PREV: OpenTab(md, md.NextTab(-1)); return true;
+		case IK_UP:
+		case IK_WHEEL_UP: hover = Step(md, hover, -1); return true;
+		case IK_DOWN:
+		case IK_WHEEL_DOWN: hover = Step(md, hover, 1); return true;
+		case IK_ENTER: Choose(md, hover, now); return true;
+		default: return false;
+		}
+	}
+};
+
+const Col GOOD = {120, 214, 140};
+const Col AMBER = {236, 190, 84};
+const Col BADC = {236, 96, 96};
+const Col CHIPBG = {26, 18, 44};
+
+inline const Col& ToneCol(int tone)
+{
+	switch (tone)
+	{
+	case TONE_GOOD: return GOOD;
+	case TONE_WARN: return AMBER;
+	case TONE_BAD: return BADC;
+	case TONE_ACCENT: return arpctx::LIT;
+	default: return arpctx::TXT;
+	}
+}
+
+// What draws the map in the map tab's box: the engine part's (the overview and the radar's things, h9_strategy_hud.cpp), a test's own.
+typedef void (*MapHook)(void* user, int x, int y, int w, int h);
+
+struct Painter
+{
+	CtxCanvas& cv;
+	const Model& md;
+	const Ui& ui;
+	Layout L;
+	float now;
+	MapHook mapHook = nullptr;
+	void* mapUser = nullptr;
+
+	Painter(CtxCanvas& c, const Model& m, const Ui& u, float t, const IRect& safe, float userScale) : cv(c), md(m), ui(u), now(t)
+	{
+		L = BuildLayout(m, c.Width(), c.Height(), c.CharH(), userScale, safe);
+	}
+
+	void Txt(int x, int y, const char* s, const Col& c, int maxX) { cv.Text(x, y, maxX, s, c.r, c.g, c.b); }
+	void Box(const IRect& r, const Col& c, int a) { cv.Fill(r.x, r.y, r.w, r.h, c.r, c.g, c.b, a); }
+	void Frame(const IRect& r, const Col& c, int a)
+	{
+		cv.Fill(r.x, r.y, r.w, 1, c.r, c.g, c.b, a);
+		cv.Fill(r.x, r.B() - 1, r.w, 1, c.r, c.g, c.b, a);
+		cv.Fill(r.x, r.y, 1, r.h, c.r, c.g, c.b, a);
+		cv.Fill(r.R() - 1, r.y, 1, r.h, c.r, c.g, c.b, a);
+	}
+
+	// A bar of progress (0-200) in a box: the track, the fill, and a bright tip.
+	void Bar(int x, int y, int w, int h, int progress, const Col& c)
+	{
+		cv.Fill(x, y, w, h, 40, 30, 64, 220);
+		const int fw = w * (progress < 0 ? 0 : (progress > 200 ? 200 : progress)) / 200;
+		if (fw > 0)
+		{
+			cv.Fill(x, y, fw, h, c.r, c.g, c.b, 230);
+			cv.Fill(x + fw - 1, y, 1, h, 255, 255, 255, 200);
+		}
+	}
+
+	// The row the detail pane is about: the one under the mouse, else the armed one, else the first that can be chosen.
+	int DetailRow() const
+	{
+		if (ui.hover >= 0 && ui.hover < md.numRows)
+			return ui.hover;
+		if (md.armed >= 0 && md.armed < md.numRows)
+			return md.armed;
+		for (int i = 0; i < md.numRows; i++)
+			if (md.rows[i].On())
+				return i;
+		return md.numRows > 0 ? 0 : -1;
+	}
+
+	void DrawAll()
+	{
+		if (!md.open)
+			return;
+		using namespace arpctx;
+		const Metrics& m = L.m;
+		const IRect& p = L.panel;
+
+		// the panel: a dark slab, the rail at the left, a thin frame, corner brackets, the heading band
+		Box(p, DARK, 222);
+		Frame(p, RAIL, 200);
+		Brackets(p, MaxInt(8, m.ch * 2 / 3));
+		cv.Fill(p.x, p.y, 3, p.h, LIT.r, LIT.g, LIT.b, 255);
+		Box(IRect(L.head.x + 3, L.head.y + 1, L.head.w - 4, L.head.h - 1), HEAD, 230);
+		// a scan line across the heading: the tablet's own mark
+		cv.Fill(L.head.x + 3, L.head.B() - 2, L.head.w - 4, 1, LIT.r, LIT.g, LIT.b, 120);
+
+		char head[TITLE_LEN], sub[TITLE_LEN];
+		Upper(md.title, head, sizeof(head));
+		Upper(md.sub, sub, sizeof(sub));
+		const int tx = p.x + 3 + m.pad;
+		const int ty = L.head.y + (m.headH - m.ch) / 2;
+		Txt(tx, ty, head, LIT, p.R() - m.pad);
+		Txt(tx + 1, ty, head, LIT, p.R() - m.pad);
+		if (sub[0])
+		{
+			const int sw = cv.TextW(sub);
+			Txt(p.R() - m.pad - sw, ty, sub, md.Commander() ? AMBER : DET, p.R() - m.pad + 1);
+		}
+
+		// the chips: live numbers, each in its tone
+		for (int i = 0; i < L.nChips; i++)
+		{
+			const IRect& c = L.chip[i];
+			if (c.R() > p.R() - m.pad)
+				break;
+			const Chip& ch = md.chips[i];
+			const Col& tone = ToneCol(ch.tone);
+			Box(c, CHIPBG, 230);
+			cv.Fill(c.x, c.B() - 2, c.w, 2, tone.r, tone.g, tone.b, 200);
+			const int cy = c.y + (c.h - m.ch) / 2 - 1;
+			const int lx = c.x + m.pad / 2 + 2;
+			Txt(lx, cy, ch.label, DET, c.R());
+			Txt(lx + cv.TextW(ch.label) + m.gap / 2, cy, ch.value, tone, c.R());
+		}
+
+		// the tabs: an icon and the name; the one on show lit, a commander's with an amber top, a dot where something waits
+		const int cell = IconCell(m.ch);
+		for (int i = 0; i < L.nTabs; i++)
+		{
+			const IRect& t = L.tab[i];
+			const Tab& tb = md.tabs[i];
+			const bool act = i == md.active;
+			const bool hot = !act && ui.hoverTab == i && tb.On();
+			if (act)
+				Box(IRect(t.x, t.y, t.w - 2, t.h), BAND, 200);
+			else
+				Box(IRect(t.x, t.y + 2, t.w - 2, t.h - 2), hot ? RAIL : HEAD, hot ? 150 : 200);
+			if (tb.flags & T_CMDR)
+				cv.Fill(t.x, t.y, t.w - 2, 2, AMBER.r, AMBER.g, AMBER.b, act ? 255 : 160);
+			const Col& tc = !tb.On() ? OFF : (act ? WHITE : (hot ? TXT : DET));
+			char nm[TAB_LEN];
+			Upper(tb.name, nm, sizeof(nm));
+			const int nw = cv.TextW(nm);
+			const TabIcon* icon = IconOf(tb.name);
+			const int iw = icon ? 7 * cell + m.gap / 2 : 0;
+			const int tx0 = t.x + (t.w - 2 - nw - iw) / 2;
+			if (icon)
+			{
+				const int iy = t.y + (t.h - 7 * cell) / 2 + 1;
+				const Col& ic = act ? WHITE : ((tb.flags & T_CMDR) ? AMBER : (hot ? TXT : RAIL));
+				for (int ry = 0; ry < 7; ry++)
+					for (int rx = 0; rx < 7; rx++)
+						if (icon->rows[ry][rx] == '#')
+							cv.Fill(tx0 + rx * cell, iy + ry * cell, cell, cell, ic.r, ic.g, ic.b, 255);
+			}
+			Txt(tx0 + iw, t.y + (t.h - m.ch) / 2 + 1, nm, tc, t.R() - 2);
+			if (tb.flags & T_ALERT)
+				cv.Fill(t.R() - 9, t.y + 5, 4, 4, AMBER.r, AMBER.g, AMBER.b, 255);
+		}
+		cv.Fill(p.x + 3, L.tabBar.B(), p.w - 4, 1, LIT.r, LIT.g, LIT.b, 160);
+
+		// the map tab: the map's box, drawn by the hook
+		if (L.map)
+		{
+			const IRect& mb = L.list;
+			const IRect in(mb.x + 3 + m.pad / 2, mb.y + m.pad / 2, mb.w - 3 - m.pad, mb.h - m.pad);
+			Box(in, {6, 4, 12}, 235);
+			if (mapHook)
+				mapHook(mapUser, in.x, in.y, in.w, in.h);
+			Frame(in, RAIL, 170);
+			Brackets(in, MaxInt(6, m.ch / 2));
+		}
+
+		// the rows
+		for (int i = 0; i < md.numRows; i++)
+			DrawRow(i);
+
+		// the detail pane (beside the rows; under them on the map tab, the hovered row's help goes on the line instead)
+		cv.Fill(L.detail.x, L.detail.y + m.pad / 2, 1, L.detail.h - m.pad, RAIL.r, RAIL.g, RAIL.b, 140);
+		if (!L.map)
+			DrawDetail();
+
+		// the line under everything: the server's answer or a refusal, else the hovered row's help on the map, else the keys
+		cv.Fill(p.x + 3, L.line.y, p.w - 4, 1, RAIL.r, RAIL.g, RAIL.b, 160);
+		const int ly = L.line.y + (L.line.h - m.ch) / 2;
+		if (md.HasStatus(now))
+		{
+			const Col& sc = md.statusLevel == 1 ? AMBER : (md.statusLevel == 2 ? GOOD : TXT);
+			if (md.statusLevel == 2)
+				cv.Fill(p.x + 3, L.line.y + 1, 3, L.line.h - 1, GOOD.r, GOOD.g, GOOD.b, 255);
+			else if (md.statusLevel == 1)
+				cv.Fill(p.x + 3, L.line.y + 1, 3, L.line.h - 1, AMBER.r, AMBER.g, AMBER.b, 255);
+			Txt(p.x + 3 + m.pad, ly, md.status, sc, p.R() - m.pad);
+		}
+		else if (L.map && ui.hover >= 0 && ui.hover < md.numRows && md.rows[ui.hover].tip[0])
+			Txt(p.x + 3 + m.pad, ly, md.rows[ui.hover].tip, DET, p.R() - m.pad);
+		else
+			Txt(p.x + 3 + m.pad, ly, kHint, OFF, p.R() - m.pad);
+
+		// opening: a bright line sweeps down the window
+		const float age = now - md.openedAt;
+		if (age >= 0.0f && age < OPEN_SECONDS)
+		{
+			const int sy = p.y + (int)(p.h * age / OPEN_SECONDS);
+			cv.Fill(p.x, sy, p.w, 2, WHITE.r, WHITE.g, WHITE.b, 200);
+			cv.Fill(p.x, sy - 6, p.w, 6, LIT.r, LIT.g, LIT.b, 70);
+		}
+	}
+
+	// Corner brackets, the H9 panels' high-tech mark: an L at each corner, a little outside the frame.
+	void Brackets(const IRect& r, int len)
+	{
+		using namespace arpctx;
+		const int t = 2;
+		const Col& c = LIT;
+		cv.Fill(r.x - 1, r.y - 1, len, t, c.r, c.g, c.b, 255);
+		cv.Fill(r.x - 1, r.y - 1, t, len, c.r, c.g, c.b, 255);
+		cv.Fill(r.R() + 1 - len, r.y - 1, len, t, c.r, c.g, c.b, 255);
+		cv.Fill(r.R() - 1, r.y - 1, t, len, c.r, c.g, c.b, 255);
+		cv.Fill(r.x - 1, r.B() - 1, len, t, c.r, c.g, c.b, 255);
+		cv.Fill(r.x - 1, r.B() + 1 - len, t, len, c.r, c.g, c.b, 255);
+		cv.Fill(r.R() + 1 - len, r.B() - 1, len, t, c.r, c.g, c.b, 255);
+		cv.Fill(r.R() - 1, r.B() + 1 - len, t, len, c.r, c.g, c.b, 255);
+	}
+
+	void DrawRow(int i)
+	{
+		using namespace arpctx;
+		const Metrics& m = L.m;
+		const Row& r = md.rows[i];
+		const IRect& rr = L.row[i];
+		const int ty = rr.y + (rr.h - m.ch) / 2;
+		if (r.flags & F_HEAD)
+		{
+			char h[LABEL_LEN];
+			Upper(r.label, h, sizeof(h));
+			Txt(rr.x + 3 + m.pad, ty, h, RAIL, rr.R() - m.pad);
+			const int hw = cv.TextW(h);
+			cv.Fill(rr.x + 3 + m.pad + hw + m.gap, ty + m.ch / 2, MaxInt(0, rr.R() - m.pad - (rr.x + 3 + m.pad + hw + m.gap)), 1, RAIL.r, RAIL.g,
+				RAIL.b, 160);
+			if (r.note[0])
+				Txt(rr.R() - m.pad - cv.TextW(r.note), ty, r.note, DET, rr.R() - m.pad + 1);
+			return;
+		}
+		const bool on = r.On();
+		const bool armed = md.IsArmed(i, now);
+		const bool hot = ui.hover == i;
+		const bool flash = ui.flashRow == i && now < ui.flashUntil;
+		if (armed)
+			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, 150, 40, 40, 190);
+		else if (flash)
+			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, 255, 255, 255, 90);
+		else if (hot && on)
+		{
+			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, BAND.r, BAND.g, BAND.b, 165);
+			cv.Fill(rr.x + 3, rr.y, 2, rr.h, WHITE.r, WHITE.g, WHITE.b, 230);
+		}
+		else if (hot)
+			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, 60, 52, 76, 120);
+
+		// the number key
+		const int bx = rr.x + 3 + m.pad / 2, by = rr.y + (rr.h - m.badge) / 2;
+		cv.Fill(bx, by, m.badge, m.badge, on ? 60 : 36, on ? 40 : 30, on ? 100 : 56, 200);
+		if (r.key >= 1)
+		{
+			char k[3];
+			snprintf(k, sizeof(k), "%d", r.key == 10 ? 0 : r.key);
+			Txt(bx + (m.badge - cv.TextW(k)) / 2, ty, k, on ? LIT : OFF, bx + m.badge);
+		}
+		int lx = bx + m.badge + m.gap;
+		// the current choice: a bright notch before the label
+		if (r.flags & F_SEL)
+		{
+			cv.Fill(lx, ty + 2, 3, m.ch - 4, GOOD.r, GOOD.g, GOOD.b, 255);
+			lx += 3 + m.gap / 2;
+		}
+
+		const Col& lab = !on ? OFF : (armed ? WHITE : ((r.flags & F_RED) ? BAD : (hot ? WHITE : TXT)));
+		int right = rr.R() - m.pad;
+		if (r.flags & F_MORE)
+		{
+			const int arrowW = ChevronW(m.ch), arrowH = ChevronH(m.ch);
+			const Col& ac = on ? LIT : OFF;
+			const int ax = right - arrowW, ay = ty + (m.ch - arrowH) / 2;
+			for (int k = 0; k < arrowH; k++)
+			{
+				const int d = k < arrowH - 1 - k ? k : arrowH - 1 - k;
+				cv.Fill(ax + d, ay + k, 2, 1, ac.r, ac.g, ac.b, 255);
+			}
+			right -= arrowW + m.gap;
+		}
+		const char* note = armed ? "CLICK AGAIN" : r.note;
+		if (note[0])
+		{
+			const int nw = cv.TextW(note);
+			int nx = right - nw;
+			const int minX = lx + cv.TextW(r.label) + m.gap;
+			if (nx < minX)
+				nx = minX;
+			const Col& nc = armed ? WHITE : (on ? ((r.flags & F_SEL) ? GOOD : DET) : OFFNOTE);
+			Txt(nx, ty, note, nc, right + 1);
+		}
+		Txt(lx, ty, r.label, lab, right);
+		// a bar of progress along the row's foot
+		if (r.progress >= 0)
+			Bar(lx, rr.B() - 4, rr.R() - m.pad - lx, 2, r.progress, r.progress >= 200 ? GOOD : AMBER);
+	}
+
+	void DrawDetail()
+	{
+		using namespace arpctx;
+		const Metrics& m = L.m;
+		const int i = DetailRow();
+		if (i < 0)
+			return;
+		const Row& r = md.rows[i];
+		const IRect& d = L.detail;
+		const int x = d.x + m.pad, maxX = d.R() - m.pad;
+		int y = d.y + m.pad;
+		char lab[LABEL_LEN];
+		Upper(r.label, lab, sizeof(lab));
+		Txt(x, y, lab, r.On() ? LIT : OFF, maxX);
+		Txt(x + 1, y, lab, r.On() ? LIT : OFF, maxX);
+		y += m.ch + m.gap / 2;
+		if (r.note[0])
+		{
+			Txt(x, y, r.note, r.On() ? TXT : BAD, maxX);
+			y += m.ch + m.gap / 2;
+		}
+		if (r.progress >= 0)
+		{
+			char pc[8];
+			snprintf(pc, sizeof(pc), "%d%%", r.progress / 2);
+			const int pw = cv.TextW("100%") + m.gap;
+			Bar(x, y + m.ch / 2 - 3, maxX - x - pw, 6, r.progress, r.progress >= 200 ? GOOD : AMBER);
+			Txt(maxX - cv.TextW(pc), y, pc, TXT, maxX + 1);
+			y += m.ch + m.gap / 2;
+		}
+		y += m.gap / 2;
+		if (r.tip[0])
+		{
+			// the help line, wrapped to the pane; the room left above the action line decides how many lines show, and a cut last line ends
+			// in "..." (the server keeps every help line short enough for three lines at the narrowest screen: sttab_test checks it)
+			char lines[8][TIP_LEN];
+			const int n = Wrap(r.tip, maxX - x, lines, 8, [this](const char* s) { return cv.TextW(s); });
+			const int room = (d.B() - m.pad - m.ch - m.gap / 2 - y) / (m.ch + 2);
+			const int show = n < room ? n : (room > 0 ? room : 0);
+			for (int k = 0; k < show; k++)
+			{
+				if (k == show - 1 && show < n)
+				{
+					char cut[TIP_LEN];
+					int len = (int)strlen(lines[k]);
+					while (len > 0 && cv.TextW(lines[k]) + cv.TextW("...") > maxX - x)
+						lines[k][--len] = 0;
+					snprintf(cut, sizeof(cut), "%s...", lines[k]);
+					Txt(x, y, cut, DET, maxX + 1);
+				}
+				else
+					Txt(x, y, lines[k], DET, maxX + 1);
+				y += m.ch + 2;
+			}
+		}
+		// what a click will do, at the foot of the pane
+		const char* act = !r.On() ? "UNAVAILABLE" : (md.IsArmed(i, now) ? "CLICK AGAIN TO CONFIRM" : ((r.flags & F_CONFIRM) ? "CLICK TWICE" : ((r.flags & F_MORE) ? "CLICK: CHOICES" : "CLICK: DO IT")));
+		const Col& ac = !r.On() ? BAD : ((r.flags & F_CONFIRM) ? AMBER : GOOD);
+		Txt(x, d.B() - m.pad - m.ch, act, ac, maxX + 1);
+	}
+};
+} // namespace sttab

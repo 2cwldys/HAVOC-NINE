@@ -34,6 +34,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "h9_arphud_layout.h" // the OOC frame and its wrapping, which the team chat window shares (h9hud::OocWrap)
@@ -499,6 +500,98 @@ inline bool ToRadar(const View& v, const RadarBox& b, float wx, float wy, float&
 	px = b.cx + right * k;
 	py = b.cy - ahead * k;
 	return dx * dx + dy * dy <= v.range * v.range;
+}
+
+// The inverse of ToRadar: the world's point under a pixel of the radar (the overview's texture is laid from it, docs\STRATEGY.txt 15.9).
+inline void FromRadar(const View& v, const RadarBox& b, float px, float py, float& wx, float& wy)
+{
+	const float k = (v.range > 1.0f ? v.range : 1.0f) / (b.radius > 0 ? b.radius : 1);
+	const float right = (px - b.cx) * k, ahead = (b.cy - py) * k;
+	if (v.rotate)
+	{
+		const float a = v.yaw * 3.14159265f / 180.0f, c = cosf(a), s = sinf(a);
+		wx = v.ox + ahead * c + right * s;
+		wy = v.oy + ahead * s - right * c;
+	}
+	else
+	{
+		wx = v.ox + right;
+		wy = v.oy + ahead;
+	}
+}
+
+// The overview of a map (gfx/overviews/<map>.spr and .txt, tools\strategy\overview_sprite.py): a square of 2 * edge units round the
+// world's origin, north up. Its texture coordinates of a world point.
+struct Overview
+{
+	bool have = false;
+	float edge = 0.0f;
+};
+inline void OverviewUV(const Overview& o, float wx, float wy, float& u, float& v)
+{
+	const float e = o.edge > 1.0f ? o.edge : 1.0f;
+	u = (wx + e) / (2.0f * e);
+	v = (e - wy) / (2.0f * e);
+}
+// "edge <units>" from the .txt beside the sprite; comment lines (//) and anything else are passed over. 0 when there is none.
+inline float OverviewEdge(const char* text)
+{
+	for (const char* p = text; p && *p;)
+	{
+		while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+			p++;
+		if (0 == strncmp(p, "edge", 4) && (p[4] == ' ' || p[4] == '\t'))
+		{
+			const float e = (float)atof(p + 5);
+			return e >= 1000.0f && e <= 131072.0f ? e : 0.0f;
+		}
+		while (*p && *p != '\n')
+			p++;
+	}
+	return 0.0f;
+}
+
+// The map's view (the Strategy window's map tab): north up, round the overview's middle out to its edge; without an overview round the
+// zones' middle out to the farthest zone, node or building and a margin.
+inline View MapView(const Model& m, const Overview& o)
+{
+	View v;
+	v.yaw = 90.0f;
+	v.rotate = false;
+	v.minimap = true;
+	if (o.have)
+	{
+		v.ox = v.oy = 0.0f;
+		v.range = o.edge;
+		return v;
+	}
+	float sx = 0.0f, sy = 0.0f;
+	int n = 0;
+	for (int i = 1; i <= MAX_ZONES; i++)
+		if (m.zones[i].have)
+		{
+			sx += m.zones[i].x;
+			sy += m.zones[i].y;
+			n++;
+		}
+	v.ox = n ? sx / n : 0.0f;
+	v.oy = n ? sy / n : 0.0f;
+	float far2 = 0.0f;
+	auto take = [&](float x, float y) {
+		const float dx = x - v.ox, dy = y - v.oy, d = dx * dx + dy * dy;
+		if (d > far2)
+			far2 = d;
+	};
+	for (int i = 1; i <= MAX_ZONES; i++)
+		if (m.zones[i].have)
+			take(m.zones[i].x + m.zones[i].radius, m.zones[i].y);
+	for (int i = 1; i <= MAX_NODES; i++)
+		if (m.nodes[i].have)
+			take(m.nodes[i].x, m.nodes[i].y);
+	for (int i = 0; i < m.nBuildings; i++)
+		take(m.buildings[i].x, m.buildings[i].y);
+	v.range = far2 > 0.0f ? sqrtf(far2) * 1.08f + 1500.0f : 16000.0f;
+	return v;
 }
 
 // A point outside the rim brought onto it, `inset` pixels inside (an objective or a mark is shown at the edge, in its direction). True when

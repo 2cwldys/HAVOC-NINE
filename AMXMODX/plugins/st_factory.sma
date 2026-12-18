@@ -49,6 +49,8 @@
 #include <fakemeta>
 #include <st_api>
 #include <st_factory>
+#include <st_field>
+#include <st_menu>   // the Strategy window's Vehicles tab and the request rows of its Team tab (docs\STRATEGY.txt 15.8)
 
 #define PLUGIN  "ST Factory"
 #define VERSION "0.1"
@@ -67,6 +69,8 @@
 #define SF_PER_PAGE  7
 #define SF_NAME      24
 #define SF_STOPPED   20.0     // a vehicle slower than this stands still
+#define SF_MENU_REQUEST 5     // the Team tab's page of the Strategy window that lists the designs to request
+#define SF_MENU_ALL     1     // the Vehicles tab's page that lists every design
 
 // What the library menu is open for.
 #define LM_ORDER     1
@@ -160,9 +164,9 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap)
+	if (!trap || equal(name, "st_menu_", 8))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_menu missing: the factory's menus stand (every call is behind st_menu_live)
 	}
 	if (equal(name, "st_research_mask") || equal(name, "st_truck_rebuild") || equal(name, "st_building_info") || equal(name, "st_vehicle_", 11))
 	{
@@ -1554,7 +1558,12 @@ public cmd_factory(id)
 	}
 	if (may_use(id))
 	{
-		main_menu(id);
+		// the Strategy window where the game draws it: the commander's Vehicles tab, a player's request list on the Team tab
+		new bool:cmdr = st_is_commander(id);
+		if (!(st_menu_live() && st_menu_open(id, cmdr ? ST_TAB_VEHICLES : ST_TAB_TEAM, cmdr ? 0 : SF_MENU_REQUEST)))
+		{
+			main_menu(id);
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -2537,5 +2546,362 @@ chat_side(side, const fmt[], any:...)
 		{
 			client_print(p, print_chat, "%s", text);
 		}
+	}
+}
+
+/* ---- the Strategy window's Vehicles tab, the Team tab's requests, the factory's and depot's context rows (st_menu, STRATEGY 15.8) */
+
+/// A design of the library as a row: to order (the commander) or to request (anyone else). The commander's dear orders ask again.
+menu_design_row(id, idx, bool:request)
+{
+	new side = st_side(id);
+	new d[ST_DES_CELLS], name[SF_NAME];
+	if (!lib_get(side, idx, d, name, charsmax(name)))
+	{
+		return;
+	}
+	new check = design_check(side, d);
+	if (check == ST_DCHK_CHASSIS)
+	{
+		return;   // no vehicle of that chassis yet: hidden until its milestone (19)
+	}
+	new cost = St_DesignCost(d), secs = St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot));
+	new note[34], tip[96], action[8], fac;
+	new bool:may = true;
+	if (check == ST_DCHK_RESEARCH)
+	{
+		copy(note, charsmax(note), "Needs research");
+		may = false;
+	}
+	else if (check != ST_DCHK_OK)
+	{
+		copy(note, charsmax(note), "Cannot be built");
+		may = false;
+	}
+	else if (!request)
+	{
+		new why = order_why(side, d, fac);
+		if (why == ST_FAC_NOFACTORY)
+		{
+			copy(note, charsmax(note), "Needs a Factory");
+			may = false;
+		}
+		else if (why == ST_FAC_CAP)
+		{
+			copy(note, charsmax(note), "Cap reached");
+			may = false;
+		}
+		else if (why == ST_FAC_QUEUE)
+		{
+			copy(note, charsmax(note), "Queues are full");
+			may = false;
+		}
+	}
+	else if (!cap_ok(side, d[ST_DES_CHASSIS]))
+	{
+		copy(note, charsmax(note), "Cap reached");
+		may = false;
+	}
+	if (may)
+	{
+		formatex(note, charsmax(note), "%c%d  %d s", 0xA2, cost, secs);
+	}
+	if (request)
+	{
+		copy(tip, charsmax(tip), "Ask the commander: one click approves it, and it is built and held for you.");
+	}
+	else
+	{
+		formatex(tip, charsmax(tip), "Paid now from the pool, built at the factory with the shortest queue in %d s.", secs);
+	}
+	formatex(action, charsmax(action), "%c%d", request ? 'q' : 'o', idx);
+	st_menu_row(may ? (STM_ON | (!request && cost >= 600 ? STM_CONFIRM : 0)) : 0, name, note, tip, action);
+}
+
+public st_menu_build(id, tab, page)
+{
+	if (!active())
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (side != 1 && side != 2)
+	{
+		return;
+	}
+	new note[34], label[28], action[16];
+	if (tab == ST_TAB_TEAM && page == 0 && !st_is_commander(id))
+	{
+		new waiting = waiting_of(id);
+		st_menu_row(STM_HEAD | STM_GAP, "Vehicles", "");
+		st_menu_row(waiting ? 0 : (STM_ON | STM_MORE), "Request a vehicle", waiting ? "One waits already" : "",
+			"Ask the commander for a vehicle: he approves it in one click.", "req");
+		for (new r = 0; r < SF_REQ; r++)
+		{
+			if (g_req_used[r] && g_req_by[r] == id)
+			{
+				formatex(label, charsmax(label), "Asked: %s", g_req_name[r]);
+				st_menu_row(0, label, "waiting for the commander", "");
+			}
+		}
+		for (new o = 0; o < SF_ORD; o++)
+		{
+			if (g_ord_used[o] && g_ord_for[o] == id)
+			{
+				new left = (g_ord_start[o] > 0.0) ? floatround(g_ord_start[o] + float(g_ord_secs[o]) - get_gametime(), floatround_ceil) : g_ord_secs[o];
+				new prog = (g_ord_start[o] > 0.0) ? clamp(100 - 100 * max(left, 0) / max(g_ord_secs[o], 1), 0, 100) : 0;
+				formatex(label, charsmax(label), "Yours: %s", g_ord_name[o]);
+				formatex(note, charsmax(note), g_ord_start[o] > 0.0 ? "%d s left" : "queued", max(left, 0));
+				st_menu_row(0, label, note, "Built at the factory: it is held for you when it rolls out.", "", prog);
+			}
+		}
+		return;
+	}
+	if (tab == ST_TAB_TEAM && page == SF_MENU_REQUEST)
+	{
+		new total = lib_count(side);
+		for (new idx = 1; idx <= total; idx++)
+		{
+			menu_design_row(id, idx, true);
+		}
+		return;
+	}
+	if (tab != ST_TAB_VEHICLES || !st_is_commander(id))
+	{
+		return;
+	}
+	if (page == SF_MENU_ALL)
+	{
+		new total = lib_count(side);
+		for (new idx = 1; idx <= total; idx++)
+		{
+			menu_design_row(id, idx, false);
+		}
+		return;
+	}
+	// the queues
+	new facs[16];
+	new nf = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	formatex(note, charsmax(note), "%d factor%s", nf, nf == 1 ? "y" : "ies");
+	st_menu_row(STM_HEAD, "Factory queue", note);
+	new shown = 0;
+	for (new o = 0; o < SF_ORD && shown < 2; o++)   // the page holds twelve rows with Close
+	{
+		if (!g_ord_used[o] || g_ord_side[o] != side)
+		{
+			continue;
+		}
+		new left = (g_ord_start[o] > 0.0) ? floatround(g_ord_start[o] + float(g_ord_secs[o]) - get_gametime(), floatround_ceil) : g_ord_secs[o];
+		new prog = (g_ord_start[o] > 0.0) ? clamp(100 - 100 * max(left, 0) / max(g_ord_secs[o], 1), 0, 100) : 0;
+		formatex(note, charsmax(note), g_ord_start[o] > 0.0 ? "%d s left" : "waiting", max(left, 0));
+		new who[32];
+		if (g_ord_for[o] && is_user_connected(g_ord_for[o]))
+		{
+			get_user_name(g_ord_for[o], who, charsmax(who));
+			formatex(label, charsmax(label), "%s for %s", g_ord_name[o], who);
+		}
+		else
+		{
+			copy(label, charsmax(label), g_ord_name[o]);
+		}
+		st_menu_row(STM_ON, label, note, "Built one at a time at each factory; it rolls out on the pad in front.", "info", prog);
+		shown++;
+	}
+	if (!shown)
+	{
+		st_menu_row(0, "Nothing in the queue", nf ? "" : "Build a Vehicle Factory", "");
+	}
+	// the requests
+	new waiting = 0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_side[r] == side)
+		{
+			waiting++;
+		}
+	}
+	if (waiting)
+	{
+		formatex(note, charsmax(note), "%d waiting", waiting);
+		st_menu_row(STM_HEAD | STM_GAP, "Requests", note);
+		new r = next_request(side);
+		if (r >= 0)
+		{
+			new who[32];
+			get_user_name(g_req_by[r], who, charsmax(who));
+			formatex(label, charsmax(label), "Approve: %s", g_req_name[r]);
+			formatex(note, charsmax(note), "%s  %c%d", who, 0xA2, g_req_cost[r]);
+			formatex(action, charsmax(action), "ra%d:%d", r, g_req_by[r]);
+			st_menu_row(STM_ON, label, note, "Paid from the pool and built for the player who asked; it is held for him.", action);
+			formatex(label, charsmax(label), "Deny: %s", g_req_name[r]);
+			formatex(action, charsmax(action), "rd%d:%d", r, g_req_by[r]);
+			st_menu_row(STM_ON | STM_RED, label, who, "Say no: he is told.", action);
+		}
+	}
+	// ordering
+	st_menu_row(STM_HEAD | STM_GAP, "Order", "");
+	new total = lib_count(side), listed = 0;
+	for (new idx = 1; idx <= total && listed < 2; idx++)
+	{
+		new d[ST_DES_CELLS], name[SF_NAME];
+		if (lib_get(side, idx, d, name, charsmax(name)) && design_check(side, d) != ST_DCHK_CHASSIS)
+		{
+			menu_design_row(id, idx, false);
+			listed++;
+		}
+	}
+	st_menu_row(STM_ON | STM_MORE, "Every design", "", "The whole library: the stock designs and your side's saved ones.", "all");
+	st_menu_row(STM_ON, "Designer", "", "Chassis, engine, armour and weapons, with the live cost and verdict.", "design");
+}
+
+public st_menu_status(id)
+{
+	if (!active() || !st_is_commander(id))
+	{
+		return;
+	}
+	new side = st_side(id), waiting = 0, queued = 0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_side[r] == side)
+		{
+			waiting++;
+		}
+	}
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_side[o] == side)
+		{
+			queued++;
+		}
+	}
+	if (waiting)
+	{
+		st_menu_alert(ST_TAB_VEHICLES);
+	}
+	if (queued)
+	{
+		new value[16];
+		formatex(value, charsmax(value), "%d", queued);
+		st_menu_chip(STM_TONE_ACCENT, "QUEUE", value);
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!active() || !may_use(id))
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (tab == -1)
+	{
+		if (equal(action, "veh"))
+		{
+			st_menu_open(id, st_is_commander(id) ? ST_TAB_VEHICLES : ST_TAB_TEAM, st_is_commander(id) ? 0 : SF_MENU_REQUEST);
+		}
+		else if (equal(action, "refit"))
+		{
+			st_menu_close(id);
+			if (ent > 0 && st_vehicle_of(ent))
+			{
+				g_refit_ent[id] = ent;
+				lib_open(id, LM_REFIT, 0);
+			}
+			else
+			{
+				refit_open(id);
+			}
+		}
+		return;
+	}
+	if (equal(action, "req"))
+	{
+		st_menu_page(id, SF_MENU_REQUEST);
+	}
+	else if (equal(action, "all"))
+	{
+		st_menu_page(id, SF_MENU_ALL);
+	}
+	else if (equal(action, "design"))
+	{
+		st_menu_close(id);
+		designer_open(id, false);
+	}
+	else if (equal(action, "info"))
+	{
+		st_menu_note(id, STM_NOTE_PLAIN, "It rolls out on the factory's pad when it is done.");
+	}
+	else if (action[0] == 'o' || action[0] == 'q')
+	{
+		new idx = str_to_num(action[1]);
+		new d[ST_DES_CELLS], name[SF_NAME];
+		if (!lib_get(side, idx, d, name, charsmax(name)))
+		{
+			return;
+		}
+		if (action[0] == 'o')
+		{
+			if (st_is_commander(id) && order_design(id, d, name, 0))
+			{
+				st_menu_note(id, STM_NOTE_DONE, "%s ordered.", name);
+				st_menu_page(id, 0);
+			}
+			else
+			{
+				st_menu_note(id, STM_NOTE_REFUSED, "It could not be ordered: see the chat for why.");
+			}
+		}
+		else if (request_add(id, d, name, 0))
+		{
+			st_menu_note(id, STM_NOTE_DONE, "Asked for a %s: the commander is told.", name);
+			st_menu_page(id, 0);
+		}
+	}
+	else if (action[0] == 'r' && (action[1] == 'a' || action[1] == 'd'))
+	{
+		new colon = contain(action, ":");
+		new r = str_to_num(action[2]);
+		if (colon < 0 || r < 0 || r >= SF_REQ || !g_req_used[r] || g_req_by[r] != str_to_num(action[colon + 1]))
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "That request is gone.");
+			return;
+		}
+		if (answer(id, r, action[1] == 'a' ? ST_ANSWER_APPROVE : ST_ANSWER_DENY))
+		{
+			st_menu_note(id, STM_NOTE_DONE, action[1] == 'a' ? "Approved: it is queued." : "Denied.");
+		}
+		else
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "The pool cannot pay for it yet.");
+		}
+	}
+	#pragma unused page
+}
+
+/// E on the side's factory or depot, or on a vehicle standing on a pad: the vehicles, the requests, the refit.
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || ent <= 0)
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (kind == ST_CTX_BUILDING)
+	{
+		new k = pev(ent, pev_iuser1);
+		if (k == ST_KIND_FACTORY)
+		{
+			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : "Request a vehicle", "", "", "veh");
+		}
+		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT)
+		{
+			new v = refit_target(id);
+			st_menu_row(v ? (STM_ON | STM_MORE) : 0, "Refit a vehicle", v ? "" : "Park it on the pad", "", "refit");
+		}
+	}
+	else if (kind == ST_CTX_VEHICLE && pev(ent, pev_team) == side && on_pad(ent, side))
+	{
+		st_menu_row(STM_ON | STM_MORE, "Refit", "on the pad", "", "refit");
 	}
 }

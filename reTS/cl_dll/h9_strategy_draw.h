@@ -19,6 +19,8 @@ struct Canvas
 	virtual void Fill(int x, int y, int w, int h, int r, int g, int b, int a) = 0; // blended by a
 	// a frame of h9_st_markers.spr (ICON_*), `side` pixels square round (cx, cy), added in the colour at alpha a
 	virtual void Icon(int frame, int cx, int cy, int side, int r, int g, int b, int a) = 0;
+	// the map's overview laid under the radar's disc b for view v (15.9): true when it was drawn (a map with no overview draws nothing)
+	virtual bool Backdrop(const RadarBox& b, const View& v) { (void)b; (void)v; return false; }
 	virtual int Width() = 0;
 	virtual int Height() = 0;
 };
@@ -35,6 +37,7 @@ struct Look
 
 const int BACK_ALPHA = 170;    // the radar's dark disc
 const int ICON_BACK_ALPHA = 120; // the dark plate behind a world icon, so it reads over a bright sky
+const int BACKDROP_DIM = 70;     // the dark laid over the overview, so the radar's marks read on it
 
 struct Painter
 {
@@ -215,6 +218,8 @@ struct Painter
 		clipR = 0;
 		Ring((float)b.cx, (float)b.cy, (float)b.radius + ps + 1, (float)ps + 1, look.dark, 200);
 		Disc((float)b.cx, (float)b.cy, (float)b.radius, look.dark, BACK_ALPHA);
+		if (cv.Backdrop(b, v))
+			Disc((float)b.cx, (float)b.cy, (float)b.radius, look.dark, BACKDROP_DIM);
 		clipX = b.cx;
 		clipY = b.cy;
 		clipR = b.radius;

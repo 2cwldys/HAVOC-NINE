@@ -1,0 +1,2 @@
+// h9_st_rustwater's overview for the Strategy radar and map (tools/strategy/overview_sprite.py, from export-map/h9_st_rustwater/overview.png)
+edge 27904

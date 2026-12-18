@@ -88,6 +88,7 @@
 #include <st_api>
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
+#include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
 #include <h9_vgui>
 
 #define PLUGIN  "ST Build"
@@ -324,9 +325,9 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap)
+	if (!trap || equal(name, "st_menu_", 8))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_menu missing: the menus of this plugin stand (every call is behind st_menu_live)
 	}
 	if (equal(name, "st_vehicle_", 11))
 	{
@@ -3378,7 +3379,11 @@ public cmd_research(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	research_menu(id);
+	// the Strategy window's Research tab where the game draws it (st_menu, docs\STRATEGY.txt 15.8), else the menu
+	if (!(st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_RESEARCH)))
+	{
+		research_menu(id);
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -3461,35 +3466,53 @@ public menu_research(id, item)
 	}
 	if (what == -1)
 	{
-		new cur = g_res_item[side];
-		if (cur)
-		{
-			new back = St_ResearchRefund(g_res_paid[side], g_res_work[side], g_res_full[side], pct(g_cv_res_refund), pct(g_cv_res_partial));
-			g_res_item[side] = 0;
-			if (back > 0)
-			{
-				st_pool_add(side, back);
-			}
-			chat_side(side, "[STRATEGY] The commander cancelled %s: %d credits back.", g_res_name[cur], back);
-		}
+		research_cancel(id, side);
 		return PLUGIN_HANDLED;
 	}
+	if (research_start(id, side, what) == ST_PLACE_CREDITS)
+	{
+		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The commander stops his side's research (the menu's 8, the window's Cancel): part of the price back. The credits back, -1 for none under way.
+research_cancel(id, side)
+{
+	new cur = g_res_item[side];
+	if (!cur || !st_is_commander(id))
+	{
+		return -1;
+	}
+	new back = St_ResearchRefund(g_res_paid[side], g_res_work[side], g_res_full[side], pct(g_cv_res_refund), pct(g_cv_res_partial));
+	g_res_item[side] = 0;
+	if (back > 0)
+	{
+		st_pool_add(side, back);
+	}
+	chat_side(side, "[STRATEGY] The commander cancelled %s: %d credits back.", g_res_name[cur], back);
+	return back;
+}
+
+/// The commander starts research item what: ST_PLACE_OK, ST_PLACE_CREDITS when the pool cannot pay, ST_PLACE_NEEDS for anything else
+/// (another under way, no Lab, done, its need not done, not in this milestone).
+research_start(id, side, what)
+{
 	if (what < 1 || what > SB_RES_ITEMS || g_res_item[side] || !lab_ready(side) || st_research_done(side, what)
 		|| (g_res_need[what] > 0 && !st_research_done(side, g_res_need[what])) || g_res_need[what] < 0)
 	{
-		return PLUGIN_HANDLED;
+		return ST_PLACE_NEEDS;
 	}
 	if (!st_pool_spend(id, g_res_cost[what]))
 	{
-		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
-		return PLUGIN_HANDLED;
+		return ST_PLACE_CREDITS;
 	}
 	g_res_item[side] = what;
 	g_res_work[side] = 0;
 	g_res_full[side] = St_BuildFull(g_res_time[what]);
 	g_res_paid[side] = g_res_cost[what];
 	chat_side(side, "[STRATEGY] Research started: %s (%d s).", g_res_name[what], g_res_time[what]);
-	return PLUGIN_HANDLED;
+	return ST_PLACE_OK;
 }
 
 /* ---- demolition charges (the Breacher's gadget) ---------------------------------------------------------- */
@@ -3659,7 +3682,11 @@ public cmd_build(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	open_menu(id);
+	// the commander's Build tab of the Strategy window where the game draws it; an Engineer keeps the kit's menu of defences
+	if (!(st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD)))
+	{
+		open_menu(id);
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -3680,6 +3707,10 @@ public nat_build_menu(plugin, params)
 	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id))
 	{
 		return 0;
+	}
+	if (st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD))
+	{
+		return 1;   // the commander's kit opens the Strategy window's Build tab where the game draws it
 	}
 	return open_menu(id);
 }
@@ -4601,4 +4632,546 @@ public cmd_status(id, level, cid)
 			g_spawn[s], g_node[s], org[0], org[1], org[2]);
 	}
 	return PLUGIN_HANDLED;
+}
+
+/* ---- the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes ------- */
+/* (st_menu, include\st_menu.inc; docs\STRATEGY.txt 15.8) */
+
+new const g_ktip[ST_KINDS + 1][] = { "",
+	"The side's HQ.",
+	"A spawn point. Armories and MG Towers need one finished.",
+	"On a free node your side holds: credits every minute.",
+	"Players change their kit here at once and refill.",
+	"An MG Tower fires at the nearest enemy in sight.",
+	"A low line of sandbags.",
+	"A concrete barrier.",
+	"Tank traps: stops vehicles, not people.",
+	"A wall section (Reinforced Barricades research).",
+	"Researches upgrades. Needs a finished Refinery.",
+	"The Engineer's sentry turret.",
+	"A transporter pad.",
+	"Builds vehicles. Needs a finished Barracks and Refinery.",
+	"Repairs and refits vehicles on its pad. Needs a Factory." };
+
+/// Why a kind cannot be placed now, before any ground is looked at (the parts of place_check that need no point), as a short note:
+/// "" when it can. The server checks every rule again at the point he places it.
+menu_why(id, kind, note[], len)
+{
+	note[0] = EOS;
+	new side = st_side(id);
+	if (!may_place(id, kind))
+	{
+		copy(note, len, st_is_commander(id) && !is_defence(kind) ? "Go to your truck" : "Not yours to place");
+		return;
+	}
+	if (!truck_standing(side))
+	{
+		copy(note, len, "No command truck");
+		return;
+	}
+	new frames, bars;
+	new count = side_counts(side, kind, frames, bars);
+	new cap = g_kcap[kind];
+	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
+	{
+		count = adopted_count(side, kind);
+		cap = (kind == ST_KIND_SENTRY) ? get_pcvar_num(g_cv_eng_turrets) : g_kcap[kind];
+	}
+	new bool:needs = true;
+	new need_name[24];
+	if (kind == ST_KIND_ARMORY || kind == ST_KIND_TOWER)
+	{
+		needs = has_finished(side, ST_KIND_BARRACKS);
+		copy(need_name, charsmax(need_name), "a Barracks");
+	}
+	else if (kind == ST_KIND_LAB)
+	{
+		needs = has_finished(side, ST_KIND_REFINERY);
+		copy(need_name, charsmax(need_name), "a Refinery");
+	}
+	else if (kind == ST_KIND_FACTORY)
+	{
+		needs = has_finished(side, ST_KIND_BARRACKS) && has_finished(side, ST_KIND_REFINERY);
+		copy(need_name, charsmax(need_name), has_finished(side, ST_KIND_BARRACKS) ? "a Refinery" : "a Barracks");
+	}
+	else if (kind == ST_KIND_DEPOT)
+	{
+		needs = has_finished(side, ST_KIND_FACTORY);
+		copy(need_name, charsmax(need_name), "a Factory");
+	}
+	else if (kind == ST_KIND_SCRAPWALL)
+	{
+		needs = st_research_done(side, ST_RES_BARRICADES);
+		copy(need_name, charsmax(need_name), "Reinforced Barricades");
+	}
+	new why = St_PlaceLimits(St_KindBarricade(kind), frames, get_pcvar_num(g_cv_frames_max), count, cap, bars, get_pcvar_num(g_cv_bar_max), needs);
+	if (why == ST_PLACE_NEEDS)
+	{
+		formatex(note, len, "Needs %s", need_name);
+	}
+	else if (why == ST_PLACE_CAP)
+	{
+		formatex(note, len, "Cap: %d of %d", count, St_KindBarricade(kind) ? get_pcvar_num(g_cv_bar_max) : cap);
+	}
+	else if (why == ST_PLACE_FRAMES)
+	{
+		copy(note, len, "Too many frames");
+	}
+	else if (why != ST_PLACE_OK)
+	{
+		copy(note, len, g_reason[why]);
+	}
+	else if (!pool_can_pay(side, g_kcost[kind]))
+	{
+		copy(note, len, st_phase() == ST_PHASE_PLAY ? "Not enough credits" : "Once the match is live");
+	}
+}
+
+menu_kind_row(id, kind)
+{
+	new why[34], note[34], action[8];
+	menu_why(id, kind, why, charsmax(why));
+	if (why[0])
+	{
+		copy(note, charsmax(note), why);
+	}
+	else
+	{
+		new frames, bars, count = side_counts(st_side(id), kind, frames, bars);
+		if (g_kcap[kind] > 0 && !St_KindBarricade(kind))
+		{
+			formatex(note, charsmax(note), "%c%d   %d/%d", 0xA2, g_kcost[kind], count, g_kcap[kind]);
+		}
+		else
+		{
+			formatex(note, charsmax(note), "%c%d", 0xA2, g_kcost[kind]);
+		}
+	}
+	new tip[96];
+	formatex(tip, charsmax(tip), "%s Click, then place its ghost.", g_ktip[kind]);
+	formatex(action, charsmax(action), "b%d", kind);
+	st_menu_row(why[0] ? 0 : STM_ON, g_kname[kind], note, tip, action);
+}
+
+public st_menu_build(id, tab, page)
+{
+	if (!active() || !st_is_commander(id))
+	{
+		return;
+	}
+	new side = st_side(id);
+	new note[34];
+	if (tab == ST_TAB_BUILD)
+	{
+		if (page == 1)
+		{
+			new const defs[] = { ST_KIND_TOWER, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
+			for (new i = 0; i < sizeof defs; i++)
+			{
+				menu_kind_row(id, defs[i]);
+			}
+			return;
+		}
+		new frames, bars;
+		side_counts(side, ST_KIND_BARRACKS, frames, bars);
+		formatex(note, charsmax(note), "frames %d of %d", frames, get_pcvar_num(g_cv_frames_max));
+		st_menu_row(STM_HEAD, "Base", note);
+		new const base[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_FACTORY, ST_KIND_DEPOT };
+		for (new i = 0; i < sizeof base; i++)
+		{
+			menu_kind_row(id, base[i]);
+		}
+		formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
+		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower and the barricades: an Engineer places them too.", "defs");
+		// the truck: deploy and pack up (8.8)
+		new ent = g_truck_veh[side];
+		if (ent && truck_standing(side))
+		{
+			new st = g_truck_state[side];
+			if (st == ST_TRUCK_DEPLOYED)
+			{
+				st_menu_row(STM_ON | STM_CONFIRM | STM_GAP, "Undeploy the truck", "to drive it",
+					"Pack the truck to drive it. Packed, it is no HQ: no command view, build area or income.", "truck");
+			}
+			else if (st == ST_TRUCK_DRIVING)
+			{
+				st_menu_row(STM_ON | STM_GAP, "Deploy the truck here", "", "Stopped, on level ground, away from the enemy: it becomes the HQ again.", "truck");
+			}
+			else
+			{
+				formatex(note, charsmax(note), "%s %.0f s", st == ST_TRUCK_DEPLOYING ? "deploying" : "packing up", floatmax(g_truck_until[side] - get_gametime(), 0.0));
+				st_menu_row(STM_GAP, "Truck", note, "Busy: wait for it.");
+			}
+		}
+		return;
+	}
+	if (tab == ST_TAB_RESEARCH)
+	{
+		new bool:lab = lab_ready(side);
+		if (!lab)
+		{
+			st_menu_row(STM_HEAD, "Build a Research Lab first", "");
+		}
+		new tip[96];
+		for (new item = 1; item <= SB_RES_ITEMS; item++)
+		{
+			new need = g_res_need[item];
+			if (need < 0)
+			{
+				continue;   // not in this milestone: hidden, not greyed (19)
+			}
+			new action[8], flags = 0, prog = -1;
+			formatex(action, charsmax(action), "r%d", item);
+			if (st_research_done(side, item))
+			{
+				copy(note, charsmax(note), "done");
+				flags = STM_SEL;
+				prog = 100;
+			}
+			else if (g_res_item[side] == item)
+			{
+				new left = floatround(float(g_res_time[item]) * float(g_res_full[side] - g_res_work[side]) / float(max(g_res_full[side], 1)), floatround_ceil);
+				formatex(note, charsmax(note), lab ? "%d%%, %d s" : "%d%%, paused", St_CapPercent(g_res_work[side], g_res_full[side]), left);
+				prog = St_CapPercent(g_res_work[side], g_res_full[side]);
+			}
+			else if (need > 0 && !st_research_done(side, need))
+			{
+				formatex(note, charsmax(note), "Needs %s", g_res_name[need]);
+			}
+			else if (g_res_item[side])
+			{
+				copy(note, charsmax(note), "One at a time");
+			}
+			else if (!lab)
+			{
+				copy(note, charsmax(note), "Needs a Research Lab");
+			}
+			else
+			{
+				formatex(note, charsmax(note), "%c%d  %d s", 0xA2, g_res_cost[item], g_res_time[item]);
+				flags = STM_ON | (g_res_cost[item] >= 600 ? STM_CONFIRM : 0);
+			}
+			formatex(tip, charsmax(tip), "%s: %d credits, %d seconds at a finished Research Lab.", g_res_name[item], g_res_cost[item], g_res_time[item]);
+			st_menu_row(flags, g_res_name[item], note, tip, action, prog);
+		}
+		if (g_res_item[side])
+		{
+			new back = St_ResearchRefund(g_res_paid[side], g_res_work[side], g_res_full[side], pct(g_cv_res_refund), pct(g_cv_res_partial));
+			new label[28];
+			formatex(label, charsmax(label), "Cancel %s", g_res_name[g_res_item[side]]);
+			formatex(note, charsmax(note), "%c%d back", 0xA2, back);
+			st_menu_row(STM_ON | STM_CONFIRM | STM_RED | STM_GAP, label, note, "Stops it: part of the price comes back.", "rc");
+		}
+		return;
+	}
+	if (tab == ST_TAB_RAZE)
+	{
+		new bool:here = at_truck(id);
+		new shown = 0;
+		for (new s = 0; s < SB_MAX && shown < 10; s++)
+		{
+			if (!g_ent[s] || g_side[s] != side || g_kind[s] == ST_KIND_TRUCK || g_state[s] == ST_BSTATE_WRECK || St_KindBarricade(g_kind[s]))
+			{
+				continue;
+			}
+			new label[28], action[16], letter[4], zname[4], Float:org[3], Float:r, Float:h, b, st0;
+			pev(g_ent[s], pev_origin, org);
+			new z = zone_of_point(org);
+			letter[0] = EOS;
+			if (z && st_zone_info(z, zname, charsmax(zname), org, r, h, b, st0))
+			{
+				formatex(letter, charsmax(letter), "%c", st_zone_info(z, zname, charsmax(zname), org, r, h, b, st0));
+			}
+			formatex(label, charsmax(label), "%s%s%s%s", g_state[s] == ST_BSTATE_FRAME ? "Frame: " : "", g_kname[g_kind[s]], letter[0] ? " - " : "", letter);
+			formatex(action, charsmax(action), "z%d:%d", s, g_ent[s]);
+			new pctv = floatround(100.0 * g_hp[s] / floatmax(g_maxhp[s], 1.0));
+			if (g_state[s] == ST_BSTATE_RAZING)
+			{
+				formatex(note, charsmax(note), "razing %.0f s", floatmax(g_until[s] - get_gametime(), 0.0));
+				st_menu_row(here ? STM_ON : 0, label, here ? note : "Go to your truck", "Being razed: choose it to keep it.", action, pctv);
+			}
+			else
+			{
+				new back = St_RazeRefund(g_cost[s], false, g_state[s] == ST_BSTATE_DONE, floatround(g_hp[s]), floatround(g_maxhp[s]),
+					pct(g_cv_raze_refund), pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+				if (back > 0)
+				{
+					formatex(note, charsmax(note), "%c%d back", 0xA2, back);
+				}
+				else
+				{
+					copy(note, charsmax(note), "nothing back");
+				}
+				st_menu_row(here ? (STM_ON | STM_CONFIRM | STM_RED) : 0, label, here ? note : "Go to your truck",
+					"Razed after a countdown, with no blast; it can be shot meanwhile. Choose it again to keep it.", action, pctv);
+			}
+			shown++;
+		}
+		if (!shown)
+		{
+			st_menu_row(0, "Nothing to raze", "", "Your side's buildings and frames show here. Barricades: .raze at your aim.");
+		}
+	}
+}
+
+public st_menu_status(id)
+{
+	if (!active() || !st_is_commander(id))
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (g_res_item[side])
+	{
+		new value[16];
+		formatex(value, charsmax(value), "%d%%", St_CapPercent(g_res_work[side], g_res_full[side]));
+		st_menu_chip(STM_TONE_ACCENT, "LAB", value);
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!active())
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (tab == -1)
+	{
+		menu_ctx_do(id, ent, action);
+		return;
+	}
+	if (equal(action, "defs"))
+	{
+		st_menu_page(id, 1);
+		return;
+	}
+	if (equal(action, "truck"))
+	{
+		truck_toggle(id);
+		return;
+	}
+	if (action[0] == 'b')
+	{
+		new kind = str_to_num(action[1]);
+		new why[34];
+		if (kind < ST_KIND_BARRACKS || kind > ST_KINDS)
+		{
+			return;
+		}
+		menu_why(id, kind, why, charsmax(why));
+		if (why[0])
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "%s", why);
+			return;
+		}
+		st_menu_close(id);   // the world is his now: the ghost stands at his aim, or under his cursor in the command view
+		ghost_on(id, kind);
+		place_menu(id);
+		return;
+	}
+	if (action[0] == 'r' && action[1] == 'c')
+	{
+		new back = research_cancel(id, side);
+		if (back >= 0)
+		{
+			st_menu_note(id, STM_NOTE_DONE, "Research cancelled: %d credits back.", back);
+		}
+		return;
+	}
+	if (action[0] == 'r')
+	{
+		new what = str_to_num(action[1]);
+		new why = research_start(id, side, what);
+		if (why == ST_PLACE_OK)
+		{
+			st_menu_note(id, STM_NOTE_DONE, "Research started: %s.", g_res_name[what]);
+		}
+		else
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "%s", why == ST_PLACE_CREDITS ? g_reason[ST_PLACE_CREDITS] : "It cannot start now.");
+		}
+		return;
+	}
+	if (action[0] == 'z')
+	{
+		new colon = contain(action, ":");
+		if (colon < 0)
+		{
+			return;
+		}
+		new s = str_to_num(action[1]), e = str_to_num(action[colon + 1]);
+		if (s < 0 || s >= SB_MAX || g_ent[s] != e || g_side[s] != side)
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "That building is gone.");
+			return;
+		}
+		new bool:was = g_state[s] == ST_BSTATE_RAZING;
+		raze_start(id, s);
+		st_menu_note(id, STM_NOTE_DONE, was ? "Kept: the raze is called off." : "Razing it.");
+	}
+	#pragma unused page
+}
+
+/// E on one of the side's buildings, frames or its truck, or on a node: the heading and what can be done.
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active())
+	{
+		return;
+	}
+	new side = st_side(id);
+	new bool:cmdr = st_is_commander(id);
+	new note[34], title[40], sub[40];
+	if (kind == ST_CTX_NODE)
+	{
+		new node = st_menu_ctx_place(id);
+		if (!node)
+		{
+			return;
+		}
+		new owner = st_node_owner(node);
+		if (owner == 0)
+		{
+			if (cmdr)
+			{
+				menu_why(id, ST_KIND_REFINERY, note, charsmax(note));
+				if (!note[0])
+				{
+					formatex(note, charsmax(note), "%c%d", 0xA2, g_kcost[ST_KIND_REFINERY]);
+				}
+				st_menu_row(note[0] == 0xA2 ? STM_ON : 0, "Place a refinery", note, "", "refinery");
+			}
+			else
+			{
+				st_menu_row(0, "Place a refinery", "Your commander does it", "");
+			}
+		}
+		return;
+	}
+	if (kind == ST_CTX_TRUCK)
+	{
+		new ent2 = g_truck_veh[side];
+		if (cmdr && ent2 && ent2 == ent && truck_standing(side))
+		{
+			new st = g_truck_state[side];
+			if (st == ST_TRUCK_DEPLOYED)
+			{
+				st_menu_row(STM_ON | STM_CONFIRM, "Undeploy", "to drive it", "", "truck");
+			}
+			else if (st == ST_TRUCK_DRIVING)
+			{
+				st_menu_row(STM_ON, "Deploy here", "", "", "truck");
+			}
+			else
+			{
+				formatex(note, charsmax(note), "%s %.0f s", st == ST_TRUCK_DEPLOYING ? "deploying" : "packing up", floatmax(g_truck_until[side] - get_gametime(), 0.0));
+				st_menu_row(0, "Truck", note, "");
+			}
+		}
+		return;
+	}
+	if (kind != ST_CTX_BUILDING && kind != ST_CTX_FRAME)
+	{
+		return;
+	}
+	new s = slot_of(ent);
+	if (s < 0 || g_side[s] != side)
+	{
+		return;
+	}
+	new pctv = floatround(100.0 * g_hp[s] / floatmax(g_maxhp[s], 1.0));
+	copy(title, charsmax(title), g_kname[g_kind[s]]);
+	if (g_state[s] == ST_BSTATE_FRAME)
+	{
+		formatex(title, charsmax(title), "%s frame", g_kname[g_kind[s]]);
+		formatex(sub, charsmax(sub), "building %d%%%s", St_CapPercent(g_work[s], g_full[s]), g_outside[s] ? "  paused" : "");
+		st_menu_row(STM_ON, "Build it up", "hold E", "", "work");
+	}
+	else if (g_state[s] == ST_BSTATE_RAZING)
+	{
+		formatex(sub, charsmax(sub), "razing  %.0f s", floatmax(g_until[s] - get_gametime(), 0.0));
+	}
+	else
+	{
+		formatex(sub, charsmax(sub), "%d/%d  %d%%", floatround(g_hp[s]), floatround(g_maxhp[s]), pctv);
+		if (g_hp[s] < g_maxhp[s])
+		{
+			st_menu_row(STM_ON, "Repair it", "hold E", "", "work");
+		}
+		if (g_kind[s] == ST_KIND_LAB && cmdr)
+		{
+			st_menu_row(STM_ON, "Research", g_res_item[side] ? "under way" : "", "", "lab");
+		}
+	}
+	st_menu_title(title, sub);
+	if (cmdr && g_kind[s] != ST_KIND_TRUCK)
+	{
+		new bool:here = at_truck(id);
+		new action[16];
+		formatex(action, charsmax(action), "z%d:%d", s, g_ent[s]);
+		if (g_state[s] == ST_BSTATE_RAZING)
+		{
+			st_menu_row(here ? STM_ON : 0, "Keep it", here ? "stop the raze" : "At your truck only", "", action);
+		}
+		else
+		{
+			new back = St_RazeRefund(g_cost[s], St_KindBarricade(g_kind[s]), g_state[s] == ST_BSTATE_DONE, floatround(g_hp[s]), floatround(g_maxhp[s]),
+				pct(g_cv_raze_refund), pct(g_cv_raze_frame), pct(g_cv_raze_hurt));
+			if (here)
+			{
+				formatex(note, charsmax(note), back > 0 ? "%c%d back" : "nothing back", 0xA2, back);
+			}
+			else
+			{
+				copy(note, charsmax(note), "At your truck only");
+			}
+			st_menu_row(here ? (STM_ON | STM_RED | STM_CONFIRM) : 0, "Raze", note, "", action);
+		}
+	}
+}
+
+menu_ctx_do(id, ent, const action[])
+{
+	new side = st_side(id);
+	if (equal(action, "work"))
+	{
+		st_menu_close(id);
+		client_print(id, print_center, "Hold E on it (or swing the build tool) to build it up and repair it.");
+		return;
+	}
+	if (equal(action, "lab"))
+	{
+		st_menu_open(id, ST_TAB_RESEARCH);
+		return;
+	}
+	if (equal(action, "truck"))
+	{
+		truck_toggle(id);
+		st_menu_close(id);
+		return;
+	}
+	if (equal(action, "refinery"))
+	{
+		if (!may_place(id, ST_KIND_REFINERY))
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "Go to your command truck to build.");
+			return;
+		}
+		st_menu_close(id);
+		ghost_on(id, ST_KIND_REFINERY);
+		place_menu(id);
+		return;
+	}
+	if (action[0] == 'z')
+	{
+		new colon = contain(action, ":");
+		new s = str_to_num(action[1]);
+		if (colon < 0 || s < 0 || s >= SB_MAX || g_ent[s] != str_to_num(action[colon + 1]) || g_side[s] != side || g_ent[s] != ent)
+		{
+			return;
+		}
+		raze_start(id, s);
+		st_menu_close(id);
+	}
 }

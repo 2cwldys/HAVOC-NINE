@@ -1608,13 +1608,14 @@ guesses.
   A player sees at most st_dots_max (8), nearest first. Every dot is a mark the server sends. The client
   never makes one up.
 
-15.6 M: the Strategy map
-  * M opens a full-screen overview of the map, showing: zones with letters and holders, nodes and
-    refineries, the side's buildings and frames, the side's vehicles, the truck, friendly players as small
-    arrows, marks and orders, spawn points (for choosing a spawn after death), and enemy units seen by the
-    Radar.
-  * On ARP and adventure maps, M stays arp_menu. The client checks the mode: the Strategy map opens only
-    while the server says the mode is Strategy.
+15.6 M: the Strategy map (AS BUILT: the Strategy window's MAP tab, 15.8, with the map's overview, 15.9)
+  * M opens the Strategy window (15.8) on the tab the player had last, the MAP tab the first time: the map's overview with, drawn
+    over it by the radar's own painter, the zones with letters in their holders' colours (amber while taken, the defenders' count),
+    nodes and refineries, the side's buildings and frames, its vehicles and the truck, friendly players as arrows, the marks, enemies
+    the side has spotted, and the player's own arrow. North up, the whole field. Beside it, a row a zone: its letter and name, who holds
+    it, "taking 45%" or "LOSING 30%" with a bar. The commander clicks a zone for its marks (attack, defend, rally, move): two clicks.
+  * On ARP and adventure maps, M stays arp_menu exactly as it was: st_menu answers arp_menu only on a map Strategy claimed
+    (st_active()) and passes it on everywhere else, where Apollo RP's ARP_Core takes it.
 
 15.7 The commander's top-down view (M2: st_command.amxx, client.dll item 180)
   GOING IN AND OUT
@@ -1688,6 +1689,83 @@ guesses.
   * 1 to 9 picks a group, Ctrl+1 to 9 saves the selection as one (not while a server menu has the number
     keys).
 
+
+15.8 The Strategy window and the E context menus (st_menu.amxx, client.dll items 184, 185 and 187)
+  Every Strategy action is a menu now; the chat commands stay as shortcuts. One look: the ARP windows' (the dark panel, the lit rail,
+  the purple band the player's theme colour moves), with corner brackets, tab icons and a scan line that sweeps it as it opens.
+  THE WINDOW (the menu key: arp_menu, M by default; also st_menu and .menu)
+  * Tabs: MAP, LOADOUT, SPAWN, TEAM for everyone; BUILD, VEHICLES, RESEARCH, UNITS, RAZE for the commander (an amber mark on each,
+    hidden from the others: 19's rule). A dot on a tab says something waits there (a vote or a mutiny on TEAM, a request on VEHICLES).
+  * The heading: "STRATEGY // <side>" and the commander's name ("COMMANDER" for him, in amber). Live chips under it: CREDITS (amber
+    under a respawn's price), TICKETS (tickets mode), ZONES held of all, the phase or the LIVE clock; the commander's also LAB (the
+    research under way) and QUEUE (vehicles on order).
+  * The rows of the tab on show, at most twelve: a number key, a label, a value at the right, a bar of progress where there is one;
+    headings group them; the current choice has a green notch. Back (on a page of choices) or Close is always 0.
+  * The detail pane at the right: the row under the mouse (else the first that can be chosen), its value, its bar and percent, its
+    help line wrapped to fit, and what a click does (CLICK: DO IT, CLICK: CHOICES, CLICK TWICE, UNAVAILABLE).
+  * The line at the foot: the server's answer (green done, amber refused) or the keys.
+  * Rules: the obvious action first; every action a tab and a row away (two clicks), or its number key alone; a greyed row says why
+    when clicked; a costly or destructive row (raze, resign, mutiny, a dear order or research, the truck's pack-up) asks for a second
+    click within 3 s, in red; every click, tab, refusal and answer has its sound; ESC, a right click, a click outside or the menu
+    key closes it. Tab and the arrows step the tabs, the up and down arrows and the wheel the rows, Enter chooses.
+  * The same window in the commander's top-down view (flag TOPDOWN); a ghost chosen on BUILD closes it and stands under the cursor
+    there, at the aim on foot. While it is up the cursor is the player's and his left wrist comes up with its light, as Apollo RP's
+    windows do (st_menu turns the game library's contextual animations on for the map: h9_anim on 1, st_menu_wrist).
+  * The window stays up for the dead (kit and spawn) and opens on LOADOUT at death where it opened the kit menu; it closes when the
+    player leaves his side, and a commander's tab falls back to TEAM when he loses the chair.
+  * What each tab holds and which plugin writes it:
+      MAP       st_menu      the zones (15.6)
+      LOADOUT   st_loadout   class (a page of the classes with their caps), the four slots (a page each, research-locked options
+                             greyed with what they need), the Medic's medpack charges, Apply now (at an Armory) or the respawn state
+      SPAWN     st_loadout   nearest the front, the side's open points, the closed ones greyed with why (11.3)
+      TEAM      ts_strategy  the chair; in a vote: stand, the candidates with their votes; in a mutiny: remove or keep; else resign
+                             (the commander), take the empty chair, start a mutiny (with why not); in the lobby: stand / stop
+                st_factory   request a vehicle (a page of the designs), the player's request and his vehicle on order
+      BUILD     st_build     the base buildings with cost and count (greyed with the reason: go to your truck, needs a Barracks,
+                             cap, frames, credits), Defences (a page), deploy or pack up the truck
+      VEHICLES  st_factory   the queue with progress, the oldest request (approve, deny), two designs, every design, the designer
+      RESEARCH  st_build     each item: done, under way with its percent and seconds, its need, or its price; cancel it
+      UNITS     st_menu      select all or a group; order the selection: attack-move, defend, move (the camera's middle in the
+                             view, else the crosshair), follow me, hold, release (st_units' natives)
+      RAZE      st_build     the side's buildings and frames with health and refund (or "razing: keep it"); at the truck only
+  THE CONTEXT MENU (the use key; the ARP context menu's window, H9Ctx, for a game at _h9vgui 10)
+  * A tap of E opens it on a teammate, an AI unit of the side, a finished building, a frame or a node; holding E on a frame or a
+    damaged building still builds and repairs. On a vehicle or the truck a tap still boards it (or opens the commander's view at the
+    truck): HOLDING E for st_menu_hold (0.4) seconds opens the menu instead (the press is held back until it is known to be a tap,
+    then given to the game). Holding E on open ground inside a zone opens the zone's.
+  * What it offers:
+      teammate      Heal (only when st_medpack_can_heal: the Medic's medpack, its charges in the note, st_medic.amxx)
+      AI unit       the commander's orders to it: follow me, hold here, defend this spot, release (an RCBot teammate too)
+      vehicle       Drive (the truck's for the commander only), Gunner, Passenger / Second gun with the seats free; Refit on a pad
+      truck         Command view (the commander, with why not), deploy or pack up, the Strategy menu
+      building      its name, health and percent; Repair it (hold E) when hurt; Change kit (Armory), Respawn here (Barracks),
+                    Research (Lab), Vehicles or Request a vehicle and Refit (Factory, Depot); the commander's Raze (again to
+                    confirm, the refund in the note; at the truck only) or Keep it while razing
+      frame         building N% (paused outside the build area): Build it up (hold E); the commander's Raze
+      node          free, yours or the enemy's, its richness: Place a refinery (the commander, with the reason when not)
+      zone          its holder or who takes it and how far: the commander's marks (attack, defend, rally)
+    A destructive row in it is chosen twice: the first choice turns it red with "again to confirm" for 3 seconds.
+  * It closes when its target dies, leaves, falls or is more than st_menu_range + 400 away, or the player dies.
+  THE WIRE (the plugins are GPLv3, client.dll HL SDK: they meet only in these messages and commands)
+  * H9StTab (server to client): OPEN serial flags tabs active rows title sub; TABS; CHIPS; ROWS (flags, key, progress 0-200 or 255,
+    label, note); TIP (a row's help line); NOTE (level 0 plain, 1 refused, 2 done); CLOSE. reTS cl_dll\h9_sttab_model.h has the bytes.
+  * The game: "sttab_hello 1" once Strategy's HELLO comes (it draws the window; cl_h9_sttab 0 says nothing and gets the H9 VGUI menu);
+    "sttab pick <serial> <row>", "sttab tab <serial> <tab>", "sttab close <serial>"; the context menu's "h9ctx pick|close". A serial
+    changes whenever the rows change, so a click on rows that are gone is refused ("The menu changed: choose again").
+  * For plugin writers: include\st_menu.inc (st_menu_row, st_menu_build, st_menu_ctx, st_menu_status, st_menu_do). Only the plugin
+    that added a row hears of its choice, after st_menu checked it is still on offer and enabled.
+  CHAT COMMANDS AS SHORTCUTS: .loadout/.kit, .spawn, .vote, .build, .research, .factory/.vehicles, .units open their tab where the game
+  draws the window, else the menus they always opened; .volunteer, .mutiny, .resign, .request <name>, .approve, .deny, .raze (at the
+  aim), .deploy, .view and the rest act at once as before.
+
+15.9 The map's overview (client.dll item 186; tools\strategy\overview_sprite.py)
+  * export-map\st_overview.mjs draws a map's overview (export-map\<map>\overview.png and overview.json); tools\strategy\
+    overview_sprite.py makes what the game loads: gfx\overviews\<map>.spr (one 8-bit frame, 1024 square, cropped to the playable
+    clip square and its outer band faded into the radar's dark, so the clip edge's vignette never shows as a border) and
+    gfx\overviews\<map>.txt ("edge <units>": half the square, round the map's origin, north up).
+  * The client lays it under the radar's disc, turned with the view (15.3), under the commander's minimap (15.7) and under the
+    window's MAP tab (15.6), dimmed a little so the marks read. A map without the two files keeps today's plain dark radar.
+  * h9_st_rustwater has one (edge 27904).
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
@@ -1958,6 +2036,13 @@ countdown.
                                       (arp_h9_guard_foes, from each living player's team)
   st_hud                       1      server-drawn HUD lines (credits, tickets, commander, zones,     live
                                       votes, holds, respawn state) until the client's HUD strip comes
+  st_menu                      1      the Strategy window and the context menus (st_menu.amxx, 15.8)  live
+  st_menu_ctx                  1      the use key's context menus on Strategy's things                live
+  st_menu_wrist                1      the wrist comes up with the window (h9_anim on for the map)     map
+  st_menu_range                160    how far from the eye a context menu's thing may be              live
+  st_menu_hold                 0.4    seconds of E held on a vehicle, the truck or a zone for its menu live
+  st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
+  st_menu_rate                 12     menu commands a player's game may send a second                 live
 
 18.10b The world
   st_sandstorm_every           20     minutes between sandstorms (h9_weather_set sandstorm); 0 =      live
@@ -1973,6 +2058,7 @@ countdown.
   cl_h9_st_cam_dist            5000   the commander's view: the distance it starts at (800 to 14000)
   cl_h9_st_cam_edge            1      the commander's view: 1 the screen's edges pan it, 0 not
   cl_h9_st_cam_speed           1      the commander's view: the pan's speed, times (0.2 to 4)
+  cl_h9_sttab                  1      the Strategy window on the menu key (15.8); 0: the server's text menu
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)
@@ -1980,8 +2066,8 @@ countdown.
   st_rank_min_humans           4      proven humans needed on each side                               live
   st_rank_min_minutes          15     least match length for a rated result                           live
 
-Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>,
-.forfeit (the core's); admin commands amx_st_start (PENDING: 2.1), amx_st_end <side>,
+Chat and console commands (shortcuts: every one is a row of the Strategy window or a context menu, 15.8): .menu, .volunteer,
+.unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>, .forfeit (the core's); admin commands amx_st_start (PENDING: 2.1), amx_st_end <side>,
 amx_st_commander <player>.
 
 18.12 Only in Strategy: what is gated, and how (SETTLED: everything made for Strategy appears only in Strategy)
@@ -1997,6 +2083,8 @@ amx_st_commander <player>.
   * The respawn hooks (tsm_armed, the barracks cut-off through tsm_wave_seconds) and the sandstorm timer:
     only on a claimed map.
   * The buy-menu block and the kits: st_loadout, behind st_active().
+  * The menus (st_menu, 15.8): arp_menu, .menu and the use key are taken only behind st_active() and st_menu; elsewhere arp_menu
+    passes on to Apollo RP untouched, and the H9Ctx context menu's commands pass on unless one of st_menu's own menus is up.
   * The medpack (weapon 49): reTS makes it on h9_st_ maps only (as the torch and the kit); st_medic precaches
     its event, hooks it and runs its timers only there, and its natives answer 0 elsewhere.
   * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the

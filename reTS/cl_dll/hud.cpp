@@ -38,6 +38,7 @@
 #include "h9_ctxanim.h" // H9 contextual animations: H9CtxAnim_Init, H9CtxAnim_VidInit
 #include "h9_shielding.h" // H9 combat shielding: H9Shielding_Init, H9Shielding_VidInit
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
+#include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
 #include "ms/implanthud.h" // H9 adventure: MSImplantHud_Init, the implant meters and the neural load bar
@@ -518,6 +519,7 @@ void CHud::Init()
 	H9CarMenu_Init(); // H9: rally mode's car menu and shop, the H9RMoney, H9RParts and H9RCar messages (h9_carmenu.cpp)
 	H9ArpInv_Init(); // H9: Apollo RP's inventory and exchange windows, H9Inv and H9Trade, cl_h9_arpinv, cl_h9_inventory (h9_arpinv.cpp)
 	H9ArpCtx_Init(); // H9: the menu of the use key on a player, H9Ctx, cl_h9_ctxmenu (h9_arpctx.cpp); after the inventory window, so that it is drawn over it
+	H9StTab_Init(); // H9 Strategy: the Strategy menu on the menu key, H9StTab, cl_h9_sttab (h9_sttab.cpp); after the context menu, drawn over the commander's view
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
@@ -702,6 +704,7 @@ void CHud::VidInit()
 	H9CtxAnim_VidInit(); // H9: the contextual animations forget the last map's players; the same bridge (h9_ctxanim.cpp)
 	H9Shielding_VidInit(); // H9: nobody has combat shielding on until the server says so; the same bridge (h9_shielding.cpp)
 	H9ArpCtx_VidInit(); // H9: the context menu forgets the last map; the same bridge (h9_arpctx.cpp)
+	H9StTab_VidInit(); // H9 Strategy: the Strategy menu goes with the last map; the same bridge (h9_sttab.cpp)
 	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)
 	MSAbilityHud_VidInit(); // H9 adventure: the ability meters go with the last map; the same bridge (ms/abilityhud.cpp)

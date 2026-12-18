@@ -49,6 +49,7 @@
 #include "h9_vgui.h" // H9 VGUI: ESC closes a server's panel
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
+#include "h9_sttab.h"  // H9 Strategy tablet: its keys
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp: the cursor while any ARP window is up
 #include "h9_faction.h" // H9 faction window: its keys
 #include "h9_teamchat.h" // H9 Strategy: the team chat window's typing
@@ -1868,6 +1869,10 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 {
 	// H9 ARP context menu: while it is up, over everything else of H9's, it has ESC, the wheel and the number keys (h9_arpctx.cpp).
 	if (H9ArpCtx_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the Strategy menu has ESC, the digits, Tab, the arrows, Enter, the wheel and its own key while it is up (h9_sttab.cpp).
+	if (H9StTab_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 faction window: while it is up it has ESC, the wheel, the arrows and the typing of a name (h9_faction.cpp).

@@ -45,6 +45,7 @@
 #include <fakemeta>
 #include <hamsandwich>
 #include <st_api>
+#include <st_menu>   // the truck's context row: the command view (docs\STRATEGY.txt 15.8)
 
 #define PLUGIN  "ST Command"
 #define VERSION "0.1"
@@ -101,7 +102,7 @@ public plugin_natives()
 // The core's natives (ts_strategy missing: inert) and st_build's (missing: the view works without building).
 public native_filter(const name[], index, trap)
 {
-	if (!trap)
+	if (!trap || equal(name, "st_menu_", 8))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -974,4 +975,57 @@ public cmd_status(id, level, cid)
 		console_print(id, "  %s: game has the view %d, in it %d, camera at %.0f %.0f %.0f", name, g_client_ok[p], g_view[p], g_cam[p][0], g_cam[p][1], g_cam[p][2]);
 	}
 	return PLUGIN_HANDLED;
+}
+
+/* ---- the command truck's context row (st_menu, include\st_menu.inc; docs\STRATEGY.txt 15.8) ---------------------------------- */
+
+/// E held on the side's truck: the commander's view, with the reason when it cannot be had now.
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || kind != ST_CTX_TRUCK || !st_is_commander(id))
+	{
+		return;
+	}
+	new reason[96];
+	if (why_not(id, reason, charsmax(reason)))
+	{
+		new note[34];
+		if (containi(reason, "deployed") != -1)
+		{
+			copy(note, charsmax(note), "Deploy the truck first");
+		}
+		else if (containi(reason, "no command truck") != -1)
+		{
+			copy(note, charsmax(note), "No command truck");
+		}
+		else if (containi(reason, "opens once") != -1)
+		{
+			copy(note, charsmax(note), "Once the match starts");
+		}
+		else if (containi(reason, "Go to") != -1)
+		{
+			copy(note, charsmax(note), "Stand at the truck");
+		}
+		else
+		{
+			copy(note, charsmax(note), "Not now");
+		}
+		st_menu_row(0, "Command view", note);
+	}
+	else
+	{
+		st_menu_row(STM_ON, "Command view", "tap E", "", "view");
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (active() && tab == -1 && equal(action, "view"))
+	{
+		st_menu_close(id);
+		if (!g_view[id])
+		{
+			toggle(id);
+		}
+	}
 }

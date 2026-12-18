@@ -74,6 +74,7 @@
 #include <fakemeta>
 #include <st_api>
 #include <st_field>     // ST_BSTATE_WRECK
+#include <st_menu>      // .units opens the Strategy window's Units tab where the game draws it (docs\STRATEGY.txt 15.8)
 
 #define PLUGIN  "ST Units"
 #define VERSION "0.1"
@@ -159,9 +160,9 @@ public plugin_natives()
 /// Lets every st_* native be missing instead of refusing to load: called at run time, a missing one answers 0, which every caller reads as "not Strategy".
 public native_filter(const name[], index, trap)
 {
-	if (!trap)
+	if (!trap || equal(name, "st_menu_", 8))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_menu missing: the units menu stands (every call is behind st_menu_live)
 	}
 	if (equal(name, "st_vehicle_", 11))
 	{
@@ -1711,7 +1712,7 @@ public cmd_menu(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	if (may_command(id))
+	if (may_command(id) && !(st_menu_live() && st_menu_open(id, ST_TAB_UNITS)))
 	{
 		show_page(id, PAGE_MAIN);
 	}

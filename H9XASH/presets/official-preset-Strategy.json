@@ -233,31 +233,37 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "e84306db7a14268d82899361df2d1fb20d8772f0a118e6e4cf66d84b0ea44831",
+      "sha256": "22de22de619ddf5b13cab357558d11284fed8bbbfc9238162c4fcb5be8846efa",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_command.amxx",
-      "sha256": "44c2a12c7d988a1830a36d87d57f257d1315ea7e90512ccbc80bb97d7de5bdcf",
+      "sha256": "b21c60032c29fb081a8d9e2d67be94edf77e2fd99a595261b637d2668cc9abf1",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_factory.amxx",
-      "sha256": "267cbeef4ac4873a627201b057ce2c41a2fa6d2dc078511c130060f8b4612477",
+      "sha256": "321b08f2733c6ca9ffd8425f7e635a19b85bc56100bd82ccce34e66892dd5581",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "7d6168c52636081825d1f76a6d8a9e929a4a9fc0aa2a3915a94eaadfcce4e0dc",
+      "sha256": "3163165a071ee2f71926f7ed3f3f2fda26948d28b11a85238d07173ab6a4605b",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_medic.amxx",
       "sha256": "58e0f73fafe7fa32882378d898a1a913db5e44c2ca0a3d1300f755ce429c895f",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_menu.amxx",
+      "sha256": "6fe5bcca9d90a0bd0a5adf649792d2cbea8c049c73e2f9aba8c338b56eb11298",
       "note": "build 1.74"
     },
     {
@@ -275,7 +281,7 @@
     {
       "kind": "amxx",
       "file": "st_units.amxx",
-      "sha256": "5ef84ca004347976bf26ca0f84e6e8e0de1640abe33a1f065e01a6b5bc821552",
+      "sha256": "a40b455bcab47128d5fb61b2e3df24df1672a9fe07e67d71d574a3dfa8f037eb",
       "note": "build 1.74"
     },
     {
@@ -347,7 +353,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "3efcaec578b2977e7e130418242994b77265f8e7805a2b6daee2c9faa8a2a735",
+      "sha256": "8a44ba5e1f2da25114783e2d7e82ccc41248ae8f78f5cc68f52afb90a25db50b",
       "note": "build 1.74"
     },
     {

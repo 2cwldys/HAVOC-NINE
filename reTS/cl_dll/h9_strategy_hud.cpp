@@ -52,6 +52,9 @@ bool s_bRadarShown; // drawn this frame: the kill feed stands left of it
 RadarBox s_box;
 int s_iMarkerSpr, s_iGlowSpr; // handles on this map, 0 not loaded
 float s_flSprTry;
+Overview s_ov;          // the map's overview (gfx/overviews/<map>.spr and .txt), 15.9
+int s_iOverviewSpr;     // its handle, 0 none
+bool s_bOverviewTried;  // looked for on this map
 
 float Value(cvar_t* c, float dflt) { return c ? c->value : dflt; }
 
@@ -68,6 +71,44 @@ void CheckLevel()
 	Clear(s_m);
 	s_iMarkerSpr = s_iGlowSpr = 0;
 	s_flSprTry = 0;
+	s_ov = Overview();
+	s_iOverviewSpr = 0;
+	s_bOverviewTried = false;
+}
+
+// The map's overview, looked for once a map on a Strategy map: gfx/overviews/<map>.spr with its edge in <map>.txt. A map without them keeps
+// the plain dark radar.
+void EnsureOverview()
+{
+	if (s_bOverviewTried || !s_bStMap)
+		return;
+	s_bOverviewTried = true;
+	char base[64];
+	const char* slash = strrchr(s_level, '/');
+	snprintf(base, sizeof(base), "%s", slash ? slash + 1 : s_level);
+	char* dot = strrchr(base, '.');
+	if (dot)
+		*dot = 0;
+	char path[128];
+	snprintf(path, sizeof(path), "gfx/overviews/%s.txt", base);
+	int len = 0;
+	byte* text = gEngfuncs.COM_LoadFile(path, 5, &len);
+	if (!text)
+		return;
+	char buf[512];
+	const int n = len < (int)sizeof(buf) - 1 ? len : (int)sizeof(buf) - 1;
+	memcpy(buf, text, n);
+	buf[n] = 0;
+	gEngfuncs.COM_FreeFile(text);
+	const float edge = OverviewEdge(buf);
+	snprintf(path, sizeof(path), "gfx/overviews/%s.spr", base);
+	const int spr = edge > 0.0f ? LoadSprite(path) : 0;
+	if (spr)
+	{
+		s_ov.have = true;
+		s_ov.edge = edge;
+		s_iOverviewSpr = spr;
+	}
 }
 
 // A sprite of the game's own folder, loaded once a map (one that is missing is asked for again every ten seconds, not every frame).
@@ -159,6 +200,36 @@ struct EngineCanvas : Canvas
 		gEngfuncs.pTriAPI->End();
 		gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 		gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+	}
+	// The overview laid in the radar's disc: a fan of triangles whose corners take the texture at the world points under them.
+	bool Backdrop(const RadarBox& b, const View& v) override
+	{
+		EnsureOverview();
+		struct model_s* spr = s_ov.have ? SpriteModel(s_iOverviewSpr) : nullptr;
+		if (!spr || b.radius < 8 || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, 0))
+			return false;
+		const int SEGS = 48;
+		gEngfuncs.pTriAPI->CullFace(TRI_NONE);
+		gEngfuncs.pTriAPI->RenderMode(kRenderTransTexture);
+		gEngfuncs.pTriAPI->Begin(TRI_TRIANGLE_FAN);
+		auto put = [&](float px, float py) {
+			float wx, wy, u, t;
+			FromRadar(v, b, px, py, wx, wy);
+			OverviewUV(s_ov, wx, wy, u, t);
+			gEngfuncs.pTriAPI->Color4f(1.0f, 1.0f, 1.0f, 0.92f);
+			gEngfuncs.pTriAPI->TexCoord2f(u, t);
+			gEngfuncs.pTriAPI->Vertex3f(px, py, 0);
+		};
+		put((float)b.cx, (float)b.cy);
+		for (int i = 0; i <= SEGS; i++)
+		{
+			const float a = i * 6.2831853f / SEGS;
+			put(b.cx + cosf(a) * b.radius, b.cy + sinf(a) * b.radius);
+		}
+		gEngfuncs.pTriAPI->End();
+		gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
+		gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+		return true;
 	}
 	int Width() override { return ScreenWidth; }
 	int Height() override { return ScreenHeight; }
@@ -397,6 +468,39 @@ void H9Strategy_SetTopDown(bool on)
 const h9st::Model& H9Strategy_Model()
 {
 	return s_m;
+}
+
+void H9Strategy_DrawMap(int x, int y, int w, int h)
+{
+	if (!s_bInited || w < 32 || h < 32)
+		return;
+	CheckLevel();
+	EnsureOverview();
+	static Model live;
+	live = s_m;
+	LiveUnits(live);
+	RadarBox b;
+	b.radius = (w < h ? w : h) / 2 - 6;
+	b.cx = x + w / 2;
+	b.cy = y + h / 2;
+	View v = MapView(live, s_ov);
+	Painter pt(s_Canvas, ThemeLook());
+	const float now = gEngfuncs.GetClientTime();
+	pt.Radar(live, v, b, now);
+	// the player himself: his arrow where he stands, the way he looks
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local)
+	{
+		Vector angles;
+		gEngfuncs.GetViewAngles((float*)angles);
+		float px, py;
+		if (ToRadar(v, b, local->origin[0], local->origin[1], px, py))
+		{
+			const float ps = b.radius >= 150 ? 3.0f : 2.0f;
+			pt.Arrow(px, py, 7.0f * ps + 2, ScreenHeading(v, angles[1]), pt.look.dark, 220);
+			pt.Arrow(px, py, 7.0f * ps, ScreenHeading(v, angles[1]), SELF, 255);
+		}
+	}
 }
 
 void H9Strategy_Init()

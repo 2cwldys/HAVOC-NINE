@@ -278,6 +278,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
 | `cl_h9_teamchat` | `1` | the team chat window (1): say_team in a window of its own, a copy of ARP's OOC panel (its size is cl_h9_arphud_ooc_wide, _lines and _msglines), titled [TEAM]; your say_team | client library |
 | `cl_h9_teamchat_global` | `1` | 1: global chat is shown in the team chat window too, "[ALL]" before it, each name in its team's colour, and not in the chat area; 0: the window holds team chat only and global | client library |
 | `cl_h9_tts` | `1` | Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never. | client library |
@@ -735,6 +736,20 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_medpack_recharge` | `0` | seconds for one charge to come back on its own; 0 only the Armory and a spawn refill |
 | `st_medpack_retry` | `1.5` | seconds after a broken-off heal before the next |
 | `st_medpack_self` | `50` | a medic's heal of himself (the medpack's right button), in percent of a heal |
+
+#### st_menu
+
+`src/st_menu.sma`. Config: `ts_strategy.cfg`. 7 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_menu` | `1` | 1: the Strategy window on the menu key and the context menus; 0: the chat commands and their menus only |
+| `st_menu_ctx` | `1` | 1: the use key's context menus on Strategy's things; 0: E as it was |
+| `st_menu_hold` | `0.4` | seconds of E held on a vehicle, the truck or open ground in a zone for its menu (a tap still boards) |
+| `st_menu_range` | `160` | how far from the eye a context menu's thing may be |
+| `st_menu_rate` | `12` | menu commands a player's game may send a second |
+| `st_menu_tap` | `0.3` | a press of E shorter than this is a tap |
+| `st_menu_wrist` | `1` | 1: the wrist comes up with the window (h9_anim on for the map) |
 
 #### st_radar
 

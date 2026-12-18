@@ -98,6 +98,7 @@
 #include <tsm_api>
 #define ST_CORE
 #include <st_api>
+#include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 
 #define PLUGIN  "TS Strategy"
 #define VERSION "0.1"
@@ -338,9 +339,9 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap)
+	if (!trap || equal(name, "st_menu_", 8))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live)
 	}
 	if (equal(name, "tsm_", 4))
 	{
@@ -1773,6 +1774,10 @@ public cmd_vote(id)
 	{
 		return PLUGIN_HANDLED;
 	}
+	if (st_menu_live() && st_menu_open(id, ST_TAB_TEAM))
+	{
+		return PLUGIN_HANDLED;   // the Strategy window's Team tab, where the vote and the mutiny are rows
+	}
 	if (g_mut_open[side])
 	{
 		mutiny_menu(id);
@@ -2596,6 +2601,10 @@ public cmd_spawn(id)
 	{
 		choose_spawn(id, str_to_num(arg));
 		return PLUGIN_HANDLED;
+	}
+	if (st_menu_live() && st_menu_open(id, ST_TAB_SPAWN))
+	{
+		return PLUGIN_HANDLED;   // the Strategy window's Spawn tab where the game draws it
 	}
 	new menu = menu_create("\yWhere you respawn", "spawn_menu_pick");
 	menu_additem(menu, g_spawn_choice[id] ? "Automatic (the first barracks)" : "Automatic (the first barracks) \y<", "0");
@@ -4090,4 +4099,201 @@ public nat_spawn_choose(plugin, params)
 	}
 	g_spawn_choice[id] = h;
 	return 1;
+}
+
+/* ---- the Strategy window's Team tab (st_menu, include\st_menu.inc; docs\STRATEGY.txt 15.8) ----------------------------------- */
+/* The chair, the vote, the mutiny and the volunteers as rows: every one carried out by the very functions the chat commands call. */
+
+public st_menu_build(id, tab, page)
+{
+	if (!g_active || tab != ST_TAB_TEAM || page != 0)
+	{
+		return;
+	}
+	new side = side_of(id);
+	if (side < 1)
+	{
+		return;
+	}
+	new cmdr = g_commander[side];
+	new cname[32], note[34], label[32], action[12];
+	if (cmdr)
+	{
+		get_user_name(cmdr, cname, charsmax(cname));
+	}
+	st_menu_row(STM_HEAD, "Commander", cmdr ? cname : "empty chair");
+	new Float:now = get_gametime();
+	if (g_mut_open[side] && cmdr)
+	{
+		new left = max(floatround(g_mut_end[side] - now, floatround_ceil), 0);
+		new yes = 0, voters = 0;
+		new maxp = get_maxplayers();
+		for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
+		{
+			if (v != cmdr && is_human(v) && side_of(v) == side)
+			{
+				voters++;
+				if (g_mut_vote[v] == 1)
+				{
+					yes++;
+				}
+			}
+		}
+		formatex(note, charsmax(note), "%d of %d yes, %d s", yes, voters, left);
+		if (cmdr != id)
+		{
+			formatex(label, charsmax(label), "Mutiny: remove %s", cname);
+			st_menu_row(STM_ON | STM_RED | (g_mut_vote[id] == 1 ? STM_SEL : 0), label, note, "A majority of your side's humans removes the commander.", "mut1");
+			st_menu_row(STM_ON | (g_mut_vote[id] == 2 ? STM_SEL : 0), "Keep him", g_mut_vote[id] == 2 ? "your vote" : "", "", "mut2");
+		}
+		else
+		{
+			st_menu_row(0, "A mutiny vote is on you", note, "Your side votes whether you stay. Lead well.");
+		}
+		return;
+	}
+	if (g_vote_stage[side] != VS_NONE)
+	{
+		new stage = g_vote_stage[side];
+		new left = max(floatround(g_vote_end[side] - now, floatround_ceil), 1);
+		formatex(note, charsmax(note), "%d s left", left);
+		st_menu_row(STM_HEAD | STM_GAP, stage == VS_VOLUNTEER ? "Stand now" : (stage == VS_DRAFT ? "Draft a commander" : "Vote"), note);
+		if (!g_volunteer[id] && stage != VS_DRAFT)
+		{
+			st_menu_row(g_barred[id] ? 0 : STM_ON, "Stand for commander", g_barred[id] ? "You were voted out" : "",
+				"Put yourself up for commander: your side votes among those who stand.", "stand");
+		}
+		if (stage != VS_VOLUNTEER)
+		{
+			new ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS];
+			new n = candidates(side, ids, votes, vol, line);
+			for (new i = 0; i < n && i < 8; i++)   // with the two headings, Stand and Close: the page's twelve rows
+			{
+				get_user_name(ids[i], cname, charsmax(cname));
+				formatex(label, charsmax(label), "%s", cname);
+				formatex(note, charsmax(note), "%d vote%s%s", votes[i], votes[i] == 1 ? "" : "s", g_vote_for[id] == ids[i] ? ", yours" : "");
+				formatex(action, charsmax(action), "v%d", get_user_userid(ids[i]));
+				st_menu_row(STM_ON | (g_vote_for[id] == ids[i] ? STM_SEL : 0), label, note, "Your vote for your side's commander. Change it until the vote ends.", action);
+			}
+		}
+		return;
+	}
+	if (g_phase == ST_PHASE_LOBBY)
+	{
+		if (g_volunteer[id])
+		{
+			st_menu_row(STM_ON, "Stop standing", "you stand", "Take back your name from the commander vote.", "unstand");
+		}
+		else
+		{
+			st_menu_row(g_barred[id] ? 0 : STM_ON, "Stand for commander", g_barred[id] ? "You were voted out" : "",
+				"Put yourself up for commander: the vote opens when the match begins.", "stand");
+		}
+		return;
+	}
+	if (cmdr == id)
+	{
+		st_menu_row(STM_ON | STM_CONFIRM | STM_RED, "Resign", "step down", "Leave the chair: your side votes a new commander.", "resign");
+		return;
+	}
+	if (!cmdr)
+	{
+		new bool:may = g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY && !g_mutinied[id] && is_human(id);
+		st_menu_row(may ? STM_ON : 0, "Take the empty chair", g_mutinied[id] ? "You were voted out" : (may ? "" : "Not now"),
+			"Become your side's commander: the first to ask takes it.", "chair");
+		return;
+	}
+	new term = floatround(now - g_term_start[side], floatround_floor);
+	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, get_pcvar_num(g_cv_mut_grace),
+		floatround(g_mut_next[side] - now, floatround_ceil), floatround(g_mut_pnext[id] - now, floatround_ceil),
+		side_humans(side), get_pcvar_num(g_cv_mut_min));
+	switch (why)
+	{
+		case ST_MUTINY_OK: note[0] = EOS;
+		case ST_MUTINY_OFF: copy(note, charsmax(note), "Off on this server");
+		case ST_MUTINY_FEW: copy(note, charsmax(note), "Too few players");
+		case ST_MUTINY_GRACE: formatex(note, charsmax(note), "In %d s", max(get_pcvar_num(g_cv_mut_grace) - term, 1));
+		case ST_MUTINY_SIDE: formatex(note, charsmax(note), "Again in %d s", floatround(g_mut_next[side] - now, floatround_ceil));
+		default: formatex(note, charsmax(note), "Again in %d s", floatround(g_mut_pnext[id] - now, floatround_ceil));
+	}
+	st_menu_row(why == ST_MUTINY_OK ? (STM_ON | STM_CONFIRM | STM_RED) : 0, "Start a mutiny vote", note,
+		"A majority of your side's humans removes the commander. Use it when he lets the side down.", "mutiny");
+}
+
+public st_menu_status(id)
+{
+	if (!g_active)
+	{
+		return;
+	}
+	new side = side_of(id);
+	if (side >= 1 && (g_mut_open[side] || g_vote_stage[side] != VS_NONE))
+	{
+		st_menu_alert(ST_TAB_TEAM);
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!g_active || tab != ST_TAB_TEAM)
+	{
+		return;
+	}
+	new side = side_of(id);
+	if (side < 1)
+	{
+		return;
+	}
+	if (equal(action, "stand"))
+	{
+		volunteer(id);
+		st_menu_note(id, STM_NOTE_DONE, "You stand for commander.");
+	}
+	else if (equal(action, "unstand"))
+	{
+		cmd_unvolunteer(id);
+		st_menu_note(id, STM_NOTE_DONE, "You no longer stand.");
+	}
+	else if (equal(action, "resign"))
+	{
+		cmd_resign(id);
+		st_menu_close(id);
+	}
+	else if (equal(action, "chair"))
+	{
+		cmd_command(id);
+		if (g_commander[side] == id)
+		{
+			st_menu_note(id, STM_NOTE_DONE, "You command your side now: your tabs are open.");
+		}
+	}
+	else if (equal(action, "mutiny"))
+	{
+		cmd_mutiny(id);
+	}
+	else if (equal(action, "mut", 3))
+	{
+		if (g_mut_open[side] && g_commander[side] != id && is_human(id))
+		{
+			g_mut_vote[id] = (action[3] == '1') ? 1 : 2;
+			st_menu_note(id, STM_NOTE_DONE, "Your vote counts.");
+			mutiny_check(side, false);
+		}
+	}
+	else if (action[0] == 'v')
+	{
+		new who = find_player("k", str_to_num(action[1]));
+		if (g_vote_stage[side] == VS_NONE || !who || !candidate_ok(who, side, g_vote_stage[side]))
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "That player can no longer command your side.");
+			return;
+		}
+		g_vote_for[id] = who;
+		new wn[32];
+		get_user_name(who, wn, charsmax(wn));
+		st_menu_note(id, STM_NOTE_DONE, "Your vote: %s.", wn);
+		vote_check(side, false);
+	}
+	#pragma unused page
+	#pragma unused ent
 }

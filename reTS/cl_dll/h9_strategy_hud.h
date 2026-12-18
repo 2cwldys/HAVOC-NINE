@@ -32,3 +32,7 @@ namespace h9st
 struct Model;
 }
 const h9st::Model& H9Strategy_Model();
+
+// The Strategy map (docs\STRATEGY.txt 15.6, 15.9) in a box of the screen: the map's overview under the radar's drawing, north up, the
+// whole field; the player's own arrow where he stands. The Strategy window's map tab draws it (h9_sttab.cpp).
+void H9Strategy_DrawMap(int x, int y, int w, int h);

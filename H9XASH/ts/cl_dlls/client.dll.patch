@@ -57,9 +57,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 182)
                 the build of 2026-12-18 (the merge of origin/main into strategy-mode) is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 183)
                 the build of 2026-12-18 12:00 is both targets, on the strategy-mode branch from the shared tree (the Strategy UI pass's work then under way, items 184 and on, is in it), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client (item 190)
-Size          : 3267072 bytes
-SHA256        : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
-MD5           : DCAB61153B29C00C2E48C0CD46EB0C6D
+                the build of 2026-12-18 12:15 is target client alone, on the strategy-mode branch from the shared tree after a39fee9c, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (items 184 to 187)
+Size          : 3273216 bytes
+SHA256        : D3C34C27388E8FD7C57DEDDC8CC7B67485ADC46768A46A3E931EA7074A2C00BF
+MD5           : 42701C4BEA8892D8600E59A1614A688D
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2858,3 +2859,49 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : DCAB61153B29C00C2E48C0CD46EB0C6D
     client.dll SHA256 : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
+
+184. Strategy's window on the menu key: tabs, live chips, rows, help, confirmations (2026-12-18; docs\STRATEGY.txt 15.8; with st_menu.amxx;
+   branch strategy-mode)
+   Inert until the server sends H9StTab, and only while Strategy's HELLO stands on an h9_st_ map: every other mode is as before, and on
+   them arp_menu is Apollo RP's menu exactly as it was (st_menu passes it on off a Strategy map).
+   h9_sttab_model.h (new, no engine): the message H9StTab read into a model (OPEN, TABS, CHIPS, ROWS, TIP, NOTE, CLOSE; the bytes at the
+   top of the file), every index and string checked and cut to the client's limits (9 tabs, 6 chips, 12 rows, 95-character help lines),
+   the byte reader and the row flags shared with the ARP context menu (h9_arpctx_model.h). h9_sttab_ui.h (new): the layout (a heading
+   with the side and the commander, the chips, the tab strip with an icon a tab, the rows at the left, the detail pane at the right,
+   the answer line), the mouse and the keys (a tab or a row, a greyed row says why, a costly or destructive row armed by the first
+   click and chosen by a second within 3 s, Tab and the arrows, Enter, the wheel, ESC, a right click, the menu key), the sounds an
+   action asks for, and the drawing over arpctx::CtxCanvas: the ARP windows' panel, rail and band, corner brackets, a hover bar, a
+   white flash on a chosen row, a scan line as it opens, the help line wrapped to the pane. h9_sttab.cpp, .h (new): the message, the
+   canvas (the blended fill and the HUD font in the player's theme colour), the cursor, the mouse (inputw32.cpp, before the
+   commander's view), the keys (TeamFortressViewport::KeyInput, after the context menu), the game's own menu sounds for a click, a tab,
+   an armed row, a refusal and the server's answer, at most 10 commands a second ("sttab pick|tab|close <serial> ..."), and the hello
+   "sttab_hello 1" once Strategy's HELLO comes (and once more 10 s later). cl_h9_sttab (1; 0: the server's text menu),
+   cl_h9_sttab_state. hud.cpp (Init, VidInit).
+   tests: sttab_test 165 checks, 0 failed (the messages and every refusal, the cuts, a refresh keeping an armed row, the clicks, the
+   confirm and its lapse, the tabs, the keys, the layout on five screens, the longest help line fitting the pane at each);
+   render_sttab draws the previews (export-weapons\strategy\previews\ui) with the very Painters.
+
+185. The window's MAP tab: the Strategy map (2026-12-18; docs\STRATEGY.txt 15.6; branch strategy-mode)
+   A tab the server marks T_MAP has the map in the body and its rows (the zones) beside it: h9_sttab_ui.h's Painter calls a hook for the
+   box, h9_strategy_hud.cpp's H9Strategy_DrawMap draws the radar's own drawing there for the whole field (h9_strategy_calc.h MapView:
+   north up, round the overview's middle out to its edge, or round the zones out to the farthest thing the feed has) and the player's
+   arrow where he stands, the way he looks.
+
+186. The map's overview under the radar, the commander's minimap and the MAP tab (2026-12-18; docs\STRATEGY.txt 15.9; branch
+   strategy-mode)
+   gfx\overviews\<map>.spr and <map>.txt ("edge <units>", tools\strategy\overview_sprite.py), looked for once a map on an h9_st_ map;
+   h9_strategy_draw.h's Canvas has Backdrop, which the radar calls after its dark disc: the engine's canvas lays the sprite in the disc
+   as a fan of 48 triangles whose corners take the texture at the world points under them (h9_strategy_calc.h FromRadar, the radar's
+   transform inverted, and OverviewUV), at 0.92 alpha, then a little dark over it so the marks read. Turned with the view on the radar,
+   north up on the minimap and the MAP tab. A map without the files keeps the plain dark radar. h9_st_rustwater's ships with it.
+
+187. The wrist comes up with the Strategy window (2026-12-18; docs\STRATEGY.txt 15.8; branch strategy-mode)
+   h9_ctxanim.cpp: H9ArpWindow_IsUp counts the Strategy window, so the cursor is the player's and his left wrist comes up with its
+   light while it is open, as for Apollo RP's windows (the E context menus on Strategy's things are the ARP context menu's own window,
+   item 42, and raise it already). The server turns the animations on for a Strategy map (st_menu: h9_anim on 1).
+   One build for items 184 to 187. Tests of this build: sttab_test 165 checks, 0 failed; test_arpctx 41015 checks, 0 failed;
+   strategy_test 420 checks, 0 failed; commander_test 3536 checks, 0 failed; vgui_mouse_test 35 checks, 0 failed. Not seen in a game
+   yet.
+
+    client.dll MD5 : 42701C4BEA8892D8600E59A1614A688D
+    client.dll SHA256 : D3C34C27388E8FD7C57DEDDC8CC7B67485ADC46768A46A3E931EA7074A2C00BF

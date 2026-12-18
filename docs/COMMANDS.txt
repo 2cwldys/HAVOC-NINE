@@ -5161,6 +5161,32 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  over them: [base], [node] and [zone] sections, one line an entity of the
  map's own "key" "value" pairs, matched by team, targetname or letter.
 
+ STRATEGY'S MENUS  (st_menu.amxx; docs\STRATEGY.txt 15.8)
+
+ Every Strategy action is a row of the Strategy window or of a context
+ menu; the chat commands below and above stay as shortcuts.
+
+ arp_menu (the menu key, M)  /  st_menu  /  .menu     (console / chat)
+     On a Strategy map: the Strategy window (its tab from last time, the
+     map the first time): MAP, LOADOUT, SPAWN, TEAM, and for the commander
+     BUILD, VEHICLES, RESEARCH, UNITS, RAZE. Click a tab or press Tab or
+     the arrows; click a row or press its number; a red row asks for a
+     second click; ESC, a right click or the menu key closes it. A game
+     without the window gets a text menu of the same tabs. On any other
+     map arp_menu is Apollo RP's menu, as it always was.
+ E (the use key) on Strategy's things
+     A tap on a teammate, an AI unit of your side, a building, a frame or a
+     node: its context menu (heal, orders, repair, raze, the kit, a
+     refinery...). Holding E on a frame or a damaged building builds and
+     repairs as before. On a vehicle or the truck a tap boards it (the
+     commander: the command view) as before; HOLD E for its menu (seats,
+     refit, deploy). Hold E on open ground in a zone for the zone's.
+ sttab_hello <protocol>  /  sttab pick|tab|close <serial> [n]
+     Sent by H9's client.dll itself: it draws the window / a row or a tab
+     chosen, the window closed.
+ amx_st_menu                     (admin console)
+     Who has the window or a context menu open, and what each game draws.
+
  STRATEGY'S KITS AND SPAWN SCREEN  (st_loadout.amxx; docs\STRATEGY.txt 10, 11.3)
 
  .loadout  /  .kit  /  st_loadout_menu     (chat / console)
@@ -5796,6 +5822,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  saved
  cl_h9_st_cam_speed <0.2-4>      the commander's view: how fast it pans (1).
                                  H9's client.dll; saved
+ cl_h9_sttab 0|1                 Strategy's window on the menu key (1); 0: the
+                                 server's text menu. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 15.8)
+ cl_h9_sttab_state               what the Strategy window holds now (its
+                                 tabs, rows and serial), in the console
  cl_h9_veh_chase 0|1             Strategy's vehicles: 0 your view from your
                                  seat's eye, 1 from behind the vehicle (R in a
                                  vehicle switches it). H9's client.dll; saved
@@ -7819,6 +7850,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       itself; 0: never
  st_ai_leash               600        how far from its point an AI defender
                                       chases
+
+ STRATEGY'S MENUS  (st_menu.amxx; docs\STRATEGY.txt 15.8)
+
+ st_menu                   1          1: the Strategy window on the menu key
+                                      and the context menus; 0: the chat
+                                      commands and their menus only
+ st_menu_ctx               1          1: the use key's context menus on
+                                      Strategy's things; 0: E as it was
+ st_menu_wrist             1          1: the wrist comes up with the window
+                                      (h9_anim on for the map)
+ st_menu_range             160        how far from the eye a context menu's
+                                      thing may be
+ st_menu_hold              0.4        seconds of E held on a vehicle, the
+                                      truck or open ground in a zone for its
+                                      menu (a tap still boards)
+ st_menu_tap               0.3        a press of E shorter than this is a tap
+ st_menu_rate              12         menu commands a player's game may send
+                                      a second
 
  STRATEGY'S COMMANDER'S VIEW AND MARKS  (st_command.amxx and the core; their
  cvars are in configs\ts_strategy.cfg)

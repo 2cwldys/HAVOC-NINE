@@ -59,6 +59,8 @@
 #include <nvault>
 #include <tsm_api>
 #include <st_api>
+#include <st_field>
+#include <st_menu>
 #include <h9_vgui>
 #include <h9_clientid>
 
@@ -145,6 +147,10 @@ public plugin_natives()
 /// ts_strategy's and ts_matchmode's natives may be missing: the plugin then stays inert. st_building_info is asked of the core.
 public native_filter(const name[], index, trap)
 {
+	if (equal(name, "st_menu_", 8))
+	{
+		return PLUGIN_HANDLED;   // st_menu missing: no Strategy window, the menus below stand (every call is behind st_menu_live)
+	}
 	if (equal(name, "st_medpack_", 11))
 	{
 		g_have_medic = false;
@@ -890,7 +896,11 @@ public task_open_death(task)
 	if (valid_id(id) && !is_user_alive(id) && active())
 	{
 		g_edit_cls[id] = 0;
-		show_main(id, -1);
+		// the Strategy window's Loadout tab where the game draws it (st_menu, docs\STRATEGY.txt 15.8), else the kit menu
+		if (!(st_menu_live() && st_menu_open(id, ST_TAB_LOADOUT)))
+		{
+			show_main(id, -1);
+		}
 	}
 }
 
@@ -1440,12 +1450,31 @@ public class_key(id, key)
 	{
 		return PLUGIN_HANDLED;
 	}
+	new msg[80];
+	if (!pick_class(id, c, msg, charsmax(msg)))
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", msg);
+		show_class(id);
+		return PLUGIN_HANDLED;
+	}
+	if (msg[0])
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", msg);
+	}
+	show_main(id, -1);
+	return PLUGIN_HANDLED;
+}
+
+/// Picks class c for a player (the kit menu's and the Strategy window's): false with the reason when the side has all it may. msg says what
+/// happens, "" when nothing changes.
+bool:pick_class(id, c, msg[], len)
+{
+	msg[0] = EOS;
 	new playing = player_class(id), lim = class_limit(c);
 	if (lim > 0 && !St_ClassOpen(lim, class_taken(c, player_side(id), id), c == playing))
 	{
-		client_print(id, print_chat, "[STRATEGY] Your side has all the %ss it may (%d).", g_class_name[c], lim);
-		show_class(id);
-		return PLUGIN_HANDLED;
+		formatex(msg, len, "Your side has all the %ss it may (%d).", g_class_name[c], lim);
+		return false;
 	}
 	g_edit_cls[id] = c;
 	g_last_cls[id] = c;
@@ -1458,15 +1487,14 @@ public class_key(id, key)
 	{
 		tsm_set_class(id, c);
 		g_next_cls[id] = 0;
-		client_print(id, print_chat, "[STRATEGY] You respawn as %s.", g_class_name[c]);
+		formatex(msg, len, "You respawn as %s.", g_class_name[c]);
 	}
 	else
 	{
 		g_next_cls[id] = c;
-		client_print(id, print_chat, "[STRATEGY] You are %s from your next spawn.", g_class_name[c]);
+		formatex(msg, len, "You are %s from your next spawn.", g_class_name[c]);
 	}
-	show_main(id, -1);
-	return PLUGIN_HANDLED;
+	return true;
 }
 
 show_slot(id, slot)
@@ -1508,29 +1536,45 @@ public slot_key(id, key)
 		show_main(id, -1);
 		return PLUGIN_HANDLED;
 	}
-	new cls = edit_class(id), side = player_side(id);
-	new mask = (side >= 1) ? g_research[side] : 0;
-	new row = St_KitRow(cls, slot, key);
-	if (row < 0)
+	new msg[80];
+	if (!pick_option(id, slot, key, msg, charsmax(msg)))
 	{
+		if (msg[0])
+		{
+			client_print(id, print_chat, "[STRATEGY] %s", msg);
+		}
 		show_slot(id, slot);
 		return PLUGIN_HANDLED;
+	}
+	show_main(id, -1);
+	return PLUGIN_HANDLED;
+}
+
+/// Picks option opt of a slot of the class the window shows: false (with the reason, or "" for no such option) when it cannot be had.
+bool:pick_option(id, slot, opt, msg[], len)
+{
+	msg[0] = EOS;
+	new cls = edit_class(id), side = player_side(id);
+	new mask = (side >= 1) ? g_research[side] : 0;
+	new row = St_KitRow(cls, slot, opt);
+	if (row < 0)
+	{
+		return false;
 	}
 	if (!St_KitOpen(row, mask))
 	{
-		client_print(id, print_chat, "[STRATEGY] That needs your side's %s research.", g_res_name[St_KitField(row, ST_KF_NEED)]);
-		show_slot(id, slot);
-		return PLUGIN_HANDLED;
+		formatex(msg, len, "That needs your side's %s research.", g_res_name[St_KitField(row, ST_KF_NEED)]);
+		return false;
 	}
-	g_want[id][cls][slot] = key;
+	g_want[id][cls][slot] = opt;
 	g_last_cls[id] = cls;
 	save_kit(id);
 	if (cls == player_class(id) && apply_now(id))
 	{
 		give_now(id);
+		copy(msg, len, "Your kit is on.");
 	}
-	show_main(id, -1);
-	return PLUGIN_HANDLED;
+	return true;
 }
 
 show_spawn(id)
@@ -1658,7 +1702,10 @@ public cmd_loadout(id)
 	if (valid_id(id) && !is_user_bot(id))
 	{
 		g_edit_cls[id] = 0;
-		show_main(id, -1);
+		if (!(st_menu_live() && st_menu_open(id, ST_TAB_LOADOUT)))
+		{
+			show_main(id, -1);
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -1878,4 +1925,330 @@ public nat_class_time(plugin, params)
 		return 0;
 	}
 	return g_class_secs[id][c];
+}
+
+/* ---- the Strategy window's Loadout and Spawn tabs, and the Armory's and the barracks' context rows (st_menu, STRATEGY 15.8) ---- */
+
+new const g_class_tip[ST_KIT_CLASSES + 1][] = {"",
+	"Rifles and grenades: the front line.",
+	"Builds and repairs twice as fast; places towers, barricades, his sentry.",
+	"A long rifle, and the designator that marks targets.",
+	"The heavy guns: holds a line and breaks vehicles.",
+	"Shotguns and demolition charges for enemy buildings.",
+	"Heals teammates with the medpack (E on a teammate).",
+	"Carries the respawn radio: one per eight players.",
+	"Light and quick: scouting and the far zones."};
+
+public st_menu_build(id, tab, page)
+{
+	if (!active() || !valid_id(id))
+	{
+		return;
+	}
+	if (tab == ST_TAB_LOADOUT)
+	{
+		if (page == 1)
+		{
+			menu_classes(id);
+		}
+		else if (page >= 11 && page <= 10 + ST_SLOT_ARMOUR)
+		{
+			menu_options(id, page - 10);
+		}
+		else
+		{
+			menu_kit(id);
+		}
+	}
+	else if (tab == ST_TAB_SPAWN)
+	{
+		menu_spawns(id);
+	}
+}
+
+menu_kit(id)
+{
+	new cls = edit_class(id), side = player_side(id), playing = player_class(id);
+	new bool:now = is_user_alive(id) && apply_now(id) && cls == playing;
+	new note[34], label[40], tip[96], action[8];
+	if (cls != playing && St_KitClass(playing))
+	{
+		copy(note, charsmax(note), "from your next spawn");
+	}
+	else
+	{
+		copy(note, charsmax(note), now ? (g_at_armory[id] ? "at the Armory: at once" : "changes go on at once") : "changes: next spawn");
+	}
+	st_menu_row(STM_HEAD, "Class", note);
+	new lim = class_limit(cls);
+	if (lim > 0)
+	{
+		formatex(note, charsmax(note), "%d of %d taken", class_taken(cls, side, id) + 1, lim);
+	}
+	else
+	{
+		note[0] = EOS;
+	}
+	formatex(tip, charsmax(tip), "%s Click for the list.", g_class_tip[cls]);
+	st_menu_row(STM_ON | STM_MORE | STM_SEL, g_class_name[cls], note, tip, "cls");
+	st_menu_row(STM_HEAD | STM_GAP, "Kit", "");
+	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_ARMOUR; slot++)
+	{
+		kit_label(kit_row(id, cls, slot), side, label, charsmax(label));
+		formatex(action, charsmax(action), "slot%d", slot);
+		formatex(tip, charsmax(tip), "Your %s. More open as your side finishes its research.", g_slot_name[slot]);
+		st_menu_row(STM_ON | STM_MORE, g_slot_name[slot], label, tip, action);
+	}
+	// the Medic's medpack (st_medic): its charges, refilled at an Armory
+	if (cls == playing && LibraryExists("st_medic", LibType_Library) && cls == tsm_class_of_perk(TSM_PERK_MEDIC))
+	{
+		new most = 0;
+		new left = st_medpack_charges(id, most);
+		formatex(note, charsmax(note), "%d of %d charges", left, most);
+		st_menu_row(STM_HEAD | STM_GAP, "Medpack", note);
+	}
+	if (!is_user_alive(id))
+	{
+		new where[48], why[34];
+		new phase = st_phase();
+		new list[ST_MAX_SPAWNS];
+		if (side >= 1 && phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY && !st_can_respawn(side))
+		{
+			copy(why, charsmax(why), st_spawn_list(side, list, ST_MAX_SPAWNS) > 0 ? "waiting for credits" : "blocked: no barracks");
+		}
+		else
+		{
+			spawn_line(id, side, where, charsmax(where));
+			copy(why, charsmax(why), where);
+		}
+		st_menu_row(STM_GAP, "Respawn", why, "You respawn at the next wave, at the point the Spawn tab shows.");
+	}
+	else
+	{
+		st_menu_row(now ? (STM_ON | STM_GAP) : STM_GAP, "Apply now", now ? "" : "Stand at an Armory",
+			"Changes go on at your next spawn; at once at an Armory, before play, or just after you spawn.", "apply");
+	}
+}
+
+menu_classes(id)
+{
+	new side = player_side(id), playing = player_class(id), cls = edit_class(id);
+	new note[34], action[8];
+	for (new c = 1; c <= ST_KIT_CLASSES; c++)
+	{
+		new lim = class_limit(c);
+		new taken = class_taken(c, side, id);
+		new bool:open = lim <= 0 || St_ClassOpen(lim, taken, c == playing);
+		if (lim <= 0)
+		{
+			copy(note, charsmax(note), c == playing ? "yours" : "");
+		}
+		else if (!open)
+		{
+			formatex(note, charsmax(note), "Full: %d of %d", taken, lim);
+		}
+		else
+		{
+			formatex(note, charsmax(note), "%d of %d taken", taken, lim);
+		}
+		formatex(action, charsmax(action), "c%d", c);
+		st_menu_row((open ? STM_ON : 0) | (c == cls ? STM_SEL : 0), g_class_name[c], note, g_class_tip[c], action);
+	}
+}
+
+menu_options(id, slot)
+{
+	new cls = edit_class(id), side = player_side(id);
+	new mask = (side >= 1) ? g_research[side] : 0;
+	new cur = St_KitPick(cls, slot, g_want[id][cls][slot], mask);
+	new n = St_KitCount(cls, slot);
+	new label[40], note[34], action[8], tip[96];
+	for (new opt = 0; opt < n && opt < 9; opt++)
+	{
+		new row = St_KitRow(cls, slot, opt);
+		kit_label(row, side, label, charsmax(label));
+		new bool:open = St_KitOpen(row, mask);
+		if (!open)
+		{
+			formatex(note, charsmax(note), "Needs %s", g_res_name[St_KitField(row, ST_KF_NEED)]);
+			formatex(tip, charsmax(tip), "Opens when your side finishes %s research at its Lab.", g_res_name[St_KitField(row, ST_KF_NEED)]);
+		}
+		else
+		{
+			copy(note, charsmax(note), opt == cur ? "yours" : "");
+			formatex(tip, charsmax(tip), "%s for the %s.", g_slot_name[slot], g_class_name[cls]);
+		}
+		formatex(action, charsmax(action), "o%d", opt);
+		st_menu_row((open ? STM_ON : 0) | (opt == cur ? STM_SEL : 0), label, note, tip, action);
+	}
+}
+
+menu_spawns(id)
+{
+	new side = player_side(id);
+	new list[ST_MAX_SPAWNS], where[48], action[12];
+	new n = (side >= 1) ? st_spawn_list(side, list, ST_MAX_SPAWNS) : 0;
+	if (n <= 0)
+	{
+		st_menu_row(0, "No spawn point open", st_phase() < ST_PHASE_PLAY ? "your base before play" : "Build a barracks",
+			"Every respawn needs a standing barracks of your side (11.0).");
+	}
+	else
+	{
+		new chosen = g_last_pick[id];
+		if (g_front[side])
+		{
+			spawn_name(g_front[side], where, charsmax(where));
+		}
+		else
+		{
+			copy(where, charsmax(where), "the first barracks");
+		}
+		st_menu_row(STM_ON | (chosen ? 0 : STM_SEL), "Nearest the front", where,
+			"Respawn at the open point nearest the zone your side is fighting for; it moves with the front.", "sp0");
+		for (new i = 0; i < n && i < 8; i++)
+		{
+			spawn_name(list[i], where, charsmax(where));
+			formatex(action, charsmax(action), "sp%d", list[i]);
+			st_menu_row(STM_ON | (chosen == list[i] ? STM_SEL : 0), where, chosen == list[i] ? "yours" : "",
+				"Respawn here while it stands and no enemy is near it.", action);
+		}
+	}
+	// the side's points that cannot take anybody now, greyed with the reason
+	new grey = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS && grey < 2 && side >= 1; h++)
+	{
+		new s, kind, bool:ready, Float:org[3];
+		if (!st_spawn_info(h, s, kind, ready, org) || s != side || spawn_usable(h, side))
+		{
+			continue;
+		}
+		spawn_name(h, where, charsmax(where));
+		st_menu_row(0, where, !ready ? "Not ready" : "Enemy near", "Closed while it is unbuilt, packed up or an enemy stands near it.");
+		grey++;
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!active() || !valid_id(id))
+	{
+		return;
+	}
+	new msg[80];
+	if (tab == -1)
+	{
+		if (equal(action, "kit"))
+		{
+			st_menu_open(id, ST_TAB_LOADOUT);
+		}
+		else if (equal(action, "here", 4))
+		{
+			menu_spawn_pick(id, str_to_num(action[4]));
+		}
+		return;
+	}
+	if (equal(action, "cls"))
+	{
+		st_menu_page(id, 1);
+	}
+	else if (equal(action, "slot", 4))
+	{
+		st_menu_page(id, 10 + clamp(str_to_num(action[4]), ST_SLOT_PRIMARY, ST_SLOT_ARMOUR));
+	}
+	else if (action[0] == 'c' && page == 1)
+	{
+		new c = str_to_num(action[1]);
+		if (St_KitClass(c))
+		{
+			new bool:ok = pick_class(id, c, msg, charsmax(msg));
+			st_menu_note(id, ok ? STM_NOTE_DONE : STM_NOTE_REFUSED, "%s", msg[0] ? msg : "You play it already.");
+			if (ok)
+			{
+				st_menu_page(id, 0);
+			}
+		}
+	}
+	else if (action[0] == 'o' && page > 10)
+	{
+		new bool:ok = pick_option(id, page - 10, str_to_num(action[1]), msg, charsmax(msg));
+		st_menu_note(id, ok ? STM_NOTE_DONE : STM_NOTE_REFUSED, "%s", msg[0] ? msg : (ok ? "Kit saved: it goes on at your next spawn." : "That cannot be had."));
+		if (ok)
+		{
+			st_menu_page(id, 0);
+		}
+	}
+	else if (equal(action, "apply"))
+	{
+		if (is_user_alive(id) && apply_now(id) && edit_class(id) == player_class(id))
+		{
+			give_now(id);
+			st_menu_note(id, STM_NOTE_DONE, "Your kit is on.");
+		}
+		else
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "Stand at an Armory of your side to change it now.");
+		}
+	}
+	else if (equal(action, "sp", 2))
+	{
+		menu_spawn_pick(id, str_to_num(action[2]));
+	}
+}
+
+/// A spawn point picked in the window or at a barracks (0: the one nearest the front).
+menu_spawn_pick(id, h)
+{
+	new side = player_side(id);
+	if (h == 0)
+	{
+		pick_spawn(id, 0);
+		st_spawn_choose(id, g_front[side]);
+		st_menu_note(id, STM_NOTE_DONE, "You respawn at the point nearest the front.");
+		return;
+	}
+	if (st_spawn_choose(id, h))
+	{
+		pick_spawn(id, h);
+		new where[48];
+		spawn_name(h, where, charsmax(where));
+		st_menu_note(id, STM_NOTE_DONE, "You respawn at the %s.", where);
+	}
+	else
+	{
+		st_menu_note(id, STM_NOTE_REFUSED, "That spawn point cannot take anybody now.");
+	}
+}
+
+/// E on the side's Armory: the kit; on one of its barracks: respawn there.
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || !valid_id(id) || kind != ST_CTX_BUILDING || ent <= 0)
+	{
+		return;
+	}
+	new k = pev(ent, pev_iuser1);
+	if (k == ST_KIND_ARMORY)
+	{
+		st_menu_row(STM_ON, "Change kit", "at once here", "", "kit");
+	}
+	else if (k == ST_KIND_BARRACKS)
+	{
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		new side = player_side(id);
+		for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+		{
+			new s, skind, bool:ready, Float:org[3];
+			if (!st_spawn_info(h, s, skind, ready, org) || s != side || skind != ST_SPAWN_BARRACKS || get_distance_f(org, at) > 700.0)
+			{
+				continue;
+			}
+			new action[12];
+			formatex(action, charsmax(action), "here%d", h);
+			new bool:mine = g_last_pick[id] == h;
+			st_menu_row((spawn_usable(h, side) && !mine) ? STM_ON : 0, "Respawn here", mine ? "yours" : (spawn_usable(h, side) ? "" : "Closed now"), "", action);
+			break;
+		}
+	}
 }
