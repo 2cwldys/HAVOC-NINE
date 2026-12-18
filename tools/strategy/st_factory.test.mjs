@@ -111,7 +111,7 @@ test("a design's checks (8.9.1 to 8.9.4, 8.9.8): weight, plates, slots, research
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_TANK), 1 << 6, true, true), R.ST_DCHK_OK, "Heavy Chassis done");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_HEAVY), 1 << 6, true, true), R.ST_DCHK_RESEARCH, "the heavy tank needs Heavy Hull");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_APC), 0, true, true), R.ST_DCHK_OK, "the APC needs only a factory");
-  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), ALL, true, true), R.ST_DCHK_CHASSIS, "no buggy vehicle yet");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), 0, true, true), R.ST_DCHK_OK, "the buggy needs only a factory (M3, third pass)");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), ALL, true, true), R.ST_DCHK_CHASSIS, "helicopters are M4");
   const heavy = design(R.ST_CH_APC, R.ST_EN_STANDARD, 4, 4, 4, R.ST_WP_GL, R.ST_WP_HMG);
   assert.equal(R.St_DesignWeight(heavy), 21, "16 plates and 2.5 t of guns: 10.5 t");
@@ -255,6 +255,19 @@ test("seats for the AI (8.10.7): passengers first, then the gunner, then a gun o
   assert.equal(R.St_AiSeat(T, 0, 0, false), 2, "the tank: the gunner first");
   assert.equal(R.St_AiSeat(T, 0b010, 0, false), 3, "then the commander's MG");
   assert.equal(R.St_AiSeat(K, 0b0100, 0b1000, false), 2, "the truck's passenger seats taken and held: its ring MG");
+  const B = R.ST_FVEH_BUGGY;
+  assert.equal(R.St_VehSeats(B), 2, "the buggy: a driver and a gunner");
+  assert.equal(R.St_VehSeatRole(B, 2), R.ST_ROLE_GUNNER);
+  assert.equal(R.St_AiSeat(B, 0, 0, false), 2, "the buggy has no passenger seat: the gunner's first");
+  assert.equal(R.St_AiSeat(B, 0b10, 0, false), 0, "then only the driver's");
+});
+
+test("the chassis a vehicle exists for, and the reTS type each is built as", () => {
+  assert.equal(R.St_ChassisType(R.ST_CH_BUGGY), R.ST_FVEH_BUGGY);
+  assert.equal(R.St_ChassisType(R.ST_CH_APC), R.ST_FVEH_APC);
+  for (const c of [R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY]) assert.equal(R.St_ChassisType(c), R.ST_FVEH_TANK);
+  for (const c of [R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP]) assert.equal(R.St_ChassisType(c), 0, "no helicopter yet");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), ALL, true, true), 0, "the stock Buggy can be built");
 });
 
 test("the research mask", () => {

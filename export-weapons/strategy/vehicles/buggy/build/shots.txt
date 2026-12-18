@@ -1,0 +1,12 @@
+# Blender's pictures of the buggy (node ../../run.mjs buggy render): view:paint, a paint being <colour>_<damage> or burnt
+front34:neutral_0
+front34:msr_0
+front34:ins_0
+side:neutral_0
+side:msr_0
+back:neutral_0
+back:ins_0
+top:neutral_0
+front34:msr_1
+front34:ins_2
+front34:burnt

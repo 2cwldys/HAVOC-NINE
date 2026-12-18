@@ -223,7 +223,8 @@ static void TestSameStep()
 			float far = 0;
 			for (int i = 0; i < 6000 && same; i++)
 			{
-				const Input in = InputOf(run == 3 && i < 1200 ? BTN_FORWARD : Keys(i, run + type), true, false);
+				// run 3 drives straight off the ledge first; run 1 straight at the ramp (a fast vehicle, the buggy, would turn off before it)
+				const Input in = InputOf((run == 3 && i < 1200) || (run == 1 && i < 300) ? BTN_FORWARD : Keys(i, run + type), true, false);
 				const float dt = Msec(i) * 0.001f;
 				DriveStep(t, server, a, in, top, dt);
 				DriveStep(t, client, b, in, top, dt);

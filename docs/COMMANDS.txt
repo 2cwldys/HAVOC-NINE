@@ -5332,7 +5332,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_view                     (admin, ADMIN_KICK)
      st_command's build, and who has the view and who is in it.
 
- STRATEGY'S VEHICLES  (reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck; st_vehicles.amxx;
+ STRATEGY'S VEHICLES  (reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck, h9_veh_buggy; st_vehicles.amxx;
  docs\STRATEGY.txt 8.10)
 
  In a vehicle: the use key on it takes the free seat nearest you, and gets
@@ -5344,7 +5344,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  the tank's gunner seat its driver lays the turret and fires both. R
  switches the camera: your seat's eye or behind the vehicle.
 
- amx_st_vehicle <tank|apc|truck> [<side 0-2>]   (admin, ADMIN_CFG)
+ amx_st_vehicle <tank|apc|truck|buggy> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
@@ -5356,7 +5356,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      the designer, refits, deletes saved designs, and (st_win_truck 0, truck
      destroyed) buys a new command truck; a player requests, designs, refits
  .request <design> / st_request <design>   ask the commander for a vehicle
-     (apc, light, tank, heavy, or a library design's name; alone: the list).
+     (buggy, apc, light, tank, heavy, or a library design's name; alone: the list).
      The commander's own .request orders it at once
  .requests / st_requests          (commander) the oldest waiting request,
      one key to approve (2: approve and save his design), 3 deny, 4 the next

@@ -86,8 +86,9 @@ enum
 	TYPE_TANK,
 	TYPE_APC,
 	TYPE_TRUCK,
+	TYPE_BUGGY, // the light buggy (M3, third pass)
 	TYPE_COUNT
-	// reserved for later rows: the buggy, the artillery piece, the Mech walker (STRATEGY.txt 8.5; it keeps its player-weapon arms)
+	// the Mech walker is no row here: its pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5)
 };
 enum
 {
@@ -157,7 +158,7 @@ struct Seat
 	int weapon;         // a gun of the seat's own (the type's weapon index; -1 none): on attack
 	float pitchMin;     // that gun's elevation, degrees from the turret's level
 	float pitchMax;
-	bool open;          // an open seat (8.1: a rider in it can be shot; not yet: every seat is closed in this pass)
+	bool open;          // an open seat (8.1): a bullet that strikes the rider (OpenSeatHit) hurts him, and blasts reach him
 };
 
 struct Fx
@@ -209,6 +210,10 @@ struct Type
 	const char* sndIdle;
 	const char* sndRev;
 	const char* sndMove;
+	// the third pass
+	bool crewBody;     // the model shows its crew: bodypart 1 the driver, 2 the gunner (pev->body = driver + 2 x gunner; CrewBody)
+	int seqLand;       // a hard landing's bounce (NO_SEQ none)
+	float landTime;    // seconds it takes
 };
 
 inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, float radius, float interval, float spread,
@@ -259,7 +264,7 @@ inline Fx FxOf(int on, V3 at, V3 out, bool sparks)
 inline void Blank(Type& t)
 {
 	memset(&t, 0, sizeof(t));
-	t.seqIdle = t.seqDrive = t.seqFire = t.seqRampOpen = t.seqRampClose = t.seqDeployed = NO_SEQ;
+	t.seqIdle = t.seqDrive = t.seqFire = t.seqRampOpen = t.seqRampClose = t.seqDeployed = t.seqLand = NO_SEQ;
 	t.plateArmour = 150;
 	t.bulletScale = 0.10f;
 	t.backShare = 0.4f;
@@ -502,10 +507,85 @@ inline Type MakeTruck()
 	return t;
 }
 
+// The light buggy (8.9.7's stock Buggy: the buggy chassis, a Standard engine, an MG for the gunner; 1/0/0 plates). Fast, light (bullets
+// do half: 8.1), both seats open. Its model: export-weapons/strategy/vehicles/buggy (README.txt, source/rig.json): the crew are bodyparts.
+inline Type MakeBuggy()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_buggy";
+	t.title = "Buggy";
+	t.model = "models/h9/strategy/st_buggy.mdl";
+	t.wreck = "models/h9/strategy/st_buggy_wreck.mdl";
+	t.drive = DRIVE_WHEELED;
+	t.mass = 3;
+	t.chassisTop = 900;
+	t.power = 1.0f;
+	t.weight = 1.0f;
+	t.maxWeight = 3.0f; // a third of its weight: 975 a second
+	t.backShare = 0.45f;
+	t.accel = 560;
+	t.brake = 1200;
+	t.coast = 260;
+	t.turnRate = 140;
+	t.maxSteer = 32;
+	t.frontDist = 68;
+	t.rearDist = 64;
+	t.track = 94;
+	t.length = 212;
+	t.width = 108;
+	t.height = 80;
+	t.maxStep = 24;
+	t.hull = 400;
+	t.plates[0] = 1;
+	t.plates[1] = 0;
+	t.plates[2] = 0;
+	t.bulletScale = 0.5f; // 8.1: st_vdmg_bullet_light
+	t.turretPivot = Make(-35, 0, 64);
+	t.gunPivot = Make(-25, 0, 85);
+	t.traverse = 150;
+	t.elevate = 75;
+	t.gunMin = -10;
+	t.gunMax = 50;
+	t.driverTurret = false;
+	t.nWeapons = 1;
+	t.weapons[0] = Wpn("Buggy MG", WPN_MG, ON_GUN, Make(8, 0, 85.4f), 33, 0, 1.0f / 9.0f, 0.022f, 0, 0, 3);
+	t.nSeats = 2;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(8, 16, 62), Make(5, 16, 24), false, -1, 0, 0, true);
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-34, 0, 96), Make(-44, 0, 30), true, -1, 0, 0, true);
+	t.drivePerFrame = 56.5f; // a wheel's turn (113 units round) in 2 seconds at framerate 1
+	t.seqIdle = 0;
+	t.seqDrive = 1;
+	t.seqFire = 2;
+	t.seqLand = 3;
+	t.landTime = 0.67f; // 20 frames at 30 a second
+	t.fireTime = 0.2f;
+	t.treads = false;
+	t.nFx = 12;
+	t.fx[0] = FxOf(ON_HULL, Make(-71, 0, 60), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(-107, 27.5f, 36), Make(-1, 0, 0.3f), false);
+	t.fx[2] = FxOf(ON_HULL, Make(92, 0, 38), Make(1, 0, 0.4f), false);
+	t.fx[3] = FxOf(ON_HULL, Make(94, 8, 30), Make(1, 0, 0.5f), true);
+	t.fx[4] = FxOf(ON_HULL, Make(18, 33.5f, 38), Make(0, 1, 0), true);
+	t.fx[5] = FxOf(ON_HULL, Make(18, -33.5f, 38), Make(0, -1, 0), true);
+	t.fx[6] = FxOf(ON_HULL, Make(-30, 37.5f, 34), Make(0, 1, 0.2f), false);
+	t.fx[7] = FxOf(ON_HULL, Make(-30, -37.5f, 34), Make(0, -1, 0.2f), false);
+	t.fx[8] = FxOf(ON_HULL, Make(68, 55, 18), Make(0, 1, 0), false);
+	t.fx[9] = FxOf(ON_HULL, Make(-64, -55, 18), Make(0, -1, 0), false);
+	t.fx[10] = FxOf(ON_HULL, Make(10, 0, 34), Make(0, 0, 1), false);
+	t.fx[11] = FxOf(ON_TURRET, Make(-35, 18.4f, 65.5f), Make(0, 1, 0.3f), true);
+	t.nExits = 0;
+	t.sndIdle = "h9/vehicles/buggy_idle.wav";
+	t.sndRev = "h9/vehicles/buggy_rev.wav";
+	t.sndMove = "h9/vehicles/wheels_gravel.wav";
+	t.crewBody = true;
+	return t;
+}
+
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
 
@@ -520,12 +600,12 @@ inline int TypeByClassname(const char* name)
 	return TYPE_NONE;
 }
 
-// The type a short name names ("tank", "apc", "truck"; the classname too), TYPE_NONE for none. Capitals count as small letters.
+// The type a short name names ("tank", "apc", "truck", "buggy"; the classname too), TYPE_NONE for none. Capitals count as small letters.
 inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];
@@ -783,6 +863,42 @@ inline int ExitSpots(const Type& t, int seat, float gap, V3 out[MAX_EXIT_SPOTS])
 		if (n < MAX_EXIT_SPOTS)
 			out[n++] = v;
 	return n;
+}
+
+// The model's body number for its crew (a type with crewBody: bodypart 1 the driver, 2 the gunner, one submodel each beside none):
+// driver + 2 x gunner, 0 for any other type.
+inline int CrewBody(const Type& t, unsigned occupied)
+{
+	if (!t.crewBody)
+		return 0;
+	int driver = 0, gunner = 0;
+	for (int i = 0; i < t.nSeats; i++)
+	{
+		if (!SeatTaken(occupied, i))
+			continue;
+		if (t.seats[i].role == ROLE_DRIVER)
+			driver = 1;
+		else if (t.seats[i].role == ROLE_GUNNER)
+			gunner = 1;
+	}
+	return driver + 2 * gunner;
+}
+
+// Whether a hit at `at` (the hull's frame, model space) strikes the rider of open seat `seat`: within `reach` across of the line from
+// his seat (`sit`, his body) up to his eye (`eye`, where his head is; the turret's and the gun's turn applied by the caller), from a
+// little under the seat to a little over the eye. The open seats' riders are not solid; a bullet into the vehicle there is his.
+inline bool OpenSeatHit(V3 sit, V3 eye, V3 at, float reach)
+{
+	const V3 axis = Sub(eye, sit);
+	const float len2 = Dot(axis, axis);
+	if (len2 < 1e-3f)
+		return false;
+	const float u = Dot(Sub(at, sit), axis) / len2;
+	if (u < -0.1f || u > 1.2f)
+		return false;
+	const V3 near = Add(sit, Mul(axis, Clamp(u, 0, 1)));
+	const V3 d = Sub(at, near);
+	return d.x * d.x + d.y * d.y <= reach * reach && fabsf(d.z) <= reach + 8;
 }
 
 // ---- frames ----------------------------------------------------------------------------------------------------------------------

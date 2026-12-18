@@ -987,8 +987,7 @@ guesses.
   this pass); st_vehicle_unboard puts it out. An msscript soldier is no player and takes no seat (8.10.9).
 
 8.10.8 Later passes
-  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); open seats that can be shot (8.1); a
-    design's own weapons on the vehicle (reTS fits each type's guns; the designer's weapons set the design's
+  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); a design's own weapons on the vehicle (reTS fits each type's guns; the designer's weapons set the design's
     weight, cost, speed and heat now).
   - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
@@ -997,7 +996,7 @@ guesses.
   - AI driving (a bot in a driver's seat following waypoints); msscript soldiers in seats (msscript needs an
     order that parks and hides the body: a soldier is no player, so reTS's seats cannot hold it).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
-  - The Mech walker (8.5), the buggy, the artillery piece (8.4), helicopters (M4).
+  - The Mech walker (8.5), the artillery piece (8.4), helicopters (M4). The buggy and open seats: 8.10.11.
 
 8.10.9 As built: the factory, the command truck and AI seats (M3, second pass)
   THE RULES as arithmetic are include\st_factory.inc (tools\strategy\st_factory.test.mjs: 13 tests): the parts
@@ -1057,6 +1056,19 @@ guesses.
   command truck stays the truck the bots attack and defend, the other side's vehicles are their enemies, and
   the factory and the depot are built, defended and attacked as the other buildings. No bot drives.
   NOT SEEN IN A GAME YET. mp.dll change 75 carries the hooks (deploy for any type, h9_veh_driver, the "top" key).
+
+8.10.11 As built: the buggy, the artillery, the Mech walker, heat and ammunition, track marks (M3, third pass)
+  THE BUGGY (reTS h9_veh_buggy, type 4; mp.dll change 85; its model export-weapons\strategy\vehicles\buggy):
+  8.9.7's stock Buggy. Wheeled, 3 t, the chassis's 900 at a third of its weight: 975 a second, the fastest, and
+  quick off the mark (560 a second squared) and to stop; 32 degrees of steering. Hull 400 and one front plate:
+  550 in all; bullets do half (8.1). Seats: 1 Driver (fires nothing), 2 Gunner on the ring MG (33 a round, 9 a
+  second; the ring turns 150 degrees a second, the MG 75, -10 to +50). Both seats are OPEN (8.1): a round that
+  strikes a rider (within 14 units of the line from his seat up to his eye) hurts him and not the buggy, and a
+  blast reaches him; riders in closed seats stay safe. The model shows its crew while their seats are taken
+  (bodyparts: pev->body = driver + 2 x gunner), and bounces on its long springs after a landing harder than 280
+  a second. Built at the factory (.request buggy, 136 credits; St_ChassisType: the buggy chassis is reTS's
+  buggy), and by an admin's amx_st_vehicle buggy. Its sounds: buggy_idle.wav and buggy_rev.wav (a small petrol
+  engine), tools\make-vehicle-sounds.py.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------

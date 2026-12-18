@@ -439,6 +439,7 @@ private:
 	// animation
 	bool m_bDeployed = false;
 	float m_flFireSeqEnd = 0;
+	float m_flLandSeqEnd = 0; // a hard landing's bounce (the buggy's)
 	float m_flRampEnd = 0;
 	float m_flTreadAlong = 0;
 	int m_iPhase = 0;
@@ -454,6 +455,7 @@ private:
 LINK_ENTITY_TO_CLASS(h9_veh_tank, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_apc, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_truck, CH9Vehicle);
+LINK_ENTITY_TO_CLASS(h9_veh_buggy, CH9Vehicle);
 
 static CH9Vehicle* VehicleOf(CBaseEntity* pEntity)
 {
@@ -661,7 +663,7 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 	pPlayer->pev->solid = SOLID_NOT;
 	pPlayer->pev->movetype = MOVETYPE_NOCLIP;
 	pPlayer->pev->velocity = g_vecZero;
-	pPlayer->pev->takedamage = DAMAGE_NO;
+	pPlayer->pev->takedamage = T().seats[seat].open ? DAMAGE_AIM : DAMAGE_NO; // an open seat's rider can be hurt (8.1)
 	pPlayer->pev->owner = edict(); // its traces pass through him
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;
@@ -759,6 +761,7 @@ bool CH9Vehicle::SwitchSeat(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	m_hCrew[from] = NULL;
+	pPlayer->pev->takedamage = T().seats[seat].open ? DAMAGE_AIM : DAMAGE_NO;
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;
 	m_flEntered[seat] = gpGlobals->time;
@@ -926,6 +929,23 @@ void CH9Vehicle::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecD
 {
 	if (m_bWreck)
 		return;
+	if ((bitsDamageType & (DMG_BULLET | DMG_SLASH | DMG_CLUB)) && ptr)
+	{
+		// an open seat (8.1): a round that strikes its rider is his, and the vehicle takes nothing of it
+		const V3 at = ApplyInverse(Rot(), W(ptr->vecEndPos - pev->origin));
+		for (int i = 0; i < T().nSeats; i++)
+		{
+			CBasePlayer* pRider = T().seats[i].open ? Crew(i) : NULL;
+			if (!pRider || !pRider->IsAlive() || pRider->pev->takedamage == DAMAGE_NO)
+				continue;
+			const Seat& s = T().seats[i];
+			if (!OpenSeatHit(s.sit, Mounted(T(), s.eyeOn, s.eye, m_tu.yaw, m_tu.pitch), at, 14.0f))
+				continue;
+			SpawnBlood(ptr->vecEndPos, pRider->BloodColor(), flDamage);
+			AddMultiDamage(pevAttacker, pRider, flDamage, bitsDamageType);
+			return;
+		}
+	}
 	m_vecHitFrom = -vecDir; // toward where it came from
 	m_flHitTime = gpGlobals->time;
 	if ((bitsDamageType & (DMG_BULLET | DMG_SLASH | DMG_CLUB)) && gpGlobals->time >= m_flNextSparks)
@@ -1076,6 +1096,7 @@ void CH9Vehicle::UpdateFields()
 		*slots[i] = p ? p->edict() : NULL;
 	}
 	pev->deadflag = m_bWreck ? DEAD_DEAD : DEAD_NO;
+	pev->body = m_bWreck ? 0 : CrewBody(T(), Occupied()); // the buggy's crew figures (its seats are open)
 }
 
 // ---- movement ----------------------------------------------------------------------------------------------------------------------
@@ -1177,6 +1198,8 @@ struct CH9VehWorld : World
 	}
 	void Landed(float hit) override
 	{
+		if (hit > 280 && v->T().seqLand >= 0 && gpGlobals->time >= v->m_flLandSeqEnd)
+			v->m_flLandSeqEnd = gpGlobals->time + v->T().landTime; // the springs take it (the buggy's bounce)
 		Emit(v->edict(), CHAN_BODY, SND_HIT, Clamp(0.4f + hit / 1500.0f, 0.4f, 1.0f), ATTN_NORM, 70 + RANDOM_LONG(0, 10));
 	}
 };
@@ -1726,6 +1749,8 @@ void CH9Vehicle::Animate(float dt)
 	const bool moving = fabsf(m_mo.speed) > CRAWL || fabsf(m_mo.yawRate) > 2;
 	if (now < m_flFireSeqEnd && t.seqFire >= 0)
 		want = t.seqFire;
+	else if (now < m_flLandSeqEnd && t.seqLand >= 0)
+		want = t.seqLand;
 	else if (m_bDeployed && t.seqDeployed >= 0)
 		want = t.seqDeployed;
 	else if (now < m_flRampEnd && !moving && t.seqRampOpen >= 0)
@@ -1745,12 +1770,12 @@ void CH9Vehicle::Animate(float dt)
 	{
 		pev->sequence = want;
 		pev->frame = 0;
-		pev->framerate = want == t.seqFire && now < m_flFireSeqEnd ? 1 : rate;
+		pev->framerate = (want == t.seqFire && now < m_flFireSeqEnd) || want == t.seqLand ? 1 : rate;
 		ResetSequenceInfo();
 		if (want == t.seqRampOpen || (want == t.seqRampClose && t.seqRampClose >= 0))
 			Emit(edict(), CHAN_AUTO, SND_RAMP, 0.7f, ATTN_NORM, PITCH_NORM);
 	}
-	else if ((want != t.seqFire || now >= m_flFireSeqEnd) && fabsf(rate - pev->framerate) > 0.05f * Max(fabsf(rate), 0.2f))
+	else if ((want != t.seqFire || now >= m_flFireSeqEnd) && want != t.seqLand && fabsf(rate - pev->framerate) > 0.05f * Max(fabsf(rate), 0.2f))
 	{
 		StudioFrameAdvance(0); // the frame it reached at the old rate, then the new rate from now
 		if (pev->frame < 0) // StudioFrameAdvance wraps a loop only forwards

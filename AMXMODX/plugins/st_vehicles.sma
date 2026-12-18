@@ -1,13 +1,13 @@
 /*
  * st_vehicles.sma -- STRATEGY: the ground vehicles, the plugins' side (docs\STRATEGY.txt 8; M3).
  *
- * THE VEHICLES are entities of H9's reTS (dlls\h9_vehicle.cpp, SDK-licensed): h9_veh_tank, h9_veh_apc and h9_veh_truck. reTS drives
+ * THE VEHICLES are entities of H9's reTS (dlls\h9_vehicle.cpp, SDK-licensed): h9_veh_tank, h9_veh_apc, h9_veh_truck and h9_veh_buggy. reTS drives
  * them, seats their crews, fires their guns, takes their damage by facing and leaves their wrecks. reTS and the plugins (GPL) meet only
  * through entities, keys, pev fields and server commands, never shared code:
  *   spawn     this plugin makes the entity (CreateNamedEntity), sets its place and its keys (side, steal, crewdies, wrecktime, and the
  *             design's hooks hull, plates, power, weight, maxweight, design) and spawns it. reTS removes one it cannot dress (a map that
  *             is not Strategy's and placed none: its models are not precached).
- *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck); iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
+ *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck, 4 buggy); iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
  *             health / max_health; euser1..4 the players in seats 1..4; enemy the last player who hurt it (its killer once a wreck).
  *   commands  h9_veh_board <player> <vehicle> [seat], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>, h9_veh_remove <vehicle>,
  *             h9_veh_deploy <vehicle> <0|1>
@@ -47,9 +47,9 @@
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
 
-new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck" };
-new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck" };
-new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck" };
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy" };
 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
@@ -109,7 +109,7 @@ public plugin_init()
 	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
 	g_maxplayers = get_maxplayers();
 
-	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
 	register_event("DeathMsg", "ev_death", "a");
 
 	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -758,7 +758,7 @@ public cmd_vehicle(id, level, cid)
 	new type = type_by_name(arg);
 	if (!type)
 	{
-		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck> [side 0-2] | remove | list");
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
 	new side = pev(id, pev_team);

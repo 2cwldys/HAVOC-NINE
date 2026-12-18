@@ -20,6 +20,19 @@ The files, and what each is for:
   vehicle_hit.wav       1.2 s        a shot ringing off armour: a metal impact clang
   vehicle_explode.wav   2.5 s        a vehicle blowing up: a blast, then a secondary rattle of falling metal and fire
   ramp_motor.wav        1.5 s        the APC's rear ramp: an electric motor runs up, the ramp locks with two clunks
+  buggy_idle.wav        2.0 s loop   the buggy's small four-cylinder petrol engine at idle: a quick beat and a rasp from its open pipes
+  buggy_rev.wav         2.0 s loop   the same engine driving, high-revving
+  arty_idle.wav         2.5 s loop   the artillery piece's big six-wheeler diesel at idle: the deepest and slowest of them
+  arty_rev.wav          2.5 s loop   the same diesel driving
+  arty_fire.wav         3.2 s        the howitzer firing: a long, deep boom, the crack and blast, the report rolling away (echoes)
+  arty_whistle.wav      1.6 s        a shell coming in, heard near where it will land: a falling whistle that swells, cut off at impact
+  arty_impact.wav       2.6 s        a howitzer shell landing: a deep blast and roar, earth and stones raining down
+  arty_deploy.wav       2.4 s        the stabilisers going down: a hydraulic pump, the rams, the spade biting in, the legs locking
+  arty_reload.wav       1.6 s        the next round rammed home: the tray, the rammer's chain, the round seating, the breech closing
+  engine_crank.wav      1.1 s        a starter cranking an engine that does not catch (a stalled vehicle's restart that failed)
+  engine_catch.wav      1.6 s        the same, and the engine catches and roars up (a restart that worked)
+  heat_warn.wav         0.5 s        the crew's heat warning: two short tones, high then low
+  overheat.wav          2.0 s        a vehicle overheating: steam venting, a valve's ping, the engine cutting out
 
 Loops are periodic by construction: every tone is a whole number of cycles in the loop, the noise is generated on the loop's own
 spectrum (so it repeats exactly), and events that run past the end of a loop wrap back to its start. The last sample therefore joins
@@ -282,6 +295,169 @@ def vehicle_explode(rng):
     return one_shot(x, release=0.06)
 
 
+# ---- M3's later vehicles: the buggy, the artillery piece, and what heat and stalls sound like --------------------------------------
+
+def petrol(T, firing_hz, rng, rasp, rumble, wobble_hz=3.0, wobble=0.05):
+    """A small, high-revving four-cylinder petrol engine: the diesel's pulses at a higher rate, less rumble, and a rasp of exhaust
+    noise pulsed with each firing (the open pipes of a buggy). firing_hz * T is whole, so the loop is seamless."""
+    n = int(round(T * SR))
+    t = times(n)
+    ph = (t * firing_hz) % 1.0
+    env = np.minimum(1.0, ph / 0.04) * np.exp(-4.5 * ph)
+    x = diesel(T, firing_hz, rng, rumble=rumble, wobble_hz=wobble_hz, wobble=wobble, hiss_level=0.04)
+    x += rasp * band_noise(n, 700, 4200, rng) * (0.25 + 0.75 * env)
+    x += 0.10 * np.sin(2 * np.pi * snap(firing_hz * 2, T) * t)      # the second-order buzz of four cylinders
+    return x
+
+
+def buggy_idle(rng):
+    return petrol(2.0, 31.0, rng, rasp=0.22, rumble=0.10, wobble_hz=2.0, wobble=0.09)
+
+
+def buggy_rev(rng):
+    return petrol(2.0, 88.0, rng, rasp=0.34, rumble=0.06, wobble_hz=4.0, wobble=0.04)
+
+
+def arty_idle(rng):
+    return diesel(2.5, 18.0, rng, rumble=0.46, hiss_level=0.03, wobble_hz=1.6, wobble=0.12)
+
+
+def arty_rev(rng):
+    return diesel(2.5, 30.0, rng, rumble=0.38, hiss_level=0.08, wobble_hz=3.2, wobble=0.07)
+
+
+def arty_fire(rng):
+    """The howitzer: a much bigger, longer boom than the tank's gun, a hard crack, the blast, and the report rolling away over the land."""
+    T = 3.2
+    n = int(T * SR)
+    t = times(n)
+    x = 1.1 * boom(t, 58.0, 22.0, 0.22, 0.75)                         # the boom
+    x += 0.6 * np.exp(-t / 1.2) * np.sin(2 * np.pi * 19.0 * t)        # the sub
+    x += 1.0 * band_noise(n, 1500, 9000, rng) * np.exp(-t / 0.006)    # the crack
+    x += 0.7 * band_noise(n, 50, 800, rng) * np.exp(-t / 0.35)        # the muzzle blast
+    for k, (t0, level) in enumerate(((0.45, 0.35), (0.95, 0.22), (1.6, 0.14))):   # echoes off far ground
+        m = n - int(t0 * SR)
+        echo = level * band_noise(m, 40, 420, rng) * np.exp(-times(m) / (0.5 + 0.2 * k))
+        put(x, t0, echo)
+    return one_shot(x, release=0.08)
+
+
+def arty_whistle(rng):
+    """A shell coming in: a falling whistle that swells as it nears, over the rush of air, cut off where it lands."""
+    T = 1.6
+    n = int(T * SR)
+    t = times(n)
+    f = 2300.0 * np.exp(-t / 1.6) + 450.0                             # the pitch falls (the shell's Doppler as it comes down)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    swell = (t / T) ** 1.8
+    x = swell * (np.sin(phase) + 0.25 * np.sin(2 * phase + 0.4))
+    x += 0.35 * swell * band_noise(n, 600, 3500, rng)                 # the air
+    x *= np.minimum(1.0, (T - t) / 0.01)                              # cut off at the impact
+    return x * np.minimum(1.0, t / 0.05)
+
+
+def arty_impact(rng):
+    """A howitzer shell landing: a deep blast, a roar, earth and stones raining down for a second and more."""
+    T = 2.6
+    n = int(T * SR)
+    t = times(n)
+    x = 1.1 * boom(t, 85.0, 20.0, 0.28, 0.6)
+    x += 0.9 * band_noise(n, 1200, 8000, rng) * np.exp(-t / 0.025)
+    x += 0.8 * band_noise(n, 50, 500, rng) * np.exp(-t / 0.7)
+    for _ in range(90):                                                # earth and stones coming down
+        m = int(0.015 * SR)
+        g = band_noise(m, 300, 3500, rng) * np.exp(-times(m) / 0.004) * rng.uniform(0.08, 0.3)
+        put(x, rng.uniform(0.25, 2.2), g)
+    return one_shot(x, release=0.08)
+
+
+def arty_deploy(rng):
+    """The stabilisers going down: a hydraulic pump labouring, the rams' hiss, the spade biting into the ground and the legs locking."""
+    T = 2.4
+    n = int(T * SR)
+    t = times(n)
+    pump = snap(95.0, T)
+    env = np.minimum(1.0, t / 0.15) * np.where(t < 1.9, 1.0, np.exp(-(t - 1.9) / 0.08))
+    phi = 2 * np.pi * pump * t + 0.6 * np.sin(2 * np.pi * 3.0 * t)
+    x = 0.35 * env * (np.sin(phi) + 0.6 * np.sin(2 * phi + 0.5) + 0.3 * np.sin(3 * phi + 1.3))
+    x += 0.16 * env * band_noise(n, 1800, 6000, rng)                  # the rams
+    put(x, 0.05, modal([210, 520], [0.7, 0.3], [0.05, 0.03], 0.2, rng))         # the locks let go
+    put(x, 1.35, 0.9 * modal([70, 160], [1.0, 0.5], [0.12, 0.05], 0.5, rng))    # the spade bites
+    put(x, 1.35, 0.4 * band_noise(int(0.3 * SR), 100, 900, rng) * np.exp(-times(int(0.3 * SR)) / 0.08))
+    put(x, 1.95, modal([120, 330, 760], [0.9, 0.5, 0.25], [0.08, 0.05, 0.03], 0.35, rng))  # the legs lock
+    return one_shot(x, release=0.06)
+
+
+def arty_reload(rng):
+    """The next round rammed home: the tray swings, the rammer's chain, the round seats, the breech block closes."""
+    T = 1.6
+    n = int(T * SR)
+    x = np.zeros(n)
+    put(x, 0.02, modal([430, 980], [0.5, 0.25], [0.04, 0.03], 0.2, rng))
+    chain = band_noise(int(0.5 * SR), 900, 4000, rng) * np.sin(np.pi * np.arange(int(0.5 * SR)) / int(0.5 * SR)) * 0.22
+    put(x, 0.25, chain)
+    put(x, 0.78, modal([150, 360, 700], [1.0, 0.5, 0.3], [0.1, 0.06, 0.03], 0.4, rng))   # the round seats
+    put(x, 1.15, modal([240, 610, 1300], [0.9, 0.45, 0.25], [0.07, 0.05, 0.03], 0.35, rng))  # the breech closes
+    return one_shot(x, release=0.04)
+
+
+def engine_crank(rng):
+    """A starter turning an engine that will not catch: the motor's whine under the chug of each compression."""
+    T = 1.1
+    n = int(T * SR)
+    t = times(n)
+    chug = 9.0                                                         # compressions a second
+    ph = (t * chug) % 1.0
+    env = np.minimum(1.0, t / 0.05) * np.where(t < 0.95, 1.0, np.exp(-(t - 0.95) / 0.04))
+    motor = np.sin(2 * np.pi * 380.0 * t) + 0.4 * np.sin(2 * np.pi * 760.0 * t + 0.4)
+    x = 0.18 * motor * env * (0.6 + 0.4 * np.cos(2 * np.pi * ph))
+    x += 0.7 * env * np.exp(-6 * ph) * np.sin(2 * np.pi * 70.0 * t)  # each compression
+    x += 0.10 * env * band_noise(n, 1500, 5000, rng)
+    return one_shot(x, release=0.04)
+
+
+def engine_catch(rng):
+    """The engine catches: two cranks, a cough, and it roars up to speed."""
+    T = 1.6
+    n = int(T * SR)
+    t = times(n)
+    x = np.zeros(n)
+    crank = engine_crank(rng)[: int(0.45 * SR)]
+    put(x, 0.0, crank)
+    k = int(0.4 * SR)
+    tt = times(n - k)
+    rate = 18.0 + 30.0 * (1 - np.exp(-tt / 0.25))                     # the firings speed up as it catches
+    ph = np.cumsum(rate) / SR % 1.0
+    env = np.exp(-5 * ph) * np.minimum(1.0, tt / 0.03) * np.where(tt < 1.0, 1.0, np.exp(-(tt - 1.0) / 0.1))
+    body = np.zeros(len(tt))
+    for m in range(1, 9):
+        body += np.sin(2 * np.pi * m * ph) / m
+    put(x, 0.4, 0.8 * body * env + 0.3 * band_noise(len(tt), 40, 300, rng) * np.exp(-tt / 0.5))
+    return one_shot(x, release=0.06)
+
+
+def heat_warn(rng):
+    """The crew's heat warning: two short tones, high then low."""
+    T = 0.5
+    n = int(T * SR)
+    t = times(n)
+    x = np.where(t < 0.2, np.sin(2 * np.pi * 1180.0 * t), 0.0) + np.where((t > 0.25) & (t < 0.45), np.sin(2 * np.pi * 880.0 * t), 0.0)
+    x = x * 0.6 + 0.2 * np.sign(x) * np.abs(x) ** 3
+    return one_shot(x, release=0.02)
+
+
+def overheat(rng):
+    """A vehicle overheats: a burst of steam venting, a coolant valve's ping, the engine cutting out."""
+    T = 2.0
+    n = int(T * SR)
+    t = times(n)
+    x = 0.8 * band_noise(n, 1800, 9000, rng) * np.minimum(1.0, t / 0.04) * np.exp(-t / 0.7)
+    x += 0.3 * band_noise(n, 300, 1500, rng) * np.exp(-t / 0.4)
+    put(x, 0.05, 0.5 * modal([1620, 3900], [1.0, 0.4], [0.25, 0.1], 0.6, rng))
+    put(x, 0.1, 0.6 * boom(times(int(0.5 * SR)), 60.0, 30.0, 0.1, 0.15))
+    return one_shot(x, release=0.06)
+
+
 SOUNDS = (
     ('tank_idle', tank_idle, True),
     ('tank_rev', tank_rev, True),
@@ -299,6 +475,19 @@ SOUNDS = (
     ('vehicle_hit', vehicle_hit, False),
     ('vehicle_explode', vehicle_explode, False),
     ('ramp_motor', ramp_motor, False),
+    ('buggy_idle', buggy_idle, True),
+    ('buggy_rev', buggy_rev, True),
+    ('arty_idle', arty_idle, True),
+    ('arty_rev', arty_rev, True),
+    ('arty_fire', arty_fire, False),
+    ('arty_whistle', arty_whistle, False),
+    ('arty_impact', arty_impact, False),
+    ('arty_deploy', arty_deploy, False),
+    ('arty_reload', arty_reload, False),
+    ('engine_crank', engine_crank, False),
+    ('engine_catch', engine_catch, False),
+    ('heat_warn', heat_warn, False),
+    ('overheat', overheat, False),
 )
 
 SEEDS = {name: 9000 + i for i, (name, _, _) in enumerate(SOUNDS)}

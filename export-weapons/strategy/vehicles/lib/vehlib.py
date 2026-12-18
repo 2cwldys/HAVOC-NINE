@@ -39,10 +39,12 @@ def cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 def dot(a, b): return sum(x * y for x, y in zip(a, b))
 
 # ============================================================================================ building blocks (bmesh)
-PARTS = []   # { name, bone, zone, bm, bevel, track, smooth }
+PARTS = []   # { name, bone, zone, bm, bevel, track, smooth, crease }
 
-def part(bone, name, zone, bevel=0.0, smooth=True):
-    p = {"name": f"{bone}__{name}", "bone": bone, "zone": zone, "bm": bmesh.new(), "bevel": bevel, "track": False, "smooth": smooth}
+def part(bone, name, zone, bevel=0.0, smooth=True, crease=38):
+    """`crease`: faces meeting at more than this many degrees keep a hard edge (a round tube of few sides wants more)."""
+    p = {"name": f"{bone}__{name}", "bone": bone, "zone": zone, "bm": bmesh.new(), "bevel": bevel, "track": False, "smooth": smooth,
+         "crease": crease}
     PARTS.append(p)
     return p
 
@@ -140,7 +142,8 @@ def quad(p, pts):
 
 # ============================================================================================ objects and UVs
 def build_objects():
-    """Every part made so far as a Blender object, smoothed (faces under 38 degrees share normals), named <bone>__<part>."""
+    """Every part made so far as a Blender object, smoothed (faces under its crease, 38 degrees unless told, share normals), named
+    <bone>__<part>."""
     coll = bpy.context.scene.collection
     objs = []
     for p in PARTS:
@@ -150,7 +153,7 @@ def build_objects():
             f.smooth = p["smooth"]
         if p["smooth"]:
             for e in p["bm"].edges:
-                e.smooth = not (e.is_manifold and e.calc_face_angle(0) > math.radians(38))
+                e.smooth = not (e.is_manifold and e.calc_face_angle(0) > math.radians(p.get("crease", 38)))
         p["bm"].to_mesh(me)
         p["bm"].free()
         ob = bpy.data.objects.new(p["name"], me)
@@ -439,10 +442,13 @@ RUBBER = C(0.10, 0.10, 0.10)
 HOT, HOT_RIM = C(1.0, 0.62, 0.18), C(0.72, 0.18, 0.05)
 # the zones that wear the base paint (the rest have their own colour below or from the vehicle's markings)
 PAINTED = {"hull", "tub", "deck", "collar", "skirt", "turret", "box", "mantlet", "barrel", "hatch", "cupola", "wheel", "lamp", "sight",
-           "drum", "smoke", "body", "cab", "bed", "door", "ramp", "fender", "panel", "roof", "hub"}
+           "drum", "smoke", "body", "cab", "bed", "door", "ramp", "fender", "panel", "roof", "hub", "frame"}
 ZONE_COLOUR = {"scrap": STEEL, "exhaust": C(0.20, 0.17, 0.14), "mg": C(0.15, 0.15, 0.15), "antenna": C(0.15, 0.15, 0.15),
                "rack": C(0.15, 0.15, 0.15), "tarp": C(0.33, 0.31, 0.22), "links": C(0.19, 0.18, 0.17), "tyre": RUBBER,
                "glass": C(0.08, 0.11, 0.13), "chassis": C(0.13, 0.12, 0.11), "crate": C(0.36, 0.30, 0.20), "grille": C(0.08, 0.08, 0.08)}
+# the zones of people, not metal (an open vehicle's crew figures, painted by the vehicle's markings): no rust or scorching, untouched
+# by the damage states; in the burnt and aged paints they are holes (nobody rides a burnt-out wreck)
+CLEAN = {"crew"}
 # the zones the edge wear shows on
 WORN = {"hull", "tub", "deck", "skirt", "turret", "box", "mantlet", "hatch", "cupola", "barrel", "drum", "sight", "lamp", "body", "cab",
         "bed", "door", "ramp", "fender", "panel", "roof"}
@@ -581,6 +587,8 @@ def weather(pc, soot_points, burnt):
     streak = fbm(p * np.array([1.0, 1.0, 0.07], np.float32), 0.55, 33, 3)
     vert = 1 - np.abs(n[:, 2])
     rust_amt = np.maximum(rust_amt, smooth(0.64, 0.76, streak) * vert * 0.55)
+    clean = np.isin(pc.zone, list(CLEAN))
+    rust_amt[clean] = 0
     rc = mix(np.tile(RUST, (cnt, 1)), np.tile(RUST_D, (cnt, 1)), fbm(p, 1 / 4.0, 5, 2))
     pc.col = mix(pc.col, rc, rust_amt * weatherable)
     dust = smooth(30, 4, p[:, 2]) * 0.35 + np.clip(n[:, 2], 0, 1) * 0.10 * smooth(0.4, 0.7, fbm(p, 1 / 20.0, 44, 3))
@@ -592,6 +600,7 @@ def weather(pc, soot_points, burnt):
     soot = np.maximum(soot, getattr(pc, "extra_soot", np.zeros(cnt, np.float32)))
     scorch = smooth(0.71, 0.79, fbm(p, 1 / 26.0, 61, 4)) * 0.7
     soot = np.maximum(soot, scorch * ~pc.z("wheel"))
+    soot[clean] = 0
     pc.col = mix(pc.col, np.tile(SOOT, (cnt, 1)), soot * weatherable)
     wear = (pc.ed == 1) * smooth(0.50, 0.64, fbm(p, 1 / 3.0, 71, 2)) * 0.6
     wear *= np.isin(pc.zone, list(WORN))
@@ -704,8 +713,16 @@ def paint(s, v, colour, level=0, final=None):
     details(pc)
     weather(pc, v.SOOT, final == "burnt")
     hits = impacts(s, v.IMPACT_SEED, v.IMPACT_ZONES, 36)
+    crew = np.isin(pc.zone, list(CLEAN))
     if level:
+        kept = pc.col[crew].copy()
         damage(pc, level, hits[: 12 if level == 1 else 36], v.TORN)
+        if crew.any():
+            # the crew as they were, a little dirtier; never torn
+            pc.col[crew] = kept * (1 - 0.06 * level)
+            pc.hole[crew] = False
+    if final and crew.any():
+        pc.hole[crew] = True
     if final == "burnt":
         burn(pc)
     elif final == "aged":

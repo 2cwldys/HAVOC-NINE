@@ -432,6 +432,55 @@ static void TestGround()
 	Expect(height == 30 && fall == 0, "placed (no time): on its floor");
 }
 
+// The buggy (M3, third pass): its row, its speed, its open seats and the crew the model shows.
+static void TestBuggy()
+{
+	const Type& b = TypeOf(TYPE_BUGGY);
+	Expect(TypeByClassname("h9_veh_buggy") == TYPE_BUGGY && TypeByName("Buggy") == TYPE_BUGGY, "h9_veh_buggy and \"buggy\" are the buggy");
+	Expect(b.drive == DRIVE_WHEELED && b.nSeats == 2 && b.seats[0].role == ROLE_DRIVER && b.seats[1].role == ROLE_GUNNER && b.seats[1].turret,
+		"the buggy: a driver, and a gunner who lays its MG");
+	Expect(b.seats[0].open && b.seats[1].open, "both its seats are open (8.1)");
+	Expect(Near(b.bulletScale, 0.5f, 0.001f), "bullets do half to it (st_vdmg_bullet_light, 8.1)");
+	Expect(Near(TypeTop(b), 975, 1), "the stock buggy: 900 x (1.25 - 0.5 x 1/3) = 975, the fastest");
+	Expect(TypeTop(b) > TypeTop(TypeOf(TYPE_APC)) && b.mass < TypeOf(TYPE_TRUCK).mass, "faster than the APC, lighter than the truck");
+	Health h;
+	HealthInit(h, b.hull, b.plates, b.plateArmour);
+	Expect(Near(HealthMax(h), 550, 0.01f) && Near(h.armourMax[FACE_FRONT], 150, 0.01f) && h.armourMax[FACE_REAR] == 0,
+		"400 hull and one front plate: 550 (8.1 had 600)");
+	int w[2];
+	SeatWeapons(b, 0b11, 0, w);
+	Expect(w[0] < 0 && w[1] < 0, "its driver fires nothing");
+	SeatWeapons(b, 0b11, 1, w);
+	Expect(w[0] == 0 && b.weapons[0].kind == WPN_MG, "its gunner fires the MG");
+	SeatWeapons(b, 0b01, 0, w);
+	Expect(w[0] < 0, "nor does the driver alone (no driverTurret)");
+	Expect(CrewBody(b, 0) == 0 && CrewBody(b, 0b01) == 1 && CrewBody(b, 0b10) == 2 && CrewBody(b, 0b11) == 3, "the crew shown: driver + 2 x gunner");
+	Expect(CrewBody(TypeOf(TYPE_APC), 0xff) == 0, "a closed vehicle shows no crew");
+	// a round into the open seats: the driver's head and body, a near miss, the bonnet
+	const V3 sit = b.seats[0].sit, eye = b.seats[0].eye;
+	Expect(OpenSeatHit(sit, eye, Make(eye.x + 4, eye.y + 6, eye.z), 14), "a round at the driver's head strikes him");
+	Expect(OpenSeatHit(sit, eye, Make(sit.x, sit.y - 8, sit.z + 20), 14), "and one at his chest");
+	Expect(!OpenSeatHit(sit, eye, Make(sit.x, sit.y - 30, sit.z + 20), 14), "one a hand's breadth past him does not");
+	Expect(!OpenSeatHit(sit, eye, Make(90, 0, 38), 14), "the bonnet is no rider");
+	Expect(!OpenSeatHit(sit, eye, Make(eye.x, eye.y, eye.z + 40), 14), "nor the air over his head");
+	Expect(!OpenSeatHit(sit, sit, Make(sit.x, sit.y, sit.z), 14), "a seat with no height is never struck");
+	// the gunner's eye turns with the ring
+	const V3 eye0 = SeatEye(b, 1, 0, 0), eye90 = SeatEye(b, 1, 90, 0);
+	Expect(Near(eye0.x, -34, 0.01f) && fabsf(eye90.y - eye0.y) > 0.5f, "the gunner's eye turns with the ring");
+	Expect(b.seqLand >= 0 && b.landTime > 0.3f, "it bounces on a hard landing");
+	Expect(b.drivePerFrame > 50 && b.drivePerFrame < 60, "its wheels turn 56.5 units a second at framerate 1");
+	Drive d;
+	Input go;
+	go.push = 1;
+	d.Run(b, go, 4, 0.02f);
+	Expect(Near(d.m.speed, TypeTop(b), 2), "flat out it reaches its top speed within four seconds");
+	Drive t;
+	t.Run(TypeOf(TYPE_TANK), go, 2, 0.02f);
+	Drive q;
+	q.Run(b, go, 2, 0.02f);
+	Expect(q.m.speed > t.m.speed * 1.8f, "it gets away far quicker than the tank");
+}
+
 static void TestHud()
 {
 	Expect(Readiness(10, 9, 3) == 255 && Readiness(10, 10, 3) == 255, "ready: 255");
@@ -452,6 +501,7 @@ int main()
 	TestCrush();
 	TestHandling();
 	TestGround();
+	TestBuggy();
 	TestHud();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);

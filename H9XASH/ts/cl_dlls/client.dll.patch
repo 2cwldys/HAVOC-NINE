@@ -59,9 +59,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 12:00 is both targets, on the strategy-mode branch from the shared tree (the Strategy UI pass's work then under way, items 184 and on, is in it), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client (item 190)
                 the build of 2026-12-18 12:15 is target client alone, on the strategy-mode branch from the shared tree after a39fee9c, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (items 184 to 187)
                 the build of 2026-12-18 later is target client alone, on the strategy-mode branch from the shared tree after 121f16a1, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 191; it has mp.dll change 77's press gate, item 190's note)
-Size          : 3273728 bytes
-SHA256        : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6
-MD5           : E3C11687DDC70DF0CE5BC0DCBF8FFB29
+                the build of 2026-12-18 later is both targets, on the strategy-mode branch from the shared tree after b3b9ff28, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 195)
+Size          : 3276288 bytes
+SHA256        : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
+MD5           : 13BD71867C40D0F65B5AF3448517451B
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2922,3 +2923,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : E3C11687DDC70DF0CE5BC0DCBF8FFB29
     client.dll SHA256 : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6
+
+195. Strategy's light buggy (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll change 85; branch strategy-mode)
+   No code of the client's changed: h9_vehicle_view.cpp and h9_vehicle_pred.cpp work from dlls/h9_vehicle_calc.h's table, which has
+   the buggy's row now (TYPE_BUGGY), so its seat's view, the crew's HUD, the seat keys, its exhaust and dust and the driver's
+   prediction come with it. Rebuilt for the table.
+
+    client.dll MD5 : 13BD71867C40D0F65B5AF3448517451B
+    client.dll SHA256 : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14

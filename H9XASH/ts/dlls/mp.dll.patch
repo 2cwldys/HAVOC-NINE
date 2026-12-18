@@ -33,11 +33,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 04:24 is target hl alone, on the strategy-mode branch, from a private copy of reTS at that branch's last commit with change 75 (so no work then under way in the shared tree went in), under the heavy-job lock at below-normal priority, cmake -G "Visual Studio 17 2022" -A Win32 then --build --config Release --target hl (change 75)
                 the build of 2026-12-18 06:32 is both, on the strategy-mode branch at a8d54f57 and later (change 75 is in it) with change 76, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 76)
                 the build of 2026-12-18 12:00 is both, on the strategy-mode branch from the shared tree (the Strategy UI pass's client work then under way is in its client.dll), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client; the build of 2026-12-18 12:30 is target hl alone (the medpack's press gate), the same way (change 77)
-Size          : 1342464 bytes
-SHA256        : 15741858372B7D3C0D3B17FC3E2025B5A8C2883EFE5A6B7D4D0F27EE3F50B958
-MD5           : A67AE77F3936F0E4E5042821A2E4C661
-client.dll    : 3273728 bytes (its own client.dll.patch)
-SHA256        : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6
+                the build of 2026-12-18 later is both, on the strategy-mode branch from the shared tree after b3b9ff28 (the other engineers' committed work is in it), under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 85)
+Size          : 1382400 bytes
+SHA256        : 5ADB7EB80C91DDF7F8182482A091596DF367E315781F55C7D462BB448701B1BA
+MD5           : B6D3E5A1FB69CA3E39FAE7CFE92E5ABE
+client.dll    : 3276288 bytes (its own client.dll.patch)
+SHA256        : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1316,3 +1317,24 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : a67ae77f3936f0e4e5042821a2e4c661
     mp.dll SHA256 : 15741858372B7D3C0D3B17FC3E2025B5A8C2883EFE5A6B7D4D0F27EE3F50B958
+
+85. Strategy's light buggy, h9_veh_buggy (M3, third pass; 2026-12-18; docs\STRATEGY.txt 8.10.11, docs\COMMANDS.txt; with client.dll item 195
+   and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h: TYPE_BUGGY, the row MakeBuggy from 8.9.7's stock Buggy and the model's rig.json
+   (export-weapons\strategy\vehicles\buggy): wheeled, 3 t, the chassis's 900 at a third of its weight (975 a second, the fastest),
+   quick to start and to stop, 32 degrees of steering, hull 400 and one front plate (550 in all), bullets x0.5 (8.1's light vehicles),
+   a gunner on a ring MG (150 and 75 degrees a second, -10 to +50) and a driver who fires nothing; both seats OPEN. Type gains crewBody,
+   seqLand and landTime; CrewBody (the model's body number for its crew) and OpenSeatHit (a hit on an open seat's rider: within a
+   reach of the line from his seat up to his eye).
+   dlls/h9_vehicle.cpp: LINK_ENTITY_TO_CLASS(h9_veh_buggy). An open seat's rider is hurt (takedamage DAMAGE_AIM while seated, set at
+   Board and SwitchSeat), and TraceAttack gives him a round that strikes him (blood, AddMultiDamage to him; the vehicle takes nothing
+   of it). pev->body shows the crew figures (driver + 2 x gunner) while their seats are taken, 0 on a wreck. A landing harder than 280
+   a second plays the bounce (sequence 3). Nothing changes for the tank, the APC or the truck.
+   tests/vehicle_test.cpp: 193 checks, PASS (29 new: the buggy's row, speed, open seats, crew body, the rider's hit).
+   tests/vehicle_move_test.cpp: 238 checks, PASS (the buggy in every drive; run 1 now drives straight at the ramp first, as run 3 does
+   off the ledge, so a fast vehicle reaches it). Built with no warning from the shared tree: the AI-driving work then under way
+   (h9_vehicle_ai.h, h9_vehicle_drive.h, its hooks; mp.dll change 95, not committed with this) was in it, so this mp.dll already has
+   h9_veh_pilot, h9_veh_aidriver and h9_veh_pilot_debug. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : b6d3e5a1fb69ca3e39fae7cfe92e5abe
+    mp.dll SHA256 : 5ADB7EB80C91DDF7F8182482A091596DF367E315781F55C7D462BB448701B1BA

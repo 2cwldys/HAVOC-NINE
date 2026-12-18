@@ -4,6 +4,7 @@
 //   const V = await vehicle("tank");          // the folder vehicles/tank: its source/, work/ and rig.json
 //   V.writeTextures();                        // the 8-bit BMPs into source/ (masked where the paint has holes)
 //   V.model({ sequences, controllers, ... })  // the vehicle with every skin family; checked, written to ts/models/h9/strategy
+//                                             // (extraBodyparts: more bodyparts after the body, each [0 nothing, 1 its parts])
 //   V.wreck({ pose, attachments })            // the wreck: the parts it keeps, posed, in the burnt and the aged paints
 //
 // THE SKINS. paint = colour + 3 x damage (colour 0 neutral, 1 MSR, 2 Insurrection; damage 0 whole, 1 damaged, 2 heavily damaged);
@@ -74,13 +75,22 @@ export async function vehicle(folder) {
 
   // ---- the shape, each part on its bone
   const obj = readObj(readFileSync(join(SRC, `${NAME}.obj`), "utf8"), { mtl: readFileSync(join(SRC, `${NAME}.mtl`), "utf8") });
+  // rig.corner_bones (optional): { part: { axis, min, max, abs, bone } }: the part's corners whose coordinate on that axis (its size
+  // when abs) is from min to max (either may be left out) hang from that bone instead, so the part stretches between two bones (a
+  // suspension arm between the body and the wheel, a crewman's forearm between his shoulder and the gun's grips)
+  const cornerBone = (rule, p, bone) => {
+    if (!rule) return bone;
+    const v = rule.abs ? Math.abs(p[rule.axis]) : p[rule.axis];
+    return v >= (rule.min ?? -Infinity) && v <= (rule.max ?? Infinity) ? rule.bone : bone;
+  };
   const partsOf = (keep) =>
     obj.groups
       .filter((g) => keep(g.object))
       .map((g) => {
         const info = rig.parts[g.object];
         if (!info) throw new Error(`${g.object}: not in rig.json`);
-        return { name: g.object, bone: info.bone, material: g.material, tris: g.tris.map((t) => t.map((c) => ({ ...c, bone: info.bone }))) };
+        const rule = rig.corner_bones?.[g.object];
+        return { name: g.object, bone: info.bone, material: g.material, tris: g.tris.map((t) => t.map((c) => ({ ...c, bone: cornerBone(rule, c.p, info.bone) }))) };
       });
   const meshesOf = (parts, bodyTex, trackTex) =>
     [
@@ -133,13 +143,24 @@ export async function vehicle(folder) {
     return mdl;
   };
 
-  /** The vehicle itself: every part but the wreck's own, every skin family, the rig's attachments (or `attachments`). */
-  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl` }) => {
-    const parts = partsOf((name) => !(rig.wreck_only ?? []).includes(name));
+  /** The vehicle itself: every part but the wreck's own, every skin family, the rig's attachments (or `attachments`).
+   *  extraBodyparts (optional): [{ name, keep: (part name) => true for its parts }]: bodyparts after the body (1, 2, ...), each of two
+   *  submodels, 0 nothing and 1 its parts (an open vehicle's crew, shown only when the seat is taken); the body leaves them out. As
+   *  GoldSrc numbers them, body = the sum of (submodel x 2 to the power of (bodypart - 1)) over the extra bodyparts. */
+  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [] }) => {
+    const extra = (name) => extraBodyparts.some((b) => b.keep(name));
+    const parts = partsOf((name) => !(rig.wreck_only ?? []).includes(name) && !extra(name));
+    const extraParts = extraBodyparts.map((b) => partsOf((name) => !(rig.wreck_only ?? []).includes(name) && b.keep(name)));
     const mdl = buildMdl({
       name: file,
       bones: BONES,
-      bodyparts: [{ name: "body", models: [{ name: NAME, meshes: meshesOf(parts, body[0], track[0]) }] }],
+      bodyparts: [
+        { name: "body", models: [{ name: NAME, meshes: meshesOf(parts, body[0], track[0]) }] },
+        ...extraBodyparts.map((b, i) => ({
+          name: b.name,
+          models: [{ name: `${b.name}_none`, meshes: [] }, { name: `${NAME}_${b.name}`, meshes: meshesOf(extraParts[i], body[0], track[0]) }],
+        })),
+      ],
       sequences,
       ownNormals: true,
       attachments: attachmentsOf(attachments ?? rig.attachments),
@@ -148,7 +169,7 @@ export async function vehicle(folder) {
       skins: families(),
       quiet: true,
     });
-    return write(file, mdl, parts);
+    return write(file, mdl, [...parts, ...extraParts.flat()]);
   };
 
   /** The wreck: the parts it keeps (less rig.wreck_drops, with rig.wreck_only), held in `pose`; skins 0 burnt, 1..3 aged per colour. */

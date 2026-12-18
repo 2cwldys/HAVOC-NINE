@@ -108,8 +108,9 @@ native st_medpack_charges(id, &max = 0);
 #define SM_IN_USE       32
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
-new const g_seats[ST_VEH_TYPES + 1] = { 0, 3, 8, 4 };
-new const g_type_name[ST_VEH_TYPES + 1][] = { "Vehicle", "Tank", "APC", "Command truck" };
+// by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
+new const g_seats[] = { 0, 3, 8, 4, 2, 2, 1 };
+new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Mech walker" };
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
 new const g_tab_order[ST_TABS] = { ST_TAB_MAP, ST_TAB_LOADOUT, ST_TAB_SPAWN, ST_TAB_TEAM, ST_TAB_BUILD, ST_TAB_VEHICLES, ST_TAB_RESEARCH, ST_TAB_UNITS, ST_TAB_RAZE };
@@ -1480,7 +1481,7 @@ vehicle_rows(id, ent, side)
 		add_row(g_self, 0, "Board", "The enemy's vehicle", "", "", -1);
 		return;
 	}
-	new seats = (type >= 1 && type <= ST_VEH_TYPES) ? g_seats[type] : 0;
+	new seats = (type >= 1 && type < sizeof g_seats) ? g_seats[type] : 0;
 	new passengers = 0, free_pass = 0, first_pass = 0;
 	for (new s = 1; s <= seats; s++)
 	{
@@ -1887,7 +1888,7 @@ default_title(id, kind, ent)
 		case ST_CTX_VEHICLE, ST_CTX_TRUCK:
 		{
 			new type = pev(ent, pev_iuser1);
-			copy(g_title, charsmax(g_title), g_type_name[(type >= 1 && type <= ST_VEH_TYPES) ? type : 0]);
+			copy(g_title, charsmax(g_title), g_type_name[(type >= 1 && type < sizeof g_type_name) ? type : 0]);
 			formatex(g_sub, charsmax(g_sub), "%s  %d/%d", g_side_name[clamp(pev(ent, pev_team), 0, 2)], floatround(entity_health(ent)),
 				floatround(entity_max_health(ent)));
 		}

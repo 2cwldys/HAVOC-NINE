@@ -570,7 +570,7 @@ forward st_unit_order_end(unit, kind, reason);
 /* ---- ST_VEHICLES' BLOCK: the ground vehicles (st_vehicles.amxx registers these, NOT the core; docs\STRATEGY.txt 8) ---- */
 /* =================================================================================================================== */
 
-// The vehicles are reTS entities (dlls\h9_vehicle.cpp: h9_veh_tank, h9_veh_apc, h9_veh_truck): reTS drives them, seats the crews, fires
+// The vehicles are reTS entities (dlls\h9_vehicle.cpp: h9_veh_tank, h9_veh_apc, h9_veh_truck, h9_veh_buggy): reTS drives them, seats the crews, fires
 // the guns, takes the damage by facing and leaves the wrecks. st_vehicles makes them, keeps the match's table (handles 1 to ST_VEH_MAX),
 // hands seats to bots, takes the Sapper's Torch's repair strokes and tells the other plugins what happens. Where st_vehicles is not
 // loaded these natives are unbound: give your plugin a native filter, as for the core's.
@@ -587,14 +587,15 @@ forward st_unit_order_end(unit, kind, reason);
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
-#define ST_VEH_TYPES    3   // the types there are (the buggy, the artillery and the Mech walker come later)
+#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
+#define ST_VEH_TYPES    4   // the types there are (the artillery and the Mech walker come next)
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 
 #if !defined ST_CORE
 
 /**
- * Makes a vehicle: type "tank", "apc" or "truck" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
+ * Makes a vehicle: type "tank", "apc", "truck" or "buggy" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
  * (on the floor) facing yaw. design: the factory's hook, "key value" words over the stock design (STRATEGY.txt 8.9): hull <health>,
  * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, top <the chassis's top speed>, design <a name, one
  * word>; "" the stock design.
