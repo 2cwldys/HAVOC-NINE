@@ -1,0 +1,191 @@
+// h9_st_slagvale, built with SMAK: Slag Vale's ground (plan.mjs has the plan). TERRAIN STAGE: the ground, the sky round it, the walls
+// nobody passes, a block-out of the tall landmarks (their size and place, not their look) and the first spawns. No lights but the sun;
+// the mode's info_st_base, info_st_node and info_st_zone from the plan; the rest is README.txt, "LEFT FOR THE PRODUCTION BUILD".
+//   node textures.mjs && node sky.mjs          once, or after a change to them (out/h9slagvale.wad, out/gfx/env)
+//   node build.mjs [--bare] [--compile [--draft]]
+//        out/h9_st_slagvale.map, then the .bsp (BSP2, Xash only: docs/XASH_MAPPING_LIMITATIONS.txt), and out/counts.json: the
+//        brushes before the compile and every limit after it. --bare leaves the block-out out (the ground alone).
+// The compile takes ../heavy.mjs's lock (one heavy job at a time) and runs below normal priority.
+import { heavyLock } from "../heavy.mjs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { constants, setPriority } from "node:os";
+import { join } from "node:path";
+import { M, NAME, OUT, S, SKY, VHLT, WADS } from "./lib.mjs";
+import * as P from "./plan.mjs";
+import { SUN } from "./sky.mjs";
+const { box, prism, cylinder, solid, pointEntity, brushEntity, sunLight } = S;
+mkdirSync(OUT, { recursive: true });
+const flags = process.argv.slice(2), BARE = flags.includes("--bare");
+for (const w of WADS) if (!existsSync(w)) throw new Error(`no ${w}: run node textures.mjs first (or set H9_GAME / H9_VHLT)`);
+
+const t = (name, scale = 1) => ({ name, scale });
+const GROUND_SCALE = 4; // one repeat of a 256 picture in 1,024 units; a luxel is then 64 units of ground, which keeps the light small
+const RUST = t("metal_rusty5eee", 2), CRETE = t("crete32b", 2), STEEL = t("metal6a", 1), DARK = t("metal2", 1), CONC = t("concrete2", 2);
+const world = [], ground = [], blockout = [], ents = [];
+
+// ---- the ground ------------------------------------------------------------------------------------------------------------------------
+// Each cell of the grid is two triangles, one brush each, from ZLO up to the ground (as ../adv_space_asteroid's field). A cell whose four
+// corners are level is a box instead, and level cells of one height and one texture side by side are joined into one box: the plateaus,
+// the ways and the river's bed cost a brush where they would cost hundreds.
+const stats = { cells: 0, level: 0, boxes: 0, triangles: 0, textures: {} };
+{
+  const E = P.EDGE, C = P.CELL, n = Math.round((2 * E) / C), Z = (i, j) => P.ground.corner(i, j);
+  const wear = (name, up) => ({ name, scale: GROUND_SCALE, align: up > 0.7 ? "world" : "auto" });
+  const count = (name) => { stats.textures[name] = (stats.textures[name] ?? 0) + 1; };
+  const key = new Array(n * n).fill(null);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    stats.cells++;
+    const h = Z(i, j);
+    if (Z(i + 1, j) !== h || Z(i, j + 1) !== h || Z(i + 1, j + 1) !== h) continue;
+    key[i * n + j] = `${h}|${P.surface(-E + (i + 0.5) * C, -E + (j + 0.5) * C, 1)}`;
+    stats.level++;
+  }
+  // the level cells, joined greedily into boxes
+  const done = new Uint8Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const k = key[i * n + j];
+    if (!k || done[i * n + j]) continue;
+    let J = j, I = i;
+    while (J + 1 < n && key[i * n + J + 1] === k && !done[i * n + J + 1]) J++;
+    const row = (ii) => { for (let q = j; q <= J; q++) if (key[ii * n + q] !== k || done[ii * n + q]) return false; return true; };
+    while (I + 1 < n && row(I + 1)) I++;
+    for (let ii = i; ii <= I; ii++) for (let q = j; q <= J; q++) done[ii * n + q] = 1;
+    const [h, name] = k.split("|"), edge = i === 0 || j === 0 || I === n - 1 || J === n - 1;
+    ground.push(box([-E + i * C, -E + j * C, P.ZLO], [-E + (I + 1) * C, -E + (J + 1) * C, Number(h)], { top: wear(name, 1), bottom: "NULL", sides: edge ? wear(P.TEX.rock, 0) : "NULL" }));
+    stats.boxes++; count(name);
+  }
+  // the rest, as triangles
+  const faces = [[0, 1, 2], [3, 4, 5], [0, 1, 3], [1, 2, 4], [2, 0, 5]];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if (key[i * n + j]) continue;
+    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [-E + a * C, -E + b * C, Z(a, b)]);
+    const tris = (i + j) % 2 ? [[c[0], c[1], c[2]], [c[0], c[2], c[3]]] : [[c[0], c[1], c[3]], [c[1], c[2], c[3]]];
+    const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
+    for (const tri of tris) {
+      const [a, b, d] = tri, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const nrm = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], up = Math.abs(nrm[2]) / Math.hypot(...nrm);
+      const name = P.surface((a[0] + b[0] + d[0]) / 3, (a[1] + b[1] + d[1]) / 3, up);
+      const worn = (nn) => (nn[2] > 1e-6 ? wear(name, nn[2]) : Math.abs(nn[2]) < 1e-6 && edge ? wear(P.TEX.rock, 0) : { name: "NULL", scale: 1 });
+      ground.push(solid([...tri.map(([x, y]) => [x, y, P.ZLO]), ...tri], worn, { faces }));
+      stats.triangles++; count(name);
+    }
+  }
+  // the box round it all: the sky over and round, the bottom sealed under the ground; and the walls nobody passes, just inside the rim's crest
+  const E1 = E + 16, top = P.SKY_TOP, low = P.ZLO;
+  world.push(box([-E1, -E1, low - 16], [E1, E1, low], "NULL"));
+  for (const b of [[-E1, -E1, top, E1, E1, top + 16], [-E1, -E1, low, -E, E1, top], [E, -E1, low, E1, E1, top], [-E, -E1, low, E, -E, top], [-E, E, low, E, E1, top]]) world.push(box(b.slice(0, 3), b.slice(3), "sky"));
+  const W = P.CLIP;
+  for (const b of [[-W - 16, -W - 16, low, -W, W + 16, top], [W, -W - 16, low, W + 16, W + 16, top], [-W, -W - 16, low, W, -W, top], [-W, W, low, W, W + 16, top]]) world.push(box(b.slice(0, 3), b.slice(3), "clip"));
+}
+
+// ---- the block-out: the tall things, to judge the size and the sight lines by (production replaces them) ----------------------------
+const G = (x, y) => Math.round(P.ground(x, y));
+const low = (pts, r = 0) => Math.min(...pts.flatMap(([x, y]) => [G(x, y), G(x + r, y), G(x - r, y), G(x, y + r), G(x, y - r)]));
+/** A beam lying from a to b (plan), w wide, from z0 to z1. */
+function beam(a, b, w, z0, z1, tex) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = (-dy / l) * (w / 2), ny = (dx / l) * (w / 2);
+  const ring = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]].map((p) => p.map(Math.round));
+  return solid([...ring.map(([x, y]) => [x, y, z0]), ...ring.map(([x, y]) => [x, y, z1])], tex);
+}
+/** A frustum: a ring of `sides` at r0 on z0 and r1 on z1. */
+const frustum = ([x, y], r0, r1, z0, z1, tex, sides = 12) => {
+  const ring = (r, z) => Array.from({ length: sides }, (_, k) => [x + r * Math.cos((2 * Math.PI * k) / sides), y + r * Math.sin((2 * Math.PI * k) / sides), z]);
+  // the side faces from three corners each (two below, one above): corners off by a rounding still share their planes, and the brush closes
+  const lo = ring(r0, z0), hi = ring(r1, z1), threes = lo.map((p, k) => [p, lo[(k + 1) % sides], hi[k]]);
+  return S.solidOfPlanes([...threes, [lo[0], lo[2], lo[1]], [hi[0], hi[1], hi[2]]], [x, y, (z0 + z1) / 2], tex);
+};
+const col = (at, r, h, tex, sides = 12) => { const z = low([at], r); return cylinder("z", at, r, z - 24, z + h, tex, { sides, snap: 1 }); };
+if (!BARE) {
+  for (const L of P.LANDMARKS) {
+    const p = L.parts;
+    if (L.kind === "foundry") {
+      for (const [x, y] of p.stacks) blockout.push(col([x, y], 140, 1500, CRETE, 16), frustum([x, y], 200, 160, low([[x, y]], 230) - 24, low([[x, y]], 230) + 220, RUST, 16));
+      for (const [cx, cy, r] of p.halls) { // roofless blast halls: four walls with gaps, on the ground's lowest corner
+        const h = Math.round(r * 0.7), x0 = cx - h, x1 = cx + h, y0 = cy - h, y1 = cy + h, z0 = low([[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) - 24, z1 = z0 + 520, w = 32;
+        blockout.push(box([x0, y0, z0], [cx - 96, y0 + w, z1], CRETE), box([cx + 96, y0, z0], [x1, y0 + w, z1 - 140], CRETE), box([x0, y1 - w, z0], [x1, y1, z1], CRETE),
+          box([x0, y0 + w, z0], [x0 + w, y1 - w, z1 - 60], CRETE), box([x1 - w, y0 + w, z0], [x1, cy - 96, z1], CRETE), box([x1 - w, cy + 96, z0], [x1, y1 - w, z1], CRETE));
+      }
+      // the gantry over the middle ford: a tower on each bank, a girder across the bed 420 up
+      const [a, b] = p.gantry;
+      for (const q of [a, b]) blockout.push(box([q[0] - 48 + 420, q[1] - 48, low([[q[0] + 420, q[1]]], 48) - 24], [q[0] + 48 + 420, q[1] + 48, 520], STEEL));
+      blockout.push(beam([a[0] + 420, a[1]], [b[0] + 420, b[1]], 64, 420, 470, STEEL));
+    } else if (L.kind === "cooling towers") {
+      for (const [x, y, r] of p.towers) { const z = low([[x, y]], r); blockout.push(frustum([x, y], r, r * 0.72, z - 24, z + 560, CONC, 16), frustum([x, y], r * 0.72, r * 0.8, z + 560, z + 900, CONC, 16)); }
+    } else if (L.kind === "relay mast") {
+      const [mx, my] = p.mast, z = low([[mx, my]], 120);
+      blockout.push(frustum([mx, my], 110, 30, z - 24, z + 1300, STEEL, 4), box([mx - 160, my - 140, z - 24], [mx + 160, my + 140, z + 160], CRETE));
+    } else if (L.kind === "pump house") {
+      for (const [x, y, r] of p.tanks) blockout.push(col([x, y], r, 260, RUST, 16));
+      const [hx, hy, hr] = p.house, h = Math.round(hr * 0.7), z = low([[hx, hy]], hr);
+      blockout.push(box([hx - h, hy - h * 0.7, z - 24], [hx + h, hy + h * 0.7, z + 300], CRETE));
+    } else if (L.kind === "rail yard") {
+      const [tx, ty] = p.tower, z = low([[tx, ty]], 60); blockout.push(box([tx - 60, ty - 60, z - 24], [tx + 60, ty + 60, z + 520], STEEL));
+      const [ra, rb] = p.rail, dx = rb[0] - ra[0], dy = rb[1] - ra[1];
+      for (const f of [0.38, 0.44, 0.5]) { const a = [ra[0] + dx * f, ra[1] + dy * f], b = [ra[0] + dx * (f + 0.05), ra[1] + dy * (f + 0.05)]; blockout.push(beam(a, b, 112, low([a, b]) - 8, low([a, b]) + 150, RUST)); }
+    } else if (L.kind === "slag heaps") { // an ore conveyor on legs, high enough over the ways to drive under
+      const [a, b] = p.conveyor, top = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((f) => G(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))) + 300;
+      blockout.push(beam(a, b, 80, top, top + 40, RUST));
+      for (const f of [0.08, 0.5, 0.92]) { const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; blockout.push(box([q[0] - 16, q[1] - 16, low([q], 16) - 24], [q[0] + 16, q[1] + 16, top], STEEL)); }
+    } else if (L.kind === "tailings") {
+      const [x, y, r] = p.tank, z = low([[x, y]], r); blockout.push(cylinder("z", [x, y], r, z - 24, z + 140, CONC, { sides: 16, snap: 1 }));
+    }
+  }
+  // the rail bridges: a deck at the banks' height across the bed, on three piers
+  for (const c of P.CROSSINGS.filter((q) => q.kind === "bridge")) {
+    const [x, y] = c.at, reach = P.RIVER.half + 360, y0 = y - reach, y1 = y + reach, za = G(x, y0), zb = G(x, y1);
+    blockout.push(prism("x", [[y0, za - 32], [y1, zb - 32], [y1, zb], [y0, za]], x - 352, x + 352, CRETE));
+    for (const s of [-1, 1]) blockout.push(prism("x", [[y0, za], [y1, zb], [y1, zb + 40], [y0, za + 40]], s < 0 ? x - 352 : x + 328, s < 0 ? x - 328 : x + 352, RUST));
+    for (const f of [-0.5, 0, 0.5]) { const py = y + f * P.RIVER.half * 1.4, top = Math.round(za + ((zb - za) * (py - y0)) / (y1 - y0)) - 32; blockout.push(box([x - 300, py - 40, P.RIVER.floor - 64], [x + 300, py + 40, top], CRETE)); }
+  }
+  // a wellhead's stump on every node, to see them by
+  for (const nd of P.NODES) {
+    const [x, y] = nd.at, z = G(x, y);
+    blockout.push(box([x - 64, y - 64, z - 8], [x + 64, y + 64, z + 96], RUST), cylinder("z", [x, y], 20, z + 96, z + 260, DARK, { sides: 8, snap: 1 }));
+  }
+}
+
+// a brush the compiler would drop (an edge with no face opposite: corners rounded to whole units can do it) is said here, not found as a hole
+for (const [k, b] of blockout.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  block-out brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
+
+// ---- the entities ------------------------------------------------------------------------------------------------------------------------
+ents.push(sunLight([0, 0, P.SKY_TOP - 128], { pitch: SUN.pitch, yaw: SUN.yaw, color: SUN.color, brightness: SUN.brightness, _diffuse_light: SUN.diffuse }));
+const spawns = [1, 2].flatMap((team) => P.spawnSpots(team));
+ents.push(S.playerStart(spawns[0].at, spawns[0].yaw));
+for (const s of spawns) ents.push(S.playerStart(s.at, s.yaw, "info_player_deathmatch"), S.playerStart(s.at, s.yaw, `info_player_team${s.team}`));
+// the mode's places (docs/STRATEGY.txt 20.2), from the plan: the plugin reads these, or configs/strategy/<map>.ini over them
+const at3 = ([x, y], up = 0) => [x, y, Math.round(P.ground(x, y)) + up];
+for (const b of P.BASES) ents.push(pointEntity("info_st_base", at3(b.hq, 16), { team: b.team, angles: [0, b.yaw, 0], barracks: `${b.barracks[0]} ${b.barracks[1]} ${b.z + 16} ${b.barracks[2]}`, targetname: `st_base_${b.team}` }));
+for (const n of P.NODES) ents.push(pointEntity("info_st_node", at3(n.at, 8), { targetname: n.id, netname: n.name, richness: n.richness, zone: n.zone, home: n.home }));
+for (const z of P.ZONES) ents.push(pointEntity("info_st_zone", at3(z.at, 8), { targetname: `st_zone_${z.letter.toLowerCase()}`, letter: z.letter, name: z.name, radius: z.r, height: P.zoneHeight(z), links: z.links.join(","), base: z.base, start: z.start }));
+ents.push(brushEntity("func_detail", ground, {}));
+if (blockout.length) ents.push(brushEntity("func_detail", blockout, {}));
+
+const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
+const file = join(OUT, `${NAME}.map`);
+writeFileSync(file, S.writeMap(map));
+const brushes = { world: world.length, ground: ground.length, blockout: blockout.length, total: world.length + ground.length + blockout.length };
+console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.boxes} level boxes over ${stats.level} of ${stats.cells} cells and ${stats.triangles} triangles; block-out ${brushes.blockout}), ${ents.length} entities`);
+console.log(`  ground by texture: ${Object.entries(stats.textures).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+const plan = M.checkPlan(map, { range: 32768 });
+for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
+for (const w of (plan.warnings ?? []).slice(0, 8)) console.log(`  plan warn  ${w}`);
+const counts = { map: NAME, when: new Date().toISOString(), bare: BARE, brushes, ground: stats, entities: ents.length, limits: null, compile: null };
+writeFileSync(join(OUT, "counts.json"), JSON.stringify(counts, null, 1));
+
+if (flags.includes("--compile")) {
+  const draft = flags.includes("--draft"), hour = 3600000;
+  heavyLock(`${NAME} compile`); // one heavy job at a time (../heavy.mjs)
+  try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the compilers then run at the default */ } // they inherit it
+  const res = M.compileMap(file, {
+    wads: WADS, wadinclude: ["h9slagvale"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
+    args: { hlrad: draft ? [] : ["-chop", "128", "-texchop", "64", "-bounce", "2", "-smooth", "80"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),
+  });
+  for (const l of res.logs) console.log(`  ${l.tool}: ${l.code} in ${l.seconds.toFixed(0)} s`);
+  for (const e of res.errors) console.log(`  ERROR ${e}`);
+  for (const w of res.warnings.slice(0, 14)) console.log(`  warn  ${w.slice(0, 300)}`);
+  if (res.leak) console.log(`  LEAK from ${JSON.stringify(res.leak.entity)} at ${JSON.stringify(res.leak.at)} near ${JSON.stringify(res.leak.nearest)}`);
+  console.log(`  ${Object.entries(res.limits ?? {}).map(([k, v]) => `${k} ${v.used}/${v.most}`).join(", ")}`);
+  console.log(res.bsp ? `  ${res.bsp}` : "  NO .bsp");
+  writeFileSync(join(OUT, "counts.json"), JSON.stringify({ ...counts, limits: res.limits ?? null, compile: { draft, logs: res.logs.map((l) => ({ tool: l.tool, code: l.code, seconds: Math.round(l.seconds) })), leak: !!res.leak, bsp: res.bsp } }, null, 1));
+  process.exit(res.bsp ? 0 : 1);
+}
