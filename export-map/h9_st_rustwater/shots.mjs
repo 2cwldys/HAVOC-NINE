@@ -1,4 +1,4 @@
-// Pictures of the compiled Slag Vale, the same places every time, with the map's own light and sky (SMAK's drawMap).
+// Pictures of the compiled Rustwater, the same places every time, with the map's own light and sky (SMAK's drawMap).
 //   node shots.mjs [folder] [name ...]      into out/renders unless a folder is given; the names pick some of PLACES
 // Takes ../heavy.mjs's lock: one heavy job at a time.
 import { heavyLock } from "../heavy.mjs";
@@ -18,7 +18,8 @@ const g = (x, y, up = 64) => [x, y, Math.round(P.ground(x, y)) + up];
 export const PLACES = {
   "1-valley-from-msr": [[-2600, -10400, 3300], [600, -800, 0], 80],
   "2-furnace-ford": [g(-700, -2300, 90), [0, 200, 420], 85],
-  "3-riverbed": [g(-2700, P.riverY(-2700), 72), [600, P.riverY(600), -250], 80],
+  "3-channel-to-bridge": [g(-5000, P.riverY(-5000), 72), [-7200, P.riverY(-7200), -120], 80],
+  "8-channel-from-bank": [g(-6700, P.riverY(-6700) - 1100, 420), [-6100, P.riverY(-6100), -300], 80],
   "4-msr-ramp": [[-1536, P.BASES[0].rect[3] - 320, P.BASES[0].z + 72], [-1536, -2600, 0], 85],
   "5-commander-view": [[0, -4300, 6000], [0, 300, 0], 75],
   "6-cooling-towers": [g(-7300, -1500, 90), [-6900, 2600, 450], 80],

@@ -1,4 +1,4 @@
-// What Slag Vale's scripts share: SMAK, the folders, the compilers, the textures.
+// What Rustwater's scripts share: SMAK, the folders, the compilers, the textures.
 //   H9_SMAK   SMAK's folder, when the repository's SMAK submodule is not checked out here (a second worktree): any SMAK
 //             checkout at the submodule's commit. Default <repo>/SMAK.
 //   H9_VHLT   the folder of our own compilers (sdhlt built: sdHLCSG_x64.exe ... and sdhlt.wad); default ../compilers-xash. They
@@ -10,8 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(HERE, "../..");
 export const OUT = join(HERE, "out");
-export const NAME = "h9_st_slagvale";
-export const SKY = "h9slag";
+export const NAME = "h9_st_rustwater";
+export const SKY = "h9rust";
 export const GAME = resolve(process.env.H9_GAME ?? join(REPO, "H9XASH"));
 export const SMAK = resolve(process.env.H9_SMAK ?? join(REPO, "SMAK"));
 if (!existsSync(join(SMAK, "src/index.mjs"))) {
@@ -24,5 +24,5 @@ export const S = await import(pathToFileURL(join(SMAK, "make/maps/source.mjs")).
 export const VHLT = resolve(process.env.H9_VHLT ?? join(REPO, "export-map/compilers-xash/sdhlt-v1.3.1-xash/tools/Win64"));
 const tool = existsSync(join(VHLT, "sdhlt.wad")) ? join(VHLT, "sdhlt.wad") : join(REPO, "export-map/compilers-xash/sdhlt-v1.3.1-xash/tools/sdhlt.wad");
 /** The map's own textures (textures.mjs writes it; it is built, not kept in git). */
-export const OWN_WAD = join(OUT, "h9slagvale.wad");
+export const OWN_WAD = join(OUT, "h9rustwater.wad");
 export const WADS = [OWN_WAD, join(GAME, "ts/specialists.wad"), join(GAME, "valve/halflife.wad"), tool];

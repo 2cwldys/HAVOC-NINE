@@ -1,5 +1,5 @@
-// The sky over Slag Vale: ash and smoke lit from beneath by a low, bloody sun in the west-south-west, the far ridges a shade under the haze.
-//   node sky.mjs      the six sides into out/gfx/env (h9slag*.tga), where the renders read them; production copies them to ts/gfx/env
+// The sky over Rustwater: ash and smoke lit from beneath by a low, bloody sun in the west-south-west, the far ridges a shade under the haze.
+//   node sky.mjs      the six sides into out/gfx/env (h9rust*.tga), where the renders read them; production copies them to ts/gfx/env
 // SMAK's makeSky paints it; every pixel is a function of its direction alone, so the sides meet with no seam.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

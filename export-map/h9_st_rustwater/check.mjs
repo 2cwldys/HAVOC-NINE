@@ -50,7 +50,14 @@ for (const q of P.ROADS) {
     if (c.kind !== "bridge" && (!r || (want === "tank" && got !== "tank"))) faults.push(`crossing ${c.id} (${c.kind}) at x ${c.x}: the banks there are "${got}"`);
   }
   // a soldier scrambles out of the bed in places (the grid is 256: a bank cannot be made sheer everywhere); a vehicle only at a ford or a bridge
-  for (const r of crossable) if (!P.CROSSINGS.some((c) => c.kind !== "bridge" && c.x >= r.from - c.wide - 200 && c.x <= r.to + c.wide + 200)) (r.kind === "tank" ? faults : notes).push(`river: an unplanned way out (${r.kind}) at x ${r.from}..${r.to}`);
+  // the channel's walls close every stretch but the crossings: a way out of the bed that no wall closes and no crossing explains is a fault
+  for (const r of crossable) {
+    const open = []; for (let x = r.from; x <= r.to; x += 64) if (!P.walledAt(x)) open.push(x);
+    if (open.length && !P.CROSSINGS.some((c) => c.kind !== "bridge" && open.every((x) => Math.abs(x - c.x) <= c.wide))) faults.push(`river: a way out (${r.kind}) at x ${open[0]}..${open.at(-1)} that no wall closes`);
+  }
+  const walls = P.channelWalls(), short = walls.filter((w) => w.side && !P.DECKS.some((q) => w.corners.every(([x]) => x >= q.x0 - 2 && x <= q.x1 + 2))).filter((w) => w.z1 - Math.max(...w.corners.map(([x, y]) => P.ground(x, y))) < 64);
+  (short.length ? faults : notes).push(`channel: ${walls.length} wall pieces (${walls.filter((w) => !w.side).length} headwalls); ${short.length ? `${short.length} stand under 64 over the ground at their foot` : "every piece out of a deck's shadow stands 64 or more over the bank"}; walled from x ${-P.CHANNEL.end} to ${P.CHANNEL.end} but at the fords and gullies`);
+  for (const c of P.CROSSINGS.filter((q) => q.kind === "gully")) if (P.walledAt(c.x)) faults.push(`gully ${c.id} is walled`);
 }
 // the spawns stand on level ground, the nodes on their pads, the zones out of pools and river
 for (const team of [1, 2]) {
@@ -81,8 +88,10 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
   // three ways from base to base through the links
   const routes = []; const walk = (at, seen) => { if (at === "I") { routes.push(seen.join("")); return; } for (const l of P.ZONES.find((z) => z.letter === at).links) if (!seen.includes(l)) walk(l, [...seen, l]); };
   walk("A", ["A"]);
-  const short = Math.min(...routes.map((r) => r.length)), shortest = routes.filter((r) => r.length === short);
-  (shortest.length < 3 ? faults : notes).push(`links: ${P.LINKS.map((l) => l.join("-")).join(" ")}; ${routes.length} routes from base to base, the shortest ${short - 1} steps: ${shortest.join(", ")}`);
+  // three clear routes: one down each lane (west through C, the middle through E, east through G), none longer than four steps
+  const lanes = ["C", "E", "G"].map((via) => routes.filter((r) => r.includes(via)).sort((a, b) => a.length - b.length)[0]);
+  (lanes.some((r) => !r || r.length > 5) ? faults : notes).push(`links: ${P.LINKS.map((l) => l.join("-")).join(" ")}; ${routes.length} routes from base to base; the lanes: west ${lanes[0]}, middle ${lanes[1]}, east ${lanes[2]}`);
+  for (const f of ["C", "G"]) { const z = P.ZONES.find((q) => q.letter === f); if (!z.links.some((l) => !P.ZONES.find((q) => q.letter === l).base)) faults.push(`flank ${f} links to no field zone`); }
   for (const z of field) notes.push(`zone ${z.letter} ${z.name}: r ${z.r}, height ${P.zoneHeight(z)}, links ${z.links.join(",")}, nodes ${P.NODES.filter((n) => n.zone === z.letter).map((n) => n.n).join(",") || "none"}`);
 }
 // the same for both sides: every height turned half round

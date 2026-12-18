@@ -1,9 +1,9 @@
-// h9_st_slagvale, built with SMAK: Slag Vale's ground (plan.mjs has the plan). TERRAIN STAGE: the ground, the sky round it, the walls
+// h9_st_rustwater, built with SMAK: Rustwater's ground (plan.mjs has the plan). TERRAIN STAGE: the ground, the sky round it, the walls
 // nobody passes, a block-out of the tall landmarks (their size and place, not their look) and the first spawns. No lights but the sun;
 // the mode's info_st_base, info_st_node and info_st_zone from the plan; the rest is README.txt, "LEFT FOR THE PRODUCTION BUILD".
-//   node textures.mjs && node sky.mjs          once, or after a change to them (out/h9slagvale.wad, out/gfx/env)
+//   node textures.mjs && node sky.mjs          once, or after a change to them (out/h9rustwater.wad, out/gfx/env)
 //   node build.mjs [--bare] [--compile [--draft]]
-//        out/h9_st_slagvale.map, then the .bsp (BSP2, Xash only: docs/XASH_MAPPING_LIMITATIONS.txt), and out/counts.json: the
+//        out/h9_st_rustwater.map, then the .bsp (BSP2, Xash only: docs/XASH_MAPPING_LIMITATIONS.txt), and out/counts.json: the
 //        brushes before the compile and every limit after it. --bare leaves the block-out out (the ground alone).
 // The compile takes ../heavy.mjs's lock (one heavy job at a time) and runs below normal priority.
 import { heavyLock } from "../heavy.mjs";
@@ -21,7 +21,7 @@ for (const w of WADS) if (!existsSync(w)) throw new Error(`no ${w}: run node tex
 const t = (name, scale = 1) => ({ name, scale });
 const GROUND_SCALE = 4; // one repeat of a 256 picture in 1,024 units; a luxel is then 64 units of ground, which keeps the light small
 const RUST = t("metal_rusty5eee", 2), CRETE = t("crete32b", 2), STEEL = t("metal6a", 1), DARK = t("metal2", 1), CONC = t("concrete2", 2);
-const world = [], ground = [], blockout = [], ents = [];
+const world = [], ground = [], blockout = [], channel = [], ents = [];
 
 // ---- the ground ------------------------------------------------------------------------------------------------------------------------
 // Each cell of the grid is two triangles, one brush each, from ZLO up to the ground (as ../adv_space_asteroid's field). A cell whose four
@@ -77,6 +77,10 @@ const stats = { cells: 0, level: 0, boxes: 0, triangles: 0, textures: {} };
   const W = P.CLIP;
   for (const b of [[-W - 16, -W - 16, low, -W, W + 16, top], [W, -W - 16, low, W + 16, W + 16, top], [-W, -W - 16, low, W, -W, top], [-W, W, low, W, W + 16, top]]) world.push(box(b.slice(0, 3), b.slice(3), "clip"));
 }
+
+// ---- the channel: the river's concrete walls and its headwalls (plan.mjs channelWalls) -----------------------------------------------------
+const WALL = t(P.TEX.channel, 1);
+for (const w of P.channelWalls()) channel.push(solid([...w.corners.map(([x, y]) => [x, y, w.z0]), ...w.corners.map(([x, y]) => [x, y, w.z1])], WALL));
 
 // ---- the block-out: the tall things, to judge the size and the sight lines by (production replaces them) ----------------------------
 const G = (x, y) => Math.round(P.ground(x, y));
@@ -134,7 +138,7 @@ if (!BARE) {
   for (const c of P.CROSSINGS.filter((q) => q.kind === "bridge")) {
     const [x, y] = c.at, reach = P.RIVER.half + 360, y0 = y - reach, y1 = y + reach, za = G(x, y0), zb = G(x, y1);
     blockout.push(prism("x", [[y0, za - 32], [y1, zb - 32], [y1, zb], [y0, za]], x - 352, x + 352, CRETE));
-    for (const s of [-1, 1]) blockout.push(prism("x", [[y0, za], [y1, zb], [y1, zb + 40], [y0, za + 40]], s < 0 ? x - 352 : x + 328, s < 0 ? x - 328 : x + 352, RUST));
+    for (const s of [-1, 1]) blockout.push(prism("x", [[y0, za], [y1, zb], [y1, zb + P.CHANNEL.parapet], [y0, za + P.CHANNEL.parapet]], s < 0 ? x - 352 : x + 328, s < 0 ? x - 328 : x + 352, RUST)); // rails as high as the channel's parapet: nobody jumps off into the bed
     for (const f of [-0.5, 0, 0.5]) { const py = y + f * P.RIVER.half * 1.4, top = Math.round(za + ((zb - za) * (py - y0)) / (y1 - y0)) - 32; blockout.push(box([x - 300, py - 40, P.RIVER.floor - 64], [x + 300, py + 40, top], CRETE)); }
   }
   // a wellhead's stump on every node, to see them by
@@ -145,7 +149,7 @@ if (!BARE) {
 }
 
 // a brush the compiler would drop (an edge with no face opposite: corners rounded to whole units can do it) is said here, not found as a hole
-for (const [k, b] of blockout.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  block-out brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
+for (const [name, list] of [["block-out", blockout], ["channel", channel]]) for (const [k, b] of list.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  ${name} brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
 
 // ---- the entities ------------------------------------------------------------------------------------------------------------------------
 ents.push(sunLight([0, 0, P.SKY_TOP - 128], { pitch: SUN.pitch, yaw: SUN.yaw, color: SUN.color, brightness: SUN.brightness, _diffuse_light: SUN.diffuse }));
@@ -158,13 +162,16 @@ for (const b of P.BASES) ents.push(pointEntity("info_st_base", at3(b.hq, 16), { 
 for (const n of P.NODES) ents.push(pointEntity("info_st_node", at3(n.at, 8), { targetname: n.id, netname: n.name, richness: n.richness, zone: n.zone, home: n.home }));
 for (const z of P.ZONES) ents.push(pointEntity("info_st_zone", at3(z.at, 8), { targetname: `st_zone_${z.letter.toLowerCase()}`, letter: z.letter, name: z.name, radius: z.r, height: P.zoneHeight(z), links: z.links.join(","), base: z.base, start: z.start }));
 ents.push(brushEntity("func_detail", ground, {}));
+ents.push(brushEntity("func_detail", channel, {}));
 if (blockout.length) ents.push(brushEntity("func_detail", blockout, {}));
 
-const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
+// the air: the dust haze always (ts_fog, read by client.dll from the map), and sandstorms that come and go (h9_weather, docs/WEATHER.txt 2-3)
+ents.push(pointEntity("ts_fog", [0, 0, P.SKY_TOP - 256], { near: P.HAZE.near, far: P.HAZE.far, color: P.HAZE.color.join(" ") }));
+const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, h9_weather: P.WEATHER, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, S.writeMap(map));
-const brushes = { world: world.length, ground: ground.length, blockout: blockout.length, total: world.length + ground.length + blockout.length };
-console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.boxes} level boxes over ${stats.level} of ${stats.cells} cells and ${stats.triangles} triangles; block-out ${brushes.blockout}), ${ents.length} entities`);
+const brushes = { world: world.length, ground: ground.length, channel: channel.length, blockout: blockout.length, total: world.length + ground.length + channel.length + blockout.length };
+console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.boxes} level boxes over ${stats.level} of ${stats.cells} cells and ${stats.triangles} triangles; channel ${brushes.channel}; block-out ${brushes.blockout}), ${ents.length} entities`);
 console.log(`  ground by texture: ${Object.entries(stats.textures).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
@@ -177,7 +184,7 @@ if (flags.includes("--compile")) {
   heavyLock(`${NAME} compile`); // one heavy job at a time (../heavy.mjs)
   try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the compilers then run at the default */ } // they inherit it
   const res = M.compileMap(file, {
-    wads: WADS, wadinclude: ["h9slagvale"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
+    wads: WADS, wadinclude: ["h9rustwater"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
     args: { hlrad: draft ? [] : ["-chop", "128", "-texchop", "64", "-bounce", "2", "-smooth", "80"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),
   });
   for (const l of res.logs) console.log(`  ${l.tool}: ${l.code} in ${l.seconds.toFixed(0)} s`);

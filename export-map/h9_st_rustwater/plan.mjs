@@ -1,25 +1,31 @@
-// SLAG VALE (h9_st_slagvale): the first battlefield of the Strategy mode, as data. Every place, size and height lives here, for build.mjs (the
+// RUSTWATER (h9_st_rustwater): the first battlefield of the Strategy mode, as data. Every place, size and height lives here, for build.mjs (the
 // geometry), the layout picture, and later the mode's own files (configs/strategy/<map>.ini), the spawns, the bots' waypoints and the mutants'
 // nets. Nothing here needs SMAK: a plugin's tool or a test can import it as it is.
 //
-// THE PLACE. The valley the Havoc Nine foundries drained and burned: twenty kilometres of ash, slag and dead plant between two walls of rock,
-// cut across by the dry bed of the river that once cooled the furnaces. The Middle Sea Republic holds Firebase Halcyon on its plateau at the
-// south end; the Insurrection holds Camp Rustgate on the plateau at the north end. What the war is for is the black seep under the ash:
-// ten wellheads where a refinery can still draw crude, and the ruins round the old foundry, Furnace Nine, astride the river's middle ford.
+// THE PLACE. The valley the Havoc Nine foundries drained and burned: twenty kilometres of ash, slag and dead plant between two walls of rock.
+// Across it runs the Rustwater, the river the foundries canalised to cool their furnaces and then filled with their rust-red runoff; it is
+// dry now but for a red trickle and stained pools along its concrete channel. The Middle Sea Republic holds Firebase Halcyon on its plateau
+// at the south end; the Insurrection holds Camp Rustgate on the plateau at the north end. What the war is for is the black seep under the
+// ash: ten wellheads where a refinery can still draw crude, and the ruins round the old foundry, Furnace Nine, astride the channel's middle ford.
 //
 // x east, y north, z up, in map units. The valley floor lies near z 0. The map is POINT-SYMMETRIC: turned half round about (0, 0) every
 // base, zone, node, route, ridge, pool and crater lands on its partner, and the ground's rolls are the mean of the two, so neither side
 // has the better ground. Only the dressing differs (a pair of zones is the same ground in other ruins).
 import { clamp, dice, fbm, lerp, meshed, smooth } from "./kit.mjs";
 
-export const NAME = "h9_st_slagvale";
-export const TITLE = "Slag Vale";
+export const NAME = "h9_st_rustwater";
+export const TITLE = "Rustwater";
 /** The map's square, +-EDGE; the valley's floor ends at RIM.from and the rock wall stands from there; nobody goes past CLIP. */
 export const EDGE = 11264, CELL = 256, ZLO = -1024, SKY_TOP = 6144, CLIP = 10240;
 /** Draw distance (worldspawn MaxRange). The valley's diagonal is ~25,700; the far rim fades into the dust haze before that. */
 export const MAXRANGE = 24576;
 /** The rock round the valley: a rounded square (superellipse, `power`) made ragged by noise (`ragged` units in and out), rising from `from` to `to`, `high` over the floor. */
 export const RIM = { from: 9000, to: 10500, high: 1700, power: 4, ragged: 950, cap: 2304 };
+/** The air (docs/WEATHER.txt). HAZE: the map's own dust haze, always (a ts_fog: linear from `near` to `far`, colour 0 to 1), so the far rim
+ *  fades before MaxRange: 27 in 100 at 10,000, 55 at 16,000, all of it by 26,000. WEATHER: the worldspawn's h9_weather words: sandstorms
+ *  come and go by themselves (h9_weather.sma Wx_Sand), clear or hazy with sand between them; no rain or snow on this map. */
+export const HAZE = { near: 4000, far: 26000, color: [0.55, 0.47, 0.39] };
+export const WEATHER = "sandstorm";
 /** Behind its crest the rim is a level table at `cap` (nobody stands there; level ground costs a brush where slopes cost hundreds). */
 /** Helicopters later: nothing built may stand above this (the rim's crests reach about 2,600; the sky is at SKY_TOP). */
 export const AIR_FLOOR = 3200;
@@ -96,8 +102,9 @@ export const ROADS = [
 /** The control zones (info_st_zone): a circle each, `r` its reach and `height` its window up and down (docs/STRATEGY.txt 12, 20.2).
  *  A and I are the bases' zones (base: the side; start: held by it); B to H the field's, numbered west to east as a player reads the map
  *  (n 1 to 7; partners 1-7, 2-6, 3-5; E, Furnace Nine, is the middle). `links`: the zones it may be taken from (both ways), along the
- *  ways: every zone has two or more; each base links to its middle zone and its own flank, and there are three routes from base to
- *  base (west: A D B C I, middle: A D E F I, east: A G H F I) and more across. `height` is filled in from the ground (zoneHeight). */
+ *  ways: every zone has two or more. Each base links to its middle zone and its own flank; each flank links to the middle field as well
+ *  (C to B and D, G to H and F, along the link roads and the haul roads over the bridges), so both sides contest it from the start. Three
+ *  clear routes from base to base (west: A D C I, middle: A D E F I, east: A G F I) and more across. `height` is filled in from the ground (zoneHeight). */
 const zone = (letter, n, id, name, at, r, look, more = {}) => ({ letter, n, id, name, at, r, look, base: 0, start: 0, ...more });
 export const ZONES = [
   zone("A", 0, "halcyon", "Firebase Halcyon", [-1536, -7936], 2048, "the MSR's plateau", { base: 1, start: 1 }),
@@ -111,7 +118,7 @@ export const ZONES = [
   zone("I", 0, "rustgate", "Camp Rustgate", [1536, 7936], 2048, "the Insurrection's plateau", { base: 2, start: 2 }),
 ];
 /** The links, by letter (point-symmetric: A-I, B-H, C-G, D-F, E-E). */
-export const LINKS = [["A", "D"], ["A", "G"], ["I", "F"], ["I", "C"], ["D", "B"], ["D", "E"], ["D", "H"], ["F", "H"], ["F", "E"], ["F", "B"], ["B", "C"], ["H", "G"], ["B", "E"], ["H", "E"]];
+export const LINKS = [["A", "D"], ["A", "G"], ["I", "F"], ["I", "C"], ["D", "B"], ["D", "E"], ["D", "H"], ["F", "H"], ["F", "E"], ["F", "B"], ["B", "C"], ["H", "G"], ["C", "D"], ["G", "F"], ["B", "E"], ["H", "E"]];
 for (const z of ZONES) z.links = LINKS.filter((l) => l.includes(z.letter)).map((l) => (l[0] === z.letter ? l[1] : l[0])).sort();
 /** The refinery nodes (info_st_node): a refinery is built only on one, and each lies inside a zone (docs/STRATEGY.txt 4.1, 12.3, 20.2).
  *  Partners n and 11-n. home: 0 a field node, or the side whose home node it is (on its plateau, in its base zone). richness: what a
@@ -277,19 +284,66 @@ export function land(x, y) {
 export const ground = meshed(land, { x0: -EDGE, y0: -EDGE, cell: CELL, step: 32, base: 0 });
 
 // ---- what the ground wears ---------------------------------------------------------------------------------------------------------------
-/** The textures (textures.mjs draws them into h9slagvale.wad). */
-export const TEX = { dust: "st_dust", ash: "st_ash", bed: "st_bed", rock: "st_rock", slag: "st_slag", sludge: "st_sludge", track: "st_track", pad: "st_pad", tailings: "st_tailings", toxic: "!st_toxic" };
+/** The textures (textures.mjs draws them into h9rustwater.wad). */
+export const TEX = { dust: "st_dust", ash: "st_ash", bed: "st_bed", rock: "st_rock", slag: "st_slag", sludge: "st_sludge", track: "st_track", pad: "st_pad", tailings: "st_tailings", rust: "st_rust", channel: "st_channel", toxic: "!st_toxic" };
 /** Which texture the ground wears at (x, y), the slope given by the face's normal's z (1 level, 0 a wall). */
 export function surface(x, y, up) {
   if (up < 0.74) return rimAt(x, y) + RIM.ragged * rimEdge(x, y) > RIM.from + 300 ? TEX.slag : TEX.rock;
   if (BASES.some((b) => rectFar(b.rect, x, y) <= 0) || NODES.some((n) => Math.hypot(x - n.at[0], y - n.at[1]) < n.r)) return TEX.pad;
   if (POOLS.some((p) => Math.hypot(x - p.at[0], y - p.at[1]) < p.r * 0.95)) return TEX.sludge;
-  if (riverDist(x, y) < RIVER.half + 40 && Math.abs(x) < RIM.to) return TEX.bed;
+  if (riverDist(x, y) < RIVER.half + 40 && Math.abs(x) < RIM.to) return sym((px, py) => fbm(px / 650, py / 650, 71, 3))(x, y) > 0.3 ? TEX.rust : TEX.bed; // the runoff's red puddles
   if (ROADS.some((q) => toLine(q.at, x, y).d < q.half - 24)) return TEX.track;
   if (MOUNDS.some(([mx, my, r]) => Math.hypot(x - mx, y - my) < r * 1.05)) return x < 0 ? TEX.slag : TEX.tailings;
   if (CRATERS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r * 1.1)) return TEX.ash;
   if (rimAt(x, y) + RIM.ragged * rimEdge(x, y) > RIM.from + 350) return TEX.rock;
   return fbm(x / 2300, y / 2300, 61, 3) > 0.3 ? TEX.ash : TEX.dust;
+}
+
+// ---- the channel ------------------------------------------------------------------------------------------------------------------------
+/** The river's concrete channel: a wall along each edge of the bed, `thick` (set `inset` into the bed, so that it hides where the ground's
+ *  256 grid smears the bank's foot), standing `parapet` over the highest ground of the bank behind
+ *  it, so that nobody climbs out of the bed, or drops into it, but at a ford, a gully or under a bridge's deck. The walls run along the
+ *  river in pieces `step` long (in x) as far as `end` either way, where the river once came out of the rim through a culvert: a headwall
+ *  closes the channel there (beyond it the bed climbs into the rock). `gap`: how much of a gully's reach is left open (walkable banks). */
+export const CHANNEL = { thick: 160, inset: 48, parapet: 96, step: 256, gap: 0.55, foot: RIVER.floor - 64, end: 8704 };
+/** Whether the channel is walled at x (both sides alike). */
+export function walledAt(x) {
+  if (Math.abs(x) > CHANNEL.end) return false;
+  if (crossing(x, "ford") > 0.01) return false;
+  return !CROSSINGS.some((c) => c.kind === "gully" && Math.abs(x - c.x) < c.wide * CHANNEL.gap);
+}
+/** The bridges' decks over the channel, by x: a wall under one stops at its underside (the deck and its rails close the gap). */
+export const DECKS = CROSSINGS.filter((c) => c.kind === "bridge").map((c) => ({ x0: c.x - 352, x1: c.x + 352, at: c.at, reach: RIVER.half + 360 }));
+/** The walls as pieces: { side (-1 south, 1 north), corners [[x, y] x 4] (the bed's edge, then the bank's), z0, z1 }. */
+export function channelWalls() {
+  const out = [], { thick, parapet, step } = CHANNEL;
+  const edge = (x, side, d) => { const k = riverSlope(x), l = Math.hypot(1, k); return [Math.round(x - (side * d * k) / l), Math.round(riverY(x) + (side * d) / l)]; };
+  // the pieces' ends: every `step`, and the edges of the bridges' decks, so that a piece is all under a deck or all out of it
+  const cuts = new Set(); for (let x = -CHANNEL.end; x <= CHANNEL.end; x += step) cuts.add(x);
+  for (const q of DECKS) { cuts.add(q.x0); cuts.add(q.x1); }
+  const xs = [...cuts].sort((p, q) => p - q);
+  for (let k = 0; k + 1 < xs.length; k++) {
+    const x = xs[k], x1 = xs[k + 1];
+    if (!walledAt(x) || !walledAt(x1) || !walledAt((x + x1) / 2)) continue;
+    for (const side of [-1, 1]) {
+      const h0 = riverBank(x).half, h1 = riverBank(x1).half;
+      const i = CHANNEL.inset, corners = [edge(x, side, h0 - i), edge(x1, side, h1 - i), edge(x1, side, h1 - i + thick), edge(x, side, h0 - i + thick)];
+      let top = -1e9;
+      for (let f = 0; f <= 1; f += 0.25) for (let d = 0; d <= 256; d += 32) { const px = x + (x1 - x) * f, [qx, qy] = edge(px, side, riverBank(px).half + d); top = Math.max(top, ground(qx, qy)); }
+      let z1 = Math.ceil((top + parapet) / 8) * 8;
+      const deck = DECKS.find((q) => x >= q.x0 && x1 <= q.x1);
+      if (deck) z1 = Math.min(z1, Math.round(Math.min(ground(deck.at[0], deck.at[1] - deck.reach), ground(deck.at[0], deck.at[1] + deck.reach))) - 40);
+      out.push({ side, corners: side < 0 ? corners : corners.reverse(), z0: CHANNEL.foot, z1 });
+    }
+  }
+  // the headwalls: across the channel at either end, 128 thick, from wall to wall
+  for (const x of [-CHANNEL.end, CHANNEL.end - 128]) {
+    const h = riverBank(x).half - CHANNEL.inset + thick, corners = [edge(x, -1, h), edge(x + 128, -1, h), edge(x + 128, 1, h), edge(x, 1, h)];
+    let top = -1e9;
+    for (const side of [-1, 1]) for (let d = 0; d <= 256; d += 32) { const [qx, qy] = edge(x, side, h + d); top = Math.max(top, ground(qx, qy)); }
+    out.push({ side: 0, corners, z0: CHANNEL.foot, z1: Math.ceil((top + parapet) / 8) * 8 });
+  }
+  return out;
 }
 
 // ---- spawns ------------------------------------------------------------------------------------------------------------------------------
@@ -316,11 +370,11 @@ export function zoneHeight(q) {
 export function layout() {
   const z = (p) => Math.round(ground(p[0], p[1]));
   return {
-    name: NAME, title: TITLE, edge: EDGE, clip: CLIP, rim: RIM, skyTop: SKY_TOP, maxRange: MAXRANGE, airFloor: AIR_FLOOR,
+    name: NAME, title: TITLE, haze: HAZE, weather: WEATHER, edge: EDGE, clip: CLIP, rim: RIM, skyTop: SKY_TOP, maxRange: MAXRANGE, airFloor: AIR_FLOOR,
     bases: BASES.map((b) => ({ ...b, hqZ: b.z, spawns: spawnSpots(b.team).length })),
     zones: ZONES.map((q) => ({ ...q, z: z(q.at), height: zoneHeight(q) })), nodes: NODES.map((n) => ({ ...n, z: z(n.at) })),
     roads: ROADS.map((q) => ({ ...q, at: q.at.map((p, i) => [p[0], p[1], roadPoint(q, i)]) })), crossings: CROSSINGS.map((c) => ({ ...c, z: z(c.at) })),
-    ridges: RIDGES, pools: POOLS.map((p) => ({ ...p, z: poolLevel(p) })), craters: CRATERS, mounds: MOUNDS, landmarks: LANDMARKS, nests: NESTS, links: LINKS,
+    ridges: RIDGES, pools: POOLS.map((p) => ({ ...p, z: poolLevel(p) })), craters: CRATERS, mounds: MOUNDS, landmarks: LANDMARKS, nests: NESTS, links: LINKS, channel: channelWalls(),
     river: { ...RIVER, line: Array.from({ length: 97 }, (_, k) => { const x = -EDGE + (k * 2 * EDGE) / 96; return [Math.round(x), Math.round(riverY(x))]; }) },
   };
 }

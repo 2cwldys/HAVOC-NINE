@@ -1,4 +1,4 @@
-"""Slag Vale from above, labelled: the bases, zones, refinery nodes, ways, river crossings, ridges and pools over the ground's relief.
+"""Rustwater from above, labelled: the bases, zones, refinery nodes, ways, river crossings, ridges and pools over the ground's relief.
     node layout.mjs && python layout.py [out.png]      out/layout.png unless told (needs Pillow)
 It reads out/layout-relief.png and out/layout.json (layout.mjs writes both from plan.mjs)."""
 import json, os, sys
@@ -52,6 +52,9 @@ d.rectangle([c0, c1], outline=(255, 80, 80, 90), width=2)
 
 # the river's middle line, faint, under everything
 d.line([P(x, y) for x, y in L["river"]["line"] if abs(x) < L["rim"]["to"]], fill=RIVER + (110,), width=3, joint="curve")
+# the channel's walls, concrete grey with a dark edge
+for w in L["channel"]:
+    d.polygon([P(x, y) for x, y in w["corners"]], fill=(205, 200, 190, 255), outline=(40, 40, 40, 255))
 # the ways: the centre line over the graded road the relief already shows
 for q in L["roads"]:
     pts = [P(p[0], p[1]) for p in q["at"]]
@@ -74,7 +77,7 @@ for p in L["pools"]:
     text((x, y + r + 9), "toxic pool", F["tiny"], (190, 255, 90))
 # the river and its crossings
 lx, ly = P(-9300, L["river"]["line"][4][1])
-text(P(-8300, 520), "DRY RIVERBED", F["mid"], RIVER)
+text(P(-8000, 900), "THE RUSTWATER (dry channel)", F["mid"], RIVER)
 for c in L["crossings"]:
     x, y = P(*c["at"])
     if c["kind"] == "ford":
@@ -164,6 +167,7 @@ d.line([(px, y + 9), (px + 26, y + 9)], fill=RAMP, width=3); d.text((px + 36, y)
 d.rounded_rectangle([px + 2, y + 1, px + 24, y + 17], 3, fill=(40, 110, 200)); d.text((px + 36, y), "ford: tanks cross (banks under 24 deg)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.rectangle([px + 8, y, px + 18, y + 18], fill=(150, 150, 150)); d.text((px + 36, y), "rail bridge (deck at bank level)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.polygon([(px + 13, y + 1), (px + 5, y + 16), (px + 21, y + 16)], fill=(120, 200, 255)); d.text((px + 36, y), "gully: infantry climb out, tanks not", font=F["small"], fill=(230, 230, 230)); y += 22
+d.line([(px, y + 9), (px + 26, y + 9)], fill=(205, 200, 190), width=4); d.text((px + 36, y), "channel wall (over the bank by 96): no way in or out", font=F["small"], fill=(230, 230, 230)); y += 22
 d.ellipse([px + 4, y, px + 22, y + 18], outline=(170, 255, 60), width=2); d.text((px + 36, y), "toxic pool (liquid: production)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.rectangle([px, y + 2, px + 26, y + 16], outline=(255, 80, 80), width=2); d.text((px + 36, y), f"player clip, +-{L['clip']}", font=F["small"], fill=(230, 230, 230)); y += 30
 
@@ -173,7 +177,8 @@ line(f"{s:,} x {s:,} units (+-{E:,}); valley floor ~18,000 across")
 line(f"rim walls from ~{L['rim']['from']:,}, crest table at z {L['rim']['cap']:,}; sky at z {L['skyTop']:,}")
 line(f"helicopter floor (nothing built above): z {L['airFloor']:,}")
 line(f"MaxRange {L['maxRange']:,}; base to base ~16,400")
-line("point-symmetric: half a turn about the middle", gap=30)
+line("point-symmetric: half a turn about the middle")
+line(f"air: dust haze {L['haze']['near']:,} to {L['haze']['far']:,} (ts_fog); weather: {L['weather']}", gap=30)
 line("ZONES  (info_st_zone; partners A-I, B-H, C-G, D-F)", F["big"], (255, 230, 200), 24)
 for z in L["zones"]:
     line(f"{z['letter']}  {z['name']}  ({z['at'][0]}, {z['at'][1]}, z {z['z']})  r {z['r']}  h {z['height']}")

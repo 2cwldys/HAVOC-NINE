@@ -1,4 +1,4 @@
-// Slag Vale's own textures, drawn here from noise (nothing to license), into out/h9slagvale.wad; and out/textures.png to look at.
+// Rustwater's own textures, drawn here from noise (nothing to license), into out/h9rustwater.wad; and out/textures.png to look at.
 //   node textures.mjs
 // Every picture tiles: its noise wraps at the picture's edge. 256 x 256 each; the ground wears them at scale 4 (one repeat in 1,024 units).
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -49,6 +49,10 @@ const DRAW = {
   st_pad: (u, v) => { const x = (u * 4) % 1, y = (v * 4) % 1, joint = Math.min(x, y, 1 - x, 1 - y) < 0.02; let c = mix([92, 90, 86], [124, 122, 116], layers(u, v, 81)); c = mix(c, [86, 70, 56], Math.max(0, layers(u, v, 82, 2, 3) - 0.64) * 2.4); if (joint) c = mix(c, [60, 58, 54], 0.7); return c; },
   // the tailings: pale grey-cream silt in ripples
   st_tailings: (u, v) => { const r = Math.sin((u + v * 0.3 + 0.04 * layers(u, v, 91, 3, 2)) * 2 * Math.PI * 12) * 0.5 + 0.5; return mix([132, 128, 114], [176, 170, 150], r * 0.35 + layers(u, v, 92) * 0.65); },
+  // the runoff's red puddles in the bed: rust-stained mud, wet and dark at the middle of each stain
+  st_rust: (u, v) => { const k = cellsAt(u, v, 9, 31), edge = Math.min(1, (k.d2 - k.d1) / 0.09), wet = layers(u, v, 111, 3, 4); let c = mix([96, 62, 46], [124, 84, 62], layers(u, v, 112)); c = mix(c, [72, 38, 26], Math.max(0, wet - 0.55) * 2.2); c = mix([50, 36, 30], c, edge ** 0.6); return c; },
+  // the channel's concrete: board-marked panels 128 wide, rust run down from the top, stains low
+  st_channel: (u, v) => { const x = (u * 2) % 1, joint = Math.min(x, 1 - x) < 0.012, board = Math.sin(v * 2 * Math.PI * 16) * 0.5 + 0.5; let c = mix([104, 100, 94], [140, 136, 128], layers(u, v, 121) * 0.8 + board * 0.2); const run = Math.max(0, wrapNoise(u, 0, 24, 122) - 0.55) * 2.2 * (1 - v) ** 1.5; c = mix(c, [118, 58, 32], Math.min(0.75, run)); c = mix(c, [64, 58, 50], Math.max(0, v - 0.8) * 2.5 * layers(u, v, 123, 4, 3)); if (joint) c = mix(c, [52, 50, 46], 0.7); return c; },
   // the pools' liquid (production: a func_water wears it): green murk and a scum of foam
   "!st_toxic": (u, v) => { const s = layers(u, v, 101, 2, 4); let c = mix([40, 74, 18], [108, 156, 34], s); c = mix(c, [190, 210, 120], Math.max(0, layers(u, v, 102, 4, 3) - 0.68) * 2.5); return c; },
 };
