@@ -54,6 +54,11 @@
  * of the other side: rcbot-patch CHANGE 7) with team, iuser1 kind, iuser2 state, fuser1 progress (include\st_field.inc,
  * docs\BOT_OBJECTIVES.txt 2.6). Bots do not build yet: a frame on a bot-only side builds itself.
  *
+ * THE MAP'S OWN PIECES. An st_barricade entity ("kind" sandbags, barrier, hedgehog or wall; "team" 0, 1 or 2) or a cycler_sprite /
+ * env_model of a barricade model becomes a destructible barricade each match; an st_prop entity ("model", "skin", "body",
+ * "scale", angles) is a plain model, not solid and not shootable (the map clips it). Every models/h9/strategy model the map's
+ * entities name is precached.
+ *
  * ONLY IN STRATEGY. Everything waits for st_active(): elsewhere nothing is precached but on an h9_st_ map, no entity is made, the
  * commands pass the line on and no other mode changes. With ts_strategy missing the native filter lets it load, inert.
  *
@@ -77,7 +82,7 @@
 // Printed by amx_st_buildings, so there is never any doubt which build is loaded.
 #define SB_BUILD "0.1-m1build"
 
-#define SB_MAX         ST_MAX_BUILDINGS   // buildings, frames, barricades and trucks on the map
+#define SB_MAX         512                // buildings, frames, barricades (the map's included) and trucks on the map
 #define SB_WMAX        8                  // most builders counted on one frame (st_build_workers is held to it)
 #define SB_TICK        0.1
 #define SB_TICK_MS     100
@@ -231,12 +236,22 @@ new Float:g_nb_min[SB_NOBUILD][3];
 new Float:g_nb_max[SB_NOBUILD][3];
 
 // The map's own barricades (st_barricade entities, and the barricade models a map stands as cycler_sprite props), made again each match.
-#define SB_MAPBAR 128
+#define SB_MAPBAR 256
 new g_mb_n;
 new g_mb_kind[SB_MAPBAR];
 new g_mb_side[SB_MAPBAR];
 new Float:g_mb_org[SB_MAPBAR][3];
 new Float:g_mb_yaw[SB_MAPBAR];
+
+// The map's static props (st_prop: a model, not solid, not shootable; the map clips it itself), stood as the map loads.
+#define SB_PROP_MAX 512
+new g_pr_n;
+new g_pr_model[SB_PROP_MAX][64];
+new Float:g_pr_org[SB_PROP_MAX][3];
+new Float:g_pr_ang[SB_PROP_MAX][3];
+new g_pr_skin[SB_PROP_MAX];
+new g_pr_body[SB_PROP_MAX];
+new Float:g_pr_scale[SB_PROP_MAX];
 
 new g_menu_build, g_menu_place, g_menu_raze;
 
@@ -295,6 +310,7 @@ public plugin_precache()
 	{
 		return;
 	}
+	map_models();
 	for (new k = 1; k <= ST_KINDS; k++)
 	{
 		if (g_kart[k][0] && file_exists(g_kart[k], true))
@@ -3278,6 +3294,128 @@ public client_disconnected(id)
 		g_tool_ent[id] = 0;
 		g_raze_slot[id] = -1;
 		g_menu_bars[id] = false;
+	}
+}
+
+/*
+ * plugin_precache, a Strategy map: every models/h9/strategy model the map's entities name (the barricades, set pieces, wrecks,
+ * the node) is precached where the game has it, since st_barricade and st_prop never spawn as entities of the game library; and
+ * the map's st_prop entities are read ("model", origin, angles, "skin", "body", "scale") to be stood in plugin_cfg.
+ */
+map_models()
+{
+	new map[32], path[96];
+	get_mapname(map, charsmax(map));
+	formatex(path, charsmax(path), "maps/%s.bsp", map);
+	new f = fopen(path, "rb");
+	if (!f)
+	{
+		return;
+	}
+	new at, len;
+	fseek(f, 4, SEEK_SET);
+	fread(f, at, BLOCK_INT);
+	fread(f, len, BLOCK_INT);
+	if (at > 0 && len > 0 && !fseek(f, at, SEEK_SET))
+	{
+		new line[256], key[32], value[128], model[64], origin[64], angles[64], cls[24];
+		new skin, body, Float:scale;
+		while (ftell(f) < at + len && fgets(f, line, charsmax(line)))
+		{
+			trim(line);
+			if (line[0] == '{')
+			{
+				model[0] = EOS;
+				origin[0] = EOS;
+				angles[0] = EOS;
+				cls[0] = EOS;
+				skin = 0;
+				body = 0;
+				scale = 1.0;
+			}
+			else if (line[0] == '}')
+			{
+				if (equali(model, "models/h9/strategy/", 19) && file_exists(model, true))
+				{
+					precache_model(model);
+					if (equal(cls, "st_prop") && origin[0] && g_pr_n < SB_PROP_MAX)
+					{
+						copy(g_pr_model[g_pr_n], charsmax(g_pr_model[]), model);
+						str_vec(origin, g_pr_org[g_pr_n], 3);
+						g_pr_ang[g_pr_n][0] = 0.0;
+						g_pr_ang[g_pr_n][1] = 0.0;
+						g_pr_ang[g_pr_n][2] = 0.0;
+						if (angles[0])
+						{
+							str_vec(angles, g_pr_ang[g_pr_n], 3);
+						}
+						g_pr_skin[g_pr_n] = skin;
+						g_pr_body[g_pr_n] = body;
+						g_pr_scale[g_pr_n] = (scale > 0.0) ? scale : 1.0;
+						g_pr_n++;
+					}
+				}
+			}
+			else if (line[0] == '"')
+			{
+				parse(line, key, charsmax(key), value, charsmax(value));
+				if (equal(key, "classname"))
+				{
+					copy(cls, charsmax(cls), value);
+				}
+				else if (equal(key, "model"))
+				{
+					copy(model, charsmax(model), value);
+				}
+				else if (equal(key, "origin"))
+				{
+					copy(origin, charsmax(origin), value);
+				}
+				else if (equal(key, "angles"))
+				{
+					copy(angles, charsmax(angles), value);
+				}
+				else if (equal(key, "skin"))
+				{
+					skin = str_to_num(value);
+				}
+				else if (equal(key, "body"))
+				{
+					body = str_to_num(value);
+				}
+				else if (equal(key, "scale"))
+				{
+					scale = str_to_float(value);
+				}
+			}
+		}
+	}
+	fclose(f);
+}
+
+/// The map's st_prop entities, stood once as plain models: not solid, not shootable (the map's own clip brushes block them).
+public plugin_cfg()
+{
+	for (new i = 0; i < g_pr_n; i++)
+	{
+		new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+		if (ent <= 0)
+		{
+			break;
+		}
+		set_pev(ent, pev_classname, "st_prop");
+		engfunc(EngFunc_SetModel, ent, g_pr_model[i]);
+		set_pev(ent, pev_movetype, SB_MT_NONE);
+		set_pev(ent, pev_solid, SB_SOLID_NOT);
+		set_pev(ent, pev_angles, g_pr_ang[i]);
+		set_pev(ent, pev_skin, g_pr_skin[i]);
+		set_pev(ent, pev_body, g_pr_body[i]);
+		set_pev(ent, pev_scale, g_pr_scale[i]);
+		engfunc(EngFunc_SetOrigin, ent, g_pr_org[i]);
+	}
+	if (g_pr_n)
+	{
+		log_amx("[STRATEGY] st_build: %d st_prop model(s) stood.", g_pr_n);
 	}
 }
 

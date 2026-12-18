@@ -5225,7 +5225,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  A map may stand its own barricades: an st_barricade entity ("kind"
  sandbags, barrier, hedgehog or wall; "team" 0 nobody's, 1 or 2; origin,
  angles), or a cycler_sprite / env_model of one of the barricade models,
- which st_build takes over as the match begins. func_st_nobuild brushes
+ which st_build takes over as the match begins. An st_prop entity ("model",
+ "skin", "body", "scale", angles) stands as a plain model, not solid and not
+ shootable; the map clips it. func_st_nobuild brushes
  (and [nobuild] lines of configs\strategy\<map>.ini, "mins" "x y z" "maxs"
  "x y z") are where nothing may be placed.
 

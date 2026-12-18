@@ -1633,6 +1633,12 @@ loads if it can.
                        kind        soldiers, mutants or mixed (default st_neutral_kind)
                        start       the holder at the countdown: 0, 1 or 2 (a base zone starts held by its
                                    side)
+  st_barricade       A barricade of the map's own, destructible, stood again each match (st_build):
+                       kind        sandbags, barrier, hedgehog or wall
+                       team        0 nobody's (the default), 1 or 2
+                       angles      its facing
+  st_prop            A static prop: a model, not solid and not shootable; the map clips it with its own
+                     brushes. Keys model (models/h9/strategy/...), skin, body, scale, angles.
   func_st_nobuild    A brush volume where nothing can be placed: roads to keep open, the spawn yard and
                      cliff edges.
   Lobby spawns       Each side's spawn points in its base, as in every match mode (tier 0 of the map's spawn
