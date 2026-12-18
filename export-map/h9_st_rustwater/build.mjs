@@ -24,43 +24,26 @@ const RUST = t("metal_rusty5eee", 2), CRETE = t("crete32b", 2), STEEL = t("metal
 const world = [], ground = [], blockout = [], channel = [], ents = [];
 
 // ---- the ground ------------------------------------------------------------------------------------------------------------------------
-// Each cell of the grid is two triangles, one brush each, from ZLO up to the ground (as ../adv_space_asteroid's field). A cell whose four
-// corners are level is a box instead, and level cells of one height and one texture side by side are joined into one box: the plateaus,
-// the ways and the river's bed cost a brush where they would cost hundreds.
-const stats = { cells: 0, level: 0, boxes: 0, triangles: 0, textures: {} };
+// The adaptive grid's cells (plan.mjs GRID, kit.mjs adaptive): each is two triangles, one brush each, from ZLO up to the ground (as
+// ../adv_space_asteroid's field), or one box where its four corners are level. Cells of 1,024 on open ground, 512 and 256 where the shape
+// needs them; a fine cell's corner on a coarse cell's edge lies on that edge, so nothing cracks where they meet.
+const stats = { cells: 0, level: 0, triangles: 0, sizes: {}, textures: {} };
 {
-  const E = P.EDGE, C = P.CELL, n = Math.round((2 * E) / C), Z = (i, j) => P.ground.corner(i, j);
+  const E = P.EDGE, V = P.ground.vertex;
   const wear = (name, up) => ({ name, scale: GROUND_SCALE, align: up > 0.7 ? "world" : "auto" });
   const count = (name) => { stats.textures[name] = (stats.textures[name] ?? 0) + 1; };
-  const key = new Array(n * n).fill(null);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    stats.cells++;
-    const h = Z(i, j);
-    if (Z(i + 1, j) !== h || Z(i, j + 1) !== h || Z(i + 1, j + 1) !== h) continue;
-    key[i * n + j] = `${h}|${P.surface(-E + (i + 0.5) * C, -E + (j + 0.5) * C, 1)}`;
-    stats.level++;
-  }
-  // the level cells, joined greedily into boxes
-  const done = new Uint8Array(n * n);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const k = key[i * n + j];
-    if (!k || done[i * n + j]) continue;
-    let J = j, I = i;
-    while (J + 1 < n && key[i * n + J + 1] === k && !done[i * n + J + 1]) J++;
-    const row = (ii) => { for (let q = j; q <= J; q++) if (key[ii * n + q] !== k || done[ii * n + q]) return false; return true; };
-    while (I + 1 < n && row(I + 1)) I++;
-    for (let ii = i; ii <= I; ii++) for (let q = j; q <= J; q++) done[ii * n + q] = 1;
-    const [h, name] = k.split("|"), edge = i === 0 || j === 0 || I === n - 1 || J === n - 1;
-    ground.push(box([-E + i * C, -E + j * C, P.ZLO], [-E + (I + 1) * C, -E + (J + 1) * C, Number(h)], { top: wear(name, 1), bottom: "NULL", sides: edge ? wear(P.TEX.rock, 0) : "NULL" }));
-    stats.boxes++; count(name);
-  }
-  // the rest, as triangles
   const faces = [[0, 1, 2], [3, 4, 5], [0, 1, 3], [1, 2, 4], [2, 0, 5]];
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    if (key[i * n + j]) continue;
-    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [-E + a * C, -E + b * C, Z(a, b)]);
-    const tris = (i + j) % 2 ? [[c[0], c[1], c[2]], [c[0], c[2], c[3]]] : [[c[0], c[1], c[3]], [c[1], c[2], c[3]]];
-    const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
+  for (const L of P.ground.leaves) {
+    stats.cells++; stats.sizes[L.s] = (stats.sizes[L.s] ?? 0) + 1;
+    const c = [[L.x, L.y], [L.x + L.s, L.y], [L.x + L.s, L.y + L.s], [L.x, L.y + L.s]].map(([x, y]) => [x, y, V(x, y)]);
+    const edge = L.x <= -E || L.y <= -E || L.x + L.s >= E || L.y + L.s >= E;
+    if (c.every((q) => q[2] === c[0][2])) {
+      const name = P.surface(L.x + L.s / 2, L.y + L.s / 2, 1);
+      ground.push(box([L.x, L.y, P.ZLO], [L.x + L.s, L.y + L.s, c[0][2]], { top: wear(name, 1), bottom: "NULL", sides: edge ? wear(P.TEX.rock, 0) : "NULL" }));
+      stats.level++; count(name);
+      continue;
+    }
+    const tris = P.ground.odd(L) ? [[c[0], c[1], c[2]], [c[0], c[2], c[3]]] : [[c[0], c[1], c[3]], [c[1], c[2], c[3]]];
     for (const tri of tris) {
       const [a, b, d] = tri, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
       const nrm = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], up = Math.abs(nrm[2]) / Math.hypot(...nrm);
@@ -141,15 +124,51 @@ if (!BARE) {
     for (const s of [-1, 1]) blockout.push(prism("x", [[y0, za], [y1, zb], [y1, zb + P.CHANNEL.parapet], [y0, za + P.CHANNEL.parapet]], s < 0 ? x - 352 : x + 328, s < 0 ? x - 328 : x + 352, RUST)); // rails as high as the channel's parapet: nobody jumps off into the bed
     for (const f of [-0.5, 0, 0.5]) { const py = y + f * P.RIVER.half * 1.4, top = Math.round(za + ((zb - za) * (py - y0)) / (y1 - y0)) - 32; blockout.push(box([x - 300, py - 40, P.RIVER.floor - 64], [x + 300, py + 40, top], CRETE)); }
   }
-  // a wellhead's stump on every node, to see them by
-  for (const nd of P.NODES) {
-    const [x, y] = nd.at, z = G(x, y);
-    blockout.push(box([x - 64, y - 64, z - 8], [x + 64, y + 64, z + 96], RUST), cylinder("z", [x, y], 20, z + 96, z + 260, DARK, { sides: 8, snap: 1 }));
-  }
 }
 
+// ---- the set pieces: the last battle's wreckage, each placed with a purpose (plan.mjs SETPIECES) ----------------------------------------
+// Vehicle hulks, pipes, beams and slabs are brushes for now (art to replace: README.txt, ART FOR THE SET PIECES); barriers, tank traps,
+// sandbags and scrap walls are the strategy props (export-weapons/strategy), placed as static models.
+const setpiece = [], MODELS = { barrier: "st_barrier", hedgehog: "st_hedgehog", sandbags: "st_sandbags", scrapwall: "st_scrapwall" };
+const HULK = t("metal2", 1), BURNT = t("metal_rusty5ccc", 1); // burnt hulls, rust where the paint went
+/** A box turned to `yaw` about (cx, cy): `len` along it, `wid` across, from z0 to z1; `along` moves it forward; `lean` shifts its top sideways. */
+function obox([cx, cy], yaw, len, wid, z0, z1, tex, { along = 0, lean = 0 } = {}) {
+  const a = (yaw * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), ox = cx + ux * along, oy = cy + uy * along;
+  const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [ox + (ux * len * i) / 2 - (uy * wid * j) / 2, oy + (uy * len * i) / 2 + (ux * wid * j) / 2]);
+  // from its planes, each through three corners (two at the foot, one at the top), so that rounding no corner leaves a face open
+  const lo = ring.map(([x, y]) => [x, y, z0]), hi = ring.map(([x, y]) => [x - uy * lean, y + ux * lean, z1]);
+  const threes = lo.map((p, k) => [p, lo[(k + 1) % 4], hi[k]]);
+  return S.solidOfPlanes([...threes, [lo[0], lo[2], lo[1]], [hi[0], hi[1], hi[2]]], [ox - (uy * lean) / 2, oy + (ux * lean) / 2, (z0 + z1) / 2], tex);
+}
+const footZ = (at, r) => low([at], r) - 8;
+for (const p of P.SETPIECES) for (const it of p.items) {
+  if (MODELS[it.kind]) { ents.push(pointEntity("cycler_sprite", [it.at[0], it.at[1], Math.round(P.ground(it.at[0], it.at[1]))], { model: `models/h9/strategy/${MODELS[it.kind]}.mdl`, angles: [0, Math.round(it.yaw), 0], framerate: 0, targetname: p.id })); continue; }
+  if (it.kind === "tank") {
+    const z = footZ(it.at, 170);
+    setpiece.push(obox(it.at, it.yaw, 320, 176, z, z + 80, HULK), obox(it.at, it.yaw + 14, 128, 112, z + 80, z + 128, BURNT, { along: -24 }), obox(it.at, it.yaw + 14, 190, 16, z + 100, z + 116, BURNT, { along: 130 }));
+  } else if (it.kind === "apc") {
+    const z = footZ(it.at, 160);
+    setpiece.push(it.lean > 45 ? obox(it.at, it.yaw, 300, 100, z, z + 150, HULK) : obox(it.at, it.yaw, 300, 150, z, z + 100, HULK));
+  } else if (it.kind === "truck") {
+    const z = footZ(it.at, 160);
+    setpiece.push(obox(it.at, it.yaw, 112, 120, z, z + 120, BURNT, { along: 130 }), obox(it.at, it.yaw, 250, 120, z + 24, z + 72, HULK, { along: -60 }));
+  } else if (it.kind === "orecar") {
+    const z = footZ(it.at, 160);
+    setpiece.push(obox(it.at, it.yaw, 300, 132, z, z + 120, HULK, { lean: it.lean }));
+  } else if (it.kind === "slab") {
+    const z = footZ(it.at, it.len / 2);
+    setpiece.push(obox(it.at, it.yaw, it.len, 40, z, z + it.h, CRETE, { lean: it.lean }));
+  } else if (it.kind === "beam" || it.kind === "pipe") {
+    const mid = [(it.from[0] + it.to[0]) / 2, (it.from[1] + it.to[1]) / 2], yaw = (Math.atan2(it.to[1] - it.from[1], it.to[0] - it.from[0]) * 180) / Math.PI, len = Math.hypot(it.to[0] - it.from[0], it.to[1] - it.from[1]);
+    const z = low([it.from, mid, it.to], it.w / 2) - 16;
+    setpiece.push(obox(mid, yaw, len, it.w, z, z + (it.h ?? it.w), it.kind === "pipe" ? RUST : CRETE));
+  }
+}
+// the nodes: the resource node prop on every pad (export-weapons/strategy st_node.mdl; the refinery stands over it)
+for (const nd of P.NODES) ents.push(pointEntity("cycler_sprite", [nd.at[0], nd.at[1], Math.round(P.ground(nd.at[0], nd.at[1]))], { model: "models/h9/strategy/st_node.mdl", angles: [0, 0, 0], framerate: 0, targetname: `${nd.id}_prop` }));
+
 // a brush the compiler would drop (an edge with no face opposite: corners rounded to whole units can do it) is said here, not found as a hole
-for (const [name, list] of [["block-out", blockout], ["channel", channel]]) for (const [k, b] of list.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  ${name} brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
+for (const [name, list] of [["block-out", blockout], ["channel", channel], ["set piece", setpiece]]) for (const [k, b] of list.entries()) { const f = S.csgFaults(b); if (f.open.length || f.outside.length) console.log(`  ${name} brush ${k}: ${f.open.length} open edges, ${f.outside.length} corners outside: fix it`); }
 
 // ---- the entities ------------------------------------------------------------------------------------------------------------------------
 ents.push(sunLight([0, 0, P.SKY_TOP - 128], { pitch: SUN.pitch, yaw: SUN.yaw, color: SUN.color, brightness: SUN.brightness, _diffuse_light: SUN.diffuse }));
@@ -163,6 +182,7 @@ for (const n of P.NODES) ents.push(pointEntity("info_st_node", at3(n.at, 8), { t
 for (const z of P.ZONES) ents.push(pointEntity("info_st_zone", at3(z.at, 8), { targetname: `st_zone_${z.letter.toLowerCase()}`, letter: z.letter, name: z.name, radius: z.r, height: P.zoneHeight(z), links: z.links.join(","), base: z.base, start: z.start }));
 ents.push(brushEntity("func_detail", ground, {}));
 ents.push(brushEntity("func_detail", channel, {}));
+if (setpiece.length) ents.push(brushEntity("func_detail", setpiece, {}));
 if (blockout.length) ents.push(brushEntity("func_detail", blockout, {}));
 
 // the air: the dust haze always (ts_fog, read by client.dll from the map), and sandstorms that come and go (h9_weather, docs/WEATHER.txt 2-3)
@@ -170,8 +190,8 @@ ents.push(pointEntity("ts_fog", [0, 0, P.SKY_TOP - 256], { near: P.HAZE.near, fa
 const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, h9_weather: P.WEATHER, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, S.writeMap(map));
-const brushes = { world: world.length, ground: ground.length, channel: channel.length, blockout: blockout.length, total: world.length + ground.length + channel.length + blockout.length };
-console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.boxes} level boxes over ${stats.level} of ${stats.cells} cells and ${stats.triangles} triangles; channel ${brushes.channel}; block-out ${brushes.blockout}), ${ents.length} entities`);
+const brushes = { world: world.length, ground: ground.length, channel: channel.length, setpiece: setpiece.length, blockout: blockout.length, total: world.length + ground.length + channel.length + setpiece.length + blockout.length };
+console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.cells} cells (${Object.entries(stats.sizes).map(([k, v]) => `${v} of ${k}`).join(", ")}), ${stats.level} level, ${stats.triangles} triangles; channel ${brushes.channel}; set pieces ${brushes.setpiece}; block-out ${brushes.blockout}), ${ents.length} entities`);
 console.log(`  ground by texture: ${Object.entries(stats.textures).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);

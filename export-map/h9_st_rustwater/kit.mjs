@@ -34,3 +34,57 @@ export function meshed(fn, { x0, y0, cell, step = 32, base = 0 }) {
   at.corner = corner;
   return at;
 }
+
+/**
+ * A height on an ADAPTIVE grid: square cells of `base` across, each split in four (and again, down to `least`) where `want(x0, y0, size)` says
+ * the shape there needs finer cells. A cell's corners take fn's height in whole steps of `step`, but a corner that lies on the edge of a
+ * larger cell beside it takes that edge's height there instead (in a straight line between the edge's ends), so the ground has no cracks
+ * where fine cells meet coarse ones. Each cell is two triangles (its diagonal alternating as meshed's), or level. The grid is point-
+ * symmetric about (0, 0) when `want` is and `edge` is a multiple of `base`.
+ * Returns at(x, y), with at.leaves ([{ x, y, s }]) and at.vertex(x, y) (a corner's height).
+ */
+export function adaptive(fn, { edge, base = 1024, least = 256, step = 32, want }) {
+  const n = Math.round((2 * edge) / base), roots = [], leaves = [];
+  const grow = (x, y, s) => {
+    if (s > least && want(x, y, s)) { const h = s / 2; return { x, y, s, kids: [grow(x, y, h), grow(x + h, y, h), grow(x, y + h, h), grow(x + h, y + h, h)] }; }
+    const leaf = { x, y, s }; leaves.push(leaf); return leaf;
+  };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) roots.push(grow(-edge + i * base, -edge + j * base, base));
+  const leafAt = (x, y) => {
+    const i = Math.floor((x + edge) / base), j = Math.floor((y + edge) / base);
+    if (i < 0 || j < 0 || i >= n || j >= n) return null;
+    let c = roots[i * n + j];
+    while (c.kids) { const h = c.s / 2; c = c.kids[(x >= c.x + h ? 1 : 0) + (y >= c.y + h ? 2 : 0)]; }
+    return c;
+  };
+  const memo = new Map();
+  const vertex = (px, py) => {
+    const key = `${px},${py}`;
+    if (memo.has(key)) return memo.get(key);
+    let big = null;
+    for (const [dx, dy] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+      const L = leafAt(px + dx, py + dy);
+      if (!L) continue;
+      const corner = (px === L.x || px === L.x + L.s) && (py === L.y || py === L.y + L.s);
+      if (!corner && (!big || L.s > big.s)) big = L;
+    }
+    let v;
+    if (big) {
+      if (px === big.x || px === big.x + big.s) { const a = vertex(px, big.y), b = vertex(px, big.y + big.s); v = a + ((b - a) * (py - big.y)) / big.s; }
+      else { const a = vertex(big.x, py), b = vertex(big.x + big.s, py); v = a + ((b - a) * (px - big.x)) / big.s; }
+    } else v = Math.round(fn(px, py) / step) * step;
+    memo.set(key, v);
+    return v;
+  };
+  const at = (x, y) => {
+    const L = leafAt(Math.min(Math.max(x, -edge), edge - 1e-6), Math.min(Math.max(y, -edge), edge - 1e-6));
+    const s = L.s, p = Math.max(0, Math.min(1, (x - L.x) / s)), q = Math.max(0, Math.min(1, (y - L.y) / s));
+    const a = vertex(L.x, L.y), b = vertex(L.x + s, L.y), c = vertex(L.x + s, L.y + s), d = vertex(L.x, L.y + s);
+    if ((((L.x / s + L.y / s) % 2) + 2) % 2) return p >= q ? a + (b - a) * p + (c - b) * q : a + (c - d) * p + (d - a) * q;
+    return p + q <= 1 ? a + (b - a) * p + (d - a) * q : c + (d - c) * (1 - p) + (b - c) * (1 - q);
+  };
+  at.leaves = leaves;
+  at.vertex = vertex;
+  at.odd = (L) => (((L.x / L.s + L.y / L.s) % 2) + 2) % 2 === 1;
+  return at;
+}
