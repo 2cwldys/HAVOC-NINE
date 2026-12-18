@@ -42,7 +42,11 @@
 *                   health the hull and armour left, max_health their whole, armorvalue the armour left; fuser2 the speed, fuser3
 *                   the top speed; enemy the last player who hurt it (its killer, once a wreck); euser1..4 the players in seats 1..4
 *    commands       h9_veh_board <player> <vehicle> [seat 1..8], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>,
-*                   h9_veh_remove <vehicle>, h9_veh_deploy <vehicle> <0|1>, h9_veh_list
+*                   h9_veh_remove <vehicle>, h9_veh_deploy <vehicle> <0|1>, h9_veh_list, h9_veh_driver <vehicle> <player|0|-1>
+*  Strategy's second M3 pass (st_build's command truck, st_factory's designs): the key "top" (the design's chassis top speed, when the
+*  design is on another chassis than the type's own: a light or heavy tank on h9_veh_tank); h9_veh_deploy holds any type still (the
+*  command truck has no deployed sequence); h9_veh_driver keeps the driver's seat for one player (the commander: pev iuser4 holds it,
+*  0 anyone, -1 nobody), and nobody else is seated there by +use, a seat key or h9_veh_board.
 *  The models, sprites and sounds are precached only on a Strategy map (h9_st_, as the Sapper's Torch) or when the map itself places
 *  one; a vehicle spawned anywhere else removes itself. Every sound is used only when its file is on disk (sound/h9/vehicles/).
 ***/
@@ -315,6 +319,8 @@ public:
 	float RepairBy(float amount);
 	void RemoveNow();
 	void Deploy(bool on);
+	unsigned Barred(CBasePlayer* pPlayer);
+	void SetDriver(int who);
 	void Shove(const Vector& impulse);
 	bool IsWreck() const { return m_bWreck; }
 	const Type& T() const { return TypeOf(m_iType); }
@@ -372,6 +378,7 @@ private:
 	bool m_bCrewDies = true;
 	float m_flWreckTime = 60;
 	float m_flHullKey = 0, m_flPowerKey = 0, m_flWeightKey = 0, m_flMaxWeightKey = 0;
+	float m_flTopKey = 0; // the design's chassis top speed (st_factory: a light or heavy tank on the tank type)
 	int m_iPlatesKey[3] = {-1, -1, -1};
 	string_t m_iszDesign = 0;
 	// crew
@@ -450,6 +457,8 @@ bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 		m_flWeightKey = atof(value);
 	else if (FStrEq(key, "maxweight"))
 		m_flMaxWeightKey = atof(value);
+	else if (FStrEq(key, "top"))
+		m_flTopKey = atof(value);
 	else if (FStrEq(key, "plates"))
 	{
 		int f = -1, s = -1, r = -1;
@@ -500,7 +509,7 @@ void CH9Vehicle::Spawn()
 		if (m_iPlatesKey[i] >= 0)
 			plates[i] = m_iPlatesKey[i] > 12 ? 12 : m_iPlatesKey[i];
 	HealthInit(m_h, m_flHullKey > 0 ? m_flHullKey : t.hull, plates, t.plateArmour);
-	m_flTop = DesignTop(t.chassisTop, m_flPowerKey > 0 ? m_flPowerKey : t.power, m_flWeightKey > 0 ? m_flWeightKey : t.weight,
+	m_flTop = DesignTop(m_flTopKey > 0 ? m_flTopKey : t.chassisTop, m_flPowerKey > 0 ? m_flPowerKey : t.power, m_flWeightKey > 0 ? m_flWeightKey : t.weight,
 		m_flMaxWeightKey > 0 ? m_flMaxWeightKey : t.maxWeight);
 	m_flWreckTime = Clamp(m_flWreckTime, 1, 3600);
 	m_flYaw = pev->angles.y;
@@ -598,10 +607,10 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 		return;
 	}
 	const V3 local = ApplyInverse(Rot(), W(pPlayer->pev->origin - pev->origin));
-	const int free = NearestFreeSeat(T(), Occupied(), local);
+	const int free = NearestFreeSeat(T(), Occupied() | Barred(pPlayer), local);
 	if (free < 0)
 	{
-		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "Every seat is taken");
+		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, NearestFreeSeat(T(), Occupied(), local) >= 0 ? "Only the commander drives it" : "Every seat is taken");
 		return;
 	}
 	Board(pPlayer, free);
@@ -610,6 +619,8 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 {
 	if (!pPlayer || !pPlayer->IsAlive() || m_bWreck || seat < 0 || seat >= T().nSeats || Crew(seat) || pPlayer->m_pTank != NULL)
+		return false;
+	if (Barred(pPlayer) & (1u << seat))
 		return false;
 	m_hCrew[seat] = pPlayer;
 	pPlayer->m_pTank = this;
@@ -717,7 +728,7 @@ void CH9Vehicle::Leave(CBasePlayer* pPlayer, bool dead)
 bool CH9Vehicle::SwitchSeat(CBasePlayer* pPlayer, int seat)
 {
 	const int from = SeatOfPlayer(pPlayer);
-	if (from < 0 || !CanSwitch(T(), Occupied(), from, seat))
+	if (from < 0 || !CanSwitch(T(), Occupied() | Barred(pPlayer), from, seat))
 		return false;
 	m_hCrew[seat] = pPlayer;
 	m_hCrew[from] = NULL;
@@ -836,9 +847,34 @@ void CH9Vehicle::RemoveNow()
 
 void CH9Vehicle::Deploy(bool on)
 {
-	m_bDeployed = on && T().seqDeployed >= 0;
+	// any type holds still while deployed (the command truck, 8.8); the pose is the type's deployed sequence where it has one (the APC)
+	m_bDeployed = on;
 	if (m_bDeployed)
 		m_mo.speed = 0;
+}
+
+// The seats a player may not take (a bit each): the driver's while h9_veh_driver keeps it for someone else (pev iuser4: 0 anyone, -1
+// nobody, N player N only; Strategy's command truck, which only the commander drives).
+unsigned CH9Vehicle::Barred(CBasePlayer* pPlayer)
+{
+	const int who = pev->iuser4;
+	if (who == 0 || (pPlayer && who > 0 && pPlayer->entindex() == who))
+		return 0;
+	const int driver = DriverSeat(T());
+	return driver >= 0 ? 1u << driver : 0;
+}
+
+// h9_veh_driver: who may drive from now (0 anyone, -1 nobody, N player N); a driver who may not any more is put out.
+void CH9Vehicle::SetDriver(int who)
+{
+	pev->iuser4 = who < -1 ? -1 : who;
+	const int driver = DriverSeat(T());
+	CBasePlayer* p = driver >= 0 ? Crew(driver) : NULL;
+	if (p && (Barred(p) & (1u << driver)))
+	{
+		p->m_pTank = NULL;
+		Leave(p, !p->IsAlive());
+	}
 }
 
 float CH9Vehicle::RepairBy(float amount)
@@ -1883,7 +1919,7 @@ static void CmdBoard()
 	int seat = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) - 1 : -1;
 	if (seat < 0)
 	{
-		unsigned occupied = (unsigned)v->pev->iuser2;
+		unsigned occupied = (unsigned)v->pev->iuser2 | v->Barred(p);
 		const V3 d = Make(p->pev->origin.x - v->pev->origin.x, p->pev->origin.y - v->pev->origin.y, 0);
 		const float c = cosf(v->pev->angles.y * RAD), s = sinf(v->pev->angles.y * RAD);
 		seat = NearestFreeSeat(v->T(), occupied, Make(d.x * c + d.y * s, -d.x * s + d.y * c, 0));
@@ -1923,6 +1959,14 @@ static void CmdDeploy()
 		v->Deploy(atoi(CMD_ARGV(2)) != 0);
 }
 
+// h9_veh_driver <vehicle> <player|0|-1>: only that player drives it (0 anyone, -1 nobody): Strategy's command truck and its commander.
+static void CmdDriver()
+{
+	CH9Vehicle* v = ArgVehicle(1);
+	if (v && CMD_ARGC() > 2)
+		v->SetDriver(atoi(CMD_ARGV(2)));
+}
+
 static void CmdList()
 {
 	int n = 0;
@@ -1948,4 +1992,5 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_remove", CmdRemove);
 	g_engfuncs.pfnAddServerCommand("h9_veh_deploy", CmdDeploy);
 	g_engfuncs.pfnAddServerCommand("h9_veh_list", CmdList);
+	g_engfuncs.pfnAddServerCommand("h9_veh_driver", CmdDriver);
 }

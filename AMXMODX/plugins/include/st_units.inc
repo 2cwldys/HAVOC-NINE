@@ -22,8 +22,8 @@
 #define ST_ORDER_DEFEND      5   // holds a point; chases at most st_ai_leash from it, and goes back
 #define ST_ORDER_HOLD        6   // stays where it is (or at the point); fires at what is in range
 #define ST_ORDER_FOLLOW      7   // follows a player of the side (target is his id)
-#define ST_ORDER_BOARD       8   // M3: gets into a vehicle (target its entity). Answers ST_ORDER_NOT_YET until then
-#define ST_ORDER_UNLOAD      9   // M3: the AI passengers of a vehicle get out at the point. ST_ORDER_NOT_YET until then
+#define ST_ORDER_BOARD       8   // M3: walks to a vehicle of its side (target its entity) and takes a seat (bots; St_AiSeat's)
+#define ST_ORDER_UNLOAD      9   // M3: a unit in a vehicle gets out where the vehicle comes within ST_UNLOAD_REACH of the point
 #define ST_ORDER_BUILD       10  // M3: an Engineer builds or repairs (target the frame). ST_ORDER_NOT_YET until then
 #define ST_ORDER_RELEASE     11  // back to its own play (objectives, roaming); the unit has no order after it
 #define ST_ORDER_KINDS       11
@@ -31,7 +31,7 @@
 // What st_unit_order and st_group_order answer.
 #define ST_ORDER_GIVEN       1
 #define ST_ORDER_REFUSED     0   // not a unit of a side, not a known kind, a target that is not there, not in play
-#define ST_ORDER_NOT_YET     -1  // board, unload and build: their contract is fixed, they switch on with M3
+#define ST_ORDER_NOT_YET     -1  // build: its contract is fixed; it switches on in a later pass (board and unload are live from M3)
 
 // Why an order ended: st_unit_order_end's reason.
 #define ST_END_DONE          1   // the point reached (move, attack-move), the target fallen (attack), the zone held (capture)
@@ -51,6 +51,8 @@
 #define ST_ORDER_REACH_Z     128 // and within this up or down (a floor point against a body's middle)
 #define ST_ORDER_STEP        64  // coming this much nearer its point is progress (the lapse clock starts again)
 #define ST_PICK_RADIUS       96  // a click picks the unit nearest it within this, across the floor
+#define ST_BOARD_REACH       128 // a boarding unit this near its vehicle's box, across the floor, climbs in
+#define ST_UNLOAD_REACH      300 // a unit's vehicle this near its unload point, across the floor: it gets out
 
 // The dots the side sees for its units' orders (st_radar's MARKS kinds: the client's MARK_*).
 #define ST_DOT_NONE          0
@@ -72,10 +74,10 @@ stock bool:St_OrderKnown(kind)
 	return kind >= ST_ORDER_MOVE && kind <= ST_ORDER_KINDS;
 }
 
-/** Whether an order waits for M3 (board, unload, build): its contract is fixed, and it answers ST_ORDER_NOT_YET. */
+/** Whether an order waits for a later pass (build): its contract is fixed, and it answers ST_ORDER_NOT_YET. Board and unload are M3's. */
 stock bool:St_OrderLater(kind)
 {
-	return kind == ST_ORDER_BOARD || kind == ST_ORDER_UNLOAD || kind == ST_ORDER_BUILD;
+	return kind == ST_ORDER_BUILD;
 }
 
 /**
@@ -210,6 +212,10 @@ stock bool:St_OrderReached(dx, dy, dz)
  */
 stock St_OrderEnd(kind, bool:reached, bool:target_gone, zone_owner, side)
 {
+	if (kind == ST_ORDER_UNLOAD)
+	{
+		return reached ? ST_END_DONE : 0;   // reached: the unit is out of its vehicle (got out at the point, or was out already)
+	}
 	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE)
 	{
 		return reached ? ST_END_DONE : 0;
@@ -248,7 +254,7 @@ stock St_OrderAfter(kind, reason)
 	{
 		return ST_ORDER_DEFEND;
 	}
-	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_ATTACK)
+	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_ATTACK || kind == ST_ORDER_UNLOAD)
 	{
 		return ST_ORDER_HOLD;
 	}
@@ -262,7 +268,7 @@ stock St_OrderAfter(kind, reason)
  */
 stock bool:St_OrderLapsed(kind, bool:holding, idle, timeout)
 {
-	if (timeout <= 0 || holding || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_HOLD)
+	if (timeout <= 0 || holding || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_HOLD || kind == ST_ORDER_UNLOAD)
 	{
 		return false;
 	}

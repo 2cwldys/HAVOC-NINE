@@ -1,0 +1,2541 @@
+/*
+ * st_factory.sma -- STRATEGY: the Vehicle Factory's work (docs\STRATEGY.txt 8.1, 8.2, 8.9; M3, second pass), on the mode's core
+ * (ts_strategy), st_build (the Vehicle Factory and the Repair and Refit Depot are its buildings) and st_vehicles (the vehicles).
+ *
+ * THE FACTORY. Only the commander buys (8.2): from his menu (.factory, st_factory, the build menu's "Research, vehicles, truck..."), he
+ * picks a design of his side's LIBRARY (the stock designs of 8.9.7 that have a vehicle yet, and the side's saved ones) and it is paid
+ * from the pool at once through st_pool_spend (the commander only, never below st_respawn_reserve, nothing while the chair is empty).
+ * It goes into the queue of the side's finished factory with the least in it: each builds one at a time, st_veh_queue waiting besides,
+ * for the design's build time (the chassis's, plus st_veh_build_slot a filled weapon slot), then the vehicle rolls out on the pad in
+ * front of it (st_factory.inc ST_FACTORY_PAD; pushed along when a vehicle stands there) through st_vehicle_spawn with the design's
+ * string. Caps (8.1, 8.9.1): each chassis's own, four tanks in all, and st_veh_max + st_veh_scale for every tier of tsm_scale_players
+ * per side (the truck is not counted, wrecks are not); an order in a queue counts. A factory that falls hands its queue to another of
+ * the side's, or refunds it.
+ *
+ * REQUESTS (8.2, 8.9.8). Any player of the side asks with .request <design> (a stock name: apc, light, tank, heavy; or a library
+ * design's name), or from his menu, or for a design of his own from the designer. The commander is shown it at once (a menu with one
+ * key to approve and one to deny, unless he has another menu open: then a line on his screen and .requests), and .approve / .deny
+ * answer the oldest. Approved, it is paid and queued for the requester, and the vehicle is RESERVED for him for st_veh_reserve
+ * seconds: anyone else who climbs in is put out. One waiting a player (st_veh_request_max); a request lapses after
+ * st_veh_request_time seconds or when its player leaves the side.
+ *
+ * DESIGNS (8.9). The library: the stock designs (never deleted) and up to st_design_max saved ones a side, kept in
+ * configs\strategy\designs.ini ([msr] side 1, [ins] side 2) from match to match. The DESIGNER is a text menu (until an H9 VGUI window
+ * replaces it): chassis, engine, plates on each facing, a weapon in each slot, with the live cost, weight against the max, top speed,
+ * armour, heat a second at full fire against the heat out, and the verdict of include\st_factory.inc's St_DesignCheck, which the
+ * server asks again of every design it saves, orders or builds. Only the commander saves and deletes; anyone requests. st_veh_custom 0
+ * leaves the stock designs only. A vehicle is built as reTS's type for its chassis (h9_veh_apc, h9_veh_tank for the light, medium and
+ * heavy tanks) with the design's hull, plates, power, weight and top speed (st_vehicles' design keys); the guns it carries are the
+ * type's own until reTS takes a design's weapons (the designer's weapons set its weight, cost, speed and heat now).
+ *
+ * REFITS (8.9.9). A vehicle of the side parked on a depot's pad or a factory's (ST_PAD_REACH) is refitted by .refit (a crewman, or one
+ * standing at it) to another design of its chassis: a dearer one is a request the commander approves and the pool pays the
+ * difference; a cheaper one needs nobody and st_refit_refund of the difference comes back. It takes st_refit_time and
+ * st_refit_part_time a changed part, holds still meanwhile, and comes out of it with its crew aboard, rearmed and whole.
+ * THE DEPOT also repairs the side's vehicles on its pad, st_depot_repair hp a second, free.
+ *
+ * THE TRUCK. With st_win_truck 0 and the side's command truck destroyed, the commander can buy a new one at a finished factory
+ * (st_truck_rebuild_cost, st_truck_rebuild_time; 8.8); st_build makes it (st_truck_rebuild), packed up on the pad.
+ *
+ * ONLY IN STRATEGY. Nothing runs, nothing is made and every command passes the line on unless st_active() and st_factory 1. A new
+ * match takes away the vehicles the factories built and empties the queues and the requests.
+ *
+ * Written to the same rules as ts_matchmode.sma: ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt). Nothing in
+ * it is taken from another game's code.
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <st_api>
+#include <st_factory>
+
+#define PLUGIN  "ST Factory"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+// Printed by amx_st_factory, so there is never any doubt which build is loaded.
+#define SF_BUILD "0.1-m3factory"
+
+#define SF_SLOTS     129
+#define SF_LIB       16       // saved designs a side at most (st_design_max is held to it)
+#define SF_ORD       48       // orders in every queue at once
+#define SF_REQ       32       // requests waiting at once
+#define SF_BUILT     64       // vehicles the factories made, standing or wrecks
+#define SF_TICK      0.5
+#define SF_TASK      72801
+#define SF_PER_PAGE  7
+#define SF_NAME      24
+#define SF_STOPPED   20.0     // a vehicle slower than this stands still
+
+// What the library menu is open for.
+#define LM_ORDER     1
+#define LM_REQUEST   2
+#define LM_REFIT     3
+#define LM_LOAD      4
+#define LM_DELETE    5
+
+new const g_ch_name[ST_CHASSIS + 1][] = { "", "Buggy", "APC", "Light tank", "Medium tank", "Heavy tank", "Artillery", "Walker",
+	"Transport", "Gunship" };
+new const g_en_name[ST_ENGINES + 1][] = { "", "Economy", "Standard", "Performance", "Armoured", "Fusion cell" };
+new const g_wp_name[ST_WEAPONS + 1][] = { "--", "MG", "Heavy MG", "Grenade launcher", "Light cannon", "Cannon", "Missile launcher",
+	"Rocket pod", "Artillery gun" };
+new const g_slot_name[4][] = { "-", "S", "M", "L" };
+new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "Tank", "Heavy tank", "Artillery", "Transport", "Gunship" };
+new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship" };
+new const g_dchk[ST_DCHK_COUNT][] = { "it can be built", "no vehicle of that chassis yet", "no such engine", "too many plates on a facing",
+	"a weapon does not fit its slot", "no such weapon", "too heavy for the chassis", "its research is not finished",
+	"only the stock designs (st_veh_custom 0)" };
+new const g_res_short[14][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions", "Reinforced Barricades",
+	"Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons", "Orbital Lance", "Heavy Hull" };
+
+new bool:g_have_core = true;
+new g_maxplayers;
+new g_cv_on, g_cv_custom, g_cv_max, g_cv_scale, g_cv_queue, g_cv_reserve, g_cv_slot, g_cv_req_max, g_cv_req_time, g_cv_design_max;
+new g_cv_refit_time, g_cv_refit_part, g_cv_refit_refund, g_cv_depot, g_cv_truck_cost, g_cv_truck_time;
+new g_cv_tiers, g_cv_win_truck;
+new g_fw_requested, g_fw_built;
+
+// The library: saved designs a side (the stock ones are include\st_factory.inc's).
+new g_lib_n[3];
+new g_lib_name[3][SF_LIB][SF_NAME];
+new g_lib_d[3][SF_LIB][ST_DES_CELLS];
+
+// The queues.
+new bool:g_ord_used[SF_ORD];
+new g_ord_side[SF_ORD];
+new g_ord_fac[SF_ORD];
+new g_ord_d[SF_ORD][ST_DES_CELLS];
+new g_ord_name[SF_ORD][SF_NAME];
+new g_ord_for[SF_ORD];          // the requester, 0 the commander's own
+new g_ord_cost[SF_ORD];
+new Float:g_ord_start[SF_ORD];  // 0: waiting
+new g_ord_secs[SF_ORD];
+new g_ord_seq[SF_ORD];
+new bool:g_ord_truck[SF_ORD];   // a new command truck
+new g_seq;
+
+// The requests.
+new bool:g_req_used[SF_REQ];
+new g_req_side[SF_REQ];
+new g_req_by[SF_REQ];
+new g_req_d[SF_REQ][ST_DES_CELLS];
+new g_req_name[SF_REQ][SF_NAME];
+new g_req_cost[SF_REQ];
+new Float:g_req_at[SF_REQ];
+new g_req_refit[SF_REQ];        // a refit: its vehicle; 0 a new vehicle
+new bool:g_req_custom[SF_REQ];  // not in the library: the commander may save it
+
+// The vehicles the factories made.
+new g_bv_ent[SF_BUILT];
+new g_bv_side[SF_BUILT];
+new g_bv_d[SF_BUILT][ST_DES_CELLS];
+new g_bv_name[SF_BUILT][SF_NAME];
+new g_bv_owner[SF_BUILT];
+new Float:g_bv_until[SF_BUILT];
+new bool:g_bv_dead[SF_BUILT];
+new Float:g_bv_refit_end[SF_BUILT];   // 0: no refit under way
+new g_bv_refit_d[SF_BUILT][ST_DES_CELLS];
+new g_bv_refit_name[SF_BUILT][SF_NAME];
+
+// The players' menus.
+new g_wd[SF_SLOTS][ST_DES_CELLS];     // the designer's design
+new g_lm_mode[SF_SLOTS];
+new g_lm_page[SF_SLOTS];
+new g_lm_map[SF_SLOTS][10];           // a key of the open library menu: its library index (-1 none)
+new g_refit_ent[SF_SLOTS];
+new g_ask_req[SF_SLOTS];              // the request the commander's ask menu shows
+new g_menu_main, g_menu_lib, g_menu_design, g_menu_act, g_menu_ask;
+
+/* ---- start ---------------------------------------------------------------------------------------------------------------- */
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+	register_library("st_factory");
+	register_native("st_request_count", "nat_request_count");
+	register_native("st_request_info", "nat_request_info");
+	register_native("st_request_answer", "nat_request_answer");
+}
+
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_research_mask") || equal(name, "st_truck_rebuild") || equal(name, "st_building_info") || equal(name, "st_vehicle_", 11))
+	{
+		return PLUGIN_HANDLED;   // a plugin above the core is missing: that part answers 0
+	}
+	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+	g_cv_on          = register_cvar("st_factory",             "1");     // 0: no factory work, requests or refits
+	g_cv_custom      = register_cvar("st_veh_custom",          "1");     // 0: the stock designs only (8.9)
+	g_cv_max         = register_cvar("st_veh_max",             "12");    // vehicles a side may have standing (the truck not counted)
+	g_cv_scale       = register_cvar("st_veh_scale",           "4");     // and this many more for every tier of tsm_scale_players
+	g_cv_queue       = register_cvar("st_veh_queue",           "3");     // orders waiting in a factory besides the one it builds
+	g_cv_reserve     = register_cvar("st_veh_reserve",         "30");    // seconds a requested vehicle is kept for its requester
+	g_cv_slot        = register_cvar("st_veh_build_slot",      "3");     // build seconds added for each filled weapon slot
+	g_cv_req_max     = register_cvar("st_veh_request_max",     "1");     // requests one player may have waiting
+	g_cv_req_time    = register_cvar("st_veh_request_time",    "120");   // seconds a request waits for the commander (0 for ever)
+	g_cv_design_max  = register_cvar("st_design_max",          "16");    // saved designs a side (at most 16)
+	g_cv_refit_time  = register_cvar("st_refit_time",          "10");    // seconds a refit takes
+	g_cv_refit_part  = register_cvar("st_refit_part_time",     "2");     // and this many more a changed engine, weapon or facing
+	g_cv_refit_refund = register_cvar("st_refit_refund",       "0.5");   // share of a cheaper refit's difference given back
+	g_cv_depot       = register_cvar("st_depot_repair",        "50");    // hp a second a depot repairs a vehicle on its pad
+	g_cv_truck_cost  = register_cvar("st_truck_rebuild_cost",  "2000");  // a new command truck (st_win_truck 0)
+	g_cv_truck_time  = register_cvar("st_truck_rebuild_time",  "120");   // and its build seconds
+	g_maxplayers = get_maxplayers();
+
+	register_clcmd("say .factory", "cmd_factory");
+	register_clcmd("say_team .factory", "cmd_factory");
+	register_clcmd("say .vehicles", "cmd_factory");
+	register_clcmd("say_team .vehicles", "cmd_factory");
+	register_clcmd("st_factory", "cmd_factory");
+	register_clcmd("say", "cmd_say");
+	register_clcmd("say_team", "cmd_say");
+	register_clcmd("st_request", "cmd_request");
+	register_clcmd("st_requests", "cmd_requests");
+	register_clcmd("st_approve", "cmd_approve");
+	register_clcmd("st_deny", "cmd_deny");
+	register_clcmd("st_refit", "cmd_refit");
+	register_clcmd("st_designer", "cmd_designer");
+	register_clcmd("st_design_save", "cmd_design_save");
+	register_concmd("amx_st_factory", "cmd_status", ADMIN_KICK, "- STRATEGY: the factories' queues, the requests, the libraries");
+
+	g_menu_main = register_menuid("SF Main");
+	g_menu_lib = register_menuid("SF Library");
+	g_menu_design = register_menuid("SF Designer");
+	g_menu_act = register_menuid("SF Design Act");
+	g_menu_ask = register_menuid("SF Ask");
+	register_menucmd(g_menu_main, 1023, "menu_main");
+	register_menucmd(g_menu_lib, 1023, "menu_lib");
+	register_menucmd(g_menu_design, 1023, "menu_design");
+	register_menucmd(g_menu_act, 1023, "menu_act");
+	register_menucmd(g_menu_ask, 1023, "menu_ask");
+
+	g_fw_requested = CreateMultiForward("st_vehicle_requested", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_built = CreateMultiForward("st_vehicle_built", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	set_task(SF_TICK, "task_tick", SF_TASK, _, _, "b");
+}
+
+public plugin_cfg()
+{
+	g_cv_tiers = get_cvar_pointer("tsm_scale_players");
+	g_cv_win_truck = get_cvar_pointer("st_win_truck");
+	library_load();
+}
+
+bool:active()
+{
+	return g_have_core && get_pcvar_num(g_cv_on) != 0 && st_active();
+}
+
+bool:in_play()
+{
+	return active() && st_phase() == ST_PHASE_PLAY;
+}
+
+/* ---- the library ---------------------------------------------------------------------------------------------------------- */
+
+library_path(path[], len)
+{
+	new dir[64];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, len, "%s/strategy/designs.ini", dir);
+}
+
+library_load()
+{
+	g_lib_n[1] = 0;
+	g_lib_n[2] = 0;
+	new path[128];
+	library_path(path, charsmax(path));
+	new f = fopen(path, "rt");
+	if (!f)
+	{
+		return;
+	}
+	new line[160], side = 0, name[SF_NAME], rest[120];
+	while (fgets(f, line, charsmax(line)))
+	{
+		trim(line);
+		if (!line[0] || line[0] == ';' || line[0] == '#')
+		{
+			continue;
+		}
+		if (line[0] == '[')
+		{
+			side = equali(line, "[msr]") ? 1 : (equali(line, "[ins]") ? 2 : 0);
+			continue;
+		}
+		if (side < 1 || g_lib_n[side] >= SF_LIB)
+		{
+			continue;
+		}
+		parse(line, name, charsmax(name), rest, charsmax(rest));
+		new d[ST_DES_CELLS];
+		if (!name[0] || !design_from_text(rest, d))
+		{
+			continue;
+		}
+		new n = g_lib_n[side]++;
+		copy(g_lib_name[side][n], SF_NAME - 1, name);
+		St_DesignCopy(g_lib_d[side][n], d);
+	}
+	fclose(f);
+}
+
+library_save()
+{
+	new path[128];
+	library_path(path, charsmax(path));
+	new f = fopen(path, "wt");
+	if (!f)
+	{
+		log_amx("[STRATEGY] st_factory: cannot write %s", path);
+		return;
+	}
+	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
+	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3^" (include\st_factory.inc's numbers).^n");
+	for (new side = 1; side <= 2; side++)
+	{
+		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
+		for (new i = 0; i < g_lib_n[side]; i++)
+		{
+			new text[64];
+			design_to_text(g_lib_d[side][i], text, charsmax(text));
+			fprintf(f, "^"%s^" ^"%s^"^n", g_lib_name[side][i], text);
+		}
+	}
+	fclose(f);
+}
+
+design_to_text(const d[], out[], len)
+{
+	formatex(out, len, "%d %d %d %d %d %d %d %d", d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
+}
+
+bool:design_from_text(const text[], d[ST_DES_CELLS])
+{
+	new rest[120], word[12], left[120];
+	copy(rest, charsmax(rest), text);
+	for (new i = 0; i < ST_DES_CELLS; i++)
+	{
+		trim(rest);
+		if (!rest[0])
+		{
+			return false;
+		}
+		copy(left, charsmax(left), rest);
+		strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
+		d[i] = str_to_num(word);
+	}
+	return true;
+}
+
+/// The library's entries: 1 .. ST_STOCKS the stock designs, then ST_STOCKS + 1 .. the side's saved ones. false: no such entry.
+bool:lib_get(side, idx, d[ST_DES_CELLS], name[], len)
+{
+	if (idx >= 1 && idx <= ST_STOCKS)
+	{
+		St_StockDesign(idx, d);
+		copy(name, len, g_stock_name[idx]);
+		return true;
+	}
+	new n = idx - ST_STOCKS - 1;
+	if (side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	{
+		return false;
+	}
+	St_DesignCopy(d, g_lib_d[side][n]);
+	copy(name, len, g_lib_name[side][n]);
+	return true;
+}
+
+lib_count(side)
+{
+	return ST_STOCKS + ((side == 1 || side == 2) ? g_lib_n[side] : 0);
+}
+
+/// A library entry by name (a stock key "tank", a stock or saved design's name); 0 none.
+lib_find(side, const what[])
+{
+	for (new i = 1; i <= ST_STOCKS; i++)
+	{
+		if (equali(what, g_stock_key[i]) || equali(what, g_stock_name[i]))
+		{
+			return i;
+		}
+	}
+	if (side == 1 || side == 2)
+	{
+		for (new i = 0; i < g_lib_n[side]; i++)
+		{
+			if (equali(what, g_lib_name[side][i]))
+			{
+				return ST_STOCKS + 1 + i;
+			}
+		}
+	}
+	return 0;
+}
+
+/// Whether a design is in the side's library (a stock one or a saved one).
+bool:in_library(side, const d[])
+{
+	if (St_StockOf(d))
+	{
+		return true;
+	}
+	if (side == 1 || side == 2)
+	{
+		for (new i = 0; i < g_lib_n[side]; i++)
+		{
+			if (St_DesignSame(d, g_lib_d[side][i]))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// A name a player typed, made safe: letters, digits, space, - _ . only, at most SF_NAME - 1.
+clean_name(const raw[], out[], len)
+{
+	new j = 0;
+	for (new i = 0; raw[i] && j < len; i++)
+	{
+		new c = raw[i];
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '_' || c == '.')
+		{
+			out[j++] = c;
+		}
+	}
+	out[j] = 0;
+	trim(out);
+}
+
+/* ---- the rules, with the game's numbers --------------------------------------------------------------------------------- */
+
+design_check(side, const d[])
+{
+	new mask = (side == 1 || side == 2) ? st_research_mask(side) : 0;
+	return St_DesignCheck(d, mask, get_pcvar_num(g_cv_custom) != 0, St_StockOf(d) != 0);
+}
+
+/// The side's tier of players (tsm_scale_players: how many of its counts the players on the two sides reach).
+player_tier()
+{
+	if (!g_cv_tiers)
+	{
+		return 0;
+	}
+	new list[96];
+	get_pcvar_string(g_cv_tiers, list, charsmax(list));
+	new players = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_connected(p) && (st_side(p) == 1 || st_side(p) == 2))
+		{
+			players++;
+		}
+	}
+	new tier = 0, word[12], left[96];
+	for (;;)
+	{
+		trim(list);
+		if (!list[0])
+		{
+			break;
+		}
+		copy(left, charsmax(left), list);
+		strtok(left, word, charsmax(word), list, charsmax(list), ',', 1);
+		replace_all(word, charsmax(word), " ", "");
+		new n = str_to_num(word);
+		if (n > 0 && players >= n)
+		{
+			tier++;
+		}
+	}
+	return tier;
+}
+
+/// What a side has of a chassis (standing, the factories' and in the queues), its tanks in all, and every vehicle (not the truck).
+side_counts(side, c, &count, &tanks, &total)
+{
+	count = 0;
+	tanks = 0;
+	total = 0;
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(side, list, ST_VEH_MAX);
+	for (new i = 0; i < n; i++)
+	{
+		if (pev_valid(list[i]) && pev(list[i], pev_iuser1) != ST_VEH_TRUCK)
+		{
+			total++;
+		}
+	}
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (!g_bv_ent[b] || g_bv_dead[b] || g_bv_side[b] != side)
+		{
+			continue;
+		}
+		new bc = g_bv_d[b][ST_DES_CHASSIS];
+		if (bc == c)
+		{
+			count++;
+		}
+		if (St_ChassisTank(bc))
+		{
+			tanks++;
+		}
+	}
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (!g_ord_used[o] || g_ord_side[o] != side || g_ord_truck[o])
+		{
+			continue;
+		}
+		total++;
+		if (g_ord_d[o][ST_DES_CHASSIS] == c)
+		{
+			count++;
+		}
+		if (St_ChassisTank(g_ord_d[o][ST_DES_CHASSIS]))
+		{
+			tanks++;
+		}
+	}
+}
+
+bool:cap_ok(side, c)
+{
+	new count, tanks, total;
+	side_counts(side, c, count, tanks, total);
+	return St_VehCapOk(c, count, tanks, total, St_VehOverallCap(get_pcvar_num(g_cv_max), get_pcvar_num(g_cv_scale), player_tier()));
+}
+
+/// A side's finished buildings of a kind (ST_BLD_*), their entities into out. How many.
+side_buildings(side, kind, out[], most)
+{
+	new n = 0, top = st_building_max();
+	for (new b = 1; b <= top && n < most; b++)
+	{
+		new bside, ent, bkind, bool:alive, bool:ready;
+		if (!st_building_info(b, bside, ent, bkind, alive, ready))
+		{
+			continue;
+		}
+		if (bside == side && bkind == kind && alive && ready && ent > 0 && pev_valid(ent))
+		{
+			out[n++] = ent;
+		}
+	}
+	return n;
+}
+
+/// The point a building's pad lies at (dist in front of it, on the floor), and its yaw.
+pad_point(ent, dist, Float:out[3], &Float:yaw)
+{
+	new Float:org[3], Float:ang[3];
+	pev(ent, pev_origin, org);
+	pev(ent, pev_angles, ang);
+	yaw = ang[1];
+	new Float:at[3];
+	at[0] = org[0] + floatcos(yaw, degrees) * float(dist);
+	at[1] = org[1] + floatsin(yaw, degrees) * float(dist);
+	at[2] = org[2] + 32.0;
+	floor_under(at, out);
+}
+
+floor_under(const Float:at[3], Float:out[3])
+{
+	new Float:to[3];
+	to = at;
+	to[2] -= 512.0;
+	engfunc(EngFunc_TraceLine, at, to, IGNORE_MONSTERS, 0, 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	if (frac < 1.0)
+	{
+		get_tr2(0, TR_vecEndPos, out);
+		out[2] += 4.0;
+	}
+	else
+	{
+		out = at;
+	}
+}
+
+Float:dist2d(const Float:a[3], const Float:b[3])
+{
+	new Float:dx = a[0] - b[0], Float:dy = a[1] - b[1];
+	return floatsqroot(dx * dx + dy * dy);
+}
+
+orders_at(fac)
+{
+	new n = 0;
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_fac[o] == fac)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// The side's factory with room in its queue and the least in it; 0 none.
+pick_factory(side)
+{
+	new facs[16];
+	new n = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	new best = 0, bestn = 0;
+	for (new i = 0; i < n; i++)
+	{
+		new q = orders_at(facs[i]);
+		if (!St_QueueRoom(q, get_pcvar_num(g_cv_queue)))
+		{
+			continue;
+		}
+		if (!best || q < bestn)
+		{
+			best = facs[i];
+			bestn = q;
+		}
+	}
+	return best;
+}
+
+bool:has_factory(side)
+{
+	new facs[2];
+	return side_buildings(side, ST_BLD_FACTORY, facs, 1) > 0;
+}
+
+/* ---- ordering ------------------------------------------------------------------------------------------------------------ */
+
+/// Why the factory will not take this design for the side now (ST_FAC_*).
+order_why(side, const d[], &fac)
+{
+	fac = 0;
+	if (!has_factory(side))
+	{
+		return ST_FAC_NOFACTORY;
+	}
+	if (design_check(side, d) != ST_DCHK_OK)
+	{
+		return ST_FAC_DESIGN;
+	}
+	if (!cap_ok(side, d[ST_DES_CHASSIS]))
+	{
+		return ST_FAC_CAP;
+	}
+	fac = pick_factory(side);
+	if (!fac)
+	{
+		return ST_FAC_QUEUE;
+	}
+	return ST_FAC_OK;
+}
+
+fac_reason(why, out[], len)
+{
+	switch (why)
+	{
+		case ST_FAC_NOFACTORY: copy(out, len, "Your side has no finished Vehicle Factory.");
+		case ST_FAC_QUEUE: copy(out, len, "Every factory's queue is full.");
+		case ST_FAC_CAP: copy(out, len, "Your side has as many of those as it may (8.1).");
+		case ST_FAC_DESIGN: copy(out, len, "That design cannot be built.");
+		case ST_FAC_CREDITS: copy(out, len, "The pool cannot pay for it above the respawn reserve.");
+		case ST_FAC_COMMANDER: copy(out, len, "Only the commander buys vehicles: request one (.request).");
+		default: out[0] = 0;
+	}
+}
+
+/// Queues a design: paid now by the commander (id) through st_pool_spend. requester: the player it answers (0: the commander's own).
+/// 1 when it is in a queue.
+order_design(id, const d[], const name[], requester)
+{
+	new side = st_side(id);
+	if (!st_is_commander(id))
+	{
+		client_print(id, print_chat, "[STRATEGY] Only the commander buys vehicles: request one with .request <design>.");
+		return 0;
+	}
+	if (!in_play())
+	{
+		client_print(id, print_chat, "[STRATEGY] Vehicles are bought while the match is in play.");
+		return 0;
+	}
+	new fac;
+	new why = order_why(side, d, fac);
+	if (why == ST_FAC_DESIGN)
+	{
+		client_print(id, print_chat, "[STRATEGY] %s cannot be built: %s.", name, g_dchk[design_check(side, d)]);
+		return 0;
+	}
+	if (why != ST_FAC_OK)
+	{
+		new text[96];
+		fac_reason(why, text, charsmax(text));
+		client_print(id, print_chat, "[STRATEGY] %s", text);
+		return 0;
+	}
+	new cost = St_DesignCost(d);
+	if (!st_pool_spend(id, cost))
+	{
+		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for the %s above the respawn reserve.", cost, name);
+		return 0;
+	}
+	new o = queue_add(side, fac, d, name, requester, cost, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), false);
+	if (o < 0)
+	{
+		st_pool_add(side, cost);
+		client_print(id, print_chat, "[STRATEGY] Every queue is full.");
+		return 0;
+	}
+	new who[32];
+	if (requester)
+	{
+		get_user_name(requester, who, charsmax(who));
+		chat_side(side, "[STRATEGY] The commander ordered a %s for %s (%d credits, %d s).", name, who, cost, g_ord_secs[o]);
+	}
+	else
+	{
+		chat_side(side, "[STRATEGY] The commander ordered a %s (%d credits, %d s).", name, cost, g_ord_secs[o]);
+	}
+	return 1;
+}
+
+queue_add(side, fac, const d[], const name[], requester, cost, secs, bool:truck)
+{
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o])
+		{
+			continue;
+		}
+		g_ord_used[o] = true;
+		g_ord_side[o] = side;
+		g_ord_fac[o] = fac;
+		St_DesignCopy(g_ord_d[o], d);
+		copy(g_ord_name[o], SF_NAME - 1, name);
+		g_ord_for[o] = requester;
+		g_ord_cost[o] = cost;
+		g_ord_start[o] = 0.0;
+		g_ord_secs[o] = secs;
+		g_ord_seq[o] = ++g_seq;
+		g_ord_truck[o] = truck;
+		return o;
+	}
+	return -1;
+}
+
+/// The order a factory works on now (its oldest), -1 none.
+queue_head(fac)
+{
+	new best = -1;
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_fac[o] == fac && (best < 0 || g_ord_seq[o] < g_ord_seq[best]))
+		{
+			best = o;
+		}
+	}
+	return best;
+}
+
+/// The queues' tick: a lost factory hands its orders on (or refunds them); a finished order rolls out.
+queue_tick()
+{
+	new Float:now = get_gametime();
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (!g_ord_used[o])
+		{
+			continue;
+		}
+		new fac = g_ord_fac[o];
+		if (!factory_stands(g_ord_side[o], fac))
+		{
+			new other = pick_factory(g_ord_side[o]);
+			if (other)
+			{
+				g_ord_fac[o] = other;
+				g_ord_start[o] = 0.0;
+			}
+			else
+			{
+				st_pool_add(g_ord_side[o], g_ord_cost[o]);
+				chat_side(g_ord_side[o], "[STRATEGY] The factory fell: the %s's %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
+				g_ord_used[o] = false;
+			}
+		}
+	}
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (!g_ord_used[o] || queue_head(g_ord_fac[o]) != o)
+		{
+			continue;
+		}
+		if (g_ord_start[o] <= 0.0)
+		{
+			g_ord_start[o] = now;
+			continue;
+		}
+		if (now < g_ord_start[o] + float(g_ord_secs[o]))
+		{
+			continue;
+		}
+		roll_out(o);
+	}
+}
+
+bool:factory_stands(side, fac)
+{
+	new facs[16];
+	new n = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	for (new i = 0; i < n; i++)
+	{
+		if (facs[i] == fac)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// A clear place on a factory's pad: the pad's point, or along it to either side while a vehicle stands there (8.2: pushed off).
+pad_spot(fac, Float:out[3], &Float:yaw)
+{
+	new Float:pad[3];
+	pad_point(fac, ST_FACTORY_PAD, pad, yaw);
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(0, list, ST_VEH_MAX, true);
+	new const Float:steps[5] = { 0.0, 260.0, -260.0, 520.0, -520.0 };
+	for (new k = 0; k < sizeof steps; k++)
+	{
+		new Float:at[3];
+		at[0] = pad[0] + floatcos(yaw + 90.0, degrees) * steps[k];
+		at[1] = pad[1] + floatsin(yaw + 90.0, degrees) * steps[k];
+		at[2] = pad[2] + 32.0;
+		new Float:spot[3];
+		floor_under(at, spot);
+		new bool:clear = true;
+		for (new i = 0; i < n && clear; i++)
+		{
+			new Float:o[3];
+			pev(list[i], pev_origin, o);
+			if (dist2d(o, spot) < 220.0)
+			{
+				clear = false;
+			}
+		}
+		if (clear)
+		{
+			out = spot;
+			return;
+		}
+	}
+	out = pad;
+}
+
+/// The design's string for st_vehicle_spawn (st_vehicles' keys: hull, plates, power, weight, maxweight, top, design).
+design_keys(const d[], const name[], out[], len)
+{
+	new c = d[ST_DES_CHASSIS];
+	new tag[SF_NAME];
+	copy(tag, charsmax(tag), name);
+	replace_all(tag, charsmax(tag), " ", "_");
+	formatex(out, len, "hull %d plates %d %d %d power %.2f weight %.1f maxweight %.1f top %d design %s", St_ChassisHull(c), d[ST_DES_FRONT],
+		d[ST_DES_SIDE], d[ST_DES_REAR], float(St_EnginePower(d[ST_DES_ENGINE])) / 100.0, float(St_DesignWeight(d)) / 2.0,
+		float(St_ChassisMaxWt(c)) / 2.0, St_ChassisTop(c), tag);
+}
+
+type_name(const d[], out[], len)
+{
+	copy(out, len, St_ChassisType(d[ST_DES_CHASSIS]) == ST_FVEH_APC ? "apc" : "tank");
+}
+
+roll_out(o)
+{
+	new side = g_ord_side[o], fac = g_ord_fac[o];
+	new Float:spot[3], Float:yaw;
+	pad_spot(fac, spot, yaw);
+	g_ord_used[o] = false;
+	if (g_ord_truck[o])
+	{
+		if (!st_truck_rebuild(side, spot, yaw))
+		{
+			st_pool_add(side, g_ord_cost[o]);
+			chat_side(side, "[STRATEGY] The new command truck could not be made: %d credits are back in the pool.", g_ord_cost[o]);
+		}
+		return;
+	}
+	new keys[192], type[8];
+	design_keys(g_ord_d[o], g_ord_name[o], keys, charsmax(keys));
+	type_name(g_ord_d[o], type, charsmax(type));
+	new ent = st_vehicle_spawn(type, side, spot, yaw, keys);
+	if (!ent)
+	{
+		st_pool_add(side, g_ord_cost[o]);
+		chat_side(side, "[STRATEGY] The %s could not roll out: %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
+		return;
+	}
+	new b = built_add(ent, side, g_ord_d[o], g_ord_name[o]);
+	new who = g_ord_for[o];
+	if (b >= 0 && who && is_user_connected(who) && st_side(who) == side)
+	{
+		g_bv_owner[b] = who;
+		g_bv_until[b] = get_gametime() + floatmax(get_pcvar_float(g_cv_reserve), 0.0);
+		new name[32];
+		get_user_name(who, name, charsmax(name));
+		chat_side(side, "[STRATEGY] A %s rolled out of the factory for %s: it is his for %d seconds.", g_ord_name[o], name, get_pcvar_num(g_cv_reserve));
+		client_print(who, print_center, "Your %s is on the factory's pad.", g_ord_name[o]);
+	}
+	else
+	{
+		chat_side(side, "[STRATEGY] A %s rolled out of the factory.", g_ord_name[o]);
+	}
+	new ret;
+	ExecuteForward(g_fw_built, ret, ent, side, who);
+}
+
+built_add(ent, side, const d[], const name[])
+{
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b] && pev_valid(g_bv_ent[b]))
+		{
+			continue;
+		}
+		g_bv_ent[b] = ent;
+		g_bv_side[b] = side;
+		St_DesignCopy(g_bv_d[b], d);
+		copy(g_bv_name[b], SF_NAME - 1, name);
+		g_bv_owner[b] = 0;
+		g_bv_until[b] = 0.0;
+		g_bv_dead[b] = false;
+		g_bv_refit_end[b] = 0.0;
+		return b;
+	}
+	return -1;
+}
+
+built_of(ent)
+{
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (ent > 0 && g_bv_ent[b] == ent)
+		{
+			return b;
+		}
+	}
+	return -1;
+}
+
+/* ---- requests ------------------------------------------------------------------------------------------------------------ */
+
+waiting_of(id)
+{
+	new n = 0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_by[r] == id)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// A player asks the commander for a vehicle (refit 0) or a refit of his vehicle. 1 when it waits.
+request_add(id, const d[], const name[], refit)
+{
+	new side = st_side(id);
+	if (!in_play())
+	{
+		client_print(id, print_chat, "[STRATEGY] Vehicles are requested while the match is in play.");
+		return 0;
+	}
+	new check = design_check(side, d);
+	new why = St_RequestWhy(st_is_commander(id), refit ? true : has_factory(side), waiting_of(id), get_pcvar_num(g_cv_req_max), check);
+	if (why == ST_REQ_COMMANDER)
+	{
+		client_print(id, print_chat, "[STRATEGY] You are the commander: order it from .factory.");
+		return 0;
+	}
+	if (why == ST_REQ_NOFACTORY)
+	{
+		client_print(id, print_chat, "[STRATEGY] Your side has no finished Vehicle Factory.");
+		return 0;
+	}
+	if (why == ST_REQ_DESIGN)
+	{
+		client_print(id, print_chat, "[STRATEGY] %s cannot be built: %s.", name, g_dchk[check]);
+		return 0;
+	}
+	if (why == ST_REQ_WAITING)
+	{
+		client_print(id, print_chat, "[STRATEGY] You have a request waiting already.");
+		return 0;
+	}
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r])
+		{
+			continue;
+		}
+		g_req_used[r] = true;
+		g_req_side[r] = side;
+		g_req_by[r] = id;
+		St_DesignCopy(g_req_d[r], d);
+		copy(g_req_name[r], SF_NAME - 1, name);
+		g_req_refit[r] = refit;
+		g_req_cost[r] = refit ? refit_price(refit, d) : St_DesignCost(d);
+		g_req_at[r] = get_gametime();
+		g_req_custom[r] = !in_library(side, d);
+		client_print(id, print_chat, "[STRATEGY] Your request for %s%s (%d credits) went to the commander.", refit ? "a refit to " : "a ", name, g_req_cost[r]);
+		new cmdr = st_commander(side);
+		if (cmdr && is_user_connected(cmdr))
+		{
+			new who[32];
+			get_user_name(id, who, charsmax(who));
+			set_hudmessage(255, 200, 60, -1.0, 0.22, 0, 0.0, 6.0, 0.2, 0.5, -1);
+			show_hudmessage(cmdr, "%s requests %s%s (%d cr)^n.approve / .deny, or .requests", who, refit ? "a refit to " : "a ", name, g_req_cost[r]);
+			new menu, keys;
+			get_user_menu(cmdr, menu, keys);
+			if (menu <= 0 || menu == g_menu_ask)
+			{
+				ask_menu(cmdr, r);
+			}
+		}
+		new ret;
+		ExecuteForward(g_fw_requested, ret, side, id, g_req_cost[r]);
+		return 1;
+	}
+	client_print(id, print_chat, "[STRATEGY] Too many requests wait already.");
+	return 0;
+}
+
+/// The side's oldest waiting request after skip (-1: from the start); -1 none.
+next_request(side, after = -1)
+{
+	new best = -1;
+	new Float:from = (after >= 0 && g_req_used[after]) ? g_req_at[after] : -1.0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (!g_req_used[r] || g_req_side[r] != side || r == after || g_req_at[r] < from)
+		{
+			continue;
+		}
+		if (g_req_at[r] == from && r < after)
+		{
+			continue;
+		}
+		if (best < 0 || g_req_at[r] < g_req_at[best])
+		{
+			best = r;
+		}
+	}
+	return best;
+}
+
+/// The commander answers a request (ST_ANSWER_*). 1 when it was answered.
+answer(id, r, how)
+{
+	if (r < 0 || r >= SF_REQ || !g_req_used[r] || !st_is_commander(id) || st_side(id) != g_req_side[r])
+	{
+		return 0;
+	}
+	new by = g_req_by[r];
+	if (how == ST_ANSWER_DENY)
+	{
+		g_req_used[r] = false;
+		if (is_user_connected(by))
+		{
+			client_print(by, print_chat, "[STRATEGY] The commander turned down your request for %s.", g_req_name[r]);
+		}
+		client_print(id, print_chat, "[STRATEGY] Request denied.");
+		return 1;
+	}
+	if (g_req_refit[r])
+	{
+		if (!refit_paid(id, g_req_refit[r], g_req_d[r], g_req_name[r]))
+		{
+			return 0;
+		}
+		g_req_used[r] = false;
+		return 1;
+	}
+	new d[ST_DES_CELLS], name[SF_NAME];
+	St_DesignCopy(d, g_req_d[r]);
+	copy(name, charsmax(name), g_req_name[r]);
+	new bool:custom = g_req_custom[r];
+	if (!order_design(id, d, name, is_user_connected(by) ? by : 0))
+	{
+		return 0;   // it stays waiting: no credits, no room
+	}
+	g_req_used[r] = false;
+	if (how == ST_ANSWER_SAVE && custom)
+	{
+		library_add(id, d, name);
+	}
+	return 1;
+}
+
+requests_tick()
+{
+	new life = get_pcvar_num(g_cv_req_time);
+	new Float:now = get_gametime();
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (!g_req_used[r])
+		{
+			continue;
+		}
+		new by = g_req_by[r];
+		new bool:on = is_user_connected(by) != 0;
+		if (!St_RequestLives(on, g_req_side[r], on ? st_side(by) : 0, floatround(now - g_req_at[r]), life) ||
+			(g_req_refit[r] && !pev_valid(g_req_refit[r])))
+		{
+			g_req_used[r] = false;
+			if (on)
+			{
+				client_print(by, print_chat, "[STRATEGY] Your request for %s lapsed.", g_req_name[r]);
+			}
+		}
+	}
+}
+
+/* ---- refits and the depot ----------------------------------------------------------------------------------------------- */
+
+/// The design a vehicle carries now: the factory's record, or its type's stock design; 0 for one that cannot be refitted (the truck).
+bool:vehicle_design(ent, d[ST_DES_CELLS], name[], len)
+{
+	new b = built_of(ent);
+	if (b >= 0)
+	{
+		St_DesignCopy(d, g_bv_d[b]);
+		copy(name, len, g_bv_name[b]);
+		return true;
+	}
+	new type = pev(ent, pev_iuser1);
+	if (type == ST_VEH_TANK || type == ST_VEH_APC)
+	{
+		new n = (type == ST_VEH_TANK) ? ST_STOCK_TANK : ST_STOCK_APC;
+		St_StockDesign(n, d);
+		copy(name, len, g_stock_name[n]);
+		return true;
+	}
+	return false;
+}
+
+refit_price(ent, const d[])
+{
+	new cur[ST_DES_CELLS], name[SF_NAME];
+	if (!vehicle_design(ent, cur, name, charsmax(name)))
+	{
+		return 0;
+	}
+	return St_RefitPrice(St_DesignCost(d), St_DesignCost(cur));
+}
+
+/// Whether a vehicle stands on a pad of its side (a finished depot's or factory's), stopped.
+bool:on_pad(ent, side)
+{
+	new Float:speed;
+	pev(ent, pev_fuser2, speed);
+	if (floatabs(speed) > SF_STOPPED)
+	{
+		return false;
+	}
+	new Float:org[3];
+	pev(ent, pev_origin, org);
+	new list[16];
+	for (new pass = 0; pass < 2; pass++)
+	{
+		new n = side_buildings(side, pass ? ST_BLD_FACTORY : ST_BLD_DEPOT, list, sizeof list);
+		for (new i = 0; i < n; i++)
+		{
+			new Float:pad[3], Float:yaw;
+			pad_point(list[i], pass ? ST_FACTORY_PAD : ST_DEPOT_PAD, pad, yaw);
+			if (dist2d(pad, org) <= float(ST_PAD_REACH))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// The vehicle a player refits: the one he sits in, else the one of his side he stands at (within 200 of its box). 0 none.
+refit_target(id)
+{
+	new seat;
+	new ent = st_vehicle_seat(id, seat);
+	if (ent > 0)
+	{
+		return ent;
+	}
+	new Float:me[3];
+	pev(id, pev_origin, me);
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(st_side(id), list, ST_VEH_MAX);
+	for (new i = 0; i < n; i++)
+	{
+		new Float:mins[3], Float:maxs[3];
+		pev(list[i], pev_absmin, mins);
+		pev(list[i], pev_absmax, maxs);
+		new Float:dx = floatmax(floatmax(mins[0] - me[0], me[0] - maxs[0]), 0.0);
+		new Float:dy = floatmax(floatmax(mins[1] - me[1], me[1] - maxs[1]), 0.0);
+		if (dx * dx + dy * dy <= 200.0 * 200.0)
+		{
+			return list[i];
+		}
+	}
+	return 0;
+}
+
+/// A refit of ent to d asked for by id: a dearer one is a request (or the commander's own purchase), a cheaper one starts at once.
+refit_ask(id, ent, const d[], const name[])
+{
+	new side = st_side(id);
+	if (!in_play() || !pev_valid(ent) || pev(ent, pev_team) != side || pev(ent, pev_iuser3))
+	{
+		return;
+	}
+	new cur[ST_DES_CELLS], curname[SF_NAME];
+	if (!vehicle_design(ent, cur, curname, charsmax(curname)))
+	{
+		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted.");
+		return;
+	}
+	if (!St_RefitAllowed(cur, d))
+	{
+		client_print(id, print_chat, "[STRATEGY] A refit keeps the chassis and changes the design: pick another design of the %s chassis.", g_ch_name[cur[ST_DES_CHASSIS]]);
+		return;
+	}
+	if (!on_pad(ent, side))
+	{
+		client_print(id, print_chat, "[STRATEGY] Park the vehicle on a Repair Depot's or a factory's pad, stopped.");
+		return;
+	}
+	new check = design_check(side, d);
+	if (check != ST_DCHK_OK)
+	{
+		client_print(id, print_chat, "[STRATEGY] %s cannot be fitted: %s.", name, g_dchk[check]);
+		return;
+	}
+	new b = built_of(ent);
+	if (b >= 0 && g_bv_refit_end[b] > 0.0)
+	{
+		client_print(id, print_chat, "[STRATEGY] It is being refitted already.");
+		return;
+	}
+	if (St_RefitNeedsApproval(St_DesignCost(d), St_DesignCost(cur)))
+	{
+		if (st_is_commander(id))
+		{
+			refit_paid(id, ent, d, name);
+		}
+		else
+		{
+			request_add(id, d, name, ent);
+		}
+		return;
+	}
+	new back = St_RefitRefund(St_DesignCost(d), St_DesignCost(cur), floatround(get_pcvar_float(g_cv_refit_refund) * 100.0));
+	if (back > 0)
+	{
+		st_pool_add(side, back);
+	}
+	refit_start(ent, side, cur, d, name);
+	chat_side(side, "[STRATEGY] A %s is being refitted to %s (%d credits back to the pool).", curname, name, back);
+}
+
+/// The commander pays a dearer refit's difference and it starts. 1 when it started.
+refit_paid(id, ent, const d[], const name[])
+{
+	new side = st_side(id);
+	new cur[ST_DES_CELLS], curname[SF_NAME];
+	if (!pev_valid(ent) || pev(ent, pev_iuser3) || !vehicle_design(ent, cur, curname, charsmax(curname)) || !St_RefitAllowed(cur, d))
+	{
+		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted now.");
+		return 0;
+	}
+	if (!on_pad(ent, side))
+	{
+		client_print(id, print_chat, "[STRATEGY] The vehicle has left the pad.");
+		return 0;
+	}
+	new price = St_RefitPrice(St_DesignCost(d), St_DesignCost(cur));
+	if (price > 0 && !st_pool_spend(id, price))
+	{
+		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for the refit above the respawn reserve.", price);
+		return 0;
+	}
+	refit_start(ent, side, cur, d, name);
+	chat_side(side, "[STRATEGY] The commander paid %d for a refit of a %s to %s.", price, curname, name);
+	return 1;
+}
+
+refit_start(ent, side, const cur[], const d[], const name[])
+{
+	new b = built_of(ent);
+	if (b < 0)
+	{
+		new curname[SF_NAME], dd[ST_DES_CELLS];
+		vehicle_design(ent, dd, curname, charsmax(curname));
+		b = built_add(ent, side, cur, curname);
+		if (b < 0)
+		{
+			return;
+		}
+	}
+	new secs = St_RefitSecs(St_DesignChanges(cur, d), get_pcvar_num(g_cv_refit_time), get_pcvar_num(g_cv_refit_part));
+	g_bv_refit_end[b] = get_gametime() + float(secs);
+	St_DesignCopy(g_bv_refit_d[b], d);
+	copy(g_bv_refit_name[b], SF_NAME - 1, name);
+	st_vehicle_deploy(ent, true);   // it holds still while the refit runs
+}
+
+/// A refit ends: the vehicle is made again to its new design where it stood, its crew back in their seats.
+refit_end(b)
+{
+	new ent = g_bv_ent[b];
+	g_bv_refit_end[b] = 0.0;
+	if (!pev_valid(ent) || pev(ent, pev_iuser3))
+	{
+		return;
+	}
+	new crew[SF_SLOTS], seats = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		crew[p] = 0;
+		if (!is_user_connected(p))
+		{
+			continue;
+		}
+		new seat;
+		if (st_vehicle_seat(p, seat) == ent)
+		{
+			crew[p] = seat;
+			seats++;
+		}
+	}
+	new Float:org[3], Float:ang[3];
+	pev(ent, pev_origin, org);
+	pev(ent, pev_angles, ang);
+	new side = g_bv_side[b];
+	new keys[192], type[8];
+	design_keys(g_bv_refit_d[b], g_bv_refit_name[b], keys, charsmax(keys));
+	type_name(g_bv_refit_d[b], type, charsmax(type));
+	st_vehicle_despawn(ent);
+	new now = st_vehicle_spawn(type, side, org, ang[1], keys);
+	if (!now)
+	{
+		g_bv_ent[b] = 0;
+		chat_side(side, "[STRATEGY] The refit failed: the vehicle could not be made again.");
+		return;
+	}
+	g_bv_ent[b] = now;
+	St_DesignCopy(g_bv_d[b], g_bv_refit_d[b]);
+	copy(g_bv_name[b], SF_NAME - 1, g_bv_refit_name[b]);
+	if (seats)
+	{
+		for (new p = 1; p <= g_maxplayers; p++)
+		{
+			if (crew[p] && is_user_alive(p))
+			{
+				st_vehicle_board(p, now, crew[p]);
+			}
+		}
+	}
+	chat_side(side, "[STRATEGY] The refit is done: a %s stands on the pad.", g_bv_name[b]);
+}
+
+/// Each second: the depots repair the side's vehicles on their pads (free, 5.1); refits run out.
+depot_tick()
+{
+	new Float:now = get_gametime();
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b] && g_bv_refit_end[b] > 0.0 && now >= g_bv_refit_end[b])
+		{
+			refit_end(b);
+		}
+	}
+	new rate = get_pcvar_num(g_cv_depot);
+	if (rate <= 0)
+	{
+		return;
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		new depots[16];
+		new nd = side_buildings(side, ST_BLD_DEPOT, depots, sizeof depots);
+		if (!nd)
+		{
+			continue;
+		}
+		new list[ST_VEH_MAX];
+		new n = st_vehicle_list(side, list, ST_VEH_MAX);
+		for (new i = 0; i < n; i++)
+		{
+			new Float:hp, Float:most, Float:org[3];
+			pev(list[i], pev_health, hp);
+			pev(list[i], pev_max_health, most);
+			if (hp >= most)
+			{
+				continue;
+			}
+			pev(list[i], pev_origin, org);
+			for (new k = 0; k < nd; k++)
+			{
+				new Float:pad[3], Float:yaw;
+				pad_point(depots[k], ST_DEPOT_PAD, pad, yaw);
+				if (dist2d(pad, org) <= float(ST_PAD_REACH))
+				{
+					server_cmd("h9_veh_repair %d %d", list[i], rate);
+					break;
+				}
+			}
+		}
+	}
+	server_exec();
+}
+
+/* ---- the tick, the match, the forwards --------------------------------------------------------------------------------- */
+
+new g_ticks;
+
+public task_tick()
+{
+	if (!active())
+	{
+		return;
+	}
+	g_ticks++;
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b] && !pev_valid(g_bv_ent[b]))
+		{
+			g_bv_ent[b] = 0;
+		}
+	}
+	if (st_phase() != ST_PHASE_PLAY)
+	{
+		return;
+	}
+	queue_tick();
+	if (g_ticks % 2 == 0)
+	{
+		requests_tick();
+		depot_tick();
+	}
+}
+
+public st_phase_changed(old, now)
+{
+	#pragma unused old
+	if (now != ST_PHASE_VOTE && now != ST_PHASE_LOBBY && now != ST_PHASE_OFF)
+	{
+		return;
+	}
+	// a new match: the factories' vehicles go, the queues and the requests are emptied (nothing was spent of this match's pool)
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b] && pev_valid(g_bv_ent[b]))
+		{
+			st_vehicle_despawn(g_bv_ent[b]);
+		}
+		g_bv_ent[b] = 0;
+	}
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		g_ord_used[o] = false;
+	}
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		g_req_used[r] = false;
+	}
+}
+
+public st_vehicle_destroyed(ent, type, side, killer)
+{
+	new b = built_of(ent);
+	if (b >= 0)
+	{
+		g_bv_dead[b] = true;   // a wreck counts toward no cap
+		g_bv_refit_end[b] = 0.0;
+	}
+}
+
+/// A seat taken in a reserved vehicle by anyone but its requester: he is put out until the reservation lapses (8.2).
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	if (!in || !active())
+	{
+		return;
+	}
+	new b = built_of(ent);
+	if (b < 0 || !g_bv_owner[b])
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	if (!St_ReserveAllows(g_bv_owner[b], id, floatround(now * 1000.0), floatround(g_bv_until[b] * 1000.0)))
+	{
+		if (!is_user_connected(g_bv_owner[b]))
+		{
+			g_bv_owner[b] = 0;
+			return;
+		}
+		st_vehicle_unboard(id);
+		new name[32];
+		get_user_name(g_bv_owner[b], name, charsmax(name));
+		client_print(id, print_center, "This vehicle is %s's for %.0f more seconds.", name, g_bv_until[b] - now);
+	}
+	else if (id == g_bv_owner[b])
+	{
+		g_bv_owner[b] = 0;   // he took it: it is the side's from now
+	}
+}
+
+public client_disconnected(id)
+{
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_by[r] == id)
+		{
+			g_req_used[r] = false;
+		}
+	}
+}
+
+/* ---- commands ------------------------------------------------------------------------------------------------------------ */
+
+bool:may_use(id)
+{
+	if (!active())
+	{
+		return false;
+	}
+	new side = st_side(id);
+	if (side != 1 && side != 2)
+	{
+		client_print(id, print_chat, "[STRATEGY] Join a side first.");
+		return false;
+	}
+	return true;
+}
+
+public cmd_factory(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (may_use(id))
+	{
+		main_menu(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The chat's own: .request <design>, .requests, .approve, .deny, .refit, .designer.
+public cmd_say(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new line[96];
+	read_args(line, charsmax(line));
+	remove_quotes(line);
+	trim(line);
+	if (line[0] != '.')
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new word[16], rest[80];
+	strtok(line, word, charsmax(word), rest, charsmax(rest), ' ', 1);
+	if (equali(word, ".request"))
+	{
+		request_named(id, rest);
+	}
+	else if (equali(word, ".requests"))
+	{
+		requests_open(id);
+	}
+	else if (equali(word, ".approve"))
+	{
+		answer_oldest(id, ST_ANSWER_APPROVE);
+	}
+	else if (equali(word, ".deny"))
+	{
+		answer_oldest(id, ST_ANSWER_DENY);
+	}
+	else if (equali(word, ".refit"))
+	{
+		refit_open(id);
+	}
+	else if (equali(word, ".designer"))
+	{
+		if (may_use(id))
+		{
+			designer_open(id, false);
+		}
+	}
+	else
+	{
+		return PLUGIN_CONTINUE;
+	}
+	return PLUGIN_HANDLED;
+}
+
+public cmd_request(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new arg[48];
+	read_args(arg, charsmax(arg));
+	remove_quotes(arg);
+	trim(arg);
+	request_named(id, arg);
+	return PLUGIN_HANDLED;
+}
+
+request_named(id, const what[])
+{
+	if (!may_use(id))
+	{
+		return;
+	}
+	if (!what[0])
+	{
+		lib_open(id, LM_REQUEST, 0);
+		return;
+	}
+	new side = st_side(id);
+	new idx = lib_find(side, what);
+	if (!idx)
+	{
+		client_print(id, print_chat, "[STRATEGY] No design called %s: apc, light, tank, heavy, or one of your side's library (.request alone lists them).", what);
+		return;
+	}
+	new d[ST_DES_CELLS], name[SF_NAME];
+	lib_get(side, idx, d, name, charsmax(name));
+	if (st_is_commander(id))
+	{
+		order_design(id, d, name, 0);
+	}
+	else
+	{
+		request_add(id, d, name, 0);
+	}
+}
+
+public cmd_requests(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	requests_open(id);
+	return PLUGIN_HANDLED;
+}
+
+requests_open(id)
+{
+	if (!may_use(id))
+	{
+		return;
+	}
+	if (!st_is_commander(id))
+	{
+		client_print(id, print_chat, "[STRATEGY] The commander answers the requests.");
+		return;
+	}
+	new r = next_request(st_side(id));
+	if (r < 0)
+	{
+		client_print(id, print_chat, "[STRATEGY] No request is waiting.");
+		return;
+	}
+	ask_menu(id, r);
+}
+
+public cmd_approve(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	answer_oldest(id, ST_ANSWER_APPROVE);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_deny(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	answer_oldest(id, ST_ANSWER_DENY);
+	return PLUGIN_HANDLED;
+}
+
+answer_oldest(id, how)
+{
+	if (!may_use(id))
+	{
+		return;
+	}
+	if (!st_is_commander(id))
+	{
+		client_print(id, print_chat, "[STRATEGY] The commander answers the requests.");
+		return;
+	}
+	new r = next_request(st_side(id));
+	if (r < 0)
+	{
+		client_print(id, print_chat, "[STRATEGY] No request is waiting.");
+		return;
+	}
+	answer(id, r, how);
+}
+
+public cmd_refit(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	refit_open(id);
+	return PLUGIN_HANDLED;
+}
+
+refit_open(id)
+{
+	if (!may_use(id))
+	{
+		return;
+	}
+	new ent = refit_target(id);
+	if (!ent)
+	{
+		client_print(id, print_chat, "[STRATEGY] Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
+		return;
+	}
+	g_refit_ent[id] = ent;
+	lib_open(id, LM_REFIT, 0);
+}
+
+public cmd_designer(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (may_use(id))
+	{
+		designer_open(id, false);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// st_design_save <name> (the designer's "save", through messagemode): the commander saves the designer's design to the library.
+public cmd_design_save(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new raw[48], name[SF_NAME];
+	read_args(raw, charsmax(raw));
+	remove_quotes(raw);
+	clean_name(raw, name, charsmax(name));
+	if (!name[0])
+	{
+		client_print(id, print_chat, "[STRATEGY] A design needs a name (letters, digits, spaces).");
+		return PLUGIN_HANDLED;
+	}
+	library_add(id, g_wd[id], name);
+	return PLUGIN_HANDLED;
+}
+
+/// The commander saves a design to his side's library (8.9.8). 1 when saved.
+library_add(id, const d[], const name[])
+{
+	new side = st_side(id);
+	if (!st_is_commander(id) || (side != 1 && side != 2))
+	{
+		client_print(id, print_chat, "[STRATEGY] Only the commander saves designs.");
+		return 0;
+	}
+	new check = design_check(side, d);
+	if (check != ST_DCHK_OK && check != ST_DCHK_RESEARCH)
+	{
+		client_print(id, print_chat, "[STRATEGY] It cannot be saved: %s.", g_dchk[check]);
+		return 0;
+	}
+	if (in_library(side, d))
+	{
+		client_print(id, print_chat, "[STRATEGY] That design is in the library already.");
+		return 0;
+	}
+	if (lib_find(side, name))
+	{
+		client_print(id, print_chat, "[STRATEGY] A design of that name is in the library already.");
+		return 0;
+	}
+	new most = clamp(get_pcvar_num(g_cv_design_max), 0, SF_LIB);
+	if (g_lib_n[side] >= most)
+	{
+		client_print(id, print_chat, "[STRATEGY] The library is full (%d designs): delete one first.", most);
+		return 0;
+	}
+	new n = g_lib_n[side]++;
+	copy(g_lib_name[side][n], SF_NAME - 1, name);
+	St_DesignCopy(g_lib_d[side][n], d);
+	library_save();
+	chat_side(side, "[STRATEGY] The commander saved the design %s to the library (%d credits).", name, St_DesignCost(d));
+	return 1;
+}
+
+library_delete(id, idx)
+{
+	new side = st_side(id);
+	new n = idx - ST_STOCKS - 1;
+	if (!st_is_commander(id) || side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	{
+		client_print(id, print_chat, "[STRATEGY] The stock designs cannot be deleted; only the commander deletes the saved ones.");
+		return;
+	}
+	new name[SF_NAME];
+	copy(name, charsmax(name), g_lib_name[side][n]);
+	for (new i = n; i < g_lib_n[side] - 1; i++)
+	{
+		copy(g_lib_name[side][i], SF_NAME - 1, g_lib_name[side][i + 1]);
+		St_DesignCopy(g_lib_d[side][i], g_lib_d[side][i + 1]);
+	}
+	g_lib_n[side]--;
+	library_save();
+	chat_side(side, "[STRATEGY] The commander deleted the design %s from the library.", name);
+}
+
+/* ---- the menus ------------------------------------------------------------------------------------------------------------ */
+
+main_menu(id)
+{
+	new side = st_side(id);
+	new bool:cmdr = st_is_commander(id);
+	new text[512], len = 0, keys = (1 << 9);
+	new facs[16];
+	new nf = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	len += formatex(text[len], charsmax(text) - len, "\yVehicles -- %d credits, %d factor%s^n^n", st_pool_get(side), nf, nf == 1 ? "y" : "ies");
+	for (new i = 0; i < nf; i++)
+	{
+		new o = queue_head(facs[i]);
+		if (o >= 0)
+		{
+			new left = (g_ord_start[o] > 0.0) ? floatround(g_ord_start[o] + float(g_ord_secs[o]) - get_gametime(), floatround_ceil) : g_ord_secs[o];
+			len += formatex(text[len], charsmax(text) - len, "\dFactory %d: %s, %d s (%d queued)^n", i + 1, g_ord_name[o], max(left, 0), orders_at(facs[i]) - 1);
+		}
+	}
+	if (nf)
+	{
+		len += formatex(text[len], charsmax(text) - len, "^n");
+	}
+	new waiting = 0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_side[r] == side)
+		{
+			waiting++;
+		}
+	}
+	if (cmdr)
+	{
+		len += formatex(text[len], charsmax(text) - len, "\w1. Build a vehicle...^n");
+		len += formatex(text[len], charsmax(text) - len, "%s2. Requests (%d waiting)...^n", waiting ? "\w" : "\d", waiting);
+		len += formatex(text[len], charsmax(text) - len, "\w3. Designer...^n");
+		len += formatex(text[len], charsmax(text) - len, "\w4. Refit the vehicle here...^n");
+		len += formatex(text[len], charsmax(text) - len, "\w5. Delete a saved design...^n");
+		keys |= (1 << 0) | (1 << 2) | (1 << 3) | (1 << 4);
+		if (waiting)
+		{
+			keys |= (1 << 1);
+		}
+		if (g_cv_win_truck && !get_pcvar_num(g_cv_win_truck) && !st_truck_alive(side))
+		{
+			len += formatex(text[len], charsmax(text) - len, "\w6. A new command truck  %d cr^n", get_pcvar_num(g_cv_truck_cost));
+			keys |= (1 << 5);
+		}
+	}
+	else
+	{
+		len += formatex(text[len], charsmax(text) - len, "\w1. Request a vehicle...^n");
+		len += formatex(text[len], charsmax(text) - len, "\w3. Designer...^n");
+		len += formatex(text[len], charsmax(text) - len, "\w4. Refit the vehicle here...^n");
+		keys |= (1 << 0) | (1 << 2) | (1 << 3);
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n\w0. Close");
+	show_menu(id, keys, text, -1, "SF Main");
+}
+
+public menu_main(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new bool:cmdr = st_is_commander(id);
+	switch (item + 1)
+	{
+		case 1:
+		{
+			lib_open(id, cmdr ? LM_ORDER : LM_REQUEST, 0);
+		}
+		case 2:
+		{
+			requests_open(id);
+		}
+		case 3:
+		{
+			designer_open(id, false);
+		}
+		case 4:
+		{
+			refit_open(id);
+		}
+		case 5:
+		{
+			lib_open(id, LM_DELETE, 0);
+		}
+		case 6:
+		{
+			truck_order(id);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// A new command truck (st_win_truck 0, 8.8), paid and queued at a factory.
+truck_order(id)
+{
+	new side = st_side(id);
+	if (!st_is_commander(id) || st_truck_alive(side) || !g_cv_win_truck || get_pcvar_num(g_cv_win_truck))
+	{
+		return;
+	}
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_side[o] == side && g_ord_truck[o])
+		{
+			client_print(id, print_chat, "[STRATEGY] A new truck is on order already.");
+			return;
+		}
+	}
+	new fac = pick_factory(side);
+	if (!fac)
+	{
+		client_print(id, print_chat, "[STRATEGY] It needs a finished Vehicle Factory with room in its queue.");
+		return;
+	}
+	new cost = get_pcvar_num(g_cv_truck_cost);
+	if (!st_pool_spend(id, cost))
+	{
+		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for a new truck.", cost);
+		return;
+	}
+	new none[ST_DES_CELLS];
+	queue_add(side, fac, none, "Command truck", 0, cost, max(get_pcvar_num(g_cv_truck_time), 1), true);
+	chat_side(side, "[STRATEGY] The commander ordered a new command truck (%d credits).", cost);
+}
+
+/// The library, for an order, a request, a refit, the designer or a delete; page from 0.
+lib_open(id, mode, page)
+{
+	new side = st_side(id);
+	g_lm_mode[id] = mode;
+	new total = lib_count(side);
+	new pages = (total + SF_PER_PAGE - 1) / SF_PER_PAGE;
+	g_lm_page[id] = clamp(page, 0, max(pages - 1, 0));
+	new cur[ST_DES_CELLS], curname[SF_NAME];
+	new bool:refit = (mode == LM_REFIT);
+	if (refit && !vehicle_design(g_refit_ent[id], cur, curname, charsmax(curname)))
+	{
+		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted.");
+		return;
+	}
+	new title[48];
+	switch (mode)
+	{
+		case LM_ORDER: copy(title, charsmax(title), "Build a vehicle");
+		case LM_REQUEST: copy(title, charsmax(title), "Request a vehicle");
+		case LM_REFIT: formatex(title, charsmax(title), "Refit the %s to", curname);
+		case LM_LOAD: copy(title, charsmax(title), "Load into the designer");
+		default: copy(title, charsmax(title), "Delete a saved design");
+	}
+	new text[768], len = 0, keys = (1 << 9);
+	len += formatex(text[len], charsmax(text) - len, "\y%s -- %d credits^n^n", title, st_pool_get(side));
+	for (new k = 0; k < 10; k++)
+	{
+		g_lm_map[id][k] = -1;
+	}
+	new key = 1;
+	for (new i = g_lm_page[id] * SF_PER_PAGE; i < total && key <= SF_PER_PAGE; i++)
+	{
+		new idx = i + 1;
+		new d[ST_DES_CELLS], name[SF_NAME];
+		if (!lib_get(side, idx, d, name, charsmax(name)))
+		{
+			continue;
+		}
+		if (mode == LM_DELETE && idx <= ST_STOCKS)
+		{
+			continue;
+		}
+		if (refit && d[ST_DES_CHASSIS] != cur[ST_DES_CHASSIS])
+		{
+			continue;
+		}
+		new check = design_check(side, d);
+		new note[48];
+		if (check == ST_DCHK_CHASSIS)
+		{
+			copy(note, charsmax(note), "  (later)");
+		}
+		else if (check == ST_DCHK_RESEARCH)
+		{
+			formatex(note, charsmax(note), "  (needs research)");
+		}
+		else if (check != ST_DCHK_OK)
+		{
+			formatex(note, charsmax(note), "  (%s)", g_dchk[check]);
+		}
+		else if ((mode == LM_ORDER || mode == LM_REQUEST) && !cap_ok(side, d[ST_DES_CHASSIS]))
+		{
+			copy(note, charsmax(note), "  (cap)");
+		}
+		new bool:may = (mode == LM_LOAD || mode == LM_DELETE) ? true : (check == ST_DCHK_OK);
+		new price = refit ? (St_DesignCost(d) - St_DesignCost(cur)) : St_DesignCost(d);
+		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %d cr, %d s%s^n", may ? "\w" : "\d", key, name, price,
+			St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), note);
+		g_lm_map[id][key] = idx;
+		if (may)
+		{
+			keys |= (1 << (key - 1));
+		}
+		key++;
+	}
+	if (key == 1)
+	{
+		len += formatex(text[len], charsmax(text) - len, "\d(nothing here)^n");
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n");
+	if ((g_lm_page[id] + 1) * SF_PER_PAGE < total)
+	{
+		len += formatex(text[len], charsmax(text) - len, "\w8. More^n");
+		keys |= (1 << 7);
+	}
+	len += formatex(text[len], charsmax(text) - len, "\w9. Back^n\w0. Close");
+	keys |= (1 << 8);
+	show_menu(id, keys, text, -1, "SF Library");
+}
+
+public menu_lib(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new key = item + 1;
+	if (key == 10)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (key == 8)
+	{
+		lib_open(id, g_lm_mode[id], g_lm_page[id] + 1);
+		return PLUGIN_HANDLED;
+	}
+	if (key == 9)
+	{
+		if (g_lm_page[id] > 0)
+		{
+			lib_open(id, g_lm_mode[id], g_lm_page[id] - 1);
+		}
+		else if (g_lm_mode[id] == LM_LOAD)
+		{
+			designer_open(id, true);
+		}
+		else
+		{
+			main_menu(id);
+		}
+		return PLUGIN_HANDLED;
+	}
+	new idx = g_lm_map[id][key];
+	new side = st_side(id);
+	new d[ST_DES_CELLS], name[SF_NAME];
+	if (idx < 1 || !lib_get(side, idx, d, name, charsmax(name)))
+	{
+		return PLUGIN_HANDLED;
+	}
+	switch (g_lm_mode[id])
+	{
+		case LM_ORDER:
+		{
+			if (order_design(id, d, name, 0))
+			{
+				lib_open(id, LM_ORDER, g_lm_page[id]);
+			}
+		}
+		case LM_REQUEST:
+		{
+			request_add(id, d, name, 0);
+		}
+		case LM_REFIT:
+		{
+			refit_ask(id, g_refit_ent[id], d, name);
+		}
+		case LM_LOAD:
+		{
+			St_DesignCopy(g_wd[id], d);
+			designer_open(id, true);
+		}
+		case LM_DELETE:
+		{
+			library_delete(id, idx);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The designer (8.9.8, a text menu until its window): each key turns a part to the next; 9 the actions.
+designer_open(id, bool:keep)
+{
+	new side = st_side(id);
+	if (!keep || g_wd[id][ST_DES_CHASSIS] < 1)
+	{
+		St_StockDesign(ST_STOCK_TANK, g_wd[id]);
+	}
+	new d[ST_DES_CELLS];
+	St_DesignCopy(d, g_wd[id]);
+	new c = d[ST_DES_CHASSIS];
+	new most = St_ChassisPlates(c);
+	new check = design_check(side, d);
+	new text[900], len = 0, keys = (1 << 9) | (1 << 8) | 0xFF;
+	len += formatex(text[len], charsmax(text) - len, "\yDesigner -- %d credits, %d s to build^n", St_DesignCost(d), St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));
+	new over = St_DesignOverheat(d);
+	new heat[32];
+	if (over < 0)
+	{
+		copy(heat, charsmax(heat), "never overheats");
+	}
+	else
+	{
+		formatex(heat, charsmax(heat), "overheats in %d s", over);
+	}
+	len += formatex(text[len], charsmax(text) - len, "\d%.1f of %.1f t, top %d, hull %d, armour %d/%d/%d^nheat %.1f/s at full fire, %.1f/s out: %s^n",
+		float(St_DesignWeight(d)) / 2.0, float(St_ChassisMaxWt(c)) / 2.0, St_DesignTop(d), St_ChassisHull(c), St_DesignArmour(d, 0),
+		St_DesignArmour(d, 1), St_DesignArmour(d, 2), float(St_DesignHeat(d)) / 10.0, float(St_DesignHeatOut(d)) / 10.0, heat);
+	if (check == ST_DCHK_RESEARCH)
+	{
+		new mask = st_research_mask(side);
+		new need = St_ChassisNeeds(c);
+		if (St_HasResearch(mask, need))
+		{
+			need = St_EngineNeeds(d[ST_DES_ENGINE]);
+		}
+		for (new sl = 0; sl < ST_SLOTS_MAX && St_HasResearch(mask, need); sl++)
+		{
+			need = St_WeaponNeeds(d[ST_DES_W1 + sl]);
+		}
+		len += formatex(text[len], charsmax(text) - len, "\rIt needs %s.^n^n", (need > 0 && need <= 13) ? g_res_short[need] : "research");
+	}
+	else
+	{
+		len += formatex(text[len], charsmax(text) - len, "%s%s^n^n", check == ST_DCHK_OK ? "\g" : "\r", check == ST_DCHK_OK ? "It can be built." : g_dchk[check]);
+	}
+	len += formatex(text[len], charsmax(text) - len, "\w1. Chassis: %s^n", g_ch_name[c]);
+	len += formatex(text[len], charsmax(text) - len, "\w2. Engine: %s (power %d%%)^n", g_en_name[clamp(d[ST_DES_ENGINE], 0, ST_ENGINES)], St_EnginePower(d[ST_DES_ENGINE]));
+	len += formatex(text[len], charsmax(text) - len, "\w3. Front plates: %d of %d^n", d[ST_DES_FRONT], most);
+	len += formatex(text[len], charsmax(text) - len, "\w4. Side plates: %d of %d (each side)^n", d[ST_DES_SIDE], most);
+	len += formatex(text[len], charsmax(text) - len, "\w5. Rear plates: %d of %d^n", d[ST_DES_REAR], most);
+	for (new sl = 1; sl <= ST_SLOTS_MAX; sl++)
+	{
+		new size = St_ChassisSlot(c, sl);
+		if (size)
+		{
+			len += formatex(text[len], charsmax(text) - len, "\w%d. Slot %d (%s): %s^n", 5 + sl, sl, g_slot_name[size], g_wp_name[clamp(d[ST_DES_W1 + sl - 1], 0, ST_WEAPONS)]);
+		}
+		else
+		{
+			len += formatex(text[len], charsmax(text) - len, "\d%d. Slot %d: none on this chassis^n", 5 + sl, sl);
+		}
+	}
+	len += formatex(text[len], charsmax(text) - len, "\w9. Order, request, save...^n\w0. Close");
+	show_menu(id, keys, text, -1, "SF Designer");
+}
+
+/// The next of a part, wrapping: the chassis among those with a vehicle; the weapons among those that fit the slot.
+public menu_design(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new key = item + 1;
+	if (key == 10)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (key == 9)
+	{
+		act_menu(id);
+		return PLUGIN_HANDLED;
+	}
+	new c = g_wd[id][ST_DES_CHASSIS];
+	switch (key)
+	{
+		case 1:
+		{
+			new next = c;
+			for (new i = 0; i < ST_CHASSIS; i++)
+			{
+				next = (next % ST_CHASSIS) + 1;
+				if (St_ChassisType(next))
+				{
+					break;
+				}
+			}
+			// the stock design of the new chassis, so the weapons fit
+			for (new n = 1; n <= ST_STOCKS; n++)
+			{
+				new s[ST_DES_CELLS];
+				St_StockDesign(n, s);
+				if (s[ST_DES_CHASSIS] == next)
+				{
+					St_DesignCopy(g_wd[id], s);
+					break;
+				}
+			}
+		}
+		case 2:
+		{
+			g_wd[id][ST_DES_ENGINE] = (g_wd[id][ST_DES_ENGINE] % ST_ENGINES) + 1;
+		}
+		case 3, 4, 5:
+		{
+			new cell = ST_DES_FRONT + key - 3;
+			new most = St_ChassisPlates(c);
+			g_wd[id][cell] = (g_wd[id][cell] >= most) ? 0 : g_wd[id][cell] + 1;
+		}
+		case 6, 7, 8:
+		{
+			new sl = key - 5;
+			new size = St_ChassisSlot(c, sl);
+			if (size)
+			{
+				new cell = ST_DES_W1 + sl - 1;
+				new w = g_wd[id][cell];
+				for (new i = 0; i <= ST_WEAPONS; i++)
+				{
+					w = (w + 1) % (ST_WEAPONS + 1);
+					if (w == ST_WP_NONE || (St_WeaponSize(w) <= size && (w != ST_WP_ARTY || c == ST_CH_ARTILLERY)))
+					{
+						break;
+					}
+				}
+				g_wd[id][cell] = w;
+			}
+		}
+	}
+	designer_open(id, true);
+	return PLUGIN_HANDLED;
+}
+
+act_menu(id)
+{
+	new bool:cmdr = st_is_commander(id);
+	new text[384], len = 0, keys = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7);
+	len += formatex(text[len], charsmax(text) - len, "\yThe design: %d credits^n^n", St_DesignCost(g_wd[id]));
+	len += formatex(text[len], charsmax(text) - len, "\w1. %s it^n", cmdr ? "Order" : "Request");
+	len += formatex(text[len], charsmax(text) - len, "%s2. Save it to the library (name it)^n", cmdr ? "\w" : "\d");
+	len += formatex(text[len], charsmax(text) - len, "\w3. Load a library design^n");
+	len += formatex(text[len], charsmax(text) - len, "\w4. Refit the vehicle here to it^n");
+	len += formatex(text[len], charsmax(text) - len, "^n\w8. Back^n\w0. Close");
+	if (cmdr)
+	{
+		keys |= (1 << 1);
+	}
+	show_menu(id, keys, text, -1, "SF Design Act");
+}
+
+public menu_act(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new name[SF_NAME];
+	new side = st_side(id);
+	new idx = 0;
+	for (new i = 1; i <= lib_count(side) && !idx; i++)
+	{
+		new d[ST_DES_CELLS], n[SF_NAME];
+		if (lib_get(side, i, d, n, charsmax(n)) && St_DesignSame(d, g_wd[id]))
+		{
+			idx = i;
+			copy(name, charsmax(name), n);
+		}
+	}
+	if (!idx)
+	{
+		formatex(name, charsmax(name), "Custom %s", g_ch_name[g_wd[id][ST_DES_CHASSIS]]);
+	}
+	switch (item + 1)
+	{
+		case 1:
+		{
+			if (st_is_commander(id))
+			{
+				order_design(id, g_wd[id], name, 0);
+			}
+			else
+			{
+				request_add(id, g_wd[id], name, 0);
+			}
+		}
+		case 2:
+		{
+			client_cmd(id, "messagemode st_design_save");
+			client_print(id, print_center, "Type the design's name");
+		}
+		case 3:
+		{
+			lib_open(id, LM_LOAD, 0);
+		}
+		case 4:
+		{
+			new ent = refit_target(id);
+			if (!ent)
+			{
+				client_print(id, print_chat, "[STRATEGY] Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
+			}
+			else
+			{
+				refit_ask(id, ent, g_wd[id], name);
+			}
+		}
+		case 8:
+		{
+			designer_open(id, true);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The commander's one-click answer to a request (8.2: SETTLED one click).
+ask_menu(id, r)
+{
+	if (r < 0 || !g_req_used[r])
+	{
+		return;
+	}
+	g_ask_req[id] = r;
+	new who[32];
+	if (is_user_connected(g_req_by[r]))
+	{
+		get_user_name(g_req_by[r], who, charsmax(who));
+	}
+	new d[ST_DES_CELLS];
+	St_DesignCopy(d, g_req_d[r]);
+	new c = d[ST_DES_CHASSIS];
+	new text[512], len = 0, keys = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 3);
+	len += formatex(text[len], charsmax(text) - len, "\yVehicle request from %s^n^n", who);
+	len += formatex(text[len], charsmax(text) - len, "\w%s%s: %d credits%s^n", g_req_refit[r] ? "Refit to " : "", g_req_name[r], g_req_cost[r],
+		g_req_custom[r] ? " (his own design)" : "");
+	len += formatex(text[len], charsmax(text) - len, "\d%s, %s, plates %d/%d/%d, %.1f of %.1f t, top %d^n^n", g_ch_name[c],
+		g_en_name[clamp(d[ST_DES_ENGINE], 0, ST_ENGINES)], d[ST_DES_FRONT], d[ST_DES_SIDE], d[ST_DES_REAR], float(St_DesignWeight(d)) / 2.0,
+		float(St_ChassisMaxWt(c)) / 2.0, St_DesignTop(d));
+	len += formatex(text[len], charsmax(text) - len, "\w1. Approve^n");
+	if (g_req_custom[r] && !g_req_refit[r])
+	{
+		len += formatex(text[len], charsmax(text) - len, "\w2. Approve and save it to the library^n");
+		keys |= (1 << 1);
+	}
+	len += formatex(text[len], charsmax(text) - len, "\w3. Deny^n\w4. Next request^n^n\w0. Later");
+	show_menu(id, keys, text, -1, "SF Ask");
+}
+
+public menu_ask(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new r = g_ask_req[id];
+	new side = st_side(id);
+	switch (item + 1)
+	{
+		case 1:
+		{
+			answer(id, r, ST_ANSWER_APPROVE);
+		}
+		case 2:
+		{
+			answer(id, r, ST_ANSWER_SAVE);
+		}
+		case 3:
+		{
+			answer(id, r, ST_ANSWER_DENY);
+		}
+		case 4:
+		{
+			new next = next_request(side, r);
+			if (next < 0)
+			{
+				next = next_request(side);
+			}
+			ask_menu(id, next);
+			return PLUGIN_HANDLED;
+		}
+		default:
+		{
+			return PLUGIN_HANDLED;
+		}
+	}
+	new next = next_request(side);
+	if (next >= 0)
+	{
+		ask_menu(id, next);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/* ---- natives (st_api.inc's ST_FACTORY block) ------------------------------------------------------------------------------ */
+
+/// The side's waiting request number n (0 the oldest), -1 none.
+nth_request(side, n)
+{
+	new r = next_request(side);
+	for (new i = 0; i < n && r >= 0; i++)
+	{
+		r = next_request(side, r);
+	}
+	return r;
+}
+
+/// st_request_count(side): the requests waiting on a side.
+public nat_request_count(plugin, params)
+{
+	new side = get_param(1), n = 0;
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r] && g_req_side[r] == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// st_request_info(side, n, &player, name[], len, &cost): the n-th waiting request (0 the oldest). 1 when there is one.
+public nat_request_info(plugin, params)
+{
+	new r = nth_request(get_param(1), get_param(2));
+	if (r < 0)
+	{
+		return 0;
+	}
+	set_param_byref(3, g_req_by[r]);
+	set_string(4, g_req_name[r], get_param(5));
+	set_param_byref(6, g_req_cost[r]);
+	return 1;
+}
+
+/// st_request_answer(id, n, answer): the commander answers his side's n-th request (ST_ANSWER_*). 1 when answered.
+public nat_request_answer(plugin, params)
+{
+	new id = get_param(1);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		return 0;
+	}
+	return answer(id, nth_request(st_side(id), get_param(2)), get_param(3));
+}
+
+/* ---- the admin's look ---------------------------------------------------------------------------------------------------- */
+
+public cmd_status(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, "[STRATEGY] st_factory %s: %s", SF_BUILD, active() ? "on" : "off (not a Strategy map, or st_factory 0)");
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o])
+		{
+			console_print(id, "  order %d: side %d factory #%d %s cost %d for %d, %s", o, g_ord_side[o], g_ord_fac[o], g_ord_name[o], g_ord_cost[o],
+				g_ord_for[o], g_ord_start[o] > 0.0 ? "building" : "waiting");
+		}
+	}
+	for (new r = 0; r < SF_REQ; r++)
+	{
+		if (g_req_used[r])
+		{
+			console_print(id, "  request %d: side %d by %d: %s %d cr%s", r, g_req_side[r], g_req_by[r], g_req_name[r], g_req_cost[r], g_req_refit[r] ? " (refit)" : "");
+		}
+	}
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b])
+		{
+			console_print(id, "  built: #%d side %d %s%s%s", g_bv_ent[b], g_bv_side[b], g_bv_name[b], g_bv_dead[b] ? " (wreck)" : "",
+				g_bv_refit_end[b] > 0.0 ? " (refitting)" : "");
+		}
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
+	}
+	return PLUGIN_HANDLED;
+}
+
+chat_side(side, const fmt[], any:...)
+{
+	new text[192];
+	vformat(text, charsmax(text), fmt, 3);
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_connected(p) && st_side(p) == side)
+		{
+			client_print(p, print_chat, "%s", text);
+		}
+	}
+}

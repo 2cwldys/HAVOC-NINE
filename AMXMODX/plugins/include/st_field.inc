@@ -636,8 +636,9 @@ stock St_SnapYaw(yaw, step)
 
 /* ---- the buildings' entities (st_build), as st_zones, the bots and the client read them ----------------------------------- */
 
-// Every building, frame, barricade and command truck of st_build is an entity of the classname "st_building" (an MG Tower's is
-// "turret", as the match mode's sentry is, so the patched rcbot already takes the other side's for an enemy: rcbot-patch CHANGE 7),
+// Every building, frame and barricade of st_build is an entity of the classname "st_building" (an MG Tower's is "turret", as the
+// match mode's sentry is, so the patched rcbot already takes the other side's for an enemy: rcbot-patch CHANGE 7); the command truck
+// is reTS's h9_veh_truck from M3's second pass (st_truck_ent; ST_KIND_TRUCK is kept for an st_building truck where no vehicle can be),
 // stamped: team its side (1 or 2), iuser1 its kind (ST_KIND_*), iuser2 its state (ST_BSTATE_*), fuser1 its build progress (0 to 1),
 // health and max_health. docs\BOT_OBJECTIVES.txt has the whole contract.
 #define ST_KIND_TRUCK      1
@@ -652,7 +653,9 @@ stock St_SnapYaw(yaw, step)
 #define ST_KIND_LAB        10   // the Research Lab
 #define ST_KIND_SENTRY     11   // the match mode's sentry turret (.turret), placed through ts_matchmode: not an st_building entity
 #define ST_KIND_PAD        12   // the match mode's transporter pad (.transporter), likewise
-#define ST_KINDS           12
+#define ST_KIND_FACTORY    13   // the Vehicle Factory (M3: st_factory builds the vehicles on its pad)
+#define ST_KIND_DEPOT      14   // the Repair and Refit Depot (M3: repairs and refits the vehicles parked on it)
+#define ST_KINDS           14
 
 #define ST_BSTATE_FRAME    0    // placed, not yet built up: it does no work
 #define ST_BSTATE_DONE     1    // finished

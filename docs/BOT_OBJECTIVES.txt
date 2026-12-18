@@ -120,12 +120,17 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       bots only fought and roamed there.
 
   2.6 A building of Strategy, classname st_building (st_build.amxx, docs\STRATEGY.txt 5, 6, 8.8)
-      Every building, frame, barricade and command truck; an MG Tower is classname turret instead, which the patched
-      rcbot already shoots when it is the other side's (CHANGE 7).
+      Every building, frame and barricade; an MG Tower is classname turret instead, which the patched rcbot already
+      shoots when it is the other side's (CHANGE 7). The command truck is reTS's h9_veh_truck from M3's second pass
+      (team its side, iuser1 3 its vehicle type, iuser3 1 once a wreck): rcbot CHANGE 30 reads it as a building of kind 1,
+      finished or a wreck, so the posts below go for it as before; the other side's vehicles (h9_veh_tank, h9_veh_apc,
+      h9_veh_truck) are enemies. A bot st_units seats in a vehicle (its pev->owner the vehicle, EF_NODRAW) rides, and in a
+      gunner's seat aims and fires the seat's gun (STRATEGY 8.10.9, rcbot-patch CHANGE 30).
 
       team      its side: 1 or 2 (0 a map's barricade of nobody's)
       iuser1    its kind: 1 command truck, 2 barracks, 3 refinery, 4 armory, 5 MG tower, 6 sandbags, 7 concrete
-                barrier, 8 tank trap, 9 wall section, 10 research lab (include\st_field.inc ST_KIND_*). The
+                barrier, 8 tank trap, 9 wall section, 10 research lab, 13 vehicle factory, 14 repair depot
+                (include\st_field.inc ST_KIND_*). The
                 match mode's sentry turrets and transporter pads an Engineer places from the kit stay the match
                 mode's entities (turret, transporter), as before
       iuser2    0 a frame, 1 finished, 2 being razed, 3 a wreck (no target)

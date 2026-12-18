@@ -50,11 +50,11 @@ test("the include turns into JavaScript, every rule there", () => {
   assert.equal(R.ST_UNIT_ANY, R.ST_UNIT_BOT | R.ST_UNIT_SOLDIER);
 });
 
-test("the kinds: board, unload and build wait for M3; release and hold need no place", () => {
+test("the kinds: build waits for a later pass (board and unload are M3's); release and hold need no place", () => {
   assert.equal(R.St_OrderKnown(0), false);
   assert.equal(R.St_OrderKnown(12), false);
   for (let k = 1; k <= 11; k++) assert.equal(R.St_OrderKnown(k), true, `kind ${k}`);
-  assert.deepEqual([8, 9, 10].map(R.St_OrderLater), [true, true, true]);
+  assert.deepEqual([8, 9, 10].map(R.St_OrderLater), [false, false, true], "board and unload are live; build is later");
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 11].map(R.St_OrderLater), Array(8).fill(false));
   assert.equal(R.St_OrderNeeds(R.ST_ORDER_MOVE), 1);
   assert.equal(R.St_OrderNeeds(R.ST_ORDER_DEFEND), 1);
@@ -140,6 +140,9 @@ test("when an order ends by itself (STRATEGY.txt 14.5)", () => {
   assert.equal(R.St_OrderEnd(O.ST_ORDER_FOLLOW, true, false, 0, 1), 0);
   assert.equal(R.St_OrderEnd(O.ST_ORDER_FOLLOW, false, true, 0, 1), O.ST_END_LOST, "the player died or left");
   assert.equal(R.St_OrderEnd(O.ST_ORDER_BOARD, false, true, 0, 1), O.ST_END_LOST);
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_BOARD, true, false, 0, 1), 0, "boarding ends when the plugin seats it, not by reaching a point");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_UNLOAD, true, false, 0, 1), O.ST_END_DONE, "out of its vehicle");
+  assert.equal(R.St_OrderEnd(O.ST_ORDER_UNLOAD, false, false, 0, 1), 0, "still riding to the point");
 });
 
 test("after a done order the unit holds there; a captured zone is defended; a lost follow goes back to its own play", () => {
@@ -148,6 +151,8 @@ test("after a done order the unit holds there; a captured zone is defended; a lo
   assert.equal(R.St_OrderAfter(R.ST_ORDER_ATTACK, R.ST_END_DONE), R.ST_ORDER_HOLD);
   assert.equal(R.St_OrderAfter(R.ST_ORDER_CAPTURE, R.ST_END_DONE), R.ST_ORDER_DEFEND);
   assert.equal(R.St_OrderAfter(R.ST_ORDER_FOLLOW, R.ST_END_LOST), R.ST_ORDER_NONE);
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_UNLOAD, R.ST_END_DONE), R.ST_ORDER_HOLD, "unloaded: it holds where it got out");
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_BOARD, R.ST_END_DONE), R.ST_ORDER_NONE, "seated: it rides (rcbot CHANGE 30)");
   for (const reason of [R.ST_END_REPLACED, R.ST_END_RELEASED, R.ST_END_LAPSED, R.ST_END_DIED, R.ST_END_LOST]) {
     assert.equal(R.St_OrderAfter(R.ST_ORDER_MOVE, reason), R.ST_ORDER_NONE, `reason ${reason}`);
   }
@@ -158,6 +163,8 @@ test("the lapse: st_order_timeout seconds without progress, never while holding"
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, false, 180, 180), true);
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_MOVE, true, 999, 180), false, "standing at its point");
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_DEFEND, true, 999, 180), false, "a defender at its post holds for ever");
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_UNLOAD, false, 999, 180), false, "an unload waits for its driver");
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_BOARD, false, 180, 180), true, "a unit that never reaches its vehicle lets go");
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_DEFEND, false, 200, 180), true, "one that never got there lapses");
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_HOLD, false, 999, 180), false);
   assert.equal(R.St_OrderLapsed(R.ST_ORDER_FOLLOW, false, 999, 180), false);

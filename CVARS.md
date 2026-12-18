@@ -602,7 +602,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 45 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 49 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -650,6 +650,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tower_damage` | `16` | the MG Tower: damage a round |
 | `st_tower_range` | `1500` | the MG Tower's range |
 | `st_tower_rate` | `8` | the MG Tower's rounds a second |
+| `st_truck_deploy` | `10` | seconds to deploy or pack up the truck |
+| `st_truck_enemy_gap` | `2500` | it deploys no nearer an enemy building |
+| `st_truck_slope` | `15` | nor on ground steeper than this, degrees |
+| `st_truck_vehicle` | `1` | 1: the drivable h9_veh_truck (only the commander drives it; deployed it is the HQ); 0: M1's static truck |
 | `st_wreck_time` | `60` | seconds a wreck stays and blocks placing |
 
 #### st_command
@@ -663,6 +667,29 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_cmd_view_god` | `0` | 1: he takes no damage while in the view |
 | `st_cmd_view_reach` | `300` | how near the truck's box he must stand to go into the view, and to stay |
 | `st_cmd_view_see` | `8000` | what stands this near his camera's middle is sent to him |
+
+#### st_factory
+
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 16 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_depot_repair` | `50` | hp a second a Repair Depot repairs a vehicle of its side on its pad |
+| `st_design_max` | `16` | saved designs a side's library holds (configs\strategy\designs.ini; at most 16) |
+| `st_factory` | `1` | 0: no factory work, requests or refits |
+| `st_refit_part_time` | `2` | and this many more a changed engine, weapon or facing |
+| `st_refit_refund` | `0.5` | share of a cheaper refit's difference given back to the pool |
+| `st_refit_time` | `10` | seconds a refit takes |
+| `st_truck_rebuild_cost` | `2000` | a new command truck (st_win_truck 0) |
+| `st_truck_rebuild_time` | `120` | and its build seconds |
+| `st_veh_build_slot` | `3` | build seconds added for each filled weapon slot |
+| `st_veh_custom` | `1` | 0: the stock designs only (8.9) |
+| `st_veh_max` | `12` | vehicles a side may have standing (the truck and wrecks not counted) |
+| `st_veh_queue` | `3` | orders waiting in a factory besides the one it builds |
+| `st_veh_request_max` | `1` | requests one player may have waiting |
+| `st_veh_request_time` | `120` | seconds a request waits for the commander (0 for ever) |
+| `st_veh_reserve` | `30` | seconds a requested vehicle is kept for its requester |
+| `st_veh_scale` | `4` | and this many more for every tier of tsm_scale_players |
 
 #### st_loadout
 

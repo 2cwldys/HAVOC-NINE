@@ -21,8 +21,9 @@
  *     kill made from a vehicle's seat), so the core and the radar hear of them; the side is told in chat when one of its vehicles falls;
  *   - the admin's test: amx_st_vehicle <tank|apc|truck> [side] spawns one at his aim; amx_st_vehicle remove takes away the one he aims
  *     at; amx_st_vehicle list.
- * The factory, purchases, requests and designs come with the next M3 pass: they spawn through st_vehicle_spawn (its design string is
- * the hook) and pay with st_pool_spend; nothing here charges anyone.
+ * The factory, purchases, requests and designs are st_factory's (M3's second pass): they spawn through st_vehicle_spawn (its design
+ * string is the hook: hull, plates, power, weight, maxweight, top (the chassis's top speed, a light or heavy tank on the tank type) and
+ * design) and pay with st_pool_spend; nothing here charges anyone. The command truck is st_build's (st_vehicle_spawn "truck").
  *
  * ONLY IN STRATEGY: nothing runs, and no command answers but to say so, unless st_active(). Off Strategy maps reTS makes no vehicle.
  *
@@ -452,7 +453,7 @@ apply_design(ent, const classname[], const design[])
 		value[0] = 0;
 		for (new i = 0; i < parts && rest[0]; i++)
 		{
-			new word[16];
+			new word[32];
 			copy(left, charsmax(left), rest);
 			strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
 			if (i)
@@ -462,7 +463,7 @@ apply_design(ent, const classname[], const design[])
 			add(value, charsmax(value), word);
 		}
 		if (equali(key, "hull") || equali(key, "plates") || equali(key, "power") || equali(key, "weight") || equali(key, "maxweight") ||
-			equali(key, "design"))
+			equali(key, "top") || equali(key, "design"))
 		{
 			kv_set(ent, classname, key, value);
 		}

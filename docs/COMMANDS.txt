@@ -5325,6 +5325,29 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Take away the vehicle you aim at (its crew put out first).
  amx_st_vehicle list             (admin, ADMIN_CFG)
      st_vehicles' table: each vehicle, its side and health.
+ .factory / .vehicles / st_factory    the Vehicles menu: the commander builds
+     from the side's library (paid from the pool), answers requests, opens
+     the designer, refits, deletes saved designs, and (st_win_truck 0, truck
+     destroyed) buys a new command truck; a player requests, designs, refits
+ .request <design> / st_request <design>   ask the commander for a vehicle
+     (apc, light, tank, heavy, or a library design's name; alone: the list).
+     The commander's own .request orders it at once
+ .requests / st_requests          (commander) the oldest waiting request,
+     one key to approve (2: approve and save his design), 3 deny, 4 the next
+ .approve / .deny / st_approve / st_deny   (commander) answer the oldest
+ .designer / st_designer          the designer: chassis, engine, plates on
+     each facing, a weapon in each slot, with cost, weight, speed, armour,
+     heat and the server's verdict; 9 orders, requests or saves it
+ st_design_save <name>            (the designer's "save": the commander saves
+     its design to the side's library; letters, digits, spaces)
+ .refit / st_refit                refit the vehicle you sit in (or stand at),
+     parked on a Repair Depot's or a factory's pad, to another design of its
+     chassis: a dearer one goes to the commander, a cheaper one starts at once
+ .deploy / .undeploy / st_truck_deploy   (commander) deploy the command
+     truck where it stands (stopped, level, away from the enemy), or pack it
+     up to drive it; st_truck_deploy seconds each way
+ amx_st_factory                   (admin, ADMIN_KICK) the queues, requests,
+     the factories' vehicles and the libraries
  h9_veh_seat <1-8>               (client; sent by the number keys in a
                                  vehicle) move to that seat when it is free
  h9_veh_camera                   (client) switch the vehicle camera, as R
@@ -5336,8 +5359,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  first, then the most worn armour
  h9_veh_remove <vehicle>         (server console) take it away now, its crew
                                  put out first
- h9_veh_deploy <vehicle> <0|1>   (server console) the APC's deployed pose:
-                                 it cannot move
+ h9_veh_deploy <vehicle> <0|1>   (server console) deployed: it cannot move
+                                 (the APC's deployed pose; the command truck)
+ h9_veh_driver <vehicle> <player|0|-1>   (server console) only that player
+                                 drives it (0 anyone, -1 nobody): st_build
+                                 keeps the command truck's for the commander
  h9_veh_list                     (server console) every vehicle: entity,
                                  type, side, place, health, seats taken
 
@@ -7777,6 +7803,45 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_repair_rate_vehicle    25         hp a second the Sapper's Torch repairs
                                       a vehicle of the side (8.2); an
                                       Engineer st_build_eng_rate times as fast
+
+ THE VEHICLE FACTORY  (st_factory.amxx; its cvars are in configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 8.2, 8.9, 8.10)
+
+ st_factory                1          0: no factory work, requests or refits
+ st_veh_custom             1          0: the stock designs only (8.9)
+ st_veh_max                12         vehicles a side may have standing (the
+                                      truck and wrecks not counted)
+ st_veh_scale              4          and this many more for every tier of
+                                      tsm_scale_players
+ st_veh_queue              3          orders waiting in a factory besides the
+                                      one it builds
+ st_veh_reserve            30         seconds a requested vehicle is kept for
+                                      its requester
+ st_veh_build_slot         3          build seconds added for each filled
+                                      weapon slot
+ st_veh_request_max        1          requests one player may have waiting
+ st_veh_request_time       120        seconds a request waits for the
+                                      commander (0 for ever)
+ st_design_max             16         saved designs a side's library holds
+                                      (configs\strategy\designs.ini; at most 16)
+ st_refit_time             10         seconds a refit takes
+ st_refit_part_time        2          and this many more a changed engine,
+                                      weapon or facing
+ st_refit_refund           0.5        share of a cheaper refit's difference
+                                      given back to the pool
+ st_depot_repair           50         hp a second a Repair Depot repairs a
+                                      vehicle of its side on its pad
+ st_truck_rebuild_cost     2000       a new command truck (st_win_truck 0)
+ st_truck_rebuild_time     120        and its build seconds
+
+ THE COMMAND TRUCK  (st_build.amxx; configs\ts_strategy.cfg; docs\STRATEGY.txt 8.8)
+
+ st_truck_vehicle          1          1: the drivable h9_veh_truck (only the
+                                      commander drives it; deployed it is the
+                                      HQ); 0: M1's static truck
+ st_truck_deploy           10         seconds to deploy or pack up the truck
+ st_truck_enemy_gap        2500       it deploys no nearer an enemy building
+ st_truck_slope            15         nor on ground steeper than this, degrees
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

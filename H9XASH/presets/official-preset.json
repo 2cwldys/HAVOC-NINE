@@ -232,13 +232,19 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "f5bcabb16c6fe06169ec7508b76a5f5dfa83b6042c8f5696f441db868529c9b6",
+      "sha256": "e84306db7a14268d82899361df2d1fb20d8772f0a118e6e4cf66d84b0ea44831",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_command.amxx",
-      "sha256": "448dc9b0bc15ac8506a1a4eed769c5f05baab00126652b1ffe4e12d415a18790",
+      "sha256": "44c2a12c7d988a1830a36d87d57f257d1315ea7e90512ccbc80bb97d7de5bdcf",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_factory.amxx",
+      "sha256": "267cbeef4ac4873a627201b057ce2c41a2fa6d2dc078511c130060f8b4612477",
       "note": "build 1.74"
     },
     {
@@ -262,19 +268,19 @@
     {
       "kind": "amxx",
       "file": "st_units.amxx",
-      "sha256": "69bc05c7597eb0cdc18989a65239900ed6d2149db54c598fa5504d4f129bc918",
+      "sha256": "5ef84ca004347976bf26ca0f84e6e8e0de1640abe33a1f065e01a6b5bc821552",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_vehicles.amxx",
-      "sha256": "dc3fdc694119f1a877a092b0696d2be6b7189b53ab47c49a8d9f04093b7ff2c4",
+      "sha256": "1a503491a7c8c3eecd383521bdb5759a405b3db93dfd5017734843ecec88bccb",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "14f4680cf81f3adabbb582b952f3373a2525038ddf92c5c890e7948caec9be1d",
+      "sha256": "0cbf63bcb107d87d2b5c915680061de2d5e0112655a9c77d125b9152324f1160",
       "note": "build 1.74"
     },
     {
@@ -394,7 +400,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "62bea191ff0044af217c0468933edf382da7c242c88a1389c599d7db588b850c",
+      "sha256": "aad023390c13da3917e6d5d39035f79a35fd2165ee94795c89880f603e34d40d",
       "note": "build 1.74"
     },
     {

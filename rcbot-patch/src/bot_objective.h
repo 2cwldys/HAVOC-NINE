@@ -29,14 +29,82 @@ namespace objplan
 	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
 
 	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
+	// M3 (CHANGE 30): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
+	// BK_TRUCK (stratKindState in bot.cpp)
 	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
-		BK_LAB = 10, BK_LAST = 10 };
+		BK_LAB = 10, BK_FACTORY = 13, BK_DEPOT = 14, BK_LAST = 14 };
 	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
 	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
 
 	inline bool isBarricade(const int bkind)
 	{
 		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
+	}
+
+	// VEHICLE SEATS (CHANGE 30). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
+	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
+	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
+	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
+	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3 };
+	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4 };
+	enum : int { VTK_INFANTRY = 0, VTK_VEHICLE = 1, VTK_BUILDING = 2 };   // what a gunner's target is
+
+	constexpr float VEH_TARGET_EVERY = 0.25f;     // a gunner looks for a target this often
+	constexpr float VEH_SETTLE = 0.8f;            // and fires once it has aimed at one this long (the turret follows its view at its rate)
+	constexpr float VEH_MG_RANGE = 3500.0f;       // how far a gunner's MG reaches for a target
+	constexpr float VEH_CANNON_RANGE = 6000.0f;   // and the tank's gun
+
+	inline int vehSeats(const int type)
+	{
+		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : 0));
+	}
+
+	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
+	inline int vehSeatRole(const int type, const int seat)
+	{
+		if (seat < 1 || seat > vehSeats(type))
+			return SR_NONE;
+		if (seat == 1)
+			return SR_DRIVER;
+		if (seat == 2)
+			return SR_GUNNER;
+		return type == VT_TANK ? SR_GUN : SR_PASSENGER;
+	}
+
+	// Whether a seat fires anything (a gunner, a gun of his own).
+	inline bool vehSeatFires(const int role)
+	{
+		return role == SR_GUNNER || role == SR_GUN;
+	}
+
+	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
+	inline float vehRange(const int type, const int role)
+	{
+		return type == VT_TANK && role == SR_GUNNER ? VEH_CANNON_RANGE : VEH_MG_RANGE;
+	}
+
+	// A target's score, lower first: its distance, shortened for what the seat's gun is for -- the tank's cannon for vehicles and
+	// buildings (bullets do a tenth to them), an MG for infantry.
+	inline float vehTargetScore(const float fDistance, const int targetKind, const int type, const int role)
+	{
+		const bool bCannon = type == VT_TANK && role == SR_GUNNER;
+
+		if (bCannon)
+			return targetKind == VTK_INFANTRY ? fDistance : fDistance * 0.5f;
+
+		return targetKind == VTK_INFANTRY ? fDistance * 0.6f : fDistance;
+	}
+
+	// Whether a gunner fires now: it has aimed at the same target for VEH_SETTLE (the turret turns at its rate after the view).
+	inline bool vehMayFire(const float fNow, const float fAimedSince)
+	{
+		return fAimedSince > 0.0f && fNow - fAimedSince >= VEH_SETTLE;
+	}
+
+	// The coaxial gun (attack2 of the tank's gunner) at infantry as well as the cannon.
+	inline bool vehUseSecond(const int type, const int role, const int targetKind)
+	{
+		return type == VT_TANK && role == SR_GUNNER && targetKind == VTK_INFANTRY;
 	}
 
 	// What a bot does at its post.

@@ -13,8 +13,15 @@
  * match clears them.
  *
  * ORDERS (14.3, include\st_units.inc ST_ORDER_*): move, attack-move (a point or a zone), attack (an enemy building or the truck),
- * capture (a zone), defend, hold, follow (a player of the side) and release. Board, unload and build answer ST_ORDER_NOT_YET until M3:
- * their contract (a vehicle or frame as target, a point for unload) is fixed here.
+ * capture (a zone), defend, hold, follow (a player of the side), release, and from M3's second pass BOARD and UNLOAD; build answers
+ * ST_ORDER_NOT_YET (its contract, a frame as target, is fixed here).
+ *   BOARD (bots only: an msscript soldier is no player and takes no seat, so it is refused): target a vehicle of the side (0: the one
+ *   at the point). The bot is walked there as a move order to the vehicle, followed as it moves; within ST_BOARD_REACH of its box it is
+ *   seated (st_vehicle_board, the seat include\st_factory.inc's St_AiSeat picks: passengers, then the gunner, then a gun of its own;
+ *   never the driver's) and the order is done: it rides (rcbot CHANGE 30: a gunner aims and fires the seat's gun, a passenger rides).
+ *   A vehicle that is gone, or full, loses the order. Board given to a unit already seated is UNLOAD at the point.
+ *   UNLOAD: a seated unit gets out (st_vehicle_unboard) once its vehicle comes within ST_UNLOAD_REACH of the point (at once when it is
+ *   there already), then holds where it stands. Any other order to a seated unit puts it out first.
  *   A SOLDIER gets one msscript_soldier_order (docs\MSSCRIPT.txt, STRATEGY'S AI): move, attack <x y z> <leash> (attack-move; a zone: its
  *   middle and its radius; a building: its foot), defend <x y z> <st_ai_leash>, stay (hold), follow <player>, free (release).
  *   A BOT gets an entity of its own, classname st_order, that rcbot_mm.dll (rcbot-patch CHANGE 29) reads once a second and plays
@@ -73,7 +80,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_units, so there is never any doubt which build is loaded.
-#define SU_BUILD "0.1-m2units"
+#define SU_BUILD "0.1-m3board"
 
 #define SU_MAX_UNITS     256
 #define SU_SEL_CAP       64        // the selection's table; st_select_max is held to it
@@ -155,6 +162,10 @@ public native_filter(const name[], index, trap)
 	if (!trap)
 	{
 		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_vehicle_", 11))
+	{
+		return PLUGIN_HANDLED;   // st_vehicles missing: nobody boards (st_vehicle_seat answers 0)
 	}
 	if (equal(name, "st_", 3))
 	{
@@ -410,6 +421,11 @@ bool:enemy_building(ent, side)
 	}
 	new cls[16];
 	pev(ent, pev_classname, cls, charsmax(cls));
+	if (equal(cls, "h9_veh_", 7) && !equal(cls, "h9_veh_shell"))
+	{
+		// M3: the command truck (reTS's h9_veh_truck) and the other side's vehicles, standing
+		return pev(ent, pev_team) == 3 - side && !pev(ent, pev_iuser3);
+	}
 	if (!equal(cls, "st_building") && !equal(cls, "turret"))
 	{
 		return false;
@@ -494,7 +510,8 @@ publish(u)
 	}
 	g_serial = (g_serial % 1000000) + 1;
 	set_pev(post, pev_iuser1, g_ent[u]);
-	set_pev(post, pev_iuser2, g_order[u]);
+	// rcbot plays a board as a move to the vehicle (st_units seats it at the box); an unload rides (CHANGE 30): a quiet hold
+	set_pev(post, pev_iuser2, g_order[u] == ST_ORDER_BOARD ? ST_ORDER_MOVE : (g_order[u] == ST_ORDER_UNLOAD ? ST_ORDER_HOLD : g_order[u]));
 	set_pev(post, pev_iuser3, (g_order[u] == ST_ORDER_ATTACK || g_order[u] == ST_ORDER_FOLLOW) ? g_target[u] : 0);
 	set_pev(post, pev_iuser4, g_serial);
 	set_pev(post, pev_team, g_side[u]);
@@ -598,8 +615,45 @@ order_unit(u, kind, const Float:origin[3], target)
 	}
 	new side = g_side[u];
 	new Float:pt[3], Float:radius = 0.0, Float:leash = get_pcvar_float(g_cv_leash);
+	new seat;
+	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : 0;
+	if (kind == ST_ORDER_BOARD && riding)
+	{
+		kind = ST_ORDER_UNLOAD;   // the view's one key: board, or get out when in already
+	}
+	if (riding && kind != ST_ORDER_UNLOAD)
+	{
+		st_vehicle_unboard(g_ent[u]);   // any other order: out first
+	}
 	switch (kind)
 	{
+		case ST_ORDER_BOARD:
+		{
+			if (g_kind[u] != ST_UNIT_BOT)
+			{
+				return ST_ORDER_REFUSED;   // an msscript soldier takes no seat (it is no player)
+			}
+			if (target <= 0)
+			{
+				target = vehicle_near(origin, side);
+			}
+			if (!boardable(target, side))
+			{
+				return ST_ORDER_REFUSED;
+			}
+			pev(target, pev_origin, pt);
+			leash = 0.0;
+		}
+		case ST_ORDER_UNLOAD:
+		{
+			if (!riding)
+			{
+				return ST_ORDER_REFUSED;
+			}
+			floor_under(origin, pt);
+			target = riding;
+			leash = 0.0;
+		}
 		case ST_ORDER_RELEASE:
 		{
 			release_unit(u, ST_END_RELEASED);
@@ -692,7 +746,7 @@ order_done(u, reason)
 	pt[0] = g_pt[u][0];
 	pt[1] = g_pt[u][1];
 	pt[2] = g_pt[u][2];
-	if (kind == ST_ORDER_ATTACK)
+	if (kind == ST_ORDER_ATTACK || kind == ST_ORDER_UNLOAD)
 	{
 		new Float:here[3];
 		pev(g_ent[u], pev_origin, here);
@@ -738,8 +792,20 @@ check_orders()
 			owner = st_zone_owner(g_target[u]);
 			gone = owner < 0;
 		}
+		else if (kind == ST_ORDER_BOARD)
+		{
+			if (board_step(u))
+			{
+				continue;   // seated (or lost): the order is over
+			}
+			gone = !boardable(g_target[u], side);
+		}
 		new dx = floatround(o[0] - g_pt[u][0]), dy = floatround(o[1] - g_pt[u][1]), dz = floatround(o[2] - g_pt[u][2]);
 		new bool:reached = St_OrderReached(dx, dy, dz);
+		if (kind == ST_ORDER_UNLOAD)
+		{
+			reached = unload_step(u);
+		}
 		new dist = floatround(floatsqroot(float(dx * dx + dy * dy)));
 		new bool:holding = reached || (g_radius[u] > 0.0 && float(dist) <= g_radius[u]) || (kind == ST_ORDER_ATTACK && float(dist) <= SU_HOLDING_FAR);
 		if (St_OrderProgress(g_best[u], dist) || holding)
@@ -760,6 +826,102 @@ check_orders()
 			release_unit(u, ST_END_LAPSED);
 		}
 	}
+}
+
+/* ---- vehicles: board and unload (M3) -------------------------------------------------------------------------------------- */
+
+/// Whether a vehicle may be boarded by a unit of the side: one of its side's, standing, with a seat free for the AI.
+bool:boardable(veh, side)
+{
+	if (veh <= g_maxplayers || !pev_valid(veh) || !st_vehicle_of(veh) || pev(veh, pev_team) != side || pev(veh, pev_iuser3))
+	{
+		return false;
+	}
+	return St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false) > 0;
+}
+
+/// The side's vehicle whose box is nearest a point (within SU_BUILDING_NEAR), 0 none.
+vehicle_near(const Float:at[3], side)
+{
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(side, list, ST_VEH_MAX);
+	new best = 0, Float:bestd = SU_BUILDING_NEAR;
+	for (new i = 0; i < n; i++)
+	{
+		new Float:a[3], Float:b[3];
+		pev(list[i], pev_absmin, a);
+		pev(list[i], pev_absmax, b);
+		new Float:dx = floatmax(floatmax(a[0] - at[0], at[0] - b[0]), 0.0);
+		new Float:dy = floatmax(floatmax(a[1] - at[1], at[1] - b[1]), 0.0);
+		new Float:d = floatsqroot(dx * dx + dy * dy);
+		if (d <= bestd)
+		{
+			bestd = d;
+			best = list[i];
+		}
+	}
+	return best;
+}
+
+/// A boarding bot this tick: the walk follows the vehicle; at its box it is seated. true when the order is over (seated or lost).
+bool:board_step(u)
+{
+	new veh = g_target[u], side = g_side[u], ent = g_ent[u];
+	new seat;
+	if (st_vehicle_seat(ent, seat) == veh && veh)
+	{
+		order_done(u, ST_END_DONE);   // it is in (St_OrderAfter: it rides)
+		return true;
+	}
+	if (!boardable(veh, side))
+	{
+		release_unit(u, ST_END_LOST);   // gone, a wreck, or full
+		return true;
+	}
+	new Float:vo[3], Float:a[3], Float:b[3], Float:me[3];
+	pev(veh, pev_origin, vo);
+	pev(veh, pev_absmin, a);
+	pev(veh, pev_absmax, b);
+	pev(ent, pev_origin, me);
+	new Float:dx = floatmax(floatmax(a[0] - me[0], me[0] - b[0]), 0.0);
+	new Float:dy = floatmax(floatmax(a[1] - me[1], me[1] - b[1]), 0.0);
+	if (dx * dx + dy * dy <= float(ST_BOARD_REACH * ST_BOARD_REACH) && floatabs(me[2] - vo[2]) <= 160.0)
+	{
+		new want = St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false);
+		if (want > 0 && st_vehicle_board(ent, veh, want))
+		{
+			order_done(u, ST_END_DONE);
+			return true;
+		}
+	}
+	// the walk goes where the vehicle is now (a new post when it moved far, so the bot asks for a path again)
+	if (get_distance_f(vo, g_pt[u]) > 160.0)
+	{
+		floor_under(vo, g_pt[u]);
+		publish(u);
+	}
+	return false;
+}
+
+/// A seated unit with an unload order: out once its vehicle is near the point. true when it is out (done).
+bool:unload_step(u)
+{
+	new ent = g_ent[u];
+	new seat;
+	new veh = st_vehicle_seat(ent, seat);
+	if (!veh)
+	{
+		return true;   // out already (put out, the vehicle gone)
+	}
+	new Float:vo[3];
+	pev(veh, pev_origin, vo);
+	new Float:dx = vo[0] - g_pt[u][0], Float:dy = vo[1] - g_pt[u][1];
+	if (dx * dx + dy * dy <= float(ST_UNLOAD_REACH * ST_UNLOAD_REACH))
+	{
+		st_vehicle_unboard(ent);
+		return true;
+	}
+	return false;
 }
 
 /// Every order ends (the match is over, the mode went off): reason for each.
@@ -1110,12 +1272,12 @@ order_set(id, out[], bool:or_mark_group)
 	return n;
 }
 
-/// An order to units (table slots): how many took it; ST_ORDER_NOT_YET for board, unload and build.
+/// An order to units (table slots): how many took it; ST_ORDER_NOT_YET for build.
 order_many(const units[], n, kind, const Float:origin[3], target)
 {
 	if (St_OrderLater(kind))
 	{
-		return ST_ORDER_NOT_YET;
+		return ST_ORDER_NOT_YET;   // build
 	}
 	new given = 0;
 	for (new i = 0; i < n; i++)
@@ -1313,7 +1475,7 @@ command(id, kind, const Float:at[3], target)
 	new given = order_many(units, n, kind, at, target);
 	if (given == ST_ORDER_NOT_YET)
 	{
-		client_print(id, print_chat, "[ST] %s is not yet (vehicles' seats come with M3).", name);
+		client_print(id, print_chat, "[ST] %s is not yet (a later pass).", name);
 	}
 	else
 	{
@@ -1599,7 +1761,7 @@ show_page(id, page)
 		{
 			len += formatex(text[len], charsmax(text) - len, page == PAGE_AIM ? "At my aim:^n" : "At the last mark:^n");
 			len += formatex(text[len], charsmax(text) - len, "1. Move^n2. Attack-move^n3. Attack the building there^n4. Capture the zone there^n");
-			len += formatex(text[len], charsmax(text) - len, "5. Defend^n6. Hold where they stand^n7. Follow me^n8. Release^n9. Board (M3)^n^n0. Back");
+			len += formatex(text[len], charsmax(text) - len, "5. Defend^n6. Hold where they stand^n7. Follow me^n8. Release^n9. Board the vehicle / get out^n^n0. Back");
 			keys |= MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_3 | MENU_KEY_4 | MENU_KEY_5 | MENU_KEY_6 | MENU_KEY_7 | MENU_KEY_8 | MENU_KEY_9;
 		}
 	}

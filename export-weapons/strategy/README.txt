@@ -155,3 +155,14 @@ Building (run from the repository root)
   node export-weapons\strategy\buildings\previews.mjs   the pictures: per building, a sheet of all nine skins in front, side and
                                                         three-quarter, and a scene beside a 72-unit player (default
                                                         --out: the scratchpad's strategy_buildings)
+
+Wanted (art requests; st_build stands placeholders until they exist)
+=====================================================================
+  st_factory.mdl    The Vehicle Factory (docs\STRATEGY.txt 5.1, 8.10.9): 320 long, 256 wide, about 200 tall (st_build's footprint
+                    160 x 128 half sizes, 200 high, the model's front along +x). A vehicle hall of corrugated steel with a wide
+                    roll-up door on its +x face, a crane beam, fuel drums; the vehicles roll out onto a pad 320 in front of its
+                    middle (ST_FACTORY_PAD), so the door faces that way. Nine skins as the other base buildings (3 x side +
+                    damage: 0..2 neutral, 3..5 MSR, 6..8 Insurgent). Placeholder now: models/arp/craftbench.mdl at 3.5.
+  st_depot.mdl      The Repair and Refit Depot: a 192-square concrete slab about 16 tall with a gantry or a tool shed on its back
+                    edge; vehicles park 240 in front of its middle (ST_DEPOT_PAD). Nine skins likewise. Placeholder now:
+                    models/tsm_tpad_1.mdl at 3.0.

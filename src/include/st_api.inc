@@ -290,13 +290,13 @@ native st_spawn_choice(id);
 /** Chooses a player's spawn point (0: automatic): the spawn screen's pick. 1 when it is a usable point of his side, or 0. */
 native st_spawn_choose(id, spawn);
 
-/* ---- room kept for M3 ------------------------------------------------------------------------ */
+/* ---- M3: the vehicles ------------------------------------------------------------------------ */
 
-// The commander buys vehicles and approves the players' requests for one (.request <type>; STRATEGY.txt 8). The vehicles themselves
-// are st_vehicles' (the ST_VEHICLES block at the end of this file: spawn, the table, seats, repair). The factory's purchases (the next
-// M3 pass) go through st_pool_spend(commander, cost), so the commander-only and empty-chair rules hold for it with nothing added here,
-// and spawn through st_vehicle_spawn with the design's string; the requests and their approval will be natives and forwards of their
-// own beside these (st_request_*), and the APC is already a spawn point kind (ST_SPAWN_APC: st_vehicle_deploy is its pose).
+// The commander buys vehicles and approves the players' requests for one (.request <design>; STRATEGY.txt 8). The vehicles themselves
+// are st_vehicles' (the ST_VEHICLES block at the end of this file: spawn, the table, seats, repair); the factory's queues, the requests,
+// the designs and refits are st_factory's (the ST_FACTORY block). Purchases go through st_pool_spend(commander, cost), so the
+// commander-only and empty-chair rules hold for them with nothing added here. The APC is already a spawn point kind (ST_SPAWN_APC:
+// st_vehicle_deploy is its pose).
 
 /* ---- forwards ------------------------------------------------------------------------------- */
 
@@ -461,6 +461,19 @@ native st_build_raze_at(id, const Float:at[3]);
 /** A side's research now: the item under way (0 none), its progress in percent, its name. @return the item. */
 native st_build_research(side, &percent, name[], len);
 
+/* ---- st_build's command truck (M3, second pass; STRATEGY.txt 8.8) ----
+ * The command truck is reTS's h9_veh_truck, made through st_vehicles at each base's spot as a match begins (st_truck_vehicle 1; M1's static
+ * truck stands in where no vehicle can be made). It is the side's st_truck (st_truck_register / _alive / _ent), deployed at the start. Only
+ * the commander drives it (h9_veh_driver keeps its driver's seat for him) and deploys or packs it up (.deploy, .undeploy, st_truck_deploy,
+ * the build menu's Command page), st_truck_deploy seconds each way. Deployed it is the HQ (the command view, the build area's centre, the
+ * income: st_truck_report) and holds still; packed up it drives and is none of those. include\st_factory.inc has ST_TRUCK_* and the rules. */
+
+/** A side's command truck's state: ST_TRUCK_DRIVING, _DEPLOYING, _DEPLOYED or _UNDEPLOYING (M1's static truck: deployed); -1 none standing. */
+native st_truck_state(side);
+
+/** A new command truck for a side with none standing (st_win_truck 0: st_factory's purchase, 8.8), packed up at origin. Its entity, or 0. */
+native st_truck_rebuild(side, const Float:origin[3], Float:yaw);
+
 #endif
 
 // The kinds st_build gives the core's building table for the match mode's own pieces an Engineer places from the construction
@@ -562,11 +575,14 @@ forward st_unit_order_end(unit, kind, reason);
 // hands seats to bots, takes the Sapper's Torch's repair strokes and tells the other plugins what happens. Where st_vehicles is not
 // loaded these natives are unbound: give your plugin a native filter, as for the core's.
 //
-// BOARDING, THE CONTRACT FOR ST_UNITS (14.3, ST_ORDER_BOARD and _UNLOAD): a unit boards a vehicle of its side with
-// st_vehicle_board(unit, ent, seat): an RCBot is a player, and takes the seat asked for or the nearest free one; it gets out with
-// st_vehicle_unboard(unit). An msscript soldier is not a player and cannot take a seat in this pass (st_vehicle_board answers 0 for
-// it): the next pass seats soldiers. A unit's seat is read back with st_vehicle_seat. Passengers first (the APC's seats 3 to 8, the
-// truck's 3 and 4), then gunners (seat 2), then drivers (seat 1).
+// BOARDING, THE CONTRACT FOR ST_UNITS (14.3, ST_ORDER_BOARD and _UNLOAD; live from M3's second pass): st_units walks a unit to the
+// vehicle and seats it with st_vehicle_board(unit, ent, seat): an RCBot is a player, and takes the seat st_factory.inc's St_AiSeat picks
+// (passengers first, the APC's seats 3 to 8 and the truck's 3 and 4, then the gunner's seat 2, then a gun of his own, the tank's 3; never
+// the driver's in this pass); it gets out with st_vehicle_unboard(unit) at its unload point or on the order. In a seat the patched rcbot
+// (CHANGE 30) rides as a passenger, and as a gunner aims the seat's gun at the enemies it sees and fires. An msscript soldier is not a
+// player: st_vehicle_board answers 0 for it and st_units refuses the order (msscript's soldier would need an order of its own that parks
+// and hides its body: a later pass). A unit's seat is read back with st_vehicle_seat. h9_veh_driver keeps a driver's seat for one player
+// (the command truck's for its commander).
 
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
@@ -580,7 +596,8 @@ forward st_unit_order_end(unit, kind, reason);
 /**
  * Makes a vehicle: type "tank", "apc" or "truck" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
  * (on the floor) facing yaw. design: the factory's hook, "key value" words over the stock design (STRATEGY.txt 8.9): hull <health>,
- * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, design <a name>; "" the stock design.
+ * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, top <the chassis's top speed>, design <a name, one
+ * word>; "" the stock design.
  * Only on a Strategy map. @return its entity, 0 when it could not be made (not Strategy, st_vehicles 0, reTS refused it).
  */
 native st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0.0, const design[] = "");
@@ -636,5 +653,36 @@ forward st_vehicle_crew(ent, id, seat, bool:in);
 
 /** A kill made from a vehicle's seat: killer the crewman who fired (or drove), victim the player killed. */
 forward st_vehicle_kill(ent, killer, victim);
+
+#endif
+
+/* =================================================================================================================== */
+/* ---- ST_FACTORY'S BLOCK: the factory's queues, requests, designs, refits (st_factory.amxx registers these; STRATEGY.txt 8.2, 8.9) */
+/* =================================================================================================================== */
+
+// st_factory builds the side's vehicles at its finished Vehicle Factories from the side's library of designs (include\st_factory.inc: the
+// parts, the stock designs, every rule), paid by the commander; players request, the commander approves in one key (.approve, .deny, his
+// menu), the vehicle is reserved for its requester for st_veh_reserve seconds. Where st_factory is not loaded these are unbound: give your
+// plugin a native filter, as for the core's.
+
+#include <st_factory>
+
+#if !defined ST_CORE
+
+/** The requests waiting on a side for its commander. */
+native st_request_count(side);
+
+/** A side's n-th waiting request (0 the oldest): who asked, the design's name, its cost (a refit's: the difference). 1 when there is one. */
+native st_request_info(side, n, &player, name[], len, &cost);
+
+/** The commander answers his side's n-th request: ST_ANSWER_DENY, _APPROVE (paid and queued for the requester) or _SAVE (approved, and
+ * his own design saved to the library). 1 when it was answered (an approval the pool cannot pay stays waiting). */
+native st_request_answer(id, n, answer);
+
+/** A player asked for a vehicle or a refit (cost the credits it would take). */
+forward st_vehicle_requested(side, player, cost);
+
+/** A factory's vehicle rolled out on its pad: requester the player it is reserved for, 0 the commander's own. */
+forward st_vehicle_built(ent, side, requester);
 
 #endif

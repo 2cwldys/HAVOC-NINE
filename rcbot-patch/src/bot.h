@@ -3898,6 +3898,9 @@ public:
 	void EnemyDown(edict_t* pEnemy);
 	bool IsEnemy(edict_t* pEntity);
 
+	// Strategy's vehicle seats (CHANGE 30): a seated bot rides, and a gunner aims and fires; true while it sits in one
+	bool VehThink();
+
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot
 	// do NOT call within bot functions

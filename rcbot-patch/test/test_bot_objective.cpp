@@ -816,6 +816,45 @@ static void timing()
 	CHECK(sum > 0);
 }
 
+// CHANGE 30: Strategy's vehicle seats
+static void vehicleCases()
+{
+	CHECK(vehSeats(VT_TANK) == 3 && vehSeats(VT_APC) == 8 && vehSeats(VT_TRUCK) == 4 && vehSeats(VT_NONE) == 0);
+	CHECK(vehSeatRole(VT_TANK, 1) == SR_DRIVER);
+	CHECK(vehSeatRole(VT_TANK, 2) == SR_GUNNER);
+	CHECK(vehSeatRole(VT_TANK, 3) == SR_GUN);
+	CHECK(vehSeatRole(VT_APC, 2) == SR_GUNNER);
+	CHECK(vehSeatRole(VT_APC, 5) == SR_PASSENGER);
+	CHECK(vehSeatRole(VT_TRUCK, 4) == SR_PASSENGER);
+	CHECK(vehSeatRole(VT_TRUCK, 5) == SR_NONE);
+	CHECK(vehSeatRole(VT_TANK, 0) == SR_NONE);
+	CHECK(vehSeatFires(SR_GUNNER) && vehSeatFires(SR_GUN) && !vehSeatFires(SR_PASSENGER) && !vehSeatFires(SR_DRIVER));
+	CHECK(vehRange(VT_TANK, SR_GUNNER) == VEH_CANNON_RANGE);
+	CHECK(vehRange(VT_TANK, SR_GUN) == VEH_MG_RANGE);
+	CHECK(vehRange(VT_APC, SR_GUNNER) == VEH_MG_RANGE);
+	// the tank's cannon takes a tank at 2000 before a man at 1500; an MG the man at 1500 before a truck at 1000
+	CHECK(vehTargetScore(2000.0f, VTK_VEHICLE, VT_TANK, SR_GUNNER) < vehTargetScore(1500.0f, VTK_INFANTRY, VT_TANK, SR_GUNNER));
+	CHECK(vehTargetScore(1500.0f, VTK_INFANTRY, VT_APC, SR_GUNNER) < vehTargetScore(1000.0f, VTK_VEHICLE, VT_APC, SR_GUNNER));
+	CHECK(vehTargetScore(800.0f, VTK_BUILDING, VT_TANK, SR_GUNNER) < vehTargetScore(800.0f, VTK_INFANTRY, VT_TANK, SR_GUNNER));
+	// it fires once it has aimed VEH_SETTLE at one target
+	CHECK(!vehMayFire(10.0f, 0.0f));
+	CHECK(!vehMayFire(10.5f, 10.0f));
+	CHECK(vehMayFire(10.0f + VEH_SETTLE, 10.0f));
+	CHECK(vehUseSecond(VT_TANK, SR_GUNNER, VTK_INFANTRY));
+	CHECK(!vehUseSecond(VT_TANK, SR_GUNNER, VTK_VEHICLE));
+	CHECK(!vehUseSecond(VT_APC, SR_GUNNER, VTK_INFANTRY));
+	// the factory and the depot are buildings of the plan; the truck stays kind 1
+	CHECK(BK_LAST == 14 && BK_FACTORY == 13 && BK_DEPOT == 14 && !isBarricade(BK_FACTORY));
+	{
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_FACTORY, BS_FRAME, 600, 0) };
+		std::vector<Bot> bs = bots(1, std::vector<float>(8, 100.0f));
+		Params p;
+		std::vector<Assign> out(bs.size());
+		plan(MODE_STRATEGY, objs.data(), static_cast<int>(objs.size()), bs.data(), static_cast<int>(bs.size()), p, out.data());
+		CHECK(countRole(out, R_BUILD) > 0);
+	}
+}
+
 int main()
 {
 	assaultCases();
@@ -824,6 +863,7 @@ int main()
 	validityCases();
 	strategyCases();
 	orderCases();
+	vehicleCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
 	return g_fail == 0 ? 0 : 1;

@@ -2,7 +2,8 @@
  * st_command.sma -- STRATEGY: the commander's top-down RTS view (docs\STRATEGY.txt 3.1, 3.2, 15.5, 15.7), on the mode's core (ts_strategy,
  * include\st_api.inc) and st_build.
  *
- * GOING IN AND OUT. The commander, alive, at his side's standing command truck (within st_cmd_view_reach of its box), presses the use key
+ * GOING IN AND OUT. The commander, alive, at his side's DEPLOYED command truck (M3: st_build's st_truck_state; within st_cmd_view_reach
+ * of its box), presses the use key
  * on it (or types st_command_view, or says .view) and is in the view; the same again takes him out, as do death, losing the chair, the
  * truck falling, the match's end or leaving the truck's reach. His game must have the view (client.dll item 176: it says so with
  * st_cmd_hello as it starts on a Strategy map); a game without it is told and stays out, so nobody is held still with no camera.
@@ -68,6 +69,7 @@
 new g_msg;
 new bool:g_have_core = true;
 new bool:g_have_build = true;
+new bool:g_have_tstate = true;   // st_build's st_truck_state (M3's drivable truck); an older st_build: the truck is always deployed
 new bool:g_on;                  // active(), as of the last tick (FM_CmdStart reads it)
 new g_maxplayers;
 new g_cv_on, g_cv_reach, g_cv_god, g_cv_see, g_cv_unmark;
@@ -106,6 +108,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_build_", 9))
 	{
 		g_have_build = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_truck_state"))
+	{
+		g_have_tstate = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3))
@@ -189,11 +196,30 @@ why_not(id, reason[], len)
 	{
 		copy(reason, len, "Your side has no command truck.");
 	}
+	else if (!truck_deployed(side))
+	{
+		copy(reason, len, "Your command truck is not deployed: deploy it first (.deploy).");
+	}
 	else if (!near_truck(id, st_truck_ent(side)))
 	{
 		copy(reason, len, "Go to your command truck: the command view is in it.");
 	}
 	return reason[0] != 0;
+}
+
+/// Whether a side's truck is deployed (M3, 8.8: the command seat is the deployed truck's); with an st_build before M3, always.
+bool:truck_deployed(side)
+{
+	if (!g_have_tstate)
+	{
+		return true;
+	}
+	new st = st_truck_state(side);
+	if (!g_have_tstate)
+	{
+		return true;
+	}
+	return st == ST_TRUCK_DEPLOYED;
 }
 
 /// Whether a player stands within st_cmd_view_reach of the truck's box.
@@ -361,9 +387,15 @@ public fw_cmdstart(id, uc, seed)
 	{
 		new side = st_side(id);
 		new truck = (side == 1 || side == 2) ? st_truck_ent(side) : 0;
-		if (truck > 0 && pev_valid(truck) && looks_at_truck(id, truck))
+		if (truck > 0 && pev_valid(truck) && pev(id, pev_owner) != truck && looks_at_truck(id, truck))
 		{
+			new bool:was = g_view[id];
 			toggle(id);
+			if (g_view[id] != was)
+			{
+				// the use key went to the view: reTS's truck (a vehicle from M3) must not seat him as well
+				set_uc(uc, UC_Buttons, buttons & ~SC_IN_USE);
+			}
 		}
 	}
 	return FMRES_IGNORED;

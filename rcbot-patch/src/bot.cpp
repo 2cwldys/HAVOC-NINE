@@ -636,13 +636,51 @@ namespace
 		return pRec->fHurtUntil > fNow;
 	}
 
+	// VEHICLES (CHANGE 30): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
+	bool StratIsVehicle(const edict_t* pEnt)
+	{
+		if (pEnt == nullptr || pEnt->free)
+			return false;
+
+		const char* szClassname = STRING(pEnt->v.classname);
+
+		return std::strncmp(szClassname, "h9_veh_", 7) == 0 && std::strcmp(szClassname, "h9_veh_shell") != 0;
+	}
+
+	// A building's kind and state as st_build publishes them; the command truck from M3 is a vehicle: BK_TRUCK, finished or a wreck.
+	void StratKindState(const edict_t* pEnt, int& iKind, int& iState)
+	{
+		if (StratIsVehicle(pEnt))
+		{
+			iKind = pEnt->v.iuser1 == objplan::VT_TRUCK ? objplan::BK_TRUCK : 0;
+			iState = pEnt->v.iuser3 ? objplan::BS_WRECK : objplan::BS_DONE;
+			return;
+		}
+
+		iKind = pEnt->v.iuser1;
+		iState = pEnt->v.iuser2;
+	}
+
+	// Whether a vehicle of Strategy is an enemy of a side: the other side's, standing (a neutral one is nobody's).
+	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
+	{
+		const int iOwner = pEnt->v.team;
+
+		if ((iSide != 1 && iSide != 2) || (iOwner != 1 && iOwner != 2) || iOwner == iSide || pEnt->v.iuser3 != 0)
+			return false;
+
+		return pEnt->v.takedamage != DAMAGE_NO;
+	}
+
 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
 	// barricade (bullets do a tenth to it) only when it stands in the bot's way, and then nobody's as well.
 	bool StratBuildingIsEnemy(const edict_t* pEnt, const int iSide, const bool bInTheWay)
 	{
 		const int iOwner = pEnt->v.team;
-		const int iKind = pEnt->v.iuser1;
-		const int iState = pEnt->v.iuser2;
+		int iKind = 0;
+		int iState = 0;
+
+		StratKindState(pEnt, iKind, iState);
 
 		if (iSide != 1 && iSide != 2)
 			return false;
@@ -783,6 +821,9 @@ namespace
 			return nullptr;
 
 		const char* szClassname = STRING(pEnt->v.classname);
+
+		if (StratIsVehicle(pEnt))
+			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 30)
 
 		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
 			return nullptr;
@@ -1130,8 +1171,10 @@ namespace
 	{
 		const entvars_t& v = pEnt->v;
 		const int iSide = v.team;
-		const int iKind = v.iuser1;
-		const int iState = v.iuser2;
+		int iKind = 0;
+		int iState = 0;
+
+		StratKindState(pEnt, iKind, iState);
 
 		if ((iSide != 1 && iSide != 2) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
 			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
@@ -1193,11 +1236,13 @@ namespace
 			return nullptr;
 
 		const char* szClassname = STRING(pEnt->v.classname);
+		const objplan::Obj& o = world.row[iRow];
+
+		if (StratIsVehicle(pEnt))
+			return pEnt->v.team == o.owner && o.bkind == objplan::BK_TRUCK && pEnt->v.iuser1 == objplan::VT_TRUCK ? pEnt : nullptr;
 
 		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
 			return nullptr;
-
-		const objplan::Obj& o = world.row[iRow];
 
 		return pEnt->v.team == o.owner && pEnt->v.iuser1 == o.bkind ? pEnt : nullptr;
 	}
@@ -1665,6 +1710,12 @@ namespace
 			pEnt = nullptr;
 
 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
+				ObjAddBuilding(pEnt, fNow, false);
+
+			// the command truck from M3: reTS's h9_veh_truck (CHANGE 30)
+			pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "h9_veh_truck")) != nullptr)
 				ObjAddBuilding(pEnt, fNow, false);
 
 			pEnt = nullptr;
@@ -4463,6 +4514,10 @@ void CBot::Think()
 
 		return;
 	}
+
+	// Strategy's vehicle seats (CHANGE 30): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
+	if (gBotGlobals.IsMod(MOD_TS) && StratOn() && VehThink())
+		return;
 
 	// Haven't added another goal waypoint to our list of failed waypoint goals
 	// Clear the list so we have a chance of checking them again to see if we dont
@@ -12570,7 +12625,7 @@ edict_t* CBot::FindEnemy()
 		{
 			//pEntity = tempStack.ChooseFromStack();
 
-			if (bStrat && pEntity != m_pBlockingDoor && std::strcmp(STRING(pEntity->v.classname), "st_building") == 0)
+			if (bStrat && pEntity != m_pBlockingDoor && (std::strcmp(STRING(pEntity->v.classname), "st_building") == 0 || StratIsVehicle(pEntity)))
 			{
 				if (IsEnemy(pEntity))
 				{
@@ -12837,6 +12892,183 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
 //
 // return true if pEntity is an enemy and can be damaged
 // return false if not.
+// STRATEGY'S VEHICLE SEATS (CHANGE 30). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
+// not solid and noclip, holds it at its seat and is its owner. Here it rides: no walk, no use key (the vehicle reads that as getting
+// out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
+// (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
+// vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
+// vehicle lays the turret where it looks and fires the seat's guns. A driver's seat is never given to a bot in this pass. The view
+// angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
+namespace
+{
+	struct VehBot
+	{
+		int iTarget = 0;           // the edict it aims at, 0 none
+		int iTargetKind = 0;
+		float fAimedSince = 0.0f;
+		float fNextLook = 0.0f;
+		float fSeen = 0.0f;        // the clock of the last think, so a new map starts clean
+	};
+
+	VehBot g_VehBot[MAX_PLAYERS + 1];
+
+	// The seat a bot has in its vehicle, from 1: seats 1 to 4 are published (euser1..4), the rest are passengers'.
+	int VehSeatOf(const edict_t* pVeh, const edict_t* pBot)
+	{
+		const edict_t* seats[4] = { pVeh->v.euser1, pVeh->v.euser2, pVeh->v.euser3, pVeh->v.euser4 };
+
+		for (int i = 0; i < 4; i++)
+		{
+			if (seats[i] == pBot)
+				return i + 1;
+		}
+
+		return 5;
+	}
+}
+
+bool CBot::VehThink()
+{
+	edict_t* pVeh = pev->owner;
+
+	if (pVeh == nullptr || !(pev->effects & EF_NODRAW) || !StratIsVehicle(pVeh) || pVeh->v.iuser3 != 0)
+		return false;
+
+	const int iIndex = ENTINDEX(m_pEdict);
+
+	if (iIndex < 1 || iIndex > MAX_PLAYERS)
+		return false;
+
+	VehBot& vb = g_VehBot[iIndex];
+	const float fNow = gpGlobals->time;
+
+	if (vb.fSeen > fNow)
+		vb = VehBot();
+
+	vb.fSeen = fNow;
+
+	// ride: nothing moves it, nothing presses use or jump
+	m_fMoveSpeed = 0.0f;
+	m_fStrafeSpeed = 0.0f;
+	m_fUpSpeed = 0.0f;
+	m_fHoldAttackTime = 0.0f;
+	m_fEndJumpTime = 0.0f;
+	m_fEndDuckTime = 0.0f;
+	pev->button = 0;
+	m_pEnemy = nullptr;
+
+	const int iType = pVeh->v.iuser1;
+	const int iRole = objplan::vehSeatRole(iType, VehSeatOf(pVeh, m_pEdict));
+
+	if (!objplan::vehSeatFires(iRole))
+		return true;
+
+	const Vector vEye = pev->origin + pev->view_ofs;
+	const float fRange = objplan::vehRange(iType, iRole);
+
+	if (vb.fNextLook <= fNow)
+	{
+		vb.fNextLook = fNow + objplan::VEH_TARGET_EVERY;
+
+		edict_t* pBest = nullptr;
+		int iBestKind = 0;
+		float fBestScore = 0.0f;
+		edict_t* pEnt = nullptr;
+
+		while ((pEnt = UTIL_FindEntityInSphere(pEnt, vEye, fRange)) != nullptr)
+		{
+			if (pEnt == m_pEdict || pEnt == pVeh || pEnt->free || pEnt->v.takedamage == DAMAGE_NO)
+				continue;
+
+			int iKind;
+
+			if (StratIsVehicle(pEnt))
+			{
+				if (!StratVehicleIsEnemy(pEnt, pev->team))
+					continue;
+
+				iKind = objplan::VTK_VEHICLE;
+			}
+			else if (std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0)
+			{
+				int iBKind = 0;
+				int iBState = 0;
+
+				StratKindState(pEnt, iBKind, iBState);
+
+				if (objplan::isBarricade(iBKind) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = objplan::VTK_BUILDING;
+			}
+			else if ((pEnt->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
+			{
+				if ((pEnt->v.effects & EF_NODRAW) || !EntityIsAlive(pEnt) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = objplan::VTK_INFANTRY;
+			}
+			else
+				continue;
+
+			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
+			TraceResult tr;
+
+			UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, ignore_glass, m_pEdict, &tr);
+
+			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
+				continue;
+
+			const float fScore = objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+
+			if (pBest == nullptr || fScore < fBestScore)
+			{
+				pBest = pEnt;
+				iBestKind = iKind;
+				fBestScore = fScore;
+			}
+		}
+
+		const int iBest = pBest != nullptr ? ENTINDEX(pBest) : 0;
+
+		if (iBest != vb.iTarget)
+		{
+			vb.iTarget = iBest;
+			vb.iTargetKind = iBestKind;
+			vb.fAimedSince = iBest ? fNow : 0.0f;
+		}
+	}
+
+	edict_t* pTarget = vb.iTarget ? INDEXENT(vb.iTarget) : nullptr;
+
+	if (pTarget == nullptr || pTarget->free)
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+		return true;
+	}
+
+	// look at it: the player's view pitch is the other way up from UTIL_VecToAngles'
+	const Vector vAt = (pTarget->v.absmin + pTarget->v.absmax) * 0.5f;
+	Vector vAngles = UTIL_VecToAngles(vAt - vEye);
+
+	UTIL_FixAngles(&vAngles);
+	pev->v_angle = Vector(-vAngles.x, vAngles.y, 0.0f);
+	pev->angles = pev->v_angle;
+	pev->ideal_yaw = vAngles.y;
+	pev->idealpitch = -vAngles.x;
+
+	if (objplan::vehMayFire(fNow, vb.fAimedSince))
+	{
+		pev->button |= IN_ATTACK;
+
+		if (objplan::vehUseSecond(iType, iRole, vb.iTargetKind))
+			pev->button |= IN_ATTACK2;
+	}
+
+	return true;
+}
+
 bool CBot::IsEnemy(edict_t* pEntity)
 {
 	//	int iUser3 = pEntity->v.iuser3;
@@ -13046,6 +13278,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
 			if (std::strcmp(szClassname, "st_building") == 0 && StratOn())
 				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
 					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
+
+			// A vehicle of Strategy (CHANGE 30): the other side's, standing; shot, as a building, when nobody else is in sight
+			if (StratIsVehicle(pEntity) && StratOn())
+				return StratVehicleIsEnemy(pEntity, pev->team);
 
 			if (std::strcmp(szClassname, "func_breakable") == 0)
 			{

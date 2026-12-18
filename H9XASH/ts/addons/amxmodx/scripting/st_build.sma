@@ -42,10 +42,24 @@
  * down (still shootable; .raze on it again cancels), then goes without an explosion: an unbuilt frame gives back
  * st_raze_refund_frame, a finished building st_raze_refund, nothing under st_raze_hurt of its health. The truck is never razed.
  *
- * THE BASE. As each match begins (the vote) every side with an info_st_base gets its COMMAND TRUCK there (static in M1: it is
- * registered with st_truck_register, has 8000 health and is a win target) and, with st_start_barracks 1, its free, finished start
+ * THE BASE. As each match begins (the vote) every side with an info_st_base gets its COMMAND TRUCK there and, with st_start_barracks
+ * 1, its free, finished start
  * BARRACKS at the base's spot (600 in front of the truck where the map gives none). Every barracks is a spawn point of the core
  * (st_spawn_add) while it is finished, closed while an enemy stands within st_barracks_enemy of it.
+ *
+ * THE COMMAND TRUCK (8.8; M3's second pass). It is reTS's drivable h9_veh_truck, made through st_vehicles (st_vehicle_spawn "truck";
+ * st_truck_vehicle 0, or no st_vehicles, or a game library without the class: M1's static st_building truck instead), registered with
+ * st_truck_register (8000 health, a win target, the radar's and the command view's), DEPLOYED at the start. Only the commander drives
+ * it (h9_veh_driver keeps its driver's seat for him, nobody's while the chair is empty). He packs it up and deploys it (.deploy,
+ * .undeploy, st_truck_deploy, the build menu's Command page), st_truck_deploy seconds each way: deployed it holds still and is the HQ
+ * (the command view, the build area's centre, the income, st_truck_report); from the start of a pack-up until it deploys again it is
+ * none of those, and frames outside every other build area of the side stop being built. It deploys only stopped, on ground within
+ * st_truck_slope of level, at least st_truck_enemy_gap from enemy buildings and not in a zone the enemy holds (include\st_factory.inc).
+ * It takes no damage outside play, as the buildings. With st_win_truck 0 st_factory can buy a new one (st_truck_rebuild).
+ *
+ * THE VEHICLE FACTORY AND THE REPAIR DEPOT (5.1, M3) are kinds of this table (placeholder models until st_factory.mdl and st_depot.mdl
+ * come): the factory needs a finished Barracks and Refinery, the depot a finished factory. Their work (the queues, requests, designs,
+ * refits, the depot's repair) is st_factory's. Research 6 (Heavy Chassis) and 13 (Heavy Hull, after 6) are offered from M3.
  *
  * THE MG TOWER fires st_tower_rate rounds a second of st_tower_damage at the nearest enemy (players, soldiers of the other side,
  * neutral defenders, msscript's hostile monsters) within st_tower_range in clear sight; never at a cloaked one.
@@ -73,6 +87,7 @@
 #include <tsm_api>
 #include <st_api>
 #include <st_field>
+#include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
 #include <h9_vgui>
 
 #define PLUGIN  "ST Build"
@@ -80,7 +95,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_buildings, so there is never any doubt which build is loaded.
-#define SB_BUILD "0.1-m1build"
+#define SB_BUILD "0.1-m3truck"
 
 #define SB_MAX         512                // buildings, frames, barricades (the map's included) and trucks on the map
 #define SB_WMAX        8                  // most builders counted on one frame (st_build_workers is held to it)
@@ -115,28 +130,33 @@
 
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
-new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad" };
+new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad",
+	"factory", "depot" };
 new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
-	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad" };
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot" };
 new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
 	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
-	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "" };
+	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "",
+	"models/h9/strategy/st_factory.mdl", "models/h9/strategy/st_depot.mdl" };
 new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/craftbench.mdl", "models/arp/smelter.mdl", "models/arp/gunbench.mdl",
 	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
-	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl" };
-new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0 };
+	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl" };
+new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0 };
 // Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
-// sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin.
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0 };
+// sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin. The Vehicle Factory
+// (320x256x200: its hall; the pad its vehicles roll out on lies in front of it, st_factory.inc ST_FACTORY_PAD) and the Repair Depot (a
+// 192-square slab 16 high; the vehicles park in front of it, ST_DEPOT_PAD) wait for their art (st_factory.mdl, st_depot.mdl).
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 96.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 128.0, 96.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 200.0, 16.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
-new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60 };
-new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200 };
-new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0 };
-new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8 };
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300 };
+new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000 };
+new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2 };
 // The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
-new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD };
+new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD,
+	ST_BLD_FACTORY, ST_BLD_DEPOT };
 new g_kmodel[ST_KINDS + 1][64];   // what the precache found
 new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
@@ -164,7 +184,7 @@ new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms"
 	"Orbital Lance", "Heavy Hull" };
 new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500 };
 new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90 };
-new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, 2, -1, -1 };
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, -1, 6 };   // M3: Heavy Chassis and Heavy Hull (the tanks)
 new g_res_item[3];
 new g_res_work[3];
 new g_res_full[3];
@@ -209,9 +229,19 @@ new Float:g_warn_at[SB_MAX];
 new Float:g_until[SB_MAX];   // a raze's end, a wreck's end
 new Float:g_shot_at[SB_MAX];
 new g_stage[SB_MAX];
+new bool:g_outside[SB_MAX];  // a frame outside every build area of its side (the truck packed up, 8.8): it is not built up
 new g_wcount[SB_MAX];
 new g_wrate[SB_MAX][SB_WMAX];
-new g_truck_slot[3];
+new g_truck_slot[3];         // the M1 static truck's slot (st_truck_vehicle 0, or no vehicle could be made), -1 none
+// THE DRIVABLE COMMAND TRUCK (M3, 8.8): reTS's h9_veh_truck, made through st_vehicles. It is the side's st_truck (the core's win
+// target, the radar's, the view's), deploys and undeploys (ST_TRUCK_*), and only the commander drives it (h9_veh_driver).
+new g_truck_veh[3];          // its entity, 0 none
+new g_truck_state[3];        // ST_TRUCK_*
+new Float:g_truck_until[3];  // when a deploy or undeploy ends
+new g_truck_driver[3];       // the h9_veh_driver value last set (who may drive: the commander; -1 nobody)
+new bool:g_truck_dead[3];    // its destruction was told
+new bool:g_have_veh = true;  // st_vehicles is loaded (st_vehicle_spawn); cleared by the native filter
+new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope;
 #define SB_GUARD_MAX 8
 new g_guard[SB_MAX][SB_GUARD_MAX];   // a barracks' guards: msscript soldier entities (they stay when it falls, and do not come back)
 new g_cv_guards, g_cv_guards_max, g_cv_guard_cost;
@@ -288,12 +318,19 @@ public plugin_natives()
 	register_native("st_build_ghost", "nat_build_ghost");
 	register_native("st_build_raze_at", "nat_build_raze_at");
 	register_native("st_build_research", "nat_build_research");
+	register_native("st_truck_state", "nat_truck_state");
+	register_native("st_truck_rebuild", "nat_truck_rebuild");
 }
 
 public native_filter(const name[], index, trap)
 {
 	if (!trap)
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_vehicle_", 11))
+	{
+		g_have_veh = false;   // st_vehicles missing: the M1 static truck stands in
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
@@ -418,6 +455,10 @@ public plugin_init()
 	g_cv_guards       = register_cvar("st_barracks_guards",       "2");      // free soldiers beside a barracks when it finishes building
 	g_cv_guards_max   = register_cvar("st_barracks_guards_max",   "4");      // the most the commander can refill a barracks' guard to (at most 8)
 	g_cv_guard_cost   = register_cvar("st_barracks_guard_cost",   "50");     // credits a reinforcement soldier costs (0 free)
+	g_cv_truck_veh    = register_cvar("st_truck_vehicle",         "1");      // 1: the command truck is the drivable h9_veh_truck; 0: M1's static one
+	g_cv_truck_deploy = register_cvar("st_truck_deploy",          "10");     // seconds to deploy or undeploy the command truck (8.8)
+	g_cv_truck_gap    = register_cvar("st_truck_enemy_gap",       "2500");   // it deploys no nearer an enemy building than this
+	g_cv_truck_slope  = register_cvar("st_truck_slope",           "15");     // and on ground no steeper than this, degrees
 
 	register_srvcmd("st_cost", "srv_cost", -1, "<kind> <cost> <health> <build seconds> <cap> - STRATEGY: a building's numbers");
 	register_clcmd("say .build", "cmd_build");
@@ -441,6 +482,11 @@ public plugin_init()
 	register_clcmd("say_team .transporter", "cmd_kit_pad");
 	register_clcmd("transporter", "cmd_kit_pad");
 	register_concmd("amx_st_buildings", "cmd_status", ADMIN_KICK, "- STRATEGY: every building, frame and barricade");
+	register_clcmd("say .deploy", "cmd_deploy");
+	register_clcmd("say_team .deploy", "cmd_deploy");
+	register_clcmd("say .undeploy", "cmd_deploy");
+	register_clcmd("say_team .undeploy", "cmd_deploy");
+	register_clcmd("st_truck_deploy", "cmd_deploy");
 
 	g_menu_build = register_menuid("ST Build");
 	g_menu_place = register_menuid("ST Place");
@@ -449,9 +495,20 @@ public plugin_init()
 	register_menucmd(g_menu_place, 1023, "menu_place");
 	register_menucmd(g_menu_raze, 1023, "menu_raze");
 	register_menucmd(register_menuid("ST Research"), 1023, "menu_research");
+	register_menucmd(register_menuid("ST More"), 1023, "menu_more");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
 
 	RegisterHam(Ham_TakeDamage, "func_breakable", "fw_damage", 0);
+	if (g_strategy_map)
+	{
+		// the drivable truck takes no damage outside play (2.1), as the buildings: only where reTS has the vehicle class
+		new probe = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "h9_veh_truck"));
+		if (probe > 0 && pev_valid(probe))
+		{
+			engfunc(EngFunc_RemoveEntity, probe);
+			RegisterHam(Ham_TakeDamage, "h9_veh_truck", "fw_truck_damage", 0);
+		}
+	}
 	h9vgui_init("stb");
 	g_maxplayers = get_maxplayers();
 	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
@@ -550,6 +607,17 @@ clear_all()
 	}
 	g_truck_slot[1] = -1;
 	g_truck_slot[2] = -1;
+	for (new side = 1; side <= 2; side++)
+	{
+		if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
+		{
+			st_vehicle_despawn(g_truck_veh[side]);
+		}
+		g_truck_veh[side] = 0;
+		g_truck_state[side] = ST_TRUCK_DRIVING;
+		g_truck_dead[side] = false;
+		g_truck_driver[side] = 0;
+	}
 	for (new c = 0; c < SB_DEMO_MAX; c++)
 	{
 		demo_drop(c);
@@ -580,8 +648,11 @@ base_set(bool:report)
 		}
 		new Float:at[3];
 		floor_under(org, at);
-		new t = make(ST_KIND_TRUCK, side, at, yaw, true, 0, 0, report);
-		g_truck_slot[side] = t;
+		if (!truck_vehicle(side, at, yaw, report))
+		{
+			new t = make(ST_KIND_TRUCK, side, at, yaw, true, 0, 0, report);
+			g_truck_slot[side] = t;
+		}
 		if (!get_pcvar_num(g_cv_start_bar))
 		{
 			continue;
@@ -727,6 +798,7 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	g_until[s] = 0.0;
 	g_shot_at[s] = 0.0;
 	g_stage[s] = 0;
+	g_outside[s] = false;
 	g_wcount[s] = 0;
 	g_handle[s] = 0;
 	g_spawn[s] = 0;
@@ -783,7 +855,8 @@ spawn_spot(s, Float:at[3])
 build_skin(s, stage)
 {
 	new k = g_kind[s];
-	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB)
+	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
+		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT)
 		&& equal(g_kmodel[k], g_kart[k]);
 	if (nine && g_side[s] >= 1 && g_side[s] <= 2)
 	{
@@ -1288,7 +1361,14 @@ public task_tick()
 		new sum = worker_sum(s);
 		if (g_state[s] == ST_BSTATE_FRAME)
 		{
-			build_step(s, sum);
+			if (second)
+			{
+				g_outside[s] = frame_outside(s);
+			}
+			if (!g_outside[s])
+			{
+				build_step(s, sum);
+			}
 		}
 		else if (g_wcount[s] > 0 && g_hp[s] < g_maxhp[s])
 		{
@@ -1325,7 +1405,22 @@ public task_tick()
 	{
 		adopted_tick();
 	}
+	truck_tick();
 	ghosts_tick();
+}
+
+/// Whether a frame stands outside every build area of its side now (8.8: with the truck packed up, frames outside the barracks' areas
+/// stop being built). A refinery (it goes on any node) and the match mode's pieces are never outside.
+bool:frame_outside(s)
+{
+	new k = g_kind[s];
+	if (k == ST_KIND_REFINERY || k == ST_KIND_SENTRY || k == ST_KIND_PAD || g_side[s] < 1 || g_side[s] > 2)
+	{
+		return false;
+	}
+	new Float:org[3];
+	pev(g_ent[s], pev_origin, org);
+	return !in_reach(g_side[s], k, org);
 }
 
 /// Who builds what this tick: each living player of a side holding E on, or working with the tool on, a building of his side.
@@ -1778,15 +1873,293 @@ bool:at_truck(id)
 	{
 		return false;
 	}
-	new t = g_truck_slot[side];
-	if (t < 0 || !g_ent[t] || g_state[t] == ST_BSTATE_WRECK)
+	new truck = truck_hq(side);
+	if (!truck)
 	{
 		return false;
 	}
 	new Float:a[3], Float:b[3];
 	pev(id, pev_origin, a);
-	pev(g_ent[t], pev_origin, b);
+	pev(truck, pev_origin, b);
 	return get_distance_f(a, b) <= get_pcvar_float(g_cv_cmd_reach);
+}
+
+/* ---- the drivable command truck (M3, 8.8) ------------------------------------------------------------------------------- */
+
+new const g_tdep_why[ST_TDEP_COUNT][] = { "", "Only the commander deploys the truck.", "The truck is busy deploying or packing up.",
+	"Stop the truck first.", "The ground is too steep to deploy.", "Too near an enemy building to deploy.", "Not in a zone the enemy holds." };
+
+/// Whether a side's command truck stands (the vehicle, or M1's static one).
+bool:truck_standing(side)
+{
+	if (side != 1 && side != 2)
+	{
+		return false;
+	}
+	new ent = g_truck_veh[side];
+	if (ent)
+	{
+		return !g_truck_dead[side] && pev_valid(ent) && !pev(ent, pev_iuser3);
+	}
+	new t = g_truck_slot[side];
+	return t >= 0 && g_ent[t] && g_state[t] != ST_BSTATE_WRECK;
+}
+
+/// A side's truck while it is the HQ (deployed: the command seat, the build area, the income), else 0.
+truck_hq(side)
+{
+	if (!truck_standing(side))
+	{
+		return 0;
+	}
+	if (g_truck_veh[side])
+	{
+		return St_TruckHQ(g_truck_state[side]) ? g_truck_veh[side] : 0;
+	}
+	return g_ent[g_truck_slot[side]];
+}
+
+/// Makes a side's command truck the drivable vehicle (st_vehicles' h9_veh_truck) on the floor at at, deployed (or driving: a rebuilt
+/// one). 0 when it cannot be (st_truck_vehicle 0, st_vehicles missing, reTS refused it): M1's static truck stands in then.
+truck_vehicle(side, const Float:at[3], Float:yaw, bool:report, bool:deployed = true)
+{
+	if (!g_have_veh || !get_pcvar_num(g_cv_truck_veh))
+	{
+		return 0;
+	}
+	new ent = st_vehicle_spawn("truck", side, at, yaw, "design Command_truck");
+	if (ent <= 0 || !g_have_veh)
+	{
+		return 0;
+	}
+	g_truck_veh[side] = ent;
+	g_truck_dead[side] = false;
+	g_truck_state[side] = deployed ? ST_TRUCK_DEPLOYED : ST_TRUCK_DRIVING;
+	g_truck_until[side] = 0.0;
+	st_vehicle_deploy(ent, deployed);
+	g_truck_driver[side] = 0;
+	truck_driver(side);
+	if (report)
+	{
+		st_truck_register(side, ent, deployed);
+	}
+	return ent;
+}
+
+/// Only the commander drives the truck (8.8): h9_veh_driver keeps its driver's seat for him (nobody while the chair is empty).
+truck_driver(side)
+{
+	new ent = g_truck_veh[side];
+	if (!ent || !pev_valid(ent))
+	{
+		return;
+	}
+	new want = St_TruckDriver(st_commander(side));
+	if (want != g_truck_driver[side])
+	{
+		g_truck_driver[side] = want;
+		server_cmd("h9_veh_driver %d %d", ent, want);
+		server_exec();
+	}
+}
+
+/// Each tick: the deploy clock, the driver's seat, a destroyed truck.
+truck_tick()
+{
+	new Float:now = get_gametime();
+	for (new side = 1; side <= 2; side++)
+	{
+		new ent = g_truck_veh[side];
+		if (!ent)
+		{
+			continue;
+		}
+		if (!pev_valid(ent) || pev(ent, pev_iuser3))
+		{
+			if (!g_truck_dead[side])
+			{
+				truck_lost(side);
+			}
+			if (!pev_valid(ent))
+			{
+				g_truck_veh[side] = 0;
+			}
+			continue;
+		}
+		truck_driver(side);
+		new was = g_truck_state[side];
+		if (was != ST_TRUCK_DEPLOYING && was != ST_TRUCK_UNDEPLOYING)
+		{
+			continue;
+		}
+		new st = St_TruckStep(was, floatround(now * 1000.0), floatround(g_truck_until[side] * 1000.0));
+		if (st == was)
+		{
+			continue;
+		}
+		g_truck_state[side] = st;
+		if (st == ST_TRUCK_DEPLOYED)
+		{
+			st_truck_report(side, true, true);
+			chat_side(side, "[STRATEGY] The command truck is deployed: the command view, the build area and its income are back.");
+		}
+		else
+		{
+			st_vehicle_deploy(ent, false);
+			chat_side(side, "[STRATEGY] The command truck is packed up: the commander can drive it.");
+		}
+	}
+}
+
+truck_lost(side)
+{
+	g_truck_dead[side] = true;
+	g_truck_state[side] = ST_TRUCK_DRIVING;
+	st_truck_report(side, false, false);
+	chat_all("[STRATEGY] A command truck was destroyed.");
+}
+
+/// st_vehicles' forward: a vehicle was destroyed (the truck's end is told at once, not at the next tick).
+public st_vehicle_destroyed(ent, type, side, killer)
+{
+	if (active() && (side == 1 || side == 2) && ent == g_truck_veh[side] && !g_truck_dead[side])
+	{
+		truck_lost(side);
+	}
+}
+
+/// The truck takes no damage outside play (2.1), as the buildings.
+public fw_truck_damage(ent, inflictor, attacker, Float:damage, bits)
+{
+	if (!active() || st_phase() == ST_PHASE_PLAY)
+	{
+		return HAM_IGNORED;
+	}
+	if (ent == g_truck_veh[1] || ent == g_truck_veh[2])
+	{
+		return HAM_SUPERCEDE;
+	}
+	return HAM_IGNORED;
+}
+
+/// The ground under the truck: its normal's height in thousandths (1000 level).
+truck_ground(ent)
+{
+	new Float:from[3], Float:to[3], Float:normal[3];
+	pev(ent, pev_origin, from);
+	to = from;
+	from[2] += 16.0;
+	to[2] -= 96.0;
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, ent, 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	if (frac >= 1.0)
+	{
+		return 0;
+	}
+	get_tr2(0, TR_vecPlaneNormal, normal);
+	return floatround(normal[2] * 1000.0);
+}
+
+/// .deploy / .undeploy / st_truck_deploy (the commander's menu, 4): deploys the truck where it stands, or packs it up.
+truck_toggle(id)
+{
+	new side = st_side(id);
+	if (!active() || (side != 1 && side != 2))
+	{
+		return;
+	}
+	new ent = g_truck_veh[side];
+	if (!ent || !truck_standing(side))
+	{
+		client_print(id, print_chat, "[STRATEGY] Your side has no drivable command truck.");
+		return;
+	}
+	if (st_phase() < ST_PHASE_COUNTDOWN || st_phase() > ST_PHASE_PLAY)
+	{
+		client_print(id, print_chat, "[STRATEGY] The truck deploys and packs up once the match has its commanders.");
+		return;
+	}
+	new bool:cmdr = st_is_commander(id);
+	new st = g_truck_state[side];
+	new Float:secs = floatmax(get_pcvar_float(g_cv_truck_deploy), 0.0);
+	if (st == ST_TRUCK_DEPLOYED || !cmdr)
+	{
+		new why = St_TruckUndeployWhy(cmdr, st);
+		if (why != ST_TDEP_OK)
+		{
+			client_print(id, print_chat, "[STRATEGY] %s", g_tdep_why[why]);
+			return;
+		}
+		g_truck_state[side] = ST_TRUCK_UNDEPLOYING;
+		g_truck_until[side] = get_gametime() + secs;
+		st_truck_report(side, true, false);   // no command seat, build area or income from now (8.8)
+		chat_side(side, "[STRATEGY] The commander is packing up the command truck: %.0f seconds. No build area or income until it deploys again.", secs);
+		return;
+	}
+	new Float:org[3];
+	pev(ent, pev_origin, org);
+	new Float:speed;
+	pev(ent, pev_fuser2, speed);
+	new least = floatround(floatcos(floatclamp(get_pcvar_float(g_cv_truck_slope), 0.0, 89.0), degrees) * 1000.0);
+	new z = zone_of_point(org);
+	new bool:enemyzone = z && st_zone_owner(z) == 3 - side;
+	new why = St_TruckDeployWhy(cmdr, st, floatround(speed), truck_ground(ent), least, enemy_dist(side, org), get_pcvar_num(g_cv_truck_gap), enemyzone);
+	if (why != ST_TDEP_OK)
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", g_tdep_why[why]);
+		return;
+	}
+	g_truck_state[side] = ST_TRUCK_DEPLOYING;
+	g_truck_until[side] = get_gametime() + secs;
+	st_vehicle_deploy(ent, true);   // it holds still from now
+	chat_side(side, "[STRATEGY] The commander is deploying the command truck: %.0f seconds.", secs);
+}
+
+public cmd_deploy(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	truck_toggle(id);
+	return PLUGIN_HANDLED;
+}
+
+/// st_truck_state(side): the truck's ST_TRUCK_* (M1's static truck reads as deployed), -1 for no standing truck.
+public nat_truck_state(plugin, params)
+{
+	new side = get_param(1);
+	if (!active() || !truck_standing(side))
+	{
+		return -1;
+	}
+	return g_truck_veh[side] ? g_truck_state[side] : ST_TRUCK_DEPLOYED;
+}
+
+/// st_truck_rebuild(side, const Float:origin[3], Float:yaw): a new command truck (st_win_truck 0, 8.8: st_factory builds it at a
+/// factory), packed up, at origin; only while the side has none standing. Its entity, 0 when it could not be made.
+public nat_truck_rebuild(plugin, params)
+{
+	new side = get_param(1);
+	if (!active() || (side != 1 && side != 2) || truck_standing(side))
+	{
+		return 0;
+	}
+	new Float:at[3], Float:org[3];
+	get_array_f(2, org, 3);
+	floor_under(org, at);
+	if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
+	{
+		st_vehicle_despawn(g_truck_veh[side]);   // the old wreck
+	}
+	g_truck_veh[side] = 0;
+	new ent = truck_vehicle(side, at, get_param_f(3), true, false);
+	if (ent)
+	{
+		chat_side(side, "[STRATEGY] A new command truck stands at the factory: the commander drives it to a place and deploys it (.deploy).");
+	}
+	return ent;
 }
 
 /// Whether a player may place a kind at all (before where): the commander anything (base buildings at his truck), an engineer the defences.
@@ -2116,6 +2489,18 @@ enemy_dist(side, const Float:org[3])
 			best = d;
 		}
 	}
+	// the enemy's command truck (M3: a vehicle, not a slot)
+	new foe = 3 - side;
+	if ((foe == 1 || foe == 2) && g_truck_veh[foe] && truck_standing(foe))
+	{
+		new Float:at[3];
+		pev(g_truck_veh[foe], pev_origin, at);
+		new Float:d = get_distance_f(org, at);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
 	return best < 0.0 ? -1 : floatround(best);
 }
 
@@ -2124,11 +2509,11 @@ bool:in_reach(side, kind, const Float:org[3])
 {
 	new truck = -1, bar = -1, zone = -1;
 	new Float:truckr = get_pcvar_float(g_cv_rad_truck);
-	new t = g_truck_slot[side];
-	if (t >= 0 && g_ent[t] && g_state[t] != ST_BSTATE_WRECK)
+	new hq = truck_hq(side);
+	if (hq)
 	{
 		new Float:at[3];
-		pev(g_ent[t], pev_origin, at);
+		pev(hq, pev_origin, at);
 		truck = floatround(get_distance_f(org, at));
 		new Float:bo[3], Float:by, Float:bb[4], Float:brad;
 		if (st_base_info(side, bo, by, bb, brad) && brad > 0.0)
@@ -2350,8 +2735,7 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 {
 	new side = st_side(id);
 	node = 0;
-	new t = (side == 1 || side == 2) ? g_truck_slot[side] : -1;
-	if (t < 0 || !g_ent[t] || g_state[t] == ST_BSTATE_WRECK)
+	if (!truck_standing(side))
 	{
 		return ST_PLACE_NOTRUCK;
 	}
@@ -2383,6 +2767,14 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	else if (kind == ST_KIND_LAB)
 	{
 		needs = has_finished(side, ST_KIND_REFINERY);
+	}
+	else if (kind == ST_KIND_FACTORY)
+	{
+		needs = has_finished(side, ST_KIND_BARRACKS) && has_finished(side, ST_KIND_REFINERY);   // 5.1
+	}
+	else if (kind == ST_KIND_DEPOT)
+	{
+		needs = has_finished(side, ST_KIND_FACTORY);
 	}
 	else if (kind == ST_KIND_SCRAPWALL)
 	{
@@ -3485,8 +3877,8 @@ open_menu(id)
 		g_menu_kinds[id][k] = 0;
 	}
 	new key = 1;
-	new const page1[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_TOWER };
-	new const page2[] = { ST_KIND_SENTRY, ST_KIND_PAD, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
+	new const page1[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_FACTORY, ST_KIND_DEPOT };
+	new const page2[] = { ST_KIND_TOWER, ST_KIND_SENTRY, ST_KIND_PAD, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
 	if (!cmdr)
 	{
 		g_menu_bars[id] = true;   // an Engineer's kit: the defences
@@ -3516,17 +3908,10 @@ open_menu(id)
 		key++;
 		if (cmdr)
 		{
-			g_menu_kinds[id][key] = -4;   // research
-			len += formatex(text[len], charsmax(text) - len, "\w%d. Research...^n", key);
+			g_menu_kinds[id][key] = -6;   // research, the guards, the vehicles, the truck
+			len += formatex(text[len], charsmax(text) - len, "\w%d. Research, vehicles, truck...^n", key);
 			keys |= (1 << (key - 1));
 			key++;
-			if (key <= 8)
-			{
-				g_menu_kinds[id][key] = -5;   // reinforce the barracks guards
-				len += formatex(text[len], charsmax(text) - len, "\w%d. Reinforce barracks guards  %d cr each^n", key, get_pcvar_num(g_cv_guard_cost));
-				keys |= (1 << (key - 1));
-				key++;
-			}
 		}
 	}
 	else if (cmdr)
@@ -3588,10 +3973,83 @@ public menu_build(id, item)
 	{
 		guards_reinforce(id);
 	}
+	else if (what == -6)
+	{
+		more_menu(id);
+	}
 	else if (what > 0 && may_place(id, what))
 	{
 		ghost_on(id, what);
 		place_menu(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The commander's second page (M3): research, the barracks guards, the Vehicle Factory (st_factory's menu), the truck's deploy.
+more_menu(id)
+{
+	new side = st_side(id);
+	new text[512], len = 0, keys = (1 << 9) | (1 << 7);
+	len += formatex(text[len], charsmax(text) - len, "\yCommand -- %d credits^n^n", st_pool_get(side));
+	len += formatex(text[len], charsmax(text) - len, "\w1. Research...^n");
+	len += formatex(text[len], charsmax(text) - len, "\w2. Reinforce barracks guards  %d cr each^n", get_pcvar_num(g_cv_guard_cost));
+	len += formatex(text[len], charsmax(text) - len, "\w3. Vehicles...^n");
+	keys |= (1 << 0) | (1 << 1) | (1 << 2);
+	new st = (side == 1 || side == 2) ? g_truck_state[side] : ST_TRUCK_DRIVING;
+	if (side >= 1 && side <= 2 && g_truck_veh[side] && !g_truck_dead[side])
+	{
+		new what[48];
+		if (st == ST_TRUCK_DEPLOYED)
+		{
+			copy(what, charsmax(what), "Undeploy the command truck");
+		}
+		else if (st == ST_TRUCK_DRIVING)
+		{
+			copy(what, charsmax(what), "Deploy the command truck here");
+		}
+		else
+		{
+			formatex(what, charsmax(what), "Truck %s: %.0f s", st == ST_TRUCK_DEPLOYING ? "deploying" : "packing up",
+				floatmax(g_truck_until[side] - get_gametime(), 0.0));
+		}
+		len += formatex(text[len], charsmax(text) - len, "%s4. %s^n", (st == ST_TRUCK_DEPLOYED || st == ST_TRUCK_DRIVING) ? "\w" : "\d", what);
+		if (st == ST_TRUCK_DEPLOYED || st == ST_TRUCK_DRIVING)
+		{
+			keys |= (1 << 3);
+		}
+	}
+	len += formatex(text[len], charsmax(text) - len, "^n\w8. Back^n\w0. Close");
+	h9vgui_show_menu(id, keys, text, -1, "ST More", "stb.more", "Command");
+}
+
+public menu_more(id, item)
+{
+	if (!active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	switch (item + 1)
+	{
+		case 1:
+		{
+			research_menu(id);
+		}
+		case 2:
+		{
+			guards_reinforce(id);
+		}
+		case 3:
+		{
+			amxclient_cmd(id, "st_factory");   // st_factory's menu (where st_factory is not loaded, nothing answers)
+		}
+		case 4:
+		{
+			truck_toggle(id);
+		}
+		case 8:
+		{
+			open_menu(id);
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -4128,7 +4586,8 @@ public cmd_status(id, level, cid)
 		console_print(id, "[STRATEGY] st_build %s: this map is not Strategy's.", SB_BUILD);
 		return PLUGIN_HANDLED;
 	}
-	console_print(id, "[STRATEGY] st_build %s: phase %d, nobuild %d, trucks %d/%d", SB_BUILD, st_phase(), g_nb_n, g_truck_slot[1], g_truck_slot[2]);
+	console_print(id, "[STRATEGY] st_build %s: phase %d, nobuild %d, static trucks %d/%d, vehicle trucks #%d (state %d) / #%d (state %d)", SB_BUILD,
+		st_phase(), g_nb_n, g_truck_slot[1], g_truck_slot[2], g_truck_veh[1], g_truck_state[1], g_truck_veh[2], g_truck_state[2]);
 	for (new s = 0; s < SB_MAX; s++)
 	{
 		if (!g_ent[s])

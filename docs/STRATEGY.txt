@@ -841,10 +841,12 @@ guesses.
   A destroyed vehicle becomes its WRECK model (st_<v>_wreck.mdl: skin 0 burnt, 1..3 old and rusted, by
   colour). The skins are HAVOC 9's own art (made by script in Blender and SMAK).
 
-8.10 As built: the vehicle framework (M3, first pass)
-  What exists now. The factory, purchases, requests, designs in the designer, heat, ammunition, stalls,
-  weapon groups, AI crews, the buggy, the artillery, the Mech walker and the drivable command truck's
-  deploy are the next pass (8.10.8); the rules above say what they will be.
+8.10 As built: the vehicle framework (M3, first pass) and the factory, the truck and AI seats (second pass)
+  What exists now. The first pass (8.10.1 to 8.10.7) made the vehicles; the second (8.10.9) the Vehicle
+  Factory, purchases, requests, the design library and a text designer, refits, the drivable command truck
+  and its deploy, and AI seats for bots. Heat, ammunition, stalls, weapon groups, a design's own weapons,
+  AI driving, msscript soldiers in seats, the buggy, the artillery, the Mech walker and helicopters are
+  later (8.10.8); the rules above say what they will be.
 
 8.10.1 The vehicles (reTS: dlls\h9_vehicle.cpp, its table dlls\h9_vehicle_calc.h)
   Three entity classes, one table row each; the numbers are 8.9.7's stock designs:
@@ -861,8 +863,8 @@ guesses.
                   ramp opens and closes as they board or leave at a stop).
     h9_veh_truck  the command truck's numbers (8.1, 8.8): top speed 350; 8000 in all (hull 7250, plates
                   2/1/1); wheeled; 10 t. Seats: 1 Driver, 2 Gunner (the ring's MG, 120 and 60 degrees a
-                  second, -10 to +50), 3-4 Passengers. It is not yet the base's own truck (st_build's
-                  command truck stays the M1 entity): that, and deploying, are the next pass.
+                  second, -10 to +50), 3-4 Passengers. From the second pass it IS the base's command
+                  truck (8.10.9).
   Weapons: the cannon is a shell on an arc (4500 a second, a quarter of gravity), 350, splash 200 (whole
   to a quarter of the radius, then down to nothing: the Mech rocket's falloff), one shot every 3 s, a
   direct hit doing the whole 350 to what it struck; the MGs fire 33 a round, 9 a second, with a spread and
@@ -904,10 +906,11 @@ guesses.
 
 8.10.5 For the plugins (no shared code: entities, keys, pev fields and server commands)
   Keys at spawn: side 0|1|2, steal, crewdies, wrecktime, and the design's hooks: hull, plates "F S R",
-  power, weight, maxweight, design (a name). pev: team the side, iuser1 the type, iuser2 the seats taken,
+  power, weight, maxweight, top (the design's chassis top speed: a light or heavy tank on h9_veh_tank),
+  design (a name). pev iuser4: who may drive it (h9_veh_driver: 0 anyone, -1 nobody, else that player). pev: team the side, iuser1 the type, iuser2 the seats taken,
   iuser3 1 once a wreck, health and max_health, euser1..4 seats 1..4, enemy its last attacker.
-  Server commands: h9_veh_board, h9_veh_leave, h9_veh_repair, h9_veh_remove, h9_veh_deploy, h9_veh_list
-  (COMMANDS.txt). Models, sprites and sounds are precached only on h9_st_ maps (or a map that places a
+  Server commands: h9_veh_board, h9_veh_leave, h9_veh_repair, h9_veh_remove, h9_veh_deploy (any type
+  holds still while deployed; the APC takes its deployed pose), h9_veh_driver, h9_veh_list (COMMANDS.txt). Models, sprites and sounds are precached only on h9_st_ maps (or a map that places a
   vehicle): anywhere else a vehicle removes itself, and nothing in any other mode changes.
 
 8.10.6 st_vehicles.amxx (include\st_api.inc, the ST_VEHICLES block)
@@ -920,20 +923,82 @@ guesses.
   radar (st_radar) shows the side's own vehicles, and the enemy's for st_spot_hold seconds after the side
   saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list.
 
-8.10.7 Boarding for the AI (the contract of 14.3's board and unload)
-  A unit boards with st_vehicle_board(unit, ent, seat): an RCBot is a player and takes the seat, or the
-  nearest free one; st_vehicle_unboard puts it out. An msscript soldier cannot take a seat yet. Seats are
-  filled passengers first, then gunners, then drivers (M3's AI order). st_units still answers board and
-  unload with "not yet": walking a unit to the vehicle and seating it is the next pass.
+8.10.7 Boarding for the AI (the contract of 14.3's board and unload; live from the second pass)
+  A unit boards with st_vehicle_board(unit, ent, seat): an RCBot is a player and takes the seat st_factory.inc's
+  St_AiSeat picks (passengers first, then the gunner's, then the tank commander's gun; never the driver's in
+  this pass); st_vehicle_unboard puts it out. An msscript soldier is no player and takes no seat (8.10.9).
 
-8.10.8 The next pass
-  - The Vehicle Factory (5.1): building a vehicle from the pool with the caps (8.1), the queue, the pad,
-    requests and their approval (8.2), the design library and the designer (8.9.8), refits (8.9.9).
-  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); open seats that can be shot (8.1).
-  - AI crews: st_units' board and unload, RCBot seats and driving, msscript soldiers in seats (14).
-  - The command truck as this truck: the commander drives it, deploys it, and it stays the win target.
-  - The Mech walker (8.5): ARP_H9Mech's enter and exit, its own arms, as a vehicle type.
-  - The buggy, the artillery piece (8.4), helicopters (M4).
+8.10.8 Later passes
+  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); open seats that can be shot (8.1); a
+    design's own weapons on the vehicle (reTS fits each type's guns; the designer's weapons set the design's
+    weight, cost, speed and heat now).
+  - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
+    showing the requests (the requests reach him as a menu and a line on his screen now), the factory
+    terminal on the M map.
+  - Abandoned vehicles recycled (st_veh_abandon, st_veh_recycle); a refit that keeps the vehicle's damage.
+  - AI driving (a bot in a driver's seat following waypoints); msscript soldiers in seats (msscript needs an
+    order that parks and hides the body: a soldier is no player, so reTS's seats cannot hold it).
+  - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
+  - The Mech walker (8.5), the buggy, the artillery piece (8.4), helicopters (M4).
+
+8.10.9 As built: the factory, the command truck and AI seats (M3, second pass)
+  THE RULES as arithmetic are include\st_factory.inc (tools\strategy\st_factory.test.mjs: 13 tests): the parts
+  of 8.9.1 to 8.9.4 (weight in half-tons, heat in tenths a second), a design's weight, cost, top speed, heat at
+  full fire against its heat out, build time and every check (St_DesignCheck), the stock designs of 8.9.7 (the
+  test checks each price and weight), the caps and the queue, requests and the reservation, refits, the
+  truck's deploy and the AI's seat.
+  THE BUILDINGS (st_build): the Vehicle Factory (700, 4000 hp, 75 s, cap 2, needs a finished Barracks and
+  Refinery) and the Repair Depot (300, 2000 hp, 40 s, cap 2, needs a finished factory) are kinds 13 and 14 of
+  the build menu (placeholder models until the art's st_factory.mdl and st_depot.mdl). A factory's pad lies
+  ST_FACTORY_PAD (320) in front of it, a depot's ST_DEPOT_PAD (240); a vehicle within ST_PAD_REACH (260) of a
+  pad's point stands on it. The build menu's page is Barracks, Refinery, Armory, Research Lab, Vehicle
+  Factory, Repair Depot, then Defences (the MG Tower is there now) and Command (research, the guards, the
+  vehicles, the truck's deploy). Research 6, Heavy Chassis, and 13, Heavy Hull (after 6), are offered.
+  THE FACTORY (st_factory): the commander builds from the side's library (.factory: stock designs that have a
+  vehicle -- APC, Light tank, Tank, Heavy tank -- and the saved ones), paid at once through st_pool_spend (the
+  commander only, the reserve kept, nothing while the chair is empty). The order joins the queue of the side's
+  finished factory with the least in it (one building, st_veh_queue waiting); it takes the design's build time
+  and rolls out on the pad (along it, 260 a step, while a vehicle stands there). Caps: each chassis's own, four
+  tanks in all, and st_veh_max + st_veh_scale a tier of tsm_scale_players (the truck and wrecks not counted; the
+  queues counted). A fallen factory's orders go to another, or their credits come back. A built vehicle is
+  reTS's type for its chassis (h9_veh_apc; h9_veh_tank for the three tanks) with the design's hull, plates,
+  engine power, weight and chassis speed (st_vehicle_spawn's design string). A new match takes the factories'
+  vehicles away.
+  REQUESTS: .request <design> (apc, light, tank, heavy, a library name; alone: the list), the menu, or the
+  designer's own design. The commander gets a menu at once (1 approve, 2 approve and save a design of the
+  player's own, 3 deny, 4 the next), unless another menu is open: then a line on his screen; .requests,
+  .approve and .deny answer the oldest. Approved, it is paid and queued for the requester, and the vehicle is
+  his for st_veh_reserve seconds (anyone else who climbs in is put out). One waiting a player
+  (st_veh_request_max); a request lapses after st_veh_request_time or when its player leaves the side.
+  THE LIBRARY AND THE DESIGNER: configs\strategy\designs.ini ([msr], [ins]), st_design_max saved designs a
+  side; the commander saves (st_design_save <name>, from the designer) and deletes. The designer is a text
+  menu: 1 chassis (those with a vehicle), 2 engine, 3-5 plates front, sides, rear, 6-8 the slots' weapons, each
+  key turning to the next; it shows the cost, build time, weight against the max, top speed, hull, armour,
+  heat at full fire against heat out (and when it would overheat), and the server's verdict.
+  REFITS: .refit in a vehicle (or at it) on a depot's or a factory's pad, stopped: the library's designs of its
+  chassis. A dearer one is a request (the commander's approval pays the difference; his own is paid at once),
+  a cheaper one starts at once and st_refit_refund of the difference comes back. It takes st_refit_time and
+  st_refit_part_time a changed part, holds still, and the vehicle is made again to the new design where it
+  stood, its crew back in their seats (it comes out whole: a refit does not keep the damage yet). The depot
+  repairs the side's vehicles on its pad, st_depot_repair hp a second, free.
+  THE COMMAND TRUCK (st_build, 8.8): reTS's h9_veh_truck at each base's spot, deployed, registered as the side's
+  st_truck (st_truck_register, st_truck_alive, st_truck_ent: the win target, the radar's, the view's); 8000 in
+  all; no damage outside play. Only the commander drives it (h9_veh_driver; nobody while the chair is empty;
+  a driver who is no longer the commander is put out). .deploy / .undeploy (st_truck_deploy, the Command page)
+  take st_truck_deploy seconds: it deploys only stopped, on ground within st_truck_slope (15) degrees of level,
+  st_truck_enemy_gap from enemy buildings and not in a zone the enemy holds. Deployed it holds still and is
+  the HQ: the command view (st_command: the use key on it, as before; the view's use key no longer seats him),
+  the build area's centre and the income (st_truck_report). From the start of a pack-up until it deploys
+  again it is none of those, and frames outside every other build area of the side stop being built. It counts
+  in its base zone as a building (st_zones), and for placing near the enemy (st_build_enemy_gap). With
+  st_win_truck 0 and the truck destroyed, the commander buys a new one at a factory (st_truck_rebuild_cost,
+  st_truck_rebuild_time), packed up on the pad. st_truck_vehicle 0 (or no st_vehicles) keeps M1's static truck.
+  AI SEATS: st_units' board and unload are live (14.3). Bots only: a soldier is refused (it is no player).
+  RCBot CHANGE 30: a seated bot rides; a gunner aims the seat's gun at the best enemy it sees from the seat
+  (the tank's cannon for vehicles and buildings, an MG for infantry) and fires once it has aimed 0.8 s; the
+  command truck stays the truck the bots attack and defend, the other side's vehicles are their enemies, and
+  the factory and the depot are built, defended and attacked as the other buildings. No bot drives.
+  NOT SEEN IN A GAME YET. mp.dll change 75 carries the hooks (deploy for any type, h9_veh_driver, the "top" key).
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
@@ -1353,6 +1418,12 @@ guesses.
     st_order_queue) is not built: a new order replaces the last. The order dots go out in st_radar's marks after the
     commander's (ids 9 to 16, at most 8 a side, the near ones of one kind merged): red attack, attack-move and capture,
     green move, blue defend and hold (the client has no amber yet).
+  * BUILT (M3, second pass): board and unload, for bots (8.10.9). Board walks the bot to the vehicle (the target, or
+    the side's vehicle at the point; the menu's 9) as a move that follows it, and within 128 of its box seats it
+    (passengers, then the gunner, then a gun of its own; never the driver's); a full or lost vehicle ends it. Board
+    to a unit already seated is unload. Unload: the unit gets out once its vehicle comes within 300 of the point
+    (at once when it is there), then holds where it stands; it never lapses. Any other order to a seated unit puts
+    it out first. Build still answers "not yet".
   * A commander's MARK orders his selection, or with nothing selected the group st_mark_group chose: an attack mark on an
     enemy building is Attack, in a zone the side does not hold Capture, else Attack-move; a move mark Move; a defend mark
     Defend. The side's last mark is kept for "at the last mark".
@@ -1699,6 +1770,11 @@ countdown.
   st_heli_ceiling              2500   helicopter ceiling above the ground                             live
   st_truck_deploy              10     seconds to deploy or undeploy the truck                         live
   st_truck_enemy_gap           2500   the truck cannot deploy this close to enemy buildings           live
+  st_truck_slope               15     the truck cannot deploy on ground steeper than this, degrees    live
+  st_truck_vehicle             1      1: the drivable h9_veh_truck; 0: M1's static truck (8.10.9)     live
+  st_factory                   1      0: no factory work, requests or refits (8.10.9)                 live
+  st_veh_request_time          120    seconds a request waits for the commander (0 for ever)          live
+  st_depot_repair              50     hp a second a depot repairs a vehicle on its pad (5.1)          live
   st_truck_rebuild_cost        2000   credits for a new truck (st_win_truck 0 only)                   live
   st_truck_rebuild_time        120    seconds to build a new truck                                    live
   st_lance_cost                600    credits per Orbital Lance strike                                live

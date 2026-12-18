@@ -68,6 +68,10 @@ with this install -- with additive changes:
  23. Commanded orders: on a Strategy map a bot the commander has ordered (st_units.amxx publishes an st_order entity for it) plays
      the order ahead of its objectives -- move, attack-move, attack a building, capture a zone, defend, hold, follow -- and is left
      out of the plan; a defended zone is cleared by a side the map's links join to it (see CHANGE 29)
+ 24. Vehicle seats: on a Strategy map a bot st_units.amxx seats in a vehicle (the commander's board order) rides there, and in a
+     gunner's seat aims the seat's gun at the enemies it sees and fires; the command truck (reTS's h9_veh_truck) is still the truck
+     the bots attack and defend, the other side's vehicles are enemies, and the Vehicle Factory and the Repair Depot are buildings of
+     the plan (see CHANGE 30)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1259,6 +1263,53 @@ Not done, and for later:
     death; rcbot itself does not tie an order to a life.
 
 ===============================================================================
+CHANGE 30: STRATEGY -- VEHICLE SEATS (rcbot-ts-vehicles.patch)
+===============================================================================
+
+    objplan::VT_*, SR_*, VTK_*, vehSeats, vehSeatRole, vehSeatFires, vehRange, vehTargetScore, vehMayFire, vehUseSecond, BK_FACTORY,
+    BK_DEPOT, BK_LAST (bot_objective.h); StratIsVehicle, StratKindState, StratVehicleIsEnemy, StratBuildingIsEnemy, CmdBuilding,
+    ObjAddBuilding, ObjBuildingEdict, the building scan of ObjRefresh, VehBot, VehSeatOf, CBot::VehThink, CBot::Think, CBot::FindEnemy,
+    CBot::IsEnemy (bot.cpp); CBot::VehThink (bot.h)
+
+Strategy's M3 second pass (docs\STRATEGY.txt 8.10.7, 14.3) makes st_units' BOARD and UNLOAD live. reTS's vehicles (h9_veh_tank,
+h9_veh_apc, h9_veh_truck; iuser1 the type, iuser3 1 once a wreck, euser1..4 the players in seats 1..4) seat a player by hiding him,
+making him not solid and noclip, holding him at the seat and becoming his owner. st_units walks a bot ordered to board to the vehicle
+(published to rcbot as a move order to it, CHANGE 29) and seats it (st_vehicle_board) in the seat include\st_factory.inc's St_AiSeat
+picks: a passenger's, then the gunner's, then the tank commander's gun; never the driver's in this pass.
+
+A SEATED BOT (CBot::VehThink, while StratOn: pev->owner a vehicle, the bot EF_NODRAW) does nothing else of its think: it walks
+nowhere, presses no use key (the vehicle reads use as getting out) and no jump, and keeps no enemy of its own.
+  - A PASSENGER rides.
+  - A GUNNER (the gunner's seat, or the tank's commander with his pintle MG) looks every 0.25 s for the best enemy it sees from its
+    seat within its reach (the tank's gunner 6000, an MG 3500): the players and soldiers IsEnemy takes (a player hidden in a vehicle is
+    noclip and nobody's enemy, CHANGE 25: his vehicle is), the other side's standing vehicles and its buildings and MG Towers (no
+    barricade), scored by objplan::vehTargetScore (the tank's cannon before all for vehicles and buildings, an MG for infantry). It
+    looks at it (pev->v_angle and pev->angles, which RunPlayerMove hands the engine as the view) and, once it has aimed at the same one
+    for VEH_SETTLE (0.8 s: the turret follows the view at its own rate), holds attack, and the tank's gunner attack2 (the coaxial MG) at
+    infantry. The vehicle lays the turret where it looks and fires the seat's guns.
+  - Nothing drives: a bot is never given the driver's seat (driving would be waypoint following with the vehicle's own handling; a
+    later pass).
+
+THE TRUCK AND THE VEHICLES AS TARGETS. The command truck is reTS's h9_veh_truck from this pass (st_build). StratKindState reads it as a
+building of kind 1 (BK_TRUCK), finished or (iuser3) a wreck, so the ATTACK and DEFEND posts of CHANGE 28 and an attack order of CHANGE
+29 (CmdBuilding) go for it as before; the scan of ObjRefresh reads h9_veh_truck beside st_building. IsEnemy takes the other side's
+standing vehicle for an enemy, and FindEnemy shoots it, as a building, only when nobody else is in sight (bullets do a tenth to it).
+BK_LAST is 14: the Vehicle Factory (13) and the Repair Depot (14) are built, defended and attacked as the other buildings.
+
+Every other mode sees none of it: VehThink runs only while StratOn(), and the vehicle classes exist only on Strategy's maps.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 24 new checks for the seats, the targets and the factory as a frame (176 checks,
+0 failed); built (MetaMod Release, Win32, toolset v143, 531456 bytes, SHA256
+AAD023390C13DA3917E6D5D39035F79A35FD2165EE94795C89880F603E34D40D) with no warning in the new code, under the heavy-job lock at
+below-normal priority; rcbot-ts-vehicles.patch applies to the twenty-five patches' source (rcbot-patch\src before it) and reverses
+cleanly from the result. Not yet seen in a game.
+
+Not done, and for later:
+  - Driving: a bot in the driver's seat (follow waypoints to an ordered point with the vehicle's handling).
+  - msscript's soldiers in seats (they are not players: msscript needs an order that parks and hides the body).
+  - A gunner leads no moving target and knows nothing of the turret's limits (an elevation it cannot reach just misses).
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1290,16 +1341,17 @@ REBUILDING
     git apply rcbot-ts-models.patch
     git apply rcbot-ts-strategy.patch
     git apply rcbot-ts-orders.patch
+    git apply rcbot-ts-vehicles.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-five together give, file for file, the source in src\;
+In this order. The twenty-six together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
-with --index, all but the last three (models, strategy, orders), whose lines carry CRLF:
+with --index, all but the last four (models, strategy, orders, vehicles), whose lines carry CRLF:
 apply those to the working tree, without --index. The shipped rcbot_mm.dll (and
-rcbot_mm.dll.patch) is the build of all twenty-five, CHANGE 29 included.
+rcbot_mm.dll.patch) is the build of all twenty-six, CHANGE 30 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 and 29, were made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28, 29 and 30, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

@@ -584,6 +584,24 @@ side_buildings_in(z, side)
 			n++;
 		}
 	}
+	// the command truck from M3 is reTS's h9_veh_truck, not an st_building: it counts while it stands
+	new truck = st_truck_ent(side);
+	if (truck > 0 && pev_valid(truck) && st_truck_alive(side))
+	{
+		new cls2[16];
+		pev(truck, pev_classname, cls2, charsmax(cls2));
+		if (!equal(cls2, "st_building"))
+		{
+			new Float:at[3];
+			pev(truck, pev_origin, at);
+			new Float:dx = at[0] - g_org[z][0];
+			new Float:dy = at[1] - g_org[z][1];
+			if (dx * dx + dy * dy <= g_rad[z] * g_rad[z])
+			{
+				n++;
+			}
+		}
+	}
 	return n;
 }
 
