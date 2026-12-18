@@ -47,14 +47,18 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
-                the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 173)
-                the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 175)
-                the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 176)
-                the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 177)
-                the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 178)
-Size          : 3128832 bytes
-SHA256        : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
-MD5           : 774B3F47B1D098306A2F1ECA5D611A41
+                the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
+                the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
+                the build of 2026-12-18, later again, is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 176)
+                the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 177)
+                the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 179)
+                the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 180)
+                the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 181)
+                the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 182)
+                the build of 2026-12-18 (the merge of origin/main into strategy-mode) is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 183)
+Size          : 3239424 bytes
+SHA256        : 687B5DF2F072434AA4B0A51F5C05D6C5280AE3BBADADC0617D9D1A76EEFFB139
+MD5           : 5C91D06E436E5BAED0163CB7CD37FE0D
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2597,7 +2601,63 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
 
-173. Strategy's screen: the radar, the world markers, the kill feed left of the radar, the team chat window, the fair haze and the
+173. The map's own rain no longer silences the game's everywhere (2026-12-18; docs\WEATHER.txt)
+   A map with rain emitters of its own made the plugin send F_MAPFALLS, and the client drew no drops of its own anywhere on it: on a
+   very large map the map's emitters (512 at most, and local to where they stand) did not reach the player, so only puddles and wet
+   ground showed and nothing fell. h9_weather_calc.h: F_MAPNEAR = 128 and MapFallsHere(flags, near). ts_emitter.cpp: TSEmitter_FallsNear
+   (x, y, range) says whether an emitter whose particle's sprite is named for rain or snow lies within range sideways of the eye (-1
+   none known, 0 none near, 1 near); a full table now keeps reading to count what it cuts, and prints once per level "this map has N
+   ts_emitter past the 512 the game holds" (the same for ts_particle). h9_weather.cpp: OthersFall() uses s_mapHere, worked out once a
+   frame (range 640); with F_MAPFALLS alone it yields everywhere as before, with F_MAPNEAR it yields only near a known emitter (and where
+   none is known, a map of sprites only, it still yields). The plugin's h9_weather_mapfalls (0, 1, 2; default 2) and the map's words
+   mapfalls, ownfalls, nearfalls say which. tests: weather_calc_test has a MapFallsHere section; weather_calc_test, weather_ground_test
+   and weather_sand_test ALL PASSED. Not seen in a game yet.
+
+    client.dll MD5 : 11ffd9e417d31dbccfd64ec2f5fb01fc
+
+
+174. Rain shows on dark and bright skies, storms read as a downpour (2026-12-18; docs\WEATHER.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_weather_calc.h, h9_weather.cpp, h9_weather_screen_calc.h: the rain's streaks were one pale colour, lost on bright skies and near
+   black on dark ones. Drizzle and rain get a slight lift only: RainTone, a light grey-blue under a dark horizon and a darker one under a
+   bright one (smooth between light 120 and 175), by RainMix of the way from the sky's own light (0.5 in a drizzle, 0.3 for rain at 0.6,
+   back to 0.5 as a storm comes in; acid rain 0.15 more, in a soft green). Their count, alpha, length, thickness, splashes, lens beads and
+   sound are as before up to rain 0.6. A storm (RainHeavy, rain 0.6 to 1), acid storms included, is heavier: up to 750 streaks (was 650),
+   longer, thicker and brighter, far sheets +35%, splashes +50% (still 4 births a frame, some behind the player), stronger splash alpha,
+   lens beads +50%, the heavy rain loop 0.65 to 0.9, the fog 12% darker. A match keeps the old count, alpha, length and width and none of
+   the storm's extra. New cvar cl_h9_weather_rain (1, 0.5 to 1.5, saved): the streaks' brightness and thickness. cl_h9_weather 0/1/2 as
+   before. tests: weather_calc_test ("how rain reads" checks), ALL PASSED. Not seen in a game yet.
+
+175. Wet, snow and sand prints and puddle splashes for every body, and on uneven ground (2026-12-18)
+   h9_weather.cpp, h9_weather_calc.h, h9_weather_ground.inl: the foot traces were made with every other player's box solid
+   (EV_SetSolidPlayers(-1) adds each active player but the local one, as a box, whenever the engine's physent for him has no studio model
+   for PM_STUDIO_IGNORE to skip), so a line that starts inside the player whose foot it is found no ground: only this player's prints and
+   splashes showed. The feet now trace in their own EngineTracer(false), with no player's box (GroundFrame, after the columns, before the
+   bodies); the rain's and the bodies' traces are unchanged. And whether a foot is in the open was asked of the column's floor found at
+   its middle, with the same test for the four columns round it: on a ramp, a stair or beside a crate the ground under a foot lies lower
+   than that floor, so the foot counted as dry and no print or splash came, standing or running, and whether a print came depended on
+   where the cell's middle was. Field::Shows and Falls take a slack, FOOT_SLACK 40 units, for the feet only (a drop of rain keeps 0; a
+   roof is never within 40 of a foot). Everybody within 700 units and in view is tracked by the weather's own walker as before (64 of
+   them, 6 traces a frame). tests: weather_ground_test (another body's steps through a puddle: the splash, then WET_STEPS wet prints and no
+   other kind; steps for crouched, walking, running and sprinting speeds at 60 and 144 frames a second), weather_calc_test (a crate's
+   column; slack never lets a foot under a roof see the sky); every test in tests\ built and run. Not seen in a game yet: the cause was
+   found from the engine's source and the code, not by a game.
+
+    client.dll MD5 : eab7fbf5b384643ba85e712b080df047
+
+176. Footprints and blood for every player and bot, wiped at death, small puddles not missed, room for a crowd (2026-12-18)
+   h9_weather_ground_calc.h BodyWalks and h9_gore_wade.h BodyAlive: whether another body walks no longer asks its solid (a player walks
+   unless he is drawn as a corpse; a monster needs MOVETYPE_STEP), for the weather's walker and gore's NoteBody alike. The owner's
+   debug log found wet prints made but faint: UnderRain now takes at most 40% off (was 85%), WetStrength runs 1.0 to 0.45 over the ten
+   wet steps, and the wet print's alpha is 0.6. A dead or spectating player's walker and his gore boots, trail and drips are forgotten
+   every frame (ForgetWalker, BloodShow::Forget), and a respawned player starts clean. FootAcross tests round the foot and along the way
+   since the last foot, so a puddle smaller than a stride still wets him. Caps for 64 to 128 players: prints 1024, walkers 128, steps
+   waiting 64, traces a frame 12, splashes 640, gore prints 384, gore feet 128. cl_h9_footprints_debug 1/2 prints why a step made no
+   print. tests: weather_ground_test and gore_test rules (25944 checks, 0 failed); every self-contained test built and run. Partly seen
+   in a game: the owner's bots left blood prints with the build before; the wet prints of other bodies are not confirmed yet.
+
+    client.dll MD5 : 56c325560ee77eb675f62668a2a68af7
+
+177. Strategy's screen: the radar, the world markers, the kill feed left of the radar, the team chat window, the fair haze and the
      storms (2026-12-17; docs\STRATEGY.txt 15.2 to 15.4; branch strategy-mode)
    Everything here is inert until the server's HELLO (st_radar.amxx's message H9StRadar) says the mode is Strategy, and only on an
    h9_st_ map: every other mode draws, routes chat and fogs exactly as before.
@@ -2626,14 +2686,14 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    tests: strategy_test 421 checks, 0 failed (the feed, the transform at every 45 degrees, the rim, the spotting fade, the markers, the
    chat routes and rows, the gates, the layout on five screen sizes; it also draws the previews); weather_calc_test ALL PASSED with
    three new Strategy checks (2000 units at amount 0.6 and 0.95; other matches 10200).
-   One build for item 173. Tests of this build: gore_test rules 25936 checks, 0 failed; spotlight_test 32 passed; flashlightpose_test
+   One build for item 177. Tests of this build: gore_test rules 25936 checks, 0 failed; spotlight_test 32 passed; flashlightpose_test
    rules ok; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view (416,
    408) and player (292, 282) 0 failures; implantpose_test all passed; shovepose_test player (292, 284) and view (416, 408) 0 failures;
    arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks. Not seen in a game yet.
 
     client.dll MD5 : fa4495e0f2f58407bdcb982b800403ce
 
-174. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2;
+178. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2;
    with mp.dll item 73)
    The shared dlls/ files of mp.dll item 73 (the rows, the tools' left and right clicks, no reload, their idle) are in this build too.
    ev_ts.cpp: their fire-sound rows (none); EV_H9StWork, hooked to events/h9_stwork.sc (hl/hl_events.cpp): a stroke of the torch draws
@@ -2644,7 +2704,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    icon table 49 long; they are never on the menu. ts_weaponbar.cpp: column 1 rows 8 and 9, their own pictures
    (sprites\weapons\sapperstorch.spr, buildkit.spr). h9_ownweapons.cpp: v_sapperstorch.mdl 1030784 bytes, FNV-1a 64
    189A8B9B950A7606; v_buildkit.mdl 875652, 9B29C64287482B7D. The third person's hold is the donors' twohanded animations.
-   One build for item 174. Tests of this build: gore_test rules 25936 checks, 0 failed, models (292) 0 hit box faults; spotlight_test
+   One build for item 178. Tests of this build: gore_test rules 25936 checks, 0 failed, models (292) 0 hit box faults; spotlight_test
    32 passed; flashlightpose_test rules ok, player (292, 284) 0 failures; weather_calc_test and weather_ground_test ALL PASSED;
    ctxanim_test view on the two v_ models and their 8 team hands copies each (18, 18 with a hand to raise) and player (292, 282) 0
    failures; implantpose_test all passed, view (18, 18) 0 failures; shovepose_test view (18, 18) and player (292, 284) 0 failures.
@@ -2653,13 +2713,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
     client.dll MD5 : 7d1167edaa0f756e6a47beb2d04ac22a
     client.dll SHA256 : AAB03E53808D10F296246736904DABFF88A267AD18B2A565DE67079D388B44D3
 
-175. The Sapper's Torch redrawn: a gas bottle, a hose, a valve block and a lance (2026-12-17; export-weapons\sapperstorch\build\design.mjs; branch strategy-mode)
+179. The Sapper's Torch redrawn: a gas bottle, a hose, a valve block and a lance (2026-12-17; export-weapons\sapperstorch\build\design.mjs; branch strategy-mode)
    The torch's model is our own design now: a safety-orange gas bottle with a hazard band, straps, a dented skin, a valve and a gauge,
    lying along the arm on the right of the grip, where the first person sees it; a hose from its valve to a round steel valve block with a
    brass T-handle on top; a bent brass and steel lance to the copper nozzle and the white-hot tip, as before. The red, blue and green
    knobs and the pilot lamp are gone, and the hose is in the first person too. The flame, the sparks and the tip attachments are as they were.
    h9_ownweapons.cpp: v_sapperstorch.mdl 1034816 bytes, FNV-1a 64 F373031D1EBE7230 (was 1030784, 189A8B9B950A7606).
-   One build for item 175. Tests of this build: gore_test rules 25936 checks, 0 failed, models 0 hit box faults; spotlight_test 32 passed;
+   One build for item 179. Tests of this build: gore_test rules 25936 checks, 0 failed, models 0 hit box faults; spotlight_test 32 passed;
    flashlightpose_test player 292 models, 0 failures; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test
    68 maps; ctxanim_test view 434 models and player 292, 0 failures; implantpose_test view 434 and player 292, 0 failures; shovepose_test
    player 292 and view 434, 0 failures. Not seen in a game yet.
@@ -2667,7 +2727,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
     client.dll MD5 : F3DD8BCA8647B8332859CB013CB23ADF
     client.dll SHA256 : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F
 
-176. Strategy's commander's top-down view (2026-12-18; docs\STRATEGY.txt 15.7; with st_command.amxx; branch strategy-mode)
+180. Strategy's commander's top-down view (2026-12-18; docs\STRATEGY.txt 15.7; with st_command.amxx; branch strategy-mode)
    Everything here is inert until st_command.amxx puts the commander in the view (its message H9StCmd, VIEW on), and only on an h9_st_
    map: every other mode is as before. The game tells the server it has the view with st_cmd_hello on a Strategy map.
    h9_commander_calc.h (no engine): the feed H9StCmd read into a model (VIEW, STATE, GHOST; the bytes are at the top of the file and of
@@ -2697,7 +2757,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    tests: commander_test 3536 checks, 0 failed (the feeds, the camera's hold, pan, zoom and edges, the FOV on five screens, the ray and
    the projection each the other's inverse at every 45 degrees and four pitches, the trace's start, the footprints, the mark slots, the
    clicks, the layout on five screen sizes; given a folder it draws the previews over Rustwater rendered from the same cameras).
-   One build for item 176. Tests of this build: strategy_test 421 checks, 0 failed; gore_test rules 25936 checks, 0 failed;
+   One build for item 180. Tests of this build: strategy_test 421 checks, 0 failed; gore_test rules 25936 checks, 0 failed;
    arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks; test_arpctx 41031 checks, 0 failed; keymap_test 104 checks;
    weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view 434 and player
    292, 0 failures; shovepose_test player 292 and view 434, 0 failures; implantpose_test all passed; flashlightpose_test rules ok; and
@@ -2706,7 +2766,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
     client.dll MD5 : 574D27F249EEA1482A44C8C06A5DD1ED
     client.dll SHA256 : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD
 
-177. Strategy's ground vehicles: the seat's view, the crew's HUD, the seat keys, exhaust and dust (2026-12-18; docs\STRATEGY.txt 8.10; with mp.dll
+181. Strategy's ground vehicles: the seat's view, the crew's HUD, the seat keys, exhaust and dust (2026-12-18; docs\STRATEGY.txt 8.10; with mp.dll
    change 74 and st_vehicles.amxx; branch strategy-mode)
    Everything here is inert until the server puts the player in a vehicle's seat (H9Veh), except the exhaust and dust, which only a
    Strategy vehicle's model (models/h9/strategy/st_tank, st_apc, st_truck) makes: every other mode is as before.
@@ -2724,7 +2784,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
     client.dll MD5 : 95A5AA9B79153A9474FB55F41684D488
     client.dll SHA256 : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
 
-178. Strategy's vehicles: the driver's own vehicle predicted, everyone else's drawn evenly, the turret at once for its layer (2026-12-18;
+182. Strategy's vehicles: the driver's own vehicle predicted, everyone else's drawn evenly, the turret at once for its layer (2026-12-18;
    docs\STRATEGY.txt 8.10.3; with mp.dll change 76; branch strategy-mode)
    Inert until the server puts the player in a vehicle's seat, except that every Strategy vehicle's model in view is drawn between its
    packets: every other mode is as before.
@@ -2751,3 +2811,23 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 774B3F47B1D098306A2F1ECA5D611A41
     client.dll SHA256 : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
+
+183. The merge of origin/main into strategy-mode: items 173 to 176 (main's weather, prints and blood) and 177 to 182 (Strategy's,
+   numbered 173 to 178 on the branch before the merge) in one build; H9Weather's 14th byte (2026-12-18; branch strategy-mode)
+   The two sides each took the weather message's eighth flag bit, 128: main's F_MAPNEAR (h9_weather_mapfalls 2, item 173) and
+   Strategy's F_STORMY (item 177). F_MAPNEAR keeps 128, as main shipped it. F_STORMY is now 256, the first of the flags past the
+   eighth, which h9_weather.amxx sends as the message's 14th byte (flags >> 8; the message is registered with 14 bytes, and
+   send_off writes 14). h9_weather_calc.h: MSG_BYTES stays 13 (what a message must have at least), MSG_BYTES_MORE 14, and
+   Decode(b, size) reads b[13] into the flags' second byte only when the message has it, so a 13-byte message of an older
+   h9_weather.amxx has no F_STORMY, and an older game reads the first 13 bytes of the new one as before (it never sees F_STORMY:
+   on an h9_st_ map it holds the sand back as in any match). h9_weather.cpp: MsgFunc_H9Weather passes the message's size.
+   tests: weather_calc_test has three new checks (the two bits distinct and F_STORMY past the byte of eight; a 14-byte message
+   brings F_STORMY beside F_MAPNEAR, with MapFallsHere and SandHeld as each side meant; a 13-byte one has no F_STORMY).
+   One build for item 183 (and with it the source of 173 to 182). Built with no warning. Tests of this build: every client
+   and dlls test, 48 runs, 0 failed: strategy 420, commander 3536, gore rules 25944, arphud_layout 158548, ctxanim view 434 and player
+   292, shovepose player 292 and view 434, flashlightpose 292, implantpose, handsgen 148, ragdoll 4587, minimize 4059, weather_calc,
+   weather_ground and weather_sand ALL PASSED, weather_sky 68 maps, racehud 3330, keymap 104 and the rest; dlls vehicle_test 164,
+   vehicle_move_test 197, race_test 119, rally_test 158, smartlink_test 48. Not seen in a game yet.
+
+    client.dll MD5 : 5C91D06E436E5BAED0163CB7CD37FE0D
+    client.dll SHA256 : 687B5DF2F072434AA4B0A51F5C05D6C5280AE3BBADADC0617D9D1A76EEFFB139

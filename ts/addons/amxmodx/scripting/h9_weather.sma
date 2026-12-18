@@ -16,7 +16,10 @@
  * THE MAP. No weather on a map in space: "space" as a word of its name (h9_tsrp_space, not a spaceport), a sky named for
  * space or stars, an Apollo RP vacuum map (its name begins with arp_h9_vacuum_prefix, stock adv_space_, or it is in
  * configs/arp/space_maps.ini: a derelict, an asteroid, an underwater map), or "off" in one of the two lists below. A map with rain or snow of its own (a ts_particle or a sprite named
- * for it) is held to that sort, and the game draws no second set of drops there.
+ * for it) is held to that sort. What the game draws then is h9_weather_mapfalls: 0 no second set of drops anywhere on that map; 1 its
+ * own drops as well; 2 (the default) no second set only near the map's own ts_emitter rain, its own drops elsewhere (a big map's
+ * emitters may be few or far from where a player stands). The map's word in the two places below goes before the cvar: mapfalls
+ * (0), ownfalls (1), nearfalls (2).
  *
  * WHAT A MAP CAN HAVE: configs/h9_weather_maps.ini, a line "<map> <words>" for a map, or the same words in the worldspawn key
  * h9_weather; the file goes before the key. The words: rain, storm, snow, blizzard, fog, sandstorm, all (the first five), clear
@@ -89,6 +92,7 @@ stock Float:Wx_Cos(Float:v)
 #define FL_OFF      16
 #define FL_BREATH   32
 #define FL_ACID     64
+#define FL_MAPNEAR  128 // with FL_MAPFALLS: the game yields to the map's rain only near the map's own emitters
 
 #define TICK          5.0
 #define BLEND_SELF    80      // seconds a change takes that comes by itself
@@ -131,7 +135,8 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
-new g_cv_acid, g_cv_acid_every, g_cv_acid_damage;
+new g_cv_acid, g_cv_acid_every, g_cv_acid_damage, g_cv_mapfalls;
+new g_falls_map = -1;         // what the map says to h9_weather_mapfalls (mapfalls 0, ownfalls 1, nearfalls 2); -1: nothing
 new g_spr_acid; // the steam of an acid burn (sprites/steam1.spr), 0 when the game has none
 new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
 new g_debugged[64];            // the debug values the games were last told with
@@ -222,6 +227,7 @@ public plugin_init()
 	g_cv_matchfog = register_cvar("h9_weather_matchfog", "1.0");
 	g_cv_breath   = register_cvar("h9_weather_breath", "1");
 	g_cv_country  = register_cvar("h9_weather_country", "");
+	g_cv_mapfalls   = register_cvar("h9_weather_mapfalls", "2");
 	g_cv_acid       = register_cvar("h9_weather_acid", "0");
 	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "5");
 	g_cv_acid_damage = register_cvar("h9_weather_acid_damage", "1");
@@ -374,11 +380,22 @@ family(kind)
 	return kind == WX_ACIDRAIN ? 1 : kind == WX_SANDSTORM ? 3 : kind >= WX_SNOWLIGHT ? 2 : kind >= WX_DRIZZLE ? 1 : 0;
 }
 
+/// How the game treats the map's own rain: 0 it draws none of its own drops, 1 it draws its own too, 2 it yields only near the
+/// map's emitters. The map's word (mapfalls, ownfalls, nearfalls) goes before the cvar h9_weather_mapfalls.
+falls_mode()
+{
+	return g_falls_map >= 0 ? g_falls_map : clamp(get_pcvar_num(g_cv_mapfalls), 0, 2);
+}
+
 send_state(id, const w[WXO_SIZE], seconds)
 {
 	new flags = 0;
 	if (g_match)                           { flags |= FL_MATCH; }
-	if (g_hold != WX_HOLD_NONE)            { flags |= FL_MAPFALLS; }
+	if (g_hold != WX_HOLD_NONE)
+	{
+		new mode = falls_mode();
+		flags |= mode == 1 ? 0 : mode == 2 ? (FL_MAPFALLS | FL_MAPNEAR) : FL_MAPFALLS;
+	}
 	if (g_mapsound)                        { flags |= FL_MAPSOUND; }
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
 	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
@@ -1230,6 +1247,7 @@ read_map()
 	g_can = CAN_ALL;
 	g_can_why[0] = 0;
 	g_hold = WX_HOLD_NONE;
+	g_falls_map = -1;
 	g_mapsound = false;
 	if (has_word(g_map, "space"))
 	{
@@ -1336,10 +1354,7 @@ bool:fits(const pattern[], const name[])
 /// What the map can have, in words: of its line in the list, or of its worldspawn. The first that says something counts.
 read_can(const words[], const who[])
 {
-	if (g_can_why[0])
-	{
-		return;
-	}
+	new bool:said = g_can_why[0] != 0; // the first to say what the map can have counts; the falls word is read from either
 	new word[16], n = 0, can = 0, bool:any = false;
 	for (new i = 0; ; i++)
 	{
@@ -1355,6 +1370,27 @@ read_can(const words[], const who[])
 		if (n > 0)
 		{
 			n = 0;
+			new mode = falls_named(word);
+			if (mode >= 0)
+			{
+				if (g_falls_map < 0)
+				{
+					g_falls_map = mode;
+				}
+				if (!words[i])
+				{
+					break;
+				}
+				continue;
+			}
+			if (said)
+			{
+				if (!words[i])
+				{
+					break;
+				}
+				continue;
+			}
 			new bit = can_named(word);
 			if (bit < 0)
 			{
@@ -1376,11 +1412,17 @@ read_can(const words[], const who[])
 			break;
 		}
 	}
-	if (any)
+	if (any && !said)
 	{
 		g_can = can;
 		copy(g_can_why, charsmax(g_can_why), who);
 	}
+}
+
+/// The mode a word asks for (see falls_mode); -1: it is no such word
+falls_named(const word[])
+{
+	return equali(word, "mapfalls") ? 0 : equali(word, "ownfalls") ? 1 : equali(word, "nearfalls") ? 2 : -1;
 }
 
 /// The bits of a word; -1: no weather at all; 0: it has none
@@ -1612,7 +1654,9 @@ read_entities()
 	{
 		g_hold = snows > rains ? WX_HOLD_SNOW : WX_HOLD_RAIN;
 		g_mapsound = sounds > 0;
-		log_amx("[WEATHER] %s has %s of its own%s: the weather is held to it.", g_map, snows > rains ? "snow" : "rain", g_mapsound ? ", with its sound" : "");
+		new mode = falls_mode();
+		log_amx("[WEATHER] %s has %s of its own%s: the weather is held to it, and the game %s%s.", g_map, snows > rains ? "snow" : "rain", g_mapsound ? ", with its sound" : "",
+			mode == 1 ? "draws its own drops too" : mode == 2 ? "yields near the map's emitters only" : "draws none", g_falls_map >= 0 ? " (the map says so)" : "");
 	}
 }
 
@@ -1695,6 +1739,7 @@ public cmd_info()
 	console_print(id, "[WEATHER] place %s, climate %s, %s", g_place, g_zones[g_zone], g_south ? "south" : "north");
 	console_print(id, "[WEATHER] kind=%s strength=%d clouds=%d fog=%d temp=%d wind=%d thunder=%d", g_kinds[g_to[WXO_KIND]], g_to[WXO_STRENGTH],
 		g_to[WXO_COVER], g_to[WXO_FOG], g_to[WXO_TEMP], g_to[WXO_WIND], g_to[WXO_THUNDER]);
+	console_print(id, "[WEATHER] map's own rain: mode %d (0 the map's alone, 1 with our drops, 2 the map's near its emitters)%s", falls_mode(), g_falls_map >= 0 ? ", the map's word" : ", h9_weather_mapfalls");
 	console_print(id, "[WEATHER] hold=%d mapsound=%d match=%d by_hand=%d lying: snow %d%%, water %d%%; games that show it: %d", g_hold, g_mapsound ? 1 : 0,
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,

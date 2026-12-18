@@ -1402,6 +1402,8 @@ void H9Gore_NotePlayer(int player, int word, int solid)
 	if (player == s_own.ent)
 		word = s_own.word; // his own state's iuser4 is his stunt bits by now: without this his own model lacked nothing until his body lay
 	PlayerKnown& k = s_players[player];
+	if ((k.solid == SOLID_NOT) != (solid == SOLID_NOT))
+		s_show.Forget(player); // he died or came back: no bloody boots carried over either way
 	if (k.solid == SOLID_NOT && solid != SOLID_NOT) // back among the living: his skin is whole
 	{
 		for (Hole& h : s_holes)
@@ -1471,6 +1473,8 @@ void H9Gore_CreateEntities()
 
 	// this player walks too, from where the camera has him (his own model is not drawn in first person)
 	const cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local != nullptr && local->index > 0 && (local->curstate.solid == SOLID_NOT || g_iUser1 != 0))
+		s_show.Forget(local->index); // dead, or a spectator whose "player" is the camera: no bloody boots, no trail
 	if (local != nullptr && local->index > 0 && local->curstate.solid != SOLID_NOT && g_iUser1 == 0)
 	{
 		const V3 o = From(local->origin);
@@ -1656,7 +1660,7 @@ void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player
 	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 	const int e = ent->index;
 	const bool own = me != nullptr && e == me->index;
-	const bool alive = ent->curstate.solid != SOLID_NOT && !corpse && (player > 0 || ent->curstate.movetype == MOVETYPE_STEP);
+	const bool alive = h9gore::BodyAlive(player > 0, ent->curstate.solid, corpse, ent->curstate.movetype == MOVETYPE_STEP); // never by a player's solid (h9_gore_wade.h)
 	const int numbones = ((const studiohdr_t*)header)->numbones;
 	NearBody* n = NearOf(e, true);
 	const V3 o = From(ent->origin);

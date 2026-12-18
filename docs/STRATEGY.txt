@@ -430,7 +430,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     with progress. Until the tool is a held weapon, holding E (+USE) on the frame does the same
     (st_build_work is what the tool calls).
   * A frame with nobody on it builds itself at st_build_auto (0.25) speed: bot-only sides. Bots also hold
-    E on a frame of their side (rcbot CHANGE 28), which builds it like any builder.
+    E on a frame of their side (rcbot CHANGE 29), which builds it like any builder.
   * REPAIR: the build tool (or E) on a damaged building or barricade of the side puts back
     st_repair_rate (40) hp a second for an ordinary builder, st_build_eng_rate times that for an Engineer;
     the same builders stack. Repair stops for st_repair_pause (3) seconds after each hit, so a building
@@ -1051,7 +1051,7 @@ guesses.
   st_win_truck 0 and the truck destroyed, the commander buys a new one at a factory (st_truck_rebuild_cost,
   st_truck_rebuild_time), packed up on the pad. st_truck_vehicle 0 (or no st_vehicles) keeps M1's static truck.
   AI SEATS: st_units' board and unload are live (14.3). Bots only: a soldier is refused (it is no player).
-  RCBot CHANGE 30: a seated bot rides; a gunner aims the seat's gun at the best enemy it sees from the seat
+  RCBot CHANGE 31: a seated bot rides; a gunner aims the seat's gun at the best enemy it sees from the seat
   (the tank's cannon for vehicles and buildings, an MG for infantry) and fires once it has aimed 0.8 s; the
   command truck stays the truck the bots attack and defend, the other side's vehicles are their enemies, and
   the factory and the depot are built, defended and attacked as the other buildings. No bot drives.
@@ -1493,7 +1493,7 @@ guesses.
   * The order contract (st_api.inc) is fixed in M2. Board and Unload switch on in M3.
   * BUILT (M2). A soldier gets one msscript_soldier_order: move <x y z>, attack <x y z> <leash> (attack-move, attack,
     capture: a zone's middle and its radius, a building's foot), defend <x y z> <st_ai_leash>, stay (hold), follow
-    <player>, free (release). A bot gets an st_order entity that rcbot_mm.dll (rcbot-patch CHANGE 29) reads once a second
+    <player>, free (release). A bot gets an st_order entity that rcbot_mm.dll (rcbot-patch CHANGE 30) reads once a second
     (docs\BOT_OBJECTIVES.txt 2.7): it plays the order ahead of its objectives and is left out of the side's plan. The
     natives (st_api.inc's ST_UNITS block): st_units_list, st_unit_info, st_unit_order, st_group_set, st_group_get,
     st_group_order, st_units_selected, st_units_select, st_order_dot, and the forward st_unit_order_end(unit, kind,
@@ -1587,7 +1587,7 @@ guesses.
   * On ARP and adventure maps, M stays arp_menu. The client checks the mode: the Strategy map opens only
     while the server says the mode is Strategy.
 
-15.7 The commander's top-down view (M2: st_command.amxx, client.dll item 176)
+15.7 The commander's top-down view (M2: st_command.amxx, client.dll item 180)
   GOING IN AND OUT
   * The commander, alive, standing within st_cmd_view_reach (300) of his side's standing command truck,
     presses the use key on it (or types st_command_view, or says .view). The same again takes him out, as
@@ -1957,7 +1957,7 @@ amx_st_commander <player>.
   * The buy-menu block and the kits: st_loadout, behind st_active().
   * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the
     line on elsewhere, and its message H9StUnits goes only to a commander whose game says _h9st 1. rcbot_mm.dll reads the
-    st_order entities only while tsm_pres_mode is "strategy" (CHANGE 29). Humans are never moved.
+    st_order entities only while tsm_pres_mode is "strategy" (CHANGE 30). Humans are never moved.
   * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
     havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
     its own tag. No other mode's behaviour changes.

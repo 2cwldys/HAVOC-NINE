@@ -47,4 +47,4 @@ CHECKS (2026-12-17, the redrawn torch)
   ctxanim_test, implantpose_test and shovepose_test view and player: 0 failures on v_sapperstorch and its eight team hands copies.
   The team hands copies: built, 8 written, 0 failed (modelling/team-hands.mjs --only v_sapperstorch).
   v_sapperstorch.mdl 1034816 bytes, FNV-1a 64 F373031D1EBE7230; reTS/cl_dll/h9_ownweapons.cpp holds both, and client.dll was rebuilt
-  for it (client.dll.patch item 175; the Linux client.so is not rebuilt here).
+  for it (client.dll.patch item 179; the Linux client.so is not rebuilt here).

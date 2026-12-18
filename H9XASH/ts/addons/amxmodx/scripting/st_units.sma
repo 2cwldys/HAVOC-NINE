@@ -18,13 +18,13 @@
  *   BOARD (bots only: an msscript soldier is no player and takes no seat, so it is refused): target a vehicle of the side (0: the one
  *   at the point). The bot is walked there as a move order to the vehicle, followed as it moves; within ST_BOARD_REACH of its box it is
  *   seated (st_vehicle_board, the seat include\st_factory.inc's St_AiSeat picks: passengers, then the gunner, then a gun of its own;
- *   never the driver's) and the order is done: it rides (rcbot CHANGE 30: a gunner aims and fires the seat's gun, a passenger rides).
+ *   never the driver's) and the order is done: it rides (rcbot CHANGE 31: a gunner aims and fires the seat's gun, a passenger rides).
  *   A vehicle that is gone, or full, loses the order. Board given to a unit already seated is UNLOAD at the point.
  *   UNLOAD: a seated unit gets out (st_vehicle_unboard) once its vehicle comes within ST_UNLOAD_REACH of the point (at once when it is
  *   there already), then holds where it stands. Any other order to a seated unit puts it out first.
  *   A SOLDIER gets one msscript_soldier_order (docs\MSSCRIPT.txt, STRATEGY'S AI): move, attack <x y z> <leash> (attack-move; a zone: its
  *   middle and its radius; a building: its foot), defend <x y z> <st_ai_leash>, stay (hold), follow <player>, free (release).
- *   A BOT gets an entity of its own, classname st_order, that rcbot_mm.dll (rcbot-patch CHANGE 29) reads once a second and plays
+ *   A BOT gets an entity of its own, classname st_order, that rcbot_mm.dll (rcbot-patch CHANGE 30) reads once a second and plays
  *   ahead of its objectives (docs\BOT_OBJECTIVES.txt 2.7): iuser1 the bot, iuser2 the kind, iuser3 the target, iuser4 the order's
  *   serial, team the side, origin the point on the floor, fuser1 a zone's radius, fuser2 the leash. Taking it away ends the order.
  * WHEN AN ORDER ENDS (14.5; st_units.inc St_OrderEnd): a move or attack-move within ST_ORDER_REACH (96) of its point, an attack when its
@@ -510,7 +510,7 @@ publish(u)
 	}
 	g_serial = (g_serial % 1000000) + 1;
 	set_pev(post, pev_iuser1, g_ent[u]);
-	// rcbot plays a board as a move to the vehicle (st_units seats it at the box); an unload rides (CHANGE 30): a quiet hold
+	// rcbot plays a board as a move to the vehicle (st_units seats it at the box); an unload rides (CHANGE 31): a quiet hold
 	set_pev(post, pev_iuser2, g_order[u] == ST_ORDER_BOARD ? ST_ORDER_MOVE : (g_order[u] == ST_ORDER_UNLOAD ? ST_ORDER_HOLD : g_order[u]));
 	set_pev(post, pev_iuser3, (g_order[u] == ST_ORDER_ATTACK || g_order[u] == ST_ORDER_FOLLOW) ? g_target[u] : 0);
 	set_pev(post, pev_iuser4, g_serial);

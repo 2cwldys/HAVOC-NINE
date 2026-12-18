@@ -1,12 +1,12 @@
 diff --git a/dlls/bot.cpp b/dlls/bot.cpp
-index 6dff454..383dffb 100644
+index 0e4c868..f3f1f35 100644
 --- a/dlls/bot.cpp
 +++ b/dlls/bot.cpp
 @@ -636,13 +636,51 @@ namespace
  		return pRec->fHurtUntil > fNow;
  	}
  
-+	// VEHICLES (CHANGE 30): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
++	// VEHICLES (CHANGE 31): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
 +	bool StratIsVehicle(const edict_t* pEnt)
 +	{
 +		if (pEnt == nullptr || pEnt->free)
@@ -61,7 +61,7 @@ index 6dff454..383dffb 100644
  		const char* szClassname = STRING(pEnt->v.classname);
  
 +		if (StratIsVehicle(pEnt))
-+			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 30)
++			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 31)
 +
  		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
  			return nullptr;
@@ -100,7 +100,7 @@ index 6dff454..383dffb 100644
  			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
  				ObjAddBuilding(pEnt, fNow, false);
  
-+			// the command truck from M3: reTS's h9_veh_truck (CHANGE 30)
++			// the command truck from M3: reTS's h9_veh_truck (CHANGE 31)
 +			pEnt = nullptr;
 +
 +			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "h9_veh_truck")) != nullptr)
@@ -113,14 +113,14 @@ index 6dff454..383dffb 100644
  		return;
  	}
  
-+	// Strategy's vehicle seats (CHANGE 30): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
++	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
 +	if (gBotGlobals.IsMod(MOD_TS) && StratOn() && VehThink())
 +		return;
 +
  	// Haven't added another goal waypoint to our list of failed waypoint goals
  	// Clear the list so we have a chance of checking them again to see if we dont
  	// fail them next time
-@@ -12570,7 +12625,7 @@ edict_t* CBot::FindEnemy()
+@@ -12571,7 +12626,7 @@ edict_t* CBot::FindEnemy()
  		{
  			//pEntity = tempStack.ChooseFromStack();
  
@@ -129,11 +129,11 @@ index 6dff454..383dffb 100644
  			{
  				if (IsEnemy(pEntity))
  				{
-@@ -12837,6 +12892,183 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
+@@ -12838,6 +12893,183 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
  //
  // return true if pEntity is an enemy and can be damaged
  // return false if not.
-+// STRATEGY'S VEHICLE SEATS (CHANGE 30). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
++// STRATEGY'S VEHICLE SEATS (CHANGE 31). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
 +// not solid and noclip, holds it at its seat and is its owner. Here it rides: no walk, no use key (the vehicle reads that as getting
 +// out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
 +// (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
@@ -313,11 +313,11 @@ index 6dff454..383dffb 100644
  bool CBot::IsEnemy(edict_t* pEntity)
  {
  	//	int iUser3 = pEntity->v.iuser3;
-@@ -13047,6 +13279,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
+@@ -13048,6 +13280,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
  				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
  					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
  
-+			// A vehicle of Strategy (CHANGE 30): the other side's, standing; shot, as a building, when nobody else is in sight
++			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight
 +			if (StratIsVehicle(pEntity) && StratOn())
 +				return StratVehicleIsEnemy(pEntity, pev->team);
 +
@@ -325,28 +325,28 @@ index 6dff454..383dffb 100644
  			{
  				edict_t* pPlayer = nullptr;
 diff --git a/dlls/bot.h b/dlls/bot.h
-index 09d4fdf..e45103b 100644
+index aa8113f..f71ef00 100644
 --- a/dlls/bot.h
 +++ b/dlls/bot.h
 @@ -3898,6 +3898,9 @@ public:
  	void EnemyDown(edict_t* pEnemy);
  	bool IsEnemy(edict_t* pEntity);
  
-+	// Strategy's vehicle seats (CHANGE 30): a seated bot rides, and a gunner aims and fires; true while it sits in one
++	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner aims and fires; true while it sits in one
 +	bool VehThink();
 +
  	// FREE LOCAL MEMORY
  	// free memory of structures inside the bot
  	// do NOT call within bot functions
 diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
-index bbb4771..e8c443c 100644
+index a47a516..9cf55dc 100644
 --- a/dlls/bot_objective.h
 +++ b/dlls/bot_objective.h
 @@ -29,8 +29,10 @@ namespace objplan
  	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
  
  	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
-+	// M3 (CHANGE 30): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
++	// M3 (CHANGE 31): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
 +	// BK_TRUCK (stratKindState in bot.cpp)
  	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
 -		BK_LAB = 10, BK_LAST = 10 };
@@ -358,7 +358,7 @@ index bbb4771..e8c443c 100644
  		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
  	}
  
-+	// VEHICLE SEATS (CHANGE 30). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
++	// VEHICLE SEATS (CHANGE 31). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
 +	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
 +	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
 +	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).

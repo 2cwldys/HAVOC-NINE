@@ -579,7 +579,7 @@ forward st_unit_order_end(unit, kind, reason);
 // vehicle and seats it with st_vehicle_board(unit, ent, seat): an RCBot is a player, and takes the seat st_factory.inc's St_AiSeat picks
 // (passengers first, the APC's seats 3 to 8 and the truck's 3 and 4, then the gunner's seat 2, then a gun of his own, the tank's 3; never
 // the driver's in this pass); it gets out with st_vehicle_unboard(unit) at its unload point or on the order. In a seat the patched rcbot
-// (CHANGE 30) rides as a passenger, and as a gunner aims the seat's gun at the enemies it sees and fires. An msscript soldier is not a
+// (CHANGE 31) rides as a passenger, and as a gunner aims the seat's gun at the enemies it sees and fires. An msscript soldier is not a
 // player: st_vehicle_board answers 0 for it and st_units refuses the order (msscript's soldier would need an order of its own that parks
 // and hides its body: a later pass). A unit's seat is read back with st_vehicle_seat. h9_veh_driver keeps a driver's seat for one player
 // (the command truck's for its commander).

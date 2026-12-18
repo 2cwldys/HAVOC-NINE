@@ -486,7 +486,7 @@ namespace
 	// CBot::ObjPlay, says what a bot does with its post.
 	static_assert(MAX_PLAYERS <= objplan::MAX_BOTS, "the planner has a place for every player slot");
 
-	constexpr int OBJ_MAX_ROWS = 96;                  // objectives read from the map at once (48 before Strategy's buildings, CHANGE 28)
+	constexpr int OBJ_MAX_ROWS = 96;                  // objectives read from the map at once (48 before Strategy's buildings, CHANGE 29)
 	constexpr int OBJ_RING_WPTS = 12;                 // waypoints inside a ring that a bot may stand on
 	constexpr int OBJ_MAX_BLOCKED = 4;                // objectives one bot has given up at a time
 	constexpr int OBJ_FREE_PCT = 25;                  // percent of a side's bots left to fight and roam as before
@@ -538,7 +538,7 @@ namespace
 
 	ObjWorld g_Obj;
 
-	// STRATEGY (CHANGE 28). docs\BOT_OBJECTIVES.txt 2.5 and 2.6: st_zones publishes each zone as Assault's ring (tsm_cap) with the sides
+	// STRATEGY (CHANGE 29). docs\BOT_OBJECTIVES.txt 2.5 and 2.6: st_zones publishes each zone as Assault's ring (tsm_cap) with the sides
 	// that may move it now (iuser4) and its neutral defenders alive inside it (fuser4); st_build makes every building, frame, barricade
 	// and command truck an st_building (an MG Tower a turret) with its side in team, its kind in iuser1 and its state in iuser2 (0 a
 	// frame, 1 finished, 2 being razed, 3 a wreck). While the map is played as Strategy (tsm_enabled on, tsm_pres_mode "strategy"):
@@ -636,7 +636,7 @@ namespace
 		return pRec->fHurtUntil > fNow;
 	}
 
-	// VEHICLES (CHANGE 30): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
+	// VEHICLES (CHANGE 31): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
 	bool StratIsVehicle(const edict_t* pEnt)
 	{
 		if (pEnt == nullptr || pEnt->free)
@@ -717,13 +717,13 @@ namespace
 		int iNextBlock = 0;
 		int iBlockedObj[OBJ_MAX_BLOCKED] = { 0, 0, 0, 0 };
 		float fBlockedUntil[OBJ_MAX_BLOCKED] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		bool bCmd = false;                 // the post is the commander's order (CHANGE 29), not the plan's
+		bool bCmd = false;                 // the post is the commander's order (CHANGE 30), not the plan's
 		int iCmdSerial = 0;                // and that order's serial
 	};
 
 	ObjBot g_ObjBot[MAX_PLAYERS + 1];
 
-	// COMMANDED ORDERS (CHANGE 29). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
+	// COMMANDED ORDERS (CHANGE 30). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
 	// of its own, classname st_order (objplan::Order says its fields; docs\BOT_OBJECTIVES.txt 2.7). Read once a second, only while the
 	// map is played as Strategy (StratOn). A bot with an order plays it ahead of the plan (CBot::ObjRunTask), whatever
 	// tsm_bot_objectives says, and the plan leaves it out; with none it plays the objectives as before. The plugin ends an order
@@ -823,7 +823,7 @@ namespace
 		const char* szClassname = STRING(pEnt->v.classname);
 
 		if (StratIsVehicle(pEnt))
-			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 30)
+			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 31)
 
 		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
 			return nullptr;
@@ -1001,12 +1001,12 @@ namespace
 		o.nIn[1] = static_cast<int>(v.vuser1.x + 0.5f);
 		o.nIn[2] = static_cast<int>(v.vuser1.y + 0.5f);
 
-		// Strategy's own (CHANGE 28): the sides that may move it now, and its neutral defenders alive inside it
+		// Strategy's own (CHANGE 29): the sides that may move it now, and its neutral defenders alive inside it
 		if (mode == objplan::MODE_STRATEGY)
 		{
 			o.mayTake = v.iuser4 & 3;
 			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
-			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 29
+			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 30
 		}
 
 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
@@ -1111,7 +1111,7 @@ namespace
 		o.pathable = g_Obj.iNearWpt[iRow] != -1;
 	}
 
-	// The waypoints around a building of Strategy (CHANGE 28): up to OBJ_RING_WPTS of those between ST_BLD_WPT_NEAREST and
+	// The waypoints around a building of Strategy (CHANGE 29): up to OBJ_RING_WPTS of those between ST_BLD_WPT_NEAREST and
 	// ST_BLD_WPT_FARTHEST from its box across the floor, and within OBJ_WPT_Z_RANGE of a standing player's height at its foot, the
 	// nearest the box first.
 	void ObjFillBuildingWaypoints(const int iRow, const edict_t* pEnt)
@@ -1353,7 +1353,7 @@ namespace
 			b.planOk = !bot.IsRoamer() && bot.getSquad() == nullptr && !(bot.pev->flags & FL_FROZEN);
 			b.busy = bot.m_pEnemy != nullptr || bot.m_Tasks.HasTask(BOT_TASK_NORMAL_ATTACK);
 			b.canTake = !g_Obj.bStock || brief::canTakeFlag(bot.pev->maxspeed);
-			b.commanded = CmdOf(iSlot) != nullptr;   // CHANGE 29
+			b.commanded = CmdOf(iSlot) != nullptr;   // CHANGE 30
 
 			if (st.bRunning)
 			{
@@ -1688,7 +1688,7 @@ namespace
 		else if (std::strcmp(szMode, "ctf") == 0)
 			g_Obj.mode = objplan::MODE_CTF;
 		else if (std::strcmp(szMode, "strategy") == 0)
-			g_Obj.mode = objplan::MODE_STRATEGY;   // CHANGE 28
+			g_Obj.mode = objplan::MODE_STRATEGY;   // CHANGE 29
 
 		const float fPad = CVAR_GET_FLOAT("tsm_cf_pad_radius");
 
@@ -1712,7 +1712,7 @@ namespace
 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
 				ObjAddBuilding(pEnt, fNow, false);
 
-			// the command truck from M3: reTS's h9_veh_truck (CHANGE 30)
+			// the command truck from M3: reTS's h9_veh_truck (CHANGE 31)
 			pEnt = nullptr;
 
 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "h9_veh_truck")) != nullptr)
@@ -4515,7 +4515,7 @@ void CBot::Think()
 		return;
 	}
 
-	// Strategy's vehicle seats (CHANGE 30): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
+	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
 	if (gBotGlobals.IsMod(MOD_TS) && StratOn() && VehThink())
 		return;
 
@@ -4816,11 +4816,12 @@ void CBot::Think()
 			}
 
 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
+			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
 			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
 			{
-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(0) * 35)));
-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(1) * 35)));
-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(2) * 35)));
+				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
+				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
+				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(2)));
 			}
 
 			RemoveCondition(BOT_CONDITION_DONT_CLEAR_OBJECTIVES);
@@ -5177,7 +5178,7 @@ void CBot::Think()
 			UpdateCondition(BOT_CONDITION_SEE_NEXT_WAYPOINT);
 			m_fLastSeeWaypoint = 0.0f;
 
-			// Strategy (CHANGE 28): a barricade is no brush, so the line above passes through it. A barricade of the other side's
+			// Strategy (CHANGE 29): a barricade is no brush, so the line above passes through it. A barricade of the other side's
 			// (or nobody's) close in the way is remembered as a breakable door is, and IsEnemy has the bot shoot it down.
 			const int iSelf = ENTINDEX(m_pEdict);
 
@@ -6878,13 +6879,13 @@ bool CBot::MechFire()
 // RETURN it when dropped, HUNT the carrier of it. A bot is sent to take a flag only with the 20 free inventory slots TS asks for
 // (canTakeFlag, read from the speed the game gave it). The restraint, the task and the walk are CHANGE 11's.
 
-// The building an attacker of Strategy was sent for, when it is at that post (CHANGE 28); nullptr else.
+// The building an attacker of Strategy was sent for, when it is at that post (CHANGE 29); nullptr else.
 edict_t* StratAttackTarget(const int iIndex)
 {
 	if (iIndex < 1 || iIndex > MAX_PLAYERS)
 		return nullptr;
 
-	// the building the commander sent it for (CHANGE 29)
+	// the building the commander sent it for (CHANGE 30)
 	if (const objplan::Order* pCmd = CmdOf(iIndex))
 		return CmdBuilding(*pCmd);
 
@@ -6909,7 +6910,7 @@ bool CBot::ObjPlay() const
 	if (!gBotGlobals.IsMod(MOD_TS) || m_pEdict == nullptr || pev == nullptr || IsRoamer() || (pev->flags & FL_FROZEN))
 		return false;
 
-	// a bot under the commander's order plays it, whatever the objectives' switch says (CHANGE 29)
+	// a bot under the commander's order plays it, whatever the objectives' switch says (CHANGE 30)
 	if (CmdOf(ENTINDEX(m_pEdict)) != nullptr)
 		return true;
 
@@ -6940,7 +6941,7 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
 
-	// the commander's order, ahead of the plan (CHANGE 29)
+	// the commander's order, ahead of the plan (CHANGE 30)
 	if (const objplan::Order* pCmd = CmdOf(iIndex))
 	{
 		// a wave of orders asks for its paths over a few seconds, as a wave of posts does (ObjNow starts the count again each second)
@@ -7084,7 +7085,7 @@ void CBot::ObjUpkeep()
 
 	st.fNextAdopt = fNow + 1.0f;
 
-	// a post in the plan, or the commander's order (CHANGE 29), and the bot out on a stock walk: nothing else queued that matters
+	// a post in the plan, or the commander's order (CHANGE 30), and the bot out on a stock walk: nothing else queued that matters
 	const objplan::Assign& a = ObjNow().assign[iIndex];
 	const bool bCmd = CmdOf(iIndex) != nullptr;
 
@@ -7141,7 +7142,7 @@ void CBot::ObjRunTask(bool& bDone)
 		return;
 	}
 
-	// the commander's order (CHANGE 29): one that ended, a new one, or one that comes over a post of the plan ends the task, and the
+	// the commander's order (CHANGE 30): one that ended, a new one, or one that comes over a post of the plan ends the task, and the
 	// next think starts what is due
 	const objplan::Order* pCmd = CmdOf(iIndex);
 
@@ -7189,9 +7190,9 @@ void CBot::ObjRunTask(bool& bDone)
 	bool bStay = false;                              // it stays near the mark and follows when it gets far
 	int iRing = -1;                                  // the row whose waypoints it may stand on
 	bool bShuffle = true;                            // at its mark it walks among the row's waypoints now and then
-	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 28)
+	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 29)
 	Vector vFace(0, 0, 0);
-	bool bUse = false;                               // at its mark it holds the use key (CHANGE 28)
+	bool bUse = false;                               // at its mark it holds the use key (CHANGE 29)
 	int iNearWpt = -1;                               // the waypoint nearest the mark, for a mark with no ring
 	bool bNearestNow = false;                        // that waypoint is worked out from where the mark is now (a carrier, an order)
 	bool bBuildGoals = false;                        // a builder: it walks to one of the few waypoints nearest its frame
@@ -7200,7 +7201,7 @@ void CBot::ObjRunTask(bool& bDone)
 
 	if (st.bCmd)
 	{
-		// the commander's order (CHANGE 29): a point, a zone, a building or a player of the side; objplan::orderShape says how
+		// the commander's order (CHANGE 30): a point, a zone, a building or a player of the side; objplan::orderShape says how
 		const objplan::Order& c = *pCmd;
 		const objplan::OrderShape s = objplan::orderShape(c);
 
@@ -7333,7 +7334,7 @@ void CBot::ObjRunTask(bool& bDone)
 		break;
 	}
 
-	// Strategy's buildings (CHANGE 28)
+	// Strategy's buildings (CHANGE 29)
 	case objplan::R_ATTACK:
 	case objplan::R_DEFEND:
 	case objplan::R_BUILD:
@@ -7438,7 +7439,7 @@ void CBot::ObjRunTask(bool& bDone)
 		StopMoving();
 		m_CurrentLookTask = BOT_LOOK_TASK_LOOK_AROUND;
 
-		// a builder or an attacker of Strategy looks at its building; a builder holds the use key on it (CHANGE 28)
+		// a builder or an attacker of Strategy looks at its building; a builder holds the use key on it (CHANGE 29)
 		if (bFace)
 		{
 			CBotTask* pPost = m_Tasks.CurrentTask();
@@ -7477,7 +7478,7 @@ void CBot::ObjRunTask(bool& bDone)
 	{
 		if (iRing >= 0 && world.nWpt[iRing] > 0)
 		{
-			// a builder walks to one of the waypoints nearest its frame (CHANGE 28), the others spread over the ring
+			// a builder walks to one of the waypoints nearest its frame (CHANGE 29), the others spread over the ring
 			const int nGoals = bBuildGoals ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
 
 			iGoal = world.iWpt[iRing][iIndex % nGoals];
@@ -7539,7 +7540,7 @@ void CBot::ObjRunTask(bool& bDone)
 	}
 	else if (fNow - st.fProgressTime > OBJ_PROGRESS_TIME)
 	{
-		// an order is never given up (the plugin lets it lapse): a new path is asked for (CHANGE 29)
+		// an order is never given up (the plugin lets it lapse): a new path is asked for (CHANGE 30)
 		if (st.bCmd)
 		{
 			st.iGoalWpt = -1;
@@ -7576,7 +7577,7 @@ bool CBot::WantToFindEnemy() const
 {
 	if (gBotGlobals.IsMod(MOD_TS)) {
 		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11), nor one on its way under a
-		// move order (CHANGE 29)
+		// move order (CHANGE 30)
 		if (ObjCarrierRuns() || CmdQuiet(m_pEdict))
 			return false;
 
@@ -12615,7 +12616,7 @@ edict_t* CBot::FindEnemy()
 		m_pVisibles->resetIter();
 		//return NULL;
 
-		// Strategy (CHANGE 28): the other side's buildings are shot only when no other enemy is in sight, the nearest first; the one
+		// Strategy (CHANGE 29): the other side's buildings are shot only when no other enemy is in sight, the nearest first; the one
 		// shot last is not passed over, as the other enemies are when TS looks again
 		const bool bStrat = gBotGlobals.IsMod(MOD_TS) && StratOn();
 		edict_t* pBuilding = nullptr;
@@ -12754,7 +12755,7 @@ edict_t* CBot::FindEnemy()
 			}
 		}
 
-		// Strategy (CHANGE 28): a building of the other side when nothing else is in sight; at an ATTACK post, the building it was
+		// Strategy (CHANGE 29): a building of the other side when nothing else is in sight; at an ATTACK post, the building it was
 		// sent for, in clear sight
 		if (m_pEnemy == nullptr && pBuilding != nullptr)
 			m_pEnemy = pBuilding;
@@ -12892,7 +12893,7 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
 //
 // return true if pEntity is an enemy and can be damaged
 // return false if not.
-// STRATEGY'S VEHICLE SEATS (CHANGE 30). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
+// STRATEGY'S VEHICLE SEATS (CHANGE 31). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
 // not solid and noclip, holds it at its seat and is its owner. Here it rides: no walk, no use key (the vehicle reads that as getting
 // out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
 // (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
@@ -13084,7 +13085,7 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	if (EntityIsHostileMonster(pEntity))
 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
 
-	// Strategy (CHANGE 28): a neutral defender (a soldier of side 99) and a soldier of the other side are enemies on sight; one of its
+	// Strategy (CHANGE 29): a neutral defender (a soldier of side 99) and a soldier of the other side are enemies on sight; one of its
 	// own side is left to the rule below
 	if (EntityIsSoldier(pEntity) && StratOn() && !IsRoamer())
 	{
@@ -13274,12 +13275,12 @@ bool CBot::IsEnemy(edict_t* pEntity)
 				return pev->team > 0 && pEntity->v.team > 0 && pev->team != pEntity->v.team;
 
 			// A building of Strategy (st_build's st_building: a frame, a building, a barricade, the command truck): the other side's,
-			// as its turret is; a barricade only when it stands in the way (CHANGE 28). Only while the map is played as Strategy.
+			// as its turret is; a barricade only when it stands in the way (CHANGE 29). Only while the map is played as Strategy.
 			if (std::strcmp(szClassname, "st_building") == 0 && StratOn())
 				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
 					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
 
-			// A vehicle of Strategy (CHANGE 30): the other side's, standing; shot, as a building, when nobody else is in sight
+			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight
 			if (StratIsVehicle(pEntity) && StratOn())
 				return StratVehicleIsEnemy(pEntity, pev->team);
 
@@ -14833,7 +14834,7 @@ bool CBot::WantToFollowEnemy(const edict_t* pEnemy) const
 // might want to add a few more things to it though
 {
 	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11); one under the commander's order not past its
-	// leash, and a holder none (CHANGE 29)
+	// leash, and a holder none (CHANGE 30)
 	if (ObjCarrierRuns() || !CmdMayChase(m_pEdict, pEnemy))
 		return false;
 

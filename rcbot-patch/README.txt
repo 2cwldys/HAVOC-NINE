@@ -61,17 +61,20 @@ with this install -- with additive changes:
      enemy (see CHANGE 25)
  21. No mech models: a bot never picks one of the Mech Warrior mode's player models (mech_bm_bot, mech_ins_bot, mech_msr_bot) for
      itself, so no bot walks as a mech in deathmatch; the modes that have mechs dress them through ts_matchmode as before (see CHANGE 27)
- 22. Strategy: on a Strategy map (tsm_pres_mode "strategy") the bots take, retake and hold the zones as Assault's points, leave out a zone
+ 22. No briefcase for a bot: a bot's learned weapon choice never hands it TS's briefcase (weapon 29), which looked like a combat knife,
+     walked as the briefcase and, dropped where the bot died, put the briefcase in the hands of the player who walked over it (see
+     CHANGE 28)
+ 23. Strategy: on a Strategy map (tsm_pres_mode "strategy") the bots take, retake and hold the zones as Assault's points, leave out a zone
      their side may not take now, clear a defended zone in a group, attack the other side's command truck and barracks, shoot its
      buildings when nobody else is in sight, defend their own buildings under attack, and build their side's frames by holding the use
-     key on them; the posts grow with the side for 64 to 128 players (see CHANGE 28)
- 23. Commanded orders: on a Strategy map a bot the commander has ordered (st_units.amxx publishes an st_order entity for it) plays
+     key on them; the posts grow with the side for 64 to 128 players (see CHANGE 29)
+ 24. Commanded orders: on a Strategy map a bot the commander has ordered (st_units.amxx publishes an st_order entity for it) plays
      the order ahead of its objectives -- move, attack-move, attack a building, capture a zone, defend, hold, follow -- and is left
-     out of the plan; a defended zone is cleared by a side the map's links join to it (see CHANGE 29)
- 24. Vehicle seats: on a Strategy map a bot st_units.amxx seats in a vehicle (the commander's board order) rides there, and in a
+     out of the plan; a defended zone is cleared by a side the map's links join to it (see CHANGE 30)
+ 25. Vehicle seats: on a Strategy map a bot st_units.amxx seats in a vehicle (the commander's board order) rides there, and in a
      gunner's seat aims the seat's gun at the enemies it sees and fires; the command truck (reTS's h9_veh_truck) is still the truck
      the bots attack and defend, the other side's vehicles are enemies, and the Vehicle Factory and the Repair Depot are buildings of
-     the plan (see CHANGE 30)
+     the plan (see CHANGE 31)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1131,7 +1134,36 @@ yet seen in a game.
 
 
 ===============================================================================
-CHANGE 28: STRATEGY -- ZONES, BUILDINGS AND FRAMES (rcbot-ts-strategy.patch)
+CHANGE 28: NO BRIEFCASE IN A BOT'S WEAPON PICK (rcbot-ts-weaponpick.patch)
+===============================================================================
+
+    H9_TSBotWeapon (bot_weapons.h, new) and CBot::Think's weapon choice (bot.cpp)
+
+A TS bot takes three weapons each life from its learned weapon choice: three values from 0 to 1 (tsweaps.rld). Stock RCBot
+took each value times 35 as the weapon id itself and gave it with a ts_groundweapon of that id (UTIL_makeTSweapon), so every
+id from 0 to 35 came up, 29 as often as any gun. 29 is not a gun: it is TS's briefcase (reTS TSW_FLAG, the "C4" of RCBot's
+TSWeapon list), the flag of TS 3.0's capture game, and TS gives it the combat knife's models (v_knife, p_knife, w_knife) and
+the briefcase's own walk (briefcase_idle). Seen in a game (2026-12-18, deathmatch on a stock ts_ map): a bot held what looked
+like a combat knife and walked as the briefcase; where it died it left a "knife" (w_knife.mdl, a TSWorldGun of type 29), and
+the player who walked over it got it by touch (TS picks type 29 up on touch, everything else with use), bare-handed so it went
+to his hands: the weapon box said Briefcase and he walked as the briefcase. About one bot life in twelve carried one.
+
+Now the value picks a place in H9_TSBotWeapon's table s_H9TSBotPick, which is TS's ids 0 to 35 in order, so the weapon a
+learned value gave before is the weapon it gives now, except the briefcase's place (29), which gives the combat knife: the
+models it wore and the slash it struck with (fire type 11 slashes as the knife does), so what the bots learned of it still
+holds. A value outside 0 to 1 is held to the ends. The admin command "rcbot givetsweapon N" still gives exactly N.
+
+tools\weapon_tables_check.py reads the table: 36 places, none the briefcase (TSW_FLAG from reTS's ts_weapon_info.h), 38 or
+past TSW_COUNT, and it fails a UTIL_makeTSweapon call that makes an id of a learned value without H9_TSBotWeapon. The game
+library is unchanged: a map's own ts_groundweapon of 29 (TS's) and the capture game's flag are as before.
+
+Tested: weapon_tables_check passes on this source and fails on the source before (the three calls) and on a table that holds
+29; built (MetaMod Release, toolset v143); the twenty-four patches applied in order give rcbot-patch\src file for file. Not
+yet seen in a game.
+
+
+===============================================================================
+CHANGE 29: STRATEGY -- ZONES, BUILDINGS AND FRAMES (rcbot-ts-strategy.patch)
 ===============================================================================
 
     objplan::strategyDemands, strategyScale, roleValid, plan, MODE_STRATEGY, K_BUILDING, R_ATTACK, R_DEFEND, R_BUILD (bot_objective.h);
@@ -1195,11 +1227,11 @@ Not done, and for later:
   - An "under attack" mark on the building itself (st_build's g_last_hit, say as fuser2, the time of the last hit) would replace the
     health watch. The links of a defended zone are not published (iuser4 is 0 while defenders live, whatever the links), so a
     defended zone is chosen by its nearness to the side's own; st_zones could publish the linked sides in another field.
-  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played. (The orders are CHANGE 29's, and so
+  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played. (The orders are CHANGE 30's, and so
     are the links of a defended zone.)
 
 ===============================================================================
-CHANGE 29: STRATEGY -- THE COMMANDER'S ORDERS (rcbot-ts-orders.patch)
+CHANGE 30: STRATEGY -- THE COMMANDER'S ORDERS (rcbot-ts-orders.patch)
 ===============================================================================
 
     objplan::Order, OrderKind, orderPlayable, orderFor, OrderShape, orderShape, orderMayChase, orderSeeksFight, Bot::commanded,
@@ -1246,7 +1278,7 @@ moved.
 THE LINKS OF A DEFENDED ZONE. st_zones publishes the sides the map's links join to a zone in the ring's vuser2 x (bit 1 side 1,
 bit 2 side 2), defenders or not (commit fefbc8b8). strategyDemands now gives CLEAR posts only to a defended zone linked to the side,
 the nearest the side's own first; one no link joins to the side is not cleared, since taking it would not be allowed after. Where no
-ring publishes links (every vuser2 0: an st_zones before them) the nearest are cleared, as in CHANGE 28. Obj::links is 3 in every
+ring publishes links (every vuser2 0: an st_zones before them) the nearest are cleared, as in CHANGE 29. Obj::links is 3 in every
 other mode, so nothing changes there.
 
 Log: "[RCBOT CMD] bot N (side S) takes order K (serial X) at x y z", the first 60 of a map.
@@ -1263,7 +1295,7 @@ Not done, and for later:
     death; rcbot itself does not tie an order to a life.
 
 ===============================================================================
-CHANGE 30: STRATEGY -- VEHICLE SEATS (rcbot-ts-vehicles.patch)
+CHANGE 31: STRATEGY -- VEHICLE SEATS (rcbot-ts-vehicles.patch)
 ===============================================================================
 
     objplan::VT_*, SR_*, VTK_*, vehSeats, vehSeatRole, vehSeatFires, vehRange, vehTargetScore, vehMayFire, vehUseSecond, BK_FACTORY,
@@ -1274,7 +1306,7 @@ CHANGE 30: STRATEGY -- VEHICLE SEATS (rcbot-ts-vehicles.patch)
 Strategy's M3 second pass (docs\STRATEGY.txt 8.10.7, 14.3) makes st_units' BOARD and UNLOAD live. reTS's vehicles (h9_veh_tank,
 h9_veh_apc, h9_veh_truck; iuser1 the type, iuser3 1 once a wreck, euser1..4 the players in seats 1..4) seat a player by hiding him,
 making him not solid and noclip, holding him at the seat and becoming his owner. st_units walks a bot ordered to board to the vehicle
-(published to rcbot as a move order to it, CHANGE 29) and seats it (st_vehicle_board) in the seat include\st_factory.inc's St_AiSeat
+(published to rcbot as a move order to it, CHANGE 30) and seats it (st_vehicle_board) in the seat include\st_factory.inc's St_AiSeat
 picks: a passenger's, then the gunner's, then the tank commander's gun; never the driver's in this pass.
 
 A SEATED BOT (CBot::VehThink, while StratOn: pev->owner a vehicle, the bot EF_NODRAW) does nothing else of its think: it walks
@@ -1291,7 +1323,7 @@ nowhere, presses no use key (the vehicle reads use as getting out) and no jump, 
     later pass).
 
 THE TRUCK AND THE VEHICLES AS TARGETS. The command truck is reTS's h9_veh_truck from this pass (st_build). StratKindState reads it as a
-building of kind 1 (BK_TRUCK), finished or (iuser3) a wreck, so the ATTACK and DEFEND posts of CHANGE 28 and an attack order of CHANGE
+building of kind 1 (BK_TRUCK), finished or (iuser3) a wreck, so the ATTACK and DEFEND posts of CHANGE 29 and an attack order of CHANGE
 29 (CmdBuilding) go for it as before; the scan of ObjRefresh reads h9_veh_truck beside st_building. IsEnemy takes the other side's
 standing vehicle for an enemy, and FindEnemy shoots it, as a building, only when nobody else is in sight (bullets do a tenth to it).
 BK_LAST is 14: the Vehicle Factory (13) and the Repair Depot (14) are built, defended and attacked as the other buildings.
@@ -1308,6 +1340,14 @@ Not done, and for later:
   - Driving: a bot in the driver's seat (follow waypoints to an ordered point with the vehicle's handling).
   - msscript's soldiers in seats (they are not players: msscript needs an order that parks and hides the body).
   - A gunner leads no moving target and knows nothing of the turret's limits (an elevation it cannot reach just misses).
+
+After the merge of origin/main (2026-12-18): CHANGES 29 to 31 were the strategy-mode branch's CHANGES 28 to 30, made before main's
+CHANGE 28 (rcbot-ts-weaponpick.patch). They now come after it: their three patches are rebased onto the twenty-four patches'
+source, the CHANGE numbers in their comments moved up by one, and nothing else in them changed. The twenty-seven applied in order
+to a fresh v1.51b13 give rcbot-patch\src file for file, and the four last reverse cleanly from the result. Tested:
+test_bot_objective 176 checks and test_bot_briefcase 205 checks, 0 failed; weapon_tables_check passes; built (MetaMod Release,
+Win32, toolset v143, 531456 bytes, SHA256 4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC) under the heavy-job
+lock at below-normal priority. Not yet seen in a game.
 
 ===============================================================================
 REBUILDING
@@ -1339,19 +1379,21 @@ REBUILDING
     git apply rcbot-ts-joinload.patch
     git apply rcbot-xash.patch
     git apply rcbot-ts-models.patch
+    git apply rcbot-ts-weaponpick.patch
     git apply rcbot-ts-strategy.patch
     git apply rcbot-ts-orders.patch
     git apply rcbot-ts-vehicles.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-six together give, file for file, the source in src\;
+In this order. The twenty-seven together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
-with --index, all but the last four (models, strategy, orders, vehicles), whose lines carry CRLF:
-apply those to the working tree, without --index. The shipped rcbot_mm.dll (and
-rcbot_mm.dll.patch) is the build of all twenty-six, CHANGE 30 included.
+with --index, all but models, strategy, orders and vehicles, whose lines carry CRLF:
+apply those to the working tree, without --index (all twenty-seven applied to the working
+tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
+the build of all twenty-seven, CHANGE 31 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28, 29 and 30, were made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

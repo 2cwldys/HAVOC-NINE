@@ -21,7 +21,7 @@ namespace objplan
 	constexpr int MAX_BOTS = 128;     // a slot count, as MAX_PLAYERS in bot_const.h
 	constexpr int MAX_DEMANDS = 96;   // posts one side asks for at once
 
-	// MODE_STRATEGY (CHANGE 28): Strategy's zones, read as Assault's points, and its buildings (st_zones, st_build)
+	// MODE_STRATEGY (CHANGE 29): Strategy's zones, read as Assault's points, and its buildings (st_zones, st_build)
 	enum Mode : std::uint8_t { MODE_NONE = 0, MODE_ASSAULT, MODE_UPLINK, MODE_CTF, MODE_STRATEGY };
 
 	// The kinds of objective. A point is one of Assault's (and a zone of Strategy's), a zone one of the Uplink's; the uplink and
@@ -29,7 +29,7 @@ namespace objplan
 	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
 
 	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
-	// M3 (CHANGE 30): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
+	// M3 (CHANGE 31): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
 	// BK_TRUCK (stratKindState in bot.cpp)
 	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
 		BK_LAB = 10, BK_FACTORY = 13, BK_DEPOT = 14, BK_LAST = 14 };
@@ -41,7 +41,7 @@ namespace objplan
 		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
 	}
 
-	// VEHICLE SEATS (CHANGE 30). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
+	// VEHICLE SEATS (CHANGE 31). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
 	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
 	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
 	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
@@ -118,7 +118,7 @@ namespace objplan
 	//   HUNT    goes after the other side's carrier
 	//   RETURN  walks onto its own side's dropped flag
 	//   GUARD   stands near its own flag at its pad
-	// Strategy's (CHANGE 28); CLEAR there is a zone whose neutral defenders still live: the bots go in together and kill them
+	// Strategy's (CHANGE 29); CLEAR there is a zone whose neutral defenders still live: the bots go in together and kill them
 	//   ATTACK  goes near the other side's command truck or a barracks of it and shoots it
 	//   DEFEND  stands by a building of its side that is being hurt
 	//   BUILD   walks up to a frame of its side and holds the use key on it (st_build counts it as a builder)
@@ -162,12 +162,12 @@ namespace objplan
 		float padReach = 0.0f;    // a flag: how near its pad counts as at it, 0 for the setting's (tsm_cf_pad_radius)
 		bool scoreReady = false;  // a flag, ST_CARRIED: its carrier would score at his pad now
 		bool pathable = true;     // a waypoint leads to it
-		// Strategy (CHANGE 28). A zone: the sides that may move it now (st_zones' iuser4: bit 1 side 1, bit 2 side 2; 3, both, in
+		// Strategy (CHANGE 29). A zone: the sides that may move it now (st_zones' iuser4: bit 1 side 1, bit 2 side 2; 3, both, in
 		// every other mode, so nothing changes there) and its neutral defenders alive inside it (fuser4). A building: its kind
 		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
 		int mayTake = 3;
 		int defenders = 0;
-		// Strategy (CHANGE 29): the sides the map's links join to a zone (st_zones' vuser2 x: bit 1 side 1, bit 2 side 2), whether
+		// Strategy (CHANGE 30): the sides the map's links join to a zone (st_zones' vuser2 x: bit 1 side 1, bit 2 side 2), whether
 		// or not defenders live in it; 3 in every other mode. A defended zone is cleared by a side it is linked to
 		int links = 3;
 		int bkind = 0;
@@ -187,7 +187,7 @@ namespace objplan
 		Role curRole = R_NONE;
 		int curTarget = 0;
 		int carryingObj = 0;      // id of the uplink or flag it carries, else 0
-		bool commanded = false;   // Strategy's commander has given it an order (CHANGE 29): it is no bot of the plan, and counts
+		bool commanded = false;   // Strategy's commander has given it an order (CHANGE 30): it is no bot of the plan, and counts
 		                          // in a ring as a player does
 	};
 
@@ -581,7 +581,7 @@ namespace objplan
 		return n;
 	}
 
-	// Strategy (CHANGE 28): how much a side's posts are scaled up for its size. 1 up to 23 bots a side, 2 up to 39, 3 up to 55, 4 at 56
+	// Strategy (CHANGE 29): how much a side's posts are scaled up for its size. 1 up to 23 bots a side, 2 up to 39, 3 up to 55, 4 at 56
 	// to 71 (a server of 128 players, 64 a side), and so on.
 	inline int strategyScale(const int nSide)
 	{
@@ -608,7 +608,7 @@ namespace objplan
 		return best;
 	}
 
-	// Strategy's posts for one side (CHANGE 28; docs\BOT_OBJECTIVES.txt 2.5, 2.6). The zones are Assault's points, as
+	// Strategy's posts for one side (CHANGE 29; docs\BOT_OBJECTIVES.txt 2.5, 2.6). The zones are Assault's points, as
 	// assaultDemands asks for them, with Strategy's rules: a zone whose iuser4 lacks the side is not taken; a neutral zone whose
 	// defenders live is "cleared first": the defended zones nearest the side's own get a CLEAR post of ST_CLEAR_LEAST or more bots
 	// (one more than its defenders, up to the cap on one zone), and only while the side has that many bots to send. Every count is
@@ -735,9 +735,9 @@ namespace objplan
 				addDemand(d, n, *quiet[order[k]], R_HOLD, sc, 0.3f);
 		}
 
-		// the defended zones the map's links join to the side (CHANGE 29, st_zones' vuser2) are cleared first, the nearest the side's
+		// the defended zones the map's links join to the side (CHANGE 30, st_zones' vuser2) are cleared first, the nearest the side's
 		// own first, by a group or not at all; one no link joins to the side is not cleared: taking it would not be allowed after.
-		// Where no zone publishes its links (every one 0: an st_zones before them) the nearest are cleared, as CHANGE 28 did
+		// Where no zone publishes its links (every one 0: an st_zones before them) the nearest are cleared, as CHANGE 29 did
 		if (nDefended > 0)
 		{
 			bool linksKnown = false;
@@ -887,7 +887,7 @@ namespace objplan
 		return n;
 	}
 
-	// COMMANDED ORDERS (CHANGE 29; docs\BOT_OBJECTIVES.txt 2.7, docs\STRATEGY.txt 14). Strategy's commander orders his side's bots
+	// COMMANDED ORDERS (CHANGE 30; docs\BOT_OBJECTIVES.txt 2.7, docs\STRATEGY.txt 14). Strategy's commander orders his side's bots
 	// through st_units.amxx, which publishes each commanded bot's order on an entity of its own, classname st_order: iuser1 the
 	// bot's edict index, iuser2 the kind (st_units.inc's ST_ORDER_*, the numbers below), iuser3 the target's edict index (a building
 	// to attack, a player to follow; 0 none), iuser4 the order's serial (a new order, a new number), team the side, origin the point,
@@ -1045,7 +1045,7 @@ namespace objplan
 			int mine[MAX_BOTS];
 			int nMine = 0;
 
-			// a bot under the commander's order (CHANGE 29) plays its order, not the plan: it is given nothing and counts for nothing
+			// a bot under the commander's order (CHANGE 30) plays its order, not the plan: it is given nothing and counts for nothing
 			for (int i = 0; i < nBots; i++)
 			{
 				if (bots[i].side == side && !bots[i].commanded)
@@ -1057,7 +1057,7 @@ namespace objplan
 
 			std::sort(mine, mine + nMine, [&](const int a, const int b) { return bots[a].slot < bots[b].slot; });
 
-			// Strategy's caps grow with the side (CHANGE 28); every other mode keeps its own
+			// Strategy's caps grow with the side (CHANGE 29); every other mode keeps its own
 			const int sc = (mode == MODE_STRATEGY) ? strategyScale(nMine) : 1;
 			const int perObj = p.perObj * sc;
 			const int maxNew = p.maxNew * sc;

@@ -31,6 +31,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 
 #include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
+#include "ts_emitter.h" // TSEmitter_FallsNear: where the map's own rain is
 #include "h9_gore.h" // H9Gore_BloodySteps: blood's prints come first
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
@@ -60,11 +61,11 @@ namespace
 
 const int COLUMNS = 8;         // columns found a frame while something falls
 const int COLUMNS_IDLE = 3;    // ... while nothing does
-const int MAX_RAIN = 650;
+const int MAX_RAIN = RAIN_MAX; // 650 as it was, more only in a storm out of a match (RainShare)
 const int MAX_FLAKES = 900;
 const int MAX_SHEETS = 150;    // far away: pictures of many drops
 const int FAR_SQUARES = 2;     // squares of the furthest rain found a frame, five columns each
-const int MAX_SPLASHES = 128;
+const int MAX_SPLASHES = 640; // a foot's splash is up to 10 of them, and a crowd runs through a puddle
 const int SPLASH_BIRTHS = 4;   // a frame, one trace each
 const int MAX_PUFFS = 96;
 const int MAX_PEOPLE = 64;
@@ -76,6 +77,7 @@ const float MATCH_SNOW = 0.6f; // in a match the flakes are fewer, so that they 
 const Fall RAIN = {420, 260, 380, 1150, 0.25f, 0};
 const Fall FLAKES = {360, 220, 300, 70, 0.5f, 9};
 const Fall RAIN_FAR = {900, 350, 550, 900, 0.2f, 0};
+const float FAR_RAIN_ALPHA = 0.16f, FURTHEST_RAIN_ALPHA = 0.15f; // the sheets of far rain, times RainSheets
 const Fall SNOW_FAR = {900, 350, 550, 75, 0.3f, 0};
 
 #define SND_STOP_ (1 << 5)
@@ -86,6 +88,7 @@ const Fall SNOW_FAR = {900, 350, 550, 75, 0.3f, 0};
 
 cvar_t* s_cvOn;     // cl_h9_weather: 0 no particles, 1 a third of them, 2 all
 cvar_t* s_cvVolume; // cl_h9_weather_volume
+cvar_t* s_cvRainBright; // cl_h9_weather_rain: how bright and thick the rain's streaks are, 0.5 to 1.5 (1)
 cvar_t* s_cvBreath; // cl_h9_breath
 cvar_t* s_cvPrints; // cl_h9_footprints: prints in snow and sand, wet ones from puddles (h9_weather_ground.inl)
 cvar_t* s_cvSplash; // cl_h9_splashes: a foot in a puddle (or in a pool of blood, h9_gore_blood.h) splashes
@@ -142,7 +145,10 @@ float Rnd(float lo, float hi) { return gEngfuncs.pfnRandomFloat(lo, hi); }
 int Level() { return s_cvOn != nullptr ? (int)Clamp(s_cvOn->value + 0.5f, 0.0f, 2.0f) : 2; }
 
 // The race's own weather or the map's own rain is there: no second set of drops.
-bool OthersFall() { return (s_msg.flags & F_MAPFALLS) != 0 || (s_cvRace != nullptr && s_cvRace->value >= 0.5f); }
+// The map's rain is "here" within MAP_RAIN_RANGE sideways of an emitter's box; s_mapHere is worked out once a frame, at the eye.
+const float MAP_RAIN_RANGE = 640.0f;
+bool s_mapHere = false;
+bool OthersFall() { return s_mapHere || (s_cvRace != nullptr && s_cvRace->value >= 0.5f); }
 
 // ---- the sprites (modelling/make-weather-art.py) ----------------------------------------------------------------------------------------------------
 
@@ -219,11 +225,15 @@ float s_skyZ = 0; // the height of the sky last found
 struct EngineTracer : Tracer
 {
 	int hull;
-	EngineTracer()
+	// players: the other players' boxes are solid (the engine's SetSolidPlayers(-1) adds every active player but this one, as a box, wherever his
+	// model is not the physent's studio model that PM_STUDIO_IGNORE skips). A foot's trace leaves them out: it starts inside the box of the player
+	// whose foot it is, and a line that starts in the solid finds no ground, so everybody's prints but this player's were lost
+	explicit EngineTracer(bool players = true)
 	{
 		hull = pmove != nullptr ? pmove->usehull : 0;
 		gEngfuncs.pEventAPI->EV_PushPMStates();
-		gEngfuncs.pEventAPI->EV_SetSolidPlayers(-1);
+		if (players)
+			gEngfuncs.pEventAPI->EV_SetSolidPlayers(-1);
 		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
 	}
 	~EngineTracer() override
@@ -424,6 +434,7 @@ void FogColor(float c[3])
 	const float l = Lum(s_horizon);
 	for (int k = 0; k < 3; k++)
 		c[k] = Lerp(s_horizon[k], l, 0.6f) * Lerp(1.0f, 0.85f, s_now.rain);
+	RainFog(s_now.rain, s_now.acid, c); // a cool grey-blue in rain
 	Tint(s_now, l, c);
 }
 
@@ -435,14 +446,18 @@ void AirColor(float c[3], float gain)
 		c[k] = Clamp((Lerp(s_horizon[k], l, 0.7f) * gain + 22.0f) / 255.0f, 0.0f, 1.0f);
 }
 
-// The same for rain: green as far as it is acid rain.
+// The same for rain: a light grey-blue under a dark sky and a darker one under a bright sky, so the streaks show on both (RainTone); green as far as it is
+// acid rain.
 void RainColor(float c[3], float gain)
 {
 	AirColor(c, gain);
-	const float green[3] = {0.5f, 0.9f, 0.3f};
+	float tone[3];
+	RainTone(Lum(s_horizon), s_now.acid, tone);
 	for (int k = 0; k < 3; k++)
-		c[k] = Lerp(c[k], green[k] * Clamp(Lum(s_horizon) / 130.0f, 0.3f, 1.0f), 0.55f * Clamp(s_now.acid, 0.0f, 1.0f));
+		c[k] = Lerp(c[k], tone[k], RainMix(s_now.rain, s_now.acid));
 }
+
+float RainBright() { return s_cvRainBright != nullptr ? Clamp(s_cvRainBright->value, 0.5f, 1.5f) : 1.0f; }
 
 // ---- the sounds ------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -569,10 +584,10 @@ void Sounds()
 	const bool rainHeard = (s_msg.flags & F_MAPSOUND) == 0;
 	const float rain = rainHeard ? s_now.rain : 0.0f;
 	const float heavy = Smooth(0.45f, 0.95f, rain);
-	const float light = rain > 0 ? 0.15f + 0.5f * Smooth(0, 0.6f, rain) : 0.0f;
+	const float light = RainLight(rain);
 	const float start = Smooth(0.0f, 0.08f, rain); // the first drops come in softly
 	SetLoop(LOOP_RAIN, vol * out * light * start * (1.0f - 0.5f * heavy), pitch);
-	SetLoop(LOOP_HEAVY, vol * out * heavy * 0.65f, pitch);
+	SetLoop(LOOP_HEAVY, vol * out * heavy * RainHeavyGain(rain), pitch);
 	SetLoop(LOOP_RAIN_IN, vol * in * start * (light + 0.25f * heavy) * 0.8f, pitch);
 	const float speed = sqrtf(s_now.windX * s_now.windX + s_now.windY * s_now.windY);
 	const float gust = 0.75f + 0.25f * sinf(s_time * 0.31f) * sinf(s_time * 0.127f + 1.0f);
@@ -639,10 +654,10 @@ void BearSplashes(EngineTracer& tr)
 	const int level = Level();
 	if (level <= 0 || s_now.rain <= 0.02f || OthersFall())
 		return;
-	s_splashDue = fminf(s_splashDue + s_dt * g_flClientSlow * 170.0f * s_now.rain * (level == 1 ? 0.3f : 1.0f), (float)SPLASH_BIRTHS);
+	s_splashDue = fminf(s_splashDue + s_dt * g_flClientSlow * RainSplashRate(s_now.rain, level), (float)SPLASH_BIRTHS);
 	for (; s_splashDue >= 1.0f; s_splashDue -= 1.0f)
 	{
-		const float ahead = Rnd(20, 420), side = Rnd(-0.8f, 0.8f) * ahead;
+		const float ahead = Rnd(20.0f - RainSplashBack(s_now.rain), 420), side = Rnd(-0.8f, 0.8f) * fabsf(ahead); // in a storm some behind him too
 		const float len = sqrtf(s_fwd.x * s_fwd.x + s_fwd.y * s_fwd.y) + 0.001f;
 		const float fx = s_fwd.x / len, fy = s_fwd.y / len;
 		const float x = s_eye.x + fx * ahead - fy * side, y = s_eye.y + fy * ahead + fx * side;
@@ -814,13 +829,14 @@ float EdgeFade(const V3& p, float half)
 
 void DrawRain(int level)
 {
-	const int n = Count(MAX_RAIN, 0.12f + 0.88f * s_now.rain, s_now.rain > 0.01f ? level : 0);
+	const bool match = (s_msg.flags & F_MATCH) != 0;
+	const int n = Count(MAX_RAIN, RainShare(s_now.rain, match), s_now.rain > 0.01f ? level : 0);
 	if (n <= 0 || !Bind(SPR_STREAK, 0))
 		return;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
 	RainColor(col, 1.05f);
-	const float amount = Smooth(0, 0.15f, s_now.rain), len = 0.018f + 0.012f * s_now.rain;
+	const float amount = Smooth(0, 0.15f, s_now.rain) * RainAlpha(s_now.rain, match, RainBright()), len = RainLength(s_now.rain, match), bright = RainBright();
 	tri->Begin(TRI_QUADS);
 	for (int i = 0; i < n; i++)
 	{
@@ -834,8 +850,8 @@ void DrawRain(int level)
 		if (sl < 0.001f)
 			continue;
 		const float dist = to.Len();
-		side = side * ((0.35f + dist * 0.0011f) / sl);
-		Color(col, 0.42f * amount * EdgeFade(d.pos, RAIN.half) * Smooth(10, 70, dist));
+		side = side * (RainWidth(dist, s_now.rain, match, bright) / sl);
+		Color(col, amount * EdgeFade(d.pos, RAIN.half) * Smooth(10, 70, dist));
 		Quad(d.pos, side, half * -1.0f);
 	}
 	tri->End();
@@ -993,12 +1009,12 @@ void DrawSplashes()
 				if (kind)
 				{
 					const float r = (2.0f + 7.0f * t) * s.size;
-					Color(col, 0.4f * (1.0f - t));
+					Color(col, (0.4f + RainSplashAlpha(s_now.rain)) * (1.0f - t));
 					Quad(s.pos, V3(r, 0, 0), V3(0, r, 0));
 				}
 				else
 				{
-					Color(col, 0.5f * (1.0f - 0.6f * t));
+					Color(col, (0.5f + RainSplashAlpha(s_now.rain)) * (1.0f - 0.6f * t));
 					Quad(s.pos + V3(0, 0, 2.2f * s.size), s_right * (2.6f * s.size), V3(0, 0, 2.2f * s.size));
 				}
 			}
@@ -1080,6 +1096,7 @@ void Forget()
 {
 	s_have = false;
 	s_msg = Message();
+	s_mapHere = false;
 	s_from = s_now = State();
 	s_since = 0;
 	s_time = -1;
@@ -1138,7 +1155,7 @@ int MsgFunc_H9Weather(const char* name, int size, void* buf)
 {
 	if (size < MSG_BYTES)
 		return 1;
-	const Message m = Decode((const unsigned char*)buf);
+	const Message m = Decode((const unsigned char*)buf, size);
 	if ((m.flags & F_OFF) && !s_have)
 		return 1;
 	if (s_have && m.seconds > 0)
@@ -1148,6 +1165,7 @@ int MsgFunc_H9Weather(const char* name, int size, void* buf)
 		s_from = m.to;
 	s_have = true;
 	s_msg = m;
+	s_mapHere = MapFallsHere(m.flags, -1); // the frame sharpens it at the eye
 	if (m.flags & F_OFF)
 		s_msg.seconds = 5.0f;
 	s_since = gEngfuncs.GetClientTime();
@@ -1162,9 +1180,11 @@ void H9Weather_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_weather", "2", FCVAR_ARCHIVE);
 	s_cvVolume = CVAR_CREATE("cl_h9_weather_volume", "0.8", FCVAR_ARCHIVE);
+	s_cvRainBright = CVAR_CREATE("cl_h9_weather_rain", "1", FCVAR_ARCHIVE);
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
 	s_cvPrints = CVAR_CREATE("cl_h9_footprints", "1", FCVAR_ARCHIVE);
 	s_cvSplash = CVAR_CREATE("cl_h9_splashes", "1", FCVAR_ARCHIVE);
+	s_cvPrintDebug = CVAR_CREATE("cl_h9_footprints_debug", "0", 0); // 1: why steps leave no print, every 2 seconds; 2: every step (h9_weather_ground.inl)
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
@@ -1211,6 +1231,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	}
 
 	s_eye = V3(pparams->vieworg[0], pparams->vieworg[1], pparams->vieworg[2]);
+	s_mapHere = MapFallsHere(s_msg.flags, (s_msg.flags & F_MAPNEAR) != 0 ? TSEmitter_FallsNear(s_eye.x, s_eye.y, MAP_RAIN_RANGE) : -1);
 	Vector f, r, u;
 	AngleVectors(pparams->viewangles, f, r, u);
 	s_fwd = V3(f.x, f.y, f.z);
@@ -1244,17 +1265,23 @@ void H9Weather_View(struct ref_params_s* pparams)
 	s_windY += s_now.windY * dt;
 
 	CollectBrushes();
+	{
+		EngineTracer tr;
+		s_wet = tr.Water(s_eye);
+		const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
+		s_field.Update(s_eye, s_time, falls ? COLUMNS : COLUMNS_IDLE, tr);
+		if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
+			s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
+		Listen(tr);
+		s_fogOpen = s_fogOpen < 0 ? FogOpen(s_exposedTo) : Toward(s_fogOpen, FogOpen(s_exposed), s_dt, FOG_SECONDS);
+		BearSplashes(tr);
+		SandFrame(dt, tr);
+	}
+	{
+		EngineTracer feet(false); // the feet of everybody in view: no player's box in the way of the line down to the ground
+		GroundFrame(pparams, feet);
+	}
 	EngineTracer tr;
-	s_wet = tr.Water(s_eye);
-	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
-	s_field.Update(s_eye, s_time, falls ? COLUMNS : COLUMNS_IDLE, tr);
-	if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
-		s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
-	Listen(tr);
-	s_fogOpen = s_fogOpen < 0 ? FogOpen(s_exposedTo) : Toward(s_fogOpen, FogOpen(s_exposed), s_dt, FOG_SECONDS);
-	BearSplashes(tr);
-	SandFrame(dt, tr);
-	GroundFrame(pparams, tr);
 	BodiesFrame(pparams, tr);
 	GlassFrame(tr);
 	Sounds();
@@ -1401,9 +1428,9 @@ void H9Weather_Draw()
 	if (level > 0 && !s_wet && !OthersFall())
 	{
 		const float most = (s_msg.flags & F_MATCH) ? MATCH_SNOW : 1.0f;
-		DrawFurthest(SPR_RAIN, s_rainT * RAIN_FAR.speed, s_now.rain, 0.15f, level);
+		DrawFurthest(SPR_RAIN, s_rainT * RAIN_FAR.speed, s_now.rain, FURTHEST_RAIN_ALPHA * RainBright() * RainSheets(s_now.rain, (s_msg.flags & F_MATCH) != 0), level);
 		DrawFurthest(SPR_SNOW, s_snowT * SNOW_FAR.speed, s_now.snow * most, 0.24f, level);
-		DrawFar(SPR_RAIN, RAIN_FAR, s_rainT, s_now.rain, 0.16f, level);
+		DrawFar(SPR_RAIN, RAIN_FAR, s_rainT, s_now.rain, FAR_RAIN_ALPHA * RainBright() * RainSheets(s_now.rain, (s_msg.flags & F_MATCH) != 0), level);
 		DrawFar(SPR_SNOW, SNOW_FAR, s_snowT, s_now.snow * most, 0.30f, level);
 		DrawSplashes();
 		DrawRain(level);

@@ -535,7 +535,7 @@ static void validityCases()
 	CHECK(!roleValid(&f, R_RETURN, 1, 1));              // it flies home first
 }
 
-// ---------------------------------------------------------------------------------------------------------------- strategy (CHANGE 28)
+// ---------------------------------------------------------------------------------------------------------------- strategy (CHANGE 29)
 static Obj szone(int n, int owner, float x, float y, int mayTake = 3, int defenders = 0)
 {
 	Obj o = point(n, owner, x, y);
@@ -676,7 +676,7 @@ static void strategyCases()
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------- orders (CHANGE 29)
+// ---------------------------------------------------------------------------------------------------------------- orders (CHANGE 30)
 static Obj lzone(int n, int owner, float x, float y, int links, int defenders = 0)
 {
 	Obj o = szone(n, owner, x, y, owner == 0 && defenders > 0 ? 0 : 3, defenders);
@@ -816,7 +816,7 @@ static void timing()
 	CHECK(sum > 0);
 }
 
-// CHANGE 30: Strategy's vehicle seats
+// CHANGE 31: Strategy's vehicle seats
 static void vehicleCases()
 {
 	CHECK(vehSeats(VT_TANK) == 3 && vehSeats(VT_APC) == 8 && vehSeats(VT_TRUCK) == 4 && vehSeats(VT_NONE) == 0);

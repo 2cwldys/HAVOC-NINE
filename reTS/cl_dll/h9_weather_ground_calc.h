@@ -93,6 +93,8 @@ struct Step
 	bool left = false;
 	bool own = false;
 	float speed = 0;
+	bool hasPrev = false;
+	V3 prev;          // where the foot before this one came down: a puddle between the two wets the boots too
 };
 
 struct Walker
@@ -105,6 +107,8 @@ struct Walker
 	int wet = 0;    // wet steps left, from a puddle
 	float acid = 0; // how much of that water was acid rain's
 	float lastZ = 0, falling = -100; // the height last seen; when he last came down fast
+	V3 foot;           // where the last foot came down
+	bool haveFoot = false;
 
 	// Once a frame with where he is now: true when a foot comes down, `s` with its place, way, side and speed.
 	bool Go(const V3& at, float time, float size, Step& s)
@@ -143,6 +147,10 @@ struct Walker
 		s.speed = len / dt;
 		s.size = size;
 		s.left = left;
+		s.hasPrev = haveFoot;
+		s.prev = foot;
+		foot = s.from;
+		haveFoot = true;
 		return true;
 	}
 };
@@ -181,11 +189,50 @@ inline int FootAt(float x, float y, bool open, float snow, float sand, float wat
 	return wet > 0 ? FOOT_WET : FOOT_NONE;
 }
 
-// How strong a wet print is by the wet steps left when it was made: the first the strongest, the last still seen.
-inline float WetStrength(int left) { return Clamp((float)left / WET_STEPS, 0.0f, 1.0f) * 0.7f + 0.3f; }
+// FootAt for a foot that has size and a way behind it: a puddle is a spot, and one smaller than a stride (36 units) lay between two steps and was never stepped in.
+// So the places a foot's width round it and the way since the last foot count too (px, py: where that was; `across`: there was one).
+inline int FootAcross(float x, float y, bool across, float px, float py, bool open, float snow, float sand, float water, int wet)
+{
+	const int foot = FootAt(x, y, open, snow, sand, water, wet);
+	if (!open || foot == FOOT_PUDDLE || foot == FOOT_SNOW)
+		return foot;
+	const float w = water * (1.0f - snow);
+	if (w <= 0.25f)
+		return foot; // no puddles lie at all
+	static const float R = 5.0f; // half a boot's width and more
+	if (PuddleAt(x + R, y, w) || PuddleAt(x - R, y, w) || PuddleAt(x, y + R, w) || PuddleAt(x, y - R, w))
+		return FOOT_PUDDLE;
+	if (across)
+		for (int i = 1; i <= 5; i++)
+		{
+			const float t = (float)i / 6.0f;
+			if (PuddleAt(px + (x - px) * t, py + (y - py) * t, w))
+				return FOOT_PUDDLE;
+		}
+	return foot;
+}
 
-// A wet print where the rain falls on it is on ground that is wet already: it hardly shows.
-inline float UnderRain(bool open, float rain) { return open ? 1.0f - 0.85f * Clamp(rain * 2.0f, 0.0f, 1.0f) : 1.0f; }
+// How strong a wet print is by the wet steps left when it was made: the first the strongest, the last still seen.
+inline float WetStrength(int left) { return Clamp((float)left / WET_STEPS, 0.0f, 1.0f) * 0.55f + 0.45f; }
+
+// A wet print where the rain falls on it is on ground that is wet already: it shows less, but plainly (it was 0.15 once, and 21928 of 33000 prints in a
+// real game's rain were too faint to draw).
+inline float UnderRain(bool open, float rain) { return open ? 1.0f - 0.4f * Clamp(rain * 2.0f, 0.0f, 1.0f) : 1.0f; }
+
+// This player is on his feet and alive, and leaves prints: not dead, not a spectator (free-look and chase cameras move the "player"), on the ground, not in water.
+inline bool OnFoot(int health, int spectating, int onground, int waterlevel) { return health > 0 && spectating == 0 && onground != 0 && waterlevel < 1; }
+// Alive and not spectating, whatever his feet: when this is false everything of his feet is forgotten (wet boots, where he was, the step that waits)
+inline bool Lives(int health, int spectating) { return health > 0 && spectating == 0; }
+// A walker not seen for this long (out of view, dead, away) starts clean when he is seen again: a respawn is not the same boots
+inline bool Gone(float now, float seen) { return now - seen > 1.0f || seen > now; }
+
+// Whether a body drawn by the studio renderer walks (prints, splashes). A player's `solid` is no sign here (a dead player is drawn as a body, renderfx
+// kRenderFxDeadPlayer: `deadBody`); a dead monster or a body that lies does not move, and a step needs motion anyway.
+inline bool BodyWalks(bool player, int solid, bool deadBody, bool noDraw, bool steps)
+{
+	(void)solid;
+	return !noDraw && (player ? !deadBody : steps);
+}
 
 struct Print
 {

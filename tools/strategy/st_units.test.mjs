@@ -152,7 +152,7 @@ test("after a done order the unit holds there; a captured zone is defended; a lo
   assert.equal(R.St_OrderAfter(R.ST_ORDER_CAPTURE, R.ST_END_DONE), R.ST_ORDER_DEFEND);
   assert.equal(R.St_OrderAfter(R.ST_ORDER_FOLLOW, R.ST_END_LOST), R.ST_ORDER_NONE);
   assert.equal(R.St_OrderAfter(R.ST_ORDER_UNLOAD, R.ST_END_DONE), R.ST_ORDER_HOLD, "unloaded: it holds where it got out");
-  assert.equal(R.St_OrderAfter(R.ST_ORDER_BOARD, R.ST_END_DONE), R.ST_ORDER_NONE, "seated: it rides (rcbot CHANGE 30)");
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_BOARD, R.ST_END_DONE), R.ST_ORDER_NONE, "seated: it rides (rcbot CHANGE 31)");
   for (const reason of [R.ST_END_REPLACED, R.ST_END_RELEASED, R.ST_END_LAPSED, R.ST_END_DIED, R.ST_END_LOST]) {
     assert.equal(R.St_OrderAfter(R.ST_ORDER_MOVE, reason), R.ST_ORDER_NONE, `reason ${reason}`);
   }

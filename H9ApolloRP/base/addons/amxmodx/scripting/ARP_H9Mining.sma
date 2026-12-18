@@ -52,7 +52,7 @@
 // SPICE is a drug (the item's handler _Spice). A dose lasts arp_h9_spice_time seconds: the health and its most are arp_h9_spice_health percent higher, the damage he takes
 // arp_h9_spice_resist percent lower and the damage he deals to players arp_h9_spice_damage percent higher. A dose taken while one lasts starts the time again and adds
 // nothing. When it ends the most is what it was and the health no more than that, never below 1. spice_on and spice_off are the start and the end, the screen's red rage
-// haze in them (rage: the message H9Rage to a game that reads it, the userinfo key _h9rage, which builds the haze in, holds it and fades it out; a ScreenFade that stays
+// haze in them (rage: the message H9Rage to a game that reads it, the userinfo key _h9rage, which builds the haze in, holds it and fades it out; The Specialists' own fade, TSFade,
 // to any other); ARP_H9SpiceUntil (include\ApolloRP_H9Mining.inc) and H9Spice_Left (callfunc) say who is on it and until when.
 //
 // THE ADDICTION (arp_h9_spice_addiction; below, at "the addiction"): each dose adds to the character's addiction, 0 to 100, kept with the character (the table arp_h9_spice
@@ -90,7 +90,7 @@ public NativeFilter(const name[],index,trap)
 #define RAGE_DOSE  1
 #define RAGE_FIT   2
 #define RAGE_CLEAR 3
-// ScreenFade's flags, for a game without H9Rage
+// TSFade's flags, for a game without H9Rage (the ScreenFade ones; The Specialists' client reads none of them)
 #define FADE_IN      0x0000
 #define FADE_OUT     0x0001
 #define FADE_STAYOUT 0x0004
@@ -153,7 +153,7 @@ new p_SpiceFine,p_SpiceTime,p_SpiceHealth,p_SpiceResist,p_SpiceDamage,p_SpiceHaz
 new p_SpiceGlow,p_SpiceRoar
 new p_Addict,p_AddDose,p_AddMin,p_CraveTime,p_Afk,p_WdHealth,p_WdHunger,p_FitMin,p_FitMax,p_GrowlMin,p_GrowlMax,p_GrowlVol,p_CurePrice,p_CureGot
 new p_Hunger                            // ARP_HungerMod's arp_hunger_enabled, 0 when it does not run
-new g_MsgRage,g_MsgFade,g_MsgShake
+new g_MsgRage,g_MsgTSFade,g_MsgShake
 
 new g_Map[64]
 new bool:g_HasCrystal,bool:g_HasSpice,bool:g_HasOre   // the models are on the server and precached
@@ -354,7 +354,7 @@ public plugin_init()
 	register_concmd("arp_h9_spice_addict","CmdAddict",ADMIN_KICK,"<player> [addiction] [craving seconds] - says or sets a player's addiction to Spice")
 	register_srvcmd("arp_h9_spice_cure","CmdCure",_,"<entindex> [ask] - msscript's field doctor: cures a player's addiction to Spice for arp_h9_spice_cure_price (ask: his addiction); the answer is arp_h9_spice_cure_got")
 
-	g_MsgFade = get_user_msgid("ScreenFade")
+	g_MsgTSFade = get_user_msgid("TSFade")
 	g_MsgShake = get_user_msgid("ScreenShake")
 
 	g_FwdOn = CreateMultiForward("ARP_H9_SpiceOn",ET_IGNORE,FP_CELL,FP_CELL)
@@ -1182,7 +1182,7 @@ spice_on(id)
 		if(n)
 			emit_sound(id,CHAN_VOICE,SND_WITHDRAW[list[random(n)]],float(roar) / 100.0,ATTN_NORM,0,random_num(82,92))
 	}
-	// the haze builds in (or holds longer, when he was on it); a game without H9Rage gets a ScreenFade that stays, sent again now and then in case another fade took its place
+	// the haze builds in (or holds longer, when he was on it); a game without H9Rage gets a TSFade that holds, sent again every 10 seconds (TSFade lasts 16 at most)
 	rage(id,RAGE_DOSE,haze_alpha(),floatround((g_SpiceUntil[id] - now) * 10.0),renewed ? 0.0 : 3.5)
 	remove_task(id + TASK_PULSE)
 	set_task(10.0,"SpicePulse",id + TASK_PULSE,_,_,"b")
@@ -1211,7 +1211,7 @@ public SpiceGlowPost(es,e,ent,host,hostflags,player,pSet)
 public SpicePulse(task)
 {
 	new id = task - TASK_PULSE
-	if(is_user_alive(id) && g_SpiceUntil[id] > 0.0 && !g_KnowsRage[id])
+	if(is_user_alive(id) && g_SpiceUntil[id] > 0.0 && !knows_rage(id))
 		rage(id,RAGE_DOSE,haze_alpha(),0,0.0)
 }
 
@@ -1253,13 +1253,19 @@ haze_alpha()
 	return clamp(get_pcvar_num(p_SpiceHaze),0,160)
 
 // The red rage over his screen. A game that reads H9Rage (reTS cl_dll\h9_rage.cpp) is sent the op, the alpha and the tenths of a second (DOSE: the dose's time left,
-// END: the fade, FIT: the flicker), and builds the haze in, holds it with a throb and fades it out by itself. Any other game gets a ScreenFade: DOSE fades in over
-// `seconds` and stays (FADE_STAYOUT), END fades out over `seconds`, FIT is a flash of `seconds`, CLEAR takes it away at once.
+// END: the fade, FIT: the flicker), and builds the haze in, holds it with a throb and fades it out by itself. Whether it reads it is his userinfo's _h9rage NOW,
+// not as it was when he came in: a key that reached the server after client_putinserver (the H9 engine sends the keys that do not fit the connect packet just
+// after it) or a change the forward did not see would leave the haze on the fallback below for the whole map.
+// Any other game gets The Specialists' own fade, TSFade: its client.dll writes the engine's screen fade every frame from TSFade and the slow-motion tint
+// (reTS cl_dll\view.cpp, as the original client does), so a ScreenFade sent by a plugin never shows in TS. TSFade rises over the first half of what is not
+// held, holds, then falls, at most 16 seconds: DOSE rises over `seconds` (a quarter second for a renewal or SpicePulse's resend every 10 seconds) and holds
+// past the next resend; FIT is a flash of `seconds`; END and CLEAR take it away.
 rage(id,op,alpha,tenths,Float:seconds)
 {
 	if(!is_user_connected(id) || is_user_bot(id))
 		return
 
+	g_KnowsRage[id] = knows_rage(id)
 	if(g_KnowsRage[id] && g_MsgRage)
 	{
 		message_begin(MSG_ONE,g_MsgRage,_,id)
@@ -1269,23 +1275,25 @@ rage(id,op,alpha,tenths,Float:seconds)
 		message_end()
 		return
 	}
-	if(!g_MsgFade)
+	if(!g_MsgTSFade)
 		return
 
-	new flags = FADE_IN,hold
+	new Float:length,Float:hold
 	if(op == RAGE_DOSE)
-		flags = FADE_OUT | FADE_STAYOUT
-	else if(op == RAGE_FIT)
-		hold = 1<<10
-	else if(op == RAGE_CLEAR)
 	{
-		alpha = 0
-		seconds = 0.1
+		// 15.9 s, the most a short of 1/4096 s holds: SpicePulse sends it again every 10
+		new Float:rise = floatclamp(seconds,0.25,5.0)
+		length = 15.9
+		hold = length - 2.0 * rise
 	}
-	message_begin(op == RAGE_FIT ? MSG_ONE_UNRELIABLE : MSG_ONE,g_MsgFade,_,id)
-	write_short(clamp(floatround(seconds * 4096.0),0,65535))
-	write_short(hold)
-	write_short(flags)
+	else if(op == RAGE_FIT)
+		length = floatclamp(seconds,0.2,3.0)
+	else
+		alpha = 0 // END, CLEAR: a fade of nothing takes the last one's place
+	message_begin(op == RAGE_FIT ? MSG_ONE_UNRELIABLE : MSG_ONE,g_MsgTSFade,_,id)
+	write_short(clamp(floatround(length * 4096.0),0,65535))
+	write_short(clamp(floatround(hold * 4096.0),0,65535))
+	write_short(FADE_OUT | FADE_STAYOUT)
 	write_byte(RAGE_R)
 	write_byte(RAGE_G)
 	write_byte(RAGE_B)

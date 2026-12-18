@@ -20,7 +20,7 @@ namespace h9gore
 const int FEET_STEPS = 22;          // the steps a fresh pool gives
 const float STRIDE = 36.0f;         // units walked between two prints
 const float FRESH = 0.3f;           // a pool wetter than this is fresh
-const int MAX_PRINTS = 192, MAX_FEET = 48;
+const int MAX_PRINTS = 384, MAX_FEET = 128;
 const float PRINT_WET = 4.0f;       // seconds a print is wet and glossy (the new renderer)
 const float RUN_SPEED = 190.0f;     // faster: a smeared, longer print
 const float CROUCH_SPEED = 110.0f;  // slower, or crouched: a neat one
@@ -222,6 +222,14 @@ struct Print
 	bool left = false, smear = false;
 	bool open = false;  // the sky over it, when it was laid while something fell
 };
+
+// Whether a body walks (steps in pools, leaves prints, bleeds as it goes): a player that is not a corpse, a monster that steps and is solid. A player's own
+// `solid` says nothing here (a client may hold 0 for another player, and his death is the corpse the studio renderer draws instead: `corpse`); a monster's
+// death is its solid going (BodyDied), so that it is asked.
+inline bool BodyAlive(bool player, int solid, bool corpse, bool steps)
+{
+	return !corpse && (player || (solid != 0 && steps));
+}
 
 // How big a splash a foot makes in a puddle of rain or a pool of blood, 0 to 1: crouch-walking almost none, a walk a light one, a run more and
 // higher, a landing from a jump the most (h9_weather_ground.inl, BloodShow::Walk; cl_h9_splashes).

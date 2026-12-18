@@ -1200,7 +1200,7 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
     mp.dll MD5 : 8dbcae0e7bcba5634ba12acc34c8ed3a
 
 73. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2,
-   reTS\reference\DEVIATIONS.md; with client.dll item 174)
+   reTS\reference\DEVIATIONS.md; with client.dll item 178)
    dlls/ts_weapon_info.h: TSW_SAPPERSTORCH = 47, TSW_BUILDKIT = 48, TSW_COUNT 49; TS_IsNotForSale has both; TS_IsStrategyTool,
    TS_StrategyToolsHere; the event's numbers (TS_STWORK_TORCH 1, TS_STWORK_KIT 2, a stroke every 0.2 s, 96 units of reach) and the
    torch's whack (15). dlls/ts_weapon_info.cpp: their rows from the UMP's and the MP5K's, whole (the donors' hands, draw, idle, bash and
@@ -1220,7 +1220,7 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
     mp.dll SHA256 : EBF648D542B4E21FB99B5A79653D186942B2FB8982DEEBD2EA576B6AB3CCB314
 
 74. Strategy's ground vehicles: h9_veh_tank, h9_veh_apc, h9_veh_truck (M3, first pass; 2026-12-18; docs\STRATEGY.txt 8.10, docs\COMMANDS.txt;
-   with client.dll item 177 and st_vehicles.amxx; branch strategy-mode)
+   with client.dll item 181 and st_vehicles.amxx; branch strategy-mode)
    dlls/h9_vehicle_calc.h (new, no engine, shared with the client): the type table from the stock designs of STRATEGY.txt 8.9.7 and the
    models' rig.json (export-weapons\strategy\vehicles: pivots, eyes, seats, muzzles, fx points, exits, sequences, controllers); the
    design's top speed (8.9.2), armour by facing and the hull (8.9.3), where a hit lands (splash from above on the rear), repair (the hull
@@ -1260,13 +1260,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
     mp.dll SHA256 : BE3A1CCDFB556FF89EFDD37E5C8926193E975F5423E963A6798353E309ED60B4
 
 76. Strategy's vehicles: the movement shared with the driver's client, which predicts it (2026-12-18; docs\STRATEGY.txt 8.10.3; with client.dll
-   item 178; branch strategy-mode)
+   item 182; branch strategy-mode)
    dlls/h9_vehicle_move.h (new, no engine; the server, the client and the test run this one file): Body (place, heading, tilt and what it
    eases to, speed, steering, fall, the ground last felt under the four points), World (what a step asks of the map: a line, the large
    hull; and the server's own doings as callbacks), DriveStep (h9_vehicle_calc.h's Step, the turn refused when it would swing a corner
    or a flank into something, the travel, the ground, the fall), the wire of H9VehSt (Pack, Unpack, Same), the tag (1 to 32767 in
    usercmd_t impact_position[0], which delta.lst already sends as 16 bits of eighths and nothing else uses), the Predictor, Track and
-   TurretFollow the client uses (item 178).
+   TurretFollow the client uses (client.dll item 182).
    dlls/h9_vehicle.cpp: Blocked, TurnBlocked, Move and Settle's own bodies are gone; CH9VehWorld answers the shared step with the engine's
    traces (UTIL_TraceLine, UTIL_TraceHull large_hull, the vehicle left out) and does what no client predicts: a man by a corner swept
    aside, CrushPrep and CrushDone round the travel, Ram and a breakable's crush on what it struck (the crush at most every 0.02 s), the

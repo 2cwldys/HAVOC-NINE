@@ -11,7 +11,9 @@ Reads only. Takes TSW_COUNT and TS_NUM_CALIBERS from reTS\\dlls\\ts_weapon_info.
              TSWEAPON_KUNGFU_STATS, TSMAX_WEAPONS; tsconst.inc's TSMAX_WEAPONS in both copies; ApolloRP_TS.inc's
              TS_MAX_WEAPONS; ARP_NPCs' MAX_WEAPONS; ts_matchmode's TSM_LR_ tables; msscript's TSW_COUNT in
              equip.cpp and AMMO_TSW_MAX in ammo.cpp);
-  bounds     a loop or a test written with a literal count near a caliber or a weapon id: "cal < 16", "[16]" beside
+  picks      RCBot's weapon pick for a TS bot (rcbot-patch\\src\\bot_weapons.h s_H9TSBotPick): 36 places, none the briefcase
+             (TSW_FLAG), 38 or past TSW_COUNT, and no UTIL_makeTSweapon call that makes an id of a learned value without it;
+  bounds    a loop or a test written with a literal count near a caliber or a weapon id: "cal < 16", "[16]" beside
              ammo, "w <= 40" ... in every source file scanned, where the literal stops short of TS_NUM_CALIBERS or
              TSW_COUNT. A line that is right as it is gets an entry in ALLOW with its reason.
 Exit 1 when anything fails. docs\\ADDING_A_WEAPON.txt says when to run it: after every new weapon id or caliber.
@@ -214,6 +216,47 @@ if enum_body:
 copy = "H9XASH/ts/addons/amxmodx/scripting/include/tsconst.inc"
 if os.path.exists(path(copy)) and read(copy) != read("AMXMODX/plugins/include/tsconst.inc"):
     fail(copy, "differs from AMXMODX/plugins/include/tsconst.inc")
+
+# ---- picks: an id made from a number must not reach a weapon nobody is handed --------------------------------------
+# RCBot gives each TS bot three weapons from its learned values (0 to 1). Stock RCBot took value x 35 as the id itself, so
+# 29, TS's briefcase (TSW_FLAG, which wears the combat knife's models and the briefcase walk), was handed out like a gun: a bot
+# held a "knife" that walked as the briefcase, and the one it dropped put the briefcase in a player's hands. The values go
+# through the table s_H9TSBotPick (rcbot-patch CHANGE 28): no place may hold the briefcase, 38 or an id past TSW_COUNT, and no
+# call of UTIL_makeTSweapon may make an id of a learned value without it.
+TSW_FLAG = int(re.search(r"TSW_FLAG\s*=\s*(\d+)", info).group(1))
+TSW_UNUSED = int(re.search(r"TSW_UNUSED\s*=\s*(\d+)", info).group(1))
+RCB = "rcbot-patch/src/"
+if not os.path.exists(path(RCB + "bot_weapons.h")):
+    fail(RCB + "bot_weapons.h", "missing (table s_H9TSBotPick)")
+else:
+    stripped = strip_comments(read(RCB + "bot_weapons.h"))
+    body, at = initializer(stripped, "s_H9TSBotPick")
+    where = "%sbot_weapons.h:%d" % (RCB, stripped[:at].count("\n") + 1) if body is not None else RCB + "bot_weapons.h"
+    if body is None:
+        fail(where, "table s_H9TSBotPick not found (the bots' weapon pick)")
+    else:
+        picks = [x.strip() for x in body.split(",") if x.strip()]
+        if len(picks) != 36:
+            fail(where, "s_H9TSBotPick has %d places, wants 36 (a learned value x 35, 0 to 35)" % len(picks))
+        for k, v in enumerate(picks):
+            if not v.isdigit():
+                fail(where, "s_H9TSBotPick place %d is '%s', wants a number" % (k, v))
+                continue
+            w = int(v)
+            if w == TSW_FLAG:
+                fail(where, "s_H9TSBotPick place %d gives %d, the briefcase (TSW_FLAG): a bot must never be handed it" % (k, w))
+            elif w == TSW_UNUSED or w >= TSW_COUNT:
+                fail(where, "s_H9TSBotPick place %d gives %d, which is no weapon of the game (TSW_COUNT %d)" % (k, w, TSW_COUNT))
+        if args.verbose:
+            print("ok    %s s_H9TSBotPick %d places" % (where, len(picks)))
+for f in sorted(glob.glob(path(RCB + "*.cpp"))):
+    rel = os.path.relpath(f, R).replace("\\", "/")
+    text = strip_comments(read(rel))
+    for mm in re.finditer(r"UTIL_makeTSweapon\s*\(([^;]*)\)\s*;", text):
+        arg = mm.group(1)
+        if "H9_TSBotWeapon" not in arg and re.search(r"->\s*get\s*\(|\*\s*\d+", arg):
+            fail("%s:%d" % (rel, text[:mm.start()].count("\n") + 1),
+                 "UTIL_makeTSweapon makes an id of a number without H9_TSBotWeapon: it reaches %d, the briefcase: %s" % (TSW_FLAG, arg.strip()[:100]))
 
 # ---- bounds written with a literal ---------------------------------------------------------------------------------
 # A line that is right as it is: (file suffix, the line's text stripped, why).

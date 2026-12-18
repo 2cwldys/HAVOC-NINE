@@ -5,7 +5,7 @@
  * GOING IN AND OUT. The commander, alive, at his side's DEPLOYED command truck (M3: st_build's st_truck_state; within st_cmd_view_reach
  * of its box), presses the use key
  * on it (or types st_command_view, or says .view) and is in the view; the same again takes him out, as do death, losing the chair, the
- * truck falling, the match's end or leaving the truck's reach. His game must have the view (client.dll item 176: it says so with
+ * truck falling, the match's end or leaving the truck's reach. His game must have the view (client.dll item 180: it says so with
  * st_cmd_hello as it starts on a Strategy map); a game without it is told and stays out, so nobody is held still with no camera.
  *
  * WHILE IN IT. His body stays at the truck: he neither walks nor shoots (his commands' movement and buttons are taken out, FM_CmdStart).

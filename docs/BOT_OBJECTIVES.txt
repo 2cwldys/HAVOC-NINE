@@ -111,21 +111,21 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       fuser4    the neutral defenders alive inside it: a bot should clear them before it stands in the ring
       vuser2    x: the sides the map's links join to it, bits: 1 side 1, 2 side 2, whether or not neutral defenders live
                 inside it (iuser4 is 0 for both then); a bot reads it to know which side's zones to clear first. 0 outside
-                ST_PHASE_PLAY. (iuser1 stays the zone's handle.) rcbot_mm.dll (CHANGE 29) clears a defended zone only for a
-                side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 28 did.
+                ST_PHASE_PLAY. (iuser1 stays the zone's handle.) rcbot_mm.dll (CHANGE 30) clears a defended zone only for a
+                side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 29 did.
 
-      rcbot_mm.dll (CHANGE 28) reads tsm_pres_mode "strategy" as Assault's rings: TAKE, RETAKE and HOLD as section 3 says
+      rcbot_mm.dll (CHANGE 29) reads tsm_pres_mode "strategy" as Assault's rings: TAKE, RETAKE and HOLD as section 3 says
       for Assault, no TAKE of a ring whose iuser4 lacks the bot's side, and a neutral ring with fuser4 above 0 "cleared
-      first" by a group (section 3, Strategy). The counts grow with the side (64 to 128 players). Before CHANGE 28 the
+      first" by a group (section 3, Strategy). The counts grow with the side (64 to 128 players). Before CHANGE 29 the
       bots only fought and roamed there.
 
   2.6 A building of Strategy, classname st_building (st_build.amxx, docs\STRATEGY.txt 5, 6, 8.8)
       Every building, frame and barricade; an MG Tower is classname turret instead, which the patched rcbot already
       shoots when it is the other side's (CHANGE 7). The command truck is reTS's h9_veh_truck from M3's second pass
-      (team its side, iuser1 3 its vehicle type, iuser3 1 once a wreck): rcbot CHANGE 30 reads it as a building of kind 1,
+      (team its side, iuser1 3 its vehicle type, iuser3 1 once a wreck): rcbot CHANGE 31 reads it as a building of kind 1,
       finished or a wreck, so the posts below go for it as before; the other side's vehicles (h9_veh_tank, h9_veh_apc,
       h9_veh_truck) are enemies. A bot st_units seats in a vehicle (its pev->owner the vehicle, EF_NODRAW) rides, and in a
-      gunner's seat aims and fires the seat's gun (STRATEGY 8.10.9, rcbot-patch CHANGE 30).
+      gunner's seat aims and fires the seat's gun (STRATEGY 8.10.9, rcbot-patch CHANGE 31).
 
       team      its side: 1 or 2 (0 a map's barricade of nobody's)
       iuser1    its kind: 1 command truck, 2 barracks, 3 refinery, 4 armory, 5 MG tower, 6 sandbags, 7 concrete
@@ -138,7 +138,7 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       health, max_health   as the plugin keeps them
       origin, absmin, absmax   its foot and its box
 
-      What rcbot does with them (CHANGE 28): st_building of the other side with iuser2 0 to 2 is an enemy, as turret is
+      What rcbot does with them (CHANGE 29): st_building of the other side with iuser2 0 to 2 is an enemy, as turret is
       (a barricade, kinds 6 to 9, only when it stands in the bot's way, since bullets do a tenth), shot when nobody else is
       in sight; the truck (kind 1) and the two barracks nearest the side's zones get ATTACK posts; a building of the side
       whose health falls gets DEFEND posts for 12 seconds; a frame of the side (iuser2 0) gets a couple of builders, who
@@ -168,7 +168,7 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       st_order_timeout seconds without progress, the bot dead or gone, the match out of play. The plugin decides the end
       (within 96 of the point, the building fallen, the zone held); rcbot only plays what it reads.
 
-      What rcbot does with it (CHANGE 29): a bot with an order plays it ahead of its own plan, whatever tsm_bot_objectives
+      What rcbot does with it (CHANGE 30): a bot with an order plays it ahead of its own plan, whatever tsm_bot_objectives
       says, and the plan leaves it out (in a ring it counts as a player does). A move walks there and fights back only when
       hurt; attack-move and capture fight what they meet; attack goes within 350 of the building's box and shoots it;
       defend holds the point and goes after an enemy no farther than the leash; hold stays and follows no enemy; follow
