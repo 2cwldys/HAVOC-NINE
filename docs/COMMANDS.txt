@@ -5923,6 +5923,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Fog and clouds are the server's and
                                  stay. Saved. H9's client.dll
  cl_h9_weather_volume <0-1>      how loud rain, wind, sand and thunder are (0.8).
+ cl_h9_weather_rain <0.5-1.5>   how bright and thick the rain's streaks are (1).
                                  Saved
  cl_h9_breath 0|1                breath in the cold (1). Saved
  cl_h9_footprints 0|1            prints of feet (1): in snow and in sand, in
@@ -5935,6 +5936,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Bloody boots print blood instead
                                  (cl_h9_gore_footprints). cl_h9_gore 0 leaves
                                  these. Saved. H9's client.dll
+ cl_h9_footprints_debug 0|1|2    why steps leave no print: 1 a report every two seconds, 2 every step too (not saved)
  cl_h9_splashes 0|1              a foot in a rain puddle splashes (1): drops
                                  that arc out and fall, a ring and a quiet wet
                                  step, more at a run and from a landing, hardly
@@ -7967,6 +7969,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_weather_fog            1.0        how thick fog gets, 0 none to 1
  h9_weather_matchfog       1.0        the same on the maps of the match modes
  h9_weather_breath         1          1: breath is seen in the cold. 0: never
+ h9_weather_mapfalls       2          on a map with rain or snow of its own: 0 the game
+                                      draws no drops of its own anywhere on it; 1 it
+                                      draws its own too; 2 it draws none only near
+                                      the map's own ts_emitters (within about 640
+                                      units sideways) and its own elsewhere. A map
+                                      can say mapfalls (0), ownfalls (1) or
+                                      nearfalls (2) in h9_weather_maps.ini or the
+                                      worldspawn key h9_weather, which goes first
  h9_weather_acid           0 [cfg 15] so many percent of the rain the season brings is
                                       acid rain: green drops, a green fog, and
                                       damage now and then to whoever stands under the

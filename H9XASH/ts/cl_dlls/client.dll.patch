@@ -47,8 +47,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
-Size          : 2973696 bytes
-SHA256        : 856A70D56CA6FA12FF29F1B861625C47CDE2D9D2003DE01C01DBF709531B17F6
+                the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
+                the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
+                the build of 2026-12-18, later again, is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 176)
+Size          : 3083776 bytes
+SHA256        : BA0DA4A222DA5432C1F349EA159012CF081E3A73D4BFEA92525CC9FD88387AFC
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2590,3 +2593,59 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed; shovepose_test player (292, 284) and view (416, 408) 0 failures.
 
     client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
+
+173. The map's own rain no longer silences the game's everywhere (2026-12-18; docs\WEATHER.txt)
+   A map with rain emitters of its own made the plugin send F_MAPFALLS, and the client drew no drops of its own anywhere on it: on a
+   very large map the map's emitters (512 at most, and local to where they stand) did not reach the player, so only puddles and wet
+   ground showed and nothing fell. h9_weather_calc.h: F_MAPNEAR = 128 and MapFallsHere(flags, near). ts_emitter.cpp: TSEmitter_FallsNear
+   (x, y, range) says whether an emitter whose particle's sprite is named for rain or snow lies within range sideways of the eye (-1
+   none known, 0 none near, 1 near); a full table now keeps reading to count what it cuts, and prints once per level "this map has N
+   ts_emitter past the 512 the game holds" (the same for ts_particle). h9_weather.cpp: OthersFall() uses s_mapHere, worked out once a
+   frame (range 640); with F_MAPFALLS alone it yields everywhere as before, with F_MAPNEAR it yields only near a known emitter (and where
+   none is known, a map of sprites only, it still yields). The plugin's h9_weather_mapfalls (0, 1, 2; default 2) and the map's words
+   mapfalls, ownfalls, nearfalls say which. tests: weather_calc_test has a MapFallsHere section; weather_calc_test, weather_ground_test
+   and weather_sand_test ALL PASSED. Not seen in a game yet.
+
+    client.dll MD5 : 11ffd9e417d31dbccfd64ec2f5fb01fc
+
+
+174. Rain shows on dark and bright skies, storms read as a downpour (2026-12-18; docs\WEATHER.txt, docs\COMMANDS.txt, CVARS.md)
+   h9_weather_calc.h, h9_weather.cpp, h9_weather_screen_calc.h: the rain's streaks were one pale colour, lost on bright skies and near
+   black on dark ones. Drizzle and rain get a slight lift only: RainTone, a light grey-blue under a dark horizon and a darker one under a
+   bright one (smooth between light 120 and 175), by RainMix of the way from the sky's own light (0.5 in a drizzle, 0.3 for rain at 0.6,
+   back to 0.5 as a storm comes in; acid rain 0.15 more, in a soft green). Their count, alpha, length, thickness, splashes, lens beads and
+   sound are as before up to rain 0.6. A storm (RainHeavy, rain 0.6 to 1), acid storms included, is heavier: up to 750 streaks (was 650),
+   longer, thicker and brighter, far sheets +35%, splashes +50% (still 4 births a frame, some behind the player), stronger splash alpha,
+   lens beads +50%, the heavy rain loop 0.65 to 0.9, the fog 12% darker. A match keeps the old count, alpha, length and width and none of
+   the storm's extra. New cvar cl_h9_weather_rain (1, 0.5 to 1.5, saved): the streaks' brightness and thickness. cl_h9_weather 0/1/2 as
+   before. tests: weather_calc_test ("how rain reads" checks), ALL PASSED. Not seen in a game yet.
+
+175. Wet, snow and sand prints and puddle splashes for every body, and on uneven ground (2026-12-18)
+   h9_weather.cpp, h9_weather_calc.h, h9_weather_ground.inl: the foot traces were made with every other player's box solid
+   (EV_SetSolidPlayers(-1) adds each active player but the local one, as a box, whenever the engine's physent for him has no studio model
+   for PM_STUDIO_IGNORE to skip), so a line that starts inside the player whose foot it is found no ground: only this player's prints and
+   splashes showed. The feet now trace in their own EngineTracer(false), with no player's box (GroundFrame, after the columns, before the
+   bodies); the rain's and the bodies' traces are unchanged. And whether a foot is in the open was asked of the column's floor found at
+   its middle, with the same test for the four columns round it: on a ramp, a stair or beside a crate the ground under a foot lies lower
+   than that floor, so the foot counted as dry and no print or splash came, standing or running, and whether a print came depended on
+   where the cell's middle was. Field::Shows and Falls take a slack, FOOT_SLACK 40 units, for the feet only (a drop of rain keeps 0; a
+   roof is never within 40 of a foot). Everybody within 700 units and in view is tracked by the weather's own walker as before (64 of
+   them, 6 traces a frame). tests: weather_ground_test (another body's steps through a puddle: the splash, then WET_STEPS wet prints and no
+   other kind; steps for crouched, walking, running and sprinting speeds at 60 and 144 frames a second), weather_calc_test (a crate's
+   column; slack never lets a foot under a roof see the sky); every test in tests\ built and run. Not seen in a game yet: the cause was
+   found from the engine's source and the code, not by a game.
+
+    client.dll MD5 : eab7fbf5b384643ba85e712b080df047
+
+176. Footprints and blood for every player and bot, wiped at death, small puddles not missed, room for a crowd (2026-12-18)
+   h9_weather_ground_calc.h BodyWalks and h9_gore_wade.h BodyAlive: whether another body walks no longer asks its solid (a player walks
+   unless he is drawn as a corpse; a monster needs MOVETYPE_STEP), for the weather's walker and gore's NoteBody alike. The owner's
+   debug log found wet prints made but faint: UnderRain now takes at most 40% off (was 85%), WetStrength runs 1.0 to 0.45 over the ten
+   wet steps, and the wet print's alpha is 0.6. A dead or spectating player's walker and his gore boots, trail and drips are forgotten
+   every frame (ForgetWalker, BloodShow::Forget), and a respawned player starts clean. FootAcross tests round the foot and along the way
+   since the last foot, so a puddle smaller than a stride still wets him. Caps for 64 to 128 players: prints 1024, walkers 128, steps
+   waiting 64, traces a frame 12, splashes 640, gore prints 384, gore feet 128. cl_h9_footprints_debug 1/2 prints why a step made no
+   print. tests: weather_ground_test and gore_test rules (25944 checks, 0 failed); every self-contained test built and run. Partly seen
+   in a game: the owner's bots left blood prints with the build before; the wet prints of other bodies are not confirmed yet.
+
+    client.dll MD5 : 56c325560ee77eb675f62668a2a68af7

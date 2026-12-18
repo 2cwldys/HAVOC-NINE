@@ -114,6 +114,14 @@ struct Port : Town
 
 int main()
 {
+
+	printf("the map's own rain (MapFallsHere):\n");
+	Check("no map rain: nothing yields", !MapFallsHere(0, 1) && !MapFallsHere(0, -1));
+	Check("mode 0 (F_MAPFALLS): yields everywhere", MapFallsHere(F_MAPFALLS, 0) && MapFallsHere(F_MAPFALLS, 1) && MapFallsHere(F_MAPFALLS, -1));
+	Check("mode 2 near an emitter: yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, 1));
+	Check("mode 2 far from known emitters: draws its own", !MapFallsHere(F_MAPFALLS | F_MAPNEAR, 0));
+	Check("mode 2 with no emitter known (sprites): yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, -1));
+	Check("F_MAPNEAR alone is no map rain", !MapFallsHere(F_MAPNEAR, 1));
 	printf("the message\n");
 	{
 		const unsigned char b[MSG_BYTES] = {SNOW, 153, 255, 128, 64 - 7, 255, 64, 90, F_BREATH | F_MATCH, 9, 255, 51, 0};
@@ -190,6 +198,18 @@ int main()
 		Check("under the roof it is dry, on top of it it rains", !f.Falls(V3(300, 0, 100)) && !f.Falls(V3(300, 0, 190)) && f.Falls(V3(300, 0, 230)));
 		Check("on the solid house it rains, in it it does not", f.Falls(V3(-300, -300, 310)) && !f.Falls(V3(-300, -300, 150)));
 		Check("a drop shows in the open street, not where the next column is under a roof", f.Shows(V3(-32, 32, 50)) && f.Falls(V3(60, 0, 50)) && !f.Shows(V3(124, 0, 50)));
+		{
+			// a crate where a column's middle is, 24 high: the column's floor is its top, the ground beside it lies under that (a foot's print)
+			Town c;
+			c.boxes.push_back({V3(-40, 8, 0), V3(-24, 56, 24)});
+			static Field h;
+			h.Clear();
+			for (int i = 0; i < 400; i++)
+				h.Update(V3(20, 20, 64), i / 60.0f, 8, c);
+			Check("a crate raises the floor of its column", h.At(-32, 32) != nullptr && h.At(-32, 32)->floor == 24);
+			Check("a foot on the ground beside it is not in the dry without slack for a foot, and is with it", !h.Shows(V3(-10, 50, 4)) && h.Shows(V3(-10, 50, 4), 40.0f));
+			Check("slack never lets a foot under a roof see the sky", !f.Shows(V3(300, 0, 100), 40.0f) && !f.Falls(V3(300, 0, 100), 40.0f));
+		}
 		Field::Near near[24];
 		const int got = f.Nearest(V3(300, 0, 100), near, 24);
 		Check("under the roof the nearest open column is the one over it, 116 units up", got == 24 && near[0].dist < 64 && near[0].under > 100 && near[0].under < 130);
@@ -461,6 +481,62 @@ int main()
 		}
 		printf("  (the sky is covered %.0f%%, %.0f%% and %.0f%% at a cover of 0.1, 0.5 and 1)\n", thin / 40, half / 40, full / 40);
 		Check("more cover, more cloud: nearly none, patches, closed; and soft edges", thin / 4000 < 0.1 && half / 4000 > 0.2 && half / 4000 < 0.75 && full / 4000 > 0.93 && Cloud(1, 1, 0, 3) == 0 && jump < 0.15f);
+	}
+
+	printf("how rain reads\n");
+	{
+		float dark[3], bright[3], adark[3], abright[3];
+		RainTone(30, 0, dark);
+		RainTone(220, 0, bright);
+		RainTone(30, 1, adark);
+		RainTone(220, 1, abright);
+		auto lum = [](const float c[3]) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; };
+		printf("  (tone lum: plain dark sky %.2f, bright %.2f; acid dark %.2f, bright %.2f)\n", lum(dark), lum(bright), lum(adark), lum(abright));
+		Check("a light tone under a dark sky, a dark one under a bright sky", lum(dark) - 30 / 255.0f > 0.3f && 220 / 255.0f - lum(bright) > 0.3f);
+		Check("a grey-blue: blue over red in plain rain", dark[2] > dark[0] + 0.1f && bright[2] > bright[0] + 0.1f);
+		Check("acid rain is green on both and stays apart from plain rain", adark[1] > adark[0] + 0.12f && adark[1] > adark[2] + 0.15f && abright[1] > abright[2] + 0.1f &&
+			fabsf(adark[2] - dark[2]) > 0.25f && adark[1] < 0.75f);
+		bool steady = true;
+		for (float l = 0; l < 255; l += 5)
+		{
+			float a[3], b[3];
+			RainTone(l, 0, a);
+			RainTone(l + 5, 0, b);
+			steady = steady && fabsf(a[0] - b[0]) < 0.1f;
+		}
+		Check("the tone changes smoothly with the sky", steady);
+		Check("the lift is as it was in a drizzle (0.5), slight for rain at 0.6 (0.3), back to 0.5 in a storm and smooth between; acid 0.15 more", RainMix(0.25f, 0) == 0.5f && RainMix(0.6f, 0) < 0.31f &&
+			fabsf(RainMix(1, 0) - 0.5f) < 1e-5f && fabsf(RainMix(1, 1) - 0.65f) < 1e-5f && RainMix(0.6f, 1) > RainMix(0.6f, 0) && RainMix(0.8f, 0) > RainMix(0.6f, 0) && RainMix(0.8f, 0) < RainMix(1, 0));
+		Check("the storm's extra starts at rain 0.6 and is full at 1", RainHeavy(0.6f) == 0 && RainHeavy(0.3f) == 0 && RainHeavy(1) == 1 && RainHeavy(0.8f) > 0.4f && RainHeavy(0.8f) < 0.6f);
+		bool same = true;
+		for (float r = 0.05f; r <= 0.6f; r += 0.05f)
+		{
+			const float old = 650.0f * (0.12f + 0.88f * r);
+			same = same && fabsf(RAIN_MAX * RainShare(r, false) - old) < 0.5f && RainAlpha(r, false, 1) == 0.42f && RainLength(r, false) == 0.018f + 0.012f * r &&
+				RainWidth(100, r, false, 1) == 0.35f + 100 * 0.0011f && RainSplashRate(r, 2) == 170.0f * r && RainLight(r) == 0.15f + 0.5f * Smooth(0, 0.6f, r) &&
+				RainHeavyGain(r) == 0.65f && RainSheets(r, false) == 1 && RainLens(r) == 1 && RainSplashAlpha(r) == 0 && RainSplashBack(r) == 0;
+		}
+		Check("a drizzle and rain up to 0.6 have as many streaks, as long, thick, bright, as many splashes and as loud a sound as before", same);
+		Check("a storm has more streaks, longer, thicker, brighter, more splashes, a louder downpour, a heavier lens", RAIN_MAX * RainShare(1, false) > RAIN_OLD_MAX * 1.1f &&
+			RAIN_MAX * RainShare(1, false) <= RAIN_MAX + 0.5f && RainLength(1, false) > RainLength(1, true) && RainWidth(100, 1, false, 1) > RainWidth(100, 1, true, 1) &&
+			RainAlpha(1, false, 1) > RainAlpha(1, true, 1) && RainSplashRate(1, 2) > 170.0f * 1.4f && RainHeavyGain(1) > 0.85f && RainLens(1) > 1.4f && RainSheets(1, false) > 1.3f &&
+			RainSplashBack(1) > 100);
+		bool fair = true;
+		for (float r = 0.0f; r <= 1.0f; r += 0.05f)
+			fair = fair && RAIN_MAX * RainShare(r, true) <= 650.0f * (0.12f + 0.88f * r) + 0.5f && RainAlpha(r, true, 1) <= 0.42f && RainLength(r, true) <= 0.03f &&
+				RainWidth(100, r, true, 1) <= 0.35f + 100 * 0.0011f + 1e-6f && RainSheets(r, true) == 1;
+		Check("in a match never more, brighter, longer or thicker than before, in a storm either", fair);
+		Check("the storm costs at most a sixth more draws, the splash births stay at 4 a frame at 60 frames a second", RAIN_MAX <= RAIN_OLD_MAX * 7 / 6 && RainSplashRate(1, 2) / 60.0f <= 4.3f);
+		Check("the player's setting scales the streaks within 0.5 and 1.5 and caps the alpha", RainAlpha(0.5f, false, 9) == RainAlpha(0.5f, false, 1.5f) && RainAlpha(0.5f, false, 0) == RainAlpha(0.5f, false, 0.5f) &&
+			RainAlpha(1, false, 1.5f) <= 0.9f);
+		Check("no rain, no splashes; fewer at the low level", RainSplashRate(0, 2) == 0 && RainSplashRate(1, 1) < RainSplashRate(1, 2));
+		float fog[3] = {120, 126, 134}, afog[3] = {120, 126, 134}, sfog[3] = {120, 126, 134}, mist[3] = {120, 126, 134};
+		RainFog(0.6f, 0, mist);
+		RainFog(1, 0, fog);
+		RainFog(1, 1, afog);
+		RainFog(1, 0, sfog);
+		Check("the fog is cooler in rain, darker in a storm, and acid rain's has no blue but is darker too", mist[2] / mist[0] > 134.0f / 120.0f && fog[1] < mist[1] && afog[0] < 120 && afog[0] > 100 &&
+			afog[2] / afog[0] == 134.0f / 120.0f);
 	}
 
 	printf("thunder and breath\n");

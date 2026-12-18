@@ -827,6 +827,14 @@ public:
 	// bigger prints, further apart). A fresh pool or a big fresh splash on the floor under them: a squelch, a few drops kicked up, a smear
 	// through it, rings, and bloody feet; then a print every STRIDE units while the steps last. A clean rain puddle rinses them. crawl: a
 	// creature that drags itself or has no feet that matter leaves smears instead of prints. Speed is from where it is, frame to frame.
+	// His feet forget everything (bloody boots, the trail): he died, or came back.
+	void Forget(int key)
+	{
+		for (Feet& f : m_feet)
+			if (f.key == key)
+				f = Feet();
+	}
+
 	void Walk(int key, V3 feet, float size, bool crouch, bool crawl = false)
 	{
 		if (!wade)

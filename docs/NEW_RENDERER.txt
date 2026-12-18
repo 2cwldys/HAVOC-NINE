@@ -154,7 +154,12 @@ The whole picture
                                          neon), drawn over them only, no light on walls or floors (0 off, up to 2)
   h9_nr_shade_scale          0           the resolution the lighting is worked out at (0 automatic: about 1280 x 720
                                          worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1
-                                         full)
+                                         full). Automatic is the screen divided by a whole number, the one whose
+                                         share comes nearest 1280 x 720: full up to about 1700 x 950, half at
+                                         1920 x 1080 and 2560 x 1440, a third at 3840 x 2160, so every texel of the
+                                         light covers the same pixels; it follows the window as it changes. A
+                                         fraction such as 0.67 works too (the light is put back with a smooth
+                                         filter that is the same at every column); 1 for the sharpest light.
   h9_nr_post                 1           the colour pass over the 3D picture (0 off, 1 on)
   h9_nr_post_look            1           the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette,
                                          or the map's own env_postfx_controller; 0 the h9_nr_post_* values)

@@ -74,6 +74,40 @@ inline void Run()
 		const int prints = b.Count(5);
 		CHECK(prints >= FEET_STEPS - 2 && prints <= FEET_STEPS);
 
+		// another player whose solid is 0 on this client walks all the same: bloody boots from the pool, then blood prints; a corpse and a monster
+		// that is not solid do not walk
+		CHECK(BodyAlive(true, 0, false, false) && BodyAlive(true, 3, false, false) && !BodyAlive(true, 0, true, false) && !BodyAlive(true, 3, true, false));
+		CHECK(BodyAlive(false, 3, false, true) && !BodyAlive(false, 0, false, true) && !BodyAlive(false, 3, false, false) && !BodyAlive(false, 3, true, true));
+		const int before = b.Count(5);
+		if (BodyAlive(true, 0, false, false))
+			WalkLine(b, 12, Vec(-60, 0, 1), Vec(0, 0, 1), 150);
+		CHECK(b.StepsOf(12) == FEET_STEPS);
+		if (BodyAlive(true, 0, true, false))
+			WalkLine(b, 13, Vec(-60, 0, 1), Vec(0, 0, 1), 150);
+		CHECK(b.StepsOf(13) == 0);
+		WalkLine(b, 12, Vec(0, 0, 1), Vec(950, 0, 1), 150);
+		CHECK(b.Count(5) > before);
+
+		// he dies (or comes back): his bloody boots are forgotten, and walking on leaves no more blood prints
+		SHOW(d2);
+		d2.host = &room;
+		d2.Clear();
+		d2.now = 100;
+		d2.PoolUnder(7, Vec(0, 0, 20), BLOOD_RED, 40, false);
+		for (int i = 0; i < 600; i++)
+		{
+			d2.now += 1.0f / 60;
+			d2.Step(1.0f / 60);
+			d2.PoolUnder(7, Vec(0, 0, 20), BLOOD_RED, 40, false);
+		}
+		WalkLine(d2, 9, Vec(-60, 0, 1), Vec(0, 0, 1), 150);
+		CHECK(d2.StepsOf(9) == FEET_STEPS);
+		d2.Forget(9);
+		CHECK(d2.StepsOf(9) == 0);
+		const int kept = d2.Count(5);
+		WalkLine(d2, 9, Vec(100, 0, 1), Vec(400, 0, 1), 150); // on, away from the pool
+		CHECK(d2.Count(5) == kept && d2.StepsOf(9) == 0);
+
 		// prints alternate feet and fade
 		SHOW(c);
 		c.host = &room;

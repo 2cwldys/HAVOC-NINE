@@ -202,6 +202,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
 | `cl_h9_footprints` | `1` | prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore | client library |
+| `cl_h9_footprints_debug` | `0` | 1: every two seconds, why steps leave no print (what the ground code knows, and what the steps since came to); 2: and a line for every step. For bug reports; not saved | client library |
 | `cl_h9_freekeys` | `0` | which newer commands have been given their key where it was free: 1 ts_stats (P), 2 arp_storegun (O), 4 ms_ability grenade (J, on any map). | client library |
 | `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1), and follows the leader you are tagged to into his own game; 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
@@ -297,6 +298,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
 | `cl_h9_weather_notice` | `1` | as the weather turns, a line in the event log ("A storm is brewing.") and a short blue flash of the screen when rain or snow begins, sand coloured for a sandstorm, green for acid rain | client library |
+| `cl_h9_weather_rain` | `1` | how bright and thick the rain's streaks are, 0.5 to 1.5 (1); they take a light or a darker tone to show on dark and bright skies alike; in a match the storm's extra is left out. | client library |
 | `cl_h9_weather_screen` | `1` | what lands on the lens of your view while it is out under the open sky, in first and third person alike: 1 subtle, the default; 2 more; 0 none. | client library |
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
@@ -558,7 +560,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 18 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 19 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -577,6 +579,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_fade` | `3.0` | how fast snow melts and water dries on the ground: 1 as in the world, 3 three times as fast, 0 they stay; at most 60 |
 | `h9_weather_fog` | `1.0` | how thick fog gets, 0 none to 1 |
 | `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm, acidrain. |
+| `h9_weather_mapfalls` | `2` | A map with rain or snow of its own (a ts_particle or a sprite named for it): 0 the weather draws no drops of its own anywhere on it; 1 it draws its own too; 2 (the plugin's default) none only near the map's own rain emitters, its ... |
 | `h9_weather_matchfog` | `1.0` | the same on the maps of the match modes |
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |

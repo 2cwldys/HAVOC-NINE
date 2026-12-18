@@ -25,3 +25,6 @@ void TS_ApplyFog(const float* vieworg = nullptr);
 // Turn the fog back off once the transparent pass is drawn (end of HUD_DrawTransparentTriangles). A pass the renderer draws from elsewhere
 // before the view (h9_newrenderer's mirror on water, a reflection probe) leaves it on: else the view itself would be drawn without fog.
 void TS_FogFrameEnd();
+
+// reTS: the map's own rain or snow (h9_weather): -1 no such emitter is known, 0 some but none within `range` of (x, y), 1 one is.
+int TSEmitter_FallsNear(float x, float y, float range);

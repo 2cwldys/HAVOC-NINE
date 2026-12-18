@@ -93,9 +93,19 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   soldiers of the sides it is hostile to, never
                                   one of its own side (this build's diff against the
                                   build before is the last below)
+  20. rcbot-ts-pickup.patch       CHANGE 24: a disarmed bot goes back for a dropped weapon
+  21. rcbot-ts-joinload.patch     CHANGE 25: a joining bot reads nothing from the disk; noclip is out of play
+  22. rcbot-xash.patch            CHANGE 26: waypoints anywhere in Xash3D's big world
+  23. rcbot-ts-models.patch       CHANGE 27: no mech models for a bot's own pick
+  24. rcbot-ts-weaponpick.patch   CHANGE 28: a bot's learned weapon choice never hands it TS's
+                                  briefcase (29), which wore the combat knife's models;
+                                  that place gives the combat knife (the last entry below)
 
-Size   : 501760 bytes
-SHA256 : 79A13D6B6AF951F1BF283870A1453A21675DF1ACF5CD21193129B39718840A81
+Size   : 500224 bytes
+SHA256 : F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3
+MD5    : 0a58c86bfd720c95b05f96fbb19e5b8e
+Latest : 2026-12-18, the twenty-four patches (CHANGE 28), toolset v143. The lines below from "Built" on
+         are the 2026-12-09 build's account and the builds before it; CHANGES 24 to 28 are at the end.
 Built  : 2026-12-09, from the nineteen patches as rcbot-patch\src now has them. The build before it
          (2026-12-08 21:09, 499200 bytes, SHA256
          367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D, the eighteen patches) is kept as
@@ -7928,3 +7938,60 @@ index 4f023f3..8637092 100644
  		{
  			// ok, we only need to add directory name into list then.
  			m_uaBotModels.Add(m_Strings.GetString(dirname));
+
+# CHANGE 28: no briefcase in a bot's weapon pick: a learned value picks its weapon through H9_TSBotWeapon's table, whose place 29 (TS's briefcase, TSW_FLAG, worn with the combat knife's models) gives the combat knife (rcbot-ts-weaponpick.patch); rcbot_mm.dll MD5 0a58c86bfd720c95b05f96fbb19e5b8e
+# The twenty-four patches, built with the toolset v143. rcbot_mm.dll 500224 bytes, SHA256 F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 933ac33..3d2977a 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -4336,11 +4336,12 @@ void CBot::Think()
+ 			}
+ 
+ 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
++			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
+ 			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
+ 			{
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(0) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(1) * 35)));
+-				UTIL_makeTSweapon(m_pEdict, static_cast<TSWeapon>(static_cast<int>(m_pTSWeaponSelect->get(2) * 35)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
++				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(2)));
+ 			}
+ 
+ 			RemoveCondition(BOT_CONDITION_DONT_CLEAR_OBJECTIVES);
+diff --git a/dlls/bot_weapons.h b/dlls/bot_weapons.h
+index 3fa03ba..685fe63 100644
+--- a/dlls/bot_weapons.h
++++ b/dlls/bot_weapons.h
+@@ -341,6 +341,28 @@ enum class TSWeapon : std::uint8_t
+ 	MechRocket = 41
+ };
+ 
++// H9 (CHANGE 28): the TS weapon a value of a bot's learned weapon choice gives (CBot::Think, three a life). Stock RCBot took the
++// value (0 to 1) times 35 as the weapon id itself, so 29 came up as often as any gun: TS's briefcase (reTS TSW_FLAG, "C4" above),
++// the flag of TS 3.0's capture game, which wears the combat knife's models. The bot held a "knife" that walked with the briefcase,
++// and the one it left where it died was picked up by touch and put the briefcase in a player's hands. The value now picks a place
++// in s_H9TSBotPick, TS's ids 0 to 35 in order, so what a bot has learned keeps its weapon, but for the briefcase's place, which
++// gives the combat knife (whose models it wore and whose slash it struck with). 0 gives nothing. tools\weapon_tables_check.py
++// reads this table: no place may hold the briefcase, 38 or an id TS does not have.
++inline TSWeapon H9_TSBotWeapon(float fValue)
++{
++	static const std::uint8_t s_H9TSBotPick[36] = {
++		0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
++		10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
++		20, 21, 22, 23, 24, 25, 26, 27, 28, 25 /* 29, the briefcase: the combat knife */,
++		30, 31, 32, 33, 34, 35};
++	int i = static_cast<int>(fValue * 35);
++	if (i < 0)
++		i = 0;
++	else if (i > 35)
++		i = 35;
++	return static_cast<TSWeapon>(s_H9TSBotPick[i]);
++}
++
+ // weapon ID values for Science and Industry
+ enum class SIWeapon : std::uint8_t
+ {
