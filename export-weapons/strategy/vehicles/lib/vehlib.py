@@ -538,6 +538,18 @@ def details(pc):
         pc.col[hub] = pc.col[hub] * 0.7
         bolt = face & (np.abs(r - rad * 0.46) < 0.8) & (np.abs(((ang / (2 * np.pi) * 8) % 1.0) - 0.5) < 0.14)
         pc.col[bolt] = pc.col[bolt] * 0.5 + 0.1
+    tyre = pc.zone == "tyre"
+    if tyre.any():
+        # a rubber tyre (a wheel's object on its own): tread blocks round its face, a lighter bead ring on its side
+        c = (pc.s.lo + pc.s.hi) / 2
+        rad = (pc.s.hi[:, 2] - pc.s.lo[:, 2]) / 2
+        r = np.sqrt((p[:, 0] - c[:, 0]) ** 2 + (p[:, 2] - c[:, 2]) ** 2)
+        ang = np.arctan2(p[:, 2] - c[:, 2], p[:, 0] - c[:, 0])
+        face = tyre & (np.abs(n[:, 1]) < 0.5)
+        groove = face & ((((ang / (2 * np.pi)) * 28 + (np.abs(p[:, 1] - c[:, 1]) > 3) * 0.5) % 1.0) < 0.3)
+        pc.col[groove] = RUBBER * 0.45
+        bead = tyre & ~face & (np.abs(r - rad * 0.8) < 0.7)
+        pc.col[bead] = RUBBER * 1.8
     glass = pc.z("sight") & ((n[:, 0] > 0.5) | ((n[:, 0] > 0.2) & (n[:, 2] > 0.2)))
     pc.col[glass] = C(0.10, 0.16, 0.20) + 0.12 * (fbm(p, 0.5, 8, 2)[glass, None] > 0.6)
     lens = pc.z("lamp") & (n[:, 0] > 0.6)
