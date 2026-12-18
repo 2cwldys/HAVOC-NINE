@@ -2,7 +2,7 @@
 //
 //   const L = look(K, outFolder)
 //   L.save(name, img)                         writes a PNG and prints its full path
-//   L.damageGrid(mdl, { tracked, view })      every colour at every damage, and burnt: the skin numbers by the formula
+//   L.damageGrid(mdl, view)                   every colour at every damage, and burnt: the skin numbers by the formula
 //   L.merged([[mdl, { seq, move, ground }]])  several models' triangles as they stand, as one model (a player beside the vehicle)
 //   L.markers(mdl, points, size)              the model with a small bright block at each point (fx points, attachments)
 import { join } from "node:path";
@@ -29,6 +29,9 @@ export function look(K, DIR) {
         names.push(`skin ${skin}: ${colour} ${d}`);
       }),
     );
+    const burnt = skinOf({ burnt: true });
+    shots.push(render(mdl, { ...view, skin: burnt, seq: 0, width: size[0], height: size[1], zoom: 1.2 }));
+    names.push(`skin ${burnt}: burnt out`);
     return tile(shots, 3, names);
   };
   /** Models' triangles as they stand in a pose, as one model: [[mdl, { seq, move: [x, y], ground: true }]]. */

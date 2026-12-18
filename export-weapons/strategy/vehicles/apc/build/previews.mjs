@@ -34,9 +34,7 @@ const posedBy = (changes) => {
 };
 const Q = { yaw: 35, pitch: 16 };
 
-const grid = L.damageGrid(apc);
-const burnt = render(apc, { ...Q, skin: skinOf({ burnt: true }), seq: 0, width: 560, height: 400, zoom: 1.2 });
-L.save("smak_damage.png", tile([grid, tile([burnt], 1, ["skin 9: burnt out"])], 1, ["", ""]));
+L.save("smak_damage.png", L.damageGrid(apc));
 L.save("smak_damage_side.png", L.damageGrid(apc, { yaw: 255, pitch: 6 }));
 for (const [skin, what] of [[0, "neutral"], [1, "MSR"], [2, "Insurrection"], [8, "Insurrection heavily damaged"], [9, "burnt"]])
   L.save(`smak_skin_${skin}.png`, tile([render(apc, { ...Q, skin, seq: "idle", width: 1100, height: 760, zoom: 1.3 })], 1, [`st_apc.mdl skin ${skin}: ${what}`]));

@@ -68,9 +68,10 @@ def xz_prism(p, poly_xz, y0, y1, lean=0.0, z0=0.0, skip=()):
     sq = lambda y, z: y * (1 - lean * max(0.0, z - z0))
     loft(p, [[(x, sq(y0, z), z) for x, z in poly_xz], [(x, sq(y1, z), z) for x, z in poly_xz]], skip=skip)
 
-def box(p, x0, x1, y0, y1, z0, z1, xf=lambda q: q):
+def box(p, x0, x1, y0, y1, z0, z1, xf=lambda q: q, bottom=True, top=True):
+    """A box (each corner through xf); `bottom`/`top` False leave that face off (one nobody sees: a crate's on the bed)."""
     ring = lambda z: [xf((x0, y0, z)), xf((x1, y0, z)), xf((x1, y1, z)), xf((x0, y1, z))]
-    loft(p, [ring(z0), ring(z1)])
+    loft(p, [ring(z0), ring(z1)], cap0=bottom, cap1=top)
 
 def basis(axis):
     a = norm(axis)

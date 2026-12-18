@@ -1,0 +1,692 @@
+{
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "hull",
+   "parent": "root",
+   "at": [
+    0.0,
+    0.0,
+    40.0
+   ]
+  },
+  {
+   "name": "turret",
+   "parent": "hull",
+   "at": [
+    70.0,
+    0.0,
+    118.0
+   ]
+  },
+  {
+   "name": "gun",
+   "parent": "turret",
+   "at": [
+    74.0,
+    0.0,
+    134.0
+   ]
+  },
+  {
+   "name": "wheel_l1",
+   "parent": "root",
+   "at": [
+    122.0,
+    51.0,
+    19.05
+   ]
+  },
+  {
+   "name": "wheel_l2",
+   "parent": "root",
+   "at": [
+    -72.0,
+    51.0,
+    19.05
+   ]
+  },
+  {
+   "name": "wheel_l3",
+   "parent": "root",
+   "at": [
+    -118.0,
+    51.0,
+    19.05
+   ]
+  },
+  {
+   "name": "wheel_r1",
+   "parent": "root",
+   "at": [
+    122.0,
+    -51.0,
+    19.05
+   ]
+  },
+  {
+   "name": "wheel_r2",
+   "parent": "root",
+   "at": [
+    -72.0,
+    -51.0,
+    19.05
+   ]
+  },
+  {
+   "name": "wheel_r3",
+   "parent": "root",
+   "at": [
+    -118.0,
+    -51.0,
+    19.05
+   ]
+  }
+ ],
+ "attachments": [
+  {
+   "name": "mg_muzzle",
+   "bone": "gun",
+   "at": [
+    120.5,
+    0.0,
+    134.4
+   ]
+  },
+  {
+   "name": "exhaust",
+   "bone": "hull",
+   "at": [
+    42.0,
+    -46.0,
+    130.0
+   ]
+  },
+  {
+   "name": "gunner_eye",
+   "bone": "gun",
+   "at": [
+    66.0,
+    0.0,
+    141.0
+   ]
+  },
+  {
+   "name": "driver_eye",
+   "bone": "hull",
+   "at": [
+    84,
+    26,
+    100
+   ]
+  },
+  {
+   "name": "driver_seat",
+   "bone": "hull",
+   "at": [
+    70,
+    26,
+    60
+   ]
+  },
+  {
+   "name": "gunner_seat",
+   "bone": "hull",
+   "at": [
+    64,
+    0,
+    80
+   ]
+  },
+  {
+   "name": "passenger_1",
+   "bone": "hull",
+   "at": [
+    70,
+    -26,
+    60
+   ]
+  },
+  {
+   "name": "passenger_2",
+   "bone": "hull",
+   "at": [
+    20,
+    -30,
+    52.0
+   ]
+  },
+  {
+   "name": "fx_engine",
+   "bone": "hull",
+   "at": [
+    128,
+    0,
+    84
+   ]
+  },
+  {
+   "name": "fx_bed",
+   "bone": "hull",
+   "at": [
+    -60,
+    0,
+    80.0
+   ]
+  }
+ ],
+ "fx": [
+  {
+   "name": "engine",
+   "bone": "hull",
+   "at": [
+    128,
+    0,
+    84
+   ],
+   "local": [
+    128.0,
+    0.0,
+    44.0
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "grille",
+   "bone": "hull",
+   "at": [
+    162,
+    0,
+    58
+   ],
+   "local": [
+    162.0,
+    0.0,
+    18.0
+   ],
+   "out": [
+    1,
+    0,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "cab_roof",
+   "bone": "hull",
+   "at": [
+    52,
+    20,
+    118.0
+   ],
+   "local": [
+    52.0,
+    20.0,
+    78.0
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "cab_side_l",
+   "bone": "hull",
+   "at": [
+    60,
+    52,
+    70
+   ],
+   "local": [
+    60.0,
+    52.0,
+    30.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "cab_side_r",
+   "bone": "hull",
+   "at": [
+    60,
+    -52,
+    70
+   ],
+   "local": [
+    60.0,
+    -52.0,
+    30.0
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "bed_l",
+   "bone": "hull",
+   "at": [
+    -100,
+    58,
+    60
+   ],
+   "local": [
+    -100.0,
+    58.0,
+    20.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "bed_r",
+   "bone": "hull",
+   "at": [
+    -30,
+    -58,
+    60
+   ],
+   "local": [
+    -30.0,
+    -58.0,
+    20.0
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "load",
+   "bone": "hull",
+   "at": [
+    -60,
+    0,
+    80.0
+   ],
+   "local": [
+    -60.0,
+    0.0,
+    40.0
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "fuel_l",
+   "bone": "hull",
+   "at": [
+    -12,
+    48,
+    34
+   ],
+   "local": [
+    -12.0,
+    48.0,
+    -6.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "fuel_r",
+   "bone": "hull",
+   "at": [
+    -12,
+    -48,
+    34
+   ],
+   "local": [
+    -12.0,
+    -48.0,
+    -6.0
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "wheel_l1",
+   "bone": "root",
+   "at": [
+    122,
+    62,
+    19
+   ],
+   "local": [
+    122,
+    62,
+    19
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "ring",
+   "bone": "turret",
+   "at": [
+    70.0,
+    19.0,
+    121.0
+   ],
+   "local": [
+    0.0,
+    19.0,
+    3.0
+   ],
+   "out": [
+    0,
+    1,
+    0.3
+   ],
+   "for": "sparks"
+  }
+ ],
+ "wreck_drops": [
+  "hull__skirt_fender_l",
+  "hull__lamp_l",
+  "hull__skirt_side_r1",
+  "hull__crate0",
+  "hull__crate1",
+  "hull__crate2",
+  "hull__crate3",
+  "hull__tarp",
+  "hull__drum0",
+  "hull__drum1",
+  "hull__antenna_whip_l",
+  "hull__antenna_whip_r",
+  "turret__shield",
+  "gun__receiver",
+  "gun__barrel",
+  "gun__ammo"
+ ],
+ "wreck_only": [
+  "root__fallen_crate0",
+  "root__fallen_crate1",
+  "root__fallen_crate2"
+ ],
+ "size": {
+  "min": [
+   -180.5,
+   -63.0,
+   0.03
+  ],
+  "max": [
+   171.95,
+   63.0,
+   181.53
+  ]
+ },
+ "triangles": 2262,
+ "atlas": 512,
+ "name": "st_truck",
+ "parts": {
+  "hull__chassis": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__bumper": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__ram": {
+   "bone": "hull",
+   "zone": "scrap"
+  },
+  "hull__bonnet": {
+   "bone": "hull",
+   "zone": "body"
+  },
+  "hull__grille": {
+   "bone": "hull",
+   "zone": "grille"
+  },
+  "hull__cab": {
+   "bone": "hull",
+   "zone": "cab"
+  },
+  "hull__windscreen_plate": {
+   "bone": "hull",
+   "zone": "scrap"
+  },
+  "hull__window_l": {
+   "bone": "hull",
+   "zone": "glass"
+  },
+  "hull__window_r": {
+   "bone": "hull",
+   "zone": "glass"
+  },
+  "hull__skirt_fender_l": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__skirt_fender_r": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__lamp_l": {
+   "bone": "hull",
+   "zone": "lamp"
+  },
+  "hull__lamp_r": {
+   "bone": "hull",
+   "zone": "lamp"
+  },
+  "hull__exhaust_stack": {
+   "bone": "hull",
+   "zone": "exhaust"
+  },
+  "hull__fuel_tank_l": {
+   "bone": "hull",
+   "zone": "body"
+  },
+  "hull__fuel_tank_r": {
+   "bone": "hull",
+   "zone": "body"
+  },
+  "hull__bed": {
+   "bone": "hull",
+   "zone": "bed"
+  },
+  "hull__skirt_side_l0": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__skirt_side_l1": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__skirt_side_r0": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__skirt_side_r1": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__skirt_tailgate": {
+   "bone": "hull",
+   "zone": "skirt"
+  },
+  "hull__headboard": {
+   "bone": "hull",
+   "zone": "bed"
+  },
+  "hull__cage": {
+   "bone": "hull",
+   "zone": "rack"
+  },
+  "hull__crate0": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__crate1": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__crate2": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__crate3": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__tarp": {
+   "bone": "hull",
+   "zone": "tarp"
+  },
+  "hull__drum0": {
+   "bone": "hull",
+   "zone": "drum"
+  },
+  "hull__drum1": {
+   "bone": "hull",
+   "zone": "drum"
+  },
+  "hull__drum2": {
+   "bone": "hull",
+   "zone": "drum"
+  },
+  "hull__drum3": {
+   "bone": "hull",
+   "zone": "drum"
+  },
+  "hull__antenna_whip_l": {
+   "bone": "hull",
+   "zone": "antenna"
+  },
+  "hull__antenna_whip_r": {
+   "bone": "hull",
+   "zone": "antenna"
+  },
+  "turret__ring": {
+   "bone": "turret",
+   "zone": "collar"
+  },
+  "turret__shield": {
+   "bone": "turret",
+   "zone": "turret"
+  },
+  "turret__post": {
+   "bone": "turret",
+   "zone": "mg"
+  },
+  "gun__receiver": {
+   "bone": "gun",
+   "zone": "mg"
+  },
+  "gun__barrel": {
+   "bone": "gun",
+   "zone": "mg"
+  },
+  "gun__ammo": {
+   "bone": "gun",
+   "zone": "box"
+  },
+  "wheel_l1__tyre": {
+   "bone": "wheel_l1",
+   "zone": "tyre"
+  },
+  "wheel_l1__hub": {
+   "bone": "wheel_l1",
+   "zone": "hub"
+  },
+  "wheel_l2__tyre": {
+   "bone": "wheel_l2",
+   "zone": "tyre"
+  },
+  "wheel_l2__hub": {
+   "bone": "wheel_l2",
+   "zone": "hub"
+  },
+  "wheel_l3__tyre": {
+   "bone": "wheel_l3",
+   "zone": "tyre"
+  },
+  "wheel_l3__hub": {
+   "bone": "wheel_l3",
+   "zone": "hub"
+  },
+  "wheel_r1__tyre": {
+   "bone": "wheel_r1",
+   "zone": "tyre"
+  },
+  "wheel_r1__hub": {
+   "bone": "wheel_r1",
+   "zone": "hub"
+  },
+  "wheel_r2__tyre": {
+   "bone": "wheel_r2",
+   "zone": "tyre"
+  },
+  "wheel_r2__hub": {
+   "bone": "wheel_r2",
+   "zone": "hub"
+  },
+  "wheel_r3__tyre": {
+   "bone": "wheel_r3",
+   "zone": "tyre"
+  },
+  "wheel_r3__hub": {
+   "bone": "wheel_r3",
+   "zone": "hub"
+  },
+  "root__fallen_crate0": {
+   "bone": "root",
+   "zone": "crate"
+  },
+  "root__fallen_crate1": {
+   "bone": "root",
+   "zone": "crate"
+  },
+  "root__fallen_crate2": {
+   "bone": "root",
+   "zone": "crate"
+  }
+ }
+}

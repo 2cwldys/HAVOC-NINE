@@ -4,7 +4,7 @@
 //
 //   smak_damage.png         every colour at every damage state (skins 0..8 by the formula) and burnt (9), front three-quarter
 //   smak_damage_side.png    the same from the left side, where the torn skirts show (real holes: a masked texture)
-//   smak_skin_<n>.png       skins 0, 1, 2 (whole), 5 (MSR heavily damaged) and 9 (burnt), larger
+//   smak_skin_<n>.png       skins 0, 1, 2 (whole), 7 (MSR heavily damaged) and 9 (burnt), larger
 //   smak_sheet.png          six views of skin 0
 //   smak_aim.png            the turret turned 45 degrees (controller 0), the gun raised 18 (controller 1), both, and the gun down
 //   smak_fire.png           the "fire" sequence frame by frame, from the side
@@ -38,9 +38,7 @@ const aimed = (yaw, elev) => {
 const Q = { yaw: 35, pitch: 16 };
 
 // the damage states: the grid, then from the side (the skirts), then some alone
-const grid = L.damageGrid(tank);
-const burnt = render(tank, { ...Q, skin: skinOf({ burnt: true }), seq: 0, width: 560, height: 400, zoom: 1.2 });
-L.save("smak_damage.png", tile([grid, tile([burnt], 1, ["skin 9: burnt out"])], 1, ["", ""]));
+L.save("smak_damage.png", L.damageGrid(tank));
 L.save("smak_damage_side.png", L.damageGrid(tank, { yaw: 72, pitch: 6 }));
 for (const [skin, what] of [[0, "neutral"], [1, "MSR"], [2, "Insurrection"], [7, "MSR heavily damaged"], [9, "burnt"]])
   L.save(`smak_skin_${skin}.png`, tile([render(tank, { ...Q, skin, seq: "idle", width: 1100, height: 760, zoom: 1.3 })], 1, [`st_tank.mdl skin ${skin}: ${what}`]));

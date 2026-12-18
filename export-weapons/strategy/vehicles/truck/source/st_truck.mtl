@@ -1,0 +1,8 @@
+# st_truck: the body's atlas and the track band (neutral, whole); the other skins are the st_truck_*.bmp files
+newmtl st_truck
+Kd 1 1 1
+map_Kd st_truck.bmp
+
+newmtl st_truck_track
+Kd 1 1 1
+map_Kd st_truck_track.bmp
