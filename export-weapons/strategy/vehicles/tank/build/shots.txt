@@ -1,0 +1,9 @@
+# Blender's pictures of the tank (node ../../run.mjs tank render): view:paint, a paint being <colour>_<damage> or burnt
+front34:neutral_0
+front34:msr_0
+front34:ins_0
+front34:burnt
+side:neutral_0
+back:neutral_0
+top:neutral_0
+front34:msr_2

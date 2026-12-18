@@ -1,0 +1,3 @@
+# the 32-bit paints and test pictures the build makes again (lib/vehlib.py), and Python's cache of the library
+work/
+__pycache__/

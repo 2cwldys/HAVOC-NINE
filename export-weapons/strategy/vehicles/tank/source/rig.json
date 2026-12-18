@@ -127,8 +127,343 @@
     29.0,
     107.8
    ]
+  },
+  {
+   "name": "fx_engine",
+   "bone": "hull",
+   "at": [
+    -100,
+    0,
+    66.5
+   ]
+  },
+  {
+   "name": "fx_turret_ring",
+   "bone": "hull",
+   "at": [
+    -20,
+    47,
+    63
+   ]
+  },
+  {
+   "name": "fx_skirt",
+   "bone": "hull",
+   "at": [
+    -6,
+    -84,
+    30
+   ]
+  },
+  {
+   "name": "fx_hull_side",
+   "bone": "hull",
+   "at": [
+    52,
+    78.5,
+    52
+   ]
   }
  ],
+ "fx": [
+  {
+   "name": "engine",
+   "bone": "hull",
+   "at": [
+    -100,
+    0,
+    66.5
+   ],
+   "local": [
+    -100.0,
+    0.0,
+    36.5
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "engine_l",
+   "bone": "hull",
+   "at": [
+    -100,
+    30,
+    66.5
+   ],
+   "local": [
+    -100.0,
+    30.0,
+    36.5
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "engine_r",
+   "bone": "hull",
+   "at": [
+    -100,
+    -30,
+    66.5
+   ],
+   "local": [
+    -100.0,
+    -30.0,
+    36.5
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "turret_ring_l",
+   "bone": "hull",
+   "at": [
+    -20,
+    47,
+    63
+   ],
+   "local": [
+    -20.0,
+    47.0,
+    33.0
+   ],
+   "out": [
+    0,
+    1,
+    0.3
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "turret_ring_r",
+   "bone": "hull",
+   "at": [
+    -20,
+    -47,
+    63
+   ],
+   "local": [
+    -20.0,
+    -47.0,
+    33.0
+   ],
+   "out": [
+    0,
+    -1,
+    0.3
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "turret_ring_back",
+   "bone": "hull",
+   "at": [
+    -67,
+    0,
+    63
+   ],
+   "local": [
+    -67.0,
+    0.0,
+    33.0
+   ],
+   "out": [
+    -1,
+    0,
+    0.3
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "skirt_r",
+   "bone": "hull",
+   "at": [
+    -6,
+    -84,
+    30
+   ],
+   "local": [
+    -6.0,
+    -84.0,
+    0.0
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "skirt_l",
+   "bone": "hull",
+   "at": [
+    40,
+    84,
+    30
+   ],
+   "local": [
+    40.0,
+    84.0,
+    0.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "hull_side_l",
+   "bone": "hull",
+   "at": [
+    52,
+    78.5,
+    52
+   ],
+   "local": [
+    52.0,
+    78.5,
+    22.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "hull_side_r",
+   "bone": "hull",
+   "at": [
+    -60,
+    -78.5,
+    52
+   ],
+   "local": [
+    -60.0,
+    -78.5,
+    22.0
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "glacis",
+   "bone": "hull",
+   "at": [
+    118,
+    0,
+    54
+   ],
+   "local": [
+    118.0,
+    0.0,
+    24.0
+   ],
+   "out": [
+    0.32,
+    0,
+    0.95
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "hatch",
+   "bone": "turret",
+   "at": [
+    -54.0,
+    25.0,
+    102.0
+   ],
+   "local": [
+    -34.0,
+    25.0,
+    40.0
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "bustle",
+   "bone": "turret",
+   "at": [
+    -115.0,
+    0.0,
+    82.0
+   ],
+   "local": [
+    -95.0,
+    0.0,
+    20.0
+   ],
+   "out": [
+    -1,
+    0,
+    0
+   ],
+   "for": "sparks"
+  }
+ ],
+ "wreck_drops": [
+  "hull__lamp_r",
+  "hull__drum_l",
+  "hull__skirt_l3",
+  "hull__skirt_r4",
+  "track_r__band",
+  "turret__hatch_open",
+  "turret__pintle_mg",
+  "turret__pintle_post",
+  "turret__pintle_ammo",
+  "turret__antenna_whip_l",
+  "turret__antenna_whip_r",
+  "turret__tarp"
+ ],
+ "wreck_only": [
+  "root__thrown_track_r"
+ ],
+ "track_perimeter": 623.035,
+ "track_texture": [
+  512,
+  64
+ ],
+ "size": {
+  "min": [
+   -169.5,
+   -85.45,
+   0.0
+  ],
+  "max": [
+   223.0,
+   85.45,
+   186.12
+  ]
+ },
+ "triangles": 2756,
+ "atlas": 512,
+ "name": "st_tank",
  "parts": {
   "hull__upper": {
    "bone": "hull",
@@ -462,41 +797,5 @@
    "bone": "turret",
    "zone": "scrap"
   }
- },
- "wreck_drops": [
-  "hull__lamp_r",
-  "hull__drum_l",
-  "hull__skirt_l3",
-  "hull__skirt_r4",
-  "track_r__band",
-  "turret__hatch_open",
-  "turret__pintle_mg",
-  "turret__pintle_post",
-  "turret__pintle_ammo",
-  "turret__antenna_whip_l",
-  "turret__antenna_whip_r",
-  "turret__tarp"
- ],
- "wreck_only": [
-  "root__thrown_track_r"
- ],
- "size": {
-  "min": [
-   -169.5,
-   -85.45,
-   0.0
-  ],
-  "max": [
-   223.0,
-   85.45,
-   186.12
-  ]
- },
- "triangles": 2756,
- "track_perimeter": 623.035,
- "atlas": 512,
- "track_texture": [
-  512,
-  64
- ]
+ }
 }
