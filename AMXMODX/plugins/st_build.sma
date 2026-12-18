@@ -145,11 +145,13 @@ new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/
 new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0 };
 // Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
 // sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin. The Vehicle Factory
-// (320x256x200: its hall; the pad its vehicles roll out on lies in front of it, st_factory.inc ST_FACTORY_PAD) and the Repair Depot (a
-// 192-square slab 16 high; the vehicles park in front of it, ST_DEPOT_PAD) wait for their art (st_factory.mdl, st_depot.mdl).
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 96.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 128.0, 96.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 200.0, 16.0 };
+// is its hall with the control room and plant room either side, to the eaves (320x288x176); its apron (2.5 high, out to ST_FACTORY_PAD)
+// is driven on and its crane runway is overhead (186 up), so both stand outside the box on purpose. The Repair Depot is its service
+// yard (128x224x100: pumps, tanks, store, crane pedestal); its bay in front (flat, centred on ST_DEPOT_PAD) is driven on and the
+// crane's jib is overhead, so they stand outside it. (export-weapons\strategy\buildings\factory.mjs, depot.mjs)
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
 new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300 };
 new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000 };
