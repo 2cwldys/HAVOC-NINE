@@ -81,7 +81,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_smartsmg.mdl", 705504, 0xC30428606C75AC7AULL},    // the smart SMG on the MP7-PDW's arms (export-weapons/smartsmg)
 	{"h9/v_mininglaser.mdl", 834920, 0xA2E81CFAB9A26C3BULL}, // the mining laser on the M60's arms (export-weapons/mininglaser)
 	{"h9/v_flashlight.mdl", 761868, 0x033E47A022F1A203ULL},  // the held flashlight on the Glock-18's right arm, its left parked for the wrist raise (export-weapons/flashlight)
-	{"h9/v_sapperstorch.mdl", 1030784, 0x189A8B9B950A7606ULL}, // Strategy's Sapper's Torch on the UMP's arms (export-weapons/sapperstorch)
+	{"h9/v_sapperstorch.mdl", 1034816, 0xF373031D1EBE7230ULL}, // Strategy's Sapper's Torch on the UMP's arms (export-weapons/sapperstorch)
 	{"h9/v_buildkit.mdl", 875652, 0x9B29C64287482B7DULL},     // Strategy's construction kit on the MP5K's arms (export-weapons/buildkit)
 };
 

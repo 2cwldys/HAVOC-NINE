@@ -48,8 +48,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
                 the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 173)
-Size          : 3019776 bytes
-SHA256        : EBA590DFB6D8B39BC0DC0DA56A8114BCE6C4573860D1667B5BF6FE7060176D69
+                the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 175)
+Size          : 3021824 bytes
+SHA256        : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F
+MD5           : F3DD8BCA8647B8332859CB013CB23ADF
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2647,3 +2649,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 7d1167edaa0f756e6a47beb2d04ac22a
     client.dll SHA256 : AAB03E53808D10F296246736904DABFF88A267AD18B2A565DE67079D388B44D3
+
+175. The Sapper's Torch redrawn: a gas bottle, a hose, a valve block and a lance (2026-12-17; export-weapons\sapperstorch\build\design.mjs; branch strategy-mode)
+   The torch's model is our own design now: a safety-orange gas bottle with a hazard band, straps, a dented skin, a valve and a gauge,
+   lying along the arm on the right of the grip, where the first person sees it; a hose from its valve to a round steel valve block with a
+   brass T-handle on top; a bent brass and steel lance to the copper nozzle and the white-hot tip, as before. The red, blue and green
+   knobs and the pilot lamp are gone, and the hose is in the first person too. The flame, the sparks and the tip attachments are as they were.
+   h9_ownweapons.cpp: v_sapperstorch.mdl 1034816 bytes, FNV-1a 64 F373031D1EBE7230 (was 1030784, 189A8B9B950A7606).
+   One build for item 175. Tests of this build: gore_test rules 25936 checks, 0 failed, models 0 hit box faults; spotlight_test 32 passed;
+   flashlightpose_test player 292 models, 0 failures; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test
+   68 maps; ctxanim_test view 434 models and player 292, 0 failures; implantpose_test view 434 and player 292, 0 failures; shovepose_test
+   player 292 and view 434, 0 failures. Not seen in a game yet.
+
+    client.dll MD5 : F3DD8BCA8647B8332859CB013CB23ADF
+    client.dll SHA256 : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F

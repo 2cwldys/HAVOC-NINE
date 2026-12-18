@@ -1,12 +1,13 @@
 SAPPER'S TORCH (weapon 47) -- Strategy's build tool, its models and sounds made with SMAK and plain arithmetic
 =============================================================================================================
 
-Our own design (2026-12-17; the owner named it): a heavy field cutting-and-welding torch, HAVOC 9's own. A worn safety-orange gas
-bottle with domed ends, two straps and a hazard band where a stock would be, its valve and gauge on top; a gunmetal valve body with
-riveted side plates, a brass valve wheel, a red (fuel) and a blue (oxygen) knob and a green pilot lamp; a rubber pistol grip with a
-long squeeze lever; a brass mixing chamber, a long steel lance with a thinner preheat pipe clamped under it, a small scorched heat
-shield; a padded fore-grip slung under the lance; a head bent 20 degrees down with a copper nozzle and a white-hot tip (fullbright).
-The third person's has a ribbed hose from the bottle to the body. No real product or other game's model is copied.
+Our own design (2026-12-17; the owner named it; redrawn the same day after the first pictures read as a gun): a heavy field
+cutting-and-welding torch, HAVOC 9's own. A safety-orange gas bottle, dented, with a hazard band and two straps, lying along the forearm
+on the right of the grip (where the first person sees it), its valve at the back end; a hose from the valve up into a round steel valve
+block with a brass T-handle on top that the right hand holds; a rubber pistol grip with a long squeeze lever under the hand; a brass
+mixing chamber, then a long steel lance with a thinner preheat pipe clamped under it, a small scorched heat shield; a padded fore-grip
+slung under the lance; a head bent 20 degrees down with a copper nozzle and a white-hot tip (fullbright). No coloured knobs or lamps (the
+first design's red, blue and green cubes were real geometry and are gone). No real product or other game's model is copied.
 
 The UMP is the donor (the weapon's row is the UMP's too): its hands, bones, animations and the way its v_ and p_ are held stay;
 our tool goes onto its bones as the mining laser went onto the M60's (../smartpistol/build/smartgun.mjs). In third person the
@@ -41,8 +42,9 @@ HOW TO MAKE THEM AGAIN
        TS_MODELS=<repo>/H9XASH/ts/models/player node modelling/team-hands.mjs --only v_sapperstorch
   Every new v_ file needs its size and FNV-1a 64 in reTS/cl_dll/h9_ownweapons.cpp and a client build.
 
-CHECKS (2026-12-17)
-  smak check --engine xash: PASS on all three (v_: one WARN, the UMP's own draw and shoot tails).
-  ctxanim_test, implantpose_test and shovepose_test view on v_ and its eight team hands copies: a hand to raise and a left arm to
-  push with in every one, 0 failures. The eight team hands copies: built, 0 failed.
-  v_sapperstorch.mdl 1030784 bytes, FNV-1a 64 189A8B9B950A7606.
+CHECKS (2026-12-17, the redrawn torch)
+  smak check --engine xash: on the three models (see the build's own report; v_ carries the UMP's draw and shoot tails as one WARN).
+  ctxanim_test, implantpose_test and shovepose_test view and player: 0 failures on v_sapperstorch and its eight team hands copies.
+  The team hands copies: built, 8 written, 0 failed (modelling/team-hands.mjs --only v_sapperstorch).
+  v_sapperstorch.mdl 1034816 bytes, FNV-1a 64 F373031D1EBE7230; reTS/cl_dll/h9_ownweapons.cpp holds both, and client.dll was rebuilt
+  for it (client.dll.patch item 175; the Linux client.so is not rebuilt here).
