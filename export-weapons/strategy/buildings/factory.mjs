@@ -18,6 +18,7 @@ export function factory() {
     block(X1 - 6, X1, -HW, -DOOR_W, 8, EAVE), block(X1 - 6, X1, DOOR_W, HW, 8, EAVE), // the front, either side of the door
     block(X1 - 6, X1, -DOOR_W, DOOR_W, DOOR_H, EAVE), // the wall over the door
   ];
+  const plinth = [block(X0 - 3, X1 + 3, -HW - 3, HW + 3, 0, 14, { bevel: 2 })];
   // buttress columns on the side walls: H-section steel, every 64 along, standing proud of the wall
   const columns = [];
   for (let x = X0 + 32; x <= X1 - 32; x += 64) for (const y of [-HW - 4, HW + 4]) columns.push(bar([x, y, 0], [x, y, EAVE - 2], 8, 8));
@@ -38,24 +39,25 @@ export function factory() {
   const ANX0 = X1 - 6, ANX1 = X1 + 26, ANY0 = -HW - 46, ANY1 = -HW;
   const annex = [block(ANX0, ANX1, ANY0, ANY1, 0, 100)];
   const annexRoof = [block(ANX0 - 2, ANX1 + 2, ANY0 - 2, ANY1 + 2, 100, 106, { bevel: 2 })];
-  const windows = [block(ANX1, ANX1 + 2, ANY0 + 8, ANY0 + 26, 52, 80), block(ANX1, ANX1 + 2, ANY0 + 30, ANY1 - 8, 52, 80)];
+  const windows = [block(ANX1, ANX1 + 2, ANY0 + 6, ANY1 - 6, 50, 84)];
   const rail = [bar([ANX0, ANY0 - 2, 110], [ANX1, ANY0 - 2, 110], 1.6, 1.6)];
   // the apron: concrete out in front of the door, and the gantry crane standing over it on two legs with a bridge and a hook
   const apron = [block(X1, X1 + 70, -DOOR_W - 30, DOOR_W + 30, 0, 4)];
   const LEG_Y = DOOR_W + 26, BR_Z = 196;
   const gantry = [
     bar([GX, -LEG_Y, 4], [GX, -LEG_Y, BR_Z], 7, 7), bar([GX, LEG_Y, 4], [GX, LEG_Y, BR_Z], 7, 7),
-    bar([GX, -LEG_Y, 40], [GX, LEG_Y, BR_Z - 20], 2.8, 2.8), bar([GX, LEG_Y, 40], [GX, -LEG_Y, BR_Z - 20], 2.8, 2.8), // the bracing
+    bar([GX, -LEG_Y, 60], [GX, LEG_Y, 60], 3, 3), // one knee brace between the legs, the apron side kept clear
     block(GX - 8, GX + 8, -LEG_Y - 6, LEG_Y + 6, BR_Z, BR_Z + 12, { bevel: 2 }), // the bridge girder across the apron
     block(GX - 20, GX + 2, -18, 18, BR_Z - 14, BR_Z), // the trolley, under the girder
   ];
   const hook = [bar([GX - 9, 0, BR_Z - 14], [GX - 9, 0, 144], 1.8, 1.8), block(GX - 14, GX - 4, -6, 6, 136, 146, { bevel: 1 })];
   // the team band round the hall, a stencilled emblem over the door, and the lamps (fullbright) beside it
-  const lamps = [block(X1 + 4, X1 + 7, -DOOR_W - 6, -DOOR_W - 2, DOOR_H + 22, DOOR_H + 28), block(X1 + 4, X1 + 7, DOOR_W + 2, DOOR_W + 6, DOOR_H + 22, DOOR_H + 28)];
+  const lamps = [block(X1 + 4, X1 + 9, -DOOR_W - 10, -DOOR_W - 2, DOOR_H + 4, DOOR_H + 12), block(X1 + 4, X1 + 9, DOOR_W + 2, DOOR_W + 10, DOOR_H + 4, DOOR_H + 12)];
   return {
     name: "st_factory",
     parts: [
       { tex: "st_factory", tris: trisOf([...hall, ...ribs, ...columns]) },
+      { tex: "st_factory_plinth", tris: trisOf(plinth) },
       { tex: "st_factory_roof", tris: trisOf([roof, ...ridgeCap, ...ventCaps]) },
       { tex: "st_factory_vent", tris: trisOf(vents) },
       { tex: "st_factory_door", tris: trisOf([...slats]) },
@@ -80,9 +82,9 @@ export function factory() {
           return panel(a, b, s, f, 1.05);
         }
         // corrugated olive steel with rust streaks running down from the rivets
-        const streak = step(0.62, 0.8, fbm(a * 0.05, b * 0.02, s + 3, 3));
-        const base = wear(olive(a, b, s, 1, 0.55), a, b, s, stage);
-        return mix(base, RUSTBROWN, streak * 0.35 * (b > 100 ? 1 : 0.4));
+        const streak = step(0.6, 0.85, fbm(a * 0.12, b * 0.02, s + 3, 3));
+        const base = wear(mix(olive(a, b, s, 1, 0.15), [0.2, 0.22, 0.14], 0.3), a, b, s, stage);
+        return mix(base, RUSTBROWN, streak * 0.45 * (b > 90 ? 1 : 0.5));
       }),
       st_factory_roof: tex("st_factory_roof", (axis, a, b, f) => {
         const s = 137;
@@ -92,8 +94,9 @@ export function factory() {
       st_factory_door: tex("st_factory_door", (axis, a, b, f) => {
         const s = 141, stage = stageOf(f);
         // olive slats with a dark joint at each slat's top (zone coords on an x face: (y, z))
-        const seam = ((b - 8) % 10 + 10) % 10 < 0.9;
-        return wear(mix(olive(a, b, s, 1.05, 0.35), [0.05, 0.05, 0.04], seam ? 0.85 : 0), a, b, s, stage);
+        const seam = ((b - 8) % 10 + 10) % 10 < 1.0; // each slat's joint: a dark gap
+        const steel = mix(sheetSteel(a, b, s, 0.55, 0.45), [0.1, 0.1, 0.09], 0.35);
+        return wear(seam ? mix(steel, [0.02, 0.02, 0.02], 0.8) : steel, a, b, s, stage);
       }),
       st_factory_frame: tex("st_factory_frame", (axis, a, b, f) => {
         const s = 143, stage = stageOf(f);
@@ -107,6 +110,7 @@ export function factory() {
         return wear(olive(a, b, s, 1, 0.5), a, b, s, stage);
       }),
       st_factory_window: tex("st_factory_window", (axis, a, b, f) => mix([1.0, 0.7, 0.25], [1, 0.95, 0.7], 0.35), 4),
+      st_factory_plinth: tex("st_factory_plinth", (axis, a, b, f) => wear(concrete(a, b, 133, 0.85), a, b, 133, stageOf(f))),
       st_factory_apron: tex("st_factory_apron", (axis, a, b, f) => wear(concrete(a, b, 151, 1.0), a, b, 151, stageOf(f))),
       st_factory_crane: tex("st_factory_crane", (axis, a, b, f) => wear(hazard(a, b, 153, 14, 0.35), a, b, 153, stageOf(f))),
       st_factory_lamp: tex("st_factory_lamp", (axis, a, b, f) => mix([1.0, 0.62, 0.14], [1, 0.9, 0.6], 0.25), 4),
