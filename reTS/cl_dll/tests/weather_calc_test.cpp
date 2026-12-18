@@ -114,6 +114,14 @@ struct Port : Town
 
 int main()
 {
+
+	printf("the map's own rain (MapFallsHere):\n");
+	Check("no map rain: nothing yields", !MapFallsHere(0, 1) && !MapFallsHere(0, -1));
+	Check("mode 0 (F_MAPFALLS): yields everywhere", MapFallsHere(F_MAPFALLS, 0) && MapFallsHere(F_MAPFALLS, 1) && MapFallsHere(F_MAPFALLS, -1));
+	Check("mode 2 near an emitter: yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, 1));
+	Check("mode 2 far from known emitters: draws its own", !MapFallsHere(F_MAPFALLS | F_MAPNEAR, 0));
+	Check("mode 2 with no emitter known (sprites): yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, -1));
+	Check("F_MAPNEAR alone is no map rain", !MapFallsHere(F_MAPNEAR, 1));
 	printf("the message\n");
 	{
 		const unsigned char b[MSG_BYTES] = {SNOW, 153, 255, 128, 64 - 7, 255, 64, 90, F_BREATH | F_MATCH, 9, 255, 51, 0};

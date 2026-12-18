@@ -558,7 +558,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 18 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 19 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -577,6 +577,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_fade` | `3.0` | how fast snow melts and water dries on the ground: 1 as in the world, 3 three times as fast, 0 they stay; at most 60 |
 | `h9_weather_fog` | `1.0` | how thick fog gets, 0 none to 1 |
 | `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm, acidrain. |
+| `h9_weather_mapfalls` | `2` | A map with rain or snow of its own (a ts_particle or a sprite named for it): 0 the weather draws no drops of its own anywhere on it; 1 it draws its own too; 2 (the plugin's default) none only near the map's own rain emitters, its ... |
 | `h9_weather_matchfog` | `1.0` | the same on the maps of the match modes |
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |

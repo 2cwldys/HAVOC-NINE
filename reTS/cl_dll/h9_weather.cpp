@@ -31,6 +31,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 
 #include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
+#include "ts_emitter.h" // TSEmitter_FallsNear: where the map's own rain is
 #include "h9_gore.h" // H9Gore_BloodySteps: blood's prints come first
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
@@ -142,7 +143,10 @@ float Rnd(float lo, float hi) { return gEngfuncs.pfnRandomFloat(lo, hi); }
 int Level() { return s_cvOn != nullptr ? (int)Clamp(s_cvOn->value + 0.5f, 0.0f, 2.0f) : 2; }
 
 // The race's own weather or the map's own rain is there: no second set of drops.
-bool OthersFall() { return (s_msg.flags & F_MAPFALLS) != 0 || (s_cvRace != nullptr && s_cvRace->value >= 0.5f); }
+// The map's rain is "here" within MAP_RAIN_RANGE sideways of an emitter's box; s_mapHere is worked out once a frame, at the eye.
+const float MAP_RAIN_RANGE = 640.0f;
+bool s_mapHere = false;
+bool OthersFall() { return s_mapHere || (s_cvRace != nullptr && s_cvRace->value >= 0.5f); }
 
 // ---- the sprites (modelling/make-weather-art.py) ----------------------------------------------------------------------------------------------------
 
@@ -1080,6 +1084,7 @@ void Forget()
 {
 	s_have = false;
 	s_msg = Message();
+	s_mapHere = false;
 	s_from = s_now = State();
 	s_since = 0;
 	s_time = -1;
@@ -1148,6 +1153,7 @@ int MsgFunc_H9Weather(const char* name, int size, void* buf)
 		s_from = m.to;
 	s_have = true;
 	s_msg = m;
+	s_mapHere = MapFallsHere(m.flags, -1); // the frame sharpens it at the eye
 	if (m.flags & F_OFF)
 		s_msg.seconds = 5.0f;
 	s_since = gEngfuncs.GetClientTime();
@@ -1211,6 +1217,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	}
 
 	s_eye = V3(pparams->vieworg[0], pparams->vieworg[1], pparams->vieworg[2]);
+	s_mapHere = MapFallsHere(s_msg.flags, (s_msg.flags & F_MAPNEAR) != 0 ? TSEmitter_FallsNear(s_eye.x, s_eye.y, MAP_RAIN_RANGE) : -1);
 	Vector f, r, u;
 	AngleVectors(pparams->viewangles, f, r, u);
 	s_fwd = V3(f.x, f.y, f.z);

@@ -68,7 +68,18 @@ enum Flag
 	F_OFF = 16,     // no weather on this map
 	F_BREATH = 32,  // breath shows in the cold
 	F_ACID = 64,    // the rain is acid rain: green, and it burns (the server's half); an older game shows plain rain
+	F_MAPNEAR = 128, // with F_MAPFALLS: the map's rain is only where its emitters are (h9_weather_mapfalls 2); the game draws its own elsewhere
 };
+
+// Whether the map's own rain or snow is here, so that the game draws no second set: `flags` the message's, `near` what
+// TSEmitter_FallsNear says (-1 no such emitter is known, 0 some but not near, 1 near). With F_MAPNEAR and a known emitter
+// far off the game draws its own; with none known (a map's sprites, or emitters the tables cut) it still yields.
+inline bool MapFallsHere(int flags, int near)
+{
+	if ((flags & F_MAPFALLS) == 0)
+		return false;
+	return (flags & F_MAPNEAR) == 0 || near != 0;
+}
 
 const int MSG_BYTES = 13;
 

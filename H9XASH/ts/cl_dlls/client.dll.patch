@@ -47,8 +47,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 before 18:19 is target client alone, installed in f8780248 (item 168)
                 the build of 2026-12-16 before 18:46 is target client alone, installed in 280e9d7b (item 169)
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
-Size          : 2973696 bytes
-SHA256        : 856A70D56CA6FA12FF29F1B861625C47CDE2D9D2003DE01C01DBF709531B17F6
+                the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
+Size          : 2975232 bytes
+SHA256        : 6C2932093626BECF36996E48614D6642DDA46488F38DC8D1F4E2CAE540F04F9D
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2590,3 +2591,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    passed; shovepose_test player (292, 284) and view (416, 408) 0 failures.
 
     client.dll MD5 : 64a1b332ac32b47ff6221cf9a53b723a
+
+173. The map's own rain no longer silences the game's everywhere (2026-12-18; docs\WEATHER.txt)
+   A map with rain emitters of its own made the plugin send F_MAPFALLS, and the client drew no drops of its own anywhere on it: on a
+   very large map the map's emitters (512 at most, and local to where they stand) did not reach the player, so only puddles and wet
+   ground showed and nothing fell. h9_weather_calc.h: F_MAPNEAR = 128 and MapFallsHere(flags, near). ts_emitter.cpp: TSEmitter_FallsNear
+   (x, y, range) says whether an emitter whose particle's sprite is named for rain or snow lies within range sideways of the eye (-1
+   none known, 0 none near, 1 near); a full table now keeps reading to count what it cuts, and prints once per level "this map has N
+   ts_emitter past the 512 the game holds" (the same for ts_particle). h9_weather.cpp: OthersFall() uses s_mapHere, worked out once a
+   frame (range 640); with F_MAPFALLS alone it yields everywhere as before, with F_MAPNEAR it yields only near a known emitter (and where
+   none is known, a map of sprites only, it still yields). The plugin's h9_weather_mapfalls (0, 1, 2; default 2) and the map's words
+   mapfalls, ownfalls, nearfalls say which. tests: weather_calc_test has a MapFallsHere section; weather_calc_test, weather_ground_test
+   and weather_sand_test ALL PASSED. Not seen in a game yet.
+
+    client.dll MD5 : 11ffd9e417d31dbccfd64ec2f5fb01fc

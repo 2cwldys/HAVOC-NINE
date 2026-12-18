@@ -150,8 +150,14 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
           fog_black, fog_white, fog_blue, fog_green, fog_red, fog_brown, and fog_thick
 
  A map with rain or snow of its own (a ts_particle or a sprite with rain or snow in its picture's name) keeps it. It is then always raining, or
- always snowing, whatever is asked for, and the weather draws no second set of drops over the map's own. If the map has an ambient_generic with
- the sound of rain, the weather adds no second one.
+ always snowing, whatever is asked for. If the map has an ambient_generic with the sound of rain, the weather adds no second one.
+ Whether the weather draws its own drops as well is h9_weather_mapfalls: 0, none anywhere on that map; 1, its own drops too, whatever the map
+ has; 2 (the default), none only within about 640 units (sideways) of one of the map's own rain or snow ts_emitters, its own drops everywhere
+ else. 2 is for a big map whose emitters are few, local, or more than the game holds (512 ts_particle, 512 ts_emitter; it says so once in the
+ console when a map has more, and the rest do not show): there the map's rain does not reach every place, and 0 left a player there with
+ none. With 2, a map whose rain is only sprites (no emitter the game can place) still gets no second set. The same by map, which goes before
+ the cvar: the word  mapfalls  (0),  ownfalls  (1) or  nearfalls  (2)  in configs\h9_weather_maps.ini or in the worldspawn key h9_weather
+ (section 2). A game older than this version has 0.
 
  Who goes first when several ask: the host (h9_weather_set, then h9_weather_force), a trigger or script of the map, the worldspawn's list, and
  last the season, with the sandstorms of a sand map. What section 2 says a map can have goes before all of them but the host.

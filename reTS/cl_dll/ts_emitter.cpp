@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <math.h>
 
 extern Vector v_origin;
@@ -96,6 +97,9 @@ struct TSFog
 static TSParticleDef g_defs[TSE_MAX_DEFS];
 static TSEmitter g_emitters[TSE_MAX_EMITTERS];
 static TSFog g_fog;
+static TSParticleDef g_spareDef;   // where a ts_particle past the table's end is read to, to be counted
+static TSEmitter g_spareEmitter;   // the same for a ts_emitter
+static int g_cutDefs, g_cutEmitters; // how many this level has past TSE_MAX_DEFS / TSE_MAX_EMITTERS
 static char g_level[64];      // 0x10108b38, the level the tables were built for
 static double g_emitterClock; // 0x10189478, the sum of HUD_Frame's frame times since the level loaded
 static bool g_fogOnThisFrame;
@@ -253,7 +257,8 @@ static void TSE_ProcessEnts(char* text)
 	bool error = false;
 
 	char* data = text;
-	for (int slot = 0; slot < TSE_MAX_DEFS;)
+	g_cutDefs = g_cutEmitters = 0;
+	for (int slot = 0;;)
 	{
 		data = gEngfuncs.COM_ParseFile(data, token);
 		if (data == NULL)
@@ -263,7 +268,7 @@ static void TSE_ProcessEnts(char* text)
 			gEngfuncs.Con_Printf("CTS_CL_Emitter::ProcessEnts: found %s when expecting {\n", token);
 			return;
 		}
-		TSParticleDef* d = &g_defs[slot];
+		TSParticleDef* d = slot < TSE_MAX_DEFS ? &g_defs[slot] : &g_spareDef; // reTS: a full table keeps reading, to count what it cuts
 		memset(d, 0, sizeof(*d));
 		data = TSE_ReadBlock(data, d, TSE_ParticleKey, &error);
 		if (error)
@@ -271,7 +276,9 @@ static void TSE_ProcessEnts(char* text)
 			gEngfuncs.Con_Printf("CTS_CL_Emitter::ProcessEnts: error parsing entities\n");
 			return;
 		}
-		if (!stricmp(d->classname, "ts_particle"))
+		if (!stricmp(d->classname, "ts_particle") && slot >= TSE_MAX_DEFS)
+			g_cutDefs++;
+		else if (!stricmp(d->classname, "ts_particle"))
 		{
 			d->index = slot; // FUN_10055c50
 			d->used = true;
@@ -281,7 +288,7 @@ static void TSE_ProcessEnts(char* text)
 	}
 
 	data = text;
-	for (int slot = 0; slot < TSE_MAX_EMITTERS;)
+	for (int slot = 0;;)
 	{
 		data = gEngfuncs.COM_ParseFile(data, token);
 		if (data == NULL)
@@ -291,7 +298,7 @@ static void TSE_ProcessEnts(char* text)
 			gEngfuncs.Con_Printf("CTS_CL_Emitter::ProcessEnts: found %s when expecting {\n", token);
 			return;
 		}
-		TSEmitter* e = &g_emitters[slot];
+		TSEmitter* e = slot < TSE_MAX_EMITTERS ? &g_emitters[slot] : &g_spareEmitter;
 		memset(e, 0, sizeof(*e));
 		data = TSE_ReadBlock(data, e, TSE_EmitterKey, &error);
 		if (error)
@@ -299,7 +306,9 @@ static void TSE_ProcessEnts(char* text)
 			gEngfuncs.Con_Printf("CTS_CL_Emitter::ProcessEnts: error parsing entities\n");
 			return;
 		}
-		if (!stricmp(e->classname, "ts_emitter"))
+		if (!stricmp(e->classname, "ts_emitter") && slot >= TSE_MAX_EMITTERS)
+			g_cutEmitters++;
+		else if (!stricmp(e->classname, "ts_emitter"))
 		{
 			e->index = slot; // FUN_10055c10
 			e->used = true;
@@ -313,6 +322,12 @@ static void TSE_ProcessEnts(char* text)
 			slot++;
 		}
 	}
+
+	// reTS: a map with more than the tables hold loses the rest (client.dll does too); say so once, for the map's maker.
+	if (g_cutDefs > 0)
+		gEngfuncs.Con_Printf("CTS_CL_Emitter: this map has %d ts_particle past the %d the game holds; they are cut and do not show.\n", g_cutDefs, TSE_MAX_DEFS);
+	if (g_cutEmitters > 0)
+		gEngfuncs.Con_Printf("CTS_CL_Emitter: this map has %d ts_emitter past the %d the game holds; they are cut and do not show.\n", g_cutEmitters, TSE_MAX_EMITTERS);
 
 	data = text;
 	for (;;)
@@ -581,6 +596,57 @@ static void TSE_Emit(TSEmitter* e)
 		const float slow = (g_flClientSlow < 0.01f) ? 0.01f : g_flClientSlow; // FUN_10056fa0
 		e->nextEmit = (float)(g_emitterClock + (1.0f / eps) * (1.0f / slow) * (float)divisor * thin);
 	}
+}
+
+// Whether `name` has `word` as a word of its own: between anything that is no letter ("rain" is in "h9_rain", not in "train").
+static bool TSE_HasWord(const char* name, const char* word)
+{
+	const size_t n = strlen(word);
+	for (size_t i = 0; name[i]; i++)
+	{
+		if ((i == 0 || !isalpha((unsigned char)name[i - 1])) && !strnicmp(name + i, word, n) && !isalpha((unsigned char)name[i + n]))
+			return true;
+	}
+	return false;
+}
+
+static bool TSE_FallsName(const char* name)
+{
+	static const char* const words[] = {"rain", "rains", "rainy", "raindrop", "raindrops", "rainfall", "raining", "drizzle",
+		"snow", "snows", "snowy", "snowflake", "snowflakes", "snowfall", "snowing", "blizzard"};
+	for (const char* w : words)
+	{
+		if (TSE_HasWord(name, w))
+			return true;
+	}
+	return false;
+}
+
+// reTS: where the map's own rain or snow is. Of the emitters the game holds whose particle is named for it (the sprite, as the
+// server's h9_weather reads it): -1 none; 0 some, none within `range` of (x, y) sideways of its box (it falls from above, so
+// height does not count); 1 one is. An emitter the tables cut is not known here.
+int TSEmitter_FallsNear(float x, float y, float range)
+{
+	int found = -1;
+	for (int i = 0; i < TSE_MAX_EMITTERS; i++)
+	{
+		const TSEmitter* e = &g_emitters[i];
+		if (!e->used || e->particle < 0 || e->particle >= TSE_MAX_DEFS)
+			continue;
+		const TSParticleDef* d = &g_defs[e->particle];
+		if (!TSE_FallsName(d->spriteName))
+			continue;
+		found = 0;
+		const float lox = e->origin.x + (e->varianceLow.x < e->varianceHigh.x ? e->varianceLow.x : e->varianceHigh.x);
+		const float hix = e->origin.x + (e->varianceLow.x < e->varianceHigh.x ? e->varianceHigh.x : e->varianceLow.x);
+		const float loy = e->origin.y + (e->varianceLow.y < e->varianceHigh.y ? e->varianceLow.y : e->varianceHigh.y);
+		const float hiy = e->origin.y + (e->varianceLow.y < e->varianceHigh.y ? e->varianceHigh.y : e->varianceLow.y);
+		const float dx = x < lox ? lox - x : x > hix ? x - hix : 0.0f;
+		const float dy = y < loy ? loy - y : y > hiy ? y - hiy : 0.0f;
+		if (dx * dx + dy * dy <= range * range)
+			return 1;
+	}
+	return found;
 }
 
 // FUN_1003ab40: rebuild the tables when the level name changes, then run every emitter whose time has
