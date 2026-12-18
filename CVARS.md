@@ -1027,7 +1027,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 50 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 53 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1040,6 +1040,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
 | `st_gamedesc` | `Strategy` | the browser's game name while it runs |
 | `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
+| `st_mutant_every` | `20` | seconds between two of them, on average |
+| `st_mutant_max` | `12` | roaming mutants alive at once, 32 at most |
+| `st_mutants` | `1` | 1: msscript's mutants roam and attack anyone (msscript_mutants_match from st_mutant_max); 0: none roam. |
 | `st_mutiny` | `1` | 1: a side may vote its commander out |
 | `st_mutiny_bar` | `1` | 1: a commander voted out cannot stand in the next vote |
 | `st_mutiny_cooldown` | `180` | seconds after a failed mutiny before the side may start another |
@@ -1049,7 +1052,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mutiny_ratio` | `0.5` | Yes must be more than this share of the side's humans, the commander not counted |
 | `st_mutiny_time` | `30` | seconds a mutiny vote is open |
 | `st_neutral_defenders` | `6` | neutral defenders holding each field zone at the countdown; 0: none |
-| `st_neutral_kind` | `mixed` | soldiers, mutants or mixed (mutants are soldiers until msscript can place them) |
+| `st_neutral_kind` | `mixed` | soldiers, mutants or mixed (half and half, rounded towards soldiers) |
 | `st_neutral_model` | `soldier` | the defenders' player model (precached by the map's arp\maps\&lt;map&gt;\guards.ini) |
 | `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do |
 | `st_refinery_amount` | `25` | credits a paying refinery adds each tick, times its node's richness |

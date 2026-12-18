@@ -74,6 +74,9 @@
  * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
  * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line.
  *
+ * ROAMING MUTANTS (16). st_mutants 1: msscript's match mutants, st_mutant_max alive at once (at most 32), one about every
+ * st_mutant_every seconds; this map's values are put back as it ends (roaming_mutants).
+ *
  * SANDSTORMS. Every st_sandstorm_every minutes a sandstorm blows for st_sandstorm_for minutes (h9_weather_set; storm_tick).
  *
  * THE TEAMS' NAMES AND MODELS are the match mode's, changed where its are (configs\ts_matchmode.cfg and a map's
@@ -117,6 +120,8 @@
 #define ST_NEUTRAL        99        // the side of a post of no faction (Apollo RP's side neutral, msscript's GD_SIDE_NEUTRAL)
 #define ST_DEF_MUTANT     "mutant"  // the neutral mutant defenders' monster, as msscript_monster_at names it (the adventure's Mutant)
 #define ST_DEF_LEASH      256.0     // how far past its zone's edge a mutant defender chases (12.5)
+#define ST_DEF_AT_MAX     48        // msscript's AT_MAX: monsters at a point alive at once (place.cpp)
+#define ST_LURK_MAX       32        // msscript's LURK_MAX: roaming mutants alive at once (lurkers.cpp)
 #define DK_SOLDIERS       0
 #define DK_MUTANTS        1
 #define DK_MIXED          2
@@ -136,7 +141,9 @@ new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_t
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for;
-new Float:g_storm_next, Float:g_storm_end;   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
+new Float:g_storm_next, Float:g_storm_end;
+new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
+new g_mut_was_max = -1, g_mut_was_every = -1;   // msscript's roaming-mutant cvars as they were before this map set them   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
 new g_cv_foes_out;   // arp_h9_guard_foes
 
 new bool:g_have_core = true;   // cleared by the native filter when ts_matchmode is not loaded
@@ -193,6 +200,7 @@ new bool:g_zone_def_on[ST_MAX_ZONES + 1];      // its guard posts are sent to ms
 new Float:g_zone_def_back[ST_MAX_ZONES + 1];   // st_neutral_respawn: when they come back (0: not due)
 new bool:g_zone_def_seen[ST_MAX_ZONES + 1];    // some of its posted defenders have been seen alive (so none alive means cleared)
 new bool:g_zone_def_mutants[ST_MAX_ZONES + 1]; // mutants were placed for it (msscript_monster_at, tagged with its number)
+new g_zone_mut_sent[ST_MAX_ZONES + 1];         // how many
 new g_zone_defn[ST_MAX_ZONES + 1];             // its "defenders" key; -1: st_neutral_defenders
 new g_zone_kind[ST_MAX_ZONES + 1];             // its "kind" key (DK_*); -1: st_neutral_kind
 new g_post_zone[ST_DEF_POSTS + 1];             // the zone each msscript guard post of ours guards (0: none)
@@ -383,6 +391,9 @@ public plugin_init()
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
+	g_cv_mutants        = register_cvar("st_mutants",                "1");
+	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
+	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
 
 	register_clcmd("say .volunteer",      "cmd_volunteer");
 	register_clcmd("say_team .volunteer", "cmd_volunteer");
@@ -2151,6 +2162,7 @@ public task_tick()
 	}
 	defenders_tick(now);
 	storm_tick(now);
+	roaming_mutants();
 	publish_progress();
 	hud_tick(now);
 }
@@ -2638,6 +2650,49 @@ spawn_kind_name(kind, out[], len)
 	}
 }
 
+/* ---- the roaming mutants ----------------------------------------------------------------------------- */
+
+/*
+ * The neutral mutants that roam and attack anyone (STRATEGY.txt 16) are msscript's match mutants (lurkers.cpp): on a Strategy map
+ * this sets msscript_mutants_match to st_mutant_max (at most ST_LURK_MAX, msscript's own cap; 0 with st_mutants 0) and
+ * msscript_mutants_match_every to st_mutant_every, and puts both back as they were when the map ends (plugin_end), so no other
+ * map's mutants change. They are a pool apart from the zones' placed defenders (ST_DEF_AT_MAX). Where they come is msscript's: away
+ * from the players' start spots, 450 to 4,000 units from the player they come for; the map's mutants file (darkspots) decides the
+ * spots, so it is there that the bases and the field zones are left out.
+ */
+roaming_mutants()
+{
+	new want = get_pcvar_num(g_cv_mutants) ? clamp(get_pcvar_num(g_cv_mutant_max), 0, ST_LURK_MAX) : 0;
+	new every = max(get_pcvar_num(g_cv_mutant_every), 1);
+	new pmax = get_cvar_pointer("msscript_mutants_match"), pevery = get_cvar_pointer("msscript_mutants_match_every");
+	if (!pmax || !pevery)
+	{
+		return;   // no msscript on this server
+	}
+	if (g_mut_was_max < 0)
+	{
+		g_mut_was_max = get_pcvar_num(pmax);
+		g_mut_was_every = get_pcvar_num(pevery);
+	}
+	if (get_pcvar_num(pmax) != want)
+	{
+		set_pcvar_num(pmax, want);
+	}
+	if (get_pcvar_num(pevery) != every)
+	{
+		set_pcvar_num(pevery, every);
+	}
+}
+
+public plugin_end()
+{
+	if (g_mut_was_max >= 0)
+	{
+		set_cvar_num("msscript_mutants_match", g_mut_was_max);
+		set_cvar_num("msscript_mutants_match_every", g_mut_was_every);
+	}
+}
+
 /* ---- the sandstorm timer --------------------------------------------------------------------------- */
 
 /*
@@ -2722,6 +2777,14 @@ defenders_on(z)
 		soldiers = (want + 1) / 2;
 	}
 	new mutants = want - soldiers;
+	// msscript holds at most ST_DEF_AT_MAX monsters at a point alive at once (its AT_MAX, a pool apart from the roaming mutants'):
+	// what would pass it comes as soldiers (12.5)
+	new room = ST_DEF_AT_MAX - mutants_placed();
+	if (mutants > room)
+	{
+		soldiers += mutants - max(room, 0);
+		mutants = max(room, 0);
+	}
 	new sent = 0;
 
 	new posts = (soldiers + ST_DEF_EACH - 1) / ST_DEF_EACH;
@@ -2755,8 +2818,23 @@ defenders_on(z)
 		sent++;
 	}
 	g_zone_def_mutants[z] = mutants > 0;
+	g_zone_mut_sent[z] = mutants;
 	g_zone_def_on[z] = sent > 0;
 	g_zone_def_seen[z] = false;
+}
+
+/// The mutant defenders sent to the zones whose defenders are out now.
+mutants_placed()
+{
+	new n = 0;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_def_on[z])
+		{
+			n += g_zone_mut_sent[z];
+		}
+	}
+	return n;
 }
 
 /// A point on a ring about a zone's middle (share of its radius; 0: the middle), stood on the floor.
@@ -2809,6 +2887,7 @@ defenders_off(z)
 		server_cmd("msscript_monster_at_end %d", z);
 		g_zone_def_mutants[z] = false;
 	}
+	g_zone_mut_sent[z] = 0;
 	g_zone_def_on[z] = false;
 }
 

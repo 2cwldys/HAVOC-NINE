@@ -7337,8 +7337,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       refineries, value standing; 0: no limit
  st_neutral_defenders      6          neutral defenders holding each field zone
                                       at the countdown; 0: none
- st_neutral_kind           mixed      soldiers, mutants or mixed (mutants are
-                                      soldiers until msscript can place them)
+ st_neutral_kind           mixed      soldiers, mutants or mixed (half and half,
+                                      rounded towards soldiers)
  st_neutral_respawn        0          0: cleared defenders never come back;
                                       else seconds a neutral zone stays empty
                                       of players before they do
@@ -7347,6 +7347,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_sandstorm_every        20         minutes between sandstorms; 0: the
                                       weather is left alone
  st_sandstorm_for          4          minutes each sandstorm blows
+ st_mutants                1          1: msscript's mutants roam and attack anyone
+                                      (msscript_mutants_match from st_mutant_max);
+                                      0: none roam. Put back as the map ends
+ st_mutant_max             12         roaming mutants alive at once, 32 at most
+ st_mutant_every           20         seconds between two of them, on average
  st_foes                   1          1: publish arp_h9_guard_foes from the
                                       players' teams for msscript and RCBot
  st_hud                    1          1: each player's credits, commander,
