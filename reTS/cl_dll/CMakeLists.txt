@@ -197,6 +197,7 @@ target_sources(client PRIVATE
 	h9_rallysnd.cpp
 	h9_racehud.cpp
 	h9_strategy_hud.cpp
+	h9_commander_view.cpp
 	h9_teamchat.cpp
 	h9_rallyhud.cpp
 	h9_carmenu.cpp
@@ -398,6 +399,9 @@ target_sources(client PRIVATE
 	h9_strategy_hud.h
 	h9_strategy_calc.h
 	h9_strategy_draw.h
+	h9_commander_view.h
+	h9_commander_calc.h
+	h9_commander_draw.h
 	h9_teamchat.h
 	h9_rallyhud.h
 	h9_carmenu.h
@@ -563,6 +567,20 @@ add_executable(strategy_test EXCLUDE_FROM_ALL
 	h9_arphud_layout.h
 	h9_racehud_draw.h)
 target_include_directories(strategy_test PRIVATE . ../dlls)
+
+# The commander's top-down view alone (h9_commander_calc.h, h9_commander_draw.h): the H9StCmd feed, the camera held over the map, its pan and
+# zoom, the pick under the cursor and the projection back, the footprints, the mark slots, the clicks and the HUD's layout; given a folder and
+# sprites/h9_st_markers.spr it also draws previews there, over bg-<name>.ppm pictures of Rustwater from the same cameras (--cameras lists them).
+#   cmake --build <dir> --target commander_test --config Release, then run commander_test [<folder> <h9_st_markers.spr>]
+add_executable(commander_test EXCLUDE_FROM_ALL
+	tests/commander_test.cpp
+	h9_commander_calc.h
+	h9_commander_draw.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_arphud_layout.h
+	h9_racehud_draw.h)
+target_include_directories(commander_test PRIVATE . ../dlls)
 
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.

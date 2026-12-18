@@ -24,6 +24,7 @@
 //               sent), at st_radar_rate. kind: UNIT_*. age: whole seconds since a spotted enemy was last seen (0-15). A set takes the place
 //               of the last one when its last part comes; a lost part leaves the last set up.
 //   8 MARKS     byte n, n x { byte id, byte kind (MARK_*), short x, short y, short z }   the commander's marks and the player's own order
+//               (a kind this client does not know is read as a move mark)
 //
 // The client is untrusted with nothing: counts, indexes and sizes are its own limits whatever a message says, and a message that ends early
 // is read as far as it goes.
@@ -74,6 +75,7 @@ enum
 	MARK_MOVE,       // a move or rally mark
 	MARK_DEFEND,     // defend here
 	MARK_ORDER,      // the player's own order
+	MARK_RALLY,      // the commander's rally point (M2; an older client reads it as a move mark)
 };
 enum
 {
@@ -401,7 +403,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				break;
 			Mark& k = m.marks[m.nMarks++];
 			k.id = id;
-			k.kind = kind >= MARK_ATTACK && kind <= MARK_ORDER ? kind : MARK_MOVE;
+			k.kind = kind >= MARK_ATTACK && kind <= MARK_RALLY ? kind : MARK_MOVE;
 			k.x = (float)x;
 			k.y = (float)y;
 			k.z = (float)z;
@@ -473,6 +475,7 @@ struct View
 	float ox, oy, yaw;
 	float range;
 	bool rotate;
+	bool minimap = false; // the commander's minimap (h9_commander_draw.h): the map's middle, not the player, is in the middle
 };
 
 // A point of the world on the radar, in pixels; true while it lies within the range. Turned with the view, the way the player looks is up;
@@ -636,11 +639,34 @@ const Rgb INS = {226, 92, 72};       // side 2, the scoreboard's red
 const Rgb AMBER = {240, 176, 48};    // a zone being taken
 const Rgb CUT = {240, 56, 48};       // a refinery cut off
 const Rgb MARK = {250, 240, 160};    // the commander's marks
+// Each kind of mark in its own colour on the world dots and the commander's view (STRATEGY.txt 14.3's order dots): attack red, move green,
+// defend blue, the player's own order the marks' pale yellow, rally white.
+const Rgb MARK_RED = {240, 70, 60};
+const Rgb MARK_GREEN = {90, 220, 110};
+const Rgb MARK_BLUE = {90, 160, 255};
+const Rgb MARK_WHITE = {245, 245, 250};
 const Rgb SELF = {245, 245, 250};    // the player's own arrow
 
 inline Rgb SideColour(int side)
 {
 	return side == 1 ? MSR : (side == 2 ? INS : NEUTRAL);
+}
+
+inline Rgb MarkColour(int kind)
+{
+	switch (kind)
+	{
+	case MARK_ATTACK:
+		return MARK_RED;
+	case MARK_MOVE:
+		return MARK_GREEN;
+	case MARK_DEFEND:
+		return MARK_BLUE;
+	case MARK_RALLY:
+		return MARK_WHITE;
+	default:
+		return MARK;
+	}
 }
 
 // ---- the team chat window -------------------------------------------------------------------------------------------------------------

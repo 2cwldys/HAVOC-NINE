@@ -438,3 +438,48 @@ stock St_NodeState(owner, frame, bool:pays)
 	}
 	return 0;
 }
+
+/* ---- the commander's marks (3.2, 15.5): st_mark_info's kinds, and the slot a new mark takes --------------------------------- */
+
+#define ST_MARK_NONE      0
+#define ST_MARK_ATTACK    1    // attack here (red)
+#define ST_MARK_MOVE      2    // move here (green)
+#define ST_MARK_DEFEND    3    // defend here (blue)
+#define ST_MARK_ORDER     4    // a player's own order (st_units' order dot), not the commander's
+#define ST_MARK_RALLY     5    // the side's rally point (white): where the front is for the default spawn (11.3)
+#define ST_MARK_KINDS     5
+#define ST_MARK_SLOTS     8    // marks a side has at once (st_mark_info's slots 0 to 7)
+
+/// The slot a new mark of a kind takes among n slots, kinds[] each slot's kind (0 empty) and order[] the count at which each was put down:
+/// nearslot (a mark of the same kind within st_mark_merge of the new one, which the caller found; -1 none) when it holds that kind, so
+/// the mark moves; else the first empty slot; else the oldest. -1 for no slot or no kind. h9_commander_calc.h's MarkSlot is the same rule.
+stock St_MarkSlot(const kinds[], const order[], n, kind, nearslot)
+{
+	if (n <= 0 || kind <= 0)
+	{
+		return -1;
+	}
+	if (nearslot >= 0 && nearslot < n)
+	{
+		if (kinds[nearslot] == kind)
+		{
+			return nearslot;
+		}
+	}
+	for (new i = 0; i < n; i++)
+	{
+		if (kinds[i] == 0)
+		{
+			return i;
+		}
+	}
+	new oldest = 0;
+	for (new i = 1; i < n; i++)
+	{
+		if (order[i] < order[oldest])
+		{
+			oldest = i;
+		}
+	}
+	return oldest;
+}

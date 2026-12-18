@@ -37,7 +37,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_Majority", "St_Before", "St_VotePick", "St_MutinyMayStart", "St_MutinyResult", "St_WinMask", "St_HoldStep",
     "St_Wins", "St_WinDecide", "St_TimeWinner", "St_RefineryPays", "St_PoolAfter", "St_CanSpend", "St_TicketsStart",
-    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState"]) {
+    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_WIN_ALLBITS, R.ST_WIN_NODES | R.ST_WIN_TRUCK | R.ST_WIN_ZONES | R.ST_WIN_BUILDINGS | R.ST_WIN_WIPE);
@@ -210,4 +210,27 @@ test("a node's state for the radar: standing, a frame, cut off", () => {
   assert.equal(R.St_NodeState(0, 2, false), 1, "a frame of side 2");
   assert.equal(R.St_NodeState(1, 0, false), 2, "a finished refinery cut off");
   assert.equal(R.St_NodeState(2, 1, true), 0, "finished wins over a stale frame");
+});
+
+test("a new mark's slot: the same kind near it, else the first empty, else the oldest (15.5)", () => {
+  const n = R.ST_MARK_SLOTS;
+  assert.equal(n, 8);
+  const kinds = new Array(n).fill(0), order = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    const s = R.St_MarkSlot(kinds, order, n, R.ST_MARK_ATTACK, -1);
+    assert.equal(s, i, "the first empty slot");
+    kinds[s] = R.ST_MARK_ATTACK;
+    order[s] = 10 + i;
+  }
+  order[5] = 3;
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_MOVE, -1), 5, "full: the oldest");
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_ATTACK, 2), 2, "one of its kind near: it moves");
+  kinds[6] = R.ST_MARK_DEFEND;
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_ATTACK, 6), 5, "near but of another kind: not merged");
+  kinds[3] = 0;
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_RALLY, -1), 3, "an empty slot before the oldest");
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_ATTACK, 99), 3, "a slot out of range is not trusted");
+  assert.equal(R.St_MarkSlot(kinds, order, 0, 1, -1), -1);
+  assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_NONE, -1), -1);
+  assert.equal(R.ST_MARK_RALLY, R.ST_MARK_KINDS);
 });

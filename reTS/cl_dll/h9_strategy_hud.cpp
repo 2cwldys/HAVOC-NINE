@@ -18,6 +18,8 @@
 #include "h9_theme.h"
 #include "h9_strategy_hud.h"
 #include "h9_strategy_draw.h"
+#include "h9_commander_view.h" // H9Commander_Eye: the markers sized from the commander's camera while his view is up
+#include "h9_commander_calc.h" // MARK_LIFT, MarkDotPixels: the marks' dots
 
 #include <string.h>
 #include <stdio.h>
@@ -199,7 +201,7 @@ void LiveUnits(Model& m)
 	}
 }
 
-void DrawMarkers(Painter& pt, const float* eye, float now)
+void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 {
 	float screen[3];
 	for (int i = 1; i <= MAX_NODES; i++)
@@ -207,7 +209,8 @@ void DrawMarkers(Painter& pt, const float* eye, float now)
 		const Node& n = s_m.nodes[i];
 		if (!n.have)
 			continue;
-		const float dx = n.x - eye[0], dy = n.y - eye[1], dz = n.z - eye[2], d = sqrtf(dx * dx + dy * dy + dz * dz);
+		const float dx = n.x - eye[0], dy = n.y - eye[1], dz = n.z - eye[2];
+		const float d = topDown ? h9cmd::ViewMarkerDist(sqrtf(dx * dx + dy * dy + dz * dz)) : sqrtf(dx * dx + dy * dy + dz * dz);
 		const float a = MarkerAlpha(d);
 		float at[3] = {n.x, n.y, n.z + NODE_LIFT};
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
@@ -220,13 +223,33 @@ void DrawMarkers(Painter& pt, const float* eye, float now)
 		const Zone& z = s_m.zones[i];
 		if (!z.have)
 			continue;
-		const float dx = z.x - eye[0], dy = z.y - eye[1], dz = z.z - eye[2], d = sqrtf(dx * dx + dy * dy + dz * dz);
+		const float dx = z.x - eye[0], dy = z.y - eye[1], dz = z.z - eye[2];
+		const float d = topDown ? h9cmd::ViewMarkerDist(sqrtf(dx * dx + dy * dy + dz * dz)) : sqrtf(dx * dx + dy * dy + dz * dz);
 		const float a = MarkerAlpha(d);
 		float at[3] = {z.x, z.y, z.z + ZONE_LIFT};
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
 		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
 		pt.ZoneMarker(z, sx, sy, MarkerPixels(d, ScreenHeight, false), a, now);
+	}
+}
+
+// The commander's marks and the player's own order as dots on the world (STRATEGY.txt 15.5), for every player of the side, through walls,
+// the same size at any distance, with the distance from the player under each.
+void DrawMarks(Painter& pt, const float* body)
+{
+	float screen[3];
+	for (int i = 0; i < s_m.nMarks; i++)
+	{
+		const Mark& k = s_m.marks[i];
+		float at[3] = {k.x, k.y, k.z + h9cmd::MARK_LIFT};
+		if (0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
+			continue;
+		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		if (sx < -64 || sy < -64 || sx > ScreenWidth + 64 || sy > ScreenHeight + 64)
+			continue;
+		const float dx = k.x - body[0], dy = k.y - body[1];
+		pt.MarkDot(k.kind, sx, sy, h9cmd::MarkDotPixels(ScreenHeight), (int)sqrtf(dx * dx + dy * dy), 1.0f);
 	}
 }
 
@@ -270,7 +293,10 @@ public:
 		if (markers)
 		{
 			float eye[3] = {local->origin[0], local->origin[1], local->origin[2]};
-			DrawMarkers(pt, eye, now);
+			const float body[3] = {eye[0], eye[1], eye[2]};
+			const bool topDown = H9Commander_Eye(eye); // in the commander's view: from his camera, never faded
+			DrawMarkers(pt, eye, now, topDown);
+			DrawMarks(pt, body);
 		}
 		if (radar && !s_bTopDown)
 		{
@@ -366,6 +392,11 @@ bool H9Strategy_TopDown()
 void H9Strategy_SetTopDown(bool on)
 {
 	s_bTopDown = on;
+}
+
+const h9st::Model& H9Strategy_Model()
+{
+	return s_m;
 }
 
 void H9Strategy_Init()

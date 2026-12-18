@@ -25,6 +25,7 @@ int CL_IsThirdPerson();
 #include "h9_rallycar.h" // H9RallyCam_Apply: rally mode's two cameras
 #include "h9_rallyhud.h" // H9RallyHud_NoteView: the camera for the countdown's numerals
 #include "h9_carmenu.h" // H9CarMenu_ApplyCamera: the rally menus' camera
+#include "h9_commander_view.h" // H9Commander_ApplyCamera: Strategy's commander's top-down view
 void CL_CameraOffset(float* ofs);
 
 void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams);
@@ -2144,6 +2145,9 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 			H9RallyCam_MirrorBegin(pparams);
 		}
 	}
+	// H9 Strategy: the commander's top-down view, over everything above (nothing while it is not up; h9_commander_view.cpp)
+	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
+		H9Commander_ApplyCamera(pparams);
 
 	// The screen fade, set every frame (client.dll 0x10069bd0..0x10069e1e): the slow motion tint while
 	// cl_slowfade is not 0 and the slow factor is under 1, alpha (1 - slow) x 50, else nothing; while the

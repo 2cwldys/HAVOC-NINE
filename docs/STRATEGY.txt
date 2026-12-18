@@ -35,7 +35,7 @@ CONTENTS
   12 Zones, how they tie to nodes, and their neutral defenders
   13 Winning, and the optional time limit
   14 Commanding the AI: the order set
-  15 The screen: HUD, world markers, radar, team chat, objective dots, the M map
+  15 The screen: HUD, world markers, radar, team chat, objective dots, the M map, the commander's view
   16 Bots, msscript soldiers and mutants
   17 Ranking
   18 Cvars
@@ -137,7 +137,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
 
 3.1 Where the commander works
   * In the COMMAND SEAT of the command truck while it is DEPLOYED (8.8). From there:
-      - In M2 and later, the commander gets the top-down RTS view: free cursor, pan, zoom, ghosts for
+      - In M2 and later, the commander gets the top-down RTS view (15.7): free cursor, pan, zoom, ghosts for
         placing buildings, and box select of the AI.
       - In M1, before the RTS view exists, the same powers come from a Strategy menu: the CONSTRUCTION
         KIT's build menu (3.2). Buildings are placed with a ghost at the commander's aim (green where it
@@ -1363,6 +1363,78 @@ guesses.
   * On ARP and adventure maps, M stays arp_menu. The client checks the mode: the Strategy map opens only
     while the server says the mode is Strategy.
 
+15.7 The commander's top-down view (M2: st_command.amxx, client.dll item 176)
+  GOING IN AND OUT
+  * The commander, alive, standing within st_cmd_view_reach (300) of his side's standing command truck,
+    presses the use key on it (or types st_command_view, or says .view). The same again takes him out, as
+    do death, losing the chair, the truck falling, the match's end, or being taken out of the truck's
+    reach. It works from the countdown to the end of play, only on Strategy maps (st_cmd_view 0 turns it
+    off), and only for a game that has the view: client.dll says so (st_cmd_hello) as it starts on a
+    Strategy map; an older game is told and stays out, so nobody is held still with no camera.
+  * While he is in it his body stays at the truck: he neither walks nor shoots (the server takes the
+    movement and the buttons out of his commands, and his game sends none). The sheet does not make the
+    command seat a closed one, so he can be SHOT there: st_cmd_view_god 0 by default; 1 makes him take no
+    damage while in the view. A red edge flashes on his screen when his body is hurt.
+  * What the server sends him is seen from his camera as well as from his body: every entity within
+    st_cmd_view_see (8000) of the point the camera looks at, so far buildings, players and his ghost show.
+  THE CAMERA (client.dll: h9_commander_view.cpp; the arithmetic h9_commander_calc.h)
+  * High over the map, looking down at cl_h9_st_cam_pitch degrees (60; 90 straight down, 35 the lowest),
+    toward the enemy (MSR's view north, the Insurgents' south), starting cl_h9_st_cam_dist (5000) units
+    from the truck. The movement keys (as the player bound them) or the arrows pan; the cursor at the
+    screen's edge pans too (cl_h9_st_cam_edge 1); Shift pans faster; cl_h9_st_cam_speed scales it. The
+    wheel zooms (800 to 14000). The camera's middle is held inside the map's box and its eye under the
+    map's top; the middle's height follows the ground under it. Space goes back to the truck.
+  * The haze is thinned (four times as far, 15.2's fair haze) while the view is up.
+  * The cursor is free (the same cursor H9's windows and menus use). The gun, health and ammo of TS's HUD
+    are hidden; the server's menus (build, research, raze) still come up over the view and take their
+    number keys and clicks.
+  * The ground under the cursor is found with the engine's own trace through the pixel, with the FOV
+    measured from the engine's own projection each frame, so the click lands where the picture shows.
+  THE HUD OF THE VIEW (h9_commander_draw.h)
+  * A strip at the top: credits (amber at the respawn reserve or under), income a minute, refineries and
+    nodes, buildings standing and frames (amber at st_frames_max), the research under way and its
+    percent; the zones' letters in their holders' colours (amber while taken) and the count held; and
+    "COMMAND VIEW", with a reminder that his body stands at the truck.
+  * A round MINIMAP at the bottom left: the radar's own drawing (15.3), north up, round the map's middle,
+    out to the farthest zone, node, building or truck; the camera's patch of ground outlined in white,
+    the selected AI as green squares. A click (or a drag) on it moves the camera there.
+  * A row of BUTTONS along the bottom, each with its key: BUILD [B] (st_build's build menu), RESEARCH [R],
+    RAZE [X] (then a click on one of the side's buildings: the raze menu confirms), the marks ATTACK [Q],
+    DEFEND [F], MOVE [V], RALLY [C] (then a click on the ground), CLEAR [Delete] (every mark of the side),
+    LEAVE [E] (the use key). Two rows on a narrow screen.
+  * The INFO box at the bottom right: the ghost (kind, cost, the server's verdict in green or red), the
+    tool in hand, the selected AI (how many, bots and soldiers, the group), or a selected building.
+  * The zones' and nodes' icons (15.2) are drawn from the camera, never faded; the marks as dots (15.5).
+  PLACING FROM ABOVE
+  * BUILD opens st_build's menu; the kind picked stands as a GHOST at the point under the cursor (the
+    client sends it, st_cmd_aim, as the cursor moves), green where it may stand and red where not. Every
+    rule is st_build's own and the server's alone (3.2, 3.3: the commander, at his truck, the pool, the
+    ground): the client only draws the footprint where the server put it and the verdict's words.
+  * A click places it (st_cmd_place), every rule checked again; a barricade stays in hand for the next.
+    Right click or Escape takes it away (st_cmd_cancel). "," and "." turn it 15 degrees (Ctrl+wheel too);
+    a building faces the camera, a barricade lies across the view.
+  * RAZE: a click on one of the side's buildings, frames or barricades opens st_build's raze menu (3.4).
+  MARKS
+  * Q, F, V, C (or the buttons) take an attack, defend, move or rally mark in hand; a click puts it on the
+    floor there (st_cmd_mark); Shift keeps it in hand for another. A right click on a mark (with no AI
+    selected) takes it away (st_cmd_unmark); Delete takes all the side's away. Out of the view the
+    commander can mark too: st_cmd_mark <kind> puts it at his aim.
+  * A side has 8 marks (the core: st_mark_set, st_mark_info). A new one of a kind within st_mark_merge
+    (512) of one of its kind moves that one; else it takes an empty slot, else the oldest's. They stay
+    until taken away, a new match, or st_mark_life seconds (0: never).
+  * The whole side sees them: on the radar (st_radar's MARKS) and as dots on the world (15.5) in their
+    kind's colour, attack red, move green, defend blue, rally white, with the distance under each.
+  * They are the hook for the AI's orders: st_mark_placed(side, slot, kind, origin) is sent for each, and
+    st_units gives the selection (or the group st_mark_group chose) the matching order (14.3).
+  THE AI FROM ABOVE (st_units.amxx, 14.2)
+  * With nothing in hand, a click selects the side's unit under it (st_sel_pick) and a drag draws a box
+    that selects the units under it (st_sel_box, the floor rectangle round the box's four ground corners);
+    Shift adds, Ctrl adds or removes. The selected units have green rings and their group's number.
+  * A right click on the ground orders the selection there: MOVE, Ctrl ATTACK-MOVE, and on an enemy
+    building ATTACK (st_order). Escape lets go of the selection.
+  * 1 to 9 picks a group, Ctrl+1 to 9 saves the selection as one (not while a server menu has the number
+    keys).
+
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
@@ -1440,6 +1512,13 @@ countdown.
   st_raze_hurt                 0.5    no refund under this share of health                            live
   st_revote_volunteer          10     seconds to volunteer in a replacement vote                      live
   st_revote_time               20     seconds of voting in a replacement vote                         live
+  st_cmd_view                  1      1: the commander's top-down view (15.7) works; 0: off           live
+  st_cmd_view_reach            300    how near the truck's box he must stand to go into the view       live
+  st_cmd_view_god              0      1: he takes no damage while in the view (the sheet says nothing) live
+  st_cmd_view_see              8000   entities this near his camera's middle are sent to him           live
+  st_cmd_unmark_reach          600    a right click in the view takes away the mark this near it       live
+  st_mark_life                 0      seconds a commander's mark stays; 0 until taken away             live
+  st_mark_merge                512    a new mark this near one of its kind moves that one              live
 
 18.3 Mutiny
   st_mutiny                    1      mutiny votes allowed                                            live
@@ -1616,6 +1695,10 @@ countdown.
   cl_h9_st_radar               1      the top-right radar on or off (15.3)
   cl_h9_st_radar_range         4000   the radar's radius in units: 2000, 4000 or 8000
   cl_h9_teamchat_global        1      global chat also shown in the team chat window, in team colours
+  cl_h9_st_cam_pitch           60     the commander's view: degrees down, 90 straight down, 35 lowest (15.7)
+  cl_h9_st_cam_dist            5000   the commander's view: the distance it starts at (800 to 14000)
+  cl_h9_st_cam_edge            1      the commander's view: 1 the screen's edges pan it, 0 not
+  cl_h9_st_cam_speed           1      the commander's view: the pan's speed, times (0.2 to 4)
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)

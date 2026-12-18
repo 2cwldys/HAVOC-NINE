@@ -233,6 +233,10 @@ new g_menu_kinds[SB_SLOTS][10];   // what each key of the open build menu places
 new bool:g_menu_bars[SB_SLOTS];   // the barricades' page is open
 new Float:g_bar_told[SB_SLOTS];
 new g_fw_pack;                    // FM_AddToFullPack while a ghost stands
+// The commander's top-down view (st_command.amxx): his ghost stands at the point under his cursor, not at his aim.
+new bool:g_rts[SB_SLOTS];
+new Float:g_rts_at[SB_SLOTS][3];
+new Float:g_rts_yaw[SB_SLOTS];    // the camera's yaw: a ghost faces the camera as it faces a placer
 
 // func_st_nobuild volumes and [nobuild] lines.
 new g_nb_n;
@@ -276,6 +280,14 @@ public plugin_natives()
 	register_library("st_build");
 	register_native("st_build_menu", "nat_build_menu");
 	register_native("st_build_work", "nat_build_work");
+	// the commander's top-down view (st_command.amxx; st_api.inc's block of st_build's natives)
+	register_native("st_build_aim", "nat_build_aim");
+	register_native("st_build_place", "nat_build_place");
+	register_native("st_build_cancel", "nat_build_cancel");
+	register_native("st_build_turn", "nat_build_turn");
+	register_native("st_build_ghost", "nat_build_ghost");
+	register_native("st_build_raze_at", "nat_build_raze_at");
+	register_native("st_build_research", "nat_build_research");
 }
 
 public native_filter(const name[], index, trap)
@@ -1663,6 +1675,10 @@ eye_ray(id, Float:eye[3], Float:dir[3])
 /// The building of a side (0: any) a player aims at within range, the first along his sight before the world stops it: its slot, -1 none.
 aim_slot(id, Float:range, side)
 {
+	if (g_rts[id])
+	{
+		return slot_at(g_rts_at[id], side);   // in the top-down view: what stands under his cursor
+	}
 	new Float:eye[3], Float:dir[3], Float:end[3];
 	eye_ray(id, eye, dir);
 	for (new k = 0; k < 3; k++)
@@ -1708,6 +1724,33 @@ aim_slot(id, Float:range, side)
 				bestt = t;
 				break;
 			}
+		}
+	}
+	return best;
+}
+
+/// The building of a side (0: any) standing at a point: one whose box (48 wider) holds it across the ground, the nearest such, else the
+/// nearest within 160 of its middle. Its slot, -1 none. The top-down view's pick (st_build_raze_at, aim_slot in the view).
+slot_at(const Float:at[3], side)
+{
+	new best = -1, Float:bestd = 999999.0;
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_state[s] == ST_BSTATE_WRECK || (side && g_side[s] != side))
+		{
+			continue;
+		}
+		new Float:mins[3], Float:maxs[3], Float:org[3];
+		pev(g_ent[s], pev_absmin, mins);
+		pev(g_ent[s], pev_absmax, maxs);
+		pev(g_ent[s], pev_origin, org);
+		new Float:dx = at[0] - org[0], Float:dy = at[1] - org[1];
+		new Float:d = floatsqroot(dx * dx + dy * dy);
+		new bool:inside = at[0] >= mins[0] - 48.0 && at[0] <= maxs[0] + 48.0 && at[1] >= mins[1] - 48.0 && at[1] <= maxs[1] + 48.0;
+		if ((inside || d <= 160.0) && d < bestd)
+		{
+			best = s;
+			bestd = d;
 		}
 	}
 	return best;
@@ -2432,6 +2475,14 @@ ghost_spot(id, kind, Float:org[3], &Float:yaw)
 		floor_under(p, org);
 		return;
 	}
+	if (g_rts[id])
+	{
+		// the top-down view: on the floor under his cursor, facing the camera (a barricade across it), his turns added
+		floor_under(g_rts_at[id], org);
+		new turn = floatround(g_rts_yaw[id]) + g_gturn[id];
+		yaw = float(St_SnapYaw(St_KindBarricade(kind) ? turn + 90 : turn + 180, 15));
+		return;
+	}
 	new Float:eye[3], Float:dir[3], Float:end[3];
 	eye_ray(id, eye, dir);
 	new Float:range = get_pcvar_float(g_cv_place_range);
@@ -2566,7 +2617,7 @@ ghosts_tick()
 			continue;
 		}
 		ghost_move(id);
-		if (say)
+		if (say && !g_rts[id])   // the top-down view shows the verdict itself
 		{
 			new text[96];
 			formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
@@ -2600,13 +2651,13 @@ public fw_pack(es, e, ent, host, hostflags, player, pset)
 	return FMRES_IGNORED;
 }
 
-/// The placer confirms: every rule again, the pool pays, the frame stands.
+/// The placer confirms: every rule again, the pool pays, the frame stands. ST_PLACE_OK when it stands, else why not.
 place_now(id)
 {
 	new kind = g_gkind[id];
 	if (!kind || !may_place(id, kind))
 	{
-		return;
+		return ST_PLACE_NOTRUCK;
 	}
 	ghost_move(id);
 	new Float:org[3], Float:yaw = g_gyaw[id];
@@ -2616,14 +2667,14 @@ place_now(id)
 	if (why != ST_PLACE_OK)
 	{
 		client_print(id, print_center, "%s", g_reason[why]);
-		return;
+		return why;
 	}
 	new side = st_side(id);
 	new cost = g_kcost[kind];
 	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
 	{
 		place_matchmode(id, kind, side, cost);
-		return;
+		return ST_PLACE_OK;
 	}
 	if (cost > 0)
 	{
@@ -2644,7 +2695,7 @@ place_now(id)
 		if (!paid)
 		{
 			client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
-			return;
+			return ST_PLACE_CREDITS;
 		}
 	}
 	new s = make(kind, side, org, yaw, false, cost, node, true);
@@ -2652,13 +2703,14 @@ place_now(id)
 	{
 		st_pool_add(side, cost);
 		client_print(id, print_center, "No more buildings can stand on this map.");
-		return;
+		return ST_PLACE_CAP;
 	}
 	g_place_at[id] = get_gametime() + get_pcvar_float(g_cv_place_cd);
 	emit_sound(g_ent[s], CHAN_AUTO, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 	new name[32];
 	get_user_name(id, name, charsmax(name));
 	chat_side(side, "[STRATEGY] %s placed a %s (%d credits). Build it up with your build tool (or hold E on it).", name, g_kname[kind], cost);
+	return ST_PLACE_OK;
 }
 
 /* ---- razing (3.4) -------------------------------------------------------------------------------------- */
@@ -3273,6 +3325,144 @@ public nat_build_work(plugin, params)
 	return 1;
 }
 
+/* ---- the commander's top-down view (st_command.amxx calls these; st_api.inc) ------------------------------------- */
+
+bool:rts_player(id)
+{
+	return active() && id >= 1 && id <= g_maxplayers && is_user_connected(id);
+}
+
+/// st_build_aim(id, on, at, yaw): the point under his cursor in the view, or back to his aim (and no ghost).
+public nat_build_aim(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id))
+	{
+		return 0;
+	}
+	if (!get_param(2))
+	{
+		if (g_rts[id])
+		{
+			g_rts[id] = false;
+			ghost_off(id);
+		}
+		return 1;
+	}
+	get_array_f(3, g_rts_at[id], 3);
+	g_rts_yaw[id] = get_param_f(4);
+	g_rts[id] = true;
+	if (g_ghost[id])
+	{
+		ghost_move(id);   // at once: the client shows the verdict where the cursor is
+	}
+	return 1;
+}
+
+/// st_build_place(id): the place menu's 1. ST_PLACE_OK when it stands.
+public nat_build_place(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id) || !g_ghost[id])
+	{
+		return ST_PLACE_NOTRUCK;
+	}
+	new kind = g_gkind[id];
+	new why = place_now(id);
+	if (why == ST_PLACE_OK && !(St_KindBarricade(kind) && g_ghost[id]))
+	{
+		ghost_off(id);
+		show_menu(id, 0, "^n", 1);   // the place menu goes with it
+	}
+	return why;
+}
+
+/// st_build_cancel(id): the ghost and its menu go.
+public nat_build_cancel(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id) || !g_ghost[id])
+	{
+		return 0;
+	}
+	ghost_off(id);
+	show_menu(id, 0, "^n", 1);
+	return 1;
+}
+
+/// st_build_turn(id, degrees): the place menu's 2 and 3.
+public nat_build_turn(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id) || !g_ghost[id])
+	{
+		return 0;
+	}
+	g_gturn[id] += clamp(get_param(2), -180, 180);
+	ghost_move(id);
+	return 1;
+}
+
+/// st_build_ghost(id, &kind, origin, &yaw, &why, &cost, &hx, &hy, name[], nlen, reason[], rlen): 1 while a ghost stands.
+public nat_build_ghost(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id) || !g_ghost[id] || !g_gkind[id])
+	{
+		set_param_byref(2, 0);
+		return 0;
+	}
+	new kind = g_gkind[id];
+	set_param_byref(2, kind);
+	set_array_f(3, g_gorg[id], 3);
+	set_float_byref(4, g_gyaw[id]);
+	set_param_byref(5, g_gwhy[id]);
+	set_param_byref(6, g_kcost[kind]);
+	set_float_byref(7, g_khx[kind]);
+	set_float_byref(8, g_khy[kind]);
+	set_string(9, g_kname[kind], get_param(10));
+	set_string(11, g_reason[g_gwhy[id]], get_param(12));
+	return 1;
+}
+
+/// st_build_raze_at(id, at): the raze menu for what stands there. 1 when one of his side's stands there.
+public nat_build_raze_at(plugin, params)
+{
+	new id = get_param(1);
+	if (!rts_player(id))
+	{
+		return 0;
+	}
+	new Float:at[3];
+	get_array_f(2, at, 3);
+	new bool:was = g_rts[id];
+	new Float:keep[3];
+	keep = g_rts_at[id];
+	g_rts_at[id] = at;
+	g_rts[id] = true;
+	new found = (slot_at(at, st_side(id)) >= 0) ? 1 : 0;
+	ask_raze(id);
+	g_rts[id] = was;
+	g_rts_at[id] = keep;
+	return found;
+}
+
+/// st_build_research(side, &percent, name[], len): the item under way, 0 none.
+public nat_build_research(plugin, params)
+{
+	new side = get_param(1);
+	if (!active() || side < 1 || side > 2 || !g_res_item[side])
+	{
+		set_param_byref(2, 0);
+		set_string(3, "", get_param(4));
+		return 0;
+	}
+	new item = g_res_item[side];
+	set_param_byref(2, St_CapPercent(g_res_work[side], g_res_full[side]));
+	set_string(3, g_res_name[item], get_param(4));
+	return item;
+}
+
 /// The build menu: what this player may place (the commander at his truck, an engineer the defences) and, for the commander, razing.
 open_menu(id)
 {
@@ -3505,6 +3695,7 @@ public client_disconnected(id)
 {
 	if (id >= 1 && id < SB_SLOTS)
 	{
+		g_rts[id] = false;
 		ghost_off(id);
 		g_tool_ent[id] = 0;
 		g_raze_slot[id] = -1;

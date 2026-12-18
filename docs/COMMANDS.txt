@@ -5272,6 +5272,40 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      st_units' build and every AI unit: side, groups, order, its point,
      its target, and whether a bot has its st_order entity.
 
+ STRATEGY'S COMMANDER'S VIEW  (st_command.amxx; docs\STRATEGY.txt 15.7)
+
+ Only the side's commander, at his standing command truck. H9's client.dll
+ sends the st_cmd_ ones itself from the view's clicks and keys; they work
+ typed or bound too. In the view: WASD, the arrows or the screen's edges
+ pan, the wheel zooms, Space goes back to the truck, B build, R research,
+ X raze, Q F V C an attack, defend, move or rally mark, Delete clears the
+ marks, a click or a box selects AI, a right click orders them there (Ctrl:
+ attack-move), 1-9 picks a group (Ctrl saves), Escape drops what is in
+ hand, E (the use key) leaves.
+
+ st_command_view  /  .view       (console / chat)
+     Into the top-down view, or out of it. The use key on your truck does
+     the same. Needs H9's client.dll with the view.
+ st_cmd_mark <kind> [<x> <y> <z>]
+     A mark for your side: 1 attack, 2 move, 3 defend, 5 rally; at the
+     point (in the view) or at your aim. Your side sees it on the radar and
+     as a dot; it orders your selected AI (st_units).
+ st_cmd_unmark <x> <y> <z>  /  st_cmd_unmark all
+     Take away your side's mark nearest the point (within
+     st_cmd_unmark_reach) or your aim / every one.
+ st_cmd_cam <x> <y> <z>          (the view) where the camera looks: what the
+                                 server sends you is seen from there too
+ st_cmd_aim <x> <y> <z> <yaw>    (the view) the ground under the cursor: the
+                                 ghost of what you place stands there
+ st_cmd_place  /  st_cmd_cancel  (the view) place the ghost / take it away
+ st_cmd_turn <degrees>           (the view) turn the ghost
+ st_cmd_raze <x> <y> <z>         (the view) the raze menu for your building
+                                 there
+ st_cmd_hello <version>          the client says it has the view (sent by
+                                 itself on a Strategy map)
+ amx_st_view                     (admin, ADMIN_KICK)
+     st_command's build, and who has the view and who is in it.
+
 
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
@@ -5689,6 +5723,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  0: the window holds team chat only and global
                                  chat stays in the chat area. H9's client.dll;
                                  saved
+ cl_h9_st_cam_pitch <35-90>      Strategy's commander's view: how far down
+                                 the camera looks (60; 90 straight down).
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 15.7)
+ cl_h9_st_cam_dist <800-14000>   the commander's view: the camera's distance
+                                 as it opens (5000); the wheel changes it.
+                                 H9's client.dll; saved
+ cl_h9_st_cam_edge 0|1           the commander's view: 1 the cursor at the
+                                 screen's edge pans; 0 not. H9's client.dll;
+                                 saved
+ cl_h9_st_cam_speed <0.2-4>      the commander's view: how fast it pans (1).
+                                 H9's client.dll; saved
  _h9st                           the userinfo key through which the server
                                  learns whether this game draws Strategy's
                                  radar, markers or team chat (1 while any of
@@ -7654,6 +7700,23 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       itself; 0: never
  st_ai_leash               600        how far from its point an AI defender
                                       chases
+
+ STRATEGY'S COMMANDER'S VIEW AND MARKS  (st_command.amxx and the core; their
+ cvars are in configs\ts_strategy.cfg)
+
+ st_cmd_view               1          1: the commander's top-down view works;
+                                      0: off
+ st_cmd_view_reach         300        how near the truck's box he must stand
+                                      to go into the view, and to stay
+ st_cmd_view_god           0          1: he takes no damage while in the view
+ st_cmd_view_see           8000       what stands this near his camera's
+                                      middle is sent to him
+ st_cmd_unmark_reach       600        a right click takes away the mark this
+                                      near it
+ st_mark_life              0          seconds a commander's mark stays; 0:
+                                      until taken away or a new match
+ st_mark_merge             512        a new mark this near one of its kind
+                                      moves that one
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

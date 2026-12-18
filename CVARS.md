@@ -268,6 +268,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shovepose` | `1` | a shove or a press (h9_shovemod) moves the player's arms, in your own view and on every player you see (1); 0: no arm moves for either. | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
 | `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops that arc out and fall, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; a foot in a fresh pool of blood | client library |
+| `cl_h9_st_cam_dist` | `5000` | the commander's view: the camera's distance as it opens (5000); the wheel changes it. | client library |
+| `cl_h9_st_cam_edge` | `1` | the commander's view: 1 the cursor at the screen's edge pans; 0 not. | client library |
+| `cl_h9_st_cam_pitch` | `60` | Strategy's commander's view: how far down the camera looks (60; 90 straight down). | client library |
+| `cl_h9_st_cam_speed` | `1` | the commander's view: how fast it pans (1). | client library |
 | `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
 | `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
@@ -644,6 +648,18 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tower_range` | `1500` | the MG Tower's range |
 | `st_tower_rate` | `8` | the MG Tower's rounds a second |
 | `st_wreck_time` | `60` | seconds a wreck stays and blocks placing |
+
+#### st_command
+
+`src/st_command.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_cmd_unmark_reach` | `600` | a right click takes away the mark this near it |
+| `st_cmd_view` | `1` | 1: the commander's top-down view works; 0: off |
+| `st_cmd_view_god` | `0` | 1: he takes no damage while in the view |
+| `st_cmd_view_reach` | `300` | how near the truck's box he must stand to go into the view, and to stay |
+| `st_cmd_view_see` | `8000` | what stands this near his camera's middle is sent to him |
 
 #### st_loadout
 
@@ -1107,7 +1123,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 53 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 55 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1120,6 +1136,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
 | `st_gamedesc` | `Strategy` | the browser's game name while it runs |
 | `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
+| `st_mark_life` | `0` | seconds a commander's mark stays; 0: until taken away or a new match |
+| `st_mark_merge` | `512` | a new mark this near one of its kind moves that one |
 | `st_mutant_every` | `20` | seconds between two of them, on average |
 | `st_mutant_max` | `12` | roaming mutants alive at once, 32 at most |
 | `st_mutants` | `1` | 1: msscript's mutants roam and attack anyone (msscript_mutants_match from st_mutant_max); 0: none roam. |

@@ -21,6 +21,14 @@ bool H9Strategy_Active();
 // The x the kill feed's notices end at: left of the radar while it is drawn, else the screen's width (death.cpp).
 int H9Strategy_FeedRight();
 
-// True while the commander's top-down view is up (M2: the view's own file sets it); the haze is thinned then.
+// True while the commander's top-down view is up (h9_commander_view.cpp sets it); the haze is thinned then, and the radar gives way to the
+// view's minimap.
 bool H9Strategy_TopDown();
 void H9Strategy_SetTopDown(bool on);
+
+// What the feed has said (the zones, nodes, buildings, units, marks): the commander's view draws its minimap from it.
+namespace h9st
+{
+struct Model;
+}
+const h9st::Model& H9Strategy_Model();

@@ -49,9 +49,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-16 20:02 is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 170 to 172)
                 the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 173)
                 the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 175)
-Size          : 3021824 bytes
-SHA256        : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F
-MD5           : F3DD8BCA8647B8332859CB013CB23ADF
+                the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 176)
+Size          : 3060224 bytes
+SHA256        : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD
+MD5           : 574D27F249EEA1482A44C8C06A5DD1ED
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2663,3 +2664,42 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : F3DD8BCA8647B8332859CB013CB23ADF
     client.dll SHA256 : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F
+
+176. Strategy's commander's top-down view (2026-12-18; docs\STRATEGY.txt 15.7; with st_command.amxx; branch strategy-mode)
+   Everything here is inert until st_command.amxx puts the commander in the view (its message H9StCmd, VIEW on), and only on an h9_st_
+   map: every other mode is as before. The game tells the server it has the view with st_cmd_hello on a Strategy map.
+   h9_commander_calc.h (no engine): the feed H9StCmd read into a model (VIEW, STATE, GHOST; the bytes are at the top of the file and of
+   src\st_command.sma) and st_units.amxx's H9StUnits (the side's AI, the selected ones, their groups); the camera (a middle on the
+   ground, a distance, a pitch, the side's yaw) held inside the worldmodel's box and its eye under the box's top, the pan along the
+   camera's own axes and at the screen's edges, the wheel's zoom, the middle's height easing to the ground; the FOV's tangents as Xash
+   widens them (and measured from the engine's own WorldToScreen each frame), the ray under a pixel, its meeting with a level, the
+   projection back, where a trace for the ground starts; a footprint's corners as st_build turns them; the mark slots (the rule of
+   st_rules.inc St_MarkSlot); the clicks (a tool, a ghost, a selection, a mark); the floor rectangle under a box; the HUD's layout (the
+   strip, the minimap, nine buttons in one row or two, the info box) and the minimap's view and inverse.
+   h9_commander_draw.h: the view's HUD over h9_strategy_draw.h's Painter: the strip (credits, income a minute, refineries, buildings and
+   frames, research, the zones), the minimap (the radar's drawing north up, the camera's patch outlined, the selected AI), the buttons
+   with their keys, the info box, the ghost's footprint green or red, the selection box, the AI's rings and group numbers, the word at the
+   cursor, the red edge when his body is hurt.
+   h9_commander_view.cpp: H9StCmd and H9StUnits, the camera in V_CalcRefdef after the normal refdef (view.cpp; no gun model while it is
+   up), the free cursor (TeamFortressViewport::UpdateCursorState), the clicks (inputw32.cpp IN_MouseEvent, after the windows; not on the
+   server's menu panel), the keys (TeamFortressViewport::KeyInput after the server's panel: the movement keys and arrows pan, the wheel
+   zooms, B R X Q F V C Delete Space Escape 1-9 and Ctrl+1-9, the use key leaves), no movement or buttons sent while it is up
+   (input.cpp CL_CreateMove), TS's gun, health and ammo parts hidden (hud_redraw.cpp, as for a rally car), the ground under the cursor by
+   the engine's trace, and the commands it sends (st_cmd_cam, st_cmd_aim, st_cmd_place, st_cmd_cancel, st_cmd_turn, st_cmd_raze,
+   st_cmd_mark, st_cmd_unmark, st_build, st_research, st_command_view; st_sel_pick, st_sel_box, st_sel_group, st_group_save,
+   st_sel_clear, st_order). cl_h9_st_cam_pitch (60), cl_h9_st_cam_dist (5000), cl_h9_st_cam_edge (1), cl_h9_st_cam_speed (1).
+   h9_strategy_hud.cpp: the commander's marks and the side's order dots as dots on the world for every player (their kind's colour, the
+   distance under each); in the view the zones' and nodes' icons are drawn from the camera and never fade; the radar gives way to the
+   minimap. h9_strategy_calc.h: the rally mark (kind 5), the marks' colours, View.minimap; h9_strategy_draw.h: Line, MarkDot, the rally
+   flag on the radar, no player arrow on the minimap.
+   tests: commander_test 3536 checks, 0 failed (the feeds, the camera's hold, pan, zoom and edges, the FOV on five screens, the ray and
+   the projection each the other's inverse at every 45 degrees and four pitches, the trace's start, the footprints, the mark slots, the
+   clicks, the layout on five screen sizes; given a folder it draws the previews over Rustwater rendered from the same cameras).
+   One build for item 176. Tests of this build: strategy_test 421 checks, 0 failed; gore_test rules 25936 checks, 0 failed;
+   arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks; test_arpctx 41031 checks, 0 failed; keymap_test 104 checks;
+   weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view 434 and player
+   292, 0 failures; shovepose_test player 292 and view 434, 0 failures; implantpose_test all passed; flashlightpose_test rules ok; and
+   the 22 other client tests 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 574D27F249EEA1482A44C8C06A5DD1ED
+    client.dll SHA256 : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD

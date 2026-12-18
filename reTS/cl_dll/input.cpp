@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include "h9_keymap.h" // H9 key layouts: H9Keys_Event
 #include "ms/eventlog.h" // H9: MSEventLog_Key, PgUp and PgDn through the event log
+#include "h9_commander_view.h" // H9 Strategy: H9Commander_IsUp, the commander's top-down view
 
 
 extern bool g_iAlive;
@@ -890,6 +891,14 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	// set button and flag bits
 	//
 	cmd->buttons = CL_ButtonBits(true);
+	// H9 Strategy: in the commander's top-down view he neither walks nor shoots (h9_commander_view.cpp; the server holds him as well)
+	if (H9Commander_IsUp())
+	{
+		cmd->forwardmove = cmd->sidemove = cmd->upmove = 0.0f;
+		cmd->buttons = 0;
+		cmd->impulse = 0;
+		cmd->weaponselect = 0;
+	}
 	// H9 rally mode: the handling reads "a steering key is down" from IN_LEFT and IN_RIGHT, which HL Rally's client sets from its +left and +right (the
 	// arrow keys, input.cpp:1384-1392; the mouse sets none). A and D (+moveleft, +moveright: IN_MOVELEFT, IN_MOVERIGHT) steer here too, and that is the
 	// one deviation: they count as a steering key as well.

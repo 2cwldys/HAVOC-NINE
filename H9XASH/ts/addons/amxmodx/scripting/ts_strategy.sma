@@ -255,6 +255,17 @@ new g_played[ST_SLOTS];        // seconds of play this match on a side (ranking:
 // The forwards.
 new g_fw_phase = -1, g_fw_commander = -1, g_fw_pool = -1, g_fw_won = -1, g_fw_resp = -1, g_fw_mutiny = -1, g_fw_start = -1;
 
+// The commander's marks (3.2, 15.5; M2): ST_MARK_SLOTS a side, the kind (ST_MARK_*, 0 empty), the place, when and in what order each
+// was put down, and by whom. st_mark_set / st_mark_clear / st_mark_info; st_mark_placed and st_mark_removed are sent.
+new g_mark_kind[3][ST_MARK_SLOTS];
+new Float:g_mark_org[3][ST_MARK_SLOTS][3];
+new Float:g_mark_at[3][ST_MARK_SLOTS];
+new g_mark_order[3][ST_MARK_SLOTS];
+new g_mark_by[3][ST_MARK_SLOTS];
+new g_mark_count;
+new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
+new g_cv_mark_life, g_cv_mark_merge;
+
 new g_hud_sync;
 new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
 
@@ -309,6 +320,8 @@ public plugin_natives()
 	register_native("st_node_state",        "nat_node_state");
 	register_native("st_truck_ent",         "nat_truck_ent");
 	register_native("st_mark_info",         "nat_mark_info");
+	register_native("st_mark_set",          "nat_mark_set");
+	register_native("st_mark_clear",        "nat_mark_clear");
 	register_native("st_truck_register",    "nat_truck_register");
 	register_native("st_truck_report",      "nat_truck_report");
 	register_native("st_truck_alive",       "nat_truck_alive");
@@ -365,6 +378,8 @@ public plugin_init()
 	g_cv_ref_tickets    = register_cvar("st_refinery_tickets",       "1");
 	g_cv_ref_ticket_tick = register_cvar("st_refinery_ticket_tick",  "20");
 	g_cv_truck_income   = register_cvar("st_truck_income",           "5");
+	g_cv_mark_life      = register_cvar("st_mark_life",              "0");     // seconds a commander's mark stays (0: until taken away)
+	g_cv_mark_merge     = register_cvar("st_mark_merge",             "512");   // a new mark this near one of its kind moves that one
 	g_cv_credit_cap     = register_cvar("st_credit_cap",             "20000");
 	g_cv_tk_base        = register_cvar("st_tickets_base",           "300");
 	g_cv_tk_perplayer   = register_cvar("st_tickets_perplayer",      "5");
@@ -431,6 +446,8 @@ public plugin_init()
 	g_fw_resp      = CreateMultiForward("st_respawn_state",     ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_mutiny    = CreateMultiForward("st_mutiny",            ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_start     = CreateMultiForward("st_match_start",       ET_IGNORE);
+	g_fw_mark_placed  = CreateMultiForward("st_mark_placed",  ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_ARRAY);
+	g_fw_mark_removed = CreateMultiForward("st_mark_removed", ET_IGNORE, FP_CELL, FP_CELL);
 
 	g_hud_sync = CreateHudSyncObj();
 }
@@ -573,6 +590,11 @@ set_phase(phase)
 	}
 	new old = g_phase;
 	g_phase = phase;
+	if (phase == ST_PHASE_VOTE || phase <= ST_PHASE_LOBBY)
+	{
+		marks_clear(1, -1);   // a new match (or none): no marks
+		marks_clear(2, -1);
+	}
 	if (g_fw_phase != -1)
 	{
 		new ret;
@@ -2154,6 +2176,7 @@ public task_tick()
 		income_tick();
 		win_tick(now);
 	}
+	marks_lapse(now);
 
 	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
 	{
@@ -3725,12 +3748,128 @@ public nat_truck_ent(plugin, params)
 	return (valid_side(side) && g_truck_placed[side]) ? g_truck_ent[side] : 0;
 }
 
-/// M2 (the commander's marks) fills this; until then every slot is empty.
+/* ---- the commander's marks (3.2, 15.5; M2) -------------------------------------------------------------- */
+
+/// Takes away a side's mark in a slot (-1 all); st_mark_removed for each that was there. Returns how many went.
+marks_clear(side, slot)
+{
+	if (!valid_side(side))
+	{
+		return 0;
+	}
+	new n = 0;
+	for (new k = 0; k < ST_MARK_SLOTS; k++)
+	{
+		if ((slot >= 0 && k != slot) || !g_mark_kind[side][k])
+		{
+			continue;
+		}
+		g_mark_kind[side][k] = 0;
+		g_mark_by[side][k] = 0;
+		n++;
+		if (g_fw_mark_removed != -1)
+		{
+			new ret;
+			ExecuteForward(g_fw_mark_removed, ret, side, k);
+		}
+	}
+	return n;
+}
+
+/// The marks older than st_mark_life go (0: none ever does).
+marks_lapse(Float:now)
+{
+	new Float:life = get_pcvar_float(g_cv_mark_life);
+	if (life <= 0.0)
+	{
+		return;
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		for (new k = 0; k < ST_MARK_SLOTS; k++)
+		{
+			if (g_mark_kind[side][k] && now - g_mark_at[side][k] >= life)
+			{
+				marks_clear(side, k);
+			}
+		}
+	}
+}
+
+/// st_mark_info(side, slot, origin): the kind in a slot (0 empty) and its place.
 public nat_mark_info(plugin, params)
 {
-	new Float:none[3];
-	set_array_f(3, none, 3);
-	return 0;
+	new side = get_param(1), slot = get_param(2);
+	if (!g_active || !valid_side(side) || slot < 0 || slot >= ST_MARK_SLOTS || !g_mark_kind[side][slot])
+	{
+		new Float:none[3];
+		set_array_f(3, none, 3);
+		return 0;
+	}
+	set_array_f(3, g_mark_org[side][slot], 3);
+	return g_mark_kind[side][slot];
+}
+
+/// st_mark_set(side, kind, origin, slot = -1, by = 0): the slot it went in, -1 refused.
+public nat_mark_set(plugin, params)
+{
+	new side = get_param(1), kind = get_param(2), slot = get_param(4), by = get_param(5);
+	if (!g_active || !valid_side(side) || kind < ST_MARK_ATTACK || kind > ST_MARK_KINDS || slot >= ST_MARK_SLOTS
+		|| g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return -1;
+	}
+	new Float:at[3];
+	get_array_f(3, at, 3);
+	if (slot < 0)
+	{
+		// a mark of its kind near it moves; else the first empty slot, else the oldest (St_MarkSlot)
+		new nearslot = -1, Float:best = floatmax(get_pcvar_float(g_cv_mark_merge), 0.0);
+		for (new k = 0; k < ST_MARK_SLOTS; k++)
+		{
+			if (g_mark_kind[side][k] != kind)
+			{
+				continue;
+			}
+			new Float:d = get_distance_f(at, g_mark_org[side][k]);
+			if (d <= best)
+			{
+				best = d;
+				nearslot = k;
+			}
+		}
+		slot = St_MarkSlot(g_mark_kind[side], g_mark_order[side], ST_MARK_SLOTS, kind, nearslot);
+		if (slot < 0)
+		{
+			return -1;
+		}
+	}
+	if (g_mark_kind[side][slot] && g_mark_kind[side][slot] != kind)
+	{
+		marks_clear(side, slot);   // another kind's mark gives way
+	}
+	g_mark_kind[side][slot] = kind;
+	g_mark_org[side][slot] = at;
+	g_mark_at[side][slot] = get_gametime();
+	g_mark_order[side][slot] = ++g_mark_count;
+	g_mark_by[side][slot] = by;
+	if (g_fw_mark_placed != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_mark_placed, ret, side, slot, kind, PrepareArray(_:at, 3, 0));
+	}
+	return slot;
+}
+
+/// st_mark_clear(side, slot = -1): how many went.
+public nat_mark_clear(plugin, params)
+{
+	new side = get_param(1), slot = get_param(2);
+	if (!g_active || slot >= ST_MARK_SLOTS)
+	{
+		return 0;
+	}
+	return marks_clear(side, slot);
 }
 
 public nat_node_owner(plugin, params)

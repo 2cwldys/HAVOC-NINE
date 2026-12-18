@@ -64,6 +64,7 @@
 #include "vgui_ScorePanel.h"
 #include "vgui_SpectatorPanel.h"
 #include "h9_customvgui.h" // H9: h9_customvgui 0, VGUI's own grey
+#include "h9_commander_view.h" // H9 Strategy: the cursor and the keys of the commander's top-down view
 
 #include "shake.h"
 #include "screenfade.h"
@@ -1695,7 +1696,8 @@ void TeamFortressViewport::UpdateCursorState()
 	// Need cursor if any VGUI window is up — OR the TS buy menu (HUD-drawn but mouse-clickable: the
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
-		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor()) // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor() || // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9Commander_IsUp()) // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 	{
 		g_iVisibleMouse = true;
 		App::getInstance()->setCursorOveride(App::getInstance()->getScheme()->getCursor(Scheme::scu_arrow));
@@ -1886,6 +1888,11 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 
 	// H9 VGUI: ESC closes the newest server panel first, and goes no further (h9_vgui.cpp).
 	if (H9Vgui_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the commander's top-down view: the pan, the wheel, its hotkeys, the use key to leave (h9_commander_view.cpp). After the
+	// server's panel, which has ESC and its number keys first.
+	if (H9Commander_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// ---- H9 SCROLL: while the scoreboard is held open and a column of it scrolls, the wheel

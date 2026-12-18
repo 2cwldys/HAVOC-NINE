@@ -25,6 +25,7 @@
 #include "h9_weather.h" // H9Weather_DrawHud
 #include "h9_implantfx.h" // H9ImplantFx_DrawScreen
 #include "h9_rage.h" // H9Rage_DrawScreen
+#include "h9_commander_view.h" // H9Commander_IsUp: TS's gun and health parts hidden in the commander's view
 
 #define MAX_LOGO_FRAMES 56
 
@@ -191,7 +192,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 	// draw all registered HUD elements. client.dll's Redraw (0x10021aa0) has no HUD-off gate: nohud is
 	// tested by the elements it hides (TSHud_NoHud, ts_hud.h).
 	{
-		const bool rallyCar = H9RallyCam_LocalIsCar();
+		// H9 Strategy: in the commander's top-down view the same parts go (h9_commander_view.cpp)
+		const bool rallyCar = H9RallyCam_LocalIsCar() || H9Commander_IsUp();
 		auto IsRallyHidden = [this](const CHudBase* p) {
 			return p == &m_Ammo || p == &m_Health || p == &m_Geiger || p == &m_Battery || p == &m_Flash || p == &m_AmmoSecondary ||
 				   p == &m_StatusBar || p == &m_TSStatus || p == &m_TSAmmo || p == &m_TSWeaponBar || p == &m_TSPowerUp || p == &m_TSReticle;

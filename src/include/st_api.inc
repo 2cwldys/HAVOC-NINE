@@ -240,11 +240,25 @@ native st_truck_ent(side);
 /** The highest building handle this match (st_building_info's handles run 1 to it); 0 for none. */
 native st_building_max();
 
-/**
- * M2's commander marks (attack, move, defend, order), slot 0 to 7 of a side: the kind (1 attack, 2 move, 3 defend, 4 order; 0 an
- * empty slot) and its place. Until M2 every slot is empty (0).
- */
+/* ---- natives: the commander's marks (STRATEGY.txt 3.2, 15.5; M2) --------------------------------------------------- */
+// ST_MARK_SLOTS (8) marks a side, kinds ST_MARK_* (st_rules.inc): attack, move, defend, rally (and ST_MARK_ORDER, kept for a player's
+// own order). The commander puts them down from his top-down view (st_command.amxx: st_cmd_mark) or at his aim; the side sees them as
+// dots on the world and the radar (st_radar). They are the hook for the AI's orders: st_mark_placed. A new match clears them; a mark
+// lapses st_mark_life seconds after it was put down (0: never).
+
+/** A side's mark in slot 0 to 7: its kind (ST_MARK_*; 0 an empty slot) and its place on the floor. */
 native st_mark_info(side, slot, Float:origin[3]);
+
+/**
+ * Puts down a mark of a side: kind ST_MARK_ATTACK .. ST_MARK_RALLY at origin (used as given: the caller puts it on the floor). slot -1:
+ * the slot St_MarkSlot picks (a mark of the same kind within st_mark_merge moves there, else the first empty slot, else the oldest);
+ * 0 to 7: that slot. by: the player who put it (0 the plugin). Only while the map plays Strategy and a match is on (vote to play).
+ * st_mark_placed is sent. @return the slot, -1 when refused.
+ */
+native st_mark_set(side, kind, const Float:origin[3], slot = -1, by = 0);
+
+/** Takes away a side's mark in a slot (-1: every mark of the side). st_mark_removed is sent for each. @return how many went. */
+native st_mark_clear(side, slot = -1);
 
 /* ---- natives: spawn points and respawning (STRATEGY.txt 11) ----------------------------------- */
 
@@ -305,6 +319,12 @@ forward st_respawn_state(side, bool:open);
 
 /** A mutiny vote on a side: result 0 as starter starts it, 1 when it passed (the commander is out), -1 when it failed. */
 forward st_mutiny(side, starter, result);
+
+/** A mark was put down (or moved) in a side's slot: kind ST_MARK_*, origin its place on the floor. The hook for the AI's orders (st_units). */
+forward st_mark_placed(side, slot, kind, Float:origin[3]);
+
+/** A side's mark in a slot went: taken away by the commander, replaced by another kind, lapsed, or cleared by a new match. */
+forward st_mark_removed(side, slot);
 
 #endif
 
@@ -409,6 +429,37 @@ native st_build_menu(id);
  */
 native st_build_work(id, ent, rate = 0);
 
+/* ---- st_build's natives for the commander's top-down view (st_command.amxx calls them; docs\STRATEGY.txt 15.7) ---- */
+// In the view his eyes are a camera over the map: the ghost of what he places stands at the point under his cursor, which the client
+// sends (st_cmd_aim), not at his aim. Every rule of st_build holds unchanged: the commander only, at his truck, the pool, the ground.
+
+/**
+ * The point under the commander's cursor in the view (on: true), or back to his own aim (on: false, which also takes his ghost away).
+ * yaw: the camera's yaw, so a ghost faces the camera as it faces the placer (a barricade across the view). The ghost moves at once.
+ */
+native st_build_aim(id, bool:on, const Float:at[3] = {0.0, 0.0, 0.0}, Float:yaw = 0.0);
+
+/** Places the ghost where it stands now, every rule checked again (as the place menu's 1). @return ST_PLACE_OK when it stands, else why not. */
+native st_build_place(id);
+
+/** Takes the player's ghost away (and its place menu). */
+native st_build_cancel(id);
+
+/** Turns the player's ghost by degrees (as the place menu's 2 and 3: 15 a step). */
+native st_build_turn(id, degrees);
+
+/**
+ * The player's ghost now: kind (ST_KIND_*), where it stands, its yaw, the verdict (ST_PLACE_*; a moment's cooldown reads as OK), its cost,
+ * its footprint's half length and width, the kind's name and the verdict's words. @return 1 when a ghost stands, 0 none.
+ */
+native st_build_ghost(id, &kind, Float:origin[3], &Float:yaw, &why, &cost, &Float:hx, &Float:hy, name[], nlen, reason[], rlen);
+
+/** Asks to raze the side's building, frame or barricade standing at a point (the raze menu opens: the commander confirms). 1 when one was found. */
+native st_build_raze_at(id, const Float:at[3]);
+
+/** A side's research now: the item under way (0 none), its progress in percent, its name. @return the item. */
+native st_build_research(side, &percent, name[], len);
+
 #endif
 
 // The kinds st_build gives the core's building table for the match mode's own pieces an Engineer places from the construction
@@ -416,6 +467,27 @@ native st_build_work(id, ent, rate = 0);
 // defences, not base buildings: the core should leave them out of st_win_buildings (13.1 names turrets among the exceptions).
 #define ST_BLD_SENTRY       11
 #define ST_BLD_PAD          12
+
+/* =================================================================================================================== */
+/* ---- ST_COMMAND'S BLOCK: the commander's top-down view (st_command.amxx registers these, NOT the core; STRATEGY.txt 15.7) */
+/* =================================================================================================================== */
+
+// st_command puts the commander in his RTS view at his truck (the use key on it, st_command_view), holds his body there, sends his
+// client the view's feed (H9StCmd) and takes the view's commands (st_cmd_cam, st_cmd_aim, st_cmd_place, st_cmd_cancel, st_cmd_turn,
+// st_cmd_raze, st_cmd_mark, st_cmd_unmark), checking each. Where st_command is not loaded these are unbound: give your plugin a
+// native filter, as for the core's.
+#if !defined ST_CORE
+
+/** Whether a player is in his top-down view now. */
+native bool:st_in_command_view(id);
+
+/** The point the player's camera looks at in the view (its middle on the ground). 1 while he is in it, else 0. */
+native st_command_view_at(id, Float:origin[3]);
+
+/** A commander went into his top-down view (on true) or out of it (on false: by choice, death, losing the chair, the match's end). */
+forward st_command_view(id, bool:on);
+
+#endif
 
 /* =================================================================================================================== */
 /* ---- ST_UNITS' BLOCK: the AI as units (st_units.amxx registers these, NOT the core; docs\STRATEGY.txt 14) ---------- */

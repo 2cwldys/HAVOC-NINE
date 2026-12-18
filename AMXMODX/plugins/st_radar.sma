@@ -28,7 +28,7 @@
  *   7 UNITS   byte parts (1 first, 2 last), short anchor x, short anchor y, byte n,
  *             n x { byte player (0 none), byte kind | side2 << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
  *             kind 0 teammate, 1 spotted enemy, 2 vehicle, 3 truck, 4 commander, 5 AI soldier; side2 1 for side 2
- *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order), short x, short y, short z }
+ *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order, 5 rally), short x, short y, short z }
  *             ids 1 to 8 the commander's marks (st_mark_info), 9 to 16 the side's order dots (st_units' st_order_dot: where its AI
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
@@ -79,7 +79,7 @@ native st_building_info(building, &side, &ent, &kind, &bool:alive, &bool:ready);
 native st_truck_ent(side);
 #endif
 #if !defined st_mark_info
-/** A side's mark in slot 0 to 7: its kind (1 attack, 2 move, 3 defend, 4 order; 0 an empty slot) and place. */
+/** A side's mark in slot 0 to 7: its kind (1 attack, 2 move, 3 defend, 4 order, 5 rally; 0 an empty slot) and place. */
 native st_mark_info(side, slot, Float:origin[3]);
 #endif
 // st_order_dot (st_units.amxx, st_api.inc's ST_UNITS block): unbound without st_units, and then no order dot is sent.
@@ -666,7 +666,7 @@ send_marks(id)
 	{
 		new Float:o[3];
 		new kind = st_mark_info(side, slot, o);
-		if (kind < 1 || kind > 4)
+		if (kind < 1 || kind > 5)
 		{
 			continue;
 		}

@@ -355,26 +355,102 @@ struct Painter
 				Diamond(px, py, s + ps, MARK, 255);
 				Diamond(px, py, s - ps, look.dark, 255);
 				break;
+			case MARK_RALLY:
+				// a flag: its pole and its pennant
+				Fill(RoundI(px - s), RoundI(py - s), ps, RoundI(2 * s), MARK, 255);
+				Tri(px - s + ps, py - s, px + s, py - s * 0.5f, px - s + ps, py, MARK, 255);
+				break;
 			default:
 				Ring(px, py, s, (float)ps, MARK, 255);
 				break;
 			}
 		}
 
-		// the player in the middle; north on the rim
+		// the player in the middle (not on the commander's minimap, whose middle is the map's); north on the rim
 		clipR = 0;
-		const float selfAngle = v.rotate ? 0.0f : ScreenHeading(v, v.yaw);
-		Arrow((float)b.cx, (float)b.cy, 7.0f * ps + 2, selfAngle, look.dark, 220);
-		Arrow((float)b.cx, (float)b.cy, 7.0f * ps, selfAngle, SELF, 255);
+		if (!v.minimap)
+		{
+			const float selfAngle = v.rotate ? 0.0f : ScreenHeading(v, v.yaw);
+			Arrow((float)b.cx, (float)b.cy, 7.0f * ps + 2, selfAngle, look.dark, 220);
+			Arrow((float)b.cx, (float)b.cy, 7.0f * ps, selfAngle, SELF, 255);
+		}
 		const float na = NorthAngle(v) * 3.14159265f / 180.0f;
 		const float nr = b.radius - 5.0f * ps;
 		Text(RoundI(b.cx + sinf(na) * nr), RoundI(b.cy - cosf(na) * nr), "N", ps, look.lit, 255);
 
 		// the rim, and the range under it
 		Ring((float)b.cx, (float)b.cy, (float)b.radius, (float)ps + 1, look.rail, 235);
+		if (v.minimap)
+			return;
 		char range[16];
 		snprintf(range, sizeof(range), "%d", (int)v.range);
 		Text(b.cx, b.cy + b.radius + 6 * ps, range, ps > 1 ? ps - 1 : 1, look.det, 220);
+	}
+
+	// A line `t` pixels thick from (x0, y0) to (x1, y1), as squares along it (cut to the clip disc).
+	void Line(float x0, float y0, float x1, float y1, float t, const Rgb& c, int a)
+	{
+		const float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy);
+		const int steps = len < 1.0f ? 1 : (int)ceilf(len);
+		const float h = t * 0.5f;
+		int lastX = 1 << 30, lastY = 1 << 30;
+		for (int i = 0; i <= steps && i <= 4096; i++)
+		{
+			const int x = RoundI(x0 + dx * i / steps - h), y = RoundI(y0 + dy * i / steps - h);
+			if (x == lastX && y == lastY)
+				continue;
+			lastX = x;
+			lastY = y;
+			const int ti = t < 1.0f ? 1 : RoundI(t);
+			for (int r = 0; r < ti; r++)
+				Span(y + r, x, x + ti - 1, c, a);
+		}
+	}
+
+	// ---- the marks on the world (STRATEGY.txt 15.5): a dot in the mark's colour with its shape in it, and the distance under it ---------------
+
+	// A mark's dot at (cx, cy), `side` pixels across; dist: units away (-1: none written). Through walls, as the objective dots are.
+	void MarkDot(int kind, int cx, int cy, int side, int dist, float alpha)
+	{
+		if (alpha <= 0.0f)
+			return;
+		const int a = (int)(255 * alpha);
+		const Rgb col = MarkColour(kind);
+		const float r = side * 0.5f;
+		clipR = 0;
+		Disc((float)cx, (float)cy, r + 2, look.dark, ICON_BACK_ALPHA * a / 255);
+		Ring((float)cx, (float)cy, r, r * 0.28f > 2 ? r * 0.28f : 2, col, a);
+		const float s = r * 0.45f;
+		switch (kind)
+		{
+		case MARK_ATTACK: // a cross
+			Line(cx - s, cy - s, cx + s, cy + s, r * 0.22f, col, a);
+			Line(cx - s, cy + s, cx + s, cy - s, r * 0.22f, col, a);
+			break;
+		case MARK_DEFEND: // a shield: a square
+			Square((float)cx, (float)cy, s, col, a);
+			break;
+		case MARK_RALLY: // a flag
+			Fill(RoundI(cx - s), RoundI(cy - s), side >= 24 ? 2 : 1, RoundI(2 * s), col, a);
+			Tri(cx - s + 1, cy - s, cx + s, cy - s * 0.4f, cx - s + 1, cy + s * 0.2f, col, a);
+			break;
+		case MARK_ORDER: // a diamond
+			Diamond((float)cx, (float)cy, s, col, a);
+			break;
+		default: // move: an arrow up
+			Arrow((float)cx, (float)cy, s * 2.2f, 0.0f, col, a);
+			break;
+		}
+		if (dist >= 0)
+		{
+			char text[16];
+			if (dist >= 1000)
+				snprintf(text, sizeof(text), "%d.%dK", dist / 1000, dist % 1000 / 100);
+			else
+				snprintf(text, sizeof(text), "%d", dist);
+			const int scale = side >= 30 ? 2 : 1;
+			Text(cx, cy + RoundI(r) + 4 + 4 * scale, text, scale, col, a);
+		}
 	}
 
 	// ---- the world markers --------------------------------------------------------------------------------------------------------------

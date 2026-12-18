@@ -31,6 +31,7 @@
 #include "h9_faction.h" // H9 faction window: it takes them while it is up
 #include "h9_vgui.h" // H9 VGUI: the "_" of an ARP menu takes a press before them
 #include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
+#include "h9_commander_view.h" // H9 Strategy: the commander's top-down view takes the clicks on the map
 
 #include "PlatformHeaders.h"
 
@@ -516,6 +517,8 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 			H9ArpInv_HandleMouse(mstate);
 		else if (MSCharSel_IsUp() && !TS_VGUIMenuUp())
 			MSCharSel_HandleMouse(mstate); // H9 adventure: the character screen (ms/ms_charsel.cpp)
+		else if (H9Commander_IsUp() && !TS_VGUIMenuUp())
+			H9Commander_HandleMouse(mstate); // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 
 		// Keep the edge-detect state in sync while the cursor is up. Otherwise mouse_oldbuttonstate stays
 		// frozen, and once the cursor goes the next IN_MouseEvent compares the live button to that stale
