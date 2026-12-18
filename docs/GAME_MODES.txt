@@ -1,10 +1,10 @@
 GAME MODES -- what each H9 map plays, and how to set a map up for each
 =====================================================================
 
-ts_matchmode is the core: rounds, sides, lives and respawn waves, classes, the HUD. Five
+ts_matchmode is the core: rounds, sides, lives and respawn waves, classes, the HUD. Six
 mode plugins sit on top of it, each on the maps that are its own: ts_uplink.amxx (Capture
 the Uplink), ts_survival.amxx (Wave Survival), ts_mechwarrior.amxx (Mech Warrior),
-ts_assault.amxx (Assault) and ts_ctf.amxx (Capture the Flag). They talk to the core through a
+ts_assault.amxx (Assault), ts_ctf.amxx (Capture the Flag) and ts_strategy.amxx (Strategy). They talk to the core through a
 small API (include\tsm_api.inc) and do nothing without it.
 
 Everything a mapper needs is here: what a map's NAME does, the entities and configs each
@@ -27,6 +27,8 @@ place from the first second, on a Steam hlds server and on H9XASH alike.
   h9_as_<name>           Assault                                     teamplay
   h9_ctf_<name>          Capture the Flag (H9's own: two flags, two   teamplay
                          pads)
+  h9_st_<name>           Strategy (commanders, a credit economy,      teamplay
+                         buildings; docs\STRATEGY.txt)
   any other h9_ or       Team Elimination, or Siege when the map     teamplay
   tsm_ name              has objectives
   h9_dm_<name>           TS's own deathmatch, as the game ships      deathmatch
@@ -390,6 +392,25 @@ CAPTURE THE FLAG  (ts_ctf.amxx, configs\ts_ctf.cfg)
                flag to a side's first player, or put it home with 0) and amx_tsm_cf_tp <side>
                <pad> (a person of that side walks onto a pad).
 
+STRATEGY  (ts_strategy.amxx, configs\ts_strategy.cfg; milestone M1 in progress)
+  Two sides on a huge wasteland. Each votes a COMMANDER, who alone spends the side's CREDIT
+  POOL (filled by refineries on the map's resource nodes) on buildings; a barracks is where the
+  side respawns, and respawns cost credits. A side wins by meeting EVERY goal switched on at once
+  for st_win_hold seconds: every node refined, the enemy truck destroyed, every zone held,
+  every enemy building gone. Neutral defenders hold the field zones at the start.
+  Reference    docs\STRATEGY.txt is the rules sheet (the owner approves its numbers); COMMANDS.txt
+               lists the commands and the cvars (STRATEGY); include\st_api.inc is the API the
+               st_* plugins (buildings, kits, the AI as units) are built on.
+  The map      named h9_st_<name> (or a mapconfig's st_enabled 2), with info_st_base,
+               info_st_node and info_st_zone entities, or configs\strategy\<map>.ini over them
+               (STRATEGY.txt 20.2). Its own guards.ini (configs\arp\maps\<map>) names the neutral
+               defenders' model for msscript.
+  Only here    nothing of Strategy runs on any other map: ts_strategy claims only these maps,
+               and every st_* plugin asks st_active() first (STRATEGY.txt lists what is gated).
+  Switch       st_enabled 1 (0 turns it off everywhere). Browser name: st_gamedesc "Strategy";
+               the server browser, the Discord card and havoc9.org say Strategy.
+  Admin        amx_st_status (the state), amx_st_commander, amx_st_credits, amx_st_end.
+
 LATE JOINERS AND CLASS CHANGES  (ts_matchmode.amxx; tsm_latejoin, tsm_classchange)
   Core behaviour in every mode, each behind a cvar read live: 0 is off everywhere (the match
   plays exactly as it always has: a person who arrives mid-match waits for the next one, a class
@@ -452,7 +473,7 @@ LATE JOINERS AND CLASS CHANGES  (ts_matchmode.amxx; tsm_latejoin, tsm_classchang
 -------------------
 Build and compile the map as for any TS map, then:
 
-  1. NAME IT for its mode (section 1): h9_te_, h9_siege_, h9_up_, h9_ws_, h9_mw_, h9_as_ or h9_ctf_.
+  1. NAME IT for its mode (section 1): h9_te_, h9_siege_, h9_up_, h9_ws_, h9_mw_, h9_as_, h9_ctf_ or h9_st_.
 
   2. SPAWNS. Place info_player_deathmatch points in the map as for any TS map, then give
      each side its own, at least as many as players it will have (16 a side is a
@@ -585,6 +606,10 @@ THE TITLE AND THE LOADING PICTURE
                             ts_uplink.cfg, ts_survival.cfg, ts_mechwarrior.cfg and ts_assault.cfg have their mode
                             on, the .TeamElimination copies have it off, and the .Assault ones have only Assault
                             on (with the siege chain stood down in ts_matchmode.Assault.cfg; AMX_PRESETS.txt).
+                            The .Strategy ones have only Strategy on, and plugins.Strategy.ini
+                            loads ts_strategy.amxx.
+  configs\strategy\<map>.ini   a Strategy map's bases, nodes and zones over the map's own
+                            (STRATEGY.txt 20.2).
 
   A mapconfig, for example, ts\mapconfigs\h9_up_drainage.cfg:
 

@@ -5287,7 +5287,7 @@ bool:capture_map(const name[])
 {
 	if (roleplay_map(name) || equali(name, "h9_te_", 6) || equali(name, "h9_siege_", 9) || equali(name, "h9_up_", 6)
 		|| equali(name, "h9_ws_", 6) || equali(name, "h9_mw_", 6) || equali(name, "h9_as_", 6) || equali(name, "h9_ctf_", 7) || equali(name, "h9_dm_", 6)
-		|| equali(name, "h9_tdm_", 7))
+		|| equali(name, "h9_tdm_", 7) || equali(name, "h9_st_", 6))
 	{
 		return false;
 	}

@@ -1,0 +1,421 @@
+/*
+ * st_rules.inc -- STRATEGY's plain rules, as arithmetic (ts_strategy.sma)
+ *
+ * The commander vote's count, the mutiny vote, the per-second win check, the time limit's winner, the pools' sums and the
+ * respawn rules, from docs\STRATEGY.txt (sections 2.2, 3.6, 4, 11 and 13). Nothing here touches the game: every answer comes
+ * from the numbers handed in, so the rules are tested without a server. tools\strategy\st_rules.test.mjs reads THIS FILE,
+ * turns it into JavaScript and runs it (node --test); write only what it can turn: stock functions, integers and bools,
+ * plain arrays as parameters, one declaration a line, no strings, no ternaries, no division (compare products instead), no
+ * tags but bool: on a parameter, a function or a declaration. A share (st_mutiny_ratio 0.5) comes in as a percent (50).
+ *
+ * The numbers are cvars (configs\ts_strategy.cfg), placeholders until the owner approves the rules sheet.
+ */
+#if defined _st_rules_included
+	#endinput
+#endif
+#define _st_rules_included
+
+// The goals (docs\STRATEGY.txt 13.1), as bits. The owner's rule: a side wins when it meets EVERY goal switched on at once
+// (st_win_nodes, st_win_truck, st_win_zones, st_win_buildings), for st_win_hold seconds; a goal switched off is skipped.
+#define ST_WIN_NODES      1    // every resource node has a finished refinery of the side (held st_win_hold seconds)
+#define ST_WIN_TRUCK      2    // the other side's command truck is destroyed
+#define ST_WIN_ZONES      4    // the side holds every zone (held st_win_hold seconds)
+#define ST_WIN_BUILDINGS  8    // every building the other side put up is destroyed (or it never built and st_win_build_grace is over)
+#define ST_WIN_GOALS      15   // the four goals
+#define ST_WIN_WIPE       16   // NOT a goal but a win of its own (st_win_wipe, the tickets mode only): the other side has no tickets and nobody alive
+#define ST_WIN_ALLBITS    31
+#define ST_WIN_TIME       32   // not a condition: the reason given when st_timelimit decided the match
+
+// What a respawn costs (st_respawn_mode).
+#define ST_RESPAWN_CREDITS 0   // st_respawn_cost credits from the side's pool; an empty pool respawns nobody (the default)
+#define ST_RESPAWN_TICKETS 1   // the class's tickets (st_class_cost) from the side's ticket pool (ts_matchmode's TSM_MODE_LIFE_POOL)
+#define ST_RESPAWN_FREE    2   // nothing
+
+// The kinds of spawn point (st_spawn_add in st_api.inc).
+#define ST_SPAWN_BARRACKS 1    // a standing, finished barracks: a side respawns only while it has one
+#define ST_SPAWN_RADIO    2    // a respawn radio (the Officer's forward spawn): usable only while a barracks stands
+#define ST_SPAWN_APC      3    // an APC (M3): usable only while a barracks stands
+
+// Why a mutiny may not start (St_MutinyMayStart).
+#define ST_MUTINY_OK      0
+#define ST_MUTINY_GRACE   1    // the commander's term is younger than st_mutiny_grace
+#define ST_MUTINY_SIDE    2    // the side's last mutiny failed less than st_mutiny_cooldown ago
+#define ST_MUTINY_PLAYER  3    // this player started one less than st_mutiny_player_cooldown ago
+#define ST_MUTINY_FEW     4    // fewer than st_mutiny_min_humans humans on the side, the commander included
+#define ST_MUTINY_OFF     5    // st_mutiny 0
+
+/// Whether votes out of voters pass pct percent: MORE than pct percent, so 50 is a strict majority. No voters is never a majority.
+stock bool:St_Majority(votes, voters, pct)
+{
+	if (voters <= 0 || pct <= 0)
+	{
+		return false;
+	}
+	return votes * 100 > voters * pct;
+}
+
+/// Whether a candidate comes first in a tie: a volunteer before one who is not, the earlier volunteer first, then the earlier in line.
+stock bool:St_Before(vol_a, line_a, vol_b, line_b)
+{
+	if (vol_a > 0 && vol_b <= 0)
+	{
+		return true;
+	}
+	if (vol_b > 0 && vol_a <= 0)
+	{
+		return false;
+	}
+	if (vol_a > 0 && vol_a != vol_b)
+	{
+		return vol_a < vol_b;
+	}
+	return line_a < line_b;
+}
+
+/*
+ * The commander vote of one side (2.2), over its n candidates (index 0 to n - 1): its volunteers, or in the draft every human
+ * of the side. votes[i] how many voted for i, volunteer[i] the order in which i volunteered (1 the first; 0 did not), line[i]
+ * his place in line (lower is earlier; all different). voters is how many of the side may vote (its humans).
+ *
+ * Before the time is up (final false): a candidate with MORE than pct percent of the voters wins at once (pct 0: never early);
+ * else -1, still open. Once the time is up (final true): the most votes, at least one, a tie going to the earlier volunteer
+ * and then the earlier in line; with no vote cast, the earliest volunteer; with no volunteer either, -1 (in the vote: go to
+ * the draft; in the draft: the chair stays empty).
+ */
+stock St_VotePick(const votes[], const volunteer[], const line[], n, voters, pct, bool:final)
+{
+	for (new i = 0; i < n; i++)
+	{
+		if (St_Majority(votes[i], voters, pct))
+		{
+			return i;
+		}
+	}
+	if (!final || n <= 0)
+	{
+		return -1;
+	}
+	new best = -1;
+	for (new i = 0; i < n; i++)
+	{
+		if (votes[i] <= 0)
+		{
+			continue;
+		}
+		if (best < 0 || votes[i] > votes[best] || (votes[i] == votes[best] && St_Before(volunteer[i], line[i], volunteer[best], line[best])))
+		{
+			best = i;
+		}
+	}
+	if (best >= 0)
+	{
+		return best;
+	}
+	for (new i = 0; i < n; i++)
+	{
+		if (volunteer[i] > 0 && (best < 0 || volunteer[i] < volunteer[best]))
+		{
+			best = i;
+		}
+	}
+	return best;
+}
+
+/*
+ * Whether a player may start a mutiny (3.6): ST_MUTINY_OK, or why not. on is st_mutiny; term the seconds the commander has
+ * served, grace st_mutiny_grace; side_left and player_left the seconds still to wait on the side's and the player's cooldowns
+ * (0 or less: none); humans the side's humans, the commander included, min_humans st_mutiny_min_humans.
+ */
+stock St_MutinyMayStart(bool:on, term, grace, side_left, player_left, humans, min_humans)
+{
+	if (!on)
+	{
+		return ST_MUTINY_OFF;
+	}
+	if (humans < min_humans)
+	{
+		return ST_MUTINY_FEW;
+	}
+	if (term < grace)
+	{
+		return ST_MUTINY_GRACE;
+	}
+	if (side_left > 0)
+	{
+		return ST_MUTINY_SIDE;
+	}
+	if (player_left > 0)
+	{
+		return ST_MUTINY_PLAYER;
+	}
+	return ST_MUTINY_OK;
+}
+
+/*
+ * A mutiny vote (3.6): 1 passed (the Yes votes are MORE than pct percent of voters, the side's humans without the commander),
+ * -1 failed (the time is up, or so many said No that the rest could no longer pass it), 0 still open. A human who does not
+ * vote counts against it.
+ */
+stock St_MutinyResult(yes, no, voters, pct, bool:final)
+{
+	if (St_Majority(yes, voters, pct))
+	{
+		return 1;
+	}
+	if (final || !St_Majority(voters - no, voters, pct))
+	{
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * The goals (and the wipe) a side meets against the other this second (13.1), as ST_WIN_* bits, out of the ones switched on
+ * (flags). Each needs something to be there to count.
+ *
+ *   nodes_held     nodes with a finished refinery of this side that is paying (its zone held: 4.2); nodes_total all the
+ *                  map's nodes (0: never met)
+ *   truck_placed   the other side's truck was put on the map this match; truck_alive it still stands
+ *   zones_held     zones this side holds; zones_total all of them (0: never met)
+ *   bld_placed     buildings and frames the other side has put up this match; bld_alive how many still stand
+ *   foe_tickets    the other side's tickets, foe_alive how many of its players are alive (the wipe: the tickets mode only)
+ */
+stock St_WinMask(flags, nodes_held, nodes_total, bool:truck_placed, bool:truck_alive, zones_held, zones_total, bld_placed, bld_alive, foe_tickets, foe_alive)
+{
+	new mask = 0;
+	if ((flags & ST_WIN_NODES) && nodes_total > 0 && nodes_held >= nodes_total)
+	{
+		mask |= ST_WIN_NODES;
+	}
+	if ((flags & ST_WIN_TRUCK) && truck_placed && !truck_alive)
+	{
+		mask |= ST_WIN_TRUCK;
+	}
+	if ((flags & ST_WIN_ZONES) && zones_total > 0 && zones_held >= zones_total)
+	{
+		mask |= ST_WIN_ZONES;
+	}
+	if ((flags & ST_WIN_BUILDINGS) && bld_placed > 0 && bld_alive <= 0)
+	{
+		mask |= ST_WIN_BUILDINGS;
+	}
+	if ((flags & ST_WIN_WIPE) && foe_tickets <= 0 && foe_alive <= 0)
+	{
+		mask |= ST_WIN_WIPE;
+	}
+	return mask;
+}
+
+/// Whether a side meets EVERY goal switched on (flags & ST_WIN_GOALS) this second. No goal switched on: never.
+stock bool:St_GoalsMet(mask, flags)
+{
+	new goals = flags & ST_WIN_GOALS;
+	return goals != 0 && (mask & goals) == goals;
+}
+
+/// How many of the goals switched on a side meets: the time limit's first tie-break (13.2).
+stock St_GoalsCount(mask, flags)
+{
+	new n = 0;
+	new both = mask & flags & ST_WIN_GOALS;
+	for (new bit = 1; bit <= ST_WIN_BUILDINGS; bit *= 2)
+	{
+		if (both & bit)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// A run of seconds every goal has been met after this second: one more while met, back to 0 when any slips.
+stock St_HoldStep(held, bool:met)
+{
+	if (met)
+	{
+		return held + 1;
+	}
+	return 0;
+}
+
+/*
+ * What wins for a side now (0: nothing): the goals switched on, once all of them have been met together for hold seconds
+ * (st_win_hold; held from St_HoldStep; 0 or 1: the first second); and the wipe on its own, when switched on and met.
+ */
+stock St_Wins(mask, flags, held, hold)
+{
+	new wins = 0;
+	if (St_GoalsMet(mask, flags) && held > 0 && held >= hold)
+	{
+		wins = flags & ST_WIN_GOALS;
+	}
+	if ((flags & ST_WIN_WIPE) && (mask & ST_WIN_WIPE))
+	{
+		wins |= ST_WIN_WIPE;
+	}
+	return wins;
+}
+
+/// Who has won this second from each side's St_Wins: 1 or 2, 0 nobody yet, -1 both at once (a draw).
+stock St_WinDecide(wins1, wins2)
+{
+	if (wins1 && wins2)
+	{
+		return -1;
+	}
+	if (wins1)
+	{
+		return 1;
+	}
+	if (wins2)
+	{
+		return 2;
+	}
+	return 0;
+}
+
+/// At st_timelimit (13.2): more goals met, then more zones, then more paying refineries, then more value standing; 0 a draw.
+stock St_TimeWinner(goals1, goals2, zones1, zones2, ref1, ref2, value1, value2)
+{
+	if (goals1 != goals2)
+	{
+		return St_Larger(goals1, goals2);
+	}
+	if (zones1 != zones2)
+	{
+		return St_Larger(zones1, zones2);
+	}
+	if (ref1 != ref2)
+	{
+		return St_Larger(ref1, ref2);
+	}
+	if (value1 != value2)
+	{
+		return St_Larger(value1, value2);
+	}
+	return 0;
+}
+
+stock St_Larger(a, b)
+{
+	if (a > b)
+	{
+		return 1;
+	}
+	return 2;
+}
+
+/// Whether a side's refinery pays (4.2): its node's zone (zone_owner; 0 neutral) is the side's or neutral, and no enemy is taking it (zone_taker, 0 nobody).
+stock bool:St_RefineryPays(side, zone_owner, zone_taker)
+{
+	if (zone_owner != 0 && zone_owner != side)
+	{
+		return false;
+	}
+	return zone_taker == 0 || zone_taker == side;
+}
+
+/// A pool after adding amount (a negative one takes away): never below 0, never above most (0 or less: no ceiling).
+stock St_PoolAfter(pool, amount, most)
+{
+	new now = pool + amount;
+	if (now < 0)
+	{
+		now = 0;
+	}
+	if (most > 0 && now > most)
+	{
+		now = most;
+	}
+	return now;
+}
+
+/*
+ * Whether the commander's purchase of amount may be taken from the credit pool: a positive amount, asked by the side's
+ * commander, that leaves at least reserve (st_respawn_reserve) in the pool: those last credits are the respawns' (4.3).
+ */
+stock bool:St_CanSpend(pool, amount, bool:by_commander, reserve)
+{
+	new keep = reserve;
+	if (keep < 0)
+	{
+		keep = 0;
+	}
+	return by_commander && amount > 0 && pool - amount >= keep;
+}
+
+/// A respawn's price in credits (11.4): st_respawn_cost times the class's weight (st_class_cost) in the credits mode; else 0.
+stock St_RespawnPrice(mode, cost, weight)
+{
+	if (mode != ST_RESPAWN_CREDITS || cost <= 0 || weight <= 0)
+	{
+		return 0;
+	}
+	return cost * weight;
+}
+
+/// A side's tickets at the countdown (4.4): st_tickets_base plus st_tickets_perplayer for each player, at most cap (0: none).
+stock St_TicketsStart(base, perplayer, players, cap)
+{
+	return St_PoolAfter(0, base + perplayer * players, cap);
+}
+
+/// Whether a side may respawn at all (11.0): while it has a ready barracks, or (base true: st_base_respawn 1) before the match is in play.
+stock bool:St_CanRespawn(barracks_ready, bool:base)
+{
+	return base || barracks_ready > 0;
+}
+
+/// Whether a spawn point may take a respawning player now: it is ready, and it is a barracks or its side has a ready barracks.
+stock bool:St_SpawnUsable(kind, bool:ready, barracks_ready)
+{
+	if (!ready)
+	{
+		return false;
+	}
+	if (kind == ST_SPAWN_BARRACKS)
+	{
+		return true;
+	}
+	return barracks_ready > 0;
+}
+
+/*
+ * Whether a side's respawns run (its waves on): it has a usable barracks (barracks_ok: St_CanRespawn) and, in the credits mode,
+ * its pool pays for the cheapest respawn (price: St_RespawnPrice of weight 1; 0: free). The tickets mode leaves the empty
+ * pool to ts_matchmode.
+ */
+stock bool:St_RespawnOpen(mode, bool:barracks_ok, pool, price)
+{
+	if (!barracks_ok)
+	{
+		return false;
+	}
+	if (mode == ST_RESPAWN_CREDITS && price > 0)
+	{
+		return pool >= price;
+	}
+	return true;
+}
+
+/// A zone's bit in a mask of zones (handles 1 to 32).
+stock St_ZoneBit(zone)
+{
+	return 1 << (zone - 1);
+}
+
+/// Whether a side may take a zone (12.2, st_zone_links 1): it holds a zone linked to it. links and held are St_ZoneBit masks.
+stock bool:St_CanTake(links, held)
+{
+	return (links & held) != 0;
+}
+
+/// Whether a side may take a zone now: along the links (St_CanTake), and not a neutral zone (owner 0) while any of its defenders lives.
+stock bool:St_ZoneTakeable(links, held, owner, defenders)
+{
+	if (owner == 0 && defenders > 0)
+	{
+		return false;
+	}
+	return St_CanTake(links, held);
+}

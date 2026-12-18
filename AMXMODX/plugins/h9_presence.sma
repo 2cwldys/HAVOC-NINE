@@ -3032,6 +3032,11 @@ mode_name(const map[], const key[], const siege[], out[], len)
 		copy(out, len, "Capture the Flag");
 		return;
 	}
+	if (equali(key, "strategy"))
+	{
+		copy(out, len, "Strategy");
+		return;
+	}
 	new name[64];
 	copy(name, charsmax(name), map);
 	strtolower(name);
@@ -3058,6 +3063,10 @@ mode_name(const map[], const key[], const siege[], out[], len)
 	else if (equal(name, "h9_as_", 6))
 	{
 		copy(out, len, "Assault");
+	}
+	else if (equal(name, "h9_st_", 6))
+	{
+		copy(out, len, "Strategy");
 	}
 	else if (equal(name, "h9_dm_", 6))
 	{

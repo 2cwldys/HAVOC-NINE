@@ -87,10 +87,10 @@ index 1d8bbcc9..fa1cc5c1 100644
 +IDI_ICON1	ICON    DISCARDABLE		"havoc9.ico"
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 00000000..718e5606
+index 00000000..13ad8184
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,791 @@
+@@ -0,0 +1,794 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -166,6 +166,7 @@ index 00000000..718e5606
 +	{ "mechwarrior", "Mech Warrior" },
 +	{ "assault",     "Assault" },
 +	{ "ctf",         "Capture the Flag" },
++	{ "strategy",    "Strategy" },
 +	{ "legacy",      "Legacy Roleplay" }, // h9_rp_legacy 1: stock Apollo RP on any map (docs/LEGACY_ROLEPLAY.txt)
 +};
 +
@@ -177,6 +178,7 @@ index 00000000..718e5606
 +	{ "h9_mw_",    "Mech Warrior" },
 +	{ "h9_ws_",    "Wave Survival" },
 +	{ "h9_as_",    "Assault" },
++	{ "h9_st_",    "Strategy" },
 +	{ "h9_dm_",    "Deathmatch" },
 +	{ "h9_tdm_",   "Team Deathmatch" },
 +	{ "h9_ctb_",   "Capture the Briefcase" },
@@ -191,7 +193,8 @@ index 00000000..718e5606
 +The name of the mode a server plays, in order:
 +
 +  1. what an H9 server says it runs, in tsm_pres_mode: "siege", "uplink", "survival",
-+     "mechwarrior", "assault", "ctf" or "legacy" (Legacy Roleplay, whatever the map's name)
++     "mechwarrior", "assault", "ctf", "strategy" or "legacy" (Legacy Roleplay, whatever the
++     map's name)
 +     (the siege progress in tsm_pres_siege says siege as well, from a plugin older than
 +     tsm_pres_mode);
 +  2. the map's name: an h9_<mode>_ map plays that mode, an adv_ map is an Adventure (the

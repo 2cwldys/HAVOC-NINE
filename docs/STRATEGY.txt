@@ -9,6 +9,10 @@ How to read the numbers:
     times, ranges, limits and cvar defaults. Each one is a cvar or a config line, so it can be tuned
     without a rebuild.
   * "Side 1" is MSR and "side 2" is the Insurgents, as in every match mode (pev->team 1 and 2).
+  * TEAMS: the names and models are the match mode's, never Strategy's own. The defaults are the Middle Sea
+    Republic and the Insurrectionists; tsm_team1_name_h9 / tsm_team2_name_h9 (and tsm_team1_label, _short)
+    and the class models of tsm_classN in configs\ts_matchmode.cfg change them, or a map's
+    ts\mapconfigs\<map>.cfg for one map. Strategy's HUD, chat and end text read them there.
   * Units are Half-Life units. Run speed is about 330 units a second. Times are in seconds unless they say
     minutes.
 
@@ -877,6 +881,12 @@ guesses.
     it does.
   * Bots: the plugin publishes each zone's "defended" state and its defenders as attack targets, so RCBots
     clear a zone before trying to stand in it.
+  * THE CORE (ts_strategy.sma) sends the soldiers as msscript guard posts of side 99 (four a post) at the
+    countdown, counts them each second (st_zone_defenders in include\st_api.inc, for the radar and the
+    markers) and calls a cleared zone's posts off. They wear st_neutral_model ("soldier", the green soldier,
+    models\player\soldier), which msscript dresses them in only when the map's own guards.ini
+    (configs\arp\maps\<map>\guards.ini) names it. msscript cannot yet put a mutant at a zone, so until it
+    can, mutants and mixed are soldiers too (the server log says so).
 
 
 13. WINNING
@@ -1282,6 +1292,25 @@ countdown.
 
 Chat and console commands: .volunteer, .unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>,
 .forfeit (the core's); admin commands amx_st_start, amx_st_end <side>, amx_st_commander <player>.
+
+18.12 Only in Strategy: what is gated, and how (SETTLED: everything made for Strategy appears only in Strategy)
+  THE ONE CHECK is st_active() in include\st_api.inc: true only where ts_strategy.amxx claimed the map from
+  the match mode (a map named h9_st_, or one whose mapconfig sets st_enabled 2). Every st_* plugin asks it
+  first, and with ts_strategy missing its native filter makes it false.
+  * Commands and chat lines (.volunteer, .vote, .command, .mutiny, .resign, .spawn and the st_* console
+    commands): off a Strategy map they do nothing and pass the line on (PLUGIN_CONTINUE), as before.
+  * Menus, the HUD lines, the votes, the pools and the win check: run only from the core's timer, which
+    starts only on a claimed map.
+  * The neutral defenders and the foes line (arp_h9_guard_foes, for msscript and RCBot): sent only on a
+    claimed map; the cvar is made there only when Apollo RP has not made it.
+  * The respawn hooks (tsm_armed, the barracks cut-off through tsm_wave_seconds) and the sandstorm timer:
+    only on a claimed map.
+  * The buy-menu block and the kits: st_loadout, behind st_active().
+  * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
+    havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
+    its own tag. No other mode's behaviour changes.
+  * The core's own cvars not listed above: st_gamedesc, st_vote_majority, st_base_respawn, st_foes, st_hud,
+    st_neutral_model, st_sandstorm_every, st_sandstorm_for (COMMANDS.txt, STRATEGY).
 
 
 19. MILESTONES: WHAT EACH ONE SWITCHES ON

@@ -982,6 +982,63 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_rtv_nominations` | `4` | nominations a vote takes, at most tsm_rtv_maps; 0 turns .nominate off |
 | `tsm_rtv_roleplay` | `0` | 1 lets a roleplay map be voted away from; 0: no .rtv, .nominate or vote on one |
 
+#### ts_strategy
+
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 50 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
+| `st_base_respawn` | `1` | 1: before play a side respawns at its base, barracks or not, free |
+| `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
+| `st_countdown` | `10` | seconds from the vote to the play |
+| `st_credit_cap` | `20000` | the most credits a pool holds |
+| `st_enabled` | `1` | 1: every h9_st_ map plays Strategy; 0: off everywhere; 2 (a map's mapconfig): this map plays it whatever its name |
+| `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
+| `st_gamedesc` | `Strategy` | the browser's game name while it runs |
+| `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
+| `st_mutiny` | `1` | 1: a side may vote its commander out |
+| `st_mutiny_bar` | `1` | 1: a commander voted out cannot stand in the next vote |
+| `st_mutiny_cooldown` | `180` | seconds after a failed mutiny before the side may start another |
+| `st_mutiny_grace` | `120` | seconds into a term before a mutiny |
+| `st_mutiny_min_humans` | `2` | humans on the side, the commander included, for a mutiny |
+| `st_mutiny_player_cooldown` | `300` | seconds before the same player may start another |
+| `st_mutiny_ratio` | `0.5` | Yes must be more than this share of the side's humans, the commander not counted |
+| `st_mutiny_time` | `30` | seconds a mutiny vote is open |
+| `st_neutral_defenders` | `6` | neutral defenders holding each field zone at the countdown; 0: none |
+| `st_neutral_kind` | `mixed` | soldiers, mutants or mixed (mutants are soldiers until msscript can place them) |
+| `st_neutral_model` | `soldier` | the defenders' player model (precached by the map's arp\maps\&lt;map&gt;\guards.ini) |
+| `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do |
+| `st_refinery_amount` | `25` | credits a paying refinery adds each tick, times its node's richness |
+| `st_refinery_tick` | `10` | seconds between refinery and truck ticks |
+| `st_refinery_ticket_tick` | `20` | the tickets mode: seconds between those |
+| `st_refinery_tickets` | `1` | the tickets mode: tickets a paying refinery adds each ticket tick |
+| `st_respawn_cost` | `10` | credits a respawn costs, times the class's weight; 0: free |
+| `st_respawn_mode` | `credits` | how a respawn is paid: credits, tickets or free (read as the map loads) |
+| `st_respawn_reserve` | `150` | the commander's purchases cannot take the pool below this |
+| `st_respawn_wave` | `10` | seconds between a side's respawn waves while it has a barracks (and credits) |
+| `st_revote_time` | `20` | a replacement vote: seconds of voting |
+| `st_revote_volunteer` | `10` | a replacement vote: seconds to stand |
+| `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |
+| `st_sandstorm_for` | `4` | minutes each sandstorm blows |
+| `st_start_credits` | `1500` | each side's credits at the countdown |
+| `st_tickets_base` | `300` | the tickets mode: tickets at the countdown |
+| `st_tickets_cap` | `2000` | the tickets mode: the most tickets |
+| `st_tickets_perplayer` | `5` | the tickets mode: more for each player |
+| `st_timelimit` | `0` | minutes; then more goals, zones, paying refineries, value standing; 0: no limit |
+| `st_truck_income` | `5` | credits a deployed truck adds each tick |
+| `st_vote_draft_time` | `15` | seconds of the draft when nobody stood; 0: no draft, the chair stays empty |
+| `st_vote_majority` | `0.5` | more than this share of the side's humans wins the vote at once; 0: never |
+| `st_vote_time` | `30` | seconds of the commander vote |
+| `st_win_buildings` | `1` | goal: every enemy building and frame gone |
+| `st_win_hold` | `60` | seconds every goal that is on must stay met before the match is won |
+| `st_win_nodes` | `1` | goal: every node refined by the side and paying |
+| `st_win_truck` | `1` | goal: the enemy truck destroyed |
+| `st_win_wipe` | `0` | the tickets mode: 1, a side with no tickets and nobody alive loses at once |
+| `st_win_zones` | `1` | goal: every zone held |
+| `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
+| `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
+
 #### ts_survival
 
 `src/ts_survival.sma`. Config: `ts_survival.cfg`. 17 cvars.

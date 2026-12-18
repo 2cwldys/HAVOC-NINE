@@ -10,7 +10,7 @@ param(
 )
 if (-not (Test-Path $Repo)) { Write-Host "  mirror check: $Repo is not there, skipped"; exit 0 }
 
-$plugins = 'ts_matchmode', 'ts_probe', 'ts_advertise', 'ts_floatchat', 'ts_uplink', 'ts_survival', 'ts_mechwarrior', 'ts_assault', 'ts_ctf',
+$plugins = 'ts_matchmode', 'ts_probe', 'ts_advertise', 'ts_floatchat', 'ts_uplink', 'ts_survival', 'ts_mechwarrior', 'ts_assault', 'ts_ctf', 'ts_strategy',
            'h9_presence', 'h9_community', 'h9_motd', 'tsrp_roambots', 'ts_rtv', 'h9_compete', 'h9_link', 'h9_rank', 'h9_msgstats', 'h9_staticprops'
 $pairs = @()
 foreach ($p in $plugins) {

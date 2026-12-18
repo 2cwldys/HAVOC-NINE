@@ -3154,3 +3154,23 @@ Verified: `h9chain check --all` gives this link (#96 in its plan) OK: it applies
 before it. Applied to the live tree, ref_gl.dll built with waf (`--targets=ref_gl`) with no warnings in the new file. In a short test
 game on the new renderer the liquid pool drew (h9_nr_bloodpools 1) and the flat pool came back with h9_nr_bloodpools 0. Not yet looked
 at in a game: the reflections in a lit room, the ripples, the weather's looks and the blood on models.
+
+### 2026-12-17 -- engine-h9-presence.patch and engine-h9-maptitles.patch (changed): h9_st_ maps are Strategy
+
+What changed: `engine/client/cl_presence.c`: `h9p_keys` has `{ "strategy", "Strategy" }` (the key ts_strategy.amxx claims the map
+with, published as `tsm_pres_mode`, and the game description "Strategy" through `CL_H9_KeyFromDescription`), and `h9p_maps` has
+`{ "h9_st_", "Strategy" }` after `h9_as_`, so `CL_H9_ModeName` names a Strategy server on the card, the join screen and the in-game
+browser. The comment above `CL_H9_ModeName` names the key. `engine/common/con_utils.c`: `h9_mapprefixes` has `h9_st_` "Strategy",
+so an untitled h9_st_ map is listed as "<Name> -- Strategy" and not with its prefix dropped and no mode. The new-file hunk of
+cl_presence.c grew by 3 lines (its `index` line now carries the new blob's real hash); the first hunk of con_utils.c grew by 1 and
+the hunks after it start 1 line later.
+
+Why: the new Strategy mode (docs/STRATEGY.txt, docs/GAME_MODES.txt), map prefix `h9_st_`. h9_presence.sma's `mode_name()`,
+ts_matchmode's `capture_map()` and h9web's `modeFor()` name it the same way.
+
+Verified: `h9chain check presence,maptitles --no-dev` (repo root C:\GITStorage\HAVOC-NINE for the pristine e8d773ea submodule,
+this branch's xash.bat and patches) replays all 96 links plain, offset 0, both links forward-clean. Its two findings (SHADOW on
+#19's cl_main.c lines, DRIFT on #69's index metadata) are the same on origin/main's patches and are not from this change. Not built:
+xash.dll is not rebuilt in this change; the Strategy milestone's final engine build (xash.dll, then the web client's engine and the
+Linux build) carries it. Until then the in-game browser and the card read an h9_st_ server as Team Deathmatch (teamplay, no rule)
+while havoc9.org already shows "Strategy".

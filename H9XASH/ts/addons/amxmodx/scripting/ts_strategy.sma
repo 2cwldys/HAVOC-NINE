@@ -1,0 +1,3688 @@
+/*
+ * ts_strategy.sma -- STRATEGY, a mode for ts_matchmode (milestone M1: the core).
+ *
+ * Two sides on a large map, each with a COMMANDER its players vote for, a CREDIT POOL its refineries fill and only the
+ * commander spends and its respawns are paid from, buildings the commander places, and four goals to win, each behind a cvar. The rules sheet is docs\STRATEGY.txt (the section numbers below are its); every number here is a cvar
+ * (configs\ts_strategy.cfg), a placeholder until the owner approves the sheet.
+ *
+ * WHICH MAPS. A map named h9_st_<name>. st_enabled 0 turns the mode off everywhere; a map's mapconfig may set it for itself.
+ * The claim is ts_matchmode's (tsm_mode_claim "strategy"): no round clock (st_timelimit is the mode's own, 0 none), no sudden
+ * death, one round is the match, late joiners come in. What a respawn costs is st_respawn_mode, read at the claim: "credits"
+ * (the default: st_respawn_cost credits times the class's weight from the side's pool, and an empty pool respawns nobody; nobody is ever counted out by
+ * ts_matchmode, TSM_MODE_ENDLESS), "tickets" (one pool of TICKETS a side, ts_matchmode's TSM_MODE_LIFE_POOL: a death draws its
+ * class's st_class_cost) or "free".
+ *
+ * THE PHASES (st_phase, st_phase_changed in include\st_api.inc):
+ *   LOBBY      ts_matchmode's warmup: the teams fill and players stand for commander (.volunteer, .unvolunteer).
+ *   VOTE       a match has begun: each side votes for one of its volunteers from a menu (.vote). The most votes win at
+ *              st_vote_time, a tie going to the earlier volunteer; volunteers but no votes, the earliest volunteer; no
+ *              volunteers, a DRAFT of every human of the side for st_vote_draft_time more seconds; no votes in the draft, an
+ *              EMPTY CHAIR, which any human may take with .command. A candidate with more than st_vote_majority of his side's
+ *              humans wins at once. Bots never vote and never stand.
+ *   COUNTDOWN  both sides decided: st_countdown seconds. The credit pools (st_start_credits) and, in the tickets mode, the
+ *              tickets (st_tickets_base plus st_tickets_perplayer a player) are set as it starts.
+ *   PLAY       income comes in (below) and the win is checked every second.
+ *   END        decided: the winner goes to ts_matchmode (tsm_end_round), which ends the match and goes back to warmup.
+ *
+ * THE COMMANDER (3). Only he spends the pool (st_pool_spend refuses anyone else, and everyone while the chair is empty), so
+ * only he places or razes buildings (st_build). .resign steps down. A commander who leaves or changes side, steps down or is
+ * voted out is replaced by a REPLACEMENT VOTE: volunteers stand for st_revote_volunteer seconds, then the side votes for
+ * st_revote_time, with the same rules.
+ *
+ * MUTINY (3.6). A human of the side, not the commander, types .mutiny: every human of the side but the commander gets a Yes/No
+ * menu for st_mutiny_time seconds, the starter's vote a Yes. It passes once the Yes votes are more than st_mutiny_ratio of the
+ * side's humans without the commander (one who does not vote counts against it) and fails at the time or once it can no longer
+ * pass. Not in the first st_mutiny_grace seconds of a term, not within st_mutiny_cooldown of a failed one on the side or
+ * st_mutiny_player_cooldown of the starter's last, not with fewer than st_mutiny_min_humans humans. A removed commander cannot
+ * stand in the next vote (st_mutiny_bar 1) nor take an empty chair this match.
+ *
+ * INCOME (4). Every st_refinery_tick seconds each node with a finished refinery of a side pays st_refinery_amount times its
+ * richness, while its zone is the side's or neutral and no enemy is taking it; a deployed command truck pays st_truck_income.
+ * In the tickets mode, every st_refinery_ticket_tick seconds each such refinery adds st_refinery_tickets tickets, and every
+ * st_zone_ticket_tick seconds each zone a side holds adds st_zone_tickets. The pool stops at st_credit_cap, the tickets at
+ * st_tickets_cap.
+ *
+ * WINNING (13, include\st_rules.inc). The owner's rule: a side wins when it meets EVERY goal switched on, at once, and keeps
+ * them all met for st_win_hold seconds: st_win_nodes (every node refined by the side and paying), st_win_truck (the enemy's
+ * truck destroyed), st_win_zones (every zone held), st_win_buildings (every enemy building and frame destroyed). A goal switched
+ * off is skipped; with none on, only the time limit, a forfeit or an admin ends the match. st_win_wipe (the tickets mode only)
+ * is a win of its own: the enemy has no tickets and nobody alive. Both sides in the same second is a draw. st_timelimit minutes
+ * (0 none): more goals met, then more zones, then more paying refineries, then more value standing, else a draw.
+ *
+ * THE MAP'S OBJECTS. The zones, the resource nodes and the bases are the map's (info_st_zone, info_st_node, info_st_base, read
+ * from the BSP at the claim, and configs/strategy/<map>.ini over them: load_map_objects). Who holds a zone, whose refinery
+ * stands on a node, the buildings, the trucks and the spawn points are reported by st_build and the plugins after it
+ * (include\st_api.inc), which may also register zones and nodes of their own. This plugin makes no entity.
+ *
+ * RESPAWNS (11). A side respawns only while it has a standing, finished barracks (a ready ST_SPAWN_BARRACKS point) and, in
+ * the credits mode, credits for a respawn: without them its timed waves are off (tsm_wave_seconds -1) and its dead wait. Each
+ * respawn in play takes st_respawn_cost times the class's weight (st_class_cost) from the pool as the player is armed. The
+ * commander's own purchases (st_pool_spend) cannot take the pool below st_respawn_reserve: those credits are the respawns'. Radios and APCs take players
+ * only while a barracks stands. A player respawns at the spawn point he chose (.spawn, st_spawn_choose; automatic: the side's
+ * first ready barracks): ts_matchmode places the wave as it always does and this plugin moves him on as he is armed
+ * (tsm_armed). One armed where his side has no usable point or cannot pay (a forced wave, the Officer's reinforcements) is
+ * taken out again without a death on his score. With st_base_respawn 1 a side respawns at its own base, free, before the match
+ * is in play.
+ *
+ * NEUTRAL DEFENDERS. Each field zone (not a base zone) that starts neutral is held by st_neutral_defenders soldiers of no side
+ * (msscript's guard posts of side 99, ST_DEF_EACH a post, sent with msscript_guard_post as the countdown starts), who fight both
+ * teams. While any of them is alive inside the zone it cannot be taken (st_zone_can_take, st_zone_defenders). Once they are all
+ * dead, or a team takes the zone, their posts are called off; with st_neutral_respawn above 0 a neutral zone gets its full set
+ * back once no player has been inside it for that many seconds, and never while a side holds it.
+ * st_neutral_kind says who they are: soldiers (msscript's soldiers), mutants or mixed; msscript has no way yet to put a mutant at
+ * a given place for a zone, so mutants and mixed are soldiers until it has (the log says so once). The soldiers wear
+ * st_neutral_model (the green soldier, models/player/soldier).
+ *
+ * SANDSTORMS. Every st_sandstorm_every minutes a sandstorm blows for st_sandstorm_for minutes (h9_weather_set; storm_tick).
+ *
+ * THE TEAMS' NAMES AND MODELS are the match mode's, changed where its are (configs\ts_matchmode.cfg and a map's
+ * ts\mapconfigs\<map>.cfg): tsm_team1_name_h9 / tsm_team2_name_h9 name the sides in the HUD and the end text (side_name), and
+ * the class models are tsm_classN's. Strategy has no names or models of its own.
+ *
+ * THE AI SOLDIERS. While the mode runs it publishes arp_h9_guard_foes, "1:<ids>;2:<ids>;99:<ids>", from each living player's team
+ * (pev->team, else his match side): msscript's soldiers of side 1 shoot side 2's players and bots and the other way round, the
+ * neutral defenders (99) shoot both, and
+ * RCBot reads the same line. Apollo RP's ARP_H9Guards publishes it on roleplay maps; ARP_Core pauses it everywhere else.
+ *
+ * Written to the same rules as ts_matchmode.sma, for a strict compiler and a strict log: ASCII only, explicit braces, no
+ * warnings. GPLv3, as the other plugins (src\LICENSE-GPLV3.txt). Nothing in it is taken from another game's code.
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <tsm_api>
+#define ST_CORE
+#include <st_api>
+
+#define PLUGIN  "TS Strategy"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+// Printed by amx_st_status, so there is never any doubt which build is loaded.
+#define ST_BUILD "0.1-m1core"
+
+#define ST_SLOTS          129       // player ids 1..128
+#define ST_TASK_CLAIM     72401
+#define ST_TASK_TICK      72402
+#define ST_TASK_FOES      72403
+#define ST_TASK_VOTEOPEN  72404
+#define ST_FOES_LEN       1536
+#define ST_VOTE_ITEMS     64        // most candidates a vote counts
+#define ST_CLASSES        16        // most classes st_class_cost names
+#define ST_KV_MAX         24        // most keys an info_st_* entity is read with
+#define ST_DEF_POSTS      64        // msscript's guard posts (GD_POSTS); ARP_H9Guards, which uses them on roleplay maps, is paused here
+#define ST_DEF_EACH       4         // soldiers at one post (msscript's GD_EACH)
+#define ST_NEUTRAL        99        // the side of a post of no faction (Apollo RP's side neutral, msscript's GD_SIDE_NEUTRAL)
+
+#pragma dynamic 32768                // cells of stack and heap: the foes line and the map's lines are long
+
+// The stages of a side's commander vote (g_vote_stage).
+#define VS_NONE           0
+#define VS_VOLUNTEER      1         // a replacement vote's first seconds: volunteers stand, nobody votes yet
+#define VS_VOTE           2         // the side votes for its volunteers
+#define VS_DRAFT          3         // nobody volunteered: the side votes for any of its humans
+
+new g_cv_enabled, g_cv_desc, g_cv_vote_time, g_cv_draft_time, g_cv_vote_major, g_cv_countdown, g_cv_revote_vol, g_cv_revote_time;
+new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g_cv_mut_pcool, g_cv_mut_min, g_cv_mut_bar;
+new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
+new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
+new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
+new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
+new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for;
+new Float:g_storm_next, Float:g_storm_end;   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
+new g_cv_foes_out;   // arp_h9_guard_foes
+
+new bool:g_have_core = true;   // cleared by the native filter when ts_matchmode is not loaded
+new bool:g_active = false;     // this map is claimed for Strategy
+new g_mapname[32];
+new g_phase = ST_PHASE_OFF;
+new g_resp_mode = ST_RESPAWN_CREDITS;   // st_respawn_mode as the claim read it
+
+// The commanders and the credit pools, by side (1, 2).
+new g_commander[3];
+new Float:g_term_start[3];
+new g_pool[3];
+
+// The commander vote, by side, and each player's part in it.
+new g_vote_stage[3];
+new Float:g_vote_end[3];
+new g_vote_for[ST_SLOTS];      // whom this player voted for (a player id), 0 none
+new g_volunteer[ST_SLOTS];     // the order in which he volunteered (1 the first), 0 not
+new g_vol_seq;
+new g_line[ST_SLOTS];          // his place in line: the order he came on the server
+new g_line_seq;
+new bool:g_barred[ST_SLOTS];   // mutinied out: not a candidate in his side's next vote (st_mutiny_bar)
+new bool:g_mutinied[ST_SLOTS]; // mutinied out this match: cannot take an empty chair
+
+// The mutiny, by side.
+new bool:g_mut_open[3];
+new Float:g_mut_end[3];
+new Float:g_mut_next[3];       // no new mutiny on this side before then
+new g_mut_vote[ST_SLOTS];      // 0 none, 1 yes, 2 no
+new Float:g_mut_pnext[ST_SLOTS];
+
+// The countdown and the play.
+new Float:g_count_end;
+new Float:g_play_start;
+new g_hold[3];                 // seconds each side has met every goal switched on without a break
+new g_ref_left, g_reftk_left, g_zonetk_left;
+
+// The map's objects, as their plugins registered and reported them.
+new g_zone_n;
+new Float:g_zone_org[ST_MAX_ZONES + 1][3];
+new Float:g_zone_rad[ST_MAX_ZONES + 1];
+new g_zone_owner[ST_MAX_ZONES + 1];
+new g_zone_taker[ST_MAX_ZONES + 1];
+new g_zone_letter[ST_MAX_ZONES + 1];          // 'A' ... from the map; 0 for a zone a plugin registered
+new g_zone_name[ST_MAX_ZONES + 1][32];
+new Float:g_zone_height[ST_MAX_ZONES + 1];
+new g_zone_linkstr[ST_MAX_ZONES + 1][32];
+new g_zone_links[ST_MAX_ZONES + 1];            // the linked zones, as St_ZoneBit bits
+new g_zone_base[ST_MAX_ZONES + 1];
+new g_zone_start[ST_MAX_ZONES + 1];
+new g_zone_def[ST_MAX_ZONES + 1];              // its neutral defenders alive inside it, counted each second
+new bool:g_zone_def_on[ST_MAX_ZONES + 1];      // its guard posts are sent to msscript
+new Float:g_zone_def_back[ST_MAX_ZONES + 1];   // st_neutral_respawn: when they come back (0: not due)
+new bool:g_zone_def_seen[ST_MAX_ZONES + 1];    // some of its posted defenders have been seen alive (so none alive means cleared)
+new g_post_zone[ST_DEF_POSTS + 1];             // the zone each msscript guard post of ours guards (0: none)
+new g_node_n;
+new Float:g_node_org[ST_MAX_NODES + 1][3];
+new Float:g_node_rich[ST_MAX_NODES + 1];
+new g_node_zone[ST_MAX_NODES + 1];
+new g_node_owner[ST_MAX_NODES + 1];
+new g_node_tname[ST_MAX_NODES + 1][32];
+new g_node_name[ST_MAX_NODES + 1][32];
+new g_node_zletter[ST_MAX_NODES + 1];
+new g_node_home[ST_MAX_NODES + 1];
+
+// The bases (info_st_base), by side.
+new bool:g_base_have[3];
+new Float:g_base_org[3][3];
+new Float:g_base_yaw[3];
+new Float:g_base_barracks[3][4];
+new bool:g_base_has_barracks[3];
+new Float:g_base_radius[3];
+
+// The keys of the info_st_* entity being read.
+new g_kk[ST_KV_MAX][32];
+new g_kv[ST_KV_MAX][128];
+new g_kn;
+new g_bld_n;
+new g_bld_side[ST_MAX_BUILDINGS + 1];
+new g_bld_ent[ST_MAX_BUILDINGS + 1];
+new g_bld_kind[ST_MAX_BUILDINGS + 1];
+new bool:g_bld_alive[ST_MAX_BUILDINGS + 1];
+new g_bld_cost[ST_MAX_BUILDINGS + 1];
+new bool:g_truck_placed[3];
+new bool:g_truck_alive[3];
+new bool:g_truck_deployed[3];
+new g_truck_ent[3];
+
+// Spawn points and respawning.
+new bool:g_sp_used[ST_MAX_SPAWNS + 1];
+new g_sp_side[ST_MAX_SPAWNS + 1];
+new g_sp_kind[ST_MAX_SPAWNS + 1];
+new bool:g_sp_ready[ST_MAX_SPAWNS + 1];
+new Float:g_sp_org[ST_MAX_SPAWNS + 1][3];
+new Float:g_sp_yaw[ST_MAX_SPAWNS + 1];
+new g_sp_ent[ST_MAX_SPAWNS + 1];
+new g_spawn_choice[ST_SLOTS];
+new bool:g_resp_open[3];
+new bool:g_was_dead[ST_SLOTS]; // died since the match began: his next arming is a respawn
+new g_played[ST_SLOTS];        // seconds of play this match on a side (ranking: st_play_time)
+
+// The forwards.
+new g_fw_phase = -1, g_fw_commander = -1, g_fw_pool = -1, g_fw_won = -1, g_fw_resp = -1, g_fw_mutiny = -1, g_fw_start = -1;
+
+new g_hud_sync;
+new bool:g_def_mutant_told;
+new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
+
+/*
+ * Lets every tsm_* native be missing instead of refusing to load (the pattern of the other mode plugins). A missing native
+ * called at run time returns 0, which every caller below reads as "no core". The st_* natives are this plugin's own.
+ */
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+	register_library("st_api");
+
+	register_native("st_active",            "nat_active");
+	register_native("st_side",              "nat_side");
+	register_native("st_play_time",         "nat_play_time");
+	register_native("st_is_bot",            "nat_is_bot");
+	register_native("st_phase",             "nat_phase");
+	register_native("st_end",               "nat_end");
+	register_native("st_play_seconds",      "nat_play_seconds");
+	register_native("st_commander",         "nat_commander");
+	register_native("st_is_commander",      "nat_is_commander");
+	register_native("st_commander_set",     "nat_commander_set");
+	register_native("st_pool_get",          "nat_pool_get");
+	register_native("st_pool_add",          "nat_pool_add");
+	register_native("st_pool_spend",        "nat_pool_spend");
+	register_native("st_tickets_get",       "nat_tickets_get");
+	register_native("st_tickets_add",       "nat_tickets_add");
+	register_native("st_zone_register",     "nat_zone_register");
+	register_native("st_zone_report",       "nat_zone_report");
+	register_native("st_zone_owner",        "nat_zone_owner");
+	register_native("st_zone_count",        "nat_zone_count");
+	register_native("st_zone_find",         "nat_zone_find");
+	register_native("st_zone_info",         "nat_zone_info");
+	register_native("st_zone_links",        "nat_zone_links");
+	register_native("st_zone_can_take",     "nat_zone_can_take");
+	register_native("st_zone_defenders",    "nat_zone_defenders");
+	register_native("st_node_info",         "nat_node_info");
+	register_native("st_base_info",         "nat_base_info");
+	register_native("st_node_register",     "nat_node_register");
+	register_native("st_node_report",       "nat_node_report");
+	register_native("st_node_owner",        "nat_node_owner");
+	register_native("st_node_count",        "nat_node_count");
+	register_native("st_node_free_near",    "nat_node_free_near");
+	register_native("st_building_register", "nat_building_register");
+	register_native("st_building_report",   "nat_building_report");
+	register_native("st_building_count",    "nat_building_count");
+	register_native("st_truck_register",    "nat_truck_register");
+	register_native("st_truck_report",      "nat_truck_report");
+	register_native("st_truck_alive",       "nat_truck_alive");
+	register_native("st_spawn_add",         "nat_spawn_add");
+	register_native("st_spawn_remove",      "nat_spawn_remove");
+	register_native("st_spawn_report",      "nat_spawn_report");
+	register_native("st_spawn_list",        "nat_spawn_list");
+	register_native("st_spawn_info",        "nat_spawn_info");
+	register_native("st_can_respawn",       "nat_can_respawn");
+	register_native("st_respawn_mode",      "nat_respawn_mode");
+	register_native("st_spawn_choice",      "nat_spawn_choice");
+	register_native("st_spawn_choose",      "nat_spawn_choose");
+}
+
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+
+	// docs\STRATEGY.txt 18 names these and gives their first guesses; configs\ts_strategy.cfg explains each.
+	g_cv_enabled        = register_cvar("st_enabled",                "1");
+	g_cv_desc           = register_cvar("st_gamedesc",               "Strategy");
+	g_cv_vote_time      = register_cvar("st_vote_time",              "30");
+	g_cv_draft_time     = register_cvar("st_vote_draft_time",        "15");
+	g_cv_vote_major     = register_cvar("st_vote_majority",          "0.5");
+	g_cv_countdown      = register_cvar("st_countdown",              "10");
+	g_cv_revote_vol     = register_cvar("st_revote_volunteer",       "10");
+	g_cv_revote_time    = register_cvar("st_revote_time",            "20");
+	g_cv_mutiny         = register_cvar("st_mutiny",                 "1");
+	g_cv_mut_grace      = register_cvar("st_mutiny_grace",           "120");
+	g_cv_mut_time       = register_cvar("st_mutiny_time",            "30");
+	g_cv_mut_ratio      = register_cvar("st_mutiny_ratio",           "0.5");
+	g_cv_mut_cool       = register_cvar("st_mutiny_cooldown",        "180");
+	g_cv_mut_pcool      = register_cvar("st_mutiny_player_cooldown", "300");
+	g_cv_mut_min        = register_cvar("st_mutiny_min_humans",      "2");
+	g_cv_mut_bar        = register_cvar("st_mutiny_bar",             "1");
+	g_cv_start_credits  = register_cvar("st_start_credits",          "1500");
+	g_cv_reserve        = register_cvar("st_respawn_reserve",        "150");
+	g_cv_ref_amount     = register_cvar("st_refinery_amount",        "25");
+	g_cv_ref_tick       = register_cvar("st_refinery_tick",          "10");
+	g_cv_ref_tickets    = register_cvar("st_refinery_tickets",       "1");
+	g_cv_ref_ticket_tick = register_cvar("st_refinery_ticket_tick",  "20");
+	g_cv_truck_income   = register_cvar("st_truck_income",           "5");
+	g_cv_credit_cap     = register_cvar("st_credit_cap",             "20000");
+	g_cv_tk_base        = register_cvar("st_tickets_base",           "300");
+	g_cv_tk_perplayer   = register_cvar("st_tickets_perplayer",      "5");
+	g_cv_tk_cap         = register_cvar("st_tickets_cap",            "2000");
+	g_cv_zone_tickets   = register_cvar("st_zone_tickets",           "1");
+	g_cv_zone_ticket_tick = register_cvar("st_zone_ticket_tick",     "30");
+	g_cv_class_cost     = register_cvar("st_class_cost",             "1,1,1,2,1,1,2,1");
+	g_cv_win_nodes      = register_cvar("st_win_nodes",              "1");
+	g_cv_win_truck      = register_cvar("st_win_truck",              "1");
+	g_cv_win_zones      = register_cvar("st_win_zones",              "1");
+	g_cv_win_bld        = register_cvar("st_win_buildings",          "1");
+	g_cv_win_wipe       = register_cvar("st_win_wipe",               "0");
+	g_cv_win_hold       = register_cvar("st_win_hold",               "60");
+	g_cv_timelimit      = register_cvar("st_timelimit",              "0");
+	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "10");
+	g_cv_resp_mode      = register_cvar("st_respawn_mode",           "credits");
+	g_cv_resp_cost      = register_cvar("st_respawn_cost",           "10");
+	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
+	g_cv_foes           = register_cvar("st_foes",                   "1");
+	g_cv_hud            = register_cvar("st_hud",                    "1");
+	g_cv_def_count      = register_cvar("st_neutral_defenders",      "6");
+	g_cv_def_kind       = register_cvar("st_neutral_kind",           "mixed");
+	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
+	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
+	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
+	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
+
+	register_clcmd("say .volunteer",      "cmd_volunteer");
+	register_clcmd("say_team .volunteer", "cmd_volunteer");
+	register_clcmd("st_volunteer",        "cmd_volunteer", 0, "- stand for your side's commander");
+	register_clcmd("say .unvolunteer",    "cmd_unvolunteer");
+	register_clcmd("say_team .unvolunteer", "cmd_unvolunteer");
+	register_clcmd("st_unvolunteer",      "cmd_unvolunteer", 0, "- no longer stand for commander");
+	register_clcmd("say .command",        "cmd_command");
+	register_clcmd("say_team .command",   "cmd_command");
+	register_clcmd("st_command",          "cmd_command", 0, "- take your side's empty commander's chair");
+	register_clcmd("say .vote",           "cmd_vote");
+	register_clcmd("say_team .vote",      "cmd_vote");
+	register_clcmd("st_vote",             "cmd_vote", 0, "- the menu of the vote open on your side");
+	register_clcmd("say .mutiny",         "cmd_mutiny");
+	register_clcmd("say_team .mutiny",    "cmd_mutiny");
+	register_clcmd("st_mutiny_vote",      "cmd_mutiny", 0, "- start a vote to remove your side's commander, or vote in it");
+	register_clcmd("say .resign",         "cmd_resign");
+	register_clcmd("say_team .resign",    "cmd_resign");
+	register_clcmd("st_resign",           "cmd_resign", 0, "- step down as commander");
+	register_clcmd("say .spawn",          "cmd_spawn");
+	register_clcmd("say_team .spawn",     "cmd_spawn");
+	register_clcmd("st_spawn",            "cmd_spawn", 0, "[n] - where you respawn: a menu, or spawn point n (0 automatic)");
+
+	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
+	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0> [1|2] - make a player his side's commander (0 and a side: empty that chair)");
+	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
+	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
+
+	register_event("DeathMsg", "ev_death", "a");
+
+	g_fw_phase     = CreateMultiForward("st_phase_changed",     ET_IGNORE, FP_CELL, FP_CELL);
+	g_fw_commander = CreateMultiForward("st_commander_changed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_pool      = CreateMultiForward("st_pool_changed",      ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_won       = CreateMultiForward("st_match_won",         ET_IGNORE, FP_CELL, FP_CELL);
+	g_fw_resp      = CreateMultiForward("st_respawn_state",     ET_IGNORE, FP_CELL, FP_CELL);
+	g_fw_mutiny    = CreateMultiForward("st_mutiny",            ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_start     = CreateMultiForward("st_match_start",       ET_IGNORE);
+
+	g_hud_sync = CreateHudSyncObj();
+}
+
+public plugin_cfg()
+{
+	get_mapname(g_mapname, charsmax(g_mapname));
+
+	new dir[64], file[160];
+	get_configsdir(dir, charsmax(dir));
+	formatex(file, charsmax(file), "%s/ts_strategy.cfg", dir);
+	if (file_exists(file))
+	{
+		server_cmd("exec %s", file);
+		server_exec();
+	}
+
+	// The claim waits a moment, as Assault's does: h9_autoconfig has run ts/mapconfigs/<map>.cfg by then, which may set
+	// st_enabled for this map alone.
+	set_task(2.0, "task_claim", ST_TASK_CLAIM);
+}
+
+/* ---- the claim -------------------------------------------------------------------------- */
+
+public task_claim()
+{
+	if (g_active || !g_have_core || !get_pcvar_num(g_cv_enabled) || !get_cvar_num("tsm_enabled"))
+	{
+		return;
+	}
+	// THE ONE "IS STRATEGY" RULE: a map named h9_st_, or one whose mapconfig sets st_enabled 2. Everywhere else g_active stays
+	// false and every part of this plugin is inert: its commands pass the line on, its natives answer 0 (st_active), it sends
+	// nothing to msscript and publishes nothing.
+	if (!equali(g_mapname, "h9_st_", 6) && get_pcvar_num(g_cv_enabled) != 2)
+	{
+		return;
+	}
+	load_map_objects();
+	new desc[64];
+	get_pcvar_string(g_cv_desc, desc, charsmax(desc));
+	if (!desc[0])
+	{
+		copy(desc, charsmax(desc), "Strategy");
+	}
+	g_resp_mode = read_respawn_mode();
+	new lives = (g_resp_mode == ST_RESPAWN_TICKETS) ? TSM_MODE_LIFE_POOL : TSM_MODE_ENDLESS;
+	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN))
+	{
+		log_amx("[STRATEGY] %s is named for Strategy but the claim was refused (siege objectives, another mode, or no ts_matchmode).", g_mapname);
+		return;
+	}
+	g_active = true;
+	// arp_h9_guard_foes is Apollo RP's (ARP_H9Guards, paused here): made only on a Strategy map, and only when it is not there
+	g_cv_foes_out = get_cvar_pointer("arp_h9_guard_foes");
+	if (!g_cv_foes_out)
+	{
+		g_cv_foes_out = register_cvar("arp_h9_guard_foes", "", FCVAR_SPONLY);
+	}
+	apply_class_costs();
+	tsm_spawn_open_clear(0);   // the mode decides where waves land: the base (tier 0) until a barracks takes them (tsm_armed)
+	set_phase(ST_PHASE_LOBBY);
+	set_task(1.0, "task_tick", ST_TASK_TICK, "", 0, "b");
+	set_task(0.5, "task_foes", ST_TASK_FOES, "", 0, "b");
+	log_amx("[STRATEGY] %s is a Strategy map (build %s), respawns: %s.", g_mapname, ST_BUILD, g_resp_mode == ST_RESPAWN_TICKETS ? "tickets" : (g_resp_mode == ST_RESPAWN_FREE ? "free" : "credits"));
+}
+
+/// st_respawn_mode: credits (also anything it does not know), tickets or free.
+read_respawn_mode()
+{
+	new m[16];
+	get_pcvar_string(g_cv_resp_mode, m, charsmax(m));
+	trim(m);
+	if (equali(m, "tickets"))
+	{
+		return ST_RESPAWN_TICKETS;
+	}
+	if (equali(m, "free"))
+	{
+		return ST_RESPAWN_FREE;
+	}
+	if (m[0] && !equali(m, "credits"))
+	{
+		log_amx("[STRATEGY] st_respawn_mode ^"%s^" is not credits, tickets or free: credits.", m);
+	}
+	return ST_RESPAWN_CREDITS;
+}
+
+/// The cheapest respawn's price in credits now (weight 1): what a side must have for its waves to run. 0 outside the credits mode.
+respawn_cost()
+{
+	return St_RespawnPrice(g_resp_mode, get_pcvar_num(g_cv_resp_cost), 1);
+}
+
+/// A player's respawn price in credits: st_respawn_cost times his class's weight (11.4). 0 outside the credits mode.
+respawn_price(id)
+{
+	new c = tsm_class_of(id);
+	new w = (c >= 1 && c <= ST_CLASSES) ? g_class_w[c] : 1;
+	return St_RespawnPrice(g_resp_mode, get_pcvar_num(g_cv_resp_cost), w);
+}
+
+/// st_class_cost, "1,1,1,2,..." in tsm_classN order: each class's weight for a respawn (11.4): its tickets in the tickets mode
+/// (ts_matchmode draws them), st_respawn_cost times it in the credits mode.
+apply_class_costs()
+{
+	for (new c = 0; c <= ST_CLASSES; c++)
+	{
+		g_class_w[c] = 1;
+	}
+	new list[96], part[8];
+	get_pcvar_string(g_cv_class_cost, list, charsmax(list));
+	new pos = 0, cls = 1, len = strlen(list);
+	while (pos < len && cls <= ST_CLASSES)
+	{
+		new n = 0;
+		while (pos < len && list[pos] != ',' && n < charsmax(part))
+		{
+			part[n++] = list[pos++];
+		}
+		part[n] = 0;
+		pos++;
+		trim(part);
+		if (part[0])
+		{
+			g_class_w[cls] = max(str_to_num(part), 0);
+			if (g_resp_mode == ST_RESPAWN_TICKETS)
+			{
+				tsm_class_cost(cls, g_class_w[cls]);
+			}
+		}
+		cls++;
+	}
+}
+
+set_phase(phase)
+{
+	if (phase == g_phase)
+	{
+		return;
+	}
+	new old = g_phase;
+	g_phase = phase;
+	if (g_fw_phase != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_phase, ret, old, phase);
+	}
+	refresh_line();
+}
+
+/* ---- the map's own objects (STRATEGY.txt 20.2) ------------------------------------------------ */
+
+/*
+ * The map's info_st_base, info_st_node and info_st_zone, read from the BSP's entity lump (TS's game library has no class for
+ * them, so they never become entities and their keys are not kept), then configs/strategy/<map>.ini, whose lines win over the
+ * map's: [base], [node] and [zone] sections, one line per entity of the same "key" "value" pairs as the map's, matched to the
+ * map's by team (a base), targetname (a node) or letter (a zone); a line that matches none adds one. [nobuild] is st_build's.
+ *
+ *   info_st_base   origin, team (1 or 2), angles (the truck's facing), barracks ("x y z yaw" of the start barracks), radius
+ *   info_st_node   origin, targetname, netname (or name), richness (0.5 to 2.0, default 1.0), zone (its zone's letter), home (0, 1, 2)
+ *   info_st_zone   origin, targetname, letter, name, radius (default st_zone_radius, else 512), height (default 192),
+ *                  links ("B,D": letters, both ways), base (0, 1, 2), start (the holder at the countdown; a base zone: its side)
+ *
+ * A bad value is reported in the AMX log and the map still loads.
+ */
+load_map_objects()
+{
+	new path[96];
+	formatex(path, charsmax(path), "maps/%s.bsp", g_mapname);
+	new f = fopen(path, "rb");
+	if (f)
+	{
+		new at, len;
+		fseek(f, 4, SEEK_SET);   // the version (or BSP2's mark), then the entity lump's place: the same in both formats
+		fread(f, at, BLOCK_INT);
+		fread(f, len, BLOCK_INT);
+		if (at > 0 && len > 0 && !fseek(f, at, SEEK_SET))
+		{
+			new line[256], key[32], value[128], cls[24];
+			while (ftell(f) < at + len && fgets(f, line, charsmax(line)))
+			{
+				trim(line);
+				if (line[0] == '{')
+				{
+					g_kn = 0;
+					cls[0] = 0;
+				}
+				else if (line[0] == '}')
+				{
+					if (cls[0])
+					{
+						apply_entity(cls, false);
+					}
+				}
+				else if (line[0] == '"')
+				{
+					parse(line, key, charsmax(key), value, charsmax(value));
+					if (equal(key, "classname"))
+					{
+						cls[0] = 0;
+						if (equal(value, "info_st_base") || equal(value, "info_st_node") || equal(value, "info_st_zone"))
+						{
+							copy(cls, charsmax(cls), value);
+						}
+					}
+					else if (g_kn < ST_KV_MAX)
+					{
+						copy(g_kk[g_kn], charsmax(g_kk[]), key);
+						copy(g_kv[g_kn], charsmax(g_kv[]), value);
+						g_kn++;
+					}
+				}
+			}
+		}
+		fclose(f);
+	}
+	else
+	{
+		log_amx("[STRATEGY] %s: could not read %s for its info_st_* entities.", g_mapname, path);
+	}
+
+	new dir[64];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/strategy/%s.ini", dir, g_mapname);
+	f = fopen(path, "rt");
+	if (f)
+	{
+		new line[512], cls[24], word[128], pos, k;
+		while (fgets(f, line, charsmax(line)))
+		{
+			trim(line);
+			if (!line[0] || line[0] == ';' || (line[0] == '/' && line[1] == '/'))
+			{
+				continue;
+			}
+			if (line[0] == '[')
+			{
+				cls[0] = 0;
+				if (equali(line, "[base]"))
+				{
+					copy(cls, charsmax(cls), "info_st_base");
+				}
+				else if (equali(line, "[node]"))
+				{
+					copy(cls, charsmax(cls), "info_st_node");
+				}
+				else if (equali(line, "[zone]"))
+				{
+					copy(cls, charsmax(cls), "info_st_zone");
+				}
+				continue;
+			}
+			if (!cls[0])
+			{
+				continue;
+			}
+			g_kn = 0;
+			k = 0;
+			pos = 0;
+			while ((pos = argparse(line, pos, word, charsmax(word))) != -1 && g_kn < ST_KV_MAX)
+			{
+				if (k == 0)
+				{
+					copy(g_kk[g_kn], charsmax(g_kk[]), word);
+					k = 1;
+				}
+				else
+				{
+					copy(g_kv[g_kn], charsmax(g_kv[]), word);
+					g_kn++;
+					k = 0;
+				}
+			}
+			apply_entity(cls, true);
+		}
+		fclose(f);
+		log_amx("[STRATEGY] %s: read %s over the map's entities.", g_mapname, path);
+	}
+	resolve_map_objects();
+}
+
+/// One info_st_* entity, its keys in g_kk / g_kv, from the map (from_ini false) or a line of the map's .ini (true, which changes a matching one).
+apply_entity(const cls[], bool:from_ini)
+{
+	if (equal(cls, "info_st_base"))
+	{
+		new side = 0;
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "team"))
+			{
+				side = str_to_num(g_kv[i]);
+			}
+		}
+		if (side != 1 && side != 2)
+		{
+			log_amx("[STRATEGY] %s: an info_st_base without team 1 or 2 is left out.", g_mapname);
+			return;
+		}
+		g_base_have[side] = true;
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "origin"))
+			{
+				str_vec(g_kv[i], g_base_org[side], 3);
+			}
+			else if (equal(g_kk[i], "angles"))
+			{
+				new Float:ang[3];
+				str_vec(g_kv[i], ang, 3);
+				g_base_yaw[side] = ang[1];
+			}
+			else if (equal(g_kk[i], "barracks"))
+			{
+				if (str_vec(g_kv[i], g_base_barracks[side], 4) < 3)
+				{
+					log_amx("[STRATEGY] %s: base %d's barracks ^"%s^" is not ^"x y z yaw^".", g_mapname, side, g_kv[i]);
+				}
+				else
+				{
+					g_base_has_barracks[side] = true;
+				}
+			}
+			else if (equal(g_kk[i], "radius"))
+			{
+				g_base_radius[side] = str_to_float(g_kv[i]);
+			}
+		}
+		return;
+	}
+	if (equal(cls, "info_st_node"))
+	{
+		new id[32];
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "targetname"))
+			{
+				copy(id, charsmax(id), g_kv[i]);
+			}
+		}
+		new h = 0;
+		for (new j = 1; j <= g_node_n && from_ini && id[0]; j++)
+		{
+			if (equal(g_node_tname[j], id))
+			{
+				h = j;
+			}
+		}
+		if (!h)
+		{
+			if (g_node_n >= ST_MAX_NODES)
+			{
+				log_amx("[STRATEGY] %s: more than %d nodes; the rest are left out.", g_mapname, ST_MAX_NODES);
+				return;
+			}
+			h = ++g_node_n;
+			g_node_rich[h] = 1.0;
+			g_node_zone[h] = 0;
+			g_node_zletter[h] = 0;
+			g_node_home[h] = 0;
+			g_node_owner[h] = 0;
+			g_node_name[h][0] = 0;
+			copy(g_node_tname[h], charsmax(g_node_tname[]), id);
+		}
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "origin"))
+			{
+				str_vec(g_kv[i], g_node_org[h], 3);
+			}
+			else if (equal(g_kk[i], "netname") || equal(g_kk[i], "name"))
+			{
+				copy(g_node_name[h], charsmax(g_node_name[]), g_kv[i]);
+			}
+			else if (equal(g_kk[i], "richness"))
+			{
+				new Float:r = str_to_float(g_kv[i]);
+				if (r < 0.5 || r > 2.0)
+				{
+					log_amx("[STRATEGY] %s: node %s's richness %s is not 0.5 to 2.0; kept within them.", g_mapname, g_node_tname[h], g_kv[i]);
+					r = floatclamp(r, 0.5, 2.0);
+				}
+				g_node_rich[h] = r;
+			}
+			else if (equal(g_kk[i], "zone"))
+			{
+				g_node_zletter[h] = toupper(g_kv[i][0]);
+			}
+			else if (equal(g_kk[i], "home"))
+			{
+				g_node_home[h] = clamp(str_to_num(g_kv[i]), 0, 2);
+			}
+		}
+		return;
+	}
+	if (equal(cls, "info_st_zone"))
+	{
+		new letter = 0;
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "letter"))
+			{
+				letter = toupper(g_kv[i][0]);
+			}
+		}
+		if (letter < 'A' || letter > 'Z')
+		{
+			log_amx("[STRATEGY] %s: an info_st_zone without a letter A to Z is left out.", g_mapname);
+			return;
+		}
+		new z = zone_by_letter(letter);
+		if (z && !from_ini)
+		{
+			log_amx("[STRATEGY] %s: two zones are lettered %c; the second is left out.", g_mapname, letter);
+			return;
+		}
+		if (!z)
+		{
+			if (g_zone_n >= ST_MAX_ZONES)
+			{
+				log_amx("[STRATEGY] %s: more than %d zones; the rest are left out.", g_mapname, ST_MAX_ZONES);
+				return;
+			}
+			z = ++g_zone_n;
+			g_zone_letter[z] = letter;
+			new cv = get_cvar_pointer("st_zone_radius");
+			g_zone_rad[z] = cv ? get_pcvar_float(cv) : 512.0;
+			g_zone_height[z] = 192.0;
+			g_zone_name[z][0] = 0;
+			g_zone_linkstr[z][0] = 0;
+			g_zone_base[z] = 0;
+			g_zone_start[z] = -1;
+			g_zone_owner[z] = 0;
+			g_zone_taker[z] = 0;
+		}
+		for (new i = 0; i < g_kn; i++)
+		{
+			if (equal(g_kk[i], "origin"))
+			{
+				str_vec(g_kv[i], g_zone_org[z], 3);
+			}
+			else if (equal(g_kk[i], "name"))
+			{
+				copy(g_zone_name[z], charsmax(g_zone_name[]), g_kv[i]);
+			}
+			else if (equal(g_kk[i], "radius"))
+			{
+				g_zone_rad[z] = floatmax(str_to_float(g_kv[i]), 32.0);
+			}
+			else if (equal(g_kk[i], "height"))
+			{
+				g_zone_height[z] = floatmax(str_to_float(g_kv[i]), 16.0);
+			}
+			else if (equal(g_kk[i], "links"))
+			{
+				copy(g_zone_linkstr[z], charsmax(g_zone_linkstr[]), g_kv[i]);
+			}
+			else if (equal(g_kk[i], "base"))
+			{
+				g_zone_base[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+			}
+			else if (equal(g_kk[i], "start"))
+			{
+				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+			}
+		}
+	}
+}
+
+/// After loading: each zone's links as a mask (both ways), each node's zone handle; anything that does not resolve is reported.
+resolve_map_objects()
+{
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_zone_links[z] = 0;
+	}
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		new len = strlen(g_zone_linkstr[z]);
+		for (new i = 0; i < len; i++)
+		{
+			new c = toupper(g_zone_linkstr[z][i]);
+			if (c < 'A' || c > 'Z')
+			{
+				continue;
+			}
+			new o = zone_by_letter(c);
+			if (!o || o == z)
+			{
+				log_amx("[STRATEGY] %s: zone %c links to %c, which is no other zone of the map.", g_mapname, g_zone_letter[z], c);
+				continue;
+			}
+			g_zone_links[z] |= St_ZoneBit(o);
+			g_zone_links[o] |= St_ZoneBit(z);
+		}
+		if (g_zone_start[z] < 0)
+		{
+			g_zone_start[z] = g_zone_base[z];
+		}
+	}
+	for (new h = 1; h <= g_node_n; h++)
+	{
+		if (!g_node_zletter[h])
+		{
+			continue;
+		}
+		g_node_zone[h] = zone_by_letter(g_node_zletter[h]);
+		if (!g_node_zone[h])
+		{
+			log_amx("[STRATEGY] %s: node %s lies in zone %c, which the map does not have.", g_mapname, g_node_tname[h], g_node_zletter[h]);
+		}
+	}
+	log_amx("[STRATEGY] %s: %d zone(s), %d node(s), bases %d and %d.", g_mapname, g_zone_n, g_node_n, g_base_have[1], g_base_have[2]);
+}
+
+zone_by_letter(letter)
+{
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_letter[z] == letter)
+		{
+			return z;
+		}
+	}
+	return 0;
+}
+
+/// "x y z [w]" into out (at most count numbers); returns how many it read.
+str_vec(const text[], Float:out[], count)
+{
+	new word[32], pos = 0, n = 0;
+	while (n < count && (pos = argparse(text, pos, word, charsmax(word))) != -1)
+	{
+		out[n++] = str_to_float(word);
+	}
+	return n;
+}
+
+/// The zones a side holds, as a mask (St_ZoneBit).
+held_mask(side)
+{
+	new m = 0;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_owner[z] == side)
+		{
+			m |= St_ZoneBit(z);
+		}
+	}
+	return m;
+}
+
+/* ---- the match's start and end, from ts_matchmode ------------------------------------------ */
+
+public tsm_round_start(round)
+{
+	#pragma unused round
+	if (!g_active)
+	{
+		return;
+	}
+	apply_class_costs();
+	begin_match();
+}
+
+public tsm_round_end(winner)
+{
+	if (!g_active)
+	{
+		return;
+	}
+	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
+	{
+		// Ended by ts_matchmode itself: a side wiped out (no tickets, nobody alive) or forfeited.
+		new reasons = 0;
+		if (winner == 1 || winner == 2)
+		{
+			new foe = 3 - winner;
+			if (g_resp_mode == ST_RESPAWN_TICKETS && tsm_pool_get(foe) <= 0 && tsm_side_alive(foe) <= 0)
+			{
+				reasons = ST_WIN_WIPE;
+			}
+		}
+		close_votes();
+		set_phase(ST_PHASE_END);
+		if (g_fw_won != -1)
+		{
+			new ret;
+			ExecuteForward(g_fw_won, ret, winner, reasons);
+		}
+	}
+}
+
+public tsm_match_complete(winner)
+{
+	#pragma unused winner
+	back_to_lobby();
+}
+
+public tsm_match_forfeit(winner)
+{
+	#pragma unused winner
+	back_to_lobby();
+}
+
+/// The lobby again: no commander, no vote, no defenders; a new lobby takes new volunteers.
+back_to_lobby()
+{
+	if (!g_active)
+	{
+		return;
+	}
+	close_votes();
+	defenders_all_off();
+	for (new s = 1; s <= 2; s++)
+	{
+		set_commander(s, 0);
+	}
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		g_volunteer[id] = 0;
+		g_mutinied[id] = false;
+		g_barred[id] = false;
+	}
+	g_vol_seq = 0;
+	set_phase(ST_PHASE_LOBBY);
+}
+
+/// A new match: no commander, the objects' state cleared (their plugins register them again on the phase change), the vote opened.
+/// The lobby's volunteers stand in it.
+begin_match()
+{
+	close_votes();
+	defenders_all_off();
+	for (new s = 1; s <= 2; s++)
+	{
+		set_commander(s, 0);
+		g_mut_next[s] = 0.0;
+		g_hold[s] = 0;
+		g_truck_placed[s] = false;
+		g_truck_alive[s] = false;
+		g_truck_deployed[s] = false;
+		g_truck_ent[s] = 0;
+		g_resp_open[s] = true;
+		tsm_wave_seconds(s, get_pcvar_float(g_cv_resp_wave));
+	}
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_zone_owner[z] = 0;
+		g_zone_taker[z] = 0;
+	}
+	for (new n = 1; n <= g_node_n; n++)
+	{
+		g_node_owner[n] = 0;
+	}
+	g_bld_n = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		g_sp_used[h] = false;
+	}
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		g_vote_for[id] = 0;
+		g_mut_vote[id] = 0;
+		g_mut_pnext[id] = 0.0;
+		g_spawn_choice[id] = 0;
+		g_was_dead[id] = false;
+		g_played[id] = 0;
+	}
+	set_phase(ST_PHASE_VOTE);
+	// The vote opens once the sides are settled in the freeze.
+	remove_task(ST_TASK_VOTEOPEN);
+	set_task(1.0, "task_vote_open", ST_TASK_VOTEOPEN);
+}
+
+public task_vote_open()
+{
+	if (g_phase != ST_PHASE_VOTE)
+	{
+		return;
+	}
+	open_vote(1, false);
+	open_vote(2, false);
+	chat_all("[STRATEGY] Vote for your side's commander (.vote). Stand for it with .volunteer.");
+}
+
+/// The countdown: the pools are set as it starts (4.3, 4.4).
+start_countdown()
+{
+	g_count_end = get_gametime() + float(max(get_pcvar_num(g_cv_countdown), 0));
+	// Each zone's holder at the countdown: its start key (a base zone: its side); a neutral field zone gets its defenders.
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_zone_owner[z] = (g_zone_start[z] > 0) ? g_zone_start[z] : 0;
+		g_zone_taker[z] = 0;
+		g_zone_def_back[z] = 0.0;
+		if (g_zone_owner[z] == 0 && g_zone_base[z] == 0)
+		{
+			defenders_on(z);
+		}
+	}
+	new start = max(get_pcvar_num(g_cv_start_credits), 0);
+	for (new s = 1; s <= 2; s++)
+	{
+		pool_change(s, start - g_pool[s]);
+		if (g_resp_mode == ST_RESPAWN_TICKETS)
+		{
+			tsm_pool_set(s, St_TicketsStart(get_pcvar_num(g_cv_tk_base), get_pcvar_num(g_cv_tk_perplayer), side_players(s), get_pcvar_num(g_cv_tk_cap)));
+		}
+	}
+	set_phase(ST_PHASE_COUNTDOWN);
+}
+
+start_play()
+{
+	tsm_hud_count("", 0);
+	g_play_start = get_gametime();
+	for (new s = 1; s <= 2; s++)
+	{
+		g_hold[s] = 0;
+	}
+	g_ref_left = max(get_pcvar_num(g_cv_ref_tick), 1);
+	g_reftk_left = max(get_pcvar_num(g_cv_ref_ticket_tick), 1);
+	g_zonetk_left = max(get_pcvar_num(g_cv_zone_ticket_tick), 1);
+	set_phase(ST_PHASE_PLAY);
+	if (g_fw_start != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_start, ret);
+	}
+	chat_all("[STRATEGY] The match is on.");
+}
+
+/* ---- sides and players --------------------------------------------------------------------- */
+
+/// A player's side: the match's (tsm_side_of), else his team; 0 for none.
+side_of(id)
+{
+	if (id < 1 || id >= ST_SLOTS || !is_user_connected(id))
+	{
+		return 0;
+	}
+	new s = tsm_side_of(id);
+	if (s == 1 || s == 2)
+	{
+		return s;
+	}
+	s = pev(id, pev_team);
+	if (s == 1 || s == 2)
+	{
+		return s;
+	}
+	return 0;
+}
+
+/// The team the AI soldiers read a player by: pev->team, else his match side.
+foe_team(id)
+{
+	new t = pev(id, pev_team);
+	if (t == 1 || t == 2)
+	{
+		return t;
+	}
+	return side_of(id);
+}
+
+bool:is_human(id)
+{
+	return is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id);
+}
+
+/// How many humans a side has, leaving out one player (skip, 0 none).
+side_humans(side, skip = 0)
+{
+	new n = 0;
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (id != skip && is_human(id) && side_of(id) == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// How many players, bots included, a side has.
+side_players(side)
+{
+	new n = 0;
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (is_user_connected(id) && !is_user_hltv(id) && side_of(id) == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// How many of a side's players are alive.
+side_living(side)
+{
+	new n = 0;
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (is_user_alive(id) && side_of(id) == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/*
+ * A side's name, as the match mode names it (no names of Strategy's own: the teams are changed where the match mode's are, in
+ * configs\ts_matchmode.cfg and a map's ts\mapconfigs\<map>.cfg): tsm_team1_name_h9 / tsm_team2_name_h9 ("Middle Sea Republic",
+ * "Insurrectionists"), else tsm_team1_name / tsm_team2_name, else "Side 1" / "Side 2".
+ */
+side_name(side, out[], len)
+{
+	out[0] = 0;
+	new key[24];
+	formatex(key, charsmax(key), "tsm_team%d_name_h9", side);
+	new cv = get_cvar_pointer(key);
+	if (cv)
+	{
+		get_pcvar_string(cv, out, len);
+	}
+	if (!out[0])
+	{
+		formatex(key, charsmax(key), "tsm_team%d_name", side);
+		cv = get_cvar_pointer(key);
+		if (cv)
+		{
+			get_pcvar_string(cv, out, len);
+		}
+	}
+	if (!out[0])
+	{
+		formatex(out, len, "Side %d", side);
+	}
+}
+
+/// A share cvar (0.5) as a percent (50).
+pct_of(cv)
+{
+	return floatround(get_pcvar_float(cv) * 100.0);
+}
+
+public client_putinserver(id)
+{
+	if (id > 0 && id < ST_SLOTS)
+	{
+		g_line[id] = ++g_line_seq;
+		g_vote_for[id] = 0;
+		g_volunteer[id] = 0;
+		g_barred[id] = false;
+		g_mutinied[id] = false;
+		g_mut_vote[id] = 0;
+		g_mut_pnext[id] = 0.0;
+		g_spawn_choice[id] = 0;
+		g_was_dead[id] = false;
+		g_played[id] = 0;
+	}
+}
+
+public client_disconnected(id)
+{
+	if (id < 1 || id >= ST_SLOTS)
+	{
+		return;
+	}
+	g_line[id] = 0;
+	g_volunteer[id] = 0;
+	g_mut_vote[id] = 0;
+	for (new s = 1; s <= 2; s++)
+	{
+		if (g_commander[s] == id)
+		{
+			commander_lost(s, "left the server", false);
+		}
+	}
+	// Votes cast for him are void.
+	for (new v = 1; v < ST_SLOTS; v++)
+	{
+		if (g_vote_for[v] == id)
+		{
+			g_vote_for[v] = 0;
+		}
+	}
+}
+
+/* ---- the commander --------------------------------------------------------------------------- */
+
+set_commander(side, id)
+{
+	if (side < 1 || side > 2)
+	{
+		return;
+	}
+	new old = g_commander[side];
+	if (old == id)
+	{
+		return;
+	}
+	g_commander[side] = id;
+	g_term_start[side] = get_gametime();
+	g_mut_open[side] = false;   // a mutiny is about one commander: it ends with him
+	if (g_fw_commander != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_commander, ret, side, id, old);
+	}
+}
+
+/// A side lost its commander (left, changed side, stepped down, voted out): a replacement vote while the match runs.
+commander_lost(side, const why[], bool:bar)
+{
+	new old = g_commander[side];
+	if (!old)
+	{
+		return;
+	}
+	new name[32];
+	get_user_name(old, name, charsmax(name));
+	set_commander(side, 0);
+	if (bar)
+	{
+		g_mutinied[old] = true;
+		g_barred[old] = get_pcvar_num(g_cv_mut_bar) != 0;
+		g_volunteer[old] = 0;
+	}
+	if (g_phase == ST_PHASE_VOTE || g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
+	{
+		chat_side(side, "[STRATEGY] Your commander %s %s. Stand for it with .volunteer.", name, why);
+		open_vote(side, true);
+	}
+}
+
+/* ---- the commander vote ----------------------------------------------------------------------- */
+
+/// Opens a side's vote: the match's first (straight to the voting) or a replacement (volunteers first, st_revote_volunteer).
+open_vote(side, bool:revote)
+{
+	new Float:now = get_gametime();
+	new vol = get_pcvar_num(g_cv_revote_vol);
+	if (revote && vol > 0)
+	{
+		g_vote_stage[side] = VS_VOLUNTEER;
+		g_vote_end[side] = now + float(vol);
+	}
+	else
+	{
+		g_vote_stage[side] = VS_VOTE;
+		g_vote_end[side] = now + float(max(get_pcvar_num(revote ? g_cv_revote_time : g_cv_vote_time), 1));
+	}
+	clear_votes(side);
+	show_vote_menus(side);
+}
+
+show_vote_menus(side)
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (is_human(id) && side_of(id) == side)
+		{
+			vote_menu(id);
+		}
+	}
+}
+
+clear_votes(side)
+{
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (side_of(id) == side)
+		{
+			g_vote_for[id] = 0;
+		}
+	}
+}
+
+close_votes()
+{
+	for (new s = 1; s <= 2; s++)
+	{
+		g_vote_stage[s] = VS_NONE;
+		g_mut_open[s] = false;
+	}
+}
+
+/// Who may be voted for in a side's vote: a human of the side, not barred; in the vote proper, a volunteer.
+bool:candidate_ok(id, side, stage)
+{
+	if (!is_human(id) || side_of(id) != side || g_barred[id])
+	{
+		return false;
+	}
+	return stage == VS_DRAFT || g_volunteer[id] > 0;
+}
+
+/// The side's candidates into ids[], with their votes, volunteer order and place in line; returns how many.
+candidates(side, ids[], votes[], vol[], line[])
+{
+	new n = 0;
+	new stage = g_vote_stage[side];
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS && n < ST_VOTE_ITEMS; id++)
+	{
+		if (!candidate_ok(id, side, stage))
+		{
+			continue;
+		}
+		ids[n] = id;
+		votes[n] = 0;
+		vol[n] = g_volunteer[id];
+		line[n] = g_line[id];
+		n++;
+	}
+	for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
+	{
+		if (!g_vote_for[v] || !is_human(v) || side_of(v) != side)
+		{
+			continue;
+		}
+		for (new i = 0; i < n; i++)
+		{
+			if (ids[i] == g_vote_for[v])
+			{
+				votes[i]++;
+				break;
+			}
+		}
+	}
+	return n;
+}
+
+/// Moves a side's vote on: the volunteers' seconds to the voting, a majority or the time to a result, the vote to the draft.
+vote_check(side, bool:final)
+{
+	new stage = g_vote_stage[side];
+	if (stage == VS_NONE)
+	{
+		return;
+	}
+	if (stage == VS_VOLUNTEER)
+	{
+		if (final)
+		{
+			g_vote_stage[side] = VS_VOTE;
+			g_vote_end[side] = get_gametime() + float(max(get_pcvar_num(g_cv_revote_time), 1));
+			clear_votes(side);
+			show_vote_menus(side);
+		}
+		return;
+	}
+	new ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS];
+	new n = candidates(side, ids, votes, vol, line);
+	new pick = St_VotePick(votes, vol, line, n, side_humans(side), pct_of(g_cv_vote_major), final);
+	if (pick < 0)
+	{
+		if (!final)
+		{
+			return;
+		}
+		if (stage == VS_VOTE && get_pcvar_num(g_cv_draft_time) > 0 && side_humans(side) > 0)
+		{
+			// Nobody volunteered (or nobody who can stand): the draft lists every human of the side.
+			g_vote_stage[side] = VS_DRAFT;
+			g_vote_end[side] = get_gametime() + float(get_pcvar_num(g_cv_draft_time));
+			clear_votes(side);
+			chat_side(side, "[STRATEGY] Nobody stood for commander: vote for anyone of your side (.vote).");
+			show_vote_menus(side);
+			return;
+		}
+		g_vote_stage[side] = VS_NONE;
+		chat_side(side, "[STRATEGY] Nobody was chosen: the chair is empty. Any of you can take it with .command.");
+		log_amx("[STRATEGY] side %d: the commander's chair is empty.", side);
+		after_vote();
+		return;
+	}
+	g_vote_stage[side] = VS_NONE;
+	new who = ids[pick];
+	set_commander(side, who);
+	// st_mutiny_bar lasts one vote.
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (side_of(id) == side)
+		{
+			g_barred[id] = false;
+		}
+	}
+	new name[32];
+	get_user_name(who, name, charsmax(name));
+	chat_side(side, "[STRATEGY] Commander: %s (%d vote(s)).", name, votes[pick]);
+	chat_side(3 - side, "[STRATEGY] The enemy's commander: %s.", name);
+	log_amx("[STRATEGY] side %d commander: %s (%d vote(s) of %d human(s)).", side, name, votes[pick], side_humans(side));
+	after_vote();
+}
+
+/// Both sides decided in the match's first vote: the countdown.
+after_vote()
+{
+	if (g_phase == ST_PHASE_VOTE && g_vote_stage[1] == VS_NONE && g_vote_stage[2] == VS_NONE)
+	{
+		start_countdown();
+	}
+}
+
+vote_menu(id)
+{
+	new side = side_of(id);
+	if (side < 1 || g_vote_stage[side] == VS_NONE)
+	{
+		return;
+	}
+	new stage = g_vote_stage[side];
+	new left = max(floatround(g_vote_end[side] - get_gametime()), 1);
+	new title[128];
+	if (stage == VS_VOLUNTEER)
+	{
+		formatex(title, charsmax(title), "\yA new commander^n\wStand now: the vote opens in %d second(s)", left);
+	}
+	else
+	{
+		formatex(title, charsmax(title), "\y%s^n\w%d second(s) left", stage == VS_DRAFT ? "Draft a commander" : "Your side's commander", left);
+	}
+	new menu = menu_create(title, "vote_menu_pick");
+	if (!g_volunteer[id] && !g_barred[id] && stage != VS_DRAFT)
+	{
+		menu_additem(menu, "\yStand for commander myself", "v");
+	}
+	if (stage != VS_VOLUNTEER)
+	{
+		new ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS];
+		new n = candidates(side, ids, votes, vol, line);
+		new text[64], info[8], name[32];
+		for (new i = 0; i < n; i++)
+		{
+			get_user_name(ids[i], name, charsmax(name));
+			formatex(text, charsmax(text), "%s%s \d(%d)", name, g_vote_for[id] == ids[i] ? " \y<" : "", votes[i]);
+			num_to_str(get_user_userid(ids[i]), info, charsmax(info));
+			menu_additem(menu, text, info);
+		}
+	}
+	if (menu_items(menu) == 0)
+	{
+		menu_destroy(menu);
+		return;
+	}
+	menu_display(id, menu, 0, left);
+}
+
+public vote_menu_pick(id, menu, item)
+{
+	if (item < 0)
+	{
+		menu_destroy(menu);
+		return PLUGIN_HANDLED;
+	}
+	new info[8], name[2], access, cb;
+	menu_item_getinfo(menu, item, access, info, charsmax(info), name, charsmax(name), cb);
+	menu_destroy(menu);
+	new side = side_of(id);
+	if (side < 1 || g_vote_stage[side] == VS_NONE)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (info[0] == 'v')
+	{
+		volunteer(id);
+		return PLUGIN_HANDLED;
+	}
+	new who = find_player("k", str_to_num(info));
+	if (!who || !candidate_ok(who, side, g_vote_stage[side]))
+	{
+		client_print(id, print_chat, "[STRATEGY] That player can no longer command your side.");
+		vote_menu(id);
+		return PLUGIN_HANDLED;
+	}
+	g_vote_for[id] = who;
+	new wn[32];
+	get_user_name(who, wn, charsmax(wn));
+	client_print(id, print_chat, "[STRATEGY] Your vote: %s.", wn);
+	vote_check(side, false);
+	return PLUGIN_HANDLED;
+}
+
+volunteer(id)
+{
+	new side = side_of(id);
+	if (!g_active || !is_human(id))
+	{
+		return;
+	}
+	if (g_barred[id])
+	{
+		client_print(id, print_chat, "[STRATEGY] You were voted out: you cannot stand in this vote.");
+		return;
+	}
+	if (!g_volunteer[id])
+	{
+		g_volunteer[id] = ++g_vol_seq;
+		new name[32];
+		get_user_name(id, name, charsmax(name));
+		if (side > 0)
+		{
+			chat_side(side, "[STRATEGY] %s stands for commander.", name);
+		}
+	}
+	else
+	{
+		client_print(id, print_chat, "[STRATEGY] You already stand for commander (.unvolunteer takes it back).");
+	}
+	if (side > 0 && g_vote_stage[side] != VS_NONE)
+	{
+		show_vote_menus(side);
+	}
+}
+
+public cmd_volunteer(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	volunteer(id);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_unvolunteer(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	if (g_active && g_volunteer[id])
+	{
+		g_volunteer[id] = 0;
+		client_print(id, print_chat, "[STRATEGY] You no longer stand for commander.");
+		for (new v = 1; v < ST_SLOTS; v++)
+		{
+			if (g_vote_for[v] == id)
+			{
+				g_vote_for[v] = 0;
+			}
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// .command: an empty chair to the first human who asks, once his side's vote is over, unless he was voted out this match.
+public cmd_command(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	new side = side_of(id);
+	if (!g_active || side < 1 || !is_human(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		client_print(id, print_chat, "[STRATEGY] In the lobby, stand for commander with .volunteer.");
+		return PLUGIN_HANDLED;
+	}
+	if (g_commander[side] || g_vote_stage[side] != VS_NONE)
+	{
+		client_print(id, print_chat, "[STRATEGY] Your side's chair is not empty (a vote decides it: .vote).");
+		return PLUGIN_HANDLED;
+	}
+	if (g_mutinied[id])
+	{
+		client_print(id, print_chat, "[STRATEGY] You were voted out this match: you cannot take the chair.");
+		return PLUGIN_HANDLED;
+	}
+	set_commander(side, id);
+	new name[32];
+	get_user_name(id, name, charsmax(name));
+	chat_side(side, "[STRATEGY] %s takes the empty chair. Commander: %s.", name, name);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_vote(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	new side = side_of(id);
+	if (!g_active || side < 1)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (g_mut_open[side])
+	{
+		mutiny_menu(id);
+	}
+	else if (g_vote_stage[side] != VS_NONE)
+	{
+		vote_menu(id);
+	}
+	else
+	{
+		client_print(id, print_chat, "[STRATEGY] No vote is open on your side.");
+	}
+	return PLUGIN_HANDLED;
+}
+
+public cmd_resign(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	new side = side_of(id);
+	if (!g_active || side < 1 || g_commander[side] != id)
+	{
+		client_print(id, print_chat, "[STRATEGY] You do not command your side.");
+		return PLUGIN_HANDLED;
+	}
+	g_volunteer[id] = 0;
+	commander_lost(side, "stepped down", false);
+	return PLUGIN_HANDLED;
+}
+
+/* ---- the mutiny (3.6) ------------------------------------------------------------------------- */
+
+public cmd_mutiny(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	new side = side_of(id);
+	if (!g_active || side < 1 || !is_human(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (g_mut_open[side])
+	{
+		mutiny_menu(id);
+		return PLUGIN_HANDLED;
+	}
+	new cmdr = g_commander[side];
+	if (g_phase < ST_PHASE_COUNTDOWN || g_phase > ST_PHASE_PLAY || !cmdr)
+	{
+		client_print(id, print_chat, "[STRATEGY] Your side has no commander to vote out.");
+		return PLUGIN_HANDLED;
+	}
+	if (cmdr == id)
+	{
+		client_print(id, print_chat, "[STRATEGY] You are the commander: .resign steps down.");
+		return PLUGIN_HANDLED;
+	}
+	new Float:now = get_gametime();
+	new term = floatround(now - g_term_start[side], floatround_floor);
+	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, get_pcvar_num(g_cv_mut_grace),
+		floatround(g_mut_next[side] - now, floatround_ceil), floatround(g_mut_pnext[id] - now, floatround_ceil),
+		side_humans(side), get_pcvar_num(g_cv_mut_min));
+	switch (why)
+	{
+		case ST_MUTINY_OFF:
+		{
+			client_print(id, print_chat, "[STRATEGY] Mutiny votes are off on this server.");
+		}
+		case ST_MUTINY_FEW:
+		{
+			client_print(id, print_chat, "[STRATEGY] Your side has too few people for a mutiny vote.");
+		}
+		case ST_MUTINY_GRACE:
+		{
+			client_print(id, print_chat, "[STRATEGY] The commander has just taken over: a mutiny can start in %d second(s).",
+				max(get_pcvar_num(g_cv_mut_grace) - term, 1));
+		}
+		case ST_MUTINY_SIDE:
+		{
+			client_print(id, print_chat, "[STRATEGY] The last mutiny failed: another can start in %d second(s).", floatround(g_mut_next[side] - now, floatround_ceil));
+		}
+		case ST_MUTINY_PLAYER:
+		{
+			client_print(id, print_chat, "[STRATEGY] You started a mutiny not long ago: again in %d second(s).", floatround(g_mut_pnext[id] - now, floatround_ceil));
+		}
+	}
+	if (why != ST_MUTINY_OK)
+	{
+		return PLUGIN_HANDLED;
+	}
+	g_mut_open[side] = true;
+	g_mut_end[side] = now + float(max(get_pcvar_num(g_cv_mut_time), 1));
+	g_mut_pnext[id] = now + float(max(get_pcvar_num(g_cv_mut_pcool), 0));
+	new maxp = get_maxplayers();
+	for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
+	{
+		if (side_of(v) == side)
+		{
+			g_mut_vote[v] = 0;
+		}
+	}
+	g_mut_vote[id] = 1;
+	if (g_fw_mutiny != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_mutiny, ret, side, id, 0);
+	}
+	new name[32], cname[32];
+	get_user_name(id, name, charsmax(name));
+	get_user_name(cmdr, cname, charsmax(cname));
+	chat_side(side, "[STRATEGY] %s starts a mutiny: vote %s out? (.vote)", name, cname);
+	if (mutiny_check(side, false))
+	{
+		return PLUGIN_HANDLED;
+	}
+	for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
+	{
+		if (v != id && v != cmdr && is_human(v) && side_of(v) == side)
+		{
+			mutiny_menu(v);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+mutiny_menu(id)
+{
+	new side = side_of(id);
+	if (side < 1 || !g_mut_open[side] || !g_commander[side] || g_commander[side] == id)
+	{
+		return;
+	}
+	new cname[32], title[128];
+	new left = max(floatround(g_mut_end[side] - get_gametime()), 1);
+	get_user_name(g_commander[side], cname, charsmax(cname));
+	formatex(title, charsmax(title), "\yMutiny: vote %s out?^n\w%d second(s) left", cname, left);
+	new menu = menu_create(title, "mutiny_menu_pick");
+	menu_additem(menu, g_mut_vote[id] == 1 ? "Yes, remove him \y<" : "Yes, remove him", "1");
+	menu_additem(menu, g_mut_vote[id] == 2 ? "No, keep him \y<" : "No, keep him", "2");
+	menu_display(id, menu, 0, left);
+}
+
+public mutiny_menu_pick(id, menu, item)
+{
+	if (item < 0)
+	{
+		menu_destroy(menu);
+		return PLUGIN_HANDLED;
+	}
+	new info[4], name[2], access, cb;
+	menu_item_getinfo(menu, item, access, info, charsmax(info), name, charsmax(name), cb);
+	menu_destroy(menu);
+	new side = side_of(id);
+	if (side < 1 || !g_mut_open[side] || !is_human(id) || g_commander[side] == id)
+	{
+		return PLUGIN_HANDLED;
+	}
+	g_mut_vote[id] = str_to_num(info);
+	mutiny_check(side, false);
+	return PLUGIN_HANDLED;
+}
+
+/// Counts a side's mutiny; acts once it is decided. Returns true once it is over.
+bool:mutiny_check(side, bool:final)
+{
+	if (!g_mut_open[side])
+	{
+		return true;
+	}
+	new cmdr = g_commander[side];
+	if (!cmdr)
+	{
+		g_mut_open[side] = false;
+		return true;
+	}
+	new yes = 0, no = 0;
+	new maxp = get_maxplayers();
+	for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
+	{
+		if (v == cmdr || !is_human(v) || side_of(v) != side)
+		{
+			continue;
+		}
+		if (g_mut_vote[v] == 1)
+		{
+			yes++;
+		}
+		else if (g_mut_vote[v] == 2)
+		{
+			no++;
+		}
+	}
+	new voters = side_humans(side, cmdr);
+	new r = St_MutinyResult(yes, no, voters, pct_of(g_cv_mut_ratio), final);
+	if (r == 0)
+	{
+		return false;
+	}
+	g_mut_open[side] = false;
+	new cname[32];
+	get_user_name(cmdr, cname, charsmax(cname));
+	if (g_fw_mutiny != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_mutiny, ret, side, 0, r);
+	}
+	if (r > 0)
+	{
+		log_amx("[STRATEGY] side %d's mutiny removed %s (%d yes, %d no, of %d).", side, cname, yes, no, voters);
+		commander_lost(side, "was voted out", true);
+	}
+	else
+	{
+		g_mut_next[side] = get_gametime() + float(max(get_pcvar_num(g_cv_mut_cool), 0));
+		chat_side_but(side, cmdr, "[STRATEGY] The mutiny failed.");
+		client_print(cmdr, print_chat, "[STRATEGY] A mutiny against you failed: %d yes, %d no, of %d.", yes, no, voters);
+	}
+	return true;
+}
+
+/* ---- the pools ----------------------------------------------------------------------------------- */
+
+/// Adds amount to a side's credit pool within its bounds; sends st_pool_changed when it moved. Returns the pool now.
+pool_change(side, amount)
+{
+	if (side < 1 || side > 2)
+	{
+		return 0;
+	}
+	new was = g_pool[side];
+	g_pool[side] = St_PoolAfter(was, amount, get_pcvar_num(g_cv_credit_cap));
+	if (g_pool[side] != was && g_fw_pool != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_pool, ret, side, g_pool[side], g_pool[side] - was);
+	}
+	return g_pool[side];
+}
+
+/// Adds tickets to a side, never above st_tickets_cap. Returns the tickets now.
+tickets_change(side, amount)
+{
+	if (side < 1 || side > 2 || g_resp_mode != ST_RESPAWN_TICKETS)
+	{
+		return 0;
+	}
+	new was = tsm_pool_get(side);
+	new now = St_PoolAfter(was, amount, get_pcvar_num(g_cv_tk_cap));
+	if (now != was)
+	{
+		tsm_pool_add(side, now - was);
+	}
+	return tsm_pool_get(side);
+}
+
+/// Nodes with a finished refinery of a side.
+nodes_of(side)
+{
+	new n = 0;
+	for (new i = 1; i <= g_node_n; i++)
+	{
+		if (g_node_owner[i] == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Whether node i's refinery pays its side now (4.2): its zone is the side's or neutral, and no enemy is taking it.
+bool:node_pays(i)
+{
+	new side = g_node_owner[i];
+	if (side < 1)
+	{
+		return false;
+	}
+	new z = g_node_zone[i];
+	if (z < 1 || z > g_zone_n)
+	{
+		return true;
+	}
+	return St_RefineryPays(side, g_zone_owner[z], g_zone_taker[z]);
+}
+
+/// Nodes with a finished refinery of a side that is paying (the nodes goal: refined and held, 13.1).
+nodes_paying(side)
+{
+	new n = 0;
+	for (new i = 1; i <= g_node_n; i++)
+	{
+		if (g_node_owner[i] == side && node_pays(i))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// The cost of a side's buildings still standing: the time limit's last tie-break (13.2).
+buildings_value(side)
+{
+	new v = 0;
+	for (new i = 1; i <= g_bld_n; i++)
+	{
+		if (g_bld_side[i] == side && g_bld_alive[i])
+		{
+			v += g_bld_cost[i];
+		}
+	}
+	return v;
+}
+
+zones_of(side)
+{
+	new n = 0;
+	for (new i = 1; i <= g_zone_n; i++)
+	{
+		if (g_zone_owner[i] == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+buildings_placed(side)
+{
+	new n = 0;
+	for (new i = 1; i <= g_bld_n; i++)
+	{
+		if (g_bld_side[i] == side)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+buildings_alive(side)
+{
+	new n = 0;
+	for (new i = 1; i <= g_bld_n; i++)
+	{
+		if (g_bld_side[i] == side && g_bld_alive[i])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/* ---- the second's work ------------------------------------------------------------------------- */
+
+public task_tick()
+{
+	if (!g_active)
+	{
+		return;
+	}
+	// A match cancelled or emptied: back to the lobby.
+	if (g_phase >= ST_PHASE_VOTE && !tsm_match_running())
+	{
+		back_to_lobby();
+	}
+	new Float:now = get_gametime();
+
+	for (new s = 1; s <= 2; s++)
+	{
+		// A commander who changed side, or went to the spectators, is no longer this side's.
+		if (g_commander[s] && side_of(g_commander[s]) != s)
+		{
+			commander_lost(s, "left the side", false);
+		}
+		if (g_vote_stage[s] != VS_NONE)
+		{
+			vote_check(s, now >= g_vote_end[s]);
+		}
+		if (g_mut_open[s])
+		{
+			mutiny_check(s, now >= g_mut_end[s]);
+		}
+	}
+
+	if (g_phase == ST_PHASE_COUNTDOWN)
+	{
+		new left = floatround(g_count_end - now, floatround_ceil);
+		tsm_hud_count("STRATEGY STARTS IN {s}", max(left, 0));
+		if (left <= 0)
+		{
+			start_play();
+		}
+	}
+	else if (g_phase == ST_PHASE_PLAY)
+	{
+		played_tick();
+		income_tick();
+		win_tick(now);
+	}
+
+	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
+	{
+		respawn_update(1);
+		respawn_update(2);
+	}
+	defenders_tick(now);
+	storm_tick(now);
+	publish_progress();
+	hud_tick(now);
+}
+
+/// A second of play for everyone on a side (ranking reads it: st_play_time).
+played_tick()
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (side_of(id))
+		{
+			g_played[id]++;
+		}
+	}
+}
+
+/// The income of one second of play (4.2 to 4.4).
+income_tick()
+{
+	if (--g_ref_left <= 0)
+	{
+		g_ref_left = max(get_pcvar_num(g_cv_ref_tick), 1);
+		new Float:amount = get_pcvar_float(g_cv_ref_amount);
+		for (new s = 1; s <= 2; s++)
+		{
+			new Float:sum = 0.0;
+			for (new i = 1; i <= g_node_n; i++)
+			{
+				if (g_node_owner[i] == s && node_pays(i))
+				{
+					sum += amount * g_node_rich[i];
+				}
+			}
+			new credits = floatround(sum);
+			if (g_truck_placed[s] && g_truck_alive[s] && g_truck_deployed[s])
+			{
+				credits += max(get_pcvar_num(g_cv_truck_income), 0);
+			}
+			if (credits > 0)
+			{
+				pool_change(s, credits);
+			}
+		}
+	}
+	if (--g_reftk_left <= 0)
+	{
+		g_reftk_left = max(get_pcvar_num(g_cv_ref_ticket_tick), 1);
+		new each = get_pcvar_num(g_cv_ref_tickets);
+		for (new s = 1; s <= 2 && each > 0; s++)
+		{
+			new n = 0;
+			for (new i = 1; i <= g_node_n; i++)
+			{
+				if (g_node_owner[i] == s && node_pays(i))
+				{
+					n++;
+				}
+			}
+			if (n > 0)
+			{
+				tickets_change(s, n * each);
+			}
+		}
+	}
+	if (--g_zonetk_left <= 0)
+	{
+		g_zonetk_left = max(get_pcvar_num(g_cv_zone_ticket_tick), 1);
+		new each = get_pcvar_num(g_cv_zone_tickets);
+		for (new s = 1; s <= 2 && each > 0; s++)
+		{
+			new n = zones_of(s);
+			if (n > 0)
+			{
+				tickets_change(s, n * each);
+			}
+		}
+	}
+}
+
+win_flags()
+{
+	new f = 0;
+	if (get_pcvar_num(g_cv_win_nodes))
+	{
+		f |= ST_WIN_NODES;
+	}
+	if (get_pcvar_num(g_cv_win_truck))
+	{
+		f |= ST_WIN_TRUCK;
+	}
+	if (get_pcvar_num(g_cv_win_zones))
+	{
+		f |= ST_WIN_ZONES;
+	}
+	if (get_pcvar_num(g_cv_win_bld))
+	{
+		f |= ST_WIN_BUILDINGS;
+	}
+	if (get_pcvar_num(g_cv_win_wipe) && g_resp_mode == ST_RESPAWN_TICKETS)
+	{
+		f |= ST_WIN_WIPE;   // the tickets mode only
+	}
+	return f;
+}
+
+/// The win check, once a second of play (13): every goal switched on, held together st_win_hold seconds; the wipe (tickets).
+win_tick(Float:now)
+{
+	new flags = win_flags();
+	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
+	new wins[3], mask[3];
+	for (new s = 1; s <= 2; s++)
+	{
+		new e = 3 - s;
+		mask[s] = St_WinMask(flags, nodes_paying(s), g_node_n, g_truck_placed[e], g_truck_alive[e], zones_of(s), g_zone_n,
+			buildings_placed(e), buildings_alive(e), tsm_pool_get(e), side_living(e));
+		g_hold[s] = St_HoldStep(g_hold[s], St_GoalsMet(mask[s], flags));
+		wins[s] = St_Wins(mask[s], flags, g_hold[s], hold);
+	}
+	new w = St_WinDecide(wins[1], wins[2]);
+	if (w == -1)
+	{
+		finish(0, wins[1] | wins[2]);
+		return;
+	}
+	if (w > 0)
+	{
+		finish(w, wins[w]);
+		return;
+	}
+	new limit = get_pcvar_num(g_cv_timelimit);
+	if (limit > 0 && now - g_play_start >= float(limit) * 60.0)
+	{
+		finish(St_TimeWinner(St_GoalsCount(mask[1], flags), St_GoalsCount(mask[2], flags), zones_of(1), zones_of(2),
+			nodes_paying(1), nodes_paying(2), buildings_value(1), buildings_value(2)), ST_WIN_TIME);
+	}
+}
+
+/// The match is decided: the forward, the word, and the winner to ts_matchmode.
+finish(winner, reasons)
+{
+	if (g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	close_votes();
+	set_phase(ST_PHASE_END);
+	if (g_fw_won != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_won, ret, winner, reasons);
+	}
+	new why[128];
+	reasons_text(reasons, why, charsmax(why));
+	if (winner)
+	{
+		new who[48];
+		side_name(winner, who, charsmax(who));
+		strtoupper(who);
+		chat_all("[STRATEGY] %s HOLDS THE WASTELAND: %s.", who, why);
+	}
+	else
+	{
+		chat_all("[STRATEGY] A draw: %s.", why);
+	}
+	log_amx("[STRATEGY] match over on %s: winner %d (%s).", g_mapname, winner, why);
+	tsm_end_round(winner);
+}
+
+reasons_text(reasons, out[], len)
+{
+	out[0] = 0;
+	if (reasons & ST_WIN_NODES)
+	{
+		add(out, len, "every node refined, ");
+	}
+	if (reasons & ST_WIN_TRUCK)
+	{
+		add(out, len, "the command truck destroyed, ");
+	}
+	if (reasons & ST_WIN_ZONES)
+	{
+		add(out, len, "every zone held, ");
+	}
+	if (reasons & ST_WIN_BUILDINGS)
+	{
+		add(out, len, "every building destroyed, ");
+	}
+	if (reasons & ST_WIN_WIPE)
+	{
+		add(out, len, "the enemy wiped out, ");
+	}
+	if (reasons & ST_WIN_TIME)
+	{
+		add(out, len, "the time limit, ");
+	}
+	new n = strlen(out);
+	if (n >= 2)
+	{
+		out[n - 2] = 0;
+	}
+	else
+	{
+		copy(out, len, "decided by an admin");
+	}
+}
+
+/* ---- respawning (11) ------------------------------------------------------------------------------ */
+
+barracks_ready(side)
+{
+	new n = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_kind[h] == ST_SPAWN_BARRACKS && g_sp_ready[h])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+bool:can_respawn(side)
+{
+	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return false;
+	}
+	if (get_pcvar_num(g_cv_base_respawn) != 0 && g_phase < ST_PHASE_PLAY)
+	{
+		return true;   // before play: the base, free
+	}
+	return St_RespawnOpen(g_resp_mode, St_CanRespawn(barracks_ready(side), false), g_pool[side], respawn_cost());
+}
+
+bool:spawn_usable(h, side)
+{
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h] || g_sp_side[h] != side)
+	{
+		return false;
+	}
+	return St_SpawnUsable(g_sp_kind[h], g_sp_ready[h], barracks_ready(side));
+}
+
+/// Where a player of a side respawns: his choice while it is usable, else the side's first ready barracks; 0 nowhere.
+spawn_for(id, side)
+{
+	new c = g_spawn_choice[id];
+	if (c && spawn_usable(c, side))
+	{
+		return c;
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_kind[h] == ST_SPAWN_BARRACKS && g_sp_ready[h])
+		{
+			return h;
+		}
+	}
+	return 0;
+}
+
+/// A side's waves on or off as its barracks stand or fall: tsm_wave_seconds -1 stops its timer, its dead wait.
+respawn_update(side)
+{
+	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new bool:open = can_respawn(side);
+	if (open == g_resp_open[side])
+	{
+		return;
+	}
+	g_resp_open[side] = open;
+	tsm_wave_seconds(side, open ? get_pcvar_float(g_cv_resp_wave) : -1.0);
+	if (g_fw_resp != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_resp, ret, side, open);
+	}
+	if (open)
+	{
+		chat_side(side, "[STRATEGY] Your side respawns again.");
+	}
+	else if (!barracks_ready(side))
+	{
+		chat_side(side, "[STRATEGY] Your side has no barracks: nobody respawns until one is built.");
+	}
+	else
+	{
+		chat_side(side, "[STRATEGY] Your side cannot pay for a respawn (%d credits): nobody respawns until money comes in.", respawn_cost());
+	}
+}
+
+public ev_death()
+{
+	new victim = read_data(2);
+	if (g_active && victim > 0 && victim < ST_SLOTS && g_phase >= ST_PHASE_VOTE)
+	{
+		g_was_dead[victim] = true;
+	}
+}
+
+/*
+ * A player armed by ts_matchmode: at the round going live (left where the core put him) or after a wave (moved to his spawn
+ * point). The core placed the wave on its own spawn tiers a moment before; this is the last word.
+ */
+public tsm_armed(id)
+{
+	if (!g_active || id < 1 || id >= ST_SLOTS || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	if (!g_was_dead[id])
+	{
+		return;
+	}
+	g_was_dead[id] = false;
+	new side = side_of(id);
+	if (side < 1 || (g_phase < ST_PHASE_PLAY && get_pcvar_num(g_cv_base_respawn)))
+	{
+		return;   // before play: the base, where ts_matchmode put him
+	}
+	new h = spawn_for(id, side);
+	new cost = respawn_price(id);
+	if (!h || (cost > 0 && g_pool[side] < cost))
+	{
+		if (!h)
+		{
+			client_print(id, print_chat, "[STRATEGY] Your side has no barracks: you wait until one is built.");
+		}
+		else
+		{
+			client_print(id, print_chat, "[STRATEGY] Your side cannot pay for your respawn (%d credits): you wait.", cost);
+		}
+		user_kill(id, 1);
+		g_was_dead[id] = true;
+		respawn_update(side);
+		return;
+	}
+	if (cost > 0)
+	{
+		pool_change(side, -cost);
+	}
+	place_player(id, h);
+}
+
+/// Puts a player on a spawn point: the point itself, else the first free place on a ring around it.
+place_player(id, h)
+{
+	new Float:pos[3], Float:try[3];
+	pos[0] = g_sp_org[h][0];
+	pos[1] = g_sp_org[h][1];
+	pos[2] = g_sp_org[h][2];
+	new bool:found = hull_free(id, pos);
+	for (new ring = 1; ring <= 3 && !found; ring++)
+	{
+		for (new k = 0; k < 8 && !found; k++)
+		{
+			new Float:a = float(k) * 45.0;
+			try[0] = pos[0] + floatcos(a, degrees) * 48.0 * float(ring);
+			try[1] = pos[1] + floatsin(a, degrees) * 48.0 * float(ring);
+			try[2] = pos[2];
+			if (hull_free(id, try))
+			{
+				pos[0] = try[0];
+				pos[1] = try[1];
+				found = true;
+			}
+		}
+	}
+	engfunc(EngFunc_SetOrigin, id, pos);
+	new Float:ang[3];
+	ang[1] = g_sp_yaw[h];
+	set_pev(id, pev_angles, ang);
+	set_pev(id, pev_v_angle, ang);
+	set_pev(id, pev_fixangle, 1);
+	new Float:still[3];
+	set_pev(id, pev_velocity, still);
+}
+
+bool:hull_free(id, const Float:pos[3])
+{
+	new tr = create_tr2();
+	engfunc(EngFunc_TraceHull, pos, pos, DONT_IGNORE_MONSTERS, HULL_HUMAN, id, tr);
+	new bool:ok = !get_tr2(tr, TR_StartSolid) && !get_tr2(tr, TR_AllSolid) && get_tr2(tr, TR_InOpen);
+	free_tr2(tr);
+	return ok;
+}
+
+/// .spawn / st_spawn [n]: where a player respawns. The spawn screen (st_loadout) takes this over later through st_spawn_choose.
+public cmd_spawn(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;   // not a Strategy map: the line or the command is anyone else's, as before
+	}
+	new side = side_of(id);
+	if (!g_active || side < 1)
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[8];
+	read_argv(1, arg, charsmax(arg));
+	if (arg[0] && isdigit(arg[0]))
+	{
+		choose_spawn(id, str_to_num(arg));
+		return PLUGIN_HANDLED;
+	}
+	new menu = menu_create("\yWhere you respawn", "spawn_menu_pick");
+	menu_additem(menu, g_spawn_choice[id] ? "Automatic (the first barracks)" : "Automatic (the first barracks) \y<", "0");
+	new text[64], info[8], kind[16];
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (!spawn_usable(h, side))
+		{
+			continue;
+		}
+		spawn_kind_name(g_sp_kind[h], kind, charsmax(kind));
+		formatex(text, charsmax(text), "%s %d%s", kind, h, g_spawn_choice[id] == h ? " \y<" : "");
+		num_to_str(h, info, charsmax(info));
+		menu_additem(menu, text, info);
+	}
+	menu_display(id, menu, 0);
+	return PLUGIN_HANDLED;
+}
+
+public spawn_menu_pick(id, menu, item)
+{
+	if (item < 0)
+	{
+		menu_destroy(menu);
+		return PLUGIN_HANDLED;
+	}
+	new info[8], name[2], access, cb;
+	menu_item_getinfo(menu, item, access, info, charsmax(info), name, charsmax(name), cb);
+	menu_destroy(menu);
+	choose_spawn(id, str_to_num(info));
+	return PLUGIN_HANDLED;
+}
+
+bool:choose_spawn(id, h)
+{
+	new side = side_of(id);
+	if (h == 0)
+	{
+		g_spawn_choice[id] = 0;
+		client_print(id, print_chat, "[STRATEGY] You respawn at your side's first barracks.");
+		return true;
+	}
+	if (!spawn_usable(h, side))
+	{
+		client_print(id, print_chat, "[STRATEGY] Spawn point %d is not one of your side's, or cannot take anybody now.", h);
+		return false;
+	}
+	g_spawn_choice[id] = h;
+	new kind[16];
+	spawn_kind_name(g_sp_kind[h], kind, charsmax(kind));
+	client_print(id, print_chat, "[STRATEGY] You respawn at the %s %d.", kind, h);
+	return true;
+}
+
+spawn_kind_name(kind, out[], len)
+{
+	switch (kind)
+	{
+		case ST_SPAWN_BARRACKS:
+		{
+			copy(out, len, "Barracks");
+		}
+		case ST_SPAWN_RADIO:
+		{
+			copy(out, len, "Radio");
+		}
+		case ST_SPAWN_APC:
+		{
+			copy(out, len, "APC");
+		}
+		default:
+		{
+			copy(out, len, "Spawn");
+		}
+	}
+}
+
+/* ---- the sandstorm timer --------------------------------------------------------------------------- */
+
+/*
+ * A Strategy map asks for sandstorms (h9_weather "sandstorm" in its mapconfig), but h9_weather follows the server's season, so in
+ * winter they hardly come. Every st_sandstorm_every minutes (0: the weather is left alone) this sends h9_weather_set sandstorm
+ * for st_sandstorm_for minutes, then h9_weather_set auto. Only on a Strategy map (this tick runs only there).
+ */
+storm_tick(Float:now)
+{
+	new every = get_pcvar_num(g_cv_storm_every);
+	if (g_storm_end > 0.0 && now >= g_storm_end)
+	{
+		g_storm_end = 0.0;
+		server_cmd("h9_weather_set auto");
+	}
+	if (every <= 0)
+	{
+		g_storm_next = 0.0;
+		return;
+	}
+	if (g_storm_next <= 0.0)
+	{
+		g_storm_next = now + float(every) * 60.0;
+		return;
+	}
+	if (now >= g_storm_next && g_storm_end <= 0.0)
+	{
+		new mins = max(get_pcvar_num(g_cv_storm_for), 1);
+		server_cmd("h9_weather_set sandstorm %d", mins);
+		g_storm_end = now + float(mins) * 60.0;
+		g_storm_next = now + float(every) * 60.0;
+	}
+}
+
+/* ---- the neutral defenders ------------------------------------------------------------------------ */
+
+/// A zone's defenders sent to msscript: st_neutral_defenders soldiers of side 99, ST_DEF_EACH a post, posts on a ring about its middle.
+defenders_on(z)
+{
+	new want = get_pcvar_num(g_cv_def_count);
+	if (want <= 0 || g_zone_def_on[z])
+	{
+		return;
+	}
+	new kind[16];
+	get_pcvar_string(g_cv_def_kind, kind, charsmax(kind));
+	if (!equali(kind, "soldiers") && !g_def_mutant_told)
+	{
+		g_def_mutant_told = true;
+		log_amx("[STRATEGY] st_neutral_kind %s: msscript cannot yet put a mutant at a zone, so the defenders are soldiers.", kind);
+	}
+	new posts = (want + ST_DEF_EACH - 1) / ST_DEF_EACH;
+	new left = want, sent = 0;
+	for (new k = 0; k < posts; k++)
+	{
+		new post = free_post();
+		if (!post)
+		{
+			log_amx("[STRATEGY] zone %c: no msscript guard post is free for its defenders.", g_zone_letter[z] ? g_zone_letter[z] : '?');
+			break;
+		}
+		new Float:at[3];
+		new Float:yaw = float(k) * 360.0 / float(posts);
+		at[0] = g_zone_org[z][0];
+		at[1] = g_zone_org[z][1];
+		at[2] = g_zone_org[z][2];
+		if (posts > 1)
+		{
+			new Float:ring = g_zone_rad[z] * 0.35;
+			at[0] += floatcos(yaw, degrees) * ring;
+			at[1] += floatsin(yaw, degrees) * ring;
+		}
+		stand_on_floor(at);
+		new count = min(left, ST_DEF_EACH);
+		new model[96];
+		neutral_model(model, charsmax(model));
+		left -= count;
+		g_post_zone[post] = z;
+		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d %s %d - ^"Wasteland Defender^"", post, at[0], at[1], at[2], yaw + 180.0, ST_NEUTRAL, model, count);
+		sent += count;
+	}
+	g_zone_def_on[z] = sent > 0;
+	g_zone_def_seen[z] = false;
+}
+
+/*
+ * st_neutral_model as msscript names a post's model: a player model's folder ("soldier", models/player/soldier/soldier.mdl) or a
+ * path to a .mdl, the way a guards.ini post's model word is read. msscript dresses a soldier in it only when it precached it as the
+ * map started, from a post line of the map's guards.ini (configs\arp\maps\<map>\guards.ini, "model soldier"); else it gives
+ * them a Proletarian's.
+ */
+neutral_model(out[], len)
+{
+	new word[64];
+	get_pcvar_string(g_cv_def_model, word, charsmax(word));
+	trim(word);
+	if (!word[0] || containi(word, " ") != -1)
+	{
+		copy(word, charsmax(word), "soldier");
+	}
+	if (containi(word, ".mdl") != -1)
+	{
+		copy(out, len, word);
+	}
+	else
+	{
+		formatex(out, len, "models/player/%s/%s.mdl", word, word);
+	}
+}
+
+/// A zone's defenders called off: their posts go, and the soldiers walk off and go once nobody sees them.
+defenders_off(z)
+{
+	for (new post = 1; post <= ST_DEF_POSTS; post++)
+	{
+		if (g_post_zone[post] == z)
+		{
+			server_cmd("msscript_guard_post %d off", post);
+			g_post_zone[post] = 0;
+		}
+	}
+	g_zone_def_on[z] = false;
+}
+
+defenders_all_off()
+{
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_def_on[z])
+		{
+			defenders_off(z);
+		}
+		g_zone_def[z] = 0;
+		g_zone_def_back[z] = 0.0;
+	}
+}
+
+free_post()
+{
+	for (new post = ST_DEF_POSTS; post >= 1; post--)
+	{
+		if (!g_post_zone[post])
+		{
+			return post;
+		}
+	}
+	return 0;
+}
+
+/// A standing player's origin above the floor under at (msscript's posts are given as one).
+stand_on_floor(Float:at[3])
+{
+	new Float:from[3], Float:to[3], Float:hit[3];
+	from[0] = at[0];
+	from[1] = at[1];
+	from[2] = at[2] + 256.0;
+	to[0] = at[0];
+	to[1] = at[1];
+	to[2] = at[2] - 1024.0;
+	new tr = create_tr2();
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, tr);
+	new Float:frac;
+	get_tr2(tr, TR_flFraction, frac);
+	if (frac < 1.0)
+	{
+		get_tr2(tr, TR_vecEndPos, hit);
+		at[2] = hit[2] + 37.0;
+	}
+	free_tr2(tr);
+}
+
+/*
+ * Each second: the defenders alive inside each zone (msscript's soldiers: noise1 ms_guard, team 99, iuser3 their post), which is
+ * what stops a capture, and those alive anywhere. A zone whose posted defenders are all dead is CLEARED: its posts are called off,
+ * so msscript does not bring them back by itself. With st_neutral_respawn above 0, a neutral zone with no defenders gets its full
+ * set back once no player of either side has been inside it for that many seconds (STRATEGY.txt 12.5).
+ */
+defenders_tick(Float:now)
+{
+	new alive[ST_MAX_ZONES + 1];
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		g_zone_def[z] = 0;
+	}
+	if (g_phase < ST_PHASE_COUNTDOWN || g_phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new ent = -1;
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "noise1", "ms_guard")) > 0)
+	{
+		if (!pev_valid(ent) || pev(ent, pev_team) != ST_NEUTRAL || pev(ent, pev_deadflag) != DEAD_NO)
+		{
+			continue;
+		}
+		new Float:hp;
+		pev(ent, pev_health, hp);
+		new post = pev(ent, pev_iuser3);
+		if (hp <= 0.0 || post < 1 || post > ST_DEF_POSTS || !g_post_zone[post])
+		{
+			continue;
+		}
+		new z = g_post_zone[post];
+		alive[z]++;
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		if (in_zone(z, at))
+		{
+			g_zone_def[z]++;
+		}
+	}
+	new back = get_pcvar_num(g_cv_def_respawn);
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_def_on[z])
+		{
+			if (alive[z] > 0)
+			{
+				g_zone_def_seen[z] = true;
+			}
+			else if (g_zone_def_seen[z])
+			{
+				defenders_off(z);   // cleared
+				g_zone_def_back[z] = (back > 0 && g_zone_owner[z] == 0) ? now + float(back) : 0.0;
+			}
+			continue;
+		}
+		if (g_zone_def_back[z] <= 0.0 || g_zone_owner[z] != 0 || g_phase != ST_PHASE_PLAY)
+		{
+			continue;
+		}
+		if (players_in_zone(z) > 0)
+		{
+			g_zone_def_back[z] = now + float(max(back, 1));   // the wait starts again while anyone is inside
+		}
+		else if (now >= g_zone_def_back[z])
+		{
+			g_zone_def_back[z] = 0.0;
+			defenders_on(z);
+		}
+	}
+}
+
+bool:in_zone(z, const Float:at[3])
+{
+	new Float:dx = at[0] - g_zone_org[z][0], Float:dy = at[1] - g_zone_org[z][1];
+	return dx * dx + dy * dy <= g_zone_rad[z] * g_zone_rad[z];
+}
+
+/// Living players of either side inside a zone.
+players_in_zone(z)
+{
+	new n = 0;
+	new maxp = get_maxplayers();
+	new Float:at[3];
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_alive(id) || !side_of(id))
+		{
+			continue;
+		}
+		pev(id, pev_origin, at);
+		if (in_zone(z, at))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/* ---- the AI soldiers' foes ------------------------------------------------------------------------ */
+
+/// arp_h9_guard_foes, "1:<ids>;2:<ids>": each side's soldiers shoot the living players and bots of the other team. Also notes who is dead.
+public task_foes()
+{
+	if (!g_active)
+	{
+		return;
+	}
+	new maxp = get_maxplayers();
+	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
+	{
+		for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+		{
+			if (is_user_connected(id) && !is_user_alive(id) && side_of(id))
+			{
+				g_was_dead[id] = true;
+			}
+		}
+	}
+	if (!get_pcvar_num(g_cv_foes) || !g_cv_foes_out)
+	{
+		return;
+	}
+	new out[ST_FOES_LEN], len = 0;
+	for (new s = 1; s <= 3; s++)
+	{
+		// 3 here is the neutral defenders' list, side 99: every living player of either team
+		len += formatex(out[len], charsmax(out) - len, "%s%d:", s == 1 ? "" : ";", s == 3 ? ST_NEUTRAL : s);
+		new bool:first = true;
+		for (new id = 1; id <= maxp && id < ST_SLOTS && len < charsmax(out) - 8; id++)
+		{
+			new t = is_user_alive(id) ? foe_team(id) : 0;
+			if (t < 1 || (s < 3 && t != 3 - s))
+			{
+				continue;
+			}
+			len += formatex(out[len], charsmax(out) - len, "%s%d", first ? "" : ",", id);
+			first = false;
+		}
+	}
+	set_pcvar_string(g_cv_foes_out, out);
+}
+
+/* ---- what the players see ------------------------------------------------------------------------- */
+
+refresh_line()
+{
+	if (!g_active)
+	{
+		return;
+	}
+	switch (g_phase)
+	{
+		case ST_PHASE_VOTE:
+		{
+			tsm_hud_line("COMMANDER VOTE");
+		}
+		case ST_PHASE_COUNTDOWN:
+		{
+			tsm_hud_line("STRATEGY -- GET READY");
+		}
+		case ST_PHASE_PLAY:
+		{
+			tsm_hud_line("STRATEGY");
+		}
+		default:
+		{
+			tsm_hud_line("");
+		}
+	}
+}
+
+/// tsm_pres_prog for the card and the bots: "zones1/zones2/zones/nodes1/nodes2/nodes".
+publish_progress()
+{
+	if (g_phase < ST_PHASE_VOTE)
+	{
+		return;
+	}
+	new prog[48];
+	formatex(prog, charsmax(prog), "%d/%d/%d/%d/%d/%d", zones_of(1), zones_of(2), g_zone_n, nodes_of(1), nodes_of(2), g_node_n);
+	tsm_set_progress(prog);
+}
+
+/// Each player's lines until the client's HUD strip comes (M1, client.dll): credits, tickets, commander, zones and refineries, votes, holds.
+hud_tick(Float:now)
+{
+	if (!get_pcvar_num(g_cv_hud) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new maxp = get_maxplayers();
+	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
+	new text[320], cname[32];
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_human(id))
+		{
+			continue;
+		}
+		new s = side_of(id);
+		if (s < 1)
+		{
+			continue;
+		}
+		if (g_commander[s])
+		{
+			get_user_name(g_commander[s], cname, charsmax(cname));
+		}
+		else
+		{
+			copy(cname, charsmax(cname), "(empty)");
+		}
+		new len = formatex(text, charsmax(text), "CREDITS %d   COMMANDER %s%s^nZONES %d-%d   REFINERIES %d-%d",
+			g_pool[s], cname, g_commander[s] == id ? " (you)" : "", zones_of(s), zones_of(3 - s), nodes_of(s), nodes_of(3 - s));
+		if (g_resp_mode == ST_RESPAWN_TICKETS)
+		{
+			len += formatex(text[len], charsmax(text) - len, "   TICKETS %d", tsm_pool_get(s));
+		}
+		if (g_vote_stage[s] != VS_NONE)
+		{
+			len += formatex(text[len], charsmax(text) - len, "^nCOMMANDER VOTE %ds (.vote, .volunteer)", max(floatround(g_vote_end[s] - now), 0));
+		}
+		if (g_mut_open[s])
+		{
+			len += formatex(text[len], charsmax(text) - len, "^nMUTINY %ds (.vote)", max(floatround(g_mut_end[s] - now), 0));
+		}
+		if (!g_resp_open[s] && g_phase == ST_PHASE_PLAY)
+		{
+			len += formatex(text[len], charsmax(text) - len, barracks_ready(s) ? "^nNO CREDITS FOR A RESPAWN -- NOBODY RESPAWNS" : "^nNO BARRACKS -- NOBODY RESPAWNS");
+		}
+		for (new t = 1; t <= 2; t++)
+		{
+			if (g_hold[t] > 0 && hold > 0)
+			{
+				new left = max(hold - g_hold[t], 0);
+				new who[48];
+				side_name(t, who, charsmax(who));
+				strtoupper(who);
+				len += formatex(text[len], charsmax(text) - len, "^n%s: TOTAL VICTORY IN %d:%02d", who, left / 60, left % 60);
+			}
+		}
+		set_hudmessage(200, 170, 255, 0.02, 0.22, 0, 0.0, 1.1, 0.0, 0.1, -1);
+		ShowSyncHudMsg(id, g_hud_sync, "%s", text);
+	}
+}
+
+chat_all(const fmt[], any:...)
+{
+	new msg[192];
+	vformat(msg, charsmax(msg), fmt, 2);
+	client_print(0, print_chat, "%s", msg);
+}
+
+chat_side(side, const fmt[], any:...)
+{
+	new msg[192];
+	vformat(msg, charsmax(msg), fmt, 3);
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (is_human(id) && side_of(id) == side)
+		{
+			client_print(id, print_chat, "%s", msg);
+		}
+	}
+}
+
+chat_side_but(side, skip, const msg[])
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (id != skip && is_human(id) && side_of(id) == side)
+		{
+			client_print(id, print_chat, "%s", msg);
+		}
+	}
+}
+
+/* ---- the admin's commands --------------------------------------------------------------------------- */
+
+public cmd_status(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new names[6][12] = { "off", "lobby", "vote", "countdown", "play", "end" };
+	console_print(id, "[STRATEGY] build %s, map %s, claimed %d, core %d, phase %s, respawn mode %d (0 credits, 1 tickets, 2 free), cost %d",
+		ST_BUILD, g_mapname, g_active, g_have_core, names[clamp(g_phase, 0, 5)], g_resp_mode, respawn_cost());
+	new cname[32], kind[16];
+	for (new s = 1; s <= 2; s++)
+	{
+		cname[0] = 0;
+		if (g_commander[s])
+		{
+			get_user_name(g_commander[s], cname, charsmax(cname));
+		}
+		console_print(id, "  side %d: commander %s, credits %d, tickets %d, zones %d, refineries %d, buildings %d of %d standing, truck %s, barracks %d, respawns %s, vote stage %d, mutiny %d, goals held %ds",
+			s, cname[0] ? cname : "(empty)", g_pool[s], tsm_pool_get(s), zones_of(s), nodes_of(s), buildings_alive(s), buildings_placed(s),
+			g_truck_placed[s] ? (g_truck_alive[s] ? "standing" : "destroyed") : "none", barracks_ready(s), g_resp_open[s] ? "open" : "shut",
+			g_vote_stage[s], g_mut_open[s], g_hold[s]);
+	}
+	console_print(id, "  zones %d, nodes %d, goals %d (all at once, held %ds), timelimit %d min", g_zone_n, g_node_n, win_flags(),
+		get_pcvar_num(g_cv_win_hold), get_pcvar_num(g_cv_timelimit));
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		console_print(id, "  zone %d %c %s: held by %d (taking %d), base %d, start %d, r %.0f, h %.0f, links %s (mask %d), defenders %d%s", z, g_zone_letter[z] ? g_zone_letter[z] : '?',
+			g_zone_name[z], g_zone_owner[z], g_zone_taker[z], g_zone_base[z], g_zone_start[z], g_zone_rad[z], g_zone_height[z], g_zone_linkstr[z], g_zone_links[z],
+			g_zone_def[z], g_zone_def_on[z] ? " (posted)" : "");
+	}
+	for (new b = 1; b <= 2; b++)
+	{
+		if (g_base_have[b])
+		{
+			console_print(id, "  base %d at %.0f %.0f %.0f, yaw %.0f, barracks %s", b, g_base_org[b][0], g_base_org[b][1], g_base_org[b][2], g_base_yaw[b], g_base_has_barracks[b] ? "given" : "600 in front of the truck");
+		}
+	}
+	for (new n = 1; n <= g_node_n; n++)
+	{
+		console_print(id, "  node %d: refinery of side %d, richness %.2f, zone %d, %s", n, g_node_owner[n], g_node_rich[n], g_node_zone[n], node_pays(n) ? "paying" : "not paying");
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h])
+		{
+			spawn_kind_name(g_sp_kind[h], kind, charsmax(kind));
+			console_print(id, "  spawn %d: side %d, %s, %s, at %.0f %.0f %.0f", h, g_sp_side[h], kind,
+				g_sp_ready[h] ? "ready" : "not ready", g_sp_org[h][0], g_sp_org[h][1], g_sp_org[h][2]);
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// amx_st_commander <player> (his side), or amx_st_commander 0 <side> to empty that chair.
+public cmd_set_cmdr(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 2))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[32], sarg[4];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, sarg, charsmax(sarg));
+	if (equal(arg, "0"))
+	{
+		new side = str_to_num(sarg);
+		console_print(id, admin_set_commander(side, 0) ? "[STRATEGY] The chair is empty." : "[STRATEGY] Give the side: amx_st_commander 0 <1|2>.");
+		return PLUGIN_HANDLED;
+	}
+	new who = cmd_target(id, arg, CMDTARGET_ALLOW_SELF | CMDTARGET_NO_BOTS);
+	if (!who)
+	{
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, admin_set_commander(side_of(who), who) ? "[STRATEGY] Done." : "[STRATEGY] That player is on no side, or this is no Strategy map.");
+	return PLUGIN_HANDLED;
+}
+
+bool:admin_set_commander(side, who)
+{
+	if (side < 1 || side > 2 || !g_active)
+	{
+		return false;
+	}
+	if (who && (!is_human(who) || side_of(who) != side))
+	{
+		return false;
+	}
+	g_vote_stage[side] = VS_NONE;
+	set_commander(side, who);
+	after_vote();
+	return true;
+}
+
+public cmd_credits(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 3))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[16];
+	read_argv(1, arg, charsmax(arg));
+	new side = str_to_num(arg);
+	read_argv(2, arg, charsmax(arg));
+	if (side < 1 || side > 2 || !g_active)
+	{
+		console_print(id, "[STRATEGY] The side is 1 or 2, on a Strategy map.");
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, "[STRATEGY] Side %d has %d credit(s).", side, pool_change(side, str_to_num(arg)));
+	return PLUGIN_HANDLED;
+}
+
+public cmd_end(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 2))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[8];
+	read_argv(1, arg, charsmax(arg));
+	new w = str_to_num(arg);
+	if (w < 0 || w > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		console_print(id, "[STRATEGY] No match to end, or the side is not 0, 1 or 2.");
+		return PLUGIN_HANDLED;
+	}
+	finish(w, 0);
+	return PLUGIN_HANDLED;
+}
+
+/* ---- the natives ------------------------------------------------------------------------------------- */
+
+bool:valid_side(side)
+{
+	return side == 1 || side == 2;
+}
+
+public nat_active(plugin, params)
+{
+	return g_active;
+}
+
+public nat_side(plugin, params)
+{
+	new id = get_param(1);
+	return g_active ? side_of(id) : 0;
+}
+
+public nat_play_time(plugin, params)
+{
+	new id = get_param(1);
+	return (g_active && id >= 1 && id < ST_SLOTS) ? g_played[id] : 0;
+}
+
+public nat_is_bot(plugin, params)
+{
+	new id = get_param(1);
+	return id >= 1 && id < ST_SLOTS && is_user_connected(id) && is_user_bot(id);
+}
+
+public nat_phase(plugin, params)
+{
+	return g_phase;
+}
+
+public nat_end(plugin, params)
+{
+	new w = get_param(1);
+	if (w < 0 || w > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return 0;
+	}
+	finish(w, get_param(2));
+	return 1;
+}
+
+public nat_play_seconds(plugin, params)
+{
+	if (g_phase != ST_PHASE_PLAY)
+	{
+		return 0;
+	}
+	return floatround(get_gametime() - g_play_start, floatround_floor);
+}
+
+public nat_commander(plugin, params)
+{
+	new side = get_param(1);
+	return valid_side(side) ? g_commander[side] : 0;
+}
+
+public nat_is_commander(plugin, params)
+{
+	new id = get_param(1);
+	if (!g_active || id < 1 || id >= ST_SLOTS)
+	{
+		return 0;
+	}
+	new side = side_of(id);
+	return valid_side(side) && g_commander[side] == id;
+}
+
+public nat_commander_set(plugin, params)
+{
+	return admin_set_commander(get_param(1), get_param(2));
+}
+
+public nat_pool_get(plugin, params)
+{
+	new side = get_param(1);
+	return valid_side(side) ? g_pool[side] : 0;
+}
+
+public nat_pool_add(plugin, params)
+{
+	new side = get_param(1);
+	if (!g_active || !valid_side(side))
+	{
+		return 0;
+	}
+	return pool_change(side, get_param(2));
+}
+
+public nat_pool_spend(plugin, params)
+{
+	new id = get_param(1);
+	new amount = get_param(2);
+	if (!g_active || id < 1 || id >= ST_SLOTS || g_phase != ST_PHASE_PLAY)
+	{
+		return 0;
+	}
+	new side = side_of(id);
+	if (!valid_side(side) || !St_CanSpend(g_pool[side], amount, g_commander[side] == id, get_pcvar_num(g_cv_reserve)))
+	{
+		return 0;
+	}
+	pool_change(side, -amount);
+	return 1;
+}
+
+public nat_tickets_get(plugin, params)
+{
+	new side = get_param(1);
+	return (g_active && valid_side(side)) ? tsm_pool_get(side) : 0;
+}
+
+public nat_tickets_add(plugin, params)
+{
+	new side = get_param(1);
+	if (!g_active || !valid_side(side))
+	{
+		return 0;
+	}
+	return tickets_change(side, get_param(2));
+}
+
+public nat_zone_register(plugin, params)
+{
+	if (g_zone_n >= ST_MAX_ZONES)
+	{
+		return 0;
+	}
+	new z = ++g_zone_n;
+	get_array_f(1, g_zone_org[z], 3);
+	g_zone_rad[z] = get_param_f(2);
+	g_zone_owner[z] = 0;
+	g_zone_taker[z] = 0;
+	g_zone_letter[z] = 0;
+	g_zone_name[z][0] = 0;
+	g_zone_height[z] = 192.0;
+	g_zone_linkstr[z][0] = 0;
+	g_zone_links[z] = 0;
+	g_zone_base[z] = 0;
+	g_zone_start[z] = 0;
+	return z;
+}
+
+public nat_zone_report(plugin, params)
+{
+	new z = get_param(1), owner = get_param(2), taker = get_param(3);
+	if (z < 1 || z > g_zone_n || owner < 0 || owner > 2 || taker < 0 || taker > 2)
+	{
+		return 0;
+	}
+	new was = g_zone_owner[z];
+	g_zone_owner[z] = owner;
+	g_zone_taker[z] = taker;
+	if (was == 0 && owner != 0)
+	{
+		defenders_off(z);   // taken: its defenders are gone for good, or until it is neutral again (st_neutral_respawn)
+		g_zone_def_back[z] = 0.0;
+	}
+	else if (was != 0 && owner == 0 && g_zone_base[z] == 0 && g_phase == ST_PHASE_PLAY)
+	{
+		new back = get_pcvar_num(g_cv_def_respawn);
+		g_zone_def_back[z] = (back > 0) ? get_gametime() + float(back) : 0.0;
+	}
+	return 1;
+}
+
+public nat_zone_owner(plugin, params)
+{
+	new z = get_param(1);
+	return (z >= 1 && z <= g_zone_n) ? g_zone_owner[z] : -1;
+}
+
+public nat_zone_count(plugin, params)
+{
+	return g_zone_n;
+}
+
+public nat_zone_find(plugin, params)
+{
+	new l[4];
+	get_string(1, l, charsmax(l));
+	return zone_by_letter(toupper(l[0]));
+}
+
+public nat_zone_info(plugin, params)
+{
+	new z = get_param(1);
+	if (z < 1 || z > g_zone_n)
+	{
+		return 0;
+	}
+	set_string(2, g_zone_name[z], get_param(3));
+	set_array_f(4, g_zone_org[z], 3);
+	set_float_byref(5, g_zone_rad[z]);
+	set_float_byref(6, g_zone_height[z]);
+	set_param_byref(7, g_zone_base[z]);
+	set_param_byref(8, g_zone_start[z]);
+	return g_zone_letter[z] ? g_zone_letter[z] : '?';
+}
+
+public nat_zone_links(plugin, params)
+{
+	new z = get_param(1);
+	return (z >= 1 && z <= g_zone_n) ? g_zone_links[z] : 0;
+}
+
+public nat_zone_can_take(plugin, params)
+{
+	new z = get_param(1), side = get_param(2);
+	if (z < 1 || z > g_zone_n || !valid_side(side))
+	{
+		return 0;
+	}
+	return St_ZoneTakeable(g_zone_links[z], held_mask(side), g_zone_owner[z], g_zone_def[z]);
+}
+
+public nat_zone_defenders(plugin, params)
+{
+	new z = get_param(1);
+	return (z >= 1 && z <= g_zone_n) ? g_zone_def[z] : 0;
+}
+
+public nat_node_info(plugin, params)
+{
+	new n = get_param(1);
+	if (n < 1 || n > g_node_n)
+	{
+		return 0;
+	}
+	set_array_f(2, g_node_org[n], 3);
+	set_float_byref(3, g_node_rich[n]);
+	set_param_byref(4, g_node_zone[n]);
+	set_param_byref(5, g_node_home[n]);
+	set_string(6, g_node_name[n], get_param(7));
+	return 1;
+}
+
+public nat_base_info(plugin, params)
+{
+	new side = get_param(1);
+	if (!valid_side(side) || !g_base_have[side])
+	{
+		return 0;
+	}
+	set_array_f(2, g_base_org[side], 3);
+	set_float_byref(3, g_base_yaw[side]);
+	set_array_f(4, g_base_barracks[side], 4);
+	set_float_byref(5, g_base_radius[side]);
+	return g_base_has_barracks[side] ? 2 : 1;
+}
+
+public nat_node_register(plugin, params)
+{
+	if (g_node_n >= ST_MAX_NODES)
+	{
+		return 0;
+	}
+	new n = ++g_node_n;
+	get_array_f(1, g_node_org[n], 3);
+	new Float:rich = get_param_f(2);
+	g_node_rich[n] = (rich > 0.0) ? rich : 1.0;
+	g_node_zone[n] = get_param(3);
+	g_node_owner[n] = 0;
+	g_node_tname[n][0] = 0;
+	g_node_name[n][0] = 0;
+	g_node_zletter[n] = (g_node_zone[n] >= 1 && g_node_zone[n] <= g_zone_n) ? g_zone_letter[g_node_zone[n]] : 0;
+	g_node_home[n] = 0;
+	return n;
+}
+
+public nat_node_report(plugin, params)
+{
+	new n = get_param(1), owner = get_param(2);
+	if (n < 1 || n > g_node_n || owner < 0 || owner > 2)
+	{
+		return 0;
+	}
+	g_node_owner[n] = owner;
+	return 1;
+}
+
+public nat_node_owner(plugin, params)
+{
+	new n = get_param(1);
+	return (n >= 1 && n <= g_node_n) ? g_node_owner[n] : -1;
+}
+
+public nat_node_count(plugin, params)
+{
+	return g_node_n;
+}
+
+public nat_node_free_near(plugin, params)
+{
+	new Float:at[3];
+	get_array_f(1, at, 3);
+	new Float:best = get_param_f(2);
+	new pick = 0;
+	for (new n = 1; n <= g_node_n; n++)
+	{
+		if (g_node_owner[n])
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(at, g_node_org[n]);
+		if (d <= best)
+		{
+			best = d;
+			pick = n;
+		}
+	}
+	return pick;
+}
+
+public nat_building_register(plugin, params)
+{
+	new side = get_param(1);
+	if (!valid_side(side) || g_bld_n >= ST_MAX_BUILDINGS)
+	{
+		return 0;
+	}
+	new b = ++g_bld_n;
+	g_bld_side[b] = side;
+	g_bld_ent[b] = get_param(2);
+	g_bld_kind[b] = get_param(3);
+	g_bld_cost[b] = max(get_param(4), 0);
+	g_bld_alive[b] = true;
+	return b;
+}
+
+public nat_building_report(plugin, params)
+{
+	new b = get_param(1);
+	if (b < 1 || b > g_bld_n)
+	{
+		return 0;
+	}
+	g_bld_alive[b] = get_param(2) != 0;
+	return 1;
+}
+
+public nat_building_count(plugin, params)
+{
+	new side = get_param(1);
+	return valid_side(side) ? buildings_alive(side) : 0;
+}
+
+public nat_truck_register(plugin, params)
+{
+	new side = get_param(1);
+	if (!valid_side(side))
+	{
+		return 0;
+	}
+	g_truck_placed[side] = true;
+	g_truck_alive[side] = true;
+	g_truck_ent[side] = get_param(2);
+	g_truck_deployed[side] = get_param(3) != 0;
+	return 1;
+}
+
+public nat_truck_report(plugin, params)
+{
+	new side = get_param(1);
+	if (!valid_side(side) || !g_truck_placed[side])
+	{
+		return 0;
+	}
+	g_truck_alive[side] = get_param(2) != 0;
+	g_truck_deployed[side] = get_param(3) != 0;
+	return 1;
+}
+
+public nat_truck_alive(plugin, params)
+{
+	new side = get_param(1);
+	return valid_side(side) && g_truck_placed[side] && g_truck_alive[side];
+}
+
+public nat_spawn_add(plugin, params)
+{
+	new side = get_param(1), kind = get_param(2);
+	if (!valid_side(side) || kind < ST_SPAWN_BARRACKS || kind > ST_SPAWN_APC)
+	{
+		return 0;
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h])
+		{
+			continue;
+		}
+		g_sp_used[h] = true;
+		g_sp_side[h] = side;
+		g_sp_kind[h] = kind;
+		g_sp_ready[h] = false;
+		get_array_f(3, g_sp_org[h], 3);
+		g_sp_yaw[h] = get_param_f(4);
+		g_sp_ent[h] = get_param(5);
+		return h;
+	}
+	return 0;
+}
+
+public nat_spawn_remove(plugin, params)
+{
+	new h = get_param(1);
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h])
+	{
+		return 0;
+	}
+	g_sp_used[h] = false;
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (g_spawn_choice[id] == h)
+		{
+			g_spawn_choice[id] = 0;
+		}
+	}
+	respawn_update(g_sp_side[h]);
+	return 1;
+}
+
+public nat_spawn_report(plugin, params)
+{
+	new h = get_param(1);
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h])
+	{
+		return 0;
+	}
+	g_sp_ready[h] = get_param(2) != 0;
+	respawn_update(g_sp_side[h]);
+	return 1;
+}
+
+public nat_spawn_list(plugin, params)
+{
+	new side = get_param(1), most = get_param(3);
+	new list[ST_MAX_SPAWNS], n = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS && n < most && n < ST_MAX_SPAWNS; h++)
+	{
+		if (spawn_usable(h, side))
+		{
+			list[n++] = h;
+		}
+	}
+	if (n > 0)
+	{
+		set_array(2, list, n);
+	}
+	return n;
+}
+
+public nat_spawn_info(plugin, params)
+{
+	new h = get_param(1);
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h])
+	{
+		return 0;
+	}
+	set_param_byref(2, g_sp_side[h]);
+	set_param_byref(3, g_sp_kind[h]);
+	set_param_byref(4, g_sp_ready[h]);
+	set_array_f(5, g_sp_org[h], 3);
+	return 1;
+}
+
+public nat_can_respawn(plugin, params)
+{
+	return can_respawn(get_param(1));
+}
+
+public nat_respawn_mode(plugin, params)
+{
+	set_param_byref(1, respawn_cost());
+	return g_resp_mode;
+}
+
+public nat_spawn_choice(plugin, params)
+{
+	new id = get_param(1);
+	return (id >= 1 && id < ST_SLOTS) ? g_spawn_choice[id] : 0;
+}
+
+public nat_spawn_choose(plugin, params)
+{
+	new id = get_param(1);
+	if (!g_active || id < 1 || id >= ST_SLOTS || !is_user_connected(id))
+	{
+		return 0;
+	}
+	new h = get_param(2);
+	if (h != 0 && !spawn_usable(h, side_of(id)))
+	{
+		return 0;
+	}
+	g_spawn_choice[id] = h;
+	return 1;
+}

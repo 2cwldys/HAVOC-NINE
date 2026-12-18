@@ -1182,6 +1182,9 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(modeFor("h9_as_lift", ""), "Assault");
     assert.equal(modeFor("H9_AS_Drainage", "match"), "Assault", "the map's name before match");
     assert.equal(modeFor("anything", "assault"), "Assault");
+    assert.equal(modeFor("h9_st_slagvale", ""), "Strategy");
+    assert.equal(modeFor("H9_ST_Slagvale", "match"), "Strategy", "the map's name before match");
+    assert.equal(modeFor("anything", "strategy"), "Strategy");
     assert.equal(modeFor("h9_ctf_drainage", ""), "Capture the Flag", "H9's own flag mode, by its map name");
     assert.equal(modeFor("H9_CTF_Drainage", "match"), "Capture the Flag", "the map's name before match");
     assert.equal(modeFor("anything", "ctf"), "Capture the Flag");
@@ -1206,6 +1209,7 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(keyFromDescription("Siege 2/5"), "siege");
     assert.equal(keyFromDescription("Capture the Uplink"), "uplink");
     assert.equal(keyFromDescription("Assault"), "assault");
+    assert.equal(keyFromDescription("Strategy"), "strategy");
     assert.equal(keyFromDescription("Capture the Flag"), "ctf");
     assert.equal(keyFromDescription("The Specialists"), "");
     assert.equal(keyFromDescription("Legacy Roleplay"), "legacy");
