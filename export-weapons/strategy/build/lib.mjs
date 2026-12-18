@@ -98,8 +98,80 @@ function paintAtlas(L, paint, level) {
   return { width: ATLAS, height: ATLAS, rgb };
 }
 
+// ---- the packed layout (layout: "packed", the buildings'): each texture laid out on its own triangles, in six zones, one for
+// each way a face looks (+x, -x, +y, -y, +z, -z), packed into its atlas (`size` square, 256 by default) at the finest texel that
+// fits. So a texture worn by a small part is painted finely, the front of a wall is painted apart from its back, and a roof's
+// underside apart from its top. The paint is told the way as a fifth argument: paint(axis, A, B, level, sign), sign +1 or -1.
+// A zone's `weights` scale its texel (the default gives the undersides, which nobody sees, a quarter of the detail).
+const DIRS = [["x", 1], ["x", -1], ["y", 1], ["y", -1], ["z", 1], ["z", -1]];
+const PAD = 2;
+const dirOf = (n) => {
+  const k = dominant(n);
+  return 2 * k + (n[k] >= 0 ? 0 : 1);
+};
+/** Shelf-packs rectangles [w, h] (pixels, padding in) into a square of `size`: their corners, or null if they do not fit. */
+function shelf(rects, size) {
+  const order = rects.map((r, i) => i).filter((i) => rects[i]).sort((i, j) => rects[j][1] - rects[i][1]);
+  const at = [];
+  let x = 0, y = 0, row = 0;
+  for (const i of order) {
+    const [w, h] = rects[i];
+    if (w > size) return null;
+    if (x + w > size) { x = 0; y += row; row = 0; } // prettier-ignore
+    if (y + h > size) return null;
+    at[i] = [x, y];
+    x += w;
+    row = Math.max(row, h);
+  }
+  return at;
+}
+export function packedLayout(tris, size = ATLAS, weights = [1, 1, 1, 1, 1, 0.25]) {
+  const lo = DIRS.map(() => [Infinity, Infinity]), hi = DIRS.map(() => [-Infinity, -Infinity]);
+  for (const t of tris) {
+    const d = dirOf(normalOf(t)), [a, b] = PAIR[DIRS[d][0]];
+    for (const c of t) {
+      lo[d][0] = Math.min(lo[d][0], c.p[a]); lo[d][1] = Math.min(lo[d][1], c.p[b]); // prettier-ignore
+      hi[d][0] = Math.max(hi[d][0], c.p[a]); hi[d][1] = Math.max(hi[d][1], c.p[b]); // prettier-ignore
+    }
+  }
+  const used = DIRS.map((_, d) => lo[d][0] <= hi[d][0]);
+  const rectsAt = (texel) => DIRS.map((_, d) => used[d] ? [0, 1].map((k) => Math.ceil((hi[d][k] - lo[d][k]) / (texel / weights[d]) + 0.5) + 2 * PAD) : null); // prettier-ignore
+  // the finest texel that fits: a bisection on its size
+  let fine = 1e-3, coarse = 1;
+  while (!shelf(rectsAt(coarse), size)) if ((coarse *= 2) > 1e7) throw new Error(`packedLayout: the zones do not fit a ${size} atlas`);
+  for (let i = 0; i < 40; i++) {
+    const mid = (fine + coarse) / 2;
+    if (shelf(rectsAt(mid), size)) coarse = mid;
+    else fine = mid;
+  }
+  const texel = coarse, rects = rectsAt(texel), at = shelf(rects, size);
+  const zones = DIRS.map((dir, d) => used[d] ? { axis: dir[0], sign: dir[1], lo: lo[d], texel: texel / weights[d], x: at[d][0], y: at[d][1], w: rects[d][0], h: rects[d][1] } : null); // prettier-ignore
+  return { size, zones, texel };
+}
+const packedUV = (P, p, n) => {
+  const z = P.zones[dirOf(n)], [a, b] = PAIR[z.axis];
+  return [(z.x + PAD + 0.5 + (p[a] - z.lo[0]) / z.texel) / P.size, (z.y + PAD + 0.5 + (p[b] - z.lo[1]) / z.texel) / P.size];
+};
+function paintPacked(P, paint, level) {
+  const S2 = P.size, rgb = new Uint8Array(S2 * S2 * 3);
+  for (const z of P.zones) {
+    if (!z) continue;
+    for (let j = 0; j < z.h; j++)
+      for (let i = 0; i < z.w; i++) {
+        // the padding repeats the zone's edge, so a filtered texel at a face's border does not take another zone's colour
+        const ii = Math.min(Math.max(i - PAD, 0), z.w - 2 * PAD - 1), jj = Math.min(Math.max(j - PAD, 0), z.h - 2 * PAD - 1);
+        const A = z.lo[0] + ii * z.texel, B = z.lo[1] + jj * z.texel;
+        const c = paint(z.axis, A, B, level, z.sign);
+        const at = ((z.y + j) * S2 + z.x + i) * 3;
+        for (let k = 0; k < 3; k++) rgb[at + k] = Math.max(0, Math.min(255, Math.round(c[k] * 255)));
+      }
+  }
+  return { width: S2, height: S2, rgb };
+}
+
 /** Writes the model: parts as meshes of their textures, the skin families, the check, the file. */
-export function propMdl({ name, parts, textures, bodypart = "body" }) {
+export function propMdl({ name, parts, textures, bodypart = "body", layout = "shared" }) {
+  if (layout === "packed") return packedMdl({ name, parts, textures, bodypart });
   const all = parts.flatMap((p) => p.tris);
   const L = layoutOf(all);
   const families = Math.max(...Object.values(textures).map((t) => t.suffixes.length));
@@ -129,6 +201,46 @@ export function propMdl({ name, parts, textures, bodypart = "body" }) {
   const warnings = [...report.warnings, ...report.errors.map((e) => `ERROR ${e}`)];
   const size = [0, 1, 2].map((k) => L.hi[k] - L.lo[k]);
   return { mdl, size, triangles: all.length, families, warnings, report };
+}
+
+/** propMdl with the packed layout: each texture's own atlas (its `size`, 256 by default), from its own triangles. */
+function packedMdl({ name, parts, textures, bodypart }) {
+  const all = parts.flatMap((p) => p.tris);
+  const L = layoutOf(all);
+  const families = Math.max(...Object.values(textures).map((t) => t.suffixes.length));
+  const worn = {}, P = {};
+  const familyTex = Array.from({ length: families }, () => ({}));
+  for (const [key, t] of Object.entries(textures)) {
+    const tris = parts.filter((p) => p.tex === key).flatMap((p) => p.tris);
+    if (!tris.length) continue;
+    P[key] = packedLayout(tris, t.size ?? ATLAS, t.weights);
+    for (let f = 0; f < families; f++) {
+      if (f > 0 && t.suffixes[f] === undefined) continue;
+      const file = `${t.file}${t.suffixes[f] ?? ""}.bmp`;
+      const tex = { ...indexed(paintPacked(P[key], (axis, A, B, level, sign) => t.paint(axis, A, B, f, sign), f), file), flags: t.flags ?? 0 };
+      if (f === 0) worn[key] = tex;
+      else familyTex[f] = { ...familyTex[f], [`${t.file}.bmp`]: tex };
+    }
+  }
+  const meshes = Object.keys(P).map((key) => ({
+    texture: worn[key],
+    tris: parts.filter((p) => p.tex === key).flatMap((p) => p.tris.map((t) => {
+      const n = normalOf(t);
+      return t.map((c) => ({ p: c.p, uv: packedUV(P[key], c.p, n) }));
+    })),
+  }));
+  const mdl = buildMdl({
+    name: `${name}.mdl`,
+    bodyparts: [{ name: bodypart, models: [{ name, meshes }] }],
+    skins: families > 1 ? familyTex.slice(1) : undefined,
+    smooth: 40,
+    quiet: true,
+  });
+  const report = check(mdl, "goldsrc");
+  const warnings = [...report.warnings, ...report.errors.map((e) => `ERROR ${e}`)];
+  const size = [0, 1, 2].map((k) => L.hi[k] - L.lo[k]);
+  const textureCount = Object.keys(P).reduce((s, k) => s + 1 + Math.max(0, textures[k].suffixes.length - 1), 0);
+  return { mdl, size, triangles: all.length, families, warnings, report, textureCount };
 }
 
 /** Writes the built model into the strategy folder, and prints what the check said. */

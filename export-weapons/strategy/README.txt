@@ -8,19 +8,22 @@ Nothing is copied from any other game's art, names or designs.
 The models (sizes in units, about an inch; a player is 72 tall)
 ==================================================================
 
-  st_barrier.mdl     Barricade: concrete jersey barrier. 96 long, 24 wide at the foot, 40 tall. 20 triangles.
-                     Skins: 0 intact, 1 damaged (cracks, chips to the base, soot), 2 wrecked (heavy scorch, holes, rust).
-                     Olive top, a hazard band across the upper slope.
+  st_barrier.mdl     Barricade: concrete jersey barrier. 96 long, 24 wide at the foot, 40 tall. 116 triangles.
+                     Skins: 0 intact, 1 damaged (cracks, chips to the base, soot, strikes), 2 wrecked (heavy scorch, holes, rust).
+                     Olive top, a hazard band across the upper slope, chamfered ends, forklift slots, two lifting loops, a
+                     stencilled number and an orange reflector.
 
   st_sandbags.mdl    Barricade: sandbag wall. 64 long, 18 deep (two bags), 40 tall (four courses of 10). 720 triangles.
-                     Skins: 0 intact, 1 damaged (torn canvas shows the sand), 2 wrecked (scorched, holed). Olive and khaki sacks.
+                     Skins: 0 intact, 1 damaged (torn canvas shows the sand), 2 wrecked (scorched, holed). Olive and khaki sacks,
+                     each bag a little different in size and sag, tied ends, dirt splashed up.
 
-  st_hedgehog.mdl    Barricade: steel tank-trap hedgehog. 48 wide, 43 deep, 39 tall (three crossed girders on foot plates).
-                     116 triangles.
+  st_hedgehog.mdl    Barricade: steel tank-trap hedgehog. 48 wide, 43 deep, 39 tall (three crossed girders of angle iron, an L
+                     section, on foot plates, gussets at the hub, a hazard band near each top). 260 triangles.
                      Skins: 0 intact, 1 damaged (rust, worn olive), 2 wrecked (heavy rust, scorch).
 
-  st_scrapwall.mdl   Barricade: scrap-metal wall panel. 96 long, 8.5 thick (the loose scrap), 72 tall. 688 triangles.
-                     Posts, four corrugated sheets (olive and grey), braces, a sill and top rail, loose scrap plates.
+  st_scrapwall.mdl   Barricade: scrap-metal wall panel. 96 long, 8.5 thick (the loose scrap), 72 tall. 708 triangles.
+                     Posts, four corrugated sheets a little off plumb (olive, grey, rusted, one hazard-painted with a stencil),
+                     braces, a sill and top rail, loose scrap plates. Three textures (sheets, frame, scrap).
                      Skins: 0 intact, 1 damaged (rust blooms), 2 wrecked (heavy rust, scorch).
 
   st_node.mdl        Resource node: a glowing crystalline-ore vent in the ground. 125.5 wide (a 64 radius), 42 tall at the
@@ -111,27 +114,43 @@ The buildings (HAVOC 9 Strategy: st_build's models, export-weapons\strategy\buil
 =====================================================================================
 Made by buildings\ (lib.mjs, one script per building, models.mjs writes them, previews.mjs draws them). They go to
 ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where st_build finds them and stops using its placeholders.
-  st_barracks.mdl   384 long, 256 wide, 160 tall (with the flag). Bunkhouse of corrugated steel, gable roof, sandbag berms,
-                    team flag on a pole. 876 triangles.
-  st_refinery.mdl   126 square, 96 tall. Open deck over the node (its opening shows the vent), tanks, pumping rig, pipes, a
-                    glowing core (fullbright). 984 triangles.
-  st_armory.mdl     128 long, 92 wide, 90 tall. Container open at the front: a weapon rack, ammo crates, armour plates.
-  st_tower.mdl      64 by 60 with its sandbags, 78 tall. MG Tower: sandbag ring, braced legs, a rail, a team housing and
-                    shield, the barrel. The turret does not turn in the model.
-  st_lab.mdl        152 long, 122 wide, 150 tall. Research Lab: module, team roof, dark glass, a parabolic dish on a pedestal
-                    and a mast to 150.
+  st_barracks.mdl   384 long, 256 wide, 160 tall (with the flag). Bunkhouse of ribbed steel on a plinth under an arched roof (a
+                    barrel vault), a sandbagged entrance porch at -x, blast walls along the sides, propped window shutters (some
+                    windows lit), a side door, roof cowls and a stove pipe, a generator at +x, the team flag. 3044 triangles.
+  st_refinery.mdl   126 square, 96 tall. A deck round an octagonal well over the node (the vent shows through), an extraction
+                    hood in the side's colour on four splayed legs with its stack and a glowing collar, two tanks with ladders
+                    and team bands, a pump skid, flanged pipe runs, a rail, lit corner lamps. 2192 triangles.
+  st_armory.mdl     128 long, 92 wide, 90 tall. Up-armoured container open at -x: sloped armour plates on its sides, a
+                    chamfered roof, a hazard door frame and a sign board, the lit inside with a rifle rack and crates. 714 triangles.
+  st_tower.mdl      64 by 60 with its sandbags, 78 tall. MG Tower: a sandbag ring, splayed legs braced in X, a ladder, a platform
+                    with a sloped armour skirt and rail, the gun (jacket, muzzle, ammo box) behind an angled shield in the side's
+                    colour. The gun does not turn in the model. 1812 triangles.
+  st_lab.mdl        152 long, 122 wide, 150 tall. Research Lab: panelled module on a plinth, a raked band of lit glazing, a
+                    roof edged in the side's colour, an airlock porch, lit windows, cooling units, gas bottles, a dish on a
+                    pedestal, a lattice mast to 150 with a beacon. 1416 triangles.
+  st_factory.mdl    The Vehicle Factory (docs\STRATEGY.txt 5.1, 8.10.9). A hall 300 x 224 under a sawtooth roof (three north-
+                    light teeth), a steel roll-up shutter raised over a 200 x 144 opening onto the lit hall, a steel portal,
+                    hazard jamb guards, bollards and amber lamps; a lit two-storey control room (-y front) and a plant room with
+                    two stacks (+y back); H-section columns on sloped feet; an apron out to x 330 under the roll-out point
+                    (ST_FACTORY_PAD 320); a crane runway cantilevered over it on tie rods with a bridge, hoist and hook. 486 x
+                    292 x 252 overall. 2702 triangles.
+  st_depot.mdl      The Repair and Refit Depot. A service yard (128 x 224): fuel island under a canopy (pumps in the side's
+                    colour, lit read-outs), two horizontal fuel tanks, a parts store, hose reels, a light mast with a lit lamp bar,
+                    a rail; a yellow knuckle-boom crane reaching out over the bay. The bay: a flat apron in front with the parking
+                    box (the side's colour, hazard corners, chevrons, a stencil) centred on ST_DEPOT_PAD (240), sized for the tank
+                    (316 x 196 inside: its hull 301 x 171; the gun reaches over the apron's end). 494 x 244 x 175 overall. 1944 triangles.
   st_charge.mdl     16 long, 12 wide, 9 tall. Demolition block charge with a fullbright red lamp. NOT loaded by st_build (see below).
-Each building model is about 2 to 3 MB: nine skin families of 256-square textures.
+Each building model is 3 to 5 MB: nine skin families of 256-square textures (a few smaller ones, and the lit glass and lamps
+one picture for every family). The buildings and barricades use build\lib.mjs's packed layout: each texture laid out on its own
+triangles, one zone for each way a face looks (+x, -x, +y, -y, +z, -z), packed at the finest texel that fits, so small parts
+are painted finely and a wall's front is painted apart from its back.
 
 THE SKINS. Each building has nine skin families: skin = 3 * team + stage.
   team   0 neutral grey, 1 MSR blue, 2 Insurrection red (the side number: 1 MSR, 2 Insurrection; as st_beacon)
   stage  0 intact, 1 damaged (cracks, chips, soot), 2 heavily damaged (heavy scorch, holes, rust)
   So neutral is 0, 1, 2; MSR 3, 4, 5; Insurrection 6, 7, 8. The charge has one family (0).
-  st_build (St_StageSkin) uses only the stage: 0 at 75% health and up, 1 from 75 down to 25%, 2 under 25% and the wreck.
-  Today it shows skin 0, 1 or 2 only, so the buildings are neutral grey until st_build adds the side:
-      skin = 3 * side + stage    (side 1 MSR, 2 Insurrection; a neutral building keeps side 0)
-  That is one line in st_build's building spawn (the model's pev_skin), and the team colour then shows on the roof, the bands,
-  the flag and the tower's housing. Until then the team families are in the file and not used.
+  st_build (build_skin) shows 3 * side + stage on the seven base buildings when their art model is loaded (St_StageSkin: stage
+  0 at 75% health and up, 1 from 75 down to 25%, 2 under 25% and the wreck); a neutral building keeps side 0.
 
 NOT MADE, AND WHY
   - A frame model: st_build draws an unfinished building with the SAME model, see-through and tinted in its side's colour
@@ -140,29 +159,19 @@ NOT MADE, AND WHY
     at models/h9/strategy/st_charge.mdl (it is precached only if st_build precaches it).
   - The blinking light: a model cannot blink. The lamp is fullbright; the plugin should flash it (a renderamt or a second skin).
 
-SIZES AGAINST st_build's collision boxes (g_khx, g_khy, g_khz in st_build.sma). The models are at the sizes in the brief, and
-st_build's boxes are not. They should be made to match before the game uses these models:
-  building     model (x y z)           st_build box (half x, half y, height)
-  barracks     384 x 256 x 160         96, 96, 150 (192 x 192)   -- the brief's barracks is twice the box in x
-  refinery     126 x 126 x 96          64, 64, 100
-  armory       128 x 92 x 90           64, 64, 120
-  tower        64 x 60 x 78            16, 16, 52                -- the box is much smaller than the tower
-  lab          152 x 122 x 150         80, 80, 150
-These boxes are the collision the game uses; the models above are not clipped to them.
+SIZES AGAINST st_build's collision boxes (g_khx, g_khy, g_khz in st_build.sma: half x, half y, height):
+  barracks 192 128 160, refinery 63 63 96, armory 64 46 90, tower 32 30 78, lab 76 61 150 (the models' own sizes).
+  factory  160 144 176: the hall with its control room and plant room, to the eaves. The apron (2.5 high, driven on) and the
+           crane runway (186 up) stand outside the box on purpose; so do the roof's teeth, vents and stacks above 176.
+  depot    64 112 100: the service yard. The bay in front (flat, driven on: the vehicles park on it) and the crane's jib
+           (overhead) stand outside the box on purpose.
 
 Building (run from the repository root)
-  node export-weapons\strategy\buildings\models.mjs     the six buildings into ts\models\h9\strategy\
-  node export-weapons\strategy\buildings\previews.mjs   the pictures: per building, a sheet of all nine skins in front, side and
-                                                        three-quarter, and a scene beside a 72-unit player (default
-                                                        --out: the scratchpad's strategy_buildings)
+  node export-weapons\strategy\buildings\models.mjs     the buildings into ts\models\h9\strategy\
+  node export-weapons\strategy\buildings\previews.mjs   the pictures (heavy-job lock): per building a sheet of all nine skins,
+                                                        a scene with a TS player (merc.mdl) and, for the factory and depot,
+                                                        the tank in its doorway or on its bay, in each side's colours, and
+                                                        four other views (--only st_factory,...; default --out: the
+                                                        scratchpad's strategy_buildings). Copies of the scenes are kept
+                                                        in buildings\previews\.
 
-Wanted (art requests; st_build stands placeholders until they exist)
-=====================================================================
-  st_factory.mdl    The Vehicle Factory (docs\STRATEGY.txt 5.1, 8.10.9): 320 long, 256 wide, about 200 tall (st_build's footprint
-                    160 x 128 half sizes, 200 high, the model's front along +x). A vehicle hall of corrugated steel with a wide
-                    roll-up door on its +x face, a crane beam, fuel drums; the vehicles roll out onto a pad 320 in front of its
-                    middle (ST_FACTORY_PAD), so the door faces that way. Nine skins as the other base buildings (3 x side +
-                    damage: 0..2 neutral, 3..5 MSR, 6..8 Insurgent). Placeholder now: models/arp/craftbench.mdl at 3.5.
-  st_depot.mdl      The Repair and Refit Depot: a 192-square concrete slab about 16 tall with a gantry or a tool shed on its back
-                    edge; vehicles park 240 in front of its middle (ST_DEPOT_PAD). Nine skins likewise. Placeholder now:
-                    models/tsm_tpad_1.mdl at 3.0.
