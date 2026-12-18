@@ -5,6 +5,7 @@ STRATEGY MODE VEHICLES -- one folder each, on a shared library
   apc\      st_apc.mdl, st_apc_wreck.mdl           the armoured personnel carrier, its wreck upright and rolled over (apc\README.txt)
   truck\    st_truck.mdl, st_truck_wreck.mdl       the supply truck and its burnt wreck (truck\README.txt)
   buggy\    st_buggy.mdl, st_buggy_wreck.mdl       the light buggy (its crew as bodyparts) and its wreck, upright and rolled (buggy\README.txt)
+  arty\     st_arty.mdl, st_arty_wreck.mdl         the self-propelled howitzer, its legs and spade, and its wreck (arty\README.txt)
   lib\      the library every vehicle is built with
   run.mjs   the build: node run.mjs <vehicle> [model] [mdl] [render] [previews] [--previews <folder>]
 

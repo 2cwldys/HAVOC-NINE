@@ -66,6 +66,9 @@ struct Seated
 	int flags = 0;
 	int speed = 0;
 	float aim[3] = {0, 0, 0};
+	// the artillery's (8.4): its deploy (255 none of that kind) and how far along (255 done), the gunner's target (255 his aim) and its
+	// mark's kind, the marks there are, the range, why it cannot fire, the flight in tenths, the splash's radius
+	int dep = 255, depShare = 255, target = 255, targetKind = 0, marks = 0, range = 0, why = 0, flight = 0, splash = 0;
 	bool hasHud = false;
 };
 Seated s_s;
@@ -154,6 +157,15 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 	s_s.speed = READ_SHORT();
 	for (float& a : s_s.aim)
 		a = (float)READ_SHORT();
+	s_s.dep = READ_BYTE();
+	s_s.depShare = READ_BYTE();
+	s_s.target = READ_BYTE();
+	s_s.targetKind = READ_BYTE();
+	s_s.marks = READ_BYTE();
+	s_s.range = READ_SHORT();
+	s_s.why = READ_BYTE();
+	s_s.flight = READ_BYTE();
+	s_s.splash = READ_SHORT();
 	s_s.hasHud = true;
 	return 1;
 }
@@ -295,7 +307,7 @@ void Frame(cl_entity_t* e, const float* viewangles, float frametime)
 	}
 	Turret server;
 	TurretOf(e, t, server.yaw, server.pitch);
-	s_bLaying = TurretSeat(t, s_s.occupied | (1u << s_s.seat)) == s_s.seat;
+	s_bLaying = TurretSeat(t, s_s.occupied | (1u << s_s.seat)) == s_s.seat && !t.indirect; // the artillery's gun is laid on its arc by the server
 	if (!s_bLaying)
 	{
 		s_iTuEnt = 0;
@@ -426,9 +438,31 @@ public:
 			}
 		}
 
+		if (t.indirect && s_s.hasHud && s_s.dep == 2 && (s_s.aim[0] != 0 || s_s.aim[1] != 0 || s_s.aim[2] != 0))
+		{
+			const bool ok = s_s.why == ARTY_OK;
+			const int r = ok ? (s_s.ready[0] >= 255 ? 90 : 255) : 255, g = ok ? 255 : 80, b = ok ? 90 : 60;
+			float scr[3], pt[3];
+			for (int k = 0; k < 24; k++)
+			{
+				const float a = k * (2 * 3.14159265f / 24);
+				pt[0] = s_s.aim[0] + cosf(a) * s_s.splash;
+				pt[1] = s_s.aim[1] + sinf(a) * s_s.splash;
+				pt[2] = s_s.aim[2] + 4;
+				if (0 == gEngfuncs.pTriAPI->WorldToScreen(pt, scr))
+					FillRGBA((int)((1.0f + scr[0]) * W / 2) - 1, (int)((1.0f - scr[1]) * H / 2) - 1, 3, 3, r, g, b, 200);
+			}
+			if (0 == gEngfuncs.pTriAPI->WorldToScreen(s_s.aim, scr))
+			{
+				const int gx = (int)((1.0f + scr[0]) * W / 2), gy = (int)((1.0f - scr[1]) * H / 2);
+				FillRGBA(gx - 10, gy, 21, 2, r, g, b, 230);
+				FillRGBA(gx, gy - 10, 2, 21, r, g, b, 230);
+			}
+		}
+
 		// the panel: bottom left, over where TS's health would be
 		const int pw = 300, x = 24;
-		int y = H - 24 - line * (5 + t.nSeats / 2 + 1);
+		int y = H - 24 - line * (5 + t.nSeats / 2 + 1 + (SlowDeploy(t) ? 1 : 0) + (t.indirect ? 2 : 0));
 		FillRGBA(x - 8, y - 6, pw + 16, H - y - 12, 0, 0, 0, 90);
 		char text[160];
 		snprintf(text, sizeof(text), "%s - %s", t.title, me.name);
@@ -466,6 +500,36 @@ public:
 				Bar(x + 220, y + 2, 70, line - 4, s_s.ready[k] / 255.0f, ready ? 120 : 255, ready ? 230 : 170, 60);
 				y += line + 2;
 			}
+			if (SlowDeploy(t) && s_s.dep != 255)
+			{
+				// the artillery's legs: travel, going down (how far), deployed, packing up
+				static const char* const states[4] = {"Travelling (Q: deploy)", "Deploying", "Deployed", "Packing up"};
+				const int dep = s_s.dep < 4 ? s_s.dep : 0;
+				const bool moving = dep == 1 || dep == 3;
+				gHUD.DrawHudString(x, y, x + pw, states[dep], dep == 2 ? 140 : 255, dep == 2 ? 255 : 210, dep == 2 ? 140 : 90);
+				if (moving)
+					Bar(x + 150, y + 2, 140, line - 4, s_s.depShare / 255.0f, 255, 210, 90);
+				y += line + 2;
+			}
+			if (t.indirect && w[0] >= 0 && s_s.dep == 2)
+			{
+				// the gunner's target and the arc to it (8.4): his aim or a mark; the range and the flight, or why it cannot fire
+				static const char* const kinds[6] = {"", "attack mark", "move mark", "defend mark", "order mark", "rally mark"};
+				if (s_s.target == 255)
+					snprintf(text, sizeof(text), "Target: your aim   [attack2] %s", s_s.marks ? "next mark" : "no marks");
+				else
+					snprintf(text, sizeof(text), "Target: %s (slot %d)   [attack2] next", kinds[s_s.targetKind >= 1 && s_s.targetKind <= 5 ? s_s.targetKind : 0],
+						s_s.target + 1);
+				gHUD.DrawHudString(x, y, x + pw + 120, text, 230, 230, 230);
+				y += line + 2;
+				static const char* const whys[5] = {"", "No target", "Too close", "Out of range", "No arc reaches it"};
+				if (s_s.why == ARTY_OK)
+					snprintf(text, sizeof(text), "Range %d   flight %.1f s   %s", s_s.range, s_s.flight / 10.0f, s_s.ready[0] >= 255 ? "READY" : "loading");
+				else
+					snprintf(text, sizeof(text), "%s (range %d)", whys[s_s.why >= 1 && s_s.why <= 4 ? s_s.why : 1], s_s.range);
+				gHUD.DrawHudString(x, y, x + pw + 120, text, s_s.why == ARTY_OK ? 160 : 255, s_s.why == ARTY_OK ? 255 : 120, s_s.why == ARTY_OK ? 160 : 90);
+				y += line + 2;
+			}
 			if (me.role == ROLE_DRIVER)
 			{
 				snprintf(text, sizeof(text), "Speed %d%s", abs(s_bPredicted ? (int)s_flShownSpeed : s_s.speed), (s_s.flags & VHUD_DEPLOYED) ? "  (deployed)" : "");
@@ -488,7 +552,8 @@ public:
 			sx += 74;
 		}
 		y += line + 2;
-		gHUD.DrawHudString(x, y, x + pw, "1-8 seat   use: out   R: camera", 150, 150, 150);
+		gHUD.DrawHudString(x, y, x + pw, SlowDeploy(t) && me.role != ROLE_PASSENGER ? "1-8 seat   use: out   R: camera   Q: deploy" : "1-8 seat   use: out   R: camera",
+			150, 150, 150);
 		int waiting, corrections;
 		float error;
 		if (Value(s_cvDebug, 0) != 0 && H9VehPred_Debug(&waiting, &corrections, &error))
@@ -595,6 +660,14 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 {
 	if (!H9Veh_InSeat() || gEngfuncs.Con_IsVisible() || !binding)
 		return false;
+	if (0 == strcmp(binding, "+alt1") || 0 == strcmp(binding, "-alt1"))
+	{
+		// Q (and the middle mouse): the artillery's deploy, for its driver or gunner (h9_vehicle.cpp VehicleAct)
+		const Type& t = TypeOf(s_s.type);
+		if (down && binding[0] == '+' && SlowDeploy(t) && t.seats[s_s.seat].role != ROLE_PASSENGER)
+			ServerCmd("h9_veh_act deploy");
+		return true;
+	}
 	if (0 == strcmp(binding, "+reload"))
 	{
 		if (down)

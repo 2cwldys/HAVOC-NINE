@@ -86,6 +86,7 @@
 #define ST_FVEH_APC        2
 #define ST_FVEH_TRUCK      3
 #define ST_FVEH_BUGGY      4
+#define ST_FVEH_ARTY       5
 
 /// The chassis's base cost (8.9.1).
 stock St_ChassisCost(c)
@@ -399,12 +400,16 @@ stock St_ChassisNeeds(c)
 	return 0;
 }
 
-/// The reTS vehicle a chassis is built as (ST_FVEH_*): 0 while no vehicle of it exists yet (the artillery, the walker, the helicopters).
+/// The reTS vehicle a chassis is built as (ST_FVEH_*): 0 while no vehicle of it exists yet (the walker, the helicopters).
 stock St_ChassisType(c)
 {
 	if (c == ST_CH_BUGGY)
 	{
 		return ST_FVEH_BUGGY;
+	}
+	if (c == ST_CH_ARTILLERY)
+	{
+		return ST_FVEH_ARTY;
 	}
 	if (c == ST_CH_APC)
 	{
@@ -806,7 +811,7 @@ stock bool:St_HasResearch(mask, item)
 
 // Why a design may not be saved, requested or built (St_DesignCheck); ST_DCHK_OK when it may.
 #define ST_DCHK_OK          0
-#define ST_DCHK_CHASSIS     1    // no such chassis, or no vehicle of it yet (the artillery, walker, helicopters: later passes)
+#define ST_DCHK_CHASSIS     1    // no such chassis, or no vehicle of it yet (the walker, helicopters: later passes)
 #define ST_DCHK_ENGINE      2    // no such engine
 #define ST_DCHK_PLATES      3    // a facing over the chassis's plates, or below 0
 #define ST_DCHK_SLOT        4    // a weapon in a slot the chassis lacks, or too big for it, or the artillery gun off the artillery
@@ -1333,10 +1338,10 @@ stock St_TruckDriver(commander)
 #define ST_ROLE_GUN        3    // a gun of his own (the tank's commander and his pintle MG)
 #define ST_ROLE_PASSENGER  4    // rides; fires nothing
 
-/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy 2 (reTS's h9_vehicle_calc.h).
+/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy and the artillery 2 (reTS's h9_vehicle_calc.h).
 stock St_VehSeats(type)
 {
-	if (type == ST_FVEH_BUGGY)
+	if (type == ST_FVEH_BUGGY || type == ST_FVEH_ARTY)
 	{
 		return 2;
 	}

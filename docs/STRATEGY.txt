@@ -996,7 +996,7 @@ guesses.
   - AI driving (a bot in a driver's seat following waypoints); msscript soldiers in seats (msscript needs an
     order that parks and hides the body: a soldier is no player, so reTS's seats cannot hold it).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
-  - The Mech walker (8.5), the artillery piece (8.4), helicopters (M4). The buggy and open seats: 8.10.11.
+  - The Mech walker (8.5), helicopters (M4). The buggy, open seats and the artillery piece: 8.10.11.
 
 8.10.9 As built: the factory, the command truck and AI seats (M3, second pass)
   THE RULES as arithmetic are include\st_factory.inc (tools\strategy\st_factory.test.mjs: 13 tests): the parts
@@ -1069,6 +1069,36 @@ guesses.
   a second. Built at the factory (.request buggy, 136 credits; St_ChassisType: the buggy chassis is reTS's
   buggy), and by an admin's amx_st_vehicle buggy. Its sounds: buggy_idle.wav and buggy_rev.wav (a small petrol
   engine), tools\make-vehicle-sounds.py.
+  THE ARTILLERY (reTS h9_veh_arty, type 5; mp.dll change 86; its model export-weapons\strategy\vehicles\arty): 8.4 and
+  8.9.7's stock Artillery, SELF-PROPELLED (simpler to drive to a firing spot and away than a towed piece, and one
+  vehicle for the factory's caps): a wheeled 6x6, 383 a second, hull 1000 and 1/1/1 plates (1600), a howitzer in a
+  gun house at the rear. Seats: 1 Driver, 2 Gunner.
+  - DEPLOY: Q (or the middle mouse) for its driver or gunner, or st_vehicle_act(id, "deploy"), standing still:
+    st_arty_deploy (6) seconds to lower the two legs and the spade, the same to pack up; from the first moment of a
+    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). Not deployed,
+    the gun rests in its travel lock over the cab and cannot fire.
+  - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
+    the commander's attack marks (unless st_arty_radar 1: 8.4 wants a Radar Mast for them, and none is built yet) and
+    the players' order marks (st_units' dots: the spotters'). attack2 picks the next (his aim, then each mark in slot
+    order). st_vehicles hands reTS the side's marks as they change (h9_veh_marks).
+  - THE ARC: the shell flies 4 s at the least range (st_arty_min, 2000) up to 6 s at the most (st_arty_max, 10000):
+    near it is lobbed high, far it is sent long and flatter, flattened to the gun's 70 degrees when steeper; nearer or
+    farther it says so and does not fire. The gun lays itself on the arc (24 degrees a second round, 12 up; over the
+    cab never under +2.5) and fires on attack once laid and loaded (st_arty_rate, 6 s). Each shell lands within
+    st_arty_spread (150) of the mark at the greatest range, less nearer. The shell's place is worked out from its
+    launch, so it lands where the arc said; into the sky it flies on unseen until it comes back under it.
+  - THE WARNING: 1.5 seconds before it lands an incoming whistle is heard round the mark (arty_whistle.wav).
+  - THE BLAST: st_arty_damage (300) within st_arty_radius (400), whole to a quarter of the radius, then down to
+    nothing (the Mech rocket's falloff, TSExplosion); a double burst, a column of smoke and earth, the ground shaking
+    for those within three radii; the kill feed's "Artillery". Firing: the flash, smoke out of the brake, dust off the
+    ground, the report heard far, the crew's and those near's screens shaken, the recoil; the reload's sound before the
+    next. Its gunner's HUD: the legs' state, his target and its kind, the range, the flight or why it cannot fire,
+    and where the shells will land marked on the ground with the splash's ring.
+  - The commander builds it at a factory once Ballistics is researched (.request artillery, 700 credits; cap 2). Its
+    sounds: arty_idle, arty_rev, arty_fire, arty_whistle, arty_impact, arty_deploy, arty_reload. An RCBot in its
+    gunner's seat fires at what it aims at (its own aim) when in range.
+  - A vehicle's top speed is now always a whole eighth (WireTop), as H9VehSt carries it: a top that was not (the
+    artillery's, many a factory design's) had its driver's client corrected now and then.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------

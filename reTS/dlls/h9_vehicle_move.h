@@ -682,7 +682,7 @@ struct Track
 // within what the server's turret could be behind by (three tenths of a second of turning and a little), so the two never part.
 inline void TurretFollow(const Type& t, Turret& shown, const Turret& server, float wantYaw, float wantPitch, float dt)
 {
-	TurretStep(shown, wantYaw, wantPitch, t.traverse, t.elevate, t.gunMin, t.gunMax, dt);
+	TurretStepOf(t, shown, wantYaw, wantPitch, dt);
 	const float slackYaw = t.traverse * 0.3f + 3, slackPitch = t.elevate * 0.3f + 2;
 	const float dy = AngleDiff(shown.yaw, server.yaw);
 	if (fabsf(dy) > slackYaw)

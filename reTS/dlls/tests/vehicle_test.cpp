@@ -30,6 +30,7 @@ static void Expect(bool ok, const char* what)
 }
 
 static bool Near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
+static float Dist2(V3 a, V3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 static bool NearV(V3 a, V3 b, float tol) { return Near(a.x, b.x, tol) && Near(a.y, b.y, tol) && Near(a.z, b.z, tol); }
 
 static void TestTable()
@@ -481,6 +482,86 @@ static void TestBuggy()
 	Expect(q.m.speed > t.m.speed * 1.8f, "it gets away far quicker than the tank");
 }
 
+// The artillery (8.4): its row, the arc to a mark (exact, in range, flattened for the gun), the spread, the gun's floor over the cab,
+// the deploy's progress.
+static void TestArty()
+{
+	const Type& a = TypeOf(TYPE_ARTY);
+	Expect(TypeByClassname("h9_veh_arty") == TYPE_ARTY && TypeByName("arty") == TYPE_ARTY && TypeByName("Artillery") == TYPE_ARTY,
+		"h9_veh_arty, \"arty\" and \"artillery\" are the artillery");
+	Expect(TypeByName("artiller") == TYPE_NONE && TypeByName("artillerys") == TYPE_NONE, "but not a part of its long name, or more");
+	Expect(a.indirect && SlowDeploy(a) && a.nSeats == 2 && a.seats[1].turret && a.weapons[0].kind == WPN_ARTY, "the artillery: deploys, its gunner lays the howitzer");
+	Expect(!SlowDeploy(TypeOf(TYPE_APC)) && !SlowDeploy(TypeOf(TYPE_TRUCK)) && !TypeOf(TYPE_TANK).indirect, "the others deploy at once and fire along their look");
+	Expect(Near(TypeTop(a), 383.3f, 1), "the stock artillery: 400 x (1.25 - 0.5 x 7/12) = 383");
+	Expect(WireTop(TypeTop(a)) == 383.375f && WireTop(465) == 465 && WireTop(-0.06f) == 0, "the top a vehicle drives at is a whole eighth, as the wire carries it");
+	Health h;
+	HealthInit(h, a.hull, a.plates, a.plateArmour);
+	Expect(Near(HealthMax(h), 1600, 0.01f), "1000 hull and 1/1/1 plates: 1600");
+	const float g = GRAVITY * a.weapons[0].gravity;
+	// exact: the shell's own flight lands on the mark, at every range and height
+	const V3 from = Make(0, 0, 110);
+	const V3 marks[] = {Make(2000, 0, 0), Make(5000, 3000, 200), Make(-7000, -7000, -300), Make(0, 9990, 600), Make(2500, 100, 1500)};
+	bool exact = true, inTime = true, inGun = true;
+	for (const V3& m : marks)
+	{
+		const ArtyShot s = ArtySolve(from, m, g, 2000, 10000, a.gunMax);
+		if (s.why != ARTY_OK)
+		{
+			exact = false;
+			continue;
+		}
+		exact = exact && Len(Sub(ArtyAt(from, s.vel, g, s.time), m)) < 0.5f;
+		inTime = inTime && s.time >= 2.0f && s.time <= ARTY_T_FAR + 0.01f;
+		inGun = inGun && s.pitch <= a.gunMax + 0.01f && s.pitch > 0;
+	}
+	Expect(exact, "the arc's flight ends on the mark, to half a unit, near and far, high and low");
+	Expect(inTime, "every flight lasts 2 to 6 seconds (8.4: 3 to 6, a high mark sooner)");
+	Expect(inGun, "and the gun can be laid on every one of them");
+	const ArtyShot nearShot = ArtySolve(from, Make(2100, 0, 0), g, 2000, 10000, a.gunMax), farShot = ArtySolve(from, Make(9900, 0, 0), g, 2000, 10000, a.gunMax);
+	Expect(nearShot.pitch > farShot.pitch + 10 && nearShot.time < farShot.time, "near it lobs high and soon, far it sends long and flatter");
+	Expect(Near(farShot.time, ARTY_T_FAR, 0.05f), "at the greatest range the flight is 6 seconds");
+	Expect(ArtySolve(from, Make(1999, 0, 0), g, 2000, 10000, a.gunMax).why == ARTY_NEAR, "nearer than st_arty_min: too close");
+	Expect(ArtySolve(from, Make(10001, 0, 0), g, 2000, 10000, a.gunMax).why == ARTY_FAR, "farther than st_arty_max: out of range");
+	Expect(ArtySolve(from, Make(2100, 0, 9000), g, 2000, 10000, a.gunMax).why == ARTY_STEEP, "a mark far above the gun's highest arc: none reaches it");
+	const ArtyShot steep = ArtySolve(from, Make(2100, 0, 900), g, 2000, 10000, 45);
+	Expect(steep.why == ARTY_OK && steep.pitch <= 45.01f && Len(Sub(ArtyAt(from, steep.vel, g, steep.time), Make(2100, 0, 900))) < 0.5f,
+		"too steep for a gun that rises 45: flattened to 45, and still on the mark");
+	Expect(Near(ArtySolve(from, Make(0, 5000, 0), g, 2000, 10000, a.gunMax).yaw, 90, 0.01f), "its way: the mark's bearing");
+	// the spread
+	bool within = true;
+	for (int i = 0; i < 50; i++)
+	{
+		const V3 p = ArtySpread(Make(1000, 1000, 50), 5000, 10000, 150, (i % 7) / 6.0f, (i % 11) / 10.0f);
+		within = within && Dist2(p, Make(1000, 1000, 50)) <= 75.01f && Near(p.z, 50, 0.001f);
+	}
+	Expect(within, "at half the greatest range a shell lands within half the spread of its mark");
+	Expect(Len(Sub(ArtySpread(Make(5, 6, 7), 0, 10000, 150, 1, 1), Make(5, 6, 7))) < 0.001f, "at no range, on the mark");
+	// the gun over the cab
+	Expect(Near(GunFloor(a, 0), 2.5f, 0.001f) && Near(GunFloor(a, 25), 2.5f, 0.001f) && Near(GunFloor(a, 30), -5, 0.001f) && Near(GunFloor(a, 180), -5, 0.001f),
+		"the artillery's gun keeps 2.5 up within 26 degrees of ahead, -5 elsewhere");
+	Expect(Near(GunFloor(TypeOf(TYPE_TANK), 0), -10, 0.001f), "the tank's has no floor but its limit");
+	Turret tu;
+	tu.yaw = 60;
+	tu.pitch = -5;
+	TurretStepOf(a, tu, 0, -5, 0.1f);
+	Expect(Near(tu.yaw, 57.6f, 0.01f) && Near(tu.pitch, -5, 0.01f), "low, far from the cab, it turns at its rate (24 a second)");
+	tu.yaw = 27;
+	tu.pitch = -5;
+	const float turned = TurretStepOf(a, tu, 0, -5, 0.1f);
+	Expect(turned == 0 && Near(tu.yaw, 27, 0.001f) && tu.pitch > -5, "at the cab's edge it first raises the gun and holds its yaw");
+	for (int i = 0; i < 200; i++)
+		TurretStepOf(a, tu, 0, -5, 0.05f);
+	Expect(Near(tu.yaw, 0, 0.01f) && Near(tu.pitch, 2.5f, 0.01f), "then it comes round over the cab at 2.5, never lower");
+	Turret tank;
+	TurretStepOf(TypeOf(TYPE_TANK), tank, 90, -10, 0.1f);
+	Expect(Near(tank.yaw, 4, 0.01f) && Near(tank.pitch, -2, 0.01f), "the tank's turret steps as before");
+	// the deploy
+	Expect(Near(DeployShare(10, 10, 6), 0, 0.001f) && Near(DeployShare(13, 10, 6), 0.5f, 0.001f) && Near(DeployShare(20, 10, 6), 1, 0.001f) &&
+			   Near(DeployShare(5, 5, 0), 1, 0.001f),
+		"the deploy's progress over its time, done at once with no time");
+	Expect(a.seqDeploy >= 0 && a.seqUndeploy >= 0 && a.seqDeployed >= 0 && a.deploySeqTime > 0 && Near(a.deployTime, 6, 0.001f), "its legs' sequences, 6 seconds (st_arty_deploy)");
+}
+
 static void TestHud()
 {
 	Expect(Readiness(10, 9, 3) == 255 && Readiness(10, 10, 3) == 255, "ready: 255");
@@ -502,6 +583,7 @@ int main()
 	TestHandling();
 	TestGround();
 	TestBuggy();
+	TestArty();
 	TestHud();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);

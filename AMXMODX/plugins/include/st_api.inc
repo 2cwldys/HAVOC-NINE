@@ -570,7 +570,7 @@ forward st_unit_order_end(unit, kind, reason);
 /* ---- ST_VEHICLES' BLOCK: the ground vehicles (st_vehicles.amxx registers these, NOT the core; docs\STRATEGY.txt 8) ---- */
 /* =================================================================================================================== */
 
-// The vehicles are reTS entities (dlls\h9_vehicle.cpp: h9_veh_tank, h9_veh_apc, h9_veh_truck, h9_veh_buggy): reTS drives them, seats the crews, fires
+// The vehicles are reTS entities (dlls\h9_vehicle.cpp: h9_veh_tank, h9_veh_apc, h9_veh_truck, h9_veh_buggy, h9_veh_arty): reTS drives them, seats the crews, fires
 // the guns, takes the damage by facing and leaves the wrecks. st_vehicles makes them, keeps the match's table (handles 1 to ST_VEH_MAX),
 // hands seats to bots, takes the Sapper's Torch's repair strokes and tells the other plugins what happens. Where st_vehicles is not
 // loaded these natives are unbound: give your plugin a native filter, as for the core's.
@@ -588,14 +588,16 @@ forward st_unit_order_end(unit, kind, reason);
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
 #define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
-#define ST_VEH_TYPES    4   // the types there are (the artillery and the Mech walker come next)
+#define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
+#define ST_VEH_HELI     6   // reserved: the helicopter (M4, reTS TYPE_HELI)
+#define ST_VEH_TYPES    5   // the types there are (the Mech walker, ST_VEH_WALKER 7, comes next; it is no reTS entity)
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 
 #if !defined ST_CORE
 
 /**
- * Makes a vehicle: type "tank", "apc", "truck" or "buggy" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
+ * Makes a vehicle: type "tank", "apc", "truck", "buggy" or "arty" (or its classname), side 0 (neutral: anyone may climb in), 1 or 2, standing at origin
  * (on the floor) facing yaw. design: the factory's hook, "key value" words over the stock design (STRATEGY.txt 8.9): hull <health>,
  * plates <front> <side> <rear>, power <engine power>, weight <tons>, maxweight <tons>, top <the chassis's top speed>, design <a name, one
  * word>; "" the stock design.
@@ -640,8 +642,26 @@ native st_vehicle_seat(id, &seat = 0);
  */
 native st_vehicle_repair(id, ent);
 
-/** The APC's deployed pose (it cannot move: the mobile spawn's, 11.2), on or off. 1 when ent was a vehicle. */
+/**
+ * Deploys a vehicle (on) or packs it up: the APC's deployed pose (it cannot move: the mobile spawn's, 11.2), the command truck held
+ * still; the artillery lowers its legs over st_arty_deploy seconds, and only standing still (8.4). 1 when ent was a vehicle.
+ */
 native st_vehicle_deploy(ent, bool:on);
+
+/**
+ * A vehicle action for a seated player, as his keys do it (the menus' hook; 8.10.11). action, with arg:
+ *   "deploy"  ""  toggle, "1" deploy, "0" pack up: the artillery, by its driver or gunner (Q in the seat)
+ *   "target"  ""  or "next": the artillery gunner's next target (attack2 in the seat): his own aim, then each of the side's marks;
+ *             "aim" his own aim; "0".."7" the side's mark in that slot (st_mark_info), if it is one he may fire at
+ * @return 1 when he sits in a vehicle (what came of it is the vehicle's: see st_vehicle_state).
+ */
+native st_vehicle_act(id, const action[], const arg[] = "");
+
+/**
+ * A vehicle's state for the menus: deploy 0 travelling, 1 deploying, 2 deployed, 3 packing up (the APC and the truck: 0 or 2 at once);
+ * marks the side's marks its artillery may fire at now. 1 when ent was a vehicle.
+ */
+native st_vehicle_state(ent, &deploy, &marks = 0);
 
 /** A vehicle is in the table: made by st_vehicle_spawn, an admin's amx_st_vehicle, or the map. */
 forward st_vehicle_spawned(ent, type, side);

@@ -268,6 +268,11 @@ test("the chassis a vehicle exists for, and the reTS type each is built as", () 
   for (const c of [R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY]) assert.equal(R.St_ChassisType(c), R.ST_FVEH_TANK);
   for (const c of [R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP]) assert.equal(R.St_ChassisType(c), 0, "no helicopter yet");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), ALL, true, true), 0, "the stock Buggy can be built");
+  assert.equal(R.St_ChassisType(R.ST_CH_ARTILLERY), R.ST_FVEH_ARTY);
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_ARTILLERY), ALL, true, true), 0, "the stock Artillery can be built");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_ARTILLERY), 0, true, true), R.ST_DCHK_RESEARCH, "after Ballistics");
+  assert.equal(R.St_VehSeats(R.ST_FVEH_ARTY), 2);
+  assert.equal(R.St_AiSeat(R.ST_FVEH_ARTY, 0, 0, false), 2, "the artillery: the AI takes its gunner's seat");
 });
 
 test("the research mask", () => {

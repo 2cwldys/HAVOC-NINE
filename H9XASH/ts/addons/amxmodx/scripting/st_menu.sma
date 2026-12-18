@@ -109,8 +109,8 @@ native st_medpack_charges(id, &max = 0);
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
 // by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
-new const g_seats[] = { 0, 3, 8, 4, 2, 2, 1 };
-new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Mech walker" };
+new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1 };
+new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
 new const g_tab_order[ST_TABS] = { ST_TAB_MAP, ST_TAB_LOADOUT, ST_TAB_SPAWN, ST_TAB_TEAM, ST_TAB_BUILD, ST_TAB_VEHICLES, ST_TAB_RESEARCH, ST_TAB_UNITS, ST_TAB_RAZE };
@@ -1272,9 +1272,9 @@ public st_menu_build(id, tab, page)
 		map_rows(id, page);
 		return;
 	}
-	if (tab != ST_TAB_UNITS)
+	if (tab != ST_TAB_UNITS || page != 0)
 	{
-		return;
+		return;   // the tab's other pages are st_units' and st_squads' (squads and drivers)
 	}
 	new side = st_side(id);
 	if (!g_have_units)
@@ -1291,7 +1291,7 @@ public st_menu_build(id, tab, page)
 	formatex(note, charsmax(note), "%d", n);
 	add_row(g_self, n ? STM_ON : 0, "All my AI", n ? note : "Your side has no AI", "Selects every bot and soldier of your side.", "sel0", -1);
 	new shown = 0;
-	for (new g = 1; g <= ST_GROUPS && shown < 2; g++)   // two groups: the page holds twelve rows with Close
+	for (new g = 1; g <= ST_GROUPS && shown < 1; g++)   // one group: the page holds twelve rows with Close, st_units' "Squads and drivers" one
 	{
 		new members[SM_SEL_MAX];
 		new m = st_group_get(side, g, members, SM_SEL_MAX);
@@ -1315,7 +1315,6 @@ public st_menu_build(id, tab, page)
 	add_row(g_self, f, "Follow me", ns ? "" : why, "They stay with you.", "gord7", -1);
 	add_row(g_self, f, "Hold", ns ? "" : why, "They stay where they are.", "gord6", -1);
 	add_row(g_self, f, "Release", ns ? "" : why, "Back to their own ideas.", "gord11", -1);
-	#pragma unused page
 }
 
 units_select(id, g)

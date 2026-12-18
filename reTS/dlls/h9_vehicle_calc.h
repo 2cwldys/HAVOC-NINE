@@ -87,6 +87,7 @@ enum
 	TYPE_APC,
 	TYPE_TRUCK,
 	TYPE_BUGGY, // the light buggy (M3, third pass)
+	TYPE_ARTY,  // the self-propelled artillery piece (8.4; M3, third pass)
 	TYPE_COUNT
 	// the Mech walker is no row here: its pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5)
 };
@@ -112,7 +113,8 @@ enum
 {
 	WPN_NONE,
 	WPN_CANNON, // a shell on an arc, splash where it lands
-	WPN_MG      // hitscan rounds
+	WPN_MG,     // hitscan rounds
+	WPN_ARTY    // indirect fire: a shell laid on a mark, not on what the gunner sees (8.4: ArtySolve)
 };
 enum
 {
@@ -214,6 +216,12 @@ struct Type
 	bool crewBody;     // the model shows its crew: bodypart 1 the driver, 2 the gunner (pev->body = driver + 2 x gunner; CrewBody)
 	int seqLand;       // a hard landing's bounce (NO_SEQ none)
 	float landTime;    // seconds it takes
+	// a deploy that takes time (the artillery's legs and spade: 8.4): NO_SEQ for an instant one (the APC's pose, the truck)
+	int seqDeploy, seqUndeploy;
+	float deploySeqTime; // seconds the deploy sequence takes at framerate 1 (the code plays it over the deploy's own time)
+	float deployTime;    // the deploy's time when the server sets none (st_arty_deploy)
+	bool indirect;       // the gunner lays the gun on a target (his aim or a mark) by ArtySolve, not along his look
+	float cabArc, cabMin; // the gun keeps at least cabMin of elevation within cabArc degrees of ahead (over the cab: GunFloor)
 };
 
 inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, float radius, float interval, float spread,
@@ -265,6 +273,8 @@ inline void Blank(Type& t)
 {
 	memset(&t, 0, sizeof(t));
 	t.seqIdle = t.seqDrive = t.seqFire = t.seqRampOpen = t.seqRampClose = t.seqDeployed = t.seqLand = NO_SEQ;
+	t.seqDeploy = t.seqUndeploy = NO_SEQ;
+	t.cabMin = -90;
 	t.plateArmour = 150;
 	t.bulletScale = 0.10f;
 	t.backShare = 0.4f;
@@ -582,10 +592,91 @@ inline Type MakeBuggy()
 	return t;
 }
 
+// The self-propelled artillery piece (8.4, 8.9.7's stock Artillery: the artillery chassis, a Standard engine, the artillery gun; 1/1/1
+// plates). A 6x6 with a howitzer in an open-backed gun house; it fires only DEPLOYED (its legs and spade down), at a mark, on an arc.
+// Its model: export-weapons/strategy/vehicles/arty (README.txt, source/rig.json).
+inline Type MakeArty()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_arty";
+	t.title = "Artillery";
+	t.model = "models/h9/strategy/st_arty.mdl";
+	t.wreck = "models/h9/strategy/st_arty_wreck.mdl";
+	t.drive = DRIVE_WHEELED;
+	t.mass = 18;
+	t.chassisTop = 400;
+	t.power = 1.0f;
+	t.weight = 7.0f;
+	t.maxWeight = 12.0f; // 383 a second
+	t.backShare = 0.4f;
+	t.accel = 210;
+	t.brake = 720;
+	t.coast = 200;
+	t.turnRate = 70;
+	t.maxSteer = 28;
+	t.frontDist = 110;
+	t.rearDist = 65; // the rear tandem's middle (axles at -40 and -90)
+	t.track = 104;
+	t.length = 360;
+	t.width = 130;
+	t.height = 125;
+	t.maxStep = 22;
+	t.hull = 1000;
+	t.plates[0] = 1;
+	t.plates[1] = 1;
+	t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.turretPivot = Make(-60, 0, 80);
+	t.gunPivot = Make(-30, 0, 110);
+	t.traverse = 24; // a heavy gun house
+	t.elevate = 12;
+	t.gunMin = -5;
+	t.gunMax = 70;
+	t.cabArc = 26; // the barrel clears the cab, the hatch and the travel lock at +2.5 within 26 degrees of ahead (README.txt)
+	t.cabMin = 2.5f;
+	t.driverTurret = false;
+	t.indirect = true;
+	t.nWeapons = 1;
+	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
+	t.nSeats = 2;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 24, 94), Make(98, 24, 58));
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-50, 24, 131), Make(-54, 24, 92), true);
+	t.drivePerFrame = 66; // a wheel's turn (132 units round) in 2 seconds at framerate 1
+	t.seqIdle = 0;
+	t.seqDrive = 1;
+	t.seqFire = 2;
+	t.seqDeploy = 3;
+	t.seqUndeploy = 4;
+	t.seqDeployed = 5;
+	t.fireTime = 1.8f; // 54 frames at 30 a second
+	t.deploySeqTime = 2.0f; // 41 frames at 20 a second
+	t.deployTime = 6.0f;    // 8.4: st_arty_deploy
+	t.treads = false;
+	t.nFx = 12;
+	t.fx[0] = FxOf(ON_HULL, Make(36, 22, 87), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(-4, -60, 75), Make(-1, -0.4f, 0.3f), false);
+	t.fx[2] = FxOf(ON_HULL, Make(80, -20, 100.5f), Make(0, 0, 1), false);
+	t.fx[3] = FxOf(ON_HULL, Make(96, 55, 66), Make(0, 1, 0), true);
+	t.fx[4] = FxOf(ON_HULL, Make(96, -55, 66), Make(0, -1, 0), true);
+	t.fx[5] = FxOf(ON_TURRET, Make(-55, 47.5f, 103), Make(0, 1, 0), true);
+	t.fx[6] = FxOf(ON_TURRET, Make(-55, -47.5f, 103), Make(0, -1, 0), true);
+	t.fx[7] = FxOf(ON_TURRET, Make(-94, 57, 100), Make(0, 1, 0.3f), false);
+	t.fx[8] = FxOf(ON_TURRET, Make(-94, -57, 100), Make(0, -1, 0.3f), true);
+	t.fx[9] = FxOf(ON_TURRET, Make(-90, 0, 125.5f), Make(0, 0, 1), false);
+	t.fx[10] = FxOf(ON_HULL, Make(110, 62, 20.3f), Make(0, 1, 0), false);
+	t.fx[11] = FxOf(ON_HULL, Make(-64, -63, 54), Make(0, -1, 0), true);
+	t.nExits = 0;
+	t.sndIdle = "h9/vehicles/arty_idle.wav";
+	t.sndRev = "h9/vehicles/arty_rev.wav";
+	t.sndMove = "h9/vehicles/wheels_gravel.wav";
+	return t;
+}
+
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
 
@@ -605,7 +696,7 @@ inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];
@@ -614,6 +705,12 @@ inline int TypeByName(const char* name)
 		if (!*a && !*b)
 			return i;
 	}
+	const char* full = "artillery"; // the artillery's long name too
+	const char* a = name;
+	while (*a && *full && ((*a | 0x20) == *full))
+		a++, full++;
+	if (!*a && !*full)
+		return TYPE_ARTY;
 	return TypeByClassname(name);
 }
 
@@ -627,6 +724,10 @@ inline float DesignTop(float chassisTop, float power, float weight, float maxWei
 	return chassisTop * Clamp(power * (1.25f - 0.5f * load), 0.4f, 1.15f);
 }
 inline float TypeTop(const Type& t) { return DesignTop(t.chassisTop, t.power, t.weight, t.maxWeight); }
+// A top speed as H9VehSt carries it (eighths): the server drives at exactly this, so the driver's client, which steps with the top the
+// wire gave it, steps the same (a top that was no whole eighth -- the artillery's 383.33, many a factory design's -- had his client
+// corrected now and then)
+inline float WireTop(float top) { return floorf(top * 8 + 0.5f) / 8; }
 
 // The armour and the hull: the design's maxima and what is left. Sides: left and right each have the side's plates.
 struct Health
@@ -815,6 +916,9 @@ inline int DriverSeat(const Type& t)
 	return -1;
 }
 
+// Whether a type deploys over time (the artillery's legs and spade), rather than at once (the APC's pose, the truck).
+inline bool SlowDeploy(const Type& t) { return t.seqDeploy >= 0; }
+
 // The turret's guns (ON_GUN), in order: [0] fires on attack, [1] on attack2. Returns how many (0..2).
 inline int TurretWeapons(const Type& t, int out[2])
 {
@@ -1000,6 +1104,121 @@ inline float TurretStep(Turret& tu, float wantYaw, float wantPitch, float traver
 	const float lo = gunMin < gunMax ? gunMin : gunMax, hi = gunMin < gunMax ? gunMax : gunMin;
 	tu.pitch = Approach(Clamp(wantPitch, lo, hi), Clamp(tu.pitch, lo, hi), elevate * dt);
 	return fabsf(turn);
+}
+
+// The least elevation the gun may have at a turret yaw: cabMin within cabArc degrees of ahead (the artillery's barrel over its cab),
+// else the gun's own limit.
+inline float GunFloor(const Type& t, float yaw)
+{
+	const float lo = t.gunMin < t.gunMax ? t.gunMin : t.gunMax;
+	return t.cabArc > 0 && fabsf(Wrap180(yaw)) < t.cabArc ? Max(lo, t.cabMin) : lo;
+}
+
+// One step of a type's turret (TurretStep with its limits): a gun under the floor of where the turret would turn to (GunFloor) first
+// rises, and the turret holds its yaw until the gun clears the cab. The tank, the APC, the truck and the buggy have no floor.
+inline float TurretStepOf(const Type& t, Turret& tu, float wantYaw, float wantPitch, float dt)
+{
+	if (!(dt > 0))
+		return 0;
+	if (t.cabArc <= 0)
+		return TurretStep(tu, wantYaw, wantPitch, t.traverse, t.elevate, t.gunMin, t.gunMax, dt);
+	const float d = AngleDiff(wantYaw, tu.yaw), most = t.traverse * dt;
+	const float floor = GunFloor(t, Wrap180(tu.yaw + Clamp(d, -most, most)));
+	if (tu.pitch < floor - 0.01f)
+	{
+		tu.pitch = Approach(floor, tu.pitch, t.elevate * dt); // the gun rises first; the turret holds
+		return 0;
+	}
+	const float hi = t.gunMin < t.gunMax ? t.gunMax : t.gunMin;
+	return TurretStep(tu, wantYaw, Max(wantPitch, floor), t.traverse, t.elevate, floor, hi, dt);
+}
+
+// ---- the artillery (8.4) -----------------------------------------------------------------------------------------------------------
+
+enum
+{
+	ARTY_OK,    // in range: fire
+	ARTY_NONE,  // no target (his aim meets nothing, or the sky)
+	ARTY_NEAR,  // nearer than st_arty_min
+	ARTY_FAR,   // farther than st_arty_max
+	ARTY_STEEP  // no arc the gun can lay reaches it (far above it)
+};
+const float ARTY_T_NEAR = 4.0f; // seconds a shell flies at the least range, and at the most (8.4: 3 to 6)
+const float ARTY_T_FAR = 6.0f;
+const float ARTY_WARN = 1.5f;   // the whistle is heard this long before the impact (8.4)
+
+struct ArtyShot
+{
+	int why = ARTY_NONE; // ARTY_*
+	float range = 0;     // across the ground, from the muzzle
+	float time = 0;      // its flight, seconds
+	V3 vel = {0, 0, 0};  // the launch velocity (world)
+	float yaw = 0;       // the way and the elevation the gun is laid at (world: yaw from +x, elevation from level)
+	float pitch = 0;
+};
+
+// The arc from `from` (the muzzle) to `to` under gravity g (units a second squared, down): the flight takes ARTY_T_NEAR at the least range
+// up to ARTY_T_FAR at the most, so a near target is lobbed high, a far one sent long and flatter; when that arc is steeper than the gun
+// can be laid (maxPitch) it is flattened to the gun's highest elevation. Exact: the shell's own flight (its place is worked out from the
+// launch, not stepped) lands where this says.
+inline ArtyShot ArtySolve(V3 from, V3 to, float g, float minRange, float maxRange, float maxPitch)
+{
+	ArtyShot s;
+	const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+	s.range = sqrtf(dx * dx + dy * dy);
+	if (!(g > 0))
+		return s;
+	if (s.range < minRange)
+	{
+		s.why = ARTY_NEAR;
+		return s;
+	}
+	if (s.range > maxRange)
+	{
+		s.why = ARTY_FAR;
+		return s;
+	}
+	const float share = maxRange > minRange ? Clamp((s.range - minRange) / (maxRange - minRange), 0, 1) : 0;
+	float T = ARTY_T_NEAR + (ARTY_T_FAR - ARTY_T_NEAR) * share;
+	float vz = (dz + 0.5f * g * T * T) / T, vh = s.range / T;
+	const float steepest = tanf(Clamp(maxPitch, 5, 85) * RAD);
+	if (vz > vh * steepest)
+	{
+		// too steep for the gun: the time for an arc at its highest elevation, T^2 = 2 (range x tan - dz) / g
+		const float t2 = 2 * (s.range * steepest - dz) / g;
+		if (!(t2 > 0.01f))
+		{
+			s.why = ARTY_STEEP;
+			return s;
+		}
+		T = sqrtf(t2);
+		vz = (dz + 0.5f * g * T * T) / T;
+		vh = s.range / T;
+	}
+	s.time = T;
+	s.vel = Make(s.range > 1e-3f ? dx / s.range * vh : 0, s.range > 1e-3f ? dy / s.range * vh : 0, vz);
+	s.yaw = atan2f(dy, dx) / RAD;
+	s.pitch = atan2f(vz, vh) / RAD;
+	s.why = ARTY_OK;
+	return s;
+}
+
+// Where a shell launched at `from` with `vel` is after t seconds under gravity g.
+inline V3 ArtyAt(V3 from, V3 vel, float g, float t) { return Make(from.x + vel.x * t, from.y + vel.y * t, from.z + vel.z * t - 0.5f * g * t * t); }
+
+// A shell's landing spread (8.4's arc is not a rifle): up to `most` units off the mark at the greatest range, in proportion nearer.
+// u and v are two numbers in 0..1 (the caller's random draws): an even spread over the disc.
+inline V3 ArtySpread(V3 mark, float range, float maxRange, float most, float u, float v)
+{
+	const float r = (maxRange > 0 ? Clamp(range / maxRange, 0, 1) : 0) * most * sqrtf(Clamp(u, 0, 1));
+	const float a = Clamp(v, 0, 1) * 2 * 3.14159265f;
+	return Make(mark.x + r * cosf(a), mark.y + r * sinf(a), mark.z);
+}
+
+// The deploy's progress (0..1) at `now` for one started at `start` taking `time` seconds.
+inline float DeployShare(float now, float start, float time)
+{
+	return time > 0 ? Clamp((now - start) / time, 0, 1) : 1;
 }
 
 // ---- crushing and ramming ----------------------------------------------------------------------------------------------------------

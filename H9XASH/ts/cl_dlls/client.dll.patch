@@ -60,9 +60,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 12:15 is target client alone, on the strategy-mode branch from the shared tree after a39fee9c, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (items 184 to 187)
                 the build of 2026-12-18 later is target client alone, on the strategy-mode branch from the shared tree after 121f16a1, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 191; it has mp.dll change 77's press gate, item 190's note)
                 the build of 2026-12-18 later is both targets, on the strategy-mode branch from the shared tree after b3b9ff28, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 195)
-Size          : 3276288 bytes
-SHA256        : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
-MD5           : 13BD71867C40D0F65B5AF3448517451B
+                the build of 2026-12-18 later still is both targets, the same way from the shared tree after 35c2b6dc (item 196)
+Size          : 3280896 bytes
+SHA256        : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD
+MD5           : BEF4A9085076029F3C9BB61847338E32
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2931,3 +2932,18 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 13BD71867C40D0F65B5AF3448517451B
     client.dll SHA256 : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
+
+196. Strategy's artillery: its HUD, its ground mark, Q deploys (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll change 86; branch
+   strategy-mode)
+   h9_vehicle_view.cpp: H9VehHud's new fields (the deploy and its progress, the gunner's target and its mark's kind, the marks there are,
+   the range, why it cannot fire, the flight, the splash's radius). The crew's panel shows the artillery's legs (travelling, deploying
+   with a bar, deployed, packing up) and, for its gunner, his target (his aim or the kind and slot of the mark; attack2 the next), the
+   range and the flight, or why it cannot fire; where the shells will land is marked on the ground for him, a cross and the splash's
+   ring, green laid and loaded, amber loading, red out of range. The artillery's turret is not laid on his screen (it is laid on its
+   arc by the server: the turret as the server has it is drawn). Q and the middle mouse (+alt1) send h9_veh_act deploy for the
+   artillery's driver or gunner; the hint line says so. The prediction steps with the top speed as the wire gives it (the server now
+   drives at it). Built from the shared tree: the Strategy work of others then under way in cl_dll (h9_strategy_calc.h, h9_stfx_*.h)
+   is in it. Not seen in a game yet.
+
+    client.dll MD5 : BEF4A9085076029F3C9BB61847338E32
+    client.dll SHA256 : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD

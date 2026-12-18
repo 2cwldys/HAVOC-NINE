@@ -12,7 +12,7 @@
  * per side (the truck is not counted, wrecks are not); an order in a queue counts. A factory that falls hands its queue to another of
  * the side's, or refunds it.
  *
- * REQUESTS (8.2, 8.9.8). Any player of the side asks with .request <design> (a stock name: buggy, apc, light, tank, heavy; or a library
+ * REQUESTS (8.2, 8.9.8). Any player of the side asks with .request <design> (a stock name: buggy, apc, light, tank, heavy, artillery; or a library
  * design's name), or from his menu, or for a design of his own from the designer. The commander is shown it at once (a menu with one
  * key to approve and one to deny, unless he has another menu open: then a line on his screen and .requests), and .approve / .deny
  * answer the oldest. Approved, it is paid and queued for the requester, and the vehicle is RESERVED for him for st_veh_reserve
@@ -883,6 +883,10 @@ type_name(const d[], out[], len)
 		{
 			copy(out, len, "buggy");
 		}
+		case ST_FVEH_ARTY:
+		{
+			copy(out, len, "arty");
+		}
 		default:
 		{
 			copy(out, len, "tank");
@@ -1662,7 +1666,7 @@ request_named(id, const what[])
 	new idx = lib_find(side, what);
 	if (!idx)
 	{
-		client_print(id, print_chat, "[STRATEGY] No design called %s: buggy, apc, light, tank, heavy, or one of your side's library (.request alone lists them).", what);
+		client_print(id, print_chat, "[STRATEGY] No design called %s: buggy, apc, light, tank, heavy, artillery, or one of your side's library (.request alone lists them).", what);
 		return;
 	}
 	new d[ST_DES_CELLS], name[SF_NAME];

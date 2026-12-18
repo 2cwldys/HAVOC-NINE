@@ -1,0 +1,8 @@
+# st_arty: the body's atlas and the track band (neutral, whole); the other skins are the st_arty_*.bmp files
+newmtl st_arty
+Kd 1 1 1
+map_Kd st_arty.bmp
+
+newmtl st_arty_track
+Kd 1 1 1
+map_Kd st_arty_track.bmp

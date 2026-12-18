@@ -124,11 +124,17 @@ enum
 	SND_TURRET,
 	SND_EXPLODE,
 	SND_HIT,
+	SND_ARTY_FIRE,
+	SND_ARTY_WHISTLE,
+	SND_ARTY_IMPACT,
+	SND_ARTY_DEPLOY,
+	SND_ARTY_RELOAD,
 	SND_COUNT
 };
 static const char* const s_sndNames[SND_COUNT] = {"h9/vehicles/cannon_fire.wav", "h9/vehicles/cannon_reload.wav",
 	"h9/vehicles/mg_vehicle.wav", "h9/vehicles/ramp_motor.wav", "h9/vehicles/shell_impact.wav", "h9/vehicles/turret_traverse.wav",
-	"h9/vehicles/vehicle_explode.wav", "h9/vehicles/vehicle_hit.wav"};
+	"h9/vehicles/vehicle_explode.wav", "h9/vehicles/vehicle_hit.wav", "h9/vehicles/arty_fire.wav", "h9/vehicles/arty_whistle.wav",
+	"h9/vehicles/arty_impact.wav", "h9/vehicles/arty_deploy.wav", "h9/vehicles/arty_reload.wav"};
 
 static struct
 {
@@ -197,6 +203,34 @@ static void Emit(edict_t* ent, int channel, int snd, float vol, float attn, int 
 }
 
 static Vector V(V3 v) { return Vector(v.x, v.y, v.z); }
+
+// A cvar of the plugins' (st_vehicles registers st_arty_* and st_veh_*: reTS and the GPL plugins meet only through cvars, keys and
+// commands), by name; `fallback` while no plugin has registered it (a map with no Strategy plugins, a test).
+static float StCvar(const char* name, float fallback)
+{
+	cvar_t* cv = CVAR_GET_POINTER(name);
+	return cv ? cv->value : fallback;
+}
+
+enum
+{
+	DEP_TRAVEL, // legs up: it drives
+	DEP_DOWN,   // the legs going down
+	DEP_SET,    // deployed: it fires
+	DEP_UP      // packing up
+};
+enum
+{
+	DEPLOY_DONE,   // as asked (or already so)
+	DEPLOY_MOVING, // it must stop first
+	DEPLOY_BUSY    // halfway (it turned back) or nothing to do
+};
+
+// A weapon's time between two shots: the artillery's is st_arty_rate (8.4), the rest their row's.
+static float IntervalOf(const Weapon& w) { return w.kind == WPN_ARTY ? Clamp(StCvar("st_arty_rate", w.interval), 1, 120) : w.interval; }
+
+// The artillery's deploy time (8.4): st_arty_deploy, else its type's.
+static float DeployTimeOf(const Type& t) { return Clamp(StCvar("st_arty_deploy", t.deployTime), 0.5f, 60); }
 static V3 W(const Vector& v) { return Make(v.x, v.y, v.z); }
 
 // ---- the shell -------------------------------------------------------------------------------------------------------------------
@@ -230,8 +264,91 @@ public:
 	float m_flDie = 0;
 	Vector m_vecLast;
 	float m_flLast = 0;
+	// the artillery's shell (8.4): its place worked out from the launch (ArtyAt), so it lands where ArtySolve said; above the sky it
+	// flies on unseen and untraced until it is back under it; the whistle near the mark ARTY_WARN before it lands
+	void Arc(const Vector& from, const Vector& vel, float flight, const Vector& mark);
+	void EXPORT ArcFly();
+	bool m_bArc = false, m_bHigh = false, m_bWarned = false;
+	Vector m_vecFrom, m_vecVel, m_vecMark;
+	float m_flLaunch = 0, m_flFlight = 0;
 };
 LINK_ENTITY_TO_CLASS(h9_veh_shell, CH9VehShell);
+LINK_ENTITY_TO_CLASS(h9_veh_artyshell, CH9VehShell);
+
+void CH9VehShell::Arc(const Vector& from, const Vector& vel, float flight, const Vector& mark)
+{
+	m_bArc = true;
+	pev->classname = MAKE_STRING("h9_veh_artyshell"); // the kill feed's "Artillery"
+	m_vecFrom = m_vecLast = from;
+	m_vecVel = vel;
+	m_vecMark = mark;
+	m_flLaunch = gpGlobals->time;
+	m_flFlight = flight;
+	m_flDie = gpGlobals->time + flight + 4.0f;
+	pev->velocity = vel;
+	SetThink(&CH9VehShell::ArcFly);
+	pev->nextthink = gpGlobals->time + 0.02f;
+}
+
+void CH9VehShell::ArcFly()
+{
+	const float g = GRAVITY * m_flGravity;
+	const float t = gpGlobals->time - m_flLaunch;
+	const Vector at = V(ArtyAt(W(m_vecFrom), W(m_vecVel), g, t));
+	const Vector vel(m_vecVel.x, m_vecVel.y, m_vecVel.z - g * t);
+	if (!m_bWarned && t >= m_flFlight - ARTY_WARN)
+	{
+		m_bWarned = true; // the whistle where it will land, heard by those near it (8.4)
+		if (s_a.snd[SND_ARTY_WHISTLE])
+		{
+			Vector spot = m_vecMark + Vector(0, 0, 64);
+			EMIT_AMBIENT_SOUND(edict(), spot, s_sndNames[SND_ARTY_WHISTLE], 1.0f, ATTN_NORM * 0.45f, 0, 96 + RANDOM_LONG(0, 8));
+		}
+	}
+	if (m_bHigh)
+	{
+		const int contents = UTIL_PointContents(at);
+		if (vel.z < 0 && contents != CONTENTS_SKY && contents != CONTENTS_SOLID)
+		{
+			m_bHigh = false; // back under the sky: seen and traced again
+			pev->effects &= ~EF_NODRAW;
+			m_vecLast = at;
+		}
+	}
+	else
+	{
+		TraceResult tr;
+		CBaseEntity* pVehicle = m_hVehicle;
+		UTIL_TraceLine(m_vecLast, at, dont_ignore_monsters, pVehicle ? pVehicle->edict() : edict(), &tr);
+		if (tr.flFraction < 1.0f || tr.fStartSolid)
+		{
+			if (UTIL_PointContents(tr.vecEndPos + (at - m_vecLast).Normalize() * 4) == CONTENTS_SKY && vel.z > 0)
+			{
+				m_bHigh = true; // into the sky on its way up: on, unseen, until it comes back down
+				pev->effects |= EF_NODRAW;
+			}
+			else
+			{
+				CBaseEntity* pHit = tr.pHit && tr.pHit != ENT(0) ? CBaseEntity::Instance(tr.pHit) : NULL;
+				Detonate(tr.vecEndPos, tr.vecPlaneNormal, pHit);
+				return;
+			}
+		}
+	}
+	if (gpGlobals->time >= m_flDie)
+	{
+		if (m_bHigh)
+			UTIL_Remove(this); // it never came down (a roofed map): gone
+		else
+			Detonate(at, Vector(0, 0, 1), NULL);
+		return;
+	}
+	UTIL_SetOrigin(pev, at);
+	pev->velocity = vel; // the client moves it between thinks
+	pev->angles = UTIL_VecToAngles(vel);
+	m_vecLast = at;
+	pev->nextthink = gpGlobals->time + 0.02f;
+}
 
 void CH9VehShell::Fly()
 {
@@ -272,11 +389,40 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	WRITE_COORD(blast.y);
 	WRITE_COORD(blast.z);
 	WRITE_SHORT(s_a.boom);
-	WRITE_BYTE((int)Clamp(m_flRadius * 0.25f, 10, 80)); // tenths
-	WRITE_BYTE(15);
+	WRITE_BYTE((int)Clamp(m_flRadius * (m_bArc ? 0.28f : 0.25f), 10, m_bArc ? 140 : 80)); // tenths
+	WRITE_BYTE(m_bArc ? 11 : 15);
 	WRITE_BYTE(TE_EXPLFLAG_NOSOUND);
 	MESSAGE_END();
-	Emit(edict(), CHAN_AUTO, SND_IMPACT, 1.0f, ATTN_NORM * 0.5f, 95 + RANDOM_LONG(0, 10));
+	if (m_bArc)
+	{
+		// the artillery's: a second burst over the first, a column of smoke and earth, the ground shaking for those near
+		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, blast);
+		WRITE_BYTE(TE_EXPLOSION);
+		WRITE_COORD(blast.x + RANDOM_FLOAT(-30, 30));
+		WRITE_COORD(blast.y + RANDOM_FLOAT(-30, 30));
+		WRITE_COORD(blast.z + 60);
+		WRITE_SHORT(s_a.boom);
+		WRITE_BYTE((int)Clamp(m_flRadius * 0.18f, 10, 100));
+		WRITE_BYTE(14);
+		WRITE_BYTE(TE_EXPLFLAG_NOSOUND | TE_EXPLFLAG_NODLIGHTS);
+		MESSAGE_END();
+		for (int k = 0; k < 3; k++)
+		{
+			MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, blast);
+			WRITE_BYTE(TE_SMOKE);
+			WRITE_COORD(blast.x + RANDOM_FLOAT(-60, 60));
+			WRITE_COORD(blast.y + RANDOM_FLOAT(-60, 60));
+			WRITE_COORD(blast.z + 20 + k * 50);
+			WRITE_SHORT(s_a.smoke);
+			WRITE_BYTE((int)Clamp(m_flRadius * 0.15f, 30, 90));
+			WRITE_BYTE(6 + k * 2);
+			MESSAGE_END();
+		}
+		UTIL_ScreenShake(blast, 12.0f, 120.0f, 1.2f, m_flRadius * 3.0f);
+		Emit(edict(), CHAN_AUTO, SND_ARTY_IMPACT, 1.0f, ATTN_NORM * 0.25f, 92 + RANDOM_LONG(0, 12));
+	}
+	else
+		Emit(edict(), CHAN_AUTO, SND_IMPACT, 1.0f, ATTN_NORM * 0.5f, 95 + RANDOM_LONG(0, 10));
 	TraceResult tr;
 	UTIL_TraceLine(blast, at - normal * 16, ignore_monsters, edict(), &tr);
 	if (tr.flFraction < 1.0f)
@@ -326,7 +472,10 @@ public:
 	int SeatOfPlayer(CBasePlayer* pPlayer);
 	float RepairBy(float amount);
 	void RemoveNow();
-	void Deploy(bool on);
+	int Deploy(bool on); // DEPLOY_*: what came of it (the artillery's takes time, and only stopped)
+	void SetMarks(int n, const int* slot, const int* kind, const Vector* at);
+	bool NextTarget(int slot); // the artillery gunner's target: -2 the next, -1 his own aim, else a mark's slot
+	int DeployState() const { return m_iDeploy; }
 	unsigned Barred(CBasePlayer* pPlayer);
 	void SetDriver(int who);
 	void Shove(const Vector& impulse);
@@ -362,6 +511,10 @@ private:
 	void CrushDone();
 	void Ram(CH9Vehicle* pOther, const Vector& normal);
 	void Aim(float dt);
+	void AimArty(float dt);
+	void DeployTick();
+	void Say(CBasePlayer* pPlayer, const char* text);
+	void FireArty(int weapon, CBasePlayer* pShooter);
 	void Weapons();
 	void Fire(int seat, int weapon, CBasePlayer* pShooter);
 	void FireCannon(const Weapon& w, const Vector& muzzle, const Vector& dir, CBasePlayer* pShooter);
@@ -418,6 +571,18 @@ private:
 	float m_flReloadAt[MAX_VEH_WEAPONS] = {};
 	int m_iRounds[MAX_VEH_WEAPONS] = {};
 	Vector m_vecAim = g_vecZero; // where the turret's gun points (the HUD's mark)
+	// the artillery (8.4): its deploy, the side's marks it may fire at (h9_veh_marks), the gunner's target and the arc to it
+	int m_iDeploy = 0;               // DEP_*
+	float m_flDeployAt = 0, m_flDeployTime = 0;
+	int m_nMarks = 0;
+	int m_iMarkSlot[8] = {}, m_iMarkKind[8] = {};
+	Vector m_vecMarks[8];
+	int m_iTarget = -1;              // -1 the gunner's own aim, else a mark's slot
+	Vector m_vecTarget = g_vecZero;
+	ArtyShot m_shot;
+	bool m_bLaid = false;            // the gun is laid on the arc (fire)
+	int m_iArtyButtons = 0;          // the gunner's buttons last think (attack2 picks the next target)
+	float m_flNextSay = 0;
 	// damage
 	Vector m_vecHitFrom = g_vecZero;
 	float m_flHitTime = -1;
@@ -456,6 +621,7 @@ LINK_ENTITY_TO_CLASS(h9_veh_tank, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_apc, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_truck, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_buggy, CH9Vehicle);
+LINK_ENTITY_TO_CLASS(h9_veh_arty, CH9Vehicle);
 
 static CH9Vehicle* VehicleOf(CBaseEntity* pEntity)
 {
@@ -536,8 +702,8 @@ void CH9Vehicle::Spawn()
 		if (m_iPlatesKey[i] >= 0)
 			plates[i] = m_iPlatesKey[i] > 12 ? 12 : m_iPlatesKey[i];
 	HealthInit(m_h, m_flHullKey > 0 ? m_flHullKey : t.hull, plates, t.plateArmour);
-	m_flTop = DesignTop(m_flTopKey > 0 ? m_flTopKey : t.chassisTop, m_flPowerKey > 0 ? m_flPowerKey : t.power, m_flWeightKey > 0 ? m_flWeightKey : t.weight,
-		m_flMaxWeightKey > 0 ? m_flMaxWeightKey : t.maxWeight);
+	m_flTop = WireTop(DesignTop(m_flTopKey > 0 ? m_flTopKey : t.chassisTop, m_flPowerKey > 0 ? m_flPowerKey : t.power,
+		m_flWeightKey > 0 ? m_flWeightKey : t.weight, m_flMaxWeightKey > 0 ? m_flMaxWeightKey : t.maxWeight)); // the wire's eighths
 	m_flWreckTime = Clamp(m_flWreckTime, 1, 3600);
 	m_flYaw = pev->angles.y;
 	m_flPitch = m_flRoll = 0;
@@ -797,8 +963,19 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	const unsigned occupied = Occupied();
 	int w[2];
 	SeatWeapons(T(), occupied, seat, w);
-	const int ready0 = w[0] >= 0 ? Readiness(now, m_flNextFire[w[0]], T().weapons[w[0]].interval) : 0;
-	const int ready1 = w[1] >= 0 ? Readiness(now, m_flNextFire[w[1]], T().weapons[w[1]].interval) : 0;
+	const int ready0 = w[0] >= 0 ? Readiness(now, m_flNextFire[w[0]], IntervalOf(T().weapons[w[0]])) : 0;
+	const int ready1 = w[1] >= 0 ? Readiness(now, m_flNextFire[w[1]], IntervalOf(T().weapons[w[1]])) : 0;
+	// the artillery's (8.4): its deploy and how far along, the gunner's target (255 his aim, else a mark's slot) and its kind, the
+	// marks there are, the range to it, why it cannot fire (ARTY_*), the flight in tenths, the splash's radius
+	const bool slow = SlowDeploy(T());
+	const int dep = slow ? m_iDeploy : 255;
+	const int depShare = slow && (m_iDeploy == DEP_DOWN || m_iDeploy == DEP_UP) ? (int)(DeployShare(now, m_flDeployAt, m_flDeployTime) * 255) : 255;
+	int targetKind = 0;
+	for (int i = 0; i < m_nMarks; i++)
+		if (m_iMarkSlot[i] == m_iTarget)
+			targetKind = m_iMarkKind[i];
+	const int target = m_iTarget < 0 ? 255 : m_iTarget, range = (int)Clamp(m_shot.range, 0, 32767);
+	const int flight = (int)Clamp(m_shot.time * 10, 0, 255), splash = (int)Clamp(StCvar("st_arty_radius", T().weapons[0].radius), 0, 32767);
 	const bool turret = TurretSeat(T(), occupied) == seat;
 	const int flags = (turret ? VHUD_TURRET : 0) | (m_bDeployed ? VHUD_DEPLOYED : 0);
 	const int hull = (int)ceilf(m_h.hull), a0 = (int)ceilf(m_h.armour[0]), a1 = (int)ceilf(m_h.armour[1]);
@@ -806,7 +983,8 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	const int ax = turret ? (int)m_vecAim.x : 0, ay = turret ? (int)m_vecAim.y : 0, az = turret ? (int)m_vecAim.z : 0;
 	// a change worth a message: health, seats, readiness in steps, the flags, the speed in steps of 10, the aim in steps of 8
 	const int sum = (int)occupied * 7 + hull * 31 + a0 * 37 + a1 * 41 + a2 * 43 + a3 * 47 + (ready0 / 16) * 53 + (ready1 / 16) * 59 + flags * 61 +
-		(speed / 10) * 67 + (ax / 8) * 71 + (ay / 8) * 73 + (az / 8) * 79;
+		(speed / 10) * 67 + (ax / 8) * 71 + (ay / 8) * 73 + (az / 8) * 79 + dep * 83 + (depShare / 16) * 89 + target * 97 + m_nMarks * 101 +
+		(range / 50) * 103 + m_shot.why * 107 + targetKind * 109;
 	if (!force && sum == m_iHudSum[seat])
 		return;
 	m_iHudSum[seat] = sum;
@@ -826,6 +1004,15 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	WRITE_SHORT(ax);
 	WRITE_SHORT(ay);
 	WRITE_SHORT(az);
+	WRITE_BYTE(dep);
+	WRITE_BYTE(depShare);
+	WRITE_BYTE(target);
+	WRITE_BYTE(targetKind);
+	WRITE_BYTE(m_nMarks);
+	WRITE_SHORT(range);
+	WRITE_BYTE(m_shot.why);
+	WRITE_BYTE(flight);
+	WRITE_SHORT(splash);
 	MESSAGE_END();
 }
 
@@ -875,12 +1062,106 @@ void CH9Vehicle::RemoveNow()
 	UTIL_Remove(this);
 }
 
-void CH9Vehicle::Deploy(bool on)
+int CH9Vehicle::Deploy(bool on)
 {
+	if (SlowDeploy(T()))
+	{
+		const float now = gpGlobals->time;
+		if (on)
+		{
+			if (m_iDeploy == DEP_SET || m_iDeploy == DEP_DOWN)
+				return DEPLOY_DONE;
+			if (m_iDeploy == DEP_TRAVEL && (fabsf(m_mo.speed) > CRAWL || !m_bGrounded))
+				return DEPLOY_MOVING; // 8.4: stopped, then the deploy
+			const float time = DeployTimeOf(T());
+			// packing up halfway turns back from where the legs are
+			const float done = m_iDeploy == DEP_UP ? 1 - DeployShare(now, m_flDeployAt, m_flDeployTime) : 0;
+			m_iDeploy = DEP_DOWN;
+			m_flDeployTime = time;
+			m_flDeployAt = now - done * time;
+			m_bDeployed = true;
+			m_mo.speed = 0;
+		}
+		else
+		{
+			if (m_iDeploy == DEP_TRAVEL || m_iDeploy == DEP_UP)
+				return DEPLOY_DONE;
+			const float time = DeployTimeOf(T());
+			const float done = m_iDeploy == DEP_DOWN ? 1 - DeployShare(now, m_flDeployAt, m_flDeployTime) : 0;
+			m_iDeploy = DEP_UP;
+			m_flDeployTime = time;
+			m_flDeployAt = now - done * time;
+			m_bLaid = false;
+		}
+		Emit(edict(), CHAN_VOICE, SND_ARTY_DEPLOY, 0.9f, ATTN_NORM, on ? PITCH_NORM : 92);
+		pev->nextthink = gpGlobals->time;
+		return DEPLOY_DONE;
+	}
 	// any type holds still while deployed (the command truck, 8.8); the pose is the type's deployed sequence where it has one (the APC)
 	m_bDeployed = on;
 	if (m_bDeployed)
 		m_mo.speed = 0;
+	return DEPLOY_DONE;
+}
+
+// The artillery's legs: down, then set; up, then it drives (the think, before it steps).
+void CH9Vehicle::DeployTick()
+{
+	if (!SlowDeploy(T()) || (m_iDeploy != DEP_DOWN && m_iDeploy != DEP_UP))
+		return;
+	if (DeployShare(gpGlobals->time, m_flDeployAt, m_flDeployTime) < 1)
+		return;
+	m_iDeploy = m_iDeploy == DEP_DOWN ? DEP_SET : DEP_TRAVEL;
+	m_bDeployed = m_iDeploy == DEP_SET;
+}
+
+// h9_veh_marks: the side's marks the artillery may fire at (st_vehicles hands them over as they change: the commander's attack marks
+// and the players' order marks, 8.4). The gunner's target stays on its mark while the mark is there, else goes back to his own aim.
+void CH9Vehicle::SetMarks(int n, const int* slot, const int* kind, const Vector* at)
+{
+	m_nMarks = n < 0 ? 0 : (n > 8 ? 8 : n);
+	bool kept = m_iTarget < 0;
+	for (int i = 0; i < m_nMarks; i++)
+	{
+		m_iMarkSlot[i] = slot[i];
+		m_iMarkKind[i] = kind[i];
+		m_vecMarks[i] = at[i];
+		kept = kept || slot[i] == m_iTarget;
+	}
+	if (!kept)
+		m_iTarget = -1;
+}
+
+// The artillery gunner's target: -2 the next (his aim, then each mark in turn), -1 his own aim, else the mark in that slot.
+bool CH9Vehicle::NextTarget(int slot)
+{
+	if (slot == -1 || (slot >= 0 && slot < 8))
+	{
+		for (int i = 0; i < m_nMarks && slot >= 0; i++)
+			if (m_iMarkSlot[i] == slot)
+			{
+				m_iTarget = slot;
+				return true;
+			}
+		if (slot >= 0)
+			return false;
+		m_iTarget = -1;
+		return true;
+	}
+	int at = -1; // where the current target is in the list
+	for (int i = 0; i < m_nMarks; i++)
+		if (m_iMarkSlot[i] == m_iTarget)
+			at = i;
+	m_iTarget = at + 1 < m_nMarks ? m_iMarkSlot[at + 1] : -1;
+	return true;
+}
+
+void CH9Vehicle::Say(CBasePlayer* pPlayer, const char* text)
+{
+	if (!pPlayer || gpGlobals->time < m_flNextSay)
+		return;
+	m_flNextSay = gpGlobals->time + 1.5f;
+	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, text);
 }
 
 // The seats a player may not take (a bit each): the driver's while h9_veh_driver keeps it for someone else (pev iuser4: 0 anyone, -1
@@ -1097,6 +1378,11 @@ void CH9Vehicle::UpdateFields()
 	}
 	pev->deadflag = m_bWreck ? DEAD_DEAD : DEAD_NO;
 	pev->body = m_bWreck ? 0 : CrewBody(T(), Occupied()); // the buggy's crew figures (its seats are open)
+	// the state the plugins and the menus read (8.10.11): vuser2.y bits 4 deploying, 8 deployed, 16 packing up; vuser2.z the
+	// artillery's marks (its gunner's choice)
+	const int dep = m_iDeploy == DEP_DOWN ? 4 : (m_iDeploy == DEP_SET || (m_bDeployed && !SlowDeploy(T())) ? 8 : (m_iDeploy == DEP_UP ? 16 : 0));
+	pev->vuser2.y = (float)dep;
+	pev->vuser2.z = (float)m_nMarks;
 }
 
 // ---- movement ----------------------------------------------------------------------------------------------------------------------
@@ -1515,9 +1801,73 @@ void CH9Vehicle::SendState()
 
 // ---- the turret and the guns -------------------------------------------------------------------------------------------------------
 
+// The artillery's gun (8.4): deployed, laid by its gunner on his target (his own aim, or a mark of the side's) along the arc ArtySolve
+// gives; not deployed, held in its travel lock. m_vecAim is where the shells will land (the HUD's mark).
+void CH9Vehicle::AimArty(float dt)
+{
+	const Type& t = T();
+	const int seat = TurretSeat(t, Occupied());
+	CBasePlayer* p = Crew(seat);
+	const Weapon& w = t.weapons[0];
+	float wantYaw = 0, wantPitch = Max(0, t.cabMin);
+	m_shot = ArtyShot();
+	m_bLaid = false;
+	if (p && m_iDeploy == DEP_SET)
+	{
+		bool have = false;
+		for (int i = 0; i < m_nMarks && m_iTarget >= 0; i++)
+			if (m_iMarkSlot[i] == m_iTarget)
+			{
+				m_vecTarget = m_vecMarks[i];
+				have = true;
+			}
+		if (!have)
+		{
+			// his own aim: the point he looks at, within his sight (not the sky)
+			m_iTarget = -1;
+			const Vector eye = World(SeatEye(t, seat, m_tu.yaw, m_tu.pitch));
+			UTIL_MakeVectors(p->pev->v_angle);
+			TraceResult tr;
+			UTIL_TraceLine(eye, eye + gpGlobals->v_forward * 16384.0f, ignore_monsters, edict(), &tr);
+			have = tr.flFraction < 1.0f && UTIL_PointContents(tr.vecEndPos + gpGlobals->v_forward * 2) != CONTENTS_SKY;
+			if (have)
+				m_vecTarget = tr.vecEndPos;
+			else
+				DirAngles(LocalDir(gpGlobals->v_forward), wantYaw, wantPitch), wantPitch = m_tu.pitch;
+		}
+		if (have)
+		{
+			const Vector muzzle = World(Mounted(t, ON_GUN, w.muzzle, m_tu.yaw, m_tu.pitch));
+			m_shot = ArtySolve(W(muzzle), W(m_vecTarget), GRAVITY * w.gravity, StCvar("st_arty_min", 2000), StCvar("st_arty_max", 10000), t.gunMax);
+			if (m_shot.why == ARTY_OK)
+				DirAngles(LocalDir(V(m_shot.vel)), wantYaw, wantPitch);
+			else
+			{
+				const Vector pivot = World(TurnYaw(t.gunPivot, t.turretPivot, m_tu.yaw));
+				float pitchUnused;
+				DirAngles(LocalDir(m_vecTarget - pivot), wantYaw, pitchUnused);
+				wantPitch = m_tu.pitch;
+			}
+		}
+		m_vecAim = have ? m_vecTarget : g_vecZero;
+	}
+	else
+		m_vecAim = g_vecZero;
+	const float turned = TurretStepOf(t, m_tu, wantYaw, wantPitch, dt);
+	m_flTurnedFor = turned > 0.05f ? m_flTurnedFor + dt : 0;
+	SetBoneController(0, m_tu.yaw);
+	SetBoneController(1, m_tu.pitch);
+	m_bLaid = m_shot.why == ARTY_OK && fabsf(AngleDiff(wantYaw, m_tu.yaw)) < 0.75f && fabsf(wantPitch - m_tu.pitch) < 0.75f;
+}
+
 void CH9Vehicle::Aim(float dt)
 {
 	const Type& t = T();
+	if (t.indirect)
+	{
+		AimArty(dt);
+		return;
+	}
 	const int seat = TurretSeat(t, Occupied());
 	CBasePlayer* p = Crew(seat);
 	float turned = 0;
@@ -1531,7 +1881,7 @@ void CH9Vehicle::Aim(float dt)
 		const Vector pivot = World(TurnYaw(t.gunPivot, t.turretPivot, m_tu.yaw));
 		float wantYaw, wantPitch;
 		DirAngles(LocalDir(tr.vecEndPos - pivot), wantYaw, wantPitch);
-		turned = TurretStep(m_tu, wantYaw, wantPitch, t.traverse, t.elevate, t.gunMin, t.gunMax, dt);
+		turned = TurretStepOf(t, m_tu, wantYaw, wantPitch, dt);
 	}
 	m_flTurnedFor = turned > 0.05f ? m_flTurnedFor + dt : 0;
 	SetBoneController(0, m_tu.yaw);
@@ -1557,6 +1907,20 @@ void CH9Vehicle::Weapons()
 			continue;
 		int w[2];
 		SeatWeapons(T(), occupied, seat, w);
+		if (T().indirect && seat == TurretSeat(T(), occupied))
+		{
+			// the artillery's gunner: attack2 the next target (his aim, then each of the side's marks), attack fires
+			const int pressed = p->pev->button & ~m_iArtyButtons;
+			m_iArtyButtons = p->pev->button;
+			if (pressed & IN_ATTACK2)
+			{
+				NextTarget(-2);
+				pev->nextthink = gpGlobals->time;
+			}
+			if ((p->pev->button & IN_ATTACK) && w[0] >= 0)
+				FireArty(w[0], p);
+			continue;
+		}
 		if ((p->pev->button & IN_ATTACK) && w[0] >= 0)
 			Fire(seat, w[0], p);
 		if ((p->pev->button & IN_ATTACK2) && w[1] >= 0)
@@ -1567,9 +1931,130 @@ void CH9Vehicle::Weapons()
 		if (m_flReloadAt[i] > 0 && gpGlobals->time >= m_flReloadAt[i])
 		{
 			m_flReloadAt[i] = 0;
-			Emit(edict(), CHAN_ITEM, SND_RELOAD, 0.8f, ATTN_NORM, PITCH_NORM);
+			Emit(edict(), CHAN_ITEM, T().weapons[i].kind == WPN_ARTY ? SND_ARTY_RELOAD : SND_RELOAD, 0.8f, ATTN_NORM, PITCH_NORM);
 		}
 	}
+}
+
+// The artillery's shot (8.4): only deployed, on a target in range, the gun laid on its arc and loaded (st_arty_rate). The shell lands
+// within st_arty_spread of the mark (at the greatest range; nearer, less), st_arty_damage within st_arty_radius.
+void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
+{
+	const Type& t = T();
+	const Weapon& w = t.weapons[weapon];
+	const float now = gpGlobals->time;
+	if (m_bWreck)
+		return;
+	if (m_iDeploy != DEP_SET)
+	{
+		Say(pShooter, m_iDeploy == DEP_DOWN ? "Deploying..." : "Deploy first (Q), stopped");
+		return;
+	}
+	if (m_shot.why != ARTY_OK)
+	{
+		char line[96];
+		if (m_shot.why == ARTY_NEAR)
+			snprintf(line, sizeof(line), "Too close: the least range is %.0f", StCvar("st_arty_min", 2000));
+		else if (m_shot.why == ARTY_FAR)
+			snprintf(line, sizeof(line), "Out of range: the most is %.0f", StCvar("st_arty_max", 10000));
+		else if (m_shot.why == ARTY_STEEP)
+			snprintf(line, sizeof(line), "No arc reaches it");
+		else
+			snprintf(line, sizeof(line), "No target: aim at the ground, or attack2 for a mark");
+		Say(pShooter, line);
+		return;
+	}
+	if (now < m_flNextFire[weapon])
+		return;
+	if (!m_bLaid)
+	{
+		Say(pShooter, "Laying the gun...");
+		return;
+	}
+	const float rate = Clamp(StCvar("st_arty_rate", w.interval), 1, 120);
+	m_flNextFire[weapon] = now + rate;
+	const float maxRange = StCvar("st_arty_max", 10000), g = GRAVITY * w.gravity;
+	const Vector muzzle = World(Mounted(t, ON_GUN, w.muzzle, m_tu.yaw, m_tu.pitch));
+	const Vector dir = WorldDir(GunDir(m_tu.yaw, m_tu.pitch));
+	V3 mark = ArtySpread(W(m_vecTarget), m_shot.range, maxRange, Max(0, StCvar("st_arty_spread", 150)), RANDOM_FLOAT(0, 1), RANDOM_FLOAT(0, 1));
+	ArtyShot shot = ArtySolve(W(muzzle), mark, g, 0, maxRange * 1.2f, t.gunMax);
+	if (shot.why != ARTY_OK)
+	{
+		shot = m_shot;
+		mark = W(m_vecTarget);
+	}
+	CH9VehShell* pShell = GetClassPtr((CH9VehShell*)NULL);
+	if (pShell)
+	{
+		pShell->pev->origin = muzzle;
+		pShell->pev->angles = UTIL_VecToAngles(V(shot.vel));
+		pShell->Spawn();
+		pShell->pev->owner = edict();
+		pShell->m_hVehicle = this;
+		pShell->m_hAttacker = pShooter;
+		pShell->m_flDamage = Max(0, StCvar("st_arty_damage", w.damage));
+		pShell->m_flRadius = Clamp(StCvar("st_arty_radius", w.radius), 16, 2000);
+		pShell->m_flGravity = w.gravity;
+		pShell->Arc(muzzle, V(shot.vel), shot.time, V(mark));
+		MESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+		WRITE_BYTE(TE_BEAMFOLLOW); // a pale trail of smoke behind it
+		WRITE_SHORT(pShell->entindex());
+		WRITE_SHORT(s_a.beam);
+		WRITE_BYTE(12);
+		WRITE_BYTE(4);
+		WRITE_BYTE(210);
+		WRITE_BYTE(200);
+		WRITE_BYTE(185);
+		WRITE_BYTE(110);
+		MESSAGE_END();
+	}
+	// the flash, its light, the smoke out of the brake and the dust thrown off the ground round it
+	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
+	WRITE_BYTE(TE_SPRITE);
+	WRITE_COORD(muzzle.x + dir.x * 20);
+	WRITE_COORD(muzzle.y + dir.y * 20);
+	WRITE_COORD(muzzle.z + dir.z * 20);
+	WRITE_SHORT(s_a.flash);
+	WRITE_BYTE(45);
+	WRITE_BYTE(255);
+	MESSAGE_END();
+	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
+	WRITE_BYTE(TE_DLIGHT);
+	WRITE_COORD(muzzle.x);
+	WRITE_COORD(muzzle.y);
+	WRITE_COORD(muzzle.z);
+	WRITE_BYTE(45);
+	WRITE_BYTE(255);
+	WRITE_BYTE(185);
+	WRITE_BYTE(100);
+	WRITE_BYTE(3);
+	WRITE_BYTE(60);
+	MESSAGE_END();
+	for (int k = 0; k < 4; k++)
+	{
+		const Vector puff = k < 2 ? muzzle + dir * (30 + 40 * k) : pev->origin + Vector(RANDOM_FLOAT(-1, 1), RANDOM_FLOAT(-1, 1), 0).Normalize() * RANDOM_FLOAT(140, 220);
+		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, puff);
+		WRITE_BYTE(TE_SMOKE);
+		WRITE_COORD(puff.x);
+		WRITE_COORD(puff.y);
+		WRITE_COORD(k < 2 ? puff.z - 10 : puff.z + 6);
+		WRITE_SHORT(s_a.smoke);
+		WRITE_BYTE(k < 2 ? 45 : 35);
+		WRITE_BYTE(k < 2 ? 9 : 6);
+		MESSAGE_END();
+	}
+	Emit(edict(), CHAN_WEAPON, SND_ARTY_FIRE, 1.0f, ATTN_NORM * 0.2f, 96 + RANDOM_LONG(0, 6));
+	UTIL_ScreenShake(muzzle, 10.0f, 100.0f, 0.9f, 900.0f);
+	if (t.seqFire >= 0)
+	{
+		pev->sequence = t.seqFire;
+		pev->frame = 0;
+		pev->framerate = 1;
+		ResetSequenceInfo();
+		m_flFireSeqEnd = now + t.fireTime;
+	}
+	m_flReloadAt[weapon] = now + (rate > 2.0f ? rate - 1.7f : 0.3f);
+	m_bLaid = false;
 }
 
 void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
@@ -1751,6 +2236,11 @@ void CH9Vehicle::Animate(float dt)
 		want = t.seqFire;
 	else if (now < m_flLandSeqEnd && t.seqLand >= 0)
 		want = t.seqLand;
+	else if (SlowDeploy(t) && (m_iDeploy == DEP_DOWN || m_iDeploy == DEP_UP))
+	{
+		want = m_iDeploy == DEP_DOWN ? t.seqDeploy : t.seqUndeploy; // the legs over the deploy's time
+		rate = m_flDeployTime > 0 ? Clamp(t.deploySeqTime / m_flDeployTime, 0.05f, 4) : 1;
+	}
 	else if (m_bDeployed && t.seqDeployed >= 0)
 		want = t.seqDeployed;
 	else if (now < m_flRampEnd && !moving && t.seqRampOpen >= 0)
@@ -1974,6 +2464,7 @@ void CH9Vehicle::VehThink()
 	}
 	if (dt > 0)
 	{
+		DeployTick();
 		Drive(dt);
 		SendState();
 		Aim(dt);
@@ -2000,10 +2491,49 @@ static CH9Vehicle* VehicleOfPlayer(CBasePlayer* pPlayer)
 	return VehicleOf(pPlayer->m_pTank);
 }
 
-// "h9_veh_seat N" (the number keys 1..8 in a vehicle, cl_dll/h9_vehicle_view.cpp): to seat N when it is free.
+// A vehicle action of a seated player's (8.10.11): "deploy" (toggle; on, off), "target" (the artillery gunner's: next, aim, or a mark's
+// slot 0..7). From his keys (the client's h9_veh_act) or a plugin's menu (the server's h9_veh_act <player> ...). False: none of his.
+static bool VehicleAct(CBasePlayer* pPlayer, const char* action, const char* arg)
+{
+	CH9Vehicle* pVehicle = VehicleOfPlayer(pPlayer);
+	if (!pVehicle || !action || pVehicle->IsWreck())
+		return false;
+	const Type& t = pVehicle->T();
+	const int seat = pVehicle->SeatOfPlayer(pPlayer);
+	if (FStrEq(action, "deploy"))
+	{
+		if (!SlowDeploy(t) || seat < 0 || t.seats[seat].role == ROLE_PASSENGER)
+			return false;
+		const int state = pVehicle->DeployState();
+		const bool on = arg && *arg ? atoi(arg) != 0 : (state == DEP_TRAVEL || state == DEP_UP);
+		const int why = pVehicle->Deploy(on);
+		if (why == DEPLOY_MOVING)
+			ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "Stop first: it deploys only standing still");
+		return why == DEPLOY_DONE;
+	}
+	if (FStrEq(action, "target"))
+	{
+		if (!t.indirect || seat != TurretSeat(t, (unsigned)pVehicle->pev->iuser2))
+			return false;
+		if (!arg || !*arg || FStrEq(arg, "next"))
+			return pVehicle->NextTarget(-2);
+		return pVehicle->NextTarget(FStrEq(arg, "aim") ? -1 : atoi(arg));
+	}
+	return false;
+}
+
+// "h9_veh_seat N" (the number keys 1..8 in a vehicle, cl_dll/h9_vehicle_view.cpp): to seat N when it is free. "h9_veh_act <action> [arg]"
+// (his keys in a vehicle: Q deploys, ...): VehicleAct.
 bool H9Vehicle_ClientCommand(edict_t* pEntity)
 {
 	const char* cmd = CMD_ARGV(0);
+	if (FStrEq(cmd, "h9_veh_act"))
+	{
+		CBasePlayer* pPlayer = static_cast<CBasePlayer*>(CBaseEntity::Instance(pEntity));
+		if (pPlayer && CMD_ARGC() > 1)
+			VehicleAct(pPlayer, CMD_ARGV(1), CMD_ARGC() > 2 ? CMD_ARGV(2) : "");
+		return true;
+	}
 	if (!FStrEq(cmd, "h9_veh_seat"))
 		return false;
 	CBasePlayer* pPlayer = static_cast<CBasePlayer*>(CBaseEntity::Instance(pEntity));
@@ -2022,6 +2552,8 @@ const char* H9Vehicle_KillName(const char* classname)
 {
 	if (!classname)
 		return NULL;
+	if (strcmp(classname, "h9_veh_artyshell") == 0)
+		return "Artillery";
 	if (strcmp(classname, "h9_veh_shell") == 0)
 		return "Tank Cannon";
 	const int type = TypeByClassname(classname);
@@ -2098,6 +2630,41 @@ static void CmdRemove()
 		v->RemoveNow();
 }
 
+// h9_veh_act <player> <action> [arg]: a vehicle action for a seated player (the menus: st_api.inc st_vehicle_act); VehicleAct.
+static void CmdAct()
+{
+	CBasePlayer* p = ArgPlayer(1);
+	if (!p || CMD_ARGC() < 3)
+	{
+		g_engfuncs.pfnServerPrint("h9_veh_act <player> <deploy|target> [arg]\n");
+		return;
+	}
+	VehicleAct(p, CMD_ARGV(2), CMD_ARGC() > 3 ? CMD_ARGV(3) : "");
+}
+
+// h9_veh_marks <vehicle> <n> [<slot> <kind> <x> <y> <z>] x n: the marks of its side the artillery may fire at (st_vehicles, as they
+// change: the commander's attack marks, the players' order marks; 8.4). n 0 clears them.
+static void CmdMarks()
+{
+	CH9Vehicle* v = ArgVehicle(1);
+	if (!v || CMD_ARGC() < 3)
+		return;
+	int n = atoi(CMD_ARGV(2));
+	n = n < 0 ? 0 : (n > 8 ? 8 : n);
+	int slot[8], kind[8];
+	Vector at[8];
+	int got = 0;
+	for (int i = 0; i < n && 3 + i * 5 + 4 < CMD_ARGC(); i++)
+	{
+		const int a = 3 + i * 5;
+		slot[got] = atoi(CMD_ARGV(a));
+		kind[got] = atoi(CMD_ARGV(a + 1));
+		at[got] = Vector((float)atof(CMD_ARGV(a + 2)), (float)atof(CMD_ARGV(a + 3)), (float)atof(CMD_ARGV(a + 4)));
+		got++;
+	}
+	v->SetMarks(got, slot, kind, at);
+}
+
 static void CmdDeploy()
 {
 	CH9Vehicle* v = ArgVehicle(1);
@@ -2139,4 +2706,6 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_deploy", CmdDeploy);
 	g_engfuncs.pfnAddServerCommand("h9_veh_list", CmdList);
 	g_engfuncs.pfnAddServerCommand("h9_veh_driver", CmdDriver);
+	g_engfuncs.pfnAddServerCommand("h9_veh_act", CmdAct);
+	g_engfuncs.pfnAddServerCommand("h9_veh_marks", CmdMarks);
 }

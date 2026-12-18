@@ -245,7 +245,7 @@
     {
       "kind": "amxx",
       "file": "st_factory.amxx",
-      "sha256": "b090225ca365df7a42b290858650eb2095df95db2cf9d9f5dd81d71436d0fd49",
+      "sha256": "b39f5b27aa35af3970e10f8b3737b6acae6c5f795079cba138085d4421a945aa",
       "note": "build 1.74"
     },
     {
@@ -263,7 +263,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "41033c05415e31723b0174738aaa31cd49c0efd7625bb0a264181eb3c368da93",
+      "sha256": "30e93913d671997cf9df689dd27fb3404edddf7c39c170a95d47fd8bb9322dd2",
       "note": "build 1.74"
     },
     {
@@ -287,7 +287,7 @@
     {
       "kind": "amxx",
       "file": "st_vehicles.amxx",
-      "sha256": "7d57e4241ef8911e24fe804ba83d7baedfe5d5e634a74a905e2ec8d382018394",
+      "sha256": "671ffb0878abe4adae4a24a671923430f0ea95e17fdf14bd3138ce5ec1056be6",
       "note": "build 1.74"
     },
     {

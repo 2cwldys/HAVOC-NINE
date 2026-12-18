@@ -34,11 +34,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 06:32 is both, on the strategy-mode branch at a8d54f57 and later (change 75 is in it) with change 76, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 76)
                 the build of 2026-12-18 12:00 is both, on the strategy-mode branch from the shared tree (the Strategy UI pass's client work then under way is in its client.dll), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client; the build of 2026-12-18 12:30 is target hl alone (the medpack's press gate), the same way (change 77)
                 the build of 2026-12-18 later is both, on the strategy-mode branch from the shared tree after b3b9ff28 (the other engineers' committed work is in it), under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 85)
-Size          : 1382400 bytes
-SHA256        : 5ADB7EB80C91DDF7F8182482A091596DF367E315781F55C7D462BB448701B1BA
-MD5           : B6D3E5A1FB69CA3E39FAE7CFE92E5ABE
-client.dll    : 3276288 bytes (its own client.dll.patch)
-SHA256        : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
+                the build of 2026-12-18 later still is both, the same way from the shared tree after 35c2b6dc (change 86)
+Size          : 1401856 bytes
+SHA256        : 5531FDF3BEFDAB5D4D6433A90ED404B7208E6074F9B2A3F50346FB8CF3AB7908
+MD5           : 8D5DA292E971D0B6650D44F4A93ADB58
+client.dll    : 3280896 bytes (its own client.dll.patch)
+SHA256        : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1338,3 +1339,43 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : b6d3e5a1fb69ca3e39fae7cfe92e5abe
     mp.dll SHA256 : 5ADB7EB80C91DDF7F8182482A091596DF367E315781F55C7D462BB448701B1BA
+
+86. Strategy's artillery, h9_veh_arty (8.4; M3, third pass; 2026-12-18; docs\STRATEGY.txt 8.10.11, docs\COMMANDS.txt; with client.dll
+   item 196 and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h: TYPE_ARTY, the row MakeArty from 8.9.7's stock Artillery and the model's rig.json
+   (export-weapons\strategy\vehicles\arty): a wheeled 6x6, 18 t, 383 a second, hull 1000 and 1/1/1 plates (1600), the howitzer in a
+   gun house (24 degrees a second, the gun 12, -5 to +70, and at least +2.5 within 26 degrees of ahead, over the cab: GunFloor), the
+   driver and the gunner. WPN_ARTY. Type gains seqDeploy, seqUndeploy, deploySeqTime, deployTime, indirect, cabArc and cabMin;
+   SlowDeploy, TurretStepOf (a type's turret step: under the floor of where it would turn, the gun rises first and the turret holds;
+   with no floor TurretStep as before), ArtySolve (the arc from the muzzle to a mark: 4 s of flight at the least range to 6 at the most,
+   flattened to the gun's highest elevation when steeper; ARTY_OK, _NONE, _NEAR, _FAR, _STEEP), ArtyAt, ArtySpread, DeployShare, and
+   WireTop: a vehicle drives at its top speed in whole eighths, as H9VehSt carries it (a top that was no whole eighth -- the artillery's,
+   many a factory design's -- had its driver's client corrected now and then).
+   dlls/h9_vehicle_move.h: TurretFollow steps by TurretStepOf.
+   dlls/h9_vehicle.cpp: LINK_ENTITY_TO_CLASS(h9_veh_arty) and (h9_veh_artyshell). StCvar reads the plugins' st_arty_* by name (the type's
+   own numbers while none is registered). THE DEPLOY of a SlowDeploy type takes st_arty_deploy seconds each way (DEP_TRAVEL, DOWN, SET,
+   UP; only standing still; turning back halfway goes from where the legs are), the deploy sequence played over that time, the
+   deployed pose held, the undeploy back; the vehicle holds still from the start of a deploy to the end of the pack-up (the driver's
+   client hears it as deployed, as before); the APC's and the truck's stay at once. THE GUN: AimArty lays it on the gunner's target (his
+   own aim, within his sight and not the sky; or one of the side's marks st_vehicles hands over with h9_veh_marks) along ArtySolve's
+   arc, the turret held in its travel lock while not deployed; attack2 picks the next target, attack fires (FireArty) once it is
+   deployed, the target in range (st_arty_min, st_arty_max), the gun laid within 0.75 degrees and loaded (st_arty_rate), each refusal
+   said on his screen; the shell lands within st_arty_spread of the mark at the greatest range (less nearer). CH9VehShell::Arc and
+   ArcFly: the artillery's shell's place is worked out from its launch, so it lands where the arc said; into the sky on its way up it
+   flies on unseen and untraced until it is back under it; ARTY_WARN (1.5 s) before it lands the incoming whistle plays at the mark;
+   its blast (st_arty_damage within st_arty_radius, TSExplosion's quarter-radius falloff) is bigger, with a second burst, a column of
+   smoke and earth and the ground shaking within three radii. Firing: the flash, the light, smoke out of the brake, dust off the ground,
+   the howitzer's report heard far, the crew's and those near's screens shaken, the fire sequence (the recoil), the reload sound before
+   the next shell. Sounds arty_fire, arty_whistle, arty_impact, arty_deploy, arty_reload (tools\make-vehicle-sounds.py). H9VehHud
+   gains the deploy and its progress, the target, its kind, the marks, the range, why it cannot fire, the flight and the splash. The
+   server commands h9_veh_act <player> <deploy|target> [arg] and h9_veh_marks <vehicle> <n> [slot kind x y z]...; the client command
+   h9_veh_act (the seated player's own keys). pev vuser2[1] the deploy (4 going down, 8 deployed, 16 packing up), vuser2[2] the marks.
+   The kill feed's "Artillery". Every other type is as it was.
+   tests/vehicle_test.cpp: 226 checks, PASS (33 new: the row, the arc exact to half a unit near and far, high and low, its times and
+   elevations, too near, too far, too steep, flattened, the spread, the floor over the cab and the turret holding, the deploy's
+   progress, WireTop). tests/vehicle_move_test.cpp: 279 checks, PASS (the artillery in every drive; the prediction's link runs at the
+   wire's top, as the server now does). Built with no warning from the shared tree (the AI-driving work then under way, change 95, is
+   in it as in change 85's). Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 8d5da292e971d0b6650d44f4a93adb58
+    mp.dll SHA256 : 5531FDF3BEFDAB5D4D6433A90ED404B7208E6074F9B2A3F50346FB8CF3AB7908

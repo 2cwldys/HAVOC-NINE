@@ -1,16 +1,22 @@
 /*
  * st_vehicles.sma -- STRATEGY: the ground vehicles, the plugins' side (docs\STRATEGY.txt 8; M3).
  *
- * THE VEHICLES are entities of H9's reTS (dlls\h9_vehicle.cpp, SDK-licensed): h9_veh_tank, h9_veh_apc, h9_veh_truck and h9_veh_buggy. reTS drives
+ * THE VEHICLES are entities of H9's reTS (dlls\h9_vehicle.cpp, SDK-licensed): h9_veh_tank, h9_veh_apc, h9_veh_truck, h9_veh_buggy and
+ * h9_veh_arty. reTS drives
  * them, seats their crews, fires their guns, takes their damage by facing and leaves their wrecks. reTS and the plugins (GPL) meet only
  * through entities, keys, pev fields and server commands, never shared code:
  *   spawn     this plugin makes the entity (CreateNamedEntity), sets its place and its keys (side, steal, crewdies, wrecktime, and the
  *             design's hooks hull, plates, power, weight, maxweight, design) and spawns it. reTS removes one it cannot dress (a map that
  *             is not Strategy's and placed none: its models are not precached).
- *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck, 4 buggy); iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
+ *   read      team its side; iuser1 its type (1 tank, 2 APC, 3 truck, 4 buggy, 5 artillery); vuser2[1] the deploy (4 going down, 8 set,
+ *             16 packing up), vuser2[2] the artillery's marks; iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
  *             health / max_health; euser1..4 the players in seats 1..4; enemy the last player who hurt it (its killer once a wreck).
  *   commands  h9_veh_board <player> <vehicle> [seat], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>, h9_veh_remove <vehicle>,
- *             h9_veh_deploy <vehicle> <0|1>
+ *             h9_veh_deploy <vehicle> <0|1>, h9_veh_act <player> <action> [arg], h9_veh_marks <vehicle> <n> [slot kind x y z]...
+ *
+ * THE ARTILLERY (8.4) fires at its gunner's own aim or at a mark of the side's: this plugin hands reTS the side's marks it may fire at
+ * (the commander's attack marks, unless st_arty_radar 1, and the players' order marks) as they change, and registers st_arty_*, which
+ * reTS reads by name.
  *
  * WHAT IT DOES
  *   - keeps the match's vehicles in a table (handles 1 to ST_VEH_MAX), its own spawns and any other a map or an admin made;
@@ -47,9 +53,9 @@
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
 
-new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy" };
-new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy" };
-new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy" };
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery" };
 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
@@ -63,6 +69,8 @@ new bool:g_have_core = true;        // the core's natives (ts_strategy); cleared
 
 new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair;
 new g_cv_eng_rate;                  // st_build's st_build_eng_rate, when it is there
+new g_cv_arty_radar;
+new g_marks_sent[ST_VEH_MAX + 1][192]; // the marks last handed to each artillery (h9_veh_marks), so only a change is sent
 new g_fw_spawned, g_fw_destroyed, g_fw_crew, g_fw_kill;
 
 /* ---- start ---------------------------------------------------------------------------------------------------------------- */
@@ -82,6 +90,8 @@ public plugin_natives()
 	register_native("st_vehicle_seat", "nat_seat");
 	register_native("st_vehicle_repair", "nat_repair");
 	register_native("st_vehicle_deploy", "nat_deploy");
+	register_native("st_vehicle_act", "nat_act");
+	register_native("st_vehicle_state", "nat_state");
 }
 
 // The core's natives and the match mode's (missing: inert).
@@ -107,9 +117,18 @@ public plugin_init()
 	g_cv_wreck      = register_cvar("st_veh_wreck",           "60");   // seconds a wreck stays (8.1)
 	g_cv_crew_dies  = register_cvar("st_veh_crew_dies",       "1");    // 1: everyone aboard dies when it is destroyed (8.1); 0: put out
 	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
+	// the artillery (8.4): reTS reads these by name
+	register_cvar("st_arty_deploy", "6");      // seconds the artillery takes to deploy, and to pack up
+	register_cvar("st_arty_min",    "2000");   // its least range, units across the ground
+	register_cvar("st_arty_max",    "10000");  // its greatest range
+	register_cvar("st_arty_damage", "300");    // a shell's damage, whole within a quarter of the radius
+	register_cvar("st_arty_radius", "400");    // a shell's splash, nothing past it
+	register_cvar("st_arty_rate",   "6");      // seconds between two shells
+	register_cvar("st_arty_spread", "150");    // the most a shell lands from its mark, at the greatest range (nearer, less)
+	g_cv_arty_radar = register_cvar("st_arty_radar", "0"); // 1: the commander's attack marks are no target (8.4: they need a Radar Mast, not built yet)
 	g_maxplayers = get_maxplayers();
 
-	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
 	register_event("DeathMsg", "ev_death", "a");
 
 	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -205,6 +224,7 @@ register_vehicle(ent)
 	}
 	g_ent[h] = ent;
 	g_type[h] = t;
+	g_marks_sent[h][0] = 0;
 	g_vside[h] = pev(ent, pev_team);
 	g_wreck[h] = pev(ent, pev_iuser3) != 0;
 	for (new s = 0; s < ST_VEH_SEATS; s++)
@@ -327,6 +347,10 @@ public task_tick()
 			}
 			g_crew[h][s] = crew[s];
 		}
+		if (g_type[h] == ST_VEH_ARTY && !pev(ent, pev_iuser3))
+		{
+			send_marks(h, ent);
+		}
 		if (!g_wreck[h] && pev(ent, pev_iuser3))
 		{
 			g_wreck[h] = true;
@@ -339,6 +363,32 @@ public task_tick()
 			tell_side(g_vside[h], killer, g_type[h]);
 		}
 	}
+}
+
+/// The artillery's targets (8.4): the side's marks it may fire at, handed to reTS (h9_veh_marks) when they change. The commander's attack
+/// marks (unless st_arty_radar 1) and the players' order marks; never a move, defend or rally mark.
+send_marks(h, ent)
+{
+	new side = pev(ent, pev_team);
+	new list[192], n = 0, Float:at[3];
+	if (side == 1 || side == 2)
+	{
+		for (new slot = 0; slot < ST_MARK_SLOTS; slot++)
+		{
+			new kind = st_mark_info(side, slot, at);
+			if (kind == ST_MARK_ORDER || (kind == ST_MARK_ATTACK && !get_pcvar_num(g_cv_arty_radar)))
+			{
+				format(list, charsmax(list), "%s %d %d %.0f %.0f %.0f", list, slot, kind, at[0], at[1], at[2]);
+				n++;
+			}
+		}
+	}
+	if (equal(list, g_marks_sent[h]))
+	{
+		return;
+	}
+	copy(g_marks_sent[h], charsmax(g_marks_sent[]), list);
+	server_cmd("h9_veh_marks %d %d%s", ent, n, list);
 }
 
 tell_side(side, killer, type)
@@ -670,6 +720,59 @@ public nat_deploy(plugin, params)
 	return 1;
 }
 
+/// st_vehicle_act(id, const action[], const arg[] = ""): a vehicle action for a seated player (reTS h9_veh_act). 1 when he sits in one.
+public nat_act(plugin, params)
+{
+	new id = get_param(1);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_alive(id) || !type_of_ent(pev(id, pev_owner)))
+	{
+		return 0;
+	}
+	new action[16], arg[16];
+	get_string(2, action, charsmax(action));
+	if (params >= 3)
+	{
+		get_string(3, arg, charsmax(arg));
+	}
+	// only words reTS knows go to the console: letters, digits
+	for (new i = 0; action[i]; i++)
+	{
+		if (!isalnum(action[i]))
+		{
+			return 0;
+		}
+	}
+	for (new i = 0; arg[i]; i++)
+	{
+		if (!isalnum(arg[i]))
+		{
+			return 0;
+		}
+	}
+	server_cmd("h9_veh_act %d %s %s", id, action, arg);
+	server_exec();
+	return 1;
+}
+
+/// st_vehicle_state(ent, &deploy, &marks = 0): deploy 0 travelling, 1 deploying, 2 deployed, 3 packing up; the artillery's marks.
+public nat_state(plugin, params)
+{
+	new ent = get_param(1);
+	if (!type_of_ent(ent))
+	{
+		return 0;
+	}
+	new Float:v[3];
+	pev(ent, pev_vuser2, v);
+	new bits = floatround(v[1]);
+	set_param_byref(2, (bits & 4) ? 1 : ((bits & 8) ? 2 : ((bits & 16) ? 3 : 0)));
+	if (params >= 3)
+	{
+		set_param_byref(3, floatround(v[2]));
+	}
+	return 1;
+}
+
 /* ---- the admin's test --------------------------------------------------------------------------------------------------------- */
 
 /// Where the admin aims: the floor under the point his look meets (4096 units), and the vehicle there if he aims at one.
@@ -758,7 +861,7 @@ public cmd_vehicle(id, level, cid)
 	new type = type_by_name(arg);
 	if (!type)
 	{
-		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy> [side 0-2] | remove | list");
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
 	new side = pev(id, pev_team);

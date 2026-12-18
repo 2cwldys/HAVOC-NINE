@@ -430,7 +430,7 @@ struct Link
 	Shown last;
 	bool haveLast = false;
 
-	Link(int type, int up_, int down_, V3 at, float yaw) : t(TypeOf(type)), top(TypeTop(TypeOf(type))), up(up_), down(down_)
+	Link(int type, int up_, int down_, V3 at, float yaw) : t(TypeOf(type)), top(WireTop(TypeTop(TypeOf(type)))), up(up_), down(down_)
 	{
 		Place(t, serverMap, server, at, yaw);
 		serverMap.body = &server;
