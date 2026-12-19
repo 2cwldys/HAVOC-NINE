@@ -5,6 +5,7 @@
     python docs\\make_wiki.py --out <clone of the .wiki repo> --clean     the same, removing the pages it finds there first
     python docs\\make_wiki.py --check                                    convert everything, write nothing, report broken links
 
+Docs in the subfolders named in SUBDIRS (docs\\strategy) become pages too, and the Strategy topic of Home lists STRATEGY*.
 Every .txt and .md in docs\\ becomes a page named after its file (ARP_GATE.txt is the page ARP_GATE), and so do the repository's
 README.txt and CVARS.md. Home.md lists them by topic, _Sidebar.md is that list beside every page, and _Footer.md says where the
 pages come from. A plain-text doc is turned into Markdown as it is written in this folder:
@@ -38,12 +39,16 @@ ROOT = os.path.normpath(os.path.join(HERE, '..'))
 SKIP = re.compile(r'(\.orig|\.bak|\.csv|_example)$|^make_wiki\.py$', re.I)
 # The repository's own docs that become pages too
 ROOT_PAGES = ['README.txt', 'CVARS.md']
+# Folders of docs\ whose docs become pages too, named after their files (docs\strategy\STRATEGY_OVERVIEW.txt is the page STRATEGY_OVERVIEW),
+# so a file name in them must be unique across docs\ and its subfolders
+SUBDIRS = ['strategy']
 
 # The topics of Home and the sidebar, in order: the first rule a page's name matches puts it there
 TOPICS = [
     ('Playing and commands', r'^(COMMANDS|CVARS|GAME_MODES|CLASSES|ASSAULT|CAPTURE_THE_FLAG|WEAPON_DAMAGES|LOADOUT_REWORK|RADIO|'
                              r'TEXT_TO_SPEECH|WEATHER|CHAT_BUBBLES|FIRST_PERSON|CONTEXT_ANIMATIONS|INTRO_VIDEO|CUSTOM_.*|'
                              r'H9_VGUI|BOT_OBJECTIVES|PLAYER_LIMIT_128|NEW_RENDERER|RAGDOLLS)$'),
+    ('Strategy', r'^STRATEGY(_.*)?$'),
     ('Apollo RP (roleplay)', r'^(APOLLO_RP|ARP_.*|LEGACY_ROLEPLAY|CENTRAL_DEV_KEY|SPACEDOCK_MEASUREMENTS)$'),
     ('Adventure (msscript)', r'^(MSSCRIPT.*|MS_.*|IMPLANTS|SMART_WEAPONS)$'),
     ('Online, havoc9.org and hosting', r'^(H9_PRESENCE|RICH_PRESENCE|H9_COMMUNITIES|H9_COMPETITIVE|H9_MOTD|HTTP_SERVER_MOTD|H9WEB_.*|'
@@ -75,6 +80,13 @@ def sources():
         if not os.path.isfile(path) or SKIP.search(name) or not name.lower().endswith(('.txt', '.md')):
             continue
         out.append((page_name(name), path))
+    for sub in SUBDIRS:
+        folder = os.path.join(HERE, sub)
+        for name in sorted(os.listdir(folder), key=str.lower) if os.path.isdir(folder) else []:
+            path = os.path.join(folder, name)
+            if os.path.isfile(path) and not SKIP.search(name) and name.lower().endswith(('.txt', '.md')) \
+                    and page_name(name) not in [p for p, _ in out]:
+                out.append((page_name(name), path))
     for name in ROOT_PAGES:
         path = os.path.join(ROOT, name)
         if os.path.isfile(path) and page_name(name) not in [p for p, _ in out]:
