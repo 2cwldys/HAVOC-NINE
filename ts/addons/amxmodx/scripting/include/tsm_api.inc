@@ -52,6 +52,10 @@
 #define TSM_MODE_OWN_CLASS_MENU 4096 // the mode picks classes in a window of its own: ts_matchmode draws no class menu. Wherever it would
                                     // have (the countdown, a side joined, .class) it calls tsm_class_menu(id) instead, and the mode's
                                     // pick comes back through tsm_set_class. Strategy sets it (its Loadout tab, docs\STRATEGY.txt 10.1)
+#define TSM_MODE_OWN_START    8192 // the mode starts its matches itself: the warmup's ready-up and live gate never begin one (a halted
+                                    // match still resumes), the warmup bar's reason is the mode's own line (tsm_hud_line), and the mode
+                                    // calls tsm_begin_match when its own gate opens. amx_match_start still forces one. Strategy's lobby
+                                    // sets it (docs\STRATEGY.txt 2.1)
 
 /* ---- match states, as tsm_state() returns them ---------------------------------------- */
 
@@ -117,6 +121,12 @@ native tsm_mode_flag(flag, bool:on);
 
 /** Ends the live round now: 1 or 2 wins it, 0 draws it. 1 when a round was ended. */
 native tsm_end_round(winner);
+
+/**
+ * Begins a match now, as the ready-up would: for a mode with TSM_MODE_OWN_START, whose own gate decides when. 1 when one began; 0
+ * outside warmup and ready-up, and while a halted match waits to resume (that one resumes, it does not start again).
+ */
+native tsm_begin_match();
 
 /**
  * Lives back for one side (1 or 2) or both (0), as a new round would give them, in the round

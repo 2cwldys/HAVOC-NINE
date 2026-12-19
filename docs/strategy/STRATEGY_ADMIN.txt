@@ -46,9 +46,10 @@ SETTING UP A SERVER
     (ts\mapconfigs\h9_st_rustwater.cfg) runs first and sets what the map's size asks for.
  4. Players join, pick sides, volunteer, and the lobby, vote and countdown run themselves.
 
-The lobby cvars st_lobby_time, st_lobby_min_side and st_end_time and the command amx_st_start are in the rules sheet but NOT
-registered yet: the lobby is the match mode's warmup, and the vote opens when the match's round starts. st_auto_commander is
-also not registered (no scripted commander).
+The lobby is the match mode's warmup, but Strategy starts the match itself: once st_lobby_time is up, each side has
+st_lobby_min_side players (bots count as fill) and a human is on a side. .ready does nothing on a Strategy map; amx_st_start
+cuts the lobby short (amx_match_start still forces a match too). The vote opens as the match begins. A decided match is held
+st_end_time seconds before the match mode takes it back. st_auto_commander is not registered (no scripted commander).
 
 Where each setting lives, from lowest to highest priority:
   configs\ts_strategy.cfg            the mode's defaults, loaded as the mode takes the map
@@ -70,7 +71,8 @@ MODE AND FLOW
   st_enabled 1            1: every h9_st_ map plays Strategy; 0: off everywhere; 2: in one map's mapconfig only, that map
                           plays Strategy whatever its name
   st_gamedesc "Strategy"  the browser and Discord name
-  st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10, st_end_time 15 (not registered)
+  st_lobby_time 90, st_lobby_min_side 1, st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
+  st_end_time 15
 
 COMMANDER AND MUTINY
   st_cmd_away 120, st_revote_volunteer 10, st_revote_time 20
@@ -138,7 +140,7 @@ Strategy status and control
   amx_st_menu                            who has the Strategy window open
   amx_st_units, amx_st_squads, amx_st_view, amx_st_lance, amx_st_factory   each plugin's state
   amx_st_squad <1|2>                     order a squad for a side from its pool, no commander needed
-  amx_st_start                           NOT BUILT (the lobby cvars are not registered)
+  amx_st_start                           cut the lobby short: the match begins now (ADMIN_CFG)
 
 Vehicles
   amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)

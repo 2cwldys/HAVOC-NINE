@@ -1290,7 +1290,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 56 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 59 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1300,9 +1300,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_countdown` | `10` | seconds from the vote to the play |
 | `st_credit_cap` | `20000` | the most credits a pool holds |
 | `st_enabled` | `1` | 1: every h9_st_ map plays Strategy; 0: off everywhere; 2 (a map's mapconfig): this map plays it whatever its name |
+| `st_end_time` | `15` | seconds a decided match is held, the win shown, before the match mode ends it; 0: at once (at most 120) |
 | `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
 | `st_gamedesc` | `Strategy` | the browser's game name while it runs |
 | `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
+| `st_lobby_min_side` | `1` | players each side needs to end the lobby, its bots counting as fill; never below 1 |
+| `st_lobby_time` | `90` | seconds of lobby (warmup) before a match; it begins once this is up, each side has its players and a human is on a side (.ready does not start it) |
 | `st_mark_life` | `0` | seconds a commander's mark stays; 0: until taken away or a new match |
 | `st_mark_merge` | `512` | a new mark this near one of its kind moves that one |
 | `st_mutant_every` | `20` | seconds between two of them, on average |

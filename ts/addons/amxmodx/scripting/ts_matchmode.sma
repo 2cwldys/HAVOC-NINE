@@ -6097,6 +6097,7 @@ public plugin_natives()
 	register_native("tsm_mode_claim",    "native_mode_claim");
 	register_native("tsm_mode_flag",     "native_mode_flag");
 	register_native("tsm_end_round",     "native_end_round");
+	register_native("tsm_begin_match",   "native_begin_match");
 	register_native("tsm_reward_lives",  "native_reward_lives");
 	register_native("tsm_wave_seconds",  "native_wave_seconds");
 	register_native("tsm_fire_wave",     "native_fire_wave");
@@ -29000,6 +29001,19 @@ public native_end_round(plugin, params)
 	return 1;
 }
 
+/// tsm_begin_match(): a match begins now, as the ready-up would begin it (TSM_MODE_OWN_START's own gate). Only in warmup and ready-up,
+/// and never over a halted match, which resumes rather than starts again (check_all_ready).
+public native_begin_match(plugin, params)
+{
+	if ((g_state != ST_WARMUP && g_state != ST_READYUP) || g_halted)
+	{
+		return 0;
+	}
+	g_warned_empty = false;
+	begin_match();
+	return 1;
+}
+
 /// tsm_reward_lives(side): lives back for side 1, side 2 or both (0). See reward_lives().
 public native_reward_lives(plugin, params)
 {
@@ -29642,6 +29656,12 @@ check_all_ready()
 	if (g_halted)
 	{
 		resume_match();
+		return;
+	}
+
+	// A mode that starts its matches itself (TSM_MODE_OWN_START: Strategy's lobby) begins them with tsm_begin_match, never from here.
+	if (mode_flag(TSM_MODE_OWN_START))
+	{
 		return;
 	}
 
@@ -33549,7 +33569,16 @@ public task_tick()
 	new bool:solo = (get_pcvar_num(g_cv_solo) != 0);
 
 	new reason[96];
-	if (solo && !gate_on() && (n1 + n2) > 0)
+	if (mode_flag(TSM_MODE_OWN_START))
+	{
+		// the mode's own gate decides (tsm_begin_match), and its line says what it waits for
+		copy(reason, charsmax(reason), g_mode_hud);
+		if (!reason[0])
+		{
+			copy(reason, charsmax(reason), "THE MATCH STARTS SOON.");
+		}
+	}
+	else if (solo && !gate_on() && (n1 + n2) > 0)
 	{
 		live_gate_step(n1, n2, reason, charsmax(reason));
 	}

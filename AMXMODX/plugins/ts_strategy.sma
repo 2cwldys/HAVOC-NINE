@@ -13,7 +13,10 @@
  * class's st_class_cost) or "free".
  *
  * THE PHASES (st_phase, st_phase_changed in include\st_api.inc):
- *   LOBBY      ts_matchmode's warmup: the teams fill and players stand for commander (.volunteer, .unvolunteer).
+ *   LOBBY      ts_matchmode's warmup: the teams fill and players stand for commander (.volunteer, .unvolunteer). The claim's
+ *              TSM_MODE_OWN_START keeps ts_matchmode's ready-up from starting the match: this plugin begins it (tsm_begin_match) once
+ *              st_lobby_time is up, each side has st_lobby_min_side players (its bots counting as fill) and a human is on a side
+ *              (include\st_rules.inc St_LobbyWait); amx_st_start begins it at once. The warmup bar says what it waits for.
  *   VOTE       a match has begun: each side votes for one of its volunteers from a menu (.vote). The most votes win at
  *              st_vote_time, a tie going to the earlier volunteer; volunteers but no votes, the earliest volunteer; no
  *              volunteers, a DRAFT of every human of the side for st_vote_draft_time more seconds; no votes in the draft, an
@@ -22,7 +25,9 @@
  *   COUNTDOWN  both sides decided: st_countdown seconds. The credit pools (st_start_credits) and, in the tickets mode, the
  *              tickets (st_tickets_base plus st_tickets_perplayer a player) are set as it starts.
  *   PLAY       income comes in (below) and the win is checked every second.
- *   END        decided: the winner goes to ts_matchmode (tsm_end_round), which ends the match and goes back to warmup.
+ *   END        decided: the win is shown and held st_end_time seconds (buildings take no damage, no income, no respawn waves),
+ *              then the winner goes to ts_matchmode (tsm_end_round), which ends the match and goes back to warmup. If ts_matchmode
+ *              ends the round itself in the meantime (a forfeit, the sides emptied, amx_match_cancel), its end stands.
  *
  * THE COMMANDER (3). Only he spends the pool (st_pool_spend refuses anyone else, and everyone while the chair is empty), so
  * only he places or razes buildings (st_build). .resign steps down. A commander who leaves or changes side, steps down or is
@@ -113,6 +118,7 @@
 #define ST_TASK_TICK      72402
 #define ST_TASK_FOES      72403
 #define ST_TASK_VOTEOPEN  72404
+#define ST_TASK_ENDHOLD   72405
 #define ST_FOES_LEN       1536
 #define ST_VOTE_ITEMS     64        // most candidates a vote counts
 #define ST_CLASSES        16        // most classes st_class_cost names
@@ -145,6 +151,10 @@ new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new Float:g_storm_next, Float:g_storm_end;
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
+new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
+new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
+new g_end_winner;        // the decided winner, handed to ts_matchmode after st_end_time (2.5)
+new Float:g_end_at;      // when that hand-off is due
 new g_mut_was_max = -1, g_mut_was_every = -1;   // msscript's roaming-mutant cvars as they were before this map set them   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
 new g_cv_foes_out;   // arp_h9_guard_foes
 
@@ -417,6 +427,9 @@ public plugin_init()
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
 	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
 	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
+	g_cv_lobby_time     = register_cvar("st_lobby_time",             "90");    // seconds of lobby before the match (2.1)
+	g_cv_lobby_min      = register_cvar("st_lobby_min_side",         "1");     // players each side needs, bots counting as fill
+	g_cv_end_time       = register_cvar("st_end_time",               "15");    // seconds a decided match is held before it is handed back
 
 	register_clcmd("say .volunteer",      "cmd_volunteer");
 	register_clcmd("say_team .volunteer", "cmd_volunteer");
@@ -444,6 +457,7 @@ public plugin_init()
 	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0> [1|2] - make a player his side's commander (0 and a side: empty that chair)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
 	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
+	register_concmd("amx_st_start",     "cmd_start",    ADMIN_CFG, " - cut the lobby short: the match begins now");
 
 	register_event("DeathMsg", "ev_death", "a");
 
@@ -507,9 +521,9 @@ public task_claim()
 	// TSM_MODE_NO_REINFORCE: the wave's countdown and the list of who waits are for the dead who wait for it (11.3), not a "NEXT WAVE IN"
 	// banner and an Officer's waiting list over every living player's screen (the first in-game pictures had both in every frame).
 	// TSM_MODE_OWN_CLASS_MENU: classes are picked in the Strategy window's Loadout tab (st_loadout, 10.1), never in ts_matchmode's siege
-	// class menu, which opened over it and picked first
+	// class menu, which opened over it and picked first. TSM_MODE_OWN_START: the lobby's own gate begins the match (2.1, lobby_tick)
 	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE
-		| TSM_MODE_OWN_CLASS_MENU))
+		| TSM_MODE_OWN_CLASS_MENU | TSM_MODE_OWN_START))
 	{
 		log_amx("[STRATEGY] %s is named for Strategy but the claim was refused (siege objectives, another mode, or no ts_matchmode).", g_mapname);
 		return;
@@ -605,6 +619,14 @@ set_phase(phase)
 	}
 	new old = g_phase;
 	g_phase = phase;
+	if (phase == ST_PHASE_LOBBY)
+	{
+		g_lobby_end = get_gametime() + float(max(get_pcvar_num(g_cv_lobby_time), 0));   // st_lobby_time is read as the lobby starts
+	}
+	if (phase != ST_PHASE_END)
+	{
+		remove_task(ST_TASK_ENDHOLD);
+	}
 	if (phase == ST_PHASE_VOTE || phase <= ST_PHASE_LOBBY)
 	{
 		marks_clear(1, -1);   // a new match (or none): no marks
@@ -1052,6 +1074,13 @@ public tsm_round_end(winner)
 {
 	if (!g_active)
 	{
+		return;
+	}
+	if (g_phase == ST_PHASE_END)
+	{
+		// the round is over (our own hand-off, or ts_matchmode ended it itself during the hold): its end stands
+		remove_task(ST_TASK_ENDHOLD);
+		tsm_hud_count("", 0);
 		return;
 	}
 	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
@@ -2179,7 +2208,15 @@ public task_tick()
 		}
 	}
 
-	if (g_phase == ST_PHASE_COUNTDOWN)
+	if (g_phase == ST_PHASE_LOBBY)
+	{
+		lobby_tick(now);
+	}
+	else if (g_phase == ST_PHASE_END && task_exists(ST_TASK_ENDHOLD))
+	{
+		end_count(now);
+	}
+	else if (g_phase == ST_PHASE_COUNTDOWN)
 	{
 		new left = floatround(g_count_end - now, floatround_ceil);
 		tsm_hud_count("STRATEGY STARTS IN {s}", max(left, 0));
@@ -2430,7 +2467,120 @@ finish(winner, reasons)
 		note(ST_TO_ALL, ST_NK_MATCH, ST_NL_WARN, 0, "Draw", "", "A draw: %s.", why);
 	}
 	log_amx("[STRATEGY] match over on %s: winner %d (%s).", g_mapname, winner, why);
-	tsm_end_round(winner);
+	// 2.5: the win is held st_end_time seconds before ts_matchmode takes the match back. Nothing is built, earned or damaged outside
+	// play already; the respawn waves stop here, so the dead wait for the lobby.
+	new hold = St_EndHold(get_pcvar_num(g_cv_end_time));
+	g_end_winner = winner;
+	if (hold <= 0)
+	{
+		tsm_end_round(winner);
+		return;
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		tsm_wave_seconds(s, -1.0);
+	}
+	g_end_at = get_gametime() + float(hold);
+	remove_task(ST_TASK_ENDHOLD);
+	set_task(float(hold), "task_end_hold", ST_TASK_ENDHOLD);
+	end_count(get_gametime());
+}
+
+/// st_end_time is over: the decided winner goes to ts_matchmode, unless it ended the round itself meanwhile (tsm_round_end took the task).
+public task_end_hold()
+{
+	tsm_hud_count("", 0);
+	if (g_active && g_phase == ST_PHASE_END && tsm_state() == TSM_ST_LIVE)
+	{
+		tsm_end_round(g_end_winner);
+	}
+}
+
+/// The hold's count on the match bar: who won, and when the match ends.
+end_count(Float:now)
+{
+	new text[64];
+	if (g_end_winner == 1 || g_end_winner == 2)
+	{
+		new who[40];
+		side_name(g_end_winner, who, charsmax(who));
+		strtoupper(who);
+		formatex(text, charsmax(text), "%s WINS -- MATCH ENDS IN {s}", who);
+	}
+	else
+	{
+		copy(text, charsmax(text), "DRAW -- MATCH ENDS IN {s}");
+	}
+	tsm_hud_count(text, max(floatround(g_end_at - now, floatround_ceil), 1));
+}
+
+/* ---- the lobby (2.1) ------------------------------------------------------------------------------------------------------------ */
+
+/// Each second of the lobby: the match begins once St_LobbyWait says nothing is missing; the warmup bar says what it waits for.
+lobby_tick(Float:now)
+{
+	new humans[3], bots[3];
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_hltv(id))
+		{
+			continue;
+		}
+		new s = side_of(id);
+		if (s == 1 || s == 2)
+		{
+			if (is_user_bot(id))
+			{
+				bots[s]++;
+			}
+			else
+			{
+				humans[s]++;
+			}
+		}
+	}
+	new min = get_pcvar_num(g_cv_lobby_min);
+	new left = floatround(g_lobby_end - now, floatround_ceil);
+	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
+	new line[48], who[32];
+	switch (wait)
+	{
+		case ST_LOBBY_GO:
+		{
+			copy(line, charsmax(line), "STRATEGY -- THE MATCH BEGINS");
+		}
+		case ST_LOBBY_TIME:
+		{
+			formatex(line, charsmax(line), "STRATEGY LOBBY -- MATCH IN %d s", left);
+		}
+		case ST_LOBBY_HUMAN:
+		{
+			copy(line, charsmax(line), "STRATEGY LOBBY -- WAITING FOR PLAYERS");
+		}
+		default:
+		{
+			side_name(wait == ST_LOBBY_SIDE1 ? 1 : 2, who, charsmax(who));
+			strtoupper(who);
+			formatex(line, charsmax(line), "LOBBY -- %d MORE ON %s", max(min, 1) - (wait == ST_LOBBY_SIDE1 ? humans[1] + bots[1] : humans[2] + bots[2]), who);
+		}
+	}
+	tsm_hud_line(line);
+	if (wait == ST_LOBBY_GO)
+	{
+		begin_from_lobby(0);
+	}
+}
+
+/// The lobby is over: ts_matchmode begins the match (its round start opens the vote, tsm_round_start). by: the admin who cut it short.
+bool:begin_from_lobby(by)
+{
+	if (!tsm_begin_match())
+	{
+		return false;
+	}
+	log_amx("[STRATEGY] the lobby is over on %s%s.", g_mapname, by ? " (amx_st_start)" : "");
+	return true;
 }
 
 reasons_text(reasons, out[], len)
@@ -3645,6 +3795,27 @@ public cmd_end(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 	finish(w, 0);
+	return PLUGIN_HANDLED;
+}
+
+/// amx_st_start: the lobby is cut short and the match begins now, whatever st_lobby_time and st_lobby_min_side say (a bot test too).
+public cmd_start(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!g_active || g_phase != ST_PHASE_LOBBY)
+	{
+		console_print(id, "[STRATEGY] No lobby to cut short (not a Strategy map, or a match is under way).");
+		return PLUGIN_HANDLED;
+	}
+	if (!begin_from_lobby(id ? id : -1))
+	{
+		console_print(id, "[STRATEGY] ts_matchmode would not begin a match now (a halted match resumes on its own).");
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, "[STRATEGY] The lobby is cut short: the match begins.");
 	return PLUGIN_HANDLED;
 }
 

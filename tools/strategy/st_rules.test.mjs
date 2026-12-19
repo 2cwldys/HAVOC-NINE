@@ -37,7 +37,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_Majority", "St_Before", "St_VotePick", "St_MutinyMayStart", "St_MutinyResult", "St_WinMask", "St_HoldStep",
     "St_Wins", "St_WinDecide", "St_TimeWinner", "St_RefineryPays", "St_PoolAfter", "St_CanSpend", "St_TicketsStart",
-    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot"]) {
+    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot", "St_LobbySideOk", "St_LobbyWait", "St_EndHold"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_WIN_ALLBITS, R.ST_WIN_NODES | R.ST_WIN_TRUCK | R.ST_WIN_ZONES | R.ST_WIN_BUILDINGS | R.ST_WIN_WIPE);
@@ -233,4 +233,31 @@ test("a new mark's slot: the same kind near it, else the first empty, else the o
   assert.equal(R.St_MarkSlot(kinds, order, 0, 1, -1), -1);
   assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_NONE, -1), -1);
   assert.equal(R.ST_MARK_RALLY, R.ST_MARK_KINDS);
+});
+
+test("the lobby ends when its time is up and each side has its players, bots filling (2.1)", () => {
+  // min 1: a human, or a bot of tsm_bots, on each side; never an empty side, even at min 0
+  assert.equal(R.St_LobbySideOk(1, 0, 1), true);
+  assert.equal(R.St_LobbySideOk(0, 3, 1), true, "bots fill the side");
+  assert.equal(R.St_LobbySideOk(0, 0, 0), false, "min 0 still wants one player");
+  assert.equal(R.St_LobbySideOk(2, 1, 4), false, "three of four");
+  assert.equal(R.St_LobbySideOk(2, 2, 4), true);
+  // the time first
+  assert.equal(R.St_LobbyWait(30, 5, 0, 5, 0, 1), R.ST_LOBBY_TIME, "full sides still wait for the clock");
+  assert.equal(R.St_LobbyWait(0, 1, 4, 0, 5, 1), R.ST_LOBBY_GO, "one human and bots on both sides");
+  assert.equal(R.St_LobbyWait(-3, 1, 0, 1, 0, 1), R.ST_LOBBY_GO, "a clock past its end");
+  // then a human somewhere: bots alone never start a match by themselves
+  assert.equal(R.St_LobbyWait(0, 0, 8, 0, 8, 1), R.ST_LOBBY_HUMAN);
+  // then each side
+  assert.equal(R.St_LobbyWait(0, 1, 0, 0, 0, 1), R.ST_LOBBY_SIDE2, "an empty side 2 waits");
+  assert.equal(R.St_LobbyWait(0, 0, 0, 1, 0, 1), R.ST_LOBBY_SIDE1, "an empty side 1 waits");
+  assert.equal(R.St_LobbyWait(0, 1, 1, 3, 0, 3), R.ST_LOBBY_SIDE1, "min 3: side 1 has two");
+  assert.equal(R.ST_LOBBY_GO, 0);
+});
+
+test("a decided match is held st_end_time seconds, within 0 and ST_END_MOST (2.5)", () => {
+  assert.equal(R.St_EndHold(15), 15);
+  assert.equal(R.St_EndHold(0), 0, "0: handed back at once, as before");
+  assert.equal(R.St_EndHold(-5), 0);
+  assert.equal(R.St_EndHold(100000), R.ST_END_MOST);
 });

@@ -483,3 +483,62 @@ stock St_MarkSlot(const kinds[], const order[], n, kind, nearslot)
 	}
 	return oldest;
 }
+
+/* ---- the lobby and the end (2.1, 2.5) ------------------------------------------------------------------------------------------ */
+
+// What the lobby waits for (St_LobbyWait), for its line on the warmup bar.
+#define ST_LOBBY_GO       0    // nothing: the match begins
+#define ST_LOBBY_TIME     1    // st_lobby_time still runs
+#define ST_LOBBY_HUMAN    2    // no human on either side: a server of bots alone waits (amx_st_start starts a bot test)
+#define ST_LOBBY_SIDE1    3    // side 1 has fewer than st_lobby_min_side players
+#define ST_LOBBY_SIDE2    4    // side 2 has fewer than st_lobby_min_side players
+
+/// Whether a side may start a match (2.1): at least min players on it, its bots counting as the side's fill (tsm_bots), and never
+/// fewer than one, so that no match starts with an empty side.
+stock bool:St_LobbySideOk(humans, bots, min)
+{
+	new need = min;
+	if (need < 1)
+	{
+		need = 1;
+	}
+	return humans + bots >= need;
+}
+
+/// What the lobby still waits for (ST_LOBBY_*): left the seconds of st_lobby_time to go, each side's humans and bots, min
+/// st_lobby_min_side. The time first; once it is up, a human on a side, then each side's players.
+stock St_LobbyWait(left, humans1, bots1, humans2, bots2, min)
+{
+	if (left > 0)
+	{
+		return ST_LOBBY_TIME;
+	}
+	if (humans1 + humans2 < 1)
+	{
+		return ST_LOBBY_HUMAN;
+	}
+	if (!St_LobbySideOk(humans1, bots1, min))
+	{
+		return ST_LOBBY_SIDE1;
+	}
+	if (!St_LobbySideOk(humans2, bots2, min))
+	{
+		return ST_LOBBY_SIDE2;
+	}
+	return ST_LOBBY_GO;
+}
+
+/// The seconds a decided match is held before it goes back to ts_matchmode (st_end_time, 2.5): 0 to ST_END_MOST.
+#define ST_END_MOST       120
+stock St_EndHold(seconds)
+{
+	if (seconds < 0)
+	{
+		return 0;
+	}
+	if (seconds > ST_END_MOST)
+	{
+		return ST_END_MOST;
+	}
+	return seconds;
+}

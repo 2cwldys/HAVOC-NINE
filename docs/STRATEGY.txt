@@ -81,15 +81,21 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
     stand for commander. .unvolunteer takes it back.
   * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
-    (1) human, or bots fill the side (tsm_bots), so a match never starts with an empty side.
-  * An admin can cut the lobby short with amx_st_start.
-  * PENDING (core 2ef664aa): ts_matchmode has no native to start a match, so st_lobby_time,
-    st_lobby_min_side and amx_st_start are not registered yet. For now the lobby is the match mode's own
-    warmup, and the commander vote opens when the match's round starts. These three need a ts_matchmode
-    hook (a "start the match" native) or another plugin.
+    (1) players, its bots (tsm_bots) counting as the side's fill, and never fewer than one, so a match
+    never starts with an empty side; and until a human is on a side (a server of bots alone waits).
+  * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
+  * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The claim's
+    TSM_MODE_OWN_START keeps the match mode's ready-up and live gate from starting it (.ready does nothing
+    here; amx_match_start still forces a match), and ts_strategy calls tsm_begin_match when its gate opens.
+    The warmup bar says what the lobby waits for: "STRATEGY LOBBY -- MATCH IN 63 s", "WAITING FOR PLAYERS",
+    "<n> MORE ON <SIDE>".
 
-2.2 COMMANDER VOTE (the last part of the lobby; both sides vote at the same time)
-  * Opens st_vote_time (30) seconds before the lobby ends (for now, at the match's round start: 2.1). A
+2.2 COMMANDER VOTE (the first part of the match; both sides vote at the same time)
+  * Opens as the match begins (the match mode's round start, a second after the lobby ends) and runs
+    st_vote_time (30) seconds. It comes after the lobby, not in its last seconds, because the match mode
+    sets the sides as a match begins (the bots are placed afresh, the teams are fixed for the match): a vote
+    before that would elect a commander for a side he may no longer be on. Players stand with .volunteer
+    in the lobby and during the vote. A
     candidate with MORE than st_vote_majority (0.5) of his side's humans wins at once, before the time is
     up (0: the vote always runs its time). Each human sees a menu of their side's
     volunteers and votes for one. Bots never vote and can never be candidates.
@@ -129,8 +135,13 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     Then an end scoreboard. The scoreboard shows each player's kills, deaths,
     captures, building points and the commander's credits spent.
   * The end goes to tsm_match_complete, as every match mode's does, so h9_compete and the website see it.
-  * After st_end_time (15) seconds the server goes back to the lobby, or to the next map if the map vote or
-    rtv says so. Every building, frame, vehicle and wreck is removed. The pools reset at the next countdown.
+  * The decided match is held st_end_time (15) seconds, the win shown (the match bar counts "<SIDE> WINS --
+    MATCH ENDS IN 12"). Buildings take no damage, no income comes in, and the respawn waves stop: the dead
+    wait for the lobby. Then the winner goes to the match mode (tsm_end_round), which ends the match and
+    goes back to the lobby a few seconds later (its own round and match end), or to the next map if the map
+    vote or rtv says so. If the match mode ends the round itself during the hold (a forfeit, the sides
+    emptied, amx_match_cancel), its end stands. st_end_time 0 hands the match back at once. Every
+    building, frame, vehicle and wreck is removed. The pools reset at the next countdown.
   * A side can still .forfeit, through the core's existing vote.
 
 
@@ -2667,16 +2678,16 @@ countdown.
                                       map's own mapconfig only: that map plays Strategy whatever its
                                       name
   st_gamedesc                  Strategy  the game's name in the server browser and on the Discord card next map
-  st_lobby_time                90     seconds of lobby before the match (PENDING: 2.1)                next
-  st_lobby_min_side            1      humans (or bot fill) needed on each side before the lobby ends  live
-                                      (PENDING: 2.1)
-  st_vote_time                 30     seconds of commander voting, at the end of the lobby            next
+  st_lobby_time                90     seconds of lobby before the match (2.1)                         next
+  st_lobby_min_side            1      players (bots count as fill) each side needs before the lobby   live
+                                      ends; never fewer than 1
+  st_vote_time                 30     seconds of commander voting, as the match begins                next
   st_vote_majority             0.5    more than this share of a side's humans wins the vote at once;  live
                                       0 = the vote always runs its time
   st_vote_draft_time           15     extra seconds when nobody volunteered                           next
   st_countdown                 10     seconds of countdown before going live                          next
-  st_end_time                  15     seconds of end screen before the lobby (PENDING: not            live
-                                      registered by the core; needs a ts_matchmode hook or a plugin)
+  st_end_time                  15     seconds a decided match is held before the match mode takes it  live
+                                      back (2.5); 0 at once, at most 120
   st_auto_commander            1      a scripted commander for sides with no human commander          live
                                       (PENDING: not registered by the core; another plugin's job)
 
@@ -2943,7 +2954,7 @@ countdown.
   st_rank_min_minutes          15     least match length for a rated result                           live
 
 Chat and console commands (shortcuts: every one is a row of the Strategy window or a context menu, 15.8): .menu, .volunteer,
-.unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>, .forfeit (the core's); admin commands amx_st_start (PENDING: 2.1), amx_st_end <side>,
+.unvolunteer, .command, .resign, .mutiny, .loadout, .request <type>, .forfeit (the core's); admin commands amx_st_start, amx_st_end <side>,
 amx_st_commander <player>.
 
 18.12 Only in Strategy: what is gated, and how (SETTLED: everything made for Strategy appears only in Strategy)

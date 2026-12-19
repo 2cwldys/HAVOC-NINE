@@ -353,7 +353,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "519e7118f24417eff02944bd49b89e525791b1c87a69537bea84a65bf957f1d4",
+      "sha256": "127020c6415d327ea19dacea25ed908e5f38036678ddb48b4acbbf5232bcb241",
       "note": "build 1.74"
     },
     {
@@ -371,7 +371,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "cc5621cbafb9bdd30cfe6051c9744df26354d6b514b5f98452f4af8c698509ab",
+      "sha256": "5efee2b82ec96a9dc7247b019b69ef54dabc3079b273ab03ac3c9c7da063d6e5",
       "note": "build 1.74"
     },
     {
