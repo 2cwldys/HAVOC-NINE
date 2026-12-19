@@ -1577,7 +1577,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 10.1 The rules
   * The eight siege classes of ts_matchmode.cfg (tsm_class1 to tsm_class8) are kept: their health, speed,
     perks and models. tsm_class9, the Mech, is not a class in Strategy (8.5).
-  * The TS buy menu is blocked. Weapons come only from the kit.
+  * The TS buy menu is blocked. Weapons come only from the kit. H9's client.dll never opens it on a Strategy map (item 320): TS
+    opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
   * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory

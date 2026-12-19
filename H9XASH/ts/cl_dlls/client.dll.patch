@@ -3187,3 +3187,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    menu, while connecting and after a disconnect the engine has no client entities and warns on every call. They run only while
    GetMaxClients() > 0 and entity 0 exists.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+320. No TS buy menu on a Strategy map (2026-12-19; docs\STRATEGY.txt 10.1; branch strategy-mode)
+   ts_spectate.cpp: TS opens its config menu (Use New/Last/Empty Config, Buy, Remove Item...) as the local player starts waiting to
+   spawn. On a Strategy map, where the weapons come only from the kit and the server refuses every buy, it came up over the Strategy
+   window at every join and death (the owner's playtest: menus "overlapping" before Strategy's own). It is not opened while
+   H9Strategy_Active(); ts_commands.cpp's "buy" does nothing there either.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

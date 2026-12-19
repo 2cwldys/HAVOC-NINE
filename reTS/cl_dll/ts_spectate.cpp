@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include "Exports.h" // CL_IsThirdPerson
+#include "h9_strategy_hud.h" // H9Strategy_Active: no TS buy menu in Strategy
 
 // in_camera.cpp — the cl_thirdperson camera edges (below)
 void CAM_ToThirdPerson();
@@ -105,7 +106,10 @@ bool CHudSpectate::Draw(float flTime)
 	{
 		if (0 != CL_IsThirdPerson())
 			CAM_ToThirdPerson();
-		gHUD.m_TSBuyMenu.Open();
+		// H9: not in Strategy, whose weapons come only from the kit (docs\STRATEGY.txt 10.1): the TS config menu came up over the
+		// Strategy window every time a player waited to spawn, offering a buy the server refuses (the owner's playtest, 2026-12-19)
+		if (!H9Strategy_Active())
+			gHUD.m_TSBuyMenu.Open();
 		HUD_TSResetRecoil();
 	}
 	else if (!spec && m_iState != 0)
