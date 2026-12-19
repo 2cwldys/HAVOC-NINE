@@ -54,7 +54,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_menu, so there is never any doubt which build is loaded.
-#define SM_BUILD "0.1-aimslack"
+#define SM_BUILD "0.1-ctxretarget"
 
 #if !defined st_medpack_heal
 /** st_medic.amxx (the Medic's medpack): starts a heal of target by medic; 1 when it started. Unbound where st_medic is not loaded. */
@@ -2091,7 +2091,10 @@ public fw_cmdstart(id, uc, seed)
 		g_press_done[id] = false;
 		g_withheld[id] = false;
 		g_press_at[id] = 0.0;
-		if (g_mode[id] == MODE_NONE)
+		// a context menu already up does not stop a new press from being looked at: E on another thing opens that one's (ctx_open
+		// replaces it), and a hold on a vehicle is still held back. With one up the press went to the game, and a hold for the
+		// artillery's menu boarded it (the second after-run, 2026-12-19)
+		if (g_mode[id] == MODE_NONE || g_mode[id] == MODE_CTX)
 		{
 			new ent, place;
 			new kind = aim_target(id, ent, place);
