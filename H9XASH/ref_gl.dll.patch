@@ -2,10 +2,10 @@ H9XASH ref_gl.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 
 The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game) and engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls).
 
-Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
-Size          : 1557504 bytes
-SHA256        : 5B971FDEB61F4FA9E7994267110C5647ABAAC9769A711BDCA41EF6441E2E17BB
-MD5           : 7309006A0A4C329A20F6C6FC9BDBDF63
+Rebuilt 2026-12-19 with engine-h9-nullmodel.patch: an entity whose model is gone by the time the draw list is drawn is left out of the frame (named with developer 1) instead of Host_Error "assert failed at ...gl_rmain.c:858". Its ref/gl source differs from the build of 2026-12-18 by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
+Size          : 1559040 bytes
+SHA256        : B685BB625D00F690F58EFA340AF6B0BCEDC0F730FA1C8E7BA1E9DD1F4520E14B
+MD5           : EB83AE2999252E6D6B710454254F30A1
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -33,6 +33,8 @@ engine-h9-fogplayers.patch (a player or a creature does not vanish in a linear f
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam); client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin and H9_AddSpotLight, and draws its old dot of light while they answer 0.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh).
+engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width.
+The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game), engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls) and engine-h9-shellwhite.patch (a glow shell drawn in white, so in its rendercolor alone, when sprites/shellchrome.spr is not loaded, instead of in the model's last skin), engine-h9-brushshell.patch (kRenderFxGlowShell drawn on a brush entity too, its faces again pushed out, additive, in its rendercolor: ts_matchmode's siege objectives) and engine-h9-serverfog.patch (the server's movevars fog, sudden death's bog, drawn whatever gl_fog says: The Specialists' client.dll registers its own gl_fog with a default of 0, which the engine gives the existing cvar) and engine-h9-glowfix.patch (R_Set2DMode binds GL_MODULATE before the bloom compose: a studio draw leaves GL_REPLACE bound, which dropped the blur taps' weights and blew a glowing mesh out to a white square) and engine-h9-upscale.patch (h9_upscale: the scene target's blit into the screen target drawn by AMD FidelityFX Super Resolution 1.0, EASU then RCAS, as GLSL 1.10 shaders through the ARB shader objects, in the new file gl_upscale.c under AMD's MIT licence, which ships beside this DLL as ref_gl.FSR1-LICENSE.txt; with h9_upscale 0 the plain blit is untouched; the OpenGL ES and WebGL renderers compile it to a stub; see docs\H9_UPSCALE.txt) and engine-h9-nullmodel.patch (an entity whose model is gone by the time the draw list is drawn is left out of the frame, named in the console with developer 1, instead of ending the game with the Host_Error assert failed at gl_rmain.c). Its player model table follows MAX_CLIENTS, 128 since engine-h9-slots128.patch (common\xash3d_types.h): ship it with the xash.dll of the same build.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width.
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
@@ -2226,6 +2228,34 @@ Commits on h9 since upstream that touch these paths, oldest first:
 Lines of the previous diff that this build replaced, kept here:
 +CVAR_DEFINE_AUTO( h9_nr_shade_scale, "0", FCVAR_ARCHIVE, "h9_newrenderer: the resolution the lighting is worked out at (0 automatic: the screen divided by the whole number that comes nearest 1280 x 720 worth of pixels, full up to about 1700 x 950; 0.25 to 1 that fraction of the screen, 1 full)" );
 Diff sha256 740a233653d94708d2efb7d1edcdfe508311196372f408d88266b5a1e03925bd, the diff below.
+
+Generated Sat 12/19/2026  1:32:27.58, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrblood.c
+?? ref/gl/gl_nrblood.h
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Diff sha256 42c3aa19fa05ff7ed5c0f67d61e2ec65dae16fa5343b171d67683e09ffd9c502, the diff below.
 
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
@@ -18142,7 +18172,7 @@ index f05a3ddf..a8d51bd5 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b12119..8ad4b24c 100644
+index 97b12119..d103af22 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -18235,7 +18265,60 @@ index 97b12119..8ad4b24c 100644
  		return;
  
  	pglEnable( GL_FOG );
-@@ -833,6 +873,12 @@ static void R_DrawEntitiesOnList( void )
+@@ -795,6 +835,41 @@ void R_DrawFog( void )
+ 	pglHint( GL_FOG_HINT, GL_NICEST );
+ }
+ 
++/*
++=============
++R_EntityHasModel
++
++H9 (engine-h9-nullmodel.patch): every way onto the draw list refuses an entity
++without a model, but the list holds pointers, and what one points at can lose its
++model before the list is drawn (an entity the client DLL changed after adding it,
++or a list drawn again in a frame that did not build its own). Such an entity is
++left out of the frame; it used to end the game with "assert failed" (Host_Error).
++developer 1 names it, once a second at most.
++=============
++*/
++static qboolean R_EntityHasModel( const cl_entity_t *e, const char *list )
++{
++	static double next_report;
++	const model_t *should;
++	int index;
++
++	if( e && e->model )
++		return true;
++
++	if( !gpGlobals->developer || gp_host->realtime < next_report )
++		return false;
++
++	next_report = gp_host->realtime + 1.0;
++	index = e ? e->curstate.modelindex : 0;
++	should = index > 0 && index <= MAX_MODELS ? gp_cl->models[index] : NULL;
++
++	gEngfuncs.Con_Printf( S_WARN "%s: an entity without a model on the %s list left out: index %d, modelindex %d (%s), player %d, rendermode %d, origin %.0f %.0f %.0f\n",
++		__func__, list, e ? e->index : -1, index, should ? should->name : "none", e ? e->player : 0, e ? e->curstate.rendermode : 0,
++		e ? e->origin[0] : 0.0f, e ? e->origin[1] : 0.0f, e ? e->origin[2] : 0.0f );
++
++	return false;
++}
++
+ /*
+ =============
+ R_DrawEntitiesOnList
+@@ -814,8 +889,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -833,6 +908,12 @@ static void R_DrawEntitiesOnList( void )
  		}
  	}
  
@@ -18248,7 +18331,18 @@ index 97b12119..8ad4b24c 100644
  	GL_CheckForErrors();
  
  	// quake-specific feature
-@@ -870,7 +916,10 @@ static void R_DrawEntitiesOnList( void )
+@@ -849,8 +930,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid (sprites)" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -870,7 +951,10 @@ static void R_DrawEntitiesOnList( void )
  	GL_CheckForErrors();
  
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
@@ -18259,7 +18353,18 @@ index 97b12119..8ad4b24c 100644
  
  	GL_CheckForErrors();
  
-@@ -1056,6 +1105,7 @@ void R_BeginFrame( qboolean clearScene )
+@@ -897,8 +981,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "translucent" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -1056,6 +1140,7 @@ void R_BeginFrame( qboolean clearScene )
  	}
  
  	R_CheckCvars();
@@ -18267,7 +18372,7 @@ index 97b12119..8ad4b24c 100644
  
  	R_Set2DMode( true );
  
-@@ -1094,6 +1144,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
+@@ -1094,6 +1179,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
  	if( r_norefresh->value )
  		return;
  
@@ -18517,7 +18622,7 @@ index 5ae3bc3a..72e2b1fa 100644
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
  	pglEnable( GL_ALPHA_TEST );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..d1fc7e7e 100644
+index 39873fb4..4b1942f9 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -19199,6 +19304,15 @@ index 39873fb4..d1fc7e7e 100644
  }
  
  /*
+@@ -3230,7 +3740,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+ {
+ 	for( uint i = 0; i < num_entities; i++ )
+ 	{
+-		if( entities[i]->index == e->curstate.aiment )
++		if( entities[i]->index == e->curstate.aiment && entities[i]->model ) // H9 (engine-h9-nullmodel.patch): a parent that lost its model is not drawn
+ 			return entities[i];
+ 	}
+ 
 @@ -3242,16 +3752,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================

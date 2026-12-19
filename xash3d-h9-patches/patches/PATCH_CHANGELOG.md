@@ -137,7 +137,8 @@ about the first kind:
 | 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`, `H9_SpotGlare` exported, `NR_SpotDrawGlare`, `nr_glare_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air, and a lens turned on you glares (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87 |
 | 89 | `engine-h9-bloodpools.patch` | `ref/gl/gl_nrblood.c` and `gl_nrblood.h` (new: `H9_BloodPoolsBegin`, `H9_AddBloodPool`, `H9_AddBloodWet`, `H9_BloodPoolsDraw`, `H9_BloodRipple`, `H9_BloodModel` exported, `R_BloodModelPick`, `R_BloodModelBind`), `ref/gl/gl_h9water.c` (`R_H9WaterRippleField`, `R_H9WaterAddDrop`, the ripple field steps while pools are drawn, the cvars and shutdown), `ref/gl/gl_nrground.c` (one line: `NR_GROUND_OWN`), `ref/gl/gl_nrground.h` (`NR_GROUND_DECL`, `NR_GROUND_SURFACE` and `NR_GROUND_LIGHT` renamed `*_WEATHER` and made again as the weather's part followed by `NR_BLOOD_*`; `R_BodyCover` and `R_BodyBind` named `R_BloodBodyCover` and `R_BloodBodyBind` outside gl_nrground.c) | with h9_newrenderer 1 and h9_nr_water 1 blood pools are liquid and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models, boots and the first-person hands (h9_nr_bloodmodels), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #88, the last of the chain |
 | 90 | `engine-h9-glowshellguard.patch` | `ref/gl/gl_studio.c` (`R_StudioMeshNorms`, `R_StudioShellIndex`, `R_StudioChromeByTris` new; `R_StudioSetupChrome` and `R_StudioLighting` hold the bone inside MAXSTUDIOBONES; `R_StudioBuildNormalTable` skips a vertex outside the table; the two glow shell chrome builders take `R_StudioShellIndex`; the lighting loop of `R_StudioDrawPoints` stops at the submodel's own normals) | a glow shell on a model whose meshes claim more normals than their submodel has (the lens of the damaged RepuHeavy and RepuTengu variants) no longer crashes the game: Spice's glow on such a model was an access violation in `R_StudioBuildArrayChromeMesh`. Both renderers. After #89, the last of the chain |
-| 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90, the last of the chain |
+| 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90 |
+| 92 | `engine-h9-nullmodel.patch` | `ref/gl/gl_rmain.c` (`R_EntityHasModel` new; `R_DrawEntitiesOnList`'s solid, sprite and translucent loops), `ref/gl/gl_studio.c` (`R_FindParentEntity`) | an entity on the draw list whose model is gone by the time the list is drawn is left out of the frame instead of ending the game with Host_Error "assert failed at ...gl_rmain.c:858" (the solid loop; 898 the sprites, 949 the translucent one); developer 1 names it (index, modelindex and the model that index names, player, rendermode, origin), once a second at most. A parent (MOVETYPE_FOLLOW) without a model is not drawn under its child. Upstream already skipped a player without a model outside the world view. After #91, the last of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3271,3 +3272,29 @@ expands three times in one line; cmd stops with "The input line is too long" pas
 others. Its text now goes through `MORE` like xash.dll's. Note for the next builder: a submodule whose origin/master has moved on
 (here f31b8c3b, 141 commits past the pin) makes :workdiff write every upstream change as a reversal into the notes; the notes of this
 build were taken with origin/master set back to e8d773ea for the run (the ref restored afterwards), and the tree restored to pristine.
+
+### 2026-12-19 -- engine-h9-nullmodel.patch (new): no "assert failed at gl_rmain.c:858"
+
+What changed: a new link at the end of the chain, #92, in `ref/gl` only (ref_gl.dll).
+- `R_DrawEntitiesOnList`'s three loops (the opaque entities, their sprite pass, the translucent ones) asked
+  `Assert( RI.currententity != NULL ); Assert( RI.currentmodel != NULL );`. The renderer's Assert (`ref/common/ref_common.h`) is
+  `gEngfuncs.Host_Error( "assert failed at %s:%i" )` in every build, release included (xash.bat configures `-T release`): with
+  developer 0 a "Host Error" box, and the game back at the menu. `R_EntityHasModel` now leaves such an entity out of the frame and,
+  with developer 1, names it once a second at most (index, modelindex and the model that index names, player, rendermode,
+  origin), so the next one says which code put it there. Upstream's own skip of a player without a model outside the world view
+  (the menu's model preview) stays, silent as before. `R_FindParentEntity` (MOVETYPE_FOLLOW) takes no parent without a model.
+
+Why: the owner's game stopped on 2026-12-19 with "assert failed at C:\GITStorage\HAVOC-NINE\xash3d-fwgs\ref\gl\gl_rmain.c:858".
+Line 858 of the source the installed ref_gl.dll was built from (pristine e8d773ea plus the chain, as H9XASH\ref_gl.dll.patch
+holds it) is `Assert( RI.currentmodel != NULL )` in the first loop. Every way onto the draw list refuses a NULL model at the time
+of adding (`CL_AddVisibleEntity`, the client's `CL_CreateVisibleEntity`, temporary entities), so an entity lost its model after it
+was added: the list holds pointers. Not reproduced in four runs of the AI engineer and three of the null-model engineer
+(a dedicated server with a capture client for 640 s and for 500 s, a listen game for 423 s; Strategy battles on h9_st_rustwater
+with 18 vehicles, two walkers, the helicopter, soldiers, the Lance, the commander view, deaths and spectating), so which entity it
+was is open; the developer-1 line is there to name it next time. docs\PITFALLS.txt section 4 says how to find it.
+
+Verified: `xash.bat engine` on the pristine e8d773ea submodule, origin/master set to the pin for the run and put back, the tree
+restored: every link applied, #92 included (h9chain check --all: engine-h9-nullmodel.patch plain, offset 0, OK; the run also
+built a trial xash.dll that is not part of this change), ref_gl.dll built without a
+warning in gl_rmain.c or gl_studio.c (1,559,040 bytes; Size, SHA256 and MD5 in its note). That ref_gl.dll ran a 500 s
+dedicated-server Strategy battle with a developer-1 capture client: no assert and no `R_EntityHasModel` line.

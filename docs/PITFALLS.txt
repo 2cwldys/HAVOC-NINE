@@ -7,6 +7,7 @@ model, a plugin's messages or the client's renderer; CI runs them on every push 
     python tools\studio_attachments_check.py     the client's attachment loop, and every model in H9XASH\ts\models (section 1)
     python tools\amxx_msgbegin_check.py          every plugin source H9 builds (section 2)
     msscript\build\msharness.exe --selftest       msscript's sequence guards among its checks (section 3)
+    python tools\st_models_check.py              every model and sprite Strategy names, on disk and precached (section 4)
 
 
 1. A MODEL WITH MORE THAN FOUR ATTACHMENTS (2026-12-18; client.dll item 231)
@@ -93,3 +94,36 @@ HOW TO FIND ONE LIKE IT. A crash in animation.cpp or studio code under a monster
 (grep "pev->sequence =" and the script's setprop sequence) and for a revival (setalive 1) after a death on a model without a
 death sequence. msharness --selftest checks the guards (MSAnim_SelfTest; node msscript\test\hitmath.mjs runs it). There is no
 Windows dump for this one: Xash's handler catches the fault, so its backtrace in the log is the record.
+
+
+4. "assert failed at ...\ref\gl\gl_rmain.c:858": AN ENTITY ON THE DRAW LIST WITHOUT A MODEL (2026-12-19; engine-h9-nullmodel.patch)
+------------------------------------------------------------------------------------------------------------------------------
+
+THE RULE. Nothing on the renderer's draw list loses its model before the list is drawn. Every way onto the list (the engine's
+CL_AddVisibleEntity, the client's CL_CreateVisibleEntity, a temporary entity) refuses an entity whose model is NULL, but the list
+keeps POINTERS: an entity the client DLL adds and then changes, empties or reuses in the same frame, or a list drawn again in a
+frame that did not build its own (a second view pass, the water's mirror, a frame whose entity update was not valid), reaches the
+renderer without one. A client effect that reuses a static cl_entity_t (a limb, a body copy, a showroom car) sets its new model
+before anything else and never clears one that is on this frame's list; a model a Strategy entity or effect names is on disk and
+precached (tools\st_models_check.py, section 4's check: an entity whose model is not there is never drawn, and a client effect that takes that
+missing model for one it already added empties it).
+
+WHAT IT LOOKED LIKE. A Windows box titled "Host Error" reading
+    assert failed at C:\GITStorage\HAVOC-NINE\xash3d-fwgs\ref\gl\gl_rmain.c:858
+and the game back at the menu (2026-12-19, the owner testing Strategy). It is not a debug build's assert: the
+renderer's Assert (ref\common\ref_common.h) is a Host_Error in every build, release included, and xash.bat builds release
+(waf configure -T release). The line is of the patched source the installed ref_gl.dll was built from, not of the pristine
+submodule: H9XASH\ref_gl.dll.patch holds that whole diff, so apply it to xash3d-fwgs's ref\gl to read the line. 858 is
+R_DrawEntitiesOnList's first loop (the opaque entities), 898 its sprite pass, 949 its translucent loop; in each the line before
+is Assert( RI.currententity != NULL ). Since engine-h9-nullmodel.patch such an entity is left out of the frame instead.
+
+HOW TO FIND ONE LIKE IT.
+  - developer 1: the renderer names the entity it left out, once a second at most:
+        R_EntityHasModel: an entity without a model on the solid list left out: index 0, modelindex 0 (none), player 0, ...
+    index 0 is mostly an entity the client DLL made (a temporary entity, a limb); a server entity has its own number, and
+    modelindex names the model its last update gave it. That line, with what was on screen, says which code to read.
+  - With developer 1 a Host_Error is a console line, not a box: the game's -log file (or condump) keeps it with the lines before.
+  - The box needs no crash dump and leaves none; %LOCALAPPDATA%\CrashDumps is for crashes (section 1).
+  - Search reTS\cl_dll for writes to an entity that may be on the list: "->model =", "memset(" and "= *" of a cl_entity_t, and
+    for code run between HUD_CreateEntities and the frame's end (events, V_CalcRefdef, the triangle callbacks of a pass before
+    the last one).

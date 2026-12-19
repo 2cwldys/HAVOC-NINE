@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""st_models_check.py -- every model and sprite Strategy names is on disk, and every one a plugin sets is precached (docs\\PITFALLS.txt, 3).
+"""st_models_check.py -- every model and sprite Strategy names is on disk, and every one a plugin sets is precached (docs\\PITFALLS.txt, 4).
 
     python tools/st_models_check.py
     python tools/st_models_check.py --self-test
