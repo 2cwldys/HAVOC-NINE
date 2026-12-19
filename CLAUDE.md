@@ -272,6 +272,11 @@ Before any work on a spaceship, its pad, its hangar or a map it flies in, read `
   takes the lock); `H9XASH-linux\` is its git-ignored output and `stage-h9xash` packs it. It runs in
   tandem with the web sync (the section above says when and how).
   Pinned downloads (easy_http) are checked against the SHA-256 in `linux\build-linux.sh`.
+- Two pitfalls, each with a check (`docs\PITFALLS.txt`): a model the client draws uses attachments 0 to 3 only (the client
+  has four slots; more are the server's alone), `python tools\studio_attachments_check.py`; and a plugin's own user message is
+  begun with `engfunc(EngFunc_MessageBegin, ...)`, never `message_begin` (Metamod-R knows only the game DLL's messages, so AMX
+  Mod X refuses it, and `get_user_msgid` of such a name answers 0), `python tools\amxx_msgbegin_check.py`. A crash report names
+  the module where the process ended, not always what ended it: read the dump in `%LOCALAPPDATA%\CrashDumps`.
 - A plugin, module or preset-list change ships with its hash: `build.bat` rewrites
   `H9XASH\presets\official-preset.json` (`tools\preset-check.mjs --write`); commit it with
   the `.amxx` files (the workflow `preset-hash.yml` fails otherwise). The site's official plugin

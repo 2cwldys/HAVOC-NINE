@@ -54,6 +54,18 @@ jobs:
       - name: no machine paths, real addresses or secrets in the AI-context files
         run: node tools/lint-public-docs.mjs
 
+  pitfalls:
+    name: pitfalls (docs/PITFALLS.txt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: false  # the models are LFS pointers here: the model part only runs locally; the client's renderer is checked
+      - name: the client's four attachment slots (tools/studio_attachments_check.py)
+        run: python3 tools/studio_attachments_check.py --self-test && python3 tools/studio_attachments_check.py
+      - name: plugins' own user messages begun with EngFunc_MessageBegin (tools/amxx_msgbegin_check.py)
+        run: python3 tools/amxx_msgbegin_check.py --self-test && python3 tools/amxx_msgbegin_check.py
+
   dependencies:
     name: dependency audit
     runs-on: ubuntu-latest

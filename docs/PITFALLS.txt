@@ -1,0 +1,71 @@
+PITFALLS -- mistakes that cost a day each, what they look like, and how to find them
+===================================================================================
+
+Each one is a rule of the code base now, with a check that fails when it comes back. Run both before a commit that touches a
+model, a plugin's messages or the client's renderer; CI runs them on every push to main and every pull request (.github\workflows\ci.yml).
+
+    python tools\studio_attachments_check.py     the client's attachment loop, and every model in H9XASH\ts\models (section 1)
+    python tools\amxx_msgbegin_check.py          every plugin source H9 builds (section 2)
+
+
+1. A MODEL WITH MORE THAN FOUR ATTACHMENTS (2026-12-18; client.dll item 231)
+----------------------------------------------------------------------------
+
+THE RULE. A model the client draws has at most four attachments that the client uses, and they are numbers 0 to 3. More are
+allowed, after those four: they are the server's alone (seats, eyes, fx points; pfnGetAttachment on the server reads any number up
+to the model's count) and the client ignores them. The first four are what client effects read: the muzzle flash, an exhaust, a
+light's lens. tools\studio_attachments_check.py lists every model with more than four and fails when one past the fourth is named
+like a client effect (muzzle, exhaust, flash, lens, light, smoke, flame, tracer, spark, eject).
+
+WHAT IT LOOKED LIKE. The game closed the moment a Strategy vehicle came into view, with no message on screen. The SDK's
+CStudioModelRenderer::StudioCalcAttachments (reTS\cl_dll\StudioModelRenderer.cpp) did exit(-1) for any model with more than four
+attachments, and the vehicles have 8 to 15. Windows' Application log blamed easy_http_amxx.dll (0xc0000409 at +0x9bdb6): exit()
+ran every module's teardown, and easy_http's aborted there. The module that a crash report names is where the process ended, not
+always what ended it.
+
+HOW TO FIND ONE LIKE IT.
+  - %LOCALAPPDATA%\CrashDumps\HAVOC 9.exe.<pid>.dmp is a full dump (Windows keeps one for each crash). Walk the faulting thread's
+    frames down to the first module that is not the one blamed: here client.dll calling exit() under kernel32's ExitProcess.
+  - developer 1 in the console: the SDK's last words ("Too many attachments on models/h9/strategy/st_truck.mdl") go to
+    Con_DPrintf, which shows only with it.
+
+MORE ATTACHMENTS, IF EVER NEEDED. Two ways, very different in cost:
+  a. The engine's: cl_entity_t's vec3_t attachment[4] (xash3d-fwgs common\cl_entity.h, and reTS\common\cl_entity.h, the client's
+     copy of the same struct) is shared by xash.dll, ref_gl.dll and client.dll. Raising it is an engine patch
+     (xash3d-h9-patches), with ref_gl and the client's SDK header changed together; every field after it moves, so no other
+     client.dll (a stock one, an older H9 one) works with that engine any more. Check what indexes it as well: the engine fills
+     four (cl_frame.c), ref_gl's own R_StudioCalcAttachments writes up to MAXSTUDIOATTACHMENTS (64, engine\studio.h) into it when a
+     client has no studio interface of its own, a beam's attachment is 4 bits of its entity short (BEAMENT_ATTACHMENT, 1 to 15,
+     read as attachment[n - 1] in gl_beams.c with no bound), and a sprite's (gl_sprite.c, body 1 to 64) is unbounded too.
+  b. The client's alone: reTS works out the further attachments into a table of its own (as g_tsPlayerGunAtt is for the guns'
+     anchors), for its own effects, and leaves the engine's struct as it is. Nothing else changes, and the engine's own users
+     (beams, sprites, temp entities) still see four.
+
+
+2. A PLUGIN'S OWN USER MESSAGE BEGUN WITH message_begin (2026-12-18)
+--------------------------------------------------------------------
+
+THE RULE. Under Metamod-R, a user message a plugin registers itself (engfunc(EngFunc_RegUserMsg, "H9Name", size) in
+plugin_precache) is begun with fakemeta's
+
+    engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id)
+
+never with AMX Mod X's message_begin or emessage_begin; write_byte & co. and message_end follow as usual. And a message that the
+game DLL does not register (a plugin's, or a Metamod plugin's such as msscript's MSInv) is found with
+engfunc(EngFunc_RegUserMsg, "Name", -1), which hands back the number the name already has: get_user_msgid answers 0 for it. The game
+DLL's own messages (TSFade, ScreenShake, the REG_USER_MSG names of reTS\dlls) take message_begin and get_user_msgid as ever.
+tools\amxx_msgbegin_check.py fails on either mistake in AMXMODX\plugins, src, H9ApolloRP's scripting and H9XASH's.
+
+WHY. Metamod-R records the messages the game DLL registers, and a plugin's registration reaches the engine around it.
+message_begin refuses an id above 63 that Metamod-R does not know, and get_user_msgid looks a name up in that same record.
+
+WHAT IT LOOKED LIKE. In addons\amxmodx\logs\error_<date>.log, at every map start or at the first send:
+    Plugin called message_begin with an invalid message id (81).
+    [AMXX] Run time error 10 (plugin "st_radar.amxx") (native "message_begin") - debug not enabled!
+and nothing reached any game: no Strategy radar, Lance, units, command marks, medic status or ping (st_*.amxx), and no Spice haze
+(ARP_H9Mining's H9Rage). A get_user_msgid that answers 0 says nothing at all: the feature it guards simply never runs (Apollo RP's
+gear marks in the inventory window, MSInv).
+
+HOW TO FIND ONE LIKE IT. Search the error logs for "invalid message id"; the number is the message's, and
+engfunc(EngFunc_RegUserMsg, "<name>", -1) logged from a test plugin says which name has it. "meta game" in the server console
+lists, after the game's paths, the messages Metamod-R knows: a name missing there is one message_begin refuses.

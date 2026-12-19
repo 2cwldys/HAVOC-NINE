@@ -37,7 +37,8 @@ The skins, the same for every vehicle (lib\vehicle.mjs skinOf)
   Insurrection).
 
 rig.json (each vehicle's source\): bones (name, parent, place in the model at rest), attachments (in order: the client keeps the
-first four), fx (smoke and spark points: bone, at, local, out, for), wreck_drops and wreck_only (the parts the wreck model leaves
+first four, so the muzzle, the exhausts and anything else a client effect reads come first; the rest are the
+server's alone: docs\PITFALLS.txt 1, python tools\studio_attachments_check.py), fx (smoke and spark points: bone, at, local, out, for), wreck_drops and wreck_only (the parts the wreck model leaves
 off, and has alone), size, triangles, parts (each part's bone and zone).
 
 Needs: Blender 5.3 (BLENDER, else the owner's path), Node 18+, SMAK (SMAK_DIR, else ..\..\..\SMAK, else C:\GITStorage\smak).

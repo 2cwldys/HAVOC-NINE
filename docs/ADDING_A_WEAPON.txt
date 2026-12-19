@@ -156,6 +156,8 @@ mg42\, each with a README and build\ scripts) are the worked examples.
   Ship into xash3d-h9-patches\overlay\ts and H9XASH\ts; the team hands copies: node modelling\team-hands.mjs --only
   v_<name>; the HD texture pass if it is to have an HD picture (docs\HD_TEXTURES.txt). Credits: creds_attribution.txt
   and an _ATTRIBUTION.txt beside the models for a model from elsewhere, its licence checked first (CLAUDE.md).
+  Attachments: the client has four slots, so the ones it uses (the muzzle, the shell's ejection, a lens) are numbers 0 to 3;
+  more after them are the server's alone. python tools\studio_attachments_check.py (docs\PITFALLS.txt, 1).
 
 
 9. THE h9_customweapons GATE

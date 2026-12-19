@@ -65,6 +65,10 @@ Checks, before a commit or a release
   tools\check_arp_docs.py       every Apollo RP setting and command is in arp.cfg, the switch table and the documents
   tools\check_docs_vs_sql.py, check_items.py, gen_items.py, gen_prices.py    Apollo RP's jobs, items and prices
   tools\weapon_tables_check.py  a new weapon is in every table                docs\ADDING_A_WEAPON.txt
+  tools\studio_attachments_check.py  the client's four attachment slots: no model closes the game or loses a client effect's
+                                attachment past them                         docs\PITFALLS.txt, 1
+  tools\amxx_msgbegin_check.py  a plugin's own user messages begun with EngFunc_MessageBegin, never message_begin, and no
+                                get_user_msgid of a name the game DLL never registers   docs\PITFALLS.txt, 2
   tools\check_crafting.mjs      the recipes of the crafting benches: every name real, no way to make money out of nothing,
                                 no gun too easy                               docs\ARP_CRAFTING.txt
   tools\patch-notes-check.mjs   every built DLL has its .patch note           docs\PATCH_NOTES_CHECK.txt
