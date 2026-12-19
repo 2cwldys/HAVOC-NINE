@@ -24,7 +24,7 @@ const ok = { on: true, cmdr: true, barracks: 1, alive: 0, queued: 0, size: 4, mo
 const why = (o) => R.St_SquadWhy(o.on, o.cmdr, o.barracks, o.alive, o.queued, o.size, o.most, o.queue, o.pool, o.cost, o.reserve);
 
 test("the include turns into JavaScript, every rule there", () => {
-  for (const f of ["St_SquadSize", "St_SquadQueueMost", "St_SquadWhy", "St_SquadTrainTenths", "St_SquadPercent", "St_SquadRefund", "St_SquadNextGroup"]) {
+  for (const f of ["St_SquadSize", "St_SquadQueueMost", "St_SquadWhy", "St_SquadTrainTenths", "St_SquadPercent", "St_SquadRefund", "St_SquadNextGroup", "St_StartSoldiers", "St_StartBatch"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_SQUAD_OK, 0);
@@ -80,4 +80,14 @@ test("the group new squads join turns: none, 1 to 9, none", () => {
   assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]);
   assert.equal(R.St_SquadNextGroup(-4), 0);
   assert.equal(R.St_SquadNextGroup(12), 0);
+});
+
+test("st_ms_soldiers: 0 to 16 a side at the countdown, made six at a time (16)", () => {
+  assert.deepEqual([-2, 0, 1, 6, 16, 17, 400].map(R.St_StartSoldiers), [0, 0, 1, 6, 16, 16, 16]);
+  // 16 soldiers come in batches of 6, 6 and 4
+  const batches = [];
+  for (let left = R.St_StartSoldiers(16); left > 0; left -= R.St_StartBatch(left)) batches.push(R.St_StartBatch(left));
+  assert.deepEqual(batches, [6, 6, 4]);
+  assert.equal(R.St_StartBatch(0), 0);
+  assert.equal(R.St_StartBatch(-1), 0);
 });

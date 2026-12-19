@@ -18,6 +18,12 @@
  * twice a squad's price above the respawn reserve, it orders one at the Barracks nearest it, and they attack-move to the nearest zone
  * its side does not hold (else they hold the Barracks).
  * The Barracks' own guards (st_build's st_barracks_guards) are not squads and are not counted here.
+ * THE SIDE'S SOLDIERS AT THE COUNTDOWN (st_ms_soldiers, 16): a second into the countdown each side gets that many msscript faction soldiers
+ * (0 to 16, include\st_squads.inc St_StartSoldiers) beside its start Barracks, or its command truck where it has none, made six at a time
+ * round it as a trained squad is. They are the side's units like any soldier (st_units), not a squad: st_squad_max does not count them.
+ * As play starts they defend where they stand (st_ai_leash) until the commander orders them.
+ * BETWEEN MATCHES. As the match goes back to the lobby every faction soldier of side 1 and 2 goes (msscript_soldiers_clear): squads,
+ * start soldiers, guards and AI drivers of the match that ended do not stand about in the lobby or pile up match after match.
  *
  * ONLY IN STRATEGY. Nothing runs off play; a new match clears the queues and the rally. With ts_strategy, st_units or st_menu missing the
  * native filter lets it load, and it does what it still can (no window: .squad alone).
@@ -43,8 +49,10 @@
 #define SQ_PAGE          1         // the Units tab's page for squads and drivers (st_units opens it)
 #define SQ_FIND          320.0     // the new soldiers are looked for this far round the place they were made
 #define SQ_BOT_EVERY     10.0      // a bot commander thinks about squads this often
+#define SQ_TASK_START    73102     // the start soldiers, a second into the countdown
 
-new g_cv_on, g_cv_size, g_cv_cost, g_cv_time, g_cv_queue, g_cv_max, g_cv_refund, g_cv_bot;
+new g_cv_on, g_cv_size, g_cv_cost, g_cv_time, g_cv_queue, g_cv_max, g_cv_refund, g_cv_bot, g_cv_ms;
+new g_start[3][ST_START_SOLDIERS_MOST];   // each side's soldiers made at the countdown (st_ms_soldiers), told to defend as play starts
 new Float:g_bot_next[3];                  // a bot commander's next thought about squads
 new g_maxplayers;
 new bool:g_have_core = true;
@@ -103,6 +111,7 @@ public plugin_init()
 	g_cv_max    = register_cvar("st_squad_max",    "16");    // squad soldiers a side may have, standing and queued (0: no squads)
 	g_cv_refund = register_cvar("st_squad_refund", "50");    // percent of a training squad's price a cancel gives back
 	g_cv_bot    = register_cvar("st_squad_bot",    "1");     // 1: a bot commander orders squads itself
+	g_cv_ms     = register_cvar("st_ms_soldiers",  "0");     // msscript soldiers each side gets at the countdown (0 to 16)
 	register_clcmd("say .squad", "cmd_squad");
 	register_clcmd("say_team .squad", "cmd_squad");
 	register_clcmd("st_squad", "cmd_squad");
@@ -623,9 +632,20 @@ bool:body_fits(const Float:feet[3])
 
 public st_phase_changed(old, now)
 {
+	if (now == ST_PHASE_COUNTDOWN)
+	{
+		remove_task(SQ_TASK_START);
+		set_task(1.0, "task_start_soldiers", SQ_TASK_START);   // the start Barracks stands finished by now (st_build, the vote)
+	}
 	if (now == ST_PHASE_PLAY)
 	{
+		start_soldiers_defend();
 		return;
+	}
+	if (now == ST_PHASE_LOBBY && old > ST_PHASE_LOBBY)
+	{
+		server_cmd("msscript_soldiers_clear 1");   // the match that ended takes its soldiers with it
+		server_cmd("msscript_soldiers_clear 2");
 	}
 	for (new side = 1; side <= 2; side++)
 	{
@@ -636,6 +656,124 @@ public st_phase_changed(old, now)
 			arrayset(g_mem[side], 0, SQ_MEMBERS);
 			g_group[side] = 0;
 			g_rally_on[side] = false;
+		}
+	}
+}
+
+/* ---- the side's soldiers at the countdown (st_ms_soldiers) ------------------------------------------------------------- */
+
+public task_start_soldiers()
+{
+	if (!g_have_core || !st_active() || st_phase() != ST_PHASE_COUNTDOWN)
+	{
+		return;
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		arrayset(g_start[side], 0, ST_START_SOLDIERS_MOST);
+		new want = St_StartSoldiers(get_pcvar_num(g_cv_ms));
+		if (want <= 0)
+		{
+			continue;
+		}
+		new made = start_soldiers_out(side, want);
+		if (made > 0)
+		{
+			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NF_GOOD, side, "Soldiers ready", "", "%d soldiers stand ready at the base.", made);
+		}
+		if (made < want)
+		{
+			log_amx("[ST SQUADS] side %d: %d of %d start soldiers made (st_ms_soldiers; no Barracks or truck, or no room round it).", side, made, want);
+		}
+	}
+}
+
+/// want soldiers of the side round its start Barracks (else its truck), six at a time on clear floor: into g_start. Returns how many came.
+start_soldiers_out(side, want)
+{
+	new list[16];
+	new anchor = (barracks_of(side, list, sizeof(list)) > 0) ? list[0] : st_truck_ent(side);
+	if (anchor <= g_maxplayers || !pev_valid(anchor))
+	{
+		return 0;
+	}
+	new Float:bo[3], Float:mn[3], Float:mx[3], Float:ang[3];
+	pev(anchor, pev_origin, bo);
+	pev(anchor, pev_mins, mn);
+	pev(anchor, pev_maxs, mx);
+	pev(anchor, pev_angles, ang);
+	new Float:dist = floatmax(floatmax(mx[0], -mn[0]), floatmax(mx[1], -mn[1])) + 96.0;
+	new n = 0;
+	for (new k = 0; k < 12 && n < want; k++)
+	{
+		new Float:a = ang[1] + 90.0 + float(k) * 30.0;   // beside it first (a squad comes out of the front), then round it
+		new Float:at[3], Float:feet[3];
+		at[0] = bo[0] + floatcos(a, degrees) * dist;
+		at[1] = bo[1] + floatsin(a, degrees) * dist;
+		at[2] = bo[2] + 16.0;
+		if (!floor_under(at, feet) || !body_fits(feet))
+		{
+			continue;
+		}
+		new before[32], nb = 0;
+		new ent = g_maxplayers;
+		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && nb < sizeof(before))
+		{
+			if (soldier_of(ent, side))
+			{
+				before[nb++] = ent;
+			}
+		}
+		new batch = St_StartBatch(want - n);
+		server_cmd("msscript_soldier %d %d %d %d %d", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 40, batch);
+		server_exec();
+		new got = 0;
+		ent = g_maxplayers;
+		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && got < batch && n < want)
+		{
+			if (!soldier_of(ent, side))
+			{
+				continue;
+			}
+			new bool:old = false;
+			for (new i = 0; i < nb && !old; i++)
+			{
+				old = before[i] == ent;
+			}
+			if (!old)
+			{
+				g_start[side][n++] = ent;
+				got++;
+			}
+		}
+	}
+	return n;
+}
+
+/// As play starts the start soldiers defend where they stand, the side's units from then on.
+start_soldiers_defend()
+{
+	remove_task(SQ_TASK_START);
+	if (!g_have_units)
+	{
+		return;
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		for (new i = 0; i < ST_START_SOLDIERS_MOST; i++)
+		{
+			new ent = g_start[side][i];
+			g_start[side][i] = 0;
+			if (ent && soldier_of(ent, side))
+			{
+				new Float:o[3], Float:feet[3];
+				pev(ent, pev_origin, o);
+				if (!floor_under(o, feet))
+				{
+					feet = o;
+				}
+				st_unit_order(ent, ST_ORDER_DEFEND, feet);
+			}
 		}
 	}
 }

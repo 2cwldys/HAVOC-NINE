@@ -2635,6 +2635,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     drive on the commander's orders, over the map's drive net).
   * MSSCRIPT SOLDIERS fight on a side (pev->team), and can fight the other side's soldiers (M5).
     st_ms_soldiers (0) per side is the count at match start. The commander orders squads at the Barracks (14.7).
+  * BUILT (st_squads): a second into the countdown each side gets st_ms_soldiers (0 to 16) msscript soldiers beside its
+    start Barracks, or its command truck where it has none, made six at a time round it. They are the side's AI units, not
+    a squad (st_squad_max does not count them), and defend where they stand (st_ai_leash) as play starts, until the
+    commander orders them. As the match goes back to the lobby every faction soldier of both sides goes
+    (msscript_soldiers_clear): squads, start soldiers, Barracks guards and AI drivers do not outlive their match.
   * Their routes are limited to 4500 units a leg until M5, so a map needs points at least every 4000
     units (section 20).
   * NEUTRAL ZONE DEFENDERS (msscript soldiers and/or mutants) hold every field zone at the start: see
@@ -2908,7 +2913,7 @@ countdown.
   st_squad_bot                 1      a bot commander orders squads itself (14.7); 0 never            live
   h9_veh_ai_gunner             1      reTS: an AI-driven vehicle lays and fires a turret nobody lays  live
   h9_veh_pilot_debug           0      reTS: 1 draws the AI vehicles' ways, 2 also prints where they are live
-  st_ms_soldiers               0      msscript soldiers per side at the countdown                     next
+  st_ms_soldiers               0      msscript soldiers per side at the countdown (0 to 16)           next
   st_mutants                   1      roaming neutral mutant nests                                    next
   st_mutant_max                12     most roaming mutants alive (defenders are extra; 32 in all)     live
   st_dots_max                  8      objective dots on one player's screen                           live

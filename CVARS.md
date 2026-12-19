@@ -817,10 +817,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_squads
 
-`src/st_squads.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+`src/st_squads.sma`. Config: `ts_strategy.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_ms_soldiers` | `0` | msscript soldiers each side gets at the countdown, beside its start Barracks (or truck), 0 to 16; its units, not a squad |
 | `st_squad_bot` | `1` | 1: a bot commander orders squads itself; 0 never |
 | `st_squad_cost` | `200` | credits a squad costs; 0 free |
 | `st_squad_max` | `16` | squad soldiers a side may have, standing and queued; 0 none |

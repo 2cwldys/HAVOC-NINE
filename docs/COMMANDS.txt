@@ -8067,6 +8067,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       cancel gives back
  st_squad_bot              1          1: a bot commander orders squads itself;
                                       0 never
+ st_ms_soldiers            0          msscript soldiers each side gets at the
+                                      countdown, beside its start Barracks (or
+                                      truck), 0 to 16; its units, not a squad
 
 
  STRATEGY'S MENUS  (st_menu.amxx; docs\STRATEGY.txt 15.8)

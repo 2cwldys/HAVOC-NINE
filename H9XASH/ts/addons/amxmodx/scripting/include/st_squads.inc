@@ -120,3 +120,27 @@ stock St_SquadNextGroup(g)
 	}
 	return g + 1;
 }
+
+/* ---- the side's soldiers at the countdown (st_ms_soldiers, docs\STRATEGY.txt 16) ---------------------------------------------- */
+
+#define ST_START_SOLDIERS_MOST 16   // st_ms_soldiers at the most, per side
+
+/** The msscript soldiers a side gets at the countdown from st_ms_soldiers: 0 to ST_START_SOLDIERS_MOST. */
+stock St_StartSoldiers(want)
+{
+	if (want < 0)
+	{
+		return 0;
+	}
+	return want > ST_START_SOLDIERS_MOST ? ST_START_SOLDIERS_MOST : want;
+}
+
+/** How many of the soldiers still to come one msscript_soldier call makes: all that are left, ST_SQUAD_MOST at the most. */
+stock St_StartBatch(left)
+{
+	if (left < 0)
+	{
+		return 0;
+	}
+	return left > ST_SQUAD_MOST ? ST_SQUAD_MOST : left;
+}

@@ -168,8 +168,9 @@ BOTS AND AI
  * RCBots fill sides by tsm_bots (the same cvar every mode uses). They play the zones and objectives, build frames (they hold E),
    clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
    spectators. They never vote or command.
- * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (a count per side at
-   the countdown) is in the rules sheet; check the shipped config before relying on it.
+ * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (0 to 16; 0 by
+   default) gives each side that many at the countdown, beside its start Barracks, as its AI units. As a match goes back to the
+   lobby every faction soldier of both sides is cleared.
  * Neutral defenders (st_neutral_defenders, st_neutral_kind) and roaming mutants (st_mutants) need msscript points and nests in the
    map. Defenders wear the model named in the map's own guards.ini (configs\arp\maps\<map>\guards.ini).
  * AI vehicles need the map's drive net (maps\<map>_drive.txt). Without it msscript's net, else straight lines.
