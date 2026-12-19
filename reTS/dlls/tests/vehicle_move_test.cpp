@@ -341,6 +341,37 @@ static void TestWalls()
 
 // ---- the wire, the keys, the tag ---------------------------------------------------------------------------------------------------
 
+// The engine out (8.9.2, 8.9.5): the wire says so, the step drives nothing, and the driver's client follows.
+static void TestEngineOut()
+{
+	const Type& t = TypeOf(TYPE_TANK);
+	Map m;
+	Body b;
+	Place(t, m, b, Make(0, 0, 0), 0);
+	b.mo.speed = 200;
+	Body s = b;
+	DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false, false), 465, 0.05f);
+	DriveStep(t, m, s, InputOf(BTN_FORWARD, true, false, true), 465, 0.05f);
+	Expect(b.mo.speed > 200 && s.mo.speed < 200 && s.mo.speed > 150, "the engine out: W drives nothing, it rolls on");
+	Expect(InputOf(BTN_FORWARD, true, false, true).stalled && !InputOf(BTN_FORWARD, true, false).stalled, "InputOf carries it, off unless asked");
+	Body u;
+	float top = 0;
+	bool deployed = true, stalled = false;
+	Unpack(Pack(9, b, 465, false, true), u, top, deployed, &stalled);
+	Expect(stalled && !deployed, "the wire carries it (WIRE_STALLED)");
+	Unpack(Pack(9, b, 465, false), u, top, deployed, &stalled);
+	Expect(!stalled, "and not when it is not");
+	// the driver's client: the server's word that its engine is out holds his own steps too
+	Predictor p;
+	Body base = b;
+	p.Server(0, base, 465, false, true);
+	Map cm;
+	p.Reconcile(t, cm);
+	const float before = p.Now().mo.speed;
+	p.Run(t, cm, TagNext(0), 50, BTN_FORWARD);
+	Expect(p.Now().mo.speed < before, "his client, told the engine is out, does not drive it on W either");
+}
+
 static void TestWire()
 {
 	Body b;
@@ -807,6 +838,7 @@ int main()
 	TestSameStep();
 	TestWalls();
 	TestWire();
+	TestEngineOut();
 	TestPrediction();
 	TestReconcile();
 	TestTrack();

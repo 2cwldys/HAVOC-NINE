@@ -987,7 +987,7 @@ guesses.
   this pass); st_vehicle_unboard puts it out. An msscript soldier is no player and takes no seat (8.10.9).
 
 8.10.8 Later passes
-  - Heat, ammunition, stalls and weapon groups (8.9.4 to 8.9.6); a design's own weapons on the vehicle (reTS fits each type's guns; the designer's weapons set the design's
+  - A design's own weapons on the vehicle (reTS fits each type's guns; the designer's weapons set the design's
     weight, cost, speed and heat now).
   - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
@@ -1099,6 +1099,28 @@ guesses.
     gunner's seat fires at what it aims at (its own aim) when in range.
   - A vehicle's top speed is now always a whole eighth (WireTop), as H9VehSt carries it: a top that was not (the
     artillery's, many a factory design's) had its driver's client corrected now and then.
+  HEAT, AMMUNITION, STALLS, WEAPON GROUPS (8.9.2, 8.9.4 to 8.9.6; mp.dll change 87; h9_vehicle_calc.h Heat, HeatShot,
+  HeatTick, Rearm, StallChance, RestartChance, GroupFire, NextGroup; every rule a cvar of st_vehicles' that reTS reads):
+  - HEAT (st_veh_heat): every shot adds its weapon's heat (an MG 0.4, the cannon 18, the artillery gun 20), full
+    throttle st_veh_throttle_heat (2) a second (a Performance engine's twice), and the vehicle sheds its heat out a
+    second (the buggy 15, the APC, the tank and the truck 12, the artillery 10; a factory design's chassis and engine:
+    the key "heatout"). At st_veh_heat_warn (80) the crew's heat bar flashes and a tone sounds; at 100 it OVERHEATS:
+    steam, the engine cuts out, for st_veh_overheat_time (4) seconds no seat fires and it cannot move; then it comes
+    back with 40. An MG alone never overheats; a cannon fired flat out does after its sixth shot.
+  - AMMUNITION (st_veh_ammo): each gun has its load (an MG 300 rounds, the cannon 30 shells, the artillery 20); an empty
+    one clicks and says so. Standing on a Repair Depot's pad or its factory's, a vehicle gets st_veh_rearm (10)
+    percent of each load a second (st_factory; a walker's rounds and rockets too). The crew's HUD shows each gun's.
+  - STALLS (st_veh_stall): a hit that gets through the REAR armour into the hull has the engine's stall chance (5%;
+    a design's engine: the key "stall", a Performance engine 15%), and any hit into the hull of a vehicle under a
+    third of its health st_veh_stall_damaged (15%). Stalled, the engine is out: it rolls on and slows, a wheeled one
+    still steers, every seat still fires; the driver's client is told (H9VehSt's flag 4) and holds it too. After
+    st_veh_stall_time (3) the starter turns every 1.2 s (and at once on h9_veh_act restart) and catches with
+    st_veh_restart (50) percent, more on a sound hull, less on a wrecked one; the crank and the catch are heard.
+  - WEAPON GROUPS: in a seat with two guns (the tank's when he lays the turret) F picks what attack fires: the first
+    (attack2 the second), the second (attack2 the first), or both (attack2 the second).
+  - For the menus: h9_veh_act group / restart; st_vehicle_act(id, "group"|"restart"), st_vehicle_rearm,
+    st_vehicle_fix, st_vehicle_status (heat, stalled, overheated, each gun's rounds). pev fuser1 the heat, vuser1 and
+    vuser2[0] the rounds of weapons 0 to 3, vuser2[1] bits 1 stalled, 2 overheated.
   THE MECH WALKER (8.5; st_mech.amxx, GPL; no reTS entity, no new model): the Mech as a vehicle, never a class here.
   A walker stands in the world as the Mech's own model of its side (mech_msr_bot, mech_ins_bot; neutral mech_bm_bot),
   an entity of class h9_veh_walker that st_vehicles keeps in its table (type 7: its side, health, pilot), so the

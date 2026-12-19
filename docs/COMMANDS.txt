@@ -5354,6 +5354,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  climbs in, and you ARE the Mech (its health, x0.25 damage, 0.60 speed, the
  M60E3 and the rocket launcher, its steps, hum and thrusters) until the use
  key climbs you out beside it, your own health, armour and kit back.
+ Heat, ammunition, stalls, weapon groups (8.9.2, 8.9.4 to 8.9.6): every
+ shot heats the vehicle (and full throttle); at 100 it overheats and can
+ neither fire nor move for st_veh_overheat_time. Each gun has its load
+ (MG 300, cannon 30, artillery 20), refilled on a depot's or a factory's
+ pad. A hit through the rear into the hull, or into a badly damaged one,
+ can stall the engine: it rolls on and still fires, and the starter turns
+ by itself until it catches. F in a seat with two guns: attack fires the
+ first, the second, or both.
 
  amx_st_vehicle <tank|apc|truck|buggy|arty|walker> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
@@ -5408,7 +5416,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      A vehicle action for a seated player: deploy [0|1] (the artillery's
      driver or gunner; alone: toggle); target [next|aim|<slot 0-7>] (the
      artillery's gunner: the next target, his own aim, or the side's mark
-     in that slot)
+     in that slot); group [1|2|3] (his seat's weapon groups: attack fires
+     the first, the second, both; alone: the next; F in the seat); restart
+     (the driver: a turn of a stalled engine's starter)
+ h9_veh_rearm <vehicle> <share 0-1>   (server console; st_factory) each
+     weapon's ammunition by that share of a full load
  h9_veh_marks <vehicle> <n> [<slot> <kind> <x> <y> <z>]...   (server
      console; st_vehicles) the side's marks the artillery may fire at
  amx_st_walker [<side 0-2>] | list   (admin, ADMIN_CFG) a Mech walker where
@@ -7935,6 +7947,23 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_arty_radar             0          1: the commander's attack marks are no
                                       target for the artillery (8.4: they
                                       need a Radar Mast, not built yet)
+ st_veh_heat               1          0: no heat and no overheating (8.9.5)
+ st_veh_heat_warn          80         the heat the crew's HUD flashes and
+                                      warns at
+ st_veh_overheat_time      4          seconds an overheated vehicle cannot
+                                      fire or move; back with 40 heat
+ st_veh_throttle_heat      2          heat a second full throttle makes (a
+                                      Performance engine's twice)
+ st_veh_ammo               1          0: the vehicles' guns never run dry
+ st_veh_stall              1          0: no engine ever stalls (8.9.2)
+ st_veh_stall_time         3          seconds a stalled engine cannot
+                                      restart
+ st_veh_stall_damaged      15         percent a hit into the hull stalls a
+                                      vehicle under a third of its health
+ st_veh_restart            50         percent a turn of the starter brings a
+                                      stalled engine back
+ st_veh_rearm              10         percent of a full load a second on a
+                                      depot's or a factory's pad
  st_mech                   1          0: no Mech walker is made, and none can
                                       be climbed into (st_mech.amxx)
  st_mech_health            300        a walker's full health (8.5)

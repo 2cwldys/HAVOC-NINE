@@ -61,9 +61,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 later is target client alone, on the strategy-mode branch from the shared tree after 121f16a1, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 191; it has mp.dll change 77's press gate, item 190's note)
                 the build of 2026-12-18 later is both targets, on the strategy-mode branch from the shared tree after b3b9ff28, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 195)
                 the build of 2026-12-18 later still is both targets, the same way from the shared tree after 35c2b6dc (item 196)
-Size          : 3280896 bytes
-SHA256        : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD
-MD5           : BEF4A9085076029F3C9BB61847338E32
+                the build of 2026-12-18 19:10 is both targets, the same way from the shared tree after b740051f (item 197)
+Size          : 3361280 bytes
+SHA256        : 632B35BF9319B6AA3D720E5849468E3D25DBD67DAFFD43EA70ABA0C1D06B4637
+MD5           : 1597942719F4C106F6C2187885C77271
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2947,3 +2948,15 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : BEF4A9085076029F3C9BB61847338E32
     client.dll SHA256 : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD
+
+197. Strategy's vehicles: the heat, each gun's rounds, a stalled engine, weapon groups (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll
+   change 87; branch strategy-mode)
+   h9_vehicle_view.cpp: H9VehHud's new fields (the rounds of his two guns, the heat, his seat's group mode and whether it has two). The
+   crew's panel: each gun's rounds (red when empty) and which button fires it by his group mode, a heat bar that flashes at the warning,
+   OVERHEATED and ENGINE STALLED said plainly; the warning tone (heat_warn.wav) to the crew while it runs hot, faster when overheated.
+   F (firemode) in a seat sends h9_veh_act group; the hint line names it. h9_vehicle_pred.cpp: H9VehSt's WIRE_STALLED holds the driver's
+   own predicted steps, as the server's do (no correction when his engine dies). Built from the shared tree: the helicopter's client
+   (h9_heli_pred.cpp) and the other Strategy work then under way are in it. Not seen in a game yet.
+
+    client.dll MD5 : 1597942719F4C106F6C2187885C77271
+    client.dll SHA256 : 632B35BF9319B6AA3D720E5849468E3D25DBD67DAFFD43EA70ABA0C1D06B4637

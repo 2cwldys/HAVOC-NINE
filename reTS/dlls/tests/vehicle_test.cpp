@@ -562,6 +562,84 @@ static void TestArty()
 	Expect(a.seqDeploy >= 0 && a.seqUndeploy >= 0 && a.seqDeployed >= 0 && a.deploySeqTime > 0 && Near(a.deployTime, 6, 0.001f), "its legs' sequences, 6 seconds (st_arty_deploy)");
 }
 
+// Heat, ammunition, stalls and weapon groups (8.9.2, 8.9.4 to 8.9.6).
+static void TestHeatAmmo()
+{
+	// the loads and heats by kind (8.9.4), and every type's heat out (8.9.1)
+	const Type& tank = TypeOf(TYPE_TANK);
+	Expect(tank.weapons[0].ammo == 30 && Near(tank.weapons[0].heat, 18, 0.001f) && tank.weapons[1].ammo == 300 && Near(tank.weapons[1].heat, 0.4f, 0.001f),
+		"the cannon: 30 shells, 18 heat a shot; an MG: 300 rounds, 0.4 a round");
+	Expect(TypeOf(TYPE_ARTY).weapons[0].ammo == 20 && Near(TypeOf(TYPE_ARTY).weapons[0].heat, 20, 0.001f), "the artillery gun: 20 shells, 20 a shot");
+	Expect(Near(TypeOf(TYPE_BUGGY).heatOut, 15, 0.001f) && Near(TypeOf(TYPE_ARTY).heatOut, 10, 0.001f) && Near(tank.heatOut, 12, 0.001f) &&
+			   Near(TypeOf(TYPE_APC).heatOut, 12, 0.001f),
+		"heat out: the buggy 15, the APC and the tank 12, the artillery 10 (8.9.1)");
+	// the sums of 8.9.4 and 8.9.5
+	Expect(SecondsToOverheat(0.4f * 9, 12) < 0, "an MG alone never overheats (3.6 a second against 12 out)");
+	Expect(Near(SecondsToOverheat(20, 10), 10, 0.001f), "20 a second against 10 out: 10 seconds from cold");
+	// a shot's heat, the overheat, its end
+	Heat h;
+	bool over = false;
+	int shots = 0;
+	while (!over && shots < 20)
+	{
+		over = HeatShot(h, 18, 100, 4);
+		shots++;
+	}
+	Expect(over && shots == 6 && h.over && Near(h.heat, HEAT_MAX, 0.001f) && Near(h.until, 104, 0.001f), "the sixth cannon shot from cold overheats it for 4 seconds");
+	Expect(!HeatShot(h, 18, 101, 4), "overheated it takes no more shots");
+	Expect(HeatTick(h, 12, 0, 103, 0.02f, 4) == 0 && h.over && Near(h.heat, HEAT_MAX, 0.001f), "it waits out its time, not cooling");
+	Expect(HeatTick(h, 12, 0, 104, 0.02f, 4) == -1 && !h.over && Near(h.heat, HEAT_RESTART, 0.001f), "then restarts with 40 heat (8.9.5)");
+	HeatTick(h, 12, 0, 105, 1.0f, 4);
+	Expect(Near(h.heat, 28, 0.001f), "and sheds its heat out a second");
+	for (int i = 0; i < 10; i++)
+		HeatTick(h, 12, 0, 106.0f + i, 1.0f, 4);
+	Expect(Near(h.heat, 0, 0.001f), "down to nothing, never below");
+	Heat hot;
+	hot.heat = 99;
+	Expect(HeatTick(hot, 1, 4, 200, 1.0f, 4) == 1 && hot.over && Near(hot.until, 204, 0.001f), "full throttle past what it sheds overheats it too");
+	Heat cool;
+	cool.heat = 50;
+	Expect(HeatTick(cool, 12, 2, 0, 1.0f, 4) == 0 && Near(cool.heat, 40, 0.001f), "the throttle's 2 against 12 out: it still cools");
+	// a rearm
+	Expect(Rearm(0, 300, 0.1f) == 30 && Rearm(290, 300, 0.1f) == 300 && Rearm(300, 300, 0.5f) == 300 && Rearm(5, 20, 0.001f) == 6 && Rearm(3, 30, 0) == 3,
+		"a rearm: its share of a full load, at least a round, never past the full");
+	// stalls
+	Expect(Near(StallChance(FACE_REAR, 10, 0.9f, 0.05f, 0.15f), 0.05f, 1e-5f), "through the rear into the hull: the engine's chance (5%)");
+	Expect(StallChance(FACE_FRONT, 10, 0.9f, 0.05f, 0.15f) == 0, "through the front, a sound vehicle: none");
+	Expect(Near(StallChance(FACE_FRONT, 10, 0.2f, 0.05f, 0.15f), 0.15f, 1e-5f), "badly damaged (under a third): the damaged chance, whichever facing");
+	Expect(StallChance(FACE_REAR, 0, 0.2f, 0.05f, 0.15f) == 0, "a hit the armour took whole: none");
+	Expect(Near(StallChance(FACE_REAR, 10, 0.2f, 0.2f, 0.15f), 0.2f, 1e-5f), "the greater of the two");
+	Expect(Near(RestartChance(0.5f, 1), 0.75f, 1e-5f) && Near(RestartChance(0.5f, 0), 0.25f, 1e-5f) && RestartChance(0.01f, 0) >= 0.1f && RestartChance(1, 1) <= 0.95f,
+		"a restart: likelier on a sound hull, never sure, never hopeless");
+	// weapon groups
+	bool f0, f1;
+	GroupFire(GROUP_FIRST, true, false, f0, f1);
+	Expect(f0 && !f1, "group 1: attack fires the first");
+	GroupFire(GROUP_FIRST, false, true, f0, f1);
+	Expect(!f0 && f1, "and attack2 the second");
+	GroupFire(GROUP_SECOND, true, false, f0, f1);
+	Expect(!f0 && f1, "group 2: attack fires the second");
+	GroupFire(GROUP_SECOND, false, true, f0, f1);
+	Expect(f0 && !f1, "and attack2 the first");
+	GroupFire(GROUP_BOTH, true, false, f0, f1);
+	Expect(f0 && f1, "both: attack fires both");
+	GroupFire(GROUP_BOTH, false, true, f0, f1);
+	Expect(!f0 && f1, "and attack2 the second alone");
+	GroupFire(0, true, true, f0, f1);
+	Expect(f0 && f1, "no mode set is group 1's");
+	Expect(NextGroup(GROUP_FIRST, true) == GROUP_SECOND && NextGroup(GROUP_SECOND, true) == GROUP_BOTH && NextGroup(GROUP_BOTH, true) == GROUP_FIRST &&
+			   NextGroup(0, true) == GROUP_FIRST && NextGroup(GROUP_SECOND, false) == GROUP_FIRST,
+		"F: 1, 2, both, round; one weapon: group 1 alone");
+	// a stalled engine drives nothing, it rolls on
+	Input go;
+	go.push = 1;
+	Motion m;
+	m.speed = 200;
+	for (int i = 0; i < 25; i++)
+		Step(tank, 465, m, go, 0, true, true, 0.02f);
+	Expect(m.speed < 200 && m.speed > 0, "stalled, W pushes nothing: it rolls on and slows");
+}
+
 static void TestHud()
 {
 	Expect(Readiness(10, 9, 3) == 255 && Readiness(10, 10, 3) == 255, "ready: 255");
@@ -584,6 +662,7 @@ int main()
 	TestGround();
 	TestBuggy();
 	TestArty();
+	TestHeatAmmo();
 	TestHud();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);

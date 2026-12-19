@@ -105,8 +105,9 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 	Body b;
 	float top;
 	bool deployed;
-	Unpack(w, b, top, deployed);
-	s_pred.Server(w.tag >= 1 && w.tag <= TAG_MAX ? w.tag : 0, b, top, deployed);
+	bool stalled = false;
+	Unpack(w, b, top, deployed, &stalled);
+	s_pred.Server(w.tag >= 1 && w.tag <= TAG_MAX ? w.tag : 0, b, top, deployed, stalled); // the engine out (8.9.2): no drive
 	return 1;
 }
 

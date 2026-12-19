@@ -97,6 +97,7 @@ new bool:g_have_core = true;
 new g_maxplayers;
 new g_cv_on, g_cv_custom, g_cv_max, g_cv_scale, g_cv_queue, g_cv_reserve, g_cv_slot, g_cv_req_max, g_cv_req_time, g_cv_design_max;
 new g_cv_refit_time, g_cv_refit_part, g_cv_refit_refund, g_cv_depot, g_cv_truck_cost, g_cv_truck_time;
+new g_cv_rearm; // st_vehicles' st_veh_rearm: percent of a full load a second a depot's or a factory's pad gives (8.9.4)
 new g_cv_tiers, g_cv_win_truck;
 new g_fw_requested, g_fw_built;
 
@@ -237,6 +238,7 @@ public plugin_cfg()
 {
 	g_cv_tiers = get_cvar_pointer("tsm_scale_players");
 	g_cv_win_truck = get_cvar_pointer("st_win_truck");
+	g_cv_rearm = get_cvar_pointer("st_veh_rearm"); // st_vehicles'
 	library_load();
 }
 
@@ -866,9 +868,11 @@ design_keys(const d[], const name[], out[], len)
 	new tag[SF_NAME];
 	copy(tag, charsmax(tag), name);
 	replace_all(tag, charsmax(tag), " ", "_");
-	formatex(out, len, "hull %d plates %d %d %d power %.2f weight %.1f maxweight %.1f top %d design %s", St_ChassisHull(c), d[ST_DES_FRONT],
-		d[ST_DES_SIDE], d[ST_DES_REAR], float(St_EnginePower(d[ST_DES_ENGINE])) / 100.0, float(St_DesignWeight(d)) / 2.0,
-		float(St_ChassisMaxWt(c)) / 2.0, St_ChassisTop(c), tag);
+	// the engine's heat out, stall chance and throttle heat (8.9.2, 8.9.5): heatout in heat a second, stall in percent, throttle a factor
+	formatex(out, len, "hull %d plates %d %d %d power %.2f weight %.1f maxweight %.1f top %d heatout %.1f stall %d throttle %d design %s",
+		St_ChassisHull(c), d[ST_DES_FRONT], d[ST_DES_SIDE], d[ST_DES_REAR], float(St_EnginePower(d[ST_DES_ENGINE])) / 100.0,
+		float(St_DesignWeight(d)) / 2.0, float(St_ChassisMaxWt(c)) / 2.0, St_ChassisTop(c), float(St_DesignHeatOut(d)) / 10.0,
+		St_EngineStall(d[ST_DES_ENGINE]), d[ST_DES_ENGINE] == ST_EN_PERFORMANCE ? 2 : 1, tag);
 }
 
 type_name(const d[], out[], len)
@@ -1396,7 +1400,8 @@ refit_end(b)
 	chat_side(side, "[STRATEGY] The refit is done: a %s stands on the pad.", g_bv_name[b]);
 }
 
-/// Each second: the depots repair the side's vehicles on their pads (free, 5.1); refits run out.
+/// Each second: the depots repair the side's vehicles on their pads (free, 5.1); a depot's pad and a factory's rearm them (8.9.4: st_veh_rearm
+/// percent of a full load a second, stopped on the pad); refits run out.
 depot_tick()
 {
 	new Float:now = get_gametime();
@@ -1405,6 +1410,22 @@ depot_tick()
 		if (g_bv_ent[b] && g_bv_refit_end[b] > 0.0 && now >= g_bv_refit_end[b])
 		{
 			refit_end(b);
+		}
+	}
+	new Float:share = g_cv_rearm ? get_pcvar_float(g_cv_rearm) / 100.0 : 0.1;
+	if (share > 0.0)
+	{
+		for (new side = 1; side <= 2; side++)
+		{
+			new list[ST_VEH_MAX];
+			new n = st_vehicle_list(side, list, ST_VEH_MAX);
+			for (new i = 0; i < n; i++)
+			{
+				if (on_pad(list[i], side))
+				{
+					st_vehicle_rearm(list[i], share);
+				}
+			}
 		}
 	}
 	new rate = get_pcvar_num(g_cv_depot);
@@ -1438,7 +1459,7 @@ depot_tick()
 				pad_point(depots[k], ST_DEPOT_PAD, pad, yaw);
 				if (dist2d(pad, org) <= float(ST_PAD_REACH))
 				{
-					server_cmd("h9_veh_repair %d %d", list[i], rate);
+					st_vehicle_fix(list[i], float(rate)); // a walker's too (st_mech)
 					break;
 				}
 			}

@@ -22,7 +22,7 @@
 *    H9VehHud  to each of the crew, when something on it changed and at most H9VEH_HUD_GAP apart:
 *                short entity, byte occupied seats (a bit each), short hull, short armour front, left, right, rear,
 *                byte the turret weapon's readiness (0..255, 255 ready), byte the second weapon's, byte flags (1 the turret is his,
-*                2 overheated (unused yet), 4 deployed, 8 the engine stalled (unused yet)), short speed,
+*                2 overheated, 4 deployed, 8 the engine stalled, 16 heat at the warning), short speed,
 *                short aim x, short y, short z (where the gun he lays points: the client marks it)
 *
 *  No engine here.
@@ -147,6 +147,8 @@ struct Weapon
 	float speed;      // a shell's, units a second
 	float gravity;    // a shell's fall, a share of 800 units a second squared
 	int tracerEvery;  // a tracer every this many rounds (0 none)
+	int ammo;         // a full load (8.9.4; rounds or shells), refilled at a depot or a factory's pad
+	float heat;       // heat a shot (8.9.4, 8.9.5)
 };
 
 struct Seat
@@ -222,6 +224,7 @@ struct Type
 	float deployTime;    // the deploy's time when the server sets none (st_arty_deploy)
 	bool indirect;       // the gunner lays the gun on a target (his aim or a mark) by ArtySolve, not along his look
 	float cabArc, cabMin; // the gun keeps at least cabMin of elevation within cabArc degrees of ahead (over the cab: GunFloor)
+	float heatOut;       // heat it sheds a second (8.9.1's chassis; a design's engine changes it: the key "heatout")
 };
 
 inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, float radius, float interval, float spread,
@@ -239,6 +242,9 @@ inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, f
 	w.speed = speed;
 	w.gravity = gravity;
 	w.tracerEvery = tracerEvery;
+	// 8.9.4's load and heat by kind: an MG 300 rounds, 0.4 a round; a cannon 30 shells, 18; the artillery gun 20, 20 (a row may change them)
+	w.ammo = kind == WPN_MG ? 300 : (kind == WPN_ARTY ? 20 : 30);
+	w.heat = kind == WPN_MG ? 0.4f : (kind == WPN_ARTY ? 20.0f : 18.0f);
 	return w;
 }
 
@@ -276,6 +282,7 @@ inline void Blank(Type& t)
 	t.seqDeploy = t.seqUndeploy = NO_SEQ;
 	t.cabMin = -90;
 	t.plateArmour = 150;
+	t.heatOut = 12;
 	t.bulletScale = 0.10f;
 	t.backShare = 0.4f;
 	t.fireTime = 0.8f;
@@ -589,6 +596,7 @@ inline Type MakeBuggy()
 	t.sndRev = "h9/vehicles/buggy_rev.wav";
 	t.sndMove = "h9/vehicles/wheels_gravel.wav";
 	t.crewBody = true;
+	t.heatOut = 15; // 8.9.1: the buggy sheds 15 a second
 	return t;
 }
 
@@ -667,6 +675,7 @@ inline Type MakeArty()
 	t.fx[10] = FxOf(ON_HULL, Make(110, 62, 20.3f), Make(0, 1, 0), false);
 	t.fx[11] = FxOf(ON_HULL, Make(-64, -63, 54), Make(0, -1, 0), true);
 	t.nExits = 0;
+	t.heatOut = 10; // 8.9.1
 	t.sndIdle = "h9/vehicles/arty_idle.wav";
 	t.sndRev = "h9/vehicles/arty_rev.wav";
 	t.sndMove = "h9/vehicles/wheels_gravel.wav";
@@ -1256,6 +1265,7 @@ struct Input
 	int push = 0;  // 1 W, -1 S
 	int turn = 0;  // 1 A (left), -1 D (right)
 	bool brake = false;
+	bool stalled = false; // the engine is out (stalled, overheated): no drive; it rolls on and a wheeled one still steers (Step)
 };
 
 struct Motion
@@ -1389,6 +1399,115 @@ inline float FallStep(float& z, float& fall, bool hasFloor, float floor, float d
 	return 0;
 }
 
+// ---- heat, ammunition, stalls, weapon groups (8.9.2, 8.9.4 to 8.9.6) ------------------------------------------------------------
+
+const float HEAT_MAX = 100.0f;    // at it the vehicle overheats (8.9.5)
+const float HEAT_RESTART = 40.0f; // and restarts with this much
+
+struct Heat
+{
+	float heat = 0;
+	bool over = false;  // overheated: no seat fires, it cannot move
+	float until = 0;    // till when
+};
+
+// A shot's heat (8.9.5). True when it overheated the vehicle just now: for `time` seconds from `now` nothing fires and it cannot move.
+inline bool HeatShot(Heat& h, float amount, float now, float time)
+{
+	if (h.over || !(amount > 0))
+		return false;
+	h.heat += amount;
+	if (h.heat < HEAT_MAX)
+		return false;
+	h.heat = HEAT_MAX;
+	h.over = true;
+	h.until = now + (time > 0 ? time : 0);
+	return true;
+}
+
+// The heat over dt seconds: full throttle adds `throttle` a second, the vehicle sheds `out` a second (8.9.2, 8.9.5). Overheated it waits
+// out its time and restarts with HEAT_RESTART; a throttle that brings it to HEAT_MAX overheats it for `time` seconds. Returns 1 when it
+// overheated, -1 when it came back, else 0.
+inline int HeatTick(Heat& h, float out, float throttle, float now, float dt, float time)
+{
+	if (h.over)
+	{
+		if (now < h.until)
+			return 0;
+		h.over = false;
+		h.heat = HEAT_RESTART;
+		return -1;
+	}
+	if (!(dt > 0))
+		return 0;
+	h.heat = Clamp(h.heat + (throttle - out) * dt, 0, HEAT_MAX);
+	if (h.heat >= HEAT_MAX && throttle > 0)
+	{
+		h.over = true;
+		h.until = now + (time > 0 ? time : 0);
+		return 1;
+	}
+	return 0;
+}
+
+// Seconds of fire from cold until it overheats, firing `perSecond` heat a second against `out` (8.9.5's sums); -1 never.
+inline float SecondsToOverheat(float perSecond, float out) { return perSecond > out ? HEAT_MAX / (perSecond - out) : -1; }
+
+// A rearm (8.9.4): `share` of a full load added, at least a round, never past the full. A full one stays as it is.
+inline int Rearm(int have, int full, float share)
+{
+	if (have >= full || !(share > 0))
+		return have < full ? have : full;
+	const int add = (int)ceilf(full * Clamp(share, 0, 1));
+	const int now = have + (add > 0 ? add : 1);
+	return now < full ? now : full;
+}
+
+// The chance a hit stalls the engine (8.9.2): one that got through the REAR armour into the hull has the engine's chance; one into the
+// hull of a vehicle under a third of its health, the badly damaged one's (`damaged`), whichever facing. 0 when the hull took nothing.
+inline float StallChance(int facing, float hullTaken, float hullShare, float engine, float damaged)
+{
+	if (!(hullTaken > 0))
+		return 0;
+	float c = facing == FACE_REAR ? engine : 0;
+	if (hullShare < 1.0f / 3.0f)
+		c = Max(c, damaged);
+	return Clamp(c, 0, 1);
+}
+
+// The chance one turn of the starter brings a stalled engine back: the base chance, less on a hull that is badly hurt (half of it at
+// nothing left, one and a half times at a whole hull), between 0.1 and 0.95.
+inline float RestartChance(float base, float hullShare) { return Clamp(base * (0.5f + Clamp(hullShare, 0, 1)), 0.1f, 0.95f); }
+
+// A seat's weapon groups (8.9.6): group 1 is its first weapon, group 2 its second. The mode says what attack fires: 1 group 1 (attack2
+// group 2), 2 group 2 (attack2 group 1), 3 both (attack2 group 2). Out: whether each of its two weapons fires now.
+enum
+{
+	GROUP_FIRST = 1,
+	GROUP_SECOND = 2,
+	GROUP_BOTH = 3
+};
+inline void GroupFire(int mode, bool attack, bool attack2, bool& fire0, bool& fire1)
+{
+	if (mode == GROUP_SECOND)
+	{
+		fire0 = attack2;
+		fire1 = attack;
+	}
+	else if (mode == GROUP_BOTH)
+	{
+		fire0 = attack;
+		fire1 = attack || attack2;
+	}
+	else
+	{
+		fire0 = attack;
+		fire1 = attack2;
+	}
+}
+// The next mode (F in a seat): 1, 2, both, round; a seat with one weapon has group 1 alone.
+inline int NextGroup(int mode, bool two) { return two ? (mode >= GROUP_BOTH || mode < GROUP_FIRST ? GROUP_FIRST : mode + 1) : GROUP_FIRST; }
+
 // ---- the crew's HUD --------------------------------------------------------------------------------------------------------------
 
 enum
@@ -1396,7 +1515,8 @@ enum
 	VHUD_TURRET = 1,
 	VHUD_OVERHEAT = 2,
 	VHUD_DEPLOYED = 4,
-	VHUD_STALLED = 8
+	VHUD_STALLED = 8,
+	VHUD_HEATWARN = 16 // at or over st_veh_heat_warn: the bar flashes, the crew hears the warning (8.9.5)
 };
 const float VHUD_GAP = 0.2f; // seconds between two H9VehHud messages to one of the crew
 

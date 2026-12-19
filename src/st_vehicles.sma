@@ -92,6 +92,9 @@ public plugin_natives()
 	register_native("st_vehicle_deploy", "nat_deploy");
 	register_native("st_vehicle_act", "nat_act");
 	register_native("st_vehicle_state", "nat_state");
+	register_native("st_vehicle_rearm", "nat_rearm");
+	register_native("st_vehicle_fix", "nat_fix");
+	register_native("st_vehicle_status", "nat_status");
 }
 
 // The core's natives and the match mode's (missing: inert).
@@ -136,6 +139,17 @@ public plugin_init()
 	register_cvar("st_arty_rate",   "6");      // seconds between two shells
 	register_cvar("st_arty_spread", "150");    // the most a shell lands from its mark, at the greatest range (nearer, less)
 	g_cv_arty_radar = register_cvar("st_arty_radar", "0"); // 1: the commander's attack marks are no target (8.4: they need a Radar Mast, not built yet)
+	// heat, ammunition, stalls (8.9.2, 8.9.4, 8.9.5): reTS reads these by name
+	register_cvar("st_veh_heat",          "1");   // 0: no heat, no overheating
+	register_cvar("st_veh_heat_warn",     "80");  // the heat the crew's HUD flashes and warns at
+	register_cvar("st_veh_overheat_time", "4");   // seconds an overheated vehicle cannot fire or move; it comes back at 40 heat
+	register_cvar("st_veh_throttle_heat", "2");   // heat a second full throttle makes (a Performance engine's twice)
+	register_cvar("st_veh_ammo",          "1");   // 0: the vehicles' guns never run dry
+	register_cvar("st_veh_stall",         "1");   // 0: no engine stalls
+	register_cvar("st_veh_stall_time",    "3");   // seconds a stalled engine cannot restart
+	register_cvar("st_veh_stall_damaged", "15");  // percent a hit into the hull stalls a vehicle under a third of its health
+	register_cvar("st_veh_restart",       "50");  // percent a turn of the starter brings a stalled engine back (more on a sound hull)
+	register_cvar("st_veh_rearm",         "10");  // percent of a full load a second a depot's or a factory's pad gives (st_factory)
 	g_maxplayers = get_maxplayers();
 
 	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|walker> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
@@ -537,7 +551,7 @@ apply_design(ent, const classname[], const design[])
 			add(value, charsmax(value), word);
 		}
 		if (equali(key, "hull") || equali(key, "plates") || equali(key, "power") || equali(key, "weight") || equali(key, "maxweight") ||
-			equali(key, "top") || equali(key, "design"))
+			equali(key, "top") || equali(key, "design") || equali(key, "heatout") || equali(key, "stall") || equali(key, "throttle"))
 		{
 			kv_set(ent, classname, key, value);
 		}
@@ -791,6 +805,77 @@ public nat_act(plugin, params)
 	}
 	server_cmd("h9_veh_act %d %s %s", id, action, arg);
 	server_exec();
+	return 1;
+}
+
+/// st_vehicle_rearm(ent, Float:share): each weapon's ammunition by that share of a full load (reTS h9_veh_rearm; a walker's, st_mech).
+public nat_rearm(plugin, params)
+{
+	new ent = get_param(1), t = type_of_ent(ent);
+	new Float:share = floatclamp(get_param_f(2), 0.0, 1.0);
+	if (!t || pev(ent, pev_iuser3))
+	{
+		return 0;
+	}
+	if (t == ST_VEH_WALKER)
+	{
+		if (have_mech())
+		{
+			st_walker_rearm(ent, share);
+		}
+		return 1;
+	}
+	server_cmd("h9_veh_rearm %d %.3f", ent, share);
+	server_exec();
+	return 1;
+}
+
+/// st_vehicle_fix(ent, Float:hp): repaired by hp, the hull first (reTS h9_veh_repair; a walker's health, st_mech).
+public nat_fix(plugin, params)
+{
+	new ent = get_param(1), t = type_of_ent(ent);
+	new Float:hp = get_param_f(2);
+	if (!t || pev(ent, pev_iuser3) || hp <= 0.0)
+	{
+		return 0;
+	}
+	if (t == ST_VEH_WALKER)
+	{
+		if (have_mech())
+		{
+			st_walker_repair(ent, hp);
+		}
+		return 1;
+	}
+	server_cmd("h9_veh_repair %d %.1f", ent, hp);
+	server_exec();
+	return 1;
+}
+
+/// st_vehicle_status(ent, &Float:heat, &bool:stalled, &bool:overheated, ammo[4]): reTS's pev fields (fuser1, vuser2[1], vuser1, vuser2[0]).
+public nat_status(plugin, params)
+{
+	new ent = get_param(1), t = type_of_ent(ent);
+	if (!t)
+	{
+		return 0;
+	}
+	new Float:heat, Float:v1[3], Float:v2[3], ammo[4];
+	if (t != ST_VEH_WALKER)
+	{
+		pev(ent, pev_fuser1, heat);
+		pev(ent, pev_vuser1, v1);
+		pev(ent, pev_vuser2, v2);
+	}
+	new bits = floatround(v2[1]);
+	ammo[0] = floatround(v1[0]);
+	ammo[1] = floatround(v1[1]);
+	ammo[2] = floatround(v1[2]);
+	ammo[3] = floatround(v2[0]);
+	set_float_byref(2, heat);
+	set_param_byref(3, (bits & 1) ? 1 : 0);
+	set_param_byref(4, (bits & 2) ? 1 : 0);
+	set_array(5, ammo, 4);
 	return 1;
 }
 

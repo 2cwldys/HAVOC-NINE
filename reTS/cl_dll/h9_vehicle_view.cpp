@@ -69,6 +69,10 @@ struct Seated
 	// the artillery's (8.4): its deploy (255 none of that kind) and how far along (255 done), the gunner's target (255 his aim) and its
 	// mark's kind, the marks there are, the range, why it cannot fire, the flight in tenths, the splash's radius
 	int dep = 255, depShare = 255, target = 255, targetKind = 0, marks = 0, range = 0, why = 0, flight = 0, splash = 0;
+	// heat, ammunition, weapon groups (8.9.4 to 8.9.6): his two weapons' rounds (-1 none, 32767 endless), the heat, his group mode
+	int ammo[2] = {-1, -1}, heat = 0, group = 1;
+	bool twoGroups = false;
+	float nextWarn = 0; // the heat warning's next tone
 	bool hasHud = false;
 };
 Seated s_s;
@@ -166,6 +170,12 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 	s_s.why = READ_BYTE();
 	s_s.flight = READ_BYTE();
 	s_s.splash = READ_SHORT();
+	s_s.ammo[0] = READ_SHORT();
+	s_s.ammo[1] = READ_SHORT();
+	s_s.heat = READ_BYTE();
+	const int group = READ_BYTE();
+	s_s.group = group & 0x0f;
+	s_s.twoGroups = (group & 0x10) != 0;
 	s_s.hasHud = true;
 	return 1;
 }
@@ -462,7 +472,7 @@ public:
 
 		// the panel: bottom left, over where TS's health would be
 		const int pw = 300, x = 24;
-		int y = H - 24 - line * (5 + t.nSeats / 2 + 1 + (SlowDeploy(t) ? 1 : 0) + (t.indirect ? 2 : 0));
+		int y = H - 24 - line * (6 + t.nSeats / 2 + 1 + (SlowDeploy(t) ? 1 : 0) + (t.indirect ? 2 : 0) + ((s_s.flags & VHUD_STALLED) ? 1 : 0));
 		FillRGBA(x - 8, y - 6, pw + 16, H - y - 12, 0, 0, 0, 90);
 		char text[160];
 		snprintf(text, sizeof(text), "%s - %s", t.title, me.name);
@@ -495,10 +505,41 @@ public:
 				if (w[k] < 0)
 					continue;
 				const bool ready = s_s.ready[k] >= 255;
-				snprintf(text, sizeof(text), "%s %s", k == 0 ? "[attack]" : "[attack2]", t.weapons[w[k]].name);
-				gHUD.DrawHudString(x, y, x + pw, text, ready ? 160 : 255, ready ? 255 : 170, ready ? 160 : 60);
+				const bool empty = s_s.ammo[k] == 0;
+				// which button fires it, by his group mode (8.9.6: F changes it)
+				bool on0, on1;
+				GroupFire(s_s.group, true, false, on0, on1);
+				const bool onAttack = k == 0 ? on0 : on1;
+				const char* key = s_s.twoGroups ? (onAttack ? (s_s.group == GROUP_BOTH ? "[attack: both]" : "[attack]") : "[attack2]") : (k == 0 ? "[attack]" : "[attack2]");
+				if (s_s.ammo[k] >= 0 && s_s.ammo[k] < 32767)
+					snprintf(text, sizeof(text), "%s %s  %d", key, t.weapons[w[k]].name, s_s.ammo[k]);
+				else
+					snprintf(text, sizeof(text), "%s %s", key, t.weapons[w[k]].name);
+				gHUD.DrawHudString(x, y, x + pw, text, empty ? 255 : (ready ? 160 : 255), empty ? 80 : (ready ? 255 : 170), empty ? 60 : (ready ? 160 : 60));
 				Bar(x + 220, y + 2, 70, line - 4, s_s.ready[k] / 255.0f, ready ? 120 : 255, ready ? 230 : 170, 60);
 				y += line + 2;
+			}
+			// the heat (8.9.5): a bar, flashing at the warning, the overheat and a stalled engine said plainly
+			{
+				const float now = gEngfuncs.GetClientTime();
+				const bool warn = (s_s.flags & VHUD_HEATWARN) != 0, over = (s_s.flags & VHUD_OVERHEAT) != 0, flash = (int)(now * 4) % 2 == 0;
+				const int hr = s_s.heat > 60 ? 255 : 120 + s_s.heat * 2, hg = s_s.heat > 60 ? 255 - (s_s.heat - 60) * 5 : 210;
+				snprintf(text, sizeof(text), over ? "OVERHEATED" : "Heat %d", s_s.heat);
+				gHUD.DrawHudString(x, y, x + pw, text, over || warn ? 255 : 200, over ? 70 : (warn ? 150 : 200), over || warn ? 60 : 200);
+				if (!(warn && !over && flash))
+					Bar(x + 150, y + 2, 140, line - 4, s_s.heat / 100.0f, hr, hg < 0 ? 0 : hg, 50);
+				y += line + 2;
+				if (s_s.flags & VHUD_STALLED)
+				{
+					gHUD.DrawHudString(x, y, x + pw, me.role == ROLE_DRIVER ? "ENGINE STALLED - restarting" : "ENGINE STALLED", 255, flash ? 90 : 160, 60);
+					y += line + 2;
+				}
+				// the warning tone for the crew while it runs hot, faster when it has overheated
+				if ((warn || over) && now >= s_s.nextWarn)
+				{
+					s_s.nextWarn = now + (over ? 0.7f : 1.2f);
+					gEngfuncs.pfnPlaySoundByName("h9/vehicles/heat_warn.wav", over ? 0.55f : 0.4f);
+				}
 			}
 			if (SlowDeploy(t) && s_s.dep != 255)
 			{
@@ -552,8 +593,9 @@ public:
 			sx += 74;
 		}
 		y += line + 2;
-		gHUD.DrawHudString(x, y, x + pw, SlowDeploy(t) && me.role != ROLE_PASSENGER ? "1-8 seat   use: out   R: camera   Q: deploy" : "1-8 seat   use: out   R: camera",
-			150, 150, 150);
+		snprintf(text, sizeof(text), "1-8 seat   use: out   R: camera%s%s", SlowDeploy(t) && me.role != ROLE_PASSENGER ? "   Q: deploy" : "",
+			s_s.twoGroups ? "   F: weapon group" : "");
+		gHUD.DrawHudString(x, y, x + pw + 120, text, 150, 150, 150);
 		int waiting, corrections;
 		float error;
 		if (Value(s_cvDebug, 0) != 0 && H9VehPred_Debug(&waiting, &corrections, &error))
@@ -660,6 +702,13 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 {
 	if (!H9Veh_InSeat() || gEngfuncs.Con_IsVisible() || !binding)
 		return false;
+	if (0 == strcmp(binding, "firemode"))
+	{
+		// F: his seat's weapon groups (8.9.6): attack fires the first, the second, both (h9_vehicle.cpp SetGroup)
+		if (down)
+			ServerCmd("h9_veh_act group");
+		return true;
+	}
 	if (0 == strcmp(binding, "+alt1") || 0 == strcmp(binding, "-alt1"))
 	{
 		// Q (and the middle mouse): the artillery's deploy, for its driver or gunner (h9_vehicle.cpp VehicleAct)

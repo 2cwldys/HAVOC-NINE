@@ -129,12 +129,17 @@ enum
 	SND_ARTY_IMPACT,
 	SND_ARTY_DEPLOY,
 	SND_ARTY_RELOAD,
+	SND_CRANK,
+	SND_CATCH,
+	SND_OVERHEAT,
+	SND_HEAT_WARN, // the client plays it to the crew (8.9.5); precached here
 	SND_COUNT
 };
 static const char* const s_sndNames[SND_COUNT] = {"h9/vehicles/cannon_fire.wav", "h9/vehicles/cannon_reload.wav",
 	"h9/vehicles/mg_vehicle.wav", "h9/vehicles/ramp_motor.wav", "h9/vehicles/shell_impact.wav", "h9/vehicles/turret_traverse.wav",
 	"h9/vehicles/vehicle_explode.wav", "h9/vehicles/vehicle_hit.wav", "h9/vehicles/arty_fire.wav", "h9/vehicles/arty_whistle.wav",
-	"h9/vehicles/arty_impact.wav", "h9/vehicles/arty_deploy.wav", "h9/vehicles/arty_reload.wav"};
+	"h9/vehicles/arty_impact.wav", "h9/vehicles/arty_deploy.wav", "h9/vehicles/arty_reload.wav", "h9/vehicles/engine_crank.wav",
+	"h9/vehicles/engine_catch.wav", "h9/vehicles/overheat.wav", "h9/vehicles/heat_warn.wav"};
 
 static struct
 {
@@ -142,7 +147,7 @@ static struct
 	bool model[TYPE_COUNT], wreck[TYPE_COUNT];
 	bool snd[SND_COUNT];
 	bool idle[TYPE_COUNT], rev[TYPE_COUNT], move[TYPE_COUNT];
-	int smoke, fire, boom, beam, flash;
+	int smoke, fire, boom, beam, flash, steam;
 	const char* shell;
 } s_a;
 
@@ -184,6 +189,8 @@ void H9Vehicle_Precache()
 	s_a.smoke = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/black_smoke1.spr") ? "sprites/black_smoke1.spr" : "sprites/steam1.spr"));
 	s_a.fire = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/afire.spr") ? "sprites/afire.spr" : "sprites/fire.spr"));
 	s_a.boom = PRECACHE_MODEL((char*)"sprites/zerogxplode.spr");
+	s_a.steam = H9VehOnDisk("sprites/steam1.spr") ? PRECACHE_MODEL((char*)"sprites/steam1.spr") : s_a.smoke; // an overheated engine's
+	PRECACHE_SOUND((char*)"weapons/357_cock1.wav"); // an empty gun's click
 	s_a.beam = PRECACHE_MODEL((char*)"sprites/laserbeam.spr");
 	s_a.flash = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/muzzleflash2.spr") ? "sprites/muzzleflash2.spr" : "sprites/muzzle1.spr"));
 	s_a.shell = H9VehOnDisk("models/h9/mechrocket.mdl") ? "models/h9/mechrocket.mdl" : "models/shrapnel.mdl";
@@ -476,6 +483,12 @@ public:
 	void SetMarks(int n, const int* slot, const int* kind, const Vector* at);
 	bool NextTarget(int slot); // the artillery gunner's target: -2 the next, -1 his own aim, else a mark's slot
 	int DeployState() const { return m_iDeploy; }
+	// heat, ammunition, stalls, weapon groups (8.9.2, 8.9.4 to 8.9.6)
+	bool EngineOut() const { return m_bStalled || m_heat.over; } // no drive: stalled or overheated
+	Input HeldInput(int buttons, bool driver) const { return InputOf(buttons, driver, m_bDeployed, EngineOut()); }
+	int RearmBy(float share);           // each weapon's ammunition by that share of a full load; how many weapons took any
+	bool Restart(bool asked);           // a turn of the starter of a stalled engine
+	bool SetGroup(CBasePlayer* pPlayer, int mode); // his seat's weapon groups: 1, 2, 3 both, 0 the next
 	unsigned Barred(CBasePlayer* pPlayer);
 	void SetDriver(int who);
 	void Shove(const Vector& impulse);
@@ -515,6 +528,9 @@ private:
 	void DeployTick();
 	void Say(CBasePlayer* pPlayer, const char* text);
 	void FireArty(int weapon, CBasePlayer* pShooter);
+	bool Spend(int weapon, CBasePlayer* pShooter);
+	void HeatAndEngine(float dt);
+	void Overheated();
 	void Weapons();
 	void Fire(int seat, int weapon, CBasePlayer* pShooter);
 	void FireCannon(const Weapon& w, const Vector& muzzle, const Vector& dir, CBasePlayer* pShooter);
@@ -582,6 +598,17 @@ private:
 	ArtyShot m_shot;
 	bool m_bLaid = false;            // the gun is laid on the arc (fire)
 	int m_iArtyButtons = 0;          // the gunner's buttons last think (attack2 picks the next target)
+	// heat, ammunition, stalls, weapon groups (8.9.2, 8.9.4 to 8.9.6)
+	Heat m_heat;
+	int m_iAmmo[MAX_VEH_WEAPONS] = {};
+	bool m_bStalled = false;
+	float m_flStallUntil = 0;        // no restart before this (st_veh_stall_time)
+	float m_flNextCrank = 0;
+	float m_flNextSteam = 0;
+	int m_iGroup[MAX_VEH_SEATS] = {}; // each seat's mode (GROUP_*; 0 is the first)
+	float m_flHeatOutKey = 0;        // the design's heat out a second (st_factory: its chassis and engine), 0 the type's
+	float m_flStallKey = -1;         // its engine's stall chance in percent, -1 the Standard's 5
+	float m_flThrottleKey = 0;       // its engine's throttle heat factor (2 for a Performance engine), 0 one
 	float m_flNextSay = 0;
 	// damage
 	Vector m_vecHitFrom = g_vecZero;
@@ -662,6 +689,12 @@ bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 			m_iPlatesKey[2] = r;
 		}
 	}
+	else if (FStrEq(key, "heatout"))
+		m_flHeatOutKey = atof(value);
+	else if (FStrEq(key, "stall"))
+		m_flStallKey = atof(value);
+	else if (FStrEq(key, "throttle"))
+		m_flThrottleKey = atof(value);
 	else if (FStrEq(key, "design"))
 		m_iszDesign = ALLOC_STRING(value);
 	else
@@ -702,6 +735,8 @@ void CH9Vehicle::Spawn()
 		if (m_iPlatesKey[i] >= 0)
 			plates[i] = m_iPlatesKey[i] > 12 ? 12 : m_iPlatesKey[i];
 	HealthInit(m_h, m_flHullKey > 0 ? m_flHullKey : t.hull, plates, t.plateArmour);
+	for (int i = 0; i < MAX_VEH_WEAPONS; i++)
+		m_iAmmo[i] = i < t.nWeapons ? t.weapons[i].ammo : 0; // a full load (8.9.4)
 	m_flTop = WireTop(DesignTop(m_flTopKey > 0 ? m_flTopKey : t.chassisTop, m_flPowerKey > 0 ? m_flPowerKey : t.power,
 		m_flWeightKey > 0 ? m_flWeightKey : t.weight, m_flMaxWeightKey > 0 ? m_flMaxWeightKey : t.maxWeight)); // the wire's eighths
 	m_flWreckTime = Clamp(m_flWreckTime, 1, 3600);
@@ -977,14 +1012,21 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	const int target = m_iTarget < 0 ? 255 : m_iTarget, range = (int)Clamp(m_shot.range, 0, 32767);
 	const int flight = (int)Clamp(m_shot.time * 10, 0, 255), splash = (int)Clamp(StCvar("st_arty_radius", T().weapons[0].radius), 0, 32767);
 	const bool turret = TurretSeat(T(), occupied) == seat;
-	const int flags = (turret ? VHUD_TURRET : 0) | (m_bDeployed ? VHUD_DEPLOYED : 0);
+	const bool warn = StCvar("st_veh_heat", 1) != 0 && m_heat.heat >= StCvar("st_veh_heat_warn", 80);
+	const int flags = (turret ? VHUD_TURRET : 0) | (m_bDeployed ? VHUD_DEPLOYED : 0) | (m_heat.over ? VHUD_OVERHEAT : 0) | (m_bStalled ? VHUD_STALLED : 0) |
+		(warn ? VHUD_HEATWARN : 0);
+	// heat, ammunition, weapon groups (8.9.4 to 8.9.6): the rounds left in his two weapons (-1 none, 32767 endless with st_veh_ammo 0),
+	// the heat (0..100), his seat's group mode and whether it has two
+	const bool ammoOn = StCvar("st_veh_ammo", 1) != 0;
+	const int ammo0 = w[0] >= 0 ? (ammoOn ? m_iAmmo[w[0]] : 32767) : -1, ammo1 = w[1] >= 0 ? (ammoOn ? m_iAmmo[w[1]] : 32767) : -1;
+	const int heat = (int)Clamp(m_heat.heat, 0, 100), group = m_iGroup[seat] >= GROUP_FIRST ? m_iGroup[seat] : GROUP_FIRST;
 	const int hull = (int)ceilf(m_h.hull), a0 = (int)ceilf(m_h.armour[0]), a1 = (int)ceilf(m_h.armour[1]);
 	const int a2 = (int)ceilf(m_h.armour[2]), a3 = (int)ceilf(m_h.armour[3]), speed = (int)m_mo.speed;
 	const int ax = turret ? (int)m_vecAim.x : 0, ay = turret ? (int)m_vecAim.y : 0, az = turret ? (int)m_vecAim.z : 0;
 	// a change worth a message: health, seats, readiness in steps, the flags, the speed in steps of 10, the aim in steps of 8
 	const int sum = (int)occupied * 7 + hull * 31 + a0 * 37 + a1 * 41 + a2 * 43 + a3 * 47 + (ready0 / 16) * 53 + (ready1 / 16) * 59 + flags * 61 +
 		(speed / 10) * 67 + (ax / 8) * 71 + (ay / 8) * 73 + (az / 8) * 79 + dep * 83 + (depShare / 16) * 89 + target * 97 + m_nMarks * 101 +
-		(range / 50) * 103 + m_shot.why * 107 + targetKind * 109;
+		(range / 50) * 103 + m_shot.why * 107 + targetKind * 109 + ammo0 * 113 + ammo1 * 127 + heat * 131 + group * 137;
 	if (!force && sum == m_iHudSum[seat])
 		return;
 	m_iHudSum[seat] = sum;
@@ -1013,6 +1055,10 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	WRITE_BYTE(m_shot.why);
 	WRITE_BYTE(flight);
 	WRITE_SHORT(splash);
+	WRITE_SHORT(ammo0);
+	WRITE_SHORT(ammo1);
+	WRITE_BYTE(heat);
+	WRITE_BYTE(group | (w[0] >= 0 && w[1] >= 0 ? 0x10 : 0));
 	MESSAGE_END();
 }
 
@@ -1260,7 +1306,21 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 	const bool splash = (bitsDamageType & DMG_BLAST) != 0;
 	const int facing = HitFacing(LocalDir(from), splash);
 	const float damage = ScaledDamage(flDamage, bullet, T().bulletScale);
-	ApplyHit(m_h, facing, damage);
+	const float hullTaken = ApplyHit(m_h, facing, damage);
+	if (!m_bStalled && StCvar("st_veh_stall", 1) != 0)
+	{
+		const float engine = (m_flStallKey >= 0 ? m_flStallKey : 5) / 100.0f, damaged = StCvar("st_veh_stall_damaged", 15) / 100.0f;
+		if (RANDOM_FLOAT(0, 1) < StallChance(facing, hullTaken, m_h.hull / (m_h.hullMax > 0 ? m_h.hullMax : 1), engine, damaged))
+		{
+			m_bStalled = true; // 8.9.2: the engine dies; it rolls on, it still fires
+			m_flStallUntil = gpGlobals->time + Clamp(StCvar("st_veh_stall_time", 3), 0, 60);
+			m_flNextCrank = m_flStallUntil;
+			Emit(edict(), CHAN_BODY, SND_HIT, 1.0f, ATTN_NORM, 55 + RANDOM_LONG(0, 10)); // the engine's clunk as it dies
+			for (int i = 0; i < MAX_VEH_SEATS; i++)
+				if (Crew(i))
+					ClientPrint(Crew(i)->pev, HUD_PRINTCENTER, "ENGINE STALLED");
+		}
+	}
 	if (pAttacker && pAttacker->IsPlayer())
 	{
 		m_hLastAttacker = pAttacker;
@@ -1381,8 +1441,12 @@ void CH9Vehicle::UpdateFields()
 	// the state the plugins and the menus read (8.10.11): vuser2.y bits 4 deploying, 8 deployed, 16 packing up; vuser2.z the
 	// artillery's marks (its gunner's choice)
 	const int dep = m_iDeploy == DEP_DOWN ? 4 : (m_iDeploy == DEP_SET || (m_bDeployed && !SlowDeploy(T())) ? 8 : (m_iDeploy == DEP_UP ? 16 : 0));
-	pev->vuser2.y = (float)dep;
+	// vuser2.y bits 1 the engine stalled, 2 overheated; fuser1 the heat; vuser1 the ammunition of weapons 0..2, vuser2.x of weapon 3
+	pev->vuser2.y = (float)(dep | (m_bStalled ? 1 : 0) | (m_heat.over ? 2 : 0));
 	pev->vuser2.z = (float)m_nMarks;
+	pev->fuser1 = m_heat.heat;
+	pev->vuser1 = Vector((float)m_iAmmo[0], (float)m_iAmmo[1], (float)m_iAmmo[2]);
+	pev->vuser2.x = (float)m_iAmmo[3];
 }
 
 // ---- movement ----------------------------------------------------------------------------------------------------------------------
@@ -1733,7 +1797,7 @@ void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
 	m_flCmdBudget -= dt;
 	if (dt > 0)
 	{
-		StepBody(InputOf(s_cmd[index].buttons, true, m_bDeployed), dt);
+		StepBody(HeldInput(s_cmd[index].buttons, true), dt);
 		if (m_bWreck)
 			return;
 		AfterStep(dt);
@@ -1755,7 +1819,7 @@ void CH9Vehicle::Drive(float dt)
 		if (m_flSilent < H9VEH_CMD_SILENT)
 			return;
 	}
-	StepBody(InputOf(0, false, m_bDeployed), dt);
+	StepBody(HeldInput(0, false), dt);
 	if (m_bWreck)
 		return;
 	AfterStep(dt);
@@ -1776,7 +1840,7 @@ void CH9Vehicle::SendState()
 		return;
 	m_iSentTag = m_iCmdTag;
 	m_flSentAt = now;
-	const Wire w = Pack(m_iCmdTag, GetBody(), m_flTop, m_bDeployed);
+	const Wire w = Pack(m_iCmdTag, GetBody(), m_flTop, m_bDeployed, EngineOut()); // the engine out: his client holds it too
 	const float floats[5] = {w.x, w.y, w.z, w.yaw, w.speed};
 	MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, g_iH9VehStMsg, NULL, pDriver->edict());
 	WRITE_SHORT(w.tag);
@@ -1921,9 +1985,12 @@ void CH9Vehicle::Weapons()
 				FireArty(w[0], p);
 			continue;
 		}
-		if ((p->pev->button & IN_ATTACK) && w[0] >= 0)
+		// the seat's weapon groups (8.9.6): what attack and attack2 fire, by the mode F picks
+		bool fire0, fire1;
+		GroupFire(m_iGroup[seat], (p->pev->button & IN_ATTACK) != 0, (p->pev->button & IN_ATTACK2) != 0, fire0, fire1);
+		if (fire0 && w[0] >= 0)
 			Fire(seat, w[0], p);
-		if ((p->pev->button & IN_ATTACK2) && w[1] >= 0)
+		if (fire1 && w[1] >= 0)
 			Fire(seat, w[1], p);
 	}
 	for (int i = 0; i < T().nWeapons; i++)
@@ -1934,6 +2001,136 @@ void CH9Vehicle::Weapons()
 			Emit(edict(), CHAN_ITEM, T().weapons[i].kind == WPN_ARTY ? SND_ARTY_RELOAD : SND_RELOAD, 0.8f, ATTN_NORM, PITCH_NORM);
 		}
 	}
+}
+
+// A shot's round and its heat (8.9.4, 8.9.5): none overheated, none with no ammunition (st_veh_ammo, st_veh_heat). True: it fires.
+bool CH9Vehicle::Spend(int weapon, CBasePlayer* pShooter)
+{
+	const Weapon& w = T().weapons[weapon];
+	if (m_heat.over)
+	{
+		Say(pShooter, "OVERHEATED: wait for it to cool");
+		return false;
+	}
+	if (StCvar("st_veh_ammo", 1) != 0)
+	{
+		if (m_iAmmo[weapon] <= 0)
+		{
+			m_flNextFire[weapon] = gpGlobals->time + 0.6f;
+			EMIT_SOUND_DYN(edict(), CHAN_WEAPON, "weapons/357_cock1.wav", 0.6f, ATTN_NORM, 0, 120); // the dry click
+			Say(pShooter, "Out of ammunition: rearm at a Repair Depot or the factory's pad");
+			return false;
+		}
+		m_iAmmo[weapon]--;
+	}
+	if (StCvar("st_veh_heat", 1) != 0 && HeatShot(m_heat, w.heat, gpGlobals->time, Clamp(StCvar("st_veh_overheat_time", 4), 0.5f, 60)))
+		Overheated();
+	return true;
+}
+
+// It overheated (8.9.5): the steam and the cut-out, and the crew told.
+void CH9Vehicle::Overheated()
+{
+	Emit(edict(), CHAN_VOICE, SND_OVERHEAT, 1.0f, ATTN_NORM, PITCH_NORM);
+	m_flNextSteam = 0;
+	for (int i = 0; i < MAX_VEH_SEATS; i++)
+		if (Crew(i))
+			ClientPrint(Crew(i)->pev, HUD_PRINTCENTER, "OVERHEATED");
+}
+
+// A turn of the starter of a stalled engine: RestartChance of st_veh_restart, less on a damaged hull. The think turns it every 1.2 s
+// once st_veh_stall_time is over; h9_veh_act restart turns it at once (no sooner than that). True when it caught.
+bool CH9Vehicle::Restart(bool asked)
+{
+	const float now = gpGlobals->time;
+	if (!m_bStalled || now < m_flStallUntil || (now < m_flNextCrank && !asked) || m_bWreck)
+		return false;
+	m_flNextCrank = now + 1.2f;
+	const float share = m_h.hull / (m_h.hullMax > 0 ? m_h.hullMax : 1);
+	if (RANDOM_FLOAT(0, 1) < RestartChance(Clamp(StCvar("st_veh_restart", 50), 0, 100) / 100.0f, share))
+	{
+		m_bStalled = false;
+		Emit(edict(), CHAN_VOICE, SND_CATCH, 0.9f, ATTN_NORM, PITCH_NORM);
+		return true;
+	}
+	Emit(edict(), CHAN_VOICE, SND_CRANK, 0.9f, ATTN_NORM, 95 + RANDOM_LONG(0, 10));
+	return false;
+}
+
+// Once a think: the heat (full throttle adds st_veh_throttle_heat a second, the vehicle sheds its heat out; 8.9.5), the overheat's
+// end, the stalled engine's restarts, the steam while it is overheated.
+void CH9Vehicle::HeatAndEngine(float dt)
+{
+	const float now = gpGlobals->time;
+	if (StCvar("st_veh_heat", 1) == 0)
+		m_heat = Heat();
+	else
+	{
+		CBasePlayer* pDriver = Crew(DriverSeat(T()));
+		const bool throttle = pDriver && !EngineOut() && m_bGrounded && (pDriver->pev->button & (IN_FORWARD | IN_BACK)) != 0;
+		const float perSecond = throttle ? Max(0, StCvar("st_veh_throttle_heat", 2)) * (m_flThrottleKey > 0 ? m_flThrottleKey : 1) : 0;
+		const int was = HeatTick(m_heat, m_flHeatOutKey > 0 ? m_flHeatOutKey : T().heatOut, perSecond, now, dt, Clamp(StCvar("st_veh_overheat_time", 4), 0.5f, 60));
+		if (was > 0)
+			Overheated();
+		else if (was < 0)
+			Emit(edict(), CHAN_VOICE, SND_CATCH, 0.8f, ATTN_NORM, 105); // it comes back
+	}
+	if (StCvar("st_veh_stall", 1) == 0)
+		m_bStalled = false;
+	if (m_bStalled && Occupied())
+		Restart(false);
+	if (m_heat.over && now >= m_flNextSteam && T().nFx > 0)
+	{
+		m_flNextSteam = now + 0.35f;
+		const Fx& f = T().fx[0]; // the engine's
+		const Vector at = World(Mounted(T(), f.on, f.at, m_tu.yaw, m_tu.pitch));
+		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, at);
+		WRITE_BYTE(TE_SMOKE);
+		WRITE_COORD(at.x + RANDOM_FLOAT(-8, 8));
+		WRITE_COORD(at.y + RANDOM_FLOAT(-8, 8));
+		WRITE_COORD(at.z);
+		WRITE_SHORT(s_a.steam);
+		WRITE_BYTE(RANDOM_LONG(14, 22));
+		WRITE_BYTE(20);
+		MESSAGE_END();
+	}
+}
+
+// Each weapon's ammunition by that share of a full load (8.9.4: a depot, a factory's pad); how many weapons took any.
+int CH9Vehicle::RearmBy(float share)
+{
+	int took = 0;
+	for (int i = 0; i < T().nWeapons; i++)
+	{
+		const int was = m_iAmmo[i];
+		m_iAmmo[i] = Rearm(was, T().weapons[i].ammo, share);
+		took += m_iAmmo[i] > was;
+	}
+	return took;
+}
+
+// His seat's weapon groups (8.9.6): 1 attack fires the first, 2 the second, 3 both (0: the next). Only a seat with two weapons has more
+// than the first.
+bool CH9Vehicle::SetGroup(CBasePlayer* pPlayer, int mode)
+{
+	const int seat = SeatOfPlayer(pPlayer);
+	if (seat < 0)
+		return false;
+	int w[2];
+	SeatWeapons(T(), Occupied(), seat, w);
+	const bool two = w[0] >= 0 && w[1] >= 0;
+	if (!two)
+	{
+		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "One weapon group here");
+		return false;
+	}
+	m_iGroup[seat] = mode >= GROUP_FIRST && mode <= GROUP_BOTH ? mode : NextGroup(m_iGroup[seat], two);
+	static const char* const names[4] = {"", "Attack fires: %s", "Attack fires: %s", "Attack fires: both"};
+	char line[96];
+	snprintf(line, sizeof(line), names[m_iGroup[seat]], T().weapons[m_iGroup[seat] == GROUP_SECOND ? w[1] : w[0]].name);
+	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, line);
+	m_iHudSum[seat] = -1;
+	return true;
 }
 
 // The artillery's shot (8.4): only deployed, on a target in range, the gun laid on its arc and loaded (st_arty_rate). The shell lands
@@ -1971,6 +2168,8 @@ void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 		Say(pShooter, "Laying the gun...");
 		return;
 	}
+	if (!Spend(weapon, pShooter))
+		return;
 	const float rate = Clamp(StCvar("st_arty_rate", w.interval), 1, 120);
 	m_flNextFire[weapon] = now + rate;
 	const float maxRange = StCvar("st_arty_max", 10000), g = GRAVITY * w.gravity;
@@ -2062,6 +2261,8 @@ void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
 	const Type& t = T();
 	const Weapon& w = t.weapons[weapon];
 	if (gpGlobals->time < m_flNextFire[weapon] || m_bWreck)
+		return;
+	if (!Spend(weapon, pShooter))
 		return;
 	m_flNextFire[weapon] = gpGlobals->time + w.interval;
 	Vector muzzle, dir;
@@ -2307,7 +2508,7 @@ void CH9Vehicle::Sounds()
 	const float share = Clamp(fabsf(m_mo.speed) / (m_flTop > 1 ? m_flTop : 1), 0, 1);
 	CBasePlayer* pDriver = Crew(DriverSeat(t));
 	const bool throttle = pDriver && (pDriver->pev->button & (IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT)) != 0;
-	const int engine = (throttle || share > 0.15f) && s_a.rev[m_iType] ? 2 : (s_a.idle[m_iType] ? 1 : 0);
+	const int engine = EngineOut() ? 0 : ((throttle || share > 0.15f) && s_a.rev[m_iType] ? 2 : (s_a.idle[m_iType] ? 1 : 0)); // out: silent
 	const int pitch = 85 + (int)(45 * share);
 	if (engine != m_iEngine)
 	{
@@ -2465,6 +2666,7 @@ void CH9Vehicle::VehThink()
 	if (dt > 0)
 	{
 		DeployTick();
+		HeatAndEngine(dt);
 		Drive(dt);
 		SendState();
 		Aim(dt);
@@ -2492,7 +2694,8 @@ static CH9Vehicle* VehicleOfPlayer(CBasePlayer* pPlayer)
 }
 
 // A vehicle action of a seated player's (8.10.11): "deploy" (toggle; on, off), "target" (the artillery gunner's: next, aim, or a mark's
-// slot 0..7). From his keys (the client's h9_veh_act) or a plugin's menu (the server's h9_veh_act <player> ...). False: none of his.
+// slot 0..7), "group" (his seat's weapon groups: 1, 2, 3 both, alone the next), "restart" (the driver: a turn of a stalled engine's
+// starter). From his keys (the client's h9_veh_act) or a plugin's menu (the server's h9_veh_act <player> ...). False: none of his.
 static bool VehicleAct(CBasePlayer* pPlayer, const char* action, const char* arg)
 {
 	CH9Vehicle* pVehicle = VehicleOfPlayer(pPlayer);
@@ -2510,6 +2713,14 @@ static bool VehicleAct(CBasePlayer* pPlayer, const char* action, const char* arg
 		if (why == DEPLOY_MOVING)
 			ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "Stop first: it deploys only standing still");
 		return why == DEPLOY_DONE;
+	}
+	if (FStrEq(action, "group"))
+		return pVehicle->SetGroup(pPlayer, arg && *arg ? atoi(arg) : 0);
+	if (FStrEq(action, "restart"))
+	{
+		if (!pVehicle->EngineOut() || seat != DriverSeat(t))
+			return false;
+		return pVehicle->Restart(true);
 	}
 	if (FStrEq(action, "target"))
 	{
@@ -2636,7 +2847,7 @@ static void CmdAct()
 	CBasePlayer* p = ArgPlayer(1);
 	if (!p || CMD_ARGC() < 3)
 	{
-		g_engfuncs.pfnServerPrint("h9_veh_act <player> <deploy|target> [arg]\n");
+		g_engfuncs.pfnServerPrint("h9_veh_act <player> <deploy|target|group|restart> [arg]\n");
 		return;
 	}
 	VehicleAct(p, CMD_ARGV(2), CMD_ARGC() > 3 ? CMD_ARGV(3) : "");
@@ -2663,6 +2874,14 @@ static void CmdMarks()
 		got++;
 	}
 	v->SetMarks(got, slot, kind, at);
+}
+
+// h9_veh_rearm <vehicle> <share 0..1>: each weapon's ammunition by that share of a full load (st_factory: a depot's pad, the factory's).
+static void CmdRearm()
+{
+	CH9Vehicle* v = ArgVehicle(1);
+	if (v && CMD_ARGC() > 2)
+		v->RearmBy((float)atof(CMD_ARGV(2)));
 }
 
 static void CmdDeploy()
@@ -2708,4 +2927,5 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_driver", CmdDriver);
 	g_engfuncs.pfnAddServerCommand("h9_veh_act", CmdAct);
 	g_engfuncs.pfnAddServerCommand("h9_veh_marks", CmdMarks);
+	g_engfuncs.pfnAddServerCommand("h9_veh_rearm", CmdRearm);
 }

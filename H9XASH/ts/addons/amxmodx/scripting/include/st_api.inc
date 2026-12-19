@@ -654,6 +654,9 @@ native st_vehicle_deploy(ent, bool:on);
  *   "deploy"  ""  toggle, "1" deploy, "0" pack up: the artillery, by its driver or gunner (Q in the seat)
  *   "target"  ""  or "next": the artillery gunner's next target (attack2 in the seat): his own aim, then each of the side's marks;
  *             "aim" his own aim; "0".."7" the side's mark in that slot (st_mark_info), if it is one he may fire at
+ *   "group"   ""  the next of his seat's weapon groups (F in the seat; 8.9.6), "1" attack fires the first weapon, "2" the second,
+ *             "3" both (attack2 the other / the second)
+ *   "restart" ""  the driver turns the starter of a stalled engine (it also turns by itself every 1.2 s once st_veh_stall_time is over)
  * @return 1 when he sits in a vehicle (what came of it is the vehicle's: see st_vehicle_state).
  */
 native st_vehicle_act(id, const action[], const arg[] = "");
@@ -680,6 +683,21 @@ native st_walker_remove(ent);
 native st_walker_rearm(ent, Float:share);
 /** A walker repaired by amount (a standing one's health, a piloted one's pilot's), to its full. The health it took. */
 native Float:st_walker_repair(ent, Float:amount);
+
+/**
+ * Rearms a vehicle (8.9.4): each weapon's ammunition by share (0 to 1) of a full load, at least a round, never past full (a walker's rounds
+ * and rockets too). st_factory does it on a depot's or a factory's pad (st_veh_rearm a second). 1 when ent was a vehicle.
+ */
+native st_vehicle_rearm(ent, Float:share);
+
+/** Repairs a vehicle by hp (the hull first, then the most worn armour; a walker's health): a depot's, a script's. 1 when ent was one. */
+native st_vehicle_fix(ent, Float:hp);
+
+/**
+ * A vehicle's state for the menus and the HUDs (8.9.2, 8.9.4, 8.9.5): its heat (0 to 100), whether its engine is stalled, whether it is
+ * overheated, and each weapon's rounds left (ammo[0..3], by the type's weapons; 0 past them). 1 when ent was a vehicle.
+ */
+native st_vehicle_status(ent, &Float:heat, &bool:stalled, &bool:overheated, ammo[4]);
 
 /** A vehicle is in the table: made by st_vehicle_spawn, an admin's amx_st_vehicle, or the map. */
 forward st_vehicle_spawned(ent, type, side);

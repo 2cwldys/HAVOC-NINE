@@ -794,7 +794,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vehicles
 
-`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 13 cvars.
+`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 23 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -807,8 +807,18 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_arty_rate` | `6` | seconds between two artillery shells |
 | `st_arty_spread` | `150` | the most a shell lands from its mark, at the greatest range (nearer, less) |
 | `st_repair_rate_vehicle` | `25` | hp a second the Sapper's Torch repairs a vehicle of the side (8.2); an Engineer st_build_eng_rate times as fast |
+| `st_veh_ammo` | `1` | 0: the vehicles' guns never run dry |
 | `st_veh_crew_dies` | `1` | 1: everyone aboard dies when it is destroyed (8.1); 0: put out beside it |
+| `st_veh_heat` | `1` | 0: no heat and no overheating (8.9.5) |
+| `st_veh_heat_warn` | `80` | the heat the crew's HUD flashes and warns at |
+| `st_veh_overheat_time` | `4` | seconds an overheated vehicle cannot fire or move; back with 40 heat |
+| `st_veh_rearm` | `10` | percent of a full load a second on a depot's or a factory's pad |
+| `st_veh_restart` | `50` | percent a turn of the starter brings a stalled engine back |
+| `st_veh_stall` | `1` | 0: no engine ever stalls (8.9.2) |
+| `st_veh_stall_damaged` | `15` | percent a hit into the hull stalls a vehicle under a third of its health |
+| `st_veh_stall_time` | `3` | seconds a stalled engine cannot restart |
 | `st_veh_steal` | `0` | 1: the enemy may climb into a side's vehicles (8.2) |
+| `st_veh_throttle_heat` | `2` | heat a second full throttle makes (a Performance engine's twice) |
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
 
