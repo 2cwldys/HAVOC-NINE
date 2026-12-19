@@ -76,8 +76,8 @@ void CheckLevel()
 	s_bOverviewTried = false;
 }
 
-// The map's overview, looked for once a map on a Strategy map: gfx/overviews/<map>.spr with its edge in <map>.txt. A map without them keeps
-// the plain dark radar.
+// The map's overview, looked for once a map on a Strategy map: gfx/overviews/<map>.spr with its edge (and centre) in <map>.txt. A map
+// without them keeps the plain dark radar.
 void EnsureOverview()
 {
 	if (s_bOverviewTried || !s_bStMap)
@@ -107,6 +107,7 @@ void EnsureOverview()
 	{
 		s_ov.have = true;
 		s_ov.edge = edge;
+		OverviewCentre(buf, s_ov.cx, s_ov.cy); // item 230: an off-centre map's square
 		s_iOverviewSpr = spr;
 	}
 }

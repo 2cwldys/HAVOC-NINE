@@ -33,6 +33,8 @@ Maps
   export-map\trashspots.mjs a map's dumpsters and its scrap dealer            docs\COMMANDS.txt, arp_h9_trash
   export-map\siegespots.mjs where the bots of a siege appear in each town, and the waypoints to its console
                                                                               docs\ARP_SIEGE.txt, 16
+  tools\radar               a map's overview for the Strategy radar, minimap and MAP tab (gfx\overviews\<map>.spr and
+                            .txt) from its .bsp or .map: drop the map on radar.bat         README.txt there
   tools\xash_bspviewer      a map, or its .map source, in 3D in the default browser; Xash3D's large maps and BSP2 too.
                             A Chromium browser shows it as a window of its own, and closing that ends the program
                                                                               README.txt there

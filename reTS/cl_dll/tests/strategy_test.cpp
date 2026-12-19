@@ -917,6 +917,35 @@ static void CheckDrawing()
 	CHECK(def.icons == 2);
 }
 
+// The overview's .txt and transform (docs\STRATEGY.txt 15.9, item 230): "edge" alone is a square round the world's origin, as before;
+// "centre x y" moves it; the map tab's view follows; tools\radar\h9radar.mjs writes the same.
+static void CheckOverview()
+{
+	Overview o;
+	o.have = true;
+	o.edge = OverviewEdge("// h9_st_rustwater\nedge 27904\n");
+	CHECK(Near(o.edge, 27904.0f) && !OverviewCentre("// h9_st_rustwater\nedge 27904\n", o.cx, o.cy) && o.cx == 0.0f && o.cy == 0.0f);
+	float u, v;
+	OverviewUV(o, -27904.0f, 27904.0f, u, v);
+	CHECK(Near(u, 0.0f) && Near(v, 0.0f));
+	OverviewUV(o, 0.0f, 0.0f, u, v);
+	CHECK(Near(u, 0.5f) && Near(v, 0.5f));
+	const char* moved = "// ts_metro\nedge 2102\ncentre 792 1432\n";
+	o.edge = OverviewEdge(moved);
+	CHECK(Near(o.edge, 2102.0f) && OverviewCentre(moved, o.cx, o.cy) && Near(o.cx, 792.0f) && Near(o.cy, 1432.0f));
+	OverviewUV(o, 792.0f, 1432.0f, u, v);
+	CHECK(Near(u, 0.5f) && Near(v, 0.5f));
+	OverviewUV(o, 792.0f + 2102.0f, 1432.0f - 2102.0f, u, v); // the south-east corner
+	CHECK(Near(u, 1.0f) && Near(v, 1.0f));
+	Model none;
+	Clear(none);
+	const View mv = MapView(none, o);
+	CHECK(Near(mv.ox, 792.0f) && Near(mv.oy, 1432.0f) && Near(mv.range, 2102.0f));
+	float cx, cy;
+	CHECK(OverviewCentre("center -100 50", cx, cy) && Near(cx, -100.0f) && Near(cy, 50.0f));
+	CHECK(Near(OverviewEdge("edge 300"), 300.0f) && OverviewEdge("edge 100") == 0.0f); // a small map's square; below 256 refused
+}
+
 int main(int argc, char** argv)
 {
 	setvbuf(stdout, nullptr, _IONBF, 0);
@@ -927,6 +956,7 @@ int main(int argc, char** argv)
 	CheckChat();
 	CheckGates();
 	CheckDrawing();
+	CheckOverview();
 	if (argc >= 3)
 	{
 		Sprite spr;

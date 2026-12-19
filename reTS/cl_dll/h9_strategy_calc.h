@@ -520,18 +520,19 @@ inline void FromRadar(const View& v, const RadarBox& b, float px, float py, floa
 	}
 }
 
-// The overview of a map (gfx/overviews/<map>.spr and .txt, tools\strategy\overview_sprite.py): a square of 2 * edge units round the
-// world's origin, north up. Its texture coordinates of a world point.
+// The overview of a map (gfx/overviews/<map>.spr and .txt, tools\radar\h9radar.mjs): a square of 2 * edge units round (cx, cy), north
+// up; (cx, cy) is the world's origin unless the .txt has a centre line (item 230). Its texture coordinates of a world point.
 struct Overview
 {
 	bool have = false;
 	float edge = 0.0f;
+	float cx = 0.0f, cy = 0.0f;
 };
 inline void OverviewUV(const Overview& o, float wx, float wy, float& u, float& v)
 {
 	const float e = o.edge > 1.0f ? o.edge : 1.0f;
-	u = (wx + e) / (2.0f * e);
-	v = (e - wy) / (2.0f * e);
+	u = (wx - o.cx + e) / (2.0f * e);
+	v = (o.cy + e - wy) / (2.0f * e);
 }
 // "edge <units>" from the .txt beside the sprite; comment lines (//) and anything else are passed over. 0 when there is none.
 inline float OverviewEdge(const char* text)
@@ -543,12 +544,38 @@ inline float OverviewEdge(const char* text)
 		if (0 == strncmp(p, "edge", 4) && (p[4] == ' ' || p[4] == '\t'))
 		{
 			const float e = (float)atof(p + 5);
-			return e >= 1000.0f && e <= 131072.0f ? e : 0.0f;
+			return e >= 256.0f && e <= 131072.0f ? e : 0.0f;
 		}
 		while (*p && *p != '\n')
 			p++;
 	}
 	return 0.0f;
+}
+// "centre <x> <y>" (or "center") from the same text: the square's middle (item 230). False, and 0 0, when there is none: the world's origin.
+inline bool OverviewCentre(const char* text, float& cx, float& cy)
+{
+	cx = cy = 0.0f;
+	for (const char* p = text; p && *p;)
+	{
+		while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+			p++;
+		if ((0 == strncmp(p, "centre", 6) || 0 == strncmp(p, "center", 6)) && (p[6] == ' ' || p[6] == '\t'))
+		{
+			char* end = nullptr;
+			const float x = strtof(p + 7, &end);
+			const float y = end ? strtof(end, nullptr) : 0.0f;
+			if (x > -131072.0f && x < 131072.0f && y > -131072.0f && y < 131072.0f)
+			{
+				cx = x;
+				cy = y;
+				return true;
+			}
+			return false;
+		}
+		while (*p && *p != '\n')
+			p++;
+	}
+	return false;
 }
 
 // The map's view (the Strategy window's map tab): north up, round the overview's middle out to its edge; without an overview round the
@@ -561,7 +588,8 @@ inline View MapView(const Model& m, const Overview& o)
 	v.minimap = true;
 	if (o.have)
 	{
-		v.ox = v.oy = 0.0f;
+		v.ox = o.cx;
+		v.oy = o.cy;
 		v.range = o.edge;
 		return v;
 	}
