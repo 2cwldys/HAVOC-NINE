@@ -2,6 +2,7 @@
 // spawns, nodes and zones stand where they should, and that the map is the same for both sides.
 //   node check.mjs        prints what it finds; exits 1 on a fault
 import * as P from "./plan.mjs";
+import { design, outside } from "./landmarks.mjs";
 const faults = [], notes = [];
 const deg = (rise, run) => (Math.atan2(Math.abs(rise), run) * 180) / Math.PI;
 /** The steepest a vehicle meets along (and across) a way, over 256 units of run. */
@@ -96,7 +97,7 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
 }
 // the set pieces: debris leaves every way a lane a tank gets through (260 clear), and keeps off the nodes' pads and out of the channel's bed
 {
-  const size = (kind) => P.PROPS[kind] ?? P.BARRICADES[kind] ?? { apc: { len: 300, wid: 150 }, truck: { len: 360, wid: 120 } }[kind];
+  const size = (kind) => P.PROPS[kind] ?? P.BARRICADES[kind];
   let worst = 1e9, where = "";
   for (const q of P.ROADS) for (let i = 0; i + 1 < q.at.length; i++) {
     const [ax, ay] = q.at[i], [bx, by] = q.at[i + 1], l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l;
@@ -121,8 +122,45 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
   for (const p of P.SETPIECES) for (const it of p.items) {
     const at = it.at ?? it.from;
     if (P.NODES.some((n) => Math.hypot(at[0] - n.at[0], at[1] - n.at[1]) < n.r + 48)) faults.push(`set piece ${p.id}: a ${it.kind} on a node's pad`);
-    if (P.riverDist(at[0], at[1]) < P.riverBank(at[0]).half) faults.push(`set piece ${p.id}: a ${it.kind} in the channel's bed`);
+    if (P.riverDist(at[0], at[1]) < P.riverBank(at[0]).half && !it.bed) faults.push(`set piece ${p.id}: a ${it.kind} in the channel's bed`);
+    if (it.bed) { // a wreck in the bed on purpose: the bed's way past it stays open (the bed is a sunken way along the map)
+      const sz = size(it.kind), a = ((it.yaw ?? 0) * Math.PI) / 180, k = (P.riverY(at[0] + 1) - P.riverY(at[0] - 1)) / 2, turned = Math.abs(Math.sin(a - Math.atan(k)));
+      const w = sz.wid * (1 - turned) + sz.len * turned, off = P.riverDist(at[0], at[1]), room = P.riverBank(at[0]).half - P.CHANNEL.inset + off - w / 2; // the wider side, between the hull and the far wall
+      (room < 260 ? faults : notes).push(`set piece ${p.id}: a ${it.kind} in the bed on purpose; ${Math.round(room)} of the bed's width open past it`);
+    }
   }
+}
+// the ruins (landmarks.mjs): nothing of them on a way, a node's pad, the bed, a landing square, a forward spot, a base's yard, truck,
+// barracks or helipad; the ways that pass under them keep 200 of headroom
+{
+  const D = design(), toWay = (x, y) => Math.min(...P.ROADS.map((q) => { let d = 1e9; for (let i = 0; i + 1 < q.at.length; i++) { const [ax, ay] = q.at[i], [bx, by] = q.at[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return d - q.half; }));
+  const where = new Map(), fault = (what, why) => { const k = `${what}: ${why}`; where.set(k, (where.get(k) ?? 0) + 1); };
+  for (const f of D.footprints) {
+    const pts = f.poly ?? [f.at];
+    for (const [x, y] of pts) {
+      if (toWay(x, y) < 24 && !f.what.startsWith("bridge")) fault(f.what, "a footprint on a way"); // a bridge's truss stands on its deck's rails
+      if (P.NODES.some((n) => Math.hypot(x - n.at[0], y - n.at[1]) < n.r + 24)) fault(f.what, "a footprint on a node's pad");
+      if (Math.abs(x) < P.CHANNEL.end && P.riverDist(x, y) < P.riverBank(x).half - 24) fault(f.what, "a footprint in the channel's bed");
+      if (P.FORWARD.some((q) => Math.hypot(x - q.at[0], y - q.at[1]) < 420)) fault(f.what, "a footprint on a forward spot");
+      for (const b of P.BASES) { if (Math.abs(x - b.yard[0]) < 600 && Math.abs(y - b.yard[1]) < 600) fault(f.what, "a footprint on a spawn yard"); for (const q of [b.hq, b.barracks, b.helipad]) if (Math.hypot(x - q[0], y - q[1]) < 400) fault(f.what, "a footprint on a base's truck, barracks or helipad"); }
+    }
+  }
+  let low = 1e9, lowAt = "";
+  for (const p of D.parts) for (const [x, y, z] of p.pts) {
+    if (P.landings().some((l) => Math.abs(x - l.at[0]) < 300 && Math.abs(y - l.at[1]) < 300)) fault(p.what, "a part over a landing square");
+    if (!p.walk && !p.what.startsWith("bridge") && toWay(x, y) < 0) { const over = z - P.ground(x, y); if (over < low) { low = over; lowAt = p.what; } }
+  }
+  for (const p of D.parts) { // a long part (a pipe, a gallery) over a way: along its length too
+    if (p.walk || p.what.startsWith("bridge")) continue;
+    const xs = p.pts.map((q) => q[0]), ys = p.pts.map((q) => q[1]);
+    if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 400) continue;
+    for (let i = 0; i < p.pts.length; i++) for (let j = i + 1; j < p.pts.length; j++) for (const t of [0.2, 0.4, 0.6, 0.8]) {
+      const [x, y, z] = p.pts[i].map((v, k) => v + (p.pts[j][k] - v) * t);
+      if (toWay(x, y) < 0) { const over = z - P.ground(x, y); if (over < low) { low = over; lowAt = p.what; } }
+    }
+  }
+  for (const [k, n] of where) faults.push(`ruins: ${k} (${n} corners)`);
+  (low < 200 ? faults : notes).push(`ruins: ${D.parts.length} parts, ${D.footprints.length} on the ground, ${D.lights.length} lights; the lowest part over a way stands ${Math.round(low)} up (${lowAt})`);
 }
 // getting there: forward spawns by a way, landing places level and in their zone, helipads on the plateau clear of the yard, truck and barracks
 {

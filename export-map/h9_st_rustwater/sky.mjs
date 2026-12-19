@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { M, OUT, SKY } from "./lib.mjs";
 /** The sun's light (light_environment): it travels to `yaw` (degrees, anticlockwise from east), coming down at `pitch`. */
-export const SUN = { yaw: 20, pitch: -30, color: [255, 206, 168], brightness: 190, diffuse: [140, 120, 108, 100] };
+// A strong, warm, rust key low in the west-south-west (long shadows across the valley, the ruins' faces lit to the west), and a cool sky
+// fill (light_environment's _diffuse_light) so the shade is blue-grey, not black, and reads through the haze and the sandstorms' dust.
+export const SUN = { yaw: 20, pitch: -34, color: [255, 182, 124], brightness: 235, diffuse: [118, 132, 160, 92], spread: 2 };
 export const SKY_DESC = {
-  zenith: [0.2, 0.17, 0.16], horizon: [0.62, 0.42, 0.3], ground: [0.24, 0.18, 0.14], haze: 0.85,
+  zenith: [0.19, 0.18, 0.2], horizon: [0.62, 0.42, 0.3], ground: [0.24, 0.18, 0.14], haze: 0.85,
   clouds: { cover: 0.7, colour: [0.34, 0.27, 0.24], scale: 2.4, seed: 17 },
   sun: { yaw: SUN.yaw, pitch: SUN.pitch, size: 5, glow: 30, colour: [1, 0.66, 0.42] },
   hills: { height: 2.6, colour: [0.3, 0.22, 0.18], seed: 9, roughness: 0.8 },

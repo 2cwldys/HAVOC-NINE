@@ -3,12 +3,15 @@
 //   node layout.mjs [pixels]      out/layout-relief.png (1408 unless told: 16 units a pixel) and out/layout.json
 //   python layout.py              out/layout.png, labelled
 import { mkdirSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { K, OUT } from "./lib.mjs";
 import * as P from "./plan.mjs";
+/** The ground's colours (plan.mjs OVERVIEW: each texture's mean, brightened), a little darker for the relief's light. */
+export const COLOUR = Object.fromEntries(Object.entries(P.OVERVIEW.colors).map(([k, c]) => [k, c.map((v) => Math.round(v * 0.8))]));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 mkdirSync(OUT, { recursive: true });
 const W = Number(process.argv[2]) || 1408, E = P.EDGE, per = (2 * E) / W;
-const COLOUR = { st_dust: [150, 128, 98], st_ash: [78, 72, 66], st_bed: [176, 156, 120], st_rock: [118, 98, 82], st_slag: [62, 52, 48], st_sludge: [112, 156, 44], st_track: [128, 114, 94], st_pad: [150, 150, 144], st_tailings: [190, 180, 152], st_rust: [128, 78, 56], st_channel: [150, 146, 138] };
 const rgba = new Uint8Array(W * W * 4), sun = [-0.5, 0.5, 0.72].map((v, _, a) => v / Math.hypot(...a));
 for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
   const x = -E + (px + 0.5) * per, y = E - (py + 0.5) * per, h = per;
@@ -22,3 +25,4 @@ for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
 writeFileSync(join(OUT, "layout-relief.png"), K.png(W, W, rgba));
 writeFileSync(join(OUT, "layout.json"), JSON.stringify({ pixels: W, ...P.layout() }, null, 1));
 console.log(`out/layout-relief.png (${W} px, ${per} units a pixel) and out/layout.json`);
+}

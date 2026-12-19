@@ -8,10 +8,10 @@ Insurrection holds Camp Rustgate on the plateau at the north end. The war is for
 refinery can still draw crude) and for the ruins round Furnace Nine, the old foundry astride the channel's middle ford. No name or
 layout is taken from C&C, Empires or PlanetSide. (First proposed as Slag Vale, h9_st_slagvale.)
 
-THE STAGE. This folder holds the plan (every place and height, as data), the ground, its textures and sky, a block-out of the tall
-landmarks (their size and place, not their look), the mode's entities, the checks and the pictures. The props, the lights, the spawn
-file, the bots' waypoints and the mutants' nets are the production build's (LEFT FOR THE PRODUCTION BUILD, below). docs/STRATEGY.txt
-section 20 is the brief it is held to.
+THE STAGE. This folder holds the plan (every place and height, as data), the ground and what it wears, its textures and sky, the ruins
+(landmarks.mjs), the wrecks and the set pieces, the lights, the mode's entities, the checks, the AI's nets and the pictures. The spawn file
+and the mode's entities for the forward spots are still the production build's (LEFT FOR THE PRODUCTION BUILD, below). docs/STRATEGY.txt
+section 20 is the brief it is held to; THE ART PASS (below) is what the map looks like.
 
   node textures.mjs            the map's own textures (drawn from noise, nothing to license): out/h9rustwater.wad, out/textures.png
   node sky.mjs                 the sky (SMAK's makeSky): out/gfx/env/h9rust*.tga
@@ -28,8 +28,12 @@ section 20 is the brief it is held to.
                                out/h9_st_rustwater_drive.txt (deploy: H9XASH/ts/maps/h9_st_rustwater_drive.txt, where reTS's pilot
                                reads it) and out/h9_st_rustwater_drive.json (for pictures). Run it again, with deploy, after any change
                                to the ways, set pieces, ruins, pools or crossings; it stops if the two bases are no longer joined
-  node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky, the props)
+  node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky, the props), the haze or a
+                               sandstorm's dust laid over each by distance as the game's fog is
+  node zones.mjs [letters] [--px 6]    each zone from above before any compile: the ground as worn, the ways, pads, landing squares,
+                               forward spots, nests, set pieces and the ruins' parts (on the ground red, over it orange): out/zones
   node layout.mjs && python layout.py [out.png]   the plan from above, labelled (Pillow)
+  node ../st_overview.mjs h9_st_rustwater 2048 && python ../../tools/strategy/overview_sprite.py .   the M map's and radar's overview
 
   SMAK: lib.mjs reads <repo>/SMAK; in a worktree without the submodule set H9_SMAK to a SMAK checkout at the same commit.
 
@@ -84,9 +88,11 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   The ground's grid (plan.mjs GRID, detailAt; kit.mjs adaptive): 2,048 cells on open ground, 512 under the ways and their shoulders, the
   zones, ridges, pads and craters, 256 at the channel's banks and fords, the ramps, the plateaus' edges, the pools and the mounds; a fine
   cell's corner on a coarse cell's edge lies on that edge, so nothing cracks.
-  Landmarks (block-out now): Furnace Nine's two stacks (1,500 high) and blast halls, and a gantry over the ford; two cooling towers at
-  C; the relay mast and blockhouse at G; the pump house and tanks at D; the signal tower and ore cars at F; the ore conveyor over the
-  Slag Heaps; the settling tank at the Tailings. A part asked for at a place stands at the nearest free one (freeSpot).
+  Landmarks (plan.mjs LANDMARKS says where and how big; landmarks.mjs builds them: THE ART PASS): Furnace Nine's stacks, blast halls
+  and ladle gantries; the Cooling Towers; the Relay Mast and its blockhouse; the Pumpworks pump house, tanks and pipe bridges; the
+  Railhead's yard, tipple, signal tower and locomotive; the Slag Heaps' crusher house, conveyor and ladle car; the Tailings' thickener.
+  A part asked for at a place stands at the nearest free one (freeSpot); the landing places keep clear of every ruin's part, theirs
+  and their partner's (landings()).
   Mutant nests (info_ms_hold, r 640): six, one between each pair of linked field zones on a flank (B-C, C-D, D-H and their partners
   H-G, G-F, F-B), as far from the ways as the ground between allows (2,560-3,040 from the nearest), out of every zone and its margin.
   strike.cpp reads an info_ms_hold as a timed defence only when something fires it (nothing here does): the mode gives them their
@@ -109,19 +115,67 @@ THE SET PIECES (plan.mjs SETPIECES; the owner, 2026-12-17: no random debris)
     pipe_rack            the Pumpworks pipe rack down: three pipe runs in a fan west of the pump house (partner at Railhead:
                          derailed_cars, three strings of tipped ore cars)
     cover_B, C, D, E     fighting positions in every zone: sandbag lines with a scrap-wall end, facing the zone's approaches
-  WHAT THEY ARE MADE OF. The props of export-weapons/strategy (plan.mjs PROPS): st_tank_wreck, st_pipe, st_pipe_broken, st_girder,
-  st_girder_twisted, st_slab_a, st_slab_b, st_orecar, st_towershell, st_stackcrown: 53 of them, each an env_sprite (a static model:
-  not solid, not shot; given a roll of 0.01, since env_sprite copies a yaw with no roll into its roll) with a clip box of its size over
-  it (world clip brushes: they cut no visible leaves). The barricades (plan.mjs BARRICADES: st_barrier, st_hedgehog, st_sandbags,
+    haul_ambush          a supply run ambushed where the West Haul Road climbs out of the south-west: two burnt trucks on alternate
+                         shoulders, the escort buggy flung off the road (partner on the East Haul Road)
+    channel_wreck        a truck blown off the West Rail Bridge, nose down in the channel's bed under its east side; 353 of the bed
+                         stays open past it (check.mjs: 260 at least). The one wreck in the bed, on purpose (item key bed)
+    battery_pumpworks    the MSR's two self-propelled guns behind Pumpworks, burnt out at the rims of the counter-battery craters
+  WHAT THEY ARE MADE OF. The props of export-weapons/strategy (plan.mjs PROPS): the wrecks (st_tank_wreck, st_apc_wreck, st_truck_wreck,
+  st_arty_wreck, st_buggy_wreck: skin 0 burnt, 1 aged, 2 the MSR's faded blue, 3 the Insurrection's red; a hull on its side is rolled 90
+  and lifted half its width), st_pipe, st_pipe_broken, st_girder, st_girder_twisted, st_slab_a, st_slab_b, st_orecar, st_towershell,
+  st_stackcrown: 75 of them, each an st_prop (st_build.sma stands it at map load: not solid, not shot; it skips one whose model is not
+  installed) with a clip box of its size over it (world clip brushes: they cut no visible leaves). The barricades (plan.mjs BARRICADES: st_barrier, st_hedgehog, st_sandbags,
   st_scrapwall): 124 st_barricade entities (kind, team 0), which st_build.sma stands again each match as destructible barricades of
-  nobody's; st_build holds 128 of a map's (SB_MAPBAR), so this map nearly fills it (raise it for bigger maps). Every node pad has
-  st_node.mdl (env_sprite). Still brushes: the APC and the truck (no model yet, 18 brushes) and the stack's fallen shaft.
-  A dedicated static-prop entity from the mode (not solid, its own clip, no sprite habits) would be cleaner than env_sprite.
+  nobody's (plan.mjs MAP_BARRICADES_MOST 128). Every node pad has st_node.mdl (st_prop). The stack's fallen shaft is brushes (firebrick
+  in two lengths broken apart, iron bands: build.mjs).
 
-ART FOR THE SET PIECES (what is still a brush block-out)
-  - wrecked APC (one upright, one on its side: the same model rolled), ~300 x 150 x 100
-  - burnt supply truck (cab and flatbed, a few crates fallen), ~360 x 120 x 120
-  - a fallen stack shaft section (a ring-reinforced chimney, ~1,000 x 240), to go with st_stackcrown
+THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs, plan.mjs surface, landmarks.mjs, build.mjs, sky.mjs)
+  Every texture on the map is the map's own (textures.mjs: drawn from noise, nothing licensed, nothing from another game); the compile
+  reads no other wad but the compiler's tools (lib.mjs WADS).
+  THE GROUND, by region (plan.mjs surface; out/textures.png): the valley's open ground in plains of dust, rust sand and gravel with
+  cracked mud in its hollows (point-symmetric fields), scree at the rim's foot; wet silt then mud along the river behind the walls and on
+  the fords' banks; ash in the craters, scorch round them and round the burnt hulls; oil soaked into the dust round every wellhead;
+  gravel thrown onto the ways' shoulders; each field zone's yard its own (cinders at the Slag Heaps and Furnace Nine, damp mud at the
+  Cooling Towers, oily mud at Pumpworks, gravel at Relay Mast, silt at the Tailings, ballast along the Railhead's line). Where two
+  regions meet a half-and-half picture lies between them (dustsand, dustgrav, dustmud, mudsilt, scorchdust, oildust, cinderdust,
+  sandgrav: two pictures in blotches), so no edge is a hard line. The valley's open cells went from 2,048 to 1,024 (GRID.valley) for
+  finer regions and rolls (1,080 more brushes).
+  THE RUINS (landmarks.mjs; each part a convex brush in func_detail; out/zones pictures them from above):
+    Furnace Nine     two firebrick stacks in three tapering lifts with iron bands, their heads broken (embers in them); two roofless
+                     blast halls (brick to the sills, concrete over, window bays, doors west and south, a corner blown out, one roof
+                     truss fallen in), each round its furnace's stump with the tap trough still glowing (st_glow: a texture light);
+                     a ladle gantry each side of the Foundry Road over the ford (lattice towers, a through truss, the trolley and a
+                     ladle with its last pour glowing)
+    Cooling Towers   two hyperbolic shells 960 and 1,140 high on raking legs (walk in under them); the nearer burst open on its
+                     south side where its shell's pieces lie, its rim ragged
+    Relay Mast       a triangular lattice mast broken at 780, one head leg bent towards where its top fell, a platform with a dish
+                     hanging, three guys (one snapped and slack) to their anchors; the blockhouse south-east of it with its west wall
+                     blown out (the fallen_mast slabs lie there now), a red aviation lamp still blinking
+    Pumpworks        the brick pump house (gable ends, the north roof slope gone to its purlins, two pumps inside), a banded tank
+                     and a torn one, pipe bridges from the house over the Foundry Road (225 clear) and between the tanks
+    Railhead         two tracks through the yard (sleepered ballast beds a body steps onto, iron rails), the ore tipple over both
+                     (640 high, the yard's mark from across the valley) and its belt down to the ore pile, the signal tower with its
+                     red lamp, a locomotive off its bogies on the far track
+    The Slag Heaps   the crusher house of corrugated sheet, its conveyor gallery up over the south heap on trestles (one roof bay
+                     torn off), a slag ladle car tipped on its frame with the spill still glowing
+    The Tailings     the thickener: its ring wall and launder, the middle pier and drive, the rake bridge, the rake arm sunk in the
+                     silt; the pipeline in from the east on trestles
+    the bases        a 64-high block wall along each plateau's edge (hazard bands; the ramps' heads open), gate posts with lamps
+                     either side of each ramp's head, a floodlight mast at each corner aimed in over the yard
+    the rail bridges a through truss over each deck, standing on its rails, the portals 380 over the road
+  check.mjs holds the ruins off every way (but overhead, 200 clear at least), node pad, the bed, landing square, forward spot, spawn
+  yard, truck, barracks and helipad; nets.mjs and the AI's drivenet.mjs block on their footprints (blockedAt).
+  THE WRECKS stand as their models now (THE SET PIECES): the column short of Furnace Ford, the assault at Cinderford, the bridge
+  guard, the ambush on the haul road, the truck in the channel under the West Rail Bridge, the burnt battery behind Pumpworks.
+  THE TOXIC POOLS hold their liquid: a disc of !st_toxic (water: a body wades in it) over each basin's floor, a faint green light over it.
+  THE LIGHT. The sun (sky.mjs SUN): a strong warm rust key (255 182 124, 235) low in the west-south-west, 34 degrees up, so the ruins
+  throw long shadows across the valley; a cool sky fill (_diffuse_light 118 132 160) so the shade reads blue-grey through the haze and
+  the sandstorms' dust, never black. The lights: the furnaces' glow and the ladles' (st_glow texture lights and candle-flicker lamps),
+  ember-lit stack heads, every other burnt hull still smouldering (flicker), a warm glow over every wellhead, the bases' floodlights
+  (spots aimed over the yards) and gate lamps, lamps at the pump house, crusher house, tipple, gantries and blockhouse, red lamps on the
+  relay mast (strobe) and the signal tower, the pools' green. hlrad's -minlight 26: no face (the channel's bed between its walls, the
+  shade under a tank) goes black. shots.mjs lays the haze and a match sandstorm over its pictures to check
+  that nothing goes too dark in the dust (it prints each picture's mean through the air).
 
 GETTING THERE (plan.mjs FORWARD, landings(), BASES helipad)
   - Forward spawn spots (the mode's respawn radios and APCs): four a side, off the way at a junction where a vehicle drives up: the West
@@ -132,6 +186,13 @@ GETTING THERE (plan.mjs FORWARD, landings(), BASES helipad)
     Nine, one on each bank); rises of 11 to 55 over the square.
   - A helipad on each plateau: a 512 square at the east back corner, clear of the yard, the truck, the barracks and the home node.
   None of these is an entity yet: the mode decides how a radio, an APC or a helicopter uses them (docs/STRATEGY.txt 11, M3, M4).
+
+SPAWNS. ts_matchmode places a side at its tier-0 points of tsm_spawns_h9_st_rustwater.cfg (build.mjs writes it to out/ from plan.mjs
+  spawnSpots: 64 a side on its yard, 128 apart, facing the enemy; installed to H9XASH/ts/addons/amxmodx/configs) at the countdown and,
+  with st_base_respawn 1, until the match starts; a standing barracks takes the respawns after that (ts_strategy.sma, docs/STRATEGY.txt
+  11). Without the file ts_matchmode would split the map's own spawns between two anchors by a guess (which base is whose by chance).
+  The map's own info_player_* (TS puts a joining player on one before the mode moves him) stand between the file's points, 90 from the
+  nearest, since ts_matchmode prunes a file point within tsm_spawn_prune_dist (64) of one of the map's.
 
 BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is too big for ../darkspots.mjs's walk at 16 units)
   - msscript (lurkers.cpp: a Strategy map's net holds 16,384 points, found through a 384 grid, no length limit on a link; commit
@@ -185,49 +246,45 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   5. The commander's top-down view (M2) looks down from thousands of units up: the fog would hide the whole map. TS_ApplyFog should skip
      the haze, or measure it from the ground under the camera, while the commander's camera is on.
 
-COUNTS AND BUDGET (the compile of 2026-12-17 at 61,440 across, out/counts.json)
-  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2): hlcsg 9 s, hlbsp 25 s, hlvis 0 s, hlrad ~2 min. No leak, no brush
-  dropped; smak map-check --engine xash with the strategy props' folder: PASS (without it, it says the st_*.mdl are not installed in
-  H9XASH yet). hlbsp warns of 3 "ambiguous leafnode" spots in the closed gorge behind the west headwall, where nobody goes.
+COUNTS AND BUDGET (the art pass's compile of 2026-12-18, out/counts.json)
+  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26): hlcsg 16 s, hlbsp 34 s, hlvis 1 s, hlrad ~3.6 min.
+  No leak, no brush dropped. hlbsp warns of ~500 "ambiguous leafnode" spots, nearly all where the Railhead's rails sit on their beds
+  and the beds on the ground (detail brushes overlapping); a close render shows no face missing there.
 
                       used     cap                        headroom
-  brushes, all        16,205   26,000 (STRATEGY.txt 20.1)   9,795 for production (32,768 is hlcsg's hard cap: 16,563)
-    ground            15,876     (9,036 cells: 530 of 2,048, 328 of 1,024, 3,418 of 512, 4,760 of 256; 2,196 level, 13,680 triangles)
+  brushes, all        19,076   26,000 (STRATEGY.txt 20.1)   6,924 (32,768 is hlcsg's hard cap: 13,692)
+    ground            16,956     (9,618 cells: 336 of 2,048, 1,104 of 1,024, 3,418 of 512, 4,760 of 256; 2,280 level, 14,676 triangles)
+    the ruins          1,819     (landmarks.mjs, and the rail bridges' decks; func_detail)
     channel              202     (200 wall pieces, 2 headwalls)
-    set pieces            18     (the APCs and trucks, the stack's shaft: art to replace)
-    clip boxes            53     (over the props, in world)
-    block-out             46     (the landmarks: production replaces them)
+    set pieces             8     (the stack's fallen shaft)
+    clip boxes            75     (over the props, in world)
+    pools' liquid          6
     world (sky, clip)     10
-  planes              32,059   131,072                    76%
-  leaves               7,795    32,760 (vis) / 131,072     76% / 94%
-  faces               28,023   262,144                    89%
-  nodes               15,424   262,144                    94%
-  clipnodes           58,207   524,288                    89%  (over GoldSrc's 32,767: BSP2 only)
-  marksurfaces        34,407   524,288                    93%
-  vertexes            30,966   524,288                    94%
-  edges / surfedges   59,035 / 117,658                    94%
-  texinfos               955    32,767                    97%
-  lightmap pages         159       256                    38%  (the next to watch: the ground at scale 4 is 64 units a luxel)
+  planes              52,275   131,072                    60%
+  leaves              15,543    32,760 (vis) / 131,072     53% / 88%
+  faces               51,126   262,144                    80%
+  nodes               28,357   262,144                    89%
+  clipnodes          104,582   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
+  marksurfaces        64,724   524,288                    88%
+  vertexes            61,984   524,288                    88%
+  edges / surfedges  115,314 / 227,827                    89% / 56%
+  texinfos             1,929    32,767                    94%
+  lightmap pages         196       256                    23%  (the compiler's count, pages of 128 x 128; Xash's BSP2 pages are
+                                                               1,024 x 1,024: docs/XASH_MAPPING_LIMITATIONS.txt 2): the next to watch
   brush models             1       400 (STRATEGY.txt)     399
-  entities               477       800 at run time        the 256 info_player_* go with the spawn file; 53 props, 124 barricades,
-                                                          10 node props, 6 nests, 21 of the mode's
-
-  Nine times the first plan's ground for 30 percent more brushes: the adaptive grid puts 256 cells only where the shape needs them.
+  entities               580       800 at run time        the 257 info_player_*; 75 props and 10 node props (st_prop), 124 barricades,
+                                                          81 lights (remove themselves at spawn), 6 nests, the mode's 21 and the rest
 
 LEFT FOR THE PRODUCTION BUILD
-  - Props and ruins: Furnace Nine's halls, stacks and gantry, the cooling towers, the mast, the pump house, the rail yard, the conveyor,
-    the bridges' real decks and rails; the set pieces' last models (ART FOR THE SET PIECES). Keep the landing places and the ways open.
-    Studio models where they repeat: they cost no brushes. Budget: ~9,800 brushes. Any more debris is a
-    designed set piece (a SETPIECES entry with its `why`), never a scatter.
+  - Any more debris is a designed set piece (a SETPIECES entry with its `why`), never a scatter; any more ruin goes in landmarks.mjs
+    and passes check.mjs. Keep the landing places and the ways open.
   - The channel: its wall tops step from piece to piece and overlap a little on the bends (a block-out's finish); production can slope
     the tops, add the culverts' mouths at the headwalls, and a thin rust-red trickle (func_water) if wanted. No steps or ladders elsewhere.
-  - The toxic pools' liquid (func_water wearing !st_toxic, in the wad already, with a hurt trigger) and their glow.
-  - Lights: the sun is set (sky.mjs SUN); fires in the wrecks, lamps on the bases, the furnaces' glow; light styles under 64.
-  - Spawns: tsm_spawns_h9_st_rustwater.cfg (tier 0: the 64 a side of spawnSpots), and the info_player_* the map has now go.
+  - The toxic pools' hurt (the liquid is in): the mode's, by the pools' discs (plan.mjs POOLS), not a map trigger.
   - func_st_nobuild over the ways, the ramps, the spawn yards and the cliff edges.
   - The nests' meaning for the mode (info_ms_hold stands now); the net and the waypoints are made (nets.mjs): run it again after any
     change to the plan, and check the bots in a game (RCBot's visibility table is worked out on the map's first load).
   - Entities for the forward spots, landing places and helipads, once the mode says what it wants (GETTING THERE).
   - Precache: the mod must precache every st_*.mdl the map stands (export-weapons/strategy/README.txt, Notes for the game).
-  - The .res list (the sky, the wad is built in), the mapconfig, the overview picture for the M map.
+  - The .res list (the sky, the wad is built in), the mapconfig. (The overview for the M map: st_overview.mjs and overview_sprite.py.)
   - Thicker storms in the match mode need the client change in THE AIR, 2 (the mapconfig's h9_weather_matchfog cannot do it).

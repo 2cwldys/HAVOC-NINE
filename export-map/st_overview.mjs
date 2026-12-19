@@ -4,7 +4,9 @@
 //
 // It needs <map folder>/plan.mjs to export  EDGE (the square's half side, in units), ground(x, y) (the height) and surface(x, y, up)
 // (the texture name the ground wears); and, to draw the river and the bases, layout() (river.line/river.half, bases[].rect/team). A plan
-// may export OVERVIEW = { colors: { texture: [r, g, b] }, water: [r, g, b] } to colour its own textures; a texture it does not name is grey.
+// may export OVERVIEW = { colors: { texture: [r, g, b] }, water: [r, g, b] } to colour its own textures; a texture it does not name is grey;
+// and OVERVIEW.marks(), the things standing on the map seen from above ([{ pts: [[x, y], ...] (any order: their convex hull is drawn),
+// color: [r, g, b], alpha }]), drawn over the ground with a soft shadow to the south-east.
 //
 // THE TRANSFORM (the same in overview.json): the image covers x and y from -EDGE to +EDGE. Pixel column = (x + EDGE) / (2 EDGE) * pixels,
 // pixel row = (EDGE - y) / (2 EDGE) * pixels, both from the image's top-left corner (pixel CENTRES are at +0.5). World (0, 0) is the
@@ -110,6 +112,26 @@ if (L.river?.line) {                                                // the chann
   thick(lim(off(half + 30)), 1.2, [236, 230, 218], 1);
   thick(lim(off(-half - 30)), 1.2, [236, 230, 218], 1);
   thick(lim(line), Math.max(1.5, 110 / per), OV.water ?? [160, 44, 28], 0.7);
+}
+if (typeof OV.marks === "function") {                              // the ruins and whatever else stands: a shadow, then the shape
+  const hull = (pts) => { const q = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = []; for (const p of q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of q.reverse()) { while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); } return [...lo.slice(0, -1), ...hi.slice(0, -1)]; };
+  const fillPoly = (poly, col, a, dx = 0, dy = 0) => {
+    const pts = poly.map(([x, y]) => { const [px, py] = toPx(x, y); return [px + dx, py + dy]; }), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs)), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      let cover = 0;                                                  // 3 x 3 samples a pixel: thin parts still show, edges are soft
+      for (let sy = 0; sy < 3; sy++) for (let sx = 0; sx < 3; sx++) {
+        const qx = px + (sx + 0.5) / 3, qy = py + (sy + 0.5) / 3;
+        let inside = true;
+        for (let k = 0; k < pts.length && inside; k++) { const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length]; if ((bx - ax) * (qy - ay) - (by - ay) * (qx - ax) > 0) inside = false; }
+        if (inside) cover++;
+      }
+      if (cover) put(px, py, col, (a * cover) / 9);
+    }
+  };
+  const marks = OV.marks().map((m) => ({ ...m, poly: hull(m.pts) })).filter((m) => m.poly.length >= 3);
+  for (const m of marks) fillPoly(m.poly, [20, 16, 14], m.alpha * 0.35, 1.2, 1.2);
+  for (const m of marks) fillPoly(m.poly, m.color, m.alpha);
 }
 for (const b of L.bases ?? []) if (b.rect) {                        // the plateaus' outline in the side's colour
   const col = b.team === 1 ? [70, 130, 255] : [255, 80, 70], [x0, y0, x1, y1] = b.rect;

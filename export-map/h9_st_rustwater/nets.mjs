@@ -13,8 +13,8 @@
 //                                       side, joined where a player walks and the bot sees; what both sides' spawns reach is kept.
 //   deploy: the net to H9XASH/ts/addons/msscript/mutants/h9_st_rustwater.txt, the waypoints to H9XASH/rcbot/waypoints/ts and
 //   H9XASH/ts/addons/rcbot/waypoints/ts.
-// A body stands where the ground is no steeper than STEEP, outside the toxic pools, the channel's walls and the set pieces' and landmarks'
-// footprints; a walk between two places is good where it stands all the way, and crosses the channel's walls only where they are open (the
+// A body stands where the ground is no steeper than STEEP, outside the toxic pools, the channel's walls, the set pieces' footprints and the
+// ruins' (landmarks.mjs); a walk between two places is good where it stands all the way, and crosses the channel's walls only where they are open (the
 // fords and gullies) or over a bridge's deck.
 import { Buffer } from "node:buffer";
 import { constants, setPriority } from "node:os";
@@ -23,6 +23,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { K, NAME, OUT, REPO } from "./lib.mjs";
 import * as P from "./plan.mjs";
+import { blockedAt } from "./landmarks.mjs";
 mkdirSync(OUT, { recursive: true });
 heavyLock(`${NAME} nets`); // one heavy job at a time (../heavy.mjs), below normal priority
 try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the default */ }
@@ -41,7 +42,8 @@ for (const p of P.SETPIECES) for (const it of p.items) {
 for (const L of P.LANDMARKS) for (const v of Object.values(L.parts)) for (const q of Array.isArray(v[0]) ? v : [v]) if (Array.isArray(q) && typeof q[0] === "number" && q.length === 3) things.push([q[0], q[1], q[2] + 24]);
 const bucket = new Map(), key = (x, y) => `${Math.floor(x / 1024)},${Math.floor(y / 1024)}`;
 for (const t of things) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const k = key(t[0] + dx * 1024, t[1] + dy * 1024); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(t); }
-const blocked = (x, y) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + 16);
+// and the ruins' footprints (landmarks.mjs: every part that stands on the ground, as it is built)
+const blocked = (x, y) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + 16) || blockedAt(x, y, 20);
 
 const inBed = (x, y) => Math.abs(x) < P.CHANNEL.end + 200 && P.riverDist(x, y) < P.riverBank(x).half - 48;
 const inWall = (x, y) => { if (!P.walledAt(x)) return false; const d = P.riverDist(x, y), h = P.riverBank(x).half; return d > h - 64 && d < h - 48 + P.CHANNEL.thick + 16; };

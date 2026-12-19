@@ -25,4 +25,5 @@ export const VHLT = resolve(process.env.H9_VHLT ?? join(REPO, "export-map/compil
 const tool = existsSync(join(VHLT, "sdhlt.wad")) ? join(VHLT, "sdhlt.wad") : join(REPO, "export-map/compilers-xash/sdhlt-v1.3.1-xash/tools/sdhlt.wad");
 /** The map's own textures (textures.mjs writes it; it is built, not kept in git). */
 export const OWN_WAD = join(OUT, "h9rustwater.wad");
-export const WADS = [OWN_WAD, join(GAME, "ts/specialists.wad"), join(GAME, "valve/halflife.wad"), tool];
+/** The wads a compile reads: the map's own and the compiler's tools (sky, clip, NULL). No other game's textures are worn. */
+export const WADS = [OWN_WAD, tool];
