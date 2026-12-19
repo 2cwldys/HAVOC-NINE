@@ -578,7 +578,9 @@ private:
 	void Destroy(entvars_t* pevKiller);
 	void WreckThink();
 	void PlayerFree(CBasePlayer* pPlayer);
-	bool ExitSpot(int seat, Vector& spot);
+	bool ExitSpot(int seat, Vector& spot, CBasePlayer* pPlayer = NULL);
+	bool StandAt(Vector& stand, edict_t* pIgnore);
+	void FreeMen(); // men on foot its box now holds (it turned, it moved onto them): put beside it
 
 	int m_iType = TYPE_NONE;
 	Health m_h;
@@ -1083,28 +1085,101 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 
 // Beside his seat, the other side, behind, ahead, on the roof (rig.json's exits first for a passenger): the first place a standing
 // player fits, on the floor there.
-bool CH9Vehicle::ExitSpot(int seat, Vector& spot)
+// A spot a man can stand at: from a step over `stand` down to the floor within 72, his hull clear of everything there, this vehicle's
+// box too (it was left out, and a man put out at a slant stood inside its box square to the map, stuck: mp.dll change 145); and a clear
+// line to it from the hull's middle, so that nobody leaves through a wall. `stand` becomes the standing origin found.
+bool CH9Vehicle::StandAt(Vector& stand, edict_t* pIgnore)
 {
+	TraceResult tr;
+	const Vector top = stand + Vector(0, 0, 18);
+	UTIL_TraceHull(top, top - Vector(0, 0, 18 + 72), dont_ignore_monsters, human_hull, pIgnore, &tr);
+	if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f)
+		return false;
+	const Vector at = tr.vecEndPos;
+	UTIL_TraceHull(at, at, dont_ignore_monsters, human_hull, pIgnore, &tr);
+	if (tr.fStartSolid || tr.fAllSolid)
+		return false;
+	UTIL_TraceLine(pev->origin + Vector(0, 0, T().height * 0.5f), at, ignore_monsters, edict(), &tr);
+	if (tr.flFraction < 1.0f)
+		return false;
+	stand = at;
+	return true;
+}
+
+// Where a man getting out of `seat` stands: the type's spots for it (the APC's ramp, his side, the other side, behind, ahead), then a
+// ring round the hull farther out, then its roof. Every one is tried as StandAt says (clear of this vehicle's box as well).
+bool CH9Vehicle::ExitSpot(int seat, Vector& spot, CBasePlayer* pPlayer)
+{
+	edict_t* pIgnore = pPlayer ? pPlayer->edict() : NULL;
 	V3 spots[MAX_EXIT_SPOTS];
 	const int n = ExitSpots(T(), seat, H9VEH_EXIT_GAP, spots);
 	const float c = cosf(m_flYaw * RAD), s = sinf(m_flYaw * RAD);
 	for (int i = 0; i < n; i++)
 	{
-		const Vector at = pev->origin + Vector(spots[i].x * c - spots[i].y * s, spots[i].x * s + spots[i].y * c, spots[i].z);
-		const Vector stand = at + Vector(0, 0, 37); // a standing player's origin over the floor
-		TraceResult tr;
-		UTIL_TraceHull(stand, stand, dont_ignore_monsters, human_hull, edict(), &tr);
-		if (!tr.fAllSolid && !tr.fStartSolid)
+		if (spots[i].z > 1)
+			continue; // the roof: last
+		Vector stand = pev->origin + Vector(spots[i].x * c - spots[i].y * s, spots[i].x * s + spots[i].y * c, 37);
+		if (StandAt(stand, pIgnore))
 		{
-			// a clear line from the hull's middle, so that nobody leaves through a wall
-			UTIL_TraceLine(pev->origin + Vector(0, 0, T().height * 0.5f), stand, ignore_monsters, edict(), &tr);
-			if (tr.flFraction < 1.0f && spots[i].z < 1)
-				continue;
 			spot = stand;
 			return true;
 		}
 	}
+	// a ring round it, farther each time, starting at his side (h9_vehicle_calc.h ExitRingSpot)
+	for (int ring = 0; ring < 3; ring++)
+		for (int k = 0; k < 12; k++)
+		{
+			const V3 r = ExitRingSpot(T(), seat, ring, k);
+			Vector stand = pev->origin + Vector(r.x * c - r.y * s, r.x * s + r.y * c, 37);
+			if (StandAt(stand, pIgnore))
+			{
+				spot = stand;
+				return true;
+			}
+		}
+	// its roof
+	Vector roof = pev->origin + Vector(0, 0, T().height + 38);
+	TraceResult tr;
+	UTIL_TraceHull(roof, roof, dont_ignore_monsters, human_hull, pIgnore, &tr);
+	if (!tr.fStartSolid && !tr.fAllSolid)
+	{
+		spot = roof;
+		return true;
+	}
 	return false;
+}
+
+// Men on foot its box (square to the map, the one men meet) now holds, after a step that turned or moved it onto them: each is put
+// where he can stand nearest beside it (else he stood stuck in it until he died or it moved off; mp.dll change 145).
+void CH9Vehicle::FreeMen()
+{
+	CBaseEntity* e = NULL;
+	const float reach = sqrtf(T().length * T().length + T().width * T().width) * 0.5f + 48.0f;
+	while ((e = UTIL_FindEntityInSphere(e, pev->origin, reach)) != NULL)
+	{
+		if (!e->IsPlayer() || !e->IsAlive() || e->pev->solid != SOLID_SLIDEBOX || e->pev->movetype != MOVETYPE_WALK)
+			continue;
+		if (e->pev->absmin.x >= pev->absmax.x || e->pev->absmax.x <= pev->absmin.x || e->pev->absmin.y >= pev->absmax.y ||
+			e->pev->absmax.y <= pev->absmin.y || e->pev->absmin.z >= pev->absmax.z || e->pev->absmax.z <= pev->absmin.z)
+			continue;
+		TraceResult tr;
+		UTIL_TraceHull(e->pev->origin, e->pev->origin, dont_ignore_monsters, (e->pev->flags & FL_DUCKING) ? head_hull : human_hull, e->edict(), &tr);
+		if (!tr.fStartSolid || tr.pHit != edict())
+			continue; // not stuck, or stuck in something else
+		// out along the way from its middle to him, as little as frees him
+		Vector away = e->pev->origin - pev->origin;
+		away.z = 0;
+		away = away.Length() > 1 ? away.Normalize() : Vector(cosf(m_flYaw * RAD + 1.57f), sinf(m_flYaw * RAD + 1.57f), 0);
+		for (float d = 8; d <= reach + 40; d += 8)
+		{
+			const Vector to = e->pev->origin + away * d;
+			UTIL_TraceHull(to, to, dont_ignore_monsters, human_hull, e->edict(), &tr);
+			if (tr.fStartSolid || tr.fAllSolid)
+				continue;
+			UTIL_SetOrigin(e->pev, to);
+			break;
+		}
+	}
 }
 
 // What makes him a player again, with no trace and no message (also used as the vehicle is freed).
@@ -1127,7 +1202,7 @@ void CH9Vehicle::Leave(CBasePlayer* pPlayer, bool dead)
 	if (seat < 0)
 		return;
 	Vector spot;
-	if (!ExitSpot(seat, spot))
+	if (!ExitSpot(seat, spot, pPlayer))
 		spot = pev->origin + Vector(0, 0, T().height + 38); // on the roof, the last resort
 	m_hCrew[seat] = NULL;
 	PlayerFree(pPlayer);
@@ -2002,6 +2077,8 @@ void CH9Vehicle::AfterStep(float dt)
 {
 	const Type& t = T();
 	FitBox();
+	if (m_mo.speed != 0 || m_mo.yawRate != 0)
+		FreeMen(); // a man its box now holds is put beside it
 	// the tread phase: the faster track's travel (a pivot turns both)
 	if (t.treads)
 	{

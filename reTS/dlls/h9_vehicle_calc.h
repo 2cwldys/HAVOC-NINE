@@ -1079,6 +1079,19 @@ inline int ExitSpots(const Type& t, int seat, float gap, V3 out[MAX_EXIT_SPOTS])
 	return n;
 }
 
+// After the type's own spots: a ring round the hull, farther out each `ring` (0..2), `k` (0..11) going round from the seat's side
+// alternately ahead and behind by 30 degrees; in the hull's frame (x ahead, y left), on the ground. Every spot of the first ring is
+// outside the hull itself; the third is outside even the box square to the map that holds the turned hull (h9_vehicle.cpp FitBox), at
+// any yaw (mp.dll change 145).
+inline V3 ExitRingSpot(const Type& t, int seat, int ring, int k)
+{
+	const float side = seat >= 0 && seat < t.nSeats && t.seats[seat].sit.y < 0 ? -90.0f : 90.0f;
+	const float half = sqrtf(t.length * t.length + t.width * t.width) * 0.5f;
+	const float a = (side + (k % 2 ? -1 : 1) * ((k + 1) / 2) * 30.0f) * RAD;
+	const float d = half + 40.0f + ring * 70.0f;
+	return Make(cosf(a) * d, sinf(a) * d, 0);
+}
+
 // The model's body number for its crew (a type with crewBody: bodypart 1 the driver, 2 the gunner, one submodel each beside none):
 // driver + 2 x gunner, 0 for any other type.
 inline int CrewBody(const Type& t, unsigned occupied)

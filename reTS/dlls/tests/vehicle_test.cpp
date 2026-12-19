@@ -707,6 +707,55 @@ static void TestController()
 	Expect((int)h9ctl::Setting(-5, 5, -70, YR) == 0 && (int)h9ctl::Setting(70, 5, -70, YR) == 255, "its ends");
 }
 
+// Getting out (mp.dll change 145): the owner got stuck in the vehicle getting out. The clearance trace left the vehicle out, and its
+// box square to the map (FitBox) holds the turned hull: at a slant the type's own side spot lies inside that box. The trace now meets
+// the vehicle, and past the type's spots a ring is tried, whose third circle is outside the box at any yaw.
+static void TestExit()
+{
+	int insideAtSlant = 0, ringInHull = 0, ringOutsideBox = 0, cases = 0;
+	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
+	{
+		const Type& t = TypeOf(type);
+		for (int yaw = 0; yaw < 360; yaw += 15)
+		{
+			const float c = cosf(yaw * RAD), s = sinf(yaw * RAD);
+			const float hx = fabsf(c) * t.length / 2 + fabsf(s) * t.width / 2, hy = fabsf(s) * t.length / 2 + fabsf(c) * t.width / 2;
+			for (int seat = 0; seat < t.nSeats; seat++)
+			{
+				V3 spots[MAX_EXIT_SPOTS];
+				const int n = ExitSpots(t, seat, 20.0f, spots);
+				for (int i = 0; i < n; i++)
+				{
+					if (spots[i].z > 1)
+						continue;
+					const float x = spots[i].x * c - spots[i].y * s, y = spots[i].x * s + spots[i].y * c;
+					if (fabsf(x) < hx + 16 && fabsf(y) < hy + 16 && yaw % 90 != 0)
+						insideAtSlant++;
+				}
+				bool outside = true;
+				for (int k = 0; k < 12; k++)
+				{
+					const V3 r0 = ExitRingSpot(t, seat, 0, k), r2 = ExitRingSpot(t, seat, 2, k);
+					if (fabsf(r0.x) < t.length / 2 + 16 && fabsf(r0.y) < t.width / 2 + 16)
+						ringInHull++;
+					const float x = r2.x * c - r2.y * s, y = r2.x * s + r2.y * c;
+					if (fabsf(x) < hx + 16 && fabsf(y) < hy + 16)
+						outside = false;
+				}
+				ringOutsideBox += outside ? 1 : 0;
+				cases++;
+			}
+		}
+	}
+	char what[200];
+	snprintf(what, sizeof(what), "at a slant the type's own exit spots lie inside the box square to the map (%d of them): the clearance trace must meet the vehicle", insideAtSlant);
+	Expect(insideAtSlant > 0, what);
+	snprintf(what, sizeof(what), "the ring's first circle is never in the hull (%d in)", ringInHull);
+	Expect(ringInHull == 0, what);
+	snprintf(what, sizeof(what), "the ring's third circle is outside the box square to the map, every type, seat and yaw (%d of %d)", ringOutsideBox, cases);
+	Expect(ringOutsideBox == cases, what);
+}
+
 int main()
 {
 	TestTable();
@@ -725,6 +774,7 @@ int main()
 	TestCommandSeat();
 	TestHud();
 	TestController();
+	TestExit();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);
 	else

@@ -1006,6 +1006,14 @@ guesses.
   edicts (st_prop, and st_building of kind 8 that is no wreck); the driver's client from the entities in its packet, twice a second; the
   helicopter and the AI pilot meet them the same way (the drive net already keeps 150 clear of every set piece). A set piece no lower
   than a man's step is solid too (a slab 24 high stops a tank; it used to go through it, never over it).
+  GETTING OUT, AND MEN BESIDE IT (mp.dll change 145): the owner got stuck in vehicles getting in and out. The spot a man was put at was
+  tested with the vehicle itself left out of the trace, and the vehicle's box square to the map holds the turned hull: at a slant the
+  type's own side spot lies inside that box, and he stood stuck in it. Now each spot is tested as a standing man meets it, the vehicle
+  too, from a step over it down to the floor within 72 (a slope, a kerb), with a clear line from the hull's middle; past the type's spots
+  (the APC's ramp, his side, the other side, behind, ahead) a ring round the hull at three distances, from his side round (its third
+  circle is outside that box at any yaw), and then the roof. And a man its box comes to hold as it turns or moves onto him (he stood
+  beside a slanted hull) is put the least way out of it, away from its middle (FreeMen, after a step that moved or turned it). Tests:
+  vehicle_test.cpp TestExit.
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)

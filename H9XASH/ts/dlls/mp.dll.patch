@@ -1628,3 +1628,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    and then those near it. dlls/tests/vehicle_move_test.cpp TestProps (323 checks pass): the table's hulls, a tank driven at a girder and
    at a tank wreck, stopped at each, never in it, never pushing it.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+145. Getting out of a Strategy vehicle never leaves a man stuck in it, nor does it turning onto him (2026-12-19; docs\STRATEGY.txt
+   8.10.3; branch strategy-mode)
+   The owner: "When getting in and out of the vehicles I get stuck in them". dlls/h9_vehicle.cpp ExitSpot tested each spot with the
+   vehicle left out of the trace; its box square to the map (FitBox) holds the turned hull, so at a slant the side spots lay inside it
+   and the man stood stuck there. StandAt: a spot is a standing man's hull clear of everything (the vehicle's box too), found from a step
+   over it down to the floor within 72, with a clear line from the hull's middle; past the type's spots a ring at three distances
+   (h9_vehicle_calc.h ExitRingSpot; its third circle is outside the box at any yaw), then the roof. FreeMen: after a step that moved or
+   turned it, a man its box now holds is put the least way out of it, away from its middle. dlls/tests/vehicle_test.cpp TestExit (289
+   checks pass).
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
