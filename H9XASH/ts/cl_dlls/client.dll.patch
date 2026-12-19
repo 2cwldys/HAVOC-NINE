@@ -67,9 +67,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 19:40 is target client alone, on the strategy-mode branch from the shared tree after 60154037, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (items 210 to 213)
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (item 199)
                 the build of 2026-12-18 20:3x is both targets, a clean build of 59bfd932's tree (item 220)
-Size          : 3368448 bytes
-SHA256        : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0
-MD5           : D43DBC7E31BBEF7D17722D5CF5394246
+                the build of 2026-12-19 is both targets, a clean build of 3df4f556's tree (item 231 with mp.dll change 96)
+Size          : 3367936 bytes
+SHA256        : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
+MD5           : 0D3801BDCB67B46AA130111ED3947B4A
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3082,4 +3083,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    client.dll's exit(-1) beneath it, drawing models/h9/strategy/st_truck.mdl. Now the first four are kept; the others (the
    server's seats, eyes and fx points) are not worked out on the client. tests/check_attachments.py fails on the old code and passes
    now, and lists the shipped models with more than four.
-   NOT DEPLOYED BY THIS COMMIT: the next commit installs the mp.dll + client.dll pair built from this commit's tree.
+   DEPLOYED 2026-12-19 as one pair with mp.dll: a clean build of commit 3df4f556's tree (git archive, no working-tree file; it holds
+   mp.dll change 96 and client.dll item 231), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under
+   the heavy-job lock.
+
+    client.dll MD5 : 0D3801BDCB67B46AA130111ED3947B4A
+    client.dll SHA256 : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803

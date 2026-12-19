@@ -38,11 +38,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 19:10 is both, the same way from the shared tree after b740051f (change 87)
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (change 88)
                 the build of 2026-12-18 20:3x is both, a clean build of 59bfd932's tree (change 115)
-Size          : 1442816 bytes
-SHA256        : 48F9350C33EF77EE5D776B9F6AAA8DC314D8176BDA303FFD5DDD261B96E8ED98
-MD5           : E3890B2BB2BF26B054225F13ED0B8615
-client.dll    : 3368448 bytes (its own client.dll.patch)
-SHA256        : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0
+                the build of 2026-12-19 is both, a clean build of 3df4f556's tree (change 96 with client.dll item 231)
+Size          : 1447936 bytes
+SHA256        : D89EA6E95355B2C368E7FED00CA4D91B8030FF05C89BFC91EB69D74F3375FA4E
+MD5           : 81B04839F80C283C0BD1B0C45748301C
+client.dll    : 3367936 bytes (its own client.dll.patch)
+SHA256        : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1524,3 +1525,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    SEEN LIVE: a dedicated h9_st_rustwater, seven vehicles a side driven by msscript soldiers through st_units' DRIVE, the AI
    gunners firing (shells all through the log), both sides across Furnace Ford, ten vehicles destroyed, a tank of each side at the
    other's staging. The binary is the pair built from the commit that holds this change (see the header).
+   DEPLOYED 2026-12-19 as one pair with client.dll: a clean build of commit 3df4f556's tree (git archive, no working-tree file; it holds
+   mp.dll change 96 and client.dll item 231), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under
+   the heavy-job lock.
+
+    mp.dll MD5 : 81b04839f80c283c0bd1b0c45748301c
+    mp.dll SHA256 : D89EA6E95355B2C368E7FED00CA4D91B8030FF05C89BFC91EB69D74F3375FA4E
