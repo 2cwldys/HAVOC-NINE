@@ -245,12 +245,12 @@ bool:may_command(id)
 {
 	if (!in_play())
 	{
-		client_print(id, print_chat, "[ST] The AI takes orders only while the match is in play.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "The AI takes orders only while the match is in play.");
 		return false;
 	}
 	if (!st_is_commander(id))
 	{
-		client_print(id, print_chat, "[ST] Only your side's commander orders the AI.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only your side's commander orders the AI.");
 		return false;
 	}
 	return true;
@@ -1759,7 +1759,7 @@ command(id, kind, const Float:at[3], target)
 	order_name(kind, name, charsmax(name));
 	if (n == 0)
 	{
-		client_print(id, print_chat, "[ST] Nothing selected (.units, or the view's box).");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Nothing selected", "", "Nothing selected (.units, or the view's box).");
 		return;
 	}
 	if (kind == ST_ORDER_FOLLOW && target <= 0)
@@ -1769,11 +1769,11 @@ command(id, kind, const Float:at[3], target)
 	new given = order_many(units, n, kind, at, target);
 	if (given == ST_ORDER_NOT_YET)
 	{
-		client_print(id, print_chat, "[ST] %s is not yet (a later pass).", name);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not yet", "", "%s is not yet (a later pass).", name);
 	}
 	else
 	{
-		client_print(id, print_chat, "[ST] %d of %d units: %s.", given, n, name);
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Order given", "", "%d of %d units: %s.", given, n, name);
 	}
 	send_units(id);
 }
@@ -1879,7 +1879,7 @@ save_group(id, g)
 	new n = sel_slots(id, units);
 	new count = group_set(st_side(id), g, units, n);
 	g_picked[id] = g;
-	client_print(id, print_chat, "[ST] Group %d: %d units.", g, count);
+	st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Group", "", "Group %d: %d units.", g, count);
 	send_units(id);
 }
 
@@ -1896,7 +1896,14 @@ public cmd_mark_group(id)
 		if ((g == 0 || St_GroupBit(g)) && (side == 1 || side == 2))
 		{
 			g_mark_group[side] = g;
-			client_print(id, print_chat, g ? "[ST] Marks order group %d when nothing is selected." : "[ST] Marks order the selection only.", g);
+			if (g)
+			{
+				st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Marks", "", "Marks order group %d when nothing is selected.", g);
+			}
+			else
+			{
+				st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Marks", "", "Marks order the selection only.");
+			}
 		}
 	}
 	return PLUGIN_HANDLED;
@@ -1917,7 +1924,7 @@ public cmd_order(id)
 	new kind = order_kind(word);
 	if (!St_OrderKnown(kind))
 	{
-		client_print(id, print_chat, "[ST] No such order: %s.", word);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No such order", "", "No such order: %s.", word);
 		return PLUGIN_HANDLED;
 	}
 	new Float:at[3], target = 0;
@@ -1928,7 +1935,7 @@ public cmd_order(id)
 		new side = st_side(id);
 		if (side < 1 || side > 2 || !g_mark_ok[side])
 		{
-			client_print(id, print_chat, "[ST] Your side has no mark yet.");
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No mark", "", "Your side has no mark yet.");
 			return PLUGIN_HANDLED;
 		}
 		at[0] = g_mark[side][0];
@@ -1950,7 +1957,7 @@ public cmd_order(id)
 	}
 	else
 	{
-		client_print(id, print_chat, "[ST] st_order <kind> [x y z | aim | mark] [target]");
+		st_notify(id, ST_NK_INFO, ST_NF_PERSONAL, 0, "st_order", "", "st_order <kind> [x y z | aim | mark] [target]");
 		return PLUGIN_HANDLED;
 	}
 	command(id, kind, at, target);
@@ -2130,7 +2137,7 @@ public menu_units(id, key)
 						show_page(id, PAGE_MARK);
 						return PLUGIN_HANDLED;
 					}
-					client_print(id, print_chat, "[ST] Your side has no mark yet.");
+					st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No mark", "", "Your side has no mark yet.");
 				}
 				case 7:
 				{

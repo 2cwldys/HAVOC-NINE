@@ -458,7 +458,7 @@ bool:may_board(id, r)
 	}
 	if (g_side[r] && st_side(id) != g_side[r] && !get_cvar_num("st_veh_steal"))
 	{
-		client_print(id, print_center, "That is the enemy's walker");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Enemy walker", "", "That is the enemy's walker");
 		return false;
 	}
 	return true;
@@ -535,7 +535,7 @@ climb_in(id, r)
 	pev(id, pev_model, g_pev_model[id], charsmax(g_pev_model[]));
 	model_keep(id);
 	power_seq(id, true);
-	client_print(id, print_center, "Mech walker: %d health. The use key climbs out.", floatround(g_hp[r], floatround_ceil));
+	st_notify(id, ST_NK_VEHICLE, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Mech walker", "", "Mech walker: %d health. The use key climbs out.", floatround(g_hp[r], floatround_ceil));
 	return 1;
 }
 
@@ -584,13 +584,13 @@ climb_out(id)
 	}
 	if (!(pev(id, pev_flags) & FL_ONGROUND))
 	{
-		client_print(id, print_center, "Land first.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Mech walker", "", "Land first.");
 		return 0;
 	}
 	new Float:spot[3];
 	if (!exit_spot(id, spot))
 	{
-		client_print(id, print_center, "There is no room to climb out here.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Mech walker", "", "There is no room to climb out here.");
 		return 0;
 	}
 	pilot_leave(id, true, spot);
@@ -659,7 +659,7 @@ pilot_leave(id, bool:out, const Float:spot[3])
 		set_user_armor(id, g_own_armor[id]);
 		model_off(id);
 		weapons_back(id);
-		client_print(id, print_center, "You climb out. The walker stands with %d health.", floatround(g_hp[r], floatround_ceil));
+		st_notify(id, ST_NK_VEHICLE, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Mech walker", "", "You climb out. The walker stands with %d health.", floatround(g_hp[r], floatround_ceil));
 	}
 }
 
@@ -975,7 +975,7 @@ public cmd_drop(id)
 {
 	if (id >= 1 && id <= g_maxplayers && g_in[id])
 	{
-		client_print(id, print_center, "The walker's arms stay with the walker.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Mech walker", "", "The walker's arms stay with the walker.");
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;

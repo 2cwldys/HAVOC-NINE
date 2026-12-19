@@ -2458,6 +2458,72 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     ZONE %c ... nn% (HUD text or H9 bar, in the zone)              live bar 1  INFO / WARN       (the zone's state)
   st_vehicles
     [ST] Our %s was destroyed (by %s). (chat, the side)            VEHICLE     WARN / INFO|GOOD  Vehicle lost / Enemy vehicle destroyed
+  st_squads
+    No Barracks stands: the squads in training are called off      SQUAD       WARN              Squads called off
+    A squad of %d soldiers is ready at the Barracks.               SQUAD       GOOD              Squad ready
+    No room beside the Barracks: the squad is called off           SQUAD       WARN              Squad called off
+    Squads: %d in the queue (%d%%)                                 SQUAD       OWN               Squads
+    Squad ordered: %d in the queue. / the squad's refusals         SQUAD / DENIED OWN               Squad ordered / Squad
+  st_loadout
+    Armory: ammunition, health and armour restored%s               KIT         GOOD|OWN          Armory
+    The spawn point you picked has closed: you respawn at the %s.  RESPAWN     WARN|OWN          Spawn point closed
+    Your kit is on.                                                KIT         GOOD|OWN          Kit on
+    [STRATEGY] %s", msg                                            KIT         OWN               Loadout
+    You respawn at the point nearest the front.                    RESPAWN     OWN               Respawn point
+    You respawn at the %s.", where                                 RESPAWN     OWN               Respawn point
+    That spawn point cannot take anybody now.                      DENIED      OWN               Respawn point
+    Your kit carries the ammo pack, not the turret                 DENIED      OWN               No turret
+  st_units
+    The AI takes orders only while the match is in play.           DENIED      OWN               Not now
+    Only your side's commander orders the AI.                      DENIED      OWN               Commander only
+    Nothing selected (.units, or the view's box).                  DENIED      OWN               Nothing selected
+    %s is not yet (a later pass).                                  DENIED      OWN               Not yet
+    %d of %d units: %s.                                            SQUAD       OWN               Order given
+    Group %d: %d units.                                            SQUAD       OWN               Group
+    No such order: %s.                                             DENIED      OWN               No such order
+    Your side has no mark yet.                                     DENIED      OWN               No mark
+    st_order <kind> [x y z | aim | mark] [target]                  INFO        OWN               st_order
+    Marks order group %d ... / Marks order the selection only.     SQUAD       OWN               Marks
+  st_command
+    Command view: WASD or the screen's edges pan                   COMMAND     OWN               Command view
+    Out of the command view: %s                                    COMMAND     WARN|OWN          Command view
+    [STRATEGY] %s", reason                                         DENIED      OWN               Command view
+    Your game has no command view yet                              DENIED      OWN               Command view
+    Click one of your side's buildings, frames or barricades.      DENIED      OWN               Raze
+    Only your side's commander puts down marks.                    DENIED      OWN               Commander only
+    st_cmd_mark <kind>: 1 attack, 2 move, 3 defend, 5 rally.       INFO        OWN               st_cmd_mark
+    No mark now.                                                   DENIED      OWN               No mark
+  st_menu
+    Join a side first.                                             DENIED      OWN               No side
+    [STRATEGY] %s", text                                           INFO        OWN               Map
+    %s: %s %c (%s)", name, best                                    ZONE        INFO              Ping
+    %s pinged the map.                                             ZONE        INFO              Ping
+    the window's answer when no window is up (centre)              DENIED / INFO OWN               Refused / Strategy
+  st_mech
+    That is the enemy's walker                                     DENIED      OWN               Enemy walker
+    Mech walker: %d health. The use key climbs out.                VEHICLE     OWN               Mech walker
+    Land first.                                                    DENIED      OWN               Mech walker
+    There is no room to climb out here.                            DENIED      OWN               Mech walker
+    You climb out. The walker stands with %d health.               VEHICLE     OWN               Mech walker
+    The walker's arms stay with the walker.                        DENIED      OWN               Mech walker
+  st_medic
+    Only a Medic can use the medpack                               DENIED      OWN               Medpack
+    Leave the vehicle to heal                                      DENIED      OWN               Medpack
+    Already healing                                                DENIED      OWN               Medpack
+    Medpack recharging: %.1f s                                     DENIED      OWN               Medpack recharging
+    Medpack empty: refill at an Armory                             DENIED      WARN|OWN          Medpack empty
+    Aim at a wounded teammate (right click: heal yourself)         DENIED      OWN               Medpack
+    %s is not on your side                                         DENIED      OWN               Medpack
+    You are at full health                                         DENIED      OWN               Medpack
+    %s is at full health                                           DENIED      OWN               Medpack
+    Get closer to %s                                               DENIED      OWN               Medpack
+    %s is already being healed                                     DENIED      OWN               Medpack
+    %s is in a vehicle                                             DENIED      OWN               Medpack
+    A Mech cannot be healed                                        DENIED      OWN               Medpack
+    Heal interrupted: %s                                           MEDIC       WARN|OWN          Heal interrupted
+    HP   Medpack %d/%d                                             MEDIC       GOOD|OWN          Healed
+    Medpack: %d charges. Left click a wounded teammate             MEDIC       OWN               Medpack
+    (new) the patient is told who healed him                       MEDIC       GOOD|OWN          Healed
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------

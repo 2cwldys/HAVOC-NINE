@@ -523,7 +523,7 @@ open_window(id, tab, page)
 	new side = st_side(id);
 	if (side != 1 && side != 2)
 	{
-		client_print(id, print_center, "Join a side first.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No side", "", "Join a side first.");
 		return 1;
 	}
 	new bool:cmdr = st_is_commander(id);
@@ -1081,7 +1081,9 @@ w_note(id, level, const text[])
 	}
 	else if (is_user_connected(id))
 	{
-		client_print(id, print_center, "%s", text);
+		// a popup on an H9 game (STRATEGY.txt 15.10), the centre line on another
+		st_notify(id, level == STM_NOTE_REFUSED ? ST_NK_DENIED : ST_NK_INFO,
+			ST_NF_PERSONAL | ST_NF_CENTRE | (level == STM_NOTE_DONE ? ST_NF_GOOD : 0), 0, level == STM_NOTE_REFUSED ? "Refused" : "Strategy", "", "%s", text);
 	}
 }
 
@@ -1352,7 +1354,7 @@ map_note(id, level, const text[])
 	}
 	else
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", text);
+		st_notify(id, ST_NK_INFO, ST_NF_PERSONAL, 0, "Map", "", "%s", text);
 	}
 }
 
@@ -1490,11 +1492,11 @@ ping_send(id, side, const Float:at[3])
 		}
 		else if (letter)
 		{
-			client_print(p, print_chat, "[PING] %s: %s %c (%s)", name, best < 1500.0 ? "at" : "toward", letter, zname);
+			st_notify(p, ST_NK_ZONE, ST_NL_INFO, st_side(id), "Ping", "# pings", "%s: %s %c (%s)", name, best < 1500.0 ? "at" : "toward", letter, zname);
 		}
 		else
 		{
-			client_print(p, print_chat, "[PING] %s pinged the map.", name);
+			st_notify(p, ST_NK_ZONE, ST_NL_INFO, st_side(id), "Ping", "# pings", "%s pinged the map.", name);
 		}
 	}
 }
@@ -2431,7 +2433,7 @@ fallback_menu(id)
 	new side = st_side(id);
 	if (side != 1 && side != 2)
 	{
-		client_print(id, print_center, "Join a side first.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No side", "", "Join a side first.");
 		return;
 	}
 	new bool:cmdr = st_is_commander(id);

@@ -294,28 +294,28 @@ deny(medic, target, why)
 	}
 	switch (why)
 	{
-		case ST_MED_NOT_MEDIC: client_print(medic, print_center, "Only a Medic can use the medpack");
-		case ST_MED_SEATED: client_print(medic, print_center, "Leave the vehicle to heal");
-		case ST_MED_BUSY: client_print(medic, print_center, "Already healing");
-		case ST_MED_COOLING: client_print(medic, print_center, "Medpack recharging: %.1f s", g_ready_at[medic] - get_gametime());
-		case ST_MED_EMPTY: client_print(medic, print_center, "Medpack empty: refill at an Armory");
-		case ST_MED_NOBODY: client_print(medic, print_center, "Aim at a wounded teammate (right click: heal yourself)");
-		case ST_MED_ENEMY: client_print(medic, print_center, "%s is not on your side", name);
+		case ST_MED_NOT_MEDIC: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "Only a Medic can use the medpack");
+		case ST_MED_SEATED: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "Leave the vehicle to heal");
+		case ST_MED_BUSY: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "Already healing");
+		case ST_MED_COOLING: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack recharging", "", "Medpack recharging: %.1f s", g_ready_at[medic] - get_gametime());
+		case ST_MED_EMPTY: st_notify(medic, ST_NK_DENIED, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack empty", "", "Medpack empty: refill at an Armory");
+		case ST_MED_NOBODY: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "Aim at a wounded teammate (right click: heal yourself)");
+		case ST_MED_ENEMY: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "%s is not on your side", name);
 		case ST_MED_FULL:
 		{
 			if (medic == target)
 			{
-				client_print(medic, print_center, "You are at full health");
+				st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "You are at full health");
 			}
 			else
 			{
-				client_print(medic, print_center, "%s is at full health", name);
+				st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "%s is at full health", name);
 			}
 		}
-		case ST_MED_FAR: client_print(medic, print_center, "Get closer to %s", name);
-		case ST_MED_TAKEN: client_print(medic, print_center, "%s is already being healed", name);
-		case ST_MED_PSEATED: client_print(medic, print_center, "%s is in a vehicle", name);
-		case ST_MED_MECH: client_print(medic, print_center, "A Mech cannot be healed");
+		case ST_MED_FAR: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "Get closer to %s", name);
+		case ST_MED_TAKEN: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "%s is already being healed", name);
+		case ST_MED_PSEATED: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "%s is in a vehicle", name);
+		case ST_MED_MECH: st_notify(medic, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Medpack", "", "A Mech cannot be healed");
 	}
 	if (why != ST_MED_DEAD && is_user_alive(medic))
 	{
@@ -394,7 +394,7 @@ break_heal(medic, const why[] = "")
 	play(medic, target, MD_STOP, 0.0);
 	if (why[0] && is_user_connected(medic) && !is_user_bot(medic))
 	{
-		client_print(medic, print_center, "Heal interrupted: %s", why);
+		st_notify(medic, ST_NK_MEDIC, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Heal interrupted", "", "Heal interrupted: %s", why);
 	}
 }
 
@@ -450,14 +450,21 @@ land_heal(medic)
 	{
 		if (target == medic)
 		{
-			client_print(medic, print_center, "+%d HP   Medpack %d/%d", given, g_charges[medic], most);
+			st_notify(medic, ST_NK_MEDIC, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Healed", "", "+%d HP   Medpack %d/%d", given, g_charges[medic], most);
 		}
 		else
 		{
 			new name[32];
 			get_user_name(target, name, charsmax(name));
-			client_print(medic, print_center, "Healed %s +%d HP   Medpack %d/%d", name, given, g_charges[medic], most);
+			st_notify(medic, ST_NK_MEDIC, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Healed", "", "Healed %s +%d HP   Medpack %d/%d", name, given, g_charges[medic], most);
 		}
+	}
+	if (target != medic && is_user_connected(target) && !is_user_bot(target) && st_notify_has(target))
+	{
+		// the patient hears who healed him (new, H9 games only: an old game never had this line)
+		new mname[32];
+		get_user_name(medic, mname, charsmax(mname));
+		st_notify(target, ST_NK_MEDIC, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Healed", "", "%s healed you: +%d HP.", mname, given);
 	}
 	if (g_fw_healed != -1)
 	{
@@ -605,8 +612,7 @@ public tsm_armed(id)
 	if (!g_told[id] && !is_user_bot(id))
 	{
 		g_told[id] = true;
-		client_print(id, print_chat, "[STRATEGY] Medpack: %d charges. Left click a wounded teammate, right click to heal yourself, refill at an Armory.",
-			g_charges[id]);
+		st_notify(id, ST_NK_MEDIC, ST_NF_PERSONAL, 0, "Medpack", "", "Medpack: %d charges. Left click a wounded teammate, right click to heal yourself, refill at an Armory.", g_charges[id]);
 	}
 }
 

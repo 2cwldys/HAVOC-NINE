@@ -405,7 +405,7 @@ public task_tick()
 					back += g_qcost[side][0];
 					drop_queued(side, 0, g_qcost[side][0]);
 				}
-				chat_side(side, "[STRATEGY] No Barracks stands: the squads in training are called off (%d credits back).", back);
+				st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NL_WARN, side, "Squads called off", "", "No Barracks stands: the squads in training are called off (%d credits back).", back);
 				continue;
 			}
 			for (new k = 0; k < g_qn[side]; k++)
@@ -424,12 +424,12 @@ public task_tick()
 		new made = squad_out(side, g_qbarracks[side][0]);
 		if (made > 0)
 		{
-			chat_side(side, "[STRATEGY] A squad of %d soldiers is ready at the Barracks.", made);
+			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NF_GOOD, side, "Squad ready", "# squads ready", "A squad of %d soldiers is ready at the Barracks.", made);
 			drop_queued(side, 0, 0);
 		}
 		else if (++g_tries[side] >= SQ_TRIES)
 		{
-			chat_side(side, "[STRATEGY] No room beside the Barracks: the squad is called off (%d credits back).", g_qcost[side][0]);
+			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NL_WARN, side, "Squad called off", "", "No room beside the Barracks: the squad is called off (%d credits back).", g_qcost[side][0]);
 			drop_queued(side, 0, g_qcost[side][0]);
 		}
 	}
@@ -619,19 +619,6 @@ bool:body_fits(const Float:feet[3])
 	return ok;
 }
 
-chat_side(side, const fmt[], any:...)
-{
-	new text[192];
-	vformat(text, charsmax(text), fmt, 3);
-	for (new id = 1; id <= g_maxplayers; id++)
-	{
-		if (is_user_connected(id) && !is_user_bot(id) && st_side(id) == side)
-		{
-			client_print(id, print_chat, "%s", text);
-		}
-	}
-}
-
 /* ---- the match --------------------------------------------------------------------------------------------------------- */
 
 public st_phase_changed(old, now)
@@ -662,19 +649,17 @@ public cmd_squad(id)
 		return PLUGIN_CONTINUE;
 	}
 	new why = order_squad(id);
-	new text[96];
 	if (why == ST_SQUAD_OK)
 	{
 		new side = st_side(id);
-		formatex(text, charsmax(text), "[STRATEGY] Squad ordered: %d in the queue.", g_qn[side]);
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, side, "Squad ordered", "", "Squad ordered: %d in the queue.", g_qn[side]);
 	}
 	else
 	{
 		new reason[64];
 		why_text(why, reason, charsmax(reason));
-		formatex(text, charsmax(text), "[STRATEGY] %s", reason);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Squad", "", "%s", reason);
 	}
-	client_print(id, print_chat, "%s", text);
 	return PLUGIN_HANDLED;
 }
 
@@ -689,9 +674,7 @@ public cmd_status(id)
 	{
 		return PLUGIN_HANDLED;
 	}
-	client_print(id, print_chat, "[STRATEGY] Squads: %d in the queue (%d%%), %d squad soldiers of %d, group %d, rally %s.", g_qn[side],
-		g_qn[side] ? St_SquadPercent(g_done[side], g_total[side]) : 0, members_alive(side), get_pcvar_num(g_cv_max), g_group[side],
-		g_rally_on[side] ? "set" : "the Barracks");
+	st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Squads", "", "Squads: %d in the queue (%d%%), %d squad soldiers of %d, group %d, rally %s.", g_qn[side], g_qn[side] ? St_SquadPercent(g_done[side], g_total[side]) : 0, members_alive(side), get_pcvar_num(g_cv_max), g_group[side], g_rally_on[side] ? "set" : "the Barracks");
 	return PLUGIN_HANDLED;
 }
 

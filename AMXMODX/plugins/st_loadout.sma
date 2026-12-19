@@ -1010,8 +1010,7 @@ at_armory(id)
 			set_user_health(id, hp);
 		}
 		new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
-		client_print(id, print_chat, "[STRATEGY] Armory: ammunition, health and armour restored%s. Your kit and class change here (.loadout).",
-			refilled ? ", medpack refilled" : "");
+		st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: ammunition, health and armour restored%s. Your kit and class change here (.loadout).", refilled ? ", medpack refilled" : "");
 	}
 	if (!is_user_bot(id))
 	{
@@ -1114,7 +1113,7 @@ keep_spawn(id, side)
 			{
 				new where[48];
 				spawn_name(moved, where, charsmax(where));
-				client_print(id, print_chat, "[STRATEGY] The spawn point you picked has closed: you respawn at the %s.", where);
+				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Spawn point closed", "", "The spawn point you picked has closed: you respawn at the %s.", where);
 				pick_spawn(id, moved);
 				want = moved;
 			}
@@ -1372,7 +1371,7 @@ public main_key(id, key)
 			if (is_user_alive(id) && apply_now(id) && edit_class(id) == player_class(id))
 			{
 				give_now(id);
-				client_print(id, print_chat, "[STRATEGY] Your kit is on.");
+				st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Kit on", "", "Your kit is on.");
 			}
 		}
 	}
@@ -1453,13 +1452,13 @@ public class_key(id, key)
 	new msg[80];
 	if (!pick_class(id, c, msg, charsmax(msg)))
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", msg);
+		st_notify(id, ST_NK_KIT, ST_NF_PERSONAL, 0, "Loadout", "", "%s", msg);
 		show_class(id);
 		return PLUGIN_HANDLED;
 	}
 	if (msg[0])
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", msg);
+		st_notify(id, ST_NK_KIT, ST_NF_PERSONAL, 0, "Loadout", "", "%s", msg);
 	}
 	show_main(id, -1);
 	return PLUGIN_HANDLED;
@@ -1541,7 +1540,7 @@ public slot_key(id, key)
 	{
 		if (msg[0])
 		{
-			client_print(id, print_chat, "[STRATEGY] %s", msg);
+			st_notify(id, ST_NK_KIT, ST_NF_PERSONAL, 0, "Loadout", "", "%s", msg);
 		}
 		show_slot(id, slot);
 		return PLUGIN_HANDLED;
@@ -1646,7 +1645,7 @@ public spawn_key(id, key)
 	{
 		pick_spawn(id, 0);
 		st_spawn_choose(id, g_front[side]);
-		client_print(id, print_chat, "[STRATEGY] You respawn at the point nearest the front.");
+		st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the point nearest the front.");
 	}
 	else if (key <= KIT_SPAWN_ROWS)
 	{
@@ -1656,11 +1655,11 @@ public spawn_key(id, key)
 			pick_spawn(id, h);
 			new where[48];
 			spawn_name(h, where, charsmax(where));
-			client_print(id, print_chat, "[STRATEGY] You respawn at the %s.", where);
+			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s.", where);
 		}
 		else
 		{
-			client_print(id, print_chat, "[STRATEGY] That spawn point cannot take anybody now.");
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Respawn point", "", "That spawn point cannot take anybody now.");
 		}
 	}
 	show_main(id, -1);
@@ -1687,7 +1686,7 @@ public cmd_turret(id)
 	new amount;
 	if (kit_gadget(id, amount) == ST_GADGET_AMMO)
 	{
-		client_print(id, print_chat, "[STRATEGY] Your kit carries the ammo pack, not the turret: change your gadget with .loadout.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No turret", "", "Your kit carries the ammo pack, not the turret: change your gadget with .loadout.");
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;

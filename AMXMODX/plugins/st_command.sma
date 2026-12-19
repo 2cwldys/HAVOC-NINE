@@ -307,7 +307,7 @@ enter(id)
 	send_view(id, true);
 	send_state(id);
 	send_ghost(id, true);
-	client_print(id, print_chat, "[STRATEGY] Command view: WASD or the screen's edges pan, the wheel zooms, B builds, R researches, Q F V C mark, E leaves.");
+	st_notify(id, ST_NK_COMMAND, ST_NF_PERSONAL, 0, "Command view", "", "Command view: WASD or the screen's edges pan, the wheel zooms, B builds, R researches, Q F V C mark, E leaves.");
 	fire_view(id, true);
 }
 
@@ -339,7 +339,7 @@ leave(id, const reason[] = "")
 		send_view(id, false);
 		if (reason[0])
 		{
-			client_print(id, print_chat, "[STRATEGY] Out of the command view: %s", reason);
+			st_notify(id, ST_NK_COMMAND, ST_NL_WARN | ST_NF_PERSONAL, 0, "Command view", "", "Out of the command view: %s", reason);
 		}
 	}
 	fire_view(id, false);
@@ -374,12 +374,12 @@ toggle(id)
 	new reason[96];
 	if (why_not(id, reason, charsmax(reason)))
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", reason);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Command view", "", "%s", reason);
 		return;
 	}
 	if (!g_client_ok[id])
 	{
-		client_print(id, print_chat, "[STRATEGY] Your game has no command view yet: update H9 to the client with the Strategy command view.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Command view", "", "Your game has no command view yet: update H9 to the client with the Strategy command view.");
 		return;
 	}
 	enter(id);
@@ -661,7 +661,7 @@ public cmd_raze(id)
 	new Float:at[3];
 	if (read_point(1, at) && !st_build_raze_at(id, at))
 	{
-		client_print(id, print_center, "Click one of your side's buildings, frames or barricades.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Raze", "", "Click one of your side's buildings, frames or barricades.");
 	}
 	return PLUGIN_HANDLED;
 }
@@ -676,7 +676,7 @@ public cmd_mark(id)
 	new side = st_side(id);
 	if (!st_is_commander(id) || (side != 1 && side != 2))
 	{
-		client_print(id, print_chat, "[STRATEGY] Only your side's commander puts down marks.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only your side's commander puts down marks.");
 		return PLUGIN_HANDLED;
 	}
 	new arg[8];
@@ -684,7 +684,7 @@ public cmd_mark(id)
 	new kind = str_to_num(arg);
 	if (kind != ST_MARK_ATTACK && kind != ST_MARK_MOVE && kind != ST_MARK_DEFEND && kind != ST_MARK_RALLY)
 	{
-		client_print(id, print_chat, "[STRATEGY] st_cmd_mark <kind>: 1 attack, 2 move, 3 defend, 5 rally.");
+		st_notify(id, ST_NK_INFO, ST_NF_PERSONAL, 0, "st_cmd_mark", "", "st_cmd_mark <kind>: 1 attack, 2 move, 3 defend, 5 rally.");
 		return PLUGIN_HANDLED;
 	}
 	new Float:at[3];
@@ -702,7 +702,7 @@ public cmd_mark(id)
 	on_floor(at);
 	if (st_mark_set(side, kind, at, -1, id) < 0)
 	{
-		client_print(id, print_center, "No mark now.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No mark", "", "No mark now.");
 	}
 	return PLUGIN_HANDLED;
 }
