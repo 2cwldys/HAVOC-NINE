@@ -47,6 +47,9 @@
  * Scripts and other plugins ask with the server command h9_weather_map <name|auto> [lock].
  * What the host sets (h9_weather_set, h9_weather_force) goes before all of it.
  *
+ * STRATEGY'S STORMS (an h9_st_ map in a match): a sandstorm is a real one (FL_STORMY: the client's fog thick, the sand in full) and,
+ * whoever asks for it (ts_strategy's st_sandstorm_* timer, h9_weather_set), comes and goes over h9_weather_stormramp seconds (25).
+ *
  * FOR TRYING IT OUT, the server's console alone (the host's own console in a game of his own, or rcon):
  *   h9_weather_set, h9_weather_info, and the cvars h9_weather_debug*: 1 logs every change; the others put one value in
  *   the place of the one worked out, and are empty when they do nothing.
@@ -138,6 +141,7 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
 new g_cv_acid, g_cv_acid_every, g_cv_acid_damage, g_cv_mapfalls;
+new g_cv_stormramp;            // Strategy's storms: how many seconds one takes to come and to go
 new g_falls_map = -1;         // what the map says to h9_weather_mapfalls (mapfalls 0, ownfalls 1, nearfalls 2); -1: nothing
 new g_spr_acid; // the steam of an acid burn (sprites/steam1.spr), 0 when the game has none
 new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
@@ -233,6 +237,7 @@ public plugin_init()
 	g_cv_acid       = register_cvar("h9_weather_acid", "0");
 	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "5");
 	g_cv_acid_damage = register_cvar("h9_weather_acid_damage", "1");
+	g_cv_stormramp  = register_cvar("h9_weather_stormramp", "25");
 
 	g_cv_debug    = register_cvar("h9_weather_debug", "0");
 	g_cv_dtemp    = register_cvar("h9_weather_debug_temp", "");
@@ -402,7 +407,7 @@ send_state(id, const w[WXO_SIZE], seconds)
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
 	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
 	if (w[WXO_KIND] == WX_ACIDRAIN)        { flags |= FL_ACID; }
-	if (g_match && equali(g_map, "h9_st_", 6)) { flags |= FL_STORMY; }
+	if (stormy())                          { flags |= FL_STORMY; }
 	new Float:fog = float(w[WXO_FOG]) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
 
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
@@ -513,6 +518,12 @@ public task_tick()
 	if (blend == BLEND_MAP && (next[WXO_KIND] == WX_SANDSTORM || g_to[WXO_KIND] == WX_SANDSTORM))
 	{
 		blend = BLEND_SAND;
+	}
+	if (stormy() && (next[WXO_KIND] == WX_SANDSTORM) != (g_to[WXO_KIND] == WX_SANDSTORM))
+	{
+		// Strategy's sandstorm is an event of the match: it rolls in and out over h9_weather_stormramp seconds, whoever asked
+		blend = clamp(get_pcvar_num(g_cv_stormramp), 1, 255);
+		hand = true;
 	}
 	if (!g_on || moved)
 	{
@@ -823,6 +834,12 @@ public task_triggers()
 	{
 		task_tick();
 	}
+}
+
+/// A Strategy map in a match: its sandstorm is a real one (FL_STORMY), and comes and goes over h9_weather_stormramp seconds.
+bool:stormy()
+{
+	return g_match && equali(g_map, "h9_st_", 6);
 }
 
 /* ---- acid rain ----------------------------------------------------------- */

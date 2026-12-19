@@ -593,7 +593,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 19 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -616,6 +616,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_matchfog` | `1.0` | the same on the maps of the match modes |
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
+| `h9_weather_stormramp` | `25` | seconds a Strategy map's sandstorm (an h9_st_ map in a match) takes to roll in and to pass |
 
 #### st_build
 
@@ -1289,7 +1290,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 55 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 56 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1330,6 +1331,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_revote_time` | `20` | a replacement vote: seconds of voting |
 | `st_revote_volunteer` | `10` | a replacement vote: seconds to stand |
 | `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |
+| `st_sandstorm_first` | `3` | minutes from the map's start to the first sandstorm; 0: the first after st_sandstorm_every |
 | `st_sandstorm_for` | `4` | minutes each sandstorm blows |
 | `st_start_credits` | `1500` | each side's credits at the countdown |
 | `st_tickets_base` | `300` | the tickets mode: tickets at the countdown |

@@ -77,7 +77,8 @@
  * ROAMING MUTANTS (16). st_mutants 1: msscript's match mutants, st_mutant_max alive at once (at most 32), one about every
  * st_mutant_every seconds; this map's values are put back as it ends (roaming_mutants).
  *
- * SANDSTORMS. Every st_sandstorm_every minutes a sandstorm blows for st_sandstorm_for minutes (h9_weather_set; storm_tick).
+ * SANDSTORMS. The first sandstorm blows st_sandstorm_first minutes after the map begins, then one every st_sandstorm_every minutes,
+ * each for st_sandstorm_for minutes (h9_weather_set; storm_tick); h9_weather rolls each in and out over h9_weather_stormramp seconds.
  *
  * THE TEAMS' NAMES AND MODELS are the match mode's, changed where its are (configs\ts_matchmode.cfg and a map's
  * ts\mapconfigs\<map>.cfg): tsm_team1_name_h9 / tsm_team2_name_h9 name the sides in the HUD and the end text (side_name), and
@@ -141,7 +142,7 @@ new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_r
 new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
-new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for;
+new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new Float:g_storm_next, Float:g_storm_end;
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
 new g_mut_was_max = -1, g_mut_was_every = -1;   // msscript's roaming-mutant cvars as they were before this map set them   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
@@ -412,6 +413,7 @@ public plugin_init()
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
+	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
 	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
 	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
@@ -2799,8 +2801,9 @@ public plugin_end()
 
 /*
  * A Strategy map asks for sandstorms (h9_weather "sandstorm" in its mapconfig), but h9_weather follows the server's season, so in
- * winter they hardly come. Every st_sandstorm_every minutes (0: the weather is left alone) this sends h9_weather_set sandstorm
- * for st_sandstorm_for minutes, then h9_weather_set auto. Only on a Strategy map (this tick runs only there).
+ * winter they hardly come. The first st_sandstorm_first minutes after the map begins (so a match of any length sees one; 0: the
+ * first after st_sandstorm_every), then every st_sandstorm_every minutes (0: the weather is left alone), this sends h9_weather_set
+ * sandstorm for st_sandstorm_for minutes, then h9_weather_set auto. Only on a Strategy map (this tick runs only there).
  */
 storm_tick(Float:now)
 {
@@ -2817,7 +2820,8 @@ storm_tick(Float:now)
 	}
 	if (g_storm_next <= 0.0)
 	{
-		g_storm_next = now + float(every) * 60.0;
+		new first = get_pcvar_num(g_cv_storm_first);
+		g_storm_next = now + float(first > 0 ? first : every) * 60.0;
 		return;
 	}
 	if (now >= g_storm_next && g_storm_end <= 0.0)

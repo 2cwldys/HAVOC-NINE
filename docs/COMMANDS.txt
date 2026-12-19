@@ -7856,6 +7856,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_sandstorm_every        20         minutes between sandstorms; 0: the
                                       weather is left alone
  st_sandstorm_for          4          minutes each sandstorm blows
+ st_sandstorm_first        3          minutes from the map's start to the first
+                                      sandstorm; 0: the first after st_sandstorm_every
  st_mutants                1          1: msscript's mutants roam and attack anyone
                                       (msscript_mutants_match from st_mutant_max);
                                       0: none roam. Put back as the map ends
@@ -9057,6 +9059,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_weather_acid_damage    1          damage of one burn of acid rain. Kevlar does not
                                       stop it. With h9_weather_debug 1 each burn goes
                                       to the log with the health before and after
+ h9_weather_stormramp      25         seconds a Strategy map's sandstorm (an h9_st_ map
+                                      in a match) takes to roll in and to pass
  h9_weather_force          ""         one weather all the time: clear, overcast, fog,
                                       drizzle, rain, storm, lightsnow, snow,
                                       blizzard, sandstorm, acidrain. "": none is forced

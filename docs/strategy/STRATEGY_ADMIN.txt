@@ -114,7 +114,7 @@ AI, MUTANTS AND THE SCREEN
   st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 6, h9_veh_ai_gunner 1
   st_squads 1, st_squad_size 4, st_squad_cost 200, st_squad_time 20, st_squad_queue 3, st_squad_max 16, st_squad_bot 1
   st_mutants 1, st_mutant_max 12, st_dots_max 8, st_menu 1, st_menu_ctx 1, st_map_pings 4
-  st_sandstorm_every 20 minutes, st_sandstorm_for 4 (0 leaves the weather alone)
+  st_sandstorm_every 20 minutes, st_sandstorm_for 4 (0 leaves the weather alone), st_sandstorm_first 3 (the first storm's minute)
 
 Client cvars (each player's): cl_h9_st_markers, cl_h9_st_radar, cl_h9_st_radar_range, cl_h9_teamchat_global, cl_h9_st_cam_*,
 cl_h9_sttab, cl_h9_veh_chase, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
