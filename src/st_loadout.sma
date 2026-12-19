@@ -69,7 +69,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_kit, so there is never any doubt which build is loaded.
-#define KIT_BUILD "0.1-applyfix"
+#define KIT_BUILD "0.1-cdwindow"
 
 #define KIT_SLOTS        (MAX_PLAYERS + 1)
 #define KIT_TASK_TICK    72451
@@ -671,11 +671,29 @@ public tsm_armed(id)
 		new ret;
 		ExecuteForward(g_fw_played, ret, id, cls, side);
 	}
+	if (!is_user_bot(id) && phase == ST_PHASE_COUNTDOWN)
+	{
+		// 10.1: the countdown's own arm (everyone respawned at his base) is where the window must be up, on its Loadout tab. The
+		// timed kit menu this used to show here took the window's place and then timed out, so nothing was up by the countdown's
+		// end (the second after-run, 2026-12-19); the window is opened a moment after the spawn, once the game has reset its HUD
+		remove_task(KIT_TASK_OPEN + id);
+		set_task(0.6, "task_open_window", KIT_TASK_OPEN + id);
+		return;
+	}
 	if (!is_user_bot(id) && get_pcvar_num(g_cv_open_spawn) && get_pcvar_num(g_cv_window) > 0)
 	{
 		remove_task(KIT_TASK_OPEN + id);
 		g_edit_cls[id] = St_KitClass(cls) ? cls : 0;
 		show_main(id, get_pcvar_num(g_cv_window));
+	}
+}
+
+public task_open_window(task)
+{
+	new id = task - KIT_TASK_OPEN;
+	if (valid_id(id) && active() && is_user_connected(id) && player_side(id) >= 1)
+	{
+		open_window(id);
 	}
 }
 
