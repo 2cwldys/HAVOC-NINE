@@ -550,7 +550,8 @@ guesses.
   9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
   10  Gunship Armament        The gunship                                                  900   150  9
   11  Energy Weapons          The laser rifle (id 40) for the Assault and the Recon        600   120  2
-  12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  Radar Mast + 11
+  12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (the Radar Mast is not
+                                                                                                    built yet: 11 alone, M4)
   13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
 
   * The whole tree costs 7,900 credits. That is about 12 to 13 minutes of a typical side's spare income (4.5),
@@ -1145,67 +1146,6 @@ guesses.
     for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair (st_api.inc); st_vehicles'
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
-9. THE ORBITAL LANCE (laser barrage)
-------------------------------------
-
-  * It is the commander's ability once Orbital Lance is researched (7, item 12) and the side has a
-    Radar Mast standing.
-  * The commander picks a point. It must be within the Radar's sight, or a teammate's designator mark.
-  * Cost: st_lance_cost (600) credits a strike. Cooldown: st_lance_cooldown (240) seconds.
-  * WARNING: for st_lance_warn (6) seconds, a thin red beam stands at the point. Everyone near sees it, and
-    everyone within 3000 hears a rising tone. People have time to run.
-  * STRIKE: st_lance_beams (5) beams land over 3 seconds at random spots inside st_lance_radius (400) of
-    the point. Each beam does st_lance_damage (250) within 192 units, at full damage to buildings, frames
-    and vehicles.
-  * It cannot target within st_lance_own_gap (1000) of the side's own truck.
-
-
-10. INFANTRY: CLASSES AND LOADOUTS
-----------------------------------
-
-10.1 The rules
-  * The eight siege classes of ts_matchmode.cfg (tsm_class1 to tsm_class8) are kept: their health, speed,
-    perks and models. tsm_class9, the Mech, is not a class in Strategy (8.5).
-  * The TS buy menu is blocked. Weapons come only from the kit.
-  * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
-    today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
-    and on .loadout.
-  * A changed kit applies:
-      - at your next spawn;
-      - at once while you stand at an Armory (or in the base in the lobby);
-      - at once at a Barracks only when you have just spawned there (within 5 seconds).
-  * CLASS CHANGE is allowed (unlike today's tsm match lock) at an Armory, or at the next spawn. Class
-    limits still apply (10.5).
-  * The INVENTORY is separate from ARP and adventure. A player's last kit for each class is saved per
-    server, under his havoc9.org id (or his userid if he is not signed in), in the st_loadout vault. It is
-    never touched by the ARP inventory, and the ARP inventory is never touched by it.
-  * Ammunition: each weapon comes with the clip count shown. An Armory or an engineer's E resupplies, as
-    the engineer does today.
-
-10.2 Kits by class
-  Weapon ids are from docs\WEAPON_DAMAGES.txt / ts_weapon_info. "MSR / Ins" is the side split today's
-  class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
-
-  1  ASSAULT     100 hp, speed 1.00, no perk, no cap
-     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; M16A4 (27) x3 [R2];
-                 STEYR-AUG (15) x3 [R2]; Laser Rifle (40) x3 [R11]
-     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2) x2; Five-seveN (14) x2
-     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
-     Armour      none [default]; Kevlar 50 [R1]
-
-  2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
-     Primary     UMP (23) x3 for MSR / PPSh-41 (39) x3 for Ins [default]; MP5K (7) x3;
-                 Benelli M3 (4) x3 [R2]
-     Secondary   Glock-20C (22) x2
-     Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
-                 or 3 extra spare clips for teammates (tsm_eng_clips +3); like everyone, the build tool
-     Armour      none [default]; Kevlar 50 [R1]
-
-  3  MARKSMAN    85 hp, no perk
-     Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
-     Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
-     Gadget      target designator (10.3) [default]
 8.11 As built: the helicopter's flight (M4's feasibility spike)
   A helicopter flies in this engine and this mod: reTS's h9_veh_heli, type 6, a STAND-IN transport (a box
   model with a main and a tail rotor bone; six seats: 1 Pilot, 2 Co-pilot, 3-4 Door gunners, 5-6
@@ -1406,6 +1346,106 @@ guesses.
         motes riding it, a hum, and a bar under both players' crosshairs. Then st_medpack_heal (40) health
         lands (never past the patient's class health), the patient's screen flashes green, both see "+40 HP"
         rise, a chime plays, one CHARGE is used and the cooldown st_medpack_cooldown (4) starts.
+9. THE ORBITAL LANCE (laser barrage)
+------------------------------------
+AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
+
+  WHO, WHERE
+  * The commander's ability once Orbital Lance is researched (7, item 12: after Energy Weapons; the Radar Mast is not built yet, so
+    it is not asked for). Only the side's commander, only in play, one strike a side at a time.
+  * Cost: st_barrage_cost (600) credits from the pool, which keeps the respawns' reserve. Cooldown: st_barrage_cooldown (240) seconds,
+    counted from the firing; the commander hears a chime and reads "The Orbital Lance is ready" when it is over.
+  * The point needs a floor under it; it may not lie within st_barrage_own_gap (1000) of the side's own command truck; and the side
+    must have eyes there: one of its players, AI units, vehicles, buildings or its truck within st_barrage_sight (3000; 0 anywhere).
+    This stands in for the Radar's sight and the designator until those are built.
+  * A refusal is said, in his chat and on the window's answer line, with a buzz: off, not in play, not the commander, not researched,
+    a strike under way, cooling (and how long), credits, no ground, too near his truck, no eyes there.
+  * Where he fires from: the MAP tab (a click on the map, then ORBITAL LANCE in its mark menu, 15.6); a zone's page on the MAP tab
+    ("Orbital Lance on it", two clicks to confirm); a zone's E menu; the top-down view's LANCE [L] button, then a click on the ground
+    (its ring stands under the cursor) or on the minimap; the minimap's mark menu; .lance or st_lance at his aim (the camera's middle in
+    the view). The game sends st_lance_at <x> <y> [z] or st_map_mark 9 <x> <y> [z]; the server checks every rule again.
+
+  THE WARNING (fair: both sides see and hear the same)
+  * For st_barrage_warn (6) seconds a RED RING stands on the ground at st_barrage_radius + st_barrage_blast (592): the danger's edge,
+    nothing beyond it is hit. It is drawn on the terrain (a dark band under a bright line, so it reads on sand), with turning dashes
+    inside it, a second ring that closes onto it as the seconds run out, four chevrons, a sweep and a faint red floor, and a thin red
+    targeting beam stands at its middle. The radars, the commander's minimap and the MAP tab show it as a pulsing red ring with the
+    seconds left.
+  * An ALARM sounds at the mark every second (heard to about st_barrage_alarm, 3000), and a rising charge in its last two seconds.
+  * A player inside it (and a little beyond) sees "ORBITAL STRIKE 3.2 / LEAVE THE RED RING" in red at the top of his screen; both sides'
+    chat says a strike is coming (the enemy's: get out of the red ring).
+  * The AI (st_barrage_bots 1): the units of BOTH sides inside the ring are walked straight out past it (st_units' move order); after
+    the strike each gets back what it was doing (its move, attack-move, defend, capture or attack again; a holding unit goes back to
+    its place; one with no order is released), unless the commander gave it a new order meanwhile. A unit following a player or riding
+    a vehicle is left alone.
+
+  THE STRIKE
+  * st_barrage_beams (7) beams over st_barrage_spread (3) seconds, in a pattern round the mark (include\st_lance.inc St_LanceSpot): the
+    first on the rim, each next nearer the middle and turned seven sixteenths of a turn on (so the strike walks across the ring), a
+    tenth more or less by the strike's own seed; the last in the middle, a beat later, as its own blow.
+  * Each beam falls from the sky in a tenth of a second: a white-hot core in a red-orange halo, a flash and a light, a shock ring along
+    the ground, embers, a scorch decal, a shake for those within 1800, a sizzling zap and a deep thump.
+  * Damage: st_barrage_damage (250) within st_barrage_blast (192) of where it lands, full within a quarter of the blast, falling to a
+    fifth at its edge (St_LanceFalloff), measured to a thing's box and only through open air. It reaches players (a seated player is
+    spared: his vehicle takes the beam), msscript's soldiers, defenders and mutants, vehicles, buildings, frames, barricades and turrets.
+    Vehicles and buildings take st_barrage_structures (100) percent; the firing side's own things st_barrage_own (0) percent. The
+    enemy's losses are the commander's kills.
+
+  WHAT EACH GAME DRAWS
+  * H9's client.dll (h9_stfx.cpp) says st_lance_hello 1 and gets the message H9StLance (STRIKE, BEAM, END, STATE; include\st_lance.inc
+    and reTS cl_dll\h9_stfx_calc.h have the bytes): it draws everything above itself, with sprites\h9\st_lance.spr and
+    st_lance_shade.spr. Any other game gets the engine's own effects from the server instead: beams of sprites\laserbeam.spr for the
+    ring and the beams, a shock cylinder, an explosion, a light and sparks, and the warning as a centre line.
+  * STATE goes to the side's players: researched, ready, a strike under way, the cooldown, the cost and the ring, for the LANCE button,
+    the mark menu's row and the commander's LANCE chip (READY, 2:14, FIRING) on the Strategy window.
+
+
+10. INFANTRY: CLASSES AND LOADOUTS
+----------------------------------
+
+10.1 The rules
+  * The eight siege classes of ts_matchmode.cfg (tsm_class1 to tsm_class8) are kept: their health, speed,
+    perks and models. tsm_class9, the Mech, is not a class in Strategy (8.5).
+  * The TS buy menu is blocked. Weapons come only from the kit.
+  * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
+    today's class line, and choices that research unlocks. Kits are free (4.3).
+  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
+    and on .loadout.
+  * A changed kit applies:
+      - at your next spawn;
+      - at once while you stand at an Armory (or in the base in the lobby);
+      - at once at a Barracks only when you have just spawned there (within 5 seconds).
+  * CLASS CHANGE is allowed (unlike today's tsm match lock) at an Armory, or at the next spawn. Class
+    limits still apply (10.5).
+  * The INVENTORY is separate from ARP and adventure. A player's last kit for each class is saved per
+    server, under his havoc9.org id (or his userid if he is not signed in), in the st_loadout vault. It is
+    never touched by the ARP inventory, and the ARP inventory is never touched by it.
+  * Ammunition: each weapon comes with the clip count shown. An Armory or an engineer's E resupplies, as
+    the engineer does today.
+
+10.2 Kits by class
+  Weapon ids are from docs\WEAPON_DAMAGES.txt / ts_weapon_info. "MSR / Ins" is the side split today's
+  class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
+
+  1  ASSAULT     100 hp, speed 1.00, no perk, no cap
+     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; M16A4 (27) x3 [R2];
+                 STEYR-AUG (15) x3 [R2]; Laser Rifle (40) x3 [R11]
+     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2) x2; Five-seveN (14) x2
+     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
+     Armour      none [default]; Kevlar 50 [R1]
+
+  2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
+     Primary     UMP (23) x3 for MSR / PPSh-41 (39) x3 for Ins [default]; MP5K (7) x3;
+                 Benelli M3 (4) x3 [R2]
+     Secondary   Glock-20C (22) x2
+     Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
+                 or 3 extra spare clips for teammates (tsm_eng_clips +3); like everyone, the build tool
+     Armour      none [default]; Kevlar 50 [R1]
+
+  3  MARKSMAN    85 hp, no perk
+     Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
+     Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
+     Gadget      target designator (10.3) [default]
       - It BREAKS (nothing healed, no charge used, st_medpack_retry (1.5) s to the next) when the two are
         more than st_medpack_leash (128) apart, the medic loses st_medpack_break (20) health within a tenth
         of a second, either dies, leaves, changes side or takes a vehicle seat, or the match ends.
@@ -1884,10 +1924,12 @@ guesses.
     "COMMAND VIEW", with a reminder that his body stands at the truck.
   * A round MINIMAP at the bottom left: the radar's own drawing (15.3), north up, round the map's middle,
     out to the farthest zone, node, building or truck; the camera's patch of ground outlined in white,
-    the selected AI as green squares. A click (or a drag) on it moves the camera there.
+    the selected AI as green squares. A click (or a drag) on it moves the camera there; with a mark or the Lance in hand the click puts
+    it there instead; a RIGHT CLICK opens the map's mark menu there (15.6: the marks, the Lance, camera here, ping).
   * A row of BUTTONS along the bottom, each with its key: BUILD [B] (st_build's build menu), RESEARCH [R],
     RAZE [X] (then a click on one of the side's buildings: the raze menu confirms), the marks ATTACK [Q],
-    DEFEND [F], MOVE [V], RALLY [C] (then a click on the ground), CLEAR [Delete] (every mark of the side),
+    DEFEND [F], MOVE [V], RALLY [C] (then a click on the ground), LANCE [L] (9: the Orbital Lance, greyed with its cooldown until
+    it is ready; then a click on the ground, its ring under the cursor), CLEAR [Delete] (every mark of the side),
     LEAVE [E] (the use key). Two rows on a narrow screen.
   * The INFO box at the bottom right: the ghost (kind, cost, the server's verdict in green or red), the
     tool in hand, the selected AI (how many, bots and soldiers, the group), or a selected building.
@@ -1926,6 +1968,13 @@ guesses.
 15.8 The Strategy window and the E context menus (st_menu.amxx, client.dll items 184, 185 and 187)
   Every Strategy action is a menu now; the chat commands stay as shortcuts. One look: the ARP windows' (the dark panel, the lit rail,
   the purple band the player's theme colour moves), with corner brackets, tab icons and a scan line that sweeps it as it opens.
+  * A CLICK ON THE MAP is a point of the world, found through the overview's transform (h9_strategy_calc.h MapDisc and MapPoint: the
+    radar's transform inverted, north up; the ground's height by a trace, else the server finds the floor). The commander's click opens
+    a small MARK MENU at the point: ATTACK, DEFEND, MOVE, RALLY (as the view's marks, st_mark_set), ORBITAL LANCE (once researched;
+    greyed with its cooldown while it cools; 9), CAMERA HERE (in the top-down view: the camera moves there) and PING. Anyone else's
+    click PINGS the point for his side: a cyan diamond with his name and the distance on the world, pulsing on the radars, the minimap
+    and the map for six seconds, with a blip (st_map_pings in ten seconds, one a second at most; a game without the map's clicks gets
+    a chat line naming the nearest zone). st_menu.amxx checks every point again (st_map_mark, st_map_ping; sttab_hello 2).
   THE WINDOW (the menu key: arp_menu, M by default; also st_menu and .menu)
   * Tabs: MAP, LOADOUT, SPAWN, TEAM for everyone; BUILD, VEHICLES, RESEARCH, UNITS, RAZE for the commander (an amber mark on each,
     hidden from the others: 19's rule). A dot on a tab says something waits there (a vote or a mutiny on TEAM, a request on VEHICLES).
@@ -1947,7 +1996,8 @@ guesses.
   * The window stays up for the dead (kit and spawn) and opens on LOADOUT at death where it opened the kit menu; it closes when the
     player leaves his side, and a commander's tab falls back to TEAM when he loses the chair.
   * What each tab holds and which plugin writes it:
-      MAP       st_menu      the zones (15.6)
+      MAP       st_menu      the zones (15.6); a click on the map: the mark menu or a ping
+                st_lance     on a zone's page: "Orbital Lance on it" (9); the commander's LANCE chip
       LOADOUT   st_loadout   class (a page of the classes with their caps), the four slots (a page each, research-locked options
                              greyed with what they need), the Medic's medpack charges, Apply now (at an Armory) or the respawn state
       SPAWN     st_loadout   nearest the front, the side's open points, the closed ones greyed with why (11.3)
@@ -2174,13 +2224,21 @@ countdown.
   st_depot_repair              50     hp a second a depot repairs a vehicle on its pad (5.1)          live
   st_truck_rebuild_cost        2000   credits for a new truck (st_win_truck 0 only)                   live
   st_truck_rebuild_time        120    seconds to build a new truck                                    live
-  st_lance_cost                600    credits per Orbital Lance strike                                live
-  st_lance_cooldown            240    seconds between strikes                                         live
-  st_lance_warn                6      seconds of warning beam                                         live
-  st_lance_beams               5      beams in a strike                                               live
-  st_lance_damage              250    damage of each beam                                             live
-  st_lance_radius              400    spread of the beams                                             live
-  st_lance_own_gap             1000   cannot target this close to one's own truck                     live
+  st_barrage                   1      1: the commander fires the Orbital Lance once researched (9)    live
+  st_barrage_cost              600    credits per Orbital Lance strike                                live
+  st_barrage_cooldown          240    seconds between strikes, from the firing                        live
+  st_barrage_warn              6      seconds the red ring warns before the first beam                live
+  st_barrage_beams             7      beams in a strike (1 to 16), rim first, the last in the middle  live
+  st_barrage_spread            3      seconds the beams take, first to last                           live
+  st_barrage_radius            400    units from the mark the beams land within                       live
+  st_barrage_damage            250    damage of a beam at its middle (a fifth at its edge)            live
+  st_barrage_blast             192    units one beam reaches; the ring is radius + blast              live
+  st_barrage_own               0      percent of the damage the firing side's own things take         live
+  st_barrage_structures        100    percent of the damage vehicles and buildings take               live
+  st_barrage_own_gap           1000   cannot target this close to one's own truck                     live
+  st_barrage_sight             3000   the point must be this near the side's eyes; 0 anywhere         live
+  st_barrage_alarm             3000   units at which the warning's alarm fades                        live
+  st_barrage_bots              1      1: the AI of both sides walks out of the ring and back after    live
 
 18.7 Infantry and respawn
   st_class_limits      "0,6,3,4,4,4,0,4"  per side, tsm_class1..8; Officer 0 = 1 per 8 players, max 4  next
@@ -2370,6 +2428,7 @@ amx_st_commander <player>.
 
 20.2 Entities. Every key is checked at load; a bad key is reported in the server log and the map still
 loads if it can.
+  st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
 
   info_st_base       One for each side: the truck's start spot and the middle of the base.
                        team        1 or 2
@@ -2414,6 +2473,9 @@ loads if it can.
 20.3 Layout rules
   * The map is mirror-fair: each side has the same number of nodes, with the same total richness, at the
     same zone distance from its base.
+  * The Orbital Lance (st_lance, 9): precaches its sounds and sprites, registers H9StLance and runs its timer on h9_st_ maps
+    only; fires only behind st_active(), in ST_PHASE_PLAY; its commands pass the line on elsewhere. The map's clicks and pings
+    (st_menu's st_map_mark and st_map_ping, H9StPing) likewise.
   * Each base sits on a plateau with 2 or 3 ground ways in, and a flat area at least 3000 across for
     building.
   * The home node is inside the base zone. The richest nodes are in the middle zones.

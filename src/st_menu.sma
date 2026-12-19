@@ -20,6 +20,13 @@
  * teammate (the Medic's medpack: st_medpack_can_heal and st_medpack_heal, st_medic.amxx, when it is loaded), the commander's orders to
  * an AI unit and his marks on a zone. A costly or destructive row asks again ("again to confirm") before it is done.
  *
+ * THE MAP'S CLICKS (15.6). A click on the MAP tab's map (or the commander's minimap in his view) is a point of the world: the game finds it
+ * through the overview's transform and sends it. The commander's game opens a small mark menu there and sends "st_map_mark <kind> <x> <y>
+ * [z]" (1 attack, 2 move, 3 defend, 5 rally: st_mark_set, as the view's marks; 9 the Orbital Lance: st_lance_fire); anyone else's sends
+ * "st_map_ping <x> <y> [z]": a ping the side sees for a few seconds (the message H9StPing to a game with the map's clicks, sttab_hello 2;
+ * a chat line naming the nearest zone to the others), at most one a second and st_map_pings in ten seconds. Every point is checked here:
+ * on the map, the floor under it found again, the commander's chair, the match.
+ *
  * THE WRIST. While a window or context menu is up the player's left wrist comes up with its light (the game library's contextual
  * animations, docs\CONTEXT_ANIMATIONS.txt): this plugin turns them on for a Strategy map (h9_anim on 1, st_menu_wrist 1); the game
  * itself asks for the wrist while its window is open.
@@ -36,6 +43,7 @@
 #include <st_api>
 #include <st_field>
 #include <st_menu>
+#include <st_lance>     // the map's mark menu fires the Orbital Lance (st_lance.amxx; unbound where it is not loaded)
 #include <h9_vgui>
 
 #define PLUGIN  "ST Menu"
@@ -71,6 +79,9 @@ native st_medpack_charges(id, &max = 0);
 #define SM_TASK         72901
 #define SM_CONFIRM      3.0     // a context menu's confirm row waits this long for the second choice
 #define SM_SEL_MAX      32
+#define SM_PING_GAP     1.0     // seconds between two pings of one player
+#define SM_LANCE_KIND   9       // st_map_mark's kind for the Orbital Lance
+#define SM_CONTENTS_EMPTY -1
 
 // the window's flags (H9StTab OPEN) and ops
 #define W_SAME          1
@@ -118,6 +129,8 @@ new const g_side_name[3][] = { "", "MSR", "Insurgents" };
 
 new g_cv_on, g_cv_ctx, g_cv_wrist, g_cv_range, g_cv_hold, g_cv_tap, g_cv_rate;
 new g_msg_tab, g_msg_ctx;
+new g_msg_ping;                  // H9StPing (the map's pings); 0 off a Strategy map
+new g_cv_pings;
 new g_fw_build = -1, g_fw_ctx = -1, g_fw_status = -1;
 new g_self;                      // this plugin's id: the rows it adds itself
 new g_maxplayers;
@@ -151,6 +164,9 @@ new Float:g_armed_until[SM_SLOTS];
 new Float:g_cmd_at[SM_SLOTS];
 new g_cmd_n[SM_SLOTS];
 new g_fallback_tab[SM_SLOTS][10];
+new Float:g_ping_at[SM_SLOTS];   // his last ping
+new Float:g_ping_win[SM_SLOTS];  // the start of his ten seconds
+new g_ping_n[SM_SLOTS];          // pings in them
 
 // the use key
 new g_old_buttons[SM_SLOTS];
@@ -202,6 +218,10 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
+	if (equal(name, "st_lance_", 9))
+	{
+		return PLUGIN_HANDLED;    // st_lance is not loaded: the mark menu's LANCE is refused (every call is behind st_lance_live)
+	}
 	if (equal(name, "st_medpack_", 11))
 	{
 		g_have_medpack = false;   // st_medic is not loaded: no Heal row
@@ -236,6 +256,12 @@ public plugin_precache()
 	// maps): the engine hands back the number it has, whichever registers first.
 	g_msg_tab = engfunc(EngFunc_RegUserMsg, "H9StTab", -1);
 	g_msg_ctx = engfunc(EngFunc_RegUserMsg, "H9Ctx", -1);
+	new map[32];
+	get_mapname(map, charsmax(map));
+	if (equali(map, "h9_st_", 6))
+	{
+		g_msg_ping = engfunc(EngFunc_RegUserMsg, "H9StPing", -1);
+	}
 }
 
 public plugin_init()
@@ -252,6 +278,7 @@ public plugin_init()
 	g_cv_hold = register_cvar("st_menu_hold", "0.4");     // seconds of E held on a vehicle, the truck or open ground for its menu
 	g_cv_tap = register_cvar("st_menu_tap", "0.3");       // a press of E shorter than this is a tap
 	g_cv_rate = register_cvar("st_menu_rate", "12");      // commands a second a player's game may send the menus
+	g_cv_pings = register_cvar("st_map_pings", "4");      // pings a player may make on the map in ten seconds (0: none)
 
 	register_clcmd("arp_menu", "cmd_menu");
 	register_clcmd("st_menu", "cmd_menu", 0, "- STRATEGY: the Strategy window (the menu key)");
@@ -260,6 +287,8 @@ public plugin_init()
 	register_clcmd("sttab", "cmd_sttab");
 	register_clcmd("sttab_hello", "cmd_hello");
 	register_clcmd("h9ctx", "cmd_h9ctx");
+	register_clcmd("st_map_mark", "cmd_map_mark");
+	register_clcmd("st_map_ping", "cmd_map_ping");
 	register_menucmd(register_menuid("ST Menu"), 1023, "menu_fallback");
 	register_concmd("amx_st_menu", "cmd_status", ADMIN_KICK, "- STRATEGY: who has the Strategy window or a context menu open");
 
@@ -290,6 +319,8 @@ public client_putinserver(id)
 		g_proto[id] = 0;
 		forget(id);
 		g_last_tab[id] = ST_TAB_MAP;
+		g_ping_at[id] = g_ping_win[id] = 0.0;
+		g_ping_n[id] = 0;
 	}
 }
 
@@ -1234,6 +1265,232 @@ map_rows(id, page)
 st_menu_title_head(const label[])
 {
 	add_row(g_self, STM_HEAD, label, "", "", "", -1);
+}
+
+/* ---- the map's clicks: the commander's mark menu, everyone's pings (15.6) ---------------------------------------------------- */
+
+/// x, y (and z, a hint) from a command's arguments first on; false when they are not there.
+bool:read_point(first, Float:at[3])
+{
+	if (read_argc() < first + 2)
+	{
+		return false;
+	}
+	new arg[16];
+	read_argv(first, arg, charsmax(arg));
+	at[0] = floatclamp(str_to_float(arg), -32767.0, 32767.0);
+	read_argv(first + 1, arg, charsmax(arg));
+	at[1] = floatclamp(str_to_float(arg), -32767.0, 32767.0);
+	at[2] = 30000.0;
+	if (read_argc() >= first + 3)
+	{
+		read_argv(first + 2, arg, charsmax(arg));
+		at[2] = floatclamp(str_to_float(arg), -32767.0, 32767.0);
+	}
+	return true;
+}
+
+/// The floor under a point of the map (x, y; z a hint): from a little above the hint, else from the first open air under the top of the
+/// world. False off the map.
+bool:map_floor(Float:at[3])
+{
+	if (floatabs(at[0]) > 32000.0 || floatabs(at[1]) > 32000.0)
+	{
+		return false;
+	}
+	new Float:from[3], Float:to[3], Float:frac;
+	from[0] = at[0];
+	from[1] = at[1];
+	from[2] = floatclamp(at[2], -30000.0, 30000.0) + 96.0;
+	to[0] = at[0];
+	to[1] = at[1];
+	to[2] = from[2] - 4096.0;
+	if (engfunc(EngFunc_PointContents, from) == SM_CONTENTS_EMPTY)
+	{
+		engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (frac < 1.0 && !get_tr2(0, TR_StartSolid))
+		{
+			get_tr2(0, TR_vecEndPos, to);
+			at[2] = to[2];
+			return true;
+		}
+	}
+	for (new Float:z = 30000.0; z > -30000.0; z -= 256.0)
+	{
+		from[2] = z;
+		if (engfunc(EngFunc_PointContents, from) != SM_CONTENTS_EMPTY)
+		{
+			continue;
+		}
+		to[2] = z - 32768.0;
+		engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (frac < 1.0)
+		{
+			get_tr2(0, TR_vecEndPos, to);
+			at[2] = to[2];
+			return true;
+		}
+		return false;
+	}
+	return false;
+}
+
+/// The answer to a map click: the window's line when it is up, else his chat.
+map_note(id, level, const text[])
+{
+	if (g_mode[id] == MODE_TAB)
+	{
+		w_note(id, level, text);
+	}
+	else
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", text);
+	}
+}
+
+/// "st_map_mark <kind> <x> <y> [z]": the commander's mark menu on the map (1 attack, 2 move, 3 defend, 5 rally; 9 the Orbital Lance).
+public cmd_map_mark(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!human(id) || !rate_ok(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[8], Float:at[3];
+	read_argv(1, arg, charsmax(arg));
+	new kind = str_to_num(arg);
+	if (!read_point(2, at))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!st_is_commander(id))
+	{
+		map_note(id, STM_NOTE_REFUSED, "Only the commander marks the map: a click pings it for your side.");
+		return PLUGIN_HANDLED;
+	}
+	if (!map_floor(at))
+	{
+		map_note(id, STM_NOTE_REFUSED, "There is no ground there.");
+		return PLUGIN_HANDLED;
+	}
+	if (kind == SM_LANCE_KIND)
+	{
+		if (!st_lance_live())
+		{
+			map_note(id, STM_NOTE_REFUSED, "The Orbital Lance is not on this server.");
+			return PLUGIN_HANDLED;
+		}
+		if (st_lance_fire(id, at) == ST_LANCE_OK)
+		{
+			map_note(id, STM_NOTE_DONE, "Orbital Lance fired: both sides see the ring.");
+		}
+		return PLUGIN_HANDLED;   // refused: st_lance said why
+	}
+	if (kind != ST_MARK_ATTACK && kind != ST_MARK_MOVE && kind != ST_MARK_DEFEND && kind != ST_MARK_RALLY)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (st_mark_set(st_side(id), kind, at, -1, id) >= 0)
+	{
+		map_note(id, STM_NOTE_DONE, "Marked for your side.");
+	}
+	else
+	{
+		map_note(id, STM_NOTE_REFUSED, "No mark can be put down now.");
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// "st_map_ping <x> <y> [z]": a ping the side sees.
+public cmd_map_ping(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!human(id) || !rate_ok(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new side = st_side(id);
+	new Float:at[3];
+	if ((side != 1 && side != 2) || !read_point(1, at))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new most = get_pcvar_num(g_cv_pings);
+	new Float:now = get_gametime();
+	if (now - g_ping_win[id] >= 10.0 || now < g_ping_win[id])
+	{
+		g_ping_win[id] = now;
+		g_ping_n[id] = 0;
+	}
+	if (most <= 0 || now - g_ping_at[id] < SM_PING_GAP || g_ping_n[id] >= most)
+	{
+		map_note(id, STM_NOTE_REFUSED, most <= 0 ? "Pings are off on this server." : "Not so fast: a ping a second at most.");
+		return PLUGIN_HANDLED;
+	}
+	if (!map_floor(at))
+	{
+		return PLUGIN_HANDLED;
+	}
+	g_ping_at[id] = now;
+	g_ping_n[id]++;
+	ping_send(id, side, at);
+	map_note(id, STM_NOTE_DONE, "Pinged for your side.");
+	return PLUGIN_HANDLED;
+}
+
+/// The side sees the ping: H9StPing to a game that draws it (sttab_hello 2 and up), a chat line naming the nearest zone to the others.
+///   H9StPing: byte op (1 PING), byte the player who pinged, byte kind (0 a ping), short x, short y, short z
+ping_send(id, side, const Float:at[3])
+{
+	new name[32], zname[32], letter = 0, Float:best = 999999.0;
+	get_user_name(id, name, charsmax(name));
+	new zones = st_zone_count();
+	for (new z = 1; z <= zones; z++)
+	{
+		new nm[32], Float:org[3], Float:radius, Float:height, base, start;
+		new l = st_zone_info(z, nm, charsmax(nm), org, radius, height, base, start);
+		new Float:dx = org[0] - at[0], Float:dy = org[1] - at[1], Float:d = floatsqroot(dx * dx + dy * dy);
+		if (l && d < best)
+		{
+			best = d;
+			letter = l;
+			copy(zname, charsmax(zname), nm);
+		}
+	}
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (!human(p) || st_side(p) != side)
+		{
+			continue;
+		}
+		if (g_msg_ping > 0 && g_proto[p] >= 2)
+		{
+			message_begin(MSG_ONE, g_msg_ping, _, p);
+			write_byte(1);
+			write_byte(id);
+			write_byte(0);
+			write_short(clamp(floatround(at[0]), -32767, 32767));
+			write_short(clamp(floatround(at[1]), -32767, 32767));
+			write_short(clamp(floatround(at[2]), -32767, 32767));
+			message_end();
+		}
+		else if (letter)
+		{
+			client_print(p, print_chat, "[PING] %s: %s %c (%s)", name, best < 1500.0 ? "at" : "toward", letter, zname);
+		}
+		else
+		{
+			client_print(p, print_chat, "[PING] %s pinged the map.", name);
+		}
+	}
 }
 
 /* ---- the Units tab and the commander's orders (st_units' natives; STRATEGY 14) --------------------------------------------------- */

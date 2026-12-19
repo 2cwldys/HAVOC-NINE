@@ -321,6 +321,23 @@ OVERRIDES.update({
     'h9_presence_url': "Where reports go; without its /report, also where the server enrolls and where h9_community's calls go.",
     'h9_shielding_violet': 'read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it)',
     'tsm_ad_role': 'The Discord role to ping, by id.',
+    # Strategy's Orbital Lance and the map's pings (st_lance.amxx, st_menu.amxx; docs\STRATEGY.txt 9, 15.6)
+    'st_map_pings': "pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none",
+    'st_barrage': "1: the commander fires the Orbital Lance (the laser barrage) once research item 12 is done; 0 never",
+    'st_barrage_cost': "credits an Orbital Lance strike costs the side's pool (the respawns' reserve stays)",
+    'st_barrage_cooldown': "seconds after an Orbital Lance strike is fired before the side can fire the next",
+    'st_barrage_warn': "seconds the Orbital Lance's red ring warns both sides (alarm, ring, beam at its middle) before the first beam",
+    'st_barrage_beams': "beams in an Orbital Lance strike, 1 to 16: the first on the rim, each nearer the middle, the last in the middle",
+    'st_barrage_spread': "seconds an Orbital Lance strike's beams take, the first to the last",
+    'st_barrage_radius': "units from the mark the Orbital Lance's beams land within; the ring shown is this plus st_barrage_blast",
+    'st_barrage_damage': "damage of one Orbital Lance beam at its middle (full within a quarter of its blast, a fifth at its edge)",
+    'st_barrage_blast': "units one Orbital Lance beam reaches",
+    'st_barrage_own': "percent of an Orbital Lance beam's damage the firing side's own players, AI, vehicles and buildings take; 0 none",
+    'st_barrage_structures': "percent of an Orbital Lance beam's damage vehicles and buildings (frames, barricades, turrets) take",
+    'st_barrage_own_gap': "the Orbital Lance cannot strike within this many units of the side's own command truck",
+    'st_barrage_sight': "the Orbital Lance's point must lie this near the side's players, AI, vehicles, buildings or truck; 0 anywhere",
+    'st_barrage_alarm': "units at which the Orbital Lance's warning alarm fades out",
+    'st_barrage_bots': "1: the AI units of both sides inside the Orbital Lance's ring walk out of it and back after the strike; 0 they stay",
 })
 
 # What a plugin's section says after Config:, where more than the config file it is read from (the plugin's own ini files).

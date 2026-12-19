@@ -187,7 +187,8 @@ new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms"
 	"Orbital Lance", "Heavy Hull" };
 new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500 };
 new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90 };
-new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, -1, 6 };   // M3: Heavy Chassis and Heavy Hull (the tanks)
+// M3: Heavy Chassis and Heavy Hull (the tanks); M4: Orbital Lance after Energy Weapons (st_lance.amxx; the Radar Mast is not built yet)
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, 11, 6 };
 new g_res_item[3];
 new g_res_work[3];
 new g_res_full[3];

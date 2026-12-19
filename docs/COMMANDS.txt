@@ -5182,8 +5182,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      commander: the command view) as before; HOLD E for its menu (seats,
      refit, deploy). Hold E on open ground in a zone for the zone's.
  sttab_hello <protocol>  /  sttab pick|tab|close <serial> [n]
-     Sent by H9's client.dll itself: it draws the window / a row or a tab
-     chosen, the window closed.
+     Sent by H9's client.dll itself: it draws the window (2: also the map's
+     clicks and pings) / a row or a tab chosen, the window closed.
+ A click on the MAP tab's map
+     The commander: a small mark menu at that point (attack, defend, move,
+     rally, the Orbital Lance, a ping; in the top-down view also "camera
+     here"). Anyone else: a ping your side sees on its radars and the world
+     for a few seconds (st_map_pings in ten seconds, one a second at most).
+ st_map_mark <kind> <x> <y> [<z>]
+     Sent by the game from the map's mark menu (typed or bound too; the
+     commander): 1 attack, 2 move, 3 defend, 5 rally (as st_cmd_mark), 9 the
+     Orbital Lance (as st_lance_at). No z: the floor is found from the top.
+ st_map_ping <x> <y> [<z>]
+     Sent by the game from a click on the map: a ping for your side.
  amx_st_menu                     (admin console)
      Who has the window or a context menu open, and what each game draws.
 
@@ -5304,10 +5315,40 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  sends the st_cmd_ ones itself from the view's clicks and keys; they work
  typed or bound too. In the view: WASD, the arrows or the screen's edges
  pan, the wheel zooms, Space goes back to the truck, B build, R research,
- X raze, Q F V C an attack, defend, move or rally mark, Delete clears the
- marks, a click or a box selects AI, a right click orders them there (Ctrl:
+ X raze, Q F V C an attack, defend, move or rally mark, L the Orbital
+ Lance (then a click on the ground or the minimap), Delete clears the
+ marks, a right click on the minimap its mark menu, a click or a box selects AI, a right click orders them there (Ctrl:
  attack-move), 1-9 picks a group (Ctrl saves), Escape drops what is in
  hand, E (the use key) leaves.
+ .squad  /  st_squad              (chat / console; the commander)
+     Order a squad at the Barracks nearest you (st_squads.amxx;
+     docs\STRATEGY.txt 14.7): st_squad_size soldiers for st_squad_cost
+     credits, trained st_squad_time seconds; the Strategy window's Units
+     tab, page "Squads and drivers", has the same with the queue, cancel,
+     the group new squads join and their rally point.
+ .squads                         (chat) your side's squad queue, squad
+                                 soldiers, group and rally
+ amx_st_squads                   (admin, ADMIN_KICK) each side's queue,
+                                 squad soldiers, group and rally
+
+ STRATEGY'S ORBITAL LANCE  (st_lance.amxx; docs\STRATEGY.txt 9)
+
+ The commander's laser barrage, once Orbital Lance (research 12) is done.
+ Both sides see a red ring for st_barrage_warn seconds, then the beams
+ strike inside it. One strike a side at a time; st_barrage_cooldown after.
+
+ .lance  /  st_lance             (chat / console; the commander)
+     Fire at your aim (the camera's middle in the top-down view). Every
+     rule is checked and you are told why when refused: the cost, the
+     cooldown, the research, not near your own truck, only where your side
+     has eyes (st_barrage_sight).
+ st_lance_at <x> <y> [<z>]       (the commander) fire at that point: sent by
+                                 the top-down view's LANCE [L] click and the
+                                 map's mark menu
+ st_lance_hello <version>        sent by H9's client.dll: it draws the Lance
+                                 itself (else the engine's effects are sent)
+ amx_st_lance                    (console) the build, and each side's Lance:
+                                 researched, a strike under way, its cooldown
 
  st_command_view  /  .view       (console / chat)
      Into the top-down view, or out of it. The use key on your truck does
@@ -7956,6 +7997,37 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       Engineer st_build_eng_rate times as fast
  st_arty_deploy            6          seconds the artillery takes to deploy
                                       its legs, and to pack them up (8.4)
+ st_map_pings              4          pings a player may make on the Strategy
+                                      map in ten seconds (one a second at
+                                      most); 0 none
+ st_barrage                1          1: the commander fires the Orbital Lance
+                                      once it is researched; 0 never
+ st_barrage_cost           600        credits a Lance strike costs (the
+                                      respawns' reserve stays)
+ st_barrage_cooldown       240        seconds after a strike before the side
+                                      can fire the next
+ st_barrage_warn           6          seconds the red ring warns both sides
+                                      before the first beam
+ st_barrage_beams          7          beams in a strike (1 to 16), rim first,
+                                      the last in the middle
+ st_barrage_spread         3          seconds the beams take, first to last
+ st_barrage_radius         400        units from the mark the beams land in;
+                                      the ring is this plus st_barrage_blast
+ st_barrage_damage         250        damage of one beam at its middle (a
+                                      fifth at its edge)
+ st_barrage_blast          192        units one beam reaches
+ st_barrage_own            0          percent of the damage the firing side's
+                                      own things take; 0 none
+ st_barrage_structures     100        percent of the damage vehicles and
+                                      buildings take
+ st_barrage_own_gap        1000       the Lance cannot strike this near the
+                                      side's own command truck
+ st_barrage_sight          3000       the point must lie this near the side's
+                                      players, AI, vehicles, buildings or
+                                      truck; 0 anywhere
+ st_barrage_alarm          3000       units at which the warning's alarm fades
+ st_barrage_bots           1          1: the AI of both sides walks out of the
+                                      ring and back after the strike; 0 stays
  st_arty_min               2000       the artillery's least range
  st_arty_max               10000      the artillery's greatest range
  st_arty_damage            300        an artillery shell's damage

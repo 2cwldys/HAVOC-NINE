@@ -704,6 +704,28 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 #### st_loadout
 
 `src/st_loadout.sma`. Config: `ts_strategy.cfg`. 12 cvars.
+#### st_lance
+
+`src/st_lance.sma`. Config: `ts_strategy.cfg`. 15 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_barrage` | `1` | 1: the commander fires the Orbital Lance (the laser barrage) once research item 12 is done; 0 never |
+| `st_barrage_alarm` | `3000` | units at which the Orbital Lance's warning alarm fades out |
+| `st_barrage_beams` | `7` | beams in an Orbital Lance strike, 1 to 16: the first on the rim, each nearer the middle, the last in the middle |
+| `st_barrage_blast` | `192` | units one Orbital Lance beam reaches |
+| `st_barrage_bots` | `1` | 1: the AI units of both sides inside the Orbital Lance's ring walk out of it and back after the strike; 0 they stay |
+| `st_barrage_cooldown` | `240` | seconds after an Orbital Lance strike is fired before the side can fire the next |
+| `st_barrage_cost` | `600` | credits an Orbital Lance strike costs the side's pool (the respawns' reserve stays) |
+| `st_barrage_damage` | `250` | damage of one Orbital Lance beam at its middle (full within a quarter of its blast, a fifth at its edge) |
+| `st_barrage_own` | `0` | percent of an Orbital Lance beam's damage the firing side's own players, AI, vehicles and buildings take; 0 none |
+| `st_barrage_own_gap` | `1000` | the Orbital Lance cannot strike within this many units of the side's own command truck |
+| `st_barrage_radius` | `400` | units from the mark the Orbital Lance's beams land within; the ring shown is this plus st_barrage_blast |
+| `st_barrage_sight` | `3000` | the Orbital Lance's point must lie this near the side's players, AI, vehicles, buildings or truck; 0 anywhere |
+| `st_barrage_spread` | `3` | seconds an Orbital Lance strike's beams take, the first to the last |
+| `st_barrage_structures` | `100` | percent of an Orbital Lance beam's damage vehicles and buildings (frames, barricades, turrets) take |
+| `st_barrage_warn` | `6` | seconds the Orbital Lance's red ring warns both sides (alarm, ring, beam at its middle) before the first beam |
+
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -756,13 +778,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_menu
 
-`src/st_menu.sma`. Config: `ts_strategy.cfg`. 7 cvars.
+`src/st_menu.sma`. Config: `ts_strategy.cfg`. 8 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_menu` | `1` | 1: the Strategy window on the menu key and the context menus; 0: the chat commands and their menus only |
 | `st_menu_ctx` | `1` | 1: the use key's context menus on Strategy's things; 0: E as it was |
 | `st_menu_hold` | `0.4` | seconds of E held on a vehicle, the truck or open ground in a zone for its menu (a tap still boards) |
+| `st_map_pings` | `4` | pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none |
 | `st_menu_range` | `160` | how far from the eye a context menu's thing may be |
 | `st_menu_rate` | `12` | menu commands a player's game may send a second |
 | `st_menu_tap` | `0.3` | a press of E shorter than this is a tap |
