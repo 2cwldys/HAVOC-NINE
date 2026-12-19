@@ -398,6 +398,8 @@ STRATEGY  (ts_strategy.amxx, configs\ts_strategy.cfg; milestone M1 in progress)
   side respawns, and respawns cost credits. A side wins by meeting EVERY goal switched on at once
   for st_win_hold seconds: every node refined, the enemy truck destroyed, every zone held,
   every enemy building gone. Neutral defenders hold the field zones at the start.
+  Guides       docs\strategy\: STRATEGY_OVERVIEW.txt is the place to start (player, commander, admin and
+               mapping guides, the buildings, vehicles and research tables, one-page controls).
   Reference    docs\STRATEGY.txt is the rules sheet (the owner approves its numbers); COMMANDS.txt
                lists the commands and the cvars (STRATEGY); include\st_api.inc is the API the
                st_* plugins (buildings, kits, the AI as units) are built on.

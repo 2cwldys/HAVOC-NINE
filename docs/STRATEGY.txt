@@ -2,6 +2,8 @@ STRATEGY -- the rules sheet for owner approval: two sides, two commanders, a was
 =============================================================================================
 
 Status: DRAFT FOR APPROVAL. Nothing here is built yet. The deeper M1 code waits for the owner's yes.
+Guides: the friendly how-to pages (overview, player, commander, buildings, vehicles, research, admin, mapping, controls) are in
+docs\strategy: start at STRATEGY_OVERVIEW.txt. This sheet is the rules; they say what is built and what is not.
 
 How to read the numbers:
   * Rules marked SETTLED are the owner's decisions. They are not up for change in play tests.
