@@ -264,7 +264,10 @@ class Field
 public:
 	static const int N = 32;          // cells a side (a power of two)
 	static constexpr float SIZE = 64.0f;
-	static constexpr float REACH = 8192.0f;
+	// How far a column's traces look up for the sky and down for the floor: the whole height of a big world (+-32768). At 8192 the sky of a
+	// tall map was out of reach: Rustwater's is 10,240 over a valley floor near 0, so no column of the valley was open and no drop, flake
+	// or grain was ever drawn there (only its haze), whatever the weather (client.dll item 280). A trace's length costs next to nothing.
+	static constexpr float REACH = 65536.0f;
 
 	void Clear()
 	{

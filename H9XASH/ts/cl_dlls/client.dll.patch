@@ -3164,3 +3164,14 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    pieces (PropOf) as a hull; H9VehPred_Others gives them to the step (and the helicopter's) after the vehicles, so the driver's own
    screen stops where the server does.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+280. Weather on a tall map: rain, snow and sand fall on Rustwater at last (2026-12-19; branch strategy-mode; the owner's playtest: "I saw the
+   fog haze but never the actual effects on that map", even with h9_weather_set)
+   h9_weather_calc.h Field::REACH 8192 -> 65536. Each column of the weather's field looks up from the eye for the sky and down for the
+   floor, at most REACH. Rustwater's sky is at z 10,240 over a valley floor near 0, out of reach: no column was open, so no drop, flake,
+   grain, sheet or drift was drawn, the wind's and the rain's sound (by how near the open air is) was silent and bodies stayed dry; the
+   fog, worked out apart from the field, showed. Every column now reaches a big world's whole height (+-32,768). The map's sky walk
+   (h9_weather_sky.h) was never the fault: weather_sky_test on Rustwater, 20,000 places, 100% under the sky.
+   tests\weather_calc_test.cpp: a tracer that honours a line's length, the valley's column under a sky 10,240 up and a big world's floor
+   to ceiling: FAIL with 8192, pass with 65536 (all of the test passes).
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
