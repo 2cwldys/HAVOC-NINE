@@ -552,6 +552,61 @@ static void TestCrash()
 	Expect(ev.struck > 200 && ev.landed == 0, "on its side the ground is a wall, not a landing");
 }
 
+// Found by flying it on h9_st_rustwater: coming down with duck held, its middle beside a roof's edge and its nose over the roof, the
+// nose's box met the roof at the full sink (the flare looked only under the middle) and that was charged as a wall struck: 550 of
+// its 1,050, and it hung there on its nose, neither landed nor flying. Now the assist flies by the lowest of its boxes, and a body
+// that comes down level on its belly stands there.
+static void TestLedge()
+{
+	printf("a roof's edge\n");
+	Map map;
+	bool fatal;
+	// heading east over the roof's west edge (x -3400, 400 high): the middle 60 outside it, its box clear; the nose's box over it
+	Pilot p(&map);
+	p.Hover(1500);
+	p.b.origin = Add(map.base, Make(-3460, 0, 1500));
+	p.Fly(2, 0, 0);
+	p.all = Events();
+	float sink = 0;
+	for (int i = 0; i < 900 && !p.b.grounded; i++)
+	{
+		p.Fly(0.01f, BTN_DUCK, 0);
+		sink = Max(sink, -p.b.vel.z);
+	}
+	printf("  duck held, the nose over the roof: sank at %.0f, met it at %.0f (struck %.0f), damage %.0f, at %.1f, %s\n", sink, p.all.landed, p.all.struck,
+		DamageOf(S, p.all, fatal), p.Height(), p.b.grounded ? "down" : "NOT down");
+	Expect(p.b.grounded && fabsf(p.Height() - 382) < 1, "it comes down on the roof's edge and stands there (its nose's box on the roof)");
+	Expect(p.all.struck == 0 && p.all.landed > 0 && p.all.landed < S.landSafe, "that is a landing, slowed by the flare, not a wall struck");
+	Expect(DamageOf(S, p.all, fatal) == 0 && !fatal, "and costs nothing");
+	p.Fly(3, 0, 0);
+	Expect(p.b.grounded && p.b.collective < 0.01f && Len(p.b.vel) < 0.01f, "it stays down there, blades flat");
+	p.Fly(2, BTN_FORWARD, 90);
+	Expect(p.b.grounded && fabsf(p.b.pitch) < 0.1f && fabsf(p.b.yaw) < 0.01f, "the keys and the look move nothing while it stands");
+	p.Fly(2, BTN_JUMP, 0);
+	Expect(!p.b.grounded && p.Height() > 400, "jump lifts it off again");
+	// nose down onto the same edge is no landing: the nose has struck
+	Body b;
+	b.origin = Add(map.base, Make(-3460, 0, 520));
+	b.rotor = 1;
+	b.grounded = false;
+	b.pitch = -20;
+	b.vel = Make(0, 0, -250);
+	Events ev;
+	for (int i = 0; i < 200 && ev.struck == 0 && ev.landed == 0; i++)
+		FlyStep(S, Env(), map, b, InputOf(0, 0, false), 0.005f, ev);
+	printf("  nose down 20 degrees onto the edge: struck %.0f, landed %.0f\n", ev.struck, ev.landed);
+	Expect(ev.struck > 150 && ev.landed == 0, "a nose that comes down first has struck, as before");
+	// and with the whole body over the roof nothing changed: the skids land it
+	Pilot q(&map);
+	q.Hover(1500);
+	q.b.origin = Add(map.base, Make(-3000, 0, 1500));
+	q.Fly(2, 0, 0);
+	q.all = Events();
+	for (int i = 0; i < 900 && !q.b.grounded; i++)
+		q.Fly(0.01f, BTN_DUCK, 0);
+	Expect(q.b.grounded && fabsf(q.Height() - 400) < 1 && q.all.struck == 0 && DamageOf(S, q.all, fatal) == 0, "over the roof's middle it lands on its skids, unhurt");
+}
+
 // the keys and the look by the command's number: a whole flight
 static void Script(int i, int seed, bool low, int& buttons, int& look)
 {
@@ -1039,6 +1094,7 @@ int RunTests(int argc, char** argv)
 	TestCushion();
 	TestLimits();
 	TestCrash();
+	TestLedge();
 	TestSame();
 	TestPredict(Make(0, 0, 0), "at the origin");
 	TestPredict(Make(30000, -30000, 2000), "at 30,000 -30,000 2,000");

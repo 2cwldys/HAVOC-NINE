@@ -1,7 +1,10 @@
 """heli_plot.py -- a picture of a helicopter flight's telemetry (docs/STRATEGY.txt 8.11).
 
     heli_test csv flight.csv          (reTS/dlls/tests/heli_test.cpp: the flight model alone, no game)
-    python tools/strategy/heli_plot.py flight.csv flight.png
+    python tools/strategy/heli_plot.py flight.csv flight.png ["a title" ["a line under it"]]
+
+It also draws a flight recorded from a running server (h9_heli_state through rcon: the same columns, with a "leg" column that
+names each leg and no landed or struck).
 
 One column of small charts over the same seconds, each with one axis: the height, the speed over the ground, the pitch and the roll,
 the collective and the rotor; beside them the path from above. The keys held are written over each leg. Pillow only.
@@ -25,7 +28,9 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
-def keys(bits, look):
+def keys(bits, look, leg=""):
+    if leg:
+        return leg
     if bits < 0:
         return "nobody flying"
     names = [(8, "W"), (16, "S"), (512, "A"), (1024, "D"), (2, "jump"), (4, "duck")]
@@ -55,8 +60,13 @@ def ticks(lo, hi, n=4):
     return out
 
 
-def main(src, dst):
+def main(src, dst, title=None, under=None):
     rows = list(csv.DictReader(open(src, newline="")))
+    for r in rows:  # a recorded flight: "off" is nobody flying, an empty look is none, and it has no landed or struck
+        r["keys"] = "-1" if r["keys"] in ("off", "") else r["keys"]
+        r["look"] = r["look"] or "-1"
+        r.setdefault("landed", "0")
+        r.setdefault("struck", "0")
     t = [float(r["t"]) for r in rows]
     col = lambda k: [float(r[k]) for r in rows]
     x, y, z = col("x"), col("y"), col("z")
@@ -64,7 +74,7 @@ def main(src, dst):
     # the legs: where the keys or the look change
     legs = []
     for i, r in enumerate(rows):
-        k = (int(r["keys"]), r["look"])
+        k = (int(r["keys"]), r["look"], r.get("leg", ""))
         if not legs or legs[-1][2] != k:
             legs.append([i, i, k])
         legs[-1][1] = i
@@ -72,8 +82,8 @@ def main(src, dst):
     img = Image.new("RGB", (W, H), SURFACE)
     d = ImageDraw.Draw(img)
     f_title, f_lab, f_small = font(17, True), font(12), font(11)
-    d.text((40 * S, 22 * S), "Helicopter flight model: one scripted flight (no game: h9_heli_move.h alone)", fill=INK, font=f_title)
-    d.text((40 * S, 48 * S), "Take off, dash, turn, climb, brake to a hover, come down with duck held, take off again, then nobody at the stick from height.",
+    d.text((40 * S, 22 * S), title or "Helicopter flight model: one scripted flight (no game: h9_heli_move.h alone)", fill=INK, font=f_title)
+    d.text((40 * S, 48 * S), under if title else "Take off, dash, turn, climb, brake to a hover, come down with duck held, take off again, then nobody at the stick from height.",
         fill=INK2, font=f_lab)
 
     L, R, top = 90 * S, 880 * S, 120 * S
@@ -113,7 +123,7 @@ def main(src, dst):
                 lx += 44 * S + d.textlength(name, font=f_small)
         if n == 0:  # the keys held, over each leg
             for i, (a, b, k) in enumerate(legs):
-                label = keys(*[k[0], k[1]])
+                label = keys(*k)
                 wide = tx(t[b]) - tx(t[a])
                 if d.textlength(label, font=f_small) < wide - 4 * S:
                     d.text((tx(t[a]) + 3 * S, y0 + 3 * S), label, fill=INK2, font=f_small)
@@ -170,6 +180,6 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: heli_plot.py flight.csv flight.png")
-    main(sys.argv[1], sys.argv[2])
+    if len(sys.argv) < 3:
+        sys.exit('usage: heli_plot.py flight.csv flight.png ["a title" ["a line under it"]]')
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None, sys.argv[4] if len(sys.argv) > 4 else "")

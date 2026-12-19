@@ -1238,8 +1238,8 @@ guesses.
   It is one more type of the vehicle framework (8.10), so its seats, the use key, the crew's HUD, damage by
   facing, the wreck and every h9_veh_ command and st_vehicle_ native are the framework's own. Hull 600 and
   plates 1/1/0: 1,050 in all; bullets do half (8.1: light). Admins: amx_st_vehicle heli [side] at the aim.
-  mp.dll change 115, client.dll item 220. NOT SEEN IN A GAME YET: everything below was proved offline
-  (8.11.6), and the game DLLs build with it.
+  mp.dll change 115, client.dll item 220. FLOWN IN THE ENGINE ONLY FROM THE SERVER'S SIDE so far (8.11.6):
+  nobody aboard, no pilot's client. No player has flown it yet.
 
 8.11.1 The controls (the assist: anyone can fly it with a mouse and a keyboard)
   The mouse looks, and the nose turns to where you look (115 degrees a second at most). W / S: nose down /
@@ -1248,7 +1248,8 @@ guesses.
   (cl_h9_heli_chase 1, the default for a helicopter) or the seat's eye. Use: out (in the air too: you fall).
   Taking off: the rotor needs four seconds from a stop (it starts when a pilot sits down); then hold jump.
   On its skids it stays down, whatever else is pressed, until jump. Landing: hold duck: it levels itself and
-  slows its descent near the ground (a flare), and touches down unhurt; let go once it is down.
+  slows its descent near the ground (a flare), and touches down unhurt, on a slope and across a roof's
+  edge too; let go once it is down. Lifting off a slope it drifts downhill about a body's width.
 
 8.11.2 The flight model (reTS: dlls\h9_heli_move.h, no engine in it; the numbers are its Spec)
   Under the assist nothing moves it but lift along the rotor's axis, gravity (800) and drag by the body's
@@ -1258,8 +1259,9 @@ guesses.
     by thrust against drag: 0 to 750 in 3 s, about 1,050 flat out (the buggy does 975), 6 s to stop.
   - It weathercocks: drag is three times stronger sideways than ahead, so the flight comes round to the
     nose in a turn, and it banks into a turn at speed.
-  - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover near
-    the ground needs a sixth less collective, and a descent is cushioned.
+  - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover 50
+    units up needs an eighth less collective than one high up (0.52 against 0.60), and a descent is
+    cushioned.
   - LIMITS. The rotor lifts nothing under 60% of its speed. Full collective is 1.67 times a hover's lift,
     less with a load (a full cabin needs 30% more collective to hover), so a hard bank with a climb runs
     out of lift. Above the CEILING (h9_heli_ceiling; 0: 1,300 under the sky over where it spawned) the
@@ -1270,19 +1272,21 @@ guesses.
     rotor windmills in the air it falls through, so it comes down at about 500 a second, not in free
     fall: a hard landing that costs about a third of its health. A pilot still steers it, and one pull
     of jump just over the ground spends the rotor's speed on a cushion (down at about 330: a scratch).
-  - It meets THE MAP AND ITS BRUSHES ONLY (three boxes along the body, four rotor-tip rays, one line
-    down): players, other vehicles and props do not stop it yet.
+  - It meets THE MAP AND ITS BRUSHES ONLY (three boxes along the body, four rotor-tip rays, a line down
+    under each box): players, other vehicles and props do not stop it yet. The assist flies by the
+    lowest of the three boxes, so that the nose or the boom over a roof is flared for as the skids are.
   Frame rate: a command longer than 16 ms is flown in equal parts, and every lag is stepped exactly, so
   20 and 250 frames a second fly the same flight within 0.3% of its length.
 
 8.11.3 Crashes
-  Onto its skids, upright (within 35 degrees): unhurt under 300 a second down, then 1.4 a unit a second
-  over; destroyed from 800. Into anything else (a wall, a roof, the ground with the nose, the boom or its
-  side): unhurt under 110, 2.2 a unit over, destroyed from 720, and it bounces off with a quarter of the
-  speed. Sliding on its skids faster than 240: 0.8 a second for each unit over. A rotor tip in the map:
-  420 a second, a shove away, and the rotor slows. The damage is the framework's (the facing it struck
-  with, plates then hull), blamed on the pilot. Destroyed in the air, the wreck falls, turning and
-  trailing smoke, and lies where it lands.
+  Onto its skids, upright (within 35 degrees), or level on its belly (within 8 degrees: the nose's or the
+  boom's box on a roof's edge, where it then stands): unhurt under 300 a second down, then 1.4 a unit a
+  second over; destroyed from 800. Into anything else (a wall, a roof from below, the ground nose first,
+  boom first or on its side): unhurt under 110, 2.2 a unit over, destroyed from 720, and it bounces off
+  with a quarter of the speed. Sliding on its skids faster than 240: 0.8 a second for each unit over. A
+  rotor tip in the map: 420 a second, a shove away, and the rotor slows. The damage is the framework's
+  (the facing it struck with, plates then hull), blamed on the pilot. Destroyed in the air, the wreck
+  falls, turning and trailing smoke, and lies where it lands.
 
 8.11.4 Networking and prediction (client.dll: h9_heli_pred.cpp)
   - THE PILOT'S CLIENT PREDICTS IT by the ground vehicles' rule (8.10.3): every command carries a tag; the
@@ -1314,10 +1318,12 @@ guesses.
     in more PVSs than a tank, which is the real cost, and the PHS/PVS budget of M5's 128-slot test should
     count it so.
   CPU, each helicopter: the step's own arithmetic is 1 microsecond (a pilot at 100 commands a second:
-    0.01% of a core). The engine's traces are the cost: a step asks 3 hull traces and 5 lines (8 to 11
-    with a bounce), where a ground vehicle's step asks about 25; in open air they end in a few empty
-    leaves. Sixteen flown at once are under 20,000 traces a second, as one tank platoon. NOT MEASURED in
-    the engine yet (no server was run: 8.11.6).
+    0.01% of a core). The engine's traces are the cost: a part of a step asks 3 hull traces and 7 lines
+    (10 to 13 with a bounce); in open air they end in a few empty leaves. MEASURED IN THE ENGINE on
+    h9_st_rustwater with the map's twelve bots playing, before the two lines under the nose and the boom
+    were added (8 traces a part then): 17 to 19 microseconds a step of the server's think (20 ms, two
+    parts), over 2,860 steps. A pilot at 100 commands a second (one part each) is then about a tenth of a
+    percent of a core. With the two lines more: not measured in the engine yet.
   Precision at the map's edge: a float's step at 30,000 is 0.002 units. The same two minutes of flying at
     the origin and at 30,000 -30,000 end 0.13 units apart after 54,000 units flown; a minute's hover
     drifts 0.05. Anyone else's view of it is within 0.4 units of where it truly was (20 packets a second,
@@ -1326,10 +1332,11 @@ guesses.
     needs the same fence (8.11.7).
 
 8.11.6 Tests and tools
-  dlls\tests\heli_test.cpp (130 checks; no game): the hover (a minute within a unit), every key, no
+  dlls\tests\heli_test.cpp (138 checks; no game): the hover (a minute within a unit), every key, no
   overshoot, the look's rate, the cushion, a duck-held landing unhurt, a slope, the rotor's and the
-  ceiling's limits, the downwash, the engine out with nobody and with a pilot, every crash threshold, into a wall, tips on a wall, a
-  run-on landing; the same commands the same body bit for bit; six frame rates; prediction with 80 and
+  ceiling's limits, the downwash, the engine out with nobody and with a pilot, every crash threshold,
+  into a wall, tips on a wall, a run-on landing, a roof's edge (found in the engine, below); the same
+  commands the same body bit for bit; six frame rates; prediction with 80 and
   250 ms of ping at the origin and at 30,000 (no correction; a shove, a lost command and a teleport
   corrected and eased); the wire; the look through the command's field; anyone else's view; the far
   corner. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
@@ -1338,16 +1345,33 @@ guesses.
   tools\make-vehicle-sounds.py (heli_rotor.wav).
   In the game without a client (the server's console): h9_heli_spawn <x> <y> <z> [yaw] [side] puts one
   down, h9_heli_fly <helicopter> <buttons> [look yaw] flies it with nobody aboard as a pilot holding
-  those keys would, and h9_heli_demo <helicopter> flies a minute's set flight, saying where it is and
-  what a step costs (traces and all) twice a second.
+  those keys would, h9_heli_demo <helicopter> flies a minute's set flight, and h9_heli_state <helicopter>
+  says in one line where it is, how it flies, what a step costs (traces and all) and who last hurt it.
+  FLOWN SO, on a -dedicated server on h9_st_rustwater (2026-12-18; the build before the roof's-edge
+  change; nobody aboard, flown through h9_heli_fly, sampled through rcon):
+    - took off after the rotor's four seconds and climbed at 420; hovered still on 0.60 of collective;
+    - turned to 90, 270 and back to 0 after the look, in place;
+    - W: 898 a second at 27 degrees nose down, the height held; no key: braked to a hover;
+    - A and D: slid left at 443 and right at 381, banked 26 degrees; S: backwards at 560, nose up 20;
+    - duck held all the way down: landed unhurt twice on flat ground, and once on a slope, where it took
+      the ground's tilt (11.6 degrees of pitch, 8.2 of roll) and stayed put;
+    - a third descent came down across something's edge near 696 599: the nose's box met it at the full
+      360 a second, charged as a wall struck (550 of its 1,050), and it hung there, neither landed nor
+      flying. The same happens over the test's roof with the same numbers; that is the fault the
+      roof's-edge change mends (heli_test's TestLedge fails on the code as it was and passes now).
+  NOT TESTED IN THE ENGINE YET: the roof's-edge change itself, people aboard, the door guns, getting in
+  and out, a crash with people aboard, the engine out, the map's far edge, a pilot's client and its
+  prediction. And one thing seen is not explained: within eight seconds of its stick being let go, that
+  third helicopter (perched, 500 left) was no longer a live vehicle; the server's log does not say why.
 
 8.11.7 The decision, and what is next
   FEASIBLE. Nothing in the engine had to change: no engine patch, no delta.lst change, no new entity
   field. The big-world patch already carries a flying entity to +/-32,768.
   Risks, in order:
-  1. Not flown in a game yet. The step and the prediction are the ground vehicles' proven way, but the
-     feel (the camera, the rates, the sounds) needs the owner's hands on it, and the numbers of the Spec
-     are there to be tuned.
+  1. No player has flown it. From the server's side it flies in the engine as it does in the test, and
+     the one difference found (a roof's edge) was a fault of the model, not of the engine. The pilot's
+     prediction has run only in the test; the feel (the camera, the rates, the sounds) needs the owner's
+     hands on it, and the numbers of the Spec are there to be tuned.
   2. It passes through players, vehicles and props. Needed before a match: rotor and hull against
      vehicles and buildings (the server's traces can take them; the client must then be corrected, as a
      ram is), and what a rotor does to a man under it.
@@ -1357,17 +1381,18 @@ guesses.
   5. A sped-up or stalled pilot: handled as for a driver (the command budget; with no commands for half
      a second it holds itself), but a pilot who disconnects in the air leaves an engine-out landing for
      his passengers.
-  The transport helicopter (next, cheaper work): the art on the vehicles' library (a rotor bone and a
-  blur disc swapped in at speed; the wreck), the seats' places and exits from rig.json, doors as a
-  sequence, passengers who drop out at a hover (and fast-rope later), the cabin's load felt in the lift
-  (Env.load is there), rotor-wash dust under it on the client (the height is known), the fence, hull
-  and rotor against things, the factory's design and price (st_factory, the vehicles engineer's
-  ST_VEH_HELI), bots as passengers (8.10.7's seats work as they are).
-  The gunship: the same flight with its own Spec (lighter, quicker), a chin gun as the framework's
-  turret (the gunner's seat lays it: TurretStepOf and Fire work on a helicopter unchanged, the muzzle
-  rides the hull; the door guns of the stand-in already fire through that code), rockets as the cannon's shell fired along the nose, heat and ammunition from M3's
-  item 4, and an answer on the ground: the tank commander's MG and the MG tower reach it today; a
-  guided missile is the open design question.
+  The transport helicopter (next, cheaper work): the art on the vehicles' library (a rotor bone and a blur
+  disc swapped in at speed; the wreck), the seats' places and exits from rig.json, doors as a sequence,
+  passengers who drop out at a hover (and fast-rope later), the cabin's load felt in the lift (Env.load is
+  there), rotor-wash dust under it on the client (the height is known), the fence, hull and rotor against
+  things, the factory's design and price (st_factory, the vehicles engineer's ST_VEH_HELI), bots as
+  passengers (8.10.7's seats work as they are).
+  The gunship: the same flight with its own Spec (lighter, quicker), a chin gun as the framework's turret
+  (the gunner's seat lays it: TurretStepOf and Fire work on a helicopter unchanged, the muzzle rides the
+  hull; the stand-in's door guns are rows of that same code; none has been fired in a game yet), rockets
+  as the cannon's shell fired along the nose, heat and ammunition from M3's item 4, and an answer on the
+  ground: the tank commander's MG and the MG tower are what could reach it today (untried); a guided
+  missile is the open design question.
 
 
      Armour      none [default]; Kevlar 50 [R1]

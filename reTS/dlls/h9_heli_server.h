@@ -284,14 +284,14 @@ bool CH9Vehicle::AirWreckFall()
 
 // ---- for tests and demos: the server's console ------------------------------------------------------------------------------------
 
-static CH9Vehicle* H9Heli_Arg(int n)
+static CH9Vehicle* H9Heli_Arg(int n, bool wreckToo = false)
 {
 	if (CMD_ARGC() <= n)
 		return NULL;
 	const int index = strcmp(CMD_ARGV(n), "last") == 0 ? s_heliLast : atoi(CMD_ARGV(n));
 	edict_t* ent = index > gpGlobals->maxClients && index < gpGlobals->maxEntities ? INDEXENT(index) : NULL;
 	CH9Vehicle* v = ent && !ent->free && ent->pvPrivateData ? VehicleOf(CBaseEntity::Instance(ent)) : NULL;
-	return v && v->IsAir() && !v->IsWreck() ? v : NULL;
+	return v && v->IsAir() && (wreckToo || !v->IsWreck()) ? v : NULL;
 }
 
 // h9_heli_spawn <x> <y> <z> [yaw] [side] [air]: a helicopter on the ground under that point; with "air", where it is put.
@@ -360,26 +360,28 @@ static void H9Heli_CmdDemo()
 	v->AirHeld(true, 0, -1, true);
 }
 
-// h9_heli_state <helicopter>: one line of where it is and how it flies (a test's telemetry, through rcon).
+// h9_heli_state <helicopter>: one line of where it is and how it flies (a test's telemetry, through rcon). A wreck answers too, and
+// says so: what ended it is "hurt by" (its own number: a crash).
 static void H9Heli_CmdState()
 {
-	CH9Vehicle* v = H9Heli_Arg(1);
+	CH9Vehicle* v = H9Heli_Arg(1, true);
 	if (!v)
 	{
 		g_engfuncs.pfnServerPrint("h9_heli_state: none\n");
 		return;
 	}
-	v->AirSay("h9_heli_state", gpGlobals->time, "");
+	v->AirSay("h9_heli_state", gpGlobals->time, v->IsWreck() ? "; WRECK" : "");
 }
 
 void CH9Vehicle::AirSay(const char* what, float t, const char* tail)
 {
 	const h9heli::Body& b = m_air.b;
 	char line[360];
+	CBaseEntity* pBy = m_hLastAttacker; // who last hurt it (itself: a crash), for a test to tell a crash from a shot
 	snprintf(line, sizeof(line), "%s %d: t %.2f at %.1f %.1f %.1f vel %.0f %.0f %.0f yaw %.1f pitch %.1f roll %.1f coll %.2f rotor %.2f %s"
-		" health %.0f seats %x ceiling %.0f; step %.1f us (%d steps)%s\n", what, entindex(), t, b.origin.x, b.origin.y, b.origin.z, b.vel.x, b.vel.y,
-		b.vel.z, b.yaw, b.pitch, b.roll, b.collective, b.rotor, b.grounded ? "down" : "up", pev->health, (int)Occupied(), AirEnv().ceiling,
-		m_air.steps ? m_air.stepSeconds / m_air.steps * 1e6 : 0.0, m_air.steps, tail);
+		" health %.0f seats %x ceiling %.0f; step %.1f us (%d steps); hurt by %d%s\n", what, entindex(), t, b.origin.x, b.origin.y, b.origin.z, b.vel.x,
+		b.vel.y, b.vel.z, b.yaw, b.pitch, b.roll, b.collective, b.rotor, b.grounded ? "down" : "up", pev->health, (int)Occupied(), AirEnv().ceiling,
+		m_air.steps ? m_air.stepSeconds / m_air.steps * 1e6 : 0.0, m_air.steps, pBy ? pBy->entindex() : 0, tail);
 	g_engfuncs.pfnServerPrint(line);
 }
 

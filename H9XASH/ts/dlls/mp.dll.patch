@@ -1460,3 +1460,45 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : 4e8bf25800a18fb39b7a4645ad0b2d15
     mp.dll SHA256 : EC5B04B5C324346393701E002246CEE44C1A603729E3F39ACEB0E91963D6AD71
+
+115. Strategy's helicopter: the flight (M4's feasibility spike; 2026-12-18; docs\STRATEGY.txt 8.11, docs\COMMANDS.txt; with client.dll
+   item 220; branch strategy-mode)
+   A helicopter is one more type of the vehicle framework: h9_veh_heli, TYPE_HELI (6), drive DRIVE_AIR. A stand-in transport: six seats
+   (Pilot, Co-pilot, two Door gunners with an MG each, fired along their look as the tank commander's is, two Passengers), hull 600 and
+   plates 1/1/0, bullets x0.5. Its seats, the use key, the crew's messages, damage by facing, the wreck and every h9_veh_ command are the
+   framework's, unchanged.
+   dlls/h9_heli_move.h (new; no engine; the pilot's client and tests/heli_test.cpp run it too): the flight. Spec (its numbers), Body
+   (place, velocity, attitude and rates, collective, rotor), Input (the keys and the look, whole numbers), FlyStep: the rotor's spool
+   (4 s), the assist (W/S/A/D lean it, no key leans against the drift to a hover, jump and duck ask a vertical speed, the nose follows
+   the look at 115 degrees a second at most, a lean limit and a flare near the ground), lift along the rotor's axis with the ground
+   cushion, clean air at speed, the ceiling and its own downwash, drag by the body's axes, the travel of three boxes of the large hull
+   with what they meet, the skids on the ground (a landing is the middle box, upright; the nose or the boom on the ground is a strike),
+   four rotor-tip rays, the engine out (the rotor windmills; one pull of jump cushions the landing). A step longer than 16 ms is flown
+   in equal parts and every lag is stepped exactly. Events and DamageOf: what a landing, a strike, a scrape and a tip in the map cost.
+   The wire (H9HeliSt, 62 bytes, floats as they are) and the Predictor (h9veh::Predictor's rule for this body).
+   dlls/h9_heli_server.h (new; included at the end of h9_vehicle.cpp, CH9Vehicle's Air* members): AirSpawn (on the ground under it,
+   the ceiling 1,300 under the sky over it, or h9_heli_ceiling), AirStep (one step for each of the pilot's commands, by the command's
+   length, his keys and his look; the think's with none; the engine out when the framework says so; a crash's damage through
+   TakeDamage, blamed on the pilot, fatal past the thresholds), AirSendState (H9HeliSt to the pilot alone, unreliable, twenty times a
+   second in flight, five at rest), AirAnimate (the rotor's sequence at the rotor's speed), AirSounds (the rotor's loop),
+   AirWreckFall (a wreck in the air falls, turning, trailing smoke). It meets the map and its brushes only. The cvar h9_heli_ceiling;
+   the server commands h9_heli_spawn, h9_heli_fly, h9_heli_demo and h9_heli_state (tests and demos with nobody aboard; the state's
+   line says who last hurt it, and a wreck answers too).
+   dlls/h9_vehicle_calc.h: TYPE_HELI, DRIVE_AIR, MakeHeli and its row. dlls/h9_vehicle.cpp: the hooks, each marked h9_heli_server.h (the
+   include, the message, the class block, LINK_ENTITY_TO_CLASS, Spawn, WreckThink, StepBody, CmdStart, DriverCmd, SendState, Animate,
+   Sounds, Init). The pilot's look rides usercmd_t impact_position[1] (the tag rides [0]). No engine change, no delta.lst change.
+   tests/heli_test.cpp (new): 138 checks, PASS (8.11.6). tests/vehicle_test.cpp and vehicle_move_test.cpp skip the row where they
+   drive every type on the ground. tools\make-vehicle-sounds.py: heli_rotor.wav. Its stand-in model: export-weapons\strategy\vehicles\heli.
+   FLOWN FROM THE SERVER'S SIDE on h9_st_rustwater (a -dedicated server, nobody aboard, the map's twelve bots playing; docs\STRATEGY.txt
+   8.11.6): it takes off, climbs, hovers, turns, flies ahead, back and sideways, brakes itself, and lands unhurt on the flat and on a
+   slope; a step cost 17 to 19 microseconds there. That flight found a fault, mended in this change: coming down with its middle
+   beside a roof's edge and its nose over the roof, the nose's box met the roof at the full sink (the flare looked only under the
+   middle) and was charged as a wall struck, 550 of its 1,050, and it hung there neither landed nor flying. Now HeightOver gives the
+   least clearance of its three boxes too (a line down under each), which the flare, the lean near the ground and the standing test
+   fly by, and Stands(): a body come down level (within 8 degrees) on the nose's or the boom's box stands there as on its skids;
+   nose first is still a strike. tests/heli_test.cpp TestLedge fails on the code as it was (struck 360, 550) and passes now.
+   Not tested in the engine yet: that change, people aboard, the door guns, a crash with people aboard, the map's far edge, a
+   pilot's client. Built from the shared tree (the other engineers' work then under way is in it). The Linux mp.so is not built here.
+   NOT DEPLOYED BY THIS COMMIT: the mp.dll in H9XASH is another change's build (the Size, SHA256 and MD5 at the top are its own); it was
+   built from the shared tree, so it carries this change as the tree had it then (without the roof's-edge part). This change's own pair with client.dll is
+   installed after the next test run; its hashes are added then.
