@@ -44,6 +44,7 @@
    *.ini                      rcbot's own configuration
 
  docs\COMMANDS.txt            every console command this plugin provides
+ docs\strategy\               the Strategy guides (start at STRATEGY_OVERVIEW.txt)
 
 
 ===============================================================================
