@@ -79,7 +79,8 @@ area and the base income. It is not a spawn point, and it has 8000 health. Its l
  * The truck can pack up (st_truck_deploy, 10 seconds) and drive: from the BUILD tab or .undeploy / .deploy. While packed it
    has no seat, no build area and no income, and frames outside every other build area stop being built. It deploys only
    stopped, on ground within 15 degrees of flat, 2500 or more from enemy buildings and outside enemy-held zones. Only you can
-   drive it.
+   drive it. You deploy or pack it up only AT the truck: from its driver's seat, or standing within 300 units of it
+   (st_truck_deploy_reach); from anywhere else the tab and the command answer "Go to the command truck first". BUILT, UNTESTED.
 
 CAMERA CONTROLS (the view is high over the map looking down, 60 degrees by default, toward the enemy)
 

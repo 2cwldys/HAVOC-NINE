@@ -16,7 +16,8 @@
  *     iparam1   the entity the torch's stroke touched along his look, within 96 units of his eye (0: the world or nothing)
  *     iparam2   1 a stroke of the torch, 2 a press of the kit (dlls\ts_weapon_info.h TS_STWORK_*)
  *     origin    the point the stroke touched; bparam1 1 when it touched something
- * A stroke on an entity is st_build_work(id, ent, 0): st_build decides whether it counts (his side's frame or damaged building,
+ * A stroke is st_build_work(id, ent, 0) (ent 0 when it touched no entity: st_build then finds the building along his look itself, as
+ * a tank trap, which is not solid, is never touched): st_build decides whether it counts (his side's frame or damaged building,
  * within st_eng_range, in play) and how fast (rate 0: st_build_eng_rate for an Engineer, 100 for anyone else), and holds the
  * stroke for 0.3 seconds, longer than the torch's 0.2 between strokes. A stroke on a vehicle (h9_veh_*, M3) is st_vehicle_repair(id,
  * ent) instead: st_vehicles repairs his side's vehicle at st_repair_rate_vehicle a second (8.2). A press of the kit is st_build_menu(id): st_build opens
@@ -104,19 +105,17 @@ public fw_playback(flags, invoker, eventid, Float:delay, Float:origin[3], Float:
 	}
 	if (i2 == TL_TORCH)
 	{
-		if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1))
+		if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1) && is_vehicle(i1))
 		{
-			if (is_vehicle(i1))
+			if (g_have_veh)
 			{
-				if (g_have_veh)
-				{
-					st_vehicle_repair(invoker, i1);
-				}
+				st_vehicle_repair(invoker, i1);
 			}
-			else if (g_have_build)
-			{
-				st_build_work(invoker, i1, 0);
-			}
+		}
+		else if (g_have_build)
+		{
+			// a building it touched; else (the world, nothing, a tank trap no trace meets) st_build looks along his look itself
+			st_build_work(invoker, (i1 > g_maxplayers && b1 != 0 && pev_valid(i1)) ? i1 : 0, 0);
 		}
 	}
 	else if (i2 == TL_KIT && g_have_build)

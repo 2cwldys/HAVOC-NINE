@@ -50,7 +50,7 @@ test("the include turns into JavaScript, every rule there", () => {
     "St_DesignOverheat", "St_DesignBuildSecs", "St_DesignArmour", "St_HasResearch", "St_DesignCheck", "St_DesignSame", "St_DesignChanges",
     "St_DesignCopy", "St_DesignSet", "St_StockDesign", "St_StockOf", "St_VehOverallCap", "St_VehCapOk", "St_QueueRoom", "St_BuildLeft", "St_BuildPct",
     "St_RequestWhy", "St_RequestLives", "St_ReserveAllows", "St_RefitPrice", "St_RefitRefund", "St_RefitNeedsApproval", "St_RefitSecs", "St_RefitAllowed",
-    "St_TruckDeployWhy", "St_TruckUndeployWhy", "St_TruckStep", "St_TruckHQ", "St_TruckMoves", "St_TruckDriver", "St_VehSeats", "St_VehSeatRole",
+    "St_TruckDeployWhy", "St_TruckUndeployWhy", "St_TruckReachWhy", "St_TruckStep", "St_TruckHQ", "St_TruckMoves", "St_TruckDriver", "St_VehSeats", "St_VehSeatRole",
     "St_AiSeat", "St_AiSeatOf"]) {
     assert.equal(typeof R[f], "function", f);
   }
@@ -228,6 +228,12 @@ test("the command truck (8.8): the commander deploys it stopped, on level ground
   assert.equal(R.St_TruckUndeployWhy(true, R.ST_TRUCK_DEPLOYED), R.ST_TDEP_OK);
   assert.equal(R.St_TruckUndeployWhy(true, R.ST_TRUCK_DRIVING), R.ST_TDEP_BUSY);
   assert.equal(R.St_TruckUndeployWhy(false, R.ST_TRUCK_DEPLOYED), R.ST_TDEP_COMMANDER);
+  // where from (the owner's rule): aboard, or within st_truck_deploy_reach of its box; 0 lifts it
+  assert.equal(R.St_TruckReachWhy(true, 5000, 300), R.ST_TDEP_OK, "the driver deploys from inside");
+  assert.equal(R.St_TruckReachWhy(false, 300, 300), R.ST_TDEP_OK, "at the edge of the reach");
+  assert.equal(R.St_TruckReachWhy(false, 301, 300), R.ST_TDEP_FAR, "from across the base");
+  assert.equal(R.St_TruckReachWhy(false, 9000, 0), R.ST_TDEP_OK, "st_truck_deploy_reach 0: from anywhere");
+  assert.equal(R.ST_TDEP_COUNT, 8);
   // the clock: st_truck_deploy seconds each way
   assert.equal(R.St_TruckStep(R.ST_TRUCK_DEPLOYING, 9999, 10000), R.ST_TRUCK_DEPLOYING);
   assert.equal(R.St_TruckStep(R.ST_TRUCK_DEPLOYING, 10000, 10000), R.ST_TRUCK_DEPLOYED);

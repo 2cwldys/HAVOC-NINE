@@ -675,6 +675,9 @@ guesses.
   * Only the commander can drive it. Any teammate can take the gunner seat or the two passenger seats.
   * It can deploy only on ground within 15 degrees of flat, at least st_truck_enemy_gap (2500) from enemy
     buildings, and not in a zone the enemy holds.
+  * FROM THE TRUCK ONLY (the owner's rule, 2026-12-19): the commander deploys or packs it up aboard it (the
+    driver from his seat) or standing within st_truck_deploy_reach (300) units of it, never from across the
+    map (the Strategy window's and the menus' Deploy refuse him: "Go to the command truck first").
   * DESTROYED:
       - With st_win_truck 1 (the default), the side loses (section 13).
       - With st_win_truck 0, the side can buy a new one at a finished Vehicle Factory for
@@ -1077,7 +1080,7 @@ guesses.
   st_truck (st_truck_register, st_truck_alive, st_truck_ent: the win target, the radar's, the view's); 8000 in
   all; no damage outside play. Only the commander drives it (h9_veh_driver; nobody while the chair is empty;
   a driver who is no longer the commander is put out). .deploy / .undeploy (st_truck_deploy, the Command page)
-  take st_truck_deploy seconds: it deploys only stopped, on ground within st_truck_slope (15) degrees of level,
+  take st_truck_deploy seconds, asked aboard it or within st_truck_deploy_reach (300) of it: it deploys only stopped, on ground within st_truck_slope (15) degrees of level,
   st_truck_enemy_gap from enemy buildings and not in a zone the enemy holds. Deployed it holds still and is
   the HQ: the command view (st_command: the use key on it, as before; the view's use key no longer seats him),
   the build area's centre and the income (st_truck_report). From the start of a pack-up until it deploys
@@ -2697,6 +2700,8 @@ countdown.
   st_truck_deploy              10     seconds to deploy or undeploy the truck                         live
   st_truck_enemy_gap           2500   the truck cannot deploy this close to enemy buildings           live
   st_truck_slope               15     the truck cannot deploy on ground steeper than this, degrees    live
+  st_truck_deploy_reach        300    the commander deploys or packs it up aboard it or within this   live
+                                      of it (0: from anywhere)
   st_truck_vehicle             1      1: the drivable h9_veh_truck; 0: M1's static truck (8.10.9)     live
   st_factory                   1      0: no factory work, requests or refits (8.10.9)                 live
   st_veh_request_time          120    seconds a request waits for the commander (0 for ever)          live

@@ -8224,6 +8224,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees
+ st_truck_deploy_reach     300        the commander deploys or packs it up
+                                      only aboard it or within this of it
+                                      (0: from anywhere)
 
  DISCORD ADVERTS  (ts_advertise.amxx, configs\ts_advertise.cfg)
 

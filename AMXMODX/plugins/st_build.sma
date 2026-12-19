@@ -245,7 +245,7 @@ new Float:g_truck_until[3];  // when a deploy or undeploy ends
 new g_truck_driver[3];       // the h9_veh_driver value last set (who may drive: the commander; -1 nobody)
 new bool:g_truck_dead[3];    // its destruction was told
 new bool:g_have_veh = true;  // st_vehicles is loaded (st_vehicle_spawn); cleared by the native filter
-new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope;
+new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope, g_cv_truck_reach;
 #define SB_GUARD_MAX 8
 new g_guard[SB_MAX][SB_GUARD_MAX];   // a barracks' guards: msscript soldier entities (they stay when it falls, and do not come back)
 new g_cv_guards, g_cv_guards_max, g_cv_guard_cost;
@@ -463,6 +463,7 @@ public plugin_init()
 	g_cv_truck_deploy = register_cvar("st_truck_deploy",          "10");     // seconds to deploy or undeploy the command truck (8.8)
 	g_cv_truck_gap    = register_cvar("st_truck_enemy_gap",       "2500");   // it deploys no nearer an enemy building than this
 	g_cv_truck_slope  = register_cvar("st_truck_slope",           "15");     // and on ground no steeper than this, degrees
+	g_cv_truck_reach  = register_cvar("st_truck_deploy_reach",    "300");    // the commander deploys or packs it up aboard, or within this of it (0: anywhere)
 
 	register_srvcmd("st_cost", "srv_cost", -1, "<kind> <cost> <health> <build seconds> <cap> - STRATEGY: a building's numbers");
 	register_clcmd("say .build", "cmd_build");
@@ -775,6 +776,13 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	engfunc(EngFunc_SetSize, ent, mins, maxs);
 	engfunc(EngFunc_SetOrigin, ent, org);
 	set_pev(ent, pev_takedamage, 1.0);
+	// its footprint along its own yaw (half x, half y, height), for reTS's oriented boxes (the vehicles' and the helicopter's step):
+	// mins and maxs are the box round the turned footprint, larger than the building at a yaw off the four axes
+	new Float:foot[3];
+	foot[0] = g_khx[kind];
+	foot[1] = g_khy[kind];
+	foot[2] = g_khz[kind];
+	set_pev(ent, pev_vuser1, foot);
 	if (kind == ST_KIND_TOWER)
 	{
 		set_pev(ent, pev_controller_0, 0);
@@ -869,6 +877,23 @@ build_skin(s, stage)
 	return St_StageSkin(stage);
 }
 
+/// A building's solidity, and the engine told of it. The engine files an entity among the solid ones only as it is LINKED (SetOrigin,
+/// SetSize: SV_LinkEdict), and leaves a SOLID_NOT one out of them: an st_building is made SOLID_NOT and linked, so setting its solid
+/// later without linking it again left every building, frame and barricade out of every trace and every body's way (the torch's stroke
+/// touched nothing, bullets and players went through). So a change of solid is linked again here, where it is made; and a wreck
+/// going SOLID_NOT is taken out of the solid list the same way.
+set_solid(ent, solid)
+{
+	if (pev(ent, pev_solid) == solid)
+	{
+		return;
+	}
+	set_pev(ent, pev_solid, solid);
+	new Float:org[3];
+	pev(ent, pev_origin, org);
+	engfunc(EngFunc_SetOrigin, ent, org);
+}
+
 /// How a building looks: a frame (or a frame being razed) see-through in its side's colour; finished, solid; a wreck, its wrecked skin.
 look(s)
 {
@@ -880,11 +905,11 @@ look(s)
 		set_pev(ent, pev_renderfx, SB_FX_NONE);
 		set_pev(ent, pev_renderamt, 255.0);
 		set_pev(ent, pev_skin, build_skin(s, 3));
-		set_pev(ent, pev_solid, SB_SOLID_NOT);
+		set_solid(ent, SB_SOLID_NOT);
 		return;
 	}
 	// A tank trap stops vehicles, not men (6.1): men walk through it, and only blasts reach it.
-	set_pev(ent, pev_solid, g_kind[s] == ST_KIND_HEDGEHOG ? SB_SOLID_NOT : SB_SOLID_BBOX);
+	set_solid(ent, g_kind[s] == ST_KIND_HEDGEHOG ? SB_SOLID_NOT : SB_SOLID_BBOX);
 	if (frame)
 	{
 		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
@@ -1906,7 +1931,22 @@ bool:at_truck(id)
 /* ---- the drivable command truck (M3, 8.8) ------------------------------------------------------------------------------- */
 
 new const g_tdep_why[ST_TDEP_COUNT][] = { "", "Only the commander deploys the truck.", "The truck is busy deploying or packing up.",
-	"Stop the truck first.", "The ground is too steep to deploy.", "Too near an enemy building to deploy.", "Not in a zone the enemy holds." };
+	"Stop the truck first.", "The ground is too steep to deploy.", "Too near an enemy building to deploy.", "Not in a zone the enemy holds.",
+	"Go to the command truck first: get in, or stand beside it." };
+
+/// How far a player's feet are from an entity's box (0 inside it), in three dimensions.
+Float:box_dist(id, ent)
+{
+	new Float:a[3], Float:b[3], Float:p[3], Float:d[3];
+	pev(id, pev_origin, p);
+	pev(ent, pev_absmin, a);
+	pev(ent, pev_absmax, b);
+	for (new k = 0; k < 3; k++)
+	{
+		d[k] = floatmax(floatmax(a[k] - p[k], p[k] - b[k]), 0.0);
+	}
+	return floatsqroot(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+}
 
 /// Whether a side's command truck stands (the vehicle, or M1's static one).
 bool:truck_standing(side)
@@ -2103,6 +2143,16 @@ truck_toggle(id)
 	new bool:cmdr = st_is_commander(id);
 	new st = g_truck_state[side];
 	new Float:secs = floatmax(get_pcvar_float(g_cv_truck_deploy), 0.0);
+	// the owner's rule: from the truck itself, aboard (the driver deploys from inside) or standing beside it
+	if (cmdr)
+	{
+		new where = St_TruckReachWhy(st_vehicle_seat(id) == ent, floatround(box_dist(id, ent)), get_pcvar_num(g_cv_truck_reach));
+		if (where != ST_TDEP_OK)
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Truck", "", "%s", g_tdep_why[where]);
+			return;
+		}
+	}
 	if (st == ST_TRUCK_DEPLOYED || !cmdr)
 	{
 		new why = St_TruckUndeployWhy(cmdr, st);
@@ -3745,7 +3795,14 @@ public nat_build_work(plugin, params)
 	{
 		return 0;
 	}
-	new s = slot_of(ent);
+	// The stroke's entity, else what stands along his look within reach (aim_slot's box scan): a tank trap is not solid (men walk
+	// through it), so no trace touches it, and a stroke that met the world just short of a building's edge still counts.
+	new s = (ent > g_maxplayers) ? slot_of(ent) : -1;
+	if (s < 0)
+	{
+		s = aim_slot(id, get_pcvar_float(g_cv_eng_range), st_side(id));
+		ent = (s >= 0) ? g_ent[s] : 0;
+	}
 	if (s < 0 || g_side[s] != st_side(id) || g_state[s] == ST_BSTATE_WRECK || g_state[s] == ST_BSTATE_RAZING)
 	{
 		return 0;

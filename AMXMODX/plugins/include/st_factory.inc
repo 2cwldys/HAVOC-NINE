@@ -1255,7 +1255,8 @@ stock bool:St_RefitAllowed(const from[], const to[])
 #define ST_TDEP_SLOPE        4    // the ground is steeper than 15 degrees (st_truck_slope)
 #define ST_TDEP_ENEMY        5    // within st_truck_enemy_gap of an enemy building
 #define ST_TDEP_ENEMYZONE    6    // in a zone the enemy holds
-#define ST_TDEP_COUNT        7
+#define ST_TDEP_FAR          7    // he is neither aboard it nor within st_truck_deploy_reach of it
+#define ST_TDEP_COUNT        8
 
 #define ST_TRUCK_STOPPED     20   // a truck slower than this, units a second, is stopped
 
@@ -1296,6 +1297,19 @@ stock St_TruckDeployWhy(bool:commander, tstate, speed, normal, least, enemy, gap
 		return ST_TDEP_ENEMYZONE;
 	}
 	return ST_TDEP_OK;
+}
+
+/*
+ * Whether he is where the truck is deployed or packed up from (8.8, the owner's rule): aboard it (the driver's seat, or any seat), or
+ * standing within reach units of its box (dist, the nearest point of its box from his feet; reach 0 or less: from anywhere).
+ */
+stock St_TruckReachWhy(bool:aboard, dist, reach)
+{
+	if (aboard || reach <= 0 || dist <= reach)
+	{
+		return ST_TDEP_OK;
+	}
+	return ST_TDEP_FAR;
 }
 
 /// Whether the truck may pack up: asked by the commander while it is deployed.

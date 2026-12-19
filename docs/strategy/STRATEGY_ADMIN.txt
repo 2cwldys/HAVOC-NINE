@@ -97,7 +97,7 @@ VEHICLES AND THE LANCE
   st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
   heat: st_veh_heat_warn 80, st_veh_overheat_time 4, st_veh_throttle_heat 2; stalls: st_veh_stall_time 3
   artillery: st_arty_deploy 6, st_arty_min 2000, st_arty_max 10000, st_arty_damage 300, st_arty_radius 400, st_arty_rate 6
-  truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_vehicle 1 (0: a static truck)
+  truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_deploy_reach 300 (deploy aboard or this near it; 0 anywhere), st_truck_vehicle 1 (0: a static truck)
   st_barrage 1 (the Lance), st_barrage_cost 600, st_barrage_cooldown 240, and the strike's shape (st_barrage_beams,
   _radius, _damage, _blast)
 

@@ -619,7 +619,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 49 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 50 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -668,6 +668,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tower_range` | `1500` | the MG Tower's range |
 | `st_tower_rate` | `8` | the MG Tower's rounds a second |
 | `st_truck_deploy` | `10` | seconds to deploy or pack up the truck |
+| `st_truck_deploy_reach` | `300` | the commander deploys or packs it up only aboard it or within this of it (0: from anywhere) |
 | `st_truck_enemy_gap` | `2500` | it deploys no nearer an enemy building |
 | `st_truck_slope` | `15` | nor on ground steeper than this, degrees |
 | `st_truck_vehicle` | `1` | 1: the drivable h9_veh_truck (only the commander drives it; deployed it is the HQ); 0: M1's static truck |
