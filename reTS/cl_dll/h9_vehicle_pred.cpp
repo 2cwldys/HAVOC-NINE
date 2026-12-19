@@ -14,6 +14,8 @@
 #include "usercmd.h"
 #include "in_buttons.h"
 #include "parsemsg.h"
+#include "cl_entity.h"
+#include "com_model.h"
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_pred.h"
 #include "h9_heli_pred.h" // a helicopter (DRIVE_AIR) takes these entry points over: its own flight and predictor (client.dll item 220)
@@ -146,9 +148,59 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 
 } // namespace
 
+int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const V3& at, float reach, Other* out, int max);
+
+// The map's set pieces the server's step meets as hulls (h9_vehicle_move.h PropOther; client.dll item 262): every entity in this
+// frame's packet whose model is one of the table's (st_prop's wrecks, girders and slabs, the tank traps), found twice a second.
+namespace
+{
+const int STATICS = 512;
+Other s_statics[STATICS];
+int s_nStatics = 0;
+float s_staticsAt = -1;
+void ListStatics()
+{
+	const float now = gEngfuncs.GetClientTime();
+	if (s_staticsAt >= 0 && now >= s_staticsAt && now < s_staticsAt + 0.5f)
+		return;
+	s_staticsAt = now;
+	s_nStatics = 0;
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (!me)
+		return;
+	for (int i = gEngfuncs.GetMaxClients() + 1; i < 8192 && s_nStatics < STATICS; i++)
+	{
+		cl_entity_t* e = gEngfuncs.GetEntityByIndex(i);
+		if (!e)
+			break;
+		if (!e->model || e->curstate.messagenum != me->curstate.messagenum || e->curstate.modelindex == 0)
+			continue;
+		const float angles[3] = {e->curstate.angles[0], e->curstate.angles[1], e->curstate.angles[2]};
+		if (PropOther(e->model->name, Make(e->curstate.origin[0], e->curstate.origin[1], e->curstate.origin[2]), angles, i, s_statics[s_nStatics]))
+			s_nStatics++;
+	}
+}
+} // namespace
+
 // The other vehicles and wrecks in pmove's physents, as the server's step meets them (h9_vehicle.cpp OthersNear): nearest first,
-// `self` left out. The helicopter's prediction asks it too (h9_heli_pred.cpp).
+// `self` left out; then the map's set pieces near it while there is room. The helicopter's prediction asks it too (h9_heli_pred.cpp).
 int H9VehPred_Others(struct playermove_s* pm, int self, const V3& at, float reach, Other* out, int max)
+{
+	if (max > MAX_OTHERS)
+		max = MAX_OTHERS;
+	int n = H9VehPred_OthersOfVehicles(pm, self, at, reach, out, max);
+	ListStatics();
+	for (int i = 0; i < s_nStatics && n < max; i++)
+	{
+		const Other& o = s_statics[i];
+		const float d = sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y));
+		if (d <= reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth) && fabsf(o.origin.z - at.z) <= 512.0f)
+			out[n++] = o;
+	}
+	return n;
+}
+
+int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const V3& at, float reach, Other* out, int max)
 {
 	int n = 0;
 	float dist[MAX_OTHERS];

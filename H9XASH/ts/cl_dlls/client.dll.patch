@@ -3157,3 +3157,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    dlls/h9_vehicle_move.h is compiled in: a ground surface (41 degrees or flatter) is no wall to the step's rays, and they lean with the
    hull (mp.dll change 143 says why). The driver's own screen climbs where the server does.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+262. The driver's prediction meets the map's wrecks, girders, slabs and tank traps as the server does (2026-12-19; with mp.dll change 144;
+   branch strategy-mode)
+   h9_vehicle_pred.cpp ListStatics: twice a second, every entity in this frame's packet whose model is one of h9_vehicle_move.h's set
+   pieces (PropOf) as a hull; H9VehPred_Others gives them to the step (and the helicopter's) after the vehicles, so the driver's own
+   screen stops where the server does.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

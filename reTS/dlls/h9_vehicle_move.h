@@ -309,6 +309,61 @@ inline float Sweep(const Hull& a, const V3& move, const Hull& b, V3& normal, boo
 	return 0;
 }
 
+// ---- the map's set pieces: wrecks, girders, slabs, tank traps (mp.dll change 144, client.dll item 262) -------------------------------
+// A map's static props (st_build's st_prop: a model, not solid, not shot; the map's CLIP box blocks men, not the vehicles' rays, which
+// are point traces) and the tank trap (a hedgehog: men walk through it, vehicles do not) are met by the step as wrecks: oriented boxes
+// by their model's size (export-map's plan.mjs PROPS and BARRICADES: length, width, height), at their yaw, a wreck on its side lifted
+// by half its width as the map stands it. The owner: "Some vehicles are driving through the mapped destroyed tanks".
+struct PropSize
+{
+	const char* model;
+	float len, wid, h;
+	bool wreck; // a burnt vehicle: on its side it stands lifted
+};
+inline const PropSize* PropOf(const char* model)
+{
+	static const PropSize s_props[] = {
+		{"models/h9/strategy/st_tank_wreck.mdl", 392, 184, 112, true}, {"models/h9/strategy/st_apc_wreck.mdl", 297, 152, 108, true},
+		{"models/h9/strategy/st_truck_wreck.mdl", 352, 126, 137, true}, {"models/h9/strategy/st_arty_wreck.mdl", 387, 134, 130, true},
+		{"models/h9/strategy/st_buggy_wreck.mdl", 213, 108, 95, true}, {"models/h9/strategy/st_orecar.mdl", 96, 104, 60, false},
+		{"models/h9/strategy/st_pipe.mdl", 256, 77, 77, false}, {"models/h9/strategy/st_pipe_broken.mdl", 211, 122, 77, false},
+		{"models/h9/strategy/st_girder.mdl", 388, 28, 46, false}, {"models/h9/strategy/st_girder_twisted.mdl", 388, 51, 51, false},
+		{"models/h9/strategy/st_slab_a.mdl", 256, 128, 24, false}, {"models/h9/strategy/st_slab_b.mdl", 256, 128, 24, false},
+		{"models/h9/strategy/st_towershell.mdl", 46, 165, 256, false}, {"models/h9/strategy/st_stackcrown.mdl", 196, 73, 194, false},
+		{"models/h9/strategy/st_hedgehog.mdl", 48, 43, 39, false},
+	};
+	if (!model)
+		return nullptr;
+	for (const PropSize& p : s_props)
+	{
+		const char *a = p.model, *b = model;
+		while (*a && *a == *b)
+			a++, b++;
+		if (!*a && !*b)
+			return &p;
+	}
+	return nullptr;
+}
+// The prop's hull as the step meets it (false: no prop of the table). angles: pitch, yaw, roll, as the entity's.
+inline bool PropOther(const char* model, const V3& origin, const float angles[3], int ent, Other& o)
+{
+	const PropSize* p = PropOf(model);
+	if (!p)
+		return false;
+	const float r = angles[2] * RAD, sr = fabsf(sinf(r)), cr = fabsf(cosf(r));
+	const float lift = p->wreck && fabsf(angles[2]) > 45 ? p->wid / 2 * sr : 0;
+	o = Other();
+	o.origin = Make(origin.x, origin.y, origin.z - lift - 8); // from a little under the ground, as the map's clip box
+	o.yaw = angles[1];
+	o.halfLength = p->len / 2;
+	o.halfWidth = (p->wid * cr + p->h * sr) / 2;
+	o.height = p->wid * sr + p->h * cr + 8;
+	o.mass = WRECK_MASS;
+	o.ent = ent;
+	o.wreck = true;
+	return true;
+}
+
 // The other vehicles near a body for one step (World::Others), kept through the step.
 struct Near
 {

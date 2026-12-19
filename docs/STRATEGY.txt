@@ -998,6 +998,14 @@ guesses.
   still stops it. Tests: vehicle_move_test.cpp TestSurfaces, on a map of brushes solid to every trace as the engine's are (each type
   over a seam between two ground brushes at speed, over a curb a little under its step, up a 22-degree ramp onto a deck, stopped at
   the deck's wall and never in a brush).
+  THE MAP'S SET PIECES (mp.dll change 144, client.dll item 262): the owner saw vehicles drive through Rustwater's burnt tanks. Those
+  are st_prop models (st_build stands them not solid; the map's CLIP box under each blocks men, but CLIP is in the hulls a man and the
+  large hull use, not in a point trace, and the vehicles' rays are point traces), and the tank trap (a hedgehog: men walk through it
+  on purpose). The step now meets each as a wreck's hull: an oriented box of its model's size (plan.mjs PROPS and BARRICADES; a table
+  in h9_vehicle_move.h, PropOf), at its yaw, a wreck on its side as the map lifts it. The server lists them once a second from the
+  edicts (st_prop, and st_building of kind 8 that is no wreck); the driver's client from the entities in its packet, twice a second; the
+  helicopter and the AI pilot meet them the same way (the drive net already keeps 150 clear of every set piece). A set piece no lower
+  than a man's step is solid too (a slab 24 high stops a tank; it used to go through it, never over it).
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)

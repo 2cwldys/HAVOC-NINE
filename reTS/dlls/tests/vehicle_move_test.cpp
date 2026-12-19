@@ -732,6 +732,44 @@ static void TestHulls()
 	}
 }
 
+// The map's set pieces (mp.dll change 144): a wreck stood by the map is a hull to the step, not a model it drives through.
+static void TestProps()
+{
+	char what[200];
+	Other o;
+	const float upright[3] = {0, 30, 0}, side[3] = {0, 120, 90};
+	Expect(PropOther("models/h9/strategy/st_tank_wreck.mdl", Make(100, 200, 0), upright, 5, o) && fabsf(o.halfLength - 196) < 0.01f &&
+			   fabsf(o.halfWidth - 92) < 0.01f && fabsf(o.yaw - 30) < 0.01f && o.wreck && o.mass >= WRECK_MASS && o.origin.z < 0 && o.height >= 112,
+		"a tank wreck stood by the map is a hull of its model's size at its yaw, a wreck nothing pushes");
+	Expect(PropOther("models/h9/strategy/st_apc_wreck.mdl", Make(0, 0, 76), side, 6, o) && fabsf(o.halfWidth - 54) < 0.01f && fabsf(o.origin.z - (76 - 76 - 8)) < 0.5f,
+		"one on its side: its height is its width across, from the ground the map lifted it off");
+	Expect(PropOther("models/h9/strategy/st_hedgehog.mdl", Make(0, 0, 0), upright, 7, o), "a tank trap is a hull to the vehicles");
+	Expect(!PropOther("models/h9/strategy/st_tank.mdl", Make(0, 0, 0), upright, 8, o) && !PropOther("models/h9/strategy/st_tank_wreck.mdl.x", Make(0, 0, 0), upright, 8, o),
+		"nothing else is (a vehicle is met as a vehicle; a name must be the whole name)");
+	// a tank driven at a girder lying across its way at a slant, and at a tank wreck: stopped at them, never through
+	const Type& tank = TypeOf(TYPE_TANK);
+	const char* models[2] = {"models/h9/strategy/st_girder.mdl", "models/h9/strategy/st_tank_wreck.mdl"};
+	for (int k = 0; k < 2; k++)
+	{
+		Map m;
+		const float ang[3] = {0, 70, 0};
+		PropOther(models[k], Make(700, 0, 0), ang, 9, o);
+		m.others.push_back(o);
+		Body b;
+		Place(tank, m, b, Make(0, 0, 0), 0);
+		float deepest = 0;
+		for (int i = 0; i < 400; i++)
+		{
+			DriveStep(tank, m, b, InputOf(BTN_FORWARD, true, false), TypeTop(tank), 0.01f);
+			V3 out;
+			deepest = Max(deepest, Depth(HullOf(tank, b.origin, b.yaw), HullOf(o), out));
+		}
+		snprintf(what, sizeof(what), "driven at %s across its way: stopped at it (struck %d, at %.0f), never in it (%.2f), never pushing it (%d)", models[k] + 19,
+			m.struck, b.origin.x, deepest, m.pushes);
+		Expect(m.struck > 0 && m.struckEnt == 9 && deepest < 1.5f && m.pushes == 0 && b.origin.x < 700, what);
+	}
+}
+
 // ---- the wire, the keys, the tag ---------------------------------------------------------------------------------------------------
 
 // The engine out (8.9.2, 8.9.5): the wire says so, the step drives nothing, and the driver's client follows.
@@ -1236,6 +1274,7 @@ int main()
 	TestWalls();
 	TestHulls();
 	TestSurfaces();
+	TestProps();
 	TestWire();
 	TestEngineOut();
 	TestPrediction();

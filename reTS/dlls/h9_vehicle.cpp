@@ -732,8 +732,50 @@ static void ListVehicle(CBaseEntity* pVehicle)
 	s_nVehList = n;
 }
 
-// The vehicles whose hulls may come within `reach` of `at`, but `self`'s, nearest first (h9_vehicle_move.h World::Others).
+static int OthersOfVehicles(const CBaseEntity* self, const V3& at, float reach, Other* out, int max);
+
+// The map's set pieces as hulls (h9_vehicle_move.h PropOther; mp.dll change 144): every st_prop of the table and every standing tank
+// trap (st_building of kind 8, not a wreck), found once a second over all the edicts (they hardly change).
+#define H9VEH_STATICS 512
+static Other s_statics[H9VEH_STATICS];
+static int s_nStatics = 0;
+static float s_staticsAt = -1;
+static void ListStatics()
+{
+	if (s_staticsAt >= 0 && gpGlobals->time >= s_staticsAt && gpGlobals->time < s_staticsAt + 1.0f)
+		return;
+	s_staticsAt = gpGlobals->time;
+	s_nStatics = 0;
+	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && s_nStatics < H9VEH_STATICS; i++)
+	{
+		edict_t* e = INDEXENT(i);
+		if (!e || e->free || !e->pvPrivateData || (e->v.flags & FL_KILLME) || !e->v.model)
+			continue;
+		const char* cls = STRING(e->v.classname);
+		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
+		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))
+			s_nStatics++;
+	}
+}
+
+// The vehicles whose hulls may come within `reach` of `at`, but `self`'s, nearest first (h9_vehicle_move.h World::Others); then the
+// map's set pieces near it while there is room.
 static int OthersNear(const CBaseEntity* self, const V3& at, float reach, Other* out, int max)
+{
+	const int vehicles = OthersOfVehicles(self, at, reach, out, max);
+	ListStatics();
+	int n = vehicles;
+	for (int i = 0; i < s_nStatics && n < max && n < MAX_OTHERS; i++)
+	{
+		const Other& o = s_statics[i];
+		const float d = sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y));
+		if (d <= reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth) && fabsf(o.origin.z - at.z) <= 512.0f)
+			out[n++] = o;
+	}
+	return n;
+}
+
+static int OthersOfVehicles(const CBaseEntity* self, const V3& at, float reach, Other* out, int max)
 {
 	int n = 0;
 	float dist[MAX_OTHERS];

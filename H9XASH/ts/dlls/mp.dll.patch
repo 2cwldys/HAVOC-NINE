@@ -1616,3 +1616,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    engine's: a seam, a curb, the ramp onto a deck, the deck's wall (317 checks pass; the old step fails all five types' ramp and wall
    checks); vehicle_drive_test 75, vehicle_test 286, heli_test 141.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+144. Strategy's vehicles and helicopter meet the map's wrecks, girders, slabs and tank traps (2026-12-19; docs\STRATEGY.txt 8.10.3;
+   with client.dll item 262; branch strategy-mode)
+   The owner: "Some vehicles are driving through the mapped destroyed tanks". They are st_prop models, not solid (st_build), with a CLIP
+   box in the map under each: CLIP is in the hulls men and the large hull use, never in a point trace, and the vehicles' rays are point
+   traces. The tank trap (st_building kind 8) is not solid on purpose (men walk through) and nothing stopped a vehicle at it.
+   dlls/h9_vehicle_move.h PropOf, PropOther: a table of the set pieces' models and sizes (export-map plan.mjs PROPS, BARRICADES), a hull
+   for each at its yaw, a wreck on its side as the map lifts it, met as a wreck (never pushed). dlls/h9_vehicle.cpp ListStatics: every
+   st_prop and standing tank trap once a second over the edicts; OthersNear gives the step, the helicopter and the AI pilot the vehicles
+   and then those near it. dlls/tests/vehicle_move_test.cpp TestProps (323 checks pass): the table's hulls, a tank driven at a girder and
+   at a tank wreck, stopped at each, never in it, never pushing it.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

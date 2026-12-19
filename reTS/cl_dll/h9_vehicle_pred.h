@@ -24,3 +24,5 @@ struct V3;
 struct Other;
 }
 int H9VehPred_Others(struct playermove_s* pm, int self, const h9veh::V3& at, float reach, h9veh::Other* out, int max);
+// the vehicles alone (no set pieces)
+int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const h9veh::V3& at, float reach, h9veh::Other* out, int max);
