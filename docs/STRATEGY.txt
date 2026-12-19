@@ -1160,9 +1160,25 @@ guesses.
   bots spectators (no side), so they take no seat there; on a server with players they do. That is ts_matchmode's design (a bot
   joins a side once a human has picked one). A match forced live with nobody on either side goes back to warmup after
   tsm_end_watchdog seconds and the map stays (it used to be ended, and the map vote then changed the map).
-  NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives; the AI gunner lays the gun for it); the pilot sees
-  men and other vehicles only by running into them (the step stops it, a stall backs it off); no formation
-  driving (each vehicle has its own way).
+  TRAFFIC (mp.dll change 141): at each look the pilot also takes the vehicles, wrecks and its own side's men on foot near it from a
+  list (Sense::Vehicles: h9_vehicle.cpp's list of vehicles, its side's players and soldiers as small boxes; no trace), and finds the
+  nearest in its path: its own width and 48 each side, from its tail to the look's reach (PilotTraffic). Then:
+  - one going its way about as fast: it follows, at 140 units plus half its speed (a column keeps its spacing, matched in speed);
+  - one standing, slow or a wreck, or a friend on foot: it swerves round it by just the offset across that clears it (to the nearer
+    side, or the side it chose), steering for it with most of the way's pull let go until it is past, slower the bigger the shift;
+  - one coming at it: it keeps right (both do, and pass);
+  - no room to pass (two lines to the side and on past it, the map only) and one coming that will move: the lower entity goes
+    first; the other waits 260 short of it, and backs straight off when it comes on (no stall counted). Standing against one it
+    means to go round, it backs off a little and tries again;
+  - held by traffic it waits up to 7 s, then it is a stall: it backs off and goes round, and a stall a vehicle caused asks for a new
+    way without leaving the net's points out (no crater: the vehicle will move);
+  - a column sent to one place parks behind its head (there, when the way's end is held by one standing).
+  The enemy's men are no obstacle. It never rams a friend (tested: no strike past ramming speed).
+  Tests: vehicle_drive_test.cpp TestTraffic (a column of three through a one-hull ford; head on at that ford, one gives way; head on in
+  the open, both keep right and never touch; a truck parked across the way, and a wreck: round them, untouched; a friend on foot in
+  the way).
+  NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives; the AI gunner lays the gun for it); no formation
+  driving (each vehicle has its own way; a column follows).
 
 8.10.11 As built: the buggy, the artillery, the Mech walker, heat and ammunition, track marks (M3, third pass)
   THE BUGGY (reTS h9_veh_buggy, type 4; mp.dll change 85; its model export-weapons\strategy\vehicles\buggy):

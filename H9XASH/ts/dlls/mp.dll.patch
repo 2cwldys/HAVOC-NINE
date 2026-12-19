@@ -1580,3 +1580,17 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    dlls/tests/vehicle_move_test.cpp TestHulls (297 checks pass; the same seven cases against the old step fail 9 of 13: sunk 33 deep side
    by side, 66 and 107 never parted, a wreck entered, no push), heli_test.cpp TestVehicles (141 pass), vehicle_test 286, vehicle_drive_test 69.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+141. Strategy's AI pilot sees the traffic: it follows, swerves, keeps right, gives way and never rams a friend (2026-12-19;
+   docs\STRATEGY.txt 8.10.10; branch strategy-mode)
+   It "saw men and vehicles only by bumping into them": the stall's back-off, and a stall's place left out of every pilot's ways for two
+   minutes, as if a vehicle were a crater. dlls/h9_vehicle_drive.h PilotTraffic: at each look (ten a second at most) the vehicles, wrecks
+   and its own side's men on foot near it, from a list (Sense::Vehicles; h9_vehicle.cpp TrafficNear: the vehicles' list and its side's
+   players and soldiers; no trace but two lines asking for room to pass), and the nearest in its path. It follows one going its way at a
+   spacing matched in speed, swerves round one standing (the offset across that clears it), keeps right of one coming, gives way where
+   there is no room (the lower entity first; the other waits short and backs straight off), backs off a little when it stands against
+   one it means to go round, waits up to 7 s on traffic before a stall, parks behind a column's head at a shared goal; a stall a vehicle
+   caused leaves the drive net as it is (h9_vehicle_ai.h PilotPlan, Pilot::wedged). dlls/tests/vehicle_drive_test.cpp TestTraffic: a
+   column through a one-hull ford, head on there and in the open, a truck parked and a wreck in the way, a friend on foot (75 checks
+   pass; vehicle_move_test 297, vehicle_test 286, heli_test 141).
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

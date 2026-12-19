@@ -98,6 +98,9 @@ struct CH9VehSense : Sense
 		UTIL_TraceLine(Vector(from.x, from.y, from.z), Vector(to.x, to.y, to.z), ignore_monsters, self, &tr);
 		return tr.fStartSolid || tr.fAllSolid ? 0.0f : tr.flFraction;
 	}
+	// the traffic (h9_vehicle_drive.h PilotTraffic; mp.dll change 141): the vehicles and wrecks from h9_vehicle.cpp's list, and its
+	// own side's men on foot near it as small boxes; no trace
+	int Vehicles(const V3& at, float reach, Other* out, int max) override { return TrafficNear(CBaseEntity::Instance(self), at, reach, out, max); }
 };
 
 // ---- the members -------------------------------------------------------------------------------------------------------------------------
@@ -168,7 +171,7 @@ bool CH9Vehicle::SetAiDriver(CBaseEntity* pEntity)
 void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again)
 {
 	const DriveNet& net = NetOfMap();
-	if (again)
+	if (again && !m_pilot.wedged) // a vehicle in its way is no crater: the net stays as it is (mp.dll change 141)
 		net.MarkBad(m_pilot.stallAt, PILOT_BAD_RADIUS, gpGlobals->time + PILOT_BAD_TIME);
 	V3 way[MAX_WAY];
 	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time);
@@ -206,6 +209,8 @@ void CH9Vehicle::PilotDrive(float dt)
 	if (m_pilot.wantPlan && m_pilot.state == PILOT_DRIVE && s_lastPlan != gpGlobals->time)
 		PilotPlan(m_pilot.goal, m_pilot.arrive, m_pilot.share, true);
 	CH9VehSense sense(edict());
+	m_pilot.ent = entindex(); // who it is, for the traffic's order of way (mp.dll change 141)
+	m_pilot.side = (int)pev->team;
 	const int buttons = PilotStep(m_pilot, T(), m_flTop, GetBody(), &sense, dt);
 	StepBody(InputOf(buttons, true, m_bDeployed), dt);
 	if (m_bWreck)

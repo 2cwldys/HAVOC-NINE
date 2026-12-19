@@ -768,6 +768,34 @@ static int OthersNear(const CBaseEntity* self, const V3& at, float reach, Other*
 	return n;
 }
 
+// The AI pilot's traffic (h9_vehicle_drive.h Sense::Vehicles; mp.dll change 141): the vehicles as OthersNear has them, and the living
+// men on foot of `self`'s side near it (players and msscript soldiers) as boxes 40 across.
+static int TrafficNear(CBaseEntity* self, const V3& at, float reach, Other* out, int max)
+{
+	int n = OthersNear(self, at, reach, out, max);
+	const int side = self ? (int)self->pev->team : 0;
+	if (side != 1 && side != 2)
+		return n;
+	CBaseEntity* e = NULL;
+	while (n < max && (e = UTIL_FindEntityInSphere(e, Vector(at.x, at.y, at.z), reach)) != NULL)
+	{
+		if (e == self || !e->IsAlive() || (int)e->pev->team != side || e->pev->solid == SOLID_NOT || (e->pev->effects & EF_NODRAW))
+			continue;
+		if (!e->IsPlayer() && !(e->pev->flags & FL_MONSTER))
+			continue;
+		Other o;
+		o.origin = W(e->pev->origin + Vector(0, 0, e->pev->mins.z));
+		o.halfLength = o.halfWidth = 20;
+		o.height = 72;
+		o.mass = 0.1f;
+		o.ent = e->entindex();
+		o.side = side;
+		o.man = true;
+		out[n++] = o;
+	}
+	return n;
+}
+
 bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 {
 	const char* key = pkvd->szKeyName;

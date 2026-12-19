@@ -15,7 +15,11 @@
 *      steers for that point (a tracked hull pivots when it faces far off; a wheeled one sets its wheels for the turn the point needs,
 *      and backs round when the point is behind it), keeps a speed the way's next bends, the way's end and the trouble ahead allow,
 *      looks ahead a few times a second for a drop, water or a wall in its path and stops short of it or steers round it, backs off
-*      and tries again when it stands still while it should move, and asks for a new way when that fails too.
+*      and tries again when it stands still while it should move, and asks for a new way when that fails too;
+*    - PilotTraffic: the other vehicles and its own side's men in its path (Sense::Vehicles, a list, no trace): it follows one going
+*      its way at a spacing, swerves round one standing or slow (by just the offset that clears it), keeps right of one coming at it,
+*      yields where there is no room to pass (the vehicle with the lower priority waits short of it, backs off when it comes on), never
+*      runs into a friend, and a stall a vehicle caused leaves the drive net as it is (mp.dll change 141).
 *
 *  THE PILOT'S STATES: OFF (no pilot: the driver's own keys), DRIVE (on its way), ARRIVED (at the goal: it stands, braked), HOLD (told to
 *  stand), STUCK (it backed off and asked again and still cannot go: it stands), NOWAY (no way over the net to the goal: it stands).
@@ -52,6 +56,10 @@ const float PILOT_BACK = 1.4f;      // seconds it backs off for
 const int PILOT_BACKS = 4;          // back-offs with no headway before it asks for a new way
 const int PILOT_REPLANS = 2;        // new ways asked for with no headway before it is stuck
 const float PILOT_HEADWAY = 160.0f; // what counts as headway: the way left shorter by this
+const float PILOT_SPACING = 140.0f; // the gap it keeps behind a vehicle going its way, at a standstill (more with speed)
+const float PILOT_CLEAR = 48.0f;    // what it leaves between its side and another's when it swerves round it
+const float PILOT_YIELD = 260.0f;   // where it waits short of one it yields to
+const float PILOT_WAIT = 7.0f;      // seconds it waits on a vehicle that does not move before it backs off and goes round
 
 inline float Dist2D(const V3& a, const V3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 inline float Bearing(const V3& from, const V3& to) { return Mod360(atan2f(to.y - from.y, to.x - from.x) / RAD); }
@@ -395,6 +403,9 @@ struct Sense
 	virtual bool Wet(const V3& at) = 0;
 	// The share of a line free of the map and of what stands fixed in it (0 to 1).
 	virtual float Free(const V3& from, const V3& to) = 0;
+	// The other vehicles and wrecks, and its own side's men on foot (man), whose middle is within `reach` of `at`: at most `max`
+	// (h9_vehicle_move.h Other; a man is a small box). None by default.
+	virtual int Vehicles(const V3& at, float reach, Other* out, int max) { return 0; }
 };
 
 // ---- the pilot -------------------------------------------------------------------------------------------------------------------------
@@ -425,6 +436,18 @@ struct Pilot
 	V3 stallAt = {0, 0, 0};     // and where it could not go: the place ahead of its nose when it asked (DriveNet::MarkBad)
 	bool kturn = false;         // a wheeled hull backing round to a point behind it
 	int buttons = 0;            // the keys of the last step
+	// traffic (PilotTraffic, at each look): its owner says who it is
+	int ent = 0, side = 0;      // its own entity (the yield's order: the lower goes first) and side
+	float traffic = 1e9f;       // the nearest vehicle or friend in its path, how far past the nose (1e9 none)
+	float trafficSpeed = 0;     // that one's speed along this one's way (+ going the same way)
+	float swerve = 0;           // the offset across (+ left) that clears it, 0 none
+	bool oncoming = false;      // it comes the other way
+	bool yieldTo = false;       // no room to pass it and it goes first: this one waits short of it, and backs off if it comes on
+	bool wedged = false;        // it stands in the way of the last stall: the stall's new way leaves the net as it is
+	bool friendAhead = false;   // the nearest is its own side's (never run into)
+	float behind = 1e9f;        // the nearest vehicle or friend behind its tail (backing stops short of it)
+	float waited = 0;           // seconds it has waited on traffic (a long wait turns into a stall's back-off)
+	float touching = 0;         // seconds it has stood against a vehicle it means to go round (then it backs off a little)
 };
 
 // A pilot told to go: the way (from PlanWay) taken, its clocks started.
@@ -453,6 +476,9 @@ inline void PilotGo(Pilot& p, const V3* way, int n, const V3& goal, float arrive
 	p.best = 1e9f;
 	p.wantPlan = false;
 	p.kturn = false;
+	p.traffic = p.behind = 1e9f;
+	p.trafficSpeed = p.swerve = p.waited = 0;
+	p.oncoming = p.yieldTo = p.friendAhead = p.wedged = false;
 }
 
 // A new way from where it stands to the same goal (after a stall): its tries so far are kept.
@@ -604,6 +630,96 @@ inline void PilotLook(Pilot& p, const Type& t, const Body& b, Sense& s)
 		p.troubleSide = -p.troubleSide;
 }
 
+// Another vehicle's (or a man's) box in this one's frame, from its middle along `yaw`: how far ahead its nearest point is, how far
+// ahead its farthest, and its span across (+ left).
+inline void InFrame(const Other& o, const V3& at, float yaw, float& xlo, float& xhi, float& ylo, float& yhi)
+{
+	const float c = cosf(yaw * RAD), sn = sinf(yaw * RAD), oc = cosf(o.yaw * RAD), os = sinf(o.yaw * RAD);
+	xlo = ylo = 1e9f;
+	xhi = yhi = -1e9f;
+	for (int k = 0; k < 4; k++)
+	{
+		const float lx = (k & 1) ? o.halfLength : -o.halfLength, ly = (k & 2) ? o.halfWidth : -o.halfWidth;
+		const float dx = o.origin.x + lx * oc - ly * os - at.x, dy = o.origin.y + lx * os + ly * oc - at.y;
+		const float x = dx * c + dy * sn, y = -dx * sn + dy * c;
+		xlo = x < xlo ? x : xlo;
+		xhi = x > xhi ? x : xhi;
+		ylo = y < ylo ? y : ylo;
+		yhi = y > yhi ? y : yhi;
+	}
+}
+
+// The traffic (at each look; a list from Sense::Vehicles, no trace but the two lines that ask whether there is room to pass): the
+// nearest vehicle, wreck or man of its own side in its path ahead (its width and PILOT_CLEAR each side, from its tail to `look`
+// past the nose), and whether to follow it, swerve round it (the offset across that clears it, to the right of one coming at it), or
+// yield to it; and the nearest behind it (what a back-off stops short of). The enemy's men are no obstacle: it drives at them.
+inline void PilotTraffic(Pilot& p, const Type& t, const Body& b, Sense& s, float look)
+{
+	p.traffic = p.behind = 1e9f;
+	p.trafficSpeed = 0;
+	p.swerve = 0;
+	p.oncoming = p.yieldTo = p.friendAhead = false;
+	Other near[MAX_OTHERS];
+	const float hl = t.length * 0.5f, hw = t.width * 0.5f;
+	const int n = s.Vehicles(b.origin, look + t.length + 300.0f, near, MAX_OTHERS);
+	int best = -1;
+	float bestLo = 0, bestHi = 0;
+	for (int i = 0; i < n && i < MAX_OTHERS; i++)
+	{
+		const Other& o = near[i];
+		if (o.man && (p.side == 0 || o.side != p.side))
+			continue;
+		if (fabsf(o.origin.z - b.origin.z) > Max(t.height, o.height) + 48.0f)
+			continue; // on a bridge over it, in a ford under it
+		float xlo, xhi, ylo, yhi;
+		InFrame(o, b.origin, b.yaw, xlo, xhi, ylo, yhi);
+		if (yhi < -(hw + PILOT_CLEAR) || ylo > hw + PILOT_CLEAR)
+			continue; // beside its path
+		if (xhi > -hl && xlo - hl <= look && Max(0, xlo - hl) < p.traffic)
+		{
+			p.traffic = Max(0, xlo - hl);
+			best = i;
+			bestLo = ylo;
+			bestHi = yhi;
+		}
+		if (xlo < hl && -xhi - hl < p.behind && -xhi - hl <= look * 0.5f)
+			p.behind = Max(0, -xhi - hl);
+	}
+	if (best < 0)
+		return;
+	const Other& o = near[best];
+	const float along = cosf(AngleDiff(o.yaw, b.yaw) * RAD);
+	p.trafficSpeed = o.speed * along;
+	p.oncoming = !o.man && along < -0.5f && (o.speed > CRAWL || o.piloted);
+	p.friendAhead = p.side != 0 && o.side == p.side;
+	// going its way about as fast as this one would: it follows (no swerve)
+	if (!o.man && p.trafficSpeed > Max(CRAWL * 2.0f, fabsf(b.mo.speed) * 0.5f))
+		return;
+	// the offset across that clears it: right of one coming at it, else the nearer side (the side it chose, when they are alike)
+	const float left = bestHi + PILOT_CLEAR + hw, right = bestLo - PILOT_CLEAR - hw;
+	float off = fabsf(left) < fabsf(right) ? left : right;
+	if (fabsf(fabsf(left) - fabsf(right)) < 24.0f && p.avoidSide != 0)
+		off = p.avoidSide > 0 ? left : right;
+	if (p.oncoming)
+		off = right;
+	// room for it: from its middle out to that side, then on past the other
+	const float c = cosf(b.yaw * RAD), sn = sinf(b.yaw * RAD);
+	const V3 fwd = Make(c, sn, 0), leftDir = Make(-sn, c, 0);
+	const float out = off + (off > 0 ? hw : -hw) * 0.5f;
+	const V3 mid = Add(b.origin, Make(0, 0, t.height * 0.5f));
+	const V3 aside = Add(mid, Mul(leftDir, out));
+	const bool room = fabsf(off) < t.width * 2.5f && s.Free(mid, aside) >= 1.0f &&
+		s.Free(aside, Add(aside, Mul(fwd, p.traffic + hl + o.halfLength * 2.0f))) >= 1.0f;
+	if (room)
+	{
+		p.swerve = off;
+		return;
+	}
+	// no room to pass one that will move: the lower entity goes first, the other waits short of it (and backs when it comes on)
+	if (!o.man && !o.wreck && (o.piloted || fabsf(o.speed) > CRAWL))
+		p.yieldTo = p.oncoming ? (p.ent == 0 || o.ent == 0 || p.ent > o.ent) : false;
+}
+
 const int PILOT_DETOURS = 6;      // side points it may put in its way before it gives that up (until headway)
 const float PILOT_DETOUR = 520.0f; // how far off to the side a side point lies
 
@@ -662,7 +778,9 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	const float look = Clamp(aspeed + 150.0f, 220.0f, 800.0f);
 	PilotFollow(p, at, Max(t.length * 0.75f, Clamp(p.arrive * 0.5f, 64.0f, 256.0f)), look);
 	// there
-	if (p.at == p.n - 1 && (Dist2D(at, p.way[p.n - 1]) <= p.arrive || p.left <= p.arrive * 0.5f))
+	// (or as near as it gets behind those standing there before it: a column sent to one place parks behind its head)
+	if (p.at == p.n - 1 && (Dist2D(at, p.way[p.n - 1]) <= p.arrive || p.left <= p.arrive * 0.5f ||
+		(p.traffic < t.length && fabsf(p.trafficSpeed) < CRAWL && !p.oncoming && p.left < p.arrive + t.length * 3.0f)))
 	{
 		PilotStop(p, PILOT_ARRIVED);
 		return p.buttons = BTN_JUMP;
@@ -672,8 +790,13 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	{
 		p.nextLook = p.clock + (aspeed > 150.0f ? PILOT_SENSE : PILOT_SENSE * 2.0f);
 		PilotLook(p, t, b, *s);
+		PilotTraffic(p, t, b, *s, look);
 	}
 	float err = AngleDiff(Bearing(at, p.carrot), b.yaw);
+	// round a vehicle in its path: the bearing that puts it the offset across that clears it by the time it is beside it
+	// (the way's pull mostly let go of until it is past: the two would meet half way, on the other's corner)
+	if (p.swerve != 0 && p.backUntil <= p.clock)
+		err = err * 0.25f + Clamp(atan2f(p.swerve, Max(p.traffic * 0.8f, 80.0f)) / RAD, -60.0f, 60.0f);
 	// steering round trouble ahead: toward the clearer side, harder the nearer it is
 	if (p.trouble >= look)
 		p.avoidSide = 0;
@@ -695,6 +818,26 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	want = fminf(want, StopSpeed(t, p.left - p.arrive * 0.4f));
 	if (p.trouble < 1e8f)
 		want = fminf(want, StopSpeed(t, p.trouble - 80.0f));
+	// traffic: behind one going its way at a spacing (more with speed); short of one it yields to; round one it swerves round, slower
+	// the nearer; short of one in its path it cannot pass
+	bool held = false;
+	if (p.traffic < 1e8f)
+	{
+		float limit;
+		if (p.yieldTo)
+			limit = StopSpeed(t, p.traffic - PILOT_YIELD);
+		else if (p.swerve != 0)
+			limit = top * Clamp(p.traffic / (fabsf(p.swerve) * 8.0f + 1.0f), 0.2f, 1.0f); // the time the shift across takes
+		else if (p.trafficSpeed > CRAWL)
+			limit = Max(0, p.trafficSpeed + (p.traffic - (PILOT_SPACING + p.trafficSpeed * 0.5f)) * 1.2f);
+		else
+			limit = StopSpeed(t, p.traffic - 40.0f);
+		if (limit < want)
+		{
+			want = limit;
+			held = want < CRAWL;
+		}
+	}
 	// a steep way down ahead (a ramp off a plateau): slower, so that it does not leave the ground at its top
 	if (p.descent > 0.12f)
 		want = fminf(want, top * Clamp(1.0f - (p.descent - 0.12f) * 2.5f, 0.4f, 1.0f));
@@ -713,28 +856,55 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	{
 		push = -1;
 		turn = wheeled ? p.backTurn : -p.backTurn;
-		if (p.trouble < 80.0f || p.backUntil - p.clock <= dt) // trouble behind as well, or done: it looks ahead again at once
+		if (p.trouble < 80.0f || p.behind < 40.0f || p.backUntil - p.clock <= dt) // trouble behind as well, or done: it looks ahead again at once
 		{
 			p.backUntil = p.clock;
 			p.trouble = 1e9f;
+			p.behind = 1e9f;
 			p.nextLook = p.clock;
 		}
 		return p.buttons = (push < 0 ? BTN_BACK : 0) | (turn > 0 ? BTN_MOVELEFT : (turn < 0 ? BTN_MOVERIGHT : 0));
 	}
+	// against one it means to go round, standing: a short back-off away from it, then round again (no stall counted)
+	p.touching = p.swerve != 0 && p.traffic < 8.0f && aspeed < CRAWL * 2.0f ? p.touching + dt : 0;
+	if (p.touching > 0.6f && p.behind > 80.0f)
+	{
+		p.touching = 0;
+		p.backUntil = p.clock + PILOT_BACK * 0.6f;
+		p.backTurn = (p.swerve > 0 ? -1 : 1) * (wheeled ? 1 : -1);
+		p.stall = 0;
+		p.stallFrom = at;
+		return p.buttons = BTN_BACK;
+	}
+	// yielding, and the one it yields to comes on: it backs off straight out of the way, no stall counted
+	if (p.yieldTo && p.traffic < PILOT_YIELD * 0.75f && aspeed < CRAWL * 2.0f && p.behind > 80.0f)
+	{
+		p.backUntil = p.clock + PILOT_BACK;
+		p.backTurn = 0; // straight back, in its lane
+		p.stall = 0;
+		p.stallFrom = at;
+		return p.buttons = BTN_BACK;
+	}
 	// standing while it should go
 	// the stall's clock: no move of PILOT_MOVED for PILOT_STALL while it should go (a pivot in place is time enough within it)
 	const bool shouldGo = p.left > p.arrive;
-	if (!shouldGo || Dist2D(at, p.stallFrom) > PILOT_MOVED)
+	// held by traffic it waits (no stall), up to PILOT_WAIT: then it is a stall, by a vehicle
+	p.waited = held && aspeed < CRAWL * 2.0f ? p.waited + dt : 0;
+	if (!shouldGo || Dist2D(at, p.stallFrom) > PILOT_MOVED || (held && p.waited < PILOT_WAIT))
 	{
 		p.stall = 0;
 		p.stallFrom = at;
 	}
 	else
 		p.stall += dt;
+	if (held && p.waited >= PILOT_WAIT)
+		p.stall = PILOT_STALL;
 	if (p.stall >= PILOT_STALL)
 	{
 		p.stall = 0;
 		p.stallFrom = at;
+		p.waited = 0;
+		p.wedged = p.traffic < t.length; // a vehicle in the way: the new way leaves the net's points as they are
 		p.avoidSide = -p.avoidSide; // the other way round next time
 		p.kturn = false;
 		// near enough, with trouble in the way of the last of it: there

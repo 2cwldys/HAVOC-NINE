@@ -96,6 +96,7 @@ struct Other
 	int side = 0;              // its team, 0 none
 	bool wreck = false;
 	bool piloted = false;      // the AI at its wheel drives it (the server's word; the client never needs it)
+	bool man = false;          // a man on foot (the AI pilot's traffic alone: no step meets one as a hull)
 };
 
 // What a step asks of the map. The vehicle itself and its crew are never hit.

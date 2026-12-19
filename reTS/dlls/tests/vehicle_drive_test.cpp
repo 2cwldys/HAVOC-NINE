@@ -525,6 +525,364 @@ static void TestReplanAndGunner()
 	Expect(GunnerLift(0, 4500, 200) == 0 && GunnerLift(1000, 0, 200) == 0, "no lift for nothing");
 }
 
+// ---- traffic: vehicles among vehicles (mp.dll changes 140 and 141) -------------------------------------------------------------------
+
+// Flat ground with walls (boxes); the vehicles are the step's others and the pilot's traffic.
+struct Lane : World, Sense
+{
+	std::vector<std::pair<V3, V3>> walls;
+	std::vector<Other> others;
+	float rammed = 0;  // the hardest a vehicle struck another (its speed then)
+	int struck = 0;
+	V3 pushed = {0, 0, 0};
+	int pushedEnt = 0;
+	static bool Slab(const V3& from, const V3& to, const V3& lo, const V3& hi, float& fraction, bool& inside, V3& normal)
+	{
+		const float a[3] = {from.x, from.y, from.z}, d[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
+		const float l[3] = {lo.x, lo.y, lo.z}, h[3] = {hi.x, hi.y, hi.z};
+		float enter = -1, leave = 2;
+		int axis = -1;
+		float sign = 0;
+		inside = true;
+		for (int i = 0; i < 3; i++)
+		{
+			if (a[i] < l[i] || a[i] > h[i])
+				inside = false;
+			if (fabsf(d[i]) < 1e-9f)
+			{
+				if (a[i] < l[i] || a[i] > h[i])
+					return false;
+				continue;
+			}
+			float t0 = (l[i] - a[i]) / d[i], t1 = (h[i] - a[i]) / d[i], sg = -1;
+			if (t0 > t1)
+			{
+				const float t = t0;
+				t0 = t1;
+				t1 = t;
+				sg = 1;
+			}
+			if (t0 > enter)
+				enter = t0, axis = i, sign = sg;
+			leave = t1 < leave ? t1 : leave;
+		}
+		if (inside)
+			return true;
+		if (enter > leave || enter < 0 || enter > 1 || axis < 0)
+			return false;
+		fraction = enter;
+		normal = Make(axis == 0 ? sign : 0, axis == 1 ? sign : 0, axis == 2 ? sign : 0);
+		return true;
+	}
+	void Sweep(const V3& from, const V3& to, float grow, Trace& tr)
+	{
+		tr = Trace();
+		tr.end = to;
+		for (const auto& w : walls)
+		{
+			float f = 1;
+			bool inside = false;
+			V3 n = Make(0, 0, 0);
+			const V3 g = Make(grow, grow, grow);
+			if (!Slab(from, to, Sub(w.first, g), Add(w.second, g), f, inside, n))
+				continue;
+			if (inside)
+			{
+				tr.startSolid = true;
+				continue;
+			}
+			if (f < tr.fraction)
+			{
+				tr.fraction = f;
+				tr.normal = n;
+				tr.ent = 1;
+				tr.end = Add(from, Mul(Sub(to, from), f));
+			}
+		}
+	}
+	bool InWall(float x, float y, float z) const
+	{
+		for (const auto& w : walls)
+			if (x > w.first.x && x < w.second.x && y > w.first.y && y < w.second.y && z < w.second.z)
+				return true;
+		return false;
+	}
+	void Line(const V3& from, const V3& to, bool things, Trace& tr) override
+	{
+		if (from.x == to.x && from.y == to.y)
+		{
+			tr = Trace();
+			tr.end = to;
+			if (InWall(from.x, from.y, from.z))
+			{
+				tr.startSolid = true;
+				return;
+			}
+			if (from.z >= 0 && to.z <= 0)
+			{
+				tr.fraction = from.z / (from.z - to.z);
+				tr.end = Make(from.x, from.y, 0);
+				tr.normal = Make(0, 0, 1);
+			}
+			return;
+		}
+		Sweep(from, to, 0, tr);
+	}
+	void Box(const V3& from, const V3& to, Trace& tr) override { Sweep(from, to, 32, tr); }
+	int Others(const V3& at, float reach, Other* out, int max) override
+	{
+		int n = 0;
+		for (const Other& o : others)
+			if (n < max && !o.man)
+				out[n++] = o;
+		return n;
+	}
+	void Push(const Other& o, const V3& by) override
+	{
+		pushed = Add(pushed, by);
+		pushedEnt = o.ent;
+	}
+	void Struck(const Trace& tr, const V3& normal, Body& b) override
+	{
+		if (tr.ent >= 10)
+		{
+			struck++;
+			rammed = Max(rammed, fabsf(b.mo.speed) * fabsf(Dot(Make(cosf(b.yaw * RAD), sinf(b.yaw * RAD), 0), normal)));
+		}
+	}
+	bool Floor(float x, float y, float top, float bottom, float& z) override
+	{
+		if (InWall(x, y, top))
+			return false;
+		if (top < 0 || bottom > 0)
+			return false;
+		z = 0;
+		return true;
+	}
+	bool Wet(const V3& at) override { return false; }
+	float Free(const V3& from, const V3& to) override
+	{
+		Trace tr;
+		Sweep(from, to, 0, tr);
+		return tr.startSolid ? 0 : tr.fraction;
+	}
+	int Vehicles(const V3& at, float reach, Other* out, int max) override
+	{
+		int n = 0;
+		for (const Other& o : others)
+			if (n < max && Dist2D(o.origin, at) <= reach)
+				out[n++] = o;
+		return n;
+	}
+};
+
+struct Car
+{
+	const Type* t;
+	Body b;
+	Pilot p;
+	V3 goal;
+	int ent = 0, side = 1;
+	bool parked = false, wreck = false, man = false;
+	float arrivedAt = -1;
+};
+
+struct Traffic
+{
+	std::vector<Car> cars;
+	std::vector<std::pair<V3, V3>> walls;
+	DriveNet net; // empty: straight
+	float worst = 0, rammed = 0, seconds = 0;
+	int struck = 0;
+	Lane world(int self)
+	{
+		Lane w;
+		w.walls = walls;
+		for (const Car& c : cars)
+		{
+			if (c.ent == self)
+				continue;
+			Other o;
+			o.origin = c.b.origin;
+			o.yaw = c.b.yaw;
+			o.halfLength = c.man ? 20 : c.t->length / 2;
+			o.halfWidth = c.man ? 20 : c.t->width / 2;
+			o.height = c.man ? 72 : c.t->height;
+			o.mass = c.wreck ? WRECK_MASS : (c.man ? 0.1f : c.t->mass);
+			o.speed = c.wreck ? 0 : c.b.mo.speed;
+			o.ent = c.ent;
+			o.side = c.side;
+			o.wreck = c.wreck;
+			o.man = c.man;
+			o.piloted = !c.parked && !c.wreck && !c.man && c.p.state == PILOT_DRIVE;
+			w.others.push_back(o);
+		}
+		return w;
+	}
+	Car& add(const Type& t, const V3& at, float yaw, const V3& goal, int side, bool parked = false, bool wreck = false)
+	{
+		Car c;
+		c.t = &t;
+		c.ent = 10 + (int)cars.size();
+		c.side = side;
+		c.parked = parked;
+		c.wreck = wreck;
+		c.goal = goal;
+		Lane w = world(-1);
+		Place(t, w, c.b, at, yaw);
+		if (!parked && !wreck)
+		{
+			V3 way[MAX_WAY];
+			const int n = PlanWay(net, c.b.origin, goal, way, MAX_WAY);
+			PilotGo(c.p, way, n, goal, PILOT_ARRIVE, 1.0f);
+			c.p.ent = c.ent;
+			c.p.side = side;
+		}
+		cars.push_back(c);
+		return cars.back();
+	}
+	void Run(float most)
+	{
+		const float dt = 0.02f;
+		for (; seconds < most; seconds += dt)
+		{
+			bool any = false;
+			for (size_t i = 0; i < cars.size(); i++)
+			{
+				Car& c = cars[i];
+				if (c.parked || c.wreck || c.man)
+					continue;
+				Lane w = world(c.ent);
+				if (c.p.wantPlan)
+				{
+					V3 way[MAX_WAY];
+					const int n = PlanWay(net, c.b.origin, c.goal, way, MAX_WAY);
+					PilotReplanned(c.p, way, n);
+				}
+				const int btn = PilotStep(c.p, *c.t, TypeTop(*c.t), c.b, &w, dt);
+				DriveStep(*c.t, w, c.b, InputOf(btn, true, false), TypeTop(*c.t), dt);
+				struck += w.struck;
+				rammed = Max(rammed, w.rammed);
+				if (Len(w.pushed) > 0)
+					for (Car& o : cars)
+						if (o.ent == w.pushedEnt && !o.wreck)
+						{
+							Lane ow = world(o.ent);
+							Nudge(*o.t, ow, o.b, w.pushed, c.ent);
+						}
+				if (c.p.state == PILOT_DRIVE)
+					any = true;
+				else if (c.arrivedAt < 0 && c.p.state == PILOT_ARRIVED)
+					c.arrivedAt = seconds;
+			}
+			for (size_t i = 0; i < cars.size(); i++)
+				for (size_t j = i + 1; j < cars.size(); j++)
+				{
+					if (cars[i].man || cars[j].man)
+						continue;
+					V3 out;
+					worst = Max(worst, Depth(HullOf(*cars[i].t, cars[i].b.origin, cars[i].b.yaw),
+						HullAt(cars[j].b.origin, cars[j].b.yaw, cars[j].t->length / 2, cars[j].t->width / 2, cars[j].b.origin.z, cars[j].b.origin.z + cars[j].t->height), out));
+				}
+			if (getenv("DRIVE_TRACE") && (int)(seconds / dt) % 50 == 0)
+				for (const Car& c : cars)
+					if (!c.parked && !c.wreck && !c.man)
+						printf("    %5.1f s #%d %6.0f %6.0f yaw %4.0f v %4.0f st %d traffic %5.0f tv %4.0f swerve %4.0f yield %d onc %d wait %.1f backs %d\n", seconds, c.ent, c.b.origin.x,
+							c.b.origin.y, c.b.yaw, c.b.mo.speed, c.p.state, c.p.traffic > 1e8f ? -1 : c.p.traffic, c.p.trafficSpeed, c.p.swerve, c.p.yieldTo, c.p.oncoming, c.p.waited, c.p.backs);
+			if (!any)
+				break;
+		}
+	}
+	int Arrived() const
+	{
+		int n = 0;
+		for (const Car& c : cars)
+			n += c.p.state == PILOT_ARRIVED ? 1 : 0;
+		return n;
+	}
+};
+
+static void TestTraffic()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Type& apc = TypeOf(TYPE_APC);
+	const Type& truck = TypeOf(TYPE_TRUCK);
+	char what[220];
+	// the ford: a wall across with one gap a single hull wide (360), at x 2000
+	const std::pair<V3, V3> fordA = {Make(1900, -3000, -10), Make(2100, -180, 300)}, fordB = {Make(1900, 180, -10), Make(2100, 3000, 300)};
+	// its net: a road along y 0 through the gap, and a side road on each bank (room to pull over)
+	const char* road = "way -1200 0 36\nway 0 0 36\nway 1000 0 36\nway 1600 0 36\nway 2000 0 36\nway 2400 0 36\nway 3000 0 36\nway 3600 0 36\nway 4200 0 36\n"
+					   "way 1300 -500 36\nway 2700 500 36\n"
+					   "link 1 2\nlink 2 3\nlink 3 4\nlink 4 5\nlink 5 6\nlink 6 7\nlink 7 8\nlink 8 9\nlink 3 10\nlink 10 4\nlink 7 11\nlink 11 6\n";
+	// a column of three through it: in order, spaced, nobody struck hard, nobody in another
+	{
+		Traffic tr;
+		tr.walls = {fordA, fordB};
+		tr.net.Parse(road, (int)strlen(road));
+		tr.add(tank, Make(0, 0, 0), 0, Make(4200, 0, 0), 1);
+		tr.add(apc, Make(-520, 0, 0), 0, Make(4200, 0, 0), 1);
+		tr.add(truck, Make(-1100, 0, 0), 0, Make(4200, 0, 0), 1);
+		tr.Run(90);
+		snprintf(what, sizeof(what), "a column of three through a one-hull ford: all there (%d of 3, %.0f s), none in another (%.2f), none rammed (%.0f)", tr.Arrived(),
+			tr.seconds, tr.worst, tr.rammed);
+		Expect(tr.Arrived() == 3 && tr.worst < 2.0f && tr.rammed < RAM_MIN, what);
+	}
+	// head on at the ford: one waits short of it and gives way, both get through
+	{
+		Traffic tr;
+		tr.walls = {fordA, fordB};
+		tr.net.Parse(road, (int)strlen(road));
+		tr.add(tank, Make(900, 0, 0), 0, Make(3600, 0, 0), 1);
+		tr.add(apc, Make(3200, 60, 0), 180, Make(500, 0, 0), 2);
+		tr.Run(120);
+		snprintf(what, sizeof(what), "head on at a one-hull ford: both through (%d of 2, %.0f s), neither in the other (%.2f), no ram (%.0f)", tr.Arrived(), tr.seconds,
+			tr.worst, tr.rammed);
+		Expect(tr.Arrived() == 2 && tr.worst < 2.0f && tr.rammed < RAM_MIN, what);
+	}
+	// head on in the open: each keeps right and they pass without touching
+	{
+		Traffic tr;
+		tr.add(tank, Make(0, 4000, 0), 0, Make(3000, 4000, 0), 1);
+		tr.add(truck, Make(3000, 4020, 0), 180, Make(0, 4000, 0), 2);
+		tr.Run(60);
+		snprintf(what, sizeof(what), "head on in the open: both keep right and pass (%d of 2, %.0f s), never touching (%d strikes)", tr.Arrived(), tr.seconds, tr.struck);
+		Expect(tr.Arrived() == 2 && tr.struck == 0 && tr.worst < 0.5f, what);
+	}
+	// a truck parked across the way, then a wreck: round it, not into it
+	for (int k = 0; k < 2; k++)
+	{
+		Traffic tr;
+		tr.add(truck, Make(1000, 0, 0), 30, Make(0, 0, 0), 1, k == 0, k == 1);
+		const V3 was = tr.cars[0].b.origin;
+		tr.add(tank, Make(0, 0, 0), 0, Make(2400, 0, 0), 1);
+		tr.Run(60);
+		snprintf(what, sizeof(what), "a %s in the way: round it and there (%.0f s), never in it (%.2f), never struck (%d), it stands where it was (%.1f)",
+			k ? "wreck" : "truck parked", tr.seconds, tr.worst, tr.struck, Len(Sub(tr.cars[0].b.origin, was)));
+		Expect(tr.Arrived() == 1 && tr.worst < 0.5f && tr.struck == 0 && Len(Sub(tr.cars[0].b.origin, was)) < 0.01f, what);
+	}
+	// a friend on foot in the way: it stops short or goes round, never through him
+	{
+		Traffic tr;
+		Car& man = tr.add(tank, Make(900, 0, 0), 0, Make(900, 0, 0), 1, true);
+		man.man = true;
+		tr.add(apc, Make(0, 0, 0), 0, Make(2000, 0, 0), 1);
+		float nearest = 1e9f;
+		for (int i = 0; i < 1500; i++)
+		{
+			tr.Run(tr.seconds + 0.02f);
+			const Body& b = tr.cars[1].b;
+			const float x = (900 - b.origin.x) * cosf(b.yaw * RAD) + (0 - b.origin.y) * sinf(b.yaw * RAD);
+			const float y = -(900 - b.origin.x) * sinf(b.yaw * RAD) + (0 - b.origin.y) * cosf(b.yaw * RAD);
+			if (fabsf(y) < apc.width / 2 + 20)
+				nearest = fminf(nearest, fabsf(x) - apc.length / 2 - 20);
+			if (tr.cars[1].p.state != PILOT_DRIVE)
+				break;
+		}
+		snprintf(what, sizeof(what), "a friend on foot in its way: it goes round him or stops short (nearest %.0f), and gets there", nearest);
+		Expect(nearest > 10 && tr.cars[1].p.state == PILOT_ARRIVED, what);
+	}
+}
+
 int main()
 {
 	DriveNet net;
@@ -533,6 +891,7 @@ int main()
 	TestTrouble();
 	TestStates();
 	TestReplanAndGunner();
+	TestTraffic();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);
 	return g_failed;
 }
