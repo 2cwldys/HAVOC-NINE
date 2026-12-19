@@ -401,6 +401,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
+| `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
 | `mp_flashlight` | `0` | the L key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
@@ -811,10 +812,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_squads
 
-`src/st_squads.sma`. Config: `ts_strategy.cfg`. 7 cvars.
+`src/st_squads.sma`. Config: `ts_strategy.cfg`. 8 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_squad_bot` | `1` | a bot commander orders squads itself (14.7); 0 never live |
 | `st_squad_cost` | `200` | credits a squad costs; 0 free live |
 | `st_squad_max` | `16` | squad soldiers a side may have, standing and queued; 0 none live |
 | `st_squad_queue` | `3` | squads a side's queue holds (1 to 8) live |

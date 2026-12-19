@@ -14,6 +14,9 @@
  * move, or else holds beside the Barracks as a defend (st_ai_leash). From then on it is the commander's like any soldier: groups, orders,
  * the wheels of vehicles (st_units' drivers).
  * CANCEL. The last squad of the queue: all its credits back while it waits, st_squad_refund percent once it trains.
+ * A BOT COMMANDER (st_squad_bot 1) orders them itself: every SQ_BOT_EVERY seconds, with nothing in the queue, when its pool holds
+ * twice a squad's price above the respawn reserve, it orders one at the Barracks nearest it, and they attack-move to the nearest zone
+ * its side does not hold (else they hold the Barracks).
  * The Barracks' own guards (st_build's st_barracks_guards) are not squads and are not counted here.
  *
  * ONLY IN STRATEGY. Nothing runs off play; a new match clears the queues and the rally. With ts_strategy, st_units or st_menu missing the
@@ -39,8 +42,10 @@
 #define SQ_TRIES         20        // ticks a trained squad may wait for room beside its barracks before its credits come back
 #define SQ_PAGE          1         // the Units tab's page for squads and drivers (st_units opens it)
 #define SQ_FIND          320.0     // the new soldiers are looked for this far round the place they were made
+#define SQ_BOT_EVERY     10.0      // a bot commander thinks about squads this often
 
-new g_cv_on, g_cv_size, g_cv_cost, g_cv_time, g_cv_queue, g_cv_max, g_cv_refund;
+new g_cv_on, g_cv_size, g_cv_cost, g_cv_time, g_cv_queue, g_cv_max, g_cv_refund, g_cv_bot;
+new Float:g_bot_next[3];                  // a bot commander's next thought about squads
 new g_maxplayers;
 new bool:g_have_core = true;
 new bool:g_have_units = true;
@@ -97,6 +102,7 @@ public plugin_init()
 	g_cv_queue  = register_cvar("st_squad_queue",  "3");     // squads a side's queue holds (1 to 8)
 	g_cv_max    = register_cvar("st_squad_max",    "16");    // squad soldiers a side may have, standing and queued (0: no squads)
 	g_cv_refund = register_cvar("st_squad_refund", "50");    // percent of a training squad's price a cancel gives back
+	g_cv_bot    = register_cvar("st_squad_bot",    "1");     // 1: a bot commander orders squads itself
 	register_clcmd("say .squad", "cmd_squad");
 	register_clcmd("say_team .squad", "cmd_squad");
 	register_clcmd("st_squad", "cmd_squad");
@@ -349,6 +355,7 @@ public task_tick()
 	{
 		return;
 	}
+	bot_commanders();
 	for (new side = 1; side <= 2; side++)
 	{
 		if (g_qn[side] <= 0)
@@ -398,6 +405,62 @@ public task_tick()
 		{
 			chat_side(side, "[STRATEGY] No room beside the Barracks: the squad is called off (%d credits back).", g_qcost[side][0]);
 			drop_queued(side, 0, g_qcost[side][0]);
+		}
+	}
+}
+
+/// A bot in a commander's chair orders squads itself (st_squad_bot): nothing queued, twice a squad's price above the reserve; its
+/// squads go for the nearest zone its side does not hold.
+bot_commanders()
+{
+	if (!get_pcvar_num(g_cv_bot))
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	for (new side = 1; side <= 2; side++)
+	{
+		new id = st_commander(side);
+		if (id < 1 || id > g_maxplayers || !is_user_connected(id) || !is_user_bot(id) || now < g_bot_next[side] || g_qn[side] > 0)
+		{
+			continue;
+		}
+		g_bot_next[side] = now + SQ_BOT_EVERY;
+		new cost = max(get_pcvar_num(g_cv_cost), 0);
+		if (st_pool_get(side) < cost * 2 + max(get_cvar_num("st_respawn_reserve"), 0))
+		{
+			continue;
+		}
+		if (order_squad(id) == ST_SQUAD_OK)
+		{
+			// the rally: the nearest zone its side does not hold, from its first barracks
+			new list[16];
+			if (barracks_of(side, list, sizeof(list)) > 0)
+			{
+				new Float:bo[3], Float:best = 1.0e9, Float:pick[3], bool:found = false;
+				pev(list[0], pev_origin, bo);
+				new zones = st_zone_count();
+				for (new z = 1; z <= zones; z++)
+				{
+					new name[4], Float:zo[3], Float:r, Float:h, base, start;
+					if (!st_zone_info(z, name, charsmax(name), zo, r, h, base, start) || st_zone_owner(z) == side)
+					{
+						continue;
+					}
+					new Float:d = get_distance_f(bo, zo);
+					if (d < best)
+					{
+						best = d;
+						pick = zo;
+						found = true;
+					}
+				}
+				g_rally_on[side] = found;
+				if (found)
+				{
+					g_rally[side] = pick;
+				}
+			}
 		}
 	}
 }
@@ -489,7 +552,8 @@ squad_orders(side, const made[], n, const Float:at[3])
 	{
 		if (g_rally_on[side])
 		{
-			st_unit_order(made[i], ST_ORDER_MOVE, g_rally[side]);
+			new c = st_commander(side);
+			st_unit_order(made[i], (c > 0 && c <= g_maxplayers && is_user_bot(c)) ? ST_ORDER_ATTACKMOVE : ST_ORDER_MOVE, g_rally[side]);
 		}
 		else
 		{

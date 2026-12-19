@@ -24,11 +24,16 @@
 *    h9_veh_pilot <vehicle> stop | off | status                     stand braked / the driver's own keys / say where it is
 *    h9_veh_aidriver <vehicle> <entity|0>                           an entity that is no player at the wheel (0: none); refused while
 *                                                                  a player has the seat or h9_veh_driver keeps it for someone
+*  THE AI GUNNER (h9_veh_ai_gunner 1): a vehicle with an AI at its wheel whose turret nobody lays (no gunner, or a tank's empty gunner's
+*  seat with a soldier driving) lays and fires the turret itself at the other side's men, soldiers, vehicles and buildings it sees
+*  (GunnerScore: the cannon for vehicles and buildings, an MG for infantry); an AI-driven artillery piece that stands with a mark of
+*  its side deploys and fires on it. A bot in the gunner's seat does its own (rcbot CHANGE 31); a human gunner always does his.
 *  h9_veh_pilot_debug 1 draws each AI vehicle's way for everyone (a line a stretch, once a second) and 2 also says where each is in the
 *  server's console once a second.
 ***/
 
 static cvar_t s_cvPilotDebug = {"h9_veh_pilot_debug", "0", 0};
+static cvar_t s_cvAiGun = {"h9_veh_ai_gunner", "1", 0}; // 1: a turret nobody lays, with an AI at the wheel, is laid and fired by the vehicle
 
 // ---- the map's net ---------------------------------------------------------------------------------------------------------------------
 
@@ -156,12 +161,17 @@ bool CH9Vehicle::SetAiDriver(CBaseEntity* pEntity)
 	return true;
 }
 
-// A way to the goal from where it stands now (the pilot asks again when it stalls).
+// A way to the goal from where it stands now (the pilot asks again when it stalls: then the net's points round where it could not go
+// are left out of every pilot's ways for PILOT_BAD_TIME, the new crater, wreck or building no net knew of).
+#define PILOT_BAD_RADIUS 320.0f
+#define PILOT_BAD_TIME 120.0f
 void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again)
 {
 	const DriveNet& net = NetOfMap();
+	if (again)
+		net.MarkBad(m_pilot.stallAt, PILOT_BAD_RADIUS, gpGlobals->time + PILOT_BAD_TIME);
 	V3 way[MAX_WAY];
-	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f);
+	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time);
 	s_lastPlan = gpGlobals->time;
 	if (again)
 		PilotReplanned(m_pilot, way, n);
@@ -174,6 +184,8 @@ void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again
 
 void CH9Vehicle::PilotGoTo(const Vector& goal, float arrive, float share)
 {
+	if (m_bDeployed && SlowDeploy(T()))
+		Deploy(false); // the artillery packs up before it drives
 	PilotPlan(W(goal), arrive, share, false);
 	UpdateFields();
 	pev->nextthink = gpGlobals->time;
@@ -249,6 +261,166 @@ void CH9Vehicle::PilotStatus()
 		p.detours));
 }
 
+// ---- the AI gunner: a turret nobody lays, with an AI at the wheel, is laid and fired by the vehicle itself ---------------------------
+// (h9_vehicle_drive.h GunnerScore, GunnerFires). The targets: the other side's living players and msscript soldiers and neutral
+// defenders (team 99) it sees from the gun, its standing vehicles and its buildings and turrets; not what is hidden (a crew).
+// The artillery lays on the side's first mark once deployed (an AI-driven piece deploys by itself once it stands with a mark).
+
+bool CH9Vehicle::AiGunner()
+{
+	if (m_bWreck || !AiAtWheel() || s_cvAiGun.value <= 0)
+		return false;
+	const int seat = TurretSeat(T(), Occupied());
+	return seat < 0 || !Crew(seat);
+}
+
+// Every GUN_LOOK: the best target in sight, or none.
+void CH9Vehicle::AiGunScan()
+{
+	m_hAiTarget = NULL;
+	const int side = (int)pev->team;
+	int w[2];
+	const int nw = TurretWeapons(T(), w);
+	if ((side != 1 && side != 2) || nw <= 0)
+		return;
+	const bool cannon = T().weapons[w[0]].kind == WPN_CANNON;
+	const Vector eye = World(TurnYaw(T().gunPivot, T().turretPivot, m_tu.yaw));
+	CBaseEntity* best = NULL;
+	float bestScore = 1e9f;
+	CBaseEntity* e = NULL;
+	while ((e = UTIL_FindEntityInSphere(e, eye, cannon ? GUN_CANNON_REACH : GUN_MG_REACH)) != NULL)
+	{
+		if (e == this || e->pev->takedamage == DAMAGE_NO || e->pev->health <= 0 || (e->pev->effects & EF_NODRAW))
+			continue;
+		const char* cls = STRING(e->pev->classname);
+		const int team = (int)e->pev->team;
+		int kind;
+		if (e->IsPlayer())
+		{
+			if (!e->IsAlive() || team != 3 - side)
+				continue;
+			kind = GUN_INFANTRY;
+		}
+		else if (e->pev->flags & FL_MONSTER)
+		{
+			if ((team != 3 - side && team != 99) || e->pev->deadflag != DEAD_NO)
+				continue;
+			kind = GUN_INFANTRY;
+		}
+		else if (!strncmp(cls, "h9_veh_", 7) && strcmp(cls, "h9_veh_shell"))
+		{
+			if (team != 3 - side || e->pev->iuser3)
+				continue;
+			kind = GUN_VEHICLE;
+		}
+		else if (!strcmp(cls, "st_building") || !strcmp(cls, "turret"))
+		{
+			if (team != 3 - side)
+				continue;
+			kind = GUN_BUILDING;
+		}
+		else
+			continue;
+		const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		TraceResult tr;
+		UTIL_TraceLine(eye, at, dont_ignore_monsters, edict(), &tr);
+		if (tr.flFraction < 1.0f && tr.pHit != e->edict())
+			continue;
+		const float score = GunnerScore((at - eye).Length(), kind, cannon);
+		if (score < bestScore)
+		{
+			bestScore = score;
+			best = e;
+		}
+	}
+	m_hAiTarget = best;
+}
+
+// Aim()'s part for the AI gunner: the turret turned toward the target (the cannon lifted for its shell's fall). Returns the turn.
+float CH9Vehicle::PilotGunAim(float dt)
+{
+	if (!AiGunner())
+	{
+		m_hAiTarget = NULL;
+		m_flAiLaid = 0;
+		return 0;
+	}
+	if (gpGlobals->time >= m_flAiScanAt)
+	{
+		m_flAiScanAt = gpGlobals->time + GUN_LOOK;
+		AiGunScan();
+	}
+	CBaseEntity* e = m_hAiTarget;
+	if (!e)
+	{
+		m_flAiLaid = 0;
+		return 0;
+	}
+	const Type& t = T();
+	int w[2];
+	TurretWeapons(t, w);
+	const Weapon& gun = t.weapons[w[0]];
+	const Vector pivot = World(TurnYaw(t.gunPivot, t.turretPivot, m_tu.yaw));
+	const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+	float wantYaw, wantPitch;
+	DirAngles(LocalDir(at - pivot), wantYaw, wantPitch);
+	if (gun.kind == WPN_CANNON)
+		wantPitch += GunnerLift((at - pivot).Length(), gun.speed, GRAVITY * gun.gravity);
+	const float turned = TurretStepOf(t, m_tu, wantYaw, wantPitch, dt);
+	m_flAiErr = Max(fabsf(AngleDiff(wantYaw, m_tu.yaw)), fabsf(wantPitch - m_tu.pitch));
+	m_flAiLaid = m_flAiErr <= 5.0f ? m_flAiLaid + dt : 0;
+	m_flAiDist = (at - pivot).Length();
+	return turned;
+}
+
+// AimArty()'s part: the side's first mark is the AI gunner's target (true when there is one).
+bool CH9Vehicle::PilotArtyMark()
+{
+	if (!AiGunner() || m_nMarks <= 0)
+		return false;
+	m_iTarget = m_iMarkSlot[0];
+	m_vecTarget = m_vecMarks[0];
+	return true;
+}
+
+// Weapons()'s part: the AI gunner fires the turret's guns when laid (the cannon at vehicles and buildings or anything past an MG's
+// work, an MG at infantry); the artillery fires on its mark once laid. Its shots are its bot driver's, else the vehicle's own.
+void CH9Vehicle::PilotGunFire()
+{
+	if (!AiGunner())
+		return;
+	const Type& t = T();
+	CBasePlayer* by = Crew(DriverSeat(t));
+	int w[2];
+	const int nw = TurretWeapons(t, w);
+	if (t.indirect)
+	{
+		// an AI-driven piece that stands with a mark deploys, and fires once laid
+		if (m_iDeploy == DEP_TRAVEL && m_nMarks > 0 && fabsf(m_mo.speed) < CRAWL && m_pilot.state != PILOT_DRIVE)
+			Deploy(true);
+		if (m_iDeploy == DEP_SET && m_bLaid && nw > 0)
+			FireArty(w[0], by);
+		return;
+	}
+	CBaseEntity* e = m_hAiTarget;
+	if (!e || nw <= 0)
+		return;
+	const bool cannon = t.weapons[w[0]].kind == WPN_CANNON;
+	const int seat = TurretSeat(t, Occupied()) >= 0 ? TurretSeat(t, Occupied()) : DriverSeat(t);
+	const bool infantry = e->IsPlayer() || (e->pev->flags & FL_MONSTER);
+	if (cannon && (!infantry || nw < 2))
+	{
+		if (GunnerFires(m_flAiErr, m_flAiLaid, true, m_flAiDist))
+			Fire(seat, w[0], by);
+	}
+	else
+	{
+		const int mg = cannon ? w[1] : w[0];
+		if (mg >= 0 && t.weapons[mg].on == ON_GUN && GunnerFires(m_flAiErr, m_flAiLaid, false, m_flAiDist))
+			Fire(seat, mg, by);
+	}
+}
+
 // ---- the commands ----------------------------------------------------------------------------------------------------------------------
 
 // h9_veh_pilot <vehicle> go <x> <y> <z> [arrive] [share] | stop | off | status
@@ -317,6 +489,7 @@ static void CmdAiDriver()
 static void H9Vehicle_AiInit()
 {
 	CVAR_REGISTER(&s_cvPilotDebug);
+	CVAR_REGISTER(&s_cvAiGun);
 	g_engfuncs.pfnAddServerCommand("h9_veh_pilot", CmdPilot);
 	g_engfuncs.pfnAddServerCommand("h9_veh_aidriver", CmdAiDriver);
 }

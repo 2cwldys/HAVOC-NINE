@@ -493,6 +493,38 @@ static void TestStates()
 	Expect(perSecond <= 10.5f && perSecond >= 4.0f, what);
 }
 
+// A stall's place left out of the ways, and the AI gunner's rules.
+static void TestReplanAndGunner()
+{
+	// the hand-made square: 1-2-3 and 1-4-3 the same length; 2 marked bad: the way goes by 4, and by 2 again once the time is past
+	DriveNet n;
+	const char* hand = "way 0 0 36\nway 1000 0 36\nway 1000 1000 36\nway 0 1000 36\nlink 1 2\nlink 2 3\nlink 3 4\nlink 4 1\n";
+	n.Parse(hand, (int)strlen(hand));
+	std::vector<int> path;
+	n.MarkBad(Make(1000, 0, 36), 100, 50.0f);
+	Expect(n.Path(0, 2, path, 10.0f) == 3 && path[1] == 3, "a point a pilot stalled at is left out of the way");
+	Expect(n.Path(0, 2, path, 60.0f) == 3, "and taken again once its time is past");
+	Expect(n.Path(0, 1, path, 10.0f) == 2, "a bad point that is the goal itself is still reached");
+	n.MarkBad(Make(0, 1000, 36), 100, 50.0f);
+	Expect(n.Path(0, 2, path, 10.0f) == 0, "both ways round left out: no way");
+	// a stall that asks for a new way says where it could not go
+	{
+		const Type& t = TypeOf(TYPE_TANK);
+		DriveNet none;
+		const Drive d = Run(t, none, Make(2000, 0, 0), 0, Make(4200, 0, 0), 150);
+		Expect(d.plans >= 1 && fabsf(d.p.stallAt.x) > 1, "a pilot that asked for a new way set the place it stalled at");
+	}
+	// the gunner
+	Expect(GunnerScore(1000, GUN_VEHICLE, true) < GunnerScore(800, GUN_INFANTRY, true), "the cannon goes for a vehicle before nearer infantry");
+	Expect(GunnerScore(1000, GUN_INFANTRY, false) < GunnerScore(800, GUN_VEHICLE, false), "an MG goes for infantry before a nearer vehicle");
+	Expect(GunnerFires(2.0f, GUN_SETTLE, true, 2000) && !GunnerFires(2.0f, GUN_SETTLE * 0.5f, true, 2000), "laid and settled it fires; not before");
+	Expect(!GunnerFires(3.0f, 1.0f, true, 2000) && GunnerFires(3.0f, 1.0f, false, 2000), "the cannon wants 2.5 degrees, an MG 5");
+	Expect(!GunnerFires(0.0f, 1.0f, true, 200), "never the cannon at what its own splash would reach");
+	const float lift = GunnerLift(4500, 4500, 200);
+	Expect(lift > 0.5f && lift < 2.0f, "the cannon's shell needs a small lift at its range (a quarter of gravity)");
+	Expect(GunnerLift(0, 4500, 200) == 0 && GunnerLift(1000, 0, 200) == 0, "no lift for nothing");
+}
+
 int main()
 {
 	DriveNet net;
@@ -500,6 +532,7 @@ int main()
 	TestDrives(net);
 	TestTrouble();
 	TestStates();
+	TestReplanAndGunner();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);
 	return g_failed;
 }

@@ -677,6 +677,13 @@ private:
 	void PilotDrive(float dt);
 	void PilotPlan(const V3& goal, float arrive, float share, bool again);
 	void PilotDebug();
+	bool AiGunner();
+	void AiGunScan();
+	float PilotGunAim(float dt);
+	bool PilotArtyMark();
+	void PilotGunFire();
+	EHANDLE m_hAiTarget;        // the AI gunner's target (h9_vehicle_ai.h)
+	float m_flAiScanAt = 0, m_flAiErr = 180, m_flAiLaid = 0, m_flAiDist = 0;
 	Pilot m_pilot;
 	EHANDLE m_hAiDriver;        // an AI driver that is no player (Strategy's msscript soldier)
 	float m_flPilotDebugAt = 0;
@@ -1974,7 +1981,7 @@ void CH9Vehicle::AimArty(float dt)
 	float wantYaw = 0, wantPitch = Max(0, t.cabMin);
 	m_shot = ArtyShot();
 	m_bLaid = false;
-	if (p && m_iDeploy == DEP_SET)
+	if ((p || AiGunner()) && m_iDeploy == DEP_SET)
 	{
 		bool have = false;
 		for (int i = 0; i < m_nMarks && m_iTarget >= 0; i++)
@@ -1983,7 +1990,9 @@ void CH9Vehicle::AimArty(float dt)
 				m_vecTarget = m_vecMarks[i];
 				have = true;
 			}
-		if (!have)
+		if (!have && !p)
+			have = PilotArtyMark(); // the AI gunner: the side's first mark (h9_vehicle_ai.h)
+		if (!have && p)
 		{
 			// his own aim: the point he looks at, within his sight (not the sky)
 			m_iTarget = -1;
@@ -2045,6 +2054,8 @@ void CH9Vehicle::Aim(float dt)
 		DirAngles(LocalDir(tr.vecEndPos - pivot), wantYaw, wantPitch);
 		turned = TurretStepOf(t, m_tu, wantYaw, wantPitch, dt);
 	}
+	else
+		turned = PilotGunAim(dt); // nobody lays it: the AI gunner does, with an AI at the wheel (h9_vehicle_ai.h)
 	m_flTurnedFor = turned > 0.05f ? m_flTurnedFor + dt : 0;
 	SetBoneController(0, m_tu.yaw);
 	SetBoneController(1, m_tu.pitch);
@@ -2091,6 +2102,7 @@ void CH9Vehicle::Weapons()
 		if (fire1 && w[1] >= 0)
 			Fire(seat, w[1], p);
 	}
+	PilotGunFire(); // the AI gunner's shots (h9_vehicle_ai.h)
 	for (int i = 0; i < T().nWeapons; i++)
 	{
 		if (m_flReloadAt[i] > 0 && gpGlobals->time >= m_flReloadAt[i])

@@ -5491,6 +5491,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_veh_pilot_debug <0|1|2>      (cvar, default 0) 1 draws each AI vehicle's
                                  way for everyone; 2 also prints where each
                                  is in the server's console once a second
+ h9_veh_ai_gunner <0|1>          (cvar, default 1) a vehicle with an AI at
+                                 its wheel whose turret nobody lays lays and
+                                 fires it itself; AI artillery deploys and
+                                 fires on its side's marks (STRATEGY.txt
+                                 8.10.10)
  h9_veh_list                     (server console) every vehicle: entity,
                                  type, side, place, health, seats taken
  h9_veh_act <action> [<arg>]     (client; sent by the keys in a vehicle)

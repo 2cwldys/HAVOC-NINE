@@ -66,6 +66,8 @@ struct DriveNet
 	float x0 = 0, y0 = 0;
 	int gw = 0, gh = 0;
 	std::vector<int> cellFirst, cellPts;
+	// points a pilot found it cannot drive through (a stall's place: a new crater, a wreck, a building), until a time
+	mutable std::vector<float> badUntil;
 	// A*'s own, kept between searches
 	mutable std::vector<float> g;
 	mutable std::vector<int> came, mark, heap;
@@ -74,6 +76,7 @@ struct DriveNet
 	void Clear()
 	{
 		pts.clear();
+		badUntil.clear();
 		first.clear();
 		links.clear();
 		cellFirst.clear();
@@ -207,9 +210,20 @@ struct DriveNet
 		return best;
 	}
 
+	// The points within `radius` of a place are not driven through until `until` (a time of the caller's clock): a pilot stalled there.
+	void MarkBad(const V3& at, float radius, float until) const
+	{
+		if ((int)badUntil.size() != (int)pts.size())
+			badUntil.assign(pts.size(), -1.0f);
+		for (size_t i = 0; i < pts.size(); i++)
+			if (Dist2D(pts[i], at) <= radius && fabsf(pts[i].z - at.z) < 256.0f)
+				badUntil[i] = until;
+	}
+	bool Bad(int i, float now) const { return now >= 0 && i < (int)badUntil.size() && badUntil[i] > now; }
+
 	// The shortest way from point a to point b over the links (A*, the straight line its guess): the points into out, a first, b last.
-	// Returns how many; 0 when b cannot be reached from a.
-	int Path(int a, int b, std::vector<int>& out) const
+	// Points marked bad at `now` are not driven through (a and b themselves may be). Returns how many; 0 when b cannot be reached.
+	int Path(int a, int b, std::vector<int>& out, float now = -1) const
 	{
 		out.clear();
 		const int np = (int)pts.size();
@@ -291,7 +305,7 @@ struct DriveNet
 			for (int k = first[i]; k < first[i + 1]; k++)
 			{
 				const int j = links[k];
-				if (mark[j] == CLOSED)
+				if (mark[j] == CLOSED || (j != b && Bad(j, now)))
 					continue;
 				// a climb costs a little more than its run (a bank, a ramp): the way keeps to the level where it can
 				const float rise = fabsf(pts[j].z - pts[i].z);
@@ -315,7 +329,7 @@ struct DriveNet
 // A way from `from` to `goal` over the net: from where it stands to the net's nearest point, along the net, to the goal. The lattice's
 // straight runs are one stretch (a point is left out where the way goes on within 4 degrees of its line). Points into way[] (way[0] is
 // `from`); returns how many, 0 when the net has no way there. With no net (or both ends within `straight` of each other), the goal alone.
-inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way, int max, float straight = 0)
+inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way, int max, float straight = 0, float now = -1)
 {
 	if (max < 2)
 		return 0;
@@ -329,7 +343,7 @@ inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way,
 	if (a < 0 || b < 0)
 		return 0;
 	std::vector<int> path;
-	if (!net.Path(a, b, path))
+	if (!net.Path(a, b, path, now))
 		return 0;
 	// the net's points, the first passed by when it lies behind (from is already between it and the next), the last when the goal is
 	std::vector<V3> pts;
@@ -408,6 +422,7 @@ struct Pilot
 	int detours = 0;            // side points it put in its way to get round trouble, since its last headway
 	float best = 1e9f;          // the least way left it has had since its last headway mark
 	bool wantPlan = false;      // it asks its owner for a new way from where it stands (to the same goal)
+	V3 stallAt = {0, 0, 0};     // and where it could not go: the place ahead of its nose when it asked (DriveNet::MarkBad)
 	bool kturn = false;         // a wheeled hull backing round to a point behind it
 	int buttons = 0;            // the keys of the last step
 };
@@ -737,6 +752,8 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 				return p.buttons = BTN_JUMP;
 			}
 			p.wantPlan = true;
+			const float c = cosf(b.yaw * RAD), sn = sinf(b.yaw * RAD);
+			p.stallAt = Add(at, Make(c * t.length, sn * t.length, 0));
 		}
 		// trouble ahead and no way round it in the way: a side point round it
 		if (s && p.trouble < 1e8f)
@@ -804,6 +821,45 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 		push = 0;
 	return p.buttons = (brake ? BTN_JUMP : 0) | (push > 0 ? BTN_FORWARD : (push < 0 ? BTN_BACK : 0)) |
 					   (turn > 0 ? BTN_MOVELEFT : (turn < 0 ? BTN_MOVERIGHT : 0));
+}
+
+// ---- the AI gunner (h9_vehicle_ai.h): a vehicle whose turret nobody lays, with an AI at its wheel, lays and fires it itself ----------
+
+enum
+{
+	GUN_INFANTRY,
+	GUN_VEHICLE,
+	GUN_BUILDING
+};
+const float GUN_LOOK = 0.4f;       // seconds between two looks for a target
+const float GUN_SETTLE = 0.5f;     // laid on it this long before the first shot
+const float GUN_CANNON_REACH = 6000.0f, GUN_MG_REACH = 3500.0f, GUN_CANNON_NEAR = 350.0f;
+
+// A target's score, lower first: its distance, shortened for what the gun is for (the cannon for vehicles and buildings, an MG for
+// infantry), as RCBot's gunners choose (rcbot CHANGE 31, objplan::vehTargetScore).
+inline float GunnerScore(float dist, int kind, bool cannon)
+{
+	if (cannon)
+		return kind == GUN_INFANTRY ? dist : dist * 0.5f;
+	return kind == GUN_INFANTRY ? dist * 0.6f : dist;
+}
+
+// Whether the AI gunner fires now: laid within its tolerance (the cannon 2.5 degrees, an MG 5) for GUN_SETTLE, and the cannon not at
+// something so near that its own splash would reach it.
+inline bool GunnerFires(float err, float laidFor, bool cannon, float dist)
+{
+	if (cannon && dist < GUN_CANNON_NEAR)
+		return false;
+	return err <= (cannon ? 2.5f : 5.0f) && laidFor >= GUN_SETTLE;
+}
+
+// The cannon's lift over the straight line to a target `dist` away, for a shell at `speed` under `gravity` (degrees up).
+inline float GunnerLift(float dist, float speed, float gravity)
+{
+	if (speed <= 1 || dist <= 0)
+		return 0;
+	const float t = dist / speed;
+	return atanf(0.5f * gravity * t * t / dist) / RAD;
 }
 
 } // namespace h9veh

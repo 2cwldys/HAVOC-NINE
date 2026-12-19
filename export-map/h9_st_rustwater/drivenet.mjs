@@ -8,7 +8,8 @@
 //   deploy: to H9XASH/ts/maps/h9_st_rustwater_drive.txt, where the server looks for it (maps/<map>_drive.txt).
 // Run it again whenever the plan's ways, set pieces, landmarks, ruins (landmarks.mjs), pools or crossings change: it reads them each run.
 // A HULL STANDS where the ground under it and round it (160 out, eight ways) is no steeper than STEEP (0.42: 23 degrees; the bases' ramps
-// are 14 to 21), clear of the set pieces' and landmarks' footprints and of the ruins' (landmarks.mjs blockedAt) by ROOM, of the toxic pools by POOL_ROOM and of the channel's walls.
+// are 14 to 21), clear of the set pieces' and landmarks' footprints and of the ruins' (landmarks.mjs blockedAt) by ROOM, out of the craters (their
+// rim and CRATER_ROOM: a hull noses into a bowl and cannot climb out), of the toxic pools by POOL_ROOM and of the channel's walls.
 // A HULL DRIVES from a to b where every 32 units on the line it stands (the room halved: it threads between), the ground never steps more
 // than a climb (STEP_RISE + the run's 0.45), and it enters or leaves the channel's bed only at a ford (riverBank's ford over 0.5: banks
 // graded for tanks; never a gully's, which a soldier climbs and a tank does not) or over a bridge's deck.
@@ -38,7 +39,12 @@ const bucket = new Map(), key = (x, y) => `${Math.floor(x / 1024)},${Math.floor(
 for (const t of things) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const k = key(t[0] + dx * 1024, t[1] + dy * 1024); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(t); }
 // and the ruins' own footprints (landmarks.mjs, the art pass: convex parts standing within 64 of the ground; a part a man steps over is none)
 const ruins = existsSync(join(HERE, "landmarks.mjs")) ? await import("./landmarks.mjs") : null;
-const blocked = (x, y, room) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + room) || (ruins ? ruins.blockedAt(x, y, room) : false);
+// the craters: a bowl a soldier walks through and a hull noses into and cannot climb out of (its bumper rays meet the rim as a wall:
+// the live battle's tanks of 2026-12-18 sat in the Furnace barrage's), so the net keeps a hull out of each, its rim and a margin
+const CRATER_ROOM = 96;
+const inCrater = (x, y, room) => P.CRATERS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + CRATER_ROOM + room * 0.5);
+const blocked0 = (x, y, room) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + room) || (ruins ? ruins.blockedAt(x, y, room) : false);
+const blocked = (x, y, room) => blocked0(x, y, room) || inCrater(x, y, room);
 
 const inBed = (x, y) => Math.abs(x) < P.CHANNEL.end + 200 && P.riverDist(x, y) < P.riverBank(x).half - 48;
 const inWall = (x, y, room) => { if (!P.walledAt(x)) return false; const d = P.riverDist(x, y), h = P.riverBank(x).half; return d > h - 64 - room && d < h - 48 + P.CHANNEL.thick + 16 + room; };

@@ -1505,3 +1505,22 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : e3890b2bb2bf26b054225f13ed0b8615
     mp.dll SHA256 : 48F9350C33EF77EE5D776B9F6AAA8DC314D8176BDA303FFD5DDD261B96E8ED98
+
+96. Strategy's AI drivers, second pass: the AI gunner, a stall's place left out of the ways (2026-12-19; docs\STRATEGY.txt 8.10.10,
+   docs\COMMANDS.txt; branch strategy-mode)
+   dlls/h9_vehicle_drive.h: DriveNet::MarkBad and Path's `now` (the points round a place a pilot stalled at are not driven through
+   until a time; a and b themselves may be), PlanWay's `now`, Pilot::stallAt (the place ahead of the nose when it asks for a new
+   way); GunnerScore, GunnerFires, GunnerLift (the AI gunner's choice of target, when it fires, the cannon's lift for its shell's fall).
+   dlls/h9_vehicle_ai.h: PilotPlan marks the stall's place bad for 120 s (320 round) before it asks again; the AI gunner (cvar
+   h9_veh_ai_gunner 1): AiGunner (an AI at the wheel and nobody laying the turret), AiGunScan (every 0.4 s the best target it sees
+   from the gun: the other side's living players and soldiers, team-99 defenders, standing vehicles, buildings and turrets; the
+   hidden left out), PilotGunAim (the turret turned to it, the cannon lifted), PilotArtyMark (the artillery's AI gunner lays on the
+   side's first mark), PilotGunFire (the cannon at vehicles and buildings, an MG at infantry, once laid 0.5 s within 2.5 / 5 degrees,
+   never the cannon nearer than 350; AI artillery that stands with a mark deploys and fires once laid; the shots are the bot driver's,
+   else the vehicle's); PilotGoTo packs a deployed artillery piece up before it drives.
+   dlls/h9_vehicle.cpp, hooks: the members; Aim() lets PilotGunAim lay a turret nobody lays; AimArty() takes the AI gunner and its
+   mark; Weapons() calls PilotGunFire. Nothing changes for a human or a bot gunner.
+   tests/vehicle_drive_test.cpp: 69 checks PASS (12 new). vehicle_move_test 284 and vehicle_test 270 PASS.
+   SEEN LIVE: a dedicated h9_st_rustwater, seven vehicles a side driven by msscript soldiers through st_units' DRIVE, the AI
+   gunners firing (shells all through the log), both sides across Furnace Ford, ten vehicles destroyed, a tank of each side at the
+   other's staging. The binary is the pair built from the commit that holds this change (see the header).
