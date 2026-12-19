@@ -708,6 +708,53 @@ struct Painter
 		}
 	}
 
+	// A plugin's HUD text as an H9 panel where the plugin put it: the slab, the rail and the brackets, its lines in its own colour.
+	void HudTextPanel(const HudText& t, float now)
+	{
+		const float a = HudTextAlpha(t, now);
+		if (a <= 0.0f)
+			return;
+		char lines[12][HUDTEXT_LEN / 4];
+		int n = 0, widest = 0;
+		const char* p = t.text;
+		while (*p && n < 12)
+		{
+			const char* e = p;
+			while (*e && *e != '\n')
+				e++;
+			int len = (int)(e - p);
+			if (len > (int)sizeof(lines[0]) - 1)
+				len = (int)sizeof(lines[0]) - 1;
+			memcpy(lines[n], p, len);
+			lines[n][len] = 0;
+			const int w = cv.TextW(lines[n]);
+			widest = w > widest ? w : widest;
+			n++;
+			p = *e ? e + 1 : e;
+		}
+		while (n > 0 && !lines[n - 1][0])
+			n--;
+		if (n == 0)
+			return;
+		const int w = widest + m.rail + 2 * m.pad + 2, h = n * m.line + 2 * m.vpad;
+		int x, y;
+		HudTextPlace(t, cv.Width(), cv.Height(), w, h, x, y);
+		// the plugin's colour: the rail, and the text when it reads on the slab
+		const Col c = {t.r, t.g, t.b};
+		const bool readable = t.r + t.g + t.b > 240;
+		Box(x, y, w, h, st.dark, A((float)st.slabA, a));
+		Frame(x, y, w, h, st.rail, A((float)st.frameA, a));
+		if (st.brackets)
+			Brackets(x, y, w, h, st.lit, A(255.0f, a), false);
+		Box(x, y, m.rail, h, readable ? c : st.lit, A(255.0f, a));
+		for (int i = 0; i < n; i++)
+		{
+			const int lw = cv.TextW(lines[i]);
+			const int lx = t.x == -1.0f ? x + m.rail + (w - m.rail - lw) / 2 : x + m.rail + m.pad;
+			Txt(lx, y + m.vpad + i * m.line + (m.line - m.ch) / 2, x + w, lines[i], readable ? c : st.txt, A(255.0f, a));
+		}
+	}
+
 	// The Strategy window's part: the NOTICES button at the right of its bottom line (the key N, the word, how many came since the history
 	// was last opened, in amber), and while `open` the history over the window's body, scrolled by `first` (kept in range here). Returns the
 	// button's rect, for the clicks.

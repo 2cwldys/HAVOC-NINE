@@ -2328,6 +2328,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     cl_h9_st_notices_state. Previews: reTS\cl_dll\tests\render_stnote.cpp; tests: tests\stnote_test.cpp. The sounds are H9's own
     (tools\strategy\note_sounds.py makes sound\h9\strategy\note_info, note_good, note_warn and note_alert.wav).
 
+15.10b Every other plugin's lines on a Strategy map (client.dll item 241: the router)
+  Strategy's own plugins send notices (15.10a). Whatever else prints on a Strategy map (the match mode's banners and countdowns,
+  h9_presence, h9_compete, the admin's and the votes' lines, the game's own centre texts) is turned by the client, on a Strategy map
+  with cl_h9_st_notices 1 only:
+  * a plugin's chat line (TextMsg to the chat; "[TAG] " gives the title and the kind: TSM / MATCH / H9 the match, AMXX / ADMIN
+    the admin, VOTE / RTV a vote, LANCE, PING, ST / STRATEGY; any other tag is the title as it is) into a notice, its colour codes
+    and line breaks taken out; a centre line into the player's own notice (short; the same line again merges, so a countdown is one
+    toast that counts down). A player's chat (SayText) is never touched: it stays chat.
+  * a HUD text (set_hudmessage, show_hudmessage, ShowSyncHudMsg: the engine's TE_TEXTMESSAGE) into an H9 panel where the plugin put
+    it (the slab, the rail in its colour, the brackets; centred lines centred), for its fade-in, hold and fade-out; the same channel or
+    place said again replaces it and a line said again unchanged does not come up again, so a HUD block refreshed every second is
+    a steady panel.
+  Off a Strategy map, or with cl_h9_st_notices 0, every line is drawn as it always was. tools\st_hudtext_check.py lists the AMX Mod
+  X text calls a Strategy map can still reach and what carries each (15.10c).
+
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
   player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without
@@ -2546,6 +2561,20 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     HP   Medpack %d/%d                                             MEDIC       GOOD|OWN          Healed
     Medpack: %d charges. Left click a wounded teammate             MEDIC       OWN               Medpack
     (new) the patient is told who healed him                       MEDIC       GOOD|OWN          Healed
+  st_lance
+    [LANCE] <why the Lance cannot fire> (chat, the commander)      DENIED      OWN               Orbital Lance
+    [LANCE] %s fired the Orbital Lance: it strikes in %.0f s.      LANCE       WARN              Orbital strike
+    [LANCE] ENEMY ORBITAL STRIKE INBOUND: get out of the red ring  LANCE       ALERT             Enemy orbital strike
+    [LANCE] The Orbital Lance is ready.                            LANCE       GOOD|OWN          Lance ready
+    ORBITAL STRIKE IN %.1f -- LEAVE THE RED RING (centre, a game w live bar 3  ALERT             Orbital strike in %.1f s
+
+15.10c What is left: tools\st_hudtext_check.py (CI: the pitfalls job)
+  It reads every plugin H9XASH's configs\plugins.ini loads and sorts each AMX Mod X text call (client_print, client_print_color, the
+  HUD text and dhud calls, h9vgui_notice*): NOTICE (Strategy's own, only in the branch a game without the popups takes), ROUTED (a
+  shared plugin's: the router, 15.10b, draws it on a Strategy map), OFF (a plugin that does nothing on a Strategy map, with its
+  reason in the tool), REMAINING (Strategy's own raw text to every game: CI fails on any). Text menus and MOTD windows are listed
+  apart as MENU (windows, not popups: the Strategy window stands for st_menu's on an H9 game).
+  2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45.
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------

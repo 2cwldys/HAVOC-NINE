@@ -3142,3 +3142,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    asks the same (it lands on a roof, a hull stops it). Tests: dlls/tests/vehicle_move_test.cpp (the same body bit for bit among parked
    vehicles on the server's kind of map and the client's).
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+241. On a Strategy map, every plugin's chat, centre and HUD text in the H9 look: the router (2026-12-19; docs\STRATEGY.txt 15.10b; branch
+   strategy-mode)
+   text_message.cpp MsgFunc_TextMsg: a plugin's chat line (HUD_PRINTTALK) and centre line (HUD_PRINTCENTER) go to H9StNote_TextMsg,
+   which on a Strategy map with cl_h9_st_notices 1 makes them notices (h9_stnote_calc.h RouteLine: the "[TAG]" is the title and the
+   kind, colour codes and line breaks out; a centre line is the player's own). Players' chat is SayText and is never touched.
+   message.cpp CHudMessage::MessageAdd: a HUD text (TE_TEXTMESSAGE) goes to H9StNote_HudText and is drawn as an H9 panel at its place
+   for its time (HudTextPanel; the same channel replaces, an unchanged line keeps its start). tests\stnote_test.cpp 660 checks.
+   NOT DEPLOYED BY THIS COMMIT.

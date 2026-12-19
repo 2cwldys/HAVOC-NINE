@@ -498,12 +498,12 @@ fire(id, const Float:where[3])
 		if (human(id))
 		{
 			new text[96];
-			formatex(text, charsmax(text), "[LANCE] %s", g_why_text[why]);
+			copy(text, charsmax(text), g_why_text[why]);
 			if (why == ST_LANCE_COOLING)
 			{
 				format(text, charsmax(text), "%s (%d s)", text, cooling_left(side));
 			}
-			client_print(id, print_chat, "%s", text);
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Orbital Lance", "", "%s", text); // a popup, or the chat line (STRATEGY.txt 15.10)
 			if (st_menu_live())
 			{
 				st_menu_note(id, STM_NOTE_REFUSED, "%s", g_why_text[why]);
@@ -596,11 +596,12 @@ start(side, id, const Float:at[3])
 		new ps = st_side(p);
 		if (ps == side)
 		{
-			client_print(p, print_chat, "[LANCE] %s fired the Orbital Lance: it strikes in %.0f s.", name, warn);
+			st_notify(p, ST_NK_LANCE, ST_NL_WARN, side, "Orbital strike", "", "%s fired the Orbital Lance: it strikes in %.0f s.", name, warn);
 		}
 		else if (ps == 3 - side)
 		{
-			client_print(p, print_chat, "[LANCE] ENEMY ORBITAL STRIKE INBOUND: get out of the red ring (%.0f s).", warn);
+			st_notify(p, ST_NK_LANCE, ST_NL_ALERT, side, "Enemy orbital strike", "", "ENEMY ORBITAL STRIKE INBOUND: get out of the red ring (%.0f s).",
+				warn);
 		}
 	}
 	flee_start(side);
@@ -638,7 +639,7 @@ public task_tick()
 				if (human(c) && researched(side) && st_phase() == ST_PHASE_PLAY)
 				{
 					client_cmd(c, "spk %s", SL_SND_READY);
-					client_print(c, print_chat, "[LANCE] The Orbital Lance is ready.");
+					st_notify(c, ST_NK_LANCE, ST_NF_GOOD | ST_NF_PERSONAL, side, "Lance ready", "", "The Orbital Lance is ready.");
 					send_state_all();
 				}
 			}
@@ -719,7 +720,11 @@ warn_tick(side, Float:now)
 		if (is_user_alive(p) && flat_dist(o, g_mark[side]) <= r && now >= g_told_at[p])
 		{
 			g_told_at[p] = now + 0.5;
-			client_print(p, print_center, "ORBITAL STRIKE IN %.1f -- LEAVE THE RED RING", left);
+			// a live bar under the crosshair on a game with the popups (STRATEGY.txt 15.10), else the centre line
+			if (!st_notify_progress(p, ST_LIVE_STRIKE, ST_NK_LANCE, ST_NL_ALERT, -1, 0.8, "Orbital strike in %.1f s: leave the red ring", left))
+			{
+				client_print(p, print_center, "ORBITAL STRIKE IN %.1f -- LEAVE THE RED RING", left);
+			}
 		}
 	}
 }

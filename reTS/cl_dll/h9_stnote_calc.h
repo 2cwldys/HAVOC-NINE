@@ -605,6 +605,180 @@ inline void PutLive(Live* slots, int slot, const Live& l, float now)
 	d.until = now + (l.until > 0.0f ? l.until : 1.0f);
 }
 
+// ---- the router: any plugin's lines on a Strategy map ---------------------------------------------------------------------------------------
+// On a Strategy map a chat line a plugin prints (not a player's: those are SayText) and a centre line become notices, and a HUD text
+// (set_hudmessage) is drawn as an H9 panel where the plugin put it (docs\STRATEGY.txt 15.10b). Strategy's own plugins send notices
+// themselves; this is for the shared ones (the match mode's banners, the admin's and the votes' lines).
+
+// A line as a notice: "[TAG] text" gives the kind and the title from the tag; the colour codes of a coloured chat line and the line
+// breaks go. centre: it was a centre print (the player's own). False for an empty line.
+inline bool RouteLine(const char* text, bool centre, Note& n)
+{
+	memset(&n, 0, sizeof(n));
+	if (!text)
+		return false;
+	char clean[DETAIL_LEN * 2];
+	int o = 0;
+	bool space = true;
+	for (const char* p = text; *p && o < (int)sizeof(clean) - 1; p++)
+	{
+		const unsigned char c = (unsigned char)*p;
+		if (c == '\n' || c == '\r' || c == ' ' || c == '\t')
+		{
+			if (!space)
+			{
+				clean[o++] = ' ';
+				space = true;
+			}
+			continue;
+		}
+		if (c < 32)
+			continue; // client_print_color's colour codes
+		clean[o++] = (char)c;
+		space = false;
+	}
+	while (o > 0 && clean[o - 1] == ' ')
+		o--;
+	clean[o] = 0;
+	if (!clean[0])
+		return false;
+	const char* body = clean;
+	char tag[TITLE_LEN] = "";
+	if (clean[0] == '[')
+	{
+		const char* e = strchr(clean, ']');
+		if (e && e - clean - 1 > 0 && e - clean - 1 < TITLE_LEN)
+		{
+			memcpy(tag, clean + 1, e - clean - 1);
+			tag[e - clean - 1] = 0;
+			body = e + 1;
+			while (*body == ' ')
+				body++;
+		}
+	}
+	if (!body[0])
+		body = clean;
+	n.kind = K_INFO;
+	n.flags = LEVEL_INFO | (centre ? F_PERSONAL : 0);
+	const char* title = centre ? "Notice" : "Server";
+	auto is = [&](const char* t) {
+		for (int i = 0;; i++)
+		{
+			const char a = (tag[i] >= 'a' && tag[i] <= 'z') ? (char)(tag[i] - 32) : tag[i];
+			if (a != t[i])
+				return false;
+			if (!a)
+				return true;
+		}
+	};
+	if (tag[0])
+	{
+		if (is("LANCE"))
+		{
+			n.kind = K_LANCE;
+			title = "Orbital Lance";
+		}
+		else if (is("PING"))
+		{
+			n.kind = K_ZONE;
+			title = "Ping";
+		}
+		else if (is("ST") || is("STRATEGY"))
+			title = "Strategy";
+		else if (is("TSM") || is("MATCH") || is("H9") || is("HAVOC"))
+		{
+			n.kind = K_MATCH;
+			title = "Match";
+		}
+		else if (is("AMXX") || is("AMX") || is("ADMIN"))
+			title = "Admin";
+		else if (is("VOTE") || is("RTV"))
+		{
+			n.kind = K_VOTE;
+			title = "Vote";
+		}
+		else
+			title = tag;
+	}
+	Copy(n.title, sizeof(n.title), title);
+	Copy(n.detail, sizeof(n.detail), body);
+	return true;
+}
+
+inline float Clamp01v(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+
+const int HUDTEXT_SLOTS = 8;
+const int HUDTEXT_LEN = 512;
+struct HudText
+{
+	bool used = false;
+	char name[32] = {};
+	char text[HUDTEXT_LEN] = {};
+	float x = -1.0f, y = -1.0f; // the HUD message's place: -1 the middle, negative from the right or the bottom (as the engine's)
+	int r = 255, g = 255, b = 255;
+	float start = 0.0f, in = 0.0f, hold = 0.0f, out = 0.0f;
+	float End() const { return start + in + hold + out; }
+	bool Shown(float now) const { return used && now >= start && now < End(); }
+};
+
+// A HUD text into its slot: one of the same name (the plugin's channel) or the same place is replaced, as the engine does; the same text
+// again keeps its start (a line said every second does not come up again). An empty text clears its slot.
+inline void PutHudText(HudText* slots, const HudText& h, float now)
+{
+	int at = -1;
+	for (int i = 0; i < HUDTEXT_SLOTS && at < 0; i++)
+		if (slots[i].Shown(now) && (0 == strcmp(slots[i].name, h.name) || (slots[i].x == h.x && slots[i].y == h.y)))
+			at = i;
+	float start = now;
+	if (at >= 0 && 0 == strcmp(slots[at].text, h.text))
+		start = now - slots[at].in < slots[at].start ? slots[at].start : now - slots[at].in;
+	for (int i = 0; i < HUDTEXT_SLOTS && at < 0; i++)
+		if (!slots[i].Shown(now))
+			at = i;
+	if (at < 0)
+	{
+		at = 0;
+		for (int i = 1; i < HUDTEXT_SLOTS; i++)
+			if (slots[i].End() < slots[at].End())
+				at = i;
+	}
+	slots[at] = h;
+	slots[at].used = h.text[0] != 0;
+	slots[at].start = start;
+}
+
+inline float HudTextAlpha(const HudText& h, float now)
+{
+	if (!h.Shown(now))
+		return 0.0f;
+	const float t = now - h.start;
+	if (h.in > 0.0f && t < h.in)
+		return t / h.in;
+	if (t > h.in + h.hold && h.out > 0.0f)
+		return 1.0f - Clamp01v((t - h.in - h.hold) / h.out);
+	return 1.0f;
+}
+
+// Where a HUD text of w x h pixels stands, from the engine's x and y (CHudMessage: -1 the middle; a negative x or y counts from the right
+// or the bottom), kept on the screen.
+inline void HudTextPlace(const HudText& t, int W, int H, int w, int h, int& x, int& y)
+{
+	if (t.x == -1.0f)
+		x = (W - w) / 2;
+	else if (t.x < 0.0f)
+		x = (int)((1.0f + t.x) * W) - w;
+	else
+		x = (int)(t.x * W);
+	if (t.y == -1.0f)
+		y = (H - h) / 2;
+	else if (t.y < 0.0f)
+		y = (int)((1.0f + t.y) * H) - h;
+	else
+		y = (int)(t.y * H);
+	x = x < 4 ? 4 : (x + w > W - 4 ? W - 4 - w : x);
+	y = y < 4 ? 4 : (y + h > H - 4 ? H - 4 - h : y);
+}
+
 // ---- timing ------------------------------------------------------------------------------------------------------------------------------
 
 inline float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }

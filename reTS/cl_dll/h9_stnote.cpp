@@ -34,6 +34,7 @@ const int LIST_ROWS = 8;            // lines of the history st_notices shows at 
 Feed s_feed;
 Status s_status;            // the side's status panel at the left (OP_STATUS)
 Live s_live[LIVE_SLOTS];    // the live lines under the crosshair (OP_PROGRESS)
+HudText s_hud[HUDTEXT_SLOTS]; // other plugins' HUD texts, drawn as H9 panels (the router, 15.10b)
 cvar_t* s_cvOn;    // cl_h9_st_notices: 1 the toasts (the server sends H9StNote), 0 the old chat and centre lines
 cvar_t* s_cvSound; // cl_h9_st_notices_sound: 1 a soft sound for each new toast, by its priority
 cvar_t* s_cvMax;   // cl_h9_st_notices_max: toasts on show at once, 1 to 6
@@ -125,6 +126,8 @@ void CheckLevel()
 	s_status = Status();
 	for (Live& l : s_live)
 		l = Live();
+	for (HudText& h : s_hud)
+		h = HudText();
 	s_bTabOpen = false;
 	s_flListUntil = -1.0f;
 }
@@ -348,6 +351,12 @@ public:
 			return true;
 		h9theme::Refresh();
 		const Metrics m = CurrentMetrics();
+		{
+			// other plugins' HUD texts, as H9 panels where they put them
+			Painter hp(s_Canvas, m);
+			for (const HudText& h : s_hud)
+				hp.HudTextPanel(h, now);
+		}
 		DrawLeftAndCentre(m, now);
 		const Scene sc = BuildScene();
 		const Column col = Place(sc, m);
@@ -449,6 +458,42 @@ void CmdState()
 	}
 }
 } // namespace
+
+// The router (15.10b): on a Strategy map, with the notices on.
+static bool Routing()
+{
+	return s_bInited && On() && H9Strategy_Active();
+}
+
+bool H9StNote_TextMsg(bool centre, const char* text)
+{
+	if (!Routing())
+		return false;
+	Note n;
+	if (!RouteLine(text, centre, n))
+		return true; // an empty line: nothing to show either way
+	Receive(n);
+	return true;
+}
+
+bool H9StNote_HudText(const char* name, float x, float y, int r, int g, int b, float fadein, float hold, float fadeout, const char* text)
+{
+	if (!Routing() || !text)
+		return false;
+	HudText h;
+	Copy(h.name, sizeof(h.name), name ? name : "");
+	Copy(h.text, sizeof(h.text), text);
+	h.x = x;
+	h.y = y;
+	h.r = r;
+	h.g = g;
+	h.b = b;
+	h.in = fadein < 0.0f ? 0.0f : (fadein > 5.0f ? 5.0f : fadein);
+	h.hold = hold < 0.0f ? 0.0f : (hold > 60.0f ? 60.0f : hold);
+	h.out = fadeout < 0.0f ? 0.0f : (fadeout > 5.0f ? 5.0f : fadeout);
+	PutHudText(s_hud, h, Now());
+	return true;
+}
 
 void H9StNote_InTablet(int px, int py, int pw, int ph, int bx, int by, int bw, int bh, int lx, int ly, int lw, int lh)
 {

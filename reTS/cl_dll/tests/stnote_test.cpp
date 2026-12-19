@@ -516,6 +516,90 @@ static void TestStatusAndLive()
 	CHECK(slots[1].start == 20.0f);
 }
 
+static void TestRouter()
+{
+	Note n;
+	CHECK(RouteLine("[TSM] Match starts in 10 seconds.\n", false, n));
+	CHECK(n.kind == K_MATCH && 0 == strcmp(n.title, "Match") && 0 == strcmp(n.detail, "Match starts in 10 seconds.") && !(n.flags & F_PERSONAL));
+	CHECK(RouteLine("\x04[AMXX] \x01" "Admin: map changes", false, n));
+	CHECK(0 == strcmp(n.title, "Admin") && 0 == strcmp(n.detail, "Admin: map changes"));
+	CHECK(RouteLine("Get out of the red ring\nNOW", true, n));
+	CHECK((n.flags & F_PERSONAL) && 0 == strcmp(n.title, "Notice") && 0 == strcmp(n.detail, "Get out of the red ring NOW"));
+	CHECK(RouteLine("[LANCE] ORBITAL STRIKE INBOUND", false, n) && n.kind == K_LANCE);
+	CHECK(RouteLine("[Siege] hold the gate", false, n) && 0 == strcmp(n.title, "Siege"));
+	CHECK(RouteLine("[] x", false, n) && 0 == strcmp(n.detail, "[] x"));
+	CHECK(!RouteLine("  \n ", false, n));
+	CHECK(!RouteLine(nullptr, false, n));
+	std::string longLine(400, 'x');
+	CHECK(RouteLine(longLine.c_str(), false, n) && (int)strlen(n.detail) == DETAIL_LEN - 1);
+
+	HudText slots[HUDTEXT_SLOTS];
+	HudText h;
+	Copy(h.name, sizeof(h.name), "TextMessage1");
+	Copy(h.text, sizeof(h.text), "CREDITS 100");
+	h.x = 0.02f;
+	h.y = 0.22f;
+	h.in = 0.0f;
+	h.hold = 1.1f;
+	h.out = 0.1f;
+	PutHudText(slots, h, 10.0f);
+	CHECK(slots[0].Shown(10.5f) && !slots[0].Shown(11.3f));
+	PutHudText(slots, h, 11.0f); // said again, the same: keeps its start, runs on
+	CHECK(slots[0].start == 10.0f || slots[0].start == 11.0f);
+	CHECK(slots[0].Shown(12.0f));
+	Copy(h.text, sizeof(h.text), "CREDITS 120");
+	PutHudText(slots, h, 12.0f); // the same channel: replaced, not a second panel
+	int shown = 0;
+	for (const HudText& x : slots)
+		shown += x.Shown(12.1f);
+	CHECK(shown == 1 && 0 == strcmp(slots[0].text, "CREDITS 120"));
+	HudText o = h;
+	Copy(o.name, sizeof(o.name), "TextMessage2");
+	o.x = -1.0f;
+	o.y = 0.3f;
+	PutHudText(slots, o, 12.0f);
+	shown = 0;
+	for (const HudText& x : slots)
+		shown += x.Shown(12.1f);
+	CHECK(shown == 2);
+	HudText e = o;
+	e.text[0] = 0;
+	PutHudText(slots, e, 12.2f); // empty: cleared
+	shown = 0;
+	for (const HudText& x : slots)
+		shown += x.Shown(12.3f);
+	CHECK(shown == 1);
+	for (int i = 0; i < 20; i++) // never more than the slots
+	{
+		HudText f = h;
+		snprintf(f.name, sizeof(f.name), "c%d", i);
+		f.x = 0.01f * i;
+		PutHudText(slots, f, 13.0f);
+	}
+	CHECK(slots[HUDTEXT_SLOTS - 1].used);
+	HudText fa = h;
+	fa.start = 0.0f;
+	fa.in = 1.0f;
+	fa.hold = 2.0f;
+	fa.out = 1.0f;
+	fa.used = true;
+	CHECK(HudTextAlpha(fa, 0.5f) > 0.49f && HudTextAlpha(fa, 0.5f) < 0.51f && HudTextAlpha(fa, 2.0f) == 1.0f && HudTextAlpha(fa, 3.5f) < 0.51f);
+	int x, y;
+	HudText pl;
+	pl.x = -1.0f;
+	pl.y = -1.0f;
+	HudTextPlace(pl, 1920, 1080, 200, 100, x, y);
+	CHECK(x == 860 && y == 490);
+	pl.x = -0.1f; // from the right
+	pl.y = 0.9f;
+	HudTextPlace(pl, 1920, 1080, 200, 200, x, y);
+	CHECK(x == 1528 && y == 1080 - 4 - 200); // kept on the screen
+	pl.x = 0.02f;
+	pl.y = 0.22f;
+	HudTextPlace(pl, 800, 600, 100, 50, x, y);
+	CHECK(x == 16 && y == 132);
+}
+
 // A feed made in memory that held something else shows nothing (its members start empty whatever was there before).
 static void TestFresh()
 {
@@ -541,6 +625,7 @@ int main()
 	TestWrapAndIcons();
 	TestLayout();
 	TestStatusAndLive();
+	TestRouter();
 	printf("stnote_test: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

@@ -22,4 +22,12 @@ bool H9StNote_TabClick(int mx, int my);
 // A key while the window is up: N opens or closes the history; while it is open ESC closes it, the arrows and the wheel scroll it, and the
 // number keys and Enter do nothing (the rows under it are hidden). True when it took the key.
 bool H9StNote_TabKey(bool down, int keynum);
+// The router (docs\STRATEGY.txt 15.10b): on a Strategy map with cl_h9_st_notices 1, a plugin's chat line (TextMsg HUD_PRINTTALK; a
+// player's own chat is SayText and never comes here) or centre line (centre true) becomes a notice. True when it was taken (the caller then
+// prints nothing). From CHudTextMessage::MsgFunc_TextMsg.
+bool H9StNote_TextMsg(bool centre, const char* text);
+
+// The same for a HUD text (set_hudmessage, the engine's TE_TEXTMESSAGE): drawn as an H9 panel at its place for its time. True when taken.
+// From CHudMessage::MessageAdd.
+bool H9StNote_HudText(const char* name, float x, float y, int r, int g, int b, float fadein, float hold, float fadeout, const char* text);
 // ---- end H9 Strategy notices -----------------------------------------------------------------------------------------------------------------

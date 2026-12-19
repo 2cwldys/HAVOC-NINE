@@ -23,6 +23,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "parsemsg.h"
+#include "h9_stnote.h" // H9: on a Strategy map, a plugin's HUD text as an H9 panel
 
 DECLARE_MESSAGE(m_Message, HudText)
 DECLARE_MESSAGE(m_Message, GameTitle)
@@ -459,6 +460,11 @@ void CHudMessage::MessageAdd(const char* pName, float time)
 
 				tempMessage = &g_pCustomMessage;
 			}
+
+			// H9: on a Strategy map a plugin's HUD text is drawn as an H9 panel at its place (h9_stnote.cpp)
+			if (H9StNote_HudText(tempMessage->pName, tempMessage->x, tempMessage->y, tempMessage->r1, tempMessage->g1, tempMessage->b1,
+					tempMessage->fadein, tempMessage->holdtime, tempMessage->fadeout, tempMessage->pMessage))
+				return;
 
 			for (j = 0; j < maxHUDMessages; j++)
 			{
