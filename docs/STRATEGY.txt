@@ -1417,66 +1417,6 @@ guesses.
   missile is the open design question.
 
 
-     Armour      none [default]; Kevlar 50 [R1]
-
-  4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
-     Primary     Red Laser MG42 (42) x2 [default] (M60E3 (32) where the MG42 is not in the game);
-                 M60E3 (32) x2; rocket launcher (41), 4 in the clip and 4 spare [R3]
-     Secondary   Glock-20C (22) x2
-     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
-     Armour      50 [default]; Heavy 100 [R1]
-
-  5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
-     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4 [R2]; Mossberg 500 (26) x4 [R2];
-                 USAS-12 (11) x3 [R2]
-     Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
-     Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
-     Armour      none [default]; Kevlar 50 [R1]
-
-  6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
-     Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
-     Secondary   Combat Knife (25)
-     Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
-     Armour      none [default]; Kevlar 50 [R1]
-
-  7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
-     Primary     Laser Rifle (40) x3 [default]; MP5SD (6) x3
-     Secondary   Glock-18 (1) x4 and Katana (34) [default]
-     Gadget      respawn radio (always; 11.2)
-     Armour      none [default]; Kevlar 50 [R1]
-
-  8  RECON       75 hp, speed 1.20, perk Recon (cloak)
-     Primary     STEYR-AUG (15) x2 [default]; MP5SD (6) x3; Laser Rifle (40) x3 [R11]
-     Secondary   Desert Eagle (12) x2 and Katana (34) [default]
-     Gadget      target designator (10.3) [default]
-     Armour      none (no Kevlar: the cloak is his armour)
-
-  The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
-  which is the SOCOM. CLASSES.txt is out of date there.
-
-10.3 New gadgets
-  * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
-    second on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
-    side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
-  * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
-    it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
-    300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
-    seconds. It beeps faster as the fuse runs down.
-  * RESPAWN RADIO (Officer): see 11.2.
-  * THE MEDPACK (Medic; weapon 49, export-weapons\medpack; st_medic.amxx; AS BUILT 2026-12-18). H9's own field
-    medkit: an off-white hard case on a graphite frame held by a pistol grip, a green pulse display on top, a
-    status screen on its back, a window on a green nanogel vial and a green plus on each flank (a plus, not a
-    red cross: that emblem is protected), and a graphite emitter collar with a green ring and a chrome
-    injector nozzle at the front. Its model and its four sounds are original (SMAK and arithmetic). st_loadout
-    gives it to every Medic at each spawn (st_medpack_weapon 49), outside the kit's slots; like the torch it
-    exists on h9_st_ maps alone, is never sold or dropped, and bots never choose it.
-      - LEFT CLICK on a wounded teammate (reTS looks along the aim, then with a head-sized hull, 96 units):
-        a HEAL. RIGHT CLICK: a heal of himself at st_medpack_self (50) percent. E on a teammate (the
-        Strategy UI's context menu) calls the same heal (st_medpack_heal; st_medpack_can_heal shows it).
-      - A heal CHANNELS for st_medpack_channel (1.5) seconds: a green beam from the nozzle to the patient,
-        motes riding it, a hum, and a bar under both players' crosshairs. Then st_medpack_heal (40) health
-        lands (never past the patient's class health), the patient's screen flashes green, both see "+40 HP"
-        rise, a chime plays, one CHARGE is used and the cooldown st_medpack_cooldown (4) starts.
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
@@ -1577,6 +1517,66 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
      Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
      Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
      Gadget      target designator (10.3) [default]
+     Armour      none [default]; Kevlar 50 [R1]
+
+  4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
+     Primary     Red Laser MG42 (42) x2 [default] (M60E3 (32) where the MG42 is not in the game);
+                 M60E3 (32) x2; rocket launcher (41), 4 in the clip and 4 spare [R3]
+     Secondary   Glock-20C (22) x2
+     Gadget      1 M61 frag (24) [default]; 2 frags [R4]
+     Armour      50 [default]; Heavy 100 [R1]
+
+  5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
+     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4 [R2]; Mossberg 500 (26) x4 [R2];
+                 USAS-12 (11) x3 [R2]
+     Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
+     Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
+     Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
+     Secondary   Combat Knife (25)
+     Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
+     Armour      none [default]; Kevlar 50 [R1]
+
+  7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
+     Primary     Laser Rifle (40) x3 [default]; MP5SD (6) x3
+     Secondary   Glock-18 (1) x4 and Katana (34) [default]
+     Gadget      respawn radio (always; 11.2)
+     Armour      none [default]; Kevlar 50 [R1]
+
+  8  RECON       75 hp, speed 1.20, perk Recon (cloak)
+     Primary     STEYR-AUG (15) x2 [default]; MP5SD (6) x3; Laser Rifle (40) x3 [R11]
+     Secondary   Desert Eagle (12) x2 and Katana (34) [default]
+     Gadget      target designator (10.3) [default]
+     Armour      none (no Kevlar: the cloak is his armour)
+
+  The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
+  which is the SOCOM. CLASSES.txt is out of date there.
+
+10.3 New gadgets
+  * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
+    second on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
+  * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
+    it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
+    300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
+    seconds. It beeps faster as the fuse runs down.
+  * RESPAWN RADIO (Officer): see 11.2.
+  * THE MEDPACK (Medic; weapon 49, export-weapons\medpack; st_medic.amxx; AS BUILT 2026-12-18). H9's own field
+    medkit: an off-white hard case on a graphite frame held by a pistol grip, a green pulse display on top, a
+    status screen on its back, a window on a green nanogel vial and a green plus on each flank (a plus, not a
+    red cross: that emblem is protected), and a graphite emitter collar with a green ring and a chrome
+    injector nozzle at the front. Its model and its four sounds are original (SMAK and arithmetic). st_loadout
+    gives it to every Medic at each spawn (st_medpack_weapon 49), outside the kit's slots; like the torch it
+    exists on h9_st_ maps alone, is never sold or dropped, and bots never choose it.
+      - LEFT CLICK on a wounded teammate (reTS looks along the aim, then with a head-sized hull, 96 units):
+        a HEAL. RIGHT CLICK: a heal of himself at st_medpack_self (50) percent. E on a teammate (the
+        Strategy UI's context menu) calls the same heal (st_medpack_heal; st_medpack_can_heal shows it).
+      - A heal CHANNELS for st_medpack_channel (1.5) seconds: a green beam from the nozzle to the patient,
+        motes riding it, a hum, and a bar under both players' crosshairs. Then st_medpack_heal (40) health
+        lands (never past the patient's class health), the patient's screen flashes green, both see "+40 HP"
+        rise, a chime plays, one CHARGE is used and the cooldown st_medpack_cooldown (4) starts.
       - It BREAKS (nothing healed, no charge used, st_medpack_retry (1.5) s to the next) when the two are
         more than st_medpack_leash (128) apart, the medic loses st_medpack_break (20) health within a tenth
         of a second, either dies, leaves, changes side or takes a vehicle seat, or the match ends.
@@ -2040,6 +2040,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     nodes and refineries, the side's buildings and frames, its vehicles and the truck, friendly players as arrows, the marks, enemies
     the side has spotted, and the player's own arrow. North up, the whole field. Beside it, a row a zone: its letter and name, who holds
     it, "taking 45%" or "LOSING 30%" with a bar. The commander clicks a zone for its marks (attack, defend, rally, move): two clicks.
+  * A CLICK ON THE MAP is a point of the world, found through the overview's transform (h9_strategy_calc.h MapDisc and MapPoint: the
+    radar's transform inverted, north up; the ground's height by a trace, else the server finds the floor). The commander's click opens
+    a small MARK MENU at the point: ATTACK, DEFEND, MOVE, RALLY (as the view's marks, st_mark_set), ORBITAL LANCE (once researched;
+    greyed with its cooldown while it cools; 9), CAMERA HERE (in the top-down view: the camera moves there) and PING. Anyone else's
+    click PINGS the point for his side: a cyan diamond with his name and the distance on the world, pulsing on the radars, the minimap
+    and the map for six seconds, with a blip (st_map_pings in ten seconds, one a second at most; a game without the map's clicks gets
+    a chat line naming the nearest zone). st_menu.amxx checks every point again (st_map_mark, st_map_ping; sttab_hello 2).
   * On ARP and adventure maps, M stays arp_menu exactly as it was: st_menu answers arp_menu only on a map Strategy claimed
     (st_active()) and passes it on everywhere else, where Apollo RP's ARP_Core takes it.
 
@@ -2136,13 +2143,6 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 15.8 The Strategy window and the E context menus (st_menu.amxx, client.dll items 184, 185 and 187)
   Every Strategy action is a menu now; the chat commands stay as shortcuts. One look: the ARP windows' (the dark panel, the lit rail,
   the purple band the player's theme colour moves), with corner brackets, tab icons and a scan line that sweeps it as it opens.
-  * A CLICK ON THE MAP is a point of the world, found through the overview's transform (h9_strategy_calc.h MapDisc and MapPoint: the
-    radar's transform inverted, north up; the ground's height by a trace, else the server finds the floor). The commander's click opens
-    a small MARK MENU at the point: ATTACK, DEFEND, MOVE, RALLY (as the view's marks, st_mark_set), ORBITAL LANCE (once researched;
-    greyed with its cooldown while it cools; 9), CAMERA HERE (in the top-down view: the camera moves there) and PING. Anyone else's
-    click PINGS the point for his side: a cyan diamond with his name and the distance on the world, pulsing on the radars, the minimap
-    and the map for six seconds, with a blip (st_map_pings in ten seconds, one a second at most; a game without the map's clicks gets
-    a chat line naming the nearest zone). st_menu.amxx checks every point again (st_map_mark, st_map_ping; sttab_hello 2).
   THE WINDOW (the menu key: arp_menu, M by default; also st_menu and .menu)
   * Tabs: MAP, LOADOUT, SPAWN, TEAM for everyone; BUILD, VEHICLES, RESEARCH, UNITS, RAZE for the commander (an amber mark on each,
     hidden from the others: 19's rule). A dot on a tab says something waits there (a vote or a mutiny on TEAM, a request on VEHICLES).
@@ -2521,6 +2521,7 @@ countdown.
   st_menu_hold                 0.4    seconds of E held on a vehicle, the truck or a zone for its menu live
   st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
   st_menu_rate                 12     menu commands a player's game may send a second                 live
+  st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
 
 18.10b The world
   st_sandstorm_every           20     minutes between sandstorms (h9_weather_set sandstorm); 0 =      live
@@ -2565,6 +2566,9 @@ amx_st_commander <player>.
     passes on to Apollo RP untouched, and the H9Ctx context menu's commands pass on unless one of st_menu's own menus is up.
   * The medpack (weapon 49): reTS makes it on h9_st_ maps only (as the torch and the kit); st_medic precaches
     its event, hooks it and runs its timers only there, and its natives answer 0 elsewhere.
+  * The Orbital Lance (st_lance, 9): precaches its sounds and sprites, registers H9StLance and runs its timer on h9_st_ maps
+    only; fires only behind st_active(), in ST_PHASE_PLAY; its commands pass the line on elsewhere. The map's clicks and pings
+    (st_menu's st_map_mark and st_map_ping, H9StPing) likewise.
   * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the
     line on elsewhere, and its message H9StUnits goes only to a commander whose game says _h9st 1. rcbot_mm.dll reads the
     st_order entities only while tsm_pres_mode is "strategy" (CHANGE 30). Humans are never moved.
@@ -2618,7 +2622,6 @@ amx_st_commander <player>.
 
 20.2 Entities. Every key is checked at load; a bad key is reported in the server log and the map still
 loads if it can.
-  st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
 
   info_st_base       One for each side: the truck's start spot and the middle of the base.
                        team        1 or 2
@@ -2663,9 +2666,6 @@ loads if it can.
 20.3 Layout rules
   * The map is mirror-fair: each side has the same number of nodes, with the same total richness, at the
     same zone distance from its base.
-  * The Orbital Lance (st_lance, 9): precaches its sounds and sprites, registers H9StLance and runs its timer on h9_st_ maps
-    only; fires only behind st_active(), in ST_PHASE_PLAY; its commands pass the line on elsewhere. The map's clicks and pings
-    (st_menu's st_map_mark and st_map_ping, H9StPing) likewise.
   * Each base sits on a plateau with 2 or 3 ground ways in, and a flat area at least 3000 across for
     building.
   * The home node is inside the base zone. The richest nodes are in the middle zones.
