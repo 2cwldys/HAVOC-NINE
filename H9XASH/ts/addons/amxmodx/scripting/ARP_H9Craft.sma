@@ -3974,7 +3974,8 @@ public BooksTick()
 	{
 		if(central_begin("H9Central_State"))
 			what = callfunc_end()
-		if(what == 2 && now - since < 40)
+		// ARP_H9Central decides within its CONNECT_WAIT (150 s) while h9_presence is still reaching havoc9.org
+		if(what == 2 && now - since < 200)
 			return
 		g_Books = what == 1 ? BOOKS_CENTRAL : BOOKS_LOCAL
 		if(g_Books == BOOKS_LOCAL)

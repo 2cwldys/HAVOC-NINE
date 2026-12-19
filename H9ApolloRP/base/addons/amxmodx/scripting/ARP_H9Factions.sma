@@ -4374,7 +4374,10 @@ books_look()
 	{
 		if(central_begin("H9Central_Local"))
 			callfunc_end()
+		// ARP_H9Central waits longer while h9_presence is still reaching havoc9.org: the factions wait with it
 		what = 0
+		if(central_begin("H9Central_State"))
+			what = callfunc_end()
 	}
 	if(what != 2)
 		books(what ? B_CENTRAL : B_LOCAL)

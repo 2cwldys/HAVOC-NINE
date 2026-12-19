@@ -6055,7 +6055,15 @@ books_wait()
 	else if(!what || now - since >= 30)
 	{
 		if(what)
+		{
 			central_ask("H9Central_Local")
+			// ARP_H9Central waits longer while h9_presence is still reaching havoc9.org: the ships wait with it
+			if(central_begin("H9Central_State") && callfunc_end() == 2)
+			{
+				next = now + 5
+				return
+			}
+		}
 		g_Books = BOOKS_LOCAL
 		log_amx("[ARP] ships: the central database is not used on this map: the ships are this server's own")
 		if(!g_OwnBooks)
@@ -7455,6 +7463,7 @@ public H9Ships_Found(id,what,num,code,const member[],const name[])
 // new bay cannot take is stashed, as after any map change. On an adventure map the ship is not there: it stays in open space, and /ship takes everybody back up.
 
 #define TRIP_WAIT 10         // seconds the books have to be written, and the map to change
+#define TRIP_WAIT_CENTRAL 45 // on the central books: a call that does not get through is sent again meanwhile (ARP_H9Central)
 #define TRIP_ARRIVE 300      // seconds the people aboard have to come in on the new map
 #define TRIP_FEET 37.0       // a standing player's origin over the floor, and a little
 
@@ -8102,11 +8111,8 @@ bool:random_flies()
 
 random_trip(id,i,const sh[SHIP])
 {
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 	if(sh[S_FUEL] < trip_fuel())
 	{
 		say(id,"A trip takes %d fuel. %s has %d.",trip_fuel(),sh[S_NAME],sh[S_FUEL])
@@ -8231,11 +8237,8 @@ do_fly(id)
 		say(id,"Ships do not fly from this server.")
 		return
 	}
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 
 	g_FTow = g_MWay[id] == 2
 	new need = g_MDest[id] < 0 ? space_fuel() : trip_fuel()
@@ -8585,11 +8588,8 @@ over_down_begin(id)
 	new sh[SHIP],i = at_beam(id,sh)
 	if(i < 0 || !g_Space || g_OverShip != sh[S_NUM] || !may(id,sh,RIGHT_LAUNCH))
 		return
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot do that now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 
 	net_end()
 	g_FOverDown = true
@@ -8960,15 +8960,18 @@ trip_leave(now)
 	{
 		new bool:wrote = g_StCentral ? !sh[S_DIRTY] && !sh[S_SENT] : !g_StOut && !sh[S_RESAVE]
 		// the players' last saves are in the central books, or have had all but two seconds of the wait (a slow site does not keep the ship)
-		new bool:players = players_written() || now - g_FGo >= TRIP_WAIT - 2
-		if(g_FLeft ? now - g_FLeft >= TRIP_WAIT : now - g_FGo >= TRIP_WAIT || (!g_StCentral && sh[S_RESAVE]))
-			trip_back(i,pilot)
+		new wait = trip_wait()
+		new bool:players = players_written() || now - g_FGo >= wait - 2
+		if(g_FLeft ? now - g_FLeft >= TRIP_WAIT : now - g_FGo >= wait || (!g_StCentral && sh[S_RESAVE]))
+			trip_back(i,pilot,!wrote)
 		else if(wrote && players && !g_FLeft)
 		{
 			g_FLeft = now
 			trip_write(sh)
 			server_cmd("changelevel %s",g_FTo)
 		}
+		else if(!g_FLeft && now - g_FGo >= 3 && pilot && is_user_connected(pilot))
+			h9vgui_center(pilot,"ship.say",200,160,255,1.5,"Waiting for HAVOC 9's central register to confirm the flight^n%d s",max(0,wait - (now - g_FGo)))
 		return
 	}
 
@@ -9144,9 +9147,11 @@ trip_go(i,pilot,now)
 	}
 }
 
-// The books could not be written, or the map did not change: everything is as it was before
-trip_back(i,pilot)
+// The books could not be written (unwritten), or the map did not change: everything is as it was before
+trip_back(i,pilot,bool:unwritten)
 {
+	new bool:left = g_FLeft != 0,bool:down = unwritten && central_down(),to[32]
+	copy(to,charsmax(to),g_FTo)
 	if(!g_FUp)
 	{
 		new sh[SHIP]
@@ -9172,7 +9177,51 @@ trip_back(i,pilot)
 	}
 	if(file_exists(g_TripFile))
 		delete_file(g_TripFile)
-	trip_off("The trip could not begin. %s stays.")
+	log_amx("[ARP] ships: ship %d did not leave for %s: %s",g_FShip,to,left ? "the map did not change" : down ? "the link to HAVOC 9's central database is down" : unwritten ? "the central database did not confirm its trip in time" : "its trip could not be written")
+	if(left)
+		trip_off("The map did not change. %s stays.")
+	else if(down)
+		trip_off("HAVOC 9's central database is not connected (it is being reconnected), so the flight was not confirmed. %s stays and nothing was charged: try again in a moment.")
+	else if(unwritten)
+		trip_off("HAVOC 9's central database did not confirm the flight in time. %s stays and nothing was charged: try again in a moment.")
+	else
+		trip_off("The trip could not begin. %s stays.")
+}
+
+// Seconds the books have to be written before a trip of this game is called off: longer on the central books, which go over the internet
+trip_wait()
+	return g_StCentral ? TRIP_WAIT_CENTRAL : TRIP_WAIT
+
+// The central books are this map's, and their link is down now (ARP_H9Central's H9Central_Online; being reconnected)
+bool:central_down()
+{
+	if(!g_StCentral || !central_begin("H9Central_Online"))
+		return false
+	return callfunc_end() == 0
+}
+
+// Why a ship cannot leave now, said to him: false when nothing stops it
+bool:leave_refused(id,const sh[SHIP])
+{
+	new why[128]
+	if(g_FShip && g_FShip == sh[S_NUM])
+		copy(why,charsmax(why),"its departure is already under way")
+	else if(g_FShip)
+		copy(why,charsmax(why),"another ship is leaving from here: wait until it has gone")
+	else if(sh[S_STATE] == STATE_RECALLED)
+		copy(why,charsmax(why),"it is recalled and is about to be stashed (any spaceport can bring it out afterwards)")
+	else if(sh[S_STATE] != STATE_DOCKED)
+		copy(why,charsmax(why),"it is not docked here")
+	else if(sh[S_COUNT])
+		copy(why,charsmax(why),"a countdown is already running for it")
+	else if(!sh[S_OPEN])
+		copy(why,charsmax(why),"it has not come to rest in its bay yet")
+	else if(central_down())
+		copy(why,charsmax(why),"HAVOC 9's central database is not connected right now (it is being reconnected): try again in a moment")
+	else
+		return false
+	say(id,"%s cannot leave now: %s.",sh[S_NAME],why)
+	return true
 }
 
 // ---- over the map change
@@ -10007,11 +10056,13 @@ net_begin(id,const to[],const name[],way)
 	new bool:beam = way == NET_DOWN && in_space(sh) && equal(sh[S_ORBIT],to)
 	if(beam ? !(rights_of(id,sh) & RIGHT_BOARD) : !may(id,sh,RIGHT_LAUNCH))
 		return
-	if(!net_on() || g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
+	if(!net_on())
 	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+		say(id,"%s cannot fly to another server now: %s.",sh[S_NAME],g_StCentral ? "flights to other servers are off on this server" : "that needs HAVOC 9's central database, which this map is not using")
 		return
 	}
+	if(leave_refused(id,sh))
+		return
 	if(sh[S_FUEL] < net_fuel(sh,to))
 	{
 		say(id,"A trip takes %d fuel. %s has %d.",net_fuel(sh,to),sh[S_NAME],sh[S_FUEL])

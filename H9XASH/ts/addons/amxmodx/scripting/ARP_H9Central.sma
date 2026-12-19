@@ -174,8 +174,19 @@ new g_seqSec, g_seqNum, g_seqAhead
 new bool:g_ending
 
 // what the banner at the top of his screen said last
-enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED }
+enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED, SAID_LINK }
 #define WAIT_KEY 60   // seconds it says "connecting" while h9_presence has no key yet
+// The link to havoc9.org (h9_presence's key, key_look). A map that uses the central database waits this long from its start for h9_presence to
+// reach havoc9.org before it plays on this server's own database: the players who come meanwhile are held at "connecting", and never handed a
+// local character as if it were their central one. A server h9_presence is not reaching at all (not enrolled, no account) goes local as before.
+#define CONNECT_WAIT 150
+#define LINK_LOST 10  // seconds without the key (or with h9_presence's reports refused and no call of this plugin taken for 90 s) before those in play are told
+new bool:g_keyWait[MAXPL]          // held at "connecting" while h9_presence reaches havoc9.org: his central characters come once it has
+new g_linkBad                      // since when the link has been down while the map is central, 0: it is up
+new g_keyLost                      // since when those in play were told that it is down, 0: they were not
+new g_lastOk                       // when a call of this plugin was last answered 200
+new bool:g_localAsked              // H9Central_Local was put off because the link is still being reached (logged once)
+new bool:g_noKey                   // the map went local because havoc9.org could not be reached in CONNECT_WAIT
 new p_notice, g_said[MAXPL], g_waitFrom[MAXPL], p_webnote, bool:g_webSaid[MAXPL]
 new Float:g_saidAt[MAXPL]          // when it said that
 #define CENTRAL_HOLD 8.0           // seconds the banner "CONNECTED TO THE CENTRAL DATABASE" stays
@@ -320,7 +331,12 @@ public ARP_Event(name[], data[], len)
 		new bool:rekey = g_rekey[id]
 		g_rekey[id] = false
 		if (!central_on())
-			char_local(id)   // it ended while he was being loaded
+		{
+			if (key_waiting())
+				key_wait(id)     // havoc9.org is still being reached: he waits for his central characters, not a local one
+			else
+				char_local(id)   // it ended while he was being loaded
+		}
 		else
 		{
 			if (rekey)
@@ -372,6 +388,7 @@ public client_disconnected(id)
 {
 	if (id >= 1 && id < MAXPL)
 	{
+		g_keyWait[id] = false
 		g_realName[id][0] = 0
 		g_cloned[id] = false
 		g_clonedAt[id] = 0.0
@@ -534,6 +551,7 @@ public client_putinserver(id)
 		g_rekey[id] = false
 		g_state[id] = ST_NONE
 		g_said[id] = SAID_NONE
+		g_keyWait[id] = false
 		g_webSaid[id] = false
 		g_waitFrom[id] = 0
 		g_dead[id] = false
@@ -1233,8 +1251,9 @@ claim(id, slot)
 // msscript loads and offers no character of the server's own while the central database is in use
 ms_tell_mode()
 {
-	if (cvar_exists("msscript_central") && get_cvar_num("msscript_central") != (central_on() ? 1 : 0))
-		set_cvar_num("msscript_central", central_on() ? 1 : 0)
+	new bool:on = central_on() || key_waiting()   // while havoc9.org is being reached, msscript offers none of the server's own either
+	if (cvar_exists("msscript_central") && get_cvar_num("msscript_central") != (on ? 1 : 0))
+		set_cvar_num("msscript_central", on ? 1 : 0)
 }
 
 // The player's characters are msscript's to show: false when it is not on this server or this map has none
@@ -3932,11 +3951,130 @@ public H9Central_State()
 // The ships have waited long enough: the whole map plays on this server's own database
 public H9Central_Local()
 {
+	if (g_off || !central_set() || h9p_ready())
+		return
+	// still being reached, or central characters in play here: the map stays central and waits (key_look ends the wait)
+	if (key_waiting() || in_play())
+	{
+		if (!g_localAsked)
+		{
+			g_localAsked = true
+			log_amx("[arp_h9_central] h9_presence is still reaching havoc9.org: the map waits for it (up to %d seconds from its start) before it plays on its local database", CONNECT_WAIT)
+		}
+		return
+	}
+	key_give_up()
+}
+
+// 1: the central database is in use and answers, 0: not used here, or its link is down now (being reconnected)
+public H9Central_Online()
+	return central_on() && !g_keyLost && !g_noAuth ? 1 : 0
+
+// ---- the link to havoc9.org ------------------------------------------------------------------------------------------
+
+// h9_presence's link (its H9P_Link): 0 none and none coming, 1 connecting, 2 online, 3 trouble (live, its last report refused or lost).
+// A plugin from before H9P_Link: what h9p_ready says
+link()
+{
+	new r = callfunc_begin("H9P_Link", "h9_presence.amxx")
+	if (r == 1)
+		return callfunc_end()
+	return h9p_ready() ? 2 : 0
+}
+
+// The map is to be central, and havoc9.org is still being reached: the players wait for it
+// (from the map's start, or from when the key was lost in the middle of it)
+bool:key_waiting()
+	return central_set() && !g_off && !h9p_ready() && link() == 1 && get_systime() - (g_linkBad ? g_linkBad : g_mapAt) < CONNECT_WAIT
+
+key_wait(id)
+{
+	if (g_keyWait[id])
+		return
+	g_keyWait[id] = true
+	g_state[id] = ST_NONE
+	hold(id, true)
+	tell(id, "Connecting to HAVOC 9's central database: your characters come as soon as it answers.")
+}
+
+// havoc9.org could not be reached: the map plays on this server's own database, and everybody who waited is told it is not his central character
+key_give_up()
+{
 	if (g_off || !central_set())
 		return
 	g_off = true
-	log_amx("[arp_h9_central] h9_presence has no key for this server yet: ARP plays on its local database for this map")
+	g_noKey = true
+	log_amx("[arp_h9_central] h9_presence did not reach havoc9.org (link %d, %d seconds since the map's start): ARP plays on its local database for this map", link(), get_systime() - g_mapAt)
+	copy(g_whyNot, charsmax(g_whyNot), "HAVOC 9's central database could not be reached: this game plays its own characters until the next map.")
+	for (new p = 1; p < MAXPL; p++)
+	{
+		if (!g_keyWait[p])
+			continue
+		g_keyWait[p] = false
+		if (!is_user_connected(p))
+			continue
+		client_print(p, print_chat, "[HAVOC 9] The central database could not be reached: you play this server's own (local) character, not your central one.")
+		client_print(p, print_chat, "[HAVOC 9] Your central character is untouched. It comes back at the next map once the connection is there.")
+		hold(p, false)
+		if (cvar_exists("msscript_central"))
+			server_cmd("msscript_central_end %d", p)
+		char_local(p)
+	}
 	ms_tell_mode()
+}
+
+// Every 2 seconds: who waits gets his characters once the key is here; those in play are told when the link goes down and comes back
+key_look()
+{
+	if (!central_set() || g_off)
+		return
+	new now = get_systime(), bool:ready = h9p_ready() != 0
+	if (ready)
+	{
+		for (new p = 1; p < MAXPL; p++)
+		{
+			if (!g_keyWait[p])
+				continue
+			g_keyWait[p] = false
+			if (!is_user_connected(p) || g_state[p] != ST_NONE)
+				continue
+			tell(p, "Connected to HAVOC 9's central database.")
+			screen_start(p)
+		}
+		ms_tell_mode()
+	}
+	// down: no key, or h9_presence's reports refused or lost and no call of this plugin taken for longer than a renewal's interval
+	new bool:bad = !ready || (link() == 3 && now - g_lastOk > 90)
+	if (!bad)
+	{
+		g_linkBad = 0
+		if (g_keyLost)
+		{
+			log_amx("[arp_h9_central] the link to havoc9.org is back after %d seconds: what was kept is sent now", now - g_keyLost)
+			g_keyLost = 0
+			tell_play("Reconnected to HAVOC 9's central database: your character is saved again.")
+			g_notBefore = 0.0
+			remove_task(TASK_COMMIT)
+			soon(0.1)
+		}
+		return
+	}
+	if (!g_linkBad)
+		g_linkBad = now
+	for (new p = 1; p < MAXPL; p++)   // a spawn lets him loose
+		if (g_keyWait[p] && is_user_connected(p))
+			hold(p, true)
+	if (!g_keyLost && in_play() && now - g_linkBad >= LINK_LOST)
+	{
+		g_keyLost = now
+		log_amx("[arp_h9_central] the link to havoc9.org is down (%s): those in play keep their central characters, which are sent when it is back", ready ? "h9_presence's reports are refused" : "h9_presence has no key")
+		tell_play("The connection to HAVOC 9's central database was lost. It is being reconnected.")
+		tell_play("Your character stays in play and is saved as soon as the connection is back.")
+	}
+	// nobody in play, and havoc9.org is not being reached any more, or not in time: this map plays local, and says so
+	// (not in the map's first half minute: a listen server's own player has not come in yet, and h9_presence goes live from its file)
+	if (!ready && !in_play() && !key_waiting() && now - g_mapAt >= 30)
+		key_give_up()
 }
 
 // The map begins: which ships are here
@@ -5292,7 +5430,7 @@ go_local()
 		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
 	else
 	{
-		log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
+		log_amx(g_noKey ? "[arp_h9_central] havoc9.org could not be reached: ARP plays on its local database for this map" : "[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
 		if (g_whyNot[0])
 			log_amx("[arp_h9_central] havoc9.org: %s", g_whyNot)
 	}
@@ -5365,7 +5503,10 @@ public Answer(EzHttpRequest:request)
 	if (refused)
 		refused_again(err)
 	else if (code == 200)
+	{
+		g_lastOk = get_systime()
 		taken_again()
+	}
 
 	if (what == CALL_COMMIT)
 		commit_answer(ud[3], code, err, root, ud[4], ud[5])
@@ -5742,7 +5883,9 @@ kept_where(id)
 	if (g_said[id] == SAID_NONE && !is_user_alive(id))
 		return SAID_NONE
 	if (g_state[id] == ST_LOADED)
-		return g_noAuth ? SAID_REFUSED : SAID_CENTRAL
+		return g_noAuth ? SAID_REFUSED : g_keyLost ? SAID_LINK : SAID_CENTRAL
+	if (g_keyWait[id])
+		return SAID_WAIT
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
 		return SAID_NONE
 	if (g_offList)
@@ -5772,7 +5915,7 @@ Notices()
 		g_saidAt[id] = get_gametime()
 		switch (where)
 		{
-			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
+			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(g_keyWait[id] ? CONNECT_WAIT : WAIT_KEY), 225, 225, 255)
 			case SAID_LOCAL:
 			{
 				notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
@@ -5787,6 +5930,7 @@ Notices()
 			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", CENTRAL_HOLD, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
+			case SAID_LINK: notice(id, "CENTRAL DATABASE: RECONNECTING^nYour character stays in play and is saved as soon as the connection is back", 15.0, 255, 170, 90)
 		}
 	}
 }
@@ -5852,6 +5996,7 @@ public Enforce()
 	ms_tell_mode()
 	map_close_look()
 	host_mark()
+	key_look()
 	Notices()
 	UnsafeNotices()
 	WebNotices()
@@ -5886,7 +6031,10 @@ public CmdStatus()
 			loaded++
 	server_print("commits %d, on its way %d, last saves of players who left still to be sent %d, ships here %d", g_commit, g_busy, ArraySize(g_lost), ships_do("H9Ships_Held"))
 	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", central_set() ? 1 : 0,
-		!central_set() ? "off, local database" : g_offList ? "this map isn't on the central list: local for this map" : g_closeAt ? "on, but this map was taken off the central list: local soon" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+		!central_set() ? "off, local database" : g_offList ? "this map isn't on the central list: local for this map" : g_closeAt ? "on, but this map was taken off the central list: local soon" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : g_keyLost ? "on, but the link to havoc9.org is down: kept, sent when it is back" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+	new const LINKS[][] = { "none (not enrolled, or not trying now)", "connecting", "online", "trouble: its last report was refused or lost, tried again" }
+	new l = link()
+	server_print("link to havoc9.org (h9_presence): %s", l >= 0 && l < sizeof(LINKS) ? LINKS[l] : "unknown")
 	if (central_set())
 		server_print("map %s, checksum %s", g_map, g_mapSum[0] ? g_mapSum : "none: maps/<map>.bsp is not in the game's folder")
 	return PLUGIN_HANDLED

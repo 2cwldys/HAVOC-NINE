@@ -285,6 +285,8 @@ new g_enext = 0;                         // when the next enrollment step may ru
 new g_etries = 0;                        // steps in a row that failed or waited (the backoff)
 new bool:g_ebusy = false;                // an enrollment request in flight
 new bool:g_listen = false;               // a listen server enrolling by its own player's ID proof
+new bool:g_checking = false;             // key_refused asked h9web's enrollment check whether the key still counts
+new g_kept = 0;                          // how often in a row that check kept the key
 new g_lnonce[40];                        // the nonce that player proves this address with
 new g_lhost = 0;                         // that player's slot, and who held it (g_gen)
 new g_lgen = 0;
@@ -319,6 +321,10 @@ new g_av_account[MAX_PLAYERS + 1];       // the picture every client was last to
 new g_av_version[MAX_PLAYERS + 1];
 #define TASK_AVATARS 59400               // + slot: the table to a client that just joined
 new const BACKOFF[] = { 10, 30, 60, 120, 300, 900, 1800, 3600, 21600 };
+// a listen server whose own player is in game waits at most this long between two enrollment tries
+#define LISTEN_BACKOFF_MAX 60
+// how long the reports wait after h9web refused them and its enrollment check kept the key (key_checked), the 1st, 2nd, ... time
+new const KEPT_WAIT[] = { 15, 30, 60, 120 };
 
 new const HEX[] = "0123456789abcdef";
 
@@ -1161,6 +1167,7 @@ public on_report_done(EzHttpRequest:request_id)
 			g_last_count = g_sent_count;
 			g_accepted++;
 			g_bad = 0;
+			g_kept = 0;
 			g_answered_at = get_systime();
 			note_result(200, "");
 			new EzJSON:root = ezhttp_parse_json_response(request_id);
@@ -1965,7 +1972,8 @@ wait_more()
 {
 	new i = g_etries < sizeof(BACKOFF) ? g_etries : sizeof(BACKOFF) - 1;
 	g_etries++;
-	schedule_enroll(BACKOFF[i]);
+	// a listen server's own player is playing now: he waits for central, so the next try is never hours away
+	schedule_enroll(g_listen && listen_host() && BACKOFF[i] > LISTEN_BACKOFF_MAX ? LISTEN_BACKOFF_MAX : BACKOFF[i]);
 }
 
 public task_enroll()
@@ -1976,8 +1984,9 @@ public task_enroll()
 	}
 	if (g_listen)
 	{
-		// a listen server enrolls afresh each time, with its own player still in game
-		if (g_lhost && g_in[g_lhost] && g_gen[g_lhost] == g_lgen)
+		// a listen server enrolls afresh each time, with its own player still in game. A key that went live from the
+		// state file at the map's start has no g_lhost yet: listen_host finds him, so a key lost mid-map is enrolled again
+		if (listen_host())
 		{
 			forget_key();
 			send_enroll();
@@ -2166,6 +2175,11 @@ send_enroll_status()
 public on_enroll_status(EzHttpRequest:request_id)
 {
 	g_ebusy = false;
+	if (g_checking)
+	{
+		key_checked(request_id);
+		return;
+	}
 	if (ezhttp_get_error_code(request_id) != EZH_OK)
 	{
 		net_problem(request_id, "");
@@ -2244,7 +2258,12 @@ public on_enroll_status(EzHttpRequest:request_id)
 	}
 }
 
-/** Three refused reports in a row with an enrolled key: waiting for approval again, or the key is gone. */
+/**
+ * Three refused reports in a row with an enrolled key: waiting for approval again, or the key may be gone. Before it is
+ * thrown away the site is asked whether it still knows it (key_check): throwing it away stops every signed call of the
+ * other plugins (ARP_H9Central's characters and ships) until a new enrollment is proven, and a listen server needs its
+ * own player's proof for that. A key the site's enrollment check still accepts is kept.
+ */
 key_refused(const answer[])
 {
 	if (++g_bad < 3)
@@ -2252,19 +2271,132 @@ key_refused(const answer[])
 		return;
 	}
 	g_bad = 0;
+	if (contain(answer, "pending_approval") >= 0)
+	{
+		g_ready = false;
+		remove_task(TASK_TICK);
+		g_etries = 0;
+		g_estate = ES_APPROVAL;
+		schedule_enroll(600);
+		return;
+	}
+	if (g_checking || g_ebusy)
+	{
+		return;
+	}
+	g_checking = true;
+	send_enroll_status();
+}
+
+/** The answer to key_refused's check: the key is kept (the site's passing fault), or it is gone and the server enrolls again. */
+key_checked(EzHttpRequest:request_id)
+{
+	g_checking = false;
+	new code = ezhttp_get_error_code(request_id) == EZH_OK ? ezhttp_get_http_code(request_id) : 0;
+	new status[24], err[24];
+	if (code)
+	{
+		new EzJSON:root = ezhttp_parse_json_response(request_id);
+		if (root != EzInvalid_JSON)
+		{
+			if (ezjson_object_has_value(root, "status", EzJSONString))
+			{
+				ezjson_object_get_string(root, "status", status, charsmax(status));
+			}
+			if (ezjson_object_has_value(root, "error", EzJSONString))
+			{
+				ezjson_object_get_string(root, "error", err, charsmax(err));
+			}
+			ezjson_free(root);
+		}
+	}
+	new now = get_systime();
+	if (code == 200 && equal(status, "active"))
+	{
+		// the key counts: the reports go on, a little later each time this repeats
+		new i = g_kept < sizeof(KEPT_WAIT) ? g_kept : sizeof(KEPT_WAIT) - 1;
+		g_kept++;
+		g_backoff_until = now + KEPT_WAIT[i];
+		log_amx("[PRESENCE] h9web refused 3 reports in a row, but its enrollment check accepts this server's key: the key is kept and the reports go on in %d seconds (a passing fault at havoc9.org).", KEPT_WAIT[i]);
+		soon_within(float(KEPT_WAIT[i] + 1));
+		return;
+	}
+	if (equal(err, "stale"))
+	{
+		// this PC's clock is off: a new key would be refused the same way
+		log_amx("[PRESENCE] h9web refuses this server's calls because this computer's clock is more than a few minutes off: set the clock right. The key is kept.");
+		g_backoff_until = now + 60;
+		return;
+	}
+	if (code == 0 || code == 429 || code >= 500)
+	{
+		// no answer: nothing says the key is gone. It is kept, and checked again after the next refusals
+		g_backoff_until = now + 30;
+		soon_within(31.0);
+		return;
+	}
+	log_amx("[PRESENCE] h9web no longer knows this server's key (HTTP %d %s%s): enrolling again.", code, err, status);
+	g_kept = 0;
 	g_ready = false;
 	remove_task(TASK_TICK);
 	g_etries = 0;
-	if (contain(answer, "pending_approval") >= 0)
+	forget_key();
+	// a listen server's own player is still here: at once, not after a long wait
+	schedule_enroll(g_listen ? 5 : 30);
+}
+
+/** The listen server's own player, in game now and able to prove this address; 0 when there is none. */
+listen_host()
+{
+	if (g_lhost && g_in[g_lhost] && g_gen[g_lhost] == g_lgen)
 	{
-		g_estate = ES_APPROVAL;
-		schedule_enroll(600);
+		return g_lhost;
 	}
-	else
+	for (new id = 1; id <= g_max; id++)
 	{
-		forget_key();
-		schedule_enroll(30);
+		if (g_in[id] && is_user_connected(id) && is_loopback(id) && can_listen(id))
+		{
+			g_lhost = id;
+			g_lgen = g_gen[id];
+			return id;
+		}
 	}
+	return 0;
+}
+
+/**
+ * The link to havoc9.org, for other plugins (callfunc "H9P_Link", so a plugin built before it still loads): 0 none and
+ * none coming soon (not enrolled, autoenroll off, waiting for an admin, blocked, or the next try far off), 1 connecting
+ * (enrolling, or live and not answered yet), 2 online (the last report was taken), 3 trouble (live, the last report was
+ * refused or did not get through: tried again).
+ */
+public H9P_Link()
+{
+	if (g_ready && g_key[0] && g_estate == ES_ACTIVE)
+	{
+		if (g_last_status == 200)
+		{
+			return 2;
+		}
+		return g_last_status == 0 && !g_checking ? 1 : 3;
+	}
+	if (g_estate == ES_APPROVAL || !url_ok())
+	{
+		return 0;
+	}
+	if (g_ebusy || g_checking)
+	{
+		return 1;
+	}
+	if (g_listen)
+	{
+		return listen_host() ? 1 : 0;
+	}
+	if (!get_pcvar_num(g_cv_autoenroll))
+	{
+		return 0;
+	}
+	return task_exists(TASK_ENROLL) && g_enext - get_systime() <= 60 ? 1 : 0;
 }
 
 make_nonce(out[17])

@@ -292,7 +292,14 @@
  h9web flags it (re-enrolled) for the admins and writes it to the audit log.
  A server whose key file is gone, or whose key stops working (revoked, or a
  new enroll-key on the VPS), enrolls again by itself after three refused
- reports.
+ reports. Before it throws the key away it asks h9web's enrollment check,
+ signed with that key: a key the check still accepts is kept (a passing
+ fault at the site), and the reports go on after 15, 30, 60, then 120
+ seconds ("the key is kept" in the log); one the check refuses is dropped
+ and the server enrolls again at once (a listen server within 5 seconds,
+ finding its own player itself; its tries are at most a minute apart while
+ that player is in game). Other plugins read the link with callfunc
+ "H9P_Link" (0 none, 1 connecting, 2 online, 3 trouble).
 
  Housekeeping: a live key with no report for 30 days (enrollStaleDays)
  expires; the server enrolls again when it is back. H9's admins approve,
