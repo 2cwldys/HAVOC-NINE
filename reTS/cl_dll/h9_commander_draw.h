@@ -156,7 +156,8 @@ struct Hud
 
 	// The buttons along the bottom: the label over its key; lit while it is the tool in hand (active) or under the cursor (hot); greyed
 	// when it cannot work (no st_build: build, research and raze).
-	void Buttons(int hot, int active, bool canBuild)
+	// lanceKey: what the LANCE button says under its name ("[L]", or its cooldown "2:14"; null: "[L]"); lanceOn: it can be used now.
+	void Buttons(int hot, int active, bool canBuild, const char* lanceKey = nullptr, bool lanceOn = false)
 	{
 		const int s = l.scale;
 		pt.clipR = 0;
@@ -168,19 +169,23 @@ struct Hud
 		for (int b = 0; b < BTN_COUNT; b++)
 		{
 			const Rect& r = l.buttons[b];
-			const bool off = !canBuild && (b == BTN_BUILD || b == BTN_RESEARCH || b == BTN_RAZE);
+			const bool off = (!canBuild && (b == BTN_BUILD || b == BTN_RESEARCH || b == BTN_RAZE)) || (b == BTN_LANCE && !lanceOn);
 			const int mark = ButtonMark(b);
 			Panel(r, b == active ? 235 : PANEL_ALPHA);
 			if (b == active)
 				pt.Fill(r.x + 1, r.y + 1, r.w - 2, r.h - 2, pt.look.rail, 120);
 			else if (b == hot && !off)
 				pt.Fill(r.x + 1, r.y + 1, r.w - 2, r.h - 2, pt.look.rail, 60);
-			const Rgb col = off ? pt.look.det : (mark ? h9st::MarkColour(mark) : pt.look.text);
+			const Rgb lanceRed = {255, 70, 52};
+			const Rgb col = off ? pt.look.det : (mark ? h9st::MarkColour(mark) : (b == BTN_LANCE ? lanceRed : pt.look.text));
 			char cut[16];
 			const char* label = Fit(ButtonLabel(b), r.w - 4, sc, cut, sizeof(cut));
 			pt.Text(r.x + r.w / 2, r.y + r.h / 3, label, sc, col, off ? 120 : 255);
-			char key[8];
-			snprintf(key, sizeof(key), "[%s]", ButtonKey(b));
+			char key[12];
+			if (b == BTN_LANCE && lanceKey && lanceKey[0])
+				snprintf(key, sizeof(key), "%s", lanceKey);
+			else
+				snprintf(key, sizeof(key), "[%s]", ButtonKey(b));
 			pt.Text(r.x + r.w / 2, r.y + r.h * 3 / 4, key, sc > 1 ? sc - 1 : 1, pt.look.det, off ? 120 : 230);
 		}
 	}
@@ -355,6 +360,16 @@ inline InfoRows InfoFor(const Model& m, const h9st::Model& radar, const Units& u
 		InfoAdd(r, det, "YOUR SIDE SEES IT AS A DOT");
 		return r;
 	}
+	if (tool == TOOL_LANCE)
+	{
+		const Rgb red = {255, 70, 52};
+		InfoAdd(r, red, "ORBITAL LANCE");
+		InfoAdd(r, det, "CLICK THE GROUND OR THE MINIMAP TO STRIKE");
+		InfoAdd(r, det, "BOTH SIDES SEE THE RING BEFORE IT HITS");
+		InfoAdd(r, det, "NOT NEAR YOUR TRUCK, ONLY WHERE YOU SEE");
+		InfoAdd(r, det, "RIGHT CLICK OR ESC DROPS IT");
+		return r;
+	}
 	if (tool == TOOL_RAZE)
 	{
 		InfoAdd(r, WARN, "RAZE");
@@ -389,7 +404,7 @@ inline InfoRows InfoFor(const Model& m, const h9st::Model& radar, const Units& u
 	InfoAdd(r, det, "WASD OR THE EDGES PAN  WHEEL ZOOMS");
 	InfoAdd(r, det, "CLICK OR DRAG A BOX: SELECT THE AI");
 	InfoAdd(r, det, "B BUILD  R RESEARCH  X RAZE");
-	InfoAdd(r, det, "Q F V C MARKS  E LEAVES");
+	InfoAdd(r, det, "Q F V C MARKS  L LANCE  E LEAVES");
 	return r;
 }
 } // namespace h9cmd

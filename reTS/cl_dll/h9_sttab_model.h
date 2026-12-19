@@ -30,7 +30,7 @@ const int STATUS_LEN = 80;  // the line the server's answer is said in
 const int MSG_MAX = 192;    // bytes a message may have
 const float STATUS_SECONDS = 4.0f;
 const float CONFIRM_SECONDS = 3.0f; // a row that asks for a second click waits this long for it
-const int PROTOCOL = 1;     // what "sttab_hello" tells the server
+const int PROTOCOL = 2;     // what "sttab_hello" tells the server: 2 the map's clicks and pings (st_map_mark, st_map_ping, H9StPing)
 
 // H9StTab ops (server to client)
 enum

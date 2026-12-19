@@ -199,6 +199,7 @@ target_sources(client PRIVATE
 	h9_racehud.cpp
 	h9_strategy_hud.cpp
 	h9_commander_view.cpp
+	h9_stfx.cpp
 	h9_vehicle_view.cpp
 	h9_vehicle_pred.cpp
 	h9_teamchat.cpp
@@ -597,12 +598,25 @@ add_executable(commander_test EXCLUDE_FROM_ALL
 	h9_racehud_draw.h)
 target_include_directories(commander_test PRIVATE . ../dlls)
 
+# The Orbital Lance and the map's pings alone (h9_stfx_calc.h, h9_stfx_draw.h): H9StLance and H9StPing and their refusals, a strike's warning,
+# a beam's shapes over its life, who stands in a ring, the cooldown, the pings, the map's mark menu, a click on the map back to the world
+# (h9_strategy_calc.h MapDisc, MapPoint), and the radar's drawing of it all.
+#   cmake --build <dir> --target stfx_test --config Release, then run stfx_test
+add_executable(stfx_test EXCLUDE_FROM_ALL
+	tests/stfx_test.cpp
+	h9_stfx_calc.h
+	h9_stfx_draw.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h)
+target_include_directories(stfx_test PRIVATE . ../dlls)
+
 # The Strategy tablet's model, clicks, keys and layout (h9_sttab_model.h, h9_sttab_ui.h), and its previews with the Strategy E context menus:
 #   cmake --build <dir> --target sttab_test render_sttab --config Release, then run sttab_test, and render_sttab <folder> (tools\render_arpinv.py <folder>)
-add_executable(sttab_test EXCLUDE_FROM_ALL tests/sttab_test.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h)
-target_include_directories(sttab_test PRIVATE .)
-add_executable(render_sttab EXCLUDE_FROM_ALL tests/render_sttab.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_strategy_draw.h h9_strategy_calc.h)
+add_executable(sttab_test EXCLUDE_FROM_ALL tests/sttab_test.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_stfx_calc.h)
+target_include_directories(sttab_test PRIVATE . ../dlls)
+add_executable(render_sttab EXCLUDE_FROM_ALL tests/render_sttab.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_strategy_draw.h h9_strategy_calc.h h9_stfx_calc.h h9_stfx_draw.h)
 target_include_directories(render_sttab PRIVATE . ../dlls)
+set_target_properties(sttab_test render_sttab stfx_test PROPERTIES CXX_STANDARD 17)
 
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.

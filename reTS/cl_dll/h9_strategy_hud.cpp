@@ -20,6 +20,10 @@
 #include "h9_strategy_draw.h"
 #include "h9_commander_view.h" // H9Commander_Eye: the markers sized from the commander's camera while his view is up
 #include "h9_commander_calc.h" // MARK_LIFT, MarkDotPixels: the marks' dots
+#include "h9_stfx.h"           // the Orbital Lance and the pings on the radar and the map
+#include "h9_stfx_draw.h"
+#include "event_api.h"
+#include "pm_defs.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -383,6 +387,7 @@ public:
 			v.range = (float)Range(Value(s_cvRange, RANGE_DEFAULT));
 			v.rotate = Value(s_cvRotate, 1) != 0.0f;
 			pt.Radar(live, v, s_box, now);
+			h9fx::DrawOnRadar(pt, H9StFx_Get(), v, s_box, now);
 			s_bRadarShown = true;
 		}
 		return true;
@@ -480,14 +485,12 @@ void H9Strategy_DrawMap(int x, int y, int w, int h)
 	static Model live;
 	live = s_m;
 	LiveUnits(live);
-	RadarBox b;
-	b.radius = (w < h ? w : h) / 2 - 6;
-	b.cx = x + w / 2;
-	b.cy = y + h / 2;
+	const RadarBox b = MapDisc(x, y, w, h);
 	View v = MapView(live, s_ov);
 	Painter pt(s_Canvas, ThemeLook());
 	const float now = gEngfuncs.GetClientTime();
 	pt.Radar(live, v, b, now);
+	h9fx::DrawOnRadar(pt, H9StFx_Get(), v, b, now);
 	// the player himself: his arrow where he stands, the way he looks
 	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
 	if (local)
@@ -502,6 +505,38 @@ void H9Strategy_DrawMap(int x, int y, int w, int h)
 			pt.Arrow(px, py, 7.0f * ps, ScreenHeading(v, angles[1]), SELF, 255);
 		}
 	}
+}
+
+bool H9Strategy_MapPick(int x, int y, int w, int h, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ)
+{
+	haveZ = false;
+	wz = 0.0f;
+	if (!s_bInited || w < 32 || h < 32)
+		return false;
+	CheckLevel();
+	EnsureOverview();
+	const RadarBox b = MapDisc(x, y, w, h);
+	const View v = MapView(s_m, s_ov);
+	if (!MapPoint(v, b, (float)mx, (float)my, wx, wy))
+		return false;
+	// the ground there: down from the world's top (the server checks it again)
+	cl_entity_t* world = gEngfuncs.GetEntityByIndex(0);
+	if (world && world->model)
+	{
+		pmtrace_t tr;
+		memset(&tr, 0, sizeof(tr));
+		float a[3] = {wx, wy, world->model->maxs[2] - 8.0f}, c[3] = {wx, wy, world->model->mins[2] + 8.0f};
+		gEngfuncs.pEventAPI->EV_PushPMStates();
+		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+		gEngfuncs.pEventAPI->EV_PlayerTrace(a, c, PM_WORLD_ONLY, -1, &tr);
+		gEngfuncs.pEventAPI->EV_PopPMStates();
+		if (tr.fraction < 1.0f && !tr.allsolid)
+		{
+			wz = tr.endpos[2];
+			haveZ = true;
+		}
+	}
+	return true;
 }
 
 void H9Strategy_Init()

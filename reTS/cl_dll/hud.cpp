@@ -57,6 +57,7 @@
 #include "h9_racehud.h"     // H9 race HUD: H9RaceHud_Init, the race mode's HUD
 #include "h9_strategy_hud.h" // H9 Strategy: H9Strategy_Init, the radar and the world markers
 #include "h9_commander_view.h" // H9 Strategy: H9Commander_Init, the commander's top-down view
+#include "h9_stfx.h"         // H9 Strategy: H9StFx_Init, the Orbital Lance and the map's pings
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_Init, H9Veh_VidInit, the vehicles' seats and their HUD
 #include "h9_teamchat.h"    // H9 Strategy: H9TeamChat_Init, the team chat window
 #include "h9_racefx.h"      // H9 race effects: H9RaceFx_Init, H9RaceFx_VidInit
@@ -514,6 +515,7 @@ void CHud::Init()
 	H9RaceHud_Init(); // H9: the race mode's HUD, the H9R* messages, cl_h9_racehud and the userinfo key _h9race (h9_racehud.cpp)
 	H9Strategy_Init(); // H9: Strategy's radar and world markers, H9StRadar, cl_h9_st_radar*, cl_h9_st_markers and the userinfo key _h9st (h9_strategy_hud.cpp)
 	H9Commander_Init(); // H9: Strategy's commander's top-down view, H9StCmd, cl_h9_st_cam_* (h9_commander_view.cpp); after the radar, so that it is drawn over its markers
+	H9StFx_Init(); // H9: Strategy's Orbital Lance and the map's pings, H9StLance and H9StPing (h9_stfx.cpp); after the view, its banner over it
 	H9Veh_Init(); // H9: Strategy's vehicles, H9Veh and H9VehHud, the seat's view, cl_h9_veh_chase, _hud, _fx (h9_vehicle_view.cpp)
 	H9TeamChat_Init(); // H9: Strategy's team chat window, cl_h9_teamchat and cl_h9_teamchat_global (h9_teamchat.cpp)
 	H9CarMenu_Init(); // H9: rally mode's car menu and shop, the H9RMoney, H9RParts and H9RCar messages (h9_carmenu.cpp)

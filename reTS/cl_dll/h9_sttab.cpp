@@ -12,7 +12,9 @@
 #include "h9_sttab_ui.h"
 #include "h9_vgui.h"          // H9Vgui_SafeArea
 #include "h9_theme.h"         // the player's colour for H9's panels
-#include "h9_strategy_hud.h"  // H9Strategy_Active: the server's HELLO on an h9_st_ map
+#include "h9_strategy_hud.h"  // H9Strategy_Active: the server's HELLO on an h9_st_ map; H9Strategy_MapPick: a click on the map
+#include "h9_stfx.h"          // the side's Orbital Lance for the map's mark menu
+#include "h9_commander_view.h" // the mark menu's CAMERA HERE
 
 #include <stdio.h>
 #include <string.h>
@@ -164,8 +166,19 @@ void OpenedNow()
 	UpdateCursor();
 }
 
+// A click on the map tab's map: the world's point under it (h9_strategy_hud.cpp).
+bool MapPickHook(void*, int bx, int by, int bw, int bh, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ)
+{
+	return H9Strategy_MapPick(bx, by, bw, bh, mx, my, wx, wy, wz, haveZ);
+}
+
 void ProcessUi()
 {
+	if (s_ui.wantCamera)
+	{
+		s_ui.wantCamera = false;
+		H9Commander_CameraTo(s_ui.camX, s_ui.camY);
+	}
 	PlayFeedback();
 	FlushCommands();
 	if (s_ui.wantClose)
@@ -269,6 +282,7 @@ public:
 		}
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
+		s_ui.lance = H9StFx_Get().st;
 		s_ui.MouseMove(s_md, CurrentLayout(), mx, my);
 		ProcessUi();
 	}
@@ -303,6 +317,7 @@ void H9StTab_Init()
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_sttab", "1", FCVAR_ARCHIVE); // H9 Strategy: the menu key opens the Strategy window (0: the server's text menu)
 	sttab::g_textW = MeasureHook;
+	s_ui.mapPick = MapPickHook;
 	gEngfuncs.pfnHookUserMsg("H9StTab", __MsgFunc_H9StTab);
 	gEngfuncs.pfnAddCommand("cl_h9_sttab_state", CmdState);
 	s_Hud.Init();
@@ -331,6 +346,7 @@ void H9StTab_HandleMouse(int buttons)
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
 	const sttab::Layout L = CurrentLayout();
+	s_ui.lance = H9StFx_Get().st;
 	s_ui.MouseMove(s_md, L, mx, my);
 	for (int b = 0; b < 2; b++)
 	{

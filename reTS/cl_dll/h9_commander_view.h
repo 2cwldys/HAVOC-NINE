@@ -32,3 +32,6 @@ void H9Commander_HandleMouse(int buttons);
 // From TeamFortressViewport::KeyInput: the view's keys (the movement keys pan, the wheel zooms, B R X Q F V C Delete Space Escape, the use
 // key leaves). True when it took the key.
 bool H9Commander_KeyInput(bool down, int keynum, const char* binding);
+
+// The camera's middle moves to a point of the map (the Strategy window's mark menu: CAMERA HERE), while the view is up.
+void H9Commander_CameraTo(float x, float y);

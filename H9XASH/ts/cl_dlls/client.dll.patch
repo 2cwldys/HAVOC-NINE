@@ -64,6 +64,7 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 19:10 is both targets, the same way from the shared tree after b740051f (item 197)
                 the build of 2026-12-18 19:19 is target client alone, from the shared tree after b7d8bdf3, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 198)
                 item 230 (the overview's centre line) is in that 19:19 build too: its sources were in the shared tree when it compiled (the same client.dll)
+                the build of 2026-12-18 19:40 is target client alone, on the strategy-mode branch from the shared tree after 60154037, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (items 210 to 213)
 Size          : 3366400 bytes
 SHA256        : 262A703CC58B7160D73BE18885B0213FF0A60E22AA71CCA90F11CE3646F8F9BC
 MD5           : DF6D0FB21A7F385EB30C4157B5893ABB
@@ -2985,3 +2986,53 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    256 units and up (was 1000), for small maps. h9_strategy_hud.cpp EnsureOverview reads the centre beside the edge. A .txt with no
    centre line (h9_st_rustwater's) is drawn as before. tools\radar\h9radar.mjs writes the line for an off-centre map (--centre origin
    leaves it out for an older client). strategy_test CheckOverview covers it. In the 19:19 build (same client.dll as item 198).
+
+210. Strategy's Orbital Lance, drawn: the warning's ring, the beams, the banner (2026-12-18; docs\STRATEGY.txt 9; with st_lance.amxx's
+   H9StLance; branch strategy-mode)
+   Inert until the server sends H9StLance: off a Strategy map nothing is drawn and nothing is sent but the hello's answer there.
+   h9_stfx_calc.h (new, no engine): H9StLance (STRIKE, BEAM, END, STATE) and H9StPing read into an Fx, every id, count and size held to
+   the client's limits (8 strikes, 48 beams, 16 pings, 64 bytes); a strike's warning (the seconds left, a ring that pulses twice a second
+   and four times in the last two, the ring closing on it from 1.9 times, the dashes' and the sweep's turn), a beam's fall (0.12 s),
+   width and fade (0.9 s), the flash, the shock ring (out to 1.3 blasts), the embers and the light; who stands in a ring; the Lance's
+   cooldown as the game counts it down (READY, 2:14, FIRING). h9_stfx.cpp, .h (new): the messages, "st_lance_hello 1" once Strategy's
+   HELLO comes (and once more 10 s later), the world's pass (HUD_DrawTransparentTriangles, tri.cpp): the ring laid on the ground the
+   engine's traces find (72 pieces traced once a strike) as a dark band (sprites\h9\st_lance_shade.spr, index alpha) under an added red
+   band and a bright line (sprites\h9\st_lance.spr, tools\strategy\lance_sprite.py), the turning dashes, the closing ring, four chevrons,
+   the sweep, a faint red floor and the thin red targeting beam; each beam as three pillars turned to the eye (halo, warm middle,
+   white core) falling from the sky over it, a flash, a shock ring, embers, and a dynamic light as it lands; the commander's preview ring
+   under his cursor (amber, dashed); the HUD's banner "ORBITAL STRIKE 3.2 / LEAVE THE RED RING" for a player inside a ring (blinking
+   faster in the last two seconds). hud.cpp (Init).
+
+211. The Lance and the pings on the radars (2026-12-18; docs\STRATEGY.txt 9, 15.3, 15.6; branch strategy-mode)
+   h9_stfx_draw.h (new): over the radar's Painter, a strike as a red ring at its size that pulses while it warns, a closing ring, a cross
+   at its middle and the seconds left beside it; each beam's flash and embers; a ping as a cyan diamond with rings pulsing out (at the
+   rim when out of range). h9_strategy_hud.cpp draws it on the radar and the MAP tab, h9_commander_view.cpp on the minimap.
+
+212. A click on the MAP tab's map: the commander's mark menu, everyone else's ping (2026-12-18; docs\STRATEGY.txt 15.6; with
+   st_menu.amxx's st_map_mark, st_map_ping and H9StPing; branch strategy-mode)
+   h9_strategy_calc.h: MapDisc (the disc the map is drawn in, shared by the drawing and the click) and MapPoint (the world's point under a
+   pixel, the radar's transform inverted, nothing outside the disc). h9_strategy_hud.cpp: H9Strategy_MapPick (the point, and the ground's
+   height there by a trace from the world's top). h9_sttab_ui.h: the Layout's mapBox; a click on the map opens, for the commander, a
+   MARK MENU at the point (h9_stfx_calc.h MarkMenu: ATTACK, DEFEND, MOVE, RALLY, ORBITAL LANCE once researched and greyed with its
+   cooldown, CAMERA HERE in the top-down view, PING; kept inside the window), drawn in the window's own look with a crosshair at the
+   point; an item sends st_map_mark <kind> <x> <y> [z] or st_map_ping; a greyed one says why; ESC, a right click or a click elsewhere
+   let it go. Anyone else's click sends st_map_ping. The answer line says what a click on the map does. h9_sttab.cpp: the hook, the
+   Lance's state, CAMERA HERE (H9Commander_CameraTo). h9_sttab_model.h: PROTOCOL 2 (sttab_hello 2: the map's clicks and pings).
+   The pings: a cyan diamond on the world with the pinger's name and the distance, through walls, pulsing as it comes, six seconds;
+   a blip (sound\h9\strategy\st_ping.wav, tools\make-lance-sounds.py).
+
+213. The commander's view: LANCE [L], the minimap's mark menu (2026-12-18; docs\STRATEGY.txt 15.7; branch strategy-mode)
+   h9_commander_calc.h: BTN_LANCE (L) between RALLY and CLEAR (ten buttons; two rows of five on a narrow screen), TOOL_LANCE,
+   CLICK_LANCE. h9_commander_draw.h: the LANCE button in red, greyed with its cooldown under it until the Lance is ready; the info box
+   for the Lance in hand. h9_commander_view.cpp: L or the button takes the Lance in hand (refused with a buzz until ready); its ring
+   stands on the ground under the cursor; a click strikes there (st_lance_at); a tool in hand works on the minimap too; a right click
+   on the minimap opens the mark menu there (in the dot font: the marks, the Lance, camera here, ping); ESC lets it go;
+   H9Commander_CameraTo for the window's CAMERA HERE.
+   One build for items 210 to 213, from the shared tree (the other engineers' Strategy work then under way in cl_dll is in it).
+   Tests of this build: stfx_test 367 checks, 0 failed (new: the messages and their refusals, the shapes over time, who stands in a ring,
+   the cooldown, the pings, the mark menu, the map's click back to the world against ToRadar over every pixel of the disc, the drawing);
+   sttab_test 185 (20 new: the map's clicks, the menu, its keys); commander_test 3596; strategy_test 429; all 0 failed. Previews:
+   export-weapons\strategy\previews\ui 19 to 19c (render_sttab) and previews\lance\06 (commander_test). Not seen in a game yet.
+
+    client.dll MD5 : DF6D0FB21A7F385EB30C4157B5893ABB
+    client.dll SHA256 : 262A703CC58B7160D73BE18885B0213FF0A60E22AA71CCA90F11CE3646F8F9BC

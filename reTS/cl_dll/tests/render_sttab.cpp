@@ -5,6 +5,7 @@
 // It uses the very Painters the game draws with, over a canvas that records instead of drawing; the messages are built byte by byte as the
 // server sends them (docs\STRATEGY.txt 15.8). ARP_GFXWAD names valve\gfx.wad for the game's HUD font (creditsfont); without it 8 x 12.
 #include "../h9_sttab_ui.h"
+#include "../h9_stfx_draw.h"
 #include "../h9_strategy_draw.h"
 
 #include <stdio.h>
@@ -202,6 +203,10 @@ static h9st::Model World(int side)
 	return m;
 }
 
+// The Orbital Lance and the pings on the map (h9_stfx_draw.h), for the shots that show them; empty for the others.
+static h9fx::Fx g_fx;
+static float g_fxNow = 2.0f;
+
 // The map tab's box: the radar's drawing for the whole field over the overview, the player's arrow where he stands.
 struct MapCtx
 {
@@ -217,12 +222,10 @@ static void MapHookRec(void* user, int x, int y, int w, int h)
 	Overview o;
 	o.have = true;
 	o.edge = kEdge;
-	RadarBox b;
-	b.radius = (w < h ? w : h) / 2 - 6;
-	b.cx = x + w / 2;
-	b.cy = y + h / 2;
+	const RadarBox b = MapDisc(x, y, w, h);
 	View v = MapView(m, o);
 	pt.Radar(m, v, b, 2.0f);
+	h9fx::DrawOnRadar(pt, g_fx, v, b, g_fxNow);
 	float px, py;
 	ToRadar(v, b, -9600, -2600, px, py);
 	pt.Arrow(px, py, 7.0f * 3 + 2, ScreenHeading(v, 100.0f), pt.look.dark, 220);
@@ -388,8 +391,11 @@ static void TopDown(Recorder& rec, int w, int h)
 		rec.Fill(200 + i * 92, h - 44, 84, 30, 34, 22, 56, 220);
 }
 
+// A shot's own state of the window's clicks, set once the layout is known (the map's mark menu); null for none.
+typedef void (*UiSetup)(sttab::Ui& ui, const sttab::Model& md, const sttab::Layout& L, int& curX, int& curY);
+
 static void Scene(const char* dir, const char* name, int w, int h, sttab::Model& md, int hover, int hoverTab, bool topdown, float now = 2.0f,
-	int curX = -1, int curY = -1)
+	int curX = -1, int curY = -1, UiSetup setup = nullptr)
 {
 	Recorder rec(w, h);
 	if (topdown)
@@ -399,12 +405,19 @@ static void Scene(const char* dir, const char* name, int w, int h, sttab::Model&
 	sttab::Ui ui;
 	ui.hover = hover;
 	ui.hoverTab = hoverTab;
+	if (setup)
+	{
+		const sttab::Layout L0 = sttab::BuildLayout(md, w, h, rec.CharH(), 1.0f, Safe(w, h));
+		setup(ui, md, L0, curX, curY);
+	}
 	sttab::Painter p(rec, md, ui, now, Safe(w, h), 1.0f);
 	MapCtx mc = {&rec};
 	p.mapHook = MapHookRec;
 	p.mapUser = &mc;
 	p.DrawAll();
-	if (hover >= 0 && hover < md.numRows)
+	if (curX >= 0 && setup)
+		Cursor(rec, curX, curY);
+	else if (hover >= 0 && hover < md.numRows)
 		Cursor(rec, p.L.row[hover].x + p.L.row[hover].w / 2, p.L.row[hover].y + p.L.row[hover].h / 2);
 	else if (curX >= 0)
 		Cursor(rec, curX, curY);
@@ -443,6 +456,76 @@ static void Ctx(const char* dir, const char* name, int w, int h, const char* tit
 	if (hover >= 0)
 		Cursor(rec, p.L.row[hover].x + 40, p.L.row[hover].y + p.L.row[hover].h / 2);
 	Write(dir, name, rec);
+}
+
+// The map tab's pixel of a world point (the hook's own view: Rustwater's overview).
+static void MapPixel(const sttab::Layout& L, float wx, float wy, int& px, int& py)
+{
+	h9st::Overview o;
+	o.have = true;
+	o.edge = kEdge;
+	const h9st::RadarBox b = h9st::MapDisc(L.mapBox.x, L.mapBox.y, L.mapBox.w, L.mapBox.h);
+	h9st::Model m = World(1);
+	float fx, fy;
+	h9st::ToRadar(h9st::MapView(m, o), b, wx, wy, fx, fy);
+	px = (int)fx;
+	py = (int)fy;
+}
+
+// The commander clicked the map between Pumpworks and Furnace Nine: his mark menu, the Orbital Lance under the cursor.
+static void MenuReady(sttab::Ui& ui, const sttab::Model& md, const sttab::Layout& L, int& curX, int& curY)
+{
+	int px, py;
+	MapPixel(L, -4200, -6000, px, py);
+	h9fx::LanceState st = {true, h9fx::F_RESEARCHED | h9fx::F_READY | h9fx::F_COMMANDER, 0.0f, 600, 592};
+	h9fx::MenuOpen(ui.menu, px, py, -4200, -6000, -12, true, true, st, g_fxNow, md.TopDown(), L.panel.x, L.panel.y, L.panel.w, L.panel.h,
+		sttab::Ui::MenuW(L), L.m.rowH);
+	ui.menu.hover = 4;
+	curX = ui.menu.x + ui.menu.w / 2;
+	curY = ui.menu.y + ui.menu.headH + 4 * ui.menu.rowH + ui.menu.rowH / 2;
+}
+
+// The same in the top-down view, the Lance cooling down: greyed, with its time; CAMERA HERE.
+static void MenuCooling(sttab::Ui& ui, const sttab::Model& md, const sttab::Layout& L, int& curX, int& curY)
+{
+	int px, py;
+	MapPixel(L, 2000, 4000, px, py);
+	h9fx::LanceState st = {true, h9fx::F_RESEARCHED | h9fx::F_COMMANDER, g_fxNow + 134.0f, 600, 592};
+	h9fx::MenuOpen(ui.menu, px, py, 2000, 4000, 0, false, true, st, g_fxNow, md.TopDown(), L.panel.x, L.panel.y, L.panel.w, L.panel.h,
+		sttab::Ui::MenuW(L), L.m.rowH);
+	ui.menu.hover = 0;
+	curX = ui.menu.x + ui.menu.w / 3;
+	curY = ui.menu.y + ui.menu.headH + ui.menu.rowH / 2;
+}
+
+// A soldier's cursor over the map: the line says a click pings it.
+static void PingHover(sttab::Ui& ui, const sttab::Model& md, const sttab::Layout& L, int& curX, int& curY)
+{
+	MapPixel(L, -6500, 3000, curX, curY);
+	ui.mapHot = true;
+	(void)md;
+}
+
+// An enemy strike warning on Pumpworks, a beam of our own landing on the Railhead, a teammate's ping by the Cooling Towers.
+static void FxScene(float now)
+{
+	h9fx::Clear(g_fx);
+	g_fxNow = now;
+	unsigned char strike[] = {h9fx::OP_STRIKE, 2, 2, 0, 0, 0, 0, 0, 0, 0x50, 0x02, 60, 7, 30};
+	const short sx = -7364, sy = -10909;
+	memcpy(strike + 3, &sx, 2);
+	memcpy(strike + 5, &sy, 2);
+	h9fx::ApplyLance(g_fx, strike, sizeof(strike), now - 2.6f);
+	unsigned char beam[] = {h9fx::OP_BEAM, 1, 3, 0, 0, 0, 0, 0, 0, 0x70, 0x17, 0xC0, 0x00};
+	const short bx = 7364, by = 10909;
+	memcpy(beam + 3, &bx, 2);
+	memcpy(beam + 5, &by, 2);
+	h9fx::ApplyLance(g_fx, beam, sizeof(beam), now - 0.3f);
+	unsigned char ping[] = {h9fx::OP_PING, 4, 0, 0, 0, 0, 0, 0, 0};
+	const short qx = -18000, qy = 6300;
+	memcpy(ping + 3, &qx, 2);
+	memcpy(ping + 5, &qy, 2);
+	h9fx::ApplyPing(g_fx, ping, sizeof(ping), now - 0.2f);
 }
 
 int main(int argc, char** argv)
@@ -657,6 +740,29 @@ int main(int argc, char** argv)
 			 {F_ON, 4, -1, "Mark: move here", "green", ""},
 			 {F_ON | F_GAP, 10, -1, "Back", "", ""}});
 		Scene(dir, "17_cmdr_map_zone_marks_1280x720", 1280, 720, md, 1, -1, false);
+	}
+	// the map's clicks (15.6): the commander's mark menu where he clicked, with the Orbital Lance; an enemy strike's ring and a ping on the map
+	{
+		Model md;
+		std::vector<RowDef> rows = zoneRows;
+		for (RowDef& r : rows)
+			if (!(r.flags & F_HEAD) && r.key != 10)
+				r.flags |= F_MORE;
+		std::vector<ChipDef> lanceChips = cmdrChips;
+		lanceChips.push_back({TONE_GOOD, "LANCE", "READY"});
+		Tablet(md, 17, W_COMMANDER, "Strategy  //  MSR", "Commander", cmdrTabs, 0, lanceChips, rows);
+		FxScene(2.0f);
+		Scene(dir, "19_map_click_menu_1280x720", 1280, 720, md, -1, -1, false, 2.0f, -1, -1, MenuReady);
+		Scene(dir, "19a_map_click_menu_1920x1080", 1920, 1080, md, -1, -1, false, 2.0f, -1, -1, MenuReady);
+		Model mt;
+		lanceChips.back() = {TONE_WARN, "LANCE", "2:14"};
+		Tablet(mt, 18, W_COMMANDER | W_TOPDOWN, "Strategy  //  MSR", "Commander", cmdrTabs, 0, lanceChips, rows);
+		Scene(dir, "19b_map_click_menu_topdown_cooling_1280x720", 1280, 720, mt, -1, -1, true, 2.0f, -1, -1, MenuCooling);
+		Model mp;
+		Tablet(mp, 19, 0, "Strategy  //  MSR", "Cmdr Voss", footTabs, 0, chips, zoneRows);
+		FxScene(2.0f);
+		Scene(dir, "19c_map_ping_soldier_1280x720", 1280, 720, mp, -1, -1, false, 2.0f, -1, -1, PingHover);
+		h9fx::Clear(g_fx);
 	}
 	// the window as it opens: the scan line a tenth of a second in
 	{

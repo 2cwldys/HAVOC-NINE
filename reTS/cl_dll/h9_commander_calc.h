@@ -664,6 +664,7 @@ enum
 	BTN_DEFEND,    // F
 	BTN_MOVE,      // V
 	BTN_RALLY,     // C
+	BTN_LANCE,     // L: then a click strikes there with the Orbital Lance (docs\STRATEGY.txt 9; greyed until researched and ready)
 	BTN_CLEAR,     // Delete: every mark of the side taken away
 	BTN_LEAVE,     // E (the use key): out of the view
 	BTN_COUNT
@@ -671,13 +672,13 @@ enum
 
 inline const char* ButtonLabel(int b)
 {
-	static const char* const labels[BTN_COUNT] = {"BUILD", "RESEARCH", "RAZE", "ATTACK", "DEFEND", "MOVE", "RALLY", "CLEAR", "LEAVE"};
+	static const char* const labels[BTN_COUNT] = {"BUILD", "RESEARCH", "RAZE", "ATTACK", "DEFEND", "MOVE", "RALLY", "LANCE", "CLEAR", "LEAVE"};
 	return b >= 0 && b < BTN_COUNT ? labels[b] : "";
 }
 
 inline const char* ButtonKey(int b)
 {
-	static const char* const keys[BTN_COUNT] = {"B", "R", "X", "Q", "F", "V", "C", "DEL", "E"};
+	static const char* const keys[BTN_COUNT] = {"B", "R", "X", "Q", "F", "V", "C", "L", "DEL", "E"};
 	return b >= 0 && b < BTN_COUNT ? keys[b] : "";
 }
 
@@ -732,7 +733,7 @@ inline Layout Lay(int W, int H)
 	const int infoW = ClampI(W * 26 / 100, 160, W / 3);
 	l.info = {W - pad - infoW, H - pad - (bh * 2 + pad), infoW, bh * 2 + pad};
 	const int left = l.miniBox.x + l.miniBox.w + pad, right = l.info.x - pad, gap = pad / 2 > 1 ? pad / 2 : 1;
-	// one row when the longest label fits a button at the HUD's size, else two (five over four)
+	// one row when the longest label fits a button at the HUD's size, else two (five over five)
 	const int widest = 8 * 6 * s - s + 8; // "RESEARCH"
 	const int one = (right - left - (BTN_COUNT - 1) * gap) / BTN_COUNT;
 	const int rows = one >= widest ? 1 : 2, perRow = rows == 1 ? BTN_COUNT : (BTN_COUNT + 1) / 2;
@@ -831,6 +832,7 @@ enum
 	TOOL_NONE = 0,
 	TOOL_MARK, // a click puts a mark of markKind
 	TOOL_RAZE, // a click asks to raze what stands there
+	TOOL_LANCE, // a click fires the Orbital Lance there (st_lance_at); its ring stands under the cursor
 };
 
 // What a left click on the map does, in order: the tool in hand, a ghost standing (place it), else select.
@@ -840,6 +842,7 @@ enum
 	CLICK_MARK,
 	CLICK_RAZE,
 	CLICK_PLACE,
+	CLICK_LANCE,
 };
 
 inline int LeftClick(int tool, bool ghost)
@@ -848,6 +851,8 @@ inline int LeftClick(int tool, bool ghost)
 		return CLICK_MARK;
 	if (tool == TOOL_RAZE)
 		return CLICK_RAZE;
+	if (tool == TOOL_LANCE)
+		return CLICK_LANCE;
 	return ghost ? CLICK_PLACE : CLICK_SELECT;
 }
 

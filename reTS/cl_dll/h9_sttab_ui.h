@@ -12,6 +12,7 @@
 
 #include "h9_sttab_model.h"
 #include "h9_arpctx_ui.h"
+#include "h9_stfx_calc.h" // the map's mark menu (a click on the map tab's map: docs\STRATEGY.txt 15.6)
 
 namespace sttab
 {
@@ -23,6 +24,8 @@ using arpctx::MinInt;
 using arpctx::Upper;
 
 static const char kHint[] = "Click or press 1-9   TAB next page   ESC closes";
+static const char kMapHintCmdr[] = "Click the map: mark it, strike it or ping it for your side";
+static const char kMapHint[] = "Click the map: ping that spot for your side";
 
 inline int (*g_textW)(const char*) = nullptr;
 inline int TextW(const char* s)
@@ -96,6 +99,7 @@ struct Layout
 	int nTabs, nRows, nChips;
 	IRect panel, head, chipBar, tabBar, list, detail, line;
 	bool map;   // the map tab: list is the map's box, the rows stand in the detail column
+	IRect mapBox; // the map tab: the box the map is drawn in (inside list)
 	IRect tab[TABS_MAX];
 	IRect chip[CHIPS_MAX];
 	IRect row[ROWS_MAX];
@@ -205,6 +209,8 @@ inline Layout BuildLayout(const Model& md, int sw, int sh, int charH, float user
 	L.map = md.MapTab();
 	const int listW = L.map ? MinInt(wide * 3 / 5, bodyH + 2 * k.pad) : wide * 3 / 5;
 	L.list = IRect(x, cy, listW, bodyH);
+	if (L.map)
+		L.mapBox = IRect(x + 3 + k.pad / 2, cy + k.pad / 2, listW - 3 - k.pad, bodyH - k.pad);
 	L.detail = IRect(x + listW, cy, wide - listW, bodyH);
 	int ry = cy + k.pad / 2;
 	for (int i = 0; i < md.numRows; i++)
@@ -308,6 +314,10 @@ enum Sound
 	SND_CLOSE
 };
 
+// The world's point under a pixel of the map tab's box (the engine's: the overview's transform, then the ground there): false when the
+// pixel is not on the map. haveZ: the ground's height was found (else the server finds the floor).
+typedef bool (*MapPick)(void* user, int bx, int by, int bw, int bh, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ);
+
 struct Ui
 {
 	int hover;    // the row under the mouse (or chosen with the arrows), -1 for none
@@ -318,6 +328,15 @@ struct Ui
 	Sound sound;
 	float flashUntil; // the row just chosen is lit until then
 	int flashRow;
+	// the map tab's clicks (15.6): the engine part sets the hook and the Lance's state; a commander's click opens the mark menu, anyone
+	// else's pings
+	MapPick mapPick = nullptr;
+	void* mapUser = nullptr;
+	h9fx::LanceState lance;
+	h9fx::MarkMenu menu;
+	bool mapHot;          // the mouse is over the map
+	bool wantCamera;      // the menu's CAMERA HERE: the engine part moves the commander's camera to camX, camY
+	float camX, camY;
 
 	Ui() { Reset(); }
 
@@ -330,6 +349,80 @@ struct Ui
 		flashUntil = 0.0f;
 		flashRow = -1;
 		memset(out, 0, sizeof(out));
+		memset(&menu, 0, sizeof(menu));
+		menu.hover = -1;
+		mapHot = false;
+		wantCamera = false;
+		camX = camY = 0.0f;
+	}
+
+	void QueueText(const char* text)
+	{
+		if (nout >= 4 || !text || !text[0])
+			return;
+		snprintf(out[nout], sizeof(out[nout]), "%s", text);
+		nout++;
+	}
+
+	// The menu's size for the window's metrics.
+	static int MenuW(const Layout& L) { return MaxInt(TextW("ORBITAL LANCE") + TextW("0:00") + 4 * L.m.pad + 12, 140); }
+
+	// A click on the map tab's map: the commander's mark menu there, anyone else's ping. True when it was on the map.
+	bool MapClick(Model& md, const Layout& L, int mx, int my, float now)
+	{
+		if (!L.map || !L.mapBox.Has(mx, my) || !mapPick)
+			return false;
+		float wx = 0, wy = 0, wz = 0;
+		bool haveZ = false;
+		if (!mapPick(mapUser, L.mapBox.x, L.mapBox.y, L.mapBox.w, L.mapBox.h, mx, my, wx, wy, wz, haveZ))
+			return false;
+		if (md.Commander())
+		{
+			h9fx::MenuOpen(menu, mx, my, wx, wy, wz, haveZ, true, lance, now, md.TopDown(), L.panel.x, L.panel.y, L.panel.w, L.panel.h, MenuW(L),
+				L.m.rowH);
+			sound = SND_TAB;
+			return true;
+		}
+		char cmd[40];
+		h9fx::MenuPing(wx, wy, wz, haveZ, cmd, sizeof(cmd));
+		QueueText(cmd);
+		sound = SND_CLICK;
+		return true;
+	}
+
+	// A click while the mark menu is open: an item is chosen (a greyed one says why), anywhere else closes it. Always taken.
+	void MenuClick(Model& md, int mx, int my, float now)
+	{
+		const int k = h9fx::MenuItemAt(menu, mx, my);
+		if (k < 0)
+		{
+			if (!h9fx::MenuHas(menu, mx, my))
+				menu.open = false;
+			return;
+		}
+		const int item = menu.items[k];
+		if (!menu.enabled[k])
+		{
+			char text[STATUS_LEN];
+			snprintf(text, sizeof(text), "The Orbital Lance is not ready (%s).", menu.note[k]);
+			md.SetStatus(text, 1, now);
+			sound = SND_DENY;
+			return;
+		}
+		if (item == h9fx::MM_CAMERA)
+		{
+			wantCamera = true;
+			camX = menu.wx;
+			camY = menu.wy;
+		}
+		else
+		{
+			char cmd[40];
+			h9fx::MenuCommand(menu, item, cmd, sizeof(cmd));
+			QueueText(cmd);
+		}
+		menu.open = false;
+		sound = SND_CLICK;
 	}
 
 	void Queue(const char* fmt, int a, int b)
@@ -351,6 +444,11 @@ struct Ui
 		if (r >= 0 || L.panel.Has(mx, my))
 			hover = r >= 0 ? r : hover;
 		hoverTab = L.TabAt(mx, my);
+		mapHot = L.map && L.mapBox.Has(mx, my);
+		if (menu.open)
+			menu.hover = h9fx::MenuItemAt(menu, mx, my);
+		if (!L.map)
+			menu.open = false;
 	}
 
 	void OpenTab(Model& md, int t)
@@ -412,8 +510,10 @@ struct Ui
 			return false;
 		if (button == 1)
 		{
-			// a right click lets an armed row go, else closes
-			if (md.armed >= 0)
+			// a right click lets the mark menu or an armed row go, else closes
+			if (menu.open)
+				menu.open = false;
+			else if (md.armed >= 0)
 			{
 				md.armed = -1;
 				md.status[0] = 0;
@@ -424,6 +524,13 @@ struct Ui
 		}
 		if (button != 0)
 			return true;
+		if (menu.open)
+		{
+			const bool on = h9fx::MenuHas(menu, mx, my);
+			MenuClick(md, mx, my, now);
+			if (on)
+				return true;
+		}
 		const int t = L.TabAt(mx, my);
 		if (t >= 0)
 		{
@@ -433,6 +540,8 @@ struct Ui
 		const int idx = L.RowAt(mx, my);
 		if (idx >= 0)
 			Choose(md, idx, now);
+		else if (MapClick(md, L, mx, my, now))
+			return true;
 		else if (!L.panel.Has(mx, my))
 			Close(md);
 		return true;
@@ -454,6 +563,11 @@ struct Ui
 	{
 		if (!md.open)
 			return false;
+		if (menu.open && key == IK_ESC)
+		{
+			menu.open = false;
+			return true;
+		}
 		switch (key)
 		{
 		case IK_ESC: Close(md); return true;
@@ -625,8 +739,7 @@ struct Painter
 		// the map tab: the map's box, drawn by the hook
 		if (L.map)
 		{
-			const IRect& mb = L.list;
-			const IRect in(mb.x + 3 + m.pad / 2, mb.y + m.pad / 2, mb.w - 3 - m.pad, mb.h - m.pad);
+			const IRect& in = L.mapBox;
 			Box(in, {6, 4, 12}, 235);
 			if (mapHook)
 				mapHook(mapUser, in.x, in.y, in.w, in.h);
@@ -655,10 +768,16 @@ struct Painter
 				cv.Fill(p.x + 3, L.line.y + 1, 3, L.line.h - 1, AMBER.r, AMBER.g, AMBER.b, 255);
 			Txt(p.x + 3 + m.pad, ly, md.status, sc, p.R() - m.pad);
 		}
+		else if (L.map && ui.mapHot)
+			Txt(p.x + 3 + m.pad, ly, md.Commander() ? kMapHintCmdr : kMapHint, DET, p.R() - m.pad);
 		else if (L.map && ui.hover >= 0 && ui.hover < md.numRows && md.rows[ui.hover].tip[0])
 			Txt(p.x + 3 + m.pad, ly, md.rows[ui.hover].tip, DET, p.R() - m.pad);
 		else
 			Txt(p.x + 3 + m.pad, ly, kHint, OFF, p.R() - m.pad);
+
+		// the map's mark menu, over everything but the opening's sweep
+		if (L.map && ui.menu.open)
+			DrawMenu(ui.menu);
 
 		// opening: a bright line sweeps down the window
 		const float age = now - md.openedAt;
@@ -667,6 +786,42 @@ struct Painter
 			const int sy = p.y + (int)(p.h * age / OPEN_SECONDS);
 			cv.Fill(p.x, sy, p.w, 2, WHITE.r, WHITE.g, WHITE.b, 200);
 			cv.Fill(p.x, sy - 6, p.w, 6, LIT.r, LIT.g, LIT.b, 70);
+		}
+	}
+
+	// The mark menu at a click on the map: a heading, a row an item (its colour's square, its name, its key or state at the right), the
+	// hovered row lit, a greyed one dim; a crosshair at the point clicked.
+	void DrawMenu(const h9fx::MarkMenu& mm)
+	{
+		using namespace arpctx;
+		const Metrics& m = L.m;
+		const int cx = mm.px, cy = mm.py;
+		cv.Fill(cx - 7, cy, 15, 1, WHITE.r, WHITE.g, WHITE.b, 230);
+		cv.Fill(cx, cy - 7, 1, 15, WHITE.r, WHITE.g, WHITE.b, 230);
+		const IRect box(mm.x, mm.y, mm.w, mm.H());
+		Box(IRect(box.x + 3, box.y + 3, box.w, box.h), {0, 0, 0}, 120);
+		Box(box, DARK, 245);
+		Frame(box, RAIL, 230);
+		cv.Fill(box.x, box.y, 3, box.h, LIT.r, LIT.g, LIT.b, 255);
+		Box(IRect(box.x + 3, box.y + 1, box.w - 4, mm.headH - 1), HEAD, 230);
+		Txt(box.x + 3 + m.pad / 2, box.y + (mm.headH - m.ch) / 2, "MARK HERE", LIT, box.R() - 2);
+		for (int i = 0; i < mm.n; i++)
+		{
+			const IRect r(box.x + 3, box.y + mm.headH + i * mm.rowH, box.w - 4, mm.rowH);
+			const bool hot = i == mm.hover && mm.enabled[i];
+			if (hot)
+			{
+				cv.Fill(r.x, r.y, r.w, r.h, BAND.r, BAND.g, BAND.b, 170);
+				cv.Fill(r.x, r.y, 2, r.h, WHITE.r, WHITE.g, WHITE.b, 230);
+			}
+			const h9fx::Rgb c = h9fx::MenuColour(mm.items[i]);
+			const int sq = MaxInt(4, m.ch / 2);
+			cv.Fill(r.x + m.pad / 2, r.y + (r.h - sq) / 2, sq, sq, c.r, c.g, c.b, mm.enabled[i] ? 255 : 90);
+			const int ty = r.y + (r.h - m.ch) / 2;
+			const Col lab = !mm.enabled[i] ? OFF : (hot ? WHITE : (mm.items[i] == h9fx::MM_LANCE ? BADC : TXT));
+			Txt(r.x + m.pad / 2 + sq + m.gap / 2, ty, h9fx::MenuLabel(mm.items[i]), lab, r.R() - 2);
+			if (mm.note[i][0])
+				Txt(r.R() - m.pad / 2 - cv.TextW(mm.note[i]), ty, mm.note[i], mm.enabled[i] ? DET : AMBER, r.R());
 		}
 	}
 

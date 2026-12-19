@@ -294,11 +294,138 @@ static void TestLayout()
 	CHECK(m >= 1 && eight(lines[0]) <= 64);
 }
 
+// The map tab: a window whose one tab is the map (T_MAP), its rows the zones.
+static void MapWindow(Model& md, int flags, int serial = 9)
+{
+	Open(serial, flags, 1, 0, 2, "Strategy  //  MSR", "").To(md);
+	Msg t;
+	t.Byte(OP_TABS).Byte(serial).Byte(0).Byte(1).Byte(T_ON | T_MAP).Str("Map");
+	t.To(md);
+	Msg r;
+	r.Byte(OP_ROWS).Byte(serial).Byte(0).Byte(2);
+	r.Byte(F_ON).Byte(1).Byte(255).Str("A  Firebase Halcyon").Str("ours");
+	r.Byte(F_ON).Byte(10).Byte(255).Str("Close").Str("");
+	r.To(md);
+}
+
+// The test's map: a 10000-unit square round the origin, north up, in the box; z 64 everywhere (a found floor).
+static bool TestPick(void*, int bx, int by, int bw, int bh, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ)
+{
+	const int cx = bx + bw / 2, cy = by + bh / 2, r = (bw < bh ? bw : bh) / 2 - 6;
+	if ((mx - cx) * (mx - cx) + (my - cy) * (my - cy) > r * r)
+		return false;
+	wx = (mx - cx) * 10000.0f / r;
+	wy = (cy - my) * 10000.0f / r;
+	wz = 64.0f;
+	haveZ = true;
+	return true;
+}
+
+static void TestMapClicks()
+{
+	const IRect safe(0, 0, 1280, 720);
+	// a player: a click on the map pings it for his side, at once
+	{
+		Model md;
+		MapWindow(md, 0);
+		Ui ui;
+		ui.mapPick = TestPick;
+		const Layout L = BuildLayout(md, 1280, 720, 12, 1.0f, safe);
+		CHECK(L.map && L.mapBox.w > 100 && L.mapBox.h > 100 && L.list.x <= L.mapBox.x && L.mapBox.R() <= L.list.R());
+		const int cx = L.mapBox.x + L.mapBox.w / 2, cy = L.mapBox.y + L.mapBox.h / 2;
+		ui.MouseMove(md, L, cx, cy);
+		CHECK(ui.mapHot);
+		ui.MouseDown(md, L, 0, cx, cy, 1.0f);
+		CHECK(!ui.menu.open && ui.nout == 1 && strcmp(ui.out[0], "st_map_ping 0 0 64") == 0 && md.open);
+		// outside the disc, in the box's corner: nothing (and the window stays)
+		ui.Reset();
+		ui.mapPick = TestPick;
+		ui.MouseDown(md, L, 0, L.mapBox.x + 1, L.mapBox.y + 1, 1.0f);
+		CHECK(ui.nout == 0 && !ui.wantClose);
+		// without the engine's pick nothing is sent
+		ui.Reset();
+		ui.mapPick = nullptr;
+		ui.MouseDown(md, L, 0, cx, cy, 1.0f);
+		CHECK(ui.nout == 0);
+	}
+	// the commander: a click opens the mark menu at the point; an item sends its mark; the Lance when it is ready
+	{
+		Model md;
+		MapWindow(md, W_COMMANDER | W_TOPDOWN);
+		Ui ui;
+		ui.mapPick = TestPick;
+		ui.lance.have = true;
+		ui.lance.flags = h9fx::F_RESEARCHED | h9fx::F_READY;
+		const Layout L = BuildLayout(md, 1280, 720, 12, 1.0f, safe);
+		const int cx = L.mapBox.x + L.mapBox.w / 2, cy = L.mapBox.y + L.mapBox.h / 2;
+		ui.MouseDown(md, L, 0, cx + 20, cy, 1.0f);
+		CHECK(ui.menu.open && ui.nout == 0 && ui.menu.n == 7 && ui.menu.items[4] == h9fx::MM_LANCE && ui.menu.items[5] == h9fx::MM_CAMERA);
+		CHECK(ui.menu.x >= L.panel.x && ui.menu.x + ui.menu.w <= L.panel.R() && ui.menu.y + ui.menu.H() <= L.panel.B());
+		auto rowY = [&](int k) { return ui.menu.y + ui.menu.headH + k * ui.menu.rowH + ui.menu.rowH / 2; };
+		ui.MouseMove(md, L, ui.menu.x + 10, rowY(0));
+		CHECK(ui.menu.hover == 0);
+		ui.MouseDown(md, L, 0, ui.menu.x + 10, rowY(0), 1.1f);
+		char want[40];
+		snprintf(want, sizeof(want), "st_map_mark 1 %d 0 64", (int)floorf(20 * 10000.0f / (MinInt(L.mapBox.w, L.mapBox.h) / 2 - 6) + 0.5f));
+		CHECK(!ui.menu.open && ui.nout == 1 && strcmp(ui.out[0], want) == 0);
+		// the Lance: kind 9
+		ui.Reset();
+		ui.mapPick = TestPick;
+		ui.lance.have = true;
+		ui.lance.flags = h9fx::F_RESEARCHED | h9fx::F_READY;
+		ui.MouseDown(md, L, 0, cx, cy, 2.0f);
+		ui.MouseDown(md, L, 0, ui.menu.x + 10, rowY(4), 2.1f);
+		CHECK(ui.nout == 1 && strcmp(ui.out[0], "st_map_mark 9 0 0 64") == 0);
+		// the camera row moves the commander's camera and sends nothing
+		ui.Reset();
+		ui.mapPick = TestPick;
+		ui.lance = h9fx::LanceState();
+		ui.MouseDown(md, L, 0, cx, cy - 30, 3.0f);
+		CHECK(ui.menu.n == 6 && ui.menu.items[4] == h9fx::MM_CAMERA); // the Lance not researched: no row
+		ui.MouseDown(md, L, 0, ui.menu.x + 10, rowY(4), 3.1f);
+		CHECK(ui.nout == 0 && ui.wantCamera && fabsf(ui.camX) < 1 && ui.camY > 0);
+		// ESC and a right click let the menu go, not the window
+		ui.Reset();
+		ui.mapPick = TestPick;
+		ui.MouseDown(md, L, 0, cx, cy, 4.0f);
+		CHECK(ui.menu.open);
+		CHECK(ui.Key(md, IK_ESC, 0, 4.1f) && !ui.menu.open && !ui.wantClose && ui.nout == 0);
+		ui.MouseDown(md, L, 0, cx, cy, 4.2f);
+		ui.MouseDown(md, L, 1, cx, cy, 4.3f);
+		CHECK(!ui.menu.open && !ui.wantClose);
+		// a click beside the menu, off the map: it goes, and the click does what it would (here: nothing, inside the panel)
+		ui.MouseDown(md, L, 0, cx, cy, 5.0f);
+		ui.MouseDown(md, L, 0, L.line.x + 20, L.line.y + 2, 5.1f);
+		CHECK(!ui.menu.open && ui.nout == 0);
+		// the Lance cooling: greyed with its time; chosen, it says why and sends nothing
+		ui.Reset();
+		ui.mapPick = TestPick;
+		ui.lance.have = true;
+		ui.lance.flags = h9fx::F_RESEARCHED;
+		ui.lance.coolUntil = 64.0f;
+		ui.MouseDown(md, L, 0, cx, cy, 10.0f);
+		CHECK(ui.menu.items[4] == h9fx::MM_LANCE && !ui.menu.enabled[4] && strcmp(ui.menu.note[4], "0:54") == 0);
+		ui.MouseDown(md, L, 0, ui.menu.x + 10, rowY(4), 10.1f);
+		CHECK(ui.nout == 0 && ui.sound == SND_DENY && md.HasStatus(10.5f) && ui.menu.open);
+	}
+	// another tab: no map box, a click there does nothing of the map's
+	{
+		Model md;
+		Standard(md);
+		Ui ui;
+		ui.mapPick = TestPick;
+		const Layout L = BuildLayout(md, 1280, 720, 12, 1.0f, safe);
+		CHECK(!L.map);
+		CHECK(!ui.MapClick(md, L, L.list.x + 40, L.list.y + 200, 1.0f));
+	}
+}
+
 int main()
 {
 	TestMessages();
 	TestClicks();
 	TestLayout();
+	TestMapClicks();
 	printf("%d of %d checks passed\n", g_checked - g_failed, g_checked);
 	return g_failed ? 1 : 0;
 }

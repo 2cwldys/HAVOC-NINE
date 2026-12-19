@@ -36,3 +36,7 @@ const h9st::Model& H9Strategy_Model();
 // The Strategy map (docs\STRATEGY.txt 15.6, 15.9) in a box of the screen: the map's overview under the radar's drawing, north up, the
 // whole field; the player's own arrow where he stands. The Strategy window's map tab draws it (h9_sttab.cpp).
 void H9Strategy_DrawMap(int x, int y, int w, int h);
+
+// A click on that map (15.6): the world's point under the pixel (mx, my) of the box, and the ground's height there (haveZ: found by a trace;
+// else the server finds the floor). False when the pixel is not on the map's disc.
+bool H9Strategy_MapPick(int x, int y, int w, int h, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ);

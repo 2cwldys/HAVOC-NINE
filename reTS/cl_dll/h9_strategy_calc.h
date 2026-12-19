@@ -622,6 +622,30 @@ inline View MapView(const Model& m, const Overview& o)
 	return v;
 }
 
+// The disc the map is drawn in inside a box of the screen (the Strategy window's map tab): as large as the box's shorter side allows, less a
+// margin, in its middle. The drawing (h9_strategy_hud.cpp H9Strategy_DrawMap) and a click on it (MapPoint) use this one.
+inline RadarBox MapDisc(int x, int y, int w, int h)
+{
+	RadarBox b;
+	b.radius = (w < h ? w : h) / 2 - 6;
+	if (b.radius < 1)
+		b.radius = 1;
+	b.cx = x + w / 2;
+	b.cy = y + h / 2;
+	return b;
+}
+
+// The world's point under a pixel of a map disc (the overview's transform, north up): false when the pixel is outside the disc. The inverse
+// of ToRadar for the map's view (docs\STRATEGY.txt 15.6: a click on the map places a mark or pings there).
+inline bool MapPoint(const View& v, const RadarBox& b, float px, float py, float& wx, float& wy)
+{
+	const float dx = px - b.cx, dy = py - b.cy;
+	if (dx * dx + dy * dy > (float)b.radius * b.radius)
+		return false;
+	FromRadar(v, b, px, py, wx, wy);
+	return true;
+}
+
 // A point outside the rim brought onto it, `inset` pixels inside (an objective or a mark is shown at the edge, in its direction). True when
 // it was moved.
 inline bool ClipToRim(const RadarBox& b, float inset, float& px, float& py)

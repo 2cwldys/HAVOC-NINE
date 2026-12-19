@@ -22,6 +22,8 @@
 #include "h9_strategy_hud.h"
 #include "h9_commander_view.h"
 #include "h9_commander_draw.h"
+#include "h9_stfx.h"      // the Orbital Lance: its state for the LANCE button, its ring under the cursor, the strikes on the minimap
+#include "h9_stfx_draw.h" // and the minimap's mark menu
 
 #include <stdio.h>
 #include <string.h>
@@ -69,6 +71,7 @@ float s_flHurtUntil;
 struct cl_entity_s* s_pHiddenFrom; // the view model whose model we took away, and the model
 struct model_s* s_pHiddenModel;
 char s_level[64];
+h9fx::MarkMenu s_menu; // the minimap's right click: mark, strike, ping or move the camera there
 float s_flHelloAt = -100.0f; // when st_cmd_hello was last sent (the server lets a game into the view only once it has said it has one)
 const float HELLO_EVERY = 30.0f;
 
@@ -141,6 +144,8 @@ void SetUp(bool up)
 	s_bUp = up;
 	s_iTool = TOOL_NONE;
 	s_iSel = -1;
+	s_menu.open = false;
+	H9StFx_Preview(false, 0, 0, 0, 0);
 	s_bFwd = s_bBack = s_bLeft = s_bRight = s_bMiniDrag = s_bDrag = false;
 	H9Strategy_SetTopDown(up);
 	if (up)
@@ -238,6 +243,14 @@ void PressButton(int b)
 	case BTN_CLEAR:
 		Send("st_cmd_unmark all");
 		break;
+	case BTN_LANCE:
+		if (s_iTool == TOOL_LANCE)
+			s_iTool = TOOL_NONE;
+		else if (h9fx::Ready(H9StFx_Get().st, gEngfuncs.GetClientTime()))
+			s_iTool = TOOL_LANCE;
+		else
+			PlaySound("common/wpn_denyselect.wav", 0.6f);
+		break;
 	case BTN_LEAVE:
 		Send("st_command_view");
 		break;
@@ -262,6 +275,8 @@ int ActiveButton()
 {
 	if (s_iTool == TOOL_RAZE)
 		return BTN_RAZE;
+	if (s_iTool == TOOL_LANCE)
+		return BTN_LANCE;
 	if (s_iTool != TOOL_MARK)
 		return -1;
 	switch (s_iMarkKind)
@@ -385,6 +400,14 @@ public:
 		Painter pt(s_Canvas, h9st::Look());
 		Hud hud(pt, l);
 		const h9st::Model& radar = Radar();
+		const h9fx::Fx& fx = H9StFx_Get();
+		// the Lance in hand: its ring stands on the ground under the cursor (drawn in the world's pass)
+		if (s_iTool == TOOL_LANCE && !h9fx::Researched(fx.st))
+			s_iTool = TOOL_NONE;
+		if (s_iTool == TOOL_LANCE && s_bPick)
+			H9StFx_Preview(true, s_pick.x, s_pick.y, s_pick.z, (float)(fx.st.ring > 0 ? fx.st.ring : 592));
+		else
+			H9StFx_Preview(false, 0, 0, 0, 0);
 
 		// the ghost's footprint where the server has it, in its verdict's colour
 		if (s_m.ghost.kind)
@@ -432,8 +455,12 @@ public:
 		float quad[4][2];
 		GroundQuad(s_cam, s_tx, s_ty, W, H, s_cam.z, quad);
 		hud.Minimap(radar, v, quad, now);
+		h9fx::DrawOnRadar(pt, fx, v, l.mini, now);
 		hud.MinimapUnits(s_units, v);
-		hud.Buttons(ButtonAt(l, mx, my), ActiveButton(), (s_m.flags & VIEW_BUILD) != 0);
+		char lanceWord[12];
+		h9fx::StateWord(fx.st, now, lanceWord, sizeof(lanceWord));
+		const bool lanceReady = h9fx::Ready(fx.st, now);
+		hud.Buttons(ButtonAt(l, mx, my), ActiveButton(), (s_m.flags & VIEW_BUILD) != 0, lanceReady ? "[L]" : lanceWord, lanceReady);
 		InfoRows rows = InfoFor(s_m, radar, s_units, s_iTool, s_iMarkKind, s_iSel, pt.look.text, pt.look.det);
 		hud.Info(rows.ptrs, rows.colours, rows.n);
 		if (!onHud)
@@ -444,6 +471,13 @@ public:
 				hud.CursorTag(mx, my, MarkName(s_iMarkKind), h9st::MarkColour(s_iMarkKind));
 			else if (s_iTool == TOOL_RAZE)
 				hud.CursorTag(mx, my, "RAZE", WARN);
+			else if (s_iTool == TOOL_LANCE)
+				hud.CursorTag(mx, my, "ORBITAL LANCE", h9fx::RING_HOT);
+		}
+		if (s_menu.open)
+		{
+			s_menu.hover = h9fx::MenuItemAt(s_menu, mx, my);
+			h9fx::DrawMenuDots(pt, s_menu, l.scale);
 		}
 		hud.HurtEdge(s_flHurtUntil > now ? (s_flHurtUntil - now) / HURT_TIME : 0.0f);
 		return true;
@@ -515,6 +549,49 @@ void H9Commander_ApplyCamera(struct ref_params_s* pparams)
 	}
 }
 
+// The ground under a point of the map, from the world's top (the minimap's clicks); false for none.
+static bool GroundAt(float x, float y, V3& at)
+{
+	return s_bBox && TraceWorld(V3{x, y, s_box.maxs[2] - 8}, V3{x, y, s_box.mins[2]}, at);
+}
+
+// A chosen item of the minimap's mark menu.
+static void MenuChoose(int k)
+{
+	if (k < 0 || k >= s_menu.n)
+		return;
+	const int item = s_menu.items[k];
+	if (!s_menu.enabled[k])
+	{
+		PlaySound("common/wpn_denyselect.wav", 0.6f);
+		return;
+	}
+	if (item == h9fx::MM_CAMERA)
+	{
+		s_cam.x = s_menu.wx;
+		s_cam.y = s_menu.wy;
+		s_bGround = false;
+	}
+	else
+	{
+		char cmd[64];
+		h9fx::MenuCommand(s_menu, item, cmd, sizeof(cmd));
+		if (cmd[0])
+			Send("%s", cmd);
+	}
+	PlaySound("common/wpn_select.wav", 0.6f);
+	s_menu.open = false;
+}
+
+void H9Commander_CameraTo(float x, float y)
+{
+	if (!H9Commander_IsUp())
+		return;
+	s_cam.x = x;
+	s_cam.y = y;
+	s_bGround = false;
+}
+
 void H9Commander_HandleMouse(int buttons)
 {
 	if (!H9Commander_IsUp())
@@ -536,6 +613,57 @@ void H9Commander_HandleMouse(int buttons)
 	const bool onMini = dx * dx + dy * dy <= l.mini.radius * l.mini.radius;
 	if (!(buttons & 1))
 		s_bMiniDrag = false;
+	// the minimap's mark menu takes the clicks while it is open: an item, or anywhere else lets it go
+	if (s_menu.open && (pressed & 3))
+	{
+		const int k = (pressed & 1) ? h9fx::MenuItemAt(s_menu, mx, my) : -1;
+		if (k >= 0)
+			MenuChoose(k);
+		else if (!h9fx::MenuHas(s_menu, mx, my))
+			s_menu.open = false;
+		return;
+	}
+	if ((pressed & 3) && onMini && (s_iTool == TOOL_MARK || s_iTool == TOOL_LANCE || (pressed & 2)))
+	{
+		// a tool in hand works on the minimap too; a right click opens the mark menu there
+		const h9st::View v = MiniView(radar, s_box, s_m.truck);
+		float x, y;
+		MiniToWorld(v, l.mini, (float)mx, (float)my, x, y);
+		V3 g;
+		const bool haveZ = GroundAt(x, y, g);
+		const int z = haveZ ? Unit(g.z) : 0;
+		if (pressed & 2)
+		{
+			if (s_iTool != TOOL_NONE)
+			{
+				s_iTool = TOOL_NONE;
+				return;
+			}
+			const int s = l.scale, rowH = 7 * s + 5 * s;
+			const int w = racehud::TextW("ORBITAL LANCE", s) + racehud::TextW("0:00", s > 1 ? s - 1 : 1) + 12 * s;
+			h9fx::MenuOpen(s_menu, mx, my, x, y, haveZ ? g.z : 0.0f, haveZ, true, H9StFx_Get().st, now, true, 0, 0, ScreenWidth, ScreenHeight, w, rowH);
+			PlaySound("common/wpn_moveselect.wav", 0.5f);
+			return;
+		}
+		if (s_iTool == TOOL_LANCE)
+		{
+			if (haveZ)
+				Send("st_lance_at %d %d %d", Unit(x), Unit(y), z);
+			else
+				Send("st_lance_at %d %d", Unit(x), Unit(y));
+			s_iTool = TOOL_NONE;
+		}
+		else
+		{
+			if (haveZ)
+				Send("st_map_mark %d %d %d %d", s_iMarkKind, Unit(x), Unit(y), z);
+			else
+				Send("st_map_mark %d %d %d", s_iMarkKind, Unit(x), Unit(y));
+			if (!s_bShift)
+				s_iTool = TOOL_NONE;
+		}
+		return;
+	}
 	if ((buttons & 1) && (s_bMiniDrag || ((pressed & 1) && onMini)))
 	{
 		// the minimap: the camera goes where it is clicked, and follows while the button is held
@@ -572,6 +700,10 @@ void H9Commander_HandleMouse(int buttons)
 			break;
 		case CLICK_RAZE:
 			Send("st_cmd_raze %d %d %d", Unit(at.x), Unit(at.y), Unit(at.z));
+			s_iTool = TOOL_NONE;
+			break;
+		case CLICK_LANCE:
+			Send("st_lance_at %d %d %d", Unit(at.x), Unit(at.y), Unit(at.z));
 			s_iTool = TOOL_NONE;
 			break;
 		case CLICK_PLACE:
@@ -700,7 +832,9 @@ bool H9Commander_KeyInput(bool down, int keynum, const char* binding)
 	{
 		if (!down)
 			return false;
-		if (s_iTool != TOOL_NONE)
+		if (s_menu.open)
+			s_menu.open = false;
+		else if (s_iTool != TOOL_NONE)
 			s_iTool = TOOL_NONE;
 		else if (s_m.ghost.kind)
 			Send("st_cmd_cancel");
@@ -751,6 +885,9 @@ bool H9Commander_KeyInput(bool down, int keynum, const char* binding)
 		return true;
 	case 'c':
 		PressButton(BTN_RALLY);
+		return true;
+	case 'l':
+		PressButton(BTN_LANCE);
 		return true;
 	case K_DEL:
 		PressButton(BTN_CLEAR);

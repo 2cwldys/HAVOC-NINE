@@ -9,6 +9,7 @@
 //   commander_test [<folder for the pictures> <h9_st_markers.spr>]
 //   commander_test --cameras
 #include "../h9_commander_draw.h"
+#include "../h9_stfx_draw.h" // the Lance in hand, its strikes on the minimap, the minimap's mark menu
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -823,6 +824,7 @@ static const Shot SHOTS[] = {
 	{"marks", 1280, 720, {-3800, -5200, -100, 7000, 55, 90}, TOOL_MARK, h9st::MARK_ATTACK, 0, 0, 0, 0, 0, 0, -1, false},
 	{"straight-down", 1920, 1080, {-4300, -21200, 576, 5200, 90, 90}, TOOL_NONE, 0, 0, 0, 0, 0, 0, 0, 0, false}, // the barracks selected
 	{"units", 1280, 720, {-7300, -12400, -12, 3200, 60, 90}, TOOL_NONE, 0, 0, 0, 0, 0, 0, 0, -1, false},
+	{"lance", 1280, 720, {-3800, -5200, -100, 7000, 55, 90}, TOOL_LANCE, 0, 0, 0, 0, 0, 0, 0, -1, false},
 	{"team-dots", 1280, 720, {-7000, -10500, -12 + 64, 0, 0, 0}, TOOL_NONE, 0, 0, 0, 0, 0, 0, 0, -1, true},
 };
 
@@ -945,6 +947,24 @@ static void DrawShot(const char* folder, const Sprite& spr, const Shot& s)
 			if (Project(c, tx, ty, W, H, V3{1800, 600, -192}, sx, sy))
 				mx = RoundI(sx), my = RoundI(sy);
 		}
+		else if (s.tool == TOOL_LANCE)
+		{
+			// the Lance in hand: its ring (592) on the ground under the cursor, amber and dashed, as the world's pass lays it
+			float sx, sy;
+			if (Project(c, tx, ty, W, H, V3{1800, 600, -192}, sx, sy))
+				mx = RoundI(sx), my = RoundI(sy);
+			for (int k = 0; k < 32; k++)
+			{
+				const float a0 = k * 6.2831853f / 32, a1 = a0 + 6.2831853f / 32 * 0.6f;
+				float x0, y0, x1, y1;
+				if (Project(c, tx, ty, W, H, V3{1800 + cosf(a0) * 592, 600 + sinf(a0) * 592, -188}, x0, y0) &&
+					Project(c, tx, ty, W, H, V3{1800 + cosf(a1) * 592, 600 + sinf(a1) * 592, -188}, x1, y1))
+				{
+					pt.Line(x0, y0, x1, y1, 5.0f, pt.look.dark, 120);
+					pt.Line(x0, y0, x1, y1, 2.0f, h9st::Rgb{255, 176, 48}, 240);
+				}
+			}
+		}
 		if (s.sel >= 0 && s.sel < radar.nBuildings)
 		{
 			const h9st::Building& b = radar.buildings[s.sel];
@@ -988,15 +1008,40 @@ static void DrawShot(const char* folder, const Sprite& spr, const Shot& s)
 		float quad[4][2];
 		GroundQuad(c, tx, ty, W, H, c.z, quad);
 		hud.Minimap(radar, v, quad, now);
+		h9fx::Fx fx;
+		h9fx::Clear(fx);
+		if (s.tool == TOOL_LANCE)
+		{
+			// an enemy strike warning at Railhead on the minimap
+			const unsigned char strike[] = {h9fx::OP_STRIKE, 2, 2, 0xC4, 0x1C, 0x9D, 0x2A, 0, 0, 0x50, 0x02, 60, 7, 30};
+			h9fx::ApplyLance(fx, strike, sizeof(strike), now - 2.0f);
+			h9fx::DrawOnRadar(pt, fx, v, l.mini, now);
+		}
 		hud.MinimapUnits(units, v);
-		const int active = s.tool == TOOL_MARK ? (s.markKind == h9st::MARK_ATTACK ? BTN_ATTACK : BTN_MOVE) : -1;
-		hud.Buttons(-1, active, true);
+		const int active = s.tool == TOOL_MARK ? (s.markKind == h9st::MARK_ATTACK ? BTN_ATTACK : BTN_MOVE) : (s.tool == TOOL_LANCE ? BTN_LANCE : -1);
+		if (s.tool == TOOL_LANCE)
+			hud.Buttons(-1, active, true, "[L]", true);
+		else
+			hud.Buttons(-1, active, true, "1:52", false);
 		InfoRows rows = InfoFor(m, radar, units, s.tool, s.markKind, s.sel, pt.look.text, pt.look.det);
 		hud.Info(rows.ptrs, rows.colours, rows.n);
 		if (m.ghost.kind)
 			hud.CursorTag(mx, my, m.ghost.why ? m.ghost.reason : "PLACE", m.ghost.why ? BAD_RED : OK_GREEN);
 		else if (s.tool == TOOL_MARK)
 			hud.CursorTag(mx, my, MarkName(s.markKind), h9st::MarkColour(s.markKind));
+		else if (s.tool == TOOL_LANCE)
+			hud.CursorTag(mx, my, "ORBITAL LANCE", h9fx::RING_HOT);
+		if (s.tool == TOOL_LANCE)
+		{
+			// the minimap's mark menu, opened by a right click on it (shown here beside the Lance in hand)
+			h9fx::LanceState st = {true, h9fx::F_RESEARCHED | h9fx::F_READY, 0.0f, 600, 592};
+			h9fx::MarkMenu mm;
+			const int sc = l.scale, rowH = 7 * sc + 5 * sc;
+			const int w = racehud::TextW("ORBITAL LANCE", sc) + racehud::TextW("0:00", sc > 1 ? sc - 1 : 1) + 12 * sc;
+			h9fx::MenuOpen(mm, l.mini.cx + l.mini.radius / 3, l.mini.cy - l.mini.radius / 2, 0, 0, 0, false, true, st, now, true, 0, 0, W, H, w, rowH);
+			mm.hover = 4;
+			h9fx::DrawMenuDots(pt, mm, sc);
+		}
 		// the cursor: an arrow
 		pt.Tri((float)mx, (float)my, mx + 0.0f, my + 18.0f, mx + 12.0f, my + 13.0f, pt.look.dark, 255);
 		pt.Tri(mx + 1.5f, my + 3.0f, mx + 1.5f, my + 14.0f, mx + 9.0f, my + 11.5f, h9st::SELF, 255);
