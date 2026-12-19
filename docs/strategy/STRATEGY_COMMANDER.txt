@@ -193,7 +193,8 @@ which takes them out of his squad.
    screen. Up to 32 at once. 1 to 9 picks a group; Ctrl+1 to 9 saves one. Selected units show green rings with the group number.
    Escape lets go. Without the view, .units gives a text menu with the same choices.
  * ORDERING. Right click the ground to MOVE the selection, Ctrl + right click for ATTACK-MOVE, right click an enemy building to
-   ATTACK. The UNITS tab also has defend, follow me, hold and release.
+   ATTACK. The UNITS tab also has defend, follow me, hold and release. Hold Shift as you right click to QUEUE the order: it runs
+   after the orders each unit already has (up to 4 waiting), so Shift-clicks lay out a route. Without Shift an order replaces them.
 
   Order        What the unit does
   -----------  -------------------------------------------------------------------------
@@ -209,8 +210,9 @@ which takes them out of his squad.
   Drive        a bot or soldier takes a vehicle's driver seat and drives it on the orders above
   Release      back to its own play
 
- * Orders end when done, replaced, after 180 seconds without progress (the unit releases itself), or when the unit dies. A
-   queue of orders (Shift) is NOT BUILT: a new order replaces the last. Build and repair orders for Engineers are not built.
+ * Orders end when done, replaced, after 180 seconds without progress (the unit releases itself), or when the unit dies. When
+   one is done the next queued order starts; a lapse, a death or a release drops the queue. Build and repair orders for Engineers
+   are not built.
  * AI DRIVERS. At most 6 per side. Put a unit at a wheel with DRIVE, the window's "Take the nearest wheels", or "Get an AI
    driver" on a vehicle's menu; not the command truck. They drive by the map's drive net. This has been seen working in a real
    test match (STRATEGY.txt 8.10.10). An AI soldier cannot take a passenger or gunner seat, but the AI gunner lays a tank's

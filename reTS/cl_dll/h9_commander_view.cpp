@@ -776,11 +776,12 @@ void H9Commander_HandleMouse(int buttons)
 		{
 		case RCLICK_ORDER:
 		{
-			// the selection goes there: attack the enemy building under the cursor, else attack-move with Ctrl, else move (st_order)
+			// the selection goes there: attack the enemy building under the cursor, else attack-move with Ctrl, else move (st_order);
+			// with Shift it joins the end of each unit's queue (client.dll item 300)
 			const int b = NearestBuilding(radar, at.x, at.y, PICK_RADIUS * 0.5f * s_cam.dist / DIST_DEFAULT);
 			const bool enemy = b >= 0 && radar.buildings[b].side != 0 && radar.buildings[b].side != s_m.side;
 			const V3 to = enemy ? V3{radar.buildings[b].x, radar.buildings[b].y, at.z} : at;
-			Send("st_order %d %d %d %d", OrderFor(enemy, s_bCtrl), Unit(to.x), Unit(to.y), Unit(to.z));
+			Send("st_order %s%d %d %d %d", OrderQueue(s_bShift), OrderFor(enemy, s_bCtrl), Unit(to.x), Unit(to.y), Unit(to.z));
 			break;
 		}
 		case RCLICK_DROP_TOOL:

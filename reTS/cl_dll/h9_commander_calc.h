@@ -205,8 +205,8 @@ inline bool Apply(Model& m, const void* data, int size)
 //             (ST_ORDER_*), short x, short y }   every unit of his side, at most 22 a message
 // A set takes the place of the last one when its last part comes. The view sends: st_sel_box <x1> <y1> <x2> <y2> [mode] (the floor
 // rectangle under a box drawn on the screen), st_sel_pick <x> <y> <z> [mode] (a click), st_sel_group / st_group_save <1-9> (the number
-// keys, Ctrl to save), st_order <kind> <x> <y> <z> (a right click on the ground), st_sel_clear. mode 0 replace, 1 add (Shift), 2 toggle
-// (Ctrl).
+// keys, Ctrl to save), st_order <kind> <x> <y> <z> (a right click on the ground; +<kind> with Shift, which queues it), st_sel_clear. mode
+// 0 replace, 1 add (Shift), 2 toggle (Ctrl).
 
 const int UNITS_OP = 1;
 const int MAX_AI = 256;
@@ -345,6 +345,10 @@ inline int OrderFor(bool enemyBuilding, bool ctrl)
 		return ORDER_ATTACK;
 	return ctrl ? ORDER_ATTACKMOVE : ORDER_MOVE;
 }
+
+// What goes before a right click's order number (client.dll item 300): "+" with Shift held, so st_units adds the order to the end of each
+// unit's queue (STRATEGY.txt 14.3, st_order_queue); nothing without it, and the order replaces the queue.
+inline const char* OrderQueue(bool shift) { return shift ? "+" : ""; }
 
 // ---- the camera ---------------------------------------------------------------------------------------------------------------------
 // The camera looks at a point of the ground (x, y, z: its middle) from `dist` units back along its view, pitched `pitch` degrees down

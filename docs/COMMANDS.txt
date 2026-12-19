@@ -5320,6 +5320,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      attack-move ends within 96 of its point, an attack when the building
      falls, a capture when the zone is yours; the units then hold there.
      An order with no progress for st_order_timeout seconds lapses.
+     A kind with a leading + (+move, +2; the view's Shift + right click)
+     QUEUES it: it joins the end of each unit's queue (st_order_queue) and
+     runs once the orders before it are done; a unit with nothing that ends
+     (idle, holding, defending, following) takes it at once. An order
+     without + replaces the order and the queue.
  amx_st_units                    (admin, ADMIN_KICK)
      st_units' build and every AI unit: side, groups, order, its point,
      its target, and whether a bot has its st_order entity.
@@ -8048,6 +8053,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_order_timeout          180        seconds without progress before an AI
                                       order lapses and the unit releases
                                       itself; 0: never
+ st_order_queue            4          orders an AI unit's queue holds (Shift,
+                                      st_order +<kind>); 0: no queue; 8 top
  st_ai_leash               600        how far from its point an AI defender
                                       chases
  st_ai_drivers             6          AI drivers a side may have at once

@@ -1976,7 +1976,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
         st_sel_clear                                   nothing selected
         st_group_save <1-9>                            the selection becomes the group (Ctrl+1..9)
         st_mark_group <0-9>                            the group a mark orders when nothing is selected (0 none)
-        st_order <kind> [x y z | aim | mark] [target]  the selection takes an order (kind: its word or 14.3's number)
+        st_order <kind> [x y z | aim | mark] [target]  the selection takes an order (kind: its word or 14.3's number;
+                                                       a leading + queues it, the view's Shift + right click)
       mode 0 replace, 1 add (Shift), 2 toggle (Ctrl+click); kinds 1 bots, 2 soldiers, 3 both. Groups are the side's (a new
       commander keeps them; a new match clears them), and a unit may be in several.
     The server answers the commander with the message H9StUnits (only to a game whose userinfo says _h9st 1): op 1 UNITS,
@@ -2010,14 +2011,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
   * QUEUE: Shift adds an order to the end of the unit's queue, which holds at most st_order_queue (4)
     orders. Without Shift a new order replaces the queue.
+  * BUILT (the queue): Shift + right click in the commander's view sends st_order +<kind> (client.dll item 300); st_units
+    adds it to the end of each selected unit's queue (0 to 8, st_order_queue; 0: Shift is a plain order). When an order is
+    DONE the next queued one starts (move, attack-move, attack, capture, board, unload and drive end by themselves). A unit
+    whose order never ends by itself (none, the hold after a done move, defend, hold, follow, release) takes a Shift order at
+    once, and such an order queued last is replaced by the next Shift order rather than waited behind. A full queue refuses
+    the order. Without Shift (and any order a plugin gives, st_unit_order) the order replaces the order and the queue; a
+    lapse, a death, a release or a lost target empties it. Marks and the .units menu give plain orders. The dots and the
+    view show each unit's current order only.
   * Every unit with an order still fights back when it is hit, and picks its own targets in Attack-move,
     Defend and Hold.
   * The ORDER DOTS show for the whole side: green move, red attack, blue defend, amber capture, white
     board and unload.
   * BUILT (M2): move, attack-move (a point, or a zone: its middle, its radius the leash), attack (an enemy building or
     the truck), capture, defend, hold, follow and release. Board, unload and build answer "not yet" until M3: their
-    contract (st_unit_order with a vehicle or frame as target, unload at a point) is fixed now. The queue (Shift,
-    st_order_queue) is not built: a new order replaces the last. The order dots go out in st_radar's marks after the
+    contract (st_unit_order with a vehicle or frame as target, unload at a point) is fixed now. The order dots go out in st_radar's marks after the
     commander's (ids 9 to 16, at most 8 a side, the near ones of one kind merged): red attack, attack-move and capture,
     green move, blue defend and hold (the client has no amber yet).
   * BUILT (M3, second pass): board and unload, for bots (8.10.9). Board walks the bot to the vehicle (the target, or
@@ -2900,7 +2908,7 @@ countdown.
 18.10 AI, mutants and the screen
   st_units                     1      the commander orders his side's AI (st_units.amxx; 0 none)      live
   st_select_max                32     most AI selected at once                                        live
-  st_order_queue               4      orders a unit can queue (PENDING: not registered, no queue yet) --
+  st_order_queue               4      orders a unit's queue holds (Shift; 14.3); 0 none, at most 8     live
   st_order_timeout             180    seconds without progress before an order lapses                 live
   st_ai_leash                  600    how far a defender chases                                       live
   st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none            live

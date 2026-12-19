@@ -408,6 +408,7 @@ static void CheckClicks()
 	CHECK(RightClick(TOOL_NONE, false, false, false) == RCLICK_DESELECT);
 	CHECK(SelMode(false, false) == 0 && SelMode(true, false) == 1 && SelMode(false, true) == 2 && SelMode(true, true) == 2);
 	CHECK(OrderFor(true, true) == ORDER_ATTACK && OrderFor(false, true) == ORDER_ATTACKMOVE && OrderFor(false, false) == ORDER_MOVE);
+	CHECK(strcmp(OrderQueue(true), "+") == 0 && OrderQueue(false)[0] == 0); // Shift + right click queues the order (item 300)
 	CHECK(!IsDrag(100, 100, 104, 95) && IsDrag(100, 100, 110, 100) && IsDrag(100, 100, 100, 90));
 	const float quad[4][2] = {{-100, 300}, {500, 300}, {200, -50}, {0, -50}};
 	float x0, y0, x1, y1;

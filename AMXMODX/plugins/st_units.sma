@@ -54,6 +54,10 @@
  *   st_group_save <1-9>                             the selection becomes that group (Ctrl+1..9)
  *   st_mark_group <0-9>                             the group a mark orders when nothing is selected (0: none)
  *   st_order <kind> [x y z | aim | mark] [target]   the selection takes an order (kind a word or its number; no place: the aim)
+ *     a kind with a leading + (the view's Shift + right click: st_order +1 x y z) QUEUES the order (14.3): it joins the end of each
+ *     unit's queue (st_order_queue orders at the most, include\st_units.inc St_OrderQueueTake) and runs when the orders before it are done;
+ *     a unit whose order would never end (none, a done move's hold, defend, follow) takes it at once. Any order without + (and any a
+ *     plugin gives, st_unit_order) replaces the order and the queue; a lapse, a death, a release or a lost target empties it.
  *     mode: 0 replace (default), 1 add, 2 toggle; kinds: 1 bots, 2 soldiers, 3 both (default). At most st_select_max units are selected.
  * Every request answers with the message H9StUnits to the commander (below) and a line in his chat when it changed nothing.
  *
@@ -117,7 +121,7 @@
 #define SU_SOLID_NOT     0
 #define SU_MT_NONE       0
 
-new g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash, g_cv_drivers;
+new g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash, g_cv_drivers, g_cv_queue;
 new g_msg;
 new g_maxplayers;
 new bool:g_have_core = true;     // cleared by the native filter when ts_strategy is missing
@@ -140,6 +144,11 @@ new g_post[SU_MAX_UNITS];            // a bot's st_order entity, 0 none
 new bool:g_seen[SU_MAX_UNITS];
 new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
 new Float:g_sent[SU_MAX_UNITS][3];   // DRIVERS: the point its pilot was last sent to
+// THE QUEUE (14.3): the orders waiting behind a unit's order, the next first (kind, target, point x y z)
+new g_qn[SU_MAX_UNITS];
+new g_qkind[SU_MAX_UNITS][ST_QUEUE_MOST];
+new g_qtarget[SU_MAX_UNITS][ST_QUEUE_MOST];
+new Float:g_qpt[SU_MAX_UNITS][ST_QUEUE_MOST * 3];
 new g_serial;
 
 // Each commander's selection (entity indexes, checked again whenever used).
@@ -207,6 +216,7 @@ public plugin_init()
 	g_cv_timeout    = register_cvar("st_order_timeout", "180");
 	g_cv_leash      = register_cvar("st_ai_leash",      "600");
 	g_cv_drivers    = register_cvar("st_ai_drivers",    "6");     // AI drivers a side may have at once (8.10.10; 0: none)
+	g_cv_queue      = register_cvar("st_order_queue",   "4");     // orders a unit's queue holds (Shift, 14.3; 0: none, at most 8)
 
 	register_clcmd("st_sel_box",    "cmd_sel_box");
 	register_clcmd("st_sel_pick",   "cmd_sel_pick");
@@ -315,6 +325,7 @@ note_unit(ent, kind, side)
 		g_post[u] = 0;
 		g_best[u] = -1;
 		g_park[u] = 0;
+		g_qn[u] = 0;
 	}
 	g_seen[u] = true;
 }
@@ -349,6 +360,7 @@ unit_gone(u)
 		g_sent[u][0] = g_sent[last][0];
 		g_sent[u][1] = g_sent[last][1];
 		g_sent[u][2] = g_sent[last][2];
+		queue_copy(u, last);
 	}
 	g_n = last;
 }
@@ -499,6 +511,10 @@ end_order(u, reason)
 {
 	new kind = g_order[u];
 	g_order[u] = ST_ORDER_NONE;
+	if (reason != ST_END_DONE && reason != ST_END_REPLACED)
+	{
+		g_qn[u] = 0;   // a lapse, a death, a release, a lost target: what waited behind it goes too
+	}
 	new ret;
 	ExecuteForward(g_fw_end, ret, g_ent[u], kind, reason);
 }
@@ -801,6 +817,10 @@ order_done(u, reason)
 	new kind = g_order[u];
 	new after = St_OrderAfter(kind, reason);
 	end_order(u, reason);
+	if (reason == ST_END_DONE && queue_next(u))
+	{
+		return;   // the next queued order runs (14.3)
+	}
 	if (after == ST_ORDER_NONE)
 	{
 		release_unit(u, reason);
@@ -819,6 +839,82 @@ order_done(u, reason)
 	// msscript's soldier already holds its point (with its leash) once there: it is told nothing more
 	apply_order(u, after, pt, after == ST_ORDER_DEFEND ? g_target[u] : 0, after == ST_ORDER_DEFEND ? g_radius[u] : 0.0,
 		after == ST_ORDER_DEFEND ? g_radius[u] : 0.0, false);
+}
+
+/* ---- the queue (14.3) -------------------------------------------------------------------------------------------------- */
+
+/// An order with or without Shift (queue): St_OrderQueueTake says whether it is given now (the queue emptied), joins the queue's end, takes
+/// the place of a last queued order that would never end, or is refused (the queue full). Returns as order_unit.
+queue_order(u, kind, const Float:origin[3], target, bool:queue)
+{
+	if (u < 0 || u >= g_n)
+	{
+		return ST_ORDER_REFUSED;
+	}
+	new n = g_qn[u];
+	new take = St_OrderQueueTake(queue, St_OrderQueueRoom(get_pcvar_num(g_cv_queue)), g_order[u], n, n > 0 ? g_qkind[u][n - 1] : ST_ORDER_NONE);
+	if (take == ST_QUEUE_NOW)
+	{
+		g_qn[u] = 0;
+		return order_unit(u, kind, origin, target);
+	}
+	if (take == ST_QUEUE_FULL || !St_OrderKnown(kind) || St_OrderLater(kind) || !in_play())
+	{
+		return ST_ORDER_REFUSED;
+	}
+	if (take == ST_QUEUE_LAST)
+	{
+		n--;
+	}
+	g_qkind[u][n] = kind;
+	g_qtarget[u][n] = target;
+	g_qpt[u][n * 3] = origin[0];
+	g_qpt[u][n * 3 + 1] = origin[1];
+	g_qpt[u][n * 3 + 2] = origin[2];
+	g_qn[u] = n + 1;
+	return ST_ORDER_GIVEN;
+}
+
+/// The unit's order is done: the first queued order that it takes is given (order_unit, so a seated unit gets out first as for any
+/// order). false when nothing waited, or nothing waiting could be given (its target gone).
+bool:queue_next(u)
+{
+	while (g_qn[u] > 0)
+	{
+		new kind = g_qkind[u][0], target = g_qtarget[u][0];
+		new Float:pt[3];
+		pt[0] = g_qpt[u][0];
+		pt[1] = g_qpt[u][1];
+		pt[2] = g_qpt[u][2];
+		g_qn[u]--;
+		for (new i = 0; i < g_qn[u]; i++)
+		{
+			g_qkind[u][i] = g_qkind[u][i + 1];
+			g_qtarget[u][i] = g_qtarget[u][i + 1];
+			g_qpt[u][i * 3] = g_qpt[u][i * 3 + 3];
+			g_qpt[u][i * 3 + 1] = g_qpt[u][i * 3 + 4];
+			g_qpt[u][i * 3 + 2] = g_qpt[u][i * 3 + 5];
+		}
+		if (order_unit(u, kind, pt, target) == ST_ORDER_GIVEN)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// A unit's queue moves with it to another slot of the table (unit_gone fills a slot from the end).
+queue_copy(u, from)
+{
+	g_qn[u] = g_qn[from];
+	for (new i = 0; i < g_qn[from]; i++)
+	{
+		g_qkind[u][i] = g_qkind[from][i];
+		g_qtarget[u][i] = g_qtarget[from][i];
+		g_qpt[u][i * 3] = g_qpt[from][i * 3];
+		g_qpt[u][i * 3 + 1] = g_qpt[from][i * 3 + 1];
+		g_qpt[u][i * 3 + 2] = g_qpt[from][i * 3 + 2];
+	}
 }
 
 /// Each tick: every order is checked for its end (St_OrderEnd) and for a lapse (St_OrderLapsed).
@@ -1563,7 +1659,7 @@ order_set(id, out[], bool:or_mark_group)
 }
 
 /// An order to units (table slots): how many took it; ST_ORDER_NOT_YET for build.
-order_many(const units[], n, kind, const Float:origin[3], target)
+order_many(const units[], n, kind, const Float:origin[3], target, bool:queue = false)
 {
 	if (St_OrderLater(kind))
 	{
@@ -1572,7 +1668,7 @@ order_many(const units[], n, kind, const Float:origin[3], target)
 	new given = 0;
 	for (new i = 0; i < n; i++)
 	{
-		if (order_unit(units[i], kind, origin, target) == ST_ORDER_GIVEN)
+		if (queue_order(units[i], kind, origin, target, queue) == ST_ORDER_GIVEN)
 		{
 			given++;
 		}
@@ -1751,7 +1847,7 @@ aim_point(id, Float:out[3])
 }
 
 /// Gives the commander's units an order and tells him how it went.
-command(id, kind, const Float:at[3], target)
+command(id, kind, const Float:at[3], target, bool:queue = false)
 {
 	new units[SU_MAX_UNITS];
 	new n = order_set(id, units, false);
@@ -1766,14 +1862,21 @@ command(id, kind, const Float:at[3], target)
 	{
 		target = id;
 	}
-	new given = order_many(units, n, kind, at, target);
+	new given = order_many(units, n, kind, at, target, queue);
 	if (given == ST_ORDER_NOT_YET)
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not yet", "", "%s is not yet (a later pass).", name);
 	}
 	else
 	{
-		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Order given", "", "%d of %d units: %s.", given, n, name);
+		if (queue)
+		{
+			st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Order queued", "", "%d of %d units: %s, after their orders.", given, n, name);
+		}
+		else
+		{
+			st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Order given", "", "%d of %d units: %s.", given, n, name);
+		}
 	}
 	send_units(id);
 }
@@ -1921,7 +2024,8 @@ public cmd_order(id)
 	}
 	new word[16];
 	read_argv(1, word, charsmax(word));
-	new kind = order_kind(word);
+	new bool:queue = word[0] == '+';   // Shift: the order joins the queue (14.3)
+	new kind = queue ? order_kind(word[1]) : order_kind(word);
 	if (!St_OrderKnown(kind))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No such order", "", "No such order: %s.", word);
@@ -1960,7 +2064,7 @@ public cmd_order(id)
 		st_notify(id, ST_NK_INFO, ST_NF_PERSONAL, 0, "st_order", "", "st_order <kind> [x y z | aim | mark] [target]");
 		return PLUGIN_HANDLED;
 	}
-	command(id, kind, at, target);
+	command(id, kind, at, target, queue);
 	return PLUGIN_HANDLED;
 }
 
@@ -2254,7 +2358,7 @@ public nat_unit_order(plugin, params)
 		refresh_units();   // a soldier made this frame (st_squads) is a unit at once
 		u = unit_of(get_param(1));
 	}
-	return order_unit(u, kind, at, params >= 4 ? get_param(4) : 0);
+	return queue_order(u, kind, at, params >= 4 ? get_param(4) : 0, false);
 }
 
 /// st_group_set(side, group, const units[], n): the side's group is exactly these units. Returns how many are in it.

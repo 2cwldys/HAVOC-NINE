@@ -40,7 +40,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_OrderKnown", "St_OrderLater", "St_OrderNeeds", "St_OrderDot", "St_MarkOrder", "St_GroupBit", "St_GroupSet",
     "St_GroupHas", "St_GroupFirst", "St_Abs", "St_OrderReached", "St_OrderEnd", "St_OrderAfter", "St_OrderLapsed", "St_OrderProgress",
-    "St_RectHas", "St_PickBetter", "St_SelAfter", "St_SelMax"]) {
+    "St_RectHas", "St_PickBetter", "St_SelAfter", "St_SelMax", "St_OrderQueueRoom", "St_OrderStands", "St_OrderQueueTake"]) {
     assert.equal(typeof R[f], "function", f);
   }
   // the sheet's rows (STRATEGY.txt 14.3) and rcbot's objplan::OrderKind keep these numbers
@@ -274,4 +274,30 @@ test("the wheels: a free driver's seat of a standing vehicle kept for nobody, wi
   assert.equal(R.St_DriveRoom(5, 6), true);
   assert.equal(R.St_DriveRoom(6, 6), false, "st_ai_drivers reached");
   assert.equal(R.St_DriveRoom(0, 0), false, "st_ai_drivers 0: no AI drives");
+});
+
+test("the queue (14.3): Shift adds to the end, without Shift an order replaces the queue", () => {
+  assert.deepEqual([-1, 0, 1, 4, 8, 9, 100].map(R.St_OrderQueueRoom), [0, 0, 1, 4, 8, 8, 8]);
+  const M = R.ST_ORDER_MOVE, AM = R.ST_ORDER_ATTACKMOVE, D = R.ST_ORDER_DEFEND, H = R.ST_ORDER_HOLD, F = R.ST_ORDER_FOLLOW, N = R.ST_ORDER_NONE;
+  const room = R.St_OrderQueueRoom(4);
+  // without Shift, or with no room: at once, whatever waits
+  assert.equal(R.St_OrderQueueTake(false, room, M, 2, M), R.ST_QUEUE_NOW);
+  assert.equal(R.St_OrderQueueTake(true, 0, M, 0, N), R.ST_QUEUE_NOW, "st_order_queue 0: Shift is a plain order");
+  // a running order that ends: Shift waits behind it
+  assert.equal(R.St_OrderQueueTake(true, room, M, 0, N), R.ST_QUEUE_ADD);
+  assert.equal(R.St_OrderQueueTake(true, room, R.ST_ORDER_ATTACK, 3, AM), R.ST_QUEUE_ADD);
+  assert.equal(R.St_OrderQueueTake(true, room, R.ST_ORDER_DRIVE, 0, N), R.ST_QUEUE_ADD, "drive, then drive somewhere");
+  assert.equal(R.St_OrderQueueTake(true, room, R.ST_ORDER_BOARD, 0, N), R.ST_QUEUE_ADD, "board, then unload at a point");
+  // full: refused
+  assert.equal(R.St_OrderQueueTake(true, room, M, 4, M), R.ST_QUEUE_FULL);
+  // nothing that ends runs (idle, holding after a done move, defending, following): at once
+  for (const cur of [N, D, H, F, R.ST_ORDER_RELEASE]) assert.equal(R.St_OrderQueueTake(true, room, cur, 0, N), R.ST_QUEUE_NOW, "current " + cur);
+  // a standing order last in the queue is replaced, never waited behind (it would never end)
+  assert.equal(R.St_OrderQueueTake(true, room, M, 2, D), R.ST_QUEUE_LAST);
+  assert.equal(R.St_OrderQueueTake(true, room, M, 4, H), R.ST_QUEUE_LAST, "full, but the last one is replaced");
+  // what ends by itself does not stand; what holds does
+  for (const k of [M, AM, R.ST_ORDER_ATTACK, R.ST_ORDER_CAPTURE, R.ST_ORDER_BOARD, R.ST_ORDER_UNLOAD, R.ST_ORDER_DRIVE]) assert.equal(R.St_OrderStands(k), false, "kind " + k);
+  // a done order is followed by a standing one (St_OrderAfter), so a unit that arrived takes the next Shift order at once
+  assert.equal(R.St_OrderStands(R.St_OrderAfter(M, R.ST_END_DONE)), true);
+  assert.equal(R.St_OrderStands(R.St_OrderAfter(R.ST_ORDER_CAPTURE, R.ST_END_DONE)), true);
 });

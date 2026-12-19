@@ -418,3 +418,54 @@ stock bool:St_DriveSeatFree(seats, keeper, wreck)
 {
 	return (seats & 1) == 0 && keeper == 0 && wreck == 0;
 }
+
+/* ---- the order queue (STRATEGY.txt 14.3) ------------------------------------------------------------------------------- */
+
+#define ST_QUEUE_MOST        8    // orders a unit's queue holds at the most, whatever st_order_queue says
+
+// What an order given with Shift (st_order's "+") does with the unit's queue (St_OrderQueueTake).
+#define ST_QUEUE_NOW         0    // given at once, the queue emptied: no Shift, st_order_queue 0, or nothing runs that would ever end
+#define ST_QUEUE_ADD         1    // it joins the end of the queue
+#define ST_QUEUE_LAST        2    // it takes the place of the last queued order, which would never end (defend, hold, follow, release)
+#define ST_QUEUE_FULL        3    // st_order_queue orders wait already: refused
+
+/** The queue's room from st_order_queue: 0 (no queue: Shift gives the order at once, as without it) to ST_QUEUE_MOST. */
+stock St_OrderQueueRoom(want)
+{
+	if (want < 0)
+	{
+		return 0;
+	}
+	return want > ST_QUEUE_MOST ? ST_QUEUE_MOST : want;
+}
+
+/**
+ * Whether an order stands for good, so nothing queued behind it would ever run: none, defend, hold, follow (it ends only when its
+ * player is lost), release. A done move holds (St_OrderAfter), so a unit that has arrived takes a Shift order at once.
+ */
+stock bool:St_OrderStands(kind)
+{
+	return kind == ST_ORDER_NONE || kind == ST_ORDER_DEFEND || kind == ST_ORDER_HOLD || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_RELEASE;
+}
+
+/**
+ * What an order does with a unit's queue (ST_QUEUE_*): shift whether it was given with Shift, room St_OrderQueueRoom, current the unit's
+ * order now, queued how many wait, last the last waiting order's kind (ST_ORDER_NONE when none wait). Without Shift an order
+ * replaces the order and the queue.
+ */
+stock St_OrderQueueTake(bool:shift, room, current, queued, last)
+{
+	if (!shift || room <= 0)
+	{
+		return ST_QUEUE_NOW;
+	}
+	if (queued <= 0)
+	{
+		return St_OrderStands(current) ? ST_QUEUE_NOW : ST_QUEUE_ADD;
+	}
+	if (St_OrderStands(last))
+	{
+		return ST_QUEUE_LAST;
+	}
+	return queued >= room ? ST_QUEUE_FULL : ST_QUEUE_ADD;
+}

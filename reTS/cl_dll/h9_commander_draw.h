@@ -388,7 +388,7 @@ inline InfoRows InfoFor(const Model& m, const h9st::Model& radar, const Units& u
 		if (units.group > 0)
 			InfoAdd(r, det, "GROUP %d", units.group);
 		InfoAdd(r, det, "RIGHT CLICK: MOVE  CTRL: ATTACK-MOVE");
-		InfoAdd(r, det, "ON AN ENEMY BUILDING: ATTACK");
+		InfoAdd(r, det, "ENEMY BUILDING: ATTACK  SHIFT: QUEUE");
 		InfoAdd(r, det, "CTRL+1-9 SAVES A GROUP, 1-9 PICKS IT");
 		return r;
 	}

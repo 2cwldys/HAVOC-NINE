@@ -833,12 +833,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_units
 
-`src/st_units.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_units.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_drivers` | `6` | AI drivers a side may have at once (docs\STRATEGY.txt 8.10.10); 0 none |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
+| `st_order_queue` | `4` | orders an AI unit's queue holds (Shift, st_order +&lt;kind&gt;); 0: no queue; 8 top |
 | `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
 | `st_select_max` | `32` | most AI units the commander selects at once (64 top) |
 | `st_units` | `1` | 1: the commander orders his side's AI (st_units.amxx); 0: no orders |
