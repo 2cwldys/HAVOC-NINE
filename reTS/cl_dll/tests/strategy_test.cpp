@@ -918,7 +918,7 @@ static void CheckDrawing()
 }
 
 // The overview's .txt and transform (docs\STRATEGY.txt 15.9, item 230): "edge" alone is a square round the world's origin, as before;
-// "centre x y" moves it; the map tab's view follows; tools\radar\h9radar.mjs writes the same.
+// "centre x y" moves it; the map tab's view follows; tools\radar_maker writes the same.
 static void CheckOverview()
 {
 	Overview o;

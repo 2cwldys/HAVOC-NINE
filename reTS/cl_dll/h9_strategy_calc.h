@@ -520,7 +520,7 @@ inline void FromRadar(const View& v, const RadarBox& b, float px, float py, floa
 	}
 }
 
-// The overview of a map (gfx/overviews/<map>.spr and .txt, tools\radar\h9radar.mjs): a square of 2 * edge units round (cx, cy), north
+// The overview of a map (gfx/overviews/<map>.spr and .txt, tools\radar_maker): a square of 2 * edge units round (cx, cy), north
 // up; (cx, cy) is the world's origin unless the .txt has a centre line (item 230). Its texture coordinates of a world point.
 struct Overview
 {

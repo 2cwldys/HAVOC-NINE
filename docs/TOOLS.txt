@@ -18,6 +18,9 @@ Windows you open
   tools\model_generator     a player model from a front and a back picture    README.txt, CLI.txt; docs\MODEL_GENERATOR.txt
   tools\bmp_generator       a model's textures from pictures of a character   README.txt, CLI.txt; docs\CHARACTER_FROM_PICTURES.txt
   tools\upscaler_gui        larger textures from pictures, maps and WADs      README.txt, CLI.txt; docs\HD_TEXTURES.txt
+  tools\radar_maker         a map's overview for the Strategy radar, minimap and MAP tab (gfx\overviews\<map>.spr and
+                            .txt) from its .bsp or .map, inside the buildings too: drag the map onto
+                            dist\H9RadarMaker\H9RadarMaker.exe          README.txt, CLI.txt; docs\STRATEGY.txt 15.9
   tools\updater             the HAVOC 9 updater                               README_UPDATER.txt
 
 
@@ -33,8 +36,6 @@ Maps
   export-map\trashspots.mjs a map's dumpsters and its scrap dealer            docs\COMMANDS.txt, arp_h9_trash
   export-map\siegespots.mjs where the bots of a siege appear in each town, and the waypoints to its console
                                                                               docs\ARP_SIEGE.txt, 16
-  tools\radar               a map's overview for the Strategy radar, minimap and MAP tab (gfx\overviews\<map>.spr and
-                            .txt) from its .bsp or .map: drop the map on radar.bat         README.txt there
   tools\xash_bspviewer      a map, or its .map source, in 3D in the default browser; Xash3D's large maps and BSP2 too.
                             A Chromium browser shows it as a window of its own, and closing that ends the program
                                                                               README.txt there

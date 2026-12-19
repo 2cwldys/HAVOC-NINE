@@ -2206,7 +2206,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   draws the window, else the menus they always opened; .volunteer, .mutiny, .resign, .request <name>, .approve, .deny, .raze (at the
   aim), .deploy, .view and the rest act at once as before.
 
-15.9 The map's overview (client.dll items 186 and 230; tools\radar; tools\strategy\overview_sprite.py)
+15.9 The map's overview (client.dll items 186 and 230; tools\radar_maker; tools\strategy\overview_sprite.py)
   * export-map\st_overview.mjs draws a map's overview (export-map\<map>\overview.png and overview.json); tools\strategy\
     overview_sprite.py makes what the game loads: gfx\overviews\<map>.spr (one 8-bit frame, 1024 square, cropped to the playable
     clip square and its outer band faded into the radar's dark, so the clip edge's vignette never shows as a border) and
@@ -2214,8 +2214,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The client lays it under the radar's disc, turned with the view (15.3), under the commander's minimap (15.7) and under the
     window's MAP tab (15.6), dimmed a little so the marks read. A map without the two files keeps today's plain dark radar.
   * h9_st_rustwater has one (edge 27904).
-  * ANY MAP: tools\radar (radar.bat, h9radar.mjs) makes both files from the compiled map (.bsp, BSP2 too) or its .map, with
-    nothing else: drop the map on radar.bat, or node tools\radar\h9radar.mjs <map> --install. tools\radar\README.txt is
+  * ANY MAP: H9 Radar Maker (tools\radar_maker, dist\H9RadarMaker\H9RadarMaker.exe once built) makes both files from the
+    compiled map (.bsp, BSP2 too) or its .map, with nothing installed: drag the map onto the exe, press Save next to map and
+    Install into game. By default it draws the inside of buildings (the floors players reach, walls as lines, roofs as a veil);
+    one picture per storey on request. h9radar make <map> --install is the command line. tools\radar_maker\README.txt is
     the map maker's guide: the files, the steps, the options, checking it in the game, what to ship, troubleshooting.
   * The .txt may have a third line, "centre <x> <y>" (client.dll item 230): the square's middle, for a map that is not
     round the world's origin. Without it the square is round 0,0, as before.
@@ -2672,8 +2674,8 @@ loads if it can.
   * Theme: HAVOC 9's apocalyptic wasteland. Ruined H9 industry, scorched craters, toxic pools, wrecks,
     ridges and a dry riverbed. No faction art from any studied game.
   * Previews (top-down, both bases and a middle zone) are sent to the owner before the map is installed.
-  * The radar's overview, gfx\overviews\<map>.spr and .txt (15.9): tools\radar\README.txt says how to make, check
-    and ship it.
+  * The radar's overview, gfx\overviews\<map>.spr and .txt (15.9): drag the .bsp onto H9 Radar Maker
+    (tools\radar_maker); its README.txt says how to make, check and ship it.
 
 
 21. OPEN QUESTIONS FOR THE OWNER

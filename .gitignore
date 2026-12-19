@@ -309,6 +309,9 @@ tools/du.exe.stackdump
 /tools/weaponmodel_gui/.venv/
 /tools/bmp_generator/.venv/
 /tools/model_generator/.venv/
+# H9 Radar Maker's virtual environment and its built program (tools/radar_maker: setup.cmd, build.cmd).
+/tools/radar_maker/.venv/
+/tools/radar_maker/dist/
 # The model generator's mesh model weights (Hunyuan3D-2mv, 4.93 GB), fetched by its setup.cmd
 /tools/model_generator/model/
 

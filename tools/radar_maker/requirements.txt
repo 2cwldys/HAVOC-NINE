@@ -1,0 +1,4 @@
+# H9 Radar Maker's dependencies. setup.cmd and setup.sh install these into a virtual environment beside this file; nothing is
+# installed into the system Python. tkinter (the window) comes with Python itself.
+numpy>=1.24
+Pillow>=10.0
