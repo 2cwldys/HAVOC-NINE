@@ -816,14 +816,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_squad_bot` | `1` | a bot commander orders squads itself (14.7); 0 never live |
-| `st_squad_cost` | `200` | credits a squad costs; 0 free live |
-| `st_squad_max` | `16` | squad soldiers a side may have, standing and queued; 0 none live |
-| `st_squad_queue` | `3` | squads a side's queue holds (1 to 8) live |
-| `st_squad_refund` | `50` | percent of a training squad's price a cancel gives back live |
-| `st_squad_size` | `4` | soldiers a squad has (1 to 6) live |
-| `st_squad_time` | `20` | seconds a squad trains at one Barracks live |
-| `st_squads` | `1` | the commander orders squads at the Barracks (14.7); 0 none live |
+| `st_squad_bot` | `1` | 1: a bot commander orders squads itself; 0 never |
+| `st_squad_cost` | `200` | credits a squad costs; 0 free |
+| `st_squad_max` | `16` | squad soldiers a side may have, standing and queued; 0 none |
+| `st_squad_queue` | `3` | squads a side's queue holds (1 to 8) |
+| `st_squad_refund` | `50` | percent of a training squad's price a cancel gives back |
+| `st_squad_size` | `4` | soldiers a squad has (1 to 6) |
+| `st_squad_time` | `20` | seconds a squad trains at one Barracks |
+| `st_squads` | `1` | 1: the commander orders squads at the Barracks (docs\STRATEGY.txt 14.7); 0 none |
 
 #### st_units
 
@@ -831,7 +831,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_ai_drivers` | `6` | AI drivers a side may have at once (8.10.10); 0 none live |
+| `st_ai_drivers` | `6` | AI drivers a side may have at once (docs\STRATEGY.txt 8.10.10); 0 none |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
 | `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
 | `st_select_max` | `32` | most AI units the commander selects at once (64 top) |
