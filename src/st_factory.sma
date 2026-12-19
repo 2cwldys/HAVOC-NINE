@@ -680,50 +680,50 @@ order_design(id, const d[], const name[], requester)
 	new side = st_side(id);
 	if (!st_is_commander(id))
 	{
-		client_print(id, print_chat, "[STRATEGY] Only the commander buys vehicles: request one with .request <design>.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander buys vehicles: request one with .request <design>.");
 		return 0;
 	}
 	if (!in_play())
 	{
-		client_print(id, print_chat, "[STRATEGY] Vehicles are bought while the match is in play.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "Vehicles are bought while the match is in play.");
 		return 0;
 	}
 	new fac;
 	new why = order_why(side, d, fac);
 	if (why == ST_FAC_DESIGN)
 	{
-		client_print(id, print_chat, "[STRATEGY] %s cannot be built: %s.", name, g_dchk[design_check(side, d)]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot build", "", "%s cannot be built: %s.", name, g_dchk[design_check(side, d)]);
 		return 0;
 	}
 	if (why != ST_FAC_OK)
 	{
 		new text[96];
 		fac_reason(why, text, charsmax(text));
-		client_print(id, print_chat, "[STRATEGY] %s", text);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Factory", "", "%s", text);
 		return 0;
 	}
 	new cost = St_DesignCost(d);
 	if (!st_pool_spend(id, cost))
 	{
-		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for the %s above the respawn reserve.", cost, name);
+		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not enough credits", "", "The pool cannot pay %d for the %s above the respawn reserve.", cost, name);
 		return 0;
 	}
 	new o = queue_add(side, fac, d, name, requester, cost, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), false);
 	if (o < 0)
 	{
 		st_pool_add(side, cost);
-		client_print(id, print_chat, "[STRATEGY] Every queue is full.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Queue full", "", "Every queue is full.");
 		return 0;
 	}
 	new who[32];
 	if (requester)
 	{
 		get_user_name(requester, who, charsmax(who));
-		chat_side(side, "[STRATEGY] The commander ordered a %s for %s (%d credits, %d s).", name, who, cost, g_ord_secs[o]);
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle ordered", "", "The commander ordered a %s for %s (%d credits, %d s).", name, who, cost, g_ord_secs[o]);
 	}
 	else
 	{
-		chat_side(side, "[STRATEGY] The commander ordered a %s (%d credits, %d s).", name, cost, g_ord_secs[o]);
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle ordered", "", "The commander ordered a %s (%d credits, %d s).", name, cost, g_ord_secs[o]);
 	}
 	return 1;
 }
@@ -788,7 +788,7 @@ queue_tick()
 			else
 			{
 				st_pool_add(g_ord_side[o], g_ord_cost[o]);
-				chat_side(g_ord_side[o], "[STRATEGY] The factory fell: the %s's %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
+				st_notify(ST_TO_SIDE(g_ord_side[o]), ST_NK_CREDITS, ST_NL_WARN, g_ord_side[o], "Order lost", "", "The factory fell: the %s's %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
 				g_ord_used[o] = false;
 			}
 		}
@@ -913,7 +913,7 @@ roll_out(o)
 		if (!st_truck_rebuild(side, spot, yaw))
 		{
 			st_pool_add(side, g_ord_cost[o]);
-			chat_side(side, "[STRATEGY] The new command truck could not be made: %d credits are back in the pool.", g_ord_cost[o]);
+			st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_WARN, side, "Truck order failed", "", "The new command truck could not be made: %d credits are back in the pool.", g_ord_cost[o]);
 		}
 		return;
 	}
@@ -924,7 +924,7 @@ roll_out(o)
 	if (!ent)
 	{
 		st_pool_add(side, g_ord_cost[o]);
-		chat_side(side, "[STRATEGY] The %s could not roll out: %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_WARN, side, "Order failed", "", "The %s could not roll out: %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
 		return;
 	}
 	new b = built_add(ent, side, g_ord_d[o], g_ord_name[o]);
@@ -935,12 +935,12 @@ roll_out(o)
 		g_bv_until[b] = get_gametime() + floatmax(get_pcvar_float(g_cv_reserve), 0.0);
 		new name[32];
 		get_user_name(who, name, charsmax(name));
-		chat_side(side, "[STRATEGY] A %s rolled out of the factory for %s: it is his for %d seconds.", g_ord_name[o], name, get_pcvar_num(g_cv_reserve));
-		client_print(who, print_center, "Your %s is on the factory's pad.", g_ord_name[o]);
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicle ready", "# vehicles rolled out", "A %s rolled out of the factory for %s: it is his for %d seconds.", g_ord_name[o], name, get_pcvar_num(g_cv_reserve));
+		st_notify(who, ST_NK_FACTORY, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Your vehicle", "", "Your %s is on the factory's pad.", g_ord_name[o]);
 	}
 	else
 	{
-		chat_side(side, "[STRATEGY] A %s rolled out of the factory.", g_ord_name[o]);
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicle ready", "# vehicles rolled out", "A %s rolled out of the factory.", g_ord_name[o]);
 	}
 	new ret;
 	ExecuteForward(g_fw_built, ret, ent, side, who);
@@ -1000,29 +1000,29 @@ request_add(id, const d[], const name[], refit)
 	new side = st_side(id);
 	if (!in_play())
 	{
-		client_print(id, print_chat, "[STRATEGY] Vehicles are requested while the match is in play.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "Vehicles are requested while the match is in play.");
 		return 0;
 	}
 	new check = design_check(side, d);
 	new why = St_RequestWhy(st_is_commander(id), refit ? true : has_factory(side), waiting_of(id), get_pcvar_num(g_cv_req_max), check);
 	if (why == ST_REQ_COMMANDER)
 	{
-		client_print(id, print_chat, "[STRATEGY] You are the commander: order it from .factory.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Request", "", "You are the commander: order it from .factory.");
 		return 0;
 	}
 	if (why == ST_REQ_NOFACTORY)
 	{
-		client_print(id, print_chat, "[STRATEGY] Your side has no finished Vehicle Factory.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No factory", "", "Your side has no finished Vehicle Factory.");
 		return 0;
 	}
 	if (why == ST_REQ_DESIGN)
 	{
-		client_print(id, print_chat, "[STRATEGY] %s cannot be built: %s.", name, g_dchk[check]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot build", "", "%s cannot be built: %s.", name, g_dchk[check]);
 		return 0;
 	}
 	if (why == ST_REQ_WAITING)
 	{
-		client_print(id, print_chat, "[STRATEGY] You have a request waiting already.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Request", "", "You have a request waiting already.");
 		return 0;
 	}
 	for (new r = 0; r < SF_REQ; r++)
@@ -1040,14 +1040,22 @@ request_add(id, const d[], const name[], refit)
 		g_req_cost[r] = refit ? refit_price(refit, d) : St_DesignCost(d);
 		g_req_at[r] = get_gametime();
 		g_req_custom[r] = !in_library(side, d);
-		client_print(id, print_chat, "[STRATEGY] Your request for %s%s (%d credits) went to the commander.", refit ? "a refit to " : "a ", name, g_req_cost[r]);
+		st_notify(id, ST_NK_REQUEST, ST_NF_PERSONAL, 0, "Request sent", "", "Your request for %s%s (%d credits) went to the commander.", refit ? "a refit to " : "a ", name, g_req_cost[r]);
 		new cmdr = st_commander(side);
 		if (cmdr && is_user_connected(cmdr))
 		{
 			new who[32];
 			get_user_name(id, who, charsmax(who));
-			set_hudmessage(255, 200, 60, -1.0, 0.22, 0, 0.0, 6.0, 0.2, 0.5, -1);
-			show_hudmessage(cmdr, "%s requests %s%s (%d cr)^n.approve / .deny, or .requests", who, refit ? "a refit to " : "a ", name, g_req_cost[r]);
+			if (st_notify_has(cmdr))
+			{
+				st_notify(cmdr, ST_NK_REQUEST, ST_NL_WARN | ST_NF_PERSONAL, side, "Vehicle request", "", "%s requests %s%s (%d cr): .approve / .deny, or .requests",
+					who, refit ? "a refit to " : "a ", name, g_req_cost[r]);
+			}
+			else
+			{
+				set_hudmessage(255, 200, 60, -1.0, 0.22, 0, 0.0, 6.0, 0.2, 0.5, -1);
+				show_hudmessage(cmdr, "%s requests %s%s (%d cr)^n.approve / .deny, or .requests", who, refit ? "a refit to " : "a ", name, g_req_cost[r]);
+			}
 			new menu, keys;
 			get_user_menu(cmdr, menu, keys);
 			if (menu <= 0 || menu == g_menu_ask)
@@ -1059,7 +1067,7 @@ request_add(id, const d[], const name[], refit)
 		ExecuteForward(g_fw_requested, ret, side, id, g_req_cost[r]);
 		return 1;
 	}
-	client_print(id, print_chat, "[STRATEGY] Too many requests wait already.");
+	st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Request", "", "Too many requests wait already.");
 	return 0;
 }
 
@@ -1099,9 +1107,9 @@ answer(id, r, how)
 		g_req_used[r] = false;
 		if (is_user_connected(by))
 		{
-			client_print(by, print_chat, "[STRATEGY] The commander turned down your request for %s.", g_req_name[r]);
+			st_notify(by, ST_NK_REQUEST, ST_NL_WARN | ST_NF_PERSONAL, 0, "Request denied", "", "The commander turned down your request for %s.", g_req_name[r]);
 		}
-		client_print(id, print_chat, "[STRATEGY] Request denied.");
+		st_notify(id, ST_NK_REQUEST, ST_NF_PERSONAL, 0, "Request denied", "", "Request denied.");
 		return 1;
 	}
 	if (g_req_refit[r])
@@ -1147,7 +1155,7 @@ requests_tick()
 			g_req_used[r] = false;
 			if (on)
 			{
-				client_print(by, print_chat, "[STRATEGY] Your request for %s lapsed.", g_req_name[r]);
+				st_notify(by, ST_NK_REQUEST, ST_NF_PERSONAL, 0, "Request lapsed", "", "Your request for %s lapsed.", g_req_name[r]);
 			}
 		}
 	}
@@ -1253,29 +1261,29 @@ refit_ask(id, ent, const d[], const name[])
 	new cur[ST_DES_CELLS], curname[SF_NAME];
 	if (!vehicle_design(ent, cur, curname, charsmax(curname)))
 	{
-		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "That vehicle cannot be refitted.");
 		return;
 	}
 	if (!St_RefitAllowed(cur, d))
 	{
-		client_print(id, print_chat, "[STRATEGY] A refit keeps the chassis and changes the design: pick another design of the %s chassis.", g_ch_name[cur[ST_DES_CHASSIS]]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "A refit keeps the chassis and changes the design: pick another design of the %s chassis.", g_ch_name[cur[ST_DES_CHASSIS]]);
 		return;
 	}
 	if (!on_pad(ent, side))
 	{
-		client_print(id, print_chat, "[STRATEGY] Park the vehicle on a Repair Depot's or a factory's pad, stopped.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "Park the vehicle on a Repair Depot's or a factory's pad, stopped.");
 		return;
 	}
 	new check = design_check(side, d);
 	if (check != ST_DCHK_OK)
 	{
-		client_print(id, print_chat, "[STRATEGY] %s cannot be fitted: %s.", name, g_dchk[check]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "%s cannot be fitted: %s.", name, g_dchk[check]);
 		return;
 	}
 	new b = built_of(ent);
 	if (b >= 0 && g_bv_refit_end[b] > 0.0)
 	{
-		client_print(id, print_chat, "[STRATEGY] It is being refitted already.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "It is being refitted already.");
 		return;
 	}
 	if (St_RefitNeedsApproval(St_DesignCost(d), St_DesignCost(cur)))
@@ -1296,7 +1304,7 @@ refit_ask(id, ent, const d[], const name[])
 		st_pool_add(side, back);
 	}
 	refit_start(ent, side, cur, d, name);
-	chat_side(side, "[STRATEGY] A %s is being refitted to %s (%d credits back to the pool).", curname, name, back);
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Refit", "", "A %s is being refitted to %s (%d credits back to the pool).", curname, name, back);
 }
 
 /// The commander pays a dearer refit's difference and it starts. 1 when it started.
@@ -1306,22 +1314,22 @@ refit_paid(id, ent, const d[], const name[])
 	new cur[ST_DES_CELLS], curname[SF_NAME];
 	if (!pev_valid(ent) || pev(ent, pev_iuser3) || !vehicle_design(ent, cur, curname, charsmax(curname)) || !St_RefitAllowed(cur, d))
 	{
-		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted now.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "That vehicle cannot be refitted now.");
 		return 0;
 	}
 	if (!on_pad(ent, side))
 	{
-		client_print(id, print_chat, "[STRATEGY] The vehicle has left the pad.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "The vehicle has left the pad.");
 		return 0;
 	}
 	new price = St_RefitPrice(St_DesignCost(d), St_DesignCost(cur));
 	if (price > 0 && !st_pool_spend(id, price))
 	{
-		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for the refit above the respawn reserve.", price);
+		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not enough credits", "", "The pool cannot pay %d for the refit above the respawn reserve.", price);
 		return 0;
 	}
 	refit_start(ent, side, cur, d, name);
-	chat_side(side, "[STRATEGY] The commander paid %d for a refit of a %s to %s.", price, curname, name);
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Refit ordered", "", "The commander paid %d for a refit of a %s to %s.", price, curname, name);
 	return 1;
 }
 
@@ -1381,7 +1389,7 @@ refit_end(b)
 	if (!now)
 	{
 		g_bv_ent[b] = 0;
-		chat_side(side, "[STRATEGY] The refit failed: the vehicle could not be made again.");
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_WARN, side, "Refit failed", "", "The refit failed: the vehicle could not be made again.");
 		return;
 	}
 	g_bv_ent[b] = now;
@@ -1397,7 +1405,7 @@ refit_end(b)
 			}
 		}
 	}
-	chat_side(side, "[STRATEGY] The refit is done: a %s stands on the pad.", g_bv_name[b]);
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Refit done", "", "The refit is done: a %s stands on the pad.", g_bv_name[b]);
 }
 
 /// Each second: the depots repair the side's vehicles on their pads (free, 5.1); a depot's pad and a factory's rearm them (8.9.4: st_veh_rearm
@@ -1557,7 +1565,7 @@ public st_vehicle_crew(ent, id, seat, bool:in)
 		st_vehicle_unboard(id);
 		new name[32];
 		get_user_name(g_bv_owner[b], name, charsmax(name));
-		client_print(id, print_center, "This vehicle is %s's for %.0f more seconds.", name, g_bv_until[b] - now);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Reserved", "", "This vehicle is %s's for %.0f more seconds.", name, g_bv_until[b] - now);
 	}
 	else if (id == g_bv_owner[b])
 	{
@@ -1587,7 +1595,7 @@ bool:may_use(id)
 	new side = st_side(id);
 	if (side != 1 && side != 2)
 	{
-		client_print(id, print_chat, "[STRATEGY] Join a side first.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No side", "", "Join a side first.");
 		return false;
 	}
 	return true;
@@ -1691,7 +1699,7 @@ request_named(id, const what[])
 	new idx = lib_find(side, what);
 	if (!idx)
 	{
-		client_print(id, print_chat, "[STRATEGY] No design called %s: buggy, apc, light, tank, heavy, artillery, walker, or one of your side's library (.request alone lists them).", what);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No such design", "", "No design called %s: buggy, apc, light, tank, heavy, artillery, walker, or one of your side's library (.request alone lists them).", what);
 		return;
 	}
 	new d[ST_DES_CELLS], name[SF_NAME];
@@ -1724,13 +1732,13 @@ requests_open(id)
 	}
 	if (!st_is_commander(id))
 	{
-		client_print(id, print_chat, "[STRATEGY] The commander answers the requests.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "The commander answers the requests.");
 		return;
 	}
 	new r = next_request(st_side(id));
 	if (r < 0)
 	{
-		client_print(id, print_chat, "[STRATEGY] No request is waiting.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No request", "", "No request is waiting.");
 		return;
 	}
 	ask_menu(id, r);
@@ -1764,13 +1772,13 @@ answer_oldest(id, how)
 	}
 	if (!st_is_commander(id))
 	{
-		client_print(id, print_chat, "[STRATEGY] The commander answers the requests.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "The commander answers the requests.");
 		return;
 	}
 	new r = next_request(st_side(id));
 	if (r < 0)
 	{
-		client_print(id, print_chat, "[STRATEGY] No request is waiting.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No request", "", "No request is waiting.");
 		return;
 	}
 	answer(id, r, how);
@@ -1795,7 +1803,7 @@ refit_open(id)
 	new ent = refit_target(id);
 	if (!ent)
 	{
-		client_print(id, print_chat, "[STRATEGY] Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
 		return;
 	}
 	g_refit_ent[id] = ent;
@@ -1828,7 +1836,7 @@ public cmd_design_save(id)
 	clean_name(raw, name, charsmax(name));
 	if (!name[0])
 	{
-		client_print(id, print_chat, "[STRATEGY] A design needs a name (letters, digits, spaces).");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Design", "", "A design needs a name (letters, digits, spaces).");
 		return PLUGIN_HANDLED;
 	}
 	library_add(id, g_wd[id], name);
@@ -1841,36 +1849,36 @@ library_add(id, const d[], const name[])
 	new side = st_side(id);
 	if (!st_is_commander(id) || (side != 1 && side != 2))
 	{
-		client_print(id, print_chat, "[STRATEGY] Only the commander saves designs.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander saves designs.");
 		return 0;
 	}
 	new check = design_check(side, d);
 	if (check != ST_DCHK_OK && check != ST_DCHK_RESEARCH)
 	{
-		client_print(id, print_chat, "[STRATEGY] It cannot be saved: %s.", g_dchk[check]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Design", "", "It cannot be saved: %s.", g_dchk[check]);
 		return 0;
 	}
 	if (in_library(side, d))
 	{
-		client_print(id, print_chat, "[STRATEGY] That design is in the library already.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Design", "", "That design is in the library already.");
 		return 0;
 	}
 	if (lib_find(side, name))
 	{
-		client_print(id, print_chat, "[STRATEGY] A design of that name is in the library already.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Design", "", "A design of that name is in the library already.");
 		return 0;
 	}
 	new most = clamp(get_pcvar_num(g_cv_design_max), 0, SF_LIB);
 	if (g_lib_n[side] >= most)
 	{
-		client_print(id, print_chat, "[STRATEGY] The library is full (%d designs): delete one first.", most);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Library full", "", "The library is full (%d designs): delete one first.", most);
 		return 0;
 	}
 	new n = g_lib_n[side]++;
 	copy(g_lib_name[side][n], SF_NAME - 1, name);
 	St_DesignCopy(g_lib_d[side][n], d);
 	library_save();
-	chat_side(side, "[STRATEGY] The commander saved the design %s to the library (%d credits).", name, St_DesignCost(d));
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Design saved", "", "The commander saved the design %s to the library (%d credits).", name, St_DesignCost(d));
 	return 1;
 }
 
@@ -1880,7 +1888,7 @@ library_delete(id, idx)
 	new n = idx - ST_STOCKS - 1;
 	if (!st_is_commander(id) || side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
 	{
-		client_print(id, print_chat, "[STRATEGY] The stock designs cannot be deleted; only the commander deletes the saved ones.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Design", "", "The stock designs cannot be deleted; only the commander deletes the saved ones.");
 		return;
 	}
 	new name[SF_NAME];
@@ -1892,7 +1900,7 @@ library_delete(id, idx)
 	}
 	g_lib_n[side]--;
 	library_save();
-	chat_side(side, "[STRATEGY] The commander deleted the design %s from the library.", name);
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Design deleted", "", "The commander deleted the design %s from the library.", name);
 }
 
 /* ---- the menus ------------------------------------------------------------------------------------------------------------ */
@@ -2004,25 +2012,25 @@ truck_order(id)
 	{
 		if (g_ord_used[o] && g_ord_side[o] == side && g_ord_truck[o])
 		{
-			client_print(id, print_chat, "[STRATEGY] A new truck is on order already.");
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Truck", "", "A new truck is on order already.");
 			return;
 		}
 	}
 	new fac = pick_factory(side);
 	if (!fac)
 	{
-		client_print(id, print_chat, "[STRATEGY] It needs a finished Vehicle Factory with room in its queue.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Truck", "", "It needs a finished Vehicle Factory with room in its queue.");
 		return;
 	}
 	new cost = get_pcvar_num(g_cv_truck_cost);
 	if (!st_pool_spend(id, cost))
 	{
-		client_print(id, print_chat, "[STRATEGY] The pool cannot pay %d for a new truck.", cost);
+		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not enough credits", "", "The pool cannot pay %d for a new truck.", cost);
 		return;
 	}
 	new none[ST_DES_CELLS];
 	queue_add(side, fac, none, "Command truck", 0, cost, max(get_pcvar_num(g_cv_truck_time), 1), true);
-	chat_side(side, "[STRATEGY] The commander ordered a new command truck (%d credits).", cost);
+	st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_INFO, side, "Truck ordered", "", "The commander ordered a new command truck (%d credits).", cost);
 }
 
 /// The library, for an order, a request, a refit, the designer or a delete; page from 0.
@@ -2037,7 +2045,7 @@ lib_open(id, mode, page)
 	new bool:refit = (mode == LM_REFIT);
 	if (refit && !vehicle_design(g_refit_ent[id], cur, curname, charsmax(curname)))
 	{
-		client_print(id, print_chat, "[STRATEGY] That vehicle cannot be refitted.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "That vehicle cannot be refitted.");
 		return;
 	}
 	new title[48];
@@ -2384,7 +2392,7 @@ public menu_act(id, item)
 		case 2:
 		{
 			client_cmd(id, "messagemode st_design_save");
-			client_print(id, print_center, "Type the design's name");
+			st_notify(id, ST_NK_FACTORY, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Design", "", "Type the design's name");
 		}
 		case 3:
 		{
@@ -2395,7 +2403,7 @@ public menu_act(id, item)
 			new ent = refit_target(id);
 			if (!ent)
 			{
-				client_print(id, print_chat, "[STRATEGY] Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
+				st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "Sit in the vehicle, or stand at it, on a Repair Depot's or a factory's pad.");
 			}
 			else
 			{
@@ -2577,19 +2585,6 @@ public cmd_status(id, level, cid)
 		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
 	}
 	return PLUGIN_HANDLED;
-}
-
-chat_side(side, const fmt[], any:...)
-{
-	new text[192];
-	vformat(text, charsmax(text), fmt, 3);
-	for (new p = 1; p <= g_maxplayers; p++)
-	{
-		if (is_user_connected(p) && st_side(p) == side)
-		{
-			client_print(p, print_chat, "%s", text);
-		}
-	}
 }
 
 /* ---- the Strategy window's Vehicles tab, the Team tab's requests, the factory's and depot's context rows (st_menu, STRATEGY 15.8) */

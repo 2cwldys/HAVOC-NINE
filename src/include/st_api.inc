@@ -40,8 +40,71 @@
 #define ST_MAX_BUILDINGS    256
 #define ST_MAX_SPAWNS       64
 
+/* ---- the notices (STRATEGY.txt 15.10): popups under the radar on an H9 game, the old line on any other ------------------ */
+
+// What a notice is about: its icon, and part of what makes two notices the same one (client.dll h9_stnote_calc.h K_*).
+#define ST_NK_INFO          0
+#define ST_NK_VEHICLE       1   // a vehicle lost, killed, rolled out
+#define ST_NK_BUILDING      2   // a building finished, lost, razed
+#define ST_NK_ATTACK        3   // something of ours under attack
+#define ST_NK_ZONE          4   // a zone being taken, lost, captured
+#define ST_NK_NODE          5   // a resource node, a refinery
+#define ST_NK_CREDITS       6   // income, refunds, the pool low
+#define ST_NK_RESEARCH      7
+#define ST_NK_FACTORY       8   // the vehicle factory's queue
+#define ST_NK_SQUAD         9
+#define ST_NK_COMMAND       10  // the commander chosen, resigned, the chair
+#define ST_NK_VOTE          11  // a vote, a mutiny
+#define ST_NK_LANCE         12  // the Orbital Lance
+#define ST_NK_MEDIC         13
+#define ST_NK_RESPAWN       14  // respawns cut or back, where one respawns
+#define ST_NK_MATCH         15  // the match on, won, lost
+#define ST_NK_TRUCK         16  // the command truck
+#define ST_NK_DENIED        17  // a refusal
+#define ST_NK_KIT           18  // the loadout, the armory
+#define ST_NK_REQUEST       19  // a vehicle request
+#define ST_NK_DEMOLITION    20
+
+// Its priority (one of) and its flags (any of).
+#define ST_NL_INFO          0   // 5 s, a soft chime
+#define ST_NL_WARN          1   // 7 s, amber, a double beep
+#define ST_NL_ALERT         2   // 9 s, red, the frame flashes; never held back
+#define ST_NF_GOOD          4   // good news for whoever reads it: a green title, a brighter chime
+#define ST_NF_PERSONAL      8   // the player's own (a refusal, his kit): short, never held back by the side's rate
+#define ST_NF_CENTRE        16  // a game without the popups gets it in the centre of the screen, not in the chat
+#define ST_NF_BARE          32  // ... in the chat without "[STRATEGY] " before it
+
+// Whom: a player's id, a side's humans, or everyone.
+#define ST_TO_ALL           0
+#define ST_TO_SIDE(%1)      (1000 + (%1))
+
+// The live bars' slots (st_notify_progress).
+#define ST_LIVE_BUILD       0   // a frame built up
+#define ST_LIVE_ZONE        1   // a zone being taken
+#define ST_LIVE_PLACE       2   // where a building would stand
+#define ST_LIVE_STRIKE      3   // the Orbital Lance's warning
+
 // ts_strategy itself defines ST_CORE before including this file, so it takes only the constants.
 #if !defined ST_CORE
+
+/* ---- natives: the notices (STRATEGY.txt 15.10) ------------------------------------------------------------------------ */
+
+/** Tells `to` (a player's id, ST_TO_SIDE(1) / ST_TO_SIDE(2) for a side's humans, ST_TO_ALL) a notice: on a game whose userinfo
+ * says _h9stn 1 the popup (kind's icon ST_NK_*, the title, the formatted detail, side's colour, the priority and flags ST_NL_* |
+ * ST_NF_*); on any other the old line, "[STRATEGY] <detail>" in the chat (ST_NF_BARE: the detail alone; ST_NF_CENTRE: in the
+ * centre). side is the side the news is about (0 none, 1, 2). plural is the detail when the popup counts the same news more than
+ * once, "#" for the count ("# of our vehicles destroyed"); "" keeps the latest detail. Bots get nothing. Returns how many players
+ * got the popup. */
+native st_notify(to, kind, flags, side, const title[], const plural[], const fmt[], any:...);
+
+/** A live bar under the crosshair of one player, in a slot (ST_LIVE_*): an icon, the line, and a bar of permille (0-1000; -1
+ * none), held `hold` seconds unless said again; an empty line ends it. flags: ST_NL_* | ST_NF_GOOD. True when his game shows it;
+ * false for a game without the popups: the plugin keeps its own HUD text for him. */
+native bool:st_notify_progress(id, slot, kind, flags, permille, Float:hold, const fmt[], any:...);
+
+/** Whether this player's game shows the notices (a human whose userinfo says _h9stn 1). */
+native bool:st_notify_has(id);
+
 
 /* ---- natives: the one "is Strategy" check -------------------------------------------------- */
 

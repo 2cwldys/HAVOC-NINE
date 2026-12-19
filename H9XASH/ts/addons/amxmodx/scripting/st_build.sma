@@ -931,13 +931,13 @@ finish(s, bool:tell)
 	if (tell)
 	{
 		emit_sound(g_ent[s], CHAN_AUTO, SB_SND_DONE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
-		chat_side(g_side[s], "[STRATEGY] %s finished.", g_kname[g_kind[s]]);
+		st_notify(ST_TO_SIDE(g_side[s]), ST_NK_BUILDING, ST_NF_GOOD, g_side[s], "Building finished", "# buildings finished", "%s finished.", g_kname[g_kind[s]]);
 		if (g_kind[s] == ST_KIND_BARRACKS)
 		{
 			new n = guards_spawn(s, guard_cap(get_pcvar_num(g_cv_guards)), 0);
 			if (n > 0)
 			{
-				chat_side(g_side[s], "[STRATEGY] %d soldiers guard the new Barracks.", n);
+				st_notify(ST_TO_SIDE(g_side[s]), ST_NK_SQUAD, ST_NF_GOOD, g_side[s], "Barracks guard", "", "%d soldiers guard the new Barracks.", n);
 			}
 		}
 	}
@@ -1086,23 +1086,23 @@ guards_reinforce(id)
 	}
 	if (best < 0)
 	{
-		client_print(id, print_chat, "[STRATEGY] You have no finished Barracks.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No barracks", "", "You have no finished Barracks.");
 		return;
 	}
 	new cost = max(get_pcvar_num(g_cv_guard_cost), 0);
 	new need = guard_cap(get_pcvar_num(g_cv_guards_max)) - guards_living(best);
 	if (need <= 0)
 	{
-		client_print(id, print_chat, "[STRATEGY] The nearest Barracks has its full guard.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Guard full", "", "The nearest Barracks has its full guard.");
 		return;
 	}
 	new n = guards_spawn(best, need, cost);
 	if (n < 1)
 	{
-		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not enough credits", "", "%s", g_reason[ST_PLACE_CREDITS]);
 		return;
 	}
-	chat_side(side, "[STRATEGY] The commander reinforced the Barracks guard: %d soldiers (%d credits).", n, n * cost);
+	st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NL_INFO, side, "Guard reinforced", "", "The commander reinforced the Barracks guard: %d soldiers (%d credits).", n, n * cost);
 }
 
 /// What a building's loss undoes at the core: its spawn point, its node, its count, the truck.
@@ -1161,10 +1161,20 @@ destroy(s, attacker)
 			st_pool_add(foe, bounty);
 		}
 	}
-	chat_side(side, "[STRATEGY] Your %s was destroyed.", g_kname[g_kind[s]]);
+	// the side hears of each loss, a barricade's too (they merge: "3 of our buildings destroyed"); the enemy of a building's, not a barricade's
 	if (g_kind[s] == ST_KIND_TRUCK)
 	{
-		chat_all("[STRATEGY] A command truck was destroyed.");
+		st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_ALERT, side, "Truck destroyed", "", "Our command truck was destroyed.");
+		st_notify(ST_TO_SIDE(foe), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
+	}
+	else
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_WARN, side, "Building lost", "# of our buildings destroyed", "Your %s was destroyed.", g_kname[g_kind[s]]);
+		if (!St_KindBarricade(g_kind[s]))
+		{
+			st_notify(ST_TO_SIDE(foe), ST_NK_BUILDING, ST_NL_INFO | ST_NF_GOOD, side, "Enemy building destroyed", "# enemy buildings destroyed",
+				"The enemy's %s was destroyed.", g_kname[g_kind[s]]);
+		}
 	}
 	g_state[s] = ST_BSTATE_WRECK;
 	g_hp[s] = 0.0;
@@ -1280,7 +1290,7 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 	if (now >= g_warn_at[s])
 	{
 		g_warn_at[s] = now + floatmax(get_pcvar_float(g_cv_warn), 1.0);
-		chat_side(g_side[s], "[STRATEGY] Your %s is under attack.", g_kname[g_kind[s]]);
+		st_notify(ST_TO_SIDE(g_side[s]), ST_NK_ATTACK, ST_NL_ALERT, g_side[s], "Base under attack", "# of our buildings under attack", "Your %s is under attack.", g_kname[g_kind[s]]);
 	}
 	if (g_hp[s] <= 0.0)
 	{
@@ -1541,12 +1551,17 @@ work_bar(id, s)
 	if (g_state[s] == ST_BSTATE_FRAME)
 	{
 		permille = g_full[s] > 0 ? (g_work[s] / max(g_full[s] / 1000, 1)) : 1000;
-		formatex(text, charsmax(text), "BUILDING %s", g_kname[g_kind[s]]);
+		formatex(text, charsmax(text), "Building the %s", g_kname[g_kind[s]]);
 	}
 	else
 	{
 		permille = floatround(g_hp[s] * 1000.0 / g_maxhp[s]);
-		formatex(text, charsmax(text), "REPAIRING %s  %.0f / %.0f", g_kname[g_kind[s]], g_hp[s], g_maxhp[s]);
+		formatex(text, charsmax(text), "Repairing the %s  %.0f / %.0f", g_kname[g_kind[s]], g_hp[s], g_maxhp[s]);
+	}
+	// an H9 game's live bar under the crosshair (STRATEGY.txt 15.10), else the old banner or HUD text
+	if (st_notify_progress(id, ST_LIVE_BUILD, ST_NK_BUILDING, ST_NL_INFO, clamp(permille, 0, 1000), 0.5, "%s", text))
+	{
+		return;
 	}
 	strtoupper(text);
 	if (h9vgui_supported(id))
@@ -2005,12 +2020,12 @@ truck_tick()
 		if (st == ST_TRUCK_DEPLOYED)
 		{
 			st_truck_report(side, true, true);
-			chat_side(side, "[STRATEGY] The command truck is deployed: the command view, the build area and its income are back.");
+			st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NF_GOOD, side, "Truck deployed", "", "The command truck is deployed: the command view, the build area and its income are back.");
 		}
 		else
 		{
 			st_vehicle_deploy(ent, false);
-			chat_side(side, "[STRATEGY] The command truck is packed up: the commander can drive it.");
+			st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_INFO, side, "Truck packed up", "", "The command truck is packed up: the commander can drive it.");
 		}
 	}
 }
@@ -2020,7 +2035,8 @@ truck_lost(side)
 	g_truck_dead[side] = true;
 	g_truck_state[side] = ST_TRUCK_DRIVING;
 	st_truck_report(side, false, false);
-	chat_all("[STRATEGY] A command truck was destroyed.");
+	st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_ALERT, side, "Truck destroyed", "", "Our command truck was destroyed.");
+	st_notify(ST_TO_SIDE(3 - side), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
 }
 
 /// st_vehicles' forward: a vehicle was destroyed (the truck's end is told at once, not at the next tick).
@@ -2076,12 +2092,12 @@ truck_toggle(id)
 	new ent = g_truck_veh[side];
 	if (!ent || !truck_standing(side))
 	{
-		client_print(id, print_chat, "[STRATEGY] Your side has no drivable command truck.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No truck", "", "Your side has no drivable command truck.");
 		return;
 	}
 	if (st_phase() < ST_PHASE_COUNTDOWN || st_phase() > ST_PHASE_PLAY)
 	{
-		client_print(id, print_chat, "[STRATEGY] The truck deploys and packs up once the match has its commanders.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not yet", "", "The truck deploys and packs up once the match has its commanders.");
 		return;
 	}
 	new bool:cmdr = st_is_commander(id);
@@ -2092,13 +2108,13 @@ truck_toggle(id)
 		new why = St_TruckUndeployWhy(cmdr, st);
 		if (why != ST_TDEP_OK)
 		{
-			client_print(id, print_chat, "[STRATEGY] %s", g_tdep_why[why]);
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Truck", "", "%s", g_tdep_why[why]);
 			return;
 		}
 		g_truck_state[side] = ST_TRUCK_UNDEPLOYING;
 		g_truck_until[side] = get_gametime() + secs;
 		st_truck_report(side, true, false);   // no command seat, build area or income from now (8.8)
-		chat_side(side, "[STRATEGY] The commander is packing up the command truck: %.0f seconds. No build area or income until it deploys again.", secs);
+		st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_WARN, side, "Truck packing up", "", "The commander is packing up the command truck: %.0f seconds. No build area or income until it deploys again.", secs);
 		return;
 	}
 	new Float:org[3];
@@ -2111,13 +2127,13 @@ truck_toggle(id)
 	new why = St_TruckDeployWhy(cmdr, st, floatround(speed), truck_ground(ent), least, enemy_dist(side, org), get_pcvar_num(g_cv_truck_gap), enemyzone);
 	if (why != ST_TDEP_OK)
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", g_tdep_why[why]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Truck", "", "%s", g_tdep_why[why]);
 		return;
 	}
 	g_truck_state[side] = ST_TRUCK_DEPLOYING;
 	g_truck_until[side] = get_gametime() + secs;
 	st_vehicle_deploy(ent, true);   // it holds still from now
-	chat_side(side, "[STRATEGY] The commander is deploying the command truck: %.0f seconds.", secs);
+	st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_INFO, side, "Truck deploying", "", "The commander is deploying the command truck: %.0f seconds.", secs);
 }
 
 public cmd_deploy(id)
@@ -2161,7 +2177,7 @@ public nat_truck_rebuild(plugin, params)
 	new ent = truck_vehicle(side, at, get_param_f(3), true, false);
 	if (ent)
 	{
-		chat_side(side, "[STRATEGY] A new command truck stands at the factory: the commander drives it to a place and deploys it (.deploy).");
+		st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NF_GOOD, side, "New truck", "", "A new command truck stands at the factory: the commander drives it to a place and deploys it (.deploy).");
 	}
 	return ent;
 }
@@ -3018,7 +3034,11 @@ ghosts_tick()
 			new text[96];
 			formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
 			new bool:ok = (g_gwhy[id] == ST_PLACE_OK);
-			if (h9vgui_supported(id))
+			if (st_notify_progress(id, ST_LIVE_PLACE, ST_NK_BUILDING, ok ? (ST_NL_INFO | ST_NF_GOOD) : ST_NL_WARN, -1, 0.6, "%s", text))
+			{
+				// the live line under the crosshair (STRATEGY.txt 15.10)
+			}
+			else if (h9vgui_supported(id))
 			{
 				h9vgui_notice(id, "stb.place", H9V_NOTICE_BANNER, text, 0.6, 0.1, ok ? 80 : 255, ok ? 255 : 80, 80, -1.0, 0.62);
 			}
@@ -3062,7 +3082,7 @@ place_now(id)
 	new why = place_check(id, kind, org, yaw, node);
 	if (why != ST_PLACE_OK)
 	{
-		client_print(id, print_center, "%s", g_reason[why]);
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "%s", g_reason[why]);
 		return why;
 	}
 	new side = st_side(id);
@@ -3090,7 +3110,7 @@ place_now(id)
 		}
 		if (!paid)
 		{
-			client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+			st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not enough credits", "", "%s", g_reason[ST_PLACE_CREDITS]);
 			return ST_PLACE_CREDITS;
 		}
 	}
@@ -3098,14 +3118,14 @@ place_now(id)
 	if (s < 0)
 	{
 		st_pool_add(side, cost);
-		client_print(id, print_center, "No more buildings can stand on this map.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "No more buildings can stand on this map.");
 		return ST_PLACE_CAP;
 	}
 	g_place_at[id] = get_gametime() + get_pcvar_float(g_cv_place_cd);
 	emit_sound(g_ent[s], CHAN_AUTO, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 	new name[32];
 	get_user_name(id, name, charsmax(name));
-	chat_side(side, "[STRATEGY] %s placed a %s (%d credits). Build it up with your build tool (or hold E on it).", name, g_kname[kind], cost);
+	st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_INFO, side, "Frame placed", "", "%s placed a %s (%d credits). Build it up with your build tool (or hold E on it).", name, g_kname[kind], cost);
 	return ST_PLACE_OK;
 }
 
@@ -3116,14 +3136,14 @@ raze_start(id, s)
 	if (!st_is_commander(id) || !at_truck(id) || s < 0 || !g_ent[s] || g_side[s] != st_side(id) || g_kind[s] == ST_KIND_TRUCK
 		|| g_state[s] == ST_BSTATE_WRECK)
 	{
-		client_print(id, print_center, "Only your side's commander, at his truck, razes his side's buildings.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot raze", "", "Only your side's commander, at his truck, razes his side's buildings.");
 		return;
 	}
 	if (g_state[s] == ST_BSTATE_RAZING)
 	{
 		g_state[s] = g_prev[s];
 		look(s);
-		chat_side(g_side[s], "[STRATEGY] The commander kept the %s.", g_kname[g_kind[s]]);
+		st_notify(ST_TO_SIDE(g_side[s]), ST_NK_BUILDING, ST_NL_INFO, g_side[s], "Raze cancelled", "", "The commander kept the %s.", g_kname[g_kind[s]]);
 		return;
 	}
 	if (St_KindBarricade(g_kind[s]))
@@ -3133,7 +3153,7 @@ raze_start(id, s)
 		{
 			st_pool_add(g_side[s], back);
 		}
-		client_print(id, print_center, "%s razed: %d credits back.", g_kname[g_kind[s]], back);
+		st_notify(id, ST_NK_CREDITS, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Razed", "", "%s razed: %d credits back.", g_kname[g_kind[s]], back);
 		drop(s);
 		return;
 	}
@@ -3141,8 +3161,7 @@ raze_start(id, s)
 	g_state[s] = ST_BSTATE_RAZING;
 	g_until[s] = get_gametime() + floatmax(get_pcvar_float(g_cv_raze_time), 0.1);
 	look(s);
-	chat_side(g_side[s], "[STRATEGY] The commander is razing the %s (%.0f s; .raze on it again keeps it).", g_kname[g_kind[s]],
-		get_pcvar_float(g_cv_raze_time));
+	st_notify(ST_TO_SIDE(g_side[s]), ST_NK_BUILDING, ST_NL_WARN, g_side[s], "Razing", "", "The commander is razing the %s (%.0f s; .raze on it again keeps it).", g_kname[g_kind[s]], get_pcvar_float(g_cv_raze_time));
 }
 
 /// The raze's time is up: the building goes without a blast, and gives back what St_RazeRefund says.
@@ -3156,7 +3175,7 @@ raze_end(s)
 	{
 		st_pool_add(g_side[s], back);
 	}
-	chat_side(g_side[s], "[STRATEGY] The %s is razed: %d credits back.", g_kname[g_kind[s]], back);
+	st_notify(ST_TO_SIDE(g_side[s]), ST_NK_CREDITS, ST_NL_INFO, g_side[s], "Razed", "", "The %s is razed: %d credits back.", g_kname[g_kind[s]], back);
 	drop(s);   // a razed refinery's node is free at once
 }
 
@@ -3182,7 +3201,7 @@ place_matchmode(id, kind, side, cost)
 	}
 	if (callfunc_begin(kind == ST_KIND_SENTRY ? "TSM_StTurretPlace" : "TSM_StPadPlace", "ts_matchmode.amxx") != 1)
 	{
-		client_print(id, print_center, "This server's match mode cannot place it.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "This server's match mode cannot place it.");
 		return;
 	}
 	callfunc_push_int(id);
@@ -3307,7 +3326,7 @@ kit_command(id, kind)
 	}
 	if (!may_place(id, kind))
 	{
-		client_print(id, print_chat, "[STRATEGY] An Engineer places the defences, from the construction kit (.build).");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Engineers only", "", "An Engineer places the defences, from the construction kit (.build).");
 		return PLUGIN_HANDLED;
 	}
 	ghost_on(id, kind);
@@ -3346,7 +3365,7 @@ research_tick()
 		}
 		g_res_item[side] = 0;
 		st_research_set(side, item, true);
-		chat_side(side, "[STRATEGY] Research finished: %s.", g_res_name[item]);
+		st_notify(ST_TO_SIDE(side), ST_NK_RESEARCH, ST_NF_GOOD, side, "Research done", "", "Research finished: %s.", g_res_name[item]);
 	}
 }
 
@@ -3396,7 +3415,7 @@ research_menu(id)
 	new side = st_side(id);
 	if (!st_is_commander(id) || !at_truck(id))
 	{
-		client_print(id, print_chat, "[STRATEGY] Only the commander starts research, at his command truck.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander starts research, at his command truck.");
 		return;
 	}
 	new bool:lab = lab_ready(side);
@@ -3474,7 +3493,7 @@ public menu_research(id, item)
 	}
 	if (research_start(id, side, what) == ST_PLACE_CREDITS)
 	{
-		client_print(id, print_center, "%s", g_reason[ST_PLACE_CREDITS]);
+		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not enough credits", "", "%s", g_reason[ST_PLACE_CREDITS]);
 	}
 	return PLUGIN_HANDLED;
 }
@@ -3493,7 +3512,7 @@ research_cancel(id, side)
 	{
 		st_pool_add(side, back);
 	}
-	chat_side(side, "[STRATEGY] The commander cancelled %s: %d credits back.", g_res_name[cur], back);
+	st_notify(ST_TO_SIDE(side), ST_NK_RESEARCH, ST_NL_INFO, side, "Research cancelled", "", "The commander cancelled %s: %d credits back.", g_res_name[cur], back);
 	return back;
 }
 
@@ -3514,7 +3533,7 @@ research_start(id, side, what)
 	g_res_work[side] = 0;
 	g_res_full[side] = St_BuildFull(g_res_time[what]);
 	g_res_paid[side] = g_res_cost[what];
-	chat_side(side, "[STRATEGY] Research started: %s (%d s).", g_res_name[what], g_res_time[what]);
+	st_notify(ST_TO_SIDE(side), ST_NK_RESEARCH, ST_NL_INFO, side, "Research started", "", "Research started: %s (%d s).", g_res_name[what], g_res_time[what]);
 	return ST_PLACE_OK;
 }
 
@@ -3548,19 +3567,19 @@ demo_plant(id)
 	new amount = 0;
 	if (st_kit_gadget(id, amount) != ST_GADGET_DEMO || amount <= 0)
 	{
-		client_print(id, print_center, "Your kit carries no demolition charges.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No charges", "", "Your kit carries no demolition charges.");
 		return;
 	}
 	if (g_demo_used[id] >= amount)
 	{
-		client_print(id, print_center, "You have no demolition charge left.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No charges", "", "You have no demolition charge left.");
 		return;
 	}
 	new side = st_side(id);
 	new s = aim_slot(id, get_pcvar_float(g_cv_eng_range), 0);
 	if (s < 0 || g_side[s] == side || g_state[s] == ST_BSTATE_WRECK)
 	{
-		client_print(id, print_center, "Aim at an enemy building to plant a charge.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Demolition", "", "Aim at an enemy building to plant a charge.");
 		return;
 	}
 	new c = -1;
@@ -3605,10 +3624,10 @@ demo_plant(id)
 	g_demo_at[c] = get_gametime() + floatmax(get_pcvar_float(g_cv_demo_fuse), 1.0);
 	g_demo_used[id]++;
 	emit_sound(ent, CHAN_ITEM, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
-	client_print(id, print_center, "Charge planted on the %s: %.0f s. Get clear.", g_kname[g_kind[s]], get_pcvar_float(g_cv_demo_fuse));
+	st_notify(id, ST_NK_DEMOLITION, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Charge planted", "", "Charge planted on the %s: %.0f s. Get clear.", g_kname[g_kind[s]], get_pcvar_float(g_cv_demo_fuse));
 	if (g_side[s] == 1 || g_side[s] == 2)
 	{
-		chat_side(g_side[s], "[STRATEGY] A demolition charge is on your %s!", g_kname[g_kind[s]]);
+		st_notify(ST_TO_SIDE(g_side[s]), ST_NK_DEMOLITION, ST_NL_ALERT, g_side[s], "Demolition charge", "", "A demolition charge is on your %s!", g_kname[g_kind[s]]);
 	}
 }
 
@@ -3901,7 +3920,7 @@ open_menu(id)
 	new bool:eng = is_engineer(id);
 	if ((side != 1 && side != 2) || (!cmdr && !eng))
 	{
-		client_print(id, print_chat, "[STRATEGY] Your commander places the buildings and engineers the defences. Help build any frame with your build tool (or hold E on it).");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot build", "", "Your commander places the buildings and engineers the defences. Help build any frame with your build tool (or hold E on it).");
 		return 0;
 	}
 	new text[640], len = 0, keys = (1 << 9);
@@ -4138,13 +4157,13 @@ ask_raze(id)
 {
 	if (!st_is_commander(id) || !at_truck(id))
 	{
-		client_print(id, print_chat, "[STRATEGY] Only the commander razes, at his command truck.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander razes, at his command truck.");
 		return;
 	}
 	new s = aim_slot(id, get_pcvar_float(g_cv_place_range), st_side(id));
 	if (s < 0 || g_kind[s] == ST_KIND_TRUCK)
 	{
-		client_print(id, print_center, "Aim at one of your side's buildings, frames or barricades.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Raze", "", "Aim at one of your side's buildings, frames or barricades.");
 		return;
 	}
 	if (g_state[s] == ST_BSTATE_RAZING)
@@ -4587,26 +4606,6 @@ str_vec(const text[], Float:out[], count)
 pct(cv)
 {
 	return cv ? floatround(get_pcvar_float(cv) * 100.0) : 0;
-}
-
-chat_side(side, const fmt[], any:...)
-{
-	new msg[192];
-	vformat(msg, charsmax(msg), fmt, 3);
-	for (new id = 1; id <= g_maxplayers; id++)
-	{
-		if (is_user_connected(id) && !is_user_bot(id) && st_side(id) == side)
-		{
-			client_print(id, print_chat, "%s", msg);
-		}
-	}
-}
-
-chat_all(const fmt[], any:...)
-{
-	new msg[192];
-	vformat(msg, charsmax(msg), fmt, 2);
-	client_print(0, print_chat, "%s", msg);
 }
 
 public cmd_status(id, level, cid)
@@ -5140,7 +5139,7 @@ menu_ctx_do(id, ent, const action[])
 	if (equal(action, "work"))
 	{
 		st_menu_close(id);
-		client_print(id, print_center, "Hold E on it (or swing the build tool) to build it up and repair it.");
+		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Build it up", "", "Hold E on it (or swing the build tool) to build it up and repair it.");
 		return;
 	}
 	if (equal(action, "lab"))

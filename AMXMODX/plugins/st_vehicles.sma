@@ -446,20 +446,18 @@ tell_side(side, killer, type)
 	{
 		get_user_name(killer, name, charsmax(name));
 	}
-	for (new p = 1; p <= g_maxplayers; p++)
+	// our side's loss (STRATEGY.txt 15.10): merged into "3 of our vehicles destroyed"; the enemy hears of its kill
+	if (killer)
 	{
-		if (is_user_connected(p) && !is_user_bot(p) && pev(p, pev_team) == side)
-		{
-			if (killer)
-			{
-				client_print(p, print_chat, "[ST] Our %s was destroyed by %s.", g_titles[type], name);
-			}
-			else
-			{
-				client_print(p, print_chat, "[ST] Our %s was destroyed.", g_titles[type]);
-			}
-		}
+		st_notify(ST_TO_SIDE(side), ST_NK_VEHICLE, ST_NL_WARN, side, "Vehicle lost", "# of our vehicles destroyed", "Our %s was destroyed by %s.",
+			g_titles[type], name);
 	}
+	else
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_VEHICLE, ST_NL_WARN, side, "Vehicle lost", "# of our vehicles destroyed", "Our %s was destroyed.", g_titles[type]);
+	}
+	st_notify(ST_TO_SIDE(3 - side), ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD, side, "Enemy vehicle destroyed", "# enemy vehicles destroyed",
+		"An enemy %s was destroyed.", g_titles[type]);
 }
 
 /// A kill made from a vehicle's seat: the killer is held by it (his owner), so st_vehicle_kill names the vehicle.

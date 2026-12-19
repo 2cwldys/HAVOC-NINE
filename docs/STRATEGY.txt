@@ -2278,7 +2278,157 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (tools\strategy\note_sounds.py makes sound\h9\strategy\note_info, note_good, note_warn and note_alert.wav).
 
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
-  (the server's side comes in the next changes: this table fills as each batch is converted)
+  Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
+  player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without
+  the popups (_h9stn not 1) gets the old line as before; the HUD texts' old form stays for it too.
+  ts_strategy
+    Vote for your side's commander (.vote)                         VOTE        WARN              Commander vote
+    The match is on.                                               MATCH       GOOD              Match on
+    Your commander %s %s. Stand for it                             COMMAND     WARN              Commander gone
+    Nobody stood for commander: vote for anyone                    VOTE        WARN              Commander vote
+    Nobody was chosen: the chair is empty                          COMMAND     WARN              Chair empty
+    Commander: %s (%d vote(s)).                                    COMMAND     GOOD              Commander elected
+    The enemy's commander: %s.                                     COMMAND     INFO              Enemy commander
+    That player can no longer command your side.                   DENIED      OWN               Vote
+    Your vote: %s.                                                 VOTE        OWN               Vote cast
+    You were voted out: you cannot stand in this vote.             DENIED      OWN               Cannot stand
+    %s stands for commander.                                       VOTE        INFO              Volunteer
+    You already stand for commander (.unvolunteer                  DENIED      OWN               Volunteer
+    You no longer stand for commander.                             VOTE        OWN               Volunteer
+    In the lobby, stand for commander with .volunteer.             DENIED      OWN               Not now
+    Your side's chair is not empty (a vote decides it              DENIED      OWN               Chair taken
+    You were voted out this match: you cannot take the chair.      DENIED      OWN               Cannot command
+    %s takes the empty chair. Commander: %s.                       COMMAND     GOOD              New commander
+    No vote is open on your side.                                  DENIED      OWN               No vote
+    You do not command your side.                                  DENIED      OWN               Not commander
+    Your side has no commander to vote out.                        DENIED      OWN               Mutiny
+    You are the commander: .resign steps down.                     DENIED      OWN               Mutiny
+    Mutiny votes are off on this server.                           DENIED      OWN               Mutiny
+    Your side has too few people for a mutiny vote.                DENIED      OWN               Mutiny
+    The commander has just taken over: a mutiny can start in       DENIED      OWN               Mutiny
+    The last mutiny failed: another can start in                   DENIED      OWN               Mutiny
+    You started a mutiny not long ago: again in                    DENIED      OWN               Mutiny
+    %s starts a mutiny: vote %s out? (.vote)                       VOTE        ALERT             Mutiny vote
+    A mutiny against you failed: %d yes                            VOTE        GOOD|OWN          Mutiny failed
+    Your side respawns again.                                      RESPAWN     GOOD              Respawns back
+    Your side has no barracks: nobody respawns until one is built. RESPAWN     ALERT             No respawns
+    Your side cannot pay for a respawn (%d credits): nobody respaw RESPAWN     ALERT             No respawns
+    Your side has no barracks: you wait until one is built.        RESPAWN     WARN|OWN          Waiting
+    Your side cannot pay for your respawn (%d credits): you wait.  RESPAWN     WARN|OWN          Waiting
+    You respawn at your side's first barracks.                     RESPAWN     OWN               Respawn point
+    Spawn point %d is not one of your side's, or cannot take anybo DENIED      OWN               Respawn point
+    You respawn at the %s %d.                                      RESPAWN     OWN               Respawn point
+    %s HOLDS THE WASTELAND: %s. (chat, everyone)                   MATCH       ALERT|GOOD / ALER Victory / Defeat / Match over
+    A draw: %s. (chat, everyone)                                   MATCH       WARN              Draw
+    The mutiny failed. (chat, the side but the commander)          VOTE        INFO              Mutiny failed
+    the left HUD text: CREDITS, COMMANDER, ZONES, REFINERIES, TICK status panel -                 (STATUS, once a second)
+  st_build
+    %s finished.", g_kname                                         BUILDING    GOOD              Building finished
+    %d soldiers guard the new Barracks.                            SQUAD       GOOD              Barracks guard
+    You have no finished Barracks.                                 DENIED      OWN               No barracks
+    The nearest Barracks has its full guard.                       DENIED      OWN               Guard full
+    %s", g_reason[ST_PLACE_CREDITS]                                CREDITS     WARN|OWN          Not enough credits
+    The commander reinforced the Barracks guard                    SQUAD       INFO              Guard reinforced
+    Your %s is under attack.                                       ATTACK      ALERT             Base under attack
+    The command truck is deployed: the command view                TRUCK       GOOD              Truck deployed
+    The command truck is packed up: the commander can drive it.    TRUCK       INFO              Truck packed up
+    Your side has no drivable command truck.                       DENIED      OWN               No truck
+    The truck deploys and packs up once the match has its commande DENIED      OWN               Not yet
+    [STRATEGY] %s", g_tdep_why[why]                                DENIED      OWN               Truck
+    The commander is packing up the command truck                  TRUCK       WARN              Truck packing up
+    The commander is deploying the command truck                   TRUCK       INFO              Truck deploying
+    A new command truck stands at the factory                      TRUCK       GOOD              New truck
+    %s", g_reason[why]                                             DENIED      OWN               Cannot place
+    No more buildings can stand on this map.                       DENIED      OWN               Cannot place
+    %s placed a %s (%d credits). Build it up                       BUILDING    INFO              Frame placed
+    Only your side's commander, at his truck, razes                DENIED      OWN               Cannot raze
+    The commander kept the %s.                                     BUILDING    INFO              Raze cancelled
+    %s razed: %d credits back.                                     CREDITS     GOOD|OWN          Razed
+    The commander is razing the %s                                 BUILDING    WARN              Razing
+    The %s is razed: %d credits back.                              CREDITS     INFO              Razed
+    This server's match mode cannot place it.                      DENIED      OWN               Cannot place
+    An Engineer places the defences, from the construction kit     DENIED      OWN               Engineers only
+    Research finished: %s.                                         RESEARCH    GOOD              Research done
+    Only the commander starts research, at his command truck.      DENIED      OWN               Commander only
+    The commander cancelled %s: %d credits back.                   RESEARCH    INFO              Research cancelled
+    Research started: %s (%d s).                                   RESEARCH    INFO              Research started
+    Your kit carries no demolition charges.                        DENIED      OWN               No charges
+    You have no demolition charge left.                            DENIED      OWN               No charges
+    Aim at an enemy building to plant a charge.                    DENIED      OWN               Demolition
+    Charge planted on the %s: %.0f s. Get clear.                   DEMOLITION  WARN|OWN          Charge planted
+    A demolition charge is on your %s!                             DEMOLITION  ALERT             Demolition charge
+    Your commander places the buildings and engineers the defences DENIED      OWN               Cannot build
+    Only the commander razes, at his command truck.                DENIED      OWN               Commander only
+    Aim at one of your side's buildings, frames or barricades.     DENIED      OWN               Raze
+    Hold E on it (or swing the build tool) to build it up          BUILDING    OWN               Build it up
+    Your %s was destroyed. (chat, the side)                        BUILDING    WARN / INFO|GOOD  Building lost / Enemy building destroyed
+    A command truck was destroyed. (chat, everyone)                TRUCK       ALERT / WARN|GOOD Truck destroyed / Enemy truck destroyed
+    BUILDING / REPAIRING %s  nn% (HUD text or H9 banner)           live bar 0  INFO              Building the %s / Repairing the %s
+    %s (%d cr): <verdict> (HUD text or H9 banner, the ghost)       live bar 2  INFO|GOOD / WARN  (the verdict)
+  st_factory
+    Only the commander buys vehicles: request one with .request    DENIED      OWN               Commander only
+    Vehicles are bought while the match is in play.                DENIED      OWN               Not now
+    %s cannot be built: %s.                                        DENIED      OWN               Cannot build
+    [STRATEGY] %s", text                                           DENIED      OWN               Factory
+    The pool cannot pay %d for the %s above the respawn reserve.   CREDITS     WARN|OWN          Not enough credits
+    Every queue is full.                                           DENIED      OWN               Queue full
+    The commander ordered a %s for %s (%d credits, %d s).          FACTORY     INFO              Vehicle ordered
+    The commander ordered a %s (%d credits, %d s).                 FACTORY     INFO              Vehicle ordered
+    The factory fell: the %s's %d credits are back in the pool.    CREDITS     WARN              Order lost
+    The new command truck could not be made: %d credits are back   TRUCK       WARN              Truck order failed
+    The %s could not roll out: %d credits are back in the pool.    FACTORY     WARN              Order failed
+    A %s rolled out of the factory for %s: it is his for           FACTORY     GOOD              Vehicle ready
+    Your %s is on the factory's pad.                               FACTORY     GOOD|OWN          Your vehicle
+    A %s rolled out of the factory.                                FACTORY     GOOD              Vehicle ready
+    Vehicles are requested while the match is in play.             DENIED      OWN               Not now
+    You are the commander: order it from .factory.                 DENIED      OWN               Request
+    Your side has no finished Vehicle Factory.                     DENIED      OWN               No factory
+    You have a request waiting already.                            DENIED      OWN               Request
+    Your request for %s%s (%d credits) went to the commander.      REQUEST     OWN               Request sent
+    Too many requests wait already.                                DENIED      OWN               Request
+    The commander turned down your request for %s.                 REQUEST     WARN|OWN          Request denied
+    Request denied.                                                REQUEST     OWN               Request denied
+    Your request for %s lapsed.                                    REQUEST     OWN               Request lapsed
+    That vehicle cannot be refitted.                               DENIED      OWN               Refit
+    A refit keeps the chassis and changes the design               DENIED      OWN               Refit
+    Park the vehicle on a Repair Depot's or a factory's pad, stopp DENIED      OWN               Refit
+    %s cannot be fitted: %s.                                       DENIED      OWN               Refit
+    It is being refitted already.                                  DENIED      OWN               Refit
+    A %s is being refitted to %s (%d credits back to the pool).    FACTORY     INFO              Refit
+    That vehicle cannot be refitted now.                           DENIED      OWN               Refit
+    The vehicle has left the pad.                                  DENIED      OWN               Refit
+    The pool cannot pay %d for the refit above the respawn reserve CREDITS     WARN|OWN          Not enough credits
+    The commander paid %d for a refit of a %s to %s.               FACTORY     INFO              Refit ordered
+    The refit failed: the vehicle could not be made again.         FACTORY     WARN              Refit failed
+    The refit is done: a %s stands on the pad.                     FACTORY     GOOD              Refit done
+    This vehicle is %s's for %.0f more seconds.                    DENIED      OWN               Reserved
+    Join a side first.                                             DENIED      OWN               No side
+    No design called %s: buggy, apc, light                         DENIED      OWN               No such design
+    The commander answers the requests.                            DENIED      OWN               Commander only
+    No request is waiting.                                         DENIED      OWN               No request
+    Sit in the vehicle, or stand at it, on a Repair Depot's or a f DENIED      OWN               Refit
+    A design needs a name (letters, digits, spaces).               DENIED      OWN               Design
+    Only the commander saves designs.                              DENIED      OWN               Commander only
+    It cannot be saved: %s.                                        DENIED      OWN               Design
+    That design is in the library already.                         DENIED      OWN               Design
+    A design of that name is in the library already.               DENIED      OWN               Design
+    The library is full (%d designs): delete one first.            DENIED      OWN               Library full
+    The commander saved the design %s to the library               FACTORY     INFO              Design saved
+    The stock designs cannot be deleted; only the commander        DENIED      OWN               Design
+    The commander deleted the design %s from the library.          FACTORY     INFO              Design deleted
+    A new truck is on order already.                               DENIED      OWN               Truck
+    It needs a finished Vehicle Factory with room in its queue.    DENIED      OWN               Truck
+    The pool cannot pay %d for a new truck.                        CREDITS     WARN|OWN          Not enough credits
+    The commander ordered a new command truck (%d credits).        TRUCK       INFO              Truck ordered
+    Type the design's name                                         FACTORY     OWN               Design
+    %s requests %s (%d cr) .approve / .deny (HUD text to the comma REQUEST     WARN|OWN          Vehicle request
+  st_zones
+    %s lost zone %c (%s) to %s. (chat, everyone)                   ZONE        WARN / INFO|GOOD  Zone lost / Zone broken
+    %s took zone %c (%s) -- %s holds %d of %d. (chat, everyone)    ZONE        INFO|GOOD / WARN  Zone captured / Enemy took a zone
+    (new) an enemy begins to take a held zone                      ZONE        WARN              Zone under attack
+    ZONE %c ... nn% (HUD text or H9 bar, in the zone)              live bar 1  INFO / WARN       (the zone's state)
+  st_vehicles
+    [ST] Our %s was destroyed (by %s). (chat, the side)            VEHICLE     WARN / INFO|GOOD  Vehicle lost / Enemy vehicle destroyed
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------

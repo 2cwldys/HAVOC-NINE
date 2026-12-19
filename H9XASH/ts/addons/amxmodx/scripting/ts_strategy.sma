@@ -268,6 +268,7 @@ new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
 new g_cv_mark_life, g_cv_mark_merge;
 
 new g_hud_sync;
+new g_msg_note;     // H9StNote: the notices, the status panel and the live bars (STRATEGY.txt 15.10)
 new g_msg_cash;                  // the game's TSCash (cash_tick), 0 until found
 new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
 
@@ -336,6 +337,9 @@ public plugin_natives()
 	register_native("st_respawn_mode",      "nat_respawn_mode");
 	register_native("st_spawn_choice",      "nat_spawn_choice");
 	register_native("st_spawn_choose",      "nat_spawn_choose");
+	register_native("st_notify",            "nat_notify");
+	register_native("st_notify_progress",   "nat_notify_progress");
+	register_native("st_notify_has",        "nat_notify_has");
 }
 
 public native_filter(const name[], index, trap)
@@ -452,6 +456,8 @@ public plugin_init()
 	g_fw_mark_removed = CreateMultiForward("st_mark_removed", ET_IGNORE, FP_CELL, FP_CELL);
 
 	g_hud_sync = CreateHudSyncObj();
+	// a plugin's own message: begun with EngFunc_MessageBegin, never message_begin (docs\PITFALLS.txt 2)
+	g_msg_note = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
 }
 
 public plugin_cfg()
@@ -1160,7 +1166,7 @@ public task_vote_open()
 	}
 	open_vote(1, false);
 	open_vote(2, false);
-	chat_all("[STRATEGY] Vote for your side's commander (.vote). Stand for it with .volunteer.");
+	note(ST_TO_ALL, ST_NK_VOTE, ST_NL_WARN, 0, "Commander vote", "", "Vote for your side's commander (.vote). Stand for it with .volunteer.");
 }
 
 /// The countdown: the pools are set as it starts (4.3, 4.4).
@@ -1207,7 +1213,7 @@ start_play()
 		new ret;
 		ExecuteForward(g_fw_start, ret);
 	}
-	chat_all("[STRATEGY] The match is on.");
+	note(ST_TO_ALL, ST_NK_MATCH, ST_NF_GOOD, 0, "Match on", "", "The match is on.");
 }
 
 /* ---- sides and players --------------------------------------------------------------------- */
@@ -1414,7 +1420,7 @@ commander_lost(side, const why[], bool:bar)
 	}
 	if (g_phase == ST_PHASE_VOTE || g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
 	{
-		chat_side(side, "[STRATEGY] Your commander %s %s. Stand for it with .volunteer.", name, why);
+		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Commander gone", "", "Your commander %s %s. Stand for it with .volunteer.", name, why);
 		open_vote(side, true);
 	}
 }
@@ -1552,12 +1558,12 @@ vote_check(side, bool:final)
 			g_vote_stage[side] = VS_DRAFT;
 			g_vote_end[side] = get_gametime() + float(get_pcvar_num(g_cv_draft_time));
 			clear_votes(side);
-			chat_side(side, "[STRATEGY] Nobody stood for commander: vote for anyone of your side (.vote).");
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "Nobody stood for commander: vote for anyone of your side (.vote).");
 			show_vote_menus(side);
 			return;
 		}
 		g_vote_stage[side] = VS_NONE;
-		chat_side(side, "[STRATEGY] Nobody was chosen: the chair is empty. Any of you can take it with .command.");
+		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Chair empty", "", "Nobody was chosen: the chair is empty. Any of you can take it with .command.");
 		log_amx("[STRATEGY] side %d: the commander's chair is empty.", side);
 		after_vote();
 		return;
@@ -1575,8 +1581,8 @@ vote_check(side, bool:final)
 	}
 	new name[32];
 	get_user_name(who, name, charsmax(name));
-	chat_side(side, "[STRATEGY] Commander: %s (%d vote(s)).", name, votes[pick]);
-	chat_side(3 - side, "[STRATEGY] The enemy's commander: %s.", name);
+	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "Commander elected", "", "Commander: %s (%d vote(s)).", name, votes[pick]);
+	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
 	log_amx("[STRATEGY] side %d commander: %s (%d vote(s) of %d human(s)).", side, name, votes[pick], side_humans(side));
 	after_vote();
 }
@@ -1657,14 +1663,14 @@ public vote_menu_pick(id, menu, item)
 	new who = find_player("k", str_to_num(info));
 	if (!who || !candidate_ok(who, side, g_vote_stage[side]))
 	{
-		client_print(id, print_chat, "[STRATEGY] That player can no longer command your side.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Vote", "", "That player can no longer command your side.");
 		vote_menu(id);
 		return PLUGIN_HANDLED;
 	}
 	g_vote_for[id] = who;
 	new wn[32];
 	get_user_name(who, wn, charsmax(wn));
-	client_print(id, print_chat, "[STRATEGY] Your vote: %s.", wn);
+	note(id, ST_NK_VOTE, ST_NF_PERSONAL, 0, "Vote cast", "", "Your vote: %s.", wn);
 	vote_check(side, false);
 	return PLUGIN_HANDLED;
 }
@@ -1678,7 +1684,7 @@ volunteer(id)
 	}
 	if (g_barred[id])
 	{
-		client_print(id, print_chat, "[STRATEGY] You were voted out: you cannot stand in this vote.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot stand", "", "You were voted out: you cannot stand in this vote.");
 		return;
 	}
 	if (!g_volunteer[id])
@@ -1688,12 +1694,12 @@ volunteer(id)
 		get_user_name(id, name, charsmax(name));
 		if (side > 0)
 		{
-			chat_side(side, "[STRATEGY] %s stands for commander.", name);
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_INFO, side, "Volunteer", "# stand for commander", "%s stands for commander.", name);
 		}
 	}
 	else
 	{
-		client_print(id, print_chat, "[STRATEGY] You already stand for commander (.unvolunteer takes it back).");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Volunteer", "", "You already stand for commander (.unvolunteer takes it back).");
 	}
 	if (side > 0 && g_vote_stage[side] != VS_NONE)
 	{
@@ -1720,7 +1726,7 @@ public cmd_unvolunteer(id)
 	if (g_active && g_volunteer[id])
 	{
 		g_volunteer[id] = 0;
-		client_print(id, print_chat, "[STRATEGY] You no longer stand for commander.");
+		note(id, ST_NK_VOTE, ST_NF_PERSONAL, 0, "Volunteer", "", "You no longer stand for commander.");
 		for (new v = 1; v < ST_SLOTS; v++)
 		{
 			if (g_vote_for[v] == id)
@@ -1746,23 +1752,23 @@ public cmd_command(id)
 	}
 	if (g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
-		client_print(id, print_chat, "[STRATEGY] In the lobby, stand for commander with .volunteer.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "In the lobby, stand for commander with .volunteer.");
 		return PLUGIN_HANDLED;
 	}
 	if (g_commander[side] || g_vote_stage[side] != VS_NONE)
 	{
-		client_print(id, print_chat, "[STRATEGY] Your side's chair is not empty (a vote decides it: .vote).");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Chair taken", "", "Your side's chair is not empty (a vote decides it: .vote).");
 		return PLUGIN_HANDLED;
 	}
 	if (g_mutinied[id])
 	{
-		client_print(id, print_chat, "[STRATEGY] You were voted out this match: you cannot take the chair.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot command", "", "You were voted out this match: you cannot take the chair.");
 		return PLUGIN_HANDLED;
 	}
 	set_commander(side, id);
 	new name[32];
 	get_user_name(id, name, charsmax(name));
-	chat_side(side, "[STRATEGY] %s takes the empty chair. Commander: %s.", name, name);
+	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "New commander", "", "%s takes the empty chair. Commander: %s.", name, name);
 	return PLUGIN_HANDLED;
 }
 
@@ -1791,7 +1797,7 @@ public cmd_vote(id)
 	}
 	else
 	{
-		client_print(id, print_chat, "[STRATEGY] No vote is open on your side.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No vote", "", "No vote is open on your side.");
 	}
 	return PLUGIN_HANDLED;
 }
@@ -1805,7 +1811,7 @@ public cmd_resign(id)
 	new side = side_of(id);
 	if (!g_active || side < 1 || g_commander[side] != id)
 	{
-		client_print(id, print_chat, "[STRATEGY] You do not command your side.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not commander", "", "You do not command your side.");
 		return PLUGIN_HANDLED;
 	}
 	g_volunteer[id] = 0;
@@ -1834,12 +1840,12 @@ public cmd_mutiny(id)
 	new cmdr = g_commander[side];
 	if (g_phase < ST_PHASE_COUNTDOWN || g_phase > ST_PHASE_PLAY || !cmdr)
 	{
-		client_print(id, print_chat, "[STRATEGY] Your side has no commander to vote out.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "Your side has no commander to vote out.");
 		return PLUGIN_HANDLED;
 	}
 	if (cmdr == id)
 	{
-		client_print(id, print_chat, "[STRATEGY] You are the commander: .resign steps down.");
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "You are the commander: .resign steps down.");
 		return PLUGIN_HANDLED;
 	}
 	new Float:now = get_gametime();
@@ -1851,24 +1857,23 @@ public cmd_mutiny(id)
 	{
 		case ST_MUTINY_OFF:
 		{
-			client_print(id, print_chat, "[STRATEGY] Mutiny votes are off on this server.");
+			note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "Mutiny votes are off on this server.");
 		}
 		case ST_MUTINY_FEW:
 		{
-			client_print(id, print_chat, "[STRATEGY] Your side has too few people for a mutiny vote.");
+			note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "Your side has too few people for a mutiny vote.");
 		}
 		case ST_MUTINY_GRACE:
 		{
-			client_print(id, print_chat, "[STRATEGY] The commander has just taken over: a mutiny can start in %d second(s).",
-				max(get_pcvar_num(g_cv_mut_grace) - term, 1));
+			note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "The commander has just taken over: a mutiny can start in %d second(s).", max(get_pcvar_num(g_cv_mut_grace) - term, 1));
 		}
 		case ST_MUTINY_SIDE:
 		{
-			client_print(id, print_chat, "[STRATEGY] The last mutiny failed: another can start in %d second(s).", floatround(g_mut_next[side] - now, floatround_ceil));
+			note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "The last mutiny failed: another can start in %d second(s).", floatround(g_mut_next[side] - now, floatround_ceil));
 		}
 		case ST_MUTINY_PLAYER:
 		{
-			client_print(id, print_chat, "[STRATEGY] You started a mutiny not long ago: again in %d second(s).", floatround(g_mut_pnext[id] - now, floatround_ceil));
+			note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "You started a mutiny not long ago: again in %d second(s).", floatround(g_mut_pnext[id] - now, floatround_ceil));
 		}
 	}
 	if (why != ST_MUTINY_OK)
@@ -1895,7 +1900,7 @@ public cmd_mutiny(id)
 	new name[32], cname[32];
 	get_user_name(id, name, charsmax(name));
 	get_user_name(cmdr, cname, charsmax(cname));
-	chat_side(side, "[STRATEGY] %s starts a mutiny: vote %s out? (.vote)", name, cname);
+	note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_ALERT, side, "Mutiny vote", "", "%s starts a mutiny: vote %s out? (.vote)", name, cname);
 	if (mutiny_check(side, false))
 	{
 		return PLUGIN_HANDLED;
@@ -1999,8 +2004,8 @@ bool:mutiny_check(side, bool:final)
 	else
 	{
 		g_mut_next[side] = get_gametime() + float(max(get_pcvar_num(g_cv_mut_cool), 0));
-		chat_side_but(side, cmdr, "[STRATEGY] The mutiny failed.");
-		client_print(cmdr, print_chat, "[STRATEGY] A mutiny against you failed: %d yes, %d no, of %d.", yes, no, voters);
+		note_to(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_INFO, side, "Mutiny failed", "", "The mutiny failed.", cmdr);
+		note(cmdr, ST_NK_VOTE, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Mutiny failed", "", "A mutiny against you failed: %d yes, %d no, of %d.", yes, no, voters);
 	}
 	return true;
 }
@@ -2390,11 +2395,34 @@ finish(winner, reasons)
 		new who[48];
 		side_name(winner, who, charsmax(who));
 		strtoupper(who);
-		chat_all("[STRATEGY] %s HOLDS THE WASTELAND: %s.", who, why);
+		// each side its own news: the winners' victory, the losers' defeat; anyone else the line
+		new line[192];
+		formatex(line, charsmax(line), "%s HOLDS THE WASTELAND: %s.", who, why);
+		new maxp = get_maxplayers();
+		for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+		{
+			if (!is_human(id))
+			{
+				continue;
+			}
+			new s = side_of(id);
+			if (s == winner)
+			{
+				note_one(id, ST_NK_MATCH, ST_NL_ALERT | ST_NF_GOOD, winner, "Victory", "", line);
+			}
+			else if (s == 3 - winner)
+			{
+				note_one(id, ST_NK_MATCH, ST_NL_ALERT, winner, "Defeat", "", line);
+			}
+			else
+			{
+				note_one(id, ST_NK_MATCH, ST_NL_WARN, winner, "Match over", "", line);
+			}
+		}
 	}
 	else
 	{
-		chat_all("[STRATEGY] A draw: %s.", why);
+		note(ST_TO_ALL, ST_NK_MATCH, ST_NL_WARN, 0, "Draw", "", "A draw: %s.", why);
 	}
 	log_amx("[STRATEGY] match over on %s: winner %d (%s).", g_mapname, winner, why);
 	tsm_end_round(winner);
@@ -2514,15 +2542,15 @@ respawn_update(side)
 	}
 	if (open)
 	{
-		chat_side(side, "[STRATEGY] Your side respawns again.");
+		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NF_GOOD, side, "Respawns back", "", "Your side respawns again.");
 	}
 	else if (!barracks_ready(side))
 	{
-		chat_side(side, "[STRATEGY] Your side has no barracks: nobody respawns until one is built.");
+		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "No respawns", "", "Your side has no barracks: nobody respawns until one is built.");
 	}
 	else
 	{
-		chat_side(side, "[STRATEGY] Your side cannot pay for a respawn (%d credits): nobody respawns until money comes in.", respawn_cost());
+		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "No respawns", "", "Your side cannot pay for a respawn (%d credits): nobody respawns until money comes in.", respawn_cost());
 	}
 }
 
@@ -2561,11 +2589,11 @@ public tsm_armed(id)
 	{
 		if (!h)
 		{
-			client_print(id, print_chat, "[STRATEGY] Your side has no barracks: you wait until one is built.");
+			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your side has no barracks: you wait until one is built.");
 		}
 		else
 		{
-			client_print(id, print_chat, "[STRATEGY] Your side cannot pay for your respawn (%d credits): you wait.", cost);
+			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your side cannot pay for your respawn (%d credits): you wait.", cost);
 		}
 		user_kill(id, 1);
 		g_was_dead[id] = true;
@@ -2683,18 +2711,18 @@ bool:choose_spawn(id, h)
 	if (h == 0)
 	{
 		g_spawn_choice[id] = 0;
-		client_print(id, print_chat, "[STRATEGY] You respawn at your side's first barracks.");
+		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at your side's first barracks.");
 		return true;
 	}
 	if (!spawn_usable(h, side))
 	{
-		client_print(id, print_chat, "[STRATEGY] Spawn point %d is not one of your side's, or cannot take anybody now.", h);
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Respawn point", "", "Spawn point %d is not one of your side's, or cannot take anybody now.", h);
 		return false;
 	}
 	g_spawn_choice[id] = h;
 	new kind[16];
 	spawn_kind_name(g_sp_kind[h], kind, charsmax(kind));
-	client_print(id, print_chat, "[STRATEGY] You respawn at the %s %d.", kind, h);
+	note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s %d.", kind, h);
 	return true;
 }
 
@@ -3274,42 +3302,210 @@ hud_tick(Float:now)
 				len += formatex(text[len], charsmax(text) - len, "^n%s: TOTAL VICTORY IN %d:%02d", who, left / 60, left % 60);
 			}
 		}
+		if (note_status(id, s, now))
+		{
+			continue; // his game draws the status panel (15.10): no HUD text
+		}
 		set_hudmessage(200, 170, 255, 0.02, 0.22, 0, 0.0, 1.1, 0.0, 0.1, -1);
 		ShowSyncHudMsg(id, g_hud_sync, "%s", text);
 	}
 }
 
-chat_all(const fmt[], any:...)
+/* ---- the notices (STRATEGY.txt 15.10): H9StNote to a game whose userinfo says _h9stn 1, the old line to any other ---------- */
+
+#define NOTE_OP_NOTE      1
+#define NOTE_OP_STATUS    3
+#define NOTE_OP_PROGRESS  4
+#define NOTE_TITLE        32
+#define NOTE_DETAIL       101   // what fits the message's 192 bytes with a title and a plural
+#define NOTE_PLURAL       49
+
+/// A human whose game shows the notices.
+bool:note_has(id)
 {
-	new msg[192];
-	vformat(msg, charsmax(msg), fmt, 2);
-	client_print(0, print_chat, "%s", msg);
+	if (!g_msg_note || id < 1 || id > get_maxplayers() || !is_human(id))
+	{
+		return false;
+	}
+	new info[4];
+	get_user_info(id, "_h9stn", info, charsmax(info));
+	return info[0] == '1';
 }
 
-chat_side(side, const fmt[], any:...)
+/// One player: the popup, or the old line. 1 when he got the popup.
+note_one(id, kind, flags, side, const title[], const plural[], const detail[])
 {
-	new msg[192];
-	vformat(msg, charsmax(msg), fmt, 3);
-	new maxp = get_maxplayers();
-	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	if (!is_human(id))
 	{
-		if (is_human(id) && side_of(id) == side)
-		{
-			client_print(id, print_chat, "%s", msg);
-		}
+		return 0;
 	}
+	if (note_has(id))
+	{
+		new t[NOTE_TITLE], d[NOTE_DETAIL], p[NOTE_PLURAL];
+		copy(t, charsmax(t), title);
+		copy(d, charsmax(d), detail);
+		copy(p, charsmax(p), plural);
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(NOTE_OP_NOTE);
+		write_byte(kind);
+		write_byte(flags & 15);
+		write_byte(clamp(side, 0, 2));
+		write_string(t);
+		write_string(d);
+		write_string(p);
+		message_end();
+		return 1;
+	}
+	if (flags & ST_NF_CENTRE)
+	{
+		client_print(id, print_center, "%s", detail);
+	}
+	else if (flags & ST_NF_BARE)
+	{
+		client_print(id, print_chat, "%s", detail);
+	}
+	else
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", detail);
+	}
+	return 0;
 }
 
-chat_side_but(side, skip, const msg[])
+/// To a player, a side (ST_TO_SIDE), or everyone; skip leaves one out. Returns how many got the popup.
+note_to(to, kind, flags, side, const title[], const plural[], const detail[], skip = 0)
 {
-	new maxp = get_maxplayers();
+	if (to >= 1 && to < ST_SLOTS)
+	{
+		return note_one(to, kind, flags, side, title, plural, detail);
+	}
+	new n = 0, maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
-		if (id != skip && is_human(id) && side_of(id) == side)
+		if (id == skip || !is_human(id))
 		{
-			client_print(id, print_chat, "%s", msg);
+			continue;
+		}
+		if (to == ST_TO_ALL || (to > 1000 && side_of(id) == to - 1000))
+		{
+			n += note_one(id, kind, flags, side, title, plural, detail);
 		}
 	}
+	return n;
+}
+
+/// note_to with a format.
+note(to, kind, flags, side, const title[], const plural[], const fmt[], any:...)
+{
+	new detail[192];
+	vformat(detail, charsmax(detail), fmt, 8);
+	return note_to(to, kind, flags, side, title, plural, detail);
+}
+
+w_note_short(v)
+{
+	write_byte(v & 255);
+	write_byte((v >> 8) & 255);
+}
+
+/// The side's status panel for an H9 game (15.10): what hud_tick prints as text. True when it was sent.
+bool:note_status(id, s, Float:now)
+{
+	if (!note_has(id))
+	{
+		return false;
+	}
+	new f = 0;
+	if (g_commander[s] == id)
+	{
+		f |= 1;
+	}
+	if (g_resp_mode == ST_RESPAWN_TICKETS)
+	{
+		f |= 2;
+	}
+	if (!g_resp_open[s] && g_phase == ST_PHASE_PLAY)
+	{
+		f |= barracks_ready(s) ? 8 : 4;
+	}
+	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
+	new holds[3] = {-1, -1, -1};
+	for (new t = 1; t <= 2; t++)
+	{
+		if (g_hold[t] > 0 && hold > 0)
+		{
+			holds[t] = max(hold - g_hold[t], 0);
+		}
+	}
+	new cname[32];
+	if (g_commander[s])
+	{
+		get_user_name(g_commander[s], cname, charsmax(cname));
+	}
+	new pool = g_pool[s];
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(NOTE_OP_STATUS);
+	write_byte(s);
+	write_byte(f);
+	write_byte(pool & 255);
+	write_byte((pool >> 8) & 255);
+	write_byte((pool >> 16) & 255);
+	write_byte((pool >> 24) & 255);
+	new zall = max(g_zone_n, zones_of(s) + zones_of(3 - s)), nall = max(g_node_n, nodes_of(s) + nodes_of(3 - s));
+	write_byte(clamp(zones_of(s), 0, 255));
+	write_byte(clamp(zones_of(3 - s), 0, 255));
+	write_byte(clamp(zall, 0, 255));
+	write_byte(clamp(nodes_of(s), 0, 255));
+	write_byte(clamp(nodes_of(3 - s), 0, 255));
+	write_byte(clamp(nall, 0, 255));
+	w_note_short(g_resp_mode == ST_RESPAWN_TICKETS ? clamp(tsm_pool_get(s), 0, 32767) : 0);
+	w_note_short(g_vote_stage[s] != VS_NONE ? clamp(floatround(g_vote_end[s] - now), 0, 32767) : 0);
+	w_note_short(g_mut_open[s] ? clamp(floatround(g_mut_end[s] - now), 0, 32767) : 0);
+	w_note_short(holds[s]);
+	w_note_short(holds[3 - s]);
+	write_string(cname);
+	message_end();
+	return true;
+}
+
+public nat_notify(plugin, params)
+{
+	if (!g_active || params < 7)
+	{
+		return 0;
+	}
+	new title[NOTE_TITLE], plural[NOTE_PLURAL], detail[192];
+	get_string(5, title, charsmax(title));
+	get_string(6, plural, charsmax(plural));
+	vdformat(detail, charsmax(detail), 7, 8);
+	return note_to(get_param(1), get_param(2), get_param(3), get_param(4), title, plural, detail);
+}
+
+public bool:nat_notify_progress(plugin, params)
+{
+	new id = get_param(1);
+	if (!g_active || params < 7 || !note_has(id))
+	{
+		return false;
+	}
+	new slot = get_param(2), permille = get_param(5);
+	new text[72];
+	vdformat(text, charsmax(text), 7, 8);
+	new tenths = clamp(floatround(get_param_f(6) * 10.0), 1, 255);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(NOTE_OP_PROGRESS);
+	write_byte(clamp(slot, 0, 3));
+	write_byte(get_param(3));
+	write_byte(get_param(4) & (3 | ST_NF_GOOD));
+	w_note_short(permille < 0 ? -1 : clamp(permille, 0, 1000));
+	write_byte(tenths);
+	write_string(text);
+	message_end();
+	return true;
+}
+
+public bool:nat_notify_has(plugin, params)
+{
+	return note_has(get_param(1));
 }
 
 /* ---- the admin's commands --------------------------------------------------------------------------- */

@@ -91,6 +91,7 @@ new g_owner[ST_MAX_ZONES + 1];          // who holds it, as this plugin last rep
 new g_prog[ST_MAX_ZONES + 1];           // -full .. +full (include\st_field.inc)
 new g_state[ST_MAX_ZONES + 1];          // TSB_QUIET, TSB_TAKING, TSB_CONTESTED (TSB_OFF out of play)
 new g_taker[ST_MAX_ZONES + 1];          // the side moving it while g_state is TSB_TAKING
+new Float:g_warned[ST_MAX_ZONES + 1]; // when the holders were last told their zone is being taken (STRATEGY.txt 15.10)
 new g_told_taker[ST_MAX_ZONES + 1];     // the taker last reported to the core
 new g_told_prog[ST_MAX_ZONES + 1];      // and the progress (0-100, -1 idle)
 new g_block[ST_MAX_ZONES + 1];          // why the side inside does not move it (ST_CAPB_*)
@@ -669,6 +670,14 @@ set_state(z, value, taker)
 	// The core's taker: the side moving a zone it does not hold (its own side winning it back takes nothing).
 	new told = (value == TSB_TAKING && taker != g_owner[z]) ? taker : 0;
 	new progress = told ? taking_pct(z, told) : -1;
+	if (told && told != g_told_taker[z] && (g_owner[z] == 1 || g_owner[z] == 2) && get_gametime() >= g_warned[z])
+	{
+		// the holders hear that the enemy is taking their zone, once in 30 s a zone
+		g_warned[z] = get_gametime() + 30.0;
+		new tname[24];
+		side_name(told, tname, charsmax(tname));
+		st_notify(ST_TO_SIDE(g_owner[z]), ST_NK_ZONE, ST_NL_WARN, told, "Zone under attack", "", "%s are taking zone %c (%s).", tname, g_letter[z], g_name[z]);
+	}
 	if (told != g_told_taker[z] || progress != g_told_prog[z])
 	{
 		g_told_taker[z] = told;
@@ -710,7 +719,11 @@ lose(z, taker)
 	new sname[24], tname[24];
 	side_name(old, sname, charsmax(sname));
 	side_name(taker, tname, charsmax(tname));
-	client_print(0, print_chat, "[STRATEGY] %s lost zone %c (%s) to %s.", sname, g_letter[z], g_name[z], tname);
+	// the holders lost it, the takers broke it; anyone else the line
+	new line[128];
+	formatex(line, charsmax(line), "%s lost zone %c (%s) to %s.", sname, g_letter[z], g_name[z], tname);
+	st_notify(ST_TO_SIDE(old), ST_NK_ZONE, ST_NL_WARN, taker, "Zone lost", "", "%s", line);
+	st_notify(ST_TO_SIDE(taker), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, taker, "Zone broken", "", "%s", line);
 	if (g_ring[z] > 0 && pev_valid(g_ring[z]))
 	{
 		emit_sound(g_ring[z], CHAN_AUTO, ZN_SND_LOST, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
@@ -772,8 +785,11 @@ take(z, side, const players[], pnum)
 	}
 	new sname[24];
 	side_name(side, sname, charsmax(sname));
-	client_print(0, print_chat, "[STRATEGY] %s took zone %c (%s) -- %s holds %d of %d.", first[0] ? first : sname, g_letter[z], g_name[z],
-		sname, held, g_zone_n);
+	new line[160];
+	formatex(line, charsmax(line), "%s took zone %c (%s) -- %s holds %d of %d.", first[0] ? first : sname, g_letter[z], g_name[z], sname, held,
+		g_zone_n);
+	st_notify(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, side, "Zone captured", "", "%s", line);
+	st_notify(ST_TO_SIDE(3 - side), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
 }
 
 /// Each human standing in a zone sees it: the taker's bar, contested, or why nothing moves.
@@ -785,7 +801,7 @@ bars(z, const players[], pnum)
 	}
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new pct = St_CapPercent(g_prog[z], full);
-	new text[80], r = 255, g = 220, b = 80;
+	new text[80], r = 255, g = 220, b = 80, live = ST_NL_WARN;
 	if (g_state[z] == TSB_CONTESTED)
 	{
 		formatex(text, charsmax(text), "ZONE %c IS CONTESTED", g_letter[z]);
@@ -796,6 +812,7 @@ bars(z, const players[], pnum)
 		side_name(g_taker[z], sname, charsmax(sname));
 		strtoupper(sname);
 		formatex(text, charsmax(text), "ZONE %c -- %s TAKING IT", g_letter[z], sname);
+		live = ST_NL_INFO;
 		if (g_taker[z] == 1)
 		{
 			r = 0; g = 170; b = 255;
@@ -837,7 +854,11 @@ bars(z, const players[], pnum)
 		{
 			continue;
 		}
-		if (h9vgui_supported(id))
+		if (st_notify_progress(id, ST_LIVE_ZONE, ST_NK_ZONE, live, g_state[z] == TSB_TAKING ? pct * 10 : -1, 0.6, "%s", text))
+		{
+			// the live bar under the crosshair (STRATEGY.txt 15.10)
+		}
+		else if (h9vgui_supported(id))
 		{
 			h9vgui_notice_bar(id, "stz.cap", text, pct * 10, 0.6, r, g, b);
 		}
