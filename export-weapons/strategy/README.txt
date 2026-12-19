@@ -139,6 +139,29 @@ ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where 
                     a rail; a yellow knuckle-boom crane reaching out over the bay. The bay: a flat apron in front with the parking
                     box (the side's colour, hazard corners, chevrons, a stencil) centred on ST_DEPOT_PAD (240), sized for the tank
                     (316 x 196 inside: its hull 301 x 171; the gun reaches over the apron's end). 494 x 244 x 175 overall. 1944 triangles.
+  st_radar.mdl      Radar Mast. 105 x 90, 224 tall. Plinth, an equipment shelter (clad steel, air unit, whip, door, side-coloured eave band and
+                    badge) and two cabinets beside the foot, a tapering lattice mast (four legs, rungs, X bracing, aviation orange bands)
+                    whose AXIS IS THE MODEL ORIGIN, ladder on -x, a platform near the top, a cable run, two fullbright lamps on arms and a
+                    turntable flange whose top is z 224. 2800 triangles. Nine skin families.
+  st_radar_dish.mdl The rotating antenna (a separate model; the plugin spins it about z). Origin = its rotation axis at its mounting
+                    flange (z 0 = the mast's z 224). A curved slotted-bar reflector (concave to +x, middle 4 behind the axis) on a truss
+                    backing, a feed horn on four struts, side-coloured edge strips. 46 x 101 (inside radius 52 about the axis), 47.5
+                    tall. 1396 triangles. Nine skin families (the mast's skin number).
+  st_helipad.mdl    Helipad. Deck 480 x 480, top at z 4; steel plate, touchdown circle and H (pale), side-coloured band and corner marks,
+                    hazard edges, 32 fullbright edge lamps, tie-down rings. Props only in the corners (all outside radius 250): windsock
+                    (110 tall) +x+y, lit fuel bowser -x+y, crates +x-y, fire point -x-y. 2076 triangles. Nine skin families.
+  st_rtower.mdl     Rocket Tower. 68 x 68, 96 tall. Sandbag ring, armoured octagonal pedestal braced to a foot plate, turntable, launcher pod
+                    facing +x (2 x 2 tubes, dark mouths at x 30, z 70 and 84), seeker block on top, side-coloured armour plates and badge.
+                    1676 triangles. Nine skin families.
+FORTIFICATIONS (build\fortify.mjs, node buildings\models.mjs writes them too): barricades with THREE skins, stage only (0 intact, 1 damaged,
+2 wrecked), like build\barricades.mjs.
+  st_razorwire.mdl  125.5 x 29 x 40 (x -62.8..62.8). Two concertina coils (radius 13 and 6.5 along x) on three X-section pickets, barbs.
+                    3204 triangles.
+  st_gate.mdl       128 x 16 x 88. Two steel posts (hazard band, to 88), two framed corrugated leaves 57 wide, z 4..80, a brace, latch, GATE
+                    stencil. 688 triangles.
+  st_gate_open.mdl  The same posts, both leaves swung 90 degrees about their hinges toward +y (128 x 64.7 x 88). 688 triangles.
+  st_platform.mdl   Watch Platform. 128 x 128, 136 tall (rim). Four posts braced in X, plank deck (top z 96), plate rim 40 above it with a
+                    40 wide gap on -x, a ladder on the -x face at y 0 (ground to the deck, grab rails to 112). 992 triangles.
   st_charge.mdl     16 long, 12 wide, 9 tall. Demolition block charge with a fullbright red lamp. NOT loaded by st_build (see below).
 Each building model is 3 to 5 MB: nine skin families of 256-square textures (a few smaller ones, and the lit glass and lamps
 one picture for every family). The buildings and barricades use build\lib.mjs's packed layout: each texture laid out on its own
@@ -165,6 +188,10 @@ SIZES AGAINST st_build's collision boxes (g_khx, g_khy, g_khz in st_build.sma: h
            crane runway (186 up) stand outside the box on purpose; so do the roof's teeth, vents and stacks above 176.
   depot    64 112 100: the service yard. The bay in front (flat, driven on: the vehicles park on it) and the crane's jib
            (overhead) stand outside the box on purpose.
+  radar    48 40 224 (the mast 105 x 90 x 224 incl. shelter; the dish adds nothing to the box: it turns above z 224).
+  helipad  240 240 4 (the deck; the windsock to 110 and the corner props stand above/outside the 4 high box on purpose).
+  rtower   32 32 96 (the model 68 x 68: the sandbag ring and tube mouths stand slightly outside).
+  razorwire 64 16 40 (coil barbs to y +-14.7); gate 64 8 80 (posts to 88 and 16 deep stand outside); platform 64 64 96 (rim to 136).
 
 Building (run from the repository root)
   node export-weapons\strategy\buildings\models.mjs     the buildings into ts\models\h9\strategy\
