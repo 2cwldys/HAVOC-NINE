@@ -26401,7 +26401,8 @@ bool:run_cannot_end()
 /// Called every second by task_tick.
 ///  - A round's or match's end that has stood tsm_end_watchdog seconds with nothing pending to leave it is
 ///    forced back to warmup.
-///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run.
+///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run; with nobody on
+///    either side at all it goes back to warmup instead, the map kept (never a match end, so never a map vote).
 ///  - The side menu's wait for the map vote is counted from its first ask; this ends the count when the vote is over.
 end_watchdog()
 {
@@ -26440,6 +26441,20 @@ end_watchdog()
 		else if (now - g_stranded_since > float(limit))
 		{
 			g_stranded_since = 0.0;
+			if (count_side(1) + count_side(2) == 0)
+			{
+				// Nobody belongs to either side (a server left empty, a match forced live with none): the match is
+				// abandoned and the server goes back to warmup, as when the last player of both sides leaves. It was
+				// not played to its end, so no map vote follows and the map stays; the mode is told by the forfeit
+				// forward with no winner (Strategy goes back to its lobby).
+				endpath_log("no-clock run with nobody on either side, abandoned to warmup");
+				all_print("[MATCH] Nobody on either side: back to warmup.");
+				g_state = ST_MATCHEND;
+				schedule_to_warmup("nobody on either side");
+				match_end_reset();
+				match_forfeited(0);
+				return;
+			}
 			endpath_log("no-clock run cannot end by itself and nobody is in play, ending it");
 			end_round(0);
 		}

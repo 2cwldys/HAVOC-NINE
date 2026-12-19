@@ -1119,7 +1119,9 @@ guesses.
   SEEN LIVE (2026-12-18/19, dedicated h9_st_rustwater, a test harness): seven vehicles a side (two tanks, APCs and buggies, an
   artillery piece), msscript soldiers at every wheel through st_units' DRIVE, the AI gunners firing; both sides crossed Furnace Ford,
   ten vehicles were destroyed, a tank of each side reached the other's staging. With no human on a server the match mode keeps the
-  bots spectators (no side), so they take no seat there; on a server with players they do.
+  bots spectators (no side), so they take no seat there; on a server with players they do. That is ts_matchmode's design (a bot
+  joins a side once a human has picked one). A match forced live with nobody on either side goes back to warmup after
+  tsm_end_watchdog seconds and the map stays (it used to be ended, and the map vote then changed the map).
   NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives; the AI gunner lays the gun for it); the pilot sees
   men and other vehicles only by running into them (the step stops it, a stall backs it off); no formation
   driving (each vehicle has its own way).
@@ -1971,6 +1973,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The Barracks' own guards (14.6) are not squads and do not count. A new match clears the queues, the counts and the rally.
   * A BOT COMMANDER (st_squad_bot 1) orders squads itself: every 10 seconds, with nothing queued, when the pool holds twice a squad's
     price above the respawn reserve; its squads attack-move to the nearest zone its side does not hold.
+  * An admin orders one for a side with amx_st_squad <1|2>: the same rules and price, from the pool, with no commander needed.
 
 
 15. THE SCREEN

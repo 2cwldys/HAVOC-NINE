@@ -109,6 +109,7 @@ public plugin_init()
 	register_clcmd("say .squads", "cmd_status");
 	register_clcmd("say_team .squads", "cmd_status");
 	register_concmd("amx_st_squads", "cmd_admin", ADMIN_KICK, "- STRATEGY: each side's squad queue, squad soldiers and rally");
+	register_concmd("amx_st_squad", "cmd_admin_squad", ADMIN_CFG, "<1|2> - STRATEGY: order a squad for a side, paid from its pool");
 	set_task(SQ_TICK, "task_tick", SQ_TASK, _, _, "b");
 }
 
@@ -294,6 +295,31 @@ order_squad(id)
 	new q = g_qn[side]++;
 	g_qcost[side][q] = cost;
 	g_qbarracks[side][q] = barracks_near(side, me);
+	if (q == 0)
+	{
+		start_first(side);
+	}
+	return ST_SQUAD_OK;
+}
+
+/// A squad queued for a side by an admin (amx_st_squad): the rules as the commander's, the price from the pool without a commander.
+admin_squad(side)
+{
+	new list[16];
+	new cost = max(get_pcvar_num(g_cv_cost), 0);
+	new why = St_SquadWhy(in_play(), true, barracks_of(side, list, sizeof(list)), members_alive(side), g_qn[side], size_now(),
+		get_pcvar_num(g_cv_max), St_SquadQueueMost(get_pcvar_num(g_cv_queue)), st_pool_get(side), cost, max(get_cvar_num("st_respawn_reserve"), 0));
+	if (why != ST_SQUAD_OK)
+	{
+		return why;
+	}
+	if (cost > 0)
+	{
+		st_pool_add(side, -cost);
+	}
+	new q = g_qn[side]++;
+	g_qcost[side][q] = cost;
+	g_qbarracks[side][q] = list[0];
 	if (q == 0)
 	{
 		start_first(side);
@@ -666,6 +692,34 @@ public cmd_status(id)
 	client_print(id, print_chat, "[STRATEGY] Squads: %d in the queue (%d%%), %d squad soldiers of %d, group %d, rally %s.", g_qn[side],
 		g_qn[side] ? St_SquadPercent(g_done[side], g_total[side]) : 0, members_alive(side), get_pcvar_num(g_cv_max), g_group[side],
 		g_rally_on[side] ? "set" : "the Barracks");
+	return PLUGIN_HANDLED;
+}
+
+public cmd_admin_squad(id, level, cid)
+{
+	if (!(get_user_flags(id) & level) || !g_have_core || !st_active())
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[4];
+	read_argv(1, arg, charsmax(arg));
+	new side = str_to_num(arg);
+	if (side != 1 && side != 2)
+	{
+		console_print(id, "[ST] amx_st_squad <1|2>");
+		return PLUGIN_HANDLED;
+	}
+	new why = admin_squad(side);
+	if (why == ST_SQUAD_OK)
+	{
+		console_print(id, "[ST] side %d: a squad ordered, %d in the queue.", side, g_qn[side]);
+	}
+	else
+	{
+		new reason[64];
+		why_text(why, reason, charsmax(reason));
+		console_print(id, "[ST] side %d: no squad: %s", side, reason);
+	}
 	return PLUGIN_HANDLED;
 }
 

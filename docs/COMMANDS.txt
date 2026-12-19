@@ -5329,6 +5329,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  soldiers, group and rally
  amx_st_squads                   (admin, ADMIN_KICK) each side's queue,
                                  squad soldiers, group and rally
+ amx_st_squad <1|2>              (admin, ADMIN_CFG) order a squad for a side
+                                 by the commander's rules, paid from its pool,
+                                 with no commander needed (a test)
 
  STRATEGY'S COMMANDER'S VIEW  (st_command.amxx; docs\STRATEGY.txt 15.7)
 
@@ -5351,6 +5354,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  soldiers, group and rally
  amx_st_squads                   (admin, ADMIN_KICK) each side's queue,
                                  squad soldiers, group and rally
+ amx_st_squad <1|2>              (admin, ADMIN_CFG) order a squad for a side
+                                 by the commander's rules, paid from its pool,
+                                 with no commander needed (a test)
 
  STRATEGY'S ORBITAL LANCE  (st_lance.amxx; docs\STRATEGY.txt 9)
 

@@ -286,7 +286,7 @@
     {
       "kind": "amxx",
       "file": "st_squads.amxx",
-      "sha256": "e9d9489fefaae5e1cfb7a852e8a40a5241632a61a57fc0ce877af7630cfbfacb",
+      "sha256": "8e3c642e978f1e5603c671674ee814a6f7cfa0e4488931ad00a20d0c5bace3a7",
       "note": "build 1.74"
     },
     {
@@ -352,7 +352,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "dbf6fcbf707bc0cfd69df0c2de99ebe3813921af26c17bde81ce23148376db90",
+      "sha256": "8440d8e0fd7a3ce5313bbccdea42cf790a922ce6efb252dc4bc6185f64c9d276",
       "note": "build 1.74"
     },
     {
