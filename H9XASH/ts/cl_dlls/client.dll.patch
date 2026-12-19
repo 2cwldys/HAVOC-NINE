@@ -50,8 +50,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
                 the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
                 the build of 2026-12-18, later again, is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 176)
+                the build of 2026-12-19 05:47 is target client alone, a clean export of fix/main-playtest-fixes 5068cb06, cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target client (items 177 to 179)
 Size          : 3083776 bytes
-SHA256        : BA0DA4A222DA5432C1F349EA159012CF081E3A73D4BFEA92525CC9FD88387AFC
+SHA256        : DA8960AD8A344E3E3805A2E63B4305148C6F2340F5BBBCBE43FF6016C133AD14
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2649,3 +2650,26 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    in a game: the owner's bots left blood prints with the build before; the wet prints of other bodies are not confirmed yet.
 
     client.dll MD5 : 56c325560ee77eb675f62668a2a68af7
+
+177. The adventure's inventory title keeps the job: a faction rank shows (2026-12-19; H9ApolloRP\ORIGIN.txt 176)
+   h9_arpinv_draw.h: the title of the adventure's window (MSInv head) put the character's class, level and power and the credits in
+   the job's place and left the job out, so a faction rank and its title ("Officer, Iron Wolves", which come as the job) never showed
+   on an adventure map. The longest form now keeps the job beside the name ("Deoroot  |  Novice  |  Heavy, level 3, power 87  |
+   CREDITS ..."), and the old line and its shorter forms follow it when the title has no room (FitText over five forms, the carry
+   load's room from the shortest). ARP_Core runs ARP_H9Carry on adventure maps as well, so the load line comes there too.
+   tests: test_arpinv 35603 checks, 0 failed (the adventure title's job line). Not seen in a game yet.
+
+178. No "CL_GetLocalPlayer: client entities are not initialized yet" spam at the menu (2026-12-19)
+   cdll_int.cpp HUD_Frame: H9CtxAnim_Frame, H9RallySnd_Frame and H9Snd_Frame ask the engine for the local player every frame, and
+   HUD_Frame runs at the main menu, while connecting and after a disconnect, where the engine has no client entities and printed the
+   line for every call. The three run only in a game now (GetMaxClients() > 0 and entity 0 there); the other frame hooks are as before.
+
+179. Rain, snow and sand fall on tall maps (2026-12-19)
+   h9_weather_calc.h: Field::REACH, how far each 64-unit column's traces look up for the sky and down for the floor, is 65536 (was
+   8192), a big world's whole height. A map whose sky stood more than 8192 over where players are (a sky 10,240 over a floor near 0)
+   had no open column, so no drop, flake or grain was drawn and no weather sound played there: only the fog showed. The lens drips,
+   the bodies and the far sheets use the same REACH. tests: weather_calc_test "a tall map" (a tracer that honours a line's length; a
+   sky 10,240 up, and a big world's floor to ceiling), ALL PASSED (3 FAIL with 8192); weather_ground_test ALL PASSED. Not seen in a
+   game yet.
+
+    client.dll MD5 : 7616e593eaa369132a227de33a477543
