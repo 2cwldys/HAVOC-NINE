@@ -21,6 +21,9 @@ bool H9Strategy_Active();
 // The x the kill feed's notices end at: left of the radar while it is drawn, else the screen's width (death.cpp).
 int H9Strategy_FeedRight();
 
+// The radar's square on the screen this frame (x y w h); false while it is not drawn. The Strategy notices stack under it (h9_stnote.cpp).
+bool H9Strategy_RadarRect(int& x, int& y, int& w, int& h);
+
 // True while the commander's top-down view is up (h9_commander_view.cpp sets it); the haze is thinned then, and the radar gives way to the
 // view's minimap.
 bool H9Strategy_TopDown();

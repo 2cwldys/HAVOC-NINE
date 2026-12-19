@@ -461,6 +461,16 @@ int H9Strategy_FeedRight()
 	return FeedRight(ScreenWidth, s_bRadarShown, s_box);
 }
 
+bool H9Strategy_RadarRect(int& x, int& y, int& w, int& h)
+{
+	if (!s_bRadarShown)
+		return false;
+	x = s_box.cx - s_box.radius;
+	y = s_box.cy - s_box.radius;
+	w = h = 2 * s_box.radius + 1;
+	return true;
+}
+
 bool H9Strategy_TopDown()
 {
 	return s_bTopDown;

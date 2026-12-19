@@ -1940,4 +1940,33 @@ int H9Vgui_StackBottom()
 {
 	return s_iStackBottom;
 }
+
+// H9: what the H9 VGUI shows this frame (the notices, the server panels, the skinned menu), as screen rects x y w h, for the Strategy
+// notices' column (h9_stnote.cpp), which stands clear of them. Read only.
+int H9Vgui_ShownRects(int (*out)[4], int max)
+{
+	int n = 0;
+	auto take = [&](vgui::Panel* p) {
+		if (!p || !p->isVisible() || n >= max)
+			return;
+		int x, y, w, h;
+		p->getPos(x, y);
+		p->getSize(w, h);
+		if (w <= 0 || h <= 0)
+			return;
+		out[n][0] = x;
+		out[n][1] = y;
+		out[n][2] = w;
+		out[n][3] = h;
+		n++;
+	};
+	if (!s_pParent)
+		return 0;
+	take(s_pMenuPanel);
+	for (int i = 0; i < H9V_MAX_NOTICES; i++)
+		take(s_pNoticePanels[i]);
+	for (int i = 0; i < H9V_MAX_PANELS; i++)
+		take(s_pServerPanels[i]);
+	return n;
+}
 // ---- end H9 VGUI ------------------------------------------------------------------------------

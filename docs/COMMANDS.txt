@@ -5964,6 +5964,36 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (docs\STRATEGY.txt 15.8)
  cl_h9_sttab_state               what the Strategy window holds now (its
                                  tabs, rows and serial), in the console
+ cl_h9_st_notices 0|1            Strategy's notices as popups (1): the side's
+                                 news (a vehicle or building lost, a zone
+                                 taken, research done, the commander, the
+                                 Lance...) as toasts under the radar at the
+                                 right, each an icon, a title and a line, in
+                                 its side's colour, info, warning or alert;
+                                 the same news again counts up ("x3"); the
+                                 side's status (credits, commander, zones,
+                                 refineries, votes) as a panel at the left,
+                                 and live bars under the crosshair (a frame
+                                 built, a zone taken). 0: the old chat and
+                                 centre lines and HUD text. Only in Strategy.
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 15.10)
+ cl_h9_st_notices_sound 0|1      a soft sound for each new notice, by its
+                                 priority (1); 0 silent. H9's client.dll;
+                                 saved
+ cl_h9_st_notices_max <1-6>      the notices on show at once (4); more wait
+                                 in one "more notices" toast and the history.
+                                 H9's client.dll; saved
+ st_notices                      the notices' history: the last 32, newest
+                                 first, where the toasts stand (12 seconds,
+                                 or until said again); in the Strategy window
+                                 N or its NOTICES button. H9's client.dll
+ cl_h9_st_notices_demo           shows sample notices, the status panel and
+                                 two live bars for 25 seconds, on any map, to
+                                 see how they look. H9's client.dll
+ cl_h9_st_notices_state          what the notices have received, merged and
+                                 held back, and the history, in the console.
+                                 H9's client.dll
  cl_h9_veh_chase 0|1             Strategy's vehicles: 0 your view from your
                                  seat's eye, 1 from behind the vehicle (R in a
                                  vehicle switches it). H9's client.dll; saved
@@ -6002,6 +6032,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  radar, markers or team chat (1 while any of
                                  cl_h9_st_radar, cl_h9_st_markers and
                                  cl_h9_teamchat is not 0). H9's client.dll
+ _h9stn                          the userinfo key through which the server
+                                 learns whether this game shows Strategy's
+                                 notices (1 while cl_h9_st_notices is 1); a
+                                 game without it gets the old chat, centre
+                                 and HUD lines. H9's client.dll
  cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
                                  name and its health as a bar (green above
                                  half, yellow, red under a quarter), under the
