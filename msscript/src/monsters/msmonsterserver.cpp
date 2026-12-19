@@ -2685,7 +2685,11 @@ void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 		if (!FBitSet(pev->effects, EF_NODRAW))
 		{
 			Activity DeathAct = GetDeathActivity();
-			pev->sequence = LookupActivity(DeathAct);
+			// msscript: a model with no death sequence (the guided acid and fire balls' weapons/projectiles.mdl) answers -1; that stayed
+			// the sequence, and a game_death that brings the monster back (setalive 1) left a live monster on sequence -1, whose next
+			// DispatchAnimEvents read outside the model (docs\PITFALLS.txt, 3). The first sequence, as SetActivity falls back to.
+			const int DeathSeq = LookupActivity(DeathAct);
+			pev->sequence = DeathSeq >= 0 ? DeathSeq : 0;
 			ResetSequenceInfo();
 			pev->frame = 0;
 			pev->deadflag = DEAD_DYING;

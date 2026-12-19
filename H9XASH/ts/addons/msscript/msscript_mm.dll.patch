@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2593792 bytes (the build of 2026-12-18, item 72; items 71's tables are in it too)
-SHA256        : 2DB16A019C76F9B1C780182C12A2E957E879363F511C2EDE0EC05F9DD79960D7
+Size          : 2595328 bytes (the build of 2026-12-19, item 73; items 71's tables and 72's seats are in it too)
+SHA256        : 42D2D0A15774C3BE5CA5C871E9944115E5ED6C6002EB8D810448B554406FFE72
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -776,3 +776,21 @@ History
     --selftest 251 of 251 (the seats need the engine: seen in the live test on h9_st_rustwater, below, where it was run).
 
     msscript_mm.dll MD5 : dd5f2eee25811f2ce9826c77049e98d5
+
+73. No crash from a monster on sequence -1: the guided acid ball shot dead (2026-12-19; docs\PITFALLS.txt, 3)
+    A listen game's Strategy battle on h9_st_rustwater closed with Xash's handler's backtrace GetAnimationEvent (animation.cpp:329) <-
+    CBaseAnimating::DispatchAnimEvents <- CMSMonster::Think, right after a soldier's bullet killed a ravager mutant's guided acid ball
+    ("acid ball hit by  for 37: hp 30 -> 0"). The ball's model, weapons\projectiles.mdl, has no death sequence (its 23 sequences are of
+    activities 0, 1 and 3), so CMSMonster::Killed set pev->sequence = LookupActivity(death) = -1; the ball's game_death then says
+    "setalive 1" (acid_ball_guided.script and fire_ball_guided.script: its explosion runs after death), which left a living monster on
+    sequence -1, and its next think read the bytes before the model's sequence table as a sequence and its events.
+    monsters\msmonsterserver.cpp, CMSMonster::Killed: a death lookup that finds nothing takes sequence 0, as SetActivity falls back.
+    monsters\animation.cpp: SeqDesc, a sequence's description or none (a header that is not a studio model's, a sequence below 0 or
+    past the table, a table past the model's length); GetSequenceInfo, GetSequenceFlags, GetAnimationEvent, SetBlending and ExtractBbox
+    go through it (the stock checks refused only a sequence past the end); GetAnimationEvent also refuses an event index below 0 and
+    events that lie outside the model. monsters\animating.cpp, DispatchAnimEvents: nothing from a sequence below 0. MSAnim_SelfTest
+    (animation.cpp, run by msharness --selftest through plugin\selftest.h): a model made in memory whose bytes before its table look
+    like a sequence; 11 checks, 6 of which fail on the code before this item. Tests: msharness --selftest 262 of 262. Built from a
+    clean export of strategy-mode's tree with this change. Not run in a game yet: the play folder was the owner's own game on main.
+
+    msscript_mm.dll MD5 : 837250878735a5747b7f28eb4533bbff

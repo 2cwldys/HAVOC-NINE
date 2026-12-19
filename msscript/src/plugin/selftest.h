@@ -17,6 +17,8 @@
 #include "../host/msscript_sounds.h"
 #include "../character/implants.h" // MSImplant_SelfTest: implants' slots, capacity, cost and neural load
 
+void MSAnim_SelfTest(void (*Check)(bool Ok, const char *pszWhat)); // the sequence checks of src/monsters/animation.cpp
+
 static inline bool MSSelfTest_Near(float a, float b) { return fabs(a - b) < 0.0005f; }
 
 static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
@@ -29,6 +31,7 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 	MSImplant_SelfTest(Check); // implants' rules (src/character/implants.cpp)
 	MSSmart_SelfTest(Check);  // the Smart Link's lock rule (smartlink_calc.h)
 	MSCarry_SelfTest(Check);  // what a strike's monster carries and its chest gives besides its rolls (carry_calc.h)
+	MSAnim_SelfTest(Check);   // a sequence outside the model's table gives no event, flags, rate, blend or box (animation.cpp)
 #define MSST_NUM(got, want, text)                                                                                       \
 	do                                                                                                                  \
 	{                                                                                                                   \

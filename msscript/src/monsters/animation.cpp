@@ -65,17 +65,30 @@ extern globalvars_t *gpGlobals;
 
 #pragma warning(disable : 4244)
 
+// msscript: a sequence's description, or NULL when the header is not a studio model's or the number is out of its table. A monster's
+// pev->sequence can be -1 (a LookupActivity or LookupSequence that found nothing, assigned unchecked; a script's setprop sequence),
+// and the stock checks rejected only numbers past the end: -1 read the bytes before the table as a description and crashed in
+// GetAnimationEvent (2026-12-19, a guided acid ball killed by a bullet; docs\PITFALLS.txt, 3).
+#ifndef IDSTUDIOHEADER
+#define IDSTUDIOHEADER (('T' << 24) + ('S' << 16) + ('D' << 8) + 'I') // "IDST"
+#endif
+static mstudioseqdesc_t *SeqDesc(studiohdr_t *pstudiohdr, int sequence)
+{
+	if (!pstudiohdr || pstudiohdr->id != IDSTUDIOHEADER || sequence < 0 || sequence >= pstudiohdr->numseq || pstudiohdr->seqindex <= 0 ||
+		pstudiohdr->seqindex + (sequence + 1) * (int)sizeof(mstudioseqdesc_t) > pstudiohdr->length)
+		return NULL;
+	return (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + sequence;
+}
+
 int ExtractBbox(void *pmodel, int sequence, float *mins, float *maxs)
 {
 	studiohdr_t *pstudiohdr;
 
 	pstudiohdr = (studiohdr_t *)pmodel;
-	if (!pstudiohdr)
+	mstudioseqdesc_t *pseqdesc = SeqDesc(pstudiohdr, sequence);
+	if (!pseqdesc)
 		return 0;
-
-	mstudioseqdesc_t *pseqdesc;
-
-	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex);
+	pseqdesc -= sequence; // the table, as the stock code indexes it below
 
 	mins[0] = pseqdesc[sequence].bbmin[0];
 	mins[1] = pseqdesc[sequence].bbmin[1];
@@ -257,16 +270,14 @@ void GetSequenceInfo(void *pmodel, entvars_t *pev, float *pflFrameRate, float *p
 	if (!pstudiohdr)
 		return;
 
-	mstudioseqdesc_t *pseqdesc;
+	mstudioseqdesc_t *pseqdesc = SeqDesc(pstudiohdr, (int)pev->sequence);
 
-	if (pev->sequence >= pstudiohdr->numseq)
+	if (!pseqdesc)
 	{
 		*pflFrameRate = 0.0;
 		*pflGroundSpeed = 0.0;
 		return;
 	}
-
-	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + (int)pev->sequence;
 
 	if (pseqdesc->numframes > 1)
 	{
@@ -286,11 +297,9 @@ int GetSequenceFlags(void *pmodel, entvars_t *pev)
 	studiohdr_t *pstudiohdr;
 
 	pstudiohdr = (studiohdr_t *)pmodel;
-	if (!pstudiohdr || pev->sequence >= pstudiohdr->numseq)
+	mstudioseqdesc_t *pseqdesc = SeqDesc(pstudiohdr, (int)pev->sequence);
+	if (!pseqdesc)
 		return 0;
-
-	mstudioseqdesc_t *pseqdesc;
-	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + (int)pev->sequence;
 
 	return pseqdesc->flags;
 }
@@ -300,17 +309,16 @@ int GetAnimationEvent(void *pmodel, entvars_t *pev, MonsterEvent_t *pMonsterEven
 	studiohdr_t *pstudiohdr;
 
 	pstudiohdr = (studiohdr_t *)pmodel;
-	if (!pstudiohdr || pev->sequence >= pstudiohdr->numseq || !pMonsterEvent)
+	mstudioseqdesc_t *pseqdesc = SeqDesc(pstudiohdr, (int)pev->sequence);
+	if (!pseqdesc || !pMonsterEvent)
 		return 0;
 
-	mstudioseqdesc_t *pseqdesc;
-	mstudioevent_t *pevent;
-
-	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + (int)pev->sequence;
-	pevent = (mstudioevent_t *)((byte *)pstudiohdr + pseqdesc->eventindex);
-
-	if (pseqdesc->numevents == 0 || index > pseqdesc->numevents)
+	// msscript: the events must lie inside the model, and the index inside the events
+	if (pseqdesc->numevents <= 0 || index < 0 || index > pseqdesc->numevents || pseqdesc->eventindex <= 0 ||
+		pseqdesc->eventindex + pseqdesc->numevents * (int)sizeof(mstudioevent_t) > pstudiohdr->length)
 		return 0;
+
+	mstudioevent_t *pevent = (mstudioevent_t *)((byte *)pstudiohdr + pseqdesc->eventindex);
 
 	if (pseqdesc->numframes > 1)
 	{
@@ -401,12 +409,9 @@ float SetBlending(void *pmodel, entvars_t *pev, int iBlender, float flValue)
 	studiohdr_t *pstudiohdr;
 
 	pstudiohdr = (studiohdr_t *)pmodel;
-	if (!pstudiohdr)
+	mstudioseqdesc_t *pseqdesc = SeqDesc(pstudiohdr, (int)pev->sequence);
+	if (!pseqdesc)
 		return flValue;
-
-	mstudioseqdesc_t *pseqdesc;
-
-	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + (int)pev->sequence;
 
 	if (pseqdesc->blendtype[iBlender] == 0)
 		return flValue;
@@ -548,4 +553,55 @@ int GetBodygroup(void *pmodel, entvars_t *pev, int iGroup)
 	int iCurrent = (pev->body / pbodypart->base) % pbodypart->nummodels;
 
 	return iCurrent;
+}
+
+// msscript: the sequence checks above, on a model made in memory (selftest.h runs it: msharness --selftest, test/hitmath.mjs). The
+// description before the table's start is made to look valid, as the bytes there can: the stock code took sequence -1 as it.
+void MSAnim_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
+{
+	static union
+	{
+		studiohdr_t h;
+		byte b[4096];
+	} m;
+	memset(&m, 0, sizeof(m));
+	const int EVENTS = 2048;
+	m.h.id = IDSTUDIOHEADER;
+	m.h.length = sizeof(m);
+	m.h.numseq = 1;
+	m.h.seqindex = 512 + sizeof(mstudioseqdesc_t);
+	mstudioseqdesc_t *pBefore = (mstudioseqdesc_t *)(m.b + 512), *pSeq0 = pBefore + 1;
+	mstudioevent_t *pEvent = (mstudioevent_t *)(m.b + EVENTS);
+	pEvent->frame = 0;
+	pEvent->event = 1004;
+	pBefore->numevents = pSeq0->numevents = 1;
+	pBefore->eventindex = pSeq0->eventindex = EVENTS;
+	pBefore->numframes = pSeq0->numframes = 2;
+	pBefore->fps = pSeq0->fps = 10;
+	pBefore->flags = 1;
+
+	entvars_t ev;
+	memset(&ev, 0, sizeof(ev));
+	MonsterEvent_t Event;
+	float FrameRate = 1, GroundSpeed = 1, Mins[3], Maxs[3];
+
+	ev.sequence = 0;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, 0) == 1 && Event.event == 1004, "anim: the model's sequence 0 gives its event");
+	ev.sequence = -1;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, 0) == 0, "anim: sequence -1 (a death lookup that found nothing) gives no event");
+	Check(GetSequenceFlags(&m, &ev) == 0, "anim: sequence -1 has no flags");
+	GetSequenceInfo(&m, &ev, &FrameRate, &GroundSpeed);
+	Check(FrameRate == 0 && GroundSpeed == 0, "anim: sequence -1 has no frame rate");
+	Check(SetBlending(&m, &ev, 0, 7.0f) == 7.0f, "anim: sequence -1 blends nothing");
+	Check(ExtractBbox(&m, -1, Mins, Maxs) == 0, "anim: sequence -1 has no box");
+	ev.sequence = 1;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, 0) == 0, "anim: a sequence past the table gives no event");
+	ev.sequence = 0;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, -1) == 0, "anim: event index -1 gives no event");
+	pSeq0->eventindex = sizeof(m) - 4;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, 0) == 0, "anim: events outside the model give no event");
+	pSeq0->eventindex = EVENTS;
+	m.h.id = 0;
+	Check(GetAnimationEvent(&m, &ev, &Event, 0, 255, 0) == 0, "anim: a header that is not a studio model's gives no event");
+	Check(GetAnimationEvent(NULL, &ev, &Event, 0, 255, 0) == 0, "anim: no model gives no event");
 }

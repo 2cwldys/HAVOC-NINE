@@ -6,6 +6,7 @@ model, a plugin's messages or the client's renderer; CI runs them on every push 
 
     python tools\studio_attachments_check.py     the client's attachment loop, and every model in H9XASH\ts\models (section 1)
     python tools\amxx_msgbegin_check.py          every plugin source H9 builds (section 2)
+    msscript\build\msharness.exe --selftest       msscript's sequence guards among its checks (section 3)
 
 
 1. A MODEL WITH MORE THAN FOUR ATTACHMENTS (2026-12-18; client.dll item 231)
@@ -69,3 +70,26 @@ gear marks in the inventory window, MSInv).
 HOW TO FIND ONE LIKE IT. Search the error logs for "invalid message id"; the number is the message's, and
 engfunc(EngFunc_RegUserMsg, "<name>", -1) logged from a test plugin says which name has it. "meta game" in the server console
 lists, after the game's paths, the messages Metamod-R knows: a name missing there is one message_begin refuses.
+
+
+3. A SEQUENCE OF -1 (2026-12-19; msscript_mm.dll item 73)
+---------------------------------------------------------
+
+THE RULE. A lookup that finds nothing (LookupActivity, LookupSequence: -1) is never assigned to pev->sequence: fall back to 0, as
+SetActivity does. And every function that indexes a model's sequence table by pev->sequence goes through a check of both ends
+(msscript's animation.cpp: SeqDesc, which also refuses a header that is not a studio model's; GetAnimationEvent also checks that
+the events lie inside the model). The stock HL code checked only "sequence >= numseq": -1 read the bytes before the table as a
+sequence's description.
+
+WHAT IT LOOKED LIKE. Xash's own crash handler, in the console and the client's log (the game closes after "Press Enter"):
+    Crash: address ..., code C0000005   Exception: animation.cpp:329
+    0: GetAnimationEvent  1: CBaseAnimating::DispatchAnimEvents  2: CMSMonster::Think  (msscript_mm.dll)
+in a Strategy battle on h9_st_rustwater, right after a soldier's bullet killed a ravager mutant's guided acid ball
+("acid ball hit by  for 37: hp 30 -> 0"). The ball's model (weapons/projectiles.mdl) has no death sequence, so CMSMonster::Killed
+set sequence -1; its game_death then says "setalive 1" (the Classic way to run an explosion after death), which left a living
+monster on sequence -1 for its next think.
+
+HOW TO FIND ONE LIKE IT. A crash in animation.cpp or studio code under a monster's think: look for what set its sequence
+(grep "pev->sequence =" and the script's setprop sequence) and for a revival (setalive 1) after a death on a model without a
+death sequence. msharness --selftest checks the guards (MSAnim_SelfTest; node msscript\test\hitmath.mjs runs it). There is no
+Windows dump for this one: Xash's handler catches the fault, so its backtrace in the log is the record.
