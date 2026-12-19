@@ -143,6 +143,20 @@ inline float Scrub(float keep, float dt)
 // met at more than six degrees, and a hull that grazed a wall flatter than that sank into it.
 const float AGAINST = -0.001f;
 
+// A surface this upright (its normal's z at least this: 41 degrees or less; a brush edge's 45-degree bevel stays a wall) is ground,
+// the four points' to climb (Settle), never a wall the rays stop at. They stopped at every ramp: a ray at a climb's height ahead of the nose meets the ramp's rise within a step or
+// two, and the hull stood at its foot (mp.dll change 142). And the rays and the flanks' lines lean with the hull (its pitch and roll),
+// so that up a ramp they stay that high over its ground and do not run into it.
+const float FLOOR_Z = 0.75f;
+
+// A point of the hull, `x` ahead of its middle, `y` to its left, `z` up, as it leans (pitch nose up, roll left side up).
+inline V3 Lean(const V3& origin, float yaw, float pitch, float roll, float x, float y, float z)
+{
+	const float c = cosf(yaw * RAD), s = sinf(yaw * RAD);
+	const float up = z + x * sinf(pitch * RAD) + y * sinf(roll * RAD);
+	return Make(origin.x + x * c - y * s, origin.y + x * s + y * c, origin.z + up);
+}
+
 // ---- hull against hull --------------------------------------------------------------------------------------------------------------
 
 const float SKIN = 1.0f;       // a moving hull stops this far from another
@@ -340,14 +354,12 @@ inline bool MeetOthers(const Type& t, const Body& b, const V3& from, const V3& m
 // Whether a flank of the hull, standing at `origin` with heading `yaw`, has something of the map in it: a line down the side
 // (`side` 1 right, -1 left) at the body's middle height, at nine tenths of the width (a wall scraped along is not in it) and 8 units
 // short of each end. The map and its brushes only: a man beside it is no wall.
-inline bool FlankHit(const Type& t, World& w, const V3& origin, float yaw, int side)
+inline bool FlankHit(const Type& t, World& w, const V3& origin, float yaw, int side, float pitch = 0, float roll = 0)
 {
-	const float c = cosf(yaw * RAD), s = sinf(yaw * RAD);
-	const V3 forward = Make(c, s, 0), right = Make(s, -c, 0);
-	const V3 across = Add(Add(origin, Mul(right, t.width / 2 * 0.9f * side)), Make(0, 0, t.height / 2));
+	const float y = -t.width / 2 * 0.9f * side; // side 1 is the right
 	Trace tr;
-	w.Line(Add(across, Mul(forward, t.length / 2 - 8)), Add(across, Mul(forward, 8 - t.length / 2)), false, tr);
-	return tr.startSolid || tr.allSolid || tr.fraction < 1;
+	w.Line(Lean(origin, yaw, pitch, roll, t.length / 2 - 8, y, t.height / 2), Lean(origin, yaw, pitch, roll, 8 - t.length / 2, y, t.height / 2), false, tr);
+	return tr.startSolid || tr.allSolid || (tr.fraction < 1 && tr.normal.z < FLOOR_Z);
 }
 
 // Whether the hull, standing at `from`, would hit something on `move`: the large hull through its middle, rays from the leading
@@ -369,13 +381,13 @@ inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, cons
 	Trace tr;
 	const V3 lift = Make(0, 0, 32 + t.maxStep + 12);
 	w.Box(Add(from, lift), Add(Add(from, lift), move), tr);
-	if (!tr.startSolid && tr.fraction < hit.fraction && Dot(tr.normal, way) < AGAINST)
+	if (!tr.startSolid && tr.fraction < hit.fraction && Dot(tr.normal, way) < AGAINST && tr.normal.z < FLOOR_Z)
 		hit = tr;
 	// a ray's hit, as the share of the move that is free before it
 	const auto ray = [&](const V3& start) {
 		Trace r;
 		w.Line(start, Add(Add(start, move), lead), true, r);
-		if (r.startSolid || r.allSolid || r.fraction >= 1 || !(Dot(r.normal, way) < AGAINST))
+		if (r.startSolid || r.allSolid || r.fraction >= 1 || !(Dot(r.normal, way) < AGAINST) || r.normal.z >= FLOOR_Z)
 			return;
 		r.fraction = Clamp((r.fraction * (length + LEAD) - LEAD) / length, 0, 1);
 		if (r.fraction < hit.fraction)
@@ -385,7 +397,7 @@ inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, cons
 	const float heights[2] = {t.maxStep + 2, t.height / 2};
 	for (int level = 0; level < 2; level++)
 		for (int side = -1; side <= 1; side++)
-			ray(Add(Add(Add(from, Mul(forward, halfLength * ahead)), Mul(right, halfWidth * side * 0.95f)), Make(0, 0, heights[level])));
+			ray(Lean(from, b.yaw, b.pitch, b.roll, halfLength * ahead, -halfWidth * side * 0.95f, heights[level]));
 	const float sideways = Dot(way, right);
 	if (fabsf(sideways) > 0.2f)
 	{
@@ -393,7 +405,7 @@ inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, cons
 		const float along[2] = {0, -halfLength * ahead * 0.95f};
 		for (int place = 0; place < 2; place++)
 			for (int level = 0; level < 2; level++)
-				ray(Add(Add(Add(from, Mul(forward, along[place])), Mul(right, halfWidth * flank)), Make(0, 0, heights[level])));
+				ray(Lean(from, b.yaw, b.pitch, b.roll, along[place], -halfWidth * flank, heights[level]));
 	}
 	// the flanks: a wall's end or a pillar that the nose has passed and the side would now take in. It stops the move dead, as a
 	// side hooked on a corner does, unless the side had it already (then it must be let out).
@@ -402,7 +414,7 @@ inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, cons
 		const V3 to = Add(from, Mul(move, hit.fraction));
 		for (int side = -1; side <= 1; side += 2)
 		{
-			if (FlankHit(t, w, from, b.yaw, side) || !FlankHit(t, w, to, b.yaw, side))
+			if (FlankHit(t, w, from, b.yaw, side, b.pitch, b.roll) || !FlankHit(t, w, to, b.yaw, side, b.pitch, b.roll))
 				continue;
 			hit = Trace();
 			hit.fraction = 0;
@@ -433,20 +445,19 @@ inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw, co
 	}
 	const float hl = t.length / 2, hw = t.width / 2 * 0.95f;
 	const float corners[4][2] = {{hl, hw}, {hl, -hw}, {-hl, hw}, {-hl, -hw}};
-	const float c0 = cosf(b.yaw * RAD), s0 = sinf(b.yaw * RAD), c1 = cosf(newYaw * RAD), s1 = sinf(newYaw * RAD);
 	const float heights[2] = {t.maxStep + 2, t.height / 2};
 	for (int k = 0; k < 4; k++)
 	{
 		for (int h = 0; h < 2; h++)
 		{
-			const V3 from = Add(b.origin, Make(corners[k][0] * c0 - corners[k][1] * s0, corners[k][0] * s0 + corners[k][1] * c0, heights[h]));
-			const V3 to = Add(b.origin, Make(corners[k][0] * c1 - corners[k][1] * s1, corners[k][0] * s1 + corners[k][1] * c1, heights[h]));
+			const V3 from = Lean(b.origin, b.yaw, b.pitch, b.roll, corners[k][0], corners[k][1], heights[h]);
+			const V3 to = Lean(b.origin, newYaw, b.pitch, b.roll, corners[k][0], corners[k][1], heights[h]);
 			const V3 path = Sub(to, from);
 			if (Len(path) < 1e-5f)
 				continue;
 			Trace tr;
 			w.Line(from, Add(to, Mul(Norm(path), 2)), true, tr);
-			if (tr.startSolid || tr.allSolid || tr.fraction >= 1.0f)
+			if (tr.startSolid || tr.allSolid || tr.fraction >= 1.0f || tr.normal.z >= FLOOR_Z)
 				continue;
 			if (w.Man(tr, b))
 				continue; // a man by a corner is swept aside, not a wall
@@ -455,7 +466,7 @@ inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw, co
 	}
 	// nor may it swing a flank over a wall's end
 	for (int side = -1; side <= 1; side += 2)
-		if (!FlankHit(t, w, b.origin, b.yaw, side) && FlankHit(t, w, b.origin, newYaw, side))
+		if (!FlankHit(t, w, b.origin, b.yaw, side, b.pitch, b.roll) && FlankHit(t, w, b.origin, newYaw, side, b.pitch, b.roll))
 			return true;
 	return false;
 }

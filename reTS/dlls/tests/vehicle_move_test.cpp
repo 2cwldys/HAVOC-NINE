@@ -363,6 +363,160 @@ static void TestWalls()
 	Expect(fabsf(left[0] - left[1]) < 25, what);
 }
 
+// ---- up surfaces: a map of brushes, solid to every trace as the engine's is (mp.dll change 142) ------------------------------------
+
+// A convex brush: the points with n.p <= d for each of its planes.
+struct Brush
+{
+	std::vector<std::pair<V3, float>> planes;
+};
+static Brush BoxBrush(const V3& lo, const V3& hi)
+{
+	Brush b;
+	b.planes = {{Make(1, 0, 0), hi.x}, {Make(-1, 0, 0), -lo.x}, {Make(0, 1, 0), hi.y}, {Make(0, -1, 0), -lo.y}, {Make(0, 0, 1), hi.z}, {Make(0, 0, -1), -lo.z}};
+	return b;
+}
+// a ramp along +x from x0 (at z 0) to x1, rising `k` a unit, `w` either side of y 0
+static Brush RampBrush(float x0, float x1, float k, float w)
+{
+	Brush b;
+	const float l = sqrtf(1 + k * k);
+	b.planes = {{Make(-k / l, 0, 1 / l), -k * x0 / l}, {Make(1, 0, 0), x1}, {Make(0, 0, -1), 1}, {Make(0, 1, 0), w}, {Make(0, -1, 0), w}, {Make(-1, 0, 0), -x0}};
+	return b;
+}
+
+struct Brushes : World
+{
+	std::vector<Brush> brushes;
+	int struck = 0;
+	void Clip(const V3& a, const V3& b, float grow, Trace& tr)
+	{
+		tr = Trace();
+		tr.end = b;
+		for (size_t k = 0; k < brushes.size(); k++)
+		{
+			float enter = -1, leave = 1;
+			V3 n = Make(0, 0, 0);
+			bool out = false, startOut = false;
+			for (const auto& pl : brushes[k].planes)
+			{
+				const V3& pn = pl.first;
+				const float d = pl.second + grow * (fabsf(pn.x) + fabsf(pn.y) + fabsf(pn.z));
+				const float da = Dot(pn, a) - d, db = Dot(pn, b) - d;
+				if (da > 0)
+					startOut = true;
+				if (da > 0 && db >= 0)
+				{
+					out = true;
+					break;
+				}
+				if (da <= 0 && db <= 0)
+					continue;
+				if (da > 0)
+				{
+					const float t = (da - 0.03125f) / (da - db);
+					if (t > enter)
+						enter = t, n = pn;
+				}
+				else
+				{
+					const float t = da / (da - db);
+					if (t < leave)
+						leave = t;
+				}
+			}
+			if (out)
+				continue;
+			if (!startOut)
+			{
+				tr.startSolid = true;
+				continue;
+			}
+			if (enter < leave && enter >= -0.001f && enter < tr.fraction)
+			{
+				tr.fraction = enter < 0 ? 0 : enter;
+				tr.normal = n;
+				tr.ent = 0;
+				tr.end = Add(a, Mul(Sub(b, a), tr.fraction));
+			}
+		}
+	}
+	void Line(const V3& from, const V3& to, bool things, Trace& tr) override { Clip(from, to, 0, tr); }
+	void Box(const V3& from, const V3& to, Trace& tr) override { Clip(from, to, 32, tr); }
+	void Struck(const Trace& tr, const V3& normal, Body& b) override { struck++; }
+	// whether a point is inside any brush
+	bool In(const V3& p) const
+	{
+		for (const Brush& br : brushes)
+		{
+			bool in = true;
+			for (const auto& pl : br.planes)
+				if (Dot(pl.first, p) - pl.second > -1.0f)
+					in = false;
+			if (in)
+				return true;
+		}
+		return false;
+	}
+};
+
+static void TestSurfaces()
+{
+	char what[220];
+	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
+	{
+		const Type& t = TypeOf(type);
+		if (t.drive == DRIVE_AIR)
+			continue;
+		Brushes m;
+		// the ground in two brushes that meet at x 300 (a seam), a curb, a ramp up to a deck, a wall on the deck
+		m.brushes.push_back(BoxBrush(Make(-4000, -3000, -64), Make(300, 3000, 0)));
+		m.brushes.push_back(BoxBrush(Make(300, -3000, -64), Make(8000, 3000, 0)));
+		const float curb = t.maxStep - 6;
+		m.brushes.push_back(BoxBrush(Make(700, -1000, 0), Make(740, 1000, curb)));
+		m.brushes.push_back(RampBrush(1400, 2000, 0.4f, 1000));
+		m.brushes.push_back(BoxBrush(Make(2000, -1000, -1), Make(3400, 1000, 240)));
+		m.brushes.push_back(BoxBrush(Make(3200, -1000, 240), Make(3300, 1000, 600)));
+		Body b;
+		Place(t, m, b, Make(0, 0, 0), 0);
+		const float top = TypeTop(t);
+		float atSeam = 0, leastOverSeam = 1e9f, atCurb = 0, leastOverCurb = 1e9f, highest = -1e9f, deckX = 0;
+		bool in = false;
+		for (int i = 0; i < 1600; i++)
+		{
+			DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false), top, 0.01f);
+			const float nose = b.origin.x + t.length / 2;
+			if (nose < 300)
+				atSeam = b.mo.speed;
+			else if (b.origin.x < 300 + t.length)
+				leastOverSeam = fminf(leastOverSeam, b.mo.speed);
+			if (nose < 700)
+				atCurb = b.mo.speed;
+			else if (b.origin.x < 740 + t.length)
+				leastOverCurb = fminf(leastOverCurb, b.mo.speed);
+			highest = Max(highest, b.origin.z);
+			if (b.origin.z > 235)
+				deckX = Max(deckX, b.origin.x);
+			// the four ends of its flanks a little over the ground and its middle: never inside a brush
+			const float c = cosf(b.yaw * RAD), sn = sinf(b.yaw * RAD);
+			for (int k = 0; k < 4; k++)
+			{
+				const float fx = (k < 2 ? 1 : -1) * (t.length / 2 - 4), fy = (k % 2 ? 1 : -1) * (t.width / 2 - 4);
+				const float up = (fx * sinf(b.pitch * RAD));
+				in = in || m.In(Make(b.origin.x + fx * c - fy * sn, b.origin.y + fx * sn + fy * c, b.origin.z + up + t.height * 0.6f));
+			}
+		}
+		snprintf(what, sizeof(what), "%s: over a seam between two brushes it keeps its speed (%.0f, at worst %.0f)", t.title, atSeam, leastOverSeam);
+		Expect(leastOverSeam > atSeam * 0.9f, what);
+		snprintf(what, sizeof(what), "%s: over a curb %.0f high (its step %.0f) it goes on (%.0f, at worst %.0f)", t.title, curb, t.maxStep, atCurb, leastOverCurb);
+		Expect(leastOverCurb > atCurb * 0.5f && leastOverCurb > 40, what);
+		snprintf(what, sizeof(what), "%s: up a ramp of 22 degrees onto the deck (highest %.0f, on the deck to x %.0f)", t.title, highest, deckX);
+		Expect(highest > 235 && deckX > 2300, what);
+		snprintf(what, sizeof(what), "%s: and the wall on the deck still stops it, its nose at the wall (%.0f), nothing of it in a brush", t.title, b.origin.x + t.length / 2);
+		Expect(b.origin.x + t.length / 2 <= 3200 + 6 && b.origin.x + t.length / 2 > 3200 - 60 && !in, what);
+	}
+}
+
 // ---- vehicle against vehicle (mp.dll change 140, client.dll item 260) --------------------------------------------------------------
 
 static Other AsOther(const Type& t, const Body& b, int ent, bool wreck = false)
@@ -1081,6 +1235,7 @@ int main()
 	TestSameStep();
 	TestWalls();
 	TestHulls();
+	TestSurfaces();
 	TestWire();
 	TestEngineOut();
 	TestPrediction();

@@ -989,6 +989,15 @@ guesses.
   Tests: dlls\tests\vehicle_move_test.cpp (head on, a side swipe, a truck parked at 45 degrees, a wreck
   met at a slant, hulls put in each other, the pivot beside another, the same body bit for bit among
   parked vehicles), heli_test.cpp (down onto a truck's roof, low into a tank).
+  UP SURFACES (mp.dll change 142, client.dll item 261): a vehicle stood at the foot of every ramp. Its rays run level, at a climb's
+  height and at its middle's, from its nose; up a slope the ground ahead rises into them within a step or two, and a ray that meets the
+  slope's own face was taken for a wall (and the flank's line, run level from nose to tail, met the ramp too and stopped it dead). Now
+  a surface 41 degrees or flatter (its normal's z at least 0.75) is ground, the four points' business, never a wall to the rays, the
+  hull's box or a turn's corners; and the rays, the corners' paths and the flanks' lines lean with the hull (its pitch and roll), so
+  they stay that high over the ground it is on. A brush edge's 45-degree bevel and anything steeper stay walls; a wall at a ramp's top
+  still stops it. Tests: vehicle_move_test.cpp TestSurfaces, on a map of brushes solid to every trace as the engine's are (each type
+  over a seam between two ground brushes at speed, over a curb a little under its step, up a 22-degree ramp onto a deck, stopped at
+  the deck's wall and never in a brush).
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)
