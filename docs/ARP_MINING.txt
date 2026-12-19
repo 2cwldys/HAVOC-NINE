@@ -135,7 +135,8 @@ It is always contraband, and a drug. Using it takes one dose for arp_h9_spice_ti
     instead (a ScreenFade never shows in TS: its client writes the screen fade from TSFade and the slow-motion tint every frame): it fades in, holds
     (sent again every 10 seconds, as a TSFade lasts 16 at most, with a quarter second's dip each time) and goes at the end, with no throb. Whether a game
     reads H9Rage is its userinfo's _h9rage as it stands when the haze is sent (2026-12-18: read once when the player came in, a key that reached the
-    server later would have left the haze on the fallback for the whole map).
+    server later would have left the haze on the fallback for the whole map). H9Rage is begun with fakemeta's EngFunc_MessageBegin (2026-12-19: AMX Mod X's
+    message_begin refused it, a message the plugin registers, and no game drew the haze from it).
 A dose taken while one lasts starts the time again and adds nothing more. When it ends the most health is what it was and the health no more than that, never
 below 1; the haze fades and the chat says "The Spice wears off." Death or leaving ends it, and death takes the haze away at once.
 
