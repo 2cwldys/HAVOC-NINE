@@ -5404,7 +5404,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  by itself until it catches. F in a seat with two guns: attack fires the
  first, the second, or both.
 
- amx_st_vehicle <tank|apc|truck|buggy|arty|walker> [<side 0-2>]   (admin, ADMIN_CFG)
+ amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
@@ -5926,6 +5926,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  client.dll; saved
  cl_h9_veh_fx 0|1                exhaust from every vehicle in view and dust
                                  at speed: 1 on, 0 off. H9's client.dll; saved
+ cl_h9_veh_marks 0|1             Strategy's vehicles: 1 track and tyre marks
+                                 on the ground behind every vehicle in view
+                                 (a tank's links, the wheels' ribbons), 0 none.
+                                 H9's client.dll; saved
+ cl_h9_veh_marks_life <seconds>  how long a track or tyre mark lasts before
+                                 it fades away (2 to 300; 30). H9's
+                                 client.dll; saved
  cl_h9_veh_predict 0|1           Strategy's vehicles: 1 your own vehicle moves
                                  on your screen the moment you press a key, and
                                  the server corrects it, eased; 0 it waits for

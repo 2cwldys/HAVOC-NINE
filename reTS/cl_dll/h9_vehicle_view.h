@@ -25,7 +25,10 @@ bool H9Veh_TakesSlot(int slot);
 // From TeamFortressViewport::KeyInput: R in a seat switches the chase camera. True when it took the key.
 bool H9Veh_KeyInput(bool down, int keynum, const char* binding);
 
-// From HUD_AddEntity: a vehicle in view, for its exhaust and dust.
+// From HUD_DrawTransparentTriangles: the track and tyre marks every vehicle in view left on the ground (cl_h9_veh_marks).
+void H9Veh_DrawMarks();
+
+// From HUD_AddEntity: a vehicle in view, for its exhaust, dust and marks.
 void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname);
 
 // From the studio renderer's bone controllers: his own vehicle's turret (when he lays it) and steered wheels (when he drives it) as he

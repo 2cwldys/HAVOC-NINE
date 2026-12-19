@@ -304,6 +304,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view and dust at speed: 1 on, 0 off. | client library |
 | `cl_h9_veh_hud` | `1` | the vehicle crew's HUD (hull, armour by facing, guns, seats, the crosshair and where the gun points): 1 on, 0 off. | client library |
 | `cl_h9_veh_lerp` | `1` | Strategy's vehicles: 1 another player's vehicle is drawn between its packets, so that it moves evenly; 0 where the last packet had it. | client library |
+| `cl_h9_veh_marks` | `1` | Strategy's vehicles: 1 track and tyre marks on the ground behind every vehicle in view (a tank's links, the wheels' ribbons), 0 none. | client library |
+| `cl_h9_veh_marks_life` | `30` | how long a track or tyre mark lasts before it fades away (2 to 300; 30). | client library |
 | `cl_h9_veh_predict` | `1` | Strategy's vehicles: 1 your own vehicle moves on your screen the moment you press a key, and the server corrects it, eased; 0 it waits for the server. | client library |
 | `cl_h9_vgui` | `1` | a server's panels (1): the side and class menus and Apollo RP's menus on H9's purple art, in the game's fonts, their number keys as ever; ESC closes one. | client library |
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |

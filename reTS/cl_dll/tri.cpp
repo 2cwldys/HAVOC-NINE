@@ -32,6 +32,7 @@
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
 #include "h9_strategy_hud.h" // H9: Strategy's glows on the ground
+#include "h9_vehicle_view.h"  // H9: Strategy's vehicles' track and tyre marks
 extern IParticleMan* g_pParticleMan;
 
 /*
@@ -80,6 +81,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	H9Shielding_Draw(); // H9: the shells of combat shielding (h9_shielding.cpp); nothing while nobody has one on
 	H9CarMenu_Draw(); // H9: the car menu's showroom car's shadow (nothing while no rally menu shows a car)
 	H9Strategy_DrawWorld(); // H9: Strategy's glows under the zones and nodes (h9_strategy_hud.cpp); nothing outside Strategy
+	H9Veh_DrawMarks();      // H9: Strategy's vehicles' track and tyre marks (h9_vehicle_view.cpp); nothing while none was laid
 
 	// The client bullet simulation: step every queued round, draw them in slow motion. Last in
 	// client.dll's HUD_DrawTransparentTriangles too (FUN_10034e60 at 0x10056e59, after the

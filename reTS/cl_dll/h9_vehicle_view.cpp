@@ -27,6 +27,7 @@
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_view.h"
 #include "h9_vehicle_pred.h"
+#include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
 #include "h9_heli_pred.h" // the helicopter's camera cvar (client.dll item 220)
 
 #include <stdio.h>
@@ -86,8 +87,39 @@ struct FxState
 	float nextExhaust, nextDust;
 	float lastSeen;
 	Track track; // its places as the packets brought them
+	racefx::WheelTrail trail[2]; // its marks in the making: the left and right rear wheels, or the tracks' rear ends
+	int segs[2];                  // segments laid by each (a track's links alternate dark and light)
 };
 FxState s_fx[FX_MAX];
+
+// ---- the track and tyre marks (cl_h9_veh_marks): dark ribbons on the ground behind every vehicle in view, faded over
+// cl_h9_veh_marks_life seconds, all the vehicles' together in one ring (the oldest goes first): no server cost, one trace a segment
+const int MARKS_MAX = 2400;            // segments in all
+const float MARKS_FADE = 6.0f;         // the last seconds of a mark, in which it goes
+const float MARKS_DRAWDIST = 4500.0f;
+racefx::Ring<racefx::Seg, MARKS_MAX> s_vmarks;
+cvar_t* s_cvMarks;
+cvar_t* s_cvMarksLife;
+HSPRITE s_hMark = 0;          // sprites/ombra.spr: a soft black blob, its middle row a ribbon with soft sides
+struct model_s* s_pMark = nullptr;
+float s_flMarkRetry = 0;
+
+// The ground under a point for a mark: within 14 units below it and not a wall (in the air, over a ledge: no mark).
+struct MarkGround : racefx::Ground
+{
+	bool Down(const racefx::V3& from, racefx::V3& hit, racefx::V3& normal) override
+	{
+		float a[3] = {from.x, from.y, from.z + 24}, b[3] = {from.x, from.y, from.z - 40};
+		pmtrace_t tr;
+		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+		gEngfuncs.pEventAPI->EV_PlayerTrace(a, b, PM_WORLD_ONLY, -1, &tr);
+		if (tr.fraction >= 1.0f || tr.allsolid || tr.startsolid || from.z - tr.endpos[2] > 14 || tr.plane.normal[2] < 0.5f)
+			return false;
+		hit = racefx::V3(tr.endpos[0], tr.endpos[1], tr.endpos[2]);
+		normal = racefx::V3(tr.plane.normal[0], tr.plane.normal[1], tr.plane.normal[2]);
+		return true;
+	}
+};
 
 // the turret as the seat that lays it sees it, and what the studio renderer draws in place of the entity's controllers this frame
 Turret s_tuShown;
@@ -230,6 +262,9 @@ FxState* SlotOf(int ent, float now)
 		fx->ent = ent;
 		fx->nextExhaust = fx->nextDust = now;
 		fx->track.Reset();
+		fx->trail[0].Break();
+		fx->trail[1].Break();
+		fx->segs[0] = fx->segs[1] = 0;
 	}
 	fx->lastSeen = now;
 	return fx;
@@ -356,6 +391,40 @@ void Frame(cl_entity_t* e, const float* viewangles, float frametime)
 		s_aimShown[0] = at.x;
 		s_aimShown[1] = at.y;
 		s_aimShown[2] = at.z;
+	}
+}
+
+// A vehicle's marks this frame (it is drawn at origin, angles): behind its two rear wheels, or its tracks' rear ends, a segment each
+// time that point has gone `spacing` over the ground (a tank's link, 7: the links dark and light in turn), so a vehicle standing still
+// leaves nothing and one pivoting scrubs its tracks round.
+void LayMarks(FxState* fx, const Type& t, const V3& origin, const float angles[3])
+{
+	if (Value(s_cvMarks, 1) == 0)
+		return;
+	const float now = gEngfuncs.GetClientTime();
+	const float life = Clamp(Value(s_cvMarksLife, 30), 2, 300);
+	const bool tracked = t.drive == DRIVE_TRACKED;
+	const float half = tracked ? 16.0f : (t.mass < 5 ? 6.5f : 8.5f); // a track's width, a tyre's (the buggy's narrower)
+	float along[4], across[4];
+	GroundPoints(t, along, across);
+	MarkGround g;
+	for (int k = 0; k < 2; k++)
+	{
+		const int i = 2 + k; // the rear left, the rear right
+		const V3 p = ToWorld(origin, angles[0], angles[1], angles[2], Make(along[i] + (tracked ? 14.0f : 0.0f), across[i], 0));
+		racefx::MarkLook look;
+		memset(&look, 0, sizeof(look));
+		look.alpha = tracked ? ((fx->segs[k] & 1) ? 0.30f : 0.62f) : 0.42f;
+		look.widthScale = 1;
+		look.r = 52;
+		look.g = 44;
+		look.b = 34;
+		racefx::Seg seg;
+		if (racefx::PlaceSegment(fx->trail[k], racefx::V3(p.x, p.y, p.z), g, tracked ? 7.0f : 12.0f, half, 0.6f, now, life, look, seg))
+		{
+			s_vmarks.Push() = seg;
+			fx->segs[k]++;
+		}
 	}
 }
 
@@ -629,6 +698,8 @@ void H9Veh_Init()
 	s_cvFx = CVAR_CREATE("cl_h9_veh_fx", "1", FCVAR_ARCHIVE);       // Strategy's vehicles: 1 exhaust and dust from every vehicle in view, 0 none
 	s_cvLerp = CVAR_CREATE("cl_h9_veh_lerp", "1", FCVAR_ARCHIVE);   // Strategy's vehicles: 1 another's vehicle is drawn between its packets (even), 0 where the last one had it
 	s_cvDebug = CVAR_CREATE("cl_h9_veh_debug", "0", 0);             // Strategy's vehicles: 1 a line on the driver's HUD about his vehicle's prediction
+	s_cvMarks = CVAR_CREATE("cl_h9_veh_marks", "1", FCVAR_ARCHIVE); // Strategy's vehicles: 1 track and tyre marks on the ground behind them, 0 none
+	s_cvMarksLife = CVAR_CREATE("cl_h9_veh_marks_life", "30", FCVAR_ARCHIVE); // Strategy's vehicles: seconds a track or tyre mark lasts (2 to 300)
 	H9VehPred_Init();
 	gEngfuncs.pfnHookUserMsg("H9Veh", MsgVeh);
 	gEngfuncs.pfnHookUserMsg("H9VehHud", MsgHud);
@@ -642,6 +713,62 @@ void H9Veh_VidInit()
 	Out();
 	s_bSprites = false;
 	memset(s_fx, 0, sizeof(s_fx));
+	s_vmarks.Clear(); // a new map: no marks, the sprite looked up again
+	s_hMark = 0;
+	s_pMark = nullptr;
+	s_flMarkRetry = 0;
+}
+
+// The track and tyre marks (cl_h9_veh_marks): each segment a quad on the ground, dark through the soft blob sprite's middle row (a ribbon
+// with soft sides), whole for most of its life and faded over its last MARKS_FADE seconds, lifted a little more the farther it is.
+void H9Veh_DrawMarks()
+{
+	if (!s_bInited || s_vmarks.count == 0 || Value(s_cvMarks, 1) == 0)
+		return;
+	const float now = gEngfuncs.GetClientTime();
+	if (!s_pMark)
+	{
+		if (now < s_flMarkRetry)
+			return;
+		if (!s_hMark)
+			s_hMark = SPR_Load("sprites/ombra.spr");
+		s_pMark = s_hMark ? (struct model_s*)gEngfuncs.GetSpritePointer(s_hMark) : nullptr;
+		if (!s_pMark)
+		{
+			s_flMarkRetry = now + 5.0f;
+			return;
+		}
+	}
+	triangleapi_t* tri = gEngfuncs.pTriAPI;
+	if (!tri->SpriteTexture(s_pMark, 0))
+		return;
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	const racefx::V3 eye = me ? racefx::V3(me->origin[0], me->origin[1], me->origin[2]) : racefx::V3();
+	tri->RenderMode(kRenderTransTexture); // alpha-blended: a dark mark
+	tri->CullFace(TRI_NONE);
+	tri->Begin(TRI_QUADS);
+	for (int i = 0; i < s_vmarks.count; i++)
+	{
+		const racefx::Seg& sg = s_vmarks.At(i);
+		const float a = sg.alpha * racefx::FadeFactor(now - sg.born, sg.life, MARKS_FADE);
+		if (a < 0.01f)
+			continue;
+		const racefx::V3 mid = (sg.c[0] + sg.c[2]) * 0.5f, d = mid - eye;
+		const float d2 = d.Dot(d);
+		if (d2 > MARKS_DRAWDIST * MARKS_DRAWDIST)
+			continue;
+		const racefx::V3 lift = sg.n * (0.0006f * sqrtf(d2)); // the depth buffer tells it from the ground less well far off
+		tri->Color4f(sg.r / 255.0f, sg.g / 255.0f, sg.b / 255.0f, a);
+		const float u[4] = {0, 0, 1, 1};
+		for (int c = 0; c < 4; c++)
+		{
+			const racefx::V3 v = sg.c[c] + lift;
+			tri->TexCoord2f(u[c], 0.5f);
+			tri->Vertex3f(v.x, v.y, v.z);
+		}
+	}
+	tri->End();
+	tri->RenderMode(kRenderNormal);
 }
 
 bool H9Veh_InSeat()
@@ -754,6 +881,10 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 	{
 		ent->origin[i] = i == 0 ? origin.x : (i == 1 ? origin.y : origin.z);
 		ent->angles[i] = ent->curstate.angles[i] = angles[i];
+	}
+	{
+		const float now = gEngfuncs.GetClientTime();
+		LayMarks(SlotOf(ent->index, now), TypeOf(type), origin, angles); // the tracks' and tyres' marks (cl_h9_veh_marks)
 	}
 	if (Value(s_cvFx, 1) == 0)
 		return;

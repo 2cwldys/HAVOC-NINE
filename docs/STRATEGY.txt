@@ -1122,6 +1122,14 @@ guesses.
   - For the menus: h9_veh_act group / restart; st_vehicle_act(id, "group"|"restart"), st_vehicle_rearm,
     st_vehicle_fix, st_vehicle_status (heat, stalled, overheated, each gun's rounds). pev fuser1 the heat, vuser1 and
     vuser2[0] the rounds of weapons 0 to 3, vuser2[1] bits 1 stalled, 2 overheated.
+  TRACK AND TYRE MARKS (client.dll item 198; the client's alone, no server cost): every vehicle in view leaves dark
+  marks on the ground behind it: a tracked one's two tracks as links dark and light in turn (a segment every 7 units,
+  32 wide), a wheeled one's rear tyres as soft ribbons (every 12 units; the buggy's narrower). A segment is laid only
+  where the point is within 14 units of floor (none in the air or over a ledge, none on a wall), so a vehicle standing
+  still leaves nothing and a tank pivoting scrubs its tracks round. All the vehicles' marks share one ring of 2400
+  segments (the oldest go first); each is whole for most of cl_h9_veh_marks_life (30) seconds and fades over the last
+  six; none is drawn past 4500 units. One trace a segment; drawn through sprites/ombra.spr as the rally's marks are
+  (h9_racefx_calc.h PlaceSegment). cl_h9_veh_marks 0 turns them off.
   THE MECH WALKER (8.5; st_mech.amxx, GPL; no reTS entity, no new model): the Mech as a vehicle, never a class here.
   A walker stands in the world as the Mech's own model of its side (mech_msr_bot, mech_ins_bot; neutral mech_bm_bot),
   an entity of class h9_veh_walker that st_vehicles keeps in its table (type 7: its side, health, pilot), so the
