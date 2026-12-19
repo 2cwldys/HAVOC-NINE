@@ -125,6 +125,15 @@ H9's changes
      plugins\include\tsconst.inc   TSW_MEDPACK = 49, TSMAX_WEAPONS 56
      Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478208 bytes, into H9XASH.
 
+16. TSX: a bot that joins while the map is still loading no longer crashes the server (2026-12-18):
+     modules\ts\tsx\CMisc.h, CMisc.cpp, moduleconfig.cpp
+                             CPlayer::FindRank finds a player's rank entry when he has none (put in before
+                             ServerActivate_Post read tsstats_rankbots and Init'ed the table); the stats clear after a
+                             spawn (PlayerPreThink_Post), Disconnect and a name change read rank through it instead of a
+                             NULL pointer (moduleconfig.cpp:228's access violation); Init and PutInServer forget the slot's
+                             old entry.
+     Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478720 bytes, into H9XASH.
+
 TSX and reTS
 ------------
 This fork's TSX reads TS 3.0's members through the gamedata above, which applies only to TS 3.0's own

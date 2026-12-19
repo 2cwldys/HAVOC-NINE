@@ -149,6 +149,7 @@ struct CPlayer {
 	Stats			life;
 
 	RankSystem::RankStats*	rank;
+	RankSystem::RankStats*	FindRank(); // H9: his entry, found now when he has none (NULL: not ranked)
 
 	void Init(  int pi, edict_t* pe );
 	void Connect( const char* ip );

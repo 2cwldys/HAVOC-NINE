@@ -225,7 +225,8 @@ void PlayerPreThink_Post( edict_t *pEntity )
 	if (pPlayer->clearStats && pPlayer->clearStats < gpGlobals->time && pPlayer->ingame)
 	{
 		pPlayer->clearStats = 0.0f;
-		pPlayer->rank->updatePosition( &pPlayer->life );
+		if ( pPlayer->FindRank() ) // H9: a bot put in before the map finished loading has its entry found here, not a NULL read
+			pPlayer->rank->updatePosition( &pPlayer->life );
 		pPlayer->restartStats(false);
 	}
 
@@ -284,7 +285,7 @@ void ClientUserInfoChanged_Post( edict_t *pEntity, char *infobuffer )
 		if ( strcmp(oldname,name) ) {
 			if (!tsstats_rank->value)
 				pPlayer->rank = g_rank.findEntryInRank( name, name );
-			else
+			else if ( pPlayer->FindRank() ) // H9: not a NULL read for a player who has no entry yet
 				pPlayer->rank->setName( name );
 		}
 	}
