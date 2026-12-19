@@ -1,0 +1,209 @@
+STRATEGY VEHICLES REFERENCE -- the roster, the parts, the rules, and what is built
+===================================================================================
+
+For commanders, players and admins. How to buy and request vehicles is in STRATEGY_COMMANDER.txt; how to drive and gun them
+is in STRATEGY_PLAYER.txt and STRATEGY_CONTROLS.txt. The rules are STRATEGY.txt section 8 (8.9 for designs, 8.10 and 8.11 for
+what is built). The numbers below are the real ones in the game code (reTS dlls\h9_vehicle_calc.h, the vehicle types, and
+the factory plugin's tables); every one is a first guess and tunable.
+
+Status marks: BUILT, UNTESTED, NOT BUILT. The AI drove tanks, APCs, buggies and artillery in a real test match (2026-12-18/19,
+dedicated server). Human crews driving purchased designs, the helicopter and the Mech walker have not been played in a full
+match: UNTESTED.
+
+
+THE ROSTER (the stock designs)
+------------------------------
+
+Health is hull plus armour plates (a plate gives 150 armour on its facing; sides count twice). Speed is units a second.
+
+  Vehicle       Role                      Seats                                 Health  Speed  Cost  Cap  Needs
+  ------------  ------------------------  ------------------------------------  ------  -----  ----  ---  ---------------
+  Buggy         fast scout and raider     driver; gunner (ring MG)  open seats      550    975   136  6    Factory
+  APC           troop carrier, mobile     driver; gunner (MG); 6 passengers      2400    615   410  2    Factory
+                spawn
+  Light tank    light cannon + MG         driver (cannon); gunner (MG)           (design) 600   620  4*   Heavy Chassis
+  Tank          main battle tank          driver (cannon); gunner (turret MG);   3550    465   826  4*   Heavy Chassis
+                                          commander (pintle MG)
+  Heavy tank    cannon, heavy MG, MG      driver; 2 gunners                      (design) 380  1100  2    Heavy Chassis +
+                                                                                                       Heavy Hull
+  Artillery     self-propelled howitzer   driver; gunner                         1600    383   700  2    Ballistics
+  Mech walker   armoured walker          pilot only                              300 x4  198   530  2    Walker Program
+                                                                                  (1200 effective)
+  Transport     air lift for 6            6 seats                                1050    ~1000 790  1    Rotor Flight
+  helicopter                                                                              (stand-in)
+  Gunship       air attack                pilot + gunner                         --      --    1120  1    Gunship Armament
+  Command truck the HQ on wheels          driver (commander); gunner (ring MG);  8000    350   free  1    the side's
+                                          2 passengers; command seat
+
+  * The tank cap is 4 in all across light, medium and heavy tanks; 2 of them may be heavy (st_veh_heavy_max).
+  Every side also has an overall cap: 12 vehicles (st_veh_max) plus 4 (st_veh_scale) for each player tier; wrecks do not count,
+  queued orders do, the command truck does not.
+
+What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
+and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter and Gunship are NOT
+BUILT as purchases: no Helipad exists and their design rows are hidden. A stand-in helicopter can be spawned by an admin.
+IMPORTANT: the Research Lab in this build does not offer Ballistics, Walker Program, Rotor Flight or Gunship Armament
+(they are marked "not in this milestone"), so artillery and the Mech cannot be bought through play yet unless an admin grants
+the research (amx_st_research). See STRATEGY_RESEARCH.txt.
+
+
+DAMAGE AND HEALTH RULES
+-----------------------
+
+ * Bullets do 10% to the APC, tanks, artillery, gunship and truck (st_vdmg_bullet_armour), and 50% to the buggy and the
+   transport helicopter (st_vdmg_bullet_light). Explosions do full damage. The Mech takes 25% of every hit.
+ * A hit lands on the FACING it came from: within 45 degrees of the nose is the front, of the tail the rear, the rest the sides.
+   Splash from within 30 degrees of straight above (artillery, the Lance, a roof grenade) hits the thin rear armour. A facing's
+   plates take the damage until gone, then the hull. At 0 hull the vehicle is destroyed.
+ * OPEN SEATS can be shot: the buggy's two seats (a round that hits a rider hurts him, not the buggy). Closed seats are safe.
+ * DESTROYED: an explosion of 200 damage within 300 units, everyone aboard killed (st_veh_crew_dies 1; at 0 they are put out
+   beside it), and a wreck for 60 seconds. Wrecks block nothing for the cap.
+ * RAMMING. Two vehicles closing faster than 120 units a second hurt each other by mass. Infantry in the path is pushed aside, and
+   over 90 units a second it is run over (a tank at 300 does about 210 damage).
+ * Friendly fire follows mp_friendlyfire. The enemy can never enter your vehicles (st_veh_steal 0).
+ * REPAIR. The Sapper's Torch repairs the hull first, then the armour (25 hp a second, Engineers twice that). A depot repairs
+   50 hp a second for free.
+ * ABANDONED. Nobody aboard, 2000+ units from any teammate, for 180 seconds: recycled for 25% of its cost.
+
+
+WHAT EACH VEHICLE IS
+--------------------
+
+ * BUGGY. Wheeled, 3 tons, the fastest (975), quick to accelerate. Hull 400 and a front plate. Driver fires nothing; the gunner
+   has a ring MG (33 a round, 9 a second). Both seats open. Bounces on landing. Cheapest at 136 credits.
+ * APC. Wheeled, 15 tons, hull 1200, plates 3/2/1. Driver, an MG gunner, and 6 passengers who leave by the rear ramp.
+   A DEPLOYED APC is a forward spawn (5 seconds to deploy, up to 6 spawns a wave, at least 1000 units from another deployed
+   APC of the side, 800 from an enemy building), only while a barracks stands.
+ * TANK (medium chassis). Tracked, pivots in place. Hull 2200, plates 4/2/1. Seats: driver, gunner (turret: cannon on attack,
+   coaxial MG on attack2), commander (pintle MG, aimed free). The cannon is a shell on an arc: 350 damage, splash 200, one
+   shot every 3 seconds. With the gunner's seat empty the driver lays the turret and fires both. Turret turns 40 degrees a
+   second. Crushes infantry. Needs Heavy Chassis.
+ * LIGHT TANK / HEAVY TANK. The same tank vehicle with the design's own hull, plates and speed. The heavy tank needs Heavy Hull
+   too and is limited to 2 per side.
+ * ARTILLERY. Self-propelled 6x6 with a howitzer. It must be DEPLOYED to fire (Q, 6 seconds; packing up takes the same; it
+   cannot move in between). It fires at a MARK only: the gunner's own aim within sight, or the side's marks (attack marks from
+   the commander, and designator marks from Marksman and Recon). Range 2000 to 10000, one shell every 6 seconds, 300
+   damage within 400 units (full to a quarter of the radius, then down to nothing), landing within 150 of the mark at long
+   range. A whistle plays 1.5 seconds before impact. Needs Ballistics. UNTESTED.
+ * MECH WALKER. Stands in the world; tap E to climb in. Your kit is put away and returns when you climb out. 300 health, takes 25%
+   of every hit (1200 effective), 60% of run speed, the M60E3 and a 4-rocket launcher (200 a rocket). No heat, no plates. If the
+   pilot dies, the walker explodes. If he leaves, it stands where he was and can be shot. The torch repairs it. Needs Walker
+   Program. No AI pilots it. UNTESTED.
+ * COMMAND TRUCK. See STRATEGY_COMMANDER.txt. 8000 health, only the commander drives it, it deploys on flat ground away from
+   enemy buildings, and its fifth seat is the command seat.
+ * TRANSPORT HELICOPTER. A stand-in model: six seats (pilot, co-pilot, two door gunners, two passengers), hull 600, plates 1/1/0,
+   1050 health, bullets do half. NOT BUILT as a purchase. It has been flown from the server side only, in the engine; no player
+   has flown it. See HELICOPTERS below.
+ * GUNSHIP. NOT BUILT.
+
+
+THE PARTS (designs)
+-------------------
+
+From milestone M3 a vehicle is built from a DESIGN: a chassis, an engine, armour plates on each facing, and weapons in the
+chassis's slots. The stock designs above are always in the library. A side can save up to 16 more, kept on the server in
+configs\strategy\designs.ini ([msr] and [ins]) so they survive from match to match. st_veh_custom 0 turns customisation off.
+Slots: S small, M medium, L large; a slot takes its own size or smaller. "Hull" is the chassis's own health. "Max wt" is the
+heaviest the design may be, in tons. Plates is the most plates on any one facing.
+
+  Chassis       Base cost  Hull  Max wt  Speed  Slots     Plates  Seats  Heat out  Build  Needs
+  ------------  ---------  ----  ------  -----  --------  ------  -----  --------  -----  ---------------
+  Buggy         80         400   3 t     900    S         2       2      15/s      12     Factory
+  APC           250        1200  10 t    600    S, M      4       8      12/s      25     Factory
+  Light tank    300        1500  10 t    600    M, S      4       2      12/s      30     Heavy Chassis
+  Medium tank   380        2200  16 t    480    L, S      6       2      12/s      40     Heavy Chassis
+  Heavy tank    500        3000  24 t    380    L, M, S   8       3      10/s      55     Heavy Hull
+  Artillery     300        1000  12 t    400    L, S      3       2      10/s      35     Ballistics
+  Walker        350        --    --      198    2 arms    --      1      --        30     Walker Program
+  Transport     600        1400  8 t     1200   S         2       8      14/s      50     Rotor Flight
+  Gunship       700        1600  10 t    1300   M, S      3       2      14/s      60     Gunship Armament
+
+(The chassis speeds are the rules sheet's; real top speeds in the table above are after the stock design's weight and engine.)
+
+  Engine       Cost   Power  Heat out  Rear-hit damage to hull  Stall chance  Needs
+  -----------  -----  -----  --------  -----------------------  ------------  -----------------
+  Economy      +0%    0.80   x1.0      x1.0                     5%            --
+  Standard     +20%   1.00   x1.0      x1.0                     5%            --
+  Performance  +50%   1.25   x0.8      x1.2                     15%           --
+  Armoured     +40%   0.90   x1.0      x0.7                     0%            --
+  Fusion cell  +80%   1.35   x1.5      x1.0                     20%           Energy Weapons
+
+Speed = chassis speed x power x (1.25 - 0.5 x load), kept between 0.4 and 1.15 of the chassis speed; load is weight over max
+weight. More armour means more weight, which means less speed.
+
+  Weapon            Size  Weight  Cost  Damage                        Rate         Heat a shot  Ammo  Needs
+  ----------------  ----  ------  ----  ----------------------------  -----------  -----------  ----  ---------------------
+  MG                S     0.5 t   30    33 a round                    9 a second   0.4          300   --
+  Heavy MG          M     1.5 t   80    60 a round                    6 a second   1.5          200   --
+  Grenade launcher  S     1.0 t   60    110, splash 250               1 a second   6            30    --
+  Light cannon      M     2.0 t   150   200, splash 120               every 2 s    10           40    --
+  Cannon            L     4.0 t   250   350, splash 200               every 3 s    18           30    --
+  Missile launcher  M     2.0 t   200   400, guided                   every 5 s    25           10    Anti-Armour Rockets
+  Rocket pod        M     1.5 t   150   4 x 150 salvo, splash 200     every 6 s    30 a salvo   24    --
+  Artillery gun     L     5.0 t   300   300, splash 400               every 6 s    20           20    Ballistics
+
+Plates: each weighs 0.5 t, costs 10 credits and gives 150 armour on its facing.
+
+  Stock design   Chassis + engine            Weapons (seat)                          Plates F/S/R  Weight       Cost
+  -------------  -------------------------  --------------------------------------  ------------  -----------  ----
+  Buggy          Buggy + Standard           MG (gunner)                             1/0/0         1.0 of 3 t   136
+  APC            APC + Standard             MG (gunner)                             3/2/1         4.5 of 10 t  410
+  Light tank     Light + Standard           Light cannon (driver), MG (gunner)      3/2/1         6.5 of 10 t  620
+  Tank           Medium + Standard          Cannon (driver), MG (gunner)            4/2/1         9.0 of 16 t  826
+  Heavy tank     Heavy + Standard           Cannon, Heavy MG, MG                    6/3/2         13 of 24 t   1100
+  Artillery      Artillery + Standard       Artillery gun (gunner)                  1/1/1         7.0 of 12 t  700
+  Walker         Walker                     M60E3 + rocket launcher                 --            --           530
+  Transport      Transport + Standard       MG (door gunner)                        1/1/1         2.5 of 8 t   790
+  Gunship        Gunship + Standard         Rocket pod, Heavy MG                    2/1/1         5.5 of 10 t  1120
+
+Build time is the chassis's plus 3 seconds for each filled weapon slot. A design over its weight limit, or missing research,
+cannot be saved or requested; the server checks every design again. In this build the designer is a TEXT MENU (keys 1 to 8 turn
+chassis, engine, plates and weapons); the graphical designer window is NOT BUILT yet, and the factory's present weapons per
+vehicle are fixed by the vehicle's type (the design sets weight, cost, speed and heat).
+
+
+HEAT, AMMUNITION, STALLS, WEAPON GROUPS
+---------------------------------------
+
+ * HEAT, 0 to 100. Weapons add heat per shot, full throttle adds 2 a second (doubled for the Performance engine), and the
+   chassis sheds its "heat out" a second. At 80 the bar flashes and a tone sounds. At 100 the vehicle OVERHEATS for 4 seconds
+   (no firing, no moving), then restarts at 40. The walker has no heat. A cannon fired flat out overheats after about 6 shots.
+ * AMMUNITION. Each gun has a load. An empty gun clicks and says so. A depot's pad, the factory pad, or an Engineer (a
+   quarter of each load, once every 30 seconds) rearms. A pad rearms 10% of each load a second.
+ * STALLS. A hit through the REAR armour into the hull has the engine's stall chance of stopping the engine for 3 seconds; any
+   hull hit on a vehicle under a third health has 15%. A stalled vehicle rolls and slows but can still fire. The starter then
+   turns every 1.2 seconds and catches 50% of the time (more on a sound hull).
+ * WEAPON GROUPS. In a seat with two guns, F picks what attack fires: the first, the second, or both. (The rules sheet's designer groups and a third
+   bind, +h9_vgroup3, are NOT BUILT: the bind is not in the game code.)
+ * REFITS. A stopped vehicle on a depot or factory pad can be refitted to another design of the same chassis. Cost is the
+   difference; cheaper refits refund half. Takes 10 seconds plus 2 per changed part, rearms the vehicle, and does not keep
+   damage yet.
+ * SKINS. Each vehicle shows its side's colour (blue MSR, red Insurgent, neutral grey), a damaged and a heavily damaged skin,
+   and a burnt-out wreck skin. Under a third of its health it smokes and sparks. Vehicles leave track and tyre marks.
+
+
+HELICOPTERS (not buyable; a flight test)
+----------------------------------------
+
+An admin can spawn a stand-in helicopter (amx_st_vehicle heli, or h9_heli_spawn). It flies in the engine, but nobody has flown
+it as a player yet (UNTESTED), and it does not collide with players, other vehicles or props.
+
+ * Controls (the assist): the mouse looks and the nose follows; W/S nose down/up so it flies forward/back; A/D bank and
+   slide; jump up (420 a second); duck down (360 a second); no key brakes to a hover; R toggles the camera; E leaves (even in
+   the air). The rotor needs 4 seconds from a stop; then hold jump. Hold duck to land: it flares and touches down.
+ * Ceiling: h9_heli_ceiling (0: 1300 under the sky over where it spawned). It crashes: onto its skids it survives up to 300 a
+   second down; into anything else under 110 a second.
+ * Its own flight cost is small, but a flying helicopter is seen from far, so it counts in the 128-player budget.
+ * The transport and the gunship as purchasable vehicles, rockets, doors and passengers dropping out are planned (M4).
+
+
+AI, DRIVING AND THE DRIVE NET
+-----------------------------
+
+ * Bots and AI soldiers can be put at a wheel by the commander (DRIVE). They drive by the map's DRIVE NET (maps\<map>_drive.txt),
+   else msscript's net, else straight. At most 6 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
+   gunner lays and fires its turret itself (h9_veh_ai_gunner 1). An AI-driven artillery piece fires at a mark of its side.
+ * AI soldiers cannot ride as passengers or gunners, only drive. Bots (RCBots) can take passenger, gunner and the tank
+   commander's seats on their own.
+ * Admins: amx_st_vehicle, amx_st_walker, amx_st_factory and the h9_veh_* and h9_heli_* commands are in STRATEGY_ADMIN.txt.
+ * Map makers: the drive net is in STRATEGY_MAPPING.txt.
