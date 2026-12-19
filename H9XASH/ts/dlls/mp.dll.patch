@@ -1671,3 +1671,11 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    vehicles are left out (s_pTracing: met hull against hull). Not covered by a test (the engine's traces); seen live with the pair.
    DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
    heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+147. Strategy's AI pilot parks behind its own column only, not behind the other side's vehicles (2026-12-19; docs\STRATEGY.txt 8.10.10;
+   branch strategy-mode)
+   Seen live in the collision engineer's after clip (h9_st_rustwater, an MSR column of three north through Furnace Ford with the INS
+   standing in the channel beyond): two of the column took "arrived" short of their goal behind the INS's parked vehicles. The rule
+   that a column sent to one place parks behind its head (change 141) now asks that the one standing in the way is its own side's, and
+   within two lengths more than its arrival of the way's end (three before). dlls/h9_vehicle_drive.h; vehicle_drive_test 75 pass.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

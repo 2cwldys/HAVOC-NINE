@@ -778,9 +778,10 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	const float look = Clamp(aspeed + 150.0f, 220.0f, 800.0f);
 	PilotFollow(p, at, Max(t.length * 0.75f, Clamp(p.arrive * 0.5f, 64.0f, 256.0f)), look);
 	// there
-	// (or as near as it gets behind those standing there before it: a column sent to one place parks behind its head)
+	// (or as near as it gets behind its own side's standing there before it: a column sent to one place parks behind its head; an
+	// enemy's or a wreck in the way is no arrival, seen live: two of a column stopped short behind the other side's parked vehicles)
 	if (p.at == p.n - 1 && (Dist2D(at, p.way[p.n - 1]) <= p.arrive || p.left <= p.arrive * 0.5f ||
-		(p.traffic < t.length && fabsf(p.trafficSpeed) < CRAWL && !p.oncoming && p.left < p.arrive + t.length * 3.0f)))
+		(p.traffic < t.length && p.friendAhead && fabsf(p.trafficSpeed) < CRAWL && !p.oncoming && p.left < p.arrive + t.length * 2.0f)))
 	{
 		PilotStop(p, PILOT_ARRIVED);
 		return p.buttons = BTN_JUMP;
