@@ -37,11 +37,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 later still is both, the same way from the shared tree after 35c2b6dc (change 86)
                 the build of 2026-12-18 19:10 is both, the same way from the shared tree after b740051f (change 87)
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (change 88)
-Size          : 1441280 bytes
-SHA256        : EC5B04B5C324346393701E002246CEE44C1A603729E3F39ACEB0E91963D6AD71
-MD5           : 4E8BF25800A18FB39B7A4645AD0B2D15
-client.dll    : 3366912 bytes (its own client.dll.patch)
-SHA256        : 1ADC624A0836F9B1D16E9CE8A33DCC1770BBBF55325D9EFEF161C4F6CD91FEDB
+                the build of 2026-12-18 20:3x is both, a clean build of 59bfd932's tree (change 115)
+Size          : 1442816 bytes
+SHA256        : 48F9350C33EF77EE5D776B9F6AAA8DC314D8176BDA303FFD5DDD261B96E8ED98
+MD5           : E3890B2BB2BF26B054225F13ED0B8615
+client.dll    : 3368448 bytes (its own client.dll.patch)
+SHA256        : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1499,6 +1500,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    nose first is still a strike. tests/heli_test.cpp TestLedge fails on the code as it was (struck 360, 550) and passes now.
    Not tested in the engine yet: that change, people aboard, the door guns, a crash with people aboard, the map's far edge, a
    pilot's client. Built from the shared tree (the other engineers' work then under way is in it). The Linux mp.so is not built here.
-   NOT DEPLOYED BY THIS COMMIT: the mp.dll in H9XASH is another change's build (the Size, SHA256 and MD5 at the top are its own); it was
-   built from the shared tree, so it carries this change as the tree had it then (without the roof's-edge part). This change's own pair with client.dll is
-   installed after the next test run; its hashes are added then.
+   DEPLOYED 2026-12-18 as one pair with client.dll: a clean build of commit 59bfd932's tree (git archive, no working-tree file),
+   cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under the heavy-job lock.
+
+    mp.dll MD5 : e3890b2bb2bf26b054225f13ed0b8615
+    mp.dll SHA256 : 48F9350C33EF77EE5D776B9F6AAA8DC314D8176BDA303FFD5DDD261B96E8ED98

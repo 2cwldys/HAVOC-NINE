@@ -66,9 +66,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 item 230 (the overview's centre line) is in that 19:19 build too: its sources were in the shared tree when it compiled (the same client.dll)
                 the build of 2026-12-18 19:40 is target client alone, on the strategy-mode branch from the shared tree after 60154037, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (items 210 to 213)
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (item 199)
-Size          : 3366912 bytes
-SHA256        : 1ADC624A0836F9B1D16E9CE8A33DCC1770BBBF55325D9EFEF161C4F6CD91FEDB
-MD5           : E9FBEFCBD5E4A73CE15BCDDBF9B2380E
+                the build of 2026-12-18 20:3x is both targets, a clean build of 59bfd932's tree (item 220)
+Size          : 3368448 bytes
+SHA256        : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0
+MD5           : D43DBC7E31BBEF7D17722D5CF5394246
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3066,5 +3067,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    mp.dll and client.dll must be one build's pair, or his helicopter is corrected by the server wherever the two steps differ (near
    the ground with the nose or the boom lowest). The prediction has run only in tests/heli_test.cpp; no pilot's client has flown it.
    Built from the shared tree (the other engineers' work then under way is in it).
-   NOT DEPLOYED BY THIS COMMIT: the client.dll in H9XASH (the Size, SHA256 and MD5 at the top) is another item's build of the shared tree;
-   this item's own pair with mp.dll is installed after the next test run; its hashes are added then.
+   DEPLOYED 2026-12-18 as one pair with mp.dll: a clean build of commit 59bfd932's tree (git archive, no working-tree file),
+   cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under the heavy-job lock.
+
+    client.dll MD5 : D43DBC7E31BBEF7D17722D5CF5394246
+    client.dll SHA256 : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0

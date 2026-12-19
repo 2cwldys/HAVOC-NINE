@@ -1359,9 +1359,15 @@ guesses.
       360 a second, charged as a wall struck (550 of its 1,050), and it hung there, neither landed nor
       flying. The same happens over the test's roof with the same numbers; that is the fault the
       roof's-edge change mends (heli_test's TestLedge fails on the code as it was and passes now).
-  NOT TESTED IN THE ENGINE YET: the roof's-edge change itself, people aboard, the door guns, getting in
-  and out, a crash with people aboard, the engine out, the map's far edge, a pilot's client and its
-  prediction. And one thing seen is not explained: within eight seconds of its stick being let go, that
+  FLOWN AGAIN the same way on the build with the roof's-edge change (a clean build of 59bfd932's tree):
+    - nobody at the stick from 2,000 up, three times: the rotor windmilled at 0.9 and each landing cost
+      265 to 279; the third destroyed it with 506 of its 1,050 still showing, because a crash's damage
+      goes through the struck facing's plates into the hull, and the hull was gone;
+    - east from 19,443 at 420 a second, low: it flew past the map's edge to x 31,585 with nothing to
+      stop it (8.11.7's fence is needed), alive, 35 lost on the way;
+    - h9_veh_board seated none of the three players tried (two bots were on; the command gave no reason).
+  NOT TESTED IN THE ENGINE YET: a descent across a roof's edge on the mended build, people aboard, the
+  door guns, getting in and out, a crash with people aboard, a pilot's client and its prediction. And one thing seen is not explained: within eight seconds of its stick being let go, that
   third helicopter (perched, 500 left) was no longer a live vehicle; the server's log does not say why.
 
 8.11.7 The decision, and what is next
