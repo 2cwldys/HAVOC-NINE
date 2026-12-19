@@ -257,7 +257,10 @@ class Field
 public:
 	static const int N = 32;          // cells a side (a power of two)
 	static constexpr float SIZE = 64.0f;
-	static constexpr float REACH = 8192.0f;
+	// How far a column's traces look up for the sky and down for the floor: the whole height of a big world (+-32768). At 8192 the sky of a
+	// tall map was out of reach (a sky 10,240 over a floor near 0): no column was open, so no drop, flake or grain was ever drawn there
+	// (only the fog), whatever the weather. A trace's length costs next to nothing.
+	static constexpr float REACH = 65536.0f;
 
 	void Clear()
 	{

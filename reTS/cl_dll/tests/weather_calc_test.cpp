@@ -175,6 +175,47 @@ int main()
 			AcidNotice(0, 0) == nullptr);
 	}
 
+	printf("a tall map (the sky at 10,240 over a floor near 0)\n");
+	{
+		// a tracer that honours a line's length: a line that ends short of the sky or the ground meets nothing
+		struct Tall : Tracer
+		{
+			float sky = 10240, ground = 0;
+			bool Trace(const V3& a, const V3& b, V3& hit, bool& isSky, bool& inside) override
+			{
+				inside = a.z <= ground || a.z >= sky;
+				if (inside)
+				{
+					hit = a;
+					return true;
+				}
+				const float end = b.z > a.z ? sky : ground;
+				if ((b.z > a.z && b.z < end) || (b.z < a.z && b.z > end))
+					return false; // the line ends in the air
+				isSky = b.z > a.z;
+				hit = V3(a.x, a.y, end);
+				return true;
+			}
+			bool Water(const V3&) override { return false; }
+		} tall;
+		static Field f;
+		f.Clear();
+		const V3 eye(-15000, 9000, 64);
+		for (int frames = 0; frames < 200; frames++)
+			f.Update(eye, frames / 60.0f, 8, tall);
+		const Cell* c = f.At(eye.x, eye.y);
+		Check("the columns reach the sky 10,240 up: it falls there", c != nullptr && c->open && f.Falls(V3(eye.x, eye.y, 40)) && c->top == 10240);
+		Check("and down to the floor", c != nullptr && c->floor == 0);
+		tall.sky = 32000;
+		tall.ground = -32000;
+		f.Clear();
+		const V3 deep(30000, -30000, -31900);
+		for (int frames = 0; frames < 200; frames++)
+			f.Update(deep, frames / 60.0f, 8, tall);
+		Check("a big world's floor to its ceiling (-32,000 to 32,000) is in reach", f.Falls(V3(deep.x, deep.y, -31950)));
+		Check("REACH covers a big world's height", Field::REACH >= 65536.0f);
+	}
+
 	printf("the columns\n");
 	{
 		Town t;
