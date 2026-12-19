@@ -48,7 +48,7 @@ static void TestTable()
 		const Type& t = TypeOf(i);
 		char what[160];
 		snprintf(what, sizeof(what), "%s: seats, weapons, fx and exits within the table's room", t.title);
-		Expect(t.nSeats > 0 && t.nSeats <= MAX_VEH_SEATS && t.nWeapons > 0 && t.nWeapons <= MAX_VEH_WEAPONS && t.nFx <= MAX_VEH_FX && t.nExits <= MAX_VEH_EXITS, what);
+		Expect(t.nSeats > 0 && t.nSeats <= MAX_VEH_SEATS && (t.nWeapons > 0 || t.drive == DRIVE_AIR) && t.nWeapons <= MAX_VEH_WEAPONS && t.nFx <= MAX_VEH_FX && t.nExits <= MAX_VEH_EXITS, what);
 		snprintf(what, sizeof(what), "%s: its models are the Strategy folder's", t.title);
 		Expect(strncmp(t.model, "models/h9/strategy/st_", 22) == 0 && strncmp(t.wreck, "models/h9/strategy/st_", 22) == 0, what);
 		snprintf(what, sizeof(what), "%s: seat 0 is the driver, and only one", t.title);
@@ -62,6 +62,8 @@ static void TestTable()
 			if (t.seats[s].weapon >= 0)
 				ok = ok && t.seats[s].weapon < t.nWeapons && t.weapons[t.seats[s].weapon].on != ON_GUN;
 		Expect(ok, what);
+		if (t.drive == DRIVE_AIR)
+			continue; // the helicopter: no turret, its guns are its door gunners' own (heli_test.cpp has its flight)
 		snprintf(what, sizeof(what), "%s: the gun's limits run low to high and hold 0", t.title);
 		Expect(t.gunMin < 0 && t.gunMax > 0, what);
 		snprintf(what, sizeof(what), "%s: a muzzle ahead of its pivot", t.title);

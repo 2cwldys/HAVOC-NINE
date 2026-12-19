@@ -220,6 +220,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_stains_cover` | `35` | the most of one part of a body the blood may cover, percent (35); 5 the least | client library |
 | `cl_h9_gore_trails` | `1` | the wounded drip as they move, more when badly hurt and moving fast, the worst leaving a thin smeared trail; a dragged or crawling body smears (1). | client library |
 | `cl_h9_gore_wade` | `1` | a fresh pool is something to step in (1): a quiet squelch, a few drops kicked up, bloody feet and a smear through it; with h9_newrenderer 1 the pools are drawn as liquid | client library |
+| `cl_h9_heli_chase` | `1` | Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it). | client library |
 | `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
 | `cl_h9_implantpose` | `1` | H9: the left hand's gesture when an implant is used, mine and the others' (0 off) | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
@@ -361,6 +362,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_grenade_enemiesonly` | `1` | server: on roleplay and adventure maps (msscript's), TS's grenade, thrown by hand or by the key J, hurts enemies only (1, default): never the thrower, a player of his | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
+| `h9_heli_ceiling` | `0` | the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\STRATEGY.txt 8.11) | server library |
 | `h9_mechrocket_clip` | `4` | rockets in a clip (1 to 30): one salvo | server library |
 | `h9_mechrocket_damage` | `200` | damage at the middle of one rocket's blast (full out to a quarter of the radius, then falling to nothing at the radius; armour takes none of it). | server library |
 | `h9_mechrocket_lift` | `250` | how much it throws them up, in units a second, with the same falloff | server library |

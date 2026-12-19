@@ -16,6 +16,7 @@
 #include "parsemsg.h"
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_pred.h"
+#include "h9_heli_pred.h" // a helicopter (DRIVE_AIR) takes these entry points over: its own flight and predictor (client.dll item 220)
 
 #include <string.h>
 
@@ -118,12 +119,15 @@ void H9VehPred_Init()
 	if (s_bInited)
 		return;
 	s_bInited = true;
+	H9HeliPred_Init(); // H9HeliSt, cl_h9_heli_chase
 	s_cvPredict = CVAR_CREATE("cl_h9_veh_predict", "1", FCVAR_ARCHIVE); // Strategy's vehicles: 1 the driver's own vehicle moves at once on his screen (predicted), 0 it waits for the server
 	gEngfuncs.pfnHookUserMsg("H9VehSt", MsgState);
 }
 
 void H9VehPred_Seat(int ent, int type, bool driver)
 {
+	H9HeliPred_Seat(ent, type, driver); // a helicopter's pilot: h9_heli_pred.cpp predicts it, nothing here does
+	driver = driver && !H9HeliPred_IsAir(type);
 	const bool same = driver && s_bDriver && ent == s_iEnt && type == s_iType;
 	s_bDriver = driver && type > TYPE_NONE && type < TYPE_COUNT;
 	s_iEnt = ent;
@@ -137,6 +141,8 @@ void H9VehPred_Seat(int ent, int type, bool driver)
 
 void H9VehPred_CreateMove(struct usercmd_s* cmd)
 {
+	if (H9HeliPred_CreateMove(cmd))
+		return; // a helicopter's pilot: the tag and his look
 	if (!cmd || !On())
 		return;
 	cmd->impact_position[0] = TagToCmd(s_pred.NextTag());
@@ -144,6 +150,8 @@ void H9VehPred_CreateMove(struct usercmd_s* cmd)
 
 void H9VehPred_PlayerMove(struct playermove_s* ppmove)
 {
+	if (H9HeliPred_PlayerMove(ppmove))
+		return; // a helicopter's pilot: his helicopter is stepped by this command
 	if (!ppmove || ppmove->server || !On())
 		return;
 	PmWorld world(ppmove);
@@ -165,6 +173,12 @@ void H9VehPred_PlayerMove(struct playermove_s* ppmove)
 
 bool H9VehPred_Pose(int ent, float origin[3], float angles[3], float* steer, float* speed)
 {
+	if (H9HeliPred_Pose(ent, origin, angles, speed))
+	{
+		if (steer)
+			*steer = 0; // a helicopter, where its pilot's client predicts it
+		return true;
+	}
 	if (!On() || ent != s_iEnt || !s_pred.Based())
 		return false;
 	const float now = gEngfuncs.GetClientTime();
@@ -186,6 +200,8 @@ bool H9VehPred_Pose(int ent, float origin[3], float angles[3], float* steer, flo
 
 bool H9VehPred_Debug(int* waiting, int* corrections, float* error)
 {
+	if (H9HeliPred_Debug(waiting, corrections, error))
+		return true; // a helicopter's
 	if (!On() || !s_pred.Based())
 		return false;
 	const Shown s = s_pred.Show();

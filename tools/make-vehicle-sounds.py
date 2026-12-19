@@ -33,6 +33,7 @@ The files, and what each is for:
   engine_catch.wav      1.6 s        the same, and the engine catches and roars up (a restart that worked)
   heat_warn.wav         0.5 s        the crew's heat warning: two short tones, high then low
   overheat.wav          2.0 s        a vehicle overheating: steam venting, a valve's ping, the engine cutting out
+  heli_rotor.wav        2.0 s loop   the helicopter's rotor and turbine: the blades' beat, their swish, a thin whine (reTS plays it by the rotor's speed)
 
 Loops are periodic by construction: every tone is a whole number of cycles in the loop, the noise is generated on the loop's own
 spectrum (so it repeats exactly), and events that run past the end of a loop wrap back to its start. The last sample therefore joins
@@ -458,6 +459,23 @@ def overheat(rng):
     return one_shot(x, release=0.06)
 
 
+def heli_rotor(rng):
+    """A helicopter from near by: each blade's pass is a low thump and a swish of air (11 passes a second: a whole number in the
+    loop), over the turbine's steady whine and the gearbox's hum. reTS plays it from pitch 45 (the rotor starting) to 113."""
+    T, passes = 2.0, 11.0
+    n = int(round(T * SR))
+    t = times(n)
+    ph = (t * passes) % 1.0
+    beat = np.exp(-9 * ph) * np.minimum(1.0, ph / 0.03)                 # a pass: sharp, then gone
+    x = 0.9 * beat * np.sin(2 * np.pi * (2 * ph + 3 * ph * np.exp(-6 * ph)))  # the thump, falling in pitch within the pass
+    x += 0.5 * band_noise(n, 60, 260, rng) * (0.35 + 0.65 * beat)        # the air it moves
+    x += 0.30 * band_noise(n, 500, 2600, rng) * (0.2 + 0.8 * np.exp(-5 * ((ph + 0.5) % 1.0)))  # the swish, between the thumps
+    for hz, a in ((snap(880, T), 0.05), (snap(1790, T), 0.035), (snap(132, T), 0.10)):
+        x += a * np.sin(2 * np.pi * hz * t)                              # the turbine's whine and the gearbox
+    x += 0.05 * band_noise(n, 3000, 7000, rng)
+    return x * (1.0 + 0.05 * np.sin(2 * np.pi * snap(1.5, T) * t))
+
+
 SOUNDS = (
     ('tank_idle', tank_idle, True),
     ('tank_rev', tank_rev, True),
@@ -488,6 +506,7 @@ SOUNDS = (
     ('engine_catch', engine_catch, False),
     ('heat_warn', heat_warn, False),
     ('overheat', overheat, False),
+    ('heli_rotor', heli_rotor, True),
 )
 
 SEEDS = {name: 9000 + i for i, (name, _, _) in enumerate(SOUNDS)}

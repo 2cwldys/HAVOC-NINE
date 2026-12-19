@@ -210,6 +210,8 @@ static void TestSameStep()
 	const float yaws[4] = {0, 0, 200, 0};
 	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
 	{
+		if (TypeOf(type).drive == DRIVE_AIR)
+			continue; // the helicopter: h9_heli_move.h flies it (heli_test.cpp)
 		const Type& t = TypeOf(type);
 		const float top = TypeTop(t);
 		for (int run = 0; run < 4; run++)
@@ -308,6 +310,8 @@ static void TestWalls()
 	// a graze: three degrees into the wall, for ten seconds. It never sinks in, and it keeps going.
 	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
 	{
+		if (TypeOf(type).drive == DRIVE_AIR)
+			continue; // the helicopter: h9_heli_move.h flies it (heli_test.cpp)
 		const Type& v = TypeOf(type);
 		Place(v, m, b, Make(0, 900 - v.width / 2 - 40, 0), 3);
 		float nearest = 1e9f;
@@ -534,6 +538,8 @@ static void TestPrediction()
 	const int waits[4][2] = {{0, 0}, {3, 3}, {12, 9}, {40, 35}};
 	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
 	{
+		if (TypeOf(type).drive == DRIVE_AIR)
+			continue; // the helicopter: h9_heli_move.h flies it (heli_test.cpp)
 		for (int k = 0; k < 4; k++)
 		{
 			Link l(type, waits[k][0], waits[k][1], Make(0, 0, 0), 0);
@@ -826,6 +832,8 @@ static void TestTurret()
 	Expect(fabsf(AngleDiff(shown.yaw, -170)) < 0.01f, "across the back (180) the two are near, and nothing is pulled");
 	for (int type = TYPE_NONE + 1; type < TYPE_COUNT; type++)
 	{
+		if (TypeOf(type).drive == DRIVE_AIR)
+			continue; // the helicopter: h9_heli_move.h flies it (heli_test.cpp)
 		Turret s, v;
 		for (int i = 0; i < 1000; i++)
 			TurretFollow(TypeOf(type), s, v, 0, 80, 0.01f);

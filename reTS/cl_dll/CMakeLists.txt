@@ -202,6 +202,7 @@ target_sources(client PRIVATE
 	h9_vehicle_view.cpp
 	h9_vehicle_pred.cpp
 	h9_teamchat.cpp
+	h9_heli_pred.cpp
 	h9_rallyhud.cpp
 	h9_carmenu.cpp
 	h9_chatbubble.cpp
@@ -412,6 +413,7 @@ target_sources(client PRIVATE
 	../dlls/h9_vehicle_move.h
 	h9_vehicle_pred.h
 	h9_commander_calc.h
+	h9_heli_pred.h
 	h9_commander_draw.h
 	h9_teamchat.h
 	h9_rallyhud.h

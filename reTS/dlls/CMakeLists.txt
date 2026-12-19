@@ -86,6 +86,8 @@ target_sources(hl PRIVATE
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
 	h9_vehicle_move.h
+	h9_heli_move.h
+	h9_heli_server.h
 	h9_ctxanim.cpp
 	h9_factions.cpp
 	h9_shielding.cpp
@@ -258,6 +260,16 @@ add_executable(vehicle_test EXCLUDE_FROM_ALL
 #   cmake --build <dir> --target vehicle_move_test --config Release, then run vehicle_move_test
 add_executable(vehicle_move_test EXCLUDE_FROM_ALL
 	tests/vehicle_move_test.cpp
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# A Strategy helicopter's flight and its pilot's prediction alone, with no engine (h9_heli_move.h, which the server and the client both
+# run): the hover, the keys, the ground cushion, the limits, what a crash costs, the same step everywhere and at any frame rate, the
+# prediction at the origin and at the map's far corner, the wire, anyone else's view. "heli_test measure" prints the report's numbers.
+#   cmake --build <dir> --target heli_test --config Release, then run heli_test
+add_executable(heli_test EXCLUDE_FROM_ALL
+	tests/heli_test.cpp
+	h9_heli_move.h
 	h9_vehicle_move.h
 	h9_vehicle_calc.h)
 

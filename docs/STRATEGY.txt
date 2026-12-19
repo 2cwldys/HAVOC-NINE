@@ -1206,6 +1206,146 @@ guesses.
      Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
      Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
      Gadget      target designator (10.3) [default]
+8.11 As built: the helicopter's flight (M4's feasibility spike)
+  A helicopter flies in this engine and this mod: reTS's h9_veh_heli, type 6, a STAND-IN transport (a box
+  model with a main and a tail rotor bone; six seats: 1 Pilot, 2 Co-pilot, 3-4 Door gunners, 5-6
+  Passengers). A door gunner has an MG of his own, fired along his look as the tank commander's is (33 a
+  round, 9 a second, 60 down to 20 up; left door and right); the others fire nothing.
+  It is one more type of the vehicle framework (8.10), so its seats, the use key, the crew's HUD, damage by
+  facing, the wreck and every h9_veh_ command and st_vehicle_ native are the framework's own. Hull 600 and
+  plates 1/1/0: 1,050 in all; bullets do half (8.1: light). Admins: amx_st_vehicle heli [side] at the aim.
+  mp.dll change 115, client.dll item 220. NOT SEEN IN A GAME YET: everything below was proved offline
+  (8.11.6), and the game DLLs build with it.
+
+8.11.1 The controls (the assist: anyone can fly it with a mouse and a keyboard)
+  The mouse looks, and the nose turns to where you look (115 degrees a second at most). W / S: nose down /
+  up, it flies forward / back. A / D: it banks and slides left / right. Jump: up (420 a second). Duck: down
+  (360 a second). No key: it brakes itself to a hover and keeps its height. R: the camera, behind it
+  (cl_h9_heli_chase 1, the default for a helicopter) or the seat's eye. Use: out (in the air too: you fall).
+  Taking off: the rotor needs four seconds from a stop (it starts when a pilot sits down); then hold jump.
+  On its skids it stays down, whatever else is pressed, until jump. Landing: hold duck: it levels itself and
+  slows its descent near the ground (a flare), and touches down unhurt; let go once it is down.
+
+8.11.2 The flight model (reTS: dlls\h9_heli_move.h, no engine in it; the numbers are its Spec)
+  Under the assist nothing moves it but lift along the rotor's axis, gravity (800) and drag by the body's
+  own axes; the assist only turns keys into an attitude and a collective. So:
+  - INERTIA. The attitude follows the keys as a critically damped spring (no overshoot; about half a
+    second to lean 27 degrees), the blades follow the collective over 0.22 s, and speed builds and bleeds
+    by thrust against drag: 0 to 750 in 3 s, about 1,050 flat out (the buggy does 975), 6 s to stop.
+  - It weathercocks: drag is three times stronger sideways than ahead, so the flight comes round to the
+    nose in a turn, and it banks into a turn at speed.
+  - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover near
+    the ground needs a sixth less collective, and a descent is cushioned.
+  - LIMITS. The rotor lifts nothing under 60% of its speed. Full collective is 1.67 times a hover's lift,
+    less with a load (a full cabin needs 30% more collective to hover), so a hard bank with a climb runs
+    out of lift. Above the CEILING (h9_heli_ceiling; 0: 1,300 under the sky over where it spawned) the
+    lift thins, and it tops out about 1,000 higher. Sinking faster than 450 with no airspeed it settles in
+    its own downwash and loses up to 40% of its lift (fly forward to get out). Clean air from 150 to 450
+    of airspeed adds 8%.
+  - ENGINE OUT (nobody at the stick, or the framework's stall or overheat with a pilot aboard): the
+    rotor windmills in the air it falls through, so it comes down at about 500 a second, not in free
+    fall: a hard landing that costs about a third of its health. A pilot still steers it, and one pull
+    of jump just over the ground spends the rotor's speed on a cushion (down at about 330: a scratch).
+  - It meets THE MAP AND ITS BRUSHES ONLY (three boxes along the body, four rotor-tip rays, one line
+    down): players, other vehicles and props do not stop it yet.
+  Frame rate: a command longer than 16 ms is flown in equal parts, and every lag is stepped exactly, so
+  20 and 250 frames a second fly the same flight within 0.3% of its length.
+
+8.11.3 Crashes
+  Onto its skids, upright (within 35 degrees): unhurt under 300 a second down, then 1.4 a unit a second
+  over; destroyed from 800. Into anything else (a wall, a roof, the ground with the nose, the boom or its
+  side): unhurt under 110, 2.2 a unit over, destroyed from 720, and it bounces off with a quarter of the
+  speed. Sliding on its skids faster than 240: 0.8 a second for each unit over. A rotor tip in the map:
+  420 a second, a shove away, and the rotor slows. The damage is the framework's (the facing it struck
+  with, plates then hull), blamed on the pilot. Destroyed in the air, the wreck falls, turning and
+  trailing smoke, and lies where it lands.
+
+8.11.4 Networking and prediction (client.dll: h9_heli_pred.cpp)
+  - THE PILOT'S CLIENT PREDICTS IT by the ground vehicles' rule (8.10.3): every command carries a tag; the
+    server flies one step for each of the pilot's commands, by the command's own length; his client flies
+    the same step at once; the server's word (H9HeliSt, to the pilot alone, unreliable, twenty times a
+    second in flight and five at rest: 62 bytes) says what it had after a tagged command; where that is
+    not what the client had, the later commands are flown again from the server's body and the difference
+    is eased out of what is drawn over a tenth of a second. cl_h9_veh_predict 0 turns it off.
+  - THE LOOK. The nose follows the view, so each command also carries the view's yaw as a whole number
+    (1 to 32,767 round the circle, in usercmd_t impact_position[1], as the tag rides [0]): the client and
+    the server fly the very same number, whatever the engine does to the view angles on the way.
+  - The wire rounds nothing (floats as they are), so while the two agree they agree to the bit and there
+    is never a correction: none in five minutes of flying at 30,000 -30,000 2,000.
+  - EVERYONE ELSE sees the entity as any vehicle (8.10.3's cl_h9_veh_lerp): its place in eighths of a
+    unit to +/-32,768 and its angles in 16 bits, drawn between its packets.
+  - The rotor is a sequence played at the rotor's speed (sent again only when the rate steps by a
+    sixteenth); its loop's pitch and loudness change at most every 0.15 s.
+
+8.11.5 What it costs (measured: heli_test measure, and delta.lst's widths)
+  Bandwidth, each helicopter in flight:
+    to its pilot        H9HeliSt, 1.3 kB a second; his commands carry 34 bits more (0.4 kB a second up
+                        at 100 commands a second)
+    to each client      that has it in view: 21 bytes an update while it moves (13 + 4 bits of header, a
+                        bit for each of delta.lst's 53 fields, 3 x 19 bits of place, 3 x 16 of angles):
+                        0.43 kB a second at cl_updaterate 20, 0.64 at 30, 1.26 at 60 (sv_maxupdaterate),
+                        nothing while it stands
+    So eight helicopters all in view of all of 64 players at updaterate 30 are 5 kB a second a player,
+    against rate 25,000; at 128 players the same a player. A helicopter is high and seen from far: it is
+    in more PVSs than a tank, which is the real cost, and the PHS/PVS budget of M5's 128-slot test should
+    count it so.
+  CPU, each helicopter: the step's own arithmetic is 1 microsecond (a pilot at 100 commands a second:
+    0.01% of a core). The engine's traces are the cost: a step asks 3 hull traces and 5 lines (8 to 11
+    with a bounce), where a ground vehicle's step asks about 25; in open air they end in a few empty
+    leaves. Sixteen flown at once are under 20,000 traces a second, as one tank platoon. NOT MEASURED in
+    the engine yet (no server was run: 8.11.6).
+  Precision at the map's edge: a float's step at 30,000 is 0.002 units. The same two minutes of flying at
+    the origin and at 30,000 -30,000 end 0.13 units apart after 54,000 units flown; a minute's hover
+    drifts 0.05. Anyone else's view of it is within 0.4 units of where it truly was (20 packets a second,
+    0.1 s late), the same at the origin and at the edge. The hard edge is +/-32,768 (the entity's place
+    pins there, XASH_MAPPING_LIMITATIONS.txt 7): Rustwater clips players at +/-27,904, and a helicopter
+    needs the same fence (8.11.7).
+
+8.11.6 Tests and tools
+  dlls\tests\heli_test.cpp (130 checks; no game): the hover (a minute within a unit), every key, no
+  overshoot, the look's rate, the cushion, a duck-held landing unhurt, a slope, the rotor's and the
+  ceiling's limits, the downwash, the engine out with nobody and with a pilot, every crash threshold, into a wall, tips on a wall, a
+  run-on landing; the same commands the same body bit for bit; six frame rates; prediction with 80 and
+  250 ms of ping at the origin and at 30,000 (no correction; a shove, a lost command and a teleport
+  corrected and eased); the wire; the look through the command's field; anyone else's view; the far
+  corner. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
+  draws a flight (export-weapons\strategy\previews\heli\flight_telemetry.png). The stand-in model:
+  export-weapons\strategy\vehicles\heli\build\heli.mjs (previews beside the plot). Its rotor's loop:
+  tools\make-vehicle-sounds.py (heli_rotor.wav).
+  In the game without a client (the server's console): h9_heli_spawn <x> <y> <z> [yaw] [side] puts one
+  down, h9_heli_fly <helicopter> <buttons> [look yaw] flies it with nobody aboard as a pilot holding
+  those keys would, and h9_heli_demo <helicopter> flies a minute's set flight, saying where it is and
+  what a step costs (traces and all) twice a second.
+
+8.11.7 The decision, and what is next
+  FEASIBLE. Nothing in the engine had to change: no engine patch, no delta.lst change, no new entity
+  field. The big-world patch already carries a flying entity to +/-32,768.
+  Risks, in order:
+  1. Not flown in a game yet. The step and the prediction are the ground vehicles' proven way, but the
+     feel (the camera, the rates, the sounds) needs the owner's hands on it, and the numbers of the Spec
+     are there to be tuned.
+  2. It passes through players, vehicles and props. Needed before a match: rotor and hull against
+     vehicles and buildings (the server's traces can take them; the client must then be corrected, as a
+     ram is), and what a rotor does to a man under it.
+  3. The map's fence: a helicopter must be turned back at the players' clip (a soft wall in the Spec's
+     Env, like the ceiling), or it leaves the map and pins at 32,768.
+  4. PVS reach (8.11.5), and with it the anti-air balance: bullets do half, there is no missile yet.
+  5. A sped-up or stalled pilot: handled as for a driver (the command budget; with no commands for half
+     a second it holds itself), but a pilot who disconnects in the air leaves an engine-out landing for
+     his passengers.
+  The transport helicopter (next, cheaper work): the art on the vehicles' library (a rotor bone and a
+  blur disc swapped in at speed; the wreck), the seats' places and exits from rig.json, doors as a
+  sequence, passengers who drop out at a hover (and fast-rope later), the cabin's load felt in the lift
+  (Env.load is there), rotor-wash dust under it on the client (the height is known), the fence, hull
+  and rotor against things, the factory's design and price (st_factory, the vehicles engineer's
+  ST_VEH_HELI), bots as passengers (8.10.7's seats work as they are).
+  The gunship: the same flight with its own Spec (lighter, quicker), a chin gun as the framework's
+  turret (the gunner's seat lays it: TurretStepOf and Fire work on a helicopter unchanged, the muzzle
+  rides the hull; the door guns of the stand-in already fire through that code), rockets as the cannon's shell fired along the nose, heat and ammunition from M3's
+  item 4, and an answer on the ground: the tank commander's MG and the MG tower reach it today; a
+  guided missile is the open design question.
+
+
      Armour      none [default]; Kevlar 50 [R1]
 
   4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration

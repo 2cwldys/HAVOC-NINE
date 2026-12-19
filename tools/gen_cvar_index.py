@@ -245,6 +245,9 @@ OVERRIDES = {
 # Descriptions kept from the reviewed CVARS.md where the sources give only a fragment or a sentence shared by
 # several cvars. Used as they stand, not cut to one sentence.
 OVERRIDES.update({
+    'h9_heli_ceiling': "the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\\STRATEGY.txt 8.11)",
+    'cl_h9_heli_chase': "Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it).",
+    'h9_veh_pilot_debug': "1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console",
     'cl_h9_footprints_debug': '1: every two seconds, why steps leave no print (what the ground code knows, and what the steps since came to); 2: and a line for every step. For bug reports; not saved',
     'cl_h9_weather_rain': "how bright and thick the rain's streaks are, 0.5 to 1.5 (1); they take a light or a darker tone to show on dark and bright skies alike; in a match the storm's extra is left out.",
     '_h9rage': "the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it",

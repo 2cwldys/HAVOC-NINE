@@ -5479,6 +5479,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  you, never a server
  _h9lnk                          1 while this game is linked, 0 while not:
                                  set by the engine, sent to servers
+ h9_heli_ceiling <z>             (cvar, default 0) the height above which a
+                                 Strategy helicopter's lift thins (it tops out
+                                 about 1,000 higher); 0: 1,300 under the sky
+                                 over where each spawned (docs\STRATEGY.txt 8.11)
+ h9_heli_spawn <x> <y> <z> [<yaw>] [<side 0-2>]   (server console) a
+                                 helicopter there: on what is under it within
+                                 128 units, else in the air. Only on a
+                                 Strategy map
+ h9_heli_fly <helicopter> <buttons|off> [<look yaw>]   (server console)
+                                 with nobody aboard it is flown as by a pilot
+                                 holding those keys (2 jump, 4 duck, 8 W, 16 S,
+                                 512 A, 1024 D, added) and looking that way
+ h9_heli_demo <helicopter>       (server console) with nobody aboard it flies
+                                 a minute's set flight and says where it is,
+                                 and what a step costs, twice a second
  _h9link_account, _h9link_flow, _h9link_code, _h9link_text, _h9link_site
                                  the link's state for the main menu, and the
                                  site it talks to: set by the engine,
@@ -5950,6 +5965,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  the faction, the bank, the use key's menu)
                                  drag a panel with the left button; a window by
                                  its title bar. The faction's, the bank's and
+ cl_h9_heli_chase 0|1            Strategy's helicopter: 1 your view from behind
+                                 it, 0 from your seat's eye (R in a helicopter
+                                 switches it). H9's client.dll; saved
+                                 (docs\STRATEGY.txt 8.11)
                                  the ranks' places are in their own cvars below.
                                  H9's client.dll; saved (docs\H9_VGUI.txt 4m)
  h9_windows_reset                puts every window and panel back in its own

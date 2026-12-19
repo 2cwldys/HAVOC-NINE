@@ -88,13 +88,15 @@ enum
 	TYPE_TRUCK,
 	TYPE_BUGGY, // the light buggy (M3, third pass)
 	TYPE_ARTY,  // the self-propelled artillery piece (8.4; M3, third pass)
+	TYPE_HELI,  // the helicopter (8.11; M4's flight spike): DRIVE_AIR, flown by h9_heli_move.h
 	TYPE_COUNT
 	// the Mech walker is no row here: its pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5)
 };
 enum
 {
 	DRIVE_TRACKED, // pivots in place (the tank)
-	DRIVE_WHEELED  // steers its front wheels (controllers 2 and 3)
+	DRIVE_WHEELED, // steers its front wheels (controllers 2 and 3)
+	DRIVE_AIR      // flies: nothing of Step, DriveStep or the ground points is its own (h9_heli_move.h steps it)
 };
 enum
 {
@@ -682,10 +684,71 @@ inline Type MakeArty()
 	return t;
 }
 
+// The helicopter (8.11; M4's flight spike): a stand-in transport, six seats, a door gun each side (the two door gunners' own, fired
+// along their look as the tank commander's MG is: no turret). Its flight's numbers are h9_heli_move.h's
+// Spec; this row is what the rest of the framework reads (the model, the box bullets meet, the hull, the seats, the fx points).
+// seqIdle is the rotor stopped, seqDrive the rotor turning (played by the rotor's speed). Its model:
+// export-weapons/strategy/vehicles/heli (README.txt).
+inline Type MakeHeli()
+{
+	Type t;
+	Blank(t);
+	t.classname = "h9_veh_heli";
+	t.title = "Helicopter";
+	t.model = "models/h9/strategy/st_heli.mdl";
+	t.wreck = "models/h9/strategy/st_heli_wreck.mdl";
+	t.drive = DRIVE_AIR;
+	t.mass = 4;
+	t.chassisTop = 1150; // the HUD's and the sounds' full speed (the flight's own top comes of its tilt and drag)
+	t.power = 1.0f;
+	t.weight = 1.0f;
+	t.maxWeight = 2.0f;
+	t.frontDist = 70;
+	t.rearDist = 70;
+	t.track = 84;
+	t.length = 300; // the cabin and half the boom: the box bullets meet (it stays square to the map)
+	t.width = 110;
+	t.height = 150;
+	t.maxStep = 0;
+	t.hull = 600;
+	t.plates[0] = 1;
+	t.plates[1] = 1;
+	t.plates[2] = 0;
+	t.bulletScale = 0.5f; // 8.1: light
+	t.turretPivot = Make(0, 0, 136);
+	t.gunPivot = Make(0, 0, 136);
+	t.gunMin = -10; // (no turret: the table's own limits, unused)
+	t.gunMax = 10;
+	t.driverTurret = false;
+	t.nWeapons = 2;
+	t.weapons[0] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(20, 46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.weapons[1] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(20, -46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.nSeats = 6;
+	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(96, 20, 82), Make(84, 20, 40));
+	t.seats[1] = SeatOf("Co-pilot", ROLE_PASSENGER, ON_HULL, Make(96, -20, 82), Make(84, -20, 40));
+	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, 34, 84), Make(14, 30, 40), false, 0, -60, 20);
+	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, -34, 84), Make(14, -30, 40), false, 1, -60, 20);
+	t.seats[4] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-30, 30, 84), Make(-36, 30, 40));
+	t.seats[5] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-30, -30, 84), Make(-36, -30, 40));
+	t.seqIdle = 0;
+	t.seqDrive = 1;
+	t.treads = false;
+	t.nFx = 4;
+	t.fx[0] = FxOf(ON_HULL, Make(-20, 0, 122), Make(0, 0, 1), false);   // the engine, under the rotor
+	t.fx[1] = FxOf(ON_HULL, Make(-150, 0, 96), Make(0, 0, 1), false);   // the boom
+	t.fx[2] = FxOf(ON_HULL, Make(110, 0, 60), Make(1, 0, 0.3f), true);  // the nose
+	t.fx[3] = FxOf(ON_HULL, Make(0, 52, 70), Make(0, 1, 0), true);      // the cabin's side
+	t.nExits = 0;
+	t.sndIdle = "h9/vehicles/heli_rotor.wav"; // the one loop: the rotor, its pitch and loudness by its speed
+	t.sndRev = "h9/vehicles/heli_rotor.wav";
+	t.sndMove = "h9/vehicles/heli_rotor.wav";
+	return t;
+}
+
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
 
@@ -705,7 +768,7 @@ inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];

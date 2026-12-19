@@ -66,6 +66,7 @@
 #include "h9_vehicle.h"
 #include "h9_vehicle_calc.h"
 #include "h9_vehicle_move.h" // the movement, shared with the driver's client, which predicts it
+#include "h9_heli_move.h" // the helicopter's flight (DRIVE_AIR; mp.dll change 115); its half of CH9Vehicle is h9_heli_server.h, at this file's end
 #include "usercmd.h"
 #include "in_buttons.h"
 
@@ -93,12 +94,17 @@ int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0;
 int g_iH9VehStMsg = 0; // H9VehSt: the driver's vehicle as the server has it, for his client's prediction (h9_vehicle_move.h)
 static bool s_bServerActive = false; // entities have spawned: nothing more may be precached
 
+// the helicopter's (h9_heli_server.h, at this file's end)
+static void H9Heli_Messages();
+static void H9Heli_Init();
+static void H9Heli_CmdStart(int index, const struct usercmd_s* cmd);
 void H9Vehicle_Messages()
 {
 	g_iH9VehMsg = REG_USER_MSG("H9Veh", -1);
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
 	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
 }
+	H9Heli_Messages(); // H9HeliSt (h9_heli_server.h)
 void H9Vehicle_ServerActivate() { s_bServerActive = true; }
 void H9Vehicle_ServerDeactivate() { s_bServerActive = false; }
 
@@ -493,6 +499,20 @@ public:
 	void SetDriver(int who);
 	void Shove(const Vector& impulse);
 	bool IsWreck() const { return m_bWreck; }
+	// the helicopter (DRIVE_AIR): its flight is h9_heli_move.h's, these are h9_heli_server.h's (docs/STRATEGY.txt 8.11)
+	bool IsAir() const { return T().drive == DRIVE_AIR; }
+	void AirSpawn();
+	void AirStep(int player, float dt);
+	void AirSendState();
+	void AirAnimate(float dt);
+	void AirSounds();
+	bool AirWreckFall();
+	void AirHold();
+	h9heli::Env AirEnv();
+	void AirHeld(bool on, int buttons, float look, bool demo);
+	void AirDemo();
+	void AirSay(const char* what, float t, const char* tail);
+	h9heli::Held m_air;
 	const Type& T() const { return TypeOf(m_iType); }
 	float Speed() const { return m_mo.speed; }
 	Vector Velocity() const;
@@ -665,6 +685,7 @@ bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 		m_iSide = atoi(value);
 	else if (FStrEq(key, "steal"))
 		m_bSteal = atoi(value) != 0;
+LINK_ENTITY_TO_CLASS(h9_veh_heli, CH9Vehicle);
 	else if (FStrEq(key, "crewdies"))
 		m_bCrewDies = atoi(value) != 0;
 	else if (FStrEq(key, "wrecktime"))
@@ -746,7 +767,10 @@ void CH9Vehicle::Spawn()
 	for (float& g : m_flGround)
 		g = pev->origin.z;
 	FitBox();
-	Settle(0);
+	if (IsAir())
+		AirSpawn(); // a helicopter: on what is under it, else in the air where it was put (h9_heli_server.h)
+	else
+		Settle(0);
 	SetBoneController(0, 0);
 	SetBoneController(1, 0);
 	if (t.drive == DRIVE_WHEELED)
@@ -1431,6 +1455,8 @@ void CH9Vehicle::UpdateFields()
 	pev->fuser2 = m_mo.speed;
 	pev->fuser3 = m_flTop;
 	edict_t** slots[4] = {&pev->euser1, &pev->euser2, &pev->euser3, &pev->euser4};
+	if (IsAir() && AirWreckFall())
+		return; // a helicopter's wreck still in the air falls first (h9_heli_server.h)
 	for (int i = 0; i < 4; i++)
 	{
 		CBasePlayer* p = Crew(i);
@@ -1636,6 +1662,11 @@ void CH9Vehicle::CrushPrep(float dt)
 	{
 		if (pEntity == this || pEntity->pev->solid == SOLID_NOT || !pEntity->IsAlive())
 			continue;
+	if (IsAir())
+	{
+		AirStep(0, dt); // a helicopter with no command of a pilot's to step it by: the think's step (h9_heli_server.h)
+		return;
+	}
 		if (!pEntity->IsPlayer() && !(pEntity->pev->flags & FL_MONSTER))
 			continue;
 		const Vector d = pEntity->pev->origin - pev->origin;
@@ -1797,7 +1828,11 @@ void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
 	m_flCmdBudget -= dt;
 	if (dt > 0)
 	{
-		StepBody(HeldInput(s_cmd[index].buttons, true), dt);
+		if (IsAir())
+			AirStep(index, dt); // a helicopter flies by its pilot's command: his keys and his look (h9_heli_server.h)
+		else
+			StepBody(HeldInput(s_cmd[index].buttons, true), dt);
+	H9Heli_CmdStart(index, cmd); // a pilot's look (h9_heli_server.h)
 		if (m_bWreck)
 			return;
 		AfterStep(dt);
@@ -1868,6 +1903,11 @@ void CH9Vehicle::SendState()
 // The artillery's gun (8.4): deployed, laid by its gunner on his target (his own aim, or a mark of the side's) along the arc ArtySolve
 // gives; not deployed, held in its travel lock. m_vecAim is where the shells will land (the HUD's mark).
 void CH9Vehicle::AimArty(float dt)
+	if (IsAir())
+	{
+		AirSendState(); // a helicopter's own word to its pilot, H9HeliSt (h9_heli_server.h)
+		return;
+	}
 {
 	const Type& t = T();
 	const int seat = TurretSeat(t, Occupied());
@@ -2467,6 +2507,11 @@ void CH9Vehicle::Animate(float dt)
 			Emit(edict(), CHAN_AUTO, SND_RAMP, 0.7f, ATTN_NORM, PITCH_NORM);
 	}
 	else if ((want != t.seqFire || now >= m_flFireSeqEnd) && want != t.seqLand && fabsf(rate - pev->framerate) > 0.05f * Max(fabsf(rate), 0.2f))
+	if (IsAir())
+	{
+		AirAnimate(dt); // a helicopter's rotor (h9_heli_server.h)
+		return;
+	}
 	{
 		StudioFrameAdvance(0); // the frame it reached at the old rate, then the new rate from now
 		if (pev->frame < 0) // StudioFrameAdvance wraps a loop only forwards
@@ -2536,6 +2581,11 @@ void CH9Vehicle::Sounds()
 		if (rolling && !m_bMoveLoop)
 		{
 			EMIT_SOUND_DYN(edict(), CHAN_ITEM, t.sndMove, vol, ATTN_NORM, 0, mp);
+	if (IsAir())
+	{
+		AirSounds(); // a helicopter's rotor loop runs with the rotor, crewed or not (h9_heli_server.h)
+		return;
+	}
 			m_bMoveLoop = true;
 			m_flMoveVol = vol;
 			m_iMovePitch = mp;
@@ -2929,3 +2979,7 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_marks", CmdMarks);
 	g_engfuncs.pfnAddServerCommand("h9_veh_rearm", CmdRearm);
 }
+	H9Heli_Init(); // h9_heli_ceiling (h9_heli_server.h)
+
+// ---- the helicopter ----------------------------------------------------------------------------------------------------------------
+#include "h9_heli_server.h" // CH9Vehicle's Air* members (it needs the whole class, so it comes last)

@@ -27,6 +27,7 @@
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_view.h"
 #include "h9_vehicle_pred.h"
+#include "h9_heli_pred.h" // the helicopter's camera cvar (client.dll item 220)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -214,6 +215,11 @@ FxState* SlotOf(int ent, float now)
 	for (FxState& f : s_fx)
 	{
 		if (f.ent == ent)
+	if (s_s.seat >= 0 && H9HeliPred_IsAir(s_s.type))
+	{
+		H9HeliPred_ToggleChase(); // a helicopter keeps its own choice (cl_h9_heli_chase: from behind unless turned off)
+		return;
+	}
 			fx = &f;
 		if (f.lastSeen < oldest->lastSeen)
 			oldest = &f;
@@ -661,7 +667,7 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	float angles[3];
 	PoseOf(e, origin, angles);
 	V3 eye;
-	if (Value(s_cvChase, 0) != 0)
+	if (t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0) // (a helicopter: cl_h9_heli_chase)
 	{
 		// behind the vehicle along his own view, kept out of walls
 		const V3 centre = ToWorld(origin, angles[0], angles[1], angles[2], Make(0, 0, t.height * 0.6f + CHASE_UP));
@@ -778,7 +784,7 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 			Puff(p, s_iSmoke, gEngfuncs.pfnRandomFloat(0.25f, 0.4f), 0.35f, 1.2f, 35);
 		}
 	}
-	if (speed > DUST_SPEED && now >= fx->nextDust)
+	if (speed > DUST_SPEED && t.drive != DRIVE_AIR && now >= fx->nextDust) // (a helicopter has no wheels on the ground)
 	{
 		fx->nextDust = now + DUST_GAP;
 		float along[4], across[4];
