@@ -275,9 +275,6 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_cam_pitch` | `60` | Strategy's commander's view: how far down the camera looks (60; 90 straight down). | client library |
 | `cl_h9_st_cam_speed` | `1` | the commander's view: how fast it pans (1). | client library |
 | `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
-| `cl_h9_st_notices` | `1` | Strategy's notices as popups (1): the side's news (a vehicle or building lost, a zone taken, research done, the commander, the Lance...) as toasts under the radar at the | client library |
-| `cl_h9_st_notices_max` | `4` | the notices on show at once (4); more wait in one "more notices" toast and the history. | client library |
-| `cl_h9_st_notices_sound` | `1` | a soft sound for each new notice, by its priority (1); 0 silent. | client library |
 | `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |

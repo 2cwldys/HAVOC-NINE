@@ -185,7 +185,6 @@ target_sources(client PRIVATE
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_sttab.cpp
-	h9_stnote.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
 	h9_minimize.cpp
@@ -358,9 +357,6 @@ target_sources(client PRIVATE
 	h9_sttab.h
 	h9_sttab_model.h
 	h9_sttab_ui.h
-	h9_stnote.h
-	h9_stnote_calc.h
-	h9_stnote_draw.h
 	h9_ctxanim.h
 	h9_flashlightpose.h
 	h9_flashlightpose_calc.h
@@ -621,15 +617,6 @@ target_include_directories(sttab_test PRIVATE . ../dlls)
 add_executable(render_sttab EXCLUDE_FROM_ALL tests/render_sttab.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_strategy_draw.h h9_strategy_calc.h h9_stfx_calc.h h9_stfx_draw.h)
 target_include_directories(render_sttab PRIVATE . ../dlls)
 set_target_properties(sttab_test render_sttab stfx_test PROPERTIES CXX_STANDARD 17)
-
-# The Strategy notices alone (h9_stnote_calc.h, h9_stnote_draw.h): H9StNote byte by byte, the merges, the rate, the stack, the history, the
-# column clear of the radar, the panels and the commander's view at 800x600 to 2560x1440; and the previews (tools\render_arpinv.py <folder>):
-#   cmake --build <dir> --target stnote_test render_stnote --config Release, then run stnote_test, and render_stnote <folder>
-add_executable(stnote_test EXCLUDE_FROM_ALL tests/stnote_test.cpp h9_stnote_calc.h h9_stnote_draw.h)
-target_include_directories(stnote_test PRIVATE . ../dlls)
-add_executable(render_stnote EXCLUDE_FROM_ALL tests/render_stnote.cpp h9_stnote_calc.h h9_stnote_draw.h h9_commander_calc.h h9_strategy_calc.h)
-target_include_directories(render_stnote PRIVATE . ../dlls)
-set_target_properties(stnote_test render_stnote PROPERTIES CXX_STANDARD 17)
 
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.

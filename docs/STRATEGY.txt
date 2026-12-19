@@ -2236,48 +2236,6 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The .txt may have a third line, "centre <x> <y>" (client.dll item 230): the square's middle, for a map that is not
     round the world's origin. Without it the square is round 0,0, as before.
 
-15.10 The notices: popups, the status panel and the live bars (client.dll item 240; ts_strategy's st_notify, include\st_api.inc)
-  What the plugins used to print in the chat, the centre of the screen or as AMX Mod X HUD text is drawn by the client in the H9 look.
-  * TOASTS, under the radar at the right (and under anything else the HUD shows there: the WAITING FOR A WAVE list, a server
-    panel), newest on top: an icon, a short title in capitals, a line (two at most) of detail, a rail in the colour of the side the
-    news is about (MSR blue, INS red), and a priority: INFO (5 s, a soft chime; green title for good news), WARNING (7 s, amber,
-    a double beep) or ALERT (9 s, red, the frame flashes, three falling beeps). They rise in from the right, slide up as others go,
-    fade out, and a thin bar along the bottom shows the time left.
-  * THE SAME NEWS AGAIN (same kind, side and title) while its toast shows merges into it: "x3", the detail becomes the sender's
-    plural ("3 of our vehicles destroyed") or the latest line, the time starts again, and a higher priority raises it. A BURST:
-    three new toasts at once, then one more every 1.25 s; the rest go into one "MORE NOTICES +N" toast. An alert never waits.
-    At most cl_h9_st_notices_max (4) show; a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
-    are shorter (3.6 s) and never held back.
-  * THE HISTORY: the last 32 notices, newest first, each with its age and count: st_notices shows it where the toasts stand
-    (12 s), and in the Strategy window (15.8) N or the NOTICES button at the right of its bottom line opens it over the tab's body
-    (Up, Down, the wheel scroll; N or ESC goes back). The button carries the count of notices not yet seen.
-  * THE STATUS PANEL, at the left (what the core printed there as HUD text): the commander ("(you)" in amber), the side's credits,
-    the zones and the refineries as cells in each side's colour (ours from the left, theirs from the right, free ones grey), the
-    tickets in tickets mode, and in amber or red what wants the side: a commander vote, a mutiny vote, NO BARRACKS / NO CREDITS:
-    NOBODY RESPAWNS, and either side's TOTAL VICTORY countdown. Not in the commander's view (its strip says the same); it stands
-    above the team chat window while that shows. The server says it once a second; 3 s without it hides it.
-  * LIVE BARS under the crosshair (what st_build and st_zones printed there as HUD text): a frame being built, a zone being taken,
-    where a building would stand, the Orbital Lance's warning: an icon, the line, a bar and its percent, in four slots.
-  * WHERE: the column keeps clear of the radar's square, the kill feed, the H9 VGUI's panels and notices, the team chat window, the
-    crosshair's box and TS's own HUD at the bottom; with the Strategy window up it narrows into the strip at the window's right (down
-    to 250 px at 1080) or waits; in the commander's view it stands under the view's strip and above its info box. When the room runs
-    short the older toasts collapse to one row each, then "+N more (st_notices)". Designed at 1920x1080 and scaled from the screen's
-    height (2560x1440, 1280x720 and 800x600 tested); the text is the HUD font, never scaled. The look is a set of style tokens
-    (h9_stnote_draw.h Style).
-  * TRANSPORT: the user message H9StNote (ts_strategy registers it; begun with EngFunc_MessageBegin, docs\PITFALLS.txt 2) to a human
-    whose userinfo says _h9stn 1 (cl_h9_st_notices 1). Any other game gets the old line: "[STRATEGY] <detail>" in the chat, or the
-    centre print, or the old HUD text. Ops: 1 NOTE (kind, flags = level | 4 good | 8 personal, side, title, detail, plural), 2 CLEAR,
-    3 STATUS, 4 PROGRESS (slot, kind, flags, permille or -1, hold in tenths, text), 5 STATUS_OFF.
-  * FOR A PLUGIN: st_notify(to, kind, flags, side, title[], plural[], fmt[], ...) with to a player, ST_TO_SIDE(1|2) or ST_TO_ALL;
-    st_notify_progress(id, slot, kind, flags, permille, Float:hold, fmt[], ...) answers false for a game without the notices (the
-    plugin keeps its own HUD text); st_notify_has(id). include\st_api.inc has the kinds (ST_NK_*) and flags (ST_NL_*, ST_NF_*).
-  * Client: cl_h9_st_notices, cl_h9_st_notices_sound, cl_h9_st_notices_max, st_notices, cl_h9_st_notices_demo (samples on any map),
-    cl_h9_st_notices_state. Previews: reTS\cl_dll\tests\render_stnote.cpp; tests: tests\stnote_test.cpp. The sounds are H9's own
-    (tools\strategy\note_sounds.py makes sound\h9\strategy\note_info, note_good, note_warn and note_alert.wav).
-
-15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
-  (the server's side comes in the next changes: this table fills as each batch is converted)
-
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
 
@@ -2591,9 +2549,6 @@ countdown.
   cl_h9_st_cam_edge            1      the commander's view: 1 the screen's edges pan it, 0 not
   cl_h9_st_cam_speed           1      the commander's view: the pan's speed, times (0.2 to 4)
   cl_h9_sttab                  1      the Strategy window on the menu key (15.8); 0: the server's text menu
-  cl_h9_st_notices             1      the notices as popups, the status panel and the live bars (15.10); 0: the old lines
-  cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
-  cl_h9_st_notices_max         4      the notices on show at once (1 to 6)
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)

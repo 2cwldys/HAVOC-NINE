@@ -15,7 +15,6 @@
 #include "h9_strategy_hud.h"  // H9Strategy_Active: the server's HELLO on an h9_st_ map; H9Strategy_MapPick: a click on the map
 #include "h9_stfx.h"          // the side's Orbital Lance for the map's mark menu
 #include "h9_commander_view.h" // the mark menu's CAMERA HERE
-#include "h9_stnote.h"         // the Strategy notices: their NOTICES button and history in the window
 
 #include <stdio.h>
 #include <string.h>
@@ -228,12 +227,6 @@ void DrawWindow(float time)
 	Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
 	p.mapHook = DrawMapBox;
 	p.DrawAll();
-	// the notices' button on the bottom line, and their history over the body while it is open (h9_stnote.cpp)
-	const arpctx::IRect& a = p.L.list;
-	const arpctx::IRect& b = p.L.detail;
-	const int bx = a.x < b.x ? a.x : b.x, by = a.y < b.y ? a.y : b.y;
-	const int br = a.R() > b.R() ? a.R() : b.R(), bb = a.B() > b.B() ? a.B() : b.B();
-	H9StNote_InTablet(p.L.panel.x, p.L.panel.y, p.L.panel.w, p.L.panel.h, bx, by, br - bx, bb - by, p.L.line.x, p.L.line.y, p.L.line.w, p.L.line.h);
 }
 
 class CHudH9StTab : public CHudBase
@@ -358,7 +351,7 @@ void H9StTab_HandleMouse(int buttons)
 	for (int b = 0; b < 2; b++)
 	{
 		const int bit = 1 << b;
-		if ((pressed & bit) && !(ignored & bit) && !(b == 0 && H9StNote_TabClick(mx, my)))
+		if ((pressed & bit) && !(ignored & bit))
 			s_ui.MouseDown(s_md, L, b, mx, my, gHUD.m_flTime);
 	}
 	ProcessUi();
@@ -368,8 +361,6 @@ bool H9StTab_KeyInput(bool down, int keynum, const char* binding)
 {
 	if (!s_md.open)
 		return false;
-	if (H9StNote_TabKey(down, keynum)) // N: the notices' history; while it is open its keys
-		return true;
 	KeyId key = IK_NONE;
 	int digit = 0;
 	if (keynum == K_ESCAPE)

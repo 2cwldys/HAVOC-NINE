@@ -1,0 +1,218 @@
+STRATEGY ADMIN GUIDE -- setting up and running a Strategy server
+================================================================
+
+For the person who hosts. Players start at STRATEGY_OVERVIEW.txt. The complete cvar list is in CVARS.md (written by
+tools\gen_cvar_index.py), every command is in COMMANDS.txt, and every rule with its number is in STRATEGY.txt section 18. This
+page groups what you will actually touch and says what is known to work.
+
+Status: BUILT unless marked. UNTESTED means no full human match has confirmed it.
+
+
+WHAT STRATEGY NEEDS
+-------------------
+
+ * The H9 game libraries (mp.dll and client.dll built for this branch) and the H9XASH engine. Vehicles, the Sapper's Torch, the
+   construction kit and the medpack are made by the game library and exist on h9_st_ maps only.
+ * The plugin set. The Strategy preset's plugin list (H9XASH\presets\plugins.Strategy.ini) loads, besides the usual admin
+   plugins and the match-mode core:
+
+     ts_matchmode.amxx   the match-mode core (the sides, the pools, the waves)
+     ts_strategy.amxx    Strategy's own core: the lobby, votes, pools, win check
+     st_loadout          kits and the spawn screen        st_build        buildings, research, razing
+     st_tools            reads the torch and kit events   st_medic        the medpack
+     st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
+     st_radar            radar marks and pings            st_command      the commander's view
+     st_units            the AI as units, drivers         st_squads       squads at the barracks
+     st_vehicles         vehicle table and natives        st_factory      factory, designs, requests, refits
+     st_mech             the Mech walker                  st_lance        the Orbital Lance
+     h9_compete          ranking (optional)
+
+   Every st_* plugin asks st_active() first and does nothing on a map the Strategy core did not claim; with ts_strategy
+   missing they all switch themselves off.
+ * A map named h9_st_<name>. Rustwater (h9_st_rustwater) ships. Its files: the map, its overview picture (gfx\overviews), its
+   spawn file, its drive net, its msscript mutant net, and RCBot waypoints. STRATEGY_MAPPING.txt lists them.
+ * RCBot (patched rcbot_mm.dll) for bots. Stock rcbot brings back the bug where bots attack their own team.
+
+
+SETTING UP A SERVER
+-------------------
+
+ 1. Install as for any H9 server (README.txt, HAVOC9_SETUP.txt for the website side).
+ 2. Apply the Strategy preset: H9XASH\h9_presets.bat, "Apply a full profile", tag Strategy. It copies plugins.Strategy.ini,
+    ts_strategy.Strategy.cfg, ts_matchmode.Strategy.cfg (the Assault one with the browser name Strategy), h9_preset.Strategy.cfg
+    (reports "Strategy" as the preset name), h9_compete.Strategy.cfg and the other mode configs with their modes off. Backups
+    go to presets\backup. tools\preset-check.mjs --write makes the official preset JSON. See AMX_PRESETS.txt.
+ 3. Start the server (H9XASH\h9xash_server.bat runs a dedicated server) on map h9_st_rustwater. The map's own config
+    (ts\mapconfigs\h9_st_rustwater.cfg) runs first and sets what the map's size asks for.
+ 4. Players join, pick sides, volunteer, and the lobby, vote and countdown run themselves.
+
+The lobby cvars st_lobby_time, st_lobby_min_side and st_end_time and the command amx_st_start are in the rules sheet but NOT
+registered yet: the lobby is the match mode's warmup, and the vote opens when the match's round starts. st_auto_commander is
+also not registered (no scripted commander).
+
+Where each setting lives, from lowest to highest priority:
+  configs\ts_strategy.cfg            the mode's defaults, loaded as the mode takes the map
+  ts\mapconfigs\<map>.cfg            one map's overrides (h9_autoconfig runs it first, then the mode)
+  configs\strategy\<map>.ini         one map's bases, nodes and zones, overriding the map's own entities
+Note: build.bat copies configs\ts_strategy.cfg over the one in the game's configs folder on every build: edit the SOURCE copy.
+
+Rustwater's mapconfig changes: no round clock (tsm_roundtime 0, st_timelimit 0), respawns on and paid in credits, 2500 starting
+credits (st_start_credits), barricade reach 2600, a sandstorm every 15 minutes for 4, and 16 bots (tsm_bots 16, eight a side).
+
+
+THE CVARS, GROUPED (defaults; first guesses)
+--------------------------------------------
+
+All are st_* and live in configs\ts_strategy.cfg. "Live" means a change counts within a second; "next" at the next countdown.
+The complete list, with every default, is CVARS.md; the sheet's section 18 explains each.
+
+MODE AND FLOW
+  st_enabled 1            1: every h9_st_ map plays Strategy; 0: off everywhere; 2: in one map's mapconfig only, that map
+                          plays Strategy whatever its name
+  st_gamedesc "Strategy"  the browser and Discord name
+  st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10, st_end_time 15 (not registered)
+
+COMMANDER AND MUTINY
+  st_cmd_away 120, st_revote_volunteer 10, st_revote_time 20
+  st_mutiny 1, st_mutiny_grace 120, st_mutiny_time 30, st_mutiny_ratio 0.5, st_mutiny_cooldown 180,
+  st_mutiny_player_cooldown 300, st_mutiny_min_humans 2, st_mutiny_bar 1
+  st_cmd_view 1 (0 turns off the top-down view), st_cmd_view_reach 300, st_cmd_view_see 8000
+  st_mark_life 0 (marks last until removed), st_mark_merge 512
+
+ECONOMY
+  st_start_credits 1500, st_refinery_amount 25, st_refinery_tick 10, st_truck_income 5, st_truck_income_perplayer 1,
+  st_respawn_reserve 150, st_credit_cap 20000, st_kill_bounty 0.25, st_node_wreck_time 30
+  st_respawn_mode credits | tickets | free, st_respawn_cost 10, st_class_cost "1,1,1,2,1,1,2,1", st_respawn_wave 10
+  (tickets mode only: st_tickets_base 300, st_tickets_perplayer 5, st_tickets_cap 2000, st_win_wipe 0 and the others)
+
+BUILDING
+  st_build_radius_truck 4000, st_build_radius_barracks 2500, st_build_enemy_gap 1200, st_frames_max 4, st_place_cooldown 1.0
+  st_build_workers 4, st_build_auto 0.25, st_repair_rate 40, st_repair_rate_vehicle 25, st_repair_pause 3
+  st_bdmg_bullet 0.10, st_bdmg_frame 1.5, st_wreck_time 60, st_raze_time 10, st_raze_refund 0.5
+  st_barricade_max 60, st_barricade_reach 2000, st_eng_turret_max 6
+  st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
+
+VEHICLES AND THE LANCE
+  st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
+  st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
+  heat: st_veh_heat_warn 80, st_veh_overheat_time 4, st_veh_throttle_heat 2; stalls: st_veh_stall_time 3
+  artillery: st_arty_deploy 6, st_arty_min 2000, st_arty_max 10000, st_arty_damage 300, st_arty_radius 400, st_arty_rate 6
+  truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_vehicle 1 (0: a static truck)
+  st_barrage 1 (the Lance), st_barrage_cost 600, st_barrage_cooldown 240, and the strike's shape (st_barrage_beams,
+  _radius, _damage, _blast)
+
+INFANTRY AND SPAWNING
+  st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
+  st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
+
+ZONES AND WINNING
+  st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
+  st_neutral_defenders 6, st_neutral_kind mixed (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
+  Goals: st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
+
+AI, MUTANTS AND THE SCREEN
+  st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 6, h9_veh_ai_gunner 1
+  st_squads 1, st_squad_size 4, st_squad_cost 200, st_squad_time 20, st_squad_queue 3, st_squad_max 16, st_squad_bot 1
+  st_mutants 1, st_mutant_max 12, st_dots_max 8, st_menu 1, st_menu_ctx 1, st_map_pings 4
+  st_sandstorm_every 20 minutes, st_sandstorm_for 4 (0 leaves the weather alone)
+
+Client cvars (each player's): cl_h9_st_markers, cl_h9_st_radar, cl_h9_st_radar_range, cl_h9_teamchat_global, cl_h9_st_cam_*,
+cl_h9_sttab, cl_h9_veh_chase, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
+
+Choose a win condition for your crowd. All four goals together make a long match (90 minutes to 3 hours between even sides).
+Public servers should consider st_timelimit about 120. Switching goals off shortens it: st_win_nodes 0 and st_win_zones 0 make
+it "destroy the truck and every building".
+
+
+ADMIN COMMANDS
+--------------
+
+Strategy status and control
+  amx_st_status                          the whole state: phase, commanders, credits, zones, buildings, truck, votes (ADMIN_CFG)
+  amx_st_commander <player> | 0 <1|2>    make a player commander, or empty a side's chair
+  amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
+  amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
+  amx_st_research <1|2> <item 1-13|all> [1|0]   mark research finished or not
+  amx_st_kit [player]                    kits, research, class time, spawn pick
+  amx_st_zones, amx_st_buildings         every zone / building in detail (ADMIN_KICK)
+  amx_st_menu                            who has the Strategy window open
+  amx_st_units, amx_st_squads, amx_st_view, amx_st_lance, amx_st_factory   each plugin's state
+  amx_st_squad <1|2>                     order a squad for a side from its pool, no commander needed
+  amx_st_start                           NOT BUILT (the lobby cvars are not registered)
+
+Vehicles
+  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)
+  amx_st_vehicle remove | list           remove the one you aim at; list the table
+  amx_st_walker [side] | list            a Mech walker at your aim
+
+Server-console vehicle commands (used by the plugins and by tests; see COMMANDS.txt for the full text)
+  h9_veh_board <player> <vehicle> [seat]   h9_veh_leave <player>     h9_veh_repair <vehicle> <amount>
+  h9_veh_remove <vehicle>   h9_veh_deploy <vehicle> <0|1>   h9_veh_driver <vehicle> <player|0|-1>   h9_veh_list
+  h9_veh_pilot <vehicle> go <x> <y> <z> | stop | off | status      the AI pilot
+  h9_veh_aidriver <vehicle> <entity|0>   h9_veh_act <player> <action> [arg]   h9_veh_rearm <vehicle> <share>
+  h9_veh_pilot_debug 0|1|2   1 draws each AI vehicle's way, 2 also prints where each is
+Helicopters (a flight test, not buyable)
+  h9_heli_spawn <x> <y> <z> [yaw] [side] [air]   h9_heli_fly <heli> <buttons|off> [yaw]   h9_heli_demo <heli>
+  h9_heli_state <heli>   h9_heli_ceiling <z>
+
+Chat commands players use (for reference): .menu, .volunteer, .unvolunteer, .vote, .command, .resign, .mutiny, .loadout,
+.spawn, .build, .raze, .research, .factory, .request, .approve, .deny, .refit, .deploy, .undeploy, .view, .units, .squad, .lance,
+.demo, .forfeit.
+
+
+BOTS AND AI
+-----------
+
+ * RCBots fill sides by tsm_bots (the same cvar every mode uses). They play the zones and objectives, build frames (they hold E),
+   clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
+   spectators. They never vote or command.
+ * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (a count per side at
+   the countdown) is in the rules sheet; check the shipped config before relying on it.
+ * Neutral defenders (st_neutral_defenders, st_neutral_kind) and roaming mutants (st_mutants) need msscript points and nests in the
+   map. Defenders wear the model named in the map's own guards.ini (configs\arp\maps\<map>\guards.ini).
+ * AI vehicles need the map's drive net (maps\<map>_drive.txt). Without it msscript's net, else straight lines.
+ * rcbot_mm.dll reads the commander's orders only while tsm_pres_mode is "strategy".
+ * Neutral defenders and mutants share a budget of 32 lurking monsters on a map.
+
+
+RANKED PLAY
+-----------
+
+Strategy has its own rating table, STRATEGY, on the MATCH ladder, via h9_compete (st_rank 1, configs\h9_compete.cfg). A match is
+rated when it ends by a win condition, the time limit or a forfeit with a winner; each side had at least 4 proven havoc9.org
+humans both when it went live and at its end; it lasted at least 15 minutes; and the server is authenticated and runs the official
+Strategy preset. Bots are IGNORED: they do not make a match unrated and move no rating. A player counts if he played half the match,
+or left after 5 minutes (a leaver loses). Win +100, loss -70. The commander's result is everyone's, and the website shows
+"commanded". Servers can raise st_rank_min_humans and st_rank_min_minutes but not lower them below havoc9.org's own floor. Details:
+H9_COMPETITIVE.txt section 5a. Pick the Strategy preset with tools\preset-check.mjs to make official-preset-Strategy.json.
+
+
+TROUBLESHOOTING
+---------------
+
+See PITFALLS.txt for the mistakes that cost a day, and its three checks (tools\studio_attachments_check.py,
+tools\amxx_msgbegin_check.py, tools\st_models_check.py), which CI runs.
+
+  Symptom                                   Likely cause and what to do
+  ----------------------------------------  ---------------------------------------------------------------------------------
+  The game closes when a vehicle comes in   A model with more than four attachments (PITFALLS 1). developer 1 prints "Too many
+  view, no message                          attachments on <model>". Run tools\studio_attachments_check.py.
+  A "Host Error ... gl_rmain.c:858" box     An entity without a model reached the renderer's draw list (PITFALLS 3). developer 1
+                                            names it; tools\st_models_check.py checks every model and sprite Strategy names.
+  A plugin's message never arrives          It was begun with message_begin instead of fakemeta's EngFunc_MessageBegin (PITFALLS
+                                            2). tools\amxx_msgbegin_check.py finds it.
+  M opens the Apollo RP menu                Not an h9_st_ map, or st_enabled 0, or st_menu.amxx not loaded. ts_strategy must claim
+                                            the map (amx_st_status).
+  Vehicles vanish or are missing            The map is not h9_st_, or st_vehicles 0. Models are precached only on h9_st_ maps.
+  Nothing happens on .volunteer / .command  Not a Strategy map, or the phase is wrong. amx_st_status shows the phase.
+  Bots stand still / no sides               No human on a side yet. Bots join once a human has picked a side.
+  Bots do not drive                         They drive only on the commander's DRIVE order, and need the drive net.
+  A zone cannot be taken                    Defenders alive in it (ring shows a skull), or no linked zone is held, or an enemy
+                                            building stands in a base zone. amx_st_zones says why.
+  Nobody can build                          The chair is empty, the truck is packed up, or the pool is at the respawn reserve.
+  The client shows a plain menu, no window  cl_h9_sttab 0, or an old client.dll. sttab_hello needs H9's client.dll.
+  Research for artillery / walker cannot    The lab does not list items 7 to 10 yet (STRATEGY_RESEARCH.txt). Use amx_st_research.
+  be started
+
+Never put real passwords, tokens or addresses in a mapconfig or a doc that goes to a public repository (tools\secret-scan.mjs and
+tools\lint-public-docs.mjs check).

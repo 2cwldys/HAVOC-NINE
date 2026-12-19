@@ -1,0 +1,267 @@
+STRATEGY COMMANDER GUIDE -- running a side: the truck, the command view, building, research, vehicles, the AI
+===============================================================================================================
+
+For the player the side votes in as COMMANDER. Read STRATEGY_OVERVIEW.txt and STRATEGY_PLAYER.txt first. Tables of what you
+can build, buy and research are in STRATEGY_BUILDINGS.txt, STRATEGY_VEHICLES.txt and STRATEGY_RESEARCH.txt. Every key is in
+STRATEGY_CONTROLS.txt. The exact rules are STRATEGY.txt sections 3, 4, 5 to 9, 14 and 15.7.
+
+Status marks: BUILT, UNTESTED, NOT BUILT (see the overview). All numbers are first guesses, each a cvar.
+
+TODO: screenshots (the command view, the build ghost, the research tab). The view's layout is being redesigned; this guide
+says what each control does, not where it sits.
+
+
+BECOMING COMMANDER
+------------------
+
+ * In the lobby, type .volunteer (or tick "Stand for commander" on the TEAM tab). .unvolunteer takes it back.
+ * The vote opens at the end of the lobby (30 seconds). A candidate with more than half of his side's humans wins at once;
+   otherwise the most votes win; a tie goes to whoever volunteered first. Volunteers but no votes: the earliest volunteer.
+   Nobody volunteered: a draft menu lists every human of the side for 15 seconds.
+ * EMPTY CHAIR. If nobody was chosen, any human of the side can type .command (first come, first served), unless he was
+   mutinied out this match. A side with no human commander has nobody to place or spend. (The rules sheet's AUTO-COMMANDER is
+   NOT BUILT: st_auto_commander is not registered.)
+ * Bots never vote and never command.
+
+LEAVING THE CHAIR
+
+ * Climbing out of the truck keeps the chair for 120 seconds (st_cmd_away). Back in the command seat in that time and you lose
+   nothing; driving the truck counts as being in it. When the time runs out you are removed and a replacement vote starts.
+ * .resign removes you at once; you may stand again in the same vote.
+ * Disconnecting or moving to spectators removes you at once.
+ * Truck destroyed: with the default (st_win_truck 1) the match ends and your side loses.
+
+THE MUTINY. Any human of the side except you can type .mutiny. It cannot start in the first 120 seconds of your term, within
+180 seconds of a failed mutiny, from a player who started one in the last 300 seconds, or on a side with fewer than 2 humans.
+Every human but you votes Yes or No for 30 seconds; it passes at more than half of the side's humans voting Yes, and humans who
+do not vote count against it. If it passes you are removed and cannot stand in the replacement vote (you can in a later one).
+If it fails you get a private note with the count; the side sees only "The mutiny failed".
+
+THE REPLACEMENT VOTE (after a removal, a resignation or a disconnect) is the opening vote, shortened: 10 seconds to volunteer,
+20 to vote. While the chair is empty the pool is frozen for spending (income and respawns still run), frames already placed
+stay and can be built up, research and factory orders carry on, and buildings keep working. Nothing new can be placed, razed,
+researched, bought or fired until a new commander sits down.
+
+
+WHAT ONLY YOU CAN DO
+--------------------
+
+ * Place the base buildings (and anything else); Engineers place defences only.
+ * Raze your side's buildings, frames and barricades.
+ * Start and cancel research.
+ * Order vehicles at the factory, and approve players' requests. Buy the squads.
+ * Fire the Orbital Lance once it is researched (Energy Weapons first, then Orbital Lance; see STRATEGY_RESEARCH.txt).
+ * Order the side's AI soldiers and bots (humans are never controlled).
+ * Put marks on the map and set the rally point.
+
+LIMITS ON YOU
+ * You spend only what the pool holds, and never below the respawn reserve (150 credits): only respawns may spend those.
+ * You place only inside your build area: within 4000 units of the DEPLOYED truck, or 2500 of one of your finished barracks.
+   A refinery is the exception: it goes on any free node in a zone your side holds, or a neutral zone that is cleared and not
+   being taken.
+ * Not within 1200 of an enemy building or frame, inside a zone the enemy holds, inside a no-build volume, on a slope over 30
+   degrees, or overlapping a player, vehicle or building.
+ * At most 4 unbuilt frames at a time (barricade frames have their own cap, 60 pieces). One placement a second.
+ * You work from the truck's command seat. Away from it you are an ordinary soldier who can chat, mark and see the pool.
+
+
+THE TRUCK AND THE COMMAND VIEW
+------------------------------
+
+Your side's COMMAND TRUCK starts deployed at the base spot. While deployed it is the HQ: it gives the command seat, the build
+area and the base income. It is not a spawn point, and it has 8000 health. Its loss ends the match by default.
+
+ * GOING IN. Stand within 300 units of your deployed truck and press E (the use key) on it. You sit in the truck's closed
+   COMMAND SEAT, your body hidden and safe, and your screen becomes the command view. Hits land on the truck, and the screen
+   edge flashes red when it is hit. (.view or the console command st_command_view does the same.)
+ * COMING OUT. Press E again (the LEAVE button), or lose the chair, or the truck falls or packs up, or the match ends. You are
+   put out at the truck's door.
+ * The truck can pack up (st_truck_deploy, 10 seconds) and drive: from the BUILD tab or .undeploy / .deploy. While packed it
+   has no seat, no build area and no income, and frames outside every other build area stop being built. It deploys only
+   stopped, on ground within 15 degrees of flat, 2500 or more from enemy buildings and outside enemy-held zones. Only you can
+   drive it.
+
+CAMERA CONTROLS (the view is high over the map looking down, 60 degrees by default, toward the enemy)
+
+  Control                    What it does
+  -------------------------  ---------------------------------------------------------------
+  W A S D (as bound), arrows pan the camera
+  Mouse at the screen edge   pans (cl_h9_st_cam_edge 1; 0 turns it off)
+  Shift (held)               pans faster
+  Mouse wheel                zoom in and out (800 to 14000 units)
+  Ctrl + wheel               turns a building ghost 15 degrees (with a ghost in hand)
+  Space                      jump the camera back to the truck
+  Minimap click or drag      move the camera there
+  Minimap right click        open the mark menu at that point
+  E                          leave the view
+
+Camera cvars (each player's own): cl_h9_st_cam_pitch (60; 90 straight down, 35 lowest), cl_h9_st_cam_dist (5000, where the
+view opens), cl_h9_st_cam_edge (1), cl_h9_st_cam_speed (1, scale 0.2 to 4).
+
+THE SCREEN OF THE VIEW. A strip at the top with credits, income, refineries and nodes, buildings and frames, research under
+way, zones held; a round minimap with the camera's patch outlined and selected AI as green squares; a row of buttons with
+their keys; and an info box showing the ghost, the tool in hand, or the selected AI or building. The Strategy window (M) works
+in the view too. The view is UNTESTED in a full human match; the layout will change.
+
+THE BUTTONS AND KEYS
+
+  Key       Button   What it does
+  --------  -------  --------------------------------------------------------------------
+  B         BUILD    the build menu (buildings, defences)
+  R         RESEARCH the research menu
+  X         RAZE     then click one of your buildings: the raze menu confirms
+  Q         ATTACK   mark tool: click the ground to put an attack mark
+  F         DEFEND   defend mark
+  V         MOVE     move mark
+  C         RALLY    rally point
+  L         LANCE    Orbital Lance, then click the ground (ring under the cursor)
+  Delete    CLEAR    take away every mark of your side
+  E         LEAVE    out of the view
+  1 to 9    --       pick an AI group (Ctrl+1 to 9 saves the selection as one)
+  , and .   --       turn a ghost 15 degrees
+  Escape    --       cancel the ghost, the tool or the selection, then the menu
+
+A server menu (build, research, raze) comes up over the view and takes number keys and clicks. Shift keeps a mark tool in hand
+for several marks.
+
+
+PLACING BUILDINGS
+-----------------
+
+ 1. Press B (or the BUILD tab). Pick a kind. It stands as a GHOST at the cursor: green where it may stand, red where it may
+    not, with the server's reason (go to your truck, needs a Barracks, cap reached, no credits, too close to the enemy...).
+ 2. Turn it with , and . (or Ctrl+wheel); placement snaps to 15 degrees. A building faces the camera; a barricade lies across
+    the view.
+ 3. Click to place. The whole cost leaves the pool at once and a FRAME appears (10% health, see-through). Everyone with a torch
+    builds it up (STRATEGY_PLAYER.txt). A barricade stays in hand for the next piece; right click or Escape takes it away.
+ 4. A finished building does its work; a frame does nothing and can be shot.
+
+Order of play: the free start barracks stands at the countdown. A typical opening is a refinery on the home node, an armory,
+a second refinery on the first field node you clear, then a vehicle factory and a research lab. The rules sheet's sums put the
+first tank at about minute 9 to 11.
+
+RAZING. Pick a building, frame or barricade and confirm. A building is razed over 10 seconds (it smokes, can be shot, and you
+can cancel); no explosion. Refund: an unbuilt frame 75%, a finished building 50%, nothing below half health. A barricade goes
+at once for 50%. The truck cannot be razed. Razing a refinery frees its node at once. Raze only works at the truck. Only you
+can raze, whoever placed the piece.
+
+RESEARCH. See STRATEGY_RESEARCH.txt. One Research Lab, one item at a time, paid in full when it starts. A cancel refunds all
+before progress and half after. Research stays for the match even if the lab falls.
+
+
+VEHICLES AND THE FACTORY
+------------------------
+
+You buy every vehicle at a finished Vehicle Factory (needs a Barracks and a Refinery). The VEHICLES tab, .factory or .vehicles
+opens the factory: the queue with progress, the oldest player request (approve or deny), your designs, the designer.
+
+ * BUYING. Pick a design (a stock one such as APC, Tank, Heavy tank, or one saved in your side's library). It is paid at once
+   and joins the queue of the factory with the least in it (a factory holds 3 orders and builds one at a time). The finished
+   vehicle rolls onto the factory's pad.
+ * REQUESTS. A player's .request <design> reaches you as a menu (1 approve, 2 approve and save a player's own design, 3 deny,
+   4 next) or a line on your screen; .requests, .approve and .deny answer the oldest. Approving pays from the pool. A
+   requested vehicle is reserved for the requester for 30 seconds. A request lapses after 120 seconds.
+ * DESIGNS. The designer (a text menu today) sets chassis, engine, armour plates per facing and weapons, and shows cost, weight
+   against the maximum, top speed, hull, armour and heat. You save up to 16 designs per side; they are kept on the server
+   between matches. Details and the parts tables are in STRATEGY_VEHICLES.txt.
+ * REFITS. A stopped vehicle parked on a depot or a factory pad can be refitted to another design of the same chassis
+   (.refit). A dearer design is a request you approve; a cheaper one starts at once and gives back half the difference. A refit
+   rearms it but does not keep its damage yet.
+ * CAPS. 12 vehicles per side (plus 4 for each player tier), 4 tanks in all (2 heavy), each chassis has its own cap, wrecks do
+   not count, queues do. The command truck does not count.
+ * THE DEPOT repairs vehicles on its pad for free, 50 hp a second.
+ * ABANDONED vehicles (nobody aboard, 2000+ units from any teammate for 3 minutes) are recycled for 25% of their cost.
+
+What is NOT BUILT in the factory right now: the transport helicopter and gunship (no Helipad), and the Mech walker and
+artillery need research items the lab does not offer yet (see STRATEGY_RESEARCH.txt). Admins can grant research.
+
+
+THE AI: SQUADS, UNITS AND ORDERS
+--------------------------------
+
+Your AI is RCBots and msscript soldiers of your side. Mutants are never yours. An Officer's .follow bots can still be ordered,
+which takes them out of his squad.
+
+ * BARRACKS GUARDS. A finished barracks spawns 2 free soldiers that defend it (leash 600). "Reinforce barracks guards" in your
+   menu refills them to 4 for 50 credits each.
+ * SQUADS. The UNITS tab's page "Squads and drivers" (or .squad) orders a squad of 4 AI soldiers for 200 credits. It needs a
+   finished barracks and trains 20 seconds (a second barracks halves it). Up to 3 squads queue; 16 squad soldiers per side. A
+   trained squad appears beside the barracks, joins the group you chose and goes to the rally point (or defends the barracks).
+   Cancel the last squad for a full refund while it waits, half once it trains.
+ * SELECTING (in the view). Click a unit, or drag a box. Shift adds, Ctrl adds or removes. Double-click selects the same kind on
+   screen. Up to 32 at once. 1 to 9 picks a group; Ctrl+1 to 9 saves one. Selected units show green rings with the group number.
+   Escape lets go. Without the view, .units gives a text menu with the same choices.
+ * ORDERING. Right click the ground to MOVE the selection, Ctrl + right click for ATTACK-MOVE, right click an enemy building to
+   ATTACK. The UNITS tab also has defend, follow me, hold and release.
+
+  Order        What the unit does
+  -----------  -------------------------------------------------------------------------
+  Move         goes to the point, fights back only when hit
+  Attack-move  goes to the point and fights anything it meets
+  Attack       goes for one enemy building or the truck until it is destroyed
+  Capture      goes into a zone and stays until your side holds it
+  Defend       holds a point, zone or building, chases at most 600 units
+  Hold         stays put, fires only at what is in range
+  Follow       follows a player or vehicle of the side
+  Board        gets into a vehicle (bots, passengers first, then gunner)
+  Unload       passengers get out at a point
+  Drive        a bot or soldier takes a vehicle's driver seat and drives it on the orders above
+  Release      back to its own play
+
+ * Orders end when done, replaced, after 180 seconds without progress (the unit releases itself), or when the unit dies. A
+   queue of orders (Shift) is NOT BUILT: a new order replaces the last. Build and repair orders for Engineers are not built.
+ * AI DRIVERS. At most 6 per side. Put a unit at a wheel with DRIVE, the window's "Take the nearest wheels", or "Get an AI
+   driver" on a vehicle's menu; not the command truck. They drive by the map's drive net. This has been seen working in a real
+   test match (STRATEGY.txt 8.10.10). An AI soldier cannot take a passenger or gunner seat, but the AI gunner lays a tank's
+   turret for a driver on its own.
+
+MARKS AND THE RALLY POINT. A side has 8 marks (attack red, defend blue, move green, rally white). A new mark within 512 of one
+of its kind moves that one. The whole side sees them as dots and on the radar. A mark orders the selection, or with nothing
+selected the group the UNITS tab chose: an attack mark on an enemy building is Attack, in a zone you do not hold Capture,
+otherwise Attack-move. The rally point also decides where the default spawn is "nearest the front". Marks stay until taken
+away (right click one with no AI selected, or Delete clears all).
+You can mark from the MAP tab too: click the map, then ATTACK, DEFEND, MOVE or RALLY in the mark menu. Out of the view, a
+mark goes at your aim.
+
+
+THE ORBITAL LANCE
+-----------------
+
+Your side's laser barrage, fired from orbit. BUILT, but UNTESTED in a game; and it needs Orbital Lance research, which needs
+Energy Weapons first.
+
+ * Cost 600 credits (the respawn reserve is kept), cooldown 240 seconds, one strike a side at a time.
+ * Fire it from the LANCE button then a ground click, the MAP tab's mark menu, a zone's page or E menu, or the minimap's mark
+   menu. The point needs ground under it, must be at least 1000 units from your own truck, and your side must have eyes there
+   (a player, AI unit, vehicle, building or the truck within 3000).
+ * THE WARNING. For 6 seconds a red ring marks the danger on the ground (592 units across from the middle), with an alarm and,
+   for people inside it, "ORBITAL STRIKE ... LEAVE THE RED RING". Both sides see and hear the same. The AI of both sides inside
+   it is walked out and back afterward.
+ * THE STRIKE. 7 beams over 3 seconds, rim to middle. Each does 250 damage at its middle, falling to a fifth at its edge, to
+   players, AI, defenders, vehicles, buildings and barricades. Your own side's things take none.
+ * A refusal says why: off, not researched, cooling (how long), credits, no ground, too near your truck, no eyes there.
+
+
+WINNING AND LOSING
+------------------
+
+A side wins by meeting every goal that is on, all at once, for 60 seconds: every node refined and held, the enemy truck
+destroyed, every zone held (both bases included), every enemy building and frame gone (barricades, radios and turrets do not
+count). The HUD shows progress for both sides. A base zone cannot be taken while an enemy building stands in it. With no
+barracks, a side cannot respawn. Protect your truck: with the default, its loss ends the match. An optional time limit decides
+by goals met, then zones held, then paying refineries, then building value.
+
+For long matches, expect 90 minutes to 3 hours between even sides; a clearly stronger side finishes in 30 to 60.
+
+
+A COMMANDER'S CHECKLIST
+-----------------------
+
+ 1. Before the countdown: look at the map (M, MAP tab). Find your home node, the nearest field zones and the defended ones.
+ 2. At the countdown: place the refinery on the home node, then an armory. Mark the first zone to clear (attack or rally).
+ 3. Keep credits above the respawn reserve. A side that stops respawning stops winning.
+ 4. Take and hold zones before you place refineries. A cut-off refinery pays nothing.
+ 5. Get a factory and a lab by the middle of the first 10 minutes. Research for what you will actually buy.
+ 6. Keep a spare barracks away from the front, so the cut-off rule cannot end you.
+ 7. Guard the truck. Everything depends on it.
+ 8. Use marks and the rally point; humans follow dots.

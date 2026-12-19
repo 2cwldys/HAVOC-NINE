@@ -3117,18 +3117,3 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    SetController, with its wrap of a full-circle controller into 0..360: a -180..180 turret turned to the right was drawn pointing back
    on the gunner's own screen too. It now calls h9ctl::Setting (dlls/h9_controller_calc.h), the server's own, so the two agree.
    NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.
-
-240. Strategy's notices as popups, the status panel at the left and the live bars under the crosshair (2026-12-19; docs\STRATEGY.txt
-   15.10; branch strategy-mode)
-   h9_stnote.cpp (h9_stnote_calc.h, h9_stnote_draw.h): the user message H9StNote (ts_strategy's st_notify) as toasts stacked under the radar
-   at the right: an icon, a title, a line of detail, the side's colour, info / warning / alert with a soft sound each (sound\h9\strategy\
-   note_*.wav, tools\strategy\note_sounds.py), rise, slide, fade and a life bar; the same news merges ("x3", the sender's plural), a
-   burst goes into one "more" toast (three at once, then one every 1.25 s; alerts never wait); a history of 32 (st_notices, and N or the
-   NOTICES button in the Strategy window, h9_sttab.cpp). The side's status panel at the left (op STATUS: credits, commander, zones and
-   refineries as cells, tickets, votes, respawns cut, the hold to victory) and four live bars under the crosshair (op PROGRESS). The
-   column keeps clear of the radar (H9Strategy_RadarRect), the kill feed, the H9 VGUI's panels (H9Vgui_ShownRects), the team chat window,
-   the crosshair, the Strategy window and the commander's view; sizes from 1080p, the HUD font unscaled; the look is h9note::Style's
-   tokens. _h9stn tells the server; cl_h9_st_notices, _sound, _max; cl_h9_st_notices_demo and _state. tests\stnote_test.cpp (637
-   checks: the message, merges, rate, full stack, history, sounds, timing, wrap, icons, the column at 800x600 to 2560x1440 with the
-   radar, a panel, the window and the top-down view); tests\render_stnote.cpp draws the previews.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
