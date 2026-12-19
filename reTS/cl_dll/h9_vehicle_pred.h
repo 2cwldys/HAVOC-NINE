@@ -26,3 +26,6 @@ struct Other;
 int H9VehPred_Others(struct playermove_s* pm, int self, const h9veh::V3& at, float reach, h9veh::Other* out, int max);
 // the vehicles alone (no set pieces)
 int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const h9veh::V3& at, float reach, h9veh::Other* out, int max);
+// whether a physent is a vehicle or a vehicle's wreck, by its model's name
+struct physent_s;
+bool H9VehPred_IsVehicle(const struct physent_s* pe);

@@ -1016,6 +1016,11 @@ guesses.
   circle is outside that box at any yaw), and then the roof. And a man its box comes to hold as it turns or moves onto him (he stood
   beside a slanted hull) is put the least way out of it, away from its middle (FreeMen, after a step that moved or turned it). Tests:
   vehicle_test.cpp TestExit.
+  THE HELICOPTER AND THE BUILDINGS (mp.dll change 146, client.dll item 263): its flight met the map's brushes alone (its traces left out
+  every entity), so it flew through the buildings, frames and barricades, which are boxes (st_building, the MG Tower's turret), not
+  brushes. Its traces now meet them (it lands on a roof, a wall stops it, a tip strikes it); men, projectiles and the like are passed
+  through (a second try with the one met out), and the vehicles are met hull against hull as before. Its pilot's client leaves in the
+  same boxes (physents with an st_ model that is no vehicle's).
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)

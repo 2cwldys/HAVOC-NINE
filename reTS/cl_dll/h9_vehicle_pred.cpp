@@ -150,6 +150,9 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 
 int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const V3& at, float reach, Other* out, int max);
 
+// Whether a physent is a vehicle or a vehicle's wreck (the helicopter's prediction leaves them to Others; client.dll item 263).
+bool H9VehPred_IsVehicle(const physent_t* pe) { return VehicleOfPhysent(pe, nullptr) != TYPE_NONE; }
+
 // The map's set pieces the server's step meets as hulls (h9_vehicle_move.h PropOther; client.dll item 262): every entity in this
 // frame's packet whose model is one of the table's (st_prop's wrecks, girders and slabs, the tank traps), found twice a second.
 namespace

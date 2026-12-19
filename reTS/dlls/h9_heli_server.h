@@ -52,18 +52,43 @@ struct CH9HeliWorld : World
 		tr.normal = W(in.vecPlaneNormal);
 		tr.ent = in.pHit ? ENTINDEX(in.pHit) : 0;
 	}
-	void Line(const V3& from, const V3& to, bool things, Trace& tr) override
+	// What it meets besides the map's brushes: the buildings, frames and barricades (st_building, the MG Tower's turret), which are
+	// boxes, not brushes (mp.dll change 146: it flew through them). Men, projectiles and the like are passed through (a second try
+	// with the one met out), the other vehicles too (they are met hull against hull, Others).
+	static bool Meets(edict_t* e)
 	{
+		if (!e || e->v.solid == SOLID_BSP)
+			return true;
+		const char* cls = STRING(e->v.classname);
+		return !strcmp(cls, "st_building") || !strcmp(cls, "turret");
+	}
+	void Trace4(const V3& from, const V3& to, int hull, Trace& tr)
+	{
+		edict_t* out[4];
+		int was[4];
+		int nOut = 0;
 		TraceResult in;
-		UTIL_TraceLine(V(from), V(to), ignore_monsters, skip, &in);
+		CBaseEntity* self = CBaseEntity::Instance(skip);
+		for (;;)
+		{
+			s_pTracing = self; // the vehicles: hull against hull
+			if (hull < 0)
+				UTIL_TraceLine(V(from), V(to), dont_ignore_monsters, skip, &in);
+			else
+				UTIL_TraceHull(V(from), V(to), dont_ignore_monsters, hull, skip, &in);
+			s_pTracing = NULL;
+			if (!in.pHit || Meets(in.pHit) || nOut >= 4 || in.pHit->v.solid == SOLID_NOT)
+				break;
+			out[nOut] = in.pHit; // not solid for the next try (the area lists are not touched: they are given it back unchanged)
+			was[nOut++] = in.pHit->v.solid;
+			in.pHit->v.solid = SOLID_NOT;
+		}
+		for (int i = nOut - 1; i >= 0; i--)
+			out[i]->v.solid = was[i];
 		Take(in, tr);
 	}
-	void Box(const V3& from, const V3& to, Trace& tr) override
-	{
-		TraceResult in;
-		UTIL_TraceHull(V(from), V(to), ignore_monsters, large_hull, skip, &in);
-		Take(in, tr);
-	}
+	void Line(const V3& from, const V3& to, bool things, Trace& tr) override { Trace4(from, to, -1, tr); }
+	void Box(const V3& from, const V3& to, Trace& tr) override { Trace4(from, to, large_hull, tr); }
 	// the ground vehicles and wrecks, hull against hull (h9_vehicle_move.h; mp.dll change 140): it lands on a roof, it is stopped by
 	// a hull, it no longer flies through them
 	int Others(const V3& at, float reach, Other* out, int max) override { return OthersNear(CBaseEntity::Instance(skip), at, reach, out, max); }

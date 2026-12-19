@@ -1652,3 +1652,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    dlls/teamplay_gamerules.cpp FPlayerCanTakeDamage: a hit from no player whose pev team is the player's (a side's vehicle, shell,
    msscript soldier, building gun) is a teammate's too while mp_friendlyfire is 0. With it 1 everything is as before.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+146. Strategy's helicopter meets the buildings, frames and barricades (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item 263;
+   branch strategy-mode)
+   The owner: buildings and barricades could be passed through. Their solidity is 89e0fee5's (st_build relinks them); the helicopter's
+   flight (dlls/h9_heli_server.h CH9HeliWorld) traced with ignore_monsters, which leaves out every entity but brushes, so it flew through
+   them all the same. Its lines and its large hull now trace them (st_building and turret, and brushes); a man, a projectile or anything
+   else met is passed through with a second try (up to four, each made not solid for the try and given its solid back), and the other
+   vehicles are left out (s_pTracing: met hull against hull). Not covered by a test (the engine's traces); seen live with the pair.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

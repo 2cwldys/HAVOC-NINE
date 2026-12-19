@@ -42,9 +42,17 @@ bool On()
 	return s_bPilot && (!s_cvPredict || s_cvPredict->value != 0);
 }
 
-int LeaveOutAllButMap(physent_t* pe)
+// the map and Strategy's buildings, frames and barricades (boxes with an st_ model that is no vehicle's), as the server's flight meets
+// them (h9_heli_server.h CH9HeliWorld; client.dll item 263)
+int LeaveOutAllButMapAndBuildings(physent_t* pe)
 {
-	return (pe->info == s_iEnt || pe->solid != SOLID_BSP) ? 1 : 0;
+	if (pe->info == s_iEnt)
+		return 1;
+	if (pe->solid == SOLID_BSP)
+		return 0;
+	if (pe->player || pe->solid == SOLID_NOT || strncmp(pe->name, "models/h9/strategy/st_", 22) != 0)
+		return 1;
+	return H9VehPred_IsVehicle(pe) ? 1 : 0;
 }
 
 struct PmWorld : World
@@ -69,12 +77,12 @@ struct PmWorld : World
 	void Line(const V3& from, const V3& to, bool things, Trace& tr) override
 	{
 		float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
-		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 2, LeaveOutAllButMap), to, tr);
+		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 2, LeaveOutAllButMapAndBuildings), to, tr);
 	}
 	void Box(const V3& from, const V3& to, Trace& tr) override
 	{
 		float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
-		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 3, LeaveOutAllButMap), to, tr); // hull 3: the large one, a 64 unit cube
+		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 3, LeaveOutAllButMapAndBuildings), to, tr); // hull 3: the large one, a 64 unit cube
 	}
 	int Others(const V3& at, float reach, Other* out, int max) override { return H9VehPred_Others(pm, s_iEnt, at, reach, out, max); } // client.dll item 260
 };
