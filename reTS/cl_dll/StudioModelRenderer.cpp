@@ -47,6 +47,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
 #include "h9_vehicle_view.h" // H9Veh_Controller: the local crew's turret and steered wheels
+#include "h9_controller_calc.h" // h9ctl::Setting: the server's SetController, shared
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
@@ -351,22 +352,7 @@ void CStudioModelRenderer::StudioCalcBoneAdj(float dadt, float* adj, const byte*
 			if (H9Veh_Controller(m_pCurrentEntity, i, &h9Degrees))
 			{
 				const float start = pbonecontroller[j].start, end = pbonecontroller[j].end;
-				if ((pbonecontroller[j].type & (STUDIO_XR | STUDIO_YR | STUDIO_ZR)) != 0)
-				{
-					if (end < start)
-						h9Degrees = -h9Degrees;
-					if (start + 359.0f >= end)
-					{
-						if (h9Degrees > (start + end) / 2.0f + 180.0f)
-							h9Degrees -= 360.0f;
-						if (h9Degrees < (start + end) / 2.0f - 180.0f)
-							h9Degrees += 360.0f;
-					}
-					else
-						h9Degrees -= 360.0f * floorf(h9Degrees / 360.0f);
-				}
-				float setting = end != start ? 255.0f * (h9Degrees - start) / (end - start) : 0.0f;
-				setting = setting < 0.0f ? 0.0f : (setting > 255.0f ? 255.0f : setting);
+				const float setting = h9ctl::Setting(h9Degrees, start, end, pbonecontroller[j].type);
 				if ((pbonecontroller[j].type & STUDIO_RLOOP) != 0)
 					value = setting * (360.0 / 256.0) + start;
 				else

@@ -1549,3 +1549,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : be53e3ca2f901737ec19606160312276
     mp.dll SHA256 : 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3
+
+122. A vehicle's turret turned to the right is drawn where it points (2026-12-19; with client.dll item 237; branch strategy-mode)
+   dlls/animation.cpp SetController wrapped a full-circle bone controller (range 360 or more) into 0..360 whatever its start. Every
+   Strategy turret is a -180..180 controller (st_tank, st_apc, st_buggy, st_truck, st_arty), so each angle to the right (below 0) became
+   180..359 and was clamped to the controller's end: the turret was drawn pointing straight back while the server fired from where it
+   really pointed. The gameplay video showed it: the artillery's flash and smoke over its cab, its barrel drawn pointing back. A
+   full-circle controller now wraps into start..start+360 (dlls/h9_controller_calc.h, h9ctl::Setting; a 0..360 controller, the SDK's own
+   case, gives exactly what it gave before). The muzzle tables were checked against each model's attachment 0 (st_tank 225, st_apc 70.5,
+   st_buggy 8, st_arty 201 ahead of the hull's origin, at rest): they agree, so the flash and smoke now come out of the drawn muzzle.
+   dlls/tests/vehicle_test.cpp TestController (286 checks pass; the old wrap gives byte 255 for 30 degrees right, the check wants 106).
+   NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.

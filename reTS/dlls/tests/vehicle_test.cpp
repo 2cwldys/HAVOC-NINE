@@ -12,6 +12,7 @@
 *  It prints each check that fails and ends with "PASS" or "FAIL" and the count, which it also returns.
 ***/
 #include "../h9_vehicle_calc.h"
+#include "../h9_controller_calc.h"
 
 #include <stdio.h>
 
@@ -683,6 +684,29 @@ static void TestHud()
 	Expect(Readiness(10, 11, 0) == 255, "no interval: ready");
 }
 
+// The turret's controller byte (h9_controller_calc.h, the server's SetController and the client's crew controllers): a -180..180
+// full-circle controller keeps an angle to the right where it is; the SDK clamped every one of them to 180, a turret drawn pointing back.
+static void TestController()
+{
+	const int ZR_LOOP = 0x0020 | 0x8000, YR = 0x0010;
+	auto decode = [](float setting, float start) { return setting * (360.0f / 256.0f) + start; }; // StudioCalcBoneAdj's RLOOP
+	const float yaws[] = {-179, -120, -30, -1, 0, 1, 30, 120, 179};
+	for (float yaw : yaws)
+	{
+		const float back = decode((float)(int)h9ctl::Setting(yaw, -180, 180, ZR_LOOP), -180);
+		Expect(fabsf(back - yaw) < 3.0f, "a -180..180 turret's angle comes back from its byte (left and right)");
+	}
+	Expect((int)h9ctl::Setting(-30, -180, 180, ZR_LOOP) == 106, "30 degrees right is byte 106, not the SDK's 255 (pointing back)");
+	Expect((int)h9ctl::Setting(330, -180, 180, ZR_LOOP) == 106, "330 is 30 right");
+	Expect((int)h9ctl::Setting(190, -180, 180, ZR_LOOP) == 7, "190 is 170 right");
+	// the SDK's own case, 0..360, unchanged
+	Expect((int)h9ctl::Setting(-30, 0, 360, ZR_LOOP) == (int)(255 * 330 / 360.0f), "a 0..360 controller wraps as the SDK did");
+	Expect((int)h9ctl::Setting(400, 0, 360, ZR_LOOP) == (int)(255 * 40 / 360.0f), "and past 360");
+	// the gun, written backwards (5..-70): +60 up is byte 221, as before
+	Expect((int)h9ctl::Setting(60, 5, -70, YR) == 221, "the artillery's elevation +60");
+	Expect((int)h9ctl::Setting(-5, 5, -70, YR) == 0 && (int)h9ctl::Setting(70, 5, -70, YR) == 255, "its ends");
+}
+
 int main()
 {
 	TestTable();
@@ -700,6 +724,7 @@ int main()
 	TestHeatAmmo();
 	TestCommandSeat();
 	TestHud();
+	TestController();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);
 	else

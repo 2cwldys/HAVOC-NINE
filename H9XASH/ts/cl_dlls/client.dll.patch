@@ -3110,3 +3110,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 9563B2B9B2AF1B72F069D1D6B4CCC2FE
     client.dll SHA256 : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
+
+237. The local crew's own turret through the same controller setting as the server's (2026-12-19; with mp.dll change 122; branch
+   strategy-mode)
+   StudioModelRenderer.cpp StudioCalcBoneAdj: the crew's own turret and wheels (H9Veh_Controller) went through a copy of the SDK's
+   SetController, with its wrap of a full-circle controller into 0..360: a -180..180 turret turned to the right was drawn pointing back
+   on the gunner's own screen too. It now calls h9ctl::Setting (dlls/h9_controller_calc.h), the server's own, so the two agree.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.
