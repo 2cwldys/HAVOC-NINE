@@ -635,11 +635,12 @@ int main(int argc, char** argv)
 		Scene(dir, "07_cmdr_build_topdown_1280x720", 1280, 720, md, 2, -1, true);
 		Scene(dir, "08_cmdr_build_1920x1080", 1920, 1080, md, 5, 4, false);
 	}
-	// 6. Vehicles, as st_factory writes it
+	// 6. Vehicles, as st_vehicles and st_factory write it: the side's vehicles first, then the factory's queue, requests and orders
 	{
 		Model md;
 		Tablet(md, 9, W_COMMANDER, "Strategy  //  MSR", "Commander", cmdrTabs, 5, cmdrChips,
-			{{F_HEAD, 0, -1, "Factory queue", "1 factory", ""},
+			{{F_ON | F_MORE, 9, -1, "Side's vehicles", "5 standing, 1 in trouble", "Every vehicle of your side: health, heat, rounds, stalls."},
+			 {F_HEAD | F_GAP, 0, -1, "Factory queue", "1 factory", ""},
 			 {F_ON, 1, 70, "Light tank for Kane", "22 s left", "Built one at a time at each factory; it rolls out on the pad in front."},
 			 {F_ON, 2, 0, "APC", "waiting", "Built one at a time at each factory; it rolls out on the pad in front."},
 			 {F_HEAD | F_GAP, 0, -1, "Requests", "1 waiting", ""},
@@ -647,11 +648,54 @@ int main(int argc, char** argv)
 			 {F_ON | F_RED, 4, -1, "Deny: Buggy", "Hale", "Say no: he is told."},
 			 {F_HEAD | F_GAP, 0, -1, "Order", "", ""},
 			 {F_ON | F_CONFIRM, 5, -1, "Light tank", "\xA2" "650  40 s", "Paid now from the pool, built at the factory with the shortest queue in 40 s."},
-			 {F_ON, 6, -1, "APC", "\xA2" "450  35 s", "Paid now from the pool, built at the factory with the shortest queue in 35 s."},
 			 {F_ON | F_MORE, 7, -1, "Every design", "", "The whole library: the stock designs and your side's saved ones."},
 			 {F_ON, 8, -1, "Designer", "", "Chassis, engine, armour and weapons, with the live cost and verdict."},
 			 {F_ON | F_GAP, 10, -1, "Close", "", ""}});
-		Scene(dir, "09_cmdr_vehicles_1280x720", 1280, 720, md, 4, -1, false);
+		Scene(dir, "09_cmdr_vehicles_1280x720", 1280, 720, md, 0, -1, false);
+	}
+	// 6b. the side's vehicles (st_vehicles' page): the commander's own truck first, then each vehicle, its health the bar
+	{
+		Model md;
+		Tablet(md, 19, W_COMMANDER, "Strategy  //  MSR", "Commander", cmdrTabs, 5, cmdrChips,
+			{{F_HEAD, 0, -1, "Your Truck", "96%  heat 4  ammo 100%  deployed", ""},
+			 {F_ON, 1, 148, "Tank  (2 aboard)", "74%  heat 62  ammo 40%", "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing."},
+			 {F_ON, 2, 176, "Artillery  (1 aboard)", "88%  heat 34  ammo 85%  deployed", "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing."},
+			 {F_ON, 3, 82, "APC  (3 aboard)", "41%  heat 18  ammo 72%  STALLED", "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing."},
+			 {F_ON, 4, 200, "Buggy  (empty)", "100%  heat 0  ammo 100%", "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing."},
+			 {F_ON, 5, 126, "Mech walker  (1 aboard)", "63%  walker", "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing."},
+			 {F_ON | F_GAP, 10, -1, "Back", "", ""}});
+		md.SetStatus("APC at -2210 4410: 41%  heat 18  ammo 72%  STALLED", 0, 1.5f);
+		Scene(dir, "09b_cmdr_side_vehicles_1280x720", 1280, 720, md, 3, -1, false);
+	}
+	// 6c. in a seat: the Team tab with his vehicle's rows (st_vehicles): the artillery's gunner, deployed, on a mark
+	{
+		Model md;
+		Tablet(md, 20, 0, "Strategy  //  MSR", "Cmdr Voss", footTabs, 3, chips,
+			{{F_HEAD, 0, -1, "Commander", "Voss", ""},
+			 {F_ON | F_CONFIRM | F_RED, 1, -1, "Start a mutiny vote", "", "A majority of your side's humans removes the commander. Use it when he lets the side down."},
+			 {F_HEAD | F_GAP, 0, -1, "Your Artillery", "88%  heat 34  ammo 85%  deployed", ""},
+			 {F_ON, 2, -1, "Pack up", "deployed", "Raise the legs and the spade to drive (Q in the seat)."},
+			 {F_ON, 3, -1, "Next target", "now: mark 2 of 3", "Your aim, then each of your side's attack and order marks in turn (attack2 in the seat)."},
+			 {F_ON, 4, -1, "Fire at your aim", "", "Lay the gun on the point you look at."},
+			 {F_HEAD | F_GAP, 0, -1, "Vehicles", "", ""},
+			 {F_ON | F_MORE, 5, -1, "Request a vehicle", "", "Ask the commander for a vehicle: he approves it in one click."},
+			 {F_ON | F_GAP, 10, -1, "Close", "", ""}});
+		Scene(dir, "10c_seat_team_artillery_1280x720", 1280, 720, md, 3, -1, false);
+	}
+	// 6d. the tank's driver laying the turret (two guns: the weapon groups), his engine stalled
+	{
+		Model md;
+		Tablet(md, 21, 0, "Strategy  //  MSR", "Cmdr Voss", footTabs, 3, chips,
+			{{F_HEAD, 0, -1, "Commander", "Voss", ""},
+			 {F_ON | F_CONFIRM | F_RED, 1, -1, "Start a mutiny vote", "", "A majority of your side's humans removes the commander. Use it when he lets the side down."},
+			 {F_HEAD | F_GAP, 0, -1, "Your Tank", "41%  heat 62  ammo 40%  STALLED", ""},
+			 {F_ON, 2, -1, "Weapon group", "attack fires both", "What attack fires: your first gun, your second, or both (F in the seat)."},
+			 {F_ON, 3, -1, "Restart engine", "stalled", "Turn the starter: it catches more often on a sound hull."},
+			 {F_HEAD | F_GAP, 0, -1, "Vehicles", "", ""},
+			 {F_ON | F_MORE, 5, -1, "Request a vehicle", "", "Ask the commander for a vehicle: he approves it in one click."},
+			 {F_ON | F_GAP, 10, -1, "Close", "", ""}});
+		md.SetStatus("The starter turns...", 2, 1.5f);
+		Scene(dir, "10d_seat_team_tank_stalled_1280x720", 1280, 720, md, 3, -1, false);
 	}
 	// 7. Research
 	{
@@ -779,6 +823,18 @@ int main(int argc, char** argv)
 		{0, 3, "Passenger", "No passenger seat"},
 		{F_ON | F_MORE, 4, "Refit", "at a Depot"},
 		{F_ON, 5, "Request repair", "Depot 900 u"}}, 0);
+	// as an Engineer sees it: the vehicle's state (st_vehicles) and his quarter-rearm (8.9.4)
+	Ctx(dir, "20b_ctx_vehicle_engineer_1280x720", 1280, 720, "TANK", "MSR  2410/3550", {
+		{0, 0, "State", "68%  heat 22  ammo 30%"},
+		{F_ON, 1, "Drive", "seat free"},
+		{0, 2, "Gunner", "Taken"},
+		{F_ON, 3, "Second gun", "seat free"},
+		{F_ON, 4, "Rearm a quarter", "Engineer"}}, 4);
+	Ctx(dir, "20c_ctx_vehicle_rearm_wait_1280x720", 1280, 720, "ARTILLERY", "MSR  1410/1600", {
+		{0, 0, "State", "88%  heat 34  ammo 65%  deployed"},
+		{0, 1, "Drive", "Taken"},
+		{0, 2, "Gunner", "Taken"},
+		{0, 3, "Rearm a quarter", "in 18 s"}}, 3, "Rearmed: a quarter of each gun's load.");
 	Ctx(dir, "21_ctx_frame_1280x720", 1280, 720, "BARRACKS FRAME", "BUILDING 46%  12 S", {
 		{F_ON, 1, "Build it up", "hold E"},
 		{F_ON, 2, "Mark it for help", ""},

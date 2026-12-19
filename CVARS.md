@@ -677,7 +677,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `st_cmd_unmark_reach` | `600` | a right click takes away the mark this near it |
 | `st_cmd_view` | `1` | 1: the commander's top-down view works; 0: off |
-| `st_cmd_view_god` | `0` | 1: he takes no damage while in the view |
+| `st_cmd_view_god` | `0` | 1: he takes no damage while in the view; moot: he sits in the truck's closed command seat (an older mp.dll only) |
 | `st_cmd_view_reach` | `300` | how near the truck's box he must stand to go into the view, and to stay |
 | `st_cmd_view_see` | `8000` | what stands this near his camera's middle is sent to him |
 

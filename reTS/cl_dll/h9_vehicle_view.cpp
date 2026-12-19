@@ -27,6 +27,7 @@
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_view.h"
 #include "h9_vehicle_pred.h"
+#include "h9_commander_view.h" // H9Commander_Hurt: the command seat's red edge when the truck is hit
 #include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
 #include "h9_heli_pred.h" // the helicopter's camera cvar (client.dll item 220)
 
@@ -75,9 +76,18 @@ struct Seated
 	int ammo[2] = {-1, -1}, heat = 0, group = 1;
 	bool twoGroups = false;
 	float nextWarn = 0; // the heat warning's next tone
+	float lastTotal = 0; // the truck's hull and armour at the last H9VehHud (the command seat's red edge)
 	bool hasHud = false;
 };
 Seated s_s;
+
+// He sits in the command truck's command seat (ROLE_HQ, STRATEGY.txt 15.7): the commander's own top-down view is his camera, keys and
+// screen, so nothing of a seat's is done here for him (no seat's eye, HUD, seat keys or held movement); only the truck's damage is told
+// to the view, as its red edge.
+bool InHq()
+{
+	return s_s.seat >= 0 && s_s.type > TYPE_NONE && s_s.type < TYPE_COUNT && TypeOf(s_s.type).seats[s_s.seat].role == ROLE_HQ;
+}
 int s_iSmoke, s_iDust;
 bool s_bSprites;
 
@@ -209,12 +219,22 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 	const int group = READ_BYTE();
 	s_s.group = group & 0x0f;
 	s_s.twoGroups = (group & 0x10) != 0;
+	// in the command seat: a hit on the truck is a hit on him, the view's red edge (his body itself takes none in a closed seat)
+	const float total = s_s.hull + s_s.armour[0] + s_s.armour[1] + s_s.armour[2] + s_s.armour[3];
+	if (InHq() && s_s.hasHud && total < s_s.lastTotal - 0.5f)
+		H9Commander_Hurt();
+	s_s.lastTotal = total;
 	s_s.hasHud = true;
 	return 1;
 }
 
 void CmdCamera()
 {
+	if (s_s.seat >= 0 && H9HeliPred_IsAir(s_s.type))
+	{
+		H9HeliPred_ToggleChase(); // a helicopter keeps its own choice (cl_h9_heli_chase: from behind unless turned off)
+		return;
+	}
 	if (s_cvChase)
 		gEngfuncs.Cvar_SetValue("cl_h9_veh_chase", s_cvChase->value != 0 ? 0.0f : 1.0f);
 }
@@ -247,11 +267,6 @@ FxState* SlotOf(int ent, float now)
 	for (FxState& f : s_fx)
 	{
 		if (f.ent == ent)
-	if (s_s.seat >= 0 && H9HeliPred_IsAir(s_s.type))
-	{
-		H9HeliPred_ToggleChase(); // a helicopter keeps its own choice (cl_h9_heli_chase: from behind unless turned off)
-		return;
-	}
 			fx = &f;
 		if (f.lastSeen < oldest->lastSeen)
 			oldest = &f;
@@ -485,7 +500,7 @@ public:
 	bool VidInit() override { return true; }
 	bool Draw(float flTime) override
 	{
-		if (s_s.seat < 0 || Value(s_cvHud, 1) == 0)
+		if (s_s.seat < 0 || Value(s_cvHud, 1) == 0 || InHq())
 			return true;
 		cl_entity_t* e = VehicleEntity();
 		if (!e)
@@ -655,7 +670,7 @@ public:
 		}
 		// the seats: 1..8, his own marked, the taken ones dim
 		int sx = x;
-		for (int i = 0; i < t.nSeats; i++)
+		for (int i = 0; i < KeySeats(t); i++) // the command seat is no seat to change to
 		{
 			const bool mine = i == s_s.seat, taken = !mine && SeatTaken(s_s.occupied, i);
 			snprintf(text, sizeof(text), "%d %s", i + 1, t.seats[i].role == ROLE_PASSENGER ? "Pass." : t.seats[i].name);
@@ -773,7 +788,7 @@ void H9Veh_DrawMarks()
 
 bool H9Veh_InSeat()
 {
-	return s_bInited && s_s.seat >= 0;
+	return s_bInited && s_s.seat >= 0 && !InHq();
 }
 
 void H9Veh_ApplyCamera(struct ref_params_s* pparams)

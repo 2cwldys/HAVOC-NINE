@@ -67,6 +67,7 @@ float s_flCamSentAt = -100.0f;
 V3 s_aimSent;
 float s_flAimSentAt = -100.0f;
 int s_iLastHealth;
+bool s_bHurtTold = false; // the truck he commands from was hit (H9Commander_Hurt): the red edge at the next frame
 float s_flHurtUntil;
 struct cl_entity_s* s_pHiddenFrom; // the view model whose model we took away, and the model
 struct model_s* s_pHiddenModel;
@@ -391,11 +392,16 @@ public:
 		if (!onHud)
 			SendAim(now, false);
 
-		// his body hurt at the truck: the red edge
+		// his body hurt (out of the truck's command seat), or the truck hit while he sits in it (H9Commander_Hurt): the red edge
 		const int hp = gHUD.m_Health.m_iHealth;
 		if (hp < s_iLastHealth)
 			s_flHurtUntil = now + HURT_TIME;
 		s_iLastHealth = hp;
+		if (s_bHurtTold)
+		{
+			s_bHurtTold = false;
+			s_flHurtUntil = now + HURT_TIME;
+		}
 
 		Painter pt(s_Canvas, h9st::Look());
 		Hud hud(pt, l);
@@ -486,6 +492,13 @@ public:
 CHudH9Commander s_Hud;
 
 } // namespace
+
+// The command truck he commands from (its closed command seat, STRATEGY.txt 15.7) was hit (h9_vehicle_view.cpp: its hull and armour
+// fell): the red edge, as for a hit on his own body.
+void H9Commander_Hurt()
+{
+	s_bHurtTold = true;
+}
 
 bool H9Commander_IsUp()
 {

@@ -62,19 +62,26 @@ const SEQS = [];
       return frame({ ...spin((f / (D - 1)) * 360), hull: [0, 0, 0.45 * Math.sin(2 * t), 0.6 * Math.sin(t + 0.4), 0.45 * Math.sin(2 * t + 1.1), 0] });
     }),
   });
-  // 2 fire (deployed): the barrel slams back 36 along the bore in two frames and runs out again over 1.3 seconds; the hull rocks
-  // back on its legs and spade and settles; 1.8 seconds, not a loop
+  // 2 fire (deployed): the barrel slams back `most` along the bore in two frames and runs out again over 1.3 seconds; the hull rocks
+  // back on its legs and spade and settles; 1.8 seconds, not a loop. The gun's elevation is a controller, so a sequence cannot know it:
+  // laid high, a full recoil would drive the breech down through the gun house's floor (z 83; the breech's lowest corner is 26 behind
+  // and 9 under the trunnions). So there are four, by how high the gun is laid, each with the recoil its band leaves room for at its
+  // top (a unit over the floor: (25 - 9 cos e) / sin e - 26), and the hull rocking the harder the less the barrel takes:
+  //   2 fire      under 14 degrees   36            6 fire_mid   14 to 22   18
+  //   7 fire_high 22 to 32           6             8 fire_top   32 and up  2.5
+  // The code (h9_vehicle_calc.h FireSeqFor) plays the one for the gun's elevation as it fires.
   const R = 54;
-  SEQS.push({
-    name: "fire", fps: 30, loops: false,
+  const fireSeq = (name, most) => ({
+    name, fps: 30, loops: false,
     frames: Array.from({ length: R }, (_, f) => {
-      const recoil = f === 0 ? 0 : f === 1 ? -26 : f <= 4 ? -36 : -36 * (1 - ease(Math.min(1, (f - 4) / 40)));
-      const k = f - 1;
-      const alpha = f === 0 ? 0 : -1.0 * Math.exp(-k / 11) * Math.cos((k / 17) * Math.PI);
-      const shove = f === 0 ? 0 : -1.6 * Math.exp(-k / 7);
+      const recoil = f === 0 ? 0 : f === 1 ? -most * (26 / 36) : f <= 4 ? -most : -most * (1 - ease(Math.min(1, (f - 4) / 40)));
+      const k = f - 1, rock = 1 + 0.6 * (1 - most / 36); // what the barrel does not take, the hull and its legs do
+      const alpha = f === 0 ? 0 : -1.0 * rock * Math.exp(-k / 11) * Math.cos((k / 17) * Math.PI);
+      const shove = f === 0 ? 0 : -1.6 * rock * Math.exp(-k / 7);
       return frame({ ...stabilised(1), hull: rocked(alpha, shove), barrel: [recoil, 0, 0, 0, 0, 0] });
     }),
   });
+  SEQS.push(fireSeq("fire", 36));
   // 3 deploy: the spade swings down and digs in, the legs swing out and down to the ground, the hull lifts a little on them;
   // 2 seconds (the code may play it slower), not a loop. 4 undeploy: the same backwards. 5 deployed: held down, a slow loop
   const N = 41;
@@ -88,6 +95,10 @@ const SEQS = [];
       return frame({ ...stabilised(1), hull: plus(DEP.hull, [0, 0, 0.08 * Math.sin(2 * t), 0.04 * Math.sin(t), 0, 0]) });
     }),
   });
+  // 6, 7, 8: the fire laid higher (above), after the others so their numbers stay
+  SEQS.push(fireSeq("fire_mid", 18));
+  SEQS.push(fireSeq("fire_high", 6));
+  SEQS.push(fireSeq("fire_top", 2.5));
 }
 
 // 0: the gun house's yaw (wrapping, -180..180, + left); 1: the gun's elevation, the code passes -5 (down) .. +70 (up) (written +5..-70

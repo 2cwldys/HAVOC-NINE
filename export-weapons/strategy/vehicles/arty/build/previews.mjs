@@ -76,6 +76,10 @@ L.save("smak_deploy.png", strip(arty, { seq: "deploy", count: 6, cols: 3, yaw: 2
 L.save("smak_deploy_side.png", strip(arty, { seq: "deploy", count: 6, cols: 3, view: "side", width: 560, height: 360, zoom: 1.8, target: [-150, 0, 50], ground: true }));
 L.save("smak_fire.png", strip(arty, { seq: "fire", from: 0, to: 7, count: 8, cols: 4, view: "side", width: 480, height: 320, ground: true }));
 L.save("smak_fire_all.png", strip(arty, { seq: "fire", count: 8, cols: 4, view: "side", width: 480, height: 320, ground: true }));
+// the recoil at its fullest (frame 3) for each band of elevation, at the band's top and at 70: the breech stays over the floor
+const BANDS = [[0, "fire"], [14, "fire"], [22, "fire_mid"], [32, "fire_high"], [45, "fire_top"], [70, "fire_top"]];
+L.save("smak_fire_elev.png", tile(BANDS.map(([e, s]) => render(arty, { pose: aimed(0, e, s, 3), yaw: 200, pitch: 6, width: 520, height: 360, zoom: 3.2, target: [-45, 0, 95] })), 3,
+  BANDS.map(([e, s]) => `${s} at ${e} degrees, frame 3 (fullest recoil), from behind`)));
 L.save("smak_drive.png", strip(arty, { seq: "drive", count: 4, cols: 4, view: "side", width: 380, height: 260, zoom: 3, target: [110, 52, 20] }));
 
 const fx = L.markers(arty, rig.fx.map((f) => f.at), 3);

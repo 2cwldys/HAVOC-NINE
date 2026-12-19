@@ -8,8 +8,15 @@
  * truck falling, the match's end or leaving the truck's reach. His game must have the view (client.dll item 180: it says so with
  * st_cmd_hello as it starts on a Strategy map); a game without it is told and stays out, so nobody is held still with no camera.
  *
- * WHILE IN IT. His body stays at the truck: he neither walks nor shoots (his commands' movement and buttons are taken out, FM_CmdStart).
- * He takes damage as ever (the sheet does not make the command seat a closed one; st_cmd_view_god 1 makes him take none while in it).
+ * WHILE IN IT. He SITS INSIDE the command truck (the owner's word, STRATEGY.txt 15.7): going in seats him in the truck's closed command seat
+ * (reTS h9_veh_truck's last seat, h9_veh_board <him> <truck> 5): his body hidden in the cab, not to be shot; hits land on the truck's hull
+ * and armour, and his view's red edge shows them (client.dll: the truck's H9VehHud falling). He neither walks nor shoots (his commands'
+ * movement and buttons are taken out, FM_CmdStart). The truck cannot drive while he commands: the view needs it deployed (a deployed truck
+ * holds still, and it deploys only stopped), its driver's seat is his alone (h9_veh_driver), and a pack-up takes him out of the view
+ * first. Its other seats keep working: a gunner on its ring MG, its passengers. Out of the view (the use key, .view, losing the chair, the
+ * match's end, the truck packed up) he is put out at the truck's door as from any seat. Killed in the seat (the truck destroyed with him
+ * in it): as any closed seat's crew of a destroyed vehicle (st_veh_crew_dies: killed, else put out beside it). st_cmd_view_god is moot in
+ * the seat (a closed seat takes no damage); it is kept for an mp.dll before the seat (his body then stands at the truck, as before).
  * His game is a camera over the map; what the server sends him is seen from that camera's middle as well as from his body (every entity
  * within st_cmd_view_see of the point the camera looks at, FM_CheckVisibility while his AddToFullPack runs), so the buildings, players and
  * the ghost far from the truck are drawn.
@@ -82,6 +89,8 @@ new g_ticks;
 
 new bool:g_client_ok[SC_SLOTS]; // his game has the view (st_cmd_hello)
 new bool:g_view[SC_SLOTS];
+new bool:g_seated[SC_SLOTS];        // he sits in his truck's command seat (an mp.dll before it: his body stands at the truck)
+#define SC_HQ_SEAT     5            // the command truck's command seat (reTS h9_vehicle_calc.h MakeTruck: ROLE_HQ, the last)
 new Float:g_cam[SC_SLOTS][3];
 new Float:g_cam_at[SC_SLOTS];
 new Float:g_aim_at[SC_SLOTS];
@@ -134,7 +143,7 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on      = register_cvar("st_cmd_view",              "1");      // 0: nobody goes into the top-down view
 	g_cv_reach   = register_cvar("st_cmd_view_reach",        "300");    // how near the truck's box he must stand to go in and stay
-	g_cv_god     = register_cvar("st_cmd_view_god",          "0");      // 1: he takes no damage while in it (the sheet does not say so)
+	g_cv_god     = register_cvar("st_cmd_view_god",          "0");      // 1: he takes no damage while in it; moot in the truck's closed command seat (an older mp.dll)
 	g_cv_see     = register_cvar("st_cmd_view_see",          "8000");   // what stands this near his camera's middle is sent to him
 	g_cv_unmark  = register_cvar("st_cmd_unmark_reach",      "600");    // a right click takes away the mark this near it
 	g_maxplayers = get_maxplayers();
@@ -269,10 +278,24 @@ bool:looks_at_truck(id, truck)
 	return p[0] >= mins[0] - 32.0 && p[0] <= maxs[0] + 32.0 && p[1] >= mins[1] - 32.0 && p[1] <= maxs[1] + 32.0;
 }
 
+/// Seats him in his truck's closed command seat (out of another of its seats first). True when he sits in it.
+bool:seat_in(id, truck)
+{
+	if (pev(id, pev_owner) == truck)
+	{
+		server_cmd("h9_veh_leave %d", id);
+		server_exec();
+	}
+	server_cmd("h9_veh_board %d %d %d", id, truck, SC_HQ_SEAT);
+	server_exec();
+	return pev(id, pev_owner) == truck;
+}
+
 enter(id)
 {
 	new side = st_side(id);
 	new truck = st_truck_ent(side);
+	g_seated[id] = seat_in(id, truck);
 	g_view[id] = true;
 	pev(truck, pev_origin, g_cam[id]);
 	g_cam_at[id] = 0.0;
@@ -295,6 +318,16 @@ leave(id, const reason[] = "")
 		return;
 	}
 	g_view[id] = false;
+	if (g_seated[id])
+	{
+		// out of the command seat, at the truck's door (dead: reTS has put him out already)
+		g_seated[id] = false;
+		if (is_user_alive(id) && pev(id, pev_owner) > 0)
+		{
+			server_cmd("h9_veh_leave %d", id);
+			server_exec();
+		}
+	}
 	if (g_have_build)
 	{
 		new Float:none[3];
@@ -432,6 +465,7 @@ public client_putinserver(id)
 {
 	g_client_ok[id] = false;
 	g_view[id] = false;
+	g_seated[id] = false;
 	g_oldbuttons[id] = 0;
 }
 
@@ -765,7 +799,7 @@ send_view(id, bool:on)
 	{
 		pev(truck, pev_origin, o);
 	}
-	new flags = (get_pcvar_num(g_cv_god) ? VIEW_GOD : 0) | (g_have_build ? VIEW_BUILD : 0);
+	new flags = (get_pcvar_num(g_cv_god) || g_seated[id] ? VIEW_GOD : 0) | (g_have_build ? VIEW_BUILD : 0); // in the closed seat he takes none
 	message_begin(MSG_ONE, g_msg, _, id);
 	write_byte(OP_VIEW);
 	write_byte(on ? 1 : 0);

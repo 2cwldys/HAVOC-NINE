@@ -2722,6 +2722,10 @@ public st_menu_build(id, tab, page)
 		}
 		return;
 	}
+	if (page != 0)
+	{
+		return; // another plugin's page of the tab (st_vehicles' list of the side's vehicles)
+	}
 	// the queues
 	new facs[16];
 	new nf = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
@@ -2784,7 +2788,7 @@ public st_menu_build(id, tab, page)
 	// ordering
 	st_menu_row(STM_HEAD | STM_GAP, "Order", "");
 	new total = lib_count(side), listed = 0;
-	for (new idx = 1; idx <= total && listed < 2; idx++)
+	for (new idx = 1; idx <= total && listed < 1; idx++) // one here (the page is full with st_vehicles' "Side's vehicles"); Every design for the rest
 	{
 		new d[ST_DES_CELLS], name[SF_NAME];
 		if (lib_get(side, idx, d, name, charsmax(name)) && design_check(side, d) != ST_DCHK_CHASSIS)

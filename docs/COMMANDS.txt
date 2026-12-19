@@ -5416,6 +5416,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  climbs in, and you ARE the Mech (its health, x0.25 damage, 0.60 speed, the
  M60E3 and the rocket launcher, its steps, hum and thrusters) until the use
  key climbs you out beside it, your own health, armour and kit back.
+ The Strategy window (M) in a seat starts with your vehicle's state and what
+ your seat can do (deploy, target, weapon group, restart); E on a vehicle
+ shows its state, and an Engineer's "Rearm a quarter" refills a quarter of
+ each gun's load once every tsm_eng_cooldown seconds.
  Heat, ammunition, stalls, weapon groups (8.9.2, 8.9.4 to 8.9.6): every
  shot heats the vehicle (and full throttle); at 100 it overheats and can
  neither fire nor move for st_veh_overheat_time. Each gun has its load
@@ -8015,7 +8019,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       0: off
  st_cmd_view_reach         300        how near the truck's box he must stand
                                       to go into the view, and to stay
- st_cmd_view_god           0          1: he takes no damage while in the view
+ st_cmd_view_god           0          1: he takes no damage while in the view;
+                                      moot: he sits in the truck's closed
+                                      command seat (an older mp.dll only)
  st_cmd_view_see           8000       what stands this near his camera's
                                       middle is sent to him
  st_cmd_unmark_reach       600        a right click takes away the mark this

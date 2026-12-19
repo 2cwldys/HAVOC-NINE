@@ -70,7 +70,8 @@ static void TestTable()
 		int w[2];
 		Expect(TurretWeapons(t, w) >= 1 && t.weapons[w[0]].muzzle.x > t.gunPivot.x, what);
 	}
-	Expect(TypeOf(TYPE_TANK).nSeats == 3 && TypeOf(TYPE_APC).nSeats == 8 && TypeOf(TYPE_TRUCK).nSeats == 4, "seats: tank 3, APC 8 (8.1), truck 4 (8.1)");
+	Expect(TypeOf(TYPE_TANK).nSeats == 3 && TypeOf(TYPE_APC).nSeats == 8 && KeySeats(TypeOf(TYPE_TRUCK)) == 4,
+		"seats: tank 3, APC 8 (8.1), truck 4 (8.1) and its command seat");
 	Expect(TypeOf(TYPE_TANK).drive == DRIVE_TRACKED && TypeOf(TYPE_APC).drive == DRIVE_WHEELED && TypeOf(TYPE_TRUCK).drive == DRIVE_WHEELED,
 		"the tank is tracked, the APC and the truck wheeled");
 	Expect(TypeOf(TYPE_TANK).weapons[0].kind == WPN_CANNON && Near(TypeOf(TYPE_TANK).weapons[0].damage, 350, 0.01f) &&
@@ -562,6 +563,20 @@ static void TestArty()
 			   Near(DeployShare(5, 5, 0), 1, 0.001f),
 		"the deploy's progress over its time, done at once with no time");
 	Expect(a.seqDeploy >= 0 && a.seqUndeploy >= 0 && a.seqDeployed >= 0 && a.deploySeqTime > 0 && Near(a.deployTime, 6, 0.001f), "its legs' sequences, 6 seconds (st_arty_deploy)");
+	// the recoil by the elevation: the breech's lowest corner (26 behind and 9 under the trunnions) stays over the floor (z 83, the
+	// trunnions at 110) at the top of each band, with the recoil each band's sequence has (arty.mjs: 36, 18, 6, 2.5)
+	Expect(FireSeqFor(a, 0) == a.seqFire && FireSeqFor(a, 13.9f) == a.seqFire && FireSeqFor(a, 14) == 6 && FireSeqFor(a, 21.9f) == 6 &&
+			   FireSeqFor(a, 22) == 7 && FireSeqFor(a, 32) == 8 && FireSeqFor(a, 70) == 8,
+		"the artillery fires the sequence of its elevation's band");
+	Expect(FireSeqFor(TypeOf(TYPE_TANK), 20) == TypeOf(TYPE_TANK).seqFire, "every other type its own");
+	const float tops[4] = {a.fireMidAt, a.fireHighAt, a.fireTopAt, a.gunMax}, recoils[4] = {36, 18, 6, 2.5f};
+	bool clear = true;
+	for (int i = 0; i < 4; i++)
+	{
+		const float e = tops[i] * RAD, low = 110 - (26 + recoils[i]) * sinf(e) - 9 * cosf(e);
+		clear = clear && (i == 3 ? low > 79 : low >= 83);
+	}
+	Expect(clear, "at each band's top the breech is over the floor (at 70 within the floor's 4 of plate, behind the cheeks)");
 }
 
 // Heat, ammunition, stalls and weapon groups (8.9.2, 8.9.4 to 8.9.6).
@@ -642,6 +657,24 @@ static void TestHeatAmmo()
 	Expect(m.speed < 200 && m.speed > 0, "stalled, W pushes nothing: it rolls on and slows");
 }
 
+// The command truck's command seat (STRATEGY.txt 15.7): the commander in his top-down view sits in it, closed; it is taken by name alone.
+static void TestCommandSeat()
+{
+	const Type& k = TypeOf(TYPE_TRUCK);
+	const int hq = k.nSeats - 1;
+	Expect(k.nSeats == 5 && k.seats[hq].role == ROLE_HQ && !k.seats[hq].open && KeySeats(k) == 4, "the truck: four seats by key, the closed command seat last");
+	Expect(KeySeats(TypeOf(TYPE_TANK)) == TypeOf(TYPE_TANK).nSeats && KeySeats(TypeOf(TYPE_APC)) == 8, "every other type: all its seats by key");
+	Expect(NearestFreeSeat(k, 0b01111, k.seats[hq].sit) == -1, "the use key never takes it, even standing on it with the rest full");
+	Expect(NearestFreeSeat(k, 0, k.seats[hq].sit) != hq, "nor when every seat is free");
+	Expect(!CanSwitch(k, 0, 0, hq) && !CanSwitch(k, 0, hq, 1), "no seat key goes into it or out of it");
+	int w[2];
+	SeatWeapons(k, 0b10000, hq, w);
+	Expect(w[0] < 0 && w[1] < 0, "it fires nothing");
+	Expect(TurretSeat(k, 0b10000) == -1 && TurretSeat(k, 0b10010) == 1, "the gunner still lays the ring with the commander inside");
+	V3 spots[MAX_EXIT_SPOTS];
+	Expect(ExitSpots(k, hq, 20, spots) >= 6 && fabsf(spots[0].y) > k.width / 2, "he leaves beside the truck, at a door");
+}
+
 static void TestHud()
 {
 	Expect(Readiness(10, 9, 3) == 255 && Readiness(10, 10, 3) == 255, "ready: 255");
@@ -665,6 +698,7 @@ int main()
 	TestBuggy();
 	TestArty();
 	TestHeatAmmo();
+	TestCommandSeat();
 	TestHud();
 	if (g_failed)
 		printf("FAIL: %d of %d checks wrong\n", g_failed, g_checks);

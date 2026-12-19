@@ -865,7 +865,7 @@ guesses.
                   ramp opens and closes as they board or leave at a stop).
     h9_veh_truck  the command truck's numbers (8.1, 8.8): top speed 350; 8000 in all (hull 7250, plates
                   2/1/1); wheeled; 10 t. Seats: 1 Driver, 2 Gunner (the ring's MG, 120 and 60 degrees a
-                  second, -10 to +50), 3-4 Passengers. From the second pass it IS the base's command
+                  second, -10 to +50), 3-4 Passengers, 5 Command (the commander in his view, 8.10.11). From the second pass it IS the base's command
                   truck (8.10.9).
   Weapons: the cannon is a shell on an arc (4500 a second, a quarter of gravity), 350, splash 200 (whole
   to a quarter of the radius, then down to nothing: the Mech rocket's falloff), one shot every 3 s, a
@@ -1182,6 +1182,30 @@ guesses.
   segments (the oldest go first); each is whole for most of cl_h9_veh_marks_life (30) seconds and fades over the last
   six; none is drawn past 4500 units. One trace a segment; drawn through sprites/ombra.spr as the rally's marks are
   (h9_racefx_calc.h PlaceSegment). cl_h9_veh_marks 0 turns them off.
+  THE MENUS (st_vehicles' rows in the Strategy window and the E menu, include\st_menu.inc; 15.8):
+  - IN A SEAT, the window's Team tab (the commander's: the Vehicles tab's "Side's vehicles" page) starts with "Your <vehicle>"
+    and its state (health, heat, the rounds of its emptiest gun as a share, stalled / overheated / deployed), then what his
+    seat can do: Deploy / Pack up (the artillery's driver and gunner), Next target and Fire at your aim (the artillery's
+    gunner, deployed; the note says his aim or which mark of how many), Weapon group (a seat with two guns: what attack fires
+    now), Restart engine (the driver, only while it is stalled). The keys in the seat do the same (Q, attack2, F).
+  - THE COMMANDER's Vehicles tab has "Side's vehicles" first (how many stand, how many are stalled or overheated): a page of
+    each vehicle of the side, its health the bar, its heat, rounds and state, how many aboard; a click says where it is.
+    (st_factory now lists one design under Order beside Every design, so the page keeps its twelve rows.)
+  - E ON A VEHICLE: a "State" line, and for an ENGINEER of its side "Rearm a quarter" (8.9.4): a quarter of each gun's load
+    (a walker's rounds and rockets too), once every tsm_eng_cooldown (30) seconds an Engineer, standing at it; the row says
+    when his pack is ready again, or "full".
+  - For the rows: pev impulse on a vehicle (reTS, mp.dll change 88): bits 0..15 each seat's weapon-group mode, 16..19 the
+    artillery gunner's target (0 his aim, else a mark's slot + 1), 20..27 the seats that have two guns.
+  THE ARTILLERY'S RECOIL BY ITS ELEVATION (mp.dll change 89): laid high, a full recoil drove the breech down through the
+  gun house's floor. It now has four fire sequences (export-weapons\strategy\vehicles\arty\build\arty.mjs): the barrel
+  recoils 36 under 14 degrees, 18 to 22, 6 to 32 and 2.5 above, each the room its band leaves at its top, the hull and the
+  legs rocking the harder the less the barrel takes; reTS plays the band's (h9_vehicle_calc.h FireSeqFor; the preview
+  smak_fire_elev.png shows each at its band's top and at 70).
+  THE COMMAND SEAT (15.7, the owner's word): h9_veh_truck has a fifth seat, "Command" (ROLE_HQ: closed, fires
+  nothing, in the cab behind the front seats). The commander in his top-down view sits in it (st_command seats him
+  and puts him out); it is never the use key's nearest seat, no seat key goes to or from it (the seat keys are 1-4
+  still, KeySeats), no AI takes it, and in it his client does none of a seat's (its camera, HUD and keys are the
+  command view's) but flash the view's red edge when the truck is hit. A destroyed truck kills him with its crew.
   THE MECH WALKER (8.5; st_mech.amxx, GPL; no reTS entity, no new model): the Mech as a vehicle, never a class here.
   A walker stands in the world as the Mech's own model of its side (mech_msr_bot, mech_ins_bot; neutral mech_bm_bot),
   an entity of class h9_veh_walker that st_vehicles keeps in its table (type 7: its side, health, pilot), so the
@@ -1977,10 +2001,25 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     reach. It works from the countdown to the end of play, only on Strategy maps (st_cmd_view 0 turns it
     off), and only for a game that has the view: client.dll says so (st_cmd_hello) as it starts on a
     Strategy map; an older game is told and stays out, so nobody is held still with no camera.
-  * While he is in it his body stays at the truck: he neither walks nor shoots (the server takes the
-    movement and the buttons out of his commands, and his game sends none). The sheet does not make the
-    command seat a closed one, so he can be SHOT there: st_cmd_view_god 0 by default; 1 makes him take no
-    damage while in the view. A red edge flashes on his screen when his body is hurt.
+  * HE SITS INSIDE THE TRUCK (the owner's word, M3's third pass): going in seats him in the command truck's
+    CLOSED COMMAND SEAT (reTS h9_veh_truck's fifth seat, ROLE_HQ; st_command seats him with h9_veh_board
+    ... 5, out of any other seat of the truck first). His body is hidden in the cab and cannot be shot; a
+    hit lands on the truck's hull and armour and uses its health, and the red edge on his screen flashes
+    when the truck is hit (client.dll: the truck's H9VehHud falling while he sits in that seat), as it does
+    for a hit on his own body. He neither walks nor shoots (the server takes the movement and the buttons
+    out of his commands, and his game sends none).
+  * THE TRUCK CANNOT DRIVE while he commands: the view opens only with the truck deployed, a deployed truck
+    holds still and deploys only stopped, and its driver's seat is the commander's alone (h9_veh_driver),
+    so nobody else can be driving it; packing it up takes him out of the view (and the seat) first. Going
+    in is refused while it is not deployed, never "stopped for him". Its other seats keep working: a
+    gunner mans its ring MG, two passengers ride; the command seat is taken by name alone (never the use
+    key's nearest seat, a seat key or an AI's).
+  * OUT (the use key, .view, losing the chair, the match's end, the truck packing up): he is put out at the
+    truck's door as from any seat (beside his seat's side, else round the hull). The truck destroyed with
+    him in it: as every closed seat's crew of a destroyed vehicle (8.1, 8.10.1): killed in its explosion
+    (st_veh_crew_dies 0: put out beside it). Killed, he is out of the view.
+  * st_cmd_view_god is moot in the seat (a closed seat takes no damage); it is kept only for an mp.dll
+    before the command seat, where his body still stands at the truck and can be shot (0 by default).
   * What the server sends him is seen from his camera as well as from his body: every entity within
     st_cmd_view_see (8000) of the point the camera looks at, so far buildings, players and his ghost show.
   THE CAMERA (client.dll: h9_commander_view.cpp; the arithmetic h9_commander_calc.h)
@@ -2213,7 +2252,7 @@ countdown.
   st_revote_time               20     seconds of voting in a replacement vote                         live
   st_cmd_view                  1      1: the commander's top-down view (15.7) works; 0: off           live
   st_cmd_view_reach            300    how near the truck's box he must stand to go into the view       live
-  st_cmd_view_god              0      1: he takes no damage while in the view (the sheet says nothing) live
+  st_cmd_view_god              0      1: no damage in the view (moot: he sits in the closed seat)      live
   st_cmd_view_see              8000   entities this near his camera's middle are sent to him           live
   st_cmd_unmark_reach          600    a right click in the view takes away the mark this near it       live
   st_mark_life                 0      seconds a commander's mark stays; 0 until taken away             live

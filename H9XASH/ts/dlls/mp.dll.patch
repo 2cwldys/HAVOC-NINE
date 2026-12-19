@@ -36,11 +36,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 later is both, on the strategy-mode branch from the shared tree after b3b9ff28 (the other engineers' committed work is in it), under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 85)
                 the build of 2026-12-18 later still is both, the same way from the shared tree after 35c2b6dc (change 86)
                 the build of 2026-12-18 19:10 is both, the same way from the shared tree after b740051f (change 87)
-Size          : 1438208 bytes
-SHA256        : 4648C2A32C1D972BA5135CF66760D298EEE94CA862AF6001BDAF10FE4456A79E
-MD5           : 43BC56F6A1D4B8DEC807A221EAD28700
-client.dll    : 3361280 bytes (its own client.dll.patch)
-SHA256        : 632B35BF9319B6AA3D720E5849468E3D25DBD67DAFFD43EA70ABA0C1D06B4637
+                the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (change 88)
+Size          : 1441280 bytes
+SHA256        : EC5B04B5C324346393701E002246CEE44C1A603729E3F39ACEB0E91963D6AD71
+MD5           : 4E8BF25800A18FB39B7A4645AD0B2D15
+client.dll    : 3366912 bytes (its own client.dll.patch)
+SHA256        : 1ADC624A0836F9B1D16E9CE8A33DCC1770BBBF55325D9EFEF161C4F6CD91FEDB
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1434,3 +1435,28 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    the truck from a mesa down its ramp, round a wall and past a pool to a mark and stopped there, never fallen, wet or in the wall; at a
    cliff, a pool and a wall with no net; a point behind; held; bit for bit twice; the look's rate). vehicle_move_test 238 checks and
    vehicle_test PASS. Built with no warning; the shared tree's builds since change 85 carry it (the installed mp.dll).
+
+88. Strategy's vehicles: the menus' state, the artillery's recoil by its elevation, the command truck's command seat; HEAD's
+   helicopter hooks put back where they belong (2026-12-18; docs\STRATEGY.txt 8.10.11, 15.7; with client.dll item 199,
+   st_vehicles.amxx, st_factory.amxx and st_command.amxx; branch strategy-mode)
+   dlls/h9_vehicle.cpp, h9_vehicle_calc.h:
+   - THE MENUS' STATE: pev impulse on a vehicle: bits 0..15 each seat's weapon-group mode, 16..19 the artillery gunner's target
+     (0 his own aim, else its mark's slot + 1), 20..27 the seats that have two guns; st_vehicles' rows read it.
+   - THE ARTILLERY'S RECOIL: laid high, its full recoil drove the breech down through the gun house's floor. Type gains seqFireMid,
+     seqFireHigh, seqFireTop and the elevations they start at (14, 22, 32); FireSeqFor gives the sequence for the gun's elevation; the
+     artillery's model has them as sequences 6 to 8 (the recoil 36, 18, 6, 2.5: each the room at its band's top); FireArty plays the
+     band's, m_iFireSeq keeps it for Animate.
+   - THE COMMAND SEAT (STRATEGY.txt 15.7, the owner's word): ROLE_HQ; the truck has a fifth seat "Command" (closed, in the cab,
+     fires nothing), taken by name alone (h9_veh_board ... 5: st_command seats the commander in it as he goes into his top-down view):
+     NearestFreeSeat never offers it, CanSwitch never goes to or from it, KeySeats (the seat keys) stops before it, Board says
+     nothing for it. A hit on the truck is on its hull; a destroyed truck kills him with its crew (st_veh_crew_dies).
+   - HEAD's helicopter hooks (32d2ad29, staged with zero context) stood at the wrong lines and the file did not compile; they are where
+     the working tree always had them (H9Heli_Messages in H9Vehicle_Messages, LINK_ENTITY_TO_CLASS(h9_veh_heli), WreckThink's,
+     StepBody's, H9Vehicle_CmdStart's, SendState's, Animate's, Sounds' and H9Vehicle_Init's lines; the AI's members after the
+     helicopter's): the same lines, moved, nothing added or lost.
+   tests/vehicle_test.cpp 270 checks, PASS (FireSeqFor and the breech over the floor at each band's top; the command seat);
+   vehicle_move_test 284, PASS. Built with no warning from a clean export of this commit's tree. Not seen in a game yet; the Linux mp.so
+   is not built here.
+
+    mp.dll MD5 : 4e8bf25800a18fb39b7a4645ad0b2d15
+    mp.dll SHA256 : EC5B04B5C324346393701E002246CEE44C1A603729E3F39ACEB0E91963D6AD71

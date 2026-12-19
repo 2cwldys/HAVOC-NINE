@@ -42,6 +42,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_menu>   // the Strategy window's rows and the vehicle's E menu (include\st_menu.inc; st_menu.amxx)
 
 #define PLUGIN  "ST Vehicles"
 #define VERSION "0.1"
@@ -70,6 +71,15 @@ new bool:g_have_core = true;        // the core's natives (ts_strategy); cleared
 new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair;
 new g_cv_eng_rate;                  // st_build's st_build_eng_rate, when it is there
 new g_cv_arty_radar;
+new g_cv_eng_cool;                  // ts_matchmode's tsm_eng_cooldown: an Engineer's rearm of a vehicle waits this long (8.9.4)
+new Float:g_rearm_at[SV_SLOTS];     // when each Engineer may next rearm a vehicle
+
+// THE MENUS (st_menu.inc): what each type's guns hold full (8.9.4; reTS h9_vehicle_calc.h), for the rows' rounds; 0 past its guns
+new const g_full[ST_VEH_TYPES + 1][4] = {
+	{ 0, 0, 0, 0 }, { 30, 300, 300, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 20, 0, 0, 0 }, { 300, 300, 0, 0 }, { 0, 0, 0, 0 }
+};
+#define SV_PAGE_LIST    41          // the Vehicles tab's page listing the side's vehicles (st_factory builds pages 0 and its own)
+#define SV_ENG_REACH    220.0       // how near a vehicle an Engineer rearms it from
 new g_marks_sent[ST_VEH_MAX + 1][192]; // the marks last handed to each artillery (h9_veh_marks), so only a change is sent
 new g_fw_spawned, g_fw_destroyed, g_fw_crew, g_fw_kill;
 
@@ -104,9 +114,9 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;
 	}
-	if (equal(name, "st_walker_", 10))
+	if (equal(name, "st_walker_", 10) || equal(name, "st_menu_", 8))
 	{
-		return PLUGIN_HANDLED; // st_mech's (the walker): called only when its library is there
+		return PLUGIN_HANDLED; // st_mech's (the walker) and st_menu's: called only when their library is there
 	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
 	{
@@ -162,9 +172,15 @@ public plugin_init()
 	set_task(SV_TICK, "task_tick", SV_TASK_TICK, _, _, "b");
 }
 
+public plugin_precache()
+{
+	precache_sound("items/9mmclip1.wav"); // an Engineer's rearm of a vehicle (the game's own clip sound)
+}
+
 public plugin_cfg()
 {
 	g_cv_eng_rate = get_cvar_pointer("st_build_eng_rate");
+	g_cv_eng_cool = get_cvar_pointer("tsm_eng_cooldown");
 }
 
 bool:active()
@@ -896,6 +912,385 @@ public nat_state(plugin, params)
 		set_param_byref(3, floatround(v[2]));
 	}
 	return 1;
+}
+
+/* ---- the menus: the vehicle's rows, the side's vehicles, an Engineer's rearm (include\st_menu.inc) ---------------------------- */
+
+/// What a vehicle is doing, in a few words for a row's note: its health, heat, rounds and state (reTS's pev fields; a walker's health).
+status_note(ent, type, out[], len)
+{
+	new Float:hp, Float:most;
+	pev(ent, pev_health, hp);
+	pev(ent, pev_max_health, most);
+	new pct = floatround(hp * 100.0 / floatmax(most, 1.0));
+	if (type == ST_VEH_WALKER)
+	{
+		formatex(out, len, "%d%%  walker", pct);
+		return;
+	}
+	new Float:heat, Float:v1[3], Float:v2[3];
+	pev(ent, pev_fuser1, heat);
+	pev(ent, pev_vuser1, v1);
+	pev(ent, pev_vuser2, v2);
+	new bits = floatround(v2[1]), ammo[4];
+	ammo[0] = floatround(v1[0]);
+	ammo[1] = floatround(v1[1]);
+	ammo[2] = floatround(v1[2]);
+	ammo[3] = floatround(v2[0]);
+	// the rounds left as a share of the fullest gun's load: what runs out first is what matters
+	new low = 100;
+	for (new i = 0; i < 4; i++)
+	{
+		if (g_full[type][i] > 0)
+		{
+			low = min(low, ammo[i] * 100 / g_full[type][i]);
+		}
+	}
+	new what[16];
+	if (bits & 2)
+	{
+		copy(what, charsmax(what), "  OVERHEATED");
+	}
+	else if (bits & 1)
+	{
+		copy(what, charsmax(what), "  STALLED");
+	}
+	else if (bits & 4)
+	{
+		copy(what, charsmax(what), "  deploying");
+	}
+	else if (bits & 8)
+	{
+		copy(what, charsmax(what), "  deployed");
+	}
+	else if (bits & 16)
+	{
+		copy(what, charsmax(what), "  packing up");
+	}
+	formatex(out, len, "%d%%  heat %d  ammo %d%%%s", pct, floatround(heat), low, what);
+}
+
+/// The vehicle he sits in and his seat (1 to 8); 0 none.
+my_vehicle(id, &seat)
+{
+	seat = 0;
+	new ent = pev(id, pev_owner);
+	new h = type_of_ent(ent) ? handle_of(ent) : 0;
+	if (!h)
+	{
+		return 0;
+	}
+	new crew[ST_VEH_SEATS];
+	read_crew(ent, crew);
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		if (crew[s] == id)
+		{
+			seat = s + 1;
+			return ent;
+		}
+	}
+	return 0;
+}
+
+/// In a seat: his vehicle's state and what his seat can do: the artillery's deploy (driver, gunner) and target (gunner), his seat's
+/// weapon groups (two guns), the starter of a stalled engine (driver). The keys do the same in the seat (Q, attack2, F).
+seat_rows(id)
+{
+	new seat, ent = my_vehicle(id, seat);
+	if (!ent)
+	{
+		return;
+	}
+	new type = type_of_ent(ent), note[34], label[28];
+	status_note(ent, type, note, charsmax(note));
+	formatex(label, charsmax(label), "Your %s", g_titles[type]);
+	st_menu_row(STM_HEAD, label, note);
+	if (type == ST_VEH_WALKER)
+	{
+		return;
+	}
+	new Float:v2[3];
+	pev(ent, pev_vuser2, v2);
+	new bits = floatround(v2[1]), marks = floatround(v2[2]), packed = pev(ent, pev_impulse);
+	if (type == ST_VEH_ARTY && seat <= 2)
+	{
+		new bool:down = (bits & (4 | 8)) != 0;
+		st_menu_row(STM_ON, down ? "Pack up" : "Deploy", (bits & 4) ? "the legs going down" : ((bits & 8) ? "deployed" : "stand still first"),
+			down ? "Raise the legs and the spade to drive (Q in the seat)." : "Lower the legs and the spade: it fires only deployed, and holds still (Q in the seat).",
+			"vdeploy");
+	}
+	if (type == ST_VEH_ARTY && seat == 2 && (bits & 8))
+	{
+		new target = (packed >> 16) & 15;
+		if (target)
+		{
+			formatex(note, charsmax(note), "now: mark %d of %d", target, marks);
+		}
+		else
+		{
+			formatex(note, charsmax(note), marks ? "now: your aim, %d marks" : "now: your aim", marks);
+		}
+		st_menu_row(STM_ON, "Next target", note, "Your aim, then each of your side's attack and order marks in turn (attack2 in the seat).", "vtarget");
+		if (target)
+		{
+			st_menu_row(STM_ON, "Fire at your aim", "", "Lay the gun on the point you look at.", "vaim");
+		}
+	}
+	if (packed & (1 << (20 + seat - 1)))
+	{
+		new mode = (packed >> (2 * (seat - 1))) & 3;
+		st_menu_row(STM_ON, "Weapon group", mode == 3 ? "attack fires both" : (mode == 2 ? "attack fires the second" : "attack fires the first"),
+			"What attack fires: your first gun, your second, or both (F in the seat).", "vgroup");
+	}
+	if ((bits & 1) && seat == 1)
+	{
+		st_menu_row(STM_ON, "Restart engine", "stalled", "Turn the starter: it catches more often on a sound hull.", "vrestart");
+	}
+}
+
+/// The Vehicles tab's page of the side's vehicles: each with its health as the bar, its heat, its rounds and what it is doing.
+list_rows(side)
+{
+	new shown = 0, label[28], note[34];
+	for (new h = 1; h <= g_max && shown < 7; h++) // with his own vehicle's rows over them and Back, a page holds 12
+	{
+		new ent = g_ent[h];
+		if (!ent || !pev_valid(ent) || g_vside[h] != side || pev(ent, pev_iuser3))
+		{
+			continue;
+		}
+		new Float:hp, Float:most;
+		pev(ent, pev_health, hp);
+		pev(ent, pev_max_health, most);
+		new crew = 0, bits = pev(ent, pev_iuser2);
+		for (new s = 0; s < ST_VEH_SEATS; s++)
+		{
+			crew += (bits >> s) & 1;
+		}
+		formatex(label, charsmax(label), crew ? "%s  (%d aboard)" : "%s  (empty)", g_titles[g_type[h]], crew);
+		status_note(ent, g_type[h], note, charsmax(note));
+		new action[12];
+		formatex(action, charsmax(action), "vinfo%d", ent);
+		st_menu_row(STM_ON, label, note, "Its health as the bar; its heat (100 overheats), the rounds left of its emptiest gun, what it is doing.", action,
+			floatround(hp * 100.0 / floatmax(most, 1.0)));
+		shown++;
+	}
+	if (!shown)
+	{
+		st_menu_row(0, "No vehicle standing", "", "Order them at the factory (the first page).");
+	}
+}
+
+public st_menu_build(id, tab, page)
+{
+	if (!active())
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (side != 1 && side != 2)
+	{
+		return;
+	}
+	new bool:cmdr = st_is_commander(id);
+	// his own vehicle's rows: a player's on the Team tab; the commander's at the top of the side's vehicles (the Vehicles tab's first
+	// page is the factory's, and full)
+	if ((tab == ST_TAB_TEAM && page == 0 && !cmdr) || (tab == ST_TAB_VEHICLES && page == SV_PAGE_LIST && cmdr))
+	{
+		seat_rows(id);
+	}
+	if (tab != ST_TAB_VEHICLES || !cmdr)
+	{
+		return;
+	}
+	if (page == 0)
+	{
+		new n = 0, trouble = 0;
+		for (new h = 1; h <= g_max; h++)
+		{
+			if (g_ent[h] && pev_valid(g_ent[h]) && g_vside[h] == side && !pev(g_ent[h], pev_iuser3))
+			{
+				n++;
+				new Float:v2[3];
+				pev(g_ent[h], pev_vuser2, v2);
+				trouble += (floatround(v2[1]) & 3) ? 1 : 0;
+			}
+		}
+		new note[34];
+		formatex(note, charsmax(note), trouble ? "%d standing, %d in trouble" : "%d standing", n, trouble);
+		st_menu_row(STM_ON | STM_MORE, "Side's vehicles", note, "Every vehicle of your side: health, heat, rounds, stalls.", "vlist");
+	}
+	else if (page == SV_PAGE_LIST)
+	{
+		list_rows(side);
+	}
+}
+
+/// E on a vehicle: its state, and for an Engineer of its side the rearm (8.9.4: a quarter of each gun's load, once every tsm_eng_cooldown).
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || kind != ST_CTX_VEHICLE || !type_of_ent(ent) || pev(ent, pev_iuser3))
+	{
+		return;
+	}
+	new type = type_of_ent(ent), note[34];
+	status_note(ent, type, note, charsmax(note));
+	st_menu_row(STM_HEAD, "State", note);
+	if (!is_engineer(id) || pev(ent, pev_team) != pev(id, pev_team))
+	{
+		return;
+	}
+	new Float:wait = g_rearm_at[id] - get_gametime();
+	if (wait > 0.0)
+	{
+		formatex(note, charsmax(note), "in %d s", floatround(wait, floatround_ceil));
+		st_menu_row(0, "Rearm a quarter", note);
+	}
+	else
+	{
+		st_menu_row(STM_ON, "Rearm a quarter", full_up(ent, type) ? "full" : "Engineer", "", "vrearm");
+	}
+}
+
+bool:is_engineer(id)
+{
+	new eng = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	return eng > 0 && tsm_class_of(id) == eng;
+}
+
+/// Each of its guns holds its whole load (a walker: never known full here; st_mech says).
+bool:full_up(ent, type)
+{
+	if (type == ST_VEH_WALKER)
+	{
+		return false;
+	}
+	new Float:v1[3], Float:v2[3], ammo[4];
+	pev(ent, pev_vuser1, v1);
+	pev(ent, pev_vuser2, v2);
+	ammo[0] = floatround(v1[0]);
+	ammo[1] = floatround(v1[1]);
+	ammo[2] = floatround(v1[2]);
+	ammo[3] = floatround(v2[0]);
+	for (new i = 0; i < 4; i++)
+	{
+		if (ammo[i] < g_full[type][i])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+/// An Engineer rearms a vehicle of his side he stands at (8.9.4): a quarter of each gun's load, then tsm_eng_cooldown before the next.
+/// Returns what to tell him.
+engineer_rearm(id, ent, out[], len)
+{
+	new type = type_of_ent(ent);
+	if (!is_user_alive(id) || !type || pev(ent, pev_iuser3) || !is_engineer(id) || pev(ent, pev_team) != pev(id, pev_team))
+	{
+		copy(out, len, "Only an Engineer rearms his side's vehicles.");
+		return STM_NOTE_REFUSED;
+	}
+	new Float:now = get_gametime();
+	if (now < g_rearm_at[id])
+	{
+		formatex(out, len, "Your ammunition pack is empty for %d s.", floatround(g_rearm_at[id] - now, floatround_ceil));
+		return STM_NOTE_REFUSED;
+	}
+	new Float:a[3], Float:b[3];
+	pev(id, pev_origin, a);
+	pev(ent, pev_origin, b);
+	a[2] = b[2];
+	if (get_distance_f(a, b) > SV_ENG_REACH + 150.0)
+	{
+		copy(out, len, "Stand at the vehicle.");
+		return STM_NOTE_REFUSED;
+	}
+	if (full_up(ent, type))
+	{
+		copy(out, len, "Its guns are full.");
+		return STM_NOTE_REFUSED;
+	}
+	if (type == ST_VEH_WALKER)
+	{
+		if (!have_mech() || !st_walker_rearm(ent, 0.25))
+		{
+			copy(out, len, "Its arms are full.");
+			return STM_NOTE_REFUSED;
+		}
+	}
+	else
+	{
+		server_cmd("h9_veh_rearm %d 0.25", ent);
+		server_exec();
+	}
+	g_rearm_at[id] = now + (g_cv_eng_cool ? floatmax(get_pcvar_float(g_cv_eng_cool), 1.0) : 30.0);
+	emit_sound(ent, CHAN_ITEM, "items/9mmclip1.wav", 0.8, ATTN_NORM, 0, 95);
+	copy(out, len, "Rearmed: a quarter of each gun's load.");
+	return STM_NOTE_DONE;
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!active())
+	{
+		return;
+	}
+	new line[64];
+	if (equal(action, "vlist"))
+	{
+		st_menu_page(id, SV_PAGE_LIST);
+	}
+	else if (equal(action, "vinfo", 5))
+	{
+		new v = str_to_num(action[5]);
+		if (type_of_ent(v) && pev(v, pev_team) == st_side(id))
+		{
+			new note[34], Float:org[3];
+			status_note(v, type_of_ent(v), note, charsmax(note));
+			pev(v, pev_origin, org);
+			st_menu_note(id, STM_NOTE_PLAIN, "%s at %.0f %.0f: %s", g_titles[type_of_ent(v)], org[0], org[1], note);
+		}
+	}
+	else if (equal(action, "vrearm"))
+	{
+		new level = engineer_rearm(id, ent, line, charsmax(line));
+		st_menu_note(id, level, "%s", line);
+	}
+	else if (equal(action, "vdeploy") || equal(action, "vtarget") || equal(action, "vaim") || equal(action, "vgroup") || equal(action, "vrestart"))
+	{
+		new seat;
+		if (!my_vehicle(id, seat))
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "You are in no vehicle.");
+			return;
+		}
+		if (equal(action, "vdeploy"))
+		{
+			server_cmd("h9_veh_act %d deploy", id);
+		}
+		else if (equal(action, "vtarget"))
+		{
+			server_cmd("h9_veh_act %d target next", id);
+		}
+		else if (equal(action, "vaim"))
+		{
+			server_cmd("h9_veh_act %d target aim", id);
+		}
+		else if (equal(action, "vgroup"))
+		{
+			server_cmd("h9_veh_act %d group", id);
+		}
+		else
+		{
+			server_cmd("h9_veh_act %d restart", id);
+		}
+		server_exec();
+		st_menu_note(id, STM_NOTE_DONE, equal(action, "vrestart") ? "The starter turns..." : "Done.");
+	}
+	#pragma unused tab, page
 }
 
 /* ---- the admin's test --------------------------------------------------------------------------------------------------------- */

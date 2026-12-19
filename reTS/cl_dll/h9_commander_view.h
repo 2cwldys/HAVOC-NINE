@@ -20,6 +20,9 @@ void H9Commander_Init();
 // The view is up: the cursor is free, the movement and the buttons are not sent, TS's gun and health parts of the HUD are hidden.
 bool H9Commander_IsUp();
 
+// The truck he commands from (its closed command seat, STRATEGY.txt 15.7) was hit: the view's red edge, as for his own body.
+void H9Commander_Hurt();
+
 // From V_CalcRefdef after the normal refdef: while the view is up, the camera's eye and angles in place of the player's, and no gun model.
 void H9Commander_ApplyCamera(struct ref_params_s* pparams);
 

@@ -109,7 +109,9 @@ enum
 	ROLE_DRIVER,
 	ROLE_GUNNER,    // lays the turret and fires its guns
 	ROLE_COMMANDER, // a gun of his own (the tank's pintle MG)
-	ROLE_PASSENGER  // looks round; fires nothing
+	ROLE_PASSENGER, // looks round; fires nothing
+	ROLE_HQ         // the command truck's command seat (STRATEGY.txt 15.7): the commander in his top-down view, closed, his client's own camera;
+	                // taken only by name (h9_veh_board ... seat): never the nearest seat, never a seat key, never an AI's
 };
 enum
 {
@@ -227,6 +229,9 @@ struct Type
 	bool indirect;       // the gunner lays the gun on a target (his aim or a mark) by ArtySolve, not along his look
 	float cabArc, cabMin; // the gun keeps at least cabMin of elevation within cabArc degrees of ahead (over the cab: GunFloor)
 	float heatOut;       // heat it sheds a second (8.9.1's chassis; a design's engine changes it: the key "heatout")
+	// the fire sequence by the gun's elevation (the artillery's: a recoil the gun house's floor leaves room for, FireSeqFor); NO_SEQ none
+	int seqFireMid, seqFireHigh, seqFireTop;
+	float fireMidAt, fireHighAt, fireTopAt; // the elevations each starts at
 };
 
 inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, float radius, float interval, float spread,
@@ -282,6 +287,7 @@ inline void Blank(Type& t)
 	memset(&t, 0, sizeof(t));
 	t.seqIdle = t.seqDrive = t.seqFire = t.seqRampOpen = t.seqRampClose = t.seqDeployed = t.seqLand = NO_SEQ;
 	t.seqDeploy = t.seqUndeploy = NO_SEQ;
+	t.seqFireMid = t.seqFireHigh = t.seqFireTop = NO_SEQ;
 	t.cabMin = -90;
 	t.plateArmour = 150;
 	t.heatOut = 12;
@@ -495,11 +501,12 @@ inline Type MakeTruck()
 	t.driverTurret = false;
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Truck MG", WPN_MG, ON_GUN, Make(120.5f, 0, 134.4f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
-	t.nSeats = 4;
+	t.nSeats = 5;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(84, 26, 100), Make(70, 26, 60));
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
 	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(70, -26, 96), Make(70, -26, 60));
 	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
+	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(60, 0, 100), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
 	t.drivePerFrame = 63;
 	t.seqIdle = 0;
 	t.seqDrive = 1;
@@ -660,6 +667,14 @@ inline Type MakeArty()
 	t.seqUndeploy = 4;
 	t.seqDeployed = 5;
 	t.fireTime = 1.8f; // 54 frames at 30 a second
+	// laid higher the breech has less room over the floor of the gun house: the recoil 36 under 14 degrees, 18 to 22, 6 to 32, 2.5 above
+	// (export-weapons/strategy/vehicles/arty/build/arty.mjs; each the room at its band's top)
+	t.seqFireMid = 6;
+	t.seqFireHigh = 7;
+	t.seqFireTop = 8;
+	t.fireMidAt = 14;
+	t.fireHighAt = 22;
+	t.fireTopAt = 32;
 	t.deploySeqTime = 2.0f; // 41 frames at 20 a second
 	t.deployTime = 6.0f;    // 8.4: st_arty_deploy
 	t.treads = false;
@@ -950,8 +965,8 @@ inline int NearestFreeSeat(const Type& t, unsigned occupied, V3 local)
 	float bestD = 0;
 	for (int i = 0; i < t.nSeats; i++)
 	{
-		if (SeatTaken(occupied, i))
-			continue;
+		if (SeatTaken(occupied, i) || t.seats[i].role == ROLE_HQ)
+			continue; // the command seat is taken by name alone (st_command)
 		const float dx = local.x - t.seats[i].sit.x, dy = local.y - t.seats[i].sit.y;
 		const float d = dx * dx + dy * dy;
 		if (best < 0 || d < bestD - 0.01f)
@@ -963,7 +978,17 @@ inline int NearestFreeSeat(const Type& t, unsigned occupied, V3 local)
 // Whether a player in seat `from` may move to seat `to` (the number keys 1..8 are seats 0..7): a seat of the type, and free.
 inline bool CanSwitch(const Type& t, unsigned occupied, int from, int to)
 {
-	return to >= 0 && to < t.nSeats && to != from && !SeatTaken(occupied, to);
+	return to >= 0 && to < t.nSeats && to != from && !SeatTaken(occupied, to) && t.seats[to].role != ROLE_HQ &&
+		(from < 0 || from >= t.nSeats || t.seats[from].role != ROLE_HQ);
+}
+
+// The seats a player picks by key (1 to this): every seat but the command seat, which is the last of a type that has one.
+inline int KeySeats(const Type& t)
+{
+	int n = t.nSeats;
+	while (n > 0 && t.seats[n - 1].role == ROLE_HQ)
+		n--;
+	return n;
 }
 
 // The seat that lays the turret now: the turret seat when it is taken, else the driver where the type lets him (the tank), else -1.
@@ -986,6 +1011,19 @@ inline int DriverSeat(const Type& t)
 		if (t.seats[i].role == ROLE_DRIVER)
 			return i;
 	return -1;
+}
+
+// The fire sequence for the gun's elevation: the type's own, or the one of the highest band it is laid at (the artillery's recoil shortens
+// as the gun rises, so the breech never goes through the gun house's floor).
+inline int FireSeqFor(const Type& t, float pitch)
+{
+	if (t.seqFireTop >= 0 && pitch >= t.fireTopAt)
+		return t.seqFireTop;
+	if (t.seqFireHigh >= 0 && pitch >= t.fireHighAt)
+		return t.seqFireHigh;
+	if (t.seqFireMid >= 0 && pitch >= t.fireMidAt)
+		return t.seqFireMid;
+	return t.seqFire;
 }
 
 // Whether a type deploys over time (the artillery's legs and spade), rather than at once (the APC's pose, the truck).
