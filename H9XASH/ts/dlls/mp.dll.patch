@@ -39,11 +39,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (change 88)
                 the build of 2026-12-18 20:3x is both, a clean build of 59bfd932's tree (change 115)
                 the build of 2026-12-19 is both, a clean build of 3df4f556's tree (change 96 with client.dll item 231)
+                the build of 2026-12-19 later is both, a clean build of cb2e343c's tree (change 121 with client.dll item 236)
 Size          : 1447936 bytes
-SHA256        : D89EA6E95355B2C368E7FED00CA4D91B8030FF05C89BFC91EB69D74F3375FA4E
-MD5           : 81B04839F80C283C0BD1B0C45748301C
-client.dll    : 3367936 bytes (its own client.dll.patch)
-SHA256        : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
+SHA256        : 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3
+MD5           : BE53E3CA2F901737EC19606160312276
+client.dll    : 3368448 bytes (its own client.dll.patch)
+SHA256        : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1542,4 +1543,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    dlls/player.cpp: TSSpace is a byte, and a plugin that lifts the carry limit sets 999 free slots (Strategy's kits, the match's
    loadouts); WRITE_BYTE kept the low byte, "231 free slots", or after pickups any number down to a red 0. The count now goes out held to
    0..255; 255 is "no limit" to the client (item 236), which then draws no free slots box.
-   NOT DEPLOYED BY THIS COMMIT: the next commit installs the mp.dll + client.dll pair built from this commit's tree.
+   DEPLOYED 2026-12-19 as one pair with client.dll: a clean build of commit cb2e343c's tree 65839894 (git archive of reTS, no working-tree
+   file; it holds mp.dll change 121 and client.dll item 236), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl
+   client, under the heavy-job lock at below-normal priority.
+
+    mp.dll MD5 : be53e3ca2f901737ec19606160312276
+    mp.dll SHA256 : 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3

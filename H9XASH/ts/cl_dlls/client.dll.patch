@@ -68,9 +68,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (item 199)
                 the build of 2026-12-18 20:3x is both targets, a clean build of 59bfd932's tree (item 220)
                 the build of 2026-12-19 is both targets, a clean build of 3df4f556's tree (item 231 with mp.dll change 96)
-Size          : 3367936 bytes
-SHA256        : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
-MD5           : 0D3801BDCB67B46AA130111ED3947B4A
+                the build of 2026-12-19 later is both targets, a clean build of cb2e343c's tree (item 236 with mp.dll change 121)
+Size          : 3368448 bytes
+SHA256        : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
+MD5           : 9563B2B9B2AF1B72F069D1D6B4CCC2FE
+mp.dll        : 1447936 bytes, SHA256 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3102,4 +3104,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    to the panels that keep clear of it.
    ts_status.cpp: in Strategy the credits box says "team credits" (ts_strategy sends the side's pool in TSCash); the free slots box is not
    drawn at 255, "no limit" (mp.dll change 121 holds the count to a byte: a lifted limit, 999, showed as "231 free slots").
-   NOT DEPLOYED BY THIS COMMIT: the next commit installs the mp.dll + client.dll pair built from this commit's tree.
+   DEPLOYED 2026-12-19 as one pair with mp.dll: a clean build of commit cb2e343c's tree 65839894 (git archive of reTS, no working-tree
+   file; it holds mp.dll change 121 and client.dll item 236), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl
+   client, under the heavy-job lock at below-normal priority.
+
+    client.dll MD5 : 9563B2B9B2AF1B72F069D1D6B4CCC2FE
+    client.dll SHA256 : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
