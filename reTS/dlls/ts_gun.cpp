@@ -3203,26 +3203,35 @@ void CTSGun::SwitchFireMode()
 	}
 }
 
+// The player's arsenal (weapon_tsgun), made and picked up when he has none: a new gun is spawned empty (CTSGun::Spawn seeds
+// nothing, as the original) and picked up, which makes it his active item with the bare hands (kung fu) in them. NULL if it
+// could not be made.
+CTSGun *EnsurePlayerTSGun(CBasePlayer *pPlayer)
+{
+	CTSGun *pHeld = GetPlayerTSGun(pPlayer);
+	if (pHeld)
+		return pHeld;
+	edict_t *pent = CREATE_NAMED_ENTITY(MAKE_STRING("weapon_tsgun"));
+	if (FNullEnt(pent))
+		return NULL;
+	pent->v.origin = pPlayer->pev->origin;
+	pent->v.spawnflags |= SF_NORESPAWN;
+	DispatchSpawn(pent);
+	DispatchTouch(pent, pPlayer->edict());
+	pHeld = GetPlayerTSGun(pPlayer);
+	// the pickup made it active only if the game rules said so; a living player with no active item can neither fire nor switch
+	if (pHeld && !pPlayer->m_pActiveItem)
+		TSDeployArsenal(pPlayer);
+	return pHeld;
+}
+
 // Give a player a TS weapon of `type`. If they already hold the weapon_tsgun (the
 // arsenal), add the type to it; otherwise create the weapon_tsgun and pick it up.
 CBaseEntity *GiveTSWeapon(CBasePlayer *pPlayer, tsweapon_t type)
 {
-	CTSGun *pHeld = GetPlayerTSGun(pPlayer);
+	CTSGun *pHeld = EnsurePlayerTSGun(pPlayer);
 	if (!pHeld)
-	{
-		// A new gun is spawned empty (CTSGun::Spawn seeds nothing, as the original), picked up,
-		// then given the weapon like a held one.
-		edict_t *pent = CREATE_NAMED_ENTITY(MAKE_STRING("weapon_tsgun"));
-		if (FNullEnt(pent))
-			return NULL;
-		pent->v.origin = pPlayer->pev->origin;
-		pent->v.spawnflags |= SF_NORESPAWN;
-		DispatchSpawn(pent);
-		DispatchTouch(pent, pPlayer->edict());
-		pHeld = GetPlayerTSGun(pPlayer);
-		if (!pHeld)
-			return NULL;
-	}
+		return NULL;
 
 	if (!pHeld->TakeWeapon(type))
 		return NULL; // already owned (or invalid) — caller leaves it on the floor

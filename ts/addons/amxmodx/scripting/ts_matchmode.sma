@@ -1272,6 +1272,7 @@ new Float:g_wave_secs[3];     // a side's wave interval while the mode runs; 0 =
 new g_wave_num[3];            // natural waves fired this round, per side
 new g_fw_round_start = -1, g_fw_round_live = -1, g_fw_round_end = -1, g_fw_timeout = -1;
 new g_fw_wave = -1, g_fw_loadout = -1, g_fw_armed = -1;
+new g_fw_class_menu = -1;   // tsm_class_menu: a mode with its own class window (TSM_MODE_OWN_CLASS_MENU) told when to open it
 new g_fw_match_complete = -1;   // tsm_match_complete: a match played to its end (task_match_end)
 new g_fw_life_lost = -1;        // tsm_life_lost: a claimed mode may word a death's lives line itself
 new g_fw_late_wait = -1;        // tsm_late_wait: a claimed mode may word what a waiting late joiner is told
@@ -4396,6 +4397,22 @@ bool:may_pick_class(id)
 	return true;
 }
 
+/// A claimed mode with TSM_MODE_OWN_CLASS_MENU: it is told (tsm_class_menu) and opens its own class window. 1 when it was, 0 when this
+/// plugin's own menu is the one to show.
+own_class_menu(id)
+{
+	if (!mode_flag(TSM_MODE_OWN_CLASS_MENU))
+	{
+		return 0;
+	}
+	if (g_fw_class_menu != -1 && is_user_connected(id) && !bot_player(id))
+	{
+		new ret;
+		ExecuteForward(g_fw_class_menu, ret, id);
+	}
+	return 1;
+}
+
 /** One player's class menu, on its own frame. See the freeze tick for why it is spread out. */
 public task_offer_class_menu(taskid)
 {
@@ -4424,6 +4441,13 @@ show_class_menu(id)
 	// A bot can never answer a menu -- these are re-offered on a timer, which
 	// would otherwise retry against it forever.
 	if (bot_player(id))
+	{
+		return;
+	}
+
+	// A mode with a class window of its own (TSM_MODE_OWN_CLASS_MENU: Strategy's Loadout tab) is told the moment instead, and opens its
+	// window: the siege class menu laid over it, and picking before the mode's own, was what a Strategy player met first.
+	if (own_class_menu(id))
 	{
 		return;
 	}
@@ -6696,6 +6720,7 @@ public plugin_init()
 	g_fw_wave        = CreateMultiForward("tsm_wave", ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_loadout     = CreateMultiForward("tsm_loadout", ET_STOP, FP_CELL, FP_ARRAY, FP_CELL);
 	g_fw_armed       = CreateMultiForward("tsm_armed", ET_IGNORE, FP_CELL);
+	g_fw_class_menu  = CreateMultiForward("tsm_class_menu", ET_IGNORE, FP_CELL);
 	// Not a mode question: sent whether or not a mode has claimed the map. ts_rtv takes it.
 	g_fw_match_complete = CreateMultiForward("tsm_match_complete", ET_IGNORE, FP_CELL);
 	g_fw_life_lost = CreateMultiForward("tsm_life_lost", ET_STOP, FP_CELL, FP_CELL);
@@ -10872,6 +10897,11 @@ public cmd_class(id)
 	if (!get_pcvar_num(g_cv_enabled))
 	{
 		return PLUGIN_CONTINUE;
+	}
+	// the claimed mode's own class window, whatever this plugin's lock and countdown rules say: the mode has its own
+	if (own_class_menu(id))
+	{
+		return PLUGIN_HANDLED;
 	}
 	if (!g_class_count)
 	{

@@ -1594,3 +1594,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    column through a one-hull ford, head on there and in the open, a truck parked and a wreck in the way, a friend on foot (75 checks
    pass; vehicle_move_test 297, vehicle_test 286, heli_test 141).
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+142. A living player whose arsenal a plugin stripped gets one again with his next weapon (2026-12-19; branch strategy-mode)
+   ts_player.cpp PickUpWeapon refused every pickup when the player had no weapon_tsgun, and strip_user_weapons (the fun module's, the
+   SDK's RemoveAllItems) drops it whole. So a kit put on mid-life (strip, then ts_giveweapon, which is a pickup) gave nothing: no weapon,
+   no bare hands, no active item. The player could not fire, switch weapons or use kung fu (the owner's playtest: Strategy's "Apply
+   now"). PickUpWeapon now makes the arsenal for a living player who has none (ts_gun.cpp EnsurePlayerTSGun, which GiveTSWeapon uses
+   too) and deploys it when the pickup left no active item (TSDeployArsenal). st_loadout no longer strips (ts_takeweapon, one weapon at a
+   time); ts_matchmode's mid-round loadouts still strip, and are covered by this.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

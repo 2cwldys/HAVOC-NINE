@@ -49,6 +49,9 @@
 #define TSM_MODE_CLASS_CHANGE  2048 // the mode asks for tsm_classchange 2 to mean it: a person who has a class may ask for another (.class)
                                     // at any time, and has it from his next respawn (a revive of a wave, else the next round's start);
                                     // in the freeze countdown the pick is the class at once. tsm_classchange 1 gives it to every mode
+#define TSM_MODE_OWN_CLASS_MENU 4096 // the mode picks classes in a window of its own: ts_matchmode draws no class menu. Wherever it would
+                                    // have (the countdown, a side joined, .class) it calls tsm_class_menu(id) instead, and the mode's
+                                    // pick comes back through tsm_set_class. Strategy sets it (its Loadout tab, docs\STRATEGY.txt 10.1)
 
 /* ---- match states, as tsm_state() returns them ---------------------------------------- */
 
@@ -368,6 +371,9 @@ forward tsm_loadout(id, spec[], len);
 
 /** A player's loadout and health have just been set, at the round going live or a wave. */
 forward tsm_armed(id);
+
+/** A claimed mode with TSM_MODE_OWN_CLASS_MENU: the moment ts_matchmode would have shown this player its class menu. */
+forward tsm_class_menu(id);
 
 /**
  * A match has been played to its end: a side reached the win total (winner 1 or 2), or a

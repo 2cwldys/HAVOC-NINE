@@ -503,8 +503,11 @@ public task_claim()
 	g_resp_mode = read_respawn_mode();
 	new lives = (g_resp_mode == ST_RESPAWN_TICKETS) ? TSM_MODE_LIFE_POOL : TSM_MODE_ENDLESS;
 	// TSM_MODE_NO_REINFORCE: the wave's countdown and the list of who waits are for the dead who wait for it (11.3), not a "NEXT WAVE IN"
-	// banner and an Officer's waiting list over every living player's screen (the first in-game pictures had both in every frame)
-	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE))
+	// banner and an Officer's waiting list over every living player's screen (the first in-game pictures had both in every frame).
+	// TSM_MODE_OWN_CLASS_MENU: classes are picked in the Strategy window's Loadout tab (st_loadout, 10.1), never in ts_matchmode's siege
+	// class menu, which opened over it and picked first
+	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE
+		| TSM_MODE_OWN_CLASS_MENU))
 	{
 		log_amx("[STRATEGY] %s is named for Strategy but the claim was refused (siege objectives, another mode, or no ts_matchmode).", g_mapname);
 		return;

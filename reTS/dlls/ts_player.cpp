@@ -578,6 +578,11 @@ void CBasePlayer::UpdatePlayerState()
 bool CBasePlayer::PickUpWeapon(int type, TSItem *pStatus, int iAttach, bool bSelect, bool bRecordOwner)
 {
 	CTSGun *pGun = GetPlayerTSGun(this); // orig: this->m_pActiveItem gated on m_iId == 0x10
+	// H9: a living player whose arsenal a plugin stripped (strip_user_weapons drops weapon_tsgun whole) gets a new one, so a weapon
+	// given after the strip (ts_giveweapon is a pickup) lands and he has his hands again. The original refused every pickup then:
+	// a kit put on mid-life left him unable to fire, switch or use kung fu (Strategy's "Apply now", the owner's playtest 2026-12-19).
+	if (!pGun && IsAlive() && !IsObserver() && type >= 0 && type < TSW_COUNT)
+		pGun = EnsurePlayerTSGun(this);
 	if (!pGun || type < 0 || type >= TSW_COUNT)
 		return false;
 	// tsm_loadoutrework: a Mech takes no dropped weapon from the floor (the plugin hands it its own kit with ts_giveweapon,

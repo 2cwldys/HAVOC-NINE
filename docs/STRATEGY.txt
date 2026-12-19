@@ -1539,6 +1539,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     today's class line, and choices that research unlocks. Kits are free (4.3).
   * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
     and on .loadout.
+  * CLASSES ARE PICKED ONLY THERE (its Loadout tab). Strategy claims the match with TSM_MODE_OWN_CLASS_MENU, so ts_matchmode's
+    siege class menu never shows on a Strategy map: wherever it would have (a side joined, the countdown, .class) it tells
+    st_loadout (the forward tsm_class_menu), which opens the window instead. Before, the siege menu opened over the window and
+    picked first (the owner's playtest, 2026-12-19).
+  * "Apply now" takes the carried weapons off one by one (ts_takeweapon) and leaves the game's arsenal and the bare hands; it no
+    longer strips the player whole, which left him unable to fire, switch weapons or use kung fu (the same playtest).
   * A changed kit applies:
       - at your next spawn;
       - at once while you stand at an Armory (or in the base in the lobby);

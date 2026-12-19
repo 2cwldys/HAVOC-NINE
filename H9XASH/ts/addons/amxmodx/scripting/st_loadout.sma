@@ -69,7 +69,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_kit, so there is never any doubt which build is loaded.
-#define KIT_BUILD "0.1-m1loadout"
+#define KIT_BUILD "0.1-applyfix"
 
 #define KIT_SLOTS        (MAX_PLAYERS + 1)
 #define KIT_TASK_TICK    72451
@@ -79,6 +79,7 @@
 #define KIT_SPAWN_ROWS   8         // spawn points the picker lists with a key (keys 2-9)
 #define KIT_KEY_LEN      48
 #define KIT_RES_MAX      31
+#define KIT_TOP_WEAPON   64        // weapon ids below this are taken off a player before his kit goes on (take_all; the game refuses past its own)
 #define KIT_OFFICER_PER  8         // st_class_limits' Officer 0: one for every this many players on the biggest side (10.5)
 #define KIT_OFFICER_MAX  4         // and at most this many
 
@@ -296,6 +297,17 @@ public st_phase_changed(old, now)
 		return;
 	}
 	claim();
+	if (now == ST_PHASE_COUNTDOWN)
+	{
+		// 10.1: the window opens at the countdown, on its Loadout tab: the class and the kit for the first spawn
+		for (new id = 1; id < KIT_SLOTS; id++)
+		{
+			if (valid_id(id) && !is_user_bot(id) && player_side(id) >= 1)
+			{
+				open_window(id);
+			}
+		}
+	}
 	if (now == ST_PHASE_VOTE)
 	{
 		// a new match: research and the class time start again
@@ -704,12 +716,27 @@ give_now(id)
 	{
 		cap = 6;
 	}
-	strip_user_weapons(id);
+	take_all(id);
 	for (new i = 0; i < n; i++)
 	{
 		give_one(id, wpn[i], clips[i], bonus, cap, pct);
 	}
 	apply_armour(id);
+}
+
+/*
+ * Every weapon the player carries taken from him, his bare hands (kung fu) and the arsenal that holds them left in place. NOT
+ * strip_user_weapons: that drops the game's whole arsenal (weapon_tsgun), and a living player left without it can neither be given a
+ * weapon (each ts_giveweapon is a pickup into the arsenal, and with none it is refused) nor fight, switch or use kung fu: "Apply now"
+ * left him with nothing that worked (the owner's playtest, 2026-12-19). ts_takeweapon leaves the weapons of other plugins' items.
+ */
+take_all(id)
+{
+	new ws[TSWS_SIZE];
+	for (new w = 1; w < KIT_TOP_WEAPON; w++)
+	{
+		ts_takeweapon(id, w, ws);
+	}
 }
 
 give_one(id, w, base, bonus, cap, pct)
@@ -887,6 +914,26 @@ public ev_death()
 	{
 		remove_task(KIT_TASK_OPEN + id);
 		set_task(1.5, "task_open_death", KIT_TASK_OPEN + id);
+	}
+}
+
+/// The Strategy window on its Loadout tab where the game draws it (st_menu, docs\STRATEGY.txt 15.8), else the kit menu.
+open_window(id)
+{
+	g_edit_cls[id] = 0;
+	if (!(st_menu_live() && st_menu_open(id, ST_TAB_LOADOUT)))
+	{
+		show_main(id, -1);
+	}
+}
+
+/// ts_matchmode's moment for a class menu (a side joined, the countdown, .class): Strategy picks classes in its own window
+/// (TSM_MODE_OWN_CLASS_MENU), so it opens that instead.
+public tsm_class_menu(id)
+{
+	if (active() && valid_id(id) && !is_user_bot(id))
+	{
+		open_window(id);
 	}
 }
 
