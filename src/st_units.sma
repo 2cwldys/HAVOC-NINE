@@ -1615,7 +1615,7 @@ w_short(v)
 
 w_send(id)
 {
-	message_begin(MSG_ONE, g_msg, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	for (new i = 0; i < g_len; i++)
 	{
 		write_byte(g_buf[i]);

@@ -800,7 +800,7 @@ send_view(id, bool:on)
 		pev(truck, pev_origin, o);
 	}
 	new flags = (get_pcvar_num(g_cv_god) || g_seated[id] ? VIEW_GOD : 0) | (g_have_build ? VIEW_BUILD : 0); // in the closed seat he takes none
-	message_begin(MSG_ONE, g_msg, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(OP_VIEW);
 	write_byte(on ? 1 : 0);
 	write_byte(side);
@@ -875,7 +875,7 @@ send_state(id)
 		item = st_build_research(side, pct, rname, charsmax(rname));
 	}
 	new credits = st_pool_get(side);
-	message_begin(MSG_ONE, g_msg, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(OP_STATE);
 	write_long(credits);
 	write_short(clamp(income, -32767, 32767));
@@ -918,7 +918,7 @@ send_ghost(id, bool:force)
 	g_gs_y[id] = y;
 	g_gs_z[id] = z;
 	g_gs_yaw[id] = iyaw;
-	message_begin(MSG_ONE, g_msg, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(OP_GHOST);
 	write_byte(kind);
 	write_byte(kind ? why : 0);

@@ -393,7 +393,9 @@ w_short(v)
 }
 w_send(id)
 {
-	message_begin(MSG_ONE, g_msg, _, id);
+	// Begun with fakemeta's EngFunc_MessageBegin, as h9_motd and st_menu do: AMX Mod X's message_begin refuses a message a plugin
+	// registered (Metamod-R records only the game DLL's own), so every send failed with "invalid message id" and no radar was drawn.
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	for (new i = 0; i < g_len; i++)
 	{
 		write_byte(g_buf[i]);

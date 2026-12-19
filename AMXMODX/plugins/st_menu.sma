@@ -1473,7 +1473,7 @@ ping_send(id, side, const Float:at[3])
 		}
 		if (g_msg_ping > 0 && g_proto[p] >= 2)
 		{
-			message_begin(MSG_ONE, g_msg_ping, _, p);
+			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_ping, Float:{0.0, 0.0, 0.0}, p);
 			write_byte(1);
 			write_byte(id);
 			write_byte(0);

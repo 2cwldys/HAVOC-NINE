@@ -558,7 +558,7 @@ start(side, id, const Float:at[3])
 	{
 		if (draws(p))
 		{
-			message_begin(MSG_ONE, g_msg, _, p);
+			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, p);
 			write_byte(ST_LANCE_OP_STRIKE);
 			write_byte(g_id[side]);
 			write_byte(side);
@@ -750,7 +750,7 @@ land(side, i)
 		}
 		if (draws(p))
 		{
-			message_begin(MSG_ONE, g_msg, _, p);
+			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, p);
 			write_byte(ST_LANCE_OP_BEAM);
 			write_byte(g_id[side]);
 			write_byte(i);
@@ -946,7 +946,7 @@ finish(side)
 	{
 		if (draws(p))
 		{
-			message_begin(MSG_ONE, g_msg, _, p);
+			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, p);
 			write_byte(ST_LANCE_OP_END);
 			write_byte(g_id[side]);
 			message_end();
@@ -1247,7 +1247,7 @@ send_state(id, bool:force)
 		return;
 	}
 	g_state_sig[id] = sig;
-	message_begin(MSG_ONE, g_msg, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(ST_LANCE_OP_STATE);
 	write_byte(flags);
 	write_short(clamp(left, 0, 32767));
@@ -1290,7 +1290,7 @@ public cmd_hello(id)
 		{
 			continue;
 		}
-		message_begin(MSG_ONE, g_msg, _, id);
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
 		write_byte(ST_LANCE_OP_STRIKE);
 		write_byte(g_id[side]);
 		write_byte(side);

@@ -2359,15 +2359,14 @@ void CStudioModelRenderer::StudioCalcAttachments()
 	int i;
 	mstudioattachment_t* pattachment;
 
-	if (m_pStudioHeader->numattachments > 4)
-	{
-		gEngfuncs.Con_DPrintf("Too many attachments on %s\n", m_pCurrentEntity->model->name);
-		exit(-1);
-	}
+	// H9: a model may have more attachments than the entity's four slots (cl_entity_t attachment[4]): Strategy's vehicles have 8 to 15,
+	// the rest are the server's (seats, eyes, fx points). The SDK's exit(-1) here closed the game the first time one was drawn, and
+	// easy_http_amxx.dll's teardown at that exit was what the crash report named. Only the first four are the client's: they are kept.
+	const int count = m_pStudioHeader->numattachments < 4 ? m_pStudioHeader->numattachments : 4;
 
 	// calculate attachment points
 	pattachment = (mstudioattachment_t*)((byte*)m_pStudioHeader + m_pStudioHeader->attachmentindex);
-	for (i = 0; i < m_pStudioHeader->numattachments; i++)
+	for (i = 0; i < count; i++)
 	{
 		VectorTransform(pattachment[i].org, (*m_plighttransform)[pattachment[i].bone], m_pCurrentEntity->attachment[i]);
 	}

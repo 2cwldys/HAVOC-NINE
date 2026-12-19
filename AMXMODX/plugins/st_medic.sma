@@ -351,7 +351,7 @@ send_status(id)
 	new bool:medic = active() && is_medic(id);
 	new most = medic ? clamp(get_pcvar_num(g_cv_charges), 0, 255) : 0;
 	new tenths = medic ? clamp(floatround((g_ready_at[id] - get_gametime()) * 10.0, floatround_ceil), 0, 255) : 0;
-	message_begin(MSG_ONE, g_msg_status, _, id);
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_status, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(medic ? clamp(g_charges[id], 0, 255) : 0);
 	write_byte(most);
 	write_byte(tenths);
