@@ -497,6 +497,20 @@ saved together within a second.
 If havoc9.org does not answer, the server keeps playing and sends everything once it is
 back. Nobody is sent away.
 
+THE LINK (2026-12-19). h9_presence's key signs every call. While it is being reached (a map
+change through the gate or a ship, a listen server enrolling again) a player who comes into the
+game is held at "CONNECTING TO THE CENTRAL DATABASE", never handed his local character, and
+gets the character screen once the key is there. If it does not come within 150 seconds of the
+map's start (or of the key's loss), the map plays on this server's own database and everybody
+who waited is told: "you play this server's own (local) character, not your central one".
+A server h9_presence does not reach at all (not enrolled, no account) goes local after 30 s,
+as before. Central never ends while a central character is in play: those players read
+"CENTRAL DATABASE: RECONNECTING", keep their character, and everything is sent once the link is
+back ("Reconnected to HAVOC 9's central database"). arp_h9_central_status shows the link:
+none, connecting, online, or trouble (h9_presence's last report refused or lost, tried again).
+h9_presence keeps a key h9web's enrollment check still accepts, so a passing refusal at the
+site no longer throws it away (H9_PRESENCE.txt).
+
 A server that is shut down or crashes may not get its last save out. The character is
 then as it was at the save before, and free again within 180 seconds. Let the players
 leave before you stop a server.
