@@ -517,8 +517,10 @@ stock bool:gear_window(id)
 	if(!gear_server() || is_user_bot(id))
 		return false
 
+	// msscript registers MSInv at map start: get_user_msgid knows only the game DLL's messages under Metamod-R and answered 0, so the
+	// engine is asked for the number the name has (docs\PITFALLS.txt, 2)
 	if(g_MsgMs <= 0)
-		g_MsgMs = get_user_msgid("MSInv")
+		g_MsgMs = engfunc(EngFunc_RegUserMsg,"MSInv",-1)
 
 	new says[8]
 	get_user_info(id,"_msinv",says,7)
@@ -812,8 +814,9 @@ stock bool:gear_marks_window(id)
 	if(is_user_bot(id))
 		return false
 
-	if(g_MsgMs <= 0)
-		g_MsgMs = get_user_msgid("MSInv")
+	// the name is registered by then only with gear (msscript) or the guns held (ARP_Inventory's plugin_precache): never made here
+	if(g_MsgMs <= 0 && (gear_server() || gear_arp_marks()))
+		g_MsgMs = engfunc(EngFunc_RegUserMsg,"MSInv",-1)
 
 	new says[8]
 	get_user_info(id,"_msinv",says,7)
