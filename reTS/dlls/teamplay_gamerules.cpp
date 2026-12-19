@@ -517,6 +517,12 @@ bool CHalfLifeTeamplay::IsTeamplay()
 
 bool CHalfLifeTeamplay::FPlayerCanTakeDamage(CBasePlayer* pPlayer, CBaseEntity* pAttacker)
 {
+	// H9 (mp.dll change 97): a hit from no player but from a side's own machine or soldier -- a Strategy vehicle (an AI gunner's MG), its
+	// shell, an msscript soldier, a building's gun: their pev->team is the side, as a player's is -- is a teammate's too while friendly
+	// fire is off
+	if (pAttacker && !pAttacker->IsPlayer() && friendlyfire.value == 0 && pAttacker->pev->team > 0 && pAttacker->pev->team == pPlayer->pev->team)
+		return false;
+
 	if (pAttacker && PlayerRelationship(pPlayer, pAttacker) == GR_TEAMMATE)
 	{
 		// my teammate hit me.

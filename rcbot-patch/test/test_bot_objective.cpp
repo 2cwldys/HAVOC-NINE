@@ -841,6 +841,12 @@ static void vehicleCases()
 	CHECK(vehSeatRole(VT_ARTY, 2) == SR_ARTY && !vehSeatFires(SR_ARTY));
 	CHECK(vehRange(VT_BUGGY, SR_GUNNER) == VEH_MG_RANGE && vehRoleNow(VT_BUGGY, 1, false) == SR_DRIVER);
 	CHECK(vehArtyFires(8, 1) && !vehArtyFires(8, 0) && !vehArtyFires(0, 3) && !vehArtyFires(8 | 4, 2) && !vehArtyFires(8 | 16, 2));
+	// CHANGE 33: a vehicle is an enemy only of the other side's bots, standing and taking damage: never its own side's (the owner's
+	// playtest: "my same team rcbots attack my own vehicles"), never nobody's, never for a bot of no side, never a wreck
+	CHECK(vehIsEnemy(1, 2, false, true) && vehIsEnemy(2, 1, false, true));
+	CHECK(!vehIsEnemy(1, 1, false, true) && !vehIsEnemy(2, 2, false, true));
+	CHECK(!vehIsEnemy(1, 0, false, true) && !vehIsEnemy(0, 2, false, true) && !vehIsEnemy(3, 2, false, true));
+	CHECK(!vehIsEnemy(1, 2, true, true) && !vehIsEnemy(1, 2, false, false));
 	CHECK(vehRange(VT_TANK, SR_GUNNER) == VEH_CANNON_RANGE);
 	CHECK(vehRange(VT_TANK, SR_GUN) == VEH_MG_RANGE);
 	CHECK(vehRange(VT_APC, SR_GUNNER) == VEH_MG_RANGE);

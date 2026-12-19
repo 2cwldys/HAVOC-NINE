@@ -664,12 +664,7 @@ namespace
 	// Whether a vehicle of Strategy is an enemy of a side: the other side's, standing (a neutral one is nobody's).
 	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
 	{
-		const int iOwner = pEnt->v.team;
-
-		if ((iSide != 1 && iSide != 2) || (iOwner != 1 && iOwner != 2) || iOwner == iSide || pEnt->v.iuser3 != 0)
-			return false;
-
-		return pEnt->v.takedamage != DAMAGE_NO;
+		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
 	}
 
 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
@@ -13286,13 +13281,15 @@ bool CBot::IsEnemy(edict_t* pEntity)
 
 			// A building of Strategy (st_build's st_building: a frame, a building, a barricade, the command truck): the other side's,
 			// as its turret is; a barricade only when it stands in the way (CHANGE 29). Only while the map is played as Strategy.
-			if (std::strcmp(szClassname, "st_building") == 0 && StratOn())
-				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
+			// Out of a Strategy match none is an enemy: one never falls to the breakable rules below (CHANGE 33).
+			if (std::strcmp(szClassname, "st_building") == 0)
+				return StratOn() && StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
 					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
 
-			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight
-			if (StratIsVehicle(pEntity) && StratOn())
-				return StratVehicleIsEnemy(pEntity, pev->team);
+			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight. Never
+			// the bot's own side's, nobody's, or any out of a Strategy match (CHANGE 33: objplan::vehIsEnemy).
+			if (StratIsVehicle(pEntity))
+				return StratOn() && StratVehicleIsEnemy(pEntity, pev->team);
 
 			if (std::strcmp(szClassname, "func_breakable") == 0)
 			{

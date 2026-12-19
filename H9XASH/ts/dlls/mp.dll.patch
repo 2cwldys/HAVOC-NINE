@@ -1639,3 +1639,16 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    turned it, a man its box now holds is put the least way out of it, away from its middle. dlls/tests/vehicle_test.cpp TestExit (289
    checks pass).
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+97. Friendly fire on Strategy's vehicles from all of a side, not only its players (2026-12-19; docs\STRATEGY.txt 8.10.1;
+   rcbot-patch CHANGE 33; branch strategy-mode)
+   The owner: "My same team rcbots tend to attack my own vehicles when right up against it. Is that damage negated?" It was, for a
+   teammate PLAYER's hit (a bot is one) while mp_friendlyfire is 0; a hit from no player counted whatever its side: an msscript
+   soldier's shots through a friendly hull, another vehicle's AI gunner's MG (the vehicle is its attacker) and its shells (their
+   blast blamed on the shell, which had no side), so an AI gun's splash hurt its own vehicles and men.
+   dlls/h9_vehicle.cpp: H9VehBlameSide (the attacker's team -- a player, a monster, a vehicle, a shell, a building, a building's gun
+   -- else the inflictor's); CH9Vehicle::TakeDamage does nothing for its own side's hit while mp_friendlyfire is 0. A shell carries
+   its vehicle's side (pev team) from both places it is fired.
+   dlls/teamplay_gamerules.cpp FPlayerCanTakeDamage: a hit from no player whose pev team is the player's (a side's vehicle, shell,
+   msscript soldier, building gun) is a teammate's too while mp_friendlyfire is 0. With it 1 everything is as before.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

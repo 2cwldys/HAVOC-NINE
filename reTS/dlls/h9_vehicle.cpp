@@ -1585,13 +1585,31 @@ void CH9Vehicle::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecD
 	CBaseAnimating::TraceAttack(pevAttacker, flDamage, vecDir, ptr, bitsDamageType);
 }
 
+// mp.dll change 97: the side a hit is blamed on, for friendly fire: the attacker's team -- a player, an msscript soldier (a monster),
+// a vehicle, its shell (which carries its vehicle's side: an AI gunner's shot has no player behind it), a building or a building's gun
+// -- else the inflictor's; 0 for nobody's
+static int H9VehBlameSide(entvars_t* pevAttacker, entvars_t* pevInflictor)
+{
+	entvars_t* const by[2] = {pevAttacker, pevInflictor};
+	for (entvars_t* p : by)
+	{
+		if (!p || p->team <= 0)
+			continue;
+		const char* cls = STRING(p->classname);
+		if ((p->flags & (FL_CLIENT | FL_MONSTER)) || !strncmp(cls, "h9_veh_", 7) || !strcmp(cls, "st_building") || !strcmp(cls, "turret"))
+			return (int)p->team;
+	}
+	return 0;
+}
+
 bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (m_bWreck || pev->takedamage == DAMAGE_NO || !(flDamage > 0))
 		return false;
 	CBaseEntity* pAttacker = pevAttacker ? CBaseEntity::Instance(pevAttacker) : NULL;
-	// friendly fire as the server has it for players: a teammate's hit does nothing while mp_friendlyfire is 0
-	if (pAttacker && pAttacker->IsPlayer() && pev->team && pAttacker->pev->team == pev->team && friendlyfire.value == 0)
+	// friendly fire as the server has it for players: a hit of the vehicle's own side does nothing while mp_friendlyfire is 0, whoever
+	// or whatever of the side it came from -- a player, an msscript soldier, another vehicle, an AI gunner's shell (mp.dll change 97)
+	if (friendlyfire.value == 0 && pev->team > 0 && H9VehBlameSide(pevAttacker, pevInflictor) == pev->team)
 		return false;
 	// where it came from: a bullet's own way this frame, else the inflictor's place, else the attacker's
 	Vector from;
@@ -2568,6 +2586,7 @@ void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 		pShell->pev->angles = UTIL_VecToAngles(V(shot.vel));
 		pShell->Spawn();
 		pShell->pev->owner = edict();
+		pShell->pev->team = pev->team; // its side, for friendly fire (mp.dll change 97)
 		pShell->m_hVehicle = this;
 		pShell->m_hAttacker = pShooter;
 		pShell->m_flDamage = Max(0, StCvar("st_arty_damage", w.damage));
@@ -2678,6 +2697,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		pShell->Spawn();
 		pShell->pev->velocity = dir * w.speed + Velocity();
 		pShell->pev->owner = edict();
+		pShell->pev->team = pev->team; // its side, for friendly fire (mp.dll change 97)
 		pShell->m_hVehicle = this;
 		pShell->m_hAttacker = pShooter;
 		pShell->m_flDamage = w.damage;

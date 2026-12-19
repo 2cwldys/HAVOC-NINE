@@ -120,13 +120,19 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   driver lays the turret and fires while the gunner's seat is empty
                                   (objplan::vehRoleNow); the buggy's gunner fires its MG and the artillery's
                                   fires on the side's marks once deployed (the last entry below)
+  29. rcbot-ts-friendly.patch     CHANGE 33: a vehicle is an enemy only of the other side's bots
+                                  (objplan::vehIsEnemy: never the bot's own side's, nobody's, a
+                                  wreck, or any out of a Strategy match), and a building or a vehicle
+                                  never falls to the breakable rules out of one
 
 Size   : 531968 bytes
-SHA256 : D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60
-MD5    : 651d9715c577e497ec3db48556c560fa
-Latest : 2026-12-18, the twenty-eight patches (CHANGE 32, Strategy's AI drivers), MetaMod Release, Win32, toolset v143, under the
-         heavy-job lock at below-normal priority (rcbot-upstream with rcbot-patch\src laid over its dlls\).
-         Before it: the twenty-seven patches (CHANGE 31), 531456 bytes, SHA256
+SHA256 : 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174
+MD5    : c2b965af159c15d9e04051506eed06a7
+Latest : 2026-12-19, the twenty-nine patches (CHANGE 33, friendly vehicles), MetaMod Release, Win32, toolset v143, under the
+         heavy-job lock (rcbot-upstream with rcbot-patch\src laid over its dlls\, in a worktree of its own).
+         Before it: the twenty-eight patches (CHANGE 32), 531968 bytes, SHA256
+         D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa; and before that
+         the twenty-seven patches (CHANGE 31), 531456 bytes, SHA256
          4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC, MD5 411eb06c23a5c45172600f58c8697720, under the heavy-job lock at
          below-normal priority, on the strategy-mode branch after the merge of origin/main: main's CHANGE 28 (weaponpick) and
          strategy-mode's three Strategy patches after it, renumbered 29 to 31 and rebased onto it (the code is the

@@ -885,7 +885,9 @@ guesses.
   within 300, everyone aboard killed (st_veh_crew_dies 0: put out), and the wreck for st_veh_wreck
   seconds. Ramming another vehicle (closing faster than 120) hurts both, by the other's mass; infantry in
   the path is pushed aside, and over 90 a second run over: (speed - 90) / 100 x tons x 2.5 (a tank at 300:
-  210). Friendly fire follows mp_friendlyfire, as for players.
+  210). Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
+  vehicle, an AI gunner's MG or shell. With it 0 (the default) a side's own fire does nothing to its vehicles, and an AI gunner's shot
+  nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
 8.10.2 The controls
   Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the

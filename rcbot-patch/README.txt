@@ -77,6 +77,8 @@ with this install -- with additive changes:
      the plan (see CHANGE 31)
  26. AI drivers: a bot st_units.amxx puts at the wheel of a vehicle is driven by reTS's pilot (it presses nothing of driving), and
      the tank's driver lays the turret and fires while nobody sits in the gunner's seat (see CHANGE 32)
+ 27. Friendly vehicles: a vehicle is an enemy only of the other side's bots, standing and taking damage -- never the bot's own
+     side's, nobody's or any out of a Strategy match (see CHANGE 33)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1376,6 +1378,26 @@ under the heavy-job lock at below-normal priority: rcbot-upstream with rcbot-pat
 applies to the twenty-seven patches' source and reverses cleanly from rcbot-patch\src.
 
 ===============================================================================
+CHANGE 33: FRIENDLY VEHICLES (rcbot-ts-friendly.patch)
+===============================================================================
+
+    objplan::vehIsEnemy (bot_objective.h); CBot::IsEnemy, StratVehicleIsEnemy (bot.cpp)
+
+The owner's playtest: "My same team rcbots tend to attack my own vehicles when right up against it. Is that damage negated?"
+What a bot TARGETS was already right on a Strategy match: CHANGE 31's StratVehicleIsEnemy takes only the other side's standing
+vehicles (pev team its side), and CHANGE 29's StratBuildingIsEnemy only the other side's buildings and frames. The damage the owner
+saw was the hull in the way: a bot pressed against its own side's vehicle fires at an enemy just past it (TS's bullets leave the eye,
+the hull's corner takes them), kicks, or a grenade's splash; reTS counted every hit from no player (an msscript soldier, an AI
+gunner's shell or MG) whatever its side. That is mp.dll change 97's: a vehicle's own side's fire, from whoever or whatever of the
+side, does nothing to it while mp_friendlyfire is 0 (the default), and an AI gunner's shot does nothing to its side's men.
+Here the rule is made one tested function, objplan::vehIsEnemy(my side, its side, wreck, takes damage), and out of a Strategy match
+(StratOn) a vehicle or an st_building is nobody's enemy outright: before, one there fell through to the breakable rules below it.
+Tested: rcbot-patch\test\test_bot_objective.cpp has 4 new checks (190 checks, 0 failed: own side's never, nobody's never, a bot of
+no side never, a wreck or one taking no damage never); test_bot_briefcase 205 checks, 0 failed; built (MetaMod Release, Win32,
+toolset v143, 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174) under the heavy-job lock: rcbot-upstream with rcbot-patch\src laid over its dlls\.
+rcbot-ts-friendly.patch applies to the twenty-eight patches' source and reverses cleanly from rcbot-patch\src.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1410,14 +1432,15 @@ REBUILDING
     git apply rcbot-ts-orders.patch
     git apply rcbot-ts-vehicles.patch
     git apply rcbot-ts-drive.patch
+    git apply rcbot-ts-friendly.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-eight together give, file for file, the source in src\;
+In this order. The twenty-nine together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all twenty-eight applied to the working
+apply those to the working tree, without --index (all twenty-nine applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all twenty-eight, CHANGE 32 included.
+the build of all twenty-nine, CHANGE 33 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

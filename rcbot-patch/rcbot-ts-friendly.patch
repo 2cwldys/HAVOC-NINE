@@ -1,0 +1,57 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 09d387c1..a280baf0 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -664,12 +664,7 @@ namespace
+ 	// Whether a vehicle of Strategy is an enemy of a side: the other side's, standing (a neutral one is nobody's).
+ 	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
+ 	{
+-		const int iOwner = pEnt->v.team;
+-
+-		if ((iSide != 1 && iSide != 2) || (iOwner != 1 && iOwner != 2) || iOwner == iSide || pEnt->v.iuser3 != 0)
+-			return false;
+-
+-		return pEnt->v.takedamage != DAMAGE_NO;
++		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
+ 	}
+ 
+ 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
+@@ -13286,13 +13281,15 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 
+ 			// A building of Strategy (st_build's st_building: a frame, a building, a barricade, the command truck): the other side's,
+ 			// as its turret is; a barricade only when it stands in the way (CHANGE 29). Only while the map is played as Strategy.
+-			if (std::strcmp(szClassname, "st_building") == 0 && StratOn())
+-				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
++			// Out of a Strategy match none is an enemy: one never falls to the breakable rules below (CHANGE 33).
++			if (std::strcmp(szClassname, "st_building") == 0)
++				return StratOn() && StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
+ 					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
+ 
+-			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight
+-			if (StratIsVehicle(pEntity) && StratOn())
+-				return StratVehicleIsEnemy(pEntity, pev->team);
++			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight. Never
++			// the bot's own side's, nobody's, or any out of a Strategy match (CHANGE 33: objplan::vehIsEnemy).
++			if (StratIsVehicle(pEntity))
++				return StratOn() && StratVehicleIsEnemy(pEntity, pev->team);
+ 
+ 			if (std::strcmp(szClassname, "func_breakable") == 0)
+ 			{
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index 1cb10c0e..59074209 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -94,6 +94,13 @@ namespace objplan
+ 		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
+ 	}
+ 
++	// CHANGE 33: a vehicle (reTS h9_veh_*: pev team its side, iuser3 set on a wreck) is an enemy of a bot of side mySide only when it
++	// stands, takes damage and is the OTHER side's: never its own side's, never nobody's, never for a bot of no side.
++	inline bool vehIsEnemy(const int mySide, const int owner, const bool wreck, const bool damageable)
++	{
++		return (mySide == 1 || mySide == 2) && (owner == 1 || owner == 2) && owner != mySide && !wreck && damageable;
++	}
++
+ 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
+ 	inline float vehRange(const int type, const int role)
+ 	{

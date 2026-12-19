@@ -94,6 +94,13 @@ namespace objplan
 		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
 	}
 
+	// CHANGE 33: a vehicle (reTS h9_veh_*: pev team its side, iuser3 set on a wreck) is an enemy of a bot of side mySide only when it
+	// stands, takes damage and is the OTHER side's: never its own side's, never nobody's, never for a bot of no side.
+	inline bool vehIsEnemy(const int mySide, const int owner, const bool wreck, const bool damageable)
+	{
+		return (mySide == 1 || mySide == 2) && (owner == 1 || owner == 2) && owner != mySide && !wreck && damageable;
+	}
+
 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
 	inline float vehRange(const int type, const int role)
 	{
