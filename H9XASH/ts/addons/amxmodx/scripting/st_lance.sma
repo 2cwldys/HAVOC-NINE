@@ -24,7 +24,7 @@
  *
  * WHAT THE CLIENTS GET. A game that said "st_lance_hello 1" (client.dll's h9_stfx.cpp) gets the message H9StLance (include\st_lance.inc has
  * its bytes) and draws the ring, the beams, the flashes and the warning itself; every other game gets the same from the engine's own temporary
- * effects (beams of sprites/laserbeam.spr, rings, lights, sparks). The sounds, the scorch decals and the shake are the server's, for all.
+ * effects in the same red (beams of sprites/laserbeam.spr, rings, a light, red sparks). The sounds, the scorch decals and the shake are the server's, for all.
  * The side's players get STATE (researched, ready, cooling, the cost) for the commander's LANCE button, the map's mark menu and its chip.
  *
  * ONLY IN STRATEGY. Off an h9_st_ map nothing is precached, registered or sent and every command passes on; with ts_strategy missing the
@@ -68,13 +68,20 @@
 
 // the engine's temporary effects (the fallback for a game without the Lance's own drawing)
 #define TE_BEAMPOINTS     0
-#define TE_EXPLOSION      3
-#define TE_SPARKS         9
+#define TE_STREAK_SPLASH  25
 #define TE_BEAMCYLINDER   21
 #define TE_DLIGHT         27
 #define TE_WORLDDECAL     116
 #define TE_WORLDDECALHIGH 117
-#define TE_EXPLFLAG_NOSOUND 4
+
+// THE LANCE IS ONE RED (the owner's word): the client's h9_stfx_calc.h RING_RED and RING_HOT, the engine's effects the same
+#define SL_RED_R          255
+#define SL_RED_G          32
+#define SL_RED_B          24
+#define SL_HOT_R          255
+#define SL_HOT_G          84
+#define SL_HOT_B          70
+#define SL_SPARK_COLOUR   247     // the particle palette's blood red
 
 #define SL_DMG_BLAST     64
 #define SL_DMG_ENERGY    1024
@@ -86,7 +93,7 @@ new g_cv_on, g_cv_cost, g_cv_cool, g_cv_warn, g_cv_beams, g_cv_spread, g_cv_radi
 new g_cv_gap, g_cv_sight, g_cv_alarm, g_cv_bots;
 new g_msg;                       // H9StLance; 0 off a Strategy map
 new g_msg_shake;
-new g_spr_beam, g_spr_boom;
+new g_spr_beam;
 new g_decal[3];
 new g_maxplayers;
 new bool:g_strategy_map;
@@ -197,7 +204,6 @@ public plugin_precache()
 	precache_sound(SL_SND_UPLINK);
 	precache_sound(SL_SND_READY);
 	g_spr_beam = precache_model("sprites/laserbeam.spr");
-	g_spr_boom = precache_model("sprites/h9_rocket_boom.spr");
 	g_msg = engfunc(EngFunc_RegUserMsg, "H9StLance", -1);
 }
 
@@ -1101,9 +1107,9 @@ fallback_ring(p, side)
 		write_byte(10);    // life, tenths
 		write_byte(40);    // width
 		write_byte(0);
-		write_byte(255);
-		write_byte(40);
-		write_byte(30);
+		write_byte(SL_RED_R);
+		write_byte(SL_RED_G);
+		write_byte(SL_RED_B);
 		write_byte(200);
 		write_byte(0);
 		message_end();
@@ -1123,9 +1129,9 @@ fallback_ring(p, side)
 	write_byte(10);
 	write_byte(12);
 	write_byte(0);
-	write_byte(255);
-	write_byte(30);
-	write_byte(20);
+	write_byte(SL_RED_R);
+	write_byte(SL_RED_G);
+	write_byte(SL_RED_B);
 	write_byte(220);
 	write_byte(0);
 	message_end();
@@ -1147,9 +1153,9 @@ fallback_beam(p, const Float:at[3], Float:top, blast)
 	write_byte(8);
 	write_byte(120);
 	write_byte(2);
-	write_byte(255);
-	write_byte(220);
-	write_byte(190);
+	write_byte(SL_RED_R);
+	write_byte(SL_RED_G);
+	write_byte(SL_RED_B);
 	write_byte(255);
 	write_byte(0);
 	message_end();
@@ -1168,22 +1174,11 @@ fallback_beam(p, const Float:at[3], Float:top, blast)
 	write_byte(5);
 	write_byte(30);
 	write_byte(0);
-	write_byte(255);
-	write_byte(200);
-	write_byte(150);
+	write_byte(SL_HOT_R);
+	write_byte(SL_HOT_G);
+	write_byte(SL_HOT_B);
 	write_byte(200);
 	write_byte(0);
-	message_end();
-
-	message_begin(MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, _, p);
-	write_byte(TE_EXPLOSION);
-	engfunc(EngFunc_WriteCoord, at[0]);
-	engfunc(EngFunc_WriteCoord, at[1]);
-	engfunc(EngFunc_WriteCoord, at[2] + 40.0);
-	write_short(g_spr_boom);
-	write_byte(30);
-	write_byte(20);
-	write_byte(TE_EXPLFLAG_NOSOUND);
 	message_end();
 
 	message_begin(MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, _, p);
@@ -1192,18 +1187,26 @@ fallback_beam(p, const Float:at[3], Float:top, blast)
 	engfunc(EngFunc_WriteCoord, at[1]);
 	engfunc(EngFunc_WriteCoord, at[2] + 48.0);
 	write_byte(50);
-	write_byte(255);
-	write_byte(190);
-	write_byte(130);
+	write_byte(SL_RED_R);
+	write_byte(SL_RED_G);
+	write_byte(SL_RED_B);
 	write_byte(6);
 	write_byte(60);
 	message_end();
 
+	// red sparks: a splash of streaks in the particle palette's blood red (the engine's TE_SPARKS are yellow)
 	message_begin(MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, _, p);
-	write_byte(TE_SPARKS);
+	write_byte(TE_STREAK_SPLASH);
 	engfunc(EngFunc_WriteCoord, at[0]);
 	engfunc(EngFunc_WriteCoord, at[1]);
 	engfunc(EngFunc_WriteCoord, at[2] + 8.0);
+	engfunc(EngFunc_WriteCoord, 0.0);
+	engfunc(EngFunc_WriteCoord, 0.0);
+	engfunc(EngFunc_WriteCoord, 1.0);
+	write_byte(SL_SPARK_COLOUR);
+	write_short(24);
+	write_short(220);
+	write_short(160);
 	message_end();
 }
 
@@ -1471,10 +1474,10 @@ public st_menu_status(id)
 	{
 		new v[16];
 		formatex(v, charsmax(v), "%d:%02d", left / 60, left % 60);
-		st_menu_chip(STM_TONE_WARN, "LANCE", v);
+		st_menu_chip(STM_TONE_BAD, "LANCE", v);   // the Lance's chip is its red in every state
 		return;
 	}
-	st_menu_chip(STM_TONE_GOOD, "LANCE", "READY");
+	st_menu_chip(STM_TONE_BAD, "LANCE", "READY");
 }
 
 /* ---- the core's news ------------------------------------------------------------------------------------- */

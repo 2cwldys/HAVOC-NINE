@@ -1,7 +1,7 @@
 // ---- H9 Strategy: the Orbital Lance and the pings on the radars, and the mark menu in the dot font ------------------------------------
 // Over h9_strategy_draw.h's Painter, so the radar (top right), the commander's minimap and the window's map tab show them alike, and the
 // previews are what the game draws: a strike's danger as a red ring that pulses while it warns (a cross at its middle, the seconds left beside
-// it), each beam as a white flash where it lands, a ping as a cyan diamond with rings that pulse out as it comes. The mark menu the minimap's
+// it), each beam as a red flash where it lands, a ping as a cyan diamond with rings that pulse out as it comes. The mark menu the minimap's
 // right click opens (h9_stfx_calc.h MarkMenu) in the view's own look. h9_stfx_calc.h has the shapes' arithmetic.
 //
 // No engine here.

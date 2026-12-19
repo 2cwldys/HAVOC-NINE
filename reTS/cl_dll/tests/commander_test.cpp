@@ -949,7 +949,7 @@ static void DrawShot(const char* folder, const Sprite& spr, const Shot& s)
 		}
 		else if (s.tool == TOOL_LANCE)
 		{
-			// the Lance in hand: its ring (592) on the ground under the cursor, amber and dashed, as the world's pass lays it
+			// the Lance in hand: its ring (592) on the ground under the cursor, the Lance's red, dashed, as the world's pass lays it
 			float sx, sy;
 			if (Project(c, tx, ty, W, H, V3{1800, 600, -192}, sx, sy))
 				mx = RoundI(sx), my = RoundI(sy);
@@ -961,7 +961,7 @@ static void DrawShot(const char* folder, const Sprite& spr, const Shot& s)
 					Project(c, tx, ty, W, H, V3{1800 + cosf(a1) * 592, 600 + sinf(a1) * 592, -188}, x1, y1))
 				{
 					pt.Line(x0, y0, x1, y1, 5.0f, pt.look.dark, 120);
-					pt.Line(x0, y0, x1, y1, 2.0f, h9st::Rgb{255, 176, 48}, 240);
+					pt.Line(x0, y0, x1, y1, 2.0f, h9st::Rgb{255, 32, 24}, 200);
 				}
 			}
 		}

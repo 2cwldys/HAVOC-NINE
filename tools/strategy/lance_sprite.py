@@ -1,10 +1,11 @@
 """HAVOC 9 Strategy: the Orbital Lance's textures (docs/STRATEGY.txt 9), made by arithmetic, for client.dll's h9_stfx.cpp. Writes two
 GoldSrc sprites (IDSP v2) into H9XASH/ts/sprites/h9/ unless another folder is given:
 
-  st_lance.spr        texture format 0 (normal), drawn added (kRenderTransAdd) in a colour; four 64 x 64 frames of greys:
+  st_lance.spr        texture format 0 (normal), drawn added (kRenderTransAdd) in a colour; four 64 x 64 frames of greys (the
+                      palette is grey: the Lance's one red is the draw colour, h9_stfx_calc.h RING_RED and its kin):
                         0 band   bright along the middle, soft to both edges across v (a ring's piece, a shock ring)
                         1 glow   a round soft light (a flash, the embers, a ping's light, the targeting beam's foot)
-                        2 beam   a white-hot core and a wide soft halo across u (a beam seen side on)
+                        2 beam   a bright core and a wide soft halo across u (a beam seen side on)
                         3 fill   inside a disc, faint in the middle and stronger toward the rim, nothing outside (the ring's floor)
   st_lance_shade.spr  texture format 2 (index alpha), drawn blended (kRenderTransAlpha) in black: one 64 x 64 frame, the band's shape as
                       its alpha (the dark under the ring, so it reads on bright sand)

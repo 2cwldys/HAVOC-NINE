@@ -137,14 +137,15 @@ function painter(img, cam) {
   return { proj, line, shade, glow, ring, disc, scorch, pxOf, W, H };
 }
 
-const RED = [255, 46, 30], AMBER = [255, 160, 40], WHITE = [255, 255, 255], HALO = [255, 92, 48];
+// ONE RED (h9_stfx_calc.h): RING_RED, RING_HOT, BEAM_CORE, BEAM_MID, BEAM_HALO
+const RED = [255, 32, 24], HOT = [255, 84, 70], CORE = [255, 72, 58], MID = [235, 22, 14], HALO = [170, 4, 2];
 
 // The telegraph at t seconds of WARN (h9_stfx_calc.h: TelegraphRing, ClosingRadius, DashTurn)
 function telegraph(pt, t) {
   const left = WARN - t, pulse = 0.65 + 0.35 * Math.abs(Math.sin(t * Math.PI * (t > WARN - 2 ? 4 : 2)));
   pt.disc(MARK[0], MARK[1], RING, RED, 0.10 * pulse, MZ + 4);
   pt.ring(MARK[0], MARK[1], RING, RED, 0.45, 26, 1, 0, 96, 6, 0.5);   // the dark band and the soft edge
-  pt.ring(MARK[0], MARK[1], RING, [255, 70, 50], 0.95 * pulse, 8);     // the bright line
+  pt.ring(MARK[0], MARK[1], RING, HOT, 0.95 * pulse, 8);     // the bright line
   pt.ring(MARK[0], MARK[1], RING * 0.82, RED, 0.85, 10, 0.5, t * 24, 24, 6, 0.35); // the turning dashes inside it
   // the sweep: a line from the middle to the ring, turning once a second and a half
   const sw = (t / 1.5) * 2 * Math.PI, se = [MARK[0] + Math.cos(sw) * RING, MARK[1] + Math.sin(sw) * RING];
@@ -163,7 +164,7 @@ function telegraph(pt, t) {
   // the targeting beam: thin, red, from the sky to the point, and its dot
   const foot = [MARK[0], MARK[1], MZ + 2], top = [MARK[0], MARK[1], MZ + 5200];
   pt.line(pt.proj(foot), pt.proj(top), pt.pxOf(foot, 22), pt.pxOf(top, 22), RED, 0.35);
-  pt.line(pt.proj(foot), pt.proj(top), pt.pxOf(foot, 6), pt.pxOf(top, 6), [255, 170, 150], 0.9);
+  pt.line(pt.proj(foot), pt.proj(top), pt.pxOf(foot, 6), pt.pxOf(top, 6), HOT, 0.9);
   pt.glow(pt.proj(foot), pt.pxOf(foot, 120), RED, 0.9 * pulse);
 }
 
@@ -183,17 +184,17 @@ function strike(pt, t) {
       const head = [x, y, z + 6000 * (1 - fall)];
       const w = 0.55 + 0.45 * fade;
       pt.line(pt.proj(head), pt.proj(top), pt.pxOf(head, 150 * w), pt.pxOf(top, 150 * w), HALO, 0.38 * fade, 0.1);
-      pt.line(pt.proj(head), pt.proj(top), pt.pxOf(head, 46 * w), pt.pxOf(top, 46 * w), [255, 200, 160], 0.8 * fade, 0.2);
-      pt.line(pt.proj(head), pt.proj(top), pt.pxOf(head, 16 * w), pt.pxOf(top, 16 * w), WHITE, fade, 0.5);
+      pt.line(pt.proj(head), pt.proj(top), pt.pxOf(head, 46 * w), pt.pxOf(top, 46 * w), MID, 0.88 * fade, 0.2);
+      pt.line(pt.proj(head), pt.proj(top), pt.pxOf(head, 16 * w), pt.pxOf(top, 16 * w), CORE, fade, 0.5);
     }
     if (fall >= 1) {
       // the flash and the shock ring (ShockRadius: out to 1.3 blast in 0.5 s)
       const fl = Math.max(0, 1 - age / 0.6);
-      pt.glow(pt.proj([x, y, z + 30]), pt.pxOf(foot, 380), [255, 190, 120], 0.95 * fl);
-      pt.glow(pt.proj([x, y, z + 30]), pt.pxOf(foot, 140), WHITE, fl);
-      if (age < 0.6) pt.ring(x, y, BLAST * 1.3 * Math.min(1, age / 0.5), [255, 210, 160], 0.8 * (1 - age / 0.6), 18, 1, 0, 48);
+      pt.glow(pt.proj([x, y, z + 30]), pt.pxOf(foot, 380), RED, 0.95 * fl);
+      pt.glow(pt.proj([x, y, z + 30]), pt.pxOf(foot, 140), CORE, fl);
+      if (age < 0.6) pt.ring(x, y, BLAST * 1.3 * Math.min(1, age / 0.5), HOT, 0.8 * (1 - age / 0.6), 18, 1, 0, 48);
       const ember = Math.max(0, 1 - age / 3.0);
-      pt.glow(pt.proj([x, y, z + 6]), pt.pxOf(foot, 110), [255, 90, 20], 0.5 * ember);
+      pt.glow(pt.proj([x, y, z + 6]), pt.pxOf(foot, 110), HALO, 0.5 * ember);
     }
   }
 }
@@ -207,8 +208,8 @@ function banner(img, text, sub) {
       const k = (y * W + x) * 4;
       rgba[k] = rgba[k] * 0.35 + 120 * 0.65; rgba[k + 1] *= 0.3; rgba[k + 2] *= 0.3;
     }
-  dotText(img, W / 2, y0 + 18, text, 3, [255, 235, 230]);
-  dotText(img, W / 2, y0 + 41, sub, 2, [255, 200, 190]);
+  dotText(img, W / 2, y0 + 18, text, 3, [255, 190, 184]);
+  dotText(img, W / 2, y0 + 41, sub, 2, HOT);
 }
 
 // the race HUD's 5x7 dot font (reTS cl_dll\h9_racehud_draw.h), the letters this preview needs

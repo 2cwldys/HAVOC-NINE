@@ -1489,8 +1489,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * st_barrage_beams (7) beams over st_barrage_spread (3) seconds, in a pattern round the mark (include\st_lance.inc St_LanceSpot): the
     first on the rim, each next nearer the middle and turned seven sixteenths of a turn on (so the strike walks across the ring), a
     tenth more or less by the strike's own seed; the last in the middle, a beat later, as its own blow.
-  * Each beam falls from the sky in a tenth of a second: a white-hot core in a red-orange halo, a flash and a light, a shock ring along
-    the ground, embers, a scorch decal, a shake for those within 1800, a sizzling zap and a deep thump.
+  * Each beam falls from the sky in a tenth of a second: a bright red core in a deeper red glow, a red flash and a red light, a shock
+    ring along the ground, embers, a scorch decal, a shake for those within 1800, a sizzling zap and a deep thump.
+  * ONE RED (the owner's word): every part of the Lance is the same red, the beams, the targeting beam, the warning and closing rings,
+    the flash and the light, the radar's, the minimap's and the map's markers, the LANCE button, chip and banner, and the effects an
+    older game gets (h9_stfx_calc.h RING_RED, RING_HOT; st_lance.sma SL_RED_*). No white-hot or orange part.
   * Damage: st_barrage_damage (250) within st_barrage_blast (192) of where it lands, full within a quarter of the blast, falling to a
     fifth at its edge (St_LanceFalloff), measured to a thing's box and only through open air. It reaches players (a seated player is
     spared: his vehicle takes the beam), msscript's soldiers, defenders and mutants, vehicles, buildings, frames, barricades and turrets.
@@ -1501,9 +1504,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * H9's client.dll (h9_stfx.cpp) says st_lance_hello 1 and gets the message H9StLance (STRIKE, BEAM, END, STATE; include\st_lance.inc
     and reTS cl_dll\h9_stfx_calc.h have the bytes): it draws everything above itself, with sprites\h9\st_lance.spr and
     st_lance_shade.spr. Any other game gets the engine's own effects from the server instead: beams of sprites\laserbeam.spr for the
-    ring and the beams, a shock cylinder, an explosion, a light and sparks, and the warning as a centre line.
+    ring and the beams, a shock cylinder, a light and sparks, all in the Lance's red, and the warning as a centre line.
   * STATE goes to the side's players: researched, ready, a strike under way, the cooldown, the cost and the ring, for the LANCE button,
-    the mark menu's row and the commander's LANCE chip (READY, 2:14, FIRING) on the Strategy window.
+    the mark menu's row and the commander's LANCE chip (READY, 2:14, FIRING, in the Lance's red) on the Strategy window.
 
 
 10. INFANTRY: CLASSES AND LOADOUTS

@@ -818,10 +818,12 @@ struct Painter
 			const int sq = MaxInt(4, m.ch / 2);
 			cv.Fill(r.x + m.pad / 2, r.y + (r.h - sq) / 2, sq, sq, c.r, c.g, c.b, mm.enabled[i] ? 255 : 90);
 			const int ty = r.y + (r.h - m.ch) / 2;
-			const Col lab = !mm.enabled[i] ? OFF : (hot ? WHITE : (mm.items[i] == h9fx::MM_LANCE ? BADC : TXT));
+			const bool lance = mm.items[i] == h9fx::MM_LANCE;
+			const Col lanceCol = {h9fx::RING_HOT.r, h9fx::RING_HOT.g, h9fx::RING_HOT.b}; // the Lance's red, as everywhere
+			const Col lab = !mm.enabled[i] ? (lance ? Col{150, 30, 24} : OFF) : (hot ? WHITE : (lance ? lanceCol : TXT));
 			Txt(r.x + m.pad / 2 + sq + m.gap / 2, ty, h9fx::MenuLabel(mm.items[i]), lab, r.R() - 2);
 			if (mm.note[i][0])
-				Txt(r.R() - m.pad / 2 - cv.TextW(mm.note[i]), ty, mm.note[i], mm.enabled[i] ? DET : AMBER, r.R());
+				Txt(r.R() - m.pad / 2 - cv.TextW(mm.note[i]), ty, mm.note[i], lance ? lanceCol : (mm.enabled[i] ? DET : AMBER), r.R());
 		}
 	}
 

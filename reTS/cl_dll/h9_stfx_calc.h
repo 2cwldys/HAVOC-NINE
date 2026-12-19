@@ -425,10 +425,14 @@ inline float PingPulse(float age, float& alpha)
 	return t;
 }
 
-const Rgb RING_RED = {255, 52, 36};
-const Rgb RING_HOT = {255, 120, 96};
-const Rgb BEAM_CORE = {255, 255, 255};
-const Rgb BEAM_HALO = {255, 92, 48};
+// The Lance is one red everywhere (the owner's word): the ring, the beams, the flash, the light, the radars, the buttons and the banner.
+// A bright red for the cores and the lines, a deeper red for the glows; no white-hot or orange anywhere.
+const Rgb RING_RED = {255, 32, 24};   // the ring's band, the markers
+const Rgb RING_HOT = {255, 84, 70};   // its bright line, the chevrons, the seconds left: the brightest red
+const Rgb BEAM_CORE = {255, 72, 58};  // a beam's core, the flash's middle
+const Rgb BEAM_MID = {235, 22, 14};   // a beam's middle
+const Rgb BEAM_HALO = {170, 4, 2};    // a beam's glow, the embers: the deep red
+const Rgb LANCE_LIGHT = {255, 40, 28}; // the dynamic light as a beam lands
 const Rgb PING_COL = {120, 230, 255};
 
 // ---- the Lance's state as the game counts it down ------------------------------------------------------------------------------------

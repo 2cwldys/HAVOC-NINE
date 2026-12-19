@@ -176,7 +176,7 @@ struct Hud
 				pt.Fill(r.x + 1, r.y + 1, r.w - 2, r.h - 2, pt.look.rail, 120);
 			else if (b == hot && !off)
 				pt.Fill(r.x + 1, r.y + 1, r.w - 2, r.h - 2, pt.look.rail, 60);
-			const Rgb lanceRed = {255, 70, 52};
+			const Rgb lanceRed = {255, 32, 24}; // the Lance's red (h9_stfx_calc.h RING_RED)
 			const Rgb col = off ? pt.look.det : (mark ? h9st::MarkColour(mark) : (b == BTN_LANCE ? lanceRed : pt.look.text));
 			char cut[16];
 			const char* label = Fit(ButtonLabel(b), r.w - 4, sc, cut, sizeof(cut));
@@ -362,7 +362,7 @@ inline InfoRows InfoFor(const Model& m, const h9st::Model& radar, const Units& u
 	}
 	if (tool == TOOL_LANCE)
 	{
-		const Rgb red = {255, 70, 52};
+		const Rgb red = {255, 32, 24}; // the Lance's red
 		InfoAdd(r, red, "ORBITAL LANCE");
 		InfoAdd(r, det, "CLICK THE GROUND OR THE MINIMAP TO STRIKE");
 		InfoAdd(r, det, "BOTH SIDES SEE THE RING BEFORE IT HITS");

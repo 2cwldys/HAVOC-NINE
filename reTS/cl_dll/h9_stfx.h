@@ -14,5 +14,5 @@ void H9StFx_Init();
 void H9StFx_DrawWorld();
 // What the server said: the strikes, the beams, the pings and the side's Lance (for the radars, the window's mark menu, the view's button).
 const h9fx::Fx& H9StFx_Get();
-// The commander's view with the Lance in hand: its ring at the point under the cursor (amber, dashed), or none (on false).
+// The commander's view with the Lance in hand: its ring at the point under the cursor (the Lance's red, dashed), or none (on false).
 void H9StFx_Preview(bool on, float x, float y, float z, float ring);

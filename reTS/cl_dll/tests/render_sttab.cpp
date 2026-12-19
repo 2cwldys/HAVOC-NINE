@@ -793,13 +793,13 @@ int main(int argc, char** argv)
 			if (!(r.flags & F_HEAD) && r.key != 10)
 				r.flags |= F_MORE;
 		std::vector<ChipDef> lanceChips = cmdrChips;
-		lanceChips.push_back({TONE_GOOD, "LANCE", "READY"});
+		lanceChips.push_back({TONE_BAD, "LANCE", "READY"}); // the Lance's chip is its red in every state
 		Tablet(md, 17, W_COMMANDER, "Strategy  //  MSR", "Commander", cmdrTabs, 0, lanceChips, rows);
 		FxScene(2.0f);
 		Scene(dir, "19_map_click_menu_1280x720", 1280, 720, md, -1, -1, false, 2.0f, -1, -1, MenuReady);
 		Scene(dir, "19a_map_click_menu_1920x1080", 1920, 1080, md, -1, -1, false, 2.0f, -1, -1, MenuReady);
 		Model mt;
-		lanceChips.back() = {TONE_WARN, "LANCE", "2:14"};
+		lanceChips.back() = {TONE_BAD, "LANCE", "2:14"};
 		Tablet(mt, 18, W_COMMANDER | W_TOPDOWN, "Strategy  //  MSR", "Commander", cmdrTabs, 0, lanceChips, rows);
 		Scene(dir, "19b_map_click_menu_topdown_cooling_1280x720", 1280, 720, mt, -1, -1, true, 2.0f, -1, -1, MenuCooling);
 		Model mp;

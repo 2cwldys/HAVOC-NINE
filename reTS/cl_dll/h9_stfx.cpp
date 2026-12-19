@@ -160,9 +160,9 @@ int MsgLance(const char* pszName, int iSize, void* pbuf)
 			dl->origin[1] = b.y;
 			dl->origin[2] = b.z + 64.0f;
 			dl->radius = LightRadius(BEAM_FALL + 0.01f);
-			dl->color.r = 255;
-			dl->color.g = 190;
-			dl->color.b = 130;
+			dl->color.r = LANCE_LIGHT.r;
+			dl->color.g = LANCE_LIGHT.g;
+			dl->color.b = LANCE_LIGHT.b;
 			dl->die = now + 0.7f;
 			dl->decay = dl->radius / 0.7f;
 		}
@@ -371,8 +371,7 @@ void DrawBeam(const Beam& b, float now)
 		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
 		Colour(BEAM_HALO, 100.0f * sh.alpha);
 		Pillar(b.x, b.y, head, b.top, BEAM_HALO_W * sh.width * 0.5f);
-		const Rgb mid = {255, 200, 160};
-		Colour(mid, 205.0f * sh.alpha);
+		Colour(BEAM_MID, 225.0f * sh.alpha);
 		Pillar(b.x, b.y, head, b.top, BEAM_MID_W * sh.width * 0.5f);
 		Colour(BEAM_CORE, 255.0f * sh.alpha);
 		Pillar(b.x, b.y, head, b.top, BEAM_CORE_W * sh.width * 0.5f);
@@ -384,16 +383,14 @@ void DrawBeam(const Beam& b, float now)
 		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
 		if (fl > 0.0f)
 		{
-			const Rgb warm = {255, 190, 120};
-			Colour(warm, 240.0f * fl);
+			Colour(RING_RED, 240.0f * fl);
 			Billboard(b.x, b.y, b.z + 30.0f, 380.0f);
 			Colour(BEAM_CORE, 255.0f * fl);
 			Billboard(b.x, b.y, b.z + 30.0f, 140.0f);
 		}
 		if (em > 0.0f)
 		{
-			const Rgb ember = {255, 90, 20};
-			Colour(ember, 255.0f * em);
+			Colour(BEAM_HALO, 255.0f * em);
 			Flat(b.x, b.y, b.z + 4.0f, 110.0f);
 		}
 		gEngfuncs.pTriAPI->End();
@@ -402,8 +399,7 @@ void DrawBeam(const Beam& b, float now)
 	if (sa > 0.0f && Use(s_iAdd, FR_BAND, kRenderTransAdd))
 	{
 		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
-		const Rgb shock = {255, 210, 160};
-		Colour(shock, 255.0f * sa);
+		Colour(RING_HOT, 255.0f * sa);
 		RingStrip(b.x, b.y, ShockRadius(age, b.blast) + 9.0f, 18.0f, nullptr, b.z + 2.0f, 0, 1, 1.0f);
 		gEngfuncs.pTriAPI->End();
 	}
@@ -413,7 +409,7 @@ void DrawPreview(float now)
 {
 	if (!s_bPreview || s_pvRing <= 0.0f)
 		return;
-	const Rgb amber = {255, 176, 48};
+	const Rgb red = RING_RED; // the commander's preview: the Lance's red, dashed and fainter than a strike's ring
 	if (Use(s_iShade, 0, kRenderTransAlpha))
 	{
 		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
@@ -424,7 +420,7 @@ void DrawPreview(float now)
 	if (Use(s_iAdd, FR_BAND, kRenderTransAdd))
 	{
 		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
-		Colour(amber, 230.0f);
+		Colour(red, 170.0f);
 		RingStrip(s_pv[0], s_pv[1], s_pvRing, 10.0f, nullptr, s_pv[2] + 4.0f, fmodf(now * 20.0f, 360.0f), 32, 0.6f);
 		gEngfuncs.pTriAPI->End();
 	}
@@ -458,8 +454,8 @@ void DrawBanner(h9st::Painter& pt, float left, float now)
 	pt.Fill(x, y + bh - s, bw, s, RING_HOT, 255);
 	char line[48];
 	snprintf(line, sizeof(line), "ORBITAL STRIKE  %.1f", left);
-	pt.Text(W / 2, y + 3 * s + 7 * s / 2, line, s, {255, 235, 230}, 255);
-	pt.Text(W / 2, y + bh - 3 * s - 7 * (s - 1) / 2, "LEAVE THE RED RING", s - 1, {255, 200, 190}, 255);
+	pt.Text(W / 2, y + 3 * s + 7 * s / 2, line, s, {255, 190, 184}, 255);
+	pt.Text(W / 2, y + bh - 3 * s - 7 * (s - 1) / 2, "LEAVE THE RED RING", s - 1, RING_HOT, 255);
 }
 
 void DrawPings(h9st::Painter& pt, float now)
