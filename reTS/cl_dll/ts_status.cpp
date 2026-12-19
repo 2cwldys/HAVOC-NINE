@@ -28,6 +28,7 @@
 #include "ts_weapon_info.h" // Set_ammo_count (the SrvSett id-2 shared call)
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_strategy_hud.h" // H9Strategy_Active: the credits box is the side's in Strategy
 #include "triangleapi.h"
 #include "player_info.h" // g_PlayerExtraInfo (team name)
 #include "vgui_TeamFortressViewport.h" // iTeamColors / iNumberOfTeamColors (team box color)
@@ -354,7 +355,10 @@ bool CHudTSStatus::Draw(float flTime)
 	}
 
 	// Free slots box at (136, SH-28): the count two digits wide, then "#HUD_Free_Slots"; red at 0.
+	// H9: 255 is "no limit" (mp.dll holds the count to a byte; a plugin that lifts the limit sets 999), and then there is no box: there is
+	// no count to show. The credits box takes its row.
 	int boxY = SH - 0x1c;
+	if (m_iSpace < 255)
 	{
 		FillRGBA(0x88, boxY, BOXW, 0x13, hr, hg, hb, 0x0f);
 		const bool lo = m_iSpace == 0;
@@ -362,9 +366,11 @@ bool CHudTSStatus::Draw(float flTime)
 		const int xEnd = TSHud_DrawNumber(0x90, boxY + 2, TSHN_DRAWZERO | TSHN_2DIGITS, m_iSpace, nr, ng, nb);
 		TSHud_DrawString(xEnd + 8, boxY, SW, CHudTextMessage::BufferedLocaliseTextString("#HUD_FreeSlots"), nr, ng, nb);
 	}
-
+	else
+		boxY += 0x14; // the credits box goes down into the free row
 	// Credits box above it when the GameMode byte is above 1 or the server runs the cash economy
 	// (SrvSett id 1): the cash five digits wide, then "#HUD_Credits"; red below 1000.
+	// H9: in Strategy nobody has cash of his own; ts_strategy sends the side's credit pool in TSCash, so the box says whose they are.
 	if (gHUD.m_iTeamplay > 1 || g_iTSUseCash != 0)
 	{
 		boxY -= 0x14;
@@ -372,7 +378,7 @@ bool CHudTSStatus::Draw(float flTime)
 		const bool lo = m_iCash < 1000;
 		const int nr = lo ? wR : halfR, ng = lo ? wG : halfG, nb = lo ? wB : halfB;
 		const int xEnd = TSHud_DrawNumber(0x88, boxY + 2, TSHN_DRAWZERO | TSHN_5DIGITS, m_iCash, nr, ng, nb);
-		TSHud_DrawString(xEnd + 8, boxY, SW, CHudTextMessage::BufferedLocaliseTextString("#HUD_Credits"), nr, ng, nb);
+		TSHud_DrawString(xEnd + 8, boxY, SW, H9Strategy_Active() ? "team credits" : CHudTextMessage::BufferedLocaliseTextString("#HUD_Credits"), nr, ng, nb);
 	}
 
 	return true;

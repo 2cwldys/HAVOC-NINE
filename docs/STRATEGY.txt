@@ -367,6 +367,10 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * The HUD strip shows: credits, then the net income a minute (income minus respawns, averaged over the
     last minute), then the number of refineries paying out of the number standing. For example:
     "2,840 cr  +612/min  Ref 4/5". In tickets mode the ticket count is added ("T 412").
+  * The game's own credits box (bottom left, TS's cash) shows the side's pool too, labelled "team credits": nobody has cash of his own
+    in Strategy, and the box saying "0 Credits" read as the commander's money being gone. ts_strategy sends the pool in the game's TSCash
+    each second (held to 32767). The free slots box under it is gone while the kits lift the carry limit (they set 999 free slots, which
+    the game library now sends as 255, "no limit", instead of the low byte, "231 free slots").
 
 
 5. BUILDINGS
@@ -1685,6 +1689,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     and on the other the map with every spawn the side has: each standing barracks, and each forward spawn
     (radio or APC). Closed ones are greyed, with the reason ("enemy near", "no charges", "no barracks").
   * The player clicks the spawn he wants, then Ready. The countdown to the next wave is shown.
+  * The wave's countdown ("RESPAWN WAVE IN 6s") and the list of who waits for it are shown to the dead who wait, and to nobody alive:
+    Strategy claims the match with TSM_MODE_NO_REINFORCE, so no "NEXT WAVE IN" banner and no Officer's waiting list stand over the
+    living players' screens.
   * DEFAULT: his last pick, if it is still open. Otherwise the open spawn NEAREST THE FRONT. The front is
     the open spawn closest to the zone the commander has marked, or, with no mark, the one closest to
     the nearest zone the side does not hold. A rally point the commander sets counts as the mark.
@@ -2022,7 +2029,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Global chat (say) is shown in the same window, each line in its sender's team colour (blue, red, or
     grey for a spectator), while cl_h9_teamchat_global is 1 (the default). At 0, the window holds team
     chat only, and global chat stays in the normal chat area.
-  * The window is shown only on h9_st_ maps.
+  * The window is used only on h9_st_ maps. It is ON THE SCREEN only while the player types in it (the say_team key) and for 10 seconds
+    after a line comes into it, as the chat area's lines fade; at all other times it is hidden, never a box standing open.
 
 15.5 Objective dots
   Small coloured dots drawn on the world, at screen positions, with the distance under each:
@@ -2181,9 +2189,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       RAZE      st_build     the side's buildings and frames with health and refund (or "razing: keep it"); at the truck only
   THE CONTEXT MENU (the use key; the ARP context menu's window, H9Ctx, for a game at _h9vgui 10)
   * A tap of E opens it on a teammate, an AI unit of the side, a finished building, a frame or a node; holding E on a frame or a
-    damaged building still builds and repairs. On a vehicle or the truck a tap still boards it (or opens the commander's view at the
-    truck): HOLDING E for st_menu_hold (0.4) seconds opens the menu instead (the press is held back until it is known to be a tap,
-    then given to the game). Holding E on open ground inside a zone opens the zone's.
+    damaged building still builds and repairs. On a teammate or a unit a hold opens it too (at st_menu_hold), and the crosshair need
+    only pass within 20 units of the body, with no wall between (a man is narrow, and one who moves slips off the crosshair). On a
+    vehicle or the truck a tap still boards it (or opens the commander's view at the truck): HOLDING E for st_menu_hold (0.4) seconds
+    opens the menu instead (the press is held back until it is known to be a tap, then given to the game). Every press the game itself
+    would board with counts as on the vehicle, the crosshair on it or not (within 64 of it and before the player, as the game's own use
+    key reaches), so a hold for the menu never boards. Holding E on open ground inside a zone opens the zone's.
   * What it offers:
       teammate      Heal (only when st_medpack_can_heal: the Medic's medpack, its charges in the note, st_medic.amxx)
       AI unit       the commander's orders to it: follow me, hold here, defend this spot, release (an RCBot teammate too)

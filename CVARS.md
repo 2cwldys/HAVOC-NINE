@@ -789,10 +789,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_map_pings` | `4` | pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none |
 | `st_menu` | `1` | 1: the Strategy window on the menu key and the context menus; 0: the chat commands and their menus only |
 | `st_menu_ctx` | `1` | 1: the use key's context menus on Strategy's things; 0: E as it was |
-| `st_menu_hold` | `0.4` | seconds of E held on a vehicle, the truck or open ground in a zone for its menu (a tap still boards) |
+| `st_menu_hold` | `0.4` | seconds of E held on a vehicle, the truck, open ground in a zone, a teammate or a unit for its menu (a tap still boards a vehicle) |
 | `st_menu_range` | `160` | how far from the eye a context menu's thing may be |
 | `st_menu_rate` | `12` | menu commands a player's game may send a second |
-| `st_menu_tap` | `0.3` | a press of E shorter than this is a tap |
+| `st_menu_tap` | `0.3` | a press of E shorter than this is a tap (on a building, a frame or a node; on a teammate or a unit any press opens it) |
 | `st_menu_wrist` | `1` | 1: the wrist comes up with the window (h9_anim on for the map) |
 
 #### st_radar

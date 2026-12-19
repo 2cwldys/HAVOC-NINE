@@ -478,6 +478,10 @@ static void CheckChat()
 
 	// the window: Strategy only as shipped; other team modes only with 2
 	CHECK(WindowWanted(1, true, true) && !WindowWanted(1, false, true) && WindowWanted(2, false, true) && !WindowWanted(2, false, false) && !WindowWanted(0, true, true));
+	// on the screen only while typing or just after a line: never a box standing open (the first in-game pictures had it in every frame)
+	CHECK(!WindowShown(true, false, -1.0f) && WindowShown(true, true, -1.0f) && WindowShown(true, false, 0.0f) && WindowShown(true, false, WINDOW_SHOW_SECS - 0.1f));
+	CHECK(!WindowShown(true, false, WINDOW_SHOW_SECS) && !WindowShown(true, false, 60.0f) && WindowShown(true, true, 60.0f));
+	CHECK(!WindowShown(false, true, 0.0f) && !WindowShown(false, false, 1.0f));
 
 	// the log: a message again right after itself is counted, and the rows carry the tag and the name
 	ChatLog log;

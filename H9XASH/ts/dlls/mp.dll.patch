@@ -1531,3 +1531,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : 81b04839f80c283c0bd1b0c45748301c
     mp.dll SHA256 : D89EA6E95355B2C368E7FED00CA4D91B8030FF05C89BFC91EB69D74F3375FA4E
+
+121. Strategy's smoke without black squares, and the free slots held to a byte (2026-12-19; docs\STRATEGY.txt 4.4; with client.dll
+   item 236; branch strategy-mode)
+   dlls/h9_vehicle.cpp: the vehicles' smoke (TE_SMOKE: a hit or burning vehicle, a cannon's muzzle, the artillery's blast, the
+   helicopter's fall) was sprites/black_smoke1.spr, TS's ADDITIVE sprite. The engine draws TE_SMOKE blended (kRenderTransAlpha, in a
+   grey of 20 to 35), and an additive sprite's black background is opaque that way: a black square round every puff, the first thing seen
+   in the first in-game Strategy pictures. It is now sprites/h9/st_smoke.spr (index alpha, tools\strategy\smoke_sprite.py), else HL's
+   steam1.spr.
+   dlls/player.cpp: TSSpace is a byte, and a plugin that lifts the carry limit sets 999 free slots (Strategy's kits, the match's
+   loadouts); WRITE_BYTE kept the low byte, "231 free slots", or after pickups any number down to a red 0. The count now goes out held to
+   0..255; 255 is "no limit" to the client (item 236), which then draws no free slots box.
+   NOT DEPLOYED BY THIS COMMIT: the next commit installs the mp.dll + client.dll pair built from this commit's tree.

@@ -5935,6 +5935,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (its size is cl_h9_arphud_ooc_wide, _lines
                                  and _msglines), titled [TEAM]; your say_team
                                  key types in it, Enter sends, Escape cancels.
+                                 It is on the screen only while you type and
+                                 for 10 seconds after a line comes into it.
                                  1: only in Strategy; 2: in every team mode
                                  too; 0: never (the chat as it always was).
                                  H9's client.dll; saved (docs\STRATEGY.txt
@@ -8029,9 +8031,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_menu_range             160        how far from the eye a context menu's
                                       thing may be
  st_menu_hold              0.4        seconds of E held on a vehicle, the
-                                      truck or open ground in a zone for its
-                                      menu (a tap still boards)
+                                      truck, open ground in a zone, a teammate
+                                      or a unit for its menu (a tap still
+                                      boards a vehicle)
  st_menu_tap               0.3        a press of E shorter than this is a tap
+                                      (on a building, a frame or a node; on a
+                                      teammate or a unit any press opens it)
  st_menu_rate              12         menu commands a player's game may send
                                       a second
  st_map_pings              4          pings a player may make on the Strategy

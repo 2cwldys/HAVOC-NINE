@@ -448,7 +448,9 @@ void LoadSprites()
 	if (s_bSprites)
 		return;
 	s_bSprites = true;
-	s_iSmoke = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/black_smoke1.spr");
+	// index alpha sprites only: a puff is drawn blended (kRenderTransAlpha), and an additive sprite's black background is opaque so
+	// (TS's black_smoke1.spr was a black square round every exhaust puff). mp.dll precaches st_smoke.spr (tools\strategy\smoke_sprite.py).
+	s_iSmoke = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/h9/st_smoke.spr");
 	if (!s_iSmoke)
 		s_iSmoke = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/steam1.spr");
 	s_iDust = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/steam1.spr");
@@ -456,7 +458,8 @@ void LoadSprites()
 		s_iDust = s_iSmoke;
 }
 
-void Puff(const V3& at, int sprite, float scale, float alpha, float life, float rise)
+// A puff of a white index-alpha sprite, blended, in the colour given (the sprite's alpha is its shape, the colour its tint).
+void Puff(const V3& at, int sprite, float scale, float alpha, float life, float rise, int r, int g, int b)
 {
 	if (!sprite)
 		return;
@@ -465,6 +468,9 @@ void Puff(const V3& at, int sprite, float scale, float alpha, float life, float 
 	TEMPENTITY* t = gEngfuncs.pEfxAPI->R_TempSprite(pos, dir, scale, sprite, kRenderTransAlpha, kRenderFxNone, alpha, life, FTENT_FADEOUT);
 	if (t)
 	{
+		t->entity.curstate.rendercolor.r = (unsigned char)r;
+		t->entity.curstate.rendercolor.g = (unsigned char)g;
+		t->entity.curstate.rendercolor.b = (unsigned char)b;
 		t->entity.curstate.framerate = 10;
 		t->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
 	}
@@ -927,7 +933,7 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 			V3 p = Make(ent->attachment[a][0], ent->attachment[a][1], ent->attachment[a][2]);
 			if (Len(Sub(p, origin)) > t.length || Len(p) < 1)
 				p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(-t.length / 2, 0, t.height * 0.6f));
-			Puff(p, s_iSmoke, gEngfuncs.pfnRandomFloat(0.25f, 0.4f), 0.35f, 1.2f, 35);
+			Puff(p, s_iSmoke, gEngfuncs.pfnRandomFloat(0.25f, 0.4f), 0.35f, 1.2f, 35, 64, 62, 58); // a dark exhaust grey
 		}
 	}
 	if (speed > DUST_SPEED && t.drive != DRIVE_AIR && now >= fx->nextDust) // (a helicopter has no wheels on the ground)
@@ -937,7 +943,7 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		GroundPoints(t, along, across);
 		const int i = gEngfuncs.pfnRandomLong(2, 3); // a rear wheel or the tracks' rear ends
 		const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(along[i] - 10, across[i], 6));
-		Puff(p, s_iDust, Clamp(0.3f + speed / 1200.0f, 0.3f, 0.8f), Clamp(speed / 900.0f, 0.12f, 0.4f), 1.4f, 20);
+		Puff(p, s_iDust, Clamp(0.3f + speed / 1200.0f, 0.3f, 0.8f), Clamp(speed / 900.0f, 0.12f, 0.4f), 1.4f, 20, 196, 176, 146); // the ground's dust
 	}
 }
 

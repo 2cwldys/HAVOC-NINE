@@ -900,13 +900,24 @@ inline Rgb NameColour(const ChatLine& c)
 	return SideColour(c.team);
 }
 
-// Whether the window is shown: on a Strategy map the server confirmed (cl_h9_teamchat 1 or 2), and in another team mode with cl_h9_teamchat 2
-// only (off as shipped: other modes look as they always have).
+// Whether the window is in use: on a Strategy map the server confirmed (cl_h9_teamchat 1 or 2), and in another team mode with cl_h9_teamchat 2
+// only (off as shipped: other modes look as they always have). In use, the chat goes to it and the say_team key types in it.
 inline bool WindowWanted(float cvar, bool strategy, bool teamMode)
 {
 	if (cvar < 0.5f)
 		return false;
 	return strategy || (teamMode && cvar >= 1.5f);
+}
+
+const float WINDOW_SHOW_SECS = 10.0f; // how long the window stays on the screen after a line comes into it (the chat area's own is 5 to 10)
+
+// Whether the window in use is on the screen: while the player types in it, and for WINDOW_SHOW_SECS after a line came into it (sinceLine,
+// seconds; below 0, no line yet this map). At all other times it is hidden, as the chat area's lines fade: it is never a box standing open.
+inline bool WindowShown(bool wanted, bool typing, float sinceLine)
+{
+	if (!wanted)
+		return false;
+	return typing || (sinceLine >= 0.0f && sinceLine < WINDOW_SHOW_SECS);
 }
 
 const int TYPE_LEN = 120; // characters one can type in it (Host_Say keeps 126 less the name)

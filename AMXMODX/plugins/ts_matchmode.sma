@@ -7464,10 +7464,14 @@ public plugin_cfg()
 	// validator replaces a name left blank with the literal word "empty" before anything here
 	// reads it, so a blank name never arrives blank: Create Game with the name box cleared
 	// produced a server called "empty" rather than one this names.
+	//
+	// "Half-Life" counts as unnamed too: it is the engine's own name for a server started with none (sv_init.c names it by the game
+	// library's description, and the game rules do not exist yet then, so reTS answers "Half-Life"). AMX Mod X's info message then said
+	// "Welcome to Half-Life" over the screen every few minutes (the first in-game Strategy pictures).
 	new host[64];
 	get_cvar_string("hostname", host, charsmax(host));
 	trim(host);
-	if (!host[0] || equali(host, "empty"))
+	if (!host[0] || equali(host, "empty") || equal(host, "Half-Life"))
 	{
 		set_cvar_string("hostname", "Havoc 9 Server");
 	}

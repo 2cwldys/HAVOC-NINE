@@ -3090,3 +3090,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
 
     client.dll MD5 : 0D3801BDCB67B46AA130111ED3947B4A
     client.dll SHA256 : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
+
+236. Strategy's first in-game pictures, fixed: the black squares, the team chat window, the bottom-left boxes (2026-12-19; docs\STRATEGY.txt
+   4.4, 15.4; with mp.dll change 121; branch strategy-mode)
+   h9_vehicle_view.cpp: the exhausts' puffs were sprites/black_smoke1.spr, TS's, an ADDITIVE sprite (texture format 1) drawn blended
+   (kRenderTransAlpha): its black background is opaque that way, a dark square round every puff. They are now sprites/h9/st_smoke.spr
+   (index alpha, made by tools\strategy\smoke_sprite.py; mp.dll precaches it), else HL's steam1.spr, each puff in its own colour (a dark
+   exhaust grey; the dust sandy). The rest of the squares were the server's TE_SMOKE (mp.dll change 121).
+   h9_teamchat.cpp: the [TEAM] window was a box standing open in every frame. It is now on the screen only while the player types in it
+   and for 10 seconds after a line comes into it (h9_strategy_calc.h WindowShown, tests\strategy_test.cpp); H9TeamChat_Rect gives its box
+   to the panels that keep clear of it.
+   ts_status.cpp: in Strategy the credits box says "team credits" (ts_strategy sends the side's pool in TSCash); the free slots box is not
+   drawn at 255, "no limit" (mp.dll change 121 holds the count to a byte: a lifted limit, 999, showed as "231 free slots").
+   NOT DEPLOYED BY THIS COMMIT: the next commit installs the mp.dll + client.dll pair built from this commit's tree.

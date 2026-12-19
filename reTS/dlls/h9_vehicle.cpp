@@ -193,7 +193,10 @@ void H9Vehicle_Precache()
 		if ((s_a.snd[i] = H9VehOnDisk(path)))
 			PRECACHE_SOUND((char*)s_sndNames[i]);
 	}
-	s_a.smoke = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/black_smoke1.spr") ? "sprites/black_smoke1.spr" : "sprites/steam1.spr"));
+	// TE_SMOKE draws its sprite blended (kRenderTransAlpha) in a dark grey, so the sprite must carry its own alpha (index alpha, as
+	// tools\strategy\smoke_sprite.py makes st_smoke.spr and as HL's steam1.spr is). TS's black_smoke1.spr is additive: blended, its
+	// black background was opaque, a black square round every puff (the first in-game Strategy pictures, 2026-12-19).
+	s_a.smoke = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/h9/st_smoke.spr") ? "sprites/h9/st_smoke.spr" : "sprites/steam1.spr"));
 	s_a.fire = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/afire.spr") ? "sprites/afire.spr" : "sprites/fire.spr"));
 	s_a.boom = PRECACHE_MODEL((char*)"sprites/zerogxplode.spr");
 	s_a.steam = H9VehOnDisk("sprites/steam1.spr") ? PRECACHE_MODEL((char*)"sprites/steam1.spr") : s_a.smoke; // an overheated engine's

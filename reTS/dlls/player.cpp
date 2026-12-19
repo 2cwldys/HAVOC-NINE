@@ -4588,7 +4588,11 @@ void CBasePlayer::UpdateClientData()
 
 		// TSSpace — the free carry slots. The original sends the MAINTAINED int at 0x548 directly
 		// (no clamp at the write); our slots derive from the arsenal, so the recompute IS the member.
-		const int freeSlots = TSPlayerFreeSlots(this);
+		// H9: the count goes out held to a byte's 0..255. A plugin that lifts the limit sets 999 free slots (ts_setuserslots: the kits of
+		// Strategy and the match's loadouts), and WRITE_BYTE kept only its low byte: "231 free slots", or after enough pickups a red 0.
+		// 255 is "no limit" to the client (ts_status.cpp), which then shows no free slots box.
+		int freeSlots = TSPlayerFreeSlots(this);
+		freeSlots = freeSlots < 0 ? 0 : (freeSlots > 255 ? 255 : freeSlots);
 		if (freeSlots != m_iClientTSSpace)
 		{
 			m_iClientTSSpace = freeSlots;

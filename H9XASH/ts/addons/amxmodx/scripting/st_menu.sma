@@ -10,11 +10,14 @@
  * Strategy map arp_menu passes on untouched: Apollo RP's menu is exactly what it was.
  *
  * THE CONTEXT MENU. The use key on a Strategy thing opens the ARP context menu's window (the user message H9Ctx, a game at _h9vgui 10):
- *   a teammate, an AI unit, a finished building, a node        a tap of E
+ *   a teammate, an AI unit                                     a tap of E, or a hold of it (st_menu_hold); the crosshair need only
+ *                                                              pass within 20 units of the body
+ *   a finished building, a node                                a tap of E
  *   a frame, or one of the side's damaged buildings            a tap of E (holding E builds and repairs, as before)
  *   a vehicle, the command truck                               holding E for st_menu_hold seconds (a tap boards it, or opens the
  *                                                              commander's view at the truck, as before: the press is held back
- *                                                              until it is known to be a tap, then given to the game)
+ *                                                              until it is known to be a tap, then given to the game); a press
+ *                                                              the game would board with, the crosshair off it, counts as on it
  *   open ground inside a zone                                  holding E
  * Its rows come from the plugins that know the thing (include\st_menu.inc); this plugin adds the seats of a vehicle, the heal of a
  * teammate (the Medic's medpack: st_medpack_can_heal and st_medpack_heal, st_medic.amxx, when it is loaded), the commander's orders to
@@ -51,7 +54,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_menu, so there is never any doubt which build is loaded.
-#define SM_BUILD "0.1-uipass"
+#define SM_BUILD "0.1-aimslack"
 
 #if !defined st_medpack_heal
 /** st_medic.amxx (the Medic's medpack): starts a heal of target by medic; 1 when it started. Unbound where st_medic is not loaded. */
@@ -117,6 +120,9 @@ native st_medpack_charges(id, &max = 0);
 #define MODE_CTX        2
 
 #define SM_IN_USE       32
+#define SM_AIM_SLACK    20.0    // a teammate's or a unit's body counts as aimed at when the line of sight passes this close to it
+#define SM_USE_RADIUS   64.0    // the game's own reach for the use key (reTS dlls\player.cpp, PlayerUse: PLAYER_SEARCH_RADIUS)
+#define SM_USE_DOT      0.7     // and its cone (VIEW_FIELD_NARROW)
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
 // by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
@@ -1853,6 +1859,17 @@ aim_target(id, &ent, &place)
 			return 0;
 		}
 	}
+	// the aim's slack: a teammate or a unit the line of sight passes close by, then a vehicle the game would board on this press
+	new kind = aim_body(id, side, eye, dir, range, ent);
+	if (kind)
+	{
+		return kind;
+	}
+	kind = aim_vehicle(id, side, eye, dir, ent);
+	if (kind)
+	{
+		return kind;
+	}
 	// a node near the point the eye met
 	new nodes = st_node_count();
 	for (new n = 1; n <= nodes; n++)
@@ -1885,6 +1902,149 @@ aim_target(id, &ent, &place)
 	return 0;
 }
 
+/// Nothing of Strategy's right under the crosshair: a living teammate or a unit of the side whose body the line of sight passes within
+/// SM_AIM_SLACK of (the nearest along it, in reach, with nothing solid between). A man is narrow, and one who moves takes the crosshair
+/// off him between the look and the press: the trace alone missed them often.
+aim_body(id, side, const Float:eye[3], const Float:dir[3], Float:range, &ent)
+{
+	if (side < 1)
+	{
+		return 0;
+	}
+	new best = 0, bestKind = 0, Float:bestT = range + 1.0;
+	new e = 0;
+	while ((e = engfunc(EngFunc_FindEntityInSphere, e, eye, range + 40.0)) > 0)
+	{
+		if (e == id || !pev_valid(e))
+		{
+			continue;
+		}
+		new kind = 0;
+		if (e <= g_maxplayers)
+		{
+			if (is_user_alive(e) && st_side(e) == side && pev(e, pev_owner) <= 0)
+			{
+				kind = ST_CTX_PLAYER;
+			}
+		}
+		else if (g_have_units && (pev(e, pev_flags) & FL_MONSTER) && pev(e, pev_deadflag) == DEAD_NO)
+		{
+			new s, order, groups, Float:pt[3];
+			if (st_unit_info(e, s, order, pt, groups) && s == side)
+			{
+				kind = ST_CTX_UNIT;
+			}
+		}
+		if (!kind)
+		{
+			continue;
+		}
+		// the body as three points up its middle: the hips, the chest, the head
+		new Float:mins[3], Float:maxs[3];
+		pev(e, pev_absmin, mins);
+		pev(e, pev_absmax, maxs);
+		for (new k = 0; k < 3; k++)
+		{
+			new Float:p[3], Float:off[3];
+			p[0] = (mins[0] + maxs[0]) * 0.5;
+			p[1] = (mins[1] + maxs[1]) * 0.5;
+			p[2] = mins[2] + (maxs[2] - mins[2]) * (0.35 + 0.25 * float(k));
+			off[0] = p[0] - eye[0];
+			off[1] = p[1] - eye[1];
+			off[2] = p[2] - eye[2];
+			new Float:t = off[0] * dir[0] + off[1] * dir[1] + off[2] * dir[2];
+			if (t <= 0.0 || t > range || t >= bestT)
+			{
+				continue;
+			}
+			new Float:px = off[0] - dir[0] * t, Float:py = off[1] - dir[1] * t, Float:pz = off[2] - dir[2] * t;
+			if (px * px + py * py + pz * pz > SM_AIM_SLACK * SM_AIM_SLACK)
+			{
+				continue;
+			}
+			new tr = create_tr2();
+			engfunc(EngFunc_TraceLine, eye, p, IGNORE_MONSTERS, id, tr);
+			new Float:frac;
+			get_tr2(tr, TR_flFraction, frac);
+			free_tr2(tr);
+			if (frac < 1.0)
+			{
+				continue;   // a wall between
+			}
+			best = e;
+			bestKind = kind;
+			bestT = t;
+		}
+	}
+	ent = best;
+	return bestKind;
+}
+
+/// A vehicle the game itself would board on this press (reTS dlls\player.cpp, PlayerUse: within SM_USE_RADIUS of the player, the nearest
+/// corner of its box inside SM_USE_DOT of where he looks), when the crosshair is not on it. A press the game turns into boarding must be
+/// held back like one on the vehicle, or a hold for its menu boarded it instead (the first in-game pictures: the artillery).
+aim_vehicle(id, side, const Float:eye[3], const Float:dir[3], &ent)
+{
+	new Float:me[3];
+	pev(id, pev_origin, me);
+	new best = 0, Float:bestDot = SM_USE_DOT;
+	new e = g_maxplayers;
+	while ((e = engfunc(EngFunc_FindEntityInSphere, e, me, SM_USE_RADIUS)) > 0)
+	{
+		if (!pev_valid(e))
+		{
+			continue;
+		}
+		new cls[32];
+		pev(e, pev_classname, cls, charsmax(cls));
+		if (!equal(cls, "h9_veh_", 7) || equal(cls, "h9_veh_shell") || equal(cls, "h9_veh_artyshell") || pev(e, pev_iuser3))
+		{
+			continue;   // not a vehicle, or a wreck
+		}
+		new Float:mins[3], Float:maxs[3], Float:los[3], Float:len = 0.0;
+		pev(e, pev_absmin, mins);
+		pev(e, pev_absmax, maxs);
+		for (new k = 0; k < 3; k++)
+		{
+			new Float:half = (maxs[k] - mins[k]) * 0.5;
+			new Float:v = mins[k] + half - eye[k];
+			// UTIL_ClampVectorToBox: the box's nearest corner, not its middle
+			if (v > half)
+			{
+				v -= half;
+			}
+			else if (v < -half)
+			{
+				v += half;
+			}
+			else
+			{
+				v = 0.0;
+			}
+			los[k] = v;
+			len += v * v;
+		}
+		len = floatsqroot(len);
+		if (len < 0.001)
+		{
+			best = e;   // the eye is inside its box
+			break;
+		}
+		new Float:dot = (los[0] * dir[0] + los[1] * dir[1] + los[2] * dir[2]) / len;
+		if (dot > bestDot)
+		{
+			best = e;
+			bestDot = dot;
+		}
+	}
+	if (!best)
+	{
+		return 0;
+	}
+	ent = best;
+	return (side >= 1 && best == st_truck_ent(side)) ? ST_CTX_TRUCK : ST_CTX_VEHICLE;
+}
+
 /// Whether a press of E on this kind is held back from the game until it is known to be a tap.
 bool:withheld_kind(kind)
 {
@@ -1895,6 +2055,13 @@ bool:withheld_kind(kind)
 bool:tap_kind(kind)
 {
 	return kind == ST_CTX_PLAYER || kind == ST_CTX_UNIT || kind == ST_CTX_BUILDING || kind == ST_CTX_FRAME || kind == ST_CTX_NODE;
+}
+
+/// Whether any press of E opens the menu, a tap or a hold of any length: a teammate or a unit, where holding E is nothing of the game's. A
+/// hold opens it at st_menu_hold as a vehicle's does; a press let go sooner opens it as it is let go, however long past st_menu_tap.
+bool:any_press_kind(kind)
+{
+	return kind == ST_CTX_PLAYER || kind == ST_CTX_UNIT;
 }
 
 public fw_cmdstart(id, uc, seed)
@@ -1939,8 +2106,8 @@ public fw_cmdstart(id, uc, seed)
 
 	if (g_press_at[id] > 0.0 && (buttons & SM_IN_USE) && !g_press_done[id])
 	{
-		// held long enough on a vehicle, the truck or open ground: its menu
-		if (g_withheld[id] && now - g_press_at[id] >= get_pcvar_float(g_cv_hold))
+		// held long enough on a vehicle, the truck or open ground (or a teammate, a unit): its menu
+		if ((g_withheld[id] || any_press_kind(g_press_kind[id])) && now - g_press_at[id] >= get_pcvar_float(g_cv_hold))
 		{
 			g_press_done[id] = true;
 			ctx_open(id, g_press_kind[id], g_press_ent[id], g_press_place[id]);
@@ -1961,7 +2128,7 @@ public fw_cmdstart(id, uc, seed)
 				g_old_buttons[id] = buttons | SM_IN_USE;
 				return FMRES_IGNORED;
 			}
-			if (tap_kind(g_press_kind[id]) && held < get_pcvar_float(g_cv_tap))
+			if (any_press_kind(g_press_kind[id]) || (tap_kind(g_press_kind[id]) && held < get_pcvar_float(g_cv_tap)))
 			{
 				ctx_open(id, g_press_kind[id], g_press_ent[id], g_press_place[id]);
 			}

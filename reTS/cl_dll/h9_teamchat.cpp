@@ -38,6 +38,7 @@ bool s_bShift;
 char s_typed[TYPE_LEN + 1];
 char s_level[64];
 bool s_bInited;
+float s_flLineAt = -1.0f; // the client's time the last line came into the window, -1 none this map
 
 inline int Max(int a, int b) { return a > b ? a : b; }
 inline int Round(float f) { return (int)(f + 0.5f); }
@@ -92,7 +93,19 @@ void CheckLevel()
 	snprintf(s_level, sizeof(s_level), "%s", level);
 	memset(&s_log, 0, sizeof(s_log));
 	s_bTyping = false;
+	s_flLineAt = -1.0f;
 }
+
+// Seconds since the last line came into the window, -1 for none (or a clock that went back: a new map's).
+float SinceLine()
+{
+	if (s_flLineAt < 0.0f)
+		return -1.0f;
+	const float since = gEngfuncs.GetClientTime() - s_flLineAt;
+	return since < 0.0f ? -1.0f : since;
+}
+
+bool s_bShown; // drawn this frame (H9TeamChat_Rect)
 
 class CH9TeamChatPanel : public CH9Surface
 {
@@ -240,10 +253,13 @@ public:
 	bool Draw(float flTime) override
 	{
 		CheckLevel();
+		s_bShown = false;
 		const bool up = WindowUp() && !TSHud_NoHud() && !gHUD.m_iIntermission && (!gViewPort || gViewPort->AllowedToPrintText());
 		if (!up)
-		{
 			s_bTyping = false;
+		// in use, it is on the screen only while typing and for a while after a line (docs\STRATEGY.txt 15.4), never a box standing open
+		if (!WindowShown(up, s_bTyping, SinceLine()))
+		{
 			if (s_pPanel)
 				s_pPanel->setVisible(false);
 			return true;
@@ -260,6 +276,7 @@ public:
 			s_bDirty = false;
 		}
 		s_pPanel->setVisible(true);
+		s_bShown = true;
 		return true;
 	}
 };
@@ -300,6 +317,7 @@ bool H9TeamChat_Take(const char* text, int clientIndex)
 	if (!route.window)
 		return false;
 	ChatAdd(s_log, line);
+	s_flLineAt = gEngfuncs.GetClientTime();
 	s_bDirty = true;
 	PlaySound("misc/talk.wav", 1);
 	return !route.chatArea;
@@ -361,6 +379,15 @@ bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
 	}
 	}
 	s_bDirty = true;
+	return true;
+}
+
+bool H9TeamChat_Rect(int& x, int& y, int& w, int& h)
+{
+	if (!s_bShown || !s_pPanel || !s_pPanel->isVisible())
+		return false;
+	s_pPanel->getPos(x, y);
+	s_pPanel->getSize(w, h);
 	return true;
 }
 
