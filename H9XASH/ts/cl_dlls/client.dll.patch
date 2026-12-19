@@ -3152,7 +3152,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    for its time (HudTextPanel; the same channel replaces, an unchanged line keeps its start). tests\stnote_test.cpp 660 checks.
    NOT DEPLOYED BY THIS COMMIT.
 
-261. The driver's prediction climbs ramps as the server does (2026-12-19; with mp.dll change 142; branch strategy-mode)
+261. The driver's prediction climbs ramps as the server does (2026-12-19; with mp.dll change 143 (its commit 382590e4 called it 142, which
+   change 142 of fff14455 already had); branch strategy-mode)
    dlls/h9_vehicle_move.h is compiled in: a ground surface (41 degrees or flatter) is no wall to the step's rays, and they lean with the
-   hull (mp.dll change 142 says why). The driver's own screen climbs where the server does.
+   hull (mp.dll change 143 says why). The driver's own screen climbs where the server does.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

@@ -363,7 +363,7 @@ static void TestWalls()
 	Expect(fabsf(left[0] - left[1]) < 25, what);
 }
 
-// ---- up surfaces: a map of brushes, solid to every trace as the engine's is (mp.dll change 142) ------------------------------------
+// ---- up surfaces: a map of brushes, solid to every trace as the engine's is (mp.dll change 143) ------------------------------------
 
 // A convex brush: the points with n.p <= d for each of its planes.
 struct Brush

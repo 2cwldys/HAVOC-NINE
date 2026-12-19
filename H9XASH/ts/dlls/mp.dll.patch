@@ -1604,8 +1604,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    time); ts_matchmode's mid-round loadouts still strip, and are covered by this.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
 
-142. Strategy's vehicles climb ramps and slopes: a ground surface is no wall (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item
+143. Strategy's vehicles climb ramps and slopes: a ground surface is no wall (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item
    261; branch strategy-mode)
+   (Its commit, 382590e4, called it change 142, a number change 142 of fff14455 had already taken.)
    The owner: "Vehicles often get stuck trying to go up surfaces". dlls/h9_vehicle_move.h: the step's rays ran level from the nose at a
    climb's height and the body's middle; up a ramp its own face rose into them within a step or two and, facing the move, was taken for a
    wall, and the flank's line (level, nose to tail) met the ramp and stopped the hull dead: every type stood at the foot of a 22-degree

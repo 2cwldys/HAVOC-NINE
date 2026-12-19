@@ -145,7 +145,7 @@ const float AGAINST = -0.001f;
 
 // A surface this upright (its normal's z at least this: 41 degrees or less; a brush edge's 45-degree bevel stays a wall) is ground,
 // the four points' to climb (Settle), never a wall the rays stop at. They stopped at every ramp: a ray at a climb's height ahead of the nose meets the ramp's rise within a step or
-// two, and the hull stood at its foot (mp.dll change 142). And the rays and the flanks' lines lean with the hull (its pitch and roll),
+// two, and the hull stood at its foot (mp.dll change 143). And the rays and the flanks' lines lean with the hull (its pitch and roll),
 // so that up a ramp they stay that high over its ground and do not run into it.
 const float FLOOR_Z = 0.75f;
 

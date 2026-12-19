@@ -989,7 +989,7 @@ guesses.
   Tests: dlls\tests\vehicle_move_test.cpp (head on, a side swipe, a truck parked at 45 degrees, a wreck
   met at a slant, hulls put in each other, the pivot beside another, the same body bit for bit among
   parked vehicles), heli_test.cpp (down onto a truck's roof, low into a tank).
-  UP SURFACES (mp.dll change 142, client.dll item 261): a vehicle stood at the foot of every ramp. Its rays run level, at a climb's
+  UP SURFACES (mp.dll change 143, client.dll item 261): a vehicle stood at the foot of every ramp. Its rays run level, at a climb's
   height and at its middle's, from its nose; up a slope the ground ahead rises into them within a step or two, and a ray that meets the
   slope's own face was taken for a wall (and the flank's line, run level from nose to tail, met the ramp too and stopped it dead). Now
   a surface 41 degrees or flatter (its normal's z at least 0.75) is ground, the four points' business, never a wall to the rays, the
