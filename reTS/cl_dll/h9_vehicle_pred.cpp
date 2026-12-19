@@ -38,12 +38,43 @@ float s_flLastRun = -1;
 
 bool On() { return s_bDriver && s_cvPredict && s_cvPredict->value != 0; }
 
+// A physent's vehicle: its type by its model's name (as pmove keeps it, cut to its name's size), TYPE_NONE for none; `wreck` when
+// it is the type's wreck model.
+int VehicleOfPhysent(const physent_t* pe, bool* wreck)
+{
+	static char s_names[TYPE_COUNT][2][sizeof(pe->name)];
+	static bool s_made;
+	if (!s_made)
+	{
+		s_made = true;
+		for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+			for (int k = 0; k < 2; k++)
+			{
+				const char* name = k ? TypeOf(i).wreck : TypeOf(i).model;
+				strncpy(s_names[i][k], name ? name : "", sizeof(pe->name) - 1);
+				s_names[i][k][sizeof(pe->name) - 1] = 0;
+			}
+	}
+	if (pe->player || strncmp(pe->name, "models/h9/strategy/st_", 22) != 0)
+		return TYPE_NONE;
+	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+		for (int k = 0; k < 2; k++)
+			if (s_names[i][k][0] && strcmp(pe->name, s_names[i][k]) == 0)
+			{
+				if (wreck)
+					*wreck = k == 1;
+				return i;
+			}
+	return TYPE_NONE;
+}
+
 // pmove's traces. The filters are plain functions: the vehicle they leave out is s_iEnt.
 int LeaveOutThings(physent_t* pe)
 {
 	// his own vehicle (where the last packet had it), and men on foot: players and monsters stop no vehicle (the server pushes
-	// them aside or runs them over, h9_vehicle.cpp)
-	return (pe->info == s_iEnt || pe->player != 0 || pe->movetype == MOVETYPE_STEP) ? 1 : 0;
+	// them aside or runs them over, h9_vehicle.cpp); nor any other vehicle or wreck: those are met hull against hull (Others),
+	// as the server meets them (mp.dll change 140, client.dll item 260)
+	return (pe->info == s_iEnt || pe->player != 0 || pe->movetype == MOVETYPE_STEP || VehicleOfPhysent(pe, nullptr) != TYPE_NONE) ? 1 : 0;
 }
 int LeaveOutAllButMap(physent_t* pe)
 {
@@ -79,6 +110,7 @@ struct PmWorld : World
 		float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
 		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 3, LeaveOutThings), to, tr); // hull 3: the large one, a 64 unit cube
 	}
+	int Others(const V3& at, float reach, Other* out, int max) override { return H9VehPred_Others(pm, s_iEnt, at, reach, out, max); }
 };
 
 int MsgState(const char* pszName, int iSize, void* pbuf)
@@ -113,6 +145,53 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 }
 
 } // namespace
+
+// The other vehicles and wrecks in pmove's physents, as the server's step meets them (h9_vehicle.cpp OthersNear): nearest first,
+// `self` left out. The helicopter's prediction asks it too (h9_heli_pred.cpp).
+int H9VehPred_Others(struct playermove_s* pm, int self, const V3& at, float reach, Other* out, int max)
+{
+	int n = 0;
+	float dist[MAX_OTHERS];
+	if (max > MAX_OTHERS)
+		max = MAX_OTHERS;
+	for (int i = 0; pm && i < pm->numphysent; i++)
+	{
+		const physent_t* pe = &pm->physents[i];
+		bool wreck = false;
+		const int type = pe->info == self || pe->solid == SOLID_NOT ? TYPE_NONE : VehicleOfPhysent(pe, &wreck);
+		if (type == TYPE_NONE)
+			continue;
+		const Type& t = TypeOf(type);
+		Other o;
+		o.origin = Make(pe->origin[0], pe->origin[1], pe->origin[2]);
+		o.yaw = Mod360(pe->angles[1]);
+		o.halfLength = t.length / 2;
+		o.halfWidth = t.width / 2;
+		o.height = t.height;
+		o.wreck = wreck;
+		o.mass = wreck ? WRECK_MASS : t.mass;
+		o.ent = pe->info;
+		const float d = sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y));
+		if (d > reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth) || fabsf(o.origin.z - at.z) > 512.0f)
+			continue;
+		int k;
+		if (n < max)
+			k = n++;
+		else if (d < dist[max - 1])
+			k = max - 1;
+		else
+			continue;
+		while (k > 0 && dist[k - 1] > d)
+		{
+			out[k] = out[k - 1];
+			dist[k] = dist[k - 1];
+			k--;
+		}
+		out[k] = o;
+		dist[k] = d;
+	}
+	return n;
+}
 
 void H9VehPred_Init()
 {

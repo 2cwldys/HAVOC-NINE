@@ -957,6 +957,35 @@ guesses.
   cl_h9_veh_debug 1 writes the prediction's state on the driver's HUD.
   NOT DONE: the guns are not predicted (no flash or sound before the server's); the turret's shot is the
   server's turret's; nothing compensates a gunner's lag against a moving target, as for any vehicle gun.
+  VEHICLE AGAINST VEHICLE (mp.dll change 140, client.dll item 260): every vehicle, wreck and helicopter
+  is met by another's step as the oriented box it truly is (length, width and height at its real heading),
+  not as the entity's box square to the map. That box holds the turned body, a third larger than the
+  hull at a slant: vehicles were stopped short of nothing visible, could not turn beside one another, and
+  a ray that started inside another's box saw nothing of it, so two that met at a slant or side by side
+  sank into each other and locked. Now:
+  - The step's traces of the map leave the vehicles out (the server: CH9Vehicle::ShouldCollide, only
+    while that step's own trace runs; the driver's client: pmove's filter, by the model's name), and the
+    step asks World::Others for the vehicles near it: the server keeps a list of every vehicle and wreck,
+    the client reads them from pmove's physents (where the last packet had them).
+  - The travel sweeps its hull against each of theirs (the separating axes of the two boxes, the heights
+    too: one on a bridge passes one in the ford under it) and stops a unit short; the rest of the move
+    goes along the face it met, as along a wall. Two met corner to corner with less than 40 units of
+    them across each other glance off sideways and drive on past (a side swipe), at a small cost.
+  - Mass: head on, a hull loses only the other's share of its speed (other / (own + other); all of it
+    against a wreck), and the rest of the move into it, by its own share, presses the other on: the
+    server moves that vehicle so far (CH9Vehicle::Pressed, up to what it meets, its heading and speed its
+    own). A tank pushes a buggy at a walk; a truck barely moves a tank. Ramming damage and the shove are
+    as before (CH9Vehicle::Ram).
+  - A turn may not put the hull deeper into another than it is; a turn out of one is allowed.
+  - Two found in each other (a shove, a spawn, a correction) part at up to 160 units a second, each by
+    its share of the depth (all of it from a wreck), never into the map: nothing stays wedged.
+  - The helicopter's cabin meets them too: it lands on a vehicle's roof and is stopped by a hull (it flew
+    through them). The engine's box stays what bullets, men on foot and the AI's sight meet.
+  - The driver's client steps the same contacts from where the last packet had the others; a push the
+    server gave another vehicle is corrected and eased (the predictor), as a shove is.
+  Tests: dlls\tests\vehicle_move_test.cpp (head on, a side swipe, a truck parked at 45 degrees, a wreck
+  met at a slant, hulls put in each other, the pivot beside another, the same body bit for bit among
+  parked vehicles), heli_test.cpp (down onto a truck's roof, low into a tank).
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)

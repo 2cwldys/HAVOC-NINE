@@ -64,6 +64,9 @@ struct CH9HeliWorld : World
 		UTIL_TraceHull(V(from), V(to), ignore_monsters, large_hull, skip, &in);
 		Take(in, tr);
 	}
+	// the ground vehicles and wrecks, hull against hull (h9_vehicle_move.h; mp.dll change 140): it lands on a roof, it is stopped by
+	// a hull, it no longer flies through them
+	int Others(const V3& at, float reach, Other* out, int max) override { return OthersNear(CBaseEntity::Instance(skip), at, reach, out, max); }
 };
 
 // The ceiling and the load, as the wire carries them (the pilot's client steps with the very same).

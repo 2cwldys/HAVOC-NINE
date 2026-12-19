@@ -3132,3 +3132,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    checks: the message, merges, rate, full stack, history, sounds, timing, wrap, icons, the column at 800x600 to 2560x1440 with the
    radar, a panel, the window and the top-down view); tests\render_stnote.cpp draws the previews.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+260. The driver's prediction meets other vehicles hull against hull, as the server does (2026-12-19; docs\STRATEGY.txt 8.10.3; with mp.dll
+   change 140; branch strategy-mode)
+   h9_vehicle_pred.cpp: pmove's filter leaves the vehicles and wrecks out of the step's traces (VehicleOfPhysent: a physent's model name,
+   as pmove keeps it, cut to its 32 bytes), and H9VehPred_Others gives the step the vehicles in pmove's physents as oriented boxes
+   (dlls/h9_vehicle_move.h Others), so the driver's own screen stops, slides and glances where the server does and no correction comes
+   for it. A push the server gave another vehicle is corrected and eased as a shove was. h9_heli_pred.cpp: the helicopter's prediction
+   asks the same (it lands on a roof, a hull stops it). Tests: dlls/tests/vehicle_move_test.cpp (the same body bit for bit among parked
+   vehicles on the server's kind of map and the client's).
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

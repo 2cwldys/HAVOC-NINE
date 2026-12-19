@@ -14,6 +14,7 @@
 #include "parsemsg.h"
 #include "h9_heli_move.h"
 #include "h9_heli_pred.h"
+#include "h9_vehicle_pred.h" // H9VehPred_Others: the vehicles it meets hull against hull (client.dll item 260)
 
 #include <string.h>
 
@@ -75,6 +76,7 @@ struct PmWorld : World
 		float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z};
 		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 3, LeaveOutAllButMap), to, tr); // hull 3: the large one, a 64 unit cube
 	}
+	int Others(const V3& at, float reach, Other* out, int max) override { return H9VehPred_Others(pm, s_iEnt, at, reach, out, max); } // client.dll item 260
 };
 
 int MsgState(const char* pszName, int iSize, void* pbuf)

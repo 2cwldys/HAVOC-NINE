@@ -78,14 +78,39 @@ struct Trace
 	int ent = 0; // whose it is to know (the server's entity, pmove's physent)
 };
 
+// Another vehicle near it (a wreck too): its hull as it truly stands, an oriented box. The engine keeps every vehicle as a box square
+// to the map that holds the turned body (FitBox), as much as a third larger than the hull at a slant; vehicles met each other's
+// such boxes, stopped short of nothing visible, could not turn beside each other, and a ray that started inside one saw nothing of
+// it, so that they sank in and locked (mp.dll change 140). So the map's traces (World::Line, Box) leave the vehicles out, and the
+// step meets them here, box against box (Sweep, Depth), the same on the server and on the driver's client.
+const int MAX_OTHERS = 16;
+const float WRECK_MASS = 1e6f; // a wreck moves for nobody: all of a push or a parting is the other's
+struct Other
+{
+	V3 origin = {0, 0, 0};     // its middle, on the ground (a helicopter's: under its skids)
+	float yaw = 0;
+	float halfLength = 0, halfWidth = 0, height = 0;
+	float mass = 1;            // tons (a wreck's WRECK_MASS)
+	float speed = 0;           // along its heading, units a second, + ahead (0: a wreck, a helicopter)
+	int ent = 0;               // whose it is (the server's entity, pmove's physent's index)
+	int side = 0;              // its team, 0 none
+	bool wreck = false;
+	bool piloted = false;      // the AI at its wheel drives it (the server's word; the client never needs it)
+};
+
 // What a step asks of the map. The vehicle itself and its crew are never hit.
 struct World
 {
 	virtual ~World() {}
-	// A line. `things`: all that is solid counts (other vehicles, props, men); else the map and its brushes alone (the ground).
+	// A line. `things`: all that is solid counts (props, men), but no vehicle; else the map and its brushes alone (the ground).
 	virtual void Line(const V3& from, const V3& to, bool things, Trace& tr) = 0;
-	// The large hull (a 64 unit cube about its middle), all that is solid.
+	// The large hull (a 64 unit cube about its middle), all that is solid but the vehicles.
 	virtual void Box(const V3& from, const V3& to, Trace& tr) = 0;
+	// The other vehicles and wrecks whose hull may come within `reach` of `at` across the floor (their middle within reach and their
+	// own half diagonal), at most `max`, nearest first or in any order the caller keeps the same on both ends.
+	virtual int Others(const V3& at, float reach, Other* out, int max) { return 0; }
+	// It pressed `o` along `by` (its share of a push, units): the server moves that vehicle so far, as its own step would.
+	virtual void Push(const Other& o, const V3& by) {}
 	// Whether what a corner's swing met is a man on foot, who is swept aside and stops nothing (the server sweeps him).
 	virtual bool Man(const Trace& tr, const Body& b) { return false; }
 	// Before the travel and after it: the server takes the men in its path out of the way (pushed, crushed), then puts them back.
@@ -116,6 +141,200 @@ inline float Scrub(float keep, float dt)
 // A surface stops a move that goes into it at all, however slightly (its normal against the way). The first pass took only those
 // met at more than six degrees, and a hull that grazed a wall flatter than that sank into it.
 const float AGAINST = -0.001f;
+
+// ---- hull against hull --------------------------------------------------------------------------------------------------------------
+
+const float SKIN = 1.0f;       // a moving hull stops this far from another
+const float UNSTICK = 160.0f;  // units a second two hulls found in each other part at (each its share, by mass)
+const float SLIP = 40.0f;      // two hulls met corner to corner with less than this of them across each other glance off sideways
+
+// An oriented box: its middle across the floor, its heading's cosine and sine, its half length and width, the heights it spans.
+struct Hull
+{
+	float x = 0, y = 0, c = 1, s = 0, hl = 0, hw = 0, z0 = 0, z1 = 0;
+};
+inline Hull HullAt(const V3& origin, float yaw, float hl, float hw, float z0, float z1)
+{
+	Hull h;
+	h.x = origin.x;
+	h.y = origin.y;
+	h.c = cosf(yaw * RAD);
+	h.s = sinf(yaw * RAD);
+	h.hl = hl;
+	h.hw = hw;
+	h.z0 = z0;
+	h.z1 = z1;
+	return h;
+}
+// a vehicle's own: from a little over the ground (a kerb under another's belly is no contact) to its top
+inline Hull HullOf(const Type& t, const V3& origin, float yaw) { return HullAt(origin, yaw, t.length / 2, t.width / 2, origin.z + 2, origin.z + t.height); }
+inline Hull HullOf(const Other& o) { return HullAt(o.origin, o.yaw, o.halfLength, o.halfWidth, o.origin.z, o.origin.z + o.height); }
+
+// Half the hull's extent along a direction across the floor.
+inline float Reach(const Hull& h, float nx, float ny) { return h.hl * fabsf(h.c * nx + h.s * ny) + h.hw * fabsf(h.s * nx - h.c * ny); }
+
+// The four directions that may part two boxes across the floor: each box's heading and its side.
+inline void Axes(const Hull& a, const Hull& b, float ax[4][2])
+{
+	ax[0][0] = a.c, ax[0][1] = a.s;
+	ax[1][0] = a.s, ax[1][1] = -a.c;
+	ax[2][0] = b.c, ax[2][1] = b.s;
+	ax[3][0] = b.s, ax[3][1] = -b.c;
+}
+
+// How deep `a` is in `b` (0: they are apart, by `grow` more than touching), and the way out of it for `a` (b's face or a's, across
+// the floor; with `up`, over or under it too, when that is the shortest way out).
+inline float Depth(const Hull& a, const Hull& b, V3& out, float grow = 0, bool up = false)
+{
+	out = Make(0, 0, 0);
+	const float zo = (a.z1 < b.z1 ? a.z1 : b.z1) - (a.z0 > b.z0 ? a.z0 : b.z0);
+	if (zo <= 0)
+		return 0;
+	float ax[4][2];
+	Axes(a, b, ax);
+	const float dx = b.x - a.x, dy = b.y - a.y;
+	float best = 1e30f;
+	for (int k = 0; k < 4; k++)
+	{
+		const float nx = ax[k][0], ny = ax[k][1];
+		const float d = dx * nx + dy * ny;
+		const float o = Reach(a, nx, ny) + Reach(b, nx, ny) + grow - fabsf(d);
+		if (o <= 0)
+			return 0;
+		if (o < best)
+		{
+			best = o;
+			out = d > 0 ? Make(-nx, -ny, 0) : Make(nx, ny, 0);
+		}
+	}
+	if (up && zo < best)
+	{
+		best = zo;
+		out = a.z0 + a.z1 >= b.z0 + b.z1 ? Make(0, 0, 1) : Make(0, 0, -1);
+	}
+	return best;
+}
+
+// The share of `move` that `a` makes before it comes within SKIN of `b` (1: it never does on this move), and the face it meets
+// (b's or its own, toward a). One already within SKIN of it is stopped at once (0) only by a move that goes further in: out of it
+// and along it, it goes free. With `up` the move climbs and sinks too, and a box may be met on its roof or its underside.
+inline float Sweep(const Hull& a, const V3& move, const Hull& b, V3& normal, bool up = false)
+{
+	normal = Make(0, 0, 0);
+	float ax[4][2];
+	Axes(a, b, ax);
+	const float dx = b.x - a.x, dy = b.y - a.y;
+	float enter = -1e30f, leave = 1e30f;
+	V3 face = Make(0, 0, 0);
+	for (int k = 0; k < 5; k++)
+	{
+		float s, r, v;
+		V3 n;
+		if (k < 4)
+		{
+			const float nx = ax[k][0], ny = ax[k][1];
+			s = dx * nx + dy * ny;
+			r = Reach(a, nx, ny) + Reach(b, nx, ny) + SKIN;
+			v = move.x * nx + move.y * ny;
+			n = s > 0 ? Make(-nx, -ny, 0) : Make(nx, ny, 0);
+		}
+		else
+		{
+			// the heights: across the floor alone they must overlap already (a hull on a bridge passes one in the ford under it)
+			s = (b.z0 + b.z1) * 0.5f - (a.z0 + a.z1) * 0.5f;
+			r = (a.z1 - a.z0) * 0.5f + (b.z1 - b.z0) * 0.5f + (up ? SKIN : 0.0f);
+			v = up ? move.z : 0.0f;
+			n = s > 0 ? Make(0, 0, -1) : Make(0, 0, 1);
+		}
+		if (fabsf(v) < 1e-6f)
+		{
+			if (fabsf(s) >= r)
+				return 1; // apart along it, and the move does not change that
+			continue;
+		}
+		float t0 = (s - r) / v, t1 = (s + r) / v;
+		if (t0 > t1)
+		{
+			const float tt = t0;
+			t0 = t1;
+			t1 = tt;
+		}
+		if (t0 > enter)
+		{
+			enter = t0;
+			face = n;
+		}
+		if (t1 < leave)
+			leave = t1;
+	}
+	if (enter > leave || enter >= 1 || leave <= 0)
+		return 1;
+	if (enter >= 0)
+	{
+		normal = face;
+		return enter;
+	}
+	// within SKIN of it already: any move that leaves the two apart goes (along it, out of it); one that would put it in is stopped
+	// against the face it would go in by (else the face it is least inside of)
+	Hull moved = a;
+	moved.x += move.x;
+	moved.y += move.y;
+	if (up)
+		moved.z0 += move.z, moved.z1 += move.z;
+	V3 in, out;
+	if (Depth(moved, b, in, 0, up) <= 0)
+		return 1;
+	Depth(a, b, out, SKIN, up);
+	normal = Dot(move, in) < 0 ? in : out;
+	if (Dot(move, normal) >= 0)
+	{
+		normal = Make(0, 0, 0);
+		return 1;
+	}
+	return 0;
+}
+
+// The other vehicles near a body for one step (World::Others), kept through the step.
+struct Near
+{
+	Other o[MAX_OTHERS];
+	int n = 0;
+};
+inline const Near* Gather(const Type& t, World& w, const V3& at, float move, Near& near)
+{
+	const float reach = sqrtf(t.length * t.length + t.width * t.width) * 0.5f + move + 48.0f;
+	near.n = w.Others(at, reach, near.o, MAX_OTHERS);
+	near.n = near.n < 0 ? 0 : (near.n > MAX_OTHERS ? MAX_OTHERS : near.n);
+	return near.n > 0 ? &near : nullptr;
+}
+
+// The share of a hull's loss against another that is its own, by their masses (all of it against a wreck).
+inline float OtherShare(const Type& t, const Other& o) { return o.wreck ? 1.0f : o.mass / (t.mass + o.mass); }
+
+// Whether the hull, at `from` with its heading, meets another vehicle on `move` before what `hit` already has: then `hit` is that one
+// (its face's normal, its ent) and `which` its place in `near`.
+inline bool MeetOthers(const Type& t, const Body& b, const V3& from, const V3& move, const Near* near, Trace& hit, int& which)
+{
+	if (!near)
+		return false;
+	const Hull a = HullOf(t, from, b.yaw);
+	bool met = false;
+	for (int i = 0; i < near->n; i++)
+	{
+		V3 n;
+		const float f = Sweep(a, move, HullOf(near->o[i]), n);
+		if (f >= 1 || f >= hit.fraction)
+			continue;
+		hit = Trace();
+		hit.fraction = f;
+		hit.normal = n;
+		hit.ent = near->o[i].ent;
+		hit.end = Add(from, Mul(move, f));
+		which = i;
+		met = true;
+	}
+	return met;
+}
 
 // Whether a flank of the hull, standing at `origin` with heading `yaw`, has something of the map in it: a line down the side
 // (`side` 1 right, -1 left) at the body's middle height, at nine tenths of the width (a wall scraped along is not in it) and 8 units
@@ -197,8 +416,20 @@ inline bool Blocked(const Type& t, World& w, const Body& b, const V3& from, cons
 // The corners are the very points Blocked's rays leave from (the whole length, 0.95 of the width): a turn never carries one of them
 // into a wall, so a ray never starts inside one. (The first pass swung corners at 0.95 of the length, and a hull turning against a
 // wall put its nose's corner in, whose ray then saw nothing: it walked in.)
-inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw)
+inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw, const Near* near = nullptr)
 {
+	// another vehicle: the turn may not put the hull deeper into it than it is (a turn out of it is let be, or two would lock)
+	if (near)
+	{
+		const Hull was = HullOf(t, b.origin, b.yaw), now = HullOf(t, b.origin, newYaw);
+		for (int i = 0; i < near->n; i++)
+		{
+			const Hull o = HullOf(near->o[i]);
+			V3 out;
+			if (Depth(now, o, out) > Depth(was, o, out) + 0.01f)
+				return true;
+		}
+	}
 	const float hl = t.length / 2, hw = t.width / 2 * 0.95f;
 	const float corners[4][2] = {{hl, hw}, {hl, -hw}, {-hl, hw}, {-hl, -hw}};
 	const float c0 = cosf(b.yaw * RAD), s0 = sinf(b.yaw * RAD), c1 = cosf(newYaw * RAD), s1 = sinf(newYaw * RAD);
@@ -228,14 +459,46 @@ inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw)
 	return false;
 }
 
-// One step's travel along the nose: up to what it meets, then along it (a wall met at a slant is slid along, and at a graze costs
-// next to no speed). True when it hit something.
-inline bool Travel(const Type& t, World& w, Body& b, float dt)
+// Hulls found in each other (a shove, a spawn, the other's own turn, a correction from the server) part: this one moves out of each
+// by its share of the depth (by mass: all of it from a wreck), at most UNSTICK a second, never into the map.
+inline void Unstick(const Type& t, World& w, Body& b, float dt, const Near* near)
 {
+	if (!near)
+		return;
+	const Hull a = HullOf(t, b.origin, b.yaw);
+	V3 push = Make(0, 0, 0);
+	for (int i = 0; i < near->n; i++)
+	{
+		V3 out;
+		const float d = Depth(a, HullOf(near->o[i]), out);
+		if (d > 0)
+			push = Add(push, Mul(out, d * OtherShare(t, near->o[i])));
+	}
+	const float length = Len(push), most = UNSTICK * dt;
+	if (length < 0.001f)
+		return;
+	if (length > most)
+		push = Mul(push, most / length);
+	Trace hit;
+	if (Blocked(t, w, b, b.origin, push, hit))
+		push = Mul(push, hit.fraction);
+	b.origin = Add(b.origin, push);
+}
+
+// One step's travel along the nose: up to what it meets, then along it (a wall met at a slant is slid along, and at a graze costs
+// next to no speed). Another vehicle met is the same but for its mass: it takes its share of the loss head on, and the rest of the
+// move into it, by this one's share, presses it on (World::Push: the server moves it). True when it hit something.
+inline bool Travel(const Type& t, World& w, Body& b, float dt, const Near* near = nullptr)
+{
+	Unstick(t, w, b, dt, near);
 	const V3 forward = Make(cosf(b.yaw * RAD), sinf(b.yaw * RAD), 0);
 	const V3 move = Mul(forward, b.mo.speed * dt);
 	Trace hit;
-	if (!Blocked(t, w, b, b.origin, move, hit))
+	int which = -1;
+	bool blocked = Blocked(t, w, b, b.origin, move, hit);
+	if (Len(move) > 0.001f && MeetOthers(t, b, b.origin, move, near, hit, which))
+		blocked = true;
+	if (!blocked)
 	{
 		b.origin = Add(b.origin, move);
 		return false;
@@ -245,16 +508,58 @@ inline bool Travel(const Type& t, World& w, Body& b, float dt)
 	w.Struck(hit, normal, b);
 	const float before = fabsf(b.mo.speed);
 	const float headOn = fabsf(Dot(Norm(move), normal));
-	b.mo.speed *= Scrub(1 - headOn * headOn, dt); // all of it into the wall head on, next to nothing at a graze
+	const float mass = which >= 0 ? OtherShare(t, near->o[which]) : 1.0f;
+	float share = mass;
 	// up to it, then what is left of the move along it
 	b.origin = Add(b.origin, Mul(move, hit.fraction));
 	V3 slide = Mul(move, 1 - hit.fraction);
+	const float into = -Dot(slide, normal);
 	slide = Sub(slide, Mul(normal, Dot(slide, normal)));
+	// another vehicle met corner to corner, the two across each other by less than SLIP: it glances off, sideways away from it, by as
+	// much of the move as that takes (two passing a hand's width too close slide by; they do not stop nose to nose)
+	if (which >= 0)
+	{
+		const Hull a = HullOf(t, b.origin, b.yaw), o = HullOf(near->o[which]);
+		const float lx = -normal.y, ly = normal.x; // across the face met
+		const float d = (o.x - a.x) * lx + (o.y - a.y) * ly;
+		const float across = Reach(a, lx, ly) + Reach(o, lx, ly) - fabsf(d);
+		const float left = Len(Mul(move, 1 - hit.fraction));
+		if (across > 0 && across < SLIP && left > 0.001f)
+		{
+			const float away = d > 0 ? -1.0f : 1.0f;
+			slide = Make(lx * away * fminf(left, across + SKIN), ly * away * fminf(left, across + SKIN), 0);
+			share *= (across / SLIP) * (across / SLIP); // a glance costs little
+		}
+	}
+	b.mo.speed *= Scrub(1 - headOn * headOn * share, dt); // all of it into the wall head on, next to nothing at a graze
 	Trace again;
-	if (Len(slide) > 0.01f && !Blocked(t, w, b, b.origin, slide, again))
+	int other = -1;
+	if (Len(slide) > 0.01f && !Blocked(t, w, b, b.origin, slide, again) && !MeetOthers(t, b, b.origin, slide, near, again, other))
 		b.origin = Add(b.origin, slide);
+	if (which >= 0 && !near->o[which].wreck && into > 0 && mass < 1)
+		w.Push(near->o[which], Mul(normal, -into * (1 - mass)));
 	w.Bumped(hit, before - fabsf(b.mo.speed));
 	return true;
+}
+
+// A body pressed along `by` by another vehicle (`pusher`, left out: it is behind the push): up to what it meets, the map or a third
+// vehicle, with no slide; its heading and speed are its own.
+inline void Nudge(const Type& t, World& w, Body& b, const V3& by, int pusher)
+{
+	if (!(Len(by) > 0.001f))
+		return;
+	Near list;
+	Gather(t, w, b.origin, Len(by), list);
+	int n = 0;
+	for (int i = 0; i < list.n; i++)
+		if (list.o[i].ent != pusher)
+			list.o[n++] = list.o[i];
+	list.n = n;
+	Trace hit;
+	int which = -1;
+	Blocked(t, w, b, b.origin, by, hit);
+	MeetOthers(t, b, b.origin, by, n ? &list : nullptr, hit, which);
+	b.origin = Add(b.origin, Mul(by, hit.fraction));
 }
 
 // Four traces down set the height, the pitch and the roll; with none on ground it falls. Returns how hard it landed (0: it did not).
@@ -312,16 +617,18 @@ inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float t
 	if (!(dt > 0))
 		return;
 	const float turn = Step(t, top, b.mo, in, b.pitch, b.grounded, in.stalled, dt);
+	Near list;
+	const Near* near = Gather(t, w, b.origin, fabsf(b.mo.speed) * dt, list);
 	if (fabsf(turn) > 0.0001f)
 	{
 		const float newYaw = Mod360(b.yaw + turn);
-		if (!TurnBlocked(t, w, b, newYaw))
+		if (!TurnBlocked(t, w, b, newYaw, near))
 			b.yaw = newYaw;
 		else if (t.drive == DRIVE_WHEELED)
 			b.mo.speed *= Scrub(0.5f, dt);
 	}
 	w.Clear(b, dt);
-	Travel(t, w, b, dt);
+	Travel(t, w, b, dt, near);
 	w.Cleared();
 	Settle(t, w, b, dt);
 }

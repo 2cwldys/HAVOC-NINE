@@ -52,6 +52,7 @@ struct Map : World
 {
 	V3 base = {0, 0, 0};
 	std::vector<Block> blocks;
+	std::vector<h9veh::Other> others; // ground vehicles and wrecks, met hull against hull (mp.dll change 140)
 	int lines = 0, boxes = 0;
 
 	explicit Map(V3 at = Make(0, 0, 0)) : base(at)
@@ -163,6 +164,14 @@ struct Map : World
 	{
 		boxes++;
 		Sweep(from, to, 32, tr);
+	}
+	int Others(const V3& at, float reach, h9veh::Other* out, int max) override
+	{
+		int n = 0;
+		for (const h9veh::Other& o : others)
+			if (n < max)
+				out[n++] = o;
+		return n;
 	}
 };
 
@@ -556,6 +565,60 @@ static void TestCrash()
 // nose's box met the roof at the full sink (the flare looked only under the middle) and that was charged as a wall struck: 550 of
 // its 1,050, and it hung there on its nose, neither landed nor flying. Now the assist flies by the lowest of its boxes, and a body
 // that comes down level on its belly stands there.
+// A parked truck and a tank: it comes down on the truck's roof and stands there, and flown low into the tank it is stopped at its
+// hull; before, its boxes met only the map, and it flew through every vehicle (mp.dll change 140, client.dll item 260).
+static void TestVehicles()
+{
+	printf("vehicles\n");
+	Map map;
+	const Type& truck = TypeOf(TYPE_TRUCK);
+	const Type& tank = TypeOf(TYPE_TANK);
+	h9veh::Other o;
+	o.origin = Add(map.base, Make(0, 3000, 0));
+	o.yaw = 0;
+	o.halfLength = truck.length / 2;
+	o.halfWidth = truck.width / 2;
+	o.height = truck.height;
+	o.mass = truck.mass;
+	o.ent = 7;
+	map.others.push_back(o);
+	o.origin = Add(map.base, Make(1500, -2000, 0));
+	o.yaw = 30;
+	o.halfLength = tank.length / 2;
+	o.halfWidth = tank.width / 2;
+	o.height = tank.height;
+	o.mass = tank.mass;
+	o.ent = 8;
+	map.others.push_back(o);
+	Pilot p(&map);
+	p.Hover(600);
+	p.b.origin = Add(map.base, Make(0, 3000, 600));
+	p.Fly(2, 0, 0);
+	p.all = Events();
+	for (int i = 0; i < 1200 && !p.b.grounded; i++)
+		p.Fly(0.01f, BTN_DUCK, 0);
+	p.Fly(2, 0, 0);
+	printf("  down onto the truck: %s at %.1f, landed at %.0f, struck %.0f\n", p.b.grounded ? "down" : "NOT down", p.Height(), p.all.landed, p.all.struck);
+	Expect(p.b.grounded && fabsf(p.Height() - truck.height) < 2, "it comes down on a truck's roof and stands there, not through it");
+	Expect(p.all.struck == 0, "and that is a landing, not a wall struck");
+	// low and level into the tank's flank
+	Pilot q(&map);
+	q.Hover(60);
+	q.b.origin = Add(map.base, Make(1500, -2600, 60));
+	q.Fly(1, 0, 90);
+	q.all = Events();
+	float deepest = 0;
+	for (int i = 0; i < 600; i++)
+	{
+		q.Fly(0.01f, BTN_FORWARD, 90);
+		const Hull cabin = HullAt(q.b.origin, q.b.yaw, TypeOf(TYPE_HELI).length / 2, TypeOf(TYPE_HELI).width / 2, q.b.origin.z, q.b.origin.z + TypeOf(TYPE_HELI).height * 0.75f);
+		V3 out;
+		deepest = Max(deepest, Depth(cabin, HullOf(map.others[1]), out));
+	}
+	printf("  low into the tank: struck %.0f, at %.0f %.0f, deepest %.2f\n", q.all.struck, q.b.origin.x - map.base.x, q.b.origin.y - map.base.y, deepest);
+	Expect(q.all.struck > 0 && q.all.ent == 8 && deepest < 1.5f, "flown low into a tank it strikes its hull and never enters it");
+}
+
 static void TestLedge()
 {
 	printf("a roof's edge\n");
@@ -1095,6 +1158,7 @@ int RunTests(int argc, char** argv)
 	TestLimits();
 	TestCrash();
 	TestLedge();
+	TestVehicles();
 	TestSame();
 	TestPredict(Make(0, 0, 0), "at the origin");
 	TestPredict(Make(30000, -30000, 2000), "at 30,000 -30,000 2,000");

@@ -16,3 +16,11 @@ void H9VehPred_PlayerMove(struct playermove_s* ppmove);   // HUD_PlayerMove, the
 bool H9VehPred_Pose(int ent, float origin[3], float angles[3], float* steer, float* speed);
 // for the debug line (cl_h9_veh_debug): commands the server has not answered, corrections so far, what is left of the last (units)
 bool H9VehPred_Debug(int* waiting, int* corrections, float* error);
+// The other vehicles and wrecks in pmove's physents but `self` (h9_vehicle_move.h World::Others), for this file's and the
+// helicopter's prediction: they are met hull against hull, as on the server (client.dll item 260).
+namespace h9veh
+{
+struct V3;
+struct Other;
+}
+int H9VehPred_Others(struct playermove_s* pm, int self, const h9veh::V3& at, float reach, h9veh::Other* out, int max);

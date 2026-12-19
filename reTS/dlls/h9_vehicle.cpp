@@ -480,6 +480,7 @@ public:
 	void TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDir, TraceResult* ptr, int bitsDamageType) override;
 	bool TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, float flDamage, int bitsDamageType) override;
 	void OnFreeEntPrivateData() override;
+	bool ShouldCollide(CBaseEntity* pOther) override;
 	void EXPORT VehThink();
 
 	// for the commands and the client's seat key
@@ -502,6 +503,8 @@ public:
 	unsigned Barred(CBasePlayer* pPlayer);
 	void SetDriver(int who);
 	void Shove(const Vector& impulse);
+	void Pressed(const V3& by, int pusher); // another vehicle's push (h9_vehicle_move.h World::Push): moved so far, up to what it meets
+	bool OtherOf(Other& o) const;           // its hull as another vehicle's step meets it
 	// the helicopter (DRIVE_AIR): its flight is h9_heli_move.h's, these are h9_heli_server.h's (docs/STRATEGY.txt 8.11)
 	bool IsAir() const { return T().drive == DRIVE_AIR; }
 	void AirSpawn();
@@ -705,6 +708,66 @@ static CH9Vehicle* VehicleOf(CBaseEntity* pEntity)
 	return static_cast<CH9Vehicle*>(pEntity);
 }
 
+// ---- the vehicles on the map, for hull against hull (h9_vehicle_move.h Others; mp.dll change 140) ------------------------------------
+// Every vehicle and wreck, as it spawned (a handle each: a removed one drops out). A step's own traces leave them out (s_pTracing,
+// ShouldCollide), so the engine's boxes square to the map stop nothing of another vehicle's; the step meets their true hulls instead.
+#define H9VEH_LIST 128
+static EHANDLE s_vehList[H9VEH_LIST];
+static int s_nVehList = 0;
+static CBaseEntity* s_pTracing = NULL; // the vehicle whose step's trace runs now: no other vehicle is in it
+
+static void ListVehicle(CBaseEntity* pVehicle)
+{
+	int n = 0;
+	for (int i = 0; i < s_nVehList; i++)
+	{
+		CBaseEntity* p = s_vehList[i];
+		if (p && p != pVehicle)
+			s_vehList[n++] = p;
+	}
+	if (n < H9VEH_LIST)
+		s_vehList[n++] = pVehicle;
+	for (int i = n; i < s_nVehList; i++)
+		s_vehList[i] = NULL;
+	s_nVehList = n;
+}
+
+// The vehicles whose hulls may come within `reach` of `at`, but `self`'s, nearest first (h9_vehicle_move.h World::Others).
+static int OthersNear(const CBaseEntity* self, const V3& at, float reach, Other* out, int max)
+{
+	int n = 0;
+	float dist[MAX_OTHERS];
+	if (max > MAX_OTHERS)
+		max = MAX_OTHERS;
+	for (int i = 0; i < s_nVehList; i++)
+	{
+		CH9Vehicle* p = VehicleOf(s_vehList[i]);
+		Other o;
+		if (!p || p == self || !p->OtherOf(o))
+			continue;
+		const float d = sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y));
+		if (d > reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth) || fabsf(o.origin.z - at.z) > 512.0f)
+			continue;
+		// nearest first; past max the farthest drops out
+		int k;
+		if (n < max)
+			k = n++;
+		else if (d < dist[max - 1])
+			k = max - 1;
+		else
+			continue;
+		while (k > 0 && dist[k - 1] > d)
+		{
+			out[k] = out[k - 1];
+			dist[k] = dist[k - 1];
+			k--;
+		}
+		out[k] = o;
+		dist[k] = d;
+	}
+	return n;
+}
+
 bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 {
 	const char* key = pkvd->szKeyName;
@@ -771,6 +834,7 @@ void CH9Vehicle::Spawn()
 	SET_MODEL(edict(), t.model);
 	pev->movetype = MOVETYPE_NONE; // it moves itself, in its think
 	pev->solid = SOLID_BBOX;
+	ListVehicle(this);
 	pev->takedamage = DAMAGE_YES;
 	pev->team = (m_iSide == 1 || m_iSide == 2) ? m_iSide : 0;
 	pev->sequence = t.seqIdle >= 0 ? t.seqIdle : 0;
@@ -1315,6 +1379,34 @@ void CH9Vehicle::Shove(const Vector& impulse)
 	pev->nextthink = gpGlobals->time;
 }
 
+// The engine's filter (ts_worldgun.cpp ShouldCollide, asked of what a trace touches): another vehicle's step's own traces pass
+// through this one, which that step meets hull against hull (h9_vehicle_move.h). Everything else meets its box as ever.
+bool CH9Vehicle::ShouldCollide(CBaseEntity* pOther)
+{
+	return !(s_pTracing && pOther == s_pTracing);
+}
+
+// Its hull as another vehicle's step meets it: true while it is on the map (a wreck too, until it is gone).
+bool CH9Vehicle::OtherOf(Other& o) const
+{
+	if (pev->solid == SOLID_NOT || (pev->flags & FL_KILLME) || m_iType == TYPE_NONE)
+		return false;
+	const Type& t = T();
+	o = Other();
+	o.origin = W(pev->origin);
+	o.yaw = m_flYaw;
+	o.halfLength = t.length / 2;
+	o.halfWidth = t.width / 2;
+	o.height = t.height;
+	o.wreck = m_bWreck;
+	o.mass = m_bWreck ? WRECK_MASS : t.mass;
+	o.speed = m_bWreck || IsAir() ? 0.0f : m_mo.speed;
+	o.ent = ENTINDEX(ENT(pev));
+	o.side = (int)pev->team;
+	o.piloted = m_pilot.state == PILOT_DRIVE;
+	return true;
+}
+
 // ---- damage ------------------------------------------------------------------------------------------------------------------------
 
 void CH9Vehicle::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDir, TraceResult* ptr, int bitsDamageType)
@@ -1571,14 +1663,27 @@ struct CH9VehWorld : World
 	void Line(const V3& from, const V3& to, bool things, Trace& tr) override
 	{
 		TraceResult in;
+		s_pTracing = v; // no vehicle in it: they are met hull against hull (Others)
 		UTIL_TraceLine(V(from), V(to), things ? dont_ignore_monsters : ignore_monsters, v->edict(), &in);
+		s_pTracing = NULL;
 		Take(in, tr);
 	}
 	void Box(const V3& from, const V3& to, Trace& tr) override
 	{
 		TraceResult in;
+		s_pTracing = v;
 		UTIL_TraceHull(V(from), V(to), dont_ignore_monsters, large_hull, v->edict(), &in);
+		s_pTracing = NULL;
 		Take(in, tr);
+	}
+	int Others(const V3& at, float reach, Other* out, int max) override { return OthersNear(v, at, reach, out, max); }
+	void Push(const Other& o, const V3& by) override
+	{
+		Trace who;
+		who.ent = o.ent;
+		CH9Vehicle* p = VehicleOf(Hit(who));
+		if (p && p != v)
+			p->Pressed(by, v->entindex());
 	}
 	// a man by a corner is swept aside, not a wall
 	bool Man(const Trace& tr, const Body& b) override
@@ -1797,6 +1902,20 @@ void CH9Vehicle::Ram(CH9Vehicle* pOther, const Vector& normal)
 	TakeDamage(pOther->pev, pTheirs ? pTheirs->pev : pOther->pev, toMe, DMG_CRUSH);
 	pOther->Shove(-normal * (closing * T().mass / (T().mass + pOther->T().mass)));
 	Emit(edict(), CHAN_BODY, SND_HIT, 1.0f, ATTN_NORM, 80 + RANDOM_LONG(0, 15));
+}
+
+// Another vehicle's push (World::Push): moved along `by` up to what it meets (the map, a third vehicle), heading and speed kept.
+// The driver's client hears of it in the next H9VehSt and eases to it, as from a shove.
+void CH9Vehicle::Pressed(const V3& by, int pusher)
+{
+	if (m_bWreck || IsAir() || m_bDeployed || !(Len(by) > 0.01f))
+		return;
+	Body b = GetBody();
+	CH9VehWorld world(this);
+	Nudge(T(), world, b, by, pusher);
+	UTIL_SetOrigin(pev, V(b.origin));
+	FitBox();
+	pev->nextthink = gpGlobals->time;
 }
 
 // The ground under it where it stands (a spawn, a wreck): four traces down set the height, the pitch and the roll.

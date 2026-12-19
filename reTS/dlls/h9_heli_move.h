@@ -319,6 +319,11 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 	V3 left = Mul(b.vel, dt);
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	const V3 up = Apply(rot, Make(0, 0, 1));
+	// the ground vehicles and wrecks near it, met hull against hull (h9_vehicle_move.h Sweep): the cabin's box at its heading, from
+	// the skids to the top of the cabin (the map's traces leave the vehicles out)
+	const Type& self = TypeOf(TYPE_HELI);
+	Near list;
+	const Near* near = Gather(self, w, b.origin, Len(left), list);
 	for (int bump = 0; bump < 3; bump++)
 	{
 		const float length = Len(left);
@@ -336,6 +341,23 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 				continue;
 			hit = tr;
 			which = i;
+		}
+		if (near)
+		{
+			const Hull cabin = HullAt(b.origin, b.yaw, self.length / 2, self.width / 2, b.origin.z, b.origin.z + self.height * 0.75f);
+			for (int i = 0; i < near->n; i++)
+			{
+				V3 n;
+				const float f = Sweep(cabin, left, HullOf(near->o[i]), n, true);
+				if (f >= hit.fraction)
+					continue;
+				hit = Trace();
+				hit.fraction = f;
+				hit.normal = n;
+				hit.ent = near->o[i].ent;
+				hit.end = Add(b.origin, Mul(left, f));
+				which = n.z > 0.5f ? 0 : 1; // a roof under it is ground for its skids; a side is a wall
+			}
 		}
 		b.origin = Add(b.origin, Mul(left, hit.fraction));
 		if (hit.fraction >= 1)

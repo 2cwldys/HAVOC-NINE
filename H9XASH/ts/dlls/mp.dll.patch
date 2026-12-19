@@ -1560,3 +1560,23 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    st_buggy 8, st_arty 201 ahead of the hull's origin, at rest): they agree, so the flash and smoke now come out of the drawn muzzle.
    dlls/tests/vehicle_test.cpp TestController (286 checks pass; the old wrap gives byte 255 for 30 degrees right, the check wants 106).
    NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.
+
+140. Strategy's vehicles meet each other hull against hull: no more sinking in and locking (2026-12-19; docs\STRATEGY.txt 8.10.3; with
+   client.dll item 260; branch strategy-mode)
+   The owner, from a gameplay video: "Vehicles seem to easily get stuck in each other". The cause: a vehicle's step met another vehicle
+   through the engine's traces, against the entity's box square to the map (FitBox), which holds the turned body and is up to a third
+   larger than the hull at a slant. So one stopped short of nothing visible, could not turn beside another, and a ray that started
+   inside the other's box saw nothing of it (start-solid rays are passed by): side by side or met at a slant they sank in (33 units deep
+   in the test's side swipe) and then locked, since every ray out of the box ignored it and every turn hit it; nothing ever parted them.
+   dlls/h9_vehicle_move.h: Other, Hull, Depth, Sweep, MeetOthers, Unstick, Nudge, Gather; World::Others and World::Push. The step's
+   travel sweeps its oriented hull against each nearby vehicle's (separating axes, the heights too), stops a unit short and slides along
+   what it met; corner to corner with less than 40 units across each other they glance off sideways; head on a hull loses only the other's
+   mass share of its speed and presses the other on by its own share (the server moves it); a turn may not deepen an overlap; two found in
+   each other part at up to 160 units a second, each by its share (all of it from a wreck), never into the map.
+   dlls/h9_vehicle.cpp: a list of every vehicle and wreck (ListVehicle, OthersNear); CH9Vehicle::ShouldCollide leaves every vehicle out of
+   another's step's own traces (and only those: bullets, men on foot, the AI's sight and the AI gunner still meet the box); OtherOf;
+   Pressed (a push, up to what it meets). dlls/h9_heli_move.h, h9_heli_server.h: the helicopter's cabin meets them too (it flew through
+   them): it lands on a roof, a hull stops it.
+   dlls/tests/vehicle_move_test.cpp TestHulls (297 checks pass; the same seven cases against the old step fail 9 of 13: sunk 33 deep side
+   by side, 66 and 107 never parted, a wreck entered, no push), heli_test.cpp TestVehicles (141 pass), vehicle_test 286, vehicle_drive_test 69.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

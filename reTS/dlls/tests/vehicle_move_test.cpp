@@ -45,7 +45,10 @@ struct Wall
 struct Map : World
 {
 	std::vector<Wall> walls;
-	int lines = 0, boxes = 0, struck = 0, bumped = 0, landed = 0, cleared = 0;
+	std::vector<Other> others; // other vehicles and wrecks, met hull against hull (the map's traces leave them out, as the server's do)
+	int lines = 0, boxes = 0, struck = 0, bumped = 0, landed = 0, cleared = 0, pushes = 0;
+	V3 pushed = {0, 0, 0}; // what it pressed the others along, all told
+	int struckEnt = 0;     // whose the last thing struck was
 	float shove = 0; // added to the speed at the next Clear (another vehicle's ram, which no client foresees)
 
 	Map()
@@ -163,8 +166,25 @@ struct Map : World
 		boxes++;
 		Sweep(from, to, 32, tr);
 	}
+	int Others(const V3& at, float reach, Other* out, int max) override
+	{
+		int n = 0;
+		for (const Other& o : others)
+			if (n < max && sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y)) <= reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth))
+				out[n++] = o;
+		return n;
+	}
+	void Push(const Other& o, const V3& by) override
+	{
+		pushes++;
+		pushed = Add(pushed, by);
+	}
 	void Clear(const Body& b, float dt) override { cleared++; }
-	void Struck(const Trace& tr, const V3& normal, Body& b) override { struck++; }
+	void Struck(const Trace& tr, const V3& normal, Body& b) override
+	{
+		struck++;
+		struckEnt = tr.ent;
+	}
 	void Bumped(const Trace& tr, float lost) override { bumped++; }
 	void Landed(float hit) override { landed++; }
 };
@@ -341,6 +361,221 @@ static void TestWalls()
 	char what[160];
 	snprintf(what, sizeof(what), "into a wall at twenty degrees for a second, the speed left is the same at 50 and at 250 commands a second (%.0f, %.0f)", left[0], left[1]);
 	Expect(fabsf(left[0] - left[1]) < 25, what);
+}
+
+// ---- vehicle against vehicle (mp.dll change 140, client.dll item 260) --------------------------------------------------------------
+
+static Other AsOther(const Type& t, const Body& b, int ent, bool wreck = false)
+{
+	Other o;
+	o.origin = b.origin;
+	o.yaw = b.yaw;
+	o.halfLength = t.length / 2;
+	o.halfWidth = t.width / 2;
+	o.height = t.height;
+	o.mass = wreck ? WRECK_MASS : t.mass;
+	o.speed = wreck ? 0 : b.mo.speed;
+	o.ent = ent;
+	o.wreck = wreck;
+	return o;
+}
+
+// How deep two hulls are in each other (0 apart), and the gap between them when they are apart (the widest parting along any of the
+// four directions; negative when they are in each other).
+static float Overlap(const Type& ta, const Body& a, const Type& tb, const Body& b)
+{
+	V3 out;
+	return Depth(HullOf(ta, a.origin, a.yaw), HullOf(AsOther(tb, b, 0)), out);
+}
+static float Gap(const Type& ta, const Body& a, const Type& tb, const Body& b)
+{
+	const Hull h = HullOf(ta, a.origin, a.yaw), o = HullOf(AsOther(tb, b, 0));
+	float ax[4][2];
+	Axes(h, o, ax);
+	float gap = -1e9f;
+	for (int k = 0; k < 4; k++)
+	{
+		const float d = (o.x - h.x) * ax[k][0] + (o.y - h.y) * ax[k][1];
+		gap = Max(gap, fabsf(d) - Reach(h, ax[k][0], ax[k][1]) - Reach(o, ax[k][0], ax[k][1]));
+	}
+	return gap;
+}
+
+// Two vehicles, each stepped through its own map that has the other in it, each push carried out on the other as the server does
+// (Nudge); `bStill` keeps the second where it is but for the pushes (parked, or a wreck: then never pushed).
+struct Two
+{
+	const Type& ta;
+	const Type& tb;
+	Map wa, wb;
+	Body a, b;
+	bool bWreck = false, bStill = false;
+	float worst = 0;
+	float firstGap = 1e9f; // the gap when the first struck it
+	Two(const Type& t1, const Type& t2, const V3& at1, float yaw1, const V3& at2, float yaw2) : ta(t1), tb(t2)
+	{
+		Place(ta, wa, a, at1, yaw1);
+		Place(tb, wb, b, at2, yaw2);
+	}
+	void Step(int keysA, int keysB, float dt)
+	{
+		wa.others.assign(1, AsOther(tb, b, 2, bWreck));
+		const V3 before = wa.pushed;
+		const int struck = wa.struck;
+		DriveStep(ta, wa, a, InputOf(keysA, true, false), TypeTop(ta), dt);
+		if (wa.struck > struck && firstGap > 1e8f)
+			firstGap = Gap(ta, a, tb, b);
+		const V3 by = Sub(wa.pushed, before);
+		if (Len(by) > 0 && !bWreck)
+		{
+			wb.others.assign(1, AsOther(ta, a, 1));
+			Nudge(tb, wb, b, by, 1);
+		}
+		if (!bStill && !bWreck)
+		{
+			wb.others.assign(1, AsOther(ta, a, 1));
+			const V3 was = wb.pushed;
+			DriveStep(tb, wb, b, InputOf(keysB, true, false), TypeTop(tb), dt);
+			const V3 back = Sub(wb.pushed, was);
+			if (Len(back) > 0)
+			{
+				wa.others.assign(1, AsOther(tb, b, 2));
+				Nudge(ta, wa, a, back, 2);
+			}
+		}
+		worst = Max(worst, Overlap(ta, a, tb, b));
+	}
+};
+
+static void TestHulls()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Type& truck = TypeOf(TYPE_TRUCK);
+	const Type& apc = TypeOf(TYPE_APC);
+	const float dt = 0.01f;
+	char what[200];
+	// head on: a tank and a truck drive at each other
+	{
+		Two two(tank, truck, Make(0, 0, 0), 0, Make(700, 0, 0), 180);
+		for (int i = 0; i < 300; i++)
+			two.Step(BTN_FORWARD, BTN_FORWARD, dt);
+		snprintf(what, sizeof(what), "head on: the two hulls never sink into each other (deepest %.2f)", two.worst);
+		Expect(two.worst < 1.5f, what);
+		snprintf(what, sizeof(what), "head on: they meet nose to nose, at the hulls themselves (gap %.1f when they struck)", two.firstGap);
+		Expect(two.firstGap < 6.0f && two.firstGap > -1.5f && two.wa.struckEnt == 2, what);
+		snprintf(what, sizeof(what), "head on: the heavy tank presses the light truck back more than the truck presses it (%.0f against %.0f)",
+			Len(two.wa.pushed), Len(two.wb.pushed));
+		Expect(two.wa.pushes > 0 && Len(two.wa.pushed) > Len(two.wb.pushed), what);
+		// then the tank backs, pivots and drives on past: nothing wedged
+		for (int i = 0; i < 100; i++)
+			two.Step(BTN_BACK, BTN_JUMP, dt);
+		for (int i = 0; i < 120; i++)
+			two.Step(BTN_MOVELEFT, BTN_JUMP, dt);
+		float most = 0;
+		for (int i = 0; i < 800; i++)
+		{
+			two.Step(BTN_FORWARD | (i > 150 && i < 260 ? BTN_MOVERIGHT : 0), BTN_JUMP, dt);
+			most = Max(most, two.a.origin.x - two.b.origin.x);
+		}
+		snprintf(what, sizeof(what), "head on: the tank backs, turns and drives on past the truck (%.0f past it), never in it (%.2f)", most, two.worst);
+		Expect(most > 150 && two.worst < 1.5f, what);
+	}
+	// a side swipe: a tank and an APC pass each other converging, and slide along
+	{
+		Two two(tank, apc, Make(0, 0, 0), 0, Make(900, 150, 0), 182);
+		for (int i = 0; i < 400; i++)
+			two.Step(BTN_FORWARD, BTN_FORWARD, dt);
+		snprintf(what, sizeof(what), "side swipe: the hulls never sink into each other (deepest %.2f)", two.worst);
+		Expect(two.worst < 1.5f, what);
+		snprintf(what, sizeof(what), "side swipe: they slide along and past each other (tank at %.0f, APC at %.0f) at speed (%.0f, %.0f)", two.a.origin.x,
+			two.b.origin.x, two.a.mo.speed, two.b.mo.speed);
+		Expect(two.a.origin.x > two.b.origin.x + 200 && two.a.mo.speed > TypeTop(tank) * 0.4f && two.b.mo.speed > TypeTop(apc) * 0.4f, what);
+	}
+	// a truck parked across the way at 45 degrees: the tank stops at its hull, not at the box square to the map that holds it
+	{
+		Two two(tank, truck, Make(0, 0, 0), 0, Make(700, 0, 0), 45);
+		two.bStill = true;
+		for (int i = 0; i < 300; i++)
+			two.Step(BTN_FORWARD, 0, dt);
+		snprintf(what, sizeof(what), "a truck parked at a slant: struck at its hull (gap %.1f), never sunk into (%.2f), and pressed on by the heavier tank",
+			two.firstGap, two.worst);
+		Expect(two.firstGap < 6.0f && two.firstGap > -1.5f && two.worst < 1.5f && two.wa.pushes > 0, what);
+	}
+	// a wreck met at a slant: slid along, never pushed, never entered
+	{
+		Two two(tank, apc, Make(650, 60, 0), 12, Make(900, 260, 0), 0);
+		two.bWreck = true;
+		const V3 wreck = two.b.origin;
+		for (int i = 0; i < 500; i++)
+			two.Step(BTN_FORWARD, 0, dt);
+		snprintf(what, sizeof(what), "a wreck met at a slant: slid along it (to x %.0f), never pressed (%d), never sunk into (%.2f)", two.a.origin.x,
+			two.wa.pushes, two.worst);
+		Expect(two.a.origin.x > 1300 && two.wa.pushes == 0 && two.worst < 1.5f && Len(Sub(two.b.origin, wreck)) < 0.001f && two.wa.struckEnt == 2, what);
+	}
+	// two hulls found in each other (a shove, a correction) part, each its share, in a fraction of a second, and stay parted
+	{
+		Two two(tank, tank, Make(0, 0, 0), 0, Make(0, 150, 0), 20);
+		const float was = Overlap(tank, two.a, tank, two.b);
+		for (int i = 0; i < 100; i++)
+			two.Step(BTN_JUMP, BTN_JUMP, dt);
+		const float now = Overlap(tank, two.a, tank, two.b);
+		snprintf(what, sizeof(what), "two tanks put in each other (%.0f deep) part within a second (%.2f), each moving its share (%.0f, %.0f)", was, now,
+			Len(two.a.origin), Len(Sub(two.b.origin, Make(0, 150, 0))));
+		Expect(was > 20 && now < 0.5f && Len(two.a.origin) > 5 && Len(Sub(two.b.origin, Make(0, 150, 0))) > 5, what);
+		// a tank in a wreck moves out of it alone
+		Two in(tank, truck, Make(0, 0, 0), 0, Make(100, 120, 0), 30);
+		in.bWreck = true;
+		const V3 wreck = in.b.origin;
+		for (int i = 0; i < 200; i++)
+			in.Step(BTN_JUMP, 0, dt);
+		snprintf(what, sizeof(what), "a tank put in a wreck moves out of it alone (%.2f left), the wreck stays", Overlap(tank, in.a, truck, in.b));
+		Expect(Overlap(tank, in.a, truck, in.b) < 0.5f && Len(Sub(in.b.origin, wreck)) < 0.001f, what);
+	}
+	// alongside another, a hand's width off: the pivot toward it is refused; backed clear, it turns
+	{
+		Two two(tank, tank, Make(0, 0, 0), 0, Make(0, tank.width + 5, 0), 0);
+		two.bStill = true;
+		for (int i = 0; i < 100; i++)
+			two.Step(BTN_MOVELEFT, 0, dt);
+		snprintf(what, sizeof(what), "alongside another tank the pivot toward it is refused (turned %.1f), nothing entered (%.2f)", AngleDiff(two.a.yaw, 0),
+			two.worst);
+		Expect(fabsf(AngleDiff(two.a.yaw, 0)) < 6 && two.worst < 1.5f, what);
+		for (int i = 0; i < 150; i++)
+			two.Step(BTN_BACK, 0, dt);
+		for (int i = 0; i < 100; i++)
+			two.Step(BTN_MOVELEFT, 0, dt);
+		snprintf(what, sizeof(what), "backed clear of it, it pivots (turned %.1f)", AngleDiff(two.a.yaw, 0));
+		Expect(AngleDiff(two.a.yaw, 0) > 30 && two.worst < 1.5f, what);
+	}
+	// the same drive among parked vehicles is the same body, bit for bit, on the server's kind of map and the client's
+	{
+		ServerMap server;
+		Map client;
+		Body sa, cb;
+		Place(apc, server, sa, Make(0, 0, 0), 0);
+		Place(apc, client, cb, Make(0, 0, 0), 0);
+		Body parked[3];
+		const V3 at[3] = {Make(600, 50, 0), Make(300, -500, 0), Make(-400, 300, 0)};
+		for (int k = 0; k < 3; k++)
+		{
+			Place(truck, server, parked[k], at[k], 30.0f + k * 50);
+			server.others.push_back(AsOther(truck, parked[k], 10 + k, k == 2));
+		}
+		client.others = server.others;
+		bool same = true;
+		int hits = 0;
+		for (int i = 0; i < 3000 && same; i++)
+		{
+			const Input in = InputOf(Keys(i, 5), true, false);
+			const float step = Msec(i) * 0.001f;
+			DriveStep(apc, server, sa, in, TypeTop(apc), step);
+			DriveStep(apc, client, cb, in, TypeTop(apc), step);
+			same = Bits(sa, cb);
+			hits = server.struck;
+		}
+		snprintf(what, sizeof(what), "among parked vehicles the server's step and the client's give the same body, bit for bit (%d strikes)", hits);
+		Expect(same && hits > 0, what);
+	}
 }
 
 // ---- the wire, the keys, the tag ---------------------------------------------------------------------------------------------------
@@ -845,6 +1080,7 @@ int main()
 {
 	TestSameStep();
 	TestWalls();
+	TestHulls();
 	TestWire();
 	TestEngineOut();
 	TestPrediction();
