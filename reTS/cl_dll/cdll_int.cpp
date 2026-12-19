@@ -281,12 +281,18 @@ void DLLEXPORT HUD_Frame(double time)
 	GetClientVoiceMgr()->Frame(time);
 	TSEmitter_Frame(time); // client.dll HUD_Frame -> FUN_1003ab40: the map's ts_emitter effects
 	H9Travel_Frame(); // H9: the ship this player is aboard leaves for another server (h9_travel.cpp)
-	H9CtxAnim_Frame(); // H9: the contextual animations (h9_ctxanim.cpp)
+	// H9: the three frame hooks below ask the engine for the local player; at the menu, while connecting or after a disconnect the
+	// engine has no client entities and prints "CL_GetLocalPlayer: client entities are not initialized yet" for every call
+	const bool h9InGame = gEngfuncs.GetMaxClients() > 0 && gEngfuncs.GetEntityByIndex(0) != nullptr;
+	if (h9InGame)
+		H9CtxAnim_Frame(); // H9: the contextual animations (h9_ctxanim.cpp)
 	H9Keys_Frame(); // H9 key layouts: a mode that has ended lets go of the keys it holds (h9_keymap.cpp)
-	H9RallySnd_Frame(); // H9 rally mode: the engine loops, the squeal and the backfire of the cars (h9_rallysnd.cpp)
+	if (h9InGame)
+		H9RallySnd_Frame(); // H9 rally mode: the engine loops, the squeal and the backfire of the cars (h9_rallysnd.cpp)
 	{
 		extern void H9Snd_Frame();
-		H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
+		if (h9InGame)
+			H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
 	}
 	h9customvgui::Frame(); // H9: h9_customvgui, the console colour and a line when it changes (h9_customvgui.h)
 	gHUD.m_TSPowerUp.InterpolateSlow((float)time); // 0x10055ae0, the slow factor's easing

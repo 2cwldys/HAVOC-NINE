@@ -3181,3 +3181,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_heli_pred.cpp LeaveOutAllButMapAndBuildings: pmove's traces keep the map and the boxes with an st_ model that is no vehicle's
    (h9_vehicle_pred.cpp H9VehPred_IsVehicle), so the pilot's own screen stops where the server's flight does.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+330. No more "CL_GetLocalPlayer: client entities are not initialized yet" spam in the console (2026-12-19; branch strategy-mode)
+   cdll_int.cpp HUD_Frame: H9CtxAnim_Frame, H9RallySnd_Frame and H9Snd_Frame each ask the engine for the local player every frame; at the
+   menu, while connecting and after a disconnect the engine has no client entities and warns on every call. They run only while
+   GetMaxClients() > 0 and entity 0 exists.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
