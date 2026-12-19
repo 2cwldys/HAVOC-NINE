@@ -223,6 +223,10 @@ void H9Vgui_SafeArea(int& x0, int& y0, int& x1, int& y1);
 // draws it, CHudTSMessage::Draw puts TS's own top notices beneath it.
 int H9Vgui_StackBottom();
 
+// H9: the rects (x y w h) of what the H9 VGUI shows this frame: the notices, the server panels and the skinned menu. Up to max; returns
+// how many. The Strategy notices (h9_stnote.cpp) keep their column clear of them.
+int H9Vgui_ShownRects(int (*out)[4], int max);
+
 // LOOK (protocol 5): what the server says of the name TS draws over a player the crosshair is on (green for a teammate, red for anyone
 // else). The H9Look message (ts_matchmode) carries two flags: the teammate's name is left out because the server shows the teammate as a
 // plaque of its own (a notice in the slot "aim": his class, his health), and every name is left out (a roleplay map: Apollo RP says who
