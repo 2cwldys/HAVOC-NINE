@@ -363,7 +363,10 @@ MSHost_Strategy; docs\STRATEGY.txt) msscript gives ts_strategy.amxx what its AI 
  * ORDERS to a point, for a faction soldier: msscript_soldier_order <soldier> move|attack|defend <x> <y> <z> [leash]. move: it goes, and
    fights back only (a player who hurt it; what its own AI sees it still fights); attack: it fights everything on its way; defend: it holds
    the point from the start. Within 96 of the point the order is done, and it holds the point: it fights only within the leash of it (600)
-   and walks back. follow, stay and free end the order. board and unload answer "not yet" (Strategy's M3).
+   and walks back. follow, stay and free end the order. SEATS (item 72; docs\STRATEGY.txt 8.10.10): board <vehicle> [dies]
+   hides the soldier in a reTS vehicle while reTS drives it for it (h9_veh_aidriver): not seen, not solid, no damage, no fighting; it
+   dies with a wreck (dies 1, the default) or is put out beside it; unload <x> <y> <z> [leash] puts it out at the point, holding it; any
+   other order puts it out beside its vehicle first.
  * MONSTERS AT A POINT (plugin\place.cpp): msscript_monster_at <monster> <x> <y> <z> [tag] [leash] puts one of the map's loaded monsters on
    the floor under the point; msscript_monster_at_end <tag|*> sends a tag's off; the cvar msscript_monsters_alive counts the living ones
    by tag ("A:3;B:2"). Its body: noise1 ms_placed, iuser3 the tag's number. At most 48. They fight whom their race fights: both teams'

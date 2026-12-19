@@ -1,0 +1,809 @@
+/***
+*  h9_vehicle_drive.h -- the AI's driving of a Strategy vehicle (docs/STRATEGY.txt 8.10.10): the map's drive net, the way over it, and
+*  the pilot that turns a way into the driver's keys.
+*
+*  No engine here. The server (dlls/h9_vehicle.cpp) and the test (dlls/tests/vehicle_drive_test.cpp) run this one file, so a pilot drives
+*  the same in the test's made-up map as on a server, through the very step a human driver's commands take (h9_vehicle_move.h DriveStep):
+*  the pilot only presses W, S, A, D and jump, a fiftieth of a second at a time, as a player does.
+*    - DriveNet: a map's points and links (maps/<map>_drive.txt, else msscript's net for the map, addons/msscript/mutants/<map>.txt; the
+*      same lines: "spot|way <x> <y> <z>" and "link <a> <b>", the points numbered from 1), the nearest point to a place through a grid,
+*      and the shortest way between two points (A*, by the length of the links);
+*    - Way: the points a pilot follows, from where it stood to the goal, the straight runs of the net's lattice made one;
+*    - Sense: what the pilot asks of the map ahead of it (the floor under a point, water there, a line free of the map): the server
+*      answers with the engine's traces, the test with its map;
+*    - Pilot and PilotStep: the keys for one step. It follows the way by a point some way ahead on it (farther the faster it goes),
+*      steers for that point (a tracked hull pivots when it faces far off; a wheeled one sets its wheels for the turn the point needs,
+*      and backs round when the point is behind it), keeps a speed the way's next bends, the way's end and the trouble ahead allow,
+*      looks ahead a few times a second for a drop, water or a wall in its path and stops short of it or steers round it, backs off
+*      and tries again when it stands still while it should move, and asks for a new way when that fails too.
+*
+*  THE PILOT'S STATES: OFF (no pilot: the driver's own keys), DRIVE (on its way), ARRIVED (at the goal: it stands, braked), HOLD (told to
+*  stand), STUCK (it backed off and asked again and still cannot go: it stands), NOWAY (no way over the net to the goal: it stands).
+***/
+#pragma once
+
+#include "h9_vehicle_move.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <vector>
+
+namespace h9veh
+{
+
+enum
+{
+	PILOT_OFF,
+	PILOT_DRIVE,
+	PILOT_ARRIVED,
+	PILOT_HOLD,
+	PILOT_STUCK,
+	PILOT_NOWAY
+};
+
+const int MAX_WAY = 160;            // points of a way (the net's straight runs are one, so a way across the largest map is far fewer)
+const float NET_CELL = 512.0f;      // the grid the nearest point is looked for through
+const float PILOT_ARRIVE = 160.0f;  // within this of its goal (across the floor) it is there, unless told otherwise
+const float PILOT_SENSE = 0.1f;     // seconds between two looks ahead at speed (twice that while slow)
+const float PILOT_STALL = 2.5f;     // seconds with no move of PILOT_MOVED while it should go, before it backs off
+const float PILOT_MOVED = 48.0f;    // what counts as a move for the stall's clock
+const float PILOT_BACK = 1.4f;      // seconds it backs off for
+const int PILOT_BACKS = 4;          // back-offs with no headway before it asks for a new way
+const int PILOT_REPLANS = 2;        // new ways asked for with no headway before it is stuck
+const float PILOT_HEADWAY = 160.0f; // what counts as headway: the way left shorter by this
+
+inline float Dist2D(const V3& a, const V3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+inline float Bearing(const V3& from, const V3& to) { return Mod360(atan2f(to.y - from.y, to.x - from.x) / RAD); }
+
+// ---- the net ---------------------------------------------------------------------------------------------------------------------------
+
+struct DriveNet
+{
+	std::vector<V3> pts;
+	std::vector<int> first, links; // point i's links are links[first[i] .. first[i + 1])
+	// the grid: cell c's points are cellPts[cellFirst[c] .. cellFirst[c + 1])
+	float x0 = 0, y0 = 0;
+	int gw = 0, gh = 0;
+	std::vector<int> cellFirst, cellPts;
+	// A*'s own, kept between searches
+	mutable std::vector<float> g;
+	mutable std::vector<int> came, mark, heap;
+	mutable int stamp = 0;
+
+	void Clear()
+	{
+		pts.clear();
+		first.clear();
+		links.clear();
+		cellFirst.clear();
+		cellPts.clear();
+		gw = gh = 0;
+	}
+	bool Empty() const { return pts.empty(); }
+	int Count() const { return (int)pts.size(); }
+
+	// The lines of a net file: "spot|way <x> <y> <z> ..." a point, "link <a> <b>" (from 1) a link both ways; anything else is passed by.
+	// False when it holds no point.
+	bool Parse(const char* text, int len)
+	{
+		Clear();
+		std::vector<int> la, lb;
+		int at = 0;
+		while (at < len)
+		{
+			int end = at;
+			while (end < len && text[end] != '\n')
+				end++;
+			char line[160];
+			int n = end - at < (int)sizeof(line) - 1 ? end - at : (int)sizeof(line) - 1;
+			memcpy(line, text + at, n);
+			line[n] = 0;
+			at = end + 1;
+			const char* p = line;
+			while (*p == ' ' || *p == '\t')
+				p++;
+			if (!strncmp(p, "spot ", 5) || !strncmp(p, "way ", 4))
+			{
+				p += p[0] == 's' ? 5 : 4;
+				char* q;
+				const float x = strtof(p, &q);
+				const float y = strtof(q, &q);
+				const float z = strtof(q, &q);
+				pts.push_back(Make(x, y, z));
+			}
+			else if (!strncmp(p, "link ", 5))
+			{
+				char* q;
+				const long a = strtol(p + 5, &q, 10);
+				const long b = strtol(q, &q, 10);
+				la.push_back((int)a - 1);
+				lb.push_back((int)b - 1);
+			}
+		}
+		if (pts.empty())
+			return false;
+		const int np = (int)pts.size();
+		std::vector<int> count(np + 1, 0);
+		for (size_t i = 0; i < la.size(); i++)
+			if (la[i] >= 0 && la[i] < np && lb[i] >= 0 && lb[i] < np && la[i] != lb[i])
+			{
+				count[la[i]]++;
+				count[lb[i]]++;
+			}
+		first.assign(np + 1, 0);
+		for (int i = 0; i < np; i++)
+			first[i + 1] = first[i] + count[i];
+		links.assign(first[np], 0);
+		std::vector<int> fill(first.begin(), first.end() - 1);
+		for (size_t i = 0; i < la.size(); i++)
+			if (la[i] >= 0 && la[i] < np && lb[i] >= 0 && lb[i] < np && la[i] != lb[i])
+			{
+				links[fill[la[i]]++] = lb[i];
+				links[fill[lb[i]]++] = la[i];
+			}
+		// the grid
+		float x1 = pts[0].x, y1 = pts[0].y;
+		x0 = pts[0].x;
+		y0 = pts[0].y;
+		for (const V3& v : pts)
+		{
+			x0 = v.x < x0 ? v.x : x0;
+			y0 = v.y < y0 ? v.y : y0;
+			x1 = v.x > x1 ? v.x : x1;
+			y1 = v.y > y1 ? v.y : y1;
+		}
+		gw = (int)((x1 - x0) / NET_CELL) + 1;
+		gh = (int)((y1 - y0) / NET_CELL) + 1;
+		std::vector<int> per(gw * gh + 1, 0);
+		for (const V3& v : pts)
+			per[CellOf(v.x, v.y)]++;
+		cellFirst.assign(gw * gh + 1, 0);
+		for (int c = 0; c < gw * gh; c++)
+			cellFirst[c + 1] = cellFirst[c] + per[c];
+		cellPts.assign(np, 0);
+		std::vector<int> put(cellFirst.begin(), cellFirst.end() - 1);
+		for (int i = 0; i < np; i++)
+			cellPts[put[CellOf(pts[i].x, pts[i].y)]++] = i;
+		return true;
+	}
+
+	int CellOf(float x, float y) const
+	{
+		int cx = (int)((x - x0) / NET_CELL), cy = (int)((y - y0) / NET_CELL);
+		cx = cx < 0 ? 0 : (cx >= gw ? gw - 1 : cx);
+		cy = cy < 0 ? 0 : (cy >= gh ? gh - 1 : cy);
+		return cy * gw + cx;
+	}
+
+	// The point nearest a place across the floor (within `within`, and `up` above or below it), that has a link; -1 none.
+	int Nearest(const V3& at, float within, float up = 512.0f) const
+	{
+		if (pts.empty())
+			return -1;
+		const int reach = (int)(within / NET_CELL) + 1;
+		int cx = (int)((at.x - x0) / NET_CELL), cy = (int)((at.y - y0) / NET_CELL);
+		int best = -1;
+		float bestD = within;
+		for (int y = cy - reach; y <= cy + reach; y++)
+			for (int x = cx - reach; x <= cx + reach; x++)
+			{
+				if (x < 0 || y < 0 || x >= gw || y >= gh)
+					continue;
+				const int c = y * gw + x;
+				for (int k = cellFirst[c]; k < cellFirst[c + 1]; k++)
+				{
+					const int i = cellPts[k];
+					if (first[i + 1] == first[i] || fabsf(pts[i].z - at.z) > up)
+						continue;
+					const float d = Dist2D(pts[i], at);
+					if (d < bestD)
+					{
+						bestD = d;
+						best = i;
+					}
+				}
+			}
+		return best;
+	}
+
+	// The shortest way from point a to point b over the links (A*, the straight line its guess): the points into out, a first, b last.
+	// Returns how many; 0 when b cannot be reached from a.
+	int Path(int a, int b, std::vector<int>& out) const
+	{
+		out.clear();
+		const int np = (int)pts.size();
+		if (a < 0 || b < 0 || a >= np || b >= np)
+			return 0;
+		if ((int)g.size() != np)
+		{
+			g.assign(np, 0);
+			came.assign(np, -1);
+			mark.assign(np, 0);
+			stamp = 0;
+		}
+		// each search marks what it touched with its own number: 1 open, 2 closed (stamp * 4 + state), so nothing is cleared
+		stamp++;
+		if (stamp > 400000000)
+		{
+			stamp = 1;
+			mark.assign(np, 0);
+		}
+		const int OPEN = stamp * 4 + 1, CLOSED = stamp * 4 + 2;
+		heap.clear();
+		auto f = [&](int i) { return g[i] + Dist2D(pts[i], pts[b]); };
+		auto up = [&](int k) {
+			while (k > 0)
+			{
+				const int parent = (k - 1) / 2;
+				if (f(heap[parent]) <= f(heap[k]))
+					break;
+				const int t = heap[parent];
+				heap[parent] = heap[k];
+				heap[k] = t;
+				k = parent;
+			}
+		};
+		auto down = [&](int k) {
+			const int n = (int)heap.size();
+			for (;;)
+			{
+				int s = k;
+				const int l = 2 * k + 1, r = l + 1;
+				if (l < n && f(heap[l]) < f(heap[s]))
+					s = l;
+				if (r < n && f(heap[r]) < f(heap[s]))
+					s = r;
+				if (s == k)
+					break;
+				const int t = heap[s];
+				heap[s] = heap[k];
+				heap[k] = t;
+				k = s;
+			}
+		};
+		g[a] = 0;
+		came[a] = -1;
+		mark[a] = OPEN;
+		heap.push_back(a);
+		while (!heap.empty())
+		{
+			const int i = heap[0];
+			heap[0] = heap.back();
+			heap.pop_back();
+			if (!heap.empty())
+				down(0);
+			if (mark[i] == CLOSED)
+				continue;
+			mark[i] = CLOSED;
+			if (i == b)
+			{
+				for (int k = b; k >= 0; k = came[k])
+					out.push_back(k);
+				for (size_t l = 0, r = out.size() - 1; l < r; l++, r--)
+				{
+					const int t = out[l];
+					out[l] = out[r];
+					out[r] = t;
+				}
+				return (int)out.size();
+			}
+			for (int k = first[i]; k < first[i + 1]; k++)
+			{
+				const int j = links[k];
+				if (mark[j] == CLOSED)
+					continue;
+				// a climb costs a little more than its run (a bank, a ramp): the way keeps to the level where it can
+				const float rise = fabsf(pts[j].z - pts[i].z);
+				const float cost = g[i] + Dist2D(pts[i], pts[j]) + rise * 0.5f;
+				if (mark[j] != OPEN || cost < g[j])
+				{
+					g[j] = cost;
+					came[j] = i;
+					mark[j] = OPEN;
+					heap.push_back(j); // a point may stand in the heap twice; the closed mark passes the older
+					up((int)heap.size() - 1);
+				}
+			}
+		}
+		return 0;
+	}
+};
+
+// ---- the way ---------------------------------------------------------------------------------------------------------------------------
+
+// A way from `from` to `goal` over the net: from where it stands to the net's nearest point, along the net, to the goal. The lattice's
+// straight runs are one stretch (a point is left out where the way goes on within 4 degrees of its line). Points into way[] (way[0] is
+// `from`); returns how many, 0 when the net has no way there. With no net (or both ends within `straight` of each other), the goal alone.
+inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way, int max, float straight = 0)
+{
+	if (max < 2)
+		return 0;
+	way[0] = from;
+	if (net.Empty() || Dist2D(from, goal) <= straight)
+	{
+		way[1] = goal;
+		return 2;
+	}
+	const int a = net.Nearest(from, 2048.0f), b = net.Nearest(goal, 2048.0f);
+	if (a < 0 || b < 0)
+		return 0;
+	std::vector<int> path;
+	if (!net.Path(a, b, path))
+		return 0;
+	// the net's points, the first passed by when it lies behind (from is already between it and the next), the last when the goal is
+	std::vector<V3> pts;
+	pts.push_back(from);
+	for (size_t i = 0; i < path.size(); i++)
+	{
+		const V3& p = net.pts[path[i]];
+		if (i == 0 && path.size() > 1 && Dist2D(from, net.pts[path[1]]) < Dist2D(p, net.pts[path[1]]))
+			continue;
+		if (i + 1 == path.size() && path.size() > 1 && Dist2D(goal, net.pts[path[i - 1]]) < Dist2D(p, net.pts[path[i - 1]]))
+			continue;
+		pts.push_back(p);
+	}
+	pts.push_back(goal);
+	// the straight runs made one, then within max (every other point dropped, the ends kept, until it fits)
+	std::vector<V3> keep;
+	keep.push_back(pts[0]);
+	for (size_t i = 1; i + 1 < pts.size(); i++)
+	{
+		const V3& p = keep.back();
+		const float in = Bearing(p, pts[i]), out = Bearing(pts[i], pts[i + 1]);
+		if (fabsf(AngleDiff(out, in)) < 4.0f && Dist2D(p, pts[i + 1]) < 4096.0f && fabsf(pts[i].z - (p.z + pts[i + 1].z) * 0.5f) < 48.0f)
+			continue;
+		keep.push_back(pts[i]);
+	}
+	keep.push_back(pts.back());
+	while ((int)keep.size() > max)
+	{
+		std::vector<V3> half;
+		for (size_t i = 0; i < keep.size(); i++)
+			if (i == 0 || i + 1 == keep.size() || i % 2 == 0)
+				half.push_back(keep[i]);
+		keep.swap(half);
+	}
+	for (size_t i = 0; i < keep.size(); i++)
+		way[i] = keep[i];
+	return (int)keep.size();
+}
+
+// ---- what the pilot asks of the map -------------------------------------------------------------------------------------------------
+
+struct Sense
+{
+	virtual ~Sense() {}
+	// The floor under (x, y), looked for from z `top` down to `bottom`: its height into z. False: none (a drop past bottom), or `top`
+	// is inside something (a rise steeper than it climbs).
+	virtual bool Floor(float x, float y, float top, float bottom, float& z) = 0;
+	// Water, slime or lava at a point.
+	virtual bool Wet(const V3& at) = 0;
+	// The share of a line free of the map and of what stands fixed in it (0 to 1).
+	virtual float Free(const V3& from, const V3& to) = 0;
+};
+
+// ---- the pilot -------------------------------------------------------------------------------------------------------------------------
+
+struct Pilot
+{
+	int state = PILOT_OFF;
+	V3 way[MAX_WAY];
+	int n = 0, at = 1;          // the way's points; the one it heads for (way[at - 1] to way[at] is the stretch it is on)
+	V3 goal = {0, 0, 0};
+	float arrive = PILOT_ARRIVE;
+	float share = 1.0f;         // of its top speed
+	float clock = 0;            // its own seconds since it was given the way
+	float left = 0;             // the way left, units across the floor
+	V3 carrot = {0, 0, 0};      // the point ahead on the way it steers for
+	// trouble ahead (the last look): how far past the nose, 1e9 none; which way to steer round it (+1 left, -1 right, 0 either)
+	float nextLook = 0, trouble = 1e9f;
+	int troubleSide = 0;
+	int avoidSide = 0;          // the side it chose to steer round trouble that is the same either side (kept while it lasts)
+	float descent = 0;          // the steepest fall of the floor ahead along its middle (rise over run, down positive)
+	// standing while it should go; backing off
+	float stall = 0, backUntil = -1;
+	V3 stallFrom = {0, 0, 0};   // where the stall's clock started
+	int backTurn = 0, backs = 0, replans = 0;
+	int detours = 0;            // side points it put in its way to get round trouble, since its last headway
+	float best = 1e9f;          // the least way left it has had since its last headway mark
+	bool wantPlan = false;      // it asks its owner for a new way from where it stands (to the same goal)
+	bool kturn = false;         // a wheeled hull backing round to a point behind it
+	int buttons = 0;            // the keys of the last step
+};
+
+// A pilot told to go: the way (from PlanWay) taken, its clocks started.
+inline void PilotGo(Pilot& p, const V3* way, int n, const V3& goal, float arrive, float share)
+{
+	const int keep = n < MAX_WAY ? n : MAX_WAY;
+	for (int i = 0; i < keep; i++)
+		p.way[i] = way[i];
+	p.n = keep;
+	p.at = 1;
+	p.goal = goal;
+	p.arrive = arrive > 32 ? arrive : PILOT_ARRIVE;
+	p.share = Clamp(share, 0.1f, 1.0f);
+	p.state = keep >= 2 ? PILOT_DRIVE : PILOT_NOWAY;
+	p.clock = 0;
+	p.nextLook = 0;
+	p.trouble = 1e9f;
+	p.troubleSide = 0;
+	p.stall = 0;
+	p.stallFrom = way[0];
+	p.avoidSide = 0;
+	p.descent = 0;
+	p.backUntil = -1;
+	p.backs = 0;
+	p.detours = 0;
+	p.best = 1e9f;
+	p.wantPlan = false;
+	p.kturn = false;
+}
+
+// A new way from where it stands to the same goal (after a stall): its tries so far are kept.
+inline void PilotReplanned(Pilot& p, const V3* way, int n)
+{
+	const int replans = p.replans, backs = p.backs;
+	const float best = p.best;
+	PilotGo(p, way, n, p.goal, p.arrive, p.share);
+	p.replans = replans;
+	p.backs = backs > 0 ? backs - 1 : 0;
+	p.best = best;
+}
+
+inline void PilotStop(Pilot& p, int state)
+{
+	p.state = state;
+	p.wantPlan = false;
+	p.kturn = false;
+	p.backUntil = -1;
+	if (state == PILOT_HOLD || state == PILOT_OFF)
+		p.replans = 0;
+}
+
+// Where along a stretch a point lies (0 its start, 1 its end; beyond either end too).
+inline float Along(const V3& a, const V3& b, const V3& at)
+{
+	const float dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+	return l2 > 1e-3f ? ((at.x - a.x) * dx + (at.y - a.y) * dy) / l2 : 1.0f;
+}
+
+// The way's stretch it is on brought up to date, the way left and the point `look` ahead along it.
+inline void PilotFollow(Pilot& p, const V3& at, float reach, float look)
+{
+	while (p.at < p.n - 1)
+	{
+		const V3& a = p.way[p.at - 1];
+		const V3& b = p.way[p.at];
+		if (Dist2D(at, b) < reach || Along(a, b, at) >= 1.0f)
+			p.at++;
+		else
+			break;
+	}
+	const V3& a = p.way[p.at - 1];
+	const V3& b = p.way[p.at];
+	const float u = Clamp(Along(a, b, at), 0, 1);
+	V3 on = Add(a, Mul(Sub(b, a), u));
+	float rest = Dist2D(on, b);
+	float left = rest;
+	for (int i = p.at; i + 1 < p.n; i++)
+		left += Dist2D(p.way[i], p.way[i + 1]);
+	p.left = left + Dist2D(at, on) * 0.5f;
+	// the carrot
+	int i = p.at;
+	V3 from = on;
+	float need = look;
+	for (;;)
+	{
+		const float l = Dist2D(from, p.way[i]);
+		if (need <= l || i == p.n - 1)
+		{
+			const float s = l > 1e-3f ? Clamp(need / l, 0, 1) : 1.0f;
+			p.carrot = Add(from, Mul(Sub(p.way[i], from), s));
+			break;
+		}
+		need -= l;
+		from = p.way[i];
+		i++;
+	}
+}
+
+// The sharpest bend of the way within `ahead` units, and how far off it is.
+inline float PilotBend(const Pilot& p, const V3& at, float ahead, float& dist)
+{
+	float worst = 0;
+	dist = 1e9f;
+	float run = Dist2D(at, p.way[p.at]);
+	for (int i = p.at; i + 1 < p.n && run < ahead; i++)
+	{
+		const V3& prev = i == p.at ? at : p.way[i - 1];
+		const float in = Bearing(prev, p.way[i]), out = Bearing(p.way[i], p.way[i + 1]);
+		const float bend = fabsf(AngleDiff(out, in));
+		if (bend > worst)
+		{
+			worst = bend;
+			dist = run;
+		}
+		run += Dist2D(p.way[i], p.way[i + 1]);
+	}
+	return worst;
+}
+
+// The speed a bend allows: full under 15 degrees, a quarter at 115 and past it.
+inline float BendSpeed(float top, float bend)
+{
+	return top * Clamp(1.0f - (bend - 15.0f) / 133.0f, 0.25f, 1.0f);
+}
+
+// The speed from which it stops within `room` braking at half its brakes (a little in hand), never under a crawl while there is room.
+inline float StopSpeed(const Type& t, float room)
+{
+	return room <= 0 ? 0 : sqrtf(2.0f * t.brake * 0.5f * room) + CRAWL;
+}
+
+// A look ahead: the floor, water and walls in its path at two distances past the nose, across its width. trouble: the nearest of them
+// past the nose (1e9 none); troubleSide: +1 the left is clearer, -1 the right, 0 the same.
+inline void PilotLook(Pilot& p, const Type& t, const Body& b, Sense& s)
+{
+	const bool backing = b.mo.speed < -CRAWL || p.kturn || p.backUntil > p.clock;
+	const float yaw = backing ? Mod360(b.yaw + 180.0f) : b.yaw;
+	const float c = cosf(yaw * RAD), sn = sinf(yaw * RAD);
+	const V3 fwd = Make(c, sn, 0), right = Make(sn, -c, 0);
+	const V3 nose = Add(b.origin, Mul(fwd, t.length * 0.5f));
+	const float speed = fabsf(b.mo.speed);
+	const float d[2] = {64.0f, 64.0f + Clamp(speed * 0.75f, 112.0f, 480.0f)};
+	const float lat[3] = {-t.width * 0.45f, 0.0f, t.width * 0.45f};
+	p.trouble = 1e9f;
+	p.descent = 0;
+	int bad[3] = {0, 0, 0};
+	const float mid = t.height * 0.5f;
+	for (int k = 0; k < 2; k++)
+		for (int j = 0; j < 3; j++)
+		{
+			const V3 at = Add(Add(nose, Mul(fwd, d[k])), Mul(right, lat[j]));
+			const float run = d[k] + t.length * 0.5f; // from the hull's middle, where the ground is known
+			const float rise = Max(t.maxStep * 2.0f, run * 0.6f), drop = Max(t.maxStep * 2.5f, run * 0.6f);
+			float z = 0;
+			bool wrong = !s.Floor(at.x, at.y, b.origin.z + rise, b.origin.z - drop, z);
+			if (!wrong && j == 1)
+				p.descent = Max(p.descent, (b.origin.z - z) / run);
+			if (!wrong && s.Wet(Make(at.x, at.y, z + 10.0f)))
+				wrong = true;
+			if (!wrong)
+			{
+				const V3 from = Add(Add(b.origin, Mul(right, lat[j])), Make(0, 0, mid));
+				const V3 to = Make(at.x, at.y, Max(z, b.origin.z) + mid);
+				if (s.Free(from, to) < 1.0f)
+					wrong = true;
+			}
+			if (wrong)
+			{
+				bad[j] += 2 - k; // the near look counts more
+				if (j == 1 || k == 0)
+					p.trouble = d[k] < p.trouble ? d[k] : p.trouble;
+			}
+		}
+	// right is lat -: bad[0] the right, bad[2] the left
+	p.troubleSide = bad[0] == bad[2] ? 0 : (bad[0] > bad[2] ? 1 : -1);
+	if (backing)
+		p.troubleSide = -p.troubleSide;
+}
+
+const int PILOT_DETOURS = 6;      // side points it may put in its way before it gives that up (until headway)
+const float PILOT_DETOUR = 520.0f; // how far off to the side a side point lies
+
+// Round trouble with no net to show the way (a pool, a wreck, the end of a wall): a point PILOT_DETOUR off, turned from the way's
+// bearing by 45, 75, then 105 degrees, the side it chose first, where the floor is, dry, and the line there and its middle are clear.
+// It is put in the way as the next point. False when none is.
+inline bool PilotDetour(Pilot& p, const Type& t, const Body& b, Sense& s, int side)
+{
+	if (p.detours >= PILOT_DETOURS || p.n >= MAX_WAY)
+		return false;
+	const float bearing = Bearing(b.origin, p.carrot);
+	const float turns[3] = {45.0f, 75.0f, 105.0f};
+	const float mid = t.height * 0.5f;
+	for (int k = 0; k < 6; k++)
+	{
+		const float a = (bearing + turns[k / 2] * (k % 2 == 0 ? side : -side)) * RAD;
+		bool ok = true;
+		V3 spot = b.origin;
+		for (int half = 1; half <= 2 && ok; half++)
+		{
+			const float d = PILOT_DETOUR * half * 0.5f;
+			const float x = b.origin.x + cosf(a) * d, y = b.origin.y + sinf(a) * d;
+			float z = 0;
+			ok = s.Floor(x, y, b.origin.z + Max(t.maxStep * 2.0f, d * 0.6f), b.origin.z - Max(t.maxStep * 2.5f, d * 0.6f), z) &&
+				 !s.Wet(Make(x, y, z + 10.0f));
+			spot = Make(x, y, z);
+		}
+		if (ok)
+			ok = s.Free(Add(b.origin, Make(0, 0, mid)), Add(spot, Make(0, 0, mid))) >= 1.0f;
+		if (!ok)
+			continue;
+		for (int i = p.n; i > p.at; i--)
+			p.way[i] = p.way[i - 1];
+		p.way[p.at] = spot;
+		p.n++;
+		p.detours++;
+		return true;
+	}
+	return false;
+}
+
+// One step of the pilot: the driver's keys (BTN_*) for a step of dt, with the body as it stands and its top speed. It looks ahead
+// through `s` every PILOT_SENSE (s may be NULL: it sees nothing). Its state moves on as it goes (DRIVE to ARRIVED, STUCK or a new way
+// asked for: wantPlan).
+inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s, float dt)
+{
+	p.clock += dt;
+	if (p.state != PILOT_DRIVE || p.n < 2)
+	{
+		p.kturn = false;
+		return p.buttons = BTN_JUMP; // it stands, braked
+	}
+	const V3 at = b.origin;
+	const float speed = b.mo.speed, aspeed = fabsf(speed);
+	const bool wheeled = t.drive == DRIVE_WHEELED;
+	const float look = Clamp(aspeed + 150.0f, 220.0f, 800.0f);
+	PilotFollow(p, at, Max(t.length * 0.75f, Clamp(p.arrive * 0.5f, 64.0f, 256.0f)), look);
+	// there
+	if (p.at == p.n - 1 && (Dist2D(at, p.way[p.n - 1]) <= p.arrive || p.left <= p.arrive * 0.5f))
+	{
+		PilotStop(p, PILOT_ARRIVED);
+		return p.buttons = BTN_JUMP;
+	}
+	// the look ahead
+	if (s && p.clock >= p.nextLook)
+	{
+		p.nextLook = p.clock + (aspeed > 150.0f ? PILOT_SENSE : PILOT_SENSE * 2.0f);
+		PilotLook(p, t, b, *s);
+	}
+	float err = AngleDiff(Bearing(at, p.carrot), b.yaw);
+	// steering round trouble ahead: toward the clearer side, harder the nearer it is
+	if (p.trouble >= look)
+		p.avoidSide = 0;
+	else if (p.backUntil <= p.clock)
+	{
+		if (p.avoidSide == 0)
+			p.avoidSide = p.troubleSide != 0 ? p.troubleSide : (err >= 0 ? 1 : -1);
+		const int side = p.troubleSide != 0 ? p.troubleSide : p.avoidSide;
+		err += side * Clamp(50.0f * (1.0f - p.trouble / look) + 20.0f, 20.0f, 60.0f);
+	}
+	// the speed it wants
+	float want = top * p.share;
+	const float aerr = fabsf(err);
+	if (aerr > 12.0f)
+		want *= Clamp(1.1f - aerr / 60.0f, 0.15f, 1.0f);
+	float bendAt;
+	const float bend = PilotBend(p, at, Max(look * 1.5f, 400.0f), bendAt);
+	want = fminf(want, sqrtf(BendSpeed(top, bend) * BendSpeed(top, bend) + 2.0f * t.brake * 0.5f * Max(0, bendAt - t.length * 0.5f)));
+	want = fminf(want, StopSpeed(t, p.left - p.arrive * 0.4f));
+	if (p.trouble < 1e8f)
+		want = fminf(want, StopSpeed(t, p.trouble - 80.0f));
+	// a steep way down ahead (a ramp off a plateau): slower, so that it does not leave the ground at its top
+	if (p.descent > 0.12f)
+		want = fminf(want, top * Clamp(1.0f - (p.descent - 0.12f) * 2.5f, 0.4f, 1.0f));
+	// headway: the way left shorter than it has been
+	if (p.left < p.best - PILOT_HEADWAY)
+	{
+		p.best = p.left;
+		p.backs = 0;
+		p.replans = 0;
+		p.detours = 0;
+	}
+	int push = 0, turn = 0;
+	bool brake = false;
+	// backing off (a stall): back with the wheels turned so the nose swings toward the way, then try again
+	if (p.backUntil > p.clock)
+	{
+		push = -1;
+		turn = wheeled ? p.backTurn : -p.backTurn;
+		if (p.trouble < 80.0f || p.backUntil - p.clock <= dt) // trouble behind as well, or done: it looks ahead again at once
+		{
+			p.backUntil = p.clock;
+			p.trouble = 1e9f;
+			p.nextLook = p.clock;
+		}
+		return p.buttons = (push < 0 ? BTN_BACK : 0) | (turn > 0 ? BTN_MOVELEFT : (turn < 0 ? BTN_MOVERIGHT : 0));
+	}
+	// standing while it should go
+	// the stall's clock: no move of PILOT_MOVED for PILOT_STALL while it should go (a pivot in place is time enough within it)
+	const bool shouldGo = p.left > p.arrive;
+	if (!shouldGo || Dist2D(at, p.stallFrom) > PILOT_MOVED)
+	{
+		p.stall = 0;
+		p.stallFrom = at;
+	}
+	else
+		p.stall += dt;
+	if (p.stall >= PILOT_STALL)
+	{
+		p.stall = 0;
+		p.stallFrom = at;
+		p.avoidSide = -p.avoidSide; // the other way round next time
+		p.kturn = false;
+		// near enough, with trouble in the way of the last of it: there
+		if (p.at == p.n - 1 && p.left < p.arrive * 2.5f && p.trouble < 1e8f)
+		{
+			PilotStop(p, PILOT_ARRIVED);
+			return p.buttons = BTN_JUMP;
+		}
+		if (++p.backs > PILOT_BACKS)
+		{
+			p.backs = 0;
+			if (++p.replans > PILOT_REPLANS)
+			{
+				PilotStop(p, PILOT_STUCK);
+				return p.buttons = BTN_JUMP;
+			}
+			p.wantPlan = true;
+		}
+		// trouble ahead and no way round it in the way: a side point round it
+		if (s && p.trouble < 1e8f)
+			PilotDetour(p, t, b, *s, p.avoidSide != 0 ? p.avoidSide : (err >= 0 ? 1 : -1));
+		p.backUntil = p.clock + PILOT_BACK;
+		p.backTurn = (err >= 0 ? -1 : 1) * (p.backs % 2 == 0 ? -1 : 1); // the other way round each second time
+		p.trouble = 1e9f; // what it saw was ahead: it looks behind at once
+		p.nextLook = p.clock;
+		return p.buttons = BTN_BACK;
+	}
+	if (wheeled)
+	{
+		// a point behind: back round to it (a K-turn) until it is well ahead
+		if (!p.kturn && aerr > 115.0f && aspeed < 120.0f)
+			p.kturn = true;
+		else if (p.kturn && aerr < 55.0f)
+			p.kturn = false;
+		if (p.kturn)
+		{
+			const float lock = t.maxSteer;
+			const float wantSteer = err >= 0 ? -lock : lock; // backing, the wheels turned away turn the nose toward it
+			turn = wantSteer > b.mo.steer + 1.5f ? 1 : (wantSteer < b.mo.steer - 1.5f ? -1 : 0);
+			if (speed > CRAWL)
+				brake = true;
+			else
+				push = -1;
+		}
+		else
+		{
+			// the wheels set for the turn the point needs: a yaw rate by the error, the steer that gives it at this speed
+			const float wheelbase = Max(t.frontDist + t.rearDist, 1.0f);
+			const float rate = Clamp(err * 2.2f, -70.0f, 70.0f);
+			float wantSteer = atanf(rate * RAD * wheelbase / Max(aspeed, 60.0f)) / RAD;
+			if (speed < -CRAWL)
+				wantSteer = -wantSteer;
+			wantSteer = Clamp(wantSteer, -t.maxSteer, t.maxSteer);
+			turn = wantSteer > b.mo.steer + 1.5f ? 1 : (wantSteer < b.mo.steer - 1.5f ? -1 : 0);
+			if (aspeed < want - 25.0f || (speed < 0 && want > 0))
+				push = speed < -CRAWL ? 0 : 1;
+			if (speed < -CRAWL || speed > want + 40.0f)
+				brake = true;
+		}
+	}
+	else
+	{
+		// tracked: pivots in place when it faces far off, else turns as it goes
+		if (aerr > 40.0f)
+		{
+			turn = err > 0 ? 1 : -1;
+			if (aspeed > 80.0f)
+				brake = true;
+		}
+		else
+		{
+			turn = aerr > 3.0f ? (err > 0 ? 1 : -1) : 0;
+			if (aspeed < want - 25.0f || (speed < 0 && want > 0))
+				push = speed < -CRAWL ? 0 : 1;
+			if (speed < -CRAWL || speed > want + 40.0f)
+				brake = true;
+		}
+	}
+	if (want < CRAWL && aspeed < CRAWL * 2.0f && !p.kturn && !(t.drive == DRIVE_TRACKED && aerr > 40.0f))
+		brake = true;
+	if (brake)
+		push = 0;
+	return p.buttons = (brake ? BTN_JUMP : 0) | (push > 0 ? BTN_FORWARD : (push < 0 ? BTN_BACK : 0)) |
+					   (turn > 0 ? BTN_MOVELEFT : (turn < 0 ? BTN_MOVERIGHT : 0));
+}
+
+} // namespace h9veh

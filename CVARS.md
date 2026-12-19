@@ -362,9 +362,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_gore_shotgun_damage` | `40` | the damage at which h9_gore_shotgun holds | server library |
 | `h9_gore_shotgun_range` | `300` | units that count as close up | server library |
 | `h9_grenade_enemiesonly` | `1` | server: on roleplay and adventure maps (msscript's), TS's grenade, thrown by hand or by the key J, hurts enemies only (1, default): never the thrower, a player of his | server library |
+| `h9_heli_ceiling` | `0` | the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\STRATEGY.txt 8.11) | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
-| `h9_heli_ceiling` | `0` | the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\STRATEGY.txt 8.11) | server library |
 | `h9_mechrocket_clip` | `4` | rockets in a clip (1 to 30): one salvo | server library |
 | `h9_mechrocket_damage` | `200` | damage at the middle of one rocket's blast (full out to a quarter of the radius, then falling to nothing at the radius; armour takes none of it). | server library |
 | `h9_mechrocket_lift` | `250` | how much it throws them up, in units a second, with the same falloff | server library |
@@ -401,6 +401,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
+| `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
 | `mp_flashlight` | `0` | the L key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
@@ -703,9 +704,6 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_reserve` | `30` | seconds a requested vehicle is kept for its requester |
 | `st_veh_scale` | `4` | and this many more for every tier of tsm_scale_players |
 
-#### st_loadout
-
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 12 cvars.
 #### st_lance
 
 `src/st_lance.sma`. Config: `ts_strategy.cfg`. 15 cvars.
@@ -728,6 +726,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_barrage_structures` | `100` | percent of an Orbital Lance beam's damage vehicles and buildings (frames, barricades, turrets) take |
 | `st_barrage_warn` | `6` | seconds the Orbital Lance's red ring warns both sides (alarm, ring, beam at its middle) before the first beam |
 
+#### st_loadout
+
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -784,10 +785,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_map_pings` | `4` | pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none |
 | `st_menu` | `1` | 1: the Strategy window on the menu key and the context menus; 0: the chat commands and their menus only |
 | `st_menu_ctx` | `1` | 1: the use key's context menus on Strategy's things; 0: E as it was |
 | `st_menu_hold` | `0.4` | seconds of E held on a vehicle, the truck or open ground in a zone for its menu (a tap still boards) |
-| `st_map_pings` | `4` | pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none |
 | `st_menu_range` | `160` | how far from the eye a context menu's thing may be |
 | `st_menu_rate` | `12` | menu commands a player's game may send a second |
 | `st_menu_tap` | `0.3` | a press of E shorter than this is a tap |
@@ -808,12 +809,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
 | `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
 
-#### st_units
+#### st_squads
 
-`src/st_units.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+`src/st_squads.sma`. Config: `ts_strategy.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_squad_cost` | `200` | credits a squad costs; 0 free live |
+| `st_squad_max` | `16` | squad soldiers a side may have, standing and queued; 0 none live |
+| `st_squad_queue` | `3` | squads a side's queue holds (1 to 8) live |
+| `st_squad_refund` | `50` | percent of a training squad's price a cancel gives back live |
+| `st_squad_size` | `4` | soldiers a squad has (1 to 6) live |
+| `st_squad_time` | `20` | seconds a squad trains at one Barracks live |
+| `st_squads` | `1` | the commander orders squads at the Barracks (14.7); 0 none live |
+
+#### st_units
+
+`src/st_units.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_ai_drivers` | `6` | AI drivers a side may have at once (8.10.10); 0 none live |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
 | `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
 | `st_select_max` | `32` | most AI units the commander selects at once (64 top) |

@@ -86,6 +86,8 @@ target_sources(hl PRIVATE
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
 	h9_vehicle_move.h
+	h9_vehicle_drive.h
+	h9_vehicle_ai.h
 	h9_heli_move.h
 	h9_heli_server.h
 	h9_ctxanim.cpp
@@ -260,6 +262,16 @@ add_executable(vehicle_test EXCLUDE_FROM_ALL
 #   cmake --build <dir> --target vehicle_move_test --config Release, then run vehicle_move_test
 add_executable(vehicle_move_test EXCLUDE_FROM_ALL
 	tests/vehicle_move_test.cpp
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# The AI's driving alone, with no engine (h9_vehicle_drive.h, which the server runs through the same step as a human's commands): the
+# drive net, the way over it, and the pilot driving the tank, the APC and the truck on a made-up map (a mesa, a ramp, a wall, a pool,
+# cliffs), stopping at the mark, never falling or wet, backing off and going round, giving up when it cannot.
+#   cmake --build <dir> --target vehicle_drive_test --config Release, then run vehicle_drive_test
+add_executable(vehicle_drive_test EXCLUDE_FROM_ALL
+	tests/vehicle_drive_test.cpp
+	h9_vehicle_drive.h
 	h9_vehicle_move.h
 	h9_vehicle_calc.h)
 

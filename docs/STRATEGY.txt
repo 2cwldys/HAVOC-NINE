@@ -994,8 +994,7 @@ guesses.
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
     terminal on the M map.
   - Abandoned vehicles recycled (st_veh_abandon, st_veh_recycle); a refit that keeps the vehicle's damage.
-  - AI driving (a bot in a driver's seat following waypoints); msscript soldiers in seats (msscript needs an
-    order that parks and hides the body: a soldier is no player, so reTS's seats cannot hold it).
+  - AI driving: built (8.10.10). msscript soldiers in passengers' and gunners' seats (a soldier drives only).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
   - Helicopters (M4). The buggy, open seats, the artillery piece and the Mech walker: 8.10.11.
 
@@ -1057,6 +1056,59 @@ guesses.
   command truck stays the truck the bots attack and defend, the other side's vehicles are their enemies, and
   the factory and the depot are built, defended and attacked as the other buildings. No bot drives.
   NOT SEEN IN A GAME YET. mp.dll change 75 carries the hooks (deploy for any type, h9_veh_driver, the "top" key).
+
+8.10.10 As built: AI drivers (bots and soldiers at the wheel; reTS's pilot, mp.dll change 95)
+  WHO DRIVES. A unit the commander puts at a wheel (14.3's 12, DRIVE; the window's "Take the nearest wheels", the use key's "Get an AI
+  driver" on a vehicle, "Drive the nearest vehicle" on a unit): a bot sits in the driver's seat (st_vehicle_board, seat 1); an msscript
+  soldier is hidden in the vehicle by msscript (msscript_soldier_order <soldier> board <vehicle> <dies>: not seen, not solid, no damage,
+  no fighting; it dies with a wreck when st_veh_crew_dies is 1, else is put out beside it) and reTS seats it as the vehicle's AI DRIVER
+  (h9_veh_aidriver: the wheel's seat bit is set in iuser2, so nobody else sits there). Not the command truck (its commander's alone), not
+  a wreck, not a wheel that is taken; a side has at most st_ai_drivers (6) AI drivers. Any vehicle that is a CH9Vehicle stepped through
+  DriveStep drives this way, whatever its type (the tank, the APC, the truck, the buggy, the artillery piece): the pilot reads only the
+  type's row (tracked or wheeled, turn rate, steering lock, size, climb, brakes).
+  THE ORDERS. A driver's move, attack-move, attack, capture, defend, hold, follow and unload drive its vehicle (st_units: h9_veh_pilot
+  <vehicle> go <x y z> <arrive>): a move stops within 200 of the point, an attack-move and a defend within 320, a capture two fifths
+  into the zone, a follow 400 behind its player (sent again as he moves 400), an unload short of 300 (and every AI passenger of the
+  vehicle gets the same unload: they get out there), an attacking tank stops ST_DRIVE_STANDOFF (1600) off its target and an APC or a
+  truck ST_DRIVE_CLOSE (700), for the gunner to work (a bot gunner shoots, rcbot CHANGE 31; the tank's bot driver is its gunner while the
+  gunner's seat is empty, CHANGE 32). A move, an attack-move and an unload are done when the pilot has arrived; a stuck pilot ends the
+  order as lapsed and the vehicle holds. Release, board and build put the driver out beside its vehicle first (the window's "Drivers: get
+  out" too); the unit then holds there.
+  THE PILOT (dlls\h9_vehicle_drive.h, no engine; dlls\h9_vehicle_ai.h on the server). It drives through the step a human driver's
+  commands take (8.10.3), pressing W, S, A, D and jump, once a think (0.02 s), so an AI vehicle climbs, crushes, rams and is stopped by
+  walls exactly as a driven one; a bot's own commands step nothing while the pilot drives.
+  - The way: over the map's DRIVE NET (maps\<map>_drive.txt: points where a hull stands and links where it drives; else msscript's net
+    for the map; else straight), by A* (a climb costs half its rise more), the lattice's straight runs made one, from where it stands
+    to the goal (straight when the goal is within 600). One way is worked out in a server frame at the most.
+  - Steering: for a point ahead on the way, farther the faster it goes (220 to 800); a tracked hull pivots in place when that point is
+    more than 40 degrees off, a wheeled one sets its wheels for the turn the point needs and backs round (a K-turn) to a point behind it.
+  - Speed: the share of top speed it was given, less for the way's next bend (a quarter at a hairpin), for a steep way down (so that it
+    does not leave the ground at a ramp's top), for the error of its heading, and what lets it stop at the end and short of trouble.
+  - Looking ahead, ten times a second at speed (five while slow): six points past the nose, across its width at two distances (64, and
+    64 plus three quarters of a second of speed): the floor there within a climb (a drop or a cliff is trouble), water, slime or lava
+    (trouble), a line clear of the map (a wall is trouble). It slows to stop short of trouble and steers to the clearer side of it.
+  - Stalls: 2.5 s without moving 48 while it should go, it backs off 1.4 s with its wheels turned to swing its nose toward the way; with
+    trouble ahead it first puts a side point in its way, 520 off at 45, 75 or 105 degrees where the floor is, dry and clear (six at
+    the most until it makes headway); four back-offs without headway (160 of the way) and it asks for a new way from where it stands;
+    the third time it stands STUCK.
+  - Holding: arrived, held, stuck or with no way it stands braked.
+  RUSTWATER'S DRIVE NET (export-map\h9_st_rustwater\drivenet.mjs, from the map's plan: node drivenet.mjs deploy, then it is in
+  H9XASH\ts\maps): a 384 lattice where a hull stands (the ground under it and 160 round it no steeper than 23 degrees; the ramps are 14
+  to 21), clear of the set pieces' and landmarks' footprints by 150, the toxic pools by 320 and the channel's walls; links where a hull
+  drives every 32 (no step past a climb), into or out of the channel's bed only at a ford (never a gully) or over a bridge's deck; what
+  both trucks reach is kept: 13,609 points and 51,918 links, every zone's middle within 240 of one and every node within 220. Run it
+  again whenever the plan's ways, set pieces, landmarks, pools or crossings change.
+  WHAT THE PLUGINS SEE: the vehicle's pev vuser4 = (the pilot's state: 0 off, 1 driving, 2 arrived, 3 held, 4 stuck, 5 no way; the AI
+  driver's entity, 0 none; the way left), vuser3 its goal. h9_veh_pilot_debug 1 draws each AI vehicle's way for everyone, 2 also says
+  where each is in the server's console once a second (h9_veh_pilot <vehicle> status says it once).
+  PERFORMANCE: an AI vehicle costs its think's step (as a human's), six floor traces, six contents checks and six lines a look (at most
+  ten looks a second), and a way now and then (a few milliseconds over 13,609 points, one a frame); st_ai_drivers caps a side.
+  Tests: dlls\tests\vehicle_drive_test.cpp (the net file, A*, the way; the tank, the APC and the truck from a mesa down its ramp, round a
+  wall and past a pool to a mark: stopped there, never fallen, wet or in the wall; straight at a cliff, a pool, a wall with no net; a
+  point behind; held; the same drive twice bit for bit; the look's rate), tools\strategy\st_units.test.mjs (the drivers' rules).
+  NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives only), and the tank's soldier driver does not lay the
+  turret; the pilot sees men and other vehicles only by running into them (the step stops it, a stall backs it off); no formation
+  driving (each vehicle has its own way).
 
 8.10.11 As built: the buggy, the artillery, the Mech walker, heat and ammunition, track marks (M3, third pass)
   THE BUGGY (reTS h9_veh_buggy, type 4; mp.dll change 85; its model export-weapons\strategy\vehicles\buggy):
@@ -1772,6 +1824,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   10  Build/Repair   Engineers only: build up or repair a frame or a building. This needs the RCBot
                      build change.
   11  Release        Goes back to its own play: the objectives, as bots play Assault today.
+  12  Drive          Gets into a named vehicle's driver's seat (bots and soldiers; not the command truck),
+                     and drives it on the orders above (8.10.10).
 
   * QUEUE: Shift adds an order to the end of the unit's queue, which holds at most st_order_queue (4)
     orders. Without Shift a new order replaces the queue.
@@ -1791,6 +1845,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     to a unit already seated is unload. Unload: the unit gets out once its vehicle comes within 300 of the point
     (at once when it is there), then holds where it stands; it never lapses. Any other order to a seated unit puts
     it out first. Build still answers "not yet".
+  * BUILT (8.10.10): DRIVE, 12. A unit at a wheel drives its vehicle on move, attack-move, attack, capture, defend, hold,
+    follow and unload; an unload to a driver unloads every AI passenger of its vehicle at the point too.
   * A commander's MARK orders his selection, or with nothing selected the group st_mark_group chose: an attack mark on an
     enemy building is Attack, in a zone the side does not hold Capture, else Attack-move; a move mark Move; a defend mark
     Defend. The side's last mark is kept for "at the last mark".
@@ -1829,6 +1885,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     st_barracks_guards_max (4), each soldier costing st_barracks_guard_cost (50; 0 free) from the team pool, as a purchase does
     (never below the respawn reserve). With too few credits it brings as many as it can pay for.
   * When the Barracks is destroyed its guards stay, as ordinary soldiers. Strategy maps only.
+
+14.7 Squads from the Barracks (st_squads.amxx; include\st_squads.inc)
+  * The commander orders a SQUAD of st_squad_size (4) msscript faction soldiers of his side (the Strategy window's Units tab, its page
+    "Squads and drivers"; or .squad), dressed in the side's models and colours as every soldier of the side is. It costs st_squad_cost
+    (200) from the pool at once (the respawn reserve kept) and joins the side's queue (st_squad_queue, 3, at the most).
+  * A finished Barracks is needed. The side's squad soldiers standing and queued stay within st_squad_max (16). A squad trains
+    st_squad_time (20) seconds at the side's finished Barracks nearest the commander when he ordered it, a second Barracks halving it
+    and a third making it a third (no faster past three). Squads train one after another; one whose Barracks falls trains at another,
+    and with none left the queue's credits come back.
+  * A trained squad comes out beside its Barracks, becomes the side's units at once, joins the group the commander chose for new squads
+    (the window's row turns it: none, 1 to 9) and goes to the side's rally point (the window's "Rally new squads at my aim") as a move, or
+    else holds beside the Barracks (defend, st_ai_leash). From then on it is the commander's as every soldier: groups, every order, the
+    wheels of vehicles (8.10.10).
+  * Cancel: the last squad of the queue; all its credits back while it waits, st_squad_refund (50) percent once it trains.
+  * The Barracks' own guards (14.6) are not squads and do not count. A new match clears the queues, the counts and the rally.
 
 
 15. THE SCREEN
@@ -2064,9 +2135,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * RCBOTS play objectives as in Assault. The plugin publishes the zones (tsm_cap), the nodes and free
     nodes, enemy buildings and the truck as attack targets, and frames to build. The bots' "post" caps
     grow with team size.
-  * Bots cannot drive in M1 to M2. In M3 they ride as passengers first, then gunners, then drivers.
+  * Bots cannot drive in M1 to M2. In M3 they ride as passengers first, then gunners, then drivers (8.10.10: bots and soldiers
+    drive on the commander's orders, over the map's drive net).
   * MSSCRIPT SOLDIERS fight on a side (pev->team), and can fight the other side's soldiers (M5).
-    st_ms_soldiers (0) per side is the count at match start. The factory or barracks may make squads in M5.
+    st_ms_soldiers (0) per side is the count at match start. The commander orders squads at the Barracks (14.7).
   * Their routes are limited to 4500 units a leg until M5, so a map needs points at least every 4000
     units (section 20).
   * NEUTRAL ZONE DEFENDERS (msscript soldiers and/or mutants) hold every field zone at the start: see
@@ -2327,6 +2399,15 @@ countdown.
   st_order_queue               4      orders a unit can queue (PENDING: not registered, no queue yet) --
   st_order_timeout             180    seconds without progress before an order lapses                 live
   st_ai_leash                  600    how far a defender chases                                       live
+  st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none            live
+  st_squads                    1      the commander orders squads at the Barracks (14.7); 0 none      live
+  st_squad_size                4      soldiers a squad has (1 to 6)                                   live
+  st_squad_cost                200    credits a squad costs; 0 free                                   live
+  st_squad_time                20     seconds a squad trains at one Barracks                          live
+  st_squad_queue               3      squads a side's queue holds (1 to 8)                            live
+  st_squad_max                 16     squad soldiers a side may have, standing and queued; 0 none     live
+  st_squad_refund              50     percent of a training squad's price a cancel gives back         live
+  h9_veh_pilot_debug           0      reTS: 1 draws the AI vehicles' ways, 2 also prints where they are live
   st_ms_soldiers               0      msscript soldiers per side at the countdown                     next
   st_mutants                   1      roaming neutral mutant nests                                    next
   st_mutant_max                12     most roaming mutants alive (defenders are extra; 32 in all)     live
@@ -2389,6 +2470,9 @@ amx_st_commander <player>.
   * The AI's orders (st_units, 14): behind st_active() and st_units, given only in ST_PHASE_PLAY; its commands pass the
     line on elsewhere, and its message H9StUnits goes only to a commander whose game says _h9st 1. rcbot_mm.dll reads the
     st_order entities only while tsm_pres_mode is "strategy" (CHANGE 30). Humans are never moved.
+  * The AI drivers and the squads (8.10.10, 14.7): st_units' drivers and st_squads behind st_active(), in play only; reTS's pilot
+    only in a vehicle (h9_veh_*: Strategy maps alone), the drive net read only when a pilot is first told to go; msscript's board and
+    unload only for a faction soldier and a reTS vehicle; rcbot CHANGE 32 only in VehThink (StratOn). Every other map is as it was.
   * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
     havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
     its own tag. No other mode's behaviour changes.

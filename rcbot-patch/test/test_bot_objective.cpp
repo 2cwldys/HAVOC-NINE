@@ -829,6 +829,18 @@ static void vehicleCases()
 	CHECK(vehSeatRole(VT_TRUCK, 5) == SR_NONE);
 	CHECK(vehSeatRole(VT_TANK, 0) == SR_NONE);
 	CHECK(vehSeatFires(SR_GUNNER) && vehSeatFires(SR_GUN) && !vehSeatFires(SR_PASSENGER) && !vehSeatFires(SR_DRIVER));
+	// CHANGE 32: a bot at the wheel of a tank whose gunner's seat is empty is its gunner; any other driver fires nothing
+	CHECK(vehRoleNow(VT_TANK, 1, false) == SR_GUNNER);
+	CHECK(vehRoleNow(VT_TANK, 1, true) == SR_DRIVER);
+	CHECK(vehRoleNow(VT_APC, 1, false) == SR_DRIVER && vehRoleNow(VT_TRUCK, 1, false) == SR_DRIVER);
+	CHECK(vehRoleNow(VT_TANK, 2, false) == SR_GUNNER && vehRoleNow(VT_TANK, 3, true) == SR_GUN && vehRoleNow(VT_APC, 5, false) == SR_PASSENGER);
+	CHECK(vehRange(VT_TANK, vehRoleNow(VT_TANK, 1, false)) == VEH_CANNON_RANGE);
+	// the buggy's gunner is a gunner with an MG; the artillery's lays on marks
+	CHECK(vehSeats(VT_BUGGY) == 2 && vehSeats(VT_ARTY) == 2);
+	CHECK(vehSeatRole(VT_BUGGY, 1) == SR_DRIVER && vehSeatRole(VT_BUGGY, 2) == SR_GUNNER && vehSeatRole(VT_BUGGY, 3) == SR_NONE);
+	CHECK(vehSeatRole(VT_ARTY, 2) == SR_ARTY && !vehSeatFires(SR_ARTY));
+	CHECK(vehRange(VT_BUGGY, SR_GUNNER) == VEH_MG_RANGE && vehRoleNow(VT_BUGGY, 1, false) == SR_DRIVER);
+	CHECK(vehArtyFires(8, 1) && !vehArtyFires(8, 0) && !vehArtyFires(0, 3) && !vehArtyFires(8 | 4, 2) && !vehArtyFires(8 | 16, 2));
 	CHECK(vehRange(VT_TANK, SR_GUNNER) == VEH_CANNON_RANGE);
 	CHECK(vehRange(VT_TANK, SR_GUN) == VEH_MG_RANGE);
 	CHECK(vehRange(VT_APC, SR_GUNNER) == VEH_MG_RANGE);

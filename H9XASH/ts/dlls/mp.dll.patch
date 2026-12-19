@@ -1406,3 +1406,31 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 
     mp.dll MD5 : 43bc56f6a1d4b8dec807a221ead28700
     mp.dll SHA256 : 4648C2A32C1D972BA5135CF66760D298EEE94CA862AF6001BDAF10FE4456A79E
+
+95. Strategy's AI drivers: reTS's pilot drives a vehicle for a bot or an msscript soldier at the wheel (M3/M5; 2026-12-18; docs\STRATEGY.txt
+   8.10.10, docs\COMMANDS.txt; with rcbot_mm.dll CHANGE 32, msscript_mm.dll item 72, st_units.amxx; branch strategy-mode)
+   dlls/h9_vehicle_drive.h (new, no engine; the server and the test run it): DriveNet (a map's net file: "spot|way <x> <y> <z>", "link
+   <a> <b>"; a grid of 512 for the nearest point; A* by the links' length and half the climb), PlanWay (from where it stands to the
+   goal, the lattice's straight runs made one, at most 160 points), Sense (the floor under a point, water, a clear line: the server's
+   traces, the test's map), Pilot and PilotStep: the driver's keys for a step (BTN_*), following a point ahead on the way (220 to 800
+   ahead by its speed), a tracked hull pivoting past 40 degrees off, a wheeled one setting its steering for the yaw rate it needs and
+   backing round (a K-turn) to a point behind; its speed by the share asked, the next bend, a steep way down, the heading's error, the
+   stop at the end and short of trouble; a look ahead ten times a second at speed (six floors, waters and lines past the nose at two
+   distances: a drop, water or a wall is trouble it slows for and steers round); a stall (2.5 s without moving 48) backs it off with
+   the wheels turned, puts a side point round trouble (520 off, six at most till headway), and after four back-offs asks for a new way,
+   the third time standing STUCK. States off, driving, arrived, held, stuck, no way.
+   dlls/h9_vehicle_ai.h (new, included once by h9_vehicle.cpp): the members and commands. The map's drive net is read at its first use
+   (maps/<map>_drive.txt, else addons/msscript/mutants/<map>.txt, else straight), one way a server frame. CH9VehSense: UTIL_TraceLine
+   (ignore_monsters) and UTIL_PointContents. AiDriver, AiAtWheel, PilotOn, SetAiDriver, PilotPlan, PilotGoTo, PilotSet, PilotDrive (the
+   think steps the vehicle by the pilot's keys through StepBody and AfterStep, as a driver's command does), PilotDebug (TE_LINE along
+   the way), PilotStatus. Server commands h9_veh_pilot <vehicle> go <x> <y> <z> [arrive] [share] | stop | off | status, and
+   h9_veh_aidriver <vehicle> <entity|0>; cvar h9_veh_pilot_debug (0).
+   dlls/h9_vehicle.cpp, small hooks: the includes; the class's pilot members (m_pilot, m_hAiDriver); Occupied() sets the driver's seat's
+   bit for an AI driver; Board() refuses a taken seat by Occupied() and starts a bot at the wheel held (a human turns the pilot off);
+   PlaceCrew() holds the AI driver at the driver's seat; Destroy() lets it go; UpdateFields() writes pev vuser4 (state, the AI driver's
+   entity, the way left) and vuser3 (the goal); DriverCmd() steps nothing of a bot's while the pilot drives; Drive() hands the think to
+   PilotDrive while it does; H9Vehicle_Init() registers the commands. Nothing else of the vehicle changes, and no other mode sees it.
+   tests/vehicle_drive_test.cpp (new target vehicle_drive_test): 57 checks, PASS (the net file and A*, the way; the tank, the APC and
+   the truck from a mesa down its ramp, round a wall and past a pool to a mark and stopped there, never fallen, wet or in the wall; at a
+   cliff, a pool and a wall with no net; a point behind; held; bit for bit twice; the look's rate). vehicle_move_test 238 checks and
+   vehicle_test PASS. Built with no warning; the shared tree's builds since change 85 carry it (the installed mp.dll).

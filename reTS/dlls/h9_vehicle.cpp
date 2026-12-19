@@ -66,6 +66,7 @@
 #include "h9_vehicle.h"
 #include "h9_vehicle_calc.h"
 #include "h9_vehicle_move.h" // the movement, shared with the driver's client, which predicts it
+#include "h9_vehicle_drive.h" // the AI's driving: the drive net, the way, the pilot (h9_vehicle_ai.h; mp.dll change 95)
 #include "h9_heli_move.h" // the helicopter's flight (DRIVE_AIR; mp.dll change 115); its half of CH9Vehicle is h9_heli_server.h, at this file's end
 #include "usercmd.h"
 #include "in_buttons.h"
@@ -498,6 +499,14 @@ public:
 	unsigned Barred(CBasePlayer* pPlayer);
 	void SetDriver(int who);
 	void Shove(const Vector& impulse);
+	// the AI at the wheel (h9_vehicle_ai.h)
+	CBaseEntity* AiDriver();
+	bool AiAtWheel();
+	bool PilotOn();
+	bool SetAiDriver(CBaseEntity* pEntity);
+	void PilotGoTo(const Vector& goal, float arrive, float share);
+	void PilotSet(int state);
+	void PilotStatus();
 	bool IsWreck() const { return m_bWreck; }
 	// the helicopter (DRIVE_AIR): its flight is h9_heli_move.h's, these are h9_heli_server.h's (docs/STRATEGY.txt 8.11)
 	bool IsAir() const { return T().drive == DRIVE_AIR; }
@@ -663,6 +672,13 @@ private:
 	bool m_bMoveLoop = false, m_bTurretLoop = false;
 	float m_flNextSound = 0;
 	float m_flTurnedFor = 0;
+	// the AI at the wheel (h9_vehicle_ai.h)
+	void PilotDrive(float dt);
+	void PilotPlan(const V3& goal, float arrive, float share, bool again);
+	void PilotDebug();
+	Pilot m_pilot;
+	EHANDLE m_hAiDriver;        // an AI driver that is no player (Strategy's msscript soldier)
+	float m_flPilotDebugAt = 0;
 };
 LINK_ENTITY_TO_CLASS(h9_veh_tank, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_apc, CH9Vehicle);
@@ -805,6 +821,8 @@ unsigned CH9Vehicle::Occupied()
 	for (int i = 0; i < MAX_VEH_SEATS; i++)
 		if (Crew(i))
 			bits |= 1u << i;
+	if (m_hAiDriver && DriverSeat(T()) >= 0 && AiDriver())
+		bits |= 1u << DriverSeat(T()); // an AI driver's seat (h9_vehicle_ai.h)
 	return bits;
 }
 
@@ -872,7 +890,7 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 
 bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 {
-	if (!pPlayer || !pPlayer->IsAlive() || m_bWreck || seat < 0 || seat >= T().nSeats || Crew(seat) || pPlayer->m_pTank != NULL)
+	if (!pPlayer || !pPlayer->IsAlive() || m_bWreck || seat < 0 || seat >= T().nSeats || (Occupied() & (1u << seat)) || pPlayer->m_pTank != NULL)
 		return false;
 	if (Barred(pPlayer) & (1u << seat))
 		return false;
@@ -894,6 +912,8 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 	m_bUsePressed[seat] = false;
 	m_flEntered[seat] = gpGlobals->time;
 	m_iHudSum[seat] = -1;
+	if (seat == DriverSeat(T())) // a bot at the wheel stands held until the pilot is told where; a human's own keys drive (h9_vehicle_ai.h)
+		PilotStop(m_pilot, (pPlayer->pev->flags & FL_FAKECLIENT) ? PILOT_HOLD : PILOT_OFF);
 	PlaceCrew();
 	SendSeat(pPlayer, seat);
 	const Seat& s = T().seats[seat];
@@ -1088,6 +1108,12 @@ void CH9Vehicle::SendHud(int seat, bool force)
 
 void CH9Vehicle::PlaceCrew()
 {
+	CBaseEntity* pAi = AiDriver();
+	if (pAi && DriverSeat(T()) >= 0) // the AI driver rides at the driver's seat (h9_vehicle_ai.h)
+	{
+		pAi->pev->velocity = g_vecZero;
+		UTIL_SetOrigin(pAi->pev, World(T().seats[DriverSeat(T())].sit));
+	}
 	for (int i = 0; i < MAX_VEH_SEATS; i++)
 	{
 		CBasePlayer* p = Crew(i);
@@ -1363,6 +1389,8 @@ void CH9Vehicle::Destroy(entvars_t* pevKiller)
 	if (m_bWreck)
 		return;
 	m_bWreck = true;
+	m_hAiDriver = NULL; // the plugins see the wreck and see to its AI driver (h9_vehicle_ai.h)
+	PilotStop(m_pilot, PILOT_OFF);
 	m_h.hull = 0;
 	StopSounds();
 	const Vector centre = pev->origin + Vector(0, 0, T().height * 0.5f);
@@ -1463,6 +1491,10 @@ void CH9Vehicle::UpdateFields()
 		*slots[i] = p ? p->edict() : NULL;
 	}
 	pev->deadflag = m_bWreck ? DEAD_DEAD : DEAD_NO;
+	// the AI at the wheel (h9_vehicle_ai.h): the pilot's state, the AI driver, the way left; its goal
+	CBaseEntity* pAi = AiDriver();
+	pev->vuser4 = Vector((float)m_pilot.state, pAi ? (float)pAi->entindex() : 0.0f, m_pilot.state == PILOT_DRIVE ? m_pilot.left : 0.0f);
+	pev->vuser3 = V(m_pilot.goal);
 	pev->body = m_bWreck ? 0 : CrewBody(T(), Occupied()); // the buggy's crew figures (its seats are open)
 	// the state the plugins and the menus read (8.10.11): vuser2.y bits 4 deploying, 8 deployed, 16 packing up; vuser2.z the
 	// artillery's marks (its gunner's choice)
@@ -1820,6 +1852,8 @@ void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
 	const int index = pDriver->entindex();
 	if (m_bWreck || index < 1 || index >= 256)
 		return;
+	if ((pDriver->pev->flags & FL_FAKECLIENT) && PilotOn())
+		return; // the pilot drives: a bot's own commands step nothing (h9_vehicle_ai.h)
 	DriverNow();
 	m_nCmds++;
 	float dt = s_cmd[index].msec * 0.001f;
@@ -1844,6 +1878,11 @@ void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
 // The think's part of the driving. With a driver whose commands come it only fills his budget; else it steps the vehicle itself.
 void CH9Vehicle::Drive(float dt)
 {
+	if (PilotOn())
+	{
+		PilotDrive(dt); // the AI at the wheel (h9_vehicle_ai.h)
+		return;
+	}
 	DriverNow();
 	CBasePlayer* pDriver = Crew(DriverSeat(T()));
 	if (pDriver)
@@ -2966,8 +3005,11 @@ static void CmdList()
 	g_engfuncs.pfnServerPrint(UTIL_VarArgs("%d vehicle(s)\n", n));
 }
 
+#include "h9_vehicle_ai.h" // the AI at the wheel: its members and commands (mp.dll change 95)
+
 void H9Vehicle_Init()
 {
+	H9Vehicle_AiInit();
 	g_engfuncs.pfnAddServerCommand("h9_veh_board", CmdBoard);
 	g_engfuncs.pfnAddServerCommand("h9_veh_leave", CmdLeave);
 	g_engfuncs.pfnAddServerCommand("h9_veh_repair", CmdRepair);

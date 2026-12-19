@@ -45,15 +45,15 @@ test("the include turns into JavaScript, every rule there", () => {
   }
   // the sheet's rows (STRATEGY.txt 14.3) and rcbot's objplan::OrderKind keep these numbers
   assert.deepEqual([R.ST_ORDER_MOVE, R.ST_ORDER_ATTACKMOVE, R.ST_ORDER_ATTACK, R.ST_ORDER_CAPTURE, R.ST_ORDER_DEFEND, R.ST_ORDER_HOLD,
-    R.ST_ORDER_FOLLOW, R.ST_ORDER_BOARD, R.ST_ORDER_UNLOAD, R.ST_ORDER_BUILD, R.ST_ORDER_RELEASE], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  assert.equal(R.ST_ORDER_KINDS, 11);
+    R.ST_ORDER_FOLLOW, R.ST_ORDER_BOARD, R.ST_ORDER_UNLOAD, R.ST_ORDER_BUILD, R.ST_ORDER_RELEASE, R.ST_ORDER_DRIVE], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(R.ST_ORDER_KINDS, 12);
   assert.equal(R.ST_UNIT_ANY, R.ST_UNIT_BOT | R.ST_UNIT_SOLDIER);
 });
 
 test("the kinds: build waits for a later pass (board and unload are M3's); release and hold need no place", () => {
   assert.equal(R.St_OrderKnown(0), false);
-  assert.equal(R.St_OrderKnown(12), false);
-  for (let k = 1; k <= 11; k++) assert.equal(R.St_OrderKnown(k), true, `kind ${k}`);
+  assert.equal(R.St_OrderKnown(13), false);
+  for (let k = 1; k <= 12; k++) assert.equal(R.St_OrderKnown(k), true, `kind ${k}`);
   assert.deepEqual([8, 9, 10].map(R.St_OrderLater), [false, false, true], "board and unload are live; build is later");
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 11].map(R.St_OrderLater), Array(8).fill(false));
   assert.equal(R.St_OrderNeeds(R.ST_ORDER_MOVE), 1);
@@ -214,4 +214,64 @@ test("selection modes: replace, Shift adds, Ctrl+click toggles; st_select_max he
   assert.equal(R.St_SelMax(500, 64), 64);
   assert.equal(R.St_SelMax(0, 64), 1);
   assert.equal(R.St_SelMax(-5, 64), 1);
+});
+
+// ---- AI drivers (STRATEGY.txt 8.10.10): a unit at the wheel drives its vehicle through reTS's pilot -----------------------------
+
+test("drive: a target order like board, shown as an order dot, lost with its vehicle, holding at the wheel once seated", () => {
+  assert.equal(R.St_OrderLater(R.ST_ORDER_DRIVE), false, "live now");
+  assert.equal(R.St_OrderNeeds(R.ST_ORDER_DRIVE), 2, "a vehicle");
+  assert.equal(R.St_OrderDot(R.ST_ORDER_DRIVE), R.ST_DOT_ORDER);
+  assert.equal(R.St_OrderEnd(R.ST_ORDER_DRIVE, false, true, 0, 1), R.ST_END_LOST, "the vehicle gone, a wreck or taken");
+  assert.equal(R.St_OrderEnd(R.ST_ORDER_DRIVE, true, false, 0, 1), 0, "it ends when the plugin seats it, not by reaching a point");
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_DRIVE, R.ST_END_DONE), R.ST_ORDER_HOLD, "at the wheel it holds: the vehicle stands");
+  assert.equal(R.St_OrderAfter(R.ST_ORDER_DRIVE, R.ST_END_LOST), R.ST_ORDER_NONE);
+  assert.equal(R.St_OrderLapsed(R.ST_ORDER_DRIVE, false, 180, 180), true, "a unit that never reaches the wheel lets go");
+});
+
+test("a driver keeps its wheel for every order to a point or a target; release, board and build put it out", () => {
+  for (const k of [R.ST_ORDER_MOVE, R.ST_ORDER_ATTACKMOVE, R.ST_ORDER_ATTACK, R.ST_ORDER_CAPTURE, R.ST_ORDER_DEFEND, R.ST_ORDER_HOLD,
+    R.ST_ORDER_FOLLOW, R.ST_ORDER_UNLOAD, R.ST_ORDER_DRIVE]) assert.equal(R.St_DriveKeeps(k), true, `kind ${k}`);
+  for (const k of [R.ST_ORDER_NONE, R.ST_ORDER_RELEASE, R.ST_ORDER_BOARD, R.ST_ORDER_BUILD, 13]) assert.equal(R.St_DriveKeeps(k), false, `kind ${k}`);
+});
+
+test("how near its point a driver's vehicle stops", () => {
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_ATTACK, 0, true), R.ST_DRIVE_STANDOFF, "a tank stands off and shells it");
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_ATTACK, 0, false), R.ST_DRIVE_CLOSE, "an APC or a truck closes in for its MG");
+  assert.ok(R.ST_DRIVE_STANDOFF < 6000, "within the tank gunner's reach (rcbot VEH_CANNON_RANGE)");
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_CAPTURE, 1408, false), Math.floor((1408 * 2) / 5), "two fifths into a field zone");
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_CAPTURE, 300, false), 200, "never nearer than 200");
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_MOVE, 0, true), R.ST_DRIVE_REACH - 40);
+  assert.ok(R.St_DriveArrive(R.ST_ORDER_MOVE, 0, true) < R.ST_DRIVE_REACH, "it stops inside the reach that ends a move");
+  assert.ok(R.St_DriveArrive(R.ST_ORDER_UNLOAD, 0, false) < R.ST_UNLOAD_REACH, "it stops inside the reach where its passengers get out");
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_FOLLOW, 0, false), R.ST_DRIVE_REFOLLOW);
+  assert.equal(R.St_DriveArrive(R.ST_ORDER_DEFEND, 0, false), 320);
+});
+
+test("a driver's order by its pilot's state (reTS's vuser4)", () => {
+  assert.deepEqual([R.ST_PILOT_OFF, R.ST_PILOT_DRIVE, R.ST_PILOT_ARRIVED, R.ST_PILOT_HOLD, R.ST_PILOT_STUCK, R.ST_PILOT_NOWAY], [0, 1, 2, 3, 4, 5],
+    "h9_vehicle_drive.h's PILOT_* numbers");
+  for (const k of [R.ST_ORDER_MOVE, R.ST_ORDER_ATTACKMOVE, R.ST_ORDER_UNLOAD]) {
+    assert.equal(R.St_DriveEnd(k, R.ST_PILOT_ARRIVED), R.ST_END_DONE, `kind ${k} arrived`);
+    assert.equal(R.St_DriveEnd(k, R.ST_PILOT_DRIVE), 0, `kind ${k} on its way`);
+    assert.equal(R.St_DriveEnd(k, R.ST_PILOT_STUCK), R.ST_END_LAPSED, `kind ${k} stuck`);
+    assert.equal(R.St_DriveEnd(k, R.ST_PILOT_NOWAY), R.ST_END_LAPSED, `kind ${k} no way`);
+  }
+  assert.equal(R.St_DriveEnd(R.ST_ORDER_ATTACK, R.ST_PILOT_ARRIVED), 0, "an attack ends when its target falls");
+  assert.equal(R.St_DriveEnd(R.ST_ORDER_CAPTURE, R.ST_PILOT_ARRIVED), 0, "a capture when the zone is held");
+  assert.equal(R.St_DriveEnd(R.ST_ORDER_DEFEND, R.ST_PILOT_STUCK), 0, "a defend or a hold never ends by itself");
+  assert.equal(R.St_DriveEnd(R.ST_ORDER_HOLD, R.ST_PILOT_NOWAY), 0);
+});
+
+test("the wheels: a free driver's seat of a standing vehicle kept for nobody, within the side's cap", () => {
+  assert.equal(R.St_DriveSeatFree(0, 0, 0), true);
+  assert.equal(R.St_DriveSeatFree(1, 0, 0), false, "the driver's seat taken (iuser2 bit 1)");
+  assert.equal(R.St_DriveSeatFree(6, 0, 0), true, "other seats taken leave the wheel free");
+  assert.equal(R.St_DriveSeatFree(0, 7, 0), false, "the command truck is kept for its commander (iuser4)");
+  assert.equal(R.St_DriveSeatFree(0, -1, 0), false, "kept for nobody at all");
+  assert.equal(R.St_DriveSeatFree(0, 0, 1), false, "a wreck");
+  assert.equal(R.St_DriveRoom(0, 6), true);
+  assert.equal(R.St_DriveRoom(5, 6), true);
+  assert.equal(R.St_DriveRoom(6, 6), false, "st_ai_drivers reached");
+  assert.equal(R.St_DriveRoom(0, 0), false, "st_ai_drivers 0: no AI drives");
 });

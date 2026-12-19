@@ -286,6 +286,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_squads.amxx",
+      "sha256": "9aafb107fa0d013f73183fb32fff857127f7b2097690e7d7131ff7e30defe398",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_tools.amxx",
       "sha256": "9b63beaf9e95a6bd5e0d5e6fd44bc7fba687ec4d248435504c17ad4926b56334",
       "note": "build 1.74"
@@ -293,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "st_units.amxx",
-      "sha256": "a40b455bcab47128d5fb61b2e3df24df1672a9fe07e67d71d574a3dfa8f037eb",
+      "sha256": "cdc5c4620cc9da1a20a8324da04637ba1acda89027a0565644e82719bb97af4a",
       "note": "build 1.74"
     },
     {
@@ -419,13 +425,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "ea7600e8ae7e01a6c1212857d47ce3f21c92bd8a7aaa87fdaae7f0402177369f",
+      "sha256": "2db16a019c76f9b1c780182c12a2e957e879363f511c2ede0ec05f9dd79960d7",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "4ee59ef67bd26dd891dbb9cfa0d6d9926940008800d2c713a54d021eb1077ffc",
+      "sha256": "d846cc2bce5feac5ae7620174984cf3112a50e6dee4cbe5ecfc49f7bfde68e60",
       "note": "build 1.74"
     },
     {

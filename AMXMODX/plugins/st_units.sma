@@ -27,6 +27,15 @@
  *   A BOT gets an entity of its own, classname st_order, that rcbot_mm.dll (rcbot-patch CHANGE 30) reads once a second and plays
  *   ahead of its objectives (docs\BOT_OBJECTIVES.txt 2.7): iuser1 the bot, iuser2 the kind, iuser3 the target, iuser4 the order's
  *   serial, team the side, origin the point on the floor, fuser1 a zone's radius, fuser2 the leash. Taking it away ends the order.
+ * DRIVERS (8.10.10; ST_ORDER_DRIVE 12): a unit is walked to a vehicle of its side whose driver's seat is free (not the command truck,
+ *   which is its commander's) and takes the wheel: a bot sits in seat 1 (st_vehicle_board), a soldier is hidden in it by msscript
+ *   (msscript_soldier_order <soldier> board <vehicle> <dies>) and seated by reTS as its AI driver (h9_veh_aidriver). A side has at most
+ *   st_ai_drivers AI drivers (0: none). From then on its move, attack-move, attack, capture, defend, hold, follow and unload orders DRIVE
+ *   THE VEHICLE: reTS's pilot goes to the point over the map's drive net (h9_veh_pilot <vehicle> go <x y z> <arrive>; an attacking tank
+ *   stops ST_DRIVE_STANDOFF off, other vehicles ST_DRIVE_CLOSE; a following driver's point moves with its player) and a move, an
+ *   attack-move or an unload is done when the pilot has arrived (pev vuser4); a stuck pilot ends the order as lapsed and holds. An unload
+ *   to a driver also unloads every AI passenger of its vehicle at the point. Release, board and build put a driver out first (beside its
+ *   vehicle), and so does the window's "get out". The order layer is otherwise the same: dots, groups, the lapse.
  * WHEN AN ORDER ENDS (14.5; st_units.inc St_OrderEnd): a move or attack-move within ST_ORDER_REACH (96) of its point, an attack when its
  * building falls, a capture when the side holds the zone (ST_END_DONE); a new order (ST_END_REPLACED); release (ST_END_RELEASED); no
  * progress for st_order_timeout seconds (ST_END_LAPSED: the unit releases itself); death (ST_END_DIED); a follow whose player died or
@@ -61,6 +70,11 @@
  * them in its MARKS after the commander's marks (ids 9 to 16, kinds 1 attack, 2 move, 3 defend, 4 other), so every player of the side
  * sees them on the radar and as world dots. Nothing here moves a human.
  *
+ * THE STRATEGY WINDOW (st_menu, include\st_menu.inc): on the Units tab's first page a row "Squads and drivers" opens its page 1, where
+ * this plugin adds the drivers' rows (st_squads.amxx adds the squads'): the selection takes the wheels of the side's nearest free
+ * vehicles; the selected drivers go to the commander's aim, stand, or get out. The use key on a vehicle of the side with an AI driver
+ * offers "Driver: come here", "hold" and "get out", on one with a free wheel "Get an AI driver" (the nearest idle unit); on a unit that
+ * drives nothing, "Drive the nearest vehicle".
  * ONLY IN STRATEGY. Everything waits for st_active() (the core claimed the map) and st_units 1: elsewhere no command does anything (the
  * line is passed on), no entity is made, no message is sent, and every other mode is as it was. With ts_strategy missing the native
  * filter lets it load and it does nothing.
@@ -103,7 +117,7 @@
 #define SU_SOLID_NOT     0
 #define SU_MT_NONE       0
 
-new g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash;
+new g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash, g_cv_drivers;
 new g_msg;
 new g_maxplayers;
 new bool:g_have_core = true;     // cleared by the native filter when ts_strategy is missing
@@ -124,6 +138,8 @@ new g_best[SU_MAX_UNITS];            // the nearest it has come to its point (wh
 new Float:g_progress_at[SU_MAX_UNITS];
 new g_post[SU_MAX_UNITS];            // a bot's st_order entity, 0 none
 new bool:g_seen[SU_MAX_UNITS];
+new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
+new Float:g_sent[SU_MAX_UNITS][3];   // DRIVERS: the point its pilot was last sent to
 new g_serial;
 
 // Each commander's selection (entity indexes, checked again whenever used).
@@ -190,6 +206,7 @@ public plugin_init()
 	g_cv_select_max = register_cvar("st_select_max",    "32");
 	g_cv_timeout    = register_cvar("st_order_timeout", "180");
 	g_cv_leash      = register_cvar("st_ai_leash",      "600");
+	g_cv_drivers    = register_cvar("st_ai_drivers",    "6");     // AI drivers a side may have at once (8.10.10; 0: none)
 
 	register_clcmd("st_sel_box",    "cmd_sel_box");
 	register_clcmd("st_sel_pick",   "cmd_sel_pick");
@@ -297,6 +314,7 @@ note_unit(ent, kind, side)
 		g_target[u] = 0;
 		g_post[u] = 0;
 		g_best[u] = -1;
+		g_park[u] = 0;
 	}
 	g_seen[u] = true;
 }
@@ -327,6 +345,10 @@ unit_gone(u)
 		g_progress_at[u] = g_progress_at[last];
 		g_post[u] = g_post[last];
 		g_seen[u] = g_seen[last];
+		g_park[u] = g_park[last];
+		g_sent[u][0] = g_sent[last][0];
+		g_sent[u][1] = g_sent[last][1];
+		g_sent[u][2] = g_sent[last][2];
 	}
 	g_n = last;
 }
@@ -512,7 +534,7 @@ publish(u)
 	g_serial = (g_serial % 1000000) + 1;
 	set_pev(post, pev_iuser1, g_ent[u]);
 	// rcbot plays a board as a move to the vehicle (st_units seats it at the box); an unload rides (CHANGE 31): a quiet hold
-	set_pev(post, pev_iuser2, g_order[u] == ST_ORDER_BOARD ? ST_ORDER_MOVE : (g_order[u] == ST_ORDER_UNLOAD ? ST_ORDER_HOLD : g_order[u]));
+	set_pev(post, pev_iuser2, (g_order[u] == ST_ORDER_BOARD || g_order[u] == ST_ORDER_DRIVE) ? ST_ORDER_MOVE : (g_order[u] == ST_ORDER_UNLOAD ? ST_ORDER_HOLD : g_order[u]));
 	set_pev(post, pev_iuser3, (g_order[u] == ST_ORDER_ATTACK || g_order[u] == ST_ORDER_FOLLOW) ? g_target[u] : 0);
 	set_pev(post, pev_iuser4, g_serial);
 	set_pev(post, pev_team, g_side[u]);
@@ -529,7 +551,7 @@ tell_soldier(u)
 	new leash = floatround(g_leash[u]);
 	switch (g_order[u])
 	{
-		case ST_ORDER_MOVE:
+		case ST_ORDER_MOVE, ST_ORDER_DRIVE:
 		{
 			server_cmd("msscript_soldier_order %d move %d %d %d", ent, x, y, z);
 		}
@@ -572,6 +594,15 @@ apply_order(u, kind, const Float:pt[3], target, Float:radius, Float:leash, bool:
 	g_leash[u] = leash;
 	g_best[u] = -1;
 	g_progress_at[u] = get_gametime();
+	if (kind != ST_ORDER_DRIVE && unit_drives(u) && St_DriveKeeps(kind))
+	{
+		drop_post(u);   // DRIVERS: the vehicle goes, the unit rides at the wheel
+		if (tell)
+		{
+			drive_go(u);
+		}
+		return;
+	}
 	if (g_kind[u] == ST_UNIT_BOT)
 	{
 		publish(u);
@@ -591,6 +622,10 @@ release_unit(u, reason)
 	}
 	if (g_kind[u] == ST_UNIT_SOLDIER)
 	{
+		if (unit_drives(u))
+		{
+			drive_leave(u);   // out beside its vehicle first; reTS lets the seat go
+		}
 		server_cmd("msscript_soldier_order %d free 0", g_ent[u]);
 	}
 	drop_post(u);
@@ -618,11 +653,22 @@ order_unit(u, kind, const Float:origin[3], target)
 	new Float:pt[3], Float:radius = 0.0, Float:leash = get_pcvar_float(g_cv_leash);
 	new seat;
 	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : 0;
-	if (kind == ST_ORDER_BOARD && riding)
+	new drives = unit_drives(u);
+	if (kind == ST_ORDER_BOARD && riding && !drives)
 	{
 		kind = ST_ORDER_UNLOAD;   // the view's one key: board, or get out when in already
 	}
-	if (riding && kind != ST_ORDER_UNLOAD)
+	if (kind == ST_ORDER_DRIVE && drives && (target <= 0 || target == drives))
+	{
+		return ST_ORDER_GIVEN;   // at that wheel already
+	}
+	if (drives && (!St_DriveKeeps(kind) || kind == ST_ORDER_DRIVE))
+	{
+		drive_leave(u);   // release, board, build, another wheel: out first
+		drives = 0;
+		riding = 0;
+	}
+	else if (riding && kind != ST_ORDER_UNLOAD && !drives)
 	{
 		st_vehicle_unboard(g_ent[u]);   // any other order: out first
 	}
@@ -647,12 +693,29 @@ order_unit(u, kind, const Float:origin[3], target)
 		}
 		case ST_ORDER_UNLOAD:
 		{
-			if (!riding)
+			if (!riding && !drives)
 			{
 				return ST_ORDER_REFUSED;
 			}
 			floor_under(origin, pt);
-			target = riding;
+			target = drives ? drives : riding;
+			leash = 0.0;
+			if (drives)
+			{
+				unload_passengers(drives, pt);   // every AI passenger gets out there too; the driver goes there first
+			}
+		}
+		case ST_ORDER_DRIVE:
+		{
+			if (target <= 0)
+			{
+				target = vehicle_near(origin, side);
+			}
+			if (!drivable(target, side))
+			{
+				return ST_ORDER_REFUSED;
+			}
+			pev(target, pev_origin, pt);
 			leash = 0.0;
 		}
 		case ST_ORDER_RELEASE:
@@ -801,14 +864,45 @@ check_orders()
 			}
 			gone = !boardable(g_target[u], side);
 		}
+		else if (kind == ST_ORDER_DRIVE)
+		{
+			if (drive_step(u))
+			{
+				continue;   // at the wheel (or lost): the order is over
+			}
+		}
 		new dx = floatround(o[0] - g_pt[u][0]), dy = floatround(o[1] - g_pt[u][1]), dz = floatround(o[2] - g_pt[u][2]);
 		new bool:reached = St_OrderReached(dx, dy, dz);
-		if (kind == ST_ORDER_UNLOAD)
+		new veh = (kind != ST_ORDER_DRIVE && St_DriveKeeps(kind)) ? unit_drives(u) : 0;
+		if (veh)
+		{
+			// DRIVERS: the pilot says how it goes
+			if (kind == ST_ORDER_FOLLOW && !gone && get_distance_f(g_pt[u], g_sent[u]) > float(ST_DRIVE_REFOLLOW))
+			{
+				drive_go(u);
+			}
+			new pilot = pilot_state(veh);
+			new dend = St_DriveEnd(kind, pilot);
+			if (dend == ST_END_LAPSED)
+			{
+				end_order(u, ST_END_LAPSED);   // stuck or no way: it ends, and the vehicle holds where it stands
+				new Float:here[3];
+				pev(veh, pev_origin, here);
+				apply_order(u, ST_ORDER_HOLD, here, 0, 0.0, 0.0, true);
+				continue;
+			}
+			reached = dend == ST_END_DONE;
+		}
+		else if (kind == ST_ORDER_UNLOAD)
 		{
 			reached = unload_step(u);
 		}
 		new dist = floatround(floatsqroot(float(dx * dx + dy * dy)));
 		new bool:holding = reached || (g_radius[u] > 0.0 && float(dist) <= g_radius[u]) || (kind == ST_ORDER_ATTACK && float(dist) <= SU_HOLDING_FAR);
+		if (veh && pilot_state(veh) == ST_PILOT_ARRIVED)
+		{
+			holding = true;   // a driver's vehicle stands where its pilot brought it (an attack's standoff, a zone's edge)
+		}
 		if (St_OrderProgress(g_best[u], dist) || holding)
 		{
 			if (St_OrderProgress(g_best[u], dist))
@@ -824,7 +918,15 @@ check_orders()
 		}
 		else if (St_OrderLapsed(kind, holding, floatround(now - g_progress_at[u], floatround_floor), timeout))
 		{
-			release_unit(u, ST_END_LAPSED);
+			if (veh)
+			{
+				end_order(u, ST_END_LAPSED);   // a driver keeps its wheel: its vehicle holds
+				apply_order(u, ST_ORDER_HOLD, o, 0, 0.0, 0.0, true);
+			}
+			else
+			{
+				release_unit(u, ST_END_LAPSED);
+			}
 		}
 	}
 }
@@ -923,6 +1025,193 @@ bool:unload_step(u)
 		return true;
 	}
 	return false;
+}
+
+/* ---- drivers (8.10.10): a unit at the wheel drives its vehicle through reTS's pilot ------------------------------------------ */
+
+/// The vehicle a unit drives (0 none): a bot in seat 1, or a soldier reTS holds at the wheel as its AI driver (the vehicle's vuser4[1]).
+unit_drives(u)
+{
+	new ent = g_ent[u];
+	if (g_kind[u] == ST_UNIT_BOT)
+	{
+		new seat;
+		new veh = st_vehicle_seat(ent, seat);
+		return (veh && seat == 1) ? veh : 0;
+	}
+	new veh = g_park[u];
+	if (veh <= g_maxplayers || !pev_valid(veh) || pev(veh, pev_iuser3))
+	{
+		g_park[u] = 0;
+		return 0;
+	}
+	new Float:v[3];
+	pev(veh, pev_vuser4, v);
+	if (floatround(v[1]) != ent)
+	{
+		g_park[u] = 0;
+		return 0;
+	}
+	return veh;
+}
+
+/// The pilot's state of a vehicle (ST_PILOT_*), as reTS publishes it.
+pilot_state(veh)
+{
+	new Float:v[3];
+	pev(veh, pev_vuser4, v);
+	return floatround(v[0]);
+}
+
+/// How many of a side's units drive now.
+drivers_of(side)
+{
+	new n = 0;
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_side[u] == side && unit_drives(u))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Whether a vehicle takes an AI driver of the side: its own, standing, the wheel free and kept for nobody, and the side under st_ai_drivers.
+bool:drivable(veh, side)
+{
+	if (veh <= g_maxplayers || !pev_valid(veh) || !st_vehicle_of(veh) || pev(veh, pev_team) != side)
+	{
+		return false;
+	}
+	new Float:v[3];
+	pev(veh, pev_vuser4, v);
+	if (floatround(v[1]) != 0)
+	{
+		return false;   // an AI driver has it
+	}
+	return St_DriveSeatFree(pev(veh, pev_iuser2), pev(veh, pev_iuser4), pev(veh, pev_iuser3)) &&
+		St_DriveRoom(drivers_of(side), get_pcvar_num(g_cv_drivers));
+}
+
+/// A driver's order sent to its vehicle's pilot: where to go and how near is there (hold: stand).
+drive_go(u)
+{
+	new veh = unit_drives(u);
+	if (!veh)
+	{
+		return;
+	}
+	new kind = g_order[u];
+	if (kind == ST_ORDER_HOLD || kind == ST_ORDER_NONE)
+	{
+		server_cmd("h9_veh_pilot %d stop", veh);
+		return;
+	}
+	new arrive = St_DriveArrive(kind, floatround(g_radius[u]), pev(veh, pev_iuser1) == ST_VEH_TANK);
+	g_sent[u][0] = g_pt[u][0];
+	g_sent[u][1] = g_pt[u][1];
+	g_sent[u][2] = g_pt[u][2];
+	server_cmd("h9_veh_pilot %d go %d %d %d %d", veh, floatround(g_pt[u][0]), floatround(g_pt[u][1]), floatround(g_pt[u][2]) + 36, arrive);
+}
+
+/// A unit takes the wheel of a vehicle: a bot in seat 1, a soldier hidden by msscript and seated by reTS. true when it did.
+bool:drive_seat(u, veh)
+{
+	new ent = g_ent[u];
+	if (g_kind[u] == ST_UNIT_BOT)
+	{
+		return st_vehicle_board(ent, veh, 1) != 0;
+	}
+	server_cmd("msscript_soldier_order %d board %d %d", ent, veh, get_cvar_num("st_veh_crew_dies") ? 1 : 0);
+	server_cmd("h9_veh_aidriver %d %d", veh, ent);
+	server_exec();
+	g_park[u] = veh;
+	return unit_drives(u) == veh;
+}
+
+/// A driver gets out, beside its vehicle (a bot through st_vehicles, a soldier through reTS and msscript).
+drive_leave(u)
+{
+	new veh = unit_drives(u);
+	if (!veh)
+	{
+		return;
+	}
+	if (g_kind[u] == ST_UNIT_BOT)
+	{
+		st_vehicle_unboard(g_ent[u]);
+		return;
+	}
+	new Float:o[3], Float:ang[3], Float:mx[3];
+	pev(veh, pev_origin, o);
+	pev(veh, pev_angles, ang);
+	pev(veh, pev_maxs, mx);
+	new Float:side = floatmax(mx[0], mx[1]) + 48.0;
+	new x = floatround(o[0] + floatsin(ang[1], degrees) * side), y = floatround(o[1] - floatcos(ang[1], degrees) * side);
+	server_cmd("h9_veh_aidriver %d 0", veh);
+	server_cmd("msscript_soldier_order %d unload %d %d %d", g_ent[u], x, y, floatround(o[2]) + 40);
+	server_exec();
+	g_park[u] = 0;
+}
+
+/// A unit ordered to drive, this tick: the walk follows the vehicle; at its box it takes the wheel. true when the order is over.
+bool:drive_step(u)
+{
+	new veh = g_target[u], side = g_side[u], ent = g_ent[u];
+	if (unit_drives(u) == veh && veh)
+	{
+		order_done(u, ST_END_DONE);   // at the wheel (St_OrderAfter: it holds)
+		server_cmd("h9_veh_pilot %d stop", veh);
+		return true;
+	}
+	if (!drivable(veh, side))
+	{
+		release_unit(u, ST_END_LOST);   // gone, a wreck, taken, or the side has its drivers
+		return true;
+	}
+	new Float:vo[3], Float:a[3], Float:b[3], Float:me[3];
+	pev(veh, pev_origin, vo);
+	pev(veh, pev_absmin, a);
+	pev(veh, pev_absmax, b);
+	pev(ent, pev_origin, me);
+	new Float:dx = floatmax(floatmax(a[0] - me[0], me[0] - b[0]), 0.0);
+	new Float:dy = floatmax(floatmax(a[1] - me[1], me[1] - b[1]), 0.0);
+	if (dx * dx + dy * dy <= float(ST_BOARD_REACH * ST_BOARD_REACH) && floatabs(me[2] - vo[2]) <= 160.0)
+	{
+		if (drive_seat(u, veh))
+		{
+			order_done(u, ST_END_DONE);
+			server_cmd("h9_veh_pilot %d stop", veh);
+			return true;
+		}
+	}
+	if (get_distance_f(vo, g_pt[u]) > 160.0)
+	{
+		floor_under(vo, g_pt[u]);
+		if (g_kind[u] == ST_UNIT_BOT)
+		{
+			publish(u);
+		}
+		else
+		{
+			tell_soldier(u);
+		}
+	}
+	return false;
+}
+
+/// An unload to a driver: every AI passenger of its vehicle gets an unload at the same point.
+unload_passengers(veh, const Float:pt[3])
+{
+	for (new u = 0; u < g_n; u++)
+	{
+		new seat;
+		if (g_kind[u] == ST_UNIT_BOT && st_vehicle_seat(g_ent[u], seat) == veh && seat != 1)
+		{
+			apply_order(u, ST_ORDER_UNLOAD, pt, veh, 0.0, 0.0, true);
+		}
+	}
 }
 
 /// Every order ends (the match is over, the mode went off): reason for each.
@@ -1425,6 +1714,10 @@ order_kind(const word[])
 	{
 		return ST_ORDER_BOARD;
 	}
+	if (equali(word, "drive"))
+	{
+		return ST_ORDER_DRIVE;
+	}
 	if (equali(word, "unload"))
 	{
 		return ST_ORDER_UNLOAD;
@@ -1443,7 +1736,7 @@ order_kind(const word[])
 order_name(kind, out[], len)
 {
 	static const names[][] = { "nothing", "move", "attack-move", "attack", "capture", "defend", "hold", "follow", "board", "unload",
-		"build", "release" };
+		"build", "release", "drive" };
 	copy(out, len, (kind >= 0 && kind <= ST_ORDER_KINDS) ? names[kind] : "?");
 }
 
@@ -1948,7 +2241,13 @@ public nat_unit_order(plugin, params)
 	{
 		return ST_ORDER_REFUSED;
 	}
-	return order_unit(unit_of(get_param(1)), kind, at, params >= 4 ? get_param(4) : 0);
+	new u = unit_of(get_param(1));
+	if (u < 0)
+	{
+		refresh_units();   // a soldier made this frame (st_squads) is a unit at once
+		u = unit_of(get_param(1));
+	}
+	return order_unit(u, kind, at, params >= 4 ? get_param(4) : 0);
 }
 
 /// st_group_set(side, group, const units[], n): the side's group is exactly these units. Returns how many are in it.
@@ -1964,9 +2263,19 @@ public nat_group_set(plugin, params)
 	{
 		get_array(3, ents, n);
 	}
-	for (new i = 0; i < n; i++)
+	for (new pass = 0; pass < 2; pass++)
 	{
-		slots[i] = unit_of(ents[i]);
+		new unknown = 0;
+		for (new i = 0; i < n; i++)
+		{
+			slots[i] = unit_of(ents[i]);
+			unknown += slots[i] < 0 ? 1 : 0;
+		}
+		if (unknown == 0 || pass == 1)
+		{
+			break;
+		}
+		refresh_units();   // a soldier made this frame (st_squads) is a unit at once
 	}
 	return group_set(side, group, slots, n);
 }
@@ -2090,4 +2399,289 @@ public cmd_status(id, level, cid)
 			g_mark_group[side]);
 	}
 	return PLUGIN_HANDLED;
+}
+
+/* ---- the Strategy window and the context menus: the drivers' rows (st_menu, include\st_menu.inc; 8.10.10) ------------------ */
+
+#define SU_PAGE_MORE     1         // the Units tab's page for squads and drivers (st_squads adds its rows there too)
+#define SU_DRIVE_NEAR    3000.0    // the window's "take the wheel" looks this far for a vehicle
+#define SU_GET_DRIVER    2500.0    // a vehicle's "get an AI driver" looks this far for a unit
+
+/// The side's vehicle nearest a point whose wheel takes an AI driver and that is not in `taken` (n of them), 0 none.
+free_vehicle_near(const Float:at[3], side, Float:within, const taken[], n)
+{
+	new list[ST_VEH_MAX];
+	new m = st_vehicle_list(side, list, ST_VEH_MAX);
+	new best = 0, Float:bestd = within;
+	for (new i = 0; i < m; i++)
+	{
+		new bool:skip = !drivable(list[i], side);
+		for (new k = 0; k < n && !skip; k++)
+		{
+			skip = taken[k] == list[i];
+		}
+		if (skip)
+		{
+			continue;
+		}
+		new Float:vo[3];
+		pev(list[i], pev_origin, vo);
+		new Float:d = get_distance_f(vo, at);
+		if (d < bestd)
+		{
+			bestd = d;
+			best = list[i];
+		}
+	}
+	return best;
+}
+
+/// The unit that drives a vehicle (table slot), -1 none.
+driver_of(veh)
+{
+	for (new u = 0; u < g_n; u++)
+	{
+		if (unit_drives(u) == veh)
+		{
+			return u;
+		}
+	}
+	return -1;
+}
+
+/// The window's drivers' orders to the selection: "wheel" (each takes the nearest free wheel), "go" (to the aim), "stop", "out".
+drivers_order(id, const what[])
+{
+	if (!may_command(id))
+	{
+		return;
+	}
+	new units[SU_MAX_UNITS];
+	new n = sel_slots(id, units);
+	new side = st_side(id), took = 0;
+	new Float:at[3];
+	aim_point(id, at);
+	new taken[SU_MAX_UNITS], nt = 0;
+	for (new i = 0; i < n; i++)
+	{
+		new u = units[i];
+		new veh = unit_drives(u);
+		if (equal(what, "wheel"))
+		{
+			if (veh)
+			{
+				continue;
+			}
+			new Float:o[3];
+			pev(g_ent[u], pev_origin, o);
+			new pick = free_vehicle_near(o, side, SU_DRIVE_NEAR, taken, nt);
+			if (pick && order_unit(u, ST_ORDER_DRIVE, o, pick) == ST_ORDER_GIVEN)
+			{
+				taken[nt++] = pick;
+				took++;
+			}
+		}
+		else if (veh && equal(what, "go"))
+		{
+			took += order_unit(u, ST_ORDER_MOVE, at, 0) == ST_ORDER_GIVEN ? 1 : 0;
+		}
+		else if (veh && equal(what, "stop"))
+		{
+			took += order_unit(u, ST_ORDER_HOLD, at, 0) == ST_ORDER_GIVEN ? 1 : 0;
+		}
+		else if (veh && equal(what, "out"))
+		{
+			drive_leave(u);
+			new Float:o[3];
+			pev(veh, pev_origin, o);
+			apply_order(u, ST_ORDER_HOLD, o, 0, 0.0, 0.0, true);
+			took++;
+		}
+	}
+	if (st_menu_live())
+	{
+		st_menu_note(id, took ? STM_NOTE_DONE : STM_NOTE_REFUSED, took ? "%d of %d took it." : "None of the selection could.", took, n);
+	}
+	send_units(id);
+}
+
+public st_menu_build(id, tab, page)
+{
+	if (tab != ST_TAB_UNITS || !active() || !st_is_commander(id))
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (page == 0)
+	{
+		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Squads and drivers", "", "Train soldier squads at a Barracks; put AI at the wheels of your vehicles.", "sdmore");
+		return;
+	}
+	if (page != SU_PAGE_MORE)
+	{
+		return;
+	}
+	new units[SU_MAX_UNITS];
+	new n = sel_slots(id, units), drivers = 0, idle = 0;
+	for (new i = 0; i < n; i++)
+	{
+		if (unit_drives(units[i]))
+		{
+			drivers++;
+		}
+		else
+		{
+			idle++;
+		}
+	}
+	new note[32];
+	formatex(note, charsmax(note), "%d of %d at wheels", drivers_of(side), get_pcvar_num(g_cv_drivers));
+	st_menu_row(STM_HEAD | STM_GAP, "AI drivers", note);
+	new const why[] = "Select some AI first";
+	formatex(note, charsmax(note), "%d selected", idle);
+	st_menu_row(idle ? STM_ON : 0, "Take the nearest wheels", idle ? note : why,
+		"Each selected unit walks to your side's nearest vehicle with a free driver's seat and drives it on your orders.", "dwheel");
+	formatex(note, charsmax(note), "%d drivers", drivers);
+	st_menu_row(drivers ? STM_ON : 0, "Drivers: go to my aim", drivers ? note : "No driver selected",
+		"Their vehicles drive there over the map's roads, round what is in the way.", "dgo");
+	st_menu_row(drivers ? STM_ON : 0, "Drivers: stop", drivers ? note : "No driver selected", "Their vehicles stand where they are.", "dstop");
+	st_menu_row(drivers ? STM_ON : 0, "Drivers: get out", drivers ? note : "No driver selected", "They leave the wheel and stand beside.", "dout");
+}
+
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || !st_is_commander(id) || !in_play())
+	{
+		return;
+	}
+	new side = st_side(id);
+	if (kind == ST_CTX_VEHICLE && pev_valid(ent) && pev(ent, pev_team) == side)
+	{
+		new u = driver_of(ent);
+		if (u >= 0)
+		{
+			st_menu_row(STM_ON, "Driver: come here", "AI driver", "", "vcome");
+			st_menu_row(STM_ON, "Driver: hold", "", "", "vhold");
+			st_menu_row(STM_ON, "Driver: get out", "", "", "vout");
+		}
+		else if (drivable(ent, side))
+		{
+			st_menu_row(STM_ON, "Get an AI driver", "nearest idle AI", "", "vget");
+		}
+	}
+	else if (kind == ST_CTX_UNIT)
+	{
+		new u = unit_of(ent);
+		if (u >= 0 && g_side[u] == side && !unit_drives(u))
+		{
+			st_menu_row(STM_ON, "Drive the nearest vehicle", "", "", "udrive");
+		}
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (!active())
+	{
+		return;
+	}
+	if (equal(action, "sdmore"))
+	{
+		st_menu_page(id, SU_PAGE_MORE);
+		return;
+	}
+	if (equal(action, "dwheel"))
+	{
+		drivers_order(id, "wheel");
+	}
+	else if (equal(action, "dgo"))
+	{
+		drivers_order(id, "go");
+	}
+	else if (equal(action, "dstop"))
+	{
+		drivers_order(id, "stop");
+	}
+	else if (equal(action, "dout"))
+	{
+		drivers_order(id, "out");
+	}
+	else if (tab == -1 && may_command(id))
+	{
+		ctx_do(id, ent, action);
+	}
+}
+
+/// A context row of this plugin's, on a vehicle or a unit.
+ctx_do(id, ent, const action[])
+{
+	new side = st_side(id), bool:ok = false;
+	new Float:me[3];
+	pev(id, pev_origin, me);
+	if (equal(action, "udrive"))
+	{
+		new u = unit_of(ent);
+		if (u >= 0)
+		{
+			new Float:o[3], none[1];
+			pev(ent, pev_origin, o);
+			new veh = free_vehicle_near(o, side, SU_DRIVE_NEAR, none, 0);
+			ok = veh && order_unit(u, ST_ORDER_DRIVE, o, veh) == ST_ORDER_GIVEN;
+		}
+	}
+	else if (equal(action, "vget"))
+	{
+		new Float:vo[3];
+		pev(ent, pev_origin, vo);
+		new best = -1, Float:bestd = SU_GET_DRIVER;
+		for (new u = 0; u < g_n; u++)
+		{
+			if (g_side[u] != side || unit_drives(u) || g_order[u] == ST_ORDER_DRIVE)
+			{
+				continue;
+			}
+			new seat;
+			if (g_kind[u] == ST_UNIT_BOT && st_vehicle_seat(g_ent[u], seat))
+			{
+				continue;   // a passenger or a gunner already
+			}
+			new Float:o[3];
+			pev(g_ent[u], pev_origin, o);
+			new Float:d = get_distance_f(o, vo);
+			if (d < bestd)
+			{
+				bestd = d;
+				best = u;
+			}
+		}
+		ok = best >= 0 && order_unit(best, ST_ORDER_DRIVE, vo, ent) == ST_ORDER_GIVEN;
+	}
+	else
+	{
+		new u = driver_of(ent);
+		if (u >= 0)
+		{
+			if (equal(action, "vcome"))
+			{
+				ok = order_unit(u, ST_ORDER_MOVE, me, 0) == ST_ORDER_GIVEN;
+			}
+			else if (equal(action, "vhold"))
+			{
+				ok = order_unit(u, ST_ORDER_HOLD, me, 0) == ST_ORDER_GIVEN;
+			}
+			else if (equal(action, "vout"))
+			{
+				drive_leave(u);
+				new Float:o[3];
+				pev(ent, pev_origin, o);
+				apply_order(u, ST_ORDER_HOLD, o, 0, 0.0, 0.0, true);
+				ok = true;
+			}
+		}
+	}
+	st_menu_note(id, ok ? STM_NOTE_DONE : STM_NOTE_REFUSED, ok ? "Order given." : "No AI could take that.");
+	if (ok)
+	{
+		st_menu_close(id);
+	}
 }

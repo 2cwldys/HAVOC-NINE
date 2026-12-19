@@ -26,7 +26,8 @@
 #define ST_ORDER_UNLOAD      9   // M3: a unit in a vehicle gets out where the vehicle comes within ST_UNLOAD_REACH of the point
 #define ST_ORDER_BUILD       10  // M3: an Engineer builds or repairs (target the frame). ST_ORDER_NOT_YET until then
 #define ST_ORDER_RELEASE     11  // back to its own play (objectives, roaming); the unit has no order after it
-#define ST_ORDER_KINDS       11
+#define ST_ORDER_DRIVE       12  // walks to a vehicle of its side (target its entity) and takes the wheel (a bot or a soldier, 8.10.10)
+#define ST_ORDER_KINDS       12
 
 // What st_unit_order and st_group_order answer.
 #define ST_ORDER_GIVEN       1
@@ -91,7 +92,8 @@ stock St_OrderNeeds(kind)
 	{
 		return 1;
 	}
-	if (kind == ST_ORDER_ATTACK || kind == ST_ORDER_CAPTURE || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_BOARD || kind == ST_ORDER_BUILD)
+	if (kind == ST_ORDER_ATTACK || kind == ST_ORDER_CAPTURE || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_BOARD || kind == ST_ORDER_BUILD ||
+		kind == ST_ORDER_DRIVE)
 	{
 		return 2;
 	}
@@ -113,7 +115,7 @@ stock St_OrderDot(kind)
 	{
 		return ST_DOT_DEFEND;
 	}
-	if (kind == ST_ORDER_BOARD || kind == ST_ORDER_BUILD)
+	if (kind == ST_ORDER_BOARD || kind == ST_ORDER_BUILD || kind == ST_ORDER_DRIVE)
 	{
 		return ST_DOT_ORDER;
 	}
@@ -232,7 +234,7 @@ stock St_OrderEnd(kind, bool:reached, bool:target_gone, zone_owner, side)
 		}
 		return (zone_owner == side && side != 0) ? ST_END_DONE : 0;
 	}
-	if (kind == ST_ORDER_FOLLOW || kind == ST_ORDER_BOARD)
+	if (kind == ST_ORDER_FOLLOW || kind == ST_ORDER_BOARD || kind == ST_ORDER_DRIVE)
 	{
 		return target_gone ? ST_END_LOST : 0;
 	}
@@ -254,7 +256,7 @@ stock St_OrderAfter(kind, reason)
 	{
 		return ST_ORDER_DEFEND;
 	}
-	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_ATTACK || kind == ST_ORDER_UNLOAD)
+	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_ATTACK || kind == ST_ORDER_UNLOAD || kind == ST_ORDER_DRIVE)
 	{
 		return ST_ORDER_HOLD;
 	}
@@ -329,4 +331,90 @@ stock St_SelMax(want, cap)
 		return 1;
 	}
 	return want > cap ? cap : want;
+}
+
+/* ---- AI drivers (STRATEGY.txt 8.10.10; reTS's pilot, mp.dll change 95) ----------------------------------------------------- */
+// A unit at the wheel of a vehicle (a bot in the driver's seat, or a soldier reTS holds there as its AI driver) is its DRIVER: the
+// orders below drive the vehicle (h9_veh_pilot <vehicle> go ...) instead of walking the unit. reTS publishes the pilot's state in the
+// vehicle's pev vuser4[0]: these numbers.
+
+#define ST_PILOT_OFF         0
+#define ST_PILOT_DRIVE       1
+#define ST_PILOT_ARRIVED     2
+#define ST_PILOT_HOLD        3
+#define ST_PILOT_STUCK       4
+#define ST_PILOT_NOWAY       5
+
+#define ST_DRIVE_REACH       240  // a driver's vehicle this near its point (or arrived) has reached it
+#define ST_DRIVE_STANDOFF    1600 // an attacking tank stops this far from its target (its cannon's work); other vehicles ST_DRIVE_CLOSE
+#define ST_DRIVE_CLOSE       700
+#define ST_DRIVE_REFOLLOW    400  // a following driver's point moves when its player is this far from it
+
+/** Whether a driver keeps the wheel for an order (its vehicle goes): every order to a point or a target but release, board and build. */
+stock bool:St_DriveKeeps(kind)
+{
+	return kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_ATTACK || kind == ST_ORDER_CAPTURE ||
+		kind == ST_ORDER_DEFEND || kind == ST_ORDER_HOLD || kind == ST_ORDER_FOLLOW || kind == ST_ORDER_UNLOAD || kind == ST_ORDER_DRIVE;
+}
+
+/**
+ * How near its point a driver's vehicle stops (the pilot's arrive): a move ST_DRIVE_REACH less a little, an attack-move or a defend
+ * wider, a zone two fifths of its radius in, a follow ST_DRIVE_REFOLLOW, an unload short of ST_UNLOAD_REACH, an attack its standoff
+ * (tank: the cannon's, else close). radius a zone's, 0 none.
+ */
+stock St_DriveArrive(kind, radius, bool:tank)
+{
+	if (kind == ST_ORDER_ATTACK)
+	{
+		return tank ? ST_DRIVE_STANDOFF : ST_DRIVE_CLOSE;
+	}
+	if (kind == ST_ORDER_CAPTURE)
+	{
+		new r = (radius * 2) / 5;
+		return r > 200 ? r : 200;
+	}
+	if (kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_DEFEND)
+	{
+		return 320;
+	}
+	if (kind == ST_ORDER_FOLLOW)
+	{
+		return ST_DRIVE_REFOLLOW;
+	}
+	if (kind == ST_ORDER_UNLOAD)
+	{
+		return ST_UNLOAD_REACH - 60;
+	}
+	return ST_DRIVE_REACH - 40;
+}
+
+/**
+ * How a driver's order to a point stands by its pilot's state: ST_END_DONE when it arrived (a move, attack-move, unload; a defend and a
+ * hold never end by themselves, an attack and a capture end by their target), ST_END_LAPSED when it is stuck or has no way, 0 while it
+ * goes.
+ */
+stock St_DriveEnd(kind, pilot)
+{
+	if (pilot == ST_PILOT_STUCK || pilot == ST_PILOT_NOWAY)
+	{
+		return (kind == ST_ORDER_HOLD || kind == ST_ORDER_DEFEND) ? 0 : ST_END_LAPSED;
+	}
+	if (pilot == ST_PILOT_ARRIVED && (kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_UNLOAD))
+	{
+		return ST_END_DONE;
+	}
+	return 0;
+}
+
+/** Whether one more AI driver may take a wheel on a side: drivers the side has now, against st_ai_drivers (0: none at all). */
+stock bool:St_DriveRoom(drivers, most)
+{
+	return most > 0 && drivers < most;
+}
+
+/** Whether a vehicle's driver's seat takes an AI driver: its seats taken (pev iuser2, the driver's seat 1 its first bit), who may drive
+ * (pev iuser4: 0 anyone; the command truck is kept for its commander), and whether it is a wreck (pev iuser3). */
+stock bool:St_DriveSeatFree(seats, keeper, wreck)
+{
+	return (seats & 1) == 0 && keeper == 0 && wreck == 0;
 }

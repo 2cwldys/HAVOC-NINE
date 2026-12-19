@@ -24,6 +24,10 @@ section 20 is the brief it is held to.
   node nets.mjs [deploy]       the AI's ways, from the plan: msscript's net (out/h9_st_rustwater_mutants.txt; deploy: H9XASH/ts/addons/
                                msscript/mutants/h9_st_rustwater.txt) and RCBot's waypoints (out/h9_st_rustwater.rcw; deploy: H9XASH/rcbot/
                                waypoints/ts and H9XASH/ts/addons/rcbot/waypoints/ts). BOTS AND NPCS, below
+  node drivenet.mjs [deploy]    the vehicles' drive net (docs\STRATEGY.txt 8.10.10), from the plan and the ruins (landmarks.mjs):
+                               out/h9_st_rustwater_drive.txt (deploy: H9XASH/ts/maps/h9_st_rustwater_drive.txt, where reTS's pilot
+                               reads it) and out/h9_st_rustwater_drive.json (for pictures). Run it again, with deploy, after any change
+                               to the ways, set pieces, ruins, pools or crossings; it stops if the two bases are no longer joined
   node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky, the props)
   node layout.mjs && python layout.py [out.png]   the plan from above, labelled (Pillow)
 

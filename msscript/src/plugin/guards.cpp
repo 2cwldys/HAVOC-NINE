@@ -264,6 +264,10 @@ struct soldier_t
 	float Leash;		   // how far from its point it chases while it holds it
 	bool Arrived;		   // a move or an attack has come to its point: it holds it now
 	float NextWay;		   // when it may ask for a long way again (MSLurk_LongPath)
+	int Parked;			   // SEATS: the vehicle it rides in, hidden (Strategy's board), 0: none
+	bool ParkDies;		   // it dies with that vehicle (st_veh_crew_dies)
+	int ParkSolid, ParkMove; // its solid and movetype before it boarded
+	float ParkTake;		   // and its takedamage
 	float HurtAt[MAXPLAYERS + 1];	// when each attacker was told
 	float StruckAt[MAXPLAYERS + 1]; // when each last hurt it
 };
@@ -1028,6 +1032,10 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.Leash = 0;
 	S.Arrived = false;
 	S.NextWay = 0;
+	S.Parked = 0;
+	S.ParkDies = false;
+	S.ParkSolid = S.ParkMove = 0;
+	S.ParkTake = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
 	return S;
@@ -1663,7 +1671,7 @@ static int Place(int Player, int Side, int Count, const std::string &Model)
 //   leash: how far from the point it chases while it holds it, default FA_LEASH (600, Strategy's st_ai_leash). follow, stay and free
 //   end such an order; disengage and engage leave it. The order is done when the soldier stands within FA_ARRIVE of its point
 //   (the plugin sees that by its origin); a soldier off the net, or with no way, walks straight. A way of more than GD_PATH
-//   points is walked a stretch at a time. Board and unload (Strategy's M3) are not yet: msscript answers that they are not.
+//   points is walked a stretch at a time. Board and unload: SEATS, below (item 72).
 // A long way is the net's walks to its point, worked out once (a few milliseconds on a net of 16,384 points) and kept for the
 // next soldiers sent there (lurkers.cpp: four points kept, one new one worked out in a frame at the most).
 static cvar_t s_Alive = {"msscript_soldiers_alive", "", 0};
@@ -1944,6 +1952,120 @@ static void PatrolStep(soldier_t &S, CMSMonster *pBody)
 		Walk(pBody, Next, false);
 }
 
+// SEATS (msscript_mm item 72; docs/STRATEGY.txt 8.10.10). Strategy's st_units seats a faction soldier at the wheel of a vehicle (reTS's
+// h9_veh_*, which is told with h9_veh_aidriver and holds the body at its seat):
+//   msscript_soldier_order <soldier> board <vehicle> [dies 0|1]   it is hidden, not solid, takes no damage, walks nowhere and fights
+//              nobody while it rides; with dies 1 (the default, as st_veh_crew_dies) it dies when the vehicle is wrecked, else it is put
+//              out beside the wreck; a vehicle that goes puts it out where it last was
+//   msscript_soldier_order <soldier> unload <x> <y> <z> [leash]   out at the point (the nearest free place round it), seen, solid, hurt
+//              again and fighting again (unless it was disengaged), and it holds the point (defend, the leash)
+// Any other order to a soldier that rides puts it out first, beside its vehicle.
+static bool IsVehicle(edict_t *pEnt)
+{
+	return pEnt && !pEnt->free && pEnt->pvPrivateData && !strncmp(STRING(pEnt->v.classname), "h9_veh_", 7) && strcmp(STRING(pEnt->v.classname), "h9_veh_shell");
+}
+
+static void Park(soldier_t &S, CMSMonster *pBody, edict_t *pVeh, bool Dies)
+{
+	if (!S.Parked)
+	{
+		S.ParkSolid = pBody->pev->solid;
+		S.ParkMove = pBody->pev->movetype;
+		S.ParkTake = pBody->pev->takedamage;
+	}
+	Halt(pBody);
+	Roam(pBody, false);
+	Drop(S, pBody, "h9_board");
+	S.Leader = 0;
+	S.Staying = true;
+	S.Ordered = FA_ORDER_NONE;
+	S.HasGoal = false;
+	S.nPath = S.AtPath = 0;
+	pBody->SetScriptVar("H9_HOLD", "1");
+	pBody->SetScriptVar("NPC_NO_MOVE", "1");
+	pBody->SetScriptVar("H9_HOLDFIRE", "1");
+	S.Parked = ENTINDEX(pVeh);
+	S.ParkDies = Dies;
+	pBody->pev->effects |= EF_NODRAW;
+	pBody->pev->solid = SOLID_NOT;
+	pBody->pev->movetype = MOVETYPE_FLY;
+	pBody->pev->takedamage = DAMAGE_NO;
+	pBody->pev->velocity = g_vecZero;
+	UTIL_SetOrigin(pBody->pev, pVeh->v.origin + Vector(0, 0, GD_MID + 8));
+}
+
+// Out of its vehicle at a point (the nearest free place round it), as it was before it boarded
+static void Unpark(soldier_t &S, CMSMonster *pBody, const Vector &At)
+{
+	if (!S.Parked)
+		return;
+	S.Parked = 0;
+	pBody->pev->effects &= ~EF_NODRAW;
+	pBody->pev->solid = S.ParkSolid ? S.ParkSolid : SOLID_SLIDEBOX;
+	pBody->pev->movetype = S.ParkMove ? S.ParkMove : MOVETYPE_STEP;
+	pBody->pev->takedamage = S.ParkTake ? S.ParkTake : DAMAGE_YES;
+	pBody->pev->velocity = g_vecZero;
+	Vector Spot = At;
+	for (int i = 0; i <= 6; i++)
+	{
+		float Off[2];
+		MSGuard_FreeOffset(i, Off);
+		Vector Try = At + Vector(Off[0], Off[1], 0);
+		if (Free(Try, pBody->edict()))
+		{
+			Spot = Try;
+			break;
+		}
+	}
+	UTIL_SetOrigin(pBody->pev, Spot);
+	pBody->SetScriptVar("H9_HOLD", "0");
+	pBody->SetScriptVar("NPC_NO_MOVE", "0");
+	pBody->SetScriptVar("H9_HOLDFIRE", S.HoldFire ? "1" : "0");
+	S.Staying = false;
+}
+
+// A soldier that rides, each step: it stays hidden; its vehicle gone, it is out where it was; wrecked, it dies with it or is out
+// beside it. True while it still rides.
+static bool ParkStep(soldier_t &S, CMSMonster *pBody)
+{
+	edict_t *pVeh = S.Parked > 0 && S.Parked < gpGlobals->maxEntities ? INDEXENT(S.Parked) : NULL;
+	if (!IsVehicle(pVeh))
+	{
+		Unpark(S, pBody, pBody->pev->origin);
+		return false;
+	}
+	if (pVeh->v.iuser3 != 0) // a wreck
+	{
+		const bool Dies = S.ParkDies;
+		Vector Beside = pVeh->v.origin + Vector(0, 0, GD_MID + 4);
+		Beside.x += (pVeh->v.maxs.x + 48) * (RANDOM_LONG(0, 1) ? 1 : -1);
+		Unpark(S, pBody, Beside);
+		if (Dies && pBody->pev->health > 0)
+		{
+			entvars_t *pevBy = pVeh->v.enemy && !pVeh->v.enemy->free ? &pVeh->v.enemy->v : &pVeh->v;
+			pBody->TakeDamage(&pVeh->v, pevBy, pBody->pev->health + 1000, DMG_BLAST);
+		}
+		return false;
+	}
+	pBody->pev->effects |= EF_NODRAW;
+	pBody->pev->solid = SOLID_NOT;
+	pBody->pev->takedamage = DAMAGE_NO;
+	pBody->pev->velocity = g_vecZero;
+	return true;
+}
+
+// Out beside its vehicle before another order (SEATS, above)
+static void UnparkForOrder(soldier_t &S, CMSMonster *pBody)
+{
+	if (!S.Parked)
+		return;
+	edict_t *pVeh = S.Parked < gpGlobals->maxEntities ? INDEXENT(S.Parked) : NULL;
+	Vector Beside = pBody->pev->origin;
+	if (IsVehicle(pVeh))
+		Beside = pVeh->v.origin + Vector(0, pVeh->v.maxs.y + 48, GD_MID + 4);
+	Unpark(S, pBody, Beside);
+}
+
 // ORDERS to a point (above): the order given
 static void OrderPoint(soldier_t &S, CMSMonster *pBody, int Kind, const Vector &At, float Leash)
 {
@@ -2022,6 +2144,8 @@ static void OrderStep(soldier_t &S, CMSMonster *pBody)
 
 static void FreeStep(soldier_t &S, CMSMonster *pBody)
 {
+	if (S.Parked && ParkStep(S, pBody))
+		return; // SEATS: it rides
 	float Time = gpGlobals->time, Range = CvarNum("arp_h9_guard_range", 1200), Chase = CvarNum("arp_h9_guard_chase", 900);
 	int Side = SideOf(pBody);
 	if (Side != S.Side) // a script gave it another side
@@ -2437,14 +2561,34 @@ static void Cmd_SoldierOrder()
 			return;
 		}
 		Vector At(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5)));
+		UnparkForOrder(*pS, pBody);
 		OrderPoint(*pS, pBody, Kind, At, CMD_ARGC() >= 7 ? atof(CMD_ARGV(6)) : 0);
 		return;
 	}
-	if (!stricmp(pszOrder, "board") || !stricmp(pszOrder, "unload"))
+	if (!stricmp(pszOrder, "board")) // SEATS (above)
 	{
-		SERVER_PRINT(UTIL_VarArgs("msscript: %s is not yet (vehicles' seats come with Strategy's M3)\n", pszOrder));
+		edict_t *pVeh = Him > gpGlobals->maxClients && Him < gpGlobals->maxEntities ? INDEXENT(Him) : NULL;
+		if (!IsVehicle(pVeh) || pVeh->v.iuser3 != 0)
+		{
+			SERVER_PRINT(UTIL_VarArgs("msscript: #%d is no standing vehicle\n", Him));
+			return;
+		}
+		Park(*pS, pBody, pVeh, CMD_ARGC() >= 5 ? atoi(CMD_ARGV(4)) != 0 : true);
 		return;
 	}
+	if (!stricmp(pszOrder, "unload"))
+	{
+		if (CMD_ARGC() < 6)
+		{
+			SERVER_PRINT("msscript_soldier_order <soldier> unload <x> <y> <z> [leash]\n");
+			return;
+		}
+		Vector At(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5)));
+		Unpark(*pS, pBody, At);
+		OrderPoint(*pS, pBody, FA_ORDER_DEFEND, pBody->pev->origin, CMD_ARGC() >= 7 ? atof(CMD_ARGV(6)) : 0);
+		return;
+	}
+	UnparkForOrder(*pS, pBody);
 	if (!Order(*pS, pBody, pszOrder, Him))
 		SERVER_PRINT("msscript_soldier_order <soldier> <follow|stay|free|disengage|engage> <player>, or <soldier> <move|attack|defend> <x> <y> <z> [leash]\n");
 }

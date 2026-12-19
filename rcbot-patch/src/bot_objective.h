@@ -45,8 +45,8 @@ namespace objplan
 	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
 	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
 	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
-	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3 };
-	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4 };
+	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3, VT_BUGGY = 4, VT_ARTY = 5 };   // 4 and 5: CHANGE 32
+	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4, SR_ARTY = 5 };   // SR_ARTY: CHANGE 32
 	enum : int { VTK_INFANTRY = 0, VTK_VEHICLE = 1, VTK_BUILDING = 2 };   // what a gunner's target is
 
 	constexpr float VEH_TARGET_EVERY = 0.25f;     // a gunner looks for a target this often
@@ -56,7 +56,7 @@ namespace objplan
 
 	inline int vehSeats(const int type)
 	{
-		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : 0));
+		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY || type == VT_ARTY ? 2 : 0)));
 	}
 
 	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
@@ -67,7 +67,7 @@ namespace objplan
 		if (seat == 1)
 			return SR_DRIVER;
 		if (seat == 2)
-			return SR_GUNNER;
+			return type == VT_ARTY ? SR_ARTY : SR_GUNNER;   // CHANGE 32: the artillery's gunner lays on marks, not on what it sees
 		return type == VT_TANK ? SR_GUN : SR_PASSENGER;
 	}
 
@@ -75,6 +75,23 @@ namespace objplan
 	inline bool vehSeatFires(const int role)
 	{
 		return role == SR_GUNNER || role == SR_GUN;
+	}
+
+	// STRATEGY'S AI DRIVERS (CHANGE 32): the role a seat plays now. A bot at the wheel is driven by reTS's pilot (it presses nothing),
+	// but the tank's driver lays the turret and fires its guns while nobody sits in the gunner's seat (8.1): then it is the gunner.
+	inline int vehRoleNow(const int type, const int seat, const bool bGunnerTaken)
+	{
+		const int iRole = vehSeatRole(type, seat);
+
+		return iRole == SR_DRIVER && type == VT_TANK && !bGunnerTaken ? SR_GUNNER : iRole;
+	}
+
+	// CHANGE 32: whether the artillery's gunner fires now: reTS publishes its state in pev vuser2 (y bits: 4 deploying, 8 deployed,
+	// 16 packing up; z the side's marks it may fire at). Deployed, settled and with a mark: it holds attack, and the piece fires on its
+	// mark whenever the gun is laid and loaded (st_arty_rate), as a human gunner's attack does.
+	inline bool vehArtyFires(const int stateBits, const int marks)
+	{
+		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
 	}
 
 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.

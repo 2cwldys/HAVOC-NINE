@@ -12898,7 +12898,8 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
 // out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
 // (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
 // vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
-// vehicle lays the turret where it looks and fires the seat's guns. A driver's seat is never given to a bot in this pass. The view
+// vehicle lays the turret where it looks and fires the seat's guns. A bot at the wheel (CHANGE 32) is driven by reTS's pilot and presses
+// nothing of driving; the tank's driver is its gunner while the gunner's seat is empty. The view
 // angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
 namespace
 {
@@ -12959,7 +12960,16 @@ bool CBot::VehThink()
 	m_pEnemy = nullptr;
 
 	const int iType = pVeh->v.iuser1;
-	const int iRole = objplan::vehSeatRole(iType, VehSeatOf(pVeh, m_pEdict));
+	// CHANGE 32: the tank's driver with the gunner's seat empty lays the turret (reTS's pilot drives; the bot presses no key of driving)
+	const int iRole = objplan::vehRoleNow(iType, VehSeatOf(pVeh, m_pEdict), pVeh->v.euser2 != nullptr);
+
+	// CHANGE 32: the artillery's gunner fires on the side's marks, by the piece's state (it aims at nothing it sees)
+	if (iRole == objplan::SR_ARTY)
+	{
+		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f)))
+			pev->button |= IN_ATTACK;
+		return true;
+	}
 
 	if (!objplan::vehSeatFires(iRole))
 		return true;

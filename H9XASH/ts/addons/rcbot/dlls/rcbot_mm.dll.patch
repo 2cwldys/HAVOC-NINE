@@ -114,12 +114,20 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   enemy it sees and fires; the command truck (reTS's h9_veh_truck) is a
                                   building row of kind 1, the other side's vehicles are enemies, the Vehicle
                                   Factory (13) and the Repair Depot (14) are buildings of the plan (was
-                                  CHANGE 30; the last entry below)
+                                  CHANGE 30)
+  28. rcbot-ts-drive.patch        CHANGE 32: Strategy's AI drivers -- a bot at the wheel of a vehicle is driven
+                                  by reTS's pilot (mp.dll change 95) and presses nothing of driving; the tank's
+                                  driver lays the turret and fires while the gunner's seat is empty
+                                  (objplan::vehRoleNow); the buggy's gunner fires its MG and the artillery's
+                                  fires on the side's marks once deployed (the last entry below)
 
-Size   : 531456 bytes
-SHA256 : 4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC
-MD5    : 411eb06c23a5c45172600f58c8697720
-Latest : 2026-12-18, the twenty-seven patches (CHANGE 31), MetaMod Release, Win32, toolset v143, under the heavy-job lock at
+Size   : 531968 bytes
+SHA256 : D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60
+MD5    : 651d9715c577e497ec3db48556c560fa
+Latest : 2026-12-18, the twenty-eight patches (CHANGE 32, Strategy's AI drivers), MetaMod Release, Win32, toolset v143, under the
+         heavy-job lock at below-normal priority (rcbot-upstream with rcbot-patch\src laid over its dlls\).
+         Before it: the twenty-seven patches (CHANGE 31), 531456 bytes, SHA256
+         4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC, MD5 411eb06c23a5c45172600f58c8697720, under the heavy-job lock at
          below-normal priority, on the strategy-mode branch after the merge of origin/main: main's CHANGE 28 (weaponpick) and
          strategy-mode's three Strategy patches after it, renumbered 29 to 31 and rebased onto it (the code is the
          same; only the CHANGE numbers in its comments moved up by one).
@@ -10186,3 +10194,96 @@ index a47a516..9cf55dc 100644
  	//   RETAKE  stands in a point of its side that the other side is wearing down
 
 # The twenty-seven patches (CHANGES 1 to 31, weaponpick then the three Strategy patches), built with the toolset v143 after the merge of origin/main. rcbot_mm.dll 531456 bytes, SHA256 4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC, MD5 411eb06c23a5c45172600f58c8697720
+
+# CHANGE 32: Strategy's AI drivers: a bot at the wheel presses nothing of driving (reTS's pilot drives it, mp.dll change 95); the tank's driver is its gunner while the gunner's seat is empty; the buggy's gunner (4) and the artillery's (5) fight from their seats (rcbot-ts-drive.patch); rcbot_mm.dll MD5 411eb06c23a5c45172600f58c8697720 (the build of CHANGE 31)
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index f3f1f35..09d387c 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -12898,7 +12898,8 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
+ // out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
+ // (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
+ // vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
+-// vehicle lays the turret where it looks and fires the seat's guns. A driver's seat is never given to a bot in this pass. The view
++// vehicle lays the turret where it looks and fires the seat's guns. A bot at the wheel (CHANGE 32) is driven by reTS's pilot and presses
++// nothing of driving; the tank's driver is its gunner while the gunner's seat is empty. The view
+ // angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
+ namespace
+ {
+@@ -12959,7 +12960,16 @@ bool CBot::VehThink()
+ 	m_pEnemy = nullptr;
+ 
+ 	const int iType = pVeh->v.iuser1;
+-	const int iRole = objplan::vehSeatRole(iType, VehSeatOf(pVeh, m_pEdict));
++	// CHANGE 32: the tank's driver with the gunner's seat empty lays the turret (reTS's pilot drives; the bot presses no key of driving)
++	const int iRole = objplan::vehRoleNow(iType, VehSeatOf(pVeh, m_pEdict), pVeh->v.euser2 != nullptr);
++
++	// CHANGE 32: the artillery's gunner fires on the side's marks, by the piece's state (it aims at nothing it sees)
++	if (iRole == objplan::SR_ARTY)
++	{
++		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f)))
++			pev->button |= IN_ATTACK;
++		return true;
++	}
+ 
+ 	if (!objplan::vehSeatFires(iRole))
+ 		return true;
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index 9cf55dc..1cb10c0 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -45,8 +45,8 @@ namespace objplan
+ 	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
+ 	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
+ 	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
+-	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3 };
+-	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4 };
++	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3, VT_BUGGY = 4, VT_ARTY = 5 };   // 4 and 5: CHANGE 32
++	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4, SR_ARTY = 5 };   // SR_ARTY: CHANGE 32
+ 	enum : int { VTK_INFANTRY = 0, VTK_VEHICLE = 1, VTK_BUILDING = 2 };   // what a gunner's target is
+ 
+ 	constexpr float VEH_TARGET_EVERY = 0.25f;     // a gunner looks for a target this often
+@@ -56,7 +56,7 @@ namespace objplan
+ 
+ 	inline int vehSeats(const int type)
+ 	{
+-		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : 0));
++		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY || type == VT_ARTY ? 2 : 0)));
+ 	}
+ 
+ 	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
+@@ -67,7 +67,7 @@ namespace objplan
+ 		if (seat == 1)
+ 			return SR_DRIVER;
+ 		if (seat == 2)
+-			return SR_GUNNER;
++			return type == VT_ARTY ? SR_ARTY : SR_GUNNER;   // CHANGE 32: the artillery's gunner lays on marks, not on what it sees
+ 		return type == VT_TANK ? SR_GUN : SR_PASSENGER;
+ 	}
+ 
+@@ -77,6 +77,23 @@ namespace objplan
+ 		return role == SR_GUNNER || role == SR_GUN;
+ 	}
+ 
++	// STRATEGY'S AI DRIVERS (CHANGE 32): the role a seat plays now. A bot at the wheel is driven by reTS's pilot (it presses nothing),
++	// but the tank's driver lays the turret and fires its guns while nobody sits in the gunner's seat (8.1): then it is the gunner.
++	inline int vehRoleNow(const int type, const int seat, const bool bGunnerTaken)
++	{
++		const int iRole = vehSeatRole(type, seat);
++
++		return iRole == SR_DRIVER && type == VT_TANK && !bGunnerTaken ? SR_GUNNER : iRole;
++	}
++
++	// CHANGE 32: whether the artillery's gunner fires now: reTS publishes its state in pev vuser2 (y bits: 4 deploying, 8 deployed,
++	// 16 packing up; z the side's marks it may fire at). Deployed, settled and with a mark: it holds attack, and the piece fires on its
++	// mark whenever the gun is laid and loaded (st_arty_rate), as a human gunner's attack does.
++	inline bool vehArtyFires(const int stateBits, const int marks)
++	{
++		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
++	}
++
+ 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
+ 	inline float vehRange(const int type, const int role)
+ 	{
+
+# The twenty-eight patches (CHANGES 1 to 32), built with the toolset v143. rcbot_mm.dll 531968 bytes, SHA256 D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa

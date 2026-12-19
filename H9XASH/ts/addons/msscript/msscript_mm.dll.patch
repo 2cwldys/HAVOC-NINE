@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2589696 bytes (the build of 2026-12-17 21:52, item 70)
-SHA256        : EA7600E8AE7E01A6C1212857D47CE3F21C92BD8A7AAA87FDAAE7F0402177369F
+Size          : 2593792 bytes (the build of 2026-12-18, item 72; items 71's tables are in it too)
+SHA256        : 2DB16A019C76F9B1C780182C12A2E957E879363F511C2EDE0EC05F9DD79960D7
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -760,3 +760,19 @@ History
     "h9/v_buildkit", "h9/v_medpack". plugin\ammo.cpp: AMMO_TSW_MAX 50. They exist on h9_st_ maps alone, never on an adventure.
     Sources only: msscript_mm.dll is not rebuilt for this item (the tables only say what a character holding one is; the MD5
     above stands). tools\weapon_tables_check.py PASS (50 ids).
+
+72. Strategy's AI drivers: a faction soldier rides at the wheel of a vehicle (2026-12-18; docs\STRATEGY.txt 8.10.10, docs\MSSCRIPT.txt,
+    docs\COMMANDS.txt; with mp.dll change 95, rcbot_mm.dll CHANGE 32 and st_units.amxx)
+    plugin\guards.cpp, SEATS: msscript_soldier_order <soldier> board <vehicle> [dies 0|1] hides a faction soldier in one of reTS's
+    vehicles (h9_veh_*, not its shell; standing): its walk stopped (H9_HOLD, NPC_NO_MOVE), its fight dropped and held (H9_HOLDFIRE), not
+    seen (EF_NODRAW), not solid, no damage, no gravity (MOVETYPE_FLY), its solid, movetype and takedamage kept for later; reTS holds it
+    at the driver's seat (h9_veh_aidriver) and drives for it. Each of its steps (FreeStep, before anything else of it): still hidden;
+    the vehicle gone, it is put out where it was; the vehicle a wreck (pev iuser3), it is put out beside it and, with dies 1 (the
+    default, as Strategy's st_veh_crew_dies), dies with it (TakeDamage, the wreck's last attacker blamed). msscript_soldier_order
+    <soldier> unload <x> <y> <z> [leash] puts it out at the point (the first free place of the ring round it, MSGuard_FreeOffset): seen,
+    solid, hurt again, its fire back as it was (held only if it had been disengaged), and holding the point (defend, the leash). Any
+    other order to a soldier that rides (follow, stay, free, disengage, engage, move, attack, defend) puts it out beside its vehicle
+    first. The answer "board and unload are not yet" is gone. Every other map, mode and soldier plays as before. Tests: msharness
+    --selftest 251 of 251 (the seats need the engine: seen in the live test on h9_st_rustwater, below, where it was run).
+
+    msscript_mm.dll MD5 : dd5f2eee25811f2ce9826c77049e98d5

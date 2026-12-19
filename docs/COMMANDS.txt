@@ -1329,6 +1329,15 @@
      fights back only on the way; attack: fights all it meets; defend: holds
      the point from the start. The orders follow, stay, free, disengage and
      engage <player> are Apollo RP's (docs\ARP_GUARDS.txt, 3).
+ msscript_soldier_order <soldier> board <vehicle> [dies 0|1]
+ msscript_soldier_order <soldier> unload <x> <y> <z> [leash]
+     Server console, for a plugin (Strategy's AI drivers, st_units;
+     docs\STRATEGY.txt 8.10.10): board hides a faction soldier in a reTS
+     vehicle (not seen, not solid, no damage, no fighting) while reTS holds
+     it at the wheel (h9_veh_aidriver); with dies 1 (the default) it dies
+     when the vehicle is wrecked, else it is put out beside it. unload puts
+     it out at the point (the nearest free place round it) and it holds
+     there. Any other order puts a riding soldier out beside its vehicle.
 
  msscript_noclip_hide <0|1>   (cvar, default 1)
      Server cvar: 1, nobody sees a living player who is in noclip, no shot hits
@@ -5298,8 +5307,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      The group your marks order when nothing is selected (0: none).
  st_order <kind> [x y z | aim | mark] [target]
      The selection takes an order: move, attackmove, attack, capture,
-     defend, hold, follow, release (or 1 to 11; board, unload and build
-     answer "not yet" until M3). No place: your aim. mark: your side's
+     defend, hold, follow, release, board, unload, drive (or 1 to 12;
+     build answers "not yet"). drive: target a vehicle of your side whose
+     wheel is free: the unit walks to it and drives it on the orders that
+     follow (docs\STRATEGY.txt 8.10.10). No place: your aim. mark: your side's
      last mark. target: a building's entity (attack), a zone's number
      (capture, attackmove), a player's id (follow; none: you). A move or
      attack-move ends within 96 of its point, an attack when the building
@@ -5308,6 +5319,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_units                    (admin, ADMIN_KICK)
      st_units' build and every AI unit: side, groups, order, its point,
      its target, and whether a bot has its st_order entity.
+ .squad  /  st_squad              (chat / console; the commander)
+     Order a squad at the Barracks nearest you (st_squads.amxx;
+     docs\STRATEGY.txt 14.7): st_squad_size soldiers for st_squad_cost
+     credits, trained st_squad_time seconds; the Strategy window's Units
+     tab, page "Squads and drivers", has the same with the queue, cancel,
+     the group new squads join and their rally point.
+ .squads                         (chat) your side's squad queue, squad
+                                 soldiers, group and rally
+ amx_st_squads                   (admin, ADMIN_KICK) each side's queue,
+                                 squad soldiers, group and rally
 
  STRATEGY'S COMMANDER'S VIEW  (st_command.amxx; docs\STRATEGY.txt 15.7)
 
@@ -5450,6 +5471,22 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_veh_driver <vehicle> <player|0|-1>   (server console) only that player
                                  drives it (0 anyone, -1 nobody): st_build
                                  keeps the command truck's for the commander
+ h9_veh_pilot <vehicle> go <x> <y> <z> [<arrive>] [<speed share>]
+ h9_veh_pilot <vehicle> stop | off | status   (server console; st_units)
+     The AI at the wheel (a bot in the driver's seat, or the AI driver)
+     drives there over the map's drive net (maps\<map>_drive.txt, else
+     msscript's net, else straight), stopping within arrive (160) of it,
+     at a share of its top speed (1); stop: it stands braked; off: the
+     driver's own keys; status: where it is and how it goes. The pilot's
+     state is the vehicle's pev vuser4 (docs\STRATEGY.txt 8.10.10).
+ h9_veh_aidriver <vehicle> <entity|0>   (server console; st_units) an
+                                 entity that is no player takes the wheel
+                                 (Strategy's msscript soldier, hidden by
+                                 msscript); 0 lets it go. Refused while a
+                                 player has the seat or it is kept
+ h9_veh_pilot_debug <0|1|2>      (cvar, default 0) 1 draws each AI vehicle's
+                                 way for everyone; 2 also prints where each
+                                 is in the server's console once a second
  h9_veh_list                     (server console) every vehicle: entity,
                                  type, side, place, health, seats taken
  h9_veh_act <action> [<arg>]     (client; sent by the keys in a vehicle)

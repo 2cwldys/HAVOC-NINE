@@ -75,6 +75,8 @@ with this install -- with additive changes:
      gunner's seat aims the seat's gun at the enemies it sees and fires; the command truck (reTS's h9_veh_truck) is still the truck
      the bots attack and defend, the other side's vehicles are enemies, and the Vehicle Factory and the Repair Depot are buildings of
      the plan (see CHANGE 31)
+ 26. AI drivers: a bot st_units.amxx puts at the wheel of a vehicle is driven by reTS's pilot (it presses nothing of driving), and
+     the tank's driver lays the turret and fires while nobody sits in the gunner's seat (see CHANGE 32)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1350,6 +1352,30 @@ Win32, toolset v143, 531456 bytes, SHA256 4EE59EF67BD26DD891DBB9CFA0D6D992694000
 lock at below-normal priority. Not yet seen in a game.
 
 ===============================================================================
+CHANGE 32: STRATEGY -- AI DRIVERS (rcbot-ts-drive.patch)
+===============================================================================
+
+    objplan::vehRoleNow (bot_objective.h); CBot::VehThink (bot.cpp)
+
+Strategy's AI drivers (docs\STRATEGY.txt 8.10.10): st_units.amxx seats a bot at the wheel of a vehicle (the commander's Drive order,
+14.3's 12) and reTS drives it: the pilot of mp.dll change 95 (dlls\h9_vehicle_drive.h) follows a way over the map's drive net to the
+commander's point through the same step a human driver's commands take, and while it drives a bot's own commands step nothing.
+So the bot at the wheel stays the seated bot of CHANGE 31 -- it walks nowhere, presses no use key and no jump -- and nothing of the
+driving is in rcbot. What changes is its role: objplan::vehRoleNow(type, seat, gunner seat taken) is the seat's role NOW, and the
+tank's driver with the gunner's seat empty is SR_GUNNER (8.1: the driver lays the turret and fires the main gun then; reTS's
+TurretSeat gives him the turret). It then looks for, aims at and fires on the best enemy it sees exactly as a gunner does, cannon
+range and all, while the pilot drives. Every other driver fires nothing.
+The buggy (type 4) and the artillery piece (5) of M3's third pass are seats of the plan too (objplan::vehSeats 2 each): the
+buggy's seat 2 is a gunner with an MG (VEH_MG_RANGE); the artillery's seat 2 is SR_ARTY, which aims at nothing it sees: it holds attack
+while objplan::vehArtyFires says so -- the piece deployed (pev vuser2.y bit 8, not 4 deploying or 16 packing up) with a mark of the
+side to fire on (vuser2.z) -- and reTS fires on the mark whenever the gun is laid and loaded, as for a human gunner.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 10 new checks (186 checks, 0 failed); test_bot_briefcase 205 checks, 0 failed;
+built (MetaMod Release, Win32, toolset v143, 531968 bytes, SHA256 D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60)
+under the heavy-job lock at below-normal priority: rcbot-upstream with rcbot-patch\src laid over its dlls\. rcbot-ts-drive.patch
+applies to the twenty-seven patches' source and reverses cleanly from rcbot-patch\src.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1383,14 +1409,15 @@ REBUILDING
     git apply rcbot-ts-strategy.patch
     git apply rcbot-ts-orders.patch
     git apply rcbot-ts-vehicles.patch
+    git apply rcbot-ts-drive.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-seven together give, file for file, the source in src\;
+In this order. The twenty-eight together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
-with --index, all but models, strategy, orders and vehicles, whose lines carry CRLF:
-apply those to the working tree, without --index (all twenty-seven applied to the working
+with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
+apply those to the working tree, without --index (all twenty-eight applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all twenty-seven, CHANGE 31 included.
+the build of all twenty-eight, CHANGE 32 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
