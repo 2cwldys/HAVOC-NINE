@@ -40,11 +40,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 20:3x is both, a clean build of 59bfd932's tree (change 115)
                 the build of 2026-12-19 is both, a clean build of 3df4f556's tree (change 96 with client.dll item 231)
                 the build of 2026-12-19 later is both, a clean build of cb2e343c's tree (change 121 with client.dll item 236)
-Size          : 1447936 bytes
-SHA256        : 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3
-MD5           : BE53E3CA2F901737EC19606160312276
-client.dll    : 3368448 bytes (its own client.dll.patch)
-SHA256        : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
+                the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
+Size          : 1495040 bytes
+SHA256        : BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49
+MD5           : E9B79FE2F5D70758B0283C1111753E2F
+client.dll    : 3470336 bytes (its own client.dll.patch)
+SHA256        : 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1559,7 +1560,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    case, gives exactly what it gave before). The muzzle tables were checked against each model's attachment 0 (st_tank 225, st_apc 70.5,
    st_buggy 8, st_arty 201 ahead of the hull's origin, at rest): they agree, so the flash and smoke now come out of the drawn muzzle.
    dlls/tests/vehicle_test.cpp TestController (286 checks pass; the old wrap gives byte 255 for 30 degrees right, the check wants 106).
-   NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree: mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49,
+   client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 140. Strategy's vehicles meet each other hull against hull: no more sinking in and locking (2026-12-19; docs\STRATEGY.txt 8.10.3; with
    client.dll item 260; branch strategy-mode)
@@ -1579,7 +1581,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    them): it lands on a roof, a hull stops it.
    dlls/tests/vehicle_move_test.cpp TestHulls (297 checks pass; the same seven cases against the old step fail 9 of 13: sunk 33 deep side
    by side, 66 and 107 never parted, a wreck entered, no push), heli_test.cpp TestVehicles (141 pass), vehicle_test 286, vehicle_drive_test 69.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 141. Strategy's AI pilot sees the traffic: it follows, swerves, keeps right, gives way and never rams a friend (2026-12-19;
    docs\STRATEGY.txt 8.10.10; branch strategy-mode)
@@ -1593,7 +1596,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    caused leaves the drive net as it is (h9_vehicle_ai.h PilotPlan, Pilot::wedged). dlls/tests/vehicle_drive_test.cpp TestTraffic: a
    column through a one-hull ford, head on there and in the open, a truck parked and a wreck in the way, a friend on foot (75 checks
    pass; vehicle_move_test 297, vehicle_test 286, heli_test 141).
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 142. A living player whose arsenal a plugin stripped gets one again with his next weapon (2026-12-19; branch strategy-mode)
    ts_player.cpp PickUpWeapon refused every pickup when the player had no weapon_tsgun, and strip_user_weapons (the fun module's, the
@@ -1602,7 +1606,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    now"). PickUpWeapon now makes the arsenal for a living player who has none (ts_gun.cpp EnsurePlayerTSGun, which GiveTSWeapon uses
    too) and deploys it when the pickup left no active item (TSDeployArsenal). st_loadout no longer strips (ts_takeweapon, one weapon at a
    time); ts_matchmode's mid-round loadouts still strip, and are covered by this.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 143. Strategy's vehicles climb ramps and slopes: a ground surface is no wall (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item
    261; branch strategy-mode)
@@ -1615,7 +1620,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    bevel and steeper faces stay walls. dlls/tests/vehicle_move_test.cpp TestSurfaces, a map of brushes solid to every trace as the
    engine's: a seam, a curb, the ramp onto a deck, the deck's wall (317 checks pass; the old step fails all five types' ramp and wall
    checks); vehicle_drive_test 75, vehicle_test 286, heli_test 141.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 144. Strategy's vehicles and helicopter meet the map's wrecks, girders, slabs and tank traps (2026-12-19; docs\STRATEGY.txt 8.10.3;
    with client.dll item 262; branch strategy-mode)
@@ -1627,7 +1633,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    st_prop and standing tank trap once a second over the edicts; OthersNear gives the step, the helicopter and the AI pilot the vehicles
    and then those near it. dlls/tests/vehicle_move_test.cpp TestProps (323 checks pass): the table's hulls, a tank driven at a girder and
    at a tank wreck, stopped at each, never in it, never pushing it.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 145. Getting out of a Strategy vehicle never leaves a man stuck in it, nor does it turning onto him (2026-12-19; docs\STRATEGY.txt
    8.10.3; branch strategy-mode)
@@ -1638,7 +1645,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    (h9_vehicle_calc.h ExitRingSpot; its third circle is outside the box at any yaw), then the roof. FreeMen: after a step that moved or
    turned it, a man its box now holds is put the least way out of it, away from its middle. dlls/tests/vehicle_test.cpp TestExit (289
    checks pass).
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 97. Friendly fire on Strategy's vehicles from all of a side, not only its players (2026-12-19; docs\STRATEGY.txt 8.10.1;
    rcbot-patch CHANGE 33; branch strategy-mode)
@@ -1651,7 +1659,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    its vehicle's side (pev team) from both places it is fired.
    dlls/teamplay_gamerules.cpp FPlayerCanTakeDamage: a hit from no player whose pev team is the player's (a side's vehicle, shell,
    msscript soldier, building gun) is a teammate's too while mp_friendlyfire is 0. With it 1 everything is as before.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 146. Strategy's helicopter meets the buildings, frames and barricades (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item 263;
    branch strategy-mode)
@@ -1660,4 +1669,5 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    them all the same. Its lines and its large hull now trace them (st_building and turret, and brushes); a man, a projectile or anything
    else met is passed through with a second try (up to four, each made not solid for the try and given its solid back), and the other
    vehicles are left out (s_pTracing: met hull against hull). Not covered by a test (the engine's traces); seen live with the pair.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.

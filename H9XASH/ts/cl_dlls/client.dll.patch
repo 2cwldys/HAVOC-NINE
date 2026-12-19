@@ -69,10 +69,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 20:3x is both targets, a clean build of 59bfd932's tree (item 220)
                 the build of 2026-12-19 is both targets, a clean build of 3df4f556's tree (item 231 with mp.dll change 96)
                 the build of 2026-12-19 later is both targets, a clean build of cb2e343c's tree (item 236 with mp.dll change 121)
-Size          : 3368448 bytes
-SHA256        : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
-MD5           : 9563B2B9B2AF1B72F069D1D6B4CCC2FE
-mp.dll        : 1447936 bytes, SHA256 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3 (its own mp.dll.patch)
+                the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (items 237, 240, 241, 260 to 263, 280, 300, 320, 330)
+Size          : 3470336 bytes
+SHA256        : 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45
+MD5           : BDDDA5844CFF188CB49CFBCF8E2C8AD3
+mp.dll        : 1495040 bytes, SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3116,7 +3117,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    StudioModelRenderer.cpp StudioCalcBoneAdj: the crew's own turret and wheels (H9Veh_Controller) went through a copy of the SDK's
    SetController, with its wrap of a full-circle controller into 0..360: a -180..180 turret turned to the right was drawn pointing back
    on the gunner's own screen too. It now calls h9ctl::Setting (dlls/h9_controller_calc.h), the server's own, so the two agree.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from this commit's tree is installed in a later commit.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree: mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49,
+   client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 240. Strategy's notices as popups, the status panel at the left and the live bars under the crosshair (2026-12-19; docs\STRATEGY.txt
    15.10; branch strategy-mode)
@@ -3131,7 +3133,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    tokens. _h9stn tells the server; cl_h9_st_notices, _sound, _max; cl_h9_st_notices_demo and _state. tests\stnote_test.cpp (637
    checks: the message, merges, rate, full stack, history, sounds, timing, wrap, icons, the column at 800x600 to 2560x1440 with the
    radar, a panel, the window and the top-down view); tests\render_stnote.cpp draws the previews.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 260. The driver's prediction meets other vehicles hull against hull, as the server does (2026-12-19; docs\STRATEGY.txt 8.10.3; with mp.dll
    change 140; branch strategy-mode)
@@ -3141,7 +3144,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    for it. A push the server gave another vehicle is corrected and eased as a shove was. h9_heli_pred.cpp: the helicopter's prediction
    asks the same (it lands on a roof, a hull stops it). Tests: dlls/tests/vehicle_move_test.cpp (the same body bit for bit among parked
    vehicles on the server's kind of map and the client's).
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 241. On a Strategy map, every plugin's chat, centre and HUD text in the H9 look: the router (2026-12-19; docs\STRATEGY.txt 15.10b; branch
    strategy-mode)
@@ -3150,20 +3154,23 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    kind, colour codes and line breaks out; a centre line is the player's own). Players' chat is SayText and is never touched.
    message.cpp CHudMessage::MessageAdd: a HUD text (TE_TEXTMESSAGE) goes to H9StNote_HudText and is drawn as an H9 panel at its place
    for its time (HudTextPanel; the same channel replaces, an unchanged line keeps its start). tests\stnote_test.cpp 660 checks.
-   NOT DEPLOYED BY THIS COMMIT.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 261. The driver's prediction climbs ramps as the server does (2026-12-19; with mp.dll change 143 (its commit 382590e4 called it 142, which
    change 142 of fff14455 already had); branch strategy-mode)
    dlls/h9_vehicle_move.h is compiled in: a ground surface (41 degrees or flatter) is no wall to the step's rays, and they lean with the
    hull (mp.dll change 143 says why). The driver's own screen climbs where the server does.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 262. The driver's prediction meets the map's wrecks, girders, slabs and tank traps as the server does (2026-12-19; with mp.dll change 144;
    branch strategy-mode)
    h9_vehicle_pred.cpp ListStatics: twice a second, every entity in this frame's packet whose model is one of h9_vehicle_move.h's set
    pieces (PropOf) as a hull; H9VehPred_Others gives them to the step (and the helicopter's) after the vehicles, so the driver's own
    screen stops where the server does.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 280. Weather on a tall map: rain, snow and sand fall on Rustwater at last (2026-12-19; branch strategy-mode; the owner's playtest: "I saw the
    fog haze but never the actual effects on that map", even with h9_weather_set)
@@ -3174,30 +3181,35 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    (h9_weather_sky.h) was never the fault: weather_sky_test on Rustwater, 20,000 places, 100% under the sky.
    tests\weather_calc_test.cpp: a tracer that honours a line's length, the valley's column under a sky 10,240 up and a big world's floor
    to ceiling: FAIL with 8192, pass with 65536 (all of the test passes).
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 263. The helicopter's prediction meets the buildings, frames and barricades as the server does (2026-12-19; with mp.dll change 146;
    branch strategy-mode)
    h9_heli_pred.cpp LeaveOutAllButMapAndBuildings: pmove's traces keep the map and the boxes with an st_ model that is no vehicle's
    (h9_vehicle_pred.cpp H9VehPred_IsVehicle), so the pilot's own screen stops where the server's flight does.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 330. No more "CL_GetLocalPlayer: client entities are not initialized yet" spam in the console (2026-12-19; branch strategy-mode)
    cdll_int.cpp HUD_Frame: H9CtxAnim_Frame, H9RallySnd_Frame and H9Snd_Frame each ask the engine for the local player every frame; at the
    menu, while connecting and after a disconnect the engine has no client entities and warns on every call. They run only while
    GetMaxClients() > 0 and entity 0 exists.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 320. No TS buy menu on a Strategy map (2026-12-19; docs\STRATEGY.txt 10.1; branch strategy-mode)
    ts_spectate.cpp: TS opens its config menu (Use New/Last/Empty Config, Buy, Remove Item...) as the local player starts waiting to
    spawn. On a Strategy map, where the weapons come only from the kit and the server refuses every buy, it came up over the Strategy
    window at every join and death (the owner's playtest: menus "overlapping" before Strategy's own). It is not opened while
    H9Strategy_Active(); ts_commands.cpp's "buy" does nothing there either.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
 
 300. The commander's view queues an order with Shift + right click (2026-12-19; docs\STRATEGY.txt 14.3; with st_units.amxx's queue,
    st_order_queue; branch strategy-mode)
    h9_commander_calc.h OrderQueue: a right click on the ground with Shift held sends st_order +<kind> x y z (the server adds it to the end
    of each selected unit's queue); without Shift it sends st_order <kind> as before, which replaces the queue. h9_commander_draw.h: the
    selection's info box says "ENEMY BUILDING: ATTACK  SHIFT: QUEUE" (the row count is unchanged). tests\commander_test.cpp checks it.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
