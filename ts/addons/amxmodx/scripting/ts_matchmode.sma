@@ -465,7 +465,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           50
+#define TSM_HANDS           47
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -1194,9 +1194,6 @@ new bool:g_has_smartpistol; // the game library has the smart pistol (weapon 43)
 new bool:g_has_smartsmg;    // the game library has the smart SMG (weapon 44): reTS registers h9_smartsmg
 new bool:g_has_mininglaser; // the game library has the mining laser (weapon 45): reTS registers h9_mininglaser
 new bool:g_has_flashlight;  // the game library has the held flashlight (weapon 46): reTS registers h9_flashlight
-new bool:g_has_sapperstorch; // the game library has Strategy's Sapper's Torch (weapon 47): reTS registers h9_sapperstorch
-new bool:g_has_buildkit;    // the game library has Strategy's construction kit (weapon 48): reTS registers h9_buildkit
-new bool:g_has_medpack;     // the game library has Strategy's medpack (weapon 49): reTS registers h9_medpack
 new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the PPSh-41 and the laser rifle, 0 is TS 3.0's own roster); 0 where the library has none
 
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
@@ -1272,7 +1269,6 @@ new Float:g_wave_secs[3];     // a side's wave interval while the mode runs; 0 =
 new g_wave_num[3];            // natural waves fired this round, per side
 new g_fw_round_start = -1, g_fw_round_live = -1, g_fw_round_end = -1, g_fw_timeout = -1;
 new g_fw_wave = -1, g_fw_loadout = -1, g_fw_armed = -1;
-new g_fw_class_menu = -1;   // tsm_class_menu: a mode with its own class window (TSM_MODE_OWN_CLASS_MENU) told when to open it
 new g_fw_match_complete = -1;   // tsm_match_complete: a match played to its end (task_match_end)
 new g_fw_life_lost = -1;        // tsm_life_lost: a claimed mode may word a death's lives line itself
 new g_fw_late_wait = -1;        // tsm_late_wait: a claimed mode may word what a waiting late joiner is told
@@ -1302,35 +1298,35 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 // takes of the 81 a player carries, and the attachments it mounts (1 silencer, 2 laser, 4 light, 8 scope). The smart pistol (43) and
 // the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
 // the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it, nor the held flashlight (46),
-// Apollo RP's Flashlight item in the hand, nor Strategy's three tools (47, 48, 49), which st_loadout hands out on h9_st_ maps alone.
-new const TSM_LR_PRICE[50] =
+// Apollo RP's Flashlight item in the hand.
+new const TSM_LR_PRICE[47] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0
 };
-new const TSM_LR_SLOTS[50] =
+new const TSM_LR_SLOTS[47] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0
 };
-new const TSM_LR_SUPPORT[50] =
+new const TSM_LR_SUPPORT[47] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[50][] =
+new const TSM_LR_NAME[47][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "Sapper's Torch", "Construction Kit", "Medpack"
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight"
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -4397,22 +4393,6 @@ bool:may_pick_class(id)
 	return true;
 }
 
-/// A claimed mode with TSM_MODE_OWN_CLASS_MENU: it is told (tsm_class_menu) and opens its own class window. 1 when it was, 0 when this
-/// plugin's own menu is the one to show.
-own_class_menu(id)
-{
-	if (!mode_flag(TSM_MODE_OWN_CLASS_MENU))
-	{
-		return 0;
-	}
-	if (g_fw_class_menu != -1 && is_user_connected(id) && !bot_player(id))
-	{
-		new ret;
-		ExecuteForward(g_fw_class_menu, ret, id);
-	}
-	return 1;
-}
-
 /** One player's class menu, on its own frame. See the freeze tick for why it is spread out. */
 public task_offer_class_menu(taskid)
 {
@@ -4441,13 +4421,6 @@ show_class_menu(id)
 	// A bot can never answer a menu -- these are re-offered on a timer, which
 	// would otherwise retry against it forever.
 	if (bot_player(id))
-	{
-		return;
-	}
-
-	// A mode with a class window of its own (TSM_MODE_OWN_CLASS_MENU: Strategy's Loadout tab) is told the moment instead, and opens its
-	// window: the siege class menu laid over it, and picking before the mode's own, was what a Strategy player met first.
-	if (own_class_menu(id))
 	{
 		return;
 	}
@@ -4699,7 +4672,7 @@ precache_models_in_spec(const spec[])
  * raise TSM_HANDS, and run modelling/team-hands.mjs, which makes one copy for each set of
  * every v_*.mdl it finds in models/ and models/h9/. The H9 weapons are precached
  * only on a game library that has them (g_has_ppsh, g_has_laser, g_has_mechrocket, g_has_mg42, g_has_smartpistol,
- * g_has_smartsmg, g_has_mininglaser, g_has_flashlight; g_has_sapperstorch, g_has_buildkit and g_has_medpack on a Strategy map only). The Mech's minigun
+ * g_has_smartsmg, g_has_mininglaser, g_has_flashlight). The Mech's minigun
  * (models/h9/v_mechminigun.mdl) replaces the M60's viewmodel for the Mech only, see
  * fw_updateclientdata_post; it is precached when the file is there. Its world model
  * (models/h9/w_mechminigun.mdl, precache_mech_gun_world) is what an M60 a Mech throws to the floor lies there as,
@@ -4754,10 +4727,7 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_smartpistol.mdl",
 	"h9/v_smartsmg.mdl",
 	"h9/v_mininglaser.mdl",
-	"h9/v_flashlight.mdl",
-	"h9/v_sapperstorch.mdl",
-	"h9/v_buildkit.mdl",
-	"h9/v_medpack.mdl"
+	"h9/v_flashlight.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -4805,20 +4775,6 @@ new const g_hand_sets[TSM_HAND_SETS][] =
  * Everything is existence-gated: a missing file is a fatal Host_Error at map load, and
  * a missing matchmode copy only means that one weapon keeps its stock hands.
  */
-/// Whether this map is a Strategy map by its name (h9_st_): reTS precaches Strategy's two tools there alone (TS_StrategyToolsHere).
-bool:strategy_map()
-{
-	new name[32];
-	get_mapname(name, charsmax(name));
-	return equali(name, "h9_st_", 6) != 0;
-}
-
-/// Whether Strategy (ts_strategy.amxx) has claimed this map as its mode: an h9_st_ map, or one whose mapconfig sets st_enabled 2.
-bool:strategy_claimed()
-{
-	return equali(g_mode_name, "strategy") != 0;
-}
-
 precache_hands()
 {
 	new mode = get_pcvar_num(g_cv_customhands);
@@ -4871,14 +4827,6 @@ precache_hands()
 		}
 
 		if (equal(g_hand_files[i], "h9/v_flashlight.mdl") && !g_has_flashlight)
-		{
-			continue;
-		}
-
-		// Strategy's tools: only where the game library has them and only on a Strategy map, the one place reTS precaches them
-		if ((equal(g_hand_files[i], "h9/v_sapperstorch.mdl") && (!g_has_sapperstorch || !strategy_map()))
-			|| (equal(g_hand_files[i], "h9/v_buildkit.mdl") && (!g_has_buildkit || !strategy_map()))
-			|| (equal(g_hand_files[i], "h9/v_medpack.mdl") && (!g_has_medpack || !strategy_map())))
 		{
 			continue;
 		}
@@ -5416,9 +5364,6 @@ public plugin_precache()
 	g_has_smartsmg = cvar_exists("h9_smartsmg") != 0;
 	g_has_mininglaser = cvar_exists("h9_mininglaser") != 0;
 	g_has_flashlight = cvar_exists("h9_flashlight") != 0;
-	g_has_sapperstorch = cvar_exists("h9_sapperstorch") != 0;
-	g_has_buildkit = cvar_exists("h9_buildkit") != 0;
-	g_has_medpack = cvar_exists("h9_medpack") != 0;
 	g_pc_customweapons = get_cvar_pointer("h9_customweapons");
 	if (g_xash && !cvar_exists("sv_visiblemaxplayers"))
 	{
@@ -6097,7 +6042,6 @@ public plugin_natives()
 	register_native("tsm_mode_claim",    "native_mode_claim");
 	register_native("tsm_mode_flag",     "native_mode_flag");
 	register_native("tsm_end_round",     "native_end_round");
-	register_native("tsm_begin_match",   "native_begin_match");
 	register_native("tsm_reward_lives",  "native_reward_lives");
 	register_native("tsm_wave_seconds",  "native_wave_seconds");
 	register_native("tsm_fire_wave",     "native_fire_wave");
@@ -6721,7 +6665,6 @@ public plugin_init()
 	g_fw_wave        = CreateMultiForward("tsm_wave", ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_loadout     = CreateMultiForward("tsm_loadout", ET_STOP, FP_CELL, FP_ARRAY, FP_CELL);
 	g_fw_armed       = CreateMultiForward("tsm_armed", ET_IGNORE, FP_CELL);
-	g_fw_class_menu  = CreateMultiForward("tsm_class_menu", ET_IGNORE, FP_CELL);
 	// Not a mode question: sent whether or not a mode has claimed the map. ts_rtv takes it.
 	g_fw_match_complete = CreateMultiForward("tsm_match_complete", ET_IGNORE, FP_CELL);
 	g_fw_life_lost = CreateMultiForward("tsm_life_lost", ET_STOP, FP_CELL, FP_CELL);
@@ -7475,14 +7418,10 @@ public plugin_cfg()
 	// validator replaces a name left blank with the literal word "empty" before anything here
 	// reads it, so a blank name never arrives blank: Create Game with the name box cleared
 	// produced a server called "empty" rather than one this names.
-	//
-	// "Half-Life" counts as unnamed too: it is the engine's own name for a server started with none (sv_init.c names it by the game
-	// library's description, and the game rules do not exist yet then, so reTS answers "Half-Life"). AMX Mod X's info message then said
-	// "Welcome to Half-Life" over the screen every few minutes (the first in-game Strategy pictures).
 	new host[64];
 	get_cvar_string("hostname", host, charsmax(host));
 	trim(host);
-	if (!host[0] || equali(host, "empty") || equal(host, "Half-Life"))
+	if (!host[0] || equali(host, "empty"))
 	{
 		set_cvar_string("hostname", "Havoc 9 Server");
 	}
@@ -10899,11 +10838,6 @@ public cmd_class(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	// the claimed mode's own class window, whatever this plugin's lock and countdown rules say: the mode has its own
-	if (own_class_menu(id))
-	{
-		return PLUGIN_HANDLED;
-	}
 	if (!g_class_count)
 	{
 		match_chat(id, "[MATCH] No classes are configured on this server.");
@@ -11651,10 +11585,7 @@ resolve_loadout(id)
 		}
 		strtok(pair, wpart, charsmax(wpart), cpart, charsmax(cpart), ':', 1);
 		new w = str_to_num(wpart);
-		// Strategy's tools (47, 48, 49; st_loadout's answer on an h9_st_ map, where reTS makes them) are the ids past the launcher
-		// a mode may hand out; given back to front as the rest, they come before the kit's primary, which is left in the hands
-		if (w < 1 || (w > TSM_WPN_ROCKET && !(w == TSW_SAPPERSTORCH && g_has_sapperstorch) && !(w == TSW_BUILDKIT && g_has_buildkit)
-			&& !(w == TSW_MEDPACK && g_has_medpack)))
+		if (w < 1 || w > TSM_WPN_ROCKET)
 		{
 			continue;
 		}
@@ -12777,7 +12708,7 @@ stock bool:is_gun_id(w)
 	switch (w)
 	{
 		case TSW_KUNG_FU, TSW_M61GRENADE, TSW_CKNIFE, TSW_C4, TSW_KATANA,
-			TSW_SKNIFE, TSW_TKNIFE, TSW_FLASHLIGHT, TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK:
+			TSW_SKNIFE, TSW_TKNIFE, TSW_FLASHLIGHT:
 		{
 			return false;
 		}
@@ -19936,13 +19867,6 @@ perk_use(id)
 		breach_door_refusal(id);
 	}
 
-	// H9 Strategy: where Strategy claims the map, a Medic heals with his medpack (st_medic.amxx, docs\STRATEGY.txt 10.3) and E on a
-	// teammate is the Strategy context menu's: the perk's own E-heal is off there. Every other mode keeps it as it was.
-	if (perk == TSM_PERK_MEDIC && strategy_claimed())
-	{
-		return;
-	}
-
 	if (perk != TSM_PERK_ENGINEER && perk != TSM_PERK_BREACHER && perk != TSM_PERK_MEDIC)
 	{
 		return;
@@ -26436,8 +26360,7 @@ bool:run_cannot_end()
 /// Called every second by task_tick.
 ///  - A round's or match's end that has stood tsm_end_watchdog seconds with nothing pending to leave it is
 ///    forced back to warmup.
-///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run; with nobody on
-///    either side at all it goes back to warmup instead, the map kept (never a match end, so never a map vote).
+///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run.
 ///  - The side menu's wait for the map vote is counted from its first ask; this ends the count when the vote is over.
 end_watchdog()
 {
@@ -26476,20 +26399,6 @@ end_watchdog()
 		else if (now - g_stranded_since > float(limit))
 		{
 			g_stranded_since = 0.0;
-			if (count_side(1) + count_side(2) == 0)
-			{
-				// Nobody belongs to either side (a server left empty, a match forced live with none): the match is
-				// abandoned and the server goes back to warmup, as when the last player of both sides leaves. It was
-				// not played to its end, so no map vote follows and the map stays; the mode is told by the forfeit
-				// forward with no winner (Strategy goes back to its lobby).
-				endpath_log("no-clock run with nobody on either side, abandoned to warmup");
-				all_print("[MATCH] Nobody on either side: back to warmup.");
-				g_state = ST_MATCHEND;
-				schedule_to_warmup("nobody on either side");
-				match_end_reset();
-				match_forfeited(0);
-				return;
-			}
 			endpath_log("no-clock run cannot end by itself and nobody is in play, ending it");
 			end_round(0);
 		}
@@ -29001,19 +28910,6 @@ public native_end_round(plugin, params)
 	return 1;
 }
 
-/// tsm_begin_match(): a match begins now, as the ready-up would begin it (TSM_MODE_OWN_START's own gate). Only in warmup and ready-up,
-/// and never over a halted match, which resumes rather than starts again (check_all_ready).
-public native_begin_match(plugin, params)
-{
-	if ((g_state != ST_WARMUP && g_state != ST_READYUP) || g_halted)
-	{
-		return 0;
-	}
-	g_warned_empty = false;
-	begin_match();
-	return 1;
-}
-
 /// tsm_reward_lives(side): lives back for side 1, side 2 or both (0). See reward_lives().
 public native_reward_lives(plugin, params)
 {
@@ -29656,12 +29552,6 @@ check_all_ready()
 	if (g_halted)
 	{
 		resume_match();
-		return;
-	}
-
-	// A mode that starts its matches itself (TSM_MODE_OWN_START: Strategy's lobby) begins them with tsm_begin_match, never from here.
-	if (mode_flag(TSM_MODE_OWN_START))
-	{
 		return;
 	}
 
@@ -31696,17 +31586,17 @@ refresh_player_flags()
 
 lr_price(w)
 {
-	return (w >= 1 && w <= TSW_MEDPACK) ? TSM_LR_PRICE[w] : 0;
+	return (w >= 1 && w <= TSW_FLASHLIGHT) ? TSM_LR_PRICE[w] : 0;
 }
 
 lr_slots(w)
 {
-	return (w >= 1 && w <= TSW_MEDPACK) ? TSM_LR_SLOTS[w] : 0;
+	return (w >= 1 && w <= TSW_FLASHLIGHT) ? TSM_LR_SLOTS[w] : 0;
 }
 
 lr_support(w)
 {
-	return (w >= 1 && w <= TSW_MEDPACK) ? TSM_LR_SUPPORT[w] : 0;
+	return (w >= 1 && w <= TSW_FLASHLIGHT) ? TSM_LR_SUPPORT[w] : 0;
 }
 
 /// How many of a weapon one purchase may carry: 2 frag grenades, 5 combat knives, 10 seal knives. 0 for everything that is not a stack.
@@ -33569,16 +33459,7 @@ public task_tick()
 	new bool:solo = (get_pcvar_num(g_cv_solo) != 0);
 
 	new reason[96];
-	if (mode_flag(TSM_MODE_OWN_START))
-	{
-		// the mode's own gate decides (tsm_begin_match), and its line says what it waits for
-		copy(reason, charsmax(reason), g_mode_hud);
-		if (!reason[0])
-		{
-			copy(reason, charsmax(reason), "THE MATCH STARTS SOON.");
-		}
-	}
-	else if (solo && !gate_on() && (n1 + n2) > 0)
+	if (solo && !gate_on() && (n1 + n2) > 0)
 	{
 		live_gate_step(n1, n2, reason, charsmax(reason));
 	}

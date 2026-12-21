@@ -13,10 +13,12 @@
  * class's st_class_cost) or "free".
  *
  * THE PHASES (st_phase, st_phase_changed in include\st_api.inc):
- *   LOBBY      ts_matchmode's warmup: the teams fill and players stand for commander (.volunteer, .unvolunteer). The claim's
- *              TSM_MODE_OWN_START keeps ts_matchmode's ready-up from starting the match: this plugin begins it (tsm_begin_match) once
- *              st_lobby_time is up, each side has st_lobby_min_side players (its bots counting as fill) and a human is on a side
- *              (include\st_rules.inc St_LobbyWait); amx_st_start begins it at once. The warmup bar says what it waits for.
+ *   LOBBY      ts_matchmode's warmup: the teams fill and players stand for commander (.volunteer, .unvolunteer). ts_matchmode's
+ *              ready-up never starts a Strategy match: this plugin holds tsm_live_gate at 1 for the map (its gate-off start never
+ *              runs) and st_loadout refuses .ready in the lobby. This plugin begins the match (amx_match_start, ts_matchmode's own
+ *              forced start) once st_lobby_time is up, each side has st_lobby_min_side players (its bots counting as fill) and a
+ *              human is on a side (include\st_rules.inc St_LobbyWait); amx_st_start begins it at once. The warmup bar (ts_matchmode's
+ *              "tsm.bar" status) says what it waits for: lobby_bar writes the lobby's line there each second.
  *   VOTE       a match has begun: each side votes for one of its volunteers from a menu (.vote). The most votes win at
  *              st_vote_time, a tie going to the earlier volunteer; volunteers but no votes, the earliest volunteer; no
  *              volunteers, a DRAFT of every human of the side for st_vote_draft_time more seconds; no votes in the draft, an
@@ -114,6 +116,7 @@
 #include <st_side>
 #include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
+#include <h9_vgui>  // the warmup bar's status slot, "tsm.bar" (lobby_bar)
 
 #define PLUGIN  "TS Strategy"
 #define VERSION "0.1"
@@ -129,6 +132,7 @@
 #define ST_TASK_VOTEOPEN  72404
 #define ST_TASK_ENDHOLD   72405
 #define ST_TASK_VIEWDIST  72406   // st_viewdist changed: applied (apply_view_distance)
+#define ST_EMPTY_SECONDS  10.0    // a running match with nobody on either side this long is cancelled (empty_watch)
 #define ST_FOES_LEN       1536
 #define ST_VOTE_ITEMS     64        // most candidates a vote counts
 #define ST_CLASSES        16        // most classes st_class_cost names
@@ -171,6 +175,8 @@ new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby sta
 new g_end_winner;        // the decided winner, handed to ts_matchmode after st_end_time (2.5)
 new Float:g_end_at;      // when that hand-off is due
 new g_teamspec_was = -1;   // mp_teamchange_spectate as it was before this map cleared it (see claim)
+new g_livegate_was = -1;   // tsm_live_gate as it was before this map held it at 1 (see claim)
+new Float:g_empty_since;   // a running match with nobody on either side, since (empty_watch)
 new g_mut_was_max = -1, g_mut_was_every = -1;   // msscript's roaming-mutant cvars as they were before this map set them   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
 new g_cv_foes_out;   // arp_h9_guard_foes
 
@@ -498,9 +504,15 @@ public plugin_init()
 	g_fw_mark_placed  = CreateMultiForward("st_mark_placed",  ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_ARRAY);
 	g_fw_mark_removed = CreateMultiForward("st_mark_removed", ET_IGNORE, FP_CELL, FP_CELL);
 
+	h9vgui_init("stlobby");
 	g_hud_sync = CreateHudSyncObj();
 	// a plugin's own message: begun with EngFunc_MessageBegin, never message_begin (docs\PITFALLS.txt 2)
 	g_msg_note = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+}
+
+public plugin_precache()
+{
+	h9vgui_precache();
 }
 
 public plugin_cfg()
@@ -547,10 +559,9 @@ public task_claim()
 	new lives = (g_resp_mode == ST_RESPAWN_TICKETS) ? TSM_MODE_LIFE_POOL : TSM_MODE_ENDLESS;
 	// TSM_MODE_NO_REINFORCE: the wave's countdown and the list of who waits are for the dead who wait for it (11.3), not a "NEXT WAVE IN"
 	// banner and an Officer's waiting list over every living player's screen (the first in-game pictures had both in every frame).
-	// TSM_MODE_OWN_CLASS_MENU: classes are picked in the Strategy window's Loadout tab (st_loadout, 10.1), never in ts_matchmode's siege
-	// class menu, which opened over it and picked first. TSM_MODE_OWN_START: the lobby's own gate begins the match (2.1, lobby_tick)
-	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE
-		| TSM_MODE_OWN_CLASS_MENU | TSM_MODE_OWN_START))
+	// Classes are picked in the Strategy window's Loadout tab (st_loadout keeps ts_matchmode's siege class menu shut, 10.1), and the
+	// lobby's own gate begins the match (2.1, lobby_tick; tsm_live_gate is held at 1 below)
+	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE))
 	{
 		log_amx("[STRATEGY] %s is named for Strategy but the claim was refused (siege objectives, another mode, or no ts_matchmode).", g_mapname);
 		return;
@@ -568,6 +579,13 @@ public task_claim()
 	{
 		g_teamspec_was = get_pcvar_num(pts);
 		set_pcvar_num(pts, 0);
+	}
+	// ts_matchmode's live gate off (tsm_live_gate 0) starts a match by itself after tsm_live_wait: the lobby begins it here instead
+	new plg = get_cvar_pointer("tsm_live_gate");
+	if (plg && get_pcvar_num(plg) == 0)
+	{
+		g_livegate_was = 0;
+		set_pcvar_num(plg, 1);
 	}
 	register_clcmd("respawn", "cmd_respawn_click");
 	apply_view_distance();
@@ -2314,6 +2332,7 @@ public task_tick()
 		back_to_lobby();
 	}
 	new Float:now = get_gametime();
+	empty_watch(now);
 
 	for (new s = 1; s <= 2; s++)
 	{
@@ -2690,16 +2709,87 @@ lobby_tick(Float:now)
 		}
 	}
 	tsm_hud_line(line);
+	lobby_bar(line);
 	if (wait == ST_LOBBY_GO)
 	{
 		begin_from_lobby(0);
 	}
 }
 
-/// The lobby is over: ts_matchmode begins the match (its round start opens the vote, tsm_round_start). by: the admin who cut it short.
+/*
+ * The warmup bar in the lobby: the lobby's line where ts_matchmode's bar (its "tsm.bar" status) would say what its own ready-up waits
+ * for, which never begins a Strategy match. Sent each second of the lobby to every game that draws the bar: ts_matchmode sends its
+ * own text only when it changes, so the lobby's stays up, and comes back within the second when it does.
+ */
+lobby_bar(const line[])
+{
+	new text[96];
+	formatex(text, charsmax(text), "WARMUP -- PLAYERS HELD^n%s", line);
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (is_user_connected(id) && !is_user_bot(id))
+		{
+			h9vgui_status(id, "tsm.bar", text, 186, 116, 255, -1);
+		}
+	}
+}
+
+/*
+ * A running match with nobody on either side, bots included (a server left empty, a match forced live with none), for
+ * ST_EMPTY_SECONDS: ts_matchmode's own match is cancelled (amx_match_cancel: back to warmup, the map kept, no map vote), and the next
+ * tick takes Strategy back to its lobby. ts_matchmode would end such a run as lost after tsm_end_watchdog seconds, a match end.
+ */
+empty_watch(Float:now)
+{
+	new st = tsm_state();
+	if (g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY || (st != TSM_ST_FREEZE && st != TSM_ST_LIVE))
+	{
+		g_empty_since = 0.0;
+		return;
+	}
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp; id++)
+	{
+		if (is_user_connected(id))
+		{
+			new s = tsm_side_of(id);
+			if (s == 1 || s == 2)
+			{
+				g_empty_since = 0.0;
+				return;
+			}
+		}
+	}
+	if (g_empty_since <= 0.0)
+	{
+		g_empty_since = now;
+		return;
+	}
+	if (now - g_empty_since >= ST_EMPTY_SECONDS)
+	{
+		g_empty_since = 0.0;
+		log_amx("[STRATEGY] nobody on either side on %s: the match is cancelled, back to the lobby.", g_mapname);
+		server_cmd("amx_match_cancel");
+		server_exec();
+	}
+}
+
+/*
+ * The lobby is over: ts_matchmode begins the match as an admin's amx_match_start would (its round start opens the vote,
+ * tsm_round_start). Only from its warmup or ready-up with no match halted there (that one resumes by itself). by: the admin who cut
+ * it short.
+ */
 bool:begin_from_lobby(by)
 {
-	if (!tsm_begin_match())
+	new st = tsm_state();
+	if ((st != TSM_ST_WARMUP && st != TSM_ST_READYUP) || tsm_match_running())
+	{
+		return false;
+	}
+	server_cmd("amx_match_start");
+	server_exec();
+	if (tsm_state() != TSM_ST_FREEZE && tsm_state() != TSM_ST_LIVE)
 	{
 		return false;
 	}
@@ -3086,6 +3176,14 @@ public cmd_respawn_click(id)
 
 public plugin_end()
 {
+	if (g_livegate_was >= 0)
+	{
+		new plg = get_cvar_pointer("tsm_live_gate");
+		if (plg)
+		{
+			set_pcvar_num(plg, g_livegate_was);
+		}
+	}
 	if (g_teamspec_was >= 0)
 	{
 		new pts = get_cvar_pointer("mp_teamchange_spectate");

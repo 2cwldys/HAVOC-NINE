@@ -84,11 +84,13 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     (1) players, its bots (tsm_bots) counting as the side's fill, and never fewer than one, so a match
     never starts with an empty side; and until a human is on a side (a server of bots alone waits).
   * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
-  * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The claim's
-    TSM_MODE_OWN_START keeps the match mode's ready-up and live gate from starting it (.ready does nothing
-    here; amx_match_start still forces a match), and ts_strategy calls tsm_begin_match when its gate opens.
-    The warmup bar says what the lobby waits for: "STRATEGY LOBBY -- MATCH IN 63 s", "WAITING FOR PLAYERS",
-    "<n> MORE ON <SIDE>".
+  * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The match mode is
+    main's, unchanged: ts_strategy holds tsm_live_gate at 1 on a Strategy map (put back at the map's end) so
+    its gate-off start never runs, st_loadout answers .ready in the lobby before the match mode hears it
+    ("No .ready in Strategy"), and ts_strategy begins the match with amx_match_start (the match mode's own
+    forced start) when its gate opens. The warmup bar (the match mode's "tsm.bar" status) says what the
+    lobby waits for, written there by ts_strategy each second of the lobby: "STRATEGY LOBBY -- MATCH IN
+    63 s", "WAITING FOR PLAYERS", "<n> MORE ON <SIDE>".
 
 2.2 COMMANDER VOTE (the first part of the match; both sides vote at the same time)
   * Opens as the match begins (the match mode's round start, a second after the lobby ends) and runs
@@ -430,8 +432,12 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   The engineer's own sentry turret (match mode's .turret, 400 hp) stays as a CLASS GADGET. It is not a
   base building: the commander does not place it and the pool does not pay for it. Each engineer may have
   one at a time, and each side st_eng_turret_max (6). See 21 (Q3) if the owner wants it gone.
-  On a Strategy map the kit places turrets and transporter pads through the match mode's TSM_StTurretPlace /
-  TSM_StPadPlace, which lift match mode's one-turret / two-pads-per-Engineer-per-round rule: the caps are st_eng_turret_max (6) and 8 pads a side.
+  On a Strategy map the kit places turrets and transporter pads through the match mode's own .turret and
+  .transporter (callfunc cmd_turret_console, cmd_transporter_console), with its per-side turret count
+  (tsm_turret_per_team) and per-Engineer pad count (tsm_transporter_per_engineer) lifted for the call: the caps
+  are st_eng_turret_max (6) and 8 pads a side. The match mode's one-turret-an-Engineer-a-round rule still
+  holds (main's match mode, unchanged): in Strategy's one long round an Engineer stands one turret a match,
+  again after .pickup; another once it is destroyed needs a hook in the match mode (asked of the owner).
 
 5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
     the commander places the base buildings, Engineers the defences; only the commander razes)
@@ -1211,8 +1217,9 @@ guesses.
   artillery piece), msscript soldiers at every wheel through st_units' DRIVE, the AI gunners firing; both sides crossed Furnace Ford,
   ten vehicles were destroyed, a tank of each side reached the other's staging. With no human on a server the match mode keeps the
   bots spectators (no side), so they take no seat there; on a server with players they do. That is ts_matchmode's design (a bot
-  joins a side once a human has picked one). A match forced live with nobody on either side goes back to warmup after
-  tsm_end_watchdog seconds and the map stays (it used to be ended, and the map vote then changed the map).
+  joins a side once a human has picked one). A match forced live with nobody on either side, bots included, is cancelled by
+  ts_strategy after 10 seconds (amx_match_cancel: back to warmup and the lobby, the map stays); the match mode would end it as a
+  lost run after tsm_end_watchdog seconds, and the map vote then changed the map.
   TRAFFIC (mp.dll change 141): at each look the pilot also takes the vehicles, wrecks and its own side's men on foot near it from a
   list (Sense::Vehicles: h9_vehicle.cpp's list of vehicles, its side's players and soldiers as small boxes; no trace), and finds the
   nearest in its path: its own width and 48 each side, from its tail to the look's reach (PilotTraffic). Then:
@@ -1593,10 +1600,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     today's class line, and choices that research unlocks. Kits are free (4.3).
   * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
     and on .loadout.
-  * CLASSES ARE PICKED ONLY THERE (its Loadout tab). Strategy claims the match with TSM_MODE_OWN_CLASS_MENU, so ts_matchmode's
-    siege class menu never shows on a Strategy map: wherever it would have (a side joined, the countdown, .class) it tells
-    st_loadout (the forward tsm_class_menu), which opens the window instead. Before, the siege menu opened over the window and
-    picked first (the owner's playtest, 2026-12-19).
+  * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
+    match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
+    tsm_classchange 1), so st_loadout keeps every person's class in that record (tsm_set_class four times a second and at the
+    round's start: the class he plays, else his last where his side has room, else the Assault), holds tsm_classchange at 0 for
+    the map, and answers .class itself with the window. Before, the siege menu opened over the window and picked first (the
+    owner's playtest, 2026-12-19).
+  * A class picked before the match is in play (the lobby, the vote, the countdown) goes on at once, as the siege menu's pick in
+    the freeze did; after that, at once at an Armory, else at the next spawn. One picked in the lobby is also the class the match's
+    start puts him in.
+  * THE TOOLS (the build tool, the construction kit, the medpack) are handed over by st_loadout a moment after the match mode's
+    arm (tsm_armed), whatever he held left in his hands; the match mode's loadout takes no weapon past the launcher (41). They
+    wear the side's hands (h9_customhands) as every other view model does: st_tools draws them from models\matchmode\<set>\h9\.
   * "Apply now" takes the carried weapons off one by one (ts_takeweapon) and leaves the game's arsenal and the bare hands; it no
     longer strips the player whole, which left him unable to fire, switch weapons or use kung fu (the same playtest).
   * A changed kit applies:
@@ -1709,8 +1724,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - BOTS: RCBot never holds it. With st_medpack_bots (1) st_medic heals for a bot Medic: once a second
         he heals the most wounded teammate in reach below st_medpack_bot_pct (70) percent, else himself.
       - THE ONE HEAL (SETTLED 2026-12-18): where Strategy claims the map, ts_matchmode's own Medic E-heal
-        (tsm_medic_heal) is off, so the medpack is the Medic's only heal and E on a teammate is the Strategy
-        context menu's ("Heal", which calls st_medpack_heal). Every other mode keeps the perk's E-heal.
+        is off (st_medic holds tsm_medic_range at 0 there, put back at the map's end: the perk's look reaches
+        nobody), so the medpack is the Medic's only heal and E on a teammate is the Strategy context menu's
+        ("Heal", which calls st_medpack_heal). Every other mode keeps the perk's E-heal.
       - ITS BACK SCREEN IS LIVE (first person): four bars for the charges (quarters of st_medpack_charges,
         rounded up), amber while it cools down, an empty screen outlined in red at none. st_medic sends the
         holder the message H9StMed (byte charges, byte the most, byte the cooldown left in tenths) whenever
@@ -1727,7 +1743,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
         carries the ammo pack. The match mode's own rule of one turret an engineer a round holds: in
         Strategy's one long round that is one a match, again after .pickup;
       - the match mode's TRANSPORTER PADS (.transporter: tpad_*, its pairs and teleporting), at most
-        st_cost pad's cap (8) a side and the match mode's tsm_transporter_per_engineer (2) an engineer;
+        st_cost pad's cap (8) a side (the match mode's tsm_transporter_per_engineer is lifted for the kit, 5.1);
       - the MG Tower and the WALL DEFENCES: sandbags (st_sandbags.mdl), the concrete barrier
         (st_barrier.mdl), the tank trap (st_hedgehog.mdl) and the wall section (st_scrapwall.mdl,
         Reinforced Barricades), as frames that everyone builds up.
@@ -3058,9 +3074,9 @@ amx_st_commander <player>.
   * The AI drivers and the squads (8.10.10, 14.7): st_units' drivers and st_squads behind st_active(), in play only; reTS's pilot
     only in a vehicle (h9_veh_*: Strategy maps alone), the drive net read only when a pilot is first told to go; msscript's board and
     unload only for a faction soldier and a reTS vehicle; rcbot CHANGE 32 only in VehThink (StratOn). Every other map is as it was.
-  * Outside the plugins: ts_matchmode only leaves h9_st_ names out of TS's own capture game, h9_presence,
-    havoc9.org and the engine name h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is
-    its own tag. No other mode's behaviour changes.
+  * Outside the plugins: ts_matchmode and tsm_api.inc are main's, unchanged (Strategy names itself by its claim, "strategy";
+    an h9_st_ name holds no ctb_/ctf_, so TS's own capture game never takes one). h9_presence, havoc9.org and the engine name
+    h9_st_ maps and the key "strategy" "Strategy", and the Strategy preset is its own tag. No other mode's behaviour changes.
   * The core's own cvars are all in the lists above (synced with core 2ef664aa's configs\ts_strategy.cfg).
     Those marked PENDING are in this sheet but not yet registered by the core.
 

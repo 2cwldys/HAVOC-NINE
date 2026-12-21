@@ -30,6 +30,19 @@
  * tsm_class_of at once (ts_matchmode reads it every frame). Class caps: st_class_limits (10.5); the Officer's 0 there is one for
  * every 8 players of the biggest side, at most 4.
  *
+ * STRATEGY'S OWN CLASS PICK, WITH THE MATCH MODE AS IT IS. ts_matchmode offers its siege class menu to anyone on a side with no
+ * class of its record (the freeze, a late join, .class) and, under tsm_classchange 1, to anyone at all; it clears its record when a
+ * match begins and when a side is picked again in warmup. On a Strategy map this plugin keeps the record set for every person here
+ * (keep_classes, four times a second and at the round's start, before ts_matchmode offers its menu): the class he plays, else his
+ * last (stored) where his side has room, else the Assault. It holds tsm_classchange at 0 for the map (put back at its end), and
+ * answers .class itself (listed before ts_matchmode in plugins.ini) with the window, so the siege menu never opens; .ready in the
+ * lobby is refused the same way (the lobby begins the match, docs\STRATEGY.txt 2.1). A class picked before the match is in play
+ * goes on at once (class_now), as the siege menu's pick in the freeze did; one picked in the lobby goes on at the match's start.
+ *
+ * THE TOOLS ARE GIVEN HERE, after ts_matchmode's arm (tsm_armed, with the armour): its loadout takes weapon ids up to the launcher
+ * (41), so the build tool, the construction kit and the medpack (47, 48, 49) are never in the spec this plugin answers. Whatever
+ * he held stays in his hands (TS selects the last weapon given).
+ *
  * THE WINDOW. One H9 VGUI menu (include\h9_vgui.inc: a panel on an H9 game, the same text menu on any other, one menucmd
  * handler for both), opened at death, at spawn (for st_loadout_spawn_window seconds), on walking up to an Armory, and on
  * .loadout. Its rows: the class, the four slots, the spawn point, Ready. Each opens a list (the classes with their caps, the
@@ -77,6 +90,7 @@
 
 #define KIT_SLOTS        (MAX_PLAYERS + 1)
 #define KIT_TASK_TICK    72451
+#define KIT_TASK_CLASS   72452     // keep_classes, four times a second
 #define KIT_TASK_OPEN    73000     // + player id: the window at death
 #define KIT_TASK_ARMOUR  73200     // + player id: the armour just after an arm
 #define KIT_ARMORIES     16        // most Armories a side is looked at for
@@ -134,6 +148,8 @@ new Float:g_spawned_at[KIT_SLOTS];
 new Float:g_resupply_at[KIT_SLOTS];
 new bool:g_at_armory[KIT_SLOTS];
 new g_class_secs[KIT_SLOTS][ST_KIT_CLASSES + 1];
+new g_play_cls[KIT_SLOTS];                // the class he plays, as this plugin last told ts_matchmode (set_class); 0 none yet
+new g_cc_was = -1;                        // tsm_classchange as it was before this map held it at 0 (claim)
 
 /* ---- natives and the filter ---------------------------------------------------------------------------- */
 
@@ -213,6 +229,13 @@ public plugin_init()
 	register_clcmd("say_team .turret", "cmd_turret");
 	register_clcmd("turret",           "cmd_turret");
 
+	// ts_matchmode's .class opens its siege class menu, and .ready starts its ready-up: on a Strategy map the window answers the first,
+	// and the lobby the second (listed before ts_matchmode in plugins.ini, so these come first)
+	register_clcmd("say .class",        "cmd_class");
+	register_clcmd("say_team .class",   "cmd_class");
+	register_clcmd("say .ready",        "cmd_ready");
+	register_clcmd("say_team .ready",   "cmd_ready");
+
 	register_clcmd("say .loadout",      "cmd_loadout");
 	register_clcmd("say_team .loadout", "cmd_loadout");
 	register_clcmd("say .kit",          "cmd_loadout");
@@ -238,10 +261,19 @@ public plugin_init()
 public plugin_cfg()
 {
 	set_task(1.0, "task_tick", KIT_TASK_TICK, "", 0, "b");
+	set_task(0.25, "task_keep_classes", KIT_TASK_CLASS, "", 0, "b");
 }
 
 public plugin_end()
 {
+	if (g_cc_was >= 0)
+	{
+		new pc = get_cvar_pointer("tsm_classchange");
+		if (pc)
+		{
+			set_pcvar_num(pc, g_cc_was);
+		}
+	}
 	if (g_vault != INVALID_HANDLE)
 	{
 		nvault_close(g_vault);
@@ -291,6 +323,14 @@ claim()
 		}
 	}
 	class_rules();
+	// ts_matchmode's tsm_classchange 1 offers its siege class menu to anyone at any time: Strategy picks classes in its own window
+	new pc = get_cvar_pointer("tsm_classchange");
+	if (pc && g_cc_was < 0)
+	{
+		g_cc_was = get_pcvar_num(pc);
+		set_pcvar_num(pc, 0);
+	}
+	keep_classes();
 	log_amx("[ST KIT] kits and the spawn screen on (build %s); armories %s.", KIT_BUILD,
 		g_have_bld ? "read from the core" : "not found: the core has no st_building_info yet");
 }
@@ -452,6 +492,7 @@ reset_player(id)
 	g_spawned_at[id] = 0.0;
 	g_resupply_at[id] = 0.0;
 	g_at_armory[id] = false;
+	g_play_cls[id] = 0;
 }
 
 /// A player of a Strategy map: his vault key and his stored kits.
@@ -593,10 +634,10 @@ bool:gets_medpack(id)
 }
 
 /*
- * The weapons a player is armed with, as pairs (weapon, clips) in giving order: primary, secondary, the gadget's, then the build
- * tool, the construction kit and the medpack, which take no slot. Returns how many pairs.
+ * The weapons a player is armed with, as pairs (weapon, clips) in giving order: primary, secondary, the gadget's, then (tools) the
+ * build tool, the construction kit and the medpack, which take no slot. Returns how many pairs.
  */
-kit_weapons(id, cls, wpn[], clips[], most)
+kit_weapons(id, cls, wpn[], clips[], most, bool:tools = true)
 {
 	new n = 0, side = player_side(id);
 	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_GADGET; slot++)
@@ -619,7 +660,17 @@ kit_weapons(id, cls, wpn[], clips[], most)
 			clips[n++] = St_KitField(row, ST_KF_CLIPS2);
 		}
 	}
-	new count;
+	if (tools && n < most)
+	{
+		n += tool_weapons(id, wpn[n], clips[n], most - n);
+	}
+	return n;
+}
+
+/// The tools outside the slots a player carries, as pairs (weapon, clips): the build tool, the construction kit, the medpack.
+tool_weapons(id, wpn[], clips[], most)
+{
+	new n = 0, count;
 	new w = tool_weapon(g_cv_tool, count);
 	if (w > 0 && n < most)
 	{
@@ -641,7 +692,49 @@ kit_weapons(id, cls, wpn[], clips[], most)
 	return n;
 }
 
-/// ts_matchmode asks for this arm's weapons: the kit's, for the eight kit classes.
+/*
+ * The tools after ts_matchmode's arm (task_armour), each one the engine's weapon list does not show him carrying (TS's own weapons sit
+ * in its one arsenal, so after a spawn that is all three), and then the weapon he held back in his hands, as TS leaves the last one
+ * given selected ("weapon_<id>" is the game's own select).
+ */
+give_tools(id)
+{
+	new wpn[4], clips[4];
+	new n = tool_weapons(id, wpn, clips, sizeof wpn);
+	if (!n)
+	{
+		return;
+	}
+	new wl[32], wn;
+	get_user_weapons(id, wl, wn);
+	new clip, ammo, mode, extra;
+	new held = ts_getuserwpn(id, clip, ammo, mode, extra);
+	new gave = 0;
+	for (new i = 0; i < n; i++)
+	{
+		new bool:have = false;
+		for (new k = 0; k < wn && !have; k++)
+		{
+			have = (wl[k] == wpn[i]);
+		}
+		if (!have)
+		{
+			ts_setuserslots(id, 999);
+			if (ts_giveweapon(id, wpn[i], clips[i], 0))
+			{
+				gave++;
+			}
+		}
+	}
+	if (gave && held > 0)
+	{
+		new cmd[16];
+		formatex(cmd, charsmax(cmd), "weapon_%d", held);
+		engclient_cmd(id, cmd);
+	}
+}
+
+/// ts_matchmode asks for this arm's weapons: the kit's, for the eight kit classes (the tools follow in task_armour: give_tools).
 public tsm_loadout(id, spec[], len)
 {
 	if (!active() || !valid_id(id))
@@ -654,7 +747,7 @@ public tsm_loadout(id, spec[], len)
 		return PLUGIN_CONTINUE;
 	}
 	new wpn[TSM_LOADOUT_MAX], clips[TSM_LOADOUT_MAX];
-	new n = kit_weapons(id, cls, wpn, clips, TSM_LOADOUT_MAX);
+	new n = kit_weapons(id, cls, wpn, clips, TSM_LOADOUT_MAX, false);
 	new p = 0;
 	spec[0] = EOS;
 	for (new i = 0; i < n; i++)
@@ -664,7 +757,7 @@ public tsm_loadout(id, spec[], len)
 	return PLUGIN_HANDLED;
 }
 
-/// A player armed: the armour follows a moment later (after ts_matchmode's own), the class is logged, the window opens.
+/// A player armed: the armour and the tools follow a moment later (after ts_matchmode's own), the class is logged, the window opens.
 public tsm_armed(id)
 {
 	if (!active() || !valid_id(id))
@@ -729,6 +822,7 @@ public task_armour(task)
 	if (valid_id(id) && is_user_alive(id) && active())
 	{
 		apply_armour(id);
+		give_tools(id);
 	}
 }
 
@@ -965,14 +1059,16 @@ refresh_model(id)
 }
 
 /*
- * A living player at an Armory of his side becomes class c in place (the owner: the Armory is how a loadout changes at once). Never a
- * kill, a team change or a respawn: tsm_set_class (ts_matchmode's speed, height and perks read it every frame), the class's health,
+ * A living player at an Armory of his side, or anyone before the match is in play (the lobby, the vote, the countdown: where the siege
+ * menu's pick in the freeze was his class at once), becomes class c in place (the owner: the Armory is how a loadout changes at once).
+ * Never a kill, a team change or a respawn: set_class (ts_matchmode's speed, height and perks read it every frame), the class's health,
  * the kit's weapons and tools given again (give_now: the new class's, with its Medic medpack or Engineer's kit) and its armour,
- * the model asked again. False when he is not at an Armory, c is not a class to change to, or his side has all of c it may.
+ * the model asked again. False when he is neither at an Armory nor before play, c is not a class to change to, or his side has all of
+ * c it may.
  */
 bool:class_now(id, c)
 {
-	if (!is_user_alive(id) || !g_at_armory[id] || !St_KitClass(c) || c == player_class(id))
+	if (!is_user_alive(id) || !(g_at_armory[id] || st_phase() < ST_PHASE_PLAY) || !St_KitClass(c) || c == player_class(id))
 	{
 		return false;
 	}
@@ -981,7 +1077,7 @@ bool:class_now(id, c)
 	{
 		return false;
 	}
-	tsm_set_class(id, c);
+	set_class(id, c);
 	g_next_cls[id] = 0;
 	set_user_armor(id, 0);
 	new hp = tsm_class_hp(id);
@@ -1053,7 +1149,7 @@ public ev_death()
 	g_at_armory[id] = false;
 	if (g_next_cls[id])
 	{
-		tsm_set_class(id, g_next_cls[id]);
+		set_class(id, g_next_cls[id]);
 		g_next_cls[id] = 0;
 	}
 	if (!is_user_bot(id) && get_pcvar_num(g_cv_open_death))
@@ -1079,14 +1175,80 @@ open_window(id)
 	}
 }
 
-/// ts_matchmode's moment for a class menu (a side joined, the countdown, .class): Strategy picks classes in its own window
-/// (TSM_MODE_OWN_CLASS_MENU), so it opens that instead.
-public tsm_class_menu(id)
+/* ---- the class ts_matchmode keeps for him (its siege class menu never opens) ------------------------------------------ */
+
+/// The class he plays: ts_matchmode is told (tsm_set_class) and this plugin remembers it, to tell it again (keep_classes).
+set_class(id, c)
 {
-	if (active() && valid_id(id) && !is_user_bot(id))
+	g_play_cls[id] = c;
+	tsm_set_class(id, c);
+}
+
+/// The class a person on a side who has none yet plays: his last (stored) while his side has room for it, else the Assault (class 1,
+/// never capped).
+first_class(id)
+{
+	new c = g_last_cls[id];
+	if (St_KitClass(c))
 	{
-		open_window(id);
+		new lim = class_limit(c);
+		if (lim == 0 || lim == -2 || (lim > 0 && St_ClassOpen(lim, class_taken(c, player_side(id), id), false)))
+		{
+			return c;
+		}
 	}
+	return 1;
+}
+
+/*
+ * Every person on a side has a class in ts_matchmode's record, always: it offers its siege class menu to anyone on a side without one
+ * (the freeze each second, a late join 0.8 s after his pick), and clears the record at a match's start (begin_match) and when a side
+ * is picked again in warmup. Told again four times a second (tsm_set_class only writes the record) and at the round's start, which
+ * comes before its offer. Bots are ts_matchmode's own (tsm_mode_bot_class), never touched.
+ */
+keep_classes()
+{
+	for (new id = 1; id < KIT_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id) || player_side(id) < 1)
+		{
+			continue;
+		}
+		if (!St_KitClass(g_play_cls[id]))
+		{
+			g_play_cls[id] = first_class(id);
+		}
+		tsm_set_class(id, g_play_cls[id]);
+	}
+}
+
+public task_keep_classes()
+{
+	if (active() && g_claimed)
+	{
+		keep_classes();
+	}
+}
+
+/// A match begins (ts_matchmode cleared its class record just before): everyone goes back to his base, which is the next spawn a
+/// class picked in the lobby waits for, and the record is set again before ts_matchmode offers its menu.
+public tsm_round_start(round)
+{
+	#pragma unused round
+	if (!active())
+	{
+		return;
+	}
+	claim();
+	for (new id = 1; id < KIT_SLOTS; id++)
+	{
+		if (is_user_connected(id) && !is_user_bot(id) && St_KitClass(g_next_cls[id]))
+		{
+			g_play_cls[id] = g_next_cls[id];
+			g_next_cls[id] = 0;
+		}
+	}
+	keep_classes();
 }
 
 public task_open_death(task)
@@ -1730,7 +1892,7 @@ bool:pick_class(id, c, msg[], len)
 	}
 	else if (!is_user_alive(id))
 	{
-		tsm_set_class(id, c);
+		set_class(id, c);
 		g_next_cls[id] = 0;
 		formatex(msg, len, "You respawn as %s.", g_class_name[c]);
 	}
@@ -1947,6 +2109,34 @@ public cmd_turret(id)
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
+}
+
+/// .class: on a Strategy map the window's Loadout tab (its class row), never ts_matchmode's siege class menu.
+public cmd_class(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (valid_id(id) && !is_user_bot(id))
+	{
+		open_window(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// .ready in the lobby: ts_matchmode's ready-up never begins a Strategy match; the lobby does, when its time is up (2.1, amx_st_start).
+public cmd_ready(id)
+{
+	if (!active() || st_phase() != ST_PHASE_LOBBY)
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (valid_id(id))
+	{
+		st_notify(id, ST_NK_MATCH, ST_NF_PERSONAL, 0, "Lobby", "", "No .ready in Strategy: the lobby begins the match when its time is up.");
+	}
+	return PLUGIN_HANDLED;
 }
 
 public cmd_loadout(id)

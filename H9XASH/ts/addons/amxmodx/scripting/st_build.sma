@@ -106,6 +106,7 @@
 #define SB_TASK_TICK   72601
 #define SB_NOBUILD     64
 #define SB_SLOTS       (MAX_PLAYERS + 1)
+#define SB_MM_LIFT     64                 // the match mode's turret and pad counts while st_build places one through it (place_matchmode)
 
 // Engine values, spelled out.
 #define SB_SOLID_NOT     0
@@ -3256,15 +3257,17 @@ raze_end(s)
 
 /*
  * The Engineer's sentry turret and transporter pad are ts_matchmode's (.turret, .transporter: turret_place, turret_damage,
- * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc TSM_StTurretPlace,
- * TSM_StPadPlace), which stand them with every check of theirs but the once-a-round and per-side counts (lifted on Strategy
- * maps alone; .pickup still works), and only charges the pool, keeps
- * st_eng_turret_max and the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them.
+ * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc cmd_turret_console,
+ * cmd_transporter_console), which stand them with every check of theirs, and only charges the pool, keeps st_eng_turret_max and
+ * the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them. Its per-side turret count
+ * (tsm_turret_per_team) and per-Engineer pad count (tsm_transporter_per_engineer) are lifted for the call alone (SB_MM_LIFT), as
+ * Strategy's own caps hold instead. Its one-turret-a-round rule is not: in Strategy's one long round an Engineer stands one turret
+ * (.pickup and .turret set it down again); another after it is destroyed needs the match mode's leave (docs\STRATEGY.txt 5.1).
  */
 place_matchmode(id, kind, side, cost)
 {
-	// the match mode's Strategy entry (TSM_StTurretPlace, TSM_StPadPlace: .turret's and .transporter's every check),
-	// and the new piece found as the one of its classname and side that was not there before
+	// the match mode's own console command (.turret's and .transporter's every check), and the new piece found as the one of its
+	// classname and side that was not there before
 	new cls[16];
 	copy(cls, charsmax(cls), kind == ST_KIND_SENTRY ? "turret" : "transporter");
 	new had[SB_ADOPT_MAX], nhad = 0, e = -1;
@@ -3272,14 +3275,23 @@ place_matchmode(id, kind, side, cost)
 	{
 		had[nhad++] = e;
 	}
-	if (callfunc_begin(kind == ST_KIND_SENTRY ? "TSM_StTurretPlace" : "TSM_StPadPlace", "ts_matchmode.amxx") != 1)
+	if (callfunc_begin(kind == ST_KIND_SENTRY ? "cmd_turret_console" : "cmd_transporter_console", "ts_matchmode.amxx") != 1)
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "This server's match mode cannot place it.");
 		return;
 	}
 	callfunc_push_int(id);
-	callfunc_push_int(0);
+	new pc = get_cvar_pointer(kind == ST_KIND_SENTRY ? "tsm_turret_per_team" : "tsm_transporter_per_engineer");
+	new was = pc ? get_pcvar_num(pc) : 0;
+	if (pc && was < SB_MM_LIFT)
+	{
+		set_pcvar_num(pc, SB_MM_LIFT);
+	}
 	callfunc_end();
+	if (pc && was < SB_MM_LIFT)
+	{
+		set_pcvar_num(pc, was);
+	}
 	new ent = 0;
 	e = -1;
 	while (!ent && (e = engfunc(EngFunc_FindEntityByString, e, "classname", cls)) > 0)

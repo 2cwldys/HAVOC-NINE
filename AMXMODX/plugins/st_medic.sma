@@ -36,6 +36,11 @@
  * 7 DENIED (to the medic alone); invoker the medic, iparam1 the patient. The medpack's back screen hears of the charges and the cooldown
  * from the message H9StMed (send_status), to the holder alone.
  *
+ * THE ONE HEAL. ts_matchmode's Medic perk heals a teammate with E (tsm_medic_range units along his look); on a Strategy map E on a
+ * teammate is the Strategy context menu's, and the medpack is the one heal (docs\STRATEGY.txt 10.3). So while Strategy has claimed
+ * the map this plugin holds tsm_medic_range at 0 (asserted each second; what it was is put back at the map's end): the perk's look
+ * reaches nobody. Every other mode keeps it as it is.
+ *
  * ONLY IN STRATEGY. Off an h9_st_ map the event is not precached, no hook or timer is made and every native answers 0; with
  * ts_strategy missing the native filter lets it load, inert.
  *
@@ -86,6 +91,7 @@ new g_patient[MD_SLOTS];            // his channel's patient, 0 none
 new Float:g_end_at[MD_SLOTS];       // when it lands
 new g_last_hp[MD_SLOTS];            // his health at the last tick (a hard hit breaks it)
 new bool:g_told[MD_SLOTS];          // the how-to line, once a map
+new g_medrange_was = -1;            // tsm_medic_range before this map held it at 0 (hold_core_heal)
 
 public plugin_natives()
 {
@@ -548,8 +554,43 @@ public task_tick()
 }
 
 /// Once a second: each bot Medic heals the most wounded teammate within reach, else himself, when one is below st_medpack_bot_pct.
+/// THE ONE HEAL: ts_matchmode's E-heal of the Medic perk reaches nobody while Strategy has claimed the map (tsm_medic_range 0).
+hold_core_heal()
+{
+	if (!g_have_st || !g_have_tsm || !st_active())
+	{
+		return;
+	}
+	new pc = get_cvar_pointer("tsm_medic_range");
+	if (!pc)
+	{
+		return;
+	}
+	if (g_medrange_was < 0)
+	{
+		g_medrange_was = get_pcvar_num(pc);
+	}
+	if (get_pcvar_num(pc) != 0)
+	{
+		set_pcvar_num(pc, 0);
+	}
+}
+
+public plugin_end()
+{
+	if (g_medrange_was >= 0)
+	{
+		new pc = get_cvar_pointer("tsm_medic_range");
+		if (pc)
+		{
+			set_pcvar_num(pc, g_medrange_was);
+		}
+	}
+}
+
 public task_bots()
 {
+	hold_core_heal();
 	if (!active() || !get_pcvar_num(g_cv_bots))
 	{
 		return;

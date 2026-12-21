@@ -23,6 +23,14 @@
  * ent) instead: st_vehicles repairs his side's vehicle at st_repair_rate_vehicle a second (8.2). A press of the kit is st_build_menu(id): st_build opens
  * the menu with what he may place, or tells him why not. Nothing a client sends reaches this: the event is the server's own.
  *
+ * THE TOOLS' HANDS. ts_matchmode draws every weapon's view model with the side's (or the generated) hands, h9_customhands, from
+ * its copies under models/matchmode/<set>/; the three Strategy tools (47, 48, 49: the medpack too) are not in its list, so this
+ * plugin does the same for them, the same way (FM_UpdateClientData: the view model's index in what goes to the player): their
+ * copies are precached here, on a Strategy map and where the game library has the tool, from the sets h9_customhands asks for
+ * (2: msr, insurgent and default; 0: none; any other: default), and a player holding one sees his side's copy (2: msr for side 1,
+ * insurgent for side 2) or the default set's; a set without the copy leaves the stock hands. A droid's or a Mech's own hands are
+ * not looked for: the tools show the default set's there.
+ *
  * ONLY IN STRATEGY. Off an h9_st_ map the event is not precached, the hook is not made and nothing here runs; with ts_strategy or
  * st_build missing the native filter lets it load, inert.
  *
@@ -33,6 +41,7 @@
 #include <amxmodx>
 #include <fakemeta>
 #include <st_api>
+#include <tsm_api>
 
 #define PLUGIN  "ST Tools"
 #define VERSION "0.1"
@@ -46,6 +55,19 @@ new g_event;                    // the event's index; 0 off a Strategy map
 new g_maxplayers;
 new bool:g_have_build = true;   // cleared by the native filter when st_build (or the core) is missing
 new bool:g_have_veh = true;     // cleared by the native filter when st_vehicles is missing
+new bool:g_have_tsm = true;     // cleared by the native filter when ts_matchmode is missing
+
+#define TL_HAND_SETS    3       // the sets of hands a tool's view model is copied into: TL_SET_*
+#define TL_SET_MSR      0
+#define TL_SET_INS      1
+#define TL_SET_DEFAULT  2
+#define TL_TOOLS        3
+new const g_tool_view[TL_TOOLS][] = { "h9/v_sapperstorch.mdl", "h9/v_buildkit.mdl", "h9/v_medpack.mdl" };
+new const g_tool_cvar[TL_TOOLS][] = { "h9_sapperstorch", "h9_buildkit", "h9_medpack" };   // reTS registers each where it has the tool
+new const g_set_dir[TL_HAND_SETS][] = { "msr", "insurgent", "default" };
+new g_tool_idx[TL_TOOLS];                       // the stock view model's index (0: not precached)
+new g_tool_hand[TL_TOOLS][TL_HAND_SETS];        // its copy in each set (0: none)
+new g_hands_mode;                               // h9_customhands as the precache read it
 
 public plugin_natives()
 {
@@ -69,6 +91,11 @@ public native_filter(const name[], index, trap)
 		g_have_build = false;
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "tsm_", 4))
+	{
+		g_have_tsm = false;
+		return PLUGIN_HANDLED;
+	}
 	return PLUGIN_CONTINUE;
 }
 
@@ -79,6 +106,41 @@ public plugin_precache()
 	if (equali(map, "h9_st_", 6))
 	{
 		g_event = engfunc(EngFunc_PrecacheEvent, 1, TL_EVENT);
+		precache_hands();
+	}
+}
+
+/// The tools' copies with the sets' hands, as ts_matchmode's precache_hands does its own list's (existence-gated: a missing model
+/// is a fatal error at map load). h9_customhands is ts_matchmode's, registered after this plugin's precache on the first map: 1 then.
+precache_hands()
+{
+	new pc = get_cvar_pointer("h9_customhands");
+	g_hands_mode = pc ? get_pcvar_num(pc) : 1;
+	if (!g_hands_mode)
+	{
+		return;
+	}
+	new path[96];
+	for (new t = 0; t < TL_TOOLS; t++)
+	{
+		formatex(path, charsmax(path), "models/%s", g_tool_view[t]);
+		if (!cvar_exists(g_tool_cvar[t]) || !file_exists(path, true))
+		{
+			continue;
+		}
+		g_tool_idx[t] = engfunc(EngFunc_PrecacheModel, path);   // reTS's own index: precache answers the one it has
+		for (new s = 0; s < TL_HAND_SETS; s++)
+		{
+			if (g_hands_mode != 2 && s != TL_SET_DEFAULT)
+			{
+				continue;
+			}
+			formatex(path, charsmax(path), "models/matchmode/%s/%s", g_set_dir[s], g_tool_view[t]);
+			if (file_exists(path, true))
+			{
+				g_tool_hand[t][s] = engfunc(EngFunc_PrecacheModel, path);
+			}
+		}
 	}
 }
 
@@ -89,7 +151,51 @@ public plugin_init()
 	if (g_event > 0)
 	{
 		register_forward(FM_PlaybackEvent, "fw_playback");
+		for (new t = 0; t < TL_TOOLS; t++)
+		{
+			if (g_tool_idx[t] > 0)
+			{
+				register_forward(FM_UpdateClientData, "fw_clientdata_post", 1);
+				break;
+			}
+		}
 	}
+}
+
+/// A tool in his hands: its copy with his side's hands (h9_customhands 2) or the default set's, in place of the stock view model.
+public fw_clientdata_post(id, sendweapons, cd)
+{
+	new idx = get_cd(cd, CD_ViewModel);
+	if (idx <= 0)
+	{
+		return FMRES_IGNORED;
+	}
+	for (new t = 0; t < TL_TOOLS; t++)
+	{
+		if (idx != g_tool_idx[t])
+		{
+			continue;
+		}
+		new want = 0;
+		if (g_hands_mode == 2 && g_have_tsm)
+		{
+			new side = tsm_side_of(id);
+			if (side == 1 || side == 2)
+			{
+				want = g_tool_hand[t][side == 1 ? TL_SET_MSR : TL_SET_INS];
+			}
+		}
+		if (want <= 0)
+		{
+			want = g_tool_hand[t][TL_SET_DEFAULT];
+		}
+		if (want > 0)
+		{
+			set_cd(cd, CD_ViewModel, want);
+		}
+		break;
+	}
+	return FMRES_IGNORED;
 }
 
 /// A stroke of the torch goes to st_build_work (to st_vehicle_repair on a vehicle), a press of the kit to st_build_menu.
