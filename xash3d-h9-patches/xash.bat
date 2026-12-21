@@ -110,7 +110,11 @@ REM against; a patch that is already in place (it reverses cleanly) is skipped.
 REM Before adding, editing, splitting, or removing any patch below, read AND
 REM update patches\PATCH_CHANGELOG.md -- a stale patch here does not error
 REM until the next full rebuild, with no clue which one broke it.
+REM First the tree goes back to the pinned commits (pristine.ps1), so the chain applies to the tree
+REM it was cut for, an edited patch included; an earlier build's changes are saved under
+REM stage\worktree-backup\ before the reset. H9_SKIP_PATCH_VERIFY=1 builds the tree as it stands.
 if exist "%FWGS%\.git" (
+    if not defined H9_SKIP_PATCH_VERIFY powershell -NoProfile -ExecutionPolicy Bypass -File "%XASH%\pristine.ps1" -Fwgs "%FWGS%" -Backup "%STAGE%\worktree-backup" || exit /b 1
     call :patch "%FWGS%\3rdparty\library_suffix" "%WEB%\engine-library_suffix.patch" || exit /b 1
     call :patch "%FWGS%" "%WEB%\engine.patch" || exit /b 1
     call :patch "%FWGS%\3rdparty\mainui" "%WEB%\engine-mainui.patch" || exit /b 1
@@ -294,7 +298,12 @@ for %%f in (h9webview.dll h9webview.dll.patch h9webview.WebView2-LICENSE.txt) do
 set "HEAD=unknown"
 set "BASE=unknown"
 for /f %%c in ('git -C "%FWGS%" rev-parse --short HEAD 2^>nul') do set "HEAD=%%c"
-for /f %%c in ('git -C "%FWGS%" rev-parse --short origin/master 2^>nul') do set "BASE=%%c"
+REM PIN: the engine commit this repo pins (the superproject's xash3d-fwgs gitlink), which the chain
+REM applies to. Each DLL's .patch is diffed against it, not origin/master: a fetch moves origin/master
+REM (2026-12-21 it stood at f31b8c3b), and a diff against it carried upstream's later changes reversed.
+set "PIN=origin/master"
+for /f %%c in ('git -C "%TSM%" rev-parse HEAD:xash3d-fwgs 2^>nul') do set "PIN=%%c"
+for /f %%c in ('git -C "%FWGS%" rev-parse --short %PIN% 2^>nul') do set "BASE=%%c"
 > "%H9%\ENGINE.txt.new" (
     echo Xash3D FWGS, 32-bit Windows, built by TSM\xash3d-h9-patches\xash.bat
     echo.
@@ -384,9 +393,9 @@ if not "%~5"=="" if not "%~5"=="MORE" >> "%OUTP%" echo %~5
 if not "%~2"=="" git -C "%FWGS%" status --short -- %~2 >> "%OUTP%"
 if not "%~3"=="" git -C "%FWGS%\%~3" status --short >> "%OUTP%"
 >> "%OUTP%" echo Commits on h9 since upstream that touch these paths, oldest first:
-if not "%~2"=="" git -C "%FWGS%" log --reverse --format="%%h %%ad %%s" --date=short origin/master..HEAD -- %~2 >> "%OUTP%"
+if not "%~2"=="" git -C "%FWGS%" log --reverse --format="%%h %%ad %%s" --date=short %PIN%..HEAD -- %~2 >> "%OUTP%"
 set "SUBBASE="
-if not "%~3"=="" for /f %%c in ('git -C "%FWGS%" rev-parse origin/master:%~3 2^>nul') do set "SUBBASE=%%c"
+if not "%~3"=="" for /f %%c in ('git -C "%FWGS%" rev-parse %PIN%:%~3 2^>nul') do set "SUBBASE=%%c"
 if defined SUBBASE >> "%OUTP%" echo In %~3, since its upstream commit %SUBBASE%:
 if defined SUBBASE git -C "%FWGS%\%~3" log --reverse --format="%%h %%ad %%s" --date=short %SUBBASE%..HEAD >> "%OUTP%"
 >> "%OUTP%" echo.
@@ -396,18 +405,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%XASH%\dllmerge.ps1" "%FINA
 exit /b 0
 
 :workdiff
-REM Diffs the paths given in the call against origin/master. The working tree is staged into
+REM Diffs the paths given in the call against PIN, the pinned engine commit. The working tree is staged into
 REM a temporary index first, so files not yet committed, new ones included, are in the diff;
 REM backups (*.bak_*) beside the sources are left out.
 set "TMPIDX=%TEMP%\h9idx-%RANDOM%%RANDOM%.idx"
 set "GIT_INDEX_FILE=%TMPIDX%"
-git -C "%FWGS%" read-tree HEAD && git -C "%FWGS%" add -A -- %* ":(exclude,glob)**/*.bak_*" && git -C "%FWGS%" diff --cached origin/master -- %*
+git -C "%FWGS%" read-tree HEAD && git -C "%FWGS%" add -A -- %* ":(exclude,glob)**/*.bak_*" && git -C "%FWGS%" diff --cached %PIN% -- %*
 set "GIT_INDEX_FILE="
 del "%TMPIDX%" 2>nul
 exit /b 0
 
 :workdiffsub
-REM The same for a submodule, against the commit the superproject recorded at origin/master.
+REM The same for a submodule, against the commit the pinned engine commit (PIN) records for it.
 set "TMPIDX=%TEMP%\h9idx-%RANDOM%%RANDOM%.idx"
 set "GIT_INDEX_FILE=%TMPIDX%"
 git -C "%FWGS%\%~1" read-tree HEAD && git -C "%FWGS%\%~1" add -A -- . ":(exclude,glob)**/*.bak_*" && git -C "%FWGS%\%~1" diff --cached --src-prefix=a/%~1/ --dst-prefix=b/%~1/ %2

@@ -2261,11 +2261,34 @@ Diff sha256 42c3aa19fa05ff7ed5c0f67d61e2ec65dae16fa5343b171d67683e09ffd9c502, th
 Generated 2026-12-21 by the perf engineer from the chain's tree (h9chain tree 100 --post: pristine e8d773ea and every link of xash.bat through #100 engine-h9-farcull.patch), built with waf (release, msvc), ref_gl only.
 Diff sha256 bf8cfbced8e7fbf5c96f4f13233215faab942ade66913bd47216ce68a3000a94, the diff below.
 
-diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
-index 8e5d1b2..8ecdcad 100644
---- a/ref/gl/gl2_shim/fragment.glsl.inc
-+++ b/ref/gl/gl2_shim/fragment.glsl.inc
-@@ -1,70 +1,75 @@
+Generated 2026-12-21, recorded from the chain's own tree (pristine e8d773ea and all 102 links of xash.bat, replayed), the source the installed ref_gl.dll was built from; no rebuild. Upstream FWGS master e8d773ea (the pin):
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_backend.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrblood.c
+?? ref/gl/gl_nrblood.h
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
 -"#if VER <= 300\n"
 -"#define layout(x)\n"
 -"#endif\n"
@@ -2331,7 +2354,6 @@ index 8e5d1b2..8ecdcad 100644
 -"#endif\n"
 -"#if FEAT_FOG\n"
 -"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
--"float fogRate = clamp(exp(-uFog.w * fogDist), 0.0, 1.0);\n"
 -"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
 -"#endif\n"
 -"oFragColor = c;\n"
@@ -2363,7 +2385,6 @@ index 8e5d1b2..8ecdcad 100644
 +"#endif\n"
 +"#if FEAT_FOG\n"
 +"uniform PREC vec4 uFog;\n"
-+"uniform PREC vec3 uFogRange;\n"
 +"#endif\n"
 +"uniform PREC vec4 uColor;\n"
 +"#if ATTR_COLOR\n"
@@ -2402,15 +2423,47 @@ index 8e5d1b2..8ecdcad 100644
 +"#endif\n"
 +"#if FEAT_FOG\n"
 +"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
++"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
++"#endif\n"
++"oFragColor = c;\n"
++"}\n"
++	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
++H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
++one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
++as the view.
++		return false; // H9: far off in the water's mirror
++	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
++	if( bOn == 2 )
+ 	RI.fogColor[1] = flFogColor[1] / 255.0f;
+Diff sha256 87e13bb2b14e59336b66ca812382e4da7b28641aeec33e7e5aa35f6e065fc16d, the diff below.
+
+diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
+index 8e5d1b2..8729058 100644
+--- a/ref/gl/gl2_shim/fragment.glsl.inc
++++ b/ref/gl/gl2_shim/fragment.glsl.inc
+@@ -25,6 +25,7 @@
+ "#endif\n"
+ "#if FEAT_FOG\n"
+ "uniform PREC vec4 uFog;\n"
++"uniform PREC vec3 uFogRange;\n"
+ "#endif\n"
+ "uniform PREC vec4 uColor;\n"
+ "#if ATTR_COLOR\n"
+@@ -63,7 +64,11 @@
+ "#endif\n"
+ "#if FEAT_FOG\n"
+ "float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
+-"float fogRate = clamp(exp(-uFog.w * fogDist), 0.0, 1.0);\n"
 +"float fogRate;\n"
 +"if(uFogRange.z > 1.5) fogRate = exp(-uFog.w * uFog.w * fogDist * fogDist);\n"
 +"else if(uFogRange.z > 0.5) fogRate = (uFogRange.y - 1.0 / gl_FragCoord.w) / max(uFogRange.y - uFogRange.x, 0.001);\n"
 +"else fogRate = exp(-uFog.w * fogDist);\n"
 +"fogRate = clamp(fogRate, 0.0, 1.0);\n"
-+"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
-+"#endif\n"
-+"oFragColor = c;\n"
-+"}\n"
+ "c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
+ "#endif\n"
+ "oFragColor = c;\n"
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
 index 91541c9..1de458a 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
@@ -2507,14 +2560,58 @@ index 91541c9..1de458a 100644
  	GL2_OVERRIDE_PTR_B( DrawRangeElements )
  	GL2_OVERRIDE_PTR_B( DrawElements )
 diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
-index 144771c..946ae09 100644
+index 144771c..b9703e8 100644
 --- a/ref/gl/gl_backend.c
 +++ b/ref/gl/gl_backend.c
-@@ -47,9 +47,12 @@ qboolean R_SpeedsMessage( char *out, size_t size )
+@@ -47,9 +47,56 @@ qboolean R_SpeedsMessage( char *out, size_t size )
  GL_BackendStartFrame
  ==============
  */
 +static double r_h9_viewstart; // H9 (engine-h9-farcull.patch): when this frame's 3D view began, for h9_r_speedslog
++
++// H9: h9_r_speedslog 2, the models' share: each model's triangles drawn over the second, the most first
++#define H9_SPEEDS_MODELS 256
++static struct { const model_t *mod; double tris; int meshes; } r_h9_models[H9_SPEEDS_MODELS];
++static int r_h9_nummodels;
++
++void R_H9SpeedsModel( const model_t *mod, int tris )
++{
++	int i;
++
++	if( h9_r_speedslog.value < 2.0f || !mod )
++		return;
++	for( i = 0; i < r_h9_nummodels && r_h9_models[i].mod != mod; i++ );
++	if( i == r_h9_nummodels )
++	{
++		if( i >= H9_SPEEDS_MODELS )
++			return;
++		r_h9_models[i].mod = mod;
++		r_h9_models[i].tris = 0;
++		r_h9_models[i].meshes = 0;
++		r_h9_nummodels++;
++	}
++	r_h9_models[i].tris += tris;
++	r_h9_models[i].meshes++;
++}
++
++static void R_H9SpeedsModels( int frames )
++{
++	for( int n = 0; n < 12 && r_h9_nummodels > 0; n++ )
++	{
++		int best = 0;
++
++		for( int i = 1; i < r_h9_nummodels; i++ )
++		{
++			if( r_h9_models[i].tris > r_h9_models[best].tris )
++				best = i;
++		}
++		if( r_h9_models[best].tris <= 0.0 )
++			break;
++		gEngfuncs.Con_Printf( "[h9 speeds]   %6.0f tris a frame  %s\n", r_h9_models[best].tris / Q_max( frames, 1 ), r_h9_models[best].mod->name );
++		r_h9_models[best].tris = 0.0;
++	}
++	r_h9_nummodels = 0;
++}
 +
  void GL_BackendStartFrame( void )
  {
@@ -2523,7 +2620,7 @@ index 144771c..946ae09 100644
  }
  
  /*
-@@ -57,8 +60,66 @@ void GL_BackendStartFrame( void )
+@@ -57,8 +104,68 @@ void GL_BackendStartFrame( void )
  GL_BackendEndFrame
  ==============
  */
@@ -2577,6 +2674,8 @@ index 144771c..946ae09 100644
 +	{
 +		gEngfuncs.Con_Printf( "[h9 speeds] fps %.1f slowest %.1f ms view %.1f ms wpoly %.0f epoly %.0f spoly %.0f models %.0f sprites %.0f\n",
 +			frames / ( now - start ), slowest * 1000.0, view * 1000.0 / frames, wpoly / frames, epoly / frames, spoly / frames, models / frames, sprites / frames );
++		if( h9_r_speedslog.value >= 2.0f )
++			R_H9SpeedsModels( frames );
 +		start = now;
 +		frames = 0;
 +		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
@@ -5364,7 +5463,7 @@ index fb0af14..9b7b253 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e..e02e680 100644
+index 1e4d23e..ce9ed1d 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -5399,7 +5498,17 @@ index 1e4d23e..e02e680 100644
  } gl_rendertargets_t;
  
  typedef struct
-@@ -353,7 +363,11 @@ void GL_BindSceneTarget( void );
+@@ -329,6 +339,9 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
+ // gl_cull.c
+ //
+ qboolean R_CullModel( const cl_entity_t *e, const vec3_t absmin, const vec3_t absmax );
++float R_H9FogCullDist( void );
++void R_H9SpeedsModel( const model_t *mod, int tris );
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist );
+ qboolean R_CullBox( const vec3_t mins, const vec3_t maxs );
+ int R_CullSurface( const msurface_t *surf, const gl_frustum_t *frustum, uint clipflags );
+ 
+@@ -353,7 +366,11 @@ void GL_BindSceneTarget( void );
  void GL_BindScreenTarget( void );
  void GL_BindWindowTarget( void );
  void GL_PresentScreenTarget( void );
@@ -5411,7 +5520,7 @@ index 1e4d23e..e02e680 100644
  static inline void GL_CheckRenderTargets( void ) { }
  static inline void GL_FreeRenderTargets( void ) { }
  static inline void GL_BindSceneTarget( void ) { }
-@@ -367,6 +381,61 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +384,61 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -5473,7 +5582,7 @@ index 1e4d23e..e02e680 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +488,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +491,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -5481,7 +5590,7 @@ index 1e4d23e..e02e680 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -776,6 +846,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +849,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -5491,16 +5600,18 @@ index 1e4d23e..e02e680 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -797,6 +870,8 @@ extern convar_t	r_novis;
+@@ -797,6 +873,10 @@ extern convar_t	r_novis;
  extern convar_t	r_nocull;
  extern convar_t	r_lockpvs;
  extern convar_t	r_lockfrustum;
++extern convar_t	h9_r_fogcull;
++extern convar_t	h9_r_studio_minpx;
 +extern convar_t	h9_r_speedslog;
 +extern convar_t	h9_nr_water_mirror_dist;
  extern convar_t	r_traceglow;
  extern convar_t	r_vbo;
  extern convar_t	r_vbo_dlightmode;
-@@ -811,6 +886,10 @@ extern convar_t r_ripple_updatetime;
+@@ -811,6 +891,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -5513,10 +5624,10 @@ index 1e4d23e..e02e680 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 0000000..6195205
+index 0000000..cab9c4c
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,10571 @@
+@@ -0,0 +1,10628 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -5592,6 +5703,8 @@ index 0000000..6195205
 +CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
++// H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
++CVAR_DEFINE_AUTO( h9_nr_shadow_dist, "6144", FCVAR_ARCHIVE, "h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit)" );
 +// H9 (engine-h9-farcull.patch): the pass on models, and their shadows, only near the eye
 +CVAR_DEFINE_AUTO( h9_nr_model_dist, "4096", FCVAR_ARCHIVE, "h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit)" );
 +// H9 (engine-h9-farcull.patch): gl_h9water.c's mirror only for water near the eye, and in it only the models near the eye
@@ -5658,6 +5771,7 @@ index 0000000..6195205
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_dist );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post );
@@ -12401,8 +12515,29 @@ index 0000000..6195205
 +	return want;
 +}
 +
++// H9 (engine-h9-viewdist.patch): each lamp's world triangles (NR_ShadowWorldTris), found once: the world does not move, and a lamp
++// with a model in its reach has its map drawn again every frame or two, which looked through every face of the map each time
++static unsigned int **nrsh_wtri;
++static int *nrsh_wtri_n;
++static int nrsh_wtri_num;
++
++static void NR_ShadowFreeTris( void )
++{
++	for( int i = 0; i < nrsh_wtri_num; i++ )
++	{
++		if( nrsh_wtri[i] )
++			Mem_Free( nrsh_wtri[i] );
++	}
++	if( nrsh_wtri ) Mem_Free( nrsh_wtri );
++	if( nrsh_wtri_n ) Mem_Free( nrsh_wtri_n );
++	nrsh_wtri = NULL;
++	nrsh_wtri_n = NULL;
++	nrsh_wtri_num = 0;
++}
++
 +static void NR_ShadowFreeState( void )
 +{
++	NR_ShadowFreeTris();
 +	if( nrsh.st ) Mem_Free( nrsh.st );
 +	if( nrsh.leaf ) Mem_Free( nrsh.leaf );
 +	if( nrsh.kof ) Mem_Free( nrsh.kof );
@@ -12660,6 +12795,11 @@ index 0000000..6195205
 +
 +		VectorSubtract( l->origin, rvp->vieworigin, d );
 +		dist = VectorLength( d );
++
++		// H9 (engine-h9-viewdist.patch): a lamp whose reach ends past h9_nr_shadow_dist from the eye casts no shadow map
++		if( h9_nr_shadow_dist.value > 0.0f && dist - range > h9_nr_shadow_dist.value )
++			continue;
++
 +		if( dist > range )
 +		{
 +			float a = acosf( bound( -1.0f, DotProduct( d, fwd ) / dist, 1.0f ));
@@ -12851,8 +12991,36 @@ index 0000000..6195205
 +	const nr_light_t *l = &nr.lights[light];
 +	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
 +	float range = Q_max( l->range, 64.0f );
-+	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++	int face = 512 >> slot->cls, n;
++	const unsigned int *idx = nrsh.idx;
 +	float m[16];
++
++	// H9 (engine-h9-viewdist.patch): the lamp's world triangles from the cache, or found now and kept
++	if( !nrsh_wtri && nrsh.numst > 0 )
++	{
++		nrsh_wtri_num = nrsh.numst;
++		nrsh_wtri = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri ) * nrsh_wtri_num );
++		nrsh_wtri_n = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri_n ) * nrsh_wtri_num );
++		for( int i = 0; i < nrsh_wtri_num; i++ )
++			nrsh_wtri_n[i] = -1;
++	}
++	if( nrsh_wtri && light < nrsh_wtri_num && nrsh_wtri_n[light] >= 0 )
++	{
++		n = nrsh_wtri_n[light];
++		idx = nrsh_wtri[light];
++	}
++	else
++	{
++		n = NR_ShadowWorldTris( l->origin, range );
++		if( nrsh_wtri && light < nrsh_wtri_num )
++		{
++			nrsh_wtri[light] = n ? Mem_Malloc( r_temppool, sizeof( unsigned int ) * n ) : NULL;
++			if( n )
++				memcpy( nrsh_wtri[light], nrsh.idx, sizeof( unsigned int ) * n );
++			nrsh_wtri_n[light] = n;
++			idx = nrsh_wtri[light];
++		}
++	}
 +
 +	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
 +
@@ -12871,7 +13039,7 @@ index 0000000..6195205
 +		{
 +			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
 +			pglVertexPointer( 3, GL_FLOAT, NR_VB_FLOATS * sizeof( float ), NULL );
-+			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, nrsh.idx );
++			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, idx );
 +		}
 +
 +		// the models write only the red and green half: blue and alpha keep the world alone
@@ -18382,7 +18550,7 @@ index 0000000..61ea5e0
 +
 +#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3dd..16949b0 100644
+index f05a3dd..72ca94d 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
@@ -18394,16 +18562,20 @@ index f05a3dd..16949b0 100644
  CVAR_DEFINE_AUTO( gl_keeptjunctions, "1", FCVAR_GLCONFIG, "removing tjuncs causes blinking pixels" );
  CVAR_DEFINE_AUTO( gl_check_errors, "1", FCVAR_GLCONFIG, "ignore video engine errors" );
  CVAR_DEFINE_AUTO( gl_polyoffset, "2", FCVAR_GLCONFIG, "polygon offset for decals" );
-@@ -30,6 +32,8 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+@@ -30,6 +32,12 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
  CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
  CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
  CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
-+// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++// H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
 +CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
++// H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
++// model too small on screen to see (gl_studio.c R_StudioFarCulled)
++CVAR_DEFINE_AUTO( h9_r_studio_minpx, "2", FCVAR_ARCHIVE, "leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all)" );
++CVAR_DEFINE_AUTO( h9_r_fogcull, "1", FCVAR_ARCHIVE, "leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them)" );
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
  CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
-@@ -41,6 +45,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
+@@ -41,6 +49,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
  CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
  CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
  CVAR_DEFINE_AUTO( r_scene_scale, "1.0", FCVAR_GLCONFIG, "render the 3D scene at this fraction of the window resolution (0.1 to 8.0), HUD is unaffected" );
@@ -18416,7 +18588,7 @@ index f05a3dd..16949b0 100644
  
  
  gl_globals_t	tr;
-@@ -793,6 +803,9 @@ static void GL_InitExtensionsGLES( void )
+@@ -793,6 +807,9 @@ static void GL_InitExtensionsGLES( void )
  #elif XASH_GLES3COMPAT
  	glConfig.context = CONTEXT_TYPE_GLES_2_X;
  	glConfig.wrapper = GLES_WRAPPER_NONE;
@@ -18426,15 +18598,17 @@ index f05a3dd..16949b0 100644
  #else
  	#error "unknown gles wrapper"
  #endif
-@@ -1231,6 +1244,7 @@ static void GL_InitCommands( void )
+@@ -1231,6 +1248,9 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
  	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
-@@ -1245,11 +1259,19 @@ static void GL_InitCommands( void )
+@@ -1245,11 +1265,19 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
  	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
@@ -18454,7 +18628,7 @@ index f05a3dd..16949b0 100644
  	gEngfuncs.Cvar_RegisterVariable( &gl_check_errors );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_anisotropy );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_lodbias );
-@@ -1365,6 +1387,7 @@ qboolean R_Init( void )
+@@ -1365,6 +1393,7 @@ qboolean R_Init( void )
  	R_CheckVBO();
  	R_InitImages();
  	R_StudioInit();
@@ -18462,7 +18636,7 @@ index f05a3dd..16949b0 100644
  	R_AliasInit();
  	R_ClearDecals();
  	R_ClearScene();
-@@ -1383,7 +1406,10 @@ void R_Shutdown( void )
+@@ -1383,7 +1412,10 @@ void R_Shutdown( void )
  		return;
  
  	GL_RemoveCommands();
@@ -18474,7 +18648,7 @@ index f05a3dd..16949b0 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b1211..d103af2 100644
+index 97b1211..82519e5 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -18495,7 +18669,7 @@ index 97b1211..d103af2 100644
 +*/
 +qboolean R_FogAllowed( void )
 +{
-+	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
++	return gl_fog.value || RI.fogCustom >= 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
 +}
 +
  void R_AllowFog( qboolean allowed )
@@ -18507,7 +18681,74 @@ index 97b1211..d103af2 100644
  			pglEnable( GL_FOG );
  	}
  	else
-@@ -536,6 +553,7 @@ void R_SetupGL( qboolean set_gl_state )
+@@ -336,6 +353,66 @@ static float R_GetFarClip( void )
+ 	return 2048.0f;
+ }
+ 
++/*
++===============
++R_H9FogCullDist
++
++H9 (engine-h9-viewdist.patch): the depth along the view past which a map's linear fog (a ts_fog, with or without the weather's,
++given by client.dll through TriFog) is all of its colour, or 0 when nothing may be left out there. GL's linear fog goes by the
++eye's depth or, on some drivers, by the distance, which is never less, so whatever lies wholly deeper than the fog's end is drawn
++in the fog's colour alone: leaving it out changes no pixel, and costs nothing. Only when the sky is in the same fog (RI.fogSkybox:
++a map's own fog, TriFog's bOn 1), so what shows through where it was is also all fog. Not the water's or the server's exponential
++fog, not the commander's top-down overview, not with h9_r_fogcull 0. The projection's far clip is left as it is: the weather's sky
++haze is drawn beyond the fog's end on purpose (h9_weather.cpp).
++===============
++*/
++float R_H9FogCullDist( void )
++{
++	// h9_r_fogcull 2: once a second, what decides it
++	if( h9_r_fogcull.value >= 2.0f )
++	{
++		static double next;
++		double now = gEngfuncs.pfnTime();
++
++		if( now >= next )
++		{
++			next = now + 1.0;
++			gEngfuncs.Con_Printf( "[h9 fogcull] gl fog %d engine fog %d custom %d sky %d density %g start %g end %g\n", glState.isFogEnabled, RI.fogEnabled,
++				RI.fogCustom, RI.fogSkybox, RI.fogDensity, RI.fogStart, RI.fogEnd );
++		}
++	}
++
++	if( h9_r_fogcull.value <= 0.0f || !glState.isFogEnabled || RI.fogEnabled || !RI.fogCustom || !RI.fogSkybox )
++		return 0.0f;
++
++	if( RI.fogDensity > 0.0f || RI.fogEnd <= RI.fogStart || RI.fogEnd < 1024.0f || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++		return 0.0f;
++
++	return RI.fogEnd;
++}
++
++/*
++===============
++R_H9FogCullBox
++
++true when the box lies wholly deeper along the view than dist (R_H9FogCullDist)
++===============
++*/
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist )
++{
++	vec3_t center, half, rel;
++
++	if( dist <= 0.0f || r_nocull.value )
++		return false;
++
++	VectorAverage( mins, maxs, center );
++	VectorSubtract( maxs, center, half );
++	VectorSubtract( center, RI.cullorigin, rel );
++
++	return DotProduct( rel, RI.cull_vforward ) - ( fabs( RI.cull_vforward[0] ) * half[0] + fabs( RI.cull_vforward[1] ) * half[1]
++		+ fabs( RI.cull_vforward[2] ) * half[2] ) > dist;
++}
++
+ /*
+ ===============
+ R_SetupFrustum
+@@ -536,6 +613,7 @@ void R_SetupGL( qboolean set_gl_state )
  {
  	R_SetupModelviewMatrix( RI.worldviewMatrix );
  	R_SetupProjectionMatrix( RI.projectionMatrix );
@@ -18515,7 +18756,7 @@ index 97b1211..d103af2 100644
  
  	Matrix4x4_Concat( RI.worldviewProjectionMatrix, RI.projectionMatrix, RI.worldviewMatrix );
  
-@@ -560,8 +578,9 @@ void R_SetupGL( qboolean set_gl_state )
+@@ -560,8 +638,9 @@ void R_SetupGL( qboolean set_gl_state )
  	}
  	else
  	{
@@ -18527,7 +18768,7 @@ index 97b1211..d103af2 100644
  		pglViewport( RI.rvp.viewport[0], RI.rvp.viewport[1], RI.rvp.viewport[2], RI.rvp.viewport[3] );
  	}
  
-@@ -660,8 +679,29 @@ from underwater leaf (idea: XaeroX)
+@@ -660,8 +739,29 @@ from underwater leaf (idea: XaeroX)
  */
  static void R_CheckFog( void )
  {
@@ -18558,7 +18799,7 @@ index 97b1211..d103af2 100644
  	{
  		if( !gp_movevars->fog_settings )
  		{
-@@ -785,7 +825,7 @@ R_DrawFog
+@@ -785,7 +885,7 @@ R_DrawFog
  */
  void R_DrawFog( void )
  {
@@ -18567,7 +18808,7 @@ index 97b1211..d103af2 100644
  		return;
  
  	pglEnable( GL_FOG );
-@@ -795,6 +835,41 @@ void R_DrawFog( void )
+@@ -795,6 +895,41 @@ void R_DrawFog( void )
  	pglHint( GL_FOG_HINT, GL_NICEST );
  }
  
@@ -18609,7 +18850,7 @@ index 97b1211..d103af2 100644
  /*
  =============
  R_DrawEntitiesOnList
-@@ -814,8 +889,8 @@ static void R_DrawEntitiesOnList( void )
+@@ -814,8 +949,8 @@ static void R_DrawEntitiesOnList( void )
  		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
  			continue;
  
@@ -18620,7 +18861,7 @@ index 97b1211..d103af2 100644
  
  		switch( RI.currentmodel->type )
  		{
-@@ -833,6 +908,12 @@ static void R_DrawEntitiesOnList( void )
+@@ -833,6 +968,12 @@ static void R_DrawEntitiesOnList( void )
  		}
  	}
  
@@ -18633,7 +18874,7 @@ index 97b1211..d103af2 100644
  	GL_CheckForErrors();
  
  	// quake-specific feature
-@@ -849,8 +930,8 @@ static void R_DrawEntitiesOnList( void )
+@@ -849,8 +990,8 @@ static void R_DrawEntitiesOnList( void )
  		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
  			continue;
  
@@ -18644,7 +18885,7 @@ index 97b1211..d103af2 100644
  
  		switch( RI.currentmodel->type )
  		{
-@@ -870,7 +951,10 @@ static void R_DrawEntitiesOnList( void )
+@@ -870,7 +1011,10 @@ static void R_DrawEntitiesOnList( void )
  	GL_CheckForErrors();
  
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
@@ -18655,7 +18896,7 @@ index 97b1211..d103af2 100644
  
  	GL_CheckForErrors();
  
-@@ -897,8 +981,8 @@ static void R_DrawEntitiesOnList( void )
+@@ -897,8 +1041,8 @@ static void R_DrawEntitiesOnList( void )
  		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
  			continue;
  
@@ -18666,7 +18907,7 @@ index 97b1211..d103af2 100644
  
  		switch( RI.currentmodel->type )
  		{
-@@ -1056,6 +1140,7 @@ void R_BeginFrame( qboolean clearScene )
+@@ -1056,6 +1200,7 @@ void R_BeginFrame( qboolean clearScene )
  	}
  
  	R_CheckCvars();
@@ -18674,7 +18915,7 @@ index 97b1211..d103af2 100644
  
  	R_Set2DMode( true );
  
-@@ -1094,6 +1179,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
+@@ -1094,6 +1239,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
  	if( r_norefresh->value )
  		return;
  
@@ -18688,7 +18929,7 @@ index 97b1211..d103af2 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea06..8604e3a 100644
+index 18dea06..82dacef 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -18815,10 +19056,35 @@ index 18dea06..8604e3a 100644
  	if( r_showhull->value > 0.0f )
  	{
  		GL_PushPolygonOffset( 1.0f, 2.0f );
-@@ -3530,6 +3619,10 @@ loc0:
+@@ -3464,6 +3553,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+ 
+ =============================================================
+ */
++// H9 (engine-h9-viewdist.patch): this view's R_H9FogCullDist, for R_RecursiveWorldNode (0: nothing left out)
++static float r_h9_fogcull;
++
+ /*
+ ================
+ R_RecursiveWorldNode
+@@ -3493,6 +3585,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+ 		}
+ 	}
+ 
++	// H9 (engine-h9-viewdist.patch): all of it past the fog's opaque end, where it would be drawn in the fog's colour alone
++	if( r_h9_fogcull > 0.0f && R_H9FogCullBox( node->minmaxs, node->minmaxs + 3, r_h9_fogcull ))
++		return;
++
+ 	// if a leaf node, draw stuff
+ 	if( node->contents < 0 )
+ 	{
+@@ -3530,6 +3626,14 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
  			continue;
  
++		// H9 (engine-h9-viewdist.patch): a face past the fog's opaque end (a node's box holds its faces, and on open ground it is a big one)
++		if( r_h9_fogcull > 0.0f && surf->info && R_H9FogCullBox( surf->info->mins, surf->info->maxs, r_h9_fogcull ))
++			continue;
++
 +		// h9_newrenderer: its pass draws over the same faces (gl_newrender.c)
 +		if( nr_world_collect && !FBitSet( surf->flags, SURF_DRAWSKY ))
 +			R_NewRenderAddSurface( surf, R_TextureAnimation( surf ));
@@ -18826,7 +19092,7 @@ index 18dea06..8604e3a 100644
  		if( surf->flags & SURF_DRAWSKY )
  		{
  			// make sky chain to right clip the skybox
-@@ -3685,6 +3778,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
+@@ -3685,6 +3789,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
  R_DrawWorld
  =============
  */
@@ -18852,7 +19118,7 @@ index 18dea06..8604e3a 100644
  void R_DrawWorld( void )
  {
  	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
-@@ -3708,11 +3820,16 @@ void R_DrawWorld( void )
+@@ -3708,11 +3831,17 @@ void R_DrawWorld( void )
  	tr.blend = 1.0f;
  
  	R_ClearSkyBox ();
@@ -18865,12 +19131,13 @@ index 18dea06..8604e3a 100644
 +	else
 +	{
 +		R_NewRenderWorldBegin();
++		r_h9_fogcull = R_H9FogCullDist();
 +		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
 +	}
  	double end = gEngfuncs.pfnTime();
  
  	r_stats.t_world_node = end - start;
-@@ -3728,6 +3845,7 @@ void R_DrawWorld( void )
+@@ -3728,6 +3857,7 @@ void R_DrawWorld( void )
  		R_BlendLightmaps();
  		R_RenderFullbrights( R_HasEnabledVBO( ));
  		R_RenderDetails( R_HasEnabledVBO() ? 2 : 3 );
@@ -18878,7 +19145,7 @@ index 18dea06..8604e3a 100644
  		R_DrawTriangleOutlines();
  
  		if( skychain )
-@@ -3887,7 +4005,7 @@ void GL_RebuildLightmaps( void )
+@@ -3887,7 +4017,7 @@ void GL_RebuildLightmaps( void )
  		if( m == NULL )
  			continue;
  
@@ -18887,7 +19154,7 @@ index 18dea06..8604e3a 100644
  			continue;
  
  		for( int j = 0; j < m->numsurfaces; j++ )
-@@ -3914,6 +4032,9 @@ void GL_BuildLightmaps( void )
+@@ -3914,6 +4044,9 @@ void GL_BuildLightmaps( void )
  {
  	int	nColinElim = 0;
  
@@ -18897,7 +19164,7 @@ index 18dea06..8604e3a 100644
  	// release old lightmaps
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
-@@ -3950,7 +4071,7 @@ void GL_BuildLightmaps( void )
+@@ -3950,7 +4083,7 @@ void GL_BuildLightmaps( void )
  		if( m == NULL )
  			continue;
  
@@ -18924,7 +19191,7 @@ index 5ae3bc3..72e2b1f 100644
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
  	pglEnable( GL_ALPHA_TEST );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb..e0c33cc 100644
+index 39873fb..2ecc70b 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -18936,7 +19203,7 @@ index 39873fb..e0c33cc 100644
  static void R_StudioSetupTimings( void )
  {
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
-@@ -200,6 +202,30 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
+@@ -200,6 +202,58 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
  	return false;
  }
  
@@ -18944,13 +19211,41 @@ index 39873fb..e0c33cc 100644
 +================
 +R_StudioFarCulled
 +
-+H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
-+one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
-+as the view.
++H9 (engine-h9-viewdist.patch): a model that lies wholly past the depth where the map's linear fog is all of its colour
++(R_H9FogCullDist) is not drawn; a player or a creature keeps the fade engine-h9-fogplayers.patch gives him, to 1.75 times
++the fog's end (R_StudioFogBegin's H9_FOG_FAR). Nor is one that is not a player or a creature when it would cover fewer
++than h9_r_studio_minpx pixels. (engine-h9-farcull.patch) In h9_nr_water's mirror only the models near the eye are drawn
++(R_H9WaterMirrorModels): one far off is a speck in a third-size reflection, and drawing every model of an open map a
++second time cost as much as the view.
 +================
 +*/
 +static qboolean R_StudioFarCulled( const cl_entity_t *e, const vec3_t mins, const vec3_t maxs )
 +{
++	const qboolean living = e->player || e->curstate.movetype == MOVETYPE_STEP || e->curstate.movetype == MOVETYPE_PUSHSTEP;
++	float dist = R_H9FogCullDist();
++
++	if( dist > 0.0f )
++	{
++		if( living )
++			dist *= 1.75f;
++		if( R_H9FogCullBox( mins, maxs, dist ))
++			return true;
++	}
++
++	// a thing that is not a player or a creature, so small on screen that it would cover a few pixels (h9_r_studio_minpx: the
++	// pixels its bounding sphere's radius spans): a sandbag 13,000 units off, a dropped gun, a shell, a gib, a far prop's scrap
++	if( !living && h9_r_studio_minpx.value > 0.0f && RI.rvp.viewport[3] > 0 && RI.rvp.fov_y > 0.0f && !FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++	{
++		vec3_t center, rel;
++		float depth, radius = 0.5f * VectorDistance( mins, maxs );
++
++		VectorAverage( mins, maxs, center );
++		VectorSubtract( center, RI.cullorigin, rel );
++		depth = DotProduct( rel, RI.cull_vforward );
++		if( depth > radius && radius * ( 0.5f * RI.rvp.viewport[3] / tanf( RI.rvp.fov_y * ( M_PI_F / 360.0f ))) < h9_r_studio_minpx.value * depth )
++			return true;
++	}
++
 +	if( R_H9WaterMirrorPass( ))
 +	{
 +		float reach = R_H9WaterMirrorModels();
@@ -18967,16 +19262,16 @@ index 39873fb..e0c33cc 100644
  /*
  ================
  R_StudioComputeBBox
-@@ -254,6 +280,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
+@@ -254,6 +308,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
  
  	if( !bbox && R_CullModel( e, studio_mins, studio_maxs ))
  		return false; // model culled
 +	if( !bbox && e != tr.viewent && R_StudioFarCulled( e, studio_mins, studio_maxs ))
-+		return false; // H9: far off in the water's mirror
++		return false; // H9: past the fog's end, too small to see, or far off in the water's mirror
  	return true; // visible
  }
  
-@@ -1004,7 +1032,8 @@ static void R_StudioBuildNormalTable( void )
+@@ -1004,7 +1060,8 @@ static void R_StudioBuildNormalTable( void )
  
  			for( ; i > 0; i--, ptricmds += 4 )
  			{
@@ -18986,7 +19281,7 @@ index 39873fb..e0c33cc 100644
  					g_studio.normaltable[ptricmds[0]] = ptricmds[1];
  			}
  		}
-@@ -1111,6 +1140,47 @@ static void R_StudioGenerateNormals( void )
+@@ -1111,6 +1168,47 @@ static void R_StudioGenerateNormals( void )
  		VectorNormalize( g_studio.norms[i] );
  }
  
@@ -19034,7 +19329,7 @@ index 39873fb..e0c33cc 100644
  /*
  ====================
  StudioSetupChrome
-@@ -1119,6 +1189,10 @@ StudioSetupChrome
+@@ -1119,6 +1217,10 @@ StudioSetupChrome
  */
  static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  {
@@ -19045,7 +19340,7 @@ index 39873fb..e0c33cc 100644
  	if( g_studio.chromeage[bone] != g_studio.framecount )
  	{
  		// calculate vectors from the viewer to the bone. This roughly adjusts for position
-@@ -1152,6 +1226,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
+@@ -1152,6 +1254,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  	pchrome[1] = (n + 1.0f) * 32.0f;
  }
  
@@ -19079,7 +19374,7 @@ index 39873fb..e0c33cc 100644
  /*
  ====================
  StudioCalcAttachments
-@@ -1338,7 +1439,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
+@@ -1338,7 +1467,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
  	else
  	{
  		float lightcos;
@@ -19088,7 +19383,7 @@ index 39873fb..e0c33cc 100644
  		else lightcos = DotProduct( normal, g_studio.lightvec ); // -1 colinear, 1 opposite
  		if( lightcos > 1.0f ) lightcos = 1.0f;
  
-@@ -1428,12 +1529,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
+@@ -1428,12 +1557,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
  	}
  }
  
@@ -19246,7 +19541,7 @@ index 39873fb..e0c33cc 100644
  }
  
  static void R_StudioSetColorBegin( short *ptricmds, vec3_t *pstudionorms )
-@@ -1481,7 +1727,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
+@@ -1481,7 +1755,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
  	mstudiotexture_t	*ptexture = NULL;
  
  	if( FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ))
@@ -19263,7 +19558,7 @@ index 39873fb..e0c33cc 100644
  
  	if( ptexturehdr == NULL )
  		return;
-@@ -1680,7 +1935,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
+@@ -1680,7 +1963,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
  			{
  				color24 *clr = &RI.currententity->curstate.rendercolor;
  
@@ -19272,7 +19567,7 @@ index 39873fb..e0c33cc 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  				vec3_t vert;
-@@ -1849,7 +2104,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
+@@ -1849,7 +2132,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
  			int idx;
  			if( glowShell )
  			{
@@ -19281,7 +19576,7 @@ index 39873fb..e0c33cc 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  
-@@ -1945,6 +2200,101 @@ R_StudioDrawPoints
+@@ -1945,6 +2228,101 @@ R_StudioDrawPoints
  
  ===============
  */
@@ -19383,7 +19678,7 @@ index 39873fb..e0c33cc 100644
  static void R_StudioDrawPoints( void )
  {
  	float		shellscale = 0.0f;
-@@ -2020,9 +2370,12 @@ static void R_StudioDrawPoints( void )
+@@ -2020,9 +2398,12 @@ static void R_StudioDrawPoints( void )
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
  			need_sort = true;
  
@@ -19397,7 +19692,7 @@ index 39873fb..e0c33cc 100644
  			{
  				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
  					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
-@@ -2031,7 +2384,7 @@ static void R_StudioDrawPoints( void )
+@@ -2031,7 +2412,7 @@ static void R_StudioDrawPoints( void )
  		}
  		else
  		{
@@ -19406,7 +19701,7 @@ index 39873fb..e0c33cc 100644
  			{
  				float lv_tmp;
  				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
-@@ -2043,6 +2396,11 @@ static void R_StudioDrawPoints( void )
+@@ -2043,6 +2424,11 @@ static void R_StudioDrawPoints( void )
  				VectorScale( g_studio.lightcolor, lv_tmp, g_studio.lightvalues[k] );
  			}
  		}
@@ -19418,7 +19713,7 @@ index 39873fb..e0c33cc 100644
  	}
  
  	if( r_studio_sort_textures.value && need_sort )
-@@ -2054,6 +2412,24 @@ static void R_StudioDrawPoints( void )
+@@ -2054,6 +2440,24 @@ static void R_StudioDrawPoints( void )
  	// NOTE: rewind normals at start
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
@@ -19443,7 +19738,7 @@ index 39873fb..e0c33cc 100644
  	// backface culling for left-handed weapons
  	//
  	// there is a bug in GoldSrc that sets backface culling to GL_FRONT
-@@ -2084,6 +2460,14 @@ static void R_StudioDrawPoints( void )
+@@ -2084,6 +2488,14 @@ static void R_StudioDrawPoints( void )
  
  		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
  
@@ -19458,7 +19753,7 @@ index 39873fb..e0c33cc 100644
  		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
  		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
  
-@@ -2109,7 +2493,29 @@ static void R_StudioDrawPoints( void )
+@@ -2109,7 +2521,29 @@ static void R_StudioDrawPoints( void )
  
  		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
  
@@ -19488,7 +19783,15 @@ index 39873fb..e0c33cc 100644
  
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
  		{
-@@ -2538,6 +2944,64 @@ static void R_StudioSetRenderModel( model_t *model )
+@@ -2124,6 +2558,7 @@ static void R_StudioDrawPoints( void )
+ 		}
+ 
+ 		r_stats.c_studio_polys += pmesh->numtris;
++		R_H9SpeedsModel( RI.currentmodel, pmesh->numtris );
+ 		tr.blend = oldblend;
+ 	}
+ }
+@@ -2538,6 +2973,64 @@ static void R_StudioSetRenderModel( model_t *model )
  	RI.currentmodel = model;
  }
  
@@ -19553,7 +19856,7 @@ index 39873fb..e0c33cc 100644
  /*
  ===============
  R_StudioSetupRenderer
-@@ -2550,6 +3014,7 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2550,6 +3043,7 @@ static void R_StudioSetupRenderer( int rendermode )
  
  	if( rendermode > kRenderTransAdd ) rendermode = 0;
  	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
@@ -19561,7 +19864,7 @@ index 39873fb..e0c33cc 100644
  
  	if( g_studio.rendermode == kRenderTransAdd || g_studio.rendermode == kRenderGlow )
  		R_AllowFog( false );
-@@ -2569,6 +3034,69 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2569,6 +3063,69 @@ static void R_StudioSetupRenderer( int rendermode )
  	}
  }
  
@@ -19631,7 +19934,7 @@ index 39873fb..e0c33cc 100644
  /*
  ===============
  R_StudioRestoreRenderer
-@@ -2586,6 +3114,14 @@ static void R_StudioRestoreRenderer( void )
+@@ -2586,6 +3143,14 @@ static void R_StudioRestoreRenderer( void )
  	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  	pglShadeModel( GL_FLAT );
  	m_fDoRemap = false;
@@ -19646,7 +19949,7 @@ index 39873fb..e0c33cc 100644
  }
  
  /*
-@@ -3230,7 +3766,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3230,7 +3795,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  {
  	for( uint i = 0; i < num_entities; i++ )
  	{
@@ -19655,7 +19958,7 @@ index 39873fb..e0c33cc 100644
  			return entities[i];
  	}
  
-@@ -3242,16 +3778,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3242,16 +3807,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -19734,7 +20037,7 @@ index 39873fb..e0c33cc 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3265,6 +3861,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3890,10 @@ void R_DrawStudioModel( cl_entity_t *e )
  		if( !parent )
  			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
  
@@ -19745,7 +20048,7 @@ index 39873fb..e0c33cc 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3873,20 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3902,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
@@ -19769,10 +20072,10 @@ index 39873fb..e0c33cc 100644
  }
  
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
-index 1b9748c..15e374c 100644
+index 1b9748c..6e0d074 100644
 --- a/ref/gl/gl_triapi.c
 +++ b/ref/gl/gl_triapi.c
-@@ -261,12 +261,16 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
+@@ -261,12 +261,23 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
  TriFog
  
  enables global fog on the level
@@ -19780,27 +20083,35 @@ index 1b9748c..15e374c 100644
 +H9: bOn 2 is fog that belongs to the game (the weather's, cl_dll/h9_weather.cpp), not a map's
 +atmosphere: it is drawn whatever gl_fog says (R_FogAllowed), always linear, and the sky is
 +left out of it.
++
++H9 (engine-h9-viewdist.patch): bOn 3 is the view distance's (cl_dll/ts_emitter.cpp, cl_h9_viewdist
++and the server's sv_zmax): drawn whatever gl_fog says too, always linear, and with the sky in it, so
++what lies past its end, where the renderer stops drawing (R_H9FogCullDist), is all fog either way.
++An engine without this patch takes 3 as 1. The fog that is on is glState.isFogEnabled from here on
++as well, so R_AllowFog can take it off for what adds light (it was read once a view, before
++client.dll had given its fog).
  =============
  */
  void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
  {
  	// overrided by internal fog
 -	if( RI.fogEnabled || !gl_fog.value ) return;
-+	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
++	if( RI.fogEnabled || ( !gl_fog.value && bOn < 2 && RI.fogCustom < 2 )) return;
  	RI.fogCustom = bOn;
  
  	// check for invalid parms
-@@ -281,6 +285,9 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+@@ -280,6 +291,10 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ 	if( RI.fogCustom )
  		pglEnable( GL_FOG );
  	else pglDisable( GL_FOG );
- 
-+	if( bOn == 2 )
-+		RI.fogDensity = 0.0f; // what a swim has left there
++	glState.isFogEnabled = RI.fogCustom ? true : false;
 +
++	if( bOn >= 2 )
++		RI.fogDensity = 0.0f; // what a swim has left there
+ 
  	// copy fog params
  	RI.fogColor[0] = flFogColor[0] / 255.0f;
- 	RI.fogColor[1] = flFogColor[1] / 255.0f;
-@@ -298,7 +305,7 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+@@ -298,7 +313,7 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
  	else
  	{
  		pglFogi( GL_FOG_MODE, GL_LINEAR );

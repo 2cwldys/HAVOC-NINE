@@ -31,6 +31,7 @@ mainui-h9-windows.patch (Options > Reset windows puts every HAVOC 9 window and p
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows)
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name)
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name), mainui-h9-links.patch (GitHub, Discord and website buttons beside minimize and close, from ts\h9_links.ini, each asking first)
+2026-12-21: the newest history block and the diff below are the chain's own through mainui-h9-viewdist.patch (the View distance slider), the source the installed menu.dll was built from.
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -1184,8 +1185,40 @@ Lines of the previous diff that this build replaced, kept here:
 +				SetGrayed( state != NEWER );
 Diff sha256 7886e5a232a7f49fd37b956bd0bdf6230a595a00a0e61d6bbd72e5ee3634bfb0, the diff below.
 
+Generated 2026-12-21, recorded from the chain's own tree (pristine e8d773ea and all 102 links of xash.bat, replayed), the source the installed menu.dll was built from; no rebuild. Upstream FWGS master e8d773ea (the pin):
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M menus/VideoOptions.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+ M sdk_includes/public/build.h
+ M sdk_includes/public/buildenums.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+Diff sha256 d797519f8172488552411152a36d4427b450623d596118f3e866c57b93de6db7, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 7b727eb..9fd3ca1 100755
+index c26d609..398edb1 100644
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
 @@ -36,6 +36,8 @@ cvar_t		*ui_show_window_stack;
@@ -1323,7 +1356,7 @@ index 7b727eb..9fd3ca1 100755
  
  	// show cl_predict dialog
 diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index ae05457..7a9b826 100755
+index 75525a5..8fca177 100644
 --- a/3rdparty/mainui/BaseMenu.h
 +++ b/3rdparty/mainui/BaseMenu.h
 @@ -61,6 +61,8 @@ extern cvar_t   *ui_show_window_stack;
@@ -1336,7 +1369,7 @@ index ae05457..7a9b826 100755
  
  enum EUISounds
 diff --git a/3rdparty/mainui/Utils.h b/3rdparty/mainui/Utils.h
-index 5630b3e..a684101 100644
+index 97b9b8b..0a20e7d 100644
 --- a/3rdparty/mainui/Utils.h
 +++ b/3rdparty/mainui/Utils.h
 @@ -64,6 +64,7 @@ void UI_ConnectionProgress_Precache( void );
@@ -1348,7 +1381,7 @@ index 5630b3e..a684101 100644
  // defined as exported to keep compatibility with old interface
  extern "C" EXPORT void AddTouchButtonToList( const char *name, const char *texture, const char *command, unsigned char *color, int flags );
 diff --git a/3rdparty/mainui/controls/Action.h b/3rdparty/mainui/controls/Action.h
-index 808bdb8..7bf223b 100644
+index f6bd068..37a6ccf 100644
 --- a/3rdparty/mainui/controls/Action.h
 +++ b/3rdparty/mainui/controls/Action.h
 @@ -24,6 +24,7 @@ public:
@@ -1360,7 +1393,7 @@ index 808bdb8..7bf223b 100644
  	void VidInit( void ) override;
  	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/controls/BackgroundBitmap.cpp b/3rdparty/mainui/controls/BackgroundBitmap.cpp
-index 0b087a4..bc9d361 100644
+index 1f865a0..fac6951 100644
 --- a/3rdparty/mainui/controls/BackgroundBitmap.cpp
 +++ b/3rdparty/mainui/controls/BackgroundBitmap.cpp
 @@ -23,6 +23,7 @@ GNU General Public License for more details.
@@ -1532,7 +1565,7 @@ index 0b087a4..bc9d361 100644
  	{
  		Con_DPrintf( "%s: found %s background in %s directory\n", __func__, "steam", "game" );
 diff --git a/3rdparty/mainui/controls/BackgroundBitmap.h b/3rdparty/mainui/controls/BackgroundBitmap.h
-index 749845c..00f4e17 100644
+index 8fccd80..115fdbd 100644
 --- a/3rdparty/mainui/controls/BackgroundBitmap.h
 +++ b/3rdparty/mainui/controls/BackgroundBitmap.h
 @@ -35,6 +35,7 @@ public:
@@ -1577,7 +1610,7 @@ index 749845c..00f4e17 100644
  
  #endif // MENU_BACKGROUNDBITMAP_H
 diff --git a/3rdparty/mainui/controls/BaseItem.h b/3rdparty/mainui/controls/BaseItem.h
-index dfff8f7..07ce3bf 100644
+index 511474f..9ef31c2 100644
 --- a/3rdparty/mainui/controls/BaseItem.h
 +++ b/3rdparty/mainui/controls/BaseItem.h
 @@ -19,6 +19,9 @@ GNU General Public License for more details.
@@ -1591,7 +1624,7 @@ index dfff8f7..07ce3bf 100644
  class CMenuBaseItem
  {
 diff --git a/3rdparty/mainui/controls/CheckBox.h b/3rdparty/mainui/controls/CheckBox.h
-index 3f2c2a2..f68dccd 100644
+index 79193fc..e8872c0 100644
 --- a/3rdparty/mainui/controls/CheckBox.h
 +++ b/3rdparty/mainui/controls/CheckBox.h
 @@ -31,6 +31,7 @@ public:
@@ -1603,7 +1636,7 @@ index 3f2c2a2..f68dccd 100644
  	bool KeyUp( int key ) override;
  	bool KeyDown( int key ) override;
 diff --git a/3rdparty/mainui/controls/DropDown.h b/3rdparty/mainui/controls/DropDown.h
-index d514c21..b794414 100644
+index a4d8d5f..913fcb7 100644
 --- a/3rdparty/mainui/controls/DropDown.h
 +++ b/3rdparty/mainui/controls/DropDown.h
 @@ -93,6 +93,7 @@ public:
@@ -1615,7 +1648,7 @@ index d514c21..b794414 100644
  	void Clear()
  	{
 diff --git a/3rdparty/mainui/controls/PicButton.h b/3rdparty/mainui/controls/PicButton.h
-index abd475f..b00d95c 100644
+index d99a56f..1ebf978 100644
 --- a/3rdparty/mainui/controls/PicButton.h
 +++ b/3rdparty/mainui/controls/PicButton.h
 @@ -34,6 +34,7 @@ public:
@@ -1627,7 +1660,7 @@ index abd475f..b00d95c 100644
  	bool KeyDown( int key ) override;
  	void Draw( void ) override;
 diff --git a/3rdparty/mainui/controls/Switch.h b/3rdparty/mainui/controls/Switch.h
-index ed6df12..7ad4039 100644
+index ab36bde..cd294fb 100644
 --- a/3rdparty/mainui/controls/Switch.h
 +++ b/3rdparty/mainui/controls/Switch.h
 @@ -28,6 +28,7 @@ public:
@@ -1639,7 +1672,7 @@ index ed6df12..7ad4039 100644
  	bool KeyDown( int key ) override;
  	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/controls/Table.h b/3rdparty/mainui/controls/Table.h
-index e38f09d..ea34e30 100644
+index f6e1624..e3bbf6b 100644
 --- a/3rdparty/mainui/controls/Table.h
 +++ b/3rdparty/mainui/controls/Table.h
 @@ -58,6 +58,7 @@ public:
@@ -1651,7 +1684,7 @@ index e38f09d..ea34e30 100644
  	int GetSortingColumn( void ) { return m_iSortingColumn; }
  	bool IsAscend( void ) { return m_bAscend; }
 diff --git a/3rdparty/mainui/enginecallback_menu.h b/3rdparty/mainui/enginecallback_menu.h
-index 36326cf..748aaf1 100644
+index 0a4cc56..c807492 100644
 --- a/3rdparty/mainui/enginecallback_menu.h
 +++ b/3rdparty/mainui/enginecallback_menu.h
 @@ -508,6 +508,34 @@ public:
@@ -1690,7 +1723,7 @@ index 36326cf..748aaf1 100644
  	{
  		return textfuncs.pfnGetRenderers( num, sz1, s1, sz2, s2 ) != 0;
 diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
-index 6e0a981..8235dac 100644
+index 81a353a..3e7c5a2 100644
 --- a/3rdparty/mainui/menus/Configuration.cpp
 +++ b/3rdparty/mainui/menus/Configuration.cpp
 @@ -38,6 +38,9 @@ public:
@@ -1724,7 +1757,7 @@ index 6e0a981..8235dac 100644
  		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
  }
 diff --git a/3rdparty/mainui/menus/ConnectionProgress.cpp b/3rdparty/mainui/menus/ConnectionProgress.cpp
-index 3581908..d14d84e 100644
+index 9b4bcd9..42e8720 100644
 --- a/3rdparty/mainui/menus/ConnectionProgress.cpp
 +++ b/3rdparty/mainui/menus/ConnectionProgress.cpp
 @@ -16,6 +16,23 @@ See the GNU General Public License for more details.
@@ -2498,7 +2531,7 @@ index 3581908..d14d84e 100644
 +		menu_connectionprogress->Begin();
  }
 diff --git a/3rdparty/mainui/menus/CreateGame.cpp b/3rdparty/mainui/menus/CreateGame.cpp
-index 00deec5..a1e5623 100644
+index 8dd532e..80c69cc 100644
 --- a/3rdparty/mainui/menus/CreateGame.cpp
 +++ b/3rdparty/mainui/menus/CreateGame.cpp
 @@ -267,7 +267,7 @@ void CMenuCreateGame::_Init( void )
@@ -2941,7 +2974,7 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..3d69754 100644
+index bc61be0..2e97ddd 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
 @@ -38,6 +38,420 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -3781,7 +3814,7 @@ index 4d1a382..3d69754 100644
  
  /*
 diff --git a/3rdparty/mainui/menus/PlayerSetup.cpp b/3rdparty/mainui/menus/PlayerSetup.cpp
-index edcbe50..16cfb70 100644
+index b43817b..57debb0 100644
 --- a/3rdparty/mainui/menus/PlayerSetup.cpp
 +++ b/3rdparty/mainui/menus/PlayerSetup.cpp
 @@ -255,6 +255,25 @@ void CMenuPlayerSetup::CLogosListModel::Update( )
@@ -3889,7 +3922,7 @@ index edcbe50..16cfb70 100644
  	{
  		ParseLogoColorCvar();
 diff --git a/3rdparty/mainui/menus/ServerBrowser.cpp b/3rdparty/mainui/menus/ServerBrowser.cpp
-index 9656eb7..23ccfe5 100644
+index b641133..11ca87e 100644
 --- a/3rdparty/mainui/menus/ServerBrowser.cpp
 +++ b/3rdparty/mainui/menus/ServerBrowser.cpp
 @@ -29,11 +29,21 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -4288,19 +4321,62 @@ index 9656eb7..23ccfe5 100644
  
  	// clear out server table
 diff --git a/3rdparty/mainui/menus/VideoOptions.cpp b/3rdparty/mainui/menus/VideoOptions.cpp
-index 69dd50a..cc4b1e2 100644
+index 22b5c39..517d1f3 100644
 --- a/3rdparty/mainui/menus/VideoOptions.cpp
 +++ b/3rdparty/mainui/menus/VideoOptions.cpp
-@@ -63,6 +63,8 @@ public:
+@@ -63,6 +63,11 @@ public:
  	CMenuCheckBox	filtering;
  	CMenuCheckBox	detailtex;
  	CMenuCheckBox	hudscale;
 +	CMenuCheckBox	smooth; // msr-web: r_scene_msaa
 +	CMenuCheckBox	bloom;  // msr-web: r_bloom
++	CMenuSlider	viewdist; // H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch)
++	void ViewDistGet();
++	void ViewDistSet();
  	CMenuYesNoMessageBox	msgBox;
  
  	HIMAGE		hTestImage;
-@@ -106,6 +108,8 @@ void CMenuVidOptions::SaveAndPopMenu( void )
+@@ -95,6 +100,39 @@ void CMenuVidOptions::GetConfig( void )
+ 	brightness.SetOriginalValue( val2 );
+ }
+ 
++/*
++=================
++CMenuVidOptions::ViewDistGet / ViewDistSet
++
++H9 (mainui-h9-viewdist.patch): the view distance slider. client.dll's cl_h9_viewdist is 0 for "as far as the server lets you"
++(1.73 x its sv_zmax, the far clip) or so many units, no nearer than 2048: the slider runs from 2,048 at the left to 62,000 at
++0.95 of its way, and its right end is 0. Written as it moves, as gamma is.
++=================
++*/
++#define H9_VD_NEAR	2048.0f
++#define H9_VD_FAR	62000.0f
++#define H9_VD_SERVER	0.95f
++
++void CMenuVidOptions::ViewDistGet( void )
++{
++	float v = EngFuncs::GetCvarFloat( "cl_h9_viewdist" );
++
++	if( v <= 0.0f )
++		viewdist.SetCurrentValue( 1.0f );
++	else viewdist.SetCurrentValue( RemapVal( bound( H9_VD_NEAR, v, H9_VD_FAR ), H9_VD_NEAR, H9_VD_FAR, 0.0f, H9_VD_SERVER ));
++
++	viewdist.SetOriginalValue( v ); // a discard writes back the cvar's own value, as gamma's does
++}
++
++void CMenuVidOptions::ViewDistSet( void )
++{
++	float pos = viewdist.GetCurrentValue();
++
++	if( pos > ( H9_VD_SERVER + 1.0f ) * 0.5f )
++		EngFuncs::CvarSetValue( "cl_h9_viewdist", 0.0f );
++	else EngFuncs::CvarSetValue( "cl_h9_viewdist", floor( RemapVal( Q_min( pos, H9_VD_SERVER ), 0.0f, H9_VD_SERVER, H9_VD_NEAR, H9_VD_FAR ) / 1024.0f + 0.5f ) * 1024.0f );
++}
++
+ void CMenuVidOptions::SaveAndPopMenu( void )
+ {
+ #if LEGACY_VIEWSIZE
+@@ -106,6 +144,8 @@ void CMenuVidOptions::SaveAndPopMenu( void )
  	overbright.WriteCvar();
  	filtering.WriteCvar();
  	hudscale.WriteCvar();
@@ -4309,7 +4385,16 @@ index 69dd50a..cc4b1e2 100644
  	// gamma and brightness is already written
  
  	CMenuFramework::SaveAndPopMenu();
-@@ -224,6 +228,12 @@ void CMenuVidOptions::_Init( void )
+@@ -166,7 +206,7 @@ void CMenuVidOptions::_Init( void )
+ 	banner.SetPicture( ART_BANNER );
+ 
+ 	testImage.iFlags = QMF_INACTIVE;
+-	testImage.SetRect( 390, 225, 480, 450 );
++	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: the view distance goes under it
+ 	testImage.SetPicture( ART_GAMMA );
+ 
+ 	int height = 280;
+@@ -224,6 +264,20 @@ void CMenuVidOptions::_Init( void )
  	hudscale.SetCoord( 72, height );
  	height += 50;
  
@@ -4319,29 +4404,39 @@ index 69dd50a..cc4b1e2 100644
 +	bloom.szName = L( "Glow of magic" );
 +	bloom.SetCoord( 640, 690 );
 +
++	// H9 (mainui-h9-viewdist.patch): the view distance, under the test picture
++	viewdist.szName = L( "View distance" );
++	viewdist.szStatusText = L( "How far you see: past it nothing is drawn and the fog ends there. Right: as far as the server lets you" );
++	viewdist.SetCoord( 390, 625 );
++	viewdist.Setup( 0.0f, 1.0f, 0.025f );
++	viewdist.onChanged = VoidCb( &CMenuVidOptions::ViewDistSet );
++	viewdist.onCvarGet = VoidCb( &CMenuVidOptions::ViewDistGet );
++
  	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
  	msgBox.onNegative.pExtra = &hudscale;
  	SET_EVENT_MULTI( msgBox.onNegative,
-@@ -283,6 +293,8 @@ void CMenuVidOptions::_Init( void )
+@@ -283,6 +337,9 @@ void CMenuVidOptions::_Init( void )
  	AddItem( overbright );
  	AddItem( filtering );
  	AddItem( hudscale );
 +	AddItem( smooth );
 +	AddItem( bloom );
++	AddItem( viewdist );
  	AddItem( testImage );
  
  #if LEGACY_VIEWSIZE
-@@ -298,6 +310,8 @@ void CMenuVidOptions::_Init( void )
+@@ -298,6 +355,9 @@ void CMenuVidOptions::_Init( void )
  	overbright.LinkCvar( "gl_overbright" );
  	// skip filtering.LinkCvar, different names in ref_gl and ref_soft
  	hudscale.LinkCvar( "hud_scale" );
 +	smooth.LinkCvar( "r_scene_msaa" );
 +	bloom.LinkCvar( "r_bloom" );
++	viewdist.LinkCvar( "cl_h9_viewdist" );
  }
  
  void CMenuVidOptions::_VidInit()
 diff --git a/3rdparty/mainui/sdk_includes/common/xash3d_types.h b/3rdparty/mainui/sdk_includes/common/xash3d_types.h
-index 9b98264..bed4c69 100644
+index 7855680..011bd37 100644
 --- a/3rdparty/mainui/sdk_includes/common/xash3d_types.h
 +++ b/3rdparty/mainui/sdk_includes/common/xash3d_types.h
 @@ -17,8 +17,8 @@
@@ -4356,7 +4451,7 @@ index 9b98264..bed4c69 100644
  // platform-specific alignment for types, to not break ABI
  #if XASH_PSP
 diff --git a/3rdparty/mainui/sdk_includes/engine/menu_int.h b/3rdparty/mainui/sdk_includes/engine/menu_int.h
-index a83a58a..a7f52b1 100644
+index ff8dab0..dc52af4 100644
 --- a/3rdparty/mainui/sdk_includes/engine/menu_int.h
 +++ b/3rdparty/mainui/sdk_includes/engine/menu_int.h
 @@ -201,7 +201,7 @@ typedef struct
@@ -4383,7 +4478,7 @@ index a83a58a..a7f52b1 100644
  
  // deprecated export from old engine
 diff --git a/3rdparty/mainui/sdk_includes/public/build.h b/3rdparty/mainui/sdk_includes/public/build.h
-index b92c51e..84d91a5 100644
+index bbbb243..807268f 100644
 --- a/3rdparty/mainui/sdk_includes/public/build.h
 +++ b/3rdparty/mainui/sdk_includes/public/build.h
 @@ -62,6 +62,7 @@ Then you can use another oneliner to query all variables:
@@ -4404,7 +4499,7 @@ index b92c51e..84d91a5 100644
  		#define XASH_HURD 1
  	#else
 diff --git a/3rdparty/mainui/sdk_includes/public/buildenums.h b/3rdparty/mainui/sdk_includes/public/buildenums.h
-index c91f5e6..d02d86e 100644
+index c243b28..0181232 100644
 --- a/3rdparty/mainui/sdk_includes/public/buildenums.h
 +++ b/3rdparty/mainui/sdk_includes/public/buildenums.h
 @@ -48,7 +48,7 @@ For more information, please refer to <http://unlicense.org/>

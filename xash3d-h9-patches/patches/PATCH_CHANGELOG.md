@@ -3419,3 +3419,34 @@ Verified: h9chain check --all, against the baseline without the change: the new 
 rebuilt yet) and NOT_IN_DEV for the new mainui link, both expected. ref_gl.dll and menu.dll built with waf (release, msvc) from the
 chain's materialized tree; client.dll item 340 and ts_strategy's st_viewdist with them; viewdist_test all passed.
 
+
+### 2026-12-21 -- the build keeps to the chain: xash.bat resets the tree to the pin first, and diffs each DLL against the pin
+
+The engine build of 07:39 left the chain applied in xash3d-fwgs's working tree (124 files, plus mainui, freevgui and
+library_suffix). After the farcull fold above, that tree no longer matched any link: farcull neither reverse-checked nor
+applied, so the next xash.bat stopped there. Forty links are edited again by later links (h9chain class SHADOW), so an already
+patched tree can never be re-checked link by link; only a tree at the pin applies every link.
+
+- The tree was checked before it was reset: it was byte for byte the chain as it stood before the farcull fold (pristine
+  e8d773ea and the 101 links of that xash.bat, replayed with :patch's own steps). Nothing in it was outside the chain. It was then
+  put back to the pinned commits.
+- `xash3d-h9-patches\pristine.ps1` (new), run by xash.bat before the first link unless H9_SKIP_PATCH_VERIFY=1: a tree (or one of
+  the three patched submodules) with changes is saved first under `stage\worktree-backup\<time>\` (`<repo>.diff` from
+  `git diff --binary`, its new files under `<repo>.new\`, `<repo>.status.txt`), then checked out and cleaned (ignored files,
+  the build output, stay). A submodule not at the commit the engine records is never moved: the script stops and says so.
+  H9_SKIP_PATCH_VERIFY=1 still builds a tree edited in place as it stands.
+- xash.bat diffs each DLL's `.patch` against PIN, the superproject's xash3d-fwgs gitlink (e8d773ea), not origin/master. A fetch
+  had moved origin/master to f31b8c3b, so xash.dll.patch's diff of 07:39 carried upstream's later changes reversed (the PS4
+  port deleted, and so on) and did not replay on the pin.
+- H9XASH `xash.dll.patch`, `ref_gl.dll.patch` and `menu.dll.patch` gained a block re-taken from the chain's tree (pristine e8d773ea
+  and all 102 links): xash.dll's against the pin; ref_gl.dll's and menu.dll's because their diffs were the builds before the
+  view distance (the DLLs themselves were built from it: ref_gl.dll has h9_r_fogcull, h9_r_studio_minpx, h9_nr_shadow_dist).
+- `tools\h9chain\chain.config.json`: repo_root and dev_root are this checkout and its submodule (they named D:\ folders that are
+  gone, so every run stopped at ENVIRONMENT), and work goes to `xash3d-h9-patches\stage\h9chain` (ignored).
+
+Verified: all 102 links of xash.bat apply, in order, to pristine e8d773ea and its three submodules with :patch's own steps (no
+link skipped as in place, none by --3way). Each of the five DLL .patch files (xash, ref_gl, menu, vgui, filesystem_stdio) applies
+with plain `git apply` to the pin and gives the chain's files exactly (vgui and filesystem_stdio already did). pristine.ps1 on a
+copy of the chain's tree: 125 + 26 + 6 + 4 entries saved and reset, all four clean, a second run reports pristine, and the
+backup put back gives the chain's tree again; run through xash.bat's own lines in cmd. `tools\chain.cmd check --all --no-dev`:
+102 links, no CHAIN or REJECT; SHADOW (40) and DRIFT (14) as before.
