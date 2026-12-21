@@ -2277,9 +2277,13 @@ bool:may_place(id, kind)
 	if (kind == ST_KIND_SENTRY)
 	{
 		new amount;
-		if (st_kit_gadget(id, amount) == ST_GADGET_AMMO)
+		if (is_engineer(id) && st_kit_gadget(id, amount) == ST_GADGET_AMMO)
 		{
 			return false;   // an Engineer whose kit carries the ammo pack has no turret (st_loadout, 10.2)
+		}
+		if (!is_engineer(id) && !get_cvar_num("st_sentry_commander"))
+		{
+			return false;   // a commander of another class: st_sentry's rule
 		}
 	}
 	if (st_is_commander(id) && (at_truck(id) || is_defence(kind)))

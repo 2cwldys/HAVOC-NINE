@@ -128,6 +128,8 @@ and blows up when its Engineer dies. Aim at it and press E:
   Scrap     its Engineer only: gone for good, 15% of its cost back to the side's pool.
 The Sapper's Torch repairs a sentry too, 40 health a second, by anyone of its side. A destroyed sentry is gone: the next
 spawn or an Armory gives a new kit.
+The commander carries 2 kits too, whatever his class, and places, repairs, picks up and scraps the same way. A new commander
+gets them as he takes the chair, once a life; without the chair he cannot place them. His standing sentries stay up.
 
 The torch and the kit exist on h9_st_ maps only. UNTESTED in a full human match.
 

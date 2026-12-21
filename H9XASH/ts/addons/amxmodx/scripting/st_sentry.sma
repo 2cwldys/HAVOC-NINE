@@ -10,7 +10,7 @@
  *   fire does nothing to it; at no health it blows up. It goes down with its Engineer (st_sentry_with_owner 1, as the match mode's).
  *   Its classname is "turret" and its pev_team its side, so the patched rcbot shoots an enemy sentry, as it does the match mode's.
  * STRATEGY'S RULES.
- *   KITS. An Engineer carries sentry kits, st_sentry_carry (2) at each spawn and at each Armory restock (st_loadout calls
+ *   KITS. An Engineer (and, st_sentry_commander 1, the side's commander of any class) carries sentry kits, st_sentry_carry (2) at each spawn and at each Armory restock (st_loadout calls
  *   st_sentry_restock), less the sentries he has standing. Placing one takes a kit; there is no once-a-round rule. A destroyed or
  *   scrapped sentry does not come back by itself: the next spawn (st_sentry_respawn_restock 1) or an Armory gives a new kit.
  *   PLACING. The construction kit's menu and ghost (st_build: its rules, its cost from the side's pool, st_eng_turret_max a side) and,
@@ -75,7 +75,7 @@ new g_boom, g_blood, g_bloodspray, g_flash, g_trail, g_ribbon;
 new bool:g_bullet;
 
 new g_cv_hp, g_cv_resist, g_cv_range, g_cv_dmg, g_cv_rate, g_cv_spread, g_cv_repair, g_cv_repaircd, g_cv_carry, g_cv_restock;
-new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch;
+new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch, g_cv_cmdr;
 
 // The sentries, by slot.
 new g_ent[SN_MAX], g_owner[SN_MAX], g_side[SN_MAX], g_cost[SN_MAX], g_target[SN_MAX], g_shots[SN_MAX];
@@ -86,6 +86,7 @@ new Float:g_yaw[SN_MAX];
 new g_kits[SN_SLOTS];
 new bool:g_in_menu;             // inside st_menu_do: the answer is the context menu's line
 new Float:g_kit_hp[SN_SLOTS][SN_KITS];
+new bool:g_given[SN_SLOTS];     // the kits of this life were given (a spawn, or the chair taken in it): the chair taken again gives no more
 
 public plugin_natives()
 {
@@ -196,6 +197,7 @@ public plugin_init()
 	g_cv_scrap_refund = register_cvar("st_sentry_scrap_refund",    "15");
 	g_cv_with_owner   = register_cvar("st_sentry_with_owner",      "1");
 	g_cv_torch        = register_cvar("st_sentry_torch_rate",      "40");
+	g_cv_cmdr         = register_cvar("st_sentry_commander",       "1");
 
 	if (!g_map)
 	{
@@ -220,6 +222,12 @@ bool:is_engineer(id)
 	return c > 0 && c == tsm_class_of_perk(TSM_PERK_ENGINEER);
 }
 
+/// Who carries and places sentry kits: a Combat Engineer, and his side's commander whatever his class (st_sentry_commander 1).
+bool:carries(id)
+{
+	return is_engineer(id) || (get_pcvar_num(g_cv_cmdr) && st_is_commander(id));
+}
+
 /* ---- the kits ------------------------------------------------------------------------------------------------- */
 
 public client_putinserver(id)
@@ -227,6 +235,7 @@ public client_putinserver(id)
 	if (id >= 1 && id < SN_SLOTS)
 	{
 		g_kits[id] = 0;
+		g_given[id] = false;
 	}
 }
 
@@ -262,7 +271,7 @@ standing(id)
 /// His kits back up to st_sentry_carry less his standing sentries, each new one at full health. How many were given.
 restock(id)
 {
-	if (!active() || id < 1 || id >= SN_SLOTS || !is_user_alive(id) || !is_engineer(id))
+	if (!active() || id < 1 || id >= SN_SLOTS || !is_user_alive(id) || !carries(id))
 	{
 		return 0;
 	}
@@ -276,13 +285,38 @@ restock(id)
 	return gave;
 }
 
-/// A spawn (ts_matchmode's arm): an Engineer's kits are given again (st_sentry_respawn_restock).
+/// A spawn (ts_matchmode's arm): an Engineer's or the commander's kits are given again (st_sentry_respawn_restock); one who is neither
+/// has none left from before.
 public tsm_armed(id)
 {
-	if (active() && get_pcvar_num(g_cv_restock))
+	if (!active() || id < 1 || id >= SN_SLOTS)
+	{
+		return;
+	}
+	g_given[id] = false;
+	if (!carries(id))
+	{
+		g_kits[id] = 0;
+		return;
+	}
+	if (get_pcvar_num(g_cv_restock))
 	{
 		restock(id);
+		g_given[id] = true;
 	}
+}
+
+/// The chair taken: its commander gets his kits at once, one time a life, so leaving the chair and taking it again gives nothing. The one
+/// who lost it keeps what he carries but cannot place it (carries) until he has the chair again; his standing sentries stay his.
+public st_commander_changed(side, now, old)
+{
+	if (!active() || now < 1 || now >= SN_SLOTS || !is_user_alive(now) || g_given[now] || is_engineer(now) || !carries(now)
+		|| !get_pcvar_num(g_cv_restock))
+	{
+		return;
+	}
+	restock(now);
+	g_given[now] = true;
 }
 
 /* ---- placing ------------------------------------------------------------------------------------------------------- */
@@ -323,9 +357,10 @@ place(id, side, const Float:org[3], Float:yaw, cost)
 	{
 		return 0;
 	}
-	if (!is_engineer(id))
+	if (!carries(id))
 	{
-		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No sentry", "", "Only a Combat Engineer carries sentry kits.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No sentry", "", get_pcvar_num(g_cv_cmdr)
+			? "Only a Combat Engineer or the commander places sentries." : "Only a Combat Engineer places sentries.");
 		return 0;
 	}
 	if (g_kits[id] <= 0)
@@ -933,10 +968,10 @@ public task_glow_off(task)
 	}
 }
 
-/// May id repair sentry t: its Engineer, or any Combat Engineer of its side.
+/// May id repair sentry t: its owner, or any Combat Engineer or the commander of its side.
 bool:may_repair(id, t)
 {
-	return is_user_alive(id) && side_of(id) == g_side[t] && (id == g_owner[t] || is_engineer(id));
+	return is_user_alive(id) && side_of(id) == g_side[t] && (id == g_owner[t] || carries(id));
 }
 
 /// turret_repair: st_sentry_repair health back, once every st_sentry_repair_cooldown seconds. Says how it went.
@@ -1151,7 +1186,7 @@ public nat_place(plugin, params)
 public nat_kits(plugin, params)
 {
 	new id = get_param(1);
-	return (active() && id >= 1 && id < SN_SLOTS && is_engineer(id)) ? g_kits[id] : 0;
+	return (active() && id >= 1 && id < SN_SLOTS && carries(id)) ? g_kits[id] : 0;
 }
 
 public nat_restock(plugin, params)

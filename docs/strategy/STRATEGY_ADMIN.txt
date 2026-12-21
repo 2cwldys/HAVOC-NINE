@@ -96,7 +96,8 @@ BUILDING
 THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
   st_sentry_carry 2, st_sentry_respawn_restock 1, st_sentry_hp 400, st_sentry_resist 0.5, st_sentry_range 1200,
   st_sentry_damage 16, st_sentry_rate 8.0, st_sentry_spread 1.5, st_sentry_repair 100, st_sentry_repair_cooldown 30,
-  st_sentry_torch_rate 40, st_sentry_scrap_below 25, st_sentry_scrap_refund 15, st_sentry_with_owner 1
+  st_sentry_torch_rate 40, st_sentry_scrap_below 25, st_sentry_scrap_refund 15, st_sentry_with_owner 1,
+  st_sentry_commander 1 (the commander places sentries whatever his class; 0: Combat Engineers only)
   The match mode's tsm_turret_* cvars do nothing on a Strategy map: the sentry is st_sentry's copy of that turret.
   st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
 

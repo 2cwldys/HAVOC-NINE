@@ -435,8 +435,13 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * KITS: an Engineer carries st_sentry_carry (2) sentry kits, given at each spawn (st_sentry_respawn_restock
     1) and at an Armory's restock, up to that many less the sentries he has standing. Placing one takes a
     kit, paid from the pool (st_cost sentry: 100), at most st_eng_turret_max (6) a side; there is no
-    once-a-round rule. A destroyed or scrapped sentry does not come back by itself. Only a Combat Engineer
-    carries kits: a commander of another class cannot place a sentry.
+    once-a-round rule. A destroyed or scrapped sentry does not come back by itself.
+  * THE COMMANDER (owner, 2026-12-21) carries and places kits too, whatever his class (st_sentry_commander 1), under
+    the same rules: kits at a spawn and at an Armory, the cost, the cap, E Repair on any sentry of his side, Pick up
+    and Scrap on his own. Taking the chair gives him his kits at once, one time a life (only with
+    st_sentry_respawn_restock 1). If he loses the chair and is no Engineer he can place nothing and gets no kits;
+    the ones he carried wait for the chair until his next spawn. Leaving the chair and taking it again gives none.
+    His standing sentries stay his and stand on; they go down when he dies (st_sentry_with_owner).
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
     cost and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
@@ -2870,6 +2875,8 @@ countdown.
   st_sentry_scrap_below        25     percent of its health below which Pick up is refused            live
   st_sentry_scrap_refund       15     percent of its cost Scrap gives back to the side's pool         live
   st_sentry_with_owner         1      1: it blows up when its Engineer dies (the match mode's rule)   live
+  st_sentry_commander          1      1: the commander carries and places sentry kits whatever his    live
+                                      class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live
   st_barricade_reach           2000   barricades within this of a held zone's centre                  live
   st_barricade_research_hp     0.5    extra barricade health from Reinforced Barricades               live

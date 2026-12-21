@@ -62,7 +62,7 @@ What each does:
    then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.
    E on it: Repair (+100, once every 30 s; its Engineer or any Engineer of the side), Pick up (its Engineer; back into his kits
    with its health; refused below 25%), Scrap (its Engineer; 15% of its cost back). Kits: 2 an Engineer, given at each spawn
-   and at an Armory less his standing sentries. Blows up when its Engineer dies. Cvars: STRATEGY.txt 18.5.
+   and at an Armory less his standing sentries; the commander has them too (st_sentry_commander 1). Blows up when its Engineer dies. Cvars: STRATEGY.txt 18.5.
  * TRANSPORTER PAD. The match mode's own (.transporter), placed by an Engineer through the kit, paid from the pool.
  * Neither counts toward the "every enemy building" win goal.
 

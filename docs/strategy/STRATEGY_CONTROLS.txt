@@ -105,7 +105,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .request <design>         ask for a vehicle (apc, light, tank, heavy, buggy, artillery, walker, a library name;
                             alone: the list)
   .build                    the construction kit's menu (same as the kit's left mouse)
-  .turret                   the sentry's ghost (Engineer with a kit): left click places, right click or R turns 15
+  .turret                   the sentry's ghost (Engineer or commander, with a kit): left click places, right click or R turns 15
                             degrees, E puts it away
   .transporter              the transporter pad's ghost and its placing menu (Engineer)
   .pickup                   pick up your own sentry you aim at (refused below 25% health); a pad you stand by
