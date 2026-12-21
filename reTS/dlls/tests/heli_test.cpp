@@ -601,6 +601,7 @@ static void TestVehicles()
 	printf("  down onto the truck: %s at %.1f, landed at %.0f, struck %.0f\n", p.b.grounded ? "down" : "NOT down", p.Height(), p.all.landed, p.all.struck);
 	Expect(p.b.grounded && fabsf(p.Height() - truck.height) < 2, "it comes down on a truck's roof and stands there, not through it");
 	Expect(p.all.struck == 0, "and that is a landing, not a wall struck");
+	Expect(p.all.landed > 0 && p.all.landed < S.landSafe, "slowed by the flare over the roof (it saw only the map's ground, and came down at the full sink)");
 	// low and level into the tank's flank
 	Pilot q(&map);
 	q.Hover(60);

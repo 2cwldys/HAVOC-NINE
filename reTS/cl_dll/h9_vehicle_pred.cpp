@@ -70,13 +70,29 @@ int VehicleOfPhysent(const physent_t* pe, bool* wreck)
 	return TYPE_NONE;
 }
 
+// A physent that is a Strategy building, frame or barricade with its footprint (the server sends it in the entity's startpos: half
+// its length, half its width, its height; dlls/client.cpp AddToFullPack). False: none.
+bool FootprintOf(const physent_t* pe, float foot[3])
+{
+	if (pe->player || pe->solid == SOLID_NOT || strncmp(pe->name, "models/h9/strategy/st_", 22) != 0)
+		return false;
+	cl_entity_t* e = gEngfuncs.GetEntityByIndex(pe->info);
+	if (!e || !(e->curstate.startpos[0] > 0 && e->curstate.startpos[1] > 0 && e->curstate.startpos[2] > 0))
+		return false;
+	for (int i = 0; i < 3; i++)
+		foot[i] = e->curstate.startpos[i];
+	return true;
+}
+
 // pmove's traces. The filters are plain functions: the vehicle they leave out is s_iEnt.
 int LeaveOutThings(physent_t* pe)
 {
 	// his own vehicle (where the last packet had it), and men on foot: players and monsters stop no vehicle (the server pushes
 	// them aside or runs them over, h9_vehicle.cpp); nor any other vehicle or wreck: those are met hull against hull (Others),
 	// as the server meets them (mp.dll change 140, client.dll item 260)
-	return (pe->info == s_iEnt || pe->player != 0 || pe->movetype == MOVETYPE_STEP || VehicleOfPhysent(pe, nullptr) != TYPE_NONE) ? 1 : 0;
+	// nor a building met by its footprint (client.dll item 264)
+	float foot[3];
+	return (pe->info == s_iEnt || pe->player != 0 || pe->movetype == MOVETYPE_STEP || VehicleOfPhysent(pe, nullptr) != TYPE_NONE || FootprintOf(pe, foot)) ? 1 : 0;
 }
 int LeaveOutAllButMap(physent_t* pe)
 {
@@ -152,6 +168,12 @@ int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const V3& at, 
 
 // Whether a physent is a vehicle or a vehicle's wreck (the helicopter's prediction leaves them to Others; client.dll item 263).
 bool H9VehPred_IsVehicle(const physent_t* pe) { return VehicleOfPhysent(pe, nullptr) != TYPE_NONE; }
+// Whether a physent is a building met by its footprint (Others has it; the helicopter's traces leave it out)
+bool H9VehPred_IsFootprinted(const physent_t* pe)
+{
+	float foot[3];
+	return FootprintOf(pe, foot);
+}
 
 // The map's set pieces the server's step meets as hulls (h9_vehicle_move.h PropOther; client.dll item 262): every entity in this
 // frame's packet whose model is one of the table's (st_prop's wrecks, girders and slabs, the tank traps), found twice a second.
@@ -192,6 +214,21 @@ int H9VehPred_Others(struct playermove_s* pm, int self, const V3& at, float reac
 	if (max > MAX_OTHERS)
 		max = MAX_OTHERS;
 	int n = H9VehPred_OthersOfVehicles(pm, self, at, reach, out, max);
+	// the buildings, frames and barricades by their footprints, from this frame's physents (client.dll item 264)
+	for (int i = 0; pm && i < pm->numphysent && n < max; i++)
+	{
+		const physent_t* pe = &pm->physents[i];
+		float foot[3];
+		Other o;
+		if (pe->info == self || !FootprintOf(pe, foot))
+			continue;
+		const float angles[3] = {pe->angles[0], pe->angles[1], pe->angles[2]};
+		if (!BuildingOther(Make(pe->origin[0], pe->origin[1], pe->origin[2]), angles, foot, pe->info, o))
+			continue;
+		const float d = sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y));
+		if (d <= reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth) && fabsf(o.origin.z - at.z) <= 512.0f)
+			out[n++] = o;
+	}
 	ListStatics();
 	for (int i = 0; i < s_nStatics && n < max; i++)
 	{

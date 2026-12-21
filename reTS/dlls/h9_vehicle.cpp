@@ -736,15 +736,33 @@ static void ListVehicle(CBaseEntity* pVehicle)
 
 static int OthersOfVehicles(const CBaseEntity* self, const V3& at, float reach, Other* out, int max);
 
+// A Strategy building, frame or barricade the vehicles meet by its footprint (st_build's pev vuser1), not by its box square to the
+// map: solid, standing (no wreck), an st_building or the MG Tower's turret.
+bool H9Veh_Footprinted(const edict_t* e)
+{
+	if (!e || e->free || e->v.solid == SOLID_NOT || !(e->v.vuser1.x > 0 && e->v.vuser1.y > 0 && e->v.vuser1.z > 0))
+		return false;
+	const char* cls = STRING(e->v.classname);
+	return (!strcmp(cls, "st_building") && e->v.iuser2 != 3) || !strcmp(cls, "turret");
+}
+
+// The engine's filter (ts_worldgun.cpp ShouldCollide) for what a trace touches: a vehicle's or the helicopter's step's own traces pass
+// through a footprinted building (the step meets its footprint, Others); everything else meets its box as ever.
+bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther)
+{
+	return s_pTracing && pentOther && pentOther == s_pTracing->edict() && H9Veh_Footprinted(pentTouched);
+}
+
 // The map's set pieces as hulls (h9_vehicle_move.h PropOther; mp.dll change 144): every st_prop of the table and every standing tank
-// trap (st_building of kind 8, not a wreck), found once a second over all the edicts (they hardly change).
+// trap (st_building of kind 8, not a wreck); and every solid building, frame and barricade with its footprint (BuildingOther, st_build's
+// pev vuser1; mp.dll change 148). Found four times a second over all the edicts (a building goes up or comes down in that time).
 #define H9VEH_STATICS 512
 static Other s_statics[H9VEH_STATICS];
 static int s_nStatics = 0;
 static float s_staticsAt = -1;
 static void ListStatics()
 {
-	if (s_staticsAt >= 0 && gpGlobals->time >= s_staticsAt && gpGlobals->time < s_staticsAt + 1.0f)
+	if (s_staticsAt >= 0 && gpGlobals->time >= s_staticsAt && gpGlobals->time < s_staticsAt + 0.25f)
 		return;
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
@@ -756,6 +774,8 @@ static void ListStatics()
 		const char* cls = STRING(e->v.classname);
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
 		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))
+			s_nStatics++;
+		else if (H9Veh_Footprinted(e) && BuildingOther(W(e->v.origin), e->v.angles, e->v.vuser1, i, s_statics[s_nStatics]))
 			s_nStatics++;
 	}
 }

@@ -669,6 +669,8 @@ inline void PilotTraffic(Pilot& p, const Type& t, const Body& b, Sense& s, float
 		const Other& o = near[i];
 		if (o.man && (p.side == 0 || o.side != p.side))
 			continue;
+		if (Climbable(t, b, o))
+			continue; // a set piece it drives over
 		if (fabsf(o.origin.z - b.origin.z) > Max(t.height, o.height) + 48.0f)
 			continue; // on a bridge over it, in a ford under it
 		float xlo, xhi, ylo, yhi;

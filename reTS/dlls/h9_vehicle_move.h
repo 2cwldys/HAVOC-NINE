@@ -364,6 +364,39 @@ inline bool PropOther(const char* model, const V3& origin, const float angles[3]
 	return true;
 }
 
+// A Strategy building, frame or barricade (st_build: an st_building or the MG Tower's turret) as a hull: its footprint along its own
+// yaw (`foot`: half its length, half its width, its height, st_build's pev vuser1, sent to the clients in the entity's startpos by
+// client.cpp AddToFullPack), standing on the floor at `origin`. Its box square to the map (mins and maxs, what men meet) is the
+// footprint turned, fatter at a slant: the vehicles met that and sank into it as into each other's (mp.dll change 148).
+inline bool BuildingOther(const V3& origin, const float angles[3], const float foot[3], int ent, Other& o)
+{
+	if (!(foot[0] > 0 && foot[1] > 0 && foot[2] > 0))
+		return false;
+	o = Other();
+	o.origin = Make(origin.x, origin.y, origin.z - 2);
+	o.yaw = angles[1];
+	o.halfLength = foot[0];
+	o.halfWidth = foot[1];
+	o.height = foot[2] + 2;
+	o.mass = WRECK_MASS;
+	o.ent = ent;
+	o.wreck = true;
+	return true;
+}
+
+// A set piece low enough to drive over (no higher over the ground the hull stands on than it climbs): it is ground to the four points
+// (Settle), not a wall. A tank was stopped by a slab 24 high, which its tracks take as a kerb (mp.dll change 148).
+inline bool Climbable(const Type& t, const Body& b, const Other& o)
+{
+	return o.wreck && o.mass >= WRECK_MASS && o.origin.z + o.height <= b.origin.z + t.maxStep + 1;
+}
+// Whether a point across the floor lies on a hull's footprint.
+inline bool OnFootprint(const Other& o, float x, float y)
+{
+	const float c = cosf(o.yaw * RAD), s = sinf(o.yaw * RAD), dx = x - o.origin.x, dy = y - o.origin.y;
+	return fabsf(dx * c + dy * s) <= o.halfLength && fabsf(-dx * s + dy * c) <= o.halfWidth;
+}
+
 // The other vehicles near a body for one step (World::Others), kept through the step.
 struct Near
 {
@@ -391,6 +424,8 @@ inline bool MeetOthers(const Type& t, const Body& b, const V3& from, const V3& m
 	bool met = false;
 	for (int i = 0; i < near->n; i++)
 	{
+		if (Climbable(t, b, near->o[i]))
+			continue; // driven over
 		V3 n;
 		const float f = Sweep(a, move, HullOf(near->o[i]), n);
 		if (f >= 1 || f >= hit.fraction)
@@ -492,6 +527,8 @@ inline bool TurnBlocked(const Type& t, World& w, const Body& b, float newYaw, co
 		const Hull was = HullOf(t, b.origin, b.yaw), now = HullOf(t, b.origin, newYaw);
 		for (int i = 0; i < near->n; i++)
 		{
+			if (Climbable(t, b, near->o[i]))
+				continue;
 			const Hull o = HullOf(near->o[i]);
 			V3 out;
 			if (Depth(now, o, out) > Depth(was, o, out) + 0.01f)
@@ -536,6 +573,8 @@ inline void Unstick(const Type& t, World& w, Body& b, float dt, const Near* near
 	V3 push = Make(0, 0, 0);
 	for (int i = 0; i < near->n; i++)
 	{
+		if (Climbable(t, b, near->o[i]))
+			continue;
 		V3 out;
 		const float d = Depth(a, HullOf(near->o[i]), out);
 		if (d > 0)
@@ -630,7 +669,7 @@ inline void Nudge(const Type& t, World& w, Body& b, const V3& by, int pusher)
 }
 
 // Four traces down set the height, the pitch and the roll; with none on ground it falls. Returns how hard it landed (0: it did not).
-inline float Settle(const Type& t, World& w, Body& b, float dt)
+inline float Settle(const Type& t, World& w, Body& b, float dt, const Near* near = nullptr)
 {
 	float along[4], across[4];
 	GroundPoints(t, along, across);
@@ -645,6 +684,17 @@ inline float Settle(const Type& t, World& w, Body& b, float dt)
 		w.Line(Make(x, y, from), Make(x, y, from - t.maxStep - 2 - 72), false, tr);
 		touching[i] = tr.fraction < 1 && !tr.startSolid && !tr.allSolid;
 		ground[i] = touching[i] ? tr.end.z : b.origin.z;
+		// a set piece it drives over is ground under a point on it
+		for (int k = 0; near && k < near->n; k++)
+		{
+			const Other& o = near->o[k];
+			const float top = o.origin.z + o.height;
+			if (Climbable(t, b, o) && top <= from && (!touching[i] || top > ground[i]) && OnFootprint(o, x, y))
+			{
+				touching[i] = true;
+				ground[i] = top;
+			}
+		}
 	}
 	float floor = b.origin.z;
 	const int n = Floor(t, ground, touching, floor, b.toPitch, b.toRoll);
@@ -697,7 +747,7 @@ inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float t
 	w.Clear(b, dt);
 	Travel(t, w, b, dt, near);
 	w.Cleared();
-	Settle(t, w, b, dt);
+	Settle(t, w, b, dt, near);
 }
 
 // ---- the wire ----------------------------------------------------------------------------------------------------------------------

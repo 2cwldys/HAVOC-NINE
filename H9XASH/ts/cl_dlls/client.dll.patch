@@ -3213,3 +3213,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    selection's info box says "ENEMY BUILDING: ATTACK  SHIFT: QUEUE" (the row count is unchanged). tests\commander_test.cpp checks it.
    DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
    heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+264. The driver's and the pilot's prediction meet a turned building by its footprint, as the server does (2026-12-21; with mp.dll change
+   148; branch strategy-mode)
+   h9_vehicle_pred.cpp FootprintOf: a physent with an st_ model whose entity carries a footprint in its startpos (the server's, mp.dll
+   change 148) is left out of the vehicle step's traces and given to it as a hull (H9VehPred_Others), from this frame's physents;
+   h9_heli_pred.cpp leaves it out of the flight's traces too (H9VehPred_IsFootprinted). The shared step drives over low set pieces and
+   the flare sees roofs, as on the server.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

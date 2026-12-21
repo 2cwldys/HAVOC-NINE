@@ -1482,6 +1482,11 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 
 	memcpy(state->startpos, ent->v.startpos, 3 * sizeof(float));
 	memcpy(state->endpos, ent->v.endpos, 3 * sizeof(float));
+	// H9 Strategy: a building's footprint along its yaw (st_build's vuser1) rides its startpos, unused but by beams, so that the
+	// driver's client meets it as the server's vehicle step does (h9_vehicle_move.h BuildingOther; mp.dll change 148)
+	extern bool H9Veh_Footprinted(const edict_t* e);
+	if (H9Veh_Footprinted(ent))
+		memcpy(state->startpos, ent->v.vuser1, 3 * sizeof(float));
 
 	state->impacttime = ent->v.impacttime;
 	state->starttime = ent->v.starttime;

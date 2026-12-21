@@ -52,7 +52,7 @@ int LeaveOutAllButMapAndBuildings(physent_t* pe)
 		return 0;
 	if (pe->player || pe->solid == SOLID_NOT || strncmp(pe->name, "models/h9/strategy/st_", 22) != 0)
 		return 1;
-	return H9VehPred_IsVehicle(pe) ? 1 : 0;
+	return H9VehPred_IsVehicle(pe) || H9VehPred_IsFootprinted(pe) ? 1 : 0; // those two: hull against hull (Others)
 }
 
 struct PmWorld : World

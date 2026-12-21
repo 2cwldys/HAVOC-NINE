@@ -1032,6 +1032,15 @@ guesses.
   brushes. Its traces now meet them (it lands on a roof, a wall stops it, a tip strikes it); men, projectiles and the like are passed
   through (a second try with the one met out), and the vehicles are met hull against hull as before. Its pilot's client leaves in the
   same boxes (physents with an st_ model that is no vehicle's).
+  BUILDINGS BY THEIR FOOTPRINT, LOW SET PIECES DRIVEN OVER, THE FLARE OVER ROOFS (mp.dll change 148, client.dll item 264): a building,
+  frame or barricade turns in 15-degree steps, and its box square to the map (what men meet) is the turned footprint's, fatter at a
+  slant; the vehicles met that box and could sink into it as they did into each other's. The vehicle's and the helicopter's steps now
+  leave every solid st_building and MG Tower out of their own traces (ts_worldgun.cpp ShouldCollide asks h9_vehicle.cpp) and meet it as
+  its footprint along its yaw (st_build's pev vuser1; sent to the clients in the entity's startpos, which only beams use). A set piece
+  no higher over the ground the hull stands on than the hull climbs (a slab 24 high to a tank) is ground to the four points, not a wall,
+  as a kerb is; the APC (22) is still stopped by it. The helicopter's flare and its standing check see the roofs of the vehicles, wrecks
+  and buildings under it (it came down onto a truck at the full sink: 315 a second, now 196). Tests: vehicle_move_test.cpp TestProps
+  (a slab, a building turned 45 degrees), heli_test.cpp TestVehicles.
 
 8.10.4 Networking
   Skins (side, damage, tread phase: at most 20 changes a second), the controllers (turret, gun, steering)

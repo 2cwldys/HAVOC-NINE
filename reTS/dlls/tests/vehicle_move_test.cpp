@@ -735,6 +735,54 @@ static void TestHulls()
 // The map's set pieces (mp.dll change 144): a wreck stood by the map is a hull to the step, not a model it drives through.
 static void TestProps()
 {
+	// a slab 24 high across the way: the tank (it climbs 28) drives over it, the APC (22) is stopped (mp.dll change 148)
+	{
+		const char* slab = "models/h9/strategy/st_slab_a.mdl";
+		const int types[2] = {TYPE_TANK, TYPE_APC};
+		for (int k = 0; k < 2; k++)
+		{
+			const Type& t = TypeOf(types[k]);
+			Map m;
+			Other o;
+			const float flat[3] = {0, 90, 0};
+			PropOther(slab, Make(800, 0, 0), flat, 9, o);
+			m.others.push_back(o);
+			Body b;
+			Place(t, m, b, Make(0, 0, 0), 0);
+			float highest = 0;
+			for (int i = 0; i < 700; i++)
+			{
+				DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false), TypeTop(t), 0.01f);
+				highest = Max(highest, b.origin.z);
+			}
+			char what[200];
+			if (k == 0)
+				snprintf(what, sizeof(what), "a tank drives over a slab 24 high, a kerb to its tracks (on it at %.0f, past it to x %.0f)", highest, b.origin.x);
+			else
+				snprintf(what, sizeof(what), "an APC (it climbs 22) is stopped by it (at x %.0f)", b.origin.x);
+			Expect(k == 0 ? (highest > 20 && b.origin.x > 1100) : (b.origin.x < 800 && m.struck > 0), what);
+		}
+	}
+	// a building turned 45 degrees is its footprint, not the fatter box square to the map round it (mp.dll change 148)
+	{
+		const Type& t = TypeOf(TYPE_TANK);
+		Map m;
+		Other o;
+		const float turned[3] = {0, 45, 0}, foot[3] = {64, 64, 100};
+		Expect(BuildingOther(Make(700, 0, 0), turned, foot, 9, o) && o.wreck && fabsf(o.halfLength - 64) < 0.01f, "a building is a hull of its footprint at its yaw");
+		m.others.push_back(o);
+		Body b;
+		Place(t, m, b, Make(0, 0, 0), 0);
+		for (int i = 0; i < 400; i++)
+			DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false), TypeTop(t), 0.01f);
+		// its corner points at the tank: the hull meets it at 700 - 64 x 1.414 = 609.5, the box square to the map at 636 - 91 = 609.5 too,
+		// but off the corner's line the box stands out by up to 27: the tank, 85 to each side, stops at the corner itself
+		const float nose = b.origin.x + t.length / 2;
+		char what[160];
+		snprintf(what, sizeof(what), "a tank driven at a building turned 45 degrees stops at its corner (nose at %.0f), never in it", nose);
+		V3 out;
+		Expect(nose > 700 - 91 - 6 && Depth(HullOf(t, b.origin, b.yaw), HullOf(o), out) < 1.5f, what);
+	}
 	char what[200];
 	Other o;
 	const float upright[3] = {0, 30, 0}, side[3] = {0, 120, 90};

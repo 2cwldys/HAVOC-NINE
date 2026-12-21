@@ -29,3 +29,4 @@ int H9VehPred_OthersOfVehicles(struct playermove_s* pm, int self, const h9veh::V
 // whether a physent is a vehicle or a vehicle's wreck, by its model's name
 struct physent_s;
 bool H9VehPred_IsVehicle(const struct physent_s* pe);
+bool H9VehPred_IsFootprinted(const struct physent_s* pe); // a Strategy building met by its footprint (client.dll item 264)

@@ -289,15 +289,40 @@ inline float ClearOf(const Spec& s, World& w, const V3& foot, V3& normal)
 // The height of the skids over the ground under the middle, -1 when there is none within the cushion's reach; `normal` is that
 // ground's. `least`: how far the lowest of the body's boxes still has to come down (the nose's or the boom's may be over a roof
 // the middle has beside it): what the assist flies by near the ground, so that no part of it meets anything at full sink.
-inline float HeightOver(const Spec& s, World& w, const Body& b, V3& normal, float& least)
+// A roof under a point: the nearest top of the vehicles, wrecks and buildings in `near` whose footprint the point is over (mp.dll
+// change 148: the flare looked at the map alone, and it came down onto a truck at the full sink). -1 none within the cushion.
+inline float RoofUnder(const Spec& s, const V3& foot, const Near* near)
 {
-	const float under = ClearOf(s, w, b.origin, normal);
+	float best = -1;
+	for (int i = 0; near && i < near->n; i++)
+	{
+		const Other& o = near->o[i];
+		const float roof = o.origin.z + o.height, clear = foot.z - roof;
+		if (clear < -4 || clear > s.cushionHeight || !OnFootprint(o, foot.x, foot.y))
+			continue;
+		if (best < 0 || clear < best)
+			best = Max(0, clear);
+	}
+	return best;
+}
+inline float Nearer(float a, float b) { return a < 0 ? b : (b < 0 ? a : (a < b ? a : b)); }
+
+inline float HeightOver(const Spec& s, World& w, const Body& b, V3& normal, float& least, const Near* near = nullptr)
+{
+	float under = ClearOf(s, w, b.origin, normal);
+	const float roof = RoofUnder(s, b.origin, near);
+	if (roof >= 0 && (under < 0 || roof < under))
+	{
+		under = roof;
+		normal = Make(0, 0, 1);
+	}
 	least = under;
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	for (int i = 1; i < s.nProbes && i < MAX_PROBES; i++)
 	{
 		V3 n;
-		const float clear = ClearOf(s, w, Add(Add(b.origin, Apply(rot, s.probes[i])), Make(0, 0, -32)), n); // the box's underside
+		const V3 foot = Add(Add(b.origin, Apply(rot, s.probes[i])), Make(0, 0, -32)); // the box's underside
+		const float clear = Nearer(ClearOf(s, w, foot, n), RoofUnder(s, foot, near));
 		if (clear >= 0 && (least < 0 || clear < least))
 			least = clear;
 	}
@@ -313,7 +338,7 @@ inline bool Stands(const Spec& s, int which, const V3& up, const V3& n)
 
 // The travel: the body's boxes swept along the move, up to what they meet and then along it (three times at most). A probe that
 // starts in something is left out of that sweep, so that a body turned into a wall can leave it.
-inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool& floorHit, V3& floorNormal)
+inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool& floorHit, V3& floorNormal, const Near* near)
 {
 	floorHit = false;
 	V3 left = Mul(b.vel, dt);
@@ -322,8 +347,6 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 	// the ground vehicles and wrecks near it, met hull against hull (h9_vehicle_move.h Sweep): the cabin's box at its heading, from
 	// the skids to the top of the cabin (the map's traces leave the vehicles out)
 	const Type& self = TypeOf(TYPE_HELI);
-	Near list;
-	const Near* near = Gather(self, w, b.origin, Len(left), list);
 	for (int bump = 0; bump < 3; bump++)
 	{
 		const float length = Len(left);
@@ -450,9 +473,12 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	}
 	const float power = RotorLift(s, b.rotor);
 
+	// the vehicles, wrecks and buildings near it (the travel meets them, the flare sees their roofs)
+	Near list;
+	const Near* near = Gather(TypeOf(TYPE_HELI), w, b.origin, Len(b.vel) * dt + 64.0f, list);
 	V3 ground;
 	float least;
-	const float height = HeightOver(s, w, b, ground, least);
+	const float height = HeightOver(s, w, b, ground, least, near);
 	const float c = cosf(b.yaw * RAD), sn = sinf(b.yaw * RAD);
 	const V3 ahead = Make(c, sn, 0), side = Make(-sn, c, 0); // level, along the nose and to its left
 	const float vAhead = Dot(b.vel, ahead), vSide = Dot(b.vel, side);
@@ -563,7 +589,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 
 	bool floorHit = false;
 	V3 floorNormal = Make(0, 0, 1);
-	Travel(s, w, b, dt, ev, floorHit, floorNormal);
+	Travel(s, w, b, dt, ev, floorHit, floorNormal, near);
 	Tips(s, w, b, dt, ev);
 	if (floorHit && in.up <= 0)
 		b.collective = b.collective < hover * 0.5f ? b.collective : hover * 0.5f; // down: the blades are dropped, so that it stays down
@@ -587,6 +613,18 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 				if (into > 0)
 					b.vel = Add(b.vel, Mul(tr.normal, into));
 			}
+		}
+	}
+	// standing on a roof (a vehicle's, a wreck's, a building's): the same, against the hulls it travels among
+	if (!floorHit && near && b.vel.z <= 1)
+	{
+		const float roof = RoofUnder(s, b.origin, near);
+		const V3 over = Apply(Rotation(b.pitch, b.yaw, b.roll), Make(0, 0, 1));
+		if (roof >= 0 && roof < 1.5f + SKIN && Stands(s, 0, over, Make(0, 0, 1)) && -b.vel.z < s.standSpeed)
+		{
+			floorHit = true;
+			if (b.vel.z < 0)
+				b.vel.z = 0;
 		}
 	}
 	b.grounded = floorHit;

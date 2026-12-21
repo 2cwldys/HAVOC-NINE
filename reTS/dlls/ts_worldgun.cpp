@@ -412,8 +412,11 @@ void CTSAmmoPack::WaitTouch(CBaseEntity *pOther)
 // ShouldCollide virtual decides, unless it is being removed (FL_KILLME); either edict may be NULL (the
 // engine passes a trace's NULL passedict), and then it collides.
 //============================================================================
+bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther); // h9_vehicle.cpp (mp.dll change 148)
 extern "C" int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)
 {
+	if (H9Veh_StepPasses(pentTouched, pentOther))
+		return 0; // a vehicle's step meets a Strategy building by its footprint, not its box square to the map
 	CBaseEntity *pTouched = pentTouched ? CBaseEntity::Instance(pentTouched) : NULL;
 	CBaseEntity *pOther = pentOther ? CBaseEntity::Instance(pentOther) : NULL;
 	if (pTouched && !(pTouched->pev->flags & FL_KILLME))

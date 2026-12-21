@@ -1679,3 +1679,17 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    that a column sent to one place parks behind its head (change 141) now asks that the one standing in the way is its own side's, and
    within two lengths more than its arrival of the way's end (three before). dlls/h9_vehicle_drive.h; vehicle_drive_test 75 pass.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+148. Strategy's vehicles meet a turned building by its footprint, drive over low set pieces; the helicopter's flare sees roofs
+   (2026-12-21; docs\STRATEGY.txt 8.10.3; with client.dll item 264; branch strategy-mode)
+   Buildings, frames and barricades turn in 15-degree steps; their box square to the map holds the turned footprint and is fatter at a
+   slant, and the vehicles met it as they had met each other's (stopping short, rays started inside it seeing nothing). dlls/h9_vehicle.cpp
+   H9Veh_Footprinted, H9Veh_StepPasses (asked by dlls/ts_worldgun.cpp ShouldCollide): the vehicle's and the helicopter's step traces
+   pass every solid st_building (not a wreck) and the MG Tower's turret with st_build's footprint (pev vuser1), and ListStatics gives
+   them to the step as hulls (h9_vehicle_move.h BuildingOther), four times a second. dlls/client.cpp AddToFullPack sends the footprint
+   in the entity's startpos (beams' alone till now) for the driver's client. h9_vehicle_move.h Climbable: a set piece no higher over the
+   ground the hull stands on than it climbs is ground to Settle's four points, not a wall (a tank was stopped by a 24-high slab).
+   h9_heli_move.h RoofUnder: the flare (HeightOver) and the standing check see the roofs under it of the vehicles, wrecks and buildings
+   it travels among (one Gather a part). Tests: vehicle_move_test 327, heli_test 142 (down onto a truck at 196 a second, under the 300 it
+   takes unhurt; it was 315), vehicle_drive_test 75, vehicle_test 289.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
