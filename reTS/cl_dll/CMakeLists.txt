@@ -185,6 +185,8 @@ target_sources(client PRIVATE
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_sttab.cpp
+	h9_cmdui.cpp
+	h9_cmdui_engine.cpp
 	h9_stnote.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
@@ -356,6 +358,10 @@ target_sources(client PRIVATE
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
 	h9_sttab.h
+	h9_cmdui.h
+	h9_cmdui_engine.h
+	h9_cmdui_icons.h
+	h9_cmdui_kit.h
 	h9_sttab_model.h
 	h9_sttab_ui.h
 	h9_stnote.h
@@ -614,6 +620,11 @@ add_executable(stfx_test EXCLUDE_FROM_ALL
 	h9_strategy_draw.h)
 target_include_directories(stfx_test PRIVATE . ../dlls)
 
+# The Strategy UI v2's design sheet drawn by the game's own UI code over a CPU stand-in for TriAPI (h9_cmdui*.h, tests\cmdui_raster.h):
+#   cmake --build <dir> --target render_cmdui --config Release, then render_cmdui <fonts folder> <out.ppm> [plain]
+add_executable(render_cmdui EXCLUDE_FROM_ALL tests/render_cmdui.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_cmdui.h h9_cmdui_kit.h h9_cmdui_icons.h)
+target_include_directories(render_cmdui PRIVATE .)
+set_target_properties(render_cmdui PROPERTIES CXX_STANDARD 17)
 # The Strategy tablet's model, clicks, keys and layout (h9_sttab_model.h, h9_sttab_ui.h), and its previews with the Strategy E context menus:
 #   cmake --build <dir> --target sttab_test render_sttab --config Release, then run sttab_test, and render_sttab <folder> (tools\render_arpinv.py <folder>)
 add_executable(sttab_test EXCLUDE_FROM_ALL tests/sttab_test.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_stfx_calc.h)

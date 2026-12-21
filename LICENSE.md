@@ -149,7 +149,8 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `rust-blender-mcp-Apache-2.0.txt` | rust-blender-mcp, the Blender MCP server (git submodule of EL4CTEO/rust-blender-mcp, at `rust-blender-mcp/`) | Apache License 2.0 |
 | `sculta-GPLv3.txt` | sculta, a code-driven hard-surface modelling engine kept for later gear and props (git submodule of wrong-nebula/sculta, at `sculta/`) | GPLv3 |
 | `lmstudio-mcp-NOTICE.txt` | the local agent scripts (`agents/lmstudio-mcp/`): the npm packages their installer fetches, and LM Studio itself, which that installer offers to download from [lmstudio.ai](https://lmstudio.ai/) under its own [app terms](https://lmstudio.ai/app-terms) | MIT and Apache License 2.0 for the packages; LM Studio is not part of this repository and keeps its own terms |
-| `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site | SIL Open Font License 1.1 |
+| `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site; and the same three in the game, the .ttf files Strategy mode's screens are drawn in (`H9XASH/ts/resource/fonts/h9ui/`, from `xash3d-h9-patches/overlay/ts/resource/fonts/h9ui/`; Orbitron Bold from The League of Moveable Type, whose licence text sits beside it) | SIL Open Font License 1.1 |
+| `stb_truetype-MIT-or-PublicDomain.txt` | stb_truetype 1.26 by Sean Barrett, the TrueType rasteriser that bakes Strategy's glyph atlases (`reTS/cl_dll/third_party/stb_truetype.h`, built into client.dll) | MIT or public domain (either) |
 | `Asset-PPSh-41-ATTRIBUTION.txt` | PPSh-41 weapon models (zillious) | Creative Commons, attribution |
 | `Asset-LaserRifle-ATTRIBUTION.txt` | laser rifle weapon models (Jett Spaulding) | Creative Commons, attribution |
 | `MasterSwordClassic-BerntA-GPLv3.txt` | Master Sword Classic's source as published by BerntA, from which msscript's code is copied (`msscript/`) | GPLv3 |
@@ -193,6 +194,8 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 - **The website's fonts** (Orbitron, Rajdhani and Share Tech Mono, `havoc9.org/assets/fonts/`) are under the SIL Open Font License 1.1. It lets
   them be bundled and redistributed with software as separate files, and that is how they are used: data served beside the site, not part of
   its GPLv3 code, and not relicensed. Their license texts sit in that folder and in THIRD_PARTY_LICENSES/.
+  The game ships the same three faces the same way, as separate font files in `ts/resource/fonts/h9ui/` with their licence texts
+  beside them, read by client.dll at run time.
 - **Xash3D FWGS** (the engine) is a separate, nested project: see
   [H9XASH/ENGINE_UNLICENSED.md](H9XASH/ENGINE_UNLICENSED.md). The patches in `xash3d-h9-patches/` are patches to it.
 - **The Half-Life 1 SDK** is what the game libraries (`ts/dlls/mp.dll`, `ts/cl_dlls/client.dll`, built from `reTS/`) come

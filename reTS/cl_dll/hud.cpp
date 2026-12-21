@@ -40,6 +40,7 @@
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
+#include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
 #include "ms/implanthud.h" // H9 adventure: MSImplantHud_Init, the implant meters and the neural load bar
@@ -504,6 +505,7 @@ void CHud::Init()
 	GetClientVoiceMgr()->Init(&g_VoiceStatusHelper, (vgui::Panel**)&gViewPort);
 
 	m_Menu.Init();
+	H9CmdUi_Init(); // H9 Strategy UI v2: cl_h9_st_ui, cl_h9_st_uiscale (h9_cmdui_engine.cpp)
 	H9Vgui_Init(); // H9: server panels, the H9Vgui message and cl_h9_vgui (h9_vgui.cpp, H9 VGUI)
 	H9Tts_Init();  // H9: spoken chat, the H9Tts message, cl_h9_tts and cl_h9_tts_volume (h9_tts.cpp)
 	H9ArpHud_Init(); // H9: Apollo RP's HUD as panels, the H9ArpHud message and cl_h9_arphud* (h9_arphud.cpp)
@@ -589,6 +591,7 @@ void CHud::VidInit()
 	H9BodyLook_Clear();
 	extern void H9Gore_VidInit(); // h9_gore.cpp
 	H9Gore_VidInit();
+	H9CmdUi_Reset(); // H9 Strategy UI v2: the glyph atlases are baked again for the new level (their textures went with the last)
 	extern void H9Ragdoll_VidInit(); // h9_ragdoll.cpp
 	H9Ragdoll_VidInit();
 	m_scrinfo.iSize = sizeof(m_scrinfo);

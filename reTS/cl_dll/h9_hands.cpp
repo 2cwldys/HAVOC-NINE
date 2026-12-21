@@ -99,6 +99,18 @@ int H9Render_MakeTexture(const char* name, int width, int height, const void* rg
 	return s_api != nullptr && s_api->GL_CreateTexture != nullptr ? s_api->GL_CreateTexture(name, width, height, rgba, TF_HAS_ALPHA | (clamp ? TF_CLAMP : 0)) : 0;
 }
 
+// for the Strategy UI (h9_cmdui_engine.cpp): a picture with alpha, no mipmaps, clamped, so a glyph atlas stays crisp; 0 without the render interface
+int H9Render_MakeUiTexture(const char* name, int width, int height, const void* rgba)
+{
+	const int TF_CLAMP = 1 << 11;
+	return s_api != nullptr && s_api->GL_CreateTexture != nullptr ? s_api->GL_CreateTexture(name, width, height, rgba, TF_HAS_ALPHA | TF_CLAMP | TF_NOMIPMAP) : 0;
+}
+
+bool H9Render_Ready()
+{
+	return s_api != nullptr && s_api->GL_CreateTexture != nullptr && s_api->GL_Bind != nullptr;
+}
+
 bool H9Render_Bind(int texture)
 {
 	if (texture <= 0 || s_api == nullptr || s_api->GL_Bind == nullptr)
