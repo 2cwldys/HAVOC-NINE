@@ -128,6 +128,7 @@
 #define ST_TASK_FOES      72403
 #define ST_TASK_VOTEOPEN  72404
 #define ST_TASK_ENDHOLD   72405
+#define ST_TASK_VIEWDIST  72406   // st_viewdist changed: applied (apply_view_distance)
 #define ST_FOES_LEN       1536
 #define ST_VOTE_ITEMS     64        // most candidates a vote counts
 #define ST_CLASSES        16        // most classes st_class_cost names
@@ -159,6 +160,8 @@ new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe,
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
+new Float:g_map_zmax;      // the map's own sv_zmax before st_viewdist (apply_view_distance)
+new Float:g_viewdist_was;  // the st_viewdist last applied
 new g_cv_acid_every, g_cv_acid_for;
 new Float:g_storm_next, Float:g_storm_end;
 new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
@@ -579,6 +582,7 @@ public task_claim()
 	set_phase(ST_PHASE_LOBBY);
 	set_task(1.0, "task_tick", ST_TASK_TICK, "", 0, "b");
 	set_task(0.5, "task_foes", ST_TASK_FOES, "", 0, "b");
+	set_task(2.0, "task_viewdist", ST_TASK_VIEWDIST, "", 0, "b");
 	log_amx("[STRATEGY] %s is a Strategy map (build %s), respawns: %s.", g_mapname, ST_BUILD, g_resp_mode == ST_RESPAWN_TICKETS ? "tickets" : (g_resp_mode == ST_RESPAWN_FREE ? "free" : "credits"));
 }
 
@@ -587,17 +591,31 @@ public task_claim()
 apply_view_distance()
 {
 	new Float:vd = get_pcvar_float(g_cv_viewdist);
-	if (vd <= 0.0)
+	new Float:now = get_cvar_float("sv_zmax");
+	if (g_map_zmax <= 0.0)
 	{
-		return;
+		g_map_zmax = now;   // the map's own far clip (its MaxRange), kept so a farther st_viewdist can give it back
 	}
-	new Float:zmax = vd / 1.73;
-	new Float:was = get_cvar_float("sv_zmax");
-	if (was <= 0.0 || zmax < was)
+	g_viewdist_was = vd;
+	new Float:zmax = g_map_zmax;
+	if (vd > 0.0 && (zmax <= 0.0 || vd / 1.73 < zmax))
+	{
+		zmax = vd / 1.73;
+	}
+	if (zmax > 0.0 && zmax != now)
 	{
 		set_cvar_float("sv_zmax", zmax);
 	}
-	log_amx("[STRATEGY] the view distance: %.0f (sv_zmax %.0f, the map's %.0f).", vd, get_cvar_float("sv_zmax"), was);
+	log_amx("[STRATEGY] the view distance: %.0f (sv_zmax %.0f, the map's %.0f).", vd, get_cvar_float("sv_zmax"), g_map_zmax);
+}
+
+/// st_viewdist changed during the match (an admin, a vote, a test): applied at once, nearer or farther (never past the map's own).
+public task_viewdist()
+{
+	if (g_active && get_pcvar_float(g_cv_viewdist) != g_viewdist_was)
+	{
+		apply_view_distance();
+	}
 }
 
 /// st_respawn_mode: credits (also anything it does not know), tickets or free.

@@ -3171,7 +3171,8 @@ loads if it can.
     edge shows (client.dll item 340). A Strategy map's haze FOLLOWS st_viewdist both ways: a map haze that ends nearer is
     pushed out to it (its start in the same proportion; a storm's fog never is), so 90,000 is a long clear view with the haze at
     its edge. A player's cl_h9_viewdist (Video options) can only shorten it.
-  * A map picks its own with a line in its mapconfig (mapconfigs\<map>.cfg): st_viewdist 45000, 60000, 90000.
+  * A map picks its own with a line in its mapconfig (mapconfigs\<map>.cfg): st_viewdist 45000, 60000, 90000. A change
+    during the match (an admin's st_viewdist) is applied within 2 seconds, nearer or farther, never past the map's own far clip.
     The options measured on h9_st_rustwater are in STRATEGY_FIX_LOG #23 (fps and epoly for each).
   * The renderer leaves out what the haze hides (h9_r_fogcull), the smallest far models (h9_r_studio_minpx) and,
     with the new renderer, far lamps' shadow maps (h9_nr_shadow_dist); engine-h9-farcull.patch.

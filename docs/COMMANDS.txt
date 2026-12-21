@@ -8281,7 +8281,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       the map's own far clip is farther, and the
                                       clients' haze ends there (client.dll item
                                       340); 0 the map's own. A mapconfig may set
-                                      it (docs\STRATEGY.txt 20.4)
+                                      it; a change in play is applied within 2 s,
+                                      both ways (docs\STRATEGY.txt 20.4)
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees
