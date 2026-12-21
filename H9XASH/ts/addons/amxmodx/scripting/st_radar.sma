@@ -148,6 +148,10 @@ public plugin_precache()
 public plugin_natives()
 {
 	set_native_filter("native_filter");
+	register_native("st_side_sees", "nat_side_sees");
+	register_native("st_side_sees_vehicle", "nat_side_sees_vehicle");
+	register_native("st_side_knows_building", "nat_side_knows_building");
+	register_native("st_side_knows_truck", "nat_side_knows_truck");
 }
 
 // st_api.inc's natives (when ts_strategy is not loaded) and the ones it does not have yet: unbound, they answer 0.
@@ -1214,4 +1218,57 @@ spot_objects()
 			g_truck_known |= 1 << other;
 		}
 	}
+}
+
+/* ---- what a side knows, for the plugins that decide for it (the AI commander, 3.8): exactly what its radar shows ---- */
+
+public nat_side_sees(plugin, params)
+{
+	new side = get_param(1), p = get_param(2);
+	if ((side != 1 && side != 2) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
+	{
+		return 0;
+	}
+	new ps = side_of(p);
+	if (ps == side)
+	{
+		return 1;
+	}
+	return (ps == 3 - side && g_seen[p] >= 0.0 && get_gametime() - g_seen[p] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
+}
+
+public nat_side_sees_vehicle(plugin, params)
+{
+	new side = get_param(1), h = get_param(2);
+	if ((side != 1 && side != 2) || h < 1 || h > ST_VEH_MAX)
+	{
+		return 0;
+	}
+	new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
+	if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive)
+	{
+		return 0;
+	}
+	return (vside == side || (g_vseen[h][side] > 0.0 && get_gametime() - g_vseen[h][side] <= get_pcvar_float(g_cv_spot_hold))) ? 1 : 0;
+}
+
+public nat_side_knows_building(plugin, params)
+{
+	new side = get_param(1), b = get_param(2);
+	if ((side != 1 && side != 2) || b < 1 || b > MAX_BUILD)
+	{
+		return 0;
+	}
+	new ent, bst = building_state(b, ent);
+	if (!bst)
+	{
+		return 0;
+	}
+	return (((bst >> 8) & 3) == side || (g_bknown[b] & (1 << side))) ? 1 : 0;
+}
+
+public nat_side_knows_truck(plugin, params)
+{
+	new side = get_param(1);
+	return ((side == 1 || side == 2) && (g_truck_known & (1 << side))) ? 1 : 0;
 }

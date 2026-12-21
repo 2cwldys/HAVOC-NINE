@@ -154,6 +154,24 @@ native bool:st_is_commander(id);
  */
 native st_commander_set(side, id);
 
+/** Whether anybody commands a side: a human, or the AI commander (3.8). The pool is frozen only while nobody does. */
+native bool:st_commander_present(side);
+
+/** What to call a side's commander: his name, "AI Commander", or "" for an empty chair. 1 when somebody commands. */
+native st_commander_name(side, name[], len);
+
+/** Whether the AI commander (3.8) holds a side's chair. st_commander(side) is 0 then: the AI is no player. */
+native bool:st_ai_commander(side);
+
+/** Puts the AI into a side's chair or out of it (an admin, a test), from the vote to the end of play. 1 when it is done. */
+native st_ai_commander_set(side, bool:on);
+
+/** st_pool_spend for the AI's side: in play, the AI in the chair, st_respawn_reserve kept. 1 when the credits were taken. */
+native st_ai_spend(side, amount);
+
+/** Candidate index (0 and up) of a side's open vote: id his player id, 0 for the AI commander; votes so far. 0 past the last one. */
+native st_vote_candidate(side, index, &id, name[], len, &votes);
+
 /* ---- natives: the credit pool and the tickets (STRATEGY.txt 4.3, 4.4) ------------------------ */
 
 /** The credits side 1 or 2 has. */
@@ -371,6 +389,9 @@ forward st_phase_changed(old, now);
 
 /** Side 1's or 2's commander changed: now the new one (0: an empty chair), old the one before (0: none). By a vote, .command, .resign, a mutiny, a leave or an admin. */
 forward st_commander_changed(side, now, old);
+
+/** The AI took a side's commander's chair (on 1) or left it (0). */
+forward st_ai_commander_changed(side, on);
 
 /** A side's credit pool changed by delta, to pool. */
 forward st_pool_changed(side, pool, delta);
@@ -864,5 +885,73 @@ native st_sentry_is(ent);
 
 /** A stroke of the Sapper's Torch on a sentry (st_tools): its repair, by anyone of its side. 1 when it counted. */
 native st_sentry_torch(id, ent);
+
+#endif
+
+/* =================================================================================================================== */
+/* ---- THE AI COMMANDER'S BLOCK (STRATEGY.txt 3.8): its hands, and tables read as data. Each native is registered by the plugin named. */
+/* =================================================================================================================== */
+
+// st_aicmdr.amxx plays the chair the AI holds through these. The st_ai_* ones answer a refusal for a side whose chair the AI does not
+// hold, and keep every rule, price and limit of a human commander.
+
+#if !defined ST_CORE
+
+/** st_radar: whether a side sees a player now (its own always; an enemy spotted within st_spot_hold), an enemy vehicle (st_vehicles' handle),
+ * whether it has found an enemy building (the core's handle) or the enemy's command truck. What its radar shows, nothing more. */
+native bool:st_side_sees(side, player);
+native bool:st_side_sees_vehicle(side, handle);
+native bool:st_side_knows_building(side, building);
+native bool:st_side_knows_truck(side);
+
+/** st_build: may the AI's side place a kind (ST_KIND_*) here; commit: the frame stands and is paid. ST_PLACE_OK or the first refusal. */
+native st_ai_place(side, kind, const Float:origin[3], Float:yaw, bool:commit);
+
+/** st_build: starts a research item (ST_RES_*) for the AI's side. ST_PLACE_OK, _CREDITS, or _NEEDS. */
+native st_ai_research(side, item);
+
+/** st_build: deploys the AI side's command truck where it stands, or packs it up. ST_TDEP_OK, or why not. */
+native st_ai_truck(side, bool:deploy);
+
+/** st_build: the bot that may take the command truck's wheel while the AI commands (0 nobody). */
+native st_ai_truck_driver(side, id);
+
+/** st_build: a building kind's name, price, cap (0 none) and half length and width. 0 for no such kind. */
+native st_build_kind(kind, name[], len, &cost, &cap, &Float:hx, &Float:hy);
+
+/** st_build: how many of a kind a side has standing (frames too); frames: how many frames it has in all. */
+native st_build_count(side, kind, &frames);
+
+/** st_build: a research item's name, price, seconds and the item it needs (0 none). 1; -1 for one not offered; 0 past the last. */
+native st_research_item(item, name[], len, &cost, &secs, &need);
+
+/** st_squads: a squad for the AI's side. ST_SQUAD_OK, or why not. */
+native st_ai_squad(side);
+
+/** st_squads: squad soldiers alive, squads queued, the soldiers' cap (0: squads are off), a squad's price and size. */
+native st_squad_state(side, &alive, &queued, &most, &cost, &size);
+
+/** st_factory: how many designs a side may order from: the stock ones and its library. */
+native st_ai_design_count(side);
+
+/** st_factory: design n (1 and up): its name, chassis (ST_CH_*), price, how many of the chassis the side has or builds, and how many orders of
+ * the side wait or are built. ST_FAC_OK when it could be ordered now but for the credits, else why not. */
+native st_ai_design(side, n, name[], len, &chassis, &cost, &have, &queued);
+
+/** st_factory: the AI's side orders design n, paid from its pool. ST_FAC_OK, or why not. */
+native st_ai_order(side, n);
+
+/** st_factory: the AI answers its side's n-th waiting request (ST_ANSWER_DENY or _APPROVE). 1 when it was answered. */
+native st_ai_answer(side, n, answer);
+
+/** st_aicmdr: writes a line to the AI's log (st_ai_log 1). */
+native st_ai_log(side, const text[]);
+
+/** st_aicmdr: what 0 to 7 its counts this match (frames placed, items researched, squads and vehicles ordered, operations, won, failed,
+ * stalls), 8 its operation's stage (ST_AIO_*), 9 how hard it is pressed (0 to 100). */
+native st_ai_state(side, what);
+
+/** st_lance: the AI's side fires the Orbital Lance at a point. ST_LANCE_OK, or why not. */
+native st_ai_lance(side, const Float:at[3]);
 
 #endif
