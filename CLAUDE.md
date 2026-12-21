@@ -203,6 +203,17 @@ Before any work on a spaceship, its pad, its hangar or a map it flies in, read `
 - A pad or hangar for every ship is at least that large (`info_h9_dock`, size "2400 1056 706").
 - When SMAK work on a ship is given to another agent, these numbers and the check go into its task.
 
+## Client testing: always with r_speeds
+
+Every test session that runs a game client (a capture client, a listen server, a scripted run) starts the client with
+`+r_speeds 1` (and `+cl_showfps 1`), so wpoly, epoly and fps are on screen and in the log. This is the owner's rule.
+
+- Report the numbers with the result: fps, wpoly, epoly, models, for each view checked, under `h9_newrenderer 0` and `1`.
+- On a big map (h9_st_rustwater and the like) always include the worst view: from the MSR spawn looking north across the
+  valley. That is where the new renderer's epoly climbs toward half a million and the frames drop.
+- A change that touches drawing, models, maps or view distance shows the before and after numbers from the same views.
+- Close the client and its server when the run ends, even when it fails (a hard timeout in the harness).
+
 ## General project rules
 
 - Test everything where able, and prefer a test that can fail over a claim that
