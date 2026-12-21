@@ -42,7 +42,7 @@
 //
 // msscript's NPCs have a menu too (arp_h9_ctx_npc 1), for the same players: a tap of the use key on a living NPC that is no foe of players. msscript hands the press over
 // (arp_h9_npc_used <npc> <player> <talks>: its guards.cpp), and so do ARP_Core for a salesman's body (H9Ctx_NpcPress with his shop) and ARP_H9Guards for a free faction
-// soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Talk (the NPC's own use key, msscript_npc_use; only when it has one) or Shop
+// soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Speak (the NPC's own use key, msscript_npc_use; only when it has one), also Speak
 // (a salesman's: ARP_Core's H9_SalesmanUse), Heal (as on a player, but nobody is asked: msscript_npc_heal), then the entries of the plugins that take ARP_H9CtxBuildNpc
 // (the Shove of h9_shovemod, a soldier's orders). A press the menu cannot take (a game that does not draw it, arp_h9_ctx_npc 0) is the use key as it was.
 // msscript hands it over only while this plugin runs: it sets msscript's arp_h9_ctx_live to 0 as every map loads, this plugin to 1 at its start and to 0 when it is
@@ -1821,7 +1821,7 @@ public CmdNpcUsed()
 	return PLUGIN_HANDLED
 }
 
-// its rows: Talk or Shop, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
+// its rows: Speak, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
 stock npc_build(id,npc)
 {
 	new name[CTX_NAME_LEN],text[40],Float:health,Float:full = heal_full(npc)
@@ -1833,9 +1833,9 @@ stock npc_build(id,npc)
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
 	if(g_NpcTalk[id] == NPCT_SHOP)
-		ctx_add("talk","Shop","")
+		ctx_add("talk","Speak","")
 	else if(g_NpcTalk[id] == NPCT_MS)
-		ctx_add("talk","Talk","")
+		ctx_add("talk","Speak","")
 
 	if(get_pcvar_num(p_Heal))
 	{
