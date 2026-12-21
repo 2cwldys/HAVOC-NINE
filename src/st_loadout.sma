@@ -69,7 +69,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_kit, so there is never any doubt which build is loaded.
-#define KIT_BUILD "0.1-cdwindow"
+#define KIT_BUILD "0.1-cdwindow2"
 
 #define KIT_SLOTS        (MAX_PLAYERS + 1)
 #define KIT_TASK_TICK    72451
@@ -225,6 +225,7 @@ public plugin_init()
 	h9vgui_init("stkit");
 
 	register_event("DeathMsg", "ev_death", "a");
+	register_event("ResetHUD", "ev_resethud", "be");   // a spawn: the game's HUD reset closes the Strategy window on its screen
 
 	g_fw_research = CreateMultiForward("st_research_changed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_played   = CreateMultiForward("st_class_played",     ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -692,6 +693,20 @@ public tsm_armed(id)
 		remove_task(KIT_TASK_OPEN + id);
 		g_edit_cls[id] = St_KitClass(cls) ? cls : 0;
 		show_main(id, get_pcvar_num(g_cv_window));
+	}
+}
+
+/*
+ * A spawn during the countdown (everyone is put back at his base as it starts): the game's HUD reset there closes the Strategy window
+ * (client.dll h9_sttab InitHUDData), whatever opened it a moment before (the phase change, the arm). So it is opened again 0.6 s after
+ * every such spawn, and it is up through the countdown as 10.1 says (the fifth after-run: no window at "STRATEGY STARTS IN 2").
+ */
+public ev_resethud(id)
+{
+	if (active() && valid_id(id) && !is_user_bot(id) && st_phase() == ST_PHASE_COUNTDOWN && has_window(id))
+	{
+		remove_task(KIT_TASK_OPEN + id);
+		set_task(0.6, "task_open_window", KIT_TASK_OPEN + id);
 	}
 }
 
