@@ -1345,7 +1345,7 @@ void H9Gore_Init()
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testhit", TestHit);
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testfeet", TestFeet);
 	gEngfuncs.pfnAddCommand((char*)"cl_h9_gore_testself", TestSelf);
-	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", 0);
 	gEngfuncs.pfnHookUserMsg("H9Gore", MsgFunc_H9Gore);
 	s_show.host = &s_host;
 	s_show.Clear();

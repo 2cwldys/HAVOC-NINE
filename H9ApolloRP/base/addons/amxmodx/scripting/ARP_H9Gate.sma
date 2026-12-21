@@ -7,6 +7,7 @@
 #include <ApolloRP_H9Vacuum>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: ARP_H9Gate -- the gate of a city into the adventure matches (docs\ARP_GATE.txt; arp_h9_gate).
 //
@@ -1400,7 +1401,7 @@ bool:reads_hive(id)
 	if(is_user_bot(id))
 		return false
 	new v[4]
-	get_user_info(id,"_h9hive",v,charsmax(v))
+	h9_uinfo_get(id,"_h9hive",v,charsmax(v))
 	return str_to_num(v) >= 1
 }
 

@@ -2671,7 +2671,7 @@ void H9ArpHud_Init()
 	s_cvOocLines = CVAR_CREATE("cl_h9_arphud_ooc_lines", "6", FCVAR_ARCHIVE);
 	s_cvOocMsg = CVAR_CREATE("cl_h9_arphud_ooc_msglines", "2", FCVAR_ARCHIVE);
 	s_cvVgui = gEngfuncs.pfnGetCvarPointer("cl_h9_vgui");
-	s_cvInfo = CVAR_CREATE("_h9arphud", Enabled() ? "1" : "0", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE("_h9arphud", Enabled() ? "1" : "0", 0);
 	s_iMenuWin = H9Win_Add("menu", h9win::MENU);
 	s_iWin[0] = H9Win_Add("status", h9win::HUD);
 	s_iWin[1] = H9Win_Add("needs", h9win::HUD);

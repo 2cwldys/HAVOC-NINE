@@ -4,6 +4,7 @@
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_VGui>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: the entries of ARP's client menu (arp_menu, say /menu). The core builds that menu from what plugins add to it while it is
 // displayed (ARP_AddMenuItem, the Menu_Display event), and no plugin of this set added one, so it opened empty. These are the
@@ -67,7 +68,7 @@ public EventMenuDisplay(Name[],Data[],Len)
 	}
 	// the H9 client's HUD options: only a game that draws the HUD as panels has their commands
 	new Hud[4]
-	get_user_info(id,"_h9arphud",Hud,3)
+	h9_uinfo_get(id,"_h9arphud",Hud,3)
 	if(Hud[0])
 		ARP_AddMenuItem(id,"HUD options","MenuHud")
 	ARP_AddMenuItem(id,"Commands","MenuCommands")

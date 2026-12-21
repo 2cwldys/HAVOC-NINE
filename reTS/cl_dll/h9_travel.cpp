@@ -335,7 +335,7 @@ void H9Travel_Init()
 {
 	s_cvTravel = CVAR_CREATE("cl_h9_shiptravel", "1", FCVAR_ARCHIVE);
 	s_cvGate = CVAR_CREATE("cl_h9_gatetravel", "1", FCVAR_ARCHIVE);
-	CVAR_CREATE("_h9hive", "1", FCVAR_USERINFO); // the server sends H9Go "hive" only to a game that says it reads it (ARP_H9Gate)
+	CVAR_CREATE("_h9hive", "1", 0); // the server sends H9Go "hive" only to a game that says it reads it (ARP_H9Gate)
 	gEngfuncs.pfnHookUserMsg("H9Go", __MsgFunc_H9Go);
 }
 

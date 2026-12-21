@@ -50,6 +50,7 @@
 #include <fakemeta>
 #include <st_api>
 #include <st_side>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "st_radar"
 #define VERSION "1.0"
@@ -227,7 +228,7 @@ bool:wants_feed(id)
 		return false;
 	}
 	new info[4];
-	get_user_info(id, "_h9st", info, charsmax(info));
+	h9_uinfo_get(id, "_h9st", info, charsmax(info));
 	return info[0] == '1';
 }
 

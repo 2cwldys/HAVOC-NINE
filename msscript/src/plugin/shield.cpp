@@ -27,6 +27,7 @@
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 
@@ -78,7 +79,7 @@ static bool HudSupported(edict_t *pEdict)
 	if (s_MsgShield <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msshield") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msshield") : "";
 	return psz && atoi(psz) >= SH_PROTOCOL;
 }
 

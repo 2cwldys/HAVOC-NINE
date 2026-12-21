@@ -1385,7 +1385,7 @@ void H9ChatBubble_Init()
 	s_bInited = true;
 	for (const Switch& sw : s_Switches)
 		*sw.cv = CVAR_CREATE(sw.name, sw.def, FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE("_h9chatbubble", InfoValue(), FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE("_h9chatbubble", InfoValue(), 0);
 	gEngfuncs.pfnHookUserMsg("H9Say", __MsgFunc_H9Say);
 	gEngfuncs.pfnAddCommand("cl_h9_chatbubble_list", CmdList);
 	gEngfuncs.pfnAddCommand("cl_h9_chatbubble_test", CmdTest);

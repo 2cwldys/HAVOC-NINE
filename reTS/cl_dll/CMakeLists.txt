@@ -226,6 +226,7 @@ target_sources(client PRIVATE
 	h9_implantfx.cpp
 	h9_medpack_fx.cpp
 	h9_rage.cpp
+	h9_uinfo.cpp
 	h9_body.cpp
 	h9_gore.cpp
 	h9_ragdoll.cpp

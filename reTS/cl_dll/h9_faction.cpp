@@ -548,10 +548,10 @@ void H9Faction_Init()
 	s_cvPlace = CVAR_CREATE("cl_h9_faction_place", "", FCVAR_ARCHIVE); // "": in the middle, as large as at first
 	s_cvBank = CVAR_CREATE("cl_h9_bankwin", "1", FCVAR_ARCHIVE);
 	s_cvBankPlace = CVAR_CREATE("cl_h9_bank_place", "", FCVAR_ARCHIVE);
-	s_cvBankInfo = CVAR_CREATE("_h9bank", "0", FCVAR_USERINFO);
+	s_cvBankInfo = CVAR_CREATE("_h9bank", "0", 0);
 	s_cvRank = CVAR_CREATE("cl_h9_rankwin", "1", FCVAR_ARCHIVE);
 	s_cvRankPlace = CVAR_CREATE("cl_h9_rank_place", "", FCVAR_ARCHIVE);
-	s_cvRankInfo = CVAR_CREATE("_h9rank", "", FCVAR_USERINFO);
+	s_cvRankInfo = CVAR_CREATE("_h9rank", "", 0);
 	gEngfuncs.pfnHookUserMsg("H9BankWin", __MsgFunc_H9BankWin);
 	gEngfuncs.pfnHookUserMsg("H9FacWin", __MsgFunc_H9FacWin);
 	gEngfuncs.pfnHookUserMsg("H9RankWin", __MsgFunc_H9RankWin);

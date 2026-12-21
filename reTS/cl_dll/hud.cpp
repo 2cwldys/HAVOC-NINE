@@ -539,6 +539,10 @@ void CHud::Init()
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
 	MSEventLog_Init(); // H9 adventure: the event log at the bottom left, MSLog and the userinfo key _mslog (ms/eventlog.cpp)
 	MSObjPanel_Init(); // H9 adventure: the objective panel and popups, MSObj and the userinfo key _msobj; the key list, h9_keys (ms/objpanel.cpp)
+	{
+		extern void H9UInfo_Init();
+		H9UInfo_Init(); // H9: the one-flag userinfo keys (_h9corpse, _msabil, ...), one by one or packed in _h9f, cl_h9_uinfo_pack (h9_uinfo.cpp); after every module that makes one
+	}
 
 	MsgFunc_ResetHUD(0, 0, NULL);
 

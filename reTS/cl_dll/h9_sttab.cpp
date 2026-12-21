@@ -356,7 +356,7 @@ void H9StTab_Init()
 		return;
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_sttab", "1", FCVAR_ARCHIVE); // H9 Strategy: the menu key opens the Strategy window (0: the server's text menu)
-	s_cvInfo = CVAR_CREATE("_h9sttab", "2", FCVAR_USERINFO);   // the window's protocol (PROTOCOL), in the userinfo from the connect on
+	s_cvInfo = CVAR_CREATE("_h9sttab", "2", 0);   // the window's protocol (PROTOCOL), in the userinfo from the connect on
 	SyncInfo();
 	sttab::g_textW = MeasureHook;
 	s_ui.mapPick = MapPickHook;

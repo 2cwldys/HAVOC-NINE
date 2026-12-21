@@ -93,6 +93,7 @@
 #include <st_api>
 #include <st_field>     // ST_BSTATE_WRECK
 #include <st_menu>      // .units opens the Strategy window's Units tab where the game draws it (docs\STRATEGY.txt 15.8)
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "ST Units"
 #define VERSION "0.1"
@@ -1685,7 +1686,7 @@ bool:wants_feed(id)
 		return false;
 	}
 	new info[4];
-	get_user_info(id, "_h9st", info, charsmax(info));
+	h9_uinfo_get(id, "_h9st", info, charsmax(info));
 	return info[0] == '1';
 }
 

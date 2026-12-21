@@ -1187,7 +1187,7 @@ void H9Weather_Init()
 	s_cvPrintDebug = CVAR_CREATE("cl_h9_footprints_debug", "0", 0); // 1: why steps leave no print, every 2 seconds; 2: every step (h9_weather_ground.inl)
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
-	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
+	CVAR_CREATE("_h9wx", "1", 0); // the server sends H9Weather only to a game that says it knows it
 	gEngfuncs.pfnHookUserMsg("H9Weather", MsgFunc_H9Weather);
 	Forget();
 }

@@ -123,7 +123,7 @@ void MSEventLog_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	CVAR_CREATE("_mslog", want, FCVAR_USERINFO); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
+	CVAR_CREATE("_mslog", want, 0); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
 	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
 	s_pKeys = CVAR_CREATE("cl_h9_log_keys", "1", FCVAR_ARCHIVE);	 // PgUp and PgDn look back through the event log; 0: they keep their binds
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);

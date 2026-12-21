@@ -53,6 +53,8 @@
 #include "ts_gun.h" // CTSGun::Reset (StartObserver arsenal wipe), GetPlayerTSGun
 #include "ts_shared.h" // InterpolateSlowMotion (the fuser1 slow-motion ease)
 #include "ts_player.h" // glast_headshot (TS TraceAttack hitgroup multiplier)
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // H9UInfo_Announce: this server reads the packed userinfo key _h9f
 
 // #define DUCKFIX
 
@@ -4435,6 +4437,8 @@ void CBasePlayer::UpdateClientData()
 
 		if (!m_fGameHUDInitialized)
 		{
+			H9UInfo_Announce(edict()); // H9: the game may pack its one-flag userinfo keys into _h9f (h9_uinfo.h)
+
 			MESSAGE_BEGIN(MSG_ONE, gmsgInitHUD, NULL, pev);
 			MESSAGE_END();
 

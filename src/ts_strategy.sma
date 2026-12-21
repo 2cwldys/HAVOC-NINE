@@ -107,6 +107,7 @@
 #include <st_api>
 #include <st_side>
 #include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "TS Strategy"
 #define VERSION "0.1"
@@ -3626,7 +3627,7 @@ bool:note_has(id)
 		return false;
 	}
 	new info[4];
-	get_user_info(id, "_h9stn", info, charsmax(info));
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
 	return info[0] == '1';
 }
 

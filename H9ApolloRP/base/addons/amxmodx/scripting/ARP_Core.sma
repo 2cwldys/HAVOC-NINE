@@ -32,6 +32,7 @@
 #include <arrayx_array>
 #else
 #include <arrayx_travtrie>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 #endif
 
 // CAPTAIN! WE NEED MORE DILITHIUM CRYSTALS!
@@ -9096,7 +9097,7 @@ ArpHudWhy(id)
 		return HUDWHY_NOVGUI
 	
 	new Value[8]
-	get_user_info(id,"_h9arphud",Value,7)
+	h9_uinfo_get(id,"_h9arphud",Value,7)
 	if(!Value[0])
 		return HUDWHY_NOKEY
 	
@@ -9328,7 +9329,7 @@ public CmdHudState(id,cid)
 			continue
 		}
 	
-		get_user_info(Player,"_h9arphud",Key,7)
+		h9_uinfo_get(Player,"_h9arphud",Key,7)
 		if(!Key[0])
 			copy(Key,7,"missing")
 	

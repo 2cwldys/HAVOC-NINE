@@ -585,7 +585,7 @@ void H9Tts_Init()
 	s_cvThreads = CVAR_CREATE("cl_h9_tts_threads", "0", FCVAR_ARCHIVE);
 	s_cvNpcEngine = CVAR_CREATE("cl_h9_tts_npc_engine", "auto", FCVAR_ARCHIVE);
 	H9TtsPlat_Init();
-	s_cvInfo = CVAR_CREATE("_h9tts", (Enabled() && H9TtsPlat_Available()) ? "1" : "0", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE("_h9tts", (Enabled() && H9TtsPlat_Available()) ? "1" : "0", 0);
 	gEngfuncs.pfnHookUserMsg("H9Tts", __MsgFunc_H9Tts);
 	gEngfuncs.pfnAddCommand("cl_h9_tts_voices", CmdVoices);
 	gEngfuncs.pfnAddCommand("cl_h9_tts_test", CmdTest);

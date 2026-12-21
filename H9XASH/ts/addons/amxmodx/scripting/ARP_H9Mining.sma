@@ -10,6 +10,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Piece>
 #include <h9_vgui>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: ARP_H9Mining -- the crystals of the asteroid, the ore, the Mining Laser that breaks them, and Spice (arp_h9_mining 1; docs\ARP_MINING.txt is the guide).
 //
@@ -441,7 +442,7 @@ bool:knows_rage(id)
 	if(is_user_bot(id))
 		return false
 	new v[4]
-	get_user_info(id,"_h9rage",v,charsmax(v))
+	h9_uinfo_get(id,"_h9rage",v,charsmax(v))
 	return str_to_num(v) >= 1
 }
 

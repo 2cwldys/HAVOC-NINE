@@ -6212,6 +6212,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  server: a dose of that many seconds (20), a
                                  withdrawal's flicker (fit), or the fade out
                                  now (0). H9's client.dll
+ cl_h9_uinfo_pack 0|1            1 (default): H9's one-flag userinfo keys
+                                 (_h9corpse, _h9wx, _msabil, ...) go to a server
+                                 that reads it as ONE key, _h9f, which leaves
+                                 room in the userinfo for TS's team key; 0 sends
+                                 them one by one everywhere, as before.
+                                 docs\H9_USERINFO_FLAGS.txt. Saved. H9's
+                                 client.dll
  cl_h9_implantpose 0|1           1 (default): when you use an implant your left
                                  hand makes a short gesture (about half a
                                  second) while the weapon stays in the right:
@@ -9222,6 +9229,14 @@ INTERNAL VALUES (set by the game, a server or a plugin, not settings to change)
    _h9corpse  (cvar, default 1; client library, sent with the player's info)
        His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games
        that say 1 (reTS dlls\ts_deadcorpse.cpp).
+   _h9f  (cvar, default empty; client library, never sent as a cvar)
+       Only its name is used: the packed userinfo key _h9f, which carries H9's one-flag keys (_h9corpse, _h9wx, _msabil and the
+       others of docs\H9_USERINFO_FLAGS.txt) as one value to a server that reads it. A cvar of that name keeps config.cfg from
+       saving the key as a setinfo line. The one-flag keys stay cvars of their own names, set by their parts of the client; the
+       client puts them in the userinfo itself (h9_uinfo.cpp).
+   h9_uinfo <protocol>  (client command; client library, sent by the server)
+       mp.dll stuffs "h9_uinfo 1" to H9's game (one that sends _h9rel) at the first HUD init of each map: this server reads _h9f.
+       The game then packs its one-flag keys into _h9f for as long as it stays connected to that server (cl_h9_uinfo_pack 1).
    cl_h9_tts  (cvar, default 1; client library, saved)
        Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never.
    cl_h9_viewlog  (cvar, default 0; client library, not saved)

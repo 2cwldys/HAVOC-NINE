@@ -281,6 +281,10 @@ void DLLEXPORT HUD_Frame(double time)
 	GetClientVoiceMgr()->Frame(time);
 	TSEmitter_Frame(time); // client.dll HUD_Frame -> FUN_1003ab40: the map's ts_emitter effects
 	H9Travel_Frame(); // H9: the ship this player is aboard leaves for another server (h9_travel.cpp)
+	{
+		extern void H9UInfo_Frame();
+		H9UInfo_Frame(); // H9: the one-flag userinfo keys follow their cvars, packed in _h9f only for a server that asked (h9_uinfo.cpp)
+	}
 	// H9: the three frame hooks below ask the engine for the local player; at the menu, while connecting or after a disconnect the
 	// engine has no client entities and prints "CL_GetLocalPlayer: client entities are not initialized yet" for every call
 	const bool h9InGame = gEngfuncs.GetMaxClients() > 0 && gEngfuncs.GetEntityByIndex(0) != nullptr;

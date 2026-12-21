@@ -577,7 +577,7 @@ void H9Strategy_Init()
 	s_cvSize = CVAR_CREATE("cl_h9_st_radar_size", "22", FCVAR_ARCHIVE);
 	s_cvRotate = CVAR_CREATE("cl_h9_st_radar_rotate", "1", FCVAR_ARCHIVE);
 	s_cvMarkers = CVAR_CREATE("cl_h9_st_markers", "1", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(INFOKEY, "1", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "1", 0);
 	gEngfuncs.pfnAddCommand("h9_st_radar_zoom", CmdZoom);
 	gEngfuncs.pfnHookUserMsg("H9StRadar", MsgRadar);
 	s_Hud.Init();

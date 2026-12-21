@@ -59,13 +59,13 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "9aa38aa7304902dfd598b006ca6f30c85d0c186f3ca8029a27401beaa93484e4",
+      "sha256": "2d3b98af7c5125f1f2981c3f3e9eafb5e93de4ba09ce69f4647f526623cfd0f4",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "ARP_H9Menu.amxx",
-      "sha256": "a7ec90d84eb5d7fb32abb81e92d068c62567ec29dc42336d4ede5de5a76288d0",
+      "sha256": "101fbc337f7c338b6fb245da27e6576eb416f7b2599b066b74609c5022368015",
       "note": "build 1.74"
     },
     {
@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "5dfdfc054d60fc1316277d2e97d62a484385403dfc8e57ce88c383c91fd17ea3",
+      "sha256": "1ee2566dfbbe9e3f90518354ef6e4922e4d098bcb1199ef6130db041dc46c1bf",
       "note": "build 1.74"
     },
     {
@@ -167,7 +167,7 @@
     {
       "kind": "amxx",
       "file": "h9_tts.amxx",
-      "sha256": "01cc5a3770694e6ed999119421163a582ac5f5aaa73c00d2473793dfcf591a43",
+      "sha256": "94f9bd0002c2d2d273373ec020370f8bb3b0f70620fe4c1a389c889c165254d5",
       "note": "build 1.74"
     },
     {
@@ -263,7 +263,7 @@
     {
       "kind": "amxx",
       "file": "ts_floatchat.amxx",
-      "sha256": "97209c5f8c67d1147b558ad6369aefb314c038be1fd84a3d9632829c886f9181",
+      "sha256": "98c0fa5415dc39f29fa85bd9bd67b080984454b2ad739169ca85ed8660418d1d",
       "note": "build 1.74"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "42d2d0a15774c3be5ca5c871e9944115e5ed6c6002eb8d810448b554406ffe72",
+      "sha256": "4cc9039709504942da3b3dd46818b8d4163ecba281a0e6babb1fd44a48f05ebf",
       "note": "build 1.74"
     },
     {

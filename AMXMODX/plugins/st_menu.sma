@@ -49,6 +49,7 @@
 #include <st_menu>
 #include <st_lance>     // the map's mark menu fires the Orbital Lance (st_lance.amxx; unbound where it is not loaded)
 #include <h9_vgui>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "ST Menu"
 #define VERSION "0.1"
@@ -394,7 +395,7 @@ public cmd_hello(id)
 window_proto(id)
 {
 	new v[8];
-	get_user_info(id, "_h9sttab", v, charsmax(v));
+	h9_uinfo_get(id, "_h9sttab", v, charsmax(v));
 	return v[0] ? str_to_num(v) : g_proto[id];
 }
 

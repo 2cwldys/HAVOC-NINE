@@ -61,6 +61,7 @@
 #include "hitmath.h" // the skill's part of a hit, and critical hits
 #include "selftest.h" // msscript_crit test
 #include "gearshare.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -1436,7 +1437,7 @@ static bool SlotsSupported(edict_t *pEdict)
 	if (s_MsgSlots <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msslots") : "";
 	return psz && atoi(psz) >= SLOTS_PROTOCOL;
 }
 
@@ -1553,7 +1554,7 @@ static void NameThink(CBasePlayer *pPlayer, equipstate_t &St)
 	if (!SlotsSupported(pEdict))
 		return;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msslots") : "";
 	if (!psz || atoi(psz) < NAME_PROTOCOL)
 		return;
 	int Weapon = InHand(pPlayer), Cell = MSEquip_HandCell(pPlayer);

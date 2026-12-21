@@ -125,7 +125,7 @@ void MSShieldBar_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msshield", want, FCVAR_USERINFO); // the protocol of msscript's shield bar this game reads (MSShield); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msshield", want, 0); // the protocol of msscript's shield bar this game reads (MSShield); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSShield", __MsgFunc_MSShield);
 	s_state.Clear();
 	s_cues.Clear();

@@ -42,11 +42,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 later is both, a clean build of cb2e343c's tree (change 121 with client.dll item 236)
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
-Size          : 1498624 bytes
-SHA256        : 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423
-MD5           : F93121E3A6FCFCDA4B0150B44FA64A21
-client.dll    : 3668480 bytes (its own client.dll.patch)
-SHA256        : 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F
+                the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
+Size          : 1501184 bytes
+SHA256        : B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8
+MD5           : 43CA76F7B3CD3436EB99574CBD223FF2
+client.dll    : 3670016 bytes (its own client.dll.patch)
+SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1704,3 +1705,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    is a vehicle's shell, guns or tracks: H9Vehicle_KillName). A client older than this reads 1 alone as before.
    DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
    heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+150. The one-flag userinfo keys, one by one or packed in _h9f (2026-12-21; docs\H9_USERINFO_FLAGS.txt; with client.dll item 360;
+   branch strategy-mode)
+   h9_uinfo.h (new, shared with the client): the list of the packed keys, H9UInfo_Get (the field of _h9f when the player's game sends
+   it, else the key) and H9UInfo_Announce. ts_deadcorpse.cpp (_h9corpse), h9_gore.cpp (_h9gore, twice), h9_quickthrow.cpp (_h9qt)
+   and race.cpp (_h9race) read through H9UInfo_Get. player.cpp UpdateClientData: at the first HUD init of a map, before InitHUD,
+   H9UInfo_Announce stuffs "h9_uinfo 1" to H9's game (one that sends _h9rel; never a bot, a proxy or a stock client).
+   DEPLOYED 2026-12-21 in the pair built from strategy-mode e128b8fa's tree with this change (the shared reTS tree held no other
+   change: git status), cmake --build reTS\build-win32 --config Release --target hl client, heavy-job lock, no game running:
+   mp.dll SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8, client.dll SHA256 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58; with msscript_mm.dll item 74.

@@ -175,6 +175,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9arpvgui` | `1` | the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui) | client library |
 | `_h9bank` | `0` | the userinfo key the server reads, 1 or 0 | client library |
 | `_h9corpse` | `1` | His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games that say 1 (reTS dlls\ts_deadcorpse.cpp). | client library |
+| `_h9f` | (empty) | a plain cvar of the key's name, so that config.cfg never keeps _h9f as a setinfo line | client library |
 | `_h9hive` | `1` | the server sends H9Go "hive" only to a game that says it reads it (ARP_H9Gate) | client library |
 | `_h9qt` | `1` | the server sends H9QThrow only to a game that says 1 | client library |
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
@@ -308,6 +309,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_tts_voice_set` | `0` | 1 once this player has a voice of their own, chosen or given at random the first time | client library |
 | `cl_h9_tts_voice_woman` | `0` | which of the voices in cl_h9_tts_voices a woman's voice is; 0 leaves it to the game | client library |
 | `cl_h9_tts_volume` | `1.0` | how loud the voices are, up to the ceiling the game sets | client library |
+| `cl_h9_uinfo_pack` | `1` | 1 (default): H9's one-flag userinfo keys (_h9corpse, _h9wx, _msabil, ...) go to a server that reads it as ONE key, _h9f, which leaves room in the userinfo for TS's team key; 0 sends | client library |
 | `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
 | `cl_h9_veh_debug` | `0` | Strategy's vehicles: 1 writes the state of the driver's prediction on his HUD. | client library |
 | `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view and dust at speed: 1 on, 0 off. | client library |

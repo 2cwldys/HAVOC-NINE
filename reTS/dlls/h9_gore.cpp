@@ -32,6 +32,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <vector>
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 using namespace h9gore;
 
@@ -606,7 +608,7 @@ static void Tell(int what, edict_t* ed, const Victim& v, int blood, const Cuts* 
 		CBaseEntity* pEnt = UTIL_PlayerByIndex(i);
 		if (pEnt == nullptr || (pEnt->pev->flags & (FL_FAKECLIENT | FL_PROXY)) != 0)
 			continue;
-		const char* knows = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
+		const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
 		if (knows == nullptr || knows[0] < '1')
 			continue;
 		if (pEnt->edict() != ed)
@@ -1040,7 +1042,7 @@ bool H9Gore_MachineHit(CBasePlayer* pPlayer, const Vector& vecAt, const Vector& 
 		if (pEnt == nullptr || (pEnt->pev->flags & (FL_FAKECLIENT | FL_PROXY)) != 0)
 			continue;
 		// PTakeDam with no damage is the smoke alone; a client without the gore's userinfo key would bleed at it
-		const char* knows = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
+		const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
 		Vector around = pEnt->pev->origin + pEnt->pev->view_ofs;
 		if (knows == nullptr || knows[0] == 0 || !ENGINE_CHECK_VISIBILITY(pPlayer->edict(), ENGINE_SET_PVS(around)))
 			continue;

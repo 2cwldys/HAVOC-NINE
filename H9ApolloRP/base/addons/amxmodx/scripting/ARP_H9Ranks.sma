@@ -15,6 +15,7 @@
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Treasury>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: ARP_H9Ranks -- the reputation of a character with the Republic and with the Insurrection, and the ranks it opens at their recruiters (arp_h9_ranks; docs\ARP_FACTIONS.txt).
 //
@@ -1508,7 +1509,7 @@ bool:win_uses(id)
 	if(g_MsgRank < 1 || !get_pcvar_num(p_Window) || !person(id))
 		return false
 
-	get_user_info(id,"_h9rank",key,3)
+	h9_uinfo_get(id,"_h9rank",key,3)
 
 	return str_to_num(key) >= 2
 }

@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2595328 bytes (the build of 2026-12-19, item 73; items 71's tables and 72's seats are in it too)
-SHA256        : 42D2D0A15774C3BE5CA5C871E9944115E5ED6C6002EB8D810448B554406FFE72
+Size          : 2596864 bytes (the build of 2026-12-21, item 74)
+SHA256        : 4CC9039709504942DA3B3DD46818B8D4163ECBA281A0E6BABB1FD44A48F05EBF
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -793,4 +793,14 @@ History
     like a sequence; 11 checks, 6 of which fail on the code before this item. Tests: msharness --selftest 262 of 262. Built from a
     clean export of strategy-mode's tree with this change. Not run in a game yet: the play folder was the owner's own game on main.
 
-    msscript_mm.dll MD5 : 837250878735a5747b7f28eb4533bbff
+    
+
+74. The one-flag userinfo keys, one by one or packed in _h9f (2026-12-21; docs\H9_USERINFO_FLAGS.txt; with client.dll item 360 and
+    mp.dll change 150)
+    plugin\h9_uinfo.h (new; msscript's copy of reTS\dlls\h9_uinfo.h's list, tools\strategy\h9_uinfo.test.mjs keeps them the same):
+    H9UInfo_Get reads a one-flag key from _h9f when the player's game sends it, else the key itself. abilities.cpp (_msabil),
+    charwindow.cpp (_mschar), equip.cpp and sheen.cpp (_msslots), eventlog.cpp (_mslog), gore.cpp (_h9gore), implants.cpp (_msimp),
+    shield.cpp (_msshield) and strike.cpp (_msboss, _msobj) read through it; _msinv and _h9vgui are read as before. Built with node
+    msscript\build.mjs plugin from strategy-mode e128b8fa's tree with this change, heavy-job lock.
+
+    msscript_mm.dll MD5 : 2c03be36a67568fd2a4f250ba8c662f8

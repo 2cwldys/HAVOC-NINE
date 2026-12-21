@@ -1,0 +1,92 @@
+H9's one-flag userinfo keys, one by one or packed in _h9f
+=========================================================
+
+1. Why
+------
+A player's userinfo is the engine's key/value string ("\name\...\model\...\team\..."). H9's client says which H9
+messages it reads with about two dozen keys of one or two characters each ("_h9corpse" "1", "_h9wx" "1", "_msabil"
+"1", ...). With the engine's own keys (h9_clientid, _h9rel, ...) and the game's, a human's userinfo came to 499 of
+the 512 bytes the server kept, so TS's own "team" key no longer fitted: the engine saves nothing when a key does
+not fit. TS reads the team back from that key at every spawn, found none, gave the player the emptiest team, and
+match mode's drift check then sent jointeam, which kills a living player: the owner's "silent deaths"
+(STRATEGY_FIX_LOG #26 and #28).
+
+Two cures, each safe alone:
+- the engine keeps 1024 bytes of a player's userinfo on the server and the client (H9_MAX_USERINFO, four times
+  MAX_INFO_STRING; xash3d-h9-patches\patches\PATCH_CHANGELOG.md, 2026-12-21). What the other players get of it and
+  the connect packet stay at 255, as on GoldSrc.
+- the client packs its one-flag keys into one key, _h9f, for a server that reads it (this file).
+
+2. The format
+-------------
+    _h9f = <value 0>,<value 1>,<value 2>,...
+
+The values of the keys below, in this order, a comma between them. A key the game does not set is an empty field;
+the empty fields at the end are left out, so a game that knows fewer keys sends fewer fields and a field past the
+end reads as empty. A value is letters and digits only, at most 15 of them; the whole value at most 120
+characters (a userinfo value holds 127). Example, a game on a Strategy map:
+
+    _h9f = 1,1,1,0,1,1,1,1,2,1,1,0,1s,0,,1,2,1,1,1,1,1,3
+
+    place  key             read by
+      0    _h9corpse       mp.dll (ts_deadcorpse.cpp)
+      1    _h9gore         mp.dll (h9_gore.cpp), msscript (gore.cpp)
+      2    _h9qt           mp.dll (h9_quickthrow.cpp)
+      3    _h9race         mp.dll (race.cpp)
+      4    _h9hive         ARP_H9Gate
+      5    _h9wx           h9_weather
+      6    _h9st           st_radar, st_units
+      7    _h9stn          ts_strategy
+      8    _h9sttab        st_menu
+      9    _h9rage         ARP_H9Mining
+     10    _h9tts          h9_tts
+     11    _h9arphud       ARP_Core, ARP_H9Menu
+     12    _h9chatbubble   ts_floatchat ("1s": with the player's own bubble)
+     13    _h9bank         ARP_NPCs
+     14    _h9rank         ARP_H9Ranks
+     15    _msabil         msscript (abilities.cpp)
+     16    _mschar         msscript (charwindow.cpp)
+     17    _msimp          msscript (implants.cpp)
+     18    _msboss         msscript (strike.cpp)
+     19    _msshield       msscript (shield.cpp)
+     20    _mslog          msscript (eventlog.cpp)
+     21    _msobj          msscript (strike.cpp)
+     22    _msslots        msscript (equip.cpp, sheen.cpp)
+
+The list is APPEND-ONLY: a key keeps its place for ever, a new key goes at the end. It is written four times and
+tools\strategy\h9_uinfo.test.mjs checks they are the same: reTS\dlls\h9_uinfo.h (mp.dll and client.dll),
+msscript\src\plugin\h9_uinfo.h (msscript_mm.dll) and the AMX Mod X include h9_uinfo.inc (src\include,
+AMXMODX\plugins\include, H9XASH's scripting\include, H9ApolloRP's).
+
+Not packed, and read as before: _h9vgui (ts_matchmode.sma reads it, and that file is not changed), _h9arpvgui and
+_msinv (read by includes half of Apollo RP compiles in), and every key the engine reads: h9_clientid, _h9idv,
+_h9lnk, _h9idl, _h9rel, _h9travel.
+
+3. Who sends what (old and new together)
+----------------------------------------
+- The client (reTS\cl_dll\h9_uinfo.cpp): each part keeps its flag as a plain cvar of the key's name, set as
+  before; h9_uinfo.cpp puts them in the userinfo four times a second (only what changed is sent). It sends them one
+  by one, as every client always did, until the server stuffs "h9_uinfo 1". Then, for as long as it stays
+  connected to that server, it sends _h9f and takes the single keys out (_h9f first, so a reader always finds one
+  of the two). Connected anywhere else, or at the menu, it is one by one again. cl_h9_uinfo_pack 0 keeps them one
+  by one everywhere.
+- The server: mp.dll stuffs "h9_uinfo 1" at the first HUD init of each map to a game that sends _h9rel (H9's game;
+  a stock client, a bot and a proxy are sent nothing). Every reader of a packed key goes through the shared reader,
+  which takes the field from _h9f when the player has it and the key itself otherwise:
+      AMX Mod X   #include <h9_uinfo>, h9_uinfo_get(id, "_h9wx", v, charsmax(v)) / h9_uinfo_num(id, "_h9wx")
+      C++         H9UInfo_Get(infobuffer, "_h9gore") (h9_uinfo.h; mp.dll defines H9UINFO_SERVER before it)
+So:
+- an old client on a new server sends its keys one by one: the readers fall back to them;
+- a new client on an old server (or a GoldSrc one) is never asked to pack: it sends the keys one by one, as before;
+- a new client on a new server packs: about 190 bytes of keys become one key of about 50.
+
+4. Numbers
+----------
+A human on h9_st_rustwater, clientinfo 0 over rcon: 499 bytes before (no team key), 523 with the 1024-byte engine
+(the team key stored), and with the packing see STRATEGY_FIX_LOG #28 for the measured figure.
+
+5. Adding a key
+---------------
+Append it to the four lists, make its client cvar a plain one (no FCVAR_USERINFO: h9_uinfo.cpp sends it) and read
+it with h9_uinfo_get / H9UInfo_Get, then run node --test tools/strategy/h9_uinfo.test.mjs. A key a reader reads with
+get_user_info or pfnInfoKeyValue directly fails that test.

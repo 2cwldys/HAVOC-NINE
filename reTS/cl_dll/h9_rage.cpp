@@ -58,7 +58,7 @@ void H9Rage_Init()
 	s_bInited = true;
 	s_rage.Clear();
 	s_cvLevel = CVAR_CREATE("cl_h9_rage", "1", FCVAR_ARCHIVE); // how strong Spice's red rage haze and the withdrawal's flicker are for you: 1 full, 0 off, between them fainter
-	CVAR_CREATE("_h9rage", "1", FCVAR_USERINFO);			  // the server sends H9Rage only to a game that says it knows it
+	CVAR_CREATE("_h9rage", "1", 0);			  // the server sends H9Rage only to a game that says it knows it
 	gEngfuncs.pfnAddCommand("cl_h9_rage_test", CmdTest);
 	gEngfuncs.pfnHookUserMsg("H9Rage", __MsgFunc_H9Rage);
 }

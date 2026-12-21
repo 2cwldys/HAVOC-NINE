@@ -427,7 +427,7 @@ void H9RaceHud_Init()
 		return;
 	s_bInited = true;
 	s_cvOn = CVAR_CREATE("cl_h9_racehud", "1", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(RACE_HUD_INFOKEY, Enabled() ? "1" : "0", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE(RACE_HUD_INFOKEY, Enabled() ? "1" : "0", 0);
 	gEngfuncs.pfnHookUserMsg("H9RStat", MsgStat);
 	gEngfuncs.pfnHookUserMsg("H9RState", MsgState);
 	gEngfuncs.pfnHookUserMsg("H9RNote", MsgNote);

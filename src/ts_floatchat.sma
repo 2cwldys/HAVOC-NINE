@@ -47,6 +47,7 @@
 #include <h9_clientid>
 #include <fakemeta>
 #include <tsm_api>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "TS Float Chat"
 #define VERSION "1.0"
@@ -530,7 +531,7 @@ refresh_off(id)
 refresh_bubble_client(id)
 {
 	new ui[4];
-	get_user_info(id, "_h9chatbubble", ui, charsmax(ui));
+	h9_uinfo_get(id, "_h9chatbubble", ui, charsmax(ui));
 	g_bubble_cli[id] = (ui[0] == FC_INFO_DRAWS);
 	g_bubble_self[id] = (g_bubble_cli[id] && ui[1] == FC_INFO_SELF);
 }

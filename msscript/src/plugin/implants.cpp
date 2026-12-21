@@ -24,6 +24,7 @@
 #include "gearshare.h"
 #include "implants_fx.h"
 #include "msfx.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 bool MSInvWindow_Ensure(CBasePlayer *pPlayer); // invwindow.cpp
@@ -523,14 +524,14 @@ static bool Reads(edict_t *pEdict)
 	if (s_MsgImp <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msimp") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msimp") : "";
 	return psz && atoi(psz) >= IMP_PROTOCOL;
 }
 // For invwindow.cpp: the client reads MSInv's implant parts too
 bool MSImplant_ClientReads(edict_t *pEdict)
 {
 	char *pInfo = pEdict ? g_engfuncs.pfnGetInfoKeyBuffer(pEdict) : NULL;
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msimp") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msimp") : "";
 	return pEdict && !FBitSet(pEdict->v.flags, FL_FAKECLIENT) && psz && atoi(psz) >= IMP_PROTOCOL;
 }
 void MSImplant_SendFx(CBasePlayer *pPlayer, int Effect, bool On, int Rate, float Seconds)

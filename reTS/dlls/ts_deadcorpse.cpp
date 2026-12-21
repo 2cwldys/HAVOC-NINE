@@ -15,6 +15,8 @@
 #include "monsters.h"
 #include "h9_gore.h"
 #include "game.h" // h9_corpse_dm
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 class CTSDeadCorpse : public CBaseAnimating
 {
@@ -92,7 +94,7 @@ static void TellLook(CBasePlayer *pPlayer, CBaseEntity *pBody)
 		CBaseEntity *pEnt = UTIL_PlayerByIndex(i);
 		if (pEnt == NULL || (pEnt->pev->flags & (FL_FAKECLIENT | FL_PROXY)) != 0)
 			continue;
-		const char *knows = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9corpse");
+		const char *knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9corpse");
 		if (knows == NULL || knows[0] < '1')
 			continue;
 		MESSAGE_BEGIN(MSG_ONE, gmsgH9Corpse, NULL, pEnt->edict());

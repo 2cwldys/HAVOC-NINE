@@ -147,6 +147,7 @@
 #include "eventlog.h" // MSEventLog_Notice: the strike's words in the event log
 #include "carry_calc.h" // the carry and items keys
 #include "stores.h"		// the end chest's and the caches' shares, shown in the search window
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 extern void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count); // npcscript.cpp: giveitem (chests.cpp's Carry)
 bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
@@ -1650,7 +1651,7 @@ static bool BarSupported(edict_t *pEdict)
 	if (s_MsgBoss <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msboss") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msboss") : "";
 	return psz && atoi(psz) >= ST_PROTOCOL;
 }
 
@@ -2393,7 +2394,7 @@ static bool ObjPanel(edict_t *pEdict)
 	if (s_MsgObj <= 0 || !pEdict || pEdict->free || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msobj") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msobj") : "";
 	return psz && atoi(psz) >= OBJ_PROTOCOL;
 }
 

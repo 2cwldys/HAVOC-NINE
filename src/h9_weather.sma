@@ -81,6 +81,7 @@ stock Float:Wx_Cos(Float:v)
 #include <h9_weather_calc>
 // Apollo RP's one test of an airless map (configs/arp/space_maps.ini), so weather and the choking agree on which maps those are
 #include <ApolloRP_H9Vacuum>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "H9 Weather"
 #define VERSION "1.0"
@@ -326,7 +327,7 @@ public client_infochanged(id)
 bool:knows(id)
 {
 	new v[4];
-	get_user_info(id, "_h9wx", v, charsmax(v));
+	h9_uinfo_get(id, "_h9wx", v, charsmax(v));
 	return str_to_num(v) >= 1;
 }
 

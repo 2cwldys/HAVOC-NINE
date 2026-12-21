@@ -1123,7 +1123,7 @@ void MSCharSel_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_mschar", want, FCVAR_USERINFO); // the server sends MSChar only to a game that says this
+	s_cvInfo = CVAR_CREATE("_mschar", want, 0); // the server sends MSChar only to a game that says this
 	gEngfuncs.pfnHookUserMsg("MSChar", __MsgFunc_MSChar);
 	gEngfuncs.pfnHookUserMsg("H9Adv", __MsgFunc_H9Adv);
 	gEngfuncs.pfnAddCommand("h9_charsel_demo", CmdDemo);

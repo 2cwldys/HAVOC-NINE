@@ -45,6 +45,8 @@
 #include "race_rally.h"
 #include "h9_rally_srv.h"
 #include "UserMessages.h"
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 #include <math.h>
 
@@ -1544,7 +1546,7 @@ void CRaceRules::HudFrame()
 		if (now >= hud.nextAsk || now < hud.nextAsk - 1.0f)
 		{
 			hud.nextAsk = now + 0.5f;
-			const char* value = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict()), RACE_HUD_INFOKEY);
+			const char* value = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict()), RACE_HUD_INFOKEY);
 			const bool on = value && atoi(value) != 0;
 			if (on != hud.on)
 			{

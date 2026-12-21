@@ -108,7 +108,7 @@ void MSBossBar_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msboss", want, FCVAR_USERINFO); // the protocol of msscript's boss bar this game reads (MSBoss); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msboss", want, 0); // the protocol of msscript's boss bar this game reads (MSBoss); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSBoss", __MsgFunc_MSBoss);
 	s_state.Clear();
 	s_iWin = H9Win_Add("boss", h9win::PART);

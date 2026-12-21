@@ -148,7 +148,7 @@ static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
 // from CHud::Init: the userinfo key that tells the server this game reads H9Corpse, and the message
 void H9Corpse_Init()
 {
-	CVAR_CREATE("_h9corpse", "1", FCVAR_USERINFO);
+	CVAR_CREATE("_h9corpse", "1", 0);
 	gEngfuncs.pfnHookUserMsg("H9Corpse", MsgFunc_H9Corpse);
 }
 static H9BodyLook* s_bodyLook; // the body that is being drawn

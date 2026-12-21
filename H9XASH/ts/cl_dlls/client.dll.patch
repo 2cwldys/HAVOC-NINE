@@ -71,10 +71,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 later is both targets, a clean build of cb2e343c's tree (item 236 with mp.dll change 121)
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (items 237, 240, 241, 260 to 263, 280, 300, 320, 330)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (items 264, 321, 242, 243, 244, 350, 357; with mp.dll changes 147, 148, 130)
-Size          : 3668480 bytes
-SHA256        : 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F
-MD5           : 2E8957FFBB42633E5E6F965219DF87F5
-mp.dll        : 1498624 bytes, SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423 (its own mp.dll.patch)
+                the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
+Size          : 3670016 bytes
+SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
+MD5           : 4086545DF65A53D402F597EB4CBFD356
+mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3284,3 +3285,18 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    client changes, the console spam guard and Field::REACH 65536, are here already as items 330 and 280.
    DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
    heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+360. H9's one-flag userinfo keys go as ONE key, _h9f, to a server that reads it: room for TS's team key (2026-12-21;
+   docs\H9_USERINFO_FLAGS.txt; STRATEGY_FIX_LOG #28; with mp.dll change 150 and engine-h9-userinfo*.patch's 1024 bytes; branch strategy-mode)
+   A human's userinfo was 499 of 512 bytes, so TS's "team" key never fitted and the drift check's jointeam killed living players.
+   h9_uinfo.cpp (new): the 23 one-flag keys of dlls\h9_uinfo.h (_h9corpse, _h9gore, _h9qt, _h9race, _h9hive, _h9wx, _h9st, _h9stn,
+   _h9sttab, _h9rage, _h9tts, _h9arphud, _h9chatbubble, _h9bank, _h9rank, _msabil, _mschar, _msimp, _msboss, _msshield, _mslog,
+   _msobj, _msslots) are plain cvars now (their CVAR_CREATE lost FCVAR_USERINFO; the parts set them as before), and h9_uinfo.cpp puts
+   them in the userinfo with PlayerInfo_SetValueForKey four times a second: one by one, as every client did, until the server stuffs
+   "h9_uinfo 1"; then, while connected to that server, as _h9f ("1,1,1,1,1,1,1,1,2,1,1,1,1s,1,2,2,2,1,1,1,1,1,3"), set before the
+   single keys are taken out. Elsewhere, and at the menu, one by one again. cl_h9_uinfo_pack 0 keeps them one by one. A plain cvar
+   _h9f keeps config.cfg from saving the key. _h9vgui, _h9arpvgui, _msinv and the engine's keys stay keys of their own.
+   Measured (h9_st_rustwater, clientinfo 0): 323 bytes at join, 336 with the team key (505 and 523 without the packing).
+   DEPLOYED 2026-12-21 in the pair built from strategy-mode e128b8fa's tree with this change (the shared reTS tree held no other
+   change: git status), cmake --build reTS\build-win32 --config Release --target hl client, heavy-job lock, no game running:
+   mp.dll SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8, client.dll SHA256 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58; with msscript_mm.dll item 74.

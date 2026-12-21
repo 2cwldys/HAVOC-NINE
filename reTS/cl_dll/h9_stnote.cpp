@@ -736,7 +736,7 @@ void H9StNote_Init()
 	s_cvOn = CVAR_CREATE("cl_h9_st_notices", "1", FCVAR_ARCHIVE);
 	s_cvSound = CVAR_CREATE("cl_h9_st_notices_sound", "1", FCVAR_ARCHIVE);
 	s_cvMax = CVAR_CREATE("cl_h9_st_notices_max", "3", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(INFOKEY, "1", FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "1", 0);
 	gEngfuncs.pfnHookUserMsg("H9StNote", MsgNote);
 	gEngfuncs.pfnHookUserMsg("H9Print", MsgPrint); // the engine's own, engine-h9-printhook.patch (never a server's message)
 	gEngfuncs.pfnAddCommand("st_notices", CmdList);

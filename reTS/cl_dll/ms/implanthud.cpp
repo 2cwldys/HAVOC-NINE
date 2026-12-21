@@ -246,7 +246,7 @@ void MSImplantHud_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msimp", want, FCVAR_USERINFO); // the protocol of msscript's implants this game reads (MSImp, MSInv's implant column); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msimp", want, 0); // the protocol of msscript's implants this game reads (MSImp, MSInv's implant column); 0: the server sends none
 	s_cvBinds = CVAR_CREATE("cl_ms_implantbinds", "0", FCVAR_ARCHIVE); // 1 once the implant keys' defaults (MOUSE4, MOUSE5) have been given where free; 0 gives them again at the next adventure map
 	gEngfuncs.pfnHookUserMsg("MSImp", __MsgFunc_MSImp);
 	s_state.Clear();

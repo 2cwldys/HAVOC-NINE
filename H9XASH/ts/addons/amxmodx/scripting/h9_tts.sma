@@ -45,6 +45,7 @@
 
 #define H9C_CORE
 #include <h9_community>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "H9 Text To Speech"
 #define VERSION "1.3"
@@ -449,7 +450,7 @@ public cmd_tts(id)
 	}
 
 	new v[4], sv[8];
-	get_user_info(id, "_h9tts", v, charsmax(v));
+	h9_uinfo_get(id, "_h9tts", v, charsmax(v));
 	get_pcvar_string(g_cv_on, sv, charsmax(sv));
 	trim(sv);
 	console_print(id, "[TTS] Server: text to speech is %s (h9_texttospeech %s%s).", tts_on() ? "ON" : "OFF", sv[0] ? sv : "auto",
@@ -684,7 +685,7 @@ pan_of(const Float:speaker[3], const Float:listener[3], const Float:view[3], Flo
 bool:hears(id)
 {
 	new v[4];
-	get_user_info(id, "_h9tts", v, charsmax(v));
+	h9_uinfo_get(id, "_h9tts", v, charsmax(v));
 	return v[0] == '1';
 }
 

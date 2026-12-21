@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Carry>
 #include <ApolloRP_H9Treasury>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
 
@@ -1593,7 +1594,7 @@ bool:BankUses(id)
 	if(g_MsgBank < 1 || !get_pcvar_num(p_BankWindow) || is_user_bot(id))
 		return false
 
-	get_user_info(id,"_h9bank",Key,3)
+	h9_uinfo_get(id,"_h9bank",Key,3)
 
 	return str_to_num(Key) > 0
 }
