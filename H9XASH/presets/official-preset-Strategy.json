@@ -353,7 +353,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "18fa8ebefa4216a109c1b1148d4b8a4b15facd047708d649d849bf29b139b1c3",
+      "sha256": "e30be7cc0cd492241968ff779540dd89d33198f54803fc2fee99356268fdee1f",
       "note": "build 1.74"
     },
     {
