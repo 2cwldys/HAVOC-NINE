@@ -3229,3 +3229,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    shown before it went out as the old menu and the window came as well later: the owner's "duplicate old vgui and the new vgui, so you
    have to go through the same menus twice". st_menu's one decision (has_window) reads the key first, the hello after.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+242. On a Strategy map, the kill feed in the notices' look, and every non-player SayText line as a notice (2026-12-21; docs\STRATEGY.txt
+   15.10b, 15.10d; with mp.dll change 130; branch strategy-mode)
+   death.cpp: DeathMsg's flags byte (mp.dll change 130: 1 monster, 2 headshot, 4 a vehicle's kill; a missing byte reads as none) and each
+   death handed to H9StNote_Kill; CHudDeathNotice::Draw draws nothing while H9StNote_KillFeed (a Strategy map, cl_h9_st_notices 1).
+   h9_stnote*: KillFeed (rows that merge a burst of the same killer and weapon within 4 s, 5 rows, hud_deathnotice_time) drawn at the top
+   of the notices' column (KillRows: side colours, a vehicle's icon, a skull for a headshot, "+N"), the notices under it.
+   saytext.cpp: a SayText line that is not the game's own player chat (h9_stnote_calc.h IsPlayerSay: "\x02" ["(TEAM) "] <the speaker's
+   name>: from his index) goes to H9StNote_SayText: client_print_color, a server's say. tests\stnote_test.cpp 687 checks.
+   NOT DEPLOYED BY THIS COMMIT.

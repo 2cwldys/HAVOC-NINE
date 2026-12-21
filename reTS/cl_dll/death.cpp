@@ -25,6 +25,8 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "h9_strategy_hud.h" // H9Strategy_FeedRight: left of Strategy's radar while it is drawn
+#include "h9_stnote.h"       // H9 Strategy: the notices draw the kill feed on a Strategy map
+#include "h9_stnote_calc.h"  // KF_*
 
 DECLARE_MESSAGE(m_DeathNotice, DeathMsg);
 
@@ -112,6 +114,9 @@ bool CHudDeathNotice::Draw(float flTime)
 
 	// client.dll 0x1001b020: nothing while nohud is set
 	if (TSHud_NoHud())
+		return true;
+	// H9 Strategy: the notices draw the kill feed there (h9_stnote.cpp)
+	if (H9StNote_KillFeed())
 		return true;
 
 	for (int i = 0; i < MAX_DEATHNOTICES; i++)
@@ -205,8 +210,11 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 	char killedwith[32];
 	strcpy(killedwith, "d_");
 	strncat(killedwith, READ_STRING(), sizeof(killedwith) - 3);
-	// H9: a 1 after the name: it is the name of a monster, which is the killer
-	const bool monster = READ_BYTE() == 1 && killer == 0;
+	// H9: a byte of flags after the name (mp.dll change 130): 1 the name is a monster's, the killer's; 2 a headshot; 4 a vehicle's kill
+	int deathFlags = READ_BYTE();
+	if (deathFlags < 0)
+		deathFlags = 0; // none sent
+	const bool monster = (deathFlags & 1) != 0 && killer == 0;
 
 	if (gViewPort)
 		gViewPort->DeathMsg(killer, victim);
@@ -288,6 +296,27 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 	rgDeathNoticeList[i].szWeapon[0] = 0;
 	if (strlen(killedwith) > 2)
 		strcpy(rgDeathNoticeList[i].szWeapon, killedwith + 2);
+
+	// H9 Strategy: the notices draw the kill feed in their column (h9_stnote.cpp, docs\STRATEGY.txt 15.10d)
+	{
+		const int kt = (killer >= 1 && killer <= MAX_PLAYERS_HUD) ? g_PlayerExtraInfo[killer].teamnumber : 0;
+		const int vt = (((char)victim) != -1 && victim >= 1 && victim <= MAX_PLAYERS_HUD) ? g_PlayerExtraInfo[victim].teamnumber : 0;
+		int kf = 0;
+		if (deathFlags & 2)
+			kf |= h9note::KF_HEADSHOT;
+		if (deathFlags & 4)
+			kf |= h9note::KF_VEHICLE;
+		if (rgDeathNoticeList[i].iSuicide)
+			kf |= h9note::KF_SUICIDE;
+		if (rgDeathNoticeList[i].iTeamKill)
+			kf |= h9note::KF_TEAMKILL;
+		if (rgDeathNoticeList[i].iNonPlayerKill)
+			kf |= h9note::KF_OBJECT;
+		if (monster)
+			kf |= h9note::KF_MONSTER;
+		H9StNote_Kill(rgDeathNoticeList[i].szKiller, monster ? 0 : kt, rgDeathNoticeList[i].szVictim, vt,
+			rgDeathNoticeList[i].iTeamKill ? "team kill" : rgDeathNoticeList[i].szWeapon, kf);
+	}
 
 	DEATHNOTICE_DISPLAY_TIME = CVAR_GET_FLOAT("hud_deathnotice_time");
 	rgDeathNoticeList[i].flDisplayTime = gHUD.m_flTime + DEATHNOTICE_DISPLAY_TIME;

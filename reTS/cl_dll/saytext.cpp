@@ -29,6 +29,7 @@
 #include "h9_racehud.h" // H9: H9RaceHud_ChatLeft
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Top, the chat above the event log
 #include "h9_teamchat.h" // H9 Strategy: H9TeamChat_Take, team chat in its own window
+#include "h9_stnote.h"   // H9 Strategy: a line that is not a player's chat as a notice
 
 extern float* GetClientColor(int clientIndex);
 
@@ -195,7 +196,14 @@ bool CHudSayText::MsgFunc_SayText(const char* pszName, int iSize, void* pbuf)
 	BEGIN_READ(pbuf, iSize);
 
 	int client_index = READ_BYTE(); // the client who spoke the message
-	SayTextPrint(READ_STRING(), iSize - 1, client_index);
+	const char* text = READ_STRING();
+	// H9: on a Strategy map a line that is not a player's own chat (client_print_color, a server's say) is a notice (h9_stnote.cpp)
+	if (H9StNote_SayText(text, client_index))
+	{
+		ConsolePrint(text);
+		return true;
+	}
+	SayTextPrint(text, iSize - 1, client_index);
 
 	return true;
 }

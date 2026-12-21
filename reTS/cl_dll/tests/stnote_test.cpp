@@ -600,6 +600,37 @@ static void TestRouter()
 	CHECK(x == 16 && y == 132);
 }
 
+static void TestKillFeedAndSay()
+{
+	KillFeed f;
+	f.Add("Enforcer 4", 1, "Insurgent 8", 2, "Tank Cannon", 0, 10.0f, 6.0f);
+	CHECK(f.Shown(10.0f) == 1 && (f.k[0].flags & KF_VEHICLE)); // a vehicle's weapon by its name
+	f.Add("Enforcer 4", 1, "Insurgent 2", 2, "Tank Cannon", 0, 11.0f, 6.0f);
+	f.Add("Enforcer 4", 1, "Insurgent 5", 2, "Tank Cannon", KF_HEADSHOT, 12.0f, 6.0f);
+	CHECK(f.Shown(12.0f) == 1 && f.k[0].count == 3 && 0 == strcmp(f.k[0].victim, "Insurgent 5") && (f.k[0].flags & KF_HEADSHOT));
+	f.Add("Enforcer 4", 1, "Insurgent 1", 2, "Tank Cannon", 0, 12.5f, 6.0f);
+	CHECK(f.k[0].count == 4 && (f.k[0].flags & KF_HEADSHOT)); // the burst keeps its head mark
+	f.Add("Enforcer 4", 1, "Insurgent 3", 2, "Tank Cannon", 0, 12.5f + KILL_MERGE + 0.1f, 6.0f);
+	CHECK(f.Shown(17.0f) == 2 && f.k[0].count == 1); // too late: a row of its own
+	f.Add("Enforcer 4", 1, "Insurgent 3", 2, "Beretta", 0, 17.2f, 6.0f);
+	CHECK(f.k[0].count == 1 && f.Shown(17.2f) == 3); // another weapon: another row
+	f.Add("Insurgent 3", 2, "Insurgent 3", 2, "world", KF_SUICIDE, 17.3f, 6.0f);
+	f.Add("Insurgent 3", 2, "Insurgent 3", 2, "world", KF_SUICIDE, 17.4f, 6.0f);
+	CHECK(f.k[0].count == 1 && f.k[1].count == 1); // suicides never merge
+	for (int i = 0; i < 20; i++)
+		f.Add("A", 1, "B", 2, i % 2 ? "x" : "y", 0, 20.0f + i, 6.0f);
+	CHECK(f.Shown(39.0f) <= KILL_ROWS);
+	CHECK(!f.k[0].Shown(39.0f + 6.1f));
+	CHECK(KillAlpha(f.k[0], 39.0f) == 0.0f && KillAlpha(f.k[0], 39.5f) > 0.99f);
+
+	CHECK(IsPlayerSay("\x02" "Enforcer 4: hello", 3, "Enforcer 4"));
+	CHECK(IsPlayerSay("\x02(TEAM) Enforcer 4: push B", 3, "Enforcer 4"));
+	CHECK(!IsPlayerSay("\x04[STRATEGY] \x01" "Our Tank was destroyed.", 3, "Enforcer 4")); // client_print_color under a player's index
+	CHECK(!IsPlayerSay("\x02" "Console: server restarts", 0, nullptr)); // a server's say
+	CHECK(!IsPlayerSay("\x02Somebody else: forged", 3, "Enforcer 4"));
+	CHECK(IsPlayerSay("\x02" "Bob: hi", 5, nullptr) && !IsPlayerSay("plain", 5, "Bob"));
+}
+
 // A feed made in memory that held something else shows nothing (its members start empty whatever was there before).
 static void TestFresh()
 {
@@ -626,6 +657,7 @@ int main()
 	TestLayout();
 	TestStatusAndLive();
 	TestRouter();
+	TestKillFeedAndSay();
 	printf("stnote_test: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

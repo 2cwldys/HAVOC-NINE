@@ -352,6 +352,43 @@ static void StatusScene(const char* name, int W, int H, const char* bg)
 	Save(name, r, bg, sc, col);
 }
 
+// The kill feed in the column under the radar, the notices under it, and a routed HUD text (the match mode's banner) as an H9 panel.
+static void KillScene(const char* name, int W, int H, const char* bg)
+{
+	Recorder r(W, H);
+	const Metrics m = MetricsFor(W, H, static_cast<h9note::Canvas&>(r).CharH(), 1.0f);
+	Painter p(r, m);
+	KillFeed kf;
+	kf.Add("Enforcer 4", 1, "Insurgent 8", 2, "Tank Cannon", KF_VEHICLE, 1.0f, 6.0f);
+	kf.Add("Enforcer 4", 1, "Insurgent 2", 2, "Tank Cannon", KF_VEHICLE, 1.6f, 6.0f);
+	kf.Add("Insurgent 5", 2, "Enforcer 6", 1, "M4A1", KF_HEADSHOT, 2.2f, 6.0f);
+	kf.Add("Enforcer 1", 1, "Enforcer 2", 1, "team kill", KF_TEAMKILL, 2.6f, 6.0f);
+	HudText h;
+	Copy(h.name, sizeof(h.name), "TextMessage3");
+	Copy(h.text, sizeof(h.text), "MATCH -- STRATEGY\nMSR  --  INS");
+	h.x = -1.0f;
+	h.y = 0.05f;
+	h.r = 200;
+	h.g = 170;
+	h.b = 255;
+	h.hold = 10.0f;
+	HudText slots[HUDTEXT_SLOTS];
+	PutHudText(slots, h, 0.0f);
+	for (const HudText& t : slots)
+		p.HudTextPanel(t, 3.0f);
+	Feed f;
+	Priorities(f);
+	Note n;
+	RouteLine("[TSM] Next wave in 10 seconds.", false, n);
+	f.Push(n, 2.9f);
+	Scene sc = Foot(W, H, false);
+	const Column col = Place(sc, m);
+	Column rest = col;
+	rest.y += p.KillRows(kf, col, 3.0f);
+	p.Stack(f, rest, 3.0f, 1.0f);
+	Save(name, r, bg, sc, col);
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 2)
@@ -378,5 +415,7 @@ int main(int argc, char** argv)
 	Tablet("13_strategy_window_notices_1280x720", 1280, 720, foot, true);
 	StatusScene("14_status_and_live_1920x1080", 1920, 1080, foot);
 	StatusScene("15_status_and_live_800x600", 800, 600, foot);
+	KillScene("16_killfeed_router_1920x1080", 1920, 1080, foot);
+	KillScene("17_killfeed_router_1280x720", 1280, 720, foot);
 	return 0;
 }

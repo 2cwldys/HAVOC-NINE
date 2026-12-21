@@ -8,6 +8,7 @@
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "keydefs.h"
+#include "player_info.h"       // g_PlayerInfoList: a SayText line's speaker
 #include "h9_theme.h"
 #include "h9_vgui.h"            // H9Vgui_SafeArea, H9Vgui_ShownRects
 #include "h9_strategy_hud.h"    // H9Strategy_Active, H9Strategy_RadarRect, H9Strategy_FeedRight
@@ -35,6 +36,7 @@ Feed s_feed;
 Status s_status;            // the side's status panel at the left (OP_STATUS)
 Live s_live[LIVE_SLOTS];    // the live lines under the crosshair (OP_PROGRESS)
 HudText s_hud[HUDTEXT_SLOTS]; // other plugins' HUD texts, drawn as H9 panels (the router, 15.10b)
+KillFeed s_kills;             // the kill feed, in the column on a Strategy map (15.10d)
 cvar_t* s_cvOn;    // cl_h9_st_notices: 1 the toasts (the server sends H9StNote), 0 the old chat and centre lines
 cvar_t* s_cvSound; // cl_h9_st_notices_sound: 1 a soft sound for each new toast, by its priority
 cvar_t* s_cvMax;   // cl_h9_st_notices_max: toasts on show at once, 1 to 6
@@ -128,6 +130,7 @@ void CheckLevel()
 		l = Live();
 	for (HudText& h : s_hud)
 		h = HudText();
+	s_kills.Clear();
 	s_bTabOpen = false;
 	s_flListUntil = -1.0f;
 }
@@ -290,6 +293,12 @@ bool Showing(float now)
 
 const char* const LIST_HINT = "st_notices closes";
 
+// The kill feed is ours on a Strategy map with the notices on (15.10d); TS's DeathNotice draws nothing there.
+bool KillFeedOwned()
+{
+	return s_bInited && On() && H9Strategy_Active();
+}
+
 // The status panel at the left (not in the commander's view, whose strip says the same; not under the Strategy window) and the live lines
 // under the crosshair.
 void DrawLeftAndCentre(const Metrics& m, float now)
@@ -369,7 +378,15 @@ public:
 			s_feed.Seen(now);
 			return true;
 		}
-		p.Stack(s_feed, col, now, dt);
+		// the kill feed first, at the column's top; the notices under it
+		Column rest = col;
+		if (KillFeedOwned())
+		{
+			const int kh = p.KillRows(s_kills, col, now);
+			rest.y += kh;
+			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
+		}
+		p.Stack(s_feed, rest, now, dt);
 		return true;
 	}
 };
@@ -463,6 +480,38 @@ void CmdState()
 static bool Routing()
 {
 	return s_bInited && On() && H9Strategy_Active();
+}
+
+bool H9StNote_SayText(const char* text, int clientIndex)
+{
+	if (!Routing() || !text)
+		return false;
+	const char* name = nullptr;
+	if (clientIndex > 0 && clientIndex <= MAX_PLAYERS_HUD)
+	{
+		gEngfuncs.pfnGetPlayerInfo(clientIndex, &g_PlayerInfoList[clientIndex]);
+		name = g_PlayerInfoList[clientIndex].name;
+	}
+	if (IsPlayerSay(text, clientIndex, name))
+		return false; // a player's chat stays chat
+	Note n;
+	if (RouteLine(text, false, n))
+		Receive(n);
+	return true;
+}
+
+bool H9StNote_KillFeed()
+{
+	return KillFeedOwned();
+}
+
+void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int victimTeam, const char* weapon, int flags)
+{
+	if (!KillFeedOwned())
+		return;
+	const float life = CVAR_GET_FLOAT("hud_deathnotice_time");
+	s_kills.Add(killer, killerTeam == 1 || killerTeam == 2 ? killerTeam : 0, victim, victimTeam == 1 || victimTeam == 2 ? victimTeam : 0, weapon, flags,
+		Now(), life > 0.0f ? life : KILL_LIFE);
 }
 
 bool H9StNote_TextMsg(bool centre, const char* text)

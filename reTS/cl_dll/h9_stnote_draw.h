@@ -162,6 +162,9 @@ inline const Icon& IconOf(int kind)
 		// K_MORE: a plus over a stack
 		{{"           ", "     #     ", "     #     ", "  #######  ", "     #     ", "     #     ", "           ", " ######### ", "           ",
 			"###########", "           "}},
+		// K_HEADSHOT: a skull
+		{{"   #####   ", "  #######  ", " ######### ", " ##  #  ## ", " ##  #  ## ", " ######### ", "  ### ###  ", "   #####   ", "   # # #   ",
+			"   #####   ", "           "}},
 	};
 	return icons[kind >= 0 && kind < K_COUNT ? kind : K_INFO];
 }
@@ -753,6 +756,77 @@ struct Painter
 			const int lx = t.x == -1.0f ? x + m.rail + (w - m.rail - lw) / 2 : x + m.rail + m.pad;
 			Txt(lx, y + m.vpad + i * m.line + (m.line - m.ch) / 2, x + w, lines[i], readable ? c : st.txt, A(255.0f, a));
 		}
+	}
+
+	// The kill feed's rows at the top of the column, right-aligned to it: the killer, the weapon (a vehicle's icon before a vehicle's
+	// name), the victim, a head mark for a headshot, "+N" for a burst. Returns the height drawn (0 for none).
+	int KillRows(const KillFeed& f, const Column& col, float now)
+	{
+		if (!col.ok)
+			return 0;
+		const int rowH = m.line + m.vpad / 2 + 2;
+		int y = col.y, drawn = 0;
+		for (const Kill& x : f.k)
+		{
+			const float a = KillAlpha(x, now);
+			if (a <= 0.0f)
+				continue;
+			const int right = col.x + col.w;
+			const int ipx = MaxI(1, (m.line - 4) / ICON_DOTS);
+			char extra[12] = "";
+			if (x.count > 1)
+				snprintf(extra, sizeof(extra), "+%d", x.count - 1);
+			const char* weapon = x.weapon[0] ? x.weapon : ((x.flags & KF_SUICIDE) ? "suicide" : "");
+			const bool vehicle = (x.flags & KF_VEHICLE) != 0;
+			const bool head = (x.flags & KF_HEADSHOT) != 0;
+			// the widths, right to left: [+N] victim [HS] weapon [icon] killer
+			const int gap = MaxI(4, m.pad / 2 + 1);
+			const int wExtra = extra[0] ? cv.TextW(extra) + gap : 0;
+			const int wVictim = cv.TextW(x.victim);
+			const int wHead = head ? ipx * ICON_DOTS + gap : 0;
+			const int wWeapon = weapon[0] ? cv.TextW(weapon) + gap : 0;
+			const int wIcon = vehicle ? ipx * ICON_DOTS + gap : 0;
+			const int wKiller = (x.flags & KF_SUICIDE) ? 0 : cv.TextW(x.killer) + gap;
+			int w = m.rail + m.pad + wKiller + wIcon + wWeapon + wHead + wVictim + wExtra + m.pad;
+			if (w > col.w)
+				w = col.w;
+			const int x0 = right - w;
+			const Col kc = x.killerSide ? st.SideCol(x.killerSide) : st.det;
+			const Col vc = x.victimSide ? st.SideCol(x.victimSide) : st.det;
+			Box(x0, y, w, rowH, st.dark, A(st.slabA * 0.85f, a));
+			Box(x0, y, m.rail, rowH, (x.flags & KF_TEAMKILL) ? st.warn : kc, A(255.0f, a));
+			if (now - x.last < 0.4f)
+				Box(x0, y, w, rowH, st.lit, A(60.0f * (1.0f - (now - x.last) / 0.4f), a)); // a fresh kill flashes
+			int tx = x0 + m.rail + m.pad;
+			const int ty = y + (rowH - m.ch) / 2;
+			if (wKiller)
+			{
+				Bold(tx, ty, right, x.killer, kc, A(255.0f, a));
+				tx += wKiller;
+			}
+			if (vehicle)
+			{
+				DrawIcon(K_VEHICLE, tx, y + (rowH - ipx * ICON_DOTS) / 2, ipx, st.warn, A(255.0f, a));
+				tx += wIcon;
+			}
+			if (wWeapon)
+			{
+				Txt(tx, ty, right, weapon, (x.flags & KF_TEAMKILL) ? st.warn : st.det, A(255.0f, a));
+				tx += wWeapon;
+			}
+			if (head)
+			{
+				DrawIcon(K_HEADSHOT, tx, y + (rowH - ipx * ICON_DOTS) / 2, ipx, st.alert, A(255.0f, a));
+				tx += wHead;
+			}
+			Bold(tx, ty, right, x.victim, vc, A(255.0f, a));
+			tx += wVictim + gap;
+			if (extra[0])
+				Bold(tx, ty, right, extra, st.warn, A(255.0f, a));
+			y += rowH + 2;
+			drawn++;
+		}
+		return drawn ? y - col.y + m.gap : 0;
 	}
 
 	// The Strategy window's part: the NOTICES button at the right of its bottom line (the key N, the word, how many came since the history

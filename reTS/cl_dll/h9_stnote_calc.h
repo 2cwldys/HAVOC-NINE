@@ -75,6 +75,7 @@ enum
 	K_REQUEST,   // a vehicle request
 	K_DEMOLITION,
 	K_MORE,      // the client's own: the notes the rate held back
+	K_HEADSHOT,  // the client's own: the kill feed's head mark
 	K_COUNT
 };
 
@@ -705,6 +706,23 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 	return true;
 }
 
+// A SayText line a player said himself: the game's Host_Say writes "\x02" + ["(TEAM) "] + his name + ": " from his own index. Anything else
+// over SayText (client_print_color, a server's say, a plugin's own line under a player's index for its colour) is not chat.
+inline bool IsPlayerSay(const char* raw, int clientIndex, const char* name)
+{
+	if (!raw || raw[0] != 2 || clientIndex < 1 || clientIndex > 128)
+		return false;
+	const char* p = raw + 1;
+	if (0 == strncmp(p, "(TEAM) ", 7))
+		p += 7;
+	if (name && name[0])
+	{
+		const size_t n = strlen(name);
+		return 0 == strncmp(p, name, n) && p[n] == ':';
+	}
+	return strstr(p, ": ") != nullptr;
+}
+
 inline float Clamp01v(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 const int HUDTEXT_SLOTS = 8;
@@ -777,6 +795,112 @@ inline void HudTextPlace(const HudText& t, int W, int H, int w, int h, int& x, i
 		y = (int)(t.y * H);
 	x = x < 4 ? 4 : (x + w > W - 4 ? W - 4 - w : x);
 	y = y < 4 ? 4 : (y + h > H - 4 ? H - 4 - h : y);
+}
+
+// ---- the kill feed in the notices' look (docs\STRATEGY.txt 15.10d) -------------------------------------------------------------------------
+// On a Strategy map the kill feed is drawn here, not by TS's DeathNotice: compact rows at the top of the notices' column, under the radar,
+// the killer and the victim in their sides' colours, the weapon (or the vehicle, with its icon) between, a head mark for a headshot. A
+// burst (the same killer with the same weapon within KILL_MERGE seconds) is one row that counts: "Enforcer 4 [Tank] Insurgent 8 +2".
+
+const int KILL_ROWS = 5;        // rows kept
+const int KILL_NAME = 32;
+const float KILL_LIFE = 6.0f;   // seconds a row stays after its last kill (hud_deathnotice_time)
+const float KILL_MERGE = 4.0f;
+
+enum
+{
+	KF_HEADSHOT = 1,
+	KF_VEHICLE = 2,
+	KF_SUICIDE = 4,
+	KF_TEAMKILL = 8,
+	KF_OBJECT = 16, // the victim is a thing, not a player (a sentry gun)
+	KF_MONSTER = 32 // the killer is a monster: its name is the killer's
+};
+
+struct Kill
+{
+	bool used = false;
+	char killer[KILL_NAME] = {}, victim[KILL_NAME] = {}, weapon[KILL_NAME] = {};
+	int killerSide = 0, victimSide = 0; // 1, 2 or 0 (grey)
+	int flags = 0;
+	int count = 1;      // kills in the row
+	float born = 0.0f, last = 0.0f;
+	float life = KILL_LIFE;
+	bool Shown(float now) const { return used && now >= born && now < last + life; }
+};
+
+// Whether a weapon's name is a vehicle's (the server's flag 4 says so; an older server's names are known here).
+inline bool VehicleWeapon(const char* w)
+{
+	static const char* const names[] = {"Tank Cannon", "Artillery", "Buggy", "APC", "Light Tank", "Tank", "Heavy Tank", "Walker", "Mech Walker",
+		"Helicopter", "Command Truck", "Truck"};
+	if (!w)
+		return false;
+	for (const char* n : names)
+		if (0 == strcmp(w, n))
+			return true;
+	return false;
+}
+
+struct KillFeed
+{
+	Kill k[KILL_ROWS];
+	int merged = 0;
+
+	void Clear() { *this = KillFeed(); }
+
+	// A death arrives; the newest row is k[0].
+	void Add(const char* killer, int killerSide, const char* victim, int victimSide, const char* weapon, int flags, float now, float life)
+	{
+		if (life < 1.0f)
+			life = 1.0f;
+		if (life > 30.0f)
+			life = 30.0f;
+		Kill& top = k[0];
+		if (top.used && !(flags & (KF_SUICIDE | KF_TEAMKILL)) && !(top.flags & (KF_SUICIDE | KF_TEAMKILL)) && now >= top.last &&
+			now - top.last <= KILL_MERGE && top.Shown(now) && 0 == strcmp(top.killer, killer ? killer : "") &&
+			0 == strcmp(top.weapon, weapon ? weapon : ""))
+		{
+			top.count++;
+			top.last = now;
+			top.life = life;
+			Copy(top.victim, sizeof(top.victim), victim);
+			top.victimSide = victimSide;
+			top.flags = (top.flags & KF_HEADSHOT) | flags; // a headshot in a burst keeps its mark
+			merged++;
+			return;
+		}
+		for (int i = KILL_ROWS - 1; i > 0; i--)
+			k[i] = k[i - 1];
+		Kill n;
+		n.used = true;
+		Copy(n.killer, sizeof(n.killer), killer);
+		Copy(n.victim, sizeof(n.victim), victim);
+		Copy(n.weapon, sizeof(n.weapon), weapon);
+		n.killerSide = killerSide;
+		n.victimSide = victimSide;
+		n.flags = flags | (VehicleWeapon(weapon) ? KF_VEHICLE : 0);
+		n.born = n.last = now;
+		n.life = life;
+		k[0] = n;
+	}
+
+	int Shown(float now) const
+	{
+		int c = 0;
+		for (const Kill& x : k)
+			c += x.Shown(now);
+		return c;
+	}
+};
+
+inline float KillAlpha(const Kill& x, float now)
+{
+	if (!x.Shown(now))
+		return 0.0f;
+	const float up = (now - x.born) / 0.2f, down = (x.last + x.life - now) / 0.5f;
+	const float a = up < down ? up : down;
+	return a < 0.0f ? 0.0f : (a > 1.0f ? 1.0f : a);
 }
 
 // ---- timing ------------------------------------------------------------------------------------------------------------------------------

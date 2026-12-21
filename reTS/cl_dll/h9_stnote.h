@@ -30,4 +30,12 @@ bool H9StNote_TextMsg(bool centre, const char* text);
 // The same for a HUD text (set_hudmessage, the engine's TE_TEXTMESSAGE): drawn as an H9 panel at its place for its time. True when taken.
 // From CHudMessage::MessageAdd.
 bool H9StNote_HudText(const char* name, float x, float y, int r, int g, int b, float fadein, float hold, float fadeout, const char* text);
+// The same for a SayText line that is not a player's own chat (client_print_color, a server's say, a plugin's coloured line): a player's
+// line ("\x02<his name>: ..." from his own index) is never taken. From CHudSayText::MsgFunc_SayText.
+bool H9StNote_SayText(const char* text, int clientIndex);
+
+// The kill feed (15.10d): true while the notices draw it (a Strategy map, cl_h9_st_notices 1): CHudDeathNotice draws nothing then. Each
+// DeathMsg comes in with the names, the teams (1, 2; 0 none), the weapon's name and the flags (h9_stnote_calc.h KF_*).
+bool H9StNote_KillFeed();
+void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int victimTeam, const char* weapon, int flags);
 // ---- end H9 Strategy notices -----------------------------------------------------------------------------------------------------------------

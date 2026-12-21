@@ -1693,3 +1693,10 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    it travels among (one Gather a part). Tests: vehicle_move_test 327, heli_test 142 (down onto a truck at 196 a second, under the 300 it
    takes unhurt; it was 315), vehicle_drive_test 75, vehicle_test 289.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+130. DeathMsg's flags: a headshot and a vehicle's kill, for Strategy's kill feed (2026-12-21; docs\STRATEGY.txt 15.10d; with client.dll
+   item 242; branch strategy-mode)
+   multiplay_gamerules.cpp DeathNotice: the byte after the weapon's name (H9's, sent only when one is set) is now flags: 1 the killer is
+   a monster (as before), 2 a headshot (a player's own shot and the victim's last hit group the head), 4 a vehicle's kill (the inflictor
+   is a vehicle's shell, guns or tracks: H9Vehicle_KillName). A client older than this reads 1 alone as before.
+   NOT DEPLOYED BY THIS COMMIT.

@@ -1290,8 +1290,16 @@ void CHalfLifeMultiplay::DeathNotice(CBasePlayer* pVictim, entvars_t* pKiller, e
 	WRITE_BYTE((pKiller->flags & FL_CLIENT) != 0 ? ENTINDEX(ENT(pKiller)) : 0); // the killer
 	WRITE_BYTE(ENTINDEX(pVictim->edict())); // the victim
 	WRITE_STRING(killer_weapon_name);		// what they were killed by (should this be a string?)
-	if (H9MonsterName(pKiller))
-		WRITE_BYTE(1); // H9: that is a monster's name, the killer's. A client that does not know the byte leaves it unread
+	// H9: a byte of flags after the name, sent only when one is set (a client that does not know it leaves it unread): 1 the name is a
+	// monster's, the killer's; 2 a headshot (a player's own shot, the last hit in the head); 4 a vehicle's kill (its shell, guns or
+	// tracks: h9_vehicle.cpp). A client older than mp.dll change 130 reads 1 alone (a monster) and takes 2, 4 and 6 for no monster.
+	int deathFlags = H9MonsterName(pKiller) ? 1 : 0;
+	if ((pKiller->flags & FL_CLIENT) != 0 && pevInflictor == pKiller && pVictim->m_LastHitGroup == 1) // HITGROUP_HEAD (monsters.h)
+		deathFlags |= 2;
+	if (pevInflictor && H9Vehicle_KillName(STRING(pevInflictor->classname)))
+		deathFlags |= 4;
+	if (deathFlags)
+		WRITE_BYTE(deathFlags);
 	MESSAGE_END();
 
 	MESSAGE_BEGIN(MSG_SPEC, SVC_DIRECTOR);

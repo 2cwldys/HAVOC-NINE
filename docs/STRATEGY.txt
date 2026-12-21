@@ -2408,13 +2408,33 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * a plugin's chat line (TextMsg to the chat; "[TAG] " gives the title and the kind: TSM / MATCH / H9 the match, AMXX / ADMIN
     the admin, VOTE / RTV a vote, LANCE, PING, ST / STRATEGY; any other tag is the title as it is) into a notice, its colour codes
     and line breaks taken out; a centre line into the player's own notice (short; the same line again merges, so a countdown is one
-    toast that counts down). A player's chat (SayText) is never touched: it stays chat.
+    toast that counts down).
+  * a SayText line that is not a player's own chat (client_print_color, a server's or the console's say, a plugin's coloured line
+    sent under a player's index for its colour) into a notice the same way (client.dll item 242). A player's chat is the game's own
+    Host_Say line: "\x02" ["(TEAM) "] <his name>: from his own index (h9_stnote_calc.h IsPlayerSay); only that stays chat.
   * a HUD text (set_hudmessage, show_hudmessage, ShowSyncHudMsg: the engine's TE_TEXTMESSAGE) into an H9 panel where the plugin put
     it (the slab, the rail in its colour, the brackets; centred lines centred), for its fade-in, hold and fade-out; the same channel or
     place said again replaces it and a line said again unchanged does not come up again, so a HUD block refreshed every second is
     a steady panel.
   Off a Strategy map, or with cl_h9_st_notices 0, every line is drawn as it always was. tools\st_hudtext_check.py lists the AMX Mod
   X text calls a Strategy map can still reach and what carries each (15.10c).
+
+15.10d The kill feed on a Strategy map (client.dll item 242, mp.dll change 130)
+  With cl_h9_st_notices 1 on a Strategy map, TS's kill feed (DeathNotice) draws nothing; the notices draw it instead, as compact rows at
+  the top of their column under the radar (the notices stand under it, never over it): the killer in his side's colour, a vehicle's
+  icon before a vehicle's weapon, the weapon's name (amber "team kill" for a team kill), a red skull for a headshot, the victim in his
+  side's colour, and "+N" for a burst: the same killer with the same weapon within 4 s is one row that counts on, its victim the latest.
+  A fresh kill flashes; a row stays hud_deathnotice_time seconds (6) after its last kill; 5 rows at most.
+  DeathMsg carries a byte of flags after the weapon's name when one is set (mp.dll change 130): 1 the killer is a monster (as before), 2
+  a headshot (the killer's own shot, the victim's last hit in the head), 4 a vehicle's kill. An older client reads 1 alone; a vehicle
+  is also known by its weapon's name (Tank Cannon, Artillery, the vehicles' titles).
+
+15.10e Text menus and MOTD windows left (for the UI v2 redesign)
+  tools\st_hudtext_check.py lists them as MENU (47 on 2026-12-21): ts_strategy 5 (the commander vote's and the mutiny's menus: on an
+  H9 game st_menu's window stands for them), st_factory 5, st_build 2, st_units 1 (text menus a game without the Strategy window gets),
+  ts_matchmode 3, ts_rtv 1, mapchooser 1, AMX Mod X's own admin menus (plmenu 5, mapsmenu 5, pluginmenu 4, adminvote 4, menufront 2,
+  cmdmenu 2, statscfg 1, pausecfg 1, multilingual 1) and three of Apollo RP's (idle on Strategy maps). They are windows, not text
+  popups; the H9 VGUI draws a menu as a panel where the plugin sends its twin (docs\H9_VGUI.txt). Not converted here.
 
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
@@ -2647,7 +2667,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   shared plugin's: the router, 15.10b, draws it on a Strategy map), OFF (a plugin that does nothing on a Strategy map, with its
   reason in the tool), REMAINING (Strategy's own raw text to every game: CI fails on any). Text menus and MOTD windows are listed
   apart as MENU (windows, not popups: the Strategy window stands for st_menu's on an H9 game).
-  2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45.
+  2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45; 2026-12-21: REMAINING 0,
+  UNGATED 0, WINDOW 16, NOTICE 12, ROUTED 346 (client_print_color and a server's say now too, through SayText), OFF 704, MENU 47.
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
