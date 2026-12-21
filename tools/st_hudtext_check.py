@@ -13,6 +13,12 @@ The plugins are those H9XASH's configs/plugins.ini loads, read from H9XASH/ts/ad
   REMAINING  - Strategy's own plugins printing raw text to every game: the list to drive to zero.
 Text menus (show_menu, menu_display) and MOTD windows (show_motd) are listed apart (MENU): they are windows, not text popups.
 Exit 1 while anything is REMAINING (not in the ALLOW list below with its reason).
+
+THE ONE WINDOW (the owner: "duplicate old vgui and the new vgui, so you have to go through the same menus twice"). A menu of Strategy's
+own plugins (show_menu, menu_display, h9vgui_show_menu, h9vgui_menu_send; not a clear, show_menu(id, 0, ...)) must be the old menu only
+for a game without the Strategy window: its function asks the one decision first (st_menu_has, st_menu_open, has_window or open_window,
+before the call), or says in a "// st-window: fallback -- <why>" line inside it why every way in has asked it already, or why the window
+has no page for it. Any other is UNGATED, and fails the check as REMAINING does.
 """
 import os
 import re
@@ -41,6 +47,11 @@ MENU = {"show_menu", "menu_display", "show_motd"}
 # set_hudmessage only sets the next one up: the show call is the one counted
 SETTERS = {"set_hudmessage", "set_dhudmessage"}
 GUARDS = ("st_notify_progress(", "st_notify_has(", "note_status(")
+# the one window: a Strategy plugin's menu is the old menu only where the game has no Strategy window
+WINDOW_MENU = re.compile(r"\b(show_menu|menu_display|h9vgui_show_menu|h9vgui_menu_send)\s*\(")
+WINDOW_CLEAR = re.compile(r"\bshow_menu\s*\(\s*\w+\s*,\s*0\s*,")
+WINDOW_GUARDS = ("st_menu_has(", "st_menu_open(", "has_window(", "open_window(")
+WINDOW_MARK = "// st-window: fallback --"
 
 
 def plugins(root):
@@ -115,6 +126,18 @@ def classify(name, raw):
             cur = m.group(1)
         func_at.append(cur)
     found = []
+    if STRATEGY.match(name):
+        marked = {func_at[i] for i, r in enumerate(rawlines) if WINDOW_MARK in r and func_at[i]}
+        for ln, l in enumerate(lines):
+            if not WINDOW_MENU.search(l) or WINDOW_CLEAR.search(l):
+                continue
+            fn = func_at[ln]
+            ok = fn in marked
+            for back in range(ln - 1, -1, -1):
+                if ok or func_at[back] != fn:
+                    break
+                ok = any(g in lines[back] for g in WINDOW_GUARDS)
+            found.append(("WINDOW" if ok else "UNGATED", ln + 1, rawlines[ln].strip()))
     for ln, l in enumerate(lines):
         for m in CALL.finditer(l):
             fn = m.group(1)
@@ -170,8 +193,17 @@ def self_test():
         "\tclient_print(id, print_center, \"after a function\");",
         "}",
     ])
-    got = [k for k, _, _ in classify("st_test", src)]
+    got = [k for k, _, _ in classify("st_test", src) if k not in ("WINDOW", "UNGATED")]
     assert got == ["REMAINING", "NOTICE", "MENU", "REMAINING"], got
+    # the one window: a menu with no question first is UNGATED; one after st_menu_open, or in a marked function, or a clear, is not
+    win = "\n".join([
+        "a(id)", "{", "\tshow_menu(id, 1, \"m\");", "}",
+        "b(id)", "{", "\tif (st_menu_live() && st_menu_open(id, 1))", "\t{", "\t\treturn;", "\t}", "\tmenu_display(id, m, 0);", "}",
+        "c(id)", "{", "\t// st-window: fallback -- the window has no page for it", "\th9vgui_show_menu(id, 1, t, -1, \"x\", \"y\", \"z\");", "}",
+        "d(id)", "{", "\tshow_menu(id, 0, \"^n\", 1);", "}",
+    ])
+    assert [k for k, _, _ in classify("st_test", win) if k in ("WINDOW", "UNGATED")] == ["UNGATED", "WINDOW", "WINDOW"]
+    assert not [k for k, _, _ in classify("ts_matchmode", win) if k in ("WINDOW", "UNGATED")]
     assert [k for k, _, _ in classify("ts_matchmode", src)] == ["ROUTED", "ROUTED", "MENU", "ROUTED"]
     assert [k for k, _, _ in classify("ARP_Core", src)] == ["OFF", "OFF", "MENU", "OFF"]
     core = "note_one(id)\n{\n\tclient_print(id, print_chat, \"%s\", d);\n}\n"
@@ -198,11 +230,11 @@ def main():
             continue
         for kind, ln, text in classify(name, open(path, encoding="utf-8", errors="replace").read()):
             totals[kind] = totals.get(kind, 0) + 1
-            if kind == "REMAINING":
+            if kind in ("REMAINING", "UNGATED"):
                 remaining.append("%s.sma:%d: %s" % (name, ln, text[:140]))
             elif show:
                 print("  %-9s %s.sma:%d: %s" % (kind, name, ln, text[:120]))
-    order = ["REMAINING", "ALLOWED", "NOTICE", "ROUTED", "OFF", "MENU"]
+    order = ["REMAINING", "UNGATED", "WINDOW", "ALLOWED", "NOTICE", "ROUTED", "OFF", "MENU"]
     print("st_hudtext_check: " + ", ".join("%s %d" % (k, totals.get(k, 0)) for k in order) +
           ("; %d plugin(s) without source here: %s" % (len(missing), " ".join(missing)) if missing else ""))
     for r in remaining:

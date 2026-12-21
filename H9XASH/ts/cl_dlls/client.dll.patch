@@ -3221,3 +3221,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_heli_pred.cpp leaves it out of the flight's traces too (H9VehPred_IsFootprinted). The shared step drives over low set pieces and
    the flare sees roofs, as on the server.
    NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+
+321. The server knows from the connect on that this game draws the Strategy window (2026-12-21; docs\STRATEGY.txt 15.8; branch
+   strategy-mode)
+   h9_sttab.cpp: the userinfo key _h9sttab is the window's protocol (2) while cl_h9_sttab is on, 0 off, set at the start and kept in
+   step every frame. The server only learned it from the hello (sttab_hello), which goes once Strategy's own HELLO has come, so a menu
+   shown before it went out as the old menu and the window came as well later: the owner's "duplicate old vgui and the new vgui, so you
+   have to go through the same menus twice". st_menu's one decision (has_window) reads the key first, the hello after.
+   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.

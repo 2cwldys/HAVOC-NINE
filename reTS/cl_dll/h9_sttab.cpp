@@ -35,6 +35,7 @@ const float HELLO_AGAIN = 10.0f;      // the hello is said again once, this long
 Model s_md;
 Ui s_ui;
 cvar_t* s_cvWant;
+cvar_t* s_cvInfo; // _h9sttab: the userinfo key that tells the server, from the connect on, that this game draws the window
 bool s_bInited = false;
 float s_flMsgStart = 0.0f, s_flCmdStart = 0.0f;
 int s_iMsgCount = 0, s_iCmdCount = 0;
@@ -55,6 +56,19 @@ float UserScale()
 bool Wanted()
 {
 	return s_cvWant == nullptr || s_cvWant->value != 0.0f;
+}
+
+// _h9sttab is the window's protocol while cl_h9_sttab is on, 0 off. The server reads it before any menu (st_menu has_window): the hello
+// comes only once Strategy's HELLO has, so a menu shown before it went out as the old text menu, and the window came as well later
+// (the owner: "duplicate old vgui and the new vgui, so you have to go through the same menus twice").
+void SyncInfo()
+{
+	if (!s_cvInfo)
+		return;
+	char want[8];
+	snprintf(want, sizeof(want), "%d", Wanted() ? PROTOCOL : 0);
+	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
+		gEngfuncs.Cvar_Set("_h9sttab", want);
 }
 
 struct EngineCanvas : arpctx::CtxCanvas
@@ -266,6 +280,7 @@ public:
 	void Think() override
 	{
 		const float now = gHUD.m_flTime;
+		SyncInfo();
 		// the hello: once Strategy's HELLO has come on an h9_st_ map, and once more a little later
 		const bool active = H9Strategy_Active();
 		if (active && Wanted())
@@ -323,6 +338,8 @@ void H9StTab_Init()
 		return;
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_sttab", "1", FCVAR_ARCHIVE); // H9 Strategy: the menu key opens the Strategy window (0: the server's text menu)
+	s_cvInfo = CVAR_CREATE("_h9sttab", "2", FCVAR_USERINFO);   // the window's protocol (PROTOCOL), in the userinfo from the connect on
+	SyncInfo();
 	sttab::g_textW = MeasureHook;
 	s_ui.mapPick = MapPickHook;
 	gEngfuncs.pfnHookUserMsg("H9StTab", __MsgFunc_H9StTab);

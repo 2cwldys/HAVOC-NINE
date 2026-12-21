@@ -282,7 +282,8 @@ new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
 new g_cv_mark_life, g_cv_mark_merge;
 
 new g_hud_sync;
-new g_vote_menu[ST_SLOTS];       // the commander vote's menu up on this player's screen (vote_menu), 0 none
+new g_vote_menu[ST_SLOTS];
+new Float:g_vote_tab_for[ST_SLOTS]; // the vote (by its end time) this player's Team tab was opened for, so a refresh does not open it again       // the commander vote's menu up on this player's screen (vote_menu), 0 none
 new g_msg_note;     // H9StNote: the notices, the status panel and the live bars (STRATEGY.txt 15.10)
 new g_msg_cash;                  // the game's TSCash (cash_tick), 0 until found
 new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
@@ -1684,6 +1685,17 @@ vote_menu(id)
 	{
 		return;
 	}
+	// the vote is a row of the Strategy window's Team tab where the game draws the window: the tab, never the old menu as well
+	if (st_menu_live() && st_menu_has(id))
+	{
+		vote_menu_clear(id);
+		if (g_vote_tab_for[id] != g_vote_end[side])
+		{
+			g_vote_tab_for[id] = g_vote_end[side];   // once a stage: a volunteer's refresh leaves the window where he has it
+			st_menu_open(id, ST_TAB_TEAM);
+		}
+		return;
+	}
 	new stage = g_vote_stage[side];
 	new left = max(floatround(g_vote_end[side] - get_gametime()), 1);
 	new title[128];
@@ -2017,6 +2029,12 @@ mutiny_menu(id)
 	new cname[32], title[128];
 	new left = max(floatround(g_mut_end[side] - get_gametime()), 1);
 	get_user_name(g_commander[side], cname, charsmax(cname));
+	// the mutiny is a row of the Team tab where the game draws the window: the tab, never the old menu as well
+	if (st_menu_live() && st_menu_has(id))
+	{
+		st_menu_open(id, ST_TAB_TEAM);
+		return;
+	}
 	formatex(title, charsmax(title), "\yMutiny: vote %s out?^n\w%d second(s) left", cname, left);
 	new menu = menu_create(title, "mutiny_menu_pick");
 	menu_additem(menu, g_mut_vote[id] == 1 ? "Yes, remove him \y<" : "Yes, remove him", "1");

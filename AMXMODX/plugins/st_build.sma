@@ -3462,6 +3462,7 @@ public cmd_research(id)
 /// The commander's research menu: each item M1 offers, its cost and time, done, under way or what it needs; and cancelling.
 research_menu(id)
 {
+	// st-window: fallback -- a non-commander's research list (the window's Research tab is the commander's); the commander's .research opens the tab (cmd_research)
 	new side = st_side(id);
 	if (!st_is_commander(id) || !at_truck(id))
 	{
@@ -3768,7 +3769,11 @@ public cmd_raze(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	ask_raze(id);
+	// the window's Raze tab (the side's buildings with their refunds, again to confirm) where his game draws it; else the old menu
+	if (!(st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_RAZE)))
+	{
+		ask_raze(id);
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -3968,6 +3973,7 @@ public nat_build_research(plugin, params)
 /// The build menu: what this player may place (the commander at his truck, an engineer the defences) and, for the commander, razing.
 open_menu(id)
 {
+	// st-window: fallback -- an Engineer's kit menu of defences (the window's Build tab is the commander's); the commander's kit opens the tab (cmd_build, st_build_menu)
 	if (!is_user_alive(id))
 	{
 		return 0;
@@ -4098,6 +4104,7 @@ public menu_build(id, item)
 /// The commander's second page (M3): research, the barracks guards, the Vehicle Factory (st_factory's menu), the truck's deploy.
 more_menu(id)
 {
+	// st-window: fallback -- a page of open_menu's
 	new side = st_side(id);
 	new text[512], len = 0, keys = (1 << 9) | (1 << 7);
 	len += formatex(text[len], charsmax(text) - len, "\yCommand -- %d credits^n^n", st_pool_get(side));
@@ -4166,6 +4173,7 @@ public menu_more(id, item)
 
 place_menu(id)
 {
+	// st-window: fallback -- the placing keys while a ghost stands in the world: the window is closed for it (st_menu_close before every ghost_on)
 	new text[256];
 	formatex(text, charsmax(text), "\yPlace: %s (%d cr)^n^n\w1. Place it here^n2. Turn left^n3. Turn right^n^n0. Cancel", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
 	h9vgui_show_menu(id, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9), text, -1, "ST Place", "stb.place", "Place");
@@ -4212,6 +4220,7 @@ public menu_place(id, item)
 
 ask_raze(id)
 {
+	// st-window: fallback -- a non-commander's or the command view's point (the window's Raze tab is the commander's; his .raze opens it, cmd_raze)
 	if (!st_is_commander(id) || !at_truck(id))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander razes, at his command truck.");

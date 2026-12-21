@@ -2307,6 +2307,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       UNITS     st_menu      select all or a group; order the selection: attack-move, defend, move (the camera's middle in the
                              view, else the crosshair), follow me, hold, release (st_units' natives)
       RAZE      st_build     the side's buildings and frames with health and refund (or "razing: keep it"); at the truck only
+  ONE WINDOW, NEVER TWO MENUS: whether a player's game draws the Strategy window is one decision, st_menu's has_window (st_menu_has,
+  st_menu_open): the userinfo key _h9sttab an H9 game sets from the connect on (client.dll item 321), else its hello. Every Strategy
+  plugin asks it before a menu and shows its old menu (a text menu, an H9 VGUI menu) only for a game without the window: the kit
+  menu at a spawn and at an Armory, the commander vote and the mutiny (the Team tab), a vehicle request (the Vehicles tab), .request,
+  .requests and .raze. tools\st_hudtext_check.py fails on a Strategy plugin's menu with no such question first (UNGATED), unless a
+  "// st-window: fallback -- why" line in its function says why the window has no page for it or why every way in has asked.
   THE CONTEXT MENU (the use key; the ARP context menu's window, H9Ctx, for a game at _h9vgui 10)
   * A tap of E opens it on a teammate, an AI unit of the side, a finished building, a frame or a node; holding E on a frame or a
     damaged building still builds and repairs. On a teammate or a unit a hold opens it too (at st_menu_hold), and the crosshair need

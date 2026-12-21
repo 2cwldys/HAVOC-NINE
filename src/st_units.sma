@@ -2125,6 +2125,7 @@ public cmd_menu(id)
 
 show_page(id, page)
 {
+	// st-window: fallback -- only after the window refused (cmd_menu's st_menu_open ST_TAB_UNITS); then its own pages
 	g_page[id] = page;
 	new text[512], len = 0;
 	new side = st_side(id);

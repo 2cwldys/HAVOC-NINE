@@ -680,7 +680,9 @@ public tsm_armed(id)
 		set_task(0.6, "task_open_window", KIT_TASK_OPEN + id);
 		return;
 	}
-	if (!is_user_bot(id) && get_pcvar_num(g_cv_open_spawn) && get_pcvar_num(g_cv_window) > 0)
+	// the timed kit menu at a spawn is the old menu: a game with the Strategy window had its Loadout tab at death, and the window on M,
+	// so it is not shown the same menu again (the owner: the old and the new menus, the same menus twice)
+	if (!is_user_bot(id) && !has_window(id) && get_pcvar_num(g_cv_open_spawn) && get_pcvar_num(g_cv_window) > 0)
 	{
 		remove_task(KIT_TASK_OPEN + id);
 		g_edit_cls[id] = St_KitClass(cls) ? cls : 0;
@@ -935,6 +937,12 @@ public ev_death()
 	}
 }
 
+/// This player's game draws the Strategy window (st_menu's one decision: _h9sttab in his userinfo, or his hello).
+bool:has_window(id)
+{
+	return st_menu_live() && st_menu_has(id);
+}
+
 /// The Strategy window on its Loadout tab where the game draws it (st_menu, docs\STRATEGY.txt 15.8), else the kit menu.
 open_window(id)
 {
@@ -1080,7 +1088,11 @@ at_armory(id)
 	if (!is_user_bot(id))
 	{
 		g_edit_cls[id] = 0;
-		show_main(id, 10);
+		// the Armory's kit page: the window's Loadout tab where the game draws it, the old menu only where it does not
+		if (!(st_menu_live() && st_menu_open(id, ST_TAB_LOADOUT)))
+		{
+			show_main(id, 10);
+		}
 	}
 }
 
@@ -1296,6 +1308,7 @@ spawn_name(h, out[], len)
 /// Sends a menu: on an H9 game a panel that asks for the mouse, else the text menu; both answer the same keys.
 send_menu(id, keys, const text[], time, const amx[], const panel[], const title[])
 {
+	// st-window: fallback -- the kit menu's sender: every way in asks st_menu_open / has_window first (task_open_death, cmd_loadout, the Armory, the spawn); within the menu its own pages
 	if (h9vgui_supported(id))
 	{
 		h9vgui_menu_from_text(text, panel, title);

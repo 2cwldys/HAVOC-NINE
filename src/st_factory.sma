@@ -1058,7 +1058,9 @@ request_add(id, const d[], const name[], refit)
 			}
 			new menu, keys;
 			get_user_menu(cmdr, menu, keys);
-			if (menu <= 0 || menu == g_menu_ask)
+			// the request is a row of the window's Vehicles tab (its marker lit by the status) where his game draws the window: the old
+			// pop-up menu is for a game without it, never both
+			if (!(st_menu_live() && st_menu_has(cmdr)) && (menu <= 0 || menu == g_menu_ask))
 			{
 				ask_menu(cmdr, r);
 			}
@@ -1692,7 +1694,11 @@ request_named(id, const what[])
 	}
 	if (!what[0])
 	{
-		lib_open(id, LM_REQUEST, 0);
+		// the window's request list (the Team tab's page) where his game draws it; else the old menu
+		if (!(st_menu_live() && st_menu_open(id, ST_TAB_TEAM, SF_MENU_REQUEST)))
+		{
+			lib_open(id, LM_REQUEST, 0);
+		}
 		return;
 	}
 	new side = st_side(id);
@@ -1739,6 +1745,11 @@ requests_open(id)
 	if (r < 0)
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No request", "", "No request is waiting.");
+		return;
+	}
+	// the window's Vehicles tab, where the oldest request is answered, where his game draws it; else the old menu
+	if (st_menu_live() && st_menu_open(id, ST_TAB_VEHICLES))
+	{
 		return;
 	}
 	ask_menu(id, r);
@@ -1907,6 +1918,7 @@ library_delete(id, idx)
 
 main_menu(id)
 {
+	// st-window: fallback -- only after the window refused (cmd_factory's st_menu_open)
 	new side = st_side(id);
 	new bool:cmdr = st_is_commander(id);
 	new text[512], len = 0, keys = (1 << 9);
@@ -2036,6 +2048,7 @@ truck_order(id)
 /// The library, for an order, a request, a refit, the designer or a delete; page from 0.
 lib_open(id, mode, page)
 {
+	// st-window: fallback -- the library's pages: refit and the designer's load have no page in the window; .request alone opens the window's list first (request_named)
 	new side = st_side(id);
 	g_lm_mode[id] = mode;
 	new total = lib_count(side);
@@ -2196,6 +2209,7 @@ public menu_lib(id, item)
 /// The designer (8.9.8, a text menu until its window): each key turns a part to the next; 9 the actions.
 designer_open(id, bool:keep)
 {
+	// st-window: fallback -- the designer has no page in the window (its row opens this)
 	new side = st_side(id);
 	if (!keep || g_wd[id][ST_DES_CHASSIS] < 1)
 	{
@@ -2339,6 +2353,7 @@ public menu_design(id, item)
 
 act_menu(id)
 {
+	// st-window: fallback -- a page of the designer's
 	new bool:cmdr = st_is_commander(id);
 	new text[384], len = 0, keys = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7);
 	len += formatex(text[len], charsmax(text) - len, "\yThe design: %d credits^n^n", St_DesignCost(g_wd[id]));
@@ -2421,6 +2436,7 @@ public menu_act(id, item)
 /// The commander's one-click answer to a request (8.2: SETTLED one click).
 ask_menu(id, r)
 {
+	// st-window: fallback -- only for a game without the window (request_add and requests_open check st_menu_has / st_menu_open first)
 	if (r < 0 || !g_req_used[r])
 	{
 		return;

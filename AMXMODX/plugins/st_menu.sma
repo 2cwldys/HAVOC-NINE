@@ -54,7 +54,7 @@
 #define AUTHOR  "tsm"
 
 // Printed by amx_st_menu, so there is never any doubt which build is loaded.
-#define SM_BUILD "0.1-ctxretarget"
+#define SM_BUILD "0.1-onewindow"
 
 #if !defined st_medpack_heal
 /** st_medic.amxx (the Medic's medpack): starts a heal of target by medic; 1 when it started. Unbound where st_medic is not loaded. */
@@ -373,9 +373,22 @@ public cmd_hello(id)
 	return PLUGIN_HANDLED;
 }
 
+/*
+ * THE ONE DECISION: this player's game draws the Strategy window. Every plugin asks it (st_menu_has, st_menu_open) before any menu,
+ * and shows its old menu only when the answer is no. An H9 game says so in its userinfo from the connect on (_h9sttab, the window's
+ * protocol, 0 when cl_h9_sttab is off); an older one only by its hello (sttab_hello), which comes once Strategy's own HELLO has reached
+ * it: a menu shown before that went out as the old menu, and the window came as well later, the same menu twice (the owner's playtest).
+ */
+window_proto(id)
+{
+	new v[8];
+	get_user_info(id, "_h9sttab", v, charsmax(v));
+	return v[0] ? str_to_num(v) : g_proto[id];
+}
+
 bool:has_window(id)
 {
-	return human(id) && g_proto[id] >= 1 && g_msg_tab > 0;
+	return human(id) && g_msg_tab > 0 && window_proto(id) >= 1;
 }
 
 bool:has_ctx(id)
@@ -1479,7 +1492,7 @@ ping_send(id, side, const Float:at[3])
 		{
 			continue;
 		}
-		if (g_msg_ping > 0 && g_proto[p] >= 2)
+		if (g_msg_ping > 0 && window_proto(p) >= 2)
 		{
 			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_ping, Float:{0.0, 0.0, 0.0}, p);
 			write_byte(1);
@@ -2433,6 +2446,7 @@ public cmd_h9ctx(id)
 
 fallback_menu(id)
 {
+	// st-window: fallback -- only after open_window refused (cmd_menu, the context menu's "window" row)
 	new side = st_side(id);
 	if (side != 1 && side != 2)
 	{
@@ -2619,7 +2633,7 @@ public cmd_status(id, level, cid)
 		}
 		new name[32];
 		get_user_name(i, name, charsmax(name));
-		console_print(id, "  %-20s window %d  ctx %d  open %s  tab %d page %d  rows %d  target %d", name, g_proto[i], has_ctx(i) ? 1 : 0,
+		console_print(id, "  %-20s window %d  ctx %d  open %s  tab %d page %d  rows %d  target %d", name, window_proto(i), has_ctx(i) ? 1 : 0,
 			g_mode[i] == MODE_TAB ? "window" : (g_mode[i] == MODE_CTX ? "context" : "-"), g_tab[i], g_page[i], g_n[i], g_ctx_ent[i]);
 	}
 	return PLUGIN_HANDLED;
