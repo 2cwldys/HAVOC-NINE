@@ -87,7 +87,7 @@ export function render(text) {
 
 export function check() {
   const want = render(fs.readFileSync(SRC, "utf8"));
-  return OUTS.filter((p) => !fs.existsSync(p) || fs.readFileSync(p, "utf8") !== want);
+  return OUTS.filter((p) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
