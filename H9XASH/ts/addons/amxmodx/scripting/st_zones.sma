@@ -39,6 +39,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_side>
 #include <st_field>
 #include <h9_vgui>      // the capture bar on an H9 game
 #include <tsm_botobj>   // the zones' state for the bots
@@ -872,27 +873,7 @@ bars(z, const players[], pnum)
 
 side_name(side, out[], len)
 {
-	out[0] = EOS;
-	new key[24];
-	formatex(key, charsmax(key), "tsm_team%d_name_h9", side);
-	new cv = get_cvar_pointer(key);
-	if (cv)
-	{
-		get_pcvar_string(cv, out, len);
-	}
-	if (!out[0])
-	{
-		formatex(key, charsmax(key), "tsm_team%d_name", side);
-		cv = get_cvar_pointer(key);
-		if (cv)
-		{
-			get_pcvar_string(cv, out, len);
-		}
-	}
-	if (!out[0])
-	{
-		formatex(out, len, "Side %d", side);
-	}
+	st_side_name(side, out, len);
 }
 
 /* ---- the admin's view --------------------------------------------------------------------------- */

@@ -179,6 +179,43 @@ BOTS AND AI
  * Neutral defenders and mutants share a budget of 32 lurking monsters on a map.
 
 
+WHAT THE SIDES ARE CALLED AND WEAR
+----------------------------------
+
+Nothing of a side's name, tag or model is fixed in Strategy's code: every one is a cvar, set in configs\ts_matchmode.cfg or
+configs\ts_strategy.cfg for every map, or in a map's ts\mapconfigs\<map>.cfg for that map alone (the mapconfig wins).
+
+  What                      Cvar                                  Default
+  Side names (HUD, menus,   tsm_team1_name_h9 / _team2_name_h9    Middle Sea Republic / Insurrectionists
+   notices, command view,    (else tsm_team1_name / tsm_team2_name, else "Side 1" / "Side 2"; 31 characters at most)
+   end text)
+  Short tags                tsm_team1_tag_h9 / tsm_team2_tag_h9    MSR / INS (blank: the name's capitals, or its first 4 letters)
+  Soldiers of a side        st_side1_model / st_side2_model        blank: msscript's list (arp_h9_models_msr / _ins)
+   (squads, barracks guards)
+  Mech walker's model       st_mech_model1 / st_mech_model2        mech_msr_bot / mech_ins_bot (read as the map loads)
+  Mech pilot (thrown out    st_mech_pilot1 / st_mech_pilot2        blank: the side's first Assault model, tsm_class1
+   of the wreck)
+  Players' class models     tsm_class1 .. tsm_class9               ts_matchmode.cfg (field 4, "side 1 models|side 2 models")
+  Neutral defenders         st_neutral_model                       soldier
+
+Notes. The server sends the names and tags to every client (the radar feed, op NAMES) at connect, at a team change and as a match
+begins, so the commander view and the HUD show what the cvars say. A model is a folder of models\player (or a path to a .mdl) and
+must be installed. msscript dresses a soldier only in a model it precached as the map loaded, so a st_sideN_model also belongs in
+that side's arp_h9_models_msr / arp_h9_models_ins; if it is not there, the soldier takes one of that list. Every model of tsm_classN
+must also be in mp_teammodels (ts\game.cfg), as the match mode requires. The match mode knows a Mech by "mech_msr" or "mech_ins" in
+its model's name: keep one in a st_mech_modelN. Team COLOURS (blue and red skins, the radar's blue and red) are not cvars. Names
+changed in the middle of a match show at the next join, team change or match.
+
+Example, ts\mapconfigs\h9_st_wasteland.cfg: the Free Army against the Raiders, in the Insurrection's soldier skins.
+
+  tsm_team1_name_h9 "Free Army"
+  tsm_team2_name_h9 "Raiders"
+  tsm_team1_tag_h9  "FA"
+  tsm_team2_tag_h9  "RDR"
+  st_side2_model    "XCCPsgts"
+  st_mech_pilot2    "XCCPsgts"
+
+
 RANKED PLAY
 -----------
 

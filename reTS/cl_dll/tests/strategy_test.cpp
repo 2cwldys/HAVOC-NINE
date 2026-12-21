@@ -343,6 +343,20 @@ static void CheckFeed()
 	CHECK(marks.To(m));
 	CHECK(m.nMarks == 2 && m.marks[0].kind == MARK_ATTACK && m.marks[1].kind == MARK_MOVE);
 
+	// the sides' names and tags (NAMES): "Side n" until told, then the cvars', a control byte dropped, the tag falling back to the name
+	CHECK(!strcmp(SideName(m, 1), "Side 1") && !strcmp(SideTag(m, 2), "Side 2") && !strcmp(SideName(m, 0), ""));
+	Msg names;
+	names.Byte(OP_NAMES).Byte(2);
+	const char* n1 = "Middle Sea Republic";
+	names.Byte((int)strlen(n1));
+	for (const char* c = n1; *c; c++)
+		names.Byte(*c);
+	names.Byte(3).Byte('M').Byte('S').Byte('R');
+	names.Byte(5).Byte('R').Byte(7).Byte('e').Byte('d').Byte('s').Byte(0);
+	CHECK(names.To(m));
+	CHECK(!strcmp(SideName(m, 1), "Middle Sea Republic") && !strcmp(SideTag(m, 1), "MSR"));
+	CHECK(!strcmp(SideName(m, 2), "Reds") && !strcmp(SideTag(m, 2), "Reds"));
+
 	// an unknown op, an empty and a too large message are refused
 	Msg odd;
 	odd.Byte(99);

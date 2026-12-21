@@ -25,6 +25,7 @@
 //               of the last one when its last part comes; a lost part leaves the last set up.
 //   8 MARKS     byte n, n x { byte id, byte kind (MARK_*), short x, short y, short z }   the commander's marks and the player's own order
 //               (a kind this client does not know is read as a move mark)
+//   9 NAMES     byte n (2), n x { byte len, name bytes, byte len, tag bytes }  what side 1 and 2 are called (tsm_teamN_name_h9, tsm_teamN_tag_h9)
 //
 // The client is untrusted with nothing: counts, indexes and sizes are its own limits whatever a message says, and a message that ends early
 // is read as far as it goes.
@@ -54,6 +55,7 @@ enum
 	OP_BUILD,
 	OP_UNITS,
 	OP_MARKS,
+	OP_NAMES,
 };
 enum
 {
@@ -192,6 +194,8 @@ struct Model
 	bool building; // a set has begun and not ended
 	Mark marks[MAX_MARKS];
 	int nMarks;
+	char sideName[3][32]; // what the sides are called (NAMES), "" until told
+	char sideTag[3][8];   // and their short forms
 	int msgs, bad; // read whole, and refused or cut short
 };
 
@@ -199,6 +203,18 @@ inline void Clear(Model& m)
 {
 	memset(&m, 0, sizeof(m));
 	m.hold = 5;
+}
+
+// A side's name as the server's cvars have it (tsm_team1_name_h9...): "Side 1" / "Side 2" until told, "" for no side.
+inline const char* SideName(const Model& m, int side)
+{
+	static const char* const fallback[3] = {"", "Side 1", "Side 2"};
+	return side >= 1 && side <= 2 ? (m.sideName[side][0] ? m.sideName[side] : fallback[side]) : "";
+}
+// and its short tag, the name when there is none
+inline const char* SideTag(const Model& m, int side)
+{
+	return side >= 1 && side <= 2 && m.sideTag[side][0] ? m.sideTag[side] : SideName(m, side);
 }
 
 inline bool Radar(const Model& m) { return m.on && (m.flags & FLAG_RADAR) != 0; }
@@ -408,6 +424,28 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			k.x = (float)x;
 			k.y = (float)y;
 			k.z = (float)z;
+		}
+		break;
+	}
+	case OP_NAMES:
+	{
+		const int n = r.Byte();
+		for (int s = 1; s <= n && s <= 2 && !r.bad; s++)
+		{
+			char* const out[2] = {m.sideName[s], m.sideTag[s]};
+			const int cap[2] = {(int)sizeof(m.sideName[s]), (int)sizeof(m.sideTag[s])};
+			for (int f = 0; f < 2 && !r.bad; f++)
+			{
+				const int len = r.Byte();
+				int put = 0;
+				for (int i = 0; i < len && !r.bad; i++)
+				{
+					const int c = r.Byte();
+					if (put < cap[f] - 1 && c >= 32 && c < 127)
+						out[f][put++] = (char)c; // text only: a control byte is dropped
+				}
+				out[f][put] = 0;
+			}
 		}
 		break;
 	}

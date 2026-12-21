@@ -105,6 +105,7 @@
 #include <tsm_api>
 #define ST_CORE
 #include <st_api>
+#include <st_side>
 #include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 
 #define PLUGIN  "TS Strategy"
@@ -426,6 +427,12 @@ public plugin_init()
 	g_cv_def_kind       = register_cvar("st_neutral_kind",           "mixed");
 	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
+	// what the sides are called and wear (st_side.inc): tags are the short form of a name, the models dress the squads' and the barracks'
+	// soldiers ("" msscript's own list of the side); the names themselves are the match mode's tsm_team1_name_h9 / tsm_team2_name_h9
+	register_cvar("tsm_team1_tag_h9", "");   // side 1's short tag for tight places; blank: the capitals of its name (MSR)
+	register_cvar("tsm_team2_tag_h9", "");   // side 2's short tag; blank: the capitals of its name, or its first four letters
+	register_cvar("st_side1_model", "");     // the player model of side 1's squad and barracks soldiers (folder of models/player or a .mdl path); blank: msscript's list
+	register_cvar("st_side2_model", "");     // the player model of side 2's squad and barracks soldiers; blank: msscript's list
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
@@ -1347,27 +1354,7 @@ side_living(side)
  */
 side_name(side, out[], len)
 {
-	out[0] = 0;
-	new key[24];
-	formatex(key, charsmax(key), "tsm_team%d_name_h9", side);
-	new cv = get_cvar_pointer(key);
-	if (cv)
-	{
-		get_pcvar_string(cv, out, len);
-	}
-	if (!out[0])
-	{
-		formatex(key, charsmax(key), "tsm_team%d_name", side);
-		cv = get_cvar_pointer(key);
-		if (cv)
-		{
-			get_pcvar_string(cv, out, len);
-		}
-	}
-	if (!out[0])
-	{
-		formatex(out, len, "Side %d", side);
-	}
+	st_side_name(side, out, len);
 }
 
 /// A share cvar (0.5) as a percent (50).

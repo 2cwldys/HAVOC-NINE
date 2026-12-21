@@ -86,6 +86,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <st_side>
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
 #include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
@@ -1050,7 +1051,9 @@ guards_spawn(s, want, cost)
 			}
 			st_pool_add(side, -cost);
 		}
-		server_cmd("msscript_soldier %d %d %d %d 1", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 4);
+		new marg[96];
+		st_side_soldier_arg(side, marg, charsmax(marg));
+		server_cmd("msscript_soldier %d %d %d %d 1%s", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 4, marg);
 		server_exec();
 		new ent = 0, found = 0;
 		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, 96.0)) > 0)

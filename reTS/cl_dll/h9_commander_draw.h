@@ -8,6 +8,7 @@
 // No engine here.
 #pragma once
 
+#include <ctype.h>
 #include <stdarg.h>
 
 #include "h9_commander_calc.h"
@@ -125,7 +126,11 @@ struct Hud
 			pt.Text(zx + 5 * s / 2, y2, letter, s, taking ? h9st::AMBER : h9st::SideColour(z.owner), 255);
 		}
 		char view[96];
-		snprintf(view, sizeof(view), "COMMAND VIEW  %s%s", m.side == 1 ? "MSR" : (m.side == 2 ? "INSURGENTS" : ""),
+		char who[32]; // the side's name as the server's cvars have it (tsm_team1_name_h9...), in capitals
+		snprintf(who, sizeof(who), "%s", h9st::SideName(radar, m.side));
+		for (char* c = who; *c; c++)
+			*c = (char)toupper((unsigned char)*c);
+		snprintf(view, sizeof(view), "COMMAND VIEW  %s%s", who,
 			(m.flags & VIEW_GOD) ? "" : "  -  YOUR BODY STANDS AT THE TRUCK");
 		if (pad * 2 + racehud::TextW(view, s) > zx - 4 * s)
 			snprintf(view, sizeof(view), "COMMAND VIEW");

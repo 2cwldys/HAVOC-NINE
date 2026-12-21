@@ -48,6 +48,7 @@
 #include <h9_mechpilot>
 #include <tsm_api>
 #include <st_api>
+#include <st_side>
 
 #define PLUGIN  "ST Mech Walker"
 #define VERSION "0.1"
@@ -78,7 +79,8 @@
 #define SND_DOWN        "death/droid_powerdown.wav"
 #define MDL_GIBS        "models/mechgibs.mdl"
 
-new const g_side_model[3][] = { "mech_bm_bot", "mech_msr_bot", "mech_ins_bot" };
+new g_side_model[3][32] = { "mech_bm_bot", "mech_msr_bot", "mech_ins_bot" };   // the walker's player model per side (st_mech_model1 / st_mech_model2 change the two sides)
+new g_pilot_name[3][32];       // the dead pilot's model per side (0 free, 1, 2): st_mech_pilot1 / st_mech_pilot2, else tsm_class1's, else h9_mechpilot.inc's
 new const g_hit_snd[][] = { "debris/metal1.wav", "debris/metal2.wav", "debris/metal3.wav", "debris/metal4.wav", "debris/metal5.wav" };
 new const g_spark_snd[][] = { "buttons/spark1.wav", "buttons/spark3.wav", "buttons/spark4.wav", "buttons/spark5.wav", "buttons/spark6.wav" };
 
@@ -189,6 +191,41 @@ sprite_ok(const path[])
 	return file_exists(path, true) ? precache_model(path) : 0;
 }
 
+/// The models of the sides, as the cvars name them (registered here: plugin_precache runs before plugin_init). The walker's: st_mech_model1 /
+/// st_mech_model2 (a folder of models/player; blank keeps mech_msr_bot / mech_ins_bot; the match mode knows a Mech by "mech_msr" or "mech_ins" in the
+/// name, so a model of another name is the walker's body in the world only). The pilot's: st_mech_pilot1 / st_mech_pilot2, blank: the side's first
+/// Assault model (tsm_class1), else h9_mechpilot.inc's.
+models_read()
+{
+	new word[32], cv[4];
+	cv[0] = register_cvar("st_mech_model1", "");   // side 1's Mech walker model (a folder of models/player); blank: mech_msr_bot
+	cv[1] = register_cvar("st_mech_model2", "");   // side 2's Mech walker model; blank: mech_ins_bot
+	cv[2] = register_cvar("st_mech_pilot1", "");   // side 1's dead pilot's model; blank: the first model of side 1 in tsm_class1
+	cv[3] = register_cvar("st_mech_pilot2", "");   // side 2's dead pilot's model; blank: the first model of side 2 in tsm_class1
+	copy(g_pilot_name[0], charsmax(g_pilot_name[]), H9PILOT_FREE);
+	copy(g_pilot_name[1], charsmax(g_pilot_name[]), H9PILOT_MSR);
+	copy(g_pilot_name[2], charsmax(g_pilot_name[]), H9PILOT_INS);
+	for (new s = 1; s <= 2; s++)
+	{
+		get_pcvar_string(cv[s - 1], word, charsmax(word));
+		trim(word);
+		if (word[0])
+		{
+			copy(g_side_model[s], charsmax(g_side_model[]), word);
+		}
+		get_pcvar_string(cv[s + 1], word, charsmax(word));
+		trim(word);
+		if (!word[0])
+		{
+			st_class_side_model(1, s, word, charsmax(word));
+		}
+		if (word[0])
+		{
+			copy(g_pilot_name[s], charsmax(g_pilot_name[]), word);
+		}
+	}
+}
+
 /// Only on a Strategy map: the models, sprites and sounds of the walker. Elsewhere nothing is precached.
 public plugin_precache()
 {
@@ -198,6 +235,7 @@ public plugin_precache()
 	{
 		return;
 	}
+	models_read();
 	for (new s = 0; s < 3; s++)
 	{
 		new path[96];
@@ -210,9 +248,10 @@ public plugin_precache()
 	g_spr_billow = sprite_ok("sprites/black_smoke1.spr");
 	g_spr_boom = sprite_ok("sprites/zerogxplode.spr");
 	g_mdl_gibs = sprite_ok(MDL_GIBS);
-	g_pilot_ok[0] = h9pilot_precache(H9PILOT_FREE);
-	g_pilot_ok[1] = h9pilot_precache(H9PILOT_MSR);
-	g_pilot_ok[2] = h9pilot_precache(H9PILOT_INS);
+	for (new s = 0; s < 3; s++)
+	{
+		g_pilot_ok[s] = h9pilot_precache(g_pilot_name[s]);
+	}
 	g_snd_thrust = sound_ok(SND_THRUST);
 	g_snd_boom = sound_ok(SND_BOOM);
 	g_snd_down = sound_ok(SND_DOWN);
@@ -929,7 +968,7 @@ public ham_pilot_killed(id, killer, gib)
 	new k = (g_side[r] == 1 || g_side[r] == 2) ? g_side[r] : 0;
 	if (g_pilot_ok[k])
 	{
-		h9pilot_body(k == 1 ? H9PILOT_MSR : (k == 2 ? H9PILOT_INS : H9PILOT_FREE), at, ang[1], 20.0);
+		h9pilot_body(g_pilot_name[k], at, ang[1], 20.0);
 	}
 	if (killer >= 1 && killer <= g_maxplayers && g_ent[r])
 	{

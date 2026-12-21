@@ -759,7 +759,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_mech
 
-`src/st_mech.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+`src/st_mech.sma`. Config: `ts_strategy.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -767,6 +767,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mech_fx` | `1` | 1: the walker's thruster, landing dust and a damaged walker's smoke; 0 none |
 | `st_mech_health` | `300` | a walker's full health (8.5) |
 | `st_mech_m60` | `200` | a new walker's M60 rounds beside the 100 in the gun |
+| `st_mech_model1` | (empty) | Side 1's Mech walker model (a folder of models\player, read as the map loads). |
+| `st_mech_model2` | (empty) | Side 2's Mech walker model, as side 1's. |
+| `st_mech_pilot1` | (empty) | Side 1's dead Mech pilot's model. |
+| `st_mech_pilot2` | (empty) | Side 2's dead Mech pilot's model. |
 | `st_mech_reach` | `96` | how near a walker the use key climbs in |
 | `st_mech_resist` | `0.25` | the share of a hit a walker takes (8.5: the Mech's 75 percent off) |
 | `st_mech_rockets` | `12` | a new walker's rockets |
@@ -1298,7 +1302,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 61 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 65 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1346,6 +1350,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |
 | `st_sandstorm_first` | `3` | minutes from the map's start to the first sandstorm; 0: the first after st_sandstorm_every |
 | `st_sandstorm_for` | `4` | minutes each sandstorm blows |
+| `st_side1_model` | (empty) | Side 1's soldier model: the player model (a folder of models\player, or a path to a .mdl) of the soldiers the mode makes for it, the squads' and each barracks' guards. |
+| `st_side2_model` | (empty) | Side 2's soldier model, as side 1's. |
 | `st_start_credits` | `1500` | each side's credits at the countdown |
 | `st_tickets_base` | `300` | the tickets mode: tickets at the countdown |
 | `st_tickets_cap` | `2000` | the tickets mode: the most tickets |
@@ -1363,6 +1369,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_win_zones` | `1` | goal: every zone held |
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
+| `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
+| `tsm_team2_tag_h9` | (empty) | Side 2's short tag, as side 1's. |
 
 #### ts_survival
 

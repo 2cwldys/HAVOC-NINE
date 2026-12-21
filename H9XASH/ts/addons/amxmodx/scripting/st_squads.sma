@@ -35,6 +35,7 @@
 #include <amxmodx>
 #include <fakemeta>
 #include <st_api>
+#include <st_side>
 #include <st_menu>
 #include <st_squads>
 
@@ -535,7 +536,9 @@ squad_out(side, barracks)
 				before[nb++] = ent;
 			}
 		}
-		server_cmd("msscript_soldier %d %d %d %d %d", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 40, want);
+		new marg[96];
+		st_side_soldier_arg(side, marg, charsmax(marg));
+		server_cmd("msscript_soldier %d %d %d %d %d%s", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 40, want, marg);
 		server_exec();
 		new made[ST_SQUAD_MOST], n = 0;
 		ent = g_maxplayers;
@@ -725,7 +728,9 @@ start_soldiers_out(side, want)
 			}
 		}
 		new batch = St_StartBatch(want - n);
-		server_cmd("msscript_soldier %d %d %d %d %d", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 40, batch);
+		new marg[96];
+		st_side_soldier_arg(side, marg, charsmax(marg));
+		server_cmd("msscript_soldier %d %d %d %d %d%s", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 40, batch, marg);
 		server_exec();
 		new got = 0;
 		ent = g_maxplayers;

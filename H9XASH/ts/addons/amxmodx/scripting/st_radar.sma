@@ -31,6 +31,7 @@
  *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order, 5 rally), short x, short y, short z }
  *             ids 1 to 8 the commander's marks (st_mark_info), 9 to 16 the side's order dots (st_units' st_order_dot: where its AI
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
+ *   9 NAMES   byte 2, then for side 1 and side 2 { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
  *
  * BANDWIDTH. The zones, nodes and buildings go once and then only as they change (4 bytes a zone, 2 a node, 8 a building). The units go at
@@ -48,6 +49,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <st_api>
+#include <st_side>
 
 #define PLUGIN  "st_radar"
 #define VERSION "1.0"
@@ -95,6 +97,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define OP_BUILD       6
 #define OP_UNITS       7
 #define OP_MARKS       8
+#define OP_NAMES       9
 #define FLAG_ON        1
 #define FLAG_RADAR     2
 #define FLAG_MARKERS   4
@@ -414,6 +417,33 @@ hello(id, flags, side)
 	w_send(id);
 }
 
+/// NAMES: byte 2, then for side 1 and 2 { byte length, the name's bytes, byte length, the tag's bytes }: what the sides are called (st_side.inc), for
+/// the client's text ("COMMAND VIEW  <name>"). Sent with every full picture: at connect, a team change, a new match and the map's start.
+names(id)
+{
+	w_begin(OP_NAMES);
+	w_byte(2);
+	for (new s = 1; s <= 2; s++)
+	{
+		new name[32], tag[8];
+		st_side_name(s, name, charsmax(name));
+		st_side_tag(s, tag, charsmax(tag));
+		new n = strlen(name);
+		w_byte(n);
+		for (new i = 0; i < n; i++)
+		{
+			w_byte(name[i]);
+		}
+		n = strlen(tag);
+		w_byte(n);
+		for (new i = 0; i < n; i++)
+		{
+			w_byte(tag[i]);
+		}
+	}
+	w_send(id);
+}
+
 flags_now()
 {
 	new f = FLAG_ON;
@@ -716,6 +746,7 @@ send_all(id)
 	g_feed[id] = true;
 	g_side[id] = side_of(id);
 	hello(id, flags_now(), g_side[id]);
+	names(id);
 	send_zones(id);
 	send_nodes(id);
 	send_buildings(id);
