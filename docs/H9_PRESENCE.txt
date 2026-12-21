@@ -301,6 +301,18 @@
  that player is in game). Other plugins read the link with callfunc
  "H9P_Link" (0 none, 1 connecting, 2 online, 3 trouble).
 
+ Long bodies (2026-12-19). AMX Mod X hands a native at most 16383
+ characters of a string. A report that carries the list of what the server
+ runs is about 16.5 KB with H9's plugins (more with players and the crafting
+ files), so it went out cut off while its signature covered all of it, and
+ h9web answered 401 bad_signature: now and then, as the size crossed the
+ line, until three in a row threw the key away. The report now goes to
+ easy_http in 4000-character pieces (report_body), and h9p_sign_n(body,
+ bodylen, out, len) signs a body of up to 65535 characters whole, read as an
+ array; ARP_H9Central signs its calls with it. h9p_sign still sees at most
+ 16383 characters: keep its bodies shorter (h9_community, h9_compete and
+ h9_rank do).
+
  Housekeeping: a live key with no report for 30 days (enrollStaleDays)
  expires; the server enrolls again when it is back. H9's admins approve,
  revoke (the key stops; the server may enroll again, and waits for approval

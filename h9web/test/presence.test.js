@@ -276,6 +276,47 @@ describe("presence: reports and their authentication", () => {
     assert.ok(t.logs.some((l) => l.includes("presence.report_refused") && l.includes("reason=bad_signature")));
   });
 
+  // 2026-12-19: a listen server's reports were refused now and then with bad_signature. AMX Mod X hands a native at most
+  // 16383 characters of a string (string.cpp, get_amxstring: MAX_BUFFER_LENGTH - 1), and h9_presence gave the whole report to
+  // ezhttp_option_set_body while it signed all g_len bytes: a report with the plugin list (about 16.5 KB with H9's plugins)
+  // went out cut off. It now goes to easy_http in pieces (report_body), and ARP_H9Central signs with h9p_sign_n.
+  test("a report longer than a native's 16383 characters: refused as set_body cut it, taken whole as report_body sends it", async () => {
+    const AMXX_STRING = 16383;
+    const amxString = (text) => text.slice(0, AMXX_STRING);   // what a native sees of a string argument
+    const plugins = [];
+    for (let i = 0; plugins.length < 160; i++) plugins.push({ k: "amxx", f: `ARP_H9Plugin${i}.amxx`, v: "1.0", h: crypto.createHash("sha256").update("p" + i).digest("hex") });
+    const make = () => JSON.stringify({ v: 1, server: A, ts: t.sec(), reason: "tick", map: "adv_space_safeasteroid", mode: "Adventure", plugins, players: [as(t, "Neo", A)] });
+    t.advance(61);   // past the log's one line a minute per server and reason
+    let body = make();
+    assert.ok(body.length > AMXX_STRING, `the report is ${body.length} characters, over what a native is handed`);
+    const signature = hmac(KEYS[A], body).toString("hex");   // h9_presence signs g_len bytes: all of it
+    let r = await send(t, { body: amxString(body), signature });
+    assert.equal(r.status, 401, "before: set_body sent the first 16383 characters under the whole report's signature");
+    assert.equal(r.json.error, "bad_signature");
+    assert.ok(t.logs.some((l) => l.includes("reason=bad_signature") && l.includes("bytes=16383")), "the log says how long the refused body was");
+
+    // after: the plugin's own report_body, its piece size read from the source, each piece within what a native is handed
+    const src = path.join(HERE, "..", "..", "src", "h9_presence.sma");
+    let piece = 4000;
+    if (fs.existsSync(src)) {
+      const code = fs.readFileSync(src, "latin1");
+      const fn = code.slice(code.indexOf("\nreport_body("), code.indexOf("\npublic on_report_done"));
+      assert.ok(fn.includes("ezhttp_option_append_body"), "report_body appends the report in pieces");
+      piece = Number((fn.match(/i \+= (\d+)/) || [])[1]);
+      assert.ok(piece > 0 && piece <= AMXX_STRING, `a piece of ${piece} characters fits a native`);
+      const send_report = code.slice(code.indexOf("\nsend_report("), code.indexOf("\nreport_body("));
+      assert.ok(send_report.includes("report_body(opt)") && !/ezhttp_option_set_body\(opt, g_body\)/.test(send_report), "send_report no longer hands the whole report to set_body");
+      const central = path.join(HERE, "..", "..", "H9ApolloRP", "base", "addons", "amxmodx", "scripting", "ARP_H9Central.sma");
+      if (fs.existsSync(central)) assert.match(fs.readFileSync(central, "latin1"), /h9p_sign_n\(g_body, g_len,/, "ARP_H9Central signs its calls whole");
+    }
+    t.advance(1);
+    body = make();
+    let sent = "";
+    for (let i = 0; i < body.length; i += piece) sent += amxString(body.slice(i, i + piece));
+    r = await send(t, { body: sent, signature: hmac(KEYS[A], body).toString("hex") });
+    assert.equal(r.status, 200, r.text);
+  });
+
   test("a stale or future timestamp, a replayed report and an out-of-order one: refused", async () => {
     const players = [as(t, "Neo", B)];
     let r = await send(t, { server: B, players, ts: t.sec() - 121 });

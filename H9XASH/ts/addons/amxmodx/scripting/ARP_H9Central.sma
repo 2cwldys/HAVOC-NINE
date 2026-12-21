@@ -6050,7 +6050,8 @@ bool:post_call(id, what, const path[], a = 0, b = 0, c = 0)
 		return false
 	}
 	new sig[72], server[48], url[224]
-	if (!h9p_server(server, charsmax(server)) || !h9p_sign(g_body, sig, charsmax(sig)) || strlen(sig) != 64)
+	// signed whole: h9p_sign sees only the first 16383 characters of a string, and a longer call (a commit with an adventure part) was refused
+	if (!h9p_server(server, charsmax(server)) || !h9p_sign_n(g_body, g_len, sig, charsmax(sig)) || strlen(sig) != 64)
 		return false
 	h9p_api(url, charsmax(url))
 	if (!(equal(url, "https://", 8) || equal(url, "http://127.0.0.1", 16) || equal(url, "http://localhost", 16)))

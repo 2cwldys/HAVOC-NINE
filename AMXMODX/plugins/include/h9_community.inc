@@ -88,6 +88,13 @@ native h9p_api(out[], len);
  */
 native h9p_sign(const body[], out[], len);
 
+/**
+ * The same over the first bodylen characters of body, of any length up to 65535: h9p_sign sees at most
+ * 16383 characters of a string (AMX Mod X hands a native no more), so a longer call signed with it does not
+ * match what is sent (401 bad_signature). Returns false without a live key or for a longer body.
+ */
+native h9p_sign_n(const body[], bodylen, out[], len);
+
 /** 16 random hex characters, for a signed call's nonce. */
 native h9p_nonce(out[], len);
 
