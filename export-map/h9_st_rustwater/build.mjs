@@ -23,7 +23,7 @@ const t = (name, scale = 1) => ({ name, scale });
 const GROUND_SCALE = 4; // one repeat of a 256 picture in 1,024 units; a luxel is then 64 units of ground, which keeps the light small
 // the map wears its own textures alone (textures.mjs), and the compiler's tools (sky, clip, NULL)
 const RUST = t("st_steel", 1), CRETE = t("st_conc", 2), BRICK = t("st_brick", 1), IRON = t("st_iron", 1);
-const world = [], ground = [], blockout = [], channel = [], ents = [];
+const world = [], ground = [], blockout = [], railsNoclip = [], channel = [], ents = [];
 
 // ---- the ground ------------------------------------------------------------------------------------------------------------------------
 // The adaptive grid's cells (plan.mjs GRID, kit.mjs adaptive): each is two triangles, one brush each, from ZLO up to the ground (as
@@ -85,7 +85,7 @@ const frustum = ([x, y], r0, r1, z0, z1, tex, sides = 12) => {
 };
 // the landmarks (landmarks.mjs): every part a convex solid from its corners
 const R = ruins();
-if (!BARE) for (const p of R.parts) blockout.push(solid(p.pts, p.tex));
+if (!BARE) for (const p of R.parts) (p.noclip ? railsNoclip : blockout).push(solid(p.pts, p.tex)); // the rails: nothing collides with them
 if (!BARE) {
   // the rail bridges: a deck at the banks' height across the bed, on three piers
   for (const c of P.CROSSINGS.filter((q) => q.kind === "bridge")) {
@@ -194,6 +194,7 @@ ents.push(brushEntity("func_detail", ground, {}));
 ents.push(brushEntity("func_detail", channel, {}));
 if (setpiece.length) ents.push(brushEntity("func_detail", setpiece, {}));
 if (blockout.length) ents.push(brushEntity("func_detail", blockout, {}));
+if (railsNoclip.length) ents.push(brushEntity("func_detail", railsNoclip, { zhlt_noclip: 1 })); // drawn, but in no hull: nothing collides with them
 
 // the mutant nests (docs/STRATEGY.txt 20.2): info_ms_hold, a point and its reach; the mode gives them their meaning (strike.cpp reads
 // one as a timed defence only when something fires it, and nothing here does)
@@ -203,8 +204,8 @@ ents.push(pointEntity("ts_fog", [0, 0, P.SKY_TOP - 256], { near: P.HAZE.near, fa
 const map = { worldspawn: { wad: WADS.join(";"), skyname: SKY, MaxRange: P.MAXRANGE, h9_weather: P.WEATHER, message: `${P.TITLE} -- Strategy (terrain stage)` }, brushes: world, entities: ents };
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, S.writeMap(map));
-const brushes = { world: world.length, clips: clips.length, liquid: liquid.length, ground: ground.length, channel: channel.length, setpiece: setpiece.length, blockout: blockout.length, total: world.length + ground.length + channel.length + setpiece.length + blockout.length };
-console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.cells} cells (${Object.entries(stats.sizes).map(([k, v]) => `${v} of ${k}`).join(", ")}), ${stats.level} level, ${stats.triangles} triangles; channel ${brushes.channel}; set pieces ${brushes.setpiece}, their props' clip boxes ${brushes.clips} (in world); block-out ${brushes.blockout}), ${ents.length} entities (${stats2.props} props, ${stats2.barricades} barricades)`);
+const brushes = { world: world.length, clips: clips.length, liquid: liquid.length, ground: ground.length, channel: channel.length, setpiece: setpiece.length, blockout: blockout.length, rails: railsNoclip.length, total: world.length + ground.length + channel.length + setpiece.length + blockout.length + railsNoclip.length };
+console.log(`${NAME}.map: ${brushes.total} brushes (world ${brushes.world}, ground ${brushes.ground}: ${stats.cells} cells (${Object.entries(stats.sizes).map(([k, v]) => `${v} of ${k}`).join(", ")}), ${stats.level} level, ${stats.triangles} triangles; channel ${brushes.channel}; set pieces ${brushes.setpiece}, their props' clip boxes ${brushes.clips} (in world); block-out ${brushes.blockout}, rails ${brushes.rails}), ${ents.length} entities (${stats2.props} props, ${stats2.barricades} barricades; lights ${Object.entries(lights).map(([k, v]) => `${k} ${v}`).join(", ")})`);
 console.log(`  ground by texture: ${Object.entries(stats.textures).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 const plan = M.checkPlan(map, { range: 32768 });
 for (const e of (plan.errors ?? []).slice(0, 12)) console.log(`  PLAN ERROR ${e}`);
@@ -218,7 +219,9 @@ if (flags.includes("--compile")) {
   try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the compilers then run at the default */ } // they inherit it
   const res = M.compileMap(file, {
     wads: WADS, wadinclude: ["h9rustwater"], out: join(OUT, `${NAME}.bsp`), compilers: { folder: VHLT }, engine: "xash", format: "bsp2", threads: 6, fast: draft,
-    args: { hlrad: draft ? ["-minlight", "26"] : ["-chop", "128", "-texchop", "64", "-bounce", "2", "-smooth", "80", "-minlight", "26"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),
+    // -gamma 0.5 (hlrad's default 0.55): the shade lifted a step, the sunlit ground as it was (the owner's friend's tip, 2026-12-19:
+    // renders at 0.45 to 0.65 compared; the channel's bed 36 -> 42 through the haze, the valley 117 -> 118)
+    args: { hlrad: draft ? ["-minlight", "26", "-gamma", "0.5"] : ["-chop", "128", "-texchop", "64", "-bounce", "2", "-smooth", "80", "-minlight", "26", "-gamma", "0.5"] }, timeout: { hlcsg: hour, hlbsp: hour, hlvis: 2 * hour, hlrad: 3 * hour }, log: join(OUT, "compile.log"),
   });
   for (const l of res.logs) console.log(`  ${l.tool}: ${l.code} in ${l.seconds.toFixed(0)} s`);
   for (const e of res.errors) console.log(`  ERROR ${e}`);

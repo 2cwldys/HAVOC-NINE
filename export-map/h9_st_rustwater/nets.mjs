@@ -43,12 +43,13 @@ for (const L of P.LANDMARKS) for (const v of Object.values(L.parts)) for (const 
 const bucket = new Map(), key = (x, y) => `${Math.floor(x / 1024)},${Math.floor(y / 1024)}`;
 for (const t of things) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const k = key(t[0] + dx * 1024, t[1] + dy * 1024); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(t); }
 // and the ruins' footprints (landmarks.mjs: every part that stands on the ground, as it is built)
-const blocked = (x, y) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + 16) || blockedAt(x, y, 20);
+// (over: a walk crossing a rail bed, which a body steps onto by its shoulders; no point stands on one)
+const blocked = (x, y, over = false) => (bucket.get(key(x, y)) ?? []).some(([tx, ty, r]) => Math.hypot(x - tx, y - ty) < r + 16) || blockedAt(x, y, 20, { over });
 
 const inBed = (x, y) => Math.abs(x) < P.CHANNEL.end + 200 && P.riverDist(x, y) < P.riverBank(x).half - 48;
 const inWall = (x, y) => { if (!P.walledAt(x)) return false; const d = P.riverDist(x, y), h = P.riverBank(x).half; return d > h - 64 && d < h - 48 + P.CHANNEL.thick + 16; };
 const inside = (x, y) => Math.abs(x) < P.CLIP - 128 && Math.abs(y) < P.CLIP - 128;
-const stands = (x, y) => inside(x, y) && slope(x, y) <= STEEP && !blocked(x, y) && !P.POOLS.some((p) => Math.hypot(x - p.at[0], y - p.at[1]) < p.r) && !inWall(x, y);
+const stands = (x, y, over = false) => inside(x, y) && slope(x, y) <= STEEP && !blocked(x, y, over) && !P.POOLS.some((p) => Math.hypot(x - p.at[0], y - p.at[1]) < p.r) && !inWall(x, y);
 const onDeck = (x) => P.DECKS.some((q) => x > q.x0 + 32 && x < q.x1 - 32);
 
 /** Whether a body walks from a to b (and sees b from a, `see`). */
@@ -58,7 +59,7 @@ function joined(a, b, see = false) {
   for (let k = 1; k <= n; k++) {
     const u = k / n, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, here = inBed(x, y);
     if (here && !bedA && !bedB && onDeck(x)) continue; // over a bridge's deck, from bank to bank
-    if (k < n && !stands(x, y)) return false;
+    if (k < n && !stands(x, y, true)) return false;
     if (here !== bed) { if (P.walledAt(x)) return false; bed = here; }
     if (see && k < n && a[2] + (b[2] - a[2]) * u < g(x, y) + EYE - 20) return false;
   }
@@ -105,6 +106,7 @@ addDecks(net, 760);
 const probes = [];
 for (const q of P.ROADS) for (let i = 0; i + 1 < q.at.length; i++) for (let t = 0; t <= 1; t += 0.02) probes.push([Math.round(q.at[i][0] + (q.at[i + 1][0] - q.at[i][0]) * t), Math.round(q.at[i][1] + (q.at[i + 1][1] - q.at[i][1]) * t)]);
 for (const z of P.ZONES) for (let d = 0; d <= z.r; d += 192) for (let a = 0; a < 6.28; a += 0.3) probes.push([Math.round(z.at[0] + d * Math.cos(a)), Math.round(z.at[1] + d * Math.sin(a))]);
+for (const z of P.ZONES) for (let d = 0; d <= z.r; d += 256) for (let a = 0; a < 6.28; a += 0.5) probes.push([Math.round(z.at[0] + d * Math.cos(a)), Math.round(z.at[1] + d * Math.sin(a))]); // the check's own places below
 for (const n of P.NODES) for (let a = 0; a < 6.28; a += 0.8) probes.push([Math.round(n.at[0] + 500 * Math.cos(a)), Math.round(n.at[1] + 500 * Math.sin(a))]);
 let filled = 0;
 for (const [x, y] of probes) {

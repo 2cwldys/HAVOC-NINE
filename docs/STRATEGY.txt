@@ -1187,7 +1187,7 @@ guesses.
   to 21), clear of the set pieces' and landmarks' footprints by 150, the toxic pools by 320 and the channel's walls; links where a hull
   drives every 32 (no step past a climb), into or out of the channel's bed only at a ford (never a gully) or over a bridge's deck; what
   both trucks reach is kept; the craters (their rim and 96 more) are kept out, as a hull noses into a bowl and cannot climb out
-  (the first live battle's tanks did). After the art pass: 13,316 points and 50,429 links, every zone's middle within 240 of one
+  (the first live battle's tanks did). After the fixes pass (2026-12-19): 13,315 points and 50,426 links, every zone's middle within 240 of one
   and every node within 220. Run it again whenever the plan's ways, set pieces, landmarks, pools or crossings change.
   WHAT THE PLUGINS SEE: the vehicle's pev vuser4 = (the pilot's state: 0 off, 1 driving, 2 arrived, 3 held, 4 stuck, 5 no way; the AI
   driver's entity, 0 none; the way left), vuser3 its goal. h9_veh_pilot_debug 1 draws each AI vehicle's way for everyone, 2 also says

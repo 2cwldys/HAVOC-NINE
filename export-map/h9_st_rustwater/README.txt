@@ -45,8 +45,9 @@ THE SIZE (the owner, 2026-12-17: bigger twice over; 22,528 across at first, then
   DRAW DISTANCE. MaxRange 65,536. In H9 the worldspawn's MaxRange sets sv_zmax (reTS dlls/world.cpp); the engine takes up to 2^24
   (16,777,216: sv_main.c clamps it, and its delta field is 24 bits, net_encode.c); ref_gl's far clip is zmax x 1.73 (gl_rmain.c
   R_GetFarClip) with the near plane at 4, so 65,536 puts the far clip (~113,000) past the whole map's diagonal (~87,000): nothing is cut
-  off, and the depth buffer's precision is set by the near plane, not by this. The haze (ts_fog) runs from 10,000 to 60,000: 20 in 100
-  at 20,000, 50 at 35,000, 80 at 50,000. The weather's own sky haze is drawn at 1.7 x zmax, behind everything.
+  off, and the depth buffer's precision is set by the near plane, not by this. The haze (ts_fog) runs from 10,000 to 45,000: 20 in 100
+  at 17,000, 50 at 27,500, 80 at 38,000, all of it from 45,000 (the far base's yard, 43,300 off, just reads; 60,000 before the
+  performance pass of 2026-12-19, whose engine change stops drawing past the fog's opaque end). The weather's own sky haze is drawn at 1.7 x zmax, behind everything.
   Every PLACE of the first plan is SCALE (2.73) times as far from the middle; what has a size of its own keeps it (the ways' widths, the
   ramps, the plateaus, the channel, the nodes' pads, the fords' and gullies' banks), and what stands beside a zone keeps its offset from
   the zone's middle. Zones grew to r 1,408 (field) and 1,920 (Furnace Nine).
@@ -153,7 +154,9 @@ THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs,
                      blown out (the fallen_mast slabs lie there now), a red aviation lamp still blinking
     Pumpworks        the brick pump house (gable ends, the north roof slope gone to its purlins, two pumps inside), a banded tank
                      and a torn one, pipe bridges from the house over the Foundry Road (225 clear) and between the tanks
-    Railhead         two tracks through the yard (sleepered ballast beds a body steps onto, iron rails), the ore tipple over both
+    Railhead         two tracks through the yard on one ballast formation (sleepers on top, shoulders sloping into the ground at
+                     29 degrees, so a man, a bot or a wheel goes up and over it anywhere; a ramp down the line at each end; the rails
+                     noclip, 8 high: a foot steps through them), the ore tipple over both
                      (640 high, the yard's mark from across the valley) and its belt down to the ore pile, the signal tower with its
                      red lamp, a locomotive off its bogies on the far track
     The Slag Heaps   the crusher house of corrugated sheet, its conveyor gallery up over the south heap on trestles (one roof bay
@@ -168,12 +171,12 @@ THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs,
   THE WRECKS stand as their models now (THE SET PIECES): the column short of Furnace Ford, the assault at Cinderford, the bridge
   guard, the ambush on the haul road, the truck in the channel under the West Rail Bridge, the burnt battery behind Pumpworks.
   THE TOXIC POOLS hold their liquid: a disc of !st_toxic (water: a body wades in it) over each basin's floor, a faint green light over it.
-  THE LIGHT. The sun (sky.mjs SUN): a strong warm rust key (255 182 124, 235) low in the west-south-west, 34 degrees up, so the ruins
-  throw long shadows across the valley; a cool sky fill (_diffuse_light 118 132 160) so the shade reads blue-grey through the haze and
+  THE LIGHT. The sun (sky.mjs SUN): a warm rust key (255 182 124, 175: 235 until the owner asked the hot spots down, 2026-12-19) low in the west-south-west, 34 degrees up, so the ruins
+  throw long shadows across the valley; a cool sky fill (_diffuse_light 118 132 160, 110) so the shade reads blue-grey through the haze and
   the sandstorms' dust, never black. The lights: the furnaces' glow and the ladles' (st_glow texture lights and candle-flicker lamps),
   ember-lit stack heads, every other burnt hull still smouldering (flicker), a warm glow over every wellhead, the bases' floodlights
   (spots aimed over the yards) and gate lamps, lamps at the pump house, crusher house, tipple, gantries and blockhouse, red lamps on the
-  relay mast (strobe) and the signal tower, the pools' green. hlrad's -minlight 26: no face (the channel's bed between its walls, the
+  relay mast (strobe) and the signal tower, the pools' green. hlrad's -gamma 0.5 (its 0.55 lifts the shade a step less) and -minlight 26: no face (the channel's bed between its walls, the
   shade under a tank) goes black. shots.mjs lays the haze and a match sandstorm over its pictures to check
   that nothing goes too dark in the dust (it prints each picture's mean through the air).
 
@@ -198,8 +201,8 @@ BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is
   - msscript (lurkers.cpp: a Strategy map's net holds 16,384 points, found through a 384 grid, no length limit on a link; commit
     2dd5a21d): a lattice of 512 over all the ground a body stands on (the farthest place from a point is 362), each point joined to its
     eight neighbours where the walk is good (no wall of the channel crossed but at the fords and gullies; the bridges' decks have points
-    of their own), places a wreck or a wall took filled in: 9,990 points, 37,261 links. Every place on the ways, in the zones and by the
-    nodes is within 369 of a point; along the ways a point every 512. 266 of the points are the mutants' spots ("spot"): on a Strategy
+    of their own), places a wreck or a wall took filled in: 9,915 points, 36,736 links. Every place on the ways, in the zones and by the
+    nodes is within 357 of a point; along the ways a point every 512. 268 of the points are the mutants' spots ("spot"): on a Strategy
     map the roaming mutants spawn only there (the mode engineer, fb4742c4), so they are only on hidden ground (the channel's bed, the
     craters, round the nests and the pools), none in a zone or within its margin (1,500 a field zone, 3,000 a base zone: plan.mjs
     ZONE_MARGIN), none within 500 of a way. Deployed to H9XASH/ts/addons/msscript/mutants/h9_st_rustwater.txt.
@@ -207,7 +210,7 @@ BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is
   - RCBot holds 4,096 waypoints (the patched bot; SMAK's writer stops at the stock 1,024, so nets.mjs writes the file itself, as
     ../h9_tsrp_hive does). They follow the ways (every 384 along each middle), the channel's bed, a lattice of 448 in every zone and 512
     on the plateaus, the nodes, the forward spots, the landing places, beside every set piece, and the bridges' decks; joined where a
-    player walks and the bot sees, and what both sides' spawns reach kept: 1,257 waypoints, 2,343 paths. Deployed to
+    player walks and the bot sees, and what both sides' spawns reach kept: 1,286 waypoints, 2,394 paths. Deployed to
     H9XASH/rcbot/waypoints/ts and H9XASH/ts/addons/rcbot/waypoints/ts.
 
 THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
@@ -221,58 +224,48 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
     can too: mstrig_weather (weather sandstorm). weatherchange_sandstorm fires when one begins.
   - THE MAP'S OWN FOG is TS's ts_fog entity (keys near, far, color "r g b" 0 to 1), parsed by client.dll from the entity lump and joined
     with the weather's fog (ts_emitter.cpp TS_ApplyFog -> h9_weather.cpp H9Weather_Fog, which adds the two fogs' densities).
-  WHAT THIS MAP SETS: worldspawn h9_weather "sandstorm" (sandstorms only, no rain or snow), and a ts_fog from 10,000 to 60,000 in dust
-  colour (plan.mjs HAZE: 20 in 100 at 20,000, 50 at 35,000, 80 at 50,000), so the far rim always fades. The renders do not show fog (SMAK draws none).
-  WHAT IS MISSING, for an engineer (none of it blocks the map):
-  1. The haze is not fair. ts_fog is drawn only while the player's gl_fog is not 0 (client.dll registers gl_fog with default 0; H9's
-     config.stock.cfg sets 1). A player who sets gl_fog 0 sees through the haze; in a ranked mode that is an advantage. The weather's own
-     fog is the same for everyone. Fix, client.dll only: in TS_ApplyFog (reTS/cl_dll/ts_emitter.cpp) take the map's ts_fog whatever
-     gl_fog says when the weather's message carries F_MATCH (or on h9_st_ maps), as the weather's fog already is; or give the weather
-     plugin a per-map "haze floor" (a worldspawn key h9_haze "near far r g b", sent in its message) that WeatherFog joins with Both().
-  2. Sandstorms in a match are thin by design. In the match modes (every map but roleplay and adv_, so h9_st_ too) WeatherFog's match
-     branch (h9_weather_calc.h: MATCH_FOG_START 200, MATCH_FOG_SPAN 6,000) puts a full sandstorm's fog end at ~6,200-7,900 units, and
-     only 45 in 100 of the sand flies (h9_weather_sand_calc.h MATCH_SAND, MATCH_THIN). On a 61,000-unit map that cuts the far view but
-     not the fight. h9_weather_matchfog does not help much: a sandstorm's fog is already near 1.0 (WX_FOGOF 100, times 0.6 + 0.4 x its
-     strength), the message carries it as a byte (255 at most) and WeatherFog clamps the amount to 1, so the cvar only lifts the weak
-     edges of a storm to full (end ~6,200 at best). For the storm the owner asks for (view cut to ~1,500-2,500 while it blows): a Strategy exception, e.g. a message flag F_STORMY that the
-     plugin sets on h9_st_ maps, under which WeatherFog uses a sandstorm span of ~1,800 instead of 6,000 and Most/Thin give the sand in
-     full. client.dll (h9_weather_calc.h, h9_weather_sand_calc.h) and h9_weather.sma; no ref_gl change.
-  3. Storms come by the server's season and region (Wx_Sand: warmer, drier months; in winter they are rare). For storms that come and
-     go within a match whatever the date: a per-map rhythm (a cvar or worldspawn key, e.g. h9_weather_sand_every 25 and _for 6, minutes)
-     in Wx_Sand; or the mode drives it: ts_strategy.sma runs "h9_weather_set sandstorm <m>" on a timer (st_sandstorm_every, st_sandstorm_for)
-     and "h9_weather_set auto" after. The second needs no weather change.
-  4. Fairness beyond the fog: RCBot sees through fog and sand (it traces, it does not render), so in a storm bots outsee people; the bots'
-     view distance should shrink with the fog end the weather sends (rcbot-patch: a cap from a cvar the weather plugin sets).
-  5. The commander's top-down view (M2) looks down from thousands of units up: the fog would hide the whole map. TS_ApplyFog should skip
-     the haze, or measure it from the ground under the camera, while the commander's camera is on.
+  WHAT THIS MAP SETS: worldspawn h9_weather "sandstorm" (sandstorms only, no rain or snow), and a ts_fog from 10,000 to 45,000 in dust
+  colour (plan.mjs HAZE: 20 in 100 at 17,000, 50 at 27,500, 80 at 38,000), so the far rim is always haze. The renders do not show fog (SMAK draws none).
+  WHAT WAS MISSING, AND WHERE IT WAS DONE:
+  1. The haze is fair: on a Strategy map gl_fog cannot switch the map's ts_fog off (client.dll item 173, h9_strategy_calc.h MapFogOn).
+  2. A match's sandstorm is a real one on an h9_st_ map: h9_weather sets the message flag F_STORMY, under which the client's fog runs
+     from 200 to ~2,000 at the storm's height (a player is lost at about 1,700) and the sand flies in full (client.dll item 173,
+     h9_weather_calc.h STORMY_FOG_SPAN). It rolls in and passes over h9_weather_stormramp seconds (25: h9_weather.sma, 2026-12-19).
+  3. Storms come whatever the season: ts_strategy's timer (st_sandstorm_first 3, then every st_sandstorm_every for st_sandstorm_for
+     minutes; the mapconfig: every 15 for 4). Before 2026-12-19 the first came only after st_sandstorm_every (15 minutes on this map):
+     a shorter game never saw one, which is what the owner's playtest found.
+  4. The commander's top-down view thins the haze (item 1's MapFogOn).
+  STILL OPEN: the bots see through fog and sand (they trace, they do not render). A cvar the weather publishes (h9_weather_sight) and
+  RCBot's and msscript's sight held to it are planned (the AI engineer's), with st_radar's spotting held to it too.
 
-COUNTS AND BUDGET (the art pass's compile of 2026-12-18, out/counts.json)
-  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26): hlcsg 16 s, hlbsp 34 s, hlvis 1 s, hlrad ~3.6 min.
-  No leak, no brush dropped. hlbsp warns of ~500 "ambiguous leafnode" spots, nearly all where the Railhead's rails sit on their beds
-  and the beds on the ground (detail brushes overlapping); a close render shows no face missing there.
+COUNTS AND BUDGET (the fixes' pass's compile of 2026-12-19, out/counts.json)
+  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26, -gamma 0.5): hlcsg 17 s, hlbsp 38 s, hlvis 1 s,
+  hlrad ~3.9 min. No leak, no brush dropped. hlbsp warns of 87 "ambiguous leafnode" spots (507 at the art pass, nearly all the
+  Railhead's thin rails, now noclip, and its two tracks' beds overlapping, now one formation); 51 are still at the Railhead, where the
+  formation's lengths meet the ground's cells (detail brushes overlapping), 36 over the other ruins; a close render shows no face missing.
 
                       used     cap                        headroom
-  brushes, all        19,076   26,000 (STRATEGY.txt 20.1)   6,924 (32,768 is hlcsg's hard cap: 13,692)
+  brushes, all        19,034   26,000 (STRATEGY.txt 20.1)   6,966 (32,768 is hlcsg's hard cap: 13,734)
     ground            16,956     (9,618 cells: 336 of 2,048, 1,104 of 1,024, 3,418 of 512, 4,760 of 256; 2,280 level, 14,676 triangles)
-    the ruins          1,819     (landmarks.mjs, and the rail bridges' decks; func_detail)
+    the ruins          1,777     (landmarks.mjs, and the rail bridges' decks; func_detail: 1,525, and the rails 252 in their own, noclip)
     channel              202     (200 wall pieces, 2 headwalls)
     set pieces             8     (the stack's fallen shaft)
     clip boxes            75     (over the props, in world)
     pools' liquid          6
     world (sky, clip)     10
-  planes              52,275   131,072                    60%
+  planes              49,461   131,072                    60%
   leaves              15,543    32,760 (vis) / 131,072     53% / 88%
-  faces               51,126   262,144                    80%
-  nodes               28,357   262,144                    89%
-  clipnodes          104,582   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
-  marksurfaces        64,724   524,288                    88%
-  vertexes            61,984   524,288                    88%
+  faces               50,094   262,144                    80%
+  nodes               27,431   262,144                    89%
+  clipnodes           96,915   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
+  marksurfaces        63,737   524,288                    88%
+  vertexes            60,508   524,288                    88%
   edges / surfedges  115,314 / 227,827                    89% / 56%
-  texinfos             1,929    32,767                    94%
+  texinfos             1,956    32,767                    94%
   lightmap pages         196       256                    23%  (the compiler's count, pages of 128 x 128; Xash's BSP2 pages are
                                                                1,024 x 1,024: docs/XASH_MAPPING_LIMITATIONS.txt 2): the next to watch
   brush models             1       400 (STRATEGY.txt)     399
-  entities               580       800 at run time        the 257 info_player_*; 75 props and 10 node props (st_prop), 124 barricades,
+  entities               581       800 at run time        the 257 info_player_*; 75 props and 10 node props (st_prop), 124 barricades,
                                                           81 lights (remove themselves at spawn), 6 nests, the mode's 21 and the rest
 
 LEFT FOR THE PRODUCTION BUILD
@@ -287,4 +280,3 @@ LEFT FOR THE PRODUCTION BUILD
   - Entities for the forward spots, landing places and helipads, once the mode says what it wants (GETTING THERE).
   - Precache: the mod must precache every st_*.mdl the map stands (export-weapons/strategy/README.txt, Notes for the game).
   - The .res list (the sky, the wad is built in), the mapconfig. (The overview for the M map: st_overview.mjs and overview_sprite.py.)
-  - Thicker storms in the match mode need the client change in THE AIR, 2 (the mapconfig's h9_weather_matchfog cannot do it).

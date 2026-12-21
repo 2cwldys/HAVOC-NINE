@@ -41,9 +41,10 @@ export const MAXRANGE = 65536;
  *  to `to`, `high` over the floor; behind its crest a level table at `cap` (nobody stands there; level ground costs a brush, slopes two). */
 export const RIM = { from: 24576, to: 28416, high: 2800, power: 4, ragged: 2500, cap: 3328 };
 /** The air (docs/WEATHER.txt). HAZE: the map's own dust haze, always (a ts_fog: linear from `near` to `far`, colour 0 to 1): 20 in 100 at
- *  20,000, 50 at 35,000, 80 at 50,000, the far rim from a base (~60,000) all haze. WEATHER: the worldspawn's h9_weather words: sandstorms come and go by themselves (h9_weather.sma
+ *  17,000, 50 at 27,500, 80 at 38,000, all of it from 45,000 (the far base's yard, 43,300 off, just reads; the rim past it is haze: the
+ *  engine stops drawing past the fog's end, the performance pass of 2026-12-19). WEATHER: the worldspawn's h9_weather words: sandstorms come and go by themselves (h9_weather.sma
  *  Wx_Sand), clear or hazy with sand between them; no rain or snow on this map. */
-export const HAZE = { near: 10000, far: 60000, color: [0.55, 0.47, 0.39] };
+export const HAZE = { near: 10000, far: 45000, color: [0.55, 0.47, 0.39] };
 export const WEATHER = "sandstorm";
 /** Helicopters later: nothing built may stand above this (the rim's crests reach about 4,100; the sky is at SKY_TOP). */
 export const AIR_FLOOR = 4608;

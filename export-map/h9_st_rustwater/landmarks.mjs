@@ -2,7 +2,8 @@
 // every part is a list of corners (a convex solid: build.mjs makes it a brush with S.solid) and its texture, so the AI's nets (nets.mjs),
 // the checks (check.mjs) and the pictures (zones.mjs) read the same footprints as the compile.
 //   design()       { parts: [{ pts, tex, what }], lights: [{ at, color, brightness, style, spot }], footprints: [{ poly, what }] } (made once)
-//   blockedAt(x, y, margin)   whether a body standing at (x, y) is inside a ruin's footprint (margin: more room round it)
+//   blockedAt(x, y, margin, { over })   whether a body standing at (x, y) is inside a ruin's footprint (margin: more room round it;
+//                  over: a part a body walks over, the rail beds, is no footprint for a walk that crosses it)
 // A part is in the way (a footprint) where its corners come within 64 of the ground: its corners there, seen from above. Parts that
 // stand higher (a gantry's bridge, the conveyor, the cooling towers' shells over their legs) are walked under.
 // The textures are the map's own (textures.mjs): concrete, firebrick, plate, sheet, iron, hazard paint, the furnace's glow and the lamps.
@@ -32,8 +33,9 @@ export function design() {
   if (made) return made;
   const parts = [], lights = [];
   let what = "";
-  let walk = false; // parts a body steps onto (the rail beds), not in the way
-  const put = (pts, tex) => { parts.push({ pts: pts.map((p) => [...p]), tex, what, walk }); }; // corners as worked out (not rounded: a thin strut's faces stay flat)
+  let walk = false; // parts a body steps onto and over (the rail beds), not in its way
+  let noclip = false; // parts nothing collides with (the rails: build.mjs puts them in a func_detail of zhlt_noclip)
+  const put = (pts, tex) => { parts.push({ pts: pts.map((p) => [...p]), tex, what, walk, noclip }); }; // corners as worked out (not rounded: a thin strut's faces stay flat)
   const light = (at, color, brightness, more = {}) => lights.push({ at: at.map(Math.round), color, brightness, what, ...more });
 
   // ---- the shapes ----------------------------------------------------------------------------------------------------------------------
@@ -255,19 +257,57 @@ export function design() {
   what = "railhead";
   { const RH = P.LANDMARKS.find((l) => l.id === "railhead").parts;
     walk = true;
-    // the bed's top at a piece's end: over the highest ground within a piece either way and across it, so no ground pokes through it
-    // (where it did, hlbsp found leaves both solid and empty and dropped faces)
-    const bedZ = (p, q) => { const d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...d), u = [d[0] / l, d[1] / l]; let z = -1e9; for (let t = -l; t <= l; t += 32) for (const off of [-72, 0, 72]) z = Math.max(z, G(p[0] + u[0] * t - u[1] * off, p[1] + u[1] * t + u[0] * off)); return z; };
-    const span = ([a, b]) => { let lo = 1e9, hi = -1e9; for (let t = 0; t <= 1; t += 1 / 8) for (const off of [-72, 0, 72]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = lerp(a[0], b[0], t) - ((b[1] - a[1]) / l) * off, y = lerp(a[1], b[1], t) + ((b[0] - a[0]) / l) * off, z = G(x, y); lo = Math.min(lo, z); hi = Math.max(hi, z); } return hi - lo; };
+    // The ballast formation under the tracks, in lengths of 64 so it hugs the ground: its top flat (the sleepers), and a shoulder
+    // each side sloping down at SHOULDER (rise over run, about 29 degrees) into the ground, so a body (a bot too) walks up onto it and
+    // over it anywhere, and so does a wheel, where the ground dips under the line as much as where it does not. Each joint between two
+    // lengths has one height, the highest ground under either of them (so no ground pokes through and no step is left at a joint), and
+    // a run of lengths ends in a ramp down the line. A length whose ground rises more than 64 along it is left out (the shelling cut the
+    // line there: no track over a crater's lip). The rails are noclip (build.mjs: their own func_detail with zhlt_noclip): eight units
+    // high, a foot steps through them, and their thin hulls were the ~500 "ambiguous leafnode" warnings of the art pass's compile.
+    const SHOULDER = 0.55, HALF = 64;
+    const along = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { l, u: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }; };
+    const groundOver = (a, b, half, f) => { const { l, u } = along(a, b); let z = f === Math.max ? -1e9 : 1e9; for (let t = 0; t <= l + 0.01; t += 16) for (let off = -half; off <= half; off += 16) z = f(z, G(a[0] + u[0] * t - u[1] * off, a[1] + u[1] * t + u[0] * off)); return z; };
+    const span = ([a, b]) => groundOver(a, b, 72, Math.max) - groundOver(a, b, 72, Math.min);
     const quarters = ([a, b]) => [0, 1, 2, 3].map((k) => [[lerp(a[0], b[0], k / 4), lerp(a[1], b[1], k / 4)], [lerp(a[0], b[0], (k + 1) / 4), lerp(a[1], b[1], (k + 1) / 4)]]);
-    for (const tr of RH.tracks) for (const s of tr.pieces.flatMap(quarters)) { // in lengths of 64, so the bed hugs the ground
-      if (span(s) > 64) continue; // the shelling cut the line: no track over a crater's lip
-      const [a, b] = s, za = bedZ(a, b), zb = bedZ(b, a), yaw = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const side = (p, off, z) => [p[0] - Math.sin(rad(yaw)) * off, p[1] + Math.cos(rad(yaw)) * off, z];
-      const bed = T("st_sleeper", { rotation: -yaw, align: "world" });
-      const lo = Math.min(za, zb, G(...side(a, 72, 0).slice(0, 2)), G(...side(a, -72, 0).slice(0, 2)), G(...side(b, 72, 0).slice(0, 2)), G(...side(b, -72, 0).slice(0, 2))) - 24;
-      put([side(a, 64, lo), side(b, 64, lo), side(b, -64, lo), side(a, -64, lo), side(a, 64, za + 6), side(b, 64, zb + 6), side(b, -64, zb + 6), side(a, -64, za + 6)], { top: bed, sides: T("st_ballast"), bottom: T("st_ballast") });
-      if (l > 8) for (const off of [-30, 30]) put([side(a, off + 3, za + 6), side(b, off + 3, zb + 6), side(b, off - 3, zb + 6), side(a, off - 3, za + 6), side(a, off + 3, za + 14), side(b, off + 3, zb + 14), side(b, off - 3, zb + 14), side(a, off - 3, za + 14)], IRON); // the rails, on the bed's own plane
+    const ballast = (n) => (n[2] > 0.97 ? T("st_sleeper", { rotation: -RH.yaw, align: "world" }) : T("st_ballast"));
+    // One formation under both tracks where both run (no shoulder buried in the other's bed), one under a track alone where it runs alone.
+    const [from] = RH.rail, U = [Math.cos(rad(RH.yaw)), Math.sin(rad(RH.yaw))], N = [-U[1], U[0]];
+    const sOf = (p) => (p[0] - from[0]) * U[0] + (p[1] - from[1]) * U[1];
+    const onLine = (s, off) => [from[0] + U[0] * s + N[0] * off, from[1] + U[1] * s + N[1] * off];
+    const lengths = new Map(); // a length's start along the line (in 64s) -> the offsets of the tracks on it
+    for (const tr of RH.tracks) for (const q of tr.pieces.flatMap(quarters)) {
+      if (span(q) > 64) continue;
+      const k = Math.round(sOf(q[0]) / 64);
+      lengths.set(k, [...(lengths.get(k) ?? []), tr.off].sort((x, y) => x - y));
+    }
+    const keys = [...lengths.keys()].sort((x, y) => x - y), runs = [];
+    for (const k of keys) { const last = runs.at(-1); if (last && last.at(-1) === k - 1 && String(lengths.get(k - 1)) === String(lengths.get(k))) last.push(k); else runs.push([k]); }
+    // each length's highest ground under both tracks' width, and a joint's height the higher of its two lengths': the same for a
+    // formation under one track and one under two where they meet, so the top runs on without a step
+    const offAll = RH.tracks.map((t) => t.off).sort((x, y) => x - y), cAll = (offAll[0] + offAll.at(-1)) / 2, halfAll = (offAll.at(-1) - offAll[0]) / 2 + HALF;
+    const topOf = new Map(keys.map((k) => [k, groundOver(onLine(k * 64, cAll), onLine((k + 1) * 64, cAll), halfAll + 8, Math.max)]));
+    const joint = (k) => Math.max(topOf.get(k - 1) ?? -1e9, topOf.get(k) ?? -1e9) + 6; // the joint at the start of length k
+    const halfOf = (k) => { const o = lengths.get(k); return o ? (o.at(-1) - o[0]) / 2 + HALF : 0; };
+    for (const run of runs) {
+      const offs = lengths.get(run[0]), c = (offs[0] + offs.at(-1)) / 2, half = (offs.at(-1) - offs[0]) / 2 + HALF;
+      const seg = (k) => [onLine(k * 64, c), onLine((k + 1) * 64, c)];
+      const z = [...run.map(joint), joint(run.at(-1) + 1)]; // a joint's height
+      const at = (p, off, h) => [p[0] + N[0] * off, p[1] + N[1] * off, h];
+      run.forEach((k, i) => {
+        const [a, b] = seg(k), za = z[i], zb = z[i + 1], reach = (Math.max(za, zb) - Math.min(groundOver(a, b, half, Math.min), za, zb) + 40) / SHOULDER;
+        const lo = Math.min(groundOver(a, b, half + reach, Math.min), za, zb) - 24, wa = half + (za - lo) / SHOULDER, wb = half + (zb - lo) / SHOULDER;
+        put([at(a, half, za), at(b, half, zb), at(b, -half, zb), at(a, -half, za), at(a, wa, lo), at(b, wb, lo), at(b, -wb, lo), at(a, -wa, lo)], ballast);
+        noclip = true; // the rails, on the bed's own plane: in no hull
+        for (const o of offs) for (const r of [-30, 30]) { const off = o - c + r; put([at(a, off + 3, za), at(b, off + 3, zb), at(b, off - 3, zb), at(a, off - 3, za), at(a, off + 3, za + 8), at(b, off + 3, zb + 8), at(b, off - 3, zb + 8), at(a, off - 3, za + 8)], IRON); }
+        noclip = false;
+      });
+      // the ramps at a run's two ends, down the line from the top's end to the ground: where the line ends, and where a narrower
+      // formation carries on (the wider one's end would stand as a wall beside it); none where a wider one does
+      for (const [k, zt, dir] of [[run[0], z[0], -1], [run.at(-1) + 1, z.at(-1), 1]]) {
+        if (halfOf(dir < 0 ? k - 1 : k) >= half) continue;
+        const p = onLine(k * 64, c), lo = Math.min(lowAt(p[0], p[1], 200), zt) - 24, r = (zt - lo) / SHOULDER, w = half + r, far = [p[0] + U[0] * dir * r, p[1] + U[1] * dir * r];
+        put([at(p, half, zt), at(p, -half, zt), at(p, w, lo), at(p, -w, lo), at(far, half, lo), at(far, -half, lo)], ballast);
+      }
     }
     walk = false;
     // the tipple: a hopper on four legs over both tracks, its head house up top (the yard's mark from across the valley)
@@ -394,10 +434,10 @@ export function design() {
   // ---- the footprints: what of each part comes within 64 of the ground, from above ---------------------------------------------------
   const footprints = [];
   for (const p of parts) {
-    const low = p.pts.filter(([x, y, z]) => z < G(x, y) + 64);
+    const low = p.pts.filter(([x, y, z]) => z < G(x, y) + 64 && (!p.walk || z > G(x, y) - 8)); // a rail bed's: its top (its shoulders' feet are underground)
     if (!low.length) continue;
     const poly = hull2(low.map(([x, y]) => [x, y]));
-    footprints.push({ poly: poly.length >= 3 && area(poly) > 64 ? poly : null, at: centroid(low), r: poly.length >= 3 && area(poly) > 64 ? 0 : 12, what: p.what });
+    footprints.push({ poly: poly.length >= 3 && area(poly) > 64 ? poly : null, at: centroid(low), r: poly.length >= 3 && area(poly) > 64 ? 0 : 12, what: p.what, walk: p.walk });
   }
   made = { parts, lights, footprints };
   return made;
@@ -424,7 +464,7 @@ export function outside(poly, x, y) {
 }
 let buckets = null;
 /** Whether (x, y) lies within `margin` of a ruin's footprint. */
-export function blockedAt(x, y, margin = 16) {
+export function blockedAt(x, y, margin = 16, { over = false } = {}) {
   if (!buckets) {
     buckets = new Map();
     for (const f of design().footprints) {
@@ -434,6 +474,7 @@ export function blockedAt(x, y, margin = 16) {
     }
   }
   for (const f of buckets.get(`${Math.floor(x / 1024)},${Math.floor(y / 1024)}`) ?? []) {
+    if (over && f.walk) continue; // a rail bed a body walks over
     if (f.poly ? outside(f.poly, x, y) < margin : Math.hypot(x - f.at[0], y - f.at[1]) < f.r + margin) return true;
   }
   return false;
