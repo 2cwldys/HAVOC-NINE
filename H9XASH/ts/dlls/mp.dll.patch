@@ -41,11 +41,12 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 is both, a clean build of 3df4f556's tree (change 96 with client.dll item 231)
                 the build of 2026-12-19 later is both, a clean build of cb2e343c's tree (change 121 with client.dll item 236)
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
-Size          : 1495040 bytes
-SHA256        : BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49
-MD5           : E9B79FE2F5D70758B0283C1111753E2F
-client.dll    : 3470336 bytes (its own client.dll.patch)
-SHA256        : 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45
+                the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
+Size          : 1498624 bytes
+SHA256        : 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423
+MD5           : F93121E3A6FCFCDA4B0150B44FA64A21
+client.dll    : 3668480 bytes (its own client.dll.patch)
+SHA256        : 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1678,7 +1679,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    standing in the channel beyond): two of the column took "arrived" short of their goal behind the INS's parked vehicles. The rule
    that a column sent to one place parks behind its head (change 141) now asks that the one standing in the way is its own side's, and
    within two lengths more than its arrival of the way's end (three before). dlls/h9_vehicle_drive.h; vehicle_drive_test 75 pass.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
 
 148. Strategy's vehicles meet a turned building by its footprint, drive over low set pieces; the helicopter's flare sees roofs
    (2026-12-21; docs\STRATEGY.txt 8.10.3; with client.dll item 264; branch strategy-mode)
@@ -1692,11 +1694,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    h9_heli_move.h RoofUnder: the flare (HeightOver) and the standing check see the roofs under it of the vehicles, wrecks and buildings
    it travels among (one Gather a part). Tests: vehicle_move_test 327, heli_test 142 (down onto a truck at 196 a second, under the 300 it
    takes unhurt; it was 315), vehicle_drive_test 75, vehicle_test 289.
-   NOT DEPLOYED BY THIS COMMIT: the pair built from a later commit's tree is installed then.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
 
 130. DeathMsg's flags: a headshot and a vehicle's kill, for Strategy's kill feed (2026-12-21; docs\STRATEGY.txt 15.10d; with client.dll
    item 242; branch strategy-mode)
    multiplay_gamerules.cpp DeathNotice: the byte after the weapon's name (H9's, sent only when one is set) is now flags: 1 the killer is
    a monster (as before), 2 a headshot (a player's own shot and the victim's last hit group the head), 4 a vehicle's kill (the inflictor
    is a vehicle's shell, guns or tracks: H9Vehicle_KillName). A client older than this reads 1 alone as before.
-   NOT DEPLOYED BY THIS COMMIT.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.

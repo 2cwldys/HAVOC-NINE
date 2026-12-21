@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "2c69b0b16e57ebe67e3355e06599eda69202f324063cbdb1fa533db537e7cd36",
+      "sha256": "9aa38aa7304902dfd598b006ca6f30c85d0c186f3ca8029a27401beaa93484e4",
       "note": "build 1.74"
     },
     {
@@ -155,7 +155,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "86178b36ced6a4ae8cedecd930ee52823dd859f059740debd2c8c61acc160236",
+      "sha256": "4ebc3dd51d55b1cdd85e0841094521be56b208b6ceaef1a4b8d0b96a8720f921",
       "note": "build 1.74"
     },
     {
@@ -431,7 +431,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "d846cc2bce5feac5ae7620174984cf3112a50e6dee4cbe5ecfc49f7bfde68e60",
+      "sha256": "61593c6e05258fae9ed0111ce4c8e52346128614a476614891b53eb5d59a0174",
       "note": "build 1.74"
     },
     {
