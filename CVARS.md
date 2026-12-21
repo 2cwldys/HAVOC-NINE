@@ -180,6 +180,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
 | `_h9rage` | `1` | the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it | client library |
 | `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
+| `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
@@ -279,12 +280,14 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_cam_speed` | `1` | the commander's view: how fast it pans (1). | client library |
 | `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
 | `cl_h9_st_notices` | `1` | Strategy's notices as popups (1): the side's news (a vehicle or building lost, a zone taken, research done, the commander, the Lance...) as toasts under the radar at the | client library |
-| `cl_h9_st_notices_max` | `4` | the notices on show at once (4); more wait in one "more notices" toast and the history. | client library |
+| `cl_h9_st_notices_max` | `3` | the notices on show at once (3); more wait in one "more notices" toast and the history. | client library |
 | `cl_h9_st_notices_sound` | `1` | a soft sound for each new notice, by its priority (1); 0 silent. | client library |
 | `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_st_ui` | `1` | (no description yet) | client library |
+| `cl_h9_st_uiscale` | `1` | (no description yet) | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
 | `cl_h9_teamchat` | `1` | the team chat window (1): say_team in a window of its own, a copy of ARP's OOC panel (its size is cl_h9_arphud_ooc_wide, _lines and _msglines), titled [TEAM]; your say_team | client library |
 | `cl_h9_teamchat_global` | `1` | 1: global chat is shown in the team chat window too, "[ALL]" before it, each name in its team's colour, and not in the chat area; 0: the window holds team chat only and global | client library |

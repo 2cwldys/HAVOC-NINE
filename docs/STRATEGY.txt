@@ -2372,7 +2372,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE SAME NEWS AGAIN (same kind, side and title) while its toast shows merges into it: "x3", the detail becomes the sender's
     plural ("3 of our vehicles destroyed") or the latest line, the time starts again, and a higher priority raises it. A BURST:
     three new toasts at once, then one more every 1.25 s; the rest go into one "MORE NOTICES +N" toast. An alert never waits.
-    At most cl_h9_st_notices_max (4) show; a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
+    At most cl_h9_st_notices_max (3) show; a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
     are shorter (3.6 s) and never held back.
   * THE HISTORY: the last 32 notices, newest first, each with its age and count: st_notices shows it where the toasts stand
     (12 s), and in the Strategy window (15.8) N or the NOTICES button at the right of its bottom line opens it over the tab's body
@@ -2389,7 +2389,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     to 250 px at 1080) or waits; in the commander's view it stands under the view's strip and above its info box. When the room runs
     short the older toasts collapse to one row each, then "+N more (st_notices)". Designed at 1920x1080 and scaled from the screen's
     height (2560x1440, 1280x720 and 800x600 tested); the text is the HUD font, never scaled. The look is a set of style tokens
-    (h9_stnote_draw.h Style).
+    (h9_stnote_draw.h Style). With cl_h9_st_ui 1 (the default: Strategy's UI v2) they are drawn through the command UI instead
+    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (42 without its detail), 10 apart,
+    chamfered, a wash of its level's colour (info purple, warning amber, alert red with a halo, good news green), the side's rail, a
+    line icon, the title in Orbitron, the detail in Rajdhani, the count in Share Tech Mono, a segmented life bar; the kill feed's rows
+    40 tall with the weapon's icon, "KILLED YOU" and "TEAM KILL" tags, an orange frame for your own kill; the live bars on plates;
+    another plugin's HUD text on a plate; the status panel and the history on the command slab. Three toasts at most by default.
   * TRANSPORT: the user message H9StNote (ts_strategy registers it; begun with EngFunc_MessageBegin, docs\PITFALLS.txt 2) to a human
     whose userinfo says _h9stn 1 (cl_h9_st_notices 1). Any other game gets the old line: "[STRATEGY] <detail>" in the chat, or the
     centre print, or the old HUD text. Ops: 1 NOTE (kind, flags = level | 4 good | 8 personal, side, title, detail, plural), 2 CLEAR,
@@ -2998,7 +3003,7 @@ countdown.
   cl_h9_sttab                  1      the Strategy window on the menu key (15.8); 0: the server's text menu
   cl_h9_st_notices             1      the notices as popups, the status panel and the live bars (15.10); 0: the old lines
   cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
-  cl_h9_st_notices_max         4      the notices on show at once (1 to 6)
+  cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)

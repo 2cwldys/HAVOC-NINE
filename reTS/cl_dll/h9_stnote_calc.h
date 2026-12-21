@@ -255,7 +255,7 @@ inline bool SameKey(const Note& a, const Note& b)
 struct Feed
 {
 	Toast t[SHOW_MAX];
-	int maxShown = 4;   // cl_h9_st_notices_max
+	int maxShown = 3;   // cl_h9_st_notices_max (3: the owner wants a minimal HUD)
 	float tokens = TOKENS;
 	float tokensAt = 0.0f;
 	float soundAt = -100.0f;
@@ -1014,6 +1014,7 @@ struct Metrics
 	int minW;    // the narrowest it may get
 	int margin;  // from the screen's edge (the radar's)
 	int bar;     // the life bar
+	int v2H = 0, v2HCompact = 0; // the new look's toast heights (h9_stnote_v2.h MetricsV2); 0 for the old look's
 };
 
 const int ICON_DOTS = 11; // the icons are 11 x 11
@@ -1048,6 +1049,8 @@ inline Metrics MetricsFor(int W, int H, int charH, float userScale)
 // A toast's height: the title, `rows` rows of detail, the pads, the life bar; a collapsed one is a single row.
 inline int ToastH(const Metrics& m, int rows, bool compact)
 {
+	if (m.v2H > 0)
+		return compact ? m.v2HCompact : m.v2H;
 	if (compact)
 		return m.line + m.vpad + m.bar;
 	if (rows < 1)

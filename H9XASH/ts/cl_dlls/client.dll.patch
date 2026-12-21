@@ -3239,3 +3239,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    saytext.cpp: a SayText line that is not the game's own player chat (h9_stnote_calc.h IsPlayerSay: "\x02" ["(TEAM) "] <the speaker's
    name>: from his index) goes to H9StNote_SayText: client_print_color, a server's say. tests\stnote_test.cpp 687 checks.
    NOT DEPLOYED BY THIS COMMIT.
+
+243. Strategy's notices in the UI v2 look (2026-12-21; docs\STRATEGY.txt 15.10; with client.dll item 250's command UI; branch strategy-mode)
+   h9_stnote_v2.h: the toasts, the kill feed, the live bars, other plugins' HUD texts, the status panel, the history and the Strategy
+   window's NOTICES button drawn through h9_cmdui.h / h9_cmdui_kit.h to the design's numbers (toast 420 x 66 or 42, chamfer 10, the
+   level's wash and colour, the side's rail, line icons, Orbitron / Rajdhani / Share Tech Mono, segmented life bars; kill rows 40 tall
+   with the weapon's icon, KILLED YOU / TEAM KILL tags, an orange frame for the player's own kill). h9_stnote.cpp picks it while
+   H9CmdUi_On() (cl_h9_st_ui 1); the column's arithmetic is the same (Metrics' v2 sizes, MetricsV2). cl_h9_st_notices_max 3 by
+   default (the owner's minimal HUD). tests\render_stnote_v2.cpp draws the previews over tests\cmdui_raster.h.
+   NOT DEPLOYED BY THIS COMMIT.

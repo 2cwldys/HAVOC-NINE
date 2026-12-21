@@ -367,6 +367,7 @@ target_sources(client PRIVATE
 	h9_stnote.h
 	h9_stnote_calc.h
 	h9_stnote_draw.h
+	h9_stnote_v2.h
 	h9_ctxanim.h
 	h9_flashlightpose.h
 	h9_flashlightpose_calc.h
@@ -641,6 +642,10 @@ target_include_directories(stnote_test PRIVATE . ../dlls)
 add_executable(render_stnote EXCLUDE_FROM_ALL tests/render_stnote.cpp h9_stnote_calc.h h9_stnote_draw.h h9_commander_calc.h h9_strategy_calc.h)
 target_include_directories(render_stnote PRIVATE . ../dlls)
 set_target_properties(stnote_test render_stnote PROPERTIES CXX_STANDARD 17)
+# ... and in the UI v2 look (h9_stnote_v2.h) over the command UI's CPU rasteriser: render_stnote_v2 <fonts folder> <bg.ppm or -> <folder> [W H]
+add_executable(render_stnote_v2 EXCLUDE_FROM_ALL tests/render_stnote_v2.cpp tests/cmdui_raster.h h9_stnote_v2.h h9_stnote_calc.h h9_cmdui.cpp h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stnote_v2 PRIVATE .)
+set_target_properties(render_stnote_v2 PROPERTIES CXX_STANDARD 17)
 
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.

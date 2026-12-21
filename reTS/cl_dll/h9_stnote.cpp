@@ -9,6 +9,7 @@
 #include "ts_hud.h"
 #include "keydefs.h"
 #include "player_info.h"       // g_PlayerInfoList: a SayText line's speaker
+#include "cl_entity.h"
 #include "h9_theme.h"
 #include "h9_vgui.h"            // H9Vgui_SafeArea, H9Vgui_ShownRects
 #include "h9_strategy_hud.h"    // H9Strategy_Active, H9Strategy_RadarRect, H9Strategy_FeedRight
@@ -18,6 +19,8 @@
 #include "h9_teamchat.h"        // H9TeamChat_Rect
 #include "h9_stnote.h"
 #include "h9_stnote_draw.h"
+#include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
+#include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
 
 #include <stdio.h>
 #include <string.h>
@@ -161,7 +164,7 @@ void PlayFor(int snd)
 
 void Receive(const Note& n)
 {
-	s_feed.maxShown = ClampI((int)Value(s_cvMax, 4), 1, SHOW_MAX);
+	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, SHOW_MAX);
 	const int snd = s_feed.Push(n, Now());
 	// the console keeps a line of each, for a player who looks back (the screen's chat does not)
 	gEngfuncs.Con_DPrintf("[ST] %s: %s\n", n.title, n.detail);
@@ -293,6 +296,16 @@ bool Showing(float now)
 
 const char* const LIST_HINT = "st_notices closes";
 
+// The player's own name, for the kill feed's "you" and "killed you".
+const char* LocalName()
+{
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (!me || me->index < 1 || me->index > MAX_PLAYERS_HUD)
+		return "";
+	gEngfuncs.pfnGetPlayerInfo(me->index, &g_PlayerInfoList[me->index]);
+	return g_PlayerInfoList[me->index].name ? g_PlayerInfoList[me->index].name : "";
+}
+
 // The kill feed is ours on a Strategy map with the notices on (15.10d); TS's DeathNotice draws nothing there.
 bool KillFeedOwned()
 {
@@ -301,7 +314,7 @@ bool KillFeedOwned()
 
 // The status panel at the left (not in the commander's view, whose strip says the same; not under the Strategy window) and the live lines
 // under the crosshair.
-void DrawLeftAndCentre(const Metrics& m, float now)
+void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 {
 	Painter p(s_Canvas, m);
 	if (s_flDemoUntil > now && s_status.have)
@@ -320,7 +333,7 @@ void DrawLeftAndCentre(const Metrics& m, float now)
 		{
 			// the team chat window shows: the panel stands above it, or waits while there is no room
 			Painter measure(s_Measure, m);
-			const int h = measure.StatusPanel(s_status, x, y, w, now);
+			const int h = ui ? (int)V2(*ui, m).StatusH(s_status) : measure.StatusPanel(s_status, x, y, w, now);
 			if (cy < y + h + 6)
 			{
 				y = cy - h - 6;
@@ -329,8 +342,19 @@ void DrawLeftAndCentre(const Metrics& m, float now)
 				show = y >= y0;
 			}
 		}
-		if (show)
+		if (show && ui)
+		{
+			V2 v(*ui, m);
+			v.StatusPanel(s_status, x, y, MaxI(w, ui->Si(360)));
+		}
+		else if (show)
 			p.StatusPanel(s_status, x, y, w, now);
+	}
+	if (ui)
+	{
+		V2 v(*ui, m);
+		v.LiveLines(s_live, now, ScreenWidth / 2.0f, ScreenHeight / 2.0f + ScreenHeight * 8 / 100.0f);
+		return;
 	}
 	p.LiveLines(s_live, now, ScreenWidth / 2, ScreenHeight / 2 + ScreenHeight * 7 / 100);
 }
@@ -359,22 +383,38 @@ public:
 		if (!Showing(now))
 			return true;
 		h9theme::Refresh();
-		const Metrics m = CurrentMetrics();
+		// the UI v2 look (cl_h9_st_ui 1): the same layout with the new look's sizes, drawn through the command UI
+		cmdui::Ui* ui = H9CmdUi_On() ? &H9CmdUi_Frame() : nullptr;
+		const Metrics m = ui ? MetricsV2(CurrentMetrics(), *ui, ScreenWidth) : CurrentMetrics();
 		{
-			// other plugins' HUD texts, as H9 panels where they put them
-			Painter hp(s_Canvas, m);
-			for (const HudText& h : s_hud)
-				hp.HudTextPanel(h, now);
+			// other plugins' HUD texts, as panels where they put them
+			if (ui)
+			{
+				V2 hv(*ui, m);
+				for (const HudText& h : s_hud)
+					hv.HudTextPanel(h, now);
+			}
+			else
+			{
+				Painter hp(s_Canvas, m);
+				for (const HudText& h : s_hud)
+					hp.HudTextPanel(h, now);
+			}
 		}
-		DrawLeftAndCentre(m, now);
+		DrawLeftAndCentre(m, now, ui);
 		const Scene sc = BuildScene();
 		const Column col = Place(sc, m);
 		Painter p(s_Canvas, m);
 		if (s_flListUntil > now && col.ok && !TabletFresh())
 		{
 			// st_notices: the history where the toasts stand
-			const h9note::Rect r = MakeRect(col.x, col.y, col.w, MinI(HistoryHeight(m, LIST_ROWS), col.Room()));
-			p.History(s_feed, r, now, 0, LIST_HINT, true);
+			if (ui)
+			{
+				V2 v(*ui, m);
+				v.History(s_feed, MakeRect(col.x, col.y, col.w, MinI(v.HistoryHeight(LIST_ROWS), col.Room())), now, 0, LIST_HINT, true);
+			}
+			else
+				p.History(s_feed, MakeRect(col.x, col.y, col.w, MinI(HistoryHeight(m, LIST_ROWS), col.Room())), now, 0, LIST_HINT, true);
 			s_feed.Seen(now);
 			return true;
 		}
@@ -382,11 +422,14 @@ public:
 		Column rest = col;
 		if (KillFeedOwned())
 		{
-			const int kh = p.KillRows(s_kills, col, now);
+			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName()) : p.KillRows(s_kills, col, now);
 			rest.y += kh;
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
-		p.Stack(s_feed, rest, now, dt);
+		if (ui)
+			V2(*ui, m).Stack(s_feed, rest, now, dt);
+		else
+			p.Stack(s_feed, rest, now, dt);
 		return true;
 	}
 };
@@ -558,8 +601,17 @@ void H9StNote_InTablet(int px, int py, int pw, int ph, int bx, int by, int bw, i
 		return;
 	}
 	h9theme::Refresh();
-	Painter p(s_Canvas, CurrentMetrics());
-	s_tabButton = p.Tablet(s_feed, s_tabBody, MakeRect(lx, ly, lw, lh), s_bTabOpen, s_iTabFirst, now);
+	if (H9CmdUi_On())
+	{
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		V2 v(ui, MetricsV2(CurrentMetrics(), ui, ScreenWidth));
+		s_tabButton = v.Tablet(s_feed, s_tabBody, MakeRect(lx, ly, lw, lh), s_bTabOpen, s_iTabFirst, now);
+	}
+	else
+	{
+		Painter p(s_Canvas, CurrentMetrics());
+		s_tabButton = p.Tablet(s_feed, s_tabBody, MakeRect(lx, ly, lw, lh), s_bTabOpen, s_iTabFirst, now);
+	}
 	if (s_bTabOpen)
 		s_feed.Seen(now);
 }
@@ -631,7 +683,7 @@ void H9StNote_Init()
 	s_bInited = true;
 	s_cvOn = CVAR_CREATE("cl_h9_st_notices", "1", FCVAR_ARCHIVE);
 	s_cvSound = CVAR_CREATE("cl_h9_st_notices_sound", "1", FCVAR_ARCHIVE);
-	s_cvMax = CVAR_CREATE("cl_h9_st_notices_max", "4", FCVAR_ARCHIVE);
+	s_cvMax = CVAR_CREATE("cl_h9_st_notices_max", "3", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE(INFOKEY, "1", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9StNote", MsgNote);
 	gEngfuncs.pfnAddCommand("st_notices", CmdList);
