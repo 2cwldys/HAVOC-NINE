@@ -139,6 +139,7 @@ about the first kind:
 | 90 | `engine-h9-glowshellguard.patch` | `ref/gl/gl_studio.c` (`R_StudioMeshNorms`, `R_StudioShellIndex`, `R_StudioChromeByTris` new; `R_StudioSetupChrome` and `R_StudioLighting` hold the bone inside MAXSTUDIOBONES; `R_StudioBuildNormalTable` skips a vertex outside the table; the two glow shell chrome builders take `R_StudioShellIndex`; the lighting loop of `R_StudioDrawPoints` stops at the submodel's own normals) | a glow shell on a model whose meshes claim more normals than their submodel has (the lens of the damaged RepuHeavy and RepuTengu variants) no longer crashes the game: Spice's glow on such a model was an access violation in `R_StudioBuildArrayChromeMesh`. Both renderers. After #89, the last of the chain |
 | 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90 |
 | 92 | `engine-h9-nullmodel.patch` | `ref/gl/gl_rmain.c` (`R_EntityHasModel` new; `R_DrawEntitiesOnList`'s solid, sprite and translucent loops), `ref/gl/gl_studio.c` (`R_FindParentEntity`) | an entity on the draw list whose model is gone by the time the list is drawn is left out of the frame instead of ending the game with Host_Error "assert failed at ...gl_rmain.c:858" (the solid loop; 898 the sprites, 949 the translucent one); developer 1 names it (index, modelindex and the model that index names, player, rendermode, origin), once a second at most. A parent (MOVETYPE_FOLLOW) without a model is not drawn under its child. Upstream already skipped a player without a model outside the world view. After #91, the last of the chain |
+| 93 | `engine-h9-farcull.patch` | `ref/gl/gl_h9water.c` (`Water_MirrorNear` new, `Water_PickPlane`, `R_H9WaterMirrorModels` new), `ref/gl/gl_newrender.c` (cvars `h9_nr_model_dist` and `h9_nr_water_mirror_dist`, `NR_ModelFar` new, `R_NewRenderStudioBegin`, `R_NewRenderShadowCaster`), `ref/gl/gl_studio.c` (`R_StudioFarCulled` new, `R_StudioComputeBBox`), `ref/gl/gl_fbo.c` (`GL_GlowBegin`), `ref/gl/gl_backend.c` (`R_H9SpeedsLog` new, `GL_BackendStartFrame`, `GL_BackendEndFrame`), `ref/gl/gl_opengl.c` (cvar `h9_r_speedslog`), `gl_local.h` | the far view of an open map: the new renderer's planar water mirror only for water within `h9_nr_water_mirror_dist` (4096) of the eye, and in it only the models within twice that (the mirror is the whole scene drawn again: on Rustwater the toxic pools had it re-draw the whole valley whenever one was in sight); a model farther than `h9_nr_model_dist` (4096) is drawn by the old path alone, without the new renderer's second per-vertex pass, its lamp and probe search, or its triangles among the shadow casters; `GL_GlowBegin` is not used from a pass into a target of its own (the mirror, a probe), whose rest it drew into the scene target; `h9_r_speedslog 1` prints the frame rate, the slowest frame, the 3D view's CPU time and r_speeds' counts once a second. After #92 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3298,3 +3299,35 @@ restored: every link applied, #92 included (h9chain check --all: engine-h9-nullm
 built a trial xash.dll that is not part of this change), ref_gl.dll built without a
 warning in gl_rmain.c or gl_studio.c (1,559,040 bytes; Size, SHA256 and MD5 in its note). That ref_gl.dll ran a 500 s
 dedicated-server Strategy battle with a developer-1 capture client: no assert and no `R_EntityHasModel` line.
+
+### 2026-12-21 -- engine-h9-farcull.patch (new): the far view of an open map, the new renderer's share
+
+What changed: a new link at the end of the chain, #93, in `ref/gl` only (ref_gl.dll).
+- `gl_h9water.c`: `h9_nr_water_reflect 2` gave the planar mirror to the upward water plane with the most water in sight by
+  area / distance squared, from 0.002; Rustwater's six toxic pools (about 3,000,000 square units each) pass that 37,000 units off,
+  so from either base looking across the valley the whole scene, world and every model, was drawn a second time for the mirror,
+  again every 0.05 s while the eye moved or turned. Now only water whose box is within `h9_nr_water_mirror_dist` (4096; 0 no
+  limit) of the eye counts (`Water_MirrorNear`); farther water takes the reflection probes, as every other face does. In the
+  mirror's own pass a model farther than twice that from its eye is not drawn (`R_H9WaterMirrorModels`, `R_StudioFarCulled`).
+- `gl_newrender.c`: every studio mesh was drawn twice with the new renderer on, the old path's and then
+  `R_StudioDrawNewRender`'s, immediate mode a vertex at a time with its own light, after `R_NewRenderStudioBegin` had looked up
+  the model's lamps (a line of sight to each) and its probe; and every mesh went to the shadow casters. A model farther than
+  `h9_nr_model_dist` (4096; 0 no limit) from the eye (`NR_ModelFar`) is now drawn by the old path alone and casts no shadow in
+  the lamps' maps, so it no longer brings a lamp's map to be drawn again either. Up close nothing changes.
+- `gl_fbo.c`: `GL_GlowBegin` (msr-web's bloom, additive studio meshes) returns false in a pass with `RF_DRAW_CUBEMAP` (the
+  water's mirror, a probe's face): `GL_GlowEnd` binds the scene's target, so the rest of such a pass was drawn into the scene
+  with the pass's own view.
+- `gl_backend.c`: `h9_r_speedslog 1` prints `[h9 speeds] fps .. slowest .. ms view .. ms wpoly .. epoly .. spoly .. models ..
+  sprites ..` once a second: the frame rate, the slowest frame, the CPU time of the 3D view (`GL_BackendStartFrame` to
+  `GL_BackendEndFrame`) and r_speeds' counts as a frame's mean. The perf harness reads it from the client's -log.
+
+Why: the owner, 2026-12-19, on h9_st_rustwater: "the game lags EXTREMELY bad when looking across at the other end of the map",
+"the epoly count is like nearly half a million", worse with the new renderer.
+
+Measured (a listen server with 16 bots in its capture client, 1920 x 1080, h9_r_speedslog, the same DLL with these cvars at 0
+for "before"): MSR spawn looking north, new renderer 9.9 fps, 474k epoly, 47.9k wpoly, 561 models -> 17.5 fps, 230k epoly,
+25.7k wpoly, 239 models; INS spawn looking south 9.9 -> 17.9 fps (493k -> 243k epoly); the middle looking west 29 -> 50 fps,
+east 44 -> 85. The old renderer is unchanged by this link (36.5 fps, 242k epoly at the MSR spawn looking north).
+
+Verified: h9chain check --all with the link: #100 engine-h9-farcull.patch applies plain, offset 0, and adds no shadow
+(55 findings before and after, all older). ref_gl.dll built from the chain's tree with waf, release, msvc.

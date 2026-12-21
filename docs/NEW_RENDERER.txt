@@ -160,6 +160,12 @@ The whole picture
                                          light covers the same pixels; it follows the window as it changes. A
                                          fraction such as 0.67 works too (the light is put back with a smooth
                                          filter that is the same at every column); 1 for the sharpest light.
+  h9_nr_model_dist           4096        models farther than this are drawn by the old path alone and cast no shadow
+                                         in the lamps' maps: the pass's light, metal and shadows show up close, and an
+                                         open map's hundreds of far models cost one drawing, not two (0 no limit)
+  h9_nr_water_mirror_dist    4096        h9_nr_water_reflect 2: only water this near gets the mirror (farther water
+                                         the reflection probes), and models farther than twice this are left out of
+                                         the mirror; a mirror is the whole scene drawn again (0 no limit)
   h9_nr_post                 1           the colour pass over the 3D picture (0 off, 1 on)
   h9_nr_post_look            1           the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette,
                                          or the map's own env_postfx_controller; 0 the h9_nr_post_* values)

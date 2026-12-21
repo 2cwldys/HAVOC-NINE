@@ -2,10 +2,10 @@ H9XASH ref_gl.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 
 The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game) and engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls).
 
-Rebuilt 2026-12-19 with engine-h9-nullmodel.patch: an entity whose model is gone by the time the draw list is drawn is left out of the frame (named with developer 1) instead of Host_Error "assert failed at ...gl_rmain.c:858". Its ref/gl source differs from the build of 2026-12-18 by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
-Size          : 1559040 bytes
-SHA256        : B685BB625D00F690F58EFA340AF6B0BCEDC0F730FA1C8E7BA1E9DD1F4520E14B
-MD5           : EB83AE2999252E6D6B710454254F30A1
+Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water mirror only for water within h9_nr_water_mirror_dist (4096) and only the models near it in the mirror; models past h9_nr_model_dist (4096) drawn by the old path alone, without the new renderer's second pass or its shadow casters; GL_GlowBegin not used from a mirror or probe pass; h9_r_speedslog (fps, slowest frame, view time, r_speeds' counts once a second). Its ref/gl source differs from the build of 2026-12-19 (engine-h9-nullmodel.patch) by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
+Size          : 1564160 bytes
+SHA256        : B8EF993DF82EAF29D896E6DDE2BE391CD717ED5AFE6A5EDBB0723171E6B410F6
+MD5           : 09683E8E99428D3914D2AF01F93A90E2
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -2257,33 +2257,161 @@ Working tree status for these paths (anything listed is not committed, and is in
 Commits on h9 since upstream that touch these paths, oldest first:
 Diff sha256 42c3aa19fa05ff7ed5c0f67d61e2ec65dae16fa5343b171d67683e09ffd9c502, the diff below.
 
+Generated 2026-12-21 by the perf engineer from the chain's tree (h9chain tree 100 --post: pristine e8d773ea and every link of xash.bat through #100 engine-h9-farcull.patch), built with waf (release, msvc), ref_gl only.
+Diff sha256 bf8cfbced8e7fbf5c96f4f13233215faab942ade66913bd47216ce68a3000a94, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
-index 803bc2bf..8ecdcad1 100644
+index 8e5d1b2..8ecdcad 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
 +++ b/ref/gl/gl2_shim/fragment.glsl.inc
-@@ -25,6 +25,7 @@
- "#endif\n"
- "#if FEAT_FOG\n"
- "uniform PREC vec4 uFog;\n"
-+"uniform PREC vec3 uFogRange;\n"
- "#endif\n"
- "uniform PREC vec4 uColor;\n"
- "#if ATTR_COLOR\n"
-@@ -63,7 +64,11 @@
- "#endif\n"
- "#if FEAT_FOG\n"
- "float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
+@@ -1,70 +1,75 @@
+-"#if VER <= 300\n"
+-"#define layout(x)\n"
+-"#endif\n"
+-"#if VER < 300\n"
+-"#define out attribute\n"
+-"#define in varying\n"
+-"#define texture texture2D\n"
+-"#endif\n"
+-"#if VER >= 130 || VER == 100\n"
+-"precision mediump float;\n"
+-"#endif\n"
+-"#if VER == 100\n"
+-"#define PREC mediump\n"
+-"#else\n"
+-"#define PREC\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"uniform sampler2D uTex0;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"uniform sampler2D uTex1;\n"
+-"#endif\n"
+-"#if FEAT_ALPHA_TEST\n"
+-"uniform float uAlphaTest;\n"
+-"#endif\n"
+-"#if FEAT_FOG\n"
+-"uniform PREC vec4 uFog;\n"
+-"#endif\n"
+-"uniform PREC vec4 uColor;\n"
+-"#if ATTR_COLOR\n"
+-"in PREC vec4 vColor;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"in PREC vec2 vTexCoord0;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"in PREC vec2 vTexCoord1;\n"
+-"#endif\n"
+-"#if ATTR_NORMAL\n"
+-"in PREC vec2 vNormal;\n"
+-"#endif\n"
+-"#if VER >= 300\n"
+-"out vec4 oFragColor;\n"
+-"#else\n"
+-"#define oFragColor gl_FragColor\n"
+-"#endif\n"
+-"void main()\n"
+-"{\n"
+-"#if ATTR_COLOR\n"
+-"PREC vec4 c = vColor;\n"
+-"#else\n"
+-"PREC vec4 c = uColor;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"c = c * texture(uTex0, vTexCoord0);\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"c = c * texture(uTex1, vTexCoord1);\n"
+-"#endif\n"
+-"#if FEAT_ALPHA_TEST\n"
+-"if(c.a <= uAlphaTest)\n"
+-"discard;\n"
+-"#endif\n"
+-"#if FEAT_FOG\n"
+-"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
 -"float fogRate = clamp(exp(-uFog.w * fogDist), 0.0, 1.0);\n"
+-"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
+-"#endif\n"
+-"oFragColor = c;\n"
+-"}\n"
++"#if VER <= 300\n"
++"#define layout(x)\n"
++"#endif\n"
++"#if VER < 300\n"
++"#define out attribute\n"
++"#define in varying\n"
++"#define texture texture2D\n"
++"#endif\n"
++"#if VER >= 130 || VER == 100\n"
++"precision mediump float;\n"
++"#endif\n"
++"#if VER == 100\n"
++"#define PREC mediump\n"
++"#else\n"
++"#define PREC\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"uniform sampler2D uTex0;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"uniform sampler2D uTex1;\n"
++"#endif\n"
++"#if FEAT_ALPHA_TEST\n"
++"uniform float uAlphaTest;\n"
++"#endif\n"
++"#if FEAT_FOG\n"
++"uniform PREC vec4 uFog;\n"
++"uniform PREC vec3 uFogRange;\n"
++"#endif\n"
++"uniform PREC vec4 uColor;\n"
++"#if ATTR_COLOR\n"
++"in PREC vec4 vColor;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"in PREC vec2 vTexCoord0;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"in PREC vec2 vTexCoord1;\n"
++"#endif\n"
++"#if ATTR_NORMAL\n"
++"in PREC vec2 vNormal;\n"
++"#endif\n"
++"#if VER >= 300\n"
++"out vec4 oFragColor;\n"
++"#else\n"
++"#define oFragColor gl_FragColor\n"
++"#endif\n"
++"void main()\n"
++"{\n"
++"#if ATTR_COLOR\n"
++"PREC vec4 c = vColor;\n"
++"#else\n"
++"PREC vec4 c = uColor;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"c = c * texture(uTex0, vTexCoord0);\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"c = c * texture(uTex1, vTexCoord1);\n"
++"#endif\n"
++"#if FEAT_ALPHA_TEST\n"
++"if(c.a <= uAlphaTest)\n"
++"discard;\n"
++"#endif\n"
++"#if FEAT_FOG\n"
++"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
 +"float fogRate;\n"
 +"if(uFogRange.z > 1.5) fogRate = exp(-uFog.w * uFog.w * fogDist * fogDist);\n"
 +"else if(uFogRange.z > 0.5) fogRate = (uFogRange.y - 1.0 / gl_FragCoord.w) / max(uFogRange.y - uFogRange.x, 0.001);\n"
 +"else fogRate = exp(-uFog.w * fogDist);\n"
 +"fogRate = clamp(fogRate, 0.0, 1.0);\n"
- "c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
- "#endif\n"
- "oFragColor = c;\n"
++"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
++"#endif\n"
++"oFragColor = c;\n"
++"}\n"
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index 91541c9b..1de458af 100644
+index 91541c9..1de458a 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -69,6 +69,7 @@ typedef struct
@@ -2377,8 +2505,92 @@ index 91541c9b..1de458af 100644
  	GL2_OVERRIDE_PTR_B( IsEnabled )
  	GL2_OVERRIDE_PTR_B( DrawRangeElements )
  	GL2_OVERRIDE_PTR_B( DrawElements )
+diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
+index 144771c..946ae09 100644
+--- a/ref/gl/gl_backend.c
++++ b/ref/gl/gl_backend.c
+@@ -47,9 +47,12 @@ qboolean R_SpeedsMessage( char *out, size_t size )
+ GL_BackendStartFrame
+ ==============
+ */
++static double r_h9_viewstart; // H9 (engine-h9-farcull.patch): when this frame's 3D view began, for h9_r_speedslog
++
+ void GL_BackendStartFrame( void )
+ {
+ 	r_speeds_msg[0] = '\0';
++	r_h9_viewstart = gEngfuncs.pfnTime();
+ }
+ 
+ /*
+@@ -57,8 +60,66 @@ void GL_BackendStartFrame( void )
+ GL_BackendEndFrame
+ ==============
+ */
++/*
++==============
++R_H9SpeedsLog
++
++H9 (engine-h9-farcull.patch): h9_r_speedslog 1 prints, once a second, the frames' rate (from the mean frame time) and the slowest
++frame, the time the 3D view takes on the CPU (client.dll's view setup and the renderer's work, from GL_BackendStartFrame to
++GL_BackendEndFrame; the rest of a frame is the server of a listen game, the HUD and the wait for the GPU), and what r_speeds 1 and 3 count, a frame's mean over that second: world, model (studio) and sprite polygons, models
++and sprites drawn. Every pass of the frame is in the counts (the water's mirror, the probes), as r_speeds has them. With
++r_speeds 0 the counts are cleared here each frame, as r_speeds clears them when it is on.
++==============
++*/
++static void R_H9SpeedsLog( void )
++{
++	static double start, last, slowest;
++	static double wpoly, epoly, spoly, models, sprites, view;
++	static int frames;
++	double now = gEngfuncs.pfnTime();
++
++	if( h9_r_speedslog.value <= 0.0f )
++	{
++		start = 0.0;
++		return;
++	}
++
++	if( start == 0.0 )
++	{
++		start = last = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++	else
++	{
++		slowest = Q_max( slowest, now - last );
++		last = now;
++		frames++;
++		wpoly += r_stats.c_world_polys;
++		epoly += r_stats.c_studio_polys;
++		spoly += r_stats.c_sprite_polys;
++		models += r_stats.c_studio_models_drawn;
++		sprites += r_stats.c_sprite_models_drawn;
++		view += now - r_h9_viewstart;
++	}
++
++	if( r_speeds->value <= 0 )
++		memset( &r_stats, 0, sizeof( r_stats ));
++
++	if( frames > 0 && now - start >= 1.0 )
++	{
++		gEngfuncs.Con_Printf( "[h9 speeds] fps %.1f slowest %.1f ms view %.1f ms wpoly %.0f epoly %.0f spoly %.0f models %.0f sprites %.0f\n",
++			frames / ( now - start ), slowest * 1000.0, view * 1000.0 / frames, wpoly / frames, epoly / frames, spoly / frames, models / frames, sprites / frames );
++		start = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++}
++
+ void GL_BackendEndFrame( void )
+ {
++	R_H9SpeedsLog();
++
+ 	if( r_speeds->value <= 0 || !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 		return;
+ 
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
-index d32a4321..7f2872c9 100644
+index d32a432..7f2872c 100644
 --- a/ref/gl/gl_context.c
 +++ b/ref/gl/gl_context.c
 @@ -432,6 +432,8 @@ static void R_NewMap( void )
@@ -2391,7 +2603,7 @@ index d32a4321..7f2872c9 100644
  
  static void R_FillRenderAPI( render_api_t *api )
 diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
-index 1b3fc6df..929e9b93 100644
+index 1b3fc6d..929e9b9 100644
 --- a/ref/gl/gl_decals.c
 +++ b/ref/gl/gl_decals.c
 @@ -733,6 +733,9 @@ static void R_DecalNode( model_t *model, mnode_t *node, decalinfo_t *decalinfo )
@@ -2405,7 +2617,7 @@ index 1b3fc6df..929e9b93 100644
  	{
  		gEngfuncs.Con_Printf( S_ERROR "Decal has invalid texture!\n" );
 diff --git a/ref/gl/gl_draw.c b/ref/gl/gl_draw.c
-index f831be03..0f7ec677 100644
+index f831be0..0f7ec67 100644
 --- a/ref/gl/gl_draw.c
 +++ b/ref/gl/gl_draw.c
 @@ -131,6 +131,10 @@ void R_Set2DMode( qboolean enable )
@@ -2429,7 +2641,7 @@ index f831be03..0f7ec677 100644
  		glState.in2DMode = false;
  
 diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
-index 4d063a62..ca2243c8 100644
+index 4d063a6..c90a3cc 100644
 --- a/ref/gl/gl_fbo.c
 +++ b/ref/gl/gl_fbo.c
 @@ -62,12 +62,12 @@ static qboolean GL_CreateRenderTarget( gl_rendertarget_t *rt, const char *name,
@@ -2548,7 +2760,7 @@ index 4d063a62..ca2243c8 100644
  
  	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.screen.fbo );
  }
-@@ -308,11 +331,217 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int width, int heigh
+@@ -308,11 +331,222 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int width, int heigh
  
  static void GL_BlitTarget( const gl_rendertarget_t *src, GLuint dst_fbo, int dst_width, int dst_height, GLenum filter )
  {
@@ -2661,6 +2873,11 @@ index 4d063a62..ca2243c8 100644
 +	if( !tr.targets.glow.fbo || !glState.sceneTargetDrawn )
 +		return false;
 +
++	// H9 (engine-h9-farcull.patch): not from a pass into a target of its own (h9_nr_water's mirror, a reflection probe's cube
++	// face): GL_GlowEnd binds the scene's target, so the rest of that pass was drawn into the scene with the pass's own view
++	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
++		return false;
++
 +	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.glow_msaa.fbo ? tr.targets.glow_msaa.fbo : tr.targets.glow.fbo );
 +
 +	if( !tr.targets.glowDrawn )
@@ -2766,7 +2983,7 @@ index 4d063a62..ca2243c8 100644
  /*
  ================
  GL_BindSceneTarget
-@@ -370,7 +599,14 @@ void GL_BindScreenTarget( void )
+@@ -370,7 +604,14 @@ void GL_BindScreenTarget( void )
  		if( tr.targets.msaa.fbo )
  			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
  
@@ -2784,10 +3001,10 @@ index 4d063a62..ca2243c8 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 00000000..4523f8a5
+index 0000000..1f70983
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
-@@ -0,0 +1,2307 @@
+@@ -0,0 +1,2330 @@
 +/*
 +gl_h9water.c - h9_newrenderer's water: reflections, refraction, ripples made by whoever moves through it
 +Copyright (C) 2026 Project HAVOC 9
@@ -4277,6 +4494,29 @@ index 00000000..4523f8a5
 +	return w.mirroring;
 +}
 +
++// H9 (engine-h9-farcull.patch): how far from the mirror's eye a model is still drawn in it (gl_studio.c R_StudioFarCulled), 0 no limit
++float R_H9WaterMirrorModels( void )
++{
++	return h9_nr_water_mirror_dist.value > 0.0f ? 2.0f * h9_nr_water_mirror_dist.value : 0.0f;
++}
++
++// H9 (engine-h9-farcull.patch): a water face is near enough for the mirror (h9_nr_water_mirror_dist): its box within reach of the eye
++static qboolean Water_MirrorNear( const water_face_t *f, const vec3_t eye )
++{
++	float reach = h9_nr_water_mirror_dist.value, d2 = 0.0f;
++
++	if( reach <= 0.0f )
++		return true;
++
++	for( int j = 0; j < 3; j++ )
++	{
++		float d = eye[j] < f->mins[j] ? f->mins[j] - eye[j] : eye[j] > f->maxs[j] ? eye[j] - f->maxs[j] : 0.0f;
++		d2 += d * d;
++	}
++
++	return d2 <= reach * reach;
++}
++
 +void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview )
 +{
 +	float c[4], q[4], dot, scale;
@@ -4320,12 +4560,12 @@ index 00000000..4523f8a5
 +		vec3_t c, d;
 +		qboolean seen = false;
 +
-+		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f )
++		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f || !Water_MirrorNear( f, rvp->vieworigin ))
 +			continue;
 +
 +		for( int j = 0; j < i; j++ )
 +		{
-+			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f )
++			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f && Water_MirrorNear( &w.prev[j], rvp->vieworigin ))
 +				seen = true;
 +		}
 +		if( seen )
@@ -4335,7 +4575,7 @@ index 00000000..4523f8a5
 +		{
 +			const water_face_t *g = &w.prev[j];
 +
-+			if( !g->up || fabs( g->z - f->z ) >= 0.5f )
++			if( !g->up || fabs( g->z - f->z ) >= 0.5f || !Water_MirrorNear( g, rvp->vieworigin ))
 +				continue;
 +
 +			VectorAverage( g->mins, g->maxs, c );
@@ -5096,7 +5336,7 @@ index 00000000..4523f8a5
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
-index fb0af14f..9b7b2530 100644
+index fb0af14..9b7b253 100644
 --- a/ref/gl/gl_image.c
 +++ b/ref/gl/gl_image.c
 @@ -2125,6 +2125,22 @@ qboolean R_SearchForTextureReplacement( char *out, size_t size, const char *mode
@@ -5123,7 +5363,7 @@ index fb0af14f..9b7b2530 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..8f14c186 100644
+index 1e4d23e..e02e680 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -5170,7 +5410,7 @@ index 1e4d23e9..8f14c186 100644
  static inline void GL_CheckRenderTargets( void ) { }
  static inline void GL_FreeRenderTargets( void ) { }
  static inline void GL_BindSceneTarget( void ) { }
-@@ -367,6 +381,60 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +381,61 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -5223,6 +5463,7 @@ index 1e4d23e9..8f14c186 100644
 +void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp );
 +qboolean R_H9WaterBindTarget( void );
 +qboolean R_H9WaterMirrorPass( void );
++float R_H9WaterMirrorModels( void );
 +void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview );
 +qboolean R_H9WaterSurface( msurface_t *surf, texture_t *tex, float alpha );
 +void R_H9WaterDraw( void );
@@ -5231,7 +5472,7 @@ index 1e4d23e9..8f14c186 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +487,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +488,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -5239,7 +5480,7 @@ index 1e4d23e9..8f14c186 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -776,6 +845,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +846,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -5249,7 +5490,16 @@ index 1e4d23e9..8f14c186 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -811,6 +883,10 @@ extern convar_t r_ripple_updatetime;
+@@ -797,6 +870,8 @@ extern convar_t	r_novis;
+ extern convar_t	r_nocull;
+ extern convar_t	r_lockpvs;
+ extern convar_t	r_lockfrustum;
++extern convar_t	h9_r_speedslog;
++extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+ extern convar_t	r_vbo;
+ extern convar_t	r_vbo_dlightmode;
+@@ -811,6 +886,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -5262,10 +5512,10 @@ index 1e4d23e9..8f14c186 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..ee6bdfca
+index 0000000..6195205
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,10537 @@
+@@ -0,0 +1,10571 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -5341,6 +5591,10 @@ index 00000000..ee6bdfca
 +CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
++// H9 (engine-h9-farcull.patch): the pass on models, and their shadows, only near the eye
++CVAR_DEFINE_AUTO( h9_nr_model_dist, "4096", FCVAR_ARCHIVE, "h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit)" );
++// H9 (engine-h9-farcull.patch): gl_h9water.c's mirror only for water near the eye, and in it only the models near the eye
++CVAR_DEFINE_AUTO( h9_nr_water_mirror_dist, "4096", FCVAR_ARCHIVE, "h9_nr_water_reflect 2: water this near gets the mirror, farther water the reflection probes; models farther than twice this are left out of the mirror (0 no limit)" );
 +CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_post, "1", FCVAR_ARCHIVE, "h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on)" );
@@ -5402,6 +5656,8 @@ index 00000000..ee6bdfca
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_brightness );
@@ -13693,6 +13949,26 @@ index 00000000..ee6bdfca
 +
 +/*
 +================
++NR_ModelFar
++
++H9 (engine-h9-farcull.patch): a model farther from the eye than h9_nr_model_dist. The pass drew every model in sight a
++second time, a vertex at a time with its own light, and looked up its lamps (with a line of sight to each) and its probe;
++every model also went to the shadow casters. On an open map that is hundreds of models across the valley, where the pass's
++highlights and shadows are a pixel or two. The old path's drawing of it stays.
++================
++*/
++static qboolean NR_ModelFar( const cl_entity_t *e )
++{
++	float reach = h9_nr_model_dist.value;
++
++	if( reach <= 0.0f || !e || e == tr.viewent )
++		return false;
++
++	return VectorDistance( e->origin, RI.rvp.vieworigin ) > reach;
++}
++
++/*
++================
 +R_NewRenderShadowCaster
 +
 +gl_studio.c, a mesh just drawn in the main view: its triangles cast shadows in the next frame's shadow maps
@@ -13710,6 +13986,10 @@ index 00000000..ee6bdfca
 +
 +	// the first-person body casts nothing: the local player's whole model does (R_StudioDrawLocalShadow)
 +	if( RP_H9BODY( RI.currententity ))
++		return;
++
++	// H9 (engine-h9-farcull.patch): a model far off casts nothing, and brings no lamp's map to be drawn again
++	if( NR_ModelFar( RI.currententity ))
 +		return;
 +
 +	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
@@ -15448,6 +15728,10 @@ index 00000000..ee6bdfca
 +	if( e->curstate.rendermode != kRenderNormal && e->curstate.rendermode != kRenderTransAlpha )
 +		return false;
 +
++	// H9 (engine-h9-farcull.patch): far off, the old path's drawing alone (NR_ModelFar)
++	if( !viewmodel && NR_ModelFar( e ))
++		return false;
++
 +	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
 +	origin[2] += viewmodel ? 0.0f : 32.0f;
 +
@@ -15805,7 +16089,7 @@ index 00000000..ee6bdfca
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrblood.c b/ref/gl/gl_nrblood.c
 new file mode 100644
-index 00000000..90d570c5
+index 0000000..90d570c
 --- /dev/null
 +++ b/ref/gl/gl_nrblood.c
 @@ -0,0 +1,1150 @@
@@ -16961,7 +17245,7 @@ index 00000000..90d570c5
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrblood.h b/ref/gl/gl_nrblood.h
 new file mode 100644
-index 00000000..8a4d470e
+index 0000000..8a4d470
 --- /dev/null
 +++ b/ref/gl/gl_nrblood.h
 @@ -0,0 +1,28 @@
@@ -16995,7 +17279,7 @@ index 00000000..8a4d470e
 +#endif // GL_NRBLOOD_H
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..a78c481d
+index 0000000..a78c481
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
 @@ -0,0 +1,802 @@
@@ -17803,7 +18087,7 @@ index 00000000..a78c481d
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 00000000..61ea5e02
+index 0000000..61ea5e0
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
 @@ -0,0 +1,289 @@
@@ -18097,7 +18381,7 @@ index 00000000..61ea5e02
 +
 +#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3ddf..a8d51bd5 100644
+index f05a3dd..16949b0 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
@@ -18109,7 +18393,16 @@ index f05a3ddf..a8d51bd5 100644
  CVAR_DEFINE_AUTO( gl_keeptjunctions, "1", FCVAR_GLCONFIG, "removing tjuncs causes blinking pixels" );
  CVAR_DEFINE_AUTO( gl_check_errors, "1", FCVAR_GLCONFIG, "ignore video engine errors" );
  CVAR_DEFINE_AUTO( gl_polyoffset, "2", FCVAR_GLCONFIG, "polygon offset for decals" );
-@@ -41,6 +43,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
+@@ -30,6 +32,8 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
++// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
+ CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
+ CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
+ CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
+@@ -41,6 +45,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
  CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
  CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
  CVAR_DEFINE_AUTO( r_scene_scale, "1.0", FCVAR_GLCONFIG, "render the 3D scene at this fraction of the window resolution (0.1 to 8.0), HUD is unaffected" );
@@ -18122,7 +18415,7 @@ index f05a3ddf..a8d51bd5 100644
  
  
  gl_globals_t	tr;
-@@ -793,6 +801,9 @@ static void GL_InitExtensionsGLES( void )
+@@ -793,6 +803,9 @@ static void GL_InitExtensionsGLES( void )
  #elif XASH_GLES3COMPAT
  	glConfig.context = CONTEXT_TYPE_GLES_2_X;
  	glConfig.wrapper = GLES_WRAPPER_NONE;
@@ -18132,7 +18425,15 @@ index f05a3ddf..a8d51bd5 100644
  #else
  	#error "unknown gles wrapper"
  #endif
-@@ -1245,11 +1256,19 @@ static void GL_InitCommands( void )
+@@ -1231,6 +1244,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
+@@ -1245,11 +1259,19 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
  	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
@@ -18152,7 +18453,7 @@ index f05a3ddf..a8d51bd5 100644
  	gEngfuncs.Cvar_RegisterVariable( &gl_check_errors );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_anisotropy );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_lodbias );
-@@ -1365,6 +1384,7 @@ qboolean R_Init( void )
+@@ -1365,6 +1387,7 @@ qboolean R_Init( void )
  	R_CheckVBO();
  	R_InitImages();
  	R_StudioInit();
@@ -18160,7 +18461,7 @@ index f05a3ddf..a8d51bd5 100644
  	R_AliasInit();
  	R_ClearDecals();
  	R_ClearScene();
-@@ -1383,7 +1403,10 @@ void R_Shutdown( void )
+@@ -1383,7 +1406,10 @@ void R_Shutdown( void )
  		return;
  
  	GL_RemoveCommands();
@@ -18172,7 +18473,7 @@ index f05a3ddf..a8d51bd5 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b12119..d103af22 100644
+index 97b1211..d103af2 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -18386,7 +18687,7 @@ index 97b12119..d103af22 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea062..8604e3af 100644
+index 18dea06..8604e3a 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -18513,7 +18814,7 @@ index 18dea062..8604e3af 100644
  	if( r_showhull->value > 0.0f )
  	{
  		GL_PushPolygonOffset( 1.0f, 2.0f );
-@@ -3530,6 +3619,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+@@ -3530,6 +3619,10 @@ loc0:
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
  			continue;
  
@@ -18605,7 +18906,7 @@ index 18dea062..8604e3af 100644
  
  		for( int j = 0; j < m->numsurfaces; j++ )
 diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
-index 5ae3bc3a..72e2b1fa 100644
+index 5ae3bc3..72e2b1f 100644
 --- a/ref/gl/gl_sprite.c
 +++ b/ref/gl/gl_sprite.c
 @@ -425,6 +425,12 @@ void R_DrawSpriteModel( cl_entity_t *e )
@@ -18622,7 +18923,7 @@ index 5ae3bc3a..72e2b1fa 100644
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
  	pglEnable( GL_ALPHA_TEST );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..4b1942f9 100644
+index 39873fb..e0c33cc 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -18634,7 +18935,47 @@ index 39873fb4..4b1942f9 100644
  static void R_StudioSetupTimings( void )
  {
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
-@@ -1004,7 +1006,8 @@ static void R_StudioBuildNormalTable( void )
+@@ -200,6 +202,30 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
+ 	return false;
+ }
+ 
++/*
++================
++R_StudioFarCulled
++
++H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
++one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
++as the view.
++================
++*/
++static qboolean R_StudioFarCulled( const cl_entity_t *e, const vec3_t mins, const vec3_t maxs )
++{
++	if( R_H9WaterMirrorPass( ))
++	{
++		float reach = R_H9WaterMirrorModels();
++		vec3_t center;
++
++		VectorAverage( mins, maxs, center );
++		if( reach > 0.0f && VectorDistance( center, RI.cullorigin ) - 0.5f * VectorDistance( mins, maxs ) > reach )
++			return true;
++	}
++
++	return false;
++}
++
+ /*
+ ================
+ R_StudioComputeBBox
+@@ -254,6 +280,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
+ 
+ 	if( !bbox && R_CullModel( e, studio_mins, studio_maxs ))
+ 		return false; // model culled
++	if( !bbox && e != tr.viewent && R_StudioFarCulled( e, studio_mins, studio_maxs ))
++		return false; // H9: far off in the water's mirror
+ 	return true; // visible
+ }
+ 
+@@ -1004,7 +1032,8 @@ static void R_StudioBuildNormalTable( void )
  
  			for( ; i > 0; i--, ptricmds += 4 )
  			{
@@ -18644,7 +18985,7 @@ index 39873fb4..4b1942f9 100644
  					g_studio.normaltable[ptricmds[0]] = ptricmds[1];
  			}
  		}
-@@ -1111,6 +1114,47 @@ static void R_StudioGenerateNormals( void )
+@@ -1111,6 +1140,47 @@ static void R_StudioGenerateNormals( void )
  		VectorNormalize( g_studio.norms[i] );
  }
  
@@ -18692,7 +19033,7 @@ index 39873fb4..4b1942f9 100644
  /*
  ====================
  StudioSetupChrome
-@@ -1119,6 +1163,10 @@ StudioSetupChrome
+@@ -1119,6 +1189,10 @@ StudioSetupChrome
  */
  static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  {
@@ -18703,7 +19044,7 @@ index 39873fb4..4b1942f9 100644
  	if( g_studio.chromeage[bone] != g_studio.framecount )
  	{
  		// calculate vectors from the viewer to the bone. This roughly adjusts for position
-@@ -1152,6 +1200,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
+@@ -1152,6 +1226,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  	pchrome[1] = (n + 1.0f) * 32.0f;
  }
  
@@ -18737,7 +19078,7 @@ index 39873fb4..4b1942f9 100644
  /*
  ====================
  StudioCalcAttachments
-@@ -1338,7 +1413,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
+@@ -1338,7 +1439,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
  	else
  	{
  		float lightcos;
@@ -18746,7 +19087,7 @@ index 39873fb4..4b1942f9 100644
  		else lightcos = DotProduct( normal, g_studio.lightvec ); // -1 colinear, 1 opposite
  		if( lightcos > 1.0f ) lightcos = 1.0f;
  
-@@ -1428,12 +1503,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
+@@ -1428,12 +1529,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
  	}
  }
  
@@ -18904,7 +19245,7 @@ index 39873fb4..4b1942f9 100644
  }
  
  static void R_StudioSetColorBegin( short *ptricmds, vec3_t *pstudionorms )
-@@ -1481,7 +1701,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
+@@ -1481,7 +1727,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
  	mstudiotexture_t	*ptexture = NULL;
  
  	if( FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ))
@@ -18921,7 +19262,7 @@ index 39873fb4..4b1942f9 100644
  
  	if( ptexturehdr == NULL )
  		return;
-@@ -1680,7 +1909,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
+@@ -1680,7 +1935,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
  			{
  				color24 *clr = &RI.currententity->curstate.rendercolor;
  
@@ -18930,7 +19271,7 @@ index 39873fb4..4b1942f9 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  				vec3_t vert;
-@@ -1849,7 +2078,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
+@@ -1849,7 +2104,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
  			int idx;
  			if( glowShell )
  			{
@@ -18939,7 +19280,7 @@ index 39873fb4..4b1942f9 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  
-@@ -1945,6 +2174,101 @@ R_StudioDrawPoints
+@@ -1945,6 +2200,101 @@ R_StudioDrawPoints
  
  ===============
  */
@@ -19041,7 +19382,7 @@ index 39873fb4..4b1942f9 100644
  static void R_StudioDrawPoints( void )
  {
  	float		shellscale = 0.0f;
-@@ -2020,9 +2344,12 @@ static void R_StudioDrawPoints( void )
+@@ -2020,9 +2370,12 @@ static void R_StudioDrawPoints( void )
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
  			need_sort = true;
  
@@ -19055,7 +19396,7 @@ index 39873fb4..4b1942f9 100644
  			{
  				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
  					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
-@@ -2031,7 +2358,7 @@ static void R_StudioDrawPoints( void )
+@@ -2031,7 +2384,7 @@ static void R_StudioDrawPoints( void )
  		}
  		else
  		{
@@ -19064,7 +19405,7 @@ index 39873fb4..4b1942f9 100644
  			{
  				float lv_tmp;
  				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
-@@ -2043,6 +2370,11 @@ static void R_StudioDrawPoints( void )
+@@ -2043,6 +2396,11 @@ static void R_StudioDrawPoints( void )
  				VectorScale( g_studio.lightcolor, lv_tmp, g_studio.lightvalues[k] );
  			}
  		}
@@ -19076,7 +19417,7 @@ index 39873fb4..4b1942f9 100644
  	}
  
  	if( r_studio_sort_textures.value && need_sort )
-@@ -2054,6 +2386,24 @@ static void R_StudioDrawPoints( void )
+@@ -2054,6 +2412,24 @@ static void R_StudioDrawPoints( void )
  	// NOTE: rewind normals at start
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
@@ -19101,7 +19442,7 @@ index 39873fb4..4b1942f9 100644
  	// backface culling for left-handed weapons
  	//
  	// there is a bug in GoldSrc that sets backface culling to GL_FRONT
-@@ -2084,6 +2434,14 @@ static void R_StudioDrawPoints( void )
+@@ -2084,6 +2460,14 @@ static void R_StudioDrawPoints( void )
  
  		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
  
@@ -19116,7 +19457,7 @@ index 39873fb4..4b1942f9 100644
  		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
  		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
  
-@@ -2109,7 +2467,29 @@ static void R_StudioDrawPoints( void )
+@@ -2109,7 +2493,29 @@ static void R_StudioDrawPoints( void )
  
  		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
  
@@ -19146,7 +19487,7 @@ index 39873fb4..4b1942f9 100644
  
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
  		{
-@@ -2538,6 +2918,64 @@ static void R_StudioSetRenderModel( model_t *model )
+@@ -2538,6 +2944,64 @@ static void R_StudioSetRenderModel( model_t *model )
  	RI.currentmodel = model;
  }
  
@@ -19211,7 +19552,7 @@ index 39873fb4..4b1942f9 100644
  /*
  ===============
  R_StudioSetupRenderer
-@@ -2550,6 +2988,7 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2550,6 +3014,7 @@ static void R_StudioSetupRenderer( int rendermode )
  
  	if( rendermode > kRenderTransAdd ) rendermode = 0;
  	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
@@ -19219,7 +19560,7 @@ index 39873fb4..4b1942f9 100644
  
  	if( g_studio.rendermode == kRenderTransAdd || g_studio.rendermode == kRenderGlow )
  		R_AllowFog( false );
-@@ -2569,6 +3008,69 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2569,6 +3034,69 @@ static void R_StudioSetupRenderer( int rendermode )
  	}
  }
  
@@ -19289,7 +19630,7 @@ index 39873fb4..4b1942f9 100644
  /*
  ===============
  R_StudioRestoreRenderer
-@@ -2586,6 +3088,14 @@ static void R_StudioRestoreRenderer( void )
+@@ -2586,6 +3114,14 @@ static void R_StudioRestoreRenderer( void )
  	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  	pglShadeModel( GL_FLAT );
  	m_fDoRemap = false;
@@ -19304,7 +19645,7 @@ index 39873fb4..4b1942f9 100644
  }
  
  /*
-@@ -3230,7 +3740,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3230,7 +3766,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  {
  	for( uint i = 0; i < num_entities; i++ )
  	{
@@ -19313,7 +19654,7 @@ index 39873fb4..4b1942f9 100644
  			return entities[i];
  	}
  
-@@ -3242,16 +3752,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3242,16 +3778,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -19392,7 +19733,7 @@ index 39873fb4..4b1942f9 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3265,6 +3835,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3861,10 @@ void R_DrawStudioModel( cl_entity_t *e )
  		if( !parent )
  			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
  
@@ -19403,7 +19744,7 @@ index 39873fb4..4b1942f9 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3847,20 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3873,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
@@ -19427,7 +19768,7 @@ index 39873fb4..4b1942f9 100644
  }
  
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
-index 1b9748c7..15e374c1 100644
+index 1b9748c..15e374c 100644
 --- a/ref/gl/gl_triapi.c
 +++ b/ref/gl/gl_triapi.c
 @@ -261,12 +261,16 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
@@ -19469,7 +19810,7 @@ index 1b9748c7..15e374c1 100644
  	pglFogfv( GL_FOG_COLOR, RI.fogColor );
 diff --git a/ref/gl/gl_upscale.c b/ref/gl/gl_upscale.c
 new file mode 100644
-index 00000000..25792bf5
+index 0000000..25792bf
 --- /dev/null
 +++ b/ref/gl/gl_upscale.c
 @@ -0,0 +1,632 @@
@@ -20106,7 +20447,7 @@ index 00000000..25792bf5
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
-index a80b878d..0258e94d 100644
+index a80b878..0258e94 100644
 --- a/ref/gl/gl_warp.c
 +++ b/ref/gl/gl_warp.c
 @@ -302,6 +302,8 @@ R_DrawSkybox
@@ -20149,7 +20490,7 @@ index a80b878d..0258e94d 100644
  		R_AllowFog( true );
  
 diff --git a/ref/gl/wscript b/ref/gl/wscript
-index c6503a6a..15208253 100644
+index c6503a6..1520825 100644
 --- a/ref/gl/wscript
 +++ b/ref/gl/wscript
 @@ -61,6 +61,11 @@ def build(bld):

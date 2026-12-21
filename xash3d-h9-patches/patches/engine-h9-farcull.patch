@@ -1,0 +1,317 @@
+diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
+index 144771c..946ae09 100644
+--- a/ref/gl/gl_backend.c
++++ b/ref/gl/gl_backend.c
+@@ -47,9 +47,12 @@ qboolean R_SpeedsMessage( char *out, size_t size )
+ GL_BackendStartFrame
+ ==============
+ */
++static double r_h9_viewstart; // H9 (engine-h9-farcull.patch): when this frame's 3D view began, for h9_r_speedslog
++
+ void GL_BackendStartFrame( void )
+ {
+ 	r_speeds_msg[0] = '\0';
++	r_h9_viewstart = gEngfuncs.pfnTime();
+ }
+ 
+ /*
+@@ -57,8 +60,66 @@ void GL_BackendStartFrame( void )
+ GL_BackendEndFrame
+ ==============
+ */
++/*
++==============
++R_H9SpeedsLog
++
++H9 (engine-h9-farcull.patch): h9_r_speedslog 1 prints, once a second, the frames' rate (from the mean frame time) and the slowest
++frame, the time the 3D view takes on the CPU (client.dll's view setup and the renderer's work, from GL_BackendStartFrame to
++GL_BackendEndFrame; the rest of a frame is the server of a listen game, the HUD and the wait for the GPU), and what r_speeds 1 and 3 count, a frame's mean over that second: world, model (studio) and sprite polygons, models
++and sprites drawn. Every pass of the frame is in the counts (the water's mirror, the probes), as r_speeds has them. With
++r_speeds 0 the counts are cleared here each frame, as r_speeds clears them when it is on.
++==============
++*/
++static void R_H9SpeedsLog( void )
++{
++	static double start, last, slowest;
++	static double wpoly, epoly, spoly, models, sprites, view;
++	static int frames;
++	double now = gEngfuncs.pfnTime();
++
++	if( h9_r_speedslog.value <= 0.0f )
++	{
++		start = 0.0;
++		return;
++	}
++
++	if( start == 0.0 )
++	{
++		start = last = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++	else
++	{
++		slowest = Q_max( slowest, now - last );
++		last = now;
++		frames++;
++		wpoly += r_stats.c_world_polys;
++		epoly += r_stats.c_studio_polys;
++		spoly += r_stats.c_sprite_polys;
++		models += r_stats.c_studio_models_drawn;
++		sprites += r_stats.c_sprite_models_drawn;
++		view += now - r_h9_viewstart;
++	}
++
++	if( r_speeds->value <= 0 )
++		memset( &r_stats, 0, sizeof( r_stats ));
++
++	if( frames > 0 && now - start >= 1.0 )
++	{
++		gEngfuncs.Con_Printf( "[h9 speeds] fps %.1f slowest %.1f ms view %.1f ms wpoly %.0f epoly %.0f spoly %.0f models %.0f sprites %.0f\n",
++			frames / ( now - start ), slowest * 1000.0, view * 1000.0 / frames, wpoly / frames, epoly / frames, spoly / frames, models / frames, sprites / frames );
++		start = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++}
++
+ void GL_BackendEndFrame( void )
+ {
++	R_H9SpeedsLog();
++
+ 	if( r_speeds->value <= 0 || !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 		return;
+ 
+diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
+index ca2243c..c90a3cc 100644
+--- a/ref/gl/gl_fbo.c
++++ b/ref/gl/gl_fbo.c
+@@ -440,6 +440,11 @@ qboolean GL_GlowBegin( void )
+ 	if( !tr.targets.glow.fbo || !glState.sceneTargetDrawn )
+ 		return false;
+ 
++	// H9 (engine-h9-farcull.patch): not from a pass into a target of its own (h9_nr_water's mirror, a reflection probe's cube
++	// face): GL_GlowEnd binds the scene's target, so the rest of that pass was drawn into the scene with the pass's own view
++	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
++		return false;
++
+ 	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.glow_msaa.fbo ? tr.targets.glow_msaa.fbo : tr.targets.glow.fbo );
+ 
+ 	if( !tr.targets.glowDrawn )
+diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
+index 4523f8a..1f70983 100644
+--- a/ref/gl/gl_h9water.c
++++ b/ref/gl/gl_h9water.c
+@@ -1487,6 +1487,29 @@ qboolean R_H9WaterMirrorPass( void )
+ 	return w.mirroring;
+ }
+ 
++// H9 (engine-h9-farcull.patch): how far from the mirror's eye a model is still drawn in it (gl_studio.c R_StudioFarCulled), 0 no limit
++float R_H9WaterMirrorModels( void )
++{
++	return h9_nr_water_mirror_dist.value > 0.0f ? 2.0f * h9_nr_water_mirror_dist.value : 0.0f;
++}
++
++// H9 (engine-h9-farcull.patch): a water face is near enough for the mirror (h9_nr_water_mirror_dist): its box within reach of the eye
++static qboolean Water_MirrorNear( const water_face_t *f, const vec3_t eye )
++{
++	float reach = h9_nr_water_mirror_dist.value, d2 = 0.0f;
++
++	if( reach <= 0.0f )
++		return true;
++
++	for( int j = 0; j < 3; j++ )
++	{
++		float d = eye[j] < f->mins[j] ? f->mins[j] - eye[j] : eye[j] > f->maxs[j] ? eye[j] - f->maxs[j] : 0.0f;
++		d2 += d * d;
++	}
++
++	return d2 <= reach * reach;
++}
++
+ void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview )
+ {
+ 	float c[4], q[4], dot, scale;
+@@ -1530,12 +1553,12 @@ static qboolean Water_PickPlane( const ref_viewpass_t *rvp, float *z )
+ 		vec3_t c, d;
+ 		qboolean seen = false;
+ 
+-		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f )
++		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f || !Water_MirrorNear( f, rvp->vieworigin ))
+ 			continue;
+ 
+ 		for( int j = 0; j < i; j++ )
+ 		{
+-			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f )
++			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f && Water_MirrorNear( &w.prev[j], rvp->vieworigin ))
+ 				seen = true;
+ 		}
+ 		if( seen )
+@@ -1545,7 +1568,7 @@ static qboolean Water_PickPlane( const ref_viewpass_t *rvp, float *z )
+ 		{
+ 			const water_face_t *g = &w.prev[j];
+ 
+-			if( !g->up || fabs( g->z - f->z ) >= 0.5f )
++			if( !g->up || fabs( g->z - f->z ) >= 0.5f || !Water_MirrorNear( g, rvp->vieworigin ))
+ 				continue;
+ 
+ 			VectorAverage( g->mins, g->maxs, c );
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index 8f14c18..e02e680 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -430,6 +430,7 @@ void R_H9WaterShutdown( void );
+ void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp );
+ qboolean R_H9WaterBindTarget( void );
+ qboolean R_H9WaterMirrorPass( void );
++float R_H9WaterMirrorModels( void );
+ void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview );
+ qboolean R_H9WaterSurface( msurface_t *surf, texture_t *tex, float alpha );
+ void R_H9WaterDraw( void );
+@@ -869,6 +870,8 @@ extern convar_t	r_novis;
+ extern convar_t	r_nocull;
+ extern convar_t	r_lockpvs;
+ extern convar_t	r_lockfrustum;
++extern convar_t	h9_r_speedslog;
++extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+ extern convar_t	r_vbo;
+ extern convar_t	r_vbo_dlightmode;
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index ee6bdfc..6195205 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -73,6 +73,10 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
+ CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
++// H9 (engine-h9-farcull.patch): the pass on models, and their shadows, only near the eye
++CVAR_DEFINE_AUTO( h9_nr_model_dist, "4096", FCVAR_ARCHIVE, "h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit)" );
++// H9 (engine-h9-farcull.patch): gl_h9water.c's mirror only for water near the eye, and in it only the models near the eye
++CVAR_DEFINE_AUTO( h9_nr_water_mirror_dist, "4096", FCVAR_ARCHIVE, "h9_nr_water_reflect 2: water this near gets the mirror, farther water the reflection probes; models farther than twice this are left out of the mirror (0 no limit)" );
+ CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_post, "1", FCVAR_ARCHIVE, "h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on)" );
+@@ -134,6 +138,8 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_brightness );
+@@ -8423,6 +8429,26 @@ qboolean R_NewRenderCapturing( void )
+ 	return nr.capturing;
+ }
+ 
++/*
++================
++NR_ModelFar
++
++H9 (engine-h9-farcull.patch): a model farther from the eye than h9_nr_model_dist. The pass drew every model in sight a
++second time, a vertex at a time with its own light, and looked up its lamps (with a line of sight to each) and its probe;
++every model also went to the shadow casters. On an open map that is hundreds of models across the valley, where the pass's
++highlights and shadows are a pixel or two. The old path's drawing of it stays.
++================
++*/
++static qboolean NR_ModelFar( const cl_entity_t *e )
++{
++	float reach = h9_nr_model_dist.value;
++
++	if( reach <= 0.0f || !e || e == tr.viewent )
++		return false;
++
++	return VectorDistance( e->origin, RI.rvp.vieworigin ) > reach;
++}
++
+ /*
+ ================
+ R_NewRenderShadowCaster
+@@ -8444,6 +8470,10 @@ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts )
+ 	if( RP_H9BODY( RI.currententity ))
+ 		return;
+ 
++	// H9 (engine-h9-farcull.patch): a model far off casts nothing, and brings no lamp's map to be drawn again
++	if( NR_ModelFar( RI.currententity ))
++		return;
++
+ 	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
+ 		return;
+ 
+@@ -10180,6 +10210,10 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+ 	if( e->curstate.rendermode != kRenderNormal && e->curstate.rendermode != kRenderTransAlpha )
+ 		return false;
+ 
++	// H9 (engine-h9-farcull.patch): far off, the old path's drawing alone (NR_ModelFar)
++	if( !viewmodel && NR_ModelFar( e ))
++		return false;
++
+ 	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
+ 	origin[2] += viewmodel ? 0.0f : 32.0f;
+ 
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index a8d51bd..16949b0 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -32,6 +32,8 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
++// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
+ CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
+ CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
+ CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
+@@ -1242,6 +1244,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index 4b1942f..e0c33cc 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -202,6 +202,30 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
+ 	return false;
+ }
+ 
++/*
++================
++R_StudioFarCulled
++
++H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
++one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
++as the view.
++================
++*/
++static qboolean R_StudioFarCulled( const cl_entity_t *e, const vec3_t mins, const vec3_t maxs )
++{
++	if( R_H9WaterMirrorPass( ))
++	{
++		float reach = R_H9WaterMirrorModels();
++		vec3_t center;
++
++		VectorAverage( mins, maxs, center );
++		if( reach > 0.0f && VectorDistance( center, RI.cullorigin ) - 0.5f * VectorDistance( mins, maxs ) > reach )
++			return true;
++	}
++
++	return false;
++}
++
+ /*
+ ================
+ R_StudioComputeBBox
+@@ -256,6 +280,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
+ 
+ 	if( !bbox && R_CullModel( e, studio_mins, studio_maxs ))
+ 		return false; // model culled
++	if( !bbox && e != tr.viewent && R_StudioFarCulled( e, studio_mins, studio_maxs ))
++		return false; // H9: far off in the water's mirror
+ 	return true; // visible
+ }
+ 
