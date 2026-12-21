@@ -103,13 +103,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     volunteers and votes for one. Bots never vote and can never be candidates.
   * The candidate with the most votes wins. A tie goes to the candidate who volunteered first.
   * Volunteers but no votes cast: the earliest volunteer becomes commander.
-  * No volunteers at all: the menu becomes a DRAFT that lists every human of the side, for
+  * THE AI COMMANDER (3.8) stands in every vote beside the volunteers (st_ai_commander 1 or 2). A human goes before it at a
+    tie. With st_ai_commander 1 it takes the chair when nobody stood and nobody voted, and at once on a side with no human.
+  * No volunteers at all and st_ai_commander 0 or 2: the menu becomes a DRAFT that lists every human of the side, for
     st_vote_draft_time (15) more seconds. If the draft ends with no votes, the chair stays empty.
   * EMPTY CHAIR: any human of the side can type .command to take it, first come, first served, unless
-    they were mutinied out of this match (3.6). Until a human takes the chair, the side is run by the
-    AUTO-COMMANDER (st_auto_commander 1). This is a fixed, simple build order: barracks, refinery on the
-    nearest free node, armory, a second refinery, then towers. It does no research and buys no vehicles.
-    A side with no humans (a bot test) always runs on the auto-commander.
+    they were mutinied out of this match (3.6), or give it to the AI commander with .aicommander (3.8).
   * The result is announced in chat and on the HUD strip ("Commander: <name>").
 
 2.3 COUNTDOWN
@@ -265,9 +264,46 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
       - Barricades and buildings keep working: towers fire, barracks spawn, refineries tick.
       - Orders the AI already has stay in force until they lapse (14.5).
       - No new placement, raze, research, purchase or Lance strike can be made.
-      - The auto-commander does NOT take over a side that has humans. Any human can .command into an empty
-        chair after the vote, unless he was mutinied out of this vote's term.
+      - Any human can .command into an empty chair after the vote, unless he was mutinied out of this vote's
+        term, or give it to the AI commander with .aicommander (3.8).
   * The new commander can raze whatever the old one placed, at the normal refund (3.4).
+
+3.8 The AI COMMANDER (st_aicmdr.amxx; the owner, 2026-12-21)
+    STATUS 2026-12-21: written, compiled and rule-tested, NOT YET RUN LIVE and not installed (no line in plugins.ini, no .amxx).
+    While st_aicmdr.amxx is not loaded the AI stands in no vote and takes no chair, whatever st_ai_commander says.
+  * WHO CHOOSES IT. st_ai_commander 1 (the default): it is a candidate in every vote (2.2, 3.7), it takes the chair when nobody stood
+    and nobody voted, and it commands a side with no human. 2: only when it is voted for or brought in. 0: never. Any human of the
+    side brings it into an empty chair with .aicommander (or the Team tab); an admin with amx_st_commander ai <1|2>.
+  * TAKING OVER FROM IT. .command (or .volunteer, or the Team tab) while it commands: a side's only human takes over at once; on a side
+    of more a replacement vote (3.7) opens, and it goes on commanding until that is decided. The human goes on with everything it built,
+    began or ordered; its marks go, its units are released and its drivers stand. It takes over from a human in the same way: what
+    stands, the frames and the research under way are simply gone on with, and the human's marks are cleared.
+  * VOTING IT OUT. .mutiny works on it as on a human (3.6), without the grace and with one human enough. It cannot stand in the vote that
+    follows (st_mutiny_bar). If nobody is chosen in that vote nor in the draft after it, it comes back with st_ai_commander 1, so that
+    the side is not left without anybody; with 2 the chair stays empty until .command or .aicommander.
+  * WHAT IT IS. It has no player slot and no body: st_commander(side) is 0 while it commands, st_commander_present says that somebody does,
+    st_commander_name gives "AI Commander". The rules, prices, caps, the build area, a deployed truck and the respawn reserve hold for it as
+    for a human, it gets no credits, and it knows of the enemy only what its side's radar shows (15.5).
+  * THE BASE. It scores what it could build (include\st_aicmdr.inc StAi_BuildScore: a barracks if none, refineries on every node it may
+    use, the factory, the lab, an armory, towers, a depot, a barracks toward the front, barriers) and saves for the best. Base buildings go
+    round the truck, not into narrow ways. Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
+    net from his base), at narrow points that many ways share. Bots are sent to build the frames.
+  * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
+  * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
+    vehicle a player sits in, that waits for its requester, or that a player stands beside is left to him. A damaged one goes back to be
+    repaired. Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
+  * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
+    that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
+    come. A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
+    truck once it is ahead (st_ai_aggression makes that earlier). The Lance is fired at a building under attack or a crowd it sees.
+  * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
+    finds packed up is driven to the base's spot (or where a human sent it from) and deployed.
+  * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
+    st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself).
+  * DIFFICULTY (st_ai_difficulty 1 to 3): how fast it thinks, how much it leaves unspent, how many vehicles it keeps. Never free credits.
+  * TESTING. amx_st_ai prints what it sees, wants and does; st_ai_log 1 writes its decisions to logs\st_ai. amx_st_ai_match [matches]
+    [economy] [minutes] (st_aitest.amxx) plays AI against AI with nobody on the server and writes a summary of each match there. It
+    takes two slots for its umpires while it runs.
 
 
 4. THE ECONOMY
@@ -2799,8 +2835,16 @@ countdown.
   st_countdown                 10     seconds of countdown before going live                          next
   st_end_time                  15     seconds a decided match is held before the match mode takes it  live
                                       back (2.5); 0 at once, at most 120
-  st_auto_commander            1      a scripted commander for sides with no human commander          live
-                                      (PENDING: not registered by the core; another plugin's job)
+  st_ai_commander              1      the AI commander (3.8): 1 also when nobody stood or no human    live
+                                      is on the side; 2 only when voted in or brought in; 0 never
+  st_ai_difficulty             2      1 easy to 3 hard: how fast it thinks, what it leaves unspent,   live
+                                      how many vehicles it keeps
+  st_ai_difficulty1, 2         0      side 1's and side 2's own; 0: st_ai_difficulty                  live
+  st_ai_aggression             50     0 careful to 100 bold                                           live
+  st_ai_vehicles               1      0: it orders and crews no vehicles                              live
+  st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
+  st_ai_notice_every           25     seconds between two lines of its plan to its side               live
+  st_ai_log                    0      1: its decisions to logs\st_ai                                  live
 
 18.2 Commander
   st_cmd_menu_reach            512    M1: the commander's menu works within this of his deployed truck live

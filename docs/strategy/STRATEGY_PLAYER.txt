@@ -282,6 +282,10 @@ commander cannot stand in the next vote. Bots do not vote.
 
 If you want the chair, say .volunteer in the lobby, or .command when the chair is empty.
 
+Nobody wants it? The AI COMMANDER takes it, or vote for it (.vote), or put it into an empty chair with .aicommander. It never gives you
+orders: follow its marks (attack, rally, defend) if you like. It answers vehicle requests. Its suggestions to you go off and on with
+.aihints. Say .command to take over from it: at once when you are your side's only player, else by a vote.
+
 
 GOOD HABITS
 -----------

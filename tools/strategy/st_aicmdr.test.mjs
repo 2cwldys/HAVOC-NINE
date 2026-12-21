@@ -1,0 +1,157 @@
+// The AI commander's decisions without a game: include\st_aicmdr.inc itself (what to build, research, attack; when a group goes, holds or
+// falls back; how the side's AI is shared out), turned into JavaScript by st_units.test.mjs's toJs and run against the cases below.
+//
+//   node --test tools/strategy/st_aicmdr.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { toJs } from "./st_units.test.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const INC = [
+  path.join(ROOT, "src", "include", "st_aicmdr.inc"),
+  path.join(ROOT, "H9XASH", "ts", "addons", "amxmodx", "scripting", "include", "st_aicmdr.inc"),
+].find((p) => fs.existsSync(p));
+const R = toJs(fs.readFileSync(INC, "latin1"));
+
+// a side as the match begins: its free barracks, 2500 credits, nodes to take
+const start = { have: {}, barracks: 1, refineries: 0, factories: 0, nodes: 2, danger: 0, vehicles: 0, minutes: 0, pool: 2500 };
+const CAPS = { 1: 4, 2: 0, 3: 3, 4: 8, 5: 1, 6: 2, 7: 2, 8: 4, 9: 0 };
+const score = (w, s) => R.StAi_BuildScore(w, s.have[w] ?? 0, CAPS[w], s.barracks, s.refineries, s.factories, s.nodes, s.danger, s.vehicles, s.minutes, s.pool);
+const best = (s) => {
+  let b = 0, v = 0;
+  for (let w = 1; w <= R.ST_AIW_KINDS; w++) if (score(w, s) > v) { v = score(w, s); b = w; }
+  return b;
+};
+
+test("the build order: a refinery first, then the factory, the lab, and it goes on", () => {
+  assert.equal(best({ ...start, have: { 1: 1 } }), R.ST_AIW_REFINERY);
+  assert.equal(best({ ...start, have: { 1: 1, 2: 1 }, refineries: 1, nodes: 0 }), R.ST_AIW_FACTORY, "no free node: the factory is not held up");
+  assert.equal(best({ ...start, have: { 1: 1, 2: 1, 6: 1 }, refineries: 1, nodes: 0 }), R.ST_AIW_LAB);
+  assert.equal(best({ ...start, have: { 1: 1, 2: 3, 6: 1, 5: 1 }, refineries: 3, factories: 1, nodes: 0 }), R.ST_AIW_ARMORY);
+});
+
+test("a lost barracks comes before everything", () => {
+  assert.equal(best({ ...start, have: { 1: 0, 2: 1 }, barracks: 0, refineries: 1 }), R.ST_AIW_BARRACKS);
+});
+
+test("a capped kind is never wanted, a pressed side wants towers", () => {
+  assert.equal(score(R.ST_AIW_LAB, { ...start, have: { 5: 1 }, refineries: 2 }), 0);
+  assert.equal(score(R.ST_AIW_TOWER, { ...start, have: { 4: 8 } }), 0);
+  const calm = score(R.ST_AIW_TOWER, { ...start, have: { 4: 1 } }), hot = score(R.ST_AIW_TOWER, { ...start, have: { 4: 1 }, danger: 100 });
+  assert.ok(hot > calm && hot > score(R.ST_AIW_LAB, { ...start, refineries: 1 }));
+});
+
+const research = (o) => {
+  const s = { armour: 0, inf: 5, fac: 0, lost: 0, bld: 0, ref: 2, ...o };
+  return [1, 2, 3, 4, 5, 6, 11, 12, 13].map((i) => [i, R.StAi_ResearchScore(i, s.armour, s.inf, s.fac, s.lost, s.bld, s.ref)]).sort((a, b) => b[1] - a[1])[0][0];
+};
+test("research follows what it meets", () => {
+  assert.equal(research({}), 1, "infantry alone: armour for its men");
+  assert.equal(research({ fac: 1 }), 6, "a factory: the tanks");
+  assert.equal(research({ armour: 5, fac: 1 }), 3, "enemy tanks: the rockets first");
+  assert.ok(R.StAi_ResearchScore(99, 0, 0, 0, 0, 0, 0) > 0, "an item nobody told it about is still done one day");
+});
+
+test("a target that beat it twice is left for another, the enemy's base waits until it is ahead", () => {
+  const z = (o) => R.StAi_TargetScore(R.ST_AIT_ZONE, o.worth ?? 60, o.steps ?? 20, o.foes ?? 0, o.fails ?? 0, 20, 50);
+  assert.ok(z({}) > z({ steps: 40 }), "the nearer");
+  assert.ok(z({ fails: 2 }) < z({ steps: 60 }), "two failures weigh more than a long way");
+  const b = (lead, aggr) => R.StAi_TargetScore(R.ST_AIT_BUILDING, 130, 60, 4, 0, 20 + lead, aggr);
+  assert.ok(b(0, 50) < z({}), "even: the zones");
+  assert.ok(b(6, 50) > b(0, 50) + 60);
+  assert.ok(b(0, 100) > b(0, 0));
+});
+
+test("the force an attack needs grows with the enemy and its failures, never past what it can bring", () => {
+  const n = (o) => R.StAi_NeedForce(o.kind ?? R.ST_AIT_ZONE, o.foes ?? 0, o.fails ?? 0, o.aggr ?? 50, o.av ?? 40);
+  assert.equal(n({}), 5);
+  assert.ok(n({ foes: 10 }) > 10);
+  assert.ok(n({ foes: 10, aggr: 100 }) < n({ foes: 10, aggr: 0 }));
+  assert.ok(n({ fails: 2 }) > n({}));
+  assert.equal(n({ foes: 30, av: 20 }), 17);
+  assert.equal(n({ av: 2 }), 3);
+});
+
+const next = (stage, o) => R.StAi_OpNext(stage, o.have ?? 10, o.near ?? 0, o.start ?? 10, o.need ?? 8, o.waited ?? 0, o.patience ?? 60, o.flank ?? 0, o.foes ?? 0);
+test("a group waits for its men, goes together, and turns back from a lost fight", () => {
+  const { ST_AIO_GATHER: G, ST_AIO_SPLIT: S, ST_AIO_GO: A, ST_AIO_BACK: B, ST_AIO_NONE: N } = R;
+  assert.equal(next(G, { near: 3 }), G);
+  assert.equal(next(G, { near: 8 }), A);
+  assert.equal(next(G, { near: 8, flank: 3 }), S);
+  assert.equal(next(G, { near: 5, waited: 60 }), A, "patience over: enough of them");
+  assert.equal(next(G, { near: 2, waited: 60 }), G);
+  assert.equal(next(G, { near: 2, waited: 120 }), N, "it never came together");
+  assert.equal(next(S, { near: 0, flank: 3, waited: 10 }), S);
+  assert.equal(next(S, { near: 2, flank: 3 }), A);
+  assert.equal(next(S, { near: 0, flank: 3, waited: 45 }), A, "a flank that is stuck holds nobody up for ever");
+  assert.equal(next(A, { have: 3, start: 10, foes: 8 }), B);
+  assert.equal(next(A, { have: 3, start: 10, foes: 0 }), A, "few left but nobody against them: on");
+  assert.equal(next(A, { have: 0 }), N);
+  assert.equal(next(A, { waited: 240 }), B, "a stuck front is given up");
+  assert.equal(next(B, { waited: 20 }), N);
+  assert.equal(R.StAi_OpFailed(A, B), true);
+  assert.equal(R.StAi_OpFailed(A, N), true);
+  assert.equal(R.StAi_OpFailed(G, N), false);
+});
+
+test("every stage ends: no operation can run for ever", () => {
+  for (const have of [0, 1, 5, 20]) for (const near of [0, have >> 1, have]) {
+    let stage = R.ST_AIO_GATHER, waited = 0, t = 0;
+    while (stage !== R.ST_AIO_NONE && t < 2000) {
+      const n = next(stage, { have, near, waited, flank: 2 });
+      waited = n === stage ? waited + 1 : 0;
+      stage = n;
+      t++;
+    }
+    assert.ok(t < 600, `have ${have} near ${near}: ${t} s`);
+  }
+});
+
+test("the side's AI is shared out: some free, some in reserve, more when pressed", () => {
+  assert.equal(R.StAi_FreeSize(0), 0);
+  assert.equal(R.StAi_FreeSize(1), 1);
+  assert.equal(R.StAi_FreeSize(30), 10);
+  assert.ok(R.StAi_ReserveSize(20, 0, 50) >= 2);
+  assert.ok(R.StAi_ReserveSize(20, 100, 50) >= 11);
+  assert.ok(R.StAi_ReserveSize(20, 0, 0) > R.StAi_ReserveSize(20, 0, 100));
+  assert.equal(R.StAi_ReserveSize(4, 0, 100), 1);
+  assert.deepEqual([[0, 9], [1, 1], [1, 9], [3, 30], [2, 0]].map(([f, b]) => R.StAi_BuilderSize(f, b)), [0, 1, 2, 4, 0]);
+});
+
+test("towers stand at narrow places many ways lead through, not on top of each other", () => {
+  assert.ok(R.StAi_ChokeScore(5, 2, 0) > R.StAi_ChokeScore(5, 8, 0));
+  assert.ok(R.StAi_ChokeScore(5, 8, 0) > R.StAi_ChokeScore(1, 8, 0));
+  assert.ok(R.StAi_ChokeScore(5, 2, 2) < R.StAi_ChokeScore(3, 4, 0));
+});
+
+test("vehicles suit the fight, and need men", () => {
+  const v = (c, o = {}) => R.StAi_VehicleScore(c, o.have ?? 0, o.total ?? 0, o.armour ?? 0, o.foot ?? 5, o.crews ?? 6, o.attack ?? true);
+  assert.equal(v(4, { crews: 1 }), 0);
+  assert.ok(v(4) > v(1));
+  assert.ok(v(5, { armour: 5 }) > v(2, { armour: 5 }));
+  assert.equal(v(6, { total: 0 }), 0, "no artillery before something to go with it");
+  assert.ok(v(6, { total: 3, have: 0 }) > v(4, { have: 2 }));
+  assert.equal(v(7), 0);
+  assert.equal(v(8), 0);
+  assert.equal(R.StAi_Repair(false, 34), true);
+  assert.equal(R.StAi_Repair(false, 60), false);
+  assert.equal(R.StAi_Repair(true, 60), true, "it stays until it is well");
+  assert.equal(R.StAi_Repair(true, 90), false);
+});
+
+test("a request is granted when the pool keeps its reserve and the urgent building", () => {
+  assert.equal(R.StAi_Approve(1000, 800, 150, 0, 0, 0), true);
+  assert.equal(R.StAi_Approve(1000, 800, 150, 300, 0, 0), false);
+  assert.equal(R.StAi_Approve(9000, 800, 150, 0, 12, 12), false);
+});
+
+test("difficulty: faster, richer in vehicles, less lying about", () => {
+  assert.ok(R.StAi_ThinkTenths(1) > R.StAi_ThinkTenths(2) && R.StAi_ThinkTenths(2) > R.StAi_ThinkTenths(3));
+  assert.ok(R.StAi_KeepBack(1) > R.StAi_KeepBack(3));
+  assert.ok(R.StAi_VehicleMost(3, 30, 12) > R.StAi_VehicleMost(1, 30, 12));
+  assert.equal(R.StAi_VehicleMost(3, 30, 2), 2);
+  assert.equal(R.StAi_VehicleMost(3, 0, 12), 1);
+});

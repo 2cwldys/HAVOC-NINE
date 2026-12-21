@@ -5158,8 +5158,22 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      side's commander, credits, tickets, zones, refineries, buildings,
      truck, barracks and votes; every zone (holder, links, defenders), base,
      node and spawn point.
+ .aicommander  /  st_aicommander
+     Give your side's empty commander's chair to the AI commander
+     (docs\STRATEGY.txt 3.8). .command takes over from it.
+ .aihints  /  st_aihints
+     The AI commander's suggestions to you, off or on.
  amx_st_commander <player>  /  amx_st_commander 0 <1|2>   (admin)
      Make a player his side's commander, or empty a side's chair.
+ amx_st_commander ai <1|2>       (admin)
+     Give a side's chair to the AI commander.
+ amx_st_ai                       (admin, ADMIN_KICK)
+     What the AI commanders see, want and do.
+ amx_st_ai_match [matches] [economy] [minutes]   (admin, ADMIN_CFG)
+     AI commanders play whole matches against each other with nobody on the
+     server, income times economy, a draw after so many minutes (90);
+     "stop" ends it. Decisions and summaries go to logs\st_ai. Two free
+     player slots are needed.
  amx_st_credits <1|2> <amount>   (admin)
      Add credits to a side's pool (negative takes away), to test.
  amx_st_end <0|1|2>              (admin)
@@ -7851,6 +7865,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       included, for a mutiny
  st_mutiny_bar             1          1: a commander voted out cannot stand in
                                       the next vote
+ st_ai_commander           1          the AI commander (docs\STRATEGY.txt 3.8):
+                                      1 also when nobody stood or a side has
+                                      no human; 2 only when voted or brought
+                                      in; 0 never
+ st_ai_difficulty          2          1 easy to 3 hard: how fast it thinks,
+                                      what it leaves unspent, how many
+                                      vehicles it keeps
+ st_ai_difficulty1         0          side 1's own; 0: st_ai_difficulty
+ st_ai_difficulty2         0          side 2's own; 0: st_ai_difficulty
+ st_ai_aggression          50         0 careful to 100 bold
+ st_ai_vehicles            1          0: it orders and crews no vehicles
+ st_ai_hints               60         seconds between two suggestions to a
+                                      player; 0 none
+ st_ai_notice_every        25         seconds between two lines of its plan
+ st_ai_log                 0          1: its decisions to logs\st_ai
  st_start_credits          1500       each side's credits at the countdown
  st_respawn_reserve        150        the commander's purchases cannot take the
                                       pool below this

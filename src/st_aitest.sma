@@ -1,0 +1,495 @@
+/*
+ * st_aitest.amxx -- STRATEGY's AI commander against itself (docs\STRATEGY.txt 3.8): whole matches with nobody on the server, for testing.
+ *
+ *   amx_st_ai_match [matches] [economy] [minutes]    plays so many matches (1), every income tick times economy (1), each ended as a
+ *                                                    draw after so many minutes (90)
+ *   amx_st_ai_match stop                             the running match ends as a draw and no more begin
+ *
+ * ts_matchmode keeps the bots off the sides while no person is on one, and ends a match whose side has nobody. Rather than change it, this
+ * puts two umpires in: fake clients without the bot's flag, one a side, which the match mode counts as people. They stand outside the
+ * fight (no body, no damage, not drawn) and go when the last match is over. They take two of the server's slots while it runs.
+ *
+ * The log is st_aicmdr's (logs\st_ai): its decisions, and from here a line a minute (zones, credits, buildings, men, vehicles, the server's
+ * frame time), every stall, and a summary of each match. The same summary goes to the console of whoever began it.
+ *
+ * Off by itself: nothing here runs until the command. GPLv3, as the rest of the plugins (LICENSE.md).
+ */
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <st_api>
+
+#pragma semicolon 1
+
+#define TT_TASK   77410
+#define TT_STALL  240      // seconds without a zone, a building or an operation begun: a stall
+
+enum
+{
+	TT_OFF = 0,
+	TT_SEATS,       // the umpires come in and take their sides
+	TT_BEGIN,       // the match is asked for
+	TT_PLAY,
+	TT_OVER
+};
+
+new g_state, g_left, g_done, g_economy = 1, g_minutes = 90;
+new g_ump[3];
+new Float:g_since;
+new bool:g_adding;
+new g_logwas;
+new g_win[3];
+// this match
+new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
+new g_sig, Float:g_sig_at;
+new g_last_minute;
+new g_frames, Float:g_fsum, Float:g_fmax, Float:g_flast, g_slow, g_fw_frame;
+new g_mframes, Float:g_mfsum, Float:g_mfmax;
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+}
+
+public native_filter(const name[], index, trap)
+{
+	return PLUGIN_HANDLED;
+}
+
+public plugin_init()
+{
+	register_plugin("Strategy AI match", "1.0", "HAVOC 9");
+	register_concmd("amx_st_ai_match", "cmd_match", ADMIN_CFG, "[matches|stop] [economy] [minutes] - STRATEGY: AI commanders play whole matches against each other, for testing");
+	register_event("DeathMsg", "ev_death", "a");
+}
+
+say_all(const fmt[], any:...)
+{
+	new text[220];
+	vformat(text, charsmax(text), fmt, 2);
+	server_print("[ST AI match] %s", text);
+	st_ai_log(0, text);
+}
+
+public cmd_match(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new a[8];
+	read_argv(1, a, charsmax(a));
+	if (equali(a, "stop"))
+	{
+		g_left = 0;
+		if (g_state == TT_PLAY)
+		{
+			st_end(0);
+		}
+		else if (g_state)
+		{
+			finish();
+		}
+		console_print(id, "[ST AI match] stopped.");
+		return PLUGIN_HANDLED;
+	}
+	if (!st_active() || !cvar_exists("st_ai_difficulty"))
+	{
+		console_print(id, "[ST AI match] a Strategy map and st_aicmdr.amxx are needed.");
+		return PLUGIN_HANDLED;
+	}
+	if (g_state)
+	{
+		console_print(id, "[ST AI match] one runs already (amx_st_ai_match stop).");
+		return PLUGIN_HANDLED;
+	}
+	g_left = read_argc() > 1 ? clamp(str_to_num(a), 1, 100) : 1;
+	read_argv(2, a, charsmax(a));
+	g_economy = read_argc() > 2 ? clamp(str_to_num(a), 1, 20) : 1;
+	read_argv(3, a, charsmax(a));
+	g_minutes = read_argc() > 3 ? clamp(str_to_num(a), 5, 600) : 90;
+	g_done = 0;
+	g_win[0] = g_win[1] = g_win[2] = 0;
+	g_logwas = get_cvar_num("st_ai_log");
+	set_cvar_num("st_ai_log", 1);
+	go(TT_SEATS);
+	set_task(1.0, "task_second", TT_TASK, _, _, "b");
+	if (!g_fw_frame)
+	{
+		g_fw_frame = register_forward(FM_StartFrame, "fw_frame", 0);
+	}
+	console_print(id, "[ST AI match] %d match(es), economy x%d, %d minutes at the most. The log: logs\st_ai.", g_left, g_economy, g_minutes);
+	return PLUGIN_HANDLED;
+}
+
+go(step)
+{
+	g_state = step;
+	g_since = get_gametime();
+}
+
+finish()
+{
+	say_all("done: %d match(es); side 1 won %d, side 2 won %d, draws %d", g_done, g_win[1], g_win[2], g_win[0]);
+	remove_task(TT_TASK);
+	if (g_fw_frame)
+	{
+		unregister_forward(FM_StartFrame, g_fw_frame, 0);
+		g_fw_frame = 0;
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		if (g_ump[s] && is_user_connected(g_ump[s]))
+		{
+			server_cmd("kick #%d", get_user_userid(g_ump[s]));
+		}
+		g_ump[s] = 0;
+	}
+	set_cvar_num("st_ai_log", g_logwas);
+	g_state = TT_OFF;
+}
+
+/* ---- the umpires -------------------------------------------------------------------------------------------------------------- */
+
+umpire_make(side)
+{
+	new name[24], reject[128];
+	formatex(name, charsmax(name), "AI Umpire %d", side);
+	new id = engfunc(EngFunc_CreateFakeClient, name);
+	if (id <= 0 || !pev_valid(id))
+	{
+		return 0;
+	}
+	engfunc(EngFunc_FreeEntPrivateData, id);
+	dllfunc(MetaFunc_CallGameEntity, "player", id);
+	engfunc(EngFunc_SetClientKeyValue, id, engfunc(EngFunc_GetInfoKeyBuffer, id), "model", "gordon");
+	dllfunc(DLLFunc_ClientConnect, id, name, "127.0.0.1", reject);
+	dllfunc(DLLFunc_ClientPutInServer, id);
+	set_pev(id, pev_spawnflags, pev(id, pev_spawnflags) | FL_FAKECLIENT);
+	umpire_person(id);
+	return id;
+}
+
+/// Counted as a person: without the bot's flag (is_user_bot reads it).
+umpire_person(id)
+{
+	set_pev(id, pev_flags, pev(id, pev_flags) & ~FL_FAKECLIENT);
+}
+
+/// Out of the fight: no body to hit or see, nothing hurts him.
+umpire_ghost(id)
+{
+	umpire_person(id);
+	if (is_user_alive(id))
+	{
+		set_pev(id, pev_takedamage, 0.0);
+		set_pev(id, pev_solid, SOLID_NOT);
+		set_pev(id, pev_movetype, MOVETYPE_NOCLIP);
+		set_pev(id, pev_effects, pev(id, pev_effects) | EF_NODRAW);
+		set_pev(id, pev_flags, pev(id, pev_flags) | FL_NOTARGET);
+		new Float:at[3], Float:yaw, Float:bb[4], Float:r;
+		if (st_base_info(st_side(id), at, yaw, bb, r))
+		{
+			at[2] += 3000.0;
+			engfunc(EngFunc_SetOrigin, id, at);
+		}
+	}
+}
+
+/* ---- the clock ------------------------------------------------------------------------------------------------------------------ */
+
+public fw_frame()
+{
+	new Float:t = get_gametime();
+	static real;
+	new now = tickcount();   // thousandths
+	if (g_flast > 0.0 && t > g_flast)
+	{
+		new Float:d = float(now - real);
+		if (d >= 0.0 && d < 5000.0)
+		{
+			g_frames++;
+			g_fsum += d;
+			g_fmax = floatmax(g_fmax, d);
+			g_mframes++;
+			g_mfsum += d;
+			g_mfmax = floatmax(g_mfmax, d);
+			if (d > 50.0)
+			{
+				g_slow++;
+			}
+		}
+	}
+	g_flast = t;
+	real = now;
+	for (new s = 1; s <= 2; s++)
+	{
+		if (g_ump[s] && is_user_connected(g_ump[s]))
+		{
+			umpire_person(g_ump[s]);
+			new Float:a[3];
+			engfunc(EngFunc_RunPlayerMove, g_ump[s], a, 0.0, 0.0, 0.0, 0, 0, 16);
+			umpire_person(g_ump[s]);
+		}
+	}
+	return FMRES_IGNORED;
+}
+
+public task_second()
+{
+	new Float:now = get_gametime(), waited = floatround(now - g_since);
+	switch (g_state)
+	{
+		case TT_SEATS:
+		{
+			new seated = 0;
+			for (new s = 1; s <= 2; s++)
+			{
+				if (!g_ump[s] || !is_user_connected(g_ump[s]))
+				{
+					g_ump[s] = umpire_make(s);
+					if (!g_ump[s])
+					{
+						say_all("no free slot for an umpire: start the server with two more (+maxplayers)");
+						g_left = 0;
+						finish();
+						return;
+					}
+					continue;
+				}
+				if (st_side(g_ump[s]) == s)
+				{
+					seated++;
+				}
+				else if (waited % 3 == 1)
+				{
+					new team[4];
+					num_to_str(s, team, charsmax(team));
+					engclient_cmd(g_ump[s], "jointeam", team);
+				}
+			}
+			if (seated == 2)
+			{
+				go(TT_BEGIN);
+			}
+			else if (waited > 60)
+			{
+				say_all("the umpires could not take their sides (%d, %d)", st_side(g_ump[1]), st_side(g_ump[2]));
+				g_left = 0;
+				finish();
+			}
+		}
+		case TT_BEGIN:
+		{
+			new phase = st_phase();
+			if (phase == ST_PHASE_PLAY)
+			{
+				match_reset();
+				say_all("match %d begins: bots %d", g_done + 1, bots_on(1) + bots_on(2));
+				go(TT_PLAY);
+			}
+			else if (phase == ST_PHASE_VOTE || phase == ST_PHASE_COUNTDOWN)
+			{
+				for (new s = 1; s <= 2; s++)
+				{
+					if (!st_ai_commander(s))
+					{
+						st_ai_commander_set(s, true);
+					}
+				}
+			}
+			else if (phase == ST_PHASE_LOBBY && waited % 15 == 5)
+			{
+				server_cmd("amx_match_start");
+			}
+			if (waited > 240 && g_state == TT_BEGIN)
+			{
+				say_all("the match did not begin (phase %d)", phase);
+				g_left = 0;
+				finish();
+			}
+		}
+		case TT_PLAY:
+		{
+			if (st_phase() != ST_PHASE_PLAY)
+			{
+				if (waited > 5)
+				{
+					go(TT_OVER);
+				}
+				return;
+			}
+			play_second(now);
+		}
+		case TT_OVER:
+		{
+			if (st_phase() == ST_PHASE_LOBBY)
+			{
+				if (g_left > 0)
+				{
+					go(TT_SEATS);
+				}
+				else
+				{
+					finish();
+				}
+			}
+			else if (waited > 180)
+			{
+				say_all("the lobby did not come back after the match (phase %d)", st_phase());
+				g_left = 0;
+				finish();
+			}
+		}
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		if (g_ump[s] && is_user_connected(g_ump[s]))
+		{
+			umpire_ghost(g_ump[s]);
+		}
+	}
+}
+
+bots_on(side)
+{
+	new n = 0;
+	for (new id = 1; id <= get_maxplayers(); id++)
+	{
+		n += is_user_connected(id) && is_user_bot(id) && st_side(id) == side ? 1 : 0;
+	}
+	return n;
+}
+
+match_reset()
+{
+	for (new s = 1; s <= 2; s++)
+	{
+		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
+	}
+	g_stalls = 0;
+	g_sig = -1;
+	g_sig_at = get_gametime();
+	g_last_minute = -1;
+	g_frames = g_mframes = g_slow = 0;
+	g_fsum = g_fmax = g_mfsum = g_mfmax = 0.0;
+}
+
+zones_of(side)
+{
+	new n = 0, most = st_zone_count();
+	for (new z = 1; z <= most; z++)
+	{
+		n += st_zone_owner(z) == side ? 1 : 0;
+	}
+	return n;
+}
+
+play_second(Float:now)
+{
+	new secs = st_play_seconds(), sig = 0;
+	for (new s = 1; s <= 2; s++)
+	{
+		g_zones_most[s] = max(g_zones_most[s], zones_of(s));
+		sig = sig * 31 + zones_of(s) * 7 + st_building_count(s) * 101 + st_ai_state(s, 4) * 1009 + g_vbuilt[s];
+	}
+	if (sig != g_sig)
+	{
+		g_sig = sig;
+		g_sig_at = now;
+	}
+	else if (now - g_sig_at >= float(TT_STALL))
+	{
+		g_stalls++;
+		g_sig_at = now;
+		say_all("STALL: nothing happened for %d s (zones %d:%d, pools %d:%d)", TT_STALL, zones_of(1), zones_of(2), st_pool_get(1), st_pool_get(2));
+	}
+	if (secs / 60 != g_last_minute)
+	{
+		g_last_minute = secs / 60;
+		new list[96], v1 = st_vehicle_list(1, list, 64), v2 = st_vehicle_list(2, list, 64);
+		say_all("zones %d:%d  pool %d:%d  buildings %d:%d  units %d:%d  vehicles %d:%d  kills %d:%d  frame %.1f ms (worst %.0f)", zones_of(1), zones_of(2),
+			st_pool_get(1), st_pool_get(2), st_building_count(1), st_building_count(2), st_units_list(1, list, 96), st_units_list(2, list, 96), v1, v2,
+			g_kills[1], g_kills[2], g_mframes ? g_mfsum / float(g_mframes) : 0.0, g_mfmax);
+		g_mframes = 0;
+		g_mfsum = g_mfmax = 0.0;
+	}
+	if (secs >= g_minutes * 60)
+	{
+		say_all("time: %d minutes", g_minutes);
+		st_end(0);
+	}
+}
+
+public st_match_won(winner, reasons)
+{
+	if (g_state != TT_PLAY)
+	{
+		return;
+	}
+	g_done++;
+	g_left--;
+	g_win[clamp(winner, 0, 2)]++;
+	new secs = st_play_seconds();
+	say_all("SUMMARY match %d: winner %d (reasons %d) after %d:%02d, stalls %d, frame %.1f ms mean, %.0f worst, %d over 50 ms", g_done, winner, reasons,
+		secs / 60, secs % 60, g_stalls, g_frames ? g_fsum / float(g_frames) : 0.0, g_fmax, g_slow);
+	for (new s = 1; s <= 2; s++)
+	{
+		say_all("SUMMARY side %d: placed %d, researched %d, squads %d, vehicles ordered %d built %d lost %d, zones at the most %d now %d, buildings standing %d, kills %d, operations %d won %d failed %d, no place or target %d",
+			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
+			st_building_count(s), g_kills[s], st_ai_state(s, 4), st_ai_state(s, 5), st_ai_state(s, 6), st_ai_state(s, 7));
+	}
+	go(TT_OVER);
+}
+
+public st_vehicle_built(ent, side, requester)
+{
+	if (side == 1 || side == 2)
+	{
+		g_vbuilt[side]++;
+	}
+}
+
+public st_vehicle_destroyed(ent, type, side, killer)
+{
+	if (side == 1 || side == 2)
+	{
+		g_vlost[side]++;
+	}
+}
+
+public ev_death()
+{
+	new k = read_data(1), v = read_data(2);
+	if (g_state == TT_PLAY && k >= 1 && k <= get_maxplayers() && k != v)
+	{
+		new s = st_side(k);
+		if (s == 1 || s == 2)
+		{
+			g_kills[s]++;
+		}
+	}
+}
+
+/// Every income tick times the economy (refunds and prices stay as they are: only small sums count as income).
+public st_pool_changed(side, pool, delta)
+{
+	if (g_state != TT_PLAY || g_economy < 2 || g_adding || delta <= 0 || delta > 80)
+	{
+		return;
+	}
+	g_adding = true;
+	st_pool_add(side, delta * (g_economy - 1));
+	g_adding = false;
+}
+
+public client_disconnected(id)
+{
+	for (new s = 1; s <= 2; s++)
+	{
+		if (g_ump[s] == id)
+		{
+			g_ump[s] = 0;
+		}
+	}
+}

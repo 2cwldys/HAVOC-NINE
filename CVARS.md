@@ -630,6 +630,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
 | `h9_weather_stormramp` | `25` | seconds a Strategy map's sandstorm (an h9_st_ map in a match) takes to roll in and to pass |
 
+#### st_aicmdr
+
+`src/st_aicmdr.sma`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
+| `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
+| `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
+| `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
+| `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
+| `st_ai_notice_every` | `25` | seconds between two lines of its plan |
+| `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
+
 #### st_build
 
 `src/st_build.sma`. Config: `ts_strategy.cfg`. 50 cvars.
@@ -830,6 +845,28 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_spot_hold` | `5` | seconds a spotted enemy stays on the side's radar after the last sight |
 | `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
 | `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
+
+#### st_sentry
+
+`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 15 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
+| `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
+| `st_sentry_damage` | `16` | damage a round live |
+| `st_sentry_hp` | `400` | a sentry's full health (a new kit's) live |
+| `st_sentry_range` | `1200` | how far it sees and shoots live |
+| `st_sentry_rate` | `8.0` | rounds a second live |
+| `st_sentry_repair` | `100` | health E's Repair gives back live |
+| `st_sentry_repair_cooldown` | `30` | seconds between two Repairs of one sentry live |
+| `st_sentry_resist` | `0.5` | share of every hit its armour turns aside (at most 0.95) live |
+| `st_sentry_respawn_restock` | `1` | 1: a spawn gives the kits back; 0: only an Armory does live |
+| `st_sentry_scrap_below` | `25` | percent of its health below which Pick up is refused live |
+| `st_sentry_scrap_refund` | `15` | percent of its cost Scrap gives back to the side's pool live |
+| `st_sentry_spread` | `1.5` | degrees a round strays live |
+| `st_sentry_torch_rate` | `40` | health a second the Sapper's Torch gives back, anyone of its live side |
+| `st_sentry_with_owner` | `1` | 1: it blows up when its Engineer dies (the match mode's rule) live |
 
 #### st_squads
 
@@ -1308,13 +1345,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 66 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 67 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
 | `st_acidrain_every` | `0` | minutes between acid rains (h9_weather_set acidrain), never during a sandstorm or in the minute before one; 0: none. |
 | `st_acidrain_for` | `3` | minutes each acid rain falls |
+| `st_ai_commander` | `1` | the AI commander (docs\STRATEGY.txt 3.8): 1 also when nobody stood or a side has no human; 2 only when voted or brought in; 0 never |
 | `st_base_respawn` | `1` | 1: before play a side respawns at its base, barracks or not, free |
 | `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
 | `st_countdown` | `10` | seconds from the vote to the play |

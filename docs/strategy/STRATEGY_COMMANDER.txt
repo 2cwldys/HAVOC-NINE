@@ -19,9 +19,11 @@ BECOMING COMMANDER
    otherwise the most votes win; a tie goes to whoever volunteered first. Volunteers but no votes: the earliest volunteer.
    Nobody volunteered: a draft menu lists every human of the side for 15 seconds.
  * EMPTY CHAIR. If nobody was chosen, any human of the side can type .command (first come, first served), unless he was
-   mutinied out this match. A side with no human commander has nobody to place or spend. (The rules sheet's AUTO-COMMANDER is
-   NOT BUILT: st_auto_commander is not registered.)
- * Bots never vote and never command.
+   mutinied out this match, or .aicommander to give it to the AI.
+ * THE AI COMMANDER stands in every vote. When nobody stands and nobody votes it takes the chair: it builds, researches, orders
+   vehicles and leads the side's AI by the same rules and prices as you. Take over from it with .command: at once when you are alone
+   on your side, else by a vote (it commands until the vote is over). You get its base, its frames, its research and its queue.
+ * Bots never vote.
 
 LEAVING THE CHAIR
 

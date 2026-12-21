@@ -49,7 +49,7 @@ SETTING UP A SERVER
 The lobby is the match mode's warmup, but Strategy starts the match itself: once st_lobby_time is up, each side has
 st_lobby_min_side players (bots count as fill) and a human is on a side, ts_strategy runs amx_match_start. .ready is refused
 on a Strategy map; amx_st_start cuts the lobby short (amx_match_start still forces a match too). The vote opens as the match begins. A decided match is held
-st_end_time seconds before the match mode takes it back. st_auto_commander is not registered (no scripted commander).
+st_end_time seconds before the match mode takes it back. A side without a human commander gets the AI commander (st_ai_commander).
 
 Where each setting lives, from lowest to highest priority:
   configs\ts_strategy.cfg            the mode's defaults, loaded as the mode takes the map
@@ -80,6 +80,15 @@ COMMANDER AND MUTINY
   st_mutiny_player_cooldown 300, st_mutiny_min_humans 2, st_mutiny_bar 1
   st_cmd_view 1 (0 turns off the top-down view), st_cmd_view_reach 300, st_cmd_view_see 8000
   st_mark_life 0 (marks last until removed), st_mark_merge 512
+
+THE AI COMMANDER (STRATEGY.txt 3.8)
+Not installed yet (2026-12-21): what follows holds once st_aicmdr.amxx is loaded.
+  st_ai_commander 1       1: it stands in every vote and takes a chair nobody wants, and a side with no human; 2: only when it is
+                          voted in or brought in (.aicommander); 0: never
+  st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 and st_ai_difficulty2 for one side: 0 the common one)
+  st_ai_aggression 50     0 careful to 100 bold
+  st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
+  Any of them may be set in a map's ts\mapconfigs\<map>.cfg.
 
 ECONOMY
   st_start_credits 1500, st_refinery_amount 25, st_refinery_tick 10, st_truck_income 5, st_truck_income_perplayer 1,
@@ -140,6 +149,10 @@ ADMIN COMMANDS
 Strategy status and control
   amx_st_status                          the whole state: phase, commanders, credits, zones, buildings, truck, votes (ADMIN_CFG)
   amx_st_commander <player> | 0 <1|2>    make a player commander, or empty a side's chair
+  amx_st_commander ai <1|2>              give a side's chair to the AI commander
+  amx_st_ai                              what the AI commanders see, want and do (ADMIN_KICK)
+  amx_st_ai_match [n] [economy] [min]    AI against AI, n matches with nobody on the server, income times economy, a draw after so many
+                                         minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
   amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
   amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
   amx_st_research <1|2> <item 1-13|all> [1|0]   mark research finished or not
