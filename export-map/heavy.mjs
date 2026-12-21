@@ -9,7 +9,7 @@
 // waited for, as the others do.
 // heavy.ini beside this file turns it off or makes it stop at once instead of waiting (lock, wait, every). HEAVY_LOCK=off skips it
 // for one run, whatever heavy.ini says.
-import { openSync, writeSync, closeSync, readFileSync, unlinkSync, existsSync, mkdirSync } from "node:fs";
+import { openSync, writeSync, closeSync, readFileSync, unlinkSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,19 +60,55 @@ export function lockFile(ini = heavySettings()) {
   return process.platform === "win32" && existsSync("D:\\") ? "D:\\temp\\HEAVY-JOB.lock" : join(userDir(), "HEAVY-JOB.lock");
 }
 
+// First come, first served: a waiter puts a ticket in <lock>.queue (its arrival time and pid in the name) and only the
+// oldest ticket whose process is alive may take the lock, so a job that has waited longest goes next instead of whoever
+// polls first. Tickets of processes that are gone are cleared by the next waiter. Takers that don't know the queue
+// (PowerShell builds, rcbot_vis.mjs) still take the free lock as before.
+const queueDir = (lock) => lock + ".queue";
+function ticketsOf(dir) {
+  let names = [];
+  try { names = readdirSync(dir); } catch { return []; }
+  const out = [];
+  for (const n of names) {
+    const m = /^(\d+)-(\d+)\.ticket$/.exec(n);
+    if (!m) continue;
+    const pid = Number(m[2]);
+    if (!alive(pid)) { try { unlinkSync(join(dir, n)); } catch {} continue; }
+    out.push({ name: n, at: Number(m[1]), pid });
+  }
+  return out.sort((a, b) => a.at - b.at || a.pid - b.pid);
+}
+
 export function heavyLock(what, options = {}) {
   const ini = heavySettings(), wait = options.wait ?? ini.wait, every = options.every ?? ini.every * 1000, LOCK = lockFile(ini);
   if (held || process.env.HEAVY_LOCK === "off" || !ini.lock) return;
   mkdirSync(dirname(LOCK), { recursive: true, mode: 0o700 });
   let mine = ""; // the lock's text, stamped when the lock is taken, not when the wait for it began
-  let told = false, blank = 0;
+  let told = false, blank = 0, ticket = "";
+  const QUEUE = queueDir(LOCK);
+  const dropTicket = () => { if (ticket) { try { unlinkSync(ticket); } catch {} ticket = ""; } };
+  const takeTicket = () => {
+    if (ticket) return;
+    mkdirSync(QUEUE, { recursive: true, mode: 0o700 });
+    ticket = join(QUEUE, `${Date.now()}-${process.pid}.ticket`);
+    try { closeSync(openSync(ticket, "wx", 0o600)); } catch { ticket = ""; return; }
+    process.on("exit", dropTicket);
+  };
+  // others already waiting: queue behind them instead of jumping in the moment the lock is free
+  if (wait && ticketsOf(QUEUE).length) takeTicket();
   for (;;) {
+    // wait our turn: only the oldest live ticket tries for the lock
+    if (ticket) {
+      const q = ticketsOf(QUEUE);
+      if (q.length && join(QUEUE, q[0].name) !== ticket) { nap(Math.min(every, 1000)); continue; }
+    }
     try {
       const fd = openSync(LOCK, "wx", 0o600); // made new, never an existing file or a link; only this user reads it
       mine = `${what}\r\npid ${process.pid}\r\nsince ${new Date().toISOString()}\r\n`;
       writeSync(fd, mine);
       closeSync(fd);
       held = true;
+      dropTicket();
       process.on("exit", () => {
         try { if (readFileSync(LOCK, "latin1") === mine) unlinkSync(LOCK); } catch {}
       });
@@ -91,7 +127,8 @@ export function heavyLock(what, options = {}) {
     }
     const who = `${h.what}${h.pid ? `, pid ${h.pid}` : ""}${h.since ? `, since ${h.since}` : ""}; ${LOCK}`;
     if (!wait) throw new Error(`a heavy job is running: ${who}`);
+    takeTicket();
     if (!told) { console.log(`  waiting for the heavy job before this one: ${who}`); told = true; }
-    nap(every);
+    nap(Math.min(every, 1000));
   }
 }
