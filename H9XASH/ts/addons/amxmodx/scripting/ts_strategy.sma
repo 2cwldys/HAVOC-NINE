@@ -84,6 +84,7 @@
  *
  * SANDSTORMS. The first sandstorm blows st_sandstorm_first minutes after the map begins, then one every st_sandstorm_every minutes,
  * each for st_sandstorm_for minutes (h9_weather_set; storm_tick); h9_weather rolls each in and out over h9_weather_stormramp seconds.
+ * Acid rain now and then, out of the sandstorms' way: every st_acidrain_every minutes (0: never) for st_acidrain_for (acid_tick).
  *
  * THE TEAMS' NAMES AND MODELS are the match mode's, changed where its are (configs\ts_matchmode.cfg and a map's
  * ts\mapconfigs\<map>.cfg): tsm_team1_name_h9 / tsm_team2_name_h9 name the sides in the HUD and the end text (side_name), and
@@ -149,7 +150,9 @@ new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_t
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
+new g_cv_acid_every, g_cv_acid_for;
 new Float:g_storm_next, Float:g_storm_end;
+new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
 new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
 new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
@@ -425,6 +428,8 @@ public plugin_init()
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
+	g_cv_acid_every     = register_cvar("st_acidrain_every",         "0");
+	g_cv_acid_for       = register_cvar("st_acidrain_for",           "3");
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
 	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
 	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
@@ -3007,6 +3012,8 @@ public plugin_end()
  * winter they hardly come. The first st_sandstorm_first minutes after the map begins (so a match of any length sees one; 0: the
  * first after st_sandstorm_every), then every st_sandstorm_every minutes (0: the weather is left alone), this sends h9_weather_set
  * sandstorm for st_sandstorm_for minutes, then h9_weather_set auto. Only on a Strategy map (this tick runs only there).
+ * Acid rain the same way, now and then (acid_tick): every st_acidrain_every minutes (0, the default: never) for st_acidrain_for,
+ * never during a sandstorm nor in the minute before one; it burns those out under the open sky (h9_weather_acid_damage).
  */
 storm_tick(Float:now)
 {
@@ -3016,6 +3023,7 @@ storm_tick(Float:now)
 		g_storm_end = 0.0;
 		server_cmd("h9_weather_set auto");
 	}
+	acid_tick(now);
 	if (every <= 0)
 	{
 		g_storm_next = 0.0;
@@ -3034,6 +3042,36 @@ storm_tick(Float:now)
 		g_storm_end = now + float(mins) * 60.0;
 		g_storm_next = now + float(every) * 60.0;
 	}
+}
+
+/// Acid rain on its own timer (st_acidrain_every, st_acidrain_for), out of the sandstorms' way.
+acid_tick(Float:now)
+{
+	new every = get_pcvar_num(g_cv_acid_every);
+	if (every <= 0)
+	{
+		g_acid_next = 0.0;
+		return;
+	}
+	if (g_acid_next <= 0.0)
+	{
+		g_acid_next = now + float(every) * 60.0;
+		return;
+	}
+	if (now < g_acid_next || g_storm_end > 0.0)
+	{
+		return;
+	}
+	new mins = max(get_pcvar_num(g_cv_acid_for), 1);
+	if (g_storm_next > now && g_storm_next - now < float(mins + 1) * 60.0)
+	{
+		// a sandstorm is due before it would end: after that storm instead
+		g_acid_next = g_storm_next + float(max(get_pcvar_num(g_cv_storm_for), 1) + 2) * 60.0;
+		return;
+	}
+	server_cmd("h9_weather_set acidrain %d", mins);
+	g_storm_end = now + float(mins) * 60.0;
+	g_acid_next = now + float(every) * 60.0;
 }
 
 /* ---- the neutral defenders ------------------------------------------------------------------------ */

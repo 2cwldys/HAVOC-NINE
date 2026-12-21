@@ -234,6 +234,10 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   3. Storms come whatever the season: ts_strategy's timer (st_sandstorm_first 3, then every st_sandstorm_every for st_sandstorm_for
      minutes; the mapconfig: every 15 for 4). Before 2026-12-19 the first came only after st_sandstorm_every (15 minutes on this map):
      a shorter game never saw one, which is what the owner's playtest found.
+     And acid rain now and then (the owner, 2026-12-21): the mapconfig's st_acidrain_every 35 and st_acidrain_for 3 have ts_strategy
+     set it for three minutes every 35, never during a sandstorm or in the minute before one; it burns whoever stands under the open
+     sky (h9_weather_acid_damage). The worldspawn's words stay "sandstorm": the season brings no rain here (the word "rain" would let
+     the season's rain in, often in winter, and with h9_weather_acid that would all be acid), so acid rain comes only by the timer.
   4. The commander's top-down view thins the haze (item 1's MapFogOn).
   STILL OPEN: the bots see through fog and sand (they trace, they do not render). A cvar the weather publishes (h9_weather_sight) and
   RCBot's and msscript's sight held to it are planned (the AI engineer's), with st_radar's spotting held to it too.

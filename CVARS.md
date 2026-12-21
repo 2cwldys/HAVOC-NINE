@@ -1292,11 +1292,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 59 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 61 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
+| `st_acidrain_every` | `0` | minutes between acid rains (h9_weather_set acidrain), never during a sandstorm or in the minute before one; 0: none. |
+| `st_acidrain_for` | `3` | minutes each acid rain falls |
 | `st_base_respawn` | `1` | 1: before play a side respawns at its base, barracks or not, free |
 | `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
 | `st_countdown` | `10` | seconds from the vote to the play |

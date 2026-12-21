@@ -2955,6 +2955,9 @@ countdown.
   st_sandstorm_first           3      minutes from the map's start to the first sandstorm; 0 = the    live
                                       first after st_sandstorm_every (h9_weather_stormramp: each
                                       rolls in and passes over 25 s)
+  st_acidrain_every            0      minutes between acid rains (h9_weather_set acidrain), never in live
+                                      or just before a sandstorm; 0 = none (Rustwater's mapconfig: 35)
+  st_acidrain_for              3      minutes each acid rain falls                                    live
 
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)

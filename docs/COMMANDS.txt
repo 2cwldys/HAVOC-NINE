@@ -7876,6 +7876,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_sandstorm_for          4          minutes each sandstorm blows
  st_sandstorm_first        3          minutes from the map's start to the first
                                       sandstorm; 0: the first after st_sandstorm_every
+ st_acidrain_every         0          minutes between acid rains (h9_weather_set
+                                      acidrain), never during a sandstorm or in the
+                                      minute before one; 0: none. It burns whoever
+                                      stands under the open sky
+ st_acidrain_for           3          minutes each acid rain falls
  st_mutants                1          1: msscript's mutants roam and attack anyone
                                       (msscript_mutants_match from st_mutant_max);
                                       0: none roam. Put back as the map ends
