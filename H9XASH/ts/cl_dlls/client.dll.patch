@@ -73,9 +73,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (items 264, 321, 242, 243, 244, 350, 357; with mp.dll changes 147, 148, 130)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
-Size          : 3670528 bytes
-SHA256        : 89B91BC33BCCBD5723739107BF8D61383CBEA5EF977D91F9D85251EDF7C0EB1C
-MD5           : 800F12FD9FDF10D2C4914F8595D325D5
+Size          : 3672064 bytes
+SHA256        : 78EECAE5E29034102923F2ABC046773BCD79607C13A10829560824602876EBBE
+MD5           : 7179003F08902855950866E90C661D36
 mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3315,3 +3315,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    st_viewdist chooses the view both ways (tests: 3 more checks). hud.cpp registers cl_h9_viewdist (archive); view.cpp hands
    TS_ApplyFog the movevars' zmax and sky.
    DEPLOYED 2026-12-21: client.dll SHA256 89B91BC33BCCBD5723739107BF8D61383CBEA5EF977D91F9D85251EDF7C0EB1C (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).
+
+340b. The player's own view distance only on a map listed in ts/viewdistance_maps.ini (2026-12-21; docs\STRATEGY.txt 20.4; owner's
+   wish; commit 3e112be6)
+   ts_emitter.cpp H9Vd_Listed reads the file once a map (CHud::VidInit's H9Vd_NewMap marks it) with h9_viewdist_calc.h MapListed
+   (exact names, * and ?, any case, comments, bad lines skipped; no file: no map). cl_h9_viewdist counts only on a listed map; the
+   floor is 4096 (MIN_OWN, was 2048), the server's far clip stays the ceiling. viewdist_test all passed.
+   Checked live: h9_te_meridian (not listed) at cl_h9_viewdist 0 and 4096: the same wpoly, epoly and models in every view on both
+   renderers, fps at the 200 cap (scratchpad opus\vd\results-meridian.json, shots-meridian).
+   DEPLOYED 2026-12-21: client.dll SHA256 78EECAE5E29034102923F2ABC046773BCD79607C13A10829560824602876EBBE (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).

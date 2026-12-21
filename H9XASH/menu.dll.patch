@@ -4,9 +4,10 @@ The main menu, mainui. engine-mainui.patch (webassembly) and mainui-h9-gamestart
 
 Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
 Rebuilt 2026-12-21 with mainui-h9-viewdist.patch: Video options' View distance slider (cl_h9_viewdist). Built with waf from the chain's materialized tree, not by xash.bat: the history below is the earlier build's.
+Rebuilt 2026-12-21 (later): mainui-h9-viewdist.patch's slider from 4096 (the floor) and its hint (viewdistance_maps.ini). Built with waf from the chain's materialized tree.
 Size          : 1318400 bytes
-SHA256        : 86079698877D6C892BDFD779DFDF26FB660255DDFA31493CFDB7D2A8598DC005
-MD5           : CDD20F61DFFD22B3CFD6BCB6144D51C9
+SHA256        : 0F14DECEF9115552E3131550B1028AC073EE045B8CAC0F60EF0ED767EB40F909
+MD5           : F3E569C9A1F5529265641071495C6363
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
