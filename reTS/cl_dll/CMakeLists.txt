@@ -430,6 +430,7 @@ target_sources(client PRIVATE
 	h9_heli_pred.h
 	h9_commander_draw.h
 	h9_teamchat.h
+	h9_teamchat_v2.h
 	h9_rallyhud.h
 	h9_carmenu.h
 	h9_carmenu_calc.h
@@ -637,6 +638,10 @@ set_target_properties(render_sttab_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_arpctx_v2 EXCLUDE_FROM_ALL tests/render_arpctx_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arpctx_v2.h h9_arpctx_ui.h h9_arpctx_model.h)
 target_include_directories(render_arpctx_v2 PRIVATE .)
 set_target_properties(render_arpctx_v2 PROPERTIES CXX_STANDARD 17)
+# Strategy's chat in the UI v2 look (h9_teamchat_v2.h), reading and typing: render_teamchat_v2 <fonts folder> <out folder> [backdrop.ppm ...]
+add_executable(render_teamchat_v2 EXCLUDE_FROM_ALL tests/render_teamchat_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamchat_v2.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_teamchat_v2 PRIVATE .)
+set_target_properties(render_teamchat_v2 PROPERTIES CXX_STANDARD 17)
 # The Strategy tablet's model, clicks, keys and layout (h9_sttab_model.h, h9_sttab_ui.h), and its previews with the Strategy E context menus:
 #   cmake --build <dir> --target sttab_test render_sttab --config Release, then run sttab_test, and render_sttab <folder> (tools\render_arpinv.py <folder>)
 add_executable(sttab_test EXCLUDE_FROM_ALL tests/sttab_test.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_stfx_calc.h)

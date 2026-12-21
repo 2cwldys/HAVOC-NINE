@@ -7,6 +7,9 @@
 // uses it in other team modes, and 0 never. In use, it is on the screen only while the player types in it and for 10 seconds after a line
 // comes into it (h9st::WindowShown), as the chat area's lines fade. Where it is not shown the chat is exactly as it always was. ARP's own OOC window is untouched.
 // h9_strategy_calc.h has the parsing, the routes and the rows, tested without the game (tests\strategy_test.cpp).
+// On a Strategy map with the command UI on (cl_h9_st_ui 1) it is drawn in the UI v2 look (h9_teamchat_v2.h, tests\render_teamchat_v2.cpp):
+// the newest four lines on plates above the vitals while reading, a console while typing (the ALL | TEAM switch on TAB, the scrollback on
+// PGUP / PGDN, the input); there the say key types to everyone as well.
 #pragma once
 
 // From CHud::Init: cl_h9_teamchat, cl_h9_teamchat_global, and the HUD element that places the window.
@@ -17,7 +20,8 @@ void H9TeamChat_Init();
 bool H9TeamChat_Take(const char* text, int clientIndex);
 
 // From TeamFortressViewport::KeyInput: true when the window took the key (the game does not see it). The say_team key starts typing while
-// the window is shown; while typing it takes every key pressed (Escape cancels, Enter sends), and lets every release through.
+// the window is shown (in the UI v2 look the say key too, to everyone); while typing it takes every key pressed (Escape cancels, Enter
+// sends; in the UI v2 look TAB switches the channel and PGUP / PGDN and the wheel scroll), and lets every release through.
 bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding);
 
 // The window's box on the screen this frame, for other panels to keep clear of it; false while it is not drawn.

@@ -2,6 +2,9 @@
 // h9_teamchat.h is the outline. The window is drawn as ARP's OOC panel is (h9_arphud.cpp, SetupOoc and paint): the "#panel" art at the HUD
 // panels' scale, the textscheme's first font, a title row with the rail under it, the frame's width and lines from cl_h9_arphud_ooc_wide,
 // _lines and _msglines; one row more at its foot is the line being typed. It stands in the left column (h9st::ChatPlace).
+// On a Strategy map with the command UI on (cl_h9_st_ui 1) the chat is drawn in the UI v2 look instead (h9_teamchat_v2.h, client.dll item
+// 256): the newest lines on plates above the vitals while reading, the console with the ALL | TEAM switch, the scrollback and the input
+// while typing; the say key types to everyone there and the say_team key to the side, TAB switches, PGUP / PGDN scroll.
 
 #include "hud.h"
 #include "cl_util.h"
@@ -14,9 +17,14 @@
 #include "h9_strategy_calc.h"
 #include "h9_strategy_hud.h"
 #include "h9_teamchat.h"
+#include "h9_teamchat_v2.h"     // the chat in Strategy's UI v2 look (client.dll item 256)
+#include "h9_cmdui_engine.h"    // H9CmdUi_On, H9CmdUi_Frame
+#include "h9_commander_view.h"  // H9Commander_IsUp: the commander's own lines
 
 #include <stdio.h>
 #include <string.h>
+
+bool CL_IsDead();
 
 namespace
 {
@@ -35,10 +43,17 @@ cvar_t* s_cvGlobal; // cl_h9_teamchat_global: 1 global chat in the window too, i
 ChatLog s_log;
 bool s_bTyping;
 bool s_bShift;
-char s_typed[TYPE_LEN + 1];
+char s_typed[h9chat::TYPE_MAX + 1]; // TYPE_LEN in the old look, TYPE_MAX in the new
 char s_level[64];
 bool s_bInited;
 float s_flLineAt = -1.0f; // the client's time the last line came into the window, -1 none this map
+// the UI v2 look's: the lines kept for its scrollback, the channel typed in, how far back it is scrolled, its box this frame, and each side's
+// commander as the radar feed last showed him (0 none seen)
+h9chat::History s_hist;
+int s_chan = CHAT_TEAM;
+int s_scroll;
+h9chat::Box s_box;
+int s_cmdr[3];
 
 inline int Max(int a, int b) { return a > b ? a : b; }
 inline int Round(float f) { return (int)(f + 0.5f); }
@@ -94,6 +109,86 @@ void CheckLevel()
 	memset(&s_log, 0, sizeof(s_log));
 	s_bTyping = false;
 	s_flLineAt = -1.0f;
+	s_hist.Clear();
+	s_scroll = 0;
+	s_cmdr[0] = s_cmdr[1] = s_cmdr[2] = 0;
+}
+
+// The chat in the UI v2 look: the command UI on, on a Strategy map. Elsewhere the window is the old one, and outside it the chat as it was.
+bool V2()
+{
+	return H9CmdUi_On() && H9Strategy_Active();
+}
+
+int TypeMax()
+{
+	return V2() ? h9chat::TYPE_MAX : TYPE_LEN;
+}
+
+// Whether global chat comes into the window too (cl_h9_teamchat_global).
+bool Global()
+{
+	return !s_cvGlobal || s_cvGlobal->value != 0.0f;
+}
+
+// Whether a speaker is his side's commander: the radar feed's commander arrow (the side's own; kept once seen), or the player himself while
+// the commander's view is up.
+bool IsCommander(int clientIndex, int team)
+{
+	const Model& m = H9Strategy_Model();
+	for (int i = 0; i < m.nUnits && i < MAX_UNITS; i++)
+		if (m.units[i].kind == UNIT_COMMANDER && m.units[i].player > 0 && (m.units[i].side == 1 || m.units[i].side == 2))
+			s_cmdr[m.units[i].side] = m.units[i].player;
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local && local->index == clientIndex && (team == 1 || team == 2) && H9Commander_IsUp())
+		s_cmdr[team] = clientIndex;
+	return clientIndex > 0 && (team == 1 || team == 2) && s_cmdr[team] == clientIndex;
+}
+
+// Whether a speaker is dead: the player himself by his health; another by the scoreboard's flag, where a server sends it.
+bool IsDead(int clientIndex)
+{
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local && local->index == clientIndex)
+		return CL_IsDead();
+	return clientIndex > 0 && clientIndex <= MAX_PLAYERS_HUD && g_PlayerExtraInfo[clientIndex].dead;
+}
+
+// Players on the channel: the side's for team chat, everyone's for global.
+int Online(int team, bool sideOnly)
+{
+	int n = 0;
+	for (int i = 1; i <= MAX_PLAYERS_HUD; i++)
+	{
+		gEngfuncs.pfnGetPlayerInfo(i, &g_PlayerInfoList[i]);
+		if (!g_PlayerInfoList[i].name || !g_PlayerInfoList[i].name[0])
+			continue;
+		if (!sideOnly || g_PlayerExtraInfo[i].teamnumber == team)
+			n++;
+	}
+	return n;
+}
+
+// The UI v2 look's frame: the console while typing, the newest lines while reading.
+void DrawV2()
+{
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	h9chat::Painter p(ui);
+	s_scroll = h9chat::ClampScroll(s_scroll, s_hist);
+	if (s_bTyping)
+	{
+		const int team = LocalTeam();
+		h9chat::Console c;
+		c.chan = s_chan;
+		c.scroll = s_scroll;
+		c.typed = s_typed;
+		c.side = team == 1 || team == 2 ? team : 0;
+		c.sideName = SideName(H9Strategy_Model(), c.side);
+		c.online = Online(team, s_chan == CHAT_TEAM);
+		s_box = p.Typing(s_hist, c);
+	}
+	else
+		s_box = p.Reading(s_hist, gEngfuncs.GetClientTime());
 }
 
 // Seconds since the last line came into the window, -1 for none (or a clock that went back: a new map's).
@@ -178,12 +273,12 @@ protected:
 		// the line being typed, at the foot, on a faint band; a hint while nothing is typed
 		const int by = y1 - m_iRowTall;
 		Box(x0 - 2, by, x1 + 2, y1, RAIL_R, RAIL_G, RAIL_B, s_bTyping ? 70 : 25);
-		char shown[TYPE_LEN + 8];
+		char shown[sizeof(s_typed) + 8];
 		if (s_bTyping)
 		{
 			// the end of what is typed, when it is wider than the row
 			const char* from = s_typed;
-			char probe[TYPE_LEN + 8];
+			char probe[sizeof(s_typed) + 8];
 			for (;;)
 			{
 				snprintf(probe, sizeof(probe), "> %s_", from);
@@ -264,6 +359,15 @@ public:
 				s_pPanel->setVisible(false);
 			return true;
 		}
+		if (V2())
+		{
+			// the UI v2 look draws it with the command UI; the old window stays hidden
+			if (s_pPanel)
+				s_pPanel->setVisible(false);
+			DrawV2();
+			s_bShown = s_box.have;
+			return true;
+		}
 		if (!EnsurePanel())
 			return true;
 		// laid out again when the text, the screen or the size cvars change; cheap enough to do on every change of what it shows
@@ -284,16 +388,18 @@ CHudH9TeamChat s_Hud;
 
 void Send()
 {
-	char safe[TYPE_LEN + 1];
+	char safe[sizeof(s_typed)];
 	SafeSay(s_typed, safe, sizeof(safe));
 	if (safe[0])
 	{
-		char cmd[TYPE_LEN + 32];
-		snprintf(cmd, sizeof(cmd), "say_team \"%s\"", safe);
+		char cmd[sizeof(s_typed) + 32];
+		// the UI v2 look's ALL channel says to everyone; the team channel (and the old window, always) to the side
+		snprintf(cmd, sizeof(cmd), "%s \"%s\"", V2() && s_chan == CHAT_ALL ? "say" : "say_team", safe);
 		gEngfuncs.pfnClientCmd(cmd);
 	}
 	s_typed[0] = 0;
 	s_bTyping = false;
+	s_scroll = 0;
 	s_bDirty = true;
 }
 } // namespace
@@ -313,10 +419,17 @@ bool H9TeamChat_Take(const char* text, int clientIndex)
 		team = g_PlayerExtraInfo[clientIndex].teamnumber;
 	}
 	const ChatLine line = ParseSay(text, clientIndex, name, team);
-	const ChatRoute route = Route(line.kind, up, !s_cvGlobal || s_cvGlobal->value != 0.0f);
+	const ChatRoute route = Route(line.kind, up, Global());
 	if (!route.window)
 		return false;
 	ChatAdd(s_log, line);
+	h9chat::Line kept;
+	if (h9chat::FromSay(line, IsCommander(clientIndex, team), IsDead(clientIndex), gEngfuncs.GetClientTime(), gHUD.m_flTime, kept))
+	{
+		s_hist.Add(kept);
+		if (s_scroll > 0 && s_hist.l[s_hist.n - 1].count == 1)
+			s_scroll++; // scrolled back, the view stays where it is
+	}
 	s_flLineAt = gEngfuncs.GetClientTime();
 	s_bDirty = true;
 	PlaySound("misc/talk.wav", 1);
@@ -332,13 +445,21 @@ bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
 	}
 	if (!s_bTyping)
 	{
-		// the say_team key types in the window while it is shown (and opens the engine's own line where it is not)
-		if (down && binding && 0 == strcmp(binding, "messagemode2") && WindowUp())
+		// the say_team key types in the window while it is shown (and opens the engine's own line where it is not); in the UI v2 look the say
+		// key types in it too, to everyone (while global chat comes into it)
+		if (down && binding && WindowUp())
 		{
-			s_bTyping = true;
-			s_typed[0] = 0;
-			s_bDirty = true;
-			return true;
+			const bool team = 0 == strcmp(binding, "messagemode2");
+			const bool all = !team && 0 == strcmp(binding, "messagemode") && V2() && Global();
+			if (team || all)
+			{
+				s_bTyping = true;
+				s_typed[0] = 0;
+				s_chan = team ? CHAT_TEAM : CHAT_ALL;
+				s_scroll = 0;
+				s_bDirty = true;
+				return true;
+			}
 		}
 		return false;
 	}
@@ -354,6 +475,24 @@ bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
 	case K_ESCAPE:
 		s_bTyping = false;
 		s_typed[0] = 0;
+		s_scroll = 0;
+		break;
+	case K_TAB:
+		// the UI v2 look's channel switch
+		if (V2())
+			s_chan = s_chan == CHAT_TEAM ? CHAT_ALL : CHAT_TEAM;
+		break;
+	case K_PGUP:
+	case K_KP_PGUP:
+	case K_MWHEELUP:
+		if (V2())
+			s_scroll = h9chat::ClampScroll(s_scroll + (keynum == K_MWHEELUP ? 1 : 3), s_hist);
+		break;
+	case K_PGDN:
+	case K_KP_PGDN:
+	case K_MWHEELDOWN:
+		if (V2())
+			s_scroll = h9chat::ClampScroll(s_scroll - (keynum == K_MWHEELDOWN ? 1 : 3), s_hist);
 		break;
 	case K_ENTER:
 	case K_KP_ENTER:
@@ -370,7 +509,7 @@ bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
 	{
 		const int c = KeyChar(keynum, s_bShift);
 		const size_t n = strlen(s_typed);
-		if (c && n < TYPE_LEN)
+		if (c && (int)n < TypeMax())
 		{
 			s_typed[n] = (char)c;
 			s_typed[n + 1] = 0;
@@ -384,6 +523,14 @@ bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
 
 bool H9TeamChat_Rect(int& x, int& y, int& w, int& h)
 {
+	if (s_bShown && s_box.have && V2())
+	{
+		x = (int)s_box.x;
+		y = (int)s_box.y;
+		w = (int)(s_box.w + 0.5f);
+		h = (int)(s_box.h + 0.5f);
+		return true;
+	}
 	if (!s_bShown || !s_pPanel || !s_pPanel->isVisible())
 		return false;
 	s_pPanel->getPos(x, y);
@@ -397,6 +544,7 @@ void H9TeamChat_Init()
 		return;
 	s_bInited = true;
 	memset(&s_log, 0, sizeof(s_log));
+	s_hist.Clear();
 	s_cvOn = CVAR_CREATE("cl_h9_teamchat", "1", FCVAR_ARCHIVE);
 	s_cvGlobal = CVAR_CREATE("cl_h9_teamchat_global", "1", FCVAR_ARCHIVE);
 	s_Hud.Init();
