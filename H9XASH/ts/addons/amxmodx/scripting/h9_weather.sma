@@ -961,7 +961,7 @@ bool:acid_exposed(id)
 	from[2] += ofs[2];
 	to[0] = from[0];
 	to[1] = from[1];
-	to[2] = from[2] + 8192.0;
+	to[2] = from[2] + 65536.0; // as the client reaches (Field::REACH): Rustwater's sky is over 10,000 up, and 8192 found no sky there, so acid never burned
 	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, id, 0);
 	get_tr2(0, TR_flFraction, fraction);
 	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_pHit) > 0 || fraction >= 1.0)

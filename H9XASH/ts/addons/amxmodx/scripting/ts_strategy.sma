@@ -169,6 +169,7 @@ new Float:g_viewdist_was;  // the st_viewdist last applied
 new g_cv_acid_every, g_cv_acid_for;
 new Float:g_storm_next, Float:g_storm_end;
 new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
+new g_acid_every_was = -1;        // st_acidrain_every as acid_tick last saw it
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
 new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
 new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
@@ -3242,6 +3243,11 @@ storm_tick(Float:now)
 acid_tick(Float:now)
 {
 	new every = get_pcvar_num(g_cv_acid_every);
+	if (every != g_acid_every_was)
+	{
+		g_acid_every_was = every;
+		g_acid_next = 0.0;   // a changed st_acidrain_every (an admin, a mapconfig after the map began) starts its count again
+	}
 	if (every <= 0)
 	{
 		g_acid_next = 0.0;
