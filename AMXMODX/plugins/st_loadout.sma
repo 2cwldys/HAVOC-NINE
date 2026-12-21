@@ -1165,6 +1165,10 @@ public task_tick()
 			g_at_armory[id] = true;
 			at_armory(id);
 		}
+		else if (near && get_gametime() >= g_resupply_at[id])
+		{
+			armory_resupply(id);   // standing at it: the restock again once its cooldown (st_loadout_resupply) is over
+		}
 		else if (!near)
 		{
 			g_at_armory[id] = false;
@@ -1195,6 +1199,44 @@ find_armories(Float:arm[3][KIT_ARMORIES * 3], narm[3])
 	}
 }
 
+/*
+ * The Armory's restock (owner, 2026-12-21: "an Armory also refills munitions and throwables"): the kit armed again in full (give_now:
+ * every gun's spare clips, the throwables up to the kit's count, the tools, the armour), the class's health and the Medic's medpack,
+ * with a note that says what came back. At most once every st_loadout_resupply seconds a player, whether he stays at the Armory or
+ * walks away and back (the cooldown is his, not the visit's).
+ */
+armory_resupply(id)
+{
+	if (!is_user_alive(id))
+	{
+		return;
+	}
+	g_resupply_at[id] = get_gametime() + get_pcvar_float(g_cv_resupply);
+	give_now(id);
+	new hp = tsm_class_hp(id);
+	if (hp > 0 && get_user_health(id) < hp)
+	{
+		set_user_health(id, hp);
+	}
+	new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
+	new what[128], n = 0, side = player_side(id), cls = player_class(id);
+	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_GADGET; slot++)
+	{
+		new row = kit_row(id, cls, slot), label[48];
+		if (row < 0)
+		{
+			continue;
+		}
+		kit_label(row, side, label, charsmax(label));
+		if (label[0])
+		{
+			n += formatex(what[n], charsmax(what) - n, "%s%s", n ? ", " : "", label);
+		}
+	}
+	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s. Again in %d s. Your kit and class change here (.loadout).",
+		n ? what : "your kit", refilled ? ", medpack refilled" : "", get_pcvar_num(g_cv_resupply));
+}
+
 /// A player walks up to an Armory of his side: ammunition, health and armour (once every st_loadout_resupply s), and the window.
 at_armory(id)
 {
@@ -1208,15 +1250,7 @@ at_armory(id)
 	}
 	else if (now >= g_resupply_at[id])
 	{
-		g_resupply_at[id] = now + get_pcvar_float(g_cv_resupply);
-		give_now(id);
-		new hp = tsm_class_hp(id);
-		if (hp > 0 && get_user_health(id) < hp)
-		{
-			set_user_health(id, hp);
-		}
-		new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
-		st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: ammunition, health and armour restored%s. Your kit and class change here (.loadout).", refilled ? ", medpack refilled" : "");
+		armory_resupply(id);
 	}
 	if (!is_user_bot(id))
 	{

@@ -2195,6 +2195,26 @@ public cmd_deploy(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
+	// .deploy only deploys and .undeploy only packs up (st_truck_deploy, the menu's row, stays the toggle): ".deploy" on a truck that
+	// stood deployed packed it up, and the command view was then refused ("deploy it first"), the owner's report 2026-12-21
+	new arg[16];
+	read_argv(1, arg, charsmax(arg));
+	new want = equali(arg, ".deploy") ? 1 : (equali(arg, ".undeploy") ? 2 : 0);
+	new side = st_side(id);
+	if (want && (side == 1 || side == 2) && g_truck_veh[side] && truck_standing(side))
+	{
+		new st = g_truck_state[side];
+		if (want == 1 && (st == ST_TRUCK_DEPLOYED || st == ST_TRUCK_DEPLOYING))
+		{
+			st_notify(id, ST_NK_TRUCK, ST_NF_PERSONAL, 0, "Truck", "", st == ST_TRUCK_DEPLOYED ? "The command truck is deployed already (.undeploy packs it up)." : "The command truck is deploying already.");
+			return PLUGIN_HANDLED;
+		}
+		if (want == 2 && (st == ST_TRUCK_DRIVING || st == ST_TRUCK_UNDEPLOYING))
+		{
+			st_notify(id, ST_NK_TRUCK, ST_NF_PERSONAL, 0, "Truck", "", st == ST_TRUCK_DRIVING ? "The command truck is packed up already (.deploy deploys it)." : "The command truck is packing up already.");
+			return PLUGIN_HANDLED;
+		}
+	}
 	truck_toggle(id);
 	return PLUGIN_HANDLED;
 }

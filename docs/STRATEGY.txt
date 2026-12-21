@@ -1132,7 +1132,8 @@ guesses.
   st_truck (st_truck_register, st_truck_alive, st_truck_ent: the win target, the radar's, the view's); 8000 in
   all; no damage outside play. Only the commander drives it (h9_veh_driver; nobody while the chair is empty;
   a driver who is no longer the commander is put out). .deploy / .undeploy (st_truck_deploy, the Command page)
-  take st_truck_deploy seconds, asked aboard it or within st_truck_deploy_reach (300) of it: it deploys only stopped, on ground within st_truck_slope (15) degrees of level,
+  take st_truck_deploy seconds (.deploy only deploys and .undeploy only packs up; a .deploy on a deployed truck
+  says so and leaves it deployed, where it used to pack it up; st_truck_deploy and the menu row toggle), asked aboard it or within st_truck_deploy_reach (300) of it: it deploys only stopped, on ground within st_truck_slope (15) degrees of level,
   st_truck_enemy_gap from enemy buildings and not in a zone the enemy holds. Deployed it holds still and is
   the HQ: the command view (st_command: the use key on it, as before; the view's use key no longer seats him),
   the build area's centre and the income (st_truck_report). From the start of a pack-up until it deploys
@@ -1740,8 +1741,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     the held gadget.
 
 10.4 The Armory
-  It is the only place, other than a spawn, to change kit or class during play. It also resupplies ammo,
-  health and armour once every 30 seconds per player.
+  It is the only place, other than a spawn, to change kit or class during play. It also RESTOCKS: the kit
+  armed again in full (every gun's spare clips, the throwables such as frags up to the kit's count, the class
+  tools, the armour), the class's health and the Medic's medpack. On walking up, and again every
+  st_loadout_resupply (30) seconds while the player stays; the cooldown is the player's, so walking away and
+  back does not refill sooner. The note says what came back ("Armory: restocked M4A1 x3, Glock-20C x2, 1 frag;
+  health and armour. Again in 30 s."). Gadget charges of the match mode's own pieces (the Engineer's turret)
+  are not refilled here (owner, 2026-12-21; STRATEGY_FIX_LOG #25).
 
 10.5 Class caps per side (tsm_class_limits, raised by the core's player tiers)
   Assault no cap - Engineer 6 - Marksman 3 - Heavy 4 - Breacher 4 - Medic 4 - Officer 1 for every 8 players
@@ -2611,7 +2617,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     Squads: %d in the queue (%d%%)                                 SQUAD       OWN               Squads
     Squad ordered: %d in the queue. / the squad's refusals         SQUAD / DENIED OWN               Squad ordered / Squad
   st_loadout
-    Armory: ammunition, health and armour restored%s               KIT         GOOD|OWN          Armory
+    Armory: restocked %s; health and armour%s. Again in %d s.     KIT         GOOD|OWN          Armory
     The spawn point you picked has closed: you respawn at the %s.  RESPAWN     WARN|OWN          Spawn point closed
     Your kit is on.                                                KIT         GOOD|OWN          Kit on
     [STRATEGY] %s", msg                                            KIT         OWN               Loadout

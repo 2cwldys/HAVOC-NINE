@@ -232,7 +232,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "a664321ac7fb32dc1c1769ab91f935e72dae98906a79677b7275dc2b9a47e45e",
+      "sha256": "febb3bea2c32f25ba3cf9f45d41dac8070d9c690830e79d8d1ec22f0a2c29e49",
       "note": "build 1.74"
     },
     {
@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "65d13e86fde8ed082b407df64188ff95d4b8461cb1d86b4b5a9b4a284c1140a6",
+      "sha256": "2d08b629d4d8dffe55c02bada28514141ca39c7cff9e93dcbbf574fdb6133618",
       "note": "build 1.74"
     },
     {
