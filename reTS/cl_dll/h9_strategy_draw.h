@@ -33,6 +33,7 @@ struct Look
 	Rgb det = {166, 154, 192};
 	Rgb dark = {14, 10, 24};
 	Rgb text = {235, 230, 245};
+	bool framed = false; // UI v2 (h9_strategy_hud.cpp): the octagon frame, its north and its range are drawn around the radar, not by it
 };
 
 const int BACK_ALPHA = 170;    // the radar's dark disc
@@ -216,7 +217,8 @@ struct Painter
 
 		// the dark disc, the rings at half and the whole range, the cross; the rim in the rail's purple with a dark edge outside it
 		clipR = 0;
-		Ring((float)b.cx, (float)b.cy, (float)b.radius + ps + 1, (float)ps + 1, look.dark, 200);
+		if (!look.framed)
+			Ring((float)b.cx, (float)b.cy, (float)b.radius + ps + 1, (float)ps + 1, look.dark, 200);
 		Disc((float)b.cx, (float)b.cy, (float)b.radius, look.dark, BACK_ALPHA);
 		if (cv.Backdrop(b, v))
 			Disc((float)b.cx, (float)b.cy, (float)b.radius, look.dark, BACKDROP_DIM);
@@ -379,6 +381,8 @@ struct Painter
 			Arrow((float)b.cx, (float)b.cy, 7.0f * ps + 2, selfAngle, look.dark, 220);
 			Arrow((float)b.cx, (float)b.cy, 7.0f * ps, selfAngle, SELF, 255);
 		}
+		if (look.framed)
+			return;
 		const float na = NorthAngle(v) * 3.14159265f / 180.0f;
 		const float nr = b.radius - 5.0f * ps;
 		Text(RoundI(b.cx + sinf(na) * nr), RoundI(b.cy - cosf(na) * nr), "N", ps, look.lit, 255);

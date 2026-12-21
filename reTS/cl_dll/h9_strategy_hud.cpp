@@ -22,6 +22,8 @@
 #include "h9_commander_calc.h" // MARK_LIFT, MarkDotPixels: the marks' dots
 #include "h9_stfx.h"           // the Orbital Lance and the pings on the radar and the map
 #include "h9_stfx_draw.h"
+#include "h9_cmdui_engine.h"   // UI v2: H9CmdUi_On, H9CmdUi_Frame
+#include "h9_radar_v2.h"       // UI v2: the radar's octagon frame (client.dll item 252)
 #include "event_api.h"
 #include "pm_defs.h"
 
@@ -386,8 +388,23 @@ public:
 			v.yaw = angles[1];
 			v.range = (float)Range(Value(s_cvRange, RANGE_DEFAULT));
 			v.rotate = Value(s_cvRotate, 1) != 0.0f;
-			pt.Radar(live, v, s_box, now);
-			h9fx::DrawOnRadar(pt, H9StFx_Get(), v, s_box, now);
+			if (H9CmdUi_On())
+			{
+				// UI v2: the disc inside an octagon of the command slab, its rim, north and range drawn crisp around it
+				cmdui::Ui& ui = H9CmdUi_Frame();
+				h9st::v2::Back(ui, s_box);
+				RadarBox inner = s_box;
+				inner.radius = h9st::v2::InnerRadius(ui, s_box);
+				pt.look.framed = true;
+				pt.Radar(live, v, inner, now);
+				h9fx::DrawOnRadar(pt, H9StFx_Get(), v, inner, now);
+				h9st::v2::Front(ui, s_box, inner.radius, NorthAngle(v), (int)v.range);
+			}
+			else
+			{
+				pt.Radar(live, v, s_box, now);
+				h9fx::DrawOnRadar(pt, H9StFx_Get(), v, s_box, now);
+			}
 			s_bRadarShown = true;
 		}
 		return true;
