@@ -3187,6 +3187,19 @@ loads if it can.
     edge shows (client.dll item 340). A Strategy map's haze FOLLOWS st_viewdist both ways: a map haze that ends nearer is
     pushed out to it (its start in the same proportion; a storm's fog never is), so 90,000 is a long clear view with the haze at
     its edge. A player's cl_h9_viewdist (Video options) can only shorten it.
+  * THE PLAYER'S OWN (owner, 2026-12-21): Video options' View distance slider (cl_h9_viewdist, saved; 0 = as far as the
+    server allows, the default) can be moved at any time, in a game or in the menu, and takes effect only on a map listed in
+    ts\viewdistance_maps.ini. On every other map it does nothing at all: the map looks and runs as before. The file is the
+    source of truth, read once when a map loads (one map a line, * and ? wildcards, any case, ; # // comments; a line that is
+    no map name is skipped; a missing or broken file lists no map). It ships with h9_st_*, so every Strategy map is covered.
+    ADDING A MAP: a map maker adds its name (or a pattern) on a line of its own; the file's header says the same.
+    SAFETY: the server's far clip (sv_zmax: st_viewdist here, the map's own elsewhere) is the ceiling and always wins; the
+    player's value is clamped to [4096, the ceiling]. 4096 is the half-size of GoldSrc's own world box: a fight on a stock-size
+    map is never farther, the haze the distance brings starts at 0.4 of it (1,638), so it never covers the player's near
+    surroundings, and the far clip never comes nearer than a stock map's own ends. A player who edits his own copy of the file
+    can only shorten his own view. When the server's ceiling changes in a match, the clamp follows at once (it is worked out
+    every frame from the movevars). Haze, the far cull and the sky follow the effective distance on both renderers (TriFog
+    kind 3 has the sky in the fog; h9_r_fogcull culls at the fog's end).
   * A map picks its own with a line in its mapconfig (mapconfigs\<map>.cfg): st_viewdist 45000, 60000, 90000. A change
     during the match (an admin's st_viewdist) is applied within 2 seconds, nearer or farther, never past the map's own far clip.
     The options measured on h9_st_rustwater are in STRATEGY_FIX_LOG #23 (fps and epoly for each).

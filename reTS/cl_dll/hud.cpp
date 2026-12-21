@@ -443,7 +443,8 @@ void CHud::Init()
 	// entity lump (cl_dll/ts_emitter.cpp).
 	CVAR_CREATE("gl_fog", "0", FCVAR_ARCHIVE);
 	// H9 (client.dll item 340): the player's own view distance, in units (0: the server's alone, 1.73 x sv_zmax; else no nearer than
-	// 2048): the world and the models past it are not drawn, and the fog ends there (h9_viewdist_calc.h, ts_emitter.cpp TS_ApplyFog)
+	// 4096, never farther than the server's): the world and the models past it are not drawn and the fog ends there, on a map listed in
+	// ts/viewdistance_maps.ini only; elsewhere it is kept and does nothing (h9_viewdist_calc.h, ts_emitter.cpp H9Vd_Listed)
 	CVAR_CREATE("cl_h9_viewdist", "0", FCVAR_ARCHIVE);
 	gEngfuncs.pfnRegisterVariable("gl_fog_start", "0", 0);
 	gEngfuncs.pfnRegisterVariable("gl_fog_end", "2048", 0);
@@ -720,6 +721,10 @@ void CHud::VidInit()
 	H9Shielding_VidInit(); // H9: nobody has combat shielding on until the server says so; the same bridge (h9_shielding.cpp)
 	H9ArpCtx_VidInit(); // H9: the context menu forgets the last map; the same bridge (h9_arpctx.cpp)
 	H9StTab_VidInit(); // H9 Strategy: the Strategy menu goes with the last map; the same bridge (h9_sttab.cpp)
+	{
+		extern void H9Vd_NewMap();
+		H9Vd_NewMap(); // H9: viewdistance_maps.ini is read again for the new map (ts_emitter.cpp, client.dll item 340)
+	}
 	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)
 	MSAbilityHud_VidInit(); // H9 adventure: the ability meters go with the last map; the same bridge (ms/abilityhud.cpp)

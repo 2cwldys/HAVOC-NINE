@@ -690,6 +690,38 @@ void TSEmitter_Frame(double frametime)
 // off at the end of its FX root; reTS goes through the engine's triangle API, whose Fog takes 0..255
 // colours.
 //-----------------------------------------------------------------------------
+// H9: whether the player's own view distance (cl_h9_viewdist) applies on this map: ts/viewdistance_maps.ini lists it (h9vd::MapListed).
+// Read once a map: H9Vd_NewMap (CHud::VidInit) marks it to do, and the first fog of the map reads the file. No file: no map listed.
+static bool s_vdDirty = true;
+static bool s_vdListed = false;
+
+void H9Vd_NewMap()
+{
+	s_vdDirty = true;
+}
+
+bool H9Vd_Listed()
+{
+	if (!s_vdDirty)
+		return s_vdListed;
+	const char* level = gEngfuncs.pfnGetLevelName();
+	if (level == nullptr || level[0] == '\0')
+		return false; // no map yet: asked again next time
+	s_vdDirty = false;
+	s_vdListed = false;
+	char map[64];
+	h9vd::MapName(level, map, sizeof(map));
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile((char*)"viewdistance_maps.ini", 5, &len);
+	if (data != nullptr)
+	{
+		s_vdListed = len > 0 && h9vd::MapListed((const char*)data, (size_t)len, map);
+		gEngfuncs.COM_FreeFile(data);
+	}
+	gEngfuncs.Con_DPrintf("H9: view distance for %s: %s (ts/viewdistance_maps.ini)\n", map, s_vdListed ? "the player's own applies" : "the map's and the server's");
+	return s_vdListed;
+}
+
 void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 {
 	g_fogOnThisFrame = false;
@@ -741,7 +773,8 @@ void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 		static cvar_t* s_viewdist = nullptr;
 		if (s_viewdist == nullptr)
 			s_viewdist = gEngfuncs.pfnGetCvarPointer("cl_h9_viewdist");
-		const float mine = s_viewdist != nullptr ? s_viewdist->value : 0.0f;
+		// the player's own distance counts only on a map listed in ts/viewdistance_maps.ini (worked out once a map, H9Vd_Listed)
+		const float mine = s_viewdist != nullptr && H9Vd_Listed() ? s_viewdist->value : 0.0f;
 		const float limit = h9vd::Limit(zmax, mine, H9Strategy_TopDown() ? h9st::TOPDOWN_FOG : 1.0f);
 		float sky[3] = {128, 128, 128};
 		// where the map has no fog, the player's own distance brings one, and so does a Strategy map's (st_viewdist)

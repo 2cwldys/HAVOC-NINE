@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int bad = 0;
 static void Check(const char* what, bool ok)
@@ -22,7 +23,9 @@ int main()
 	Check("the player's nearer one holds", Near(Limit(18500, 20000), 20000));
 	Check("the player's farther one does not", Near(Limit(18500, 60000), 18500 * 1.73f));
 	Check("the player's alone without a server's", Near(Limit(0, 9000), 9000));
-	Check("no nearer than 2048", Near(Limit(65536, 100), MIN_OWN));
+	Check("no nearer than the floor (4096)", Near(Limit(65536, 100), MIN_OWN) && Near(MIN_OWN, 4096));
+	Check("never farther than the server: a player's 200,000 on a 60,000 server is 60,000", Near(Limit(60000 / FAR_CLIP, 200000), 60000));
+	Check("a ceiling change re-clamps: 45,000 then", Near(Limit(45000 / FAR_CLIP, 50000), 45000));
 	Check("the commander's view: 4 times as far", Near(Limit(18500, 20000, 4.0f), 80000));
 	Check("own holds when nearer", OwnHolds(18500, 20000) && !OwnHolds(18500, 40000) && !OwnHolds(18500, 0) && OwnHolds(0, 5000));
 
@@ -85,6 +88,30 @@ int main()
 		float c[3] = {1, 2, 3}, s = 100, e = 900;
 		int how = Apply(0, false, 1, c, s, e, sky);
 		Check("no limit: the fog as it was", how == 1 && Near(e, 900));
+	}
+	printf("viewdistance_maps.ini\n");
+	{
+		const char* ini = "; the maps the player's own view distance applies on\r\n// header line\r\n\r\nh9_st_*\r\n  H9_AS_Wasteland   ; an exact name, in any case\r\n"
+						  "ts_big?\n# a hash comment\nbad name with spaces\nmaps/h9_te_meridian.bsp\n*.bsp\nxx\"q\n";
+		const size_t n = strlen(ini);
+		char m[64];
+		MapName("maps/H9_ST_Rustwater.bsp", m, sizeof(m));
+		Check("the level name becomes the map's name", 0 == strcmp(m, "h9_st_rustwater"));
+		Check("a wildcard lists every Strategy map", MapListed(ini, n, "h9_st_rustwater") && MapListed(ini, n, "h9_st_"));
+		Check("an exact name, any case, trimmed, with a comment after", MapListed(ini, n, "h9_as_wasteland"));
+		Check("? is one character", MapListed(ini, n, "ts_big1") && !MapListed(ini, n, "ts_big12") && !MapListed(ini, n, "ts_big"));
+		Check("a map not listed", !MapListed(ini, n, "h9_te_meridian") && !MapListed(ini, n, "ts_lobby"));
+		Check("lines with a path, a dot, a space or a quote are no names", !MapListed(ini, n, "bad") && !MapListed(ini, n, "xx"));
+		Check("comment lines list nothing", !MapListed(ini, n, "header") && !MapListed(ini, n, "a"));
+		Check("no file or an empty one lists nothing", !MapListed(nullptr, 0, "h9_st_x") && !MapListed("", 0, "h9_st_x") && !MapListed(ini, n, ""));
+		Check("a file cut short (no final newline) still reads its last line", MapListed("ts_a\nh9_st_*", 12, "h9_st_y"));
+		const char nulmid[] = { 't', 's', '_', 'a', '\n', '\0', 'h', '9', '_', 's', 't', '_', '*', '\n' };
+		Check("a NUL ends the file", MapListed(nulmid, sizeof(nulmid), "ts_a") && !MapListed(nulmid, sizeof(nulmid), "h9_st_y"));
+		char longl[400];
+		memset(longl, 'a', sizeof(longl));
+		longl[300] = '\n';
+		memcpy(longl + 301, "h9_st_*\n", 8);
+		Check("an over-long line is skipped, the next one read", MapListed(longl, 309, "h9_st_z") && !MapListed(longl, 309, "aaaa"));
 	}
 	printf(bad ? "%d FAILED\n" : "all passed\n", bad);
 	return bad ? 1 : 0;

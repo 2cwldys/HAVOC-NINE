@@ -13,12 +13,17 @@
 // and a map without fog keeps its look.
 #pragma once
 
+#include <ctype.h>
+#include <string.h>
+
 namespace h9vd
 {
 // the renderer's far clip as a multiple of sv_zmax (ref_gl gl_rmain.c R_GetFarClip)
 const float FAR_CLIP = 1.73f;
-// the nearest a player's own view distance may be
-const float MIN_OWN = 2048.0f;
+// the nearest a player's own view distance may be: 4096, the half-size of GoldSrc's own world box. A fight on a map of stock size is
+// never farther, the haze it brings then starts at 0.4 of it (1,638) and so never covers the player's near surroundings, and the far
+// clip never comes nearer than a stock map's own ends (owner, 2026-12-21: "safely")
+const float MIN_OWN = 4096.0f;
 // a fog the view distance shortens or brings starts no later than this share of its end, so it thickens over a good stretch
 const float START_SHARE = 0.6f;
 // a fog the player's own distance brings starts at this share of it
@@ -87,5 +92,99 @@ inline int Apply(float limit, bool bring, int how, float color[3], float& start,
 	start = limit * NEW_START;
 	end = limit;
 	return FOG_VIEWDIST;
+}
+// ---- which maps the player's own view distance applies on: ts/viewdistance_maps.ini (owner, 2026-12-21) ----
+// One map a line: an exact name or a pattern with * (any run of characters) and ? (one), as the map's file is named without "maps/"
+// and ".bsp", in any case. Blank lines and lines starting with ; # or // are comments; text after ; or // on a line is a comment. A
+// line with a space, a slash or a dot in what is left is not a map name and is skipped. No file, or nothing in it: no map is listed.
+
+// `name` matches `pat` (both already lower case)
+inline bool Wild(const char* pat, const char* name)
+{
+	if (*pat == '\0')
+		return *name == '\0';
+	if (*pat == '*')
+	{
+		while (*pat == '*')
+			pat++;
+		if (*pat == '\0')
+			return true;
+		for (; *name; name++)
+			if (Wild(pat, name))
+				return true;
+		return false;
+	}
+	if (*name == '\0')
+		return false;
+	if (*pat == '?' || *pat == *name)
+		return Wild(pat + 1, name + 1);
+	return false;
+}
+
+// The map's own name from a level name ("maps/h9_st_rustwater.bsp" -> "h9_st_rustwater"), lower case, into out.
+inline void MapName(const char* level, char* out, size_t size)
+{
+	out[0] = '\0';
+	if (!level || size == 0)
+		return;
+	const char* b = level;
+	for (const char* p = level; *p; p++)
+		if (*p == '/' || *p == '\\')
+			b = p + 1;
+	size_t n = 0;
+	for (; b[n] && n + 1 < size; n++)
+		out[n] = (char)tolower((unsigned char)b[n]);
+	out[n] = '\0';
+	char* dot = strrchr(out, '.');
+	if (dot && 0 == strcmp(dot, ".bsp"))
+		*dot = '\0';
+}
+
+// Whether `map` (as MapName gives it) is listed in the text of viewdistance_maps.ini (`text`, `len` bytes; may lack a final NUL).
+inline bool MapListed(const char* text, size_t len, const char* map)
+{
+	if (!text || !map || !map[0])
+		return false;
+	size_t i = 0;
+	while (i < len)
+	{
+		char line[128];
+		size_t n = 0;
+		bool tooLong = false;
+		while (i < len && text[i] != '\n' && text[i] != '\0')
+		{
+			if (n + 1 < sizeof(line))
+				line[n++] = (char)tolower((unsigned char)text[i]);
+			else
+				tooLong = true;
+			i++;
+		}
+		if (i < len && text[i] == '\0')
+			i = len; // a NUL ends the file
+		else
+			i++;
+		line[n] = '\0';
+		if (tooLong)
+			continue;
+		for (char* c = line; *c; c++) // the comments
+			if (*c == ';' || *c == '#' || (c[0] == '/' && c[1] == '/'))
+			{
+				*c = '\0';
+				break;
+			}
+		char* a = line; // trimmed
+		while (*a == ' ' || *a == '\t' || *a == '\r')
+			a++;
+		char* e = a + strlen(a);
+		while (e > a && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'))
+			*--e = '\0';
+		if (!*a)
+			continue;
+		if (strpbrk(a, " \t/\\.\"=")) // not a map name
+			continue;
+		if (Wild(a, map))
+			return true;
+	}
+	return false;
 }
 } // namespace h9vd

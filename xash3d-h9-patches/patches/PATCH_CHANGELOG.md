@@ -3464,3 +3464,15 @@ the middle 105,668 -> 90,209 epoly, 55.9 -> 60.3 fps; the old renderer 52.7 -> 7
 never left out; the pictures of 2 and 8 show no missing building, vehicle or soldier. The other knobs tried gave nothing reliable:
 h9_nr_model_dist 2048 and h9_nr_shadow_dist 3072 (within noise, epoly up or flat).
 
+### 2026-12-21 -- mainui-h9-viewdist.patch: the slider's floor 4096, and its hint (viewdistance_maps.ini)
+
+What changed: #102, `menus/VideoOptions.cpp`: the View distance slider's left end is 4,096 (was 2,048), the floor client.dll now
+clamps a player's own distance to; its status line says it applies on large maps listed in viewdistance_maps.ini and never farther
+than the server allows. The slider stays enabled everywhere (owner, 2026-12-21). Regenerated with `chain regen 102`: PROOF pass
+(every link applies plain, no shadow, residual as before). menu.dll built with waf from a scratch tree materialized from the chain;
+the submodule untouched.
+
+Why: the owner's "add a viewdistance_maps.ini file ... and then the options in the main menu settings lets them tweak it, regardless if
+map youre on or not supports it". The rule that decides is client.dll's (item 340: ts/viewdistance_maps.ini, h9vd::MapListed,
+tested in reTS\cl_dll\tests\viewdist_test.cpp); the engine is unchanged.
+
