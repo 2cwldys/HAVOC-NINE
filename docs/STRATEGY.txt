@@ -2422,6 +2422,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     it (the slab, the rail in its colour, the brackets; centred lines centred), for its fade-in, hold and fade-out; the same channel or
     place said again replaces it and a line said again unchanged does not come up again, so a HUD block refreshed every second is
     a steady panel.
+  * a plugin's print_notify line (TextMsg to the notify area) the same way, and TS's own notices (TSMessage: a headshot, a blade kill,
+    the slow motion) as notices ("Headshot" with a skull), not as TS's text at the top (client.dll item 244).
+  * a line the server prints to the console (svc_print: the server console's say, "<hostname>: text") while the console is closed: the
+    engine hands it to client.dll as H9Print (engine-h9-printhook.patch) and it is a notice titled "Server says"; with the console open
+    it stays in the console (a plugin's console_print answering the player). engine-h9-consoleoverlay.patch keeps the engine's own
+    notify lines off the screen everywhere.
   Off a Strategy map, or with cl_h9_st_notices 0, every line is drawn as it always was. tools\st_hudtext_check.py lists the AMX Mod
   X text calls a Strategy map can still reach and what carries each (15.10c).
 

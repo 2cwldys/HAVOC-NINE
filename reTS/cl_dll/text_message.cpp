@@ -228,7 +228,13 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 	case HUD_PRINTNOTIFY:
 		psz[0] = 1; // mark this message to go into the notify buffer
 		safe_sprintf(psz + 1, MSG_BUF_SIZE - 1, msg_text, sstr1, sstr2, sstr3, sstr4);
-		ConsolePrint(ConvertCRtoNL(psz));
+		ConvertCRtoNL(psz);
+		if (H9StNote_TextMsg(false, psz + 1)) // H9: on a Strategy map a plugin's print_notify line is a notice too (h9_stnote.cpp)
+		{
+			ConsolePrint(psz + 1); // and stays in the console, out of the notify area
+			break;
+		}
+		ConsolePrint(psz);
 		break;
 
 	case HUD_PRINTTALK:

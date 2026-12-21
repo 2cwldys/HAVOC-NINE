@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 
+
 namespace
 {
 using namespace h9note;
@@ -465,7 +466,7 @@ void CmdDemo()
 		Receive(n);
 	};
 	note(K_RESEARCH, LEVEL_INFO | F_GOOD, 1, "Research done", "Composite armour: our vehicles take less damage.", "");
-	note(K_ZONE, LEVEL_WARN, 2, "Zone under attack", "Insurgents are taking zone C (Cooling Towers).", "");
+	note(K_ZONE, LEVEL_WARN, 2, "Zone under attack", "The enemy is taking zone C (Cooling Towers).", "");
 	note(K_ATTACK, LEVEL_ALERT, 1, "Base under attack", "Our Vehicle Factory is under attack.", "# of our buildings under attack");
 	note(K_VEHICLE, LEVEL_WARN, 1, "Vehicle lost", "Our Buggy was destroyed.", "# of our vehicles destroyed");
 	note(K_VEHICLE, LEVEL_WARN, 1, "Vehicle lost", "Our Tank was destroyed.", "# of our vehicles destroyed");
@@ -541,6 +542,57 @@ bool H9StNote_SayText(const char* text, int clientIndex)
 	if (RouteLine(text, false, n))
 		Receive(n);
 	return true;
+}
+
+// TS's own notices (the TSMessage: a headshot, a blade kill, the slow motion), localised by the caller.
+bool H9StNote_TSMessage(const char* text)
+{
+	if (!Routing() || !text)
+		return false;
+	Note n;
+	if (!RouteLine(text, false, n))
+		return true;
+	if (strstr(text, "eadshot") || strstr(text, "EADSHOT"))
+	{
+		n.kind = K_HEADSHOT;
+		Copy(n.title, sizeof(n.title), "Headshot");
+	}
+	else if (0 == strcmp(n.title, "Server"))
+	{
+		n.kind = K_MATCH;
+		Copy(n.title, sizeof(n.title), "The Specialists");
+	}
+	Receive(n);
+	return true;
+}
+
+// The engine's own console lines from the server (svc_print, handed over by engine-h9-printhook.patch while this hooks H9Print: the server
+// console's say, a player dropped), on a Strategy map while
+// the console is closed: a line a player asked for in his console (a plugin's console_print) stays in the console.
+static int MsgPrint(const char* pszName, int iSize, void* pbuf)
+{
+	if (!Routing() || !pbuf || iSize <= 0 || gEngfuncs.Con_IsVisible())
+		return 1;
+	char buf[512];
+	const int n = iSize < (int)sizeof(buf) - 1 ? iSize : (int)sizeof(buf) - 1;
+	memcpy(buf, pbuf, n);
+	buf[n] = 0;
+	char* line = buf;
+	while (line && *line)
+	{
+		char* e = strchr(line, '\n');
+		if (e)
+			*e = 0;
+		Note note;
+		if (RouteLine(line, false, note))
+		{
+			if (0 == strcmp(note.title, "Server"))
+				Copy(note.title, sizeof(note.title), "Server says");
+			Receive(note);
+		}
+		line = e ? e + 1 : nullptr;
+	}
+	return 1;
 }
 
 bool H9StNote_KillFeed()
@@ -686,6 +738,7 @@ void H9StNote_Init()
 	s_cvMax = CVAR_CREATE("cl_h9_st_notices_max", "3", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE(INFOKEY, "1", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9StNote", MsgNote);
+	gEngfuncs.pfnHookUserMsg("H9Print", MsgPrint); // the engine's own, engine-h9-printhook.patch (never a server's message)
 	gEngfuncs.pfnAddCommand("st_notices", CmdList);
 	gEngfuncs.pfnAddCommand("cl_h9_st_notices_demo", CmdDemo);
 	gEngfuncs.pfnAddCommand("cl_h9_st_notices_state", CmdState);

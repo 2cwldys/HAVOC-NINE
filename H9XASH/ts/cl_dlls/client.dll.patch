@@ -3248,3 +3248,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    H9CmdUi_On() (cl_h9_st_ui 1); the column's arithmetic is the same (Metrics' v2 sizes, MetricsV2). cl_h9_st_notices_max 3 by
    default (the owner's minimal HUD). tests\render_stnote_v2.cpp draws the previews over tests\cmdui_raster.h.
    NOT DEPLOYED BY THIS COMMIT.
+
+244. On a Strategy map, the last notices out of the chat and the HUD text: print_notify, TS's own notices, the server's console lines
+   (2026-12-21; docs\STRATEGY.txt 15.10b; with engine-h9-printhook.patch; branch strategy-mode)
+   text_message.cpp: a plugin's print_notify line (HUD_PRINTNOTIFY) goes to H9StNote_TextMsg and is a notice (it stays in the console).
+   ts_message.cpp: TS's TSMessage (a headshot, a blade kill), localised, goes to H9StNote_TSMessage ("Headshot" with the skull, else
+   "The Specialists"). h9_stnote.cpp hooks H9Print, which engine-h9-printhook.patch hands over for each svc_print line: on a Strategy map
+   with the console closed it is a notice ("Server says" for the server console's say). The demo's sample line names no side.
+   NOT DEPLOYED BY THIS COMMIT (the H9Print half needs a xash.dll built with engine-h9-printhook.patch; without it nothing is handed over).

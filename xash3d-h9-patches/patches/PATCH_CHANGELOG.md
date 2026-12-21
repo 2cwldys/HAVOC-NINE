@@ -140,6 +140,7 @@ about the first kind:
 | 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90 |
 | 92 | `engine-h9-nullmodel.patch` | `ref/gl/gl_rmain.c` (`R_EntityHasModel` new; `R_DrawEntitiesOnList`'s solid, sprite and translucent loops), `ref/gl/gl_studio.c` (`R_FindParentEntity`) | an entity on the draw list whose model is gone by the time the list is drawn is left out of the frame instead of ending the game with Host_Error "assert failed at ...gl_rmain.c:858" (the solid loop; 898 the sprites, 949 the translucent one); developer 1 names it (index, modelindex and the model that index names, player, rendermode, origin), once a second at most. A parent (MOVETYPE_FOLLOW) without a model is not drawn under its child. Upstream already skipped a player without a model outside the world view. After #91, the last of the chain |
 | 93 | `engine-h9-farcull.patch` | `ref/gl/gl_h9water.c` (`Water_MirrorNear` new, `Water_PickPlane`, `R_H9WaterMirrorModels` new), `ref/gl/gl_newrender.c` (cvars `h9_nr_model_dist` and `h9_nr_water_mirror_dist`, `NR_ModelFar` new, `R_NewRenderStudioBegin`, `R_NewRenderShadowCaster`), `ref/gl/gl_studio.c` (`R_StudioFarCulled` new, `R_StudioComputeBBox`), `ref/gl/gl_fbo.c` (`GL_GlowBegin`), `ref/gl/gl_backend.c` (`R_H9SpeedsLog` new, `GL_BackendStartFrame`, `GL_BackendEndFrame`), `ref/gl/gl_opengl.c` (cvar `h9_r_speedslog`), `gl_local.h` | the far view of an open map: the new renderer's planar water mirror only for water within `h9_nr_water_mirror_dist` (4096) of the eye, and in it only the models within twice that (the mirror is the whole scene drawn again: on Rustwater the toxic pools had it re-draw the whole valley whenever one was in sight); a model farther than `h9_nr_model_dist` (4096) is drawn by the old path alone, without the new renderer's second per-vertex pass, its lamp and probe search, or its triangles among the shadow casters; `GL_GlowBegin` is not used from a pass into a target of its own (the mirror, a probe), whose rest it drew into the scene target; `h9_r_speedslog 1` prints the frame rate, the slowest frame, the 3D view's CPU time and r_speeds' counts once a second. After #92 |
+| 94 | `engine-h9-printhook.patch` | `engine/client/parse/cl_parse.c` (`CL_H9PrintHooked` new, `CL_ParseCommonHLMessage`'s `svc_print`) | a client.dll that hooks the `H9Print` user message gets each line the server prints to its console (`svc_print`) as well, through `CL_DispatchUserMessage`, after the console has it; a client.dll that does not hook it changes nothing. Strategy's notices show the server console's `say` and the like as a popup with it (client.dll item 244). After #93 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3331,3 +3332,19 @@ east 44 -> 85. The old renderer is unchanged by this link (36.5 fps, 242k epoly 
 
 Verified: h9chain check --all with the link: #100 engine-h9-farcull.patch applies plain, offset 0, and adds no shadow
 (55 findings before and after, all older). ref_gl.dll built from the chain's tree with waf, release, msvc.
+
+### 2026-12-21 -- engine-h9-printhook.patch (new): the server's console lines to client.dll
+
+What changed: a new link at the end of the chain, #94, in `engine/client/parse/cl_parse.c` only (xash.dll).
+- `CL_ParseCommonHLMessage`, `svc_print`: the line still goes to the console (`Con_Printf`); then, when client.dll has hooked the
+  `H9Print` user message (`CL_H9PrintHooked`, new: a look through `clgame.msg` for the name and its function), it is handed to it as
+  well with `CL_DispatchUserMessage("H9Print", ...)`. Nothing is sent to the server; a client.dll without the hook sees no change.
+
+Why: the owner, 2026-12-21: every notification on a Strategy map is a popup. The server console's `say` comes as `svc_print`
+(`SV_ConSay_f`, "<hostname>: text"), and engine-h9-consoleoverlay.patch keeps the console's notify lines off the screen, so a player
+never saw it. client.dll (h9_stnote.cpp, item 244) shows such a line as a notice on a Strategy map while the console is closed (a
+line he asked for in his console, a plugin's console_print, stays there).
+
+Verified: h9chain check --all --no-dev with the link: #101 engine-h9-printhook.patch applies plain, offset 0, and adds no finding
+(55 before and after, all older). xash.dll is not built in this change: the next engine build of the chain carries it.
+
