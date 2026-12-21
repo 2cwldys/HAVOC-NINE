@@ -168,6 +168,10 @@ public plugin_natives()
 	register_native("st_request_info", "nat_request_info");
 	register_native("st_request_answer", "nat_request_answer");
 	register_native("st_design_quote", "nat_design_quote");
+	register_native("st_ai_design_count", "nat_ai_design_count");
+	register_native("st_ai_design", "nat_ai_design");
+	register_native("st_ai_order", "nat_ai_order");
+	register_native("st_ai_answer", "nat_ai_answer");
 }
 
 public native_filter(const name[], index, trap)
@@ -3359,4 +3363,122 @@ public st_menu_ctx(id, ent, kind)
 	{
 		st_menu_row(STM_ON | STM_MORE, "Refit", "on the pad", "", "refit");
 	}
+}
+
+/* ---- the AI commander at the factory (3.8; st_aicmdr.amxx): the side's designs as data, its orders, its answers. The rules, prices and
+ * caps are a human commander's (order_why, the respawn reserve); nothing here works for a side whose chair the AI does not hold. ---- */
+
+/// The AI's order of a design, paid from its side's pool, for requester (0: the side's own). ST_FAC_OK, or why not.
+ai_buy(side, const d[], const name[], requester)
+{
+	if (!in_play() || (side != 1 && side != 2) || !st_ai_commander(side))
+	{
+		return ST_FAC_COMMANDER;
+	}
+	new fac;
+	new why = order_why(side, d, fac);
+	if (why != ST_FAC_OK)
+	{
+		return why;
+	}
+	new cost = design_cost(d);
+	if (!st_ai_spend(side, cost))
+	{
+		return ST_FAC_CREDITS;
+	}
+	new o = queue_add(side, fac, d, name, requester, cost, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), false);
+	if (o < 0)
+	{
+		st_pool_add(side, cost);
+		return ST_FAC_QUEUE;
+	}
+	if (requester)
+	{
+		new who[32];
+		get_user_name(requester, who, charsmax(who));
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle ordered", "", "The AI commander ordered a %s for %s (%d credits, %d s).", name, who, cost, g_ord_secs[o]);
+	}
+	else
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle ordered", "", "The AI commander ordered a %s (%d credits, %d s).", name, cost, g_ord_secs[o]);
+	}
+	return ST_FAC_OK;
+}
+
+/// st_ai_design_count(side): the stock designs and the side's library.
+public nat_ai_design_count(plugin, params)
+{
+	return active() ? lib_count(get_param(1)) : 0;
+}
+
+/// st_ai_design(side, n, name[], len, &chassis, &cost, &have, &queued): design n (1 and up); have: of its chassis, standing or in
+/// production; queued: every order of the side not rolled out. ST_FAC_OK when it could be ordered but for the credits, else why not.
+public nat_ai_design(plugin, params)
+{
+	new side = get_param(1), d[ST_DES_CELLS], name[SF_NAME];
+	if (!active() || !lib_get(side, get_param(2), d, name, charsmax(name)))
+	{
+		return ST_FAC_DESIGN;
+	}
+	new count, tanks, total, queued = 0, fac;
+	side_counts(side, d[ST_DES_CHASSIS], count, tanks, total);
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_side[o] == side)
+		{
+			queued++;
+		}
+	}
+	set_string(3, name, get_param(4));
+	set_param_byref(5, d[ST_DES_CHASSIS]);
+	set_param_byref(6, design_cost(d));
+	set_param_byref(7, count);
+	set_param_byref(8, queued);
+	return order_why(side, d, fac);
+}
+
+/// st_ai_order(side, n): the AI orders design n. ST_FAC_OK, or why not.
+public nat_ai_order(plugin, params)
+{
+	new side = get_param(1), d[ST_DES_CELLS], name[SF_NAME];
+	if (!active() || !lib_get(side, get_param(2), d, name, charsmax(name)))
+	{
+		return ST_FAC_DESIGN;
+	}
+	return ai_buy(side, d, name, 0);
+}
+
+/// st_ai_answer(side, n, answer): the AI answers its side's n-th waiting request (ST_ANSWER_DENY, _APPROVE). 1 when it was answered; an
+/// approval that cannot be built now stays waiting. A refit is turned down: its player pays nothing and may ask a human commander.
+public nat_ai_answer(plugin, params)
+{
+	new side = get_param(1), how = get_param(3);
+	if (!active() || (side != 1 && side != 2) || !st_ai_commander(side))
+	{
+		return 0;
+	}
+	new r = nth_request(side, get_param(2));
+	if (r < 0)
+	{
+		return 0;
+	}
+	new by = g_req_by[r], bool:here = is_user_connected(by) != 0;
+	if (how == ST_ANSWER_DENY || g_req_refit[r])
+	{
+		g_req_used[r] = false;
+		if (here)
+		{
+			st_notify(by, ST_NK_REQUEST, ST_NL_WARN | ST_NF_PERSONAL, 0, "Request denied", "", "The AI commander turned down your request for %s.", g_req_name[r]);
+		}
+		return 1;
+	}
+	new d[ST_DES_CELLS], name[SF_NAME];
+	St_DesignCopy(d, g_req_d[r]);
+	copy(name, charsmax(name), g_req_name[r]);
+	if (ai_buy(side, d, name, here ? by : 0) != ST_FAC_OK)
+	{
+		return 0;
+	}
+	g_req_used[r] = false;
+	return 1;
 }
