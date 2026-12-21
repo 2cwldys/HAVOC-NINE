@@ -320,6 +320,29 @@ stock bool:St_KitApplyNow(bool:alive, bool:armory, bool:lobby, since, window)
 	return since >= 0 && since <= window;
 }
 
+#define ST_APPLY_LATER 0   // saved: it goes on at the next spawn (a note, never a refusal)
+#define ST_APPLY_KIT   1   // the kit he carries is given again now
+#define ST_APPLY_CLASS 2   // the class he picked goes on now, in place (never a kill or a respawn)
+
+/*
+ * What the Apply action (and an Armory) does for a player: picking a class or a kit is saved wherever he stands, alive or dead, and
+ * the ARMORY is how it goes on at once. pending: he has picked a class he does not play yet; kitnow: St_KitApplyNow says a changed kit
+ * goes on now. The dead have it at their next spawn; a picked class goes on only at an Armory (ST_APPLY_CLASS), else at the next
+ * spawn; a kit of the class he plays goes on when St_KitApplyNow says so.
+ */
+stock St_ApplyKind(bool:alive, bool:armory, bool:pending, bool:kitnow)
+{
+	if (!alive)
+	{
+		return ST_APPLY_LATER;
+	}
+	if (pending)
+	{
+		return armory ? ST_APPLY_CLASS : ST_APPLY_LATER;
+	}
+	return kitnow ? ST_APPLY_KIT : ST_APPLY_LATER;
+}
+
 /// Of n spawn points, the usable one with the smallest dist (dist -1: unknown, taken last); -1 when none is usable.
 stock St_NearestSpawn(n, const usable[], const dist[])
 {

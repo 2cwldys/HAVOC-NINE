@@ -1602,8 +1602,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - at your next spawn;
       - at once while you stand at an Armory (or in the base in the lobby);
       - at once at a Barracks only when you have just spawned there (within 5 seconds).
-  * CLASS CHANGE is allowed (unlike today's tsm match lock) at an Armory, or at the next spawn. Class
-    limits still apply (10.5).
+  * CLASS CHANGE is allowed (unlike today's tsm match lock), alive or dead, anywhere: PICKING a class (or a kit option) is
+    saved at once and never refused for want of an Armory ("You are Medic from your next spawn", "You respawn as ..."). The
+    ARMORY is how a living player's loadout changes AT ONCE: standing at an Armory of his side, a picked class goes on in place
+    (tsm_set_class, the class's health, the kit and its tools given again, the model asked again; never a kill, a team change or
+    a respawn), also on walking up to an Armory with a class picked. Away from an Armory the window's Apply row is information
+    ("Next spawn"; clicking it repeats that it is saved). Class limits still apply (10.5).
   * The INVENTORY is separate from ARP and adventure. A player's last kit for each class is saved per
     server, under his havoc9.org id (or his userid if he is not signed in), in the st_loadout vault. It is
     never touched by the ARP inventory, and the ARP inventory is never touched by it.

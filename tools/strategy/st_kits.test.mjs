@@ -42,7 +42,7 @@ const f = (r, col) => K.St_KitField(r, col);
 
 test("the include turns into JavaScript, every rule there", () => {
   for (const name of ["St_KitField", "St_KitClass", "St_KitCount", "St_KitRow", "St_ResearchBit", "St_ResearchHas", "St_KitOpen",
-    "St_KitPick", "St_KitBest", "St_KitWeapon", "St_ClassOpen", "St_OfficerLimit", "St_KitApplyNow", "St_NearestSpawn", "St_SpawnDefault"]) {
+    "St_KitPick", "St_KitBest", "St_KitWeapon", "St_ClassOpen", "St_OfficerLimit", "St_KitApplyNow", "St_ApplyKind", "St_NearestSpawn", "St_SpawnDefault"]) {
     assert.equal(typeof K[name], "function", name);
   }
   assert.equal(K.St_Kit.length, K.ST_KIT_ROWS * K.ST_KIT_W, "ST_KIT_ROWS rows of ST_KIT_W numbers");
@@ -164,6 +164,25 @@ test("when a changed kit goes on at once (10.1)", () => {
   assert.equal(K.St_KitApplyNow(true, false, false, 4000, 5000), true, "just spawned");
   assert.equal(K.St_KitApplyNow(true, false, false, 6000, 5000), false, "spawned too long ago");
   assert.equal(K.St_KitApplyNow(true, false, false, -1, 5000), false, "never spawned");
+});
+
+test("picking a class or kit is never refused; the Armory is how it goes on at once (10.1)", () => {
+  const L = K.ST_APPLY_LATER, KIT = K.ST_APPLY_KIT, CLS = K.ST_APPLY_CLASS;
+  assert.deepEqual([L, KIT, CLS], [0, 1, 2]);
+  // a picked class: saved for the next spawn away from an Armory, put on in place at one
+  assert.equal(K.St_ApplyKind(true, false, true, false), L, "picked, away from an Armory: next spawn");
+  assert.equal(K.St_ApplyKind(true, false, true, true), L, "picked, just spawned: still the next spawn (class is set at a spawn)");
+  assert.equal(K.St_ApplyKind(true, true, true, true), CLS, "picked, at an Armory: now, in place");
+  // the kit of the class he plays: St_KitApplyNow decides
+  assert.equal(K.St_ApplyKind(true, true, false, true), KIT, "kit, at an Armory");
+  assert.equal(K.St_ApplyKind(true, false, false, true), KIT, "kit, just spawned or in the lobby");
+  assert.equal(K.St_ApplyKind(true, false, false, false), L, "kit, away from an Armory: next spawn");
+  // the dead: always at the respawn, whatever else is true
+  for (const armory of [true, false]) for (const pending of [true, false]) for (const kitnow of [true, false]) {
+    assert.equal(K.St_ApplyKind(false, armory, pending, kitnow), L, "dead: respawn");
+  }
+  // the lobby rule is unchanged: St_KitApplyNow feeds kitnow
+  assert.equal(K.St_ApplyKind(true, false, false, K.St_KitApplyNow(true, false, true, 90000, 5000)), KIT, "lobby kit");
 });
 
 test("the spawn screen's default: the last pick, else nearest the front (11.3)", () => {

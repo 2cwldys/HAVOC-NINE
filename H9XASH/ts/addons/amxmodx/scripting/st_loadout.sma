@@ -22,9 +22,13 @@
  * for a count; empty (the default) gives nothing, until the weapons exist.
  *
  * A CHANGED KIT goes on at the next spawn; at once while the player stands at an Armory of his side, before the match is in
- * play, or within st_loadout_spawn_window seconds of his spawn (St_KitApplyNow). A CLASS change goes on at the next spawn (at
- * once when he is dead): the class's speed, height and model are ts_matchmode's, set only as a player spawns. Class caps:
- * st_class_limits (10.5); the Officer's 0 there is one for every 8 players of the biggest side, at most 4.
+ * play, or within st_loadout_spawn_window seconds of his spawn (St_KitApplyNow). PICKING A CLASS (or kit options) works anywhere,
+ * alive or dead, and is never refused for want of an Armory: it is saved and goes on at the next spawn (at once when he is dead).
+ * The ARMORY is how a living player changes his loadout AT ONCE: standing at one of his side, a picked class goes on in place
+ * (class_now: tsm_set_class, his class's health, the kit and its tools given again, the model asked again; nobody is killed or
+ * respawned), as it does when he walks up to an Armory with a class picked. The class's speed, height and perks follow
+ * tsm_class_of at once (ts_matchmode reads it every frame). Class caps: st_class_limits (10.5); the Officer's 0 there is one for
+ * every 8 players of the biggest side, at most 4.
  *
  * THE WINDOW. One H9 VGUI menu (include\h9_vgui.inc: a panel on an H9 game, the same text menu on any other, one menucmd
  * handler for both), opened at death, at spawn (for st_loadout_spawn_window seconds), on walking up to an Armory, and on
@@ -934,6 +938,108 @@ bool:apply_now(id)
 		get_pcvar_num(g_cv_window) * 1000);
 }
 
+/// The class a living player has picked and not yet been put on (0 none).
+pending_class(id)
+{
+	return St_KitClass(g_next_cls[id]) ? g_next_cls[id] : 0;
+}
+
+/// Whether the window's Apply row does something now: the kit of the class he plays goes on at once (apply_now), or the Armory puts his picked class on.
+bool:can_apply(id)
+{
+	return St_ApplyKind(is_user_alive(id) != 0, g_at_armory[id], pending_class(id) != 0,
+		edit_class(id) == player_class(id) && apply_now(id)) != ST_APPLY_LATER;
+}
+
+/// The model asked again, as ts_matchmode sets a class's: writing the key raises the userinfo change its fw_userinfo_post answers with set_class_model for the class now played.
+refresh_model(id)
+{
+	new buf = engfunc(EngFunc_GetInfoKeyBuffer, id);
+	new mdl[32];
+	mdl[0] = EOS;
+	engfunc(EngFunc_InfoKeyValue, buf, "model", mdl, charsmax(mdl));
+	if (mdl[0])
+	{
+		engfunc(EngFunc_SetClientKeyValue, id, buf, "model", mdl);
+	}
+}
+
+/*
+ * A living player at an Armory of his side becomes class c in place (the owner: the Armory is how a loadout changes at once). Never a
+ * kill, a team change or a respawn: tsm_set_class (ts_matchmode's speed, height and perks read it every frame), the class's health,
+ * the kit's weapons and tools given again (give_now: the new class's, with its Medic medpack or Engineer's kit) and its armour,
+ * the model asked again. False when he is not at an Armory, c is not a class to change to, or his side has all of c it may.
+ */
+bool:class_now(id, c)
+{
+	if (!is_user_alive(id) || !g_at_armory[id] || !St_KitClass(c) || c == player_class(id))
+	{
+		return false;
+	}
+	new lim = class_limit(c);
+	if (lim > 0 && !St_ClassOpen(lim, class_taken(c, player_side(id), id), false))
+	{
+		return false;
+	}
+	tsm_set_class(id, c);
+	g_next_cls[id] = 0;
+	set_user_armor(id, 0);
+	new hp = tsm_class_hp(id);
+	if (hp > 0)
+	{
+		set_user_health(id, hp);
+	}
+	give_now(id);
+	if (g_have_medic)
+	{
+		st_medpack_refill(id);
+	}
+	refresh_model(id);
+	return true;
+}
+
+/// What the window's Apply row (and the old menu's) does; says it as a note, never as a refusal.
+apply_request(id, msg[], len)
+{
+	new c = pending_class(id);
+	new kind = St_ApplyKind(is_user_alive(id) != 0, g_at_armory[id], c != 0, edit_class(id) == player_class(id) && apply_now(id));
+	if (!is_user_alive(id))
+	{
+		if (St_KitClass(g_edit_cls[id]) && g_edit_cls[id] != player_class(id))
+		{
+			formatex(msg, len, "Saved: you respawn as %s.", g_class_name[g_edit_cls[id]]);
+		}
+		else
+		{
+			copy(msg, len, "Saved: it goes on when you respawn.");
+		}
+	}
+	else if (kind == ST_APPLY_CLASS)
+	{
+		if (class_now(id, c))
+		{
+			formatex(msg, len, "You are %s now, with your kit on.", g_class_name[c]);
+		}
+		else
+		{
+			formatex(msg, len, "Your side has all the %ss it may: you stay %s.", g_class_name[c], g_class_name[player_class(id)]);
+		}
+	}
+	else if (kind == ST_APPLY_KIT)
+	{
+		give_now(id);
+		copy(msg, len, "Your kit is on.");
+	}
+	else if (c)
+	{
+		formatex(msg, len, "Saved: you are %s from your next spawn (at once at an Armory).", g_class_name[c]);
+	}
+	else
+	{
+		copy(msg, len, "Saved: it goes on at your next spawn (at once at an Armory).");
+	}
+}
+
 /* ---- deaths, the tick ----------------------------------------------------------------------------------- */
 
 public ev_death()
@@ -1093,7 +1199,14 @@ find_armories(Float:arm[3][KIT_ARMORIES * 3], narm[3])
 at_armory(id)
 {
 	new Float:now = get_gametime();
-	if (now >= g_resupply_at[id])
+	new c = pending_class(id);
+	if (c && class_now(id, c))
+	{
+		// a class picked on the way here goes on now: the full re-arm of class_now is the Armory's resupply too
+		g_resupply_at[id] = now + get_pcvar_float(g_cv_resupply);
+		st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: you are %s now, with your kit on.", g_class_name[c]);
+	}
+	else if (now >= g_resupply_at[id])
 	{
 		g_resupply_at[id] = now + get_pcvar_float(g_cv_resupply);
 		give_now(id);
@@ -1438,7 +1551,7 @@ show_main(id, time)
 		len += formatex(text[len], charsmax(text) - len, "\r6. Spawn  %s^n", where);
 	}
 	keys |= (1 << 5);
-	len += formatex(text[len], charsmax(text) - len, "^n\y7. \w%s^n", (is_user_alive(id) && apply_now(id) && cls == playing) ? "Apply now" : "Ready");
+	len += formatex(text[len], charsmax(text) - len, "^n\y7. \w%s^n", can_apply(id) ? "Apply now" : "Ready");
 	keys |= (1 << 6);
 	formatex(text[len], charsmax(text) - len, "^n\y0. \wClose");
 	send_menu(id, keys, text, time, MENU_MAIN, "stkit.main", "Kit and spawn");
@@ -1466,10 +1579,11 @@ public main_key(id, key)
 		}
 		case 6:
 		{
-			if (is_user_alive(id) && apply_now(id) && edit_class(id) == player_class(id))
+			if (is_user_alive(id) && can_apply(id))
 			{
-				give_now(id);
-				st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Kit on", "", "Your kit is on.");
+				new msg[96];
+				apply_request(id, msg, charsmax(msg));
+				st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Kit on", "", "%s", msg);
 			}
 		}
 	}
@@ -1480,7 +1594,7 @@ show_class(id)
 {
 	new side = player_side(id), playing = player_class(id), cls = edit_class(id);
 	new text[512], len = 0, keys = (1 << 9);
-	len += formatex(text[len], charsmax(text) - len, "\yClass^n\dFrom your next spawn^n^n");
+	len += formatex(text[len], charsmax(text) - len, "\yClass^n\dFrom your next spawn, at once at an Armory^n^n");
 	for (new c = 1; c <= ST_KIT_CLASSES; c++)
 	{
 		new lim = class_limit(c);
@@ -1589,7 +1703,14 @@ bool:pick_class(id, c, msg[], len)
 	else
 	{
 		g_next_cls[id] = c;
-		formatex(msg, len, "You are %s from your next spawn.", g_class_name[c]);
+		if (class_now(id, c))
+		{
+			formatex(msg, len, "You are %s now, with your kit on.", g_class_name[c]);
+		}
+		else
+		{
+			formatex(msg, len, "You are %s from your next spawn.", g_class_name[c]);
+		}
 	}
 	return true;
 }
@@ -1670,6 +1791,10 @@ bool:pick_option(id, slot, opt, msg[], len)
 	{
 		give_now(id);
 		copy(msg, len, "Your kit is on.");
+	}
+	else if (cls == pending_class(id) && g_at_armory[id] && class_now(id, cls))
+	{
+		formatex(msg, len, "You are %s now, with your kit on.", g_class_name[cls]);
 	}
 	return true;
 }
@@ -2066,7 +2191,7 @@ public st_menu_build(id, tab, page)
 menu_kit(id)
 {
 	new cls = edit_class(id), side = player_side(id), playing = player_class(id);
-	new bool:now = is_user_alive(id) && apply_now(id) && cls == playing;
+	new bool:now = can_apply(id);
 	new note[34], label[40], tip[96], action[8];
 	if (cls != playing && St_KitClass(playing))
 	{
@@ -2122,8 +2247,8 @@ menu_kit(id)
 	}
 	else
 	{
-		st_menu_row(now ? (STM_ON | STM_GAP) : STM_GAP, "Apply now", now ? "" : "Stand at an Armory",
-			"Changes go on at your next spawn; at once at an Armory, before play, or just after you spawn.", "apply");
+		st_menu_row(now ? (STM_ON | STM_GAP) : STM_GAP, "Apply now", now ? "" : "Next spawn",
+			"Saved. Goes on at once at an Armory, before play, or just after you spawn; else at your next spawn.", "apply");
 	}
 }
 
@@ -2277,15 +2402,8 @@ public st_menu_do(id, tab, page, ent, const action[])
 	}
 	else if (equal(action, "apply"))
 	{
-		if (is_user_alive(id) && apply_now(id) && edit_class(id) == player_class(id))
-		{
-			give_now(id);
-			st_menu_note(id, STM_NOTE_DONE, "Your kit is on.");
-		}
-		else
-		{
-			st_menu_note(id, STM_NOTE_REFUSED, "Stand at an Armory of your side to change it now.");
-		}
+		apply_request(id, msg, charsmax(msg));
+		st_menu_note(id, STM_NOTE_DONE, "%s", msg);
 	}
 	else if (equal(action, "sp", 2))
 	{
