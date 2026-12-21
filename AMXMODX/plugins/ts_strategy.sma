@@ -159,6 +159,7 @@ new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
 new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
 new g_end_winner;        // the decided winner, handed to ts_matchmode after st_end_time (2.5)
 new Float:g_end_at;      // when that hand-off is due
+new g_teamspec_was = -1;   // mp_teamchange_spectate as it was before this map cleared it (see claim)
 new g_mut_was_max = -1, g_mut_was_every = -1;   // msscript's roaming-mutant cvars as they were before this map set them   // the sandstorm timer: the next storm, and the end of the one blowing (0: none)
 new g_cv_foes_out;   // arp_h9_guard_foes
 
@@ -543,6 +544,20 @@ public task_claim()
 		return;
 	}
 	g_active = true;
+	/*
+	 * A team change that does not kill. The game library puts a player who changes team into the observer (a silent death, no death
+	 * message, and a 5 s respawn gate) unless mp_teamchange_spectate is 0. A player's userinfo on this server is full (the client's
+	 * keys leave no room for TS's own "team" key), so TS cannot remember his team and every spawn re-derives it as the team with the
+	 * fewest players, often the spectators'. ts_matchmode's drift check then sends jointeam to put him back, which on a living
+	 * player was this silent kill, over and over. With the cvar at 0 that jointeam corrects the team and leaves him alive.
+	 */
+	new pts = get_cvar_pointer("mp_teamchange_spectate");
+	if (pts)
+	{
+		g_teamspec_was = get_pcvar_num(pts);
+		set_pcvar_num(pts, 0);
+	}
+	register_clcmd("respawn", "cmd_respawn_click");
 	// arp_h9_guard_foes is Apollo RP's (ARP_H9Guards, paused here): made only on a Strategy map, and only when it is not there
 	g_cv_foes_out = get_cvar_pointer("arp_h9_guard_foes");
 	if (!g_cv_foes_out)
@@ -2813,7 +2828,8 @@ public tsm_armed(id)
 		{
 			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your side cannot pay for your respawn (%d credits): you wait.", cost);
 		}
-		user_kill(id, 1);
+		// Not killed again: that silent kill (no death message) looped a player who had been revived anyway. He stays where the
+		// core put him; the side's waves are off while it cannot respawn anyone (respawn_update).
 		g_was_dead[id] = true;
 		respawn_update(side);
 		return;
@@ -3001,8 +3017,37 @@ roaming_mutants()
 	}
 }
 
+/*
+ * The client's own respawn command (the fire button while dead). ts_matchmode lets it respawn a dead player at once, which in
+ * Strategy skipped the wave and its price. In a running match a dead player of a side waits for his side's wave; before it, or
+ * for someone with no side yet (a late joiner), the core's rule stands.
+ */
+public cmd_respawn_click(id)
+{
+	if (!g_active || g_phase != ST_PHASE_PLAY || is_user_alive(id) || is_user_bot(id) || side_of(id) < 1)
+	{
+		return PLUGIN_CONTINUE;
+	}
+	static Float:last[ST_SLOTS];
+	new Float:now = get_gametime();
+	if (now - last[id] > 4.0)
+	{
+		last[id] = now;
+		note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "You respawn with your side's next wave.");
+	}
+	return PLUGIN_HANDLED;
+}
+
 public plugin_end()
 {
+	if (g_teamspec_was >= 0)
+	{
+		new pts = get_cvar_pointer("mp_teamchange_spectate");
+		if (pts)
+		{
+			set_pcvar_num(pts, g_teamspec_was);
+		}
+	}
 	if (g_mut_was_max >= 0)
 	{
 		set_cvar_num("msscript_mutants_match", g_mut_was_max);
