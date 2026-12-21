@@ -20,6 +20,8 @@ WHAT STRATEGY NEEDS
      ts_strategy.amxx    Strategy's own core: the lobby, votes, pools, win check
      st_loadout          kits and the spawn screen        st_build        buildings, research, razing
      st_tools            reads the torch and kit events   st_medic        the medpack
+     st_sentry           the Engineer's sentry turret
+     st_factory          the factory and depot            st_vmod         vehicle models by cvar
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -113,6 +115,21 @@ THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
 VEHICLES AND THE LANCE
   st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
   st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
+  who buys: st_factory_who 0 (anyone of a side orders a library design at his factory; 1: the commander alone, the others .request),
+  st_factory_per_player 1, st_factory_cooldown 45, st_factory_reach 400, st_factory_custom_approve 1, st_factory_refit_approve 1
+  (1: the commander approves a custom design / a dearer refit; 0: the player orders it himself)
+  offered, priced, capped: st_veh_allow "all" (st_veh_allow1 / 2 per side), st_veh_cost_scale 1.0, st_veh_cost_<type> 1.0,
+  st_veh_max_<type> 0 (game's cap; -1 none), st_veh_max_tanks 4. Models: STRATEGY_VEHICLE_MODELS.txt.
+  off switches: st_factory_per_player 0, st_factory_cooldown 0, st_factory_reach 0, st_veh_queue 0, st_veh_request_max 0,
+  st_veh_max 0, st_veh_max_tanks 0, st_veh_max_<type> -1
+  Example, ts\mapconfigs\h9_st_wasteland.cfg (buggies, APCs and artillery only; side 2 may also field tanks, in its own colour):
+    st_veh_allow "buggy apc artillery"
+    st_veh_allow2 "buggy apc artillery tank"
+    st_veh_model_tank2 "models/my/tank_red.mdl"
+    st_factory_custom_approve 0
+    st_factory_per_player 2
+    st_factory_cooldown 0
+    st_veh_cost_scale 0.75
   heat: st_veh_heat_warn 80, st_veh_overheat_time 4, st_veh_throttle_heat 2; stalls: st_veh_stall_time 3
   artillery: st_arty_deploy 6, st_arty_min 2000, st_arty_max 10000, st_arty_damage 300, st_arty_radius 400, st_arty_rate 6
   truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_deploy_reach 300 (deploy aboard or this near it; 0 anywhere), st_truck_vehicle 1 (0: a static truck)

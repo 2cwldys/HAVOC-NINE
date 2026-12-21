@@ -774,6 +774,21 @@ native Float:st_walker_repair(ent, Float:amount);
  */
 native st_vehicle_rearm(ent, Float:share);
 
+/**
+ * Whether a model fits a vehicle type's profile (st_vmod.amxx, library "st_vmod"; docs\strategy\STRATEGY_VEHICLE_MODELS.txt): the bone
+ * controllers, sequences, size and the points the type table puts in the model's space. type is st_vehicles' 1 tank 2 apc 3 truck 4 buggy
+ * 5 arty 6 heli; wreck checks a wreck model. @return 1 when it may be used; reason holds the first misfit (0) or the first warning (1).
+ */
+native st_vmodel_check(const path[], type, bool:wreck, reason[], len);
+
+/**
+ * A design as the server sees it for this player's side (st_factory.amxx): design is the d[ST_DES_CELLS] the St_Design* stocks of
+ * <st_factory> take. cost: its price with the map's multipliers (st_veh_cost_*); secs: its build time; refit: the difference to pay
+ * to refit the vehicle of his last .refit to it (while he is still at it), else -1. @return the ST_DCHK_* verdict (ST_DCHK_CHASSIS
+ * also for a player with no side; cost and secs are 0 then).
+ */
+native st_design_quote(id, const design[], &cost, &secs, &refit);
+
 /** Repairs a vehicle by hp (the hull first, then the most worn armour; a walker's health): a depot's, a script's. 1 when ent was one. */
 native st_vehicle_fix(ent, Float:hp);
 

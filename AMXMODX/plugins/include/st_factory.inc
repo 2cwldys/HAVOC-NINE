@@ -830,7 +830,8 @@ stock bool:St_HasResearch(mask, item)
 #define ST_DCHK_WEIGHT      6    // heavier than the chassis's max weight
 #define ST_DCHK_RESEARCH    7    // a part's research is not finished
 #define ST_DCHK_CUSTOM      8    // st_veh_custom 0 and it is not a stock design
-#define ST_DCHK_COUNT       9
+#define ST_DCHK_MAP         9    // a saved design of a chassis the map does not offer (st_veh_allow): shown as unavailable, never deleted
+#define ST_DCHK_COUNT       10
 
 /*
  * Every rule of a design (8.9.1 to 8.9.4, 8.9.8), checked again by the server whatever the menu showed: mask is the side's finished
@@ -1061,6 +1062,10 @@ stock St_VehOverallCap(most, scale, tier)
 	{
 		t = 0;
 	}
+	if (most <= 0)
+	{
+		return 0;   // st_veh_max 0: no overall cap, whatever st_veh_scale says
+	}
 	return most + scale * t;
 }
 
@@ -1068,33 +1073,28 @@ stock St_VehOverallCap(most, scale, tier)
  * Whether one more of chassis c may be ordered (8.1, 8.9.1): count its own (standing and in the queues, not wrecks), tanks the light,
  * medium and heavy tanks in all, total every vehicle of the side (the truck left out) against overall (St_VehOverallCap).
  */
-stock bool:St_VehCapOk(c, count, tanks, total, overall)
+stock bool:St_VehCapOk(c, count, tanks, total, overall, own = 0, tankcap = ST_TANK_CAP)
 {
 	if (overall > 0 && total >= overall)
 	{
 		return false;
 	}
-	new cap = St_ChassisCap(c);
+	new cap = (own == 0) ? St_ChassisCap(c) : own;   // own (st_veh_max_<key>): 0 the game's cap, more replaces it, below 0 none
 	if (cap > 0 && count >= cap)
 	{
 		return false;
 	}
-	if (St_ChassisTank(c) && tanks >= ST_TANK_CAP)
+	if (tankcap > 0 && St_ChassisTank(c) && tanks >= tankcap)
 	{
 		return false;
 	}
 	return true;
 }
 
-/// Whether a factory's queue (queued orders, the one being built included) takes one more: st_veh_queue (3) waiting besides the one on the line.
+/// Whether a factory's queue (queued orders, the one being built included) takes one more: st_veh_queue (3) waiting besides the one on the line (0: no limit).
 stock bool:St_QueueRoom(queued, most)
 {
-	new m = most;
-	if (m < 1)
-	{
-		m = 1;
-	}
-	return queued < m + 1;
+	return most <= 0 || queued < most + 1;
 }
 
 /// Seconds left of a build begun at start (milliseconds) that takes secs: 0 once done.
@@ -1148,16 +1148,140 @@ stock St_RequestWhy(bool:commander, bool:factory, waiting, most, check)
 	{
 		return ST_REQ_DESIGN;
 	}
-	new m = most;
-	if (m < 1)
-	{
-		m = 1;
-	}
-	if (waiting >= m)
+	if (most > 0 && waiting >= most)
 	{
 		return ST_REQ_WAITING;
 	}
 	return ST_REQ_OK;
+}
+
+// Open buying (st_factory_who 0): why a player who is not the commander may not order a vehicle at the factory now.
+#define ST_OPEN_OK         0
+#define ST_OPEN_FAR        1    // not within reach of a finished factory of his side (or the side has none)
+#define ST_OPEN_MANY       2    // he has st_factory_per_player vehicles ordered or standing already
+#define ST_OPEN_SOON       3    // st_factory_cooldown has not passed since his last order
+
+/// gap: units from the nearest finished factory's walls (-1 none); reach: how near he must be (0: anywhere); have: his vehicles ordered or
+/// standing; per: the most (0: no limit); waitleft: seconds of cooldown left (0 or less: none).
+stock St_OpenBuyWhy(gap, reach, have, per, waitleft)
+{
+	if (gap < 0 || (reach > 0 && gap > reach))
+	{
+		return ST_OPEN_FAR;
+	}
+	if (per > 0 && have >= per)
+	{
+		return ST_OPEN_MANY;
+	}
+	if (waitleft > 0)
+	{
+		return ST_OPEN_SOON;
+	}
+	return ST_OPEN_OK;
+}
+
+/// Whether an open player's purchase must still be asked of the commander: a design that is not in the library (custom) while
+/// st_factory_custom_approve is on, a refit while st_factory_refit_approve is on.
+stock bool:St_OpenNeedsApproval(bool:custom, bool:refit, custom_approve, refit_approve)
+{
+	return (custom && custom_approve != 0) || (refit && refit_approve != 0);
+}
+
+/* ---- which vehicles a map offers (st_veh_allow, st_veh_allow1, st_veh_allow2) ------------------------------------------------------- */
+
+/// Whether two words are the same: both strings end together and every letter is equal (the first is lower case already).
+stock bool:St_VehWordIs(const w[], const k[])
+{
+	new i = 0;
+	while (w[i] && k[i] && w[i] == k[i])
+	{
+		i++;
+	}
+	return w[i] == 0 && k[i] == 0;
+}
+
+/// The chassis a stock key names (ST_CH_*), 0 for none: buggy apc light tank (medium) heavy artillery (arty) walker (mech) transport (heli)
+/// gunship.
+stock St_VehKeyChassis(const w[])
+{
+	if (St_VehWordIs(w, "buggy"))
+	{
+		return ST_CH_BUGGY;
+	}
+	if (St_VehWordIs(w, "apc"))
+	{
+		return ST_CH_APC;
+	}
+	if (St_VehWordIs(w, "light"))
+	{
+		return ST_CH_LIGHT;
+	}
+	if (St_VehWordIs(w, "tank") || St_VehWordIs(w, "medium"))
+	{
+		return ST_CH_MEDIUM;
+	}
+	if (St_VehWordIs(w, "heavy"))
+	{
+		return ST_CH_HEAVY;
+	}
+	if (St_VehWordIs(w, "artillery") || St_VehWordIs(w, "arty"))
+	{
+		return ST_CH_ARTILLERY;
+	}
+	if (St_VehWordIs(w, "walker") || St_VehWordIs(w, "mech"))
+	{
+		return ST_CH_WALKER;
+	}
+	if (St_VehWordIs(w, "transport") || St_VehWordIs(w, "heli"))
+	{
+		return ST_CH_TRANSPORT;
+	}
+	if (St_VehWordIs(w, "gunship"))
+	{
+		return ST_CH_GUNSHIP;
+	}
+	return 0;
+}
+
+/// Whether an allow list offers a chassis. The list is words of the stock keys separated by spaces, commas or semicolons, in any case;
+/// an empty list and the word "all" offer every chassis. A word that is no key offers nothing (and a list of such words offers nothing).
+stock bool:St_VehListAllows(const list[], chassis)
+{
+	new w[16];
+	new i = 0, n = 0;
+	new bool:seen = false;
+	for (;;)
+	{
+		while (list[i] == ' ' || list[i] == ',' || list[i] == ';' || list[i] == 9)
+		{
+			i++;
+		}
+		if (!list[i])
+		{
+			break;
+		}
+		n = 0;
+		while (list[i] && list[i] != ' ' && list[i] != ',' && list[i] != ';' && list[i] != 9)
+		{
+			if (n < 15)
+			{
+				w[n] = (list[i] >= 'A' && list[i] <= 'Z') ? list[i] + 32 : list[i];
+				n++;
+			}
+			i++;
+		}
+		w[n] = 0;
+		if (St_VehWordIs(w, "all"))
+		{
+			return true;
+		}
+		seen = true;
+		if (St_VehKeyChassis(w) == chassis)
+		{
+			return true;
+		}
+	}
+	return !seen;
 }
 
 // What the commander does with a request.

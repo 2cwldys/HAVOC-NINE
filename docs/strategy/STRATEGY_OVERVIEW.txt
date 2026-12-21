@@ -12,6 +12,7 @@ The guides, in the folder docs\strategy:
  * STRATEGY_COMMANDER.txt    for the player who runs a side
  * STRATEGY_BUILDINGS.txt    reference: buildings, barricades
  * STRATEGY_VEHICLES.txt     reference: vehicles, parts, helicopters
+ * STRATEGY_VEHICLE_MODELS.txt  making a vehicle model and swapping it in (modellers, hosts)
  * STRATEGY_RESEARCH.txt     reference: the research tree
  * STRATEGY_ADMIN.txt        for the server owner: setup, cvars, commands, troubleshooting
  * STRATEGY_MAPPING.txt      for the map maker: how to make an h9_st_ map

@@ -155,7 +155,9 @@ before progress and half after. Research stays for the match even if the lab fal
 VEHICLES AND THE FACTORY
 ------------------------
 
-You buy every vehicle at a finished Vehicle Factory (needs a Barracks and a Refinery). The VEHICLES tab, .factory or .vehicles
+By default anyone on your side may buy a stock or saved design at a finished Vehicle Factory (needs a Barracks and a
+Refinery) from your pool; custom designs and dearer refits still need your approval (st_factory_who 1: you alone buy). Click
+a queued order to cancel it, or .cancelorder: the whole price back while it waits, half once begun. The VEHICLES tab, .factory or .vehicles
 opens the factory: the queue with progress, the oldest player request (approve or deny), your designs, the designer.
 
  * BUYING. Pick a design (a stock one such as APC, Tank, Heavy tank, or one saved in your side's library). It is paid at once

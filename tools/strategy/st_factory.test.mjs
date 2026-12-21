@@ -28,6 +28,8 @@ export function toJs(src) {
   t = t.replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, name, args) =>
     "function " + name + "(" + args.split(",").map((a) => a.trim().replace(/^const\s+/, "").replace(/^bool:/, "").replace(/\[\]$/, "")).filter(Boolean).join(", ") + ")");
   t = t.replace(/\bnew (\w+)\[(\w+)\];/g, "let $1 = Array($2).fill(0);");
+  t = t.replace(/'(.)'/g, (m, c) => String(c.charCodeAt(0))).replace(/"([^"]*)"/g, 'S("$1")'); // char literals are codes, strings are zero-ended arrays of them
+  t = "const S = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);\n" + t;
   t = t.replace(/\bnew bool:/g, "let ").replace(/\bnew /g, "let ");
   t = t.replace(/\(([^()]*)\) \/ (\w+)/g, "Math.floor(($1) / $2)");
   if (/[^/*]\/[^/*]/.test(t.replace(/Math\.floor\(\([^()]*\) \/ \w+\)/g, ""))) throw new Error("st_factory.inc divides in a form this test cannot turn");
@@ -49,7 +51,7 @@ test("the include turns into JavaScript, every rule there", () => {
     "St_WeaponNeeds", "St_DesignPlates", "St_DesignWeight", "St_DesignCost", "St_SpeedFactor", "St_DesignTop", "St_DesignHeat", "St_DesignHeatOut",
     "St_DesignOverheat", "St_DesignBuildSecs", "St_DesignArmour", "St_HasResearch", "St_DesignCheck", "St_DesignSame", "St_DesignChanges",
     "St_DesignCopy", "St_DesignSet", "St_StockDesign", "St_StockOf", "St_VehOverallCap", "St_VehCapOk", "St_QueueRoom", "St_BuildLeft", "St_BuildPct",
-    "St_RequestWhy", "St_RequestLives", "St_ReserveAllows", "St_RefitPrice", "St_RefitRefund", "St_RefitNeedsApproval", "St_RefitSecs", "St_RefitAllowed",
+    "St_RequestWhy", "St_OpenBuyWhy", "St_OpenNeedsApproval", "St_VehListAllows", "St_VehKeyChassis", "St_RequestLives", "St_ReserveAllows", "St_RefitPrice", "St_RefitRefund", "St_RefitNeedsApproval", "St_RefitSecs", "St_RefitAllowed",
     "St_TruckDeployWhy", "St_TruckUndeployWhy", "St_TruckReachWhy", "St_TruckStep", "St_TruckHQ", "St_TruckMoves", "St_TruckDriver", "St_VehSeats", "St_VehSeatRole",
     "St_AiSeat", "St_AiSeatOf"]) {
     assert.equal(typeof R[f], "function", f);
@@ -161,21 +163,83 @@ test("caps (8.1, 8.9.1): each chassis's own, four tanks in all (two heavy), the 
   assert.equal(R.St_VehCapOk(R.ST_CH_HEAVY, 2, 2, 4, 12), false, "two heavy tanks");
   assert.equal(R.St_VehCapOk(R.ST_CH_APC, 0, 0, 12, 12), false, "the side's 12");
   assert.equal(R.St_VehCapOk(R.ST_CH_APC, 0, 0, 12, 0), true, "no overall cap");
+  assert.equal(R.St_VehOverallCap(0, 4, 2), 0, "st_veh_max 0 is off, whatever the players add");
+  assert.equal(R.St_VehCapOk(R.ST_CH_APC, 2, 0, 2, 12, 3), true, "st_veh_max_apc 3 replaces the game's two");
+  assert.equal(R.St_VehCapOk(R.ST_CH_APC, 1, 0, 1, 12, 1), false, "st_veh_max_apc 1 lowers it");
+  assert.equal(R.St_VehCapOk(R.ST_CH_APC, 9, 0, 9, 12, -1), true, "-1: no cap of the type");
+  assert.equal(R.St_VehCapOk(R.ST_CH_LIGHT, 0, 4, 5, 12, 0, 0), true, "st_veh_max_tanks 0: no tank cap");
+  assert.equal(R.St_VehCapOk(R.ST_CH_LIGHT, 0, 4, 5, 12, 0, 6), true);
 });
 
 test("the queue (8.2): one on the line and st_veh_queue waiting", () => {
   assert.equal(R.St_QueueRoom(0, 3), true);
   assert.equal(R.St_QueueRoom(3, 3), true, "the one being built and two waiting: room for a third");
   assert.equal(R.St_QueueRoom(4, 3), false);
-  assert.equal(R.St_QueueRoom(1, 0), true, "st_veh_queue 0 is read as 1: one waiting at least");
-  assert.equal(R.St_QueueRoom(2, 0), false);
+  assert.equal(R.St_QueueRoom(47, 0), true, "st_veh_queue 0: no limit");
   assert.equal(R.St_QueueRoom(1, 1), true);
+});
+
+const cells = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+test("which vehicles a map offers (st_veh_allow): stock keys in any case, split by space, comma or semicolon; empty or all offers every chassis", () => {
+  const A = (list, c) => R.St_VehListAllows(cells(list), c);
+  for (const c of [R.ST_CH_BUGGY, R.ST_CH_APC, R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY, R.ST_CH_ARTILLERY, R.ST_CH_WALKER, R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP]) {
+    assert.equal(A("", c), true, "an empty list offers all");
+    assert.equal(A("   ", c), true, "so does one of blanks");
+    assert.equal(A("all", c), true);
+    assert.equal(A("buggy ALL", c), true, "all anywhere in it, any case");
+  }
+  assert.equal(A("buggy apc artillery", R.ST_CH_BUGGY), true);
+  assert.equal(A("buggy apc artillery", R.ST_CH_ARTILLERY), true);
+  assert.equal(A("buggy apc artillery", R.ST_CH_MEDIUM), false, "a tank is not on that map");
+  assert.equal(A("Buggy,APC;Artillery", R.ST_CH_APC), true, "separators and case");
+  assert.equal(A("tank", R.ST_CH_MEDIUM), true, "tank is the medium chassis");
+  assert.equal(A("medium", R.ST_CH_MEDIUM), true);
+  assert.equal(A("tank", R.ST_CH_LIGHT), false, "light is its own key");
+  assert.equal(A("light heavy", R.ST_CH_HEAVY), true);
+  assert.equal(A("arty mech heli", R.ST_CH_ARTILLERY), true, "the short names");
+  assert.equal(A("arty mech heli", R.ST_CH_WALKER), true);
+  assert.equal(A("arty mech heli", R.ST_CH_TRANSPORT), true);
+  assert.equal(A("gunship", R.ST_CH_GUNSHIP), true);
+  assert.equal(A("gunship", R.ST_CH_TRANSPORT), false);
+  assert.equal(A("nonsense", R.ST_CH_BUGGY), false, "a list of words that are no key offers nothing");
+  assert.equal(A("nonsense buggy", R.ST_CH_BUGGY), true, "an unknown word does not spoil the others");
+  assert.equal(A("walkers", R.ST_CH_WALKER), false, "keys are whole words");
+  assert.equal(A("buggyapc", R.ST_CH_BUGGY), false);
+  assert.equal(R.St_VehKeyChassis(cells("apc")), R.ST_CH_APC);
+  assert.equal(R.St_VehKeyChassis(cells("zzz")), 0);
+  assert.equal(A("tank" + " ".repeat(40) + "buggy", R.ST_CH_BUGGY), true, "long gaps do not matter");
+  assert.equal(A("averyveryverylongunknownwordhere buggy", R.ST_CH_BUGGY), true, "a long word is cut, not overrun");
+});
+
+test("open buying (st_factory_who 0): at the factory, under the per-player cap, after the cooldown", () => {
+  assert.equal(R.St_OpenBuyWhy(100, 400, 0, 1, 0), R.ST_OPEN_OK);
+  assert.equal(R.St_OpenBuyWhy(400, 400, 0, 1, 0), R.ST_OPEN_OK, "at the edge of the reach");
+  assert.equal(R.St_OpenBuyWhy(401, 400, 0, 1, 0), R.ST_OPEN_FAR);
+  assert.equal(R.St_OpenBuyWhy(-1, 400, 0, 1, 0), R.ST_OPEN_FAR, "no finished factory");
+  assert.equal(R.St_OpenBuyWhy(0, 400, 1, 1, 0), R.ST_OPEN_MANY, "st_factory_per_player 1");
+  assert.equal(R.St_OpenBuyWhy(0, 400, 1, 2, 0), R.ST_OPEN_OK);
+  assert.equal(R.St_OpenBuyWhy(0, 400, 9, 0, 0), R.ST_OPEN_OK, "st_factory_per_player 0: no limit");
+  assert.equal(R.St_OpenBuyWhy(9000, 0, 0, 1, 0), R.ST_OPEN_OK, "st_factory_reach 0: anywhere");
+  assert.equal(R.St_OpenBuyWhy(-1, 0, 0, 1, 0), R.ST_OPEN_FAR, "a side with no factory is refused even then");
+  assert.equal(R.St_OpenBuyWhy(0, 400, 0, 1, 12), R.ST_OPEN_SOON, "the cooldown");
+  assert.equal(R.St_OpenBuyWhy(0, 400, 0, 1, 0), R.ST_OPEN_OK);
+});
+
+test("open buying's approvals: custom designs and refits ask the commander unless their cvar is 0", () => {
+  assert.equal(R.St_OpenNeedsApproval(false, false, 1, 1), false, "a library design never does");
+  assert.equal(R.St_OpenNeedsApproval(true, false, 1, 1), true);
+  assert.equal(R.St_OpenNeedsApproval(true, false, 0, 1), false, "st_factory_custom_approve 0");
+  assert.equal(R.St_OpenNeedsApproval(false, true, 1, 1), true);
+  assert.equal(R.St_OpenNeedsApproval(false, true, 1, 0), false, "st_factory_refit_approve 0");
+  assert.equal(R.St_OpenNeedsApproval(true, true, 1, 0), true, "a refit to a custom design needs both off");
+  assert.equal(R.St_OpenNeedsApproval(true, true, 0, 0), false);
 });
 
 test("requests (8.2, 8.9.8): one waiting a player, a design that passes, a factory; the reservation lapses", () => {
   assert.equal(R.St_RequestWhy(false, true, 0, 1, R.ST_DCHK_OK), R.ST_REQ_OK);
   assert.equal(R.St_RequestWhy(false, true, 1, 1, R.ST_DCHK_OK), R.ST_REQ_WAITING, "st_veh_request_max 1");
   assert.equal(R.St_RequestWhy(false, true, 1, 2, R.ST_DCHK_OK), R.ST_REQ_OK);
+  assert.equal(R.St_RequestWhy(false, true, 9, 0, R.ST_DCHK_OK), R.ST_REQ_OK, "st_veh_request_max 0: no limit");
   assert.equal(R.St_RequestWhy(false, true, 0, 1, R.ST_DCHK_WEIGHT), R.ST_REQ_DESIGN);
   assert.equal(R.St_RequestWhy(false, false, 0, 1, R.ST_DCHK_OK), R.ST_REQ_NOFACTORY);
   assert.equal(R.St_RequestWhy(true, true, 0, 1, R.ST_DCHK_OK), R.ST_REQ_COMMANDER, "the commander orders");

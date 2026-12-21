@@ -691,7 +691,29 @@ guesses.
     stays for 60 seconds.
 
 8.2 Ordering, delivery and ownership
-  * Only the commander buys vehicles (SETTLED: confirmed by the owner). He orders them at a
+  * WHO BUYS (the owner, 2026-12-21: "anyone can be able to use the vehicle factories and such, a cvar can set it to if its
+    commander only"): st_factory_who 0 (the default) lets ANYONE of a side order a design of the library (the stock designs and
+    the commander's saved ones) at his side's finished Vehicle Factory himself: he stands within st_factory_reach (400) units of
+    its walls and uses the factory's E menu ("Order a vehicle"), .factory or .request <design> (the window's Team tab list, the
+    old menu). The pool pays on the commander's terms (in play, never below st_respawn_reserve) and an EMPTY CHAIR DOES NOT STOP
+    IT (the core's st_pool_spend refuses everyone then: an open order spends through st_pool_add after the same check). The side
+    is told who ordered what ("Name ordered a Tank (N credits, S s)"), and the vehicle is held for him st_veh_reserve seconds.
+    Against draining the pool: a player may have st_factory_per_player (1) of his orders queued or his vehicles standing at once,
+    and waits st_factory_cooldown (45) seconds between orders. The commander cancels any queued order: a click on its row of the
+    Vehicles tab's queue, or .cancelorder (the newest not yet begun): the whole price back while it waits, half once the factory
+    has begun it, and its player may order again at once. st_factory_who 1 is the old rule: the commander alone buys, the others
+    .request and he approves (the rows below).
+  * APPROVALS, with st_factory_who 0: a CUSTOM design (made in the Designer, not saved in the library) and a DEARER REFIT are
+    REQUESTS the commander answers while st_factory_custom_approve / st_factory_refit_approve are 1 (the default). At 0 the player
+    orders or pays for it himself under the same checks as a stock order (design and research, allow list, caps, price, reserve,
+    reach, cooldown). A refit makes no new vehicle, so st_factory_per_player does not count for it, and its reach is to a factory
+    or a Repair Depot. A refit to a custom design needs both at 0. A cheaper refit starts at once for anyone, as before. Saving and
+    deleting designs is always the commander's, and the commander's own orders are never limited.
+  * EVERY LIMIT OFF: st_factory_per_player 0, st_factory_cooldown 0, st_factory_reach 0 (anywhere), st_veh_queue 0,
+    st_veh_request_max 0, and 8.10.12's caps. All are read at each order, so they change live; a mapconfig
+    (ts\mapconfigs\<map>.cfg) sets any of them for one map. Other commander-only powers are untouched (placing and razing
+    buildings, research, the truck, approving requests).
+  * Commander ordering: he orders them at a
     factory or helipad, from the RTS view or the M1 menu.
   * A player can REQUEST a vehicle with .request <type> at a factory terminal or from the M map. The request
     shows in the commander's queue with a one-click Approve (SETTLED). Approving charges the pool.
@@ -1421,6 +1443,20 @@ guesses.
     for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair (st_api.inc); st_vehicles'
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
+8.10.12 As built: which vehicles a map offers, their price, caps and models
+  * OFFERED: st_veh_allow is a list of words (buggy apc light tank heavy artillery transport gunship walker; "all" or empty:
+    every type); st_veh_allow1 / st_veh_allow2, when not empty, replace it for that side. A type not listed is hidden from the
+    factory's lists, the Designer and requests; a saved design of it shows as unavailable and stays in the library.
+  * PRICE: every design's price times st_veh_cost_scale times st_veh_cost_<type> (the same words). Refits are priced from the
+    same numbers.
+  * CAPS: st_veh_max_<type> 0 keeps the game's cap (8.1), a number replaces it, -1 removes it. st_veh_max_tanks (4) holds the
+    three tank types together; st_veh_max and st_veh_scale the side's total. 0 switches either off. At most 64 vehicles and
+    wrecks exist at once whatever the caps say.
+  * MODELS (st_vmod.amxx): st_veh_model_<type> and st_veh_wreck_<type>, with 1 or 2 after the type for one side. Named in
+    ts_strategy.cfg or the map's mapconfig when the map loads, each is checked against the type's profile and precached; one that
+    fails is logged and the stock model stays. docs\strategy\STRATEGY_VEHICLE_MODELS.txt is the guide.
+
+
 8.11 As built: the helicopter's flight (M4's feasibility spike)
   A helicopter flies in this engine and this mod: reTS's h9_veh_heli, type 6, a STAND-IN transport (a box
   model with a main and a tail rotor bone; six seats: 1 Pilot, 2 Co-pilot, 3-4 Door gunners, 5-6
@@ -1590,8 +1626,6 @@ guesses.
   as the cannon's shell fired along the nose, heat and ammunition from M3's item 4, and an answer on the
   ground: the tank commander's MG and the MG tower are what could reach it today (untried); a guided
   missile is the open design question.
-
-
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
@@ -2929,9 +2963,20 @@ countdown.
                                       cvars.
 
 18.6 Vehicles, the Lance
-  st_veh_max                   12     vehicles per side, before player tiers                          live
+  st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
   st_veh_scale                 4      more vehicles for each player tier                              live
-  st_veh_queue                 3      orders a factory holds                                          live
+  st_veh_queue                 3      orders a factory holds besides the one it builds (0 no limit)   live
+  st_factory_who               0      0: anyone of a side orders at his factory; 1: commander alone   live
+  st_factory_per_player        1      vehicles one player may have ordered or standing (0 no limit)   live
+  st_factory_cooldown          45     seconds between one player's orders (0 none)                    live
+  st_factory_reach             400    units from the factory's walls an open order is made (0 any)    live
+  st_factory_custom_approve    1      1: the commander approves an open player's custom design        live
+  st_factory_refit_approve     1      1: the commander approves an open player's dearer refit         live
+  st_veh_allow                 all    vehicle types a map offers; st_veh_allow1 / 2: one side's       live
+  st_veh_cost_scale            1.0    every price times this; st_veh_cost_<type> for one type         live
+  st_veh_max_<type>            0      a side's cap on one type: 0 the game's, -1 none                 live
+  st_veh_max_tanks             4      light, medium and heavy tanks in all (0 no limit)               live
+  st_veh_model_<type>[1|2]     ""     a type's model; st_veh_wreck_<type>[1|2] its wreck              map start
   st_veh_reserve               30     seconds a requested vehicle is kept for its requester           live
   st_veh_steal                 0      1: the enemy may enter a side's vehicles                        live
   st_vehicles                  1      0: the plugins spawn and track no vehicle (8.10)                live
@@ -2942,7 +2987,7 @@ countdown.
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live
   st_veh_heavy_max             2      heavy tanks per side, inside the tank cap of 4                  live
   st_veh_build_slot            3      extra build seconds for each filled weapon slot                 live
-  st_veh_request_max           1      vehicle requests one player may have waiting                    live
+  st_veh_request_max           1      vehicle requests one player may have waiting (0 no limit)       live
   st_design_max                16     saved designs per side, besides the stock designs               live
   st_plate_cost                10     credits an armour plate costs                                   live
   st_plate_weight              0.5    tons an armour plate weighs                                     live

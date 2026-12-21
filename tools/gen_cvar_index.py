@@ -549,6 +549,15 @@ def live(source):
     return re.sub(r'"(?:\^.|[^"\n])*"|/\*.*?\*/|//[^\n]*', lambda m: m.group(0) if m.group(0)[0] == '"' else " ", source, flags=re.S)
 
 
+# cvars registered under a name made at run time (formatex), which REGISTER cannot see: plugin -> (names, default)
+_CHASSIS = ("buggy", "apc", "light", "tank", "heavy", "artillery", "walker", "transport", "gunship")
+FAMILIES = {
+    "st_factory": [(["st_veh_cost_" + k for k in _CHASSIS], "1.0"), (["st_veh_max_" + k for k in _CHASSIS], "0")],
+    "st_vmod": [(["st_veh_%s_%s%s" % (k, t, side) for t in ("tank", "apc", "truck", "buggy", "arty", "heli")
+                  for k in ("model", "wreck") for side in ("", "1", "2")], "")],
+}
+
+
 def plugin_sources():
     """(group, plugin name, path): the H9 plugins in src/, then Apollo RP's base scripts and each extra's."""
     out = [("H9 plugins", p.stem, p) for p in tracked("src/*.sma") if p.stem not in STOCK]
@@ -577,6 +586,9 @@ def plugin_cvars():
                 found.setdefault(m.group(1), m.group(2))
             elif m.group(3) in defines:
                 found.setdefault(m.group(1), defines[m.group(3)])
+        for names, default in FAMILIES.get(plugin, []):
+            for name in names:
+                found.setdefault(name, default)
         if not found:
             continue
         rows = []

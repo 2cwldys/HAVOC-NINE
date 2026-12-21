@@ -716,23 +716,52 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_factory
 
-`src/st_factory.sma`. Config: `ts_strategy.cfg`. 16 cvars.
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 45 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_depot_repair` | `50` | hp a second a Repair Depot repairs a vehicle of its side on its pad |
 | `st_design_max` | `16` | saved designs a side's library holds (configs\strategy\designs.ini; at most 16) |
 | `st_factory` | `1` | 0: no factory work, requests or refits |
+| `st_factory_cooldown` | `45` | seconds between one player's orders; 0 none |
+| `st_factory_custom_approve` | `1` | 1: the commander approves an open player's custom design; 0 ordered directly |
+| `st_factory_per_player` | `1` | vehicles one player may have ordered or standing (open buying); 0 no limit |
+| `st_factory_reach` | `400` | units from a factory's walls an open order is made within; 0 anywhere |
+| `st_factory_refit_approve` | `1` | 1: the commander approves an open player's dearer refit; 0 paid directly |
+| `st_factory_who` | `0` | 0: anyone of a side orders a library design at his factory, paid from the pool; 1: the commander alone |
 | `st_refit_part_time` | `2` | and this many more a changed engine, weapon or facing |
 | `st_refit_refund` | `0.5` | share of a cheaper refit's difference given back to the pool |
 | `st_refit_time` | `10` | seconds a refit takes |
 | `st_truck_rebuild_cost` | `2000` | a new command truck (st_win_truck 0) |
 | `st_truck_rebuild_time` | `120` | and its build seconds |
+| `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker) |
+| `st_veh_allow1` | (empty) | side 1's own list; empty: st_veh_allow |
+| `st_veh_allow2` | (empty) | side 2's own list; empty: st_veh_allow |
 | `st_veh_build_slot` | `3` | build seconds added for each filled weapon slot |
+| `st_veh_cost_apc` | `1.0` | the price of the apc times this |
+| `st_veh_cost_artillery` | `1.0` | the price of the artillery times this |
+| `st_veh_cost_buggy` | `1.0` | the price of the buggy times this |
+| `st_veh_cost_gunship` | `1.0` | the price of the gunship times this |
+| `st_veh_cost_heavy` | `1.0` | the price of the heavy times this |
+| `st_veh_cost_light` | `1.0` | the price of the light times this |
+| `st_veh_cost_scale` | `1.0` | every design's price times this |
+| `st_veh_cost_tank` | `1.0` | the price of the tank times this |
+| `st_veh_cost_transport` | `1.0` | the price of the transport times this |
+| `st_veh_cost_walker` | `1.0` | the price of the walker times this |
 | `st_veh_custom` | `1` | 0: the stock designs only (8.9) |
-| `st_veh_max` | `12` | vehicles a side may have standing (the truck and wrecks not counted) |
-| `st_veh_queue` | `3` | orders waiting in a factory besides the one it builds |
-| `st_veh_request_max` | `1` | requests one player may have waiting |
+| `st_veh_max` | `12` | vehicles a side may have standing (the truck and wrecks not counted); 0 no total |
+| `st_veh_max_apc` | `0` | a side's cap on the apc: 0 the game's, -1 none |
+| `st_veh_max_artillery` | `0` | a side's cap on the artillery: 0 the game's, -1 none |
+| `st_veh_max_buggy` | `0` | a side's cap on the buggy: 0 the game's, -1 none |
+| `st_veh_max_gunship` | `0` | a side's cap on the gunship: 0 the game's, -1 none |
+| `st_veh_max_heavy` | `0` | a side's cap on the heavy: 0 the game's, -1 none |
+| `st_veh_max_light` | `0` | a side's cap on the light: 0 the game's, -1 none |
+| `st_veh_max_tank` | `0` | a side's cap on the tank: 0 the game's, -1 none |
+| `st_veh_max_tanks` | `4` | light, medium and heavy tanks a side in all; 0 no limit |
+| `st_veh_max_transport` | `0` | a side's cap on the transport: 0 the game's, -1 none |
+| `st_veh_max_walker` | `0` | a side's cap on the walker: 0 the game's, -1 none |
+| `st_veh_queue` | `3` | orders waiting in a factory besides the one it builds; 0 no limit |
+| `st_veh_request_max` | `1` | requests one player may have waiting; 0 no limit |
 | `st_veh_request_time` | `120` | seconds a request waits for the commander (0 for ever) |
 | `st_veh_reserve` | `30` | seconds a requested vehicle is kept for its requester |
 | `st_veh_scale` | `4` | and this many more for every tier of tsm_scale_players |
@@ -926,6 +955,49 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_throttle_heat` | `2` | heat a second full throttle makes (a Performance engine's twice) |
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
+
+#### st_vmod
+
+`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 36 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_veh_model_apc` | (empty) | the apc's model, both sides |
+| `st_veh_model_apc1` | (empty) | the apc's model, side 1 alone |
+| `st_veh_model_apc2` | (empty) | the apc's model, side 2 alone |
+| `st_veh_model_arty` | (empty) | the arty's model, both sides |
+| `st_veh_model_arty1` | (empty) | the arty's model, side 1 alone |
+| `st_veh_model_arty2` | (empty) | the arty's model, side 2 alone |
+| `st_veh_model_buggy` | (empty) | the buggy's model, both sides |
+| `st_veh_model_buggy1` | (empty) | the buggy's model, side 1 alone |
+| `st_veh_model_buggy2` | (empty) | the buggy's model, side 2 alone |
+| `st_veh_model_heli` | (empty) | the heli's model, both sides |
+| `st_veh_model_heli1` | (empty) | the heli's model, side 1 alone |
+| `st_veh_model_heli2` | (empty) | the heli's model, side 2 alone |
+| `st_veh_model_tank` | (empty) | the tank's model, both sides |
+| `st_veh_model_tank1` | (empty) | the tank's model, side 1 alone |
+| `st_veh_model_tank2` | (empty) | the tank's model, side 2 alone |
+| `st_veh_model_truck` | (empty) | the truck's model, both sides |
+| `st_veh_model_truck1` | (empty) | the truck's model, side 1 alone |
+| `st_veh_model_truck2` | (empty) | the truck's model, side 2 alone |
+| `st_veh_wreck_apc` | (empty) | the apc's wreck model, both sides |
+| `st_veh_wreck_apc1` | (empty) | the apc's wreck model, side 1 alone |
+| `st_veh_wreck_apc2` | (empty) | the apc's wreck model, side 2 alone |
+| `st_veh_wreck_arty` | (empty) | the arty's wreck model, both sides |
+| `st_veh_wreck_arty1` | (empty) | the arty's wreck model, side 1 alone |
+| `st_veh_wreck_arty2` | (empty) | the arty's wreck model, side 2 alone |
+| `st_veh_wreck_buggy` | (empty) | the buggy's wreck model, both sides |
+| `st_veh_wreck_buggy1` | (empty) | the buggy's wreck model, side 1 alone |
+| `st_veh_wreck_buggy2` | (empty) | the buggy's wreck model, side 2 alone |
+| `st_veh_wreck_heli` | (empty) | the heli's wreck model, both sides |
+| `st_veh_wreck_heli1` | (empty) | the heli's wreck model, side 1 alone |
+| `st_veh_wreck_heli2` | (empty) | the heli's wreck model, side 2 alone |
+| `st_veh_wreck_tank` | (empty) | the tank's wreck model, both sides |
+| `st_veh_wreck_tank1` | (empty) | the tank's wreck model, side 1 alone |
+| `st_veh_wreck_tank2` | (empty) | the tank's wreck model, side 2 alone |
+| `st_veh_wreck_truck` | (empty) | the truck's wreck model, both sides |
+| `st_veh_wreck_truck1` | (empty) | the truck's wreck model, side 1 alone |
+| `st_veh_wreck_truck2` | (empty) | the truck's wreck model, side 2 alone |
 
 #### st_zones
 

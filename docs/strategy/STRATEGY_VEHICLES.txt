@@ -35,9 +35,11 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
   Command truck the HQ on wheels          driver (commander); gunner (ring MG);  8000    350   free  1    the side's
                                           2 passengers; command seat
 
-  * The tank cap is 4 in all across light, medium and heavy tanks; 2 of them may be heavy (st_veh_heavy_max).
+  * The tank cap is 4 in all across light, medium and heavy tanks (st_veh_max_tanks); 2 of them may be heavy.
   Every side also has an overall cap: 12 vehicles (st_veh_max) plus 4 (st_veh_scale) for each player tier; wrecks do not count,
   queued orders do, the command truck does not.
+
+A model of your own for a vehicle: STRATEGY_VEHICLE_MODELS.txt.
 
 What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
 and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter and Gunship are NOT
@@ -175,6 +177,10 @@ HEAT, AMMUNITION, STALLS, WEAPON GROUPS
    turns every 1.2 seconds and catches 50% of the time (more on a sound hull).
  * WEAPON GROUPS. In a seat with two guns, F picks what attack fires: the first, the second, or both. (The rules sheet's designer groups and a third
    bind, +h9_vgroup3, are NOT BUILT: the bind is not in the game code.)
+ * WHO BUYS. Anyone of a side orders a stock or saved design at his side's Vehicle Factory (stand by it; its E menu,
+   .factory or .request <design>); the side's pool pays. A custom design or a dearer refit needs the commander's approval.
+   A player has 1 open order or vehicle at a time and waits 45 seconds between orders. A host can change all of this, limit
+   which vehicles a map offers, their prices, caps and models (STRATEGY_ADMIN.txt, STRATEGY_VEHICLE_MODELS.txt).
  * REFITS. A stopped vehicle on a depot or factory pad can be refitted to another design of the same chassis. Cost is the
    difference; cheaper refits refund half. Takes 10 seconds plus 2 per changed part, rearms the vehicle, and does not keep
    damage yet.

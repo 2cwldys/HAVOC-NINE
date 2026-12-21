@@ -2,7 +2,7 @@
  * st_factory.sma -- STRATEGY: the Vehicle Factory's work (docs\STRATEGY.txt 8.1, 8.2, 8.9; M3, second pass), on the mode's core
  * (ts_strategy), st_build (the Vehicle Factory and the Repair and Refit Depot are its buildings) and st_vehicles (the vehicles).
  *
- * THE FACTORY. Only the commander buys (8.2): from his menu (.factory, st_factory, the build menu's "Research, vehicles, truck..."), he
+ * THE FACTORY. Who buys is st_factory_who's (8.2; 1: the commander alone). The commander buys from his menu (.factory, st_factory, the build menu's "Research, vehicles, truck..."), he
  * picks a design of his side's LIBRARY (the stock designs of 8.9.7 that have a vehicle yet, and the side's saved ones) and it is paid
  * from the pool at once through st_pool_spend (the commander only, never below st_respawn_reserve, nothing while the chair is empty).
  * It goes into the queue of the side's finished factory with the least in it: each builds one at a time, st_veh_queue waiting besides,
@@ -89,7 +89,7 @@ new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "T
 new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship", "walker" };
 new const g_dchk[ST_DCHK_COUNT][] = { "it can be built", "no vehicle of that chassis yet", "no such engine", "too many plates on a facing",
 	"a weapon does not fit its slot", "no such weapon", "too heavy for the chassis", "its research is not finished",
-	"only the stock designs (st_veh_custom 0)" };
+	"only the stock designs (st_veh_custom 0)", "this map does not offer that vehicle (st_veh_allow)" };
 new const g_res_short[14][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions", "Reinforced Barricades",
 	"Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons", "Orbital Lance", "Heavy Hull" };
 
@@ -99,6 +99,9 @@ new g_cv_on, g_cv_custom, g_cv_max, g_cv_scale, g_cv_queue, g_cv_reserve, g_cv_s
 new g_cv_refit_time, g_cv_refit_part, g_cv_refit_refund, g_cv_depot, g_cv_truck_cost, g_cv_truck_time;
 new g_cv_rearm; // st_vehicles' st_veh_rearm: percent of a full load a second a depot's or a factory's pad gives (8.9.4)
 new g_cv_tiers, g_cv_win_truck;
+new g_cv_who, g_cv_per, g_cv_cool, g_cv_reach, g_cv_cust_ok, g_cv_refit_ok, g_cv_tankcap;
+new g_cv_allow, g_cv_allow1, g_cv_allow2, g_cv_cscale;   // which vehicles a map offers (st_veh_allow, _1, _2), and the price of all
+new g_cv_ccost[ST_CHASSIS + 1], g_cv_ccap[ST_CHASSIS + 1];   // a chassis's price multiplier (st_veh_cost_<key>) and its cap a side (st_veh_max_<key>)   // open buying (8.2): st_factory_who, _per_player, _cooldown, _reach
 new g_fw_requested, g_fw_built;
 
 // The library: saved designs a side (the stock ones are include\st_factory.inc's).
@@ -113,6 +116,7 @@ new g_ord_fac[SF_ORD];
 new g_ord_d[SF_ORD][ST_DES_CELLS];
 new g_ord_name[SF_ORD][SF_NAME];
 new g_ord_for[SF_ORD];          // the requester, 0 the commander's own
+new g_ord_by[SF_ORD];           // the player who paid for it with st_factory_who 0 (open buying), else 0
 new g_ord_cost[SF_ORD];
 new Float:g_ord_start[SF_ORD];  // 0: waiting
 new g_ord_secs[SF_ORD];
@@ -137,6 +141,8 @@ new g_bv_side[SF_BUILT];
 new g_bv_d[SF_BUILT][ST_DES_CELLS];
 new g_bv_name[SF_BUILT][SF_NAME];
 new g_bv_owner[SF_BUILT];
+new g_bv_by[SF_BUILT];          // the player who ordered it by open buying (st_factory_who 0): counts against his st_factory_per_player while it stands
+new Float:g_last_buy[33];       // when each player last ordered one by open buying
 new Float:g_bv_until[SF_BUILT];
 new bool:g_bv_dead[SF_BUILT];
 new Float:g_bv_refit_end[SF_BUILT];   // 0: no refit under way
@@ -161,6 +167,7 @@ public plugin_natives()
 	register_native("st_request_count", "nat_request_count");
 	register_native("st_request_info", "nat_request_info");
 	register_native("st_request_answer", "nat_request_answer");
+	register_native("st_design_quote", "nat_design_quote");
 }
 
 public native_filter(const name[], index, trap)
@@ -200,6 +207,31 @@ public plugin_init()
 	g_cv_depot       = register_cvar("st_depot_repair",        "50");    // hp a second a depot repairs a vehicle on its pad
 	g_cv_truck_cost  = register_cvar("st_truck_rebuild_cost",  "2000");  // a new command truck (st_win_truck 0)
 	g_cv_truck_time  = register_cvar("st_truck_rebuild_time",  "120");   // and its build seconds
+	// WHO BUYS (8.2): 0 anyone of the side orders a library design at his side's finished factory himself, paid from the pool; 1 the commander
+	// alone (the others .request and he approves). A host's ts\mapconfigs\<map>.cfg may set it; it is read at every order.
+	g_cv_who         = register_cvar("st_factory_who",         "0");
+	g_cv_per         = register_cvar("st_factory_per_player",  "1");     // vehicles one player may have queued or standing, ordered by open buying; 0 no limit
+	g_cv_cool        = register_cvar("st_factory_cooldown",    "45");    // seconds before the same player may order again; 0 none
+	g_cv_reach       = register_cvar("st_factory_reach",       "400");   // units from a finished factory's walls an open order is made within; 0 anywhere
+	g_cv_cust_ok     = register_cvar("st_factory_custom_approve", "1");  // open buying: 1 a design not in the library is still a request; 0 ordered like a stock one
+	g_cv_refit_ok    = register_cvar("st_factory_refit_approve",  "1");  // open buying: 1 a dearer refit is still a request; 0 the player pays it from the pool
+	g_cv_tankcap     = register_cvar("st_veh_max_tanks",       "4");     // light, medium and heavy tanks a side in all; 0 no limit
+	// WHICH VEHICLES A MAP OFFERS (8.10.12): stock keys buggy apc light tank heavy artillery transport gunship walker, separated by spaces; empty
+	// or "all" offers every type. st_veh_allow1 / st_veh_allow2 override it for one side when they are not empty. What is not listed is hidden
+	// from the factory's lists, the designer and the requests; a saved design of it shows as unavailable and stays in the library.
+	g_cv_allow       = register_cvar("st_veh_allow",           "all");
+	g_cv_allow1      = register_cvar("st_veh_allow1",          "");
+	g_cv_allow2      = register_cvar("st_veh_allow2",          "");
+	g_cv_cscale      = register_cvar("st_veh_cost_scale",      "1.0");   // the price of every design, times this (0.5 half, 2 twice)
+	for (new c = 1; c <= ST_CHASSIS; c++)
+	{
+		new key[16], name[32];
+		St_ChassisKey(c, key, charsmax(key));
+		formatex(name, charsmax(name), "st_veh_cost_%s", key);
+		g_cv_ccost[c] = register_cvar(name, "1.0");   // and this type's own multiplier on top
+		formatex(name, charsmax(name), "st_veh_max_%s", key);
+		g_cv_ccap[c] = register_cvar(name, "0");      // most of this type a side may have alive or queued; 0 the game's cap (8.1), -1 none
+	}
 	g_maxplayers = get_maxplayers();
 
 	register_clcmd("say .factory", "cmd_factory");
@@ -435,8 +467,68 @@ clean_name(const raw[], out[], len)
 
 /* ---- the rules, with the game's numbers --------------------------------------------------------------------------------- */
 
+/// The stock key of a chassis (ST_CH_*), the cvars' suffix: st_veh_cost_tank, st_veh_max_artillery.
+St_ChassisKey(c, out[], len)
+{
+	switch (c)
+	{
+		case ST_CH_BUGGY: copy(out, len, "buggy");
+		case ST_CH_APC: copy(out, len, "apc");
+		case ST_CH_LIGHT: copy(out, len, "light");
+		case ST_CH_MEDIUM: copy(out, len, "tank");
+		case ST_CH_HEAVY: copy(out, len, "heavy");
+		case ST_CH_ARTILLERY: copy(out, len, "artillery");
+		case ST_CH_WALKER: copy(out, len, "walker");
+		case ST_CH_TRANSPORT: copy(out, len, "transport");
+		case ST_CH_GUNSHIP: copy(out, len, "gunship");
+		default: copy(out, len, "none");
+	}
+}
+
+/// Whether the map offers a chassis to a side: its st_veh_allow1 / 2 when that is not empty, else st_veh_allow.
+bool:chassis_offered(side, c)
+{
+	new list[96];
+	if (side == 1 || side == 2)
+	{
+		get_pcvar_string(side == 1 ? g_cv_allow1 : g_cv_allow2, list, charsmax(list));
+		trim(list);
+	}
+	else
+	{
+		list[0] = 0;
+	}
+	if (!list[0])
+	{
+		get_pcvar_string(g_cv_allow, list, charsmax(list));
+	}
+	return St_VehListAllows(list, c);
+}
+
+/// A design's price with the map's multipliers: st_veh_cost_scale, and its chassis's st_veh_cost_<key>.
+design_cost(const d[])
+{
+	new cost = St_DesignCost(d);
+	new c = d[ST_DES_CHASSIS];
+	new Float:k = get_pcvar_float(g_cv_cscale);
+	if (c >= 1 && c <= ST_CHASSIS)
+	{
+		k *= get_pcvar_float(g_cv_ccost[c]);
+	}
+	if (k == 1.0)
+	{
+		return cost;
+	}
+	return max(floatround(float(cost) * k), 1);
+}
+
 design_check(side, const d[])
 {
+	new ch = d[ST_DES_CHASSIS];
+	if (ch >= 1 && ch <= ST_CHASSIS && !chassis_offered(side, ch))
+	{
+		return (St_StockOf(d) != 0) ? ST_DCHK_CHASSIS : ST_DCHK_MAP;   // a stock design is hidden; a saved one stays in the library, unavailable
+	}
 	new mask = (side == 1 || side == 2) ? st_research_mask(side) : 0;
 	return St_DesignCheck(d, mask, get_pcvar_num(g_cv_custom) != 0, St_StockOf(d) != 0);
 }
@@ -531,7 +623,9 @@ bool:cap_ok(side, c)
 {
 	new count, tanks, total;
 	side_counts(side, c, count, tanks, total);
-	return St_VehCapOk(c, count, tanks, total, St_VehOverallCap(get_pcvar_num(g_cv_max), get_pcvar_num(g_cv_scale), player_tier()));
+	new own = (c >= 1 && c <= ST_CHASSIS) ? get_pcvar_num(g_cv_ccap[c]) : 0;
+	return St_VehCapOk(c, count, tanks, total, St_VehOverallCap(get_pcvar_num(g_cv_max), get_pcvar_num(g_cv_scale), player_tier()), own,
+		get_pcvar_num(g_cv_tankcap));
 }
 
 /// A side's finished buildings of a kind (ST_BLD_*), their entities into out. How many.
@@ -673,15 +767,180 @@ fac_reason(why, out[], len)
 	}
 }
 
+/// 1 when a player who is not the commander may order for himself now (st_factory_who 0).
+bool:open_buy_allowed(id)
+{
+	return get_pcvar_num(g_cv_who) == 0 && (st_side(id) == 1 || st_side(id) == 2);
+}
+
+/// How far a player stands from the walls of a finished building of his side of one kind (the nearest): -1 when the side has none.
+Float:building_gap(id, kind)
+{
+	new facs[16];
+	new n = side_buildings(st_side(id), kind, facs, sizeof facs);
+	new Float:o[3], Float:mn[3], Float:mx[3], Float:best = -1.0;
+	pev(id, pev_origin, o);
+	for (new i = 0; i < n; i++)
+	{
+		pev(facs[i], pev_absmin, mn);
+		pev(facs[i], pev_absmax, mx);
+		new Float:d2 = 0.0;
+		for (new k = 0; k < 3; k++)
+		{
+			new Float:e = (o[k] < mn[k]) ? mn[k] - o[k] : ((o[k] > mx[k]) ? o[k] - mx[k] : 0.0);
+			d2 += e * e;
+		}
+		new Float:dd = floatsqroot(d2);
+		if (best < 0.0 || dd < best)
+		{
+			best = dd;
+		}
+	}
+	return best;
+}
+
+/// Vehicles a player has by open buying: his orders in a queue and the vehicles of his that stand.
+open_count(id)
+{
+	new n = 0;
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_used[o] && g_ord_by[o] == id)
+		{
+			n++;
+		}
+	}
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_ent[b] && !g_bv_dead[b] && g_bv_by[b] == id && pev_valid(g_bv_ent[b]))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Why an open purchase is refused to a player now (ST_OPEN_*), 0 none: not at the factory, too many of his own, too soon after the last.
+/// A refit makes no new vehicle (no per-player count) and may be made at a Repair Depot, whose pad takes refits too.
+open_why(id, bool:refit)
+{
+	new Float:gap = building_gap(id, ST_BLD_FACTORY);
+	if (refit)
+	{
+		new Float:dg = building_gap(id, ST_BLD_DEPOT);
+		if (dg >= 0.0 && (gap < 0.0 || dg < gap))
+		{
+			gap = dg;
+		}
+	}
+	new Float:wait = g_last_buy[id] + get_pcvar_float(g_cv_cool) - get_gametime();
+	if (g_last_buy[id] <= 0.0)
+	{
+		wait = 0.0;
+	}
+	return St_OpenBuyWhy(gap < 0.0 ? -1 : floatround(gap), get_pcvar_num(g_cv_reach), refit ? 0 : open_count(id), get_pcvar_num(g_cv_per), floatround(wait, floatround_ceil));
+}
+
+open_reason(why, id, out[], len)
+{
+	switch (why)
+	{
+		case ST_OPEN_FAR: formatex(out, len, "Stand at your side's Vehicle Factory (within %d units) to order a vehicle.", get_pcvar_num(g_cv_reach));
+		case ST_OPEN_MANY: formatex(out, len, "You have %d vehicle%s ordered or standing already: that is all one player may have.", open_count(id), open_count(id) == 1 ? "" : "s");
+		case ST_OPEN_SOON: formatex(out, len, "Wait %d more seconds before you order again.", floatround(g_last_buy[id] + get_pcvar_float(g_cv_cool) - get_gametime(), floatround_ceil));
+		default: out[0] = 0;
+	}
+}
+
+/// Pays an open order from the side's pool: in play, never below st_respawn_reserve, no commander needed (the core's st_pool_spend is the commander's alone).
+bool:pool_pay_open(side, cost)
+{
+	if (st_phase() != ST_PHASE_PLAY)
+	{
+		return false;
+	}
+	new pc = get_cvar_pointer("st_respawn_reserve");
+	new reserve = pc ? get_pcvar_num(pc) : 150;
+	if (!St_CanSpend(st_pool_get(side), cost, true, reserve))
+	{
+		return false;
+	}
+	st_pool_add(side, -cost);
+	return true;
+}
+
+/// The commander cancels a queued order of his side (not the command truck's): its whole price back to the pool while it waits, half once its
+/// factory has begun it. 1 when it was cancelled. o -1: the newest order that has not begun, else the newest.
+cancel_order(id, o)
+{
+	new side = st_side(id);
+	if (!st_is_commander(id))
+	{
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander cancels an order.");
+		return 0;
+	}
+	if (o < 0)
+	{
+		for (new i = 0; i < SF_ORD; i++)
+		{
+			if (!g_ord_used[i] || g_ord_side[i] != side || g_ord_truck[i])
+			{
+				continue;
+			}
+			new bool:better = o < 0;
+			if (!better)
+			{
+				new bool:iw = g_ord_start[i] <= 0.0, bool:ow = g_ord_start[o] <= 0.0;
+				better = (iw && !ow) || (iw == ow && g_ord_seq[i] > g_ord_seq[o]);
+			}
+			if (better)
+			{
+				o = i;
+			}
+		}
+	}
+	if (o < 0 || o >= SF_ORD || !g_ord_used[o] || g_ord_side[o] != side || g_ord_truck[o])
+	{
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No order", "", "No vehicle order of your side's can be cancelled.");
+		return 0;
+	}
+	new back = (g_ord_start[o] > 0.0) ? g_ord_cost[o] / 2 : g_ord_cost[o];
+	new by = g_ord_by[o] ? g_ord_by[o] : g_ord_for[o];
+	g_ord_used[o] = false;
+	st_pool_add(side, back);
+	if (by && is_user_connected(by))
+	{
+		g_last_buy[by] = 0.0;
+		new who[32];
+		get_user_name(by, who, charsmax(who));
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_WARN, side, "Order cancelled", "", "The commander cancelled the %s ordered for %s: %d credits are back in the pool.", g_ord_name[o], who, back);
+	}
+	else
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_WARN, side, "Order cancelled", "", "The commander cancelled the %s: %d credits are back in the pool.", g_ord_name[o], back);
+	}
+	return 1;
+}
+
 /// Queues a design: paid now by the commander (id) through st_pool_spend. requester: the player it answers (0: the commander's own).
 /// 1 when it is in a queue.
 order_design(id, const d[], const name[], requester)
 {
 	new side = st_side(id);
-	if (!st_is_commander(id))
+	new bool:open = !st_is_commander(id);
+	if (open && !open_buy_allowed(id))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only the commander buys vehicles: request one with .request <design>.");
 		return 0;
+	}
+	if (open && St_OpenNeedsApproval(!in_library(side, d), false, get_pcvar_num(g_cv_cust_ok), 1))
+	{
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "A custom design needs the commander's approval: request it.");
+		return 0;
+	}
+	if (open)
+	{
+		requester = id;   // an open order is held for the one who made it
 	}
 	if (!in_play())
 	{
@@ -702,8 +961,22 @@ order_design(id, const d[], const name[], requester)
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Factory", "", "%s", text);
 		return 0;
 	}
-	new cost = St_DesignCost(d);
-	if (!st_pool_spend(id, cost))
+	if (open)
+	{
+		new why2 = open_why(id, false);
+		if (why2)
+		{
+			new text[96];
+			open_reason(why2, id, text, charsmax(text));
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Factory", "", "%s", text);
+			return 0;
+		}
+	}
+	new cost = design_cost(d);
+	// the commander spends through the core (st_pool_spend); an open order spends the same pool on the same terms (in play, never below
+	// st_respawn_reserve) but needs no commander in the chair: the core refuses everyone while it is empty
+	new bool:paid = open ? pool_pay_open(side, cost) : (st_pool_spend(id, cost) != 0);
+	if (!paid)
 	{
 		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not enough credits", "", "The pool cannot pay %d for the %s above the respawn reserve.", cost, name);
 		return 0;
@@ -714,6 +987,15 @@ order_design(id, const d[], const name[], requester)
 		st_pool_add(side, cost);
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Queue full", "", "Every queue is full.");
 		return 0;
+	}
+	if (open)
+	{
+		g_ord_by[o] = id;
+		g_last_buy[id] = get_gametime();
+		new buyer[32];
+		get_user_name(id, buyer, charsmax(buyer));
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle ordered", "", "%s ordered a %s (%d credits, %d s).", buyer, name, cost, g_ord_secs[o]);
+		return 1;
 	}
 	new who[32];
 	if (requester)
@@ -742,6 +1024,7 @@ queue_add(side, fac, const d[], const name[], requester, cost, secs, bool:truck)
 		St_DesignCopy(g_ord_d[o], d);
 		copy(g_ord_name[o], SF_NAME - 1, name);
 		g_ord_for[o] = requester;
+		g_ord_by[o] = 0;
 		g_ord_cost[o] = cost;
 		g_ord_start[o] = 0.0;
 		g_ord_secs[o] = secs;
@@ -928,6 +1211,10 @@ roll_out(o)
 		return;
 	}
 	new b = built_add(ent, side, g_ord_d[o], g_ord_name[o]);
+	if (b >= 0)
+	{
+		g_bv_by[b] = g_ord_by[o];
+	}
 	new who = g_ord_for[o];
 	if (b >= 0 && who && is_user_connected(who) && st_side(who) == side)
 	{
@@ -935,7 +1222,7 @@ roll_out(o)
 		g_bv_until[b] = get_gametime() + floatmax(get_pcvar_float(g_cv_reserve), 0.0);
 		new name[32];
 		get_user_name(who, name, charsmax(name));
-		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicle ready", "# vehicles rolled out", "A %s rolled out of the factory for %s: it is his for %d seconds.", g_ord_name[o], name, get_pcvar_num(g_cv_reserve));
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicle ready", "# vehicles rolled out", "A %s rolled out of the factory for %s: reserved for them for %d seconds.", g_ord_name[o], name, get_pcvar_num(g_cv_reserve));
 		st_notify(who, ST_NK_FACTORY, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Your vehicle", "", "Your %s is on the factory's pad.", g_ord_name[o]);
 	}
 	else
@@ -959,6 +1246,7 @@ built_add(ent, side, const d[], const name[])
 		St_DesignCopy(g_bv_d[b], d);
 		copy(g_bv_name[b], SF_NAME - 1, name);
 		g_bv_owner[b] = 0;
+		g_bv_by[b] = 0;
 		g_bv_until[b] = 0.0;
 		g_bv_dead[b] = false;
 		g_bv_refit_end[b] = 0.0;
@@ -1003,6 +1291,12 @@ request_add(id, const d[], const name[], refit)
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "Vehicles are requested while the match is in play.");
 		return 0;
 	}
+	// open buying (st_factory_who 0): a library design is ordered at once, by the one who asks, at the factory he stands at; a custom design
+	// too with st_factory_custom_approve 0, else it is a request the commander answers (a refit is decided in refit_ask)
+	if (!refit && !st_is_commander(id) && open_buy_allowed(id) && !St_OpenNeedsApproval(!in_library(side, d), false, get_pcvar_num(g_cv_cust_ok), 1))
+	{
+		return order_design(id, d, name, id);
+	}
 	new check = design_check(side, d);
 	new why = St_RequestWhy(st_is_commander(id), refit ? true : has_factory(side), waiting_of(id), get_pcvar_num(g_cv_req_max), check);
 	if (why == ST_REQ_COMMANDER)
@@ -1037,7 +1331,7 @@ request_add(id, const d[], const name[], refit)
 		St_DesignCopy(g_req_d[r], d);
 		copy(g_req_name[r], SF_NAME - 1, name);
 		g_req_refit[r] = refit;
-		g_req_cost[r] = refit ? refit_price(refit, d) : St_DesignCost(d);
+		g_req_cost[r] = refit ? refit_price(refit, d) : design_cost(d);
 		g_req_at[r] = get_gametime();
 		g_req_custom[r] = !in_library(side, d);
 		st_notify(id, ST_NK_REQUEST, ST_NF_PERSONAL, 0, "Request sent", "", "Your request for %s%s (%d credits) went to the commander.", refit ? "a refit to " : "a ", name, g_req_cost[r]);
@@ -1193,7 +1487,7 @@ refit_price(ent, const d[])
 	{
 		return 0;
 	}
-	return St_RefitPrice(St_DesignCost(d), St_DesignCost(cur));
+	return St_RefitPrice(design_cost(d), design_cost(cur));
 }
 
 /// Whether a vehicle stands on a pad of its side (a finished depot's or factory's), stopped.
@@ -1288,9 +1582,9 @@ refit_ask(id, ent, const d[], const name[])
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "It is being refitted already.");
 		return;
 	}
-	if (St_RefitNeedsApproval(St_DesignCost(d), St_DesignCost(cur)))
+	if (St_RefitNeedsApproval(design_cost(d), design_cost(cur)))
 	{
-		if (st_is_commander(id))
+		if (st_is_commander(id) || open_refit(id, d))
 		{
 			refit_paid(id, ent, d, name);
 		}
@@ -1300,7 +1594,7 @@ refit_ask(id, ent, const d[], const name[])
 		}
 		return;
 	}
-	new back = St_RefitRefund(St_DesignCost(d), St_DesignCost(cur), floatround(get_pcvar_float(g_cv_refit_refund) * 100.0));
+	new back = St_RefitRefund(design_cost(d), design_cost(cur), floatround(get_pcvar_float(g_cv_refit_refund) * 100.0));
 	if (back > 0)
 	{
 		st_pool_add(side, back);
@@ -1309,7 +1603,13 @@ refit_ask(id, ent, const d[], const name[])
 	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Refit", "", "A %s is being refitted to %s (%d credits back to the pool).", curname, name, back);
 }
 
-/// The commander pays a dearer refit's difference and it starts. 1 when it started.
+/// Whether a player who is not the commander pays this dearer refit himself (st_factory_who 0 and no approval asked for it).
+bool:open_refit(id, const d[])
+{
+	return open_buy_allowed(id) && !St_OpenNeedsApproval(!in_library(st_side(id), d), true, get_pcvar_num(g_cv_cust_ok), get_pcvar_num(g_cv_refit_ok));
+}
+
+/// A dearer refit's difference is paid (by the commander, or by a player with st_factory_refit_approve 0) and it starts. 1 when it started.
 refit_paid(id, ent, const d[], const name[])
 {
 	new side = st_side(id);
@@ -1324,14 +1624,36 @@ refit_paid(id, ent, const d[], const name[])
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "The vehicle has left the pad.");
 		return 0;
 	}
-	new price = St_RefitPrice(St_DesignCost(d), St_DesignCost(cur));
-	if (price > 0 && !st_pool_spend(id, price))
+	new price = St_RefitPrice(design_cost(d), design_cost(cur));
+	new bool:open = !st_is_commander(id);
+	if (open)
+	{
+		if (!open_refit(id, d))
+		{
+			return 0;
+		}
+		new why = open_why(id, true);
+		if (why)
+		{
+			new text[96];
+			open_reason(why, id, text, charsmax(text));
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Refit", "", "%s", text);
+			return 0;
+		}
+	}
+	if (price > 0 && !(open ? pool_pay_open(side, price) : (st_pool_spend(id, price) != 0)))
 	{
 		st_notify(id, ST_NK_CREDITS, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not enough credits", "", "The pool cannot pay %d for the refit above the respawn reserve.", price);
 		return 0;
 	}
 	refit_start(ent, side, cur, d, name);
-	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Refit ordered", "", "The commander paid %d for a refit of a %s to %s.", price, curname, name);
+	new buyer[32] = "The commander";
+	if (open)
+	{
+		g_last_buy[id] = get_gametime();
+		get_user_name(id, buyer, charsmax(buyer));
+	}
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Refit ordered", "", "%s paid %d for a refit of a %s to %s.", buyer, price, curname, name);
 	return 1;
 }
 
@@ -1577,6 +1899,21 @@ public st_vehicle_crew(ent, id, seat, bool:in)
 
 public client_disconnected(id)
 {
+	g_last_buy[id] = 0.0;
+	for (new o = 0; o < SF_ORD; o++)
+	{
+		if (g_ord_by[o] == id)
+		{
+			g_ord_by[o] = 0;   // his slot may be another player's next: the order stays the side's
+		}
+	}
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (g_bv_by[b] == id)
+		{
+			g_bv_by[b] = 0;
+		}
+	}
 	for (new r = 0; r < SF_REQ; r++)
 	{
 		if (g_req_used[r] && g_req_by[r] == id)
@@ -1657,6 +1994,13 @@ public cmd_say(id)
 	else if (equali(word, ".refit"))
 	{
 		refit_open(id);
+	}
+	else if (equali(word, ".cancelorder"))
+	{
+		if (may_use(id))
+		{
+			cancel_order(id, -1);
+		}
 	}
 	else if (equali(word, ".designer"))
 	{
@@ -1889,7 +2233,7 @@ library_add(id, const d[], const name[])
 	copy(g_lib_name[side][n], SF_NAME - 1, name);
 	St_DesignCopy(g_lib_d[side][n], d);
 	library_save();
-	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Design saved", "", "The commander saved the design %s to the library (%d credits).", name, St_DesignCost(d));
+	st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Design saved", "", "The commander saved the design %s to the library (%d credits).", name, design_cost(d));
 	return 1;
 }
 
@@ -1966,7 +2310,7 @@ main_menu(id)
 	}
 	else
 	{
-		len += formatex(text[len], charsmax(text) - len, "\w1. Request a vehicle...^n");
+		len += formatex(text[len], charsmax(text) - len, open_buy_allowed(id) ? "\w1. Order a vehicle...^n" : "\w1. Request a vehicle...^n");
 		len += formatex(text[len], charsmax(text) - len, "\w3. Designer...^n");
 		len += formatex(text[len], charsmax(text) - len, "\w4. Refit the vehicle here...^n");
 		keys |= (1 << 0) | (1 << 2) | (1 << 3);
@@ -2112,7 +2456,7 @@ lib_open(id, mode, page)
 			copy(note, charsmax(note), "  (cap)");
 		}
 		new bool:may = (mode == LM_LOAD || mode == LM_DELETE) ? true : (check == ST_DCHK_OK);
-		new price = refit ? (St_DesignCost(d) - St_DesignCost(cur)) : St_DesignCost(d);
+		new price = refit ? (design_cost(d) - design_cost(cur)) : design_cost(d);
 		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %d cr, %d s%s^n", may ? "\w" : "\d", key, name, price,
 			St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), note);
 		g_lm_map[id][key] = idx;
@@ -2221,7 +2565,7 @@ designer_open(id, bool:keep)
 	new most = St_ChassisPlates(c);
 	new check = design_check(side, d);
 	new text[900], len = 0, keys = (1 << 9) | (1 << 8) | 0xFF;
-	len += formatex(text[len], charsmax(text) - len, "\yDesigner -- %d credits, %d s to build^n", St_DesignCost(d), St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));
+	len += formatex(text[len], charsmax(text) - len, "\yDesigner -- %d credits, %d s to build^n", design_cost(d), St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));
 	new over = St_DesignOverheat(d);
 	new heat[32];
 	if (over < 0)
@@ -2300,7 +2644,7 @@ public menu_design(id, item)
 			for (new i = 0; i < ST_CHASSIS; i++)
 			{
 				next = (next % ST_CHASSIS) + 1;
-				if (St_ChassisType(next) && next != ST_CH_WALKER) // the walker is its stock design alone: nothing to design
+				if (St_ChassisType(next) && next != ST_CH_WALKER && chassis_offered(st_side(id), next)) // the walker is its stock design alone: nothing to design
 				{
 					break;
 				}
@@ -2356,8 +2700,9 @@ act_menu(id)
 	// st-window: fallback -- a page of the designer's
 	new bool:cmdr = st_is_commander(id);
 	new text[384], len = 0, keys = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7);
-	len += formatex(text[len], charsmax(text) - len, "\yThe design: %d credits^n^n", St_DesignCost(g_wd[id]));
-	len += formatex(text[len], charsmax(text) - len, "\w1. %s it^n", cmdr ? "Order" : "Request");
+	len += formatex(text[len], charsmax(text) - len, "\yThe design: %d credits^n^n", design_cost(g_wd[id]));
+	new bool:orders = cmdr || (open_buy_allowed(id) && !St_OpenNeedsApproval(!in_library(st_side(id), g_wd[id]), false, get_pcvar_num(g_cv_cust_ok), 1));
+	len += formatex(text[len], charsmax(text) - len, "\w1. %s it^n", orders ? "Order" : "Request");
 	len += formatex(text[len], charsmax(text) - len, "%s2. Save it to the library (name it)^n", cmdr ? "\w" : "\d");
 	len += formatex(text[len], charsmax(text) - len, "\w3. Load a library design^n");
 	len += formatex(text[len], charsmax(text) - len, "\w4. Refit the vehicle here to it^n");
@@ -2453,7 +2798,7 @@ ask_menu(id, r)
 	new text[512], len = 0, keys = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 3);
 	len += formatex(text[len], charsmax(text) - len, "\yVehicle request from %s^n^n", who);
 	len += formatex(text[len], charsmax(text) - len, "\w%s%s: %d credits%s^n", g_req_refit[r] ? "Refit to " : "", g_req_name[r], g_req_cost[r],
-		g_req_custom[r] ? " (his own design)" : "");
+		g_req_custom[r] ? " (their own design)" : "");
 	len += formatex(text[len], charsmax(text) - len, "\d%s, %s, plates %d/%d/%d, %.1f of %.1f t, top %d^n^n", g_ch_name[c],
 		g_en_name[clamp(d[ST_DES_ENGINE], 0, ST_ENGINES)], d[ST_DES_FRONT], d[ST_DES_SIDE], d[ST_DES_REAR], float(St_DesignWeight(d)) / 2.0,
 		float(St_ChassisMaxWt(c)) / 2.0, St_DesignTop(d));
@@ -2564,6 +2909,34 @@ public nat_request_answer(plugin, params)
 	return answer(id, nth_request(st_side(id), get_param(2)), get_param(3));
 }
 
+/// st_design_quote(id, design, &cost, &secs, &refit): a design as the server sees it for this player's side.
+public nat_design_quote(plugin, params)
+{
+	new id = get_param(1);
+	new d[ST_DES_CELLS];
+	get_array(2, d, ST_DES_CELLS);
+	set_param_byref(3, 0);
+	set_param_byref(4, 0);
+	set_param_byref(5, -1);
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id) || (st_side(id) != 1 && st_side(id) != 2))
+	{
+		return ST_DCHK_CHASSIS;
+	}
+	new check = design_check(st_side(id), d);
+	if (check == ST_DCHK_CHASSIS && (d[ST_DES_CHASSIS] < 1 || d[ST_DES_CHASSIS] > ST_CHASSIS))
+	{
+		return check;   // no such chassis: nothing to price
+	}
+	set_param_byref(3, design_cost(d));
+	set_param_byref(4, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));
+	new ent = g_refit_ent[id];   // the vehicle of his last .refit, while it is still the one he is at
+	if (ent > 0 && pev_valid(ent) && ent == refit_target(id))
+	{
+		set_param_byref(5, refit_price(ent, d));
+	}
+	return check;
+}
+
 /* ---- the admin's look ---------------------------------------------------------------------------------------------------- */
 
 public cmd_status(id, level, cid)
@@ -2619,9 +2992,10 @@ menu_design_row(id, idx, bool:request)
 	{
 		return;   // no vehicle of that chassis yet: hidden until its milestone (19)
 	}
-	new cost = St_DesignCost(d), secs = St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot));
+	new cost = design_cost(d), secs = St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot));
 	new note[34], tip[96], action[8], fac;
 	new bool:may = true;
+	new bool:openbuy = request && !st_is_commander(id) && open_buy_allowed(id);   // st_factory_who 0: a library design is ordered, not asked for
 	if (check == ST_DCHK_RESEARCH)
 	{
 		copy(note, charsmax(note), "Needs research");
@@ -2632,7 +3006,7 @@ menu_design_row(id, idx, bool:request)
 		copy(note, charsmax(note), "Cannot be built");
 		may = false;
 	}
-	else if (!request)
+	else if (!request || openbuy)
 	{
 		new why = order_why(side, d, fac);
 		if (why == ST_FAC_NOFACTORY)
@@ -2660,7 +3034,7 @@ menu_design_row(id, idx, bool:request)
 	{
 		formatex(note, charsmax(note), "%c%d  %d s", 0xA2, cost, secs);
 	}
-	if (request)
+	if (request && !openbuy)
 	{
 		copy(tip, charsmax(tip), "Ask the commander: one click approves it, and it is built and held for you.");
 	}
@@ -2669,7 +3043,7 @@ menu_design_row(id, idx, bool:request)
 		formatex(tip, charsmax(tip), "Paid now from the pool, built at the factory with the shortest queue in %d s.", secs);
 	}
 	formatex(action, charsmax(action), "%c%d", request ? 'q' : 'o', idx);
-	st_menu_row(may ? (STM_ON | (!request && cost >= 600 ? STM_CONFIRM : 0)) : 0, name, note, tip, action);
+	st_menu_row(may ? (STM_ON | ((!request || openbuy) && cost >= 600 ? STM_CONFIRM : 0)) : 0, name, note, tip, action);
 }
 
 public st_menu_build(id, tab, page)
@@ -2686,10 +3060,12 @@ public st_menu_build(id, tab, page)
 	new note[34], label[28], action[16];
 	if (tab == ST_TAB_TEAM && page == 0 && !st_is_commander(id))
 	{
-		new waiting = waiting_of(id);
+		new most = get_pcvar_num(g_cv_req_max);
+		new bool:waiting = most > 0 && waiting_of(id) >= most;
 		st_menu_row(STM_HEAD | STM_GAP, "Vehicles", "");
-		st_menu_row(waiting ? 0 : (STM_ON | STM_MORE), "Request a vehicle", waiting ? "One waits already" : "",
-			"Ask the commander for a vehicle: he approves it in one click.", "req");
+		new bool:openbuy = open_buy_allowed(id);
+		st_menu_row((waiting && !openbuy) ? 0 : (STM_ON | STM_MORE), openbuy ? "Order a vehicle" : "Request a vehicle", (waiting && !openbuy) ? "One waits already" : "",
+			openbuy ? "Stand at your side's Vehicle Factory: the pool pays, it is built for you." : "Ask the commander for a vehicle: one click approves it.", "req");
 		for (new r = 0; r < SF_REQ; r++)
 		{
 			if (g_req_used[r] && g_req_by[r] == id)
@@ -2762,7 +3138,9 @@ public st_menu_build(id, tab, page)
 		{
 			copy(label, charsmax(label), g_ord_name[o]);
 		}
-		st_menu_row(STM_ON, label, note, "Built one at a time at each factory; it rolls out on the pad in front.", "info", prog);
+		new cancel[16];
+		formatex(cancel, charsmax(cancel), "x%d", o);
+		st_menu_row(STM_ON, label, note, "Built one at a time at each factory; it rolls out on the pad in front. Click to cancel it (the pool gets the price back, half once begun).", cancel, prog);
 		shown++;
 	}
 	if (!shown)
@@ -2790,10 +3168,10 @@ public st_menu_build(id, tab, page)
 			formatex(label, charsmax(label), "Approve: %s", g_req_name[r]);
 			formatex(note, charsmax(note), "%s  %c%d", who, 0xA2, g_req_cost[r]);
 			formatex(action, charsmax(action), "ra%d:%d", r, g_req_by[r]);
-			st_menu_row(STM_ON, label, note, "Paid from the pool and built for the player who asked; it is held for him.", action);
+			st_menu_row(STM_ON, label, note, "Paid from the pool and built for the player who asked; it is held for them.", action);
 			formatex(label, charsmax(label), "Deny: %s", g_req_name[r]);
 			formatex(action, charsmax(action), "rd%d:%d", r, g_req_by[r]);
-			st_menu_row(STM_ON | STM_RED, label, who, "Say no: he is told.", action);
+			st_menu_row(STM_ON | STM_RED, label, who, "Say no: they are told.", action);
 		}
 	}
 	// ordering
@@ -2890,6 +3268,14 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		st_menu_note(id, STM_NOTE_PLAIN, "It rolls out on the factory's pad when it is done.");
 	}
+	else if (action[0] == 'x')
+	{
+		if (cancel_order(id, str_to_num(action[1])))
+		{
+			st_menu_note(id, STM_NOTE_DONE, "Order cancelled.");
+			st_menu_page(id, 0);
+		}
+	}
 	else if (action[0] == 'o' || action[0] == 'q')
 	{
 		new idx = str_to_num(action[1]);
@@ -2912,8 +3298,19 @@ public st_menu_do(id, tab, page, ent, const action[])
 		}
 		else if (request_add(id, d, name, 0))
 		{
-			st_menu_note(id, STM_NOTE_DONE, "Asked for a %s: the commander is told.", name);
+			if (open_buy_allowed(id))
+			{
+				st_menu_note(id, STM_NOTE_DONE, "%s ordered.", name);
+			}
+			else
+			{
+				st_menu_note(id, STM_NOTE_DONE, "Asked for a %s: the commander is told.", name);
+			}
 			st_menu_page(id, 0);
+		}
+		else if (open_buy_allowed(id))
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "It could not be ordered: see the chat for why.");
 		}
 	}
 	else if (action[0] == 'r' && (action[1] == 'a' || action[1] == 'd'))
@@ -2950,7 +3347,7 @@ public st_menu_ctx(id, ent, kind)
 		new k = pev(ent, pev_iuser1);
 		if (k == ST_KIND_FACTORY)
 		{
-			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : "Request a vehicle", "", "", "veh");
+			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : (open_buy_allowed(id) ? "Order a vehicle" : "Request a vehicle"), "", "", "veh");
 		}
 		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT)
 		{

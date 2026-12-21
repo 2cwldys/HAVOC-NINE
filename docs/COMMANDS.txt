@@ -5452,7 +5452,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Take away the vehicle you aim at (its crew put out first).
  amx_st_vehicle list             (admin, ADMIN_CFG)
      st_vehicles' table: each vehicle, its side and health.
- .factory / .vehicles / st_factory    the Vehicles menu: the commander builds
+ .cancelorder                     (commander) cancel the newest queued vehicle
+     order: the whole price back while it waits, half once begun
+ .factory / .vehicles / st_factory    the Vehicles menu: the commander (and,
+     with st_factory_who 0, anyone at the factory) builds
      from the side's library (paid from the pool), answers requests, opens
      the designer, refits, deletes saved designs, and (st_win_truck 0, truck
      destroyed) buys a new command truck; a player requests, designs, refits
@@ -8279,16 +8282,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_factory                1          0: no factory work, requests or refits
  st_veh_custom             1          0: the stock designs only (8.9)
  st_veh_max                12         vehicles a side may have standing (the
-                                      truck and wrecks not counted)
+                                      truck and wrecks not counted); 0 no total
  st_veh_scale              4          and this many more for every tier of
                                       tsm_scale_players
  st_veh_queue              3          orders waiting in a factory besides the
-                                      one it builds
+                                      one it builds; 0 no limit
  st_veh_reserve            30         seconds a requested vehicle is kept for
                                       its requester
  st_veh_build_slot         3          build seconds added for each filled
                                       weapon slot
- st_veh_request_max        1          requests one player may have waiting
+ st_veh_request_max        1          requests one player may have waiting;
+                                      0 no limit
  st_veh_request_time       120        seconds a request waits for the
                                       commander (0 for ever)
  st_design_max             16         saved designs a side's library holds
@@ -8302,6 +8306,99 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicle of its side on its pad
  st_truck_rebuild_cost     2000       a new command truck (st_win_truck 0)
  st_truck_rebuild_time     120        and its build seconds
+ st_factory_who            0          0: anyone of a side orders a library
+                                      design at his factory, paid from the
+                                      pool; 1: the commander alone
+ st_factory_per_player     1          vehicles one player may have ordered or
+                                      standing (open buying); 0 no limit
+ st_factory_cooldown       45         seconds between one player's orders; 0
+                                      none
+ st_factory_reach          400        units from a factory's walls an open
+                                      order is made within; 0 anywhere
+ st_factory_custom_approve 1          1: the commander approves an open
+                                      player's custom design; 0 ordered
+                                      directly
+ st_factory_refit_approve  1          1: the commander approves an open
+                                      player's dearer refit; 0 paid directly
+ st_veh_allow              all        vehicle types a map offers (buggy apc
+                                      light tank heavy artillery transport
+                                      gunship walker)
+ st_veh_allow1             ""         side 1's own list; empty: st_veh_allow
+ st_veh_allow2             ""         side 2's own list; empty: st_veh_allow
+ st_veh_cost_scale         1.0        every design's price times this
+ st_veh_cost_buggy         1.0        the price of the buggy times this
+ st_veh_cost_apc           1.0        the price of the apc times this
+ st_veh_cost_light         1.0        the price of the light times this
+ st_veh_cost_tank          1.0        the price of the tank times this
+ st_veh_cost_heavy         1.0        the price of the heavy times this
+ st_veh_cost_artillery     1.0        the price of the artillery times this
+ st_veh_cost_walker        1.0        the price of the walker times this
+ st_veh_cost_transport     1.0        the price of the transport times this
+ st_veh_cost_gunship       1.0        the price of the gunship times this
+ st_veh_max_buggy          0          a side's cap on the buggy: 0 the game's,
+                                      -1 none
+ st_veh_max_apc            0          a side's cap on the apc: 0 the game's, -1
+                                      none
+ st_veh_max_light          0          a side's cap on the light: 0 the game's,
+                                      -1 none
+ st_veh_max_tank           0          a side's cap on the tank: 0 the game's,
+                                      -1 none
+ st_veh_max_heavy          0          a side's cap on the heavy: 0 the game's,
+                                      -1 none
+ st_veh_max_artillery      0          a side's cap on the artillery: 0 the
+                                      game's, -1 none
+ st_veh_max_walker         0          a side's cap on the walker: 0 the game's,
+                                      -1 none
+ st_veh_max_transport      0          a side's cap on the transport: 0 the
+                                      game's, -1 none
+ st_veh_max_gunship        0          a side's cap on the gunship: 0 the
+                                      game's, -1 none
+ st_veh_max_tanks          4          light, medium and heavy tanks a side in
+                                      all; 0 no limit
+
+ THE VEHICLES' MODELS  (st_vmod.amxx; docs\strategy\STRATEGY_VEHICLE_MODELS.txt;
+ named as the map loads, in ts_strategy.cfg or the mapconfig; "" the stock one)
+
+ st_veh_model_tank         ""         the tank's model, both sides
+ st_veh_model_tank1        ""         the tank's model, side 1 alone
+ st_veh_model_tank2        ""         the tank's model, side 2 alone
+ st_veh_wreck_tank         ""         the tank's wreck model, both sides
+ st_veh_wreck_tank1        ""         the tank's wreck model, side 1 alone
+ st_veh_wreck_tank2        ""         the tank's wreck model, side 2 alone
+ st_veh_model_apc          ""         the apc's model, both sides
+ st_veh_model_apc1         ""         the apc's model, side 1 alone
+ st_veh_model_apc2         ""         the apc's model, side 2 alone
+ st_veh_wreck_apc          ""         the apc's wreck model, both sides
+ st_veh_wreck_apc1         ""         the apc's wreck model, side 1 alone
+ st_veh_wreck_apc2         ""         the apc's wreck model, side 2 alone
+ st_veh_model_truck        ""         the truck's model, both sides
+ st_veh_model_truck1       ""         the truck's model, side 1 alone
+ st_veh_model_truck2       ""         the truck's model, side 2 alone
+ st_veh_wreck_truck        ""         the truck's wreck model, both sides
+ st_veh_wreck_truck1       ""         the truck's wreck model, side 1 alone
+ st_veh_wreck_truck2       ""         the truck's wreck model, side 2 alone
+ st_veh_model_buggy        ""         the buggy's model, both sides
+ st_veh_model_buggy1       ""         the buggy's model, side 1 alone
+ st_veh_model_buggy2       ""         the buggy's model, side 2 alone
+ st_veh_wreck_buggy        ""         the buggy's wreck model, both sides
+ st_veh_wreck_buggy1       ""         the buggy's wreck model, side 1 alone
+ st_veh_wreck_buggy2       ""         the buggy's wreck model, side 2 alone
+ st_veh_model_arty         ""         the arty's model, both sides
+ st_veh_model_arty1        ""         the arty's model, side 1 alone
+ st_veh_model_arty2        ""         the arty's model, side 2 alone
+ st_veh_wreck_arty         ""         the arty's wreck model, both sides
+ st_veh_wreck_arty1        ""         the arty's wreck model, side 1 alone
+ st_veh_wreck_arty2        ""         the arty's wreck model, side 2 alone
+ st_veh_model_heli         ""         the heli's model, both sides
+ st_veh_model_heli1        ""         the heli's model, side 1 alone
+ st_veh_model_heli2        ""         the heli's model, side 2 alone
+ st_veh_wreck_heli         ""         the heli's wreck model, both sides
+ st_veh_wreck_heli1        ""         the heli's wreck model, side 1 alone
+ st_veh_wreck_heli2        ""         the heli's wreck model, side 2 alone
+
+ THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 8.12)
+
 
  THE COMMAND TRUCK  (st_build.amxx; configs\ts_strategy.cfg; docs\STRATEGY.txt 8.8)
 
