@@ -6219,7 +6219,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  server's. It applies only on a map listed in
                                  ts\viewdistance_maps.ini (every h9_st_ map);
                                  elsewhere it is kept and does nothing. Video
-                                 options has its slider. Saved. H9's client.dll
+                                 options has its slider. Saved. H9's client.dll;
+                                 docs\VIEW_DISTANCE.txt
  h9_r_fogcull 0|1|2              1 (default): the world and models past a
                                  linear fog's end are not drawn (they would be
                                  all fog); 2 also prints what decides it once a

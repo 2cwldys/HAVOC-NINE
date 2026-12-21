@@ -3198,6 +3198,7 @@ loads if it can.
     edge shows (client.dll item 340). A Strategy map's haze FOLLOWS st_viewdist both ways: a map haze that ends nearer is
     pushed out to it (its start in the same proportion; a storm's fog never is), so 90,000 is a long clear view with the haze at
     its edge. A player's cl_h9_viewdist (Video options) can only shorten it.
+  * The whole account, for players, hosts and mappers: docs\VIEW_DISTANCE.txt.
   * THE PLAYER'S OWN (owner, 2026-12-21): Video options' View distance slider (cl_h9_viewdist, saved; 0 = as far as the
     server allows, the default) can be moved at any time, in a game or in the menu, and takes effect only on a map listed in
     ts\viewdistance_maps.ini. On every other map it does nothing at all: the map looks and runs as before. The file is the
