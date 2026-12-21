@@ -837,3 +837,32 @@ native st_medpack_refill(id);
 forward st_medpack_healed(medic, target, hp);
 
 #endif
+
+/* =================================================================================================================== */
+/* ---- ST_SENTRY'S BLOCK: the Engineer's sentry turret (st_sentry.amxx registers these, NOT the core; STRATEGY.txt 5.1) */
+/* =================================================================================================================== */
+
+// st_sentry owns Strategy's sentry turret: a copy of ts_matchmode's .turret (its model, aim, fire, damage, repair and destroy) under
+// Strategy's rules. An Engineer carries sentry KITS (st_sentry_carry), placed through the construction kit's ghost (st_build calls
+// st_sentry_place); E on a sentry is its context menu (repair, pick up, scrap). Where st_sentry is not loaded these are unbound: give your
+// plugin a native filter (match "st_sentry_" before a general "st_").
+
+#if !defined ST_CORE
+
+/** Stands one of id's kits as a sentry of side at org facing yaw (st_build's ghost, every rule of its already checked); cost is what the
+ * side paid, for a scrap's refund. The sentry's entity, 0 when refused (no kit, not an Engineer); he is told why. */
+native st_sentry_place(id, side, const Float:org[3], Float:yaw, cost);
+
+/** The sentry kits id carries (0 for anyone but an Engineer of a Strategy match). */
+native st_sentry_kits(id);
+
+/** An Armory's restock: id's kits back up to st_sentry_carry less the sentries he has standing. How many were given. */
+native st_sentry_restock(id);
+
+/** 1 when ent is a standing sentry of st_sentry's. */
+native st_sentry_is(ent);
+
+/** A stroke of the Sapper's Torch on a sentry (st_tools): its repair, by anyone of its side. 1 when it counted. */
+native st_sentry_torch(id, ent);
+
+#endif

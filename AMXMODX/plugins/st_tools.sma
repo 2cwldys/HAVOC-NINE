@@ -16,7 +16,7 @@
  *     iparam1   the entity the torch's stroke touched along his look, within 96 units of his eye (0: the world or nothing)
  *     iparam2   1 a stroke of the torch, 2 a press of the kit (dlls\ts_weapon_info.h TS_STWORK_*)
  *     origin    the point the stroke touched; bparam1 1 when it touched something
- * A stroke is st_build_work(id, ent, 0) (ent 0 when it touched no entity: st_build then finds the building along his look itself, as
+ * A stroke on a sentry is st_sentry_torch (st_sentry repairs it). A stroke is st_build_work(id, ent, 0) (ent 0 when it touched no entity: st_build then finds the building along his look itself, as
  * a tank trap, which is not solid, is never touched): st_build decides whether it counts (his side's frame or damaged building,
  * within st_eng_range, in play) and how fast (rate 0: st_build_eng_rate for an Engineer, 100 for anyone else), and holds the
  * stroke for 0.3 seconds, longer than the torch's 0.2 between strokes. A stroke on a vehicle (h9_veh_*, M3) is st_vehicle_repair(id,
@@ -56,6 +56,7 @@ new g_maxplayers;
 new bool:g_have_build = true;   // cleared by the native filter when st_build (or the core) is missing
 new bool:g_have_veh = true;     // cleared by the native filter when st_vehicles is missing
 new bool:g_have_tsm = true;     // cleared by the native filter when ts_matchmode is missing
+new bool:g_have_sentry = true;  // cleared by the native filter when st_sentry is missing
 
 #define TL_HAND_SETS    3       // the sets of hands a tool's view model is copied into: TL_SET_*
 #define TL_SET_MSR      0
@@ -84,6 +85,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_vehicle_", 11))
 	{
 		g_have_veh = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_sentry_", 10))
+	{
+		g_have_sentry = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3))
@@ -211,7 +217,11 @@ public fw_playback(flags, invoker, eventid, Float:delay, Float:origin[3], Float:
 	}
 	if (i2 == TL_TORCH)
 	{
-		if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1) && is_vehicle(i1))
+		if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1) && g_have_sentry && st_sentry_is(i1))
+		{
+			st_sentry_torch(invoker, i1);   // a sentry (st_sentry): its repair, by anyone of its side
+		}
+		else if (i1 > g_maxplayers && b1 != 0 && pev_valid(i1) && is_vehicle(i1))
 		{
 			if (g_have_veh)
 			{

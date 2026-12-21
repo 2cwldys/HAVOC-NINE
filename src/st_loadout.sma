@@ -127,6 +127,7 @@ new bool:g_have_st = true;     // ts_strategy is loaded (its natives are bound)
 new bool:g_have_tsm = true;    // ts_matchmode is loaded
 new bool:g_have_bld = true;    // the core registers st_building_info (asked of it; see include\st_api.inc)
 new bool:g_have_medic = true;  // st_medic is loaded (st_medpack_refill is bound)
+new bool:g_have_sentry = true; // st_sentry is loaded (st_sentry_restock is bound)
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1;
@@ -175,6 +176,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_medpack_", 11))
 	{
 		g_have_medic = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_sentry_", 10))
+	{
+		g_have_sentry = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_building_", 12))
@@ -1381,6 +1387,7 @@ armory_resupply(id)
 		set_user_health(id, hp);
 	}
 	new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
+	new kits = g_have_sentry ? st_sentry_restock(id) : 0;   // an Engineer's sentry kits back up to st_sentry_carry (st_sentry)
 	new what[128], n = 0, side = player_side(id), cls = player_class(id);
 	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_GADGET; slot++)
 	{
@@ -1395,8 +1402,14 @@ armory_resupply(id)
 			n += formatex(what[n], charsmax(what) - n, "%s%s", n ? ", " : "", label);
 		}
 	}
-	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s. Again in %d s. Your kit and class change here (.loadout).",
-		n ? what : "your kit", refilled ? ", medpack refilled" : "", get_pcvar_num(g_cv_resupply));
+	new kitline[32];
+	kitline[0] = EOS;
+	if (kits > 0)
+	{
+		formatex(kitline, charsmax(kitline), ", %d sentry kit%s", kits, kits == 1 ? "" : "s");
+	}
+	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s%s. Again in %d s. Your kit and class change here (.loadout).",
+		n ? what : "your kit", refilled ? ", medpack refilled" : "", kitline, get_pcvar_num(g_cv_resupply));
 }
 
 /// A player walks up to an Armory of his side: ammunition, health and armour (once every st_loadout_resupply s), and the window.

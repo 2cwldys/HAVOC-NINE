@@ -429,15 +429,28 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   The towers reuse the match-mode engineer turret's logic (turret_place, damage, repair and destroy). They
   never fire at a cloaked Recon, as the turret does today.
 
-  The engineer's own sentry turret (match mode's .turret, 400 hp) stays as a CLASS GADGET. It is not a
-  base building: the commander does not place it and the pool does not pay for it. Each engineer may have
-  one at a time, and each side st_eng_turret_max (6). See 21 (Q3) if the owner wants it gone.
-  On a Strategy map the kit places turrets and transporter pads through the match mode's own .turret and
-  .transporter (callfunc cmd_turret_console, cmd_transporter_console), with its per-side turret count
-  (tsm_turret_per_team) and per-Engineer pad count (tsm_transporter_per_engineer) lifted for the call: the caps
-  are st_eng_turret_max (6) and 8 pads a side. The match mode's one-turret-an-Engineer-a-round rule still
-  holds (main's match mode, unchanged): in Strategy's one long round an Engineer stands one turret a match,
-  again after .pickup; another once it is destroyed needs a hook in the match mode (asked of the owner).
+  THE ENGINEER'S SENTRY (SETTLED by the owner, 2026-12-21: "a replica for the strategy mode") is Strategy's own,
+  st_sentry.amxx: a copy of the match mode's .turret (its models, sounds, aim, shots, armour, repair and
+  destroy; src\ts_matchmode.sma credited) under Strategy's rules. The match mode's turret is never used here.
+  * KITS: an Engineer carries st_sentry_carry (2) sentry kits, given at each spawn (st_sentry_respawn_restock
+    1) and at an Armory's restock, up to that many less the sentries he has standing. Placing one takes a
+    kit (the construction kit's menu and ghost, paid from the pool, st_eng_turret_max (6) a side); there is
+    no once-a-round rule. A destroyed or scrapped sentry does not come back by itself.
+  * E ON A SENTRY, its context menu: REPAIR (+st_sentry_repair 100, once every st_sentry_repair_cooldown 30 s;
+    its Engineer and, CHOSEN, any Combat Engineer of its side, repair only); PICK UP (its Engineer: back into
+    his kits with its health, so a damaged sentry stays damaged when set down; refused, greyed with the reason,
+    below st_sentry_scrap_below (25) percent of its health); SCRAP (its Engineer: gone for good,
+    st_sentry_scrap_refund (15) percent of its cost back to the side's pool). .pickup on it is the same Pick up.
+  * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second.
+  * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
+    own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match
+    mode's does. Its classname is "turret" and its pev_team its side, so the bots shoot an enemy sentry.
+  * NOT YET (owner, 2026-12-21): the sentry as a held item in the weapon wheel (a deploy weapon with the ghost,
+    left click to put it down; a picked-up sentry back in the wheel) needs a weapon id 50 of reTS, client.dll and
+    TSX, and its own view and player models ("someone holding a turret kit"). Until then the kits are counted by
+    st_sentry and placed from the construction kit. An Engineer bot does not place one yet.
+  The transporter pads are the match mode's own .transporter (callfunc cmd_transporter_console), its
+  per-Engineer count (tsm_transporter_per_engineer) lifted for the call: 8 pads a side (st_cost pad).
 
 5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
     the commander places the base buildings, Engineers the defences; only the commander razes)
@@ -1738,10 +1751,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     the kit is a held weapon, .build) offers the DEFENCES, each placed with the same ghost as the
     commander's buildings (green where it may stand, red where not, and why) and paid from the team pool
     (never below st_respawn_reserve, nothing while the chair is empty):
-      - the match mode's SENTRY TURRET (.turret: turret_place, its damage, repair with E and .pickup, all
-        ts_matchmode's own), at most st_eng_turret_max (6) a side, and not for an Engineer whose kit
-        carries the ammo pack. The match mode's own rule of one turret an engineer a round holds: in
-        Strategy's one long round that is one a match, again after .pickup;
+      - the SENTRY TURRET (st_sentry, 5.1: one of his sentry kits; E on it repairs, picks up or scraps
+        it), at most st_eng_turret_max (6) a side, and not for an Engineer whose kit carries the ammo pack;
       - the match mode's TRANSPORTER PADS (.transporter: tpad_*, its pairs and teleporting), at most
         st_cost pad's cap (8) a side (the match mode's tsm_transporter_per_engineer is lifted for the kit, 5.1);
       - the MG Tower and the WALL DEFENCES: sandbags (st_sandbags.mdl), the concrete barrier

@@ -106,7 +106,7 @@
 #define SB_TASK_TICK   72601
 #define SB_NOBUILD     64
 #define SB_SLOTS       (MAX_PLAYERS + 1)
-#define SB_MM_LIFT     64                 // the match mode's turret and pad counts while st_build places one through it (place_matchmode)
+#define SB_MM_LIFT     64                 // the match mode's pad count while st_build places one through it (place_matchmode)
 
 // Engine values, spelled out.
 #define SB_SOLID_NOT     0
@@ -247,6 +247,7 @@ new Float:g_truck_until[3];  // when a deploy or undeploy ends
 new g_truck_driver[3];       // the h9_veh_driver value last set (who may drive: the commander; -1 nobody)
 new bool:g_truck_dead[3];    // its destruction was told
 new bool:g_have_veh = true;  // st_vehicles is loaded (st_vehicle_spawn); cleared by the native filter
+new bool:g_have_sentry = true;   // st_sentry is loaded (st_sentry_place); cleared by the native filter
 new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope, g_cv_truck_reach;
 #define SB_GUARD_MAX 8
 new g_guard[SB_MAX][SB_GUARD_MAX];   // a barracks' guards: msscript soldier entities (they stay when it falls, and do not come back)
@@ -337,6 +338,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_vehicle_", 11))
 	{
 		g_have_veh = false;   // st_vehicles missing: the M1 static truck stands in
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_sentry_", 10))
+	{
+		g_have_sentry = false;   // st_sentry missing: no sentry is placed
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
@@ -3163,7 +3169,7 @@ place_now(id)
 	new cost = g_kcost[kind];
 	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
 	{
-		place_matchmode(id, kind, side, cost);
+		place_matchmode(id, kind, side, cost, org, yaw);
 		return ST_PLACE_OK;
 	}
 	if (cost > 0)
@@ -3256,32 +3262,44 @@ raze_end(s)
 /* ---- the match mode's own pieces (the Engineer's kit) --------------------------------------------------------- */
 
 /*
- * The Engineer's sentry turret and transporter pad are ts_matchmode's (.turret, .transporter: turret_place, turret_damage,
- * turret_repair, tpad_*), not copied: st_build calls the match mode's own console commands (callfunc cmd_turret_console,
- * cmd_transporter_console), which stand them with every check of theirs, and only charges the pool, keeps st_eng_turret_max and
- * the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them. Its per-side turret count
- * (tsm_turret_per_team) and per-Engineer pad count (tsm_transporter_per_engineer) are lifted for the call alone (SB_MM_LIFT), as
- * Strategy's own caps hold instead. Its one-turret-a-round rule is not: in Strategy's one long round an Engineer stands one turret
- * (.pickup and .turret set it down again); another after it is destroyed needs the match mode's leave (docs\STRATEGY.txt 5.1).
+ * The Engineer's sentry turret and transporter pad. The SENTRY is st_sentry's (a copy of the match mode's turret under Strategy's
+ * rules: the Engineer's kits, E to repair, pick up or scrap): st_sentry_place stands one of his kits where the ghost stood. The PAD is
+ * ts_matchmode's (.transporter: tpad_*, its pairs and teleporting), not copied: st_build calls its own console command (callfunc
+ * cmd_transporter_console), which stands it with every check of its, with its per-Engineer count (tsm_transporter_per_engineer)
+ * lifted for the call alone (SB_MM_LIFT), as Strategy's own pad cap holds instead. Either way st_build only charges the pool, keeps
+ * st_eng_turret_max and the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them.
  */
-place_matchmode(id, kind, side, cost)
+place_matchmode(id, kind, side, cost, const Float:org[3], Float:yaw)
 {
-	// the match mode's own console command (.turret's and .transporter's every check), and the new piece found as the one of its
-	// classname and side that was not there before
+	if (kind == ST_KIND_SENTRY)
+	{
+		new sent = g_have_sentry ? st_sentry_place(id, side, org, yaw, cost) : 0;
+		if (!g_have_sentry)
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "This server has no sentry plugin (st_sentry).");
+		}
+		if (sent)
+		{
+			adopt(id, kind, side, cost, sent);
+		}
+		return;
+	}
+	// the match mode's own console command (.transporter's every check), and the new pad found as the one of its classname and side that
+	// was not there before
 	new cls[16];
-	copy(cls, charsmax(cls), kind == ST_KIND_SENTRY ? "turret" : "transporter");
+	copy(cls, charsmax(cls), "transporter");
 	new had[SB_ADOPT_MAX], nhad = 0, e = -1;
 	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", cls)) > 0 && nhad < SB_ADOPT_MAX)
 	{
 		had[nhad++] = e;
 	}
-	if (callfunc_begin(kind == ST_KIND_SENTRY ? "cmd_turret_console" : "cmd_transporter_console", "ts_matchmode.amxx") != 1)
+	if (callfunc_begin("cmd_transporter_console", "ts_matchmode.amxx") != 1)
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Cannot place", "", "This server's match mode cannot place it.");
 		return;
 	}
 	callfunc_push_int(id);
-	new pc = get_cvar_pointer(kind == ST_KIND_SENTRY ? "tsm_turret_per_team" : "tsm_transporter_per_engineer");
+	new pc = get_cvar_pointer("tsm_transporter_per_engineer");
 	new was = pc ? get_pcvar_num(pc) : 0;
 	if (pc && was < SB_MM_LIFT)
 	{
@@ -3314,6 +3332,12 @@ place_matchmode(id, kind, side, cost)
 	{
 		return;   // the match mode refused it, and said why
 	}
+	adopt(id, kind, side, cost, ent);
+}
+
+/// A sentry or pad that stands: the pool pays for it, and the core's building table has it (the radar, the bots).
+adopt(id, kind, side, cost, ent)
+{
 	if (cost > 0)
 	{
 		if (st_is_commander(id))

@@ -232,7 +232,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "634b7faeb2a7442dfba59cc69ffa2bd8b90702c26e778219ab9f2990c6dce908",
+      "sha256": "fb714506b92d6b71fe9acaf6491da8a9520f19a87675fa2386a0814d8ea98858",
       "note": "build 1.74"
     },
     {
@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "5dbbd8b9bca547f51ca62756f6f154040b0c6595d4239004bc7852efcf7611a5",
+      "sha256": "cbfd9c021da3c9ec614fcf800219072f3ccad1d52dfee9c1bba62e5d64715b28",
       "note": "build 1.74"
     },
     {
@@ -285,6 +285,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_sentry.amxx",
+      "sha256": "e6d4a395cc97bad263e67ba7dd801cd1b36161f29927d1f045df080d15dd858e",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_squads.amxx",
       "sha256": "6d29b16d4328ba37c68e587f8005ea2de7f72964cd75f64b0c65d42d9ad6a720",
       "note": "build 1.74"
@@ -292,7 +298,7 @@
     {
       "kind": "amxx",
       "file": "st_tools.amxx",
-      "sha256": "42135273c672ee2bf39b034ab26726dd07308ede5d347dd46d576330373a94b8",
+      "sha256": "4a2f77a4415a95536c59b8b18bc8f6f751c410e6766cc4e374c72ddf382a5f75",
       "note": "build 1.74"
     },
     {
