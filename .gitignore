@@ -327,6 +327,8 @@ tools/du.exe.stackdump
 /H9XASH/ts/addons/amxmodx/data/h9_central_ships.txt
 /H9XASH/ts/addons/amxmodx/data/h9_market_*.txt
 H9XASH/ts/addons/amxmodx/data/arp_h9_mech.txt
+# who went through a city's gate in the last three days (ARP_H9Gate), written by the server
+/H9XASH/ts/addons/amxmodx/data/arp_h9_gate.txt
 
 # The Xash BSP Viewer's program and its staging folder, made by tools/xash_bspviewer/build.mjs (about 100 MB).
 /tools/xash_bspviewer/dist/
@@ -338,3 +340,4 @@ H9XASH/ts/addons/amxmodx/data/arp_h9_mech.txt
 **/addons/amxmodx/configs/arp-legacy/custom.cfg
 **/addons/amxmodx/configs/arp-legacy/custom.ini
 **/addons/amxmodx/configs/arp-legacy/plugins-custom.ini
+H9XASH/ts/addons/amxmodx/data/zz_deathlog.txt
