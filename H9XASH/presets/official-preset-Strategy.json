@@ -263,7 +263,7 @@
     {
       "kind": "amxx",
       "file": "st_mech.amxx",
-      "sha256": "c6af70298a7a2728a3c2e7ad23367192761c48769c9068c6b88563abe64e765c",
+      "sha256": "d15fdf41f183b1eed4487e5f5bb81d801b726a8d90a0e5a4b103b7a8247ef392",
       "note": "build 1.74"
     },
     {
@@ -287,7 +287,7 @@
     {
       "kind": "amxx",
       "file": "st_squads.amxx",
-      "sha256": "99e7ae0539e5bac0f6e94620560e44abd373ec9932905527c6f1c3f35d8eb4e5",
+      "sha256": "6d29b16d4328ba37c68e587f8005ea2de7f72964cd75f64b0c65d42d9ad6a720",
       "note": "build 1.74"
     },
     {
@@ -311,7 +311,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "09ec7d06c534a9b42a88d8de067b081ba1819c91ad2cd60fcddfed3c06fd8a97",
+      "sha256": "91c9befa21d316b1d107d45b8751847c1e24678d8b583cae7b7c82f67f59fda5",
       "note": "build 1.74"
     },
     {
