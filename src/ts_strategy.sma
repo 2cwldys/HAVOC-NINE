@@ -279,6 +279,7 @@ new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
 new g_cv_mark_life, g_cv_mark_merge;
 
 new g_hud_sync;
+new g_vote_menu[ST_SLOTS];       // the commander vote's menu up on this player's screen (vote_menu), 0 none
 new g_msg_note;     // H9StNote: the notices, the status panel and the live bars (STRATEGY.txt 15.10)
 new g_msg_cash;                  // the game's TSCash (cash_tick), 0 until found
 new g_class_w[ST_CLASSES + 1];   // st_class_cost: each class's weight for a respawn (1 where it says nothing)
@@ -1388,6 +1389,10 @@ public client_putinserver(id)
 
 public client_disconnected(id)
 {
+	if (id > 0 && id < ST_SLOTS)
+	{
+		g_vote_menu[id] = 0;
+	}
 	if (id < 1 || id >= ST_SLOTS)
 	{
 		return;
@@ -1509,6 +1514,41 @@ close_votes()
 	{
 		g_vote_stage[s] = VS_NONE;
 		g_mut_open[s] = false;
+		vote_menus_close(s);
+	}
+}
+
+/*
+ * A side's vote is over: its menu comes off every screen that still shows it. AMX Mod X's menu with a time only stops answering when
+ * the time is up; the client keeps drawing it, and it kept the number keys, so a player who never answered the draft had "Draft a
+ * commander -- 15 second(s) left" on his screen for the whole match and could not pick a weapon by its number (the third after-run).
+ */
+vote_menus_close(side)
+{
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (!g_vote_menu[id] || (side && side_of(id) != side))
+		{
+			continue;
+		}
+		vote_menu_clear(id);
+	}
+}
+
+/// This player's vote menu off his screen, if it is the one up (any other menu he has open since is his, and is left alone).
+vote_menu_clear(id)
+{
+	new menu = g_vote_menu[id];
+	g_vote_menu[id] = 0;
+	if (!menu || !is_user_connected(id))
+	{
+		return;
+	}
+	new oldmenu, newmenu;
+	if (player_menu_info(id, oldmenu, newmenu) && newmenu == menu)
+	{
+		menu_cancel(id);
+		show_menu(id, 0, "^n", 1);
 	}
 }
 
@@ -1597,12 +1637,14 @@ vote_check(side, bool:final)
 			return;
 		}
 		g_vote_stage[side] = VS_NONE;
+		vote_menus_close(side);
 		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Chair empty", "", "Nobody was chosen: the chair is empty. Any of you can take it with .command.");
 		log_amx("[STRATEGY] side %d: the commander's chair is empty.", side);
 		after_vote();
 		return;
 	}
 	g_vote_stage[side] = VS_NONE;
+	vote_menus_close(side);
 	new who = ids[pick];
 	set_commander(side, who);
 	// st_mutiny_bar lasts one vote.
@@ -1671,13 +1713,24 @@ vote_menu(id)
 		menu_destroy(menu);
 		return;
 	}
+	vote_menu_clear(id);   // the one before it, if still up
+	g_vote_menu[id] = menu;
 	menu_display(id, menu, 0, left);
 }
 
 public vote_menu_pick(id, menu, item)
 {
+	if (g_vote_menu[id] == menu)
+	{
+		g_vote_menu[id] = 0;
+	}
 	if (item < 0)
 	{
+		// timed out: the client still draws it, and it still takes the number keys
+		if (item == MENU_TIMEOUT && is_user_connected(id))
+		{
+			show_menu(id, 0, "^n", 1);
+		}
 		menu_destroy(menu);
 		return PLUGIN_HANDLED;
 	}
@@ -3756,6 +3809,7 @@ bool:admin_set_commander(side, who)
 		return false;
 	}
 	g_vote_stage[side] = VS_NONE;
+	vote_menus_close(side);
 	set_commander(side, who);
 	after_vote();
 	return true;
