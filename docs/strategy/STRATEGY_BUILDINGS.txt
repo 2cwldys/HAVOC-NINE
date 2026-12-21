@@ -32,7 +32,8 @@ BUILDINGS
   Rocket Tower      350   1200    35     6    Anti-Armour Rockets           NOT BUILT
 
 The Vehicle Factory and Depot costs and health are in the factory plugin; the others are the st_cost lines of the config. The
-two engineer pieces below are the match mode's own and are placed through the construction kit.
+two engineer pieces below are placed by an Engineer: the sentry is st_sentry's (its health is st_sentry_hp), the pad the
+match mode's own.
 
   Sentry turret     100   400     --     6/side  Engineer's kit             BUILT
   Transporter pad   60    200     --     8/side  Engineer's kit             BUILT
@@ -57,8 +58,13 @@ What each does:
    the Orbital Lance use players' designator marks and the side's own sight instead.
  * HELIPAD (NOT BUILT). Would build and rearm helicopters.
  * ROCKET TOWER (NOT BUILT). Would fire one 200-damage rocket every 3 seconds at vehicles and helicopters, range 2500.
- * SENTRY TURRET and TRANSPORTER PAD. The match mode's own, placed by an Engineer through the kit, paid from the pool. Not
-   counted toward the "every enemy building" win goal.
+ * SENTRY TURRET. Strategy's copy of the match mode's turret (st_sentry.amxx), placed from one of an Engineer's kits: .turret,
+   then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.
+   E on it: Repair (+100, once every 30 s; its Engineer or any Engineer of the side), Pick up (its Engineer; back into his kits
+   with its health; refused below 25%), Scrap (its Engineer; 15% of its cost back). Kits: 2 an Engineer, given at each spawn
+   and at an Armory less his standing sentries. Blows up when its Engineer dies. Cvars: STRATEGY.txt 18.5.
+ * TRANSPORTER PAD. The match mode's own (.transporter), placed by an Engineer through the kit, paid from the pool.
+ * Neither counts toward the "every enemy building" win goal.
 
 
 FRAMES, DAMAGE AND LOSS

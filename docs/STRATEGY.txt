@@ -434,8 +434,14 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   destroy; src\ts_matchmode.sma credited) under Strategy's rules. The match mode's turret is never used here.
   * KITS: an Engineer carries st_sentry_carry (2) sentry kits, given at each spawn (st_sentry_respawn_restock
     1) and at an Armory's restock, up to that many less the sentries he has standing. Placing one takes a
-    kit (the construction kit's menu and ghost, paid from the pool, st_eng_turret_max (6) a side); there is
-    no once-a-round rule. A destroyed or scrapped sentry does not come back by itself.
+    kit, paid from the pool (st_cost sentry: 100), at most st_eng_turret_max (6) a side; there is no
+    once-a-round rule. A destroyed or scrapped sentry does not come back by itself. Only a Combat Engineer
+    carries kits: a commander of another class cannot place a sentry.
+  * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
+    stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
+    cost and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
+    click or reload turns the ghost 15 degrees; E puts it away. Those presses do nothing else until they are let
+    go (no shot, no reload, no E menu). st_build's fw_cmdstart; the top-down view keeps its own placing.
   * E ON A SENTRY, its context menu: REPAIR (+st_sentry_repair 100, once every st_sentry_repair_cooldown 30 s;
     its Engineer and, CHOSEN, any Combat Engineer of its side, repair only); PICK UP (its Engineer: back into
     his kits with its health, so a damaged sentry stays damaged when set down; refused, greyed with the reason,
@@ -445,10 +451,11 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
     own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match
     mode's does. Its classname is "turret" and its pev_team its side, so the bots shoot an enemy sentry.
-  * NOT YET (owner, 2026-12-21): the sentry as a held item in the weapon wheel (a deploy weapon with the ghost,
-    left click to put it down; a picked-up sentry back in the wheel) needs a weapon id 50 of reTS, client.dll and
-    TSX, and its own view and player models ("someone holding a turret kit"). Until then the kits are counted by
-    st_sentry and placed from the construction kit. An Engineer bot does not place one yet.
+  * NOT YET (owner, 2026-12-21): the sentry as a held item in the weapon wheel (a deploy weapon; a picked-up
+    sentry back in the wheel) needs a weapon id 50 of reTS, client.dll and TSX, and its own view and player
+    models ("someone holding a turret kit"). Until then st_sentry counts the kits and .turret brings out the
+    ghost. An Engineer bot does not place one yet. The transporter pad and the other buildings still use the
+    old placing menu (1 place, 2/3 turn, 0 cancel): it is on the UI v2 list.
   The transporter pads are the match mode's own .transporter (callfunc cmd_transporter_console), its
   per-Engineer count (tsm_transporter_per_engineer) lifted for the call: 8 pads a side (st_cost pad).
 
@@ -2847,6 +2854,22 @@ countdown.
   st_attack_warn               20     seconds between "under attack" warnings per building            live
   st_wreck_time                60     seconds a building's wreck stays                                live
   st_eng_turret_max            6      engineer sentry turrets per side                                live
+  st_sentry_carry              2      sentry kits an Engineer is given at a spawn or an Armory, less  live
+                                      his standing sentries (at most 4)
+  st_sentry_respawn_restock    1      1: a spawn gives the kits back; 0: only an Armory does          live
+  st_sentry_hp                 400    a sentry's full health (a new kit's)                            live
+  st_sentry_resist             0.5    share of every hit its armour turns aside (at most 0.95)        live
+  st_sentry_range              1200   how far it sees and shoots                                      live
+  st_sentry_damage             16     damage a round                                                   live
+  st_sentry_rate               8.0    rounds a second                                                 live
+  st_sentry_spread             1.5    degrees a round strays                                          live
+  st_sentry_repair             100    health E's Repair gives back                                    live
+  st_sentry_repair_cooldown    30     seconds between two Repairs of one sentry                       live
+  st_sentry_torch_rate         40     health a second the Sapper's Torch gives back, anyone of its    live
+                                      side
+  st_sentry_scrap_below        25     percent of its health below which Pick up is refused            live
+  st_sentry_scrap_refund       15     percent of its cost Scrap gives back to the side's pool         live
+  st_sentry_with_owner         1      1: it blows up when its Engineer dies (the match mode's rule)   live
   st_barricade_max             60     barricade pieces per side                                       live
   st_barricade_reach           2000   barricades within this of a held zone's centre                  live
   st_barricade_research_hp     0.5    extra barricade health from Reinforced Barricades               live
@@ -3223,12 +3246,12 @@ loads if it can.
 --------------------------------
 
   Still open (the sheet's answer stands until the owner says otherwise):
-  Q3  The engineer's own sentry turret: keep it as a class gadget (this sheet), or remove it so that only
-      the commander places defences?
   Q6  The auto-commander for sides with no human commander: keep it on by default?
   Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes. Are these right?
 
   Answered by the owner (SETTLED, and written into the sheet):
+  Q3  The engineer's sentry stays, as Strategy's own copy of the match mode's turret: the Engineer's kits,
+      E to repair, pick up or scrap (5.1, 2026-12-21).
   Q1  Win rule: a side must meet ALL enabled goals at once, which is total victory with all four on (13).
   Q2  Respawns cost credits from the commander's pool (st_respawn_mode credits). Tickets and free stay
       as options (4.4, 11.4).
@@ -3238,3 +3261,64 @@ loads if it can.
   Q4  Building up and repair: EVERY class builds and repairs with the build tool each player carries;
       Engineers build and repair faster (st_build_eng_rate). The commander places the base buildings with
       the construction kit, Engineers the defences; razing stays the commander's (3.2, 5.2).
+
+
+22. STRATEGY AND THE MATCH MODE (as built 2026-12-21)
+-----------------------------------------------------
+
+22.1 The rule
+  * ts_matchmode.sma and tsm_api.inc on strategy-mode are main's (4a62d969), plus two generic match-mode fixes meant
+    for main (22.4). Nothing in them names Strategy. Every Strategy behaviour lives in ts_strategy.amxx and the st_*
+    plugins.
+  * Strategy talks to the match mode only through: tsm_api.inc's natives and forwards; the match mode's cvars, held
+    while the map is Strategy's and put back at its end (22.3); its console commands (amx_match_start,
+    amx_match_cancel; callfunc cmd_transporter_console); and client commands answered before it hears them (plugins
+    listed before ts_matchmode in plugins.ini).
+  * The claim: tsm_mode_claim("strategy", st_gamedesc, TSM_MODE_ENDLESS or TSM_MODE_LIFE_POOL | NO_CLOCK | NO_SUDDEN |
+    ONE_ROUND | LATE_JOIN | NO_REINFORCE). It names the mode for the browser, h9_presence and the engine.
+
+22.2 What moved out of the match mode
+  Behaviour                                   Was (ts_matchmode, 2ef664aa..d394da5f)     Now
+  The siege class menu never opens            TSM_MODE_OWN_CLASS_MENU, tsm_class_menu    st_loadout: keep_classes, .class, tsm_classchange 0
+  The lobby starts the match                  TSM_MODE_OWN_START, tsm_begin_match        ts_strategy: amx_match_start; tsm_live_gate 1
+  .ready does not start a Strategy match      check_all_ready's flag test                st_loadout: cmd_ready
+  The lobby's line on the warmup bar          task_tick's flag test                      ts_strategy: lobby_bar ("tsm.bar" status)
+  The tools 47, 48, 49 in a loadout           resolve_loadout, is_gun_id, LR tables      st_loadout: give_tools after tsm_armed
+  The tools' team hands                       TSM_HANDS 50, precache_hands               st_tools: precache_hands, fw_clientdata_post
+  The Engineer's turret past the round rule   TSM_StTurretPlace                          st_sentry (a copy of the turret, 5.1)
+  The Engineer's pads past the per-Engineer   TSM_StPadPlace                             st_build: cmd_transporter_console, count lifted
+  No Medic E-heal on a Strategy map           perk_use's strategy_claimed               st_medic: tsm_medic_range 0
+  An empty running match back to the lobby    end_watchdog (generic; kept, 22.4)         ts_strategy: empty_watch, amx_match_cancel
+
+22.3 The match mode's cvars Strategy holds
+  Each is held only while ts_strategy has claimed the map, and put back at the map's end (plugin_end) to what it was.
+  cvar                          held at  by            why
+  mp_teamchange_spectate        0        ts_strategy   a team change never kills (the random-death fix)
+  tsm_live_gate                 1        ts_strategy   only when it was 0: the gate-off start never begins a match
+  tsm_classchange               0        st_loadout    the siege class menu is never offered for a class change
+  tsm_medic_range               0        st_medic      the Medic perk's E-heal reaches nobody (asserted each second)
+  tsm_transporter_per_engineer  64       st_build      for the one callfunc that places a pad, then back at once
+
+22.4 Two generic match-mode fixes (2f7978ef, meant for main)
+  * plugin_cfg: a hostname of "Half-Life" counts as unnamed, so a listen server is named "Havoc 9 Server".
+  * end_watchdog: a no-clock run that cannot end, with nobody on either side at all, goes back to warmup with the map
+    kept and tsm_match_forfeit(0), instead of ending as a lost run (a match end and a map vote). ts_strategy's own
+    empty_watch cancels such a Strategy match after 10 s, before the match mode's tsm_end_watchdog (20 s); whichever
+    acts first, Strategy goes back to its lobby once.
+
+22.5 Classes, the lobby and .ready
+  * The match mode offers its class menu to anyone on a side without a class in its record, and clears the record at
+    a match's start and when a side is picked again in warmup. st_loadout writes every human's class into it four
+    times a second and at tsm_round_start (before the offer): the class he plays, else his last stored class where
+    his side has room, else the Assault. Bots keep the match mode's own class.
+  * .class (say, say_team) opens the Strategy window. A class picked before the match is in play (lobby, vote,
+    countdown) goes on at once; one picked in the lobby holds through the match's start; after that it goes on at an
+    Armory, or at the next spawn.
+  * .ready in the lobby is refused ("No .ready in Strategy"). The lobby begins the match itself (2.1).
+
+22.6 For plugin authors
+  * Use tsm_api.inc only: no new flags, natives or callfuncs into ts_matchmode for Strategy. A cvar of the match mode a
+    plugin must change is saved on the claim and put back in plugin_end.
+  * A client command Strategy must answer first is registered by a plugin listed before ts_matchmode in plugins.ini
+    (st_loadout, st_build, st_tools, st_medic, st_sentry), and returns PLUGIN_HANDLED only on a Strategy map.
+  * callfunc into ts_matchmode is limited to its public console-command handlers (cmd_transporter_console).

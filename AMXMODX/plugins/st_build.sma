@@ -257,6 +257,10 @@ new g_cv_guards, g_cv_guards_max, g_cv_guard_cost;
 new g_ghost[SB_SLOTS];
 new g_gkind[SB_SLOTS];
 new g_gturn[SB_SLOTS];
+new bool:g_gclick[SB_SLOTS];      // a sentry's ghost placed by the mouse, no menu (place_menu): left click places, right click or reload turns, E cancels
+new g_gmiss[SB_SLOTS];             // of those buttons, the ones the last command came without (fw_cmdstart)
+new g_gheld[SB_SLOTS];             // of those presses, the ones still held: kept from the game until he lets go, also once the ghost is gone
+new g_gbtn[SB_SLOTS];              // his buttons at the last command while such a ghost stands (a press is a button new since)
 new g_gwhy[SB_SLOTS];
 new g_gnode[SB_SLOTS];
 new Float:g_gorg[SB_SLOTS][3];
@@ -510,6 +514,7 @@ public plugin_init()
 	register_menucmd(register_menuid("ST Research"), 1023, "menu_research");
 	register_menucmd(register_menuid("ST More"), 1023, "menu_more");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
+	register_forward(FM_CmdStart, "fw_cmdstart", 0);   // a sentry's ghost placed by the mouse (place_menu); one check a command otherwise
 
 	RegisterHam(Ham_TakeDamage, "func_breakable", "fw_damage", 0);
 	if (g_strategy_map)
@@ -2958,7 +2963,7 @@ ghost_spot(id, kind, Float:org[3], &Float:yaw)
 		new Float:p[3], Float:ang[3];
 		pev(id, pev_origin, p);
 		pev(id, pev_v_angle, ang);
-		yaw = (kind == ST_KIND_SENTRY) ? ang[1] : 0.0;
+		yaw = (kind == ST_KIND_SENTRY) ? ang[1] + float(g_gturn[id]) : 0.0;
 		if (kind == ST_KIND_SENTRY)
 		{
 			p[0] += floatcos(ang[1], degrees) * 64.0;
@@ -3048,6 +3053,7 @@ ghost_off(id)
 	}
 	g_ghost[id] = 0;
 	g_gkind[id] = 0;
+	g_gclick[id] = false;
 	if (g_fw_pack)
 	{
 		for (new p = 1; p < SB_SLOTS; p++)
@@ -3112,7 +3118,14 @@ ghosts_tick()
 		if (say && !g_rts[id])   // the top-down view shows the verdict itself
 		{
 			new text[96];
-			formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
+			if (g_gclick[id] && g_gwhy[id] == ST_PLACE_OK)
+			{
+				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
+			}
+			else
+			{
+				formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
+			}
 			new bool:ok = (g_gwhy[id] == ST_PLACE_OK);
 			if (st_notify_progress(id, ST_LIVE_PLACE, ST_NK_BUILDING, ok ? (ST_NL_INFO | ST_NF_GOOD) : ST_NL_WARN, -1, 0.6, "%s", text))
 			{
@@ -4232,10 +4245,59 @@ public menu_more(id, item)
 
 place_menu(id)
 {
+	// The sentry (owner, 2026-12-21): no text menu: the mouse places it (sentry_keys), the hint line under the crosshair says the cost and
+	// whether it may stand there. The top-down view keeps its own placing.
+	if (g_gkind[id] == ST_KIND_SENTRY && !g_rts[id])
+	{
+		g_gclick[id] = true;
+		g_gbtn[id] = pev(id, pev_button);   // a press held as it comes out does not place it at once
+		return;
+	}
 	// st-window: fallback -- the placing keys while a ghost stands in the world: the window is closed for it (st_menu_close before every ghost_on)
 	new text[256];
 	formatex(text, charsmax(text), "\yPlace: %s (%d cr)^n^n\w1. Place it here^n2. Turn left^n3. Turn right^n^n0. Cancel", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
 	h9vgui_show_menu(id, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9), text, -1, "ST Place", "stb.place", "Place");
+}
+
+/// A sentry's ghost: left click places it, right click or reload turns it 15 degrees, E puts it away. Those presses go no further (no shot).
+public fw_cmdstart(id, uc, seed)
+{
+	if (id < 1 || id >= SB_SLOTS || (!g_gclick[id] && !g_gheld[id]))
+	{
+		return FMRES_IGNORED;
+	}
+	// The engine runs a command over 50 ms in two halves, and the second half carries what this hook left of the first: a button
+	// missing from one command only is still held.
+	new raw = get_uc(uc, UC_Buttons);
+	new old = g_gbtn[id];
+	new miss = old & ~raw & ~g_gmiss[id] & (IN_ATTACK | IN_ATTACK2 | IN_RELOAD | IN_USE);
+	new btn = raw | miss;
+	g_gmiss[id] = miss;
+	g_gbtn[id] = btn;
+	if (!g_gclick[id] || !g_ghost[id])
+	{
+		// the press that placed the sentry or put it away, until he lets go: it fires no shot and opens no menu
+		g_gheld[id] &= btn;
+		set_uc(uc, UC_Buttons, raw & ~g_gheld[id]);
+		return FMRES_HANDLED;
+	}
+	if ((btn & IN_ATTACK) && !(old & IN_ATTACK))
+	{
+		place_now(id);
+		ghost_off(id);
+	}
+	else if (((btn & IN_ATTACK2) && !(old & IN_ATTACK2)) || ((btn & IN_RELOAD) && !(old & IN_RELOAD)))
+	{
+		g_gturn[id] += 15;
+	}
+	else if ((btn & IN_USE) && !(old & IN_USE))
+	{
+		ghost_off(id);
+		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL, 0, "Sentry", "", "Put away: .turret (or the construction kit) takes it out again.");
+	}
+	g_gheld[id] = btn & (IN_ATTACK | IN_ATTACK2 | IN_RELOAD | IN_USE);
+	set_uc(uc, UC_Buttons, raw & ~g_gheld[id]);
+	return FMRES_HANDLED;
 }
 
 public menu_place(id, item)

@@ -47,8 +47,8 @@ SETTING UP A SERVER
  4. Players join, pick sides, volunteer, and the lobby, vote and countdown run themselves.
 
 The lobby is the match mode's warmup, but Strategy starts the match itself: once st_lobby_time is up, each side has
-st_lobby_min_side players (bots count as fill) and a human is on a side. .ready does nothing on a Strategy map; amx_st_start
-cuts the lobby short (amx_match_start still forces a match too). The vote opens as the match begins. A decided match is held
+st_lobby_min_side players (bots count as fill) and a human is on a side, ts_strategy runs amx_match_start. .ready is refused
+on a Strategy map; amx_st_start cuts the lobby short (amx_match_start still forces a match too). The vote opens as the match begins. A decided match is held
 st_end_time seconds before the match mode takes it back. st_auto_commander is not registered (no scripted commander).
 
 Where each setting lives, from lowest to highest priority:
@@ -92,6 +92,12 @@ BUILDING
   st_build_workers 4, st_build_auto 0.25, st_repair_rate 40, st_repair_rate_vehicle 25, st_repair_pause 3
   st_bdmg_bullet 0.10, st_bdmg_frame 1.5, st_wreck_time 60, st_raze_time 10, st_raze_refund 0.5
   st_barricade_max 60, st_barricade_reach 2000, st_eng_turret_max 6
+
+THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
+  st_sentry_carry 2, st_sentry_respawn_restock 1, st_sentry_hp 400, st_sentry_resist 0.5, st_sentry_range 1200,
+  st_sentry_damage 16, st_sentry_rate 8.0, st_sentry_spread 1.5, st_sentry_repair 100, st_sentry_repair_cooldown 30,
+  st_sentry_torch_rate 40, st_sentry_scrap_below 25, st_sentry_scrap_refund 15, st_sentry_with_owner 1
+  The match mode's tsm_turret_* cvars do nothing on a Strategy map: the sentry is st_sentry's copy of that turret.
   st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
 
 VEHICLES AND THE LANCE
@@ -257,3 +263,21 @@ tools\amxx_msgbegin_check.py, tools\st_models_check.py), which CI runs.
 
 Never put real passwords, tokens or addresses in a mapconfig or a doc that goes to a public repository (tools\secret-scan.mjs and
 tools\lint-public-docs.mjs check).
+
+
+STRATEGY AND THE MATCH MODE
+---------------------------
+
+ts_matchmode.amxx on this branch is main's, plus two generic fixes meant for main (STRATEGY.txt 22.4). Strategy changes it
+through cvars only, and only on a map it claimed. At the map's end each is put back to what the server had:
+
+  cvar                          held at  by            why
+  mp_teamchange_spectate        0        ts_strategy   a team change never kills
+  tsm_live_gate                 1        ts_strategy   only when it was 0: the match mode never starts the match itself
+  tsm_classchange               0        st_loadout    the match mode's class menu is never offered
+  tsm_medic_range               0        st_medic      the Medic perk's E-heal is off; the medpack is the one heal
+  tsm_transporter_per_engineer  64       st_build      only for the moment a pad is placed
+
+A server.cfg or mapconfig line for these is overridden on a Strategy map and back in force on the next map. The warmup bar
+shows the lobby's line ("STRATEGY LOBBY -- MATCH IN 63 s"), written by ts_strategy. A running Strategy match with nobody on
+either side, bots included, is cancelled after 10 seconds (amx_match_cancel) and the lobby starts again; the map stays.

@@ -47,7 +47,10 @@ Kevlar slot, Improved Arms the second-tier primaries, Anti-Armour Rockets the He
 frags, Energy Weapons the laser rifle. Class caps per side apply (for example Engineer 6, Marksman 3, Heavy 4, Recon 4).
 
 A changed kit takes effect at your next spawn, at once while you stand at an Armory (or in your base in the lobby), and at a
-Barracks only in the first 5 seconds after you spawn there. You can change class at an Armory or at the next spawn.
+Barracks only in the first 5 seconds after you spawn there. A class picked before the match is in play (lobby, vote,
+countdown) goes on at once; later, at an Armory or at your next spawn. .class opens the Loadout tab; the match mode's own
+class menu never shows on a Strategy map. You always have a class: your last one where your side has room, else Assault.
+.ready does nothing here: the lobby starts the match when its time is up.
 The full kit tables are STRATEGY.txt section 10.
 
 
@@ -113,6 +116,18 @@ The right button is a light whack.
 The Combat Engineer also carries the CONSTRUCTION KIT (weapon 48): left button opens a build menu of DEFENCES (barricades,
 the MG Tower, the sentry turret and transporter pads), each placed with a ghost, green where it may stand and red where not,
 paid from the team pool. The pieces and numbers are in STRATEGY_BUILDINGS.txt.
+
+THE SENTRY. A Combat Engineer carries 2 sentry kits (st_sentry_carry), given again at each spawn and at an Armory, less the
+sentries he has standing. .turret shows the sentry's ghost: left click puts it down (100 credits from the pool), right click
+or R turns it 15 degrees, E puts the ghost away. The hint line under the crosshair says the cost and whether it may stand
+there. A sentry shoots the other side's players within 1200 units (16 a round, 8 rounds a second), never a cloaked Recon,
+and blows up when its Engineer dies. Aim at it and press E:
+  Repair    +100 health, once every 30 seconds. Its Engineer and any Combat Engineer of the side.
+  Pick up   its Engineer only: back into his kits with the health it has; a damaged sentry stays damaged. Refused below 25%
+            of its health. .pickup on it does the same.
+  Scrap     its Engineer only: gone for good, 15% of its cost back to the side's pool.
+The Sapper's Torch repairs a sentry too, 40 health a second, by anyone of its side. A destroyed sentry is gone: the next
+spawn or an Armory gives a new kit.
 
 The torch and the kit exist on h9_st_ maps only. UNTESTED in a full human match.
 

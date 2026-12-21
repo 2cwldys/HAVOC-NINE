@@ -105,7 +105,12 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .request <design>         ask for a vehicle (apc, light, tank, heavy, buggy, artillery, walker, a library name;
                             alone: the list)
   .build                    the construction kit's menu (same as the kit's left mouse)
-  .turret  .transporter     the kit's ghost for the sentry turret / transporter pad (Engineer)
+  .turret                   the sentry's ghost (Engineer with a kit): left click places, right click or R turns 15
+                            degrees, E puts it away
+  .transporter              the transporter pad's ghost and its placing menu (Engineer)
+  .pickup                   pick up your own sentry you aim at (refused below 25% health); a pad you stand by
+  E on a sentry             Repair / Pick up / Scrap (its Engineer); Repair alone for another Engineer of the side
+  .class                    the Loadout tab (the match mode's class menu never shows here)
   .demo                     Breacher: plant a charge on the building you aim at
   Commander only:
   .view  (st_command_view)  go into / out of the command view
