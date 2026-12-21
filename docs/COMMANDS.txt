@@ -6222,10 +6222,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  linear fog's end are not drawn (they would be
                                  all fog); 2 also prints what decides it once a
                                  second; 0 draws them. ref_gl.dll
- h9_r_studio_minpx <pixels>      2 (default): a model that is not a player or
+ h9_r_studio_minpx <pixels>      8 (default): a model that is not a player or
                                  a creature is not drawn when its bounding
                                  sphere would cover fewer pixels than this; 0
-                                 draws them all. ref_gl.dll
+                                 draws them all. Not saved. ref_gl.dll
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0

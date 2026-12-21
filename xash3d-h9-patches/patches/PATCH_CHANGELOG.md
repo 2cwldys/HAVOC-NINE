@@ -3450,3 +3450,17 @@ with plain `git apply` to the pin and gives the chain's files exactly (vgui and 
 copy of the chain's tree: 125 + 26 + 6 + 4 entries saved and reset, all four clean, a second run reports pristine, and the
 backup put back gives the chain's tree again; run through xash.bat's own lines in cmd. `tools\chain.cmd check --all --no-dev`:
 102 links, no CHAIN or REJECT; SHADOW (40) and DRIFT (14) as before.
+
+### 2026-12-21 -- engine-h9-farcull.patch: h9_r_studio_minpx 8 (was 2), and not saved
+
+What changed: one line of `gl_opengl.c` in #100: `h9_r_studio_minpx` defaults to 8 and loses FCVAR_ARCHIVE (a config.cfg that
+kept the old default, as the owner's did, would otherwise hold every player at 2 for ever). Regenerated with `chain regen 100`
+from its post tree: PROOF pass (every link applies plain, no new shadow, residual 125 as before).
+
+Why: queue item 4c, the new renderer's far epoly. Measured on h9_st_rustwater (listen server + capture client, 1920x1080,
+r_speeds, fixed cameras; scratchpad opus\vd\results-lodsweep.json and shots-lodsweep): new renderer, MSR spawn looking north
+200,509 -> 140,205 epoly, 142 -> 68 models, 30.1 -> 35.2 fps; INS spawn looking south 204,371 -> 129,447 epoly, 30.9 -> 37.0 fps;
+the middle 105,668 -> 90,209 epoly, 55.9 -> 60.3 fps; the old renderer 52.7 -> 71.4 fps at the MSR spawn. Players and creatures are
+never left out; the pictures of 2 and 8 show no missing building, vehicle or soldier. The other knobs tried gave nothing reliable:
+h9_nr_model_dist 2048 and h9_nr_shadow_dist 3072 (within noise, epoly up or flat).
+

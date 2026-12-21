@@ -116,7 +116,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_wetmodels` | `1` | h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
 | `h9_r_fogcull` | `1` | leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them) | `engine-h9-farcull.patch` |
 | `h9_r_speedslog` | `0` | once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off) | `engine-h9-farcull.patch` |
-| `h9_r_studio_minpx` | `2` | leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all) | `engine-h9-farcull.patch` |
+| `h9_r_studio_minpx` | `8` | leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all); not saved, so a new default reaches everyone | `engine-h9-farcull.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
 | `h9_radio_debug` | `0` | H9: internet radio, each step of the connection in the console | `engine-h9-radio.patch` |
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
@@ -1364,7 +1364,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tickets_perplayer` | `5` | the tickets mode: more for each player |
 | `st_timelimit` | `0` | minutes; then more goals, zones, paying refineries, value standing; 0: no limit |
 | `st_truck_income` | `5` | credits a deployed truck adds each tick |
-| `st_viewdist` | `60000` | the farthest a Strategy map is seen (apply_view_distance) |
+| `st_viewdist` | `60000` | The farthest a Strategy map is seen, units (docs\STRATEGY.txt 20.4): sv_zmax comes down to this / 1.73 when the map's own far clip is farther, and the haze ends there; 0 the map's own. |
 | `st_vote_draft_time` | `15` | seconds of the draft when nobody stood; 0: no draft, the chair stays empty |
 | `st_vote_majority` | `0.5` | more than this share of the side's humans wins the vote at once; 0: never |
 | `st_vote_time` | `30` | seconds of the commander vote |

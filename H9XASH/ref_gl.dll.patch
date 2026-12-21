@@ -4,9 +4,10 @@ The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scen
 
 Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water mirror only for water within h9_nr_water_mirror_dist (4096) and only the models near it in the mirror; models past h9_nr_model_dist (4096) drawn by the old path alone, without the new renderer's second pass or its shadow casters; GL_GlowBegin not used from a mirror or probe pass; h9_r_speedslog (fps, slowest frame, view time, r_speeds' counts once a second). Its ref/gl source differs from the build of 2026-12-19 (engine-h9-nullmodel.patch) by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
 Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.patch: the world and models past a linear fog's end are not drawn (h9_r_fogcull), TriFog's kind 3 (the view distance's fog, client.dll item 340), the far-view black boxes round additive sprites gone (TriFog keeps glState.isFogEnabled, #13), far small models left out (h9_r_studio_minpx), far lamps without shadow maps (h9_nr_shadow_dist), h9_r_speedslog 2. Built with waf from the chain's materialized tree (scratchpad opus\fwgs2), not by xash.bat: the history below is the earlier build's.
+Rebuilt 2026-12-21 (later): engine-h9-farcull.patch's h9_r_studio_minpx defaults to 8 and is not saved (queue item 4c: the new renderer's far epoly). Built with waf from the chain's materialized tree; the diff below is the chain's with that one line changed.
 Size          : 1569280 bytes
-SHA256        : D06AD89607F60F55FE0A8E8E402DE36F0E49C46F5420766FDB0DB6F3B66FBAE6
-MD5           : 8E2E2D83B1653D3905EC4B5451EFCBD4
+SHA256        : 235B1DF60499A964A566A841837C2C2F4F81C0FCD3AB40A13701CFA9057ECDCB
+MD5           : 5D83278E6A9D46F21C6072EF4EE1A8CF
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -18570,7 +18571,7 @@ index f05a3dd..72ca94d 100644
 +CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
 +// H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
 +// model too small on screen to see (gl_studio.c R_StudioFarCulled)
-+CVAR_DEFINE_AUTO( h9_r_studio_minpx, "2", FCVAR_ARCHIVE, "leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all)" );
++CVAR_DEFINE_AUTO( h9_r_studio_minpx, "8", 0, "leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all); not saved, so a new default reaches everyone" );
 +CVAR_DEFINE_AUTO( h9_r_fogcull, "1", FCVAR_ARCHIVE, "leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them)" );
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
