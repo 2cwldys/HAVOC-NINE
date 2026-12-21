@@ -10,6 +10,8 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_sttab.h"
 #include "h9_sttab_ui.h"
+#include "h9_sttab_v2.h"      // the window in Strategy's UI v2 look (client.dll item 251)
+#include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
 #include "h9_vgui.h"          // H9Vgui_SafeArea
 #include "h9_theme.h"         // the player's colour for H9's panels
 #include "h9_strategy_hud.h"  // H9Strategy_Active: the server's HELLO on an h9_st_ map; H9Strategy_MapPick: a click on the map
@@ -95,6 +97,8 @@ EngineCanvas s_Canvas;
 
 int MeasureHook(const char* s)
 {
+	if (H9CmdUi_On())
+		return H9CmdUi_Frame().TextW(s, cmdui::F_BODY_BOLD, 21); // the new look's rows (the map's mark menu is sized by it)
 	return s_Canvas.TextW(s);
 }
 
@@ -107,6 +111,8 @@ arpctx::IRect SafeRect()
 
 sttab::Layout CurrentLayout()
 {
+	if (H9CmdUi_On())
+		return sttab::v2::BuildLayout(s_md, H9CmdUi_Frame(), SafeRect());
 	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect());
 }
 
@@ -239,15 +245,27 @@ void DrawMapBox(void*, int x, int y, int w, int h)
 
 void DrawWindow(float time)
 {
-	Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
-	p.mapHook = DrawMapBox;
-	p.DrawAll();
+	sttab::Layout L;
+	if (H9CmdUi_On())
+	{
+		sttab::v2::Painter p(H9CmdUi_Frame(), s_md, s_ui, time, SafeRect());
+		p.mapHook = DrawMapBox;
+		p.DrawAll();
+		L = p.L;
+	}
+	else
+	{
+		Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
+		p.mapHook = DrawMapBox;
+		p.DrawAll();
+		L = p.L;
+	}
 	// the notices' button on the bottom line, and their history over the body while it is open (h9_stnote.cpp)
-	const arpctx::IRect& a = p.L.list;
-	const arpctx::IRect& b = p.L.detail;
+	const arpctx::IRect& a = L.list;
+	const arpctx::IRect& b = L.detail;
 	const int bx = a.x < b.x ? a.x : b.x, by = a.y < b.y ? a.y : b.y;
 	const int br = a.R() > b.R() ? a.R() : b.R(), bb = a.B() > b.B() ? a.B() : b.B();
-	H9StNote_InTablet(p.L.panel.x, p.L.panel.y, p.L.panel.w, p.L.panel.h, bx, by, br - bx, bb - by, p.L.line.x, p.L.line.y, p.L.line.w, p.L.line.h);
+	H9StNote_InTablet(L.panel.x, L.panel.y, L.panel.w, L.panel.h, bx, by, br - bx, bb - by, L.line.x, L.line.y, L.line.w, L.line.h);
 }
 
 class CHudH9StTab : public CHudBase

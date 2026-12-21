@@ -48,17 +48,38 @@ struct RasterGfx : cmdui::Gfx
 		fclose(f);
 		return got == out.size() && n > 0;
 	}
-	void Sample(const Tex& t, float u, float v, float& a) const
+	void Sample(const Tex& t, float u, float v, float* out) const
 	{
 		float x = u * t.w - 0.5f, y = v * t.h - 0.5f;
 		int x0 = (int)floorf(x), y0 = (int)floorf(y);
 		const float fx = x - x0, fy = y - y0;
-		auto A = [&](int xx, int yy) {
+		auto P = [&](int xx, int yy, int c) {
 			xx = xx < 0 ? 0 : (xx >= t.w ? t.w - 1 : xx);
 			yy = yy < 0 ? 0 : (yy >= t.h ? t.h - 1 : yy);
-			return t.rgba[((size_t)yy * t.w + xx) * 4 + 3] / 255.0f;
+			return t.rgba[((size_t)yy * t.w + xx) * 4 + c] / 255.0f;
 		};
-		a = (A(x0, y0) * (1 - fx) + A(x0 + 1, y0) * fx) * (1 - fy) + (A(x0, y0 + 1) * (1 - fx) + A(x0 + 1, y0 + 1) * fx) * fy;
+		for (int c = 0; c < 4; c++)
+			out[c] = (P(x0, y0, c) * (1 - fx) + P(x0 + 1, y0, c) * fx) * (1 - fy) + (P(x0, y0 + 1, c) * (1 - fx) + P(x0 + 1, y0 + 1, c) * fx) * fy;
+	}
+	// a picture (PPM) as an opaque texture, for a test's backdrop or map
+	int LoadPpmTexture(const char* path)
+	{
+		FILE* f = fopen(path, "rb");
+		if (!f)
+			return 0;
+		int w, h, m;
+		if (fscanf(f, "P6 %d %d %d", &w, &h, &m) != 3)
+		{
+			fclose(f);
+			return 0;
+		}
+		fgetc(f);
+		std::vector<uint8_t> b((size_t)w * h * 3), rgba((size_t)w * h * 4);
+		const size_t got = fread(b.data(), 1, b.size(), f);
+		fclose(f);
+		for (size_t i = 0; i < (size_t)w * h && i * 3 + 2 < got; i++)
+			rgba[i * 4] = b[i * 3], rgba[i * 4 + 1] = b[i * 3 + 1], rgba[i * 4 + 2] = b[i * 3 + 2], rgba[i * 4 + 3] = 255;
+		return Upload("ppm", w, h, rgba.data());
 	}
 	void Tris(int tex, const cmdui::Vtx* v, int n, bool add) override
 	{
@@ -83,12 +104,12 @@ struct RasterGfx : cmdui::Gfx
 					if (w0 < -1e-5f || w1 < -1e-5f || w2 < -1e-5f)
 						continue;
 					float al = (w0 * a.a + w1 * b.a + w2 * c.a) / 255.0f;
-					const float r = w0 * a.r + w1 * b.r + w2 * c.r, g = w0 * a.g + w1 * b.g + w2 * c.g, bb = w0 * a.b + w1 * b.b + w2 * c.b;
+					float r = w0 * a.r + w1 * b.r + w2 * c.r, g = w0 * a.g + w1 * b.g + w2 * c.g, bb = w0 * a.b + w1 * b.b + w2 * c.b;
 					if (t)
 					{
-						float ta;
-						Sample(*t, w0 * a.u + w1 * b.u + w2 * c.u, w0 * a.v + w1 * b.v + w2 * c.v, ta);
-						al *= ta;
+						float tc[4];
+						Sample(*t, w0 * a.u + w1 * b.u + w2 * c.u, w0 * a.v + w1 * b.v + w2 * c.v, tc);
+						r *= tc[0], g *= tc[1], bb *= tc[2], al *= tc[3];
 					}
 					float* d = &px[((size_t)y * W + x) * 3];
 					if (add)
