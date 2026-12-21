@@ -691,9 +691,12 @@ void TSEmitter_Frame(double frametime)
 // colours.
 //-----------------------------------------------------------------------------
 // H9: whether the player's own view distance (cl_h9_viewdist) applies on this map: ts/viewdistance_maps.ini lists it (h9vd::MapListed).
-// Read once a map: H9Vd_NewMap (CHud::VidInit) marks it to do, and the first fog of the map reads the file. No file: no map listed.
+// Worked out once a map: when the level's name is another than the one last read (a map load; a strcmp a frame, nothing more), or after
+// H9Vd_NewMap (CHud::VidInit). Keyed on the name and not on VidInit alone: at the first VidInit of a game the engine may still name
+// the menu's background level, and a renderer change runs VidInit again (the first live check read it so). No file: no map listed.
 static bool s_vdDirty = true;
 static bool s_vdListed = false;
+static char s_vdLevel[128] = "";
 
 void H9Vd_NewMap()
 {
@@ -702,12 +705,14 @@ void H9Vd_NewMap()
 
 bool H9Vd_Listed()
 {
-	if (!s_vdDirty)
-		return s_vdListed;
 	const char* level = gEngfuncs.pfnGetLevelName();
 	if (level == nullptr || level[0] == '\0')
-		return false; // no map yet: asked again next time
+		return false;
+	if (!s_vdDirty && 0 == strcmp(level, s_vdLevel))
+		return s_vdListed;
 	s_vdDirty = false;
+	strncpy(s_vdLevel, level, sizeof(s_vdLevel) - 1);
+	s_vdLevel[sizeof(s_vdLevel) - 1] = '\0';
 	s_vdListed = false;
 	char map[64];
 	h9vd::MapName(level, map, sizeof(map));

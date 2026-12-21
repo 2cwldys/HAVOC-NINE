@@ -74,8 +74,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
 Size          : 3672064 bytes
-SHA256        : 78EECAE5E29034102923F2ABC046773BCD79607C13A10829560824602876EBBE
-MD5           : 7179003F08902855950866E90C661D36
+SHA256        : F17FC22B2BE0F1D19120AC8278FF12F425CECBAE5475F2DCEC2BBFC7A5C8403B
+MD5           : FBD8BB3C7B136FC33C2E3D256DCBFF65
 mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3324,3 +3324,6 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Checked live: h9_te_meridian (not listed) at cl_h9_viewdist 0 and 4096: the same wpoly, epoly and models in every view on both
    renderers, fps at the 200 cap (scratchpad opus\vd\results-meridian.json, shots-meridian).
    DEPLOYED 2026-12-21: client.dll SHA256 78EECAE5E29034102923F2ABC046773BCD79607C13A10829560824602876EBBE (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).
+   LATER THE SAME DAY: H9Vd_Listed is keyed on the level's name (read again when it changes), not on VidInit alone: at the first
+   VidInit of a game the engine may still name the menu's background level. Checked live with a trace build (Rustwater, listen
+   server): listed 1, cl_h9_viewdist 4096 reaches the fog as the limit. DEPLOYED: client.dll SHA256 F17FC22B2BE0F1D19120AC8278FF12F425CECBAE5475F2DCEC2BBFC7A5C8403B.
