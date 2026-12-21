@@ -6212,6 +6212,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  server: a dose of that many seconds (20), a
                                  withdrawal's flicker (fit), or the fade out
                                  now (0). H9's client.dll
+ cl_h9_viewdist <units>          your own view distance (0, default: as far as
+                                 the server lets you; else 2048 and up): the
+                                 haze is pulled in to end there and nothing is
+                                 drawn past it; it can only shorten the
+                                 server's. Video options has its slider.
+                                 Saved. H9's client.dll
+ h9_r_fogcull 0|1|2              1 (default): the world and models past a
+                                 linear fog's end are not drawn (they would be
+                                 all fog); 2 also prints what decides it once a
+                                 second; 0 draws them. ref_gl.dll
+ h9_r_studio_minpx <pixels>      2 (default): a model that is not a player or
+                                 a creature is not drawn when its bounding
+                                 sphere would cover fewer pixels than this; 0
+                                 draws them all. ref_gl.dll
+ h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
+                                 whose reach ends farther than this from the
+                                 eye casts no shadow map (its light stays); 0
+                                 every lamp. ref_gl.dll
  cl_h9_uinfo_pack 0|1            1 (default): H9's one-flag userinfo keys
                                  (_h9corpse, _h9wx, _msabil, ...) go to a server
                                  that reads it as ONE key, _h9f, which leaves
@@ -8258,6 +8276,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_truck_vehicle          1          1: the drivable h9_veh_truck (only the
                                       commander drives it; deployed it is the
                                       HQ); 0: M1's static truck
+ st_viewdist               60000      the farthest a Strategy map is seen, units:
+                                      sv_zmax is brought down to this / 1.73 when
+                                      the map's own far clip is farther, and the
+                                      clients' haze ends there (client.dll item
+                                      340); 0 the map's own. A mapconfig may set
+                                      it (docs\STRATEGY.txt 20.4)
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees

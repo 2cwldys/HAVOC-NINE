@@ -3163,6 +3163,19 @@ loads if it can.
   * The radar's overview, gfx\overviews\<map>.spr and .txt (15.9): drag the .bsp onto H9 Radar Maker
     (tools\radar_maker); its README.txt says how to make, check and ship it.
 
+20.4 The view distance (st_viewdist)
+  * Every Strategy map is seen to st_viewdist units at most (60,000 by default; 0 the map's own far clip). When
+    the mode claims the map, ts_strategy brings sv_zmax down to st_viewdist / 1.73 if the map's own (its
+    MaxRange) is farther: the renderer stops drawing at 1.73 x sv_zmax. client.dll pulls the map's haze in to end
+    there, or brings one in the colour of the sky's horizon where the map has none, so the cut is all haze and no
+    edge shows (client.dll item 340). A Strategy map's haze FOLLOWS st_viewdist both ways: a map haze that ends nearer is
+    pushed out to it (its start in the same proportion; a storm's fog never is), so 90,000 is a long clear view with the haze at
+    its edge. A player's cl_h9_viewdist (Video options) can only shorten it.
+  * A map picks its own with a line in its mapconfig (mapconfigs\<map>.cfg): st_viewdist 45000, 60000, 90000.
+    The options measured on h9_st_rustwater are in STRATEGY_FIX_LOG #23 (fps and epoly for each).
+  * The renderer leaves out what the haze hides (h9_r_fogcull), the smallest far models (h9_r_studio_minpx) and,
+    with the new renderer, far lamps' shadow maps (h9_nr_shadow_dist); engine-h9-farcull.patch.
+
 
 21. OPEN QUESTIONS FOR THE OWNER
 --------------------------------

@@ -86,6 +86,12 @@
  * each for st_sandstorm_for minutes (h9_weather_set; storm_tick); h9_weather rolls each in and out over h9_weather_stormramp seconds.
  * Acid rain now and then, out of the sandstorms' way: every st_acidrain_every minutes (0: never) for st_acidrain_for (acid_tick).
  *
+ * THE VIEW DISTANCE (docs/STRATEGY.txt 20.4). Every Strategy map is seen to st_viewdist units at most (0: the map's own far clip):
+ * when the mode claims the map, sv_zmax is brought down to st_viewdist / 1.73 if the map's own (its MaxRange) is farther, and the
+ * renderer stops drawing at 1.73 x sv_zmax. client.dll pulls the map's haze in to end there, or brings one in the colour of the
+ * sky's horizon where the map has none (client.dll item 340), so the cut is all haze; a player's cl_h9_viewdist can only shorten it.
+ * A mapconfig may set st_viewdist for its map (a shorter one; the next map's MaxRange puts sv_zmax back).
+ *
  * THE TEAMS' NAMES AND MODELS are the match mode's, changed where its are (configs\ts_matchmode.cfg and a map's
  * ts\mapconfigs\<map>.cfg): tsm_team1_name_h9 / tsm_team2_name_h9 name the sides in the HUD and the end text (side_name), and
  * the class models are tsm_classN's. Strategy has no names or models of its own.
@@ -152,6 +158,7 @@ new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_t
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
+new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
 new g_cv_acid_every, g_cv_acid_for;
 new Float:g_storm_next, Float:g_storm_end;
 new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
@@ -438,6 +445,7 @@ public plugin_init()
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
+	g_cv_viewdist       = register_cvar("st_viewdist",               "60000"); // units; 0: the map's own far clip (apply_view_distance)
 	g_cv_acid_every     = register_cvar("st_acidrain_every",         "0");
 	g_cv_acid_for       = register_cvar("st_acidrain_for",           "3");
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
@@ -559,6 +567,7 @@ public task_claim()
 		set_pcvar_num(pts, 0);
 	}
 	register_clcmd("respawn", "cmd_respawn_click");
+	apply_view_distance();
 	// arp_h9_guard_foes is Apollo RP's (ARP_H9Guards, paused here): made only on a Strategy map, and only when it is not there
 	g_cv_foes_out = get_cvar_pointer("arp_h9_guard_foes");
 	if (!g_cv_foes_out)
@@ -571,6 +580,24 @@ public task_claim()
 	set_task(1.0, "task_tick", ST_TASK_TICK, "", 0, "b");
 	set_task(0.5, "task_foes", ST_TASK_FOES, "", 0, "b");
 	log_amx("[STRATEGY] %s is a Strategy map (build %s), respawns: %s.", g_mapname, ST_BUILD, g_resp_mode == ST_RESPAWN_TICKETS ? "tickets" : (g_resp_mode == ST_RESPAWN_FREE ? "free" : "credits"));
+}
+
+/// THE VIEW DISTANCE: sv_zmax down to st_viewdist / 1.73 (the renderer's far clip is 1.73 x sv_zmax) when the map's own is farther.
+/// Every client has sv_zmax in its movevars; client.dll ends the haze there (client.dll item 340, h9_viewdist_calc.h).
+apply_view_distance()
+{
+	new Float:vd = get_pcvar_float(g_cv_viewdist);
+	if (vd <= 0.0)
+	{
+		return;
+	}
+	new Float:zmax = vd / 1.73;
+	new Float:was = get_cvar_float("sv_zmax");
+	if (was <= 0.0 || zmax < was)
+	{
+		set_cvar_float("sv_zmax", zmax);
+	}
+	log_amx("[STRATEGY] the view distance: %.0f (sv_zmax %.0f, the map's %.0f).", vd, get_cvar_float("sv_zmax"), was);
 }
 
 /// st_respawn_mode: credits (also anything it does not know), tickets or free.

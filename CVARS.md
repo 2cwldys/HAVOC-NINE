@@ -98,6 +98,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_reflections` | `1` | h9_newrenderer: cubemap reflections on metal, glass and tile (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shade_scale` | `0` | h9_newrenderer: the resolution the lighting is worked out at (0 automatic: about 1280 x 720 worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1 full) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_budget` | `8` | h9_nr_shadows: lamps whose shadow map is drawn again in one frame (new lamps first, then lamps with a model in reach; 1 to 256) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadow_dist` | `6144` | h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit) | `engine-h9-farcull.patch` |
 | `h9_nr_shadow_max` | `0` | h9_nr_shadows: how many lamps cast shadows at most (0 every lamp the view can see) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_res` | `4096` | h9_nr_shadows: the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full size) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_self` | `1` | h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on) | `engine-h9-newrenderer.patch` |
@@ -113,7 +114,9 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_water_refract` | `1` | h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water_ripples` | `1` | h9_newrenderer: rings on water where players, NPCs and objects move, land or are hit (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_wetmodels` | `1` | h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
+| `h9_r_fogcull` | `1` | leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them) | `engine-h9-farcull.patch` |
 | `h9_r_speedslog` | `0` | once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off) | `engine-h9-farcull.patch` |
+| `h9_r_studio_minpx` | `2` | leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all) | `engine-h9-farcull.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
 | `h9_radio_debug` | `0` | H9: internet radio, each step of the connection in the console | `engine-h9-radio.patch` |
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
@@ -325,6 +328,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
+| `cl_h9_viewdist` | `0` | your own view distance (0, default: as far as the server lets you; else 2048 and up): the haze is pulled in to end there and nothing is drawn past it; it can only shorten the | client library |
 | `cl_h9_viewlog` | `0` | 1: the console logs the view model against the camera when they part; 2: every tenth of a second. | client library |
 | `cl_h9_watersounds` | `1` | splashes, blasts in water, and the whizz under water (1) | client library |
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
@@ -1304,7 +1308,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 65 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 66 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1360,6 +1364,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tickets_perplayer` | `5` | the tickets mode: more for each player |
 | `st_timelimit` | `0` | minutes; then more goals, zones, paying refineries, value standing; 0: no limit |
 | `st_truck_income` | `5` | credits a deployed truck adds each tick |
+| `st_viewdist` | `60000` | the farthest a Strategy map is seen (apply_view_distance) |
 | `st_vote_draft_time` | `15` | seconds of the draft when nobody stood; 0: no draft, the chair stays empty |
 | `st_vote_majority` | `0.5` | more than this share of the side's humans wins the vote at once; 0: never |
 | `st_vote_time` | `30` | seconds of the commander vote |

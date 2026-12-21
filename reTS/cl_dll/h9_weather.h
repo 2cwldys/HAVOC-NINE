@@ -13,6 +13,10 @@ void H9Weather_View(struct ref_params_s* pparams);
 // From TS_ApplyFog: the map's fog (`on`, colour 0 to 255) and the weather's together. Returns what pTriAPI->Fog takes as its last argument:
 // 0 no fog, 1 the map's (gl_fog is its switch), 2 the weather's alone (part of the game, whatever gl_fog says; the sky is left to the clouds).
 int H9Weather_Fog(bool on, float color[3], float& start, float& end);
+// From TS_ApplyFog, the view distance (client.dll item 340, h9_viewdist_calc.h): the colour (0 to 255) of a fog it brings where the map has
+// none (the sky's horizon, greyer), and the fog as it was given at last, so the weather's "fog on again" gives that one.
+void H9Weather_SkyFogColor(const char* skyName, float color[3]);
+void H9Weather_FogGiven(const float color[3], float start, float end, int how);
 // From CHud::Redraw, under every element: what lands on the screen out in the weather (cl_h9_weather_screen), the flash as the weather turns (cl_h9_weather_notice).
 void H9Weather_DrawHud();
 // From HUD_DrawNormalTriangles: the clouds, over the sky and behind everything else.

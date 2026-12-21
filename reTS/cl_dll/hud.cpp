@@ -442,6 +442,9 @@ void CHud::Init()
 	// TS_ApplyFog (FUN_10056c20, the V_CalcRefdef tail) over the ts_fog parsed from the map's
 	// entity lump (cl_dll/ts_emitter.cpp).
 	CVAR_CREATE("gl_fog", "0", FCVAR_ARCHIVE);
+	// H9 (client.dll item 340): the player's own view distance, in units (0: the server's alone, 1.73 x sv_zmax; else no nearer than
+	// 2048): the world and the models past it are not drawn, and the fog ends there (h9_viewdist_calc.h, ts_emitter.cpp TS_ApplyFog)
+	CVAR_CREATE("cl_h9_viewdist", "0", FCVAR_ARCHIVE);
 	gEngfuncs.pfnRegisterVariable("gl_fog_start", "0", 0);
 	gEngfuncs.pfnRegisterVariable("gl_fog_end", "2048", 0);
 	gEngfuncs.pfnRegisterVariable("gl_fog_red", ".5", 0);

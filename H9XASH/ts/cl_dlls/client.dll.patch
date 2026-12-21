@@ -72,9 +72,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (items 237, 240, 241, 260 to 263, 280, 300, 320, 330)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (items 264, 321, 242, 243, 244, 350, 357; with mp.dll changes 147, 148, 130)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
-Size          : 3670016 bytes
-SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
-MD5           : 4086545DF65A53D402F597EB4CBFD356
+                the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
+Size          : 3670528 bytes
+SHA256        : 89B91BC33BCCBD5723739107BF8D61383CBEA5EF977D91F9D85251EDF7C0EB1C
+MD5           : 800F12FD9FDF10D2C4914F8595D325D5
 mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3300,3 +3301,17 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    DEPLOYED 2026-12-21 in the pair built from strategy-mode e128b8fa's tree with this change (the shared reTS tree held no other
    change: git status), cmake --build reTS\build-win32 --config Release --target hl client, heavy-job lock, no game running:
    mp.dll SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8, client.dll SHA256 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58; with msscript_mm.dll item 74.
+
+340. The view distance: cl_h9_viewdist, the server's far clip, and a Strategy map's haze (2026-12-21; docs\STRATEGY.txt 20.4; with
+   ts_strategy.amxx's st_viewdist and ref_gl.dll's engine-h9-farcull.patch; the perf engineer's work, finished on strategy-mode)
+   h9_viewdist_calc.h (tested by tests\viewdist_test.cpp, all passed): the limit is the server's (1.73 x sv_zmax from the movevars,
+   the renderer's far clip) or the player's own cl_h9_viewdist when nearer (0 none; no nearer than 2048); the commander's view from
+   above takes it 4 times as far, as its haze. ts_emitter.cpp TS_ApplyFog pulls the frame's fog in to end at the limit (its start no
+   later than 0.6 of its end) and gives such a fog, and a Strategy map's haze, as TriFog kind 3: drawn whatever gl_fog says, with the
+   sky in it, so the renderer's cut past the fog's end is all haze for everyone. Where the map has no fog, the player's own distance,
+   or a Strategy map, brings one, from 0.4 of the limit, in the colour of the sky's horizon, greyer (h9_weather.cpp
+   H9Weather_SkyFogColor). A map without fog elsewhere keeps its look. On a Strategy map with the server's limit holding, a
+   haze that ends nearer is pushed OUT to the limit too (Apply's stretch; a fog ending before 16,000, a storm's, never), so
+   st_viewdist chooses the view both ways (tests: 3 more checks). hud.cpp registers cl_h9_viewdist (archive); view.cpp hands
+   TS_ApplyFog the movevars' zmax and sky.
+   DEPLOYED 2026-12-21: client.dll SHA256 89B91BC33BCCBD5723739107BF8D61383CBEA5EF977D91F9D85251EDF7C0EB1C (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).

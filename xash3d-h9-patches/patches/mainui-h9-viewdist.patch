@@ -1,0 +1,93 @@
+diff --git a/menus/VideoOptions.cpp b/menus/VideoOptions.cpp
+--- a/menus/VideoOptions.cpp
++++ b/menus/VideoOptions.cpp
+@@ -65,6 +65,9 @@ public:
+ 	CMenuCheckBox	hudscale;
+ 	CMenuCheckBox	smooth; // msr-web: r_scene_msaa
+ 	CMenuCheckBox	bloom;  // msr-web: r_bloom
++	CMenuSlider	viewdist; // H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch)
++	void ViewDistGet();
++	void ViewDistSet();
+ 	CMenuYesNoMessageBox	msgBox;
+ 
+ 	HIMAGE		hTestImage;
+@@ -97,6 +100,39 @@ void CMenuVidOptions::GetConfig( void )
+ 	brightness.SetOriginalValue( val2 );
+ }
+ 
++/*
++=================
++CMenuVidOptions::ViewDistGet / ViewDistSet
++
++H9 (mainui-h9-viewdist.patch): the view distance slider. client.dll's cl_h9_viewdist is 0 for "as far as the server lets you"
++(1.73 x its sv_zmax, the far clip) or so many units, no nearer than 2048: the slider runs from 2,048 at the left to 62,000 at
++0.95 of its way, and its right end is 0. Written as it moves, as gamma is.
++=================
++*/
++#define H9_VD_NEAR	2048.0f
++#define H9_VD_FAR	62000.0f
++#define H9_VD_SERVER	0.95f
++
++void CMenuVidOptions::ViewDistGet( void )
++{
++	float v = EngFuncs::GetCvarFloat( "cl_h9_viewdist" );
++
++	if( v <= 0.0f )
++		viewdist.SetCurrentValue( 1.0f );
++	else viewdist.SetCurrentValue( RemapVal( bound( H9_VD_NEAR, v, H9_VD_FAR ), H9_VD_NEAR, H9_VD_FAR, 0.0f, H9_VD_SERVER ));
++
++	viewdist.SetOriginalValue( v ); // a discard writes back the cvar's own value, as gamma's does
++}
++
++void CMenuVidOptions::ViewDistSet( void )
++{
++	float pos = viewdist.GetCurrentValue();
++
++	if( pos > ( H9_VD_SERVER + 1.0f ) * 0.5f )
++		EngFuncs::CvarSetValue( "cl_h9_viewdist", 0.0f );
++	else EngFuncs::CvarSetValue( "cl_h9_viewdist", floor( RemapVal( Q_min( pos, H9_VD_SERVER ), 0.0f, H9_VD_SERVER, H9_VD_NEAR, H9_VD_FAR ) / 1024.0f + 0.5f ) * 1024.0f );
++}
++
+ void CMenuVidOptions::SaveAndPopMenu( void )
+ {
+ #if LEGACY_VIEWSIZE
+@@ -170,7 +206,7 @@ void CMenuVidOptions::_Init( void )
+ 	banner.SetPicture( ART_BANNER );
+ 
+ 	testImage.iFlags = QMF_INACTIVE;
+-	testImage.SetRect( 390, 225, 480, 450 );
++	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: the view distance goes under it
+ 	testImage.SetPicture( ART_GAMMA );
+ 
+ 	int height = 280;
+@@ -234,6 +270,14 @@ void CMenuVidOptions::_Init( void )
+ 	bloom.szName = L( "Glow of magic" );
+ 	bloom.SetCoord( 640, 690 );
+ 
++	// H9 (mainui-h9-viewdist.patch): the view distance, under the test picture
++	viewdist.szName = L( "View distance" );
++	viewdist.szStatusText = L( "How far you see: past it nothing is drawn and the fog ends there. Right: as far as the server lets you" );
++	viewdist.SetCoord( 390, 625 );
++	viewdist.Setup( 0.0f, 1.0f, 0.025f );
++	viewdist.onChanged = VoidCb( &CMenuVidOptions::ViewDistSet );
++	viewdist.onCvarGet = VoidCb( &CMenuVidOptions::ViewDistGet );
++
+ 	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
+ 	msgBox.onNegative.pExtra = &hudscale;
+ 	SET_EVENT_MULTI( msgBox.onNegative,
+@@ -295,6 +339,7 @@ void CMenuVidOptions::_Init( void )
+ 	AddItem( hudscale );
+ 	AddItem( smooth );
+ 	AddItem( bloom );
++	AddItem( viewdist );
+ 	AddItem( testImage );
+ 
+ #if LEGACY_VIEWSIZE
+@@ -312,6 +357,7 @@ void CMenuVidOptions::_Init( void )
+ 	hudscale.LinkCvar( "hud_scale" );
+ 	smooth.LinkCvar( "r_scene_msaa" );
+ 	bloom.LinkCvar( "r_bloom" );
++	viewdist.LinkCvar( "cl_h9_viewdist" );
+ }
+ 
+ void CMenuVidOptions::_VidInit()

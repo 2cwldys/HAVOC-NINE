@@ -2207,7 +2207,7 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 		H9ViewLog_View(pparams); // H9: cl_h9_viewlog (h9_viewlog.cpp)
 	}
 	H9Weather_View(pparams); // H9: the weather's frame, from the camera as it will be drawn (h9_weather.cpp)
-	TS_ApplyFog(pparams->vieworg);
+	TS_ApplyFog(pparams->vieworg, pparams->movevars != nullptr ? pparams->movevars->zmax : 0.0f, pparams->movevars != nullptr ? pparams->movevars->skyName : nullptr);
 	if (pparams->nextView == 0)
 		TS_Spots_Feed(); // H9: the flashlight cones for the new renderer, before the view is drawn (ts_attachments.cpp)
 

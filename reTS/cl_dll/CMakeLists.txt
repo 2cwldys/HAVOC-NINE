@@ -672,6 +672,9 @@ set_target_properties(render_stnote_v2 PROPERTIES CXX_STANDARD 17)
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.
 #   cmake --build <dir> --target weather_calc_test weather_sky_test --config Release, then run weather_calc_test and weather_sky_test <maps folder>
+# The view distance (client.dll item 340): the server's and the player's limit, and the fog pulled in to it (h9_viewdist_calc.h).
+#   cmake --build <dir> --target viewdist_test --config Release, then run viewdist_test
+add_executable(viewdist_test EXCLUDE_FROM_ALL tests/viewdist_test.cpp h9_viewdist_calc.h)
 add_executable(weather_calc_test EXCLUDE_FROM_ALL
 	tests/weather_calc_test.cpp
 	h9_weather_calc.h

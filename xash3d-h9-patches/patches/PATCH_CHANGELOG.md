@@ -3383,3 +3383,39 @@ Old and new together: an old server (512) with a new client: the late keys that 
 does. A new server with an old client: nothing changes for it. Memory: 512 bytes more per client slot (64 KB at 128 slots).
 
 Verified: h9chain regen 45 and regen 64, PROOF pass (every link still applies plain, no shadow, residual 125 as before).
+
+### 2026-12-21 -- engine-h9-farcull.patch (the view distance folded in) and mainui-h9-viewdist.patch (new)
+
+What changed: the perf engineer's view-distance work (written as a new link, engine-h9-viewdist.patch) is folded into
+engine-h9-farcull.patch (#100, ref/gl only, ref_gl.dll), because as a separate link it changed lines farcull owns
+(gl_backend.c, gl_local.h) and farcull would stop reverse-checking. `h9chain fold 102 --into 100`: every link applies plain, the
+final engine tree is unchanged (5972710d077a either way), and no link is shadowed that was not already (the shadowed set is a
+subset of the 39 of the baseline). mainui-h9-viewdist.patch is a new link at the end of the mainui list (#102, menu.dll).
+- The view distance. The server's is the far clip the renderer already had, 1.73 x sv_zmax (a map's MaxRange, or Strategy's
+  st_viewdist, ts_strategy.amxx); the player's own cl_h9_viewdist (client.dll item 340) can only shorten it. client.dll pulls the
+  frame's fog in to end there and gives such a fog as TriFog's new kind 3 (`gl_triapi.c`): drawn whatever gl_fog says (as 2 is),
+  with the sky in it (as 1 is), so what the renderer leaves out past the fog's end is all fog. `R_FogAllowed` takes kind 2 and 3.
+  An engine without this link takes 3 as 1.
+- `gl_rmain.c` `R_H9FogCullDist`, `R_H9FogCullBox` (new), `gl_rsurf.c` `R_RecursiveWorldNode`, `gl_studio.c`
+  `R_StudioFarCulled`: a world node, a world face or a model that lies wholly deeper along the view than a linear fog's end
+  (players and creatures 1.75 times it, the fade engine-h9-fogplayers.patch gives them) is not drawn, in both renderers and in
+  the water's mirror. Only when the sky is in the fog too (kinds 1 and 3), so what shows through is all fog; never with the
+  water's or the server's exponential fog, nor from the overview. GL's linear fog goes by the eye's depth or by the distance,
+  never less, so the test by depth along the view loses no pixel. `h9_r_fogcull` (1; 2 also prints what decides it once a
+  second; 0 off).
+- `gl_triapi.c` `TriFog`: the fog it turns on or off is `glState.isFogEnabled` from then on (it was read once a view, before
+  client.dll gave its fog, so `R_AllowFog( false )` could not take the fog off an additive sprite drawn after a mid-frame TriFog:
+  the far-view "black boxes" round muzzle flashes, #13).
+- `gl_studio.c` `R_StudioFarCulled`: a model that is not a player or a creature is not drawn when its bounding sphere's radius
+  would cover fewer than `h9_r_studio_minpx` (2) pixels: a sandbag line 13,000 units off, a dropped gun, a shell, a gib.
+- `gl_newrender.c`: `h9_nr_shadow_dist` (6144): a lamp whose reach ends farther than that from the eye casts no shadow map
+  (its light stays); on an open map every lamp in sight had one, redrawn whenever a model was in its reach. Each lamp's world
+  triangles are found once and kept (`nrsh_wtri`), instead of a look through every face of the map each time its map is drawn.
+- `gl_backend.c`: `h9_r_speedslog 2` also lists the models that drew the most triangles over the second.
+- `mainui`: Video options has a View distance slider under the test picture (cl_h9_viewdist: 2,048 at the left to 62,000; its
+  right end 0, as far as the server lets you); the test picture is a little smaller, the same shape.
+
+Verified: h9chain check --all, against the baseline without the change: the new findings are RESIDUAL (the dev mirror is not
+rebuilt yet) and NOT_IN_DEV for the new mainui link, both expected. ref_gl.dll and menu.dll built with waf (release, msvc) from the
+chain's materialized tree; client.dll item 340 and ts_strategy's st_viewdist with them; viewdist_test all passed.
+

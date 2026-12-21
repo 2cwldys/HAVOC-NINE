@@ -3,9 +3,10 @@ H9XASH ref_gl.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game) and engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls).
 
 Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water mirror only for water within h9_nr_water_mirror_dist (4096) and only the models near it in the mirror; models past h9_nr_model_dist (4096) drawn by the old path alone, without the new renderer's second pass or its shadow casters; GL_GlowBegin not used from a mirror or probe pass; h9_r_speedslog (fps, slowest frame, view time, r_speeds' counts once a second). Its ref/gl source differs from the build of 2026-12-19 (engine-h9-nullmodel.patch) by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
-Size          : 1564160 bytes
-SHA256        : B8EF993DF82EAF29D896E6DDE2BE391CD717ED5AFE6A5EDBB0723171E6B410F6
-MD5           : 09683E8E99428D3914D2AF01F93A90E2
+Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.patch: the world and models past a linear fog's end are not drawn (h9_r_fogcull), TriFog's kind 3 (the view distance's fog, client.dll item 340), the far-view black boxes round additive sprites gone (TriFog keeps glState.isFogEnabled, #13), far small models left out (h9_r_studio_minpx), far lamps without shadow maps (h9_nr_shadow_dist), h9_r_speedslog 2. Built with waf from the chain's materialized tree (scratchpad opus\fwgs2), not by xash.bat: the history below is the earlier build's.
+Size          : 1569280 bytes
+SHA256        : D06AD89607F60F55FE0A8E8E402DE36F0E49C46F5420766FDB0DB6F3B66FBAE6
+MD5           : 8E2E2D83B1653D3905EC4B5451EFCBD4
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

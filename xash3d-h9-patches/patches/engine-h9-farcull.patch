@@ -1,12 +1,56 @@
 diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
-index 144771c..946ae09 100644
+index 144771c..b9703e8 100644
 --- a/ref/gl/gl_backend.c
 +++ b/ref/gl/gl_backend.c
-@@ -47,9 +47,12 @@ qboolean R_SpeedsMessage( char *out, size_t size )
+@@ -47,9 +47,56 @@ qboolean R_SpeedsMessage( char *out, size_t size )
  GL_BackendStartFrame
  ==============
  */
 +static double r_h9_viewstart; // H9 (engine-h9-farcull.patch): when this frame's 3D view began, for h9_r_speedslog
++
++// H9: h9_r_speedslog 2, the models' share: each model's triangles drawn over the second, the most first
++#define H9_SPEEDS_MODELS 256
++static struct { const model_t *mod; double tris; int meshes; } r_h9_models[H9_SPEEDS_MODELS];
++static int r_h9_nummodels;
++
++void R_H9SpeedsModel( const model_t *mod, int tris )
++{
++	int i;
++
++	if( h9_r_speedslog.value < 2.0f || !mod )
++		return;
++	for( i = 0; i < r_h9_nummodels && r_h9_models[i].mod != mod; i++ );
++	if( i == r_h9_nummodels )
++	{
++		if( i >= H9_SPEEDS_MODELS )
++			return;
++		r_h9_models[i].mod = mod;
++		r_h9_models[i].tris = 0;
++		r_h9_models[i].meshes = 0;
++		r_h9_nummodels++;
++	}
++	r_h9_models[i].tris += tris;
++	r_h9_models[i].meshes++;
++}
++
++static void R_H9SpeedsModels( int frames )
++{
++	for( int n = 0; n < 12 && r_h9_nummodels > 0; n++ )
++	{
++		int best = 0;
++
++		for( int i = 1; i < r_h9_nummodels; i++ )
++		{
++			if( r_h9_models[i].tris > r_h9_models[best].tris )
++				best = i;
++		}
++		if( r_h9_models[best].tris <= 0.0 )
++			break;
++		gEngfuncs.Con_Printf( "[h9 speeds]   %6.0f tris a frame  %s\n", r_h9_models[best].tris / Q_max( frames, 1 ), r_h9_models[best].mod->name );
++		r_h9_models[best].tris = 0.0;
++	}
++	r_h9_nummodels = 0;
++}
 +
  void GL_BackendStartFrame( void )
  {
@@ -15,7 +59,7 @@ index 144771c..946ae09 100644
  }
  
  /*
-@@ -57,8 +60,66 @@ void GL_BackendStartFrame( void )
+@@ -57,8 +104,68 @@ void GL_BackendStartFrame( void )
  GL_BackendEndFrame
  ==============
  */
@@ -69,6 +113,8 @@ index 144771c..946ae09 100644
 +	{
 +		gEngfuncs.Con_Printf( "[h9 speeds] fps %.1f slowest %.1f ms view %.1f ms wpoly %.0f epoly %.0f spoly %.0f models %.0f sprites %.0f\n",
 +			frames / ( now - start ), slowest * 1000.0, view * 1000.0 / frames, wpoly / frames, epoly / frames, spoly / frames, models / frames, sprites / frames );
++		if( h9_r_speedslog.value >= 2.0f )
++			R_H9SpeedsModels( frames );
 +		start = now;
 +		frames = 0;
 +		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
@@ -157,10 +203,20 @@ index 4523f8a..1f70983 100644
  
  			VectorAverage( g->mins, g->maxs, c );
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 8f14c18..e02e680 100644
+index 8f14c18..ce9ed1d 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -430,6 +430,7 @@ void R_H9WaterShutdown( void );
+@@ -339,6 +339,9 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
+ // gl_cull.c
+ //
+ qboolean R_CullModel( const cl_entity_t *e, const vec3_t absmin, const vec3_t absmax );
++float R_H9FogCullDist( void );
++void R_H9SpeedsModel( const model_t *mod, int tris );
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist );
+ qboolean R_CullBox( const vec3_t mins, const vec3_t maxs );
+ int R_CullSurface( const msurface_t *surf, const gl_frustum_t *frustum, uint clipflags );
+ 
+@@ -430,6 +433,7 @@ void R_H9WaterShutdown( void );
  void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp );
  qboolean R_H9WaterBindTarget( void );
  qboolean R_H9WaterMirrorPass( void );
@@ -168,23 +224,27 @@ index 8f14c18..e02e680 100644
  void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview );
  qboolean R_H9WaterSurface( msurface_t *surf, texture_t *tex, float alpha );
  void R_H9WaterDraw( void );
-@@ -869,6 +870,8 @@ extern convar_t	r_novis;
+@@ -869,6 +873,10 @@ extern convar_t	r_novis;
  extern convar_t	r_nocull;
  extern convar_t	r_lockpvs;
  extern convar_t	r_lockfrustum;
++extern convar_t	h9_r_fogcull;
++extern convar_t	h9_r_studio_minpx;
 +extern convar_t	h9_r_speedslog;
 +extern convar_t	h9_nr_water_mirror_dist;
  extern convar_t	r_traceglow;
  extern convar_t	r_vbo;
  extern convar_t	r_vbo_dlightmode;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
-index ee6bdfc..6195205 100644
+index ee6bdfc..cab9c4c 100644
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
-@@ -73,6 +73,10 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
+@@ -73,6 +73,12 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
  CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
  CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
  CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
++// H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
++CVAR_DEFINE_AUTO( h9_nr_shadow_dist, "6144", FCVAR_ARCHIVE, "h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit)" );
 +// H9 (engine-h9-farcull.patch): the pass on models, and their shadows, only near the eye
 +CVAR_DEFINE_AUTO( h9_nr_model_dist, "4096", FCVAR_ARCHIVE, "h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit)" );
 +// H9 (engine-h9-farcull.patch): gl_h9water.c's mirror only for water near the eye, and in it only the models near the eye
@@ -192,16 +252,107 @@ index ee6bdfc..6195205 100644
  CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before)" );
  CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before)" );
  CVAR_DEFINE_AUTO( h9_nr_post, "1", FCVAR_ARCHIVE, "h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on)" );
-@@ -134,6 +138,8 @@ void R_NewRenderRegisterCvars( void )
+@@ -134,6 +140,9 @@ void R_NewRenderRegisterCvars( void )
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_dist );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post );
  	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_brightness );
-@@ -8423,6 +8429,26 @@ qboolean R_NewRenderCapturing( void )
+@@ -6876,8 +6885,29 @@ static int NR_ShadowAtlasSize( void )
+ 	return want;
+ }
+ 
++// H9 (engine-h9-viewdist.patch): each lamp's world triangles (NR_ShadowWorldTris), found once: the world does not move, and a lamp
++// with a model in its reach has its map drawn again every frame or two, which looked through every face of the map each time
++static unsigned int **nrsh_wtri;
++static int *nrsh_wtri_n;
++static int nrsh_wtri_num;
++
++static void NR_ShadowFreeTris( void )
++{
++	for( int i = 0; i < nrsh_wtri_num; i++ )
++	{
++		if( nrsh_wtri[i] )
++			Mem_Free( nrsh_wtri[i] );
++	}
++	if( nrsh_wtri ) Mem_Free( nrsh_wtri );
++	if( nrsh_wtri_n ) Mem_Free( nrsh_wtri_n );
++	nrsh_wtri = NULL;
++	nrsh_wtri_n = NULL;
++	nrsh_wtri_num = 0;
++}
++
+ static void NR_ShadowFreeState( void )
+ {
++	NR_ShadowFreeTris();
+ 	if( nrsh.st ) Mem_Free( nrsh.st );
+ 	if( nrsh.leaf ) Mem_Free( nrsh.leaf );
+ 	if( nrsh.kof ) Mem_Free( nrsh.kof );
+@@ -7135,6 +7165,11 @@ static void NR_ShadowPickLamps( const ref_viewpass_t *rvp )
+ 
+ 		VectorSubtract( l->origin, rvp->vieworigin, d );
+ 		dist = VectorLength( d );
++
++		// H9 (engine-h9-viewdist.patch): a lamp whose reach ends past h9_nr_shadow_dist from the eye casts no shadow map
++		if( h9_nr_shadow_dist.value > 0.0f && dist - range > h9_nr_shadow_dist.value )
++			continue;
++
+ 		if( dist > range )
+ 		{
+ 			float a = acosf( bound( -1.0f, DotProduct( d, fwd ) / dist, 1.0f ));
+@@ -7326,9 +7361,37 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
+ 	const nr_light_t *l = &nr.lights[light];
+ 	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
+ 	float range = Q_max( l->range, 64.0f );
+-	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++	int face = 512 >> slot->cls, n;
++	const unsigned int *idx = nrsh.idx;
+ 	float m[16];
+ 
++	// H9 (engine-h9-viewdist.patch): the lamp's world triangles from the cache, or found now and kept
++	if( !nrsh_wtri && nrsh.numst > 0 )
++	{
++		nrsh_wtri_num = nrsh.numst;
++		nrsh_wtri = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri ) * nrsh_wtri_num );
++		nrsh_wtri_n = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri_n ) * nrsh_wtri_num );
++		for( int i = 0; i < nrsh_wtri_num; i++ )
++			nrsh_wtri_n[i] = -1;
++	}
++	if( nrsh_wtri && light < nrsh_wtri_num && nrsh_wtri_n[light] >= 0 )
++	{
++		n = nrsh_wtri_n[light];
++		idx = nrsh_wtri[light];
++	}
++	else
++	{
++		n = NR_ShadowWorldTris( l->origin, range );
++		if( nrsh_wtri && light < nrsh_wtri_num )
++		{
++			nrsh_wtri[light] = n ? Mem_Malloc( r_temppool, sizeof( unsigned int ) * n ) : NULL;
++			if( n )
++				memcpy( nrsh_wtri[light], nrsh.idx, sizeof( unsigned int ) * n );
++			nrsh_wtri_n[light] = n;
++			idx = nrsh_wtri[light];
++		}
++	}
++
+ 	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
+ 
+ 	for( int f = 0; f < 6; f++ )
+@@ -7346,7 +7409,7 @@ static void NR_ShadowDrawLamp( int light, qboolean models )
+ 		{
+ 			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
+ 			pglVertexPointer( 3, GL_FLOAT, NR_VB_FLOATS * sizeof( float ), NULL );
+-			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, nrsh.idx );
++			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, idx );
+ 		}
+ 
+ 		// the models write only the red and green half: blue and alpha keep the world alone
+@@ -8423,6 +8486,26 @@ qboolean R_NewRenderCapturing( void )
  	return nr.capturing;
  }
  
@@ -228,7 +379,7 @@ index ee6bdfc..6195205 100644
  /*
  ================
  R_NewRenderShadowCaster
-@@ -8444,6 +8470,10 @@ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts )
+@@ -8444,6 +8527,10 @@ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts )
  	if( RP_H9BODY( RI.currententity ))
  		return;
  
@@ -239,7 +390,7 @@ index ee6bdfc..6195205 100644
  	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
  		return;
  
-@@ -10180,6 +10210,10 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -10180,6 +10267,10 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
  	if( e->curstate.rendermode != kRenderNormal && e->curstate.rendermode != kRenderTransAlpha )
  		return false;
  
@@ -251,31 +402,37 @@ index ee6bdfc..6195205 100644
  	origin[2] += viewmodel ? 0.0f : 32.0f;
  
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index a8d51bd..16949b0 100644
+index a8d51bd..72ca94d 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
-@@ -32,6 +32,8 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+@@ -32,6 +32,12 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
  CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
  CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
  CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
-+// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++// H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
 +CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
++// H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
++// model too small on screen to see (gl_studio.c R_StudioFarCulled)
++CVAR_DEFINE_AUTO( h9_r_studio_minpx, "2", FCVAR_ARCHIVE, "leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all)" );
++CVAR_DEFINE_AUTO( h9_r_fogcull, "1", FCVAR_ARCHIVE, "leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them)" );
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
  CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
-@@ -1242,6 +1244,7 @@ static void GL_InitCommands( void )
+@@ -1242,6 +1248,9 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
  	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 4b1942f..e0c33cc 100644
+index 4b1942f..2ecc70b 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
-@@ -202,6 +202,30 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
+@@ -202,6 +202,58 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
  	return false;
  }
  
@@ -283,13 +440,41 @@ index 4b1942f..e0c33cc 100644
 +================
 +R_StudioFarCulled
 +
-+H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
-+one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
-+as the view.
++H9 (engine-h9-viewdist.patch): a model that lies wholly past the depth where the map's linear fog is all of its colour
++(R_H9FogCullDist) is not drawn; a player or a creature keeps the fade engine-h9-fogplayers.patch gives him, to 1.75 times
++the fog's end (R_StudioFogBegin's H9_FOG_FAR). Nor is one that is not a player or a creature when it would cover fewer
++than h9_r_studio_minpx pixels. (engine-h9-farcull.patch) In h9_nr_water's mirror only the models near the eye are drawn
++(R_H9WaterMirrorModels): one far off is a speck in a third-size reflection, and drawing every model of an open map a
++second time cost as much as the view.
 +================
 +*/
 +static qboolean R_StudioFarCulled( const cl_entity_t *e, const vec3_t mins, const vec3_t maxs )
 +{
++	const qboolean living = e->player || e->curstate.movetype == MOVETYPE_STEP || e->curstate.movetype == MOVETYPE_PUSHSTEP;
++	float dist = R_H9FogCullDist();
++
++	if( dist > 0.0f )
++	{
++		if( living )
++			dist *= 1.75f;
++		if( R_H9FogCullBox( mins, maxs, dist ))
++			return true;
++	}
++
++	// a thing that is not a player or a creature, so small on screen that it would cover a few pixels (h9_r_studio_minpx: the
++	// pixels its bounding sphere's radius spans): a sandbag 13,000 units off, a dropped gun, a shell, a gib, a far prop's scrap
++	if( !living && h9_r_studio_minpx.value > 0.0f && RI.rvp.viewport[3] > 0 && RI.rvp.fov_y > 0.0f && !FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++	{
++		vec3_t center, rel;
++		float depth, radius = 0.5f * VectorDistance( mins, maxs );
++
++		VectorAverage( mins, maxs, center );
++		VectorSubtract( center, RI.cullorigin, rel );
++		depth = DotProduct( rel, RI.cull_vforward );
++		if( depth > radius && radius * ( 0.5f * RI.rvp.viewport[3] / tanf( RI.rvp.fov_y * ( M_PI_F / 360.0f ))) < h9_r_studio_minpx.value * depth )
++			return true;
++	}
++
 +	if( R_H9WaterMirrorPass( ))
 +	{
 +		float reach = R_H9WaterMirrorModels();
@@ -306,12 +491,180 @@ index 4b1942f..e0c33cc 100644
  /*
  ================
  R_StudioComputeBBox
-@@ -256,6 +280,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
+@@ -256,6 +308,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
  
  	if( !bbox && R_CullModel( e, studio_mins, studio_maxs ))
  		return false; // model culled
 +	if( !bbox && e != tr.viewent && R_StudioFarCulled( e, studio_mins, studio_maxs ))
-+		return false; // H9: far off in the water's mirror
++		return false; // H9: past the fog's end, too small to see, or far off in the water's mirror
  	return true; // visible
  }
  
+@@ -2504,6 +2558,7 @@ static void R_StudioDrawPoints( void )
+ 		}
+ 
+ 		r_stats.c_studio_polys += pmesh->numtris;
++		R_H9SpeedsModel( RI.currentmodel, pmesh->numtris );
+ 		tr.blend = oldblend;
+ 	}
+ }
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index d103af2..82519e5 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -53,7 +53,7 @@ atmosphere, so it is drawn whatever gl_fog says. So is the weather's (TriFog wit
+ */
+ qboolean R_FogAllowed( void )
+ {
+-	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
++	return gl_fog.value || RI.fogCustom >= 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
+ }
+ 
+ void R_AllowFog( qboolean allowed )
+@@ -353,6 +353,66 @@ static float R_GetFarClip( void )
+ 	return 2048.0f;
+ }
+ 
++/*
++===============
++R_H9FogCullDist
++
++H9 (engine-h9-viewdist.patch): the depth along the view past which a map's linear fog (a ts_fog, with or without the weather's,
++given by client.dll through TriFog) is all of its colour, or 0 when nothing may be left out there. GL's linear fog goes by the
++eye's depth or, on some drivers, by the distance, which is never less, so whatever lies wholly deeper than the fog's end is drawn
++in the fog's colour alone: leaving it out changes no pixel, and costs nothing. Only when the sky is in the same fog (RI.fogSkybox:
++a map's own fog, TriFog's bOn 1), so what shows through where it was is also all fog. Not the water's or the server's exponential
++fog, not the commander's top-down overview, not with h9_r_fogcull 0. The projection's far clip is left as it is: the weather's sky
++haze is drawn beyond the fog's end on purpose (h9_weather.cpp).
++===============
++*/
++float R_H9FogCullDist( void )
++{
++	// h9_r_fogcull 2: once a second, what decides it
++	if( h9_r_fogcull.value >= 2.0f )
++	{
++		static double next;
++		double now = gEngfuncs.pfnTime();
++
++		if( now >= next )
++		{
++			next = now + 1.0;
++			gEngfuncs.Con_Printf( "[h9 fogcull] gl fog %d engine fog %d custom %d sky %d density %g start %g end %g\n", glState.isFogEnabled, RI.fogEnabled,
++				RI.fogCustom, RI.fogSkybox, RI.fogDensity, RI.fogStart, RI.fogEnd );
++		}
++	}
++
++	if( h9_r_fogcull.value <= 0.0f || !glState.isFogEnabled || RI.fogEnabled || !RI.fogCustom || !RI.fogSkybox )
++		return 0.0f;
++
++	if( RI.fogDensity > 0.0f || RI.fogEnd <= RI.fogStart || RI.fogEnd < 1024.0f || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++		return 0.0f;
++
++	return RI.fogEnd;
++}
++
++/*
++===============
++R_H9FogCullBox
++
++true when the box lies wholly deeper along the view than dist (R_H9FogCullDist)
++===============
++*/
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist )
++{
++	vec3_t center, half, rel;
++
++	if( dist <= 0.0f || r_nocull.value )
++		return false;
++
++	VectorAverage( mins, maxs, center );
++	VectorSubtract( maxs, center, half );
++	VectorSubtract( center, RI.cullorigin, rel );
++
++	return DotProduct( rel, RI.cull_vforward ) - ( fabs( RI.cull_vforward[0] ) * half[0] + fabs( RI.cull_vforward[1] ) * half[1]
++		+ fabs( RI.cull_vforward[2] ) * half[2] ) > dist;
++}
++
+ /*
+ ===============
+ R_SetupFrustum
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index 8604e3a..82dacef 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -3553,6 +3553,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+ 
+ =============================================================
+ */
++// H9 (engine-h9-viewdist.patch): this view's R_H9FogCullDist, for R_RecursiveWorldNode (0: nothing left out)
++static float r_h9_fogcull;
++
+ /*
+ ================
+ R_RecursiveWorldNode
+@@ -3582,6 +3585,10 @@ loc0:
+ 		}
+ 	}
+ 
++	// H9 (engine-h9-viewdist.patch): all of it past the fog's opaque end, where it would be drawn in the fog's colour alone
++	if( r_h9_fogcull > 0.0f && R_H9FogCullBox( node->minmaxs, node->minmaxs + 3, r_h9_fogcull ))
++		return;
++
+ 	// if a leaf node, draw stuff
+ 	if( node->contents < 0 )
+ 	{
+@@ -3619,6 +3626,10 @@ loc0:
+ 		if( R_CullSurface( surf, &RI.frustum, clipflags ))
+ 			continue;
+ 
++		// H9 (engine-h9-viewdist.patch): a face past the fog's opaque end (a node's box holds its faces, and on open ground it is a big one)
++		if( r_h9_fogcull > 0.0f && surf->info && R_H9FogCullBox( surf->info->mins, surf->info->maxs, r_h9_fogcull ))
++			continue;
++
+ 		// h9_newrenderer: its pass draws over the same faces (gl_newrender.c)
+ 		if( nr_world_collect && !FBitSet( surf->flags, SURF_DRAWSKY ))
+ 			R_NewRenderAddSurface( surf, R_TextureAnimation( surf ));
+@@ -3828,6 +3839,7 @@ void R_DrawWorld( void )
+ 	else
+ 	{
+ 		R_NewRenderWorldBegin();
++		r_h9_fogcull = R_H9FogCullDist();
+ 		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
+ 	}
+ 	double end = gEngfuncs.pfnTime();
+diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
+index 15e374c..6e0d074 100644
+--- a/ref/gl/gl_triapi.c
++++ b/ref/gl/gl_triapi.c
+@@ -265,12 +265,19 @@ enables global fog on the level
+ H9: bOn 2 is fog that belongs to the game (the weather's, cl_dll/h9_weather.cpp), not a map's
+ atmosphere: it is drawn whatever gl_fog says (R_FogAllowed), always linear, and the sky is
+ left out of it.
++
++H9 (engine-h9-viewdist.patch): bOn 3 is the view distance's (cl_dll/ts_emitter.cpp, cl_h9_viewdist
++and the server's sv_zmax): drawn whatever gl_fog says too, always linear, and with the sky in it, so
++what lies past its end, where the renderer stops drawing (R_H9FogCullDist), is all fog either way.
++An engine without this patch takes 3 as 1. The fog that is on is glState.isFogEnabled from here on
++as well, so R_AllowFog can take it off for what adds light (it was read once a view, before
++client.dll had given its fog).
+ =============
+ */
+ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ {
+ 	// overrided by internal fog
+-	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
++	if( RI.fogEnabled || ( !gl_fog.value && bOn < 2 && RI.fogCustom < 2 )) return;
+ 	RI.fogCustom = bOn;
+ 
+ 	// check for invalid parms
+@@ -284,8 +291,9 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ 	if( RI.fogCustom )
+ 		pglEnable( GL_FOG );
+ 	else pglDisable( GL_FOG );
++	glState.isFogEnabled = RI.fogCustom ? true : false;
+ 
+-	if( bOn == 2 )
++	if( bOn >= 2 )
+ 		RI.fogDensity = 0.0f; // what a swim has left there
+ 
+ 	// copy fog params

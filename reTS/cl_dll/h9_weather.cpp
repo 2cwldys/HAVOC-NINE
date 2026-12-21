@@ -1289,6 +1289,28 @@ void H9Weather_View(struct ref_params_s* pparams)
 	OwnBreath();
 }
 
+// H9 (client.dll item 340): the colour of a fog the view distance brings where the map has none: the sky's horizon, greyer, as the
+// weather's own fog takes it (FogColor) without the weather's tint
+void H9Weather_SkyFogColor(const char* skyName, float color[3])
+{
+	ReadSky(skyName);
+	const float l = Lum(s_horizon);
+	for (int k = 0; k < 3; k++)
+		color[k] = Lerp(s_horizon[k], l, 0.6f);
+}
+
+// H9 (client.dll item 340): the fog as TS_ApplyFog gave it at last, after the view distance, for SetFog's "on again"
+void H9Weather_FogGiven(const float color[3], float start, float end, int how)
+{
+	if (!s_fog.on)
+		return;
+	for (int k = 0; k < 3; k++)
+		s_fog.color[k] = color[k];
+	s_fog.start = start;
+	s_fog.end = end;
+	s_fog.how = how;
+}
+
 int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 {
 	s_fog.on = false;

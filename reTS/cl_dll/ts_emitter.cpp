@@ -15,6 +15,7 @@
 #include "h9_weather.h" // H9: H9Weather_Fog
 #include "h9_strategy_hud.h" // H9: H9Strategy_Active, the fair haze on Strategy maps
 #include "h9_strategy_calc.h" // H9: MapFogOn, TOPDOWN_FOG
+#include "h9_viewdist_calc.h" // H9: the view distance (client.dll item 340)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -689,7 +690,7 @@ void TSEmitter_Frame(double frametime)
 // off at the end of its FX root; reTS goes through the engine's triangle API, whose Fog takes 0..255
 // colours.
 //-----------------------------------------------------------------------------
-void TS_ApplyFog(const float* vieworg)
+void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 {
 	g_fogOnThisFrame = false;
 	g_fogHaveView = vieworg != NULL;
@@ -733,7 +734,30 @@ void TS_ApplyFog(const float* vieworg)
 	else
 		own = false;
 
-	const int how = H9Weather_Fog(own, color, start, end); // H9: with the weather's fog, if there is any (h9_weather.cpp)
+	int how = H9Weather_Fog(own, color, start, end); // H9: with the weather's fog, if there is any (h9_weather.cpp)
+	// H9: the view distance (client.dll item 340, h9_viewdist_calc.h): the server's (1.73 x sv_zmax, the renderer's far clip) and the
+	// player's own cl_h9_viewdist, the nearer; the fog is pulled in to end there, and the renderer draws nothing past a fog's end
+	{
+		static cvar_t* s_viewdist = nullptr;
+		if (s_viewdist == nullptr)
+			s_viewdist = gEngfuncs.pfnGetCvarPointer("cl_h9_viewdist");
+		const float mine = s_viewdist != nullptr ? s_viewdist->value : 0.0f;
+		const float limit = h9vd::Limit(zmax, mine, H9Strategy_TopDown() ? h9st::TOPDOWN_FOG : 1.0f);
+		float sky[3] = {128, 128, 128};
+		// where the map has no fog, the player's own distance brings one, and so does a Strategy map's (st_viewdist)
+		const bool bring = h9vd::OwnHolds(zmax, mine) || H9Strategy_Active();
+		if (bring && how == 0)
+			H9Weather_SkyFogColor(skyName, sky);
+		const int was = how;
+		// a Strategy map's haze follows st_viewdist out as well as in, while the server's limit holds (STRATEGY.txt 20.4)
+		const bool stretch = H9Strategy_Active() && zmax > 0.0f && !h9vd::OwnHolds(zmax, mine);
+		how = h9vd::Apply(limit, bring, how, color, start, end, sky, stretch);
+		// a Strategy map's haze is everyone's (the fair haze, h9_strategy_calc.h MapFogOn): the engine draws kind 3 whatever gl_fog says
+		if (how == 1 && H9Strategy_Active())
+			how = h9vd::FOG_VIEWDIST;
+		if (how != was)
+			H9Weather_FogGiven(color, start, end, how);
+	}
 	if (how == 0)
 		return;
 	tri->Fog(color, start, end, how);
