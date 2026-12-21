@@ -176,7 +176,7 @@ umpire_person(id)
 	set_pev(id, pev_flags, pev(id, pev_flags) & ~FL_FAKECLIENT);
 }
 
-/// Out of the fight: no body to hit or see, nothing hurts him.
+/// Out of the fight: no body to hit or see, nothing hurts it.
 umpire_ghost(id)
 {
 	umpire_person(id);

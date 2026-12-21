@@ -38,7 +38,7 @@
  *
  * THE AI COMMANDER (3.8). A side's chair may be held by the AI (st_aicmdr.amxx plays it): g_ai, a flag beside g_commander, which stays 0,
  * so st_commander(side) never hands anybody an id that is no player; st_commander_present says whether anybody commands (the pool is
- * frozen only when not) and st_commander_name what to call him. The AI is a candidate in every vote (ST_VOTE_AI) while st_ai_commander is
+ * frozen only when not) and st_commander_name what to call either. The AI is a candidate in every vote (ST_VOTE_AI) while st_ai_commander is
  * not 0; with 1 it also takes the chair of a side where nobody stood and nobody voted, and of a side with no humans. .aicommander brings
  * it into an empty chair; .command (or .volunteer) while it commands takes over, at once by a side's only human, else by a replacement
  * vote during which it goes on commanding; .mutiny votes it out, and it cannot stand in the vote that follows.
@@ -513,7 +513,7 @@ public plugin_init()
 	register_clcmd("st_spawn",            "cmd_spawn", 0, "[n] - where you respawn: a menu, or spawn point n (0 automatic)");
 
 	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
-	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player his side's commander (0 and a side: empty that chair; ai and a side: the AI commander)");
+	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player the commander of the player's side (0 and a side: empty that chair; ai and a side: the AI commander)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
 	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
 	register_concmd("amx_st_start",     "cmd_start",    ADMIN_CFG, " - cut the lobby short: the match begins now");
@@ -1593,7 +1593,7 @@ bool:has_commander(side)
 	return side >= 1 && side <= 2 && (g_commander[side] != 0 || g_ai[side]);
 }
 
-/// What to call a side's commander: his name, the AI's, "" for an empty chair.
+/// What to call a side's commander: the player's name, the AI's, "" for an empty chair.
 commander_name(side, out[], len)
 {
 	out[0] = 0;
@@ -2019,7 +2019,7 @@ public vote_menu_pick(id, menu, item)
 	return PLUGIN_HANDLED;
 }
 
-/// The candidate a vote names by user id (0: the AI); 0 when he may not be voted for now.
+/// The candidate a vote names by user id (0: the AI); 0 when that player may not be voted for now.
 vote_pick_of(side, userid)
 {
 	if (g_vote_stage[side] != VS_VOTE && g_vote_stage[side] != VS_DRAFT)
@@ -2034,7 +2034,7 @@ vote_pick_of(side, userid)
 	return (who && candidate_ok(who, side, g_vote_stage[side])) ? who : 0;
 }
 
-/// A human asks for the chair the AI holds: at once when he is his side's only human, else a replacement vote, the AI commanding meanwhile.
+/// A human asks for the chair the AI holds: at once when alone among the side's humans, else a replacement vote, the AI commanding meanwhile.
 ai_takeover(id)
 {
 	new side = side_of(id);

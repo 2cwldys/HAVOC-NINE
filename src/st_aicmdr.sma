@@ -137,10 +137,10 @@ new g_danger[3];                   // 0 to 100
 new g_tfoes[3];                    // the worst threat: enemies there (0 none), its place and name
 new Float:g_tat[3][3];
 new g_tname[3][40];
-// the enemy as it sees him
+// the enemy as the side sees it
 new g_fn[3], Float:g_fpos[3][SA_FOES][3], g_fwt[3][SA_FOES];
 new g_zmem[3][ST_MAX_ZONES + 1];   // enemies remembered in a zone (tenths)
-new g_bmem[3];                     // ... round his buildings
+new g_bmem[3];                     // ... round the enemy's buildings
 new g_arm[3], g_foot[3];           // armour and infantry seen lately
 new Float:g_decay[3];
 new g_losses[3];
@@ -1998,7 +1998,7 @@ op_pick(side)
 	}
 	if (!known || !best)
 	{
-		// nothing of his base found yet: go and look (where his base lies is on everybody's map)
+		// nothing of the enemy's base found yet: go and look (where that base lies is on everybody's map)
 		new Float:at[3], Float:yaw, Float:bb[4], Float:r;
 		if (st_base_info(foe, at, yaw, bb, r))
 		{
@@ -2305,7 +2305,7 @@ bool:flank_point(side)
 		}
 		new Float:x = g_nx[n] - g_oat[side][0], Float:y = g_ny[n] - g_oat[side][1];
 		new Float:c = (x * mx + y * my) / (floatmax(floatsqroot(x * x + y * y), 1.0) * ml);
-		if (c < bs && c > -0.6)   // not from behind: that is through his ground
+		if (c < bs && c > -0.6)   // not from behind: that is through the enemy's ground
 		{
 			bs = c;
 			best = n;
@@ -2768,7 +2768,7 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	new veh = g_rarg[e], h = pev_valid(veh) ? st_vehicle_of(veh) : 0, bool:human;
 	if (!h || driver_of(side, veh, human) != e || human)
 	{
-		return false;   // still on his way to it
+		return false;   // still on the way to it
 	}
 	new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
 	st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax);
@@ -3203,7 +3203,7 @@ human_job(side, Float:now)
 	}
 }
 
-/// A job that suits a player where he is: a suggestion, never the same one twice running.
+/// A job that suits a player's class and place: a suggestion, never the same one twice running.
 hint(side, id)
 {
 	if (st_vehicle_seat(id))

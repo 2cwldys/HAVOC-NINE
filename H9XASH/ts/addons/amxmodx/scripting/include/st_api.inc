@@ -157,7 +157,7 @@ native st_commander_set(side, id);
 /** Whether anybody commands a side: a human, or the AI commander (3.8). The pool is frozen only while nobody does. */
 native bool:st_commander_present(side);
 
-/** What to call a side's commander: his name, "AI Commander", or "" for an empty chair. 1 when somebody commands. */
+/** What to call a side's commander: the player's name, "AI Commander", or "" for an empty chair. 1 when somebody commands. */
 native st_commander_name(side, name[], len);
 
 /** Whether the AI commander (3.8) holds a side's chair. st_commander(side) is 0 then: the AI is no player. */
@@ -169,7 +169,7 @@ native st_ai_commander_set(side, bool:on);
 /** st_pool_spend for the AI's side: in play, the AI in the chair, st_respawn_reserve kept. 1 when the credits were taken. */
 native st_ai_spend(side, amount);
 
-/** Candidate index (0 and up) of a side's open vote: id his player id, 0 for the AI commander; votes so far. 0 past the last one. */
+/** Candidate index (0 and up) of a side's open vote: id the player id, 0 for the AI commander; votes so far. 0 past the last one. */
 native st_vote_candidate(side, index, &id, name[], len, &votes);
 
 /* ---- natives: the credit pool and the tickets (STRATEGY.txt 4.3, 4.4) ------------------------ */

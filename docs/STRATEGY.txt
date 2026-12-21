@@ -264,7 +264,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
       - Barricades and buildings keep working: towers fire, barracks spawn, refineries tick.
       - Orders the AI already has stay in force until they lapse (14.5).
       - No new placement, raze, research, purchase or Lance strike can be made.
-      - Any human can .command into an empty chair after the vote, unless he was mutinied out of this vote's
+      - Any human can .command into an empty chair after the vote, unless mutinied out of this vote's
         term, or give it to the AI commander with .aicommander (3.8).
   * The new commander can raze whatever the old one placed, at the normal refund (3.4).
 
@@ -287,10 +287,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * THE BASE. It scores what it could build (include\st_aicmdr.inc StAi_BuildScore: a barracks if none, refineries on every node it may
     use, the factory, the lab, an armory, towers, a depot, a barracks toward the front, barriers) and saves for the best. Base buildings go
     round the truck, not into narrow ways. Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
-    net from his base), at narrow points that many ways share. Bots are sent to build the frames.
+    net from the enemy's base), at narrow points that many ways share. Bots are sent to build the frames.
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
-    vehicle a player sits in, that waits for its requester, or that a player stands beside is left to him. A damaged one goes back to be
+    vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
     repaired. Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
