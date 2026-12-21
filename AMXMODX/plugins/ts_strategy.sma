@@ -36,6 +36,13 @@
  * voted out is replaced by a REPLACEMENT VOTE: volunteers stand for st_revote_volunteer seconds, then the side votes for
  * st_revote_time, with the same rules.
  *
+ * THE AI COMMANDER (3.8). A side's chair may be held by the AI (st_aicmdr.amxx plays it): g_ai, a flag beside g_commander, which stays 0,
+ * so st_commander(side) never hands anybody an id that is no player; st_commander_present says whether anybody commands (the pool is
+ * frozen only when not) and st_commander_name what to call him. The AI is a candidate in every vote (ST_VOTE_AI) while st_ai_commander is
+ * not 0; with 1 it also takes the chair of a side where nobody stood and nobody voted, and of a side with no humans. .aicommander brings
+ * it into an empty chair; .command (or .volunteer) while it commands takes over, at once by a side's only human, else by a replacement
+ * vote during which it goes on commanding; .mutiny votes it out, and it cannot stand in the vote that follows.
+ *
  * MUTINY (3.6). A human of the side, not the commander, types .mutiny: every human of the side but the commander gets a Yes/No
  * menu for st_mutiny_time seconds, the starter's vote a Yes. It passes once the Yes votes are more than st_mutiny_ratio of the
  * side's humans without the commander (one who does not vote counts against it) and fails at the time or once it can no longer
@@ -156,6 +163,10 @@
 #define VS_VOTE           2         // the side votes for its volunteers
 #define VS_DRAFT          3         // nobody volunteered: the side votes for any of its humans
 
+// The AI commander (3.8).
+#define ST_VOTE_AI        9999      // the AI as a candidate, where a player's id would stand (g_vote_for)
+#define ST_AI_NAME        "AI Commander"
+
 new g_cv_enabled, g_cv_desc, g_cv_vote_time, g_cv_draft_time, g_cv_vote_major, g_cv_countdown, g_cv_revote_vol, g_cv_revote_time;
 new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g_cv_mut_pcool, g_cv_mut_min, g_cv_mut_bar;
 new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
@@ -189,6 +200,10 @@ new g_resp_mode = ST_RESPAWN_CREDITS;   // st_respawn_mode as the claim read it
 
 // The commanders and the credit pools, by side (1, 2).
 new g_commander[3];
+new bool:g_ai[3];              // the AI holds the chair (g_commander is 0 then)
+new bool:g_ai_barred[3];       // voted out by a mutiny: no candidate in the side's next vote
+new g_cv_ai, g_fw_ai = -1;
+new g_ai_brain = -1;                 // whether st_aicmdr.amxx is loaded (-1: not looked up yet)
 new Float:g_term_start[3];
 new g_pool[3];
 
@@ -327,6 +342,12 @@ public plugin_natives()
 	register_native("st_commander",         "nat_commander");
 	register_native("st_is_commander",      "nat_is_commander");
 	register_native("st_commander_set",     "nat_commander_set");
+	register_native("st_commander_present", "nat_commander_present");
+	register_native("st_commander_name",    "nat_commander_name");
+	register_native("st_ai_commander",      "nat_ai_commander");
+	register_native("st_ai_commander_set",  "nat_ai_commander_set");
+	register_native("st_ai_spend",          "nat_ai_spend");
+	register_native("st_vote_candidate",    "nat_vote_candidate");
 	register_native("st_pool_get",          "nat_pool_get");
 	register_native("st_pool_add",          "nat_pool_add");
 	register_native("st_pool_spend",        "nat_pool_spend");
@@ -413,6 +434,7 @@ public plugin_init()
 	g_cv_mut_pcool      = register_cvar("st_mutiny_player_cooldown", "300");
 	g_cv_mut_min        = register_cvar("st_mutiny_min_humans",      "2");
 	g_cv_mut_bar        = register_cvar("st_mutiny_bar",             "1");
+	g_cv_ai             = register_cvar("st_ai_commander",           "1");
 	g_cv_start_credits  = register_cvar("st_start_credits",          "1500");
 	g_cv_reserve        = register_cvar("st_respawn_reserve",        "150");
 	g_cv_ref_amount     = register_cvar("st_refinery_amount",        "25");
@@ -474,6 +496,9 @@ public plugin_init()
 	register_clcmd("say .command",        "cmd_command");
 	register_clcmd("say_team .command",   "cmd_command");
 	register_clcmd("st_command",          "cmd_command", 0, "- take your side's empty commander's chair");
+	register_clcmd("say .aicommander",    "cmd_aicommander");
+	register_clcmd("say_team .aicommander", "cmd_aicommander");
+	register_clcmd("st_aicommander",      "cmd_aicommander", 0, "- give your side's empty commander's chair to the AI commander");
 	register_clcmd("say .vote",           "cmd_vote");
 	register_clcmd("say_team .vote",      "cmd_vote");
 	register_clcmd("st_vote",             "cmd_vote", 0, "- the menu of the vote open on your side");
@@ -488,7 +513,7 @@ public plugin_init()
 	register_clcmd("st_spawn",            "cmd_spawn", 0, "[n] - where you respawn: a menu, or spawn point n (0 automatic)");
 
 	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
-	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0> [1|2] - make a player his side's commander (0 and a side: empty that chair)");
+	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player his side's commander (0 and a side: empty that chair; ai and a side: the AI commander)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
 	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
 	register_concmd("amx_st_start",     "cmd_start",    ADMIN_CFG, " - cut the lobby short: the match begins now");
@@ -498,6 +523,7 @@ public plugin_init()
 	g_fw_phase     = CreateMultiForward("st_phase_changed",     ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_commander = CreateMultiForward("st_commander_changed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_pool      = CreateMultiForward("st_pool_changed",      ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_ai        = CreateMultiForward("st_ai_commander_changed", ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_won       = CreateMultiForward("st_match_won",         ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_resp      = CreateMultiForward("st_respawn_state",     ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_mutiny    = CreateMultiForward("st_mutiny",            ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -1223,6 +1249,8 @@ back_to_lobby()
 	for (new s = 1; s <= 2; s++)
 	{
 		set_commander(s, 0);
+		set_ai(s, false);
+		g_ai_barred[s] = false;
 	}
 	for (new id = 1; id < ST_SLOTS; id++)
 	{
@@ -1243,6 +1271,8 @@ begin_match()
 	for (new s = 1; s <= 2; s++)
 	{
 		set_commander(s, 0);
+		set_ai(s, false);
+		g_ai_barred[s] = false;
 		g_mut_next[s] = 0.0;
 		g_hold[s] = 0;
 		g_truck_placed[s] = false;
@@ -1498,6 +1528,10 @@ set_commander(side, id)
 	{
 		return;
 	}
+	if (id)
+	{
+		set_ai(side, false);   // a human takes over from the AI
+	}
 	new old = g_commander[side];
 	if (old == id)
 	{
@@ -1511,6 +1545,83 @@ set_commander(side, id)
 		new ret;
 		ExecuteForward(g_fw_commander, ret, side, id, old);
 	}
+}
+
+/// st_ai_commander, but 0 while st_aicmdr.amxx is not loaded: an AI in the chair that nothing plays would only block it.
+ai_mode()
+{
+	if (g_ai_brain == -1)
+	{
+		g_ai_brain = is_plugin_loaded("st_aicmdr.amxx", true) != -1 ? 1 : 0;
+	}
+	return g_ai_brain ? get_pcvar_num(g_cv_ai) : 0;
+}
+
+/// The AI takes a side's chair (on; a human in it is out of it), or leaves it. st_ai_commander_changed is sent.
+set_ai(side, bool:on)
+{
+	if (side < 1 || side > 2 || g_ai[side] == on)
+	{
+		return;
+	}
+	if (on)
+	{
+		set_commander(side, 0);
+		g_term_start[side] = get_gametime();
+	}
+	g_ai[side] = on;
+	g_mut_open[side] = false;
+	if (g_fw_ai != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_ai, ret, side, on ? 1 : 0);
+	}
+}
+
+/// The AI takes the chair and the sides are told (how: why, said after "The AI commander").
+ai_takes_chair(side, const how[])
+{
+	set_ai(side, true);
+	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, ST_AI_NAME, "", "The AI commander %s: it builds, researches and leads. .command takes over.", how);
+	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
+	log_amx("[STRATEGY] side %d commander: the AI (%s).", side, how);
+}
+
+/// Whether anybody commands a side: a human or the AI.
+bool:has_commander(side)
+{
+	return side >= 1 && side <= 2 && (g_commander[side] != 0 || g_ai[side]);
+}
+
+/// What to call a side's commander: his name, the AI's, "" for an empty chair.
+commander_name(side, out[], len)
+{
+	out[0] = 0;
+	if (g_commander[side])
+	{
+		get_user_name(g_commander[side], out, len);
+	}
+	else if (g_ai[side])
+	{
+		copy(out, len, ST_AI_NAME);
+	}
+}
+
+/// A candidate's name: a player's, or the AI's.
+cand_name(who, out[], len)
+{
+	if (who == ST_VOTE_AI)
+	{
+		copy(out, len, ST_AI_NAME);
+		return;
+	}
+	get_user_name(who, out, len);
+}
+
+/// Whether the AI may be voted for on a side.
+bool:ai_candidate(side)
+{
+	return ai_mode() != 0 && !g_ai_barred[side];
 }
 
 /// A side lost its commander (left, changed side, stepped down, voted out): a replacement vote while the match runs.
@@ -1653,6 +1764,14 @@ candidates(side, ids[], votes[], vol[], line[])
 		line[n] = g_line[id];
 		n++;
 	}
+	if (ai_candidate(side) && n < ST_VOTE_ITEMS)
+	{
+		ids[n] = ST_VOTE_AI;   // stands in every vote, and every human goes before it at a tie
+		votes[n] = 0;
+		vol[n] = 0;
+		line[n] = 0x7FFFFFFF;
+		n++;
+	}
 	for (new v = 1; v <= maxp && v < ST_SLOTS; v++)
 	{
 		if (!g_vote_for[v] || !is_human(v) || side_of(v) != side)
@@ -1679,6 +1798,13 @@ vote_check(side, bool:final)
 	{
 		return;
 	}
+	if (side_humans(side) == 0 && ai_mode() == 1)
+	{
+		// nobody to vote: the AI at once
+		g_ai_barred[side] = false;
+		vote_ends_ai(side, "commands a side with no human");
+		return;
+	}
 	if (stage == VS_VOLUNTEER)
 	{
 		if (final)
@@ -1699,6 +1825,11 @@ vote_check(side, bool:final)
 		{
 			return;
 		}
+		if (g_ai[side] || (ai_mode() == 1 && ai_candidate(side)))
+		{
+			vote_ends_ai(side, "commands: nobody stood for it");   // nobody stood and nobody voted
+			return;
+		}
 		if (stage == VS_VOTE && get_pcvar_num(g_cv_draft_time) > 0 && side_humans(side) > 0)
 		{
 			// Nobody volunteered (or nobody who can stand): the draft lists every human of the side.
@@ -1709,17 +1840,35 @@ vote_check(side, bool:final)
 			show_vote_menus(side);
 			return;
 		}
+		if (ai_mode() == 1)
+		{
+			// voted out, and then nobody else was chosen: it comes back, or the side would have nobody
+			g_ai_barred[side] = false;
+			vote_ends_ai(side, "is back: nobody else was chosen");
+			return;
+		}
 		g_vote_stage[side] = VS_NONE;
 		vote_menus_close(side);
+		g_ai_barred[side] = false;
 		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Chair empty", "", "Nobody was chosen: the chair is empty. Any of you can take it with .command.");
+		if (ai_mode())
+		{
+			note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_INFO, side, ST_AI_NAME, "", "Or give the chair to the AI commander: .aicommander");
+		}
 		log_amx("[STRATEGY] side %d: the commander's chair is empty.", side);
 		after_vote();
 		return;
 	}
+	new who = ids[pick];
+	if (who == ST_VOTE_AI)
+	{
+		vote_ends_ai(side, "was voted in");
+		return;
+	}
 	g_vote_stage[side] = VS_NONE;
 	vote_menus_close(side);
-	new who = ids[pick];
 	set_commander(side, who);
+	g_ai_barred[side] = false;
 	// st_mutiny_bar lasts one vote.
 	for (new id = 1; id < ST_SLOTS; id++)
 	{
@@ -1733,6 +1882,30 @@ vote_check(side, bool:final)
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "Commander elected", "", "Commander: %s (%d vote(s)).", name, votes[pick]);
 	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
 	log_amx("[STRATEGY] side %d commander: %s (%d vote(s) of %d human(s)).", side, name, votes[pick], side_humans(side));
+	after_vote();
+}
+
+/// A side's vote ends with the AI in the chair.
+vote_ends_ai(side, const how[])
+{
+	g_vote_stage[side] = VS_NONE;
+	vote_menus_close(side);
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (side_of(id) == side)
+		{
+			g_barred[id] = false;
+			g_volunteer[id] = 0;   // who stood and lost asks again with .command
+		}
+	}
+	if (g_ai[side])
+	{
+		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_INFO, side, ST_AI_NAME, "", "The AI commander stays.");
+	}
+	else
+	{
+		ai_takes_chair(side, how);
+	}
 	after_vote();
 }
 
@@ -1786,9 +1959,9 @@ vote_menu(id)
 		new text[64], info[8], name[32];
 		for (new i = 0; i < n; i++)
 		{
-			get_user_name(ids[i], name, charsmax(name));
+			cand_name(ids[i], name, charsmax(name));
 			formatex(text, charsmax(text), "%s%s \d(%d)", name, g_vote_for[id] == ids[i] ? " \y<" : "", votes[i]);
-			num_to_str(get_user_userid(ids[i]), info, charsmax(info));
+			num_to_str(ids[i] == ST_VOTE_AI ? 0 : get_user_userid(ids[i]), info, charsmax(info));
 			menu_additem(menu, text, info);
 		}
 	}
@@ -1831,8 +2004,8 @@ public vote_menu_pick(id, menu, item)
 		volunteer(id);
 		return PLUGIN_HANDLED;
 	}
-	new who = find_player("k", str_to_num(info));
-	if (!who || !candidate_ok(who, side, g_vote_stage[side]))
+	new who = vote_pick_of(side, str_to_num(info));
+	if (!who)
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Vote", "", "That player can no longer command your side.");
 		vote_menu(id);
@@ -1840,10 +2013,57 @@ public vote_menu_pick(id, menu, item)
 	}
 	g_vote_for[id] = who;
 	new wn[32];
-	get_user_name(who, wn, charsmax(wn));
+	cand_name(who, wn, charsmax(wn));
 	note(id, ST_NK_VOTE, ST_NF_PERSONAL, 0, "Vote cast", "", "Your vote: %s.", wn);
 	vote_check(side, false);
 	return PLUGIN_HANDLED;
+}
+
+/// The candidate a vote names by user id (0: the AI); 0 when he may not be voted for now.
+vote_pick_of(side, userid)
+{
+	if (g_vote_stage[side] != VS_VOTE && g_vote_stage[side] != VS_DRAFT)
+	{
+		return 0;
+	}
+	if (userid == 0)
+	{
+		return ai_candidate(side) ? ST_VOTE_AI : 0;
+	}
+	new who = find_player("k", userid);
+	return (who && candidate_ok(who, side, g_vote_stage[side])) ? who : 0;
+}
+
+/// A human asks for the chair the AI holds: at once when he is his side's only human, else a replacement vote, the AI commanding meanwhile.
+ai_takeover(id)
+{
+	new side = side_of(id);
+	if (g_mutinied[id])
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot command", "", "You were voted out this match: you cannot take the chair.");
+		return;
+	}
+	new name[32];
+	get_user_name(id, name, charsmax(name));
+	if (side_humans(side) <= 1)
+	{
+		g_vote_stage[side] = VS_NONE;
+		vote_menus_close(side);
+		set_commander(side, id);
+		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "New commander", "", "%s takes over from the AI commander.", name);
+		log_amx("[STRATEGY] side %d commander: %s, over from the AI.", side, name);
+		after_vote();
+		return;
+	}
+	if (g_vote_stage[side] == VS_NONE)
+	{
+		if (!g_volunteer[id])
+		{
+			g_volunteer[id] = ++g_vol_seq;
+		}
+		note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "%s wants to take over from the AI commander: vote with .vote. It commands until then.", name);
+		open_vote(side, true);
+	}
 }
 
 volunteer(id)
@@ -1856,6 +2076,11 @@ volunteer(id)
 	if (g_barred[id])
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot stand", "", "You were voted out: you cannot stand in this vote.");
+		return;
+	}
+	if (side > 0 && g_ai[side] && g_vote_stage[side] == VS_NONE && g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
+	{
+		ai_takeover(id);
 		return;
 	}
 	if (!g_volunteer[id])
@@ -1926,6 +2151,11 @@ public cmd_command(id)
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "In the lobby, stand for commander with .volunteer.");
 		return PLUGIN_HANDLED;
 	}
+	if (g_ai[side] && (g_vote_stage[side] == VS_NONE || side_humans(side) <= 1))
+	{
+		ai_takeover(id);
+		return PLUGIN_HANDLED;
+	}
 	if (g_commander[side] || g_vote_stage[side] != VS_NONE)
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Chair taken", "", "Your side's chair is not empty (a vote decides it: .vote).");
@@ -1940,6 +2170,44 @@ public cmd_command(id)
 	new name[32];
 	get_user_name(id, name, charsmax(name));
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "New commander", "", "%s takes the empty chair. Commander: %s.", name, name);
+	return PLUGIN_HANDLED;
+}
+
+/// .aicommander: the empty chair to the AI, once the side's vote is over (st_ai_commander 0: never).
+public cmd_aicommander(id)
+{
+	if (!g_active)
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new side = side_of(id);
+	if (side < 1 || !is_human(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (!ai_mode())
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, ST_AI_NAME, "", "The AI commander is off on this server.");
+	}
+	else if (g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not now", "", "The match has not begun.");
+	}
+	else if (g_vote_stage[side] != VS_NONE)
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Vote open", "", "A commander vote is open: vote for the AI commander there (.vote).");
+	}
+	else if (has_commander(side))
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Chair taken", "", "Your side has a commander. Resigning (.resign) opens a vote, where the AI commander stands too.");
+	}
+	else
+	{
+		new name[32];
+		get_user_name(id, name, charsmax(name));
+		log_amx("[STRATEGY] side %d: %s gives the empty chair to the AI.", side, name);
+		ai_takes_chair(side, "takes the empty chair");
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -2009,7 +2277,7 @@ public cmd_mutiny(id)
 		return PLUGIN_HANDLED;
 	}
 	new cmdr = g_commander[side];
-	if (g_phase < ST_PHASE_COUNTDOWN || g_phase > ST_PHASE_PLAY || !cmdr)
+	if (g_phase < ST_PHASE_COUNTDOWN || g_phase > ST_PHASE_PLAY || !has_commander(side))
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Mutiny", "", "Your side has no commander to vote out.");
 		return PLUGIN_HANDLED;
@@ -2021,9 +2289,10 @@ public cmd_mutiny(id)
 	}
 	new Float:now = get_gametime();
 	new term = floatround(now - g_term_start[side], floatround_floor);
-	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, get_pcvar_num(g_cv_mut_grace),
+	// the AI needs no grace, and one human is enough to vote it out
+	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, g_ai[side] ? 0 : get_pcvar_num(g_cv_mut_grace),
 		floatround(g_mut_next[side] - now, floatround_ceil), floatround(g_mut_pnext[id] - now, floatround_ceil),
-		side_humans(side), get_pcvar_num(g_cv_mut_min));
+		side_humans(side), g_ai[side] ? 1 : get_pcvar_num(g_cv_mut_min));
 	switch (why)
 	{
 		case ST_MUTINY_OFF:
@@ -2070,7 +2339,7 @@ public cmd_mutiny(id)
 	}
 	new name[32], cname[32];
 	get_user_name(id, name, charsmax(name));
-	get_user_name(cmdr, cname, charsmax(cname));
+	commander_name(side, cname, charsmax(cname));
 	note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_ALERT, side, "Mutiny vote", "", "%s starts a mutiny: vote %s out? (.vote)", name, cname);
 	if (mutiny_check(side, false))
 	{
@@ -2089,13 +2358,13 @@ public cmd_mutiny(id)
 mutiny_menu(id)
 {
 	new side = side_of(id);
-	if (side < 1 || !g_mut_open[side] || !g_commander[side] || g_commander[side] == id)
+	if (side < 1 || !g_mut_open[side] || !has_commander(side) || g_commander[side] == id)
 	{
 		return;
 	}
 	new cname[32], title[128];
 	new left = max(floatround(g_mut_end[side] - get_gametime()), 1);
-	get_user_name(g_commander[side], cname, charsmax(cname));
+	commander_name(side, cname, charsmax(cname));
 	// the mutiny is a row of the Team tab where the game draws the window: the tab, never the old menu as well
 	if (st_menu_live() && st_menu_has(id))
 	{
@@ -2137,7 +2406,7 @@ bool:mutiny_check(side, bool:final)
 		return true;
 	}
 	new cmdr = g_commander[side];
-	if (!cmdr)
+	if (!has_commander(side))
 	{
 		g_mut_open[side] = false;
 		return true;
@@ -2167,7 +2436,7 @@ bool:mutiny_check(side, bool:final)
 	}
 	g_mut_open[side] = false;
 	new cname[32];
-	get_user_name(cmdr, cname, charsmax(cname));
+	commander_name(side, cname, charsmax(cname));
 	if (g_fw_mutiny != -1)
 	{
 		new ret;
@@ -2176,13 +2445,26 @@ bool:mutiny_check(side, bool:final)
 	if (r > 0)
 	{
 		log_amx("[STRATEGY] side %d's mutiny removed %s (%d yes, %d no, of %d).", side, cname, yes, no, voters);
-		commander_lost(side, "was voted out", true);
+		if (g_ai[side])
+		{
+			set_ai(side, false);
+			g_ai_barred[side] = get_pcvar_num(g_cv_mut_bar) != 0;
+			note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Commander gone", "", "The AI commander was voted out. Stand for commander with .volunteer.");
+			open_vote(side, true);
+		}
+		else
+		{
+			commander_lost(side, "was voted out", true);
+		}
 	}
 	else
 	{
 		g_mut_next[side] = get_gametime() + float(max(get_pcvar_num(g_cv_mut_cool), 0));
 		note_to(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_INFO, side, "Mutiny failed", "", "The mutiny failed.", cmdr);
-		note(cmdr, ST_NK_VOTE, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Mutiny failed", "", "A mutiny against you failed: %d yes, %d no, of %d.", yes, no, voters);
+		if (cmdr)
+		{
+			note(cmdr, ST_NK_VOTE, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Mutiny failed", "", "A mutiny against you failed: %d yes, %d no, of %d.", yes, no, voters);
+		}
 	}
 	return true;
 }
@@ -2349,6 +2631,12 @@ public task_tick()
 		if (g_mut_open[s])
 		{
 			mutiny_check(s, now >= g_mut_end[s]);
+		}
+		// an empty chair whose side has no human left to fill it
+		if (g_vote_stage[s] == VS_NONE && !has_commander(s) && (g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
+			&& ai_mode() == 1 && side_humans(s) == 0)
+		{
+			ai_takes_chair(s, "commands a side with no human");
 		}
 	}
 
@@ -3713,11 +4001,8 @@ hud_tick(Float:now)
 		{
 			continue;
 		}
-		if (g_commander[s])
-		{
-			get_user_name(g_commander[s], cname, charsmax(cname));
-		}
-		else
+		commander_name(s, cname, charsmax(cname));
+		if (!cname[0])
 		{
 			copy(cname, charsmax(cname), "(empty)");
 		}
@@ -3885,10 +4170,7 @@ bool:note_status(id, s, Float:now)
 		}
 	}
 	new cname[32];
-	if (g_commander[s])
-	{
-		get_user_name(g_commander[s], cname, charsmax(cname));
-	}
+	commander_name(s, cname, charsmax(cname));
 	new pool = g_pool[s];
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(NOTE_OP_STATUS);
@@ -3970,11 +4252,7 @@ public cmd_status(id, level, cid)
 	new cname[32], kind[16];
 	for (new s = 1; s <= 2; s++)
 	{
-		cname[0] = 0;
-		if (g_commander[s])
-		{
-			get_user_name(g_commander[s], cname, charsmax(cname));
-		}
+		commander_name(s, cname, charsmax(cname));
 		console_print(id, "  side %d: commander %s, credits %d, tickets %d, zones %d, refineries %d, buildings %d of %d standing, truck %s, barracks %d, respawns %s, vote stage %d, mutiny %d, goals held %ds",
 			s, cname[0] ? cname : "(empty)", g_pool[s], tsm_pool_get(s), zones_of(s), nodes_of(s), buildings_alive(s), buildings_placed(s),
 			g_truck_placed[s] ? (g_truck_alive[s] ? "standing" : "destroyed") : "none", barracks_ready(s), g_resp_open[s] ? "open" : "shut",
@@ -4021,6 +4299,11 @@ public cmd_set_cmdr(id, level, cid)
 	new arg[32], sarg[4];
 	read_argv(1, arg, charsmax(arg));
 	read_argv(2, sarg, charsmax(sarg));
+	if (equali(arg, "ai"))
+	{
+		console_print(id, admin_set_ai(str_to_num(sarg), true) ? "[STRATEGY] The AI commands." : "[STRATEGY] In a match, with the side: amx_st_commander ai <1|2>.");
+		return PLUGIN_HANDLED;
+	}
 	if (equal(arg, "0"))
 	{
 		new side = str_to_num(sarg);
@@ -4034,6 +4317,32 @@ public cmd_set_cmdr(id, level, cid)
 	}
 	console_print(id, admin_set_commander(side_of(who), who) ? "[STRATEGY] Done." : "[STRATEGY] That player is on no side, or this is no Strategy map.");
 	return PLUGIN_HANDLED;
+}
+
+/// The AI into a side's chair (an admin, a test) or out of it: from the vote to the end of play. Ends the side's vote.
+bool:admin_set_ai(side, bool:on)
+{
+	if (!g_active || side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	{
+		return false;
+	}
+	ai_mode();
+	if (on && !g_ai_brain)
+	{
+		return false;
+	}
+	g_vote_stage[side] = VS_NONE;
+	vote_menus_close(side);
+	if (on && !g_ai[side])
+	{
+		ai_takes_chair(side, "is set by an admin");
+	}
+	else if (!on)
+	{
+		set_ai(side, false);
+	}
+	after_vote();
+	return true;
 }
 
 bool:admin_set_commander(side, who)
@@ -4186,6 +4495,67 @@ public nat_is_commander(plugin, params)
 public nat_commander_set(plugin, params)
 {
 	return admin_set_commander(get_param(1), get_param(2));
+}
+
+public nat_commander_present(plugin, params)
+{
+	return has_commander(get_param(1)) ? 1 : 0;
+}
+
+/// st_commander_name(side, out[], len): 1 when somebody commands.
+public nat_commander_name(plugin, params)
+{
+	new side = get_param(1), name[32];
+	if (valid_side(side))
+	{
+		commander_name(side, name, charsmax(name));
+	}
+	set_string(2, name, get_param(3));
+	return name[0] ? 1 : 0;
+}
+
+public nat_ai_commander(plugin, params)
+{
+	new side = get_param(1);
+	return (valid_side(side) && g_ai[side]) ? 1 : 0;
+}
+
+public nat_ai_commander_set(plugin, params)
+{
+	return admin_set_ai(get_param(1), get_param(2) != 0) ? 1 : 0;
+}
+
+/// st_ai_spend(side, amount): st_pool_spend's rules for the AI in the chair.
+public nat_ai_spend(plugin, params)
+{
+	new side = get_param(1), amount = get_param(2);
+	if (!g_active || !valid_side(side) || !g_ai[side] || g_phase != ST_PHASE_PLAY
+		|| !St_CanSpend(g_pool[side], amount, true, get_pcvar_num(g_cv_reserve)))
+	{
+		return 0;
+	}
+	pool_change(side, -amount);
+	return 1;
+}
+
+/// st_vote_candidate(side, index, &id, name[], len, &votes): a candidate of the side's open vote (id 0: the AI), 0 past the last.
+public nat_vote_candidate(plugin, params)
+{
+	new side = get_param(1), k = get_param(2);
+	if (!valid_side(side) || k < 0 || g_vote_stage[side] == VS_NONE)
+	{
+		return 0;
+	}
+	new ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS], name[32];
+	if (k >= candidates(side, ids, votes, vol, line))
+	{
+		return 0;
+	}
+	cand_name(ids[k], name, charsmax(name));
+	set_param_byref(3, ids[k] == ST_VOTE_AI ? 0 : ids[k]);
+	set_string(4, name, get_param(5));
+	set_param_byref(6, votes[k]);
+	return 1;
 }
 
 public nat_pool_get(plugin, params)
@@ -4822,13 +5192,11 @@ public st_menu_build(id, tab, page)
 	}
 	new cmdr = g_commander[side];
 	new cname[32], note[34], label[32], action[12];
-	if (cmdr)
-	{
-		get_user_name(cmdr, cname, charsmax(cname));
-	}
-	st_menu_row(STM_HEAD, "Commander", cmdr ? cname : "empty chair");
+	new bool:taken = has_commander(side);
+	commander_name(side, cname, charsmax(cname));
+	st_menu_row(STM_HEAD, "Commander", taken ? cname : "empty chair");
 	new Float:now = get_gametime();
-	if (g_mut_open[side] && cmdr)
+	if (g_mut_open[side] && taken)
 	{
 		new left = max(floatround(g_mut_end[side] - now, floatround_ceil), 0);
 		new yes = 0, voters = 0;
@@ -4874,10 +5242,10 @@ public st_menu_build(id, tab, page)
 			new n = candidates(side, ids, votes, vol, line);
 			for (new i = 0; i < n && i < 8; i++)   // with the two headings, Stand and Close: the page's twelve rows
 			{
-				get_user_name(ids[i], cname, charsmax(cname));
+				cand_name(ids[i], cname, charsmax(cname));
 				formatex(label, charsmax(label), "%s", cname);
 				formatex(note, charsmax(note), "%d vote%s%s", votes[i], votes[i] == 1 ? "" : "s", g_vote_for[id] == ids[i] ? ", yours" : "");
-				formatex(action, charsmax(action), "v%d", get_user_userid(ids[i]));
+				formatex(action, charsmax(action), "v%d", ids[i] == ST_VOTE_AI ? 0 : get_user_userid(ids[i]));
 				st_menu_row(STM_ON | (g_vote_for[id] == ids[i] ? STM_SEL : 0), label, note, "Your vote for your side's commander. Change it until the vote ends.", action);
 			}
 		}
@@ -4901,17 +5269,29 @@ public st_menu_build(id, tab, page)
 		st_menu_row(STM_ON | STM_CONFIRM | STM_RED, "Resign", "step down", "Leave the chair: your side votes a new commander.", "resign");
 		return;
 	}
-	if (!cmdr)
+	if (g_ai[side])
 	{
+		new bool:alone = side_humans(side) <= 1;
+		st_menu_row(g_mutinied[id] ? 0 : STM_ON, "Take over command", g_mutinied[id] ? "You were voted out" : (alone ? "at once" : "by a vote"),
+			"The AI commands your side. Alone on your side you take over at once; else your side votes, and the AI commands until then.", "chair");
+	}
+	else if (!taken)
+	{
+		if (ai_mode())
+		{
+			st_menu_row(g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY ? STM_ON : 0, "Give it to the AI commander", "",
+				"The AI builds, researches, orders vehicles and leads your side's AI until somebody takes over.", "aicmd");
+		}
 		new bool:may = g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY && !g_mutinied[id] && is_human(id);
 		st_menu_row(may ? STM_ON : 0, "Take the empty chair", g_mutinied[id] ? "You were voted out" : (may ? "" : "Not now"),
 			"Become your side's commander: the first to ask takes it.", "chair");
 		return;
 	}
 	new term = floatround(now - g_term_start[side], floatround_floor);
-	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, get_pcvar_num(g_cv_mut_grace),
+	// the AI needs no grace, and one human is enough to vote it out
+	new why = St_MutinyMayStart(get_pcvar_num(g_cv_mutiny) != 0, term, g_ai[side] ? 0 : get_pcvar_num(g_cv_mut_grace),
 		floatround(g_mut_next[side] - now, floatround_ceil), floatround(g_mut_pnext[id] - now, floatround_ceil),
-		side_humans(side), get_pcvar_num(g_cv_mut_min));
+		side_humans(side), g_ai[side] ? 1 : get_pcvar_num(g_cv_mut_min));
 	switch (why)
 	{
 		case ST_MUTINY_OK: note[0] = EOS;
@@ -4972,6 +5352,10 @@ public st_menu_do(id, tab, page, ent, const action[])
 			st_menu_note(id, STM_NOTE_DONE, "You command your side now: your tabs are open.");
 		}
 	}
+	else if (equal(action, "aicmd"))
+	{
+		cmd_aicommander(id);
+	}
 	else if (equal(action, "mutiny"))
 	{
 		cmd_mutiny(id);
@@ -4987,15 +5371,15 @@ public st_menu_do(id, tab, page, ent, const action[])
 	}
 	else if (action[0] == 'v')
 	{
-		new who = find_player("k", str_to_num(action[1]));
-		if (g_vote_stage[side] == VS_NONE || !who || !candidate_ok(who, side, g_vote_stage[side]))
+		new who = vote_pick_of(side, str_to_num(action[1]));
+		if (!who)
 		{
 			st_menu_note(id, STM_NOTE_REFUSED, "That player can no longer command your side.");
 			return;
 		}
 		g_vote_for[id] = who;
 		new wn[32];
-		get_user_name(who, wn, charsmax(wn));
+		cand_name(who, wn, charsmax(wn));
 		st_menu_note(id, STM_NOTE_DONE, "Your vote: %s.", wn);
 		vote_check(side, false);
 	}

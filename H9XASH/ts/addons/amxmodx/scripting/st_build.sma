@@ -266,6 +266,9 @@ new g_gnode[SB_SLOTS];
 new Float:g_gorg[SB_SLOTS][3];
 new Float:g_gyaw[SB_SLOTS];
 new Float:g_place_at[SB_SLOTS];
+new g_ai_side;                 // place_check's side while the AI commander asks (no player: the block at the end); 0 a player's
+new Float:g_ai_place_at[3];    // its placing cooldown, a side
+new g_ai_driver[3];            // the bot it lets drive the command truck
 new g_tool_ent[SB_SLOTS];
 new g_tool_rate[SB_SLOTS];
 new Float:g_tool_until[SB_SLOTS];
@@ -320,6 +323,13 @@ public plugin_natives()
 	set_native_filter("native_filter");
 	register_library("st_build");
 	register_native("st_build_menu", "nat_build_menu");
+	register_native("st_ai_place", "nat_ai_place");
+	register_native("st_ai_research", "nat_ai_research");
+	register_native("st_ai_truck", "nat_ai_truck");
+	register_native("st_ai_truck_driver", "nat_ai_truck_driver");
+	register_native("st_build_kind", "nat_build_kind");
+	register_native("st_build_count", "nat_build_count");
+	register_native("st_research_item", "nat_research_item");
 	register_native("st_build_work", "nat_build_work");
 	// the commander's top-down view (st_command.amxx; st_api.inc's block of st_build's natives)
 	register_native("st_build_aim", "nat_build_aim");
@@ -2028,7 +2038,7 @@ truck_driver(side)
 	{
 		return;
 	}
-	new want = St_TruckDriver(st_commander(side));
+	new want = St_TruckDriver(st_ai_commander(side) ? g_ai_driver[side] : st_commander(side));
 	if (want != g_truck_driver[side])
 	{
 		g_truck_driver[side] = want;
@@ -2828,7 +2838,7 @@ bool:pool_can_pay(side, cost)
 	{
 		return true;
 	}
-	if (st_phase() != ST_PHASE_PLAY || !st_commander(side))
+	if (st_phase() != ST_PHASE_PLAY || !st_commander_present(side))
 	{
 		return false;
 	}
@@ -2842,17 +2852,17 @@ bool:pool_can_pay(side, cost)
  */
 place_check(id, kind, Float:org[3], Float:yaw, &node)
 {
-	new side = st_side(id);
+	new side = g_ai_side ? g_ai_side : st_side(id);   // the AI commander is no player: id 0
 	node = 0;
 	if (!truck_standing(side))
 	{
 		return ST_PLACE_NOTRUCK;
 	}
-	if (!is_defence(kind) && !at_truck(id))
+	if (!is_defence(kind) && (g_ai_side ? !truck_hq(side) : !at_truck(id)))
 	{
 		return ST_PLACE_FAR;
 	}
-	if (get_gametime() < g_place_at[id])
+	if (get_gametime() < (g_ai_side ? g_ai_place_at[side] : g_place_at[id]))
 	{
 		return ST_PLACE_COOLDOWN;
 	}
@@ -3652,7 +3662,7 @@ research_start(id, side, what)
 	{
 		return ST_PLACE_NEEDS;
 	}
-	if (!st_pool_spend(id, g_res_cost[what]))
+	if (!(id ? st_pool_spend(id, g_res_cost[what]) : st_ai_spend(side, g_res_cost[what])))   // 0: the AI commander
 	{
 		return ST_PLACE_CREDITS;
 	}
@@ -5367,4 +5377,151 @@ menu_ctx_do(id, ent, const action[])
 		raze_start(id, s);
 		st_menu_close(id);
 	}
+}
+
+/* ---- the AI commander's hands (3.8; st_aicmdr.amxx calls these) and the tables read as data ------------------------------
+ * Every rule, price and limit is a human commander's: place_check, st_ai_spend (the reserve kept), the frames, the caps, the truck's.
+ * What differs: no body has to stand at the truck, and nothing here works for a side whose chair the AI does not hold. */
+
+/// st_ai_place(side, kind, Float:origin[3], Float:yaw, bool:commit): the verdict (ST_PLACE_*); commit: the frame stands when it is OK.
+public nat_ai_place(plugin, params)
+{
+	new side = get_param(1), kind = get_param(2);
+	if (!active() || !st_ai_commander(side) || kind < ST_KIND_BARRACKS || kind > ST_KINDS || kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
+	{
+		return ST_PLACE_NOTRUCK;
+	}
+	new Float:org[3], Float:yaw = get_param_f(4), node;
+	get_array_f(3, org, 3);
+	g_ai_side = side;
+	new why = place_check(0, kind, org, yaw, node);
+	g_ai_side = 0;
+	if (why != ST_PLACE_OK || !get_param(5))
+	{
+		return why;
+	}
+	new cost = g_kcost[kind];
+	if (cost > 0 && !st_ai_spend(side, cost))
+	{
+		return ST_PLACE_CREDITS;
+	}
+	new s = make(kind, side, org, yaw, false, cost, node, true);
+	if (s < 0)
+	{
+		st_pool_add(side, cost);
+		return ST_PLACE_CAP;
+	}
+	g_ai_place_at[side] = get_gametime() + get_pcvar_float(g_cv_place_cd);
+	emit_sound(g_ent[s], CHAN_AUTO, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	if (!St_KindBarricade(kind))
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_INFO, side, "Frame placed", "", "The AI commander placed a %s (%d credits). Build it up with your build tool (or hold E on it).", g_kname[kind], cost);
+	}
+	return ST_PLACE_OK;
+}
+
+/// st_ai_research(side, item): ST_PLACE_OK when it started.
+public nat_ai_research(plugin, params)
+{
+	new side = get_param(1);
+	if (!active() || !st_ai_commander(side) || st_phase() != ST_PHASE_PLAY)
+	{
+		return ST_PLACE_NEEDS;
+	}
+	return research_start(0, side, get_param(2));
+}
+
+/// st_ai_truck(side, bool:deploy): deploys the truck where it stands or packs it up; ST_TDEP_OK, or why not.
+public nat_ai_truck(plugin, params)
+{
+	new side = get_param(1), bool:deploy = get_param(2) != 0;
+	if (!active() || !st_ai_commander(side) || !g_truck_veh[side] || !truck_standing(side) || st_phase() != ST_PHASE_PLAY)
+	{
+		return ST_TDEP_COMMANDER;
+	}
+	new ent = g_truck_veh[side], st = g_truck_state[side];
+	new Float:secs = floatmax(get_pcvar_float(g_cv_truck_deploy), 0.0);
+	if (!deploy)
+	{
+		new why = St_TruckUndeployWhy(true, st);
+		if (why == ST_TDEP_OK)
+		{
+			g_truck_state[side] = ST_TRUCK_UNDEPLOYING;
+			g_truck_until[side] = get_gametime() + secs;
+			st_truck_report(side, true, false);
+			st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_WARN, side, "Truck packing up", "", "The AI commander moves the command truck to safety: no build area or income until it deploys again.");
+		}
+		return why;
+	}
+	new Float:org[3], Float:speed;
+	pev(ent, pev_origin, org);
+	pev(ent, pev_fuser2, speed);
+	new least = floatround(floatcos(floatclamp(get_pcvar_float(g_cv_truck_slope), 0.0, 89.0), degrees) * 1000.0);
+	new z = zone_of_point(org);
+	new why = St_TruckDeployWhy(true, st, floatround(speed), truck_ground(ent), least, enemy_dist(side, org), get_pcvar_num(g_cv_truck_gap),
+		z && st_zone_owner(z) == 3 - side);
+	if (why == ST_TDEP_OK)
+	{
+		g_truck_state[side] = ST_TRUCK_DEPLOYING;
+		g_truck_until[side] = get_gametime() + secs;
+		st_vehicle_deploy(ent, true);
+		st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_INFO, side, "Truck deploying", "", "The AI commander is deploying the command truck: %.0f seconds.", secs);
+	}
+	return why;
+}
+
+/// st_ai_truck_driver(side, id): the bot that may take the command truck's wheel while the AI commands (0 nobody).
+public nat_ai_truck_driver(plugin, params)
+{
+	new side = get_param(1), id = get_param(2);
+	if (side != 1 && side != 2)
+	{
+		return 0;
+	}
+	g_ai_driver[side] = (id >= 1 && id <= g_maxplayers && is_user_connected(id)) ? id : 0;
+	if (active())
+	{
+		truck_driver(side);
+	}
+	return 1;
+}
+
+/// st_build_kind(kind, name[], len, &cost, &cap, &Float:hx, &Float:hy): a building kind's numbers; 0 for no such kind.
+public nat_build_kind(plugin, params)
+{
+	new kind = get_param(1);
+	if (kind < 1 || kind > ST_KINDS)
+	{
+		return 0;
+	}
+	set_string(2, g_kname[kind], get_param(3));
+	set_param_byref(4, g_kcost[kind]);
+	set_param_byref(5, g_kcap[kind]);
+	set_float_byref(6, g_khx[kind]);
+	set_float_byref(7, g_khy[kind]);
+	return 1;
+}
+
+/// st_build_count(side, kind, &frames): a side's standing buildings of a kind, frames counted in; frames: all its frames.
+public nat_build_count(plugin, params)
+{
+	new frames, bars, kind = get_param(2);
+	new n = (kind >= 1 && kind <= ST_KINDS) ? side_counts(get_param(1), kind, frames, bars) : 0;
+	set_param_byref(3, frames);
+	return n;
+}
+
+/// st_research_item(item, name[], len, &cost, &secs, &need): a research item's numbers; 0 past the last, -1 one that is not offered.
+public nat_research_item(plugin, params)
+{
+	new item = get_param(1);
+	if (item < 1 || item > SB_RES_ITEMS)
+	{
+		return 0;
+	}
+	set_string(2, g_res_name[item], get_param(3));
+	set_param_byref(4, g_res_cost[item]);
+	set_param_byref(5, g_res_time[item]);
+	set_param_byref(6, max(g_res_need[item], 0));
+	return g_res_need[item] < 0 ? -1 : 1;
 }

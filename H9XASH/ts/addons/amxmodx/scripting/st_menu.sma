@@ -648,14 +648,12 @@ tab_send(id, bool:force)
 		new same = (!force && sig_keys == g_sig_keys[id]) ? W_SAME : 0;
 		new title[40], sub[40], cname[32];
 		formatex(title, charsmax(title), "Strategy  //  %s", g_side_name[side]);
-		new c = st_commander(side);
 		if (cmdr)
 		{
 			copy(sub, charsmax(sub), "Commander");
 		}
-		else if (c > 0 && is_user_connected(c))
+		else if (st_commander_name(side, cname, charsmax(cname)))
 		{
-			get_user_name(c, cname, charsmax(cname));
 			formatex(sub, charsmax(sub), "Cmdr %s", cname);
 		}
 		else

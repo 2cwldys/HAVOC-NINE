@@ -75,6 +75,8 @@ new bool:g_rally_on[3];
 public plugin_natives()
 {
 	set_native_filter("native_filter");
+	register_native("st_ai_squad", "nat_ai_squad");
+	register_native("st_squad_state", "nat_squad_state");
 }
 
 public native_filter(const name[], index, trap)
@@ -591,7 +593,7 @@ squad_orders(side, const made[], n, const Float:at[3])
 		if (g_rally_on[side])
 		{
 			new c = st_commander(side);
-			st_unit_order(made[i], (c > 0 && c <= g_maxplayers && is_user_bot(c)) ? ST_ORDER_ATTACKMOVE : ST_ORDER_MOVE, g_rally[side]);
+			st_unit_order(made[i], (st_ai_commander(side) || (c > 0 && c <= g_maxplayers && is_user_bot(c))) ? ST_ORDER_ATTACKMOVE : ST_ORDER_MOVE, g_rally[side]);
 		}
 		else
 		{
@@ -977,4 +979,33 @@ aim_point(id, Float:out[3])
 	out[0] = float(o[0]);
 	out[1] = float(o[1]);
 	out[2] = float(o[2]);
+}
+
+/* ---- the AI commander's squads (3.8; st_aicmdr.amxx orders them, bot_commanders() never does for its side) ---- */
+
+/// st_ai_squad(side): a squad for the AI's side, the commander's rules and price. ST_SQUAD_OK, or why not.
+public nat_ai_squad(plugin, params)
+{
+	new side = get_param(1);
+	if ((side != 1 && side != 2) || !g_have_core || !st_ai_commander(side))
+	{
+		return ST_SQUAD_NOT_CMDR;
+	}
+	return admin_squad(side);
+}
+
+/// st_squad_state(side, &alive, &queued, &most, &cost, &size): squad soldiers alive, squads queued, the soldiers' cap, a squad's price and size.
+public nat_squad_state(plugin, params)
+{
+	new side = get_param(1);
+	if (side != 1 && side != 2)
+	{
+		return 0;
+	}
+	set_param_byref(2, members_alive(side));
+	set_param_byref(3, g_qn[side]);
+	set_param_byref(4, get_pcvar_num(g_cv_on) ? get_pcvar_num(g_cv_max) : 0);
+	set_param_byref(5, max(get_pcvar_num(g_cv_cost), 0));
+	set_param_byref(6, size_now());
+	return 1;
 }

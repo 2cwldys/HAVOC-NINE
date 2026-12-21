@@ -151,6 +151,7 @@ public plugin_natives()
 	set_native_filter("native_filter");
 	register_library("st_lance");
 	register_native("st_lance_fire", "nat_fire");
+	register_native("st_ai_lance", "nat_ai_lance");
 	register_native("st_lance_state", "nat_state");
 	register_native("st_lance_why", "nat_why");
 }
@@ -1550,4 +1551,26 @@ public nat_why(plugin, params)
 	new r = clamp(get_param(1), 0, ST_LANCE_REASONS);
 	set_string(2, g_why_text[r], get_param(3));
 	return 1;
+}
+
+/// st_ai_lance(side, const Float:at[3]): the AI commander fires for its side (3.8), every rule and the price as a commander's.
+public nat_ai_lance(plugin, params)
+{
+	new side = get_param(1);
+	new Float:at[3];
+	get_array_f(2, at, 3);
+	if (!on_map() || (side != 1 && side != 2) || !st_ai_commander(side))
+	{
+		return ST_LANCE_OFF;
+	}
+	new why = why_not(0, side, at, true);
+	if (why == ST_LANCE_OK && !st_ai_spend(side, max(get_pcvar_num(g_cv_cost), 0)))
+	{
+		why = ST_LANCE_CREDITS;
+	}
+	if (why == ST_LANCE_OK)
+	{
+		start(side, 0, at);
+	}
+	return why;
 }
