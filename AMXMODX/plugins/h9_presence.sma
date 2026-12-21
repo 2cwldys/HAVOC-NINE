@@ -295,7 +295,8 @@ new bool:g_muted[MAX_PLAYERS + 1];       // h9web says this slot's account is mu
 new g_mute_told[MAX_PLAYERS + 1];
 // members-only servers: h9web's answers say so, and then every player goes in the report
 new bool:g_members = false;
-new g_signbuf[MAX_BODY];                 // what another plugin asks h9p_sign to sign
+#define SIGN_MAX 65536                    // the longest body another plugin may have signed (h9p_sign_n; h9web takes 65536 bytes a call)
+new g_signbuf[SIGN_MAX];                 // what another plugin asks h9p_sign or h9p_sign_n to sign
 new g_pnonce[MAX_PLAYERS + 1][33];       // the nonce the slot's proof answers (g_nonce: the one asked)
 new bool:g_fetching[MAX_PLAYERS + 1];    // a nonce on its way from h9web for the slot
 new g_fwd_proof;                         // h9p_proof, every answer for other plugins
@@ -1135,12 +1136,28 @@ send_report(const reason[])
 	ezhttp_option_set_user_agent(opt, "h9_presence/1.5");
 	ezhttp_option_set_timeout(opt, 8000);
 	ezhttp_option_set_connect_timeout(opt, 5000);
-	ezhttp_option_set_body(opt, g_body);
+	report_body(opt);
 
 	g_sending = true;
 	g_sent_count = count;
 	g_report_at = get_gametime();
 	ezhttp_post(url, "on_report_done", opt);
+}
+
+/**
+ * The report goes to easy_http in pieces. AMX Mod X hands a native at most 16383 characters of a string, so a report longer
+ * than that (the list of what the server runs, about 17 KB with H9's plugins, and the players) went out cut off while its
+ * signature was made over all of it: h9web answered 401 bad_signature to every such report, and after three of them the key
+ * was thrown away (key_refused).
+ */
+report_body(EzHttpOptions:opt)
+{
+	new piece[4001];
+	for (new i = 0; i < g_len; i += 4000)
+	{
+		copy(piece, charsmax(piece), g_body[i]);
+		ezhttp_option_append_body(opt, piece);
+	}
 }
 
 public on_report_done(EzHttpRequest:request_id)
@@ -2578,6 +2595,7 @@ public plugin_natives()
 	register_native("h9p_server_id", "nat_server_id");
 	register_native("h9p_api", "nat_api");
 	register_native("h9p_sign", "nat_sign");
+	register_native("h9p_sign_n", "nat_sign_n");
 	register_native("h9p_nonce", "nat_nonce");
 	register_native("h9p_report_soon", "nat_report_soon");
 	register_native("h9p_muted", "nat_muted");
@@ -2609,6 +2627,25 @@ public nat_api(plugin, params)
 	new url[200];
 	api_url(url, charsmax(url), "");
 	set_string(1, url, get_param(2));
+	return 1;
+}
+
+/**
+ * h9p_sign_n(const body[], bodylen, out[], len): the same over the first bodylen characters, read as an array, so a body
+ * longer than the 16383 characters AMX Mod X hands a native as a string is signed whole.
+ */
+public nat_sign_n(plugin, params)
+{
+	new n = get_param(2);
+	if (!g_key[0] || g_estate != ES_ACTIVE || n < 0 || n >= SIGN_MAX)
+	{
+		return 0;
+	}
+	get_array(1, g_signbuf, n);
+	g_signbuf[n] = 0;
+	new sig[65];
+	hmac_sha256(g_key, strlen(g_key), g_signbuf, n, sig, charsmax(sig));
+	set_string(3, sig, get_param(4));
 	return 1;
 }
 

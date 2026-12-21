@@ -1006,7 +1006,9 @@ export function createPresence(deps) {
     const expected = crypto.createHmac("sha256", rk.key).update(raw).digest();
     const given = SIGNATURE.test(signature) ? Buffer.from(signature, "hex") : Buffer.alloc(0);
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-      throw refused(401, "bad_signature", "The report's signature does not match this server's key.", { server, ip: rc.ip });
+      // its length in the log: a body cut short on its way (16383 characters is what an AMX Mod X native is handed of a string,
+      // the cause of the listen servers' refused reports of 2026-12) shows as that length, a wrong key as any length
+      throw refused(401, "bad_signature", "The report's signature does not match this server's key.", { server, ip: rc.ip, bytes: raw.length });
     }
     if (rk.state === "pending_approval") throw refused(403, "pending_approval", "An H9 admin has not approved this server yet.", { server });
     // authentic from here on: only now does it count against the server's own limit
