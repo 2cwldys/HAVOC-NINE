@@ -1743,7 +1743,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   Assault no cap - Engineer 6 - Marksman 3 - Heavy 4 - Breacher 4 - Medic 4 - Officer 1 for every 8 players
   on the side (at most 4) - Recon 4.
   Strategy sets these at the countdown, in its own st_class_limits. The match-mode tiers then add to them as
-  usual.
+  usual, but only to a cap above 0. The Assault is never capped, whatever the lists say: its row in the class
+  list reads "no limit".
 
 
 11. RESPAWNING

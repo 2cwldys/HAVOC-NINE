@@ -350,9 +350,14 @@ class_rules()
 	}
 }
 
-/// A kit class's cap: 0 none, -1 not played, -2 st_class_limits says nothing of it.
+/// A kit class's cap: 0 none, -1 not played, -2 st_class_limits says nothing of it. The Assault (class 1) is never capped, whatever
+/// st_class_limits or tsm_class_limits say, and no player tier adds a cap to it (10.5).
 class_limit(cls)
 {
+	if (cls == 1)
+	{
+		return 0;
+	}
 	new list[96], tok[8], rest[96];
 	get_pcvar_string(g_cv_limits, list, charsmax(list));
 	if (!list[0])
@@ -2118,7 +2123,7 @@ menu_classes(id)
 		new bool:open = lim <= 0 || St_ClassOpen(lim, taken, c == playing);
 		if (lim <= 0)
 		{
-			copy(note, charsmax(note), c == playing ? "yours" : "");
+			copy(note, charsmax(note), c == 1 ? (c == playing ? "yours, no limit" : "no limit") : (c == playing ? "yours" : ""));
 		}
 		else if (!open)
 		{
