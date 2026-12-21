@@ -97,6 +97,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | **Mech Warrior** | `h9_mw_` | The match with the classes cut down to the Officer, the Combat Engineer and as many Mechs as a side likes. Every bot plays a Mech. |
 | **Assault** | `h9_as_` | Both sides fight over up to 24 capture points that anyone standing in them can take. A side's lives are one pool. |
 | **Capture the Flag** | `h9_ctf_` | H9's own: each side has a flag on its pad. Take the enemy's, carry it to your own pad, and it scores. |
+| **Strategy** | `h9_st_` | Large-scale team war on a big wasteland, for humans, bots and AI soldiers together. Each side votes in a commander, who runs it from a top-down view in the command truck: refineries on the map's resource nodes fill the side's credits, and he spends them on buildings, defences, research and vehicles (buggies, APCs, tanks, artillery and the Mech walker). Everyone else fights as one of eight classes with a chosen kit and comes back with the side's next wave. There is no clock by default: a side wins by holding every node and zone, destroying the enemy's command truck and every enemy building. The first map is `h9_st_rustwater`. |
 | **Race and Rally** | `rc_` | A map with a `race_rules` entity runs a race: a countdown, checkpoints in order, laps and places. In rally mode each player is a rally car, picked and tuned in the car menu, with chase, bonnet, TV and interior views. The kill key puts the car back at the last checkpoint. The test stage is `rc_rally01`. |
 | **The game as it ships** | `dm_`, `tdm_`, `ts_`, `h9_dm_`, `h9_tdm_`, `h9_ctb_`, `ctb_`, `ctf_` | The Specialists' own deathmatch, team deathmatch and Capture the Briefcase, left as TS plays them. A map with any other name plays the game as it ships too. |
 | **Roleplay** | `rp_`, `tsrp_` | Includes the Apollo RP scripts, played on the roleplay maps. It plays as normal Apollo RP or with H9's additions, by cvar. |
@@ -109,6 +110,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 |---|---|
 | **Roleplay** | Includes the Apollo RP scripts. H9's own additions (teams by job, property tax and a town treasury, shops, jobs and ranks) each have an `arp_h9_` cvar with a stock off, so the server can play normal Apollo RP or the H9 version. [docs/ARP_H9_ADDITIONS.txt](docs/ARP_H9_ADDITIONS.txt) |
 | **Adventure** | msscript, a scripting engine in the spirit of Master Sword: monsters, bosses, quests and story NPCs with dialog, rolled gear with grades, wear and perks, levels and skills. It plays the `adv_` maps and adds citizens, mutants and faction soldiers to the roleplay maps. With Apollo RP it shares one inventory and one wallet, so a character carries the same gear into the roleplay towns. [docs/MSSCRIPT.txt](docs/MSSCRIPT.txt) |
+| **Strategy** | HAVOC 9's own team-war mode, in the spirit of commander-and-soldiers games: the commander's top-down view and orders to bots and AI soldiers, a credit economy from refineries, buildings that engineers raise, vehicles and research, and its own HUD, map screen, radar and team chat window. It runs on its own plugins beside the match mode and leaves the other modes as they are. Guides for players, commanders, server owners and map makers start at [docs/strategy/STRATEGY_OVERVIEW.txt](docs/strategy/STRATEGY_OVERVIEW.txt); the full rules are in [docs/STRATEGY.txt](docs/STRATEGY.txt). |
 | **One character everywhere** | On servers that havoc9.org authenticates, a character with its money, items, ship and faction is kept in HAVOC 9's central database and is the same on each of them. A server that wants its own sets `arp_h9_central "0"` in `arp.cfg` and changes the map. [docs/ARP_CENTRAL.txt](docs/ARP_CENTRAL.txt) |
 | **Engine** | Xash3D FWGS with the H9 patch chain (`xash3d-h9-patches/`), including the optional AMD FSR 1 upscaler. [docs/H9_UPSCALE.txt](docs/H9_UPSCALE.txt) |
 | **Mod code** | `reTS/`: the game and client libraries of the mod, rebuilt from the Half-Life SDK. |
@@ -380,7 +382,7 @@ with `H9_CONTENT=release` and everything comes from the published package instea
 
 Configure it with environment variables in `server.env`; anything you leave unset keeps the launcher's own
 default. The map chooses the game mode (`h9_te_` Team Elimination, `h9_siege_` Siege, `h9_as_` Assault, `h9_up_` Uplink,
-`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_ctf_` Capture the Flag, `rc_` Race and Rally, `rp_` and `tsrp_` Roleplay,
+`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_ctf_` Capture the Flag, `h9_st_` Strategy, `rc_` Race and Rally, `rp_` and `tsrp_` Roleplay,
 `adv_` Adventure), so there is no separate mode setting. [CVARS.md](CVARS.md)
 is the full index of every cvar.
 
