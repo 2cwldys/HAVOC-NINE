@@ -44,7 +44,7 @@ CABIN = [
     (-64, 24, 55, 33, 2.6), (-40, 36, 55, 39, 3.0), (-12, 39, 55, 41, 3.2), (-6, 39, 55, 41, 3.2), (30, 39, 55, 41, 3.2),
     (50, 39, 55, 41, 3.2), (56, 38.5, 55, 40.5, 3.2), (84, 35, 56, 40, 3.0), (96, 30.5, 56.5, 38.5, 2.85),
     (108, 26, 57, 37, 2.7), (120, 21.5, 55, 34, 2.55), (126, 17, 53, 31, 2.4),
-    (142, 8, 48, 20, 2.1), (148, 5.5, 46, 13, 2.2), (153, 4.5, 45, 9, 2.2),
+    (142, 8, 48, 20, 2.1), (148, 5.5, 46, 13, 2.2), (151, 4.6, 45.5, 11, 2.2), (153, 3.0, 45, 7.5, 2.4),
 ]
 CX = [s[0] for s in CABIN]
 CHW = [s[1] for s in CABIN]
@@ -181,9 +181,9 @@ def build():
     # one cabin surface, split by its own quads: the glass takes the nose's upper cells and the side windows, the body the rest
     rings = cabin_rings(0.0)
     body = part("hull", "cabin", "hull")
-    cells(body, rings, True, lambda ri, i, c: not door_skip(c) and not glass_cell(ri, i))
+    cells(body, rings, True, lambda ri, i, c: not door_skip(c) and not glass_cell(ri, i), cap_last=True)   # the rounded tip is body paint
     gl = part("hull", "glass", "glass")
-    cells(gl, rings, True, lambda ri, i, c: glass_cell(ri, i), cap_last=True)   # the tip's disc is the glass too
+    cells(gl, rings, True, lambda ri, i, c: glass_cell(ri, i))
     liner = part("hull", "liner", "liner")
     shell(liner, cabin_rings(-3.0, n=16), out=False, skip=door_skip, cap0=False, cap1=False)
     fl = part("hull", "floor", "floor")
@@ -352,8 +352,8 @@ def markings(pc):
         boom = (zone == "hull") & side_s & (p[:, 0] > -150) & (p[:, 0] < -110) & (p[:, 2] > 74) & (p[:, 2] < 96)
         pc.text(boom, -s * (p[:, 0] + 130), p[:, 2] - 86, 9.0)
         # the team badge on the cabin's side, behind the windscreen
-        pc.badge((zone == "hull") & side_s & (p[:, 2] > 74) & (p[:, 2] < 90) & (p[:, 0] > 90) & (p[:, 0] < 100), -s * (p[:, 0] - 96),
-                 p[:, 2] - 80, 5.5)
+        pc.badge((zone == "hull") & side_s & (p[:, 2] > 80) & (p[:, 2] < 97) & (p[:, 0] > 58) & (p[:, 0] < 75), -s * (p[:, 0] - 66),
+                 p[:, 2] - 88, 5.5)
         # the fin's number, the same on both sides
         pc.text((zone == "fin") & (n[:, 1] * s > 0.55), -s * (p[:, 0] + 235), p[:, 2] - 106, 9.0)
     # the roof's badge, read from above with the nose at the top of the picture (right is -y)
@@ -366,7 +366,16 @@ def markings(pc):
     # the windscreen's frame: two mullions, the centre post and the sill, in dark trim
     # the glass's pillar at the station x 96 (where the cabin's glass begins): a thin line a little lighter than the glass
     gl = zone == "glass"
-    pc.col[gl & (np.abs(p[:, 0] - 96) < 0.9)] = C(0.24, 0.25, 0.27)
+    # a thin lighter line round the panes: the pillar at x 96, the sill (the glass's lower edge at the side's mid-height) and the
+    # roof spine's two edges; the angle is the point's place round its cabin section (0 at the side's mid-height, 90 at the roof)
+    zc = np.interp(p[:, 0], CX, [s_[2] for s_ in CABIN]); hh = np.interp(p[:, 0], CX, [s_[3] for s_ in CABIN])
+    hw = np.interp(p[:, 0], CX, CHW)
+    uu = np.sign(p[:, 1]) * np.abs(p[:, 1] / np.maximum(hw, 1e-3))
+    vv = (p[:, 2] - zc) / np.maximum(hh, 1e-3)
+    ang = np.degrees(np.arctan2(vv, uu))
+    frame_line = gl & ((np.abs(p[:, 0] - 96) < 0.9) | (np.abs(ang) < 2.5) | (np.abs(ang - 180) < 2.5)
+                       | (np.abs(ang - 75) < 2.5) | (np.abs(ang - 105) < 2.5))
+    pc.col[frame_line] = C(0.24, 0.25, 0.27)
     # panel seams down the cabin: lines every 48 units; a row of rivets along the sill
     seam = ((zone == "hull") & side & (np.abs(((p[:, 0] + 10) / 48.0) % 1.0 - 0.5) > 0.49))
     pc.col[seam] *= 0.7
