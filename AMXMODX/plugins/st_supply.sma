@@ -93,6 +93,7 @@ new Float:g_hold_at[3][SP_TR][3];
 new g_cv_hand_secs, g_cv_hand_wait, g_cv_crate_truck;
 
 // the trucks, by side and slot
+new g_hud_hold;   // the line that says what the crate or lorry he looks at holds
 new g_truck[3][SP_TR], g_cargo[3][SP_TR], g_driver[3][SP_TR], g_idle[3][SP_TR], g_stuck[3][SP_TR];
 new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
 new Float:g_via[3][SP_TR][3];           // st_supply_via: a point an AI truck passes first
@@ -202,6 +203,7 @@ public native_filter(const name[], index, trap)
 
 public plugin_cfg()
 {
+	g_hud_hold = CreateHudSyncObj();
 	g_fw_delivered = CreateMultiForward("st_supply_delivered", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_lost = CreateMultiForward("st_supply_truck_lost", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL);
 	new map[32];
@@ -209,6 +211,7 @@ public plugin_cfg()
 	if (equali(map, "h9_st_", 6))
 	{
 		set_task(1.0, "task_second", 83201, _, _, "b");
+		set_task(0.4, "task_prompt", 83202, _, _, "b");
 	}
 }
 
@@ -1608,17 +1611,9 @@ load_at_depot(id, side, p, const Float:at[3])
 	client_print(id, print_center, "%d supplies loaded into the truck.", n);
 }
 
-public fw_prethink(id)
+/// The crate the use key takes now: the nearest one looked at within reach, -1 none.
+crate_at(id)
 {
-	if (!g_live || !is_user_alive(id) || is_user_bot(id) || pev(id, pev_owner) > 0 || !(pev(id, pev_button) & IN_USE) || (pev(id, pev_oldbuttons) & IN_USE))
-	{
-		return FMRES_IGNORED;
-	}
-	new side = st_side(id);
-	if (!good_side(side))
-	{
-		return FMRES_IGNORED;
-	}
 	new Float:me[3], Float:ang[3], best = -1, Float:near = SP_CRATE_USE;
 	pev(id, pev_origin, me);
 	pev(id, pev_v_angle, ang);
@@ -1630,14 +1625,91 @@ public fw_prethink(id)
 		}
 		new Float:o[3];
 		pev(g_crate[c], pev_origin, o);
-		new Float:dx = o[0] - me[0], Float:dy = o[1] - me[1], Float:d = floatsqroot(dx * dx + dy * dy);
-		if (d >= near || floatabs(o[2] - me[2]) > 80.0 || (d > 40.0 && (dx * floatcos(ang[1], degrees) + dy * floatsin(ang[1], degrees)) / d < 0.6))
+		new Float:d = looked_at(me, ang, o, near);
+		if (d < 0.0)
 		{
 			continue;
 		}
 		near = d;
 		best = c;
 	}
+	return best;
+}
+
+/// How far off o is when he stands within `reach` of it, on its level, and looks its way; -1 else.
+Float:looked_at(const Float:me[3], const Float:ang[3], const Float:o[3], Float:reach)
+{
+	new Float:dx = o[0] - me[0], Float:dy = o[1] - me[1], Float:d = floatsqroot(dx * dx + dy * dy);
+	if (d >= reach || floatabs(o[2] - me[2]) > 80.0 || (d > 40.0 && (dx * floatcos(ang[1], degrees) + dy * floatsin(ang[1], degrees)) / d < 0.6))
+	{
+		return -1.0;
+	}
+	return d;
+}
+
+/// On foot, before the use key: what the crate, or his side's supply truck, in front of him holds.
+public task_prompt()
+{
+	if (!g_live)
+	{
+		return;
+	}
+	new players[MAX_PLAYERS], n;
+	get_players(players, n, "ach");   // alive, no bots, no HLTV
+	for (new i = 0; i < n; i++)
+	{
+		new id = players[i], side = st_side(id);
+		if (!good_side(side) || pev(id, pev_owner) > 0)
+		{
+			continue;
+		}
+		new c = crate_at(id), text[96];
+		if (c >= 0)
+		{
+			new Float:at[3];
+			pev(g_crate[c], pev_origin, at);
+			formatex(text, charsmax(text), "Crate: %d supplies^n%s", g_cr_amount[c],
+				truck_by(side, at, get_pcvar_float(g_cv_crate_truck), false) < 0 ? "no truck of yours near" : "E: load into your truck");
+		}
+		else
+		{
+			new Float:me[3], Float:ang[3], Float:o[3];
+			pev(id, pev_origin, me);
+			pev(id, pev_v_angle, ang);
+			for (new k = 0; k < SP_TR && !text[0]; k++)
+			{
+				new veh = g_truck[side][k], crew;
+				if (!veh || !pev_valid(veh) || !truck_alive(veh, crew))
+				{
+					continue;
+				}
+				pev(veh, pev_origin, o);
+				if (looked_at(me, ang, o, 180.0) >= 0.0)
+				{
+					formatex(text, charsmax(text), "Supply truck: %d of %d^nhold E: its menu", g_cargo[side][k], get_pcvar_num(g_cv_truck_cap));
+				}
+			}
+		}
+		if (text[0])
+		{
+			set_hudmessage(235, 235, 235, -1.0, 0.64, 0, 0.0, 0.5, 0.0, 0.1, -1);
+			ShowSyncHudMsg(id, g_hud_hold, "%s", text);
+		}
+	}
+}
+
+public fw_prethink(id)
+{
+	if (!g_live || !is_user_alive(id) || is_user_bot(id) || pev(id, pev_owner) > 0 || !(pev(id, pev_button) & IN_USE) || (pev(id, pev_oldbuttons) & IN_USE))
+	{
+		return FMRES_IGNORED;
+	}
+	new side = st_side(id);
+	if (!good_side(side))
+	{
+		return FMRES_IGNORED;
+	}
+	new best = crate_at(id);
 	if (best >= 0)
 	{
 		load_crate(id, side, best);
