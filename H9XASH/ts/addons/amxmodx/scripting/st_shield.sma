@@ -24,6 +24,7 @@
 #include <st_api>
 #include <st_shield>
 #include <h9_uinfo>   // _h9stn 2: the game draws Strategy's screens
+#include <st_side>
 
 #define SH_SLOTS   129
 #define SH_TICK    0.5
@@ -447,7 +448,7 @@ public nat_arm(plugin, params)
 	}
 	lose(id);
 	new side = st_side(id), cost = St_ShieldPrice(st_phase() == ST_PHASE_PLAY, get_pcvar_num(g_cv_cost), st_pool_get(side));
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}
