@@ -14,6 +14,7 @@
 #include <ApolloRP_H9Box>
 #include <ApolloRP_H9Wanted>
 #include <ApolloRP_H9Treasury>
+#include <h9_sphere>
 
 // H9: ARP_H9Stalls -- market stalls that players run (arp_h9_stalls 1; needs ARP_Inventory). docs\ARP_STALLS.txt is the guide, for players and for admins.
 //
@@ -1482,7 +1483,7 @@ near_what(const Float:at[3],out[],len)
 	from[0] = at[0]
 	from[1] = at[1]
 	from[2] = at[2] + 30.0
-	while((ent = engfunc(EngFunc_FindEntityInSphere,ent,from,64.0)) > 0)
+	while((ent = h9_sphere_next(ent,from,64.0)) > 0)
 	{
 		if(!pev_valid(ent))
 			continue

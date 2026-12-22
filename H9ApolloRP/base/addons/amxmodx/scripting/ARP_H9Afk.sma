@@ -6,6 +6,7 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_Events>
 #include <h9_vgui>
+#include <h9_sphere>
 
 // H9: ARP_H9Afk -- the AFK room: a sealed room of the map where a player who steps away waits in safety (docs\ARP_AFK.txt; arp_h9_afk).
 //
@@ -746,7 +747,7 @@ sweep(bool:someone)
 	reach = floatsqroot(reach)
 
 	new ent = MAX_PLAYERS,mark[12]
-	while((ent = engfunc(EngFunc_FindEntityInSphere,ent,middle,reach)) > 0)
+	while((ent = h9_sphere_next(ent,middle,reach)) > 0)
 	{
 		if(ent <= MAX_PLAYERS || !pev_valid(ent) || ent == g_PadEnt)
 			continue

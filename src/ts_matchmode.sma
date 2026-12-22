@@ -34,6 +34,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <h9_mechpilot>
+#include <h9_sphere>
 #include <fun>
 #include <tsfun>
 #include <newmenus>
@@ -18377,8 +18378,8 @@ turret_seek(t, Float:muzzle[3])
 	// the monsters too, while msscript says there are any: the nearest target of either kind
 	if (cvar_exists("msscript_hostiles") && get_cvar_num("msscript_hostiles") > 0)
 	{
-		new ent = -1;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, muzzle, get_pcvar_float(g_cv_turret_range))) > 0)
+		new ent = 0;
+		while ((ent = h9_sphere_next(ent, muzzle, get_pcvar_float(g_cv_turret_range))) > 0)
 		{
 			if (ent <= g_maxplayers || !turret_can_shoot(t, ent, muzzle))
 			{
