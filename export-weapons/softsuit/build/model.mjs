@@ -6,7 +6,6 @@
 // part of the way from the tank to the head (1/10 to 9/10), so that the hose between them bends and does not tear;
 // hem1 and hem2 on the pelvis carry the tunic's hem between the legs.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { join, dirname } from "node:path";
-import { addControllers } from "./controllers.mjs";
 const HERE = import.meta.dirname, ROOT = join(HERE, "../../.."), SRC = join(HERE, "../source"), ARGS = process.argv.slice(2), FEM = ARGS[0] === "fem" && !!ARGS.shift(), NAME = FEM ? "softsuit_fem" : "softsuit", OUT = ARGS[0] ?? join(HERE, `../new/${NAME}/${NAME}.mdl`);
 const K = await import("../../../SMAK/src/index.mjs"), A = K.animate; const { heavyLock } = await import("../../../export-map/heavy.mjs"); heavyLock("softsuit model");
 const S = readFileSync(join(ROOT, "H9XASH/ts/models/player", FEM ? "proletarian_fem_space/proletarian_fem_space.mdl" : "RepuHeavy/RepuHeavy.mdl")), mesh = JSON.parse(readFileSync(join(SRC, FEM ? "mesh_fem.json" : "mesh.json"), "utf8"));
@@ -65,7 +64,8 @@ for (const [t] of new Map(mesh.tris.map(([n]) => [n, 1]))) {
   for (let i = 0; i < p.width * p.height; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = p.rgba[i * step + k];
   meshes.push({ texture: { ...K.indexed({ width: p.width, height: p.height, rgb }, `${t}.bmp`), flags: FLAGS[t] ?? 0 }, tris: mesh.tris.filter(([n]) => n === t).map(([, c]) => c.map(([x, y, z, u, v, bone]) => ({ p: [x, y, z], uv: [u, v], bone }))) });
 }
-const mdl = addControllers(K.buildMdl({ name: `${NAME}.mdl`, bones, sequences, bodyparts: [{ name: "body", models: [{ name: "softsuit", meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth: 55, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] }), S);
+// the four controllers (Dorso to Dorso3) turn the upper body apart from the legs; buildMdl writes none by itself
+const names = K.readMdl(S).bones, mdl = K.setBoneControllers(K.buildMdl({ name: `${NAME}.mdl`, bones, sequences, bodyparts: [{ name: "body", models: [{ name: "softsuit", meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth: 55, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] }), K.boneControllers(S).map((c) => ({ ...c, bone: names[c.bone] })));
 mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, mdl);
 const m = K.readMdl(mdl), q = K.sequences(mdl); console.log(OUT, mdl.length, "bytes,", m.bones.length, "bones,", q.length, "sequences,", m.bodyparts.map((b) => `${b.models[0].numverts} points, ${b.models[0].meshes.reduce((s, x) => s + x.numtris, 0)} triangles`).join("; "));
 // the skeleton's motion is the file's own: the largest distance of any of its bones in any frame
