@@ -2827,6 +2827,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; all off, not tried in a game)
   * rcbot_st_frags 1: frags at groups or behind cover. rcbot_st_rockets 1: the launcher against vehicles and buildings.
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
+  * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
+    reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
 
 
 15. THE SCREEN

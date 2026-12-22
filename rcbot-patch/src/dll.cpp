@@ -108,6 +108,8 @@ cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "0", 0 };   // 0 until a run has
 cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
 // 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)
 cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "0", 0 };   // 0 until a run has shown it
+// 1: a bot in a helicopter's door, at a gunship's chin gun or in its pilot's seat fires that seat's gun; 0: it only rides (CHANGE 43)
+cvar_t bot_air_cvar = { "rcbot_st_air", "1", 0 };
 
 std::FILE* fpMapConfig = nullptr;
 

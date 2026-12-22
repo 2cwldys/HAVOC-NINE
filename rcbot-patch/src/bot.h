@@ -3915,6 +3915,8 @@ public:
 
 	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner aims and fires; true while it sits in one
 	bool VehThink();
+	// the guns of a flying machine from its seat (CHANGE 43)
+	void AirGunThink(edict_t* pVeh, int iSeat);
 
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot

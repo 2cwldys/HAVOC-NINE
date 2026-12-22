@@ -134,11 +134,15 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   33. rcbot-ts-offwall.patch      CHANGE 41: off the waypoints, no waypoint behind a wall
   34. rcbot-ts-gadgets.patch      CHANGES 38 to 40 and 42: launcher, frags, the artillery's gunner, waypoints
                                   under buildings; switches rcbot_st_rockets, rcbot_st_frags, rcbot_st_wptfree, all 0
+  35. rcbot-ts-air.patch          CHANGE 43: the guns of the Helicopter and the Gunship; rcbot_st_air 1
 
-Size   : 556544 bytes
-SHA256 : 7DC470DBB889C4C65178D6F7EA1A3B4E547E81AE9EE78C7911BAF5B18C2F2252
-MD5    : de4937f8e3838ee05562277eab581225
-Latest : 2026-12-22, the thirty-four patches (CHANGES 38 to 40 and 42), MetaMod Release, Win32, toolset v143. test_bot_frag 1803 checks,
+Size   : 570368 bytes
+SHA256 : E42A602CBC9CCFAE0A9FB1D6BA60A12363013FA376EFAE0884ACA70F2783FAA3
+MD5    : 5df23c4bea4fc4e1094b8123a840964b
+Latest : 2026-12-22, the thirty-five patches (CHANGE 43), MetaMod Release, Win32, toolset v143. test_bot_air 20812 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 556544 bytes, SHA256 7DC470DBB889C4C65178D6F7EA1A3B4E547E81AE9EE78C7911BAF5B18C2F2252,
+         MD5 de4937f8e3838ee05562277eab581225: 2026-12-22, the thirty-four patches (CHANGES 38 to 40 and 42), MetaMod Release, Win32, toolset v143. test_bot_frag 1803 checks,
          test_bot_objective 195 checks, 0 failed. This exact DLL had not run when it was committed.
          Before it: 541184 bytes, SHA256 388F4E39D37AA502CF71A0C14473F5C92D374C120E9C43BC3BF2DF7367A54EF9,
          MD5 5c40ab3aeeaadf852ffd188ca593e56e: 2026-12-22, the thirty-three patches (CHANGE 41), MetaMod Release, Win32, toolset v143. Seen on a dedicated server with 40 bots on

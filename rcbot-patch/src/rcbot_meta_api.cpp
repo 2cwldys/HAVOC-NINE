@@ -67,6 +67,7 @@ extern cvar_t bot_kitonly_cvar;
 extern cvar_t bot_rockets_cvar;
 extern cvar_t bot_frags_cvar;
 extern cvar_t bot_wptfree_cvar;
+extern cvar_t bot_air_cvar;
 //! Holds engine functionality callbacks
 enginefuncs_t g_engfuncs;
 globalvars_t* gpGlobals;
@@ -389,6 +390,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
 	CVAR_REGISTER(&bot_rockets_cvar);
 	CVAR_REGISTER(&bot_frags_cvar);
 	CVAR_REGISTER(&bot_wptfree_cvar);
+	CVAR_REGISTER(&bot_air_cvar);
 	// ask the engine to register the CVARs this plugin uses
 	/*CVAR_REGISTER (&cheesys_cvar_1);
 	CVAR_REGISTER (&cheesys_cvar_2);

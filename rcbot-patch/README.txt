@@ -1506,6 +1506,22 @@ a waypoint has rcbot's flag "unreachable", looked at every 5 seconds, until the 
 meanwhile: the flag would go into the file. The log says how many ("[RCBOT WPT]"). Default 0: not tried in a game.
 
 ===============================================================================
+CHANGE 43: STRATEGY -- THE GUNS OF THE FLYING MACHINES (rcbot-ts-air.patch)
+===============================================================================
+
+    air:: (bot_air.h, new); CBot::AirGunThink, VehThink, WptsUnder (bot.cpp); rcbot_st_air (dll.cpp)
+
+A bot in a seat of the Helicopter (h9_veh_heli, type 6) or the Gunship (h9_veh_gunship, 8) fires that seat's gun: a door gun, the chin gun, or
+as the Gunship's pilot the rocket pods. It takes only what the gun can reach from where the machine hangs (52 or 60 degrees to each side, 45
+down, 20 up in the doors; the chin gun 90, 50 and 5; the pods 10, 25 and 12), what it sees itself (haze and smoke hide) and what is worth the
+rounds: a door gun men, buggies and Helicopters, the chin gun armour and buildings too while more than half its load is left, the pods
+vehicles, buildings and three men or more. It leads by its own machine's movement and the target's, and presses attack when the gun, whose
+aim the vehicle publishes in its controllers, points there, with nobody of its side in the line and, for the pods, within 340 units of the target.
+It presses no key of flying (reTS's pilot flies, as it drives) and no use key, so it leaves no seat by itself. A flying machine that stands is
+a parked one for CHANGE 42. rcbot_st_air 0: bots there only ride. Default 1.
+Tested: rcbot-patch\test\test_bot_air.cpp against reTS's own tables and sums, 20812 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1546,14 +1562,15 @@ REBUILDING
     git apply rcbot-ts-offway.patch
     git apply rcbot-ts-offwall.patch
     git apply rcbot-ts-gadgets.patch
+    git apply rcbot-ts-air.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-four together give, file for file, the source in src\;
+In this order. The thirty-five together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-four applied to the working
+apply those to the working tree, without --index (all thirty-five applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-four, CHANGE 42 included.
+the build of all thirty-five, CHANGE 43 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
