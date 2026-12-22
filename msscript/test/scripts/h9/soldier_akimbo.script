@@ -1,0 +1,21 @@
+#scope server
+// Test (test/soldier_akimbo.mjs): a soldier with a pair of guns fires the left and the right one in turn; one gun keeps its own animation.
+
+#include h9/soldier
+
+{ npc_spawn
+	setvard H9_GUN_SHOOT shoot_akimbo_left
+	callevent 1.0 pair
+}
+
+{ pair
+	callevent shot_anim
+	callevent shot_anim
+	callevent shot_anim
+	setvard H9_GUN_SHOOT shoot_onehanded
+	callevent shot_anim
+}
+
+{ shot_anim
+	servercmd kick H9_GUN_KICK
+}

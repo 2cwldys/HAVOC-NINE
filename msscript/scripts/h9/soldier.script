@@ -58,6 +58,7 @@
 	setvard H9_GUN_IDLE idle_twohanded
 	setvard H9_GUN_AIM aim_twohanded
 	setvard H9_GUN_SHOOT shoot_twohanded
+	setvard H9_GUN_HAND 0
 	setvard H9_ARMED 1
 	name a|Soldier
 	hp 150
@@ -193,6 +194,18 @@
 	vectoradd SHOT_AT z L_HALF
 }
 
+//The gun kicks: a pair's left and right in turn
+{ shot_anim
+	setvard H9_GUN_KICK H9_GUN_SHOOT
+	if ( H9_GUN_SHOOT equals shoot_akimbo_left )
+	{
+		if ( H9_GUN_HAND == 1 ) setvard H9_GUN_KICK shoot_akimbo_right
+		add H9_GUN_HAND 1
+		if ( H9_GUN_HAND > 1 ) setvard H9_GUN_HAND 0
+	}
+	playanim once H9_GUN_KICK
+}
+
 { shot_round
 	if H9_ARMED
 	if SHOTS_LEFT > 0
@@ -201,7 +214,7 @@
 	if ( SHOTS_LEFT > 0 ) callevent SHOT_GAP shot_round
 	if $get(SHOT_TARGET,isalive)
 	setmovedest SHOT_TARGET 9999
-	playanim once H9_GUN_SHOOT
+	callevent shot_anim
 	playsound game.sound.weapon game.sound.maxvol H9_GUN_SOUND
 	effect glow ent_me (255,210,120) 40 0.1 0.05
 	callevent shot_aim
