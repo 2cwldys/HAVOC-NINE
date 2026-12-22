@@ -37,6 +37,7 @@
 #include <st_field>
 #include <st_vff>
 #include <st_menu>
+#include <st_side>
 
 #define PLUGIN  "ST Sentry"
 #define VERSION "0.1"
@@ -365,7 +366,7 @@ slot_of(ent)
 /// One of his kits stood at org facing yaw (turret_place's body: a func_breakable never spawned, the side's model). Its entity or 0.
 place(id, side, const Float:org[3], Float:yaw, cost)
 {
-	if (!active() || !is_user_alive(id) || (side != 1 && side != 2))
+	if (!active() || !is_user_alive(id) || (!St_IsSide(side)))
 	{
 		return 0;
 	}
