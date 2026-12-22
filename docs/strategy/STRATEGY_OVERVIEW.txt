@@ -46,8 +46,8 @@ WHAT IT IS, IN ONE PAGE
  * Each side has one CREDIT POOL. Refineries standing on the map's resource nodes fill it. Only the commander spends it
    on purpose. Every respawn also draws a small sum from it.
  * Everyone else is a soldier, in one of eight classes with a chosen kit. Soldiers can be humans, bots and AI soldiers.
- * The commander buys vehicles: buggies, APCs, tanks, artillery, the Mech walker. Helicopters exist but cannot be bought
-   yet (see STRATEGY_VEHICLES.txt).
+ * The commander buys vehicles: buggies, APCs, tanks, artillery, the Mech walker, and helicopters at a Helipad
+   (see STRATEGY_VEHICLES.txt).
  * The map is split into control zones, taken by standing in them. Nodes sit inside zones.
  * By default there is no clock. A side wins by meeting EVERY goal that is switched on at once: every node refined and
    held, the enemy truck destroyed, every zone held, every enemy building gone. Expect long matches (30 minutes to a few

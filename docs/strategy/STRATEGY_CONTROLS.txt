@@ -55,7 +55,7 @@ IN A VEHICLE
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
 
-HELICOPTER (stand-in, not buyable; UNTESTED)
+HELICOPTER
 
   Key              What it does
   ---------------  ------------------------------------------------------------------------

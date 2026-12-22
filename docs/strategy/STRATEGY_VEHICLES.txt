@@ -42,9 +42,8 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
 A model of your own for a vehicle: STRATEGY_VEHICLE_MODELS.txt.
 
 What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
-and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter and Gunship are NOT
-BUILT as purchases: no Helipad exists and their design rows are hidden. A stand-in helicopter can be spawned by an admin.
-The Research Lab does not offer Rotor Flight and Gunship Armament yet. See STRATEGY_RESEARCH.txt.
+and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter (Rotor Flight) and
+the Gunship (Gunship Armament) are ordered at a finished Helipad. See STRATEGY_RESEARCH.txt.
 
 
 DAMAGE AND HEALTH RULES
@@ -96,9 +95,8 @@ WHAT EACH VEHICLE IS
  * COMMAND TRUCK. See STRATEGY_COMMANDER.txt. 8000 health, only the commander drives it, it deploys on flat ground away from
    enemy buildings, and its fifth seat is the command seat.
  * TRANSPORT HELICOPTER. A stand-in model: six seats (pilot, co-pilot, two door gunners, two passengers), hull 600, plates 1/1/0,
-   1050 health, bullets do half. NOT BUILT as a purchase. It has been flown from the server side only, in the engine; no player
-   has flown it. See HELICOPTERS below.
- * GUNSHIP. NOT BUILT.
+   1050 health, bullets do half. Ordered at a Helipad. See HELICOPTERS below.
+ * GUNSHIP. Ordered at a Helipad after Gunship Armament.
 
 
 THE PARTS (designs)
@@ -194,11 +192,11 @@ HEAT, AMMUNITION, STALLS, WEAPON GROUPS
    and a burnt-out wreck skin. Under a third of its health it smokes and sparks. Vehicles leave track and tyre marks.
 
 
-HELICOPTERS (not buyable; a flight test)
-----------------------------------------
+HELICOPTERS
+-----------
 
-An admin can spawn a stand-in helicopter (amx_st_vehicle heli, or h9_heli_spawn). It flies in the engine, but nobody has flown
-it as a player yet (UNTESTED), and it does not collide with players, other vehicles or props.
+Ordered at a Helipad; an admin can also spawn one (amx_st_vehicle heli, or h9_heli_spawn). A player flying one in a match is
+UNTESTED, and it does not collide with players, other vehicles or props.
 
  * Controls (the assist): the mouse looks and the nose follows; W/S nose down/up so it flies forward/back; A/D bank and
    slide; jump up (420 a second); duck down (360 a second); no key brakes to a hover; R toggles the camera; E leaves (even in
@@ -206,7 +204,6 @@ it as a player yet (UNTESTED), and it does not collide with players, other vehic
  * Ceiling: h9_heli_ceiling (0: 1300 under the sky over where it spawned). It crashes: onto its skids it survives up to 300 a
    second down; into anything else under 110 a second.
  * Its own flight cost is small, but a flying helicopter is seen from far, so it counts in the 128-player budget.
- * The transport and the gunship as purchasable vehicles, rockets, doors and passengers dropping out are planned (M4).
 
 
 AI, DRIVING AND THE DRIVE NET

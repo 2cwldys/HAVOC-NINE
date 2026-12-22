@@ -546,8 +546,8 @@ public plugin_init()
 	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
 	register_cvar("st_tech_arty",     "1");   // research 7, Ballistics: 0 not offered in the Lab, and what only it opens is gone
 	register_cvar("st_tech_walker",   "1");   // 8, Walker Program
-	register_cvar("st_tech_heli",     "0");   // 9, Rotor Flight: 0 until the Helipad can order a helicopter
-	register_cvar("st_tech_gunship",  "0");   // 10, Gunship Armament: the same
+	register_cvar("st_tech_heli",     "1");   // 9, Rotor Flight: the Helipad and the transport helicopter
+	register_cvar("st_tech_gunship",  "1");   // 10, Gunship Armament: the gunship, at the Helipad
 	register_cvar("st_tech_smoke",    "1");   // 15, Smoke and Flares
 	register_cvar("st_tech_reactive", "1");   // 16, Reactive Armour
 	register_cvar("st_tech_cage",     "1");   // 17, Cage Armour

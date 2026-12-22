@@ -201,8 +201,7 @@ The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHIC
  * DESTROYED. A vehicle at 0 health explodes (200 damage within 300 units) and, by default, everyone aboard dies. The wreck
    stays 60 seconds.
  * MECH WALKER. Tap E on one to climb in; your own kit is put away and returned when you climb out. Built at the factory.
- * HELICOPTER. NOT BUILT as a purchase. An admin can spawn a stand-in transport; it has been flown from the server side only
-   and no player has flown it yet (UNTESTED). Its assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
+ * HELICOPTER. Ordered at your side's Helipad after Rotor Flight research (the gunship: Gunship Armament). Assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
    down, E out.
 
 Vehicles in this build were last seen driven by AI in a real match; a human crewing a purchased vehicle with the design

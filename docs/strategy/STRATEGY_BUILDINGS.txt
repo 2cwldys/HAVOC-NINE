@@ -28,7 +28,7 @@ BUILDINGS
    Depot
   MG Tower          150   1000    20     8    Barracks                      BUILT
   Radar Mast        400   1500    45     1    Research Lab                  NOT BUILT
-  Helipad           800   3000    75     1    Factory + Rotor Flight        NOT BUILT
+  Helipad           800   3000    75     1    Factory + Rotor Flight        BUILT
   Rocket Tower      350   1200    35     6    Anti-Armour Rockets           NOT BUILT
 
 The Vehicle Factory and Depot costs and health are in the factory plugin; the others are the st_cost lines of the config. The
@@ -57,7 +57,7 @@ What each does:
    Never fires at a cloaked Recon.
  * RADAR MAST (NOT BUILT). Would show enemy players and vehicles within 6000 on the side's map. Until it exists, artillery and
    the Orbital Lance use players' designator marks and the side's own sight instead.
- * HELIPAD (NOT BUILT). Would build and rearm helicopters.
+ * HELIPAD. Helicopters are ordered, repaired and rearmed here (the transport; the gunship with Gunship Armament).
  * ROCKET TOWER (NOT BUILT). Would fire one 200-damage rocket every 3 seconds at vehicles and helicopters, range 2500.
  * SENTRY TURRET. Strategy's copy of the match mode's turret (st_sentry.amxx), placed from one of an Engineer's kits: take the
    Sentry Kit in hand (or .turret), then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.

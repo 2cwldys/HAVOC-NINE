@@ -28,8 +28,8 @@ How research works.
   6   Heavy Chassis           the light and medium tank chassis                           700   120  --      yes
   7   Ballistics              self-propelled artillery                                    600   120  6       yes
   8   Walker Program          the Mech walker                                             800   150  6       yes
-  9   Rotor Flight            the Helipad and the transport helicopter                    900   150  --      not yet
-  10  Gunship Armament        the gunship                                                 900   150  9       not yet
+  9   Rotor Flight            the Helipad and the transport helicopter                    900   150  --      yes
+  10  Gunship Armament        the gunship                                                 900   150  9       yes
   11  Energy Weapons          the laser rifle for Assault and Recon; the Fusion cell      600   120  2       yes
                               engine
   12  Orbital Lance           the commander's laser barrage                              1200   180  11      yes
@@ -39,13 +39,13 @@ How research works.
   16  Reactive Armour         reactive plates                                             500    90  4       yes
   17  Cage Armour             cage plates                                                 250    60  3       yes
   18  Mines                   the Combat Engineer's anti-tank mines                       400    90  4       yes
-  19  Anti-Air                the rocket launcher's lock on helicopters                   400    90  3       not yet
+  19  Anti-Air                the rocket launcher's lock on helicopters                   400    90  3       yes
 
 The whole tree costs 11,350 credits. A side has to choose an order: armour, air or infantry.
 
 Notes on the table.
- * Rotor Flight and Gunship Armament are off (st_tech_heli 0, st_tech_gunship 0) until the Helipad can order a helicopter, and
-   Anti-Air with them. An admin can grant any item: amx_st_research <1|2> <item> [1|0].
+ * Rotor Flight and Gunship Armament are offered (st_tech_heli 1, st_tech_gunship 1), and Anti-Air with them.
+   An admin can grant any item: amx_st_research <1|2> <item> [1|0].
  * Items 7 to 10 and 14 to 19 have a cvar each, st_tech_ and arty, walker, heli, gunship, shield, smoke, reactive, cage, mines, aa.
    At 0 the lab does not offer the item, and the designer and the Build tab do not show what only it opens.
  * Item 12 needs item 11 (not the Radar Mast, which is NOT BUILT).

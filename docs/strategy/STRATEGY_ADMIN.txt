@@ -200,7 +200,7 @@ Server-console vehicle commands (used by the plugins and by tests; see COMMANDS.
   h9_veh_pilot <vehicle> go <x> <y> <z> | stop | off | status      the AI pilot
   h9_veh_aidriver <vehicle> <entity|0>   h9_veh_act <player> <action> [arg]   h9_veh_rearm <vehicle> <share>
   h9_veh_pilot_debug 0|1|2   1 draws each AI vehicle's way, 2 also prints where each is
-Helicopters (a flight test, not buyable)
+Helicopters (admin spawns; players and the commander order them at a Helipad)
   h9_heli_spawn <x> <y> <z> [yaw] [side] [air]   h9_heli_fly <heli> <buttons|off> [yaw]   h9_heli_demo <heli>
   h9_heli_state <heli>   h9_heli_ceiling <z>
 

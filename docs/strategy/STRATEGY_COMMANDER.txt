@@ -178,7 +178,7 @@ opens the factory: the queue with progress, the oldest player request (approve o
  * THE DEPOT repairs vehicles on its pad for free, 50 hp a second.
  * ABANDONED vehicles (nobody aboard, 2000+ units from any teammate for 3 minutes) are recycled for 25% of their cost.
 
-What is NOT BUILT in the factory right now: the transport helicopter and gunship (no Helipad), and the Mech walker and
+The transport helicopter and gunship are ordered at a Helipad (Rotor Flight, Gunship Armament). The Mech walker and
 artillery need research items the lab does not offer yet (see STRATEGY_RESEARCH.txt). Admins can grant research.
 
 

@@ -741,8 +741,8 @@ guesses.
   20  Logistics Management    The Supply Depot (8.19); offered only while st_supply is 1    500    60  --
 
   * Each of 7 to 10 and 14 to 19 has a cvar (st_tech_arty, _walker, _heli, _gunship, _shield, _smoke, _reactive, _cage, _mines, _aa).
-    At 0 the Lab does not offer it and the designer and the Build tab do not show what only it opens. Rotor Flight and Gunship
-    Armament are 0 until the Helipad stands; Anti-Air is not offered while both are.
+    At 0 the Lab does not offer it and the designer and the Build tab do not show what only it opens. Anti-Air is not offered while both Rotor Flight and Gunship
+    Armament are 0.
   * The whole tree costs 11,850 credits. That is about 15 minutes of a typical side's spare income (4.5),
     but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
     same credits. A side has to choose an order: armour, air or infantry.
@@ -1872,9 +1872,9 @@ guesses.
   * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds.
   * mp.dll has the missile for the Anti-Air Tower too (h9_veh_missile). The Mech's launcher has no lock.
 
-8.16 The gunship (mp.dll and client.dll: h9_veh_gunship; not offered yet)
+8.16 The gunship (mp.dll and client.dll: h9_veh_gunship)
   Pilot: a salvo of 8 rockets, 4 from each wing. Gunner: the heavy MG under the nose. Two door gunners with an MG each. 1600 hull, lighter
-  and quicker than the transport. No factory orders it yet (st_tech_gunship 0).
+  and quicker than the transport. Ordered at the Helipad (st_tech_gunship 1).
   * The plugins have it as vehicle type 8: seats and their menu rows, the side's gun rounds, anti-air locks it as it does a helicopter,
     nobody gets out of it in the air, AI soldiers ride it first and man its guns next (never the pilot's seat). st_gunship 0: none is made.
     A test: amx_st_vehicle gunship. Not seen in a game yet.
@@ -1977,9 +1977,9 @@ guesses.
 
 8.20 As built: the Helipad (st_build.amxx, building kind 16; not yet seen in a game)
   * 800 credits, 3000 health, 75 s, one a side (st_cost helipad). Needs a finished Vehicle Factory and Rotor Flight research.
-  * Offered only while st_tech_heli is 1 (default 0). It is the commander's: the command window's Base list, or Research, vehicles,
+  * Offered only while st_tech_heli is 1 (the default). It is the commander's: the command window's Base list, or Research, vehicles,
     truck (row 6). A deck 480 x 480, 4 high, that helicopters can set down on.
-  * ORDERING (st_factory; st_tech_heli 0 by default, not yet run in a game): a Transport helicopter (Rotor Flight) or a Gunship
+  * ORDERING (st_factory): a Transport helicopter (Rotor Flight) or a Gunship
     (Gunship Armament as well, one a side) is ordered at the side's finished Helipad alone, from the same vehicle list as the rest;
     without one the row reads "Needs a Helipad". Credits and supplies as for every design. It has its own queue, is made on the
     deck when it is free and waits while a machine stands there. A Helipad destroyed with orders open gives their price back; machines
@@ -3653,7 +3653,7 @@ countdown.
 
 18.6 Vehicles, the Lance
   st_tech_arty, st_tech_walker 1      0: Ballistics, Walker Program not offered, nor what they open   live
-  st_tech_heli, st_tech_gunship 0     1: Rotor Flight, Gunship Armament offered                       live
+  st_tech_heli, st_tech_gunship 1     0: not offered; Rotor Flight, Gunship Armament offered                       live
   st_tech_smoke, _reactive,    1      0: Smoke and Flares, Reactive Armour, Cage Armour not offered   live
     _cage
   st_tech_mines                1      0: no Mines research and nobody lays one (8.14)                 live

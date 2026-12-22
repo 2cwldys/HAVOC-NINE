@@ -779,8 +779,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_start_barracks` | `1` | 1: each side starts with a free, finished barracks at its base |
 | `st_tech_arty` | `1` | the Lab offers Ballistics; 0: not, nor the artillery it opens (docs\STRATEGY.txt 7) |
 | `st_tech_cage` | `1` | Cage Armour and its plates |
-| `st_tech_gunship` | `0` | Gunship Armament, likewise |
-| `st_tech_heli` | `0` | Rotor Flight; 0 until the Helipad is there |
+| `st_tech_gunship` | `1` | Gunship Armament, likewise |
+| `st_tech_heli` | `1` | Rotor Flight: the Helipad and the transport helicopter |
 | `st_tech_reactive` | `1` | Reactive Armour and its plates |
 | `st_tech_smoke` | `1` | Smoke and Flares and the smoke launchers |
 | `st_tech_walker` | `1` | Walker Program and the walker, likewise |
