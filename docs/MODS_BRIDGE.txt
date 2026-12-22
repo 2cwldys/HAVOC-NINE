@@ -1,0 +1,171 @@
+HAVOC 9 mods: how the site and the game talk to each other
+==========================================================
+
+For whoever builds the mods pages of havoc9.org (docs\MODS_SITE.txt) and for whoever
+builds the game's side. Version 1 of the bridge. Built so far: see the last part.
+
+
+1. The rule
+-----------
+The page can only NAME a mod: its number and the number of a version. It never hands over
+an address, a path, a file, a name to show or a command. The game fetches everything else
+itself from https://havoc9.org, checks it, and asks the player in its own window before it
+installs, updates or removes anything. What the page sends is a wish, not an order.
+
+Who may use the bridge: a page whose address begins with https://havoc9.org/mods/ (exactly
+that host, no port, no name and password in the address), in the top frame, in the window
+the game opened for Browse Content. The game asks the webview for the address at each
+message. The splash screen's window (cl_motd) has no bridge.
+Any other address, also another page of havoc9.org, opens in the player's normal browser.
+
+No webview on the machine: Browse opens the mods page in the normal browser. There is no
+bridge there; Installed and Full conversions go on working.
+The browser build of the game and the dedicated server have no mods and no bridge.
+
+
+2. Page to game
+---------------
+    chrome.webview.postMessage( { h9mods: 1, do: "install", id: 17, version: 42 } )
+
+do        id   version   what happens
+hello     no   no        the game answers with its state (3.) and does so again at each change
+install   yes  yes       asks the player, then fetches and installs
+update    yes  yes       the same, for a mod that is installed; the old version stays until the new one is whole
+remove    yes  no        asks the player, then removes (6.)
+on, off   yes  no        for the next start of the game; not asked, it can be undone with one click
+
+id and version are whole numbers from 1 to 2147483647, not texts ("17" is refused).
+version is the number of the approved version, not its label ("1.2").
+A message is at most 256 characters, and only these fields: anything else, and any other
+form, is dropped without an answer. One question at a time: while the game asks the player
+or installs, a further install, update or remove is dropped; the state shows "busy".
+"install" for a version that is there already does nothing. "update" and "remove" for a mod
+that is not installed do nothing.
+
+
+3. Game to page
+---------------
+    chrome.webview.addEventListener( "message", e => e.data )
+
+    { h9mods: 1, game: "1.75", mods: [
+        { id: 17, version: 42, on: true, state: "installed", percent: 0, text: "" } ] }
+
+state     installed   ready, or ready but switched off (on: false)
+          busy        being fetched; percent from 0 to 100
+          restart     done, it counts from the next start of the game
+          failed      text says why, in plain words; nothing was changed
+version   the installed version; while the first one is being fetched, the one being fetched
+text      plain text, at most 200 characters. Show it as text, never as HTML.
+
+The answer to "hello" comes at once. Without an answer within a second the page is in a
+normal browser: no install buttons, and it says that this needs the game.
+Mods the player put in by hand (ts_mods\local\) are never named to the page.
+
+
+4. What the game fetches itself, all from https://havoc9.org
+------------------------------------------------------------
+GET /api/mods/package/<id>/<version>    JSON, at most 4 MB:
+    { store: "https://...", manifest: "<the exact text of manifest.json>", approval: "<signed text, 5.>" }
+GET /api/mods/removed                   the signed list of mods taken down (5.), text, at most 1 MB
+GET /api/mods/updates?ids=17,23         { "17": 43 }, the newest approved version; a hidden mod is not in it;
+                                        at most 100 numbers in one request
+
+No account link is needed and none is sent. The terms are agreed to on the page.
+Wrong certificate, plain http, a redirect to another host: refused.
+
+Before it asks the player, the game checks, in this order: the approval's signature; that it
+names this mod and version; that the SHA-256 of the manifest is the one approved; that number
+of files and bytes fit; that every path and file type in the manifest is allowed (section 7).
+Its question shows the mod's label and size and the host the files come from, and says that
+this host sees the player's internet address. All of it from the approved texts.
+Then the files come from <store>/blobs/<sha256>, https only, to public addresses only, no
+compressed answers, each at most as long as the manifest says, each checked by its SHA-256.
+Not one file is put in place before all of them are right.
+
+
+5. Signed texts
+---------------
+Ed25519. UTF-8 without a byte order mark, LF line ends. Each text ends with
+    sig <keyid> <base64 of the 64 bytes>
+and the signature covers every byte from its first letter up to the "s" of that line, so with
+the LF before it. keyid is the first 16 hex digits of the SHA-256 of the 32 bytes of the
+public key. The first line names the kind: one kind never passes for another. A line that
+the game does not know makes the whole text invalid.
+
+H9MODS-APPROVED 1                      the approval key, which is kept on the reviewer's PC
+mod 17
+version 42
+label 1.2
+manifest <sha256 of manifest.json, 64 hex digits>
+files 210
+bytes 184320000
+sig ...
+
+/api/mods/removed answers with two texts and one empty line between them:
+
+H9MODS-LISTKEY 1                       signed by the approval key
+serial 1
+issued <unix time>
+key <keyid> <base64 of the 32 bytes of the public key>
+sig ...
+
+H9MODS-REMOVED 1                       signed by the list key, which is on the server
+serial 12
+issued <unix time>
+gone 17 <unix time> <why, to the end of the line>
+sig ...
+
+The game has one key built in: the approval key's public half. It is good for APPROVED and
+LISTKEY and nothing else. The list key comes with the list and is good for REMOVED and
+nothing else, so whoever steals it can remove mods and can never add or change one. It is
+replaced by a LISTKEY with a higher serial; the game needs no new version for that.
+The game remembers the highest serial of LISTKEY and of REMOVED it has accepted, each for
+itself, and refuses a lower one. A new list key does not restart the serial of REMOVED.
+"why" is at most 120 characters of plain ASCII without " % ; ^ \ $ and control characters.
+"label" is at most 32 of the same. A list without a "gone" line is valid; it is signed too.
+No key is ever in git. Tests make their own.
+While the approval key is not built in yet, the game accepts no text at all.
+
+
+6. Taking away
+--------------
+Hidden: the mod is not in the list and not in /api/mods/updates. Who has it keeps it.
+Taken down: it is in the REMOVED list. When the menu opens and the game is online, it fetches
+the list and removes each installed mod whose number is in it, without asking, and tells the
+player in one line which mod went and why. One that is in use goes at the next start.
+No valid signature, or a lower serial: nothing is removed.
+
+The Uninstall button and this list use one and the same routine. It gets a number and
+nothing else, takes the folder from the game's own record of that mod, deletes only
+ts_mods\<number>\, does not follow links out of it, and never touches ts_mods\local\.
+No copy is kept.
+
+
+7. On the player's disk
+-----------------------
+H9XASH\ts_mods\
+    mods.lst                 one line per mod, the first wins: "on 17", "off local/my pack"
+    17\record.txt            id, version, label, name, where from (written by the game only)
+    17\preview.png or .jpg
+    17\42\maps\...           the files of version 42, laid out as in ts\
+    local\<name>\maps\...    put in by hand, laid out as in ts\
+
+Allowed in a mod, everything else makes the game refuse the whole mod:
+    maps\                    .bsp (not the name of a map of the game), .txt
+    models\                  .mdl
+    sound\                   .wav .mp3 .ogg
+    sprites\                 .spr
+    materials\ gfx\env\ gfx\h9maps\   .tga .png .jpg .bmp
+    media\                   .mp3 .ogg
+    top level                .wad (not the name of one of the game)
+maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
+_ - . + ( ) ! ' & , space; no part that is . or .., ends in a dot or space, or is a Windows
+device name (CON, NUL, COM1 ...); no two that differ only in upper and lower case.
+The site should check the same when a mod is submitted, so that nobody waits for nothing.
+
+
+8. State of the work
+--------------------
+2026-12-22: written, nothing built. The first step builds the folders, Installed, the removal
+routine and the window for Browse; fetching, checking signatures and this bridge follow it.
+Until the page exists the game says that the list is not open yet.
