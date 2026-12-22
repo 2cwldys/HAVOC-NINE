@@ -166,7 +166,8 @@ umpire_make(side)
 	dllfunc(DLLFunc_ClientConnect, id, name, "127.0.0.1", reject);
 	dllfunc(DLLFunc_ClientPutInServer, id);
 	set_pev(id, pev_spawnflags, pev(id, pev_spawnflags) | FL_FAKECLIENT);
-	umpire_person(id);
+	// the flag stays until it is connected: the engine announces a new client a frame later, and AMX Mod X takes one of these only as a bot
+	set_pev(id, pev_flags, pev(id, pev_flags) | FL_FAKECLIENT);
 	return id;
 }
 
@@ -245,6 +246,10 @@ public task_second()
 			new seated = 0;
 			for (new s = 1; s <= 2; s++)
 			{
+				if (g_ump[s] && !is_user_connected(g_ump[s]) && waited < 10)
+				{
+					continue;   // on its way in
+				}
 				if (!g_ump[s] || !is_user_connected(g_ump[s]))
 				{
 					g_ump[s] = umpire_make(s);
@@ -263,9 +268,13 @@ public task_second()
 				}
 				else if (waited % 3 == 1)
 				{
-					new team[4];
-					num_to_str(s, team, charsmax(team));
-					engclient_cmd(g_ump[s], "jointeam", team);
+					// the match mode's own side menu, answered as a person would (its first row is side 1)
+					if (callfunc_begin("team_menu_key", "ts_matchmode.amxx") == 1)
+					{
+						callfunc_push_int(g_ump[s]);
+						callfunc_push_int(s - 1);
+						callfunc_end();
+					}
 				}
 			}
 			if (seated == 2)
