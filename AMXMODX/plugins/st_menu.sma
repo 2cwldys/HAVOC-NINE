@@ -154,6 +154,7 @@ new g_cv_pings;
 new g_fw_build = -1, g_fw_ctx = -1, g_fw_status = -1;
 new g_self;                      // this plugin's id: the rows it adds itself
 new bool:g_have_near = true;     // st_units' st_near_order / st_near_count (NEARBY AI)
+new bool:g_have_busy = true;     // st_seats' st_seat_busy (the names of the bots that come to a vehicle)
 new bool:g_near_told[SM_SLOTS];  // the "call nearby AI" notice was shown on this map
 new g_maxplayers;
 new bool:g_have_core = true;
@@ -255,6 +256,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_near_", 8))
 	{
 		g_have_near = false;      // st_units has no NEARBY AI orders: the menu says so
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_seat_busy"))
+	{
+		g_have_busy = false;      // st_seats is not loaded: no names of who comes
 		return PLUGIN_HANDLED;
 	}
 	if (!trap || equal(name, "st_seat_", 8))
@@ -2758,7 +2764,11 @@ near_rows(id)
 /// A row chosen: the order, then one line that says who takes it or why nobody does.
 near_order(id, what)
 {
-	new why[96], bots = 0;
+	new why[96], bots = 0, bool:was[33];
+	for (new p = 1; what == 5 && g_have_busy && p <= g_maxplayers && p <= 32; p++)
+	{
+		was[p] = is_user_connected(p) && is_user_bot(p) && st_seat_busy(p);
+	}
 	new n = (g_have_near && what >= 1 && what <= 7) ? st_near_order(id, what, why, charsmax(why), bots) : 0;
 	ctx_close(id, CTXC_DONE);
 	if (n <= 0)
@@ -2780,9 +2790,44 @@ near_order(id, what)
 	{
 		formatex(who[len], charsmax(who) - len, "%s%d bot%s", len ? ", " : "", bots, bots == 1 ? "" : "s");
 	}
+	if (what == 5 && g_have_busy && bots > 0)
+	{
+		coming_line(id, n, soldiers, was);
+		return;
+	}
 	static const does[][] = { "", "follow you", "hold here", "attack", "will help build", "are coming", "got out", "go back to the commander" };
 	static const one[][]  = { "", "follows you", "holds here", "attacks", "will help build", "is coming", "got out", "goes back to the commander" };
 	st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Nearby AI", "near", "%d %s: %s", n, n == 1 ? one[what] : does[what], who);
+}
+
+/// Who comes to the vehicle: the bots called just now by name (three at most), then how many soldiers.
+coming_line(id, n, soldiers, const bool:was[])
+{
+	new text[96], name[16], len = 0, named = 0, more = 0;
+	for (new p = 1; p <= g_maxplayers && p <= 32; p++)
+	{
+		if (was[p] || !is_user_connected(p) || !is_user_bot(p) || st_side(p) != st_side(id) || !st_seat_busy(p))
+		{
+			continue;
+		}
+		if (named >= 3)
+		{
+			more++;
+			continue;
+		}
+		get_user_name(p, name, charsmax(name));
+		len += formatex(text[len], charsmax(text) - len, "%s%s", len ? ", " : "", name);
+		named++;
+	}
+	if (more)
+	{
+		len += formatex(text[len], charsmax(text) - len, " +%d", more);
+	}
+	if (soldiers > 0)
+	{
+		formatex(text[len], charsmax(text) - len, "%s%d soldier%s", len ? ", " : "", soldiers, soldiers == 1 ? "" : "s");
+	}
+	st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Nearby AI", "near", "%d coming: %s", n, text);
 }
 
 /// The first time a person sits in a vehicle with a free seat on a map: what calls the AI into it.
