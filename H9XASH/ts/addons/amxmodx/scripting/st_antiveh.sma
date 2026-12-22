@@ -55,6 +55,7 @@ new Float:g_placed[AV_MAX], Float:g_boom[AV_MAX], Float:g_beep[AV_MAX];
 new bool:g_lit[AV_MAX];
 
 new g_carry[AV_SLOTS];                      // satchels on him
+new Float:g_hold_next[AV_SLOTS], Float:g_hold_told;   // the satchel in the hand: the next press taken, the last count told
 new bool:g_light[AV_SLOTS];                 // his launcher is the light one
 new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // taking one off: its entity
 
@@ -135,6 +136,7 @@ public plugin_init()
 	register_clcmd("say .satchel", "cmd_satchel");
 	register_clcmd("say_team .satchel", "cmd_satchel");
 	register_forward(FM_Touch, "fw_touch");
+	register_forward(FM_PlayerPreThink, "fw_prethink");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
 	set_task(AV_TICK, "task_tick", AV_TASK, _, _, "b");
 }
@@ -142,6 +144,51 @@ public plugin_init()
 public plugin_cfg()
 {
 	g_cv_ff = get_cvar_pointer("st_vehicle_ff");
+}
+
+/* The satchel in the hand (mp.dll's and client.dll's weapon 51): h9_satchel is 1 when the game library has it and its models are
+   there. The library is told the count, and does nothing on the buttons: those are read here. Without it, the commands alone. */
+bool:in_hand()
+{
+	return get_cvar_num("h9_satchel") != 0;
+}
+
+/// how: "" the count alone, "select" into his hand, "place" one has left it, "fire" the thumb on the detonator.
+hand_set(id, const how[] = "")
+{
+	if (in_hand() && is_user_connected(id) && !is_user_bot(id))
+	{
+		server_cmd("h9_satchel_set %d %d %s", id, g_carry[id], how);
+	}
+}
+
+public fw_prethink(id)
+{
+	if (!is_user_alive(id) || is_user_bot(id) || !active() || !in_hand())
+	{
+		return FMRES_IGNORED;
+	}
+	new model[40];
+	pev(id, pev_viewmodel2, model, charsmax(model));
+	if (!equali(model, "models/h9/v_satchel.mdl"))
+	{
+		return FMRES_IGNORED;
+	}
+	new pressed = pev(id, pev_button) & ~pev(id, pev_oldbuttons);
+	new Float:now = get_gametime();
+	if ((pressed & IN_ATTACK) && now >= g_hold_next[id])
+	{
+		g_hold_next[id] = now + 1.6;
+		if (st_phase() == ST_PHASE_PLAY && !(g_have_veh && st_vehicle_seat(id) > 0))
+		{
+			place(id);
+		}
+	}
+	else if (pressed & IN_ATTACK2)
+	{
+		cmd_fire(id);
+	}
+	return FMRES_IGNORED;
 }
 
 bool:active()
@@ -284,6 +331,7 @@ take(id, what)
 		return;
 	}
 	g_carry[id]++;
+	hand_set(id, "select");
 	client_print(id, print_chat, "[ST] Satchel (%d carried): st_satchel sticks or throws it, st_satchel_fire sets it off. %d credits.", g_carry[id], cost);
 }
 
@@ -322,7 +370,12 @@ public st_menu_do(id, tab, page, ent, const action[])
 
 forget(id)
 {
-	g_carry[id] = 0;
+	if (g_carry[id] > 0)
+	{
+		g_carry[id] = 0;
+		hand_set(id);
+	}
+	g_hold_next[id] = 0.0;
 	g_work[id] = 0;
 	if (g_light[id])
 	{
@@ -551,6 +604,7 @@ place(id)
 	g_boom[free] = now + floatmax(get_pcvar_float(g_cv_fuse), 1.0);
 	g_beep[free] = now;
 	g_carry[id]--;
+	hand_set(id, "place");
 	emit_sound(ent, CHAN_ITEM, g_snd_place, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 	if (hs >= 0)
 	{
@@ -626,13 +680,18 @@ public cmd_fire(id)
 	{
 		return PLUGIN_HANDLED;
 	}
-	new Float:now = get_gametime();
+	new Float:now = get_gametime(), bool:any = false;
 	for (new i = 0; i < AV_MAX; i++)
 	{
 		if (g_ent[i] && g_by[i] == id && St_SatchelArmed(g_placed[i], now))
 		{
 			g_boom[i] = now;
+			any = true;
 		}
+	}
+	if (any)
+	{
+		hand_set(id, "fire");
 	}
 	return PLUGIN_HANDLED;
 }
@@ -701,6 +760,18 @@ public task_tick()
 		return;
 	}
 	new Float:now = get_gametime();
+	// a new life's arsenal starts without it
+	if (now - g_hold_told >= 2.0 || now < g_hold_told)
+	{
+		g_hold_told = now;
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (g_carry[id] > 0 && is_user_alive(id))
+			{
+				hand_set(id);
+			}
+		}
+	}
 	for (new i = 0; i < AV_MAX; i++)
 	{
 		new ent = g_ent[i];

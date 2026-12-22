@@ -1881,7 +1881,10 @@ guesses.
     Needs mp.dll's part and is offered only when mp.dll registers the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" (1: gives that
     player's launcher holds one rocket and st_rocket_light_spare, one a pull, st_rocket_light_damage and _reload, never dropped;
     1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon. Not beside a Barrett (same rounds).
-  * Not yet: the satchel as a held weapon, bots using either or running from a satchel on foot.
+  * IN THE HAND (mp.dll's and client.dll's weapon 51, not built yet): with h9_satchel 1 (the library has it and models\h9\
+    v_, p_ and w_satchel.mdl are there) a taken satchel is in the hand: attack sticks or throws it, attack2 sets them off.
+    st_antiveh tells the library the count ("h9_satchel_set <player> <count> [select|place|fire]"). Never for a bot.
+  * Not yet: bots using either or running from a satchel on foot.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
