@@ -4,7 +4,7 @@
 //   node tank.mjs            (node ../../run.mjs tank runs it as the "mdl" step, after Blender)
 //
 // Writes the 8-bit BMPs into ../source and, into export-weapons/strategy/ts/models/h9/strategy:
-//   st_tank.mdl         six bones, two bone controllers, twelve attachments, three sequences, 30 skin families:
+//   st_tank.mdl         eight bones, four bone controllers, twelve attachments, three sequences, 30 skin families:
 //                       skin = colour + 3 x damage + 10 x tread phase, or 9 + 10 x phase burnt (see ../README.txt)
 //   st_tank_wreck.mdl   the burnt wreck: the same shape less what burnt or fell off, its right track thrown, posed as it came to rest;
 //                       skins 0 burnt, 1 old and rusted, 2 the same with faded MSR blue, 3 with faded Insurrection red
@@ -61,9 +61,12 @@ const SEQS = [];
 // controller 0: the turret's yaw, wrapping round: SetController(0, yaw), -180..180 degrees, 0 straight ahead, + to the left
 // controller 1: the gun's elevation: SetController(1, elevation), -10 (down) .. +20 (up). The range is given from +10 to -20 about
 // y (end < start): the engine's SetController then turns the sign, so the game's code passes elevation in degrees, + up.
+// controllers 2 and 3: the commander's gun, its yaw (the turret's frame, wrapping round, + to the left) and its elevation, -25 (down) .. +60
 export const CONTROLLERS = [
   { bone: "turret", type: MOTION.ZR | MOTION.RLOOP, start: -180, end: 180, rest: 128, index: 0 },
   { bone: "gun", type: MOTION.YR, start: 10, end: -20, rest: 85, index: 1 },
+  { bone: "cmd_ring", type: MOTION.ZR | MOTION.RLOOP, start: -180, end: 180, rest: 128, index: 2 },
+  { bone: "cmd_gun", type: MOTION.YR, start: 25, end: -60, rest: 75, index: 3 },
 ];
 
 // what hangs on a side whose track is off wears the band's picture under a name of its own, so the tread's phases do not move it

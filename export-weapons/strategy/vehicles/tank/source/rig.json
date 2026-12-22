@@ -53,6 +53,24 @@
     0.0,
     81.0
    ]
+  },
+  {
+   "name": "cmd_ring",
+   "parent": "turret",
+   "at": [
+    -54.0,
+    25.0,
+    100.0
+   ]
+  },
+  {
+   "name": "cmd_gun",
+   "parent": "cmd_ring",
+   "at": [
+    -37.5,
+    25.0,
+    113.0
+   ]
   }
  ],
  "attachments": [
@@ -121,11 +139,11 @@
   },
   {
    "name": "commander_mg",
-   "bone": "turret",
+   "bone": "cmd_gun",
    "at": [
-    -3.5,
+    0.0,
     25.0,
-    111.2
+    113.4
    ]
   },
   {
@@ -434,10 +452,12 @@
   "hull__skirt_r4",
   "track_r__band",
   "turret__hatch_open",
-  "turret__pintle_mg",
-  "turret__pintle_grips",
-  "turret__pintle_post",
-  "turret__pintle_ammo",
+  "cmd_ring__pintle_ring",
+  "cmd_ring__pintle_arm",
+  "cmd_gun__pintle_mg",
+  "cmd_gun__pintle_grips",
+  "cmd_gun__pintle_sight",
+  "cmd_gun__pintle_ammo",
   "turret__antenna_whip_l",
   "turret__antenna_whip_r",
   "turret__tarp"
@@ -459,10 +479,10 @@
   "max": [
    223.0,
    85.45,
-   186.12
+   180.62
   ]
  },
- "triangles": 2956,
+ "triangles": 3172,
  "atlas": 512,
  "name": "st_tank",
  "parts": {
@@ -710,20 +730,28 @@
    "bone": "turret",
    "zone": "hatch"
   },
-  "turret__pintle_mg": {
-   "bone": "turret",
+  "cmd_ring__pintle_ring": {
+   "bone": "cmd_ring",
    "zone": "mg"
   },
-  "turret__pintle_grips": {
-   "bone": "turret",
+  "cmd_ring__pintle_arm": {
+   "bone": "cmd_ring",
    "zone": "mg"
   },
-  "turret__pintle_post": {
-   "bone": "turret",
+  "cmd_gun__pintle_mg": {
+   "bone": "cmd_gun",
    "zone": "mg"
   },
-  "turret__pintle_ammo": {
-   "bone": "turret",
+  "cmd_gun__pintle_grips": {
+   "bone": "cmd_gun",
+   "zone": "mg"
+  },
+  "cmd_gun__pintle_sight": {
+   "bone": "cmd_gun",
+   "zone": "mg"
+  },
+  "cmd_gun__pintle_ammo": {
+   "bone": "cmd_gun",
    "zone": "box"
   },
   "turret__hatch_shut": {
@@ -811,11 +839,11 @@
   "grips": [
    {
     "name": "commander_mg_left",
-    "bone": "turret",
+    "bone": "cmd_gun",
     "at": [
-     -42.5,
+     -40.3,
      28.2,
-     110
+     113
     ],
     "axis": [
      0,
@@ -826,18 +854,18 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     -22.5,
-     28.2,
-     48.0
+     -2.8,
+     3.2,
+     0.0
     ]
    },
    {
     "name": "commander_mg_right",
-    "bone": "turret",
+    "bone": "cmd_gun",
     "at": [
-     -42.5,
+     -40.3,
      21.8,
-     110
+     113
     ],
     "axis": [
      0,
@@ -848,9 +876,29 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     -22.5,
-     21.8,
-     48.0
+     -2.8,
+     -3.2,
+     0.0
+    ]
+   }
+  ],
+  "guns": [
+   {
+    "name": "commander_mg",
+    "yaw": "cmd_ring",
+    "pitch": "cmd_gun",
+    "axis": "y",
+    "sign": 1,
+    "pivot": [
+     -37.5,
+     25,
+     113
+    ],
+    "bore": 113.4,
+    "muzzle": [
+     0,
+     25,
+     113.4
     ]
    }
   ],
@@ -897,40 +945,43 @@
    },
    {
     "name": "commander",
-    "bone": "turret",
+    "bone": "cmd_ring",
     "pose": "stand",
     "hip": [
-     -57,
+     -57.3,
      25,
-     93
+     99
     ],
     "eye": [
-     -54,
+     -47.3,
      25,
-     122
+     128
     ],
     "foot": [
-     -58,
+     -57,
      25,
-     69
+     60
     ],
     "face": 0,
     "hidden": false,
+    "gun": "commander_mg",
+    "lean": 12,
+    "leanDown": 0.1,
     "local": {
      "hip": [
-      -37.0,
-      25.0,
-      31.0
+      -3.3,
+      0.0,
+      -1.0
      ],
      "eye": [
-      -34.0,
-      25.0,
-      60.0
+      6.7,
+      0.0,
+      28.0
      ],
      "foot": [
-      -38.0,
-      25.0,
-      7.0
+      -3.0,
+      0.0,
+      -40.0
      ]
     }
    },

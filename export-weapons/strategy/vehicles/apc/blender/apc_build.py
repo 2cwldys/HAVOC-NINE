@@ -25,7 +25,8 @@ ROOF = 82.0                  # the hull roof
 LEAN = 0.0052                # the upper sides lean in: |y| shrinks by this share a unit above z 52 (74 at z 52, 62.5 at the roof)
 HULL_PIVOT = (0.0, 0.0, 40.0)
 TURRET_AT = (12.0, 0.0, ROOF)        # the turret bone: the ring's middle on the roof
-GUN_AT = (6.0, 0.0, 22.0)            # the gun bone (the MG's cradle pivot), in the turret's space
+SIGHT = 7.0                          # the ring sight's middle over the MG's receiver
+GUN_AT = (6.0, 0.0, 25.0)            # the gun bone (the MG's cradle pivot), in the turret's space
 RAMP_AT = (-148.0, 0.0, 24.0)        # the ramp's hinge, at its foot
 WHEEL_X = [102.0, 52.0, -50.0, -100.0]   # axles 1 (front) to 4
 WHEEL_R, WHEEL_Z = 19.0, 18.1           # the axle a little under the radius: a ten-sided tyre stands on its flat
@@ -136,7 +137,7 @@ def turret():
     # the MG's mount: two cheeks the cradle sits between
     for s in (1, -1):
         ch = part("turret", f"cheek_{'l' if s > 0 else 'r'}", "turret")
-        box(ch, *[T((x, 0, 0))[0] for x in (3, 14)], *sorted((s * 12.5, s * 15.5)), T((0, 0, 15.5))[2], T((0, 0, 26))[2])
+        box(ch, *[T((x, 0, 0))[0] for x in (3, 14)], *sorted((s * 12.5, s * 15.5)), T((0, 0, 15.5))[2], T((0, 0, 29))[2])
     # smoke dischargers, two a side
     for s, tag in ((1, "l"), (-1, "r")):
         for k in range(2):
@@ -149,6 +150,7 @@ def turret():
     br = part("gun", "barrel", "mg")
     lathe(br, G((16, 0, 0.5)), (1, 0, 0), [(0, 1.7), (30, 1.3), (30, 2.0), (36, 2.0)], n=6)
     V.spade_grips("gun", "grips", G((2, 0, 0.2)), (1, 0, 0))
+    V.ring_sight("gun", "ring_sight", G((5.5, 0, 3.5)), (1, 0, 0), SIGHT)
     am = part("gun", "ammo", "box")
     box(am, G((4, 0, 0))[0], G((14, 0, 0))[0], 3.5, 10.5, G((0, 0, -5))[2], G((0, 0, 2))[2])
     sg = part("gun", "sight", "sight")

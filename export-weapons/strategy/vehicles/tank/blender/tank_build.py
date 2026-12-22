@@ -27,6 +27,8 @@ ATLAS = 512                 # the body's texture, square
 HULL_TOP = 62.0             # the hull roof
 TURRET_AT = (-20.0, 0.0, HULL_TOP)   # the turret bone: the turret ring's middle on the roof, well back
 GUN_AT = (48.0, 0.0, 19.0)  # the gun bone (the trunnions), in the turret's space
+CMD_AT = (-34.0, 25.0, 38.0)          # the commander's gun ring round his hatch (yaw), in the turret's space
+CMD_GUN = (-17.5, 25.0, 51.0)         # his gun's trunnion on it (pitch), in the turret's space
 HULL_PIVOT = (0.0, 0.0, 30.0)        # the hull bone, a rocking point over the suspension
 TRACK_Y = 64.0              # the middle of each track
 ROAD_X = [-100.0, -60.0, -20.0, 20.0, 60.0, 100.0]
@@ -166,13 +168,13 @@ def turret():
     coax = part("gun", "coax", "mg")
     lathe(coax, G((12, -11, -3)), (1, 0, 0), [(0, 1.6), (9, 1.2)], n=6)
     # the commander's cupola (left rear), open inside: a man in armour stands in it with room to turn; its hatch lies back behind it,
-    # and in front of it a pintle gun with spade grips on a post of its own on the roof (lib/crew.py has his place and his hands')
+    # and round it a ring that carries his gun: he turns with it (bones cmd_ring and cmd_gun; lib/crew.py has his place and his hands')
     cu = part("turret", "cupola", "cupola")
-    lathe(cu, T((-34, 25, 32.5)), (0, 0, 1), [(0, 15.0), (6.5, 15.0), (7.5, 13.8), (7.5, 12.4), (0.9, 12.4)], n=10, cap0=False, cap1=False)
+    lathe(cu, T((-34, 25, 32.5)), (0, 0, 1), [(0, 14.4), (6.5, 14.4), (7.5, 13.6), (7.5, 12.4), (0.9, 12.4)], n=10, cap0=False, cap1=False)
     lathe(part("turret", "cupola_floor", "inside"), T((-34, 25, 32.9)), (0, 0, 1), [(0, 12.4), (0.5, 12.4)], n=10, cap0=False)
     lid = part("turret", "hatch_open", "hatch")
-    hinge = (-48.0, 25, 40.6)
-    tilt = math.radians(152)   # the lid lies well back, out of his way
+    hinge = (-51.5, 25, 34.4)
+    tilt = math.radians(177)   # the lid lies flat on the roof behind him, under the gun's way round
     ring_pts = []
     for k in range(10):
         a = 2 * math.pi * k / 10
@@ -181,14 +183,20 @@ def turret():
         ring_pts.append(T((hinge[0] + x * math.cos(tilt) * 1, hinge[1] + y, hinge[2] + x * math.sin(tilt))))
     # thickness toward the back
     prism(lid, ring_pts, (-1.6 * math.sin(tilt), 0, 1.6 * math.cos(tilt)))
-    pin = part("turret", "pintle_mg", "mg")
-    box(pin, T((-18, 0, 0))[0], T((-6, 0, 0))[0], 25 - 2.2, 25 + 2.2, T((0, 0, 46))[2], T((0, 0, 50.5))[2])
-    V.spade_grips("turret", "pintle_grips", T((-18, 25, 48)), (1, 0, 0), reach=4.5)
-    lathe(pin, T((-6, 25, 48.5)), (1, 0, 0.03), [(0, 0.9), (22, 0.8)], n=6)
-    post = part("turret", "pintle_post", "mg")
-    lathe(post, T((-13, 25, 32)), (0, 0, 1), [(0, 3.2), (1.6, 3.0), (2.2, 1.3), (14.5, 1.3)], n=6)
-    ammo = part("turret", "pintle_ammo", "box")
-    box(ammo, T((-16, 0, 0))[0], T((-9, 0, 0))[0], 27.2, 32.2, T((0, 0, 43))[2], T((0, 0, 48.5))[2])
+    # the gun's ring turns round the hatch's outside; an arm in front of him holds the gun by its trunnion, just behind the receiver's back
+    cg = lambda q: T(add(CMD_GUN, q))
+    rg = part("cmd_ring", "pintle_ring", "mg")
+    lathe(rg, T((-34, 25, 36.6)), (0, 0, 1), [(0, 14.5), (0, 16.6), (2.4, 16.6), (2.4, 14.5), (0, 14.5)], n=12, cap0=False, cap1=False)
+    arm = part("cmd_ring", "pintle_arm", "mg", smooth=False)
+    prism(arm, [T((-20.5, 25 - 2.2, 36.8)), T((-14.5, 25 - 2.2, 36.8)), T((-14.2, 25 - 2.2, 47.6)), T((-19.0, 25 - 2.2, 47.6))], (0, 4.4, 0))
+    pin = part("cmd_gun", "pintle_mg", "mg")
+    box(pin, cg((0.6, 0, 0))[0], cg((13.5, 0, 0))[0], 25 - 2.4, 25 + 2.4, cg((0, 0, -2.4))[2], cg((0, 0, 2.6))[2])
+    box(pin, cg((-1.4, 0, 0))[0], cg((3.0, 0, 0))[0], 25 - 1.6, 25 + 1.6, cg((0, 0, -3.6))[2], cg((0, 0, -2.4))[2])
+    V.spade_grips("cmd_gun", "pintle_grips", cg((0.6, 0, 0)), (1, 0, 0), reach=3.4)
+    V.ring_sight("cmd_gun", "pintle_sight", cg((4.0, 0, 2.6)), (1, 0, 0), 7.5)
+    lathe(pin, cg((13.5, 0, 0.4)), (1, 0, 0), [(0, 1.7), (10, 1.6), (10, 0.9), (20, 0.85), (20, 1.4), (24, 1.4)], n=6)
+    ammo = part("cmd_gun", "pintle_ammo", "box")
+    box(ammo, cg((2.5, 0, 0))[0], cg((10.5, 0, 0))[0], 27.4, 32.6, cg((0, 0, -3.2))[2], cg((0, 0, 2.2))[2])
     # the loader's hatch, shut
     lh = part("turret", "hatch_shut", "hatch")
     lathe(lh, T((-34, -25, 32.6)), (0, 0, 1), [(0, 10.5), (2.0, 9.6)], n=10)
@@ -208,12 +216,12 @@ def turret():
             sm = part("turret", f"smoke_{tag}{k}", "smoke")
             base = T((22 - k * 5.5, s * (51 + k * 1.6), 20.5 + k * 0.6))
             lathe(sm, base, (0.72, s * 0.42, 0.55), [(0, 2.4), (8.5, 2.4)], n=6, cap0=False)
-    # two tall whip antennas at the rear corners
+    # two tall whip antennas on the rack's rear corners, outside the way round of the commander's gun (54 from his hatch)
     for s, tag in ((1, "l"), (-1, "r")):
         ab = part("turret", f"antenna_base_{tag}", "mg")
-        lathe(ab, T((-80, s * 42, 32.5)), (0, 0, 1), [(0, 2.4), (4.5, 1.8)], n=6)
+        lathe(ab, T((-102.7, s * 46, 27.0)), (0, 0, 1), [(0, 2.4), (4.5, 1.8)], n=6)
         aw = part("turret", f"antenna_whip_{tag}", "antenna", smooth=False)
-        lathe(aw, T((-80, s * 42, 37)), (-0.14, s * 0.04, 1), [(0, 0.75), (88, 0.3)], n=3)
+        lathe(aw, T((-102.7, s * 46, 31.5)), (-0.14, s * 0.04, 1), [(0, 0.75), (88, 0.3)], n=3)
     # the bustle rack at the back: rails and posts, with a tarp roll in it
     rk = part("turret", "rack", "rack", smooth=False)
     for z in (11, 25):
@@ -269,8 +277,9 @@ def markings(pc):
     pan |= (zone == "barrel") & (gx > 88) & (gx < 117.5)
     pc.panel(pan)
     for s in (1, -1):
-        # turret sides: the number forward, the badge on the stowage box behind it (a: to the viewer's right)
-        pc.text((zone == "turret") & (n[:, 1] * s > 0.55), -s * (tl[:, 0] + 4), tl[:, 2] - 20, 12.0)
+        # turret sides: the badge on the front stowage box, the number whole on the one behind it (a: to the viewer's right). The wall itself
+        # is hidden by those boxes and the smoke tubes: a number there loses its last digit
+        pc.text((zone == "box") & (n[:, 1] * s > 0.8) & (tl[:, 0] < -49), -s * (tl[:, 0] + 66), tl[:, 2] - 18, 8.8)
         pc.badge((zone == "box") & (n[:, 1] * s > 0.8), -s * (tl[:, 0] + 32), tl[:, 2] - 18, 8.6)
         f = (zone == "skirt") & (n[:, 1] * s > 0.55)
         pc.text(f, -s * (p[:, 0] + 60), p[:, 2] - 36.8, 10.5)
@@ -314,6 +323,8 @@ def rig(objs, info):
         {"name": "track_r", "parent": "root", "at": [0, -TRACK_Y, ROAD_Z]},
         {"name": "turret", "parent": "hull", "at": list(TURRET_AT)},
         {"name": "gun", "parent": "turret", "at": gw((0, 0, 0))},
+        {"name": "cmd_ring", "parent": "turret", "at": tw(CMD_AT)},      # the commander and his gun turn on it (controller 2)
+        {"name": "cmd_gun", "parent": "cmd_ring", "at": tw(CMD_GUN)},   # his gun's elevation (controller 3)
     ]
     # attachments, in the order the game asks for them by number (the client keeps the first four: cl_entity_t.attachment[4])
     att = [
@@ -324,7 +335,7 @@ def rig(objs, info):
         {"name": "driver_eye", "bone": "hull", "at": [100, 22, 59]},
         {"name": "driver_seat", "bone": "hull", "at": [88, 22, 30]},
         {"name": "gunner_seat", "bone": "turret", "at": tw((-2, -24, -14))},
-        {"name": "commander_mg", "bone": "turret", "at": tw((16.5, 25, 49.2))},
+        {"name": "commander_mg", "bone": "cmd_gun", "at": tw(add(CMD_GUN, (37.5, 0, 0.4)))},
         # where the damaged tank smokes and sparks (the first of each kind of fx point below)
         {"name": "fx_engine", "bone": "hull", "at": [-100, 0, 66.5]},
         {"name": "fx_turret_ring", "bone": "hull", "at": [-20, 47, 63]},

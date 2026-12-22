@@ -102,4 +102,4 @@ the masked holes, the drive rate, the deploy timing.
 THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
 ------------------------------------------------------------------
   The cupola is wide enough for him (23.2 inside, its middle at 0, 25 of the turret), its lid lies back. He stands on the gun house's
-  floor (world z 83), his knees a little bent; his hands rest on the ring's front. rig.json, crew_points.
+  floor (world z 83); he has no gun of his own, his hands rest on the ring's front. rig.json, crew_points.

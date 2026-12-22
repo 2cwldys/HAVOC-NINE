@@ -22,7 +22,10 @@ Team colour on the side plates, both nose plates, the bonnet's top, the shield's
 badges on the bonnet, the nose plate and the shield; the unit number on the side plates (large: it must read at 512x512) and the
 lower nose plate; hazard stripes on the push bar, the rear hoop's top bar and the ring's stand.
 
-The crew (two stylised low-poly figures, zone "crew"): a helmet with a band in the side's colour, goggles, a scarf over the lower
+The crew are the side's own PLAYER MODELS, put there by the game (rig.json, crew_points): the driver's hip (4, 16, 29), feet (35, 16, 18.7),
+hands on the wheel at (25, 16, 47.5); the gunner's hip (-44.2, 0, 69), feet (-43.8, 0, 30), hands on the two spade grips (-28.55, +-3, 84.8).
+The model's own two figures below stay in the file but are OFF: bodyparts 1 and 2 are 0 (nobody) unless pev->body is set.
+The two figures (stylised low-poly, zone "crew, zone "crew"): a helmet with a band in the side's colour, goggles, a scarf over the lower
 face, fatigues in the side's camouflage colour, a vest in its panel colour, dark gloves and boots. The driver sits with his hands on
 the wheel; the gunner stands in the ring, his hands on the MG's spade grips (his forearms stretch to the gun bone, so his hands
 follow the MG when it is raised). The damage states leave them alone (a little dirtier); in the burnt and aged paints they are
@@ -30,7 +33,7 @@ holes. Use body 0 with the burnt skin (9): the crew's island edges stay faintly 
 
 Sizes (units; a player is 72 tall: smak_scale.png)
 --------------------------------------------------
-  length 213 (x -106.9..106.1, the exhaust pipes to the push bar's lamps); width 108 over the tyres (y +-54); the cage's roof 79.4
+  length 213 (x -106.9..106.1, the exhaust pipes to the push bar's lamps); width 108 over the tyres (y +-54); the cage's roof 76.4
   (kept low so the MG swings over it), the shield's top 95, the gunner's helmet 103.5, the antenna and pennant 120.
   Wheels: radius 18 (a knob straight down stands on the ground), 14 wide, axles at x 68 (front) and x -64 (rear), y +-47; the
   four ground points (68, +-47, 0) and (-64, +-47, 0): front 68 and rear 64 from the origin, track 94.
@@ -60,8 +63,7 @@ Bone controllers (as the truck's)
   0  turret    ZR + RLOOP  -180 .. 180   SetController(0, yaw): 0 ahead, + to the left; the ring, shield, gunner and MG clear the
                                          cage all the way round (smak_ring.png)
   1  gun       YR          10 .. -50     SetController(1, elevation): -10 .. +50, + up (written backwards: the engine turns the sign).
-                                         Level, the MG passes 4 units over the main hoop and the roof rails; at -10 straight
-                                         ahead its jacket still clears the main hoop's top bar (by 1)
+                                         At -10 it clears the cage all the way round; lower than that it does not
   2  wheel_l1  ZR          -32 .. 32     SetController(2, steer) and SetController(3, steer) with the same value: + to the left
   3  wheel_r1  ZR          -32 .. 32
 

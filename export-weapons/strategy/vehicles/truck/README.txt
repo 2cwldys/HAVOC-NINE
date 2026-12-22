@@ -64,4 +64,5 @@ the masked holes, the drive rate.
 THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
 ------------------------------------------------------------------
   The ring is wider (36.8 inside), the gun lies forward on its pivot and has two spade grips, so that the gunner stands in the ring and
-  not in its rim or his gun. The gun's pivot and its muzzle are where they were. His place and his hands': rig.json, crew_points.
+  not in its rim or his gun. The shield is three plates with a slot for the barrel. Pivot (74, 0, 134), muzzle (120.5, 0, 134.4). Free of
+  the cab and the bed all the way round at 10 down; ahead the gun goes 25 down. His place and his hands': rig.json, crew_points.

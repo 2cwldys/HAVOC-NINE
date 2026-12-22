@@ -439,9 +439,14 @@
   "hull__antenna_whip_l",
   "hull__antenna_whip_r",
   "turret__shield",
+  "turret__shield_l",
+  "turret__shield_r",
+  "turret__shield_arm_1",
+  "turret__shield_arm_-1",
   "gun__receiver",
   "gun__barrel",
   "gun__grips",
+  "gun__ring_sight",
   "gun__ammo"
  ],
  "wreck_only": [
@@ -461,7 +466,7 @@
    181.53
   ]
  },
- "triangles": 2424,
+ "triangles": 2644,
  "atlas": 512,
  "name": "st_truck",
  "parts": {
@@ -617,6 +622,22 @@
    "bone": "turret",
    "zone": "turret"
   },
+  "turret__shield_l": {
+   "bone": "turret",
+   "zone": "turret"
+  },
+  "turret__shield_r": {
+   "bone": "turret",
+   "zone": "turret"
+  },
+  "turret__shield_arm_1": {
+   "bone": "turret",
+   "zone": "mg"
+  },
+  "turret__shield_arm_-1": {
+   "bone": "turret",
+   "zone": "mg"
+  },
   "turret__post": {
    "bone": "turret",
    "zone": "mg"
@@ -630,6 +651,10 @@
    "zone": "mg"
   },
   "gun__grips": {
+   "bone": "gun",
+   "zone": "mg"
+  },
+  "gun__ring_sight": {
    "bone": "gun",
    "zone": "mg"
   },
@@ -704,7 +729,7 @@
     "name": "mg_left",
     "bone": "gun",
     "at": [
-     73.6,
+     75.6,
      3.2,
      134.2
     ],
@@ -717,7 +742,7 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     -0.4,
+     1.6,
      3.2,
      0.2
     ]
@@ -726,7 +751,7 @@
     "name": "mg_right",
     "bone": "gun",
     "at": [
-     73.6,
+     75.6,
      -3.2,
      134.2
     ],
@@ -739,9 +764,29 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     -0.4,
+     1.6,
      -3.2,
      0.2
+    ]
+   }
+  ],
+  "guns": [
+   {
+    "name": "mg",
+    "yaw": "turret",
+    "pitch": "gun",
+    "axis": "y",
+    "sign": 1,
+    "pivot": [
+     74,
+     0,
+     134
+    ],
+    "bore": 134.4,
+    "muzzle": [
+     120.5,
+     0,
+     134.4
     ]
    }
   ],
@@ -813,35 +858,38 @@
     "bone": "turret",
     "pose": "stand",
     "hip": [
-     61,
+     58.5,
      0,
-     117
+     120
     ],
     "eye": [
-     64,
+     68.5,
      0,
-     146
+     149
     ],
     "foot": [
-     61,
+     59,
      0,
      81
     ],
     "face": 0,
     "hidden": false,
+    "gun": "mg",
+    "lean": 12,
+    "leanDown": 0.1,
     "local": {
      "hip": [
-      -9.0,
+      -11.5,
       0.0,
-      -1.0
+      2.0
      ],
      "eye": [
-      -6.0,
+      -1.5,
       0.0,
-      28.0
+      31.0
      ],
      "foot": [
-      -9.0,
+      -11.0,
       0.0,
       -37.0
      ]

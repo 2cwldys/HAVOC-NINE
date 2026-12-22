@@ -61,11 +61,13 @@ coloured a dark char so a filtered edge reads as burnt): GoldSrc and Xash both d
 
 THE COMMANDER'S HATCH (2026-12-21; built into new\ with the tracks below, not installed yet)
 ------------------------------------------------------------------------------------------
-  The ring is wide enough for a man in armour (24.8 inside, 30 outside, its middle at -54, 25; the dark floor just above the roof),
-  the lid lies well back behind it, and the pintle gun stands on its own post on the roof in front of the ring with two spade grips.
-  Vehicle space at rest: grips (-42.5, 28.2, 110) and (-42.5, 21.8, 110), upright, 6 long; muzzle (-3.5, 25, 111.2); the commander's
-  hip (-57, 25, 93), eye (-54, 25, 122), feet (-58, 25, 69), his knees bent. All of it is in rig.json's crew_points (lib\crew.py).
-  node ..\lib\gunner.mjs draws a player at the gun.
+  The ring is wide enough for a man in armour (24.8 inside, 30 outside, its middle at -54, 25; the dark floor just above the roof), the
+  lid lies well back behind it. The MG runs round the ring: bone cmd_ring (yaw, controller 2) carries its mount and the man, bone cmd_gun
+  (pitch, controller 3) under it the gun with two spade grips. The antennas stand on the rear corners of the bustle rack, out of the
+  barrel's way. Vehicle space at rest: cmd_ring (-54, 25, 100), cmd_gun (-37.5, 25, 113), grips (-40.3, 28.2, 113) and (-40.3, 21.8, 113),
+  muzzle (0, 25, 113.4); the commander's hip (-57.3, 25, 99), eye (-47.3, 25, 128), feet (-57, 25, 60). rig.json's crew_points
+  (lib\crew.py) has it all. Free of the roof, the lid and the antennas all the way round from 10 down to 60 up; at 25 down the barrel
+  touches the roof. node ..\lib\crewsheet.mjs tank <out.png> draws him at the gun.
 
 THE TRACKS OFF (2026-12-21; built into new\, not installed yet: the owner sees new\tracks_sheet.png first)
 ---------------------------------------------------------------------------------------------------------
@@ -93,6 +95,8 @@ Bone controllers (SMAK writes them; check passes):
   1  gun,    YR,          10 .. -20, rest 85        SetController(1, elevation): degrees, -10 (down) .. +20 (up), + up
      (the range is written from +10 to -20 because a positive turn about y takes the muzzle down; the engine's SetController
       turns the sign when end < start, so the game's code passes elevation as it is)
+  2  cmd_ring, ZR + RLOOP, -180 .. 180, rest 128    SetController(2, yaw): the commander's MG, from the TURRET's heading, + to the left
+  3  cmd_gun,  YR,          25 .. -60, rest 75        SetController(3, elevation): -25 .. +60, + up (the game keeps to -10 .. +60)
   The kit's pictures do not draw controllers: smak_aim.png turns the same two bone values by hand.
 
 Attachments. The client keeps the first four of an entity (cl_entity_t.attachment[4]): the muzzle flash and the exhausts' smoke use
@@ -106,7 +110,7 @@ fx list of rig.json below, which needs no attachment at all.
   4 driver_eye     hull    (100, 22, 29)        under the driver's periscopes, front left (world 100, 22, 59)
   5 driver_seat    hull    (88, 22, 0)
   6 gunner_seat    turret  (-2, -24, -14)
-  7 commander_mg   turret  (16.5, 25, 49.2)     the pintle gun's muzzle (the coaxial gun is in the mantlet, right of the main gun)
+  7 commander_mg   cmd_gun (37.5, 0, 0.4)       the commander's gun's muzzle (the coaxial gun is in the mantlet, right of the main gun)
   8 fx_engine      hull    (-100, 0, 36.5)      smoke off the engine deck (world -100, 0, 66.5)
   9 fx_turret_ring hull    (-20, 47, 33)        sparks at the turret ring, left
  10 fx_skirt       hull    (-6, -84, 0)         sparks at the torn right skirt

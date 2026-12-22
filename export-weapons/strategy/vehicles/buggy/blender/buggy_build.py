@@ -29,6 +29,7 @@ HULL_PIVOT = (0.0, 0.0, 30.0)
 TURRET_AT = (-35.0, 0.0, 64.0)       # the gunner's ring: its middle, at the top of its stand (yaw)
 GUN_AT = (10.0, 0.0, 21.0)           # the MG's trunnion on the ring's cradle, in the ring's space: (-25, 0, 85)
 RING_R = 18.4                        # the ring's outer radius
+SIGHT = 6.5                          # the ring sight's middle over the feed cover
 MUZZLE = (33.0, 0.0, 0.4)            # the MG's muzzle, in the gun's space: 43 ahead of the ring's middle
 WHEEL_X = (68.0, -64.0)              # the front and the rear axle
 WHEEL_Y = 47.0                       # the tyres' middles (|y|)
@@ -38,7 +39,7 @@ TYRE_N = 14                          # the tyre's sides (its knobs alternate)
 FLOOR = 17.0                         # the floor pan's top
 DECK = 30.0                          # the gunner's deck
 MAIN_X = -8.0                        # the main roll hoop
-ROOF = 77.5                          # the cage's roof rails (their middle): low enough for the MG to clear them
+ROOF = 74.5                          # the cage's roof rails (their middle): low enough for the MG to clear them
 REAR_X = -90.0                       # the rear hoop
 SPARE_AT = (-99.0, 0.0, 50.0)        # the spare wheel's middle, standing behind the rear hoop
 EXHAUST_END = (-106.0, 27.5, 35.5)   # the left pipe's mouth (the right's at -y)
@@ -316,16 +317,17 @@ def gun():
     """A belt-fed light MG (a general-purpose gun): receiver with spade grips at the back, a perforated jacket, the barrel with a
     flash hider, the ammo box on its left, a sight. All on the gun bone (the trunnion)."""
     rc = part("gun", "receiver", "mg")
-    gbox(rc, -11, 6, -2.3, 2.3, -2.6, 2.6)
-    gbox(rc, -5, 3, -1.9, 1.9, 2.6, 4.2)                 # the feed cover
+    gbox(rc, -1.9, 13, -2.3, 2.3, -2.6, 2.6)            # (forward on its trunnion: the gunner has room behind it)
+    gbox(rc, 2, 10, -1.9, 1.9, 2.6, 4.2)                 # the feed cover
     for s in (1, -1):                                    # the spade grips
-        gbox(rc, -12.6, -11, s * 2.4 - 0.75, s * 2.4 + 0.75, -3.5, 2.2)
+        gbox(rc, -4.3, -2.8, s * 3.0 - 0.75, s * 3.0 + 0.75, -3.2, 2.8)
+        gbox(rc, -3.6, -1.8, s * 3.0 - 0.5, s * 3.0 + 0.5, -0.7, 0.7)
+    gbox(rc, -2.4, -1.8, -3.6, 3.6, -0.8, 0.8)
     br = part("gun", "barrel", "mg", crease=70)
-    lathe(br, G((6, 0, 0.4)), (1, 0, 0), [(0, 2.0), (13, 2.0), (13, 1.1), (MUZZLE[0] - 8, 1.1), (MUZZLE[0] - 8, 1.55), (MUZZLE[0] - 6, 1.55)], n=6)
+    lathe(br, G((13, 0, 0.4)), (1, 0, 0), [(0, 2.0), (9, 2.0), (9, 1.1), (MUZZLE[0] - 15, 1.1), (MUZZLE[0] - 15, 1.55), (MUZZLE[0] - 13, 1.55)], n=6)
     am = part("gun", "ammo_box", "box")
     gbox(am, -6, 3, 2.3, 8.6, -8.5, -0.8)
-    si = part("gun", "sight", "mg")
-    gbox(si, -2, 0, -0.5, 0.5, 4.2, 6.2)
+    V.ring_sight("gun", "sight", G((3.5, 0, 4.2)), (1, 0, 0), SIGHT)
 
 # ============================================================================================ the crew (zone "crew")
 def figure_torso(p, waist, chest, shoulder, top):
@@ -390,11 +392,11 @@ def gunner():
     for s in (1, -1):
         tag = "l" if s > 0 else "r"
         ar = part(b, f"crew_{who}_arm_{tag}", "crew")
-        limb(ar, (X + 2.6, s * 9.0, 85), (X + 1.0, s * 12.6, 76.0), 2.8, 2.4)
+        limb(ar, (X + 2.6, s * 9.0, 85), (X + 4.0, s * 11.6, 76.5), 2.8, 2.4)
         fa = part(b, f"crew_{who}_forearm_{tag}", "crew")
-        limb(fa, (X + 1.0, s * 12.6, 76.0), (X + 6.8, s * 3.9, 83.4), 2.3, 1.9)
+        limb(fa, (X + 4.0, s * 11.6, 76.5), (X + 13.4, s * 4.1, 83.8), 2.3, 1.9)
         hn = part("gun", f"crew_{who}_hand_{tag}", "crew")
-        box(hn, X + 6.2, X + 9.6, s * 3.6 - 1.7, s * 3.6 + 1.7, 81.6, 85.6)
+        box(hn, X + 13.0, X + 16.6, s * 3.6 - 1.7, s * 3.6 + 1.7, 82.4, 86.6)
 
 def fallen():
     """The wreck's own: the front right wheel, torn off, lying on the ground beside it. It hangs from that wheel's bone (free in the
@@ -594,7 +596,7 @@ def rig(objs, info):
         elif any(k in nm for k in ("susp_shaft", "susp_coil")):
             corner_bones[nm] = {"axis": 2, "max": 24.0, "bone": "root"}
         elif "crew_gunner_forearm" in nm:
-            corner_bones[nm] = {"axis": 0, "min": -40.0, "bone": "gun"}
+            corner_bones[nm] = {"axis": 0, "min": -36.0, "bone": "gun"}
     crew = [nm for nm in names if "__crew_" in nm]
     return {
         "bones": bones, "attachments": att, "fx": fx_list, "corner_bones": corner_bones,

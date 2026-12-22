@@ -72,4 +72,4 @@ the masked holes, the drive rate.
 THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
 ------------------------------------------------------------------
   The turret has a hatch: a ring 23.6 wide inside behind the gun, its lid lying back. The gun lies forward on its pivot and has two spade
-  grips. The gun's pivot and its muzzle are where they were. The gunner's place and his hands': rig.json, crew_points.
+  grips. Pivot (18, 0, 107), muzzle (70.5, 0, 107.5); free all the way round to 25 down. The gunner's place and his hands': rig.json, crew_points.
