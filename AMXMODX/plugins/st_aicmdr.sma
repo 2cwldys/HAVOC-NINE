@@ -56,6 +56,7 @@
 #define SA_ENTS     8192
 #define SA_UNITS    96
 #define SA_FOES     64
+#define SA_AAS      6    // enemy Anti-Air Towers it keeps in mind
 #define SA_FRAMES   8
 #define SA_SPOTS    64
 #define SA_FAILS    8
@@ -191,6 +192,8 @@ new g_bmem[3];                     // ... round the enemy's buildings
 new g_arm[3], g_foot[3];           // armour and infantry seen lately
 new Float:g_decay[3];
 new g_losses[3];
+// aircraft (8.11.8): the enemy's Anti-Air Towers it knows, its own aircraft, how many it had, how many it lost lately and when
+new g_aan[ST_SIDES + 1], Float:g_aaat[ST_SIDES + 1][SA_AAS][3], g_vfly[ST_SIDES + 1], g_flown[ST_SIDES + 1], g_flost[ST_SIDES + 1], Float:g_flostat[ST_SIDES + 1];
 // its men
 new g_un[3], g_ul[3][SA_UNITS], g_uk[3][SA_UNITS];
 new g_bots[3];
@@ -275,17 +278,17 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3]; 
 new g_joined[3];                               // men and vehicles who joined an attack under way
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_old, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh;
+new g_cv_old, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
-new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "repair depot", "forward barracks", "barricade", "radar mast", "supply depot", "Anti-Air Tower" };
+new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "repair depot", "forward barracks", "barricade", "radar mast", "supply depot", "Anti-Air Tower", "Helipad" };
 new const g_stname[6][] = { "nothing", "BUILD UP", "EXPAND", "DEFEND", "ATTACK", "RECOVER" };
 new const g_phname[ST_PH_FINISH + 1][] = { "nothing", "opening", "economy", "army", "finish" };
 // by ST_BLD_* (st_building_info's kinds, not the ST_KIND_* of the place menu)
 new const g_bname[14][] = { "building", "barracks", "refinery", "armory", "factory", "lab", "radar mast", "repair depot", "helipad", "tower", "rocket tower", "sentry", "pad", "supply depot" };
 new const g_kkind[ST_AIW_KINDS + 1] = { 0, ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_TOWER, ST_KIND_LAB, ST_KIND_FACTORY,
-	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR, ST_KIND_SUPPLYDEPOT, ST_KIND_AATOWER };
+	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR, ST_KIND_SUPPLYDEPOT, ST_KIND_AATOWER, ST_KIND_HELIPAD };
 new const g_opname[][] = { "no operation", "gathering", "flanking", "attacking", "falling back" };
 new const g_rolename[][] = { "free", "attack", "flank", "reserve", "build", "driver", "gunner", "truck", "second group", "post" };
 
@@ -327,6 +330,8 @@ public plugin_init()
 	g_cv_old      = register_cvar("st_ai_oldplan",      "0");    // tests only: this side (3: both) plays the plan of before (no phases, posts or judging)
 	g_cv_vwait    = register_cvar("st_ai_veh_wait",     "40");   // seconds a gunner sits in a vehicle that stands with no enemy near (the driver of a stuck one: twice that); 0: for ever
 	g_cv_veh      = register_cvar("st_ai_vehicles",     "1");    // 0: it orders and crews no vehicles
+	g_cv_heli     = register_cvar("st_ai_heli",         "1");    // 0: no Helipad, and its AI flies no transport helicopter (needs an mp.dll with the AI pilot)
+	g_cv_gship    = register_cvar("st_ai_gunship",      "1");    // 0: its AI flies no gunship
 	register_clcmd("say .aihints", "cmd_hints");
 	register_clcmd("say_team .aihints", "cmd_hints");
 	register_clcmd("st_aihints", "cmd_hints", 0, "- the AI commander's hints to you, on or off");
@@ -1134,6 +1139,8 @@ side_begin(side)
 	g_foot[side] = 0;
 	g_bmem[side] = 0;
 	g_losses[side] = 0;
+	g_aan[side] = g_vfly[side] = g_flown[side] = g_flost[side] = 0;
+	g_flostat[side] = 0.0;
 	g_vnext[side] = 0.0;
 	g_tdrv[side] = 0;
 	g_tgo[side] = false;
@@ -1283,6 +1290,7 @@ sense_assets(side, Float:now)
 	g_bar[side] = g_ref[side] = g_fac[side] = g_lab[side] = g_dep[side] = 0;
 	g_frn[side] = 0;
 	g_kbld[side] = 0;
+	g_aan[side] = 0;
 	g_front[side] = g_front2[side] = 0;
 	g_sup[side] = g_ztheirs[side] = 0;
 	new Float:fd2 = 0.0;
@@ -1345,6 +1353,10 @@ sense_assets(side, Float:now)
 			if (st_side_knows_building(side, b))
 			{
 				g_kbld[side]++;
+				if (kind == ST_BLD_ROCKET_TOWER && ready && g_aan[side] < SA_AAS)
+				{
+					pev(ent, pev_origin, g_aaat[side][g_aan[side]++]);
+				}
 			}
 			continue;
 		}
@@ -1461,6 +1473,10 @@ sense_assets(side, Float:now)
 		g_arm[side] = max(g_arm[side] - 1, 0);
 		g_foot[side] = max(g_foot[side] - 2, 0);
 		g_losses[side] = max(g_losses[side] - 1, 0);
+		if (g_flost[side] > 0 && now - g_flostat[side] > 600.0)
+		{
+			g_flost[side]--;
+		}
 		g_fseen[side] = g_fseen[side] * 8 / 10;
 	}
 }
@@ -2034,6 +2050,10 @@ choose_want(side, Float:now)
 		else if (w == ST_AIW_AATOWER)
 		{
 			s = (have < StAp_AaTowers(g_fly[side]) && st_research_done(side, ST_RES_ANTIAIR)) ? 710 : 0;
+		}
+		else if (w == ST_AIW_HELIPAD)
+		{
+			s = StAp_Helipad(have, ai_flies(side, false) && st_research_done(side, ST_RES_ROTOR), g_vn[side] - g_vfly[side], g_danger[side], g_aan[side]);
 		}
 		else
 		{
@@ -2635,6 +2655,10 @@ bool:site_open(side, w, const Float:at[3], Float:yaw, try)
 	{
 		return true;
 	}
+	if (w == ST_AIW_HELIPAD && !air_open(at))
+	{
+		return false;
+	}
 	// a factory's way from its pad to the net and on
 	static way[SA_PADWAY][4];
 	new pn = 0;
@@ -2681,6 +2705,36 @@ bool:site_open(side, w, const Float:at[3], Float:yaw, try)
 			{
 				return false;
 			}
+		}
+	}
+	return true;
+}
+
+/// Whether an aircraft can come down on a place: the air over it is open, and round it above the roofs.
+bool:air_open(const Float:at[3])
+{
+	new Float:low[3], Float:high[3], Float:part;
+	low = at;
+	low[2] += 60.0;
+	high = low;
+	high[2] += 1100.0;
+	engfunc(EngFunc_TraceHull, low, high, IGNORE_MONSTERS, HULL_LARGE, 0, 0);
+	get_tr2(0, TR_flFraction, part);
+	if (part < 1.0 || get_tr2(0, TR_StartSolid))
+	{
+		return false;
+	}
+	low[2] = at[2] + 330.0;
+	for (new i = 0; i < 8; i++)
+	{
+		high[0] = low[0] + floatcos(float(i * 45), degrees) * 420.0;
+		high[1] = low[1] + floatsin(float(i * 45), degrees) * 420.0;
+		high[2] = low[2];
+		engfunc(EngFunc_TraceLine, low, high, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, part);
+		if (part < 1.0)
+		{
+			return false;
 		}
 	}
 	return true;
@@ -3158,6 +3212,8 @@ research_why(side, item)
 		case 3: copy(why, charsmax(why), g_arm[side] ? "it has met armour" : "nothing better is left");
 		case 4: formatex(why, charsmax(why), "%d enemy buildings are known", g_kbld[side]);
 		case 6: copy(why, charsmax(why), g_fac[side] ? "its factory can build tanks" : "nothing better is left");
+		case 9: copy(why, charsmax(why), "men by air over the front, once the first vehicles stand");
+		case 10: copy(why, charsmax(why), "its aircraft fly: an armed one for the attack");
 		case 11, 12: copy(why, charsmax(why), g_phase[side] == ST_PH_FINISH ? "the Lance ends the match" : "the Heavies' laser gun, and the way to the Lance");
 		case 13, 16, 17: formatex(why, charsmax(why), "it lost %d vehicles", g_losses[side]);
 		case 19: copy(why, charsmax(why), g_fly[side] ? "it has met aircraft" : "nothing better is left");
@@ -3190,6 +3246,10 @@ research_job(side, Float:now)
 		}
 		new s = oldplan(side) ? StAi_ResearchScore(item, g_arm[side], g_foot[side], g_fac[side], g_losses[side], g_kbld[side], g_ref[side])
 			: StAp_Research(item, g_phase[side], g_supon[side], g_fac[side], g_arm[side], g_foot[side], g_kbld[side], g_losses[side], g_fly[side], g_ref[side], st_pool_get(side));
+		if ((item == ST_RES_ROTOR || item == ST_RES_GUNSHIP) && ai_flies(side, item == ST_RES_GUNSHIP))
+		{
+			s = StAp_FlightResearch(item == ST_RES_GUNSHIP, g_phase[side], g_fac[side], g_vn[side] - g_vfly[side], g_flown[side], g_aan[side], g_danger[side]);
+		}
 		if (s > bs)
 		{
 			best = item;
@@ -3407,10 +3467,21 @@ crew_leaves(side, veh, bool:driver)
 	}
 }
 
+/// Whether the side's AI may fly: the cvars, the new plan, and an mp.dll whose pilot can (it registers h9_heli_pilot; without it nobody flies).
+bool:ai_flies(side, bool:gunship)
+{
+	if (oldplan(side) || !get_pcvar_num(g_cv_veh) || !get_pcvar_num(g_cv_heli) || !get_cvar_num("st_tech_heli") || !cvar_exists("h9_heli_pilot") || !get_cvar_num("h9_heli_pilot"))
+	{
+		return false;
+	}
+	return !gunship || (get_pcvar_num(g_cv_gship) && get_cvar_num("st_tech_gunship"));
+}
+
 vehicle_job(side, Float:now)
 {
 	new most = min(st_vehicle_max(), ST_VEH_MAX);
 	g_vn[side] = 0;
+	g_vfly[side] = 0;
 	g_vforce[side] = 0;
 	for (new h = 1; h <= most; h++)
 	{
@@ -3420,6 +3491,7 @@ vehicle_job(side, Float:now)
 			continue;
 		}
 		g_vn[side]++;
+		g_vfly[side] += (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP) ? 1 : 0;
 		if (g_vent[h] != ent)
 		{
 			g_vent[h] = ent;
@@ -3550,7 +3622,8 @@ vehicle_orders(side, Float:now)
 			return;
 		}
 	}
-	if (g_vn[side] >= vehicle_most(side))
+	new bool:full = g_vn[side] - g_vfly[side] >= vehicle_most(side);   // aircraft have their own number (StAp_Flyer)
+	if (full && !ai_flies(side, false))
 	{
 		return;
 	}
@@ -3574,7 +3647,17 @@ vehicle_orders(side, Float:now)
 		{
 			return;   // one at a time
 		}
-		new s = StAi_VehicleScore(chassis, have, g_vn[side], g_arm[side], g_foot[side], crews, g_op[side] != ST_AIO_NONE, StAi_Rich(st_pool_get(side)));
+		new s;
+		if (chassis == ST_CH_TRANSPORT || chassis == ST_CH_GUNSHIP)
+		{
+			new bool:armed = chassis == ST_CH_GUNSHIP;
+			s = !ai_flies(side, armed) ? 0 : StAp_Flyer(armed, have, g_vn[side] - g_vfly[side], crews, g_flost[side], g_flost[side] ? floatround(now - g_flostat[side]) : -1, g_arm[side], g_aan[side],
+				g_op[side] != ST_AIO_NONE, st_pool_get(side));
+		}
+		else
+		{
+			s = full ? 0 : StAi_VehicleScore(chassis, have, g_vn[side] - g_vfly[side], g_arm[side], g_foot[side], crews, g_op[side] != ST_AIO_NONE, StAi_Rich(st_pool_get(side)));
+		}
 		s = s * 2 + min(cost, 1200) / 40;
 		if (s > bs && s > 40)
 		{
@@ -3596,6 +3679,11 @@ vehicle_orders(side, Float:now)
 public st_vehicle_built(ent, side, requester)
 {
 	new h = st_vehicle_of(ent);
+	new made = pev_valid(ent) ? pev(ent, pev_iuser1) : 0;
+	if (side >= 1 && side <= ST_SIDES && (made == ST_VEH_HELI || made == ST_VEH_GUNSHIP))
+	{
+		g_flown[side]++;
+	}
 	if (h >= 1 && h <= ST_VEH_MAX && requester)
 	{
 		g_vheld[h] = get_gametime() + floatmax(get_cvar_float("st_veh_reserve"), 0.0) + 5.0;
@@ -3611,6 +3699,11 @@ public st_vehicle_destroyed(ent, type, side, killer)
 	if (side >= 1 && side <= 2 && g_on[side])
 	{
 		g_losses[side]++;
+		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
+		{
+			g_flost[side]++;
+			g_flostat[side] = get_gametime();
+		}
 		ailog(side, "vehicle %d (type %d) lost", ent, type);
 	}
 }

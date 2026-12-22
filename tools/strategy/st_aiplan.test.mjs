@@ -177,6 +177,24 @@ test("towers cover the ways in, what matters, and each other", () => {
   assert.ok(T(6, 5, 0, 1, 2, 1) < T(6, 5, 0, 1, 2, 0));
 });
 
+test("aircraft: after the economy and the first vehicle, fewer when anti-air waits, no loss replaced at once", () => {
+  const T = R.StAp_FlightResearch, H = R.StAp_Helipad, V = R.StAp_Flyer;
+  assert.equal(T(false, O, 1, 1, 0, 0, 0), 20, "not in the opening");
+  assert.ok(T(false, E, 0, 1, 0, 0, 0) < 100 && T(false, E, 1, 0, 0, 0, 0) < 100, "the factory and a ground vehicle first");
+  assert.ok(T(false, E, 1, 1, 0, 0, 0) > 500 && T(false, E, 1, 1, 0, 0, 0) < R.StAp_Research(20, E, true, 1, 0, 0, 0, 0, 0, 2, 900), "but never before Logistics Management");
+  assert.ok(T(true, A, 1, 2, 0, 0, 0) < 100 && T(true, A, 1, 2, 1, 0, 0) > 500, "Gunship Armament once one flies");
+  assert.ok(T(false, A, 1, 1, 0, 3, 0) < T(false, A, 1, 1, 0, 0, 0));
+  assert.equal(T(false, A, 1, 1, 0, 0, 80), 20, "not under attack");
+  assert.equal(H(0, false, 2, 0, 0), 0); assert.equal(H(1, true, 2, 0, 0), 0); assert.equal(H(0, true, 0, 0, 0), 0); assert.equal(H(0, true, 1, 70, 0), 0);
+  const depot = R.StAp_Build(R.ST_APW_SUPPLY, 0, 3, A, 1, 2, 1, 1, 0, 1, 1000, true, 80, 0, false);
+  assert.ok(H(0, true, 1, 0, 0) > 0 && H(0, true, 1, 0, 0) < depot, "after the first Supply Depot");
+  assert.ok(V(false, 0, 1, 8, 0, -1, 0, 0, false, 2000) > 0 && V(true, 0, 1, 8, 0, -1, 0, 0, false, 2000) > V(false, 0, 1, 8, 0, -1, 0, 0, false, 2000));
+  assert.equal(V(false, 1, 1, 8, 0, -1, 0, 0, false, 9000), 0, "one transport"); assert.ok(V(true, 1, 1, 8, 0, -1, 0, 0, false, 9000) > 0, "a second gunship when rich");
+  assert.equal(V(false, 0, 1, 5, 0, -1, 0, 0, false, 2000), 0, "nobody to fly and ride in it");
+  assert.equal(V(false, 0, 1, 8, 1, 60, 0, 0, false, 2000), 0, "lost a minute ago"); assert.ok(V(false, 0, 1, 8, 1, 130, 0, 0, false, 2000) > 0);
+  assert.equal(V(false, 0, 1, 8, 3, 200, 0, 0, false, 2000), 0, "longer each time"); assert.equal(V(true, 0, 1, 8, 0, -1, 0, 3, true, 9000), 0, "three towers wait");
+});
+
 test("the lab does not stand idle while the side can pay", () => {
   assert.equal(R.StAp_LabFirst(10, 500, 400), false, "a building may be next");
   assert.equal(R.StAp_LabFirst(45, 500, 400), true);

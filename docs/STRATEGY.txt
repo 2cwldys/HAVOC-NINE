@@ -3559,6 +3559,9 @@ countdown.
   st_ai_difficulty1, 2         0      side 1's and side 2's own; 0: st_ai_difficulty                  live
   st_ai_aggression             50     0 careful to 100 bold                                           live
   st_ai_vehicles               1      0: it orders and crews no vehicles                              live
+  st_ai_heli                   1      0: no Helipad, and its AI flies no transport helicopter          not run
+                                      (8.11.8; needs an mp.dll with the AI pilot)
+  st_ai_gunship                1      0: its AI flies no gunship                                      not run
   st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
   st_ai_notice_every           25     seconds between two lines of its plan to its side               live
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live

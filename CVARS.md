@@ -676,6 +676,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
+| `st_ai_gunship` | `1` | 0: its AI flies no gunship |
+| `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (needs an mp.dll with the AI pilot) |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |

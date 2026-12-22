@@ -71,6 +71,7 @@ stock StAp_Phase(was, minutes, barracks, refineries, labs, factories, depots, bo
 #define ST_APW_RADAR      10
 #define ST_APW_SUPPLY     11
 #define ST_APW_AATOWER    12
+#define ST_APW_HELIPAD    13
 
 /**
  * How much the side wants a building now, 0 not at all; the highest is built (or saved for) next.
@@ -354,6 +355,10 @@ stock StAp_SiteScore(want, back, walk, road, cover, lost)
 		{
 			return s + StAp_Min(cover, 8) * 45;
 		}
+		case ST_APW_HELIPAD:
+		{
+			return s + b * 14 - StAp_Min(cover, 8) * 15 - (road >= 0 && road < 300 ? 60 : 0);   // behind, with room round it to come in, and not on the road
+		}
 	}
 	return s;
 }
@@ -560,6 +565,64 @@ stock bool:StAp_CallOff(came, there, foes, quiet, secs)
 stock StAp_AaTowers(flyers)
 {
 	return flyers > 0 ? StAp_Min(1 + (flyers) / 2, 3) : 0;
+}
+
+/* ---- the aircraft its own AI flies (8.11.8) --------------------------------------------------------------------------------------------------- */
+
+/**
+ * How much Rotor Flight (armament false) or Gunship Armament (true) is worth, when the side's AI can fly.
+ *   phase   ST_PH_*      factories   finished      vehicles   ground vehicles it has      flown   helicopters it has or had
+ *   towers  enemy Anti-Air Towers it knows      danger   0 to 100
+ * After the economy and the first vehicle, before a second row of the ordinary topics; less for every tower that waits for it.
+ */
+stock StAp_FlightResearch(bool:armament, phase, factories, vehicles, flown, towers, danger)
+{
+	if (phase < ST_PH_ECONOMY || factories < 1 || danger >= 60)
+	{
+		return 20;
+	}
+	if (armament)
+	{
+		return flown < 1 ? 25 : StAp_Max(530 - towers * 70, 25);
+	}
+	return vehicles < 1 ? 30 : StAp_Max(545 - towers * 60, 30);
+}
+
+/// How much the Helipad is wanted: Rotor Flight is done (offered), the side has a ground vehicle, and nobody storms its base.
+stock StAp_Helipad(have, bool:offered, vehicles, danger, towers)
+{
+	if (have > 0 || !offered || vehicles < 1 || danger >= 60)
+	{
+		return 0;
+	}
+	return StAp_Max(650 - towers * 50, 200);
+}
+
+/**
+ * How much a helicopter (gunship false: the transport) is worth now, on StAi_VehicleScore's scale; 0 not at all.
+ *   have     of its kind, standing or ordered       ground   ground vehicles it has       men   free for it
+ *   lost     aircraft lost lately       since   seconds since the last one was lost (-1 none was)
+ *   armour   enemy armour seen       towers   enemy Anti-Air Towers known       attack   an attack is planned       credits   its pool
+ * One transport, one gunship (a second one when it is rich). A lost one is not bought again at once: longer each time, and never while
+ * three towers wait for the next.
+ */
+stock StAp_Flyer(bool:gunship, have, ground, men, lost, since, armour, towers, bool:attack, credits)
+{
+	new most = (gunship && credits > 7000) ? 2 : 1;
+	if (have >= most || ground < 1 || towers >= 3 || men < (gunship ? 4 : 6))
+	{
+		return 0;
+	}
+	if (lost > 0 && since >= 0 && since < StAp_Min(60 + lost * 60, 360))
+	{
+		return 0;
+	}
+	if (lost > 3 && credits < 5000)
+	{
+		return 0;                  // it only feeds the enemy's gunners
+	}
+	new s = gunship ? 215 + StAp_Min(armour, 5) * 20 : 190;
+	return StAp_Max(s + (attack ? 25 : 0) - towers * 45 - lost * 15, 0);
 }
 
 /* ---- the credits ---------------------------------------------------------------------------------------------------------------------------- */

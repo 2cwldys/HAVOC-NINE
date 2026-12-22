@@ -29,7 +29,8 @@
 #define ST_AIW_RADAR      10    // the Radar Mast: once its Research Lab stands (the plugin looks)
 #define ST_AIW_SUPPLY     11    // the Supply Depot (st_supply; research Logistics Management)
 #define ST_AIW_AATOWER    12    // the Anti-Air Tower: once an enemy aircraft was seen
-#define ST_AIW_KINDS      12
+#define ST_AIW_HELIPAD    13    // the Helipad: once its AI can fly (st_aiplan.inc StAp_Helipad)
+#define ST_AIW_KINDS      13
 
 /* ---- an operation's stages ----------------------------------------------------------------------------------------------- */
 

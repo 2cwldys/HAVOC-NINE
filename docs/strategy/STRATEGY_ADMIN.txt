@@ -94,6 +94,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 and st_ai_difficulty2 for one side: 0 the common one)
   st_ai_aggression 50     0 careful to 100 bold
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
+  st_ai_heli 1, st_ai_gunship 1: it orders aircraft and its AI flies them; 0: aircraft are left to the players
   Any of them may be set in a map's ts\mapconfigs\<map>.cfg.
 
 ECONOMY

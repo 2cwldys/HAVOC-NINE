@@ -7998,6 +7998,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_difficulty2         0          side 2's own; 0: st_ai_difficulty
  st_ai_aggression          50         0 careful to 100 bold
  st_ai_vehicles            1          0: it orders and crews no vehicles
+ st_ai_heli                1          0: no Helipad, and its AI flies no
+                                      transport helicopter (an mp.dll with
+                                      the AI pilot is needed)
+ st_ai_gunship             1          0: its AI flies no gunship
  st_ai_hints               60         seconds between two suggestions to a
                                       player; 0 none
  st_ai_notice_every        25         seconds between two lines of its plan
