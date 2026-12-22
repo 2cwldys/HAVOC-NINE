@@ -5,9 +5,10 @@ The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scen
 Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water mirror only for water within h9_nr_water_mirror_dist (4096) and only the models near it in the mirror; models past h9_nr_model_dist (4096) drawn by the old path alone, without the new renderer's second pass or its shadow casters; GL_GlowBegin not used from a mirror or probe pass; h9_r_speedslog (fps, slowest frame, view time, r_speeds' counts once a second). Its ref/gl source differs from the build of 2026-12-19 (engine-h9-nullmodel.patch) by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
 Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.patch: the world and models past a linear fog's end are not drawn (h9_r_fogcull), TriFog's kind 3 (the view distance's fog, client.dll item 340), the far-view black boxes round additive sprites gone (TriFog keeps glState.isFogEnabled, #13), far small models left out (h9_r_studio_minpx), far lamps without shadow maps (h9_nr_shadow_dist), h9_r_speedslog 2. Built with waf from the chain's materialized tree (scratchpad opus\fwgs2), not by xash.bat: the history below is the earlier build's.
 Rebuilt 2026-12-21 (later): engine-h9-farcull.patch's h9_r_studio_minpx defaults to 8 and is not saved (queue item 4c: the new renderer's far epoly). Built with waf from the chain's materialized tree; the diff below is the chain's with that one line changed.
-Size          : 1569280 bytes
-SHA256        : 235B1DF60499A964A566A841837C2C2F4F81C0FCD3AB40A13701CFA9057ECDCB
-MD5           : 5D83278E6A9D46F21C6072EF4EE1A8CF
+Rebuilt 2026-12-22: engine-h9-farcull.patch again: no dark box behind a see-through sprite, beam, particle or flash over the sky with h9_newrenderer 1 (#29: they leave the sky's mark in the picture's alpha as it is; an additive sprite sent as a blended one is added), and far models with fewer triangles (gl_h9lod.c, h9_r_studio_lodpx, 0 = off by default). The change against the diff below is appended at this file's end.
+Size          : 1579008 bytes
+SHA256        : 75015DEABBF9249760F5FA9A492A7DF7337BA17CA23BB07726F806563B090EA9
+MD5           : F25E994B24B77C8BCA045007A5EBAB13
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -20818,3 +20819,922 @@ index c6503a6..1520825 100644
  	}
  
  	for k,v in targets.items():
+
+==== 2026-12-22: engine-h9-farcull.patch, what changed since the diff above ====
+diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
+index 7f2872c..853059f 100644
+--- a/ref/gl/gl_context.c
++++ b/ref/gl/gl_context.c
+@@ -108,6 +108,8 @@ static void Mod_UnloadTextures( model_t *mod )
+ 	switch( mod->type )
+ 	{
+ 	case mod_studio:
++		if( mod->cache.data )
++			R_StudioLodForget( mod->cache.data ); // H9 (engine-h9-farcull.patch)
+ 		Mod_StudioUnloadTextures( mod->cache.data );
+ 		break;
+ 	case mod_alias:
+@@ -400,6 +402,7 @@ static void R_NewMap( void )
+ 	R_ClearDecals(); // clear all level decals
+ 
+ 	R_StudioResetPlayerModels();
++	R_StudioLodForget( NULL ); // H9 (engine-h9-farcull.patch)
+ 
+ 	// clear out efrags in case the level hasn't been reloaded
+ 	for( int i = 0; i < WORLDMODEL->numleafs; i++ )
+diff --git a/ref/gl/gl_h9lod.c b/ref/gl/gl_h9lod.c
+new file mode 100644
+index 0000000..57798c0
+--- /dev/null
++++ b/ref/gl/gl_h9lod.c
+@@ -0,0 +1,453 @@
++/*
++gl_h9lod.c - far studio models with fewer triangles, made from the model itself
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++
++/*
++A soldier of 5,000 triangles 6,000 units off covers some twenty pixels. R_StudioLodPick finds, for the submodel being drawn, the
++coarsest copy whose vertices moved no farther than h9_r_studio_lodpx pixels on this view (a scope's zoom counts), so what is left
++out cannot be seen, and nobody disappears. A copy is made once, when it is first wanted: the vertices of one bone that share a
++cell of the copy's grid become the one nearest their middle, triangles that fall together go, the rest is stripped again. The
++corners keep their own normals and texture places, so a mesh's flags, skins and light work as before.
++*/
++#include "gl_local.h"
++#include "studio.h"
++#include "gl_h9lod.h"
++
++#define LOD_LEVELS	6
++#define LOD_CELL	0.75f	// the finest copy's grid, in units; each next one's is twice as wide
++#define LOD_HASH	1024
++#define LOD_A_FRAME	3	// copies made in one frame at most, so that none is felt
++#define LOD_LEAST	96	// a submodel with fewer triangles is left as it is
++
++CVAR_DEFINE_AUTO( h9_r_studio_lodpx, "0", 0, "a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved" );
++
++typedef struct lod_entry_s
++{
++	struct lod_entry_s *next;
++	const studiohdr_t *hdr;
++	int length, model, numverts, numnorms, nummesh, level;
++	studio_lod_t *lod; // NULL: no copy is worth it at this level
++} lod_entry_t;
++
++static lod_entry_t *lod_hash[LOD_HASH];
++static int lod_frame, lod_made;
++
++static uint Lod_Key( const studiohdr_t *hdr, int model, int level )
++{
++	uint h = (uint)( (uintptr_t)hdr >> 4 ) * 2654435761u;
++
++	h ^= (uint)model * 40503u + (uint)level * 977u;
++	return ( h ^ ( h >> 15 )) & ( LOD_HASH - 1 );
++}
++
++static void Lod_FreeEntry( lod_entry_t *e )
++{
++	if( e->lod )
++		Mem_Free( e->lod );
++	Mem_Free( e );
++}
++
++// the copies of a model that goes (NULL: of all)
++void R_StudioLodForget( const void *hdr )
++{
++	for( int i = 0; i < LOD_HASH; i++ )
++	{
++		lod_entry_t **p = &lod_hash[i];
++
++		while( *p )
++		{
++			lod_entry_t *e = *p;
++
++			if( hdr && e->hdr != hdr )
++			{
++				p = &e->next;
++				continue;
++			}
++			*p = e->next;
++			Lod_FreeEntry( e );
++		}
++	}
++}
++
++typedef struct
++{
++	int bone, x, y, z, count, best;
++	vec3_t sum;
++	float dist;
++} lod_cell_t;
++
++// rep[i]: the vertex that stands for vertex i
++static void Lod_Cluster( const byte *bone, const vec3_t *verts, int numverts, float cell, int *rep )
++{
++	int size = 16;
++
++	while( size < numverts * 2 )
++		size *= 2;
++
++	int *table = Mem_Malloc( r_temppool, size * sizeof( int ));
++	lod_cell_t *cells = Mem_Malloc( r_temppool, numverts * sizeof( *cells ));
++	int numcells = 0;
++
++	memset( table, 0xFF, size * sizeof( int ));
++	for( int i = 0; i < numverts; i++ )
++	{
++		const int x = (int)floor( verts[i][0] / cell ), y = (int)floor( verts[i][1] / cell ), z = (int)floor( verts[i][2] / cell );
++		uint h = (uint)x * 73856093u ^ (uint)y * 19349663u ^ (uint)z * 83492791u ^ (uint)bone[i] * 2654435761u;
++		int c;
++
++		for( h ^= h >> 13; ( c = table[h & ( size - 1 )] ) >= 0; h++ )
++		{
++			if( cells[c].bone == bone[i] && cells[c].x == x && cells[c].y == y && cells[c].z == z )
++				break;
++		}
++		if( c < 0 )
++		{
++			c = numcells++;
++			table[h & ( size - 1 )] = c;
++			memset( &cells[c], 0, sizeof( cells[c] ));
++			cells[c].bone = bone[i], cells[c].x = x, cells[c].y = y, cells[c].z = z;
++			cells[c].best = -1;
++		}
++		VectorAdd( cells[c].sum, verts[i], cells[c].sum );
++		cells[c].count++;
++		rep[i] = c;
++	}
++	for( int i = 0; i < numcells; i++ )
++		VectorScale( cells[i].sum, 1.0f / cells[i].count, cells[i].sum );
++	for( int i = 0; i < numverts; i++ )
++	{
++		lod_cell_t *c = &cells[rep[i]];
++		const float d = VectorDistance( verts[i], c->sum );
++
++		if( c->best < 0 || d < c->dist )
++			c->best = i, c->dist = d;
++	}
++	for( int i = 0; i < numverts; i++ )
++		rep[i] = cells[rep[i]].best;
++	Mem_Free( cells );
++	Mem_Free( table );
++}
++
++typedef struct
++{
++	const int *rep;
++	int numverts, numnorms;
++	short (*corner)[4]; // the mesh's corners, each once
++	int numcorners;
++	int *ctable, csize;
++	int (*tri)[3];      // of corners
++	int numtris;
++	int *ttable, tsize;
++	qboolean bad;
++} lod_mesh_t;
++
++static int Lod_Corner( lod_mesh_t *m, const short *c )
++{
++	const short v[4] = { (short)m->rep[c[0]], c[1], c[2], c[3] };
++	uint h = (uint)(uint16_t)v[0] * 73856093u ^ (uint)(uint16_t)v[1] * 19349663u ^ (uint)(uint16_t)v[2] * 83492791u ^ (uint)(uint16_t)v[3] * 2654435761u;
++	int i;
++
++	for( h ^= h >> 13; ( i = m->ctable[h & ( m->csize - 1 )] ) >= 0; h++ )
++	{
++		if( !memcmp( m->corner[i], v, sizeof( v )))
++			return i;
++	}
++	i = m->numcorners++;
++	memcpy( m->corner[i], v, sizeof( v ));
++	m->ctable[h & ( m->csize - 1 )] = i;
++	return i;
++}
++
++static void Lod_Triangle( lod_mesh_t *m, const short *a, const short *b, const short *c )
++{
++	const short *in[3] = { a, b, c };
++	int v[3], low, n;
++
++	for( int i = 0; i < 3; i++ )
++	{
++		if( in[i][0] < 0 || in[i][0] >= m->numverts || in[i][1] < 0 || in[i][1] >= m->numnorms )
++		{
++			m->bad = true;
++			return;
++		}
++		v[i] = m->rep[in[i][0]];
++	}
++	if( v[0] == v[1] || v[1] == v[2] || v[0] == v[2] )
++		return;
++
++	// the same three vertices, turning the same way, are one triangle
++	low = v[0] < v[1] ? ( v[0] < v[2] ? 0 : 2 ) : ( v[1] < v[2] ? 1 : 2 );
++	const int k0 = v[low], k1 = v[( low + 1 ) % 3], k2 = v[( low + 2 ) % 3];
++	uint h = (uint)k0 * 73856093u ^ (uint)k1 * 19349663u ^ (uint)k2 * 83492791u;
++
++	for( h ^= h >> 13; ( n = m->ttable[h & ( m->tsize - 1 )] ) >= 0; h++ )
++	{
++		const int *t = m->tri[n];
++
++		if( m->corner[t[0]][0] == k0 && m->corner[t[1]][0] == k1 && m->corner[t[2]][0] == k2 )
++			return;
++	}
++	n = m->numtris++;
++	m->ttable[h & ( m->tsize - 1 )] = n;
++	for( int i = 0; i < 3; i++ )
++		m->tri[n][i] = Lod_Corner( m, in[( low + i ) % 3] );
++}
++
++// the triangle not used yet that has the edge a to b; *third its other corner
++static int Lod_FindEdge( const lod_mesh_t *m, const int *head, const int *next, const byte *used, int a, int b, int *third )
++{
++	for( int e = head[a]; e >= 0; e = next[e] )
++	{
++		const int *t = m->tri[e / 3];
++
++		if( used[e / 3] || t[( e + 1 - e / 3 * 3 ) % 3] != b )
++			continue;
++		*third = t[( e + 2 - e / 3 * 3 ) % 3];
++		return e / 3;
++	}
++	return -1;
++}
++
++// the mesh as triangle strips in the model file's own form; returns the shorts written
++static int Lod_Strips( const lod_mesh_t *m, short *out )
++{
++	int *head = Mem_Malloc( r_temppool, Q_max( m->numcorners, 1 ) * sizeof( int ));
++	int *next = Mem_Malloc( r_temppool, Q_max( m->numtris, 1 ) * 3 * sizeof( int ));
++	byte *used = Mem_Calloc( r_temppool, Q_max( m->numtris, 1 ));
++	int at = 0;
++
++	memset( head, 0xFF, Q_max( m->numcorners, 1 ) * sizeof( int ));
++	for( int e = 0; e < m->numtris * 3; e++ )
++	{
++		const int c = m->tri[e / 3][e % 3];
++
++		next[e] = head[c];
++		head[c] = e;
++	}
++	for( int n = 0; n < m->numtris; n++ )
++	{
++		int turn = 0, third, a, b, count = 3;
++
++		if( used[n] )
++			continue;
++		used[n] = true;
++		// the turn from which the strip goes on
++		for( int i = 0; i < 3; i++ )
++		{
++			if( Lod_FindEdge( m, head, next, used, m->tri[n][( i + 2 ) % 3], m->tri[n][( i + 1 ) % 3], &third ) >= 0 )
++			{
++				turn = i;
++				break;
++			}
++		}
++		const int start = at++;
++
++		for( int i = 0; i < 3; i++, at += 4 )
++			memcpy( &out[at], m->corner[m->tri[n][( turn + i ) % 3]], 4 * sizeof( short ));
++		a = m->tri[n][( turn + 1 ) % 3];
++		b = m->tri[n][( turn + 2 ) % 3];
++		while( count < 32000 )
++		{
++			// the fourth corner's triangle turns b, a, new; the fifth's a, b, new; and so on
++			const int t = ( count & 1 ) ? Lod_FindEdge( m, head, next, used, b, a, &third ) : Lod_FindEdge( m, head, next, used, a, b, &third );
++
++			if( t < 0 )
++				break;
++			used[t] = true;
++			memcpy( &out[at], m->corner[third], 4 * sizeof( short ));
++			at += 4;
++			count++;
++			a = b;
++			b = third;
++		}
++		out[start] = (short)count;
++	}
++	out[at++] = 0;
++	Mem_Free( used );
++	Mem_Free( next );
++	Mem_Free( head );
++	return at;
++}
++
++static studio_lod_t *Lod_Make( const studiohdr_t *hdr, const mstudiomodel_t *sub, float cell )
++{
++	const byte *base = (const byte *)hdr;
++	const mstudiomesh_t *mesh = (const mstudiomesh_t *)( base + sub->meshindex );
++	int corners = 0, tris = 0, most = 0, shorts = 0, left = 0, sent = 0;
++	qboolean bad = false;
++
++	for( int j = 0; j < sub->nummesh; j++ )
++	{
++		const short *p = (const short *)( base + mesh[j].triindex );
++		int i, here = 0;
++
++		while(( i = *( p++ )))
++		{
++			i = abs( i );
++			here += i;
++			tris += Q_max( i - 2, 0 );
++			p += i * 4;
++		}
++		corners += here;
++		most = Q_max( most, here );
++	}
++	if( tris < LOD_LEAST || sub->numverts < 3 || corners <= 0 )
++		return NULL;
++
++	int *rep = Mem_Malloc( r_temppool, sub->numverts * sizeof( int ));
++	short **cmds = Mem_Calloc( r_temppool, sub->nummesh * sizeof( *cmds ));
++	int *count = Mem_Calloc( r_temppool, sub->nummesh * sizeof( *count ) * 2 );
++
++	Lod_Cluster( base + sub->vertinfoindex, (const vec3_t *)( base + sub->vertindex ), sub->numverts, cell, rep );
++	for( int j = 0; j < sub->nummesh && !bad; j++ )
++	{
++		const short *p = (const short *)( base + mesh[j].triindex );
++		lod_mesh_t m = { 0 };
++		int i;
++
++		m.rep = rep;
++		m.numverts = sub->numverts;
++		m.numnorms = sub->numnorms;
++		for( m.csize = 16; m.csize < most * 2; m.csize *= 2 );
++		m.tsize = m.csize;
++		m.corner = Mem_Malloc( r_temppool, ( most + 1 ) * sizeof( *m.corner ));
++		m.tri = Mem_Malloc( r_temppool, ( most + 1 ) * sizeof( *m.tri ));
++		m.ctable = Mem_Malloc( r_temppool, m.csize * sizeof( int ));
++		m.ttable = Mem_Malloc( r_temppool, m.tsize * sizeof( int ));
++		memset( m.ctable, 0xFF, m.csize * sizeof( int ));
++		memset( m.ttable, 0xFF, m.tsize * sizeof( int ));
++		while(( i = *( p++ )))
++		{
++			const qboolean fan = i < 0;
++
++			i = abs( i );
++			for( int k = 2; k < i; k++ )
++			{
++				if( fan )
++					Lod_Triangle( &m, p, p + ( k - 1 ) * 4, p + k * 4 );
++				else if( k & 1 )
++					Lod_Triangle( &m, p + ( k - 1 ) * 4, p + ( k - 2 ) * 4, p + k * 4 );
++				else
++					Lod_Triangle( &m, p + ( k - 2 ) * 4, p + ( k - 1 ) * 4, p + k * 4 );
++			}
++			p += i * 4;
++		}
++		cmds[j] = Mem_Malloc( r_temppool, ( m.numtris * 13 + 1 ) * sizeof( short ));
++		count[j * 2] = Lod_Strips( &m, cmds[j] );
++		count[j * 2 + 1] = m.numtris;
++		shorts += count[j * 2];
++		sent += count[j * 2] / 4;
++		left += m.numtris;
++		bad = m.bad;
++		Mem_Free( m.ttable );
++		Mem_Free( m.ctable );
++		Mem_Free( m.tri );
++		Mem_Free( m.corner );
++	}
++
++	studio_lod_t *lod = NULL;
++
++	// worth it only with a good part gone, and never more corners than the whole model sends (the arrays' room)
++	if( !bad && left < tris - tris / 6 && sent <= corners )
++	{
++		const size_t head = sizeof( *lod ) + sub->nummesh * sizeof( lod->mesh[0] );
++		byte *mem = Mem_Calloc( r_temppool, head + shorts * sizeof( short ) + sub->numverts + sub->numnorms );
++		short *to = (short *)( mem + head );
++
++		lod = (studio_lod_t *)mem;
++		lod->usevert = mem + head + shorts * sizeof( short );
++		lod->usenorm = lod->usevert + sub->numverts;
++		for( int j = 0; j < sub->nummesh; j++ )
++		{
++			const short *p = to;
++			int i;
++
++			memcpy( to, cmds[j], count[j * 2] * sizeof( short ));
++			lod->mesh[j].cmds = to;
++			lod->mesh[j].numtris = count[j * 2 + 1];
++			while(( i = *( p++ )))
++			{
++				for( ; i > 0; i--, p += 4 )
++				{
++					lod->usevert[p[0]] = 1;
++					lod->usenorm[p[1]] = 1;
++				}
++			}
++			to += count[j * 2];
++		}
++	}
++	for( int j = 0; j < sub->nummesh; j++ )
++	{
++		if( cmds[j] )
++			Mem_Free( cmds[j] );
++	}
++	Mem_Free( count );
++	Mem_Free( cmds );
++	Mem_Free( rep );
++	return lod;
++}
++
++// the copy to draw this submodel with in this view, or NULL: the model as it is. origin and radius: the entity's place and size
++const studio_lod_t *R_StudioLodPick( const studiohdr_t *hdr, const mstudiomodel_t *sub, const vec3_t origin, float radius, float scale )
++{
++	if( h9_r_studio_lodpx.value <= 0.0f || RI.rvp.viewport[3] <= 0 || RI.rvp.fov_y <= 0.0f || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++		return NULL;
++
++	const float dist = VectorDistance( origin, RI.rvp.vieworigin ) - radius;
++
++	if( dist <= 64.0f )
++		return NULL;
++
++	// how many units of the model one allowed step spans at that distance
++	const float px = 0.5f * RI.rvp.viewport[3] / tanf( RI.rvp.fov_y * ( M_PI_F / 360.0f ));
++	const float units = Q_min( h9_r_studio_lodpx.value, 8.0f ) * dist / ( px * Q_max( scale, 0.01f ));
++	int level = -1;
++
++	while( level + 1 < LOD_LEVELS && LOD_CELL * ( 1 << ( level + 1 )) <= units )
++		level++;
++
++	if( lod_frame != tr.realframecount )
++		lod_frame = tr.realframecount, lod_made = 0;
++
++	for( ; level >= 0; level-- )
++	{
++		const int model = (int)( (const byte *)sub - (const byte *)hdr );
++		lod_entry_t **slot = &lod_hash[Lod_Key( hdr, model, level )], *e;
++
++		for( e = *slot; e; e = e->next )
++		{
++			if( e->hdr == hdr && e->length == hdr->length && e->model == model && e->level == level && e->numverts == sub->numverts && e->numnorms == sub->numnorms && e->nummesh == sub->nummesh )
++				break;
++		}
++		if( !e )
++		{
++			if( lod_made >= LOD_A_FRAME )
++				continue; // a finer one, if there is one; this one in a frame to come
++			lod_made++;
++			e = Mem_Calloc( r_temppool, sizeof( *e ));
++			e->hdr = hdr;
++			e->length = hdr->length;
++			e->model = model;
++			e->level = level;
++			e->numverts = sub->numverts;
++			e->numnorms = sub->numnorms;
++			e->nummesh = sub->nummesh;
++			e->lod = Lod_Make( hdr, sub, LOD_CELL * ( 1 << level ));
++			e->next = *slot;
++			*slot = e;
++		}
++		return e->lod;
++	}
++	return NULL;
++}
+diff --git a/ref/gl/gl_h9lod.h b/ref/gl/gl_h9lod.h
+new file mode 100644
+index 0000000..7de87d7
+--- /dev/null
++++ b/ref/gl/gl_h9lod.h
+@@ -0,0 +1,3 @@
++// gl_h9lod.c: the copy with fewer triangles a far submodel is drawn with (engine-h9-farcull.patch); after studio.h
++#pragma once
++const studio_lod_t *R_StudioLodPick( const studiohdr_t *hdr, const mstudiomodel_t *sub, const vec3_t origin, float radius, float scale );
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index ce9ed1d..e46688b 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -341,6 +341,20 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
+ qboolean R_CullModel( const cl_entity_t *e, const vec3_t absmin, const vec3_t absmax );
+ float R_H9FogCullDist( void );
+ void R_H9SpeedsModel( const model_t *mod, int tris );
++
++//
++// gl_h9lod.c: far models with fewer triangles (engine-h9-farcull.patch)
++//
++void R_StudioLodForget( const void *hdr );
++typedef struct
++{
++	byte *usevert, *usenorm; // which vertices and normals of the submodel the copy still has
++	struct
++	{
++		short *cmds; // the mesh's triangles, as the model file has them
++		int numtris;
++	} mesh[1];
++} studio_lod_t;
+ qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist );
+ qboolean R_CullBox( const vec3_t mins, const vec3_t maxs );
+ int R_CullSurface( const msurface_t *surf, const gl_frustum_t *frustum, uint clipflags );
+@@ -424,6 +438,9 @@ qboolean R_NewRenderWantSelfShadow( void );
+ qboolean R_NewRenderCapturing( void );
+ void R_StudioDrawLocalShadow( void );
+ qboolean R_NewRenderSkyMask( void );
++void R_NewRenderSeeThrough( qboolean on );
++void R_NewRenderSeeThroughBegin( void );
++void R_NewRenderSeeThroughEnd( void );
+ 
+ //
+ // gl_h9water.c
+@@ -875,6 +892,7 @@ extern convar_t	r_lockpvs;
+ extern convar_t	r_lockfrustum;
+ extern convar_t	h9_r_fogcull;
+ extern convar_t	h9_r_studio_minpx;
++extern convar_t	h9_r_studio_lodpx;
+ extern convar_t	h9_r_speedslog;
+ extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index cab9c4c..41fab61 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -10079,6 +10079,34 @@ qboolean R_NewRenderSkyMask( void )
+ 	return NR_On() && nr.programs && !nr.capturing && !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) && tr.draw_stack_pos == 0;
+ }
+ 
++/*
++================
++R_NewRenderSeeThrough
++
++what is blended over the scene (a sprite, a beam, particles, the client's triangles) leaves that mark as it is. It added
++its own alpha over its whole quad, so the sky behind the clear part of a blast or a puff was graded as the world is: a
++dark box round it (#29). Only between R_NewRenderSeeThroughBegin and End (the entities' pass): a clear needs the mask whole
++================
++*/
++static qboolean nr_seethrough;
++
++void R_NewRenderSeeThrough( qboolean on )
++{
++	if( nr_seethrough )
++		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, on ? GL_FALSE : GL_TRUE );
++}
++
++void R_NewRenderSeeThroughBegin( void )
++{
++	nr_seethrough = R_NewRenderSkyMask();
++}
++
++void R_NewRenderSeeThroughEnd( void )
++{
++	R_NewRenderSeeThrough( false );
++	nr_seethrough = false;
++}
++
+ qboolean R_NewRenderWantsHDR( void )
+ {
+ 	return NR_On() && h9_nr_hdr.value > 0.0f && GL_Support( GL_ARB_TEXTURE_FLOAT_EXT );
+@@ -10586,6 +10614,9 @@ void R_NewRenderBeginFrame( void )
+ }
+ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts ) { (void)ptricmds; (void)verts; }
++void R_NewRenderSeeThrough( qboolean on ) { (void)on; }
++void R_NewRenderSeeThroughBegin( void ) { }
++void R_NewRenderSeeThroughEnd( void ) { }
+ qboolean R_NewRenderWantSelfShadow( void ) { return false; }
+ qboolean R_NewRenderCapturing( void ) { return false; }
+ qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 5cf5547..7b2dfef 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -1250,6 +1250,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_lodpx );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index 82519e5..31f05cc 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -939,6 +939,7 @@ static void R_DrawEntitiesOnList( void )
+ {
+ 	tr.blend = 1.0f;
+ 	GL_CheckForErrors();
++	R_NewRenderSeeThroughBegin(); // H9: see-through things leave the sky's mark (#29)
+ 
+ 	// first draw solid entities
+ 	for( int i = 0; i < tr.draw_list->num_solid_entities && !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ); i++ )
+@@ -1005,7 +1006,9 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 	{
++		R_NewRenderSeeThrough( true );
+ 		gEngfuncs.CL_DrawEFX( tr.frametime, false );
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1014,6 +1017,7 @@ static void R_DrawEntitiesOnList( void )
+ 	{
+ 		pglShadeModel( GL_SMOOTH ); // H9: the weather's clouds have a colour at each corner; a model drawn before leaves flat shading
+ 		gEngfuncs.pfnDrawNormalTriangles();
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1038,6 +1042,9 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 		if( tr.blend <= 0.0f ) continue;
+ 
++		// H9: light added over the scene (a beam of light, an energy dome) leaves the sky's mark as well (#29)
++		R_NewRenderSeeThrough( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow );
++
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+@@ -1062,6 +1069,7 @@ static void R_DrawEntitiesOnList( void )
+ 			break;
+ 		}
+ 	}
++	R_NewRenderSeeThrough( false );
+ 
+ 	GL_CheckForErrors();
+ 
+@@ -1069,6 +1077,7 @@ static void R_DrawEntitiesOnList( void )
+ 	{
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+ 		gEngfuncs.pfnDrawTransparentTriangles ();
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1076,7 +1085,9 @@ static void R_DrawEntitiesOnList( void )
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 	{
+ 		R_AllowFog( false );
++		R_NewRenderSeeThrough( true );
+ 		gEngfuncs.CL_DrawEFX( tr.frametime, true );
++		R_NewRenderSeeThrough( false );
+ 		R_AllowFog( true );
+ 	}
+ 
+@@ -1086,6 +1097,7 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 		R_DrawViewModel();
++	R_NewRenderSeeThroughEnd();
+ 	gEngfuncs.CL_ExtraUpdate();
+ 
+ 	GL_CheckForErrors();
+diff --git a/ref/gl/gl_rpart.c b/ref/gl/gl_rpart.c
+index 96b36fd..377b117 100644
+--- a/ref/gl/gl_rpart.c
++++ b/ref/gl/gl_rpart.c
+@@ -53,6 +53,7 @@ void CL_DrawParticles( double frametime, particle_t *cl_active_particles, float
+ 	pglEnable( GL_BLEND );
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	R_NewRenderSeeThrough( true ); // H9: the sky's mark stays (#29)
+ 
+ 	GL_Bind( XASH_TEXTURE0, tr.particleTexture );
+ 	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+@@ -173,6 +174,7 @@ void CL_DrawTracers( double frametime, particle_t *cl_active_tracers )
+ 	R_AllowFog( false );
+ 	pglEnable( GL_BLEND );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
++	R_NewRenderSeeThrough( true );
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglDepthMask( GL_FALSE );
+ 
+diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+index 72e2b1f..4ac7730 100644
+--- a/ref/gl/gl_sprite.c
++++ b/ref/gl/gl_sprite.c
+@@ -397,11 +397,22 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 
+ 	r_stats.c_sprite_models_drawn++;
+ 
+-	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
++	// H9: an additive sprite is a picture on black, with no alpha of its own. Drawn blended by its alpha (TE_SPRITE_SPRAY, TE_SMOKE,
++	// the player attachments) its black was opaque: a black square round every bit (#29). It is added, as it was made for
++	// (engine-h9-farcull.patch)
++	int rendermode = e->curstate.rendermode;
++	if( rendermode == kRenderTransAlpha && psprite->texFormat == SPR_ADDITIVE )
++		rendermode = kRenderTransAdd;
++
++	if( rendermode == kRenderGlow || rendermode == kRenderTransAdd )
+ 		R_AllowFog( false );
+ 
++	// H9: the sky's mark stays (#29)
++	if( rendermode != kRenderNormal )
++		R_NewRenderSeeThrough( true );
++
+ 	// select properly rendermode
+-	switch( e->curstate.rendermode )
++	switch( rendermode )
+ 	{
+ 	case kRenderTransAlpha:
+ 		pglDepthMask( GL_FALSE );
+@@ -492,7 +503,7 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 	{
+ 		float dot = RI.vforward[2];
+ 		if(( dot > 0.999848f ) || ( dot < -0.999848f ))	// cos(1 degree) = 0.999848
+-			return; // invisible
++			goto restore; // invisible (H9: a bare return left the fog, the blending and the depth writes off for what came next)
+ 		VectorSet( v_up, 0.0f, 0.0f, 1.0f );
+ 		VectorSet( v_right, RI.vforward[1], -RI.vforward[0], 0.0f );
+ 		VectorNormalize( v_right );
+@@ -570,14 +581,16 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 	if( psprite->facecull == SPR_CULL_NONE )
+ 		GL_Cull( GL_FRONT );
+ 
++restore:
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglDepthMask( GL_TRUE );
+ 
+-	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
++	if( rendermode == kRenderGlow || rendermode == kRenderTransAdd )
+ 		R_AllowFog( true );
+ 
+-	if( e->curstate.rendermode != kRenderNormal )
++	if( rendermode != kRenderNormal )
+ 	{
++		R_NewRenderSeeThrough( false );
+ 		pglDisable( GL_BLEND );
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+ 		pglEnable( GL_DEPTH_TEST );
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index 2ecc70b..f37d577 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -20,6 +20,7 @@ GNU General Public License for more details.
+ #include "triangleapi.h"
+ #include "studio.h"
+ #include "pm_local.h"
++#include "gl_h9lod.h"
+ 
+ #define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
+ #define MAX_LOCALLIGHTS	4
+@@ -2323,6 +2324,31 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
+ 	}
+ }
+ 
++static const studio_lod_t *g_lod; // H9 (engine-h9-farcull.patch): the copy m_pSubModel is drawn with, NULL the model as it is
++
++// H9 (engine-h9-farcull.patch): the copy of this submodel for how far off it stands (gl_h9lod.c). A view model, a glow shell and the
++// rarity sheen's band want every vertex
++static const studio_lod_t *R_StudioLodNow( void )
++{
++	const cl_entity_t *e = RI.currententity;
++	vec3_t origin;
++	float radius = 64.0f, scale;
++
++	if( e == tr.viewent || !m_pSubModel || e->curstate.renderfx == kRenderFxGlowShell || ( e->curstate.fuser4 == H9_SHEEN_MAGIC && e->curstate.vuser4[1] > 0.0f ))
++		return NULL;
++
++	Matrix3x4_OriginFromMatrix( g_studio.rotationmatrix, origin );
++	// a scaled entity's matrix carries the scale
++	scale = sqrt( g_studio.rotationmatrix[0][0] * g_studio.rotationmatrix[0][0] + g_studio.rotationmatrix[1][0] * g_studio.rotationmatrix[1][0]
++		+ g_studio.rotationmatrix[2][0] * g_studio.rotationmatrix[2][0] );
++	if( RI.currentmodel )
++	{
++		for( int i = 0; i < 3; i++ )
++			radius = Q_max( radius, Q_max( fabs( RI.currentmodel->mins[i] ), fabs( RI.currentmodel->maxs[i] )));
++	}
++	return R_StudioLodPick( m_pStudioHeader, m_pSubModel, origin, radius * Q_max( scale, 1.0f ), scale );
++}
++
+ static void R_StudioDrawPoints( void )
+ {
+ 	float		shellscale = 0.0f;
+@@ -2348,6 +2374,7 @@ static void R_StudioDrawPoints( void )
+ 
+ 	const int numverts = m_pSubModel->numverts;
+ 	const int numnorms = m_pSubModel->numnorms;
++	const studio_lod_t *lod = g_lod = R_StudioLodNow();
+ 
+ 	if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendvertinfoindex != 0 && m_pSubModel->blendnorminfoindex != 0 )
+ 	{
+@@ -2368,6 +2395,16 @@ static void R_StudioDrawPoints( void )
+ 			Matrix3x4_VectorRotate( skinMat, pstudionorms[i], g_studio.norms[i] );
+ 		}
+ 	}
++	else if( lod )
++	{
++		for( int i = 0; i < numverts; i++ )
++		{
++			if( !lod->usevert[i] )
++				continue;
++			Matrix3x4_VectorTransform( g_studio.bonestransform[pvertbone[i]], pstudioverts[i], g_studio.verts[i] );
++			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
++		}
++	}
+ 	else
+ 	{
+ 		for( int i = 0; i < numverts; i++ )
+@@ -2410,6 +2447,23 @@ static void R_StudioDrawPoints( void )
+ 				VectorSet( g_studio.lightvalues[k], tr.blend, tr.blend, tr.blend );
+ 			}
+ 		}
++		else if( lod )
++		{
++			// H9: only the normals this far copy uses (gl_h9lod.c)
++			for( int i = 0; i < meshnorms; i++, k++, pstudionorms++, pnormbone++ )
++			{
++				float light;
++
++				if( !lod->usenorm[k] )
++					continue;
++				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
++					R_StudioLighting( &light, -1, g_nFaceFlags, g_studio.norms[k] );
++				else R_StudioLighting( &light, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
++				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
++					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
++				VectorScale( g_studio.lightcolor, light, g_studio.lightvalues[k] );
++			}
++		}
+ 		else
+ 		{
+ 			for( int i = 0; i < meshnorms; i++, k++, pstudionorms++, pnormbone++ )
+@@ -2451,6 +2505,8 @@ static void R_StudioDrawPoints( void )
+ 
+ 		for( int i = 0; i < numnorms && i < MAXSTUDIOVERTS; i++ )
+ 		{
++			if( lod && !lod->usenorm[i] )
++				continue;
+ 			if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendnorminfoindex != 0 )
+ 				VectorCopy( g_studio.norms[i], nr_studio_norms[i] );
+ 			else Matrix3x4_VectorRotate( g_studio.bonestransform[pnb[i]], pstudionorms[i], nr_studio_norms[i] );
+@@ -2485,6 +2541,17 @@ static void R_StudioDrawPoints( void )
+ 
+ 		pmesh = g_studio.meshes[j].mesh;
+ 		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh->triindex);
++		int numtris = pmesh->numtris;
++
++		if( lod )
++		{
++			const int n = pmesh - (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex);
++
++			numtris = lod->mesh[n].numtris;
++			if( numtris <= 0 )
++				continue;
++			ptricmds = lod->mesh[n].cmds;
++		}
+ 
+ 		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
+ 
+@@ -2527,6 +2594,9 @@ static void R_StudioDrawPoints( void )
+ 			g_flow_t = t;
+ 		}
+ 		g_sheen.mesh = g_sheen.on && R_StudioSheenTexture( &ptexture[pskinref[pmesh->skinref]], g_nFaceFlags );
++		// H9: a mesh of added light (a flash, a rotor's blur) leaves the sky's mark as it is (#29)
++		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
++			R_NewRenderSeeThrough( true );
+ 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
+ 		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
+ 		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
+@@ -2537,6 +2607,8 @@ static void R_StudioDrawPoints( void )
+ 			R_NewRenderStudioMeshEnd();
+ 		}
+ 		g_sheen.mesh = false;
++		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
++			R_NewRenderSeeThrough( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow );
+ 		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
+ 		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
+ 		{
+@@ -2557,8 +2629,8 @@ static void R_StudioDrawPoints( void )
+ 			R_AllowFog( true );
+ 		}
+ 
+-		r_stats.c_studio_polys += pmesh->numtris;
+-		R_H9SpeedsModel( RI.currentmodel, pmesh->numtris );
++		r_stats.c_studio_polys += numtris;
++		R_H9SpeedsModel( RI.currentmodel, numtris );
+ 		tr.blend = oldblend;
+ 	}
+ }
+@@ -3188,7 +3260,9 @@ static void R_StudioDrawPointsShadow( void )
+ 		mstudiomesh_t *pmesh = (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex) + k;
+ 		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh->triindex);
+ 
+-		r_stats.c_studio_polys += pmesh->numtris;
++		if( g_lod )
++			ptricmds = g_lod->mesh[k].cmds; // only its vertices were made
++		r_stats.c_studio_polys += g_lod ? g_lod->mesh[k].numtris : pmesh->numtris;
+ 
+ 		int i;
+ 		while(( i = *( ptricmds++ )))
+diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
+index 6e0d074..3e69f8a 100644
+--- a/ref/gl/gl_triapi.c
++++ b/ref/gl/gl_triapi.c
+@@ -41,6 +41,7 @@ void TriRenderMode( int mode )
+ {
+ 	ds.renderMode = mode;
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++	R_NewRenderSeeThrough( mode != kRenderNormal ); // H9: the sky's mark stays (#29)
+ 
+ 	switch( mode )
+ 	{

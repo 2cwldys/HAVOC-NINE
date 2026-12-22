@@ -3476,3 +3476,18 @@ Why: the owner's "add a viewdistance_maps.ini file ... and then the options in t
 map youre on or not supports it". The rule that decides is client.dll's (item 340: ts/viewdistance_maps.ini, h9vd::MapListed,
 tested in reTS\cl_dll\tests\viewdist_test.cpp); the engine is unchanged.
 
+### 2026-12-22 -- engine-h9-farcull.patch: no dark box behind see-through things over the sky (#29); far models with fewer triangles, off
+
+What changed (#100, ref/gl only): `R_NewRenderSeeThrough`, `...Begin` and `...End` (gl_newrender.c): what is blended over the scene
+keeps the sky's mark (alpha 0), so the last pass no longer grades the sky inside the quad of a blast, a puff, a beam, a particle or a
+client triangle; called from gl_sprite.c, gl_triapi.c, gl_rpart.c, gl_rmain.c (beams, added-light brushes and models) and gl_studio.c
+(a mesh of added light, the view model's too). An additive sprite sent as a blended one (TE_SPRITE_SPRAY, TE_SMOKE) is added.
+gl_h9lod.c/.h new: `h9_r_studio_lodpx` draws a far model from a coarser copy whose corners moved no farther than so many pixels;
+0, off, until its measurements are in. Regenerated with `chain regen 100 --from`: PROOF pass (every link applies plain, no link
+shadowed, residual 0). ref_gl.dll built with waf from the chain's tree; the submodule untouched.
+
+Seen in the game (2026-12-22, h9_st_rustwater, one camera under an overcast sky, thirteen kinds of see-through thing each alone against it,
+before with the DLL that was installed and after with this one, h9_newrenderer 1 and 0): before, the sky inside the quad of an additive
+sprite was 8 of 255 darker than beside it, with a straight edge (79 67 62 beside, 71 59 54 inside); after, it is the same as with the old
+renderer to a tenth (81 69 64, the sprite's own black is not quite black). The same for the glow, the puffs of smoke, blood, beams and
+beam rings; the tank's cannon and pintle MG in snow, a blast in a sandstorm: no edge. h9_r_studio_lodpx was 0 throughout.

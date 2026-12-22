@@ -206,9 +206,11 @@ Far view and fog (both renderers)
   - h9_r_studio_minpx (8, not saved), h9_nr_shadow_dist (6144), h9_nr_model_dist (4096), h9_nr_water_mirror_dist (4096).
   - #13, the black boxes round far additive sprites: TriFog keeps glState.isFogEnabled for the rest of the frame, so
     R_AllowFog( false ) takes the fog off an additive sprite drawn after a mid-frame TriFog.
-  - #29 (a black box round a player or a vehicle's sprites close in front, the owner, 2026-12-21): not reproduced yet in a harness
-    (a chase camera 140 units behind a running bot and 420 behind a vehicle, both renderers, st_viewdist 60000 and 0, h9_r_fogcull
-    0 and 1, with and without a sandstorm). Open.
+  - #29, the dark box behind a sprite over the sky: the sky is written with alpha 0 (R_NewRenderSkyMask) and the last pass leaves
+    such pixels as they are; every blended sprite, beam, particle and client triangle added its own alpha over its whole quad, so the
+    sky behind its clear corners was graded as the world is. R_NewRenderSeeThrough( true ) now closes the alpha channel while such a
+    thing is drawn (gl_sprite.c, gl_triapi.c, gl_rpart.c, beams, added-light models and brushes). Anything new that blends over the
+    scene between R_NewRenderSeeThroughBegin and End must do the same.
   - h9_r_speedslog 1 prints fps, the slowest frame, wpoly, epoly and models once a second; 2 also the models that drew the most.
 
 Building the engine and checking the chain
