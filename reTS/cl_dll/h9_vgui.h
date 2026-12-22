@@ -178,10 +178,14 @@ struct H9PanelDef
 // From CHud::Init: hooks H9Vgui, registers cl_h9_vgui, cl_h9_vgui_scale, cl_h9_vgui_top and the
 // _h9vgui userinfo key, and adds the HUD element that keeps the panels in step every frame.
 void H9Vgui_Init();
+// Also from CHud::Init, after the Strategy screens: the HUD element that draws the panels in the UI v2 look, over those screens.
+void H9Vgui_InitV2();
 
 // From CHudMenu::MsgFunc_ShowMenu, once a menu's text has arrived whole: true when an H9 MENU
 // stands for it (a TWIN came just before it with the same keys and the CRC of this text), and
 // CHudMenu then draws no text. Any other menu ends the panel that stood for the last one.
+// A server's text menu with no panel of its own, shown as one in the UI v2 look on a Strategy map (h9_vgui.cpp); the text as the client words it.
+void H9Vgui_MenuText(int keys, const char* text);
 bool H9Vgui_MenuArrived(int keys, const char* text);
 
 // From CHudMenu whenever its menu goes away: a menu with no keys, its time running out, a choice.
@@ -189,6 +193,10 @@ void H9Vgui_MenuGone();
 
 // From CHudMenu::Draw: true while a panel stands for the text menu.
 bool H9Vgui_MenuSkinned();
+// The server's menu now up, when it is the one with this id; else null.
+const H9MenuDef* H9Vgui_Menu(const char* id);
+// The text of the notice in this slot while there is one, else null.
+const char* H9Vgui_NoticeText(const char* slot);
 // H9: the menu shown asked for the mouse (an ARP salesman's, h9vgui_menu_mouse) and the player lets it (cl_h9_npc_cursor, cl_h9_vgui_mouse)
 bool H9Vgui_MenuWantsCursor();
 // ... or did a moment ago: the cursor's owner (TeamFortressViewport::UpdateCursorState) keeps the cursor up while this is true

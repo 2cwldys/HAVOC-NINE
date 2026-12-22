@@ -29,6 +29,8 @@
 #include "ammohistory.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h" // H9 VGUI: H9Vgui_TakesSlot
+#include "h9_respawn.h"
+#include "h9_teamsel.h"
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_TakesSlot, the seats of a vehicle
 
 WEAPON* gpActiveSel; // NULL means off, 1 means just the menu bar, otherwise
@@ -710,6 +712,12 @@ void CHudAmmo::SlotInput(int iSlot)
 // slot reach the weapon bar. Without that check the number keys opened the weapon bar under a menu.
 static bool TS_MenuTakesSlot(int slot)
 {
+	// the team select window: 4 is its own, and a side that is full it refuses itself (h9_teamsel.cpp)
+	if (H9TeamSel_TakesSlot(slot))
+		return true;
+	// the respawn screen of a dead player in Strategy: a spawn point (h9_respawn.cpp)
+	if (!gHUD.m_Menu.m_fMenuDisplayed && H9Respawn_TakesSlot(slot))
+		return true;
 	if (gHUD.m_Menu.m_fMenuDisplayed && slot > 0 && slot < 11)
 	{
 		gHUD.m_Menu.SelectMenuItem(slot);

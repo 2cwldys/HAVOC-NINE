@@ -49,6 +49,9 @@
 #include "h9_vgui.h" // H9 VGUI: ESC closes a server's panel
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
+#include "h9_sthud.h" // H9StHud_VoteKey
+#include "h9_respawn.h"
+#include "h9_teamsel.h" // H9: the team select window
 #include "h9_sttab.h"  // H9 Strategy tablet: its keys
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp: the cursor while any ARP window is up
 #include "h9_faction.h" // H9 faction window: its keys
@@ -1211,7 +1214,8 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 		return;
 
 	m_bCharSelUp = MSCharSel_IsUp(); // its buttons are where the bar would be
-	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission) // don't draw in dev_overview mode (nohud == 0 = HUD on)
+	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission &&
+		!H9Respawn_OwnsWatch()) // don't draw in dev_overview mode (nohud == 0 = HUD on)
 	{
 		char bottomText[128];
 		char helpString2[128];
@@ -1699,6 +1703,7 @@ void TeamFortressViewport::UpdateCursorState()
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
 		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor() || // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9Respawn_IsUp() || // H9 Strategy: a dead player's spawn cards (h9_respawn.cpp)
 		H9Commander_IsUp()) // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 	{
 		g_iVisibleMouse = true;
@@ -1872,7 +1877,15 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 		return false;
 
 	// H9 Strategy: the Strategy menu has ESC, the digits, Tab, the arrows, Enter, the wheel and its own key while it is up (h9_sttab.cpp).
-	if (H9StTab_KeyInput(down, keynum, pszCurrentBinding))
+	if (!H9TeamSel_IsUp() && H9StTab_KeyInput(down, keynum, pszCurrentBinding)) // the team select window stands over it
+		return false;
+
+	// H9 Strategy: F1 to F4 answer the vote strip (h9_vote_v2.h)
+	if (H9StHud_VoteKey(down, keynum))
+		return false;
+
+	// H9 Strategy: L on the respawn screen opens the kit (h9_respawn.cpp)
+	if (!H9TeamSel_IsUp() && H9Respawn_KeyInput(down, keynum))
 		return false;
 
 	// H9 faction window: while it is up it has ESC, the wheel, the arrows and the typing of a name (h9_faction.cpp).

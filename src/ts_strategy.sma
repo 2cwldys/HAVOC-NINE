@@ -299,7 +299,10 @@ new Float:g_sp_yaw[ST_MAX_SPAWNS + 1];
 new g_sp_ent[ST_MAX_SPAWNS + 1];
 new g_spawn_choice[ST_SLOTS];
 new bool:g_resp_open[3];
+new Float:g_wave_next[3];                    // when the side's next timed wave comes, for the status panel; 0 not known
 new bool:g_was_dead[ST_SLOTS]; // died since the match began: his next arming is a respawn
+new g_sides_sig[ST_SLOTS];     // what the team select window was told last
+new Float:g_sides_at[ST_SLOTS]; // and when it is told again
 new g_played[ST_SLOTS];        // seconds of play this match on a side (ranking: st_play_time)
 
 // The forwards.
@@ -502,6 +505,8 @@ public plugin_init()
 	register_clcmd("say .vote",           "cmd_vote");
 	register_clcmd("say_team .vote",      "cmd_vote");
 	register_clcmd("st_vote",             "cmd_vote", 0, "- the menu of the vote open on your side");
+	register_clcmd("st_vote_for",         "cmd_vote_for", 0, "<user id> - your vote for that candidate (0 the AI commander)");
+	register_clcmd("st_mutiny_say",       "cmd_mutiny_say", 0, "<1|2> - yes or no to the mutiny open on your side");
 	register_clcmd("say .mutiny",         "cmd_mutiny");
 	register_clcmd("say_team .mutiny",    "cmd_mutiny");
 	register_clcmd("st_mutiny_vote",      "cmd_mutiny", 0, "- start a vote to remove your side's commander, or vote in it");
@@ -1281,6 +1286,7 @@ begin_match()
 		g_truck_ent[s] = 0;
 		g_resp_open[s] = true;
 		tsm_wave_seconds(s, get_pcvar_float(g_cv_resp_wave));
+		g_wave_next[s] = 0.0;
 	}
 	for (new z = 1; z <= g_zone_n; z++)
 	{
@@ -1478,6 +1484,7 @@ public client_putinserver(id)
 	if (id > 0 && id < ST_SLOTS)
 	{
 		g_line[id] = ++g_line_seq;
+		g_sides_at[id] = 0.0;
 		g_vote_for[id] = 0;
 		g_volunteer[id] = 0;
 		g_barred[id] = false;
@@ -1585,6 +1592,12 @@ ai_takes_chair(side, const how[])
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, ST_AI_NAME, "", "The AI commander %s: it builds, researches and leads. .command takes over.", how);
 	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
 	log_amx("[STRATEGY] side %d commander: the AI (%s).", side, how);
+}
+
+/// A side's commander for the game's own panels: his player number, 255 for the AI commander, 0 for an empty chair.
+side_chair(side)
+{
+	return g_ai[side] ? 255 : g_commander[side];
 }
 
 /// Whether anybody commands a side: a human or the AI.
@@ -1709,6 +1722,7 @@ close_votes()
  */
 vote_menus_close(side)
 {
+	vote_send_side(side);   // the strip goes with it
 	for (new id = 1; id < ST_SLOTS; id++)
 	{
 		if (!g_vote_menu[id] || (side && side_of(id) != side))
@@ -1923,6 +1937,12 @@ vote_menu(id)
 	new side = side_of(id);
 	if (side < 1 || g_vote_stage[side] == VS_NONE)
 	{
+		return;
+	}
+	if (vote_has(id))
+	{
+		vote_menu_clear(id);
+		vote_send(id);   // the strip: no window opens
 		return;
 	}
 	// the vote is a row of the Strategy window's Team tab where the game draws the window: the tab, never the old menu as well
@@ -2365,6 +2385,11 @@ mutiny_menu(id)
 	new cname[32], title[128];
 	new left = max(floatround(g_mut_end[side] - get_gametime()), 1);
 	commander_name(side, cname, charsmax(cname));
+	if (vote_has(id))
+	{
+		vote_send(id);
+		return;
+	}
 	// the mutiny is a row of the Team tab where the game draws the window: the tab, never the old menu as well
 	if (st_menu_live() && st_menu_has(id))
 	{
@@ -2632,6 +2657,10 @@ public task_tick()
 		{
 			mutiny_check(s, now >= g_mut_end[s]);
 		}
+		if (g_vote_stage[s] != VS_NONE || g_mut_open[s])
+		{
+			vote_send_side(s);
+		}
 		// an empty chair whose side has no human left to fill it
 		if (g_vote_stage[s] == VS_NONE && !has_commander(s) && (g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
 			&& ai_mode() == 1 && side_humans(s) == 0)
@@ -2676,6 +2705,7 @@ public task_tick()
 	publish_progress();
 	cash_tick();
 	hud_tick(now);
+	sides_tick(now);
 }
 
 /// The credits box of the game's own HUD (bottom left, TS's cash) shows the side's pool in Strategy: nobody has cash of his own here, and
@@ -3193,6 +3223,7 @@ respawn_update(side)
 	}
 	g_resp_open[side] = open;
 	tsm_wave_seconds(side, open ? get_pcvar_float(g_cv_resp_wave) : -1.0);
+	g_wave_next[side] = 0.0;
 	if (g_fw_resp != -1)
 	{
 		new ret;
@@ -4044,11 +4075,13 @@ hud_tick(Float:now)
 	}
 }
 
-/* ---- the notices (STRATEGY.txt 15.10): H9StNote to a game whose userinfo says _h9stn 1, the old line to any other ---------- */
+/* ---- the notices (STRATEGY.txt 15.10): H9StNote to a game whose userinfo says _h9stn 1 or more, the old line to any other ---------- */
 
 #define NOTE_OP_NOTE      1
 #define NOTE_OP_STATUS    3
 #define NOTE_OP_PROGRESS  4
+#define NOTE_OP_SIDES     6
+#define NOTE_OP_VOTE      9     // 7 and 8 are st_loadout's
 #define NOTE_TITLE        32
 #define NOTE_DETAIL       101   // what fits the message's 192 bytes with a title and a plural
 #define NOTE_PLURAL       49
@@ -4062,7 +4095,149 @@ bool:note_has(id)
 	}
 	new info[4];
 	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
-	return info[0] == '1';
+	return info[0] >= '1' && info[0] <= '9';   // 2: it draws the respawn screen too (st_loadout)
+}
+
+/// This player's game draws the vote strip (client h9_vote_v2.h).
+bool:vote_has(id)
+{
+	if (!note_has(id))
+	{
+		return false;
+	}
+	new info[4];
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+	return info[0] >= '2';
+}
+
+/// The vote open on the player's side, for the strip: once a second while one stands, and at once when it opens, changes or ends.
+vote_send(id)
+{
+	new side = side_of(id);
+	if (side < 1 || !vote_has(id))
+	{
+		return;
+	}
+	new stage = g_vote_stage[side], kind = 0;
+	if (stage != VS_NONE)
+	{
+		kind = stage == VS_VOLUNTEER ? 1 : (stage == VS_DRAFT ? 3 : 2);
+	}
+	else if (g_mut_open[side] && has_commander(side) && g_commander[side] != id)
+	{
+		kind = 4;
+	}
+	new name[32], ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS];
+	new n = 0, yes = 0, no = 0;
+	if (kind == 4)
+	{
+		for (new v = 1; v < ST_SLOTS; v++)
+		{
+			if (v != g_commander[side] && is_human(v) && side_of(v) == side)
+			{
+				yes += g_mut_vote[v] == 1 ? 1 : 0;
+				no += g_mut_vote[v] == 2 ? 1 : 0;
+			}
+		}
+		commander_name(side, name, charsmax(name));
+	}
+	else if (kind > 1)
+	{
+		n = candidates(side, ids, votes, vol, line);
+	}
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(NOTE_OP_VOTE);
+	write_byte(kind);
+	if (kind)
+	{
+		write_byte((!g_volunteer[id] && !g_barred[id] ? 1 : 0) | (g_volunteer[id] ? 2 : 0));
+		w_note_short(clamp(floatround((kind == 4 ? g_mut_end[side] : g_vote_end[side]) - get_gametime()), 0, 32767));
+		write_byte(clamp(yes, 0, 255));
+		write_byte(clamp(no, 0, 255));
+		write_byte(kind == 4 ? g_mut_vote[id] : 0);
+		write_string(name);
+		write_byte(clamp(n, 0, 255));
+		new few = min(n, 4);
+		write_byte(few);
+		// who has most votes first; the AI commander, when it stands, is always the last of those sent
+		new bool:used[ST_VOTE_ITEMS];
+		new bool:ai = n > 0 && ids[n - 1] == ST_VOTE_AI;
+		for (new k = 0; k < few; k++)
+		{
+			new best = -1;
+			if (ai && k == few - 1)
+			{
+				best = n - 1;
+			}
+			else
+			{
+				for (new i = 0; i < (ai ? n - 1 : n); i++)
+				{
+					if (!used[i] && (best < 0 || votes[i] > votes[best]))
+					{
+						best = i;
+					}
+				}
+			}
+			used[best] = true;
+			cand_name(ids[best], name, 27);
+			w_note_short(ids[best] == ST_VOTE_AI ? 0 : get_user_userid(ids[best]));
+			write_byte(clamp(votes[best], 0, 255));
+			write_byte(g_vote_for[id] == ids[best] ? 1 : 0);
+			write_string(name);
+		}
+	}
+	message_end();
+}
+
+/// Everybody of a side (0 both).
+vote_send_side(side)
+{
+	for (new id = 1; id < ST_SLOTS; id++)
+	{
+		if (is_human(id) && side_of(id) > 0 && (!side || side_of(id) == side))
+		{
+			vote_send(id);
+		}
+	}
+}
+
+/// st_vote_for <user id> (0 the AI commander): a vote from the strip.
+public cmd_vote_for(id)
+{
+	new side = side_of(id);
+	if (!g_active || side < 1 || !is_human(id) || g_vote_stage[side] == VS_NONE)
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[12];
+	read_argv(1, arg, charsmax(arg));
+	new who = arg[0] ? vote_pick_of(side, str_to_num(arg)) : 0;
+	if (!who)
+	{
+		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Vote", "", "That player can no longer command your side.");
+		return PLUGIN_HANDLED;
+	}
+	g_vote_for[id] = who;
+	vote_check(side, false);
+	vote_send_side(side);
+	return PLUGIN_HANDLED;
+}
+
+/// st_mutiny_say <1 yes | 2 no>: an answer to the mutiny from the strip.
+public cmd_mutiny_say(id)
+{
+	new side = side_of(id);
+	new arg[4];
+	read_argv(1, arg, charsmax(arg));
+	new say = str_to_num(arg);
+	if (g_active && side > 0 && is_human(id) && g_mut_open[side] && g_commander[side] != id && (say == 1 || say == 2))
+	{
+		g_mut_vote[id] = say;
+		mutiny_check(side, false);
+		vote_send_side(side);
+	}
+	return PLUGIN_HANDLED;
 }
 
 /// One player: the popup, or the old line. 1 when he got the popup.
@@ -4140,6 +4315,88 @@ w_note_short(v)
 	write_byte((v >> 8) & 255);
 }
 
+/// ts_matchmode brought a side's wave: the next one is an interval from now.
+public tsm_wave(side, number)
+{
+	if (side == 1 || side == 2)
+	{
+		g_wave_next[side] = get_gametime() + get_pcvar_float(g_cv_resp_wave);
+	}
+}
+
+/// What a side earns a minute: its paying refineries and its deployed truck, as income_tick pays them.
+side_income(side)
+{
+	new Float:sum = 0.0;
+	for (new i = 1; i <= g_node_n; i++)
+	{
+		if (g_node_owner[i] == side && node_pays(i))
+		{
+			sum += get_pcvar_float(g_cv_ref_amount) * g_node_rich[i];
+		}
+	}
+	new credits = floatround(sum);
+	if (g_truck_placed[side] && g_truck_alive[side] && g_truck_deployed[side])
+	{
+		credits += max(get_pcvar_num(g_cv_truck_income), 0);
+	}
+	return credits * 60 / max(get_pcvar_num(g_cv_ref_tick), 1);
+}
+
+/// How many of a side are dead and waiting, and the first names of them ("a, b, c").
+side_waiting(side, names[], len)
+{
+	new n = 0, l = 0, maxp = get_maxplayers(), nm[20];
+	names[0] = 0;
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_alive(id) || side_of(id) != side)
+		{
+			continue;
+		}
+		n++;
+		get_user_name(id, nm, charsmax(nm));
+		if (l + strlen(nm) + 2 <= len)
+		{
+			l += formatex(names[l], len - l, "%s%s", l ? ", " : "", nm);
+		}
+	}
+	return n;
+}
+
+/// Both sides for the team select window (15.10): to every person whose game has it, when it changes and every 5 seconds. A side's commander
+/// is no secret: its scoreboard says him to all.
+sides_tick(Float:now)
+{
+	new mode[8], gap = 255;
+	get_cvar_string("tsm_balance_mode", mode, charsmax(mode));
+	if (!equali(mode, "off") && !equali(mode, "warn"))
+	{
+		gap = clamp(get_cvar_num("tsm_balance_gap"), 0, 254);
+	}
+	new z1 = clamp(zones_of(1), 0, 255), z2 = clamp(zones_of(2), 0, 255), on = g_phase == ST_PHASE_PLAY ? 1 : 0;
+	new sig = (((side_chair(1) * 131 + side_chair(2)) * 131 + z1) * 131 + z2) * 512 + gap * 2 + on;
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if ((g_sides_sig[id] == sig && now < g_sides_at[id]) || !note_has(id))
+		{
+			continue;
+		}
+		g_sides_sig[id] = sig;
+		g_sides_at[id] = now + 5.0;
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(NOTE_OP_SIDES);
+		write_byte(side_chair(1));
+		write_byte(side_chair(2));
+		write_byte(z1);
+		write_byte(z2);
+		write_byte(gap);
+		write_byte(on);
+		message_end();
+	}
+}
+
 /// The side's status panel for an H9 game (15.10): what hud_tick prints as text. True when it was sent.
 bool:note_status(id, s, Float:now)
 {
@@ -4193,6 +4450,17 @@ bool:note_status(id, s, Float:now)
 	w_note_short(holds[s]);
 	w_note_short(holds[3 - s]);
 	write_string(cname);
+	// what the HUD's own clusters add; an older game reads up to the name
+	new names[48];
+	new waiting = side_waiting(s, names, charsmax(names));
+	new bool:timed = (g_phase == ST_PHASE_PLAY && g_resp_open[s] && g_wave_next[s] > 0.0);
+	write_byte(clamp(tsm_class_of(id), 0, 255));
+	w_note_short(clamp(side_income(s), 0, 32767));
+	w_note_short(g_phase == ST_PHASE_PLAY ? clamp(floatround(now - g_play_start, floatround_floor), 0, 32767) : 0);
+	write_byte(timed ? clamp(floatround(g_wave_next[s] - now, floatround_ceil), 0, 254) : 255);
+	write_byte(clamp(get_pcvar_num(g_cv_resp_wave), 0, 255));
+	write_byte(clamp(waiting, 0, 255));
+	write_string(names);
 	message_end();
 	return true;
 }

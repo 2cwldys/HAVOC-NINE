@@ -11,6 +11,13 @@
 // userinfo key _h9stn and the commands st_notices, cl_h9_st_notices_demo and cl_h9_st_notices_state, adds the HUD element.
 void H9StNote_Init();
 
+// The side's last status (h9note::Status::Shown says whether it still holds), and a live line that shows (h9_stnote_calc.h), or null.
+namespace h9note { struct Status; struct Live; struct Sides; }
+const h9note::Status& H9StNote_Status();
+const h9note::Live* H9StNote_Live(int slot);
+// Both sides, for the team select window (h9note::Sides::have false until the server has said).
+const h9note::Sides& H9StNote_Sides();
+
 // The Strategy window's part (h9_sttab.cpp). Each frame the window is drawn: its panel, its body (the rows and the detail pane) and its line at
 // the bottom. The notices keep their toasts clear of the panel, draw a NOTICES button at the right of the line, and over the body the history
 // while it is open.

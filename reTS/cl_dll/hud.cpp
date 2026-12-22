@@ -38,6 +38,8 @@
 #include "h9_ctxanim.h" // H9 contextual animations: H9CtxAnim_Init, H9CtxAnim_VidInit
 #include "h9_shielding.h" // H9 combat shielding: H9Shielding_Init, H9Shielding_VidInit
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
+#include "h9_respawn.h"
+#include "h9_teamsel.h"     // H9: the team select window
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
 #include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
@@ -530,6 +532,9 @@ void CHud::Init()
 	H9ArpCtx_Init(); // H9: the menu of the use key on a player, H9Ctx, cl_h9_ctxmenu (h9_arpctx.cpp); after the inventory window, so that it is drawn over it
 	H9StTab_Init(); // H9 Strategy: the Strategy menu on the menu key, H9StTab, cl_h9_sttab (h9_sttab.cpp); after the context menu, drawn over the commander's view
 	H9StNote_Init(); // H9 Strategy: the notices as toasts under the radar, H9StNote, cl_h9_st_notices*, _h9stn, st_notices (h9_stnote.cpp); after the window
+	H9Vgui_InitV2(); // H9: the server's menus, notices and panels in the UI v2 look (h9_vgui.cpp, h9_panel_v2.h); under the team select window
+	H9Respawn_Init(); // H9: a dead player's respawn screen and the watcher's strip on a Strategy map (h9_respawn.cpp)
+	H9TeamSel_Init(); // H9: the team select window for the side menu on a Strategy map (h9_teamsel.cpp); over the Strategy window
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
@@ -543,6 +548,10 @@ void CHud::Init()
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
 	MSEventLog_Init(); // H9 adventure: the event log at the bottom left, MSLog and the userinfo key _mslog (ms/eventlog.cpp)
 	MSObjPanel_Init(); // H9 adventure: the objective panel and popups, MSObj and the userinfo key _msobj; the key list, h9_keys (ms/objpanel.cpp)
+	{
+		extern void H9Board_Init();
+		H9Board_Init(); // H9 UI v2: the scoreboard on a Strategy map (vgui_ScorePanel.cpp, h9_board_v2.h); over every other element
+	}
 	{
 		extern void H9UInfo_Init();
 		H9UInfo_Init(); // H9: the one-flag userinfo keys (_h9corpse, _msabil, ...), one by one or packed in _h9f, cl_h9_uinfo_pack (h9_uinfo.cpp); after every module that makes one

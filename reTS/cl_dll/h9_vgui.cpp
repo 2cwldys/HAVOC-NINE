@@ -9,10 +9,15 @@
 #include "ts_hud.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h"
+#include "h9_respawn.h" // H9Respawn_OwnsWatch: Strategy's own strip for one who watches
+#include "h9_sthud.h" // H9StHud_ObjectiveShown, H9StHud_ObjectiveBottom: Strategy's cluster at the top
+#include "h9_teamsel.h" // the side menu on a Strategy map is the team select window
 #include "h9_arpinv.h" // H9ArpInv_Wanted: the protocol a game says
 #include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
+#include "h9_cmdui_engine.h" // H9CmdUi_On, H9CmdUi_Frame: the UI v2 look
+#include "h9_strategy_hud.h" // H9Strategy_OnMap: where it is worn
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
 #include "h9_minimize.h" // a menu's "_": minimized, and its tab at the top brings it back; its "^": rolled up
@@ -31,6 +36,7 @@ extern "C" __declspec(dllimport) unsigned int __stdcall GetDoubleClickTime(void)
 extern Vector v_origin, v_angles; // view.cpp: the view of this frame
 void IN_GetMousePos(int* mx, int* my);
 extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
+bool TS_VGUIMenuUp(); // vgui_TeamFortressViewport.cpp: a VGUI window that owns the cursor is up
 void H9Vgui_MinRegister(); // below: the menu is a kind of minimized window (h9_minimize.h)
 
 namespace
@@ -149,6 +155,7 @@ vgui::Panel* s_pParent = nullptr;
 int s_iOrder = 0;
 float s_flLastHudDraw = -100.0f;
 int s_iScreenWide = 0, s_iScreenTall = 0;
+float s_flV2 = 0.0f; // the scale the panels are in the UI v2 look at; 0: their own look
 int s_iStackBottom = 0; // H9Vgui_StackBottom: where the top stack ends, 0 while it shows nothing
 float s_flRateStart = 0.0f;
 int s_iRateCount = 0;
@@ -1073,7 +1080,12 @@ void Frame()
 		return;
 
 	const float now = gHUD.m_flTime;
-	const bool resized = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall;
+	// H9 UI v2: on a Strategy map everything the server shows is in the command UI's look, drawn by DrawV2 from the HUD
+	const float ui = H9CmdUi_On() && H9Strategy_OnMap() ? H9CmdUi_Frame().Scale() : 0.0f;
+	const bool look = ui != s_flV2;
+	s_flV2 = ui;
+	CH9Surface::SetV2(ui > 0.0f);
+	const bool resized = look || ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall;
 	s_iScreenWide = ScreenWidth;
 	s_iScreenTall = ScreenHeight;
 
@@ -1103,7 +1115,8 @@ void Frame()
 		s_pMenuPanel->Layout();
 		s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	}
-	if (shown && s_bSkinned)
+	const bool teamSel = s_bSkinned && H9TeamSel_Takes(s_Twinned.id); // drawn by the team select window, never by the panel
+	if (shown && s_bSkinned && !teamSel)
 	{
 		int x = s_iMenuX, y = s_iMenuY, w, h;
 		s_pMenuPanel->getSize(w, h);
@@ -1111,8 +1124,8 @@ void Frame()
 		H9Win_Show(s_iMenuWin, w, h, x, y);
 		s_pMenuPanel->setPos(x, y);
 	}
-	s_pMenuPanel->setVisible(shown && s_bSkinned);
-	if (shown && s_bSkinned)
+	s_pMenuPanel->setVisible(shown && s_bSkinned && !teamSel);
+	if (shown && s_bSkinned && !teamSel)
 	{
 		int mx = 0, my = 0, px = 0, py = 0, x0, y0, x1, y1;
 		IN_GetMousePos(&mx, &my);
@@ -1144,7 +1157,10 @@ void Frame()
 	{
 		if (s_Notices[i].used && NoticeAlpha(s_Notices[i], now) <= 0)
 			s_Notices[i].used = false;
-		if (!s_Notices[i].used)
+		// Strategy's objective cluster shows the match bar's and the wave notice's lines itself (h9_sthud.h)
+		const bool inCluster = H9StHud_ObjectiveShown() && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || 0 == strcmp(s_Notices[i].slot, "tsm.wave"));
+		const bool inStrip = H9Respawn_OwnsWatch() && 0 == strcmp(s_Notices[i].slot, "tsm.spec");
+		if (!s_Notices[i].used || inCluster || inStrip || teamSel)
 		{
 			s_pNoticePanels[i]->setVisible(false);
 			continue;
@@ -1167,10 +1183,13 @@ void Frame()
 	}
 	int sx0, sy0, sx1, sy1;
 	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
+	sy0 = Max(sy0, H9StHud_ObjectiveBottom()); // under Strategy's objective cluster
 	int stackY = sy0;
 	int stackEnd = 0; // the lowest edge of what shows in the top stack
 	int stackX0 = ScreenWidth, stackX1 = 0; // and its sides
 	bool first = true;
+	int mx0, my0 = 0, mw, mh = 0;
+	const bool stratWin = H9Strategy_OnMap() && H9CmdUi_On() && H9Vgui_MenuWindow(mx0, my0, mw, mh);
 	for (int k = 0; k < count; k++)
 	{
 		const int i = order[k];
@@ -1198,6 +1217,11 @@ void Frame()
 		}
 		int wide, tall;
 		p->getSize(wide, tall);
+		if (stratWin && n.anchor != H9V_C && stackY + tall > my0 && stackY < my0 + mh)
+		{
+			p->setVisible(false); // it would stand on the Strategy window's head, which says the time itself
+			continue;
+		}
 		int x = (ScreenWidth - wide) / 2, y;
 		if (n.anchor == H9V_C)
 		{
@@ -1275,7 +1299,8 @@ void Frame()
 		const bool window = Windowed(s.live.id) && H9Min_On();
 		p->SetChrome(window ? CH9Surface::TB_CLOSE | CH9Surface::TB_MIN | CH9Surface::TB_ROLL : 0, window && s.rolled);
 		// cl_h9_show_reinforce 0: the list of teammates waiting for the wave (the server's "tsm.wait" panel) stays hidden
-		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait") || s.min;
+		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait") || s.min ||
+			(H9StHud_ObjectiveShown() && 0 == strcmp(s.live.id, "tsm.wait")); // the cluster names who waits
 		p->setVisible(shown && !noHud && s.shown && !hidden);
 		if (shown && !noHud && s.shown && !hidden)
 		{
@@ -1328,8 +1353,37 @@ void Frame()
 		s_iStripY = stackEnd > 0 ? stackEnd + 2 : sy0;
 		stackEnd = s_iStripY + s_iStripTall;
 	}
+	stackEnd = Max(stackEnd, H9StHud_ObjectiveBottom());
 	s_iStackBottom = stackEnd > 0 ? stackEnd + 4 : 0;
 }
+
+// The panels in the UI v2 look, each where Frame() put it: the notices, the server panels, the menu over them.
+class CHudH9PanelsV2 : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE;
+		return true;
+	}
+	bool VidInit() override { return true; }
+	bool Draw(float) override
+	{
+		if (!CH9Surface::V2() || !s_pMenuPanel || !Enabled())
+			return true;
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		for (int i = 0; i < H9V_MAX_NOTICES; i++)
+			if (s_pNoticePanels[i]->isVisible())
+				s_pNoticePanels[i]->DrawV2(ui);
+		for (int i = 0; i < H9V_MAX_PANELS; i++)
+			if (s_pServerPanels[i]->isVisible())
+				s_pServerPanels[i]->DrawV2(ui);
+		if (s_pMenuPanel->isVisible())
+			s_pMenuPanel->DrawV2(ui);
+		return true;
+	}
+};
+CHudH9PanelsV2 s_V2Hud;
 
 // ---- marks: drawing --------------------------------------------------------------------------
 
@@ -1510,6 +1564,12 @@ void H9Vgui_Init()
 	gHUD.AddHudElem(&s_Hud);
 }
 
+void H9Vgui_InitV2()
+{
+	s_V2Hud.Init();
+	gHUD.AddHudElem(&s_V2Hud);
+}
+
 bool H9Look_HideAimName(bool teammate)
 {
 	if (!Enabled() || !AimPlaqueOn())
@@ -1541,9 +1601,20 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	if (s_pMenuPanel)
 		s_pMenuPanel->SetRolled(false);
 	H9Min_GoneKind(h9min::MENU);
-	if (!pending || !Enabled() || !text || (keys & 0x3FF) != s_Pending.keys || Crc16(text) != s_Pending.crc)
-		return false;
-	const H9MenuDef* m = FindMenu(s_Pending.id);
+	const H9MenuDef* m = nullptr;
+	if (pending && Enabled() && text && (keys & 0x3FF) == s_Pending.keys && Crc16(text) == s_Pending.crc)
+		m = FindMenu(s_Pending.id);
+	if (Enabled() && (!m || m->numRows <= 0) && H9TeamSel_IsSideText(text) && EnsurePanels())
+	{
+		// the side menu without its panel's rows (they came before this game could keep them): the team select window needs none
+		memset(&s_Twinned, 0, sizeof(s_Twinned));
+		s_Twinned.used = true;
+		strncpy(s_Twinned.id, "tsm.side", H9V_ID_LEN - 1);
+		s_Twinned.keys = keys & 0x3FF;
+		s_bSkinned = true;
+		s_iMenuOrder = NextOrder();
+		return true;
+	}
 	if (!m || m->numRows <= 0 || !EnsurePanels())
 		return false;
 	s_Twinned = *m;
@@ -1552,8 +1623,109 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
-	H9Min_Opened(h9min::MENU, "");
+	if (!H9TeamSel_Takes(s_Twinned.id)) // that window is not minimized
+		H9Min_Opened(h9min::MENU, "");
 	return true;
+}
+
+// The lines of a text menu as a panel's rows: "3. Sandbags  40 cr" is the row of key 3, off where the menu does not take that key; the first
+// other line is the title, the rest are plain rows; an empty line is a gap over the next.
+static void RowsOfText(int keys, const char* text, H9MenuDef& m)
+{
+	memset(&m, 0, sizeof(m));
+	m.used = true;
+	m.keys = keys & 0x3FF;
+	strncpy(m.id, "text", H9V_ID_LEN - 1);
+	bool gap = false;
+	while (*text && m.numRows < H9V_MAX_ROWS)
+	{
+		char line[96];
+		int n = 0, tone = 0;
+		for (; *text && *text != '\n'; text++)
+		{
+			if (*text == '\\' && text[1] && text[1] != '\n')
+			{
+				text++;
+				if (n == 0 || *text == 'r') // the line's own colour is the one before its first letter
+					tone = *text;
+				continue;
+			}
+			if ((unsigned char)*text >= ' ' && n < (int)sizeof(line) - 1 && (n > 0 || *text != ' '))
+				line[n++] = *text;
+		}
+		if (*text)
+			text++;
+		while (n > 0 && line[n - 1] == ' ')
+			n--;
+		line[n] = 0;
+		if (n == 0)
+		{
+			gap = m.numRows > 0;
+			continue;
+		}
+		H9MenuRow r;
+		memset(&r, 0, sizeof(r));
+		const char* s = line;
+		int d = 0;
+		while (d < 2 && line[d] >= '0' && line[d] <= '9')
+			d++;
+		if (d > 0 && line[d] == '.' && atoi(line) <= 10)
+		{
+			const int k = atoi(line);
+			r.key = k == 0 ? 10 : k;
+			if ((keys & (1 << (r.key - 1))) == 0)
+				r.flags |= H9V_ROW_OFF;
+			s = line + d + 1;
+		}
+		else if (line[0] == '#' && line[1] == '.')
+			s = line + 2, r.flags |= H9V_ROW_OFF;
+		while (*s == ' ')
+			s++;
+		if (r.key == 0 && !m.title[0] && m.numRows == 0)
+		{
+			strncpy(m.title, s, H9V_TITLE_LEN - 1);
+			continue;
+		}
+		if (gap)
+			r.flags |= H9V_ROW_GAP;
+		gap = false;
+		if (tone == 'd' && r.key == 0)
+			r.flags |= H9V_ROW_DIM;
+		if (tone == 'r' && r.key == 0)
+			r.flags |= H9V_ROW_RED;
+		// what does not fit the label goes to the row's right side, cut at a space
+		int len = (int)strlen(s), cut = len;
+		if (len > H9V_ROW_TEXT - 1)
+		{
+			cut = H9V_ROW_TEXT - 1;
+			while (cut > 12 && s[cut] != ' ')
+				cut--;
+			if (s[cut] != ' ')
+				cut = H9V_ROW_TEXT - 1;
+			strncpy(r.detail, s + cut + (s[cut] == ' ' ? 1 : 0), H9V_ROW_TEXT - 1);
+		}
+		memcpy(r.label, s, cut);
+		m.rows[m.numRows++] = r;
+	}
+	if (!m.title[0])
+		strncpy(m.title, "Menu", H9V_TITLE_LEN - 1);
+}
+
+void H9Vgui_MenuText(int keys, const char* text)
+{
+	if (s_bSkinned || !text || !Enabled() || !H9CmdUi_On() || !H9Strategy_OnMap() || !EnsurePanels())
+		return;
+	H9MenuDef m;
+	RowsOfText(keys, text, m);
+	if (m.numRows <= 0)
+		return;
+	s_Twinned = m;
+	s_pMenuPanel->SetMenu(s_Twinned);
+	s_Clicks = h9vmouse::Clicks();
+	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
+	s_bSkinned = true;
+	s_iMenuOrder = NextOrder();
+	H9Min_Opened(h9min::MENU, "");
 }
 
 void H9Vgui_MenuGone()
@@ -1773,6 +1945,8 @@ bool H9Vgui_MinClick(int buttons)
 	// the tabs of the minimized windows at the top of the screen
 	if (g_iVisibleMouse && H9Min_TabPress(mx, my))
 		return true;
+	if (H9TeamSel_IsUp())
+		return H9TeamSel_Click();
 	if (s_bSkinned && s_pMenuPanel && s_pMenuPanel->isVisible())
 	{
 		bool have = s_pMenuPanel->RollBox(x0, y0, x1, y1);
@@ -1817,6 +1991,8 @@ bool H9Vgui_MinClick(int buttons)
 			return true;
 		}
 	}
+	if (H9Respawn_IsUp() && !TS_VGUIMenuUp()) // Strategy's spawn cards
+		return H9Respawn_Click();
 	// the boxes of the adventure's windows, its objectives and the key list, and the "^" of the ARP HUD panels
 	return g_iVisibleMouse && (PanelClick(mx, my) || MSObjPanel_Click(mx, my) || H9ArpHud_RollClick(mx, my));
 }
@@ -1829,13 +2005,26 @@ bool H9Vgui_MenuWantsCursor()
 
 bool H9Vgui_WantsCursor()
 {
-	return H9Vgui_MenuWantsCursor() || (s_flMenuCursorUntil > 0.0f && gHUD.m_flTime < s_flMenuCursorUntil && Enabled() &&
+	return H9TeamSel_IsUp() || H9Vgui_MenuWantsCursor() || (s_flMenuCursorUntil > 0.0f && gHUD.m_flTime < s_flMenuCursorUntil && Enabled() &&
 		(!s_cvNpcCursor || s_cvNpcCursor->value != 0.0f) && (!s_cvMouse || s_cvMouse->value != 0.0f));
 }
 
 bool H9Vgui_MenuSkinned()
 {
 	return s_bSkinned && Enabled();
+}
+
+const H9MenuDef* H9Vgui_Menu(const char* id)
+{
+	return H9Vgui_MenuSkinned() && 0 == strcmp(s_Twinned.id, id) ? &s_Twinned : nullptr;
+}
+
+const char* H9Vgui_NoticeText(const char* slot)
+{
+	for (int i = 0; i < H9V_MAX_NOTICES; i++)
+		if (s_Notices[i].used && 0 == strcmp(s_Notices[i].slot, slot))
+			return s_Notices[i].text;
+	return nullptr;
 }
 
 bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h)

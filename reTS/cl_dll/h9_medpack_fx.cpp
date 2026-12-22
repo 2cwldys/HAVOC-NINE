@@ -16,6 +16,9 @@
 #include "parsemsg.h"
 #include "h9_medpack_fx.h"
 #include "h9_medpack_calc.h"
+#include "h9_cmdui_engine.h"
+#include "h9_marker_v2.h"    // Strategy: the bar and the number in its look
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "../dlls/ts_weapon_info.h"
 
 #include <math.h>
@@ -305,14 +308,19 @@ void H9Medpack_DrawScreen()
 	const Channel* c = me != 0 ? s_channels.Of(me) : nullptr;
 	if (c != nullptr && now <= c->end + kChannelGrace)
 	{
+		const char* label = c->medic == c->patient ? "HEALING SELF" : (c->medic == me ? "HEALING" : "BEING HEALED");
+		if (H9CmdUi_On() && H9Strategy_OnMap()) // Strategy's look (h9_marker_v2.h)
+			h9st::v2::Progress(H9CmdUi_Frame(), "medic", label, Progress(*c, now), cmdui::GOOD);
+		else
+		{
 		const int w = 140, h = 6, x = cx - w / 2, y = cy + 54;
 		const int fill = (int)(w * Progress(*c, now));
 		if (gEngfuncs.pfnFillRGBABlend != nullptr)
 			gEngfuncs.pfnFillRGBABlend(x - 2, y - 2, w + 4, h + 4, 0, 0, 0, 120);
 		FillRGBA(x, y, fill, h, 60, 255, 130, 200);
-		const char* label = c->medic == c->patient ? "HEALING SELF" : (c->medic == me ? "HEALING" : "BEING HEALED");
 		const int lw = (int)strlen(label) * 8;
 		gHUD.DrawHudString(cx - lw / 2, y - (gHUD.m_iFontHeight > 0 ? gHUD.m_iFontHeight : 14) - 4, cx + lw, label, 120, 255, 160);
+		}
 	}
 
 	// the number of a heal just given or taken
@@ -321,6 +329,11 @@ void H9Medpack_DrawScreen()
 	if (Number(now - s_numberAt, rise, bright) && NumberText(s_numberHp, text, sizeof(text)))
 	{
 		const int tw = (int)strlen(text) * 9;
+		if (H9CmdUi_On() && H9Strategy_OnMap())
+		{
+			H9CmdUi_Frame().Text((float)cx, cy + 24 - rise, text, cmdui::F_MONO, 26, cmdui::GOOD, (int)(255 * bright), cmdui::AL_CENTRE, 0, true);
+			return;
+		}
 		const int r = (int)(90 * bright), g = (int)(255 * bright), b = (int)(140 * bright);
 		gHUD.DrawHudString(cx - tw / 2, cy + 24 - (int)rise, cx + tw, text, r, g, b);
 	}

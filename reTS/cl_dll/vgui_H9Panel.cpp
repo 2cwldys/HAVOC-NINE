@@ -6,6 +6,7 @@
 #include "cl_util.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
+#include "h9_cmdui_engine.h" // H9CmdUi_Frame: the UI v2 look
 #include <VGUI_SurfaceBase.h> // createNewTextureID
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
@@ -585,6 +586,8 @@ int H9TextWide(vgui::Font* font, const char* text)
 
 // ---- CH9Surface -------------------------------------------------------------------------------
 
+bool CH9Surface::s_bV2 = false;
+
 CH9Surface::CH9Surface() : vgui::Panel(0, 0, 64, 64), m_pArt(nullptr), m_flScale(1.0f), m_iAlpha(255), m_bPlainBox(true)
 {
 	setPaintBorderEnabled(false);
@@ -608,7 +611,14 @@ void CH9Surface::ContentBox(int& x0, int& y0, int& x1, int& y1)
 {
 	int wide, tall;
 	getSize(wide, tall);
-	if (m_pArt)
+	if (s_bV2)
+	{
+		x0 = m_iInX;
+		y0 = m_iInY;
+		x1 = wide - m_iInX;
+		y1 = tall - m_iInY;
+	}
+	else if (m_pArt)
 	{
 		x0 = H9Round(m_pArt->insetL * m_flScale);
 		y0 = H9Round(m_pArt->insetT * m_flScale);
@@ -631,6 +641,8 @@ vgui::Panel* CH9Surface::isWithinTraverse(int x, int y)
 
 void CH9Surface::paintBackground()
 {
+	if (s_bV2)
+		return; // drawn from the HUD
 	int wide, tall;
 	getSize(wide, tall);
 	if (m_pArt)
@@ -830,8 +842,37 @@ void CH9MenuPanel::SetMenu(const H9MenuDef& def)
 	Layout();
 }
 
+void CH9MenuPanel::StandAt(int wide, int tall)
+{
+	int sx0, sy0, sx1, sy1;
+	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
+	setSize(wide, tall);
+
+	// The left column, as the AMX text menus are: 16 px in, the top at 0.34 of the height.
+	int x = 16;
+	int y = H9Max(sy0, ScreenHeight * 34 / 100);
+	if (y + tall > sy1)
+		y = H9Max(sy0, sy1 - tall);
+	Place(x, y, wide, tall);
+	setPos(x, y);
+	m_iFullTall = tall;
+	if (m_bRolled)
+		setSize(wide, RolledTall());
+}
+
 void CH9MenuPanel::Layout()
 {
+	if (V2())
+	{
+		int ax0, ay0, ax1, ay1;
+		H9Vgui_SafeArea(ax0, ay0, ax1, ay1);
+		m_Fit = h9panel::FitMenu(H9CmdUi_Frame(), m_Def, H9Max(64, ScreenWidth * 38 / 100 - 24), ay1 - ay0, H9Min_On());
+		m_iInX = m_Fit.padX;
+		m_iInY = m_Fit.padY;
+		m_iRowTall = m_Fit.rowTall;
+		StandAt(m_Fit.w, m_Fit.h);
+		return;
+	}
 	const CH9Art* art = nullptr;
 	if (m_Def.style != H9V_STYLE_PLAIN)
 		art = CH9Art::Find(m_Def.style == H9V_STYLE_BANNER ? "#banner" : "#panel");
@@ -909,18 +950,7 @@ void CH9MenuPanel::Layout()
 	if (widest > wide - inL - inR)
 		wide = H9Min(maxWide, (widest + inL + inR + 7) / 8 * 8);
 
-	setSize(wide, tall);
-
-	// The left column, as the AMX text menus are: 16 px in, the top at 0.34 of the height.
-	int x = 16;
-	int y = H9Max(sy0, ScreenHeight * 34 / 100);
-	if (y + tall > sy1)
-		y = H9Max(sy0, sy1 - tall);
-	Place(x, y, wide, tall);
-	setPos(x, y);
-	m_iFullTall = tall;
-	if (m_bRolled)
-		setSize(wide, RolledTall());
+	StandAt(wide, tall);
 }
 
 int CH9MenuPanel::RolledTall()
@@ -985,8 +1015,24 @@ int CH9MenuPanel::RowAt(int mx, int my)
 	return h9vmouse::RowAt(l, mx - px, my - py);
 }
 
+void CH9MenuPanel::DrawV2(cmdui::Ui& ui)
+{
+	int px, py, wide, tall, x0, y0, x1, y1;
+	getPos(px, py);
+	getSize(wide, tall);
+	h9panel::Painter p(ui);
+	const bool roll = RollBox(x0, y0, x1, y1);
+	p.Menu(m_Def, m_Fit, px, py, wide, tall, m_iRowHot, m_iRowMarked, m_bRolled, roll ? px + x0 : px + wide - m_Fit.padX);
+	if (roll)
+		p.TitleBox({px + x0, py + y0, px + x1, py + y1}, h9panel::BOX_ROLL, m_bRollHot, !m_bRolled);
+	if (MinBox(x0, y0, x1, y1))
+		p.TitleBox({px + x0, py + y0, px + x1, py + y1}, h9panel::BOX_MIN, m_bMinHot);
+}
+
 void CH9MenuPanel::paint()
 {
+	if (V2())
+		return;
 	int x0, y0, x1, y1;
 	ContentBox(x0, y0, x1, y1);
 	int tr, tg, tb;
@@ -1110,6 +1156,12 @@ void CH9NoticePanel::SetNotice(const H9NoticeDef& def)
 
 void CH9NoticePanel::Layout(int maxTall)
 {
+	if (V2())
+	{
+		h9panel::FitNotice(H9CmdUi_Frame(), m_Def, ScreenWidth / 2, maxTall, m_Fit);
+		setSize(H9Max(8, m_Fit.w), H9Max(8, m_Fit.h));
+		return;
+	}
 	const bool hasArt = m_Def.style == H9V_NOTICE_BANNER || m_Def.style == H9V_NOTICE_BAR;
 	const CH9Art* art = hasArt ? CH9Art::Find("#banner") : nullptr;
 	const int which = (m_Def.style == H9V_NOTICE_FLASH) ? H9V_FONT_FLASH : H9V_FONT_TEXT;
@@ -1181,8 +1233,19 @@ void CH9NoticePanel::Layout(int maxTall)
 	setSize(H9Max(8, wide), H9Max(8, tall));
 }
 
+void CH9NoticePanel::DrawV2(cmdui::Ui& ui)
+{
+	int px, py;
+	getPos(px, py);
+	ui.Fade(m_iAlpha / 255.0f);
+	h9panel::Painter(ui).Notice(m_Def, m_Fit, px, py);
+	ui.Fade(1.0f);
+}
+
 void CH9NoticePanel::paint()
 {
+	if (V2())
+		return;
 	int x0, y0, x1, y1;
 	ContentBox(x0, y0, x1, y1);
 	int r = m_Def.r, g = m_Def.g, b = m_Def.b;
@@ -1238,6 +1301,8 @@ void CH9ServerPanel::Layout()
 	const bool banner = art && 0 == strcmp(m_Def.art, "#banner");
 	const float s = ArtScale(banner ? H9_BANNER_SCALE : H9_MENU_SCALE);
 	SetArt(art, s);
+	if (V2())
+		h9panel::PanelInsets(H9CmdUi_Frame(), m_iInX, m_iInY);
 	m_flUnit = ((float)ScreenHeight / 480.0f) * UserScale();
 
 	int wide = m_Def.w > 0 ? H9Round(m_Def.w * m_flUnit) : (art ? H9Round(art->wide * s) : H9Round(200 * m_flUnit));
@@ -1366,8 +1431,43 @@ int CH9ServerPanel::ButtonAt(int mx, int my)
 	return 0;
 }
 
+void CH9ServerPanel::DrawV2(cmdui::Ui& ui)
+{
+	int px, py, wide, tall;
+	getPos(px, py);
+	getSize(wide, tall);
+	const H9CtrlDef* title = TitleCtrl();
+	h9panel::Painter p(ui);
+	p.PanelBack(px, py, wide, tall, m_bRolled);
+	for (int i = 1; i <= H9V_MAX_CTRLS; i++)
+	{
+		const H9CtrlDef& c = m_Def.ctrls[i];
+		if (!c.used || (c.flags & 1) || (m_bRolled && title && &c != title))
+			continue;
+		h9panel::Rect r;
+		CtrlRect(c, r.x0, r.y0, r.x1, r.y1);
+		r = {px + r.x0, py + r.y0, px + r.x1, py + r.y1};
+		if (&c == title)
+			r.x1 = H9Max(r.x0 + 1, r.x1 - TitleBoxesWide());
+		p.Control(c, r, &c == title && !m_bRolled, i == m_iBtnHot, i == m_iBtnMarked);
+	}
+	DrawTitleBoxesV2(p);
+}
+
+void CH9Surface::DrawTitleBoxesV2(h9panel::Painter& p)
+{
+	int px, py, x0, y0, x1, y1;
+	getPos(px, py);
+	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)
+		if (TitleBoxAt(b, x0, y0, x1, y1))
+			p.TitleBox({px + x0, py + y0, px + x1, py + y1}, b == TB_CLOSE ? h9panel::BOX_CLOSE : (b == TB_MIN ? h9panel::BOX_MIN : h9panel::BOX_ROLL), m_iTbHot == b,
+				!m_bTbRolled);
+}
+
 void CH9ServerPanel::paint()
 {
+	if (V2())
+		return;
 	int tr, tg, tb;
 	H9TextColour(tr, tg, tb);
 	const H9CtrlDef* title = TitleCtrl();

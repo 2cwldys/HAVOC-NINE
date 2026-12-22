@@ -27,6 +27,9 @@
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_view.h"
 #include "h9_vehicle_pred.h"
+#include "h9_cmdui_engine.h"
+#include "h9_sthud.h"      // H9StHud_On: Strategy's look
+#include "h9_vehhud_v2.h"
 #include "h9_commander_view.h" // H9Commander_Hurt: the command seat's red edge when the truck is hit
 #include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
 #include "h9_heli_pred.h" // the helicopter's camera cvar (client.dll item 220)
@@ -498,6 +501,108 @@ void FacingColour(float share, int& r, int& g, int& b)
 class CHudH9Vehicle : public CHudBase
 {
 public:
+	// Strategy's look (h9_vehhud_v2.h): the sight and the cluster at the bottom right; the vitals stay as they are
+	void DrawV2(cl_entity_t* e, const Type& t, const Seat& me, const int* w, bool armed)
+	{
+		(void)e;
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		h9vehhud::Painter p(ui);
+		const float now = gEngfuncs.GetClientTime();
+		const bool flash = (int)(now * 4) % 2 == 0;
+		if (armed)
+		{
+			float scr[3], gx = 0, gy = 0;
+			const bool gun = (s_bLaying || ((s_s.flags & VHUD_TURRET) && s_s.hasHud)) && 0 == gEngfuncs.pTriAPI->WorldToScreen(s_bLaying ? s_aimShown : s_s.aim, scr);
+			if (gun)
+				gx = (1.0f + scr[0]) * ScreenWidth / 2, gy = (1.0f - scr[1]) * ScreenHeight / 2;
+			p.Sight(gun, gx, gy, gun && fabsf(gx - ScreenWidth / 2.0f) < 6 && fabsf(gy - ScreenHeight / 2.0f) < 6);
+		}
+		static h9vehhud::Veh v;
+		v = h9vehhud::Veh();
+		char state[48];
+		v.title = t.title;
+		v.have = s_s.hasHud;
+		v.hull = (int)s_s.hull, v.hullMax = s_s.hullMax > 0 ? (int)s_s.hullMax : 1;
+		static const int face[FACE_COUNT] = {h9vehhud::FRONT, h9vehhud::LEFT, h9vehhud::RIGHT, h9vehhud::REAR};
+		for (int i = 0; i < FACE_COUNT; i++)
+			v.plate[face[i]] = (int)s_s.armour[i], v.plateMax[face[i]] = (int)s_s.armourMax[i];
+		for (int k = 0; k < 2; k++)
+		{
+			if (w[k] < 0)
+				continue;
+			bool on0, on1;
+			GroupFire(s_s.group, true, false, on0, on1);
+			const bool onAttack = k == 0 ? on0 : on1;
+			h9vehhud::Gun& g = v.gun[v.guns++];
+			g.name = t.weapons[w[k]].name;
+			g.ammo = s_s.ammo[k] >= 0 && s_s.ammo[k] < 32767 ? s_s.ammo[k] : -1;
+			g.ready = s_s.ready[k] / 255.0f;
+			g.key = s_s.twoGroups ? (onAttack ? "M1" : "M2") : (k == 0 ? "M1" : "M2");
+		}
+		v.heat = s_s.heat;
+		v.heatWarn = (s_s.flags & VHUD_HEATWARN) != 0, v.overheat = (s_s.flags & VHUD_OVERHEAT) != 0;
+		if ((v.heatWarn || v.overheat) && s_s.hasHud && now >= s_s.nextWarn)
+		{
+			s_s.nextWarn = now + (v.overheat ? 0.7f : 1.2f);
+			gEngfuncs.pfnPlaySoundByName("h9/vehicles/heat_warn.wav", v.overheat ? 0.55f : 0.4f);
+		}
+		// what it is doing: a stalled engine first, then the artillery's legs, then its speed
+		const int dep = s_s.dep < 4 ? s_s.dep : 0;
+		const bool legs = SlowDeploy(t) && s_s.dep != 255;
+		state[0] = 0;
+		if (s_s.flags & VHUD_STALLED)
+			snprintf(state, sizeof(state), "%s", me.role == ROLE_DRIVER ? "Engine stalled: restarting" : "Engine stalled"), v.stateKind = 3;
+		else if (legs && dep > 0)
+		{
+			static const char* const states[4] = {"", "Deploying", "Deployed", "Packing up"};
+			snprintf(state, sizeof(state), "%s", states[dep]);
+			v.stateKind = dep == 2 ? 1 : 2;
+			v.stateShare = dep == 2 ? -1.0f : s_s.depShare / 255.0f;
+		}
+		else if (s_s.flags & VHUD_DEPLOYED)
+			snprintf(state, sizeof(state), "Deployed"), v.stateKind = 1;
+		else
+			snprintf(state, sizeof(state), "%d km/h", (int)(abs(s_bPredicted ? (int)s_flShownSpeed : s_s.speed) * 0.09144f + 0.5f)); // 39.37 units a metre
+		v.state = state;
+		v.seats = KeySeats(t) < 8 ? KeySeats(t) : 8;
+		for (int i = 0; i < v.seats; i++)
+			v.seat[i] = i == s_s.seat ? h9vehhud::SEAT_MINE : (SeatTaken(s_s.occupied, i) ? h9vehhud::SEAT_TAKEN : h9vehhud::SEAT_FREE);
+		auto hint = [&](const char* key, const char* what) {
+			if (v.hints >= 5)
+				return;
+			snprintf(v.hint[v.hints].key, sizeof(v.hint[0].key), "%s", key);
+			v.hint[v.hints++].what = what;
+		};
+		if (SlowDeploy(t) && me.role != ROLE_PASSENGER)
+			hint("Q", dep == 2 ? "pack up" : "deploy");
+		if (t.indirect && w[0] >= 0 && s_s.dep == 2)
+			hint("M2", s_s.marks ? "next mark" : "no marks");
+		if (s_s.twoGroups)
+			hint("F", s_s.group == GROUP_BOTH ? "both guns" : "one gun");
+		hint("R", "camera");
+		hint("E", "out");
+		p.Draw(v, flash);
+		// the artillery's arc: the range and the flight, or why it cannot fire
+		if (t.indirect && w[0] >= 0 && s_s.hasHud && s_s.dep == 2)
+		{
+			static const char* const kinds[6] = {"mark", "attack mark", "move mark", "defend mark", "order mark", "rally mark"};
+			static const char* const whys[5] = {"NO TARGET", "NO TARGET", "TOO CLOSE", "OUT OF RANGE", "NO ARC REACHES IT"};
+			h9vehhud::Range r;
+			const bool ok = s_s.why == ARTY_OK, ready = s_s.ready[0] >= 255;
+			r.kind = ok ? (ready ? 1 : 2) : 3;
+			r.title = ok ? (ready ? "READY" : "LOADING") : whys[s_s.why >= 1 && s_s.why <= 4 ? s_s.why : 1];
+			if (ok)
+				snprintf(r.line, sizeof(r.line), "%d m   %.1f s", (int)(s_s.range / 39.37f), s_s.flight / 10.0f);
+			else
+				snprintf(r.line, sizeof(r.line), "%d m", (int)(s_s.range / 39.37f));
+			if (s_s.target == 255)
+				snprintf(r.target, sizeof(r.target), "Target: your aim");
+			else
+				snprintf(r.target, sizeof(r.target), "Target: %s %d", kinds[s_s.targetKind >= 1 && s_s.targetKind <= 5 ? s_s.targetKind : 0], s_s.target + 1);
+			p.DrawRange(r);
+		}
+	}
+
 	bool Init() override
 	{
 		m_iFlags |= HUD_ACTIVE;
@@ -519,8 +624,12 @@ public:
 		SeatWeapons(t, s_s.occupied | (1u << s_s.seat), s_s.seat, w);
 		const bool armed = w[0] >= 0 || w[1] >= 0;
 
+		const bool v2 = H9StHud_On();
+		if (v2)
+			DrawV2(e, t, me, w, armed);
+
 		// the crosshair, and where the turret's gun points while he lays it
-		if (armed)
+		if (armed && !v2)
 		{
 			const int cx = W / 2, cy = H / 2;
 			FillRGBA(cx - 9, cy, 6, 1, 230, 230, 230, 220);
@@ -565,6 +674,9 @@ public:
 				FillRGBA(gx, gy - 10, 2, 21, r, g, b, 230);
 			}
 		}
+
+		if (v2)
+			return true;
 
 		// the panel: bottom left, over where TS's health would be
 		const int pw = 300, x = 24;
@@ -790,6 +902,15 @@ void H9Veh_DrawMarks()
 	}
 	tri->End();
 	tri->RenderMode(kRenderNormal);
+}
+
+bool H9Veh_SeatTitle(char* out, int cap)
+{
+	if (!H9Veh_InSeat() || s_s.type <= TYPE_NONE || s_s.type >= TYPE_COUNT)
+		return false;
+	const Type& t = TypeOf(s_s.type);
+	snprintf(out, cap, "%s / %s", t.seats[s_s.seat].name, t.title);
+	return true;
 }
 
 bool H9Veh_InSeat()

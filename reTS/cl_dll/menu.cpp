@@ -290,6 +290,7 @@ bool CHudMenu::MsgFunc_ShowMenu(const char* pszName, int iSize, void* pbuf)
 				strcpy(g_szMenuString, temp);
 				free(temp);
 			}
+			H9Vgui_MenuText(m_bitsValidSlots, g_szMenuString); // no panel stands for it: on a Strategy map it becomes one
 		}
 
 		m_fMenuDisplayed = true;

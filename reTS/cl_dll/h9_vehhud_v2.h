@@ -1,0 +1,202 @@
+// ---- H9 Strategy: the crew's HUD in the UI v2 look (cl_h9_st_ui 1) ----------------------------------------------------------------------------
+// In a vehicle's seat, in place of the weapon cluster at the bottom right (preview ui_v2\02_hud_vehicle_chat_vote): the vehicle and what it is
+// doing, its plates round a hull seen from above, the hull, each gun with its rounds, its reload and the button that fires it, the heat, the seats
+// and the keys. Beside the crosshair the artillery's range, or why it cannot fire.
+//
+// Pure, as h9_cmdui.h: tests\render_vehhud_v2.cpp draws it. h9_vehicle_view.cpp fills it.
+#pragma once
+
+#include "h9_cmdui.h"
+#include "h9_cmdui_kit.h"
+
+namespace h9vehhud
+{
+enum { FRONT = 0, LEFT, RIGHT, REAR, FACES };
+enum { SEAT_FREE = 0, SEAT_TAKEN, SEAT_MINE };
+struct Gun
+{
+	const char* name = "";
+	int ammo = -1;      // -1: endless
+	float ready = 1.0f; // 1: it can fire
+	const char* key = ""; // the button: "M1", "M2", "M1+M2"
+};
+struct Veh
+{
+	const char* title = "";
+	const char* state = "";
+	int stateKind = 0;      // 0 plain, 1 good, 2 warning, 3 bad
+	float stateShare = -1;  // how far a deploy is along, -1 none
+	bool have = false;      // the server has said how it stands
+	int hull = 0, hullMax = 1;
+	int plate[FACES] = {}, plateMax[FACES] = {};
+	Gun gun[2];
+	int guns = 0;
+	int heat = 0;
+	bool heatWarn = false, overheat = false;
+	int seat[8] = {};
+	int seats = 0;
+	struct Hint { char key[12]; const char* what; } hint[5];
+	int hints = 0;
+};
+struct Range // the artillery's, beside the crosshair
+{
+	const char* title = ""; // "ON TARGET", "OUT OF RANGE"
+	char line[64] = {};
+	char target[64] = {};
+	int kind = 0;           // 1 good, 2 loading, 3 bad
+};
+
+inline cmdui::Rgb ShareCol(float f) { return f >= 0.6f ? cmdui::GOOD : (f >= 0.3f ? cmdui::WARN : cmdui::BAD); }
+
+struct Painter
+{
+	cmdui::Ui& ui;
+	cmdui::Kit kit;
+	explicit Painter(cmdui::Ui& u) : ui(u), kit(u) {}
+
+	static void Upper(char* out, size_t cap, const char* s)
+	{
+		snprintf(out, cap, "%s", s);
+		for (char* c = out; *c; c++)
+			if (*c >= 'a' && *c <= 'z')
+				*c -= 32;
+	}
+
+	// returns the cluster's top
+	float Draw(const Veh& v, bool flash)
+	{
+		const float W = ui.S(470), gunH = ui.S(38);
+		const float H = ui.S(164) + (v.guns > 1 ? gunH : 0) + ui.S(66);
+		const float x = ui.G().Width() - ui.S(28) - W, y = ui.G().Height() - ui.S(28) - H, right = x + W;
+		kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 50, 9);
+		kit.Slab(x, y, W, H, 12, cmdui::BG, 236, &cmdui::EDGE, 220);
+		char t[96];
+		const cmdui::Rgb sc[4] = {cmdui::MUTED, cmdui::GOOD, cmdui::WARN, cmdui::BAD};
+		float sw = 0;
+		if (v.state[0])
+		{
+			Upper(t, sizeof(t), v.state);
+			sw = ui.TextW(t, cmdui::F_DISPLAY, 13, 1.5f) + ui.S(14);
+			ui.Text(right - ui.S(16), y + ui.S(22), t, cmdui::F_DISPLAY, 13, sc[v.stateKind & 3], 255, cmdui::AL_RIGHT, 1.5f, true);
+			if (v.stateShare >= 0)
+				kit.SegBar(right - ui.S(16) - (sw - ui.S(14)), y + ui.S(34), sw - ui.S(14), ui.S(3), v.stateShare, sc[v.stateKind & 3], cmdui::LINE, 4, 1);
+		}
+		Upper(t, sizeof(t), v.title);
+		ui.Text(x + ui.S(18), y + ui.S(22), t, cmdui::F_DISPLAY, 15, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, true, W - sw - ui.S(36));
+		if (!v.have)
+			return y;
+		// the plates round the hull, its nose up
+		const float hx = x + ui.S(70), hy = y + ui.S(100), hw = ui.S(46), hh = ui.S(70);
+		cmdui::Pt p[8];
+		const int n = kit.Shape(p, hx - hw / 2, hy - hh / 2, hw, hh, 8, 4, 8, 4);
+		ui.Poly(p, n, ShareCol((float)v.hull / v.hullMax), 34);
+		ui.Outline(p, n, ui.Hair(), cmdui::MUTED, 220);
+		ui.Rect(hx - fmaxf(1, ui.S(1)), hy - hh / 2 - ui.S(10), fmaxf(2, ui.S(2)), ui.S(24), cmdui::MUTED, 220);
+		const float px[FACES] = {hx, hx - hw / 2 - ui.S(7), hx + hw / 2 + ui.S(7), hx};
+		const float py[FACES] = {hy - hh / 2 - ui.S(20), hy, hy, hy + hh / 2 + ui.S(14)};
+		const int al[FACES] = {cmdui::AL_CENTRE, cmdui::AL_RIGHT, cmdui::AL_LEFT, cmdui::AL_CENTRE};
+		const float th = fmaxf(2, ui.S(3));
+		const float bar[FACES][4] = {{hx - hw / 2 + ui.S(8), hy - hh / 2 - th / 2, hw - ui.S(16), th}, {hx - hw / 2 - th / 2, hy - hh / 2 + ui.S(9), th, hh - ui.S(16)},
+			{hx + hw / 2 - th / 2, hy - hh / 2 + ui.S(9), th, hh - ui.S(16)}, {hx - hw / 2 + ui.S(5), hy + hh / 2 - th / 2, hw - ui.S(10), th}};
+		for (int i = 0; i < FACES; i++)
+		{
+			const float f = v.plateMax[i] > 0 ? (float)v.plate[i] / v.plateMax[i] : 0.0f;
+			const cmdui::Rgb c = v.plateMax[i] > 0 ? ShareCol(f) : cmdui::FAINT;
+			ui.Rect(bar[i][0], bar[i][1], bar[i][2], bar[i][3], c, 255);
+			snprintf(t, sizeof(t), "%d", v.plate[i]);
+			ui.Text(px[i], py[i], t, cmdui::F_MONO, 15, c, 255, al[i], 0, true);
+		}
+		// the hull and the heat
+		const float cx = x + ui.S(150), end = right - ui.S(18);
+		const float hf = (float)v.hull / (v.hullMax > 0 ? v.hullMax : 1);
+		ui.Text(cx, y + ui.S(50), "HULL", cmdui::F_DISPLAY, 11, cmdui::MUTED, 255, cmdui::AL_LEFT, 2, true, false);
+		snprintf(t, sizeof(t), "%d", v.hull);
+		ui.Text(cx, y + ui.S(76), t, cmdui::F_MONO, 30, hf < 0.3f ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		kit.SegBar(cx + ui.S(84), y + ui.S(71), ui.S(96), ui.S(9), hf, ShareCol(hf), cmdui::LINE, 7, 2);
+		const cmdui::Rgb hc = v.overheat ? cmdui::BAD : (v.heatWarn || v.heat > 60 ? cmdui::WARN : cmdui::ORANGE);
+		const float qx = x + ui.S(350);
+		ui.Text(qx, y + ui.S(50), v.overheat ? "OVERHEATED" : "HEAT", cmdui::F_DISPLAY, 11, v.overheat ? cmdui::BAD : cmdui::MUTED, 255, cmdui::AL_LEFT, v.overheat ? 1.0f : 2.0f, true, false);
+		if (!((v.heatWarn || v.overheat) && flash))
+			kit.SegBar(qx, y + ui.S(71), end - qx, ui.S(9), v.heat / 100.0f, hc, cmdui::LINE, 5, 2);
+		// the guns
+		float gy = y + ui.S(116);
+		if (v.guns == 0)
+			ui.Text(cx, gy, "No gun at this seat", cmdui::F_BODY, 20, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		for (int i = 0; i < v.guns && i < 2; i++, gy += gunH)
+		{
+			const Gun& g = v.gun[i];
+			const bool empty = g.ammo == 0, ready = g.ready >= 1.0f && !empty;
+			float tx = cx + kit.Keycap(cx, gy - ui.S(11), g.key, 22, cmdui::ST_NORMAL, 13) + ui.S(10);
+			if (g.ammo >= 0)
+				snprintf(t, sizeof(t), "%d", g.ammo);
+			else
+				t[0] = 0;
+			const float aw = t[0] ? ui.TextW(t, cmdui::F_MONO, 26) + ui.S(12) : 0;
+			ui.Text(end, gy, t, cmdui::F_MONO, 26, empty ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_RIGHT, 0, true);
+			ui.Text(tx, gy - ui.S(2), g.name, cmdui::F_BODY_BOLD, 21, empty ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, end - aw - tx);
+			ui.Rect(tx, gy + ui.S(12), end - aw - tx, fmaxf(2, ui.S(2)), cmdui::LINE, 255);
+			ui.Rect(tx, gy + ui.S(12), (end - aw - tx) * (g.ready > 1 ? 1 : g.ready), fmaxf(2, ui.S(2)), empty ? cmdui::BAD : (ready ? cmdui::GOOD : cmdui::WARN), 255);
+		}
+		// the seats
+		const float sy = y + H - ui.S(60);
+		ui.Text(x + ui.S(18), sy, "SEATS", cmdui::F_DISPLAY, 11, cmdui::MUTED, 255, cmdui::AL_LEFT, 2, true, false);
+		float sx = x + ui.S(78);
+		for (int i = 0; i < v.seats && i < 8; i++)
+		{
+			char k[4];
+			snprintf(k, sizeof(k), "%d", i + 1);
+			sx += kit.Keycap(sx, sy - ui.S(11), k, 22, v.seat[i] == SEAT_MINE ? cmdui::ST_HOT : (v.seat[i] == SEAT_TAKEN ? cmdui::ST_OFF : cmdui::ST_NORMAL), 13) + ui.S(5);
+		}
+		ui.Rect(x + ui.S(18), y + H - ui.S(42), W - ui.S(36), 1, cmdui::LINE, 255);
+		// the keys
+		float kx = x + ui.S(18);
+		const float ky = y + H - ui.S(21);
+		for (int i = 0; i < v.hints; i++)
+		{
+			const float need = ui.TextW(v.hint[i].key, cmdui::F_MONO, 13) + ui.S(18) + ui.TextW(v.hint[i].what, cmdui::F_BODY, 19);
+			if (kx + need > right - ui.S(8))
+				break;
+			kx += kit.Keycap(kx, ky - ui.S(10), v.hint[i].key, 20, cmdui::ST_NORMAL, 13) + ui.S(6);
+			ui.Text(kx, ky, v.hint[i].what, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+			kx += ui.TextW(v.hint[i].what, cmdui::F_BODY, 19) + ui.S(14);
+		}
+		return y;
+	}
+
+	// The sight: the ring and its cross, and where the gun points (gx, gy) while it is still turning.
+	void Sight(bool gun, float gx, float gy, bool on)
+	{
+		const float cx = ui.G().Width() / 2.0f, cy = ui.G().Height() / 2.0f, t = fmaxf(1, ui.S(1.5f)), a = ui.S(7), b = ui.S(20);
+		const cmdui::Rgb c = cmdui::TEXT;
+		ui.Rect(cx - b, cy - t / 2, b - a, t, c, 230);
+		ui.Rect(cx + a, cy - t / 2, b - a, t, c, 230);
+		ui.Rect(cx - t / 2, cy - b, t, b - a, c, 230);
+		ui.Rect(cx - t / 2, cy + a, t, b - a, c, 230);
+		if (!gun)
+			return;
+		const cmdui::Rgb g = on ? cmdui::GOOD : cmdui::ORANGE;
+		const float r = ui.S(11), l = ui.S(6), th = fmaxf(2, ui.S(2));
+		for (int i = 0; i < 4; i++) // four corners
+		{
+			const float sx = (i & 1) ? 1.0f : -1.0f, sy = (i & 2) ? 1.0f : -1.0f;
+			ui.Rect(sx > 0 ? gx + r - l : gx - r, sy > 0 ? gy + r - th : gy - r, l, th, g, 240);
+			ui.Rect(sx > 0 ? gx + r - th : gx - r, sy > 0 ? gy + r - l : gy - r, th, l, g, 240);
+		}
+	}
+
+	void DrawRange(const Range& r)
+	{
+		const cmdui::Rgb c = r.kind == 1 ? cmdui::GOOD : (r.kind == 2 ? cmdui::WARN : cmdui::BAD);
+		const float x = ui.G().Width() / 2.0f + ui.S(76), y = ui.G().Height() / 2.0f - ui.S(52), h = ui.S(r.target[0] ? 78.0f : 52.0f);
+		float w = fmaxf((float)ui.TextW(r.title, cmdui::F_DISPLAY, 13, 1.8f), (float)ui.TextW(r.line, cmdui::F_MONO, 18));
+		if (r.target[0])
+			w = fmaxf(w, (float)ui.TextW(r.target, cmdui::F_BODY, 19));
+		w += ui.S(26);
+		kit.Slab(x, y, w, h, 7, cmdui::BG, 214, &c, 235);
+		ui.Text(x + ui.S(12), y + ui.S(16), r.title, cmdui::F_DISPLAY, 13, c, 255, cmdui::AL_LEFT, 1.8f, true);
+		ui.Text(x + ui.S(12), y + ui.S(37), r.line, cmdui::F_MONO, 18, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		if (r.target[0])
+			ui.Text(x + ui.S(12), y + ui.S(62), r.target, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+	}
+};
+} // namespace h9vehhud

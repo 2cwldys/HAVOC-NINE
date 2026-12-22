@@ -127,6 +127,8 @@ public:
 	// returns true if the target client has been banned
 	// playerIndex is of range 1..maxplayers
 	bool	IsPlayerBlocked(int iPlayerIndex);
+	// H9: whether this player (1 up) is heard now, for the Strategy scoreboard
+	bool	IsPlayerTalking(int iPlayerIndex) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && 0 != m_VoicePlayers[iPlayerIndex - 1]; }
 
 	// returns false if the player can't hear the other client due to game rules (eg. the other team)
 	bool    IsPlayerAudible(int iPlayerIndex);

@@ -41,8 +41,17 @@
 #include <cmath>	  // H9 SCROLL: expf, the eased motion
 #include "voice_status.h"
 #include "vgui_SpectatorPanel.h"
+#include "h9_cmdui_engine.h" // H9 UI v2: the board on a Strategy map
+#include "h9_board_v2.h"
+#include "h9_sthud.h"
+#include "h9_stnote.h"
+#include "h9_stnote_calc.h"
+#include "h9_strategy_calc.h"
+#include "h9_strategy_hud.h"
 
 extern hud_player_info_t g_PlayerInfoList[MAX_PLAYERS_HUD + 1];	   // player info from the engine
+extern int g_iTSPlayerAward[];
+extern bool TS_PlayerSpectating(int idx);
 extern extra_player_info_t g_PlayerExtraInfo[MAX_PLAYERS_HUD + 1]; // additional player info sent directly to the client dll
 team_info_t g_TeamInfo[MAX_TEAMS + 1];
 int g_IsSpectator[MAX_PLAYERS_HUD + 1];
@@ -172,6 +181,7 @@ enum
 };
 #define SB_ICON_ALPHA 200 // of 255: the icon over the picture, never quite opaque
 
+int H9Render_MakeUiTexture(const char* name, int width, int height, const void* rgba); // h9_hands.cpp
 static unsigned char s_PlayerLinked[MAX_PLAYERS_HUD + 1];
 
 int __MsgFunc_H9Link(const char* pszName, int iSize, void* pbuf)
@@ -182,6 +192,15 @@ int __MsgFunc_H9Link(const char* pszName, int iSize, void* pbuf)
 	if (slot > 0 && slot <= MAX_PLAYERS_HUD)
 		s_PlayerLinked[slot] = linked == 2 ? 2 : linked ? 1 : 0;
 	return 1;
+}
+
+// A bot by the server's word (H9Link 2) or by its userinfo: rcbot's say nothing in the userinfo.
+bool H9Board_IsBot(int slot)
+{
+	if (slot < 1 || slot > MAX_PLAYERS_HUD)
+		return false;
+	const char* bot = gEngfuncs.PlayerInfo_ValueForKey(slot, "*bot");
+	return s_PlayerLinked[slot] == 2 || (bot && bot[0] == '1');
 }
 
 // ---- H9 LEVELS ----------------------------------------------------------------------------------
@@ -914,6 +933,7 @@ ScorePanel::ScorePanel(int x, int y, int wide, int tall) : Panel(x, y, wide, tal
 	SchemeHandle_t hTitleScheme = pSchemes->getSchemeHandle("Scoreboard Title Text");
 	Font* tfont = pSchemes->getFont(hTitleScheme);
 
+	m_iHome[0] = x, m_iHome[1] = y, m_iHome[2] = wide, m_iHome[3] = tall; // H9 UI v2
 	setBgColor(0, 0, 0, 96);
 	m_iHighlightRow = -1;
 	m_pRowFont = NULL;
@@ -1153,6 +1173,14 @@ void ScorePanel::Update()
 	if (gHUD.m_Teamplay)
 		SortTeams();
 	BuildBlocks();
+
+	// ---- H9 UI v2: DrawV2 shows them
+	const bool v2 = V2();
+	if (v2 != m_bV2)
+		LayoutV2(v2);
+	if (v2)
+		return;
+	// ---- end H9 UI v2
 
 	// The rows: as many as a column holds at the nominal height, more (and shorter) rows until
 	// every player fits or the rows reach their floor, and past that the "... N more" row.
@@ -2098,6 +2126,309 @@ void ScorePanel::DeathMsg(int killer, int victim)
 }
 
 
+extern bool g_iVisibleMouse; // inputw32.cpp
+
+// ---- H9 UI v2: the board on a Strategy map ----------------------------------------------------------------------------------------------------
+namespace
+{
+struct BoardV2
+{
+	h9board::Model model;
+	h9board::Layout layout;
+	std::vector<h9board::Hit> hits;
+	float shown = -1; // when it was last drawn
+	// the pictures made at their size on the screen; they go with the level
+	struct Tex
+	{
+		int kind, id, size, tex;
+		const void* from; // the pixels it was made of: another player's picture is another one
+	};
+	std::vector<Tex> tex;
+	int gen = -1, made = 0;
+} s_v2;
+
+// A picture brought to size x size: each pixel the mean of what it covers, weighed by its alpha.
+void Shrink(const unsigned char* src, int w, int h, int size, std::vector<unsigned char>& out)
+{
+	out.assign((size_t)size * size * 4, 0);
+	const float sx = (float)w / size, sy = (float)h / size;
+	for (int y = 0; y < size; y++)
+		for (int x = 0; x < size; x++)
+		{
+			const float x0 = x * sx, x1 = (x + 1) * sx, y0 = y * sy, y1 = (y + 1) * sy;
+			float r = 0, g = 0, b = 0, a = 0, area = 0;
+			for (int v = (int)y0; v < h && v < y1; v++)
+				for (int u = (int)x0; u < w && u < x1; u++)
+				{
+					const float k = (V_min(x1, u + 1.0f) - V_max(x0, (float)u)) * (V_min(y1, v + 1.0f) - V_max(y0, (float)v));
+					const unsigned char* p = src + (v * w + u) * 4;
+					r += p[0] * p[3] * k, g += p[1] * p[3] * k, b += p[2] * p[3] * k, a += p[3] * k, area += k;
+				}
+			unsigned char* o = &out[((size_t)y * size + x) * 4];
+			if (a > 0 && area > 0)
+				o[0] = (unsigned char)(r / a + 0.5f), o[1] = (unsigned char)(g / a + 0.5f), o[2] = (unsigned char)(b / a + 0.5f), o[3] = (unsigned char)(a / area + 0.5f);
+		}
+}
+
+int BoardImage(void*, int kind, int id, int size)
+{
+	const unsigned char* px = nullptr;
+	int w = 0, h = 0;
+	if (kind == h9board::IMG_PICTURE)
+	{
+		if (id < 1 || id > MAX_PLAYERS_HUD)
+			return 0;
+		px = g_PlayerAvatars[id].pixels, w = g_PlayerAvatars[id].wide, h = g_PlayerAvatars[id].tall;
+	}
+	else if (kind == h9board::IMG_LEVEL)
+	{
+		if (id < 0 || id >= SB_LEVELS)
+			return 0;
+		if (!s_LevelPictures[id].tried)
+			GetLevelBitmap(id, size); // reads the file
+		px = s_LevelPictures[id].rgba, w = s_LevelPictures[id].wide, h = s_LevelPictures[id].tall;
+	}
+	else if (kind == h9board::IMG_CLASS)
+	{
+		if (!s_bClassSheetTried)
+			LoadClassSheet();
+		if (id < 1 || id > SB_CLASS_FRAMES)
+			return 0;
+		px = s_ClassFrames[id - 1].rgba, w = s_ClassFrames[id - 1].wide, h = s_ClassFrames[id - 1].tall;
+	}
+	else
+	{
+		const int icon = kind == h9board::IMG_BOT ? (int)SB_ICON_BOT : id;
+		if (icon <= SB_ICON_NONE || icon >= SB_ICON_KINDS)
+			return 0;
+		if (!s_LinkIcons[icon].tried)
+		{
+			s_LinkIcons[icon].tried = true;
+			s_LinkIcons[icon].rgba = LoadIconTGA(s_LinkIcons[icon].file, &s_LinkIcons[icon].wide, &s_LinkIcons[icon].tall);
+		}
+		px = s_LinkIcons[icon].rgba, w = s_LinkIcons[icon].wide, h = s_LinkIcons[icon].tall;
+		id = icon;
+	}
+	if (!px || size < 4)
+		return 0;
+	if (s_v2.gen != H9CmdUi_Generation())
+	{
+		s_v2.gen = H9CmdUi_Generation();
+		s_v2.tex.clear();
+	}
+	for (const BoardV2::Tex& t : s_v2.tex)
+		if (t.kind == kind && t.id == id && t.size == size && t.from == px)
+			return t.tex;
+	std::vector<unsigned char> cell;
+	Shrink(px, w, h, size, cell);
+	char name[48];
+	snprintf(name, sizeof(name), "h9board_%d", s_v2.made++);
+	const int tex = H9Render_MakeUiTexture(name, size, size, cell.data());
+	s_v2.tex.push_back({kind, id, size, tex, px});
+	return tex;
+}
+
+// The one player on a row
+void FillBoardRow(h9board::Row& r, int slot, int commander, bool killer)
+{
+	const extra_player_info_t& e = g_PlayerExtraInfo[slot];
+	r.slot = slot;
+	RowName(slot, g_PlayerInfoList[slot].name, r.name, sizeof(r.name));
+	r.score = e.frags, r.kills = e.kills, r.deaths = e.deaths, r.assists = e.assists, r.ping = g_PlayerInfoList[slot].ping;
+	r.livesMax = e.lives_max, r.lives = e.lives_left == SB_LIVES_ENDLESS ? -1 : e.lives_left;
+	r.cls = g_bScoreClass ? e.h9class : 0;
+	r.level = s_PlayerLevel[slot] ? s_PlayerLevel[slot] - 1 : -1;
+	r.bot = H9Board_IsBot(slot);
+	r.link = LinkIconFor(slot);
+	r.me = 0 != g_PlayerInfoList[slot].thisplayer;
+	r.commander = commander == slot;
+	r.killer = killer;
+	r.muted = !r.bot && !r.me && GetClientVoiceMgr()->IsPlayerBlocked(slot);
+	r.talking = GetClientVoiceMgr()->IsPlayerTalking(slot);
+	const int award = g_iTSPlayerAward[slot];
+	r.dead = award == 1;
+	const char* tag = "";
+	r.tagKind = h9board::TAG_GOOD;
+	switch (award)
+	{
+	case 1: tag = "DEAD", r.tagKind = h9board::TAG_DEAD; break;
+	case 2: tag = "3K"; break;
+	case 3: tag = "6K"; break;
+	case 4: tag = "SPEC"; break;
+	case 5: tag = "UNSTOP"; break;
+	case 10: tag = "ONE"; break;
+	default:
+		tag = award == 11 || TS_PlayerSpectating(slot) ? "WAIT" : "";
+		r.tagKind = h9board::TAG_WAIT;
+		break;
+	}
+	snprintf(r.tag, sizeof(r.tag), "%s", tag);
+}
+
+class CHudH9Board : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE | HUD_INTERMISSION;
+		return true;
+	}
+	bool VidInit() override { return true; }
+	bool Draw(float) override
+	{
+		ScorePanel* board = gViewPort ? gViewPort->GetScoreBoard() : nullptr;
+		if (board && board->isVisible())
+			board->DrawV2();
+		return true;
+	}
+};
+CHudH9Board s_BoardHud;
+} // namespace
+
+void H9Board_Init()
+{
+	s_BoardHud.Init();
+	gHUD.AddHudElem(&s_BoardHud);
+}
+
+bool ScorePanel::V2()
+{
+	return H9CmdUi_On() && H9Strategy_OnMap() && gHUD.m_Teamplay && !H9CmdUi_Frame().PlainMode();
+}
+
+void ScorePanel::LayoutV2(bool on)
+{
+	m_bV2 = on;
+	m_flScroll[0] = m_flScroll[1] = m_flScrollTarget[0] = m_flScrollTarget[1] = 0;
+	const int x = on ? 0 : m_iHome[0], y = on ? 0 : m_iHome[1], w = on ? ScreenWidth : m_iHome[2], h = on ? ScreenHeight : m_iHome[3];
+	setBounds(x, y, w, h);
+	m_HitTestPanel.setBounds(0, 0, w, h);
+	setPaintBackgroundEnabled(!on);
+	setPaintBorderEnabled(!on);
+	m_TitleLabel.setVisible(!on);
+	m_TitleInfo.setVisible(!on);
+	m_SpecLabel.setVisible(!on);
+	for (int c = 0; c < SB_NUM_COLUMNS; c++)
+	{
+		m_RowClip[c].setVisible(!on);
+		m_ScrollBar[c].setVisible(false);
+		for (int k = 0; k < SB_NUM_CELLS; k++)
+			m_HeaderLabels[c][k].setVisible(!on);
+	}
+	if (!on)
+		return;
+	m_pCloseButton->setVisible(false);
+	m_iHighlightRow = -1;
+	for (int r = 0; r < SB_NUM_ROWS; r++)
+	{
+		m_Rows[r].kind = ROW_NONE;
+		for (int k = 0; k < SB_NUM_CELLS; k++)
+			m_Cells[r][k].setVisible(false);
+	}
+}
+
+void ScorePanel::DrawV2()
+{
+	if (!m_bV2 || !V2())
+		return;
+	h9board::Model& m = s_v2.model;
+	m = h9board::Model();
+	const h9st::Model& st = H9Strategy_Model();
+	const h9note::Sides& sides = H9StNote_Sides();
+	const h9note::Status& status = H9StNote_Status();
+	// the reinforcements only where the respawns cost tickets
+	const bool pool = g_bScorePool && (status.flags & h9note::S_TICKETS) != 0;
+	int shown = 0;
+	for (int s = 0; s < 2; s++)
+	{
+		h9board::Side& d = m.side[s];
+		d.team = s + 1;
+		snprintf(d.name, sizeof(d.name), "%s", h9st::SideName(st, s + 1));
+		snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s + 1][0] ? st.sideTag[s + 1] : (s ? "SIDE 2" : "SIDE 1"));
+		d.zones = sides.have ? sides.zones[s + 1] : -1;
+		if (pool && g_iScorePoolStart[s + 1] > 0)
+			d.pool = g_iScorePoolLeft[s + 1], d.poolMax = g_iScorePoolStart[s + 1];
+		for (int b = 0; b < m_iNumBlocks; b++)
+		{
+			if (m_Blocks[b].team <= 0 || g_TeamInfo[m_Blocks[b].team].teamnumber != s + 1)
+				continue;
+			for (int i = 0; i < m_Blocks[b].count; i++)
+			{
+				const int slot = m_Blocks[b].players[i];
+				if (!g_PlayerInfoList[slot].name)
+					continue;
+				d.rows.emplace_back();
+				FillBoardRow(d.rows.back(), slot, sides.commander[s + 1], slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);
+				shown++;
+			}
+		}
+	}
+	m.kills = g_bScoreKills, m.assists = g_bScoreAssists, m.lives = g_bScoreLives && !g_bScorePool;
+	size_t at = 0;
+	for (int i = 0; i < m_iNumSpec; i++)
+	{
+		const char* name = g_PlayerInfoList[m_iSpecPlayers[i]].name;
+		if (!name)
+			continue;
+		m.numSpectators++;
+		if (at < sizeof(m.spectators) - 1)
+			at += snprintf(m.spectators + at, sizeof(m.spectators) - at, "%s%s", at ? ", " : "", name);
+	}
+	const char* level = gEngfuncs.pfnGetLevelName();
+	const char* base = level ? strrchr(level, '/') : nullptr;
+	char map[64];
+	snprintf(map, sizeof(map), "%s", base ? base + 1 : (level ? level : ""));
+	if (char* ext = strrchr(map, '.'))
+		*ext = 0;
+	snprintf(m.where, sizeof(m.where), "%s%s%s  /  %d of %d", gViewPort->m_szServerName, gViewPort->m_szServerName[0] ? "  /  " : "", map, shown + m.numSpectators, gEngfuncs.GetMaxClients());
+	m.close = gViewPort->m_pSpectatorPanel && gViewPort->m_pSpectatorPanel->m_menuVisible && !gHUD.m_iIntermission;
+	m.scroll = m_flScroll[0];
+	bool picture = false;
+	m.hover = g_iVisibleMouse && GetClientVoiceMgr()->IsInSquelchMode() ? SlotUnderMouse(&picture) : 0;
+
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	const float under = H9StHud_ObjectiveBottom() + ui.S(8);
+	s_v2.layout = h9board::Build(ui, m, fmaxf(ui.S(90), under));
+	if (m_flScrollTarget[0] > s_v2.layout.scrollMax)
+		m_flScrollTarget[0] = (float)s_v2.layout.scrollMax;
+	h9board::Painter(ui, BoardImage, nullptr, &s_v2.hits).Draw(m, s_v2.layout);
+}
+
+int ScorePanel::SlotUnderMouse(bool* picture)
+{
+	int x = 0, y = 0;
+	getApp()->getCursorPos(x, y);
+	*picture = false;
+	for (const h9board::Hit& h : s_v2.hits)
+		if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h)
+		{
+			*picture = x < h.x + h.picture;
+			return h.slot;
+		}
+	return 0;
+}
+
+// A press while the mouse is free on the board: its close box, or a player's row, which mutes him. A linked player's picture waits for the
+// second click, as on the other board.
+void ScorePanel::PressedV2()
+{
+	int x = 0, y = 0;
+	getApp()->getCursorPos(x, y);
+	if (s_v2.layout.OnClose((float)x, (float)y))
+	{
+		gEngfuncs.pfnClientCmd("-showscores");
+		return;
+	}
+	bool picture = false;
+	const int slot = SlotUnderMouse(&picture);
+	if (slot <= 0 || (picture && OpensProfile(slot)))
+		return;
+	if (g_PlayerInfoList[slot].thisplayer && 0 == gEngfuncs.IsSpectateOnly())
+		return;
+	ToggleMute(slot);
+}
+// ---- end H9 UI v2 -----------------------------------------------------------------------------------------------------------------------------
+
 void ScorePanel::Open()
 {
 	ResetScroll(); // H9 SCROLL: every opening starts at the top
@@ -2177,6 +2508,14 @@ bool ScorePanel::ScrollInput(int dir, bool page)
 {
 	if (!isVisible())
 		return false;
+	if (m_bV2) // both sides' lists together, in rows
+	{
+		if (s_v2.layout.scrollMax <= 0)
+			return false;
+		const float to = m_flScrollTarget[0] + dir * (page ? V_max(1, s_v2.layout.rowsShown - 2) : SB_SCROLL_NOTCH_ROWS);
+		m_flScrollTarget[0] = to < 0 ? 0 : V_min(to, (float)s_v2.layout.scrollMax);
+		return true;
+	}
 
 	int only = -1; // the column under the pointer, when there is a pointer
 	if (g_iVisibleMouse)
@@ -2218,6 +2557,12 @@ void ScorePanel::ScrollThink()
 	if (dt <= 0.0f || dt > 0.1f)
 		dt = 0.016f;
 	const float share = 1.0f - expf(-dt * SB_SCROLL_EASE);
+	if (m_bV2)
+	{
+		const float diff = m_flScrollTarget[0] - m_flScroll[0];
+		m_flScroll[0] = fabsf(diff) < 0.02f ? m_flScrollTarget[0] : m_flScroll[0] + diff * share;
+		return;
+	}
 
 	bool moved = false;
 	for (int c = 0; c < SB_NUM_COLUMNS; c++)
@@ -2255,8 +2600,10 @@ void ScorePanel::mousePressed(MouseCode code, Panel* panel)
 	if (!GetClientVoiceMgr()->IsInSquelchMode())
 	{
 		GetClientVoiceMgr()->StartSquelchMode();
-		m_HitTestPanel.setVisible(false);
+		m_HitTestPanel.setVisible(m_bV2); // H9 UI v2: the board has no cells to press, the panel stays
 	}
+	else if (m_bV2)
+		PressedV2();
 	else if (ProfileSlotAt(panel) > 0)
 	{
 		// H9 PROFILES: a linked player's picture opens their profile on a double-click, and mutes nobody
@@ -2264,42 +2611,45 @@ void ScorePanel::mousePressed(MouseCode code, Panel* panel)
 	else if (m_iHighlightRow >= 0 && m_Rows[m_iHighlightRow].kind == ROW_PLAYER)
 	{
 		// mouse has been pressed, toggle mute state
-		int iPlayer = m_Rows[m_iHighlightRow].index;
-		if (iPlayer > 0)
+		ToggleMute(m_Rows[m_iHighlightRow].index);
+	}
+}
+
+void ScorePanel::ToggleMute(int iPlayer)
+{
+	if (iPlayer <= 0)
+		return;
+	// print text message
+	hud_player_info_t* pl_info = &g_PlayerInfoList[iPlayer];
+
+	if (pl_info && pl_info->name && '\0' != pl_info->name[0])
+	{
+		char string[256];
+		if (GetClientVoiceMgr()->IsPlayerBlocked(iPlayer))
 		{
-			// print text message
-			hud_player_info_t* pl_info = &g_PlayerInfoList[iPlayer];
+			char string1[1024];
 
-			if (pl_info && pl_info->name && '\0' != pl_info->name[0])
-			{
-				char string[256];
-				if (GetClientVoiceMgr()->IsPlayerBlocked(iPlayer))
-				{
-					char string1[1024];
+			// remove mute
+			GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, false);
 
-					// remove mute
-					GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, false);
+			sprintf(string1, CHudTextMessage::BufferedLocaliseTextString("#Unmuted"), pl_info->name);
+			sprintf(string, "%c** %s\n", HUD_PRINTTALK, string1);
 
-					sprintf(string1, CHudTextMessage::BufferedLocaliseTextString("#Unmuted"), pl_info->name);
-					sprintf(string, "%c** %s\n", HUD_PRINTTALK, string1);
+			gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string) + 1, string);
+		}
+		else
+		{
+			char string1[1024];
+			char string2[1024];
 
-					gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string) + 1, string);
-				}
-				else
-				{
-					char string1[1024];
-					char string2[1024];
+			// mute the player
+			GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, true);
 
-					// mute the player
-					GetClientVoiceMgr()->SetPlayerBlockedState(iPlayer, true);
+			sprintf(string1, CHudTextMessage::BufferedLocaliseTextString("#Muted"), pl_info->name);
+			sprintf(string2, "%s", CHudTextMessage::BufferedLocaliseTextString("#No_longer_hear_that_player"));
+			sprintf(string, "%c** %s %s\n", HUD_PRINTTALK, string1, string2);
 
-					sprintf(string1, CHudTextMessage::BufferedLocaliseTextString("#Muted"), pl_info->name);
-					sprintf(string2, "%s", CHudTextMessage::BufferedLocaliseTextString("#No_longer_hear_that_player"));
-					sprintf(string, "%c** %s %s\n", HUD_PRINTTALK, string1, string2);
-
-					gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string) + 1, string);
-				}
-			}
+			gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(string) + 1, string);
 		}
 	}
 }
@@ -2323,7 +2673,9 @@ void ScorePanel::mouseDoublePressed(MouseCode code, Panel* panel)
 {
 	if (gHUD.m_iIntermission || code != MOUSE_LEFT)
 		return;
-	const int slot = ProfileSlotAt(panel);
+	bool picture = false;
+	const int over = m_bV2 ? SlotUnderMouse(&picture) : 0; // H9 UI v2
+	const int slot = m_bV2 ? (picture && OpensProfile(over) ? over : 0) : ProfileSlotAt(panel);
 	if (slot <= 0)
 		return;
 	char cmd[32];
@@ -2334,7 +2686,7 @@ void ScorePanel::mouseDoublePressed(MouseCode code, Panel* panel)
 
 void ScorePanel::cursorMoved(int x, int y, Panel* panel)
 {
-	if (!GetClientVoiceMgr()->IsInSquelchMode())
+	if (m_bV2 || !GetClientVoiceMgr()->IsInSquelchMode())
 		return;
 
 	// The labels report their own coordinates; the cursor's screen position is what the cells

@@ -23,6 +23,8 @@
 #include "h9_stfx.h"           // the Orbital Lance and the pings on the radar and the map
 #include "h9_stfx_draw.h"
 #include "h9_cmdui_engine.h"   // UI v2: H9CmdUi_On, H9CmdUi_Frame
+#include "h9_sthud.h"           // UI v2: the objective cluster
+#include "h9_marker_v2.h"      // UI v2: the zones, nodes and marks over the world
 #include "h9_radar_v2.h"       // UI v2: the radar's octagon frame (client.dll item 252)
 #include "event_api.h"
 #include "pm_defs.h"
@@ -294,7 +296,10 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
 		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
-		pt.NodeMarker(n, sx, sy, MarkerPixels(d, ScreenHeight, true), a, now);
+		if (H9CmdUi_On())
+			v2::MarkerPainter(H9CmdUi_Frame()).Node(n, (float)sx, (float)sy, (float)MarkerPixels(d, ScreenHeight, true), a, now);
+		else
+			pt.NodeMarker(n, sx, sy, MarkerPixels(d, ScreenHeight, true), a, now);
 	}
 	for (int i = 1; i <= MAX_ZONES; i++)
 	{
@@ -308,7 +313,10 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
 		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
-		pt.ZoneMarker(z, sx, sy, MarkerPixels(d, ScreenHeight, false), a, now);
+		if (H9CmdUi_On())
+			v2::MarkerPainter(H9CmdUi_Frame()).Zone(z, (float)sx, (float)sy, (float)MarkerPixels(d, ScreenHeight, false), a, now, topDown ? -1.0f : d);
+		else
+			pt.ZoneMarker(z, sx, sy, MarkerPixels(d, ScreenHeight, false), a, now);
 	}
 }
 
@@ -327,7 +335,10 @@ void DrawMarks(Painter& pt, const float* body)
 		if (sx < -64 || sy < -64 || sx > ScreenWidth + 64 || sy > ScreenHeight + 64)
 			continue;
 		const float dx = k.x - body[0], dy = k.y - body[1];
-		pt.MarkDot(k.kind, sx, sy, h9cmd::MarkDotPixels(ScreenHeight), (int)sqrtf(dx * dx + dy * dy), 1.0f);
+		if (H9CmdUi_On())
+			v2::MarkerPainter(H9CmdUi_Frame()).Mark(k.kind, (float)sx, (float)sy, (float)h9cmd::MarkDotPixels(ScreenHeight), sqrtf(dx * dx + dy * dy));
+		else
+			pt.MarkDot(k.kind, sx, sy, h9cmd::MarkDotPixels(ScreenHeight), (int)sqrtf(dx * dx + dy * dy), 1.0f);
 	}
 }
 
@@ -356,6 +367,7 @@ public:
 		CheckLevel();
 		if (!s_m.on || TSHud_NoHud() || gHUD.m_iIntermission)
 			return true;
+		H9StHud_Objective();
 		const bool radar = RadarOn(), markers = MarkersOn();
 		if (!radar && !markers)
 			return true;
@@ -463,6 +475,14 @@ void H9Strategy_DrawWorld()
 	gEngfuncs.pTriAPI->End();
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 	gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+}
+
+bool H9Strategy_OnMap()
+{
+	if (!s_bInited)
+		return false;
+	CheckLevel();
+	return s_bStMap;
 }
 
 bool H9Strategy_Active()

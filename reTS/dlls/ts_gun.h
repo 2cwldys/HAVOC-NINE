@@ -226,6 +226,7 @@ public:
 	// The original sends WStatus per arsenal slot on change; we diff against this.
 	int m_iClientWStatus[TSW_COUNT];
 	bool m_bWStatusInit = false;
+	int m_iClientReserves[TS_NUM_CALIBERS]; // H9Reserve: the rounds last sent for each caliber (Strategy maps)
 	// gun+0x9e0 — UpdateClientData runs at most every 0.1 s (@0x758e7); Deploy clears it (@0x71064)
 	float m_flNextClientUpdate = 0;
 };

@@ -28,6 +28,8 @@
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_sthud.h" // H9 Strategy: the bar in the command look
+#include "h9_stnote.h" // H9StNote_Live: a ghost being placed shuts it
 #include "h9_buywindow.h" // H9BuyWindow_KeepsMenu
 #include "../dlls/ts_weapon_info.h" // get_weapon_info: names, clip sizes, carry caps
 #include "ms/weaponslots.h" // H9 adventure: keys 1 to 4 are the character's four slots (MSSlots, _msslots)
@@ -115,10 +117,27 @@ static const int s_weaponAkimbo[] = {
 	-1, -1, 8, 16, -1, -1, -1, -1, -1, 10, -1, -1, -1, -1, 30, -1, -1, 37, -1, -1,
 	-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
+// H9Reserve (byte caliber, short rounds): what he carries for each caliber, held or not, from H9's mp.dll on a Strategy map. The bar shows it;
+// until one came only the held weapon's reserve is known (WeaponInfo).
+static short s_iReserve[TS_NUM_CALIBERS];
+
+static int MsgFunc_H9Reserve(const char* pszName, int iSize, void* pbuf)
+{
+	BEGIN_READ(pbuf, iSize);
+	const int cal = READ_BYTE();
+	const int rounds = READ_SHORT();
+	if (cal > 0 && cal < TS_NUM_CALIBERS)
+		s_iReserve[cal] = (short)rounds;
+	return 1;
+}
+
 bool CHudTSWeaponBar::Init()
 {
 	for (int i = 0; i < TSW_COUNT; i++)
 		m_iClip[i] = -1;
+	for (short& r : s_iReserve)
+		r = -1;
+	gEngfuncs.pfnHookUserMsg("H9Reserve", MsgFunc_H9Reserve);
 
 	HOOK_MESSAGE(WStatus);
 	HOOK_MESSAGE(ClipInfo); // 1 byte: the ACTIVE weapon's clip cell (original client hooks it)
@@ -185,6 +204,8 @@ void CHudTSWeaponBar::Think()
 bool CHudTSWeaponBar::VidInit()
 {
 	MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
+	for (short& r : s_iReserve)
+		r = -1;
 	// Load each weapon's HUD icon (the original loads sprites/weapons/<name>.spr).
 	char path[64];
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
@@ -494,7 +515,11 @@ bool CHudTSWeaponBar::Draw(float flTime)
 	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_ALL))
 		return true;
 	if (TSHud_NoHud() || TSHud_PlayerPartsHidden())
+	{
+		if (H9StHud_On()) // Strategy: a death shuts the open bar, so he does not respawn into it
+			CloseSelect();
 		return true;
+	}
 	// Alive and playing with the buy menu up anywhere but its change team level, the weapon bar Draw
 	// closes it (0x1004d42f). A menu a buy window put up (h9_buywindow.cpp) stays while the window is open, and has the top of the
 	// screen: the bar is not drawn over its loadout columns.
@@ -504,8 +529,39 @@ bool CHudTSWeaponBar::Draw(float flTime)
 			return true;
 		gHUD.m_TSBuyMenu.Close();
 	}
+	if (H9StHud_On())
+	{
+		// Strategy's bar (previews ui_v2\\19b): only while the select is open
+		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
+			CloseSelect();
+		if (m_selecting && 0 == gEngfuncs.pDemoAPI->IsPlayingback())
+			DrawStrategyBar();
+		return true;
+	}
 	DrawBar(!m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback());
 	return true;
+}
+
+// The grid's owned weapons column by column in row order, and where the cursor is among them, for Strategy's bar.
+void CHudTSWeaponBar::DrawStrategyBar()
+{
+	static H9StBarCell cells[5][17];
+	int counts[5] = {}, selRow = -1;
+	for (int col = 1; col <= 5; col++)
+	{
+		for (int row = 0; row < 17; row++)
+		{
+			const int t = CellType(row, col);
+			if (t < 0)
+				continue;
+			if (col == m_selCol && row == m_selRow)
+				selRow = counts[col - 1];
+			const int cal = get_weapon_info((tsweapon_t)t)->iCaliber;
+			const int reserve = t == g_iTSActiveWeapon ? gHUD.m_TSAmmo.Reserve() : (cal > 0 && cal < TS_NUM_CALIBERS ? s_iReserve[cal] : -1);
+			cells[col - 1][counts[col - 1]++] = {t, m_iClip[t], reserve};
+		}
+	}
+	H9StHud_Bar(cells, counts, m_selCol - 1, selRow, g_iTSActiveWeapon, m_hIcon);
 }
 
 // client.dll 0x1004e030. Passively the bar draws only for cl_showequipment 1, 2 or 3, every colour
@@ -637,6 +693,8 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 		return 0;
 	if (gHUD.m_TSBuyMenu.IsUp() && !gHUD.m_TSBuyMenu.AtChangeTeam() && H9BuyWindow_KeepsMenu())
 		return 0;
+	if (H9StHud_On())
+		return 0; // Strategy's bar opens at the bottom of the screen
 	const bool passive = !m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback();
 	if (passive)
 	{

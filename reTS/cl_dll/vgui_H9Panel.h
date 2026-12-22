@@ -11,6 +11,7 @@
 #include <VGUI_Color.h>
 
 #include "h9_vgui.h"
+#include "h9_panel_v2.h"
 
 // A built-in art: frame 0 of a sprite as RGBA, and where its text goes, in art pixels.
 struct CH9Art
@@ -60,6 +61,11 @@ public:
 	void SetAlpha(int alpha);                    // 255 opaque
 	void ContentBox(int& x0, int& y0, int& x1, int& y1);
 
+	// H9: the UI v2 look (h9_panel_v2.h). The panels then keep their place and their input and paint nothing themselves; h9_vgui.cpp draws them
+	// from the HUD with DrawV2. A panel is laid out again when it changes.
+	static bool V2() { return s_bV2; }
+	static void SetV2(bool on) { s_bV2 = on; }
+
 	// Never under the cursor, so a click always reaches what is behind it.
 	vgui::Panel* isWithinTraverse(int x, int y) override;
 
@@ -81,6 +87,10 @@ protected:
 	void Frame(int x0, int y0, int x1, int y1, int r, int g, int b, int alpha);
 	void PaintTitleBoxes();
 	bool TitleBoxAt(int box, int& x0, int& y0, int& x1, int& y1);
+
+	void DrawTitleBoxesV2(h9panel::Painter& p);
+	static bool s_bV2;
+	int m_iInX = 14, m_iInY = 10; // the v2 content box's margins
 
 	const CH9Art* m_pArt;
 	int m_iTb = 0, m_iTbRow = 16, m_iTbHot = 0; // the title's boxes, its row's height, the lit box
@@ -140,6 +150,7 @@ public:
 	int RowAt(int mx, int my);
 	void SetRowHot(int key) { m_iRowHot = key; }
 	void SetRowMarked(int key) { m_iRowMarked = key; }
+	void DrawV2(cmdui::Ui& ui);
 
 protected:
 	void paint() override;
@@ -159,6 +170,8 @@ private:
 	bool m_bRolled = false;
 	int m_iFullTall = 0;     // its height rolled down
 	int RolledTall();
+	h9panel::MenuFit m_Fit;
+	void StandAt(int wide, int tall); // the left column of the safe area
 };
 
 // A notice: one to six lines on the banner art, plain, large (a flash) or over a progress bar.
@@ -169,6 +182,7 @@ public:
 	void SetNotice(const H9NoticeDef& def);
 	void Layout(int maxTall); // its size; a banner's scale comes down to keep within maxTall (0: none)
 	const H9NoticeDef& Def() const { return m_Def; }
+	void DrawV2(cmdui::Ui& ui);
 
 protected:
 	void paint() override;
@@ -180,6 +194,7 @@ private:
 	int m_iLines;
 	char m_szLines[6][H9V_NOTICE_LEN]; // the rows as drawn: a line of the text wider than the panel may be takes more than one
 	int m_iLineOf[6];                  // the line of the text each belongs to
+	h9panel::NoticeFit m_Fit;
 };
 
 // A plugin's own panel: labels, built-in images, buttons on number keys and progress bars.
@@ -198,6 +213,7 @@ public:
 	int ButtonAt(int mx, int my);
 	void SetButtonHot(int ctl) { m_iBtnHot = ctl; }
 	void SetButtonMarked(int ctl) { m_iBtnMarked = ctl; }
+	void DrawV2(cmdui::Ui& ui);
 
 protected:
 	void paint() override;

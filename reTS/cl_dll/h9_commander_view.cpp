@@ -23,6 +23,9 @@
 #include "h9_commander_view.h"
 #include "h9_commander_draw.h"
 #include "h9_stfx.h"      // the Orbital Lance: its state for the LANCE button, its ring under the cursor, the strikes on the minimap
+#include "player_info.h"   // g_PlayerInfoList: the picked bots' names
+#include "h9_cmdui_engine.h"
+#include "h9_cmdhud_v2.h"  // the same HUD in the UI v2 look (cl_h9_st_ui 1)
 #include "h9_stfx_draw.h" // and the minimap's mark menu
 
 #include <stdio.h>
@@ -354,6 +357,103 @@ void MeasureFov()
 class CHudH9Commander : public CHudBase
 {
 public:
+	// Strategy's look (h9_cmdhud_v2.h): the same things in the same places on the ground, the HUD round them
+	void DrawV2(Painter& pt, const h9st::Model& radar, const h9fx::Fx& fx, int mx, int my, bool onHud, float now)
+	{
+		const int W = ScreenWidth, H = ScreenHeight;
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		h9cmd::v2::Painter p(ui);
+		const h9cmd::v2::Place at = h9cmd::v2::Lay(ui);
+		cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+		if (s_m.ghost.kind)
+		{
+			float q[4][2], scr[4][2];
+			Corners(s_m.ghost.x, s_m.ghost.y, s_m.ghost.yaw, s_m.ghost.hx, s_m.ghost.hy, q);
+			bool all = true;
+			for (int i = 0; i < 4; i++)
+				all = Project(s_cam, s_tx, s_ty, W, H, V3{q[i][0], q[i][1], s_m.ghost.z + 2}, scr[i][0], scr[i][1]) && all;
+			if (all)
+				p.Ghost(scr, s_m.ghost);
+		}
+		static h9cmd::v2::Card card;
+		card = h9cmd::v2::Card();
+		card.group = s_units.group;
+		for (int i = 0; i < s_units.n; i++)
+		{
+			const AiUnit& u = s_units.units[i];
+			cl_entity_t* e = u.ent > 0 ? gEngfuncs.GetEntityByIndex(u.ent) : nullptr;
+			V3 place = {u.x, u.y, s_cam.z};
+			if (e && local && e->curstate.messagenum == local->curstate.messagenum)
+				place = V3{e->origin[0], e->origin[1], e->origin[2]}; // where the engine has it, when it sends it
+			float sx, sy;
+			if (Project(s_cam, s_tx, s_ty, W, H, place, sx, sy) && sx > -32 && sy > -32 && sx < W + 32 && sy < H + 32)
+				p.Unit(u, sx, sy);
+			if (!u.selected)
+				continue;
+			card.units++;
+			card.bots += u.kind == AI_BOT ? 1 : 0;
+			if (card.shown < 8)
+			{
+				h9cmd::v2::UnitCard& c = card.unit[card.shown++];
+				const char* name = nullptr;
+				if (u.kind == AI_BOT && u.ent >= 1 && u.ent <= MAX_PLAYERS_HUD)
+				{
+					gEngfuncs.pfnGetPlayerInfo(u.ent, &g_PlayerInfoList[u.ent]);
+					name = g_PlayerInfoList[u.ent].name;
+				}
+				snprintf(c.name, sizeof(c.name), "%s", name && name[0] ? name : (u.kind == AI_BOT ? "Bot" : "Soldier"));
+				c.what = h9cmd::v2::OrderWord(u.order);
+			}
+		}
+		if (s_bDrag && (s_iPrevButtons & 1) && IsDrag(s_iDragX, s_iDragY, mx, my))
+			p.SelBox(s_iDragX, s_iDragY, mx, my);
+		if (s_iSel >= radar.nBuildings)
+			s_iSel = -1;
+		if (s_iSel >= 0)
+		{
+			const h9st::Building& b = radar.buildings[s_iSel];
+			V3 place = {b.x, b.y, s_cam.z}, g;
+			if (s_bBox && TraceWorld(V3{b.x, b.y, s_box.maxs[2] - 8}, V3{b.x, b.y, s_box.mins[2]}, g))
+				place = g;
+			float sx, sy;
+			if (Project(s_cam, s_tx, s_ty, W, H, place, sx, sy))
+				p.Selected(sx, sy);
+		}
+		p.Top(s_m, at.l.top);
+		// the minimap: the radar's own drawing in the octagon, the camera's patch of ground on it
+		const h9st::View v = MiniView(radar, s_box, s_m.truck);
+		float quad[4][2];
+		GroundQuad(s_cam, s_tx, s_ty, W, H, s_cam.z, quad);
+		p.MiniBack(at);
+		pt.look.framed = true;
+		Hud hud(pt, at.l);
+		hud.Minimap(radar, v, quad, now);
+		h9fx::DrawOnRadar(pt, fx, v, at.l.mini, now);
+		hud.MinimapUnits(s_units, v);
+		p.MiniFront(at);
+		char lanceWord[12];
+		h9fx::StateWord(fx.st, now, lanceWord, sizeof(lanceWord));
+		const bool lanceReady = h9fx::Ready(fx.st, now);
+		p.Buttons(at, ButtonAt(at.l, mx, my), ActiveButton(), (s_m.flags & VIEW_BUILD) != 0, lanceReady ? "" : lanceWord, lanceReady);
+		const InfoRows rows = InfoFor(s_m, radar, s_units, s_iTool, s_iMarkKind, s_iSel, h9st::Rgb{242, 232, 247}, h9st::Rgb{154, 134, 168});
+		p.Info(at.l.info, rows, s_m.ghost.kind || s_iTool != TOOL_NONE ? h9cmd::v2::Card() : card);
+		if (!onHud && !s_m.ghost.kind)
+		{
+			if (s_iTool == TOOL_MARK)
+				p.CursorTag(mx, my, MarkName(s_iMarkKind), h9cmd::v2::Col(h9st::MarkColour(s_iMarkKind)));
+			else if (s_iTool == TOOL_RAZE)
+				p.CursorTag(mx, my, "RAZE", cmdui::WARN);
+			else if (s_iTool == TOOL_LANCE)
+				p.CursorTag(mx, my, "ORBITAL LANCE", cmdui::BAD);
+		}
+		if (s_menu.open)
+		{
+			s_menu.hover = h9fx::MenuItemAt(s_menu, mx, my);
+			p.Marks(s_menu);
+		}
+		p.HurtEdge(s_flHurtUntil > now ? (s_flHurtUntil - now) / HURT_TIME : 0.0f);
+	}
+
 	bool Init() override
 	{
 		m_iFlags |= HUD_ACTIVE;
@@ -385,7 +485,8 @@ public:
 		MeasureFov();
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
-		const h9cmd::Layout l = Lay(W, H);
+		const bool ui2 = H9CmdUi_On();
+		const h9cmd::Layout l = ui2 ? h9cmd::v2::Lay(H9CmdUi_Frame()).l : Lay(W, H);
 		const bool onHud = OnHud(l, mx, my);
 		s_bPick = !onHud && PickAt((float)mx, (float)my, s_pick);
 		SendCam(now);
@@ -414,6 +515,12 @@ public:
 			H9StFx_Preview(true, s_pick.x, s_pick.y, s_pick.z, (float)(fx.st.ring > 0 ? fx.st.ring : 592));
 		else
 			H9StFx_Preview(false, 0, 0, 0, 0);
+
+		if (ui2)
+		{
+			DrawV2(pt, radar, fx, mx, my, onHud, now);
+			return true;
+		}
 
 		// the ghost's footprint where the server has it, in its verdict's colour
 		if (s_m.ghost.kind)
@@ -619,7 +726,7 @@ void H9Commander_HandleMouse(int buttons)
 	int wx, wy, ww, wh;
 	if (H9Vgui_MenuWindow(wx, wy, ww, wh) && mx >= wx && mx < wx + ww && my >= wy && my < wy + wh)
 		return; // the server's menu panel has it
-	const h9cmd::Layout l = Lay(ScreenWidth, ScreenHeight);
+	const h9cmd::Layout l = H9CmdUi_On() ? h9cmd::v2::Lay(H9CmdUi_Frame()).l : Lay(ScreenWidth, ScreenHeight);
 	const h9st::Model& radar = Radar();
 	const float now = gEngfuncs.GetClientTime();
 	const int dx = mx - l.mini.cx, dy = my - l.mini.cy;
@@ -883,6 +990,11 @@ bool H9Commander_KeyInput(bool down, int keynum, const char* binding)
 		PressButton(BTN_BUILD);
 		return true;
 	case 'r':
+		if (s_m.ghost.kind && H9CmdUi_On()) // the ghost in hand turns
+		{
+			Send("st_cmd_turn 15");
+			return true;
+		}
 		PressButton(BTN_RESEARCH);
 		return true;
 	case 'x':

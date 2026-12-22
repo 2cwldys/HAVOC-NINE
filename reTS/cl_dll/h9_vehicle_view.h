@@ -15,6 +15,8 @@ void H9Veh_VidInit(); // a map change: out of any seat, the sprites looked up ag
 
 // He is in a vehicle's seat now.
 bool H9Veh_InSeat();
+// "Gunner / Artillery" of the seat he sits in; false in none.
+bool H9Veh_SeatTitle(char* out, int cap);
 
 // From V_CalcRefdef after the normal refdef: his seat's eye (or the chase camera) and his own view angles, the screen's shake kept.
 void H9Veh_ApplyCamera(struct ref_params_s* pparams);

@@ -254,7 +254,7 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 			pen += g.adv + (p[1] ? at->Kern(p[0], p[1]) + tr : 0.0f);
 		}
 		if (!buf.empty())
-			gfx.Tris(at->tex, buf.data(), (int)buf.size(), false);
+			Emit(at->tex, buf.data(), (int)buf.size(), false);
 	}
 	return (int)(x + w);
 }

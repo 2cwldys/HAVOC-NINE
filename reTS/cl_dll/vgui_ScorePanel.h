@@ -406,6 +406,12 @@ private:
 	void PlaceClips();
 	void PlaceScrollBars();
 	// ---- end H9 SCROLL
+	bool m_bV2 = false; // the panel is laid out for it
+	int m_iHome[4];     // its own place
+	void LayoutV2(bool on);
+	void PressedV2();
+	int SlotUnderMouse(bool* picture);
+	void ToggleMute(int player);
 	int m_iSpecPlayers[MAX_PLAYERS_HUD];
 	int m_iNumSpec;
 
@@ -451,6 +457,11 @@ public:
 	void ScrollThink();					  // every frame while the board is up: the eased motion
 	void ResetScroll();
 	// ---- end H9 SCROLL
+
+	// ---- H9 UI v2: on a Strategy map the board is drawn from the HUD in the command look (h9_board_v2.h), this panel empty and full screen
+	// under it, for the mouse, the wheel and the voice's mute
+	bool V2();
+	void DrawV2();
 
 	// InputSignal overrides.
 public:

@@ -257,7 +257,7 @@ new g_cv_guards, g_cv_guards_max, g_cv_guard_cost;
 new g_ghost[SB_SLOTS];
 new g_gkind[SB_SLOTS];
 new g_gturn[SB_SLOTS];
-new bool:g_gclick[SB_SLOTS];      // a sentry's ghost placed by the mouse, no menu (place_menu): left click places, right click or reload turns, E cancels
+new bool:g_gclick[SB_SLOTS];      // a ghost placed by the mouse (place_start): left click places, right click or reload turns, E cancels
 new g_gmiss[SB_SLOTS];             // of those buttons, the ones the last command came without (fw_cmdstart)
 new g_gheld[SB_SLOTS];             // of those presses, the ones still held: kept from the game until he lets go, also once the ghost is gone
 new g_gbtn[SB_SLOTS];              // his buttons at the last command while such a ghost stands (a press is a button new since)
@@ -305,7 +305,7 @@ new g_pr_skin[SB_PROP_MAX];
 new g_pr_body[SB_PROP_MAX];
 new Float:g_pr_scale[SB_PROP_MAX];
 
-new g_menu_build, g_menu_place, g_menu_raze;
+new g_menu_build, g_menu_raze;
 
 new const g_reason[ST_PLACE_COUNT][] = {
 	"It can stand here.", "No room here.", "No floor here.", "The ground is too steep.", "The ground is too uneven.",
@@ -516,15 +516,13 @@ public plugin_init()
 	register_clcmd("st_truck_deploy", "cmd_deploy");
 
 	g_menu_build = register_menuid("ST Build");
-	g_menu_place = register_menuid("ST Place");
 	g_menu_raze = register_menuid("ST Raze");
 	register_menucmd(g_menu_build, 1023, "menu_build");
-	register_menucmd(g_menu_place, 1023, "menu_place");
 	register_menucmd(g_menu_raze, 1023, "menu_raze");
 	register_menucmd(register_menuid("ST Research"), 1023, "menu_research");
 	register_menucmd(register_menuid("ST More"), 1023, "menu_more");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
-	register_forward(FM_CmdStart, "fw_cmdstart", 0);   // a sentry's ghost placed by the mouse (place_menu); one check a command otherwise
+	register_forward(FM_CmdStart, "fw_cmdstart", 0);   // a ghost placed by the mouse (place_start); one check a command otherwise
 
 	RegisterHam(Ham_TakeDamage, "func_breakable", "fw_damage", 0);
 	if (g_strategy_map)
@@ -3134,7 +3132,7 @@ ghosts_tick()
 			new text[96];
 			if (g_gclick[id] && g_gwhy[id] == ST_PLACE_OK)
 			{
-				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
+				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn  E: put away", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
 			}
 			else
 			{
@@ -3466,7 +3464,7 @@ kit_command(id, kind)
 		return PLUGIN_HANDLED;
 	}
 	ghost_on(id, kind);
-	place_menu(id);
+	place_start(id);
 	return PLUGIN_HANDLED;
 }
 
@@ -3841,8 +3839,8 @@ public cmd_build(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	// the commander's Build tab of the Strategy window where the game draws it; an Engineer keeps the kit's menu of defences
-	if (!(st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD)))
+	// the Strategy window's Build tab where the game draws it: the commander's, and an Engineer's with the defences alone
+	if (!((st_is_commander(id) || (is_engineer(id) && is_user_alive(id))) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD)))
 	{
 		open_menu(id);
 	}
@@ -3871,9 +3869,9 @@ public nat_build_menu(plugin, params)
 	{
 		return 0;
 	}
-	if (st_is_commander(id) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD))
+	if ((st_is_commander(id) || (is_engineer(id) && is_user_alive(id))) && st_menu_live() && st_menu_open(id, ST_TAB_BUILD))
 	{
-		return 1;   // the commander's kit opens the Strategy window's Build tab where the game draws it
+		return 1;   // the kit opens the Strategy window's Build tab where the game draws it
 	}
 	return open_menu(id);
 }
@@ -4182,7 +4180,7 @@ public menu_build(id, item)
 	else if (what > 0 && may_place(id, what))
 	{
 		ghost_on(id, what);
-		place_menu(id);
+		place_start(id);
 	}
 	return PLUGIN_HANDLED;
 }
@@ -4257,23 +4255,15 @@ public menu_more(id, item)
 	return PLUGIN_HANDLED;
 }
 
-place_menu(id)
+/// A ghost stands in the world: the mouse places it (fw_cmdstart), no menu; the line under the crosshair says the cost and whether it
+/// may stand there. The top-down view places with its own cursor (st_command).
+place_start(id)
 {
-	// The sentry (owner, 2026-12-21): no text menu: the mouse places it (sentry_keys), the hint line under the crosshair says the cost and
-	// whether it may stand there. The top-down view keeps its own placing.
-	if (g_gkind[id] == ST_KIND_SENTRY && !g_rts[id])
-	{
-		g_gclick[id] = true;
-		g_gbtn[id] = pev(id, pev_button);   // a press held as it comes out does not place it at once
-		return;
-	}
-	// st-window: fallback -- the placing keys while a ghost stands in the world: the window is closed for it (st_menu_close before every ghost_on)
-	new text[256];
-	formatex(text, charsmax(text), "\yPlace: %s (%d cr)^n^n\w1. Place it here^n2. Turn left^n3. Turn right^n^n0. Cancel", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
-	h9vgui_show_menu(id, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9), text, -1, "ST Place", "stb.place", "Place");
+	g_gclick[id] = !g_rts[id];
+	g_gbtn[id] = pev(id, pev_button);   // a press held as it comes out does not place it at once
 }
 
-/// A sentry's ghost: left click places it, right click or reload turns it 15 degrees, E puts it away. Those presses go no further (no shot).
+/// A ghost on foot: left click places it, right click or reload turns it 15 degrees, E puts it away. Those presses go no further (no shot).
 public fw_cmdstart(id, uc, seed)
 {
 	if (id < 1 || id >= SB_SLOTS || (!g_gclick[id] && !g_gheld[id]))
@@ -4297,8 +4287,11 @@ public fw_cmdstart(id, uc, seed)
 	}
 	if ((btn & IN_ATTACK) && !(old & IN_ATTACK))
 	{
-		place_now(id);
-		ghost_off(id);
+		// refused (the message says why): it stays out; barricades go one after another
+		if (place_now(id) == ST_PLACE_OK && !St_KindBarricade(g_gkind[id]))
+		{
+			ghost_off(id);
+		}
 	}
 	else if (((btn & IN_ATTACK2) && !(old & IN_ATTACK2)) || ((btn & IN_RELOAD) && !(old & IN_RELOAD)))
 	{
@@ -4306,51 +4299,13 @@ public fw_cmdstart(id, uc, seed)
 	}
 	else if ((btn & IN_USE) && !(old & IN_USE))
 	{
+		new kind = g_gkind[id];
 		ghost_off(id);
-		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL, 0, "Sentry", "", "Put away: .turret (or the construction kit) takes it out again.");
+		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL, 0, g_kname[kind], "", "Put away. The construction kit (.build) takes it out again.");
 	}
 	g_gheld[id] = btn & (IN_ATTACK | IN_ATTACK2 | IN_RELOAD | IN_USE);
 	set_uc(uc, UC_Buttons, raw & ~g_gheld[id]);
 	return FMRES_HANDLED;
-}
-
-public menu_place(id, item)
-{
-	if (!active() || !g_ghost[id])
-	{
-		return PLUGIN_HANDLED;
-	}
-	switch (item)
-	{
-		case 0:
-		{
-			new kind = g_gkind[id];
-			place_now(id);
-			if (St_KindBarricade(kind) && g_ghost[id])
-			{
-				place_menu(id);   // barricades go one after another
-			}
-			else
-			{
-				ghost_off(id);
-			}
-		}
-		case 1:
-		{
-			g_gturn[id] += 15;
-			place_menu(id);
-		}
-		case 2:
-		{
-			g_gturn[id] -= 15;
-			place_menu(id);
-		}
-		default:
-		{
-			ghost_off(id);
-		}
-	}
-	return PLUGIN_HANDLED;
 }
 
 ask_raze(id)
@@ -4958,7 +4913,8 @@ menu_kind_row(id, kind)
 
 public st_menu_build(id, tab, page)
 {
-	if (!active() || !st_is_commander(id))
+	new bool:cmdr = st_is_commander(id);
+	if (!active() || (!cmdr && !(tab == ST_TAB_BUILD && is_engineer(id))))
 	{
 		return;
 	}
@@ -4966,9 +4922,16 @@ public st_menu_build(id, tab, page)
 	new note[34];
 	if (tab == ST_TAB_BUILD)
 	{
-		if (page == 1)
+		if (page == 1 || !cmdr)
 		{
-			new const defs[] = { ST_KIND_TOWER, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
+			if (!cmdr)
+			{
+				new frames, bars;
+				side_counts(side, ST_KIND_BARRACKS, frames, bars);
+				formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
+				st_menu_row(STM_HEAD, "Defences", note);
+			}
+			new const defs[] = { ST_KIND_TOWER, ST_KIND_SENTRY, ST_KIND_PAD, ST_KIND_SANDBAGS, ST_KIND_BARRIER, ST_KIND_HEDGEHOG, ST_KIND_SCRAPWALL };
 			for (new i = 0; i < sizeof defs; i++)
 			{
 				menu_kind_row(id, defs[i]);
@@ -4985,7 +4948,7 @@ public st_menu_build(id, tab, page)
 			menu_kind_row(id, base[i]);
 		}
 		formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
-		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower and the barricades: an Engineer places them too.", "defs");
+		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower, sentries and the barricades: an Engineer places them too.", "defs");
 		// the truck: deploy and pack up (8.8)
 		new ent = g_truck_veh[side];
 		if (ent && truck_standing(side))
@@ -5151,7 +5114,10 @@ public st_menu_do(id, tab, page, ent, const action[])
 	}
 	if (equal(action, "truck"))
 	{
-		truck_toggle(id);
+		if (st_is_commander(id))
+		{
+			truck_toggle(id);
+		}
 		return;
 	}
 	if (action[0] == 'b')
@@ -5170,7 +5136,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 		}
 		st_menu_close(id);   // the world is his now: the ghost stands at his aim, or under his cursor in the command view
 		ghost_on(id, kind);
-		place_menu(id);
+		place_start(id);
 		return;
 	}
 	if (action[0] == 'r' && action[1] == 'c')
@@ -5363,7 +5329,7 @@ menu_ctx_do(id, ent, const action[])
 		}
 		st_menu_close(id);
 		ghost_on(id, ST_KIND_REFINERY);
-		place_menu(id);
+		place_start(id);
 		return;
 	}
 	if (action[0] == 'z')

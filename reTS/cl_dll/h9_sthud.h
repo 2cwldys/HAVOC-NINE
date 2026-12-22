@@ -1,0 +1,27 @@
+// ---- H9 Strategy: the in-fight HUD clusters in the game (h9_sthud_v2.h draws them) ----------------------------------------------------------
+// On a Strategy map with cl_h9_st_ui 1 the vitals, the weapon, the weapon bar and the objective cluster are drawn in the command look, in place of
+// TS's boxes at the bottom, TS's select bar at the top, the match bar and the wave notice (h9_vgui.cpp asks H9StHud_ObjectiveShown).
+#pragma once
+
+// True while Strategy's clusters stand in for TS's boxes.
+bool H9StHud_On();
+// The map's name as the player reads it: "rustwater" for h9_st_rustwater.
+void H9StHud_MapName(char* out, size_t cap);
+// From CHudTSStatus::Draw, CHudTSAmmo::Draw and CHudTSWeaponBar::Draw, past their own tests of what may be drawn.
+void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash);
+void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const char* ammo, int equipped, int active, float melee);
+struct H9StBarCell
+{
+	int type, clip, reserve;
+};
+void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
+// From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
+void H9StHud_Objective();
+// Whether the objective cluster shows (this frame or the last), and the y under it.
+bool H9StHud_ObjectiveShown();
+int H9StHud_ObjectiveBottom();
+// A side's vote (h9_vote_v2.h): its message, and F1 to F4 while its strip shows (true: the key was its).
+bool H9StHud_VoteMsg(const void* buf, int size);
+bool H9StHud_VoteKey(bool down, int keynum);
+// Its rectangle, for what must stand clear of it; false while it does not show.
+bool H9StHud_ObjectiveRect(int& x, int& y, int& w, int& h);

@@ -111,6 +111,11 @@ cmdui::Ui& H9CmdUi_Frame()
 	return *s_ui;
 }
 
+int H9CmdUi_Generation()
+{
+	return s_gfx.gen;
+}
+
 void H9CmdUi_Reset()
 {
 	s_gfx.white = 0;

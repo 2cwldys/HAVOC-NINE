@@ -17,6 +17,8 @@ void H9Strategy_DrawWorld();
 
 // True while the server has said this map plays Strategy (its HELLO) on an h9_st_ map: the team chat window, the fair haze.
 bool H9Strategy_Active();
+// True on an h9_st_ map, before its HELLO too (the side menu may come first).
+bool H9Strategy_OnMap();
 
 // The x the kill feed's notices end at: left of the radar while it is drawn, else the screen's width (death.cpp).
 int H9Strategy_FeedRight();

@@ -35,6 +35,7 @@
 
 #include <stdio.h>
 #include "h9_vgui.h" // H9Look_HideTeamDots
+#include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "h9_racehud.h" // H9: H9RaceHud_Driving
 
 extern "C" int CL_IsThirdPerson();
@@ -284,6 +285,12 @@ bool CHudTSStatus::Draw(float flTime)
 	TS_AimNames();
 	if (TSHud_RealHud())
 		return true;
+
+	if (H9StHud_On())
+	{
+		H9StHud_Vitals(m_iHealth, m_iArmor, m_iState, m_iSpace, m_iCash);
+		return true;
+	}
 
 	// client.dll 0x1004a3e0, fixed pixels (only y follows the screen height). The boxes use the full HUD
 	// colour at alpha 0x0f, their contents half of it, (195, 45, 45) when low.

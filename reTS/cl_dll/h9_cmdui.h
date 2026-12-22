@@ -160,6 +160,7 @@ public:
 			s = 0.5f;
 		now = time;
 		plain = gfx.Plain();
+		fade = 1.0f;
 	}
 	float S(float v) const { return v * s; }
 	int Si(float v) const { return (int)floorf(v * s + 0.5f); }
@@ -167,6 +168,8 @@ public:
 	float Scale() const { return s; }
 	float Now() const { return now; }
 	bool PlainMode() const { return plain; }
+	// what is drawn until the next Fade is at this part of its alpha (a notice coming up or going); Begin sets it to all of it
+	void Fade(float f) { fade = f < 0 ? 0 : (f > 1 ? 1 : f); }
 	Gfx& G() { return gfx; }
 
 	// ---- shapes -----------------------------------------------------------------------------------------------------------------------
@@ -181,7 +184,7 @@ public:
 		}
 		Vtx v[6];
 		Quad(v, x, y, x + w, y, x + w, y + h, x, y + h, c, a, c, a, c, a, c, a);
-		gfx.Tris(0, v, 6, false);
+		Emit(0, v, 6, false);
 	}
 	// a quad whose colour and alpha go from one edge to the other (top to bottom, or left to right)
 	void Grad(float x, float y, float w, float h, Rgb c0, int a0, Rgb c1, int a1, bool horizontal = false)
@@ -198,7 +201,7 @@ public:
 			Quad(v, x, y, x + w, y, x + w, y + h, x, y + h, c0, a0, c1, a1, c1, a1, c0, a0);
 		else
 			Quad(v, x, y, x + w, y, x + w, y + h, x, y + h, c0, a0, c0, a0, c1, a1, c1, a1);
-		gfx.Tris(0, v, 6, false);
+		Emit(0, v, 6, false);
 	}
 	// a convex shape, filled, its edge feathered over one pixel. With c1 it is a top-to-bottom gradient from c0 to c1.
 	void Poly(const Pt* p, int n, Rgb c, int a, const Rgb* c1 = nullptr, int a1 = -1)
@@ -261,7 +264,7 @@ public:
 			Pt n2 = Normal(B, C, wind);
 			Push(B.x, B.y, bc, ba), Push(B.x + nrm.x * f, B.y + nrm.y * f, bc, 0), Push(B.x + n2.x * f, B.y + n2.y * f, bc, 0);
 		}
-		gfx.Tris(0, buf.data(), (int)buf.size(), false);
+		Emit(0, buf.data(), (int)buf.size(), false);
 	}
 	// a stroke along points, w pixels wide, feathered; closed joins the last to the first
 	void Stroke(const Pt* p, int n, float w, Rgb c, int a, bool closed = false, bool add = false)
@@ -300,7 +303,7 @@ public:
 			PushQuad(ax + nx * h, ay + ny * h, c, a, bx + nx * h, by + ny * h, c, a, bx + nx * (h + 1), by + ny * (h + 1), c, 0, ax + nx * (h + 1), ay + ny * (h + 1), c, 0);
 			PushQuad(ax - nx * h, ay - ny * h, c, a, bx - nx * h, by - ny * h, c, a, bx - nx * (h + 1), by - ny * (h + 1), c, 0, ax - nx * (h + 1), ay - ny * (h + 1), c, 0);
 		}
-		gfx.Tris(0, buf.data(), (int)buf.size(), add);
+		Emit(0, buf.data(), (int)buf.size(), add);
 	}
 	void Line(float x0, float y0, float x1, float y1, float w, Rgb c, int a)
 	{
@@ -337,7 +340,7 @@ public:
 				Push(B.x, B.y, c, a), Push(B.x + d0.x / l0 * r, B.y + d0.y / l0 * r, c, 0), Push(B.x + d1.x / l1 * r, B.y + d1.y / l1 * r, c, 0);
 			}
 		}
-		gfx.Tris(0, buf.data(), (int)buf.size(), true);
+		Emit(0, buf.data(), (int)buf.size(), true);
 	}
 	void Circle(float cx, float cy, float r, Rgb c, int a)
 	{
@@ -396,10 +399,18 @@ private:
 	float s = 1.0f;
 	float now = 0.0f;
 	bool plain = false;
+	float fade = 1.0f;
 	std::vector<Vtx> buf;
 	std::vector<Atlas*> atlases;
 	bool missing[F_COUNT] = {};
 
+	void Emit(int tex, Vtx* v, int n, bool add)
+	{
+		if (fade < 1.0f)
+			for (int i = 0; i < n; i++)
+				v[i].a = (uint8_t)(v[i].a * fade);
+		gfx.Tris(tex, v, n, add);
+	}
 	void Push(float x, float y, Rgb c, int a)
 	{
 		buf.push_back({x, y, 0.0f, 0.0f, c.r, c.g, c.b, (uint8_t)(a < 0 ? 0 : (a > 255 ? 255 : a))});

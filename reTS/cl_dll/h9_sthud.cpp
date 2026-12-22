@@ -1,0 +1,251 @@
+// ---- H9 Strategy: the in-fight HUD clusters in the game (h9_sthud.h) --------------------------------------------------------------------------
+#include "hud.h"
+#include "cl_util.h"
+#include "triangleapi.h"
+#include "keydefs.h"
+#include "ts_hud.h"
+#include "vgui_TeamFortressViewport.h"
+#include "h9_cmdui_engine.h"
+#include "h9_commander_view.h" // H9Commander_IsUp: his view has its own strip
+#include "h9_strategy_hud.h"
+#include "h9_sthud.h"
+#include "h9_sthud_v2.h"
+#include "h9_vote_v2.h"
+#include "h9_vehicle_view.h"   // H9Veh_InSeat
+#include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
+#include "../dlls/ts_weapon_info.h"
+#include "ms/weaponslots.h"    // MSSlots_HeldName
+
+#include <stdio.h>
+#include <string.h>
+
+namespace
+{
+float s_flShown = -1.0f; // when the objective cluster was last drawn
+int s_x, s_y, s_w, s_h;
+h9vote::Vote s_vote; // his side's vote, once a second while one stands
+float s_flVoteShown = -1.0f;
+int s_voteBottom;
+
+bool Since(float at)
+{
+	return at >= 0.0f && gHUD.m_flTime >= at && gHUD.m_flTime - at < 0.25f;
+}
+void DrawVote(float y)
+{
+	if (!H9StHud_On() || !s_vote.Shown(gHUD.m_flTime) || (gViewPort && gViewPort->IsScoreBoardVisible()))
+		return;
+	s_voteBottom = (int)h9vote::Painter(H9CmdUi_Frame()).Draw(s_vote, gHUD.m_flTime, y);
+	s_flVoteShown = gHUD.m_flTime;
+}
+
+const h9note::Status* FreshStatus()
+{
+	const h9note::Status& s = H9StNote_Status();
+	return s.Shown(gHUD.m_flTime) ? &s : nullptr;
+}
+
+const char* WeaponName(int type)
+{
+	const char* held = MSSlots_HeldName(type);
+	return held ? held : (type == TSW_MELEE ? "Kung fu" : get_weapon_info((tsweapon_t)type)->pszName);
+}
+
+// a weapon's sprite scaled into a box, added in a colour as TS draws it
+void Picture(void* ctx, int type, float cx, float cy, float w, float h, cmdui::Rgb c, int a)
+{
+	const HSPRITE* icons = (const HSPRITE*)ctx;
+	if (type < 0 || type >= TSW_COUNT || !icons[type])
+		return;
+	struct model_s* spr = (struct model_s*)gEngfuncs.GetSpritePointer(icons[type]);
+	triangleapi_s* tri = gEngfuncs.pTriAPI;
+	if (!spr || 0 == tri->SpriteTexture(spr, 0))
+		return;
+	const float k = a / 255.0f / 255.0f;
+	static const float uv[4][2] = {{0, 1}, {0, 0}, {1, 0}, {1, 1}};
+	const float v[4][2] = {{cx - w / 2, cy + h / 2}, {cx - w / 2, cy - h / 2}, {cx + w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}};
+	tri->CullFace(TRI_NONE);
+	tri->RenderMode(kRenderTransAdd);
+	tri->Begin(TRI_QUADS);
+	tri->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+	for (int i = 0; i < 4; i++)
+	{
+		tri->TexCoord2f(uv[i][0], uv[i][1]);
+		tri->Vertex3f(v[i][0], v[i][1], 0);
+	}
+	tri->End();
+	tri->RenderMode(kRenderNormal);
+	tri->CullFace(TRI_FRONT);
+}
+} // namespace
+
+bool H9StHud_On()
+{
+	return H9CmdUi_On() && H9Strategy_Active();
+}
+
+void H9StHud_MapName(char* out, size_t cap)
+{
+	const char* level = gEngfuncs.pfnGetLevelName();
+	const char* base = level ? strrchr(level, '/') : nullptr;
+	base = base ? base + 1 : (level ? level : "");
+	snprintf(out, cap, "%s", 0 == strncmp(base, "h9_st_", 6) ? base + 6 : base);
+	if (char* dot = strrchr(out, '.'))
+		*dot = 0;
+}
+
+void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
+{
+	const h9st::Model& m = H9Strategy_Model();
+	const h9note::Status* s = FreshStatus();
+	h9sthud::Vitals v;
+	v.hp = health;
+	v.armour = armour;
+	v.stance = stance;
+	v.side = s ? s->side : m.side;
+	v.tag = h9st::SideTag(m, v.side);
+	v.cls = s && s->ext ? s->cls : 0;
+	char seat[64];
+	if (H9Veh_SeatTitle(seat, sizeof(seat)))
+	{
+		for (char* c = seat; *c; c++)
+			if (*c >= 'a' && *c <= 'z')
+				*c -= 32;
+		v.seat = seat;
+	}
+	v.haveCredits = v.side >= 1 && v.side <= 2;
+	v.credits = s ? s->pool : cash;
+	v.haveIncome = s && s->ext;
+	v.income = s ? s->income : 0;
+	v.slots = freeSlots < 255 ? freeSlots : -1;
+	h9sthud::HudPainter(H9CmdUi_Frame()).DrawVitals(v);
+}
+
+void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const char* ammo, int equipped, int active, float melee)
+{
+	if (H9Veh_InSeat()) // the vehicle's cluster stands there (h9_vehicle_view.cpp)
+		return;
+	const s_weapon_info* wi = get_weapon_info((tsweapon_t)type);
+	h9sthud::Weapon w;
+	w.name = WeaponName(type);
+	w.gun = type != TSW_MELEE && wi->iCaliber != 0;
+	w.clip = clip;
+	w.reserve = reserve;
+	w.clipMax = wi->iClip;
+	w.mode = mode;
+	w.ammo = ammo;
+	w.count = !w.gun && type != TSW_MELEE && wi->iStackable != 0 ? clip : -1;
+	w.melee = melee;
+	w.attached = equipped;
+	w.active = active;
+	const h9note::Live* ghost = H9StNote_Live(2);
+	if (ghost)
+	{
+		w.placing = ghost->text;
+		w.placeOk = (ghost->flags & h9note::F_GOOD) != 0;
+	}
+	h9sthud::HudPainter(H9CmdUi_Frame()).DrawWeapon(w);
+}
+
+void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
+{
+	static h9sthud::Bar b;
+	b = h9sthud::Bar();
+	for (int c = 0; c < h9sthud::Bar::COLS; c++)
+	{
+		b.n[c] = counts[c];
+		for (int r = 0; r < counts[c]; r++)
+		{
+			const H9StBarCell& in = cells[c][r];
+			const s_weapon_info* wi = get_weapon_info((tsweapon_t)in.type);
+			h9sthud::Bar::Cell& o = b.cell[c][r];
+			o.type = in.type;
+			o.name = WeaponName(in.type);
+			o.gun = in.type != TSW_MELEE && wi->iCaliber != 0;
+			o.stack = !o.gun && in.type != TSW_MELEE && wi->iStackable != 0;
+			o.clip = in.clip;
+			o.reserve = in.reserve;
+			o.full = o.stack ? wi->iPellets : wi->iClip;
+			o.held = in.type == heldType;
+		}
+	}
+	b.selCol = selCol;
+	b.selRow = selRow;
+	h9sthud::HudPainter(H9CmdUi_Frame()).DrawBar(b, Picture, (void*)icons);
+}
+
+void H9StHud_Objective()
+{
+	const h9note::Status* s = FreshStatus();
+	// before the match runs, and for one who has no side, the match bar says it all
+	if (!H9StHud_On() || !s || !s->ext || s->clock <= 0)
+	{
+		DrawVote(H9CmdUi_Frame().S(12));
+		return;
+	}
+	h9note::Status shown = *s;
+	if (s_vote.Shown(gHUD.m_flTime))
+		shown.vote = shown.mutiny = 0; // the vote has its own strip under these
+	const h9st::Model& m = H9Strategy_Model();
+	char name[64];
+	H9StHud_MapName(name, sizeof(name));
+	static cvar_t* wave = nullptr;
+	if (!wave)
+		wave = gEngfuncs.pfnGetCvarPointer("cl_h9_show_reinforce");
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, !wave || wave->value != 0.0f, gHUD.m_flTime, 18,
+		!(gViewPort && gViewPort->IsScoreBoardVisible())); // over the scoreboard the zones and the clock alone
+	s_w = (int)ui.S(700);
+	s_x = (ScreenWidth - s_w) / 2;
+	s_y = 0;
+	s_h = (int)bottom;
+	s_flShown = gHUD.m_flTime;
+	DrawVote(bottom);
+}
+
+bool H9StHud_ObjectiveShown()
+{
+	const float since = gHUD.m_flTime - s_flShown;
+	return s_flShown >= 0.0f && since >= 0.0f && since < 0.25f && H9StHud_On();
+}
+
+int H9StHud_ObjectiveBottom()
+{
+	const int own = H9StHud_ObjectiveShown() ? s_h : 0;
+	return Since(s_flVoteShown) && s_voteBottom > own ? s_voteBottom : own;
+}
+
+bool H9StHud_ObjectiveRect(int& x, int& y, int& w, int& h)
+{
+	if (!H9StHud_ObjectiveShown())
+		return false;
+	x = s_x, y = s_y, w = s_w, h = s_h;
+	return true;
+}
+
+bool H9StHud_VoteMsg(const void* buf, int size)
+{
+	if (!h9vote::Parse(buf, size, s_vote))
+		return false;
+	s_vote.at = gHUD.m_flTime;
+	return true;
+}
+
+bool H9StHud_VoteKey(bool down, int keynum)
+{
+	if (keynum < K_F1 || keynum > K_F4 || !Since(s_flVoteShown))
+		return false;
+	h9vote::Option o[h9vote::KEYS];
+	const int n = h9vote::Options(s_vote, o), i = keynum - K_F1;
+	if (i >= n)
+		return false;
+	if (down)
+	{
+		char cmd[40];
+		snprintf(cmd, sizeof(cmd), "%s\n", o[i].cmd);
+		gEngfuncs.pfnServerCmd(cmd);
+		PlaySound("common/wpn_select.wav", 0.6f);
+	}
+	return true;
+}
+// ---- end H9 Strategy HUD clusters --------------------------------------------------------------------------------------------------------------

@@ -32,7 +32,8 @@ enum
 	OP_CLEAR = 2,    // nothing: the toasts and the history go (a new match)
 	OP_STATUS = 3,   // the side's status panel, once a second: see ParseStatus
 	OP_PROGRESS = 4, // a live line with a bar under the crosshair: see ParseProgress
-	OP_STATUS_OFF = 5 // nothing: the status panel goes (the match is over, the mode off)
+	OP_STATUS_OFF = 5, // nothing: the status panel goes (the match is over, the mode off)
+	OP_SIDES = 6      // both sides for one who picks: see ParseSides
 };
 
 // priorities: the two low bits of the flags
@@ -522,11 +523,20 @@ struct Status
 	int vote = 0, mutiny = 0;       // seconds left, 0 none
 	int holdUs = -1, holdThem = -1; // seconds to total victory, -1 none
 	char commander[NAME_LEN] = {};
+	// what the HUD clusters add (h9_sthud_v2.h), after the commander's name: a server without them leaves ext false
+	bool ext = false;
+	int cls = 0;                    // the player's class, 1 to 8
+	int income = 0;                 // the side's, credits a minute
+	int clock = 0;                  // seconds the match has run
+	int wave = -1, wavePeriod = 0;  // seconds to the side's next respawn wave (-1 not known or off), and between two
+	int waiting = 0;                // how many of the side wait for it
+	char waitNames[48] = {};        // the first of them
 	bool Shown(float now) const { return have && now >= at && now - at < STATUS_STALE; }
 };
 
 // byte side, byte flags, long pool, byte zones us, them, all, byte nodes us, them, all, short tickets, short vote, short mutiny, short hold
-// us, short hold them (-1 none), string commander ("" none)
+// us, short hold them (-1 none), string commander ("" none); then, from a server that has the HUD clusters: byte class, short income a minute,
+// short match clock, byte seconds to the next wave (255 none), byte seconds between two, byte waiting, string the names of the first waiting
 inline bool ParseStatus(const void* buf, int size, Status& st)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -553,8 +563,58 @@ inline bool ParseStatus(const void* buf, int size, Status& st)
 	r.Str(s.commander, NAME_LEN);
 	if (!r.ok || s.side < 1 || s.side > 2 || (s.flags & ~15) || s.zonesUs + s.zonesThem > s.zones || s.nodesUs + s.nodesThem > s.nodes)
 		return false;
+	if (r.i < r.n)
+	{
+		s.cls = r.Byte();
+		s.income = shortS();
+		s.clock = shortS();
+		const int w = r.Byte();
+		s.wave = w == 255 ? -1 : w;
+		s.wavePeriod = r.Byte();
+		s.waiting = r.Byte();
+		r.Str(s.waitNames, (int)sizeof(s.waitNames));
+		if (!r.ok || s.clock < 0)
+			return false;
+		s.ext = true;
+	}
 	s.have = true;
 	st = s;
+	return true;
+}
+
+// Both sides, for the team select window (h9_teamsel.cpp): said to everyone, whichever side he is on, when it changes and every few seconds.
+const int SIDE_AI = 255;
+struct Sides
+{
+	bool have = false;
+	int commander[3] = {0, 0, 0}; // each side's commander's slot, 0 none, SIDE_AI the server's own
+	int zones[3] = {0, 0, 0};
+	int gap = -1;                 // how many more than the other a side may have (tsm_balance_gap); -1 no such rule
+	bool running = false;         // the match is on: a pick is a late join
+};
+
+// byte commander 1, byte commander 2 (255 the AI commander), byte zones 1, byte zones 2, byte gap (255 no rule), byte flags (1 the match is on)
+inline bool ParseSides(const void* buf, int size, Sides& o)
+{
+	if (!buf || size <= 0 || size > MSG_MAX)
+		return false;
+	Reader r(buf, size);
+	if (r.Byte() != OP_SIDES)
+		return false;
+	Sides s;
+	s.commander[1] = r.Byte();
+	s.commander[2] = r.Byte();
+	s.zones[1] = r.Byte();
+	s.zones[2] = r.Byte();
+	const int gap = r.Byte();
+	const int flags = r.Byte();
+	auto slot = [](int c) { return c <= 128 || c == SIDE_AI; };
+	if (!r.ok || !slot(s.commander[1]) || !slot(s.commander[2]))
+		return false;
+	s.gap = gap == 255 ? -1 : gap;
+	s.running = (flags & 1) != 0;
+	s.have = true;
+	o = s;
 	return true;
 }
 

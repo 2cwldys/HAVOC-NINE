@@ -28,6 +28,8 @@
 #include "h9_rallycar.h" // H9RallySteer_*: rally mode's mouse
 #include "h9_arpinv.h" // H9 ARP inventory: its window takes the mouse buttons while the cursor is up
 #include "h9_arpctx.h" // H9 ARP context menu: it takes them before the inventory window
+#include "h9_respawn.h" // H9: a dead player's spawn cards take the click as well
+#include "h9_teamsel.h" // H9: the team select window takes every click while it is up
 #include "h9_sttab.h"  // H9 Strategy tablet: it takes them before the commander's view
 #include "h9_faction.h" // H9 faction window: it takes them while it is up
 #include "h9_vgui.h" // H9 VGUI: the "_" of an ARP menu takes a press before them
@@ -508,7 +510,9 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 		if (gHUD.m_TSBuyMenu.IsUp() && !TS_VGUIMenuUp())
 			gHUD.m_TSBuyMenu.HandleMouse(mstate);
 		// the ARP inventory window takes the buttons the same way: a click it takes is not a shot; the context menu, which may stand over it, takes them first and leaves it none
-		if (H9Vgui_MinClick(mstate))
+		if (TS_VGUIMenuUp() && H9TeamSel_IsUp())
+			; // H9: a VGUI window (the MOTD) stands over the team select window: the click is its own
+		else if (H9Vgui_MinClick(mstate) || H9TeamSel_IsUp() || H9Respawn_IsUp())
 			; // H9: a tab of a minimized window, or the "_" or "^" of an ARP menu, took it (h9_minimize.h)
 		else if (H9ArpCtx_IsUp() && !TS_VGUIMenuUp())
 			H9ArpCtx_HandleMouse(mstate);

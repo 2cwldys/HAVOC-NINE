@@ -235,8 +235,8 @@ struct V2
 		for (int i = 0; i < LIVE_SLOTS; i++)
 		{
 			const Live& l = slots[i];
-			if (!l.Shown(now))
-				continue;
+			if (!l.Shown(now) || (i == 2 && (l.flags & F_GOOD)))
+				continue; // 2 is what he is placing: while it may stand, the weapon cluster says it (h9_sthud_v2.h)
 			float a = Clamp01((now - l.start) / RISE);
 			if (now > l.until)
 				a = fminf(a, 1.0f - Clamp01((now - l.until) / FADE));

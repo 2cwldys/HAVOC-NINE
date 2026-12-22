@@ -1,0 +1,91 @@
+// Strategy's in-fight clusters and the weapon bar in the UI v2 look (h9_sthud_v2.h), drawn by their own painter over a CPU stand-in for TriAPI
+// (cmdui_raster.h): on foot, placing, prone and hurt with everything wanting the side, and the bar open. Each picture is a PPM.
+//   cl /std:c++17 /EHsc /I.. render_sthud_v2.cpp ..\h9_cmdui.cpp && render_sthud_v2.exe <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+#include "cmdui_raster.h"
+#include "../h9_sthud_v2.h"
+
+#include <stdlib.h>
+#include <string>
+
+using namespace h9sthud;
+
+static void Zone(h9st::Model& m, int i, int owner, int taker, int progress)
+{
+	h9st::Zone& z = m.zones[i];
+	z.have = true, z.letter = (char)('A' + i - 1), z.owner = owner, z.taker = taker, z.progress = progress;
+}
+
+// the sprites are the engine's: a bar where the picture stands
+static void Picture(void* ctx, int, float cx, float cy, float w, float h, cmdui::Rgb c, int a)
+{
+	((cmdui::Ui*)ctx)->Rect(cx - w * 0.3f, cy - h * 0.12f, w * 0.6f, h * 0.24f, c, a / 2);
+}
+
+int main(int argc, char** argv)
+{
+	if (argc < 3)
+	{
+		fprintf(stderr, "render_sthud_v2 <fonts> <out folder> [backdrop.ppm|-] [W H]\n");
+		return 2;
+	}
+	const int W = argc > 5 ? atoi(argv[4]) : 1920, H = argc > 5 ? atoi(argv[5]) : 1080;
+	static h9st::Model m;
+	h9st::Clear(m);
+	m.on = true, m.side = 1;
+	snprintf(m.sideName[1], sizeof(m.sideName[1]), "Middle Sea Republic");
+	snprintf(m.sideName[2], sizeof(m.sideName[2]), "Insurgents");
+	snprintf(m.sideTag[1], sizeof(m.sideTag[1]), "MSR");
+	snprintf(m.sideTag[2], sizeof(m.sideTag[2]), "INS");
+	const int own[10] = {0, 1, 0, 1, 1, 2, 2, 0, 0, 2};
+	for (int i = 1; i <= 9; i++)
+		Zone(m, i, own[i], i == 3 ? 2 : 0, i == 3 ? 63 : 0);
+	h9note::Status s;
+	s.have = s.ext = true, s.side = 1, s.pool = 11565, s.cls = 2, s.income = 312, s.clock = 760, s.wave = 9, s.wavePeriod = 15;
+	for (int shot = 0; shot < 4; shot++)
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		HudPainter p(ui);
+		Vitals v;
+		v.hp = 100, v.armour = 60, v.cls = 2, v.side = 1, v.tag = "MSR", v.haveCredits = v.haveIncome = true, v.credits = 11565, v.income = 312;
+		Weapon w;
+		w.name = "MP5K", w.gun = true, w.clip = 30, w.clipMax = 30, w.reserve = 210, w.mode = "Full Auto", w.ammo = "9 x 19mm", w.attached = 5, w.active = 4;
+		h9note::Status st = s;
+		if (shot == 1)
+			w.placing = "Sentry turret (100 cr)  Click: place  R: turn", w.placeOk = true;
+		if (shot == 2)
+		{
+			v.hp = 18, v.armour = 0, v.stance = 2, w.clip = 3;
+			st.waiting = 2, snprintf(st.waitNames, sizeof(st.waitNames), "Enforcer 6, Enforcer 1");
+			st.holdThem = 95, st.flags = h9note::S_NO_BARRACKS, st.vote = 25;
+		}
+		p.DrawObjective(m, &st, "rustwater", true, 0.0f);
+		p.DrawVitals(v);
+		p.DrawWeapon(w);
+		if (shot == 3)
+		{
+			Bar b;
+			auto put = [&](int c, int type, const char* name, int clip, int reserve, int full, bool gun, bool held) {
+				Bar::Cell& x = b.cell[c][b.n[c]++];
+				x.type = type, x.name = name, x.clip = clip, x.reserve = reserve, x.full = full, x.gun = gun, x.held = held;
+			};
+			put(0, 48, "Construction kit", 1, -1, 0, false, false);
+			put(0, 25, "Combat knife", 1, -1, 0, false, false);
+			put(0, 0, "Kung fu", 1, -1, 0, false, false);
+			put(1, 1, "Glock-18", 19, 57, 19, true, false);
+			put(2, 7, "MP5K", 30, 210, 30, true, true);
+			put(2, 23, "UMP", 8, 75, 25, true, false);
+			put(3, 5, "M4A1", 0, 60, 30, true, false);
+			b.selCol = 2, b.selRow = 1;
+			p.DrawBar(b, Picture, &ui);
+		}
+		static const char* const name[4] = {"sthud_foot", "sthud_placing", "sthud_hurt", "sthud_bar"};
+		char size[32];
+		snprintf(size, sizeof(size), "_%dx%d.ppm", W, H);
+		g.SavePpm((std::string(argv[2]) + "/" + name[shot] + size).c_str());
+	}
+	return 0;
+}

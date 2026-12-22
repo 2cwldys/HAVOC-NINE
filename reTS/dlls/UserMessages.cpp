@@ -32,6 +32,7 @@
 // one block, fixed order (message IDs are assigned in registration order), NO lazy first-use
 // registrations anywhere else (the sole exception is the stock impulse-99 "Logo" toggle in
 // player.cpp, which the original also keeps lazy — gmsgLogo is absent from its block).
+extern int gmsgH9Reserve;                                                         // ts_gun.cpp
 extern int gmsgWeaponInfo, gmsgTSWeaponStatus, gmsgTSActiveItems;               // ts_gun.cpp
 extern int gmsgKFuPower, gmsgTSHealth, gmsgTSArmor, gmsgTSState, gmsgTSCash,    // ts_player.cpp
 	gmsgTSSpace, gmsgTSPowerUp, gmsgTSPowerUpTime, gmsgTSWires, gmsgTSPlayerAward,
@@ -133,6 +134,7 @@ void LinkUserMessages()
 	RaceLinkUserMessages();
 	H9RallyLinkUserMessages(); // H9RMoney, H9RParts, H9RCar (the rally car menu and shop)
 	H9Factions_Messages(); // H9Fac
+	gmsgH9Reserve = REG_USER_MSG("H9Reserve", 3); // H9: BYTE caliber, SHORT rounds (ts_gun.cpp)
 	H9Shielding_Messages(); // H9Shld
 	H9Gore_Messages(); // H9Gore
 	H9QuickThrow_Messages(); // H9QThrow

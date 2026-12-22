@@ -437,6 +437,21 @@ static void Put(std::vector<unsigned char>& b, int v, int bytes)
 		b.push_back((unsigned char)((v >> (8 * i)) & 255));
 }
 
+static void TestSides()
+{
+	const unsigned char b[] = {OP_SIDES, 128, 0, 3, 4, 1, 1};
+	Sides s;
+	CHECK(ParseSides(b, sizeof(b), s) && s.have && s.commander[1] == 128 && s.commander[2] == 0 && s.zones[1] == 3 && s.zones[2] == 4 && s.gap == 1 && s.running);
+	const unsigned char off[] = {OP_SIDES, 0, 5, 0, 0, 255, 0};
+	CHECK(ParseSides(off, sizeof(off), s) && s.gap == -1 && !s.running && s.commander[2] == 5);
+	const unsigned char ai[] = {OP_SIDES, 0, 255, 0, 0, 255, 0};
+	CHECK(ParseSides(ai, sizeof(ai), s) && s.commander[2] == SIDE_AI);
+	CHECK(ParseSides(off, sizeof(off), s));
+	const unsigned char bad[] = {OP_SIDES, 129, 0, 3, 4, 1, 1};
+	CHECK(!ParseSides(bad, sizeof(bad), s) && s.commander[2] == 5); // a slot no game has: the last one stays
+	CHECK(!ParseSides(b, sizeof(b) - 1, s));
+}
+
 static void TestStatusAndLive()
 {
 	std::vector<unsigned char> b;
@@ -459,6 +474,26 @@ static void TestStatusAndLive()
 	CHECK(st.side == 1 && st.pool == 123456 && st.zonesUs == 4 && st.zonesThem == 3 && st.zones == 9 && st.nodes == 6);
 	CHECK(st.tickets == 250 && st.vote == 0 && st.mutiny == 17 && st.holdUs == -1 && st.holdThem == 47);
 	CHECK(0 == strcmp(st.commander, "Enforcer 1") && (st.flags & S_YOU_COMMAND));
+	CHECK(!st.ext && st.wave == -1); // a server without the HUD clusters' part
+	{
+		std::vector<unsigned char> e = b;
+		e.push_back(2);
+		Put(e, 312, 2);
+		Put(e, 760, 2);
+		e.push_back(9);
+		e.push_back(10);
+		e.push_back(2);
+		for (const char* p = "Enforcer 6, Enforcer 1"; *p; p++)
+			e.push_back((unsigned char)*p);
+		e.push_back(0);
+		Status x;
+		CHECK(ParseStatus(e.data(), (int)e.size(), x));
+		CHECK(x.ext && x.cls == 2 && x.income == 312 && x.clock == 760 && x.wave == 9 && x.wavePeriod == 10 && x.waiting == 2);
+		CHECK(0 == strcmp(x.waitNames, "Enforcer 6, Enforcer 1") && x.pool == 123456);
+		CHECK(!ParseStatus(e.data(), (int)e.size() - 1, x)); // cut short
+		e[b.size() + 5] = 255;
+		CHECK(ParseStatus(e.data(), (int)e.size(), x) && x.wave == -1);
+	}
 	st.at = 5.0f;
 	CHECK(st.Shown(5.0f) && st.Shown(7.9f) && !st.Shown(8.1f) && !st.Shown(4.0f));
 	Status keep = st;
@@ -655,6 +690,7 @@ int main()
 	TestTiming();
 	TestWrapAndIcons();
 	TestLayout();
+	TestSides();
 	TestStatusAndLive();
 	TestRouter();
 	TestKillFeedAndSay();

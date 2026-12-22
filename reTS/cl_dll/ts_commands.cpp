@@ -64,7 +64,7 @@ static void TS_Buy()
 {
 	if (gHUD.m_TSBuyMenu.IsUp())
 		gHUD.m_TSBuyMenu.Close();
-	else if (H9Strategy_Active())
+	else if (H9Strategy_OnMap())
 		return; // Strategy's weapons come only from the kit (docs\STRATEGY.txt 10.1)
 	else if (gHUD.m_Spectate.IsActive())
 		gHUD.m_TSBuyMenu.Open();

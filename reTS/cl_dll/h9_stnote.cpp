@@ -21,6 +21,11 @@
 #include "h9_stnote_draw.h"
 #include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
 #include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
+#include "h9_cmdhud_v2.h"      // h9cmd::v2::Lay: the same view in the UI v2 look
+#include "h9_sthud.h"          // H9StHud_VoteMsg
+#include "h9_vote_v2.h"
+#include "h9_respawn.h"        // H9Respawn_Msg: a dead player's spawn points
+#include "h9_sthud.h"          // H9StHud_ObjectiveShown, H9StHud_ObjectiveRect
 
 #include <stdio.h>
 #include <string.h>
@@ -38,6 +43,7 @@ const int LIST_ROWS = 8;            // lines of the history st_notices shows at 
 
 Feed s_feed;
 Status s_status;            // the side's status panel at the left (OP_STATUS)
+Sides s_sides;              // both sides for the team select window (OP_SIDES)
 Live s_live[LIVE_SLOTS];    // the live lines under the crosshair (OP_PROGRESS)
 HudText s_hud[HUDTEXT_SLOTS]; // other plugins' HUD texts, drawn as H9 panels (the router, 15.10b)
 KillFeed s_kills;             // the kill feed, in the column on a Strategy map (15.10d)
@@ -130,6 +136,7 @@ void CheckLevel()
 	snprintf(s_level, sizeof(s_level), "%s", level);
 	s_feed.Clear();
 	s_status = Status();
+	s_sides = Sides();
 	for (Live& l : s_live)
 		l = Live();
 	for (HudText& h : s_hud)
@@ -201,6 +208,20 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 		s_status = Status();
 		return 1;
 	}
+	if (H9Respawn_Msg(first, pbuf, iSize))
+		return 1;
+	if (first == h9vote::OP_VOTE)
+	{
+		if (!H9StHud_VoteMsg(pbuf, iSize))
+			s_feed.refused++;
+		return 1;
+	}
+	if (first == OP_SIDES)
+	{
+		if (!ParseSides(pbuf, iSize, s_sides))
+			s_feed.refused++;
+		return 1;
+	}
 	if (first == OP_PROGRESS)
 	{
 		int slot = 0;
@@ -239,7 +260,7 @@ void SyncUserinfo()
 {
 	if (!s_cvInfo)
 		return;
-	const char* want = On() ? "1" : "0";
+	const char* want = On() ? (H9CmdUi_On() ? "2" : "1") : "0"; // 2: the respawn screen too (h9_respawn.cpp)
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -262,7 +283,9 @@ Scene BuildScene()
 	int x, y, w, h;
 	if (H9Commander_IsUp())
 	{
-		const h9cmd::Layout l = h9cmd::Lay(W, H);
+		const h9cmd::Layout l = H9CmdUi_On() ? h9cmd::v2::Lay(H9CmdUi_Frame()).l : h9cmd::Lay(W, H);
+		if (H9StHud_ObjectiveRect(x, y, w, h))
+			sc.Avoid(x, y, w, h);
 		TopDown(sc, W, H, R(l.top), R(l.miniBox), R(l.bar), R(l.info));
 		sc.Avoid(W / 2, 0, W / 2, FEED_LINES * FEED_LINE + 6); // the kill feed, at the right edge without the radar
 	}
@@ -276,6 +299,8 @@ Scene BuildScene()
 		H9Vgui_SafeArea(x0, y0, x1, y1);
 		sc.top = MaxI(sc.top, y0);
 		sc.bottom = MinI(sc.bottom, y1);
+		if (H9StHud_ObjectiveRect(x, y, w, h))
+			sc.Avoid(x, y, w, h);
 	}
 	int rects[16][4];
 	const int n = H9Vgui_ShownRects(rects, 16);
@@ -320,7 +345,7 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 	Painter p(s_Canvas, m);
 	if (s_flDemoUntil > now && s_status.have)
 		s_status.at = now; // cl_h9_st_notices_demo holds its panel
-	if (s_status.Shown(now) && !H9Commander_IsUp())
+	if (s_status.Shown(now) && !H9Commander_IsUp() && !H9StHud_ObjectiveShown()) // the clusters say the same
 	{
 		const int W = ScreenWidth, H = ScreenHeight;
 		const int w = ClampI((int)(300.0f * m.s + 0.5f), 200, MaxI(200, W * 30 / 100));
@@ -549,6 +574,15 @@ bool H9StNote_TSMessage(const char* text)
 {
 	if (!Routing() || !text)
 		return false;
+	// the round game's own countdown to a respawn: Strategy's respawn screen says when he comes back
+	const char* t = text;
+	while (*t && (unsigned char)*t <= ' ')
+		t++;
+	const char* d = t;
+	while ((*d >= '0' && *d <= '9') || (*d && (unsigned char)*d <= ' '))
+		d++;
+	if (!*d || 0 == strncmp(t, "Press Fire To Play", 18))
+		return true;
 	Note n;
 	if (!RouteLine(text, false, n))
 		return true;
@@ -726,6 +760,21 @@ bool H9StNote_TabKey(bool down, int keynum)
 	if (down && (keynum == K_TAB || keynum == K_LEFTARROW || keynum == K_RIGHTARROW))
 		s_bTabOpen = false;
 	return false;
+}
+
+const h9note::Sides& H9StNote_Sides()
+{
+	return s_sides;
+}
+
+const h9note::Status& H9StNote_Status()
+{
+	return s_status;
+}
+
+const h9note::Live* H9StNote_Live(int slot)
+{
+	return slot >= 0 && slot < LIVE_SLOTS && s_live[slot].used && s_live[slot].until > Now() ? &s_live[slot] : nullptr;
 }
 
 void H9StNote_Init()

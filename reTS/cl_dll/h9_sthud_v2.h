@@ -1,0 +1,437 @@
+// ---- H9 Strategy: the in-fight HUD clusters in the UI v2 look (cl_h9_st_ui 1) ---------------------------------------------------------------
+// What the player always sees on a Strategy map, drawn through the command UI (h9_cmdui.h) to the design's numbers (previews
+// ui_v2\01_hud_on_foot, 02_hud_vehicle_chat_vote; 1080p reference): the vitals at the bottom left (class, health, armour, the side's credits
+// and its income), the weapon at the bottom right (name, clip and reserve, mode, attachments; what he is placing while a ghost stands), and
+// the objective cluster at the top (both sides, the zones they hold, each zone with its progress, the match's clock, the next wave and who
+// waits for it, and what wants the side). The old look's boxes are ts_status.cpp's, ts_ammo.cpp's and the match bar's (h9_vgui.cpp).
+//
+// Pure, as h9_cmdui.h: tests\render_sthud_v2.cpp draws it over the CPU rasteriser. h9_sthud.cpp is the engine's part.
+// The weapon bar opens at the bottom centre between them on a slot key (19b_weapon_bar).
+#pragma once
+
+#include "h9_cmdui.h"
+#include "h9_cmdui_kit.h"
+#include "h9_stnote_calc.h"
+#include "h9_strategy_calc.h"
+
+namespace h9sthud
+{
+const int CLASS_COUNT = 8;
+// Strategy's classes by their number (st_loadout.sma's g_class_name)
+inline const char* ClassName(int cls)
+{
+	static const char* const n[CLASS_COUNT + 1] = {"", "ASSAULT", "COMBAT ENGINEER", "MARKSMAN", "HEAVY", "BREACHER", "MEDIC", "OFFICER", "RECON"};
+	return cls >= 1 && cls <= CLASS_COUNT ? n[cls] : "SOLDIER";
+}
+inline const char* ClassIcon(int cls) { return cls == 2 ? "build" : (cls == 6 ? "medic" : (cls == 7 ? "units" : (cls == 3 ? "attack" : "soldier"))); }
+
+// 11565 -> "11,565"
+inline const char* Grouped(int v, char* out, size_t cap)
+{
+	char d[16];
+	const bool neg = v < 0;
+	snprintf(d, sizeof(d), "%u", neg ? 0u - (unsigned)v : (unsigned)v);
+	const int n = (int)strlen(d);
+	size_t o = 0;
+	if (neg && o + 1 < cap)
+		out[o++] = '-';
+	for (int i = 0; i < n && o + 2 < cap; i++)
+	{
+		if (i > 0 && (n - i) % 3 == 0)
+			out[o++] = ',';
+		out[o++] = d[i];
+	}
+	out[o] = 0;
+	return out;
+}
+
+struct Vitals
+{
+	const char* seat = ""; // "GUNNER / ARTILLERY" in a vehicle, in place of the class
+	int hp = 0, armour = 0;
+	int stance = 0; // 0 standing, 1 crouched, 2 prone
+	int cls = 0;
+	int side = 0;
+	const char* tag = "";
+	bool haveCredits = false;
+	int credits = 0;
+	bool haveIncome = false;
+	int income = 0;
+	int slots = -1; // free carry slots; -1 no limit, not shown
+};
+
+struct Weapon
+{
+	const char* name = "";
+	bool gun = false; // has a clip and a reserve; else a blade or a tool: the melee bar
+	int clip = 0, reserve = 0, clipMax = 0;
+	const char* mode = "";
+	const char* ammo = "";
+	int count = -1;       // a stackable's (knives, grenades); -1 none
+	float melee = 100.0f; // -100 to 100
+	int attached = 0, active = 0; // silencer 1, laser 2, flashlight 4, scope 8
+	const char* placing = nullptr; // the live line of what he is placing, while its ghost stands
+	bool placeOk = false;
+};
+
+// The weapon bar while a slot key holds it open: five columns on their keys, what he carries stacked over each
+struct Bar
+{
+	static const int COLS = 5, ROWS = 17;
+	struct Cell
+	{
+		int type = -1;
+		const char* name = "";
+		int clip = 0, reserve = -1, full = 0; // reserve -1: not known, the clip alone is shown
+		bool gun = false, stack = false;      // a gun's clip and reserve; a stackable's count; neither: a blade or a tool
+		bool held = false;
+	};
+	Cell cell[COLS][ROWS];
+	int n[COLS] = {};
+	int selCol = -1, selRow = -1; // the cursor: a column and its row in cell[][], -1 none
+};
+// a weapon's picture (the engine's part draws the sprite): its middle, its width and height
+typedef void (*PictureFn)(void* ctx, int type, float cx, float cy, float w, float h, cmdui::Rgb c, int a);
+
+struct HudPainter
+{
+	cmdui::Ui& ui;
+	cmdui::Kit kit;
+	explicit HudPainter(cmdui::Ui& u) : ui(u), kit(u) {}
+
+	static cmdui::Rgb HealthCol(int hp) { return hp >= 50 ? cmdui::GOOD : (hp >= 25 ? cmdui::WARN : cmdui::BAD); }
+
+	void Cluster(float x, float y, float w, float h)
+	{
+		kit.SlabGlow(x, y, w, h, 12, cmdui::PURPLE_DEEP, 50, 9);
+		kit.Slab(x, y, w, h, 12, cmdui::BG, 236, &cmdui::EDGE, 230); // near solid: a white gun or snow lies behind it
+	}
+
+	void DrawVitals(const Vitals& v)
+	{
+		const float W = ui.S(430), H = ui.S(104), x = ui.S(28), top = ui.G().Height() - ui.S(28) - H, right = x + W;
+		const cmdui::Rgb side = cmdui::SideCol(v.side), hc = HealthCol(v.hp);
+		Cluster(x, top, W, H);
+		ui.Rect(x + 1, top + ui.S(12), ui.S(4), H - ui.S(13), side, 255);
+		ui.Icon(ClassIcon(v.cls), x + ui.S(18), top + ui.S(12), ui.S(22), side);
+		int e = ui.Text(x + ui.S(48), top + ui.S(23), v.seat[0] ? v.seat : ClassName(v.cls), cmdui::F_DISPLAY, 14, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, true, ui.S(280));
+		if (v.stance > 0 && !v.seat[0])
+			ui.Text(e + ui.S(12), top + ui.S(23), v.stance == 2 ? "PRONE" : "CROUCHED", cmdui::F_MONO, 14, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		ui.Text(right - ui.S(14), top + ui.S(23), v.tag, cmdui::F_DISPLAY, 13, side, 255, cmdui::AL_RIGHT, 1.5f, true, true, ui.S(110));
+		// health: the number and its bar
+		char t[32];
+		ui.Icon("medic", x + ui.S(18), top + ui.S(48), ui.S(26), hc);
+		snprintf(t, sizeof(t), "%d", v.hp);
+		ui.Text(x + ui.S(52), top + ui.S(62), t, cmdui::F_MONO, 42, v.hp < 25 ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		kit.SegBar(x + ui.S(130), top + ui.S(52), ui.S(150), ui.S(8), v.hp / 100.0f, hc, cmdui::LINE, 8, 2);
+		snprintf(t, sizeof(t), "ARMOUR %d", v.armour);
+		ui.Text(x + ui.S(130), top + ui.S(80), t, cmdui::F_MONO, 16, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		kit.SegBar(x + ui.S(230), top + ui.S(77), ui.S(50), ui.S(5), v.armour / 100.0f, cmdui::SIDE1, cmdui::LINE, 4, 2);
+		// the side's credits
+		ui.Rect(x + ui.S(296), top + ui.S(44), 1, ui.S(48), cmdui::LINE, 255);
+		const float cx = x + ui.S(310);
+		if (v.haveCredits)
+		{
+			char g[24];
+			ui.Text(cx, top + ui.S(50), "TEAM CREDITS", cmdui::F_DISPLAY, 10, cmdui::MUTED, 255, cmdui::AL_LEFT, 0.8f, true, false);
+			snprintf(t, sizeof(t), "\xA2%s", Grouped(v.credits, g, sizeof(g)));
+			ui.Text(cx, top + ui.S(72), t, cmdui::F_MONO, 24, v.credits < 100 ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		}
+		if (v.haveIncome)
+		{
+			snprintf(t, sizeof(t), "+%d/min", v.income);
+			ui.Text(cx, top + ui.S(92), t, cmdui::F_MONO, 15, v.income > 0 ? cmdui::GOOD : cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		}
+		else if (v.slots >= 0)
+		{
+			snprintf(t, sizeof(t), "%d slots free", v.slots);
+			ui.Text(cx, top + ui.S(92), t, cmdui::F_MONO, 14, v.slots == 0 ? cmdui::BAD : cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		}
+	}
+
+	void DrawWeapon(const Weapon& g)
+	{
+		const float W = ui.S(400), H = ui.S(104), right = ui.G().Width() - ui.S(28), x = right - W, top = ui.G().Height() - ui.S(28) - H;
+		const float in = x + ui.S(18), rx = right - ui.S(16);
+		Cluster(x, top, W, H);
+		char name[48];
+		int i = 0;
+		for (; g.name && g.name[i] && i < (int)sizeof(name) - 1; i++)
+			name[i] = (g.name[i] >= 'a' && g.name[i] <= 'z') ? (char)(g.name[i] - 32) : g.name[i];
+		name[i] = 0;
+		ui.Text(rx, top + ui.S(23), name, cmdui::F_DISPLAY, 15, cmdui::TEXT, 255, cmdui::AL_RIGHT, 1.5f, true, true, ui.S(230));
+		if (g.placing && g.placing[0])
+		{
+			// what he is placing: the name and price of the ghost's line; why it may not stand is said under the crosshair
+			char what[64];
+			int n = 0;
+			for (; g.placing[n] && n < (int)sizeof(what) - 1; n++)
+			{
+				what[n] = g.placing[n];
+				if (what[n] == ')')
+				{
+					n++;
+					break;
+				}
+			}
+			what[n] = 0;
+			const cmdui::Rgb c = g.placeOk ? cmdui::ORANGE : cmdui::MUTED;
+			ui.Icon("build", in, top + ui.S(16), ui.S(30), c);
+			ui.Text(x + ui.S(60), top + ui.S(20), "PLACING", cmdui::F_DISPLAY, 11, cmdui::MUTED, 255, cmdui::AL_LEFT, 2, true, false);
+			static const char* const key[3][2] = {{"CLICK", "place"}, {"R", "turn"}, {"E", "put away"}};
+			float kx = in;
+			for (int k = 0; k < 3; k++)
+			{
+				kx += kit.Keycap(kx, top + ui.S(66), key[k][0], 22, k == 0 && g.placeOk ? cmdui::ST_HOT : cmdui::ST_NORMAL, 13) + ui.S(7);
+				ui.Text(kx, top + ui.S(77), key[k][1], cmdui::F_BODY, 20, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+				kx += ui.TextW(key[k][1], cmdui::F_BODY, 20) + ui.S(18);
+			}
+			ui.Text(x + ui.S(60), top + ui.S(41), what, cmdui::F_BODY_BOLD, 23, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, rx - x - ui.S(60));
+			return;
+		}
+		// the attachments, at the left of the name's row: orange while one is switched on
+		static const char* const at[4] = {"SIL", "LASER", "LIGHT", "SCOPE"};
+		float ax = in;
+		for (int k = 0; k < 4; k++)
+			if (g.attached & (1 << k))
+				ax = ui.Text(ax, top + ui.S(23), at[k], cmdui::F_MONO, 14, (g.active & (1 << k)) ? cmdui::ORANGE : cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true) + ui.S(10);
+		char t[32];
+		if (g.gun)
+		{
+			snprintf(t, sizeof(t), "/ %d", g.reserve);
+			ui.Text(rx, top + ui.S(66), t, cmdui::F_MONO, 22, g.reserve <= 0 ? cmdui::BAD : cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true);
+			const float rw = (float)ui.TextW(t, cmdui::F_MONO, 22);
+			const float frac = g.clipMax > 0 ? (float)g.clip / g.clipMax : (g.clip > 0 ? 1.0f : 0.0f);
+			const cmdui::Rgb low = g.clip <= 0 ? cmdui::BAD : (frac <= 0.25f ? cmdui::WARN : cmdui::TEXT);
+			snprintf(t, sizeof(t), "%d", g.clip);
+			ui.Text(rx - rw - ui.S(10), top + ui.S(62), t, cmdui::F_MONO, 46, low, 255, cmdui::AL_RIGHT, 0, true);
+			kit.SegBar(in, top + ui.S(54), ui.S(150), ui.S(10), frac, frac <= 0.25f ? cmdui::WARN : cmdui::ORANGE, cmdui::LINE, 3, 2);
+			char m[80];
+			snprintf(m, sizeof(m), "%s%s%s", g.mode, g.mode[0] && g.ammo[0] ? "  /  " : "", g.ammo);
+			ui.Text(in, top + ui.S(88), m, cmdui::F_MONO, 15, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false, W - ui.S(34));
+			return;
+		}
+		if (g.count >= 0)
+		{
+			snprintf(t, sizeof(t), "%d", g.count);
+			ui.Text(rx, top + ui.S(62), t, cmdui::F_MONO, 42, g.count == 0 ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_RIGHT, 0, true);
+		}
+		// a blade, fists or a tool: the strength of his guard
+		const float f = g.melee < 0 ? 0.0f : g.melee / 100.0f;
+		ui.Text(in, top + ui.S(60), "GUARD", cmdui::F_DISPLAY, 11, cmdui::MUTED, 255, cmdui::AL_LEFT, 2, true, false);
+		kit.SegBar(in, top + ui.S(80), W - ui.S(34), ui.S(8), f, f < 0.5f ? cmdui::WARN : cmdui::ORANGE, cmdui::LINE, 6, 2);
+	}
+
+	// The bar at the bottom centre (previews ui_v2\19b): the hint strip lowest, the five keys over it, each column's weapons over its key.
+	void DrawBar(const Bar& b, PictureFn picture, void* ctx)
+	{
+		static const char* const title[Bar::COLS] = {"MELEE / TOOLS", "PISTOLS", "SUBMACHINE", "RIFLES / HEAVY", "AKIMBO"};
+		const float SW = (float)ui.G().Width(), SH = (float)ui.G().Height();
+		const float cw = ui.S(196), gap = ui.S(8), W = Bar::COLS * cw + (Bar::COLS - 1) * gap, x0 = SW / 2 - W / 2 + ui.S(20);
+		// between the vitals and the weapon where the screen is wide enough, else over them
+		const bool between = x0 >= ui.S(28 + 430 + 8) && x0 + W <= SW - ui.S(28 + 400 + 4);
+		const float bx = between ? x0 : fmaxf(ui.S(4), SW / 2 - W / 2);
+		const float foot = SH - (between ? ui.S(28) : ui.S(28 + 104 + 8)); // the strip's bottom
+		const float head = foot - ui.S(30 + 6);                            // the keys' bottom
+		int most = 1;
+		for (int c = 0; c < Bar::COLS; c++)
+			most = b.n[c] > most ? b.n[c] : most;
+		const float step = fminf(ui.S(82), (head - ui.S(32) - SH * 0.12f) / most), ch = step - ui.S(6);
+		for (int c = 0; c < Bar::COLS; c++)
+		{
+			const float x = bx + c * (cw + gap);
+			const bool open = c == b.selCol, any = b.n[c] > 0;
+			kit.Slab(x, head - ui.S(32), cw, ui.S(32), 6, open ? cmdui::RAISED : cmdui::BG, any || open ? 236 : 130, open ? &cmdui::ORANGE : (any ? &cmdui::EDGE : &cmdui::LINE), 255);
+			const char key[2] = {(char)('1' + c), 0};
+			kit.Keycap(x + ui.S(6), head - ui.S(27), key, 22, open ? cmdui::ST_HOT : (any ? cmdui::ST_NORMAL : cmdui::ST_OFF), 13);
+			ui.Text(x + ui.S(36), head - ui.S(16), title[c], cmdui::F_DISPLAY, 11, open ? cmdui::TEXT : (any ? cmdui::MUTED : cmdui::FAINT), 255, cmdui::AL_LEFT, 1, true, false);
+			for (int r = 0; r < b.n[c]; r++)
+			{
+				const Bar::Cell& w = b.cell[c][r];
+				const bool sel = open && r == b.selRow;
+				const float y = head - ui.S(32) - (b.n[c] - r) * step + ui.S(2);
+				if (sel)
+					kit.SlabGlow(x, y, cw, ch, 8, cmdui::ORANGE, 110, 9);
+				kit.Slab(x, y, cw, ch, 8, sel ? cmdui::RAISED : cmdui::BG, sel ? 240 : 206, sel ? &cmdui::ORANGE : (w.held ? &cmdui::PURPLE : &cmdui::EDGE), 255);
+				if (sel)
+					ui.Grad(x + 1, y + ui.S(8), cw - 2, ui.S(32), cmdui::ORANGE, 46, cmdui::ORANGE, 0);
+				if (w.held)
+					ui.Rect(x, y + ui.S(9), fmaxf(2, ui.S(3)), ch - ui.S(18), cmdui::PURPLE, 255);
+				const bool counted = w.gun || w.stack;
+				const float frac = w.full > 0 ? (float)w.clip / w.full : (w.clip > 0 ? 1.0f : 0.0f);
+				const bool out = counted && w.clip <= 0;
+				const cmdui::Rgb ac = out ? cmdui::BAD : (counted && frac < 0.4f ? cmdui::WARN : cmdui::TEXT);
+				if (picture)
+				{
+					const float ph = fminf(ui.S(44), ch - ui.S(32));
+					picture(ctx, w.type, x + cw / 2, y + ui.S(3) + ph / 2, ph * 128.0f / 48.0f, ph, sel ? cmdui::WHITE : (out ? cmdui::BAD : cmdui::Mix(cmdui::TEXT, cmdui::MUTED, 0.4f)), 255);
+				}
+				char t[32] = "";
+				if (w.gun && w.reserve >= 0)
+					snprintf(t, sizeof(t), "%d / %d", w.clip, w.reserve);
+				else if (counted)
+					snprintf(t, sizeof(t), "%d", w.clip);
+				const float ty = y + ch - ui.S(20);
+				float tw = 0;
+				if (t[0])
+				{
+					tw = (float)ui.TextW(t, cmdui::F_MONO, 16) + ui.S(8);
+					ui.Text(x + cw - ui.S(10), ty, t, cmdui::F_MONO, 16, ac, 255, cmdui::AL_RIGHT, 0, true, false);
+				}
+				char fit[48];
+				ui.Fit(fit, sizeof(fit), w.name, cmdui::F_BODY_BOLD, 19, cw - ui.S(22) - tw);
+				ui.Text(x + ui.S(12), ty, fit, cmdui::F_BODY_BOLD, 19, sel ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+				if (counted)
+					kit.SegBar(x + ui.S(12), y + ch - ui.S(7), cw - ui.S(24), fmaxf(2, ui.S(3)), frac, sel ? cmdui::ORANGE : cmdui::MUTED, cmdui::LINE, 6, 2);
+			}
+		}
+		// what the buttons do, as wide as the bar
+		kit.Slab(bx, foot - ui.S(30), W, ui.S(30), 6, cmdui::BG, 214, &cmdui::LINE, 255);
+		static const char* const hint[4][2] = {{"CLICK", "take it"}, {"RIGHT CLICK", "drop it"}, {"WHEEL", "next"}, {"0", "close"}};
+		for (int i = 0; i < 4; i++)
+		{
+			const float kw = fmaxf(ui.S(20), ui.TextW(hint[i][0], cmdui::F_MONO, 12) + ui.S(12)), tw = (float)ui.TextW(hint[i][1], cmdui::F_BODY, 18);
+			const float kx = bx + (i + 0.5f) * W / 4 - (kw + ui.S(7) + tw) / 2;
+			kit.Keycap(kx, foot - ui.S(25), hint[i][0], 20, cmdui::ST_NORMAL, 12);
+			ui.Text(kx + kw + ui.S(7), foot - ui.S(15), hint[i][1], cmdui::F_BODY, 18, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+		}
+	}
+
+	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
+	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true)
+	{
+		int n = 0, held[3] = {0, 0, 0};
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+			if (m.zones[i].have)
+			{
+				n++;
+				if (m.zones[i].owner >= 1 && m.zones[i].owner <= 2)
+					held[m.zones[i].owner]++;
+			}
+		const float cx = ui.G().Width() / 2.0f, y = ui.S(yRef), H = ui.S(58);
+		const float pw = ui.S(n > 16 ? 22.0f : 30.0f), gap = ui.S(n > 16 ? 3.0f : 5.0f);
+		const float pips = n > 0 ? n * pw + (n - 1) * gap : 0;
+		// a side's block: its tag, its name under it, the zones it holds
+		float nameW = 0;
+		for (int k = 1; k <= 2; k++)
+			nameW = fmaxf(nameW, fmaxf((float)ui.TextW(h9st::SideName(m, k), cmdui::F_BODY, 16), (float)ui.TextW(h9st::SideTag(m, k), cmdui::F_DISPLAY, 18, 1.5f)));
+		nameW = fminf(nameW, ui.S(150));
+		const float block = nameW + ui.S(22 + 14 + 44);
+		const float W = fminf(2 * block + pips + ui.S(28), ui.G().Width() - ui.S(8)), x = cx - W / 2;
+		kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 60, 9);
+		kit.Slab(x, y, W, H, 12, cmdui::BG, 214, &cmdui::EDGE, 230);
+		ui.Grad(x + ui.S(12), y + 1, W - ui.S(24), 1, cmdui::PURPLE, 0, cmdui::PURPLE, 170, true);
+		char t[48];
+		for (int k = 1; k <= 2; k++)
+		{
+			const cmdui::Rgb c = cmdui::SideCol(k);
+			const bool L = k == 1;
+			const int al = L ? cmdui::AL_LEFT : cmdui::AL_RIGHT;
+			const float ex = L ? x + ui.S(22) : x + W - ui.S(22);
+			ui.Rect(L ? x + 1 : x + W - ui.S(5) - 1, L ? y + ui.S(12) : y + 1, ui.S(5), H - ui.S(13), c, 255);
+			ui.Text(ex, y + ui.S(20), h9st::SideTag(m, k), cmdui::F_DISPLAY, 18, c, 255, al, 1.5f, true, true, nameW);
+			char fit[40];
+			ui.Fit(fit, sizeof(fit), h9st::SideName(m, k), cmdui::F_BODY, 16, nameW + 1);
+			ui.Text(ex, y + ui.S(42), fit, cmdui::F_BODY, 16, cmdui::MUTED, 255, al, 0, true, false);
+			snprintf(t, sizeof(t), "%d", held[k]);
+			ui.Text(L ? x + block : x + W - block, y + H / 2, t, cmdui::F_MONO, 40, cmdui::TEXT, 255, L ? cmdui::AL_RIGHT : cmdui::AL_LEFT, 0, true);
+		}
+		float px = cx - pips / 2;
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+		{
+			const h9st::Zone& z = m.zones[i];
+			if (!z.have)
+				continue;
+			const cmdui::Rgb c = cmdui::SideCol(z.owner);
+			const float zy = y + ui.S(11), ph = ui.S(26);
+			cmdui::Pt p[8];
+			const int k = kit.Shape(p, px, zy, pw, ph, 5, 5);
+			const bool taking = z.taker > 0 && z.taker != z.owner;
+			if (taking)
+			{
+				const int pulse = (int)(90 + 60 * (0.5f + 0.5f * sinf(now * 5.0f)));
+				ui.Glow(p, k, cmdui::SideCol(z.taker), pulse, ui.S(6));
+			}
+			ui.Poly(p, k, z.owner ? c : cmdui::SURFACE, z.owner ? 70 : 220);
+			ui.Outline(p, k, ui.Hair(), z.owner ? c : cmdui::FAINT, 255);
+			const char l[2] = {z.letter ? z.letter : '?', 0};
+			ui.Text(px + pw / 2, zy + ph / 2, l, cmdui::F_DISPLAY, 15, z.owner ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
+			if (taking)
+			{
+				ui.Rect(px, zy + ph + ui.S(3), pw, ui.S(3), cmdui::LINE, 255);
+				if (z.progress > 0)
+					ui.Rect(px, zy + ph + ui.S(3), pw * h9note::ClampI(z.progress, 0, 100) / 100.0f, ui.S(3), cmdui::SideCol(z.taker), 255);
+			}
+			px += pw + gap;
+		}
+		// the clock (and the tickets, where a respawn costs one)
+		if (s && s->ext)
+		{
+			const int secs = s->clock + (int)fmaxf(0.0f, now - s->at);
+			if (s->flags & h9note::S_TICKETS)
+				snprintf(t, sizeof(t), "%d:%02d   %d TICKETS", secs / 60, secs % 60, s->tickets);
+			else
+				snprintf(t, sizeof(t), "%d:%02d", secs / 60, secs % 60);
+			ui.Text(cx, y + H - ui.S(7), t, cmdui::F_MONO, 15, cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
+		}
+		// the mode and the map, a tab on the top edge
+		char lbl[64];
+		int o = snprintf(lbl, sizeof(lbl), "STRATEGY%s", mapName && mapName[0] ? "  /  " : "");
+		for (const char* c = mapName; c && *c && o < (int)sizeof(lbl) - 1; c++)
+			lbl[o++] = (*c >= 'a' && *c <= 'z') ? (char)(*c - 32) : (*c == '_' ? ' ' : *c);
+		lbl[o] = 0;
+		const float lw = ui.TextW(lbl, cmdui::F_DISPLAY, 12, 2) + ui.S(24);
+		kit.Slab(cx - lw / 2, y - ui.S(10), lw, ui.S(18), 5, cmdui::BG, 240, &cmdui::EDGE, 255);
+		ui.Text(cx, y - ui.S(1), lbl, cmdui::F_DISPLAY, 12, cmdui::PURPLE, 255, cmdui::AL_CENTRE, 2, true, false);
+		float yy = y + H + ui.S(10);
+		if (!s || !strips)
+			return yy;
+		// the next wave, and who of the side waits for it
+		const int left = s->ext && s->wave >= 0 ? s->wave - (int)fmaxf(0.0f, now - s->at) : -1;
+		if (wave && left >= 0)
+		{
+			const bool who = s->waiting > 0 && s->waitNames[0];
+			const float cw = ui.S(340), ch = ui.S(who ? 64.0f : 38.0f), wx = cx - cw / 2;
+			kit.Slab(wx, yy, cw, ch, 8, cmdui::BG, 224, &cmdui::EDGE, 230);
+			ui.Icon("spawn", wx + ui.S(12), yy + ui.S(8), ui.S(22), cmdui::WARN);
+			ui.Text(wx + ui.S(44), yy + ui.S(19), "NEXT WAVE", cmdui::F_DISPLAY, 14, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, false);
+			snprintf(t, sizeof(t), "%d:%02d", left / 60, left % 60);
+			ui.Text(wx + cw - ui.S(14), yy + ui.S(19), t, cmdui::F_MONO, 24, cmdui::WARN, 255, cmdui::AL_RIGHT, 0, true, false);
+			if (who)
+			{
+				char w[96], fit[96];
+				snprintf(w, sizeof(w), "waiting: %s", s->waitNames);
+				ui.Fit(fit, sizeof(fit), w, cmdui::F_BODY, 19, cw - ui.S(58));
+				ui.Text(wx + ui.S(44), yy + ui.S(44), fit, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+			}
+			if (s->wavePeriod > 0)
+				kit.SegBar(wx + ui.S(8), yy + ch - ui.S(5), cw - ui.S(16), fmaxf(1, ui.S(2)), (float)left / s->wavePeriod, cmdui::WARN, cmdui::LINE, 6, 2);
+			yy += ch + ui.S(8);
+		}
+		// what wants the side: each a strip under the last
+		auto strip = [&](const char* text, cmdui::Rgb c) {
+			const float aw = ui.TextW(text, cmdui::F_DISPLAY, 15, 1.5f) + ui.S(66), ah = ui.S(34), sx = cx - aw / 2;
+			kit.SlabGlow(sx, yy, aw, ah, 8, c, 80, 7);
+			kit.Slab(sx, yy, aw, ah, 8, cmdui::BG, 226);
+			kit.Slab(sx, yy, aw, ah, 8, c, 46, &c, 255);
+			ui.Icon("alert", sx + ui.S(12), yy + ui.S(6), ui.S(22), c);
+			ui.Text(sx + ui.S(42), yy + ah / 2, text, cmdui::F_DISPLAY, 15, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true);
+			yy += ah + ui.S(8);
+		};
+		if (s->holdThem >= 0)
+			snprintf(t, sizeof(t), "ENEMY VICTORY IN %d:%02d", s->holdThem / 60, s->holdThem % 60), strip(t, cmdui::BAD);
+		if (s->holdUs >= 0)
+			snprintf(t, sizeof(t), "TOTAL VICTORY IN %d:%02d", s->holdUs / 60, s->holdUs % 60), strip(t, cmdui::GOOD);
+		if (s->flags & h9note::S_NO_BARRACKS)
+			strip("NO BARRACKS: NOBODY RESPAWNS", cmdui::BAD);
+		else if (s->flags & h9note::S_NO_CREDITS)
+			strip("NO CREDITS: NOBODY RESPAWNS", cmdui::BAD);
+		if (s->vote > 0)
+			snprintf(t, sizeof(t), "COMMANDER VOTE %d:%02d", s->vote / 60, s->vote % 60), strip(t, cmdui::WARN);
+		if (s->mutiny > 0)
+			snprintf(t, sizeof(t), "MUTINY VOTE %d:%02d", s->mutiny / 60, s->mutiny % 60), strip(t, cmdui::WARN);
+		return yy;
+	}
+};
+} // namespace h9sthud
+// ---- end H9 Strategy HUD clusters --------------------------------------------------------------------------------------------------------------

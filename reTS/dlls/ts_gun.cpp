@@ -56,6 +56,7 @@ extern bool g_runfuncs;          // cl_dll/hl/hl_weapons.cpp: this run of the co
 // TS weapon-info HUD message (the ammo readout) — registered centrally in LinkUserMessages
 // (UserMessages.cpp): "WeaponInfo", 6. GLOBALS like the original's (TS_gun.cpp home).
 int gmsgWeaponInfo = 0;
+int gmsgH9Reserve = 0; // H9: the reserve of every caliber he carries, for Strategy's weapon bar
 // The weapon-select bar message: "WStatus", size 3 = BYTE type, BYTE owned, BYTE clip.
 int gmsgTSWeaponStatus = 0;
 int gmsgTSActiveItems = 0; // per-player attach broadcast (laser/flashlight visible to all clients)
@@ -2820,7 +2821,24 @@ bool CTSGun::UpdateClientData(CBasePlayer *pPlayer)
 		// newcomer gets a WStatus only for what he holds.
 		for (int i = 0; i < TSW_COUNT; i++)
 			m_iClientWStatus[i] = 0;
+		for (int i = 0; i < TS_NUM_CALIBERS; i++)
+			m_iClientReserves[i] = -1;
 		m_bWStatusInit = true;
+	}
+	// H9 Strategy's weapon bar shows each weapon's spare rounds, not only the held one's (WeaponInfo): a caliber's on change, and only on
+	// a Strategy map, so no other mode sends a byte more.
+	if (gmsgH9Reserve && 0 == strncmp(STRING(gpGlobals->mapname), "h9_st_", 6))
+	{
+		for (int c = 1; c < TS_NUM_CALIBERS; c++)
+		{
+			if (m_ammoReserve[c] == m_iClientReserves[c])
+				continue;
+			m_iClientReserves[c] = m_ammoReserve[c];
+			MESSAGE_BEGIN(MSG_ONE, gmsgH9Reserve, NULL, pPlayer->pev);
+			WRITE_BYTE(c);
+			WRITE_SHORT(m_ammoReserve[c]);
+			MESSAGE_END();
+		}
 	}
 	for (int t = 0; t < TSW_COUNT; t++)
 	{

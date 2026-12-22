@@ -30,6 +30,8 @@ public:
 	bool VidInit() override;
 	bool Draw(float flTime) override;
 	void DrawKungFu(); // client.dll 0x1004d700
+	void DrawZoom();   // the scope's "<n>x" (0x1004dfb8)
+	int Reserve() const { return m_iReserve; }
 	void Reset() override;
 	void Think() override; // the melee bar's regeneration, the heartbeat and the breathing (client.dll @0x1004ce10)
 	void PlayLoop(int channel, const char* sample, float volume, int flags); // heartbeat1.wav or breathe2.wav

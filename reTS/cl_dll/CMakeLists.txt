@@ -187,6 +187,9 @@ target_sources(client PRIVATE
 	h9_sttab.cpp
 	h9_cmdui.cpp
 	h9_cmdui_engine.cpp
+	h9_sthud.cpp
+	h9_respawn.cpp
+	h9_teamsel.cpp
 	h9_stnote.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
@@ -366,6 +369,17 @@ target_sources(client PRIVATE
 	h9_cmdui_kit.h
 	h9_sttab_v2.h
 	h9_radar_v2.h
+	h9_sthud.h
+	h9_respawn.h
+	h9_respawn_v2.h
+	h9_vote_v2.h
+	h9_vehhud_v2.h
+	h9_cmdhud_v2.h
+	h9_marker_v2.h
+	h9_teamsel.h
+	h9_teamsel_v2.h
+	h9_panel_v2.h
+	h9_sthud_v2.h
 	h9_sttab_model.h
 	h9_sttab_ui.h
 	h9_stnote.h
@@ -639,6 +653,34 @@ set_target_properties(render_sttab_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_radar_v2 EXCLUDE_FROM_ALL tests/render_radar_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_radar_v2.h h9_strategy_draw.h h9_strategy_calc.h)
 target_include_directories(render_radar_v2 PRIVATE . ../dlls)
 set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
+# Strategy's in-fight clusters and weapon bar (h9_sthud_v2.h): render_sthud_v2 <fonts folder> <out folder> [backdrop.ppm] [W H]
+add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_sthud_v2 PRIVATE . ../dlls)
+set_target_properties(render_sthud_v2 PROPERTIES CXX_STANDARD 17)
+# The crew's HUD in a vehicle (h9_vehhud_v2.h): render_vehhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_vehhud_v2 EXCLUDE_FROM_ALL tests/render_vehhud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_vehhud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_vehhud_v2 PRIVATE . ../dlls)
+set_target_properties(render_vehhud_v2 PROPERTIES CXX_STANDARD 17)
+# The commander's top-down HUD (h9_cmdhud_v2.h) and its layout: render_cmdhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_cmdhud_v2 EXCLUDE_FROM_ALL tests/render_cmdhud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_cmdhud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_cmdhud_v2 PRIVATE . ../dlls)
+set_target_properties(render_cmdhud_v2 PROPERTIES CXX_STANDARD 17)
+# The respawn screen (h9_respawn_v2.h), its layout and its messages: render_respawn_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_respawn_v2 EXCLUDE_FROM_ALL tests/render_respawn_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_respawn_v2.h h9_sthud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_respawn_v2 PRIVATE . ../dlls)
+set_target_properties(render_respawn_v2 PROPERTIES CXX_STANDARD 17)
+# The team select window (h9_teamsel_v2.h) and its rules: render_teamsel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_teamsel_v2 EXCLUDE_FROM_ALL tests/render_teamsel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamsel_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_teamsel_v2 PRIVATE . ../dlls)
+set_target_properties(render_teamsel_v2 PROPERTIES CXX_STANDARD 17)
+# A server's menus, notices and panels in the UI v2 look (h9_panel_v2.h): render_panel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_panel_v2 EXCLUDE_FROM_ALL tests/render_panel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_panel_v2.h h9_vgui.h h9_notice_lines.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_panel_v2 PRIVATE . ../dlls)
+set_target_properties(render_panel_v2 PROPERTIES CXX_STANDARD 17)
+# The scoreboard (h9_board_v2.h) at every size to 128 players: render_board_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_board_v2 EXCLUDE_FROM_ALL tests/render_board_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_board_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_board_v2 PRIVATE . ../dlls)
+set_target_properties(render_board_v2 PROPERTIES CXX_STANDARD 17)
 # Strategy's E context menus in the UI v2 look (h9_arpctx_v2.h), drawn by their own painter with st_menu's rows: render_arpctx_v2 <fonts folder>
 #   <out folder> [vehicle backdrop.ppm] [unit backdrop.ppm]; it also checks how the server's heading lines are read
 add_executable(render_arpctx_v2 EXCLUDE_FROM_ALL tests/render_arpctx_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arpctx_v2.h h9_arpctx_ui.h h9_arpctx_model.h)

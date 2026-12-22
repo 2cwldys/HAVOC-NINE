@@ -27,6 +27,7 @@
 #include "h9_medpack_fx.h" // H9Medpack_DrawScreen
 #include "h9_rage.h" // H9Rage_DrawScreen
 #include "h9_commander_view.h" // H9Commander_IsUp: TS's gun and health parts hidden in the commander's view
+#include "h9_sthud.h" // H9StHud_On: Strategy's own clusters
 #include "h9_vehicle_view.h" // H9Veh_InSeat: and in a vehicle's seat
 
 #define MAX_LOGO_FRAMES 56
@@ -212,7 +213,9 @@ bool CHud::Redraw(float flTime, bool intermission)
 				{
 					// H9 rally mode: the player is a car; TS's gun, health and stamina parts mean nothing in it (the race HUD, the
 					// chat and the messages stay)
-					if (!(rallyCar && IsRallyHidden(pList->p)) && !MSCharSel_IsUp())
+					// (Strategy's vitals stay in a seat: the vehicle's own cluster is at the other side)
+					const bool vitals = pList->p == &m_TSStatus && H9Veh_InSeat() && !H9Commander_IsUp() && H9StHud_On();
+					if (!(rallyCar && IsRallyHidden(pList->p) && !vitals) && !MSCharSel_IsUp())
 						pList->p->Draw(flTime);
 				}
 			}

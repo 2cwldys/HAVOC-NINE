@@ -43,6 +43,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <tsm_api>
 #include <st_api>
 #include <st_side>
 #include <st_field>
@@ -515,16 +516,31 @@ public cmd_menu(id)
 	return PLUGIN_HANDLED;
 }
 
-/// The tabs a player sees: the map and his three, and the commander's five while he commands.
-tab_count(bool:cmdr)
+#define SEES_PLAYER    0
+#define SEES_BUILD     1   // an Engineer: the Build tab too, with the defences (st_build)
+#define SEES_ALL       2   // the commander
+
+/// What a player sees of the window.
+tab_sees(id)
 {
-	return cmdr ? ST_TABS : ST_TAB_CMDR + 1;
+	if (st_is_commander(id))
+	{
+		return SEES_ALL;
+	}
+	new c = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	return (c > 0 && tsm_class_of(id) == c) ? SEES_BUILD : SEES_PLAYER;
+}
+
+/// The tabs a player sees: the map and the three of every player, an Engineer's Build, and the commander's five.
+tab_count(sees)
+{
+	return sees == SEES_ALL ? ST_TABS : ST_TAB_CMDR + 1 + sees;
 }
 
 /// A tab's place in the window's strip, -1 when he does not see it.
-tab_index(tab, bool:cmdr)
+tab_index(tab, sees)
 {
-	for (new i = 0; i < tab_count(cmdr); i++)
+	for (new i = 0; i < tab_count(sees); i++)
 	{
 		if (g_tab_order[i] == tab)
 		{
@@ -537,6 +553,12 @@ tab_index(tab, bool:cmdr)
 bool:tab_cmdr(tab)
 {
 	return tab >= ST_TAB_CMDR && tab < ST_TAB_MAP;
+}
+
+/// Whether a player who sees this much has the tab.
+bool:tab_shown(tab, sees)
+{
+	return !tab_cmdr(tab) || sees == SEES_ALL || (tab == ST_TAB_BUILD && sees == SEES_BUILD);
 }
 
 /// Opens the window for a player on a tab (-1: his last) and page. 0 when his game has no window, he is on no side, or this is no Strategy map.
@@ -552,12 +574,12 @@ open_window(id, tab, page)
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No side", "", "Join a side first.");
 		return 1;
 	}
-	new bool:cmdr = st_is_commander(id);
+	new sees = tab_sees(id);
 	if (tab < 0)
 	{
 		tab = g_last_tab[id];
 	}
-	if (tab < 0 || tab >= ST_TABS || (tab_cmdr(tab) && !cmdr))
+	if (tab < 0 || tab >= ST_TABS || !tab_shown(tab, sees))
 	{
 		tab = ST_TAB_MAP;
 	}
@@ -594,8 +616,9 @@ tab_send(id, bool:force)
 		return;
 	}
 	new side = st_side(id);
-	new bool:cmdr = st_is_commander(id);
-	if ((side != 1 && side != 2) || (tab_cmdr(g_tab[id]) && !cmdr))
+	new sees = tab_sees(id);
+	new bool:cmdr = sees == SEES_ALL;
+	if ((side != 1 && side != 2) || !tab_shown(g_tab[id], sees))
 	{
 		// he left his side, or lost the chair while on a commander's tab
 		if (side != 1 && side != 2)
@@ -627,7 +650,7 @@ tab_send(id, bool:force)
 	ExecuteForward(g_fw_status, ret, id);
 	g_status = false;
 
-	new ntabs = tab_count(cmdr);
+	new ntabs = tab_count(sees);
 	new flags = cmdr ? W_COMMANDER : 0;
 	if (g_have_core && st_in_command_view(id))
 	{
@@ -660,8 +683,8 @@ tab_send(id, bool:force)
 		{
 			copy(sub, charsmax(sub), "No commander");
 		}
-		w_open(id, flags | same, ntabs, tab_index(g_tab[id], cmdr), g_bn, title, sub);
-		w_tabs(id, ntabs);
+		w_open(id, flags | same, ntabs, tab_index(g_tab[id], sees), g_bn, title, sub);
+		w_tabs(id, ntabs, cmdr);
 		w_chips(id);
 		w_rows(id);
 		w_tips(id);
@@ -767,7 +790,7 @@ w_open(id, flags, ntabs, tab, rows, const title[], const sub[])
 	message_end();
 }
 
-w_tabs(id, ntabs)
+w_tabs(id, ntabs, bool:cmdr)
 {
 	msg_begin(id, g_msg_tab);
 	write_byte(OP_TABS);
@@ -778,7 +801,7 @@ w_tabs(id, ntabs)
 	{
 		new t = g_tab_order[i];
 		new f = T_ON;
-		if (tab_cmdr(t))
+		if (tab_cmdr(t) && cmdr)
 		{
 			f |= T_CMDR;
 		}
@@ -1001,8 +1024,7 @@ public cmd_sttab(id)
 	}
 	if (equal(what, "tab"))
 	{
-		new bool:cmdr = st_is_commander(id);
-		if (arg < 0 || arg >= tab_count(cmdr))
+		if (arg < 0 || arg >= tab_count(tab_sees(id)))
 		{
 			return PLUGIN_HANDLED;
 		}

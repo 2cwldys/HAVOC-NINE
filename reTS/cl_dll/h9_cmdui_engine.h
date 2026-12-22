@@ -18,3 +18,5 @@ bool H9CmdUi_On();
 cmdui::Ui& H9CmdUi_Frame();
 // From VidInit: the atlases go (the textures go with the level); they are baked again when first drawn.
 void H9CmdUi_Reset();
+// Counts the levels: a texture made with H9Render_MakeUiTexture under another number is gone.
+int H9CmdUi_Generation();

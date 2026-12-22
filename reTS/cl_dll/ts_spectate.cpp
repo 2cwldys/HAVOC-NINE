@@ -108,7 +108,8 @@ bool CHudSpectate::Draw(float flTime)
 			CAM_ToThirdPerson();
 		// H9: not in Strategy, whose weapons come only from the kit (docs\STRATEGY.txt 10.1): the TS config menu came up over the
 		// Strategy window every time a player waited to spawn, offering a buy the server refuses (the owner's playtest, 2026-12-19)
-		if (!H9Strategy_Active())
+		// (the map's name decides: at a join this comes before the mode's HELLO)
+		if (!H9Strategy_OnMap())
 			gHUD.m_TSBuyMenu.Open();
 		HUD_TSResetRecoil();
 	}

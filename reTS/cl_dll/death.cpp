@@ -25,6 +25,7 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "h9_strategy_hud.h" // H9Strategy_FeedRight: left of Strategy's radar while it is drawn
+#include "h9_respawn.h" // H9Respawn_Killed: who killed him, on his respawn screen
 #include "h9_stnote.h"       // H9 Strategy: the notices draw the kill feed on a Strategy map
 #include "h9_stnote_calc.h"  // KF_*
 
@@ -314,6 +315,9 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 			kf |= h9note::KF_OBJECT;
 		if (monster)
 			kf |= h9note::KF_MONSTER;
+		cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+		if (me && victim == me->index)
+			H9Respawn_Killed(killer, rgDeathNoticeList[i].szKiller, monster ? 0 : kt, rgDeathNoticeList[i].szWeapon, rgDeathNoticeList[i].iSuicide);
 		H9StNote_Kill(rgDeathNoticeList[i].szKiller, monster ? 0 : kt, rgDeathNoticeList[i].szVictim, vt,
 			rgDeathNoticeList[i].iTeamKill ? "team kill" : rgDeathNoticeList[i].szWeapon, kf);
 	}

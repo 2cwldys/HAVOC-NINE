@@ -1,0 +1,454 @@
+// ---- H9: the scoreboard in the UI v2 look (cl_h9_st_ui 1) ----------------------------------------------------------------------------------
+// Two sides beside each other, each in as many columns as its players need (previews ui_v2\20 to 20e; 1080p reference): 128 players at 1080p in
+// four columns of 34 rows, nothing hidden. A row: picture with its link sign, class, career level, name, tags, score, kills, deaths, assists, ping.
+// Where the rows would get too small to read (720p) the lists scroll together, and the player's own row stays on the last line. It knows nothing of
+// a mode: what a mode adds (zones, reinforcements, who commands) is passed in. vgui_ScorePanel.cpp fills the model and takes the clicks.
+//
+// Pure, as h9_cmdui.h: tests\render_board_v2.cpp draws it over the CPU rasteriser and checks the layout.
+#pragma once
+
+#include "h9_cmdui.h"
+#include "h9_cmdui_kit.h"
+
+#include <vector>
+
+namespace h9board
+{
+enum TagKind
+{
+	TAG_NONE = 0,
+	TAG_DEAD, // the row is dim
+	TAG_GOOD, // a streak: 3K, 6K, SPEC, UNSTOP, ONE
+	TAG_WAIT
+};
+struct Row
+{
+	int slot = 0;
+	char name[64] = {};
+	int score = 0, kills = 0, deaths = 0, assists = 0, ping = 0;
+	int lives = -1, livesMax = 0; // left of the class's own; livesMax 0: none counted, lives -1 no end
+	int cls = 0;                  // Strategy's class, 0 not known
+	int level = -1;               // the career level proven, -1 none (always for a bot)
+	int link = 0;                 // the picture's sign (vgui_ScorePanel's LinkIconFor), 0 none
+	bool bot = false, dead = false, me = false, commander = false, killer = false, talking = false, muted = false;
+	char tag[12] = {};
+	TagKind tagKind = TAG_NONE;
+};
+struct Side
+{
+	char tag[24] = {}, name[48] = {};
+	int team = 1;               // whose colour
+	int zones = -1;             // -1 left out
+	int pool = -1, poolMax = 0; // reinforcements, only where the match is played with them; -1 left out
+	std::vector<Row> rows;      // in their order
+};
+struct Model
+{
+	Side side[2];
+	char where[160] = {}; // the server, the map, how many play
+	char spectators[256] = {};
+	int numSpectators = 0;
+	bool kills = true, assists = true, lives = false; // the columns the server feeds
+	bool close = false;                               // a box to close it with (a spectator's board stays up)
+	int hover = 0;                                    // the slot under the mouse
+	float scroll = 0; // rows
+};
+
+enum ImageKind
+{
+	IMG_PICTURE = 0, // id: the slot; 0 when he has none (a letter stands there)
+	IMG_LEVEL,       // id: the level
+	IMG_LINK,        // id: the link sign
+	IMG_BOT,
+	IMG_CLASS        // id: Row::cls
+};
+// A picture's texture made for size x size pixels, or 0. ctx is the caller's.
+typedef int (*ImageFn)(void* ctx, int kind, int id, int size);
+
+struct Hit
+{
+	float x, y, w, h, picture; // picture: how far in from x a click is on the picture
+	int slot;
+};
+
+struct Layout
+{
+	float X = 0, Y = 0, W = 0, H = 0; // the slab
+	float top = 0, headH = 0, capY = 0, y0 = 0, foot = 0;
+	float k = 1; // the rows' own scale: the screen's, but never under what can be read
+	float rowH = 24;
+	int rowsShown = 1;
+	int cols[2] = {1, 1}, perCol[2] = {0, 0}; // columns a side, players a column
+	float colW = 0, gap = 0, colGap = 0;
+	int scrollMax = 0;
+	float closeX = 0, closeY = 0, closeW = 0;
+	bool OnClose(float x, float y) const { return closeW > 0 && x >= closeX && x < closeX + closeW && y >= closeY && y < closeY + closeW; }
+};
+
+// Columns a side for na and nb players when a column holds rows and maxCols fit beside each other. True when all are shown.
+inline bool Columns(int na, int nb, int rows, int maxCols, int& ca, int& cb)
+{
+	auto need = [rows](int n) { return n <= rows ? 1 : (n + rows - 1) / rows; };
+	ca = need(na), cb = need(nb);
+	if (ca + cb <= maxCols)
+		return true;
+	// not all fit: the columns are shared so that the longer list a column is as short as it can be
+	int best = 1 << 30;
+	const int total = maxCols < 2 ? 2 : maxCols;
+	for (int a = 1; a < total; a++)
+	{
+		const int b = total - a, la = (na + a - 1) / a, lb = (nb + b - 1) / b, m = la > lb ? la : lb;
+		if (m < best)
+			best = m, ca = a, cb = b;
+	}
+	return false;
+}
+
+inline Layout Build(cmdui::Ui& ui, const Model& m, float topY)
+{
+	Layout L;
+	const float SW = (float)ui.G().Width(), SH = (float)ui.G().Height(), s = ui.Scale();
+	L.k = s < 0.79f ? 0.79f : s;
+	const float k = L.k;
+	L.X = floorf(30 * s * (SW / SH < 1.5f ? 0.4f : 1.0f)), L.Y = floorf(topY);
+	L.W = SW - 2 * L.X, L.H = SH - L.Y - floorf(16 * s);
+	if (m.close)
+		L.closeW = floorf(24 * k), L.closeX = L.X + L.W - L.closeW - floorf(12 * k), L.closeY = L.Y + floorf(8 * k);
+	L.top = L.Y + 38 * k, L.headH = 50 * k;
+	L.capY = L.top + L.headH + 11 * k, L.y0 = floorf(L.capY + 10 * k), L.foot = floorf(L.Y + L.H - 34 * k);
+	const float room = L.foot - 4 * k - L.y0, inner = L.W - 28 * k;
+	L.gap = 14 * k, L.colGap = 8 * k;
+	const int na = (int)m.side[0].rows.size(), nb = (int)m.side[1].rows.size();
+	const float least = floorf(24 * k), most = floorf(32 * k);
+	const int rows = room > least ? (int)(room / least) : 1;
+	int maxCols = 2;
+	while (maxCols < 8 && (inner - L.gap - (maxCols + 1 - 2) * L.colGap) / (maxCols + 1) >= 340 * k)
+		maxCols++;
+	const bool fits = Columns(na, nb, rows, maxCols, L.cols[0], L.cols[1]);
+	int longest = 1;
+	for (int i = 0; i < 2; i++)
+	{
+		const int n = i ? nb : na, c = L.cols[i];
+		// all shown: a column is filled before the next; scrolled: the list is shared evenly
+		L.perCol[i] = fits ? (c > 1 ? rows : n) : (n + c - 1) / c;
+		longest = L.perCol[i] > longest ? L.perCol[i] : longest;
+	}
+	L.rowH = fits && longest < rows ? fminf(most, floorf(room / longest)) : least;
+	L.rowsShown = fits ? longest : rows;
+	L.scrollMax = fits ? 0 : (longest > rows ? longest - rows : 0);
+	const int cols = L.cols[0] + L.cols[1];
+	L.colW = (inner - L.gap - (cols - 2) * L.colGap) / cols;
+	return L;
+}
+
+struct Painter
+{
+	cmdui::Ui& ui;
+	cmdui::Kit kit;
+	ImageFn image;
+	void* ctx;
+	std::vector<Hit>* hits;
+	float k = 1;
+	Painter(cmdui::Ui& u, ImageFn fn, void* c, std::vector<Hit>* h) : ui(u), kit(u), image(fn), ctx(c), hits(h) {}
+
+	float P(float v) const { return v * k; }                 // the rows' pixels
+	float F(float px) const { return px * k / ui.Scale(); } // and their type's size, as the Ui wants it
+
+	void Picture(int tex, float x, float y, float w, float h, int a = 255)
+	{
+		if (!tex)
+			return;
+		cmdui::Vtx v[6];
+		const float q[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
+		for (int i = 0; i < 6; i++)
+			v[i] = {x + q[i][0] * w, y + q[i][1] * h, q[i][0], q[i][1], 255, 255, 255, (uint8_t)a};
+		ui.G().Tris(tex, v, 6, false);
+	}
+
+	// the figures' columns from the right end: their right edges, 0 for one the server does not feed
+	enum
+	{
+		C_SCORE = 0,
+		C_KILLS,
+		C_DEATHS,
+		C_ASSISTS,
+		C_LIVES,
+		C_PING,
+		C_COUNT
+	};
+	void Figures(const Model& m, float right, float* edge, float& left)
+	{
+		static const float w[C_COUNT] = {42, 27, 27, 27, 44, 40};
+		const bool on[C_COUNT] = {true, m.kills, true, m.assists, m.lives, true};
+		float r = right;
+		for (int i = C_COUNT - 1; i >= 0; i--)
+		{
+			edge[i] = on[i] ? r : 0;
+			if (on[i])
+				r -= P(w[i]);
+		}
+		left = r;
+	}
+
+	void Head(const Side& d, float x, float y, float w, float h, bool kills)
+	{
+		const cmdui::Rgb col = cmdui::SideCol(d.team);
+		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
+		ui.Grad(x + P(9), y + 1, w - P(18), h - 2, col, 60, col, 0, true);
+		ui.Rect(x, y + P(9), fmaxf(2, P(4)), h - P(9), col, 255);
+		int score = 0, kill = 0, deaths = 0, ping = 0, people = 0;
+		for (const Row& r : d.rows)
+		{
+			score += r.score, kill += r.kills, deaths += r.deaths;
+			if (!r.bot)
+				ping += r.ping, people++;
+		}
+		struct Tot
+		{
+			const char* cap;
+			char v[24];
+			bool must;
+		} tot[7];
+		int n = 0;
+		auto add = [&](const char* cap, bool must, const char* fmt, int a, int b = 0) {
+			tot[n].cap = cap, tot[n].must = must;
+			snprintf(tot[n].v, sizeof(tot[n].v), fmt, a, b);
+			n++;
+		};
+		add("PLAYERS", true, "%d", (int)d.rows.size());
+		if (d.zones >= 0)
+			add("ZONES", true, "%d", d.zones);
+		if (d.pool >= 0)
+			add("REINFORCEMENTS", true, d.poolMax > 0 ? "%d / %d" : "%d", d.pool, d.poolMax);
+		add("SCORE", true, "%d", score);
+		if (kills)
+			add("K", false, "%d", kill);
+		add("D", false, "%d", deaths);
+		if (people > 0)
+			add("PING", false, "%d", ping / people);
+		const float tagW = (float)ui.TextW(d.tag, cmdui::F_DISPLAY, F(22), 2), mid = y + h / 2;
+		ui.Text(x + P(16), mid, d.tag, cmdui::F_DISPLAY, F(22), col, 255, cmdui::AL_LEFT, 2, true);
+		float all = 0, tw[7];
+		for (int i = 0; i < n; i++)
+		{
+			tw[i] = fmaxf((float)ui.TextW(tot[i].cap, cmdui::F_DISPLAY, F(9), 1), (float)ui.TextW(tot[i].v, cmdui::F_MONO, F(21))) + P(20);
+			all += tw[i];
+		}
+		const bool few = all > w - tagW - P(16 + 14);
+		float tx = x + w - P(14);
+		for (int i = n - 1; i >= 0; i--)
+		{
+			if (few && !tot[i].must)
+				continue;
+			const float c = tx - (tw[i] - P(20)) / 2;
+			ui.Text(c, y + P(14), tot[i].cap, cmdui::F_DISPLAY, F(9), cmdui::MUTED, 255, cmdui::AL_CENTRE, 1, true, false);
+			ui.Text(c, y + h - P(17), tot[i].v, cmdui::F_MONO, F(21), cmdui::TEXT, 255, cmdui::AL_CENTRE, 0, true);
+			tx -= tw[i];
+		}
+		const float nx = x + P(16) + tagW + P(12), room = tx - nx;
+		if (room >= P(90))
+		{
+			char fit[64];
+			ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(20), room);
+			ui.Text(nx, mid, fit, cmdui::F_BODY_BOLD, F(20), cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		}
+	}
+
+	static const char* ClassIcon(int cls) { return cls == 2 ? "build" : (cls == 6 ? "medic" : (cls == 7 ? "units" : (cls == 3 ? "attack" : "soldier"))); }
+
+	float Tag(float right, float mid, const char* t, cmdui::Rgb c)
+	{
+		const float w = ui.TextW(t, cmdui::F_DISPLAY, F(9), 0.5f) + P(8);
+		kit.Slab(right - w, mid - P(8), w, P(16), 3, c, 40);
+		ui.Text(right - w / 2, mid, t, cmdui::F_DISPLAY, F(9), c, 255, cmdui::AL_CENTRE, 0.5f, true, false);
+		return right - w - P(3);
+	}
+
+	void DrawRow(const Model& m, const Row& r, int team, float x, float y, float w, float h, float right, bool odd)
+	{
+		const cmdui::Rgb col = cmdui::SideCol(team), ink = r.dead ? cmdui::FAINT : cmdui::TEXT;
+		const float mid = y + h / 2;
+		if (r.me)
+		{
+			ui.Rect(x, y, w, h - 1, cmdui::PURPLE_DEEP, 235);
+			const cmdui::Pt p[4] = {{x, y}, {x + w, y}, {x + w, y + h - 1}, {x, y + h - 1}};
+			ui.Outline(p, 4, 1, cmdui::ORANGE, 255);
+			ui.Rect(x, y, fmaxf(2, P(3)), h - 1, cmdui::ORANGE, 255);
+		}
+		else if (r.killer)
+			ui.Rect(x, y, w, h - 1, cmdui::BAD, 90);
+		else
+			ui.Rect(x, y, w, h - 1, cmdui::SURFACE, odd ? 110 : 190);
+		if (r.slot && r.slot == m.hover && !r.me)
+			ui.Rect(x, y, w, h - 1, cmdui::ORANGE, 60);
+		// the picture and its sign
+		const float av = floorf(h) - 4, ax = floorf(x + P(6)), ay = floorf(y) + 1; // whole pixels: the pictures are made at this size
+		int tex = image ? image(ctx, r.bot ? IMG_BOT : IMG_PICTURE, r.slot, (int)av) : 0;
+		if (r.bot)
+			ui.Rect(ax, ay, av, av, cmdui::BG, 200);
+		if (tex)
+			Picture(tex, ax, ay, av, av, r.dead ? 130 : 255);
+		else if (!r.bot)
+		{
+			ui.Rect(ax, ay, av, av, cmdui::Mix(col, cmdui::BG, 0.6f), 255);
+			char l[2] = {r.name[0], 0};
+			if (l[0] >= 'a' && l[0] <= 'z')
+				l[0] -= 32;
+			ui.Text(ax + av / 2, mid, l, cmdui::F_DISPLAY, F(12), ink, 255, cmdui::AL_CENTRE, 0, true, false);
+		}
+		if (!r.bot && r.link && image)
+		{
+			const float li = floorf(P(12));
+			Picture(image(ctx, IMG_LINK, r.link, (int)li), ax + av - li + 1, ay + av - li + 1, li, li);
+		}
+		const float ci = floorf(P(18));
+		tex = image && r.cls > 0 ? image(ctx, IMG_CLASS, r.cls, (int)ci) : 0;
+		if (tex)
+			Picture(tex, floorf(ax + av + P(4)), floorf(mid - ci / 2), ci, ci, r.dead ? 110 : 255);
+		else if (!image)
+			ui.Icon(ClassIcon(r.cls), ax + av + P(5), mid - P(8), P(16), r.dead ? cmdui::FAINT : col);
+		const float bx = floorf(ax + av + P(25));
+		if (r.level >= 0)
+		{
+			tex = image ? image(ctx, IMG_LEVEL, r.level, (int)av) : 0;
+			if (tex)
+				Picture(tex, bx, ay, av, av, r.dead ? 150 : 255);
+			else
+			{
+				char l[8];
+				snprintf(l, sizeof(l), "%d", r.level);
+				ui.Text(bx + av / 2, mid, l, cmdui::F_MONO, F(14), r.me ? cmdui::TEXT : cmdui::PURPLE, 255, cmdui::AL_CENTRE, 0, true, false);
+			}
+		}
+		// the figures
+		float edge[C_COUNT], left;
+		Figures(m, right, edge, left);
+		char t[24];
+		const int v[C_COUNT] = {r.score, r.kills, r.deaths, r.assists, 0, r.ping};
+		for (int i = 0; i < C_COUNT; i++)
+		{
+			if (edge[i] <= 0 || (i == C_LIVES && r.livesMax <= 0))
+				continue;
+			cmdui::Rgb c = ink;
+			float px = 17;
+			snprintf(t, sizeof(t), "%d", v[i]);
+			if (i == C_LIVES && r.lives < 0)
+				snprintf(t, sizeof(t), "-");
+			else if (i == C_LIVES)
+				snprintf(t, sizeof(t), "%d/%d", r.lives, r.livesMax);
+			else if (i == C_PING && r.bot)
+				snprintf(t, sizeof(t), "BOT"), c = cmdui::MUTED, px = 14;
+			else if (i == C_PING)
+				c = r.ping < 60 ? cmdui::GOOD : (r.ping < 160 ? cmdui::WARN : cmdui::BAD);
+			ui.Text(edge[i], mid, t, cmdui::F_MONO, F(px), c, 255, cmdui::AL_RIGHT, 0, true, false);
+		}
+		// what stands between the name and the figures
+		float lim = left - P(2);
+		if (r.commander)
+			lim = Tag(lim, mid, "CMDR", cmdui::ORANGE);
+		if (r.tag[0])
+			lim = Tag(lim, mid, r.tag, r.tagKind == TAG_DEAD ? cmdui::BAD : (r.tagKind == TAG_GOOD ? cmdui::GOOD : cmdui::WARN));
+		if (r.muted)
+			lim = Tag(lim, mid, "MUTED", cmdui::BAD);
+		else if (r.talking)
+		{
+			lim -= P(16);
+			const cmdui::Pt p[4] = {{lim, mid - P(3)}, {lim + P(7), mid - P(7)}, {lim + P(7), mid + P(7)}, {lim, mid + P(3)}};
+			ui.Poly(p, 4, cmdui::GOOD, 255);
+			ui.Arc(lim + P(7), mid, P(5), -50, 50, fmaxf(1.5f, P(2)), cmdui::GOOD, 255);
+			lim -= P(3);
+		}
+		const float nx = bx + av + P(5);
+		char fit[72];
+		ui.Fit(fit, sizeof(fit), r.name, cmdui::F_BODY_BOLD, F(19), lim - nx);
+		ui.Text(nx, mid, fit, cmdui::F_BODY_BOLD, F(19), r.commander ? cmdui::ORANGE : ink, 255, cmdui::AL_LEFT, 0, true, false);
+		if (hits)
+			hits->push_back({x, y, w, h, ax + av - x, r.slot});
+	}
+
+	void Draw(const Model& m, const Layout& L)
+	{
+		k = L.k;
+		if (hits)
+			hits->clear();
+		kit.Panel(L.X, L.Y, L.W, L.H, 16);
+		ui.Text(L.X + P(20), L.Y + P(20), "SCOREBOARD", cmdui::F_DISPLAY, F(18), cmdui::TEXT, 255, cmdui::AL_LEFT, 3, true);
+		char line[256];
+		const float wx = m.close ? L.closeX - P(10) : L.X + L.W - P(20);
+		if (m.close)
+		{
+			kit.Slab(L.closeX, L.closeY, L.closeW, L.closeW, 4, cmdui::RAISED, 230, &cmdui::EDGE, 255);
+			const float q = L.closeW * 0.28f;
+			ui.Line(L.closeX + q, L.closeY + q, L.closeX + L.closeW - q, L.closeY + L.closeW - q, fmaxf(1.5f, P(2)), cmdui::TEXT, 255);
+			ui.Line(L.closeX + q, L.closeY + L.closeW - q, L.closeX + L.closeW - q, L.closeY + q, fmaxf(1.5f, P(2)), cmdui::TEXT, 255);
+		}
+		ui.Fit(line, sizeof(line), m.where, cmdui::F_BODY, F(18), L.W - P(260));
+		ui.Text(wx, L.Y + P(20), line, cmdui::F_BODY, F(18), cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true);
+		int scroll = (int)(m.scroll + 0.5f);
+		scroll = scroll < 0 ? 0 : (scroll > L.scrollMax ? L.scrollMax : scroll);
+		float x = L.X + P(14);
+		for (int s = 0; s < 2; s++)
+		{
+			const Side& d = m.side[s];
+			const int nc = L.cols[s], n = (int)d.rows.size(), per = L.perCol[s] > 0 ? L.perCol[s] : 1;
+			const float w = nc * L.colW + (nc - 1) * L.colGap;
+			Head(d, x, L.top, w, L.headH, m.kills);
+			int me = -1;
+			for (int i = 0; i < n; i++)
+				me = d.rows[i].me ? i : me;
+			// the last line of the last column keeps his own row while the lists are scrolled past it
+			const bool bar = L.scrollMax > 0 && s == 1;
+			const bool seen = me < 0 || L.scrollMax == 0 || (me % per >= scroll && me % per < scroll + L.rowsShown);
+			for (int c = 0; c < nc; c++)
+			{
+				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (bar && c == nc - 1 ? P(6) : 0);
+				float edge[C_COUNT], left;
+				Figures(m, right, edge, left);
+				static const char* const cap[C_COUNT] = {"SCORE", "K", "D", "A", "LIVES", "PING"};
+				if (c * per < n || c == 0)
+					for (int i = 0; i < C_COUNT; i++)
+						if (edge[i] > 0)
+							ui.Text(edge[i], L.capY, cap[i], cmdui::F_DISPLAY, F(8), cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true, false);
+				for (int i = 0; i < L.rowsShown; i++)
+				{
+					const bool pin = !seen && c == nc - 1 && i == L.rowsShown - 1;
+					const int at = pin ? me : c * per + scroll + i;
+					if (!pin && (scroll + i >= per || at >= n))
+						continue;
+					const float y = L.y0 + i * L.rowH;
+					DrawRow(m, d.rows[at], d.team, cx, y, L.colW, L.rowH, right, (i & 1) != 0);
+					if (pin)
+						ui.Rect(cx, y - 1, L.colW, 1, cmdui::ORANGE, 255);
+				}
+			}
+			if (bar)
+			{
+				const float bx = x + w - P(4), hh = L.rowsShown * L.rowH, all = (float)(L.rowsShown + L.scrollMax);
+				ui.Rect(bx, L.y0, P(3), hh, cmdui::EDGE, 120);
+				ui.Rect(bx, L.y0 + hh * scroll / all, P(3), hh * L.rowsShown / all, cmdui::ORANGE, 255);
+			}
+			x += w + L.gap;
+		}
+		// the foot: who watches, and what the mouse does
+		const float fm = L.foot + P(17);
+		ui.Rect(L.X + 1, L.foot, L.W - 2, 1, cmdui::LINE, 255);
+		static const char* const hint[3][2] = {{"WHEEL", "scroll"}, {"CLICK", "mute a player"}, {"2x CLICK", "a picture: open the profile"}};
+		float hx = L.X + L.W - P(20);
+		for (int i = 2; i >= (L.scrollMax > 0 ? 0 : 1); i--)
+		{
+			const float tw = (float)ui.TextW(hint[i][1], cmdui::F_BODY, F(17)), kw = ui.TextW(hint[i][0], cmdui::F_MONO, F(12)) + ui.S(12);
+			ui.Text(hx - tw, fm, hint[i][1], cmdui::F_BODY, F(17), cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+			kit.Keycap(hx - tw - P(7) - kw, fm - P(10), hint[i][0], F(20), cmdui::ST_NORMAL, F(12));
+			hx -= tw + P(7) + kw + P(18);
+		}
+		if (m.numSpectators > 0)
+		{
+			char t[40];
+			snprintf(t, sizeof(t), "SPECTATORS (%d)", m.numSpectators);
+			const int e = ui.Text(L.X + P(20), fm, t, cmdui::F_DISPLAY, F(10), cmdui::MUTED, 255, cmdui::AL_LEFT, 1.5f, true);
+			ui.Fit(line, sizeof(line), m.spectators, cmdui::F_BODY, F(18), hx - e - P(24));
+			ui.Text(e + P(14), fm, line, cmdui::F_BODY, F(18), cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		}
+	}
+};
+} // namespace h9board

@@ -80,6 +80,7 @@
 #include <st_menu>
 #include <h9_vgui>
 #include <h9_clientid>
+#include <h9_uinfo>
 
 #define PLUGIN  "TS Strategy Loadout"
 #define VERSION "0.1"
@@ -120,6 +121,7 @@ new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", 
 	"Contender G2", "Akimbo Skorpions", "Throwing Knife", "PPSh-41", "Laser Rifle", "Rocket launcher", "Red Laser MG42",
 	"Smart Pistol", "Smart SMG", "Mining Laser"};
 
+new g_killer[KIT_SLOTS], g_kill_m[KIT_SLOTS];   // who killed him last (0 nobody) and from how many metres, for the respawn screen
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
 new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack;
 
@@ -248,6 +250,7 @@ public plugin_init()
 	register_clcmd("say_team .kit",     "cmd_loadout");
 	register_clcmd("st_loadout_menu",   "cmd_loadout", 0, "- the Strategy kit and spawn window");
 
+	register_clcmd("st_spawn_at",       "cmd_spawn_at", 0, "<n> - where you respawn: spawn point n, 0 the one nearest the front");
 	register_concmd("amx_st_research", "cmd_research", ADMIN_CFG, " <1|2> <item 1-13|all> [1|0] - mark a side's research finished (or not)");
 	register_concmd("amx_st_kit",       "cmd_kit",      ADMIN_CFG, " [player] - a player's Strategy kit, class time and vault key");
 
@@ -1158,6 +1161,22 @@ public ev_death()
 		set_class(id, g_next_cls[id]);
 		g_next_cls[id] = 0;
 	}
+	new killer = read_data(1);
+	g_killer[id] = (killer != id && valid_id(killer)) ? killer : 0;
+	g_kill_m[id] = -1;
+	if (g_killer[id])
+	{
+		new Float:a[3], Float:b[3];
+		pev(id, pev_origin, a);
+		pev(killer, pev_origin, b);
+		g_kill_m[id] = min(floatround(get_distance_f(a, b) / 39.37), 9999);
+	}
+	// a game that draws the respawn screen has it at once; the kit is one key of it
+	if (has_respawn(id))
+	{
+		send_respawn(id);
+		return;
+	}
 	if (!is_user_bot(id) && get_pcvar_num(g_cv_open_death))
 	{
 		remove_task(KIT_TASK_OPEN + id);
@@ -1306,6 +1325,7 @@ public task_tick()
 			if (phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY)
 			{
 				keep_spawn(id, side);
+				send_respawn(id);
 			}
 			continue;
 		}
@@ -2390,7 +2410,7 @@ public nat_class_time(plugin, params)
 
 new const g_class_tip[ST_KIT_CLASSES + 1][] = {"",
 	"Rifles and grenades: the front line.",
-	"Builds and repairs twice as fast; places towers, barricades, his sentry.",
+	"Builds and repairs twice as fast; places towers, barricades, a sentry.",
 	"A long rifle, and the designator that marks targets.",
 	"The heavy guns: holds a line and breaks vehicles.",
 	"Shotguns and demolition charges for enemy buildings.",
@@ -2479,6 +2499,12 @@ menu_kit(id)
 		{
 			spawn_line(id, side, where, charsmax(where));
 			copy(why, charsmax(why), where);
+		}
+		// a row's value has 23 characters: the point without its zone's name
+		new paren = contain(why, " (");
+		if (strlen(why) > 23 && paren > 0)
+		{
+			why[paren] = EOS;
 		}
 		st_menu_row(STM_GAP, "Respawn", why, "You respawn at the next wave, at the point the Spawn tab shows.");
 	}
@@ -2646,6 +2672,125 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		menu_spawn_pick(id, str_to_num(action[2]));
 	}
+}
+
+/* ---- the respawn screen (STRATEGY.txt 15.12): the spawn points as cards, on a game that draws them ----------------------------- */
+
+#define KIT_OP_SPAWN      7    // H9StNote's (h9_respawn_v2.h): how he died, where automatic goes, his kit
+#define KIT_OP_SPAWNS     8    // and the points
+#define KIT_SPAWN_CARDS   8
+#define KIT_SPAWN_ENEMY   2    // a card's state: 0 open, 1 not ready, 2 an enemy near, 3 closed
+
+/// This player's game draws the respawn screen: its userinfo says _h9stn 2.
+bool:has_respawn(id)
+{
+	if (!valid_id(id) || is_user_bot(id) || player_side(id) < 1)
+	{
+		return false;
+	}
+	new info[4];
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+	return info[0] >= '2' && info[0] <= '9';
+}
+
+/// The zone a point stands in or is nearest to: its letter (0 none) and its name.
+spawn_zone(const Float:org[3], name[], len)
+{
+	new letter = 0, Float:bd = 0.0;
+	name[0] = EOS;
+	new zones = st_zone_count();
+	for (new z = 1; z <= zones; z++)
+	{
+		new zname[24], Float:zorg[3], Float:radius, Float:height, base, start;
+		new l = st_zone_info(z, zname, charsmax(zname), zorg, radius, height, base, start);
+		if (!l)
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(org, zorg);
+		if (!letter || d < bd)
+		{
+			letter = l;
+			bd = d;
+			copy(name, len, equal(zname, "?") ? "" : zname);
+		}
+	}
+	return letter;
+}
+
+/// The two messages of a dead player's respawn screen; the tick sends them again every second.
+send_respawn(id)
+{
+	new msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+	if (!msg || is_user_alive(id) || !has_respawn(id))
+	{
+		return;
+	}
+	new side = player_side(id), cls = edit_class(id);
+	new where[24], Float:org[3], s, kind, bool:ready;
+	if (g_front[side] && st_spawn_info(g_front[side], s, kind, ready, org))
+	{
+		spawn_zone(org, where, charsmax(where));
+	}
+	new kit[90], n = 0;
+	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_ARMOUR; slot++)
+	{
+		new label[40];
+		kit_label(kit_row(id, cls, slot), side, label, charsmax(label));
+		if (label[0] && !equal(label, "None"))
+		{
+			n += formatex(kit[n], charsmax(kit) - n, "%s%s", n ? ", " : "", label);
+		}
+	}
+	new phase = st_phase(), m = g_killer[id] ? g_kill_m[id] : -1;
+	engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(KIT_OP_SPAWN);
+	write_byte((phase == ST_PHASE_PLAY && !st_can_respawn(side)) ? 1 : 0);
+	write_byte(g_last_pick[id]);
+	write_byte(cls);
+	write_byte(g_killer[id]);
+	write_byte(m & 255);
+	write_byte((m >> 8) & 255);
+	write_string(where);
+	write_string(kit);
+	message_end();
+
+	new pt[KIT_SPAWN_CARDS], np = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS; h++)
+	{
+		if (st_spawn_info(h, s, kind, ready, org) && s == side)
+		{
+			pt[np++] = h;
+		}
+	}
+	engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(KIT_OP_SPAWNS);
+	write_byte(np);
+	for (new i = 0; i < np; i++)
+	{
+		st_spawn_info(pt[i], s, kind, ready, org);
+		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
+		write_byte(pt[i]);
+		write_byte(kind);
+		write_byte(spawn_usable(pt[i], side) ? 0 : (ready ? 3 : (kind == ST_SPAWN_BARRACKS ? KIT_SPAWN_ENEMY : 1)));
+		write_byte(letter);
+		write_string(where);
+	}
+	message_end();
+}
+
+/// st_spawn_at <n>: a card of the respawn screen (0 the point nearest the front).
+public cmd_spawn_at(id)
+{
+	if (!active() || !valid_id(id) || player_side(id) < 1)
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[8];
+	read_argv(1, arg, charsmax(arg));
+	menu_spawn_pick(id, str_to_num(arg));
+	send_respawn(id);
+	return PLUGIN_HANDLED;
 }
 
 /// A spawn point picked in the window or at a barracks (0: the one nearest the front).
