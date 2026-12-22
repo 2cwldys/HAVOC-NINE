@@ -21,6 +21,7 @@
 *  COMMANDS:
 *    h9_veh_pilot <vehicle> go <x> <y> <z> [arrive] [speed share]   drive there (arrive: how near is there, default 160; the share of
 *                                                                  its top speed, 0.1 to 1); refused with no AI at the wheel
+*    h9_veh_pilot <vehicle> land | circle ...                       a helicopter's or gunship's (h9_heli_ai.h)
 *    h9_veh_pilot <vehicle> stop | off | status                     stand braked / the driver's own keys / say where it is
 *    h9_veh_aidriver <vehicle> <entity|0>                           an entity that is no player at the wheel (0: none); refused while
 *                                                                  a player has the seat or h9_veh_driver keeps it for someone
@@ -183,7 +184,11 @@ bool CH9Vehicle::SetAiMan(CBaseEntity* pEntity)
 // The seats no player may have: Occupied() without the soldier at the gun, who gives it up to any of them.
 unsigned CH9Vehicle::SeatsTaken()
 {
-	return Occupied() & ~(AiMan() ? 1u << GunSeat(T()) : 0u);
+	unsigned soldiers = AiMan() ? 1u << GunSeat(T()) : 0u;
+	for (int i = 0; i < MAX_VEH_SEATS && IsAir(); i++)
+		if (AirMan(i))
+			soldiers |= 1u << i;
+	return Occupied() & ~soldiers;
 }
 
 // Who rides in a seat: its player, or the soldier at the gun.
@@ -192,6 +197,8 @@ CBaseEntity* CH9Vehicle::RiderAt(int seat)
 	CBasePlayer* p = Crew(seat);
 	if (p)
 		return p;
+	if (IsAir())
+		return AirMan(seat);
 	return seat >= 0 && seat == GunSeat(T()) ? AiMan() : NULL;
 }
 
@@ -263,6 +270,11 @@ void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again
 
 void CH9Vehicle::PilotGoTo(const Vector& goal, float arrive, float share)
 {
+	if (IsAir())
+	{
+		AirPilotGoTo(h9heli::FLY_GO, goal, arrive, share, 0, false);
+		return;
+	}
 	if (m_bDeployed && SlowDeploy(T()))
 		Deploy(false); // the artillery packs up before it drives
 	PilotPlan(W(goal), arrive, share, false);
@@ -280,6 +292,11 @@ void CH9Vehicle::PilotSet(int state)
 void CH9Vehicle::PilotDrive(float dt)
 {
 	DriverNow();
+	if (IsAir())
+	{
+		AirPilotDrive(dt); // he flies (h9_heli_ai.h)
+		return;
+	}
 	m_nCmds = 0;
 	m_flSilent = 0;
 	if (m_pilot.wantPlan && m_pilot.state == PILOT_DRIVE && s_lastPlan != gpGlobals->time)
@@ -331,6 +348,11 @@ void CH9Vehicle::PilotDebug()
 
 void CH9Vehicle::PilotStatus()
 {
+	if (IsAir())
+	{
+		AirPilotStatus();
+		return;
+	}
 	static const char* const states[6] = {"off", "driving", "arrived", "held", "stuck", "no way"};
 	const Pilot& p = m_pilot;
 	CBaseEntity* ai = AiDriver();
@@ -646,6 +668,16 @@ static void CmdPilot()
 		const float share = CMD_ARGC() > 7 ? (float)atof(CMD_ARGV(7)) : 1.0f;
 		v->PilotGoTo(goal, arrive, share);
 	}
+	else if ((FStrEq(what, "land") || FStrEq(what, "circle")) && CMD_ARGC() > 5 && v->IsAir())
+	{
+		if (!v->AiAtWheel())
+		{
+			g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh_pilot: #%d has no AI in the pilot's seat (a bot, or h9_veh_aidriver)\n", v->entindex()));
+			return;
+		}
+		const float more = CMD_ARGC() > 6 ? (float)atof(CMD_ARGV(6)) : 0;
+		v->AirPilotGoTo(FStrEq(what, "land") ? h9heli::FLY_LAND : h9heli::FLY_CIRCLE, Vector(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5))), 0, 1, more, CMD_ARGC() > 7 && atoi(CMD_ARGV(7)) != 0);
+	}
 	else
 		g_engfuncs.pfnServerPrint("h9_veh_pilot <vehicle> go <x> <y> <z> [arrive] [speed share] | stop | off | status\n");
 }
@@ -676,7 +708,8 @@ static void CmdAiDriver()
 		g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh_aidriver: #%d's driver's seat is not free for #%d\n", v->entindex(), index));
 }
 
-// h9_veh_aigunner <vehicle> <entity|0>: an AI soldier (an entity that is no player, hidden and held by whoever sends it) at the turret's gun
+// h9_veh_aigunner <vehicle> <entity|0> [seat]: an AI soldier (an entity that is no player, hidden and held by whoever sends it) at the turret's gun;
+// in a helicopter or gunship at the gun of a seat of its own (1 on), seat 0: he leaves whichever he has (entity 0: all of them do)
 static void CmdAiGunner()
 {
 	CH9Vehicle* v = ArgVehicle(1);
@@ -696,6 +729,13 @@ static void CmdAiGunner()
 	if (index != 0 && !p)
 	{
 		g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh_aigunner: #%d is no entity that can man a gun\n", index));
+		return;
+	}
+	if (v->IsAir())
+	{
+		const int seat = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) : 0;
+		if (!v->SetAirMan(p, seat - 1))
+			g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh_aigunner: #%d has no free gun at seat %d for #%d\n", v->entindex(), seat, index));
 		return;
 	}
 	if (!v->SetAiMan(p))

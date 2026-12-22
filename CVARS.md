@@ -390,6 +390,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_grenade_enemiesonly` | `1` | server: on roleplay and adventure maps (msscript's), TS's grenade, thrown by hand or by the key J, hurts enemies only (1, default): never the thrower, a player of his | server library |
 | `h9_heli_ceiling` | `0` | the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\STRATEGY.txt 8.11) | server library |
 | `h9_heli_fence` | `1` | 1: a Strategy helicopter is held inside the players' clip round the map (docs\STRATEGY.txt 8.11.2); 0: it flies on past it | server library |
+| `h9_heli_pilot` | `1` | 1: AI pilots fly Strategy's helicopters and gunships (docs\STRATEGY.txt 8.11.8); 0: they stay where they are | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
 | `h9_mechrocket_clip` | `4` | rockets in a clip (1 to 30): one salvo | server library |

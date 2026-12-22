@@ -30,8 +30,10 @@ static void H9Heli_CmdSpawn();
 static void H9Heli_CmdFly();
 static void H9Heli_CmdDemo();
 static void H9Heli_CmdState();
+static void H9Heli_AiInit();
 static void H9Heli_Init()
 {
+	H9Heli_AiInit(); // h9_heli_pilot (h9_heli_ai.h)
 	CVAR_REGISTER(&h9_heli_ceiling);
 	CVAR_REGISTER(&h9_heli_fence);
 	g_engfuncs.pfnAddServerCommand("h9_heli_spawn", H9Heli_CmdSpawn);
@@ -222,11 +224,11 @@ void CH9Vehicle::AirMen()
 
 // One step of the flight: a command of the pilot's (`player` his index: his keys and his look), or the think's with none (0: with a
 // pilot aboard whose commands do not come it holds itself; with nobody the rotor runs down). What it struck is dealt as damage.
-void CH9Vehicle::AirStep(int player, float dt)
+void CH9Vehicle::AirStep(int player, float dt, const h9heli::Input* ai)
 {
 	const h9heli::Spec& s = h9heli::SpecOf(m_iType);
 	CH9HeliWorld world(edict());
-	const bool pilot = Crew(DriverSeat(T())) != NULL;
+	const bool pilot = Crew(DriverSeat(T())) != NULL || AiDriver() != NULL;
 	const bool his = pilot && player > 0 && player < 256;
 	h9heli::Input in = h9heli::InputOf(his ? s_cmd[player].buttons : 0, his ? s_heliLook[player] : 0, pilot, !EngineOut());
 	if (!pilot)
@@ -236,6 +238,8 @@ void CH9Vehicle::AirStep(int player, float dt)
 		if (m_air.held)
 			in = h9heli::InputOf(m_air.heldButtons, m_air.heldLook, true); // h9_heli_fly's hand on the stick
 	}
+	else if (ai)
+		in = *ai; // an AI pilot's (h9_heli_ai.h)
 	h9heli::Events ev;
 	const bool timed = m_air.demoFrom >= 0 || m_air.held;
 	const auto t0 = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
@@ -246,7 +250,7 @@ void CH9Vehicle::AirStep(int player, float dt)
 		m_air.steps++;
 	}
 	AirHold();
-	if (ev.fenced && pilot && gpGlobals->time >= m_air.fenceTold + 5)
+	if (ev.fenced && Crew(DriverSeat(T())) && gpGlobals->time >= m_air.fenceTold + 5)
 	{
 		m_air.fenceTold = gpGlobals->time;
 		ClientPrint(Crew(DriverSeat(T()))->pev, HUD_PRINTCENTER, "The edge of the battlefield: turn back");

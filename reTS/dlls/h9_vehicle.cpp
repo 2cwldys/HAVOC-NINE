@@ -73,6 +73,7 @@
 #include "h9_vehicle_calc.h"
 #include "h9_vehicle_move.h" // the movement, shared with the driver's client, which predicts it
 #include "h9_vehicle_drive.h" // the AI's driving: the drive net, the way, the pilot (h9_vehicle_ai.h; mp.dll change 95)
+#include "h9_heli_pilot.h" // the AI who flies one (8.11.8); its half of CH9Vehicle is h9_heli_ai.h, at this file's end
 #include "h9_heli_move.h" // the helicopter's flight (DRIVE_AIR; mp.dll change 115); its half of CH9Vehicle is h9_heli_server.h, at this file's end
 #include "usercmd.h"
 #include "in_buttons.h"
@@ -633,7 +634,7 @@ public:
 	// the helicopter (DRIVE_AIR): its flight is h9_heli_move.h's, these are h9_heli_server.h's (docs/STRATEGY.txt 8.11)
 	bool IsAir() const { return T().drive == DRIVE_AIR; }
 	void AirSpawn();
-	void AirStep(int player, float dt);
+	void AirStep(int player, float dt, const h9heli::Input* ai = NULL);
 	void AirSendState();
 	void AirFence();
 	void AirMen();
@@ -646,6 +647,17 @@ public:
 	void AirDemo();
 	void AirSay(const char* what, float t, const char* tail);
 	h9heli::Held m_air;
+	// its AI crew (h9_heli_ai.h)
+	void AirPilotGoTo(int mode, const Vector& goal, float arrive, float share, float more, bool attack);
+	void AirPilotDrive(float dt);
+	void AirPilotStatus();
+	void AirFlares();
+	float AirHeight();
+	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
+	bool SetAirMan(CBaseEntity* pEntity, int seat);
+	void AirGuns(float dt);
+	void AirPods();
+	template <class F> CBaseEntity* AirTarget(const Vector& eye, float reach, float round, const F& takes);
 	// the AI at the wheel (h9_vehicle_ai.h)
 	CBaseEntity* AiDriver();
 	bool AiAtWheel();
@@ -859,6 +871,16 @@ private:
 	float m_flAiScanAt = 0, m_flAiErr = 180, m_flAiLaid = 0, m_flAiDist = 0, m_flAiBlur = 1;
 	float m_flWild = 1; // the spread of the shot being fired, times this (an AI gunner at the edge of what the haze lets him see)
 	Pilot m_pilot;
+	// an AI pilot who flies, and the soldiers at its guns (h9_heli_ai.h)
+	h9heli::FlyPilot m_fly;
+	EHANDLE m_hAirMen[MAX_VEH_SEATS];
+	struct AirGun
+	{
+		EHANDLE target;
+		float scanAt = 0, laid = 0;
+	} m_airGun[MAX_VEH_SEATS];
+	float m_flAirWarned = 0, m_flAirPodAt = 0, m_flAirHeight = 0, m_flAirHeightAt = 0;
+	Vector m_vecAirPod = Vector(1, 0, 0); // the way the pods' rockets leave, fired by a soldier
 	void ManFalls(CBaseEntity* pMan, int seat);
 	EHANDLE m_hAiMan;           // the AI soldier at the turret's gun (h9_veh_aigunner)
 	EHANDLE m_hAiDriver;        // an AI driver that is no player (Strategy's msscript soldier)
@@ -1178,6 +1200,9 @@ unsigned CH9Vehicle::Occupied()
 		bits |= 1u << DriverSeat(T()); // an AI driver's seat (h9_vehicle_ai.h)
 	if (m_hAiMan && AiMan())
 		bits |= 1u << GunSeat(T()); // the soldier's at the gun
+	for (int i = 0; i < MAX_VEH_SEATS && IsAir(); i++)
+		if (m_hAirMen[i] && AirMan(i))
+			bits |= 1u << i;
 	return bits;
 }
 
@@ -1573,6 +1598,12 @@ void CH9Vehicle::PlaceCrew()
 		pMan->pev->velocity = g_vecZero;
 		UTIL_SetOrigin(pMan->pev, World(T().seats[GunSeat(T())].sit));
 	}
+	for (int i = 0; i < MAX_VEH_SEATS && IsAir(); i++)
+		if (CBaseEntity* pGunner = AirMan(i))
+		{
+			pGunner->pev->velocity = g_vecZero;
+			UTIL_SetOrigin(pGunner->pev, World(T().seats[i].sit));
+		}
 	for (int i = 0; i < MAX_VEH_SEATS; i++)
 	{
 		CBasePlayer* p = Crew(i);
@@ -1596,6 +1627,8 @@ void CH9Vehicle::SendCrew()
 	int now[MAX_VEH_SEATS] = {};
 	int mask = 0;
 	CBaseEntity* pAi = AiDriver() ? AiDriver() : AiMan();
+	for (int i = 0; i < MAX_VEH_SEATS && !pAi && IsAir(); i++)
+		pAi = AirMan(i);
 	const unsigned crew = m_bWreck ? 0 : Occupied();
 	const int side = pev->team >= 1 && pev->team <= TS_MAX_TEAMS ? s_iSideModel[pev->team] : 0;
 	const int ai = side ? -(1 + side) : (pAi ? -(1 + pAi->pev->modelindex + (pAi->pev->skin & 255) * 65536) : 0);
@@ -2321,6 +2354,8 @@ void CH9Vehicle::Destroy(entvars_t* pevKiller)
 	m_bWreck = true;
 	m_hAiDriver = NULL; // the plugins see the wreck and see to its AI driver (h9_vehicle_ai.h)
 	m_hAiMan = NULL;    // and to the soldier at the gun
+	for (EHANDLE& h : m_hAirMen)
+		h = NULL;
 	PilotStop(m_pilot, PILOT_OFF);
 	const float overkill = m_flOver;
 	m_h.hull = 0;
@@ -2444,6 +2479,8 @@ void CH9Vehicle::UpdateFields()
 	pev->armorvalue = m_h.armour[0] + m_h.armour[1] + m_h.armour[2] + m_h.armour[3];
 	pev->fuser2 = m_mo.speed;
 	pev->fuser3 = m_flTop;
+	if (IsAir())
+		pev->fuser4 = AirHeight(); // for the plugins and the bots: 0 it stands, else its height
 	edict_t** slots[4] = {&pev->euser1, &pev->euser2, &pev->euser3, &pev->euser4};
 	for (int i = 0; i < 4; i++)
 	{
@@ -3117,6 +3154,8 @@ void CH9Vehicle::Aim(float dt)
 // The seats' own guns that turn: each on what its gunner looks at, whatever the hull and the turret do meanwhile.
 void CH9Vehicle::AimSeats(float dt)
 {
+	if (IsAir())
+		AirGuns(dt); // the AI soldiers' (h9_heli_ai.h)
 	const Type& t = T();
 	for (int i = 0; i < t.nSeats && i < MAX_VEH_SEATS; i++)
 	{
@@ -3479,9 +3518,14 @@ void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
 	{
 		// a seat's own gun that does not turn in the model: along his view, held to its elevation from the hull's level
 		muzzle = World(Mounted(t, w.on, w.muzzle, m_tu.yaw, m_tu.pitch));
-		UTIL_MakeVectors(pShooter->pev->v_angle);
+		Vector look = m_vecAirPod; // (an AI pilot's rockets: h9_heli_ai.h)
+		if (pShooter)
+		{
+			UTIL_MakeVectors(pShooter->pev->v_angle);
+			look = gpGlobals->v_forward;
+		}
 		float yaw, pitch;
-		DirAngles(LocalDir(gpGlobals->v_forward), yaw, pitch);
+		DirAngles(LocalDir(look), yaw, pitch);
 		const Seat& s = t.seats[seat];
 		pitch = Clamp(pitch, s.pitchMin, s.pitchMax);
 		if (s.yawMax > 0)
@@ -4315,3 +4359,4 @@ void H9Vehicle_Init()
 
 // ---- the helicopter ----------------------------------------------------------------------------------------------------------------
 #include "h9_heli_server.h" // CH9Vehicle's Air* members (it needs the whole class, so it comes last)
+#include "h9_heli_ai.h"     // its AI pilot and AI gunners (8.11.8)

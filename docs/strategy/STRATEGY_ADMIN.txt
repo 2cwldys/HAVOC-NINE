@@ -203,7 +203,8 @@ Server-console vehicle commands (used by the plugins and by tests; see COMMANDS.
   h9_veh_pilot_debug 0|1|2   1 draws each AI vehicle's way, 2 also prints where each is
 Helicopters (admin spawns; players and the commander order them at a Helipad)
   h9_heli_spawn <x> <y> <z> [yaw] [side] [air]   h9_heli_fly <heli> <buttons|off> [yaw]   h9_heli_demo <heli>
-  h9_heli_state <heli>   h9_heli_ceiling <z>
+  h9_heli_state <heli>   h9_heli_ceiling <z>   h9_heli_pilot 0|1   1: AI pilots fly
+  h9_veh_pilot <heli> land <x> <y> <z> [within] | circle <x> <y> <z> [radius] [attack 0|1]
 
 Chat commands players use (for reference): .menu, .volunteer, .unvolunteer, .vote, .command, .resign, .mutiny, .loadout,
 .spawn, .build, .raze, .research, .factory, .request, .approve, .deny, .refit, .deploy, .undeploy, .view, .units, .squad, .lance,

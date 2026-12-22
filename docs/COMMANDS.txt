@@ -5562,6 +5562,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      at a share of its top speed (1); stop: it stands braked; off: the
      driver's own keys; status: where it is and how it goes. The pilot's
      state is the vehicle's pev vuser4 (docs\STRATEGY.txt 8.10.10).
+ h9_veh_pilot <vehicle> land <x> <y> <z> [<within>]
+ h9_veh_pilot <vehicle> circle <x> <y> <z> [<radius>] [<attack 0|1>]
+                                 (server console; st_units) a helicopter or
+                                 gunship: put it down on that spot, or within
+                                 so far of it; fly round it, with attack runs
+                                 (docs\STRATEGY.txt 8.11.8)
+ h9_heli_pilot <0|1>             (cvar, default 1) AI pilots fly helicopters
+                                 and gunships; 0: they stay where they are
+                                 (docs\STRATEGY.txt 8.11.8)
+ h9_veh_aigunner <vehicle> <entity|0> [<seat>]   (server console; st_units)
+                                 an AI soldier at a turret's gun; in a
+                                 helicopter or gunship at the gun of that
+                                 seat (1 on; 0: it leaves its gun)
  h9_veh_aidriver <vehicle> <entity|0>   (server console; st_units) an
                                  entity that is no player takes the wheel
                                  (Strategy's msscript soldier, hidden by

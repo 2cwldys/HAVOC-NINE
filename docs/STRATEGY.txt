@@ -1790,6 +1790,30 @@ guesses.
   as the cannon's shell fired along the nose, heat and ammunition from M3's item 4, and an answer on the
   ground: the tank commander's MG and the MG tower are what could reach it today (untried); a guided
   missile is the open design question.
+
+8.11.8 The AI crew (mp.dll: dlls\h9_heli_pilot.h, no engine in it, and h9_heli_ai.h). NOT RUN IN A GAME YET.
+  THE PILOT is a bot in the pilot's seat or an AI driver (h9_veh_aidriver: Strategy's soldier), told by h9_veh_pilot. h9_heli_pilot 0:
+  no AI flies.
+  go x y z [arrive] [share]   there, and hover.
+  land x y z [within]         put it down: on that very spot (a Helipad) or, given `within`, on the nearest ground in it that is flat,
+                              dry, wide enough for the rotor, open to the sky and free of men and machines.
+  circle x y z [radius] [attack 0|1]   round it, never still over it; with attack a gunship turns in now and then with its nose on the
+                              place, breaks off before it is over it, and flies on.
+  HOW HE FLIES: he climbs over the highest thing ahead of him, five lanes wide and as far ahead as he needs to stop, stays under the
+  ceiling, goes round what is too high to cross, keeps his height apart from other aircraft's and turns away from one that comes near.
+  At a landing place he looks at the ground again on the way down and goes up again if somebody stands there.
+  FLARES: half a second after a missile is on its way to him he drops one.
+  THE DOOR GUNS AND THE CHIN GUN: h9_veh_aigunner <vehicle> <soldier> <seat 1..> puts an AI soldier at them (h9_veh_soldier_gun 1). He
+  fires at what he sees within the gun's arc and reach (doors 2,500, chin 3,500), never with one of his side in the line, and no
+  farther than the weather lets a player see. Door guns: men, buggies, helicopters; the chin gun armour and buildings too while more
+  than half its rounds are left. A player who takes the seat has it at once.
+  THE GUNSHIP'S PODS: a bot pilot fires them himself (rcbot); for a soldier who flies, the vehicle does, at 700 to 3,200, when the nose
+  is on a vehicle, a building or three men together and nobody of his side is within 340 of it.
+  WHAT THE PLUGINS SEE: as on the ground (8.10.10: vuser4, vuser3; state 5: nowhere to land), and pev fuser4: 0 it stands on its skids,
+  else its height over what is under it.
+  Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
+  what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
+  hundred random towns (all hundred landed whole).
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
@@ -3725,6 +3749,8 @@ countdown.
   st_arty_radius               400    artillery shell radius                                          live
   st_arty_rate                 6      seconds between shells                                          live
   h9_heli_ceiling              0      helicopter ceiling (0: 1,300 under the sky at its spawn)        live
+  h9_heli_pilot                1      mp.dll: AI pilots fly helicopters and gunships; 0: they stay    not run
+                                      where they are (8.11.8)
   st_truck_deploy              10     seconds to deploy or undeploy the truck                         live
   st_truck_enemy_gap           2500   the truck cannot deploy this close to enemy buildings           live
   st_truck_slope               15     the truck cannot deploy on ground steeper than this, degrees    live

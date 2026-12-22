@@ -247,6 +247,7 @@ OVERRIDES = {
 OVERRIDES.update({
     'st_tank_blast': "how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\\STRATEGY.txt 8.12)",
     'h9_heli_fence': "1: a Strategy helicopter is held inside the players' clip round the map (docs\\STRATEGY.txt 8.11.2); 0: it flies on past it",
+    'h9_heli_pilot': "1: AI pilots fly Strategy's helicopters and gunships (docs\\STRATEGY.txt 8.11.8); 0: they stay where they are",
     'h9_heli_ceiling': "the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\\STRATEGY.txt 8.11)",
     'cl_h9_heli_chase': "Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it).",
     'h9_veh_pilot_debug': "1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console",

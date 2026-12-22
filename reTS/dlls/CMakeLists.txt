@@ -93,6 +93,8 @@ target_sources(hl PRIVATE
 	h9_vehicle_move.h
 	h9_vehicle_drive.h
 	h9_vehicle_ai.h
+	h9_heli_ai.h
+	h9_heli_pilot.h
 	h9_heli_move.h
 	h9_heli_server.h
 	h9_ctxanim.cpp
@@ -287,6 +289,17 @@ add_executable(vehicle_drive_test EXCLUDE_FROM_ALL
 add_executable(heli_test EXCLUDE_FROM_ALL
 	tests/heli_test.cpp
 	h9_heli_move.h
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# The AI pilot of a helicopter alone, with no engine (h9_heli_pilot.h over h9_heli_move.h): base to zone over hills and past towers, round
+# what is too high, a landing place, home to the pad, the circle and its attack runs, two that meet, a hundred random towns.
+#   cmake --build <dir> --target heli_pilot_test --config Release, then run heli_pilot_test
+add_executable(heli_pilot_test EXCLUDE_FROM_ALL
+	tests/heli_pilot_test.cpp
+	h9_heli_pilot.h
+	h9_heli_move.h
+	h9_vehicle_drive.h
 	h9_vehicle_move.h
 	h9_vehicle_calc.h)
 
