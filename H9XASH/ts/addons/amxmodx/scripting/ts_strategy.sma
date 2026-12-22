@@ -5061,6 +5061,10 @@ bool:admin_set_commander(side, who)
 	g_vote_stage[side] = VS_NONE;
 	vote_menus_close(side);
 	set_commander(side, who);
+	if (!who)
+	{
+		set_ai(side, false);   // empty means empty: the AI goes too
+	}
 	after_vote();
 	return true;
 }
