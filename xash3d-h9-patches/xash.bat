@@ -227,6 +227,7 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-webmotd.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-menupreview.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-goggles.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-nrbatch.patch" || exit /b 1
 )
 
 REM Configured once; waf reconfigures by itself when a wscript changes.
@@ -352,7 +353,8 @@ for /f %%c in ('git -C "%FWGS%" rev-parse --short %PIN% 2^>nul') do set "BASE=%%
     echo           engine-h9-fogplayers.patch, engine-h9-flashlight.patch
     echo           engine-h9-bloodpools.patch, engine-h9-tlsverify.patch,
     echo           mainui-h9-tlsreason.patch, mbedtls-h9-emptyaki.patch,
-    echo           engine-h9-banid.patch, engine-h9-outs.patch and engine-h9-webmotd.patch
+    echo           engine-h9-banid.patch, engine-h9-outs.patch, engine-h9-webmotd.patch
+    echo           and engine-h9-nrbatch.patch
     echo h9webview.dll: built from xash3d-h9-patches\webview with the Microsoft Edge WebView2
     echo           SDK ^(h9webview.dll.patch says which, and holds its whole source^)
 )

@@ -150,6 +150,7 @@ about the first kind:
 | 101 | `engine-h9-goggles.patch` | `ref/gl/gl_newrender.c` (`nr_studio_words`) | with `h9_newrenderer 1` a skin named goggles is cloth, goggles_frame plastic and soft_arms cloth: goggles.bmp is the Recon's whole mask, which shone like a visor. The lens is goggles_glass.bmp, glass by its own word |
 | 102 | `engine-h9-outs.patch` | `engine/server/sv_filter.c` (`SV_H9NoteOut`, `SV_H9PutOut` new, `SV_BanID_f`, `SV_AddIP_f`, `SV_InitIDFilter`), `sv_client.c` (`SV_KickPlayer`), `server.h`, `engine/common/net_h9p2p.c` (`H9P_NewGuest`) | `_h9sv_outs`: who was kicked or banned and until when, for the server's plugins, a kick written before the game hears of the drop. Server only, read only, no address and no id in it. And a guest of havoc9.org's relay is 127.100.x.y:port, the 32 bits of x.y and the port being the number of their flow, so that ARP_H9Central names who was put out by the way they came. After `engine-h9-banid.patch` (row 105) |
 | 103 | `engine-h9-webmotd.patch` | `engine/client/cl_motd.c` (`H9M_InfoPart`) | browser build only: a splash message from a game on 240.72.57.x, a friend's own game through havoc9.org, is not taken. The page would fetch its picture from an address of the host's choice and so show the host this player's IP address. After `engine-h9-motd.patch` |
+| 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (0, the default: nothing changes). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. Not in the shipped ref_gl.dll yet. The last ref/gl patch of the chain |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
@@ -3590,3 +3591,13 @@ slider was moved.
 Verified: h9chain: every link applies plain. In the game on h9_st_rustwater (2026-12-22, 1920x1080, both renderers): clear, overcast, rain and sandstorm, with cl_h9_viewdist 4096, 20480 and 0, the
 view turned from the left and from the right to the same spot, and a picture in the middle of turning: no trace of an earlier picture in the sky. The slider
 moved with the arrow keys in a running game writes the cvar (0 at the right end). Not seen: a night sky (this map has none).
+
+### 2026-12-22 -- engine-h9-nrbatch.patch: models in whole meshes in the new renderer (new, off by default)
+
+What changed: see row 104. `gl_nruniform.c` keeps what each of the new renderer's shader programs was last told and leaves a repeat out;
+`R_NewRenderStudioMeshes` draws a model's meshes with one state for all that share it. With `h9_nr_batch 0` every call goes out as before.
+
+Why: at a base with many soldiers and vehicles the new renderer spends its time in the driver, in thousands of small calls.
+
+Verified: h9chain's tree plus this patch is, file for file, what was built with waf without an error (then with 1 as the default). NOT verified:
+that every picture is the same with 1; that is why it is off. The ref_gl.dll in H9XASH does not hold it: the next build of it will.
